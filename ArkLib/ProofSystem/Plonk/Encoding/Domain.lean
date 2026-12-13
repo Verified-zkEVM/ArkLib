@@ -5,70 +5,22 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Data.Polynomial.EvaluationDomain
 public import Mathlib.Logic.Equiv.Fin.Basic
-public import Mathlib.RingTheory.RootsOfUnity.PrimitiveRoots
 public import Mathlib.Data.Set.Disjoint
 public import Mathlib.Tactic.FinCases
 
-/-! # Evaluation domains and wire labels for Plonk
+/-! # Wire labels for Plonk
 
-An evaluation domain is any indexed family of distinct field points. Primitive roots give the
-multiplicative subgroup instance. Three disjoint scaled copies supply the wire-position labels.
+Plonk labels the `3n` wire positions of a circuit with `n` rows by three disjoint scaled copies
+`H`, `k₁H` and `k₂H` of the evaluation domain `H` (`EvaluationDomain`). The label of the row-`i`
+position in column `c` is `k_c · node i`, with `k₀ = 1`. Disjointness of the three copies makes
+the labels distinct (`Plonk.CosetLabels.label_injective`), which the permutation argument needs.
 -/
 
 @[expose] public section
 
 namespace Plonk
-
-/-- The `n` distinct nodes at which the columns of a Plonk circuit are evaluated. -/
-structure EvaluationDomain (F : Type) [Field F] (n : ℕ) where
-  /-- The node corresponding to each row. -/
-  node : Fin n → F
-  /-- Different rows have different nodes. -/
-  injective : Function.Injective node
-
-namespace EvaluationDomain
-
-variable {F : Type} [Field F] {n : ℕ}
-
-/-- The set of evaluation nodes. -/
-def nodes (D : EvaluationDomain F n) : Set F := Set.range D.node
-
-/-- Scaling the node set by `k`; for a multiplicative subgroup this is the coset `kH`. -/
-def scaledNodes (D : EvaluationDomain F n) (k : F) : Set F :=
-  Set.range (fun i => k * D.node i)
-
-/-- Powers of a primitive root form an evaluation domain. -/
-def primitiveRoot (ω : F) (hω : IsPrimitiveRoot ω n) : EvaluationDomain F n where
-  node i := ω ^ (i : ℕ)
-  injective i j hij := Fin.ext (hω.pow_inj i.isLt j.isLt hij)
-
-@[simp]
-theorem primitiveRoot_node (ω : F) (hω : IsPrimitiveRoot ω n) (i : Fin n) :
-    (primitiveRoot ω hω).node i = ω ^ (i : ℕ) := rfl
-
-/-- For positive order, the nodes are exactly the solutions to `x ^ n = 1`. -/
-theorem primitiveRoot_nodes (ω : F) (hω : IsPrimitiveRoot ω n) (hn : 0 < n) :
-    (primitiveRoot ω hω).nodes = {x | x ^ n = 1} := by
-  let : NeZero n := ⟨hn.ne'⟩
-  ext x
-  constructor
-  · rintro ⟨i, rfl⟩
-    change (ω ^ (i : ℕ)) ^ n = 1
-    rw [← pow_mul, Nat.mul_comm, pow_mul, hω.pow_eq_one, one_pow]
-  · intro hx
-    obtain ⟨i, hi, hix⟩ := hω.eq_pow_of_pow_eq_one hx
-    exact ⟨⟨i, hi⟩, hix⟩
-
-/-- The subgroup of roots of unity, viewed in the field, is the primitive-root node set. -/
-theorem primitiveRoot_nodes_eq_rootsOfUnity (ω : F) (hω : IsPrimitiveRoot ω n)
-    (hn : 0 < n) :
-    (primitiveRoot ω hω).nodes =
-      ((↑) : Fˣ → F) '' (rootsOfUnity n F : Set Fˣ) := by
-  let : NeZero n := ⟨hn.ne'⟩
-  rw [Units.val_set_image_rootsOfUnity, primitiveRoot_nodes ω hω hn]
-
-end EvaluationDomain
 
 /-- Nonzero multipliers whose three node sets `H`, `k₁H`, and `k₂H` are disjoint. -/
 structure CosetLabels {F : Type} [Field F] {n : ℕ} (D : EvaluationDomain F n) where

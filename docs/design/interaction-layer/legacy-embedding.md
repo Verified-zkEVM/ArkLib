@@ -9,7 +9,7 @@ forms between the layers. Nothing here changes the legacy layer. The embedding r
 
 | Module | Contents |
 |---|---|
-| `Protocol` | `protocol pSpec`, the plain tree of a legacy specification, and `oracleProtocol pSpec`, its oracle tree. Also `transcriptEquiv`, which identifies runtime paths with legacy full transcripts. |
+| `ProtocolSpec` | `protocol pSpec`, the plain tree of a legacy specification, and `oracleProtocol pSpec`, its oracle tree. Also `transcriptEquiv`, which identifies runtime paths with legacy full transcripts. |
 | `Prover` | `embedProver`, which turns a legacy prover into a focal strategy slot for slot. Also `legacySampler`, the public-coin sampler indexed by legacy challenge rounds. |
 | `Verifier` | `embedVerifier` and `embedReduction`. The verifier decides on the decoded transcript. |
 | `OracleReduction` | `embedOracleProver` and `embedOracleVerifier` on the oracle tree, for both legacy oracle-output representations (specialized to legacy spec `[]ₒ`). `OracleMap.ofLegacySimulation` turns a legacy output-oracle simulation into an oracle map without needing an `Inhabited` instance on response types. |

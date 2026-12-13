@@ -1,20 +1,27 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.Interactive.Security.StateRestoration.Plain
-public import ArkLib.Interactive.Security.Soundness
+public import ArkLib.Interactive.Security.StateRestoration.Game
 public import ArkLib.Interactive.Security.KnowledgeSoundness
-public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 /-!
 # State-restoration soundness and knowledge soundness for plain protocols
 
+This is the second file in the reading order of the `StateRestoration` folder, after `Game` and
+before `OfRoundByRound`. It states soundness (`Verifier.srSoundness`) and knowledge soundness
+(`Verifier.srKnowledgeSoundness` and `Verifier.srKnowledgeSoundnessWith`) for the game of `Game`.
+
 The adaptive model restricts the prover by its query budget. Completion and verification run
 after the prover, and extraction continues from the state left by verification.
+
+The notions here bound probabilities only: they place no resource bound on the extractor, and
+`Verifier.srKnowledgeSoundness` permits a different extractor at each query budget. `Measured`
+defines `Verifier.srKnowledgeSoundnessWithResources`, in which one extractor serves every budget
+and runs a measured program within a cost bound.
 -/
 
 @[expose] public section
@@ -24,7 +31,7 @@ namespace Interactive
 open PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp MeasureTheory
 open scoped ENNReal
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
   {Out WitOut : StmtIn → Path protocol → Type} {WitIn DecodedWit : Type}
 
 local notation "RunOutcome" => SROutcome ambient StmtIn protocol Out StmtOut
@@ -40,9 +47,9 @@ def SROutcome.outputJudgement
   proverStatement obs := obs.verdict.bind fun _ => statement obs
   witness obs t _ := witness obs.stmt obs.path obs.view t obs.proverOut
 
-/-- Run the extractor on the decoded output witness, the completed view and both query logs.
-Return `none` if the verifier rejects or the payload fails to decode at the completed view and
-accepted verdict. -/
+/-- Run the extractor on the converted output witness (`readWitness` applied to the payload
+reader's result), the completed view and both query logs. Return `none` if the verifier rejects
+or the payload fails to decode at the completed view and accepted verdict. -/
 def SROutcome.extractWith (obs : RunOutcome)
     (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
       Out stmt path → Option DecodedWit)
@@ -157,7 +164,8 @@ theorem Verifier.srExtractionInterface_marginal (queryBound : ℕ)
 /-- For every state-restoration prover within `queryBound`, extraction with `E` must preserve the
 joint distribution of the statement and outcome. The probability of an
 accepted output with a valid decoded witness and no valid extracted witness is at most `ε`. The
-definition places no time bound on `E`. -/
+definition places no resource bound on `E`. `Verifier.srKnowledgeSoundnessWithResources` bounds
+the declared operations of a program that `E` realizes. That bound is not a running-time bound. -/
 def Verifier.srKnowledgeSoundnessWith (inputRelation : Set (StmtIn × WitIn))
     (outputRelation : Set (StmtOut × DecodedWit))
     (statement : (obs : RunOutcome) → Option StmtOut)
@@ -174,8 +182,10 @@ def Verifier.srKnowledgeSoundnessWith (inputRelation : Set (StmtIn × WitIn))
 /-- At the supplied query budget, there is one straight-line extractor that works for every
 prover. Its extraction experiment preserves the joint distribution of statement and outcome. The
 probability of an accepted output with a valid decoded witness and no valid
-extracted witness is at most `ε`. The definition places no time bound on the extractor and permits
-a different extractor at each budget. -/
+extracted witness is at most `ε`. The definition places no resource bound on the extractor and
+permits a different extractor at each budget. `Verifier.srKnowledgeSoundnessWithResources` fixes
+one extractor for every budget and bounds the declared operations of a program that it realizes.
+-/
 def Verifier.srKnowledgeSoundness (inputRelation : Set (StmtIn × WitIn))
     (outputRelation : Set (StmtOut × DecodedWit))
     (statement : (obs : RunOutcome) → Option StmtOut)

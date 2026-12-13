@@ -86,8 +86,8 @@ open scoped ENNReal
 
 section boundary
 
-variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : Protocol}
-  {protocol₂ : Path protocol₁ → Protocol}
+variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : ProtocolSpec}
+  {protocol₂ : Path protocol₁ → ProtocolSpec}
   {StmtIn WitIn StmtMid WitMid StmtOut WitOut : Type}
 
 /-- The run of `R₁.append R₂` with the prefix decision taken at the boundary: the standalone run
@@ -188,8 +188,8 @@ end boundary
 
 section completeness
 
-variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : Protocol}
-  {protocol₂ : Path protocol₁ → Protocol}
+variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : ProtocolSpec}
+  {protocol₂ : Path protocol₁ → ProtocolSpec}
   {StmtIn WitIn StmtMid WitMid StmtOut WitOut : Type}
 
 /-- Completeness of an appended reduction. `R₁` is complete from `inputRelation` to the
@@ -345,7 +345,7 @@ end completeness
 section oracleBoundary
 
 variable {inputOracles : OracleBundle}
-  {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+  {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
   {StmtIn WitIn StmtMid : Type} {middle : OracleBundle} {WitMid : Type}
   {StmtOut : Type} {outputOracles : OracleBundle} {WitOut : Type}
 
@@ -397,7 +397,7 @@ end oracleBoundary
 section oracleCompleteness
 
 variable {inputOracles : OracleBundle}
-  {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+  {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
   {StmtIn WitIn StmtMid : Type} {middle : OracleBundle} {WitMid : Type}
   {StmtOut : Type} {outputOracles : OracleBundle} {WitOut : Type}
 

@@ -40,15 +40,15 @@ abbrev bitRequests : OracleSpec Bool := Bool →ₒ Bool
 def falseData : ∀ _ : Unit, Bool := fun _ => false
 
 /-- The verifier sends a `Unit` challenge. -/
-@[instance_reducible] def bitFirst : OracleProtocol :=
+@[instance_reducible] def bitFirst : OracleProtocolSpec :=
   .liftBind (.challenge Unit) (fun _ => .pure ⟨⟩)
 
 /-- The prover sends a public guess, then the verifier sends the reveal challenge. -/
-@[instance_reducible] def bitSecond : OracleProtocol :=
+@[instance_reducible] def bitSecond : OracleProtocolSpec :=
   .liftBind (.message Bool) (fun _ => .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩))
 
 /-- The `Unit` challenge, then the guess and the reveal challenge. -/
-abbrev bitCombined : OracleProtocol := bitFirst.append (fun _ => bitSecond)
+abbrev bitCombined : OracleProtocolSpec := bitFirst.append (fun _ => bitSecond)
 
 /-- The bundle of the prefix decision. -/
 abbrev firstBundle :=

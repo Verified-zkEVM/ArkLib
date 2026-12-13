@@ -170,34 +170,34 @@ namespace RBRSoundnessTree
 /-! ### Smart constructors for `PlainPoly` and `OraclePoly` -/
 
 /-- Prover message node for a plain protocol (`PlainPoly`, `plainRoles`). -/
-abbrev plainMessage {X : Type} {next : X → Protocol} {curState : Prop}
-    {accepts : Transcript (Protocol.message X next) → Prop}
-    {draw : QueryImpl (challengeSpec plainRoles (Protocol.message X next)) ProbComp}
-    {ε : ChallengeNode plainRoles (Protocol.message X next) → ℝ≥0∞}
+abbrev plainMessage {X : Type} {next : X → ProtocolSpec} {curState : Prop}
+    {accepts : Transcript (ProtocolSpec.message X next) → Prop}
+    {draw : QueryImpl (challengeSpec plainRoles (ProtocolSpec.message X next)) ProbComp}
+    {ε : ChallengeNode plainRoles (ProtocolSpec.message X next) → ℝ≥0∞}
     (nextState : X → Prop)
     (hmove : ¬ curState → ∀ x, ¬ nextState x)
     (k : ∀ x : X,
       RBRSoundnessTree plainRoles (next x) (nextState x) (fun tr => accepts ⟨x, tr⟩)
         (drawChild plainRoles draw x) (errChild plainRoles ε x)) :
-    RBRSoundnessTree plainRoles (Protocol.message X next) curState accepts draw ε :=
+    RBRSoundnessTree plainRoles (ProtocolSpec.message X next) curState accepts draw ε :=
   .proverMove rfl nextState hmove k
 
 /-- Prover message node for a plain protocol that preserves `curState`. -/
-abbrev plainMessageKeep {X : Type} {next : X → Protocol} {curState : Prop}
-    {accepts : Transcript (Protocol.message X next) → Prop}
-    {draw : QueryImpl (challengeSpec plainRoles (Protocol.message X next)) ProbComp}
-    {ε : ChallengeNode plainRoles (Protocol.message X next) → ℝ≥0∞}
+abbrev plainMessageKeep {X : Type} {next : X → ProtocolSpec} {curState : Prop}
+    {accepts : Transcript (ProtocolSpec.message X next) → Prop}
+    {draw : QueryImpl (challengeSpec plainRoles (ProtocolSpec.message X next)) ProbComp}
+    {ε : ChallengeNode plainRoles (ProtocolSpec.message X next) → ℝ≥0∞}
     (k : ∀ x : X,
       RBRSoundnessTree plainRoles (next x) curState (fun tr => accepts ⟨x, tr⟩)
         (drawChild plainRoles draw x) (errChild plainRoles ε x)) :
-    RBRSoundnessTree plainRoles (Protocol.message X next) curState accepts draw ε :=
+    RBRSoundnessTree plainRoles (ProtocolSpec.message X next) curState accepts draw ε :=
   .proverMove rfl (fun _ => curState) (fun h _ => h) k
 
 /-- Challenge node for a plain protocol (`PlainPoly`, `plainRoles`). -/
-abbrev plainChallenge {C : Type} {rest : Protocol} {curState : Prop}
-    {accepts : Transcript (Protocol.challenge C rest) → Prop}
-    {draw : QueryImpl (challengeSpec plainRoles (Protocol.challenge C rest)) ProbComp}
-    {ε : ChallengeNode plainRoles (Protocol.challenge C rest) → ℝ≥0∞}
+abbrev plainChallenge {C : Type} {rest : ProtocolSpec} {curState : Prop}
+    {accepts : Transcript (ProtocolSpec.challenge C rest) → Prop}
+    {draw : QueryImpl (challengeSpec plainRoles (ProtocolSpec.challenge C rest)) ProbComp}
+    {ε : ChallengeNode plainRoles (ProtocolSpec.challenge C rest) → ℝ≥0∞}
     (nextState : C → Prop)
     (hbound : ¬ curState →
       Pr{let ch ← @id (ProbComp C) (draw ⟨.inl ⟨⟩, rfl⟩)}[nextState ch] ≤
@@ -205,62 +205,62 @@ abbrev plainChallenge {C : Type} {rest : Protocol} {curState : Prop}
     (k : ∀ ch : C,
       RBRSoundnessTree plainRoles rest (nextState ch) (fun tr => accepts ⟨ch, tr⟩)
         (drawChild plainRoles draw ch) (errChild plainRoles ε ch)) :
-    RBRSoundnessTree plainRoles (Protocol.challenge C rest) curState accepts draw ε :=
+    RBRSoundnessTree plainRoles (ProtocolSpec.challenge C rest) curState accepts draw ε :=
   .challenge rfl nextState hbound k
 
 /-- Public prover message node for an oracle protocol (`OraclePoly`, `oracleRoles`). -/
-abbrev message {X : Type} {next : X → OracleProtocol} {curState : Prop}
-    {accepts : OracleTranscript (OracleProtocol.message X next) → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.message X next)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.message X next) → ℝ≥0∞}
+abbrev message {X : Type} {next : X → OracleProtocolSpec} {curState : Prop}
+    {accepts : OracleTranscript (OracleProtocolSpec.message X next) → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.message X next)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.message X next) → ℝ≥0∞}
     (nextState : X → Prop)
     (hmove : ¬ curState → ∀ x, ¬ nextState x)
     (k : ∀ x : X,
       RBRSoundnessTree oracleRoles (next x) (nextState x) (fun tr => accepts ⟨x, tr⟩)
         (drawChild oracleRoles draw x) (errChild oracleRoles ε x)) :
-    RBRSoundnessTree oracleRoles (OracleProtocol.message X next) curState accepts draw ε :=
+    RBRSoundnessTree oracleRoles (OracleProtocolSpec.message X next) curState accepts draw ε :=
   .proverMove rfl nextState hmove k
 
 /-- Public prover message node for an oracle protocol that preserves `curState`. -/
-abbrev messageKeep {X : Type} {next : X → OracleProtocol} {curState : Prop}
-    {accepts : OracleTranscript (OracleProtocol.message X next) → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.message X next)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.message X next) → ℝ≥0∞}
+abbrev messageKeep {X : Type} {next : X → OracleProtocolSpec} {curState : Prop}
+    {accepts : OracleTranscript (OracleProtocolSpec.message X next) → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.message X next)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.message X next) → ℝ≥0∞}
     (k : ∀ x : X,
       RBRSoundnessTree oracleRoles (next x) curState (fun tr => accepts ⟨x, tr⟩)
         (drawChild oracleRoles draw x) (errChild oracleRoles ε x)) :
-    RBRSoundnessTree oracleRoles (OracleProtocol.message X next) curState accepts draw ε :=
+    RBRSoundnessTree oracleRoles (OracleProtocolSpec.message X next) curState accepts draw ε :=
   .proverMove rfl (fun _ => curState) (fun h _ => h) k
 
 /-- Oracle message node for an oracle protocol (`OraclePoly`, `oracleRoles`). -/
-abbrev oracle {X : Type} {I : OracleInterface X} {rest : OracleProtocol} {curState : Prop}
-    {accepts : OracleTranscript (OracleProtocol.oracle X I rest) → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.oracle X I rest)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.oracle X I rest) → ℝ≥0∞}
+abbrev oracle {X : Type} {I : OracleInterface X} {rest : OracleProtocolSpec} {curState : Prop}
+    {accepts : OracleTranscript (OracleProtocolSpec.oracle X I rest) → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.oracle X I rest)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.oracle X I rest) → ℝ≥0∞}
     (nextState : X → Prop)
     (hmove : ¬ curState → ∀ x, ¬ nextState x)
     (k : ∀ x : X,
       RBRSoundnessTree oracleRoles rest (nextState x) (fun tr => accepts ⟨x, tr⟩)
         (drawChild oracleRoles draw x) (errChild oracleRoles ε x)) :
-    RBRSoundnessTree oracleRoles (OracleProtocol.oracle X I rest) curState accepts draw ε :=
+    RBRSoundnessTree oracleRoles (OracleProtocolSpec.oracle X I rest) curState accepts draw ε :=
   .proverMove rfl nextState hmove k
 
 /-- Oracle message node for an oracle protocol that preserves `curState`. -/
-abbrev oracleKeep {X : Type} {I : OracleInterface X} {rest : OracleProtocol} {curState : Prop}
-    {accepts : OracleTranscript (OracleProtocol.oracle X I rest) → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.oracle X I rest)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.oracle X I rest) → ℝ≥0∞}
+abbrev oracleKeep {X : Type} {I : OracleInterface X} {rest : OracleProtocolSpec} {curState : Prop}
+    {accepts : OracleTranscript (OracleProtocolSpec.oracle X I rest) → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.oracle X I rest)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.oracle X I rest) → ℝ≥0∞}
     (k : ∀ x : X,
       RBRSoundnessTree oracleRoles rest curState (fun tr => accepts ⟨x, tr⟩)
         (drawChild oracleRoles draw x) (errChild oracleRoles ε x)) :
-    RBRSoundnessTree oracleRoles (OracleProtocol.oracle X I rest) curState accepts draw ε :=
+    RBRSoundnessTree oracleRoles (OracleProtocolSpec.oracle X I rest) curState accepts draw ε :=
   .proverMove rfl (fun _ => curState) (fun h _ => h) k
 
 /-- Challenge node for an oracle protocol (`OraclePoly`, `oracleRoles`). -/
-abbrev oracleChallenge {C : Type} {rest : OracleProtocol} {curState : Prop}
-    {accepts : OracleTranscript (OracleProtocol.challenge C rest) → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.challenge C rest)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.challenge C rest) → ℝ≥0∞}
+abbrev oracleChallenge {C : Type} {rest : OracleProtocolSpec} {curState : Prop}
+    {accepts : OracleTranscript (OracleProtocolSpec.challenge C rest) → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.challenge C rest)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.challenge C rest) → ℝ≥0∞}
     (nextState : C → Prop)
     (hbound : ¬ curState →
       Pr{let ch ← @id (ProbComp C) (draw ⟨.inl ⟨⟩, rfl⟩)}[nextState ch] ≤
@@ -268,7 +268,7 @@ abbrev oracleChallenge {C : Type} {rest : OracleProtocol} {curState : Prop}
     (k : ∀ ch : C,
       RBRSoundnessTree oracleRoles rest (nextState ch) (fun tr => accepts ⟨ch, tr⟩)
         (drawChild oracleRoles draw ch) (errChild oracleRoles ε ch)) :
-    RBRSoundnessTree oracleRoles (OracleProtocol.challenge C rest) curState accepts draw ε :=
+    RBRSoundnessTree oracleRoles (OracleProtocolSpec.challenge C rest) curState accepts draw ε :=
   .challenge rfl nextState hbound k
 
 /-! ### Structural transformations and cursor evaluation -/
@@ -534,7 +534,7 @@ theorem toRbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0
 /-- A plain verifier is round-by-round sound when every statement outside `inputLanguage` has a
 tree from the false state for the predicate "the verifier accepts validly". -/
 theorem verifier_rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
@@ -548,7 +548,7 @@ theorem verifier_rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type}
 
 /-- An oracle verifier is round-by-round sound when every statement outside `inputLanguage` has a
 tree from the false state for the predicate "the verifier accepts validly". -/
-theorem oracleVerifier_rbrSoundness {protocol : OracleProtocol} {StmtIn StmtOut : Type}
+theorem oracleVerifier_rbrSoundness {protocol : OracleProtocolSpec} {StmtIn StmtOut : Type}
     {In Out : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
     (inputLanguage : Set (StmtIn × In.Data))

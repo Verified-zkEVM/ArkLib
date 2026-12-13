@@ -1,5 +1,49 @@
 # Sumcheck in the interaction layer
 
+## Current status
+
+A PR of 2026-12-10 removed the interaction-layer Sum-check that the rest of this page describes:
+38 modules under `ArkLib/ProofSystem/Sumcheck/` (among them `Indexed`, `Interval*`, `Computable*`,
+`Execution`, `Legacy*`, `Soundness` and `RoundByRound`) and the 18 test files under
+`ArkLibTest/ProofSystem/Sumcheck/` that tested them. The Sum-check in
+[`ArkLib/ProofSystem/Sumcheck/`](../../../ArkLib/ProofSystem/Sumcheck) replaces
+them. Design record [D14](../interaction-rebuild/D14-sumcheck-summands.md) describes it:
+`Sumcheck.Summand.round` is one round over a summand presented by public statements and
+oracles, the loop `Sumcheck.Summand.sumcheck` runs `k` rounds, and
+`sumcheck_completeness`, `sumcheck_rbrSoundness` and `sumcheck_soundness` give its security.
+
+These modules under `ArkLib/ProofSystem/Sumcheck/` stay, because the legacy Binius and
+ring-switching developments or the Sum-check import them, because the blueprint cites
+them (`Spec/General`, which no module except the generated umbrella `ArkLib.lean` imports, and
+`Spec/SingleRound`), or because they prove
+facts about the legacy specification: `Domain`, `Impl/IndexedProjection`, `Impl/Representation`,
+`Spec/General`, `Spec/RoundPolynomial`, `Spec/SingleRound`, `Structured`, `Structured/RoundLemmas`
+and `Structured/SingleRound`. `Impl/OracleProver`, `Impl/Projection` and
+`Spec/PolynomialInterface` stayed at first. The deletion of the legacy Spartan, their only client,
+removed them. The tests `CompositionCertificates`, `LegacyVerifier`,
+`PolynomialOwners`, `Relative` and `Spec/RoundPolynomial` stay, and `Runtime` is new.
+`LegacyVerifier` now builds the legacy two-message transcript locally, since its former source
+`LegacyEquivalence` is removed.
+
+Two clients of the removed modules moved to the Sum-check:
+
+- `scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) runs the honest prover of the
+  two-round loop over `ZMod 17` against its verifier, with challenge handlers that answer
+  fixed values and log them. It checks Horner evaluation, the grid sum and final value of the
+  quadratic `x² + 3xy + 2y² + 5` over `{0, 1, 2}`, the honest first message, an accepting honest
+  run, a run with the distinct challenges `4` and `5` that ends at `q(4, 5) = 12` and logs
+  `[4, 5]`, a rejected false claim, and the rejection of a cheating first message and of a changed
+  second message. `ArkLibTest/ProofSystem/Sumcheck/Runtime.lean` proves that the runtime's initial
+  claim is true and its false claim is false, and states the loop's soundness at that instance.
+- `ArkLibTest/Interactive/Security/RoundByRoundTree.lean` proves the round-by-round soundness of
+  the loop through `RBRSoundnessTree`, where it used the removed `indexedVerifier`
+  before.
+
+The rest of this page records the design of the removed modules and their migration from the old
+interaction layer. It no longer describes code on `main`.
+
+## The removed design
+
 The Sumcheck core has two verifiers. `indexedVerifier` in `Indexed` is the interaction-layer
 verifier over an arbitrary finite indexed domain `D : Fin d → R`. The compatibility `verifier` in
 `Execution` runs the legacy decision fold with routed message queries over an injective domain
@@ -79,7 +123,7 @@ relation.
 | `IntervalSoundness`, `IntervalRoundSoundness` | Interaction-layer suffix RBR soundness, implication bounds, list/injective forms, full-run identity and actual one-round bounds at every variable position. |
 | `FoldComposition`, `BehaviorComposition` | Append equations for generic folds and public intervals, preserving every prover effect, private output and arbitrary original behavior. |
 | `Projection`, `Behavior` | Derived projected handlers, closed execution and the unit-query bound `projectedQuery_isChargeBound`; retained arbitrary original behavior and its final evaluation relation. The polynomial soundness theorems require polynomial input data and do not apply to arbitrary behavior. |
-| `InterpretedPath`, `Interpreted`, `InterpretedExecution` | Shape paths, transcript heads and tails, head queries, tail lifts and views for generic message trees, shared with `Tree`, `Indexed` and the legacy route; passive verification for generic message representations, the carrier transport of provers and challenge implementations (`transportFocal`, its constant-output instance `transportProver`, `transportDraw`), and effect-preserving execution interpretation. The polynomial fold in `Fold` abbreviates this verification at polynomial evaluation. |
+| `InterpretedPath`, `Interpreted`, `InterpretedExecution` | Paths of the protocol spec, transcript heads and tails, head queries, tail lifts and views for generic message trees, shared with `Tree`, `Indexed` and the legacy route; passive verification for generic message representations, the carrier transport of provers and challenge implementations (`transportFocal`, its constant-output instance `transportProver`, `transportDraw`), and effect-preserving execution interpretation. The polynomial fold in `Fold` abbreviates this verification at polynomial evaluation. |
 | `ComputableProjection`, `ComputableInterval`, `ComputableSoundness` | The connection from the CompPoly enumeration of `Impl/IndexedProjection` to the indexed projection, concrete honest interval folds, execution interpretation, completeness and interaction-layer suffix soundness. |
 | `LegacyProtocol`, `Execution`, `Completeness` | Compatibility honest prover, decision, closed-form runs and direct completeness. |
 | `LegacyProjection`, `Composition` | Separate legacy projection and decision-fold comparisons. |
@@ -290,7 +334,10 @@ the individual degree bound. `toOracleStatement` reads an input as the mathemati
 
 ### Runtime checks
 
-`scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) compiles and runs the computable
+This subsection describes the runtime before the removal. [Current status](#current-status) lists
+the checks that the runtime makes now.
+
+`scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) compiled and ran the computable
 instance over `ZMod 17`. The challenge handler answers a fixed value and logs each draw; the
 prover-event handler answers prover events from a fixed table and logs each event. The log holds prover
 events `.inl i` and challenge draws `.inr j` in execution order.

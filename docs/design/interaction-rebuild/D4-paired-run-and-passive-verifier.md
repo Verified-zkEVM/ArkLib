@@ -125,7 +125,7 @@ layers. Legacy execution (`Prover.processRound`, `OracleReduction/Execution.lean
 the challenge, then runs `receiveChallenge`'s effect, then applies the result to the challenge.
 That is `runWith .counterpartFirst`: at a challenge node the sampler's slot (the draw) precedes the
 prover's slot; at message nodes and at the leaf the sampler's slots are `pure`, so the order there
-is immaterial. Hence, for every protocol shape, including protocols that open with a challenge and
+is immaterial. Hence, for every protocol spec, including protocols that open with a challenge and
 protocols with consecutive challenges:
 
 - the run of an embedded legacy reduction equals `runWith .counterpartFirst` of the embedded
@@ -151,7 +151,7 @@ counterpart-first, and `hSeam` is the cost of composing under that schedule.
 
 The current interaction layer's verifier is an active counterpart that may reject in any round,
 and `legacy-layer-limitations.md` (lines 38–42) lists the legacy verifier's acting only after the
-interaction as a limitation. The rebuild reverses that judgment: the legacy shape is the intended
+interaction as a limitation. The rebuild reverses that judgment: the legacy protocol spec is the intended
 one. Under the commitment that nothing rejects early, the verifier needs no access at
 intermediate nodes, which removes the per-node access machinery (record D6).
 

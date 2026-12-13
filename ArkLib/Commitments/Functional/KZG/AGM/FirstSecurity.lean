@@ -75,12 +75,13 @@ theorem evalBindingWins_bindingWitness (vk : Fin 2 → G₂)
     exact ⟨i, hi.2⟩
 
 omit [SampleableType F] [DecidableEq G₂] in
-/-- A function-binding winner supplies the all-accepted binding witness. -/
-theorem functionBindingWins_bindingWitness (vk : Fin 2 → G₂)
-    (out : Output F G₁ G₂ (List (F × F)))
-    (h : functionBindingWins (n := n) e g₁ vk (point out 0, openings id out) = true) :
-    bindingWitness (n := n) e g₁ vk id out := by
-  have hx := functionBindingWins_implies_extract (n := n) vk out h
+/-- A function-binding winner supplies the all-accepted binding witness. The claims are read
+from the output data by `claims`. -/
+theorem functionBindingWins_bindingWitness (claims : D → List (F × F)) (vk : Fin 2 → G₂)
+    (out : Output F G₁ G₂ D)
+    (h : functionBindingWins (n := n) e g₁ vk (point out 0, openings claims out) = true) :
+    bindingWitness (n := n) e g₁ vk claims out := by
+  have hx := functionBindingWins_implies_extract (n := n) claims vk out h
   constructor
   · simp only [functionBindingWins, Bool.and_eq_true] at h
     exact List.all_eq_true.mp h.1
@@ -117,6 +118,6 @@ theorem functionBinding_le_pairingDLog_first (he : e g₁ g₂ ≠ 0)
   simpa only [functionBindingExperiment, toFunctionBindingAdversary, bind_map_left] using
     binding_le_pairingDLog_first he roots hroots id A
       (fun vk out => functionBindingWins (n := n) e g₁ vk (point out 0, openings id out))
-      (functionBindingWins_bindingWitness (n := n))
+      (functionBindingWins_bindingWitness (n := n) id)
 
 end KZG.AGM

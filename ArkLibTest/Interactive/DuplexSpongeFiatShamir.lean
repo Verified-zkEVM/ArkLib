@@ -21,23 +21,36 @@ private instance : SpongeSize UInt8 where
 
 private abbrev Word := Vector UInt8 1
 
-private def protocol : Protocol :=
-  .message Word fun _ => .challenge Word (.message Word fun _ => .done)
+private def echoProtocol (len : Nat) : ProtocolSpec :=
+  .message (Vector UInt8 len) fun _ =>
+    .challenge (Vector UInt8 len) (.message (Vector UInt8 len) fun _ => .done)
 
-private def codec : DuplexSponge.Codec protocol UInt8 where
-  messageSize _ := 1
-  challengeSize _ := 1
+private def echoCodec (len : Nat) : DuplexSponge.Codec (echoProtocol len) UInt8 where
+  messageSize _ := len
+  challengeSize _ := len
   encode := fun ⟨node, h⟩ v =>
     match node with
     | .inl _ => v
     | .inr ⟨_, .inl _⟩ => nomatch h
     | .inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩ => v
     | .inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, node⟩⟩⟩ => nomatch node
-  encode_injective := fun ⟨node, h⟩ =>
+  parse := fun ⟨node, h⟩ word =>
     match node with
-    | .inl _ => Function.injective_id
+    | .inl _ => some word
     | .inr ⟨_, .inl _⟩ => nomatch h
-    | .inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩ => Function.injective_id
+    | .inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩ => some word
+    | .inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, node⟩⟩⟩ => nomatch node
+  parse_encode := fun ⟨node, h⟩ _ =>
+    match node with
+    | .inl _ => rfl
+    | .inr ⟨_, .inl _⟩ => nomatch h
+    | .inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩ => rfl
+    | .inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, node⟩⟩⟩ => nomatch node
+  encode_of_parse_eq_some := fun ⟨node, h⟩ _ _ hparse =>
+    match node with
+    | .inl _ => (Option.some.inj hparse).symm
+    | .inr ⟨_, .inl _⟩ => nomatch h
+    | .inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩ => (Option.some.inj hparse).symm
     | .inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, node⟩⟩⟩ => nomatch node
   decode := fun ⟨node, h⟩ v =>
     match node with
@@ -49,6 +62,9 @@ private def codec : DuplexSponge.Codec protocol UInt8 where
     | .inl _ => nomatch h
     | .inr ⟨_, .inl _⟩ => Function.surjective_id
     | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
+
+private abbrev protocol := echoProtocol 1
+private abbrev codec := echoCodec 1
 
 private abbrev ambient : OracleSpec Unit := Unit →ₒ Vector UInt8 2
 
@@ -77,7 +93,7 @@ private def runProver :=
   (simulateQ (privateImpl + publicImpl) (compiled.prover () ())).run #[]
 
 private def runVerifier (proof : DuplexSponge.Proof UInt8 2 protocol) :=
-  let tr : Transcript (Protocol.narg _) := ⟨proof, ()⟩
+  let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
   (simulateQ publicImpl (compiled.verifier.verify () tr).run).run #[]
 
 -- The compiler's explicit source lift keeps private and ambient queries out of all public
@@ -110,7 +126,7 @@ run_cmd do
 
 /-! The prover and verifier both process a trailing verifier message. -/
 
-private def trailingProtocol : Protocol := .message Word fun _ => .challenge Word .done
+private def trailingProtocol : ProtocolSpec := .message Word fun _ => .challenge Word .done
 
 private def trailingCodec : DuplexSponge.Codec trailingProtocol UInt8 where
   messageSize _ := 1
@@ -120,9 +136,19 @@ private def trailingCodec : DuplexSponge.Codec trailingProtocol UInt8 where
     | .inl _ => v
     | .inr ⟨_, .inl _⟩ => nomatch h
     | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
-  encode_injective := fun ⟨node, h⟩ =>
+  parse := fun ⟨node, h⟩ word =>
     match node with
-    | .inl _ => Function.injective_id
+    | .inl _ => some word
+    | .inr ⟨_, .inl _⟩ => nomatch h
+    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
+  parse_encode := fun ⟨node, h⟩ _ =>
+    match node with
+    | .inl _ => rfl
+    | .inr ⟨_, .inl _⟩ => nomatch h
+    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
+  encode_of_parse_eq_some := fun ⟨node, h⟩ _ _ hparse =>
+    match node with
+    | .inl _ => (Option.some.inj hparse).symm
     | .inr ⟨_, .inl _⟩ => nomatch h
     | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
   decode := fun ⟨node, h⟩ v =>
@@ -148,7 +174,7 @@ private def trailingCompiled :=
     2 (liftM (ambient.query ()))
 
 private def runTrailingVerifier (proof : DuplexSponge.Proof UInt8 2 trailingProtocol) :=
-  let tr : Transcript (Protocol.narg _) := ⟨proof, ()⟩
+  let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
   (simulateQ publicImpl
     (trailingCompiled.verifier.verify () tr).run).run #[]
 
@@ -167,7 +193,7 @@ run_cmd do
 
 /-! When the first move is a verifier message, the prover squeezes it immediately after salting. -/
 
-private def leadingProtocol : Protocol := .challenge Word (.message Word fun _ => .done)
+private def leadingProtocol : ProtocolSpec := .challenge Word (.message Word fun _ => .done)
 
 private def leadingCodec : DuplexSponge.Codec leadingProtocol UInt8 where
   messageSize _ := 1
@@ -177,10 +203,20 @@ private def leadingCodec : DuplexSponge.Codec leadingProtocol UInt8 where
     | .inl _ => nomatch h
     | .inr ⟨⟨⟩, .inl _⟩ => v
     | .inr ⟨⟨⟩, .inr ⟨_, node⟩⟩ => nomatch node
-  encode_injective := fun ⟨node, h⟩ =>
+  parse := fun ⟨node, h⟩ word =>
     match node with
     | .inl _ => nomatch h
-    | .inr ⟨⟨⟩, .inl _⟩ => Function.injective_id
+    | .inr ⟨⟨⟩, .inl _⟩ => some word
+    | .inr ⟨⟨⟩, .inr ⟨_, node⟩⟩ => nomatch node
+  parse_encode := fun ⟨node, h⟩ _ =>
+    match node with
+    | .inl _ => nomatch h
+    | .inr ⟨⟨⟩, .inl _⟩ => rfl
+    | .inr ⟨⟨⟩, .inr ⟨_, node⟩⟩ => nomatch node
+  encode_of_parse_eq_some := fun ⟨node, h⟩ _ _ hparse =>
+    match node with
+    | .inl _ => nomatch h
+    | .inr ⟨⟨⟩, .inl _⟩ => (Option.some.inj hparse).symm
     | .inr ⟨⟨⟩, .inr ⟨_, node⟩⟩ => nomatch node
   decode := fun ⟨node, h⟩ v =>
     match node with
@@ -205,7 +241,7 @@ private def leadingCompiled :=
     2 (liftM (ambient.query ()))
 
 private def runLeadingVerifier (proof : DuplexSponge.Proof UInt8 2 leadingProtocol) :=
-  let tr : Transcript (Protocol.narg _) := ⟨proof, ()⟩
+  let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
   (simulateQ publicImpl
     (leadingCompiled.verifier.verify () tr).run).run #[]
 
@@ -224,21 +260,35 @@ run_cmd do
 
 /-! The first prover message selects whether the reduction has a final verifier message. -/
 
-private def branchingTail : Bool → Protocol
+private def branchingTail : Bool → ProtocolSpec
   | false => .done
   | true => .challenge Word .done
 
-private def branchingProtocol : Protocol := .message Bool branchingTail
+private def branchingProtocol : ProtocolSpec := .message Bool branchingTail
 
 private def branchWord (b : Bool) : Word := #v[if b then 13 else 12]
 
-private theorem branchWord_injective : Function.Injective branchWord := by
-  intro x y h
-  cases x <;> cases y
-  · rfl
-  · exact False.elim ((by decide : branchWord false ≠ branchWord true) h)
-  · exact False.elim ((by decide : branchWord true ≠ branchWord false) h)
-  · rfl
+private def parseBranchWord (word : Word) : Option Bool :=
+  if word = branchWord false then some false
+  else if word = branchWord true then some true
+  else none
+
+private theorem parseBranchWord_encode (b : Bool) :
+    parseBranchWord (branchWord b) = some b := by
+  cases b <;> decide
+
+private theorem encode_of_parseBranchWord_eq_some {word : Word} {b : Bool}
+    (h : parseBranchWord word = some b) : branchWord b = word := by
+  unfold parseBranchWord at h
+  split at h
+  · rename_i hword
+    cases Option.some.inj h
+    exact hword.symm
+  · split at h
+    · rename_i hword
+      cases Option.some.inj h
+      exact hword.symm
+    · contradiction
 
 private def branchingCodec : DuplexSponge.Codec branchingProtocol UInt8 where
   messageSize _ := 1
@@ -249,9 +299,21 @@ private def branchingCodec : DuplexSponge.Codec branchingProtocol UInt8 where
     | .inr ⟨false, node⟩ => nomatch node
     | .inr ⟨true, .inl _⟩ => nomatch h
     | .inr ⟨true, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
-  encode_injective := fun ⟨node, h⟩ =>
+  parse := fun ⟨node, h⟩ word =>
     match node with
-    | .inl _ => branchWord_injective
+    | .inl _ => parseBranchWord word
+    | .inr ⟨false, node⟩ => nomatch node
+    | .inr ⟨true, .inl _⟩ => nomatch h
+    | .inr ⟨true, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
+  parse_encode := fun ⟨node, h⟩ message =>
+    match node with
+    | .inl _ => parseBranchWord_encode message
+    | .inr ⟨false, node⟩ => nomatch node
+    | .inr ⟨true, .inl _⟩ => nomatch h
+    | .inr ⟨true, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
+  encode_of_parse_eq_some := fun ⟨node, h⟩ _ _ hparse =>
+    match node with
+    | .inl _ => encode_of_parseBranchWord_eq_some hparse
     | .inr ⟨false, node⟩ => nomatch node
     | .inr ⟨true, .inl _⟩ => nomatch h
     | .inr ⟨true, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
@@ -286,13 +348,17 @@ private def branchingCompiled := Reduction.duplexSpongeFiatShamir branchingSourc
   2 (liftM (ambient.query ()))
 
 run_cmd do
+  let root : MessageNode branchingProtocol := ⟨.inl (), rfl⟩
+  let parse : Word → Option Bool := branchingCodec.parse root
+  unless parse #v[12] == some false && parse #v[13] == some true && (parse #v[14]).isNone do
+    throwError "the Boolean message parser did not recognize exactly the two codewords"
   for branch in [false, true] do
     let program := do
       let ⟨proof, finish⟩ ← branchingCompiled.prover () branch
       let result ← finish
       pure (proof, result)
     let ((proof, proverOut), proverTrace) := (simulateQ (privateImpl + publicImpl) program).run #[]
-    let tr : Transcript (Protocol.narg _) := ⟨proof, ()⟩
+    let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
     let (verified, verifierTrace) :=
       (simulateQ publicImpl (branchingCompiled.verifier.verify () tr).run).run #[]
     let word : Word := if branch then #v[14] else #v[0]
@@ -323,7 +389,8 @@ private instance (c : ChallengeNode plainRoles protocol) :
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (DecidableEq Word)
 
 private instance (c : ChallengeNode plainRoles protocol) :
-    FinEnum (Vector UInt8 (codec.challengeSize c)) := vectorFinEnum UInt8 _
+    FinEnum (Vector UInt8 (codec.challengeSize c)) :=
+  FinEnum.ofEquiv _ (Equiv.rootVectorEquivFin (α := UInt8) (n := _))
 
 private def maskedSource :
     Interactive.Proof ambient protocol Unit UInt8 where
@@ -365,7 +432,7 @@ private def programmedImpl (edges : List (Vector UInt8 2 × Vector UInt8 2)) :
 
 private def runMaskedVerifier (edges : List (Vector UInt8 2 × Vector UInt8 2))
     (proof : DuplexSponge.Proof UInt8 2 protocol) :=
-  let tr : Transcript (Protocol.narg _) := ⟨proof, ()⟩
+  let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
   (simulateQ (programmedImpl edges)
     (maskedCompiled.verifier.verify () tr).run).run #[]
 
@@ -394,25 +461,27 @@ run_cmd do
     throwError "the verifier accepted the simulated proof without the programmed edges"
 
 /-- A zero-round simulated view has an empty path and no programmed edges. -/
-private def emptyCodec : DuplexSponge.Codec Protocol.done UInt8 where
+private def emptyCodec : DuplexSponge.Codec ProtocolSpec.done UInt8 where
   messageSize node := nomatch node.1
   challengeSize node := nomatch node.1
   encode node := nomatch node.1
-  encode_injective node := nomatch node.1
+  parse node := nomatch node.1
+  parse_encode node := nomatch node.1
+  encode_of_parse_eq_some node := nomatch node.1
   decode node := nomatch node.1
   decode_surjective node := nomatch node.1
 
-private def emptySampler : ChallengeSampler Protocol.done emptyCodec where
+private def emptySampler : ChallengeSampler ProtocolSpec.done emptyCodec where
   sample node := nomatch node.1
 
-private def emptyViewSimulator : HonestVerifierSimulator ambient Unit Protocol.done :=
+private def emptyViewSimulator : HonestVerifierSimulator ambient Unit ProtocolSpec.done :=
   fun _ =>
-    let tr : Transcript Protocol.done := ⟨⟩
+    let tr : Transcript ProtocolSpec.done := ⟨⟩
     pure (some ⟨tr.path, ⟨tr, rfl⟩, []⟩)
 
 run_cmd do
   let simulator := zkSimulator (StmtIn := Unit) (U := UInt8)
-    Protocol.done emptyCodec emptySampler (uniformSalt 1)
+    ProtocolSpec.done emptyCodec emptySampler (uniformSalt 1)
     (.ofStateless ambientImpl) emptyViewSimulator
   let (result, trace) := (simulateQ (privateImpl + publicImpl) (simulator ())).run #[]
   let some (proof, program) := result
@@ -448,7 +517,7 @@ run_cmd do
   unless edges.length == 1 do
     throwError "expected one programmed edge for the terminal verifier message: {edges.length}"
   let proofBranch : Bool := proof.2.1
-  let tr : Transcript (Protocol.narg _) := ⟨proof, ()⟩
+  let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
   let (verified, trace) :=
     (simulateQ (programmedImpl edges) (branchingCompiled.verifier.verify () tr).run).run #[]
   unless proofBranch && verified == some (#v[42] : Word) && trace.contains "programmed" do
@@ -466,10 +535,10 @@ private theorem hasBudget : Codec.HasHonestBudget protocol codec 3 := by
   refine ⟨?_, fun _ => ⟨?_, ?_, fun _ => trivial⟩⟩
   · change 1 ≤ 3
     decide
-  · simp only [Codec.child, codec]
+  · simp only [Codec.child, codec, echoCodec]
     change 1 ≤ 2
     decide
-  · simp only [Codec.child, codec]
+  · simp only [Codec.child, codec, echoCodec]
     change 1 ≤ 1
     decide
 
@@ -499,5 +568,64 @@ private theorem firstHybrid_bound {Output : Type}
   rw [hH, hR, hC, card_UInt8] at h
   refine h.trans (le_of_eq ?_)
   norm_num
+
+section WideRate
+
+local instance (priority := high) : SpongeSize UInt8 where
+  N := 4
+  R := 3
+
+private abbrev WideWord := Vector UInt8 4
+private abbrev WideLog := Array (String × List UInt8)
+
+private def wideSource : Interactive.Proof ambient (echoProtocol 4) Bool Unit where
+  prover _ _ := pure ⟨#v[21, 22, 23, 24], pure fun challenge =>
+    pure ⟨challenge, pure default⟩⟩
+  verifier.verify _ tr :=
+    let challenge : WideWord := tr.2.1
+    guard (challenge == tr.2.2.1)
+
+private def wideCompiled :=
+  Reduction.duplexSpongeFiatShamir wideSource (echoCodec 4) 2 (pure #v[7, 11])
+
+private def widePublicImpl :
+    QueryImpl (ambient + duplexSpongeOracle Bool UInt8) (StateM WideLog) where
+  toFun
+    | .inl _ => fun log => (#v[0, 0], log.push ("ambient", []))
+    | .inr (.inl stmt) => fun log =>
+      let capacity : UInt8 := if stmt then 1 else 0
+      (#v[capacity], log.push ("hash", [capacity]))
+    | .inr (.inr (.inl state)) => fun log =>
+      (state.set 0 (state[0] + state[3]), log.push ("forward", state.toList))
+    | .inr (.inr (.inr state)) => fun log =>
+      (state.set 0 (state[0] - state[3]), log.push ("inverse", state.toList))
+
+private def widePrivateImpl : QueryImpl unifSpec (StateM WideLog) :=
+  ⟨fun _ log => (0, log.push ("uniform", []))⟩
+
+-- Both runners cross the block boundary during absorb and squeeze. The statement hash
+-- changes the capacity and therefore changes the verifier message.
+run_cmd do
+  for stmt in [false, true] do
+    let (out, proverTrace) :=
+      (simulateQ (widePrivateImpl + widePublicImpl) (wideCompiled.prover stmt ())).run #[]
+    let proof := out.1
+    let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
+    let (accepted, verifierTrace) :=
+      (simulateQ widePublicImpl (wideCompiled.verifier.verify stmt tr).run).run #[]
+    let capacity : UInt8 := if stmt then 1 else 0
+    let expectedTrace : WideLog := #[
+      ("hash", [capacity]),
+      ("forward", [7, 11, 21, capacity]),
+      ("forward", [22, 23, 24, capacity]),
+      ("forward", [22 + capacity, 23, 24, capacity]),
+      ("forward", [22 + capacity, 23, 24, capacity])]
+    let response : WideWord := proof.2.2.2.1
+    unless accepted.isSome && response == #v[22 + capacity, 23, 24, 22 + capacity + capacity] do
+      throwError "unexpected wide-rate response for statement {stmt}"
+    unless proverTrace == expectedTrace && verifierTrace == expectedTrace do
+      throwError "unexpected wide-rate oracle trace for statement {stmt}: {proverTrace}"
+
+end WideRate
 
 end Interactive.Tests.DuplexSpongeFiatShamir

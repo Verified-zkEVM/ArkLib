@@ -27,20 +27,20 @@ namespace Interactive.DuplexSponge
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 /-- Executable conditional samplers for the decoder fibers at challenge nodes. -/
-structure ChallengeSampler {U : Type} (protocol : Protocol) (codec : Codec protocol U) where
+structure ChallengeSampler {U : Type} (protocol : ProtocolSpec) (codec : Codec protocol U) where
   sample : (node : ChallengeNode plainRoles protocol) →
     (challenge : Move plainRoles (node.val.position protocol)) →
     ProbComp {encoded : Vector U (codec.challengeSize node) //
       codec.decode node encoded = challenge}
 
 /-- Restrict the challenge sampler to the selected subtree. -/
-def ChallengeSampler.child {U : Type} {a : PlainPos} {next : PlainPoly.B a → Protocol}
+def ChallengeSampler.child {U : Type} {a : PlainPos} {next : PlainPoly.B a → ProtocolSpec}
     {codec : Codec (.liftBind a next) U} (sampler : ChallengeSampler (.liftBind a next) codec)
     (branch : PlainPoly.B a) : ChallengeSampler (next branch) (codec.child branch) where
   sample node challenge := sampler.sample ⟨.inr ⟨branch, node.val⟩, node.property⟩ challenge
 
 /-- Uniformly choose an encoded preimage at each challenge node using concrete enumerations. -/
-def ChallengeSampler.uniform {U : Type} {protocol : Protocol} (codec : Codec protocol U)
+def ChallengeSampler.uniform {U : Type} {protocol : ProtocolSpec} (codec : Codec protocol U)
     [∀ node : ChallengeNode plainRoles protocol,
       DecidableEq (Move plainRoles (node.val.position protocol))]
     [∀ node : ChallengeNode plainRoles protocol,
@@ -63,9 +63,10 @@ variable {ι StmtIn U : Type} {ambient : OracleSpec ι}
   [SpongeUnit U] [SpongeSize U] [FinEnum U] [Nonempty U]
 
 /-- Follow the simulated transcript through every move of the full-walk compiler.
-Each programmed positive squeeze starts at an exhausted cursor in the protocols covered by
-the zero-knowledge proof. -/
-def compileTranscriptSponge : (protocol : Protocol) → (codec : Codec protocol U) →
+Precondition: each non-empty challenge squeeze begins at an exhausted squeeze cursor
+(`sponge.squeezePos = Fin.last (SpongeSize.R U)`), as supplied by `NondegenerateRounds` when
+proving zero knowledge; otherwise `programBlocks` does not match an unaligned squeeze. -/
+def compileTranscriptSponge : (protocol : ProtocolSpec) → (codec : Codec protocol U) →
     (sampler : ChallengeSampler protocol codec) →
     (tr : Interactive.Transcript protocol) → (sponge : CanonicalDuplexSponge U) →
     OracleComp (unifSpec + forwardPermutationOracle (CanonicalSpongeState U))
@@ -85,8 +86,9 @@ def compileTranscriptSponge : (protocol : Protocol) → (codec : Codec protocol 
     pure (result.program ++ following)
 
 /-- Compile an honest-verifier view into a salted proof and the permutation program that makes
-the sponge squeeze the sampled challenge encodings. -/
-def compileView (protocol : Protocol) {δ : Nat} (codec : Codec protocol U)
+the sponge squeeze the sampled challenge encodings (requiring cursor alignment on positive
+squeezes and `FreshProgram` freshness when installed into `idealWorld`). -/
+def compileView (protocol : ProtocolSpec) {δ : Nat} (codec : Codec protocol U)
     (sampler : ChallengeSampler protocol codec)
     (sampleSalt : ProbComp (Vector U δ)) (stmt : StmtIn)
     (view : HonestVerifierView ambient protocol) :
@@ -111,7 +113,7 @@ def compileView (protocol : Protocol) {δ : Nat} (codec : Codec protocol U)
 
 /-- The adaptive-NARG simulator: sample an honest-verifier view, then compile it into a
 salted proof and a permutation program. A failed source simulator proposes no proof. -/
-def zkSimulator (protocol : Protocol) {δ : Nat} (codec : Codec protocol U)
+def zkSimulator (protocol : ProtocolSpec) {δ : Nat} (codec : Codec protocol U)
     (sampler : ChallengeSampler protocol codec)
     (sampleSalt : ProbComp (Vector U δ))
     [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U]

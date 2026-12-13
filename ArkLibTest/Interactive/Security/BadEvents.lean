@@ -81,17 +81,19 @@ variable (R : Type) [Field R] [DecidableEq R] (d : ℕ)
 abbrev zeroSlot : Choreo.OracleSlot :=
   ⟨R⦃≤ d⦄[X] × R⦃≤ d⦄[X], OracleInterface.instProd⟩
 
-/-- The protocol of `foldZeroTest`: a challenge `α`, an oracle message, then a challenge `z`. -/
-abbrev foldZeroProto : OracleProtocol :=
-  OracleProtocol.challenge R
-    (OracleProtocol.oracle R⦃≤ d⦄[X] inferInstance
-      (OracleProtocol.challenge R OracleProtocol.done))
+/-- The protocol spec of `foldZeroTest`: a challenge `α`, an oracle message, then a
+challenge `z`. -/
+abbrev foldZeroProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.challenge R
+    (OracleProtocolSpec.oracle R⦃≤ d⦄[X] inferInstance
+      (OracleProtocolSpec.challenge R OracleProtocolSpec.done))
 
 /-- **The batched zero test.** The verifier folds the input polynomials `f₀, f₁` into
 `g = f₀ + α f₁` with a random `α`, checks `g` against the fold at a random point `z`, and checks
 `g(z) = 0`. -/
 noncomputable def foldZeroTest :
-    Choreo.OracleScript Unit (zeroSlot R d).bundle Unit OracleBundle.empty (foldZeroProto R d) :=
+    Choreo.OracleScript Unit (zeroSlot R d).bundle Unit OracleBundle.empty
+      (foldZeroProtocolSpec R d) :=
   protocol
     input (), oracles f
     verifier sends challenge α : R
@@ -117,8 +119,8 @@ variable [Fintype R] [SampleableType R]
 def zeroLanguage : Set (Unit × (zeroSlot R d).bundle.Data) :=
   {x | x.2 = (0, 0)}
 
-/-- Uniform draws at both challenge nodes of `foldZeroProto`. -/
-def foldZeroDraw : QueryImpl (challengeSpec oracleRoles (foldZeroProto R d)) ProbComp :=
+/-- Uniform draws at both challenge nodes of `foldZeroProtocolSpec`. -/
+def foldZeroDraw : QueryImpl (challengeSpec oracleRoles (foldZeroProtocolSpec R d)) ProbComp :=
   ⟨fun
     | ⟨.inl ⟨⟩, _⟩ => (SampleableType.selectElem : ProbComp R)
     | ⟨.inr ⟨_, .inl ⟨⟩⟩, h⟩ => nomatch h
@@ -126,7 +128,7 @@ def foldZeroDraw : QueryImpl (challengeSpec oracleRoles (foldZeroProto R d)) Pro
     | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, n⟩⟩⟩, _⟩ => n.elim⟩
 
 /-- The errors: `1 / |R|` at the fold challenge `α` and `d / |R|` at the query challenge `z`. -/
-noncomputable def foldZeroErr : ChallengeNode oracleRoles (foldZeroProto R d) → ℝ≥0∞
+noncomputable def foldZeroErr : ChallengeNode oracleRoles (foldZeroProtocolSpec R d) → ℝ≥0∞
   | ⟨.inl ⟨⟩, _⟩ => (Fintype.card R : ℝ≥0∞)⁻¹
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inl ⟨⟩⟩⟩, _⟩ => (d : ℝ≥0∞) / Fintype.card R
@@ -137,7 +139,7 @@ noncomputable def foldZeroErr : ChallengeNode oracleRoles (foldZeroProto R d) �
 /-- The bad events of `foldZeroTest` on the input oracles `(f₀, f₁)`: the fold challenge `α` is bad
 when `f₀ + α f₁ = 0`, and the query challenge `z` is bad when `z` is a root of `f₀ + α f₁`. -/
 def foldZeroBad (x : Unit × (zeroSlot R d).bundle.Data) :
-    BadEventTree oracleRoles (foldZeroProto R d) :=
+    BadEventTree oracleRoles (foldZeroProtocolSpec R d) :=
   .oracleChallenge (fun α : R => x.2.1 + α • x.2.2 = 0) fun α =>
   .oracle fun _ =>
   .oracleChallenge (fun z : R => (x.2.1 + α • x.2.2).1.eval z = 0) fun _ =>
@@ -203,7 +205,7 @@ omit [Fintype R] [SampleableType R] in
 /-- If both checks of `foldZeroTest` pass, `z` is a root of `f₀ + α f₁`: the bad event of `z` has
 occurred. -/
 theorem foldZeroBad_occurs (x : Unit × (zeroSlot R d).bundle.Data)
-    (tr : OracleTranscript (foldZeroProto R d))
+    (tr : OracleTranscript (foldZeroProtocolSpec R d))
     (hchecks : ∀ chk ∈ ((foldZeroTest R d x.1).eval x.2 tr).1, chk.holds = true) :
     (foldZeroBad R d x).Occurs tr := by
   obtain ⟨⟨⟩, f₀, f₁⟩ := x
@@ -229,11 +231,11 @@ theorem foldZeroTest_rbrSoundness :
     foldZeroBad_bounded fun x _ tr hchecks _ => foldZeroBad_occurs x tr hchecks
 
 omit [DecidableEq R] [SampleableType R] in
-/-- Every path of `foldZeroProto` meets both challenges, and their errors sum to
+/-- Every path of `foldZeroProtocolSpec` meets both challenges, and their errors sum to
 `(1 + d) / |R|`. -/
 theorem iSup_sum_foldZeroErr_le :
-    (⨆ path : Path (foldZeroProto R d),
-        ∑ c ∈ challengeNodesOn oracleRoles (foldZeroProto R d) path, foldZeroErr R d c) ≤
+    (⨆ path : Path (foldZeroProtocolSpec R d),
+        ∑ c ∈ challengeNodesOn oracleRoles (foldZeroProtocolSpec R d) path, foldZeroErr R d c) ≤
       (1 + d : ℝ≥0∞) / Fintype.card R := by
   refine iSup_le fun ⟨α, ⟨g, ⟨z, ⟨⟩⟩⟩⟩ => ?_
   rw [sum_challengeNodesOn_receiver (h := rfl), sum_challengeNodesOn_sender (h := rfl),
@@ -274,12 +276,12 @@ example : (2 / 5 : ℝ≥0∞) < 1 := by
 section Agree
 
 /-- The plain protocol of `agreeTest`: two challenges. -/
-abbrev agreeProto : Protocol :=
-  Protocol.challenge Bool (Protocol.challenge Bool Protocol.done)
+abbrev agreeProtocolSpec : ProtocolSpec :=
+  ProtocolSpec.challenge Bool (ProtocolSpec.challenge Bool ProtocolSpec.done)
 
 /-- **The agreement test.** The verifier draws two bits `r₁, r₂`, checks that they agree, and
 outputs `r₂`. -/
-def agreeTest : Choreo.PlainScript Unit Bool agreeProto :=
+def agreeTest : Choreo.PlainScript Unit Bool agreeProtocolSpec :=
   protocol
     input ()
     verifier sends challenge r₁ : Bool
@@ -292,22 +294,22 @@ theorem eval_agreeTest (r₁ r₂ : Bool) :
     (agreeTest ()).eval () ⟨r₁, ⟨r₂, ⟨⟩⟩⟩ = ([⟨"agree", decide (r₁ = r₂)⟩], r₂, ()) :=
   rfl
 
-/-- Uniform draws at both challenge nodes of `agreeProto`. -/
-def agreeDraw : QueryImpl (challengeSpec plainRoles agreeProto) ProbComp :=
+/-- Uniform draws at both challenge nodes of `agreeProtocolSpec`. -/
+def agreeDraw : QueryImpl (challengeSpec plainRoles agreeProtocolSpec) ProbComp :=
   ⟨fun
     | ⟨.inl ⟨⟩, _⟩ => (SampleableType.selectElem : ProbComp Bool)
     | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => (SampleableType.selectElem : ProbComp Bool)
     | ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim⟩
 
 /-- The errors: `1 / 2` at the first challenge and `0` at the second. -/
-noncomputable def agreeErr : ChallengeNode plainRoles agreeProto → ℝ≥0∞
+noncomputable def agreeErr : ChallengeNode plainRoles agreeProtocolSpec → ℝ≥0∞
   | ⟨.inl ⟨⟩, _⟩ => 2⁻¹
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => 0
   | ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim
 
 /-- The bad events of `agreeTest`: the first challenge is bad when `r₁ = true`, and the second
 challenge is never bad. -/
-def agreeBad (_ : Unit) : BadEventTree plainRoles agreeProto :=
+def agreeBad (_ : Unit) : BadEventTree plainRoles agreeProtocolSpec :=
   .plainChallenge (fun r₁ : Bool => r₁ = true) fun _ =>
   .plainChallenge (fun _ : Bool => False) fun _ =>
   .done
@@ -325,7 +327,7 @@ theorem agreeBad_bounded (x : Unit) : (agreeBad x).Bounded agreeDraw agreeErr :=
 
 /-- If the check of `agreeTest` passes and the output `r₂` is `true`, then `r₁ = true`: the bad
 event of the first challenge has occurred. The proof uses only this earlier event. -/
-theorem agreeBad_occurs (x : Unit) (tr : Transcript agreeProto)
+theorem agreeBad_occurs (x : Unit) (tr : Transcript agreeProtocolSpec)
     (hchecks : ∀ chk ∈ ((agreeTest x).eval () tr).1, chk.holds = true)
     (hout : ((agreeTest x).eval () tr).2.1 ∈ ({true} : Set Bool)) :
     (agreeBad x).Occurs tr := by
@@ -371,10 +373,10 @@ theorem agreeTest_rbrSoundness {σ : Type} [Nonempty σ]
   Choreo.verifier_rbrSoundness_of_badEvents agreeTest impl ∅ {true} agreeDraw agreeErr agreeBad
     (fun x _ => agreeBad_bounded x) fun x _ tr hchecks hout => agreeBad_occurs x tr hchecks hout
 
-/-- Every path of `agreeProto` meets both challenges, and their errors sum to `1 / 2 + 0`. -/
+/-- Every path of `agreeProtocolSpec` meets both challenges, and their errors sum to `1 / 2 + 0`. -/
 theorem iSup_sum_agreeErr_le :
-    (⨆ path : Path agreeProto,
-        ∑ c ∈ challengeNodesOn plainRoles agreeProto path, agreeErr c) ≤ 2⁻¹ := by
+    (⨆ path : Path agreeProtocolSpec,
+        ∑ c ∈ challengeNodesOn plainRoles agreeProtocolSpec path, agreeErr c) ≤ 2⁻¹ := by
   refine iSup_le fun ⟨r₁, ⟨r₂, ⟨⟩⟩⟩ => ?_
   rw [sum_challengeNodesOn_receiver (h := rfl), sum_challengeNodesOn_receiver (h := rfl),
     challengeNodesOn_pure, Finset.sum_empty, add_zero]

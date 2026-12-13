@@ -98,7 +98,7 @@ In the oracle setting, we consider two variants:
     \uses{def:sendsinglewitness_oracle_reduction}
 \end{theorem}
 
-SendSingleWitness is the identity instance of a more general one-message stage. Spartan's witness attachment instantiates the same stage.
+SendSingleWitness is the identity instance of a more general one-message stage.
 
 \begin{definition}[Single-message adapter]
     \label{def:sendsinglewitness_adapter}
@@ -205,24 +205,25 @@ Fix a field $\mathbb{F}$, a finite domain $H \subseteq \mathbb{F}$ with vanishin
 
 \begin{definition}[Quotient Zero Test]
     \label{def:quotient_zero_test}
-    The input is one polynomial oracle $f$ of degree at most $d$, with no witness.
+    The input is a residual $f$ of degree at most $d$: a polynomial read from the statement and the input oracles, with a verifier program that computes $f(z)$ from oracle queries. One polynomial oracle of degree at most $d$, which the program queries once at $z$, is a residual. The domain $H$ comes with a function that evaluates $Z_H$. There is no witness.
     \begin{itemize}
         \item \textbf{Input relation}: $f(h) = 0$ for every $h \in H$
         \item \textbf{Protocol specification}: The prover sends a polynomial oracle $q$ of degree at most $d - |H|$; then the verifier sends a uniformly random $z \in \mathbb{F}$
         \item \textbf{Honest prover}: Sends the quotient $q = f / Z_H$
-        \item \textbf{Verifier}: Queries $f(z)$ and $q(z)$ and rejects unless $f(z) = q(z) \cdot Z_H(z)$
+        \item \textbf{Verifier}: Computes $f(z)$ with the program of the residual, queries $q(z)$, and rejects unless $f(z) = q(z) \cdot Z_H(z)$
         \item \textbf{Output relation}: Every output is accepted; no oracle statements remain
     \end{itemize}
-    \lean{QuotientZeroTest.oracleReduction}
+    \lean{VanishingCheck.Univariate.zeroTest, VanishingCheck.Univariate.Residual.ofOracle,
+      FiniteDomainQuotient.Domain}
     \leanok
     \uses{def:oracle_reduction}
 \end{definition}
 
 \begin{theorem}[Quotient Zero Test Security]
-    The quotient zero test is perfectly complete. If $|H| \leq d$, its verifier is fixed-prefix round-by-round knowledge sound with error $\frac{d}{|\mathbb{F}|}$ at its single challenge, and knowledge sound with the same total error.
-    \lean{QuotientZeroTest.oracleReduction_perfectCompleteness,
-      QuotientZeroTest.oracleVerifier_rbrKnowledgeSoundness,
-      QuotientZeroTest.oracleVerifier_knowledgeSoundnessWith}
+    The quotient zero test is perfectly complete, for a domain of any size. If $|H| \leq d$ and $z$ is uniform, its verifier is nodewise round-by-round knowledge sound with error $\frac{d}{|\mathbb{F}|}$ at its single challenge, and knowledge sound with the same total error and the straight-line extractor that returns the unit witness.
+    \lean{VanishingCheck.Univariate.zeroTest_perfectlyComplete,
+      VanishingCheck.Univariate.zeroTest_rbrKnowledgeSoundness,
+      VanishingCheck.Univariate.zeroTest_knowledgeSoundnessWith}
     \leanok
     \uses{def:quotient_zero_test}
 \end{theorem}
@@ -231,7 +232,7 @@ Several vanishing claims can be batched into one before running the zero test. A
 
 \begin{definition}[Generator Batching]
     \label{def:generator_batch}
-    Fix $d > 0$ and a generator $G : S \to \mathbb{F}^k$. The input is a family of $k$ polynomial oracles $f_1, \ldots, f_k$ of natural degree strictly less than $d$, with no witness.
+    Fix a degree bound $d$ and a generator $G : S \to \mathbb{F}^k$. The input is a family of $k$ polynomial oracles $f_1, \ldots, f_k$ of degree strictly less than $d$, with no witness.
     \begin{itemize}
         \item \textbf{Input relation}: every $f_i$ vanishes on $H$
         \item \textbf{Protocol specification}: The verifier sends a uniformly random seed $s \in S$; there are no prover messages

@@ -32,7 +32,7 @@ open OracleComp OracleSpec
 variable {S : Type} {ι : Type} {aux : OracleSpec ι}
   [Fintype S] [DecidableEq S] [SampleableType S]
 
-abbrev State (S : Type) := PermutationTrace.Trace S × List (S × S)
+abbrev State (S : Type) := RandomPermutation.Trace S × List (S × S)
 
 /-- Track programmer targets alongside the actual lazy conditional permutation trace. A proof
 device, noncomputable through `PermutationTrace.lazyImpl`. -/
@@ -149,7 +149,7 @@ private theorem one_step (auxImpl : QueryImpl aux ProbComp)
         simp [EagerTable.tablesFromLog,
           EagerTable.normalEdge,
           EagerTable.programmedEdge,
-          PermutationTrace.record, PermutationTrace.edge]
+          RandomPermutation.record, RandomPermutation.edge]
     | inr y =>
         simp only [logImpl, StateT.run_mk,
           support_map, Set.mem_image] at hr
@@ -161,7 +161,7 @@ private theorem one_step (auxImpl : QueryImpl aux ProbComp)
         simp [EagerTable.tablesFromLog,
           EagerTable.normalEdge,
           EagerTable.programmedEdge,
-          PermutationTrace.record, PermutationTrace.edge]
+          RandomPermutation.record, RandomPermutation.edge]
   · simp only [logImpl, StateT.run_mk,
       support_map, Set.mem_image] at hr
     obtain ⟨y, _, rfl⟩ := hr

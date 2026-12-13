@@ -47,7 +47,7 @@ statement and fixed oracles. It assumes `ϑ ∣ ℓ`, as [DP24] does from §4.3 
 
 namespace Binius.BinaryBasefold
 
-open OracleSpec OracleComp ProtocolSpec Finset AdditiveNTT Polynomial MvPolynomial
+open OracleSpec OracleComp Finset AdditiveNTT Polynomial MvPolynomial
   Binius.BinaryBasefold
 open scoped NNReal
 open ReedSolomon Code BerlekampWelch Function

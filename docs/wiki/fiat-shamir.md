@@ -237,15 +237,20 @@ admission debt; native-compiler trust is never allowlisted.
 
 `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir`, in
 `ArkLib/Interactive/FiatShamir/DuplexSponge/Compiler.lean`, compiles a reduction over
-`Protocol` into a salted one-message `NARG.Reduction`. It accepts prover-message-dependent
+`ProtocolSpec` into a salted one-message `NARG.Reduction`. It accepts prover-message-dependent
 branches and preserves the source `StmtOut` and `WitOut`.
 
 The honest prover absorbs the salt, then runs the selected branch to completion. At a prover
 message it absorbs the encoded message and follows the subtree selected by its value. At a
 verifier message it obtains the source continuation, squeezes and decodes a message, and applies
 that continuation. `Codec.lean` assigns fixed-length encodings and decodings to individual
-nodes, so they may depend on the preceding prover messages. The proof is `(salt, path)`.
-The source prover's output statement and witness stay local to the prover.
+nodes, so they may depend on the preceding prover messages. The parser inverts each prover-message
+encoding and rejects words outside its image. The proof is `(salt, path)`. The source prover's
+output statement and witness stay local to the prover.
+
+The prover in [CO25, Construction 4.3] omits the final absorb and squeeze. The interaction-layer
+compiler absorbs every prover message and squeezes every verifier message. Trailing handlers and
+the terminal computation can update the ambient oracle state that the verifier later uses.
 
 `Runner.lean` reconstructs the transcript from the proof. The compiled verifier uses that
 transcript to call the source verifier's `verify`. The forward verifier uses the hash and
@@ -253,7 +258,13 @@ the forward permutation. The full verifier embeds those calls into the oracle in
 available to the adversary, which also includes the inverse permutation. Both protocol layers
 use the sponge and oracle specifications in `ArkLib/Security/DuplexSponge/`.
 
-The completeness theorems above apply to the legacy compiler.
+At a fixed salt and sponge oracle realization,
+`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_completeness_fixed` preserves the completeness
+error of the source experiment when the source uses the same sponge-derived verifier messages.
+`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed` also transfers perfect
+completeness from fresh uniform verifier messages. Both experiments use the same stateful ambient
+handler. The quantitative bound for a source with nonzero error under fresh uniform verifier
+messages is available in the legacy layer.
 
 ### Zero-knowledge simulator and first hybrid
 
@@ -275,5 +286,6 @@ against the programmed honest game. With a uniform salt, the bound is
 `Q / |U|^(min δ R) + H (2Q + H) / |U|^C`, where `Q` bounds the chooser's permutation
 queries and `H` bounds the honest prover's. `Codec.HasHonestBudget` bounds the rate blocks
 along every protocol branch. `HonestBudget.runProverFromStartTagged_bound` adds
-`⌈δ / R⌉` for the salt. The lazy permutation trace is in
-`ArkLib/Security/PermutationProgramming/PermutationTrace.lean`.
+`⌈δ / R⌉` for the salt. The lazy permutation trace in
+`ArkLib/Security/PermutationProgramming/PermutationTrace.lean` reuses
+`Conditioning.lean`'s `OracleComp.RandomPermutation.Trace`.

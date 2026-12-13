@@ -435,7 +435,7 @@ open Interaction in
 computation. The terminal computation only uses auxiliary queries. -/
 private theorem tagged_invariant (hProg : h1.programmed = [])
     (hfresh : ∀ e ∈ h1.original, e.1.toList.take W.length ≠ W)
-    (hW : W.length ≤ SpongeSize.R U) {Out : Type} (protocol : Protocol) :
+    (hW : W.length ≤ SpongeSize.R U) {Out : Type} (protocol : ProtocolSpec) :
     ∀ (codec : Codec protocol U)
       (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out))
       (sp : CanonicalDuplexSponge U) (s : σ)
@@ -511,7 +511,7 @@ open Interaction in
 /-- The tagged honest prover from its start, after a chooser history without programmed edges:
 the flag is raised, the first salt block repeats a chooser input, or the traversal invariant
 holds at the end. -/
-theorem fromStart_final {δ : Nat} {protocol : Protocol} {Out : Type}
+theorem fromStart_final {δ : Nat} {protocol : ProtocolSpec} {Out : Type}
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ)) (stmt : StmtIn)
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) (s : σ)
@@ -610,7 +610,7 @@ theorem squeeze_from_ready
 /-- Finish a tagged prover after the first fresh call using the unchanged native traversal. -/
 theorem tagged_from_ready
     (auxImpl : QueryImpl (TaggedProver.Full ambient StmtIn U) (StateT σ ProbComp))
-    {Out : Type} (protocol : Protocol) (codec : Codec protocol U)
+    {Out : Type} (protocol : ProtocolSpec) (codec : Codec protocol U)
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out))
     (sp : CanonicalDuplexSponge U) (s : σ) (h : History) (f : Bool)
     (hinv : Inv (emptyHistory State) [] h f sp [])

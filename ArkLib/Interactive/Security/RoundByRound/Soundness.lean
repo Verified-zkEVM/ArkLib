@@ -55,7 +55,7 @@ the sum of the `ε_i` (`Implications/RoundByRound.lean`).
   verifier's decision queries no oracle, so `OracleVerifier.validAcceptance` has no state.
 * **Oracle verifiers.** `OracleVerifier.rbrSoundness` is `Verifier.rbrSoundness` of the plain
   verifier `V.toPlain` (`Oracle/ToPlain.lean`). Each plain challenge node draws and has the error
-  of its erased node. `OracleProtocol.rbrSoundness_toPlain_iff` shows that the conditions on the
+  of its erased node. `OracleProtocolSpec.rbrSoundness_toPlain_iff` shows that the conditions on the
   two protocols are the same, through the match of partial transcripts in
   `RoundByRound/ToPlain.lean`, and `OracleVerifier.rbrSoundness_iff` restates the oracle notion
   over the partial transcripts of the oracle protocol.
@@ -132,7 +132,7 @@ challenges and `impl` answers the verifier's ambient queries. The state type `σ
 with no state the verifier could never accept, and every verifier would be round-by-round sound
 with error `0`. -/
 abbrev Verifier.rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol}
+    {protocol : ProtocolSpec}
     {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
@@ -144,7 +144,7 @@ abbrev Verifier.rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type} {ambie
 /-- Round-by-round soundness of an oracle protocol is round-by-round soundness of its plain
 protocol, with the same leaf event and the same per-node errors. The plain draw at a challenge
 node is the oracle draw at its erased node (`plainDrawImpl`), and so is its error. -/
-theorem OracleProtocol.rbrSoundness_toPlain_iff {StmtIn : Type} (protocol : OracleProtocol)
+theorem OracleProtocolSpec.rbrSoundness_toPlain_iff {StmtIn : Type} (protocol : OracleProtocolSpec)
     (language : Set StmtIn) (accepts : StmtIn → OracleTranscript protocol → Prop)
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
@@ -152,7 +152,7 @@ theorem OracleProtocol.rbrSoundness_toPlain_iff {StmtIn : Type} (protocol : Orac
         (fun stmt transcript => accepts stmt (protocol.ofPlainTranscript transcript))
         (protocol.plainDrawImpl draw) (fun c => ε c.erase) ↔
       rbrSoundness oracleRoles protocol language accepts draw ε := by
-  open OracleProtocol in
+  open OracleProtocolSpec in
   constructor
   · rintro ⟨F, hF⟩
     refine ⟨{ toFun := fun pathPrefix history stmt =>
@@ -188,7 +188,7 @@ theorem OracleProtocol.rbrSoundness_toPlain_iff {StmtIn : Type} (protocol : Orac
       | oracle X I => cases hreceiver
   · rintro ⟨F, hF⟩
     -- The oracle state at the oracle prefix with the same moves.
-    have back : ∀ {t : OracleProtocol} (pathPrefix : Cursor.Spine protocol t)
+    have back : ∀ {t : OracleProtocolSpec} (pathPrefix : Cursor.Spine protocol t)
         (history : PartialTranscriptAt oracleRoles pathPrefix) stmt,
         F.toFun (prefixOfPlain protocol (prefixToPlain pathPrefix history).1
             (prefixToPlain pathPrefix history).2).2.1
@@ -252,7 +252,7 @@ theorem OracleProtocol.rbrSoundness_toPlain_iff {StmtIn : Type} (protocol : Orac
       | oracle X I => cases e; cases hreceiver
 
 namespace OracleVerifier
-variable {StmtIn : Type} {protocol : OracleProtocol}
+variable {StmtIn : Type} {protocol : OracleProtocolSpec}
   {StmtOut : Type} {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
 
@@ -282,14 +282,14 @@ theorem rbrSoundness_iff
     V.rbrSoundness inputLanguage outputLanguage draw ε ↔
       Interactive.rbrSoundness oracleRoles protocol inputLanguage
         (fun stmt transcript => V.validAcceptance stmt transcript outputLanguage) draw ε := by
-  rw [← OracleProtocol.rbrSoundness_toPlain_iff]
+  rw [← OracleProtocolSpec.rbrSoundness_toPlain_iff]
   have leaf : (fun stmt transcript =>
       V.toPlain.validAcceptance (σ := Unit) QueryImpl.empty stmt transcript outputLanguage) =
       fun stmt transcript =>
         V.validAcceptance stmt (protocol.ofPlainTranscript transcript) outputLanguage := by
     funext stmt transcript
     rw [← toPlain_validAcceptance_iff (σ := Unit) V QueryImpl.empty,
-      OracleProtocol.toPlainTranscript_ofPlainTranscript]
+      OracleProtocolSpec.toPlainTranscript_ofPlainTranscript]
   simp only [rbrSoundness, Verifier.rbrSoundness, leaf]
 
 end OracleVerifier
