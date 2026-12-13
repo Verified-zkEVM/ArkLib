@@ -20,7 +20,6 @@ module
 public import ArkLib.ProofSystem.Sumcheck.CodecEvals
 public import ArkLib.ProofSystem.Sumcheck.InvariantRound
 public import ArkLib.ToCompPoly.Multilinear.Restriction
-public import Mathlib.Algebra.Polynomial.Eval.Defs
 
 /-!
 # Sum-check of a formula in the values of tables
@@ -633,9 +632,7 @@ variable (side : X → In.Data → W → Prop)
 
 /-- **The input relation is the relation of the family** with `n` variables left. -/
 theorem rel_n : (T.family ord wt ν side).rel n = T.relIn wt side := by
-  ext p
-  simp only [InvariantFamily.rel, InvariantFamily.Rel, relIn, Set.mem_ofPred_eq, family,
-    familyInv, claim_n]
+  exact Set.ext (T.mem_rel_n_inv ord wt ν fun _ s o w => side s.1 o w)
 
 /-- **The relation of the family with no variable left**: the side condition holds, and the claim
 is the summand at the final point. -/
@@ -643,18 +640,15 @@ theorem mem_rel_zero (p : ((F × (X × Vector F n)) × In.Data) × W) :
     p ∈ (T.family ord wt ν side).rel 0 ↔
       side p.1.1.2.1 p.1.2 p.2 ∧
         p.1.1.1 = T.summand p.1.1.2.1 p.1.2 p.2 p.1.1.2.2 := by
-  simp only [InvariantFamily.rel, InvariantFamily.Rel, Set.mem_ofPred_eq, family, familyInv,
-    claim_zero]
+  exact T.mem_rel_zero_inv ord wt ν (fun _ s o w => side s.1 o w) p
 
 /-- **The family is honest** for the `n` rounds, when the summand has degree at most `d` in each
 coordinate and the nodes are distinct: the honest polynomial passes the check and takes the next
 claim at every challenge, and no challenge changes the side condition. -/
 theorem family_honest (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d)
     (hν : Function.Injective ν) : (T.family ord wt ν side).Honest n := by
-  exact {
-    check := fun _ hk s => T.sum_domain_poly ord wt ν hV hν hk s.1 s.2
-    next := fun _ hk s => T.evaluate_poly ord wt ν hV hν hk s.1 s.2
-    inv_fix := fun _ _ _ _ _ _ h => h }
+  exact ⟨T.familyInv_consistent ord wt ν hV hν (fun _ s o w => side s.1 o w),
+    fun _ _ _ _ _ _ h => h⟩
 
 /-- **The family is sound** for the `n` rounds, for every side condition: no challenge restores a
 side condition that fails, because the side condition does not read the challenges. -/

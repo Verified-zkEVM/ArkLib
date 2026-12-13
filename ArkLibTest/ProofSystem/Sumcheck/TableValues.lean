@@ -5,8 +5,6 @@ Authors: Quang Dao
 -/
 import ArkLib.ProofSystem.Sumcheck.TableValues
 import ArkLibTest.ProofSystem.Sumcheck.TableFormula
-import CompPoly.Fields.Binary.Tower.Concrete.Basis
-import Mathlib.Algebra.Field.ZMod
 
 /-!
 # The table Sum-check with its final values check
@@ -134,7 +132,7 @@ abbrev C₇ : Codec F 2 := Codec.coeffs
 abbrev triv {X W : Type} {In : OracleBundle} : X → In.Data → W → Prop := fun _ _ _ => True
 
 /-- **Run the honest prover of the whole protocol** with the weights `wt` on the claim `t`, with
-the challenges `r₀` and `r₁`. The input point is not read, except through the weights. -/
+the challenges `r₀` and `r₁`. The input point is unused. -/
 def runSumcheck (ord : BindOrder) (wt : CoordWeights F Unit 2) (t r₀ r₁ : F) :=
   simulateQ (coins + (⟨(tableChallenges 2 C₇ r₀ r₁).toFun⟩ :
       QueryImpl (challengeSpec oracleRoles (tableProtocolSpec C₇ 2 2)) Id))
@@ -389,6 +387,14 @@ def runInv (r : F) :=
   | some ((z, v), _) => z == #v[(r : F)] && v == #v[0] && ((z[0] == 0) == (r == 0))
   | none => false
 
+-- Extraction keeps the prover state whether or not the challenge restores the invariant.
+/-- info: true -/
+#guard_msgs in
+#eval (List.range 7).all fun r =>
+  let ks := TableFormulaTest.T₁.sumcheckWith_knowledgeStateFunction .highFirst unitWeights
+    TableFormulaTest.ν₁ TableFormulaTest.invR C₁ out₁ relOut₁ hreflect₁
+  ks.extractAlong ((0, ((), #v[0])), ()) (runInv r).1 () == some ()
+
 /-- The output of the challenge `0` is in the output relation. -/
 example : (((#v[(0 : F)], #v[(0 : F)]), ()), ()) ∈ relOut₁ := ⟨rfl, rfl⟩
 
@@ -571,5 +577,26 @@ info: 'Sumcheck.TableValuesTest.hreflect₁' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.TableValuesTest.hreflect₁
+
+/--
+info: 'Sumcheck.TableFormula.final_reflect_inv' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.final_reflect_inv
+
+/--
+info: 'Sumcheck.TableFormula.finalValuesWith_knowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.finalValuesWith_knowledgeStateFunction_extractAlong
+
+/--
+info: 'Sumcheck.TableFormula.sumcheckWith_knowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.sumcheckWith_knowledgeStateFunction_extractAlong
 
 end Sumcheck.TableValuesTest

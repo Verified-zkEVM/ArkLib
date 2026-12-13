@@ -266,30 +266,6 @@ def finalValues_knowledgeStateFunction (ord : BindOrder) (wt : CoordWeights F X 
     rw [hv]
     exact (of_decide_eq_true hc).symm
 
-/-- **The extractor of the last message keeps the prover state.** Along every transcript, the
-knowledge state function of the last message extracts the output state `w` as the input state
-`w`. -/
-theorem finalValues_knowledgeStateFunction_extractAlong (ord : BindOrder) (wt : CoordWeights F X n)
-    {d : ℕ} (ν : Fin (d + 1) → F) (stmt : (F × (X × Vector F n)) × In.Data)
-    (tr : OracleTranscript (valuesProtocolSpec F m)) (w : W) :
-    (T.finalValues_knowledgeStateFunction side ord wt ν).extractAlong stmt tr w = some w := by
-  obtain ⟨_, ⟨⟩⟩ := tr
-  rfl
-
-/-- **The last message is knowledge sound at error `0`.** It has no challenge, so its knowledge
-state function is locally bounded for every sampler and every error. -/
-theorem finalValues_rbrKnowledgeSoundness (ord : BindOrder) (wt : CoordWeights F X n) {d : ℕ}
-    (ν : Fin (d + 1) → F)
-    (draw : QueryImpl (challengeSpec oracleRoles (valuesProtocolSpec F m)) ProbComp)
-    (ε : ChallengeNode oracleRoles (valuesProtocolSpec F m) → ℝ≥0∞) :
-    (Choreo.oracleVerifier T.finalValues).rbrKnowledgeSoundnessOfNodes
-      (fun c (w : W) => (c, w) ∈ (T.family ord wt ν side).rel 0)
-      (fun _ _ o (w : W) => (o, w) ∈ T.relOut side) draw ε := by
-  refine (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
-    ⟨T.finalValues_knowledgeStateFunction side ord wt ν, ?_⟩
-  dsimp only [finalValues_knowledgeStateFunction, finalValues, finalValuesWith, id]
-  exact Choreo.sendCheckedKnowledgeStateFunction_locallyBounded _ draw ε
-
 /-! #### Any invariant and any output -/
 
 /-- **A passing message with a valid output puts the input claim in the relation.** Suppose that
@@ -378,6 +354,31 @@ theorem finalValuesWith_rbrKnowledgeSoundness (ord : BindOrder) (wt : CoordWeigh
   (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
     ⟨T.finalValuesWith_knowledgeStateFunction ord wt ν inv out relOut' h,
       T.finalValuesWith_knowledgeStateFunction_locallyBounded ord wt ν inv out relOut' h draw ε⟩
+
+/-! #### Residual table claims -/
+
+/-- **The extractor of the last message keeps the prover state.** Along every transcript, the
+knowledge state function of the last message extracts the output state `w` as the input state
+`w`. -/
+theorem finalValues_knowledgeStateFunction_extractAlong (ord : BindOrder) (wt : CoordWeights F X n)
+    {d : ℕ} (ν : Fin (d + 1) → F) (stmt : (F × (X × Vector F n)) × In.Data)
+    (tr : OracleTranscript (valuesProtocolSpec F m)) (w : W) :
+    (T.finalValues_knowledgeStateFunction side ord wt ν).extractAlong stmt tr w = some w := by
+  exact T.finalValuesWith_knowledgeStateFunction_extractAlong ord wt ν
+    (fun _ s o w => side s.1 o w) (fun s v => (s.2.1, s.2.2, v)) (T.relOut side)
+    (fun _ _ _ _ h => h) stmt tr w
+
+/-- **The last message is knowledge sound at error `0`.** It has no challenge, so its knowledge
+state function is locally bounded for every sampler and every error. -/
+theorem finalValues_rbrKnowledgeSoundness (ord : BindOrder) (wt : CoordWeights F X n) {d : ℕ}
+    (ν : Fin (d + 1) → F)
+    (draw : QueryImpl (challengeSpec oracleRoles (valuesProtocolSpec F m)) ProbComp)
+    (ε : ChallengeNode oracleRoles (valuesProtocolSpec F m) → ℝ≥0∞) :
+    (Choreo.oracleVerifier T.finalValues).rbrKnowledgeSoundnessOfNodes
+      (fun c (w : W) => (c, w) ∈ (T.family ord wt ν side).rel 0)
+      (fun _ _ o (w : W) => (o, w) ∈ T.relOut side) draw ε := by
+  exact T.finalValuesWith_rbrKnowledgeSoundness ord wt ν (fun _ s o w => side s.1 o w)
+    (fun s v => (s.2.1, s.2.2, v)) (T.relOut side) (fun _ _ _ _ h => h) draw ε
 
 /-- **Without the final check, the last message has no security at any error.** Suppose that the
 claim `(t, (x, z))` is false: no prover state puts it in the relation of the family after the last
@@ -489,56 +490,6 @@ def sumcheckKnowledgeStateFunction :
     (T.roundsKnowledgeStateFunction ord wt ν side C)
     (T.finalValues_knowledgeStateFunction side ord wt ν)
 
-omit [Fintype F] in
-/-- **The extractor of the table Sum-check keeps the prover state.** Along every transcript, the
-knowledge state function of the composition extracts the output state `w` as the input state `w`.
-It is the extractor of the rounds composed with that of the last message
-(`Choreo.bindKnowledgeStateFunction_extractAlong`), and both keep the state. With tables read from
-the state, this is the read-back of the tables. -/
-theorem sumcheckKnowledgeStateFunction_extractAlong (stmt : (F × (X × Vector F n)) × In.Data)
-    (tr : OracleTranscript (tableProtocolSpec C n m)) (w : W) :
-    (T.sumcheckKnowledgeStateFunction ord wt ν side C).extractAlong stmt tr w = some w := by
-  unfold sumcheckKnowledgeStateFunction
-  rw [← Generic.Transcript.append_split (C.sumcheckProtocolSpec n)
-    (fun _ => valuesProtocolSpec F m) tr]
-  erw [Choreo.bindKnowledgeStateFunction_extractAlong,
-    finalValues_knowledgeStateFunction_extractAlong, Option.bind_some,
-    roundsKnowledgeStateFunction_extractAlong]
-
-variable [Subsingleton W]
-
-/-- **The knowledge state function of the table Sum-check is locally bounded** at the error
-`tableRbrError C`, at most `d / |F|` at every challenge. -/
-theorem sumcheckKnowledgeStateFunction_locallyBounded
-    (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d) (hν : Function.Injective ν) :
-    (T.sumcheckKnowledgeStateFunction ord wt ν side C).LocallyBoundedOfNodes
-      ⟨Choreo.uniformDraw (tableProtocolSpec C n m)⟩ (tableRbrError C) := by
-  have hlast : (T.finalValues_knowledgeStateFunction side ord wt ν).LocallyBoundedOfNodes
-      ⟨Choreo.uniformDraw (valuesProtocolSpec F m)⟩ (fun _ => 0) := by
-    dsimp only [finalValues_knowledgeStateFunction, finalValues, finalValuesWith, id]
-    exact Choreo.sendCheckedKnowledgeStateFunction_locallyBounded _ _ _
-  rw [show Choreo.uniformDraw (tableProtocolSpec C n m) = _ from
-    Choreo.uniformDraw_append (C.sumcheckProtocolSpec n) (fun _ => valuesProtocolSpec F m)]
-  exact Choreo.locallyBoundedOfNodes_bindKnowledgeStateFunction
-    (T.rounds ord wt ν side C) T.finalValues
-    (T.roundsKnowledgeStateFunction_locallyBounded ord wt ν side C hV hν) hlast
-
-/-- **Round-by-round knowledge soundness of the table Sum-check**, at the error `tableRbrError C`,
-at most `d / |F|` at every challenge and at most `n * d / |F|` along every path
-(`sum_challengeNodesOn_tableRbrError_le`). From a prover state whose tables have the claimed
-weighted sum, the extractor of `sumcheckKnowledgeStateFunction` returns that state. This is the
-existential corollary of `sumcheckKnowledgeStateFunction_locallyBounded` and `rel_n`. -/
-theorem sumcheck_rbrKnowledgeSoundness (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d)
-    (hν : Function.Injective ν) :
-    (Choreo.oracleVerifier (T.sumcheck ord wt ν side C)).rbrKnowledgeSoundnessOfNodes
-      (fun c (w : W) => (c, w) ∈ T.relIn wt side)
-      (fun _ _ o (w : W) => (o, w) ∈ T.relOut side)
-      ⟨Choreo.uniformDraw (tableProtocolSpec C n m)⟩ (tableRbrError C) := by
-  rw [← T.rel_n ord wt ν side]
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
-    ⟨T.sumcheckKnowledgeStateFunction ord wt ν side C,
-      T.sumcheckKnowledgeStateFunction_locallyBounded ord wt ν side C hV hν⟩
-
 end TableFormula
 
 /-! ### The composition for an invariant and an output map -/
@@ -637,6 +588,58 @@ theorem sumcheckWith_rbrKnowledgeSoundness (hV : ∀ x o w, IndividualDegreeLE (
     ⟨T.sumcheckWith_knowledgeStateFunction ord wt ν inv C out relOut' hreflect,
       T.sumcheckWith_knowledgeStateFunction_locallyBounded ord wt ν inv C out relOut' hreflect
         hV hν hsound⟩
+
+end TableFormula
+
+/-! ### Knowledge soundness for residual table claims -/
+
+namespace TableFormula
+
+variable {F : Type} [Field F] [DecidableEq F] {X : Type} {In : OracleBundle} {W : Type}
+  {n m d : ℕ} (T : TableFormula F X In W n m) (ord : BindOrder) (wt : CoordWeights F X n)
+  (ν : Fin (d + 1) → F) (side : X → In.Data → W → Prop) (C : Codec F d)
+  [Fintype F] [SampleableType F]
+
+omit [Fintype F] in
+/-- **The extractor of the table Sum-check keeps the prover state.** Along every transcript, the
+knowledge state function of the composition extracts the output state `w` as the input state `w`.
+It is the extractor of the rounds composed with that of the last message
+(`Choreo.bindKnowledgeStateFunction_extractAlong`), and both keep the state. With tables read from
+the state, this is the read-back of the tables. -/
+theorem sumcheckKnowledgeStateFunction_extractAlong (stmt : (F × (X × Vector F n)) × In.Data)
+    (tr : OracleTranscript (tableProtocolSpec C n m)) (w : W) :
+    (T.sumcheckKnowledgeStateFunction ord wt ν side C).extractAlong stmt tr w = some w := by
+  exact T.sumcheckWith_knowledgeStateFunction_extractAlong ord wt ν
+    (fun _ s o w => side s.1 o w) C (fun s v => (s.2.1, s.2.2, v)) (T.relOut side)
+    (fun _ _ _ _ h => h) stmt tr w
+
+variable [Subsingleton W]
+
+/-- **The knowledge state function of the table Sum-check is locally bounded** at the error
+`tableRbrError C`, at most `d / |F|` at every challenge. -/
+theorem sumcheckKnowledgeStateFunction_locallyBounded
+    (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d) (hν : Function.Injective ν) :
+    (T.sumcheckKnowledgeStateFunction ord wt ν side C).LocallyBoundedOfNodes
+      ⟨Choreo.uniformDraw (tableProtocolSpec C n m)⟩ (tableRbrError C) := by
+  exact T.sumcheckWith_knowledgeStateFunction_locallyBounded ord wt ν
+    (fun _ s o w => side s.1 o w) C (fun s v => (s.2.1, s.2.2, v)) (T.relOut side)
+    (fun _ _ _ _ h => h) hV hν (T.family_sound ord wt ν side)
+
+/-- **Round-by-round knowledge soundness of the table Sum-check**, at the error `tableRbrError C`,
+at most `d / |F|` at every challenge and at most `n * d / |F|` along every path
+(`sum_challengeNodesOn_tableRbrError_le`). From a prover state whose tables have the claimed
+weighted sum, the extractor of `sumcheckKnowledgeStateFunction` returns that state. This is the
+existential corollary of `sumcheckKnowledgeStateFunction_locallyBounded` and `rel_n`. -/
+theorem sumcheck_rbrKnowledgeSoundness (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d)
+    (hν : Function.Injective ν) :
+    (Choreo.oracleVerifier (T.sumcheck ord wt ν side C)).rbrKnowledgeSoundnessOfNodes
+      (fun c (w : W) => (c, w) ∈ T.relIn wt side)
+      (fun _ _ o (w : W) => (o, w) ∈ T.relOut side)
+      ⟨Choreo.uniformDraw (tableProtocolSpec C n m)⟩ (tableRbrError C) := by
+  rw [← T.rel_n ord wt ν side]
+  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨T.sumcheckKnowledgeStateFunction ord wt ν side C,
+      T.sumcheckKnowledgeStateFunction_locallyBounded ord wt ν side C hV hν⟩
 
 end TableFormula
 

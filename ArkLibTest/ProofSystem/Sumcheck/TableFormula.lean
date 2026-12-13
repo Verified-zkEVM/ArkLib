@@ -508,4 +508,25 @@ info: 'Sumcheck.TableFormula.rounds_rbrKnowledgeSoundness' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.TableFormula.rounds_rbrKnowledgeSoundness
 
+/--
+info: 'Sumcheck.TableFormula.mem_rel_n_inv' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.mem_rel_n_inv
+
+/--
+info: 'Sumcheck.TableFormula.mem_rel_zero_inv' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.mem_rel_zero_inv
+
+/--
+info: 'Sumcheck.TableFormula.roundsInv_knowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.roundsInv_knowledgeStateFunction_extractAlong
+
 end Sumcheck.TableFormulaTest
