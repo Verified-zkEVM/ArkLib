@@ -27,8 +27,8 @@ Checks of `ArkLib.ProofSystem.Whir.Security.Positions`, `.Read`, `.Batch` and `.
 * **Both modes of `terminal`.** For a claim that fails on the message, the direct mode records a
   failing check and its output relation asks only `Q`. The deferred mode records a passing check
   and its output relation also asks the claim, which fails.
-* **The statements.** `#print axioms` of every theorem of the four modules is guarded. A theorem
-  whose proof is open lists `sorryAx`.
+* **The statements.** `#print axioms` of every public theorem in the four modules is guarded.
+  The guards allow only `propext`, `Classical.choice` and `Quot.sound`.
 
 ## References
 
@@ -259,7 +259,7 @@ theorem not_terminalOutRel_deferred :
 /-! ## Axioms of the statements -/
 
 /-- info: 'Whir.closeTo_iff_mem_candidates' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.closeTo_iff_mem_candidates
 
@@ -269,35 +269,32 @@ theorem not_terminalOutRel_deferred :
 #print axioms Whir.positionsInRel_eq_oodOutRel
 
 /-- info: 'Whir.positions_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.positions_knowledgeTerminal
 
 /-- info: 'Whir.positionsKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.positionsKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.prob_positionsBad_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_positionsBad_le
 
 /-- info: 'Whir.positionsKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.positionsKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.positions_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.positions_rbrKnowledgeSoundness
 
 /-- info: 'Whir.PositionSampler.MissBound.miss_div_le_ofReal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.PositionSampler.MissBound.miss_div_le_ofReal
 
@@ -317,28 +314,22 @@ theorem not_terminalOutRel_deferred :
 #print axioms Whir.reply_rbrKnowledgeSoundness
 
 /-- info: 'Whir.readColumns_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.readColumns_knowledgeTerminal
 
 /-- info: 'Whir.readColumnsKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.readColumnsKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.readColumnsKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.readColumnsKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.readColumns_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.readColumns_rbrKnowledgeSoundness
 
@@ -352,93 +343,88 @@ theorem not_terminalOutRel_deferred :
 #guard_msgs in
 #print axioms Whir.readOutRel_eq_batchInRel
 
+/-- info: 'Whir.LinearClaim.exists_nth_eq_of_mem' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.LinearClaim.exists_nth_eq_of_mem
+
+/-- info: 'Whir.prob_combinedFails_le' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.prob_combinedFails_le
+
 /-- info: 'Whir.batchSeed_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.batchSeed_knowledgeTerminal
 
 /-- info: 'Whir.batchSeedKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.batchSeedKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.prob_batchSeedBad_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_batchSeedBad_le
 
 /-- info: 'Whir.batchSeedKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.batchSeedKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.batchSeed_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.batchSeed_rbrKnowledgeSoundness
 
 /-- info: 'Whir.batchSeedOfList_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.batchSeedOfList_knowledgeTerminal
 
 /-- info: 'Whir.batchSeedOfListKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.batchSeedOfListKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.prob_batchSeedOfListBad_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_batchSeedOfListBad_le
 
 /-- info: 'Whir.batchSeedOfListKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.batchSeedOfListKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.batchSeedOfList_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.batchSeedOfList_rbrKnowledgeSoundness
 
 /-- info: 'Whir.batchSeedFor_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.batchSeedFor_knowledgeTerminal
 
 /-- info: 'Whir.batchSeedForKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.batchSeedForKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.prob_batchSeedForBad_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_batchSeedForBad_le
 
 /-- info: 'Whir.batchSeedForKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.batchSeedForKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.batchSeedFor_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.batchSeedFor_rbrKnowledgeSoundness
 
@@ -458,118 +444,105 @@ theorem not_terminalOutRel_deferred :
 #print axioms Whir.finalMessage_rbrKnowledgeSoundness
 
 /-- info: 'Whir.finalCheck_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheck_knowledgeTerminal
 
 /-- info: 'Whir.finalCheckKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.finalCheckKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.finalCheck_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheck_rbrKnowledgeSoundness
 
 /-- info: 'Whir.finalCheckBatched_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckBatched_knowledgeTerminal
 
 /-- info: 'Whir.finalCheckBatchedKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckBatchedKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.prob_finalCheckBatchedBad_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_finalCheckBatchedBad_le
 
 /-- info: 'Whir.finalCheckBatchedKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckBatchedKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.finalCheckBatched_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckBatched_rbrKnowledgeSoundness
 
 /-- info: 'Whir.finalCheckBatchedOfList_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckBatchedOfList_knowledgeTerminal
 
 /-- info: 'Whir.finalCheckBatchedOfListKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext,
- sorryAx,
  Classical.choice,
  Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckBatchedOfListKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.prob_finalCheckBatchedOfListBad_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_finalCheckBatchedOfListBad_le
 
 /-- info: 'Whir.finalCheckBatchedOfListKnowledgeStateFunction_locallyBounded' depends on axioms:
 [propext,
- sorryAx,
  Classical.choice,
  Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckBatchedOfListKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.finalCheckBatchedOfList_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckBatchedOfList_rbrKnowledgeSoundness
 
 /-- info: 'Whir.finalCheckBatchedFor_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckBatchedFor_knowledgeTerminal
 
 /-- info: 'Whir.finalCheckBatchedForKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext,
- sorryAx,
  Classical.choice,
  Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckBatchedForKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.prob_finalCheckBatchedForBad_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_finalCheckBatchedForBad_le
 
 /-- info: 'Whir.finalCheckBatchedForKnowledgeStateFunction_locallyBounded' depends on axioms:
 [propext,
- sorryAx,
  Classical.choice,
  Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckBatchedForKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.finalCheckBatchedFor_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalCheckBatchedFor_rbrKnowledgeSoundness
 
@@ -579,22 +552,22 @@ theorem not_terminalOutRel_deferred :
 #print axioms Whir.tail_rbrKnowledgeSoundness
 
 /-- info: 'Whir.terminal_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.terminal_knowledgeTerminal
 
 /-- info: 'Whir.terminalKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.terminalKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.terminalKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.terminalKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.terminal_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.terminal_rbrKnowledgeSoundness
 

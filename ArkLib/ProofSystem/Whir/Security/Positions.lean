@@ -110,7 +110,18 @@ theorem closeTo_iff_mem_candidates [Fintype F] {n : ℕ} (C₀ : EvaluableCode F
     (v : ι → F)
     (m : Fin (2 ^ n) → F) :
     CloseTo C₀ A v m ↔ castMsg (Nat.zero_add n).symm m ∈ candidates C₀ 0 A (fun p _ => v p) := by
-  sorry
+  have hrow (u : Fin (2 ^ 0)) : rows 0 (castMsg (Nat.zero_add n).symm m) u = m := by
+    funext i
+    unfold rows castMsg
+    apply congrArg m
+    apply Fin.ext
+    simp
+  rw [mem_candidates, CloseTo]
+  have heq (p : ι) : C₀.interleavedWord 0 (castMsg (Nat.zero_add n).symm m) p =
+      (fun _ => v p) ↔ C₀.enc m p = v p := by
+    simp only [EvaluableCode.interleavedWord, hrow, funext_iff]
+    exact ⟨fun h => h 0, fun h _ => h⟩
+  simp_rw [heq]
 
 end Closeness
 
@@ -202,7 +213,16 @@ theorem positions_knowledgeTerminal (x : X × B.Data)
         ((positions (B := B) (W := Fin (2 ^ (k' + c')) → F) O x.1).eval x.2 tr).2.2) w) :
     positionsInRel C' k' A' gword claims C₀ A vword x w ∨
       (positionsBadEvents O C' k' A' gword claims C₀ A vword x).Occurs tr := by
-  sorry
+  obtain ⟨ch, ⟨⟩⟩ := tr
+  rw [eval_positions] at hout
+  rcases hout with ⟨hw, hagree⟩ | hmulti
+  · by_cases hclose : CloseTo C₀ A (vword x) w
+    · exact Or.inl (Or.inl ⟨hw, hclose⟩)
+    by_cases hmulti : MultiCandidate C' k' A' gword claims x
+    · exact Or.inl (Or.inr hmulti)
+    refine Or.inr (Or.inl ⟨w, hw, ?_, hclose, hagree⟩)
+    exact fun m hm => by_contra fun hne => hmulti ⟨m, w, hne, hm, hw⟩
+  · exact Or.inl (Or.inr hmulti)
 
 /-- **The state function of `positions`**, from `positionsInRel` to `positionsOutRel`: the
 bad-event state function of `positionsBadEvents`, whose leaf is the identity. -/
@@ -238,7 +258,22 @@ theorem prob_positionsBad_le {δ : ℝ≥0∞}
     (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ δ)
     (x : X × B.Data) :
     Pr{let ch ← $ᵗ C}[positionsChalBad O C' k' A' gword claims C₀ A vword x ch] ≤ δ := by
-  sorry
+  classical
+  by_cases h : ∃ ch, positionsChalBad O C' k' A' gword claims C₀ A vword x ch
+  · obtain ⟨_, m, _, huniq, hfar, _⟩ := h
+    let good := univ.filter fun p => C₀.enc m p = vword x p
+    refine le_trans ?_ (hmiss good (lt_of_not_ge hfar))
+    refine (prEvent_mono _ _ (fun ch => ∀ p ∈ S.sample ch, p ∈ good) ?_).trans ?_
+    · rintro ch ⟨m', hm', _, _, hagree⟩ p hp
+      obtain rfl := huniq m' hm'
+      rw [← O.sample_eq] at hp
+      exact mem_filter.mpr ⟨mem_univ _, hagree p hp⟩
+    · rw [SampleableType.prEvent_uniformSample]
+      apply le_of_eq
+      unfold PositionSampler.missCount
+      congr! 4
+  · exact (prEvent_mono _ _ (fun _ => False) fun ch hb => h ⟨ch, hb⟩).trans
+      ((prEvent_false _).le.trans zero_le)
 
 /-- **The state function of `positions` is locally bounded**, with the uniform sampler and the
 error `δ` at the challenge. -/
@@ -287,7 +322,16 @@ theorem MissBound.miss_div_le_ofReal (hS : S.MissBound) (A : ℕ) {q : ℚ}
     (hq : ∀ g, g < A → S.miss g ≤ q) :
     ∀ good : Finset ι, good.card < A →
       (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ ENNReal.ofReal (q : ℝ) := by
-  sorry
+  intro good hg
+  cases isEmpty_or_nonempty C with
+  | inl h => simp [missCount]
+  | inr h =>
+    have bound := (hS.miss_le good).trans (hq _ hg)
+    have hr := ENNReal.ofReal_le_ofReal (Rat.cast_le (K := ℝ) |>.mpr bound)
+    rw [Rat.cast_div, Rat.cast_natCast, Rat.cast_natCast,
+      ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_natCast,
+      ENNReal.ofReal_natCast] at hr
+    exact hr
 
 end PositionSampler
 

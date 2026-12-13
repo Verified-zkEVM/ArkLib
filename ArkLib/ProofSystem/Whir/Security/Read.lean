@@ -154,7 +154,25 @@ theorem readColumns_knowledgeTerminal
       (((readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M x.1).eval x.2 tr).2.1,
         ((readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M x.1).eval x.2 tr).2.2) w) :
     readInRel R C' A' gword C₀ vword x w ∨ readBadEvents.Occurs tr := by
-  sorry
+  obtain ⟨⟩ := tr
+  rw [eval_readColumns] at hout
+  let vals := readValues dom x.1 fun i => M.f x.2 (x.1.positions.get i)
+  let cls := x.1.claims ++ readClaims C₀ x.1 vals
+  change readOutRel R C' A' gword ({ x.1 with claims := cls }, x.2) w at hout
+  simp only [readOutRel, MultiCandidate, CandidateRel, hgword x.1 cls x.2] at hout
+  left
+  rcases hout with ⟨hw, hcls⟩ | hmulti
+  · obtain ⟨hold, hnew⟩ := (allHold_append x.1.claims (readClaims C₀ x.1 vals) w).mp hcls
+    refine Or.inl ⟨⟨hw, hold⟩, ?_⟩
+    have hvals : vals = x.1.positions.map (vword x) := by
+      unfold vals readValues
+      simp_rw [← hvword x]
+      exact List.ofFn_getElem_eq_map _ _
+    rw [hvals, readClaims, ← List.map_prod_left_eq_zip, List.map_map] at hnew
+    intro p hp
+    exact hnew _ (List.mem_map_of_mem hp)
+  · refine Or.inr (MultiCandidate.mono (claims' := fun _ => cls) ?_ hmulti)
+    exact fun m hm => ((allHold_append x.1.claims (readClaims C₀ x.1 vals) m).mp hm).1
 
 /-- **The state function of `readColumns`**, from `readInRel` to `readOutRel`: the bad-event state
 function with no bad event, whose leaf is the identity. -/

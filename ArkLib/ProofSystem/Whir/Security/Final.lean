@@ -177,7 +177,10 @@ theorem finalCheck_knowledgeTerminal (x : (List (LinearClaim F c) × (Fin (2 ^ c
       (((finalCheck (c := c) (F := F) (B := B) (W := W) x.1).eval x.2 tr).2.1,
         ((finalCheck (c := c) (F := F) (B := B) (W := W) x.1).eval x.2 tr).2.2) w) :
     finalCheckInRel Q x w ∨ finalCheckBadEvents.Occurs tr := by
-  sorry
+  obtain ⟨⟩ := tr
+  obtain ⟨⟨cls, m⟩, o⟩ := x
+  rw [eval_finalCheck] at hchk hout
+  exact Or.inl ⟨of_decide_eq_true (hchk _ (List.mem_singleton_self _)), hout⟩
 
 /-- **The state function of `finalCheck`**, from `finalCheckInRel Q` to `finalCheckOutRel Q`: the
 bad-event state function with no bad event, whose leaf is the identity. -/
@@ -252,7 +255,12 @@ theorem finalCheckBatched_knowledgeTerminal
       (((finalCheckBatched (c := c) (O := O) (W := W) B x.1).eval x.2 tr).2.1,
         ((finalCheckBatched (c := c) (O := O) (W := W) B x.1).eval x.2 tr).2.2) w) :
     finalCheckBatchedInRel Q x w ∨ (finalCheckBatchedBadEvents B x).Occurs tr := by
-  sorry
+  obtain ⟨ρ, ⟨⟩⟩ := tr
+  obtain ⟨⟨cls, m⟩, o⟩ := x
+  rw [eval_finalCheckBatched] at hchk hout
+  by_cases h : AllHold (List.ofFn cls) m
+  · exact Or.inl ⟨h, hout⟩
+  · exact Or.inr (Or.inl ⟨h, of_decide_eq_true (hchk _ (List.mem_singleton_self _))⟩)
 
 /-- **The state function of `finalCheckBatched`**, from `finalCheckBatchedInRel Q` to
 `finalCheckOutRel Q`: the bad-event state function of `finalCheckBatchedBadEvents`, whose leaf is
@@ -283,7 +291,7 @@ theorem prob_finalCheckBatchedBad_le (hB : B.IsZeroEvading)
     (hreach : B.Reachable fun i => (x.1.1 i).error x.1.2) :
     Pr{let ρ ← $ᵗ C}[CombinedFails (List.ofFn x.1.1) (LinearClaim.combine (B.coeffs ρ) x.1.1)
       x.1.2] ≤ evasionError B := by
-  sorry
+  exact prob_combinedFails_le hB (fun _ hc => List.mem_ofFn.mp hc) hreach
 
 /-- **The state function of `finalCheckBatched` is locally bounded**, with the uniform sampler and
 the error `evasionError B` at the seed. -/
@@ -350,7 +358,12 @@ theorem finalCheckBatchedOfList_knowledgeTerminal
       (((finalCheckBatchedOfList (c := c) (O := O) (W := W) B x.1).eval x.2 tr).2.1,
         ((finalCheckBatchedOfList (c := c) (O := O) (W := W) B x.1).eval x.2 tr).2.2) w) :
     finalCheckBatchedOfListInRel Q x w ∨ (finalCheckBatchedOfListBadEvents B x).Occurs tr := by
-  sorry
+  obtain ⟨ρ, ⟨⟩⟩ := tr
+  obtain ⟨⟨cls, m⟩, o⟩ := x
+  rw [eval_finalCheckBatchedOfList] at hchk hout
+  by_cases h : AllHold cls.val m
+  · exact Or.inl ⟨h, hout⟩
+  · exact Or.inr (Or.inl ⟨h, of_decide_eq_true (hchk _ (List.mem_singleton_self _))⟩)
 
 /-- **The state function of `finalCheckBatchedOfList`**, from `finalCheckBatchedOfListInRel Q` to
 `finalCheckOutRel Q`, with the identity leaf. -/
@@ -380,7 +393,7 @@ theorem prob_finalCheckBatchedOfListBad_le (hB : B.IsZeroEvading)
     Pr{let ρ ← $ᵗ C}[CombinedFails x.1.1.val
       (LinearClaim.combine (B.coeffs ρ) fun i => LinearClaim.nth x.1.1.val i) x.1.2] ≤
         evasionError B := by
-  sorry
+  exact prob_combinedFails_le hB (LinearClaim.exists_nth_eq_of_mem x.1.1.property) hreach
 
 /-- **The state function of `finalCheckBatchedOfList` is locally bounded**, with the uniform sampler
 and the error `evasionError B` at the seed. -/
@@ -443,7 +456,12 @@ theorem finalCheckBatchedFor_knowledgeTerminal (x : (Fin (2 ^ c) → F) × O.Dat
       (((finalCheckBatchedFor (c := c) (O := O) (W := W) B cls x.1).eval x.2 tr).2.1,
         ((finalCheckBatchedFor (c := c) (O := O) (W := W) B cls x.1).eval x.2 tr).2.2) w) :
     finalCheckBatchedForInRel cls Q x w ∨ (finalCheckBatchedForBadEvents B cls x).Occurs tr := by
-  sorry
+  obtain ⟨ρ, ⟨⟩⟩ := tr
+  obtain ⟨m, o⟩ := x
+  rw [eval_finalCheckBatchedFor] at hchk hout
+  by_cases h : AllHold cls m
+  · exact Or.inl ⟨h, hout⟩
+  · exact Or.inr (Or.inl ⟨h, of_decide_eq_true (hchk _ (List.mem_singleton_self _))⟩)
 
 /-- **The state function of `finalCheckBatchedFor`**, from `finalCheckBatchedForInRel cls Q` to
 `finalCheckOutRel Q`, with the identity leaf. -/
@@ -473,7 +491,7 @@ theorem prob_finalCheckBatchedForBad_le (hB : (B cls.length).IsZeroEvading)
     Pr{let ρ ← $ᵗ (C cls.length)}[CombinedFails cls
       (LinearClaim.combine ((B cls.length).coeffs ρ) cls.get) x.1] ≤
         evasionError (B cls.length) := by
-  sorry
+  exact prob_combinedFails_le hB (fun _ hc => List.mem_iff_get.mp hc) hreach
 
 /-- **The state function of `finalCheckBatchedFor` is locally bounded**, with the uniform sampler
 and the error `evasionError (B cls.length)` at the seed. -/
@@ -556,7 +574,17 @@ theorem terminal_knowledgeTerminal (x : (LinearClaim F c × (Fin (2 ^ c) → F))
       (((terminal (c := c) (F := F) (B := B) (W := W) mode x.1).eval x.2 tr).2.1,
         ((terminal (c := c) (F := F) (B := B) (W := W) mode x.1).eval x.2 tr).2.2) w) :
     terminalInRel Q x w ∨ finalCheckBadEvents.Occurs tr := by
-  sorry
+  obtain ⟨⟩ := tr
+  obtain ⟨⟨cl, m⟩, o⟩ := x
+  rw [eval_terminal] at hchk hout
+  left
+  unfold terminalOutRel at hout
+  split at hout
+  · exact hout
+  · rename_i hd
+    have h : mode = TerminalMode.deferred ∨ cl.Holds m :=
+      of_decide_eq_true (hchk _ (List.mem_singleton_self _))
+    exact ⟨hout, h.resolve_left hd⟩
 
 /-- **The state function of `terminal`**, from `terminalInRel Q` to `terminalOutRel mode Q`: the
 bad-event state function with no bad event, whose leaf is the identity. -/

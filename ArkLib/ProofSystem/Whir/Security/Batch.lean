@@ -163,6 +163,61 @@ noncomputable def batchError {C : Type} [Fintype C] {t : ℕ} (B : BatchSchedule
     ℝ≥0∞ :=
   L * evasionError B
 
+omit [Fintype F] [DecidableEq F] in
+/-- Padding a list to length `t` keeps every claim of the list. -/
+theorem LinearClaim.exists_nth_eq_of_mem {t : ℕ} {pending : List (LinearClaim F n)}
+    (hlen : pending.length ≤ t) (cl : LinearClaim F n) (hcl : cl ∈ pending) :
+    ∃ i : Fin t, LinearClaim.nth pending i = cl := by
+  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hcl
+  refine ⟨⟨j, hj.trans_le hlen⟩, ?_⟩
+  exact List.getD_eq_getElem _ _ hj
+
+variable {C : Type} [Fintype C] [SampleableType C] {t : ℕ} {B : BatchSchedule F C t}
+
+omit [Fintype F] in
+/-- If the indexed claims cover the pending list, a zero-evading schedule hides a failure on
+one fixed message with probability at most `evasionError B`. -/
+theorem prob_combinedFails_le (hB : B.IsZeroEvading) {pending : List (LinearClaim F n)}
+    {cls : Fin t → LinearClaim F n} (hcover : ∀ cl ∈ pending, ∃ i, cls i = cl)
+    {m : Fin (2 ^ n) → F} (hreach : B.Reachable fun i => (cls i).error m) :
+    Pr{let ρ ← $ᵗ C}[CombinedFails pending (LinearClaim.combine (B.coeffs ρ) cls) m] ≤
+      evasionError B := by
+  by_cases h : AllHold pending m
+  · exact (prEvent_mono _ _ (fun _ => False) fun _ hb => hb.1 h).trans
+      ((prEvent_false _).le.trans zero_le)
+  let v := fun i => (cls i).error m
+  have hne : v ≠ 0 := by
+    intro hz
+    apply h
+    intro cl hcl
+    obtain ⟨i, rfl⟩ := hcover cl hcl
+    exact (LinearClaim.holds_iff_error_eq_zero _ _).mpr (congrFun hz i)
+  refine (prEvent_mono _ _ (fun ρ => B.combine ρ v = 0) ?_).trans ?_
+  · intro ρ hb
+    have he := (LinearClaim.holds_iff_error_eq_zero _ _).mp hb.2
+    rw [LinearClaim.error_combine] at he
+    exact he
+  · rw [SampleableType.prEvent_uniformSample]
+    have bound := hB.evasion_prob_le v hreach hne
+    have hr := ENNReal.ofReal_le_ofReal (Rat.cast_le (K := ℝ) |>.mpr bound)
+    rw [Rat.cast_div, Rat.cast_natCast, Rat.cast_natCast,
+      ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_natCast,
+      ENNReal.ofReal_natCast] at hr
+    exact hr
+
+omit [Fintype F] in
+/-- A union bound over the candidate list gives the batching error for at most `L` messages. -/
+private theorem prob_combinedBad_le (hB : B.IsZeroEvading) {pending : List (LinearClaim F n)}
+    {cls : Fin t → LinearClaim F n} (hcover : ∀ cl ∈ pending, ∃ i, cls i = cl)
+    {cands : Finset (Fin (2 ^ n) → F)} {L : ℕ}
+    (hreach : ∀ m ∈ cands, B.Reachable fun i => (cls i).error m) (hL : cands.card ≤ L) :
+    Pr{let ρ ← $ᵗ C}[combinedBad cands pending (LinearClaim.combine (B.coeffs ρ) cls)] ≤
+      batchError B L := by
+  unfold combinedBad batchError
+  refine le_trans ?_ (mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hL) zero_le)
+  exact prEvent_exists_finset_le_card_mul _ _ _ fun m hm =>
+    prob_combinedFails_le hB hcover (hreach m hm)
+
 end Combined
 
 /-! ## The batching stage on `t` claims -/
@@ -202,7 +257,13 @@ theorem batchSeed_knowledgeTerminal
           tr).2.2) w) :
     batchInRel C' k' A' gword (fun y => List.ofFn y.1) x w ∨
       (batchSeedBadEvents B C' k' A' gword x).Occurs tr := by
-  sorry
+  obtain ⟨ρ, ⟨⟩⟩ := tr
+  rw [eval_batchSeed] at hout
+  simp only [batchOutRel, CandidateRel, hgword x.1 x.2 ρ] at hout
+  have hcb := hout.2 _ (List.mem_singleton_self _)
+  rcases allHold_or_combinedBad (pending := List.ofFn x.1) hout.1 hcb with hall | hbad
+  · exact Or.inl (Or.inl ⟨hout.1, hall⟩)
+  · exact Or.inr (Or.inl hbad)
 
 /-- **The state function of `batchSeed`**, from `batchInRel` to `batchOutRel`: the bad-event state
 function of `batchSeedBadEvents`, whose leaf is the identity. -/
@@ -242,7 +303,7 @@ theorem prob_batchSeedBad_le (hB : B.IsZeroEvading) {L : ℕ}
     (hL : (candidates C' k' A' (gword x)).card ≤ L) :
     Pr{let ρ ← $ᵗ C}[combinedBad (candidates C' k' A' (gword x)) (List.ofFn x.1)
       (LinearClaim.combine (B.coeffs ρ) x.1)] ≤ batchError B L := by
-  sorry
+  exact prob_combinedBad_le hB (fun _ hc => List.mem_ofFn.mp hc) hreach hL
 
 /-- **The state function of `batchSeed` is locally bounded**, with the uniform sampler and the error
 `batchError B L` at the seed. -/
@@ -325,7 +386,13 @@ theorem batchSeedOfList_knowledgeTerminal
           tr).2.2) w) :
     batchInRel C' k' A' gword (fun y => y.1.val) x w ∨
       (batchSeedOfListBadEvents B C' k' A' gword x).Occurs tr := by
-  sorry
+  obtain ⟨ρ, ⟨⟩⟩ := tr
+  rw [eval_batchSeedOfList] at hout
+  simp only [batchOutRel, CandidateRel, hgword x.1 x.2 ρ] at hout
+  have hcb := hout.2 _ (List.mem_singleton_self _)
+  rcases allHold_or_combinedBad (pending := x.1.val) hout.1 hcb with hall | hbad
+  · exact Or.inl (Or.inl ⟨hout.1, hall⟩)
+  · exact Or.inr (Or.inl hbad)
 
 /-- **The state function of `batchSeedOfList`**, from `batchInRel` to `batchOutRel`, with the
 identity leaf. -/
@@ -367,7 +434,7 @@ theorem prob_batchSeedOfListBad_le (hB : B.IsZeroEvading) {L : ℕ}
     Pr{let ρ ← $ᵗ C}[combinedBad (candidates C' k' A' (gword x)) x.1.val
       (LinearClaim.combine (B.coeffs ρ) fun i => LinearClaim.nth x.1.val i)] ≤
         batchError B L := by
-  sorry
+  exact prob_combinedBad_le hB (LinearClaim.exists_nth_eq_of_mem x.1.property) hreach hL
 
 /-- **The state function of `batchSeedOfList` is locally bounded**, with the uniform sampler and the
 error `batchError B L` at the seed. -/
@@ -450,7 +517,14 @@ theorem batchSeedFor_knowledgeTerminal
           tr).2.2) w) :
     batchInRel C' k' A' gword (fun _ => cls) x w ∨
       (batchSeedForBadEvents B C' k' A' cls gword x).Occurs tr := by
-  sorry
+  obtain ⟨ρ, ⟨⟩⟩ := tr
+  obtain ⟨⟨⟩, o⟩ := x
+  rw [eval_batchSeedFor] at hout
+  simp only [batchOutRel, CandidateRel, hgword o ρ] at hout
+  have hcb := hout.2 _ (List.mem_singleton_self _)
+  rcases allHold_or_combinedBad (pending := cls) hout.1 hcb with hall | hbad
+  · exact Or.inl (Or.inl ⟨hout.1, hall⟩)
+  · exact Or.inr (Or.inl hbad)
 
 /-- **The state function of `batchSeedFor`**, from `batchInRel` to `batchOutRel`, with the identity
 leaf. -/
@@ -488,7 +562,7 @@ theorem prob_batchSeedForBad_le (hB : (B cls.length).IsZeroEvading) {L : ℕ} (x
     (hL : (candidates C' k' A' (gword x)).card ≤ L) :
     Pr{let ρ ← $ᵗ (C cls.length)}[combinedBad (candidates C' k' A' (gword x)) cls
       (LinearClaim.combine ((B cls.length).coeffs ρ) cls.get)] ≤ batchError (B cls.length) L := by
-  sorry
+  exact prob_combinedBad_le hB (fun _ hc => List.mem_iff_get.mp hc) hreach hL
 
 /-- **The state function of `batchSeedFor` is locally bounded**, with the uniform sampler and the
 error `batchError (B cls.length) L` at the seed. -/
