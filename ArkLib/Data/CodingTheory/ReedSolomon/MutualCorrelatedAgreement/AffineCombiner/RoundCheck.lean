@@ -107,7 +107,24 @@ def sixSum (c d e N : ℕ) : ℤ :=
 natural numbers, that is, when `d N ≤ c` and `N ≤ e`. -/
 theorem six_mul_sum_eq (c d e N : ℕ) (hc : d * N ≤ c) (he : N ≤ e) :
     6 * ((∑ j ∈ range (N + 1), (c - d * j) * (e - j) : ℕ) : ℤ) = sixSum c d e N := by
-  sorry
+  induction N with
+  | zero => simp [sixSum]; ring
+  | succ N ih =>
+    rw [sum_range_succ, Nat.cast_add, mul_add, ih (le_trans (Nat.mul_le_mul_left _
+      (Nat.le_succ N)) hc) (by omega), Nat.cast_mul, Nat.cast_sub hc, Nat.cast_sub he]
+    simp only [sixSum]
+    push_cast
+    ring
+
+/-- The closed form also counts the interpolation terms written with `D - j + 1`. -/
+private theorem six_mul_interpolation_sum (c d D N : ℕ) (hc : d * N ≤ c) (hD : N ≤ D) :
+    6 * ((∑ j ∈ range (N + 1), (c - d * j) * (D - j + 1) : ℕ) : ℤ) =
+      sixSum c d (D + 1) N := by
+  rw [← six_mul_sum_eq c d (D + 1) N hc (by omega)]
+  congr 2
+  refine sum_congr rfl fun j hj ↦ ?_
+  rw [mem_range] at hj
+  rw [show D - j + 1 = D + 1 - j by omega]
 
 /-- The Boolean admissibility test of integer affine parameters, with the interpolation sums in
 closed form. -/
@@ -120,7 +137,22 @@ def admissibleFast (n d A m D B : ℕ) : Bool :=
 /-- A passing `admissibleFast` test implies admissible parameters. -/
 theorem admissible_of_fast {n d A m D B : ℕ} (h : admissibleFast n d A m D B = true) :
     IntegerAffineParams n d A m D B := by
-  sorry
+  simp only [admissibleFast, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨hd, hAn⟩, hm⟩, hM⟩, hineq⟩, hB₁⟩, hBA⟩, hB₂⟩ := h
+  refine ⟨hd, hAn, hm, hM, ?_, hB₁, hBA, hB₂⟩
+  set M := integerRootBudget d A m D
+  have hMD : M ≤ D := min_le_left _ _
+  have hdM : d * M ≤ m * A - D := calc
+    _ ≤ d * ((m * A - D - 1) / d) := Nat.mul_le_mul_left d (min_le_right _ _)
+    _ ≤ m * A - D - 1 := Nat.mul_div_le _ _
+    _ ≤ m * A - D := Nat.sub_le _ _
+  have hN : 1 * min (m - 1) M ≤ m := by
+    rw [one_mul]
+    exact (min_le_left _ _).trans (Nat.sub_le _ _)
+  rw [← six_mul_interpolation_sum _ _ _ _ hdM hMD,
+    ← six_mul_interpolation_sum _ _ _ _ hN ((min_le_right _ _).trans hMD)] at hineq
+  simp only [one_mul, mul_left_comm (n : ℤ) 6, ← Nat.cast_mul] at hineq
+  exact_mod_cast (lt_of_mul_lt_mul_left hineq (by norm_num))
 
 /-! ## The check of one round -/
 
@@ -155,7 +187,31 @@ theorem foldRoundOK_sound {q κ R k Aend j m D B budget : ℕ} (hq : 0 < q)
           2 * (Code.pairwiseJohnsonListBound (roundN κ R) (roundD κ k) (roundA k Aend j - 1) : ℚ) *
             (q : ℚ) ^ 2 ≤
         budget * (q : ℚ) ^ 2 := by
-  sorry
+  simp only [foldRoundOK, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨hfast, hgap⟩, hchoose⟩, hbud⟩, hcomb⟩ := h
+  have hadm := admissible_of_fast hfast
+  refine ⟨hadm, hgap, ?_⟩
+  set n := roundN κ R
+  set d := roundD κ k
+  set A := roundA k Aend j
+  set lB := Code.pairwiseJohnsonListBound n (d + 1) B
+  set lA := Code.pairwiseJohnsonListBound n d (A - 1)
+  have hmax : max q (n.choose 2) = q := by
+    rw [Nat.choose_two_right]
+    exact max_eq_left hchoose
+  have hAB : (0 : ℚ) < ((A - B : ℕ) : ℚ) := by
+    exact_mod_cast Nat.sub_pos_of_lt hadm.persistenceThreshold_lt
+  have hrest : integerNonpersistentCount n d A m D B ≤
+      ((budget - lB - 2 * lA : ℕ) : ℚ) * q := by
+    unfold integerNonpersistentCount
+    rw [div_pow, ← mul_div_assoc, ← le_sub_iff_add_le', div_le_iff₀ (pow_pos hAB 2),
+      sub_mul, le_sub_iff_add_le']
+    exact_mod_cast hcomb
+  rw [Nat.sub_sub, Nat.cast_sub hbud, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat] at hrest
+  unfold integerAffineCount integerPersistentCount
+  rw [hmax, Nat.cast_mul]
+  have hq' : 0 < (q : ℚ) := by exact_mod_cast hq
+  linear_combination (q : ℚ) * hrest
 
 /-! ## The check of one level -/
 
@@ -173,6 +229,13 @@ theorem levelOK_round {q budget κ R k Aend : ℕ} {rounds : List (ℕ × ℕ ×
     (h : levelOK q budget (κ, R, k, Aend, rounds) = true) (i : ℕ) (hi : i < rounds.length) :
     rounds.length = k ∧ foldRoundOK q κ R k Aend (i + 1) rounds[i].1 rounds[i].2.1 rounds[i].2.2
       budget = true := by
-  sorry
+  unfold levelOK at h
+  rw [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
+  have hmem : (rounds[i], i) ∈ rounds.zipIdx := by
+    rw [List.mem_iff_getElem]
+    exact ⟨i, by simpa using hi, by simp⟩
+  have hround := h.2 (rounds[i], i) hmem
+  dsimp only at hround
+  exact ⟨h.1, hround⟩
 
 end ReedSolomon

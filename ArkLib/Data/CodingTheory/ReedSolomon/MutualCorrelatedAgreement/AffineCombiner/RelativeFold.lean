@@ -98,6 +98,104 @@ noncomputable def foldBadR [Fintype F] (domain : ι ↪ F) (f g : Fin t → ι �
       (∀ p, NearPair domain f g d (interleavedAgreementSet domain g f s.1 s.2 P) p → Bp p) ∧
         ClaimHolds Λ₀ Λ₁ s.1 s.2 c u₀ v c₀ c₁ P
 
+/-- A near pair on at least `A` columns belongs to the list at threshold `A - 1`. -/
+private theorem NearPair.mem_pairList [Finite F] {domain : ι ↪ F} {f g : Fin t → ι → F}
+    {A d : ℕ} {S : Finset ι} {p : (Fin t → F[X]) × (Fin t → F[X])}
+    (hp : NearPair domain f g d S p) (hA : A ≤ #S) :
+    p ∈ pairList domain f g (A - 1) d := by
+  obtain ⟨hF, hG, hloss⟩ := hp
+  rw [ReedSolomon.mem_pairList]
+  refine ⟨hF, hG, ?_⟩
+  let bad := fun i ↦ ∃ r, (p.1 r).eval (domain i) ≠ f r i ∨ (p.2 r).eval (domain i) ≠ g r i
+  have hsub : (S.filter fun i ↦ ¬ bad i) ⊆ interleavedCommonAgreementSet domain f g p.1 p.2 := by
+    intro i hi
+    rw [mem_interleavedCommonAgreementSet]
+    simpa only [bad, not_exists, not_or, not_ne_iff] using (mem_filter.mp hi).2
+  have hsplit := card_filter_add_card_filter_not (s := S) bad
+  change #(S.filter bad) ≤ 1 at hloss
+  exact le_trans (by omega) (card_le_card hsub)
+
+/-- The discrepancy has at most `2 |F|` zeros if its constant and linear coefficients
+in `α` have nonzero sum. -/
+private theorem card_fold_quadratic_le [Fintype F] (a₀ a₁ a₂ b₀ b₁ : F) (ha : a₀ + a₁ ≠ 0) :
+    #{s : F × F | a₀ + s.1 * a₁ + s.1 ^ 2 * a₂ + s.2 * (b₀ + s.1 * b₁) = 0} ≤
+      2 * Fintype.card F := by
+  by_cases hb : b₀ = 0 ∧ b₁ = 0
+  · let p : F[X] := C a₀ + C a₁ * X + C a₂ * X ^ 2
+    have hp : p ≠ 0 := by
+      intro h
+      have h₀ : a₀ = 0 := by
+        simpa [p, coeff_X, coeff_C, coeff_X_pow] using congrArg (fun q : F[X] ↦ q.coeff 0) h
+      have h₁ : a₁ = 0 := by
+        simpa [p, coeff_X, coeff_C, coeff_X_pow] using congrArg (fun q : F[X] ↦ q.coeff 1) h
+      exact ha (by rw [h₀, h₁, add_zero])
+    have hd : p.natDegree ≤ 2 := by
+      refine (natDegree_add_le _ _).trans (max_le ?_ (natDegree_C_mul_X_pow_le _ _))
+      refine (natDegree_add_le _ _).trans (max_le (by simp) ?_)
+      exact (natDegree_C_mul_le _ _).trans (by simp)
+    calc
+      _ ≤ #(p.roots.toFinset ×ˢ (univ : Finset F)) := by
+        refine card_le_card fun s hs ↦ mem_product.mpr ⟨?_, mem_univ _⟩
+        rw [Multiset.mem_toFinset, mem_roots hp, IsRoot]
+        simp only [p, eval_add, eval_mul, eval_C, eval_X, eval_pow]
+        have h := (mem_filter.mp hs).2
+        rw [hb.1, hb.2, mul_zero, add_zero, mul_zero, add_zero] at h
+        linear_combination h
+      _ ≤ 2 * Fintype.card F := by
+        rw [card_product, card_univ]
+        exact Nat.mul_le_mul_right _ ((Multiset.toFinset_card_le _).trans
+          ((card_roots' p).trans hd))
+  -- Where the coefficient of β vanishes, α is unique. Elsewhere α determines β.
+  rw [← card_filter_add_card_filter_not (fun s : F × F ↦ b₀ + s.1 * b₁ = 0), two_mul,
+    ← card_univ]
+  refine Nat.add_le_add (card_le_card_of_injOn Prod.snd (fun _ _ ↦ mem_univ _) ?_)
+    (card_le_card_of_injOn Prod.fst (fun _ _ ↦ mem_univ _) ?_)
+  · intro s hs t ht heq
+    refine Prod.ext ?_ heq
+    have hs₀ := (mem_filter.mp hs).2
+    have ht₀ := (mem_filter.mp ht).2
+    have hb₁ : b₁ ≠ 0 := fun h ↦ hb ⟨by simpa [h] using hs₀, h⟩
+    exact mul_right_cancel₀ hb₁ (add_left_cancel (hs₀.trans ht₀.symm))
+  · intro s hs t ht heq
+    refine Prod.ext heq ?_
+    obtain ⟨hs, hne⟩ := mem_filter.mp hs
+    have ht₀ := (mem_filter.mp (mem_filter.mp ht).1).2
+    rw [← heq] at ht₀
+    exact mul_right_cancel₀ hne (add_left_cancel ((mem_filter.mp hs).2.trans ht₀.symm))
+
+omit [DecidableEq F] in
+/-- A linear functional of a folded tuple is affine in the two challenges. -/
+private theorem map_affine_fold (Λ : (Fin t → F[X]) →ₗ[F] F) (G H : Fin t → F[X]) (α β : F) :
+    Λ (fun r ↦ G r + affineMultiplier α β * H r) =
+      Λ G + α * Λ H + β * Λ (fun r ↦ X * H r) := by
+  have heq : (fun r ↦ G r + affineMultiplier α β * H r) =
+      G + α • H + β • (fun r ↦ X * H r) := by
+    funext r
+    simp only [affineMultiplier, Pi.add_apply, Pi.smul_apply, smul_eq_C_mul]
+    ring
+  rw [heq, map_add, map_add, map_smul, map_smul, smul_eq_mul, smul_eq_mul]
+
+omit [DecidableEq F] in
+open Classical in
+/-- For a pair violating the original claim, at most `2 |F|` challenges satisfy the fold claim. -/
+private theorem card_fold_claim_le [Fintype F] (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F)
+    (c u₀ v c₀ c₁ : F) (V U : Fin t → F[X]) (hviol : Λ₀ V + Λ₁ U ≠ c) :
+    #{s : F × F | ClaimHolds Λ₀ Λ₁ s.1 s.2 c u₀ v c₀ c₁
+      (fun r ↦ U r + affineMultiplier s.1 s.2 * V r)} ≤ 2 * Fintype.card F := by
+  let XV := fun r ↦ X * V r
+  refine le_trans (card_le_card ?_) (card_fold_quadratic_le (Λ₀ U - u₀)
+    (Λ₀ V + Λ₁ U - Λ₀ U - (c - u₀)) (Λ₁ V - Λ₀ V - v)
+    (Λ₀ XV - c₀) (Λ₁ XV - Λ₀ XV - (c₁ - c₀)) ?_)
+  · intro s hs
+    have h := (mem_filter.mp hs).2
+    simp only [ClaimHolds, map_affine_fold] at h
+    refine mem_filter.mpr ⟨mem_univ _, ?_⟩
+    unfold XV
+    linear_combination h
+  · intro h
+    apply hviol
+    linear_combination h
+
 open Classical in
 /-- **The relative fold count.** Suppose `n d < (A - 1)²`, and every pair of the list
 `pairList domain f g (A - 1) d` that satisfies `Bp` violates the claim `Λ₀ F₀ + Λ₁ G₀ = c`.
@@ -113,7 +211,41 @@ theorem card_foldBadR_le [Fintype F] (domain : ι ↪ F) (f g : Fin t → ι →
     #(foldBadR domain f g A d Λ₀ Λ₁ c u₀ v c₀ c₁ Bp) ≤
       #{s : F × F | ∃ P, IsInterleavedAffineExceptional domain g f d A 1 s.1 s.2 P} +
         2 * Code.pairwiseJohnsonListBound (Fintype.card ι) d (A - 1) * Fintype.card F := by
-  sorry
+  classical
+  let pairs := (pairList domain f g (A - 1) d).filter Bp
+  let claims (p : (Fin t → F[X]) × (Fin t → F[X])) := univ.filter fun s : F × F ↦
+    ClaimHolds Λ₀ Λ₁ s.1 s.2 c u₀ v c₀ c₁ (fun r ↦ p.2 r + affineMultiplier s.1 s.2 * p.1 r)
+  let exc : Finset (F × F) :=
+    {s | ∃ P, IsInterleavedAffineExceptional domain g f d A 1 s.1 s.2 P}
+  have hsub : foldBadR domain f g A d Λ₀ Λ₁ c u₀ v c₀ c₁ Bp ⊆ exc ∪ pairs.biUnion claims := by
+    intro s hs
+    obtain ⟨P, hP, hA, hpull, hclaim⟩ := (mem_filter.mp hs).2
+    by_cases hE : IsInterleavedAffineExceptional domain g f d A 1 s.1 s.2 P
+    · exact mem_union_left _ (mem_filter.mpr ⟨mem_univ _, P, hE⟩)
+    obtain ⟨U, V, hU, hV, hfold, hloss⟩ : ∃ U V : Fin t → F[X],
+        (∀ r, (U r).degree ≤ d) ∧ (∀ r, (V r).degree < d) ∧
+        IsInterleavedLossWitness domain g f 1 s.1 s.2 P U V := by
+      by_contra hno
+      exact hE ⟨hP, hA, fun U V hU hV hw ↦ hno ⟨U, V, hU, hV, hw⟩⟩
+    have hnear : NearPair domain f g d (interleavedAgreementSet domain g f s.1 s.2 P)
+        (V, U) := by
+      refine ⟨fun r ↦ (hV r).le, hU, ?_⟩
+      unfold interleavedAgreementLoss at hloss
+      refine le_of_eq_of_le (congrArg Finset.card (filter_congr fun i _ ↦ ?_)) hloss
+      exact exists_congr fun r ↦ or_comm
+    have hp : (V, U) ∈ pairs := mem_filter.mpr ⟨hnear.mem_pairList hA, hpull _ hnear⟩
+    refine mem_union_right _ (mem_biUnion.mpr ⟨(V, U), hp, mem_filter.mpr ⟨mem_univ _, ?_⟩⟩)
+    rw [funext hfold] at hclaim
+    exact hclaim
+  have hclaims : ∀ p ∈ pairs, #(claims p) ≤ 2 * Fintype.card F := by
+    intro p hp
+    obtain ⟨hp, hBp⟩ := mem_filter.mp hp
+    exact card_fold_claim_le Λ₀ Λ₁ c u₀ v c₀ c₁ p.1 p.2 (hviol p hp hBp)
+  have hpairs : #pairs ≤ Code.pairwiseJohnsonListBound (Fintype.card ι) d (A - 1) :=
+    (card_filter_le _ _).trans (card_pairList_le_pairwiseJohnson domain f g _ _ hgap)
+  refine (card_le_card hsub).trans ((card_union_le _ _).trans (Nat.add_le_add le_rfl ?_))
+  rw [mul_assoc, mul_left_comm]
+  exact (card_biUnion_le_card_mul _ _ _ hclaims).trans (Nat.mul_le_mul_right _ hpairs)
 
 /-- **The relative fold count at admissible integer parameters.** Suppose `n d < (A - 1)²`,
 `IntegerAffineParams n d A m D B` and every pair of `pairList domain f g (A - 1) d` that
@@ -131,6 +263,9 @@ theorem card_foldBadR_le_nAff' [Fintype F] (domain : ι ↪ F) (f g : Fin t → 
       integerAffineCount (Fintype.card F) (Fintype.card ι) d A m D B +
         2 * (Code.pairwiseJohnsonListBound (Fintype.card ι) d (A - 1) : ℚ) *
           (Fintype.card F : ℚ) := by
-  sorry
+  have h := card_foldBadR_le domain f g hgap Λ₀ Λ₁ c Bp hviol u₀ v c₀ c₁
+  refine le_trans ?_ (add_le_add
+    (card_interleavedAffineExceptional_le_integerAffineCount domain g f hadm) le_rfl)
+  exact_mod_cast h
 
 end ReedSolomon

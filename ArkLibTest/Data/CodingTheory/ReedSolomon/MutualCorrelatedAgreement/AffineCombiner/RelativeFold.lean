@@ -22,9 +22,6 @@ ported from leanVM.
   `False`, and at the worked example `(n, d, A, m, D, B) = (2²⁰, 2¹⁸, 576717, 3, 49, 560000)`
   of Remark 5.3 of [CWYZ26].
 
-The theorems of this file depend on `sorryAx` until the proofs of the tested statements are
-complete.
-
 ## References
 
 * [Chiesa, A., Weissenberg, G., Yogev, E., and Zheng, K. Z.,
@@ -177,12 +174,12 @@ end Fold
 
 /-! ## Axioms -/
 
-/-- info: 'ReedSolomon.card_foldBadR_le' depends on axioms: [propext, sorryAx, Classical.choice,
+/-- info: 'ReedSolomon.card_foldBadR_le' depends on axioms: [propext, Classical.choice,
 Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms card_foldBadR_le
 
-/-- info: 'ReedSolomon.card_foldBadR_le_nAff'' depends on axioms: [propext, sorryAx,
+/-- info: 'ReedSolomon.card_foldBadR_le_nAff'' depends on axioms: [propext,
 Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms card_foldBadR_le_nAff'

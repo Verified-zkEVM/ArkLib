@@ -29,9 +29,6 @@ exponent `1` and stack size `2^16`. Its six rounds have the witnesses `(m, D, B)
 * `ReedSolomon.levelOK` rejects a level whose witness list has length other than `k`.
 * The soundness theorems are applied to the deployed level.
 
-The theorems of this file depend on `sorryAx` until the proofs of the tested statements are
-complete.
-
 ## References
 
 * [Chiesa, A., Weissenberg, G., Yogev, E., and Zheng, K. Z.,
@@ -195,22 +192,22 @@ example : foldRoundOK qE 10 1 6 1478 (1 + 1) 129 1346 1472 foldBudget = true :=
 
 /-! ## Axioms -/
 
-/-- info: 'ReedSolomon.six_mul_sum_eq' depends on axioms: [propext, sorryAx, Classical.choice,
+/-- info: 'ReedSolomon.six_mul_sum_eq' depends on axioms: [propext, Classical.choice,
 Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms six_mul_sum_eq
 
-/-- info: 'ReedSolomon.admissible_of_fast' depends on axioms: [propext, sorryAx, Classical.choice,
+/-- info: 'ReedSolomon.admissible_of_fast' depends on axioms: [propext, Classical.choice,
 Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms admissible_of_fast
 
-/-- info: 'ReedSolomon.foldRoundOK_sound' depends on axioms: [propext, sorryAx, Classical.choice,
+/-- info: 'ReedSolomon.foldRoundOK_sound' depends on axioms: [propext, Classical.choice,
 Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms foldRoundOK_sound
 
-/-- info: 'ReedSolomon.levelOK_round' depends on axioms: [propext, sorryAx] -/
+/-- info: 'ReedSolomon.levelOK_round' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms levelOK_round
 
