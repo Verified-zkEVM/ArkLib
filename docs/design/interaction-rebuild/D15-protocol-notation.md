@@ -6,7 +6,7 @@
 `VerifierComp` (`ArkLib/Interactive/Choreo/Context.lean`), and the `protocol` notation
 (`ArkLib/Interactive/Choreo/Notation.lean`), which writes a `Choreo` script one step per line.
 The tests are in `ArkLibTest/Interactive/Choreo/Notation.lean`. The library writes
-`Sumcheck.Relative.Summand.round` (`ArkLib/ProofSystem/Sumcheck/Relative/Round.lean`,
+`Sumcheck.Summand.round` (`ArkLib/ProofSystem/Sumcheck/Round.lean`,
 [D14](D14-sumcheck-summands.md)) in the notation. Section 9 lists intended work (not existing).
 
 ## 1. Goal
@@ -54,7 +54,9 @@ of type `Choreo`, and every theorem about the round is a theorem about that term
 ## 3. The steps of a script
 
 A `Choreo` script is a tree of steps. Each step says which party computes what and what the rest
-of the script may depend on.
+of the script may depend on. Six of the steps are the constructors of `Choreo`. The step
+`check name ok k` is derived: it is `verifierRun (VerifierComp.check name ok) fun _ => k`, since a
+check is a verifier program that makes no query and returns no result.
 
 | Step | What happens |
 |---|---|
@@ -62,23 +64,28 @@ of the script may depend on.
 | `sendOracle X I msg k` | The prover sends `x : X` as an oracle (oracle mode only). The verifier accesses `x` only through queries of the interface `I`. The rest `k h` receives a handle `h` to the new oracle. |
 | `challenge C k` | The verifier sends a public challenge `ch : C`. The rest `k ch` may depend on it. The distribution of `ch` comes from the challenge implementation of the security statement, not from the script. |
 | `proverUpdate step k` | The prover updates its private state. Nothing is sent. |
-| `check name ok k` | The verifier checks the Boolean `ok` under the label `name`. The verifier rejects if any check of the script fails. |
+| `check name ok k` | The verifier checks the Boolean `ok` under the label `name`. The verifier rejects if any check of the script fails. This step is derived, not a constructor: `Choreo.check` is defined as `verifierRun (VerifierComp.check name ok) fun _ => k`. |
 | `verifierRun prog k` | The verifier runs `prog`, which may query oracles and make checks, and binds its result for the rest `k` of the script. The prover's projection computes the same result from the oracle data. The notation uses this step for queries before the last move (section 4). |
 | `finish outputOracles decision` | The verifier's last step: `decision` computes the output statement and may query oracles and make checks, and `outputOracles` maps the oracles in scope to the output oracles. |
 
-A verifier computation (`VerifierComp c α`) is built from `pure`, `query h q` (the constructor
-`queryThen`) and `check name ok` (the constructor `checkThen`), with `do` notation and
+A verifier computation (`VerifierComp c α`) has three constructors: `pure`, `queryThen` and
+`checkThen`. Programs are written with the helpers `query h q` and `check name ok`, which build a
+`queryThen` or `checkThen` node followed by `pure`, with `do` notation and
 `VerifierComp.ofFn n f`, which runs `f 0, …, f (n - 1)` in this order and collects the results.
 Its interpreters treat a failed check differently: `eval` records it and continues, `run` rejects
-without making any later query, and `value` ignores it.
+without making any later query, and `value` ignores it. The constructor `queryThen h q k` takes a
+handle `h : OracleHandle c o` at the program's own scope `c`. The helper `query h q` accepts a
+handle at the current scope or an earlier scope `c₀` and moves it to `c` with `OracleMap.weaken`, through the
+instance `PrefixOf c₀ c`.
 
 ## 4. The notation
 
-`protocol`, followed by indented lines from an `input` line to an `output` line, is a script.
-`OracleScript StmtIn In StmtOut Out p` and `PlainScript StmtIn StmtOut p` give its type, with the
-indices in the order a paper states a reduction: input statement, input oracles, output statement,
-output oracles, protocol. The types of the prover's private state at the start and at the end are
-optional trailing arguments, `Unit` by default.
+`protocol`, followed by indented lines from an `input` line to an `output` line or a `run` line,
+is a script.
+`OracleScript StmtIn In StmtOut Out p` and `PlainScript StmtIn StmtOut p` give its type. The
+indices are in the order a paper states a reduction: input statement, input oracles, output
+statement, output oracles, protocol. The types of the prover's private state at the start and at
+the end are optional trailing arguments, `Unit` by default.
 
 In the table, `k` is the expansion of the remaining lines, `w` is the prover's private state (the
 witness) and `data` is the data of the oracles in scope.
@@ -86,23 +93,223 @@ witness) and `data` is the data of the oracles in scope.
 | Line | Expands to |
 |---|---|
 | `input pat, oracles F, witness w` | `fun pat => withInputOracles fun F => k` |
+| `input pat, oracles F : B, witness w : W` | `fun pat => withInputOracles (In := B) (P := W) fun F => k` |
 | `prover sends oracle g : X using I := e` | `Choreo.sendOracle X I (fun w data => pure (e, w)) fun g => k` |
 | `prover sends a : X := e` | `Choreo.send X (fun w data => pure ⟨e, w⟩) fun a => k` |
 | `verifier sends challenge r : C` | `Choreo.challenge C fun r => k` |
 | `verifier queries a := h q` | `Choreo.verifierRun (VerifierComp.query h q) fun a => k` |
 | `verifier queries a i := h q for i < n` | `Choreo.verifierRun (VerifierComp.ofFn n fun (i : Fin n) => VerifierComp.query h q) fun a => k` |
+| `verifier runs v := prog` | `Choreo.verifierRun prog fun v => k` |
 | `verifier checks "name" : φ` | `Choreo.check "name" (decide φ) k` |
 | `output e, oracles M, witness e'` | `Choreo.proverUpdate (fun w data => pure e') (Choreo.finish M.weaken (pure e))` |
 
-After the last `prover sends` or `verifier sends challenge` line, a query or check line becomes a
-step of `decision`, the verifier's final computation: `VerifierComp.query h q >>= fun a => …`, the
-same with `VerifierComp.ofFn` for a query line over `i < n`, and
-`VerifierComp.check "name" (decide φ) >>= fun _ => …`, ending in `pure e`.
+A *move* is a `prover sends`, `verifier sends challenge`, `run` or `repeat` line. A `run` or
+`repeat` line counts as a move even when the script it runs sends nothing. The final computation
+`decision` is the suffix of the block that ends in the `output` line and contains no move. In that
+suffix, a query or check line becomes a step of `decision`, and the steps end in `pure e`:
 
-Queries before the last move are replayed each time a query reaches an output oracle. The output
-oracle map (`Choreo.Public.outputMap`) needs their answers to follow the script to `finish`, and it
-reruns the queries of each `verifierRun` to get them. It skips `decision` and with it the queries
-after the last move. Scripts should therefore put queries after the last move when they can.
+- a query line becomes `VerifierComp.query h q >>= fun a => …`;
+- a query line over `i < n` becomes the same with `VerifierComp.ofFn`;
+- a `verifier runs` line becomes `prog >>= fun v => …`;
+- a check line becomes `VerifierComp.check "name" (decide φ) >>= fun _ => …`.
+
+A `verifier runs` line runs a verifier computation `prog : VerifierComp …` that the script's author
+defines outside the script. An example is the FRI query phase, which checks every fold along the
+path of each query (D17). `prog` is a verifier line: it sees the oracles in scope as handles
+only. Its result is public, and its checks become checks of the script, in the order `prog` makes
+them.
+
+Queries before the last move, including those of a `verifier runs` program, are replayed each
+time a query reaches an output oracle. The output oracle map (`Choreo.Public.outputMap`) needs
+their answers to follow the script to `finish`, and it reruns the queries of each `verifierRun` to
+get them. It skips `decision` and with it the queries after the last move. Scripts should
+therefore put queries after the last move when they can. A block whose last line is a `run` line
+has no `decision` of its own. Therefore the queries of the block before that line are replayed,
+even if the script it runs sends nothing. For example, take a block that
+queries its input oracle at `1` and passes the oracle on. If it ends in `output`, a later query at
+`3` to its output oracle reads `[3]`. If it ends in a `run` line of a script with no messages, the
+same query reads `[1, 3]`.
+
+### Running other scripts
+
+Two lines run other scripts inside a block (`ArkLib/Interactive/Choreo/Repeat.lean`). In the
+table, `x` is the current statement. It is a fresh name that the macro binds to the input:
+`fun pat => let x := pat; …` if the input pattern is a name, and `fun x => match x with | pat => …`
+otherwise. A public line between the input and the `run` or `repeat` line may therefore reuse the
+name of the input, as in `verifier sends challenge x : ℕ` after `input x`. The script still runs
+on the input. `k` is the expansion of the lines after the `run` line, and `tail` that of the
+lines after the loop.
+
+| `run` or `repeat` line | Expands to |
+|---|---|
+| `run e` (last line) | `e x` |
+| `run pat, oracles G, witness w ← e` | `Choreo.bind (e x) (fun pat => withInputOracles fun G => k)` |
+| `run pat, oracles G : B, witness w : W ← e` | `Choreo.bind (e x) (fun pat => withInputOracles (In := B) (P := W) fun G => k)` |
+| `run … ← e using M` | the same, with `Choreo.mapBundle (e x) (OracleMap.weaken M)` for `e x` |
+| `repeat i < n from x₀, statement T, oracles B, witness W, protocol p` with a body | `Choreo.repeatUp (T := fun (i : ℕ) => T) (B := fun (i : ℕ) => B) (W := fun (i : ℕ) => W) (p := fun (i : ℕ) => p) n (fun (i : Fin n) => body) tail x₀` |
+| `repeat downward k < n from x₀, statement T, oracles B, witness W, protocol p` with a body | `Choreo.repeatDown (T := fun (k : ℕ) => T) (B := fun (k : ℕ) => B) (W := fun (k : ℕ) => W) (p := fun (k : ℕ) => p) n (fun (k : Fin n) => body) tail x₀` |
+
+- `e` is any term that gives a script when it is applied to the statement, such as a script
+  function `e'`, `fun x => e' (f x)`, or `(e').liftContext L`. The last one runs `e'` in the
+  larger context of `L` (`ArkLib/Interactive/Choreo/Lift.lean`). To run `e'` on other oracles,
+  write `run e' using M`. `Choreo.mapBundle` takes a script whose statement is already supplied.
+  `e'.mapBundle M` therefore does not apply to a script function. The notation has no syntax for
+  lenses or frames.
+- `pat` names the statement that `e` outputs, `G` its output oracles and `w` the prover's state at
+  its end. Without the part up to `←`, an `input` line right below the `run` line names them.
+  Without that line either, the macro binds the statement to a fresh name.
+- A `run` line after an oracle message of the block needs `using M`. Here `M` is an oracle map
+  from the oracles in scope to the input oracles of `e`. A `run` line can need it even without an
+  oracle message before it, when the input oracles of `e` differ from the oracles in scope.
+- The body of a `repeat` line is a block that starts with an `input` line, or a single `run` line.
+  An `input` line right below the body names the loop's output. The `statement` clause is
+  required, and the clauses come in the order of the table. Without `from x₀`, the loop starts
+  from `x`. Without `oracles`, `witness` or `protocol`, the family is `Function.const ℕ _`. In the
+  families, `i` is a natural number, and in the body it has type `Fin n`.
+- `repeat downward` is the loop that counts down. Protocols whose claims are indexed by what is
+  left use it, such as Sum-check with the number of variables left. It runs round `k` for
+  `k = n - 1, …, 0`. Round `k` takes a statement of type `T` with `k + 1` in place of `k`, and
+  outputs one of type `T`. The loop starts from `x₀`, of type `T` with `n` in place of `k`. The
+  tail starts from `T` with `0` in place of `k`. The oracles and the prover's state follow the
+  same indices. `Choreo.repeatDown (n + 1)` is its first round, `body (Fin.last n)`, followed by
+  `Choreo.repeatDown n` (`Choreo.repeatDown_succ`, by `rfl`), and every boundary type agrees by
+  definition. The optional parts are those of `repeat`. The word `downward` comes right after
+  `repeat`, since Lean would parse `n downward` after the bound as an application.
+- After a `run` or `repeat` line, the oracles in scope are the output oracles of the script that
+  the line runs. The prover's state is the state at the end of that script. The macro rejects a
+  later use of the names the block gave its oracles and witness before the line. Public names stay
+  in scope.
+
+The FRI protocol `Fri.fri` (`ArkLib/ProofSystem/Fri/Protocol.lean`, D17) is one
+block:
+
+```lean
+def fri : OracleScript (Fin 0 → F) (historySlot F 0).bundle (FinalStatement F k)
+    (historySlot F k).bundle (friProtocolSpec F n k l) (CPolynomial F) (CPolynomial F) :=
+  protocol
+    input α, witness p
+    repeat i < k from α, statement (Fin i → F), oracles (historySlot F i).bundle
+      run foldRound s i
+    run finalFold s d
+    run queryRound ω s hs l
+```
+
+The `repeat` line runs the `k` fold rounds. Before round `i` the statement is the list of
+challenges `Fin i → F` and the oracles are the history of `i + 1` words, both functions of the
+counter. The last two lines are the loop's tail: the final fold, bound to the query round. The
+input line names no oracles, since the first fold round reads them. `Fri.fri_eq_repeatUp`
+states the expansion by `rfl`:
+
+```lean
+fri ω s hs d l = fun α =>
+  Choreo.repeatUp (m := .oracle) (T := fun i => Fin i → F)
+    (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
+    (p := fun _ => foldProtocolSpec F) k
+    (fun i x => foldRound s i x)
+    (fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y) α
+```
+
+A `run` line as the last line of a block is the script itself, and the script's decision stays
+the block's decision. A `run` line before other lines becomes `Choreo.bind`. `Choreo.bind` turns
+the decision of its script into a `verifierRun` step, and the output oracle map replays the
+queries of that step (see the paragraph above). A script whose decision makes queries, such as
+FRI's query round, should therefore be the last `run` line of its block.
+`ArkLibTest/ProofSystem/Fri/Protocol.lean` checks that one query to FRI's output oracles makes one
+read.
+
+The security of a block with `run` and `repeat` lines follows from that of the scripts it runs:
+
+- `Choreo.PerfectlyComplete.bind`, `.bindPath`, `.repeatUp` and `.repeatDown`
+  (`ArkLib/Interactive/Choreo/Completeness.lean`) compose perfect completeness, and
+  `Choreo.PerfectlyComplete.completeness` turns it into `completeness … 0` of the oracle
+  reduction.
+- `Choreo.CompleteOutside.bind` and `Choreo.CompleteOutside.precompose`
+  (`ArkLib/Interactive/Choreo/CompletenessError.lean`) compose completeness outside bad events at
+  the challenges, and `Choreo.PerfectlyComplete.completeOutside` enters a perfectly complete script
+  with no bad events. `Choreo.CompleteOutside.completeness` turns bounded bad events into
+  completeness of the oracle reduction, with the supremum over paths of the summed node errors as
+  the error.
+- `Choreo.rbrSoundness_bind`, `Choreo.rbrSoundness_bindPath`, `Choreo.rbrSoundness_repeatUp` and
+  `Choreo.rbrSoundness_repeatDown` (`ArkLib/Interactive/Choreo/Soundness.lean`) compose
+  round-by-round soundness with per-round errors. `Choreo.soundness_repeatUp` and
+  `Choreo.soundness_repeatDown` give soundness with the summed errors.
+- `Choreo.rbrKnowledgeSoundness_bind`, `Choreo.rbrKnowledgeSoundness_bindPath`,
+  `Choreo.rbrKnowledgeSoundness_repeatUp` and `Choreo.rbrKnowledgeSoundness_repeatDown`
+  (`ArkLib/Interactive/Choreo/Knowledge.lean`) compose round-by-round knowledge soundness with
+  per-round errors. `Choreo.rbrKnowledgeSoundness_of_rbrSoundness` gives it from round-by-round
+  soundness for witness `Unit`.
+- `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` and
+  `Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`
+  (`ArkLib/Interactive/Choreo/FiatShamir.lean`) turn round-by-round knowledge soundness with the
+  sampler `Choreo.uniformDraw p` into state-restoration and Fiat–Shamir knowledge soundness of the
+  plain verifier `V.toPlain`, with error `(Q + k) * e`. The step between them,
+  `Choreo.toPlain_rbrKnowledgeSoundnessOfNodes`, states round-by-round knowledge soundness of
+  `V.toPlain` with the sampler `challengeQueryImpl plainRoles p.toPlain` and the error of the
+  erased node at each plain challenge node. The corollaries need a decoder compatible with the
+  oracle statement (`hrel`) and every keyed challenge query counted toward the budget
+  (`hcounts`). The Fiat–Shamir game runs over `world.prod (.cached _)`, the product of the
+  ambient world and the cache of the keyed challenge oracle. The ambient oracle spec of
+  `V.toPlain` is empty, and `world` implements that empty spec. The plain theorem
+  `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` already takes any ambient
+  spec and world, and it applies to a verifier that queries an ambient hash oracle once that
+  verifier has round-by-round knowledge soundness over its world. The transport from a Choreo
+  statement to such a verifier, and a commitment compiler such as BCS, are intended, not
+  existing.
+  `ArkLibTest/Interactive/Choreo/FiatShamir.lean` follows a toy block from its `protocol`
+  definition to a Fiat–Shamir knowledge statement, and applies the Fiat–Shamir corollary to two
+  rounds of Sum-check with a positive error.
+- `Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
+  (`ArkLib/Interactive/Choreo/Extraction.lean`) turns round-by-round knowledge soundness with the
+  sampler `Choreo.uniformDraw p` into classical straight-line knowledge soundness of the oracle
+  verifier, with every challenge drawn by `uniformDraw p` and error `k • e`. It applies
+  `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`
+  (`ArkLib/Interactive/Security/Implications/KnowledgeSoundness.lean`), whose extractor
+  `KnowledgeStateFunction.oracleStraightLineExtractor` runs the backward maps of the knowledge
+  state function along the transcript. It needs a decoder condition `hrel` like that of the
+  corollaries above, restricted to the witnesses that the output decoder reads from the prover's
+  output. It needs no plain verifier or sampler transport.
+  `ArkLibTest/Interactive/Choreo/Extraction.lean` applies it to the toy block and to two rounds of
+  Sum-check, with error `2 / 17`. It also runs the extractor of the first step of the toy block on
+  concrete transcripts over `ZMod 17`.
+- `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` is the measured form.
+  It starts from a named `MeasuredKnowledgeStateFunction`, whose backward maps carry budgeted
+  stage programs, and a budgeted program for `decode`. It gives the same error for the extractor
+  `M.oracleStraightLineExtractor decode`. It also proves that the extractor returns the run of
+  `M.straightLineProgram decodeProgram stmt tr`, and it bounds the operation counts of that
+  program by the decoding budget plus the stage bounds along the transcript. The test above gives
+  the first step stage programs that count `read` and `decode` instructions. It runs
+  `straightLineProgram` when decoding succeeds and when a charged decoder fails, and it
+  instantiates the measured theorem with error `0`.
+- A measured form of the Choreo state-restoration theorem is intended, not existing. It needs a
+  named plain image of the supplied oracle state function, with its local bound, and a lemma that
+  transports `extractAlong` from that image to the oracle function at `p.ofPlainTranscript tr`.
+  `OracleProtocolSpec.rbrKnowledgeSoundness_toPlain_iff` builds the image only inside an existential
+  proof, from the private helpers `stepOfPlain` and `leafOfPlain`. The cost proof can run the
+  original oracle stage programs at `p.ofPlainTranscript tr`. The world and sampler facts are
+  public already (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
+  `Choreo.prEvent_challengeQueryImpl_toPlain`).
+- The challenge sampler is a parameter of each statement, never of the script.
+  `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
+  uniformly. `uniformDraw_append`, `uniformDraw_repeatProtocolSpec` and
+  `uniformDraw_repeatDownProtocolSpec` state that it splits like the protocol.
+
+FRI is the worked example. Each round is proved secure on its own, and the proofs of `fri` compose
+them as the block composes the rounds (D17 §5 and §7):
+
+- `Fri.fri_completeness` applies `PerfectlyComplete.repeatUp` to the fold rounds and
+  `PerfectlyComplete.bind` to the final fold and the query round, through the boundary relations
+  `foldRel ω s d i`.
+- `Fri.fri_rbrSoundness` applies `rbrSoundness_bind` to the final fold and the query
+  round, and `rbrSoundness_repeatUp_uniform` to the fold rounds. It goes through the boundary
+  languages `boundaryLanguage ω s d θ δ i` and `finalLanguage ω s d θ δ`, with the sampler
+  `uniformDraw (friProtocolSpec F n k l)`. `Fri.fri_soundness` sums the errors along a path.
+- The composition theorems index the relations and languages of a loop by `ℕ`, and FRI's are
+  indexed by the boundary `i ≤ k`. A small wrapper (`foldRelNat`, `boundaryLanguageNat`) extends
+  them past `k`, and a lemma rewrites it back at every boundary that FRI meets. The statements of
+  the main theorems have no cast.
+
+Batched FRI (`Fri.batchedFri`) is two `run` lines, `run batchRound G` and then
+`run fri ω s hs d l`, and its theorems compose the batching round with FRI's by `bind`.
 
 Optional parts:
 
@@ -110,12 +317,30 @@ Optional parts:
 - A query line may give the answer type, `verifier queries a : T := h q`. A query line over `i < n`
   may give the type of each answer, `verifier queries a i : T := h q for i < n`, where `T` may
   depend on `i`. The answers then have type `(i : Fin n) → T`.
+- A `verifier runs` line may give the result type, `verifier runs v : T := prog`, and may discard
+  the result, `verifier runs _ := prog`.
 - A check without a label is labelled by the source text of its condition.
 - Without `oracles` on the `input` line, the input oracles are not named. Without `oracles` on the
   `output` line, the output oracles are the empty bundle (`OracleMap.toEmpty`).
 - Without `witness` on the `input` line, the prover's private state is not named, and prover
   expressions cannot refer to it by name. Without `witness` on the `output` line, the prover's
   private state at the end is its state at the start.
+- The `oracles` and `witness` clauses of an `input` line, of a `run` line and of an `input` line
+  after a loop may give types, as binders do in Lean: `input pat, oracles F : B, witness w : W`.
+  `B` is the bundle of the oracles and `W` the type of the prover's private state. The types
+  become the named arguments `In` and `P` of `withInputOracles` (rows above). A line that gives
+  only some of the types passes only those arguments, and a line with a type but no `oracles`
+  clause expands to `withInputOracles … fun _ => k`. Lean elaborates the named arguments before
+  `k`, and the lines below see `F` and `w` with these types. A script can then leave out a type
+  that Lean would otherwise need, such as the type of the whole script when a prover expression
+  reads an input oracle. A type that does not match is a type error, as for any argument, and
+  the macro inserts no cast. A line without types expands as before. The types set indices that
+  Lean otherwise infers, and the extra `withInputOracles fun _ => …` reduces away. The same
+  script with and without types is therefore equal by `rfl` when its lines elaborate to
+  definitionally equal terms. They need not: a type can change how Lean resolves a term below it,
+  such as which of two methods `w.score` names when `W` is one of two abbreviations of the same
+  type. The `output` line takes no types: its clauses are terms, and an ordinary ascription
+  `(e : T)` gives a term a type.
 
 Since the words of a line are non-reserved tokens, `input`, `output` and `verifier` remain
 ordinary identifiers. `protocol` is a scoped keyword: it parses only where
@@ -136,16 +361,16 @@ The names of oracles and of the witness mean different things to the two parties
 A name that rebinds an oracle or the witness would refer to the private value in prover expressions
 and to a public value in verifier lines. The macro therefore rejects a script in which an oracle or
 the witness has the name of anything else the script introduces (an input variable, a message, a
-challenge, a query answer, another oracle), whichever comes first. The index of a query line, which
-is bound in that line only, cannot have the name of an oracle or of the witness already in scope.
-Public names may be reused: a later message or challenge with the name of an earlier one shadows it
-for both parties, as in ordinary Lean.
+challenge, a query answer, the result of a `verifier runs` line, another oracle), whichever comes
+first. The index of a query line is bound in that line only. It cannot have the name of an oracle
+or of the witness already in scope. Public names may be reused. A later message or challenge with
+the name of an earlier one shadows it for both parties, as in ordinary Lean.
 
 The clauses of the `output` line see different names. The output statement `e` is the result of
-`decision` and sees the answers of the queries after the last move. The `oracles M` and
-`witness e'` clauses lie outside `decision`, and the macro rejects them if they mention such an
-answer. Without this check, a mention would refer to an earlier value of the same name, or to a
-variable outside the script.
+`decision`. It sees the answers of the queries and the results of the `verifier runs` lines after
+the last move. The `oracles M` and `witness e'` clauses lie outside `decision`, and the macro
+rejects them if they mention such an answer or result. Without this check, a mention would refer
+to an earlier value of the same name, or to a variable outside the script.
 
 These checks look at the identifiers written in the lines, with their macro scopes, as Lean's
 resolution of local names does. They therefore also hold for scripts that a macro writes. They are
@@ -153,6 +378,16 @@ conservative:
 
 - Every identifier without a dot in the input pattern counts as a variable, including constructor
   names and type names in ascriptions.
+- The types of the `oracles` and `witness` clauses of an `input` or `run` line introduce no names.
+  They are terms, which the line passes to `withInputOracles` inside the binder of its statement
+  pattern and outside the binders of its oracles and its witness. A type may mention the
+  variables of the pattern and earlier public names. It cannot mention the names of the oracles
+  and the witness of its own line, nor the name of an oracle or of the witness before a `run` or
+  `repeat` line. The macro rejects both, also as a local binder. A type that mentions the
+  statement must still reduce to the index that the script's type gives. `OracleScript` and the
+  continuation of `Choreo.bind` have one bundle and one witness type for all statements. A
+  bundle that varies with the statement needs a dependent function type `(x : T) → Choreo …` at
+  top level, and cannot vary with the statement that the script of a `run` line outputs.
 - The test for an occurrence of a name ignores binders. A local variable inside a prover
   expression with the name of an oracle also adds the `let` that reads the oracle's contents,
   which the local variable then shadows. In the
@@ -241,10 +476,16 @@ clause, and malformed scripts, also when another macro writes the script.
    `verifier queries f₀z : F := f (Sum.inl z)` needs `: F`, because
    `(friInSlot F).Resp (Sum.inl z)` does not reduce during elaboration. Named
    components of input oracles (`oracles (f₀, f₁)`) would remove this, and need projection maps
-   for `OracleInterface.instProd`.
+   for `OracleInterface.instProd`. After a `run` line, `verifier queries z : T := G q` fails when
+   nothing fixes the bundle of `G` before Lean elaborates the query line. This happens when the
+   script of the `run` line is polymorphic in its bundle and the block has no type of its own:
+   Lean then cannot find the answer type of `G q`. A type on the `run` line,
+   `run y, oracles G : B ← e`, fixes the bundle, as does a type for the whole script. The test
+   `passThrough` in section 10 of `ArkLibTest/Interactive/Choreo/Notation.lean` covers the case.
+   A `verifier runs` line with `VerifierComp.query (c₀ := …) (o := …) G q` also works.
 2. **Round messages have no interface instance.** A Sum-check round that sends its message
    `Message R deg` as an oracle needs `using Interpreted.messageInterface (evaluate R deg)` because
-   the interface depends on `evaluate`. The relative Sum-check round sends it in the clear and
+   the interface depends on `evaluate`. The Sum-check round sends it in the clear and
    needs no interface. A named instance for `Message R deg` would remove the clause.
 3. **The leak error names `f.f`**, because the data map of `OracleMap` is a field named `f`.
    Renaming the fields `f`, `impl` and `law` would make the message clearer.
@@ -259,19 +500,30 @@ clause, and malformed scripts, also when another macro writes the script.
    that scope in its type. A map built without them, such as `OracleMap.id B`, has only a bundle in
    its type, and Lean cannot infer the scope: give it a type of the form `OracleMap c.bundle B` for
    a scope `c`.
+7. **`repeat` after an oracle message.** The rounds of `Choreo.repeatUp` start from the oracles
+   `B i` alone, and the macro rejects a `repeat` line after an oracle message of its block. A
+   block that sends an oracle and then loops ends with an `output` line, and a block around it
+   runs it and then the loop.
+8. **Families of a loop.** The macro passes the families `T`, `B`, `W` and `p` of
+   `Choreo.repeatUp` and `Choreo.repeatDown` explicitly. Lean cannot infer them from the type of
+   the body by higher-order unification. A hand-written call of `repeatUp` or `repeatDown` needs
+   them too. Lean elaborates the family of a `protocol` clause before it knows the mode of the
+   script, and infers the mode from the type of the family. The family can have the type
+   `ℕ → OracleProtocolSpec` or `ℕ → ProtocolSpec` as it is: the unification hints `Mode.treeOracle` and
+   `Mode.treePlain` (`Choreo/Context.lean`) let Lean solve `Mode.Tree ?m` against
+   `OracleProtocolSpec` and `ProtocolSpec`. The Sum-check loop writes `protocol roundProtocolSpec R deg`.
 
 ## 9. Intended work (not existing)
 
-1. **Sub-protocols in a script.** Spartan runs Sum-check twice between its own messages. A line
-   such as `sumcheck S at x on o, claim t, giving e, r` would split a script into stages and compose
-   them with `StageChain`. `StageChain.Composed.append` and `StageChain.Composed.appendFree` now
-   run one composed chain after another, and the security of the result follows from that of its
-   parts: `StageChain.Provers.append` with `StageChain.Provers.completeness_append`,
+1. **Sub-protocols in a script.** Spartan runs Sum-check twice between its own messages. The
+   `run` line (section 4) now runs a script between other lines of a block, through
+   `Choreo.bind`. The composition theorems listed there give the security of the block.
+   `StageChain.Composed.append` and `StageChain.Composed.appendFree` compose stage chains in the
+   same way. The security of the result follows from that of its parts:
+   `StageChain.Provers.append` with `StageChain.Provers.completeness_append`,
    `StageChain.RbrSoundnessStages.append` with `rbrSoundness_append` and `soundness_append`, and
-   `StageChain.RbrKnowledgeStages.append` with `rbrKnowledgeSoundness_append`. The line still
-   needs a way to cut a script into the stage before the call, the Sum-check chain and the stage
-   after it, and to carry the names of the surrounding script through the stages. It needs its
-   own design.
+   `StageChain.RbrKnowledgeStages.append` with `rbrKnowledgeSoundness_append`. Theorems that
+   connect a block with `run` lines to the stage chain of its parts are intended, not existing.
 2. **An independent printer.** A command `#show_protocol s` would walk the elaborated `Choreo` term
    and print it as lines, and tests would check that printing the elaboration of a script gives back
    the script. Since the printer and the macro are separate code, a bug in the macro would pass
@@ -280,6 +532,12 @@ clause, and malformed scripts, also when another macro writes the script.
 3. **`OracleSlot` into `OracleBundle`.** A single oracle is `OracleBundle.of X I`, and
    `OracleHandle c B := OracleMap c.bundle B` would then work for any bundle. This also gives named
    components of a product oracle (section 8, item 1).
+4. **More laws for `run` and `repeat` lines.** `Choreo.repeatUp` adds rounds at the end
+   (`repeatUp_succ`), and `Choreo.repeatDown` adds them at the front (`repeatDown_succ`). An
+   equation that peels the first round of `repeatUp` off the front needs associativity of
+   `FreeM.append` on the protocol indices, and a cast along it. Completeness with additive errors,
+   beyond perfect completeness, also remains to be stated and proved for `Choreo.bind` and
+   `Choreo.repeatUp`.
 
 ## 10. Decisions taken
 

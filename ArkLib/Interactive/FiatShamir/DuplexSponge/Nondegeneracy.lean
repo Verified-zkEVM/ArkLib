@@ -10,11 +10,14 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Codec
 /-!
 # Nondegenerate duplex-sponge rounds
 
-The zero-knowledge proof uses two round conditions from [CO25, §5]. Along each path, the
-moves alternate, and the prover messages have positive encoded length. For a path starting
+The zero-knowledge simulator and hybrid proofs require two branchwise cursor-alignment
+conditions (`alternatingSchedule` and positive encoded prover-message lengths). Along each path,
+the moves alternate, and the prover messages have positive encoded length. For a path starting
 with a prover message and ending with a verifier message, the corresponding sponge operations
 are `A(ℓ_P(1)), S(ℓ_V(1)), …, A(ℓ_P(k)), S(ℓ_V(k))`, where `ℓ_P(i) > 0`.
-The path may also begin with a verifier message or end with a prover message.
+The path may also begin with a verifier message or end with a prover message. (Unlike [CO25, §5]'s
+soundness nondegeneracy hypotheses, these ZK conditions guarantee that each challenge squeeze
+starts at an exhausted rate cursor.)
 
 ## Main definitions
 
@@ -33,26 +36,26 @@ namespace Interactive.DuplexSponge
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
 /-- Whether the first move belongs to the prover. -/
-def startsWithMessage : Protocol → Prop
+def startsWithMessage : ProtocolSpec → Prop
   | .liftBind (.message _) _ => True
   | _ => False
 
 /-- Whether the first move belongs to the verifier. -/
-def startsWithChallenge : Protocol → Prop
+def startsWithChallenge : ProtocolSpec → Prop
   | .liftBind (.challenge _) _ => True
   | _ => False
 
 /-- Adjacent moves along every path belong to different parties. -/
-def alternatingSchedule : Protocol → Prop
+def alternatingSchedule : ProtocolSpec → Prop
   | .pure _ => True
   | .liftBind (.message _) rest =>
       ∀ x, ¬ startsWithMessage (rest x) ∧ alternatingSchedule (rest x)
   | .liftBind (.challenge _) rest =>
       ¬ startsWithChallenge (rest ()) ∧ alternatingSchedule (rest ())
 
-/-- **[CO25, §5]** Moves alternate along every path, and each prover message occupies at least
-one encoded unit. -/
-structure NondegenerateRounds {U : Type} (protocol : Protocol)
+/-- Moves alternate along every path, and each prover message occupies at least
+one encoded unit, ensuring each challenge squeeze begins at an exhausted cursor. -/
+structure NondegenerateRounds {U : Type} (protocol : ProtocolSpec)
     (codec : Codec protocol U) : Prop where
   /-- The prover and verifier alternate along each path. -/
   alternates : alternatingSchedule protocol

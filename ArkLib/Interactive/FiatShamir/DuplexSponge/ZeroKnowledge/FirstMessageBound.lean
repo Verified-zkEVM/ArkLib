@@ -39,17 +39,17 @@ makes the actual first prover message a candidate. Other outcomes raise the capa
 leave the program empty, or establish the fresh-input invariant. -/
 theorem fromStart_first_message_candidate_or_safe
     (auxImpl : QueryImpl (TaggedProver.Full ambient StmtIn U) (StateT σ ProbComp))
-    {X Out : Type} (rest : X → Protocol)
-    (codec : Codec (Protocol.message X rest) U)
+    {X Out : Type} (rest : X → ProtocolSpec)
+    (codec : Codec (ProtocolSpec.message X rest) U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U 0)) (stmt : StmtIn)
-    (prover : ProverStrategy (unifSpec + ambient) (Protocol.message X rest) (fun _ => Out))
+    (prover : ProverStrategy (unifSpec + ambient) (ProtocolSpec.message X rest) (fun _ => Out))
     (s : σ) (h : History) (hProg : h.programmed = []) (root : Vector U (SpongeSize.C U))
     (hRoot : ∀ a ∈ support ((simulateQ (CapacityMonitor.monitor auxImpl capacity)
       (simulateQ TaggedProver.route
         (liftM (DuplexSponge.start (U := U) (C := State) stmt) :
           OracleComp (TaggedProver.Full ambient StmtIn U) _))).run (s, h, false)),
       capacity a.1.state = root)
-    {z : (Proof U 0 (Protocol.message X rest) × Out) × σ × History × Bool}
+    {z : (Proof U 0 (ProtocolSpec.message X rest) × Out) × σ × History × Bool}
     (hz : z ∈ support ((simulateQ (CapacityMonitor.monitor auxImpl capacity)
       (TaggedProver.runProverFromStartTagged codec sampleSalt stmt prover)).run
         (s, h, false))) :

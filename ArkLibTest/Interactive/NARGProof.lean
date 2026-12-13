@@ -22,7 +22,7 @@ private def verifier : NARG.Verifier emptySpec Unit Unit Unit where
 
 private abbrev counts (_ : ℕ ⊕ PEmpty) : Prop := True
 
-private def adversary : AdaptiveProver emptySpec Unit (Protocol.narg Unit) (fun _ => Unit) where
+private def adversary : AdaptiveProver emptySpec Unit (ProtocolSpec.narg Unit) (fun _ => Unit) where
   State := Unit
   choose := pure ((), ())
   prover _ _ := pure ⟨(), pure ()⟩
@@ -30,7 +30,7 @@ private def adversary : AdaptiveProver emptySpec Unit (Protocol.narg Unit) (fun 
 private def bounded : NARG.BoundedProver emptySpec Unit Unit (fun _ => Unit) counts 0 :=
   ⟨adversary, by simp [AdaptiveProver.nargProgram, adversary]⟩
 
-private abbrev RunOutcome := Outcome plainRoles (Protocol.narg Unit) (fun _ => Unit) Unit
+private abbrev RunOutcome := Outcome plainRoles (ProtocolSpec.narg Unit) (fun _ => Unit) Unit
 
 private def accepted : Unit × RunOutcome := ((), ⟨⟨(), ()⟩, (), some ()⟩)
 
@@ -145,13 +145,13 @@ private theorem readTwice_sound (Q : ℕ) :
     NARG.Verifier.soundness readTwice cachedWorld countAll input.language
       middle.language Q 0 := by
   intro ProverOut adv
-  let RunOutcome := Outcome plainRoles (Protocol.narg Unit) ProverOut Bool
+  let RunOutcome := Outcome plainRoles (ProtocolSpec.narg Unit) ProverOut Bool
   let : MeasurableSpace (Unit × RunOutcome) := ⊤
   have hm : MeasurableSet {z : Unit × RunOutcome | z.1 ∉ input.language ∧
       ∃ t, z.2.2.2 = some t ∧ t ∈ middle.language} := MeasurableSpace.measurableSet_top
   dsimp only [Interactive.Verifier.adaptiveModelOn]
   rw [← prEvent_eq_evalDist _ _ (measurableSet_setOfPred.mp hm), NARG.adaptiveRun_eq,
-    Protocol.narg.experiment_prod cachedWorld (.fresh _) PUnit.unit rfl]
+    ProtocolSpec.narg.experiment_prod cachedWorld (.fresh _) PUnit.unit rfl]
   apply (prEvent_eq_zero_of_forall_mem_support _ _ ?_).le
   intro z hz hbad
   rw [StatefulOracle.experiment_eq_map_experimentWithState, _root_.support_map] at hz

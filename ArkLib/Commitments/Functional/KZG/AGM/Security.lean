@@ -81,11 +81,12 @@ theorem evalBindingWins_implies_extract (vk : Fin 2 → G₂)
 
 omit [SampleableType F] [DecidableEq G₂] in
 /-- A function-binding winner has an accepted opening inconsistent with the commitment's own
-coefficient vector, since that vector is among those quantified over by the existing game. -/
-theorem functionBindingWins_implies_extract (vk : Fin 2 → G₂)
-    (out : Output F G₁ G₂ (List (F × F)))
-    (h : functionBindingWins (n := n) e g₁ vk (point out 0, openings id out) = true) :
-    extractWins (n := n) e g₁ vk id out = true := by
+coefficient vector, since that vector is among those quantified over by the existing game.
+The claims are read from the output data by `claims`. -/
+theorem functionBindingWins_implies_extract (claims : D → List (F × F)) (vk : Fin 2 → G₂)
+    (out : Output F G₁ G₂ D)
+    (h : functionBindingWins (n := n) e g₁ vk (point out 0, openings claims out) = true) :
+    extractWins (n := n) e g₁ vk claims out = true := by
   simp only [functionBindingWins, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
   have hn := h.2
   simp only [not_exists, not_forall] at hn
@@ -126,6 +127,6 @@ theorem functionBinding_le_pairingDLog (he : e g₁ g₂ ≠ 0)
   simp only [bind_map_left]
   refine prEvent_bind_mono_of_forall_le _ _ _ (· = true) (· = true) fun τ => ?_
   refine prEvent_bind_mono_of_forall_le _ _ _ (· = true) (· = true) fun out => ?_
-  exact prEvent_pure_le_pure _ _ _ _ (functionBindingWins_implies_extract (n := n) _ out)
+  exact prEvent_pure_le_pure _ _ _ _ (functionBindingWins_implies_extract (n := n) id _ out)
 
 end KZG.AGM

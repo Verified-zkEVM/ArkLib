@@ -116,8 +116,8 @@ end simulate
 
 section reduction
 
-variable {ι : Type} {ambient : OracleSpec ι} {protocol₁ : Protocol}
-  {protocol₂ : Path protocol₁ → Protocol}
+variable {ι : Type} {ambient : OracleSpec ι} {protocol₁ : ProtocolSpec}
+  {protocol₂ : Path protocol₁ → ProtocolSpec}
   {StmtIn WitIn StmtMid WitMid StmtOut WitOut : Type}
 
 /-- Sequential composition of reductions. The prefix reduction `R₁` ends with its prover
@@ -206,7 +206,7 @@ end reduction
 
 section onAccept
 
-variable {protocol : OracleProtocol} {StmtIn : Type}
+variable {protocol : OracleProtocolSpec} {StmtIn : Type}
   {StmtOut : Type} {inputOracles : OracleBundle} {outputOracles : OracleBundle}
   {ProverOut : OracleTranscript protocol → Type}
 
@@ -270,7 +270,7 @@ end onAccept
 section oracleReduction
 
 variable {inputOracles : OracleBundle}
-  {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+  {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
   {StmtIn WitIn StmtMid : Type} {middle : OracleBundle} {WitMid : Type}
   {StmtOut : Type} {outputOracles : OracleBundle} {WitOut : Type}
 

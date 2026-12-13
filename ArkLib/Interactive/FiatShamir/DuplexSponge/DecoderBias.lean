@@ -41,7 +41,7 @@ local instance (α : Type) : MeasurableSpace α := ⊤
 
 /-- The list covers a nodewise cost along every path. Each verifier message consumes the next
 allowance. At a prover message, every continuation receives the same remaining allowances. -/
-def PositionBudget : (protocol : Protocol) →
+def PositionBudget : (protocol : ProtocolSpec) →
     (ChallengeNode plainRoles protocol → ℝ≥0) → List ℝ≥0 → Prop
   | .pure _, _, _ => True
   | .liftBind (.message _) rest, bound, allowances =>
@@ -51,10 +51,10 @@ def PositionBudget : (protocol : Protocol) →
       bound ⟨.inl (), rfl⟩ ≤ allowance ∧
         PositionBudget (rest ()) (fun node => bound (ChallengeNode.child () node)) allowances
 
-/-- **[CO25, §5]** Bounds the bias of decoding a uniform word at each verifier-message node.
+/-- Bounds the bias of decoding a uniform word at each verifier-message node.
 The shared allowances give a finite budget even when the type of all verifier-message nodes
 is infinite. -/
-structure PathBias (protocol : Protocol)
+structure PathBias (protocol : ProtocolSpec)
     (codec : Codec protocol U) [sampleUnit : SampleableType U]
     [sampleChallenge : ∀ node, SampleableType (challengeSpec plainRoles protocol node)] where
   /-- The total-variation bound at each verifier-message node. -/
@@ -69,14 +69,14 @@ structure PathBias (protocol : Protocol)
       (codec.decode node <$> ($ᵗ (Vector U (codec.challengeSize node)))) ≤ bound node
 
 /-- Upper bound on the sum of the decoder biases incurred along any protocol path. -/
-def PathBias.total {protocol : Protocol} {codec : Codec protocol U} [SampleableType U]
+def PathBias.total {protocol : ProtocolSpec} {codec : Codec protocol U} [SampleableType U]
     [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
     (bias : PathBias protocol codec) : ℝ≥0 :=
   bias.allowances.sum
 
 /-- A decoder-bias bound holds for any other uniform unit sampler, since both samplers have
 the same distribution. -/
-def PathBias.withUnitSampler {protocol : Protocol} {codec : Codec protocol U}
+def PathBias.withUnitSampler {protocol : ProtocolSpec} {codec : Codec protocol U}
     {sampleChallenge : ∀ node, SampleableType (challengeSpec plainRoles protocol node)}
     (sampleUnit sampleUnit' : SampleableType U)
     (bias : @PathBias U protocol codec sampleUnit sampleChallenge) :

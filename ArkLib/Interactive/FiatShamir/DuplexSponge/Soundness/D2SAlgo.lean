@@ -34,7 +34,7 @@ namespace Interactive.DuplexSponge
 open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
   [DecidableEq (ChallengeNode plainRoles protocol)] [Fintype U]
   [∀ node : ChallengeNode plainRoles protocol,
     DecidableEq (Move plainRoles (node.val.position protocol))]
@@ -61,7 +61,7 @@ noncomputable def codecBridge (codec : Codec protocol U) :
 /-- **[CO25, §5.4]** Run an adversarial oracle program through the concrete query wrapper and
 memoized codec bridge. The result and ambient queries are preserved; wrapper aborts propagate. -/
 noncomputable def d2sAlgo [∀ n, SampleableType (Vector U n)]
-    (codec : Codec protocol U) [Codec.MessageParser codec] {α : Type}
+    (codec : Codec protocol U) {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) :
     OptionT (OracleComp (unifSpec + (ambient + TraceTransform.targetSpec StmtIn U δ protocol)))
       α := do

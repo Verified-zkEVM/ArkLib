@@ -18,13 +18,13 @@ namespace Interactive.PositionsAndOwnersTests
 section UniverseCanary
 
 /-- Oracle protocols with a given leaf type, in `Type`. -/
-abbrev UniverseProtocol (Leaf : Type := Unit) :=
-  OracleProtocol Leaf
+abbrev UniverseProtocolSpec (Leaf : Type := Unit) :=
+  OracleProtocolSpec Leaf
 
 /-- An arbitrary interface attaches to an oracle node. -/
 def universeNode (Message : Type)
     (interface : OracleInterface Message) :
-    UniverseProtocol :=
+    UniverseProtocolSpec :=
   .liftBind (.oracle Message interface) (fun _ => .pure ⟨⟩)
 
 /-- The position of the node carries the interface. -/
@@ -39,25 +39,25 @@ example (interface : OracleInterface Nat) :
 end UniverseCanary
 
 /-- The public future after the `Bool` oracle node. -/
-def falseFuture : OracleProtocol :=
+def falseFuture : OracleProtocolSpec :=
   .liftBind (.message (Fin 2)) (fun _ => .pure ⟨⟩)
 
 /-- The receiver-owned public future after the `Fin 3` oracle node. -/
-def trueFuture : OracleProtocol :=
+def trueFuture : OracleProtocolSpec :=
   .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩)
 
 /-- The oracle subtree selected by `false`. -/
-def falseOracle : OracleProtocol :=
+def falseOracle : OracleProtocolSpec :=
   .liftBind (.oracle Bool OracleInterface.instDefault) (fun _ => falseFuture)
 
 /-- The oracle subtree selected by `true`. -/
-def trueOracle : OracleProtocol :=
+def trueOracle : OracleProtocolSpec :=
   .liftBind (.oracle (Fin 3) OracleInterface.instDefault) (fun _ => trueFuture)
 
 -- DecorationExample fixture: the old layer's receiver-owned root is re-authored as a prover
--- message, since challenges never select the shape.
+-- message, since challenges never select the protocol spec.
 /-- A public bit selects two different oracle nodes and two different public futures. -/
-def mixedTree : OracleProtocol :=
+def mixedTree : OracleProtocolSpec :=
   .liftBind (.message Bool) fun
     | false => falseOracle
     | true => trueOracle

@@ -25,7 +25,7 @@ namespace Interactive.DuplexSponge
 open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  {δ : Nat} {protocol : Protocol}
+  {δ : Nat} {protocol : ProtocolSpec}
 
 /-! ## Samplers -/
 
@@ -46,7 +46,7 @@ end Samplers
 
 /-- The public interface extended by the challenge-word oracle. -/
 abbrev hybridSpec (ambient : OracleSpec ι) (StmtIn U : Type) [SpongeSize U] (δ : Nat)
-    {protocol : Protocol} (codec : Codec protocol U) :=
+    {protocol : ProtocolSpec} (codec : Codec protocol U) :=
   unifSpec + (ambient + (duplexSpongeOracle StmtIn U + challengeWordSpec StmtIn U δ codec))
 
 /-- Embed a program over the public interface into the hybrid interface. -/
@@ -66,13 +66,13 @@ variable [DecidableEq StmtIn] [DecidableEq U] [∀ n, SampleableType (Vector U n
   [DecidableEq (ChallengeNode plainRoles protocol)]
 
 /-- The simulator state of the word hybrids: the simulator table and the word cache. -/
-abbrev WordState (StmtIn U : Type) [SpongeSize U] (δ : Nat) {protocol : Protocol}
+abbrev WordState (StmtIn U : Type) [SpongeSize U] (δ : Nat) {protocol : ProtocolSpec}
     (codec : Codec protocol U) :=
   SimulatorState StmtIn U δ protocol × (challengeWordSpec StmtIn U δ codec).QueryCache
 
 /-- The word hybrid: private coins, the ambient world, the simulator programmed from the cached
 word oracle, and direct access to that oracle, all on one state. -/
-noncomputable def wordGameImpl {α : Type} (codec : Codec protocol U) [Codec.MessageParser codec]
+noncomputable def wordGameImpl {α : Type} (codec : Codec protocol U)
     (ambientImpl : QueryImpl ambient (StateT α ProbComp))
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp) :
     QueryImpl (hybridSpec ambient StmtIn U δ codec)
@@ -92,7 +92,7 @@ noncomputable def wordGameImpl {α : Type} (codec : Codec protocol U) [Codec.Mes
 
 /-- Run a hybrid program with a fresh ambient world and empty simulator state and cache,
 returning the output and the final simulator state. -/
-noncomputable def playWordGame {α : Type} (codec : Codec protocol U) [Codec.MessageParser codec]
+noncomputable def playWordGame {α : Type} (codec : Codec protocol U)
     (ambientWorld : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (program : OracleComp (hybridSpec ambient StmtIn U δ codec) α) :

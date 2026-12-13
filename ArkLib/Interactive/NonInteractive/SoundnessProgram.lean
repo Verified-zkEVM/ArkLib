@@ -24,11 +24,11 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open scoped ENNReal
 
 variable {ι StmtIn ProofType StmtOut : Type} {ambient : OracleSpec ι}
-  {ProverOut : Transcript (Protocol.narg ProofType) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg ProofType) → Type}
 
 /-- Forget the transcript and the prover-local result of a one-message run. -/
 def soundnessOutcome
-    (z : StmtIn × Outcome plainRoles (Protocol.narg ProofType) ProverOut StmtOut) :
+    (z : StmtIn × Outcome plainRoles (ProtocolSpec.narg ProofType) ProverOut StmtOut) :
     Option (StmtIn × StmtOut) :=
   z.2.2.2.map (z.1, ·)
 
@@ -36,7 +36,7 @@ def soundnessOutcome
 output statement. -/
 def Verifier.soundnessProgram (V : Verifier ambient StmtIn ProofType StmtOut)
     (world : StatefulOracle unifSpec ambient)
-    (adv : AdaptiveProver ambient StmtIn (Protocol.narg ProofType) ProverOut) :
+    (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut) :
     ProbComp (Option (StmtIn × StmtOut)) :=
   soundnessOutcome <$> (world.prod (.fresh _)).experiment (V.adaptiveRun adv)
 

@@ -129,7 +129,7 @@ private theorem hybrid_bridge (world : StatefulOracle unifSpec ambient)
 
 /-- The programmed honest game is the routed chooser and honest prover under the hybrid
 handler, followed by the second stage against the permutation with the program installed. -/
-theorem programmedHonestGame_eq {δ : Nat} (protocol : Protocol)
+theorem programmedHonestGame_eq {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}

@@ -13,18 +13,22 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.SpongeTable
 
 BackTrack first follows recorded forward-first permutation edges backwards to a hash anchor.
 It then replays the sponge cursors forwards to recover the salt and encoded prover messages.
-The message parser selects the corresponding branches of the interaction tree. Each recovered
-key is checked by replaying `honestSqueezeInput` against the supplied table.
+The codec's parser (`Codec.parse`) selects the corresponding branches of the interaction tree. Each
+recovered key is checked by replaying `honestSqueezeInput` against the supplied table.
 
 ## Main definitions
 
-* `Codec.MessageParser` supplies a concrete partial inverse for prover-message encodings.
 * `SpongeTable.toQueryLog` converts the newest-first table to a chronological query log.
 * `recoverSqueezeKey` recovers a key by scanning the trace and parsing the recorded units.
 
 ## Main results
 
 * `honestSqueezeInput_of_recoverSqueezeKey` checks every returned key against the table.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Section 5.2.
 -/
 
 @[expose] public section
@@ -33,27 +37,6 @@ namespace Interactive.DuplexSponge
 
 open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 open DuplexSpongeFS DSTraceStorage
-
-namespace Codec
-
-/-- A concrete parser for encoded prover messages. Only the round-trip law is needed:
-the recovery procedure separately checks each successful parse by re-encoding it. -/
-class MessageParser {protocol : Protocol} {U : Type} (codec : Codec protocol U) where
-  /-- Recover a prover message from its fixed-length encoding, or reject malformed input. -/
-  parse : (node : MessageNode protocol) → Vector U (codec.messageSize node) →
-    Option (Move plainRoles (node.val.position protocol))
-  /-- Parsing a message's own encoding recovers that message. -/
-  parse_encode : ∀ node message, parse node (codec.encode node message) = some message
-
-/-- Restrict the message parser to the selected protocol subtree. -/
-@[instance_reducible]
-def MessageParser.child {U : Type} {a : PlainPos} {next : PlainPoly.B a → Protocol}
-    {codec : Codec (.liftBind a next) U} (parser : MessageParser codec)
-    (branch : PlainPoly.B a) : MessageParser (codec.child branch) where
-  parse node := parser.parse ⟨.inr ⟨branch, node.val⟩, node.property⟩
-  parse_encode node := parser.parse_encode ⟨.inr ⟨branch, node.val⟩, node.property⟩
-
-end Codec
 
 variable {StmtIn U : Type} [SpongeSize U]
 
@@ -129,30 +112,28 @@ end BacktrackReplay
 
 /-- Replay the interaction tree using the recovered message encodings. Verifier messages select
 its unique receiver branch; they need no decoded value to identify later prover-message nodes. -/
-def recoverVerifierNode : (protocol : Protocol) → (codec : Codec protocol U) →
-    Codec.MessageParser codec → BacktrackReplay U →
-    Option (ChallengeNode plainRoles protocol × Nat)
-  | .pure _, _, _, _ => none
-  | .liftBind (.message X) rest, codec, parser, replay => do
+def recoverVerifierNode : (protocol : ProtocolSpec) → (codec : Codec protocol U) →
+    BacktrackReplay U → Option (ChallengeNode plainRoles protocol × Nat)
+  | .pure _, _, _ => none
+  | .liftBind (.message X) rest, codec, replay => do
       let root : MessageNode (.liftBind (.message X) rest) := ⟨.inl (), rfl⟩
       let (encoded, next) ← replay.absorb (codec.messageSize root)
-      let message ← parser.parse root encoded
+      let message ← codec.parse root encoded
       guard (codec.encode root message = encoded)
-      let (node, block) ← recoverVerifierNode (rest message) (codec.child message)
-        (parser.child message) next
+      let (node, block) ← recoverVerifierNode (rest message) (codec.child message) next
       pure (⟨.inr ⟨message, node.val⟩, node.property⟩, block)
-  | .liftBind (.challenge C) rest, codec, parser, replay => do
+  | .liftBind (.challenge C) rest, codec, replay => do
       let root : ChallengeNode plainRoles (.liftBind (.challenge C) rest) := ⟨.inl (), rfl⟩
       match ← replay.squeeze (codec.challengeSize root) 0 with
       | .inl block => pure (root, block)
       | .inr next => do
-          let (node, block) ← recoverVerifierNode (rest ()) (codec.child ()) (parser.child ()) next
+          let (node, block) ← recoverVerifierNode (rest ()) (codec.child ()) next
           pure (⟨.inr ⟨(), node.val⟩, node.property⟩, block)
 
-variable [DecidableEq StmtIn] {δ : Nat} {protocol : Protocol}
+variable [DecidableEq StmtIn] {δ : Nat} {protocol : ProtocolSpec}
 
 /-- Parse the salt and protocol path carried by a concrete backward-chain certificate. -/
-def parseBacktrackChain (codec : Codec protocol U) [parser : Codec.MessageParser codec]
+def parseBacktrackChain (codec : Codec protocol U)
     (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U)
     (chain : Backtrack.BacktrackSequence table.toQueryLog input) :
     Option (SqueezeKey StmtIn U δ protocol) := do
@@ -163,12 +144,12 @@ def parseBacktrackChain (codec : Codec protocol U) [parser : Codec.MessageParser
       squeezePos := Fin.last (SpongeSize.R U) }
   let replay : BacktrackReplay U := ⟨start, chain.inputState, chain.outputState⟩
   let (salt, next) ← replay.absorb δ
-  let (node, block) ← recoverVerifierNode protocol codec parser next
+  let (node, block) ← recoverVerifierNode protocol codec next
   pure ⟨chain.stmt, salt, node, block⟩
 
 /-- **[CO25, §5.2]** Scan backwards and parse the recovered chain. Conflicting predecessors
 remain an error, distinct from finding no parseable verifier-message boundary. -/
-def backtrackSqueezeKey (codec : Codec protocol U) [Codec.MessageParser codec]
+def backtrackSqueezeKey (codec : Codec protocol U)
     (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U) :
     ExperimentOutput (SqueezeKey StmtIn U δ protocol) :=
   let trace := table.toQueryLog
@@ -181,7 +162,7 @@ def backtrackSqueezeKey (codec : Codec protocol U) [Codec.MessageParser codec]
     | some key => .some key
 
 /-- The optional candidate used by the block hybrids; a scan error also yields no candidate. -/
-def recoverSqueezeKeyCandidate (codec : Codec protocol U) [Codec.MessageParser codec]
+def recoverSqueezeKeyCandidate (codec : Codec protocol U)
     (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U) :
     Option (SqueezeKey StmtIn U δ protocol) :=
   match backtrackSqueezeKey codec table input with
@@ -189,7 +170,7 @@ def recoverSqueezeKeyCandidate (codec : Codec protocol U) [Codec.MessageParser c
   | _ => none
 
 /-- Recover a candidate with BackTrack and check its complete honest sponge evaluation. -/
-def recoverSqueezeKey (codec : Codec protocol U) [Codec.MessageParser codec]
+def recoverSqueezeKey (codec : Codec protocol U)
     (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U) :
     Option (SqueezeKey StmtIn U δ protocol) :=
   (recoverSqueezeKeyCandidate codec table input).filter fun key =>
@@ -197,9 +178,8 @@ def recoverSqueezeKey (codec : Codec protocol U) [Codec.MessageParser codec]
 
 /-- Every returned key reconstructs the queried permutation input under the supplied table. -/
 theorem honestSqueezeInput_of_recoverSqueezeKey (codec : Codec protocol U)
-    [Codec.MessageParser codec] (table : SpongeTable StmtIn U)
-    (input : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ protocol)
-    (h : recoverSqueezeKey codec table input = some key) :
+    (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U)
+    (key : SqueezeKey StmtIn U δ protocol) (h : recoverSqueezeKey codec table input = some key) :
     honestSqueezeInput codec table key = some input := by
   unfold recoverSqueezeKey at h
   exact of_decide_eq_true ((Option.filter_eq_some_iff.mp h).2)

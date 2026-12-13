@@ -22,6 +22,11 @@ recoverable from the table.
 An honest evaluation runs the sponge code against the table as a partial permutation.
 `honestSqueezeInput` is the input of the `j`-th permutation call that squeezes the challenge at
 a challenge node, when all earlier calls are defined by the table.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Section 5.1 (`SpongeTable` ≈ trace, `SpongeTable.CollisionFree` ≈ Definition 5.7).
 -/
 
 @[expose] public section
@@ -117,7 +122,7 @@ variable [SpongeUnit U]
 /-- The sponge immediately before the squeeze of a challenge node: absorb the encoded
 messages on the node's prefix and squeeze the earlier challenges, exactly as
 `completeSponge` does. -/
-def spongeToChallenge : (protocol : Protocol) → (codec : Codec protocol U) →
+def spongeToChallenge : (protocol : ProtocolSpec) → (codec : Codec protocol U) →
     ChallengeNode plainRoles protocol → CanonicalDuplexSponge U →
     OracleComp (forwardPermutationOracle (CanonicalSpongeState U)) (CanonicalDuplexSponge U)
   | .pure _, _, node, _ => node.val.elim
@@ -143,7 +148,7 @@ def saltedStart {δ : Nat} (capacity : Vector U (SpongeSize.C U)) (salt : Vector
 
 /-- A squeeze key: statement, salt, challenge node, and permutation-call index within
 that challenge's squeeze. -/
-structure SqueezeKey (StmtIn U : Type) (δ : Nat) (protocol : Protocol) where
+structure SqueezeKey (StmtIn U : Type) (δ : Nat) (protocol : ProtocolSpec) where
   stmt : StmtIn
   salt : Vector U δ
   node : ChallengeNode plainRoles protocol
@@ -157,7 +162,7 @@ def iterateLookup [DecidableEq U] (table : SpongeTable StmtIn U) :
 
 /-- The input of the honest permutation call named by a squeeze key, when the table defines all
 earlier calls of the evaluation. The key's block must lie inside the challenge's squeeze. -/
-def honestSqueezeInput [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+def honestSqueezeInput [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
     (codec : Codec protocol U) (table : SpongeTable StmtIn U)
     (key : SqueezeKey StmtIn U δ protocol) : Option (CanonicalSpongeState U) := do
   guard (key.block * SpongeSize.R U < codec.challengeSize key.node)

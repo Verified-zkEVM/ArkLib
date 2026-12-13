@@ -28,7 +28,7 @@ variable {ι : Type} {ambient : OracleSpec ι}
 /-- Run the source prover against independently drawn challenges, executing every prover step
 and its terminal computation, and return the full transcript. -/
 def interact (impl : QueryImpl (unifSpec + ambient) ProbComp) :
-    (protocol : Protocol) →
+    (protocol : ProtocolSpec) →
     {ProverOut : Transcript protocol → Type} →
     ProverStrategy (unifSpec + ambient) protocol ProverOut →
     (draw : (c : ChallengeNode plainRoles protocol) →
@@ -52,7 +52,7 @@ def interact (impl : QueryImpl (unifSpec + ambient) ProbComp) :
 /-- The runner against the challenge sampler is the recursive interaction, followed by
 any continuation of the transcript. -/
 private theorem run_sampler_bind (impl : QueryImpl (unifSpec + ambient) ProbComp) {β : Type} :
-    (protocol : Protocol) →
+    (protocol : ProtocolSpec) →
     {ProverOut : Transcript protocol → Type} →
     (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut) →
     (draw : (c : ChallengeNode plainRoles protocol) →
@@ -90,7 +90,7 @@ local instance (α : Type) : MeasurableSpace α := ⊤
 The prover's terminal computation is performed. The verifier decision's effects are
 discarded with its query log in the stateless world. -/
 theorem honestTranscript_ofStateless (ambImpl : QueryImpl ambient ProbComp)
-    {protocol : Protocol} [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
+    {protocol : ProtocolSpec} [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
     {StmtIn WitIn StmtOut WitOut : Type}
     (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
     (stmt : StmtIn) (wit : WitIn) :

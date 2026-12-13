@@ -352,20 +352,20 @@ private theorem map_inverse_uniformTableExtension (table : SpongeTable StmtIn U)
     (h : Nonempty (TableExtensions table)) (output : CanonicalSpongeState U)
     (hfresh : table.inverseLookup output = none) :
     haveI : Nonempty (UnusedInputs table.edges) :=
-      (h.map fun r => ⟨r.1.2, r.2.2⟩).map (PermutationTrace.inverseAnswer
+      (h.map fun r => ⟨r.1.2, r.2.2⟩).map (RandomPermutation.inverseAnswer
         ⟨table.edges, h.map fun r => ⟨r.1.2, r.2.2⟩⟩
         ⟨output, SpongeTable.unused_of_inverseLookup hfresh⟩)
     (fun r => r.1.2.symm output) <$> uniformTableExtension table h =ᵈ
       Subtype.val <$> uniformElement (UnusedInputs table.edges) := by
-  let trace : PermutationTrace.Trace (CanonicalSpongeState U) :=
+  let trace : RandomPermutation.Trace (CanonicalSpongeState U) :=
     ⟨table.edges, h.map fun r => ⟨r.1.2, r.2.2⟩⟩
   let y : UnusedOutputs trace.edges := ⟨output, SpongeTable.unused_of_inverseLookup hfresh⟩
   have h1 := ((map_perm_uniformTableExtension table h).map
-    (PermutationTrace.inverseAnswer trace y)).map Subtype.val
+    (RandomPermutation.inverseAnswer trace y)).map Subtype.val
   simp only [Functor.map_map] at h1
   refine h1.trans ?_
   have h2 := (evalDistEq_iff_evalDist_eq.mpr
-    (PermutationTrace.map_inverseAnswer_uniformExtensions trace y)).map Subtype.val
+    (RandomPermutation.map_inverseAnswer_uniformExtensions trace y)).map Subtype.val
   rw [Functor.map_map] at h2
   let : MeasurableSpace (UnusedInputs table.edges) := ⊤
   refine h2.trans ((EvalDistEq.of_evalDist_eq ?_).map Subtype.val)
@@ -422,7 +422,7 @@ private theorem lazySpongeImpl_run_evalDistEq [∀ n, SampleableType (Vector U n
         (fun input => (input, SpongeTableEntry.inverse input output :: table))
       rw [Functor.map_map] at hmarg
       have hne : Nonempty (UnusedInputs table.edges) :=
-        (h.map fun r => ⟨r.1.2, r.2.2⟩).map (PermutationTrace.inverseAnswer
+        (h.map fun r => ⟨r.1.2, r.2.2⟩).map (RandomPermutation.inverseAnswer
           ⟨table.edges, h.map fun r => ⟨r.1.2, r.2.2⟩⟩
           ⟨output, SpongeTable.unused_of_inverseLookup hl⟩)
       have hrun : (lazySpongeImpl (.inr (.inr output))).run table =
@@ -558,7 +558,7 @@ section Soundness
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
-variable [SpongeUnit U] {StmtOut : Type} {δ : Nat} {protocol : Protocol}
+variable [SpongeUnit U] {StmtOut : Type} {δ : Nat} {protocol : ProtocolSpec}
 
 /-- The ambient world and the eager sponge family of `idealWorldWith` answer as `gameImpl`. -/
 theorem idealWorldWith_withImports_impl [VCVCompatible StmtIn] [VCVCompatible U]
@@ -580,16 +580,16 @@ private theorem soundnessProgram_duplexSpongeFiatShamir_eq_eager [VCVCompatible 
     [VCVCompatible U]
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut) (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient)
-    {Out : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {Out : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) Out) :
+      (ProtocolSpec.narg (Proof U δ protocol)) Out) :
     NARG.Verifier.soundnessProgram (Verifier.duplexSpongeFiatShamir V codec δ)
         (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle adv =
       (world.init >>= fun a => DuplexSpongeOracleFamily.sample StmtIn U >>= fun realization =>
         Prod.fst <$> (simulateQ (gameImpl world.impl DuplexSpongeOracleFamily.answer)
           (dsfsSoundnessCore V codec adv)).run (a, realization)) := by
   unfold NARG.Verifier.soundnessProgram
-  rw [NARG.adaptiveRun_eq, Protocol.narg.experiment_prod _ _ PUnit.unit rfl]
+  rw [NARG.adaptiveRun_eq, ProtocolSpec.narg.experiment_prod _ _ PUnit.unit rfl]
   unfold StatefulOracle.experiment StatefulOracle.runGame
   rw [idealWorldWith_withImports_impl]
   change _ <$> ((world.init >>= fun a => DuplexSpongeOracleFamily.sample StmtIn U >>= fun r =>
@@ -634,9 +634,9 @@ private theorem soundnessProgram_duplexSpongeFiatShamir_eq_experiment [VCVCompat
     [VCVCompatible U]
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut) (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient)
-    {Out : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {Out : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) Out) :
+      (ProtocolSpec.narg (Proof U δ protocol)) Out) :
     NARG.Verifier.soundnessProgram (Verifier.duplexSpongeFiatShamir V codec δ)
         (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle adv =
       (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle.experiment
@@ -655,9 +655,9 @@ theorem soundnessProgram_duplexSpongeFiatShamir_eq_lazy [VCVCompatible StmtIn]
     [VCVCompatible U] [∀ n, SampleableType (Vector U n)]
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut) (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient)
-    {Out : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {Out : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) Out) :
+      (ProtocolSpec.narg (Proof U δ protocol)) Out) :
     NARG.Verifier.soundnessProgram (Verifier.duplexSpongeFiatShamir V codec δ)
         (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle adv =ᵈ
       Prod.fst <$> playGame world lazySpongeImpl [] (dsfsSoundnessCore V codec adv) := by
