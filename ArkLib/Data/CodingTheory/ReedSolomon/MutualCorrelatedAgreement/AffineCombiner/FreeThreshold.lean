@@ -64,8 +64,9 @@ The relative fold count, the equal-degree error and the linear-claim error of Th
 ## References
 
 The count is Theorem 4.10 of [CWYZ26] with the floored Johnson factor of (4.13), without tying
-`B` to `η`. The interleaved form follows the proof of Theorem 5.2, and the equal-degree and
-linear-claim forms are Theorem 5.1.
+`B` to `η`. The interleaved form follows the proof of Theorem 5.2. The equal-degree and
+linear-claim bounds adapt Theorem 5.1. For linear claims, ArkLib sharpens the paper's `2ℓ₀ / q`
+term to `ℓ₀ / q`.
 
 * [Chiesa, A., Weissenberg, G., Yogev, E., and Zheng, K. Z.,
     *Affine combiners for Reed–Solomon proximity gaps*][CWYZ26]
