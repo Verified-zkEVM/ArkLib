@@ -8,7 +8,7 @@ module
 
 public import ArkLib.ProofSystem.Fri.Spec.HonestExecution
 public import ArkLib.ProofSystem.Fri.Spec.QueryExecution
-public import ArkLib.ProofSystem.Fri.Spec.QueryCompleteness
+public import ArkLib.ProofSystem.Fri.QueryCompleteness
 
 /-!
 # Completeness of polynomial FRI query checks

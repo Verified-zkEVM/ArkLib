@@ -367,7 +367,7 @@ open OracleComp PermutationConditioning
 variable {S : Type} [Fintype S] [DecidableEq S] [SampleableType S]
 
 /-- Add the separate programmer-target history to a conditional permutation trace. -/
-def toHistory (trace : PermutationTrace.Trace S) (programmed : List (S × S)) :
+def toHistory (trace : RandomPermutation.Trace S) (programmed : List (S × S)) :
     CapacityMonitor.History S :=
   ⟨trace.edges, trace.compatible, programmed⟩
 

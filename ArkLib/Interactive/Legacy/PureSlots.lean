@@ -26,7 +26,7 @@ composition operations of legacy provers preserve it:
 @[expose] public section
 
 namespace Interactive.Legacy
-open OracleComp OracleSpec ProtocolSpec
+open OracleComp OracleSpec _root_.ProtocolSpec
 
 variable {ι : Type} {oSpec : OracleSpec ι}
 
@@ -35,7 +35,7 @@ private theorem pure_of_heq {X Y : Type} (hXY : X = Y) {x : OracleComp oSpec Y} 
     (h : HEq x (pure f : OracleComp oSpec X)) : ∃ g, x = pure g := by
   subst hXY; exact ⟨f, eq_of_heq h⟩
 
-variable {m n : ℕ} {pSpec₁ : ProtocolSpec m} {pSpec₂ : ProtocolSpec n}
+variable {m n : ℕ} {pSpec₁ : _root_.ProtocolSpec m} {pSpec₂ : _root_.ProtocolSpec n}
   {StmtIn₁ W₁ StmtIn₂ W₂ StmtIn₃ W₃ : Type}
 
 /-- Appending legacy provers keeps every challenge slot `pure` when the first prover's output is
@@ -115,7 +115,7 @@ theorem pureChallengeSlots_id {StmtIn W : Type} :
   fun i => Fin.elim0 i.1
 
 /-- Lifting a legacy prover to an outer context keeps its challenge slots `pure`. -/
-theorem pureChallengeSlots_liftContext {n : ℕ} {pSpec : ProtocolSpec n}
+theorem pureChallengeSlots_liftContext {n : ℕ} {pSpec : _root_.ProtocolSpec n}
     {OS OW IS IW OS' OW' IS' IW' : Type}
     (lens : Context.Lens OS OS' IS IS' OW OW' IW IW')
     (P : _root_.Prover oSpec IS IW IS' IW' pSpec) (h : PureChallengeSlots P) :
@@ -126,7 +126,7 @@ theorem pureChallengeSlots_liftContext {n : ℕ} {pSpec : ProtocolSpec n}
 
 /-- Sequentially composing legacy provers with pure outputs keeps every challenge slot `pure`. -/
 theorem pureChallengeSlots_seqCompose : ∀ {k : ℕ} (Stmt Wit : Fin (k + 1) → Type)
-    {n : Fin k → ℕ} {pSpec : ∀ i, ProtocolSpec (n i)}
+    {n : Fin k → ℕ} {pSpec : ∀ i, _root_.ProtocolSpec (n i)}
     (P : (i : Fin k) →
       _root_.Prover oSpec (Stmt i.castSucc) (Wit i.castSucc) (Stmt i.succ) (Wit i.succ)
         (pSpec i))

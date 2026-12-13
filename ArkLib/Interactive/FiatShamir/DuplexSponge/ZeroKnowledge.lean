@@ -30,26 +30,32 @@ honest-verifier simulation error and the decoder bias.
 * `Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt`: the smaller of the
   first-block and full-salt estimates, using the same simulator.
 
-## Differences from [CO25, Theorem 7.1]
+## Paper errata resolved
 
-* The ambient world is stateless, `StatefulOracle.ofStateless ambImpl`. The honest-verifier view
+* **Decoder-bias sum (`Σ ε_bias`):** [CO25, Theorem 7.1] prints the maximum round bias
+  `max_i ε_i`, whereas [CO25, Claim 7.10] proves the sum over rounds (and the maximum is
+  refuted by `k` rounds of `Σ → {0, 1}` with `|Σ| = 3` and bias `1/6`, whose TV distance from
+  `k` fair bits tends to `1`). Here `bias.total` sums the allowances along every path.
+* **First-hybrid collision and salt terms:** [CO25, Claim 7.6] prints
+  `(t_p + t_p⁻¹) · L_V / |Σ|^{r+c}` (which vanishes at `Q = 0`, refuted by an `R = C = 1`
+  bit squeeze never outputting `0001` vs probability `1/16` under independent blocks) and salt
+  exponent `min{δ, c}`. The bound here is `min 1 (Q / |U|^(min δ R) + H (2Q + H) / |U|^C)`,
+  where `H = ⌈δ / R⌉ + B` bounds the honest prover's permutation calls including salt
+  absorption and `min δ R` captures the salt symbols in the first rate block.
+* **`ProgramBlocks` (Construction 3.3):** Handles full blocks cleanly when `R` divides `ℓ` and
+  matches Construction 3.3's squeeze cursor tracking without contradictions.
+
+## Scope restrictions
+
+* **Stateless ambient oracle (`StatefulOracle.ofStateless ambImpl`):** The honest-verifier view
   is sampled in a freshly initialized world, while the compiled prover shares the world with the
-  distinguisher, so ambient state written by the distinguisher could separate the two.
-* The error is `min 1 (Q / |U|^(min δ R) + H (2Q + H) / |U|^C) + ε_HVZK + Σ ε_bias`, where `Q`
-  bounds the chooser's forward and inverse permutation queries and
-  `H = ⌈δ / R⌉ + B` is the honest prover's permutation budget, including salt absorption.
-  The codec bounds the total number of rate blocks on every possible path by `B`.
-* The salt term has exponent `min δ R`: a salt-prefix hit fixes the salt symbols absorbed in the
-  first rate block.
-* The capacity term is quadratic in the honest budget, which counts the permutation calls for the
-  salt and for every move of the protocol.
-* The decoder term is the sum of the allowances that cover every path.
-* Only the chooser's permutation queries enter the error. Hash queries, ambient queries and
-  private coins are not counted.
-* The statement fixes one configuration; it is not asymptotic in a security parameter.
-* The salt is uniform, and the simulator's challenge sampler draws uniform decoder preimages.
-* The protocol satisfies `NondegenerateRounds` and its codec obeys an honest call budget
-  (`Codec.HasHonestBudget`).
+  distinguisher, so ambient state written by the distinguisher could separate the two. This
+  excludes stateful or programmable ambient random-oracle IOPs (such as BCS, WHIR, or leanVM).
+* **Single-proof adaptive zero knowledge:** `NARG.zeroKnowledgeWith` covers a single compiled
+  proof rather than multi-proof adaptive games (such as EUF-CMA signatures).
+* **Concrete non-asymptotic setting:** Fixed configuration (not asymptotic in a security
+  parameter), uniform salt and uniform decoder preimage sampling, `NondegenerateRounds` +
+  `Codec.HasHonestBudget`, and only chooser permutation queries (`Q`) charged in the bound.
 
 ## References
 
@@ -87,7 +93,7 @@ simulator `zkSimulator`, against every distinguisher whose chooser, and whose ch
 by its second stage, make at most `Q` public permutation queries, forward or inverse. The error is
 `zeroKnowledgeError U δ Q (rateBlocks U δ + H) hvzkError bias.total`. The cost uses only the
 chooser's queries. -/
-theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith {δ : Nat} (protocol : Protocol)
+theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
     {WitIn StmtOut WitOut : Type}
@@ -140,9 +146,9 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith {δ : Nat} (protocol 
 
 section FirstMessage
 
-variable {X : Type} {rest : X → Protocol}
+variable {X : Type} {rest : X → ProtocolSpec}
 
-local notation "protocol" => Protocol.message X rest
+local notation "protocol" => ProtocolSpec.message X rest
 
 /-- The adaptive zero-knowledge error with no salt and first-message point probabilities
 bounded by `μ`. Here `Q` bounds chooser permutation queries and `H` bounds honest ones. -/
@@ -211,7 +217,7 @@ each old permutation input that can be replayed at the first programmed squeeze 
 at most one salt. The resulting bound can improve the first-block estimate when the salt
 spans multiple rate blocks. -/
 theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt
-    {δ : Nat} (protocol : Protocol)
+    {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
     {WitIn StmtOut WitOut : Type}

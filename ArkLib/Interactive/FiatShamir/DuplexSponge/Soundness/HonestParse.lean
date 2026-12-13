@@ -80,8 +80,8 @@ messages and squeeze the earlier challenges. -/
 def opsToChallenge : (schedule : StaticProtocol) → StaticCodec U schedule →
     ChallengeNode plainRoles schedule.toProtocol → List (SpongeOp U)
   | .done, .done, node => node.val.elim
-  | .message _ _, .message _ _ _ _, ⟨.inl (), h⟩ => nomatch h
-  | .message _ tail, .message _ encode _ next, ⟨.inr ⟨move, node⟩, h⟩ =>
+  | .message _ _, .message _ _ _ _ _ _, ⟨.inl (), h⟩ => nomatch h
+  | .message _ tail, .message _ encode _ _ _ next, ⟨.inr ⟨move, node⟩, h⟩ =>
       (encode move).toList.map .write ++ opsToChallenge tail next ⟨node, h⟩
   | .challenge _ _, .challenge _ _ _ _, ⟨.inl (), _⟩ => []
   | .challenge _ tail, .challenge size _ _ next, ⟨.inr ⟨⟨⟩, node⟩, h⟩ =>
@@ -99,7 +99,7 @@ to be full: every challenge needs `fresh`, a message of positive size sets it, a
 clears it. -/
 def AlignedFrom : {schedule : StaticProtocol} → Bool → StaticCodec U schedule → Prop
   | _, _, .done => True
-  | _, fresh, .message size _ _ next => AlignedFrom (fresh || decide (0 < size)) next
+  | _, fresh, .message size _ _ _ _ next => AlignedFrom (fresh || decide (0 < size)) next
   | _, fresh, .challenge _ _ _ next => fresh = true ∧ AlignedFrom false next
 
 /-- Each challenge starts with a full squeeze cursor: it is the first challenge, or a message of
@@ -123,14 +123,14 @@ theorem challengesAligned_of_nondegenerateRounds : ∀ {schedule : StaticProtoco
     (sc : StaticCodec U schedule), schedule.MessagesInhabited →
       NondegenerateRounds schedule.toProtocol (toCodec schedule sc) → sc.ChallengesAligned
   | _, .done, _, _ => trivial
-  | _, .message size _ _ next, ⟨⟨x⟩, hinh⟩, ⟨halt, hpos⟩ => by
+  | _, .message size _ _ _ _ next, ⟨⟨x⟩, hinh⟩, ⟨halt, hpos⟩ => by
       have hsize : 0 < size := hpos ⟨.inl (), rfl⟩
       have htail := challengesAligned_of_nondegenerateRounds next hinh
         ⟨(halt x).2, fun node => hpos ⟨.inr ⟨x, node.1⟩, node.2⟩⟩
       simpa [ChallengesAligned, AlignedFrom] using htail
   | _, .challenge _ _ _ .done, _, _ => ⟨rfl, trivial⟩
   | _, .challenge _ _ _ (.challenge _ _ _ _), _, ⟨halt, _⟩ => (halt.1 trivial).elim
-  | _, .challenge _ _ _ (.message size _ _ next), ⟨⟨x⟩, hinh⟩, ⟨halt, hpos⟩ => by
+  | _, .challenge _ _ _ (.message size _ _ _ _ next), ⟨⟨x⟩, hinh⟩, ⟨halt, hpos⟩ => by
       have hsize : 0 < size := hpos ⟨.inr ⟨⟨⟩, .inl ()⟩, rfl⟩
       have htail := challengesAligned_of_nondegenerateRounds next hinh
         ⟨(halt.2 x).2,
@@ -146,9 +146,9 @@ theorem map_shape_opsToChallenge :
         (opsToChallenge schedule sc node₁).map SpongeOp.shape =
           (opsToChallenge schedule sc node₂).map SpongeOp.shape
   | .done, .done, node, _, _ => node.val.elim
-  | .message _ _, .message _ _ _ _, ⟨.inl (), h⟩, _, _ => nomatch h
-  | .message _ _, .message _ _ _ _, _, ⟨.inl (), h⟩, _ => nomatch h
-  | .message _ tail, .message size encode _ next, ⟨.inr ⟨move₁, node₁⟩, h₁⟩,
+  | .message _ _, .message _ _ _ _ _ _, ⟨.inl (), h⟩, _, _ => nomatch h
+  | .message _ _, .message _ _ _ _ _ _, _, ⟨.inl (), h⟩, _ => nomatch h
+  | .message _ tail, .message size encode _ _ _ next, ⟨.inr ⟨move₁, node₁⟩, h₁⟩,
       ⟨.inr ⟨move₂, node₂⟩, h₂⟩, hposition => by
       simp only [opsToChallenge, List.map_append, SpongeOp.map_shape_write, Vector.length_toList]
       rw [map_shape_opsToChallenge tail next ⟨node₁, h₁⟩ ⟨node₂, h₂⟩ hposition]
@@ -170,14 +170,15 @@ private theorem node_eq_of_opsToChallenge_eq :
       schedule.challengePosition node₁ = schedule.challengePosition node₂ →
         opsToChallenge schedule sc node₁ = opsToChallenge schedule sc node₂ → node₁ = node₂
   | .done, .done, node, _, _, _ => node.val.elim
-  | .message _ _, .message _ _ _ _, ⟨.inl (), h⟩, _, _, _ => nomatch h
-  | .message _ _, .message _ _ _ _, _, ⟨.inl (), h⟩, _, _ => nomatch h
-  | .message _ tail, .message size encode injective next, ⟨.inr ⟨move₁, node₁⟩, h₁⟩,
-      ⟨.inr ⟨move₂, node₂⟩, h₂⟩, hposition, hops => by
+  | .message _ _, .message _ _ _ _ _ _, ⟨.inl (), h⟩, _, _, _ => nomatch h
+  | .message _ _, .message _ _ _ _ _ _, _, ⟨.inl (), h⟩, _, _ => nomatch h
+  | .message _ tail, .message size encode parse parse_encode _ next,
+      ⟨.inr ⟨move₁, node₁⟩, h₁⟩, ⟨.inr ⟨move₂, node₂⟩, h₂⟩, hposition, hops => by
       simp only [opsToChallenge] at hops
       obtain ⟨hwrite, hrest⟩ := List.append_inj hops (by simp)
       have hunits := List.map_injective_iff.mpr (fun _ _ h => SpongeOp.write.inj h) hwrite
-      have hmove := injective (Vector.toList_inj.mp hunits)
+      have hmove : move₁ = move₂ := Option.some.inj
+        (by simpa only [parse_encode] using congrArg parse (Vector.toList_inj.mp hunits))
       subst hmove
       have hnode := node_eq_of_opsToChallenge_eq tail next ⟨node₁, h₁⟩ ⟨node₂, h₂⟩ hposition hrest
       cases hnode
@@ -638,8 +639,8 @@ private theorem simulateQ_spongeToChallenge (impl : PartialSpongePermutation U) 
         sponge) = (runSpongeOps impl sponge (StaticCodec.opsToChallenge schedule sc node)).map
           Prod.snd
   | .done, .done, node, _ => node.val.elim
-  | .message _ _, .message _ _ _ _, ⟨.inl (), h⟩, _ => nomatch h
-  | .message _ tail, .message _ encode _ next, ⟨.inr ⟨move, node⟩, h⟩, sponge => by
+  | .message _ _, .message _ _ _ _ _ _, ⟨.inl (), h⟩, _ => nomatch h
+  | .message _ tail, .message _ encode _ _ _ next, ⟨.inr ⟨move, node⟩, h⟩, sponge => by
       rw [StaticCodec.opsToChallenge, runSpongeOps_append_map_snd, ← simulateQ_absorb]
       change simulateQ impl (sponge.absorb (encode move).toList >>= fun mid =>
         spongeToChallenge tail.toProtocol (StaticCodec.toCodec tail next) ⟨node, h⟩ mid) = _
@@ -664,9 +665,9 @@ theorem runSpongeOps_opsToChallenge_squeezePos (impl : PartialSpongePermutation 
         runSpongeOps impl sponge (opsToChallenge schedule sc node) = some (made, final) →
           final.squeezePos = Fin.last _
   | .done, .done, _, node, _, _, _, _, _, _ => node.val.elim
-  | .message _ _, .message _ _ _ _, _, ⟨.inl (), h⟩, _, _, _, _, _, _ => nomatch h
-  | .message _ tail, .message size encode _ next, fresh, ⟨.inr ⟨move, node⟩, h⟩, sponge, _, _,
-      haligned, hfresh, hrun => by
+  | .message _ _, .message _ _ _ _ _ _, _, ⟨.inl (), h⟩, _, _, _, _, _, _ => nomatch h
+  | .message _ tail, .message size encode _ _ _ next, fresh, ⟨.inr ⟨move, node⟩, h⟩, sponge,
+      _, _, haligned, hfresh, hrun => by
       obtain ⟨_, mid, _, hwrite, hrest, -⟩ := runSpongeOps_append_eq_some hrun
       refine runSpongeOps_opsToChallenge_squeezePos impl tail next _ ⟨node, h⟩ haligned
         (fun hmid => runSpongeOps_write_squeezePos impl _ hwrite ?_) hrest
@@ -722,11 +723,11 @@ private theorem position_eq_of_calls_length_eq (impl : PartialSpongePermutation 
       made₁.length = made₂.length →
       schedule.challengePosition node₁ = schedule.challengePosition node₂ ∧ block₁ = block₂
   | .done, .done, _, node, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ => node.val.elim
-  | .message _ _, .message _ _ _ _, _, ⟨.inl (), h⟩, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+  | .message _ _, .message _ _ _ _ _ _, _, ⟨.inl (), h⟩, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
       _, _, _, _ => nomatch h
-  | .message _ _, .message _ _ _ _, _, _, ⟨.inl (), h⟩, _, _, _, _, _, _, _, _, _, _, _, _, _,
+  | .message _ _, .message _ _ _ _ _ _, _, _, ⟨.inl (), h⟩, _, _, _, _, _, _, _, _, _, _, _, _, _,
       _, _, _, _ => nomatch h
-  | .message _ tail, .message size encode _ next, fresh, ⟨.inr ⟨move₁, node₁⟩, h₁⟩,
+  | .message _ tail, .message size encode _ _ _ next, fresh, ⟨.inr ⟨move₁, node₁⟩, h₁⟩,
       ⟨.inr ⟨move₂, node₂⟩, h₂⟩, block₁, block₂, sponge₁, sponge₂, _, _, _, _,
       haligned, hfresh, habsorb, hsqueeze, hblock₁, hblock₂, hrun₁, hrun₂, hlen => by
       simp only [opsToChallenge, List.append_assoc] at hrun₁ hrun₂
@@ -1007,7 +1008,7 @@ variable [SpongeUnit U]
 
 /-- Honest evaluations are stable under table growth at fresh queries, outside a capacity
 collision. -/
-theorem honestSqueezeInput_append {δ : Nat} {protocol : Protocol} (codec : Codec protocol U)
+theorem honestSqueezeInput_append {δ : Nat} {protocol : ProtocolSpec} (codec : Codec protocol U)
     {newer table : SpongeTable StmtIn U} (hfresh : SpongeTable.QueriesFresh (newer ++ table))
     (hcf : SpongeTable.CollisionFree (newer ++ table)) {key : SqueezeKey StmtIn U δ protocol}
     {input : CanonicalSpongeState U} (h : honestSqueezeInput codec table key = some input) :

@@ -21,10 +21,10 @@ namespace Interactive.DuplexSponge
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
 /-- Add a public salt as the first prover message. -/
-def saltedProtocol (U : Type) (δ : Nat) (protocol : Protocol) : Protocol :=
-  Protocol.message (Vector U δ) fun _ => protocol
+def saltedProtocol (U : Type) (δ : Nat) (protocol : ProtocolSpec) : ProtocolSpec :=
+  ProtocolSpec.message (Vector U δ) fun _ => protocol
 
-variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
   {StmtOut : Type}
 
 /-- Run the source verifier on the suffix following the public salt. -/

@@ -9,9 +9,9 @@ import ArkLibTest.Interactive.Support
 /-!
 # Knowledge certificates with history-dependent challenges
 
-Two Boolean challenges have fixed shape. The second challenge is the complement of the first.
-The certificate has unit witnesses, identity backward maps and zero local errors, although its
-leaf predicate compares both bits and its earlier predicates are false.
+Two Boolean challenges form a fixed protocol spec. The second challenge is the complement of the
+first. The certificate has unit witnesses, identity backward maps and zero local errors, although
+its leaf predicate compares both bits and its earlier predicates are false.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp
@@ -23,7 +23,7 @@ namespace Interactive.PrefixKnowledgeTests
 open Interaction
 
 /-- Two Boolean challenges, with no public prover messages. -/
-abbrev twoBits : Protocol :=
+abbrev twoBits : ProtocolSpec :=
   .liftBind (.challenge Bool) fun _ => .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 /-- The first bit is uniform; the second is the complement of the actual first bit. -/
@@ -85,13 +85,14 @@ theorem zero_error : rbrKnowledgeSoundness plainRoles twoBits
     | down _ tail => cases tail
 
 /-- A one-challenge protocol used on either side of the seam. -/
-abbrev oneBit : Protocol := .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
+abbrev oneBit : ProtocolSpec := .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 /-- The suffix error may depend on the erased challenge in the first transcript. -/
 def suffixError (tr : Transcript oneBit) : PrefixError plainRoles oneBit :=
   fun _ _ _ => cond (show Bool from tr.1) 2 3
 
--- Both prefixes project to the same shape, but the composed local errors differ.
+-- Both prefix transcripts have the same path through the protocol spec, but the composed local
+-- errors differ.
 example : Generic.Transcript.path (roles := plainRoles) (s := oneBit) ⟨true, ⟨⟩⟩ =
     Generic.Transcript.path (roles := plainRoles) (s := oneBit) ⟨false, ⟨⟩⟩ := rfl
 
@@ -106,7 +107,7 @@ different oracle bits and have equal verifier views. A full-prefix draw can stil
 -/
 
 /-- An oracle bit followed by a challenge. -/
-abbrev oracleThenBit : OracleProtocol :=
+abbrev oracleThenBit : OracleProtocolSpec :=
   .liftBind (.oracle Bool OracleInterface.instDefault) fun _ =>
     .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
@@ -134,11 +135,11 @@ def leakyDraw : PrefixDraw oracleRoles ProbComp oracleThenBit := fun pathPrefix 
 example (b : Bool) : leakyDraw (.down ⟨⟩ (.root _)) rfl ⟨⟨b, rfl⟩, ⟨⟩⟩ = pure b := rfl
 
 /-- A first stage that sends one oracle bit. -/
-abbrev oracleBit : OracleProtocol :=
+abbrev oracleBit : OracleProtocolSpec :=
   .liftBind (.oracle Bool OracleInterface.instDefault) fun _ => .pure ⟨⟩
 
 /-- A second stage with one challenge. -/
-abbrev challengeBit : OracleProtocol := .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
+abbrev challengeBit : OracleProtocolSpec := .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 /-- The view combinator chooses the suffix draw from the first-stage view, so the suffix
 challenge is drawn the same way after either first-stage oracle bit. -/

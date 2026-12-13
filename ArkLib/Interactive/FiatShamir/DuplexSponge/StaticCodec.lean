@@ -31,7 +31,9 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens
 inductive StaticCodec (U : Type) : StaticProtocol → Type 1 where
   | done : StaticCodec U .done
   | message {X : Type} {tail : StaticProtocol} (size : Nat)
-      (encode : X → Vector U size) (encode_injective : Function.Injective encode)
+      (encode : X → Vector U size) (parse : Vector U size → Option X)
+      (parse_encode : ∀ x, parse (encode x) = some x)
+      (encode_of_parse_eq_some : ∀ {v x}, parse v = some x → encode x = v)
       (next : StaticCodec U tail) : StaticCodec U (.message X tail)
   | challenge {C : Type} {tail : StaticProtocol} (size : Nat)
       (decode : Vector U size → C) (decode_surjective : Function.Surjective decode)
@@ -48,10 +50,12 @@ def toCodec : (schedule : StaticProtocol) → StaticCodec U schedule →
       { messageSize := fun node => node.val.elim
         challengeSize := fun node => node.val.elim
         encode := fun node => node.val.elim
-        encode_injective := fun node => node.val.elim
+        parse := fun node => node.val.elim
+        parse_encode := fun node => node.val.elim
+        encode_of_parse_eq_some := fun node => node.val.elim
         decode := fun node => node.val.elim
         decode_surjective := fun node => node.val.elim }
-  | .message _ tail, .message size encode inj next =>
+  | .message _ tail, .message size encode parse parse_encode encode_of_parse_eq_some next =>
       let tailCodec := toCodec tail next
       { messageSize := fun ⟨node, h⟩ =>
           match node with
@@ -65,10 +69,18 @@ def toCodec : (schedule : StaticProtocol) → StaticCodec U schedule →
           match node with
           | .inl _ => encode move
           | .inr ⟨_, node⟩ => tailCodec.encode ⟨node, h⟩ move
-        encode_injective := fun ⟨node, h⟩ =>
+        parse := fun ⟨node, h⟩ word =>
           match node with
-          | .inl _ => inj
-          | .inr ⟨_, node⟩ => tailCodec.encode_injective ⟨node, h⟩
+          | .inl _ => parse word
+          | .inr ⟨_, node⟩ => tailCodec.parse ⟨node, h⟩ word
+        parse_encode := fun ⟨node, h⟩ move =>
+          match node with
+          | .inl _ => parse_encode move
+          | .inr ⟨_, node⟩ => tailCodec.parse_encode ⟨node, h⟩ move
+        encode_of_parse_eq_some := fun ⟨node, h⟩ word move hp =>
+          match node with
+          | .inl _ => encode_of_parse_eq_some hp
+          | .inr ⟨_, node⟩ => tailCodec.encode_of_parse_eq_some ⟨node, h⟩ word move hp
         decode := fun ⟨node, h⟩ =>
           match node with
           | .inl _ => nomatch h
@@ -91,10 +103,18 @@ def toCodec : (schedule : StaticProtocol) → StaticCodec U schedule →
           match node with
           | .inl _ => nomatch h
           | .inr ⟨⟨⟩, node⟩ => tailCodec.encode ⟨node, h⟩
-        encode_injective := fun ⟨node, h⟩ =>
+        parse := fun ⟨node, h⟩ =>
           match node with
           | .inl _ => nomatch h
-          | .inr ⟨⟨⟩, node⟩ => tailCodec.encode_injective ⟨node, h⟩
+          | .inr ⟨⟨⟩, node⟩ => tailCodec.parse ⟨node, h⟩
+        parse_encode := fun ⟨node, h⟩ =>
+          match node with
+          | .inl _ => nomatch h
+          | .inr ⟨⟨⟩, node⟩ => tailCodec.parse_encode ⟨node, h⟩
+        encode_of_parse_eq_some := fun ⟨node, h⟩ =>
+          match node with
+          | .inl _ => nomatch h
+          | .inr ⟨⟨⟩, node⟩ => tailCodec.encode_of_parse_eq_some ⟨node, h⟩
         decode := fun ⟨node, h⟩ move =>
           match node with
           | .inl _ => decode move

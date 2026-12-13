@@ -36,12 +36,11 @@ bounded by a capacity collision in the challenge-word game on the soundness core
 event in the word game with the direct verifier `wordDirectProgram`, both with uniform words. -/
 theorem prEvent_soundnessProgram_le_wordDirect {StmtOut : Type} (schedule : StaticProtocol)
     [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)] (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     (haligned : sc.ChallengesAligned) (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    {ProverOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut)
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut)
     (event : Option (StmtIn × StmtOut) → Prop) :
     Pr{let z ← NARG.Verifier.soundnessProgram
         (Verifier.duplexSpongeFiatShamir V (StaticCodec.toCodec schedule sc) δ)

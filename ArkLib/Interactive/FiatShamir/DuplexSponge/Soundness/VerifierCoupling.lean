@@ -272,7 +272,7 @@ end HonestCons
 
 section Invariant
 
-variable {δ : Nat} {protocol : Protocol}
+variable {δ : Nat} {protocol : ProtocolSpec}
 
 /-- Every cached challenge word decodes to its cached challenge. -/
 def CacheDecodes (codec : Codec protocol U)
@@ -368,7 +368,7 @@ end Invariant
 
 section Steps
 
-variable {δ : Nat} {protocol : Protocol} [∀ n, SampleableType (Vector U n)]
+variable {δ : Nat} {protocol : ProtocolSpec} [∀ n, SampleableType (Vector U n)]
 
 /-- A block of the cached word source: the cached or freshly sampled word at the key, read at the
 key's block with a fresh pad. -/
@@ -425,7 +425,6 @@ private theorem challengeWordSource_block_support [DecidableEq (ChallengeNode pl
 
 /-- The support of a simulator hash step. -/
 theorem simulatorWith_hash_support {τ : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
     (stmt : StmtIn) (w : SimulatorState StmtIn U δ protocol × τ)
@@ -448,7 +447,6 @@ theorem simulatorWith_hash_support {τ : Type} (codec : Codec protocol U)
 
 /-- The support of a simulator inverse step. -/
 theorem simulatorWith_inverse_support {τ : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
     (output : CanonicalSpongeState U) (w : SimulatorState StmtIn U δ protocol × τ)
@@ -471,7 +469,6 @@ theorem simulatorWith_inverse_support {τ : Type} (codec : Codec protocol U)
 
 /-- The support of a simulator forward step. -/
 theorem simulatorWith_forward_support {τ : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
     (input : CanonicalSpongeState U) (w : SimulatorState StmtIn U δ protocol × τ)
@@ -507,7 +504,7 @@ end Steps
 
 section Preservation
 
-variable {δ : Nat} {protocol : Protocol}
+variable {δ : Nat} {protocol : ProtocolSpec}
 
 omit [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] in
 /-- The rate units of a joined state are the units of its rate part. -/
@@ -519,7 +516,6 @@ private theorem getElem_joinSpongeState (rate : Vector U (SpongeSize.R U))
 
 /-- A fresh squeeze key is the parsed key of its input. -/
 theorem parseSqueezeKey_of_freshSqueezeKey {codec : Codec protocol U}
-    [Codec.MessageParser codec]
     {state : SimulatorState StmtIn U δ protocol} {input : CanonicalSpongeState U}
     {key : SqueezeKey StmtIn U δ protocol} (h : freshSqueezeKey codec state input = some key) :
     parseSqueezeKey codec state.table input = some key := by
@@ -528,7 +524,6 @@ theorem parseSqueezeKey_of_freshSqueezeKey {codec : Codec protocol U}
 
 /-- A parsed key that is not fresh has already been programmed. -/
 private theorem exists_programmed_of_freshSqueezeKey_eq_none {codec : Codec protocol U}
-    [Codec.MessageParser codec]
     {state : SimulatorState StmtIn U δ protocol} {input : CanonicalSpongeState U}
     {key : SqueezeKey StmtIn U δ protocol} (h : freshSqueezeKey codec state input = none)
     (hparse : parseSqueezeKey codec state.table input = some key) :
@@ -596,7 +591,7 @@ variable [∀ n, SampleableType (Vector U n)]
 
 /-- **The sponge step.** A simulator step programmed from the cached word oracle keeps the
 invariant, for an aligned static codec and a sampler whose words decode to its challenges. -/
-theorem wordInvariant_simulatorStep [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
+theorem wordInvariant_simulatorStep
     (haligned : sc.ChallengesAligned)
     (hsampler : ∀ key, ∀ v ∈ support (sampler key),
       (StaticCodec.toCodec schedule sc).decode key.2.2 v.2 = v.1)
@@ -671,7 +666,7 @@ end Preservation
 
 section Replay
 
-variable {δ : Nat} {protocol : Protocol}
+variable {δ : Nat} {protocol : ProtocolSpec}
 
 /-- A sponge table as a partial hash and forward-permutation oracle. -/
 def spongeTableImpl (table : SpongeTable StmtIn U) :
@@ -684,7 +679,6 @@ def spongeTableImpl (table : SpongeTable StmtIn U) :
 final table is fresh and collision free, it replays against the final table with the same
 output. -/
 theorem simulatorRun_replay [∀ n, SampleableType (Vector U n)] {τ : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n)) {α : Type}
     (oa : OracleComp (duplexSpongeForwardOracle StmtIn U) α) :
@@ -836,7 +830,7 @@ private theorem completeSponge_completeWith (impl : PartialSpongePermutation U) 
         sponge) = some (view, final) →
       completeWith schedule.toProtocol path draw = some view
   | .done, .done, ⟨⟩, sponge, ⟨⟨⟩, _⟩, final, draw, _, h => rfl
-  | .message X tail, .message size encode inj next, ⟨message, path⟩, sponge, view, final, draw,
+  | .message X tail, .message size encode _ _ _ next, ⟨message, path⟩, sponge, view, final, draw,
       hdraw, h => by
     change simulateQ impl (sponge.absorb (encode message).toList >>= fun mid =>
       completeSponge tail.toProtocol (StaticCodec.toCodec tail next) path mid >>= fun r =>
@@ -893,7 +887,7 @@ private theorem completeSponge_completeWith (impl : PartialSpongePermutation U) 
 /-- A replay of the verifier's sponge run against a table starts from the statement's hash answer,
 absorbs the salt, then completes the path through the table's forward answers. -/
 theorem simulateQ_completeFromStart_eq_some {δ : Nat} (table : SpongeTable StmtIn U)
-    (protocol : Protocol) (codec : Codec protocol U) (stmt : StmtIn) (salt : Vector U δ)
+    (protocol : ProtocolSpec) (codec : Codec protocol U) (stmt : StmtIn) (salt : Vector U δ)
     (path : Path protocol) {view : TranscriptAt plainRoles protocol path}
     {final : CanonicalDuplexSponge U}
     (h : simulateQ (spongeTableImpl table) (completeFromStart protocol codec stmt salt path) =
@@ -986,7 +980,8 @@ theorem cached_word_of_squeeze {δ : Nat} (schedule : StaticProtocol) (sc : Stat
 omit [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] in
 /-- A word view replayed from a cache completes the path with the cached challenges of the
 proof's salt. -/
-theorem completeWith_of_wordViewProgram {δ : Nat} {protocol : Protocol} (codec : Codec protocol U)
+theorem completeWith_of_wordViewProgram {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U)
     (stmt : StmtIn) (proof : Proof U δ protocol)
     {cache : (challengeWordSpec StmtIn U δ codec).QueryCache}
     {view : TranscriptAt plainRoles protocol proof.2}
@@ -1021,7 +1016,6 @@ and the word view agree whenever the final table is collision free, for an align
 and a sampler whose words decode to its challenges. -/
 theorem spongeView_eq_wordView {ι : Type} {ambient : OracleSpec ι} {δ : Nat}
     [∀ n, SampleableType (Vector U n)] (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
     (haligned : sc.ChallengesAligned) (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)) ProbComp)
@@ -1094,7 +1088,7 @@ theorem spongeView_eq_wordView {ι : Type} {ambient : OracleSpec ι} {δ : Nat}
 
 omit [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] in
 /-- The uniform word sampler returns the decoding of its word. -/
-theorem wordSampler_decodes {δ : Nat} {protocol : Protocol}
+theorem wordSampler_decodes {δ : Nat} {protocol : ProtocolSpec}
     [∀ n, SampleableType (Vector U n)] (codec : Codec protocol U) :
     ∀ key, ∀ v ∈ support ((wordSampler (StmtIn := StmtIn) (δ := δ) codec) key),
       codec.decode key.2.2 v.2 = v.1 := by
@@ -1110,16 +1104,15 @@ decode to its challenges. -/
 theorem prEvent_wordGame_le_direct_of_aligned {ι : Type} {ambient : OracleSpec ι} {δ : Nat}
     [∀ n, SampleableType (Vector U n)] {StmtOut : Type} (schedule : StaticProtocol)
     (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    {ProverOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
     (haligned : sc.ChallengesAligned) (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)) ProbComp)
     (hsampler : ∀ key, ∀ v ∈ support (sampler key),
       (StaticCodec.toCodec schedule sc).decode key.2.2 v.2 = v.1)
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut)
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut)
     (event : Option (StmtIn × StmtOut) → Prop) :
     Pr{let z ← playWordGame (StaticCodec.toCodec schedule sc) world sampler
             (liftPublic (dsfsSoundnessCore V (StaticCodec.toCodec schedule sc) adv))}[

@@ -118,7 +118,7 @@ private theorem real_route_program {α : Type}
     _ = program := simulateQ_id' program
 
 /-- Run every source move with normal absorption and programmed verifier-message squeezing. -/
-def runProverSpongeTagged {Out : Type} : (protocol : Protocol) →
+def runProverSpongeTagged {Out : Type} : (protocol : ProtocolSpec) →
     (codec : Codec protocol U) →
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) →
     (sponge : CanonicalDuplexSponge U) →
@@ -144,7 +144,7 @@ def runProverSpongeTagged {Out : Type} : (protocol : Protocol) →
     pure (⟨⟨⟩, path⟩, out)
 
 /-- Start, draw the salt, absorb it normally, and run the context-tagged prover to its output. -/
-def runProverFromStartTagged {protocol : Protocol} {δ : Nat} {Out : Type}
+def runProverFromStartTagged {protocol : ProtocolSpec} {δ : Nat} {Out : Type}
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ)) (stmt : StmtIn)
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) :
@@ -160,7 +160,7 @@ def runProverFromStartTagged {protocol : Protocol} {δ : Nat} {Out : Type}
 /-- Erasing the contextual tags recovers the executable source prover, including
 its terminal output and all of its ambient effects. -/
 private theorem runProverSpongeTagged_real
-    (protocol : Protocol) (codec : Codec protocol U) {Out : Type}
+    (protocol : ProtocolSpec) (codec : Codec protocol U) {Out : Type}
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out))
     (sponge : CanonicalDuplexSponge U) :
     simulateQ (realRoute (ambient := ambient) (StmtIn := StmtIn) (U := U))
@@ -191,7 +191,7 @@ private theorem runProverSpongeTagged_real
             (continuations (codec.decode ⟨.inl (), rfl⟩ encoded)) next]
 
 /-- The fully tagged honest prover erases to the original compiler. -/
-theorem runProverFromStartTagged_real {protocol : Protocol} {δ : Nat} {Out : Type}
+theorem runProverFromStartTagged_real {protocol : ProtocolSpec} {δ : Nat} {Out : Type}
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ)) (stmt : StmtIn)
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) :

@@ -211,7 +211,7 @@ end Blocks
 
 section Words
 
-variable {StmtIn : Type} {δ : Nat} {protocol : Protocol}
+variable {StmtIn : Type} {δ : Nat} {protocol : ProtocolSpec}
 
 /-- The challenge-word key of a squeeze key: its statement, salt and node. -/
 def SqueezeKey.wordKey (key : SqueezeKey StmtIn U δ protocol) :
@@ -445,7 +445,7 @@ private theorem bind_map_swap_evalDistEq {α β γ : Type} (mx : ProbComp α) (m
   simp only [map_eq_bind_pure_comp]
   exact EvalDistEq.bind_bind_swap _ _ _
 
-variable {StmtIn : Type} {δ : Nat} {protocol : Protocol} [DecidableEq StmtIn] [DecidableEq U]
+variable {StmtIn : Type} {δ : Nat} {protocol : ProtocolSpec} [DecidableEq StmtIn] [DecidableEq U]
   [DecidableEq (ChallengeNode plainRoles protocol)] [∀ n, SampleableType (Vector U n)]
 
 omit [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
@@ -483,7 +483,7 @@ private theorem challengeWordSource_block_run_bind (codec : Codec protocol U)
 
 omit [DecidableEq (ChallengeNode plainRoles protocol)] in
 /-- The simulator handler on a pair state runs the simulator, then the source. -/
-private theorem simulatorWith_run {τ : Type} (codec : Codec protocol U) [Codec.MessageParser codec]
+private theorem simulatorWith_run {τ : Type} (codec : Codec protocol U)
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (q : (duplexSpongeOracle StmtIn U).Domain) (sim : SimulatorState StmtIn U δ protocol)
     (state : τ) :
@@ -497,7 +497,6 @@ omit [DecidableEq (ChallengeNode plainRoles protocol)] in
 /-- A forward query at a fresh input whose squeeze key is not yet programmed reads the key's
 block from the source and samples a capacity. -/
 private theorem simulatorForward_run_of_fresh {τ : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hsource : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
     (input : CanonicalSpongeState U) (sim : SimulatorState StmtIn U δ protocol)
@@ -522,7 +521,7 @@ end Step
 
 section Programmed
 
-variable {StmtIn : Type} {δ : Nat} {protocol : Protocol} [DecidableEq StmtIn] [DecidableEq U]
+variable {StmtIn : Type} {δ : Nat} {protocol : ProtocolSpec} [DecidableEq StmtIn] [DecidableEq U]
   [DecidableEq (ChallengeNode plainRoles protocol)] [∀ n, SampleableType (Vector U n)]
 
 omit [DecidableEq U] [∀ n, SampleableType (Vector U n)] in
@@ -670,7 +669,6 @@ private theorem programmedStep_evalDistEq [Finite U] (codec : Codec protocol U)
 /-- The word state map intertwines one query of the fresh-block simulator with one query of
 the simulator programmed from cached words. -/
 private theorem spongeStep_evalDistEq [Finite U] (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (q : (duplexSpongeOracle StmtIn U).Domain) (sim : SimulatorState StmtIn U δ protocol) :
     ((simulatorWith codec freshBlockSource q).run (sim, ()) >>= fun z =>
         (fun c => (z.1, (z.2.1, c))) <$> fillWords codec z.2.1) =ᵈ
@@ -744,7 +742,7 @@ end Programmed
 
 section Games
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : Protocol}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
   [DecidableEq StmtIn] [DecidableEq U] [DecidableEq (ChallengeNode plainRoles protocol)]
   [∀ n, SampleableType (Vector U n)]
 
@@ -756,8 +754,7 @@ def fillWordState (codec : Codec protocol U) {σ : Type}
   (fun cache => (state.1, (state.2.1, cache))) <$> fillWords codec state.2.1
 
 /-- The word state map intertwines the fresh-block game with the word game. -/
-theorem intertwines_fillWordState [Finite U] (codec : Codec protocol U)
-    [Codec.MessageParser codec] {σ : Type}
+theorem intertwines_fillWordState [Finite U] (codec : Codec protocol U) {σ : Type}
     (ambientImpl : QueryImpl ambient (StateT σ ProbComp)) :
     QueryImpl.Intertwines (fillWordState (δ := δ) codec)
       (gameImpl ambientImpl (simulatorWith codec
@@ -782,7 +779,6 @@ theorem intertwines_fillWordState [Finite U] (codec : Codec protocol U)
 /-- Programming squeeze blocks from fresh uniform blocks or from blocks of cached uniform words
 gives the same joint law of the program output and the simulator table. -/
 theorem playGame_freshBlock_eq_playWordGame [Finite U] (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (world : StatefulOracle unifSpec ambient) {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) :
     (fun z => (z.1, z.2.1.table)) <$>

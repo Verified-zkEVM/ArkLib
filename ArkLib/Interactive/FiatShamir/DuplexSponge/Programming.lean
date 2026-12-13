@@ -27,7 +27,11 @@ open OracleComp OracleSpec
 abbrev PermutationProgram (U : Type) [SpongeUnit U] [SpongeSize U] :=
   List (CanonicalSpongeState U × CanonicalSpongeState U)
 
-/-- Install a forward-edge program while retaining the sampled hash function. -/
+/-- Install a forward-edge program while retaining the sampled hash function.
+Preserving prior exposed answers and the uniform extension law requires
+`PermutationConditioning.FreshProgram trace program`: the programmed edges must have
+distinct sources not occurring in the exposed trace and distinct targets not occurring
+in the exposed trace. -/
 def programmedRealization {StmtIn U : Type} [SpongeUnit U] [SpongeSize U] [DecidableEq U]
     (realization : DuplexSpongeOracleFamily StmtIn U) (program : PermutationProgram U) :
     DuplexSpongeOracleFamily StmtIn U :=
@@ -65,16 +69,6 @@ def programBlocksFromSamples {U : Type} [SpongeUnit U] [SpongeSize U] {m len : N
         (by simp [SpongeSize.R_plus_C_eq_N])
   finishProgram sponge len states.toList
 
-@[reducible]
-def vectorFinEnum (U : Type) [FinEnum U] (n : Nat) : FinEnum (Vector U n) :=
-  FinEnum.ofEquiv _ (Equiv.rootVectorEquivFin (α := U) (n := n))
-
-@[reducible]
-def sampleableVector (U : Type) [FinEnum U] [Nonempty U] (n : Nat) :
-    SampleableType (Vector U n) := by
-  letI : FinEnum (Vector U n) := vectorFinEnum U n
-  exact FinEnum.SampleableType _
-
 /-- Sample rate blocks for a programmed challenge, padding only the final partial block. -/
 def rateBlocksFromUnits {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [Nonempty U] :
     (m : Nat) → List U →
@@ -88,7 +82,8 @@ def rateBlocksFromUnits {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [No
           pure <| Vector.ofFn fun j => headUnits.get ⟨j.1, by rw [hFull]; exact j.2⟩
         else do
           let padLen := SpongeSize.R U - headUnits.length
-          let pad ← uniformSample (Vector U padLen) (h := sampleableVector U padLen)
+          let _ : SampleableType U := FinEnum.SampleableType U
+          let pad ← SampleableType.vector U padLen
           let blockList := headUnits ++ pad.toList
           have hTake : headUnits.length ≤ SpongeSize.R U :=
             List.length_take_le (SpongeSize.R U) units
@@ -98,7 +93,12 @@ def rateBlocksFromUnits {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [No
       let ⟨tail, hTail⟩ ← rateBlocksFromUnits m restUnits
       pure ⟨block :: tail, by simp [hTail]⟩
 
-/-- Executable block programming with independent uniform capacity segments. -/
+/-- Executable block programming with independent uniform capacity segments.
+
+Precondition: `sponge.squeezePos = Fin.last (SpongeSize.R U) ∨ len = 0`, i.e., every positive
+squeeze starts at an exhausted squeeze cursor so each chunk begins with a fresh permutation call
+and the final partial block can be padded uniformly. Otherwise the programmed edges mismatch the
+sponge's remaining buffered rate units. -/
 def programBlocks {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [Nonempty U]
     (len : Nat) (sponge : CanonicalDuplexSponge U) (encoded : Vector U len) :
     ProbComp (ProgramBlocksOutput U) := do
@@ -106,15 +106,15 @@ def programBlocks {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [Nonempty
   let ⟨blocks, hBlocks⟩ ← rateBlocksFromUnits m encoded.toList
   let rateBlocks : Vector (Vector U (SpongeSize.R U)) m :=
     ⟨blocks.toArray, by simpa using hBlocks⟩
-  let capSample : SampleableType (Vector (Vector U (SpongeSize.C U)) m) := by
-    letI : FinEnum (Vector U (SpongeSize.C U)) := vectorFinEnum U _
-    exact sampleableVector _ _
-  let capacities ← uniformSample (Vector (Vector U (SpongeSize.C U)) m) (h := capSample)
+  let _ : SampleableType U := FinEnum.SampleableType U
+  let capacities ← SampleableType.vector (Vector U (SpongeSize.C U)) m
   pure (programBlocksFromSamples (len := len) sponge rateBlocks capacities)
 
 /-- The public hash/permutation oracle in the NARG zero-knowledge game. Noncomputable:
 `DuplexSpongeOracleFamily.sample` draws a uniform permutation of the whole sponge state space, for
-which there is no executable sampler. The simulator `zkSimulator` itself is executable. -/
+which there is no executable sampler. The simulator `zkSimulator` itself is executable.
+`install program realization` mutates the permutation by swaps and preserves exposed trace
+distribution only under `PermutationConditioning.FreshProgram`. -/
 noncomputable def idealWorld (StmtIn U : Type) [SpongeUnit U] [SpongeSize U]
     [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U] :
     ProgrammableOracle (duplexSpongeOracle StmtIn U) where

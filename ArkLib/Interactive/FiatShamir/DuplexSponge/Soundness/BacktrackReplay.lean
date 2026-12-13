@@ -335,22 +335,22 @@ variable [DecidableEq U]
 /-- Cursor replay recovers the exact verifier-message node and block of an honest execution.
 Prover-message branches are recovered using the concrete message parser's round-trip law. -/
 theorem recoverVerifierNode_eq (impl : PartialSpongePermutation U) :
-    ∀ (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-      (parser : Codec.MessageParser (StaticCodec.toCodec schedule sc)) (fresh : Bool)
+    ∀ (schedule : StaticProtocol) (sc : StaticCodec U schedule) (fresh : Bool)
       (node : ChallengeNode plainRoles schedule.toProtocol) (block : Nat)
       (replay : BacktrackReplay U) (final : CanonicalDuplexSponge U),
       sc.AlignedFrom fresh → (fresh = true → replay.sponge.squeezePos = Fin.last _) →
       block * SpongeSize.R U < (StaticCodec.toCodec schedule sc).challengeSize node →
       replay.Records impl (opsToChallenge schedule sc node ++ List.replicate block .permute) final →
-      recoverVerifierNode schedule.toProtocol (StaticCodec.toCodec schedule sc) parser replay =
+      recoverVerifierNode schedule.toProtocol (StaticCodec.toCodec schedule sc) replay =
         some (node, block)
-  | .done, .done, _, _, node, _, _, _, _, _, _, _ => node.val.elim
-  | .message _ _, .message _ _ _ _, _, _, ⟨.inl (), h⟩, _, _, _, _, _, _, _ => nomatch h
-  | .message X tail, .message size encode inj next, parser, fresh, ⟨.inr ⟨move, node⟩, hn⟩,
-      block, replay, final, haligned, hfresh, hblock, hrecords => by
+  | .done, .done, _, node, _, _, _, _, _, _, _ => node.val.elim
+  | .message _ _, .message _ _ _ _ _ _, _, ⟨.inl (), h⟩, _, _, _, _, _, _, _ => nomatch h
+  | .message X tail, .message size encode parse parse_encode encode_eq next, fresh,
+      ⟨.inr ⟨move, node⟩, hn⟩, block, replay, final, haligned, hfresh, hblock, hrecords => by
       dsimp only [StaticProtocol.toProtocol, toCodec] at *
       change recoverVerifierNode (.liftBind (.message X) (fun _ => tail.toProtocol))
-        (toCodec (.message X tail) (.message size encode inj next)) parser replay =
+        (toCodec (.message X tail)
+          (.message size encode parse parse_encode encode_eq next)) replay =
           some (⟨.inr ⟨move, node⟩, hn⟩, block)
       have hrecorded : replay.Records impl ((encode move).toList.map .write ++
           (opsToChallenge tail next ⟨node, hn⟩ ++ List.replicate block .permute)) final := by
@@ -374,27 +374,31 @@ theorem recoverVerifierNode_eq (impl : PartialSpongePermutation U) :
         · exact Or.inr hsize
         · simp only [hsize, decide_false, Bool.or_false] at h
           exact Or.inl (hfresh h)
-      have hrec := recoverVerifierNode_eq impl tail next (parser.child move) _ ⟨node, hn⟩ block
+      have hrec := recoverVerifierNode_eq impl tail next _ ⟨node, hn⟩ block
         after final haligned hfull hblock hafter
-      have hparse := parser.parse_encode ⟨.inl (), rfl⟩ move
+      have hparse := (toCodec (.message X tail)
+        (.message size encode parse parse_encode encode_eq next)).parse_encode ⟨.inl (), rfl⟩ move
       change recoverVerifierNode (.liftBind (.message X) (fun _ => tail.toProtocol))
-        (toCodec (.message X tail) (.message size encode inj next)) parser replay = _
+        (toCodec (.message X tail)
+          (.message size encode parse parse_encode encode_eq next)) replay = _
       rw [recoverVerifierNode.eq_def]
       dsimp only [toCodec]
       change BacktrackReplay.absorb
-        ((toCodec (.message X tail) (.message size encode inj next)).messageSize ⟨.inl (), rfl⟩)
-        replay = some ((toCodec (.message X tail) (.message size encode inj next)).encode
+        ((toCodec (.message X tail)
+          (.message size encode parse parse_encode encode_eq next)).messageSize ⟨.inl (), rfl⟩)
+        replay = some ((toCodec (.message X tail)
+          (.message size encode parse parse_encode encode_eq next)).encode
           ⟨.inl (), rfl⟩ move, after) at habs
       rw [habs]
       simp only [Option.bind_eq_bind, Option.bind_some]
       rw [hparse]
       simp only [Option.bind_some, guard, ite_true, Option.pure_def]
-      change (recoverVerifierNode tail.toProtocol (toCodec tail next) (parser.child move) after
+      change (recoverVerifierNode tail.toProtocol (toCodec tail next) after
         >>= fun pair => some ((⟨.inr ⟨move, pair.1.val⟩, pair.1.property⟩ :
-          ChallengeNode plainRoles (Protocol.message X fun _ => tail.toProtocol)), pair.2)) = _
+          ChallengeNode plainRoles (ProtocolSpec.message X fun _ => tail.toProtocol)), pair.2)) = _
       rw [hrec]
       rfl
-  | .challenge C tail, .challenge size decode surj next, parser, fresh, ⟨.inl (), hn⟩,
+  | .challenge C tail, .challenge size decode surj next, fresh, ⟨.inl (), hn⟩,
       block, replay, final, haligned, hfresh, hblock, hrecords => by
       dsimp only [StaticProtocol.toProtocol, toCodec] at *
       obtain ⟨hinputs, hlen⟩ := hrecords.permute_inputs block
@@ -404,14 +408,14 @@ theorem recoverVerifierNode_eq (impl : PartialSpongePermutation U) :
         simpa [hfull, hlen] using hblock)
       simp only [Nat.zero_add, hlen] at hsq
       change recoverVerifierNode (.liftBind (.challenge C) (fun _ => tail.toProtocol))
-        (toCodec (.challenge C tail) (.challenge size decode surj next)) parser replay = _
+        (toCodec (.challenge C tail) (.challenge size decode surj next)) replay = _
       rw [recoverVerifierNode.eq_def]
       dsimp only [toCodec]
       have hsize : (toCodec (.challenge C tail) (.challenge size decode surj next)).challengeSize
           ⟨.inl (), rfl⟩ = size := rfl
       rw [hsize, hsq]
       rfl
-  | .challenge C tail, .challenge size decode surj next, parser, fresh,
+  | .challenge C tail, .challenge size decode surj next, fresh,
       ⟨.inr ⟨⟨⟩, node⟩, hn⟩, block, replay, final, haligned, _, hblock, hrecords => by
       dsimp only [StaticProtocol.toProtocol, toCodec] at *
       have hrecorded : replay.Records impl (List.replicate size .read ++
@@ -420,18 +424,18 @@ theorem recoverVerifierNode_eq (impl : PartialSpongePermutation U) :
           opsToChallenge tail next ⟨node, hn⟩) ++ List.replicate block .permute) final at hrecords
         rwa [List.append_assoc] at hrecords
       obtain ⟨after, hsq, hafter⟩ := hrecorded.squeeze size 0
-      have hrec := recoverVerifierNode_eq impl tail next (parser.child ()) false ⟨node, hn⟩ block
+      have hrec := recoverVerifierNode_eq impl tail next false ⟨node, hn⟩ block
         after final haligned.2 (fun h => nomatch h) hblock hafter
       change recoverVerifierNode (.liftBind (.challenge C) (fun _ => tail.toProtocol))
-        (toCodec (.challenge C tail) (.challenge size decode surj next)) parser replay = _
+        (toCodec (.challenge C tail) (.challenge size decode surj next)) replay = _
       rw [recoverVerifierNode.eq_def]
       dsimp only [toCodec]
       have hsize : (toCodec (.challenge C tail) (.challenge size decode surj next)).challengeSize
           ⟨.inl (), rfl⟩ = size := rfl
       rw [hsize, hsq]
-      change (recoverVerifierNode tail.toProtocol (toCodec tail next) (parser.child ()) after
+      change (recoverVerifierNode tail.toProtocol (toCodec tail next) after
         >>= fun pair => some ((⟨.inr ⟨(), pair.1.val⟩, pair.1.property⟩ :
-          ChallengeNode plainRoles (Protocol.challenge C tail.toProtocol)), pair.2)) = _
+          ChallengeNode plainRoles (ProtocolSpec.challenge C tail.toProtocol)), pair.2)) = _
       rw [hrec]
       rfl
 
@@ -440,10 +444,9 @@ variable {StmtIn : Type} [DecidableEq StmtIn]
 /-- The concrete backward scan and cursor replay recover every honest squeeze key outside a
 capacity collision. Alignment ensures that a verifier message begins at a new squeeze block. -/
 theorem backtrackSqueezeKey_eq {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) [parser : Codec.MessageParser (toCodec schedule sc)]
-    (haligned : sc.ChallengesAligned) {table : SpongeTable StmtIn U}
-    (hcf : table.CollisionFree) (key : SqueezeKey StmtIn U δ schedule.toProtocol)
-    (input : CanonicalSpongeState U)
+    (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
+    {table : SpongeTable StmtIn U} (hcf : table.CollisionFree)
+    (key : SqueezeKey StmtIn U δ schedule.toProtocol) (input : CanonicalSpongeState U)
     (hinput : honestSqueezeInput (toCodec schedule sc) table key = some input) :
     backtrackSqueezeKey (toCodec schedule sc) table input = .some key := by
   obtain ⟨hblock, capacity, calls, final, hhash, hrun, hfinal⟩ :=
@@ -474,13 +477,13 @@ theorem backtrackSqueezeKey_eq {δ : Nat} (schedule : StaticProtocol)
   subst salt
   have hfull : after.sponge.squeezePos = Fin.last _ :=
     BacktrackReplay.absorb_squeezePos habs (Or.inl rfl)
-  have hnode := recoverVerifierNode_eq table.partialPermutation schedule sc parser true key.node
+  have hnode := recoverVerifierNode_eq table.partialPermutation schedule sc true key.node
     key.block after final haligned (fun _ => hfull) hblock hafter
   have hparse : parseBacktrackChain (toCodec schedule sc) table input seq = some key := by
     unfold parseBacktrackChain
     rw [hstmt, hhash]
     change (replay.absorb δ >>= fun result =>
-      recoverVerifierNode schedule.toProtocol (toCodec schedule sc) parser result.2 >>= fun found =>
+      recoverVerifierNode schedule.toProtocol (toCodec schedule sc) result.2 >>= fun found =>
         some (⟨key.stmt, result.1, found.1, found.2⟩ :
           SqueezeKey StmtIn U δ schedule.toProtocol)) = _
     rw [habs]
@@ -497,7 +500,7 @@ theorem backtrackSqueezeKey_eq {δ : Nat} (schedule : StaticProtocol)
 /-- For an aligned codec and a collision-free table, the executable parser inverts honest
 sponge evaluation. The reverse direction runs BackTrack; it does not choose an existential key. -/
 theorem parseSqueezeKey_eq_some_iff {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) [Codec.MessageParser (toCodec schedule sc)]
+  (sc : StaticCodec U schedule)
     (haligned : sc.ChallengesAligned) {table : SpongeTable StmtIn U} (hcf : table.CollisionFree)
     (input : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ schedule.toProtocol) :
     parseSqueezeKey (toCodec schedule sc) table input = some key ↔

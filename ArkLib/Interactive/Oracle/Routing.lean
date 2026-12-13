@@ -58,8 +58,8 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 /-- A prefix path of the appended protocol `protocol₁.append protocol₂`, a view of `protocol₁` with
 data for its oracle messages, and a view of the suffix at the prefix path with data for its oracle
 messages. -/
-abbrev SplitViewMessages (protocol₁ : OracleProtocol)
-    (protocol₂ : Path protocol₁ → OracleProtocol) :=
+abbrev SplitViewMessages (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) :=
   (path₁ : Path protocol₁) ×
     ((view₁ : ViewTranscript protocol₁) × (oracleMessageBundle protocol₁ view₁.path).Data) ×
     ((view₂ : ViewTranscript (protocol₂ path₁)) ×
@@ -67,7 +67,8 @@ abbrev SplitViewMessages (protocol₁ : OracleProtocol)
 
 /-- Split a view of `protocol₁.append protocol₂` with `Generic.Transcript.split`, and the data for
 its oracle messages with `splitOracleMessages`. The prefix path is the path of the prefix view. -/
-def splitViewMessages (protocol₁ : OracleProtocol) (protocol₂ : Path protocol₁ → OracleProtocol)
+def splitViewMessages (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec)
     (v : ViewTranscript (protocol₁.append protocol₂))
     (x : (oracleMessageBundle (protocol₁.append protocol₂) v.path).Data) :
     SplitViewMessages protocol₁ protocol₂ :=
@@ -79,8 +80,8 @@ def splitViewMessages (protocol₁ : OracleProtocol) (protocol₂ : Path protoco
 
 /-- Splitting the view and the oracle messages of an appended transcript gives the path of the
 prefix transcript, and the views and the oracle messages of the two parts. -/
-theorem splitViewMessages_append : (protocol₁ : OracleProtocol) →
-    (protocol₂ : Path protocol₁ → OracleProtocol) → (tr₁ : OracleTranscript protocol₁) →
+theorem splitViewMessages_append : (protocol₁ : OracleProtocolSpec) →
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) → (tr₁ : OracleTranscript protocol₁) →
     (tr₂ : OracleTranscript (protocol₂ tr₁.path)) →
     splitViewMessages protocol₁ protocol₂
         (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
@@ -107,7 +108,7 @@ theorem splitViewMessages_append : (protocol₁ : OracleProtocol) →
 namespace OracleVerifier
 variable {ι : Type} {spec : OracleSpec ι}
   {inputOracles : OracleBundle}
-  {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
+  {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec} {StmtIn : Type}
   {StmtOut : Type} {U : Type}
   {middle : OracleBundle}
   {outputOracles : OracleBundle}

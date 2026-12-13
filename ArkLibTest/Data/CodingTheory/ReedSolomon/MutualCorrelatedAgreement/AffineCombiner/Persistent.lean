@@ -166,16 +166,17 @@ example (f g : GaloisField 2 2 → GaloisField 2 4) (F₀ G₀ : RatFunc (Galois
   decide
 
 -- At `d = 0`, `B = 3`, `n = 4`, the persistent challenges from `𝔽₄` number at most
--- `4 · 2 / 5 · max 4 6 = 48 / 5`, below `|𝔽₄|² = 16`.
+-- `⌊4 · 2 / 5⌋ · max 4 6 = 6`, below `|𝔽₄|² = 16`.
+-- The real Johnson factor `8/5` would give only `48/5`.
 open Classical in
 example (f g : GaloisField 2 2 → GaloisField 2 4) :
-    (#{c : GaloisField 2 2 × GaloisField 2 2 | ∃ P,
+    #{c : GaloisField 2 2 × GaloisField 2 2 | ∃ P,
       IsAffineExceptional domain₄ f g 0 3 1 (challenge₄ c.1) (challenge₄ c.2) P ∧
-        IsAffinePersistent domain₄ f g 0 3 (challenge₄ c.1) (challenge₄ c.2) P} : ℝ) ≤ 48 / 5 := by
+        IsAffinePersistent domain₄ f g 0 3 (challenge₄ c.1) (challenge₄ c.2) P} ≤ 6 := by
   have h := card_isAffineExceptional_persistent_map_le domain₄ f g challenge₄ (d := 0) (A := 3)
-    (B := 3) (by decide) (by rw [card_galoisField_2_2]; decide)
-  norm_num [card_galoisField_2_2, Nat.choose] at h
-  exact h
+    (B := 3) (by rw [card_galoisField_2_2]; decide)
+  rw [card_galoisField_2_2] at h
+  exact h.trans (by decide)
 
 /-- Two challenges in `𝔽₅`, indexed by a type that is not a field. -/
 private def challenge₂ : Fin 2 ↪ ZMod 5 := ⟨fun i ↦ (i : ℕ), by decide⟩

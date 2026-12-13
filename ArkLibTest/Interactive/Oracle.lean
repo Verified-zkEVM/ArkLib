@@ -40,7 +40,7 @@ example : simulateQ (functions.answer (fun _ n => n + 5))
 @[instance_reducible] def emptyFamily : OracleBundle :=
   OracleBundle.ofIndexed (fun i : PEmpty => PEmpty.elim i) fun i => i.elim
 
-@[instance_reducible] def tree : OracleProtocol :=
+@[instance_reducible] def tree : OracleProtocolSpec :=
   .liftBind (.oracle (Nat → Nat) OracleInterface.instFunction) (fun _ => .pure ⟨⟩)
 
 def first : OracleTranscript tree := ⟨fun n => n + 5, ⟨⟩⟩
@@ -75,7 +75,7 @@ end Interactive.OracleTests
 namespace Interactive.OracleTests
 
 /-- The small oracle protocol with no rounds. -/
-abbrev emptyTree : OracleProtocol := .pure ⟨⟩
+abbrev emptyTree : OracleProtocolSpec := .pure ⟨⟩
 /-- The oracle bundle of the protocol with no rounds and no input oracles: both parts are empty. -/
 abbrev emptyBundle := pathBundle emptyFamily emptyTree ⟨⟩
 

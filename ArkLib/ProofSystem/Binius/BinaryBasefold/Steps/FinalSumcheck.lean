@@ -6,7 +6,7 @@ Authors: Chung Thai Nguyen, Quang Dao
 module
 
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.ReductionLogic
-public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.FinalSumcheck.Extraction
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Extraction
 public import ArkLib.OracleReduction.Composition.Sequential.GuardedCompleteness
 public import ArkLib.OracleReduction.Security.GuardedRoundByRound
 
@@ -29,7 +29,7 @@ protocol uses the ring-switching multiplier.
   relation at `ℓ` to the strict final sum-check output relation, through `finalSumcheckStepLogic`.
 * `finalSumcheckKnowledgeStateFunction`: before the message, the round relation at `ℓ`; after it,
   the closing equation and the final folding state. Its backward step decodes the multilinear
-  polynomial from the first oracle (`Steps/FinalSumcheck/Extraction.lean`) and recovers the product
+  polynomial from the first oracle (`Extraction.lean`) and recovers the product
   claim `s_ℓ = A(ctx)(r') · t(r')`.
 * `finalSumcheckOracleVerifier_rbrKnowledgeSoundnessWith`: round-by-round
   knowledge soundness at `finalSumcheckRbrExtractor` and `finalSumcheckKnowledgeStateFunction`, with

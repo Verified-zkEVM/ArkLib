@@ -49,7 +49,7 @@ not allowed.
 | Object | Universe | Parameter |
 |---|---|---|
 | Data: moves, messages, challenges, oracle payloads, query and response types, oracle indices, statements, input, intermediate and output witnesses, transcripts, logs, costs, experiment state | `Type` | none |
-| Descriptions of data: positions (`PlainPos`, `OraclePos`), protocols (`Protocol`, `OracleProtocol`), `OracleInterface X`, oracle families and bundles, problem bundles (`Problem`, `ClaimFamily`, `ConstraintSystem`) | `Type 1` | none; forced, because a description names a type |
+| Descriptions of data: positions (`PlainPos`, `OraclePos`), protocols (`ProtocolSpec`, `OracleProtocolSpec`), `OracleInterface X`, oracle families and bundles, problem bundles (`Problem`, `ClaimFamily`, `ConstraintSystem`) | `Type 1` | none; forced, because a description names a type |
 | Adversaries and extractors: `AdversaryModel.Adv`, `ExtractionInterface.Ext` | `Type w` | one; the model argument determines it |
 | Effects: the result universe of a generic monad `m : Type → Type v` | `Type v` | one; the monad argument determines it. The monad's input universe stays `Type` |
 | Generic polynomial machinery: declarations over an arbitrary `P : PFunctor` | PolyFun's universes | determined by `P` |
@@ -82,7 +82,7 @@ annotations per thousand lines. ArkLib's core has 61. A scan of the core's 1,247
 finds 56 whose universes no argument determines, and those 56 are the vocabulary every client
 uses. They cause three failures, each reproduced in Lean in the companion document:
 
-- A constant without arguments (`Protocol`, `OracleProtocol`, `[]ₒ`) gets fresh universes at each
+- A constant without arguments (`ProtocolSpec`, `OracleProtocolSpec`, `[]ₒ`) gets fresh universes at each
   use, so every use needs a pin. A pin on the constant and a pin on its lemma can also name the
   universes in different orders.
 - A universe that only a `Prop` mentions (the intermediate witness universe `uK` of
@@ -142,7 +142,7 @@ All seven steps are done. Each was one PR or part of one.
 
 The steps ran from the consumers to the foundations. A monomorphic definition can use a
 polymorphic one at `Type`, so each step compiled on its own. The reverse order cannot: once
-`OracleInterface` or `Protocol` loses a universe, every polymorphic user breaks at once. Until the
+`OracleInterface` or `ProtocolSpec` loses a universe, every polymorphic user breaks at once. Until the
 vocabulary step, the changed files pinned the foundations at `0`, and that step removed the pins.
 Each step also updated the tests and client annotations that name the declarations it changed.
 

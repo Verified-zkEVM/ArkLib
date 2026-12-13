@@ -23,7 +23,7 @@ private instance : SpongeSize UInt8 where
 
 private abbrev Message := Vector UInt8 2
 private abbrev Reply := Vector UInt8 5
-private def protocol : Protocol := .message Message fun _ => .challenge Reply .done
+private def protocol : ProtocolSpec := .message Message fun _ => .challenge Reply .done
 
 private def codec : Codec protocol UInt8 where
   messageSize _ := 2
@@ -33,23 +33,6 @@ private def codec : Codec protocol UInt8 where
     | .inl _ => v
     | .inr ⟨_, .inl _⟩ => nomatch h
     | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
-  encode_injective := fun ⟨node, h⟩ =>
-    match node with
-    | .inl _ => Function.injective_id
-    | .inr ⟨_, .inl _⟩ => nomatch h
-    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
-  decode := fun ⟨node, h⟩ v =>
-    match node with
-    | .inl _ => nomatch h
-    | .inr ⟨_, .inl _⟩ => v
-    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
-  decode_surjective := fun ⟨node, h⟩ =>
-    match node with
-    | .inl _ => nomatch h
-    | .inr ⟨_, .inl _⟩ => Function.surjective_id
-    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
-
-private instance : Codec.MessageParser codec where
   parse := fun ⟨node, h⟩ word =>
     match node with
     | .inl _ => some word
@@ -61,6 +44,22 @@ private instance : Codec.MessageParser codec where
     · rfl
     · contradiction
     · nomatch node
+  encode_of_parse_eq_some := by
+    rintro ⟨node, h⟩ word message hp
+    rcases node with _ | ⟨_, _ | ⟨⟨⟩, node⟩⟩
+    · exact (Option.some.inj hp).symm
+    · exact nomatch h
+    · exact nomatch node
+  decode := fun ⟨node, h⟩ v =>
+    match node with
+    | .inl _ => nomatch h
+    | .inr ⟨_, .inl _⟩ => v
+    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
+  decode_surjective := fun ⟨node, h⟩ =>
+    match node with
+    | .inl _ => nomatch h
+    | .inr ⟨_, .inl _⟩ => Function.surjective_id
+    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
 
 private def key (block : Nat) : SqueezeKey UInt8 UInt8 1 protocol :=
   ⟨9, #v[7], ⟨.inr ⟨#v[11, 12], .inl ()⟩, rfl⟩, block⟩

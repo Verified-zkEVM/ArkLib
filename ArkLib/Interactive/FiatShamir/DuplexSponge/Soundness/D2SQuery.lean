@@ -35,7 +35,7 @@ open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 open DuplexSpongeFS ProverTransform DSTraceStorage
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
 
 /-- All public query occurrences, newest first, together with unrealized rate tails. -/
 structure State (StmtIn U : Type) [SpongeSize U] [SpongeUnit U] where
@@ -47,12 +47,12 @@ def State.index (state : State StmtIn U) : ListBacked.DefaultTraceDelta StmtIn U
   ListBacked.DefaultTraceDelta.ofQueryLog state.table.toQueryLog
 
 /-- Source verifier messages and private coins of the oracle wrapper. -/
-abbrev Source (StmtIn U : Type) (δ : Nat) {protocol : Protocol} (codec : Codec protocol U) :=
+abbrev Source (StmtIn U : Type) (δ : Nat) {protocol : ProtocolSpec} (codec : Codec protocol U) :=
   OracleComp (challengeWordSpec StmtIn U δ codec + unifSpec)
 
 /-- Mutable query table and rate cache, with an explicit abort result. -/
 abbrev Run (StmtIn U : Type) [SpongeSize U] [SpongeUnit U] (δ : Nat)
-    {protocol : Protocol} (codec : Codec protocol U) :=
+    {protocol : ProtocolSpec} (codec : Codec protocol U) :=
   StateT (State StmtIn U) (OptionT (Source StmtIn U δ codec))
 
 variable [∀ n, SampleableType (Vector U n)]
@@ -147,7 +147,7 @@ def programForward (codec : Codec protocol U) (input : CanonicalSpongeState U)
 /-- **[CO25, §5.4, Item 4]** Consume scheduled rate tails first. On a cache miss, BackTrack
 recovers the first permutation input of a verifier message, or directs an ordinary lookup.
 A conflicting backward chain aborts. -/
-def forward (codec : Codec protocol U) [Codec.MessageParser codec]
+def forward (codec : Codec protocol U)
     (input : CanonicalSpongeState U) : Run StmtIn U δ codec (CanonicalSpongeState U) := do
   let state ← get
   match popRateOnlyTailByInput state.pending input with
@@ -160,7 +160,7 @@ def forward (codec : Codec protocol U) [Codec.MessageParser codec]
       if key.block = 0 then programForward codec input key else ordinaryForward codec input
 
 /-- Concrete hash, forward and inverse handlers of `D2SQuery`. -/
-def impl (codec : Codec protocol U) [Codec.MessageParser codec] :
+def impl (codec : Codec protocol U) :
     QueryImpl (duplexSpongeOracle StmtIn U) (Run StmtIn U δ codec) where
   toFun
   | .inl stmt => hash codec stmt
@@ -168,7 +168,7 @@ def impl (codec : Codec protocol U) [Codec.MessageParser codec] :
   | .inr (.inr output) => inverse codec output
 
 /-- A pending rate tail is consumed before BackTrack or any verifier-message oracle call. -/
-theorem forward_of_pending (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem forward_of_pending (codec : Codec protocol U)
     (input : CanonicalSpongeState U) (state : State StmtIn U)
     (tail : RateOnlyTail (U := U)) (rest : List (RateOnlyCacheEntry (U := U)))
     (h : popRateOnlyTailByInput state.pending input = some (tail, rest)) :
@@ -187,7 +187,7 @@ theorem hash_of_cached (codec : Codec protocol U) (stmt : StmtIn) (state : State
 This is the oracle-substitution part of `D2SAlgo`, before interpreting source verifier messages
 through the canonical FS oracle and its decoder-fiber sampler. -/
 def transform {ι : Type} {ambient : OracleSpec ι} {α : Type}
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) :
     OptionT (OracleComp (unifSpec + (ambient + challengeWordSpec StmtIn U δ codec))) α := do
   let source : QueryImpl (challengeWordSpec StmtIn U δ codec + unifSpec)
