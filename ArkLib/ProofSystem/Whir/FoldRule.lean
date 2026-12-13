@@ -24,22 +24,27 @@ fold. The equal-degree affine fold draws its scalar `θ` there. The round messag
 scalars the verifier cannot compute, as in a Sum-check round. The challenge is drawn after the
 message.
 
-Folded words can leave the code. An affine fold combines two polynomials of degree below `2 ^ c`
-into one of degree at most `2 ^ c`. The folded message `foldMessage` is the *low part* of the
-folded polynomial: its coefficients below `2 ^ c`. The *high part* `foldHigh` lists, for each
-remaining lane, the coefficient that overflows. Linear claims on the folded message see only the
-low part, and the round message corrects the claim by the overflow.
+Folds act exactly on lane messages of `c` bits, with headroom. An affine fold combines two lanes
+of degree below `D` into one of degree below `D + 1`, so the folded lane needs one more
+coefficient. A level whose committed messages have `c₀` message bits therefore works with lane
+messages of `c ≥ c₀` bits, so that the folds of the level fit. The entries at indices `≥ 2 ^ c₀`
+are the overflow coefficients, and the commit stage sends them. A fold never drops a coefficient
+as long as the lanes stay below `2 ^ c - growth` (`LanesBelow`). Linear claims weigh whichever
+coefficients their weights cover.
 
 ## Main definitions
 
 * `Whir.FoldRule F ι c`: the data of a fold rule. All fields are computable, and the exceptional
   challenges are given by a `Prop`.
-* `Whir.FoldRule.Complete`: the completeness identity, for columns and for claims.
+* `Whir.LanesBelow`: every lane of a message is supported on its first `D` coefficients.
+* `Whir.FoldRule.Complete`: the completeness identity, for columns, headroom and claims.
 * `Whir.FoldRule.ClaimRootBound`: the claim-root bound, at the degree of the rule's claim
   polynomial.
 * `Whir.FoldRule.McaBound`: the mutual-correlated-agreement bound at a threshold `A`, a degree `d`
   and an error `ε`. The error is a hypothesis, so no instance assumes the capacity conjecture.
-* `Whir.FoldRule.Lawful`: the three laws together.
+* `Whir.FoldRule.ExceptionalSound`: outside the exceptional challenges, a candidate close to the
+  folded word is the fold of a lane tuple close to the received word.
+* `Whir.FoldRule.Lawful`: the laws together.
 * `Whir.unlanes`, `Whir.asLevel`, `Whir.sliceInner`: reindexing helpers shared by the instances.
 
 ## Main statements
@@ -89,6 +94,11 @@ The index is unchanged, and only the split of the bits differs. -/
 def asLevel (j : ℕ) (m : Fin (2 ^ (j + c + 1)) → F) : Fin (2 ^ ((j + 1) + c)) → F :=
   m ∘ Fin.cast (two_pow_succ_add_comm j c).symm
 
+/-- Every lane of the message `m` is supported on its first `D` coefficients. For a degree-graded
+basis this means that every lane has degree below `D`. -/
+def LanesBelow (k D : ℕ) (m : Fin (2 ^ (k + c)) → F) : Prop :=
+  ∀ u w, D ≤ w.val → lanes k m u w = 0
+
 /-- The pairing of the weight with lowest variable fixed to `a`, against the message with lowest
 variable fixed to `b`. For `a, b ∈ {0, 1}` this is the inner product of the weight half `a` with
 the lane `b` of the message. -/
@@ -118,12 +128,9 @@ structure FoldRule (F : Type u) [Field F] (ι : Type*) (c : ℕ) where
   /-- Fold one column of `2 ^ (j + 1)` lane values at a position with field value `z`. Lane
   `2 u` and lane `2 u + 1` combine into lane `u`. -/
   foldColumn : ∀ {j : ℕ}, PreChal → Chal → F → (Fin (2 ^ (j + 1)) → F) → Fin (2 ^ j) → F
-  /-- The low part of the folded message: the message of `j + c + 1` bits folds to a message
-  of `j + c` bits. -/
+  /-- The folded message: the message of `j + c + 1` bits folds to a message of `j + c` bits, lane
+  by lane. -/
   foldMessage : ∀ {j : ℕ}, PreChal → Chal → (Fin (2 ^ (j + c + 1)) → F) → Fin (2 ^ (j + c)) → F
-  /-- The high part of the fold: for each remaining lane, the coefficient above the low part. It is
-  zero when the folded lanes stay in the code. -/
-  foldHigh : ∀ {j : ℕ}, PreChal → Chal → (Fin (2 ^ (j + c + 1)) → F) → Fin (2 ^ j) → F
   /-- The round message an honest prover sends for the claim weight and the message. -/
   honestMsg : ∀ {j : ℕ}, PreChal → EvaluableWeight F (j + c + 1) →
     (Fin (2 ^ (j + c + 1)) → F) → Msg
@@ -134,6 +141,10 @@ structure FoldRule (F : Type u) [Field F] (ι : Type*) (c : ℕ) where
   /-- The degree in the challenge of the difference between the folded claim and the claim the
   verifier computes. -/
   claimDegree : ℕ
+  /-- The degree increase per round: lanes below `D` fold to lanes below `D + growth`. -/
+  growth : ℕ
+  /-- The agreement loss of the rule's correlated agreement. -/
+  loss : ℕ
   /-- The challenges `(pre, ch)` that are exceptional for the received word `f` on the domain
   `dom`, at output degree `d` and agreement threshold `A`: some candidate of degree at most `d`
   agrees with the folded word on `A` columns and has no witness among the lanes of `f`. -/
@@ -146,18 +157,24 @@ namespace FoldRule
 
 variable (R : FoldRule F ι c)
 
-/-- The completeness identity for the first round of a level, for a product encoding `E` and the
-value `top x` of the first overflow basis polynomial at position `x`.
+/-- The completeness identity for the first round of a level, for a product encoding `E`.
 
-* `column`: folding a column of the honest level word gives the column of the low part's level
-  word, plus `top x` times the high part.
+* `column`: if every lane of the message is below `D` and the fold has room for `growth` more
+  coefficients, folding a column of the honest level word gives the column of the folded
+  message's level word.
+* `room`: under the same hypotheses, every lane of the folded message is below `D + growth`.
 * `claim`: if a claim holds on the message, the claim updated with the honest round message holds
   on the folded message. -/
-structure Complete (E : ProductEncoding F c ι) (top : ι → F) (j : ℕ) : Prop where
+structure Complete (E : ProductEncoding F c ι) (j : ℕ) : Prop where
   /-- Folding a column of the honest level word. -/
-  column : ∀ (pre : R.PreChal) (ch : R.Chal) (m : Fin (2 ^ (j + c + 1)) → F) (x : ι),
-    R.foldColumn pre ch (E.dom x) (E.toLaneCode.levelWord (j + 1) (asLevel j m) x) =
-      E.toLaneCode.levelWord j (R.foldMessage pre ch m) x + top x • R.foldHigh pre ch m
+  column : ∀ (pre : R.PreChal) (ch : R.Chal) (m : Fin (2 ^ (j + c + 1)) → F) (D : ℕ),
+    D + R.growth ≤ 2 ^ c → LanesBelow (j + 1) D (asLevel j m) → ∀ x : ι,
+      R.foldColumn pre ch (E.dom x) (E.toLaneCode.levelWord (j + 1) (asLevel j m) x) =
+        E.toLaneCode.levelWord j (R.foldMessage pre ch m) x
+  /-- The folded lanes stay within the headroom. -/
+  room : ∀ (pre : R.PreChal) (ch : R.Chal) (m : Fin (2 ^ (j + c + 1)) → F) (D : ℕ),
+    D + R.growth ≤ 2 ^ c → LanesBelow (j + 1) D (asLevel j m) →
+      LanesBelow j (D + R.growth) (R.foldMessage pre ch m)
   /-- The honest updated claim holds on the folded message. -/
   claim : ∀ (pre : R.PreChal) (ch : R.Chal) (cl : LinearClaim F (j + c + 1))
     (m : Fin (2 ^ (j + c + 1)) → F), cl.Holds m →
@@ -188,17 +205,39 @@ theorem McaBound.mono [Fintype F] {dom : ι ↪ F} {j d A : ℕ} {ε ε' : ℝ�
     (h : R.McaBound dom j d A ε) (hε : ε ≤ ε') : R.McaBound dom j d A ε' := by
   sorry
 
-/-- The three laws of a fold rule, for the product encoding `E`, the overflow values `top`, and an
-error certificate `ε j d A` for the mutual-correlated-agreement bound at each round `j`, degree
-`d` and threshold `A`. -/
-structure Lawful [Fintype F] (E : ProductEncoding F c ι) (top : ι → F)
+open Polynomial in
+/-- Outside the exceptional challenges, every candidate close to the folded word is the fold of a
+lane tuple that is close to the received word, losing at most `loss` agreements. The
+candidate-list invariant uses this law.
+
+For a received word `f`, a challenge `ch` that is not exceptional, and a tuple `P` of degree at
+most `d` that agrees with the folded word on a set `S` of at least `A` positions, there is a
+tuple `Q` of degree at most `d` whose fold is `P` at every position and that agrees with `f` on
+all of `S` but at most `loss` positions. -/
+def ExceptionalSound [Fintype ι] [DecidableEq F] (dom : ι ↪ F) (j d A : ℕ) : Prop :=
+  ∀ (f : Fin (2 ^ (j + 1)) → ι → F) (ch : R.PreChal × R.Chal) (P : Fin (2 ^ j) → F[X]),
+    ¬ R.exceptional dom d A f ch → (∀ u, (P u).degree ≤ d) →
+      A ≤ #(univ.filter fun x => ∀ u,
+        (P u).eval (dom x) = R.foldColumn ch.1 ch.2 (dom x) (fun v => f v x) u) →
+      ∃ Q : Fin (2 ^ (j + 1)) → F[X], (∀ v, (Q v).degree ≤ d) ∧
+        (∀ x u, (P u).eval (dom x) =
+          R.foldColumn ch.1 ch.2 (dom x) (fun v => (Q v).eval (dom x)) u) ∧
+        #((univ.filter fun x => ∀ u,
+            (P u).eval (dom x) = R.foldColumn ch.1 ch.2 (dom x) (fun v => f v x) u).filter
+          fun x => ∃ v, (Q v).eval (dom x) ≠ f v x) ≤ R.loss
+
+/-- The laws of a fold rule, for the product encoding `E` and an error certificate `ε j d A` for
+the mutual-correlated-agreement bound at each round `j`, degree `d` and threshold `A`. -/
+structure Lawful [Fintype F] [Fintype ι] [DecidableEq F] (E : ProductEncoding F c ι)
     (ε : ℕ → ℕ → ℕ → ℝ≥0∞) : Prop where
   /-- The completeness identity at every round. -/
-  complete : ∀ j, R.Complete E top j
+  complete : ∀ j, R.Complete E j
   /-- The claim-root bound at every round. -/
   claimRoot : ∀ j, R.ClaimRootBound j
   /-- The mutual-correlated-agreement bound at every round, degree and threshold. -/
   mca : ∀ j d A, R.McaBound E.dom j d A (ε j d A)
+  /-- Soundness of the non-exceptional challenges at every round, degree and threshold. -/
+  exceptionalSound : ∀ j d A, R.ExceptionalSound E.dom j d A
 
 end FoldRule
 

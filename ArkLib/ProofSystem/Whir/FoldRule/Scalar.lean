@@ -16,7 +16,7 @@ public import
 The scalar fold fixes the lowest lane bit to a challenge `r`: lane `u` of the folded word is
 `(1 - r) f_{2u} + r f_{2u+1}`. On columns it is `Whir.restrictLow r`. On messages it is the
 same map, since the lane bits are the lowest bits. The folded word stays in the code, so the
-high part is zero.
+scalar fold needs no headroom: `growth` is zero.
 
 A linear claim `⟨W, m⟩ = σ` splits over the two lanes. Write `W_a` for the weight with lowest
 variable `a`, and `m_b` for the lane `b` of the message. Then `σ = ⟨W₀, m₀⟩ + ⟨W₁, m₁⟩`. The
@@ -41,10 +41,11 @@ Reed–Solomon code: at loss zero, if the folded word agrees with a degree-`d` p
 
 ## Main statements
 
-* `Whir.scalar_complete`: the completeness identity.
+* `Whir.scalar_complete`: the completeness identity, with headroom and claims.
 * `Whir.scalar_claimRootBound`: the claim-root bound at degree two.
 * `Whir.scalar_mcaBound`: the mutual-correlated-agreement bound with the scalar error.
-* `Whir.scalar_lawful`: the three laws together.
+* `Whir.scalar_exceptionalSound`: soundness of the non-exceptional challenges, with loss zero.
+* `Whir.scalar_lawful`: the laws together.
 * `Whir.interleavedScalarMcaError_one`: one row is the scalar error of the affine combiner module.
 
 ## References
@@ -110,22 +111,24 @@ def scalar (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι : Type*) [Fint
   Msg := F × F
   foldColumn := fun _ r _ col => restrictLow r col
   foldMessage := fun _ r m => restrictLow r m
-  foldHigh := fun _ _ _ => 0
   honestMsg := fun _ W m => (sliceInner W 0 0 m, sliceInner W 0 1 m + sliceInner W 1 0 m)
   updateClaim := fun _ r msg cl =>
     ⟨cl.weight.restrictLow r, scalarFoldValue cl.value r msg.1 msg.2⟩
   claimDegree := 2
+  growth := 0
+  loss := 0
   exceptional := fun dom d A f ch =>
     ∃ P, IsInterleavedScalarExceptional dom (Fin.evens f)
       (fun u i => Fin.odds f u i - Fin.evens f u i) d A 0 ch.2 P
 
 variable [Fintype F] [DecidableEq F] [Fintype ι]
 
-/-- Completeness of the scalar fold: columns of the honest level word fold to the encoding of the
-folded message, and the honest claim update holds on the folded message. The first part is
+/-- Completeness of the scalar fold: columns of the honest level word fold to the level word of the
+folded message, the lanes stay below the same bound, and the honest claim update holds on the
+folded message. The first part is
 `LaneCode.foldColumn_levelWord` for one lane bit. -/
-theorem scalar_complete (E : ProductEncoding F c ι) (top : ι → F) (j : ℕ) :
-    (scalar F ι c).Complete E top j := by
+theorem scalar_complete (E : ProductEncoding F c ι) (j : ℕ) :
+    (scalar F ι c).Complete E j := by
   sorry
 
 /-- The claim-root bound of the scalar fold: a false claim, or a dishonest round message, survives
@@ -140,9 +143,17 @@ theorem scalar_mcaBound (dom : ι ↪ F) (j d A : ℕ) :
     (scalar F ι c).McaBound dom j d A (interleavedScalarMcaError dom (2 ^ j) d A 0) := by
   sorry
 
-/-- The three laws of the scalar fold. -/
-theorem scalar_lawful (E : ProductEncoding F c ι) (top : ι → F) :
-    (scalar F ι c).Lawful E top (fun j d A => interleavedScalarMcaError E.dom (2 ^ j) d A 0) :=
-  ⟨scalar_complete E top, scalar_claimRootBound, fun j d A => scalar_mcaBound E.dom j d A⟩
+/-- Soundness of the non-exceptional challenges of the scalar fold, with loss zero: a tuple close
+to the folded word is the fold of a lane tuple that agrees with the received word on the same
+positions. -/
+theorem scalar_exceptionalSound (dom : ι ↪ F) (j d A : ℕ) :
+    (scalar F ι c).ExceptionalSound dom j d A := by
+  sorry
+
+/-- The laws of the scalar fold. -/
+theorem scalar_lawful (E : ProductEncoding F c ι) :
+    (scalar F ι c).Lawful E (fun j d A => interleavedScalarMcaError E.dom (2 ^ j) d A 0) :=
+  ⟨scalar_complete E, scalar_claimRootBound, fun j d A => scalar_mcaBound E.dom j d A,
+    fun j d A => scalar_exceptionalSound E.dom j d A⟩
 
 end Whir

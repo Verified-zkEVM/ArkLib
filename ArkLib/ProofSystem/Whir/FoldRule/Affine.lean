@@ -11,15 +11,19 @@ public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.FoldingRound
 
 /-!
-# The two affine fold rules with overflow
+# The two affine fold rules with headroom
 
 An affine fold combines the lane pair `(F, G) = (f_{2u}, f_{2u+1})` into the lane
-`G + (α + β X) F` of the folded word. It raises the degree by one, so the folded polynomial can
-overflow the code of degree below `2 ^ c`. The fold keeps the *low part* as the folded message and
-records the overflowing coefficient as the high part. The prover also sends the claim correction.
+`G + (α + β X) F` of the folded word. It raises the degree by one, so the lanes need headroom:
+a level whose committed messages have `c₀` message bits works with lane messages of `c ≥ c₀` bits,
+and the folds of the level act exactly on those messages. The entries at indices `≥ 2 ^ c₀` are
+the overflow coefficients, which the commit stage sends. The fold never drops a coefficient while
+the lanes stay below `2 ^ c - 1` (`Whir.LanesBelow`). The prover also sends the claim correction.
 
 Both rules use the same polynomial arithmetic, packaged as `Whir.XShift`: multiplication by `X`
-on a message of `2 ^ c` coefficients, split into the low part and the overflow coefficient.
+on a lane message of `2 ^ c` coefficients, which drops the top entry. Other bases, such as the
+novel basis of leanVM with its `mulXA` formula, supply their own `XShift` with a proof of
+`XShift.Spec`.
 
 ## The deployed affine fold
 
@@ -42,11 +46,12 @@ below `d` while the output has degree at most `d`. The round message has the sam
 computed from the lanes `(F + θ G, G)`. The folded claim is the deployed one with `σ` replaced by
 `σ + θ u₀`, since `Λ₀ (F + θ G) + Λ₁ G = σ + θ u₀`. Its exceptional challenges are those of the
 interleaved equal-degree combiner, and its error is `ReedSolomon.interleavedEqualDegreeMcaError`
-at loss one. With no overflow term `θ = 0` recovers the deployed fold.
+at loss one. The choice `θ = 0` recovers the deployed fold.
 
 ## Main definitions
 
-* `Whir.XShift`: multiplication by `X` on messages, as a low part and an overflow coefficient.
+* `Whir.XShift`: multiplication by `X` on lane messages.
+* `Whir.XShift.Spec`: the shift matches the encoding on messages with room to grow.
 * `Whir.XShift.pow`: the shift of the monomial basis `X ^ w`.
 * `Whir.AffineMsg`: the round message `(u₀, w, c₀, c₁)`.
 * `Whir.affineFoldValue`: the claim value after an affine fold.
@@ -55,7 +60,7 @@ at loss one. With no overflow term `θ = 0` recovers the deployed fold.
 
 ## Main statements
 
-* `Whir.affine_lawful` and `Whir.equalDegree_lawful`: the three laws of each rule, for a
+* `Whir.affine_lawful` and `Whir.equalDegree_lawful`: the laws of each rule, for a
   shift that matches the encoding (`Whir.XShift.Spec`).
 * `Whir.equalDegree_mcaBound_of_affine`: the equal-degree error is at most the affine error plus
   the Johnson list term of CWYZ26.
@@ -82,26 +87,25 @@ variable {F : Type u} [Field F] {ι : Type*} {c : ℕ}
 
 /-! ## Multiplication by `X` -/
 
-/-- Multiplication by `X` on a message of `2 ^ c` coefficients. The product `X p` has degree one
-above `p`, so it splits into a low part, a message of `2 ^ c` coefficients, and an overflow
-coefficient above it. -/
+/-- Multiplication by `X` on a lane message of `2 ^ c` coefficients. The product of a message
+below `2 ^ c - 1` is again a message of `2 ^ c` coefficients. Above that, the map drops the top
+entry. -/
 structure XShift (F : Type u) [Field F] (c : ℕ) where
-  /-- The low part of `X p`. -/
-  low : (Fin (2 ^ c) → F) →ₗ[F] (Fin (2 ^ c) → F)
-  /-- The coefficient of `X p` above the low part. -/
-  high : (Fin (2 ^ c) → F) →ₗ[F] F
+  /-- Multiplication by `X` on lane messages. -/
+  mulX : (Fin (2 ^ c) → F) →ₗ[F] (Fin (2 ^ c) → F)
 
-/-- The shift `X` matches the product encoding `E` and the overflow values `top`: multiplying the
-message polynomial by `X` at position `x` gives the low part's encoding plus `top x` times the
-overflow coefficient. -/
-def XShift.Spec (X : XShift F c) (E : ProductEncoding F c ι) (top : ι → F) : Prop :=
-  ∀ (m : Fin (2 ^ c) → F) (x : ι),
-    E.dom x * E.toLaneCode.enc m x = E.toLaneCode.enc (X.low m) x + top x * X.high m
+/-- The shift `X` matches the product encoding `E`: a message supported on its first `D < 2 ^ c`
+coefficients is sent to a message supported on its first `D + 1` coefficients, and multiplying the
+message polynomial by `X` at position `x` gives the encoding of the shifted message. -/
+def XShift.Spec (X : XShift F c) (E : ProductEncoding F c ι) : Prop :=
+  ∀ (D : ℕ) (m : Fin (2 ^ c) → F), D < 2 ^ c → (∀ w : Fin (2 ^ c), D ≤ w.val → m w = 0) →
+    (∀ w : Fin (2 ^ c), D + 1 ≤ w.val → X.mulX m w = 0) ∧
+      ∀ x, E.dom x * E.toLaneCode.enc m x = E.toLaneCode.enc (X.mulX m) x
 
-/-- The shift of the monomial basis: `X · X ^ w = X ^ (w + 1)`. The low part moves entry `w` to
-entry `w + 1` and drops the last entry, which becomes the overflow coefficient. -/
+/-- The shift of the monomial basis: `X · X ^ w = X ^ (w + 1)`. It moves entry `w` to entry
+`w + 1` and drops the top entry. -/
 def XShift.pow (F : Type u) [Field F] (c : ℕ) : XShift F c where
-  low :=
+  mulX :=
     { toFun := fun m w => if h : w.val = 0 then 0 else m ⟨w.val - 1, by have := w.2; omega⟩
       map_add' := fun m m' => by
         funext w
@@ -111,24 +115,15 @@ def XShift.pow (F : Type u) [Field F] (c : ℕ) : XShift F c where
         funext w
         simp only [Pi.smul_apply, RingHom.id_apply]
         split_ifs <;> simp }
-  high :=
-    { toFun := fun m => m ⟨2 ^ c - 1, Nat.sub_lt (Nat.two_pow_pos c) Nat.one_pos⟩
-      map_add' := fun _ _ => rfl
-      map_smul' := fun _ _ => rfl }
 
-/-- The shift `XShift.pow` matches the monomial encoding, with `top x = x ^ 2 ^ c`. -/
+/-- The shift `XShift.pow` matches the monomial encoding. -/
 theorem XShift.pow_spec (dom : ι ↪ F) :
-    (XShift.pow F c).Spec (ProductEncoding.powMonomial dom c) (fun x => dom x ^ 2 ^ c) := by
+    (XShift.pow F c).Spec (ProductEncoding.powMonomial dom c) := by
   sorry
 
 /-- The shift applied to every lane of a message with `j` lane bits and `c` message bits. -/
 def XShift.laneMul (X : XShift F c) (j : ℕ) (m : Fin (2 ^ (j + c)) → F) : Fin (2 ^ (j + c)) → F :=
-  unlanes j fun u => X.low (lanes j m u)
-
-/-- The overflow coefficient of every lane of a message with `j` lane bits and `c` message
-bits. -/
-def XShift.laneHigh (X : XShift F c) (j : ℕ) (m : Fin (2 ^ (j + c)) → F) : Fin (2 ^ j) → F :=
-  fun u => X.high (lanes j m u)
+  unlanes j fun u => X.mulX (lanes j m u)
 
 /-! ## The round message and the claim value -/
 
@@ -152,7 +147,8 @@ def affineFoldValue (σ α β : F) (msg : AffineMsg F) : F :=
 def foldedEven {j : ℕ} (θ : F) (m : Fin (2 ^ (j + c + 1)) → F) : Fin (2 ^ (j + c)) → F :=
   restrictLow 0 m + θ • restrictLow 1 m
 
-/-- The low part of the folded message: `G + (α + β X)(F + θ G)` with the low part of `X`. -/
+/-- The folded message: `G + (α + β X)(F + θ G)` lane by lane, with `X` acting through
+`XShift.mulX`. -/
 def affineFoldMessage (X : XShift F c) {j : ℕ} (θ α β : F) (m : Fin (2 ^ (j + c + 1)) → F) :
     Fin (2 ^ (j + c)) → F :=
   restrictLow 1 m + α • foldedEven θ m + β • X.laneMul j (foldedEven θ m)
@@ -189,10 +185,11 @@ def affine (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι : Type*) [Fint
   Msg := AffineMsg F
   foldColumn := fun _ ch z col => affineFoldColumn 0 ch.1 ch.2 z col
   foldMessage := fun _ ch m => affineFoldMessage X 0 ch.1 ch.2 m
-  foldHigh := fun _ ch m => ch.2 • X.laneHigh _ (foldedEven 0 m)
   honestMsg := fun _ W m => affineHonestMsg X 0 W m
   updateClaim := fun _ ch msg cl => affineUpdateClaim 0 ch.1 ch.2 msg cl
   claimDegree := 2
+  growth := 1
+  loss := 1
   exceptional := fun dom d A f ch =>
     ∃ P, IsInterleavedAffineExceptional dom (Fin.odds f) (Fin.evens f) d A 1 ch.2.1 ch.2.2 P
 
@@ -201,8 +198,8 @@ section AffineLaws
 variable [Fintype F] [DecidableEq F] [Fintype ι]
 
 /-- Completeness of the deployed affine fold, for a shift that matches the encoding. -/
-theorem affine_complete (X : XShift F c) (E : ProductEncoding F c ι) (top : ι → F)
-    (hX : X.Spec E top) (j : ℕ) : (affine F ι c X).Complete E top j := by
+theorem affine_complete (X : XShift F c) (E : ProductEncoding F c ι)
+    (hX : X.Spec E) (j : ℕ) : (affine F ι c X).Complete E j := by
   sorry
 
 /-- The claim-root bound of the deployed affine fold: a false claim, or a dishonest round
@@ -218,11 +215,16 @@ theorem affine_mcaBound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
     (affine F ι c X).McaBound dom j d A (interleavedAffineMcaError dom (2 ^ j) d A 1) := by
   sorry
 
-/-- The three laws of the deployed affine fold. -/
-theorem affine_lawful (X : XShift F c) (E : ProductEncoding F c ι) (top : ι → F)
-    (hX : X.Spec E top) :
-    (affine F ι c X).Lawful E top (fun j d A => interleavedAffineMcaError E.dom (2 ^ j) d A 1) :=
-  ⟨affine_complete X E top hX, affine_claimRootBound X, fun j d A => affine_mcaBound X E.dom j d A⟩
+/-- Soundness of the non-exceptional challenges of the deployed affine fold, with loss one. -/
+theorem affine_exceptionalSound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
+    (affine F ι c X).ExceptionalSound dom j d A := by
+  sorry
+
+/-- The laws of the deployed affine fold. -/
+theorem affine_lawful (X : XShift F c) (E : ProductEncoding F c ι) (hX : X.Spec E) :
+    (affine F ι c X).Lawful E (fun j d A => interleavedAffineMcaError E.dom (2 ^ j) d A 1) :=
+  ⟨affine_complete X E hX, affine_claimRootBound X, fun j d A => affine_mcaBound X E.dom j d A,
+    fun j d A => affine_exceptionalSound X E.dom j d A⟩
 
 end AffineLaws
 
@@ -238,10 +240,11 @@ def equalDegree (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι : Type*) 
   Msg := AffineMsg F
   foldColumn := fun θ ch z col => affineFoldColumn θ ch.1 ch.2 z col
   foldMessage := fun θ ch m => affineFoldMessage X θ ch.1 ch.2 m
-  foldHigh := fun θ ch m => ch.2 • X.laneHigh _ (foldedEven θ m)
   honestMsg := fun θ W m => affineHonestMsg X θ W m
   updateClaim := fun θ ch msg cl => affineUpdateClaim θ ch.1 ch.2 msg cl
   claimDegree := 2
+  growth := 1
+  loss := 1
   exceptional := fun dom d A f ch =>
     ∃ P, IsInterleavedEqualDegreeExceptional dom (Fin.evens f) (Fin.odds f) d A 1 ch.1 ch.2.1
       ch.2.2 P
@@ -251,8 +254,8 @@ section EqualDegreeLaws
 variable [Fintype F] [DecidableEq F] [Fintype ι]
 
 /-- Completeness of the equal-degree affine fold, for a shift that matches the encoding. -/
-theorem equalDegree_complete (X : XShift F c) (E : ProductEncoding F c ι) (top : ι → F)
-    (hX : X.Spec E top) (j : ℕ) : (equalDegree F ι c X).Complete E top j := by
+theorem equalDegree_complete (X : XShift F c) (E : ProductEncoding F c ι)
+    (hX : X.Spec E) (j : ℕ) : (equalDegree F ι c X).Complete E j := by
   sorry
 
 /-- The claim-root bound of the equal-degree affine fold: for every `θ`, a false claim, or a
@@ -269,13 +272,19 @@ theorem equalDegree_mcaBound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
       (interleavedEqualDegreeMcaError dom (2 ^ j) d A 1) := by
   sorry
 
-/-- The three laws of the equal-degree affine fold. -/
-theorem equalDegree_lawful (X : XShift F c) (E : ProductEncoding F c ι) (top : ι → F)
-    (hX : X.Spec E top) :
-    (equalDegree F ι c X).Lawful E top
+/-- Soundness of the non-exceptional challenges of the equal-degree affine fold, with loss
+one. -/
+theorem equalDegree_exceptionalSound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
+    (equalDegree F ι c X).ExceptionalSound dom j d A := by
+  sorry
+
+/-- The laws of the equal-degree affine fold. -/
+theorem equalDegree_lawful (X : XShift F c) (E : ProductEncoding F c ι) (hX : X.Spec E) :
+    (equalDegree F ι c X).Lawful E
       (fun j d A => interleavedEqualDegreeMcaError E.dom (2 ^ j) d A 1) :=
-  ⟨equalDegree_complete X E top hX, equalDegree_claimRootBound X,
-    fun j d A => equalDegree_mcaBound X E.dom j d A⟩
+  ⟨equalDegree_complete X E hX, equalDegree_claimRootBound X,
+    fun j d A => equalDegree_mcaBound X E.dom j d A,
+    fun j d A => equalDegree_exceptionalSound X E.dom j d A⟩
 
 /-- The equal-degree fold has the error of the affine fold plus the Johnson list term
 `⌊n (A - 1 - d) / ((A - 1)² - n d)⌋ / q`, when `n d < (A - 1)²`, for the domain size `n` and the
