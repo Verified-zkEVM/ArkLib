@@ -136,7 +136,11 @@ theorem rbrKnowledgeSoundnessOfNodes_of_relOut_le {StmtIn StmtOut : Type}
     (h : V.rbrKnowledgeSoundnessOfNodes relIn relOut draw ε)
     (hle : ∀ stmt tr out w, relOut' stmt tr out w → relOut stmt tr out w) :
     V.rbrKnowledgeSoundnessOfNodes relIn relOut' draw ε := by
-  sorry
+  rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded] at h ⊢
+  obtain ⟨K, hK⟩ := h
+  refine ⟨K.restrictOutput ?_, hK⟩
+  rintro stmt tr w ⟨out, hdecision, hout⟩
+  exact ⟨out, hdecision, hle stmt tr out w hout⟩
 
 /-! ## Relations and collisions -/
 
@@ -394,7 +398,10 @@ theorem oodStep_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
       (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
       ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩
       (fun _ => ENNReal.ofReal (P.collisionProbBound L)) := by
-  sorry
+  refine rbrKnowledgeSoundnessOfNodes_of_relOut_le
+    (oodStep_rbrKnowledgeSoundness P idx C A word
+      (fun o m => m ∈ candidates C k A (word o)) hP L hL hidx) ?_
+  exact fun _ _ _ _ h => Or.inl ⟨h.candidateRel, h.candidateRel.1⟩
 
 end Step
 
@@ -504,7 +511,10 @@ theorem oodBlock_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
       (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
       ⟨uniformDraw (oodBlockSpec F Chal s idx.length)⟩
       (fun _ => ENNReal.ofReal ((P.block s).collisionProbBound L)) := by
-  sorry
+  refine rbrKnowledgeSoundnessOfNodes_of_relOut_le
+    (oodBlock_rbrKnowledgeSoundness P s idx C A word
+      (fun o m => m ∈ candidates C k A (word o)) hP L hL hidx) ?_
+  exact fun _ _ _ _ h => Or.inl ⟨h.candidateRel, h.candidateRel.1⟩
 
 end Block
 
@@ -698,7 +708,17 @@ theorem oodSeq_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
       (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
       ⟨uniformDraw (oodSeqSpec F Chal s idx.length)⟩
       (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) := by
-  sorry
+  cases s with
+  | zero =>
+    refine oracleVerifier_rbrKnowledgeSoundness_of_badEvents (oodSeq (B := B) P 0 idx) _ _ _ _
+      (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length)))
+      (fun _ _ w => w) (fun _ => trivial) ?_
+    exact fun _ _ _ _ h => Or.inl h.candidateRel
+  | succ s =>
+    refine rbrKnowledgeSoundnessOfNodes_of_relOut_le
+      (oodSeq_rbrKnowledgeSoundness P idx C A word
+        (fun o m => m ∈ candidates C k A (word o)) hP (s + 1) (Nat.succ_pos s) L hL hidx) ?_
+    exact fun _ _ _ _ h => Or.inl ⟨h.candidateRel, h.candidateRel.1⟩
 
 end Seq
 
