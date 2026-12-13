@@ -54,12 +54,11 @@ Each script below is written in the `protocol` notation and checked in up to thr
     that names a query answer after the last move is rejected. A run of a script with three
     output oracles reads each component of the output data. It also answers one query to each
     component through the verifier's output map.
-12. Randomized prover messages and witness updates: `prover samples` lines and the `witness`
-    clause of `prover sends` lines. Scripts with them equal by `rfl` the raw `Choreo.send` and
-    `Choreo.sendOracle` terms, including a witness that changes its type. A `prover samples` line
-    without a `prover sends` line right below it is rejected, and so is a later line that mentions
-    a sampled variable, also through a type annotation of a later pattern. Only the binders of a
-    pattern count as sampled variables, so a type name in `(b : Bool)` stays free.
+12. Prover sampling and witness updates (`prover samples`, `, witness w'`). Scripts equal by `rfl`
+    the raw `Choreo.send` and `Choreo.sendOracle` terms, also with a witness of a new type.
+    Rejected: a `prover samples` line without a `prover sends` line below it, a pattern that is
+    not an identifier, `_`, `⟨...⟩`, tuple or ascription, and a later mention of a sampled
+    variable, also in a type. Only binders are sampled variables: `Bool` in `(b : Bool)` is free.
 
 ## References
 
@@ -1279,11 +1278,7 @@ def samplesThenOutput : PlainScript ℕ ℕ ProtocolSpec.done ℕ ℕ :=
 -- The variables of the pattern are visible in the `prover sends` line only. A verifier line
 -- before the last move, a verifier line after it, a later prover line and the `output` line
 -- all reject them.
-/--
-error: `b` names a value that a `prover samples` line sampled. Only the `prover sends` line right
-below a `prover samples` line can use its variables. Send the value, or update the witness, in that
-line.
--/
+/-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
 def sampleStaleCheckAfter : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
   protocol
@@ -1293,11 +1288,7 @@ def sampleStaleCheckAfter : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :
     verifier checks "stale" : b = true
     output a
 
-/--
-error: `b` names a value that a `prover samples` line sampled. Only the `prover sends` line right
-below a `prover samples` line can use its variables. Send the value, or update the witness, in that
-line.
--/
+/-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
 def sampleStaleCheckBefore : PlainScript ℕ ℕ
     (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ ℕ :=
@@ -1309,11 +1300,7 @@ def sampleStaleCheckBefore : PlainScript ℕ ℕ
     prover sends c : ℕ := a
     output c
 
-/--
-error: `b` names a value that a `prover samples` line sampled. Only the `prover sends` line right
-below a `prover samples` line can use its variables. Send the value, or update the witness, in that
-line.
--/
+/-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
 def sampleStaleProver : PlainScript ℕ ℕ
     (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ ℕ :=
@@ -1324,11 +1311,7 @@ def sampleStaleProver : PlainScript ℕ ℕ
     prover sends c : ℕ := if b then a else t
     output c
 
-/--
-error: `b` names a value that a `prover samples` line sampled. Only the `prover sends` line right
-below a `prover samples` line can use its variables. Send the value, or update the witness, in that
-line.
--/
+/-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
 def sampleStaleOutput : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ Bool :=
   protocol
@@ -1351,11 +1334,7 @@ def sampleReusesWitness : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
 
 -- A type annotation of a later pattern is checked against the stale names: `b` is stale after
 -- the first `prover sends` line, and the type `Fin (b + 1)` mentions it.
-/--
-error: `b` names a value that a `prover samples` line sampled. Only the `prover sends` line right
-below a `prover samples` line can use its variables. Send the value, or update the witness, in that
-line.
--/
+/-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
 def sampleStaleAnnotation : PlainScript ℕ ℕ
     (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ ℕ :=
@@ -1389,13 +1368,9 @@ example : sampleTypedPP = (protocol
       ℕ ℕ) :=
   rfl
 
--- The annotation of a typed `input` line after a bare `run` line is checked against the stale
--- names too. The outer parameter `b` stays in scope, so only the macro check rejects the type.
-/--
-error: `b` names a value that a `prover samples` line sampled. Only the `prover sends` line right
-below a `prover samples` line can use its variables. Send the value, or update the witness, in that
-line.
--/
+-- The annotation of a typed `input` after a bare `run` is checked against the stale names. The
+-- outer `b` stays in scope, so only the macro check rejects it.
+/-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
 def staleAfterBare (b : ℕ) (k : PlainScript ℕ (Fin (b + 1)) ProtocolSpec.done ℕ ℕ) :
     PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
@@ -1408,11 +1383,7 @@ def staleAfterBare (b : ℕ) (k : PlainScript ℕ (Fin (b + 1)) ProtocolSpec.don
     output x.val + a
 
 -- The same for the `input` line after a loop.
-/--
-error: `b` names a value that a `prover samples` line sampled. Only the `prover sends` line right
-below a `prover samples` line can use its variables. Send the value, or update the witness, in that
-line.
--/
+/-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
 def staleAfterLoop (b : ℕ) (k : PlainScript ℕ ℕ ProtocolSpec.done ℕ ℕ) :
     PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
@@ -1426,11 +1397,7 @@ def staleAfterLoop (b : ℕ) (k : PlainScript ℕ ℕ ProtocolSpec.done ℕ ℕ)
     output x.val + a
 
 -- The same for the `input` line that starts the body of a loop.
-/--
-error: `b` names a value that a `prover samples` line sampled. Only the `prover sends` line right
-below a `prover samples` line can use its variables. Send the value, or update the witness, in that
-line.
--/
+/-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
 def staleInLoopBody (b : ℕ) : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
   protocol
@@ -1462,6 +1429,69 @@ example : useOracleType = (fun t => withInputOracles (In := natSlot.bundle) (P :
     OracleScript ℕ natSlot.bundle ℕ .empty
       (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done) ℕ ℕ) :=
   rfl
+
+-- A structure-instance pattern is not supported: its field labels and type are no binders.
+/--
+error: a `prover samples` pattern supports only identifiers, `_`, `⟨...⟩`, tuples and type
+ascriptions
+-/
+#guard_msgs (error, drop warning) in
+def sampleStructPattern (b : ℕ) : PlainScript ℕ ℕ
+    (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ ℕ :=
+  protocol
+    input t, witness w
+    prover samples b ← (pure w : ProbComp ℕ)
+    prover sends a : ℕ := b
+    prover samples {fst := x, snd := y : Fin (b + 1) × ℕ} ← pure (0, t)
+    prover sends c : ℕ := b + x.val + y
+    output a + c
+
+-- The message type lies outside the draw: a second draw of `b` cannot make it mean the sample.
+/-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
+#guard_msgs (error, drop warning) in
+def sampleStaleSendType (b : ℕ) : PlainScript ℕ ℕ
+    (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ ℕ :=
+  protocol
+    input t, witness w
+    prover samples b ← (pure w : ProbComp ℕ)
+    prover sends a : ℕ := b
+    prover samples b ← (pure (w + t) : ProbComp ℕ)
+    prover sends c : Fin (b + 1) := 0, witness b
+    output a + c.val
+
+/-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
+#guard_msgs (error, drop warning) in
+def sampleSendTypeOuter (b : ℕ) : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
+  protocol
+    input t, witness w
+    prover samples b ← (pure w : ProbComp ℕ)
+    prover sends a : Fin (b + 1) := 0
+    output a.val
+
+-- The same for the interface `using I` of an oracle message.
+/-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
+#guard_msgs (error, drop warning) in
+def sampleStaleInterface (b : ℕ) (I : OracleInterface ℕ) :
+    OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of ℕ I)
+      (OracleProtocolSpec.oracle ℕ I OracleProtocolSpec.done) ℕ ℕ :=
+  protocol
+    input t, witness w
+    prover samples b ← (pure w : ProbComp ℕ)
+    prover sends oracle g : ℕ using (if b = 0 then I else I) := b
+    output t
+
+/-- Draw patterns of every supported shape: `_`, anonymous constructors, tuples and ascriptions.
+The public input `fst` is no sampled variable, and stays usable in the `output` line. -/
+def sampleShapesPP : PlainScript ℕ ℕ
+    (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ ℕ :=
+  protocol
+    input fst, witness w
+    prover samples ⟨(x : ℕ), _⟩ ← (fun b => (if b then w else fst, true)) <$>
+      ($ᵗ Bool : ProbComp Bool)
+    prover sends a : ℕ := x
+    prover samples ((y : ℕ), (z : Bool)) ← pure (w, true)
+    prover sends c : ℕ := if z then y else a
+    output fst + a + c
 
 end Samples
 
