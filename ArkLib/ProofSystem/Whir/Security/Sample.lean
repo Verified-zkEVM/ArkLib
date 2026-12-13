@@ -13,15 +13,15 @@ public import ArkLib.ProofSystem.Whir.Stage.Sample
 /-!
 # Round-by-round knowledge of the out-of-domain samples of WHIR
 
-An out-of-domain sample turns a list of candidates into at most one candidate. The verifier draws
+Outside a collision, at most one candidate survives an out-of-domain sample. The verifier draws
 a challenge `z`, the prover announces the answers at `z`, and the answers become pending claims.
 Two distinct candidates both satisfy the new claims only if they agree on all the weights at `z`
 (`AgreeOnWeights`), and a collision bound (`OutOfDomainSample.CollisionBound`) makes that rare.
 
 This module proves round-by-round knowledge soundness of the three sampling stages `oodStep`,
-`oodBlock` and `oodSeq` (`Stage/Sample.lean`), with one bad event at each challenge: two distinct
-candidates of the word of the input agree on all weights at `z`. The extractor is the identity,
-since the stages keep the prover's message.
+`oodBlock` and `oodSeq` (`Stage/Sample.lean`). The bad event is a collision at the challenge of
+a step or block. In a sequence, only the first step needs this event. The extractor is the
+identity, since the stages keep the prover's message.
 
 The word is read from the oracle data by an accessor `word : B.Data → ι → Fin (2 ^ k) → F`, not by
 a fixed slot, so the same lemma serves the old word of a level, and the new word that the commit
@@ -119,6 +119,14 @@ def oodCollision {Chal' Idx' : Type} (P : OutOfDomainSample F (k + c) Chal' Idx'
     (L : Finset (Fin (2 ^ (k + c)) → F)) (z : Chal') : Prop :=
   ∃ m ∈ L, ∃ m' ∈ L, m ≠ m' ∧ AgreeOnWeights (P.weights z) m m'
 
+omit [Fintype F] [DecidableEq F] in
+/-- The claims of an answer determine every entry of the honest answer. -/
+private theorem oodAnswer_eq_of_allHold (P : OutOfDomainSample F (k + c) Chal Idx)
+    (idx : List Idx) (z : Chal) (ans : Fin idx.length → F) {m : Fin (2 ^ (k + c)) → F}
+    (h : AllHold (oodClaims P idx z ans) m) : oodAnswer P idx z m = ans := by
+  funext i
+  exact h _ (List.mem_ofFn.mpr ⟨i, rfl⟩)
+
 /-- **Two candidates after a step give a collision.** Let `idx` cover all answer indices. If two
 distinct candidates for the word satisfy the claims `cls` and the claims of the answer `ans` at
 `z`, then both give the answers `ans` on every weight, so they agree on all weights at `z`
@@ -130,7 +138,10 @@ theorem oodCollision_of_multiCandidate (P : OutOfDomainSample F (k + c) Chal Idx
     (h : MultiCandidate C k A (fun y => word y.2) (fun y => y.1)
       (cls ++ oodClaims P idx z ans, o)) :
     oodCollision P (candidates C k A (word o)) z := by
-  sorry
+  obtain ⟨m, m', hne, ⟨hm, h⟩, ⟨hm', h'⟩⟩ := h
+  refine ⟨m, hm, m', hm', hne, (agreeOnWeights_iff_oodAnswer P idx hidx z m m').mpr ?_⟩
+  exact (oodAnswer_eq_of_allHold P idx z ans ((allHold_append _ _ _).mp h).2).trans
+    (oodAnswer_eq_of_allHold P idx z ans ((allHold_append _ _ _).mp h').2).symm
 
 /-- **Two candidates after a block give a collision.** The block analogue of
 `oodCollision_of_multiCandidate`: two distinct candidates that satisfy the claims of the block
@@ -142,7 +153,16 @@ theorem oodBlockCollision_of_multiCandidate (P : OutOfDomainSample F (k + c) Cha
     (h : MultiCandidate C k A (fun y => word y.2) (fun y => y.1)
       (cls ++ oodBlockClaims P s idx z ans, o)) :
     oodCollision (P.block s) (candidates C k A (word o)) z := by
-  sorry
+  obtain ⟨m, m', hne, ⟨hm, h⟩, ⟨hm', h'⟩⟩ := h
+  refine ⟨m, hm, m', hm', hne, ?_⟩
+  rintro ⟨i, a⟩
+  have hstep (v) (hv : AllHold (cls ++ oodBlockClaims P s idx z ans) v) :
+      oodAnswer P idx (z i) v = ans i := by
+    apply oodAnswer_eq_of_allHold
+    exact fun cl hc => hv cl (List.mem_append_right _
+      (List.mem_flatMap.mpr ⟨i, List.mem_finRange i, hc⟩))
+  exact (agreeOnWeights_iff_oodAnswer P idx hidx (z i) m m').mpr
+    ((hstep m h).trans (hstep m' h').symm) a
 
 /-! ## One out-of-domain step -/
 
@@ -170,7 +190,11 @@ theorem oodStep_knowledgeTerminal (hidx : CoversIdx idx)
       (((oodStep (B := B) P idx x.1).eval x.2 tr).2.1,
         ((oodStep (B := B) P idx x.1).eval x.2 tr).2.2) w) :
     oodInRel keep x w ∨ (oodStepBadEvents P idx C A word x).Occurs tr := by
-  sorry
+  obtain ⟨z, ans, ⟨⟩⟩ := tr
+  rw [eval_oodStep] at hout
+  rcases hout with ⟨⟨_, hc⟩, hk⟩ | hm
+  · exact Or.inl ⟨hk, ((allHold_append _ _ _).mp hc).1⟩
+  · exact Or.inr (Or.inl (oodCollision_of_multiCandidate P idx hidx C A word x.1 x.2 z ans hm))
 
 /-- **The state function of `oodStep`**, from `oodInRel` to `oodOutRel`: the bad-event state
 function of `oodStepBadEvents`, whose leaf is the identity. -/
@@ -188,7 +212,8 @@ theorem oodStepKnowledgeStateFunction_extractAlong (hidx : CoversIdx idx)
     (x : List (LinearClaim F (k + c)) × B.Data)
     (tr : OracleTranscript (oodStepSpec F Chal idx.length)) (w : Fin (2 ^ (k + c)) → F) :
     (oodStepKnowledgeStateFunction P idx C A word keep hidx).extractAlong x tr w = some w := by
-  sorry
+  unfold oodStepKnowledgeStateFunction
+  rw [badEventsKnowledgeStateFunction_extractAlong]
 
 variable [SampleableType Chal]
 
@@ -200,7 +225,19 @@ theorem prob_oodStepBad_le [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound) 
     (o : B.Data) (hL : (candidates C k A (word o)).card ≤ L) :
     Pr{let z ← $ᵗ Chal}[oodCollision P (candidates C k A (word o)) z] ≤
       ENNReal.ofReal (P.collisionProbBound L) := by
-  sorry
+  classical
+  unfold oodCollision
+  rw [SampleableType.prEvent_uniformSample]
+  have h := hP.collision_prob_le (candidates C k A (word o))
+  have hmono : P.collisionProbBound (candidates C k A (word o)).card ≤
+      P.collisionProbBound L :=
+    div_le_div_of_nonneg_right
+      (Nat.cast_le.mpr (Nat.mul_le_mul_right _ (Nat.choose_le_choose 2 hL))) (Nat.cast_nonneg _)
+  have hr := ENNReal.ofReal_le_ofReal (Rat.cast_le (K := ℝ) |>.mpr (h.trans hmono))
+  rw [Rat.cast_div, Rat.cast_natCast, Rat.cast_natCast,
+    ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_natCast,
+    ENNReal.ofReal_natCast] at hr
+  exact hr
 
 /-- **The state function of `oodStep` is locally bounded**, with the uniform sampler and the error
 `ENNReal.ofReal (P.collisionProbBound L)` at the challenge. -/
@@ -240,7 +277,16 @@ theorem oodStepOut_rbrKnowledgeSoundness :
     (oracleVerifier (oodStep (B := B) P idx)).rbrKnowledgeSoundnessOfNodes
       (oodOutRel C k A word keep) (fun _ _ => oodOutRel C k A word keep)
       ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩ (fun _ => 0) := by
-  sorry
+  refine oracleVerifier_rbrKnowledgeSoundness_of_badEvents (oodStep (B := B) P idx) _ _ _ _
+    (fun _ => .oracleChallenge (fun _ => False) fun _ => .message fun _ => .done)
+    (fun _ _ w => w) (fun _ => ⟨(prEvent_false _).le, fun _ _ _ => trivial⟩) ?_
+  rintro x ⟨z, ans, ⟨⟩⟩ w _ hout
+  rw [eval_oodStep] at hout
+  left
+  rcases hout with ⟨⟨hm, hc⟩, hk⟩ | hmulti
+  · exact Or.inl ⟨⟨hm, ((allHold_append _ _ _).mp hc).1⟩, hk⟩
+  · exact Or.inr (MultiCandidate.mono (claims' := fun y => y.1 ++ oodClaims P idx z ans)
+      (fun _ h => ((allHold_append _ _ _).mp h).1) hmulti)
 
 end Step
 
@@ -268,7 +314,12 @@ theorem oodBlock_knowledgeTerminal (hidx : CoversIdx idx)
       (((oodBlock (B := B) P s idx x.1).eval x.2 tr).2.1,
         ((oodBlock (B := B) P s idx x.1).eval x.2 tr).2.2) w) :
     oodInRel keep x w ∨ (oodBlockBadEvents P s idx C A word x).Occurs tr := by
-  sorry
+  obtain ⟨z, ans, ⟨⟩⟩ := tr
+  rw [eval_oodBlock] at hout
+  rcases hout with ⟨⟨_, hc⟩, hk⟩ | hm
+  · exact Or.inl ⟨hk, ((allHold_append _ _ _).mp hc).1⟩
+  · exact Or.inr (Or.inl
+      (oodBlockCollision_of_multiCandidate P s idx hidx C A word x.1 x.2 z ans hm))
 
 /-- **The state function of `oodBlock`**, from `oodInRel` to `oodOutRel`: the bad-event state
 function of `oodBlockBadEvents`, whose leaf is the identity. -/
@@ -287,7 +338,8 @@ theorem oodBlockKnowledgeStateFunction_extractAlong (hidx : CoversIdx idx)
     (tr : OracleTranscript (oodBlockSpec F Chal s idx.length)) (w : Fin (2 ^ (k + c)) → F) :
     (oodBlockKnowledgeStateFunction P s idx C A word keep hidx).extractAlong x tr w =
       some w := by
-  sorry
+  unfold oodBlockKnowledgeStateFunction
+  rw [badEventsKnowledgeStateFunction_extractAlong]
 
 variable [SampleableType Chal]
 
@@ -299,7 +351,8 @@ theorem prob_oodBlockBad_le [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound)
     (o : B.Data) (hL : (candidates C k A (word o)).card ≤ L) :
     Pr{let z ← $ᵗ (Fin s → Chal)}[oodCollision (P.block s) (candidates C k A (word o)) z] ≤
       ENNReal.ofReal ((P.block s).collisionProbBound L) := by
-  sorry
+  exact prob_oodStepBad_le (P.block s) C A word
+    (OutOfDomainSample.block_collisionBound hP s) L o hL
 
 /-- **The state function of `oodBlock` is locally bounded**, with the uniform sampler and the error
 `ENNReal.ofReal ((P.block s).collisionProbBound L)` at the challenge tuple. -/
@@ -365,7 +418,24 @@ theorem oodSeq_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.Collis
       (oodInRel keep) (fun _ _ => oodOutRel C k A word keep)
       ⟨uniformDraw (oodSeqSpec F Chal s idx.length)⟩
       (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) := by
-  sorry
+  let rel (i : ℕ) := if i = 0 then oodInRel keep else oodOutRel C k A word keep
+  unfold oodSeq oodSeqError
+  refine rbrKnowledgeSoundness_repeatUp_uniform (T := fun _ => List (LinearClaim F (k + c)))
+    (B := fun _ => B) (W := fun _ => Fin (2 ^ (k + c)) → F)
+    (Wit := fun _ => Fin (2 ^ (k + c)) → F) (p := fun _ => oodStepSpec F Chal idx.length)
+    (q := OracleProtocolSpec.done) (relOut := oodOutRel C k A word keep) s
+    (fun _ => oodStep P idx) _ rel
+    (fun i _ => if (i : ℕ) = 0 then ENNReal.ofReal (P.collisionProbBound L) else 0)
+    (εTail := fun _ => 0) ?_ ?_
+  · intro i
+    by_cases hi : (i : ℕ) = 0
+    · simp only [rel, hi, ite_true, Nat.succ_ne_zero, ite_false]
+      exact oodStep_rbrKnowledgeSoundness P idx C A word keep hP L hL hidx
+    · simp only [rel, hi, Nat.succ_ne_zero, ite_false]
+      exact oodStepOut_rbrKnowledgeSoundness P idx C A word keep
+  · simp only [rel, hs.ne', ite_false]
+    exact oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (fun _ => .done)
+      (fun _ _ w => w) (fun _ => trivial) (fun _ _ _ _ h => Or.inl h)
 
 end Seq
 

@@ -3,6 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
+import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
 import ArkLib.ProofSystem.Whir.Security
 import Mathlib.Algebra.Field.ZMod
 
@@ -21,9 +22,11 @@ Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17`.
 * **An out-of-domain sample that collides.** At the point where the lines meet, both give the same
   answer, so both lines satisfy the claims of the answer, `MultiCandidate` holds, and
   `oodCollision_of_multiCandidate` gives the collision.
+* **The row lift.** The scalar fold has `growth = 0`, so it satisfies `RowLiftCompat` at every
+  level (`RowLiftCompat.of_growth_zero`).
 * **The statements.** The lemma `oodCollision_of_multiCandidate` and the degree lemma
   `rowsSupportLT_two_pow` apply at these fixtures. `#print axioms` of every theorem of the module
-  is guarded. A theorem whose proof is open lists `sorryAx`.
+  is guarded.
 
 ## References
 
@@ -153,6 +156,14 @@ theorem not_multiCandidate_at_four {B : OracleBundle} (o : B.Data) :
 folding round is no restriction on the message. -/
 example (m : Fin (2 ^ (3 + 2)) → F17) : RowsSupportLT 3 (2 ^ 2) m := rowsSupportLT_two_pow 3 m
 
+/-- The scalar fold has no growth. -/
+example : (FoldingRound.scalar F17 (Fin 6) 1).growth = 0 := rfl
+
+/-- The scalar fold satisfies the row-lift compatibility of the fold round at every level, from
+its completeness and `growth = 0`. -/
+theorem scalar_rowLiftCompat (j d : ℕ) : (FoldingRound.scalar F17 (Fin 6) 1).RowLiftCompat E1 j d :=
+  FoldingRound.RowLiftCompat.of_growth_zero (FoldingRound.scalar_complete E1 j) rfl
+
 /-! ## Axioms -/
 
 /-- info: 'Whir.lowPart_append' depends on axioms: [propext, Quot.sound] -/
@@ -168,32 +179,29 @@ example (m : Fin (2 ^ (3 + 2)) → F17) : RowsSupportLT 3 (2 ^ 2) m := rowsSuppo
 #print axioms Whir.append_lowPart_highPart
 
 /-- info: 'Whir.commitKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.commitKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.commit_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.commit_rbrKnowledgeSoundness
 
-/-- info: 'Whir.commitOverflowKnowledgeStateFunction_extractAlong' depends on axioms: [propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+/-- info: 'Whir.commitOverflowKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.commitOverflowKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.commitOverflowKnowledgeStateFunction_extractAlong_honest' depends on axioms:
 [propext,
- sorryAx,
  Classical.choice,
  Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.commitOverflowKnowledgeStateFunction_extractAlong_honest
 
 /-- info: 'Whir.commitOverflow_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.commitOverflow_rbrKnowledgeSoundness
 
@@ -230,72 +238,72 @@ example (m : Fin (2 ^ (3 + 2)) → F17) : RowsSupportLT 3 (2 ^ 2) m := rowsSuppo
 #print axioms Whir.MultiCandidate.mono
 
 /-- info: 'Whir.oodCollision_of_multiCandidate' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodCollision_of_multiCandidate
 
 /-- info: 'Whir.oodBlockCollision_of_multiCandidate' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlockCollision_of_multiCandidate
 
 /-- info: 'Whir.oodStep_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodStep_knowledgeTerminal
 
 /-- info: 'Whir.oodStepKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodStepKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.prob_oodStepBad_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_oodStepBad_le
 
 /-- info: 'Whir.oodStepKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodStepKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.oodStep_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodStep_rbrKnowledgeSoundness
 
 /-- info: 'Whir.oodStepOut_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodStepOut_rbrKnowledgeSoundness
 
 /-- info: 'Whir.oodBlock_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlock_knowledgeTerminal
 
 /-- info: 'Whir.oodBlockKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlockKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.prob_oodBlockBad_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_oodBlockBad_le
 
 /-- info: 'Whir.oodBlockKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlockKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.oodBlock_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlock_rbrKnowledgeSoundness
 
 /-- info: 'Whir.oodSeq_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodSeq_rbrKnowledgeSoundness
 
@@ -309,39 +317,37 @@ example (m : Fin (2 ^ (3 + 2)) → F17) : RowsSupportLT 3 (2 ^ 2) m := rowsSuppo
 #print axioms Whir.FoldingRound.McaBoundAt.of_subsingleton
 
 /-- info: 'Whir.foldRound_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRound_knowledgeTerminal
 
 /-- info: 'Whir.foldRoundKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRoundKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.prob_foldRoundBad_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_foldRoundBad_le
 
-/-- info: 'Whir.foldRoundKnowledgeStateFunction_locallyBounded' depends on axioms: [propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+/-- info: 'Whir.foldRoundKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRoundKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.foldRound_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRound_rbrKnowledgeSoundness
 
 /-- info: 'Whir.foldLoop_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldLoop_rbrKnowledgeSoundness
 
 /-- info: 'Interactive.Choreo.badEventsKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Quot.sound] -/
+[propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Interactive.Choreo.badEventsKnowledgeStateFunction_extractAlong
 
@@ -383,5 +389,15 @@ example (m : Fin (2 ^ (3 + 2)) → F17) : RowsSupportLT 3 (2 ^ 2) m := rowsSuppo
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms WhirSecurityTest.not_multiCandidate_at_four
+
+/-- info: 'Whir.FoldingRound.RowLiftCompat.of_growth_zero' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.FoldingRound.RowLiftCompat.of_growth_zero
+
+/-- info: 'WhirSecurityTest.scalar_rowLiftCompat' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms WhirSecurityTest.scalar_rowLiftCompat
 
 end WhirSecurityTest

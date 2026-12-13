@@ -114,7 +114,8 @@ theorem commitKnowledgeStateFunction_extractAlong {X : Type} {B : OracleBundle}
     (x : X × B.Data) (tr : OracleTranscript (commitSpec F ι' k'))
     (w : Fin (2 ^ (k' + c')) → F) :
     (commitKnowledgeStateFunction C' k' rel).extractAlong x tr w = some w := by
-  sorry
+  unfold commitKnowledgeStateFunction
+  rw [badEventsKnowledgeStateFunction_extractAlong]
 
 /-- **Round-by-round knowledge soundness of `commit`**, from any relation `rel` to the relation
 `fun out w => rel (out.1, out.2.1) w`, with the uniform sampler and error `0`. The stage has no
@@ -124,7 +125,9 @@ theorem commit_rbrKnowledgeSoundness {X : Type} {B : OracleBundle} (C' : Evaluab
     (oracleVerifier (commit (B := B) C' k')).rbrKnowledgeSoundnessOfNodes rel
       (fun _ _ out w => rel (out.1, out.2.1) w) ⟨uniformDraw (commitSpec F ι' k')⟩
       (fun _ => 0) := by
-  sorry
+  exact oracleVerifier_rbrKnowledgeSoundness_of_badEvents (commit (B := B) C' k') _ _ _ _
+    (fun _ => .oracle fun _ => .done) (fun _ _ w => w)
+    (fun _ _ => trivial) (fun _ _ _ _ h => Or.inl h)
 
 /-! ## The commit stage with overflow -/
 
@@ -151,7 +154,8 @@ theorem commitOverflowKnowledgeStateFunction_extractAlong {X : Type} {B : Oracle
     (tr : OracleTranscript (commitOverflowSpec F ι' k' ℓ)) (w : Fin (2 ^ (k' + c')) → F) :
     (commitOverflowKnowledgeStateFunction C' k' ℓ rel).extractAlong x tr w =
       some (Fin.append w tr.2.1) := by
-  sorry
+  unfold commitOverflowKnowledgeStateFunction
+  rw [badEventsKnowledgeStateFunction_extractAlong]
 
 /-- **The extractor of `commitOverflow` returns the message of the honest prover.** On the honest
 transcript of a message `m`, with the output witness `lowPart m`, the extractor returns `m`. -/
@@ -173,6 +177,8 @@ theorem commitOverflow_rbrKnowledgeSoundness {X : Type} {B : OracleBundle}
     (oracleVerifier (commitOverflow (B := B) C' k' ℓ)).rbrKnowledgeSoundnessOfNodes rel
       (fun _ _ out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2))
       ⟨uniformDraw (commitOverflowSpec F ι' k' ℓ)⟩ (fun _ => 0) := by
-  sorry
+  exact oracleVerifier_rbrKnowledgeSoundness_of_badEvents (commitOverflow (B := B) C' k' ℓ)
+    _ _ _ _ (fun _ => .oracle fun _ => .message fun _ => .done)
+    (fun _ tr w => Fin.append w tr.2.1) (fun _ _ _ => trivial) (fun _ _ _ _ h => Or.inl h)
 
 end Whir
