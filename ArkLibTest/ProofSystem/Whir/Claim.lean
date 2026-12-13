@@ -72,9 +72,9 @@ private def domain : Domain.SmoothCosetFftDomain 3 F where
   subgroupDomain_inj := by decide
   cosetGenerator := 1
 
-/-- The `powLagrange` codeword of `msg` on the eight-point domain. -/
+/-- The `powMultilinear` codeword of `msg` on the eight-point domain. -/
 def word : Fin (2 ^ 3) → F :=
-  (ProductEncoding.powLagrange (domain : Fin (2 ^ 3) ↪ F) 2).toLaneCode.enc msg
+  (ProductEncoding.powMultilinear (domain : Fin (2 ^ 3) ↪ F) 2).toEvaluableCode.enc msg
 
 /-- The weight `powEq 1` reads the last entry of the message, which is `1`. -/
 theorem inner_powEq_one : (EvaluableWeight.powEq (1 : F)).inner msg = 1 := by decide
@@ -91,7 +91,7 @@ example : word ∉ ReedSolomon.constrainedCode domain 2
     (linearWeightPoly (EvaluableWeight.powEq (1 : F))) 2 := by
   rw [mem_constrainedCode_iff domain (by decide)]
   rintro ⟨m, hm, hσ⟩
-  have h := (ProductEncoding.powLagrange (domain : Fin (2 ^ 3) ↪ F) 2).enc_injective
+  have h := (ProductEncoding.powMultilinear (domain : Fin (2 ^ 3) ↪ F) 2).enc_injective
     (by simp) hm
   subst h
   rw [inner_powEq_one] at hσ
