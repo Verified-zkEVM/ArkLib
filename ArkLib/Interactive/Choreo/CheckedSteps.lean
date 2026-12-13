@@ -55,13 +55,13 @@ through unchanged.
 * `Choreo.sendDecoded M' enc dec msg k`: the prover sends its first message `m : M` encoded as
   `enc s m : M'`. The verifier decodes a wire message `m'` as `dec s m'` and continues with the
   script `k s (dec s m')`. `Choreo.sendFirst M msg k` is the same script without encoding.
-  `sendDecoded` samples the message and next state together, then sends the encoding and installs
+  `sendDecoded` draws the message and next state together, then sends the encoding and installs
   the new state.
 
   ```
   protocol
     input s, oracles o, witness p
-    prover samples (m, p') ← msg s p o
+    prover runs (m, p') ← msg s p o
     prover sends m' : M' := enc s m, witness p'
     run fun s => k s (dec s m')
   ```
@@ -572,7 +572,7 @@ The script reads
 ```
 protocol
   input s, oracles o, witness p
-  prover samples (m, p') ← msg s p o
+  prover runs (m, p') ← msg s p o
   prover sends m' : M' := enc s m, witness p'
   run fun s => k s (dec s m')
 ```
@@ -584,7 +584,7 @@ def sendDecoded (M' : Type) (enc : StmtIn → M → M') (dec : StmtIn → M' →
     OracleScript StmtIn In StmtOut Out (OracleProtocolSpec.message M' fun _ => rest) P Q :=
   protocol
     input s, oracles o, witness p
-    prover samples (m, p') ← msg s p o
+    prover runs (m, p') ← msg s p o
     prover sends m' : M' := enc s m, witness p'
     run fun s => k s (dec s m')
 
@@ -594,7 +594,7 @@ encoding and decoding. The script reads
 ```
 protocol
   input s, oracles o, witness p
-  prover samples (m, p') ← msg s p o
+  prover runs (m, p') ← msg s p o
   prover sends m : M := m, witness p'
   run fun s => k s m
 ```
@@ -604,7 +604,7 @@ abbrev sendFirst (M : Type) (msg : StmtIn → P → In.Data → ProbComp (M × P
     OracleScript StmtIn In StmtOut Out (OracleProtocolSpec.message M fun _ => rest) P Q :=
   protocol
     input s, oracles o, witness p
-    prover samples (m, p') ← msg s p o
+    prover runs (m, p') ← msg s p o
     prover sends m : M := m, witness p'
     run fun s => k s m
 
