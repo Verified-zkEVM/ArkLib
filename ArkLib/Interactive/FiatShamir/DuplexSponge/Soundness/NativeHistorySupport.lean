@@ -30,8 +30,8 @@ namespace Interactive.DuplexSponge.D2SQuery
 open OracleComp OracleSpec Interaction PFunctor FreeM
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
-  [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : Protocol}
-  (codec : Codec protocol U) [Codec.MessageParser codec]
+  [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : ProtocolSpec}
+  (codec : Codec protocol U)
 
 omit [SpongeUnit U] [∀ n, SampleableType (Vector U n)] in
 private theorem recordSample_collisionFree_before
@@ -212,7 +212,6 @@ section Uniform
 
 variable {ι σ α : Type} {ambient : OracleSpec ι}
   (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
   [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
 
 /-- Every successful collision-free outcome of the total native run arises by completing a

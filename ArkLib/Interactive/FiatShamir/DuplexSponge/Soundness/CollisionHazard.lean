@@ -25,6 +25,11 @@ at a time.
 * `prEvent_playWordGame_not_collisionFree_le`: a program with at most `q` sponge queries leaves a
   capacity collision in the table of the challenge-word game with probability at most
   `q² / |U|^C`.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Lemma 5.8 (adapted for `SpongeTable.CollisionFree` ≈ Definition 5.7).
 -/
 
 @[expose] public section
@@ -34,7 +39,7 @@ namespace Interactive.DuplexSponge
 open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens ENNReal
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] {δ : Nat}
-  {protocol : Protocol}
+  {protocol : ProtocolSpec}
 
 /-! ## Tables and states -/
 
@@ -73,17 +78,6 @@ private theorem rateSegment_joinSpongeState (rate : Vector U (SpongeSize.R U))
   ext k hk
   simp only [CanonicalSpongeState.takeExact, Vector.getElem_cast, Vector.getElem_take]
   exact Vector.getElem_append_left hk
-
-/-- Joining a rate block and a capacity is a bijection onto states. -/
-private theorem bijective_joinSpongeState :
-    Function.Bijective (Function.uncurry (joinSpongeState (U := U))) := by
-  refine ⟨fun x y h => ?_, fun v => ⟨(v.rateSegment, v.capacitySegment), ?_⟩⟩
-  · have hr := congrArg CanonicalSpongeState.rateSegment h
-    have hc := congrArg CanonicalSpongeState.capacitySegment h
-    simp only [Function.uncurry, rateSegment_joinSpongeState,
-      capacitySegment_joinSpongeState] at hr hc
-    exact Prod.ext hr hc
-  · exact CanonicalSpongeState.rate_capacity_recompose v
 
 /-- A source that forwards private coins runs a lifted coin computation unchanged, keeping its
 state. -/
@@ -182,7 +176,7 @@ theorem prEvent_uniform_capacitySegment_mem_le (L : List (Vector U (SpongeSize.C
       (L.length : ℝ≥0∞) / (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U := by
   rw [← SampleableType.prEvent_uniformSample_pair_of_bijective (α := Vector U (SpongeSize.R U))
     (β := Vector U (SpongeSize.C U)) (γ := Vector U (SpongeSize.N U))
-    bijective_joinSpongeState (fun v => CanonicalSpongeState.capacitySegment v ∈ L)]
+    joinSpongeState_bijective (fun v => CanonicalSpongeState.capacitySegment v ∈ L)]
   have h := prEvent_bind_le_of_forall_le ($ᵗ Vector U (SpongeSize.R U))
     (fun rate => do let capacity ← $ᵗ Vector U (SpongeSize.C U); return (rate, capacity))
     (fun z => CanonicalSpongeState.capacitySegment (joinSpongeState z.1 z.2) ∈ L)
@@ -229,7 +223,7 @@ theorem run_simulatorInverse [DecidableEq U] {τ : Type}
 variable [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
 
 /-- The simulator's forward step under a source that forwards private coins. -/
-theorem run_simulatorForward {τ : Type} (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem run_simulatorForward {τ : Type} (codec : Codec protocol U)
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
     (input : CanonicalSpongeState U) (sim : SimulatorState StmtIn U δ protocol) (t : τ) :
@@ -255,7 +249,6 @@ theorem run_simulatorForward {τ : Type} (codec : Codec protocol U) [Codec.Messa
 
 /-- A simulator step adds at most one table entry. -/
 private theorem length_table_simulatorImpl_le {τ : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
     (q : (duplexSpongeOracle StmtIn U).Domain) (sim : SimulatorState StmtIn U δ protocol) (t : τ) :
@@ -297,7 +290,7 @@ private theorem length_table_simulatorImpl_le {τ : Type} (codec : Codec protoco
       simp [hz]
 
 /-- `simulatorWith` runs the simulator step and the source on the paired state. -/
-theorem run_simulatorWith {τ : Type} (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem run_simulatorWith {τ : Type} (codec : Codec protocol U)
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (q : (duplexSpongeOracle StmtIn U).Domain) (s : SimulatorState StmtIn U δ protocol × τ) :
     ((simulatorWith codec source) q).run s =
@@ -307,7 +300,6 @@ theorem run_simulatorWith {τ : Type} (codec : Codec protocol U) [Codec.MessageP
 
 /-- A step of `simulatorWith` adds at most one table entry. -/
 private theorem length_table_simulatorWith_le {τ : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
     (q : (duplexSpongeOracle StmtIn U).Domain) (s : SimulatorState StmtIn U δ protocol × τ) :
@@ -323,7 +315,6 @@ variable [Fintype U]
 /-- A simulator step from a collision-free table of length `k` creates a capacity collision with
 probability at most `(2k + 1) / |U|^C`. -/
 private theorem prEvent_simulatorImpl_not_collisionFree_le {τ : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
     (q : (duplexSpongeOracle StmtIn U).Domain) (sim : SimulatorState StmtIn U δ protocol) (t : τ)
@@ -384,7 +375,6 @@ private theorem prEvent_simulatorImpl_not_collisionFree_le {τ : Type} (codec : 
 /-- A step of `simulatorWith` from a collision-free table of length `k` creates a capacity
 collision with probability at most `(2k + 1) / |U|^C`. -/
 private theorem prEvent_simulatorWith_not_collisionFree_le {τ : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
     (q : (duplexSpongeOracle StmtIn U).Domain) (s : SimulatorState StmtIn U δ protocol × τ)
@@ -415,7 +405,6 @@ queries leaves a capacity collision in the simulator's table with probability at
 -/
 theorem prEvent_playWordGame_not_collisionFree_le
     [DecidableEq (ChallengeNode plainRoles protocol)] (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp) {α : Type}
     (program : OracleComp (hybridSpec ambient StmtIn U δ codec) α) (q : ℕ)

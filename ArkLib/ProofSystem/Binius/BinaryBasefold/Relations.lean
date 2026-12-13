@@ -32,7 +32,7 @@ with our UDR predicate, and its theorem is not our round-by-round knowledge-soun
 noncomputable section
 namespace Binius.BinaryBasefold
 
-open OracleSpec OracleComp ProtocolSpec Finset AdditiveNTT Polynomial MvPolynomial
+open Finset AdditiveNTT Polynomial MvPolynomial
   Binius.BinaryBasefold
 open scoped NNReal
 open ReedSolomon Code BerlekampWelch

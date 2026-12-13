@@ -45,7 +45,7 @@ namespace Interactive.DuplexSponge
 
 open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
-variable {ι StmtIn StmtOut U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : Protocol}
+variable {ι StmtIn StmtOut U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
 
 /-! ## Decoders on salted Fiat–Shamir outcomes -/
 
@@ -53,23 +53,23 @@ section Decoders
 
 variable
   {DecodedWit : Type}
-  {ProverOut WitOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
 
 /-- A salted Fiat–Shamir outcome as a DSFS outcome: the same proof, output and verdict. -/
 def proofOutcome
-    (obs : Outcome plainRoles (Protocol.narg (Path (saltedProtocol U δ protocol)))
+    (obs : Outcome plainRoles (ProtocolSpec.narg (Path (saltedProtocol U δ protocol)))
       (saltedFamily ProverOut) StmtOut) :
-    Outcome plainRoles (Protocol.narg (Proof U δ protocol)) ProverOut StmtOut :=
+    Outcome plainRoles (ProtocolSpec.narg (Proof U δ protocol)) ProverOut StmtOut :=
   ⟨proofTranscript obs.1, obs.2.1, obs.2.2⟩
 
 /-- The salted Fiat–Shamir output decoder of a DSFS output decoder. It retains
 the proof, output and verdict. -/
 def saltedDecoder
     (D : Extractor.OutputDecoder (roles := plainRoles)
-      (protocol := Protocol.narg (Proof U δ protocol)) (ProverOut := ProverOut)
+      (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
       (WitOut := WitOut) StmtOut DecodedWit) :
     Extractor.OutputDecoder (roles := plainRoles)
-      (protocol := Protocol.narg (Path (saltedProtocol U δ protocol)))
+      (protocol := ProtocolSpec.narg (Path (saltedProtocol U δ protocol)))
       (ProverOut := saltedFamily ProverOut) (WitOut := saltedFamily WitOut)
       StmtOut DecodedWit where
   claim tr out := D.claim (proofTranscript tr) out
@@ -91,13 +91,12 @@ chooser runs the DSFS adversary against its own simulator, as `translatedProver`
 the proof and the output. Key recovery runs BackTrack and the supplied message parser;
 classical key equality and finite decoder-fiber enumeration remain noncomputable. -/
 noncomputable def translatedProverWithOutput
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     AdaptiveProver (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)) StmtIn
-      (Protocol.narg (Path (saltedProtocol U δ protocol))) (saltedFamily ProverOut) where
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) (saltedFamily ProverOut) where
   State := (proof : Proof U δ protocol) × ProverOut ⟨proof, ()⟩
   choose := do
     let (z, _) ← (simulateQ (translatedImpl codec) adv.nargProgram).run ({}, ∅)
@@ -107,11 +106,10 @@ noncomputable def translatedProverWithOutput
 /-- The translated prover with output makes at most as many keyed queries as the DSFS adversary
 makes sponge queries. -/
 theorem translatedProverWithOutput_isQueryBound
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) {Q : ℕ}
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) {Q : ℕ}
     (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
       (U := U)) Q) :
     (translatedProverWithOutput codec adv).nargProgram.IsQueryBoundP fsKeyedCounts Q := by
@@ -367,7 +365,6 @@ private theorem run_translatedSource_simulatorInverse (codec : Codec protocol U)
 
 /-- The translated run of a simulator forward query. -/
 private theorem run_translatedSource_simulatorForward (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (input : CanonicalSpongeState U) (sim : SimulatorState StmtIn U δ protocol)
     (cache : (challengeWordSpec StmtIn U δ codec).QueryCache) :
     (simulateQ (translatedSource (ambient := ambient) codec)
@@ -422,7 +419,7 @@ private def WordKeysProgrammed {codec : Codec protocol U} (w : WordState StmtIn 
 /-- A translated hash step replays its answer, keeps the word cache, and logs no
 public query. -/
 private theorem translatedSimulator_hash_support (codec : Codec protocol U)
-    [Codec.MessageParser codec] (stmt : StmtIn)
+    (stmt : StmtIn)
     (sim : SimulatorState StmtIn U δ protocol)
     (c : (challengeWordSpec StmtIn U δ codec).QueryCache)
     (hw : WordKeysProgrammed (codec := codec) (sim, c)) :
@@ -491,7 +488,6 @@ private theorem translatedWord_withCaching_support_none (codec : Codec protocol 
 /-- A translated forward step replays its answer, keeps the word keys programmed, grows
 the word cache, and logs the keyed entry of its first programmed word key. -/
 private theorem translatedSimulator_forward_support (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (input : CanonicalSpongeState U)
     (sim : SimulatorState StmtIn U δ protocol)
     (c : (challengeWordSpec StmtIn U δ codec).QueryCache)
@@ -567,7 +563,6 @@ private theorem translatedSimulator_forward_support (codec : Codec protocol U)
 /-- A translated inverse step replays its answer, keeps the word cache, and logs no
 public query. -/
 private theorem translatedSimulator_inverse_support (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (output : CanonicalSpongeState U)
     (sim : SimulatorState StmtIn U δ protocol)
     (c : (challengeWordSpec StmtIn U δ codec).QueryCache)
@@ -595,7 +590,6 @@ private theorem translatedSimulator_inverse_support (codec : Codec protocol U)
 the word cache, and logs the keyed entry of its first programmed word key, read in every
 larger keyed cache. -/
 private theorem translatedSimulator_support (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (q : (duplexSpongeOracle StmtIn U).Domain)
     (sim : SimulatorState StmtIn U δ protocol)
     (c : (challengeWordSpec StmtIn U δ codec).QueryCache)
@@ -615,7 +609,6 @@ omit [Fintype U] [∀ n, SampleableType (Vector U n)] in
 /-- The Fiat–Shamir log of a sponge entry is its keyed entry followed by the log of the
 replayed rest. -/
 private theorem fiatShamirProverLog_cons_sponge (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (keyed : (keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)).QueryCache)
     (sim : SimulatorState StmtIn U δ protocol) (q : (duplexSpongeOracle StmtIn U).Domain)
     (u : (duplexSpongeOracle StmtIn U).Range q)
@@ -629,7 +622,6 @@ private theorem fiatShamirProverLog_cons_sponge (codec : Codec protocol U)
 /-- One step of the translated prover's handler: its public Fiat–Shamir log is the entry
 that `fiatShamirProverLog` reads off the step's query and answer. -/
 private theorem translatedImpl_step_support (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (t : (unifSpec + (ambient + duplexSpongeOracle StmtIn U)).Domain)
     (w : WordState StmtIn U δ codec) (hw : WordKeysProgrammed w) :
     ∀ y ∈ support (((translatedImpl codec) t).run w).withQueryLog,
@@ -677,7 +669,7 @@ private theorem translatedImpl_step_support (codec : Codec protocol U)
 /-- The public Fiat–Shamir log of the translated prover is `fiatShamirProverLog` of its
 sponge log, read in every keyed cache above the final one. -/
 private theorem translatedImpl_support (codec : Codec protocol U)
-    [Codec.MessageParser codec] {α : Type}
+ {α : Type}
     (oa : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) :
     ∀ (w : WordState StmtIn U δ codec), WordKeysProgrammed w →
     ∀ y ∈ support ((simulateQ (translatedImpl codec) oa.withQueryLog).run w).withQueryLog,
@@ -733,7 +725,7 @@ variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
 of the translated prover's word cache. -/
 private theorem fsGame_translated_lockstep (world : StatefulOracle unifSpec ambient)
     (codec : Codec protocol U)
-    [Codec.MessageParser codec] {α : Type}
+ {α : Type}
     (oa : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) (a : world.State)
     (w : WordState StmtIn U δ codec) :
     ∀ z ∈ support ((simulateQ (fsGameImpl world) ((simulateQ (translatedImpl codec) oa).run w)).run
@@ -753,7 +745,7 @@ Fiat–Shamir log is rebuilt from the keyed cache at the end of the continuation
 private theorem wordGame_withQueryLog_bind_evalDistEq_translated
     (world : StatefulOracle unifSpec ambient)
     (codec : Codec protocol U)
-    [Codec.MessageParser codec] {α β : Type}
+ {α β : Type}
     (oa : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) (a : world.State)
     (contL : α → world.State × WordState StmtIn U δ codec →
       ProbComp (β × (world.State × WordState StmtIn U δ codec)))
@@ -841,13 +833,13 @@ variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
   [Fintype U] [∀ n, SampleableType (Vector U n)]
   [∀ node : ChallengeNode plainRoles protocol,
     SampleableType (Move plainRoles (node.val.position protocol))]
-  {ProverOut WitOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
   {WitIn DecodedWit : Type}
   (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
-      (protocol := Protocol.narg (Proof U δ protocol)) (ProverOut := ProverOut)
+      (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
       (WitOut := WitOut) StmtOut DecodedWit)
   (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (Protocol.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
 
 omit [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
@@ -856,9 +848,8 @@ omit [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
 /-- The program of the translated prover with outputs is the translated run of the
 adversary, with the salted path of its proof. -/
 private theorem translatedProverWithOutput_nargProgram (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     (translatedProverWithOutput codec adv).nargProgram =
       (fun z => (z.1.1, ⟨saltedPath z.1.2.1, z.1.2.2⟩)) <$>
         (simulateQ (translatedImpl codec) adv.nargProgram).run ({}, ∅) := by
@@ -876,7 +867,7 @@ noncomputable def keyedExtractionTail (world : StatefulOracle unifSpec ambient)
     (state : world.State × (keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)).QueryCache) :
     ProbComp (StmtIn ×
         DuplexSpongeOutcome (δ := δ) StmtOut ProverOut × Option WitIn) := do
-  let tr : Transcript (Protocol.narg (Proof U δ protocol)) := ⟨x.2.1, ()⟩
+  let tr : Transcript (ProtocolSpec.narg (Proof U δ protocol)) := ⟨x.2.1, ()⟩
   let obs : DuplexSpongeOutcome (δ := δ) StmtOut ProverOut := ⟨tr, x.2.2, d.1⟩
   let wit ← match h : obs.2.2 with
     | none => pure none
@@ -894,7 +885,6 @@ omit [Fintype U] [∀ n, SampleableType (Vector U n)] [∀ node : ChallengeNode 
 tail on its keyed cache, with the Fiat–Shamir log of the prover's sponge log. -/
 private theorem run'_dsfsExtractionTail_evalDistEq (world : StatefulOracle unifSpec ambient)
     (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (x : StmtIn × (proof : Proof U δ protocol) × ProverOut ⟨proof, ()⟩)
     (log : QueryLog (unifSpec + (ambient + duplexSpongeOracle StmtIn U)))
     (d : Option StmtOut × QueryLog ambient)
@@ -970,7 +960,7 @@ logged salted Fiat–Shamir completion and decision in the Fiat–Shamir game. -
 private theorem directDecision_evalDistEq (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (codec : Codec protocol U)
-    [Codec.MessageParser codec] (stmt : StmtIn) (proof : Proof U δ protocol)
+    (stmt : StmtIn) (proof : Proof U δ protocol)
     (s : world.State × WordState StmtIn U δ codec) :
     Prod.map id (fun s => (s.1, keyedCacheOf s.2.2)) <$>
         (simulateQ (wordGameImpl codec world.impl (challengeSampler codec)) (do
@@ -995,10 +985,9 @@ extraction program of the translated prover with outputs, in the Fiat–Shamir w
 private theorem wordGameThen_challenge_eq_fiatShamirExtraction_of_codec
     (world : StatefulOracle unifSpec ambient)
     (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     Prod.fst <$> wordGameThen codec world (challengeSampler codec)
         (directLoggedPrefix V codec adv) (dsfsExtractionTail codec D E) =ᵈ
       (fun z => (⟨z.1, proofOutcome z.2.1, z.2.2⟩ :
@@ -1074,7 +1063,7 @@ local notation "KeyedCache" =>
 
 private theorem nativeDirectDecision_evalDistEq (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
-    (codec : Codec protocol U) [Codec.MessageParser codec] (stmt : StmtIn)
+    (codec : Codec protocol U) (stmt : StmtIn)
     (proof : Proof U δ protocol) (s : world.State × WordCache codec) :
     (fun z => ((z.1.1, z.1.2.publicQueries.fst), (z.2.1, keyedCacheOf z.2.2))) <$>
       (simulateQ (cachedWordSourceImpl codec world (challengeSampler codec))
@@ -1108,9 +1097,8 @@ omit [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
   [∀ node : ChallengeNode plainRoles protocol,
     SampleableType (Move plainRoles (node.val.position protocol))] in
 private theorem d2sProver_nargProgram_map (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     (d2sProver codec adv).nargProgram =
       (fun z => (z.1, ⟨saltedPath z.2.1, z.2.2⟩)) <$> d2sProgram codec adv.nargProgram := by
   simp only [AdaptiveProver.nargProgram, d2sProver, map_eq_bind_pure_comp, Function.comp_def]
@@ -1136,11 +1124,11 @@ omit [Fintype U] [∀ node : ChallengeNode plainRoles protocol,
 and logged ambient decision. The extraction tail receives the final keyed cache. -/
 theorem nativeWordGameThen_nativeDirectExtractionPost_evalDistEq
     (world : StatefulOracle unifSpec ambient)
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     nativeWordGameThen codec world sampler (nativeDirectLoggedPrefix V codec adv)
       (nativeDirectExtractionPost D E world codec) =ᵈ (do
         let a ← world.init
@@ -1167,10 +1155,10 @@ theorem nativeWordGameThen_nativeDirectExtractionPost_evalDistEq
 hybrid has the law of adaptive extraction for the canonical Fiat–Shamir argument. -/
 theorem nativeWordGameThen_challenge_eq_fiatShamirExtraction
     (world : StatefulOracle unifSpec ambient)
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     nativeWordGameThen codec world (challengeSampler codec) (nativeDirectLoggedPrefix V codec adv)
       (nativeDirectExtractionPost D E world codec) =ᵈ
       (fun z => (⟨z.1, proofOutcome z.2.1, z.2.2⟩ : Extracted)) <$>
@@ -1236,10 +1224,10 @@ end Extraction
 section Static
 
 variable {schedule : StaticProtocol}
-  {ProverOut WitOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
   {WitIn DecodedWit : Type}
   (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
-      (protocol := Protocol.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
+      (protocol := ProtocolSpec.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
       (WitOut := WitOut) StmtOut DecodedWit)
 
 variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] [Fintype U]
@@ -1251,17 +1239,16 @@ variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] [Fin
     SampleableType (Move plainRoles (node.val.position schedule.toProtocol))]
   (E : Extractor.StraightLine
       (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
-      (Protocol.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
+      (ProtocolSpec.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
         (saltedFamily WitOut))
 
 /-- The last hybrid with the extraction tail is the salted Fiat–Shamir extraction program of
 the translated prover with outputs, in the Fiat–Shamir world. -/
 theorem wordGameThen_challenge_eq_fiatShamirExtraction (world : StatefulOracle unifSpec ambient)
     (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) :
     Prod.fst <$> wordGameThen (StaticCodec.toCodec schedule sc) world
         (challengeSampler (StaticCodec.toCodec schedule sc))
         (directLoggedPrefix V (StaticCodec.toCodec schedule sc) adv)

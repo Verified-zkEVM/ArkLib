@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Data.CodingTheory.InterleavedCode
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Code
+public import ArkLib.Data.Probability.Instances
 
 /-!
 # Binary Basefold: the tensor-combine word stack and its lift
@@ -49,7 +50,7 @@ fiber of `y` exactly
 
 namespace Binius.BinaryBasefold
 
-open OracleSpec OracleComp ProtocolSpec Finset AdditiveNTT Polynomial MvPolynomial
+open Finset AdditiveNTT Polynomial MvPolynomial
   Binius.BinaryBasefold
 open scoped NNReal
 open ReedSolomon Code BerlekampWelch Function

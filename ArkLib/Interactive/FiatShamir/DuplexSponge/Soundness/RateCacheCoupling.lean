@@ -40,11 +40,11 @@ namespace Interactive.DuplexSponge.D2SQuery
 open OracleComp OracleSpec Interaction PFunctor FreeM
 open DuplexSpongeFS ProverTransform DSTraceStorage
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
-  {δ : Nat} {protocol : Protocol}
+  {δ : Nat} {protocol : ProtocolSpec}
 
 /-- Proof history of one source word: the first input, the outputs already returned and the
 number of rate blocks still hidden. It records no unsampled permutation capacities. -/
-structure SqueezeHistory (StmtIn U : Type) [SpongeSize U] (δ : Nat) (protocol : Protocol) where
+structure SqueezeHistory (StmtIn U : Type) [SpongeSize U] (δ : Nat) (protocol : ProtocolSpec) where
   key : StmtIn × Vector U δ × ChallengeNode plainRoles protocol
   start : CanonicalSpongeState U
   outputs : List (CanonicalSpongeState U)
@@ -670,7 +670,7 @@ theorem fillHistories_pop_some (pre post : List (SqueezeHistory StmtIn U δ prot
 
 /-- The native forward handler advances a pending word with a fresh rate and capacity,
 retaining its completed source word and all other cached words. -/
-theorem forward_uniform_history [Codec.MessageParser codec]
+theorem forward_uniform_history
     (source : QueryImpl (challengeWordSpec StmtIn U δ codec + unifSpec)
       (StateT (challengeWordSpec StmtIn U δ codec).QueryCache ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
@@ -879,7 +879,7 @@ section
 
 /-- Each first-block source query recovered from the occurrence log has a word history.
 Repeated occurrences reuse the same key; they need no additional history. -/
-def HistoryKeysCover (codec : Codec protocol U) [Codec.MessageParser codec]
+def HistoryKeysCover (codec : Codec protocol U)
     (histories : List (SqueezeHistory StmtIn U δ protocol))
     (occurrences : SpongeTable StmtIn U) : Prop :=
   ∀ input output, SpongeTableEntry.forward input output ∈ occurrences →
@@ -889,7 +889,6 @@ def HistoryKeysCover (codec : Codec protocol U) [Codec.MessageParser codec]
 /-- A cached first-block query already has a history. Inverse-first edges do not manufacture
 an unrecorded source word outside the existing capacity-collision event. -/
 theorem HistoryKeysCover.cached (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     (haligned : sc.ChallengesAligned)
     {histories : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
     {occurrences table : SpongeTable StmtIn U}
@@ -906,7 +905,7 @@ theorem HistoryKeysCover.cached (schedule : StaticProtocol) (sc : StaticCodec U 
   exact hcover input output (hrecord.sampled_sublist.subset hedge) key hkey hblock
 
 /-- No source queries need covering before the first occurrence. -/
-theorem HistoryKeysCover.nil (codec : Codec protocol U) [Codec.MessageParser codec] :
+theorem HistoryKeysCover.nil (codec : Codec protocol U) :
     HistoryKeysCover (StmtIn := StmtIn) (δ := δ) codec [] [] := by
   intro input output hmem
   simp at hmem
@@ -915,7 +914,6 @@ theorem HistoryKeysCover.nil (codec : Codec protocol U) [Codec.MessageParser cod
 Older forward queries retain their classification outside a capacity collision. -/
 theorem HistoryKeysCover.recorded_step
     (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     (haligned : sc.ChallengesAligned)
     {histories nextHistories : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
     {occurrences table next : SpongeTable StmtIn U} {entry : SpongeTableEntry StmtIn U}

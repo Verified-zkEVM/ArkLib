@@ -218,7 +218,7 @@ private theorem nested_project_evalDistEq
   simpa only [LawfulFunctor.id_map] using h
 
 
-variable {StmtIn U : Type} {δ : Nat} {protocol : Protocol}
+variable {StmtIn U : Type} {δ : Nat} {protocol : ProtocolSpec}
   [DecidableEq StmtIn] [DecidableEq U] [DecidableEq (ChallengeNode plainRoles protocol)]
   (codec : Codec protocol U)
 
@@ -497,7 +497,7 @@ end NativeBridge
 
 section SaltedNativeBridge
 
-variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : Protocol}
+variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
   [DecidableEq StmtIn] [DecidableEq U] [DecidableEq (ChallengeNode plainRoles protocol)]
   [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
   [Fintype U]
@@ -848,7 +848,7 @@ variable [SpongeSize U] [SpongeUnit U] [∀ n, SampleableType (Vector U n)]
 /-- The actual native prover program, including after-abort behavior, has the cached challenge
 sampler law. This retains the ambient and canonical FS states for verifier or extractor use. -/
 theorem d2sProgram_saltedSource_evalDistEq (codec : Codec protocol U)
-    [Codec.MessageParser codec] (world : StatefulOracle unifSpec ambient) {α : Type}
+    (world : StatefulOracle unifSpec ambient) {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     (a : world.State) :
     (simulateQ (fsGameImpl world) (d2sProgram (δ := δ) codec program)).run (a, ∅) =ᵈ
@@ -859,7 +859,7 @@ theorem d2sProgram_saltedSource_evalDistEq (codec : Codec protocol U)
 
 /-- The same source comparison for `d2sAlgo` retains its explicit abort result. -/
 theorem d2sAlgo_saltedSource_evalDistEq (codec : Codec protocol U)
-    [Codec.MessageParser codec] (world : StatefulOracle unifSpec ambient) {α : Type}
+    (world : StatefulOracle unifSpec ambient) {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     (a : world.State) :
     (simulateQ (fsGameImpl world) (simulateQ (saltedSource (δ := δ)) (by
@@ -1089,7 +1089,7 @@ omit [Fintype U] [SampleableType U] [∀ node : ChallengeNode plainRoles schedul
   [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)] in
 /-- One simulator step queries the block oracle at most once. -/
 private theorem isChargeBound_simulatorImpl_run (codec : Codec schedule.toProtocol U)
-    [Codec.MessageParser codec] (m : ℝ≥0)
+    (m : ℝ≥0)
     (q : (duplexSpongeOracle StmtIn U).Domain)
     (state : SimulatorState StmtIn U δ schedule.toProtocol) :
     IsChargeBound ((simulatorImpl codec q).run state) (blockCharge (StmtIn := StmtIn) (δ := δ) m)
@@ -1129,7 +1129,6 @@ private theorem isChargeBound_simulatorImpl_run (codec : Codec schedule.toProtoc
 
 /-- One step of the two word hybrids differs by at most the charge of the query. -/
 theorem discreteTVDist_wordGameImpl_le {α : Type} {codec : Codec schedule.toProtocol U}
-    [Codec.MessageParser codec]
     (bias : Codec.PositionBias schedule codec) (ambientImpl : QueryImpl ambient (StateT α ProbComp))
     (t : (hybridSpec ambient StmtIn U δ codec).Domain) (s : α × WordState StmtIn U δ codec) :
     discreteTVDist ((wordGameImpl codec ambientImpl (wordSampler codec) t).run s)
@@ -1151,13 +1150,13 @@ theorem discreteTVDist_wordGameImpl_le {α : Type} {codec : Codec schedule.toPro
 /-- **Decoder-bias hop.** Replacing the word sampler by the challenge sampler in the
 direct-verifier word hybrid costs at most `Q * bias.max + bias.total`. -/
 theorem prEvent_wordDirect_word_le_challenge {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
     {codec : Codec schedule.toProtocol U}
-    [Codec.MessageParser codec] (bias : Codec.PositionBias schedule codec)
+    (bias : Codec.PositionBias schedule codec)
     (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
     (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q)
     (event : Option (StmtIn × StmtOut) → Prop) :
     Pr{let z ← playWordGame codec world (wordSampler codec) (wordDirectProgram V codec adv)}[

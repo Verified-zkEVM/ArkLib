@@ -39,7 +39,7 @@ variable {ι StmtIn StmtOut U : Type} {ambient : OracleSpec ι} [SpongeUnit U] [
 
 section ReadWords
 
-variable {protocol : Protocol} [DecidableEq StmtIn] [DecidableEq U]
+variable {protocol : ProtocolSpec} [DecidableEq StmtIn] [DecidableEq U]
   [DecidableEq (ChallengeNode plainRoles protocol)]
 
 omit [SpongeUnit U] [SpongeSize U] in
@@ -159,7 +159,7 @@ end CachedRuns
 
 section CacheMatches
 
-variable {protocol : Protocol} [DecidableEq StmtIn] [DecidableEq U]
+variable {protocol : ProtocolSpec} [DecidableEq StmtIn] [DecidableEq U]
   [DecidableEq (ChallengeNode plainRoles protocol)]
 
 /-- The keys of the word cache are the word keys of the programmed entries. -/
@@ -176,7 +176,6 @@ variable [∀ n, SampleableType (Vector U n)]
 /-- A simulator step programmed from the cached word oracle keeps the cache keys the programmed
 keys. -/
 private theorem cacheMatches_simulatorStep (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (q : (duplexSpongeOracle StmtIn U).Domain) (w : WordState StmtIn U δ codec)
     (hw : CacheMatches codec w) :
@@ -221,7 +220,7 @@ section WordViewReplay
 omit [SpongeUnit U] [SpongeSize U] in
 /-- A word view replayed from a cache completes the path with the cached challenges of the
 proof's salt. -/
-private theorem simulateQ_toPartialImpl_wordViewProgram {protocol : Protocol}
+private theorem simulateQ_toPartialImpl_wordViewProgram {protocol : ProtocolSpec}
     (codec : Codec protocol U)
     (stmt : StmtIn) (proof : Proof U δ protocol)
     (cache : (challengeWordSpec StmtIn U δ codec).QueryCache) :
@@ -314,7 +313,7 @@ private theorem wordViewRun_cache_keys (sc : StaticCodec U schedule)
 /-- Outside a collision, the DSFS verifier's sponge run leaves the word cache keyed by the keys
 programmed before it and the path keys, for an aligned static codec with nonempty challenges. -/
 private theorem spongeRun_cache_keys (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)] (haligned : sc.ChallengesAligned)
+    (haligned : sc.ChallengesAligned)
     (hpos : ∀ node, 0 < (StaticCodec.toCodec schedule sc).challengeSize node)
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc))
       ProbComp)
@@ -398,7 +397,6 @@ private theorem spongeRun_cache_keys (sc : StaticCodec U schedule)
 DSFS verifier's sponge run on its view and final word cache has, on a collision-free table, at
 most the event probability of the continuation of the direct verifier's word view. -/
 private theorem prEvent_spongeRun_le_wordViewRun (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     (haligned : sc.ChallengesAligned)
     (hpos : ∀ node, 0 < (StaticCodec.toCodec schedule sc).challengeSize node)
     (world : StatefulOracle.{0, 0, 0, 0} unifSpec ambient) (a : world.State)
@@ -550,18 +548,18 @@ of the DSFS verifier on a collision-free final table is bounded by the event of 
 theorem prEvent_wordGameThen_le_direct {StmtOut : Type}
     [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
     [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
-    {ProverOut WitOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) →
+    {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) →
       Type}
     {WitIn DecodedWit : Type}
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
-      (protocol := Protocol.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
+      (protocol := ProtocolSpec.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
       (WitOut := WitOut) StmtOut DecodedWit)
     (E : Extractor.StraightLine
       (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
-      (Protocol.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
+      (ProtocolSpec.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
         (saltedFamily WitOut))
     (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)] (haligned : sc.ChallengesAligned)
+    (haligned : sc.ChallengesAligned)
     (hpos : ∀ node, 0 < (StaticCodec.toCodec schedule sc).challengeSize node)
     (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc))
@@ -570,7 +568,7 @@ theorem prEvent_wordGameThen_le_direct {StmtOut : Type}
       (StaticCodec.toCodec schedule sc).decode key.2.2 v.2 = v.1)
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut)
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut)
     (event : (StmtIn ×
         DuplexSpongeOutcome (δ := δ) StmtOut ProverOut × Option WitIn) →
       Prop) :
@@ -622,7 +620,7 @@ end Main
 
 section WordViewAndCache
 
-variable {protocol : Protocol}
+variable {protocol : ProtocolSpec}
   [DecidableEq StmtIn] [DecidableEq U] [DecidableEq (ChallengeNode plainRoles protocol)]
 
 local notation "Words" c => challengeWordSpec StmtIn U δ c

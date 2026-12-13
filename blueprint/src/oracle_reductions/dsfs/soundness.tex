@@ -150,10 +150,12 @@ with the round-trip law that parsing an encoded message returns that message.
   \label{thm:dsfs_interaction_soundness}
   If the salted verifier of \Cref{def:dsfs_interaction_salted_verifier} has state-restoration
   soundness error \(\IPSRSoundnessError\) against provers making at most
-  \(\PublicOracleQueryBound\) keyed verifier-message queries, and the codec is a rate-aligned static
-  codec with positional decoder bias \(\DSFSCodecBias{i}\), then the DSFS verifier is sound in the
-  ideal duplex-sponge world against adversaries making at most \(\PublicOracleQueryBound\)
-  counted queries, with error
+  \(\PublicOracleQueryBound\) queries counted by \(\mathrm{fsKeyedCountsWith}(\mathrm{ambientCounts})\)
+  (keyed verifier-message queries together with selected ambient queries), and the codec is a
+  rate-aligned static codec with positional decoder bias \(\DSFSCodecBias{i}\), then the DSFS
+  verifier is sound in the ideal duplex-sponge world against adversaries making at most
+  \(\PublicOracleQueryBound\) queries counted by \(\mathrm{publicQueryCountsWith}(\mathrm{ambientCounts})\),
+  with error
   \[
     \NARGSoundnessError\le\IPSRSoundnessError
       +\frac{(\PublicOracleQueryBound+L)^2}{|\Alphabet|^{\SpongeCapacity}}
@@ -182,9 +184,8 @@ with the round-trip law that parsing an encoded message returns that message.
       a set of output statements. The input statement type is finite and inhabited because the
       ideal world samples the entire hash function.
     \item Rate alignment replaces the codec nondegeneracy of the source. On schedules with
-      inhabited message types it follows from alternation and positive message lengths, which
-      are among the round conditions of the source. Soundness does not need the further condition
-      that every verifier message has positive length.
+      inhabited message types it follows from alternation and positive prover-message lengths,
+      matching the round conditions of \cite[Section~5]{CO25}.
     \item The state-restoration games of the source are already salted, with a salt string at
       every round, and \cite[Theorem~6.1]{CO25} evaluates the state-restoration error at salt
       size \(\SaltLength\log|\Alphabet|\). Here the premise is state-restoration soundness of the
@@ -195,7 +196,10 @@ with the round-trip law that parsing an encoded message returns that message.
       while a prover that tries \(\PublicOracleQueryBound\) salts succeeds with probability
       about \(1-2^{-\PublicOracleQueryBound}\).
     \item As in the source, one budget counts hash, forward and inverse queries together, and the
-      decoder-bias term is the source's.
+      optional \texttt{ambientCounts} parameter lets the caller include selected ambient oracle
+      queries in both the DSFS adversary budget and the salted Fiat--Shamir / state-restoration
+      premise; private coins and uncounted ambient queries remain unbudgeted. The decoder-bias
+      term is the source's.
     \item The soundness proof compares failure-event probabilities directly. The logged
       statistical-distance comparison appears in \Cref{lem:dsfs_interaction_logged_hybrids}.
       The soundness bound has collision term
@@ -206,14 +210,17 @@ with the round-trip law that parsing an encoded message returns that message.
       Theorem~6.1 states \(25t^2/|\Alphabet|^{\SpongeCapacity}\), where
       \(t=\PublicOracleQueryBound\) is the budget. Without salt blocks and with \(t\ge1\), the
       term here is at most the main-lemma term, and
-      whenever \(L\le4\PublicOracleQueryBound\) it is at most
+      whenever \(L\le4\PublicOracleQueryBound\) (for instance at \(t=L=2\), where
+      \((2+2)^2=16\le25\cdot2^2=100\)) it is at most
+      \(25\PublicOracleQueryBound^2/|\Alphabet|^{\SpongeCapacity}\), whereas for
+      \(L>4\PublicOracleQueryBound\) it exceeds
       \(25\PublicOracleQueryBound^2/|\Alphabet|^{\SpongeCapacity}\). The count \(L\) includes the
       verifier's \(\lceil\SaltLength/\SpongeRate\rceil\) salt-absorption calls, which the
-      source's count of verifier queries does not list. This comparison uses the authors'
-      current manuscript source of \cite{CO25}.
+      source's count of verifier queries does not list. This comparison uses the March 27, 2026
+      revision of \cite{CO25} (IACR ePrint~2025/536).
     \item No running time is claimed. The translated prover recovers prover messages by a finite
-      BackTrack scan, cursor replay and the supplied message parser. Classical key equality and
-      finite decoder-fiber enumeration remain noncomputable in Lean.
+      BackTrack scan, cursor replay and the parser \texttt{Codec.parse}. Classical key equality
+      and finite decoder-fiber enumeration remain noncomputable in Lean.
   \end{itemize}
 \end{remark}
 
@@ -270,10 +277,13 @@ with the round-trip law that parsing an encoded message returns that message.
   If the Fiat--Shamir verifier of the salted verifier of
   \Cref{def:dsfs_interaction_salted_verifier} is knowledge sound with extractor \(E\), the salted
   output decoders and error \(\kappa_{\mathrm{FS}}\) against provers making at most
-  \(\PublicOracleQueryBound\) keyed verifier-message queries, and the codec is a rate-aligned static
-  codec whose verifier messages have positive encoded length, then the DSFS verifier is knowledge sound
-  in the ideal duplex-sponge world with the extractor of \Cref{def:dsfs_interaction_extractor}
-  against adversaries making at most \(\PublicOracleQueryBound\) counted queries, with error
+  \(\PublicOracleQueryBound\) queries counted by \(\mathrm{fsKeyedCountsWith}(\mathrm{ambientCounts})\)
+  (keyed verifier-message queries together with selected ambient queries), and the codec is a
+  rate-aligned static codec whose verifier messages have positive encoded length, then the DSFS
+  verifier is knowledge sound in the ideal duplex-sponge world with the extractor of
+  \Cref{def:dsfs_interaction_extractor} against adversaries making at most
+  \(\PublicOracleQueryBound\) queries counted by
+  \(\mathrm{publicQueryCountsWith}(\mathrm{ambientCounts})\), with error
   \[
     \NARGKnowledgeSoundnessError\le\kappa_{\mathrm{FS}}
       +\frac{(\PublicOracleQueryBound+L)^2}{|\Alphabet|^{\SpongeCapacity}}
@@ -303,13 +313,17 @@ with the round-trip law that parsing an encoded message returns that message.
   The differences listed in \Cref{rem:dsfs_interaction_soundness_comparison} apply. In addition:
   \begin{itemize}
     \item Every verifier message has positive encoded length, so that the DSFS verifier queries the word
-      of every verifier message and leaves the same word cache as the direct verifier. This is one of
-      the nondegeneracy conditions of \cite[Section~5]{CO25}. The soundness theorem allows zero encoded lengths.
-    \item The extractor of \cite[Definition~3.6]{CO25} is a deterministic algorithm that receives
-      the instance, the argument string and the prover's query-answer trace. The extractor here
-      also reads private coins and the verifier's query log.
-    \item The codec supplies a partial message parser with a round-trip law. The reduction runs
-      BackTrack and LookAhead, and the Lean definitions also use classical key equality and
-      finite decoder-fiber sampling. The theorem gives a query bound and an error bound.
+      of every verifier message and leaves the same word cache as the direct verifier. This is an
+      extra hypothesis of the formalization (not one of the nondegeneracy conditions of
+      \cite[Section~5]{CO25}). The soundness theorem allows zero encoded lengths.
+    \item The theorem covers straight-line extractors only (not rewinding extractors) and proves no
+      running-time or query-cost bound for the extractor beyond making no public sponge query.
+      Moreover, \cite[Definition~3.6]{CO25} defines a deterministic extractor without the
+      verifier's query trace \(\mathrm{tr}_V\), whereas \cite[Construction~6.3]{CO25} passes
+      \(\mathrm{tr}_V\) as well; our extractor interface follows Construction~6.3 and additionally
+      reads private coins to complete words from the rate units in the trace.
+    \item The codec supplies a partial message parser \texttt{Codec.parse} with a round-trip law.
+      The reduction runs BackTrack and LookAhead, and the Lean definitions also use classical key
+      equality and finite decoder-fiber sampling. The theorem gives a query bound and an error bound.
   \end{itemize}
 \end{remark}

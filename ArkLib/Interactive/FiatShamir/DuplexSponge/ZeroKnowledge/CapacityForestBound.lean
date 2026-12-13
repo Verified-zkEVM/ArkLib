@@ -52,7 +52,7 @@ private theorem forest_cons_of_freshInverseAnswer (split : S ≃ R × C) (rate :
 omit [DecidableEq C] in
 /-- One actual chooser query breaks the forest only on a fresh forward or inverse capacity hit. -/
 theorem lazyImpl_forestFailure_le (split : S ≃ R × C) (rate : S → List U)
-    (t : PermutationTrace.Trace S) (q : S ⊕ S)
+    (t : RandomPermutation.Trace S) (q : S ⊕ S)
     (forest : CapacityForest t.edges (fun s => (split s).2) rate) :
     Pr{let z ← (PermutationTrace.lazyImpl q).run t}[¬ CapacityForest z.2.edges
       (fun s => (split s).2) rate] ≤
@@ -65,8 +65,8 @@ theorem lazyImpl_forestFailure_le (split : S ≃ R × C) (rate : S → List U)
     have hcard := ENNReal.div_le_div_right
       (Nat.cast_le.mpr (card_forbiddenCapacities_le t.edges cap x)) (Fintype.card C)
     simp only [PermutationTrace.lazyImpl, StateT.run_mk, prEvent_map,
-      PermutationTrace.sampleExtensions, PermutationTrace.record, PermutationTrace.edge,
-      PermutationTrace.reply]
+      PermutationTrace.sampleExtensions, RandomPermutation.record, RandomPermutation.edge,
+      permutationOracleImpl]
     by_cases fresh : ∀ e ∈ t.edges, x ≠ e.1
     · let input : UnusedInputs t.edges := ⟨x, fresh⟩
       let _ := unusedOutputs_nonempty t.edges input t.compatible
@@ -95,8 +95,8 @@ theorem lazyImpl_forestFailure_le (split : S ≃ R × C) (rate : S → List U)
     have hcard := ENNReal.div_le_div_right
       (Nat.cast_le.mpr (card_forbiddenCapacities_le t.edges cap y)) (Fintype.card C)
     simp only [PermutationTrace.lazyImpl, StateT.run_mk, prEvent_map,
-      PermutationTrace.sampleExtensions, PermutationTrace.record, PermutationTrace.edge,
-      PermutationTrace.reply]
+      PermutationTrace.sampleExtensions, RandomPermutation.record, RandomPermutation.edge,
+      permutationOracleImpl]
     by_cases fresh : ∀ e ∈ t.edges, y ≠ e.2
     · let trace : RandomPermutation.Trace S := ⟨t.edges, t.compatible⟩
       let output : UnusedOutputs trace.edges := ⟨y, fresh⟩
@@ -173,7 +173,7 @@ theorem logImpl_forestFailure_le {S R C U ι α : Type} {aux : OracleSpec ι}
     · obtain ⟨_, _, rfl⟩ := hz
       simp [LazyTable.lazyCall]
     · obtain ⟨_, ⟨p, _, rfl⟩, rfl⟩ := hz
-      simp [LazyTable.lazyCall, PermutationTrace.record]
+      simp [LazyTable.lazyCall, RandomPermutation.record]
     · obtain ⟨_, _, rfl⟩ := hz
       simp [LazyTable.lazyCall]
   simpa [forest, cap, PermutationTrace.emptyTrace, pow_two] using

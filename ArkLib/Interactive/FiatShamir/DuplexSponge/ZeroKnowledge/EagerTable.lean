@@ -143,7 +143,7 @@ uniform auxiliary draws. The log retains both kinds of observations for table re
 private theorem mixedJointLaw {β : Type}
     (auxImpl : QueryImpl aux ProbComp)
     (program : OracleComp (Source (aux := aux) (S := S)) β)
-    (trace : PermutationTrace.Trace S) :
+    (trace : RandomPermutation.Trace S) :
     (letI : MeasurableSpace
       (((β × QueryLog (Source (aux := aux) (S := S))) ×
         List (S × S)) × Equiv.Perm S) := ⊤;
@@ -273,7 +273,6 @@ private theorem eager_route (auxImpl : QueryImpl aux ProbComp) (p : Equiv.Perm S
     rcases q with q | q | q <;>
       simp [eagerMixed, EagerTable.traceRoute,
         EagerTable.traceAuxImpl, PermutationTrace.eagerImplWith]
-    cases q <;> rfl
   exact congrArg (StateT.run · trace) h
 
 private theorem eager_erase (auxImpl : QueryImpl aux ProbComp) (p : Equiv.Perm S)
@@ -362,7 +361,7 @@ theorem hybrid_table_eq_lazy (auxImpl : QueryImpl aux ProbComp)
     _ = 𝒟[($ᵗ (Equiv.Perm S)) >>= fun p =>
         (simulateQ (Endpoints.withAuxTotal auxImpl (Endpoints.eagerHybridImpl p)) program).run
           Endpoints.emptyTables] := by
-        have hu := PermutationTrace.uniformExtensions_empty_bind
+        have hu := RandomPermutation.uniformExtensions_empty_bind
           (α := S)
           (ht := by simpa only [PermutationTrace.emptyTrace] using
             (PermutationTrace.emptyTrace (α := S)).compatible)

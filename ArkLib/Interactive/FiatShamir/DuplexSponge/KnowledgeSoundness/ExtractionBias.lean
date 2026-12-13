@@ -70,11 +70,11 @@ private theorem isChargeBound_liftAmbientHybrid {α : Type} {codec : Codec sched
 
 /-- The direct logged prefix stays within `Q * bias.max + bias.total`. -/
 private theorem isChargeBound_directLoggedPrefix {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
     {codec : Codec schedule.toProtocol U} (bias : Codec.PositionBias schedule codec)
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
     (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U))
       Q) :
     IsChargeBound (directLoggedPrefix V codec adv) (hybridCharge (ambient := ambient) bias)
@@ -99,7 +99,7 @@ variable [SpongeUnit U] [Fintype U] [∀ n, SampleableType (Vector U n)]
 `wordGameThen` costs at most the weighted budget of the prefix, whatever the tail. -/
 private theorem prEvent_wordGameThen_word_le_challenge {α β : Type}
     {codec : Codec schedule.toProtocol U}
-    [Codec.MessageParser codec] (bias : Codec.PositionBias schedule codec)
+    (bias : Codec.PositionBias schedule codec)
     (world : StatefulOracle unifSpec ambient)
     (pre : OracleComp (hybridSpec ambient StmtIn U δ codec) α)
     (post : α → (challengeWordSpec StmtIn U δ codec).QueryCache →
@@ -125,23 +125,22 @@ the direct extraction game costs at most `Q * bias.max + bias.total`. -/
 theorem prEvent_directExtraction_word_le_challenge {StmtOut : Type}
     [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
     [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
-    {ProverOut WitOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) →
+    {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) →
       Type}
     {WitIn DecodedWit : Type}
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
-      (protocol := Protocol.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
+      (protocol := ProtocolSpec.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
       (WitOut := WitOut) StmtOut DecodedWit)
     (E : Extractor.StraightLine
       (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
-      (Protocol.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
+      (ProtocolSpec.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
         (saltedFamily WitOut))
     (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     (bias : Codec.PositionBias schedule (StaticCodec.toCodec schedule sc))
     (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
     (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
       (U := U)) Q)
     (event : (StmtIn ×
@@ -172,7 +171,7 @@ open OracleComp OracleSpec Interaction PFunctor FreeM
 open scoped NNReal
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  {δ : Nat} {protocol : Protocol} {schedule : StaticProtocol}
+  {δ : Nat} {protocol : ProtocolSpec} {schedule : StaticProtocol}
   [DecidableEq StmtIn] [DecidableEq U] [∀ n, SampleableType (Vector U n)]
   [SampleableType U] [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
 
@@ -189,11 +188,11 @@ private theorem isChargeBound_withQueryLog {κ α : Type} {spec : OracleSpec κ}
 
 /-- The native prover and direct verifier retain their own query logs for the extractor. -/
 def nativeDirectLoggedPrefix {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     OracleComp (Words codec)
       (((StmtIn × (proof : Proof U δ protocol) × ProverOut ⟨proof, ()⟩) ×
           QueryLog (Words codec)) × (Option StmtOut × QueryLog (Words codec))) := do
@@ -203,12 +202,12 @@ def nativeDirectLoggedPrefix {StmtOut : Type}
 
 /-- The logged prefix has the same charge bound as the native prover and direct verifier. -/
 theorem isChargeBound_nativeDirectLoggedPrefix {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
-    {codec : Codec schedule.toProtocol U} [Codec.MessageParser codec]
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
+    {codec : Codec schedule.toProtocol U}
     (bias : Codec.PositionBias schedule codec)
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
     (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q) :
     IsChargeBound (nativeDirectLoggedPrefix V codec adv)

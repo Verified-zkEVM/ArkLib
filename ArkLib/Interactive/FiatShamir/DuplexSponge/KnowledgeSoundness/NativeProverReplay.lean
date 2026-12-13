@@ -69,7 +69,7 @@ section Concrete
 open Interaction.TwoParty.Lens
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
   [∀ n, SampleableType (Vector U n)] [DecidableEq (ChallengeNode plainRoles protocol)]
 
 local notation "Word" c => challengeWordSpec StmtIn U δ c
@@ -84,7 +84,7 @@ def wrapperSourceRoute (codec : Codec protocol U) :
     | .inr n => query (spec := Full codec) (.inl n)⟩
 
 /-- The stateful handler of the concrete total wrapper, before interpreting its word source. -/
-def totalHandler (codec : Codec protocol U) [Codec.MessageParser codec] :
+def totalHandler (codec : Codec protocol U) :
     QueryImpl PublicGame (StateT (TotalState StmtIn U) (OracleComp (Full codec))) :=
   ⟨fun
     | .inl n => StateT.lift (query (spec := Full codec) (.inl n))
@@ -93,7 +93,7 @@ def totalHandler (codec : Codec protocol U) [Codec.MessageParser codec] :
         simulateQ (wrapperSourceRoute codec) ((totalImpl codec q).run state)⟩
 
 /-- The actual source log of the total wrapper is the log recorded by its stateful run. -/
-private theorem transformTotal_run_log_eq (codec : Codec protocol U) [Codec.MessageParser codec]
+private theorem transformTotal_run_log_eq (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     {β : Type} (p : OracleComp PublicGame β) (a : world.State) :
     (simulateQ (cachedWordSourceImpl codec world sampler)
@@ -178,7 +178,7 @@ def projectLoggedTracked (codec : Codec protocol U) {σ : Type}
   (⟨s.1.2.wrapper, s.1.2.aborted⟩, (s.1.1, s.1.2.cache), s.2)
 
 /-- Add a sampled-table projection to the real logged wrapper. -/
-def trackedTotalLoggedImpl (codec : Codec protocol U) [Codec.MessageParser codec]
+def trackedTotalLoggedImpl (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp) :
     QueryImpl PublicGame
       (StateT (LoggedTrackedState ambient StmtIn δ codec world.State) ProbComp) :=
@@ -192,7 +192,7 @@ def trackedTotalLoggedImpl (codec : Codec protocol U) [Codec.MessageParser codec
 /-- Project the tracked native run to the ordinary total wrapper, its ambient and word
 cache states, and its chronological source log. This works from an arbitrary initial state. -/
 theorem trackedTotalLogged_source_evalDistEq (codec : Codec protocol U)
-    [Codec.MessageParser codec] (world : StatefulOracle unifSpec ambient)
+    (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (Word codec) ProbComp) {β : Type} (p : OracleComp PublicGame β)
     (start : LoggedTrackedState ambient StmtIn δ codec world.State) :
     (fun z => (z.1.1.1, z.1.1.2, z.2, start.2 ++ z.1.2)) <$>
@@ -219,7 +219,7 @@ theorem trackedTotalLogged_source_evalDistEq (codec : Codec protocol U)
 
 /-- The real wrapper's logged run is the logged tracked run without the sampled-table
 projection. The original ambient and FS source cache states agree. -/
-theorem transformTotal_tracked_log_evalDistEq (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem transformTotal_tracked_log_evalDistEq (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     {β : Type} (p : OracleComp PublicGame β) (a : world.State) :
     (simulateQ (cachedWordSourceImpl codec world sampler)
@@ -238,7 +238,7 @@ theorem transformTotal_tracked_log_evalDistEq (codec : Codec protocol U) [Codec.
 /-- A tracked logged outcome projects to an outcome of the ordinary total wrapper under
 the same ambient and cached word source. -/
 theorem transformTotal_mem_support_of_trackedLogged (codec : Codec protocol U)
-    [Codec.MessageParser codec] (world : StatefulOracle unifSpec ambient)
+    (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (Word codec) ProbComp) {β : Type} (p : OracleComp PublicGame β)
     (a : world.State) (z : β × LoggedTrackedState ambient StmtIn δ codec world.State)
     (hz : z ∈ support ((simulateQ (trackedTotalLoggedImpl codec world sampler) p).run
@@ -252,7 +252,7 @@ theorem transformTotal_mem_support_of_trackedLogged (codec : Codec protocol U)
 
 /-- From an empty cache, a tracked native run retains exactly its logged source word keys. -/
 theorem trackedTotalLogged_run_empty_cache_isSome_iff (codec : Codec protocol U)
-    [Codec.MessageParser codec] (world : StatefulOracle unifSpec ambient)
+    (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (Word codec) ProbComp) {β : Type} (p : OracleComp PublicGame β)
     (a : world.State) (z : β × LoggedTrackedState ambient StmtIn δ codec world.State)
     (hz : z ∈ support ((simulateQ (trackedTotalLoggedImpl codec world sampler) p).run
@@ -275,7 +275,7 @@ private theorem loggedTotalImpl_step_forget
 
 /-- Erasing the source log from the logged tracked run gives the existing unlogged tracked run.
 The projection retains the native wrapper state and its abort flag. -/
-theorem trackedTotalLogged_forget_evalDistEq (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem trackedTotalLogged_forget_evalDistEq (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     {β : Type} (p : OracleComp PublicGame β)
     (s : LoggedTrackedState ambient StmtIn δ codec world.State) :
@@ -379,7 +379,7 @@ private theorem wrapperSourceRoute_logged_run_evalDistEq (codec : Codec protocol
     h.map (fun z => ((z.1.1, z.1.2.map (wrapperRouteEntry codec)), z.2))
 
 private theorem totalImpl_noAbort_log_support (codec : Codec protocol U)
-    [Codec.MessageParser codec] (sampler : QueryImpl (Word codec) ProbComp)
+    (sampler : QueryImpl (Word codec) ProbComp)
     (q : (duplexSpongeOracle StmtIn U).Domain) (state : State StmtIn U)
     (cache nextCache : (Word codec).QueryCache)
     (answer : (duplexSpongeOracle StmtIn U).Range q) (next : State StmtIn U)
@@ -416,7 +416,6 @@ private theorem totalImpl_noAbort_log_support (codec : Codec protocol U)
 /-- A native sponge step keeps the raw wrapper’s exact source query log, routed
 into the full interface after the previously emitted entries, including an aborting step. -/
 private theorem trackedTotalLogged_sponge_raw_support (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     (q : (duplexSpongeOracle StmtIn U).Domain)
     (s : LoggedTrackedState ambient StmtIn δ codec world.State)
@@ -454,7 +453,6 @@ private theorem trackedTotalLogged_sponge_raw_support (codec : Codec protocol U)
 /-- A successful native sponge step keeps the raw wrapper’s exact source query log, routed
 into the full interface after the previously emitted entries. -/
 private theorem trackedTotalLogged_sponge_support (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     (q : (duplexSpongeOracle StmtIn U).Domain)
     (s : LoggedTrackedState ambient StmtIn δ codec world.State)
@@ -477,7 +475,7 @@ private theorem trackedTotalLogged_sponge_support (codec : Codec protocol U)
 
 
 /-- A direct coin query changes only the private log and preserves the public observation. -/
-private theorem trackedTotalLogged_coin_run (codec : Codec protocol U) [Codec.MessageParser codec]
+private theorem trackedTotalLogged_coin_run (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     (n : ℕ) (s : LoggedTrackedState ambient StmtIn δ codec world.State) :
     ((trackedTotalLoggedImpl codec world sampler) (.inl n)).run s =
@@ -500,7 +498,6 @@ private theorem trackedTotalLogged_coin_run (codec : Codec protocol U) [Codec.Me
 /-- An ambient query records its answer in place and leaves the native sponge and word states
 unchanged. -/
 private theorem trackedTotalLogged_ambient_run (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     (q : ι) (s : LoggedTrackedState ambient StmtIn δ codec world.State) :
     ((trackedTotalLoggedImpl codec world sampler) (.inr (.inl q))).run s =
@@ -575,7 +572,7 @@ private theorem readLog_map_fst_of_cache {κ : Type} {wordSpec : OracleSpec κ}
 the first-block keys recovered from the final occurrence log. -/
 private theorem rawCachedWordSource_impl_log_from_final_log
     (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)] (haligned : sc.ChallengesAligned)
+    (haligned : sc.ChallengesAligned)
     [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)) ProbComp)
     (q : (duplexSpongeOracle StmtIn U).Domain)
@@ -618,7 +615,7 @@ private theorem recordSample_extends (table : SpongeTable StmtIn U)
   cases e <;> simp only [recordSample] <;> split
   all_goals first | exact ⟨[], rfl⟩ | exact ⟨[_], rfl⟩
 
-private theorem loggedTotal_aborted_persists (codec : Codec protocol U) [Codec.MessageParser codec]
+private theorem loggedTotal_aborted_persists (codec : Codec protocol U)
     (sampler : QueryImpl (Word codec) ProbComp) (q : (duplexSpongeOracle StmtIn U).Domain)
     (state : State StmtIn U) (cache : (Word codec).QueryCache)
     (z : (((duplexSpongeOracle StmtIn U).Range q × TotalState StmtIn U) ×
@@ -634,7 +631,7 @@ private theorem loggedTotal_aborted_persists (codec : Codec protocol U) [Codec.M
   exact congrArg (fun u => u.1.2.aborted) he
 
 /-- Later steps preserve sampled entries and cached word replies, and cannot clear an abort. -/
-private theorem trackedLogged_step_mono (codec : Codec protocol U) [Codec.MessageParser codec]
+private theorem trackedLogged_step_mono (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     (q : (PublicGame).Domain) (s : LoggedTrackedState ambient StmtIn δ codec world.State)
     (z : (PublicGame).Range q × LoggedTrackedState ambient StmtIn δ codec world.State)
@@ -657,7 +654,7 @@ private theorem trackedLogged_step_mono (codec : Codec protocol U) [Codec.Messag
     exact loggedTotal_aborted_persists codec sampler q s.1.2.wrapper s.1.2.cache _ hraw
 
 /-- The same monotonicity conditions hold throughout an adaptive run. -/
-theorem trackedLogged_run_mono (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem trackedLogged_run_mono (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     {β : Type} (p : OracleComp PublicGame β)
     (s : LoggedTrackedState ambient StmtIn δ codec world.State)
@@ -681,7 +678,6 @@ theorem trackedLogged_run_mono (codec : Codec protocol U) [Codec.MessageParser c
 section Recorded
 
 variable (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
   [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
 local notation "CodecS" => StaticCodec.toCodec schedule sc
 
@@ -692,7 +688,7 @@ structure LoggedWrapperValid (state : TrackedWordState StmtIn U δ CodecS) : Pro
   fresh : PendingFresh state.wrapper.pending state.table
   keys : PendingKeys (δ := δ) CodecS state.wrapper.pending state.table
 
-omit [∀ n, SampleableType (Vector U n)] [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
+omit [∀ n, SampleableType (Vector U n)]
   [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)] in
 /-- The empty native wrapper and cache satisfy the occurrence and pending-tail invariants. -/
 theorem LoggedWrapperValid.empty :
@@ -813,7 +809,7 @@ private theorem wrapperRouteEntry_publicQueries (codec : Codec protocol U)
 
 /-- Rebuild the source entry of an observed oracle call using the final occurrence table and
 word cache. Only ambient replies and first-block verifier-message queries enter this log. -/
-def sourceLogEntry (codec : Codec protocol U) [Codec.MessageParser codec]
+def sourceLogEntry (codec : Codec protocol U)
     (occurrences : SpongeTable StmtIn U) (cache : (Word codec).QueryCache) :
     Sigma PublicGame → (ambient + (Word codec)).QueryLog
   | ⟨.inl _, _⟩ => []
@@ -1000,7 +996,7 @@ end Recorded
 omit [∀ n, SampleableType (Vector U n)] [DecidableEq (ChallengeNode plainRoles protocol)] in
 /-- Readback on all original queries agrees with readback on the public subsequence. -/
 private theorem sourceLogEntry_flatMap_public (codec : Codec protocol U)
-    [Codec.MessageParser codec] (all : SpongeTable StmtIn U) (cache : (Word codec).QueryCache)
+    (all : SpongeTable StmtIn U) (cache : (Word codec).QueryCache)
     (log : (PublicGame).QueryLog) :
     log.flatMap (sourceLogEntry codec all cache) =
       log.publicQueries.flatMap (fun e => sourceLogEntry codec all cache ⟨.inr e.1, e.2⟩) := by
@@ -1022,7 +1018,7 @@ omit [∀ n, SampleableType (Vector U n)] [DecidableEq (ChallengeNode plainRoles
 /-- A successful tagged trace has exactly the decoded source entries recovered by the
 native readback. The source order and repeated replies agree. -/
 private theorem traceFromCache_eq_decoded_readback {Tag : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec] (all : SpongeTable StmtIn U) (cache : (Word codec).QueryCache)
+    (all : SpongeTable StmtIn U) (cache : (Word codec).QueryCache)
     (log : TraceTransform.TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
     {translated : TraceTransform.TaggedLog Tag
       (ambient + TraceTransform.targetSpec StmtIn U δ protocol)}
@@ -1073,7 +1069,7 @@ omit [∀ n, SampleableType (Vector U n)] [DecidableEq (ChallengeNode plainRoles
 /-- Translating a concatenated tagged log splits into translations of its two phases under
 the same final occurrence table and word cache. -/
 theorem traceFromCache_split {Tag : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec] (all : SpongeTable StmtIn U) (cache : (Word codec).QueryCache)
+    (all : SpongeTable StmtIn U) (cache : (Word codec).QueryCache)
     (beforeLog afterLog : TraceTransform.TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
     {translated : TraceTransform.TaggedLog Tag
       (ambient + TraceTransform.targetSpec StmtIn U δ protocol)}
@@ -1182,7 +1178,6 @@ theorem verifierTrace_filterMap_wordKeys {Tag : Type} (tag : Tag)
 section Trace
 
 variable (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
   [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
 
 local notation "CodecS" => StaticCodec.toCodec schedule sc

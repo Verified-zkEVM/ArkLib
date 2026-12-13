@@ -33,8 +33,8 @@ open DuplexSpongeFS ProverTransform DSTraceStorage
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
   [Fintype U] [∀ n, SampleableType (Vector U n)]
-  {δ : Nat} {protocol : Protocol} [DecidableEq (ChallengeNode plainRoles protocol)]
-  (codec : Codec protocol U) [Codec.MessageParser codec]
+  {δ : Nat} {protocol : ProtocolSpec} [DecidableEq (ChallengeNode plainRoles protocol)]
+  (codec : Codec protocol U)
 
 local notation "bound" table =>
   ((2 * (List.length table) + 1 : Nat) : ENNReal) /
@@ -68,7 +68,7 @@ private def badResponse (q : (duplexSpongeOracle StmtIn U).Domain)
   | (some (answer, _), _) =>
     ¬ (recordSample table (SpongeTableEntry.ofQuery q answer)).CollisionFree
 
-omit [DecidableEq (ChallengeNode plainRoles protocol)] [Codec.MessageParser codec] in
+omit [DecidableEq (ChallengeNode plainRoles protocol)] in
 private theorem freshResponse_bad_le {n : Nat} (q : (duplexSpongeOracle StmtIn U).Domain)
     (table : SpongeTable StmtIn U) (hcf : table.CollisionFree)
     (cache : (challengeWordSpec StmtIn U δ codec).QueryCache)
@@ -99,7 +99,7 @@ include hcoins
 
 omit [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
   [Fintype U] [∀ n, SampleableType (Vector U n)]
-  [DecidableEq (ChallengeNode plainRoles protocol)] [Codec.MessageParser codec] in
+  [DecidableEq (ChallengeNode plainRoles protocol)] in
 private theorem run_lifted_coins {α : Type} (program : ProbComp α)
     (cache : (challengeWordSpec StmtIn U δ codec).QueryCache) :
     (simulateQ source
@@ -113,7 +113,7 @@ private theorem run_lifted_coins {α : Type} (program : ProbComp α)
       rfl) program cache
 
 omit [DecidableEq StmtIn] [DecidableEq U] [Fintype U]
-  [DecidableEq (ChallengeNode plainRoles protocol)] [Codec.MessageParser codec] in
+  [DecidableEq (ChallengeNode plainRoles protocol)] in
 private theorem run_sample_reply {α : Type} (length : Nat)
     (finish : Vector U length → α × State StmtIn U) (state : State StmtIn U)
     (cache : (challengeWordSpec StmtIn U δ codec).QueryCache) :
@@ -137,7 +137,7 @@ private theorem run_sample_reply {α : Type} (length : Nat)
     run_lifted_coins codec source hcoins, bind_map_left, Option.elim_some, simulateQ_pure]
   rw [map_eq_pure_bind]
 
-omit [DecidableEq (ChallengeNode plainRoles protocol)] [Codec.MessageParser codec] in
+omit [DecidableEq (ChallengeNode plainRoles protocol)] in
 private theorem hash_bad_le (stmt : StmtIn) (state : State StmtIn U)
     (table : SpongeTable StmtIn U) (hcf : table.CollisionFree)
     (hr : SpongeTable.Records state.table table)
@@ -159,7 +159,7 @@ private theorem hash_bad_le (stmt : StmtIn) (state : State StmtIn U)
       (fun _ => rfl) ?_
     exact prEvent_uniform_capacity_mem_le _
 
-omit [DecidableEq (ChallengeNode plainRoles protocol)] [Codec.MessageParser codec] in
+omit [DecidableEq (ChallengeNode plainRoles protocol)] in
 private theorem inverse_bad_le (output : CanonicalSpongeState U) (state : State StmtIn U)
     (table : SpongeTable StmtIn U) (hcf : table.CollisionFree)
     (hr : SpongeTable.Records state.table table)
@@ -182,7 +182,7 @@ private theorem inverse_bad_le (output : CanonicalSpongeState U) (state : State 
       [output.capacitySegment] le_rfl (fun _ => rfl) ?_
     exact prEvent_uniform_capacitySegment_mem_le _
 
-omit [DecidableEq (ChallengeNode plainRoles protocol)] [Codec.MessageParser codec] in
+omit [DecidableEq (ChallengeNode plainRoles protocol)] in
 private theorem ordinaryForward_bad_le (input : CanonicalSpongeState U) (state : State StmtIn U)
     (table : SpongeTable StmtIn U) (hcf : table.CollisionFree)
     (hr : SpongeTable.Records state.table table)
@@ -205,7 +205,7 @@ private theorem ordinaryForward_bad_le (input : CanonicalSpongeState U) (state :
       [input.capacitySegment] le_rfl (fun _ => rfl) ?_
     exact prEvent_uniform_capacitySegment_mem_le _
 
-omit [DecidableEq (ChallengeNode plainRoles protocol)] [Codec.MessageParser codec] in
+omit [DecidableEq (ChallengeNode plainRoles protocol)] in
 private theorem consumeTail_bad_le (input : CanonicalSpongeState U)
     (tail : RateOnlyTail (U := U)) (rest : List (RateOnlyCacheEntry (U := U)))
     (state : State StmtIn U) (table : SpongeTable StmtIn U)
@@ -224,7 +224,7 @@ private theorem consumeTail_bad_le (input : CanonicalSpongeState U)
     d2sSynthesisState_capacitySegment] using
     prEvent_uniform_capacity_mem_le (table.capacities ++ [input.capacitySegment])
 
-omit [DecidableEq (ChallengeNode plainRoles protocol)] [Codec.MessageParser codec] in
+omit [DecidableEq (ChallengeNode plainRoles protocol)] in
 private theorem programForward_bad_le (input : CanonicalSpongeState U)
     (key : SqueezeKey StmtIn U δ protocol) (hpos : 0 < codec.challengeSize key.node)
     (state : State StmtIn U) (table : SpongeTable StmtIn U)

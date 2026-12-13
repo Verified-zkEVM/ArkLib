@@ -218,7 +218,7 @@ end PendingInputs
 section PendingSqueezeKeys
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
 
 omit [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] in
 private theorem block_lt_numBlocks_iff (length block : Nat) :
@@ -346,7 +346,7 @@ section QuerySteps
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
   [DecidableEq StmtIn] [DecidableEq U]
-  {δ : Nat} {protocol : Protocol} (codec : Codec protocol U)
+  {δ : Nat} {protocol : ProtocolSpec} (codec : Codec protocol U)
   [∀ n, SampleableType (Vector U n)]
 
 private def CacheStep (state : State StmtIn U) (table : SpongeTable StmtIn U)
@@ -442,7 +442,7 @@ private theorem programForward_cacheStep (input : CanonicalSpongeState U)
     exact ⟨rfl, _, hs, hr.cons hs, fun hcf => hp.install input
       (d2sSynthesisState rate capacity) hpop hcf blocks⟩
 
-private theorem forward_cacheStep [Codec.MessageParser codec]
+private theorem forward_cacheStep
     (input : CanonicalSpongeState U) (state : State StmtIn U)
     (table : SpongeTable StmtIn U) (hr : SpongeTable.Records state.table table)
     (hcf : table.CollisionFree) (hp : PendingFresh state.pending table)
@@ -472,7 +472,7 @@ private theorem forward_cacheStep [Codec.MessageParser codec]
 /-- Every successful D2S query extends the full occurrence log by exactly that query.
 The sampled table records only fresh answers; outside a capacity collision its pending tails
 remain uniquely keyed, visible and unanswered. -/
-theorem impl_records [Codec.MessageParser codec]
+theorem impl_records
     (q : (duplexSpongeOracle StmtIn U).Domain) (state : State StmtIn U)
     (table : SpongeTable StmtIn U) (hr : SpongeTable.Records state.table table)
     (hcf : table.CollisionFree) (hp : PendingFresh state.pending table)
@@ -491,7 +491,7 @@ theorem impl_records [Codec.MessageParser codec]
 The backward scan has no fork or cycle, and every parsed verifier boundary needs a positive
 number of rate blocks. -/
 theorem impl_ne_none (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)] (haligned : sc.ChallengesAligned)
+    (haligned : sc.ChallengesAligned)
     (q : (duplexSpongeOracle StmtIn U).Domain) (state : State StmtIn U)
     (table : SpongeTable StmtIn U) (hr : SpongeTable.Records state.table table)
     (hcf : table.CollisionFree) :
@@ -538,7 +538,7 @@ end QuerySteps
 section PendingKeySteps
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
 
 /-- A sampled-table update preserves the keys attached to untouched pending tails. -/
 private theorem PendingKeys.recorded (codec : Codec protocol U)
@@ -574,7 +574,7 @@ variable [∀ n, SampleableType (Vector U n)]
 /-- Every successful native query preserves the verifier-message keys of pending rate tails.
 This uses the same alignment and collision conditions as the block hybrids. -/
 theorem impl_pendingKeys (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)] (haligned : sc.ChallengesAligned)
+    (haligned : sc.ChallengesAligned)
     (q : (duplexSpongeOracle StmtIn U).Domain) (state : State StmtIn U)
     {table nextTable : SpongeTable StmtIn U} (hr : SpongeTable.Records state.table table)
     (hcf : table.CollisionFree) (hcfNext : nextTable.CollisionFree)
@@ -638,7 +638,7 @@ omit [∀ n, SampleableType (Vector U n)] in
 /-- A pending-tail hit belongs to a positive squeeze-block index, so it cannot be a new
 verifier-message query in D2STrace. -/
 theorem PendingKeys.backtrack_positive (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)] (haligned : sc.ChallengesAligned)
+    (haligned : sc.ChallengesAligned)
     {state : State StmtIn U} {table : SpongeTable StmtIn U}
     (hr : SpongeTable.Records state.table table) (hcf : table.CollisionFree)
     (hp : PendingKeys (δ := δ) (StaticCodec.toCodec schedule sc) state.pending table)
@@ -666,7 +666,7 @@ variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
 /-- Off collisions, pending-cache priority does not suppress any source verifier-message query.
 The query log agrees exactly with the first-block boundaries recovered by BackTrack. -/
 theorem impl_queryKeys_of_records (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)] (haligned : sc.ChallengesAligned)
+    (haligned : sc.ChallengesAligned)
     (q : (duplexSpongeOracle StmtIn U).Domain) (state : State StmtIn U)
     {table : SpongeTable StmtIn U} (hr : SpongeTable.Records state.table table)
     (hcf : table.CollisionFree)
@@ -698,7 +698,7 @@ theorem impl_queryKeys_of_records (schedule : StaticProtocol) (sc : StaticCodec 
 /-- Every native source query is the same first-block query that BackTrack recovers from the
 final public occurrence log. Cached forward answers retain their source-query occurrence. -/
 theorem impl_queryKeys_from_final_log (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)] (haligned : sc.ChallengesAligned)
+    (haligned : sc.ChallengesAligned)
     (q : (duplexSpongeOracle StmtIn U).Domain) (state : State StmtIn U)
     {table after newer all : SpongeTable StmtIn U}
     (hr : SpongeTable.Records state.table table) (hcf : table.CollisionFree)
@@ -733,7 +733,7 @@ end SourceLogs
 section WordCache
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
   (codec : Codec protocol U)
 
 /-- Each cached source word was requested at an answered first squeeze input. -/
@@ -799,7 +799,7 @@ end WordCache
 section Sampling
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
-  {δ : Nat} {protocol : Protocol} (codec : Codec protocol U)
+  {δ : Nat} {protocol : ProtocolSpec} (codec : Codec protocol U)
   [∀ n, SampleableType (Vector U n)]
 
 /-- A native pending-tail step samples a capacity without modifying the source state. -/
@@ -982,8 +982,8 @@ end Sampling
 section LoggedRuns
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
-  (codec : Codec protocol U) [Codec.MessageParser codec]
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
+  (codec : Codec protocol U)
   [∀ n, SampleableType (Vector U n)]
 
 private theorem withQueryLog_map {ι α β : Type} {spec : OracleSpec ι}
@@ -1068,7 +1068,7 @@ variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
 first-block boundaries recovered from the final occurrence log. Repeats keep their place. -/
 theorem run_queryKeys_from_final_log {α : Type}
     (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)] (haligned : sc.ChallengesAligned)
+    (haligned : sc.ChallengesAligned)
     (program : OracleComp (duplexSpongeOracle StmtIn U) α)
     (state next : State StmtIn U) (answer : α) (log : (duplexSpongeOracle StmtIn U).QueryLog)
     (sourceLog : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc) +

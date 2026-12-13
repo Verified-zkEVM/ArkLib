@@ -237,15 +237,20 @@ admission debt; native-compiler trust is never allowlisted.
 
 `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir`, in
 `ArkLib/Interactive/FiatShamir/DuplexSponge/Compiler.lean`, compiles a reduction over
-`Protocol` into a salted one-message `NARG.Reduction`. It accepts prover-message-dependent
+`ProtocolSpec` into a salted one-message `NARG.Reduction`. It accepts prover-message-dependent
 branches and preserves the source `StmtOut` and `WitOut`.
 
 The honest prover absorbs the salt, then runs the selected branch to completion. At a prover
 message it absorbs the encoded message and follows the subtree selected by its value. At a
 verifier message it obtains the source continuation, squeezes and decodes a message, and applies
 that continuation. `Codec.lean` assigns fixed-length encodings and decodings to individual
-nodes, so they may depend on the preceding prover messages. The proof is `(salt, path)`.
-The source prover's output statement and witness stay local to the prover.
+nodes, so they may depend on the preceding prover messages. The parser inverts each prover-message
+encoding and rejects words outside its image. The proof is `(salt, path)`. The source prover's
+output statement and witness stay local to the prover.
+
+The prover in [CO25, Construction 4.3] omits the final absorb and squeeze. The interaction-layer
+compiler absorbs every prover message and squeezes every verifier message. Trailing handlers and
+the terminal computation can update the ambient oracle state that the verifier later uses.
 
 `Runner.lean` reconstructs the transcript from the proof. The compiled verifier uses that
 transcript to call the source verifier's `verify`. The forward verifier uses the hash and
@@ -253,7 +258,13 @@ the forward permutation. The full verifier embeds those calls into the oracle in
 available to the adversary, which also includes the inverse permutation. Both protocol layers
 use the sponge and oracle specifications in `ArkLib/Security/DuplexSponge/`.
 
-The completeness theorems above apply to the legacy compiler.
+At a fixed salt and sponge oracle realization,
+`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_completeness_fixed` preserves the completeness
+error of the source experiment when the source uses the same sponge-derived verifier messages.
+`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed` also transfers perfect
+completeness from fresh uniform verifier messages. Both experiments use the same stateful ambient
+handler. The quantitative bound for a source with nonzero error under fresh uniform verifier
+messages is available in the legacy layer.
 
 ### Zero-knowledge simulator and first hybrid
 
@@ -275,13 +286,16 @@ against the programmed honest game. With a uniform salt, the bound is
 `Q / |U|^(min δ R) + H (2Q + H) / |U|^C`, where `Q` bounds the chooser's permutation
 queries and `H` bounds the honest prover's. `Codec.HasHonestBudget` bounds the rate blocks
 along every protocol branch. `HonestBudget.runProverFromStartTagged_bound` adds
-`⌈δ / R⌉` for the salt. The lazy permutation trace is in
-`ArkLib/Security/PermutationProgramming/PermutationTrace.lean`.
+`⌈δ / R⌉` for the salt. The lazy permutation trace in
+`ArkLib/Security/PermutationProgramming/PermutationTrace.lean` reuses
+`Conditioning.lean`'s `OracleComp.RandomPermutation.Trace`.
 
 ### Adaptive zero knowledge
 
 `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith` in
-`ZeroKnowledge.lean` adapts [CO25, Theorem 7.1]. The theorem uses a stateless ambient handler,
+`ZeroKnowledge.lean` adapts [CO25, Theorem 7.1] to a single-proof adaptive game. The theorem
+uses a stateless ambient handler (`StatefulOracle.ofStateless ambImpl`, which excludes stateful or
+programmable random-oracle IOPs such as BCS/WHIR/leanVM and multi-proof adaptive signing queries),
 an honest-verifier simulator, a uniform salt, and uniform decoder preimages. The codec must
 satisfy `NondegenerateRounds` along every branch and give a `Codec.PathBias` allowance for
 each verifier-message position reached on that branch. The total error adds the honest-verifier
@@ -307,23 +321,24 @@ failure of the source simulator.
 `Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_soundness`, in
 `DuplexSponge/Soundness.lean`, is adapted from [CO25, Theorem 6.1].
 `Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith` and its `_of_sr`
-corollary, in `DuplexSponge/KnowledgeSoundness.lean`, are adapted from [CO25, Theorem 6.2].
-knowledge soundness also needs every verifier message to have positive encoded length. The proof uses a
-static codec (`Interactive.DuplexSponge.StaticCodec`) with rate-aligned verifier messages and a
-per-position decoder bias. The compiler itself takes a general protocol tree. The premise concerns the salted verifier
-`Interactive.DuplexSponge.prependSaltVerifier V δ`, which receives one salt as its first message,
-so the salt enters every verifier-message key. The source state-restoration games allow a salt
-at every round. The salted premise accounts for a prover searching over salts. One budget `Q` counts hash, forward and inverse queries
-(`Interactive.DuplexSponge.publicQueryCounts`). Ambient queries and private coins are outside
-this budget.
+corollary, in `DuplexSponge/KnowledgeSoundness.lean`, are adapted from the straight-line case of
+[CO25, Theorem 6.2] (with no extractor running-time bound). Knowledge soundness also needs every
+verifier message to have positive encoded length. The proof uses a static codec
+(`Interactive.DuplexSponge.StaticCodec`) with rate-aligned verifier messages and a per-position
+decoder bias. The compiler itself takes a general protocol tree. The premise concerns the salted
+verifier `Interactive.DuplexSponge.prependSaltVerifier V δ`, which receives one salt as its first
+message, so the salt enters every verifier-message key. The source state-restoration games allow a
+salt at every round. The salted premise accounts for a prover searching over salts. One budget `Q`
+counts hash, forward, inverse, and `ambientCounts`-selected ambient queries
+(`Interactive.DuplexSponge.publicQueryCountsWith`). Private coins and uncounted ambient queries are
+outside this budget.
 The error is `ε + (Q + L)² / |U|^C + Q * bias.max + bias.total`, where
 `L = StaticCodec.verifierQueryCount` bounds the verifier's sponge queries.
 
 The protocol-independent trace index, BackTrack scan, LookAhead scan and pending rate cache live
 in `ArkLib/Security/DuplexSponge/{Trace,Backtrack,Lookahead,RateOnlyCache}.lean`.
 `DuplexSponge/Soundness/Backtrack.lean` replays the recovered salt and prover-message encodings
-against the interaction tree. It requires `Codec.MessageParser`, a concrete parser with a
-round-trip law.
+against the interaction tree using `Codec.parse` and `Codec.parse_encode`.
 `Soundness/BacktrackChain.lean` proves recovery of the recorded permutation chain on collision-free
 sampled tables. `BacktrackReplay.lean` proves that replay recovers the salt, prover messages and
 verifier-message key. `StaticCodec.parseSqueezeKey_eq_some_iff` now follows from those algorithms,
@@ -332,7 +347,12 @@ under the existing alignment assumption, and feeds the direct-verifier coupling.
 `Soundness/D2SQuery.lean` implements the rate-only query wrapper. `Soundness/D2SAlgo.lean`
 connects it to a memoized sampler that draws a uniform encoding of each keyed Fiat–Shamir reply.
 `Interactive.DuplexSponge.d2sProver` runs the DSFS adversary through this wrapper, preserves its
-output, and makes at most `Q` keyed queries (`d2sProver_isQueryBound`).
+output, and makes at most `Q` counted queries (`d2sProver_isQueryBound_withAmbient`).
+Until a capacity collision, the fresh-block simulator is dominated by the lazy game, bounding any
+lazy-game event by the simulator game or a collision (`LazyDomination.lean`). Replacing the fresh
+blocks by blocks of cached uniform words preserves the output and the table
+(`WordIntertwining.lean`). With at most `q` sponge queries, the probability of a capacity collision
+is at most `q² / |U|^C` (`prEvent_playWordGame_not_collisionFree_le`).
 
 The soundness proof composes four steps in `DuplexSponge/Soundness/`.
 
@@ -361,8 +381,9 @@ translator preserves query order and repeated occurrences. The extractor runs th
 Fiat–Shamir extractor on the translated logs with their keyed replies cached, without issuing
 sponge queries.
 
-The prover and extractor use a concrete `Codec.MessageParser`. The prover uses classical key
-equality and finite decoder-fiber enumeration. The public theorems bound query counts.
+The prover and extractor use `Codec.parse`. The prover remains noncomputable due to classical
+key equality and finite decoder-fiber enumeration via `uniformElement` / `preimageSample`. The
+public theorems bound query counts.
 `ArkLibTest/Interactive/DuplexSpongeBacktrack.lean` tests partial-block parsing, inverse-query
 decoys, conflicting predecessors, multi-block squeezing and rate-cache consumption. It also runs
 `d2sExtractor` and checks the translated logs, keyed replies, ambient query and absence of sponge

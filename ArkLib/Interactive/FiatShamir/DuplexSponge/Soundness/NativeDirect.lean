@@ -39,7 +39,7 @@ open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 open scoped NNReal ENNReal
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  {δ : Nat} {protocol : Protocol} {schedule : StaticProtocol}
+  {δ : Nat} {protocol : ProtocolSpec} {schedule : StaticProtocol}
 
 local notation "Public" => unifSpec + (ambient + duplexSpongeOracle StmtIn U)
 local notation "Words" c => unifSpec + (ambient + challengeWordSpec StmtIn U δ c)
@@ -93,11 +93,11 @@ variable [DecidableEq StmtIn] [DecidableEq U] [∀ n, SampleableType (Vector U n
 /-- Run the native adversary translation, preserving its chosen proof, then use the direct
 verifier with the same word source. -/
 def nativeWordDirectProgram {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     OracleComp (Words codec) (Option (StmtIn × StmtOut)) := do
   let (stmt, ⟨proof, _⟩) ← D2SQuery.transformTotal codec adv.nargProgram
   let verdict ← nativeDirectDecide V codec stmt proof
@@ -172,7 +172,7 @@ theorem isChargeBound_of_wordQueryBound {α : Type} {codec : Codec schedule.toPr
 
 /-- Every source word request in the native adversary is charged at most the maximum bias. -/
 theorem isChargeBound_transformTotal {α : Type}
-    {codec : Codec schedule.toProtocol U} [Codec.MessageParser codec]
+    {codec : Codec schedule.toProtocol U}
     (bias : Codec.PositionBias schedule codec)
     (program : OracleComp Public α) (Q : ℕ)
     (hQ : program.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q) :
@@ -185,12 +185,12 @@ theorem isChargeBound_transformTotal {α : Type}
 
 /-- The source-query budget of the native adversary and the direct verifier. -/
 theorem isChargeBound_nativeWordDirectProgram {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
-    {codec : Codec schedule.toProtocol U} [Codec.MessageParser codec]
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
+    {codec : Codec schedule.toProtocol U}
     (bias : Codec.PositionBias schedule codec)
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
     (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q) :
     IsChargeBound (nativeWordDirectProgram V codec adv)
@@ -299,12 +299,12 @@ theorem prEvent_nativeWordDirect_word_le_challenge [SampleableType U]
     [∀ node : ChallengeNode plainRoles schedule.toProtocol,
       SampleableType (Move plainRoles (node.val.position schedule.toProtocol))]
     {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
-    {codec : Codec schedule.toProtocol U} [Codec.MessageParser codec]
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
+    {codec : Codec schedule.toProtocol U}
     (bias : Codec.PositionBias schedule codec) (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
     (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q)
     (event : Option (StmtIn × StmtOut) → Prop) :
@@ -331,7 +331,7 @@ variable [Fintype U] [DecidableEq (ChallengeNode plainRoles protocol)]
     SampleableType (Move plainRoles (node.val.position protocol))]
 
 /-- A direct-verifier query from a cached word source projects to the canonical FS query. -/
-theorem nativeDirectRoute_evalDistEq (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem nativeDirectRoute_evalDistEq (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient) (q : (FS).Domain)
     (s : world.State × (challengeWordSpec StmtIn U δ codec).QueryCache) :
     Prod.map id (fun s => (s.1, keyedCacheOf s.2)) <$>
@@ -369,7 +369,7 @@ theorem nativeDirectRoute_evalDistEq (codec : Codec protocol U) [Codec.MessagePa
 outcome and keyed-cache law. -/
 theorem nativeDirectDecide_challenge_evalDistEq {StmtOut : Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn) (proof : Proof U δ protocol)
     (s : world.State × (challengeWordSpec StmtIn U δ codec).QueryCache) :
     Prod.map id (fun s => (s.1, keyedCacheOf s.2)) <$>
@@ -385,12 +385,12 @@ theorem nativeDirectDecide_challenge_evalDistEq {StmtOut : Type}
 /-- With the challenge sampler, the native direct game has the salted canonical FS soundness
 outcome against the concrete D2S adversary. -/
 theorem playNativeWordGame_challenge_eq_fiatShamir {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     playNativeWordGame codec world (challengeSampler codec) (nativeWordDirectProgram V codec adv)
       =ᵈ
       NARG.Verifier.soundnessProgram (prependSaltVerifier (U := U) V δ).fiatShamir
@@ -403,7 +403,7 @@ theorem playNativeWordGame_challenge_eq_fiatShamir {StmtOut : Type}
     exact bind_congr fun _ => rfl
   unfold NARG.Verifier.soundnessProgram
   rw [NARG.adaptiveRun_eq,
-    Protocol.narg.experiment_prod (world.prod (.cached _)) (.fresh _) PUnit.unit rfl,
+    ProtocolSpec.narg.experiment_prod (world.prod (.cached _)) (.fresh _) PUnit.unit rfl,
     ← StatefulOracle.experiment_map]
   simp only [StatefulOracle.experiment, StatefulOracle.runGame, playNativeWordGame,
     StatefulOracle.prod, _root_.map_bind, bind_assoc, LawfulMonad.pure_bind,
@@ -438,7 +438,7 @@ local notation "NativeState" c => TotalState StmtIn U × OracleSpec.QueryCache (
 
 /-- A sponge-only prefix can be discarded before a client of the word cache and the
 ambient state. The client receives the same distribution of replies. -/
-theorem cachedTotalRun_erase (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem cachedTotalRun_erase (codec : Codec protocol U)
     (sampler : QueryImpl (Word codec) ProbComp)
     (source : QueryImpl ((Word codec) + unifSpec) (StateT (Word codec).QueryCache ProbComp))
     (hword : ∀ key, source (.inl key) = sampler.withCaching key)
@@ -464,7 +464,7 @@ theorem cachedTotalRun_erase (codec : Codec protocol U) [Codec.MessageParser cod
 
 /-- Reconstructing the sponge view before reading the cached word view does not change
 the decision distribution. The decision runs from the original ambient state. -/
-theorem nativeSpongeView_erase (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem nativeSpongeView_erase (codec : Codec protocol U)
     (sampler : QueryImpl (Word codec) ProbComp)
     (source : QueryImpl ((Word codec) + unifSpec) (StateT (Word codec).QueryCache ProbComp))
     (hword : ∀ key, source (.inl key) = sampler.withCaching key)
@@ -581,7 +581,7 @@ theorem run_nativeDirectDecide_wordView {StmtOut : Type}
 /-- The native translated computation runs in the same ambient world and word cache as the
 ordinary total wrapper. -/
 theorem transformTotal_cachedWordSource_evalDistEq (codec : Codec protocol U)
-    [Codec.MessageParser codec] (world : StatefulOracle unifSpec ambient)
+    (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (Word codec) ProbComp)
     (source : QueryImpl ((Word codec) + unifSpec) (StateT (Word codec).QueryCache ProbComp))
     (hword : ∀ key, source (.inl key) = sampler.withCaching key)
@@ -639,15 +639,15 @@ theorem transformTotal_cachedWordSource_evalDistEq (codec : Codec protocol U)
 /-- The native word game executes the total wrapper adversary, then reads the verifier view
 from the same word cache, then calls the source decision in the updated ambient world. -/
 theorem playNativeWordGame_nativeWordDirect_eq_run {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+    (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     (source : QueryImpl ((Word codec) + unifSpec) (StateT (Word codec).QueryCache ProbComp))
     (hword : ∀ key, source (.inl key) = sampler.withCaching key)
     (hcoin : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     playNativeWordGame codec world sampler (nativeWordDirectProgram V codec adv) =ᵈ (do
       let a ← world.init
       let z ← (simulateQ (gameImpl world.impl (cachedTotalImpl codec source))

@@ -33,10 +33,10 @@ namespace Interactive.DuplexSponge.TraceTransform
 open OracleComp OracleSpec Interaction PFunctor FreeM D2SQuery DuplexSpongeFS DSTraceStorage
 
 variable {ι StmtIn U Tag : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
 
 /-- Recover a word key only at the first squeeze block of a recorded forward request. -/
-def firstBlockKey (codec : Codec protocol U) [Codec.MessageParser codec]
+def firstBlockKey (codec : Codec protocol U)
     (occurrences : SpongeTable StmtIn U)
     (entry : Tag × Sigma (ambient + duplexSpongeOracle StmtIn U)) :
     Option (StmtIn × Vector U δ × ChallengeNode plainRoles protocol) :=
@@ -56,7 +56,7 @@ def translatedWordKey (entry : Tag × Sigma (ambient + targetSpec StmtIn U δ pr
 
 /-- A complete cache gives one answer for each parsed first block, preserving order and repeats. -/
 theorem traceFromCache_exists
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (occurrences : SpongeTable StmtIn U)
     (cache : (challengeWordSpec StmtIn U δ codec).QueryCache)
     (log : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
@@ -110,7 +110,6 @@ theorem traceFromCache_exists
 theorem fillHistories_keys_iff_firstBlockKeys
     (schedule : StaticProtocol) (sc : StaticCodec U schedule)
     [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     [∀ n, SampleableType (Vector U n)]
     (haligned : sc.ChallengesAligned)
     (log : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
@@ -320,7 +319,6 @@ theorem traceFromCache_fillHistories
     (schedule : StaticProtocol) (sc : StaticCodec U schedule)
     [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
     [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     [∀ n, SampleableType (Vector U n)]
     (haligned : sc.ChallengesAligned)
     (log : TaggedLog Bool (ambient + duplexSpongeOracle StmtIn U))

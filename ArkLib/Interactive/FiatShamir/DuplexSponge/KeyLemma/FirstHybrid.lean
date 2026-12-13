@@ -33,13 +33,13 @@ open scoped ENNReal
 
 variable {ι StmtIn StmtOut U : Type} {ambient : OracleSpec ι} {δ : Nat}
   {schedule : StaticProtocol}
-  {ProverOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
   [SpongeUnit U] [SpongeSize U] [VCVCompatible StmtIn] [VCVCompatible U]
   [SampleableType U] [∀ n, SampleableType (Vector U n)]
   [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
 
 variable (sc : StaticCodec U schedule)
-  [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
+
 
 local notation "C" => StaticCodec.toCodec schedule sc
 local notation "RawPublic" => ambient + duplexSpongeOracle StmtIn U
@@ -64,10 +64,10 @@ private def outputFromCache (p : Prefix) (cache : (challengeWordSpec StmtIn U δ
 variable (world : StatefulOracle unifSpec ambient)
   (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
   (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-    (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut)
+    (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut)
 
 private def rawVerifier (x : ProverResult) : OracleComp Raw (Option StmtOut) :=
-  let tr : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) := ⟨x.2.1, ()⟩
+  let tr : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) := ⟨x.2.1, ()⟩
   liftComp (((Verifier.duplexSpongeFiatShamir V C δ).verify x.1 tr).run) Raw
 
 private def loggedProver (a : world.State) : ProbComp (ProverRun world) :=
@@ -83,9 +83,9 @@ private def projectPrefix (p : ProverResult × QueryLog Raw) (v : Option StmtOut
 
 omit [VCVCompatible StmtIn] [VCVCompatible U] [SampleableType U]
   [∀ n, SampleableType (Vector U n)] [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-  [Codec.MessageParser (StaticCodec.toCodec schedule sc)] in
+ in
 private theorem rawVerifier_log (x : ProverResult) :
-    let tr : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) :=
+    let tr : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) :=
       ⟨x.2.1, ()⟩
     liftComp (((Verifier.duplexSpongeFiatShamir V C δ).verify x.1 tr).run.withQueryLog) Raw =
       (fun z => (z.1, z.2.publicQueries)) <$> (rawVerifier sc V x).withQueryLog := by
@@ -106,7 +106,7 @@ private theorem rawVerifier_log (x : ProverResult) :
 
 omit [VCVCompatible StmtIn] [VCVCompatible U] [SampleableType U]
   [∀ n, SampleableType (Vector U n)] [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-  [Codec.MessageParser (StaticCodec.toCodec schedule sc)] in
+ in
 private theorem dsfsLoggedPrefix_eq_phases :
     dsfsLoggedPrefix V C adv = (do
       let p ← adv.nargProgram.withQueryLog
@@ -387,7 +387,7 @@ theorem hyb0_hyb1_tv_le
     (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut)
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut)
     (Q : ℕ) (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q) :
     ENNReal.ofReal (discreteTVDist (hyb0 world V C adv) (hyb1 world V C adv)) ≤

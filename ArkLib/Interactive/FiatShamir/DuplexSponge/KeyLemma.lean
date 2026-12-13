@@ -32,7 +32,7 @@ open scoped ENNReal
 
 variable {ι StmtIn StmtOut U : Type} {ambient : OracleSpec ι} {δ : Nat}
   {schedule : StaticProtocol}
-  {ProverOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
   [SpongeUnit U] [SpongeSize U] [VCVCompatible StmtIn] [VCVCompatible U]
   [SampleableType U] [∀ n, SampleableType (Vector U n)]
   [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
@@ -43,12 +43,12 @@ variable {ι StmtIn StmtOut U : Type} {ambient : OracleSpec ι} {δ : Nat}
     SampleableType (Move plainRoles (q.val.position schedule.toProtocol))]
 
 variable (sc : StaticCodec U schedule)
-  [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
+
 
 local notation "C" => StaticCodec.toCodec schedule sc
 local notation "Adversary" =>
   AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-    (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut
+    (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut
 local notation "SourceVerifier" =>
   Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut
 local notation:max "capLoss" q:arg =>

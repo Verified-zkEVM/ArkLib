@@ -286,7 +286,7 @@ end LazyCache
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  {δ : Nat} {protocol : Protocol}
+  {δ : Nat} {protocol : ProtocolSpec}
 
 /-- Route a salted keyed challenge query to the challenge component of the word oracle. The
 salt of the key is the first prover message on the node's prefix. -/
@@ -318,7 +318,7 @@ def saltedDirectDecide {StmtOut : Type}
     (stmt : StmtIn) (proof : Proof U δ protocol) :
     OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn
       (saltedProtocol U δ protocol))) (Option StmtOut) :=
-  let tr : Transcript (Protocol.narg (Path (saltedProtocol U δ protocol))) :=
+  let tr : Transcript (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) :=
     ⟨⟨proof.1, proof.2⟩, ()⟩
   liftComp (((prependSaltVerifier (U := U) V δ).fiatShamir.verify stmt tr).run) _
 
@@ -333,11 +333,11 @@ def directDecide {StmtOut : Type}
 /-- The adversary's program followed by the direct verifier: the soundness program of the
 hybrids whose verifier reads its challenges from the word oracle instead of the sponge. -/
 def wordDirectProgram {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     OracleComp (hybridSpec ambient StmtIn U δ codec) (Option (StmtIn × StmtOut)) := do
   let (stmt, ⟨proof, _⟩) ← liftPublic adv.nargProgram
   let verdict ← directDecide V codec stmt proof
@@ -381,7 +381,7 @@ decision. -/
 theorem duplexSpongeFiatShamir_verify_run_eq_completeFromStart {StmtOut : Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (codec : Codec protocol U) (stmt : StmtIn) (proof : Proof U δ protocol) :
-    let tr : Transcript (Protocol.narg (Proof U δ protocol)) := ⟨proof, ()⟩
+    let tr : Transcript (ProtocolSpec.narg (Proof U δ protocol)) := ⟨proof, ()⟩
     ((Verifier.duplexSpongeFiatShamir V codec δ).verify stmt tr).run =
       (liftComp (simulateQ forwardSpongeToFull
           (completeFromStart protocol codec stmt proof.1 proof.2))
@@ -435,7 +435,7 @@ decision. -/
 private theorem liftPublic_duplexSpongeFiatShamir_verify {StmtOut : Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (codec : Codec protocol U) (stmt : StmtIn) (proof : Proof U δ protocol) :
-    let tr : Transcript (Protocol.narg (Proof U δ protocol)) := ⟨proof, ()⟩
+    let tr : Transcript (ProtocolSpec.narg (Proof U δ protocol)) := ⟨proof, ()⟩
     liftPublic (δ := δ) (codec := codec) (liftComp
       ((Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir V codec δ).verify stmt tr).run
       (unifSpec + (ambient + duplexSpongeOracle StmtIn U))) =
@@ -494,11 +494,11 @@ def decideHybrid {StmtOut : Type}
 /-- The DSFS soundness program in the hybrid interface: the adversary, the sponge view, and the
 source decision. -/
 theorem liftPublic_dsfsSoundnessCore {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     liftPublic (δ := δ) (codec := codec) (dsfsSoundnessCore V codec adv) =
       (liftPublic adv.nargProgram >>= fun x =>
         spongeView codec x.1 x.2.1 >>= decideHybrid V codec x.1 x.2.1) := by
@@ -516,11 +516,11 @@ theorem liftPublic_dsfsSoundnessCore {StmtOut : Type}
 omit [SpongeUnit U] in
 /-- The direct soundness program: the adversary, the word view, and the source decision. -/
 private theorem wordDirectProgram_eq {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     wordDirectProgram V codec adv =
       (liftPublic adv.nargProgram >>= fun x =>
         wordView codec x.1 x.2.1 >>= decideHybrid V codec x.1 x.2.1) := by
@@ -543,7 +543,6 @@ variable [DecidableEq StmtIn] [DecidableEq U] [∀ n, SampleableType (Vector U n
 
 /-- An ambient program runs on the ambient state alone. -/
 theorem run_liftAmbientHybrid {α β : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (ambientImpl : QueryImpl ambient (StateT α ProbComp))
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (program : OracleComp ambient β) (s : α × WordState StmtIn U δ codec) :
@@ -564,7 +563,6 @@ theorem run_liftAmbientHybrid {α β : Type} (codec : Codec protocol U)
 
 /-- A sponge program runs on the simulator state alone. -/
 theorem run_liftSponge {α β : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (ambientImpl : QueryImpl ambient (StateT α ProbComp))
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (program : OracleComp (duplexSpongeOracle StmtIn U) β)
@@ -588,7 +586,6 @@ theorem run_liftSponge {α β : Type} (codec : Codec protocol U)
 
 /-- A challenge-word program runs on the word cache alone. -/
 theorem run_liftWord {α β : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (ambientImpl : QueryImpl ambient (StateT α ProbComp))
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (program : OracleComp (challengeWordSpec StmtIn U δ codec) β)
@@ -642,7 +639,6 @@ private theorem challengeWordSource_presample (codec : Codec protocol U)
 /-- A sponge program run by the simulator commutes with presampling the word cache and grows
 it. -/
 theorem spongeRun_presample (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp) {β : Type}
     (program : OracleComp (duplexSpongeOracle StmtIn U) β) :
     PresampleCommutes sampler (Prod.snd : WordState StmtIn U δ codec → _) (fun w c => (w.1, c))
@@ -671,7 +667,7 @@ theorem spongeRun_presample (codec : Codec protocol U)
 
 /-- A native sponge program commutes with presampling and preserves every previously cached
 word. The source answers word queries by lazy caching and private-coin queries by lifting. -/
-theorem cachedTotalRun_presample (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem cachedTotalRun_presample (codec : Codec protocol U)
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (source : QueryImpl (challengeWordSpec StmtIn U δ codec + unifSpec)
       (StateT (challengeWordSpec StmtIn U δ codec).QueryCache ProbComp))
@@ -750,7 +746,6 @@ theorem run_liftComp_ambient {α σ β : Type}
 /-- The word game preserves an invariant of its simulator state and word cache when the sponge
 and word steps preserve it. -/
 private theorem wordGameImpl_preservesInv {α : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (ambientImpl : QueryImpl ambient (StateT α ProbComp))
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (inv : WordState StmtIn U δ codec → Prop)
@@ -788,7 +783,6 @@ variable [DecidableEq StmtIn] [DecidableEq U] [∀ n, SampleableType (Vector U n
 
 /-- A word game of a sequenced program runs the prefix, then the continuation. -/
 private theorem playWordGame_bind {α β : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (first : OracleComp (hybridSpec ambient StmtIn U δ codec) α)
@@ -803,7 +797,6 @@ private theorem playWordGame_bind {α β : Type} (codec : Codec protocol U)
 /-- From any state, the event of the DSFS decision on a collision-free table is bounded by the
 event of the direct decision, when the two views agree on collision-free tables. -/
 private theorem prEvent_spongeView_le_wordView {StmtOut : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
@@ -870,13 +863,13 @@ verifier at the cost of a sponge-table collision, given the deterministic coupli
 every state satisfying an invariant of the word game, the sponge view and the word view agree
 whenever the final table is collision-free. -/
 theorem prEvent_wordGame_le_direct {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (codec : Codec protocol U)
-    [Codec.MessageParser codec] (world : StatefulOracle unifSpec ambient)
+    (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut)
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut)
     (event : Option (StmtIn × StmtOut) → Prop)
     (inv : WordState StmtIn U δ codec → Prop) (hInit : inv ({}, ∅))
     (hSponge : ∀ q w, inv w → ∀ z ∈ support ((simulatorWith codec

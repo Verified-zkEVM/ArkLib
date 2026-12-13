@@ -64,12 +64,11 @@ private theorem run_simulateQ_gameImpl_liftComp {τ α : Type}
       simp [gameImpl]
 
 variable [DecidableEq StmtIn] [DecidableEq U] [∀ n, SampleableType (Vector U n)]
-  {δ : Nat} {protocol : Protocol}
+  {δ : Nat} {protocol : ProtocolSpec}
 
 /-- In a game whose sponge handler is the simulator with a source that forwards private coins,
 replaying the log of a lifted world program gives the final simulator state. -/
 private theorem replaySpongeLog_eq_of_mem_support_liftComp {σ τ α : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (ambientImpl : QueryImpl ambient (StateT σ ProbComp))
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
@@ -89,7 +88,6 @@ private theorem replaySpongeLog_eq_of_mem_support_liftComp {σ τ α : Type} (co
 /-- The word game runs a lifted public program as the game whose simulator reads its blocks from
 the cached word oracle. -/
 private theorem simulateQ_wordGameImpl_liftPublic (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     [DecidableEq (ChallengeNode plainRoles protocol)]
     (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp) {α : Type}
@@ -105,14 +103,14 @@ private theorem simulateQ_wordGameImpl_liftPublic (codec : Codec protocol U)
 replaying the prover's and then the verifier's log of the logged DSFS prefix gives the final
 simulator state. -/
 private theorem replaySpongeLog_dsfsLoggedPrefix_of_mem_support {σ τ StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (codec : Codec protocol U)
-    [Codec.MessageParser codec] (ambientImpl : QueryImpl ambient (StateT σ ProbComp))
+    (ambientImpl : QueryImpl ambient (StateT σ ProbComp))
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut)
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut)
     (s : σ × (SimulatorState StmtIn U δ protocol × τ)) :
     ∀ z ∈ support ((simulateQ (gameImpl ambientImpl (simulatorWith codec source))
         (dsfsLoggedPrefix V codec adv)).run s),
@@ -133,13 +131,13 @@ variable [DecidableEq (ChallengeNode plainRoles protocol)]
   [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
   {StmtOut : Type}
-  {ProverOut WitOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
   {WitIn DecodedWit : Type}
   (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
-      (protocol := Protocol.narg (Proof U δ protocol)) (ProverOut := ProverOut)
+      (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
       (WitOut := WitOut) StmtOut DecodedWit)
   (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (Protocol.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
 
 /-- Fresh blocks with the extractor's filled words have the joint law of output and simulator
 table of the word game followed by the extraction tail reading the final word cache. -/
@@ -147,9 +145,8 @@ theorem playGame_freshBlock_extraction_evalDistEq [Finite U]
     (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     (fun z => (z.1, z.2.1.table)) <$>
         playGame world (simulatorWith (δ := δ) codec freshBlockSource) ({}, ())
           (dsfsExtractionNormal V codec D E adv) =ᵈ
@@ -198,8 +195,8 @@ namespace Interactive.DuplexSponge.D2SQuery
 open OracleComp OracleSpec Interaction PFunctor FreeM
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
-  [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : Protocol}
-  (codec : Codec protocol U) [Codec.MessageParser codec]
+  [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : ProtocolSpec}
+  (codec : Codec protocol U)
 
 section Occurrences
 
@@ -274,11 +271,11 @@ theorem historyImpl_run_liftComp_withQueryLog_occurrences
 /-- The occurrence state of the extraction prefix matches the tagged input to D2STrace. -/
 theorem historyImpl_run_dsfsLoggedPrefix_occurrences
     {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (ambientImpl : QueryImpl ambient (StateT σ ProbComp))
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut)
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut)
     (start : σ × HistoryState StmtIn U δ protocol) :
     ∀ z ∈ support ((simulateQ (gameImpl ambientImpl (historyImpl codec))
         (dsfsLoggedPrefix V codec adv)).run start),
@@ -301,11 +298,11 @@ theorem historyImpl_run_dsfsLoggedPrefix_occurrences
 /-- A stopped history also retains exactly the tagged input to D2STrace. -/
 theorem stoppedHistoryImpl_run_dsfsLoggedPrefix_occurrences
     {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (ambientImpl : QueryImpl ambient (StateT σ ProbComp))
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut)
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut)
     (start : σ × HistoryState StmtIn U δ protocol) (hstart : start.2.table.CollisionFree) :
     ∀ z ∈ support ((simulateQ (optionGameImpl ambientImpl (stoppedHistoryImpl codec))
         (dsfsLoggedPrefix V codec adv)).run start),
@@ -336,7 +333,7 @@ variable {δ : Nat} {schedule : StaticProtocol}
   [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
   [SampleableType U]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
-  {ProverOut WitOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
   {WitIn DecodedWit : Type}
 
 
@@ -351,16 +348,16 @@ local notation "ExtractionOutput" =>
   (StmtIn × DuplexSpongeOutcome (δ := δ) StmtOut ProverOut × Option WitIn)
 
 variable (sc : StaticCodec U schedule)
-  [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
+
 
 local notation "C" => StaticCodec.toCodec schedule sc
 
 variable (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
-      (protocol := Protocol.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
+      (protocol := ProtocolSpec.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
       (WitOut := WitOut) StmtOut DecodedWit)
   (E : Extractor.StraightLine
     (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
-    (Protocol.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
+    (ProtocolSpec.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
         (saltedFamily WitOut))
 
 /-- Run the concrete trace's extractor tail from the final source cache. -/
@@ -404,7 +401,7 @@ theorem prEvent_historyExtraction_le_native
     (world : StatefulOracle unifSpec ambient) (a : world.State)
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut)
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut)
     (event : ExtractionOutput → Prop) :
     prEvent ((simulateQ (gameImpl world.impl (historyImpl (δ := δ) C))
           (dsfsLoggedPrefix V C adv)).run (a, {}) >>= fun z =>
@@ -456,7 +453,7 @@ theorem prEvent_idealExtraction_le_native
     (haligned : sc.ChallengesAligned) (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : Nat)
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : Nat)
     (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q)
     (event : ExtractionOutput → Prop) :

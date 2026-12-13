@@ -27,16 +27,16 @@ variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUn
 
 /-- The DSFS soundness program: choose a statement and proof, then run the compiled verifier.
 It returns the statement with the accepted output, or `none` on rejection. -/
-def dsfsSoundnessCore {δ : Nat} {protocol : Protocol} {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+def dsfsSoundnessCore {δ : Nat} {protocol : ProtocolSpec} {StmtOut : Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U))
       (Option (StmtIn × StmtOut)) := do
   let (stmt, ⟨proof, _⟩) ← adv.nargProgram
-  let tr : Transcript (Protocol.narg (Proof U δ protocol)) := ⟨proof, ()⟩
+  let tr : Transcript (ProtocolSpec.narg (Proof U δ protocol)) := ⟨proof, ()⟩
   let verdict ← liftComp
     ((Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir V codec δ).verify stmt tr).run
     (unifSpec + (ambient + duplexSpongeOracle StmtIn U))
@@ -67,10 +67,10 @@ def playGame {α σ : Type} (ambientWorld : StatefulOracle unifSpec ambient)
 
 /-! ## Sponge handlers -/
 
-variable [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+variable [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
 
 /-- Interpret the simulator's source oracles with a stateful source handler. -/
-noncomputable def simulatorWith {τ : Type} (codec : Codec protocol U) [Codec.MessageParser codec]
+noncomputable def simulatorWith {τ : Type} (codec : Codec protocol U)
     [∀ n, SampleableType (Vector U n)]
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp)) :
     QueryImpl (duplexSpongeOracle StmtIn U)

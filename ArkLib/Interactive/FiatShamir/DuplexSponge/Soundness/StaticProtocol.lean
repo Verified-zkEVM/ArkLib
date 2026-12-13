@@ -5,7 +5,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.Interactive.Protocol
+public import ArkLib.Interactive.ProtocolSpec
 
 /-!
 # Fixed schedules for duplex-sponge soundness proofs
@@ -39,7 +39,7 @@ inductive StaticProtocol : Type 1 where
 namespace StaticProtocol
 
 /-- Embed a static schedule in the interaction tree. -/
-def toProtocol : StaticProtocol → Protocol
+def toProtocol : StaticProtocol → ProtocolSpec
   | .done => .done
   | .message X tail => .message X fun _ => tail.toProtocol
   | .challenge C tail => .challenge C tail.toProtocol

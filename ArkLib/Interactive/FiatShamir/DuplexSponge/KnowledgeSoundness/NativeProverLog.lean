@@ -62,7 +62,7 @@ private theorem withQueryLog_simulateQ_stateful_project
       Prod.map, id_eq, hsourceAppend] using htail
 
 
-variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : Protocol}
+variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
   [DecidableEq StmtIn] [DecidableEq U] [DecidableEq (ChallengeNode plainRoles protocol)]
   [Fintype U]
 
@@ -530,7 +530,7 @@ variable [SpongeSize U] [SpongeUnit U] [∀ n, SampleableType (Vector U n)]
 
 /-- Public logging of `d2sProgram` retains precisely the ambient and decoded source replies,
 including repeated FS keys, and the final state of both the ambient world and FS oracle. -/
-theorem d2sProgram_logged_evalDistEq (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem d2sProgram_logged_evalDistEq (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient) {α : Type}
     (p : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     (a : world.State) :
@@ -544,7 +544,7 @@ theorem d2sProgram_logged_evalDistEq (codec : Codec protocol U) [Codec.MessagePa
 
 
 /-- The FS public log of the partial wrapper records queries up to an abort, if it aborts. -/
-theorem d2sAlgo_logged_evalDistEq (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem d2sAlgo_logged_evalDistEq (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient) {α : Type}
     (p : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     (a : world.State) :

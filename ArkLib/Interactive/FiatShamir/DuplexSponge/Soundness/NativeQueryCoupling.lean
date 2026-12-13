@@ -28,7 +28,7 @@ open DuplexSpongeFS ProverTransform DSTraceStorage
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U] [Fintype U]
   [DecidableEq StmtIn] [DecidableEq U]
-  [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : Protocol}
+  [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : ProtocolSpec}
   (codec : Codec protocol U) [DecidableEq (ChallengeNode plainRoles protocol)]
 
 /-- Interpret the source word oracle by sampling and caching uniform words. -/
@@ -177,8 +177,6 @@ private theorem run_ordinaryForward_uniform (input : CanonicalSpongeState U)
 
 section StepCoupling
 
-variable [Codec.MessageParser codec]
-
 /-- Run one native step after sampling the unexposed parts of preceding source words. -/
 def runCompletedStep {α : Type}
     (occurrences : SpongeTable StmtIn U) (histories : List (SqueezeHistory StmtIn U δ protocol))
@@ -190,7 +188,7 @@ def runCompletedStep {α : Type}
     ((step.run ⟨occurrences, filled.2⟩).run)).run filled.1
   pure (result.1.map fun pair => (pair.1, pair.2, result.2))
 
-omit [Fintype U] [Codec.MessageParser codec] in
+omit [Fintype U] in
 private theorem runCompletedStep_congr {α : Type} (occurrences : SpongeTable StmtIn U)
     (histories : List (SqueezeHistory StmtIn U δ protocol)) (step other : Run StmtIn U δ codec α)
     (h : ∀ filled ∈ support (fillHistories codec histories),
@@ -362,7 +360,6 @@ end StepCoupling
 section StaticProtocol
 
 variable (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
   [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
 
 local notation "C" => StaticCodec.toCodec schedule sc

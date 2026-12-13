@@ -146,7 +146,7 @@ private theorem tagged_roundtrip {α : Type}
   cases kind <;> rfl
 
 /-- The generic real endpoint executes precisely the original salted prover. -/
-private theorem routedProver_real {δ : Nat} (protocol : Protocol)
+private theorem routedProver_real {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ)) (stmt : StmtIn)
     {Out : Type}
@@ -178,7 +178,7 @@ variable {ι StmtIn U Output : Type} {ambient : OracleSpec ι}
   [SpongeUnit U] [SpongeSize U]
 
 /-- The chooser and honest prover in the shared generic source. -/
-def routedProgram {δ : Nat} (protocol : Protocol)
+def routedProgram {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}
@@ -195,7 +195,7 @@ def routedProgram {δ : Nat} (protocol : Protocol)
   pure (aux, proof)
 
 /-- The routed prefix erases to the actual chooser and prover. -/
-theorem routedProgram_real {δ : Nat} (protocol : Protocol)
+theorem routedProgram_real {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}

@@ -23,13 +23,13 @@ namespace Interactive.DuplexSponge
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open scoped NNReal ENNReal
 
-variable {ι StmtIn X : Type} {ambient : OracleSpec ι} {rest : X → Protocol}
+variable {ι StmtIn X : Type} {ambient : OracleSpec ι} {rest : X → ProtocolSpec}
 
 /-- The point probabilities of the first honest prover message on each admissible input,
 using private coins and the stateless ambient handler. -/
 def FirstMessageProbabilityBound
     {WitIn StmtOut WitOut : Type}
-    (R : Interactive.Reduction ambient (Protocol.message X rest)
+    (R : Interactive.Reduction ambient (ProtocolSpec.message X rest)
       StmtIn WitIn StmtOut WitOut)
     (inputRelation : Set (StmtIn × WitIn))
     (ambImpl : QueryImpl ambient ProbComp) (μ : ℝ≥0) : Prop :=
@@ -49,9 +49,9 @@ variable {U : Type} [SpongeSize U] [Finite U]
 The law is evaluated with the same stateless handler for each chooser outcome. -/
 private theorem prEvent_rootCandidate_le
     {WitIn StmtOut WitOut : Type}
-    (R : Interactive.Reduction ambient (Protocol.message X rest)
+    (R : Interactive.Reduction ambient (ProtocolSpec.message X rest)
       StmtIn WitIn StmtOut WitOut)
-    (codec : Codec (Protocol.message X rest) U)
+    (codec : Codec (ProtocolSpec.message X rest) U)
     (inputRelation : Set (StmtIn × WitIn))
     (ambImpl : QueryImpl ambient ProbComp) (μ : ℝ≥0)
     (hμ : FirstMessageProbabilityBound R inputRelation ambImpl μ)
@@ -63,7 +63,7 @@ private theorem prEvent_rootCandidate_le
     Pr{let z ← simulateQ (QueryImpl.id' unifSpec + ambImpl) (R.prover stmt wit)}[
       PrefixCandidate trace HonestTraversal.capacity rateList root
         (codec.encode ⟨.inl (), rfl⟩ z.1)] ≤ (Q : ℝ≥0∞) * μ := by
-  let node : MessageNode (Protocol.message X rest) := ⟨.inl (), rfl⟩
+  let node : MessageNode (ProtocolSpec.message X rest) := ⟨.inl (), rfl⟩
   let encode : X ↪ Vector U (codec.messageSize node) :=
     ⟨codec.encode node, codec.encode_injective node⟩
   refine (prEvent_prefixCandidate_le trace HonestTraversal.capacity rateList root encode
@@ -107,11 +107,11 @@ theorem prEvent_monitoredHonest_firstMessage_le
     (ambImpl : QueryImpl ambient ProbComp)
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
     (p : Equiv.Perm (CanonicalSpongeState U))
-    (codec : Codec (Protocol.message X rest) U) {δ : ℕ}
+    (codec : Codec (ProtocolSpec.message X rest) U) {δ : ℕ}
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ)) (stmt : StmtIn)
     {Out : Type}
     (prover : ProverStrategy (unifSpec + ambient)
-      (Protocol.message X rest) (fun _ => Out))
+      (ProtocolSpec.message X rest) (fun _ => Out))
     (st : PUnit × CapacityMonitor.History (CanonicalSpongeState U) × Bool)
     (event : X → Prop) :
     Pr{let z ← (simulateQ (CapacityMonitor.monitor
@@ -146,9 +146,9 @@ remaining program can affect the transcript or table, but it keeps the first mes
 theorem prEvent_monitored_honest_rootCandidate_le
     [Finite U]
     {WitIn StmtOut WitOut : Type}
-    (R : Interactive.Reduction ambient (Protocol.message X rest)
+    (R : Interactive.Reduction ambient (ProtocolSpec.message X rest)
       StmtIn WitIn StmtOut WitOut)
-    (codec : Codec (Protocol.message X rest) U) {δ : ℕ}
+    (codec : Codec (ProtocolSpec.message X rest) U) {δ : ℕ}
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     (inputRelation : Set (StmtIn × WitIn))
     (ambImpl : QueryImpl ambient ProbComp) (μ : ℝ≥0)

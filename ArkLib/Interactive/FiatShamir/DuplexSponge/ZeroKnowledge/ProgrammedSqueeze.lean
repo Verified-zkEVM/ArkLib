@@ -365,8 +365,8 @@ omit [VCVCompatible U] in
 private theorem rateBlocksVector_partial (m len : ℕ) (head : Vector U len)
     (hlen : len < (SpongeSize.R U)) :
     rateBlocksVector (U := U) (m + 1) head.toList = (do
-      let pad ← uniformSample (Vector U ((SpongeSize.R U) - len))
-        (h := sampleableVector U _)
+      let _ : SampleableType U := FinEnum.SampleableType U
+      let pad ← SampleableType.vector U ((SpongeSize.R U) - len)
       let blocks ← rateBlocksVector (U := U) m []
       pure (blocks.insertIdx 0 ((head ++ pad).cast (Nat.add_sub_of_le hlen.le)))) := by
   have ht : head.toList.take (SpongeSize.R U) = head.toList :=
@@ -379,12 +379,6 @@ private theorem rateBlocksVector_partial (m len : ℕ) (head : Vector U len)
   congr! 2 <;> simp_all only [List.get_eq_getElem, bind_pure_comp,
     Vector.insertIdx_zero, Functor.map_map, List.take_eq_self_iff, List.drop_eq_nil_iff,
     Vector.length_toList, List.length_take, Nat.min_eq_right hlen.le]
-  · have hidx : (head.toList.take (SpongeSize.R U)).length = len := by
-      simp [Nat.min_eq_right hlen.le]
-    let sampler (k : ℕ) : SampleableType (Vector U (SpongeSize.R U - k)) :=
-      sampleableVector U _
-    change HEq (sampler (head.toList.take (SpongeSize.R U)).length) (sampler len)
-    rw [hidx]
   · rename_i pad₁ pad₂ hpad
     have hp := vectorToList_heq (by simp [Nat.min_eq_right hlen.le]) pad₁ pad₂ hpad
     rw [List.drop_of_length_le (by simpa using hlen.le)]
@@ -449,10 +443,10 @@ private theorem evalDist_uniform_rateBlocks_bind {A : Type} (m len : ℕ)
               ((units ++ pad).cast (Nat.add_sub_of_le hshort.le)))] := by
           refine evalDist_bind_congr _ _ _ fun units => ?_
           let : MeasurableSpace (Vector U ((SpongeSize.R U) - len)) := ⊤
-          have hpad : 𝒟[uniformSample (Vector U ((SpongeSize.R U) - len))
-              (h := sampleableVector U _)] =
-              𝒟[$ᵗ (Vector U ((SpongeSize.R U) - len))] :=
-            SampleableType.evalDist_uniformSample_inst_irrel _ _
+          have hpad :
+              𝒟[@SampleableType.vector U (FinEnum.SampleableType U) ((SpongeSize.R U) - len)] =
+              𝒟[$ᵗ (Vector U ((SpongeSize.R U) - len))] := by
+            rw [SampleableType.evalDist_vector, SampleableType.evalDist_uniformSample]
           refine (((evalDistEq_iff_evalDist_eq.mpr hpad).bind_left _).evalDist_eq).trans ?_
           refine evalDist_bind_congr _ _ _ fun pad => ?_
           have h := ih 0 (Nat.zero_le _) (fun _ tail => next units.toList
@@ -562,7 +556,7 @@ private theorem evalDist_uniformProgram_capacities (sponge : CanonicalDuplexSpon
   let : MeasurableSpace (Vector (Vector U (SpongeSize.C U))
     (Nat.ceil ((len : ℚ) / SpongeSize.R U))) := ⊤
   refine ((evalDistEq_iff_evalDist_eq.mpr ?_).bind_left _).evalDist_eq
-  exact SampleableType.evalDist_uniformSample_inst_irrel _ _
+  rw [SampleableType.evalDist_vector, SampleableType.evalDist_uniformSample]
 
 /-- The complete programmed output is obtained from IID full states, retaining the encoded word,
 final sponge and every edge. -/

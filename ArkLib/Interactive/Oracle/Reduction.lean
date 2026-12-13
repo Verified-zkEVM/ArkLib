@@ -55,7 +55,7 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 /-- An honest oracle prover of the oracle protocol `protocol`. On an input statement, the data of
 the input oracles and a witness, it plays the protocol with private coins `unifSpec`, and
 outputs an output claim (a statement with the data of the output oracles) and a witness. -/
-abbrev OracleProver (protocol : OracleProtocol)
+abbrev OracleProver (protocol : OracleProtocolSpec)
     (StmtIn : Type) (inputOracles : OracleBundle) (WitIn StmtOut : Type)
     (outputOracles : OracleBundle) (WitOut : Type) :=
   StmtIn → inputOracles.Data → WitIn →
@@ -68,7 +68,7 @@ oracles and the oracle messages of the run, and outputs a statement and output o
 
 `Readable.OracleReduction` gives the same pair with the readable prover, and
 `Readable.OracleReduction.equiv` identifies the two forms. -/
-structure OracleReduction (protocol : OracleProtocol)
+structure OracleReduction (protocol : OracleProtocolSpec)
     (StmtIn : Type) (inputOracles : OracleBundle) (WitIn : Type)
     (StmtOut : Type) (outputOracles : OracleBundle) (WitOut : Type) where
   /-- The honest prover reads the input oracle data and has private coins. -/
@@ -78,14 +78,14 @@ structure OracleReduction (protocol : OracleProtocol)
 
 /-- An oracle proof: an oracle reduction whose verifier only accepts or rejects, has no output
 oracles, and whose prover outputs nothing. -/
-abbrev OracleProof (protocol : OracleProtocol)
+abbrev OracleProof (protocol : OracleProtocolSpec)
     (StmtIn : Type) (inputOracles : OracleBundle) (WitIn : Type) :=
   OracleReduction protocol StmtIn inputOracles WitIn Unit OracleBundle.empty Unit
 
 /-- Run the honest prover against the oracle verifier on the input statement, the input oracle
 data and the witness. The result keeps a rejection as `none`. This is the oracle form of
 `Reduction.runOutcome`. -/
-def OracleReduction.runOutcome {protocol : OracleProtocol}
+def OracleReduction.runOutcome {protocol : OracleProtocolSpec}
     {StmtIn : Type} {inputOracles : OracleBundle} {WitIn : Type}
     {StmtOut : Type} {outputOracles : OracleBundle} {WitOut : Type}
     (R : OracleReduction protocol StmtIn inputOracles WitIn StmtOut outputOracles WitOut)
@@ -98,7 +98,7 @@ def OracleReduction.runOutcome {protocol : OracleProtocol}
 /-- `OracleReduction.runOutcome` with rejection as failure of `OptionT`: an accepted run returns
 the transcript, the prover's output, the output statement and the output oracle data. This is
 the oracle form of `Reduction.run`. -/
-def OracleReduction.run {protocol : OracleProtocol}
+def OracleReduction.run {protocol : OracleProtocolSpec}
     {StmtIn : Type} {inputOracles : OracleBundle} {WitIn : Type}
     {StmtOut : Type} {outputOracles : OracleBundle} {WitOut : Type}
     (R : OracleReduction protocol StmtIn inputOracles WitIn StmtOut outputOracles WitOut)
@@ -119,7 +119,7 @@ On an input statement, the input oracle data and a witness, `prover` plays the p
 an output claim and a witness. `verifier` decides at the end of the run. Its decision may query
 the input oracles and the oracle messages, and its output oracles are implemented from the input
 oracles and the oracle messages. -/
-structure OracleReduction (protocol : OracleProtocol)
+structure OracleReduction (protocol : OracleProtocolSpec)
     (StmtIn : Type) (inputOracles : OracleBundle) (WitIn : Type)
     (StmtOut : Type) (outputOracles : OracleBundle) (WitOut : Type) where
   /-- The honest prover reads the input oracle data and has private coins. -/
@@ -131,7 +131,7 @@ structure OracleReduction (protocol : OracleProtocol)
 
 namespace OracleReduction
 
-variable {protocol : OracleProtocol} {StmtIn : Type}
+variable {protocol : OracleProtocolSpec} {StmtIn : Type}
   {inputOracles : OracleBundle} {WitIn : Type} {StmtOut : Type}
   {outputOracles : OracleBundle} {WitOut : Type}
 

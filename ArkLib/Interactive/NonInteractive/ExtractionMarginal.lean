@@ -29,10 +29,10 @@ open scoped ENNReal
 
 variable {ι StmtIn ProofType : Type} {ambient : OracleSpec ι}
   {StmtOut : Type}
-  {ProverOut WitOut : Transcript (Protocol.narg ProofType) → Type}
+  {ProverOut WitOut : Transcript (ProtocolSpec.narg ProofType) → Type}
   {WitIn : Type}
 
-local notation "RunOutcome" => Outcome plainRoles (Protocol.narg ProofType) ProverOut StmtOut
+local notation "RunOutcome" => Outcome plainRoles (ProtocolSpec.narg ProofType) ProverOut StmtOut
 
 /-- The extraction failure event: the verifier accepts a valid decoded output and the extractor
 returns no valid input witness. -/
@@ -43,11 +43,11 @@ def NARG.extractionFailure {O : Type} (inputRelation : Set (StmtIn × WitIn))
 /-- The logged run of the one-message prover and of the verifier's decision: the statement, the
 outcome, the prover's log and the decision log. -/
 private def loggedRun (V : NARG.Verifier ambient StmtIn ProofType StmtOut)
-    (adv : AdaptiveProver ambient StmtIn (Protocol.narg ProofType) ProverOut) :
+    (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut) :
     OracleComp (unifSpec + ambient)
       (StmtIn × RunOutcome × (QueryLog (unifSpec + ambient) × QueryLog ambient)) := do
   let (z, log) ← adv.nargProgram.withQueryLog
-  let tr : Transcript (Protocol.narg ProofType) := ⟨z.2.1, ()⟩
+  let tr : Transcript (ProtocolSpec.narg ProofType) := ⟨z.2.1, ()⟩
   let (verdict, decision) ← liftComp (V.verify z.1 tr).run.withQueryLog
     (unifSpec + ambient)
   pure ⟨z.1, ⟨tr, z.2.2, verdict⟩, (log, decision)⟩
@@ -55,10 +55,10 @@ private def loggedRun (V : NARG.Verifier ambient StmtIn ProofType StmtOut)
 /-- The extraction step after the logged run. -/
 private def extractAfter
     (reader : StmtIn → Extractor.OutputReader
-      (roles := plainRoles) (protocol := Protocol.narg ProofType)
+      (roles := plainRoles) (protocol := ProtocolSpec.narg ProofType)
       (ProverOut := ProverOut) (WitOut := WitOut)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient (Protocol.narg ProofType) StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
     (a : StmtIn × RunOutcome × (QueryLog (unifSpec + ambient) × QueryLog ambient)) :
     OracleComp (unifSpec + ambient) (Option WitIn) :=
   match h : a.2.1.2.2 with
@@ -71,11 +71,11 @@ extraction step. -/
 private theorem observation_map_extractionProgram
     (V : NARG.Verifier ambient StmtIn ProofType StmtOut)
     (reader : StmtIn → Extractor.OutputReader
-      (roles := plainRoles) (protocol := Protocol.narg ProofType)
+      (roles := plainRoles) (protocol := ProtocolSpec.narg ProofType)
       (ProverOut := ProverOut) (WitOut := WitOut)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient (Protocol.narg ProofType) StmtIn WitIn WitOut)
-    (adv : AdaptiveProver ambient StmtIn (Protocol.narg ProofType) ProverOut) :
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
+    (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut) :
     ExtractionInterface.observation <$> NARG.extractionProgram V reader E adv =
       loggedRun V adv >>= fun a =>
         (fun _ => (a.1, a.2.1)) <$> extractAfter reader E a := by
@@ -94,10 +94,10 @@ private theorem fst_map_withQueryLog_run {κ α : Type} {spec : OracleSpec κ}
 
 /-- Without its logs, the logged run is the program of the adaptive run. -/
 private theorem observation_map_loggedRun (V : NARG.Verifier ambient StmtIn ProofType StmtOut)
-    (adv : AdaptiveProver ambient StmtIn (Protocol.narg ProofType) ProverOut) :
+    (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut) :
     (fun a => (a.1, a.2.1)) <$> loggedRun V adv = (do
       let (stmt, ⟨p, out⟩) ← adv.nargProgram
-      let tr : Transcript (Protocol.narg ProofType) := ⟨p, ()⟩
+      let tr : Transcript (ProtocolSpec.narg ProofType) := ⟨p, ()⟩
       let v ← liftComp (V.verify stmt tr).run (unifSpec + ambient)
       pure (stmt, (⟨tr, out, v⟩ : RunOutcome))) := by
   conv_rhs => rw [← fst_map_withQueryLog_run adv.nargProgram, bind_map_left]
@@ -112,11 +112,11 @@ theorem NARG.Verifier.experiment_adaptiveExtractionGame_marginal
     (V : NARG.Verifier ambient StmtIn ProofType StmtOut)
     (world : StatefulOracle unifSpec ambient)
     (reader : StmtIn → Extractor.OutputReader
-      (roles := plainRoles) (protocol := Protocol.narg ProofType)
+      (roles := plainRoles) (protocol := ProtocolSpec.narg ProofType)
       (ProverOut := ProverOut) (WitOut := WitOut)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient (Protocol.narg ProofType) StmtIn WitIn WitOut)
-    (adv : AdaptiveProver ambient StmtIn (Protocol.narg ProofType) ProverOut) :
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
+    (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut) :
     letI : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
     letI : MeasurableSpace (StmtIn × RunOutcome) := ⊤
     𝒟[(world.prod (.fresh _)).experiment (V.adaptiveExtractionGame reader E adv)].map
@@ -126,8 +126,8 @@ theorem NARG.Verifier.experiment_adaptiveExtractionGame_marginal
   let : MeasurableSpace (StmtIn × RunOutcome) := ⊤
   rw [← evalDist_map _ measurable_from_top,
     NARG.adaptiveExtractionGame_eq, NARG.adaptiveRun_eq,
-    Protocol.narg.experiment_prod _ (.fresh _) PUnit.unit rfl,
-    Protocol.narg.experiment_prod _ (.fresh _) PUnit.unit rfl, ← StatefulOracle.experiment_map,
+    ProtocolSpec.narg.experiment_prod _ (.fresh _) PUnit.unit rfl,
+    ProtocolSpec.narg.experiment_prod _ (.fresh _) PUnit.unit rfl, ← StatefulOracle.experiment_map,
     observation_map_extractionProgram, ← observation_map_loggedRun]
   refine EvalDistEq.evalDist_eq ?_
   simp only [StatefulOracle.experiment, StatefulOracle.runGame]
@@ -141,11 +141,11 @@ theorem NARG.Verifier.experiment_adaptiveExtractionGame_bad_eq
     (world : StatefulOracle unifSpec ambient)
     (inputRelation : Set (StmtIn × WitIn))
     (reader : StmtIn → Extractor.OutputReader
-      (roles := plainRoles) (protocol := Protocol.narg ProofType)
+      (roles := plainRoles) (protocol := ProtocolSpec.narg ProofType)
       (ProverOut := ProverOut) (WitOut := WitOut)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient (Protocol.narg ProofType) StmtIn WitIn WitOut)
-    (adv : AdaptiveProver ambient StmtIn (Protocol.narg ProofType) ProverOut)
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
+    (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut)
     (valid : StmtIn → RunOutcome → Prop) :
     letI : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
     𝒟[(world.prod (.fresh _)).experiment (V.adaptiveExtractionGame reader E adv)]
@@ -154,6 +154,6 @@ theorem NARG.Verifier.experiment_adaptiveExtractionGame_bad_eq
         NARG.extractionFailure inputRelation valid z] := by
   let : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
   rw [← prEvent_eq_evalDist_of_discrete,
-    NARG.adaptiveExtractionGame_eq, Protocol.narg.experiment_prod _ (.fresh _) PUnit.unit rfl]
+    NARG.adaptiveExtractionGame_eq, ProtocolSpec.narg.experiment_prod _ (.fresh _) PUnit.unit rfl]
 
 end Interactive

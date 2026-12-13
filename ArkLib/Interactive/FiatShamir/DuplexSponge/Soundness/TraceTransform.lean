@@ -40,7 +40,7 @@ open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 open DuplexSpongeFS DSTraceStorage
 
 variable {ι StmtIn U Tag : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
 
 /-- The source log with explicit caller-supplied tags, such as prover or verifier. -/
 abbrev TaggedLog (Tag : Type) {κ : Type} (spec : OracleSpec κ) :=
@@ -63,12 +63,12 @@ def forwardTable (log : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U)) :
     | _ => true
 
 /-- Canonical verifier-message queries keyed by statement, salt and interaction-tree node. -/
-def targetSpec (StmtIn U : Type) (δ : Nat) (protocol : Protocol) :
+def targetSpec (StmtIn U : Type) (δ : Nat) (protocol : ProtocolSpec) :
     OracleSpec (StmtIn × Vector U δ × ChallengeNode plainRoles protocol) :=
   fun key => Move plainRoles (key.2.2.val.position protocol)
 
 /-- Stored encoded verifier messages. The list lookup uses complete keys, including their node. -/
-abbrev Memo (StmtIn U : Type) (δ : Nat) {protocol : Protocol} (codec : Codec protocol U) :=
+abbrev Memo (StmtIn U : Type) (δ : Nat) {protocol : ProtocolSpec} (codec : Codec protocol U) :=
   List ((key : StmtIn × Vector U δ × ChallengeNode plainRoles protocol) ×
     Vector U (codec.challengeSize key.2.2))
 
@@ -92,7 +92,7 @@ def lookupOrLookAhead (codec : Codec protocol U)
 /-- **[CO25, §5.5.2]** Translate the combined tagged prover and verifier log. The whole source
 log determines first-occurrence directions for BackTrack; only hash and forward entries supply
 the LookAhead table. The output preserves the order of source occurrences. -/
-def d2sTrace (codec : Codec protocol U) [Codec.MessageParser codec]
+def d2sTrace (codec : Codec protocol U)
     (log : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U)) :
     OptionT (OracleComp (Unit →ₒ U))
       (TaggedLog Tag (ambient + targetSpec StmtIn U δ protocol)) := do
@@ -131,7 +131,7 @@ theorem lookupOrLookAhead_of_cached (codec : Codec protocol U)
   simp [lookupOrLookAhead, h]
 
 /-- A log consisting solely of ambient queries is passed through, including all its tags. -/
-theorem d2sTrace_ambient (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem d2sTrace_ambient (codec : Codec protocol U)
     (log : TaggedLog Tag ambient) :
     d2sTrace (StmtIn := StmtIn) (δ := δ) codec
       (log.map fun (tag, entry) => (tag, ⟨.inl entry.1, entry.2⟩)) =
@@ -151,7 +151,7 @@ theorem d2sTrace_ambient (codec : Codec protocol U) [Codec.MessageParser codec]
 
 /-- Query keys emitted by D2STrace, with their original tags and occurrence order.
 Only first-block squeeze boundaries emit verifier-message keys; no deduplication is performed. -/
-def recoveredQueryKeys (codec : Codec protocol U) [Codec.MessageParser codec]
+def recoveredQueryKeys (codec : Codec protocol U)
     (occurrences : SpongeTable StmtIn U)
     (log : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U)) :
     List (Tag × (ambient + targetSpec StmtIn U δ protocol).Domain) :=
@@ -166,7 +166,6 @@ def recoveredQueryKeys (codec : Codec protocol U) [Codec.MessageParser codec]
 /-- Every successful scan emits exactly the recovered query keys, including repeated keys and
 caller tags. This statement holds for every possible result of the private-coin queries. -/
 private theorem d2sTrace_go_queryKeys_of_mem_support (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (occurrences table : SpongeTable StmtIn U)
     (remaining : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
     (memo : Memo StmtIn U δ codec)
@@ -226,7 +225,7 @@ private theorem d2sTrace_go_queryKeys_of_mem_support (codec : Codec protocol U)
 
 /-- Every successful D2STrace run preserves the order, tags and multiplicity of recovered query
 keys, for every possible private-coin outcome. -/
-theorem d2sTrace_queryKeys_of_mem_support (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem d2sTrace_queryKeys_of_mem_support (codec : Codec protocol U)
     (log : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
     (translated : TaggedLog Tag (ambient + targetSpec StmtIn U δ protocol))
     (h : some translated ∈ support (d2sTrace codec log).run) :

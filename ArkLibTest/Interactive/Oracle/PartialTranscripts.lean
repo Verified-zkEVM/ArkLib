@@ -18,7 +18,7 @@ namespace Interactive.PartialTranscriptsTests
 
 -- Prefix fixture: the old layer's public node is re-authored as a prover message.
 /-- One hidden `Bool` oracle message followed by a public `Fin 3` message. -/
-def mixed : OracleProtocol :=
+def mixed : OracleProtocolSpec :=
   .liftBind (.oracle Bool OracleInterface.instDefault)
     (fun _ => .liftBind (.message (Fin 3)) (fun _ => .pure ⟨⟩))
 
@@ -31,7 +31,7 @@ def sent (message : Bool) : PartialTranscriptAt oracleRoles afterSend := ⟨⟨m
 
 /-- A partial transcript of `mixed` packaged with its cursor. -/
 abbrev MixedPrefix :=
-  (t : OracleProtocol) × (pathPrefix : Cursor.Spine mixed t) × PartialTranscriptAt oracleRoles
+  (t : OracleProtocolSpec) × (pathPrefix : Cursor.Spine mixed t) × PartialTranscriptAt oracleRoles
     pathPrefix
 
 /-- The packaged partial transcript after sending `message`. -/
@@ -75,12 +75,12 @@ theorem root_sent_after_send (message : Bool) :
 
 -- Prefix 4, additional check: a decision at the root is a decision on the empty prefix of
 -- `mixed = (.pure ⟨⟩).append (fun _ => mixed)`, which has no oracle.
-example : (FreeM.pure ⟨⟩ : OracleProtocol).append (fun _ => mixed) = mixed := rfl
+example : (FreeM.pure ⟨⟩ : OracleProtocolSpec).append (fun _ => mixed) = mixed := rfl
 
 example : IsEmpty (OracleMessageIndex (.pure ⟨⟩) ⟨⟩) := inferInstanceAs (IsEmpty PEmpty)
 
 /-- One send of an oracle message of type `Empty`. -/
-def emptySend : OracleProtocol :=
+def emptySend : OracleProtocolSpec :=
   .liftBind (.oracle Empty OracleInterface.instDefault) (fun _ => .pure ⟨⟩)
 
 -- Prefix 5, restated: the root partial transcript exists for the oracle message type `Empty`, and
@@ -112,7 +112,7 @@ example : PartialTranscriptAt.complete oracleRoles full fullMoves = ⟨true, (2 
 example : fullMoves.1.1 = true := rfl
 
 /-- The prefix protocol that ends immediately after the oracle send, before the public choice. -/
-def oraclePrefix : OracleProtocol :=
+def oraclePrefix : OracleProtocolSpec :=
   .liftBind (.oracle Bool OracleInterface.instDefault) (fun _ => .pure ⟨⟩)
 
 /-- The crossed-send prefix followed by the public future is exactly the original protocol. -/

@@ -1137,10 +1137,10 @@ theorem Records.backtrackChain_ne_err {occurrences table : SpongeTable StmtIn U}
   · intro h; cases h
   · intro h; cases h
 
-/-- Protocol-key recovery cannot report a BackTrack error on a recorded collision-free execution.
+/-- Key recovery cannot report a BackTrack error on a recorded collision-free execution.
 Malformed message encodings may still give `noResult`. -/
-theorem Records.backtrackSqueezeKey_ne_err {δ : Nat} {protocol : Protocol}
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem Records.backtrackSqueezeKey_ne_err {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U)
     {occurrences table : SpongeTable StmtIn U}
     (hrecord : Records occurrences table) (hcf : table.CollisionFree)
     (input : CanonicalSpongeState U) :

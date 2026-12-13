@@ -117,7 +117,7 @@ auxiliary oracle of the generic permutation-programming game.
 
 namespace Interactive.DuplexSponge.FixedWorld
 
-open OracleComp OracleSpec MeasureTheory PermutationTrace
+open OracleComp OracleSpec MeasureTheory RandomPermutation
 open scoped ENNReal
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι}

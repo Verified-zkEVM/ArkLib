@@ -51,7 +51,7 @@ private theorem support_simulateQ_run_mono {κ α σ : Type} {spec : OracleSpec 
     exact ⟨⟨ans, s'⟩, h q s hstep, ih ans s' hrest⟩
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
   [∀ n, SampleableType (Vector U n)] [DecidableEq (ChallengeNode plainRoles protocol)]
   (codec : Codec protocol U)
 
@@ -122,8 +122,6 @@ private theorem cachedWordSourceImpl_support (world : StatefulOracle unifSpec am
     exact Set.image_mono
       (withCaching_support_mono _ _ h key c)
 
-variable [Codec.MessageParser codec]
-
 /-- The total native tracker records the same possible states when using the larger word law. -/
 private theorem trackedTotalImpl_support
     (sampler : QueryImpl Words ProbComp)
@@ -163,7 +161,7 @@ variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeUnit U] [SpongeSi
   [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
   [∀ n, SampleableType (Vector U n)]
 
-variable (sc : StaticCodec U schedule) [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
+variable (sc : StaticCodec U schedule)
 local notation "C" => StaticCodec.toCodec schedule sc
 local notation "Word" => challengeWordSpec StmtIn U δ C
 local notation "Forward" => duplexSpongeForwardOracle StmtIn U
@@ -176,11 +174,11 @@ section Replay
 
 variable {StmtOut : Type}
   {ProverOut :
-    Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+    Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
 
 local notation "Adversary" =>
   AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-    (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut
+    (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut
 local notation "Answer" =>
   (StmtIn × (proof : Proof U δ schedule.toProtocol) × ProverOut (Sigma.mk proof ()))
 local notation "Init" => (TrackedWordState.mk [] {} ∅ false : Tracked)
@@ -337,9 +335,9 @@ end Replay
 section LoggedVerifier
 
 variable {StmtOut : Type}
-  {ProverOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
 local notation "Adversary" => AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-    (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut
+    (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut
 local notation "Answer" =>
   (StmtIn × (proof : Proof U δ schedule.toProtocol) × ProverOut (Sigma.mk proof ()))
 local notation "Init" => (TrackedWordState.mk [] {} ∅ false : Tracked)
@@ -351,7 +349,7 @@ local notation "TrackedState" τ => LoggedTrackedState ambient StmtIn δ C τ
 private def verifierProgram
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (x : Answer) : OracleComp Full (Option StmtOut) :=
-  let tr : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) :=
+  let tr : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) :=
     ⟨x.2.1, ()⟩
   liftComp (((Verifier.duplexSpongeFiatShamir V C δ).verify x.1 tr).run) Full
 

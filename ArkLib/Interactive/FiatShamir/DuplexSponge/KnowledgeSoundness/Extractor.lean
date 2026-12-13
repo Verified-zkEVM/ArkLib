@@ -35,7 +35,7 @@ straight-line extractor of the DSFS verifier. It makes no sponge query:
 
 Steps 3 and 4 form `extractWithWords`, whose interface has no sponge oracle.
 
-The replay uses BackTrack and `Codec.MessageParser` to recover the encoded prover messages.
+The replay uses BackTrack and `Codec.parse` to recover the encoded prover messages.
 The remaining `noncomputable` declarations use classical equality in the programmed-key cache;
 key recovery does not choose an existential transcript.
 -/
@@ -46,7 +46,7 @@ namespace Interactive.DuplexSponge
 
 open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
-variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : Protocol}
+variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
 
 /-! ## Replaying the simulator on a query log -/
 
@@ -58,7 +58,7 @@ variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
 state unchanged. A fresh answer is recorded in the table; a fresh forward answer at the honest
 input of a squeeze key not yet programmed also programs that key. This is the bookkeeping of
 `simulatorImpl`, with the sampled values read from the answer. -/
-noncomputable def replaySpongeEntry (codec : Codec protocol U) [Codec.MessageParser codec]
+noncomputable def replaySpongeEntry (codec : Codec protocol U)
     (sim : SimulatorState StmtIn U δ protocol) :
     (q : (duplexSpongeOracle StmtIn U).Domain) → (duplexSpongeOracle StmtIn U).Range q →
       SimulatorState StmtIn U δ protocol
@@ -81,7 +81,7 @@ noncomputable def replaySpongeEntry (codec : Codec protocol U) [Codec.MessagePar
       | none => { sim with table := .inverse input output :: sim.table }
 
 /-- Replay one entry of a public log: world entries leave the simulator state unchanged. -/
-noncomputable def replayLogEntry (codec : Codec protocol U) [Codec.MessageParser codec]
+noncomputable def replayLogEntry (codec : Codec protocol U)
     (sim : SimulatorState StmtIn U δ protocol) :
     ((t : (ambient + duplexSpongeOracle StmtIn U).Domain) ×
       (ambient + duplexSpongeOracle StmtIn U).Range t) → SimulatorState StmtIn U δ protocol
@@ -89,7 +89,7 @@ noncomputable def replayLogEntry (codec : Codec protocol U) [Codec.MessageParser
   | ⟨.inr q, answer⟩ => replaySpongeEntry codec sim q answer
 
 /-- Replay the sponge entries of a public log, oldest first, from a simulator state. -/
-noncomputable def replaySpongeLog (codec : Codec protocol U) [Codec.MessageParser codec]
+noncomputable def replaySpongeLog (codec : Codec protocol U)
     (sim : SimulatorState StmtIn U δ protocol)
     (log : QueryLog (ambient + duplexSpongeOracle StmtIn U)) :
     SimulatorState StmtIn U δ protocol :=
@@ -107,7 +107,7 @@ variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
 /-- The word key whose first block a sponge query programs, if it does: a fresh forward query at
 the honest input of a squeeze key not yet programmed, when no block of that key's word is
 programmed yet. The translated prover makes its keyed query exactly at such a sponge query. -/
-noncomputable def firstProgrammedWordKey (codec : Codec protocol U) [Codec.MessageParser codec]
+noncomputable def firstProgrammedWordKey (codec : Codec protocol U)
     (sim : SimulatorState StmtIn U δ protocol) :
     (duplexSpongeOracle StmtIn U).Domain →
       Option (StmtIn × Vector U δ × ChallengeNode plainRoles protocol)
@@ -130,7 +130,7 @@ def keyedEntry (keyed : (keyedChallengeSpec StmtIn (saltedProtocol U δ protocol
 /-- The public log of the translated prover read off the DSFS adversary's public log: world
 entries are copied, and the keyed entry of a word key, with its cached challenge, is inserted at
 the sponge entry that first programs a block of that word. -/
-noncomputable def fiatShamirProverLog (codec : Codec protocol U) [Codec.MessageParser codec]
+noncomputable def fiatShamirProverLog (codec : Codec protocol U)
     (keyed : (keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)).QueryCache) :
     SimulatorState StmtIn U δ protocol → QueryLog (ambient + duplexSpongeOracle StmtIn U) →
       QueryLog (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
@@ -184,11 +184,11 @@ on the salted transcript, answering its keyed queries from the keyed challenges 
 uniform challenges. It fails when a challenge of the salted path is missing. Its interface has
 no sponge. -/
 noncomputable def extractWithWords (codec : Codec protocol U)
-    [Codec.MessageParser codec] {WitIn : Type}
-    {WitOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+ {WitIn : Type}
+    {WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (Protocol.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
-    (stmt : StmtIn) (tr : Transcript (Protocol.narg (Proof U δ protocol)))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
+    (stmt : StmtIn) (tr : Transcript (ProtocolSpec.narg (Proof U δ protocol)))
     (out : WitOut tr) (proveLog : QueryLog (ambient + duplexSpongeOracle StmtIn U))
     (verifyLog : QueryLog ambient) (words : (challengeWordSpec StmtIn U δ codec).QueryCache) :
     OracleComp (unifSpec + ambient) (Option WitIn) :=
@@ -209,12 +209,12 @@ the word keys of the programmed blocks with those blocks written in (`fillWords`
 query. The replay runs BackTrack and the supplied message parser; classical equality in the
 programmed-key cache is the remaining noncomputable operation. -/
 noncomputable def dsfsExtractor (codec : Codec protocol U)
-    [Codec.MessageParser codec] {WitIn : Type}
-    {WitOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+ {WitIn : Type}
+    {WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (Protocol.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut)) :
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut)) :
     Extractor.StraightLine (ambient + duplexSpongeOracle StmtIn U)
-      (Protocol.narg (Proof U δ protocol)) StmtIn WitIn WitOut :=
+      (ProtocolSpec.narg (Proof U δ protocol)) StmtIn WitIn WitOut :=
   fun stmt tr out proveLog verifyLog => OptionT.mk do
     let sim := replaySpongeLog codec (replaySpongeLog codec {} proveLog) verifyLog
     let words ← liftComp (fillWords codec sim) (unifSpec + (ambient + duplexSpongeOracle StmtIn U))
@@ -258,13 +258,13 @@ encoded replies with private coins. The source extractor receives the translated
 and queries the recovered cache, drawing fresh uniform replies only at missing keys.
 
 A failed trace translation returns `none`. This extractor makes no public sponge query. -/
-def d2sExtractor (codec : Codec protocol U) [Codec.MessageParser codec]
+def d2sExtractor (codec : Codec protocol U)
     {WitIn : Type}
-    {WitOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (Protocol.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut)) :
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut)) :
     Extractor.StraightLine (ambient + duplexSpongeOracle StmtIn U)
-      (Protocol.narg (Proof U δ protocol)) StmtIn WitIn WitOut :=
+      (ProtocolSpec.narg (Proof U δ protocol)) StmtIn WitIn WitOut :=
   fun stmt tr out proveLog verifyLog => OptionT.mk do
     let tagged := proveLog.map (false, ·) ++ verifyLog.map (true, ·)
     let unitSampler : QueryImpl (Unit →ₒ U) ProbComp := ⟨fun _ => $ᵗ U⟩

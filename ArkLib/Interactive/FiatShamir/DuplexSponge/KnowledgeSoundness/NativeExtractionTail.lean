@@ -28,7 +28,7 @@ open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 open D2SQuery TraceTransform
 
 variable {ι StmtIn StmtOut U : Type} {ambient : OracleSpec ι}
-  {δ : Nat} {protocol : Protocol}
+  {δ : Nat} {protocol : ProtocolSpec}
 
 local notation "Word" codec => challengeWordSpec StmtIn U δ codec
 local notation "FS" => ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)
@@ -41,7 +41,7 @@ variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
 
 /-- Trace readback preserves a uniform phase tag, including on repeated log entries. -/
 theorem TraceTransform.traceFromCache_uniformTag {Tag : Type}
-    (codec : Codec protocol U) [Codec.MessageParser codec] (occurrences : SpongeTable StmtIn U)
+    (codec : Codec protocol U) (occurrences : SpongeTable StmtIn U)
     (cache : (Word codec).QueryCache) (tag : Tag)
     (log : (ambient + duplexSpongeOracle StmtIn U).QueryLog)
     {translated : TaggedLog Tag Source}
@@ -106,17 +106,17 @@ section Extraction
 variable [SpongeSize U] [DecidableEq StmtIn]
   [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
-  {ProverOut WitOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
   {WitIn DecodedWit : Type}
 
 /-- Once the translated trace supplies the prover log, verifier log and replies of the word
 game, both extraction tails run the same extractor from the same ambient state. -/
 theorem run_nativeCacheExtractionTail_evalDistEq_keyed
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
-      (protocol := Protocol.narg (Proof U δ protocol)) (ProverOut := ProverOut)
+      (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
       (WitOut := WitOut) StmtOut DecodedWit)
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (Protocol.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut))
     (codec : Codec protocol U) (world : StatefulOracle unifSpec ambient)
     (x : StmtIn × (proof : Proof U δ protocol) × ProverOut ⟨proof, ()⟩)
     (slog : (Full).QueryLog) (vlog : (ambient + duplexSpongeOracle StmtIn U).QueryLog)

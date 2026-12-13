@@ -31,7 +31,7 @@ variable {ι StmtIn U : Type} {ambient : OracleSpec ι}
   [SpongeUnit U] [SpongeSize U]
 
 /-- The NARG real-game proof program computes the original salted proof. -/
-private theorem zkProofProgram_compiled {δ : Nat} {protocol : Protocol}
+private theorem zkProofProgram_compiled {δ : Nat} {protocol : ProtocolSpec}
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}
@@ -46,7 +46,7 @@ private theorem zkProofProgram_compiled {δ : Nat} {protocol : Protocol}
 /-- The public NARG real experiment executes the same program as the generic source
 endpoint, including the second distinguishing stage. -/
 private theorem zkRealExp_compiled [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U]
-    {δ : Nat} (protocol : Protocol)
+    {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}
@@ -168,7 +168,7 @@ noncomputable local instance : SampleableType (Equiv.Perm (CanonicalSpongeState 
 
 omit [VCVCompatible StmtIn] in
 /-- The shared adaptive dual-table comparison on the actual chooser and prover. -/
-private theorem fixedGame_tv_le_bad {δ : Nat} (protocol : Protocol)
+private theorem fixedGame_tv_le_bad {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}
@@ -216,7 +216,7 @@ noncomputable local instance : SampleableType (Equiv.Perm (CanonicalSpongeState 
 
 /-- The same second stage on both endpoints, using the completed public permutation and
 the ambient state reached after the honest proof. -/
-def distinguishAfter {δ : Nat} {protocol : Protocol} {WitIn : Type}
+def distinguishAfter {δ : Nat} {protocol : ProtocolSpec} {WitIn : Type}
     (world : StatefulOracle unifSpec ambient)
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
     {inputRelation : Set (StmtIn × WitIn)}
@@ -231,7 +231,7 @@ def distinguishAfter {δ : Nat} {protocol : Protocol} {WitIn : Type}
 /-- The generic eager-real prefix followed by the common second stage is exactly the
 fixed-permutation chooser, honest prover, and distinguisher, with the ambient state threaded
 across all three stages. -/
-private theorem eagerReal_afterDistinguish_fixed {δ : Nat} (protocol : Protocol)
+private theorem eagerReal_afterDistinguish_fixed {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}
@@ -273,7 +273,7 @@ private theorem eagerReal_afterDistinguish_fixed {δ : Nat} (protocol : Protocol
 
 /-- Postprocessing by the second adversarial stage preserves the shared fixed-world bound.
 The bad event is measured before the second stage starts. -/
-private theorem fixedGame_afterDistinguish_tv_le_bad {δ : Nat} (protocol : Protocol)
+private theorem fixedGame_afterDistinguish_tv_le_bad {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}
@@ -346,7 +346,7 @@ theorem permutationDistribution_eq :
 
 /-- The chooser and honest prover, routed into the generic dual-table source, after the
 ambient state has been reified. -/
-def honestCore {δ : Nat} (protocol : Protocol)
+def honestCore {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}
@@ -362,7 +362,7 @@ def honestCore {δ : Nat} (protocol : Protocol)
 /-- The eager hybrid endpoint on the routed chooser and honest prover. Normal queries read one
 base permutation and challenge squeezes receive fresh uniform states. A proof device, noncomputable
 through the uniform state sampler `SampleableType.ofFintype`. -/
-noncomputable def hybridEndpoint {δ : Nat} (protocol : Protocol)
+noncomputable def hybridEndpoint {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}
@@ -379,7 +379,7 @@ noncomputable def hybridEndpoint {δ : Nat} (protocol : Protocol)
 uniform states, installed into the permutation before the second adversarial stage. A proof device,
 noncomputable through `duplexSpongeHashOracleDistribution` and the uniform state sampler
 `SampleableType.ofFintype`. -/
-noncomputable def programmedHonestGame {δ : Nat} (protocol : Protocol)
+noncomputable def programmedHonestGame {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}
@@ -394,7 +394,7 @@ noncomputable def programmedHonestGame {δ : Nat} (protocol : Protocol)
   FirstHybrid.distinguishAfter world hash adv z
 
 /-- The real game is the eager real endpoint followed by the common second stage. -/
-private theorem zkRealExp_eq_eagerReal {δ : Nat} (protocol : Protocol)
+private theorem zkRealExp_eq_eagerReal {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}
@@ -445,7 +445,7 @@ private theorem zkRealExp_eq_eagerReal {δ : Nat} (protocol : Protocol)
 /-- The first hybrid transition: the real game and the programmed honest game differ by
 at most a uniform bound on the probability of a bad dual table, for every ambient state and
 statement hash. -/
-theorem zkRealExp_tv_programmedHonestGame_le {δ : Nat} (protocol : Protocol)
+theorem zkRealExp_tv_programmedHonestGame_le {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}

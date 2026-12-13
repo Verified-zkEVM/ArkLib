@@ -28,7 +28,7 @@ namespace Interactive.DuplexSponge.D2SQuery
 open OracleComp OracleSpec Interaction PFunctor FreeM
 open DuplexSpongeFS ProverTransform DSTraceStorage
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
   (codec : Codec protocol U)
 
 /-- The frontier of a nonempty recorded history is an output already visible in the table. -/
@@ -276,7 +276,7 @@ theorem extractp_pending_some
 
 /-- Update proof histories with one public occurrence. Repeated edges do not reveal more of a
 word; a fresh pending input advances its history; a fresh first block starts a history. -/
-def recordHistory [Codec.MessageParser codec]
+def recordHistory
     (occurrences table : SpongeTable StmtIn U)
     (histories : List (SqueezeHistory StmtIn U δ protocol))
     (entry : SpongeTableEntry StmtIn U) : List (SqueezeHistory StmtIn U δ protocol) :=
@@ -301,7 +301,6 @@ def recordHistory [Codec.MessageParser codec]
 collision. This is a proof invariant, not an extra hypothesis on the adversary. -/
 theorem HistoriesValid.recorded_step
     (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     (haligned : sc.ChallengesAligned)
     {histories : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
     {occurrences table next : SpongeTable StmtIn U} {entry : SpongeTableEntry StmtIn U}
@@ -412,7 +411,7 @@ theorem SqueezeHistory.Valid.honestSqueezeInput_frontier
   exact iterateLookup_eq_getLastD_of_chain table hfresh hcf _ _ h.chain
 
 /-- Recording an occurrence only adds new source keys or reorders existing keys. -/
-theorem recordHistory_keys_subset [Codec.MessageParser codec]
+theorem recordHistory_keys_subset
     (occurrences table : SpongeTable StmtIn U)
     (histories : List (SqueezeHistory StmtIn U δ protocol))
     (entry : SpongeTableEntry StmtIn U) :
@@ -449,7 +448,6 @@ theorem recordHistory_keys_subset [Codec.MessageParser codec]
 /-- The history update covers every first verifier-message block in a collision-free log. -/
 theorem HistoryKeysCover.recordHistory
     (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     (haligned : sc.ChallengesAligned)
     {histories : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
     {occurrences table next : SpongeTable StmtIn U} {entry : SpongeTableEntry StmtIn U}
@@ -617,7 +615,6 @@ theorem SqueezeHistory.Valid.unanswered_eq_frontier
 /-- A fresh query at a later squeeze block must advance an existing pending history. -/
 theorem HistoryKeysCover.pending_of_positive
     (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     (haligned : sc.ChallengesAligned)
     {histories : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
     {occurrences table : SpongeTable StmtIn U}
@@ -667,7 +664,6 @@ theorem HistoryKeysCover.pending_of_positive
 /-- A no-pending lookup excludes a fresh positive-block query found by BackTrack. -/
 theorem HistoryKeysCover.no_positive_of_extractp_none
     (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     (haligned : sc.ChallengesAligned)
     {histories : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
     {occurrences table : SpongeTable StmtIn U}

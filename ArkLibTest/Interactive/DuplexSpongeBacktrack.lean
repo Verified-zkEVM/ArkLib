@@ -35,23 +35,6 @@ private def codec : Codec schedule.toProtocol UInt8 where
     | .inl _ => v
     | .inr ⟨_, .inl _⟩ => nomatch h
     | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
-  encode_injective := fun ⟨node, h⟩ =>
-    match node with
-    | .inl _ => Function.injective_id
-    | .inr ⟨_, .inl _⟩ => nomatch h
-    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
-  decode := fun ⟨node, h⟩ v =>
-    match node with
-    | .inl _ => nomatch h
-    | .inr ⟨_, .inl _⟩ => v
-    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
-  decode_surjective := fun ⟨node, h⟩ =>
-    match node with
-    | .inl _ => nomatch h
-    | .inr ⟨_, .inl _⟩ => Function.surjective_id
-    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
-
-private instance : Codec.MessageParser codec where
   parse := fun ⟨node, h⟩ word =>
     match node with
     | .inl _ => some word
@@ -63,6 +46,22 @@ private instance : Codec.MessageParser codec where
     · rfl
     · contradiction
     · nomatch node
+  encode_of_parse_eq_some := by
+    rintro ⟨node, h⟩ word message hp
+    rcases node with _ | ⟨_, _ | ⟨⟨⟩, node⟩⟩
+    · exact (Option.some.inj hp).symm
+    · exact nomatch h
+    · exact nomatch node
+  decode := fun ⟨node, h⟩ v =>
+    match node with
+    | .inl _ => nomatch h
+    | .inr ⟨_, .inl _⟩ => v
+    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
+  decode_surjective := fun ⟨node, h⟩ =>
+    match node with
+    | .inl _ => nomatch h
+    | .inr ⟨_, .inl _⟩ => Function.surjective_id
+    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
 
 private def key (block : Nat) : SqueezeKey UInt8 UInt8 1 schedule.toProtocol :=
   ⟨9, #v[7], ⟨.inr ⟨#v[11, 12], .inl ()⟩, rfl⟩, block⟩
@@ -301,7 +300,7 @@ private abbrev Extracted := Nat × Nat × Reply × Bool × Nat
 
 private def sourceExtractor :
     Extractor.StraightLine (Ambient + keyedChallengeSpec UInt8 Salted)
-      (Protocol.narg (Path Salted)) UInt8 Extracted (fun _ => Unit) :=
+      (ProtocolSpec.narg (Path Salted)) UInt8 Extracted (fun _ => Unit) :=
   fun _ _ _ proveLog verifyLog => do
     let cached : Reply ← query (spec := unifSpec + (Ambient + keyedChallengeSpec UInt8 Salted))
       (.inr (.inr (9, saltedNode #v[7] (key 0).node)))
@@ -324,7 +323,7 @@ private def extractorWorld :
   | .inr (.inr (.inr (.inr _))) => fun count => (#v[0, 0, 0], (count.1, count.2 + 1))
 
 run_cmd do
-  let tr : Transcript (Protocol.narg (DuplexSponge.Proof UInt8 1 schedule.toProtocol)) :=
+  let tr : Transcript (ProtocolSpec.narg (DuplexSponge.Proof UInt8 1 schedule.toProtocol)) :=
     ⟨(#v[7], ⟨#v[11, 12], (), ()⟩), ()⟩
   let proveLog := taggedTrace.filterMap fun (tag, entry) => if tag then none else some entry
   let verifyLog := taggedTrace.filterMap fun (tag, entry) => if tag then some entry else none
@@ -343,7 +342,7 @@ private abbrev FixtureProof := DuplexSponge.Proof UInt8 1 schedule.toProtocol
 
 private def hybridAdversary (abortProver : Bool) :
     AdaptiveProver (Ambient + duplexSpongeOracle UInt8 UInt8) UInt8
-      (Protocol.narg FixtureProof) (fun _ => Nat) where
+      (ProtocolSpec.narg FixtureProof) (fun _ => Nat) where
   State := Unit
   choose := pure (9, ())
   prover _ _ := do

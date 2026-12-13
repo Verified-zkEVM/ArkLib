@@ -23,9 +23,9 @@ draws). The composed error function is therefore not a sum: the sum happens when
 soundness gives soundness. Both bounds below hold for the soundness experiment in which every
 challenge is drawn fresh from the same `draw` as the round-by-round bounds
 (`StatefulOracle.ofStateless draw`). `OracleVerifier.soundness_of_rbrSoundness` bounds the
-soundness error by the supremum, over shape paths of the protocol, of the sum of the errors at the
-challenges on the path. `OracleVerifier.soundness_of_rbrSoundness_uniform` bounds it by `k • e`
-when every error is at most `e` and every shape path meets at most `k` challenges.
+soundness error by the supremum, over paths of the protocol spec, of the sum of the errors at the
+challenges on the path. `OracleVerifier.soundness_of_rbrSoundness_uniform` bounds it by `k • e` when
+every error is at most `e` and every path of the protocol spec meets at most `k` challenges.
 `StageChain.RbrSoundnessStages.error_le` gives the first hypothesis for a chain from a bound on
 every stage.
 
@@ -42,6 +42,9 @@ stage's input language `midInLang` may depend on the first transcript. In oracle
 * `StateFunction.BoundedAt`, `StateFunction.extendToLanguage`, `StateFunction.condition`,
   `StateFunction.comap`, `StateFunction.child`, `StateFunction.append`: combinators for
   round-by-round soundness state functions.
+* `OracleVerifier.appendKnowledgeStateFunction`: the knowledge state function of
+  `V₁.append V₂ compatible` from state functions of the parts. Its suffix state functions are
+  `OracleVerifier.appendSuffixKnowledgeStateFunction`.
 * `StageChain.RbrSoundnessStages`: inductive per-stage RBR soundness specification for a
   `StageChain` / `StageChain.Composed`, including `iterate` and `ofFinThen`.
 * `StageChain.RbrSoundnessStages.StageErrorsLE`: every stage's error is at most a given bound.
@@ -62,7 +65,11 @@ stage's input language `midInLang` may depend on the first transcript. In oracle
 * `OracleVerifier.rbrSoundness_append`: oracle verifier RBR soundness composition using
   `OracleVerifier.Accepts`.
 * `OracleVerifier.rbrKnowledgeSoundnessOfNodes_append`: oracle verifier RBR knowledge-soundness
-  composition using `OracleVerifier.Accepts`.
+  composition using `OracleVerifier.Accepts`, proved with the state function
+  `OracleVerifier.appendKnowledgeStateFunction` and its local bound
+  `OracleVerifier.locallyBoundedOfNodes_appendKnowledgeStateFunction`.
+* `OracleVerifier.validAcceptance_append_split`: a valid output of the composed oracle verifier
+  splits into an accepted prefix with the certified claim and a valid suffix output.
 * `StageChain.RbrSoundnessStages.rbrSoundness`,
   `StageChain.RbrKnowledgeStages.rbrKnowledgeSoundness`: multi-stage composition theorems for
   `StageChain.Composed`, `StageChain.Composed.iterate`, and `StageChain.Composed.ofFinThen`.
@@ -93,6 +100,11 @@ switches from the prefix state function `F₁` to the transcript-indexed suffix 
 intermediate language `Lmid tr₁` on a lucky prefix transcript, `StateFunction.extendToLanguage`
 forces a state function to hold on its input language so that its local challenge bound holds on
 every statement.
+
+## References
+
+* [Bünz, B., Chiesa, A., Fenzi, G., Wang, W., *Linear-Time Accumulation Schemes*, ePrint
+  2025/753][BCFW25]
 -/
 
 @[expose] public section
@@ -529,7 +541,7 @@ end GenericRbrSoundness
 section PlainVerifier
 
 variable {ι σ : Type} [Nonempty σ] {StmtIn : Type} {ambient : OracleSpec ι}
-  {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+  {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
   {StmtOut U : Type}
 
 /-- **Round-by-round soundness composes along `Verifier.append` (plain mode).** If `V₁` is
@@ -626,7 +638,8 @@ end PlainVerifier
 
 section OracleVerifierComposition
 
-variable {StmtIn : Type} {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+variable {StmtIn : Type} {protocol₁ : OracleProtocolSpec}
+    {protocol₂ : Path protocol₁ → OracleProtocolSpec}
   {StmtMid StmtOut : Type} {inputOracles middle outputOracles : OracleBundle}
 
 private theorem oracle_decompose_append
@@ -712,6 +725,177 @@ theorem OracleVerifier.rbrSoundness_append
     obtain ⟨y, hy, rfl⟩ := hg
     exact ⟨acc₁.claim stmt tr₁, hy, hmid⟩
 
+/-- A valid output of the composed oracle verifier splits at the seam. `V₁` accepts the first
+transcript `tr₁` with the claim `acc₁.claim stmt tr₁`, and `V₂ tr₁.path` accepts `tr₂` from that
+claim with an output satisfying `relOut₂` at the output witness `outWitness stmt tr₁ tr₂ w`, if
+`hout` carries `relOut` to `relOut₂`. -/
+theorem OracleVerifier.validAcceptance_append_split
+    {W : (StmtIn × inputOracles.Data) → OracleTranscript (protocol₁.append protocol₂) → Type}
+    {W₂ : (path : Path protocol₁) → OracleVerifier.Output StmtMid middle →
+      OracleTranscript (protocol₂ path) → Type}
+    (V₁ : OracleVerifier protocol₁ StmtIn StmtMid inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtMid StmtOut
+      middle outputOracles)
+    (compatible : V₁.OutputCompatibility V₂) (acc₁ : V₁.Accepts)
+    {relOut₂ : (path : Path protocol₁) → (t : OracleVerifier.Output StmtMid middle) →
+      (tr₂ : OracleTranscript (protocol₂ path)) →
+      OracleVerifier.Output StmtOut outputOracles → W₂ path t tr₂ → Prop}
+    {relOut : (stmt : StmtIn × inputOracles.Data) →
+      (tr : OracleTranscript (protocol₁.append protocol₂)) →
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop}
+    (outWitness : ∀ stmt tr₁ tr₂,
+      W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) →
+      W₂ tr₁.path (acc₁.claim stmt tr₁) tr₂)
+    (hout : ∀ stmt tr₁ tr₂ out w,
+      relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) out w →
+      relOut₂ tr₁.path (acc₁.claim stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w))
+    (stmt : StmtIn × inputOracles.Data) (tr₁ : OracleTranscript protocol₁)
+    (tr₂ : OracleTranscript (protocol₂ tr₁.path))
+    (w : W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
+    (h : (V₁.append V₂ compatible).validAcceptance stmt
+      (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)
+      {out | relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) out w}) :
+    V₁.validAcceptance stmt tr₁ {y | y = acc₁.claim stmt tr₁} ∧
+      (V₂ tr₁.path).validAcceptance (acc₁.claim stmt tr₁) tr₂
+        {out | relOut₂ tr₁.path (acc₁.claim stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w)} := by
+  have hd := oracle_decompose_append V₁ V₂ compatible acc₁ stmt tr₁ tr₂ _ h
+  refine ⟨hd.1, ?_⟩
+  obtain ⟨out, hs, ho⟩ := (OracleVerifier.validAcceptance_iff_verifyWith ..).mp hd.2
+  exact (OracleVerifier.validAcceptance_iff_verifyWith ..).mpr
+    ⟨out, hs, hout stmt tr₁ tr₂ _ w ho⟩
+
+namespace OracleVerifier
+
+section appendKnowledge
+
+variable {WitIn : (StmtIn × inputOracles.Data) → Type}
+  {Wmid : (StmtIn × inputOracles.Data) → OracleTranscript protocol₁ → Type}
+  {WitIn₂ : OracleVerifier.Output StmtMid middle → Type}
+  {W : (StmtIn × inputOracles.Data) → OracleTranscript (protocol₁.append protocol₂) → Type}
+  {W₂ : (path : Path protocol₁) → OracleVerifier.Output StmtMid middle →
+    OracleTranscript (protocol₂ path) → Type}
+  (V₁ : OracleVerifier protocol₁ StmtIn StmtMid inputOracles middle)
+  (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtMid StmtOut
+    middle outputOracles)
+  (compatible : V₁.OutputCompatibility V₂) (acc₁ : V₁.Accepts)
+  {relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop}
+  {relOut₁ : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol₁) →
+    OracleVerifier.Output StmtMid middle → Wmid stmt tr → Prop}
+  {relMid : (t : OracleVerifier.Output StmtMid middle) → WitIn₂ t → Prop}
+  {relOut₂ : (path : Path protocol₁) → (t : OracleVerifier.Output StmtMid middle) →
+    (tr₂ : OracleTranscript (protocol₂ path)) →
+    OracleVerifier.Output StmtOut outputOracles → W₂ path t tr₂ → Prop}
+  {relOut : (stmt : StmtIn × inputOracles.Data) →
+    (tr : OracleTranscript (protocol₁.append protocol₂)) →
+    OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop}
+  (midWitness : ∀ stmt tr₁, WitIn₂ (acc₁.claim stmt tr₁) → Wmid stmt tr₁)
+  (outWitness : ∀ stmt tr₁ tr₂,
+    W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) →
+    W₂ tr₁.path (acc₁.claim stmt tr₁) tr₂)
+
+/-- **The suffix state function of a composed oracle verifier**, after the first transcript
+`tr₁`: the state function `F₂` of `V₂ tr₁.path`, pulled back along the accepted claim
+`acc₁.claim stmt tr₁` and the witness maps `midWitness` and `outWitness`
+(`Interactive.KnowledgeStateFunction.comap`), and conditioned on `V₁` accepting `tr₁` with that
+claim (`KnowledgeStateFunction.condition`). -/
+def appendSuffixKnowledgeStateFunction
+    (F₂ : ∀ path, (V₂ path).KnowledgeStateFunction relMid (relOut₂ path))
+    (hout : ∀ stmt tr₁ tr₂ out w,
+      relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) out w →
+      relOut₂ tr₁.path (acc₁.claim stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w))
+    (tr₁ : OracleTranscript protocol₁) :
+    Interactive.KnowledgeStateFunction oracleRoles (protocol₂ tr₁.path) (StmtIn × inputOracles.Data)
+      (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
+      (fun stmt => Wmid stmt tr₁)
+      (fun stmt w => V₁.validAcceptance stmt tr₁ {y | y = acc₁.claim stmt tr₁} ∧
+        ∃ v, relMid (acc₁.claim stmt tr₁) v ∧ midWitness stmt tr₁ v = w)
+      (fun stmt tr₂ w => (V₁.append V₂ compatible).validAcceptance stmt
+        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)
+        {out | relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) out w}) :=
+  (Interactive.KnowledgeStateFunction.comap (fun stmt => acc₁.claim stmt tr₁) (F₂ tr₁.path)
+    (fun stmt => midWitness stmt tr₁) (fun stmt tr₂ => outWitness stmt tr₁ tr₂)
+    fun stmt tr₂ w h =>
+      (validAcceptance_append_split V₁ V₂ compatible acc₁ outWitness hout stmt tr₁ tr₂ w h).2)
+    |>.condition (fun stmt => V₁.validAcceptance stmt tr₁ {y | y = acc₁.claim stmt tr₁})
+      fun stmt tr₂ w h =>
+        ⟨(validAcceptance_append_split V₁ V₂ compatible acc₁ outWitness hout stmt tr₁ tr₂ w h).1,
+          h⟩
+
+/-- At the seam, a true root state of the suffix state function extracts a valid output witness of
+`V₁`: the root map gives `midWitness stmt tr₁ v` for an input witness `v` of `relMid` at the
+accepted claim, and `glue` makes it satisfy `relOut₁`. -/
+theorem appendSuffixKnowledgeStateFunction_seam
+    (F₂ : ∀ path, (V₂ path).KnowledgeStateFunction relMid (relOut₂ path))
+    (glue : ∀ stmt tr₁ w, relMid (acc₁.claim stmt tr₁) w →
+      relOut₁ stmt tr₁ (acc₁.claim stmt tr₁) (midWitness stmt tr₁ w))
+    (hout : ∀ stmt tr₁ tr₂ out w,
+      relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) out w →
+      relOut₂ tr₁.path (acc₁.claim stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w))
+    (tr₁ : OracleTranscript protocol₁) (stmt : StmtIn × inputOracles.Data)
+    (w : (appendSuffixKnowledgeStateFunction V₁ V₂ compatible acc₁ midWitness outWitness F₂ hout
+      tr₁).Witness stmt (.root _) ⟨⟩)
+    (h : (appendSuffixKnowledgeStateFunction V₁ V₂ compatible acc₁ midWitness outWitness F₂ hout
+      tr₁).toFun stmt (.root _) ⟨⟩ w) :
+    ∃ wit, (appendSuffixKnowledgeStateFunction V₁ V₂ compatible acc₁ midWitness outWitness F₂ hout
+      tr₁).extractRoot stmt w = some wit ∧
+      V₁.validAcceptance stmt tr₁ {out | relOut₁ stmt tr₁ out wit} := by
+  obtain ⟨wit, he, hg, v, hv, rfl⟩ :=
+    (appendSuffixKnowledgeStateFunction V₁ V₂ compatible acc₁ midWitness outWitness F₂ hout
+      tr₁).emptyTranscript stmt w h
+  obtain ⟨y, hy, rfl⟩ := hg
+  exact ⟨_, he, acc₁.claim stmt tr₁, hy, glue stmt tr₁ v hv⟩
+
+/-- **The knowledge state function of a composed oracle verifier.** From a state function `F₁` of
+`V₁` and state functions `F₂ path` of `V₂ path`, this is
+`Interactive.KnowledgeStateFunction.append` of `F₁` and the suffix state functions
+`appendSuffixKnowledgeStateFunction`. Before the seam it extracts with `F₁`, after it with
+`F₂ tr₁.path` at the accepted claim, and at the seam it maps the suffix input witness to a prefix
+output witness with `midWitness`. -/
+def appendKnowledgeStateFunction
+    (F₁ : V₁.KnowledgeStateFunction relIn relOut₁)
+    (F₂ : ∀ path, (V₂ path).KnowledgeStateFunction relMid (relOut₂ path))
+    (glue : ∀ stmt tr₁ w, relMid (acc₁.claim stmt tr₁) w →
+      relOut₁ stmt tr₁ (acc₁.claim stmt tr₁) (midWitness stmt tr₁ w))
+    (hout : ∀ stmt tr₁ tr₂ out w,
+      relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) out w →
+      relOut₂ tr₁.path (acc₁.claim stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w)) :
+    (V₁.append V₂ compatible).KnowledgeStateFunction relIn relOut :=
+  Interactive.KnowledgeStateFunction.append F₁
+    (appendSuffixKnowledgeStateFunction V₁ V₂ compatible acc₁ midWitness outWitness F₂ hout)
+    (appendSuffixKnowledgeStateFunction_seam V₁ V₂ compatible acc₁ midWitness outWitness F₂ glue
+      hout)
+
+/-- **The composed state function is locally bounded** with the combined draws and errors, if `F₁`
+and every `F₂ path` are locally bounded. -/
+theorem locallyBoundedOfNodes_appendKnowledgeStateFunction
+    (F₁ : V₁.KnowledgeStateFunction relIn relOut₁)
+    (F₂ : ∀ path, (V₂ path).KnowledgeStateFunction relMid (relOut₂ path))
+    (glue : ∀ stmt tr₁ w, relMid (acc₁.claim stmt tr₁) w →
+      relOut₁ stmt tr₁ (acc₁.claim stmt tr₁) (midWitness stmt tr₁ w))
+    (hout : ∀ stmt tr₁ tr₂ out w,
+      relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) out w →
+      relOut₂ tr₁.path (acc₁.claim stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w))
+    {draw₁ : QueryImpl (challengeSpec oracleRoles protocol₁) ProbComp}
+    {draw₂ : (path : Path protocol₁) →
+      QueryImpl (challengeSpec oracleRoles (protocol₂ path)) ProbComp}
+    {ε₁ : ChallengeNode oracleRoles protocol₁ → ℝ≥0∞}
+    {ε₂ : (path : Path protocol₁) → ChallengeNode oracleRoles (protocol₂ path) → ℝ≥0∞}
+    (h₁ : Interactive.KnowledgeStateFunction.LocallyBoundedOfNodes F₁ draw₁ ε₁)
+    (h₂ : ∀ path, Interactive.KnowledgeStateFunction.LocallyBoundedOfNodes (F₂ path) (draw₂ path)
+      (ε₂ path)) :
+    Interactive.KnowledgeStateFunction.LocallyBoundedOfNodes
+      (appendKnowledgeStateFunction V₁ V₂ compatible acc₁ midWitness outWitness F₁ F₂ glue hout)
+      ⟨combineDraw oracleRoles protocol₁ protocol₂ draw₁ (fun path => draw₂ path)⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol₁ protocol₂ ε₁ ε₂) :=
+  Interactive.KnowledgeStateFunction.LocallyBoundedOfNodes.append _ h₁ fun tr₁ stmt => by
+    unfold appendSuffixKnowledgeStateFunction
+    exact Interactive.KnowledgeStateFunction.BoundedAt.condition
+      (Interactive.KnowledgeStateFunction.BoundedAt.comap (h₂ tr₁.path (acc₁.claim stmt tr₁)))
+
+end appendKnowledge
+
+end OracleVerifier
+
 /-- Sequential composition of `OracleVerifier.rbrKnowledgeSoundnessOfNodes` along
 `V₁.append V₂ compatible`, using `acc₁ : V₁.Accepts` to identify the unique intermediate accepted
 claim if `V₁` accepts. -/
@@ -756,39 +940,13 @@ theorem OracleVerifier.rbrKnowledgeSoundnessOfNodes_append
     (V₁.append V₂ compatible).rbrKnowledgeSoundnessOfNodes relIn relOut
       ⟨combineDraw oracleRoles protocol₁ protocol₂ draw₁ (fun path => draw₂ path)⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol₁ protocol₂ ε₁ ε₂) := by
-  rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes] at h₁ ⊢
-  let gate (tr₁ : OracleTranscript protocol₁) (stmt : StmtIn × inputOracles.Data) : Prop :=
-    V₁.validAcceptance stmt tr₁ {y | y = acc₁.claim stmt tr₁}
-  have decompose : ∀ stmt tr₁ tr₂ w,
-      (V₁.append V₂ compatible).validAcceptance stmt
-        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)
-        {out | relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) out w} →
-      gate tr₁ stmt ∧
-      (V₂ tr₁.path).validAcceptance (acc₁.claim stmt tr₁) tr₂
-        {out | relOut₂ tr₁.path (acc₁.claim stmt tr₁) tr₂ out
-          (outWitness stmt tr₁ tr₂ w)} := by
-    intro stmt tr₁ tr₂ w h
-    have hd := oracle_decompose_append V₁ V₂ compatible acc₁ stmt tr₁ tr₂ _ h
-    refine ⟨hd.1, ?_⟩
-    obtain ⟨out, hs, ho⟩ := (OracleVerifier.validAcceptance_iff_verifyWith ..).mp hd.2
-    exact (OracleVerifier.validAcceptance_iff_verifyWith ..).mpr
-      ⟨out, hs, hout stmt tr₁ tr₂ _ w ho⟩
-  refine rbrKnowledgeSoundness_append oracleRoles
-    (relMid := fun tr₁ stmt w =>
-      gate tr₁ stmt ∧ ∃ v, relMid (acc₁.claim stmt tr₁) v ∧
-        midWitness stmt tr₁ v = w)
-    h₁ ?_ ?_
-  · intro tr₁
-    obtain ⟨F, hF⟩ := (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).mp (h₂ tr₁.path)
-    let G := F.comap (fun stmt => acc₁.claim stmt tr₁)
-      (fun stmt => midWitness stmt tr₁) (fun stmt tr₂ => outWitness stmt tr₁ tr₂)
-      (fun stmt tr₂ w h => (decompose stmt tr₁ tr₂ w h).2)
-    exact ⟨G.condition (gate tr₁) (fun stmt tr₂ w h => ⟨(decompose stmt tr₁ tr₂ w h).1, h⟩),
-      fun stmt =>
-        KnowledgeStateFunction.BoundedAt.condition (hF (acc₁.claim stmt tr₁))⟩
-  · rintro tr₁ stmt w ⟨hg, v, hv, rfl⟩
-    obtain ⟨y, hy, rfl⟩ := hg
-    exact ⟨acc₁.claim stmt tr₁, hy, glue stmt tr₁ v hv⟩
+  obtain ⟨F₁, hF₁⟩ := (V₁.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mp h₁
+  choose F₂ hF₂ using fun path =>
+    ((V₂ path).rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mp (h₂ path)
+  exact ((V₁.append V₂ compatible).rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨appendKnowledgeStateFunction V₁ V₂ compatible acc₁ midWitness outWitness F₁ F₂ glue hout,
+      locallyBoundedOfNodes_appendKnowledgeStateFunction V₁ V₂ compatible acc₁ midWitness
+        outWitness F₁ F₂ glue hout hF₁ hF₂⟩
 
 end OracleVerifierComposition
 
@@ -800,28 +958,28 @@ end OracleVerifierComposition
 the first stage meets at most `k₁` and every path of the rest at most `k₂`, whatever the path of
 the first stage. This covers `StageChain.Composed.cons`, `consFree` and `lift`. -/
 theorem StageChain.card_challengeNodesOn_cons_le {StmtIn : Type} {B : OracleBundle}
-    {protocol : OracleProtocol} {StmtMid StmtOut : Type} {middle outputOracles : OracleBundle}
+    {protocol : OracleProtocolSpec} {StmtMid StmtOut : Type} {middle outputOracles : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtMid B middle)
     (draw : (c : ChallengeNode oracleRoles protocol) →
       ProbComp (challengeSpec oracleRoles protocol c))
     (rest : (path : Path protocol) → StageChain StmtMid middle StmtOut outputOracles)
     {k₁ k₂ : ℕ} (h₁ : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k₁)
-    (h₂ : ∀ path₁ path, (challengeNodesOn oracleRoles (rest path₁).protocol path).card ≤ k₂)
-    (path : Path (StageChain.cons protocol V draw rest).protocol) :
-    (challengeNodesOn oracleRoles (StageChain.cons protocol V draw rest).protocol path).card ≤
+    (h₂ : ∀ path₁ path, (challengeNodesOn oracleRoles (rest path₁).protocolSpec path).card ≤ k₂)
+    (path : Path (StageChain.cons protocol V draw rest).protocolSpec) :
+    (challengeNodesOn oracleRoles (StageChain.cons protocol V draw rest).protocolSpec path).card ≤
       k₁ + k₂ :=
   (card_challengeNodesOn_append (roles := oracleRoles) protocol
-    (fun path => (rest path).protocol) path).trans_le (add_le_add (h₁ _) (h₂ _ _))
+    (fun path => (rest path).protocolSpec) path).trans_le (add_le_add (h₁ _) (h₂ _ _))
 
 /-- Every path of an appended chain meets at most `k₁ + k₂` challenges, if every path of `c₁` meets
 at most `k₁` and every path of `c₂` at most `k₂`. -/
 theorem StageChain.Composed.card_challengeNodesOn_append_le {StmtIn StmtMid StmtOut : Type}
     {B middle outputOracles : OracleBundle} (c₁ : StageChain.Composed StmtIn B StmtMid middle)
     (c₂ : StageChain.Composed StmtMid middle StmtOut outputOracles) {k₁ k₂ : ℕ}
-    (h₁ : ∀ path, (challengeNodesOn oracleRoles c₁.chain.protocol path).card ≤ k₁)
-    (h₂ : ∀ path, (challengeNodesOn oracleRoles c₂.chain.protocol path).card ≤ k₂)
-    (path : Path (c₁.append c₂).chain.protocol) :
-    (challengeNodesOn oracleRoles (c₁.append c₂).chain.protocol path).card ≤ k₁ + k₂ :=
+    (h₁ : ∀ path, (challengeNodesOn oracleRoles c₁.chain.protocolSpec path).card ≤ k₁)
+    (h₂ : ∀ path, (challengeNodesOn oracleRoles c₂.chain.protocolSpec path).card ≤ k₂)
+    (path : Path (c₁.append c₂).chain.protocolSpec) :
+    (challengeNodesOn oracleRoles (c₁.append c₂).chain.protocolSpec path).card ≤ k₁ + k₂ :=
   StageChain.card_challengeNodesOn_cons_le c₁.verifier c₁.chain.draw (fun _ => c₂.chain) h₁
     (fun _ => h₂) path
 
@@ -845,7 +1003,7 @@ inductive StageChain.RbrSoundnessStages {StmtOut : Type} {outputOracles : Oracle
   * `ε`: the errors of `V` at its challenges.
   * `sound`: `V` is round-by-round sound from `L` to `Lmid` with draws `draw` and errors `ε`.
   * `next`: the certificates for the rest of the chain after each first-stage path. -/
-  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtMid : Type}
+  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocolSpec} {StmtMid : Type}
       {middle : OracleBundle} {V : OracleVerifier protocol StmtIn StmtMid B middle}
       {draw : (c : ChallengeNode oracleRoles protocol) →
         ProbComp (challengeSpec oracleRoles protocol c)}
@@ -868,15 +1026,15 @@ every stage. -/
 def error : {StmtIn : Type} → {B : OracleBundle} →
     {c : StageChain StmtIn B StmtOut outputOracles} → {L : Set (StmtIn × B.Data)} →
     StageChain.RbrSoundnessStages finalLang c L →
-    ChallengeNode oracleRoles c.protocol → ℝ≥0∞
+    ChallengeNode oracleRoles c.protocolSpec → ℝ≥0∞
   | _, _, .nil _, _, .nil, ch => ch.val.elim
   | _, _, .cons protocol _ _ rest, _, .cons _ _ ε _ next, ch =>
-      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol (fun path => (rest path).protocol)
+      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol (fun path => (rest path).protocolSpec)
         ε (fun path => (next path).error) ch
 
 private theorem nil_rbrSoundness (finalLang : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles
-      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocol) ProbComp) :
+      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec) ProbComp) :
     (StageChain.nilVerifier (StmtIn := StmtOut) outputOracles).rbrSoundness
       finalLang finalLang draw (fun ch => ch.val.elim) := by
   rw [OracleVerifier.rbrSoundness_iff]
@@ -962,7 +1120,7 @@ theorem error_le {e : ℝ≥0∞} : {StmtIn : Type} → {B : OracleBundle} →
     (S : StageChain.RbrSoundnessStages finalLang c L) → S.StageErrorsLE e → ∀ ch, S.error ch ≤ e
   | _, _, _, _, .nil, _, ch => ch.val.elim
   | _, _, .cons protocol _ _ rest, _, .cons _ _ ε _ next, h, ch =>
-    combineDraw_le oracleRoles protocol (fun path => (rest path).protocol) ε
+    combineDraw_le oracleRoles protocol (fun path => (rest path).protocolSpec) ε
       (fun path => (next path).error) h.1 (fun path => error_le (next path) (h.2 path)) ch
 
 /-- **Soundness of a chain from round-by-round soundness of its stages.** If every stage's error is
@@ -975,7 +1133,7 @@ theorem soundness {StmtIn : Type} {B : OracleBundle}
     (c : StageChain.Composed StmtIn B StmtOut outputOracles) {L : Set (StmtIn × B.Data)}
     (S : StageChain.RbrSoundnessStages finalLang c.chain L) {e : ℝ≥0∞} {k : ℕ}
     (he : S.StageErrorsLE e)
-    (hcount : ∀ path, (challengeNodesOn oracleRoles c.chain.protocol path).card ≤ k) :
+    (hcount : ∀ path, (challengeNodesOn oracleRoles c.chain.protocolSpec path).card ≤ k) :
     c.verifier.soundness (.ofStateless ⟨c.chain.draw⟩) L finalLang (k • e) :=
   OracleVerifier.soundness_of_rbrSoundness_uniform (S.composed c) (S.error_le he) hcount
 
@@ -1002,8 +1160,8 @@ keeps the error of the stage that draws it. -/
 theorem error_append (S₁ : StageChain.RbrSoundnessStages Lmid c₁.chain L)
     (S₂ : StageChain.RbrSoundnessStages finalLang c₂.chain Lmid) :
     (S₁.append S₂).error =
-      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles c₁.chain.protocol
-        (fun _ => c₂.chain.protocol) S₁.error fun _ => S₂.error :=
+      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles c₁.chain.protocolSpec
+        (fun _ => c₂.chain.protocolSpec) S₁.error fun _ => S₂.error :=
   rfl
 
 /-- If every stage of both parts has error at most `e`, so does every stage of the appended
@@ -1031,8 +1189,8 @@ theorem soundness_append {e : ℝ≥0∞} {k₁ k₂ : ℕ}
     (S₁ : StageChain.RbrSoundnessStages Lmid c₁.chain L)
     (S₂ : StageChain.RbrSoundnessStages finalLang c₂.chain Lmid) (he₁ : S₁.StageErrorsLE e)
     (he₂ : S₂.StageErrorsLE e)
-    (hcount₁ : ∀ path, (challengeNodesOn oracleRoles c₁.chain.protocol path).card ≤ k₁)
-    (hcount₂ : ∀ path, (challengeNodesOn oracleRoles c₂.chain.protocol path).card ≤ k₂)
+    (hcount₁ : ∀ path, (challengeNodesOn oracleRoles c₁.chain.protocolSpec path).card ≤ k₁)
+    (hcount₂ : ∀ path, (challengeNodesOn oracleRoles c₂.chain.protocolSpec path).card ≤ k₂)
     (e' : (c₁.append c₂).chain.Compatibility) :
     ((c₁.append c₂).chain.verifier e').soundness (.ofStateless ⟨(c₁.append c₂).chain.draw⟩) L
       finalLang ((k₁ + k₂) • e) :=
@@ -1098,7 +1256,7 @@ inductive StageChain.RbrKnowledgeStages {StmtOut : Type} {outputOracles : Oracle
     errors `ε`.
   * `next`: the certificates for the rest of the chain after each first-stage path, starting at
     `relMid`. -/
-  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtMid : Type}
+  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocolSpec} {StmtMid : Type}
       {middle : OracleBundle} {V : OracleVerifier protocol StmtIn StmtMid B middle}
       {draw : (c : ChallengeNode oracleRoles protocol) →
         ProbComp (challengeSpec oracleRoles protocol c)}
@@ -1124,23 +1282,23 @@ def error : {StmtIn : Type} → {B : OracleBundle} →
     {c : StageChain StmtIn B StmtOut outputOracles} → {Win : Type} →
     {rel : OracleVerifier.Output StmtIn B → Win → Prop} →
     StageChain.RbrKnowledgeStages relFin c Win rel →
-    ChallengeNode oracleRoles c.protocol → ℝ≥0∞
+    ChallengeNode oracleRoles c.protocolSpec → ℝ≥0∞
   | _, _, .nil _, _, _, .nil, ch => ch.val.elim
   | _, _, .cons protocol _ _ rest, _, _, .cons _ _ ε _ next, ch =>
-      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol (fun path => (rest path).protocol)
+      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol (fun path => (rest path).protocolSpec)
         ε (fun path => (next path).error) ch
 
 private theorem nil_rbrKnowledgeSoundness
     (relFin : OracleVerifier.Output StmtOut outputOracles → Wfin → Prop)
     (draw : QueryImpl (challengeSpec oracleRoles
-      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocol) ProbComp) :
+      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec) ProbComp) :
     (StageChain.nilVerifier (StmtIn := StmtOut) outputOracles).rbrKnowledgeSoundnessOfNodes
       (WitIn := fun _ => Wfin) (W := fun _ _ => Wfin)
       (fun stmt w => relFin stmt w) (fun _ _ out w => relFin out w)
       draw (fun ch => ch.val.elim) := by
   rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes]
   let F : KnowledgeStateFunction oracleRoles
-      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocol
+      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec
       (OracleVerifier.Output StmtOut outputOracles)
       (fun _ _ => Wfin) (fun _ => Wfin) (fun stmt w => relFin stmt w)
       (fun stmt tr w => (StageChain.nilVerifier outputOracles).validAcceptance stmt tr
@@ -1250,8 +1408,8 @@ stage, that draws it (`combineDraw`). -/
 theorem error_append (K₁ : StageChain.RbrKnowledgeStages relMid c₁.chain Win rel)
     (K₂ : StageChain.RbrKnowledgeStages relFin c₂.chain Wmid relMid) :
     (K₁.append K₂).error =
-      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles c₁.chain.protocol
-        (fun _ => c₂.chain.protocol) K₁.error fun _ => K₂.error :=
+      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles c₁.chain.protocolSpec
+        (fun _ => c₂.chain.protocolSpec) K₁.error fun _ => K₂.error :=
   rfl
 
 /-- **Round-by-round knowledge soundness of an appended chain**, from the stages of its two parts,

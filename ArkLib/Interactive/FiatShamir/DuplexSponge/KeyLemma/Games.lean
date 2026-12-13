@@ -28,13 +28,13 @@ namespace Interactive.DuplexSponge.KeyLemma
 
 open OracleComp OracleSpec Interaction PFunctor FreeM TraceTransform
 
-variable {ι StmtIn StmtOut U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : Protocol}
+variable {ι StmtIn StmtOut U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
 
 /-- The observation of a completed prover run in the logged hybrids. The proof's salt
 and path are represented by `Proof`. The logs use the corresponding `saltedPath` keys. -/
 structure Output (ambient : OracleSpec ι) (StmtIn StmtOut U : Type) (δ : Nat)
-    (protocol : Protocol)
-    (ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type) where
+    (protocol : ProtocolSpec)
+    (ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type) where
   statement : StmtIn
   proof : Proof U δ protocol
   proverOut : ProverOut ⟨proof, ()⟩
@@ -42,7 +42,7 @@ structure Output (ambient : OracleSpec ι) (StmtIn StmtOut U : Type) (δ : Nat)
   proverLog : QueryLog (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
   verifierLog : QueryLog (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
 
-variable {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+variable {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
 
 local notation "ProverResult" =>
   (StmtIn × (proof : Proof U δ protocol) × ProverOut (Sigma.mk proof ()))
@@ -63,7 +63,7 @@ variable [SpongeUnit U] [SpongeSize U] [DecidableEq StmtIn] [DecidableEq U]
   [DecidableEq (ChallengeNode plainRoles protocol)] [SampleableType U]
 
 /-- Translate the original DSFS query occurrences, including the verifier log on rejection. -/
-def observeD2STrace (codec : Codec protocol U) [Codec.MessageParser codec]
+def observeD2STrace (codec : Codec protocol U)
     (x : ProverResult) (verdict : Option StmtOut)
     (log : TaggedLog Bool (ambient + duplexSpongeOracle StmtIn U)) : ProbComp Observed :=
   outputOfTrace x verdict <$>
@@ -73,16 +73,16 @@ def observeD2STrace (codec : Codec protocol U) [Codec.MessageParser codec]
 /-- The logged prefix followed by a trace translation that uses only private coins. -/
 def hyb0Program
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) (Option Observed) := do
   let z ← dsfsLoggedPrefix V codec adv
   liftComp (some <$> observeD2STrace codec z.1.1 z.2.1 (taggedPrefixLogs z.1.2 z.2.2)) _
 
 /-- The trace observer reads the same words as completion of the recorded histories. -/
 theorem observeD2STrace_evalDistEq_fillHistories [∀ n, SampleableType (Vector U n)]
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (x : ProverResult) (verdict : Option StmtOut)
     (log : TaggedLog Bool (ambient + duplexSpongeOracle StmtIn U))
     {table : SpongeTable StmtIn U} (hr : SpongeTable.Records (occurrenceTable log) table)
@@ -102,11 +102,11 @@ theorem observeD2STrace_evalDistEq_fillHistories [∀ n, SampleableType (Vector 
 /-- The trace translation uses private coins and adds no public sponge queries. -/
 theorem isQueryBoundP_hyb0Program {schedule : StaticProtocol}
     [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    (sc : StaticCodec U schedule) [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
-    {ProverOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+    (sc : StaticCodec U schedule)
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut) {Q : ℕ}
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) {Q : ℕ}
     (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
       (U := U)) Q) :
     (hyb0Program V (StaticCodec.toCodec schedule sc) adv).IsQueryBoundP
@@ -125,9 +125,9 @@ The adversary is a total adaptive prover, so the outer abort branch is unreachab
 noncomputable def hyb0
     (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     ProbComp (Option Observed) :=
   (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle.experiment
     (hyb0Program V codec adv)

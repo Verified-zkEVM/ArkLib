@@ -44,7 +44,7 @@ open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 section Construction
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
   [DecidableEq (ChallengeNode plainRoles protocol)] [Fintype U]
   [∀ node : ChallengeNode plainRoles protocol,
     DecidableEq (Move plainRoles (node.val.position protocol))]
@@ -95,7 +95,7 @@ noncomputable def codecTransform (codec : Codec protocol U) {α : Type}
 /-- **[CO25, §5.4]** Run an adversarial oracle program through the concrete query wrapper and
 memoized codec bridge. The result and ambient queries are preserved; wrapper aborts propagate. -/
 noncomputable def d2sAlgo [∀ n, SampleableType (Vector U n)]
-    (codec : Codec protocol U) [Codec.MessageParser codec] {α : Type}
+    (codec : Codec protocol U) {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) :
     OptionT (OracleComp (unifSpec + (ambient + TraceTransform.targetSpec StmtIn U δ protocol)))
       α :=
@@ -104,7 +104,7 @@ noncomputable def d2sAlgo [∀ n, SampleableType (Vector U n)]
 /-- The concrete total version of `d2sAlgo` for an `AdaptiveProver`. After a wrapper abort,
 private random replies allow the original adversary to finish; no fallback proof is chosen. -/
 noncomputable def d2sAlgoTotal [∀ n, SampleableType (Vector U n)]
-    (codec : Codec protocol U) [Codec.MessageParser codec] {α : Type}
+    (codec : Codec protocol U) {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) :
     OracleComp (unifSpec + (ambient + TraceTransform.targetSpec StmtIn U δ protocol)) α :=
   codecTransform codec (D2SQuery.transformTotal codec program)
@@ -126,7 +126,7 @@ private theorem rightCoinsBound {κ α : Type} {spec : OracleSpec κ} (program :
       (fun q : (spec + unifSpec).Domain => q.isLeft = true) 0
     simp
 
-variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : Protocol}
+variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
   {codec : Codec protocol U} [DecidableEq StmtIn] [DecidableEq U]
   [DecidableEq (ChallengeNode plainRoles protocol)] [Fintype U]
   [∀ node : ChallengeNode plainRoles protocol,
@@ -147,6 +147,33 @@ theorem codecBridge_isQueryBound
   · simp only [StateT.run_bind, StateT.run_lift, StateT.run_set,
       LawfulMonad.pure_bind, bind_assoc]
     exact isQueryBoundP_bind_zero _ _ (rightCoinsBound _) fun _ => isQueryBoundP_pure _ _ _
+
+/-- The memoized codec bridge preserves the budget counting source and selected ambient queries. -/
+theorem codecTransform_isQueryBound_withAmbient {α : Type}
+    (ambientCounts : ι → Prop) [DecidablePred ambientCounts]
+    (program : OracleComp (unifSpec + (ambient + challengeWordSpec StmtIn U δ codec)) α)
+    {n : Nat} (h : IsQueryBoundP program (D2SQuery.queryCountsWith ambientCounts) n) :
+    IsQueryBoundP (codecTransform codec program)
+      (D2SQuery.queryCountsWith ambientCounts) n := by
+  unfold codecTransform
+  refine (isQueryBoundP_map_iff _ _ _).mpr ?_
+  refine h.simulateQ_run_StateT_of_step
+    (fun t memo => ?_) []
+  rcases t with coin | ambientQuery | key
+  · simp [D2SQuery.queryCountsWith, StateT.run_lift]
+  · by_cases hc : ambientCounts ambientQuery <;>
+      simp [D2SQuery.queryCountsWith, hc, StateT.run_lift]
+  · change IsQueryBoundP (simulateQ _ ((codecBridge codec key).run memo)) _ 1
+    simpa only [Nat.mul_one] using (codecBridge_isQueryBound key memo).simulateQ_of_step_le
+      (cost := 1)
+      (fun t ht => by
+        cases t with
+        | inl key => simp [D2SQuery.queryCountsWith]
+        | inr coin => simp at ht)
+      (fun t ht => by
+        cases t with
+        | inl key => simp at ht
+        | inr coin => simp [D2SQuery.queryCountsWith])
 
 /-- The memoized codec bridge preserves the source-query budget. -/
 theorem codecTransform_isQueryBound {α : Type}
@@ -176,18 +203,29 @@ variable [SpongeSize U] [SpongeUnit U] [∀ n, SampleableType (Vector U n)]
 
 /-- **[CO25, §5.4]** `D2SAlgo` makes at most as many FS queries as the source program makes
 sponge queries. This bound holds on every branch, including branches that abort. -/
-theorem d2sAlgo_isQueryBound [Codec.MessageParser codec] {α : Type}
+theorem d2sAlgo_isQueryBound {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     {n : Nat} (h : IsQueryBoundP program D2SQuery.queryCounts n) :
     IsQueryBoundP (d2sAlgo (δ := δ) codec program).run D2SQuery.queryCounts n :=
   codecTransform_isQueryBound _ (D2SQuery.transform_isQueryBound program h)
 
 /-- The total adversary adapter has the same FS query budget, also after a wrapper abort. -/
-theorem d2sAlgoTotal_isQueryBound [Codec.MessageParser codec] {α : Type}
+theorem d2sAlgoTotal_isQueryBound {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     {n : Nat} (h : IsQueryBoundP program D2SQuery.queryCounts n) :
     IsQueryBoundP (d2sAlgoTotal (δ := δ) codec program) D2SQuery.queryCounts n :=
   codecTransform_isQueryBound _ (D2SQuery.transformTotal_isQueryBound codec program h)
+
+/-- The total adversary adapter preserves the budget counting source and selected ambient
+queries, also after a wrapper abort. -/
+theorem d2sAlgoTotal_isQueryBound_withAmbient {α : Type}
+    (ambientCounts : ι → Prop) [DecidablePred ambientCounts]
+    (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
+    {n : Nat} (h : IsQueryBoundP program (D2SQuery.queryCountsWith ambientCounts) n) :
+    IsQueryBoundP (d2sAlgoTotal (δ := δ) codec program)
+      (D2SQuery.queryCountsWith ambientCounts) n :=
+  codecTransform_isQueryBound_withAmbient ambientCounts _
+    (D2SQuery.transformTotal_isQueryBound_withAmbient ambientCounts codec program h)
 
 end QueryBudget
 
@@ -254,10 +292,10 @@ private theorem simulateQ_optionState_domination
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
   [DecidableEq StmtIn] [DecidableEq U] [∀ n, SampleableType (Vector U n)]
-  {δ : Nat} {protocol : Protocol}
+  {δ : Nat} {protocol : ProtocolSpec}
 
 private theorem totalImpl_domination {τ : Type}
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (source : QueryImpl (challengeWordSpec StmtIn U δ codec + unifSpec) (StateT τ ProbComp))
     (q : (duplexSpongeOracle StmtIn U).Domain) (state : State StmtIn U) (external : τ)
     (left : (duplexSpongeOracle StmtIn U).Range q → State StmtIn U → τ → ProbComp Prop)
@@ -290,7 +328,7 @@ private theorem totalImpl_domination {τ : Type}
 continuation may read the final external oracle state and perform further random computations;
 this includes verifier and extractor continuations. -/
 theorem transformTotal_domination {ι υ α : Type} {ambient : OracleSpec ι}
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (source : QueryImpl (unifSpec + (ambient + challengeWordSpec StmtIn U δ codec))
       (StateT υ ProbComp))
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
@@ -392,7 +430,7 @@ end D2SQuery
 section TotalAdversary
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
   [DecidableEq (ChallengeNode plainRoles protocol)] [Fintype U]
   [∀ node : ChallengeNode plainRoles protocol,
     DecidableEq (Move plainRoles (node.val.position protocol))]
@@ -402,7 +440,7 @@ variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUn
 actual memoized codec bridge and any stateful source handler. The event may include an arbitrary
 random continuation from the final source state. -/
 theorem d2sAlgoTotal_domination {υ α : Type}
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (source : QueryImpl (unifSpec + (ambient + TraceTransform.targetSpec StmtIn U δ protocol))
       (StateT υ ProbComp))
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)

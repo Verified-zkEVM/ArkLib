@@ -32,7 +32,7 @@ variable {ι StmtIn U Output : Type} {ambient : OracleSpec ι}
   [SpongeUnit U] [SpongeSize U] [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U]
   [FinEnum U] [Nonempty U]
 
-private theorem zkSimulator_eq {δ : Nat} (protocol : Protocol) (codec : Codec protocol U)
+private theorem zkSimulator_eq {δ : Nat} (protocol : ProtocolSpec) (codec : Codec protocol U)
     (sampler : ChallengeSampler protocol codec) (world : StatefulOracle unifSpec ambient)
     (viewSimulator : HonestVerifierSimulator ambient StmtIn protocol) :
     zkSimulator protocol codec sampler (uniformSalt (U := U) δ) world viewSimulator =
@@ -49,7 +49,7 @@ private theorem zkSimulator_eq {δ : Nat} (protocol : Protocol) (codec : Codec p
 
 omit [VCVCompatible StmtIn] [DecidableEq U] in
 /-- Apply any proof-and-program continuation after the fixed-oracle second hop. -/
-private theorem chosenCore_tv_le {δ : Nat} (protocol : Protocol)
+private theorem chosenCore_tv_le {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
     {WitIn StmtOut WitOut : Type}
@@ -78,7 +78,7 @@ private theorem chosenCore_tv_le {δ : Nat} (protocol : Protocol)
   exact add_le_add hview le_rfl
 
 /-- The second transition after fixing the world draws and the chooser's result. -/
-private theorem chosenGame_tv_le {δ : Nat} (protocol : Protocol)
+private theorem chosenGame_tv_le {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
     {WitIn StmtOut WitOut : Type}
@@ -133,7 +133,7 @@ private theorem chosenGame_tv_le {δ : Nat} (protocol : Protocol)
 
 /-- Under a stateless ambient world, the second transition costs the honest-verifier view
 error and the accumulated decoder bias. -/
-theorem programmedHonestGame_tv_zkSimExp_le {δ : Nat} (protocol : Protocol)
+theorem programmedHonestGame_tv_zkSimExp_le {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
     {WitIn StmtOut WitOut : Type}

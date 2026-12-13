@@ -29,7 +29,7 @@ open OracleComp OracleSpec Interaction PFunctor FreeM
 open DuplexSpongeFS ProverTransform DSTraceStorage
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
   (codec : Codec protocol U)
 
 omit [SpongeSize U] [DecidableEq StmtIn] [DecidableEq U] in
@@ -139,7 +139,6 @@ theorem fillHistories_cacheDecodes
 section Static
 
 variable (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
   [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
 
 local notation "C" => StaticCodec.toCodec schedule sc
@@ -219,7 +218,7 @@ open OracleComp OracleSpec Interaction PFunctor FreeM
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeUnit U] [SpongeSize U]
   [DecidableEq StmtIn] [DecidableEq U] [∀ n, SampleableType (Vector U n)] {δ : Nat}
-  {protocol : Protocol} (codec : Codec protocol U) [Codec.MessageParser codec]
+  {protocol : ProtocolSpec} (codec : Codec protocol U)
 
 omit [SpongeUnit U] [∀ n, SampleableType (Vector U n)] in
 private theorem recorded_hashLookup {table post : SpongeTable StmtIn U} {stmt : StmtIn}

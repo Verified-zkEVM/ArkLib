@@ -75,7 +75,7 @@ variable {U : Type} [SpongeSize U]
 /-- The sum of rate blocks for the fixed encoded sizes of the interaction's moves. -/
 def permutationQueryCount : {schedule : StaticProtocol} → StaticCodec U schedule → Nat
   | _, .done => 0
-  | _, .message size _ _ next => Lookahead.numBlocks (U := U) size + next.permutationQueryCount
+  | _, .message size _ _ _ _ next => Lookahead.numBlocks (U := U) size + next.permutationQueryCount
   | _, .challenge size _ _ next => Lookahead.numBlocks (U := U) size + next.permutationQueryCount
 
 /-- A bound on the sponge queries of the DSFS verifier with salt length `δ`: one hash query,
@@ -97,7 +97,7 @@ private theorem completeSponge_isTotalQueryBound : {schedule : StaticProtocol} �
     IsTotalQueryBound (completeSponge schedule.toProtocol (StaticCodec.toCodec schedule sc) path
       sponge) (sc.permutationQueryCount)
   | _, .done, _, _ => trivial
-  | _, .message size encode _ next, ⟨message, path⟩, sponge => by
+  | _, .message size encode _ _ _ next, ⟨message, path⟩, sponge => by
     simp only [StaticCodec.permutationQueryCount]
     refine isTotalQueryBound_bind ((DuplexSponge.absorb_isTotalQueryBound_blocks sponge _).mono
       (le_of_eq (by rw [Vector.length_toList]; rfl))) fun next' => ?_
@@ -111,7 +111,7 @@ private theorem completeSponge_isTotalQueryBound : {schedule : StaticProtocol} �
     exact isTotalQueryBound_bind (completeSponge_isTotalQueryBound next path z.2) fun _ =>
       (trivial : IsTotalQueryBound (pure _) 0)
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : Protocol}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
   {StmtOut : Type}
 
 /-- Starting the sponge makes one hash query. -/
@@ -179,10 +179,10 @@ private theorem isQueryBoundP_liftAmbientHybrid {codec : Codec protocol U} {α :
 `Q + verifierQueryCount` sponge queries in the hybrid interface. -/
 theorem isQueryBoundP_liftPublic_dsfsSoundnessCore (schedule : StaticProtocol)
     (sc : StaticCodec U schedule)
-    {ProverOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut) {Q : Nat}
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) {Q : Nat}
     (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
       (U := U)) Q) :
     (liftPublic (δ := δ) (codec := StaticCodec.toCodec schedule sc)

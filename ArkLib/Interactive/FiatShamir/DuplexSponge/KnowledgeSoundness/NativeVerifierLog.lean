@@ -55,7 +55,7 @@ theorem exists_firstSqueezeInputs (impl : PartialSpongePermutation U) :
   | .done, .done, _, _, _, _, _, _, _, _, hrun => by
     cases hrun
     exact ⟨[], rfl, List.nil_sublist _, by simp⟩
-  | .message X tail, .message size encode _ next, ⟨move, path⟩, fresh, _, _, _, haligned,
+  | .message X tail, .message size encode _ _ _ next, ⟨move, path⟩, fresh, _, _, _, haligned,
       hfresh, hpos, hrun => by
     obtain ⟨writes, mid, later, hwrite, htail, rfl⟩ := runSpongeOps_append_eq_some hrun
     let child : ChallengeNode plainRoles tail.toProtocol →
@@ -124,8 +124,8 @@ theorem exists_firstSqueezeInputs (impl : PartialSpongePermutation U) :
 variable {StmtIn : Type} [DecidableEq StmtIn] [DecidableEq U]
 
 /-- The word key emitted by BackTrack at the first block of a verifier message. -/
-def firstSqueezeWordKey {protocol : Protocol} (codec : Codec protocol U)
-    [Codec.MessageParser codec] {δ : Nat} (occurrences : SpongeTable StmtIn U)
+def firstSqueezeWordKey {protocol : ProtocolSpec} (codec : Codec protocol U)
+ {δ : Nat} (occurrences : SpongeTable StmtIn U)
     (input : CanonicalSpongeState U) :
     Option (StmtIn × Vector U δ × ChallengeNode plainRoles protocol) :=
   match backtrackSqueezeKey (δ := δ) codec occurrences input with
@@ -134,7 +134,7 @@ def firstSqueezeWordKey {protocol : Protocol} (codec : Codec protocol U)
 
 /-- On a collision-free run BackTrack emits a word key exactly at its honest first squeeze input. -/
 theorem firstSqueezeWordKey_eq_some_iff {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) [Codec.MessageParser (toCodec schedule sc)]
+    (sc : StaticCodec U schedule)
     (haligned : sc.ChallengesAligned) {occurrences table : SpongeTable StmtIn U}
     (hrecord : SpongeTable.Records occurrences table) (hcf : table.CollisionFree)
     (input : CanonicalSpongeState U) (key : StmtIn × Vector U δ ×
@@ -163,7 +163,7 @@ theorem firstSqueezeWordKey_eq_some_iff {δ : Nat} (schedule : StaticProtocol)
 
 /-- BackTrack recovers the verifier's word keys in path order, with every path node emitted once. -/
 theorem firstSqueezeWordKeys_eq_pathNodes {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) [Codec.MessageParser (toCodec schedule sc)]
+    (sc : StaticCodec U schedule)
     (haligned : sc.ChallengesAligned) (hpos : ∀ node, 0 < (toCodec schedule sc).challengeSize node)
     {occurrences table : SpongeTable StmtIn U} (hrecord : SpongeTable.Records occurrences table)
     (hcf : table.CollisionFree) (stmt : StmtIn) (salt : Vector U δ)
@@ -326,7 +326,7 @@ private theorem runInputs_completeSponge (impl : PartialSpongePermutation U) :
         (fun r => (r.1, r.2.2)) =
         runSpongeOps impl sponge (StaticCodec.pathOps schedule sc path)
   | .done, .done, ⟨⟩, _ => rfl
-  | .message X tail, .message _ encode _ next, ⟨msg, path⟩, sponge => by
+  | .message X tail, .message _ encode _ _ _ next, ⟨msg, path⟩, sponge => by
       change (runInputs some impl (sponge.absorb (encode msg).toList >>= fun mid =>
         completeSponge tail.toProtocol (StaticCodec.toCodec tail next) path mid >>= fun r =>
           pure (TranscriptAt.prepend (a := .message X) (rest := fun _ => tail.toProtocol) msg
@@ -426,7 +426,7 @@ theorem StaticCodec.completeFromStart_loggedInputs {δ : Nat} (schedule : Static
 /-- In the logged forward-oracle verifier, BackTrack emits exactly the path's word keys in
 chronological order. The collision-free sampled table is the verifier's final replay table. -/
 theorem StaticCodec.completeFromStart_firstSqueezeWordKeys {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
+    (sc : StaticCodec U schedule)
     (haligned : sc.ChallengesAligned)
     (hpos : ∀ node, 0 < (StaticCodec.toCodec schedule sc).challengeSize node)
     {occurrences table : SpongeTable StmtIn U} (hrecord : SpongeTable.Records occurrences table)
@@ -488,7 +488,7 @@ theorem StaticProtocol.challengeEntries_keys :
 namespace TraceTransform
 
 variable {ι StmtIn U Tag : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : Protocol}
+  [DecidableEq StmtIn] [DecidableEq U] {δ : Nat} {protocol : ProtocolSpec}
 
 /-- Tag the verifier's sponge completion log and its following ambient decision log. -/
 def taggedVerifierLog (tag : Tag) (spongeLog : (duplexSpongeForwardOracle StmtIn U).QueryLog)
@@ -499,7 +499,7 @@ def taggedVerifierLog (tag : Tag) (spongeLog : (duplexSpongeForwardOracle StmtIn
       decisionLog.map (fun entry => (tag, ⟨.inl entry.1, entry.2⟩))
 
 private theorem traceFromCache_taggedVerifierLog
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     {occurrences table : SpongeTable StmtIn U} (hr : SpongeTable.Records occurrences table)
     (hcf : table.CollisionFree) (cache : (challengeWordSpec StmtIn U δ codec).QueryCache)
     (tag : Tag) (spongeLog : (duplexSpongeForwardOracle StmtIn U).QueryLog)
@@ -557,7 +557,6 @@ private theorem traceFromCache_taggedVerifierLog
 view, the result lists the view's verifier messages in order, then its original ambient log. -/
 theorem traceFromCache_verifierLog
     (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     (haligned : sc.ChallengesAligned)
     (hpos : ∀ node, 0 < (StaticCodec.toCodec schedule sc).challengeSize node)
     {occurrences table : SpongeTable StmtIn U} (hr : SpongeTable.Records occurrences table)
@@ -603,7 +602,6 @@ theorem traceFromCache_verifierLog
 The completed word cache supplies exactly the verifier-message answers of the sponge view. -/
 theorem saltedLog_traceFromCache_verifierLog
     (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     (haligned : sc.ChallengesAligned)
     (hpos : ∀ node, 0 < (StaticCodec.toCodec schedule sc).challengeSize node)
     {occurrences table : SpongeTable StmtIn U} (hr : SpongeTable.Records occurrences table)
@@ -647,8 +645,8 @@ end TraceTransform
 namespace D2SQuery
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
-  [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : Protocol}
-  (codec : Codec protocol U) [Codec.MessageParser codec]
+  [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : ProtocolSpec}
+  (codec : Codec protocol U)
   (source : QueryImpl (challengeWordSpec StmtIn U δ codec + unifSpec)
     (StateT (challengeWordSpec StmtIn U δ codec).QueryCache ProbComp))
 
@@ -813,7 +811,7 @@ theorem trackedTotal_forward_run_mono {α : Type}
     · exact trackedTotal_step_cacheGrows codec source hsource (.inr (.inl input))
   exact ⟨htable, cacheGrows_simulateQ _ hstep program start z hz, habort⟩
 
-omit [SpongeSize U] [SpongeUnit U] [codec.MessageParser] in
+omit [SpongeSize U] [SpongeUnit U] in
 /-- Uniform word sampling preserves entries already in the cache. -/
 private theorem uniformWordSource_cacheGrows
     [DecidableEq (ChallengeNode plainRoles protocol)]

@@ -42,9 +42,8 @@ with at most `Q` sponge queries, followed by the DSFS verifier with at most
   world samples the whole hash function eagerly.
 * **Alignment.** Every challenge starts at a full squeeze cursor (`StaticCodec.ChallengesAligned`).
   On schedules with inhabited message types this follows from the round conditions
-  `NondegenerateRounds` (`StaticCodec.challengesAligned_of_nondegenerateRounds`), which are part of
-  the nondegeneracy conditions of [CO25, Section 5]. Soundness does not need the further condition
-  of the source that every challenge has positive length.
+  `NondegenerateRounds` (`StaticCodec.challengesAligned_of_nondegenerateRounds`), which match the
+  alternation and positive prover-message-length conditions of [CO25, Section 5].
 * **One salt.** The state-restoration games of [CO25, Definitions 3.12–3.14] are already salted:
   the prover chooses a salt string at every round, and Theorem 6.1 evaluates the state-restoration
   error at salt size `δ log |U|`. Here the premise is state-restoration soundness of
@@ -54,18 +53,23 @@ with at most `Q` sponge queries, followed by the DSFS verifier with at most
   accept iff a uniform bit is `0`. Then the state-restoration error of `V` is `1/2` at every
   budget, while a DSFS prover that tries `Q` salts succeeds with probability about `1 - 2^(-Q)`.
 * **Budget.** As in the source, one budget `Q` counts hash, forward and inverse queries together
-  (`publicQueryCounts`, the source's `t = t_h + t_p + t_p⁻¹`). Ambient queries and private coins
-  are not budgeted. The decoder-bias term `Q * bias.max + bias.total` is the source's.
+  (`publicQueryCounts`, the source's `t = t_h + t_p + t_p⁻¹`), and
+  `publicQueryCountsWith ambientCounts` allows callers to count selected queries to the ambient
+  oracle `ambient` alongside sponge queries and keyed Fiat–Shamir queries
+  (`fsKeyedCountsWith ambientCounts`). Private coins (and uncounted ambient queries) are not
+  budgeted. The decoder-bias term `Q * bias.max + bias.total` is the source's.
 * **Collision term.** The bound is a one-sided bound on an event, not the statistical-distance main
   lemma of the source, and it has one collision term `(Q + L)² / |U|^C` with
   `L = sc.verifierQueryCount δ = 1 + ⌈δ / R⌉ + L'`, where `L'` is the sum of the message and
   challenge blocks `⌈size / R⌉`. The main lemma of the source has the collision term
   `(7t² + 28(L' + 1)t + 14(L' + 1)² - 3t - 13(L' + 1)) / (2|U|^C)`, and Theorem 6.1 states the
   simpler `25t² / |U|^C`. Without salt blocks (`L = L' + 1`) and with `t = Q ≥ 1`, the term here
-  is at most the main-lemma term, and whenever `L ≤ 4Q` it is at most `25Q² / |U|^C`. The count
-  `L` includes the `⌈δ / R⌉` salt-absorption calls of the verifier, which the source's count of
-  verifier queries does not list.
-* **Concrete recovery.** `Codec.MessageParser` supplies the prover-message decoder and its
+  is at most the main-lemma term, and whenever `L ≤ 4Q` (for instance at `t = L = 2`, where
+  `(2 + 2)² = 16 ≤ 25 · 2² = 100`) it is at most `25Q² / |U|^C`, whereas `(Q + L)² > 25Q²` when
+  `L > 4Q`. The count `L` includes the `⌈δ / R⌉` salt-absorption calls of the verifier, which the
+  source's count of verifier queries does not list. This comparison uses the March 27, 2026 revision
+  of [CO25] (ePrint 2025/536).
+* **Concrete recovery.** `Codec.parse` supplies the prover-message decoder and its
   round-trip law. The reduction runs BackTrack and cursor replay to recover each key. It remains
   noncomputable in Lean because of classical key equality and finite decoder-fiber enumeration;
   no running-time bound is claimed.
@@ -103,13 +107,13 @@ game against the concrete D2S prover, plus the collision term `(Q + L)² / |U|^C
 bias `Q * bias.max + bias.total`, where `L = sc.verifierQueryCount δ`. -/
 theorem prEvent_soundnessProgram_duplexSpongeFiatShamir_le
     (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)] (haligned : sc.ChallengesAligned)
+    (haligned : sc.ChallengesAligned)
     (bias : Codec.PositionBias schedule (StaticCodec.toCodec schedule sc))
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient)
-    {ProverOut : Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
+      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
     (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
       (U := U)) Q)
     (event : Option (StmtIn × StmtOut) → Prop) :
@@ -148,9 +152,11 @@ end EventBound
 Let `sc` be a static codec whose challenges are rate-aligned (`sc.ChallengesAligned`), with
 decoder bias at most `bias.bound i` at each challenge position `i`. If the salted verifier
 `prependSaltVerifier V δ` is state-restoration sound with error `ε` against provers making at
-most `Q` keyed challenge queries, then the DSFS verifier `Verifier.duplexSpongeFiatShamir V codec δ`
-is sound in the ideal duplex-sponge world `idealWorldWith world` against adversaries making at
-most `Q` hash and permutation queries, with error
+most `Q` queries counted by `fsKeyedCountsWith ambientCounts` (keyed challenge queries together with
+selected ambient queries), then the DSFS verifier `Verifier.duplexSpongeFiatShamir V codec δ` is
+sound in the ideal duplex-sponge world `idealWorldWith world` against adversaries making at most
+`Q` queries counted by `publicQueryCountsWith ambientCounts` (hash, permutation, and selected
+ambient queries), with error
 `ε + (Q + L)² / |U|^C + Q * bias.max + bias.total`, where `L = sc.verifierQueryCount δ` bounds
 the sponge queries of the verifier: one hash query, `⌈δ / R⌉` calls for the salt and
 `⌈size / R⌉` calls for each message and challenge.
@@ -160,34 +166,38 @@ theorem Verifier.duplexSpongeFiatShamir_soundness
     (schedule : StaticProtocol)
     [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
     (sc : StaticCodec U schedule)
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)] (haligned : sc.ChallengesAligned)
+    (haligned : sc.ChallengesAligned)
     (bias : Codec.PositionBias schedule (StaticCodec.toCodec schedule sc)) (δ : Nat)
     [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
     [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
     (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient)
+    (ambientCounts : ι → Prop) [DecidablePred ambientCounts]
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (Q : ℕ) (ε : ℝ≥0∞)
-    (hSR : (prependSaltVerifier (U := U) V δ).srSoundness world fsKeyedCounts inputLanguage
-      outputLanguage Q ε) :
+    (hSR : (prependSaltVerifier (U := U) V δ).srSoundness world
+      (fsKeyedCountsWith ambientCounts) inputLanguage outputLanguage Q ε) :
     (Verifier.duplexSpongeFiatShamir V (StaticCodec.toCodec schedule sc) δ).soundness
       (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle
-      (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) inputLanguage outputLanguage Q
+      (publicQueryCountsWith (ι := ι) (StmtIn := StmtIn) (U := U) ambientCounts)
+      inputLanguage outputLanguage Q
       (ε + ((Q + sc.verifierQueryCount δ : ℕ) : ℝ≥0∞) ^ 2 / (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U
          + Q * bias.max + bias.total) := by
   classical
-  have hFS := ((prependSaltVerifier (U := U) V δ).fiatShamir_soundness_iff_sr fsKeyedCounts Q
-    world inputLanguage outputLanguage ε).2 hSR
+  have hFS := ((prependSaltVerifier (U := U) V δ).fiatShamir_soundness_iff_sr
+    (fsKeyedCountsWith ambientCounts) Q world inputLanguage outputLanguage ε).2 hSR
   unfold NARG.Verifier.soundness AdversaryModel.soundness
   intro Out adv
   have hEvent := prEvent_soundnessProgram_duplexSpongeFiatShamir_le sc haligned bias V world
-    adv.val Q adv.property (NARG.soundnessFailure inputLanguage outputLanguage)
+    adv.val Q (adv.property.of_imp fun _ => publicQueryCounts_of_withAmbient)
+    (NARG.soundnessFailure inputLanguage outputLanguage)
   have hCanon : Pr{let z ← NARG.Verifier.soundnessProgram
                       (prependSaltVerifier (U := U) V δ).fiatShamir (world.prod (.cached _))
                       (d2sProver (StaticCodec.toCodec schedule sc) adv.val)}[
       NARG.soundnessFailure inputLanguage outputLanguage z] ≤ ε := by
     rw [← NARG.Verifier.soundnessProgram_failureMass]
-    exact hFS _ ⟨d2sProver _ adv.val, d2sProver_isQueryBound _ adv.val adv.property⟩
+    exact hFS _ ⟨d2sProver _ adv.val,
+      d2sProver_isQueryBound_withAmbient ambientCounts _ adv.val adv.property⟩
   have hDSFS := hEvent.trans
     (add_le_add_left (add_le_add_left (add_le_add_left hCanon _) _) _)
   rw [← NARG.Verifier.soundnessProgram_failureMass] at hDSFS

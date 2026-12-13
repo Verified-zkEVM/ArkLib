@@ -21,6 +21,13 @@ to 5 of section 5 together with universe migration steps 5 and 6:
 A later change made verifier outputs plain: `OracleVerifier` now takes one output statement type
 and one output bundle instead of a family `Path s → OracleBundle` (record D6).
 
+A PR of 2026-12-10 removed most of the Sumcheck modules that this survey cites, among them
+`Sumcheck/Types.lean`, `Sumcheck/Execution.lean`, `Sumcheck/Behavior.lean`,
+`Sumcheck/Projection.lean`, `Sumcheck/MessageTree.lean` and `Sumcheck/Computable.lean`, with the
+rest of the old interaction-layer Sumcheck. The Sumcheck in
+`ArkLib/ProofSystem/Sumcheck/` replaces them. The survey's file and line citations record
+the code as it was when the survey was written.
+
 The Lean prototype that accompanied this proposal is no longer in the repository, because the
 definitions it prototyped now live in `ArkLib/`. Its last version, at
 [`f4fe656d73`](https://github.com/Verified-zkEVM/ArkLib/blob/f4fe656d7393e135ff460cb43934f34facb832d1/docs/design/interaction-layer/prototypes/OracleConsolidation.lean), compiled against `main` at `44d1d1d4bf`. Its Part 2 compared the
@@ -139,7 +146,7 @@ The inventory shows a sharp split between the two layers of ArkLib:
 
 - **`ArkLib/Relation/` (2 files):** `OracleInterface.lean` defines `OracleInterface` and 14 core
   instances; `Basic.lean` defines `OracleFamily`, `ClaimFamily`, `Problem`, and `Relation`.
-- **`ArkLib/Interactive/` core (4 files):** `Signature.lean` and `Protocol.lean` mention
+- **`ArkLib/Interactive/` core (4 files):** `Signature.lean` and `ProtocolSpec.lean` mention
   `OracleInterface` on `OraclePos.oracle`; `OracleVerifier.lean`, `Composition.lean`, and
   `StageChain.lean` carry 107 hits of `OracleFamily`, 85 of `OracleBundle`, and 94 of `OracleMap`.
 - **`ArkLib/Interactive/Oracle/` (8 files):** `BundleOps.lean` and `Cost.lean` use `OracleBundle`
@@ -638,9 +645,11 @@ commitment is therefore an encoding map, a proximity reduction, and BCS on the v
 2. After compilation a possibly cheating prover supplies the answers. A monadic answer can
    describe an honest opening but not an adversary. The security content (binding, straight-line
    extraction from the query trace, state-restoration soundness) is a theorem relating the
-   compiled run to the ideal run, not a field type. The current draft of state-restoration
-   soundness, `ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean`, has not been reviewed and may
-   change.
+   compiled run to the ideal run, not a field type. When this was written, the unreviewed draft
+   of state-restoration soundness was `KnowledgeSoundness.lean` in
+   `ArkLib/Interactive/Security/StateRestoration/`. That file was removed on December 12, 2026.
+   The current game and theorems are in `Game.lean`, `Notions.lean` and `OfRoundByRound.lean` in
+   the same folder.
 3. By the test above, the handler varies across uses (ideal read, recording, checked opening) and
    the data's semantics does not. `verify` is already generic in its handler through `simulateQ`,
    so no interface change is needed, and the existing instances keep their pure answers.
@@ -670,7 +679,7 @@ OracleInterface X)` rather than one `(B : OracleBundle)`. Either form keeps `Γ`
 
 **Record D6 alignment (`docs/design/interaction-rebuild/D6-oracle-access.md`).** Design D preserves
 every semantic property of D6. Passive verifiers still query only after the run, oracle messages on
-a completed path still depend only on the public shape path `p`, `OracleMap` keeps `(f, impl, law)`
+a completed path still depend only on the public path of the protocol spec `p`, `OracleMap` keeps `(f, impl, law)`
 without ambient queries, and sequential composition routes suffix queries through `prefixRoute` and
 `suffixRoute`. The prototype's `appendSimple` takes the suffix's decision and a statement-free
 output map separately. The composite therefore exports the suffix's output data for every accepted

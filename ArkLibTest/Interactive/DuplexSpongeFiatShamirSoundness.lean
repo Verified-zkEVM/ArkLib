@@ -41,24 +41,16 @@ private abbrev zeroWord : Word := #v[0, 0]
 /-- One message byte, then one two-byte challenge. -/
 private def schedule : StaticProtocol := .message UInt8 (.challenge Word .done)
 
-private theorem encode_injective : Function.Injective fun m : UInt8 => (#v[m] : Vector UInt8 1) :=
-  fun _ _ h => by simpa using congrArg (·[0]) h
-
 /-- Encode the message as one unit and decode the challenge by the identity on two units. -/
 private def sc : StaticCodec UInt8 schedule :=
-  .message 1 (fun m => #v[m]) encode_injective (.challenge 2 id Function.surjective_id .done)
-
-/-- Read the one-byte message directly from its encoding. -/
-private instance : Codec.MessageParser (StaticCodec.toCodec schedule sc) where
-  parse
-  | ⟨.inl _, _⟩, word => some (word[0]'(by change 0 < 1; decide))
-  | ⟨.inr ⟨_, .inl _⟩, h⟩, _ => nomatch h
-  | ⟨.inr ⟨_, .inr ⟨_, node⟩⟩, _⟩, _ => nomatch node
-  parse_encode node message := by
-    rcases node with ⟨_ | ⟨_, _ | ⟨_, node⟩⟩, h⟩
-    · rfl
-    · exact nomatch h
-    · exact nomatch node
+  .message 1 (fun m => #v[m]) (fun word => some (word[0]'(by decide)))
+    (fun _ => rfl)
+    (fun {v _} h => by
+      ext i hi
+      have : i = 0 := by omega
+      subst this
+      simp [(Option.some.inj h).symm])
+    (.challenge 2 id Function.surjective_id .done)
 
 /-- The challenge starts at a full squeeze cursor. -/
 private theorem aligned : sc.ChallengesAligned := ⟨rfl, trivial⟩
@@ -68,7 +60,13 @@ message of positive size since the previous one. -/
 
 /-- A challenge after a message of positive size is aligned. -/
 example : (StaticCodec.challenge (U := UInt8) (tail := .message UInt8 (.challenge Word .done)) 2
-    id Function.surjective_id (.message 1 (fun m => #v[m]) encode_injective
+    id Function.surjective_id (.message 1 (fun m => #v[m])
+      (fun word => some (word[0]'(by decide))) (fun _ => rfl)
+      (fun {v _} h => by
+        ext i hi
+        have : i = 0 := by omega
+        subst this
+        simp [(Option.some.inj h).symm])
       (.challenge 2 id Function.surjective_id .done))).ChallengesAligned :=
   ⟨rfl, rfl, trivial⟩
 
@@ -79,11 +77,12 @@ example : ¬ (StaticCodec.challenge (U := UInt8) (tail := .challenge Word .done)
 
 /-- A challenge after an empty message is not aligned. -/
 example : ¬ (StaticCodec.challenge (U := UInt8) (tail := .message Unit (.challenge Word .done)) 2
-    id Function.surjective_id (.message 0 (fun _ => #v[]) (fun _ _ _ => rfl)
+    id Function.surjective_id (.message 0 (fun _ => #v[]) (fun _ => some ()) (fun _ => rfl)
+      (fun _ => by ext i hi; omega)
       (.challenge 2 id Function.surjective_id .done))).ChallengesAligned :=
   fun h => Bool.false_ne_true h.2.1
 
-private abbrev salted : Protocol := saltedProtocol UInt8 1 schedule.toProtocol
+private abbrev salted : ProtocolSpec := saltedProtocol UInt8 1 schedule.toProtocol
 
 private instance (c : ChallengeNode plainRoles schedule.toProtocol) :
     SampleableType (challengeSpec plainRoles schedule.toProtocol c) :=
@@ -197,7 +196,7 @@ private def spongeImpl : QueryImpl (ambient + duplexSpongeOracle UInt8 UInt8) (S
 
 /-- Run the DSFS verifier on the statement `x`, the salt `9` and the message `root`. -/
 private def runDSFS (x root : UInt8) : Option Unit × Log :=
-  let tr : Transcript (Protocol.narg (DuplexSponge.Proof UInt8 1 schedule.toProtocol)) :=
+  let tr : Transcript (ProtocolSpec.narg (DuplexSponge.Proof UInt8 1 schedule.toProtocol)) :=
     ⟨(#v[9], ⟨root, (), ()⟩), ()⟩
   let V := Verifier.duplexSpongeFiatShamir verifier (StaticCodec.toCodec schedule sc) 1
   (simulateQ spongeImpl (V.verify x tr).run).run #[]
@@ -362,7 +361,7 @@ theorem soundness (world : StatefulOracle unifSpec ambient) :
       (publicQueryCounts (ι := PEmpty) (StmtIn := UInt8) (U := UInt8)) inputLanguage
       Set.univ 1 (3201 / 32768) := by
   have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) schedule sc aligned bias 1
-    verifier world inputLanguage Set.univ 1 _ (salted_srSoundness world 1)
+    verifier world (fun _ => False) inputLanguage Set.univ 1 _ (salted_srSoundness world 1)
   rwa [error_eq] at h
 
 /-! ## Knowledge soundness
@@ -377,7 +376,7 @@ private noncomputable instance : DecidableEq (ChallengeNode plainRoles schedule.
 
 /-- The DSFS output decoder: the accepted unit statement has the unit witness. -/
 private abbrev decoder (_ : UInt8) : Extractor.OutputDecoder (roles := plainRoles)
-    (protocol := Protocol.narg (DuplexSponge.Proof UInt8 1 schedule.toProtocol))
+    (protocol := ProtocolSpec.narg (DuplexSponge.Proof UInt8 1 schedule.toProtocol))
     (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
     Unit Unit :=
   ⟨fun _ _ => some (), fun _ _ _ => some (), fun _ _ _ => ()⟩
@@ -496,8 +495,214 @@ theorem knowledgeSoundness (world : StatefulOracle unifSpec ambient) :
       (d2sExtractor (StaticCodec.toCodec schedule sc) (srExtractor world).toNARG)
       (3201 / 32768) := by
   have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr (StmtIn := UInt8)
-    schedule sc aligned (fun ⟨.inr ⟨_, .inl _⟩, _⟩ => Nat.two_pos) bias 1 verifier world input
-    output decoder (srExtractor world) 1 _ (salted_srKnowledgeSoundness world 1)
+    schedule sc aligned (fun ⟨.inr ⟨_, .inl _⟩, _⟩ => Nat.two_pos) bias 1 verifier world
+    (fun _ => False) input output decoder (srExtractor world) 1 _
+    (salted_srKnowledgeSoundness world 1)
   rwa [error_eq] at h
+
+/-! ## Non-trivial ambient oracle counting -/
+
+section AmbientCounting
+
+private abbrev AmbientOracle := Unit →ₒ UInt8
+
+/-- Count every query to `AmbientOracle`. -/
+private abbrev ambientCountsAll : Unit → Prop := fun _ => True
+
+/-- Accept iff the challenge is zero, after querying `AmbientOracle`. -/
+private def ambientVerifier :
+    Interactive.Verifier AmbientOracle schedule.toProtocol UInt8 Unit where
+  verify _ tr :=
+    let challenge : Word := tr.2.1
+    if challenge = zeroWord then do
+      let _ ← liftM (AmbientOracle.query ())
+      pure ()
+    else failure
+
+private abbrev saltedAmbientVerifier := prependSaltVerifier (U := UInt8) ambientVerifier 1
+
+private theorem ambient_accepts {σ : Type} {impl : QueryImpl AmbientOracle (StateT σ ProbComp)}
+    {x : UInt8} {tr : Transcript salted} {P : Set Unit}
+    (h : saltedAmbientVerifier.validAcceptance impl x tr P) :
+    challengeOf tr = zeroWord := by
+  rcases tr with ⟨salt, m, c, ⟨⟩⟩
+  simp only [Verifier.validAcceptance, saltedAmbientVerifier, prependSaltVerifier,
+    ambientVerifier] at h
+  split at h
+  · next hc => exact hc
+  · simp at h
+
+private def ambientState {σ : Type} (impl : QueryImpl AmbientOracle (StateT σ ProbComp)) :
+    StateFunction plainRoles salted UInt8 (∅ : Set UInt8)
+      (fun stmt tr => saltedAmbientVerifier.validAcceptance impl stmt tr
+        (Set.univ : Set Unit)) where
+  toFun {_} pathPrefix history _ := match pathPrefix, history with
+    | .root _, _ => False
+    | .down _ (.root _), _ => False
+    | .down _ (.down _ (.root _)), _ => False
+    | .down _ (.down _ (.down _ _)), history =>
+      let challenge : Word := history.2.2.1.1
+      challenge = zeroWord
+  emptyTranscript _ h := h
+  proverMove pathPrefix _ _ howner hnot _ := by
+    cases pathPrefix with
+    | root => exact hnot
+    | down _ tail =>
+      cases tail with
+      | root => exact hnot
+      | down _ tail =>
+        cases tail with
+        | root => exact nomatch howner
+        | down _ tail => cases tail
+  fullTranscript pathPrefix history _ hnot := by
+    cases pathPrefix with
+    | down _ tail =>
+      cases tail with
+      | down _ tail =>
+        cases tail with
+        | down _ tail =>
+          cases tail
+          obtain ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨⟩⟩ := history
+          exact fun h => hnot (ambient_accepts h)
+
+private theorem ambient_rbrSoundness {σ : Type} [Nonempty σ]
+    (impl : QueryImpl AmbientOracle (StateT σ ProbComp)) :
+    saltedAmbientVerifier.rbrSoundness impl (∅ : Set UInt8) (Set.univ : Set Unit)
+      (challengeQueryImpl plainRoles salted) (fun _ => 1 / 65536) := by
+  refine ⟨ambientState impl, ?_⟩
+  intro _ _ _ _ pathPrefix h _
+  cases pathPrefix with
+  | root => exact nomatch h
+  | down _ tail =>
+    cases tail with
+    | root => exact nomatch h
+    | down _ tail =>
+      cases tail with
+      | root =>
+        rw [sampleAt_challenge]
+        refine (prEvent_mono _ _ (fun c : Word => c = zeroWord) ?_).trans ?_
+        · rintro c ⟨_, hafter⟩
+          exact hafter
+        · rw [SampleableType.prEvent_uniformSample_eq_singleton, card_Word]
+          norm_num
+      | down _ tail => cases tail
+
+private theorem ambient_srSoundness (world : StatefulOracle unifSpec AmbientOracle) (Q : ℕ) :
+    saltedAmbientVerifier.srSoundness world (fsKeyedCountsWith ambientCountsAll)
+      (∅ : Set UInt8) Set.univ Q ((Q + 1 : ℕ) * (1 / 65536)) := by
+  obtain ⟨st, _⟩ := OracleComp.support_nonempty world.init
+  let : Nonempty world.State := ⟨st⟩
+  exact Verifier.srSoundness_of_rbrSoundness_uniform (ambient_rbrSoundness world.impl)
+    (fun _ => trivial) (fun _ => le_rfl) fun path => by
+      obtain ⟨_, _, _, ⟨⟩⟩ := path
+      exact le_of_eq rfl
+
+/-- Instantiate `Verifier.duplexSpongeFiatShamir_soundness` with non-trivial `ambientCounts`. -/
+theorem soundness_withAmbient (world : StatefulOracle unifSpec AmbientOracle) :
+    (Verifier.duplexSpongeFiatShamir ambientVerifier (StaticCodec.toCodec schedule sc) 1).soundness
+      (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
+      (publicQueryCountsWith (ι := Unit) (StmtIn := UInt8) (U := UInt8) ambientCountsAll)
+      (∅ : Set UInt8) Set.univ 1 (3201 / 32768) := by
+  have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) schedule sc aligned bias 1
+    ambientVerifier world ambientCountsAll (∅ : Set UInt8) Set.univ 1 _
+    (ambient_srSoundness world 1)
+  rwa [error_eq] at h
+
+private def ambientKnowledge {σ : Type} (impl : QueryImpl AmbientOracle (StateT σ ProbComp)) :
+    KnowledgeStateFunction plainRoles salted UInt8 (fun _ _ => Unit)
+      (fun _ => Unit) (fun x w => (x, w) ∈ (∅ : Set (UInt8 × Unit)))
+      (fun x tr _ => saltedAmbientVerifier.validAcceptance impl x tr Set.univ) where
+  Witness _ {_} _ _ := Unit
+  toFun _ {_} pathPrefix history _ := match pathPrefix, history with
+    | .root _, _ => False
+    | .down _ (.root _), _ => False
+    | .down _ (.down _ (.root _)), _ => False
+    | .down _ (.down _ (.down _ _)), history =>
+      let challenge : Word := history.2.2.1.1
+      challenge = zeroWord
+  extractRoot _ _ := some ()
+  extractStep _ {_ _} _ _ _ _ := ()
+  extractLeaf _ _ _ _ := ()
+  emptyTranscript _ _ h := False.elim (by simp at h)
+  proverMove pathPrefix _ _ howner _ _ hw := by
+    cases pathPrefix with
+    | root => exact hw
+    | down _ tail =>
+      cases tail with
+      | root => exact hw
+      | down _ tail =>
+        cases tail with
+        | root => exact nomatch howner
+        | down _ tail => cases tail
+  fullTranscript pathPrefix history _ _ hvalid := by
+    cases pathPrefix with
+    | down _ tail =>
+      cases tail with
+      | down _ tail =>
+        cases tail with
+        | down _ tail =>
+          cases tail
+          obtain ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨⟩⟩ := history
+          exact ambient_accepts hvalid
+
+private theorem ambient_knowledge_bounded {σ : Type}
+    (impl : QueryImpl AmbientOracle (StateT σ ProbComp)) :
+    (ambientKnowledge impl).LocallyBoundedOfNodes (challengeQueryImpl plainRoles salted)
+      (fun _ => 1 / 65536) := by
+  intro _ _ _ pathPrefix h _
+  cases pathPrefix with
+  | root => exact nomatch h
+  | down _ tail =>
+    cases tail with
+    | root => exact nomatch h
+    | down _ tail =>
+      cases tail with
+      | root =>
+        erw [prefixSampleAt_ofNodes, sampleAt_challenge]
+        refine (prEvent_mono _ _ (fun c : Word => c = zeroWord) ?_).trans ?_
+        · rintro c ⟨_, _, hafter⟩
+          exact hafter
+        · rw [SampleableType.prEvent_uniformSample_eq_singleton, card_Word]
+          norm_num [PrefixError.ofNodes]
+      | down _ tail => cases tail
+
+private noncomputable abbrev ambientSrExtractor (world : StatefulOracle unifSpec AmbientOracle) :=
+  (ambientKnowledge world.impl).srExtractor (ambient := AmbientOracle)
+    (WitOut := fun _ path => saltedFamily (fun _ => Unit) ⟨path, ()⟩) fun _ _ _ => some ()
+
+private theorem ambient_srKnowledgeSoundness (world : StatefulOracle unifSpec AmbientOracle)
+    (Q : ℕ) :
+    saltedAmbientVerifier.srKnowledgeSoundnessWith world (fsKeyedCountsWith ambientCountsAll)
+      (∅ : Set (UInt8 × Unit)) output
+      (FiatShamir.srClaim fun x => saltedDecoder (decoder x))
+      (FiatShamir.srWitness fun x => saltedDecoder (decoder x))
+      (FiatShamir.srReadOut fun x => saltedDecoder (decoder x))
+      (ambientSrExtractor world) Q ((Q + 1 : ℕ) * (1 / 65536)) :=
+  saltedAmbientVerifier.srKnowledgeSoundnessWith_mono world (fsKeyedCountsWith ambientCountsAll)
+    (Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+      (relOut := fun _ _ _ _ => True) (ambientKnowledge world.impl)
+      (ambient_knowledge_bounded world.impl) _ (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩)
+      (fun _ => trivial) Q)
+    le_rfl (srError_le_uniform (fun _ => le_rfl) fun path => by
+      obtain ⟨_, _, _, ⟨⟩⟩ := path
+      exact le_of_eq rfl)
+
+/-- Instantiate `Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr` with non-trivial
+`ambientCounts`. -/
+theorem knowledgeSoundness_withAmbient (world : StatefulOracle unifSpec AmbientOracle) :
+    NARG.Verifier.knowledgeSoundnessWith
+      (Verifier.duplexSpongeFiatShamir ambientVerifier (StaticCodec.toCodec schedule sc) 1)
+      (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
+      (publicQueryCountsWith (ι := Unit) (StmtIn := UInt8) (U := UInt8) ambientCountsAll)
+      (∅ : Set (UInt8 × Unit)) output 1 decoder
+      (d2sExtractor (StaticCodec.toCodec schedule sc) (ambientSrExtractor world).toNARG)
+      (3201 / 32768) := by
+  have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr (StmtIn := UInt8)
+    schedule sc aligned (fun ⟨.inr ⟨_, .inl _⟩, _⟩ => Nat.two_pos) bias 1 ambientVerifier world
+    ambientCountsAll (∅ : Set (UInt8 × Unit)) output decoder (ambientSrExtractor world) 1 _
+    (ambient_srKnowledgeSoundness world 1)
+  rwa [error_eq] at h
+
+end AmbientCounting
 
 end Interactive.Tests.DuplexSpongeFiatShamirSoundness

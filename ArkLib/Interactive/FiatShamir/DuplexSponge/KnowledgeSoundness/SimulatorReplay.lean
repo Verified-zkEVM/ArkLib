@@ -93,10 +93,9 @@ private theorem foldl_log_eq_of_mem_support_withQueryLog {ι σ τ α : Type}
 /-! ## The simulator step -/
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
-  [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : Protocol}
+  [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : ProtocolSpec}
 
 private theorem recordedSpongeEntry_of_mem_support {τ : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
     (q : (duplexSpongeOracle StmtIn U).Domain) (sim : SimulatorState StmtIn U δ protocol) (t : τ) :
@@ -145,7 +144,6 @@ private theorem recordedSpongeEntry_of_mem_support {τ : Type} (codec : Codec pr
 /-- Every result of one simulator step, under a source that forwards private coins, has the
 replayed state of its answer. -/
 private theorem replaySpongeEntry_of_mem_support {τ : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
     (q : (duplexSpongeOracle StmtIn U).Domain) (sim : SimulatorState StmtIn U δ protocol) (t : τ) :
@@ -193,7 +191,7 @@ variable {ι : Type} {ambient : OracleSpec ι}
 
 /-- Replay one entry of a full log of the game interface: private coins and world entries leave
 the simulator state unchanged. -/
-noncomputable def replayGameEntry (codec : Codec protocol U) [Codec.MessageParser codec]
+noncomputable def replayGameEntry (codec : Codec protocol U)
     (sim : SimulatorState StmtIn U δ protocol) :
     ((t : (unifSpec + (ambient + duplexSpongeOracle StmtIn U)).Domain) ×
       (unifSpec + (ambient + duplexSpongeOracle StmtIn U)).Range t) →
@@ -203,7 +201,7 @@ noncomputable def replayGameEntry (codec : Codec protocol U) [Codec.MessageParse
 
 omit [∀ n, SampleableType (Vector U n)] in
 /-- Folding the game replay over a full log is replaying its public log. -/
-private theorem foldl_replayGameEntry (codec : Codec protocol U) [Codec.MessageParser codec]
+private theorem foldl_replayGameEntry (codec : Codec protocol U)
     (log : QueryLog (unifSpec + (ambient + duplexSpongeOracle StmtIn U)))
     (sim : SimulatorState StmtIn U δ protocol) :
     log.foldl (replayGameEntry codec) sim = replaySpongeLog codec sim log.publicQueries := by
@@ -218,7 +216,6 @@ private theorem foldl_replayGameEntry (codec : Codec protocol U) [Codec.MessageP
 replaying the public log of a run from the initial simulator state gives the final simulator
 state. -/
 theorem replaySpongeLog_eq_of_mem_support {σ τ α : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (ambientImpl : QueryImpl ambient (StateT σ ProbComp))
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
@@ -279,7 +276,6 @@ theorem foldl_appendGameOccurrence (log : QueryLog
 /-- A logged simulator run preserves the relation between all public occurrences and its
 sampled-answer table. Repeated queries remain in the log and do not resample the table. -/
 theorem records_of_mem_support {σ τ α : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (ambientImpl : QueryImpl ambient (StateT σ ProbComp))
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
@@ -312,7 +308,6 @@ theorem records_of_mem_support {σ τ α : Type} (codec : Codec protocol U)
 /-- Starting with an empty sampled table, the public log passed to D2STrace records the
 final simulator table, including every repeated query occurrence. -/
 theorem occurrenceTable_records_of_mem_support {σ τ α : Type} (codec : Codec protocol U)
-    [Codec.MessageParser codec]
     (ambientImpl : QueryImpl ambient (StateT σ ProbComp))
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
@@ -410,7 +405,7 @@ theorem lookAhead_of_recorded_chain
     ⟨forwardTable_inlu hrecords hcf hfwd, hcf.forward_cap_ne hfwd⟩)
 
 /-- A complete recorded squeeze fills a missing trace-translation memo entry with its exact word. -/
-theorem lookupOrLookAhead_of_recorded_chain {δ : Nat} {protocol : Protocol}
+theorem lookupOrLookAhead_of_recorded_chain {δ : Nat} {protocol : ProtocolSpec}
     [DecidableEq (ChallengeNode plainRoles protocol)]
     (codec : Codec protocol U)
     {log : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U)}
@@ -478,7 +473,7 @@ theorem lookAhead_evalDistEq_of_recorded_chain [SampleableType U]
 /-- A missing memo entry is filled by the recorded rate prefix and a uniform suffix.
 The returned word and the word inserted into the memo are the same sample. -/
 theorem lookupOrLookAhead_evalDistEq_of_recorded_chain [SampleableType U]
-    {δ : Nat} {protocol : Protocol}
+    {δ : Nat} {protocol : ProtocolSpec}
     [DecidableEq (ChallengeNode plainRoles protocol)]
     (codec : Codec protocol U)
     {log : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U)}
@@ -514,7 +509,7 @@ theorem lookupOrLookAhead_evalDistEq_of_recorded_chain [SampleableType U]
     congr 1
   · simp [simulateQ_pure]
 
-variable {δ : Nat} {protocol : Protocol} [SampleableType U]
+variable {δ : Nat} {protocol : ProtocolSpec} [SampleableType U]
   [∀ n, SampleableType (Vector U n)]
   [DecidableEq (ChallengeNode plainRoles protocol)]
 
@@ -602,7 +597,7 @@ theorem memoWordCache_append (memo : Memo StmtIn U δ codec)
 
 /-- Reading the trace from already completed words retains the same tags and repeated keys.
 This deterministic view is used only to state the joint law of D2STrace and the source cache. -/
-def traceFromCache [Codec.MessageParser codec] (occurrences : SpongeTable StmtIn U)
+def traceFromCache (occurrences : SpongeTable StmtIn U)
     (cache : (challengeWordSpec StmtIn U δ codec).QueryCache) :
     TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U) →
       Option (TaggedLog Tag (ambient + targetSpec StmtIn U δ protocol))
@@ -624,7 +619,7 @@ def traceFromCache [Codec.MessageParser codec] (occurrences : SpongeTable StmtIn
 
 
 /-- The memo contains the words at every first-block boundary in the remaining tagged log. -/
-def MemoCovers [Codec.MessageParser codec] (occurrences : SpongeTable StmtIn U)
+def MemoCovers (occurrences : SpongeTable StmtIn U)
     (remaining : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
     (memo : Memo StmtIn U δ codec) : Prop :=
   ∀ entry ∈ remaining, match entry.2 with
@@ -635,7 +630,7 @@ def MemoCovers [Codec.MessageParser codec] (occurrences : SpongeTable StmtIn U)
 
 /-- With every recovered word already memoized, the concrete trace scan makes no sampling
 query and returns exactly the fixed-cache view, preserving tags and repeated entries. -/
-theorem d2sTrace_go_of_memoCovers [Codec.MessageParser codec]
+theorem d2sTrace_go_of_memoCovers
     (occurrences table : SpongeTable StmtIn U)
     (remaining : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
     (memo : Memo StmtIn U δ codec) (hcover : MemoCovers codec occurrences remaining memo) :
@@ -686,7 +681,7 @@ def ActionSpec : OracleSpec
   | .inr request => Vector U (codec.challengeSize request.2.2.2)
 
 /-- BackTrack chooses the replay action before the word memo is consulted. -/
-def eventProgram [Codec.MessageParser codec] (occurrences : SpongeTable StmtIn U)
+def eventProgram (occurrences : SpongeTable StmtIn U)
     (entry : Tag × Sigma (ambient + duplexSpongeOracle StmtIn U)) :
     OracleComp (ActionSpec (StmtIn := StmtIn) (δ := δ) codec)
       (TaggedLog Tag (ambient + targetSpec StmtIn U δ protocol)) :=
@@ -706,7 +701,7 @@ def eventProgram [Codec.MessageParser codec] (occurrences : SpongeTable StmtIn U
   | _ => pure []
 
 /-- Chronological replay, retaining aborts, ambient entries, tags and repeated word requests. -/
-def program [Codec.MessageParser codec] (occurrences : SpongeTable StmtIn U) :
+def program (occurrences : SpongeTable StmtIn U) :
     TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U) →
     OracleComp (ActionSpec (StmtIn := StmtIn) (δ := δ) codec)
       (TaggedLog Tag (ambient + targetSpec StmtIn U δ protocol))
@@ -727,7 +722,7 @@ def memoImpl (table : SpongeTable StmtIn U) :
 
 /-- The action interpreter is exactly D2STrace's chronological scan. This equality retains
 semantic abort and uses the concrete memo lookup and LookAhead implementation. -/
-theorem program_eq_d2sTrace_go [Codec.MessageParser codec]
+theorem program_eq_d2sTrace_go
     (occurrences table : SpongeTable StmtIn U)
     (remaining : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
     (memo : Memo StmtIn U δ codec) :
@@ -793,7 +788,7 @@ theorem native_memo_run (table : SpongeTable StmtIn U) {α : Type}
 omit [∀ n, SampleableType (Vector U n)] in
 /-- Running D2STrace is running the concrete replay interpreter and discarding its final memo.
 The retained output still includes every emitted tag and repeated verifier-message query. -/
-theorem d2sTrace_run_eq_replay [Codec.MessageParser codec]
+theorem d2sTrace_run_eq_replay
     (log : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U)) :
     simulateQ (⟨fun _ => $ᵗ U⟩ : QueryImpl (Unit →ₒ U) ProbComp) (d2sTrace (δ := δ) codec log).run =
       Option.map Prod.fst <$>
@@ -815,7 +810,7 @@ open OracleComp OracleSpec Interaction PFunctor FreeM
 open DuplexSpongeFS DSTraceStorage D2SQuery
 variable {ι StmtIn U Tag : Type} {ambient : OracleSpec ι}
   [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
-  {δ : Nat} {protocol : Protocol}
+  {δ : Nat} {protocol : ProtocolSpec}
   (codec : Codec protocol U) [DecidableEq (ChallengeNode plainRoles protocol)]
 
 private theorem union_insert {κ : Type} {spec : OracleSpec κ} [DecidableEq κ]
@@ -850,7 +845,7 @@ theorem memoWordCache_append_union (memo : Memo StmtIn U δ codec)
   rfl
 
 /-- Every first-block query either already has a memoized word or has its recorded history. -/
-def HistoriesCover [Codec.MessageParser codec] (occurrences : SpongeTable StmtIn U)
+def HistoriesCover (occurrences : SpongeTable StmtIn U)
     (remaining : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
     (memo : Memo StmtIn U δ codec) (histories : List (SqueezeHistory StmtIn U δ protocol)) : Prop :=
   ∀ entry ∈ remaining, match entry.2 with
@@ -861,7 +856,7 @@ def HistoriesCover [Codec.MessageParser codec] (occurrences : SpongeTable StmtIn
     | _ => True
 
 /-- After reading a word, its memo entry replaces the corresponding completion history. -/
-theorem HistoriesCover.memoize [Codec.MessageParser codec]
+theorem HistoriesCover.memoize
     (occurrences : SpongeTable StmtIn U)
     (remaining : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
     (memo : Memo StmtIn U δ codec) (pre post : List (SqueezeHistory StmtIn U δ protocol))
@@ -887,7 +882,7 @@ theorem HistoriesCover.memoize [Codec.MessageParser codec]
         exact ⟨other, by simpa [List.mem_append, List.mem_cons, hs] using hm, heq, hstart⟩
   · trivial
 
-variable [Codec.MessageParser codec] [SampleableType U]
+variable [SampleableType U]
   [∀ n, SampleableType (Vector U n)]
 
 /-- The trace translator samples each recorded word only on its first occurrence. Its entire
@@ -1117,7 +1112,6 @@ theorem HistoriesCover.of_historyKeysCover
     [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] {δ : Nat}
     (schedule : StaticProtocol) (sc : StaticCodec U schedule)
     [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
     (haligned : sc.ChallengesAligned)
     (log : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
     {table : SpongeTable StmtIn U} (hr : SpongeTable.Records (occurrenceTable log) table)

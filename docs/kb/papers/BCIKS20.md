@@ -14,6 +14,7 @@ related_modules:
   - ArkLib/Data/CodingTheory/ProximityGap/BCIKS20
   - ArkLib/Data/Polynomial/RationalFunctions.lean
   - ArkLib/Data/CodingTheory/GuruswamiSudan
+  - ArkLib/ProofSystem/Fri/Batched/Knowledge.lean
 ---
 
 # BCIKS20
@@ -53,6 +54,14 @@ machinery.
 - [`ArkLib/Data/CodingTheory/ProximityGap/BCIKS20/AffineCoefficients.lean`](../../../ArkLib/Data/CodingTheory/ProximityGap/BCIKS20/AffineCoefficients.lean)
   transports uniform coefficient sampling to the affine image and exposes the coefficient-form
   correlated-agreement theorem used by Batched FRI.
+- [`ArkLib/ProofSystem/Fri/Batched/Knowledge.lean`](../../../ArkLib/ProofSystem/Fri/Batched/Knowledge.lean)
+  proves round-by-round knowledge soundness of interaction-layer batched FRI
+  (`Fri.batchedFri_rbrKnowledgeSoundness`). Its input relation
+  `batchedProximityRelation` asks for joint agreement: one common agreement set for all input
+  words, the closed `jointProximity` convention. The seed error is the closed correlated-agreement
+  error `caError G C δ δ`. The
+  [FRI design record, section 9.4](../../design/interaction-rebuild/D17-fri.md#94-knowledge-soundness)
+  describes the proof.
 
 ## Known Divergences From ArkLib
 
@@ -60,6 +69,11 @@ machinery.
   exact paper statement shape.
 - Some paper concepts are represented indirectly through general interfaces instead of a dedicated
   symbol matching the paper's notation.
+- Interaction-layer batched FRI knowledge soundness follows the paper in its use of common-set
+  (joint) agreement and in the structure of the batching bound: one correlated-agreement term at
+  the seed, then FRI's errors. The seed term is the symbolic closed correlated-agreement error
+  `caError G C δ δ` for a parameterized generator, not the paper's concrete weighted bound for
+  its batching protocol (Lemma 8.2, Theorem 8.3).
 - Some development branches tied to this paper still contain proof gaps or incomplete branches; see
   dedicated audit pages for exact status.
 

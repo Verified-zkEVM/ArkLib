@@ -36,8 +36,8 @@ namespace Interactive.DuplexSponge.D2SQuery
 open OracleComp OracleSpec Interaction PFunctor FreeM MeasureTheory
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
-  [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : Protocol}
-  (codec : Codec protocol U) [Codec.MessageParser codec]
+  [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : ProtocolSpec}
+  (codec : Codec protocol U)
   [DecidableEq (ChallengeNode plainRoles protocol)]
 
 /-- Update the sampled table on the first occurrence of a query. -/
@@ -58,7 +58,7 @@ theorem recordSample_eq_of_recorded {table next : SpongeTable StmtIn U}
 /-- The eager game keeps the native state and word cache, together with the sampled-table
 projection used to detect capacity collisions. -/
 structure TrackedWordState (StmtIn U : Type) [SpongeSize U] [SpongeUnit U]
-    (δ : Nat) {protocol : Protocol} (codec : Codec protocol U) where
+    (δ : Nat) {protocol : ProtocolSpec} (codec : Codec protocol U) where
   table : SpongeTable StmtIn U
   wrapper : State StmtIn U
   cache : (challengeWordSpec StmtIn U δ codec).QueryCache
@@ -238,7 +238,6 @@ def completeGameHistory (state : σ × HistoryState StmtIn U δ protocol) :
     OptionT ProbComp (σ × TrackedWordState StmtIn U δ codec) :=
   OptionT.lift ((state.1, ·) <$> completeHistoryState codec state.2)
 
-omit [Codec.MessageParser codec] in
 /-- Completing an empty history leaves the native wrapper and cached word oracle empty. -/
 theorem completeGameHistory_empty (start : σ) :
     completeGameHistory (δ := δ) codec (start, ({} : HistoryState StmtIn U δ protocol)) =
@@ -653,7 +652,7 @@ end TotalNative
 section Invariant
 
 variable (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
+
 
 /-- A successful step of the stopped history game keeps the history invariant and has no
 sampled capacity collision. -/
@@ -784,11 +783,11 @@ variable {ι StmtIn U : Type} {ambient : OracleSpec ι}
 
 section Generic
 
-variable [DecidableEq StmtIn] [DecidableEq U] {protocol : Protocol}
+variable [DecidableEq StmtIn] [DecidableEq U] {protocol : ProtocolSpec}
 
 /-- The history and fresh-block games have the same joint outcome and sampled table. -/
 theorem playHistoryGame_evalDistEq_freshBlock (codec : Codec protocol U)
-    [Codec.MessageParser codec] (world : StatefulOracle unifSpec ambient) {α : Type}
+    (world : StatefulOracle unifSpec ambient) {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) :
     (fun z => (z.1, z.2.table)) <$>
         playGame world (historyImpl (δ := δ) codec) {} program =ᵈ
@@ -810,7 +809,7 @@ section Ideal
 
 variable [VCVCompatible StmtIn] [VCVCompatible U]
   (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
+
 
 local notation "C" => StaticCodec.toCodec schedule sc
 

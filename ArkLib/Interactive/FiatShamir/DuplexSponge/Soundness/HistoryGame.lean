@@ -118,8 +118,8 @@ theorem uniform_synthesis_evalDistEq :
   · intro v
     exact ⟨(v.rateSegment, v.capacitySegment), CanonicalSpongeState.rate_capacity_recompose v⟩
 
-variable [SpongeUnit U] {δ : Nat} {protocol : Protocol}
-  (codec : Codec protocol U) [Codec.MessageParser codec]
+variable [SpongeUnit U] {δ : Nat} {protocol : ProtocolSpec}
+  (codec : Codec protocol U)
 
 /-- With fresh uniform blocks, the simulator's answer and final sampled table follow
 `sampledStep`, regardless of which verifier-message keys it has programmed. -/
@@ -198,7 +198,7 @@ section Histories
 /-- The sampled table, full occurrence log and pending verifier-message histories of the proof
 game. A history stores the permutation answers already sent and the number of blocks still
 waiting. -/
-structure HistoryState (StmtIn U : Type) [SpongeSize U] (δ : Nat) (protocol : Protocol) where
+structure HistoryState (StmtIn U : Type) [SpongeSize U] (δ : Nat) (protocol : ProtocolSpec) where
   table : SpongeTable StmtIn U := []
   occurrences : SpongeTable StmtIn U := []
   histories : List (SqueezeHistory StmtIn U δ protocol) := []
@@ -254,7 +254,7 @@ section ExecutionInvariant
 
 variable {ι σ α : Type} {ambient : OracleSpec ι}
   (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
+
 
 /-- The sampled table agrees with all recorded occurrences. When it is collision free, the
 word histories follow its permutation chains, use distinct keys and frontiers, and cover

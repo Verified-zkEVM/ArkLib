@@ -41,7 +41,7 @@ variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeUnit U] [SpongeSi
   [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
   [∀ n, SampleableType (Vector U n)]
 
-variable (sc : StaticCodec U schedule) [Codec.MessageParser (StaticCodec.toCodec schedule sc)]
+variable (sc : StaticCodec U schedule)
 local notation "C" => StaticCodec.toCodec schedule sc
 local notation "Word" => challengeWordSpec StmtIn U δ C
 local notation "Forward" => duplexSpongeForwardOracle StmtIn U
@@ -117,14 +117,14 @@ variable {StmtOut : Type}
   [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
   {ProverOut WitOut :
-    Transcript (Protocol.narg (Proof U δ schedule.toProtocol)) → Type}
+    Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
   {WitIn DecodedWit : Type}
 
 local notation "Output" =>
   (StmtIn × DuplexSpongeOutcome (δ := δ) StmtOut ProverOut × Option WitIn)
 local notation "Adversary" =>
   AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-    (Protocol.narg (Proof U δ schedule.toProtocol)) ProverOut
+    (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut
 local notation "Answer" =>
   (StmtIn × (proof : Proof U δ schedule.toProtocol) × ProverOut (Sigma.mk proof ()))
 local notation "Init" => (TrackedWordState.mk [] {} ∅ false : Tracked)
@@ -132,11 +132,11 @@ local notation "SpongeLog" => QueryLog (ambient + duplexSpongeOracle StmtIn U)
 
 variable
   (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
-      (protocol := Protocol.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
+      (protocol := ProtocolSpec.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
       (WitOut := WitOut) StmtOut DecodedWit)
   (E : Extractor.StraightLine
     (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
-    (Protocol.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
+    (ProtocolSpec.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
         (saltedFamily WitOut))
 
 /-- The logged prover execution keeps the exact source log and the original DSFS log. -/

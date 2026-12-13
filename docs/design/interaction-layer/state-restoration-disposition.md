@@ -7,6 +7,18 @@ It is the production and fixture disposition inventory for this branch.
 explains the authored-selector fixtures. The [parent inventory](knowledge-composition-disposition.md)
 covers the shared extraction and measured-stage interfaces.
 
+> **Note (2026-12-12).** The fixed-round game that this record ports to (`structure Round`,
+> `protocolSpec : List Round`, salted keys) was removed with its files
+> `StateRestoration/Game.lean`, `StateRestoration/KnowledgeSoundness.lean`,
+> `StateRestoration/Budget.lean` and their tests. Rows that cite it are historical. The
+> interaction layer's one state-restoration game is now `srGame` on arbitrary protocol specs
+> (the new `StateRestoration/Game.lean`, theorems in `StateRestoration/OfRoundByRound.lean`).
+> It adds no salt of its own. The [correspondence note][sr-correspondence] lists which removed
+> results have a counterpart for it.
+
+[sr-correspondence]:
+  ../../kb/audits/interaction-state-restoration-correspondence.md#removal-of-the-fixed-round-game
+
 The approved premises are:
 
 - **P1 (passivity):** passive verifiers send only public-coin challenges and make all bundle
@@ -148,7 +160,7 @@ The Lean statements differ from the papers in the following ways.
 
 ## ArkLib/Interactive/Oracle/Security/StateRestoration.lean
 
-| ID | Exact frozen declaration | Status | Exact target and correspondence |
+| ID (`SR-`) | Exact frozen declaration | Status | Exact target and correspondence |
 | --- | --- | --- | --- |
 | SR-036 | [`ArkLib/Interactive/Oracle/Security/StateRestoration.lean:36`][r1], `Round` | equivalent | [`ArkLib/Interactive/Core/Security/StateRestoration.lean#L58`][r2], `Round`. Same message, interface and uniform challenge data; Core drops unnecessary finite-message and decidable-message fields. |
 | SR-050 | [`ArkLib/Interactive/Oracle/Security/StateRestoration.lean:50`][r3], `protocol` | equivalent | [`ArkLib/Interactive/Core/Security/StateRestoration.lean#L71`][r4], `protocol`. Same fixed alternation of oracle message and public challenge under P2. |
@@ -189,7 +201,7 @@ The Lean statements differ from the papers in the following ways.
 
 ## ArkLib/Interactive/Oracle/Security/StateRestorationReplay.lean
 
-| ID | Exact frozen declaration | Status | Exact target and correspondence |
+| ID (`Replay-`) | Exact frozen declaration | Status | Exact target and correspondence |
 | --- | --- | --- | --- |
 | Replay-037 | [`ArkLib/Interactive/Oracle/Security/StateRestorationReplay.lean:37`][r73], `ChallengePrograms` | premise-required (P1) | [`ArkLib/Interactive/Core/Reduction.lean#L176`][r74], `sampler`. Draws from the supplied draw program replace recursive challenge-program authoring data. |
 | Replay-043 | [`ArkLib/Interactive/Oracle/Security/StateRestorationReplay.lean:43`][r75], `ambientQueries` | retired (ambient challenge-query lifting adapter) | [`ArkLib/Interactive/Core/OracleVerifier.lean#L617`][r76], `OracleVerifier.run`. The runner injects challenge queries directly; the effectful verifier-fragment signature is removed. |
@@ -213,7 +225,7 @@ The Lean statements differ from the papers in the following ways.
 
 ## ArkLib/Interactive/Oracle/Security/StateRestorationGame.lean
 
-| ID | Exact frozen declaration | Status | Exact target and correspondence |
+| ID (`Game-`) | Exact frozen declaration | Status | Exact target and correspondence |
 | --- | --- | --- | --- |
 | Game-036 | [`ArkLib/Interactive/Oracle/Security/StateRestorationGame.lean:36`][r111], `terminalObservation` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/StateRestoration.lean#L368`][r112], `verdict`. The passive decision uses the input and transcript bundle. Its result is `Option (T tr.path)`, rather than an arbitrary result `Out z p`. A later change made verifier outputs plain, so the current `verdict` returns `Option T`. |
 | Game-048 | [`ArkLib/Interactive/Oracle/Security/StateRestorationGame.lean:48`][r113], `verificationGame` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/StateRestoration.lean#L396`][r114], `verificationGame`. Records the completed transcript and passive decision; verificationGame_eval_run and run_scriptedProver_of_mem_support supply actual interpreted party correspondence. |
@@ -223,7 +235,7 @@ The Lean statements differ from the papers in the following ways.
 
 ## ArkLib/Interactive/Oracle/Security/StateRestorationOracle.lean
 
-| ID | Exact frozen declaration | Status | Exact target and correspondence |
+| ID (`Oracle-`) | Exact frozen declaration | Status | Exact target and correspondence |
 | --- | --- | --- | --- |
 | Oracle-032 | [`ArkLib/Interactive/Oracle/Security/StateRestorationOracle.lean:32`][r121], `OracleOutput` | retired (open-claim terminal result wrapper) | [`ArkLib/Interactive/Core/OracleVerifier.lean#L512`][r122], `OracleVerifier.Output`. Core separates optional statement decisions from deterministic output maps. Output is the closed statement/oracle-data pair. |
 | Oracle-045 | [`ArkLib/Interactive/Oracle/Security/StateRestorationOracle.lean:45`][r123], `closedVerificationGame` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/StateRestoration.lean#L407`][r124], `closedVerificationGame`. Same rejection-sensitive closed-claim game on the completed transcript, using decide and outputMap. |
@@ -233,14 +245,14 @@ The Lean statements differ from the papers in the following ways.
 
 ## ArkLib/Interactive/Oracle/Security/StateRestorationCoins.lean
 
-| ID | Exact frozen declaration | Status | Exact target and correspondence |
+| ID (`Coins-`) | Exact frozen declaration | Status | Exact target and correspondence |
 | --- | --- | --- | --- |
 | Coins-035 | [`ArkLib/Interactive/Oracle/Security/StateRestorationCoins.lean:35`][r131], `stateRestoration_knowledge_soundness_privateCoins` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/StateRestoration.lean#L1101`][r132], `stateRestoration_knowledge_soundness_privateCoins`. Same pre-sampled coins, possible coin failure, fixed-coin query bounds and (Q + rounds.length) * error, with the passive optional final decision and full-transcript condition. |
 | Coins-076 | [`ArkLib/Interactive/Oracle/Security/StateRestorationCoins.lean:76`][r133], `stateRestoration_oracle_knowledge_soundness_privateCoins` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/StateRestoration.lean#L1134`][r134], `stateRestoration_oracle_knowledge_soundness_privateCoins`. Same averaging of the accepted closed-output event; failed coins contribute probability zero. |
 
 ## ArkLib/Interactive/Oracle/Security/StateRestorationBudget.lean
 
-| ID | Exact frozen declaration | Status | Exact target and correspondence |
+| ID (`Budget-`) | Exact frozen declaration | Status | Exact target and correspondence |
 | --- | --- | --- | --- |
 | Budget-030 | [`ArkLib/Interactive/Oracle/Security/StateRestorationBudget.lean:30`][r135], `RoundErrors` | equivalent | [`ArkLib/Interactive/Core/Security/StateRestorationBudget.lean#L57`][r136], `RoundErrors`. Same error vector in protocol order. |
 | Budget-033 | [`ArkLib/Interactive/Oracle/Security/StateRestorationBudget.lean:33`][r137], `roundErrorSchedule` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/StateRestorationBudget.lean#L68`][r138], `roundEps`. Per-round errors index challenge nodes; uniformDraw separately supplies the uniform challenges. |
@@ -258,7 +270,7 @@ The Lean statements differ from the papers in the following ways.
 
 ## ArkLib/Interactive/Oracle/Security/StateRestorationResources.lean
 
-| ID | Exact frozen declaration | Status | Exact target and correspondence |
+| ID (`Resources-`) | Exact frozen declaration | Status | Exact target and correspondence |
 | --- | --- | --- | --- |
 | Resources-040 | [`ArkLib/Interactive/Oracle/Security/StateRestorationResources.lean:40`][r161], `RoundExtractor.MeasuredStages.ProtocolBudgetAtMost` | equivalent | [`ArkLib/Interactive/Core/Security/MeasuredExtraction.lean#L290`][r162], `ProtocolBudgetAtMost`. Adds explicit root/leaf bounds to the message/challenge bounds; zero-cost endpoint programs embed the frozen stages. |
 | Resources-052 | [`ArkLib/Interactive/Oracle/Security/StateRestorationResources.lean:52`][r163], `RoundExtractor.MeasuredStages.BudgetAtMost.protocolBudgetAtMost` | equivalent | [`ArkLib/Interactive/Core/Security/MeasuredExtraction.lean#L303`][r164], `BudgetAtMost.protocolBudgetAtMost`. A common step bound supplies equal message/challenge bounds and retains the endpoint bounds. |
@@ -269,7 +281,7 @@ The Lean statements differ from the papers in the following ways.
 
 ## ArkLibTest/Interactive/Oracle/Security/StateRestoration.lean
 
-| ID (entry 20 row) | Exact frozen assertion | Status | Exact target and correspondence |
+| ID (`SRT-`, entry 20 row) | Exact frozen assertion | Status | Exact target and correspondence |
 | --- | --- | --- | --- |
 | SRT-087 (1) | [`ArkLibTest/Interactive/Oracle/Security/StateRestoration.lean:87`][r173], `inputLaw` | equivalent | [`ArkLibTest/Interactive/Core/Security/StateRestoration.lean#L299`][r174], `inputLaw`. Every input and witness has exactly the original root relation. |
 | SRT-089 (2) | [`ArkLibTest/Interactive/Oracle/Security/StateRestoration.lean:89`][r175], `outputLaw` | premise-required (P2) | [`ArkLibTest/Interactive/Core/Security/StateRestoration.lean#L963`][r176], `fullTranscript_selectedAccepted_iff`. An authored selector replaces the challenge-selected carrier; retains the leaf-state iff for every selector, input, transcript and witness. |
@@ -295,7 +307,7 @@ The Lean statements differ from the papers in the following ways.
 
 ## ArkLibTest/Interactive/Oracle/Security/StateRestorationBudget.lean
 
-| ID (entry 20 row) | Exact frozen assertion | Status | Exact target and correspondence |
+| ID (`SRBT-`, entry 20 row) | Exact frozen assertion | Status | Exact target and correspondence |
 | --- | --- | --- | --- |
 | SRBT-091 (1) | [`ArkLibTest/Interactive/Oracle/Security/StateRestorationBudget.lean:91`][r215], `preserving` | equivalent | [`ArkLibTest/Interactive/Core/Security/StateRestorationBudget.lean#L294`][r216], `preserving`. Retains all sender preservation laws at every input and prefix. |
 | SRBT-104 (2) | [`ArkLibTest/Interactive/Oracle/Security/StateRestorationBudget.lean:104`][r217], `bounded` | equivalent | [`ArkLibTest/Interactive/Core/Security/StateRestorationBudget.lean#L326`][r218], `bounded`. Retains distinct challenge alphabets and local errors 1/8 and 1/16. |

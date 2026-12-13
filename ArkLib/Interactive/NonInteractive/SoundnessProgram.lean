@@ -25,11 +25,11 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec MeasureTheor
 open scoped ENNReal
 
 variable {ι StmtIn ProofType StmtOut : Type} {ambient : OracleSpec ι}
-  {ProverOut : Transcript (Protocol.narg ProofType) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg ProofType) → Type}
 
 /-- Forget the transcript and the prover-local result of a one-message run. -/
 def soundnessOutcome
-    (z : StmtIn × Outcome plainRoles (Protocol.narg ProofType) ProverOut StmtOut) :
+    (z : StmtIn × Outcome plainRoles (ProtocolSpec.narg ProofType) ProverOut StmtOut) :
     Option (StmtIn × StmtOut) :=
   z.2.2.2.map (z.1, ·)
 
@@ -43,7 +43,7 @@ def soundnessFailure (inputLanguage : Set StmtIn)
 /-- The projected failure event agrees with the soundness event of the full run. -/
 private theorem soundnessFailure_soundnessOutcome (inputLanguage : Set StmtIn)
     (outputLanguage : Set StmtOut)
-    (z : StmtIn × Outcome plainRoles (Protocol.narg ProofType) ProverOut StmtOut) :
+    (z : StmtIn × Outcome plainRoles (ProtocolSpec.narg ProofType) ProverOut StmtOut) :
     soundnessFailure inputLanguage outputLanguage (soundnessOutcome z) ↔
       z.1 ∉ inputLanguage ∧
         ∃ t, z.2.2.2 = some t ∧ t ∈ outputLanguage := by
@@ -55,7 +55,7 @@ private theorem soundnessFailure_soundnessOutcome (inputLanguage : Set StmtIn)
 output statement. -/
 def Verifier.soundnessProgram (V : Verifier ambient StmtIn ProofType StmtOut)
     (world : StatefulOracle unifSpec ambient)
-    (adv : AdaptiveProver ambient StmtIn (Protocol.narg ProofType) ProverOut) :
+    (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut) :
     ProbComp (Option (StmtIn × StmtOut)) :=
   soundnessOutcome <$> (world.prod (.fresh _)).experiment (V.adaptiveRun adv)
 
@@ -63,7 +63,7 @@ def Verifier.soundnessProgram (V : Verifier ambient StmtIn ProofType StmtOut)
 private theorem Verifier.prEvent_soundnessProgram
     (V : Verifier ambient StmtIn ProofType StmtOut)
     (world : StatefulOracle unifSpec ambient)
-    (adv : AdaptiveProver ambient StmtIn (Protocol.narg ProofType) ProverOut)
+    (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut)
     (event : Option (StmtIn × StmtOut) → Prop) :
     Pr{let z ← V.soundnessProgram world adv}[event z] =
       Pr{let z ← (world.prod (.fresh _)).experiment (V.adaptiveRun adv)}[
@@ -75,18 +75,18 @@ private theorem Verifier.prEvent_soundnessProgram
 theorem Verifier.soundnessProgram_failureMass
     (V : Verifier ambient StmtIn ProofType StmtOut)
     (world : StatefulOracle unifSpec ambient)
-    (adv : AdaptiveProver ambient StmtIn (Protocol.narg ProofType) ProverOut)
+    (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut)
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut) :
-    letI : MeasurableSpace (StmtIn × Outcome plainRoles (Protocol.narg ProofType) ProverOut
+    letI : MeasurableSpace (StmtIn × Outcome plainRoles (ProtocolSpec.narg ProofType) ProverOut
       StmtOut) := ⊤
     𝒟[(world.prod (.fresh _)).experiment (V.adaptiveRun adv)]
       {z | z.1 ∉ inputLanguage ∧ ∃ t, z.2.2.2 = some t ∧ t ∈ outputLanguage} =
       Pr{let z ← V.soundnessProgram world adv}[
         soundnessFailure inputLanguage outputLanguage z] := by
-  let : MeasurableSpace (StmtIn × Outcome plainRoles (Protocol.narg ProofType) ProverOut
+  let : MeasurableSpace (StmtIn × Outcome plainRoles (ProtocolSpec.narg ProofType) ProverOut
     StmtOut) := ⊤
   rw [← prEvent_eq_evalDist_of_discrete, V.prEvent_soundnessProgram world adv]
-  have h : (fun z : StmtIn × Outcome plainRoles (Protocol.narg ProofType) ProverOut StmtOut =>
+  have h : (fun z : StmtIn × Outcome plainRoles (ProtocolSpec.narg ProofType) ProverOut StmtOut =>
       z.1 ∉ inputLanguage ∧ ∃ t, z.2.2.2 = some t ∧ t ∈ outputLanguage) =
       (fun z => soundnessFailure inputLanguage outputLanguage (soundnessOutcome z)) := by
     funext z

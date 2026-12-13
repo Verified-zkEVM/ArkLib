@@ -23,9 +23,10 @@ challenge node and sampling a uniform preimage of the answer. Each sponge query 
 causes at most one keyed query.
 
 The simulator recovers verifier-message keys by a finite BackTrack scan and cursor replay,
-using `Codec.MessageParser` to decode prover messages. The remaining `noncomputable` operations
-are classical equality of interaction-tree keys and finite decoder-fiber enumeration. They do not
-select a transcript or witness by an existence test.
+using `Codec.parse` to decode prover messages. `fsKeyedCountsWith` allows ambient oracle queries
+to be included alongside keyed Fiat–Shamir queries in the prover budget. The remaining
+`noncomputable` operations are classical equality of interaction-tree keys and finite decoder-fiber
+enumeration. They do not select a transcript or witness by an existence test.
 -/
 
 @[expose] public section
@@ -34,24 +35,48 @@ namespace Interactive.DuplexSponge
 
 open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
-variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : Protocol}
+variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
 
 local notation "FSSpec" =>
   unifSpec + (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
 
-/-- Count the keyed Fiat–Shamir queries, but not private uniform draws or ambient queries. -/
-def fsKeyedCounts (q : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles
-    (saltedProtocol U δ protocol)))) : Prop :=
+/-- Count the keyed Fiat–Shamir queries, together with ambient queries satisfying `ambientCounts`,
+but not private uniform draws. -/
+def fsKeyedCountsWith (ambientCounts : ι → Prop)
+    (q : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles (saltedProtocol U δ protocol)))) : Prop :=
   match q with
+  | .inl _ => False
+  | .inr (.inl a) => ambientCounts a
   | .inr (.inr _) => True
-  | _ => False
 
-instance : DecidablePred (fsKeyedCounts (ι := ι) (StmtIn := StmtIn) (U := U) (δ := δ)
-    (protocol := protocol)) :=
+instance (ambientCounts : ι → Prop) [DecidablePred ambientCounts] :
+    DecidablePred (fsKeyedCountsWith (ι := ι) (StmtIn := StmtIn) (U := U) (δ := δ)
+      (protocol := protocol) ambientCounts) :=
   fun q => match q with
   | .inl _ => isFalse id
-  | .inr (.inl _) => isFalse id
+  | .inr (.inl a) => inferInstanceAs (Decidable (ambientCounts a))
   | .inr (.inr _) => isTrue True.intro
+
+@[simp]
+theorem fsKeyedCountsWith_inl (ambientCounts : ι → Prop) (n : ℕ) :
+    fsKeyedCountsWith (ι := ι) (StmtIn := StmtIn) (U := U) (δ := δ) (protocol := protocol)
+      ambientCounts (.inl n) ↔ False := Iff.rfl
+
+@[simp]
+theorem fsKeyedCountsWith_inr_inl (ambientCounts : ι → Prop) (a : ι) :
+    fsKeyedCountsWith (ι := ι) (StmtIn := StmtIn) (U := U) (δ := δ) (protocol := protocol)
+      ambientCounts (.inr (.inl a)) ↔ ambientCounts a := Iff.rfl
+
+@[simp]
+theorem fsKeyedCountsWith_inr_inr (ambientCounts : ι → Prop)
+    (k : StmtIn × ChallengeNode plainRoles (saltedProtocol U δ protocol)) :
+    fsKeyedCountsWith (ι := ι) (StmtIn := StmtIn) (U := U) (δ := δ) (protocol := protocol)
+      ambientCounts (.inr (.inr k)) ↔ True := Iff.rfl
+
+/-- Count the keyed Fiat–Shamir queries, but not private uniform draws or ambient queries. -/
+abbrev fsKeyedCounts (q : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles
+    (saltedProtocol U δ protocol)))) : Prop :=
+  fsKeyedCountsWith (fun _ => False) q
 
 /-- The challenge node of the salted protocol that follows the salt `salt`. -/
 def saltedNode (salt : Vector U δ) (node : ChallengeNode plainRoles protocol) :
@@ -111,18 +136,18 @@ def wordChallenge (codec : Codec protocol U)
 
 /-- The DSFS transcript sending the proof of a salted path. -/
 def proofTranscript
-    (tr : Transcript (Protocol.narg (Path (saltedProtocol U δ protocol)))) :
-    Transcript (Protocol.narg (Proof U δ protocol)) :=
+    (tr : Transcript (ProtocolSpec.narg (Path (saltedProtocol U δ protocol)))) :
+    Transcript (ProtocolSpec.narg (Proof U δ protocol)) :=
   ⟨(tr.1.1, tr.1.2), ()⟩
 
 /-- The salted Fiat–Shamir transcript sending the salted path of a DSFS proof. -/
-def saltedTranscript (tr : Transcript (Protocol.narg (Proof U δ protocol))) :
-    Transcript (Protocol.narg (Path (saltedProtocol U δ protocol))) :=
+def saltedTranscript (tr : Transcript (ProtocolSpec.narg (Proof U δ protocol))) :
+    Transcript (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) :=
   ⟨saltedPath tr.1, ()⟩
 
 /-- A family over DSFS transcripts, read on salted Fiat–Shamir transcripts. -/
-abbrev saltedFamily (F : Transcript (Protocol.narg (Proof U δ protocol)) → Type) :
-    Transcript (Protocol.narg (Path (saltedProtocol U δ protocol))) → Type :=
+abbrev saltedFamily (F : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type) :
+    Transcript (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) → Type :=
   fun tr => F (proofTranscript tr)
 
 /-! ## The concrete D2S adversary -/
@@ -145,7 +170,7 @@ variable [SpongeSize U] [SpongeUnit U] [Fintype U] [DecidableEq StmtIn] [Decidab
 
 /-- Run the original adversary through the concrete D2S query wrapper and finite-fiber codec
 bridge, then route recovered keys to salted canonical FS. -/
-noncomputable def d2sProgram (codec : Codec protocol U) [Codec.MessageParser codec]
+noncomputable def d2sProgram (codec : Codec protocol U)
     {α : Type} (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) :
     OracleComp FSSpec α := by
   classical
@@ -154,19 +179,19 @@ noncomputable def d2sProgram (codec : Codec protocol U) [Codec.MessageParser cod
 /-- The concrete D2S adaptive prover, including the original adversary output. Its chooser
 runs `D2SAlgo`; after an abort, private random replies let that same adversary finish. -/
 noncomputable def d2sProver
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+    (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     AdaptiveProver (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)) StmtIn
-      (Protocol.narg (Path (saltedProtocol U δ protocol))) (saltedFamily ProverOut) where
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) (saltedFamily ProverOut) where
   State := (proof : Proof U δ protocol) × ProverOut ⟨proof, ()⟩
   choose := d2sProgram codec adv.nargProgram
   prover _ state := pure ⟨saltedPath state.1, pure state.2⟩
 
 /-- The concrete D2S program makes at most `Q` canonical FS queries when the original
 program makes at most `Q` sponge queries, including branches after an abort. -/
-theorem d2sProgram_isQueryBound (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem d2sProgram_isQueryBound (codec : Codec protocol U)
     {α : Type} (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     {Q : Nat} (h : IsQueryBoundP program publicQueryCounts Q) :
     IsQueryBoundP (d2sProgram (δ := δ) codec program) fsKeyedCounts Q := by
@@ -193,14 +218,62 @@ theorem d2sProgram_isQueryBound (codec : Codec protocol U) [Codec.MessageParser 
 
 /-- Packaging the D2S program as an adaptive prover preserves its query budget. -/
 theorem d2sProver_isQueryBound
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+    (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) {Q : Nat}
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) {Q : Nat}
     (hQ : IsQueryBoundP adv.nargProgram publicQueryCounts Q) :
     IsQueryBoundP (d2sProver codec adv).nargProgram fsKeyedCounts Q := by
   unfold AdaptiveProver.nargProgram d2sProver
   refine isQueryBoundP_bind (m := 0) (d2sProgram_isQueryBound codec _ hQ) fun _ _ => ?_
+  simp only [owner_plain_message, LawfulMonad.bind_pure_comp, LawfulMonad.pure_bind,
+    isQueryBoundP_map_iff]
+  exact isQueryBoundP_pure _ _ _
+
+/-- The concrete D2S program preserves the budget counting source and selected ambient queries,
+including branches after an abort. -/
+theorem d2sProgram_isQueryBound_withAmbient
+    (ambientCounts : ι → Prop) [DecidablePred ambientCounts] (codec : Codec protocol U)
+    {α : Type} (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
+    {Q : Nat} (h : IsQueryBoundP program (publicQueryCountsWith ambientCounts) Q) :
+    IsQueryBoundP (d2sProgram (δ := δ) codec program) (fsKeyedCountsWith ambientCounts) Q := by
+  classical
+  unfold d2sProgram
+  have h' : IsQueryBoundP program (D2SQuery.queryCountsWith ambientCounts) Q :=
+    (isQueryBoundP_congr_pred (by rintro (coin | ambientQuery | spongeQuery) <;> rfl)).mp h
+  simpa only [Nat.mul_one] using
+    (d2sAlgoTotal_isQueryBound_withAmbient ambientCounts program h').simulateQ_of_step_le
+    (cost := 1)
+    (fun q hq => by
+      rcases q with coin | ambientQuery | key
+      · simp [D2SQuery.queryCountsWith] at hq
+      · simp [saltedSource, fsKeyedCountsWith]
+      · change IsQueryBoundP (query (spec := FSSpec)
+          (.inr (.inr (key.1, saltedNode key.2.1 key.2.2))) >>= _)
+          (fsKeyedCountsWith ambientCounts) 1
+        refine isQueryBoundP_bind (n := 1) (m := 0) ?_ fun _ _ =>
+          isQueryBoundP_pure _ _ _
+        simp)
+    (fun q hq => by
+      rcases q with coin | ambientQuery | key
+      · simp [saltedSource]
+      · simp [D2SQuery.queryCountsWith] at hq
+        simp [saltedSource, hq]
+      · simp [D2SQuery.queryCountsWith] at hq)
+
+/-- Packaging the D2S program as an adaptive prover preserves the budget counting source and
+selected ambient queries. -/
+theorem d2sProver_isQueryBound_withAmbient
+    (ambientCounts : ι → Prop) [DecidablePred ambientCounts]
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+    (codec : Codec protocol U)
+    (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) {Q : Nat}
+    (hQ : IsQueryBoundP adv.nargProgram (publicQueryCountsWith ambientCounts) Q) :
+    IsQueryBoundP (d2sProver codec adv).nargProgram (fsKeyedCountsWith ambientCounts) Q := by
+  unfold AdaptiveProver.nargProgram d2sProver
+  refine isQueryBoundP_bind (m := 0)
+    (d2sProgram_isQueryBound_withAmbient ambientCounts codec _ hQ) fun _ _ => ?_
   simp only [owner_plain_message, LawfulMonad.bind_pure_comp, LawfulMonad.pure_bind,
     isQueryBoundP_map_iff]
   exact isQueryBoundP_pure _ _ _
@@ -253,7 +326,7 @@ private theorem isQueryBoundP_challengeWordBlock (codec : Codec protocol U)
 variable [DecidableEq StmtIn] [DecidableEq U]
 
 /-- One simulator step queries the block oracle at most once. -/
-private theorem isQueryBoundP_simulatorImpl (codec : Codec protocol U) [Codec.MessageParser codec]
+private theorem isQueryBoundP_simulatorImpl (codec : Codec protocol U)
     (q : (duplexSpongeOracle StmtIn U).Domain) (sim : SimulatorState StmtIn U δ protocol) :
     IsQueryBoundP ((simulatorImpl codec q).run sim) (fun t => t.isLeft = true) 1 := by
   have hu : ∀ n, IsQueryBoundP (simulatorUniform (StmtIn := StmtIn) (δ := δ)
@@ -365,7 +438,7 @@ noncomputable def translatedSource (codec : Codec protocol U) :
 
 /-- The translated prover's handler of the DSFS adversary's queries: private coins and ambient
 queries are forwarded, sponge queries go to its own simulator. -/
-noncomputable def translatedImpl (codec : Codec protocol U) [Codec.MessageParser codec] :
+noncomputable def translatedImpl (codec : Codec protocol U) :
     QueryImpl (unifSpec + (ambient + duplexSpongeOracle StmtIn U))
       (StateT (WordState StmtIn U δ codec) (OracleComp FSSpec)) where
   toFun
@@ -381,12 +454,12 @@ against its own simulator and sends the DSFS proof `(salt, path)` as a salted pa
 noncomputable because of classical key equality and finite decoder-fiber enumeration. Key recovery
 runs BackTrack and the supplied message parser. -/
 noncomputable def translatedProver {ProverOut : Transcript
-      (Protocol.narg (Proof U δ protocol)) → Type}
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+      (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+    (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     AdaptiveProver (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)) StmtIn
-      (Protocol.narg (Path (saltedProtocol U δ protocol))) (fun _ => Unit) where
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) (fun _ => Unit) where
   State := Path (saltedProtocol U δ protocol)
   choose := do
     let (z, _) ← (simulateQ (translatedImpl codec) adv.nargProgram).run ({}, ∅)
@@ -413,7 +486,7 @@ private theorem isQueryBoundP_translatedSource_block (codec : Codec protocol U)
 
 /-- One step of the translated prover's handler makes at most one keyed query, and none unless
 it answers a sponge query. -/
-theorem isQueryBoundP_translatedImpl (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem isQueryBoundP_translatedImpl (codec : Codec protocol U)
     (t : (unifSpec + (ambient + duplexSpongeOracle StmtIn U)).Domain)
     (s : WordState StmtIn U δ codec) :
     IsQueryBoundP (((translatedImpl codec) t).run s) fsKeyedCounts
@@ -440,10 +513,10 @@ theorem isQueryBoundP_translatedImpl (codec : Codec protocol U) [Codec.MessagePa
 /-- The translated prover makes at most as many keyed queries as the DSFS adversary makes sponge
 queries. -/
 theorem translatedProver_isQueryBound
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+    (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) {Q : ℕ}
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) {Q : ℕ}
     (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
       (U := U)) Q) :
     (translatedProver codec adv).nargProgram.IsQueryBoundP fsKeyedCounts Q := by
@@ -746,7 +819,7 @@ private theorem translatedSource_evalDistEq (codec : Codec protocol U) {β : Typ
 
 /-- One query of the translated prover's handler, in the Fiat–Shamir game, is the same query of
 the word hybrid. -/
-theorem translatedImpl_evalDistEq (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem translatedImpl_evalDistEq (codec : Codec protocol U)
     (t : (unifSpec + (ambient + duplexSpongeOracle StmtIn U)).Domain)
     (s : world.State × WordState StmtIn U δ codec) :
     (simulateQ (fsGameImpl world) (((translatedImpl codec) t).run s.2)).run
@@ -777,7 +850,7 @@ theorem translatedImpl_evalDistEq (codec : Codec protocol U) [Codec.MessageParse
 omit [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)] in
 /-- A salted keyed query of the direct verifier reads the challenge of the word cache. -/
-private theorem directRoute_keyed_run (codec : Codec protocol U) [Codec.MessageParser codec]
+private theorem directRoute_keyed_run (codec : Codec protocol U)
     (key : StmtIn × Vector U δ × ChallengeNode plainRoles protocol)
     (s : world.State × WordState StmtIn U δ codec) :
     ((wordGameImpl codec world.impl (challengeSampler codec) ∘ₛ directRoute codec)
@@ -788,7 +861,7 @@ private theorem directRoute_keyed_run (codec : Codec protocol U) [Codec.MessageP
 
 /-- A salted keyed query of the direct verifier projects to the same query of the
 Fiat–Shamir game on the keyed cache of the word cache. -/
-private theorem directRoute_keyed_evalDistEq (codec : Codec protocol U) [Codec.MessageParser codec]
+private theorem directRoute_keyed_evalDistEq (codec : Codec protocol U)
     (key : StmtIn × Vector U δ × ChallengeNode plainRoles protocol)
     (s : world.State × WordState StmtIn U δ codec) :
     Prod.map id (fun s => (s.1, keyedCacheOf s.2.2)) <$>
@@ -818,7 +891,7 @@ private theorem directRoute_keyed_evalDistEq (codec : Codec protocol U) [Codec.M
 
 /-- One query of the salted Fiat–Shamir verifier, routed to the word hybrid, projects to the
 same query of the Fiat–Shamir game on the keyed cache of the word cache. -/
-theorem directRoute_evalDistEq (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem directRoute_evalDistEq (codec : Codec protocol U)
     (t : (FSSpec).Domain)
     (s : world.State × WordState StmtIn U δ codec) :
     Prod.map id (fun s => (s.1, keyedCacheOf s.2.2)) <$>
@@ -843,10 +916,10 @@ omit [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
 /-- The translated prover's program: the adversary run through the translated handler, sending
 the salted path of its proof. -/
 private theorem translatedProver_nargProgram
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+    (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     (translatedProver codec adv).nargProgram =
       (simulateQ (translatedImpl codec) adv.nargProgram).run ({}, ∅) >>= fun z =>
         pure (z.1.1, ⟨⟨z.1.2.1.1, z.1.2.1.2⟩, ()⟩) := by
@@ -856,18 +929,18 @@ private theorem translatedProver_nargProgram
 verifier, has the soundness outcome of the salted Fiat–Shamir game against the translated
 prover. -/
 theorem playWordGame_challenge_eq_fiatShamir {StmtOut : Type}
-    {ProverOut : Transcript (Protocol.narg (Proof U δ protocol)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (Protocol.narg (Proof U δ protocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     Prod.fst <$> playWordGame codec world (challengeSampler codec)
         (wordDirectProgram V codec adv) =ᵈ
       NARG.Verifier.soundnessProgram (prependSaltVerifier (U := U) V δ).fiatShamir
         (world.prod (.cached _)) (translatedProver codec adv) := by
   unfold NARG.Verifier.soundnessProgram
   rw [NARG.adaptiveRun_eq,
-    Protocol.narg.experiment_prod (world.prod (.cached _)) (.fresh _) PUnit.unit rfl,
+    ProtocolSpec.narg.experiment_prod (world.prod (.cached _)) (.fresh _) PUnit.unit rfl,
     ← StatefulOracle.experiment_map]
   simp only [StatefulOracle.experiment, StatefulOracle.runGame, playWordGame, StatefulOracle.prod,
     _root_.map_bind, bind_assoc, LawfulMonad.pure_bind, LawfulApplicative.map_pure,

@@ -167,7 +167,7 @@ appended to the programmed edges. -/
 private theorem tagged_run (ambImpl : QueryImpl ambient ProbComp)
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
     (p : Equiv.Perm (CanonicalSpongeState U)) :
-    (protocol : Protocol) → (codec : Codec protocol U) → {Out : Type} →
+    (protocol : ProtocolSpec) → (codec : Codec protocol U) → {Out : Type} →
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) →
     (sponge : CanonicalDuplexSponge U) → (u : PUnit) → (l : PermutationProgram U) →
     (fun z => (z.1.1, z.2)) <$> (simulateQ (honestHandler ambImpl hash p)
@@ -193,7 +193,7 @@ private theorem tagged_run (ambImpl : QueryImpl ambient ProbComp)
     refine EvalDistEq.bind_right _ fun next => ?_
     have h := (tagged_run ambImpl hash p (rest message) (codec.child message)
       nextProver next u l).bind_left (fun z =>
-        (pure ((⟨message, z.1⟩ : Path (Protocol.message X rest)), z.2) : ProbComp _))
+        (pure ((⟨message, z.1⟩ : Path (ProtocolSpec.message X rest)), z.2) : ProbComp _))
     simpa only [bind_map_left, simulateQ_pure, StateT.run_pure, LawfulApplicative.map_pure] using h
   | .liftBind (.challenge C) rest, codec, _, prover, sponge, u, l => by
     simp only [TaggedProver.runProverSpongeTagged, hybridSponge, simulateQ_bind,
@@ -210,7 +210,7 @@ private theorem tagged_run (ambImpl : QueryImpl ambient ProbComp)
     have h := (tagged_run ambImpl hash p (rest ()) (codec.child ())
       (continuations (codec.decode ⟨.inl (), rfl⟩ result.1.1)) result.1.2 u
       (l ++ result.2)).bind_left (fun z =>
-        (pure ((⟨⟨⟩, z.1⟩ : Path (.liftBind (.challenge C) rest : Protocol)), z.2) :
+        (pure ((⟨⟨⟩, z.1⟩ : Path (.liftBind (.challenge C) rest : ProtocolSpec)), z.2) :
           ProbComp _))
     simpa only [bind_map_left, simulateQ_pure, StateT.run_pure, LawfulApplicative.map_pure,
       List.append_assoc] using h
@@ -221,7 +221,7 @@ the hash start, a uniform salt, normal absorption of the salt, and `hybridSponge
 recorded edges appended to the programmed edges. -/
 theorem taggedFromStart_run (ambImpl : QueryImpl ambient ProbComp)
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
-    (p : Equiv.Perm (CanonicalSpongeState U)) {δ : Nat} (protocol : Protocol)
+    (p : Equiv.Perm (CanonicalSpongeState U)) {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U) (stmt : StmtIn) {Out : Type}
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out))
     (u : PUnit) (l : PermutationProgram U) :

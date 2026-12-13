@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
@@ -30,7 +30,8 @@ compiled run starts with an empty statement-keyed cache. The output relation is 
 output relation. The one-message protocol has no challenge nodes
 of its own. -/
 theorem Reduction.fiatShamir_completeness
-    {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtIn WitIn StmtOut WitOut : Type}
+    {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
+    {StmtIn WitIn StmtOut WitOut : Type}
     [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut) (world : StatefulOracle
@@ -44,7 +45,7 @@ theorem Reduction.fiatShamir_completeness
   have hbound := h stmt wit hrel
   dsimp only at hbound ⊢
   let _ : MeasurableSpace (Outcome plainRoles protocol (fun _ => StmtOut × WitOut) StmtOut) := ⊤
-  let _ : MeasurableSpace (Outcome plainRoles (Protocol.narg (Path protocol))
+  let _ : MeasurableSpace (Outcome plainRoles (ProtocolSpec.narg (Path protocol))
       (fun _ => StmtOut × WitOut) StmtOut) := ⊤
   have hf : @Measurable _ _ ⊤ ⊤ (FiatShamir.ofOutcome (protocol := protocol)
     (Out := StmtOut × WitOut) (StmtOut := StmtOut)) :=

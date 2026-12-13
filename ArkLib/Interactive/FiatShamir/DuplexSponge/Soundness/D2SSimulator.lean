@@ -22,10 +22,15 @@ oracle. `challengeWordBlock` turns a challenge word oracle into a block oracle.
 
 The squeeze-key parser follows the recorded permutation chain with BackTrack, recovers the salt
 and encoded prover messages by replaying the sponge cursors, and checks the resulting key by
-honest evaluation. `Codec.MessageParser` supplies the concrete partial inverse of each prover
+honest evaluation. `Codec.parse` supplies the concrete partial inverse of each prover
 message encoder. No existence test over possible protocol transcripts selects the key.
 The remaining `noncomputable` declarations use classical equality to compare arbitrary
 interaction-tree keys in the programmed-key cache.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Section 5.
 -/
 
 @[expose] public section
@@ -35,15 +40,15 @@ namespace Interactive.DuplexSponge
 open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
 variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
-  {δ : Nat} {protocol : Protocol}
+  {δ : Nat} {protocol : ProtocolSpec}
 
 /-- The block oracle: one rate block for each squeeze key. -/
-def squeezeBlockSpec (StmtIn U : Type) [SpongeSize U] (δ : Nat) (protocol : Protocol) :
+def squeezeBlockSpec (StmtIn U : Type) [SpongeSize U] (δ : Nat) (protocol : ProtocolSpec) :
     OracleSpec (SqueezeKey StmtIn U δ protocol) :=
   fun _ => Vector U (SpongeSize.R U)
 
 /-- Recover a squeeze key by BackTrack and cursor replay, rejecting malformed encodings. -/
-def parseSqueezeKey (codec : Codec protocol U) [Codec.MessageParser codec]
+def parseSqueezeKey (codec : Codec protocol U)
     (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U) :
     Option (SqueezeKey StmtIn U δ protocol) :=
   recoverSqueezeKey codec table input
@@ -53,13 +58,28 @@ def joinSpongeState (rate : Vector U (SpongeSize.R U)) (capacity : Vector U (Spo
     CanonicalSpongeState U :=
   (rate ++ capacity).cast (SpongeSize.R_plus_C_eq_N U)
 
+omit [SpongeUnit U] [DecidableEq U] in
+/-- Joining a rate block and a capacity segment is a bijection onto states. -/
+theorem joinSpongeState_bijective :
+    Function.Bijective (Function.uncurry (joinSpongeState (U := U))) := by
+  constructor
+  · rintro ⟨r, c⟩ ⟨r', c'⟩ h
+    have h' := congrArg Vector.toList h
+    simp only [Function.uncurry_apply_pair, joinSpongeState, Vector.toList_cast,
+      Vector.toList_append] at h'
+    obtain ⟨hr, hc⟩ := List.append_inj h' (by simp)
+    rw [Vector.toList_inj] at hr hc
+    rw [hr, hc]
+  · intro v
+    exact ⟨(v.rateSegment, v.capacitySegment), CanonicalSpongeState.rate_capacity_recompose v⟩
+
 /-- The simulator state: the table of sampled answers and the programmed forward edges. -/
-structure SimulatorState (StmtIn U : Type) [SpongeSize U] (δ : Nat) (protocol : Protocol) where
+structure SimulatorState (StmtIn U : Type) [SpongeSize U] (δ : Nat) (protocol : ProtocolSpec) where
   table : SpongeTable StmtIn U := []
   programmed : List (SqueezeKey StmtIn U δ protocol × CanonicalSpongeState U) := []
 
 /-- The source oracles of the simulator: the block oracle and private uniform coins. -/
-abbrev SimulatorSource (StmtIn U : Type) [SpongeSize U] (δ : Nat) (protocol : Protocol) :=
+abbrev SimulatorSource (StmtIn U : Type) [SpongeSize U] (δ : Nat) (protocol : ProtocolSpec) :=
   OracleComp (squeezeBlockSpec StmtIn U δ protocol + unifSpec)
 
 section Handlers
@@ -95,7 +115,7 @@ def simulatorInverse (output : CanonicalSpongeState U) :
       pure input
 
 /-- The squeeze key parsed at a fresh input, unless that key is already programmed. -/
-noncomputable def freshSqueezeKey (codec : Codec protocol U) [Codec.MessageParser codec]
+noncomputable def freshSqueezeKey (codec : Codec protocol U)
     (state : SimulatorState StmtIn U δ protocol) (input : CanonicalSpongeState U) :
     Option (SqueezeKey StmtIn U δ protocol) := by
   classical
@@ -105,8 +125,7 @@ noncomputable def freshSqueezeKey (codec : Codec protocol U) [Codec.MessageParse
 /-- The simulator's forward answer. A fresh input whose parsed squeeze key is not yet
 programmed gets that key's rate block and a uniform capacity; any other fresh input gets a
 uniform output. Each key is therefore programmed at most once. -/
-noncomputable def simulatorForward (codec : Codec protocol U)
-    [Codec.MessageParser codec] (input : CanonicalSpongeState U) :
+noncomputable def simulatorForward (codec : Codec protocol U) (input : CanonicalSpongeState U) :
     StateT (SimulatorState StmtIn U δ protocol) (SimulatorSource StmtIn U δ protocol)
       (CanonicalSpongeState U) := do
   let state ← get
@@ -129,7 +148,7 @@ noncomputable def simulatorForward (codec : Codec protocol U)
           pure output
 
 /-- The simulator as a handler of the public duplex-sponge oracle. -/
-noncomputable def simulatorImpl (codec : Codec protocol U) [Codec.MessageParser codec] :
+noncomputable def simulatorImpl (codec : Codec protocol U) :
     QueryImpl (duplexSpongeOracle StmtIn U)
       (StateT (SimulatorState StmtIn U δ protocol) (SimulatorSource StmtIn U δ protocol)) where
   toFun
@@ -143,7 +162,7 @@ end Handlers
 
 /-- The challenge-word oracle: for a statement, salt and challenge node, a challenge together
 with an encoded word of the codec's length at that node. -/
-def challengeWordSpec (StmtIn U : Type) (δ : Nat) {protocol : Protocol}
+def challengeWordSpec (StmtIn U : Type) (δ : Nat) {protocol : ProtocolSpec}
     (codec : Codec protocol U) :
     OracleSpec (StmtIn × Vector U δ × ChallengeNode plainRoles protocol) :=
   fun key => Move plainRoles (key.2.2.val.position protocol) ×

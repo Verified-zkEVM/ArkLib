@@ -12,7 +12,7 @@ public import VCVio.OracleComp.EvalDist.Sum
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
-# The lazy sponge oracle is dominated by the simulator until a capacity collision
+# The simulator is dominated by the lazy sponge oracle until a capacity collision
 
 The simulator run with fresh uniform blocks (`simulatorWith codec freshBlockSource`) answers every
 fresh query with a uniform value: a hash query with a uniform capacity segment, a forward or
@@ -24,10 +24,15 @@ recorded edges. Cached answers of both are read from the same table.
 If the simulator's table stays collision free after a fresh forward answer, that answer's
 capacity occurs nowhere in the older table, so the answer is not the output of a recorded edge;
 the same holds for inverse answers and inputs. On such answers the simulator puts mass
-`1 / |state space|`, at most the lazy oracle's mass `1 / |unused states|`. Hence the lazy oracle
-is dominated by the simulator until the table has a capacity collision, and any event of the
+`1 / |state space|`, at most the lazy oracle's mass `1 / |unused states|`. Hence the simulator
+is dominated by the lazy oracle until the table has a capacity collision, and any event of the
 lazy game is bounded by the same event or a collision in the simulator game
 (`prEvent_playGame_lazy_le_simulator`).
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Section 5 (`SpongeTable.CollisionFree` ≈ Definition 5.7).
 -/
 
 @[expose] public section
@@ -114,20 +119,6 @@ private theorem inverse_unused_of_collisionFree {table : SpongeTable StmtIn U}
 
 /-! ## A joined rate block and capacity is a uniform state -/
 
-/-- Joining a rate block and a capacity segment is a bijection onto states. -/
-private theorem joinSpongeState_bijective :
-    Function.Bijective (Function.uncurry (joinSpongeState (U := U))) := by
-  constructor
-  · rintro ⟨r, c⟩ ⟨r', c'⟩ h
-    have h' := congrArg Vector.toList h
-    simp only [Function.uncurry_apply_pair, joinSpongeState, Vector.toList_cast,
-      Vector.toList_append] at h'
-    obtain ⟨hr, hc⟩ := List.append_inj h' (by simp)
-    rw [Vector.toList_inj] at hr hc
-    rw [hr, hc]
-  · intro v
-    exact ⟨(v.rateSegment, v.capacitySegment), CanonicalSpongeState.rate_capacity_recompose v⟩
-
 /-- A uniform rate block joined with a uniform capacity is a uniform state. -/
 private theorem prEvent_joinSpongeState_eq [∀ n, SampleableType (Vector U n)]
     (y : CanonicalSpongeState U) :
@@ -178,7 +169,7 @@ theorem gameImpl_preservesInv {α σ₁ : Type}
     obtain ⟨a, b, hab, rfl⟩ := hz
     exact h q s.2 hs _ hab
 
-/-- If the sponge handler `impl₂` is dominated by `impl₁` until `bad` and `impl₁` preserves
+/-- If the sponge handler `impl₁` is dominated by `impl₂` until `bad` and `impl₁` preserves
 `bad`, an output event of the game run with `impl₂` is bounded by the same event or `bad` of the
 final sponge state in the game run with `impl₁`. -/
 private theorem prEvent_playGame_le_of_dominatedUntilBad {α σ₁ σ₂ : Type}
@@ -203,7 +194,7 @@ private theorem prEvent_playGame_le_of_dominatedUntilBad {α σ₁ σ₂ : Type}
 
 section FreshBlocks
 
-variable [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : Protocol}
+variable [∀ n, SampleableType (Vector U n)] {δ : Nat} {protocol : ProtocolSpec}
 
 /-- The fresh-block source runs a lifted private-coin computation unchanged. -/
 private theorem freshBlockSource_run_liftComp {α : Type} (mx : ProbComp α) (u : Unit) :
@@ -234,8 +225,7 @@ private theorem prEvent_freshBlockSource_inl_run_bind (key : SqueezeKey StmtIn U
 variable [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
 
 /-- The simulator with fresh blocks never repairs a capacity collision. -/
-private theorem simulatorWith_freshBlockSource_preservesInv (codec : Codec protocol U)
-    [Codec.MessageParser codec] :
+private theorem simulatorWith_freshBlockSource_preservesInv (codec : Codec protocol U) :
     QueryImpl.PreservesInv (simulatorWith (StmtIn := StmtIn) (δ := δ) codec freshBlockSource)
       (fun s => ¬ SpongeTable.CollisionFree s.1.table) := by
   have hcons : ∀ (entry : SpongeTableEntry StmtIn U) (table : SpongeTable StmtIn U),
@@ -270,11 +260,10 @@ private theorem simulatorWith_freshBlockSource_preservesInv (codec : Codec proto
 
 variable [Fintype U]
 
-/-- **Lazy oracle dominated by the simulator.** Each step of the simulator with fresh blocks,
+/-- **Simulator dominated by the lazy oracle.** Each step of the simulator with fresh blocks,
 read on its table and restricted to collision-free post-tables, puts on every event at most the
 mass of the lazy oracle's step from the same table. -/
-private theorem simulatorWith_freshBlockSource_dominatedUntilBad (codec : Codec protocol U)
-    [Codec.MessageParser codec] :
+private theorem simulatorWith_freshBlockSource_dominatedUntilBad (codec : Codec protocol U) :
     QueryImpl.DominatedUntilBad (simulatorWith (δ := δ) codec freshBlockSource)
       (lazySpongeImpl (StmtIn := StmtIn)) (fun s => s.1.table) (fun _ => True)
       (fun s => ¬ SpongeTable.CollisionFree s.1.table) := by
@@ -344,7 +333,7 @@ private theorem simulatorWith_freshBlockSource_dominatedUntilBad (codec : Codec 
 /-- **Domination hop.** An output event of the game run with the lazy ideal oracle is bounded by the
 same event, or a capacity collision in the final table, in the game run with the simulator and
 fresh uniform blocks. -/
-theorem prEvent_playGame_lazy_le_simulator (codec : Codec protocol U) [Codec.MessageParser codec]
+theorem prEvent_playGame_lazy_le_simulator (codec : Codec protocol U)
     (world : StatefulOracle unifSpec ambient) {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     (P : α → Prop) :

@@ -42,7 +42,7 @@ messages and squeeze the challenges. -/
 def pathOps : (schedule : StaticProtocol) → StaticCodec U schedule →
     Path schedule.toProtocol → List (SpongeOp U)
   | .done, .done, _ => []
-  | .message _ tail, .message _ encode _ next, ⟨move, path⟩ =>
+  | .message _ tail, .message _ encode _ _ _ next, ⟨move, path⟩ =>
       (encode move).toList.map .write ++ pathOps tail next path
   | .challenge _ tail, .challenge size _ _ next, ⟨⟨⟩, path⟩ =>
       List.replicate size .read ++ pathOps tail next path
@@ -68,9 +68,9 @@ private theorem challengeSize_eq_of_challengePosition_eq :
       schedule.challengePosition node₁ = schedule.challengePosition node₂ →
         (toCodec schedule sc).challengeSize node₁ = (toCodec schedule sc).challengeSize node₂
   | .done, .done, node, _, _ => node.val.elim
-  | .message _ _, .message _ _ _ _, ⟨.inl (), h⟩, _, _ => nomatch h
-  | .message _ _, .message _ _ _ _, _, ⟨.inl (), h⟩, _ => nomatch h
-  | .message _ tail, .message _ _ _ next, ⟨.inr ⟨_, node₁⟩, h₁⟩, ⟨.inr ⟨_, node₂⟩, h₂⟩,
+  | .message _ _, .message _ _ _ _ _ _, ⟨.inl (), h⟩, _, _ => nomatch h
+  | .message _ _, .message _ _ _ _ _ _, _, ⟨.inl (), h⟩, _ => nomatch h
+  | .message _ tail, .message _ _ _ _ _ next, ⟨.inr ⟨_, node₁⟩, h₁⟩, ⟨.inr ⟨_, node₂⟩, h₂⟩,
       hposition =>
       challengeSize_eq_of_challengePosition_eq tail next ⟨node₁, h₁⟩ ⟨node₂, h₂⟩ hposition
   | .challenge _ _, .challenge _ _ _ _, ⟨.inl (), _⟩, ⟨.inl (), _⟩, _ => rfl
@@ -93,8 +93,8 @@ private theorem exists_pathNode_split :
         ∃ rest, pathOps schedule sc path = opsToChallenge schedule sc node' ++
           (List.replicate ((toCodec schedule sc).challengeSize node') .read ++ rest)
   | .done, .done, _, node => node.val.elim
-  | .message _ _, .message _ _ _ _, _, ⟨.inl (), h⟩ => nomatch h
-  | .message _ tail, .message _ encode _ next, ⟨move, path⟩, ⟨.inr ⟨_, node⟩, h⟩ => by
+  | .message _ _, .message _ _ _ _ _ _, _, ⟨.inl (), h⟩ => nomatch h
+  | .message _ tail, .message _ encode _ _ _ next, ⟨move, path⟩, ⟨.inr ⟨_, node⟩, h⟩ => by
       obtain ⟨node', hmem, hposition, rest, hops⟩ := exists_pathNode_split tail next path ⟨node, h⟩
       refine ⟨ChallengeNode.child (roles := plainRoles) move node', List.mem_map_of_mem hmem,
         hposition, rest, ?_⟩
@@ -121,7 +121,7 @@ theorem exists_pathOps_split_of_mem :
         ∃ rest, pathOps schedule sc path = opsToChallenge schedule sc node ++
           (List.replicate ((toCodec schedule sc).challengeSize node) .read ++ rest)
   | .done, .done, _, _, h => by simp [StaticProtocol.pathNodes] at h
-  | .message _ tail, .message _ encode _ next, ⟨move, path⟩, _, h => by
+  | .message _ tail, .message _ encode _ _ _ next, ⟨move, path⟩, _, h => by
       obtain ⟨node, hmem, rfl⟩ := List.mem_map.mp h
       obtain ⟨rest, hops⟩ := exists_pathOps_split_of_mem tail next path node hmem
       refine ⟨rest, ?_⟩
@@ -149,7 +149,7 @@ theorem simulateQ_completeSponge_map_snd (impl : PartialSpongePermutation U) :
       (simulateQ impl (completeSponge schedule.toProtocol (toCodec schedule sc) path
         sponge)).map Prod.snd = (runSpongeOps impl sponge (pathOps schedule sc path)).map Prod.snd
   | .done, .done, ⟨⟩, sponge => rfl
-  | .message X tail, .message size encode inj next, ⟨msg, path⟩, sponge => by
+  | .message X tail, .message size encode _ _ _ next, ⟨msg, path⟩, sponge => by
       change (simulateQ impl (sponge.absorb (encode msg).toList >>= fun mid =>
         completeSponge tail.toProtocol (toCodec tail next) path mid >>= fun r =>
           pure (TranscriptAt.prepend (a := .message X) (rest := fun _ => tail.toProtocol) msg
@@ -586,13 +586,13 @@ end Restricted
 section Programmed
 
 variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] {δ : Nat}
-  {protocol : Protocol}
+  {protocol : ProtocolSpec}
 
 /-- In a simulator run of a forward-oracle program whose replay against the final table answers
 forward queries only at the given inputs, every newly programmed entry has an honest input among
 those inputs, outside a collision. -/
 theorem simulatorRun_programmed [∀ n, SampleableType (Vector U n)] {τ : Type}
-    (codec : Codec protocol U) [Codec.MessageParser codec]
+    (codec : Codec protocol U)
     (source : QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec) (StateT τ ProbComp))
     (hcoins : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n)) {α : Type}
     (inputs : List (CanonicalSpongeState U))

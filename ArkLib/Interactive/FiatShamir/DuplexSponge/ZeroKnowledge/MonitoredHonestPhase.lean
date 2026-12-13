@@ -89,7 +89,7 @@ private theorem start_noInverse (stmt : StmtIn) :
   simp [NoInverse]
 
 /-- The tagged prover makes only clean calls. -/
-private theorem tagged_clean (protocol : Protocol) (codec : Codec protocol U) {Out : Type}
+private theorem tagged_clean (protocol : ProtocolSpec) (codec : Codec protocol U) {Out : Type}
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out))
     (sponge : CanonicalDuplexSponge U) :
     AllQueriesSatisfy (TaggedProver.runProverSpongeTagged protocol codec prover sponge)
@@ -116,7 +116,7 @@ private theorem tagged_clean (protocol : Protocol) (codec : Codec protocol U) {O
           exact allQueriesSatisfy_bind (ih () _ _ next) fun _ => allQueriesSatisfy_pure _ _
 
 /-- The tagged prover from its start makes only clean calls. -/
-theorem fromStart_clean {protocol : Protocol} {δ : Nat} {Out : Type}
+theorem fromStart_clean {protocol : ProtocolSpec} {δ : Nat} {Out : Type}
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ)) (stmt : StmtIn)
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) :

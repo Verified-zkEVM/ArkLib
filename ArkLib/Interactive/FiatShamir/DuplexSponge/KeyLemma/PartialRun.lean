@@ -116,7 +116,7 @@ section Wrapper
 
 open Interaction.TwoParty.Lens
 
-variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : Protocol}
+variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
   [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
   [DecidableEq (ChallengeNode plainRoles protocol)] [∀ n, SampleableType (Vector U n)]
 
@@ -124,7 +124,7 @@ local notation "Word" c => challengeWordSpec StmtIn U δ c
 local notation "Source" c => unifSpec + (ambient + Word c)
 local notation "PublicGame" => unifSpec + (ambient + duplexSpongeOracle StmtIn U)
 
-variable (codec : Codec protocol U) [Codec.MessageParser codec]
+variable (codec : Codec protocol U)
   (world : StatefulOracle unifSpec ambient)
   (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
 

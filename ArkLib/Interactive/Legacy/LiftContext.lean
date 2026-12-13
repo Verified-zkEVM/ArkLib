@@ -32,9 +32,9 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec Legacy
+open PFunctor Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec Legacy
 
-variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
+variable {n : ℕ} {pSpec : _root_.ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {OuterStmtIn OuterWitIn OuterStmtOut OuterWitOut : Type}
   {InnerStmtIn InnerWitIn InnerStmtOut InnerWitOut : Type}
 
