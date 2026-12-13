@@ -501,13 +501,57 @@ def oodSeqKnowledgeStateFunction (s : ℕ) (hs : 0 < s) (hidx : CoversIdx idx) :
         (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length)))
         (fun _ _ w => w) fun _ _ _ _ h => Or.inl h)
 
+/-- A loop of sampling steps passes the witness back unchanged if each step and the tail do. -/
+private theorem extractAlong_repeatUp_oodStep (s : ℕ) {q : OracleProtocolSpec}
+    (tail : Choreo.OracleScript (List (LinearClaim F (k + c))) B (List (LinearClaim F (k + c))) B
+      q (Fin (2 ^ (k + c)) → F) (Fin (2 ^ (k + c)) → F))
+    {Fbody : ∀ i : Fin s, (oracleVerifier (oodStep (B := B) P idx)).KnowledgeStateFunction
+      (W := fun _ _ => Fin (2 ^ (k + c)) → F) (oodSeqRel C A word keep i)
+      (fun _ _ => oodSeqRel C A word keep (i + 1))}
+    {Ftail : (oracleVerifier tail).KnowledgeStateFunction
+      (W := fun _ _ => Fin (2 ^ (k + c)) → F) (oodSeqRel C A word keep s)
+      (fun _ _ => oodOutRel C k A word keep)}
+    (hbody : ∀ i x tr w, (Fbody i).extractAlong x tr w = some w)
+    (htail : ∀ x tr w, Ftail.extractAlong x tr w = some w)
+    (x : List (LinearClaim F (k + c)) × B.Data)
+    (tr : OracleTranscript (repeatProtocolSpec (fun _ => oodStepSpec F Chal idx.length) s q))
+    (w : Fin (2 ^ (k + c)) → F) :
+    (repeatUpKnowledgeStateFunction (T := fun _ => List (LinearClaim F (k + c)))
+      (B := fun _ => B) (W := fun _ => Fin (2 ^ (k + c)) → F)
+      (Wit := fun _ => Fin (2 ^ (k + c)) → F) (p := fun _ => oodStepSpec F Chal idx.length)
+      s (fun _ => oodStep P idx) tail (oodSeqRel C A word keep) Fbody Ftail).extractAlong x tr w =
+      some w := by
+  induction s generalizing q with
+  | zero => exact htail x tr w
+  | succ s ih =>
+    refine ih (fun y => (oodStep P idx y).bind tail) (Ftail :=
+      bindKnowledgeStateFunction _ _ (Fbody (Fin.last s)) Ftail)
+      (fun i => hbody i.castSucc) ?_ tr
+    rintro y ⟨z, ans, rest⟩ m
+    refine (bindKnowledgeStateFunction_extractAlong _ _ (Fbody (Fin.last s)) Ftail y
+      ⟨z, ans, ⟨⟩⟩ rest m).trans ?_
+    rw [htail, Option.bind_some]
+    exact hbody _ _ _ _
+
 /-- **The extractor of `oodSeq` is the identity**: along every transcript it returns the output
 witness, since every step passes the witness back unchanged. -/
 theorem oodSeqKnowledgeStateFunction_extractAlong (s : ℕ) (hs : 0 < s) (hidx : CoversIdx idx)
     (x : List (LinearClaim F (k + c)) × B.Data)
     (tr : OracleTranscript (oodSeqSpec F Chal s idx.length)) (w : Fin (2 ^ (k + c)) → F) :
     (oodSeqKnowledgeStateFunction P idx C A word keep s hs hidx).extractAlong x tr w = some w := by
-  sorry
+  obtain _ | s := s
+  · exact (Nat.lt_irrefl 0 hs).elim
+  unfold oodSeqKnowledgeStateFunction
+  refine extractAlong_repeatUp_oodStep P idx C A word keep (s + 1)
+    (oodSeq (B := B) P 0 idx) ?_ ?_ x tr w
+  · rintro ⟨_ | i, hi⟩ y t m
+    · exact oodStepKnowledgeStateFunction_extractAlong P idx C A word keep hidx y t m
+    · exact oodStepOutKnowledgeStateFunction_extractAlong P idx C A word keep y t m
+  · intro y t m
+    exact badEventsKnowledgeStateFunction_extractAlong (oodSeq (B := B) P 0 idx)
+      (oodOutRel C k A word keep) (oodOutRel C k A word keep)
+      (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length)))
+      (fun _ _ w => w) (fun _ _ _ _ h => Or.inl h) y t m
 
 variable [SampleableType Chal]
 
@@ -531,7 +575,22 @@ theorem oodSeqKnowledgeStateFunction_locallyBounded [Fintype Chal] [Fintype Idx]
       (oodSeqKnowledgeStateFunction P idx C A word keep s hs hidx)
       ⟨uniformDraw (oodSeqSpec F Chal s idx.length)⟩
       (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) := by
-  sorry
+  obtain _ | s := s
+  · exact (Nat.lt_irrefl 0 hs).elim
+  unfold oodSeqKnowledgeStateFunction oodSeqError
+  refine locallyBoundedOfNodes_repeatUpKnowledgeStateFunction_uniform
+    (T := fun _ => List (LinearClaim F (k + c))) (B := fun _ => B)
+    (W := fun _ => Fin (2 ^ (k + c)) → F) (Wit := fun _ => Fin (2 ^ (k + c)) → F)
+    (p := fun _ => oodStepSpec F Chal idx.length) (q := OracleProtocolSpec.done) (s + 1)
+    (fun _ => oodStep P idx) (oodSeq (B := B) P 0 idx) (oodSeqRel C A word keep)
+    (fun i _ => if (i : ℕ) = 0 then ENNReal.ofReal (P.collisionProbBound L) else 0) ?_ ?_
+  · rintro ⟨_ | i, hi⟩
+    · exact oodStepKnowledgeStateFunction_locallyBounded P idx C A word keep hP L hL hidx
+    · exact oodStepOutKnowledgeStateFunction_locallyBounded P idx C A word keep
+  · exact locallyBoundedOfNodes_badEventsKnowledgeStateFunction (oodSeq (B := B) P 0 idx)
+      (oodOutRel C k A word keep) (oodOutRel C k A word keep)
+      (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length)))
+      (fun _ _ w => w) (fun _ => trivial) (fun _ _ _ _ h => Or.inl h)
 
 /-- **Round-by-round knowledge soundness of `oodSeq`**, from `oodInRel` to `oodOutRel`, with the
 uniform sampler. Step `0` of the loop has the collision error

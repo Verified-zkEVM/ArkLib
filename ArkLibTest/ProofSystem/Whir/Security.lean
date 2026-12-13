@@ -464,7 +464,7 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #print axioms Whir.oodBlock_rbrKnowledgeSoundness
 
 /-- info: 'Whir.oodSeq_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodSeq_rbrKnowledgeSoundness
 
@@ -478,12 +478,12 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #print axioms Whir.FoldingRound.McaBoundAt.of_subsingleton
 
 /-- info: 'Whir.foldRound_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRound_knowledgeTerminal
 
 /-- info: 'Whir.foldRoundKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRoundKnowledgeStateFunction_extractAlong
 
@@ -493,20 +493,17 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #print axioms Whir.prob_foldRoundBad_le
 
 /-- info: 'Whir.foldRoundKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRoundKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.foldRound_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRound_rbrKnowledgeSoundness
 
 /-- info: 'Whir.foldLoop_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldLoop_rbrKnowledgeSoundness
 
@@ -565,12 +562,12 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #print axioms WhirSecurityTest.scalar_rowLiftCompat
 
 /-- info: 'Whir.foldRoundExtract_spec' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRoundExtract_spec
 
 /-- info: 'Whir.foldRoundExtract_eq_zero' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRoundExtract_eq_zero
 
@@ -590,23 +587,17 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #print axioms Whir.foldLoopTailKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.foldLoopKnowledgeStateFunction_extractAlong_zero' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldLoopKnowledgeStateFunction_extractAlong_zero
 
 /-- info: 'Whir.foldLoopKnowledgeStateFunction_extractAlong_succ' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldLoopKnowledgeStateFunction_extractAlong_succ
 
 /-- info: 'Whir.foldLoopKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldLoopKnowledgeStateFunction_locallyBounded
 
@@ -634,12 +625,12 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #print axioms Whir.oodSeqRel_of_ne_zero
 
 /-- info: 'Whir.oodSeqKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodSeqKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.oodSeqKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodSeqKnowledgeStateFunction_locallyBounded
 

@@ -302,7 +302,15 @@ theorem foldRoundExtract_spec (elems : List F) (helems : ∀ a, a ∈ elems)
         candidates E.toEvaluableCode (j + 1) (A - R.loss) (word x) ∧
       R.foldMessage tr.1 tr.2.2.1
         (castMsg (Nat.add_right_comm j 1 c) (foldRoundExtract R E j A word elems x tr w)) = w := by
-  sorry
+  unfold foldRoundExtract
+  cases hfind : List.find? _ _ with
+  | none =>
+    obtain ⟨m, hm, heq⟩ := h
+    exact False.elim (List.find?_eq_none.mp hfind m (mem_messageList helems m)
+      (decide_eq_true ⟨hm, heq⟩))
+  | some m =>
+    have hm := List.find?_some hfind
+    exact of_decide_eq_true hm
 
 /-- **The extractor returns zero when no message qualifies.** If no candidate of the input folds
 to `w` under the challenges of the transcript, then `foldRoundExtract` returns the zero message.
@@ -312,7 +320,9 @@ theorem foldRoundExtract_eq_zero (elems : List F) (x : FoldStmt R (j + 1 + c) ×
     (h : ¬ ∃ m ∈ candidates E.toEvaluableCode (j + 1) (A - R.loss) (word x),
       R.foldMessage tr.1 tr.2.2.1 (castMsg (Nat.add_right_comm j 1 c) m) = w) :
     foldRoundExtract R E j A word elems x tr w = 0 := by
-  sorry
+  unfold foldRoundExtract
+  rw [List.find?_eq_none.mpr (fun m _ hm => h ⟨m, of_decide_eq_true hm⟩)]
+  rfl
 
 end BadEvents
 
@@ -392,7 +402,26 @@ theorem foldRound_knowledgeTerminal (hd : d + 1 = 2 ^ c) (hcard : 2 ^ c ≤ Fint
         ((foldRoundAt (B := B) R j x.1).eval x.2 tr).2.2) w) :
     foldRel R E (j + 1) (A - R.loss) word x (foldRoundExtract R E j A word elems x tr w) ∨
       (foldRoundBadEvents R E j d A word x).Occurs tr := by
-  sorry
+  obtain ⟨pre, msg, ch, ⟨⟩⟩ := tr
+  by_cases hbad : foldChalBad R E j d A word x pre msg ch
+  · exact Or.inr (Or.inr (Or.inl hbad))
+  left
+  let cl := x.1.claim.cast (Nat.add_right_comm j 1 c)
+  have hw : w ∈ candidates E.toEvaluableCode j A
+      (fun y => R.foldColumn pre ch (E.dom y) (word x y)) := by
+    rw [← funext (hword x.1 x.2 pre msg ch)]
+    exact hout.1
+  have hlift := exists_fold_candidate R E j d A hd hcard hrow hN (word x) pre ch
+    (fun h => hbad (.inl h)) w hw
+  have hpass : (R.updateClaim pre ch msg cl).Holds w :=
+    hout.2 _ (List.mem_singleton_self _)
+  obtain ⟨hmem, heq⟩ := foldRoundExtract_spec R E j A word elems helems x
+    ⟨pre, msg, ch, ⟨⟩⟩ w hlift
+  refine ⟨hmem, ?_⟩
+  simp only [AllHold, List.mem_singleton, forall_eq]
+  apply (LinearClaim.holds_cast (Nat.add_right_comm j 1 c) _ _).mp
+  by_contra hfail
+  exact hbad (.inr ⟨_, hmem, fun h => hfail h.1, heq.symm ▸ hpass⟩)
 
 /-- **The state function of a folding round**, from `foldRel E (j + 1) (A - R.loss) word` to
 `foldRel E j A word'`: the bad-event state function of `foldRoundBadEvents`, whose leaf is
@@ -489,7 +518,10 @@ theorem foldRoundKnowledgeStateFunction_locallyBounded {ε : ℝ≥0∞}
     KnowledgeStateFunction.LocallyBoundedOfNodes
       (foldRoundKnowledgeStateFunction R E j d A word word' elems hd hcard hrow hN hword helems)
       ⟨uniformDraw (foldRoundSpec R)⟩ (foldRoundError R (foldChalError R ε L)) := by
-  sorry
+  unfold foldRoundKnowledgeStateFunction
+  refine locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ ?_ _
+  exact fun x => ⟨(prEvent_false _).le, fun pre _ msg =>
+    ⟨prob_foldRoundBad_le R E j d A word hmca hclaim x (hL x) pre msg, fun _ _ => trivial⟩⟩
 
 /-- **Round-by-round knowledge soundness of one folding round**, from
 `foldRel E (j + 1) (A - R.loss) word` to `foldRel E j A word'`, with the uniform sampler, error `0`
@@ -635,7 +667,7 @@ theorem foldLoopKnowledgeStateFunction_extractAlong_zero (d : ℕ) (hd : d + 1 =
     (w : Fin (2 ^ c) → F) :
     (foldLoopKnowledgeStateFunction R E d hd hcard 0 thr hthr word hrow hN hword elems
         helems).extractAlong x tr w = some (castMsg (Nat.zero_add c).symm w) := by
-  sorry
+  exact foldLoopTailKnowledgeStateFunction_extractAlong R E (thr 0) (word 0) x tr w
 
 /-- **The extractor of the folding loop with `k + 1` rounds** extracts with the loop of `k` rounds
 first, and then applies the leaf of round `k`. The transcript is the transcript `tr₁` of round `k`
@@ -662,7 +694,16 @@ theorem foldLoopKnowledgeStateFunction_extractAlong_succ (d : ℕ) (hd : d + 1 =
           helems).extractAlong ((oracleAccepts (foldRoundAt (B := B) R k)).claim x tr₁) tr₂
         w).bind
         fun m => some (foldRoundExtract R E k (thr k) (word (k + 1)) elems x tr₁ m) := by
-  sorry
+  unfold foldLoopKnowledgeStateFunction
+  erw [repeatDownKnowledgeStateFunction, bindKnowledgeStateFunction_extractAlong]
+  congr 1
+  funext m
+  have hlast : thr (k + 1) = thr k - R.loss := hthr (Fin.last k)
+  refine Eq.trans ?_ (foldRoundKnowledgeStateFunction_extractAlong R E k d (thr k)
+    (word (k + 1)) (word k) elems hd hcard (hrow (Fin.last k)) (hN (Fin.last k))
+    (hword (Fin.last k)) helems x tr₁ m)
+  congr! 1
+  all_goals first | exact cast_heq _ _ | rw [hlast]
 
 variable [SampleableType R.PreChal] [SampleableType R.Chal]
 
@@ -688,7 +729,21 @@ theorem foldLoopKnowledgeStateFunction_locallyBounded (d : ℕ) (hd : d + 1 = 2 
       (foldLoopKnowledgeStateFunction R E d hd hcard k thr hthr word hrow hN hword elems helems)
       ⟨uniformDraw (foldLoopSpec R k)⟩
       (foldLoopError R k fun j => foldChalError R (ε j) (L j)) := by
-  sorry
+  unfold foldLoopKnowledgeStateFunction foldLoopError
+  refine locallyBoundedOfNodes_repeatDownKnowledgeStateFunction_uniform
+    (T := fun j => FoldStmt R (j + c)) (B := fun _ => B)
+    (W := fun j => Fin (2 ^ (j + c)) → F) (Wit := fun j => Fin (2 ^ (j + c)) → F)
+    (p := fun _ => foldRoundSpec R) (q := OracleProtocolSpec.done)
+    k (fun j => foldRoundAt R j) (foldLoop (B := B) R 0)
+    (fun j => foldRel R E j (thr j) (word j))
+    (fun j => foldRoundError R (foldChalError R (ε j) (L j))) ?_
+    (foldLoopTailKnowledgeStateFunction_locallyBounded R E (thr 0) (word 0))
+  intro j
+  have hlist := hL j
+  rw [hthr j] at hlist
+  convert foldRoundKnowledgeStateFunction_locallyBounded R E j d (thr j) (word (j.val + 1))
+    (word j) elems hd hcard (hrow j) (hN j) (hword j) helems (hmca j) (hclaim j) hlist using 1
+  all_goals first | exact cast_heq _ _ | rw [hthr j]
 
 /-- **Round-by-round knowledge soundness of the folding loop.** Let the thresholds be
 `thr : ℕ → ℕ` with `thr (j + 1) = thr j - R.loss` for `j < k`, and let `word j` be the word of row
@@ -717,7 +772,12 @@ theorem foldLoop_rbrKnowledgeSoundness {ε' : ℕ → ℕ → ℕ → ℝ≥0∞
       (foldRel R E k (thr k) (word k)) (fun _ _ => foldLoopOutRel R E (thr 0) (word 0))
       ⟨uniformDraw (foldLoopSpec R k)⟩
       (foldLoopError R k fun j => foldChalError R (ε j) (L j)) := by
-  sorry
+  have helems : ∀ a : F, a ∈ (Finset.univ : Finset F).toList := fun a => by simp
+  have hN (j : Fin k) := hsec.nonExceptionalWitnessLift j d (thr j)
+  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨foldLoopKnowledgeStateFunction R E d hd hcard k thr hthr word hrow hN hword _ helems,
+      foldLoopKnowledgeStateFunction_locallyBounded R E d hd hcard k thr hthr word hrow hN
+        hword _ helems ε L hmca (fun j => hsec.claimSoundness j) hL⟩
 
 end Loop
 
