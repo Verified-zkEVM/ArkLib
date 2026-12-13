@@ -130,7 +130,7 @@ challenge may restore a broken invariant at up to `d` values.
   `Sumcheck.TableFormula.roundsKnowledgeStateFunction`.
 * `Sumcheck.TableFormula.roundsKnowledgeStateFunction_extractAlong`: the extractor returns the
   output state as the input state.
-* `Sumcheck.TableFormula.roundsInv_knowledgeStateFunction`,
+* `Sumcheck.TableFormula.roundsInvKnowledgeStateFunction`,
   `Sumcheck.TableFormula.roundsInv_rbrKnowledgeSoundness`: the same for the rounds of an invariant,
   from a soundness hypothesis on the invariant.
 
@@ -751,7 +751,7 @@ variable [SampleableType F]
 /-- **The knowledge state function of the rounds of an invariant**: that of
 `InvariantFamily.rounds`, between the relation with `n` variables left and the relation with no
 variable left. -/
-def roundsInv_knowledgeStateFunction :
+def roundsInvKnowledgeStateFunction :
     (Choreo.oracleVerifier (T.roundsInv ord wt ν inv C)).KnowledgeStateFunction
       (W := fun _ _ => W) (fun c (w : W) => (c, w) ∈ (T.familyInv ord wt ν inv).rel n)
       (fun _ _ o (w : W) => (o, w) ∈ (T.familyInv ord wt ν inv).rel 0) :=
@@ -759,9 +759,9 @@ def roundsInv_knowledgeStateFunction :
 
 /-- **The extractor of the rounds of an invariant keeps the prover state.** Along every transcript,
 the knowledge state function extracts the output state `w` as the input state `w`. -/
-theorem roundsInv_knowledgeStateFunction_extractAlong (stmt : (F × (X × Vector F n)) × In.Data)
+theorem roundsInvKnowledgeStateFunction_extractAlong (stmt : (F × (X × Vector F n)) × In.Data)
     (tr : OracleTranscript (C.sumcheckProtocolSpec n)) (w : W) :
-    (T.roundsInv_knowledgeStateFunction ord wt ν inv C).extractAlong stmt tr w = some w :=
+    (T.roundsInvKnowledgeStateFunction ord wt ν inv C).extractAlong stmt tr w = some w :=
   (T.familyInv ord wt ν inv).roundsKnowledgeStateFunction_extractAlong C n stmt tr w
 
 variable [Fintype F] [Subsingleton W]
@@ -769,17 +769,17 @@ variable [Fintype F] [Subsingleton W]
 /-- **The knowledge state function of the rounds of an invariant is locally bounded** at the error
 `C.sumcheckRbrError n`, when the invariant is sound: a challenge restores a broken invariant at
 up to `d` values at most. -/
-theorem roundsInv_knowledgeStateFunction_locallyBounded
+theorem roundsInvKnowledgeStateFunction_locallyBounded
     (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d) (hν : Function.Injective ν)
     (hsound : (T.familyInv ord wt ν inv).Sound n) :
-    (T.roundsInv_knowledgeStateFunction ord wt ν inv C).LocallyBoundedOfNodes
+    (T.roundsInvKnowledgeStateFunction ord wt ν inv C).LocallyBoundedOfNodes
       ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) :=
   (T.familyInv ord wt ν inv).roundsKnowledgeStateFunction_locallyBounded C n
     (T.familyInv_consistent ord wt ν hV hν inv) hsound
 
 /-- **Round-by-round knowledge soundness of the rounds of an invariant**, at the error
 `C.sumcheckRbrError n`, when the invariant is sound. It is the existential form of
-`roundsInv_knowledgeStateFunction_locallyBounded`. -/
+`roundsInvKnowledgeStateFunction_locallyBounded`. -/
 theorem roundsInv_rbrKnowledgeSoundness (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d)
     (hν : Function.Injective ν) (hsound : (T.familyInv ord wt ν inv).Sound n) :
     (Choreo.oracleVerifier (T.roundsInv ord wt ν inv C)).rbrKnowledgeSoundnessOfNodes
@@ -787,8 +787,8 @@ theorem roundsInv_rbrKnowledgeSoundness (hV : ∀ x o w, IndividualDegreeLE (T.s
       (fun _ _ o (w : W) => (o, w) ∈ (T.familyInv ord wt ν inv).rel 0)
       ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) :=
   (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
-    ⟨T.roundsInv_knowledgeStateFunction ord wt ν inv C,
-      T.roundsInv_knowledgeStateFunction_locallyBounded ord wt ν inv C hV hν hsound⟩
+    ⟨T.roundsInvKnowledgeStateFunction ord wt ν inv C,
+      T.roundsInvKnowledgeStateFunction_locallyBounded ord wt ν inv C hV hν hsound⟩
 
 end TableFormula
 

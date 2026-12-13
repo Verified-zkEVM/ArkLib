@@ -61,11 +61,12 @@ statements keep that form.
 
 The step is perfectly complete (`finalValues_perfectlyComplete`): the honest values pass the check
 because the claim is the summand at the point (`TableFormula.mem_rel_zero`), and they are the true
-values. It is knowledge sound at error `0`. Its knowledge state function
-`finalValues_knowledgeStateFunction` is that of `Choreo.sendChecked`. A pair of a point and
+values. The same holds for any output map and output relation that accept the honest output
+(`finalValuesWith_perfectlyComplete`). It is knowledge sound at error `0`. Its knowledge state
+function `finalValuesKnowledgeStateFunction` is that of `Choreo.sendChecked`. A pair of a point and
 values that passes the check and satisfies the output relation puts the input claim in the
 relation: the values are the true ones, so the summand at the point is the claim. Its extractor
-returns the prover state it is given (`finalValues_knowledgeStateFunction_extractAlong`).
+returns the prover state it is given (`finalValuesKnowledgeStateFunction_extractAlong`).
 
 The composition is perfectly complete (`sumcheck_perfectlyComplete`) and round-by-round knowledge
 sound at the error of the rounds, `d / |F|` at each challenge, because the last message has no
@@ -78,10 +79,13 @@ existential theorem is the corollary of the local bound
 (`sumcheckKnowledgeStateFunction_locallyBounded`).
 
 *The final check is necessary.* The last message without the check, `finalValuesUnchecked`, is not
-knowledge sound at any error (`final_unchecked_no_security`). The prover sends the true values
-of its tables at the point, whatever the claim. The output claim holds, and the input claim, which
-the rounds left false, has no witness in the input relation. The tests exhibit this on an
-instance: the unchecked step accepts a false claim.
+knowledge sound at any error (`final_unchecked_no_security`), under two hypotheses: a claim that
+no witness puts in the input relation, and a witness at the same public data that satisfies the
+side condition. The prover sends the true values of its tables at the point, whatever the claim, so
+the output claim holds, and the false claim has no input witness. Without the second hypothesis the
+step can be knowledge sound: if the side condition is always false, no output is valid, and an
+always-false knowledge state function meets the conditions at every error. The tests exhibit the
+first case on an instance: the unchecked step accepts a false claim.
 
 ## Main definitions
 
@@ -92,19 +96,20 @@ instance: the unchecked step accepts a false claim.
 * `Sumcheck.TableFormula.sumcheck`: the rounds followed by the last message.
 * `Sumcheck.TableFormula.finalValuesWith`, `Sumcheck.TableFormula.sumcheckWith`: the last message
   with an arbitrary output map, and the rounds of an invariant followed by it.
-* `Sumcheck.TableFormula.finalValuesWith_knowledgeStateFunction`,
-  `Sumcheck.TableFormula.sumcheckWith_knowledgeStateFunction`: their knowledge state functions.
-* `Sumcheck.TableFormula.finalValues_knowledgeStateFunction`,
+* `Sumcheck.TableFormula.finalValuesWithKnowledgeStateFunction`,
+  `Sumcheck.TableFormula.sumcheckWithKnowledgeStateFunction`: their knowledge state functions.
+* `Sumcheck.TableFormula.finalValuesKnowledgeStateFunction`,
   `Sumcheck.TableFormula.sumcheckKnowledgeStateFunction`: the knowledge state functions of the last
   message and of the composition.
 * `Sumcheck.TableFormula.tableRbrError`: the round-by-round error of the composition.
 
 ## Main statements
 
-* `Sumcheck.TableFormula.finalValues_perfectlyComplete`,
-  `Sumcheck.TableFormula.sumcheck_perfectlyComplete`: completeness of the last message and of the
-  composition.
-* `Sumcheck.TableFormula.finalValues_knowledgeStateFunction_extractAlong`,
+* `Sumcheck.TableFormula.finalValuesWith_perfectlyComplete`,
+  `Sumcheck.TableFormula.finalValues_perfectlyComplete`,
+  `Sumcheck.TableFormula.sumcheck_perfectlyComplete`: completeness of the last message with an
+  output map, of the last message and of the composition.
+* `Sumcheck.TableFormula.finalValuesKnowledgeStateFunction_extractAlong`,
   `Sumcheck.TableFormula.sumcheckKnowledgeStateFunction_extractAlong`: the extractors keep the
   prover state.
 * `Sumcheck.TableFormula.sumcheckKnowledgeStateFunction_locallyBounded`,
@@ -116,7 +121,8 @@ instance: the unchecked step accepts a false claim.
   `Sumcheck.TableFormula.sumcheckWith_rbrKnowledgeSoundness`: knowledge soundness for an invariant,
   an output map and an output relation.
 * `Sumcheck.TableFormula.final_unchecked_no_security`: without the check, the last message is not
-  knowledge sound at any error.
+  knowledge sound at any error, for a claim with no input witness and a witness that satisfies the
+  side condition at the same public data.
 
 ## Implementation notes
 
@@ -234,24 +240,37 @@ theorem formula_values_eq_of_mem_rel_zero (ord : BindOrder) (wt : CoordWeights F
     T.formula x z (T.values x o w z) = t := by
   exact ((T.mem_rel_zero ord wt ν side _).mp h).2.symm
 
+/-- **Perfect completeness of the last message with an output map.** Suppose that the terminal
+invariant `inv 0` implies that the honest output, the output map applied to the true values of the
+tables at the point, is in the output relation `R`. Then from a claim in the relation of the family
+of `inv` after the last round, the honest values pass the check, and the output claim is in `R`. -/
+theorem finalValuesWith_perfectlyComplete (ord : BindOrder) (wt : CoordWeights F X n) {d : ℕ}
+    (ν : Fin (d + 1) → F) (inv : (k : ℕ) → X × Vector F n → In.Data → W → Prop)
+    {Out' : Type} (out : F × (X × Vector F n) → Vector F m → Out')
+    (R : Set ((Out' × In.Data) × W))
+    (h : ∀ s o w, inv 0 s.2 o w → ((out s (T.values s.2.1 o w s.2.2), o), w) ∈ R) :
+    Choreo.PerfectlyComplete (T.finalValuesWith out) ((T.familyInv ord wt ν inv).rel 0) R := by
+  unfold finalValuesWith
+  dsimp only
+  apply Choreo.sendChecked_perfectlyComplete
+  intro s o w hs
+  obtain ⟨hinv, hsum⟩ := (T.mem_rel_zero_inv ord wt ν inv _).mp hs
+  exact ⟨decide_eq_true hsum.symm, h s o w hinv⟩
+
 /-- **Perfect completeness of the last message.** From a claim in the relation of the family after
 the last round, the honest values pass the check, and the output claim is in the output
 relation. -/
 theorem finalValues_perfectlyComplete (ord : BindOrder) (wt : CoordWeights F X n) {d : ℕ}
     (ν : Fin (d + 1) → F) :
-    Choreo.PerfectlyComplete T.finalValues ((T.family ord wt ν side).rel 0) (T.relOut side) := by
-  unfold finalValues finalValuesWith
-  dsimp only
-  apply Choreo.sendChecked_perfectlyComplete
-  rintro ⟨t, x, z⟩ o w h
-  exact ⟨decide_eq_true (T.formula_values_eq_of_mem_rel_zero side ord wt ν t x z o w h),
-    rfl, h.1⟩
+    Choreo.PerfectlyComplete T.finalValues ((T.family ord wt ν side).rel 0) (T.relOut side) :=
+  T.finalValuesWith_perfectlyComplete ord wt ν (fun _ s o w => side s.1 o w) _ (T.relOut side)
+    fun _ _ _ h => ⟨rfl, h⟩
 
 /-- **The knowledge state function of the last message**, from `Choreo.sendChecked`. A message that
 passes the check, with the output claim in the output relation at the state `w`, puts the input
 claim in the relation of the family after the last round, at the same state. The extractor keeps
 the state. -/
-def finalValues_knowledgeStateFunction (ord : BindOrder) (wt : CoordWeights F X n) {d : ℕ}
+def finalValuesKnowledgeStateFunction (ord : BindOrder) (wt : CoordWeights F X n) {d : ℕ}
     (ν : Fin (d + 1) → F) :
     (Choreo.oracleVerifier T.finalValues).KnowledgeStateFunction
       (fun c (w : W) => (c, w) ∈ (T.family ord wt ν side).rel 0)
@@ -293,7 +312,7 @@ theorem final_reflect_inv (ord : BindOrder) (wt : CoordWeights F X n) {d : ℕ}
 the check, with an output claim in `relOut'` at the state `w`, puts the input claim in the relation
 of the family of `inv` with no variable left, at the same state (`final_reflect_inv`). The extractor
 keeps the state. -/
-def finalValuesWith_knowledgeStateFunction (ord : BindOrder) (wt : CoordWeights F X n) {d : ℕ}
+def finalValuesWithKnowledgeStateFunction (ord : BindOrder) (wt : CoordWeights F X n) {d : ℕ}
     (ν : Fin (d + 1) → F) (inv : (k : ℕ) → X × Vector F n → In.Data → W → Prop)
     {Out' : Type} (out : F × (X × Vector F n) → Vector F m → Out')
     (relOut' : Set ((Out' × In.Data) × W))
@@ -308,7 +327,7 @@ def finalValuesWith_knowledgeStateFunction (ord : BindOrder) (wt : CoordWeights 
     T.final_reflect_inv ord wt ν inv out relOut' h s o w v hc hout
 
 /-- **The extractor of the last message with an output map keeps the prover state.** -/
-theorem finalValuesWith_knowledgeStateFunction_extractAlong (ord : BindOrder)
+theorem finalValuesWithKnowledgeStateFunction_extractAlong (ord : BindOrder)
     (wt : CoordWeights F X n) {d : ℕ} (ν : Fin (d + 1) → F)
     (inv : (k : ℕ) → X × Vector F n → In.Data → W → Prop)
     {Out' : Type} (out : F × (X × Vector F n) → Vector F m → Out')
@@ -317,14 +336,14 @@ theorem finalValuesWith_knowledgeStateFunction_extractAlong (ord : BindOrder)
       T.values s.2.1 o w s.2.2 = v ∧ inv 0 s.2 o w)
     (stmt : (F × (X × Vector F n)) × In.Data) (tr : OracleTranscript (valuesProtocolSpec F m))
     (w : W) :
-    (T.finalValuesWith_knowledgeStateFunction ord wt ν inv out relOut' h).extractAlong stmt tr w =
+    (T.finalValuesWithKnowledgeStateFunction ord wt ν inv out relOut' h).extractAlong stmt tr w =
       some w := by
   obtain ⟨_, ⟨⟩⟩ := tr
   rfl
 
 /-- **The knowledge state function of the last message with an output map is locally bounded** at
 error `0` for every sampler and every error: the protocol has no challenge. -/
-theorem finalValuesWith_knowledgeStateFunction_locallyBounded (ord : BindOrder)
+theorem finalValuesWithKnowledgeStateFunction_locallyBounded (ord : BindOrder)
     (wt : CoordWeights F X n) {d : ℕ} (ν : Fin (d + 1) → F)
     (inv : (k : ℕ) → X × Vector F n → In.Data → W → Prop)
     {Out' : Type} (out : F × (X × Vector F n) → Vector F m → Out')
@@ -333,9 +352,9 @@ theorem finalValuesWith_knowledgeStateFunction_locallyBounded (ord : BindOrder)
       T.values s.2.1 o w s.2.2 = v ∧ inv 0 s.2 o w)
     (draw : QueryImpl (challengeSpec oracleRoles (valuesProtocolSpec F m)) ProbComp)
     (ε : ChallengeNode oracleRoles (valuesProtocolSpec F m) → ℝ≥0∞) :
-    (T.finalValuesWith_knowledgeStateFunction ord wt ν inv out relOut' h).LocallyBoundedOfNodes
+    (T.finalValuesWithKnowledgeStateFunction ord wt ν inv out relOut' h).LocallyBoundedOfNodes
       draw ε := by
-  dsimp only [finalValuesWith_knowledgeStateFunction, finalValuesWith, id]
+  dsimp only [finalValuesWithKnowledgeStateFunction, finalValuesWith, id]
   exact Choreo.sendCheckedKnowledgeStateFunction_locallyBounded _ draw ε
 
 /-- **The last message with an output map is knowledge sound at error `0`**, for every invariant,
@@ -352,19 +371,19 @@ theorem finalValuesWith_rbrKnowledgeSoundness (ord : BindOrder) (wt : CoordWeigh
       (fun c (w : W) => (c, w) ∈ (T.familyInv ord wt ν inv).rel 0)
       (fun _ _ o (w : W) => (o, w) ∈ relOut') draw ε :=
   (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
-    ⟨T.finalValuesWith_knowledgeStateFunction ord wt ν inv out relOut' h,
-      T.finalValuesWith_knowledgeStateFunction_locallyBounded ord wt ν inv out relOut' h draw ε⟩
+    ⟨T.finalValuesWithKnowledgeStateFunction ord wt ν inv out relOut' h,
+      T.finalValuesWithKnowledgeStateFunction_locallyBounded ord wt ν inv out relOut' h draw ε⟩
 
 /-! #### Residual table claims -/
 
 /-- **The extractor of the last message keeps the prover state.** Along every transcript, the
 knowledge state function of the last message extracts the output state `w` as the input state
 `w`. -/
-theorem finalValues_knowledgeStateFunction_extractAlong (ord : BindOrder) (wt : CoordWeights F X n)
+theorem finalValuesKnowledgeStateFunction_extractAlong (ord : BindOrder) (wt : CoordWeights F X n)
     {d : ℕ} (ν : Fin (d + 1) → F) (stmt : (F × (X × Vector F n)) × In.Data)
     (tr : OracleTranscript (valuesProtocolSpec F m)) (w : W) :
-    (T.finalValues_knowledgeStateFunction side ord wt ν).extractAlong stmt tr w = some w := by
-  exact T.finalValuesWith_knowledgeStateFunction_extractAlong ord wt ν
+    (T.finalValuesKnowledgeStateFunction side ord wt ν).extractAlong stmt tr w = some w := by
+  exact T.finalValuesWithKnowledgeStateFunction_extractAlong ord wt ν
     (fun _ s o w => side s.1 o w) (fun s v => (s.2.1, s.2.2, v)) (T.relOut side)
     (fun _ _ _ _ h => h) stmt tr w
 
@@ -479,7 +498,7 @@ variable [SampleableType F]
 
 /-- **The knowledge state function of the table Sum-check**: that of the rounds
 (`roundsKnowledgeStateFunction`) followed by that of the last message
-(`finalValues_knowledgeStateFunction`), by `Choreo.bindKnowledgeStateFunction`. It runs from the
+(`finalValuesKnowledgeStateFunction`), by `Choreo.bindKnowledgeStateFunction`. It runs from the
 relation of the family with `n` variables left, which is the input relation (`rel_n`), to the
 output relation. -/
 def sumcheckKnowledgeStateFunction :
@@ -488,7 +507,7 @@ def sumcheckKnowledgeStateFunction :
       (fun _ _ o (w : W) => (o, w) ∈ T.relOut side) := by
   exact Choreo.bindKnowledgeStateFunction (T.rounds ord wt ν side C) T.finalValues
     (T.roundsKnowledgeStateFunction ord wt ν side C)
-    (T.finalValues_knowledgeStateFunction side ord wt ν)
+    (T.finalValuesKnowledgeStateFunction side ord wt ν)
 
 end TableFormula
 
@@ -527,54 +546,54 @@ include hreflect
 /-- **The knowledge state function of the table Sum-check for an invariant and an output map**:
 that of the rounds of the invariant followed by that of the last message, by
 `Choreo.bindKnowledgeStateFunction`. -/
-def sumcheckWith_knowledgeStateFunction :
+def sumcheckWithKnowledgeStateFunction :
     (Choreo.oracleVerifier (T.sumcheckWith ord wt ν inv C out)).KnowledgeStateFunction
       (W := fun _ _ => W) (fun c (w : W) => (c, w) ∈ (T.familyInv ord wt ν inv).rel n)
       (fun _ _ o (w : W) => (o, w) ∈ relOut') :=
   Choreo.bindKnowledgeStateFunction (T.roundsInv ord wt ν inv C) (T.finalValuesWith out)
-    (T.roundsInv_knowledgeStateFunction ord wt ν inv C)
-    (T.finalValuesWith_knowledgeStateFunction ord wt ν inv out relOut' hreflect)
+    (T.roundsInvKnowledgeStateFunction ord wt ν inv C)
+    (T.finalValuesWithKnowledgeStateFunction ord wt ν inv out relOut' hreflect)
 
 omit [Fintype F] in
 /-- **The extractor of the table Sum-check for an invariant keeps the prover state.** It is the
 extractor of the rounds composed with that of the last message
 (`Choreo.bindKnowledgeStateFunction_extractAlong`), and both keep the state. -/
-theorem sumcheckWith_knowledgeStateFunction_extractAlong
+theorem sumcheckWithKnowledgeStateFunction_extractAlong
     (stmt : (F × (X × Vector F n)) × In.Data)
     (tr : OracleTranscript (tableProtocolSpec C n m)) (w : W) :
-    (T.sumcheckWith_knowledgeStateFunction ord wt ν inv C out relOut' hreflect).extractAlong
+    (T.sumcheckWithKnowledgeStateFunction ord wt ν inv C out relOut' hreflect).extractAlong
       stmt tr w = some w := by
-  unfold sumcheckWith_knowledgeStateFunction
+  unfold sumcheckWithKnowledgeStateFunction
   rw [← Generic.Transcript.append_split (C.sumcheckProtocolSpec n)
     (fun _ => valuesProtocolSpec F m) tr]
   erw [Choreo.bindKnowledgeStateFunction_extractAlong,
-    finalValuesWith_knowledgeStateFunction_extractAlong, Option.bind_some,
-    roundsInv_knowledgeStateFunction_extractAlong]
+    finalValuesWithKnowledgeStateFunction_extractAlong, Option.bind_some,
+    roundsInvKnowledgeStateFunction_extractAlong]
 
 variable [Subsingleton W]
 
 /-- **The knowledge state function of the table Sum-check for an invariant is locally bounded** at
 the error `tableRbrError C`, when the invariant is sound. -/
-theorem sumcheckWith_knowledgeStateFunction_locallyBounded
+theorem sumcheckWithKnowledgeStateFunction_locallyBounded
     (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d) (hν : Function.Injective ν)
     (hsound : (T.familyInv ord wt ν inv).Sound n) :
-    (T.sumcheckWith_knowledgeStateFunction ord wt ν inv C out relOut'
+    (T.sumcheckWithKnowledgeStateFunction ord wt ν inv C out relOut'
       hreflect).LocallyBoundedOfNodes
       ⟨Choreo.uniformDraw (tableProtocolSpec C n m)⟩ (tableRbrError C) := by
   have hlast :
-      (T.finalValuesWith_knowledgeStateFunction ord wt ν inv out relOut' hreflect
+      (T.finalValuesWithKnowledgeStateFunction ord wt ν inv out relOut' hreflect
         ).LocallyBoundedOfNodes ⟨Choreo.uniformDraw (valuesProtocolSpec F m)⟩ (fun _ => 0) :=
-    T.finalValuesWith_knowledgeStateFunction_locallyBounded ord wt ν inv out relOut' hreflect _ _
+    T.finalValuesWithKnowledgeStateFunction_locallyBounded ord wt ν inv out relOut' hreflect _ _
   rw [show Choreo.uniformDraw (tableProtocolSpec C n m) = _ from
     Choreo.uniformDraw_append (C.sumcheckProtocolSpec n) (fun _ => valuesProtocolSpec F m)]
   exact Choreo.locallyBoundedOfNodes_bindKnowledgeStateFunction
     (T.roundsInv ord wt ν inv C) (T.finalValuesWith out)
-    (T.roundsInv_knowledgeStateFunction_locallyBounded ord wt ν inv C hV hν hsound) hlast
+    (T.roundsInvKnowledgeStateFunction_locallyBounded ord wt ν inv C hV hν hsound) hlast
 
 /-- **Round-by-round knowledge soundness of the table Sum-check for an invariant and an output
 map**, at the error `tableRbrError C`, when the invariant is sound and an output claim in `relOut'`
 says that the values are true and that the terminal invariant holds. It is the existential
-corollary of `sumcheckWith_knowledgeStateFunction_locallyBounded` and `mem_rel_n_inv`. -/
+corollary of `sumcheckWithKnowledgeStateFunction_locallyBounded` and `mem_rel_n_inv`. -/
 theorem sumcheckWith_rbrKnowledgeSoundness (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d)
     (hν : Function.Injective ν) (hsound : (T.familyInv ord wt ν inv).Sound n) :
     (Choreo.oracleVerifier (T.sumcheckWith ord wt ν inv C out)).rbrKnowledgeSoundnessOfNodes
@@ -585,8 +604,8 @@ theorem sumcheckWith_rbrKnowledgeSoundness (hV : ∀ x o w, IndividualDegreeLE (
     Set.ext (T.mem_rel_n_inv ord wt ν inv)
   rw [← hrel]
   exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
-    ⟨T.sumcheckWith_knowledgeStateFunction ord wt ν inv C out relOut' hreflect,
-      T.sumcheckWith_knowledgeStateFunction_locallyBounded ord wt ν inv C out relOut' hreflect
+    ⟨T.sumcheckWithKnowledgeStateFunction ord wt ν inv C out relOut' hreflect,
+      T.sumcheckWithKnowledgeStateFunction_locallyBounded ord wt ν inv C out relOut' hreflect
         hV hν hsound⟩
 
 end TableFormula
@@ -609,7 +628,7 @@ the state, this is the read-back of the tables. -/
 theorem sumcheckKnowledgeStateFunction_extractAlong (stmt : (F × (X × Vector F n)) × In.Data)
     (tr : OracleTranscript (tableProtocolSpec C n m)) (w : W) :
     (T.sumcheckKnowledgeStateFunction ord wt ν side C).extractAlong stmt tr w = some w := by
-  exact T.sumcheckWith_knowledgeStateFunction_extractAlong ord wt ν
+  exact T.sumcheckWithKnowledgeStateFunction_extractAlong ord wt ν
     (fun _ s o w => side s.1 o w) C (fun s v => (s.2.1, s.2.2, v)) (T.relOut side)
     (fun _ _ _ _ h => h) stmt tr w
 
@@ -621,7 +640,7 @@ theorem sumcheckKnowledgeStateFunction_locallyBounded
     (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d) (hν : Function.Injective ν) :
     (T.sumcheckKnowledgeStateFunction ord wt ν side C).LocallyBoundedOfNodes
       ⟨Choreo.uniformDraw (tableProtocolSpec C n m)⟩ (tableRbrError C) := by
-  exact T.sumcheckWith_knowledgeStateFunction_locallyBounded ord wt ν
+  exact T.sumcheckWithKnowledgeStateFunction_locallyBounded ord wt ν
     (fun _ s o w => side s.1 o w) C (fun s v => (s.2.1, s.2.2, v)) (T.relOut side)
     (fun _ _ _ _ h => h) hV hν (T.family_sound ord wt ν side)
 

@@ -18,6 +18,9 @@ from `ArkLib.ProofSystem.Sumcheck.TableValues`.
   `(3, 5)` when the lowest one is. The output values are those of the tables at the point.
 * **A false claim.** The claim `5` is rejected, for both orders.
 * **No variable.** With `n = 0`, the whole protocol is the last message.
+* **A custom output.** On the table with no variable, the last message with the output map that
+  returns the values is complete for the relation that requires them to be the entries of the
+  constant table.
 * **Characteristic two.** Over `GF(4)` with the nodes `0, 1, α`, the weighted sum is `0`, and the
   honest run accepts it and rejects `1`.
 * **Equality weights.** With the weights of the point `(2, 3)`, the weighted sum of the same
@@ -297,6 +300,15 @@ def runNoRound (t : F) :=
     | none => false) &&
   (List.range 7).all fun t => (runNoRound t).2.2.isSome == (t == 3)
 
+/-- **Completeness of the last message with a custom output**, on the table with no variable. The
+output map returns just the values, and the output relation requires them to equal the entries
+`[3]` of the constant table. The invariant is `True`. -/
+example :
+    Choreo.PerfectlyComplete (T₀.finalValuesWith fun _ v => v)
+      ((T₀.familyInv .highFirst unitWeights ![0, 1] fun _ _ _ _ => True).rel 0)
+      {p : (Vector F 1 × OracleBundle.empty.Data) × Unit | p.1.1 = #v[3]} :=
+  T₀.finalValuesWith_perfectlyComplete .highFirst unitWeights ![0, 1] _ _ _ fun _ _ _ _ => rfl
+
 /-! ### Characteristic two -/
 
 /-- The field with four elements, as the first level of the binary tower. -/
@@ -391,7 +403,7 @@ def runInv (r : F) :=
 /-- info: true -/
 #guard_msgs in
 #eval (List.range 7).all fun r =>
-  let ks := TableFormulaTest.T₁.sumcheckWith_knowledgeStateFunction .highFirst unitWeights
+  let ks := TableFormulaTest.T₁.sumcheckWithKnowledgeStateFunction .highFirst unitWeights
     TableFormulaTest.ν₁ TableFormulaTest.invR C₁ out₁ relOut₁ hreflect₁
   ks.extractAlong ((0, ((), #v[0])), ()) (runInv r).1 () == some ()
 
@@ -516,11 +528,11 @@ info: 'Sumcheck.TableFormula.finalValues_rbrKnowledgeSoundness' depends on axiom
 #print axioms Sumcheck.TableFormula.finalValues_rbrKnowledgeSoundness
 
 /--
-info: 'Sumcheck.TableFormula.finalValues_knowledgeStateFunction_extractAlong' depends on axioms:
+info: 'Sumcheck.TableFormula.finalValuesKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Sumcheck.TableFormula.finalValues_knowledgeStateFunction_extractAlong
+#print axioms Sumcheck.TableFormula.finalValuesKnowledgeStateFunction_extractAlong
 
 /--
 info: 'Sumcheck.TableFormula.sumcheck_completeness' depends on axioms:
@@ -586,17 +598,39 @@ info: 'Sumcheck.TableFormula.final_reflect_inv' depends on axioms:
 #print axioms Sumcheck.TableFormula.final_reflect_inv
 
 /--
-info: 'Sumcheck.TableFormula.finalValuesWith_knowledgeStateFunction_extractAlong' depends on axioms:
+info: 'Sumcheck.TableFormula.finalValuesWithKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Sumcheck.TableFormula.finalValuesWith_knowledgeStateFunction_extractAlong
+#print axioms Sumcheck.TableFormula.finalValuesWithKnowledgeStateFunction_extractAlong
 
 /--
-info: 'Sumcheck.TableFormula.sumcheckWith_knowledgeStateFunction_extractAlong' depends on axioms:
+info: 'Sumcheck.TableFormula.sumcheckWithKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Sumcheck.TableFormula.sumcheckWith_knowledgeStateFunction_extractAlong
+#print axioms Sumcheck.TableFormula.sumcheckWithKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Sumcheck.TableFormula.finalValuesWith_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.finalValuesWith_perfectlyComplete
+
+/--
+info: 'Sumcheck.TableFormula.finalValuesWithKnowledgeStateFunction_locallyBounded'
+depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.finalValuesWithKnowledgeStateFunction_locallyBounded
+
+/--
+info: 'Sumcheck.TableFormula.sumcheckWithKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.sumcheckWithKnowledgeStateFunction_locallyBounded
 
 end Sumcheck.TableValuesTest

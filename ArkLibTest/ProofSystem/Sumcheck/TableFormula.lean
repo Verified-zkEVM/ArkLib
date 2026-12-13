@@ -523,10 +523,24 @@ info: 'Sumcheck.TableFormula.mem_rel_zero_inv' depends on axioms:
 #print axioms Sumcheck.TableFormula.mem_rel_zero_inv
 
 /--
-info: 'Sumcheck.TableFormula.roundsInv_knowledgeStateFunction_extractAlong' depends on axioms:
+info: 'Sumcheck.TableFormula.roundsInvKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Sumcheck.TableFormula.roundsInv_knowledgeStateFunction_extractAlong
+#print axioms Sumcheck.TableFormula.roundsInvKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Sumcheck.TableFormula.roundsKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.roundsKnowledgeStateFunction_locallyBounded
+
+/--
+info: 'Sumcheck.TableFormula.roundsInvKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.roundsInvKnowledgeStateFunction_locallyBounded
 
 end Sumcheck.TableFormulaTest
