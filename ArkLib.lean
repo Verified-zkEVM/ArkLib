@@ -1356,6 +1356,8 @@ public import ArkLib.ProofSystem.Sumcheck.Structured.RoundLemmas
 public import ArkLib.ProofSystem.Sumcheck.Structured.SingleRound
 public import ArkLib.ProofSystem.Sumcheck.Sum
 public import ArkLib.ProofSystem.Sumcheck.Summand
+public import ArkLib.ProofSystem.Sumcheck.TableFormula
+public import ArkLib.ProofSystem.Sumcheck.TableValues
 public import ArkLib.ProofSystem.Sumcheck.Weighted
 public import ArkLib.ProofSystem.Sumcheck.WeightedLoop
 public import ArkLib.ProofSystem.Sumcheck.WeightedRound
@@ -1398,6 +1400,7 @@ public import ArkLib.Security.PrivateCoins
 public import ArkLib.ToCompPoly.Multilinear.Basic
 public import ArkLib.ToCompPoly.Multilinear.Collision
 public import ArkLib.ToCompPoly.Multilinear.NestedEvaluationTree
+public import ArkLib.ToCompPoly.Multilinear.Restriction
 public import ArkLib.ToCompPoly.Multilinear.Weight
 public import ArkLib.ToCompPoly.Multivariate.Eq
 public import ArkLib.ToCompPoly.Univariate.Arithmetic
