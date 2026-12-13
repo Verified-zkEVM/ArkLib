@@ -17,7 +17,7 @@ For each rule the checks run the column fold, the message fold and the claim upd
 inputs. They test the completeness identity with headroom and on an honest claim, and they test
 that a false claim or a dishonest round message is rejected for most challenges. Two affine rounds
 on lane polynomials are compared with the polynomial fold computed by hand. Two small examples
-over `ZMod 17` show which witness lanes the scalar, deployed affine and equal-degree rules admit.
+over `ZMod 17` distinguish the exceptional challenges of the three rules.
 
 ## Main checks
 
@@ -388,8 +388,8 @@ def folded17 : Fin (2 ^ (0 + 3)) → F17 :=
 /-! ## Witness lanes at a single pair
 
 One pair over `ZMod 17` on the domain `{0, 1, 2}`, with the even lane zero and the odd lane `X`.
-The received word lists the lane values at the three domain points. These checks only use the
-fold maps, so they do not depend on the proofs of the laws. -/
+The runtime checks evaluate the fold maps. The examples below them check the exceptional
+challenge predicates on the same inputs. -/
 
 /-- The domain `{0, 1, 2}` of `ZMod 17`. -/
 def dom3 : Fin 3 ↪ F17 := ⟨fun i => (i.val : F17), by decide⟩
@@ -446,6 +446,72 @@ def m3 : Fin (2 ^ (0 + 2 + 1)) → F17 := fun i => if i.val = 3 then 1 else 0
 #eval decide (∀ a b : F17, ¬ ∀ x : Fin 3,
   eq3.foldColumn (j := 0) (0 : F17) ((0, 0) : F17 × F17) (dom3 x) ![a, b] 0 = dom3 x)
 
+open Polynomial ReedSolomon Finset
+
+-- No degree-zero second witness can agree with the odd lane on the whole domain.
+example : sc3.exceptional (j := 0) dom3 0 3 f3 (PUnit.unit, (0 : F17)) := by
+  let g : Fin 1 → Fin 3 → F17 := fun _ i => dom3 i
+  change ∃ P, IsInterleavedScalarExceptional dom3 (Fin.evens f3)
+    (fun u i => Fin.odds f3 u i - Fin.evens f3 u i) 0 3 0 0 P
+  have hg : (fun u i => Fin.odds f3 u i - Fin.evens f3 u i) = g := by
+    funext u i
+    fin_cases u
+    change dom3 i - 0 = dom3 i
+    rw [sub_zero]
+  rw [hg]
+  have hs : interleavedAgreementSet dom3 (Fin.evens f3) g 0 0 (fun _ => 0) = univ := by
+    ext i
+    simp [Fin.evens, f3]
+  refine ⟨fun _ => 0, fun _ => by simp, by simp [hs], ?_⟩
+  intro U V _ hV hw
+  have hv (i : Fin 3) : (V 0).eval (dom3 i) = dom3 i := by
+    by_contra hn
+    apply (Nat.not_lt_of_ge hw.2)
+    exact card_pos.mpr ⟨i, mem_filter.mpr ⟨by simp [hs], 0, Or.inr hn⟩⟩
+  have hd : (V 0).degree ≤ 0 := by simpa using hV 0
+  have he : dom3 0 = dom3 1 := by
+    rw [← hv 0, ← hv 1, eq_C_of_degree_le_zero hd, eval_C, eval_C]
+  exact (by decide : (0 : Fin 3) ≠ 1) (dom3.injective he)
+
+-- At zero multiplier the deployed rule can use the zero even lane for every candidate.
+example : ¬ aff3.exceptional (j := 0) dom3 1 3 f3 (PUnit.unit, ((0, 0) : F17 × F17)) := by
+  rintro ⟨P, hP⟩
+  have h := (isInterleavedAffineExceptional_one_iff dom3 (Fin.odds f3) (Fin.evens f3)
+    1 3 1 0 0 P).mp hP
+  have he : Fin.evens f3 0 = fun i => (0 : F17[X]).eval (dom3 i) := by
+    funext i
+    rw [eval_zero]
+    rfl
+  rw [he] at h
+  exact not_isAffineExceptional_of_eval _ 0 (by simp) 0 0 _ h
+
+-- The same multiplier forces the equal-degree rule's odd witness to equal X.
+example : eq3.exceptional (j := 0) dom3 1 3 f3 ((0, 0, 0) : F17 × F17 × F17) := by
+  have hs : interleavedEqualDegreeAgreementSet dom3 (Fin.evens f3) (Fin.odds f3)
+      0 0 0 (fun _ => X) = univ := by
+    ext i
+    simp [equalDegreeWord, Fin.odds, f3]
+  refine ⟨fun _ => X, fun _ => by simp, by simp [hs], ?_⟩
+  intro U V _ hV he
+  have hx : X = V 0 := by simpa [affineMultiplier] using he 0
+  have hd := hV 0
+  rw [← hx] at hd
+  simp at hd
+
+-- At degree zero the deployed rule requires a zero even lane and allows a constant odd lane.
+example : aff3.LaneDegreeOk (j := 0) 0 0 0 ∧ ¬ aff3.LaneDegreeOk (j := 0) 0 0 1 ∧
+    aff3.LaneDegreeOk (j := 0) 0 1 1 ∧ ¬ eq3.LaneDegreeOk (j := 0) 0 1 1 := by
+  simp [FoldRule.LaneDegreeOk, aff3, affine, eq3, equalDegree]
+
+-- The challenge spaces are inhabited even for a generic rule.
+example {K : Type} [Field K] (R : FoldRule K ι c) : Nonempty (R.PreChal × R.Chal) :=
+  inferInstance
+
+-- Only the challenge spaces need to be finite for this bound.
+example {K : Type} [Field K] (R : FoldRule K ι c) (dom : ι ↪ K) (j d A : ℕ)
+    (ε ε' : ENNReal) (h : R.McaBound dom j d A ε) (hle : ε ≤ ε') :
+    R.McaBound dom j d A ε' := h.mono R hle
+
 /-! ## The laws, instantiated
 
 These checks instantiate each law at the concrete fields and encodings above. -/
@@ -453,6 +519,10 @@ These checks instantiate each law at the concrete fields and encodings above. -/
 example (E : ProductEncoding F17 2 (Fin 6)) :
     sc17.Lawful E (fun j d A => interleavedScalarMcaError E.dom (2 ^ j) d A 0) :=
   scalar_lawful E
+
+-- Two pairs share the same scalar error bound as one pair.
+example : sc17.McaBound dom17 1 3 6 (scalarMcaError dom17 3 6 0) :=
+  scalar_mcaBound_scalarMcaError dom17 1 3 6
 
 example : aff17.Lawful E17
     (fun j d A => ReedSolomon.interleavedAffineMcaError dom17 (2 ^ j) d A 1) :=
@@ -536,6 +606,20 @@ info: 'Whir.scalar_exceptionalSound' depends on axioms:
 #print axioms Whir.scalar_exceptionalSound
 
 /--
+info: 'Whir.interleavedScalarMcaError_le_scalarMcaError' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.interleavedScalarMcaError_le_scalarMcaError
+
+/--
+info: 'Whir.scalar_mcaBound_scalarMcaError' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.scalar_mcaBound_scalarMcaError
+
+/--
 info: 'Whir.scalar_lawful' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
@@ -550,11 +634,67 @@ info: 'Whir.XShift.pow_spec' depends on axioms:
 #print axioms Whir.XShift.pow_spec
 
 /--
+info: 'Whir.affine_complete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.affine_complete
+
+/--
+info: 'Whir.affine_claimRootBound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.affine_claimRootBound
+
+/--
+info: 'Whir.affine_mcaBound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.affine_mcaBound
+
+/--
+info: 'Whir.affine_exceptionalSound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.affine_exceptionalSound
+
+/--
 info: 'Whir.affine_lawful' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.affine_lawful
+
+/--
+info: 'Whir.equalDegree_complete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.equalDegree_complete
+
+/--
+info: 'Whir.equalDegree_claimRootBound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.equalDegree_claimRootBound
+
+/--
+info: 'Whir.equalDegree_mcaBound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.equalDegree_mcaBound
+
+/--
+info: 'Whir.equalDegree_exceptionalSound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.equalDegree_exceptionalSound
 
 /--
 info: 'Whir.equalDegree_lawful' depends on axioms:

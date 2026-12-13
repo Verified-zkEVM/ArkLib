@@ -5,10 +5,10 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Data.Fin.Tuple.EvenOdd
 public import ArkLib.ProofSystem.Whir.FoldRule
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.Interleaved
+import ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.FullAgreement
 import ArkLib.Data.Polynomial.CoefficientAgreement
 
 /-!
@@ -288,17 +288,94 @@ theorem scalar_exceptionalSound (dom : ι ↪ F) (j d A : ℕ) :
       rw [Pi.add_apply, eval_add, not_not.mp h, hv]
       simp [g]
 
+omit [Fintype F] in
+/-- On the shared agreement set of an exceptional tuple, the second input has no
+interleaved Reed-Solomon extension. -/
+private theorem scalar_projection_bad {t d A : ℕ} {dom : ι ↪ F} {f g : Fin t → ι → F}
+    {α : F} {P : Fin t → F[X]} (h : IsInterleavedScalarExceptional dom f g d A 0 α P) :
+    Code.IsProjectionBad (fun x : F => ![1, x]) (code dom (d + 1) ^⋈ Fin t) A α
+      ![fun i r => f r i, fun i r => g r i] := by
+  let T := interleavedAgreementSet dom f g α 0 P
+  obtain ⟨hd, ha, hbad⟩ := h
+  have he (i) (hi : i ∈ T) (r) : (P r).eval (dom i) = f r i + α * g r i := by
+    simpa using (mem_interleavedAgreementSet _ _ _ _ _ _ _).mp hi r
+  refine ⟨T, ha, ?_, 1, ?_⟩
+  · apply (Code.projectedCodeSubmod_moduleInterleavedCode_iff F F (Fin t) ι _ _ T).mpr
+    intro r
+    apply (projectedWord_mem_code_iff_exists_polynomial dom (d + 1) _ T).mpr
+    refine ⟨P r, degree_lt_succ_iff.mpr (hd r), fun i hi => ?_⟩
+    erw [Code.InterleavedWord.getRowWord_apply]
+    simp [Fin.sum_univ_two, he i hi r]
+  · intro hg
+    have hrow := (Code.projectedCodeSubmod_moduleInterleavedCode_iff F F (Fin t) ι _ _ T).mp hg
+    choose V hV hv using fun r =>
+      (projectedWord_mem_code_iff_exists_polynomial dom (d + 1) (g r) T).mp (hrow r)
+    have hdeg (r) := degree_lt_succ_iff.mp (hV r)
+    apply hbad (fun r => P r - C α * V r) V _ hdeg
+    · refine ⟨fun r => by simp [affineMultiplier], ?_⟩
+      apply Nat.le_zero.mpr
+      rw [card_eq_zero]
+      apply filter_eq_empty_iff.mpr
+      intro i hi
+      rintro ⟨r, hr⟩
+      simp [he i hi r, hv r i hi] at hr
+    · intro r
+      have hm : (C α * V r).degree ≤ (V r).degree := by
+        simpa only [smul_eq_C_mul] using degree_smul_le α (V r)
+      exact (degree_sub_le _ _).trans (max_le (hd r) (hm.trans (hdeg r)))
+
+omit [Fintype F] in
+/-- A failed projection for the scalar line gives an exceptional polynomial at loss zero.
+The line is written explicitly so the field and domain can inhabit arbitrary universes. -/
+private theorem scalar_exceptional_of_projection_bad {d A : ℕ} {dom : ι ↪ F}
+    {α : F} {V : Fin 2 → ι → F}
+    (h : Code.IsProjectionBad (fun x : F => ![1, x]) (code dom (d + 1)) A α V) :
+    ∃ P, IsScalarExceptional dom (V 0) (V 1) d A 0 α P := by
+  obtain ⟨T, ht, hc, j, hj⟩ := h
+  obtain ⟨P, hd, he⟩ := (projectedWord_mem_code_iff_exists_polynomial dom (d + 1) _ T).mp hc
+  have hs : T ⊆ polynomialAgreementSet dom (combinedWord dom (V 0) (V 1) (C α)) P := by
+    intro i hi
+    rw [mem_polynomialAgreementSet, combinedWord_C]
+    simpa [Fin.sum_univ_two] using he i hi
+  refine ⟨P, degree_lt_succ_iff.mp hd, ht.trans (card_le_card hs), ?_⟩
+  intro U W hU hW hw
+  have hmatch (i) (hi : i ∈ T) : U.eval (dom i) = V 0 i ∧ W.eval (dom i) = V 1 i := by
+    by_contra hn
+    exact (Nat.not_lt_of_ge hw.2) (card_pos.mpr ⟨i, mem_filter.mpr ⟨hs hi, not_and_or.mp hn⟩⟩)
+  apply hj
+  rw [projectedWord_mem_code_iff_exists_polynomial]
+  fin_cases j
+  · exact ⟨U, degree_lt_succ_iff.mpr hU, fun i hi => (hmatch i hi).1⟩
+  · exact ⟨W, degree_lt_succ_iff.mpr hW, fun i hi => (hmatch i hi).2⟩
+
 /-- The interleaved scalar error at any number of rows is at most the scalar error of the affine
 combiner module. -/
 theorem interleavedScalarMcaError_le_scalarMcaError (domain : ι ↪ F) (t d A : ℕ) :
     interleavedScalarMcaError domain t d A 0 ≤ scalarMcaError domain d A 0 := by
-  sorry
+  classical
+  refine iSup_le fun w => ?_
+  let s := univ.filter fun α => ∃ P, IsInterleavedScalarExceptional domain w.1 w.2 d A 0 α P
+  have hs : (s.card : ℕ∞) ≤ ENat.card F := by
+    rw [ENat.card_eq_coe_fintype_card]
+    exact Nat.cast_le.mpr (card_le_univ s)
+  obtain ⟨V, hV⟩ := Code.exists_forall_isProjectionBad_of_interleaved (fun x : F => ![1, x])
+    (code domain (d + 1)) A ![fun i r => w.1 r i, fun i r => w.2 r i] s hs (by
+      intro α hα
+      obtain ⟨P, hP⟩ := (mem_filter.mp hα).2
+      exact scalar_projection_bad hP)
+  refine le_trans ?_ (le_scalarMcaError domain d A 0 (V 0) (V 1))
+  apply ENNReal.ofReal_le_ofReal
+  apply div_le_div_of_nonneg_right _ (by positivity)
+  apply Nat.cast_le.mpr
+  exact card_le_card fun α hα =>
+    mem_filter.mpr ⟨mem_univ _, scalar_exceptional_of_projection_bad (hV α hα)⟩
 
 /-- The mutual-correlated-agreement bound of the scalar fold, with the scalar error of the affine
 combiner module, for every round. -/
 theorem scalar_mcaBound_scalarMcaError (dom : ι ↪ F) (j d A : ℕ) :
     (scalar F ι c).McaBound dom j d A (scalarMcaError dom d A 0) := by
-  sorry
+  exact (scalar_mcaBound dom j d A).mono _
+    (interleavedScalarMcaError_le_scalarMcaError dom (2 ^ j) d A)
 
 /-- The laws of the scalar fold. -/
 theorem scalar_lawful (E : ProductEncoding F c ι) :

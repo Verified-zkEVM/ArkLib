@@ -7,18 +7,14 @@ Derived-source notice:
 Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tom Wambsgans, scaraven
-Modified for ArkLib: lane bits are the lowest index bits, the fold works over an arbitrary field,
-the fold takes the pre-challenge `θ` of the equal-degree combiner, and the statements are stated for
-an abstract shift `XShift` and abstract product encoding. Docstrings are rewritten.
-Source: https://github.com/leanEthereum/leanVM at revision
-273ee9794677b73d2051d8882ae478e30afbd937, under `formal/lean_vm/LeanVM/Protocol/`:
-* `Whir/Sound/Tuple.lean`
-* `Whir/Sound/FoldRound.lean`
-* `ToArkLib/Whir/AffineCombinerLemma43.lean`
+Modified for ArkLib: use low lane bits, arbitrary fields and a pre-challenge `θ`.
+Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
+formal/lean_vm/LeanVM/Protocol/Whir/Sound/Tuple.lean
+formal/lean_vm/LeanVM/Protocol/Whir/Sound/FoldRound.lean
+formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerLemma43.lean
 -/
 module
 
-public import ArkLib.Data.Fin.Tuple.EvenOdd
 public import ArkLib.ProofSystem.Whir.FoldRule
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.FoldingRound
@@ -37,7 +33,7 @@ the lanes stay below `2 ^ c - 1` (`Whir.LanesBelow`). The prover also sends the 
 
 Both rules use the same polynomial arithmetic, packaged as `Whir.XShift`: multiplication by `X`
 on a lane message of `2 ^ c` coefficients. `XShift.Spec` constrains it only on messages with
-headroom, that is, supported on fewer than `2 ^ c` coefficients. The monomial shift `XShift.pow`
+headroom, that is, messages whose top coefficient is zero. The monomial shift `XShift.pow`
 additionally drops the top entry. Other bases, such as the novel basis of leanVM with its `mulXA`
 formula, supply their own `XShift` with a proof of `XShift.Spec`.
 
@@ -62,11 +58,11 @@ below `d` while the output has degree at most `d`. The round message has the sam
 computed from the lanes `(F + θ G, G)`. The folded claim is the deployed one with `σ` replaced by
 `σ + θ u₀`, since `Λ₀ (F + θ G) + Λ₁ G = σ + θ u₀`. Its exceptional challenges are those of the
 interleaved equal-degree combiner, and its error is `ReedSolomon.interleavedEqualDegreeMcaError`
-at loss one. The choice `θ = 0` recovers the deployed fold and its claim computations. It does not
-recover the strict witness bound of the equal-degree rule: for one pair over `ZMod 17` on the domain
-`{0, 1, 2}` with even lane zero, odd lane `X`, `d = 1`, `A = 3` and `θ = α = β = 0`, the folded
-word is `X`. The deployed rule admits the witness lanes `(0, X)` with zero loss, but the
-equal-degree rule needs two constants, which cannot produce `X`.
+at loss one. The choice `θ = 0` recovers the deployed fold and its claim computations. The
+equal-degree rule still requires both witnesses to have degree below `d`. For example, take one
+pair over `ZMod 17` on `{0, 1, 2}` with even lane zero, odd lane `X`, `d = 1`, `A = 3` and
+`θ = α = β = 0`. The deployed rule accepts the witness lanes `(0, X)` with zero loss. The
+equal-degree rule needs two constants, which cannot produce the folded word `X`.
 
 ## Main definitions
 
@@ -108,8 +104,8 @@ variable {F : Type u} [Field F] {ι : Type*} {c : ℕ}
 /-! ## Multiplication by `X` -/
 
 /-- Multiplication by `X` on a lane message of `2 ^ c` coefficients. `XShift.Spec` asks for the
-right product only on messages with headroom, that is, supported on fewer than `2 ^ c`
-coefficients. On other inputs the map is unconstrained. -/
+right product only on messages whose top coefficient is zero. It imposes no condition on the
+image of the top basis vector. -/
 structure XShift (F : Type u) [Field F] (c : ℕ) where
   /-- Multiplication by `X` on lane messages. -/
   mulX : (Fin (2 ^ c) → F) →ₗ[F] (Fin (2 ^ c) → F)

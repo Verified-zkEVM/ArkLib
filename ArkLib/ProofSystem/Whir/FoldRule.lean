@@ -188,9 +188,9 @@ theorem mismatch_interleave {n : ℕ} (U V : Fin n → F[X]) (f : Fin (n * 2) �
 /-- A fold rule for one fold round, over the field `F`, the positions `ι` and lanes of `c` message
 bits. A round folds `j + 1` lane bits into `j` lane bits.
 
-The shape of a round is: the verifier draws `PreChal`, the prover sends `Msg`, the verifier draws
-`Chal`. The fields are computable. `exceptional` is the only `Prop` field. It says which
-challenges are exceptional for a received word, and `McaBound` bounds how many there are. -/
+The verifier draws `PreChal`, the prover sends `Msg`, and the verifier draws `Chal`. Both
+challenge spaces are finite and nonempty. The predicate `exceptional` identifies the exceptional
+challenge pairs for a received word, and `McaBound` bounds their fraction. -/
 structure FoldRule (F : Type u) [Field F] (ι : Type*) (c : ℕ) where
   /-- The challenge drawn before the round message. -/
   PreChal : Type u
@@ -340,8 +340,7 @@ rule and on the parity of the lane:
 * the deployed affine fold has degree below `d` in even lanes and at most `d` in odd lanes,
 * the equal-degree affine fold has degree below `d` in both lanes.
 
-The strict comparison `< d` is the usual one for natural numbers, so at `d = 0` it admits only
-the zero polynomial. -/
+Polynomial degrees lie in `WithBot ℕ`. Only the zero polynomial has degree strictly below zero. -/
 def ExceptionalSound [Fintype ι] [DecidableEq F] (dom : ι ↪ F) (j d A : ℕ) : Prop :=
   ∀ (f : Fin (2 ^ (j + 1)) → ι → F) (ch : R.PreChal × R.Chal) (P : Fin (2 ^ j) → F[X]),
     ¬ R.exceptional dom d A f ch → (∀ u, (P u).degree ≤ d) →
