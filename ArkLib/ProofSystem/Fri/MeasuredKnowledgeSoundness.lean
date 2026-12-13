@@ -33,8 +33,8 @@ and its stage bounds `budgetAtMost_friMeasuredStages`.
 * `Fri.friStraightLineMeasured`: the measured knowledge state function of `fri` with the output
   witness `Unit` and the output relation `True`.
 * `Fri.friStraightLineExtractor`: its straight-line extractor. It ignores the output witness.
-* `Fri.friStraightLineProgram`: the program that the extractor runs, over the arithmetic
-  instruction set.
+* `Fri.friStraightLineProgram`: the measured program over the arithmetic instruction set that
+  realizes the extractor: its run returns what the extractor returns.
 
 ## Main statements
 

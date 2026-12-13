@@ -99,8 +99,9 @@ scheme or its compiler theorem has been formalized.
   ([FRI design record, section 8.7](../../design/interaction-rebuild/D17-fri.md#87-the-measured-state-function)).
 - [FRI knowledge soundness with a measured extractor](../../../ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean):
   `Fri.fri_classicalKnowledgeSoundnessWithResources` proves straight-line knowledge soundness
-  of FRI with the extractor of that state function, whose program costs at most
-  `extractCostBound n s d d` for each kind of instruction on every execution path.
+  of FRI with the extractor of that state function. A named program realizes the extractor, and
+  every execution path of that program costs at most `extractCostBound n s d d` for each kind of
+  instruction.
 - [`ArkLib/Data/CodingTheory/ExtensionCodes.lean`](../../../ArkLib/Data/CodingTheory/ExtensionCodes.lean)
   — `ExtensionFieldPresentation`, `IsSystematic`, `extensionEncode`, its `F`-linear-map packaging,
   systematic identity and range bridge, `extensionCode` / `extensionCodeSubmodule`, presentation

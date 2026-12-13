@@ -699,7 +699,9 @@ The differences:
   `friMeasuredStages`. The stage programs compute its extraction, and along every transcript they
   cost at most `extractCostBound n s d d` for each kind of instruction.
   `fri_classicalKnowledgeSoundnessWithResources` states straight-line knowledge soundness of `fri`
-  with the extractor that runs these stage programs, within that budget (section 8.7). No theorem
+  with an extractor that is realized by a program built from these stage programs: the program's
+  run returns what the extractor returns, and its declared instructions fit that budget
+  (section 8.7). No theorem
   states round-by-round knowledge soundness with a time bound in the sense of Definition 4.2.
 
 The trick of `KnowledgeOfSoundness.lean` ("the input is in the language, or the soundness state
