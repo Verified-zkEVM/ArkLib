@@ -1375,12 +1375,15 @@ public import ArkLib.ProofSystem.VanishingCheck.Univariate.GeneratorBatch
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.GrandProduct
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.Residual
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.ZeroTest
+public import ArkLib.ProofSystem.Whir.BatchSchedule
 public import ArkLib.ProofSystem.Whir.Claim
 public import ArkLib.ProofSystem.Whir.Constrained
 public import ArkLib.ProofSystem.Whir.EvaluableCode
 public import ArkLib.ProofSystem.Whir.FoldingRound
 public import ArkLib.ProofSystem.Whir.FoldingRound.Affine
 public import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
+public import ArkLib.ProofSystem.Whir.OutOfDomainSample
+public import ArkLib.ProofSystem.Whir.PositionSampler
 public import ArkLib.ProofSystem.Whir.ProductEncoding
 public import ArkLib.ProofSystem.Whir.Weight
 public import ArkLib.Relation.Basic
