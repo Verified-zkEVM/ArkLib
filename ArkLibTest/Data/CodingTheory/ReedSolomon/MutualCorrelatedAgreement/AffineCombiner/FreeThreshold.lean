@@ -240,6 +240,17 @@ example (hn : Fintype.card ι = 2 ^ 20) (domain : ι ↪ F) :
   exact equalDegreeMcaError_le_of_freeThresholdParams domain
     (workedExample hn (B := 540000) (by decide))
 
+/-- At `B = 540000`, the linear-claim bound is below `74 / 2⁶⁴`. Doubling the Johnson term
+would put the bound above this cutoff. -/
+example (hn : Fintype.card ι = 2 ^ 20) (hq : Fintype.card F = 2 ^ 64) (domain : ι ↪ F) :
+    linearClaimMcaError domain (2 ^ 18) 576717 1 < ENNReal.ofReal (74 / 2 ^ 64) := by
+  refine lt_of_le_of_lt (linearClaimMcaError_le_of_freeThresholdParams domain
+    (workedExample hn (B := 540000) (by decide))) ?_
+  rw [ENNReal.ofReal_lt_ofReal_iff (by positivity)]
+  unfold freeAffineCount integerPersistentCount
+  rw [Nat.choose_two_right, hn, hq]
+  norm_num [Code.pairwiseJohnsonListBound, freeNonpersistentCount]
+
 /-! ## Axioms -/
 
 /-- info: 'ReedSolomon.IntegerAffineParams.toFreeThresholdParams' depends on axioms:
