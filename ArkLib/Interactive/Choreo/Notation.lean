@@ -91,8 +91,8 @@ Optional parts:
 * Without `oracles` on the `input` line, the input oracles are not named. Without `oracles` on the
   `output` line, the output oracles are the empty bundle (`OracleMap.toEmpty`).
 * Without `witness` on the `input` line, the prover's private state is not named, and prover
-  expressions cannot refer to it by name. Without `witness` on the `output` line, the prover's
-  private state at the end is its state at the start.
+  expressions cannot refer to it by name. Without `witness` on the `output` line, the prover keeps
+  its current private state, including any updates from earlier steps.
 * The `oracles` and `witness` clauses of an `input` line may give types, as binders do in Lean:
   `input pat, oracles F : B, witness w : W`. Here `B` is the bundle of the input oracles and `W`
   the type of the prover's private state. The types become named arguments of
@@ -216,10 +216,11 @@ draw, so they cannot mention a sampled variable, nor a name that an earlier draw
 
 The pattern of a `prover samples` line is an identifier, `_`, an anonymous constructor `⟨p, …⟩`, a
 tuple `(p, …)`, a parenthesized pattern or an ascription `(p : T)`, built from these. The macro
-rejects any other pattern, such as a structure instance, since it could not tell the binders from
-field labels and types. The binders are the identifiers outside the type `T` of an ascription. The
-macro checks each `T` against the stale names as they were before the line, and the identifiers of
-`T` are not sampled variables.
+rejects any other pattern, such as a constructor application `Prod.mk x y` or a structure instance
+`{fst := x, snd := y}`, since it could not tell the binders from constructor names, field labels
+and types. Write `⟨x, y⟩` instead. The binders are the identifiers outside the type `T` of an
+ascription. The macro checks each `T` against the stale names as they were before the line, and
+the identifiers of `T` are not sampled variables.
 
 A name that rebinds an oracle or the witness would therefore have two meanings. It would refer to
 the private value in prover expressions and to the public value in verifier lines. The macro
@@ -464,7 +465,8 @@ syntax (name := sendLine) &"prover " &"sends " ident " : " term " := " term
 read the oracles in scope and the prover's private state. The line right below it is a
 `prover sends` line, and only its payload, its `witness` clause and its message name can use the
 variables of `pat`. The pattern is an identifier, `_`, an anonymous constructor `⟨p, …⟩`, a tuple
-`(p, …)` or an ascription `(p : T)`, built from these. The macro rejects any other pattern. -/
+`(p, …)`, a parenthesized pattern or an ascription `(p : T)`, built from these. The macro rejects
+any other pattern, such as `Prod.mk x y` or a structure instance: write `⟨x, y⟩` instead. -/
 syntax (name := samplesLine) &"prover " &"samples " term:max " ← " term : protocolLine
 
 /-- `verifier sends challenge r : C`: the verifier sends a challenge `r : C`. -/
@@ -564,16 +566,6 @@ private meta partial def patternVars (s : Syntax) : Array Name :=
   | .ident _ _ v _ =>
     if !v.isAnonymous && v.eraseMacroScopes.isAtomic then #[v] else #[]
   | .node _ _ args => args.foldl (fun acc a => acc ++ patternVars a) #[]
-  | _ => #[]
-
-/-- The type expressions `T` of the ascriptions `(pat : T)` in a pattern of any form. The
-identifiers of a type (`Bool`, or a variable in `Fin (b + 1)`) are not binders. -/
-private meta partial def ascriptionTypes (s : Syntax) : Array Syntax :=
-  match s with
-  | .node _ k args =>
-    if k == ``Lean.Parser.Term.typeAscription && args.size > 1 then
-      ascriptionTypes args[1]! ++ args.extract 2 args.size
-    else args.foldl (fun acc a => acc ++ ascriptionTypes a) #[]
   | _ => #[]
 
 /-- The binders of the pattern of a `prover samples` line, with the type expressions of its
@@ -884,7 +876,7 @@ private meta partial def bindStatement (names : Names) (stale : Array (Name × S
     (pat : Term) (F W : Option ClauseName) (rest : List Syntax) (fresh : Bool := false) :
     MacroM Term := do
   checkClauseTypes stale [(F, "the oracles"), (W, "the witness")]
-  for ty in ascriptionTypes pat do checkStale stale ty
+  checkStale stale pat
   let clauses := (F, W)
   let F := F.map (·.1)
   let W := W.map (·.1)

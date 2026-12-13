@@ -1151,18 +1151,17 @@ end Tuples
 
 section Samples
 
-/-- A plain script that samples a bit `b`, sends `w` or `t` by `b`, and changes the prover's state
-from the type `ℕ` to `ℕ × Bool`. The output line reads the new state. -/
-def sampleSendPP : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ (ℕ × Bool) :=
-  protocol
+/-- The plain protocol with two messages `ℕ`. -/
+abbrev twoMsgSpec : ProtocolSpec := ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec
+
+/-- A sampled message whose witness changes its type from `ℕ` to `ℕ × Bool`, and the raw
+`Choreo.send` term. The output line reads the new state. -/
+example : (protocol
     input t, witness w
     prover samples b ← ($ᵗ Bool : ProbComp Bool)
     prover sends a : ℕ := if b then w else t, witness (w, b)
-    output a, witness (w.1 + 1, !w.2)
-
-/-- The raw `Choreo.send` term of `sampleSendPP`. -/
-example : sampleSendPP = fun t =>
-    Choreo.send ℕ (P' := fun _ => _)
+    output a, witness (w.1 + 1, !w.2) : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ (ℕ × Bool)) =
+    fun t => Choreo.send ℕ (P' := fun _ => _)
       (fun w _ => (fun b => ⟨if b then w else t, (w, b)⟩) <$> ($ᵗ Bool : ProbComp Bool))
       fun a => Choreo.proverUpdate (fun w _ => pure (w.1 + 1, !w.2))
         (Choreo.finish (OracleMap.toEmpty _) (pure a)) :=
@@ -1179,74 +1178,57 @@ example : (protocol
       fun a => Choreo.finish (OracleMap.toEmpty _) (pure a) :=
   rfl
 
-/-- A deterministic state update: a `witness` clause without a `prover samples` line. -/
-def detUpdatePP : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ (ℕ × ℕ) :=
-  protocol
+/-- A deterministic state update: a `witness` clause without a `prover samples` line is
+`Choreo.send` with the pure message `⟨e, w'⟩`. -/
+example : (protocol
     input t, witness w
     prover sends a : ℕ := w + 1, witness (w, t)
-    output a, witness (w.1 + w.2, w.2)
-
-/-- The script is `Choreo.send` with the pure message `⟨e, w'⟩`. -/
-example : detUpdatePP = fun t =>
-    Choreo.send ℕ (P' := fun _ => _) (fun w _ => pure ⟨w + 1, (w, t)⟩) fun a =>
+    output a, witness (w.1 + w.2, w.2) : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ (ℕ × ℕ)) =
+    fun t => Choreo.send ℕ (P' := fun _ => _) (fun w _ => pure ⟨w + 1, (w, t)⟩) fun a =>
       Choreo.proverUpdate (fun w _ => pure (w.1 + w.2, w.2))
         (Choreo.finish (OracleMap.toEmpty _) (pure a)) :=
   rfl
 
-/-- An oracle message after a draw, with a witness that changes its type from `ℕ` to `ℕ × Bool`.
-The draw reads the input oracle `f`, and the message reads `f` and the witness. -/
-def sampleOraclePP : OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
-    oneOracleProtocolSpec ℕ (ℕ × Bool) :=
-  protocol
+/-- An oracle message after a draw, with a witness that changes its type from `ℕ` to `ℕ × Bool`,
+and the raw `Choreo.sendOracle` term. The draw reads the input oracle `f`, and the message reads
+`f` and the witness. -/
+example : (protocol
     input t, oracles f : natSlot.bundle, witness w : ℕ
     prover samples r ← (fun b => if b then f t else w) <$> ($ᵗ Bool : ProbComp Bool)
     prover sends oracle g : ℕ → ℕ := fun z => f z + r, witness (w, r == w)
     verifier queries v : ℕ := g t
-    output v, oracles g
-
-/-- The raw `Choreo.sendOracle` term of `sampleOraclePP`. -/
-example : sampleOraclePP = (fun t => withInputOracles fun f =>
-    Choreo.sendOracle (ℕ → ℕ) inferInstance
-      (fun w data => let f := (OracleMap.weaken f).f data
-        (fun r => (fun z => f z + r, (w, r == w))) <$>
-          ((fun b => if b then f t else w) <$> ($ᵗ Bool : ProbComp Bool)))
-      fun g => Choreo.finish (OracleMap.weaken g) (VerifierComp.query g t >>= fun v => pure v) :
-    OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
-      oneOracleProtocolSpec ℕ (ℕ × Bool)) :=
+    output v, oracles g : OracleScript ℕ natSlot.bundle ℕ
+      (OracleBundle.of (ℕ → ℕ) inferInstance) oneOracleProtocolSpec ℕ (ℕ × Bool)) =
+    fun t => withInputOracles (In := natSlot.bundle) (P := ℕ) fun f =>
+      Choreo.sendOracle (ℕ → ℕ) inferInstance
+        (fun w data => let f := (OracleMap.weaken f).f data
+          (fun r => (fun z => f z + r, (w, r == w))) <$>
+            ((fun b => if b then f t else w) <$> ($ᵗ Bool : ProbComp Bool)))
+        fun g => Choreo.finish (OracleMap.weaken g) (VerifierComp.query g t >>= fun v => pure v) :=
   rfl
 
-/-- A deterministic update after an oracle message, in the notation. -/
-def detOraclePP : OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
-    oneOracleProtocolSpec ℕ (ℕ × ℕ) :=
-  protocol
+/-- A deterministic update after an oracle message is `Choreo.sendOracle` with `pure`. -/
+example : (protocol
     input t, oracles f : natSlot.bundle, witness w : ℕ
     prover sends oracle g : ℕ → ℕ := fun z => f z + w, witness (w, t)
     verifier queries v : ℕ := g t
-    output v, oracles g
-
-/-- The raw `Choreo.sendOracle` term of `detOraclePP`, with `pure`. -/
-example : detOraclePP = (fun t => withInputOracles fun f =>
-    Choreo.sendOracle (ℕ → ℕ) inferInstance
-      (fun w data => let f := (OracleMap.weaken f).f data; pure (fun z => f z + w, (w, t)))
-      fun g => Choreo.finish (OracleMap.weaken g) (VerifierComp.query g t >>= fun v => pure v) :
-    OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
-      oneOracleProtocolSpec ℕ (ℕ × ℕ)) :=
+    output v, oracles g : OracleScript ℕ natSlot.bundle ℕ
+      (OracleBundle.of (ℕ → ℕ) inferInstance) oneOracleProtocolSpec ℕ (ℕ × ℕ)) =
+    fun t => withInputOracles (In := natSlot.bundle) (P := ℕ) fun f =>
+      Choreo.sendOracle (ℕ → ℕ) inferInstance
+        (fun w data => let f := (OracleMap.weaken f).f data; pure (fun z => f z + w, (w, t)))
+        fun g => Choreo.finish (OracleMap.weaken g) (VerifierComp.query g t >>= fun v => pure v) :=
   rfl
 
-/-- Two sampled pairs with the same pattern. The first message `m` has the name of a sampled
-variable, and the second draw reads that message. -/
-def twoDrawsPP : PlainScript ℕ ℕ (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ
-    (ℕ × ℕ) :=
-  protocol
+/-- Two sampled pairs with the same pattern, as raw terms. The first message `m` has the name of a
+sampled variable, and the second draw reads that message. -/
+example : (protocol
     input t, witness w
     prover samples (m, p') ← (fun b => (if b then w else t, w + 1)) <$> ($ᵗ Bool : ProbComp Bool)
     prover sends m : ℕ := m, witness p'
     prover samples (m, p') ← (fun b => (if b then m else t, (w, w + 1))) <$> ($ᵗ Bool)
     prover sends b : ℕ := m, witness p'
-    output b
-
-/-- The two draws of `twoDrawsPP` as raw terms. -/
-example : twoDrawsPP = fun t =>
+    output b : PlainScript ℕ ℕ twoMsgSpec ℕ (ℕ × ℕ)) = fun t =>
     Choreo.send ℕ (P' := fun _ => _)
       (fun w _ => (fun (m, p') => ⟨m, p'⟩) <$>
         ((fun b => (if b then w else t, w + 1)) <$> ($ᵗ Bool : ProbComp Bool)))
@@ -1290,8 +1272,7 @@ def sampleStaleCheckAfter : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :
 
 /-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
-def sampleStaleCheckBefore : PlainScript ℕ ℕ
-    (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ ℕ :=
+def sampleStaleCheckBefore : PlainScript ℕ ℕ twoMsgSpec ℕ ℕ :=
   protocol
     input t, witness w
     prover samples b ← ($ᵗ Bool : ProbComp Bool)
@@ -1302,8 +1283,7 @@ def sampleStaleCheckBefore : PlainScript ℕ ℕ
 
 /-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
-def sampleStaleProver : PlainScript ℕ ℕ
-    (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ ℕ :=
+def sampleStaleProver : PlainScript ℕ ℕ twoMsgSpec ℕ ℕ :=
   protocol
     input t, witness w
     prover samples b ← ($ᵗ Bool : ProbComp Bool)
@@ -1336,8 +1316,7 @@ def sampleReusesWitness : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
 -- the first `prover sends` line, and the type `Fin (b + 1)` mentions it.
 /-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
-def sampleStaleAnnotation : PlainScript ℕ ℕ
-    (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ ℕ :=
+def sampleStaleAnnotation : PlainScript ℕ ℕ twoMsgSpec ℕ ℕ :=
   protocol
     input t, witness w
     prover samples b ← (pure w : ProbComp ℕ)
@@ -1347,18 +1326,15 @@ def sampleStaleAnnotation : PlainScript ℕ ℕ
     output c
 
 /-- Only the pattern binds: in `(b : Bool)` the type `Bool` is not a sampled variable, so later
-lines may use it. -/
-def sampleTypedPP : PlainScript ℕ ℕ
-    (ProtocolSpec.message ℕ fun _ => ProtocolSpec.message Bool fun _ => ProtocolSpec.done) ℕ ℕ :=
-  protocol
+lines may use it. The script is the one without the type. -/
+example : (protocol
     input t, witness w
     prover samples (b : Bool) ← ($ᵗ Bool : ProbComp Bool)
     prover sends a : ℕ := if b then w else t
     prover sends c : Bool := true
-    output if c then a else 0
-
-/-- The script with the typed pattern is the one without the type. -/
-example : sampleTypedPP = (protocol
+    output if c then a else 0 : PlainScript ℕ ℕ
+      (ProtocolSpec.message ℕ fun _ => ProtocolSpec.message Bool fun _ => ProtocolSpec.done)
+      ℕ ℕ) = (protocol
     input t, witness w
     prover samples b ← ($ᵗ Bool : ProbComp Bool)
     prover sends a : ℕ := if b then w else t
@@ -1382,7 +1358,20 @@ def staleAfterBare (b : ℕ) (k : PlainScript ℕ (Fin (b + 1)) ProtocolSpec.don
     input (x : Fin (b + 1))
     output x.val + a
 
--- The same for the `input` line after a loop.
+-- A structure pattern of a typed `input` is checked as a whole: after a bare `run`, after a loop
+-- and at the start of a loop body.
+/-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
+#guard_msgs (error, drop warning) in
+def staleBareStruct (b : ℕ) (k : PlainScript ℕ (Fin (b + 1) × ℕ) ProtocolSpec.done ℕ ℕ) :
+    PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
+  protocol
+    input t, witness w
+    prover samples b ← (pure w : ProbComp ℕ)
+    prover sends a : ℕ := b
+    run k
+    input {fst := x, snd := y : Fin (b + 1) × ℕ}
+    output x.val + y + a
+
 /-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
 def staleAfterLoop (b : ℕ) (k : PlainScript ℕ ℕ ProtocolSpec.done ℕ ℕ) :
@@ -1393,10 +1382,9 @@ def staleAfterLoop (b : ℕ) (k : PlainScript ℕ ℕ ProtocolSpec.done ℕ ℕ)
     prover sends a : ℕ := b
     repeat _i < 2, statement ℕ
       run k
-    input (x : Fin (b + 1))
-    output x.val + a
+    input {fst := x, snd := y : Fin (b + 1) × ℕ}
+    output x.val + y + a
 
--- The same for the `input` line that starts the body of a loop.
 /-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
 def staleInLoopBody (b : ℕ) : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
@@ -1436,8 +1424,7 @@ error: a `prover samples` pattern supports only identifiers, `_`, `⟨...⟩`, t
 ascriptions
 -/
 #guard_msgs (error, drop warning) in
-def sampleStructPattern (b : ℕ) : PlainScript ℕ ℕ
-    (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ ℕ :=
+def sampleStructPattern (b : ℕ) : PlainScript ℕ ℕ twoMsgSpec ℕ ℕ :=
   protocol
     input t, witness w
     prover samples b ← (pure w : ProbComp ℕ)
@@ -1446,11 +1433,23 @@ def sampleStructPattern (b : ℕ) : PlainScript ℕ ℕ
     prover sends c : ℕ := b + x.val + y
     output a + c
 
+-- A constructor application is no supported pattern either: write `⟨x, y⟩`.
+/--
+error: a `prover samples` pattern supports only identifiers, `_`, `⟨...⟩`, tuples and type
+ascriptions
+-/
+#guard_msgs (error, drop warning) in
+def sampleCtorPattern : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
+  protocol
+    input t, witness w
+    prover samples (Prod.mk x y) ← (pure (w, t) : ProbComp (ℕ × ℕ))
+    prover sends a : ℕ := x + y
+    output a
+
 -- The message type lies outside the draw: a second draw of `b` cannot make it mean the sample.
 /-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
-def sampleStaleSendType (b : ℕ) : PlainScript ℕ ℕ
-    (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ ℕ :=
+def sampleStaleSendType (b : ℕ) : PlainScript ℕ ℕ twoMsgSpec ℕ ℕ :=
   protocol
     input t, witness w
     prover samples b ← (pure w : ProbComp ℕ)
@@ -1482,8 +1481,7 @@ def sampleStaleInterface (b : ℕ) (I : OracleInterface ℕ) :
 
 /-- Draw patterns of every supported shape: `_`, anonymous constructors, tuples and ascriptions.
 The public input `fst` is no sampled variable, and stays usable in the `output` line. -/
-def sampleShapesPP : PlainScript ℕ ℕ
-    (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ ℕ :=
+def sampleShapesPP : PlainScript ℕ ℕ twoMsgSpec ℕ ℕ :=
   protocol
     input fst, witness w
     prover samples ⟨(x : ℕ), _⟩ ← (fun b => (if b then w else fst, true)) <$>
