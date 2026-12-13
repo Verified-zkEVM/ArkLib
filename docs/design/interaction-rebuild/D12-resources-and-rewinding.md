@@ -76,10 +76,10 @@ The instances below are models, not new definitions of soundness:
 > **Update, December 12, 2026.** The state-restoration row describes `main` when the record was
 > written. `stateRestoration_knowledge_soundness` and its fixed-round game were removed. The
 > query-bounded model is now `Verifier.srModel`, whose budget counts the queries that a counting
-> predicate selects, and `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform` gives
-> error `(Q + k) * e` when the predicate counts every keyed query
-> (`StateRestoration/OfRoundByRound.lean`).
-> [Current status](../00-current-status.md#interaction-layer-security) describes the game.
+> predicate selects. `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`
+> (`StateRestoration/OfRoundByRound.lean`) requires the predicate to count every keyed prover
+> query. [Current status](../00-current-status.md#interaction-layer-security) describes the game
+> and states the theorem's other hypotheses and its error bound.
 
 **Soundness quantifies over provers with output `Unit`.** Verifier-level soundness on `main`
 quantifies over every prover output family (`∀ ProverOut` in
