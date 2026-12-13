@@ -431,7 +431,7 @@ def readSt (exp : Option (List F17)) : ReadStmt sc17 :=
 
 /-- The checks and the claims of the read with the announced symbols `exp`. -/
 def readOut (exp : Option (List F17)) :=
-  (readColumns (W := Unit) sc17 E17.dom E17.toEvaluableCode 1 (readSt exp)).eval word3 ⟨⟩
+  (readColumnsWord (W := Unit) sc17 E17.dom E17.toEvaluableCode 1 (readSt exp)).eval word3 ⟨⟩
 
 /-- The folded columns give the claims, which hold on the folded message, and the announced symbols
 pass the check. -/
@@ -454,6 +454,40 @@ def honestSyms : List F17 := [0, 3].map (E17.toEvaluableCode.enc folded3)
 #eval (readOk (some honestSyms), readOk none, readOk (some (honestSyms.map (· + 1))),
   readOk (some []))
 
+/-! ## `readColumns` after `commit` -/
+
+/-- A code for the new word, with no row bits. Its weights do not matter for the evaluation of the
+stages. -/
+def code3 : EvaluableCode F17 2 (Fin 3) := ⟨fun _ => EvaluableWeight.eq ![0, 0]⟩
+
+/-- The old word with one row bit, with constant columns `7`. -/
+def oldConst : Fin 6 → Fin (2 ^ 1) → F17 := fun _ _ => 7
+
+/-- The new word with no row bits, which the prover commits, with constant value `11`. -/
+def newConst : Fin 3 → Fin (2 ^ 0) → F17 := fun _ _ => 11
+
+/-- The read statement of the composition: one round with challenge `3`, the position `0`, no
+announced symbols and no pending claims. -/
+def stCR : ReadStmt sc17 := ⟨[(PUnit.unit, (3 : F17))], [0], none, []⟩
+
+/-- `commit` of the new word, then `readColumns` of the old word, as evaluations on transcripts.
+The old word is the first oracle of the pair and the new word is the second. The result is the
+checks and the claim values of the read, and the value of the new word at the position `0` and the
+row `0`, which a later stage queries. -/
+def commitThenRead : List Bool × List F17 × F17 :=
+  let B₀ := (wordSlot F17 (Fin 6) 1).bundle
+  let B₁ := (wordSlot F17 (Fin 3) 0).bundle
+  let c := (commit (X := ReadStmt sc17) (B := B₀) code3 0 stCR).eval oldConst ⟨newConst, ⟨⟩⟩
+  let r := (readColumns (W := Unit) sc17 E17.dom E17.toEvaluableCode 1 (OracleMap.fst B₀ B₁)
+    c.2.1).eval c.2.2 ⟨⟩
+  (r.1.map (·.holds), r.2.1.claims.map (·.value), (OracleMap.snd B₀ B₁).f r.2.2 0 0)
+
+-- The read passes and its claim has the value `7` of the folded old columns. The new word that the
+-- prover committed is still available after the read, with value `11`.
+/-- info: ([true], [7], 11) -/
+#guard_msgs in
+#eval commitThenRead
+
 /-! ## `readColumns` with a code that is not a product encoding -/
 
 /-- The repetition code on `18` positions with no message bits: the weight at every position is
@@ -470,7 +504,8 @@ def repSt (exp : List F17) : ReadStmt sc0 := ⟨[], [17, 0], some exp, []⟩
 /-- The checks and the claims of the read of the old word `fun _ _ => 7` of the message `![7]`
 with the announced symbols `exp`. The position map is constant `0`. -/
 def repOut (exp : List F17) :=
-  (readColumns (W := Unit) sc0 (fun _ => 0) rep18 0 (repSt exp)).eval (fun _ _ => (7 : F17)) ⟨⟩
+  (readColumnsWord (W := Unit) sc0 (fun _ => 0) rep18 0 (repSt exp)).eval (fun _ _ => (7 : F17))
+    ⟨⟩
 
 -- The honest read passes, with two claims that hold on the message `(7)`. A wrong announced symbol
 -- fails the check.
@@ -480,7 +515,7 @@ def repOut (exp : List F17) :=
   decide (AllHold (repOut [7, 7]).2.1.claims ![(7 : F17)]), (repOut [7, 8]).1.all (·.holds))
 
 /-- The honest read relation holds for the repetition code, which is not a product encoding, so
-`readColumns_perfectlyComplete` applies to it. -/
+`readColumnsWord_perfectlyComplete` applies to it. -/
 example : ReadOk (k := 0) sc0 (fun _ => 0) rep18 (repSt [7, 7]) (fun _ _ => (7 : F17))
     ![(7 : F17)] := by
   refine ⟨?_, ?_, ?_⟩
@@ -992,3 +1027,10 @@ info: 'Whir.oodStep_perfectlyComplete' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.oodStep_perfectlyComplete
+
+/--
+info: 'Whir.readColumnsWord_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.readColumnsWord_perfectlyComplete

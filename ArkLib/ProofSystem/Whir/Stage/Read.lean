@@ -23,8 +23,11 @@ two folds can disagree, as for an affine round on a message with rows above the 
 
 * `reply C` lets the prover announce these values, the expected symbols, before the verifier
   reads. A system such as Ligerito announces them and checks them against the old word.
-* `readColumns R dom C k` queries the old word at the positions, folds each column by the
-  challenges, adds a claim for each, and checks the announced symbols if there are any.
+* `readColumns R dom C k M` queries the old word that the map `M` selects from the input oracles
+  at the positions, folds each column by the challenges, adds a claim for each, and checks the
+  announced symbols if there are any. It passes every input oracle through, so the word that the
+  previous stage committed stays available. `readColumnsWord R dom C k` is the case where the old
+  word is the only oracle.
 
 The positions are on the domain `ι` of the old word, the query domain. The next commitment has its
 own domain, which these stages never mention.
@@ -33,8 +36,8 @@ own domain, which these stages never mention.
 
 * `Whir.replySpec`, `Whir.reply C`: the prover announces the values of its message at the
   positions.
-* `Whir.readSpec`, `Whir.readColumns R dom C k`: the verifier reads and folds the columns of the
-  old word.
+* `Whir.readSpec`, `Whir.readColumns R dom C k M`, `Whir.readColumnsWord R dom C k`: the verifier
+  reads and folds the columns of the old word, with all input oracles kept.
 * `Whir.readValues`, `Whir.readClaims`: the folded values and their claims.
 * `Whir.AnnouncedOk`: the announced symbols, if any, are the folded values.
 
@@ -45,6 +48,7 @@ own domain, which these stages never mention.
 * `Whir.readColumns_perfectlyComplete`: if the old word folds to the encoding of the message, the
   read checks pass and the new claims hold on the message. The position map and the evaluable code
   are arbitrary, so the theorem covers linear codes that are not product encodings.
+  `Whir.readColumnsWord_perfectlyComplete` is the case of one oracle.
 
 ## References
 
@@ -131,31 +135,44 @@ abbrev readSpec : OracleProtocolSpec :=
   OracleProtocolSpec.done
 
 /-- **The read stage.** The verifier queries the old word, with `k` row bits, at every position of
-the statement, in order. It folds each column by the challenges of the folding loop, with `dom x`
-as the field value of the position `x`. If the prover announced symbols, they must equal the folded
-values. The folded values give one claim each, with the column weight of the code at the position,
-and the claims join the pending claims. The old word passes through. -/
-def readColumns [DecidableEq F] {W : Type} (R : FoldingRound F ι c) (dom : ι → F)
-    (C : EvaluableCode F c ι) (k : ℕ) :
-    Choreo.OracleScript (ReadStmt R) (wordSlot F ι k).bundle (ReadStmt R)
-      (wordSlot F ι k).bundle readSpec W W :=
+the statement, in order. The old word is the oracle that the map `M` selects from the input
+oracles `B`. It folds each column by the challenges of the folding loop, with `dom x` as the field
+value of the position `x`. If the prover announced symbols, they must equal the folded values. The
+folded values give one claim each, with the column weight of the code at the position, and the
+claims join the pending claims. All input oracles pass through, so a later stage can query the
+other oracles of `B`, such as the word that the previous stage committed. -/
+def readColumns [DecidableEq F] {B : OracleBundle} {W : Type} (R : FoldingRound F ι c)
+    (dom : ι → F) (C : EvaluableCode F c ι) (k : ℕ)
+    (M : OracleMap B (wordSlot F ι k).bundle) :
+    Choreo.OracleScript (ReadStmt R) B (ReadStmt R) B readSpec W W :=
   protocol
     input st, oracles f
-    verifier queries col i : Fin (2 ^ k) → F := f (st.positions.get i) for i < st.positions.length
+    verifier runs col := VerifierComp.ofFn st.positions.length fun i =>
+      VerifierComp.query (M.comp f) (st.positions.get i)
     verifier checks "expected symbols" : AnnouncedOk st.expected (readValues dom st col)
     output ⟨st.history, st.positions, st.expected,
       st.claims ++ readClaims C st (readValues dom st col)⟩, oracles f
 
-/-- On the answers `col` to its queries, `readColumns` makes the check of the announced symbols,
-and outputs the statement with the claims of the folded columns. It forwards the word. -/
+/-- **The read stage on one word.** The input oracle is the old word itself, and `readColumns` has
+the identity map. -/
+abbrev readColumnsWord [DecidableEq F] {W : Type} (R : FoldingRound F ι c) (dom : ι → F)
+    (C : EvaluableCode F c ι) (k : ℕ) :
+    Choreo.OracleScript (ReadStmt R) (wordSlot F ι k).bundle (ReadStmt R)
+      (wordSlot F ι k).bundle readSpec W W :=
+  readColumns R dom C k (OracleMap.id _)
+
+/-- On the answers of the old word that `M` selects from the oracle data `o`, `readColumns` makes
+the check of the announced symbols, and outputs the statement with the claims of the folded
+columns. It forwards the oracle data. -/
 @[simp]
-theorem eval_readColumns [DecidableEq F] {W : Type} (R : FoldingRound F ι c) (dom : ι → F)
-    (C : EvaluableCode F c ι) (k : ℕ) (st : ReadStmt R) (f : ι → Fin (2 ^ k) → F) :
-    (readColumns (W := W) R dom C k st).eval f ⟨⟩ =
-      ([⟨"expected symbols",
-          decide (AnnouncedOk st.expected (readValues dom st fun i => f (st.positions.get i)))⟩],
+theorem eval_readColumns [DecidableEq F] {B : OracleBundle} {W : Type} (R : FoldingRound F ι c)
+    (dom : ι → F) (C : EvaluableCode F c ι) (k : ℕ) (M : OracleMap B (wordSlot F ι k).bundle)
+    (st : ReadStmt R) (o : B.Data) :
+    (readColumns (W := W) R dom C k M st).eval o ⟨⟩ =
+      ([⟨"expected symbols", decide (AnnouncedOk st.expected
+          (readValues dom st fun i => M.f o (st.positions.get i)))⟩],
         ⟨st.history, st.positions, st.expected, st.claims ++
-          readClaims C st (readValues dom st fun i => f (st.positions.get i))⟩, f) := by
+          readClaims C st (readValues dom st fun i => M.f o (st.positions.get i))⟩, o) := by
   simp only [readColumns, withInputOracles, Choreo.eval, VerifierComp.eval_monadBind]
   rw [VerifierComp.eval_ofFn_of_checks_eq_nil _ _ _ fun _ => rfl]
   simp only [VerifierComp.eval_check, VerifierComp.eval_query, VerifierComp.eval_monadPure,
@@ -170,29 +187,30 @@ def ReadOk (R : FoldingRound F ι c) (dom : ι → F) (C : EvaluableCode F c ι)
   R.Consistent dom C st.history f m ∧ AllHold st.claims m ∧
     ∀ syms, st.expected = some syms → syms = st.positions.map (C.enc m)
 
-/-- **Perfect completeness of `readColumns`.** If the old word is consistent with the message and
-the pending claims and announced symbols are the honest ones, then every check passes and the new
-claims hold on the message. The invariant `inv` on the old word and the message passes through, so
-the stage composes with the others. -/
-theorem readColumns_perfectlyComplete [DecidableEq F] (R : FoldingRound F ι c)
-    (dom : ι → F) (C : EvaluableCode F c ι) (k : ℕ)
-    (inv : (ι → Fin (2 ^ k) → F) → (Fin (2 ^ c) → F) → Prop) :
+/-- **Perfect completeness of `readColumns`.** If the old word that `M` selects is consistent with
+the message and the pending claims and announced symbols are the honest ones, then every check
+passes and the new claims hold on the message. The invariant `inv` on the oracle data and the
+message passes through, so the stage composes with the others, and the other oracles of `B` stay
+available. -/
+theorem readColumns_perfectlyComplete [DecidableEq F] {B : OracleBundle} (R : FoldingRound F ι c)
+    (dom : ι → F) (C : EvaluableCode F c ι) (k : ℕ) (M : OracleMap B (wordSlot F ι k).bundle)
+    (inv : B.Data → (Fin (2 ^ c) → F) → Prop) :
     Choreo.PerfectlyComplete
-      (readColumns (W := Fin (2 ^ c) → F) R dom C k)
-      {x | ReadOk R dom C x.1.1 x.1.2 x.2 ∧ inv x.1.2 x.2}
+      (readColumns (W := Fin (2 ^ c) → F) R dom C k M)
+      {x | ReadOk R dom C x.1.1 (M.f x.1.2) x.2 ∧ inv x.1.2 x.2}
       {x | AllHold x.1.1.claims x.2 ∧ inv x.1.2 x.2} := by
-  rintro ⟨st, f⟩ m ⟨⟨hfold, hcls, hann⟩, hi⟩ obs hobs
-  have hvals : readValues dom st (fun i => f (st.positions.get i)) =
+  rintro ⟨st, o⟩ m ⟨⟨hfold, hcls, hann⟩, hi⟩ obs hobs
+  have hvals : readValues dom st (fun i => M.f o (st.positions.get i)) =
       st.positions.map (C.enc m) := by
     unfold readValues
-    simp_rw [show ∀ x, R.foldList (dom x) st.history (f x) = C.enc m x
+    simp_rw [show ∀ x, R.foldList (dom x) st.history (M.f o x) = C.enc m x
       from hfold]
     exact List.ofFn_getElem_eq_map _ _
   have hok : AnnouncedOk st.expected (st.positions.map (C.enc m)) := by
     cases he : st.expected with
     | none => trivial
     | some syms => exact hann syms he
-  have heval := eval_readColumns (W := Fin (2 ^ c) → F) R dom C k st f
+  have heval := eval_readColumns (W := Fin (2 ^ c) → F) R dom C k M st o
   rw [hvals, decide_eq_true hok] at heval
   simp only [readColumns, withInputOracles, Choreo.eval, Prod.mk.injEq] at heval
   obtain ⟨hchecks, hout, -⟩ := heval
@@ -206,5 +224,16 @@ theorem readColumns_perfectlyComplete [DecidableEq F] (R : FoldingRound F ι c)
   intro cl hcl
   obtain ⟨x, -, rfl⟩ := List.mem_map.mp hcl
   rfl
+
+/-- **Perfect completeness of `readColumnsWord`**: `readColumns_perfectlyComplete` with the identity
+map, for an invariant `inv` on the old word and the message. -/
+theorem readColumnsWord_perfectlyComplete [DecidableEq F] (R : FoldingRound F ι c)
+    (dom : ι → F) (C : EvaluableCode F c ι) (k : ℕ)
+    (inv : (ι → Fin (2 ^ k) → F) → (Fin (2 ^ c) → F) → Prop) :
+    Choreo.PerfectlyComplete
+      (readColumnsWord (W := Fin (2 ^ c) → F) R dom C k)
+      {x | ReadOk R dom C x.1.1 x.1.2 x.2 ∧ inv x.1.2 x.2}
+      {x | AllHold x.1.1.claims x.2 ∧ inv x.1.2 x.2} :=
+  readColumns_perfectlyComplete R dom C k (OracleMap.id _) inv
 
 end Whir

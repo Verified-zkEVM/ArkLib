@@ -1,7 +1,17 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Tom Wambsgans, scaraven, Quang Dao
+
+Derived-source notice:
+Copyright (c) 2026 leanEthereum
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Tom Wambsgans, scaraven
+Modified for ArkLib: expressing the overflow transcript with finite tables and an ArkLib oracle
+script
+Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
+formal/lean_vm/LeanVM/Protocol/Whir/Complete/Levels.lean
+formal/lean_vm/LeanVM/Protocol/Whir/Sound/Spec.lean
 -/
 module
 

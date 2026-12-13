@@ -26,8 +26,8 @@ stages per level, composed with `run` and `repeat`. This module imports the stag
 * `Whir.oodBlock`, `Whir.oodSeq`, `Whir.positions`, `Whir.batchSeed`, `Whir.batchSeedOfList`,
   `Whir.batchSeedFor` (`Stage/Sample.lean`): the out-of-domain samples, the positions and the
   batching seed.
-* `Whir.reply`, `Whir.readColumns` (`Stage/Read.lean`): the announced symbols and the read of the
-  old word.
+* `Whir.reply`, `Whir.readColumns`, `Whir.readColumnsWord` (`Stage/Read.lean`): the announced
+  symbols and the read of the old word, which keeps the other oracles.
 * `Whir.finalMessage`, `Whir.finalCheck`, `Whir.finalCheckBatched`,
   `Whir.finalCheckBatchedOfList`, `Whir.finalCheckBatchedFor`, `Whir.tail`, `Whir.terminal`
   (`Stage/Final.lean`): the last level and the end of the protocol.
