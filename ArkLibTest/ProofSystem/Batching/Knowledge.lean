@@ -21,7 +21,22 @@ and the output relation holds when the combined target is the combination of the
   vector `(1, 0, -1)`, which the weights `(1, σ, σ²)` annihilate at the seeds `1` and `6`. This is
   at most `k - 1 = 2` seeds, and the error `2 / 7` is attained.
 
-The identity extractor of the knowledge state function returns the state it is given.
+The identity extractor of the knowledge state function returns the state it is given. The general
+step `Batching.batch`, whose output map reads the statement and the seed, is checked at `k = 1`
+with the output `(ρ, t)`: two seeds give different outputs with the same combined claim. At
+`k = 2`, the count of bad seeds at one claim needs a true vector for that claim only
+(`Batching.card_badSeed_combineByPowers_le_of_exists`).
+
+## References
+
+* `ArkLib.ProofSystem.Batching.Knowledge`: the module under test. Its power-batching statements
+  are `Batching.combineByPowers_perfectlyComplete`, `Batching.card_badSeed_combineByPowers_le`,
+  `Batching.card_badSeed_combineByPowers_le_of_exists` and
+  `Batching.combineByPowers_rbrKnowledgeSoundness`. For the general output map they are
+  `Batching.batch_perfectlyComplete`, `Batching.card_badBatch_le` and
+  `Batching.batch_rbrKnowledgeSoundness`.
+* `ArkLib.ProofSystem.Batching.Claims` and `ArkLib.ProofSystem.Batching.Generator`: the step
+  `Batching.combineClaims` and the generator batches that it is built on.
 -/
 
 namespace Batching.KnowledgeTest
@@ -149,8 +164,9 @@ theorem hasTrueVector_zero :
       (powerBatchGenerator F 0) (relIn 0) relNone :=
   fun _ _ => ⟨0, fun _ _ _ h => h.elim⟩
 
-/-- At `k = 0`, batching by powers is knowledge sound with error `0`: the bound is `(0 - 1) / 7`
-in the natural numbers. -/
+/-- At `k = 0`, batching by powers is knowledge sound with error `0`. In the bound
+`((0 - 1 : ℕ) : ℝ≥0∞) / Nat.card F`, the subtraction `0 - 1` takes place in `ℕ` and gives `0`.
+Then the numerator is cast to `ℝ≥0∞`, and the division by `7` takes place in `ℝ≥0∞`. -/
 example :
     (oracleVerifier (Batching.combineByPowers (Stmt := fun _ => Unit) (B := ValuesOracle 0) F 0
       Bool)).rbrKnowledgeSoundnessOfNodes
@@ -165,8 +181,9 @@ example (k : ℕ) :
       (powerBatchGenerator F k) (relIn k) (relOut k) :=
   Batching.hasTrueVector_claimsLanguage (value k) _
 
-/-- **Knowledge soundness of batching three claims by powers**, at the error `(3 - 1) / 7`
-and at every prover state. -/
+/-- **Knowledge soundness of batching three claims by powers**, at the error `(3 - 1) / 7 = 2 / 7`
+and at every prover state. The subtraction `3 - 1` takes place in `ℕ`, the numerator `2` is cast
+to `ℝ≥0∞`, and the division by `7` takes place in `ℝ≥0∞`, so it is not natural division. -/
 example :
     (oracleVerifier (Batching.combineByPowers (Stmt := fun _ => Unit) (B := ValuesOracle 3) F 3
       Bool)).rbrKnowledgeSoundnessOfNodes
@@ -180,6 +197,63 @@ example :
     Nat.card {σ : F // Batching.BadSeed (powerBatchGenerator F 3) (relIn 3) (relOut 3)
       (claims ![1, 2, 3]) ![0, 2, 4] σ} ≤ 3 - 1 :=
   Batching.card_badSeed_combineByPowers_le (Batching.hasTrueVector_claimsLanguage (value 3) _) _ _
+
+/-! ### The general step and the count at one claim -/
+
+/-- The statement of the general step at `k = 1`: the seed's value `s`, claimed as `![s]`. -/
+def valueOne (s : F) : Fin 1 → F := ![s]
+
+/-- The output of the general step at `k = 1`: it reads the seed `ρ` and the combined value `t`. -/
+def outPair (_ : F) (ρ t : F) : F × F := (ρ, t)
+
+-- The one weight is `1`, so the combined value at the statement `3` is `3` at every seed. The
+-- output keeps the seed: the seeds `0` and `1` give the different outputs `(0, 3)` and `(1, 3)`,
+-- although the combined claim is the same. The check list holds the one passing check.
+/-- info: [(true, 0, 3), (true, 1, 3)] -/
+#guard_msgs in
+#eval [(0 : F), 1].map fun ρ =>
+  let (checks, out, _) :=
+    (Batching.batch (ValuesOracle 0) F 1 valueOne outPair Bool 3).eval ![] ⟨ρ, ⟨⟩⟩
+  (checks.all (·.2), out.1, out.2)
+
+-- The knowledge state function of the general step keeps the state.
+/-- info: some false -/
+#guard_msgs in
+#eval
+  (Batching.batchKnowledgeStateFunction (B := ValuesOracle 0) (W := Bool)
+    ({} : Set ((F × (ValuesOracle 0).Data) × Bool))
+    ({} : Set (((F × F) × (ValuesOracle 0).Data) × Bool))
+    valueOne outPair).extractAlong (3, ![]) ⟨(1 : F), ⟨⟩⟩ false
+
+/-- The input relation of the two-claim example: empty, so every family is false. -/
+def relIn2 : Set ((((i : Fin 2) → F × Unit) × (ValuesOracle 2).Data) × Unit) := ∅
+
+/-- The output relation of the two-claim example: the combined target is `0`. -/
+def relOut2 : Set (((F × (Fin 2 → F) × ((i : Fin 2) → Unit)) × (ValuesOracle 2).Data) × Unit) :=
+  {q | q.1.1.1 = 0}
+
+-- For the targets `(0, 1)`, the vector `(0, 0)` works, and the only bad seed is `0`.
+/-- info: [0] -/
+#guard_msgs in
+#eval elements.filter fun σ => accepts (k := 2) ![0, 1] ![0, 0] σ
+
+-- For the targets `(0, 0)`, the combined target is `0` at all seven seeds.
+/-- info: 7 -/
+#guard_msgs in
+#eval (elements.filter fun σ =>
+  (Batching.combinedClaim (powerBatchGenerator F 2) (claims ![0, 0]) σ).1 == 0).length
+
+/-- **The count at one claim**: at the targets `(0, 1)`, at most `2 - 1 = 1` seed is bad. The
+vector `(0, 0)` is the true vector of this claim alone. At the targets `(0, 0)`, all seven seeds
+are bad, so this relation has no true vector at every claim. The count at `(0, 1)` still holds. -/
+example :
+    Nat.card {σ : F // Batching.BadSeed (powerBatchGenerator F 2) relIn2 relOut2
+      (claims ![0, 1]) ![0, 0] σ} ≤ 2 - 1 :=
+  Batching.card_badSeed_combineByPowers_le_of_exists _ _
+    ⟨0, fun _ σ _ h => ⟨fun h0 => by simpa [claims] using congrFun h0 1, by
+      rw [dotProduct_zero]
+      change (powerBatchGenerator F 2 σ ⬝ᵥ fun i => (claims ![0, 1] i).1) = 0 at h
+      exact h⟩⟩
 
 /-! ### Axioms of the main theorems -/
 
@@ -268,5 +342,58 @@ info: 'Batching.combineByPowers_rbrKnowledgeSoundness_claimsLanguage' depends on
 -/
 #guard_msgs in
 #print axioms Batching.combineByPowers_rbrKnowledgeSoundness_claimsLanguage
+
+-- The new theorems of the review round are `sorry` for now, so they depend on `sorryAx`.
+
+/--
+info: 'Batching.card_badSeed_combineByPowers_le_of_exists' depends on axioms:
+[propext, sorryAx, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.card_badSeed_combineByPowers_le_of_exists
+
+/--
+info: 'Batching.batch_perfectlyComplete' depends on axioms:
+[propext, sorryAx, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.batch_perfectlyComplete
+
+/--
+info: 'Batching.batch_extractAlong' depends on axioms:
+[propext, sorryAx, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.batch_extractAlong
+
+/--
+info: 'Batching.card_badBatch_le' depends on axioms:
+[propext, sorryAx, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.card_badBatch_le
+
+/--
+info: 'Batching.batchKnowledgeStateFunction_locallyBounded' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.batchKnowledgeStateFunction_locallyBounded
+
+/--
+info: 'Batching.batch_rbrKnowledgeSoundness' depends on axioms:
+[propext, sorryAx, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.batch_rbrKnowledgeSoundness
+
+/--
+info: 'Batching.batchKnowledgeStateFunction' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.batchKnowledgeStateFunction
 
 end Batching.KnowledgeTest
