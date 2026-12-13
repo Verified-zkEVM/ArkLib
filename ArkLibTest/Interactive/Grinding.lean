@@ -91,6 +91,40 @@ example (m : Bool) : ((), groundNode m false) ≠ ((), groundNode m true) := by
   intro h
   exact absurd (congrArg (fun key => key.2.nonce) h) (show false ≠ true by decide)
 
+/-! ### Two challenges: replacing a later nonce keeps the earlier one
+
+The protocol `twoSpec` has two Boolean challenges. With grinding, a nonce comes before each of
+them. Replacing the nonce at the second challenge must keep the nonce at the first, because the
+verifier completes the path with that earlier nonce. -/
+
+private abbrev twoSpec : ProtocolSpec := .challenge Bool (.challenge Bool .done)
+
+private abbrev twoCheck : ChallengeNode plainRoles twoSpec → GrindingCheck := fun _ => .powWord 1
+
+private abbrev twoNonce : ChallengeNode plainRoles twoSpec → Type := fun _ => Bool
+
+private abbrev twoGround : ProtocolSpec := twoSpec.withGrinding twoCheck twoNonce
+
+private instance : DecidableEq (ChallengeNode plainRoles twoGround) := by
+  letI : DecidableEq (Node twoGround) := inferInstanceAs
+    (DecidableEq (PUnit ⊕ ((n : Bool) × (PUnit ⊕ ((_ : Unit) × (PUnit ⊕ ((n' : Bool) ×
+      (PUnit ⊕ ((_ : Unit) × PEmpty)))))))))
+  infer_instance
+
+/-- The second challenge node of `twoGround`, after the nonce `n₁` and then the nonce `n₂`. -/
+private abbrev secondNode (n₁ n₂ : Bool) : ChallengeNode plainRoles twoGround :=
+  ⟨.inr ⟨n₁, .inr ⟨(), .inr ⟨n₂, .inl ⟨⟩⟩⟩⟩, rfl⟩
+
+-- Replacing the nonce at the second challenge writes the new nonce and keeps the first one.
+example : (secondNode true false).replaceInserted true = secondNode true true := rfl
+example : (secondNode false false).replaceInserted true = secondNode false true := rfl
+example : (secondNode true true).replaceInserted false = secondNode true false := rfl
+
+-- The keys of the random oracle differ when only the first nonce differs. A replacement that
+-- changed the first nonce would land on the key of `secondNode false true` instead.
+example : ((), (secondNode true false).replaceInserted true) ≠ ((), secondNode false true) := by
+  decide
+
 -- A search over two distinct fresh nonces fails with probability `(1 - 1 / 2) ^ 2 = 1 / 4`, as
 -- `FiatShamir.prEvent_searchNonce_eq_none` states.
 run_cmd do

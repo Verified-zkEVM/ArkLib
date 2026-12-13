@@ -26,8 +26,9 @@ challenge are independent (`GrindingCheck.prEvent_pass_and`). The rest is the tr
 inserted messages (`ArkLib.Interactive.Security.RoundByRound.Insert`). The knowledge state
 function at a node with grinding holds when every earlier word passes and the knowledge state
 function of `p` holds on the transcript without grinding. A bad step at `c` with grinding is a bad
-step of `p` at `c.original` together with a passing word. The extractor is the extractor of `p`,
-run on the transcript without grinding.
+step of `p` at `c.original` together with a passing word, when all earlier words passed. An earlier
+word that failed keeps the state false. The extractor is the extractor of `p`, run on the transcript
+without grinding.
 
 ## Main statements
 

@@ -70,6 +70,34 @@ example (m s : Bool) : (saltedNode m s).salt = s := rfl
 example (m : Bool) : saltedNode m false ≠ saltedNode m true :=
   ChallengeNode.ne_of_salt_ne rfl (show false ≠ true by decide)
 
+/-! ### Two challenges: replacing a later salt keeps the earlier one
+
+The protocol `twoSpec` has two Boolean challenges, and salting puts a Boolean salt before each.
+Replacing the salt at the second challenge keeps the salt at the first. -/
+
+private abbrev twoSpec : ProtocolSpec := .challenge Bool (.challenge Bool .done)
+
+private abbrev twoSaltTy : ChallengeNode plainRoles twoSpec → Type := fun _ => Bool
+
+private abbrev twoSalted : ProtocolSpec := twoSpec.salt twoSaltTy
+
+private instance : DecidableEq (ChallengeNode plainRoles twoSalted) := by
+  letI : DecidableEq (Node twoSalted) := inferInstanceAs
+    (DecidableEq (PUnit ⊕ ((s : Bool) × (PUnit ⊕ ((_ : Unit) × (PUnit ⊕ ((s' : Bool) ×
+      (PUnit ⊕ ((_ : Unit) × PEmpty)))))))))
+  infer_instance
+
+/-- The second challenge node of `twoSalted`, after the salt `s₁` and then the salt `s₂`. -/
+private abbrev secondNode (s₁ s₂ : Bool) : ChallengeNode plainRoles twoSalted :=
+  ⟨.inr ⟨s₁, .inr ⟨(), .inr ⟨s₂, .inl ⟨⟩⟩⟩⟩, rfl⟩
+
+-- Replacing the salt at the second challenge writes the new salt and keeps the first one.
+example : (secondNode true false).replaceInserted true = secondNode true true := rfl
+example : (secondNode false false).replaceInserted true = secondNode false true := rfl
+
+-- The result differs from the node that has the other first salt.
+example : (secondNode true false).replaceInserted true ≠ secondNode false true := by decide
+
 /-! ### Fiat–Shamir security of the salted coin verifier
 
 `SecurityTests.coinVerifier` reads a shared counter and accepts a true statement or a true
