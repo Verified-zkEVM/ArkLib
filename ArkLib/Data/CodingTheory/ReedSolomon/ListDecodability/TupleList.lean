@@ -7,7 +7,7 @@ Derived-source notice:
 Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tom Wambsgans, scaraven
-Modified for ArkLib: `degree ≤ d` bounds, ArkLib agreement sets and affine-combiner definitions.
+Modified for ArkLib: `degree ≤ d` bounds, ArkLib agreement sets and the pairwise Johnson bound.
 Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
 formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDefs.lean
 -/
