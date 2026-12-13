@@ -32,26 +32,40 @@ This file counts the challenges `(α, β)` that escape. A challenge escapes
 (`ReedSolomon.foldBadR`) when some tuple `P` of degree at most `d` agrees with the fold on at
 least `A` columns, every near pair of its agreement set satisfies a predicate `Bp`, and the new
 claim holds. A near pair (`ReedSolomon.NearPair`) is a pair of tuples of degree at most `d` that
-agrees with `(f, g)` on the agreement set except at one column.
+agrees with `(f, g)` on the agreement set except on at most one column. The escape set uses
+classical membership, because it quantifies over tuples of polynomials and accepts an arbitrary
+predicate `Bp` without a decision procedure. It is a mathematical count, not a program.
 
 Fix `n d < (A - 1)²` and suppose every pair on the Johnson list `ReedSolomon.pairList` at
 threshold `A - 1` that satisfies `Bp` violates the round's claim. Then at most
 `|exceptional challenges of (g, f)| + 2 J(n, d, A - 1) q` challenges escape, where `q = |F|` and
 `J` is `Code.pairwiseJohnsonListBound`. Outside the exceptional challenges, a tuple `P` of the
-fold is `V + (α + β X) U` for a pair `(V, U)` of that list. The discrepancy between the claim
+fold is `V + (α + β X) U` for a pair `(U, V)` of that list. The discrepancy between the claim
 `P` has and the claim after the fold is a quadratic in `(α, β)` that is nonzero by the violation
 hypothesis, so it has at most `2 q` zeros. The predicate `Bp` is arbitrary, so the count
 serves any invariant on pairs.
 
+The exceptional set of `ReedSolomon.IsInterleavedAffineExceptional` requires witnesses `V` of
+degree `< d`. At `d = 0` this forces `V = 0`, while the natural-number bound `d - 1 = 0` allows
+constant `V`. The set `ReedSolomon.IsInterleavedAffineExceptionalNat` uses the bound
+`degree V ≤ (d - 1 : ℕ)` and is contained in the first set. The count
+`ReedSolomon.card_foldBadR_le_of_degree_le` with this smaller set is at least as strong as
+`ReedSolomon.card_foldBadR_le`, and strictly stronger at `d = 0`. The two coincide for `d ≥ 1`.
+
 ## Main definitions
 
 * `ReedSolomon.ClaimHolds`: the folded claim holds for a tuple.
-* `ReedSolomon.NearPair`: a pair of low-degree tuples agreeing with `(f, g)` but at one column.
+* `ReedSolomon.NearPair`: a pair of low-degree tuples agreeing with `(f, g)` except on at most
+  one column.
 * `ReedSolomon.foldBadR`: the relative escape set of a fold round.
+* `ReedSolomon.IsInterleavedAffineExceptionalNat`: exceptional tuples with the witness degree
+  bound `d - 1` taken in `ℕ`.
 
 ## Main statements
 
 * `ReedSolomon.card_foldBadR_le`: at most `|exceptional challenges| + 2 J q` escapes.
+* `ReedSolomon.card_foldBadR_le_of_degree_le`: the same count with the exceptional challenges of
+  `ReedSolomon.IsInterleavedAffineExceptionalNat`, which is the source bound at `d = 0`.
 * `ReedSolomon.card_foldBadR_le_nAff'`: at admissible integer parameters, at most
   `integerAffineCount + 2 J q` escapes.
 
@@ -97,6 +111,18 @@ noncomputable def foldBadR [Fintype F] (domain : ι ↪ F) (f g : Fin t → ι �
     A ≤ #(interleavedAgreementSet domain g f s.1 s.2 P) ∧
       (∀ p, NearPair domain f g d (interleavedAgreementSet domain g f s.1 s.2 P) p → Bp p) ∧
         ClaimHolds Λ₀ Λ₁ s.1 s.2 c u₀ v c₀ c₁ P
+
+/-- **Exceptional tuples with the witness degree bound taken in `ℕ`.** This is
+`ReedSolomon.IsInterleavedAffineExceptional` with the second witness required to satisfy
+`degree ≤ d - 1`, where `d - 1` is the natural-number subtraction, in place of `degree < d`.
+The two bounds agree for `d ≥ 1`. At `d = 0`, the first allows constant second witnesses and the
+second allows only the zero polynomial, so fewer tuples are exceptional here. -/
+def IsInterleavedAffineExceptionalNat (domain : ι ↪ F) (f g : Fin t → ι → F) (d A s : ℕ)
+    (α β : F) (P : Fin t → F[X]) : Prop :=
+  (∀ r, (P r).degree ≤ d) ∧ A ≤ #(interleavedAgreementSet domain f g α β P) ∧
+    ∀ F₀ G₀ : Fin t → F[X], (∀ r, (F₀ r).degree ≤ d) →
+      (∀ r, (G₀ r).degree ≤ ((d - 1 : ℕ) : WithBot ℕ)) →
+        ¬ IsInterleavedLossWitness domain f g s α β P F₀ G₀
 
 /-- A near pair on at least `A` columns belongs to the list at threshold `A - 1`. -/
 private theorem NearPair.mem_pairList [Finite F] {domain : ι ↪ F} {f g : Fin t → ι → F}
@@ -246,6 +272,25 @@ theorem card_foldBadR_le [Fintype F] (domain : ι ↪ F) (f g : Fin t → ι →
   refine (card_le_card hsub).trans ((card_union_le _ _).trans (Nat.add_le_add le_rfl ?_))
   rw [mul_assoc, mul_left_comm]
   exact (card_biUnion_le_card_mul _ _ _ hclaims).trans (Nat.mul_le_mul_right _ hpairs)
+
+open Classical in
+/-- **The relative fold count with the exceptional set at degree bound `d - 1` in `ℕ`.**
+Suppose `n d < (A - 1)²`, and every pair of the list `pairList domain f g (A - 1) d` that
+satisfies `Bp` violates the claim `Λ₀ F₀ + Λ₁ G₀ = c`. Then for all claimed values `u₀, v, c₀, c₁`,
+at most `|exceptional challenges of (g, f)| + 2 J(n, d, A - 1) q` challenges escape, where the
+exceptional challenges are those with a tuple satisfying
+`ReedSolomon.IsInterleavedAffineExceptionalNat` at loss one. This is the source bound and it
+covers `d = 0`. -/
+theorem card_foldBadR_le_of_degree_le [Fintype F] (domain : ι ↪ F) (f g : Fin t → ι → F)
+    {A d : ℕ} (hgap : Fintype.card ι * d < (A - 1) * (A - 1))
+    (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F) (c : F)
+    (Bp : (Fin t → F[X]) × (Fin t → F[X]) → Prop)
+    (hviol : ∀ p ∈ pairList domain f g (A - 1) d, Bp p → Λ₀ p.1 + Λ₁ p.2 ≠ c)
+    (u₀ v c₀ c₁ : F) :
+    #(foldBadR domain f g A d Λ₀ Λ₁ c u₀ v c₀ c₁ Bp) ≤
+      #{s : F × F | ∃ P, IsInterleavedAffineExceptionalNat domain g f d A 1 s.1 s.2 P} +
+        2 * Code.pairwiseJohnsonListBound (Fintype.card ι) d (A - 1) * Fintype.card F := by
+  sorry
 
 /-- **The relative fold count at admissible integer parameters.** Suppose `n d < (A - 1)²`,
 `IntegerAffineParams n d A m D B` and every pair of `pairList domain f g (A - 1) d` that

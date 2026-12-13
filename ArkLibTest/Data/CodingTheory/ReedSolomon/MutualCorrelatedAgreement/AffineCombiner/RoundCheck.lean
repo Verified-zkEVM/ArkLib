@@ -24,8 +24,8 @@ exponent `1` and stack size `2^16`. Its six rounds have the witnesses `(m, D, B)
 * `ReedSolomon.admissibleFast` agrees with `ReedSolomon.IntegerAffineParams` at the worked
   example `(2²⁰, 2¹⁸, 576717, 3, 49, 560000)` of Remark 5.3 of [CWYZ26], and rejects the same
   tuples as `ReedSolomon.IntegerAffineParams` does.
-* `ReedSolomon.foldRoundOK` accepts the rounds of the level at `qE`, and rejects a field of one
-  element, an insufficient budget and each broken condition.
+* `ReedSolomon.foldRoundOK` accepts the rounds of the level at `qE`, and rejects the invalid
+  field size `1`, an insufficient budget and each broken condition.
 * `ReedSolomon.levelOK` rejects a level whose witness list has length other than `k`.
 * The soundness theorems are applied to the deployed level.
 
@@ -88,7 +88,7 @@ example : (List.range 4).all (fun m ↦ (List.range 4).all fun D ↦ (List.range
 /-- Round `1` of the first level passes at the deployed field size and fold budget. -/
 example : foldRoundOK qE 10 1 6 1478 1 313 3331 1472 foldBudget = true := by decide +kernel
 
-/-- Every round of the first level passes at the deployed field size and fold budget. -/
+/-- Rounds `2`, `3` and `6` of the first level pass at the deployed field size and budget. -/
 example : foldRoundOK qE 10 1 6 1478 2 129 1346 1472 foldBudget = true ∧
     foldRoundOK qE 10 1 6 1478 3 81 843 1474 foldBudget = true ∧
     foldRoundOK qE 10 1 6 1478 6 38 397 1477 foldBudget = true := by decide +kernel
@@ -98,7 +98,8 @@ passes the round. -/
 example : foldRoundOK (2 ^ 256) 10 1 6 1478 1 313 3331 1472 foldBudget = true := by
   decide +kernel
 
-/-- A field of one element is too small, since `n (n - 1) / 2 > 1`. -/
+/-- The field size `q = 1` is an invalid input, since a field has distinct zero and one. The
+check rejects it, since `n (n - 1) / 2 > 1`. -/
 example : foldRoundOK 1 10 1 6 1478 1 313 3331 1472 foldBudget = false := by decide +kernel
 
 /-- A field of `2^64` elements is too small for the nonpersistent term of round `1`. -/

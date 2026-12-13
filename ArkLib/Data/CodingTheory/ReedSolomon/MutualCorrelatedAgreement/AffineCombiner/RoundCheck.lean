@@ -22,7 +22,12 @@ public import
 # Checking a fold round
 
 This file checks the interpolation parameters of one fold round in natural numbers, and shows
-that a passing check implies the round's escape bound.
+that a passing check implies the numerical inequality behind the round's escape bound. The
+escape bound itself, `ReedSolomon.card_foldBadR_le_nAff'`, also needs the violation hypothesis:
+every pair of the list at threshold `A - 1` that satisfies the predicate `Bp` must violate the
+original claim. A passing check does not supply that hypothesis. Given it, the round has at most
+`budget ⋅ q` escapes `(α, β)`. For `(α, β)` sampled uniformly from `F²` with `|F| = q`, this is
+a probability at most `budget / q`.
 
 Round `j` (`1 ≤ j ≤ k`) of a level with `κ` message variables, rate exponent `R`, `k` fold
 rounds and final threshold `Aend` has block length `n = 2^(κ + R)` points and degree bound
@@ -32,9 +37,10 @@ rounds and final threshold `Aend` has block length `n = 2^(κ + R)` points and d
 
 * `ReedSolomon.IntegerAffineParams n d A m D B` and `n d < (A - 1)²`;
 * `n (n - 1) / 2 ≤ q`, so `max(q, C(n, 2)) = q`;
-* `J(n, B, d + 1) + 2 J(n, A - 1, d) ≤ budget`, where `J` is
+* `J(n, d + 1, B) + 2 J(n, d, A - 1) ≤ budget`, where `J` is
   `Code.pairwiseJohnsonListBound`;
-* `D² (A - B)² + 4 d² M² D³ n² ≤ (budget - J(n, B, d + 1) - 2 J(n, A - 1, d)) q (A - B)²`.
+* `D² (A - B)² + 4 d² M² D³ n² ≤
+  (budget - J(n, d + 1, B) - 2 J(n, d, A - 1)) q (A - B)²`.
 
 The last test is the nonpersistent part of the count, with its fractions cleared. The check
 subtracts in `ℕ` only after the budget test, and clears fractions only because `A - B > 0`
@@ -43,13 +49,13 @@ interpolation sums in closed form (`ReedSolomon.sixSum`), so it runs on paramete
 
 A level is a tuple `(κ, R, k, Aend, rounds)` with one witness `(m, D, B)` for each round. It
 passes `ReedSolomon.levelOK` when it has exactly `k` witnesses and each passes the round check at
-index `i + 1`. The deployed field has `2^128` elements (`ReedSolomon.qE`) and the fold budget is
-`2^10` (`ReedSolomon.foldBudget`). The generated witnesses are untrusted data. This file proves
-nothing about how they were found.
+index `i + 1`. The deployed field has `2^128` elements (`ReedSolomon.qE`) and the deployed
+budget is `2^10` (`ReedSolomon.foldBudget`). The generated witnesses are untrusted data. This
+file proves nothing about how they were found.
 
 ## Main definitions
 
-* `ReedSolomon.qE`, `ReedSolomon.foldBudget`: the deployed field size `2^128` and fold budget
+* `ReedSolomon.qE`, `ReedSolomon.foldBudget`: the deployed field size `2^128` and budget
   `2^10`.
 * `ReedSolomon.roundN`, `ReedSolomon.roundD` and `ReedSolomon.roundA`: the length, degree bound
   and threshold of round `j`.
@@ -83,8 +89,7 @@ open Finset
 /-- The deployed field size `2^128`. -/
 abbrev qE : ℕ := 2 ^ 128
 
-/-- The deployed fold budget `2^10`: a round has at most `2^10 q` escapes `(α, β)` over a field
-of `q` elements. -/
+/-- The deployed budget `2^10` of a fold round. -/
 abbrev foldBudget : ℕ := 2 ^ 10
 
 /-- The block length `2^(κ + R)` of a level with `κ` message variables and rate exponent `R`. -/
@@ -160,7 +165,7 @@ theorem admissible_of_fast {n d A m D B : ℕ} (h : admissibleFast n d A m D B =
 
 With `n`, `d`, `A` the length, degree bound and threshold of round `j` of the level, it tests
 admissibility of `(n, d, A, m, D, B)`, the gap `n d < (A - 1)²`, `n (n - 1) / 2 ≤ q`, the budget
-`J(n, B, d + 1) + 2 J(n, A - 1, d) ≤ budget` before any subtraction in `ℕ`, and the
+`J(n, d + 1, B) + 2 J(n, d, A - 1) ≤ budget` before subtracting from the budget, and the
 nonpersistent count with its fractions cleared. -/
 def foldRoundOK (q κ R k Aend j m D B budget : ℕ) : Bool :=
   let n := roundN κ R
@@ -176,9 +181,11 @@ def foldRoundOK (q κ R k Aend j m D B budget : ℕ) : Bool :=
 
 /-- **Soundness of the round check.** Over a field of `q > 0` elements, a passing round has
 admissible parameters, the gap `n d < (A - 1)²`, and the fold row
-`q ⋅ integerAffineCount + 2 J(n, A - 1, d) q² ≤ budget q²` in `ℚ`. Together with
-`ReedSolomon.card_foldBadR_le_nAff'`, the round has at most `budget ⋅ q` escapes
-`(α, β)`, a probability at most `budget / q`. -/
+`q ⋅ integerAffineCount + 2 J(n, d, A - 1) q² ≤ budget q²` in `ℚ`. This is only the numerical
+inequality. By `ReedSolomon.card_foldBadR_le_nAff'`, it bounds the escapes of a round by
+`budget ⋅ q` only when every pair of the list at threshold `A - 1` that satisfies the predicate
+`Bp` also violates the original claim. Under that hypothesis, a uniform challenge in `F²` with
+`|F| = q` escapes with probability at most `budget / q`. -/
 theorem foldRoundOK_sound {q κ R k Aend j m D B budget : ℕ} (hq : 0 < q)
     (h : foldRoundOK q κ R k Aend j m D B budget = true) :
     IntegerAffineParams (roundN κ R) (roundD κ k) (roundA k Aend j) m D B ∧
