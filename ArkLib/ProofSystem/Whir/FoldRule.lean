@@ -29,9 +29,10 @@ Folds act exactly on lane messages of `c` bits, with headroom. An affine fold co
 of degree below `D` into one of degree below `D + 1`, so the folded lane needs one more
 coefficient. A level whose committed messages have `c₀` message bits therefore works with lane
 messages of `c ≥ c₀` bits, so that the folds of the level fit. The entries at indices `≥ 2 ^ c₀`
-are the overflow coefficients, and the commit stage sends them. A fold never drops a coefficient
-as long as the lanes stay below `2 ^ c - growth` (`LanesBelow`). Linear claims weigh whichever
-coefficients their weights cover.
+are the overflow coefficients, and the commit stage sends them. For the monomial shift
+`XShift.pow` and for other shifts proved to implement multiplication by `X` in the chosen basis,
+a fold drops no coefficient as long as the lanes stay below `2 ^ c - growth` (`LanesBelow`).
+Linear claims weigh whichever coefficients their weights cover.
 
 ## Main definitions
 

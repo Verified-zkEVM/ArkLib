@@ -28,15 +28,17 @@ An affine fold combines the lane pair `(F, G) = (f_{2u}, f_{2u+1})` into the lan
 `G + (α + β X) F` of the folded word. It can raise the maximum input degree by at most one, so
 the lanes need headroom: a level whose committed messages have `c₀` message bits works with lane
 messages of `c ≥ c₀` bits, and the folds of the level act exactly on those messages. The entries
-at indices `≥ 2 ^ c₀` are the overflow coefficients, which the commit stage sends. The fold never
-drops a coefficient while the lanes stay below `2 ^ c - 1` (`Whir.LanesBelow`). For a level that
-starts with `2 ^ c₀` coefficients per lane, `k` affine rounds fit when `2 ^ c₀ + k ≤ 2 ^ c`, so
+at indices `≥ 2 ^ c₀` are the overflow coefficients, which the commit stage sends. For
+`XShift.pow` and other shifts proved to implement multiplication by `X` in the chosen basis, the
+fold drops no coefficient while the lanes stay below `2 ^ c - 1` (`Whir.LanesBelow`). For a level
+that starts with `2 ^ c₀` coefficients per lane, `k` affine rounds fit when `2 ^ c₀ + k ≤ 2 ^ c`, so
 choose the working width `c` at least that large. The prover also sends the claim correction.
 
 Both rules use the same polynomial arithmetic, packaged as `Whir.XShift`: multiplication by `X`
 on a lane message of `2 ^ c` coefficients. `XShift.Spec` constrains it only on messages with
-headroom, that is, messages whose top coefficient is zero. The monomial shift `XShift.pow`
-additionally drops the top entry. Other bases, such as the novel basis of leanVM with its `mulXA`
+headroom, that is, messages whose top coefficient is zero, and does not by itself fix the
+coefficients of the product. The monomial shift `XShift.pow` implements multiplication by `X` and
+drops the top entry. Other bases, such as the novel basis of leanVM with its `mulXA`
 formula, supply their own `XShift` with a proof of `XShift.Spec`.
 
 ## The deployed affine fold
@@ -105,9 +107,10 @@ variable {F : Type u} [Field F] {ι : Type*} {c : ℕ}
 
 /-! ## Multiplication by `X` -/
 
-/-- Multiplication by `X` on a lane message of `2 ^ c` coefficients. `XShift.Spec` asks for the
-right product only on messages whose top coefficient is zero. It imposes no condition on the
-image of the top basis vector. -/
+/-- Multiplication by `X` on a lane message of `2 ^ c` coefficients. On messages with a zero top
+coefficient, `XShift.Spec` bounds the output support and requires the shifted encoding to equal
+the input encoding times the domain point. These conditions alone need not determine the shifted
+coefficients. It imposes no condition on the image of the top basis vector. -/
 structure XShift (F : Type u) [Field F] (c : ℕ) where
   /-- Multiplication by `X` on lane messages. -/
   mulX : (Fin (2 ^ c) → F) →ₗ[F] (Fin (2 ^ c) → F)
