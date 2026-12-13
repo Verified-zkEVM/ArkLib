@@ -87,8 +87,9 @@ def freeNonpersistentCount (n d A D M B : ℕ) : ℚ :=
   (D : ℚ) ^ 2 + 4 * (d : ℚ) ^ 2 * (M : ℚ) ^ 2 * (D : ℚ) ^ 3 * ((n : ℚ) / ((A - B : ℕ) : ℚ)) ^ 2
 
 /-- The affine MCA count `J max(q, C(n, 2)) + D² + 4 d² M² D³ (n / (A - B))²` at a free
-persistence threshold `B` and a free `Z`-degree budget `M`, where `q` is the field size and
-`J = ⌊n (B - d - 1) / (B² - n (d + 1))⌋` is computed in `ℕ`. -/
+persistence threshold `B` and a free `Z`-degree budget `M`, where `q` is the number of possible
+values of each challenge coordinate and `J = ⌊n (B - d - 1) / (B² - n (d + 1))⌋` is computed in
+`ℕ`. -/
 def freeAffineCount (q n d A D M B : ℕ) : ℚ :=
   integerPersistentCount q n d B + freeNonpersistentCount n d A D M B
 
