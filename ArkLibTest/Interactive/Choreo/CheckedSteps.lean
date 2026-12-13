@@ -158,8 +158,8 @@ example : ((orStep false).eval () ⟨false, ⟨⟩⟩).2.1 = false := by decide
 example : Nat.card {c // sampleBadChallenge trueRel trueRel (fun s c => s || c) false () c} = 1 :=
   by simp [sampleBadChallenge, trueRel]
 
-/-- With the witness `Unit`, the count of bad challenges reduces to the count of challenges that
-carry the claim into the output relation. -/
+/-- With the witness `Unit`, the count of bad challenges equals the count of challenges that carry
+the claim into the output relation when `s = false`, and no challenge is bad when `s = true`. -/
 example (s : Bool) :
     Nat.card {c // sampleBadChallenge trueRel trueRel (fun s c => s || c) s () c} ≤ 1 :=
   card_sampleBadChallenge_le_of_unit (In := OracleBundle.empty) (relIn := trueRel)
@@ -270,12 +270,18 @@ example : (wireStep ()).eval () ⟨(0 : ℕ), ⟨⟩⟩ = (wireStep ()).eval () 
 /-- The wire message `1` decodes to `false`, and its check fails. -/
 example : ((wireStep ()).eval () ⟨(1 : ℕ), ⟨⟩⟩).1 = [⟨"bit", false⟩] := by decide
 
-/-- The decoded script is complete when the original is. -/
-example {relIn : Set ((Unit × OracleBundle.empty.Data) × Unit)}
-    {relOut : Set ((Bool × OracleBundle.empty.Data) × Unit)}
-    (h : PerfectlyComplete (sendFirst Bool sendTrue afterBit) relIn relOut) :
-    PerfectlyComplete wireStep relIn relOut :=
-  sendDecoded_perfectlyComplete (by decide) h
+/-- The decoded script is complete: the honest bit `true` passes the check, and the output claim
+is in `trueRel`. -/
+example : PerfectlyComplete wireStep Set.univ trueRel :=
+  sendDecoded_perfectlyComplete (by decide) fun _ _ _ obs hobs => by
+    simp only [jointRun, sendFirst, sendDecoded, sendTrue, jointRunAux_send, mem_support_bind_iff,
+      support_liftUnif, support_simulateQ_liftChalMessage, _root_.support_map, support_pure,
+      Set.mem_singleton_iff] at hobs
+    obtain ⟨_, ⟨_, rfl, rfl⟩, res, hres, rfl⟩ := hobs
+    simp only [afterBit, withInputOracles, jointRunAux_finish, support_pure,
+      Set.mem_singleton_iff] at hres
+    subst hres
+    exact ⟨rfl, rfl⟩
 
 /-- The decoded script is knowledge sound at the original's errors, though `decBit` is not
 injective. The protocol has no challenge, so the draws below every message agree. -/

@@ -122,8 +122,9 @@ output relation is `fun _ _ out w => (out, w) ∈ relOut`.
   claim in the input relation at the same witness, the knowledge state function of the checked
   message is locally bounded at every draw and error, its extractor returns the output witness,
   and the checked message is knowledge sound at every error.
-* `Choreo.sendChecked_reflect`, `Choreo.sendChecked_not_rbrKnowledgeSoundness`: every knowledge
-  state function of the checked message reflects a passing message into the input relation. So a
+* `Choreo.sendChecked_reflect`, `Choreo.sendChecked_not_rbrKnowledgeSoundness`: if a message
+  passes the check and its output claim is in the output relation at some witness, every knowledge
+  state function of the checked message yields an input witness, possibly a different one. So a
   message that passes the check on a claim with no witness, and whose output claim is in the
   output relation at some witness, rules out knowledge soundness.
 * `Choreo.sampleChallenge_perfectlyComplete`: the checked challenge is perfectly complete when
