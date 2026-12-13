@@ -559,6 +559,14 @@ variable {In Out : OracleBundle} {StmtIn StmtOut P P' Q M : Type} {rest : Oracle
 first message `m : M` and its next private state `p'` with the randomized `msg`, and sends the
 encoding `enc s m : M'`. The verifier decodes the wire message `m'` as `dec s m'` and the script
 continues with `k s (dec s m')`. The rest of the protocol `rest` does not depend on the message.
+
+Both parties continue on the decoded branch `k s (dec s m')`. The prover does not keep the
+continuation `k s m` of its original message. This differs from the leanVM script, where the
+decoding changes only the first wire message and the honest prover keeps its original
+continuation. The two agree when `dec s (enc s m) = m`, the left-inverse hypothesis of
+`sendDecoded_perfectlyComplete`. Without it, a continuation that reads the decoded message can
+give the honest run a different transcript. This does not affect the verifier's security.
+
 The script reads
 
 ```
