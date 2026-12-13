@@ -21,13 +21,16 @@ stages per level, composed with `run` and `repeat`. This module imports the stag
 ## Main definitions
 
 * `Whir.foldRound`, `Whir.foldLoop` (`Stage/Fold.lean`): the folding rounds of a level.
-* `Whir.commit` (`Stage/Commit.lean`): the commitment of the next word.
-* `Whir.oodBlock`, `Whir.oodSeq`, `Whir.positions`, `Whir.batchSeed` (`Stage/Sample.lean`): the
-  out-of-domain samples, the positions and the batching seed.
+* `Whir.commit`, `Whir.commitOverflow` (`Stage/Commit.lean`): the commitment of the next word, with
+  headroom only or with the high part of the message sent in the clear.
+* `Whir.oodBlock`, `Whir.oodSeq`, `Whir.positions`, `Whir.batchSeed`, `Whir.batchSeedOfList`,
+  `Whir.batchSeedFor` (`Stage/Sample.lean`): the out-of-domain samples, the positions and the
+  batching seed.
 * `Whir.reply`, `Whir.readColumns` (`Stage/Read.lean`): the announced symbols and the read of the
   old word.
-* `Whir.finalMessage`, `Whir.finalCheck`, `Whir.tail`, `Whir.terminal` (`Stage/Final.lean`): the
-  last level and the end of the protocol.
+* `Whir.finalMessage`, `Whir.finalCheck`, `Whir.finalCheckBatched`,
+  `Whir.finalCheckBatchedOfList`, `Whir.finalCheckBatchedFor`, `Whir.tail`, `Whir.terminal`
+  (`Stage/Final.lean`): the last level and the end of the protocol.
 * `Whir.FoldStmt`, `Whir.ReadStmt`, `Whir.wordSlot` (`Stage/State.lean`): the statements and the
   word oracle that the stages share.
 

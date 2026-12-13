@@ -27,11 +27,13 @@ message with no row bits.
 * `Whir.foldRoundOf R j hn`: the same round for a claim whose bit count is `n = j + c + 1`
   by a hypothesis. A loop that counts the row bits in front needs this form.
 * `Whir.foldLoop R k`: `k` folding rounds.
+* `Whir.foldLoopEval R k`: the output statement of the loop on a transcript.
 
 ## Main statements
 
 * `Whir.eval_foldRound`: a round makes no check, appends the challenges to the history, and
   outputs the updated claim.
+* `Whir.eval_foldLoop`: the loop makes no check and outputs `foldLoopEval` on every transcript.
 * `Whir.foldRound_perfectlyComplete`: a round is perfectly complete for a folding round that
   satisfies `FoldingRound.Complete`, when the row bound leaves room for the growth.
 * `Whir.foldLoop_perfectlyComplete`: the loop is perfectly complete when the row bound leaves
@@ -126,6 +128,59 @@ theorem eval_foldRound {B : OracleBundle} (R : FoldingRound F ι c) (j : ℕ)
     (foldRound (B := B) R j s).eval o ⟨pre, ⟨msg, ⟨ch, ⟨⟩⟩⟩⟩ =
       ([], ⟨R.updateClaim pre ch msg s.claim, s.history ++ [(pre, ch)]⟩, o) :=
   rfl
+
+/-- The output statement of the folding loop on a transcript, from the start statement `s`. Each
+round updates the claim with its challenges and message and appends the challenges to the
+history, and the loop ends with the cast to no row bits. -/
+def foldLoopEval (R : FoldingRound F ι c) :
+    (k : ℕ) → FoldStmt R (k + c) → OracleTranscript (foldLoopSpec R k) → FoldStmt R c
+  | 0, s, _ => s.cast (Nat.zero_add c)
+  | k + 1, s, tr =>
+      let pre : R.PreChal := tr.1
+      let msg : R.Msg := tr.2.1
+      let ch : R.Chal := tr.2.2.1
+      foldLoopEval R k
+        ⟨R.updateClaim pre ch msg (s.claim.cast (Nat.add_right_comm k 1 c)),
+          s.history ++ [(pre, ch)]⟩ tr.2.2.2
+
+/-- A loop of no rounds outputs the start statement, cast to no row bits. -/
+@[simp]
+theorem foldLoopEval_zero (R : FoldingRound F ι c) (s : FoldStmt R (0 + c))
+    (tr : OracleTranscript (foldLoopSpec R 0)) :
+    foldLoopEval R 0 s tr = s.cast (Nat.zero_add c) :=
+  rfl
+
+/-- A loop of `k + 1` rounds updates the statement with the first round, then runs the loop of the
+other `k` rounds. -/
+theorem foldLoopEval_succ (R : FoldingRound F ι c) (k : ℕ) (s : FoldStmt R (k + 1 + c))
+    (pre : R.PreChal) (msg : R.Msg) (ch : R.Chal) (rest : OracleTranscript (foldLoopSpec R k)) :
+    foldLoopEval R (k + 1) s ⟨pre, msg, ch, rest⟩ =
+      foldLoopEval R k ⟨R.updateClaim pre ch msg (s.claim.cast (Nat.add_right_comm k 1 c)),
+        s.history ++ [(pre, ch)]⟩ rest :=
+  rfl
+
+/-- **The folding loop on a transcript.** On every transcript, the loop makes no check, outputs
+`foldLoopEval`, and passes the oracle data on. -/
+theorem eval_foldLoop {B : OracleBundle} (R : FoldingRound F ι c) (k : ℕ)
+    (s : FoldStmt R (k + c)) (o : B.Data) (tr : OracleTranscript (foldLoopSpec R k)) :
+    (foldLoop (B := B) R k s).eval o tr = ([], foldLoopEval R k s tr, o) := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    obtain ⟨pre', msg', ch', rest⟩ := tr
+    let pre : R.PreChal := pre'
+    let msg : R.Msg := msg'
+    let ch : R.Chal := ch'
+    refine (Choreo.eval_bind (foldRoundOf (B := B) R k (Nat.add_right_comm k 1 c) s) _ o
+      ⟨pre, ⟨msg, ⟨ch, ⟨⟩⟩⟩⟩ rest).trans ?_
+    have h : (foldRoundOf (B := B) R k (Nat.add_right_comm k 1 c) s).eval o
+        ⟨pre, ⟨msg, ⟨ch, ⟨⟩⟩⟩⟩ =
+        ([], ⟨R.updateClaim pre ch msg (s.claim.cast (Nat.add_right_comm k 1 c)),
+          s.history ++ [(pre, ch)]⟩, o) := rfl
+    rw [h]
+    have := ih ⟨R.updateClaim pre ch msg (s.claim.cast (Nat.add_right_comm k 1 c)),
+          s.history ++ [(pre, ch)]⟩ rest
+    exact this
 
 /-- The folding rounds of a list of challenges applied to a message with `k` row bits, oldest
 round first. The result is the message with no row bits. A list that is longer or shorter than

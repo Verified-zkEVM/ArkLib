@@ -8,7 +8,6 @@ import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
 import ArkLib.ProofSystem.Whir.FoldingRound.Affine
 import ArkLib.ProofSystem.Whir.PositionSampler
 import ArkLib.ProofSystem.Whir.BatchSchedule
-import ArkLibTest.ProofSystem.Sumcheck.Codec
 import Mathlib.Algebra.Field.ZMod
 
 /-!
@@ -18,11 +17,15 @@ Checks of `ArkLib.ProofSystem.Whir.Stage` over `ZMod 17`. Each check runs a stag
 inputs, either through `Choreo.eval` on a transcript or through the honest prover and the
 verifier (`Choreo.oracleReduction`) with fixed challenges.
 
-* `foldRound` and `foldLoop`, with the scalar and the deployed affine folding rounds.
-* `commit`: the committed word is the level word of the message.
-* `oodBlock`, `oodSeq`, `positions` and `batchSeed`.
-* `reply`, `readColumns` and `finalMessage`, `finalCheck`, `finalCheckBatched`, `terminal`.
-* `tail`, the Sum-check loop.
+* `foldRound` and `foldLoop`, with the scalar and the deployed affine folding rounds. The affine
+  loop is consistent with the old word: its folded columns are the encoding of the folded message.
+* `commit` and `commitOverflow`: the committed word is the level word of the message, or of its low
+  part, and the overflow is sent in the clear. Both run through `Choreo.oracleReduction`.
+* `oodBlock`, `oodSeq`, `positions` and the three batching stages `batchSeed`, `batchSeedOfList`
+  and `batchSeedFor`.
+* `reply`, `readColumns` and `finalMessage`, `finalCheck`, the three `finalCheckBatched` stages,
+  and `terminal`.
+* `tail`, the Sum-check loop, over `ZMod 17` with its own codec, grid and oracle.
 
 Every stage with a check has a failing case: a false claim, a wrong announced symbol, or a wrong
 message.
@@ -78,6 +81,10 @@ def foldTranscript (R : FoldingRound F17 (Fin 6) 2) (j : ℕ) (pre : R.PreChal) 
     OracleTranscript (foldRoundSpec R) :=
   ⟨pre, ⟨R.honestMsg pre cl.weight m, ⟨ch, ⟨⟩⟩⟩⟩
 
+/-- The public coins, which the honest provers of the stages never read. -/
+def coins17 : QueryImpl unifSpec Id where
+  toFun n := pure ⟨0, Nat.zero_lt_succ n⟩
+
 /-! ## `foldRound` -/
 
 /-- The stage output on the honest transcript: the output claim holds on the folded message, there
@@ -129,6 +136,54 @@ def loopOk (R : FoldingRound F17 (Fin 6) 2) (pre₁ : R.PreChal) (ch₁ : R.Chal
   loopOk aff17 PUnit.unit ((3, 5) : F17 × F17) PUnit.unit ((2, 6) : F17 × F17) cl17 m17,
   loopOk sc17 PUnit.unit (3 : F17) PUnit.unit (4 : F17) bad17 m17)
 
+instance : DecidableEq aff17.PreChal := inferInstanceAs (DecidableEq PUnit)
+
+instance : DecidableEq aff17.Chal := inferInstanceAs (DecidableEq (F17 × F17))
+
+/-- A claim that holds on `m17'`. -/
+def clAff17 : LinearClaim F17 4 := ⟨cl17.weight, cl17.weight.inner m17'⟩
+
+/-- The honest transcript of two affine rounds on `m17'`, with the challenge `c₁` in the first round
+and `c₀` in the second round. -/
+def affTranscript (c₁ c₀ : F17 × F17) : OracleTranscript (foldLoopSpec aff17 2) :=
+  let msg₁ := aff17.honestMsg PUnit.unit clAff17.weight m17'
+  let cl₁ := aff17.updateClaim PUnit.unit c₁ msg₁ clAff17
+  let msg₀ := aff17.honestMsg PUnit.unit cl₁.weight (aff17.foldMessage PUnit.unit c₁ m17')
+  ⟨PUnit.unit, msg₁, c₁, PUnit.unit, msg₀, c₀, ⟨⟩⟩
+
+/-- The output of the affine loop on `m17'` and the folded message of the same challenges. -/
+def affOut (c₁ c₀ : F17 × F17) :=
+  ((foldLoop (B := .empty) aff17 2 ⟨clAff17, []⟩).eval () (affTranscript c₁ c₀),
+    aff17.foldMessage PUnit.unit c₀ (aff17.foldMessage PUnit.unit c₁ m17'))
+
+/-- Whether the history of the affine loop is `hist`, the output claim holds on the folded message,
+and the six columns of the old word on `m17'`, folded by `hist`, are the encoding of the folded
+message at the six positions. The first two parts check the order of the challenges. -/
+def affConsistent (c₁ c₀ : F17 × F17) (hist : List (aff17.PreChal × aff17.Chal)) :
+    Bool × Bool × Bool :=
+  let out := affOut c₁ c₀
+  (decide (out.1.2.1.history = hist), holds out.1.2.1.claim out.2,
+    decide (∀ x, aff17.foldList (E17.dom x) out.1.2.1.history
+      (E17.toEvaluableCode.interleavedWord 2 m17' x) = E17.toEvaluableCode.enc out.2 x))
+
+-- The history is `[c₁, c₀]`, the oldest round first, and all six columns are consistent. With the
+-- history in the other order the check of the order fails.
+/-- info: ((true, true, true), false, true, true) -/
+#guard_msgs in
+#eval (affConsistent (3, 5) (2, 6) [((), (3, 5)), ((), (2, 6))],
+  affConsistent (3, 5) (2, 6) [((), (2, 6)), ((), (3, 5))])
+
+-- Consistency needs the support bound of `FoldingRound.consistent_interleavedWord`. On `m17`, whose
+-- rows have entries above the bound, the folded columns disagree with the encoding.
+/-- info: false -/
+#guard_msgs in
+#eval
+  let tr := affTranscript (3, 5) (2, 6)
+  let out := (foldLoop (B := .empty) aff17 2 ⟨clAff17, []⟩).eval () tr
+  let m₂ := aff17.foldMessage PUnit.unit (2, 6) (aff17.foldMessage PUnit.unit (3, 5) m17)
+  decide (∀ x, aff17.foldList (E17.dom x) out.2.1.history
+    (E17.toEvaluableCode.interleavedWord 2 m17 x) = E17.toEvaluableCode.enc m₂ x)
+
 /-! ## `commit` -/
 
 /-- The word that `commit` adds as an oracle is the level word of the message. -/
@@ -147,6 +202,73 @@ def commitOk : Bool :=
 #eval (List.length (List.finRange 6),
   List.length (List.ofFn (E17.toEvaluableCode.interleavedWord 2 m17 0)))
 
+/-- The challenge handler of `commit`, which has no challenge. -/
+def commitChallenge : QueryImpl (challengeSpec oracleRoles (commitSpec F17 (Fin 6) 2)) Id where
+  toFun
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
+
+/-- The honest run of `commit` against its verifier on the message `m17`. -/
+def commitRun :=
+  simulateQ (coins17 + commitChallenge)
+    ((Choreo.oracleReduction (commit (X := Unit) (B := .empty) E17.toEvaluableCode 2)).runOutcome
+      () () m17)
+
+-- The verifier accepts, and the oracle that it receives is the level word of the message.
+/-- info: true -/
+#guard_msgs in
+#eval
+  match (commitRun).2.2 with
+  | some (_, (_, w)) => decide (w = E17.toEvaluableCode.interleavedWord 2 m17)
+  | none => false
+
+/-- A message of `2 ^ 2 + 1` entries, with the last entry in the overflow. -/
+def mOv (v : F17) : Fin (2 ^ (0 + 2) + 1) → F17 := ![1, 2, 3, 4, v]
+
+/-- The challenge handler of `commitOverflow`, which has no challenge. -/
+def overflowChallenge :
+    QueryImpl (challengeSpec oracleRoles (commitOverflowSpec F17 (Fin 6) 0 1)) Id where
+  toFun
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inr ⟨_, c⟩⟩, _⟩ => nomatch c
+
+/-- The honest run of `commitOverflow` against its verifier on the message `m`. -/
+def overflowRun (m : Fin (2 ^ (0 + 2) + 1) → F17) :=
+  simulateQ (coins17 + overflowChallenge)
+    ((Choreo.oracleReduction (commitOverflow (X := Unit) (B := .empty) E17.toEvaluableCode 0
+      1)).runOutcome () () m)
+
+/-- Whether the run of `commitOverflow` on `m` accepts, the oracle is the word of the low part of
+`m`, and the clear message is the high part of `m`. -/
+def overflowOk (m : Fin (2 ^ (0 + 2) + 1) → F17) : Bool :=
+  match (overflowRun m).2.2 with
+  | some ((_, high), (_, w)) =>
+    decide (w = E17.toEvaluableCode.interleavedWord 0 (lowPart m)) && decide (high = highPart m)
+  | none => false
+
+-- The overflow `7` is sent in the clear and the oracle is the word of the first four entries.
+-- The word of the whole message cannot be the oracle, since it needs more row bits.
+/-- info: (true, true, true) -/
+#guard_msgs in
+#eval (overflowOk (mOv 7), overflowOk (mOv 0), overflowOk ![0, 0, 0, 0, 1])
+
+-- On the message `(0, 0, 0, 0, 1)` the low word is zero and the public part is `(1)`.
+/-- info: (true, true) -/
+#guard_msgs in
+#eval
+  match (overflowRun ![0, 0, 0, 0, 1]).2.2 with
+  | some ((_, high), (_, w)) => (decide (w = fun _ _ => 0), decide (high = ![1]))
+  | none => (false, false)
+
+-- A message with a nonzero low part commits a nonzero word.
+/-- info: (false, true) -/
+#guard_msgs in
+#eval
+  match (overflowRun (mOv 7)).2.2 with
+  | some ((_, high), (_, w)) => (decide (w = fun _ _ => 0), decide (high = ![7]))
+  | none => (true, false)
+
 /-! ## Out-of-domain stages -/
 
 /-- A message with `2` bits. -/
@@ -157,6 +279,9 @@ def ood17 : OutOfDomainSample F17 2 F17 Unit := OutOfDomainSample.monomial dom17
 
 /-- A claim that holds on `m4`. -/
 def cl4 : LinearClaim F17 2 := ⟨EvaluableWeight.eq ![2, 3], (EvaluableWeight.eq ![2, 3]).inner m4⟩
+
+/-- A false claim about `m4`. -/
+def bad4 : LinearClaim F17 2 := ⟨cl4.weight, cl4.value + 1⟩
 
 /-- The pending claims of the tests: one claim that holds on `m4`. -/
 def pend4 : List (LinearClaim F17 2) := [cl4]
@@ -198,29 +323,56 @@ def order17 : PositionOrder pos17 := ⟨fun c => List.ofFn c, fun _ => rfl⟩
   (out.1.isEmpty && out.2.1.2 == [4, 1, 4],
     decide ((out.2.1.2 : Multiset (Fin 6)) = pos17.sample ![4, 1, 4]))
 
-/-! ## `batchSeed` -/
+/-! ## Batching -/
 
 /-- A second claim about `m17`. -/
 def cl17' : LinearClaim F17 4 :=
   ⟨EvaluableWeight.eq ![1, 0, 1, 1], (EvaluableWeight.eq ![1, 0, 1, 1]).inner m17⟩
 
-/-- The power schedule on two claims. -/
-abbrev sched17 : BatchSchedule F17 F17 2 := BatchSchedule.power F17 2
+/-- The power schedule, for every number of claims. -/
+abbrev sched17 (t : ℕ) : BatchSchedule F17 F17 t := BatchSchedule.power F17 t
 
-/-- The combined claim of the seed `ρ` holds on `m17`, so a false claim among the batched claims
-fails it. -/
+/-- Whether the combined claim of `batchSeedFor` on the list `cls` holds on `m17` at the seed `ρ`.
+The schedule is the one for the length of the list, so a false claim anywhere in the list, also
+the last one, fails the combined claim at a seed where its coefficient is nonzero. -/
 def batchOk (cls : List (LinearClaim F17 4)) (ρ : F17) : Bool :=
-  let out := (batchSeed (O := .empty) (W := Unit) sched17 cls).eval () ⟨ρ, ⟨⟩⟩
+  let out := (batchSeedFor (O := .empty) (W := Unit) (C := fun _ => F17) sched17 cls ()).eval ()
+    ⟨ρ, ⟨⟩⟩
+  out.1.isEmpty && holds out.2.1 m17
+
+-- At the seed `3` the false last claim is caught, since its coefficient is `3 ^ 2`. At the seed `0`
+-- only the first coefficient is nonzero, so the same list passes, which is why a test of a false
+-- claim needs a nonzero seed.
+/-- info: (true, false, true) -/
+#guard_msgs in
+#eval (batchOk [cl17, cl17, cl17'] 3, batchOk [cl17, cl17', bad17] 3,
+  batchOk [cl17, cl17', bad17] 0)
+
+-- The false claim at another place is caught as well.
+/-- info: (false, false) -/
+#guard_msgs in
+#eval (batchOk [cl17, bad17] 3, batchOk [bad17, cl17'] 3)
+
+/-- Whether the combined claim of `batchSeed` on two claims holds on `m17` at the seed `ρ`. -/
+def batchFinOk (cls : Fin 2 → LinearClaim F17 4) (ρ : F17) : Bool :=
+  let out := (batchSeed (O := .empty) (W := Unit) (sched17 2) cls).eval () ⟨ρ, ⟨⟩⟩
   out.1.isEmpty && holds out.2.1 m17
 
 /-- info: (true, false, false) -/
 #guard_msgs in
-#eval (batchOk [cl17, cl17'] 3, batchOk [cl17, bad17] 3, batchOk [bad17, cl17'] 3)
+#eval (batchFinOk ![cl17, cl17'] 3, batchFinOk ![cl17, bad17] 3, batchFinOk ![bad17, cl17'] 3)
+
+/-- Whether the combined claim of `batchSeedOfList` on a list of at most `t` claims holds on `m17`
+at the seed `ρ`. -/
+def batchListOk (t : ℕ) (cls : List (LinearClaim F17 4)) (h : cls.length ≤ t) (ρ : F17) : Bool :=
+  let out := (batchSeedOfList (O := .empty) (W := Unit) (sched17 t) ⟨cls, h⟩).eval () ⟨ρ, ⟨⟩⟩
+  out.1.isEmpty && holds out.2.1 m17
 
 -- A missing claim is the zero claim, which holds on every message.
-/-- info: true -/
+/-- info: (true, true, false) -/
 #guard_msgs in
-#eval batchOk [cl17] 3
+#eval (batchListOk 2 [cl17] (by decide) 3, batchListOk 3 [cl17, cl17'] (by decide) 3,
+  batchListOk 3 [cl17, bad17] (by decide) 3)
 
 /-! ## `reply` and `readColumns` -/
 
@@ -259,6 +411,12 @@ def readOk (exp : Option (List F17)) : Bool × Bool :=
 /-- The honest announced symbols: the encodings of the folded message at the positions. -/
 def honestSyms : List F17 := [0, 3].map (E17.toEvaluableCode.enc folded3)
 
+-- The read gives one claim per position, in the order of the positions, and each claim value is the
+-- folded column at its position.
+/-- info: (2, [12, 2]) -/
+#guard_msgs in
+#eval ((readOut none).2.1.claims.length, (readOut none).2.1.claims.map (·.value))
+
 -- Honest symbols and no symbols pass. A wrong symbol fails, and so does `some []`, since the
 -- statement has positions.
 /-- info: ((true, true), (true, true), (false, true), false, true) -/
@@ -286,23 +444,47 @@ def finalChecks (cls : List (LinearClaim F17 2)) (msg : Fin (2 ^ 2) → F17) : L
 #eval (finalChecks pend4 m4, finalChecks pend4 (m4 + fun _ => 1),
   finalChecks [⟨cl4.weight, cl4.value + 1⟩] m4)
 
-/-- The check of `finalCheckBatched` on the pending claims, at the seed `ρ`. -/
-def finalBatched (cls : List (LinearClaim F17 2)) (msg : Fin (2 ^ 2) → F17) (ρ : F17) :
+/-- The check of `finalCheckBatched` on the `t` claims `cls`, at the seed `ρ`. -/
+def finalBatched {t : ℕ} (cls : Fin t → LinearClaim F17 2) (msg : Fin (2 ^ 2) → F17) (ρ : F17) :
     List Bool :=
-  ((finalCheckBatched (O := .empty) (W := Unit) sched17 (cls, msg)).eval ()
+  ((finalCheckBatched (O := .empty) (W := Unit) (sched17 t) (cls, msg)).eval ()
     ⟨ρ, ⟨⟩⟩).1.map (·.holds)
 
-/-- info: ([true], [false]) -/
+/-- info: ([true], [false], [false]) -/
 #guard_msgs in
-#eval (finalBatched (pend4 ++ pend4) m4 3, finalBatched (pend4 ++ pend4) (m4 + fun _ => 1) 3)
+#eval (finalBatched ![cl4, cl4] m4 3, finalBatched ![cl4, cl4] (m4 + fun _ => 1) 3,
+  finalBatched ![cl4, bad4] m4 3)
+
+/-- The check of `finalCheckBatchedOfList` on a list of at most `t` claims, at the seed `ρ`. -/
+def finalBatchedList (t : ℕ) (cls : List (LinearClaim F17 2)) (h : cls.length ≤ t)
+    (msg : Fin (2 ^ 2) → F17) (ρ : F17) : List Bool :=
+  ((finalCheckBatchedOfList (O := .empty) (W := Unit) (sched17 t) (⟨cls, h⟩, msg)).eval ()
+    ⟨ρ, ⟨⟩⟩).1.map (·.holds)
+
+-- The list is padded with zero claims, which hold on every message.
+/-- info: ([true], [false], [false]) -/
+#guard_msgs in
+#eval (finalBatchedList 3 pend4 (by decide) m4 3,
+  finalBatchedList 3 pend4 (by decide) (m4 + fun _ => 1) 3,
+  finalBatchedList 3 [cl4, bad4] (by decide) m4 3)
+
+/-- The check of `finalCheckBatchedFor` on the list `cls`, at the seed `ρ`. -/
+def finalBatchedFor (cls : List (LinearClaim F17 2)) (msg : Fin (2 ^ 2) → F17) (ρ : F17) :
+    List Bool :=
+  ((finalCheckBatchedFor (O := .empty) (W := Unit) (C := fun _ => F17) sched17 cls msg).eval ()
+    ⟨ρ, ⟨⟩⟩).1.map (·.holds)
+
+-- The false last claim of the three claims is caught at the seed `3`. At the seed `0` only the
+-- first coefficient is nonzero, so the list passes.
+/-- info: ([true], [false], [false], [true]) -/
+#guard_msgs in
+#eval (finalBatchedFor [cl4, cl4, cl4] m4 3, finalBatchedFor [cl4, cl4, cl4] (m4 + fun _ => 1) 3,
+  finalBatchedFor [cl4, cl4, bad4] m4 3, finalBatchedFor [cl4, cl4, bad4] m4 0)
 
 /-- The check of `terminal` with the claim `cl` on the message `msg`. -/
 def terminalChecks (mode : TerminalMode) (cl : LinearClaim F17 2) (msg : Fin (2 ^ 2) → F17) :
     List Bool :=
   ((terminal (B := .empty) (W := Unit) mode (cl, msg)).eval () ⟨⟩).1.map (·.holds)
-
-/-- A false claim about `m4`. -/
-def bad4 : LinearClaim F17 2 := ⟨cl4.weight, cl4.value + 1⟩
 
 -- The direct mode checks the claim, and the deferred mode leaves it to the caller.
 /-- info: ([true], [false], [true]) -/
@@ -312,36 +494,69 @@ def bad4 : LinearClaim F17 2 := ⟨cl4.weight, cl4.value + 1⟩
 
 /-! ## `tail` -/
 
-open Sumcheck.CodecTest in
-/-- The tail on two Sum-check rounds, with the honest prover and the challenges `3` and `5`. -/
-def tailRun (t : F) :=
-  simulateQ (coins + loopChallenges 3 5)
-    ((Choreo.oracleReduction (tail S D C 2 Unit)).runOutcome (t, ()) f ())
+section Tail
 
-open Sumcheck.CodecTest in
--- The tail agrees with the Sum-check loop on the Boolean grid: the claim `1` is the sum of `f` over
--- `{0, 1}²` and the final claim is `f(3, 5) = 2`.
+open CPoly OracleSpec Sumcheck
+
+/-- Plain Sum-check over `ZMod 17` with degree bound `1`: the oracle holds the summand. -/
+abbrev tailS : Summand F17 1 := oracleSummand F17 1
+
+/-- The codec of the tail: with `deg = 1`, the prover sends `c₀` only. -/
+abbrev tailC : Codec F17 1 := Codec.omitCoeff 1
+
+/-- The Boolean grid `{0, 1}`. -/
+def tailD : Fin 2 → F17 := ![0, 1]
+
+/-- The polynomial `1 + 2x₀ + 3x₁ + x₀x₁`, with sum `1 + 3 + 4 + 7 = 15` over `{0, 1}²`. -/
+def tailF : Input F17 1 2 :=
+  ⟨1 + CMvPolynomial.C 2 * CMvPolynomial.X 0 + CMvPolynomial.C 3 * CMvPolynomial.X 1 +
+    CMvPolynomial.X 0 * CMvPolynomial.X 1, by decide +kernel⟩
+
+/-- The challenge handler of one round of the tail, which answers `r`. -/
+def tailRoundChallenge (r : F17) (c : ChallengeNode oracleRoles tailC.roundProtocolSpec) :
+    Id (challengeSpec oracleRoles tailC.roundProtocolSpec c) :=
+  match c with
+  | ⟨.inl ⟨⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure r
+  | ⟨.inr ⟨_, .inr ⟨⟨⟩, n⟩⟩, _⟩ => n.elim
+
+/-- The challenge handler of the two-round tail, which answers `r₀` and then `r₁`. -/
+def tailChallenges (r₀ r₁ : F17) :
+    QueryImpl (challengeSpec oracleRoles (tailC.sumcheckProtocolSpec 2)) Id where
+  toFun := combineDraw oracleRoles tailC.roundProtocolSpec _ (tailRoundChallenge r₀) fun _ =>
+    combineDraw oracleRoles tailC.roundProtocolSpec _ (tailRoundChallenge r₁) fun _ c =>
+      nomatch c.val
+
+/-- The honest run of `tail` on two Sum-check rounds against its verifier, on the claim `t` about
+`tailF`, with the challenges `3` and `5`. -/
+def tailRun (t : F17) :=
+  simulateQ (coins17 + tailChallenges 3 5)
+    ((Choreo.oracleReduction (Whir.tail tailS tailD tailC 2 Unit)).runOutcome (t, ()) tailF ())
+
+-- The claim `15` is the sum of `tailF` over `{0, 1}²`. The tail accepts, and the final claim is
+-- `tailF(3, 5) = 1 + 6 + 15 + 15 = 3`, the value of the final oracle.
 /-- info: true -/
 #guard_msgs in
 #eval
-  match (tailRun 1).2.2 with
+  match (tailRun 15).2.2 with
   | some ((claim, ()), final) =>
-    claim == 2 && claim == f.val.eval ![3, 5] && final.val.eval Fin.elim0 == claim
+    claim == 3 && claim == tailF.val.eval ![3, 5] && final.val.eval Fin.elim0 == claim
   | none => false
 
-open Sumcheck.CodecTest in
--- On the false claim `2`, the loop still accepts and the final claim does not match the final
--- oracle, as for the loop itself.
+-- On the perturbed claim `16`, the loop still accepts, since the codec `omitCoeff 1` determines
+-- the Boolean rule. The final claim is then not the value of the final oracle.
 /-- info: true -/
 #guard_msgs in
 #eval
-  match (tailRun 2).2.2 with
+  match (tailRun 16).2.2 with
   | some ((claim, ()), final) => final.val.eval Fin.elim0 != claim
   | none => false
 
-open Sumcheck.CodecTest in
 /-- The tail is the Sum-check loop with the codec. -/
-example : tail S D C 2 Unit = S.sumcheckWith D C 2 Unit := tail_eq_sumcheckWith S D C 2 Unit
+example : Whir.tail tailS tailD tailC 2 Unit = tailS.sumcheckWith tailD tailC 2 Unit :=
+  tail_eq_sumcheckWith tailS tailD tailC 2 Unit
+
+end Tail
 
 end WhirStageTest
 
@@ -577,3 +792,101 @@ info: 'Whir.eval_terminal' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.eval_terminal
+
+/--
+info: 'Whir.eval_foldLoop' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_foldLoop
+
+/--
+info: 'Whir.eval_oodSeq' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_oodSeq
+
+/--
+info: 'Whir.eval_tail' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_tail
+
+/--
+info: 'Whir.eval_commitOverflow' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_commitOverflow
+
+/--
+info: 'Whir.commitOverflow_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.commitOverflow_perfectlyComplete
+
+/--
+info: 'Whir.eval_batchSeedOfList' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_batchSeedOfList
+
+/--
+info: 'Whir.eval_batchSeedFor' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_batchSeedFor
+
+/--
+info: 'Whir.batchSeedOfList_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.batchSeedOfList_perfectlyComplete
+
+/--
+info: 'Whir.batchSeedFor_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.batchSeedFor_perfectlyComplete
+
+/--
+info: 'Whir.eval_finalCheckBatchedOfList' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_finalCheckBatchedOfList
+
+/--
+info: 'Whir.eval_finalCheckBatchedFor' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_finalCheckBatchedFor
+
+/--
+info: 'Whir.finalCheckBatchedOfList_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.finalCheckBatchedOfList_perfectlyComplete
+
+/--
+info: 'Whir.finalCheckBatchedFor_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.finalCheckBatchedFor_perfectlyComplete
+
+/--
+info: 'Whir.foldLoopEval_succ' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.foldLoopEval_succ

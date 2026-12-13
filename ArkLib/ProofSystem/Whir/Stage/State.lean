@@ -20,10 +20,14 @@ the shape of `EvaluableCode.interleavedWord`. A stage that reads the word querie
 position.
 
 A folding round pairs the claim with the challenges drawn so far, since reading a column of the
-old word later needs them: folding the column by the same challenges gives the value of the folded
-message at that position (`EvaluableCode.foldColumn_interleavedWord`). The statement of a read
-stage keeps those challenges, the sampled positions, the symbols the prover announced and the
-pending claims.
+old word later needs them. Folding the column of the honest word by the same challenges gives the
+value of the folded message at that position when the folding round is complete at every level
+(`FoldingRound.Complete`), the history has `k` challenges, the rows of the message are supported
+below `D`, and the headroom `D + k * growth ≤ 2 ^ c` holds
+(`FoldingRound.consistent_interleavedWord`). Without these conditions the column fold and the
+message fold can disagree, as for an affine round on a message with rows above the bound. The
+statement of a read stage keeps the challenges, the sampled positions, the symbols the prover
+announced and the pending claims.
 
 ## Main definitions
 
@@ -61,10 +65,8 @@ universe u
 /-- The query interface of a word with `k` row bits over the positions `ι`. A query is a position
 `x`, and the answer is the column at `x`, the `2 ^ k` row values there. -/
 @[reducible]
-def wordInterface (F : Type) (ι : Type) (k : ℕ) : OracleInterface (ι → Fin (2 ^ k) → F) where
-  Query := ι
-  spec := ι →ₒ (Fin (2 ^ k) → F)
-  answer w x := w x
+def wordInterface (F : Type) (ι : Type) (k : ℕ) : OracleInterface (ι → Fin (2 ^ k) → F) :=
+  OracleInterface.instFunction
 
 /-- The oracle slot of a word with `k` row bits over the positions `ι`, queried one column at a
 time through `wordInterface`. -/

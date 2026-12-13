@@ -13,10 +13,13 @@ public import ArkLib.ProofSystem.Whir.Stage.State
 
 After a folding loop, the verifier reads columns of the old word and turns them into claims on the
 folded message. The old word is the interleaved word with `k` row bits that the previous level
-committed. A column read at the position `x` holds the `2 ^ k` row values at `x`. Folding it by
-the challenges of the loop gives the value at `x` of the encoding of the folded message
-(`EvaluableCode.foldColumn_interleavedWord`), so the folded column is the value of the claim whose
-weight is the column weight of the code at `x`.
+committed. A column read at the position `x` holds the `2 ^ k` row values at `x`. If the folding
+round is complete at every level (`FoldingRound.Complete`), the history has `k` challenges, the
+rows of the message are supported below `D`, and the headroom `D + k * growth ≤ 2 ^ c` holds,
+then folding the column by the challenges of the loop gives the value at `x` of the encoding of
+the folded message (`FoldingRound.consistent_interleavedWord`). The folded column is then the value
+of the claim whose weight is the column weight of the code at `x`. Without these conditions the
+two folds can disagree, as for an affine round on a message with rows above the bound.
 
 * `reply C` lets the prover announce these values, the expected symbols, before the verifier
   reads. A system such as Ligerito announces them and checks them against the old word.
