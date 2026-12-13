@@ -394,7 +394,7 @@ as stated above.
 
 ## References
 
-* `ArkLib.Interactive.Choreo.Basic`: the constructors `Choreo.send`, `Choreo.sendOracle`,
+* `ArkLib.Interactive.Choreo.Basic`: the protocol steps `Choreo.send`, `Choreo.sendOracle`,
   `Choreo.challenge`, `Choreo.verifierRun`, `Choreo.check`, `Choreo.proverUpdate` and
   `Choreo.finish` that the lines expand to.
 -/
