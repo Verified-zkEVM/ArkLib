@@ -3,6 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
+import ArkLib.ProofSystem.Sumcheck.CodecField
 import ArkLib.ProofSystem.Sumcheck.InvariantRound
 import Mathlib.Algebra.Field.ZMod
 
@@ -287,6 +288,27 @@ example : (Φ.roundsKnowledgeStateFunction C 2).extractAlong ((1, []), ())
 #guard_msgs in
 #eval (Φ.roundsKnowledgeStateFunction C 2).extractAlong ((1, []), ())
   ⟨![5, 5], (3 : F), ![0, 6], (5 : F), ⟨⟩⟩ () == some ()
+
+/-! ### Extracting a coefficient omitted from the wire -/
+
+/-- The literal extractor returns the constant coefficient of the prover's message. -/
+private def readConstant :
+    (Choreo.oracleVerifier (Φ.round C 1)).KnowledgeStateFunction
+      (W := fun _ _ => F) (fun _ (_ : F) => True) (fun _ _ _ _ => True) :=
+  RBRKnowledgeCert.toKnowledgeStateFunction (draw := ⟨Choreo.uniformDraw C.roundProtocolSpec⟩)
+    (ε := fun _ => 0) _ _ fun _ => .ofTree <| .messageKeep fun m =>
+      .oracleChallenge (fun _ => F) (fun _ _ => True) (fun _ => id)
+        (le_of_eq (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨_, h, _⟩ => h trivial))
+        fun _ => .done (fun _ => m 0) fun _ _ => trivial
+
+-- The Boolean sum of a + bX is 2a + b. Varying t and b separately checks that the
+-- transported extractor reads the recovered coefficient a = (t - b) / 2.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let G := Φ.roundTransportKnowledgeStateFunction (Codec.divCoeff 0) 1 readConstant
+  let extract (t b : F) := G.extractAlong ((t, []), ()) ⟨![b], (4 : F), ⟨⟩⟩ (0 : F)
+  extract 1 2 == some 3 && extract 1 4 == some 2 && extract 3 2 == some 4
 
 /-! ### A domain that depends on the statement -/
 
