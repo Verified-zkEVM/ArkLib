@@ -164,7 +164,8 @@ theorem Verifier.srExtractionInterface_marginal (queryBound : ℕ)
 /-- For every state-restoration prover within `queryBound`, extraction with `E` must preserve the
 joint distribution of the statement and outcome. The probability of an
 accepted output with a valid decoded witness and no valid extracted witness is at most `ε`. The
-definition places no time bound on `E`. `Verifier.srKnowledgeSoundnessWithResources` adds one. -/
+definition places no resource bound on `E`. `Verifier.srKnowledgeSoundnessWithResources` bounds
+the declared operations of a program that `E` realizes. That bound is not a running-time bound. -/
 def Verifier.srKnowledgeSoundnessWith (inputRelation : Set (StmtIn × WitIn))
     (outputRelation : Set (StmtOut × DecodedWit))
     (statement : (obs : RunOutcome) → Option StmtOut)
@@ -181,9 +182,10 @@ def Verifier.srKnowledgeSoundnessWith (inputRelation : Set (StmtIn × WitIn))
 /-- At the supplied query budget, there is one straight-line extractor that works for every
 prover. Its extraction experiment preserves the joint distribution of statement and outcome. The
 probability of an accepted output with a valid decoded witness and no valid
-extracted witness is at most `ε`. The definition places no time bound on the extractor and permits
-a different extractor at each budget. `Verifier.srKnowledgeSoundnessWithResources` fixes one
-extractor for every budget and bounds its cost. -/
+extracted witness is at most `ε`. The definition places no resource bound on the extractor and
+permits a different extractor at each budget. `Verifier.srKnowledgeSoundnessWithResources` fixes
+one extractor for every budget and bounds the declared operations of a program that it realizes.
+-/
 def Verifier.srKnowledgeSoundness (inputRelation : Set (StmtIn × WitIn))
     (outputRelation : Set (StmtOut × DecodedWit))
     (statement : (obs : RunOutcome) → Option StmtOut)

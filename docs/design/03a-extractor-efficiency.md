@@ -316,8 +316,9 @@ view, on the converted output witness and both query logs. The predicate
 
 The cost type `ω` is a parameter: PolyFun's cost language and a change of cost model
 (`MeasuredProgram.mapCost`) instantiate it. `srGame_countedQueries_le` shows that the prover log of
-every supported outcome of a `Q`-bounded prover has at most `Q` counted queries. With it,
-`charge_le` bounds the cost by `budget Q stmt` on the game's outcomes.
+every supported outcome of a `Q`-bounded prover has at most `Q` counted queries. With it, for a
+budget monotone in the number of counted queries, `charge_le` bounds the cost by `budget Q stmt`
+on the game's outcomes.
 
 `Security/StateRestoration/MeasuredOfRoundByRound.lean` proves the predicate from a measured
 knowledge state function `M`:
@@ -359,8 +360,9 @@ fixtures. FRI is a concrete client: [`Fri/MeasuredKnowledge.lean`][fri-measured]
 `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that the composed
 program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cost by
 `extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`). What remains open is
-an end-to-end measured knowledge-soundness theorem for FRI. The [native composition priorities](05-roadmap.md#native-resource-composition) own the
-remaining client and resource-closure obligations.
+an end-to-end measured knowledge-soundness theorem for FRI. The
+[native composition priorities](05-roadmap.md#native-resource-composition) own the remaining
+client and resource-closure obligations.
 
 [fri-measured]: ../../ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean
 

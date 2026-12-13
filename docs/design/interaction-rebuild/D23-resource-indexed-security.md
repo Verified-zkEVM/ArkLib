@@ -18,11 +18,16 @@ Every knowledge notion of the interaction layer gets a cost-indexed form with th
 1. **One named extractor.** The same extractor `E` meets the probability statement at every
    query budget `Q`, with an error `error Q`.
 2. **Realized by a measured program.** `E` returns the run of a named
-   `PFunctor.FreeM.MeasuredProgram` on every input. The program is computable, and `#eval`
-   runs it.
+   `PFunctor.FreeM.MeasuredProgram` on every input. The programs of section 4 are computable,
+   and `#eval` runs them.
 3. **A cost bound.** Every completed path of the program costs at most `budget n stmt` on an
    input whose prover log has `n` counted queries, where `stmt` is the input statement. The bound
-   may therefore depend on the query budget and on the statement.
+   may therefore depend on the query budget and on the statement. The cost counts the
+   program's declared operations only. Selecting the program, its view of the input, the answers
+   to its operations and the code between them are free. A program built with
+   `MeasuredProgram.ofFun` has no operations and costs nothing. A cost bound is therefore
+   evidence only for a named program with a reviewed instruction set, and it is not a
+   running-time bound.
 
 The cost type `ω` is a parameter. PolyFun's cost language supplies it, and a change of cost model
 maps one instance to another (section 5). The probability-only notions stay as they are. Each
@@ -61,8 +66,9 @@ def KnowledgeWithResources (E : Ext) (error : ℕ → ℝ≥0∞)
 
 `Key` is what selects the program: the statement, path and completed view for state
 restoration, the statement and proof for a NARG. Selecting the program is free, as in every
-measured contract of
-[the extractor-efficiency chapter](../03a-extractor-efficiency.md). Each form has the same three lemmas:
+measured contract of [the extractor-efficiency chapter](../03a-extractor-efficiency.md). The
+target API gives each form three lemmas. Section 4 proves all three for state restoration and
+the first two for the NARG form, whose charge bound is follow-up 1:
 
 - **forget**: the probability statement at each `Q`, and the existential notion;
 - **mono**: a larger error and a larger budget;
@@ -96,9 +102,10 @@ def Verifier.srKnowledgeSoundnessWithResources ... (E : SRExtractor ...) (error 
 The program reads the converted output witness, the prover's log and the verifier's log. The
 size of an input is the number of counted queries in the prover's log.
 `srGame_countedQueries_le` shows that this number is at most `Q` on every supported outcome of a
-`Q`-bounded prover, and `charge_le` turns the size bound into the bound `budget Q stmt` on those
-outcomes. The forget lemmas are `knowledgeSoundnessWith`, `knowledgeSoundness` and
-`exists_forall_knowledgeSoundnessWith`; `mono` weakens the error and the budget.
+`Q`-bounded prover. For a budget monotone in the number of counted queries, `charge_le` turns
+the size bound into the bound `budget Q stmt` on those outcomes. The forget lemmas are
+`knowledgeSoundnessWith`, `knowledgeSoundness` and `exists_forall_knowledgeSoundnessWith`;
+`mono` weakens the error and the budget.
 
 **Transfer from round-by-round knowledge.** `StateRestoration/MeasuredOfRoundByRound.lean`
 starts from a measured knowledge state function `M`, a terminal decoder `decode` and a budgeted
@@ -114,7 +121,8 @@ decodeBound stmt + (leafBound + moves • stepBound + rootBound)
 
 where `decodeBound` bounds the decoding budgets, the stage bounds are those of
 `MeasuredStages.BudgetAtMost`, and `moves` bounds the number of moves on every path. This budget
-does not grow with `Q`, because the program reads no log. The `_uniform` form has error `(Q + k) * e`.
+does not grow with `Q`, because the program reads no log. The `_uniform` form has error
+`(Q + k) * e`.
 
 **Fiat–Shamir.** `NonInteractive/MeasuredSecurity.lean` defines the NARG form
 `NARG.Verifier.knowledgeSoundnessWithResources` for a straight-line extractor and an
@@ -129,12 +137,15 @@ does not grow with `Q`, because the program reads no log. The `_uniform` form ha
   `E.toNARG` returns its run.
 - `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr` turns the measured
   state-restoration form into the measured NARG form with the same error and the budget
-  `k • readCost + budget n stmt`, where `k` bounds the challenge nodes on every path.
+  `k • readCost + budget n stmt`, where `k` bounds the challenge nodes on every path. It assumes
+  that `budget` is monotone in `n` and nonnegative at `n = 0`, which covers a run that stops at
+  a missing entry, and that `0 ≤ readCost`.
 - `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` combines the two
   transfers: error `(Q + k) * e` and budget
   `k • readCost + (decodeBound stmt + (leafBound + moves • stepBound + rootBound))`.
 
-The read charge counts the log entries that the extractor reads, one per challenge on the path.
+The read charge counts the reads of the verifier's log, at most one per challenge on the path.
+A read that finds no entry is charged too, and the program stops there.
 Finding an entry in the log is part of the answer to the read and is free, as every answer of a
 measured program is. A charge per entry scanned would make the cost depend on the length of the
 verifier's log, which the prover's query count does not bound (follow-up 6).
@@ -250,10 +261,13 @@ form of 13.2.3.
 | Extractor kind | probabilistic | deterministic and query-free, when realized (section 4) |
 | Oracles (23.2.1) | IOP strings in the game | oracle verifiers through `OracleVerifier.toPlain`; no measured form yet (follow-up 4) |
 
-The ArkLib form is stronger on the prover side and on the extractor's input (it handles
-reductions with an output witness). It is narrower on the extractor side: realized extractors
-are deterministic, and the cost is a declared operation count, not running time. A running-time
-claim needs the [execution contract](../03b-extractor-execution.md).
+The two notions have different interfaces, and neither implies the other in general. ArkLib
+quantifies over every prover within the query budget and gives the extractor the converted
+output witness of a reduction. Its failure event also asks for a valid decoded witness. A
+decoder that rejects every output therefore makes the event empty. Chiesa–Yogev ask for
+extraction on every accepting proof within the instance bound. On the extractor side, realized
+extractors are deterministic, and the cost is a declared operation count, not running time. A
+running-time claim needs the [execution contract](../03b-extractor-execution.md).
 
 ## 9. Follow-ups
 

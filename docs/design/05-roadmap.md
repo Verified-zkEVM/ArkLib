@@ -192,7 +192,8 @@ message and challenge step bounds (`MeasuredStages.ProtocolBudgetAtMost` in
 identity of the former [state-restoration resource contract][sr-resources] did not survive. Their
 tree version for `srGame` is `Verifier.srKnowledgeSoundnessWithResources`
 (`Security/StateRestoration/Measured.lean`), proved from round-by-round knowledge soundness and
-carried through Fiat–Shamir ([D23](interaction-rebuild/D23-resource-indexed-security.md)). The remaining bounds are declared instruction bounds;
+carried through Fiat–Shamir ([D23](interaction-rebuild/D23-resource-indexed-security.md)). The
+remaining bounds are declared instruction bounds;
 the [accounting boundary](03a-extractor-efficiency.md#proof-and-accounting-boundary) separates them
 from complete execution and uniform implementation.
 The milestone legend is fixed across the efficiency chapters:
@@ -236,7 +237,8 @@ Choreo forms) bound the stage programs by one common step bound per move, and so
 state-restoration and Fiat–Shamir theorems
 (`Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`,
 `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`). One piece remains
-open: an end-to-end measured knowledge-soundness theorem for FRI. FRI's round-by-round knowledge soundness (`Fri.fri_rbrKnowledgeSoundness`) and its
+open: an end-to-end measured knowledge-soundness theorem for FRI. FRI's round-by-round knowledge
+soundness (`Fri.fri_rbrKnowledgeSoundness`) and its
 stage programs exist. A measured form of
 `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied
 oracle state function, with its local bound, and a lemma that transports `extractAlong` from the
