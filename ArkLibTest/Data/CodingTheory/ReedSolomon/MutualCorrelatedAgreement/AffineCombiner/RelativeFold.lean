@@ -52,9 +52,10 @@ example (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F) (β c u₀ v c₀ c₁ : F)
 
 end Claim
 
-section Near
+/-- Five is prime, giving the examples their field structure on `ZMod 5`. -/
+local instance : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
 
-instance : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
+section Near
 
 /-- The embedding of `Fin 3` into `ZMod 5` by the residue. -/
 def dom : Fin 3 ↪ ZMod 5 := ⟨fun i ↦ (i : ℕ), by decide⟩
@@ -134,8 +135,8 @@ example (domain : ι ↪ F) (f g : Fin t → ι → F) {A d : ℕ}
   convert card_foldBadR_le domain f g hgap Λ₀ Λ₁ c Bp hviol u₀ v c₀ c₁
 
 open Classical in
-/-- **The relative count at the trivial predicate.** With `Bp = True`, every pair of the list
-violates the claim. -/
+/-- **The relative count at the trivial predicate.** For `Bp = True`, assume every listed pair
+violates the original claim. -/
 example (domain : ι ↪ F) (f g : Fin t → ι → F) {A d : ℕ}
     (hgap : Fintype.card ι * d < (A - 1) * (A - 1)) (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F) (c : F)
     (hviol : ∀ p ∈ pairList domain f g (A - 1) d, Λ₀ p.1 + Λ₁ p.2 ≠ c) (u₀ v c₀ c₁ : F) :
@@ -157,8 +158,9 @@ example (domain : ι ↪ F) (f g : Fin t → ι → F) {A d : ℕ}
   convert card_foldBadR_le domain f g hgap Λ₀ Λ₁ c (fun _ ↦ False)
     (fun p _ h ↦ h.elim) u₀ v c₀ c₁
 
-/-- **The relative count at the worked example.** For any number of rows and any predicate `Bp`,
-at most `integerAffineCount q (2²⁰) (2¹⁸) 576717 3 49 560000 + 2 ⋅ 5 q` challenges escape. -/
+/-- **The relative count at the worked example.** For any row count and predicate `Bp`, suppose
+every pair on the `A - 1` list satisfying `Bp` violates the original claim. Then at most
+`integerAffineCount q (2²⁰) (2¹⁸) 576717 3 49 560000 + 2 ⋅ 5 q` challenges escape. -/
 example (hn : Fintype.card ι = 2 ^ 20) (domain : ι ↪ F) (f g : Fin t → ι → F)
     (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F) (c : F) (Bp : (Fin t → F[X]) × (Fin t → F[X]) → Prop)
     (hviol : ∀ p ∈ pairList domain f g (576717 - 1) (2 ^ 18), Bp p → Λ₀ p.1 + Λ₁ p.2 ≠ c)

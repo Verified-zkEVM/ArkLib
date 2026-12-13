@@ -71,8 +71,9 @@ constant `U`. The set `ReedSolomon.IsInterleavedAffineExceptionalNat` uses the b
 
 ## References
 
-These follow the proof of Lemma 4.1 of [CWYZ26], relativized to a predicate on pairs, with the
-interleaved form of Theorem 5.2.
+The relative count adapts leanVM Annex B, `lem:fold-list`, to a predicate on pairs. Its claim
+argument adapts [CWYZ26, Theorem 5.1] without the premix challenge. The exceptional count uses
+[CWYZ26, Theorem 4.10] and the interleaving argument from Theorem 5.2.
 
 * [Chiesa, A., Weissenberg, G., Yogev, E., and Zheng, K. Z.,
     *Affine combiners for Reed–Solomon proximity gaps*][CWYZ26]
