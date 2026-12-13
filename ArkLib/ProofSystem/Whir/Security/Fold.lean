@@ -99,6 +99,8 @@ the same for the folded word at level `j` and the updated claim.
   and no bad event occurs, the search finds an input candidate that folds to the witness and
   satisfies the input claim. The theorems that need a complete list take it as
   `elems` with `helems`, and the soundness theorems use the list of `Fintype F`.
+* **The error term.** `foldChalError` is `noncomputable`: it states the probability bound with
+  arithmetic on `ℝ≥0∞`. The extractor and the state functions never evaluate it.
 * **The read-back.** The equation `K.extractAlong x tr w = some (leaf x tr w)` for a bad-event
   state function is `Choreo.badEventsKnowledgeStateFunction_extractAlong`, which
   `foldRoundKnowledgeStateFunction_extractAlong` specializes to this round.

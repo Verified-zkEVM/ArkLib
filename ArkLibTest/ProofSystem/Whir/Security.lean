@@ -36,6 +36,9 @@ Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17` and `ZMod 3`.
   first challenge and `0` at the second. A block of two samples has the error `1 / 289`.
   The block collides only when both challenges are `5`.
 * **Plain commit.** The stage preserves a Boolean witness independently of the new oracle word.
+* **A unique candidate.** At threshold `4` with no claims, the first line is the unique candidate
+  (`UniqueCandidateRel`), and a sequence of no steps is knowledge sound for it
+  (`oodSeq_rbrKnowledgeSoundness_unique` at `s = 0`).
 * **The overflow read-back.** The extractor of `commitOverflow` returns the low entries followed by
   the high entries, whatever the oracle word holds.
 * **The statements.** The lemma `oodCollision_of_multiCandidate` and the degree lemma
@@ -436,6 +439,30 @@ example :
   rw [hprob] at h
   exact h
 
+/-- At threshold `4`, the first line is the only candidate of the word of the fixture. -/
+theorem candidates_four : candidates E1.toEvaluableCode 0 4 w = {line 1 2} := by decide
+
+/-- At threshold `4` with no claims, the first line is the unique candidate. -/
+theorem uniqueCandidateRel_line12 {B : OracleBundle} (o : B.Data) :
+    UniqueCandidateRel E1.toEvaluableCode 0 4 wordOf (fun y => y.1) ([], o) (line 1 2) := by
+  have key : ∀ m, m ∈ candidates E1.toEvaluableCode 0 4 w ↔ m = line 1 2 := fun m => by
+    rw [candidates_four, Finset.mem_singleton]
+  refine ⟨⟨(key _).2 rfl, fun cl hcl => by simp at hcl⟩, fun m hm => (key m).1 hm.1⟩
+
+open Interactive.Choreo in
+/-- A sequence of no steps is knowledge sound for a unique candidate: the stage outputs its input
+claims, and the only candidate at threshold `4` is the first line. -/
+example :
+    (oracleVerifier (oodSeq (B := OracleBundle.empty) P1 0 [()])).rbrKnowledgeSoundnessOfNodes
+      (W := fun _ _ => Fin (2 ^ (0 + 1)) → F17)
+      (oodInRel (k := 0) (c := 1) fun _ m => m ∈ candidates E1.toEvaluableCode 0 4 w)
+      (fun _ _ => UniqueCandidateRel E1.toEvaluableCode 0 4 (fun _ => w) (fun y => y.1))
+      ⟨uniformDraw (oodSeqSpec F17 F17 0 1)⟩
+      (oodSeqError [()] 0 (ENNReal.ofReal (P1.collisionProbBound 1))) :=
+  oodSeq_rbrKnowledgeSoundness_unique (k := 0) (c := 1) (B := OracleBundle.empty) P1 [()]
+    E1.toEvaluableCode 4 (fun _ => w) (OutOfDomainSample.monomial_collisionBound dom17 1) 0 1
+    (fun _ => by rw [candidates_four]; simp) covers_unit
+
 /-- Both coordinates give the same answer on the two lines. -/
 example : oodCollision (k := 0) (c := 1) (P1.block 2)
     (candidates E1.toEvaluableCode 0 3 w) ![5, 5] := by
@@ -831,5 +858,40 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms WhirSecurityTest.elems3_complete
+
+/-- info: 'Whir.UniqueCandidateRel.candidateRel' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.UniqueCandidateRel.candidateRel
+
+/-- info: 'Whir.rbrKnowledgeSoundnessOfNodes_of_relOut_le' depends on axioms:
+[propext, sorryAx, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.rbrKnowledgeSoundnessOfNodes_of_relOut_le
+
+/-- info: 'Whir.oodStep_rbrKnowledgeSoundness_unique' depends on axioms:
+[propext, sorryAx, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.oodStep_rbrKnowledgeSoundness_unique
+
+/-- info: 'Whir.oodBlock_rbrKnowledgeSoundness_unique' depends on axioms:
+[propext, sorryAx, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.oodBlock_rbrKnowledgeSoundness_unique
+
+/-- info: 'Whir.oodSeq_rbrKnowledgeSoundness_unique' depends on axioms:
+[propext, sorryAx, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.oodSeq_rbrKnowledgeSoundness_unique
+
+/-- info: 'WhirSecurityTest.candidates_four' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms WhirSecurityTest.candidates_four
+
+/-- info: 'WhirSecurityTest.uniqueCandidateRel_line12' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms WhirSecurityTest.uniqueCandidateRel_line12
 
 end WhirSecurityTest

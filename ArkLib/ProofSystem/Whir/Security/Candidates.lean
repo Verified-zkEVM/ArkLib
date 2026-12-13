@@ -35,10 +35,13 @@ accessors of the same relation.
 * `Whir.MultiCandidate C k A word claims x`: at the input `x`, two distinct messages satisfy
   `CandidateRel`. The sampling output requires the witness to satisfy both `CandidateRel` and
   `keep`, or two distinct messages to satisfy `CandidateRel`.
+* `Whir.UniqueCandidateRel C k A word claims`: a message is a candidate that satisfies every
+  pending claim, and every other such candidate equals it.
 
 ## Main statements
 
 * `Whir.mem_candidates`: membership is an agreement count.
+* `Whir.UniqueCandidateRel.candidateRel`: a unique candidate is a candidate.
 * `Whir.mem_messageList`: a complete list of field elements gives a complete list of messages.
 * `Whir.EvaluableCode.interleavedWord_injective`: an injective encoder has an injective
   interleaved word.
@@ -211,6 +214,23 @@ def MultiCandidate (C : EvaluableCode F c ι) (k A : ℕ)
     (claims : S × B.Data → List (LinearClaim F (k + c)))
     (x : S × B.Data) : Prop :=
   ∃ m₁ m₂, m₁ ≠ m₂ ∧ CandidateRel C k A word claims x m₁ ∧ CandidateRel C k A word claims x m₂
+
+/-- **The unique candidate.** The message `m` is a candidate for the word of the input `x` with
+threshold `A` that satisfies every pending claim, and every other message with these properties
+equals `m`. -/
+def UniqueCandidateRel (C : EvaluableCode F c ι) (k A : ℕ)
+    (word : S × B.Data → ι → Fin (2 ^ k) → F)
+    (claims : S × B.Data → List (LinearClaim F (k + c))) :
+    S × B.Data → (Fin (2 ^ (k + c)) → F) → Prop :=
+  fun x m => CandidateRel C k A word claims x m ∧ ∀ m', CandidateRel C k A word claims x m' → m' = m
+
+/-- A unique candidate is a candidate. -/
+theorem UniqueCandidateRel.candidateRel {C : EvaluableCode F c ι} {k A : ℕ}
+    {word : S × B.Data → ι → Fin (2 ^ k) → F}
+    {claims : S × B.Data → List (LinearClaim F (k + c))} {x : S × B.Data}
+    {m : Fin (2 ^ (k + c)) → F} (h : UniqueCandidateRel C k A word claims x m) :
+    CandidateRel C k A word claims x m :=
+  h.1
 
 /-- **More claims mean fewer candidates.** Suppose every message that satisfies the claims
 `claims' x` satisfies the claims `claims x`. If two candidates satisfy `claims' x`, they satisfy
