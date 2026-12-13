@@ -107,6 +107,10 @@ example : foldRoundOK (2 ^ 256) 10 1 6 1478 1 313 3331 1472 foldBudget = true :=
 check rejects it, since `n (n - 1) / 2 > 1`. -/
 example : foldRoundOK 1 10 1 6 1478 1 313 3331 1472 foldBudget = false := by decide +kernel
 
+/-- The binomial check rejects 27 and accepts equality at 28. -/
+example : foldRoundOK 27 0 3 1 7 1 1 1 5 32 = false ∧
+    foldRoundOK 28 0 3 1 7 1 1 1 5 32 = true := by decide +kernel
+
 /-- A field of `2^64` elements is too small for the nonpersistent term of round `1`. -/
 example : foldRoundOK (2 ^ 64) 10 1 6 1478 1 313 3331 1472 foldBudget = false := by
   decide +kernel
