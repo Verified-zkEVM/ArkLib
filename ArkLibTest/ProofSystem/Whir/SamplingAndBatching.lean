@@ -7,7 +7,7 @@ import ArkLib.ProofSystem.Whir.BatchSchedule
 import ArkLib.ProofSystem.Whir.OutOfDomainSample
 import ArkLib.ProofSystem.Whir.PositionSampler
 import ArkLib.Data.Polynomial.FrobeniusMap
-import ArkLibTest.ProofSystem.Whir.LaneCode
+import ArkLibTest.ProofSystem.Whir.EvaluableCode
 import Mathlib.Algebra.Field.ZMod
 
 /-!
@@ -51,11 +51,11 @@ def msgQuad : Fin (2 ^ 2) → F := ![2, 1, 5, 1]
 
 /-! ## Out-of-domain samples -/
 
-/-- The univariate out-of-domain sample of `powMonomial`. -/
+/-- The univariate out-of-domain sample of `monomial`. -/
 def monoSample : OutOfDomainSample F 2 F Unit := OutOfDomainSample.monomial dom 2
 
-/-- The univariate out-of-domain sample of `powLagrange`. -/
-def lagSample : OutOfDomainSample F 2 F Unit := OutOfDomainSample.lagrange dom 2
+/-- The univariate out-of-domain sample of `powMultilinear`. -/
+def lagSample : OutOfDomainSample F 2 F Unit := OutOfDomainSample.powMultilinear dom 2
 
 /-- The multilinear out-of-domain sample. -/
 def mlSample : OutOfDomainSample F 2 (Fin 2 → F) Unit := OutOfDomainSample.eq F 2
@@ -63,16 +63,16 @@ def mlSample : OutOfDomainSample F 2 (Fin 2 → F) Unit := OutOfDomainSample.eq 
 /-- The number of challenges at which `m` and `m'` agree on the sample `P`. -/
 def collisions {Chal Idx : Type} [Fintype Chal] [Fintype Idx] (P : OutOfDomainSample F 2 Chal Idx)
     (m m' : Fin (2 ^ 2) → F) : ℕ :=
-  (univ.filter fun z : Chal => AgreeOn (P.weights z) m m').card
+  (univ.filter fun z : Chal => AgreeOnWeights (P.weights z) m m').card
 
--- The weight of `powMonomial` at `y = 3` is `(1, 3, 9, 27) = (1, 3, 9, 10)`, and its inner
+-- The weight of `monomial` at `y = 3` is `(1, 3, 9, 27) = (1, 3, 9, 10)`, and its inner
 -- product with `msg` is `3 + 3 + 36 + 10 = 52 = 1`.
 /-- info: ([1, 3, 9, 10], 1, 1) -/
 #guard_msgs in
 #eval (List.ofFn (monoSample.weights 3 ()).table, (monoSample.weights 3 ()).inner msg,
-  (ProductEncoding.powMonomial dom 2).evalAt msg 3)
+  (ProductEncoding.monomial dom 2).evalAt msg 3)
 
--- The weight of `powLagrange` at `y = 3` is the table of `(1 - y)(1 - y ^ 2)`, `y (1 - y ^ 2)`,
+-- The weight of `powMultilinear` at `y = 3` is the table of `(1 - y)(1 - y ^ 2)`, `y (1 - y ^ 2)`,
 -- `(1 - y) y ^ 2`, `y ^ 3`, which is `(16, 10, 16, 10)`. Its evaluator at `(1, 0)` is
 -- `y (1 - y ^ 2) = 10`, the entry at index `1`.
 /-- info: ([16, 10, 16, 10], 10) -/
@@ -118,16 +118,16 @@ def collisions {Chal Idx : Type} [Fintype Chal] [Fintype Idx] (P : OutOfDomainSa
 -- The collision error for a list of `3` messages: `choose 3 2 * 3 / 17`.
 /-- info: 9 / 17 -/
 #guard_msgs in
-#eval monoSample.collisionError 3
+#eval monoSample.collisionProbBound 3
 
 /-- The pair bound of the univariate sample, as a statement about its collision bound. -/
 example : ∀ m m' : Fin (2 ^ 2) → F, m ≠ m' →
-    (univ.filter fun z : F => AgreeOn (monoSample.weights z) m m').card ≤ 3 :=
+    (univ.filter fun z : F => AgreeOnWeights (monoSample.weights z) m m').card ≤ 3 :=
   (OutOfDomainSample.monomial_collisionBound dom 2).pair_le
 
-/-- The Lagrange sample has at most three collisions for this pair. -/
+/-- The power-curve multilinear sample has at most three collisions for this pair. -/
 example : collisions lagSample msg msgCubic ≤ 3 :=
-  (OutOfDomainSample.lagrange_collisionBound dom 2).pair_le msg msgCubic (by decide)
+  (OutOfDomainSample.powMultilinear_collisionBound dom 2).pair_le msg msgCubic (by decide)
 
 /-- The novel basis sample has at most three collisions for the same pair. -/
 example :
@@ -142,7 +142,7 @@ example : collisions (monoSample.block 2) msg msgQuad ≤ 9 :=
 
 /-- The list collision bound of the multilinear sample, for a list of two messages. -/
 example : (univ.filter fun z : Fin 2 → F => ∃ m ∈ ({msg, msgCubic} : Finset _),
-    ∃ m' ∈ ({msg, msgCubic} : Finset _), m ≠ m' ∧ AgreeOn (mlSample.weights z) m m').card ≤
+    ∃ m' ∈ ({msg, msgCubic} : Finset _), m ≠ m' ∧ AgreeOnWeights (mlSample.weights z) m m').card ≤
       Nat.choose 2 2 * (2 * 17 ^ 1) :=
   (OutOfDomainSample.eq_collisionBound 2).collision_le _
 
@@ -241,23 +241,23 @@ def tensorB : BatchSchedule F (Fin 2 → F) (2 ^ 2) := BatchSchedule.eqTensor F 
 -- bound `t - 1 = 2`. The error `(1, 1, 1)` has `ρ ^ 2 + ρ + 1` with no root modulo `17`.
 /-- info: (2, 2, 0) -/
 #guard_msgs in
-#eval (powerB.evasionCount ![16, 0, 1], powerB.errCount, powerB.evasionCount ![1, 1, 1])
+#eval (powerB.evasionCount ![16, 0, 1], powerB.evasionBound, powerB.evasionCount ![1, 1, 1])
 
 -- Independent coefficients: `ρ₀ + ρ₁ = 0` has `17` solutions, the bound `17 ^ (2 - 1)`.
 /-- info: (17, 17) -/
 #guard_msgs in
-#eval (indepB.evasionCount ![1, 1], indepB.errCount)
+#eval (indepB.evasionCount ![1, 1], indepB.evasionBound)
 
 -- The equality tensor: the error `(0, 0, 0, 1)` has the value `τ₀ τ₁`, which vanishes at
 -- `33` of the `289` seeds, below the bound `2 * 17 = 34`.
 /-- info: (33, 34) -/
 #guard_msgs in
-#eval (tensorB.evasionCount ![0, 0, 0, 1], tensorB.errCount)
+#eval (tensorB.evasionCount ![0, 0, 0, 1], tensorB.evasionBound)
 
 -- The errors as fractions of the seed space: `2 / 17`, `17 / 289 = 1 / 17`, `34 / 289 = 2 / 17`.
 /-- info: (2 / 17, 1 / 17, 2 / 17) -/
 #guard_msgs in
-#eval (powerB.error, indepB.error, tensorB.error)
+#eval (powerB.evasionProbBound, indepB.evasionProbBound, tensorB.evasionProbBound)
 
 /-- The zero-evading property of the powers schedule on a reachable nonzero error vector. -/
 example (v : Fin 3 → F) (hv : v ≠ 0) : powerB.evasionCount v ≤ 2 :=
@@ -311,11 +311,11 @@ info: 'Whir.OutOfDomainSample.monomial_collisionBound' depends on axioms:
 #print axioms Whir.OutOfDomainSample.monomial_collisionBound
 
 /--
-info: 'Whir.OutOfDomainSample.lagrange_collisionBound' depends on axioms:
+info: 'Whir.OutOfDomainSample.powMultilinear_collisionBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.OutOfDomainSample.lagrange_collisionBound
+#print axioms Whir.OutOfDomainSample.powMultilinear_collisionBound
 
 /--
 info: 'Whir.OutOfDomainSample.novelBasis_collisionBound' depends on axioms:
@@ -423,11 +423,11 @@ info: 'Whir.BatchSchedule.power_isZeroEvading' depends on axioms:
 #print axioms Whir.BatchSchedule.power_isZeroEvading
 
 /--
-info: 'Whir.BatchSchedule.power_error' depends on axioms:
+info: 'Whir.BatchSchedule.power_evasionProbBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.BatchSchedule.power_error
+#print axioms Whir.BatchSchedule.power_evasionProbBound
 
 /--
 info: 'Whir.BatchSchedule.power_coeffs_eq_generator' depends on axioms:
@@ -451,11 +451,11 @@ info: 'FrobeniusMap.card_linear_zero_le' depends on axioms:
 #print axioms FrobeniusMap.card_linear_zero_le
 
 /--
-info: 'Whir.BatchSchedule.independent_error_le' depends on axioms:
+info: 'Whir.BatchSchedule.independent_evasionProbBound_le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.BatchSchedule.independent_error_le
+#print axioms Whir.BatchSchedule.independent_evasionProbBound_le
 
 /--
 info: 'Whir.BatchSchedule.eqTensor_isZeroEvading' depends on axioms:
@@ -465,8 +465,8 @@ info: 'Whir.BatchSchedule.eqTensor_isZeroEvading' depends on axioms:
 #print axioms Whir.BatchSchedule.eqTensor_isZeroEvading
 
 /--
-info: 'Whir.BatchSchedule.eqTensor_error_le' depends on axioms:
+info: 'Whir.BatchSchedule.eqTensor_evasionProbBound_le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.BatchSchedule.eqTensor_error_le
+#print axioms Whir.BatchSchedule.eqTensor_evasionProbBound_le

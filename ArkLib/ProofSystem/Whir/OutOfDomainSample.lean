@@ -27,7 +27,8 @@ generalizes that out-of-domain sample to several weights per challenge. An *out-
 draws a challenge `z` and turns it into evaluable weights `weights z j`, one for each answer
 index `j`. The prover answers with the inner products of its message with these weights. Two
 distinct messages *collide* at `z` when they have the same answers. The weights cover the
-univariate monomial, Lagrange and novel basis encodings, and the multilinear `eq` weight.
+univariate monomial, power-curve multilinear and novel basis encodings, and the multilinear `eq`
+weight.
 
 An out-of-domain sample is computable data: the weights and a bound `maxCollisions` on the number
 of challenges at which one pair of distinct messages collides. Its collision bound
@@ -41,14 +42,14 @@ which is what the candidate-list invariant of a stage lemma uses.
 * `Whir.OutOfDomainSample F c Chal Idx`: an out-of-domain sample over the challenge space `Chal`
   with answer indices `Idx`, with its pairwise collision bound `maxCollisions`.
 * `Whir.OutOfDomainSample.CollisionBound`: the pairwise collision bound of a sample.
-* `Whir.OutOfDomainSample.collisionError`: the collision count bound for a list of a given size
+* `Whir.OutOfDomainSample.collisionProbBound`: the collision count bound for a list of a given size
   divided by the size of the challenge space, as a rational number. If `P.CollisionBound` holds,
   fix a list of `n` messages before the draw. For a uniform challenge from a nonempty challenge
-  space, `P.collisionError n` bounds the probability that two distinct messages of the list
+  space, `P.collisionProbBound n` bounds the probability that two distinct messages of the list
   collide.
 * `Whir.OutOfDomainSample.ofProductEncoding E`: the univariate sample at a point `y : F`. The
-  weight is `E.pointWeight y`, so the answer is `E.evalAt m y`. For `powMonomial`, `powLagrange`
-  and `novelMonomial` the instances are `monomial`, `lagrange` and `novelBasis`.
+  weight is `E.pointWeight y`, so the answer is `E.evalAt m y`. For the product encodings
+  `monomial`, `powMultilinear` and `novelBasis` the samples have the same names in this namespace.
 * `Whir.OutOfDomainSample.eq F κ`: the multilinear sample at `z : Fin κ → F`. The weight is
   `EvaluableWeight.eq z`, so the answer is the multilinear value of the message at `z`.
 * `Whir.OutOfDomainSample.block P s`: `s` independent copies of the sample `P` drawn together.
@@ -87,14 +88,14 @@ namespace Whir
 open Finset
 
 /-- Two messages agree on the weights `W` when every answer index gives the same inner product. -/
-def AgreeOn {F : Type*} [Field F] {c : ℕ} {Idx : Type*}
+def AgreeOnWeights {F : Type*} [Field F] {c : ℕ} {Idx : Type*}
     (W : Idx → EvaluableWeight F c) (m m' : Fin (2 ^ c) → F) : Prop :=
   ∀ j, (W j).inner m = (W j).inner m'
 
 /-- Agreement on finitely many weights is decidable when equality in the field is decidable: the
 check compares the inner products for each answer index. -/
 instance {F : Type*} [Field F] [DecidableEq F] {c : ℕ} {Idx : Type*} [Fintype Idx]
-    (W : Idx → EvaluableWeight F c) (m m' : Fin (2 ^ c) → F) : Decidable (AgreeOn W m m') :=
+    (W : Idx → EvaluableWeight F c) (m m' : Fin (2 ^ c) → F) : Decidable (AgreeOnWeights W m m') :=
   inferInstanceAs (Decidable (∀ j, (W j).inner m = (W j).inner m'))
 
 /-- An out-of-domain sample over the challenge space `Chal`. A challenge `z` gives the weights
@@ -117,13 +118,13 @@ structure CollisionBound [DecidableEq F] [Fintype Chal] [Fintype Idx]
     (P : OutOfDomainSample F c Chal Idx) : Prop where
   /-- At most `maxCollisions` challenges make a fixed pair of distinct messages agree. -/
   pair_le : ∀ m m' : Fin (2 ^ c) → F, m ≠ m' →
-    (univ.filter fun z : Chal => AgreeOn (P.weights z) m m').card ≤ P.maxCollisions
+    (univ.filter fun z : Chal => AgreeOnWeights (P.weights z) m m').card ≤ P.maxCollisions
 
 /-- The collision error of an out-of-domain sample for a candidate list of `n` messages, as a
 fraction of the challenge space: `choose n 2 * maxCollisions / |Chal|`. If `P.CollisionBound`
 holds, fix a list of `n` messages before the draw. For a uniform challenge from a nonempty
 challenge space, it bounds the probability that two distinct messages of the list collide. -/
-def collisionError [Fintype Chal] (P : OutOfDomainSample F c Chal Idx) (n : ℕ) : ℚ :=
+def collisionProbBound [Fintype Chal] (P : OutOfDomainSample F c Chal Idx) (n : ℕ) : ℚ :=
   (n.choose 2 * P.maxCollisions : ℕ) / Fintype.card Chal
 
 /-- **List collision bound.** For a finite list `L` of messages, at most
@@ -132,11 +133,11 @@ of the sample. -/
 theorem CollisionBound.collision_le [DecidableEq F] [Fintype Chal] [Fintype Idx]
     {P : OutOfDomainSample F c Chal Idx} (hP : P.CollisionBound) (L : Finset (Fin (2 ^ c) → F)) :
     (univ.filter fun z : Chal =>
-      ∃ m ∈ L, ∃ m' ∈ L, m ≠ m' ∧ AgreeOn (P.weights z) m m').card ≤
+      ∃ m ∈ L, ∃ m' ∈ L, m ≠ m' ∧ AgreeOnWeights (P.weights z) m m').card ≤
         L.card.choose 2 * P.maxCollisions := by
   classical
   let bad (A : Finset (Fin (2 ^ c) → F)) (z : Chal) :=
-    ∀ m ∈ A, ∀ m' ∈ A, AgreeOn (P.weights z) m m'
+    ∀ m ∈ A, ∀ m' ∈ A, AgreeOnWeights (P.weights z) m m'
   rw [← card_powersetCard]
   refine le_trans ?_ (card_filter_exists_le (L.powersetCard 2) bad ?_)
   · refine card_le_card fun z hz => ?_
@@ -151,13 +152,13 @@ theorem CollisionBound.collision_le [DecidableEq F] [Fintype Chal] [Fintype Idx]
     exact mem_filter.mpr ⟨mem_univ _, (mem_filter.mp hz).2 m (by simp) m' (by simp)⟩
 
 /-- The count of colliding challenges for a list of `n` messages, divided by the size of the
-challenge space, is at most `P.collisionError n`. For a uniform draw from a nonempty challenge
+challenge space, is at most `P.collisionProbBound n`. For a uniform draw from a nonempty challenge
 space, this bounds the probability of a collision. -/
 theorem CollisionBound.collision_prob_le [DecidableEq F] [Fintype Chal] [Fintype Idx]
     {P : OutOfDomainSample F c Chal Idx} (hP : P.CollisionBound) (L : Finset (Fin (2 ^ c) → F)) :
     ((univ.filter fun z : Chal =>
-      ∃ m ∈ L, ∃ m' ∈ L, m ≠ m' ∧ AgreeOn (P.weights z) m m').card : ℚ) /
-        Fintype.card Chal ≤ P.collisionError L.card := by
+      ∃ m ∈ L, ∃ m' ∈ L, m ≠ m' ∧ AgreeOnWeights (P.weights z) m m').card : ℚ) /
+        Fintype.card Chal ≤ P.collisionProbBound L.card := by
   exact div_le_div_of_nonneg_right (Nat.cast_le.mpr (hP.collision_le L))
     (Nat.cast_nonneg _)
 
@@ -211,32 +212,32 @@ theorem ofProductEncoding_collisionBound {ι : Type*} [DecidableEq F] [Fintype F
 /-- The univariate out-of-domain sample of the monomial encoding over the power factors, where
 `evalAt m y = ∑ w, m w * y ^ w`. -/
 def monomial {ι : Type*} (dom : ι ↪ F) (c : ℕ) : OutOfDomainSample F c F Unit :=
-  ofProductEncoding (ProductEncoding.powMonomial dom c)
+  ofProductEncoding (ProductEncoding.monomial dom c)
 
 /-- The univariate out-of-domain sample of the multilinear encoding over the power factors, where
 `evalAt m y` is the multilinear value of `m` at `(y, y ^ 2, y ^ 4, …)`. -/
-def lagrange {ι : Type*} (dom : ι ↪ F) (c : ℕ) : OutOfDomainSample F c F Unit :=
-  ofProductEncoding (ProductEncoding.powLagrange dom c)
+def powMultilinear {ι : Type*} (dom : ι ↪ F) (c : ℕ) : OutOfDomainSample F c F Unit :=
+  ofProductEncoding (ProductEncoding.powMultilinear dom c)
 
 /-- The univariate out-of-domain sample of the monomial encoding over the novel basis `β`, where
 `evalAt m y` evaluates `m` in the novel polynomial basis at `y`. -/
 def novelBasis {ι : Type*} (dom : ι ↪ F) (c : ℕ) (β : ℕ → F)
     (hβ : AdditiveNTT.Coset.Independent β c) : OutOfDomainSample F c F Unit :=
-  ofProductEncoding (ProductEncoding.novelMonomial dom c β hβ)
+  ofProductEncoding (ProductEncoding.novelBasis dom c β hβ)
 
-/-- The sample of `powMonomial` obeys the collision bound. -/
+/-- The sample of `monomial` obeys the collision bound. -/
 theorem monomial_collisionBound {ι : Type*} [DecidableEq F] [Fintype F] (dom : ι ↪ F)
     (c : ℕ) :
     (monomial dom c).CollisionBound :=
   ofProductEncoding_collisionBound _
 
-/-- The sample of `powLagrange` obeys the collision bound. -/
-theorem lagrange_collisionBound {ι : Type*} [DecidableEq F] [Fintype F] (dom : ι ↪ F)
+/-- The sample of `powMultilinear` obeys the collision bound. -/
+theorem powMultilinear_collisionBound {ι : Type*} [DecidableEq F] [Fintype F] (dom : ι ↪ F)
     (c : ℕ) :
-    (lagrange dom c).CollisionBound :=
+    (powMultilinear dom c).CollisionBound :=
   ofProductEncoding_collisionBound _
 
-/-- The sample of `novelMonomial` obeys the collision bound. -/
+/-- The sample of `novelBasis` obeys the collision bound. -/
 theorem novelBasis_collisionBound {ι : Type*} [DecidableEq F] [Fintype F] (dom : ι ↪ F)
     (c : ℕ) (β : ℕ → F) (hβ : AdditiveNTT.Coset.Independent β c) :
     (novelBasis dom c β hβ).CollisionBound :=
@@ -260,7 +261,7 @@ is `MvPolynomial.card_eval_MLE'_eq_le` for the equality weights. -/
 theorem card_eq_pair_le [DecidableEq F] [Fintype F] (κ : ℕ) {m m' : Fin (2 ^ κ) → F}
     (hne : m ≠ m') :
     (univ.filter fun z : Fin κ → F =>
-      AgreeOn (fun _ : Unit => EvaluableWeight.eq z) m m').card ≤
+      AgreeOnWeights (fun _ : Unit => EvaluableWeight.eq z) m m').card ≤
         κ * Fintype.card F ^ (κ - 1) := by
   refine (card_le_card fun z hz => ?_).trans (MvPolynomial.card_eval_MLE'_eq_le hne)
   refine mem_filter.mpr ⟨mem_univ _, ?_⟩
@@ -313,10 +314,10 @@ bound). -/
 theorem block_pair_le [DecidableEq F] [Fintype Chal] [Fintype Idx]
     {P : OutOfDomainSample F c Chal Idx} (hP : P.CollisionBound) (s : ℕ) (m m' : Fin (2 ^ c) → F)
     (hne : m ≠ m') :
-    (univ.filter fun z : Fin s → Chal => AgreeOn ((P.block s).weights z) m m').card ≤
+    (univ.filter fun z : Fin s → Chal => AgreeOnWeights ((P.block s).weights z) m m').card ≤
       P.maxCollisions ^ s := by
   classical
-  let A := univ.filter fun z : Chal => AgreeOn (P.weights z) m m'
+  let A := univ.filter fun z : Chal => AgreeOnWeights (P.weights z) m m'
   refine le_trans ?_ (Nat.pow_le_pow_left (hP.pair_le m m' hne) s)
   rw [← card_filter_forall_mem_fin A s]
   refine card_le_card fun z hz => mem_filter.mpr ⟨mem_univ _, fun i => ?_⟩
