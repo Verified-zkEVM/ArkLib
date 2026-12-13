@@ -21,9 +21,8 @@ ported from leanVM.
 * At degree zero over `ZMod 5`, allowing a constant multiplier witness gives a bound of 10.
 * Over `ZMod 13`, the fold of the constant words `(1, 0)` admits an escape at `(0, 1)` for
   `Bp = True`. It rejects that challenge for `Bp = False` and rejects `(1, 0)` for either.
-* The integer count applies at the worked example
-  `(n, d, A, m, D, B) = (2²⁰, 2¹⁸, 576717, 3, 49, 560000)`
-  of Remark 5.3 of [CWYZ26].
+* The integer count applies at the parameters `(n, d, A, m, D) = (2²⁰, 2¹⁸, 576717, 3, 49)`
+  from Remark 5.3 of [CWYZ26], with `B` changed from `567980` to `560000`.
 
 ## References
 

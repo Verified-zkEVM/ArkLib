@@ -45,10 +45,10 @@ fold is `V + (α + β X) U` for a pair `(U, V)` of that list. The discrepancy be
 hypothesis, so it has at most `2 q` zeros. The predicate `Bp` is arbitrary, so the count
 serves any invariant on pairs.
 
-The exceptional set of `ReedSolomon.IsInterleavedAffineExceptional` requires witnesses `V` of
-degree `< d`. At `d = 0` this forces `V = 0`, while the natural-number bound `d - 1 = 0` allows
-constant `V`. The set `ReedSolomon.IsInterleavedAffineExceptionalNat` uses the bound
-`degree V ≤ (d - 1 : ℕ)` and is contained in the first set. The count
+The exceptional set of `ReedSolomon.IsInterleavedAffineExceptional` requires witnesses `U` of
+degree `< d`. At `d = 0` this forces `U = 0`, while the natural-number bound `d - 1 = 0` allows
+constant `U`. The set `ReedSolomon.IsInterleavedAffineExceptionalNat` uses the bound
+`degree U ≤ (d - 1 : ℕ)` and is contained in the first set. The count
 `ReedSolomon.card_foldBadR_le_of_degree_le` with this smaller set is at least as strong as
 `ReedSolomon.card_foldBadR_le`, and strictly stronger at `d = 0`. The two coincide for `d ≥ 1`.
 

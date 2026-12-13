@@ -21,8 +21,9 @@ exponent `1` and stack size `2^16`. Its six rounds have the witnesses `(m, D, B)
 `qE = 2^128` and fold budget `foldBudget = 2^10`, and at other positive field sizes.
 
 * The closed form `ReedSolomon.sixSum` matches the interpolation sum.
-* `ReedSolomon.admissibleFast` agrees with `ReedSolomon.IntegerAffineParams` at the worked
-  example `(2²⁰, 2¹⁸, 576717, 3, 49, 560000)` of Remark 5.3 of [CWYZ26], and rejects the same
+* `ReedSolomon.admissibleFast` agrees with `ReedSolomon.IntegerAffineParams` at the parameters
+  `(n, d, A, m, D) = (2²⁰, 2¹⁸, 576717, 3, 49)` from Remark 5.3 of [CWYZ26], with `B` changed
+  from `567980` to `560000`, and rejects the same
   tuples as `ReedSolomon.IntegerAffineParams` does.
 * `ReedSolomon.foldRoundOK` accepts the rounds of the level at `qE`, and rejects the invalid
   field size `1`, an insufficient budget and each broken condition.
