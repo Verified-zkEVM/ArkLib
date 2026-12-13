@@ -193,7 +193,9 @@ entry says so, the specification is not claimed to be executable.
   `Fri.fri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness, and
   [`Fri/MeasuredKnowledge.lean`](ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean) defines
   `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that their composed
-  program computes `extractAlong`, and bounds its cost. No production protocol instantiates the
+  program computes `extractAlong`, and bounds its cost.
+  `Fri.fri_classicalKnowledgeSoundnessWithResources` proves straight-line knowledge soundness of
+  FRI with that extractor and budget. No production protocol instantiates the
   state-restoration theorems yet. The old generic implementation that lived under
   `ArkLib/Interactive/Oracle/` was retired, and that path now holds current oracle modules; the
   [migration list](docs/design/interaction-layer/migration-list.md) records its replacements. The
@@ -205,10 +207,11 @@ entry says so, the specification is not claimed to be executable.
   stages for knowledge state functions
   (`Interactive/Security/RoundByRound/MeasuredExtraction.lean`).
   Composition (`MeasuredStages.programAlong`) preserves the named extractor and sums its stage
-  budgets. FRI's measured stages are the production client. State-restoration and Fiat–Shamir
-  knowledge soundness have measured forms
-  ([D23](docs/design/interaction-rebuild/D23-resource-indexed-security.md)). An end-to-end
-  measured knowledge-soundness theorem for FRI remains open. The
+  budgets. FRI's measured stages are the production client, and
+  `Fri.fri_classicalKnowledgeSoundnessWithResources` is FRI's end-to-end measured
+  knowledge-soundness theorem. State-restoration and Fiat–Shamir knowledge soundness have
+  measured forms ([D23](docs/design/interaction-rebuild/D23-resource-indexed-security.md)),
+  which FRI does not instantiate yet. The
   [extractor-efficiency design](docs/design/03a-extractor-efficiency.md) states their accounting scope.
 - **Commitment games**: binding and extractability experiments that keep the oracle state left by
   setup ([`Commitments/Functional/Basic.lean`](ArkLib/Commitments/Functional/Basic.lean)).

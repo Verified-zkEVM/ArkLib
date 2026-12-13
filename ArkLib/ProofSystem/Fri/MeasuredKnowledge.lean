@@ -83,10 +83,10 @@ to the final polynomial and to its length is not charged in `ExtractionCost.lean
   terminal conditions rewrite it to `boundaryRelation` (`boundaryRelationNat_of_lt`). The state
   function of `fri` weakens the input relation `boundaryRelationNat 0` to `proximityRelation`
   (`KnowledgeStateFunction.weakenInput`), which is the same relation.
-* **End to end.** A straight-line or state-restoration knowledge theorem for `fri` with this
-  extractor and this budget is intended, and it is not proved here. The straight-line form would
-  apply `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`. The Choreo
-  state-restoration theorem has no measured form yet.
+* **End to end.** `MeasuredKnowledgeSoundness.lean` proves straight-line knowledge soundness of
+  `fri` with the extractor of this state function and this budget
+  (`fri_classicalKnowledgeSoundnessWithResources`). A state-restoration knowledge theorem with
+  them is intended, not existing. The Choreo state-restoration theorem has no measured form yet.
 
 ## References
 

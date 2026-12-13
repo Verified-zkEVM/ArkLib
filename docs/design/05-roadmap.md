@@ -236,10 +236,11 @@ clients are acceptance fixtures. The measured straight-line theorems
 Choreo forms) bound the stage programs by one common step bound per move, and so do the measured
 state-restoration and Fiat–Shamir theorems
 (`Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`,
-`Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`). One piece remains
-open: an end-to-end measured knowledge-soundness theorem for FRI. FRI's round-by-round knowledge
-soundness (`Fri.fri_rbrKnowledgeSoundness`) and its
-stage programs exist. A measured form of
+`Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`). The oracle form
+gives FRI's end-to-end measured knowledge soundness
+(`Fri.fri_classicalKnowledgeSoundnessWithResources`). One piece remains open: measured
+state-restoration and Fiat–Shamir knowledge for FRI. FRI's round-by-round knowledge soundness
+(`Fri.fri_rbrKnowledgeSoundness`) and its stage programs exist. A measured form of
 `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied
 oracle state function, with its local bound, and a lemma that transports `extractAlong` from the
 plain image to the oracle function at `p.ofPlainTranscript tr`. Today
