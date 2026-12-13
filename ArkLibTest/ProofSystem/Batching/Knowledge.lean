@@ -24,7 +24,7 @@ and the output relation holds when the combined target is the combination of the
 The identity extractor of the knowledge state function returns the state it is given. The general
 step `Batching.batch`, whose output map reads the statement and the seed, is checked at `k = 1`
 with the output `(ρ, t)`: two seeds give different outputs with the same combined claim. At
-`k = 2`, the count of bad seeds at one claim needs a true vector for that claim only
+`k = 2`, the count of bad seeds at one claim needs a reference vector for that claim only
 (`Batching.card_badSeed_combineByPowers_le_of_exists`).
 
 ## References
@@ -152,15 +152,15 @@ def accepts {k : ℕ} (targets t : Fin k → F) (σ : F) : Bool :=
     (powerBatchGenerator F 3) (relIn 3) (relOut 3)).extractAlong
     (claims ![1, 2, 3], ![0, 2, 4]) ⟨(2 : F), ⟨⟩⟩ true
 
-/-! ### The true vector and the error -/
+/-! ### The reference vector and the error -/
 
 /-- The empty output relation at `k = 0`: no combined claim is accepted. -/
 def relNone :
     Set (((F × (Fin 0 → F) × ((i : Fin 0) → Unit)) × (ValuesOracle 0).Data) × Bool) := ∅
 
-/-- At `k = 0`, the empty output relation has a true vector: no pair is bad. -/
-theorem hasTrueVector_zero :
-    Batching.HasTrueVector (Stmt := fun _ => Unit) (B := ValuesOracle 0) (W := Bool)
+/-- At `k = 0`, the empty output relation has a reference vector: no pair is bad. -/
+theorem hasReferenceVector_zero :
+    Batching.HasReferenceVector (Stmt := fun _ => Unit) (B := ValuesOracle 0) (W := Bool)
       (powerBatchGenerator F 0) (relIn 0) relNone :=
   fun _ _ => ⟨0, fun _ _ _ h => h.elim⟩
 
@@ -173,13 +173,13 @@ example :
       (fun x (w : Bool) => (x, w) ∈ relIn 0) (fun _ _ o (w : Bool) => (o, w) ∈ relNone)
       ⟨uniformDraw (Batching.combineClaimsProtocolSpec F)⟩
       (fun _ => ((0 - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) :=
-  Batching.combineByPowers_rbrKnowledgeSoundness hasTrueVector_zero
+  Batching.combineByPowers_rbrKnowledgeSoundness hasReferenceVector_zero
 
-/-- The claim languages have a true vector: the true values of the oracle, at every state. -/
+/-- The claim languages have a reference vector: the true values of the oracle, at every state. -/
 example (k : ℕ) :
-    Batching.HasTrueVector (Stmt := fun _ => Unit) (B := ValuesOracle k) (W := Bool)
+    Batching.HasReferenceVector (Stmt := fun _ => Unit) (B := ValuesOracle k) (W := Bool)
       (powerBatchGenerator F k) (relIn k) (relOut k) :=
-  Batching.hasTrueVector_claimsLanguage (value k) _
+  Batching.hasReferenceVector_claimsLanguage (value k) _
 
 /-- **Knowledge soundness of batching three claims by powers**, at the error `(3 - 1) / 7 = 2 / 7`
 and at every prover state. The subtraction `3 - 1` takes place in `ℕ`, the numerator `2` is cast
@@ -196,7 +196,8 @@ example :
 example :
     Nat.card {σ : F // Batching.BadSeed (powerBatchGenerator F 3) (relIn 3) (relOut 3)
       (claims ![1, 2, 3]) ![0, 2, 4] σ} ≤ 3 - 1 :=
-  Batching.card_badSeed_combineByPowers_le (Batching.hasTrueVector_claimsLanguage (value 3) _) _ _
+  Batching.card_badSeed_combineByPowers_le
+    (Batching.hasReferenceVector_claimsLanguage (value 3) _) _ _
 
 /-! ### The general step and the count at one claim -/
 
@@ -251,7 +252,7 @@ example :
       (Batching.batch (ValuesOracle 0) F 1 valueOne outPair Bool)).rbrKnowledgeSoundnessOfNodes
       (fun x w => (x, w) ∈ relIn1) (fun _ _ o w => (o, w) ∈ relOut1)
       ⟨uniformDraw (Batching.combineClaimsProtocolSpec F)⟩ (fun _ => 0) := by
-  have h : ∀ s o, Batching.HasBatchVectorAt relIn1 relOut1 valueOne outPair s o := by
+  have h : ∀ s o, Batching.HasReferenceVectorAt relIn1 relOut1 valueOne outPair s o := by
     intro s o
     refine ⟨0, ?_⟩
     intro w ρ hin hout
@@ -294,8 +295,9 @@ example (σ : F) :
   (Batching.combinedClaim (powerBatchGenerator F 2) (claims ![0, 0]) σ).1 == 0).length
 
 /-- **The count at one claim**: at the targets `(0, 1)`, at most `2 - 1 = 1` seed is bad. The
-vector `(0, 0)` is the true vector of this claim alone. At the targets `(0, 0)`, all seven seeds
-are bad, so this relation has no true vector at every claim. The count at `(0, 1)` still holds. -/
+vector `(0, 0)` is the reference vector of this claim alone. At the targets `(0, 0)`, all seven
+seeds are bad, so this relation has no reference vector at every claim. The count at `(0, 1)` still
+holds. -/
 example :
     Nat.card {σ : F // Batching.BadSeed (powerBatchGenerator F 2) relIn2 relOut2
       (claims ![0, 1]) ![0, 0] σ} ≤ 2 - 1 :=
@@ -305,8 +307,8 @@ example :
       change (powerBatchGenerator F 2 σ ⬝ᵥ fun i => (claims ![0, 1] i).1) = 0 at h
       exact h⟩⟩
 
-/-- A global true vector would bound the seven bad seeds at `(0, 0)` by one. -/
-example : ¬ Batching.HasTrueVector (powerBatchGenerator F 2) relIn2 relOut2 := by
+/-- A global reference vector would bound the seven bad seeds at `(0, 0)` by one. -/
+example : ¬ Batching.HasReferenceVector (powerBatchGenerator F 2) relIn2 relOut2 := by
   classical
   intro h
   have hall (σ : F) : Batching.BadSeed (powerBatchGenerator F 2) relIn2 relOut2
@@ -348,11 +350,11 @@ info: 'Batching.combineClaims_perfectlyComplete_of_forall' depends on axioms:
 #print axioms Batching.combineClaims_perfectlyComplete_of_forall
 
 /--
-info: 'Batching.hasTrueVector_claimsLanguage' depends on axioms:
+info: 'Batching.hasReferenceVector_claimsLanguage' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Batching.hasTrueVector_claimsLanguage
+#print axioms Batching.hasReferenceVector_claimsLanguage
 
 /--
 info: 'Batching.exists_orthogonal_of_badSeed' depends on axioms:

@@ -35,7 +35,7 @@ protocol
 
 A pair of a state `w` and a seed `σ` is *bad* for the claim `(c, o)` when `w` is outside the input
 relation at `(c, o)` and the combined claim is in the output relation at `w`. The step has a
-*true vector* when each claim `(c, o)` has a vector `a : ℓ → F`, fixed before the state and the
+*reference vector* when each claim `(c, o)` has a vector `a : ℓ → F`, fixed before the state and the
 seed, such that every bad pair makes `a` differ from the claimed targets and makes the two
 combinations `G σ ⬝ᵥ (claimed targets)` and `G σ ⬝ᵥ a` equal. If a bad pair exists, the claimed
 targets minus `a` form a nonzero vector, and every bad seed has weights orthogonal to that same
@@ -57,14 +57,14 @@ seeds are bad (`Batching.card_badSeed_combineByPowers_le`).
   `σ`.
 * `Batching.BadSeed G relIn relOut c o σ`: some state outside the input relation at `(c, o)` puts
   the combined claim at `σ` in the output relation.
-* `Batching.HasTrueVector G relIn relOut`: each claim has a vector fixed before the state and
+* `Batching.HasReferenceVector G relIn relOut`: each claim has a vector fixed before the state and
   seed. For every bad pair, this vector differs from the targets but has the same weighted sum.
 * `Batching.combineClaimsKnowledgeStateFunction G relIn relOut`: the knowledge state function of
   `combineClaims G W`, whose extractor keeps the state.
 * `Batching.combineByPowers F k W`: `combineClaims` with the powers generator of `k` weights.
 * `Batching.batch B F k value out W`: batching by powers with any statement, claimed values
   `value s` and output map `out s ρ t`, as a checked challenge (`Choreo.sampleChallenge`).
-* `Batching.HasBatchVectorAt relIn relOut value out s o`: the claim `(s, o)` of `batch` has a
+* `Batching.HasReferenceVectorAt relIn relOut value out s o`: the claim `(s, o)` of `batch` has a
   vector fixed before the state and the seed.
 * `Batching.batchKnowledgeStateFunction`: the knowledge state function of `batch`, whose extractor
   keeps the state.
@@ -73,12 +73,12 @@ seeds are bad (`Batching.card_badSeed_combineByPowers_le`).
 
 * `Batching.combineClaims_perfectlyComplete_of_forall`: the step is perfectly complete when the
   input relation is carried into the output relation at every seed.
-* `Batching.hasTrueVector_claimsLanguage`: the true values of `claimsLanguage` and
-  `combinedLanguage` are a true vector, at every prover state.
-* `Batching.exists_orthogonal_of_badSeed`: with a true vector, every bad seed has weights
+* `Batching.hasReferenceVector_claimsLanguage`: the true values of `claimsLanguage` and
+  `combinedLanguage` are a reference vector, at every prover state.
+* `Batching.exists_orthogonal_of_badSeed`: with a reference vector, every bad seed has weights
   orthogonal to the same nonzero vector.
-* `Batching.prEvent_badSeed_le`: with a true vector, the uniform seed is bad with probability at
-  most the error `ε` of the generator.
+* `Batching.prEvent_badSeed_le`: with a reference vector, the uniform seed is bad with probability
+  at most the error `ε` of the generator.
 * `Batching.combineClaimsKnowledgeStateFunction_locallyBounded`,
   `Batching.combineClaims_extractAlong`, `Batching.combineClaims_rbrKnowledgeSoundness`,
   `Batching.combineClaims_rbrKnowledgeSoundness_of_isZeroEvading`: the knowledge state function is
@@ -87,8 +87,8 @@ seeds are bad (`Batching.card_badSeed_combineByPowers_le`).
 * `Batching.combineByPowers_perfectlyComplete`, `Batching.card_badSeed_combineByPowers_le`,
   `Batching.combineByPowers_rbrKnowledgeSoundness`: the powers generator is complete, has at most
   `k - 1` bad seeds and is knowledge sound at `(k - 1) / |F|`.
-* `Batching.card_badSeed_combineByPowers_le_of_exists`: the count at one claim needs a true vector
-  for that claim only.
+* `Batching.card_badSeed_combineByPowers_le_of_exists`: the count at one claim needs a reference
+  vector for that claim only.
 * `Batching.batch_perfectlyComplete`, `Batching.batch_extractAlong`, `Batching.card_badBatch_le`,
   `Batching.batchKnowledgeStateFunction_locallyBounded`, `Batching.batch_rbrKnowledgeSoundness`:
   completeness, read-back, the count of at most `k - 1` bad seeds at one claim, the local bound and
@@ -109,10 +109,10 @@ seeds are bad (`Batching.card_badSeed_combineByPowers_le`).
   statements. `batch` records one always-passing check and calls `out s ρ t` with the original
   statement, the seed and the combined target. This lets `out` use the seed even when the weights
   do not determine it, as happens for a single claim. A knowledge soundness statement for `batch`
-  needs a true vector at each claim, and the count of bad seeds at one claim needs it at that
+  needs a reference vector at each claim, and the count of bad seeds at one claim needs it at that
   claim only.
 * **The state does not enter the error.** The error `ε` bounds the seeds that are bad for some
-  state, which is a bound on the union over `w`. A true vector makes this bound the same as the
+  state, which is a bound on the union over `w`. A reference vector makes this bound the same as the
   one for a single state.
 
 ## References
@@ -130,7 +130,7 @@ open Interactive Interactive.Choreo Interaction OracleComp CoreDefinitions Proba
 
 variable {S ℓ F W : Type} {Stmt : ℓ → Type} {B : OracleBundle}
 
-/-! ### Bad seeds and the true vector -/
+/-! ### Bad seeds and the reference vector -/
 
 section BadSeeds
 
@@ -149,10 +149,10 @@ def BadSeed (G : Generator S ℓ F) (relIn : Set (((((i : ℓ) → F × Stmt i))
     (c : (i : ℓ) → F × Stmt i) (o : B.Data) (σ : S) : Prop :=
   sampleBadChallenge relIn relOut (combinedClaim G) c o σ
 
-/-- **The true vector of a batching step.** Each claim `(c, o)` has a vector `a : ℓ → F`, fixed
+/-- **The reference vector of a batching step.** Each claim `(c, o)` has a vector `a : ℓ → F`, fixed
 before the state `w` and the seed `σ`. Every bad pair `(w, σ)` makes `a` differ from the claimed
 targets `((c i).1)ᵢ` and makes the two combinations equal: `G σ ⬝ᵥ ((c i).1)ᵢ = G σ ⬝ᵥ a`. -/
-def HasTrueVector (G : Generator S ℓ F)
+def HasReferenceVector (G : Generator S ℓ F)
     (relIn : Set (((((i : ℓ) → F × Stmt i)) × B.Data) × W))
     (relOut : Set ((((F × (ℓ → F) × ((i : ℓ) → Stmt i))) × B.Data) × W)) : Prop :=
   ∀ (c : (i : ℓ) → F × Stmt i) (o : B.Data), ∃ a : ℓ → F, ∀ (w : W) (σ : S),
@@ -198,12 +198,12 @@ section Languages
 variable [Fintype ℓ] [Semiring F] (value : (i : ℓ) → Stmt i → B.Data → F)
   (G : Generator S ℓ F)
 
-/-- **The claim languages have a true vector.** Take the input relation of the families of true
+/-- **The claim languages have a reference vector.** Take the input relation of the families of true
 claims (`claimsLanguage`) and the output relation of the true combined claims
 (`combinedLanguage`), each at every state `w : W`. The true values `(value i (c i).2 o)ᵢ` are a
-true vector, fixed before the state and the seed. -/
-theorem hasTrueVector_claimsLanguage :
-    HasTrueVector (W := W) G {q | q.1 ∈ claimsLanguage value}
+reference vector, fixed before the state and the seed. -/
+theorem hasReferenceVector_claimsLanguage :
+    HasReferenceVector (W := W) G {q | q.1 ∈ claimsLanguage value}
       {q | q.1 ∈ combinedLanguage value} := by
   intro c o
   refine ⟨fun i => value i (c i).2 o, ?_⟩
@@ -212,7 +212,7 @@ theorem hasTrueVector_claimsLanguage :
 
 end Languages
 
-/-! ### The bad seeds of a step with a true vector -/
+/-! ### The bad seeds of a step with a reference vector -/
 
 section Orthogonal
 
@@ -222,9 +222,9 @@ variable [Fintype ℓ] [Ring F] {G : Generator S ℓ F}
 
 /-- **Every bad seed annihilates the same nonzero vector.** Suppose that the step has a true
 vector and that some seed is bad at the claim `(c, o)`. Then there is one nonzero vector `v`, the
-claimed targets minus the true vector, such that every bad seed has weights `G σ` orthogonal to
+claimed targets minus the reference vector, such that every bad seed has weights `G σ` orthogonal to
 `v`. The vector does not depend on the state that makes the seed bad. -/
-theorem exists_orthogonal_of_badSeed (h : HasTrueVector G relIn relOut)
+theorem exists_orthogonal_of_badSeed (h : HasReferenceVector G relIn relOut)
     (c : (i : ℓ) → F × Stmt i) (o : B.Data) (hbad : ∃ σ, BadSeed G relIn relOut c o σ) :
     ∃ v : ℓ → F, v ≠ 0 ∧ ∀ σ, BadSeed G relIn relOut c o σ → G σ ⬝ᵥ v = 0 := by
   obtain ⟨a, ha⟩ := h c o
@@ -233,11 +233,11 @@ theorem exists_orthogonal_of_badSeed (h : HasTrueVector G relIn relOut)
   rintro σ ⟨w, hin, hout⟩
   rw [dotProduct_sub, (ha w σ hin hout).2, sub_self]
 
-/-- **The bad seeds are a bounded event.** Suppose that the step has a true vector, and that the
-weights of a uniform seed are orthogonal to each fixed nonzero vector with probability at most
+/-- **The bad seeds are a bounded event.** Suppose that the step has a reference vector, and that
+the weights of a uniform seed are orthogonal to each fixed nonzero vector with probability at most
 `ε`. Then a uniform seed is bad at each claim `(c, o)` with probability at most `ε`. Without a
 bad pair, no seed is bad. Otherwise the bad seeds are in the event of a single nonzero vector. -/
-theorem prEvent_badSeed_le [SampleableType S] (h : HasTrueVector G relIn relOut) {ε : ℝ≥0∞}
+theorem prEvent_badSeed_le [SampleableType S] (h : HasReferenceVector G relIn relOut) {ε : ℝ≥0∞}
     (hG : ∀ v : ℓ → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε)
     (c : (i : ℓ) → F × Stmt i) (o : B.Data) :
     Pr{let σ ← $ᵗ S}[BadSeed G relIn relOut c o σ] ≤ ε := by
@@ -317,12 +317,12 @@ variable [Fintype ℓ] [Ring F] [SampleableType S] {G : Generator S ℓ F}
   {relIn : Set (((((i : ℓ) → F × Stmt i)) × B.Data) × W)}
   {relOut : Set ((((F × (ℓ → F) × ((i : ℓ) → Stmt i))) × B.Data) × W)}
 
-/-- **The local bound of `combineClaims`.** Suppose that the step has a true vector, and that the
-weights of a uniform seed are orthogonal to each fixed nonzero vector with probability at most
+/-- **The local bound of `combineClaims`.** Suppose that the step has a reference vector, and that
+the weights of a uniform seed are orthogonal to each fixed nonzero vector with probability at most
 `ε`. Then the knowledge state function of `combineClaims` is locally bounded with the error `ε`
 at its seed. -/
 theorem combineClaimsKnowledgeStateFunction_locallyBounded
-    (h : HasTrueVector G relIn relOut) {ε : ℝ≥0∞}
+    (h : HasReferenceVector G relIn relOut) {ε : ℝ≥0∞}
     (hG : ∀ v : ℓ → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (combineClaimsKnowledgeStateFunction G relIn relOut).LocallyBoundedOfNodes
       ⟨uniformDraw (combineClaimsProtocolSpec S)⟩ (fun _ => ε) := by
@@ -335,13 +335,13 @@ theorem combineClaimsKnowledgeStateFunction_locallyBounded
   | down _ tail => cases tail
 
 /-- **Round-by-round knowledge soundness of `combineClaims`**, with error `ε` at the seed, for
-every type `W` of prover state. Suppose that the step has a true vector, and that the weights of a
-uniform seed are orthogonal to each fixed nonzero vector with probability at most `ε`. Then the
+every type `W` of prover state. Suppose that the step has a reference vector, and that the weights
+of a uniform seed are orthogonal to each fixed nonzero vector with probability at most `ε`. Then the
 oracle verifier of `combineClaims G W` is round-by-round knowledge sound with the error `ε` at its
 seed, with the knowledge state function `combineClaimsKnowledgeStateFunction`, whose extractor
 keeps the state. -/
 theorem combineClaims_rbrKnowledgeSoundness
-    (h : HasTrueVector G relIn relOut) {ε : ℝ≥0∞}
+    (h : HasReferenceVector G relIn relOut) {ε : ℝ≥0∞}
     (hG : ∀ v : ℓ → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (oracleVerifier (combineClaims (Stmt := Stmt) (B := B) G W)).rbrKnowledgeSoundnessOfNodes
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
@@ -356,7 +356,7 @@ theorem combineClaims_rbrKnowledgeSoundness_of_isZeroEvading {F : Type} [Field F
     {G : Generator S ℓ F}
     {relIn : Set (((((i : ℓ) → F × Stmt i)) × B.Data) × W)}
     {relOut : Set ((((F × (ℓ → F) × ((i : ℓ) → Stmt i))) × B.Data) × W)}
-    (h : HasTrueVector G relIn relOut) {ε : unitInterval} (hG : IsZeroEvadingGenerator G ε) :
+    (h : HasReferenceVector G relIn relOut) {ε : unitInterval} (hG : IsZeroEvadingGenerator G ε) :
     (oracleVerifier (combineClaims (Stmt := Stmt) (B := B) G W)).rbrKnowledgeSoundnessOfNodes
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
       ⟨uniformDraw (combineClaimsProtocolSpec S)⟩ (fun _ => ENNReal.ofReal ε) := by
@@ -390,12 +390,12 @@ def batch (B : OracleBundle) (F : Type) [Field F] (k : ℕ) {StmtIn StmtOut : Ty
   sampleChallenge F (fun _ => true) fun s ρ => out s ρ (powerBatchGenerator F k ρ ⬝ᵥ value s)
 
 variable (relIn relOut) in
-/-- **The true vector of a batching step at one claim.** The claim `(s, o)` has a vector
+/-- **The reference vector of a batching step at one claim.** The claim `(s, o)` has a vector
 `a : Fin k → F`, fixed before the state `w` and the seed `ρ`. Every pair `(w, ρ)` with `w` outside
 the input relation at `(s, o)` and the output of `batch` at `ρ` in the output relation at `w`
 makes `a` differ from the claimed values `value s`, and makes the two combinations
 `(1, ρ, …, ρ^(k-1)) ⬝ᵥ value s` and `(1, ρ, …, ρ^(k-1)) ⬝ᵥ a` equal. -/
-def HasBatchVectorAt (value : StmtIn → Fin k → F) (out : StmtIn → F → F → StmtOut)
+def HasReferenceVectorAt (value : StmtIn → Fin k → F) (out : StmtIn → F → F → StmtOut)
     (s : StmtIn) (o : B.Data) : Prop :=
   ∃ a : Fin k → F, ∀ (w : W) (ρ : F), ((s, o), w) ∉ relIn →
     ((out s ρ (powerBatchGenerator F k ρ ⬝ᵥ value s), o), w) ∈ relOut →
@@ -432,12 +432,12 @@ theorem batch_extractAlong [SampleableType F] (stmt : StmtIn × B.Data)
   exact sampleChallengeKnowledgeStateFunction_extractAlong stmt tr w
 
 /-- **At most `k - 1` seeds are bad at one claim**, for any output map. Suppose that the claim
-`(s, o)` has a true vector (`Batching.HasBatchVectorAt`). Then at most `k - 1` seeds `ρ` are bad
-at `(s, o)`, that is, `Choreo.sampleBadChallenge` holds for at most `k - 1` seeds. If some seed is
-bad, every bad seed is a root of the same nonzero polynomial of degree less than `k`. Otherwise no
-seed is bad. The other claims need no true vector. -/
+`(s, o)` has a reference vector (`Batching.HasReferenceVectorAt`). Then at most `k - 1` seeds `ρ`
+are bad at `(s, o)`, that is, `Choreo.sampleBadChallenge` holds for at most `k - 1` seeds. If some
+seed is bad, every bad seed is a root of the same nonzero polynomial of degree less than `k`.
+Otherwise no seed is bad. The other claims need no reference vector. -/
 theorem card_badBatch_le [Finite F] (s : StmtIn) (o : B.Data)
-    (h : HasBatchVectorAt relIn relOut value out s o) :
+    (h : HasReferenceVectorAt relIn relOut value out s o) :
     Nat.card {ρ : F // sampleBadChallenge relIn relOut
       (fun s ρ => out s ρ (powerBatchGenerator F k ρ ⬝ᵥ value s)) s o ρ} ≤ k - 1 := by
   classical
@@ -458,11 +458,11 @@ theorem card_badBatch_le [Finite F] (s : StmtIn) (o : B.Data)
     change (value s - a) ⬝ᵥ powerBatchGenerator F k ρ = 0
     rw [dotProduct_comm, dotProduct_sub, (ha w ρ hin hout).2, sub_self]
 
-/-- **The local bound of `batch`.** Suppose that every claim `(s, o)` has a true vector. Then the
-knowledge state function of `batch` is locally bounded with the error `(k - 1) / |F|` at its
+/-- **The local bound of `batch`.** Suppose that every claim `(s, o)` has a reference vector. Then
+the knowledge state function of `batch` is locally bounded with the error `(k - 1) / |F|` at its
 seed. -/
 theorem batchKnowledgeStateFunction_locallyBounded [SampleableType F]
-    (h : ∀ s o, HasBatchVectorAt relIn relOut value out s o) :
+    (h : ∀ s o, HasReferenceVectorAt relIn relOut value out s o) :
     (batchKnowledgeStateFunction relIn relOut value out (B := B) (W := W)).LocallyBoundedOfNodes
       ⟨uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done)⟩
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
@@ -475,7 +475,7 @@ vector. Then the oracle verifier of `batch` is round-by-round knowledge sound wi
 `(k - 1) / |F|` at its seed, with the knowledge state function `batchKnowledgeStateFunction`,
 whose extractor keeps the state. -/
 theorem batch_rbrKnowledgeSoundness [SampleableType F]
-    (h : ∀ s o, HasBatchVectorAt relIn relOut value out s o) :
+    (h : ∀ s o, HasReferenceVectorAt relIn relOut value out s o) :
     (oracleVerifier (batch B F k value out W)).rbrKnowledgeSoundnessOfNodes
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
       ⟨uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done)⟩
@@ -513,10 +513,10 @@ theorem combineByPowers_perfectlyComplete
   combineClaims_perfectlyComplete_of_forall _ W h
 
 /-- **At most `k - 1` seeds are bad at one claim.** Take a claim `(c, o)` and suppose that it has
-a true vector `a`, fixed before the state `w` and the seed `σ`: every bad pair makes `a` differ
+a reference vector `a`, fixed before the state `w` and the seed `σ`: every bad pair makes `a` differ
 from the claimed targets and makes the two combinations equal. Then at most `k - 1` seeds are bad
-at `(c, o)`. The other claims need no true vector. If some seed is bad, every bad seed is a root
-of the same nonzero polynomial of degree less than `k`, given by the difference of the claimed
+at `(c, o)`. The other claims need no reference vector. If some seed is bad, every bad seed is a
+root of the same nonzero polynomial of degree less than `k`, given by the difference of the claimed
 targets and `a`. Otherwise no seed is bad. -/
 theorem card_badSeed_combineByPowers_le_of_exists [Finite F]
     (c : (i : Fin k) → F × Stmt i) (o : B.Data)
@@ -530,22 +530,22 @@ theorem card_badSeed_combineByPowers_le_of_exists [Finite F]
     (value := fun c i => (c i).1)
     (out := fun c σ t => (t, powerBatchGenerator F k σ, fun i => (c i).2)) c o h
 
-/-- **At most `k - 1` seeds are bad.** Suppose that the batching by powers has a true vector.
+/-- **At most `k - 1` seeds are bad.** Suppose that the batching by powers has a reference vector.
 Then at most `k - 1` seeds `σ` are bad at each claim `(c, o)`. If some seed is bad, every bad seed
 is a root of the same nonzero polynomial of degree less than `k`, given by the difference of the
-claimed targets and the true vector. Otherwise no seed is bad. -/
+claimed targets and the reference vector. Otherwise no seed is bad. -/
 theorem card_badSeed_combineByPowers_le [Finite F]
-    (h : HasTrueVector (powerBatchGenerator F k) relIn relOut)
+    (h : HasReferenceVector (powerBatchGenerator F k) relIn relOut)
     (c : (i : Fin k) → F × Stmt i) (o : B.Data) :
     Nat.card {σ : F // BadSeed (powerBatchGenerator F k) relIn relOut c o σ} ≤ k - 1 := by
   exact card_badSeed_combineByPowers_le_of_exists c o (h c o)
 
 /-- **Round-by-round knowledge soundness of batching by powers**, at the error `(k - 1) / |F|`,
-for every type `W` of prover state. Suppose that the step has a true vector. Then the oracle
+for every type `W` of prover state. Suppose that the step has a reference vector. Then the oracle
 verifier of `combineByPowers F k W` is round-by-round knowledge sound with the error
 `(k - 1) / |F|` at its seed, and its extractor is the identity on `W`. -/
 theorem combineByPowers_rbrKnowledgeSoundness [SampleableType F]
-    (h : HasTrueVector (powerBatchGenerator F k) relIn relOut) :
+    (h : HasReferenceVector (powerBatchGenerator F k) relIn relOut) :
     (oracleVerifier (combineByPowers (Stmt := Stmt) (B := B) F k W)).rbrKnowledgeSoundnessOfNodes
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
       ⟨uniformDraw (combineClaimsProtocolSpec F)⟩
@@ -567,7 +567,7 @@ theorem combineByPowers_rbrKnowledgeSoundness_claimsLanguage [SampleableType F]
       (fun _ _ o (_ : W) => o ∈ combinedLanguage value)
       ⟨uniformDraw (combineClaimsProtocolSpec F)⟩
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
-  exact combineByPowers_rbrKnowledgeSoundness (hasTrueVector_claimsLanguage value _)
+  exact combineByPowers_rbrKnowledgeSoundness (hasReferenceVector_claimsLanguage value _)
 
 end Powers
 
