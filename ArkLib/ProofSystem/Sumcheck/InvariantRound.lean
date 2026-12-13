@@ -1,0 +1,528 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Tom Wambsgans, Quang Dao
+
+Derived-source notice:
+Copyright (c) 2026 leanEthereum
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Tom Wambsgans
+Modified for ArkLib: the round is a checked message and a checked challenge on the Interactive
+layer, indexed by the variables left, with a codec on the wire, a named knowledge state function
+and a loop that counts down
+Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
+formal/lean_vm/LeanVM/Protocol/ToArkLib/SumcheckRound.lean
+-/
+module
+
+public import ArkLib.ProofSystem.Sumcheck.CodecLoop
+public import ArkLib.Interactive.Choreo.CheckedSteps
+
+/-!
+# Sum-check rounds with an invariant and a domain that depends on the statement
+
+A Sum-check round reduces a claim with `k + 1` variables left to a claim with `k` variables left.
+`Summand.roundWith` and `WeightedSummand.roundWith` cover a round whose finite grid is fixed in
+advance, and whose weights are the weights of the grid. This file covers the other case: the
+finite list of points and weights that the verifier sums over depends on the public statement and
+on the stage, and the claim carries a side invariant that a protocol uses to remember facts the
+round does not touch. Normalized rounds (the weights `1 - α` at `0` and `α` at `1`, for a
+coordinate `α` of an equality point that the statement holds) are an example, and so is a round
+that sums over a list of points chosen by an earlier stage.
+
+An `InvariantFamily F Stmt In W d` says what the claim should be at every stage: from a statement
+`x : Stmt k` with `k` variables left, the oracle data `o` and the prover state `w`, it gives the
+true claim `claim k x o w`, and from `x : Stmt (k + 1)` the honest round polynomial
+`poly k x o w` of degree at most `d`, the weighted domain `domain k x` that the verifier sums over,
+the statement `fix k r x` after the challenge `r`, and the side condition `inv k x o w`. The
+relation `rel k` holds of a claim `(t, x)` when the invariant holds and `t` is the true claim.
+
+`Φ.round C k` is the round from `k + 1` variables left to `k`, with the polynomial sent through the
+codec `C`. It is two steps joined by `Choreo.bind`:
+
+```
+-- Φ.round C k
+protocol
+  input s
+  run Φ.sendMsg C k
+  run Φ.drawChallenge C k
+```
+
+`Φ.sendMsg C k` is a `Choreo.sendChecked` step: the prover sends `C.encode` of the honest
+polynomial, and the verifier records it in the statement. `Φ.drawChallenge C k` is a
+`Choreo.sampleChallenge` step: the verifier decodes the message against the claim `t` and the
+rule of the domain, rejects unless the weighted sum of the decoded polynomial over the domain is
+`t`, draws the challenge `r`, and carries the decoded polynomial's value at `r` as the next claim.
+`Φ.rounds C n` runs `n` rounds with `Choreo.repeatDown`, and the oracles and the prover state pass
+through every step.
+
+## Security
+
+Completeness (`Φ.round_perfectlyComplete`) needs the family to be honest (`Honest n`) for the `n`
+rounds: at every stage `k < n`, the honest polynomial passes the check and evaluates to the next
+claim (`Consistent n`), and the invariant survives every challenge. It also needs the codec to be
+lawful for the rule of every domain.
+
+Knowledge soundness (`Φ.round_rbrKnowledgeSoundness`) is at error `d / |F|` for each challenge, for
+every codec. It needs the family to be consistent and sound (`Sound n`: a challenge restores a
+broken invariant at `d` values at most), and it needs the prover state to be a subsingleton, as in
+the source: the state is then determined, and the extractor `Φ.roundKnowledgeStateFunction` returns
+the output state as the input state (`Φ.roundKnowledgeStateFunction_extractAlong`). The argument
+is a bound on the bad challenges of the checked challenge step
+(`Φ.card_sampleBadChallenge_le`). A recorded message that passes the check against a wrong claim
+decodes to a polynomial that is not the honest one, and two polynomials of degree `d` agree at `d`
+points at most. If the invariant fails instead, soundness of the family bounds the restoring
+challenges. The proof splits on the failed condition, so each challenge costs `d / |F|` once, and
+not the sum of the two bounds.
+
+The check is part of the round. A decoder that does not determine the rule can only make the
+honest prover fail, so soundness holds for every codec while the check stays in the script. Without
+the check, a challenge that carries every broken claim into the relation has knowledge error one
+(`Choreo.sampleChallenge_one_le`).
+
+The literal-coefficient wire `Codec.coeffs` sends the `d + 1` coefficients of the round polynomial
+and reads them back with `Message.ofFn`. It round-trips every polynomial of degree at most `d`
+(`Codec.coeffs_decode_encode`) and is lawful for every rule (`Codec.coeffs_lawful`).
+
+## Main definitions
+
+* `Sumcheck.WeightedDomain`: a finite list of points with weights, and `WeightedDomain.sum`, the
+  weighted sum of a message over it. `WeightedDomain.toRule` is the rule of the domain.
+* `Sumcheck.InvariantFamily`: the claims, the honest polynomials, the domains and the side
+  invariant, one stage per number of variables left.
+* `Sumcheck.InvariantFamily.rel`, `Sumcheck.InvariantFamily.relMid`: the relation of a stage, and
+  that between the message of a round and its challenge.
+* `Sumcheck.InvariantFamily.sendMsg`, `Sumcheck.InvariantFamily.drawChallenge`,
+  `Sumcheck.InvariantFamily.round`, `Sumcheck.InvariantFamily.rounds`: the two steps of a round,
+  the round, and the loop that counts down.
+* `Sumcheck.InvariantFamily.sendMsgKnowledgeStateFunction`,
+  `Sumcheck.InvariantFamily.drawChallengeKnowledgeStateFunction`,
+  `Sumcheck.InvariantFamily.roundKnowledgeStateFunction`: the knowledge state functions.
+* `Sumcheck.Codec.coeffs`: the codec that sends the coefficients of the polynomial.
+
+## Main statements
+
+* `Sumcheck.InvariantFamily.round_perfectlyComplete`,
+  `Sumcheck.InvariantFamily.rounds_perfectlyComplete`: completeness of a round and of the loop.
+* `Sumcheck.InvariantFamily.card_sampleBadChallenge_le`: at most `d` challenges are bad.
+* `Sumcheck.InvariantFamily.round_rbrKnowledgeSoundness`,
+  `Sumcheck.InvariantFamily.rounds_rbrKnowledgeSoundness`: knowledge soundness of a round and of
+  the loop, at `d / |F|` for each challenge.
+* `Sumcheck.InvariantFamily.roundKnowledgeStateFunction_extractAlong`: the extractor keeps the
+  prover state.
+* `Sumcheck.Codec.coeffs_decode_encode`, `Sumcheck.Codec.coeffs_lawful`: the literal wire
+  round-trips.
+
+## References
+
+* The leanVM Sum-check round, the source of the family, the checked message and challenge and the
+  bound of `d` bad points.
+-/
+
+@[expose] public section
+
+namespace Sumcheck
+
+open scoped ENNReal NNReal Interactive.Choreo.ProtocolNotation
+open CPoly CompPoly Interactive Interaction OracleComp PFunctor FreeM
+open Interactive.Choreo (sendChecked sampleChallenge sampleBadChallenge)
+open Sumcheck.Impl.Representation (Message evaluate)
+
+/-! ### Weighted domains -/
+
+/-- **A weighted domain**: a finite list of points of `F`, each with a weight. The verifier of a
+round sums the round polynomial over it. -/
+abbrev WeightedDomain (F : Type) : Type := List (F × F)
+
+namespace WeightedDomain
+
+variable {F : Type} [CommSemiring F] {d : ℕ}
+
+/-- **The weighted sum of a message over the domain**: `∑ (x, w) ∈ dom, w * g(x)`. -/
+def sum (dom : WeightedDomain F) (g : Message F d) : F :=
+  (dom.map fun p => p.2 * evaluate F d g p.1).sum
+
+/-- **The rule of a domain**: the node `x` with weight `w` for every entry `(x, w)`. Its left side
+at a message is the weighted sum over the domain (`apply_toRule`). -/
+def toRule (dom : WeightedDomain F) : Rule F dom.length :=
+  ⟨fun i => .pt (dom.get i).1, fun i => (dom.get i).2⟩
+
+/-- The rule of a domain applied to a message is the weighted sum over the domain. -/
+theorem apply_toRule (dom : WeightedDomain F) (g : Message F d) :
+    dom.toRule.apply g = dom.sum g := by
+  sorry
+
+/-- **The plain domain**: the points `0` and `1` with unit weights. -/
+def plain : WeightedDomain F := [(0, 1), (1, 1)]
+
+/-- The plain domain sums a message over `{0, 1}`. -/
+theorem sum_plain (g : Message F d) :
+    (plain : WeightedDomain F).sum g = evaluate F d g 0 + evaluate F d g 1 := by
+  sorry
+
+/-- **The normalized domain at `α`**: the points `0` and `1` with the weights `1 - α` and `α`, a
+cofactor of the equality factor of a coordinate `α` of an equality point. -/
+def eqNormalized {F : Type} [CommRing F] (α : F) : WeightedDomain F := [(0, 1 - α), (1, α)]
+
+/-- The rule of the normalized domain at `α` is Gruen's rule at `α`. -/
+theorem apply_toRule_eqNormalized {F : Type} [CommRing F] {d : ℕ} (α : F) (g : Message F d) :
+    (eqNormalized α).toRule.apply g = (Rule.gruen α).apply g := by
+  sorry
+
+end WeightedDomain
+
+/-! ### Families of claims -/
+
+/-- **A family of claims to reduce, one stage for each number of variables left.** At the stage
+`k`, the statement `x : Stmt k` and the oracle data `o` and prover state `w` give the true claim
+`claim k x o w`. From `x : Stmt (k + 1)` the honest prover's round polynomial is `poly k x o w`, and
+the verifier sums over the weighted domain `domain k x`, which is public. The challenge `r` turns
+`x` into `fix k r x`. The side condition `inv k x o w` is a fact that the round does not touch and
+that a protocol carries. -/
+structure InvariantFamily (F : Type) [CommSemiring F] (Stmt : ℕ → Type) (In : OracleBundle)
+    (W : Type) (d : ℕ) where
+  /-- The true claim at the stage `k`. -/
+  claim : (k : ℕ) → Stmt k → In.Data → W → F
+  /-- The honest round polynomial at the stage `k + 1`. -/
+  poly : (k : ℕ) → Stmt (k + 1) → In.Data → W → Message F d
+  /-- The weighted domain that the verifier sums over, at the stage `k + 1`. -/
+  domain : (k : ℕ) → Stmt (k + 1) → WeightedDomain F
+  /-- The statement after the challenge `r`. -/
+  fix : (k : ℕ) → F → Stmt (k + 1) → Stmt k
+  /-- The side condition at the stage `k`. -/
+  inv : (k : ℕ) → Stmt k → In.Data → W → Prop
+
+namespace InvariantFamily
+
+variable {F : Type} [CommSemiring F] {Stmt : ℕ → Type} {In : OracleBundle} {W : Type} {d : ℕ}
+  (Φ : InvariantFamily F Stmt In W d)
+
+/-- **The relation of a stage**: the side condition holds and the target `t` is the true claim. -/
+def Rel (k : ℕ) (t : F) (x : Stmt k) (o : In.Data) (w : W) : Prop :=
+  Φ.inv k x o w ∧ t = Φ.claim k x o w
+
+/-- **The relation at the stage `k`**, as a set of claims `(t, x)` with oracle data and prover
+state. -/
+def rel (k : ℕ) : Set (((F × Stmt k) × In.Data) × W) :=
+  {p | Φ.Rel k p.1.1.1 p.1.1.2 p.1.2 p.2}
+
+/-- **A consistent family for `n` rounds**: at every stage `k < n`, the honest polynomial passes
+the check, and its value at every challenge is the next claim. What knowledge soundness needs of
+the honest polynomials. The stages `k ≥ n` do not exist, and a family may leave them
+unconstrained. -/
+structure Consistent (n : ℕ) : Prop where
+  /-- The honest polynomial's weighted sum over its domain is the claim. -/
+  check : ∀ k < n, ∀ x o w, (Φ.domain k x).sum (Φ.poly k x o w) = Φ.claim (k + 1) x o w
+  /-- The honest polynomial's value at the challenge `r` is the next claim. -/
+  next : ∀ k < n, ∀ x o w r, evaluate F d (Φ.poly k x o w) r = Φ.claim k (Φ.fix k r x) o w
+
+/-- **An honest family for `n` rounds**: consistent, and the side condition survives every
+challenge at every stage `k < n`. What completeness needs. -/
+structure Honest (n : ℕ) : Prop extends Φ.Consistent n where
+  /-- The side condition survives a challenge. -/
+  inv_fix : ∀ k < n, ∀ x o w r, Φ.inv (k + 1) x o w → Φ.inv k (Φ.fix k r x) o w
+
+/-- **A sound family for `n` rounds** over a finite field: at every stage `k < n`, a challenge
+restores a broken side condition at `d` values at most. What knowledge soundness needs of the
+side condition. -/
+def Sound [Finite F] (n : ℕ) : Prop :=
+  ∀ k < n, ∀ x o w, ¬ Φ.inv (k + 1) x o w → Nat.card {r // Φ.inv k (Φ.fix k r x) o w} ≤ d
+
+/-! ### The steps of a round -/
+
+variable (C : Codec F d) (k : ℕ)
+
+/-- **The statement between the message and the challenge of a round**: the claim `(t, x)` and the
+message on the wire. -/
+abbrev MidStmt (Stmt : ℕ → Type) (C : Codec F d) (k : ℕ) : Type := (F × Stmt (k + 1)) × C.Msg
+
+/-- **The polynomial that the verifier reads**: the message decoded against the claim and the rule
+of the domain. -/
+def decoded (s : MidStmt Stmt C k) : Message F d :=
+  C.decode (Φ.domain k s.1.2).toRule s.1.1 s.2
+
+variable [DecidableEq F]
+
+/-- **The verifier's check**: the weighted sum of the decoded polynomial over the domain is the
+claim. -/
+def passes (s : MidStmt Stmt C k) : Bool :=
+  decide ((Φ.domain k s.1.2).sum (Φ.decoded C k s) = s.1.1)
+
+omit [DecidableEq F] in
+/-- **The statement after the challenge `r`**: the decoded polynomial's value at `r` is the next
+claim, and the statement is `fix k r x`. -/
+def advance (s : MidStmt Stmt C k) (r : F) : F × Stmt k :=
+  (evaluate F d (Φ.decoded C k s) r, Φ.fix k r s.1.2)
+
+omit [DecidableEq F] in
+/-- **The message of a round**: the prover sends `C.encode` of the honest polynomial, and the
+verifier records it in the statement. The oracles and the prover state pass through. -/
+def sendMsg : Choreo.OracleScript (F × Stmt (k + 1)) In (MidStmt Stmt C k) In
+    (OracleProtocolSpec.message C.Msg fun _ => OracleProtocolSpec.done) W W :=
+  sendChecked C.Msg (fun s o w => C.encode (Φ.poly k s.2 o w)) (fun _ _ => true)
+    (fun s m => (s, m))
+
+/-- **The challenge of a round**: the verifier rejects unless `Φ.passes C k` holds, draws `r`, and
+outputs `Φ.advance C k s r`. The oracles and the prover state pass through. -/
+def drawChallenge : Choreo.OracleScript (MidStmt Stmt C k) In (F × Stmt k) In
+    (OracleProtocolSpec.challenge F OracleProtocolSpec.done) W W :=
+  sampleChallenge F (Φ.passes C k) (Φ.advance C k)
+
+/-- **One round of Sum-check with an invariant**, from the claim `(t, x)` with `k + 1` variables
+left to a claim with `k` variables left, with the polynomial sent through the codec `C`. The
+protocol is that of a round with a codec (`Codec.roundProtocolSpec`). -/
+def round : Choreo.OracleScript (F × Stmt (k + 1)) In (F × Stmt k) In C.roundProtocolSpec W W :=
+  protocol
+    input s
+    run Φ.sendMsg C k
+    run Φ.drawChallenge C k
+
+/-- **The `n` rounds of Sum-check with an invariant**, from claims with `n` variables left to
+claims with none. It runs `Φ.round C k` for `k = n - 1, …, 0`, each with its own challenge. The
+lines after the loop pass the final claim and its oracles on unchanged. -/
+def rounds (n : ℕ) :
+    Choreo.OracleScript (F × Stmt n) In (F × Stmt 0) In (C.sumcheckProtocolSpec n) W W :=
+  protocol
+    input c
+    repeat downward k < n, statement F × Stmt k, oracles In, witness W,
+        protocol C.roundProtocolSpec
+      run Φ.round C k
+    input c, oracles o : In
+    output c, oracles o
+
+/-- A round is its message followed by its challenge. -/
+theorem round_eq_bind :
+    Φ.round C k = fun s => (Φ.sendMsg C k s).bind (Φ.drawChallenge C k) := by
+  sorry
+
+/-- The loop of no rounds passes the claim and its oracles on. -/
+theorem rounds_zero (c : F × Stmt 0) :
+    (Φ.rounds C 0 c).eval = fun o _ => ([], c, o) := by
+  sorry
+
+/-- The loop peels its first round off the front. -/
+theorem rounds_succ (n : ℕ) :
+    Φ.rounds C (n + 1) = fun c => (Φ.round C n c).bind (Φ.rounds C n) := by
+  sorry
+
+/-! ### The relation between the message and the challenge -/
+
+omit [DecidableEq F] in
+/-- **The relation between the message of a round and its challenge**: the relation of the stage
+holds, and the polynomial that the verifier reads is the honest one. -/
+def MidRel (t : F) (x : Stmt (k + 1)) (msg : C.Msg) (o : In.Data) (w : W) : Prop :=
+  Φ.Rel (k + 1) t x o w ∧ Φ.decoded C k ((t, x), msg) = Φ.poly k x o w
+
+omit [DecidableEq F] in
+/-- **The relation between the message of a round and its challenge**, as a set. -/
+def relMid : Set ((MidStmt Stmt C k × In.Data) × W) :=
+  {p | Φ.MidRel C k p.1.1.1.1 p.1.1.1.2 p.1.1.2 p.1.2 p.2}
+
+omit [DecidableEq F] in
+/-- **The honest message is the honest polynomial** when the codec is lawful for the rule of the
+domain, and the claim is the true one. -/
+theorem decoded_encode {n : ℕ} (hk : k < n) (H : Φ.Consistent n)
+    (hC : ∀ x, C.Lawful (Φ.domain k x).toRule)
+    (t : F) (x : Stmt (k + 1)) (o : In.Data) (w : W) (ht : t = Φ.claim (k + 1) x o w) :
+    Φ.decoded C k ((t, x), C.encode (Φ.poly k x o w)) = Φ.poly k x o w := by
+  sorry
+
+/-! ### Completeness -/
+
+omit [DecidableEq F] in
+/-- **Completeness of the message of a round**, when the family is honest and the codec is lawful
+for the rule of every domain. -/
+theorem sendMsg_perfectlyComplete {n : ℕ} (hk : k < n) (H : Φ.Honest n)
+    (hC : ∀ x, C.Lawful (Φ.domain k x).toRule) :
+    Choreo.PerfectlyComplete (Φ.sendMsg C k) (Φ.rel (k + 1)) (Φ.relMid C k) := by
+  sorry
+
+/-- **Completeness of the challenge of a round**, when the family is honest and the codec is
+lawful for the rule of every domain: the honest polynomial passes the check, and every challenge
+carries the claim into the relation of the next stage. -/
+theorem drawChallenge_perfectlyComplete {n : ℕ} (hk : k < n) (H : Φ.Honest n) :
+    Choreo.PerfectlyComplete (Φ.drawChallenge C k) (Φ.relMid C k) (Φ.rel k) := by
+  sorry
+
+/-- **Perfect completeness of a round**, when the family is honest and the codec is lawful for
+the rule of every domain. -/
+theorem round_perfectlyComplete {n : ℕ} (hk : k < n) (H : Φ.Honest n)
+    (hC : ∀ x, C.Lawful (Φ.domain k x).toRule) :
+    Choreo.PerfectlyComplete (Φ.round C k) (Φ.rel (k + 1)) (Φ.rel k) := by
+  sorry
+
+/-- **Perfect completeness of the loop**, when the family is honest and the codec is lawful for
+the rule of every domain. -/
+theorem rounds_perfectlyComplete (n : ℕ) (H : Φ.Honest n)
+    (hC : ∀ k < n, ∀ x, C.Lawful (Φ.domain k x).toRule) :
+    Choreo.PerfectlyComplete (Φ.rounds C n) (Φ.rel n) (Φ.rel 0) := by
+  sorry
+
+/-- **Completeness of the loop as an oracle reduction**, with error `0` for every challenge
+oracle. -/
+theorem rounds_completeness (n : ℕ) (H : Φ.Honest n)
+    (hC : ∀ k < n, ∀ x, C.Lawful (Φ.domain k x).toRule)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.sumcheckProtocolSpec n))) :
+    (Choreo.oracleReduction (Φ.rounds C n)).completeness oracle (Φ.rel n) (Φ.rel 0) 0 := by
+  sorry
+
+/-! ### Knowledge soundness -/
+
+section Soundness
+
+variable [IsDomain F] [Finite F] [Subsingleton W]
+
+/-- **At most `d` challenges are bad.** Let the family be consistent and sound, and let the
+recorded message pass the check. A challenge `r` is bad when the stage's relation fails at the
+message and the claim after `r` is in the relation of the next stage. If the side condition
+fails, soundness of the family bounds the restoring challenges by `d`. Otherwise the polynomial
+read from the message is not the honest one, since the honest one sums to the true claim and the
+running claim or the polynomial differs, and two polynomials of degree `d` agree at `d` points at
+most. The prover state is a subsingleton, so the state of the bad event is the given one. -/
+theorem card_sampleBadChallenge_le {n : ℕ} (hk : k < n) (H : Φ.Consistent n) (S : Φ.Sound n)
+    (s : MidStmt Stmt C k)
+    (o : In.Data) (hc : Φ.passes C k s = true) :
+    Nat.card {r // sampleBadChallenge (Φ.relMid C k) (Φ.rel k) (Φ.advance C k) s o r} ≤ d := by
+  sorry
+
+variable [SampleableType F]
+
+omit [DecidableEq F] in
+/-- **The knowledge state function of the message of a round.** A message that passes the check,
+with a claim in the relation between the message and the challenge at the state `w`, puts the
+input claim in the relation at the same state, so the extractor keeps the state. -/
+def sendMsgKnowledgeStateFunction :
+    (Choreo.oracleVerifier (Φ.sendMsg C k)).KnowledgeStateFunction
+      (fun c (w : W) => (c, w) ∈ Φ.rel (k + 1))
+      (fun _ _ o (w : W) => (o, w) ∈ Φ.relMid C k) :=
+  Choreo.sendCheckedKnowledgeStateFunction fun _ _ _ _ _ h => h.1
+
+/-- **The knowledge state function of the challenge of a round**, from the checked challenge
+(`Choreo.sampleChallengeKnowledgeStateFunction`). Its extractor keeps the state. -/
+def drawChallengeKnowledgeStateFunction :
+    (Choreo.oracleVerifier (Φ.drawChallenge C k)).KnowledgeStateFunction
+      (fun c (w : W) => (c, w) ∈ Φ.relMid C k)
+      (fun _ _ o (w : W) => (o, w) ∈ Φ.rel k) :=
+  Choreo.sampleChallengeKnowledgeStateFunction
+
+/-- **The knowledge state function of a round**: that of the message followed by that of the
+challenge (`Choreo.bindKnowledgeStateFunction`). Its extractor returns the output state as the
+input state. -/
+def roundKnowledgeStateFunction :
+    (Choreo.oracleVerifier (Φ.round C k)).KnowledgeStateFunction
+      (W := fun _ _ => W) (fun c (w : W) => (c, w) ∈ Φ.rel (k + 1))
+      (fun _ _ o (w : W) => (o, w) ∈ Φ.rel k) :=
+  Choreo.bindKnowledgeStateFunction (Φ.sendMsg C k) (Φ.drawChallenge C k)
+    (Φ.sendMsgKnowledgeStateFunction C k) (Φ.drawChallengeKnowledgeStateFunction C k)
+
+/-- **The extractor of a round keeps the prover state.** Along every transcript, the knowledge
+state function of a round extracts the output state `w` as the input state `w`. -/
+theorem roundKnowledgeStateFunction_extractAlong (stmt : (F × Stmt (k + 1)) × In.Data)
+    (tr : OracleTranscript C.roundProtocolSpec) (w : W) :
+    (Φ.roundKnowledgeStateFunction C k).extractAlong stmt tr w = some w := by
+  sorry
+
+omit [DecidableEq F] in
+/-- **Knowledge soundness of the message of a round** at every error: its protocol has no
+challenge. -/
+theorem sendMsg_rbrKnowledgeSoundness
+    (draw : QueryImpl (challengeSpec oracleRoles
+      (OracleProtocolSpec.message C.Msg fun _ => OracleProtocolSpec.done)) ProbComp)
+    (ε : ChallengeNode oracleRoles
+      (OracleProtocolSpec.message C.Msg fun _ => OracleProtocolSpec.done) → ℝ≥0∞) :
+    (Choreo.oracleVerifier (Φ.sendMsg C k)).rbrKnowledgeSoundnessOfNodes
+      (fun c (w : W) => (c, w) ∈ Φ.rel (k + 1)) (fun _ _ o (w : W) => (o, w) ∈ Φ.relMid C k)
+      draw ε := by
+  sorry
+
+/-- **Knowledge soundness of the challenge of a round** at error `d / |F|`, when the family is
+consistent and sound. -/
+theorem drawChallenge_rbrKnowledgeSoundness {n : ℕ} (hk : k < n) (H : Φ.Consistent n)
+    (S : Φ.Sound n) :
+    (Choreo.oracleVerifier (Φ.drawChallenge C k)).rbrKnowledgeSoundnessOfNodes
+      (fun c (w : W) => (c, w) ∈ Φ.relMid C k) (fun _ _ o (w : W) => (o, w) ∈ Φ.rel k)
+      ⟨Choreo.uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done)⟩
+      (fun _ => (d : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
+  sorry
+
+/-- **Round-by-round knowledge soundness of a round**, at error `d / |F|` for its one challenge,
+for every codec, when the family is consistent and sound and the prover state is a subsingleton.
+The relation at both ends is the relation of the stage, with the prover state, and the extractor is
+that of `roundKnowledgeStateFunction`. -/
+theorem round_rbrKnowledgeSoundness [Fintype F] {n : ℕ} (hk : k < n) (H : Φ.Consistent n)
+    (S : Φ.Sound n) :
+    (Choreo.oracleVerifier (Φ.round C k)).rbrKnowledgeSoundnessOfNodes
+      (fun c (w : W) => (c, w) ∈ Φ.rel (k + 1)) (fun _ _ o (w : W) => (o, w) ∈ Φ.rel k)
+      ⟨Choreo.uniformDraw C.roundProtocolSpec⟩
+      (fun _ => (((d : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
+  sorry
+
+/-- The loop of no rounds is knowledge sound at error `0`: the claim and the prover state pass on
+unchanged. -/
+theorem rounds_zero_rbrKnowledgeSoundness :
+    (Choreo.oracleVerifier (Φ.rounds C 0)).rbrKnowledgeSoundnessOfNodes
+      (fun c (w : W) => (c, w) ∈ Φ.rel 0) (fun _ _ o (w : W) => (o, w) ∈ Φ.rel 0)
+      ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec 0)⟩ (fun _ => 0) := by
+  sorry
+
+/-- **Round-by-round knowledge soundness of the loop**, with the error `C.sumcheckRbrError n`,
+which is at most `d / |F|` at every challenge (`Codec.sumcheckRbrError_le`) and sums to at most
+`n * d / |F|` along every path (`Codec.sum_challengeNodesOn_sumcheckRbrError_le`). It needs the
+family to be consistent and sound and the prover state to be a subsingleton. -/
+theorem rounds_rbrKnowledgeSoundness [Fintype F] (n : ℕ) (H : Φ.Consistent n)
+    (S : Φ.Sound n) :
+    (Choreo.oracleVerifier (Φ.rounds C n)).rbrKnowledgeSoundnessOfNodes
+      (fun c (w : W) => (c, w) ∈ Φ.rel n) (fun _ _ o (w : W) => (o, w) ∈ Φ.rel 0)
+      ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) := by
+  sorry
+
+end Soundness
+
+end InvariantFamily
+
+/-! ### The literal coefficient wire -/
+
+namespace Codec
+
+variable {F : Type} [CommSemiring F] [DecidableEq F] {d : ℕ}
+
+/-- **The codec that sends the coefficients**: the prover sends the `d + 1` coefficients of the
+round polynomial, low degree first, and the verifier reads them back with `Message.ofFn`. The
+decoder ignores the rule and the claim. It is reducible, so that its message type unfolds to
+`Fin (d + 1) → F`. -/
+abbrev coeffs : Codec F d where
+  Msg := Fin (d + 1) → F
+  encode g := fun j => g.val.coeff j
+  decode _ _ msg := Message.ofFn msg
+
+/-- **The literal wire round-trips every message**: reading back the coefficients of `g` gives
+`g` (`Message.ofFn_coeff`), whatever the rule and the claim. -/
+theorem coeffs_decode_encode {m : ℕ} (ρ : Rule F m) (t : F) (g : Message F d) :
+    (coeffs : Codec F d).decode ρ t ((coeffs : Codec F d).encode g) = g := by
+  sorry
+
+/-- **The literal wire is lawful for every rule.** -/
+theorem coeffs_lawful {m : ℕ} (ρ : Rule F m) : (coeffs : Codec F d).Lawful ρ := by
+  sorry
+
+/-- **Every wire message is the coefficients of what it decodes to**: the coefficients of
+`Message.ofFn c` up to `X ^ d` are `c`. -/
+theorem coeffs_encode_decode {m : ℕ} (ρ : Rule F m) (t : F) (c : Fin (d + 1) → F) :
+    (coeffs : Codec F d).encode ((coeffs : Codec F d).decode ρ t c) = c := by
+  sorry
+
+/-- **The value of a decoded message** at `x` is `∑ j, c j * x ^ j` (`evaluate_ofFn`). -/
+theorem evaluate_coeffs_decode {m : ℕ} (ρ : Rule F m) (t : F) (c : Fin (d + 1) → F) (x : F) :
+    evaluate F d ((coeffs : Codec F d).decode ρ t c) x = ∑ j, c j * x ^ (j : ℕ) := by
+  sorry
+
+/-- **A computable polynomial of degree at most `d` travels whole**: the message that decodes
+from its coefficients has it as its polynomial (`Message.val_ofFn_coeff`). -/
+theorem coeffs_decode_val {m : ℕ} (ρ : Rule F m) (t : F) (p : CompPoly.CPolynomial F)
+    (hp : p.degree ≤ d) :
+    ((coeffs : Codec F d).decode ρ t fun j : Fin (d + 1) => p.coeff j).val = p := by
+  sorry
+
+end Codec
+
+end Sumcheck
