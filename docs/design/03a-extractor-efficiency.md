@@ -336,8 +336,9 @@ challenge node, at `readCost` each, and then runs the state-restoration program.
 `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr` concludes
 `NARG.Verifier.knowledgeSoundnessWithResources`
 (`NonInteractive/MeasuredSecurity.lean`) for `E.toNARG` with the same error and the budget
-`k • readCost + budget n stmt`, where `k` bounds the challenge nodes on every path. The answer to a
-read is the log's entry, found without charge. The per-entry charge therefore counts reads, not
+`k • readCost + budget n stmt`, where `k` bounds the challenge nodes on every path. It assumes
+that `budget` is monotone in `n` and nonnegative at `n = 0`, and that `0 ≤ readCost`. The answer
+to a read is the log's entry, found without charge. The per-entry charge therefore counts reads, not
 the search for an entry. The corollary
 `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` combines both
 steps. [D23](interaction-rebuild/D23-resource-indexed-security.md) records the design.
