@@ -35,6 +35,12 @@ This file tests `ArkLib.Interactive.Choreo.CheckedSteps`, ported from leanVM.
    the statement and sends nothing (leanVM's `PassThrough`) and a query followed by a check
    (leanVM's `Commit`).
 
+Every script written out by hand in this file uses the `protocol` notation
+(`ArkLib.Interactive.Choreo.Notation`): the continuations `afterBit` and `andAfter` of the decoded
+scripts, the composition `sqrtThenChallenge` as two `run` lines, the pass-through `doubleStep` and
+the question `commitQuestion`. The other scripts are built from the library definitions, and
+`sendTrue` is a prover message function, not a script.
+
 ## References
 
 * `ArkLib.Interactive.Choreo.CheckedSteps`, the statements under test.
@@ -237,12 +243,16 @@ def encBit (_ : Unit) (b : Bool) : ℕ := if b then 0 else 1
 def decBit (_ : Unit) (n : ℕ) : Bool := n % 2 == 0
 
 /-- After the bit `b`, the verifier checks that `b` is `true` and outputs it. -/
-def afterBit (_ : Unit) (b : Bool) :
-    Choreo .oracle (.base OracleBundle.empty) OracleBundle.empty Unit Unit Bool
+def afterBit (_ : Unit) :
+    Bool → Choreo .oracle (.base OracleBundle.empty) OracleBundle.empty Unit Unit Bool
       OracleProtocolSpec.done :=
-  .check "bit" b (.done b (OracleMap.id _))
+  protocol
+    input b, oracles o
+    verifier checks "bit" : b = true
+    output b, oracles o
 
-/-- The honest prover sends the bit `true`. -/
+/-- The honest prover sends the bit `true`. This is the prover's randomized message function
+`msg` of `sendDecoded`, not a script, so it is an ordinary term. -/
 def sendTrue (_ : Unit) (_ : Unit) (_ : OracleBundle.empty.Data) : ProbComp (Bool × Unit) :=
   pure (true, ())
 
@@ -357,10 +367,13 @@ example : (sendDecodedKnowledgeStateFunction (enc := encBit) (dec := decBit)
   rfl
 
 /-- After the bit `b`, the verifier draws a bit `c` and outputs `b && c`. -/
-def andAfter (_ : Unit) (b : Bool) :
-    Choreo .oracle (.base OracleBundle.empty) OracleBundle.empty Unit Unit Bool
+def andAfter (_ : Unit) :
+    Bool → Choreo .oracle (.base OracleBundle.empty) OracleBundle.empty Unit Unit Bool
       (OracleProtocolSpec.challenge Bool OracleProtocolSpec.done) :=
-  .challenge Bool fun c => .done (b && c) (OracleMap.id _)
+  protocol
+    input b, oracles o
+    verifier sends challenge c : Bool
+    output b && c, oracles o
 
 /-- The protocol of a first message of type `X` followed by a challenge bit. -/
 abbrev msgThenBit (X : Type) : OracleProtocolSpec :=
@@ -411,24 +424,28 @@ example : uniformDraw (OracleProtocolSpec.challenge Bool OracleProtocolSpec.done
     ($ᵗ Bool) :=
   rfl
 
-/-- leanVM's `Append`: the checked square root followed by a checked challenge on its output,
-by `Choreo.bind`. The checks of both steps appear in order. -/
+/-- leanVM's `Append`: the checked square root followed by a checked challenge on its output.
+The first `run` line expands to `Choreo.bind`. The checks of both steps appear in order. -/
 def sqrtThenChallenge : OracleScript ℕ OracleBundle.empty ℕ OracleBundle.empty
     (FreeM.append (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done)
       fun _ => OracleProtocolSpec.challenge Bool OracleProtocolSpec.done) ℕ ℕ :=
-  fun s => (sqrtStep s).bind
-    (sampleChallenge Bool (fun t => t != 0) fun t c => if c then t else t + 1)
+  protocol
+    input s
+    run sqrtStep
+    run sampleChallenge Bool (fun t => t != 0) fun t c => if c then t else t + 1
 
 /-- The composed script checks the square root, then the output, and outputs by the challenge. -/
 example : (sqrtThenChallenge 9).eval () ⟨(3 : ℕ), ⟨false, ⟨⟩⟩⟩ =
     ([⟨"sendChecked", true⟩, ⟨"sampleChallenge", true⟩], 4, ()) := by
   decide
 
-/-- leanVM's `PassThrough`: a step that maps the statement and sends nothing is `Choreo.done`
-with `OracleMap.id`. -/
+/-- leanVM's `PassThrough`: a step that maps the statement, sends nothing and keeps the input
+oracles. -/
 def doubleStep : OracleScript ℕ OracleBundle.empty ℕ OracleBundle.empty OracleProtocolSpec.done
     ℕ ℕ :=
-  fun s => .done (2 * s) (OracleMap.id _)
+  protocol
+    input s, oracles o
+    output 2 * s, oracles o
 
 /-- The pass-through step makes no check and outputs the mapped statement. -/
 example : (doubleStep 5).eval () ⟨⟩ = ([], 10, ()) := by decide

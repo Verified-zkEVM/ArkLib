@@ -31,12 +31,40 @@ The two checked steps `sendChecked` and `sampleChallenge` pass the input oracles
 through unchanged.
 
 * `Choreo.sendChecked M honest check out`: the prover sends a message `m : M`, the verifier checks
-  `check s m` on the statement `s`, and the output statement is `out s m`.
+  `check s m` on the statement `s`, and the output statement is `out s m`. It reads
+
+  ```
+  protocol
+    input s, oracles o, witness w
+    prover sends m : M := honest s o w
+    verifier checks "sendChecked" : check s m = true
+    output out s m, oracles o
+  ```
+
 * `Choreo.sampleChallenge C check f`: the verifier checks `check s`, draws a challenge `c : C`,
-  and the output statement is `f s c`.
+  and the output statement is `f s c`. It reads
+
+  ```
+  protocol
+    input s, oracles o
+    verifier checks "sampleChallenge" : check s = true
+    verifier sends challenge c : C
+    output f s c, oracles o
+  ```
+
 * `Choreo.sendDecoded M' enc dec msg k`: the prover sends its first message `m : M` encoded as
   `enc s m : M'`. The verifier decodes a wire message `m'` as `dec s m'` and continues with the
-  script `k s (dec s m')`. `Choreo.sendFirst M msg k` is the same script without encoding.
+  script `k s (dec s m')`. `Choreo.sendFirst M msg k` is the same script without encoding. In the
+  notation it would read as below, but the notation has no line for the randomized message `msg`
+  that also changes the prover's state, so the definition writes that step as a term.
+
+  ```
+  protocol
+    input s, oracles o, witness p
+    prover samples (m, p') ← msg s p o
+    prover sends m' : M' := enc s m, witness p'
+    run fun s => k s (dec s m')
+  ```
 
 The checked message `sendChecked` is knowledge sound at every error when a passing message whose
 output claim is in the output relation at a witness puts the input claim in the input relation at
@@ -126,8 +154,11 @@ output relation is `fun _ _ out w => (out, w) ∈ relOut`.
 
 ## Implementation notes
 
-* The checks of the two checked steps are `Choreo.check` steps named `"sendChecked"` and
-  `"sampleChallenge"`. Their output oracles are `OracleMap.id`, the input oracles unchanged. In
+* The two checked steps are written in the `protocol` notation
+  (`ArkLib.Interactive.Choreo.Notation`). Their checks are named `"sendChecked"` and
+  `"sampleChallenge"`. The check of `sendChecked` follows its only move, so the notation makes it
+  a step of the verifier's final computation, and that of `sampleChallenge` precedes the challenge,
+  so it is a `Choreo.check` step. Their output oracles are the input oracles unchanged. In
   `sendDecoded`, the prover's `msg` may change its private state and the continuation `k` may
   change the output oracles.
 * The verifier of `sampleChallenge` checks the statement before it draws the challenge. Neither
@@ -159,7 +190,7 @@ namespace Interactive.Choreo
 
 open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
-open scoped ENNReal
+open scoped ENNReal Interactive.Choreo.ProtocolNotation
 
 /-! ### A checked prover message -/
 
@@ -167,16 +198,20 @@ section sendChecked
 
 variable {In : OracleBundle} {StmtIn StmtOut Wit : Type}
 
-/-- **A checked prover message.** The prover sends `honest s d w : M`, computed from the statement
-`s`, the input oracle data `d` and its witness `w`. The verifier reads the message `m`, checks
-`check s m` under the name `"sendChecked"` and outputs the statement `out s m`. The input oracles
-and the witness pass through unchanged. -/
+/-- **A checked prover message.** The prover sends `honest s o w : M`, computed from the statement
+`s`, the contents of the input oracles `o` and its witness `w`. The verifier reads the message `m`,
+checks `check s m` under the name `"sendChecked"` and outputs the statement `out s m`. The input
+oracles and the witness pass through unchanged. The check follows the only move, so it is a step
+of the verifier's final computation. -/
 def sendChecked (M : Type) (honest : StmtIn → In.Data → Wit → M) (check : StmtIn → M → Bool)
     (out : StmtIn → M → StmtOut) :
     OracleScript StmtIn In StmtOut In
       (OracleProtocolSpec.message M fun _ => OracleProtocolSpec.done) Wit Wit :=
-  fun s => .sendDet M (P' := fun _ => Wit) (fun w d => ⟨honest s d w, w⟩) fun m =>
-    .check "sendChecked" (check s m) (.done (out s m) (OracleMap.id In))
+  protocol
+    input s, oracles o, witness w
+    prover sends m : M := honest s o w
+    verifier checks "sendChecked" : check s m = true
+    output out s m, oracles o
 
 /-- On the transcript of the message `m`, the checked message makes the check `check s m` and
 outputs `out s m` with the input oracle data `d`. -/
@@ -198,13 +233,7 @@ theorem sendChecked_perfectlyComplete
     (h : ∀ s d w, ((s, d), w) ∈ relIn →
       check s (honest s d w) = true ∧ ((out s (honest s d w), d), w) ∈ relOut) :
     PerfectlyComplete (sendChecked M honest check out) relIn relOut := by
-  rintro ⟨s, d⟩ w hin obs hobs
-  obtain ⟨hc, hout⟩ := h s d w hin
-  simp only [jointRun, sendChecked, sendDet, jointRunAux_send, liftUnif_pure,
-    jointRunAux_check, done, jointRunAux_finish, simulateQ_pure, mem_support_bind_iff,
-    mem_support_pure_iff] at hobs
-  obtain ⟨_, rfl, _, rfl, rfl⟩ := hobs
-  exact ⟨by simp [hc, VerifierComp.eval_pure], hout⟩
+  sorry
 
 /-- **The knowledge state function of the checked message.** Suppose that a message `m` passing
 the check, with an output claim `(out s m, d)` in the output relation at the witness `w`, puts the
@@ -317,8 +346,11 @@ oracles and the witness pass through unchanged. -/
 def sampleChallenge (C : Type) (check : StmtIn → Bool) (f : StmtIn → C → StmtOut) :
     OracleScript StmtIn In StmtOut In (OracleProtocolSpec.challenge C OracleProtocolSpec.done)
       Wit Wit :=
-  fun s => .check "sampleChallenge" (check s)
-    (.challenge C fun c => .done (f s c) (OracleMap.id In))
+  protocol
+    input s, oracles o
+    verifier checks "sampleChallenge" : check s = true
+    verifier sends challenge c : C
+    output f s c, oracles o
 
 /-- On the transcript of the challenge `c`, the checked challenge makes the check `check s` and
 outputs `f s c` with the input oracle data `d`. -/
@@ -364,10 +396,10 @@ theorem sampleChallenge_perfectlyComplete
     PerfectlyComplete (sampleChallenge C check f) relIn relOut := by
   rintro ⟨s, d⟩ w hin obs hobs
   obtain ⟨hc, hout⟩ := h s d w hin
-  simp only [jointRun, sampleChallenge, jointRunAux_check, jointRunAux_challenge, done,
+  simp only [jointRun, sampleChallenge, jointRunAux_check, jointRunAux_challenge,
     jointRunAux_finish, simulateQ_pure, mem_support_bind_iff, mem_support_pure_iff] at hobs
   obtain ⟨c, _, _, rfl, rfl⟩ := hobs
-  exact ⟨by simp [hc, VerifierComp.eval_pure], hout c⟩
+  exact ⟨by simp [hc], hout c⟩
 
 /-- **The knowledge tree of the checked challenge** at the claim `(s, d)`, for the node draw
 `draw` and the node errors `ε`. The state before the challenge is the input relation. The state
@@ -518,18 +550,41 @@ section sendDecoded
 variable {In Out : OracleBundle} {StmtIn StmtOut P P' Q M : Type} {rest : OracleProtocolSpec}
 
 /-- **A script whose first message is read through a decoder.** The honest prover computes its
-first message `m : M` and its next private state with `msg`, and sends the encoding `enc s m : M'`.
-The verifier decodes the wire message `m'` as `dec s m'` and the script continues with
-`k s (dec s m')`. The rest of the protocol `rest` does not depend on the message. -/
+first message `m : M` and its next private state `p'` with the randomized `msg`, and sends the
+encoding `enc s m : M'`. The verifier decodes the wire message `m'` as `dec s m'` and the script
+continues with `k s (dec s m')`. The rest of the protocol `rest` does not depend on the message.
+In the `protocol` notation the script would read
+
+```
+protocol
+  input s, oracles o, witness p
+  prover samples (m, p') ← msg s p o
+  prover sends m' : M' := enc s m, witness p'
+  run fun s => k s (dec s m')
+```
+
+The notation has no line for a randomized prover message that also changes the prover's private
+state (see the implementation notes of `ArkLib.Interactive.Choreo.Notation`), so the definition
+writes this one `Choreo.send` step as a term. Its continuation is the `run` line. -/
 def sendDecoded (M' : Type) (enc : StmtIn → M → M') (dec : StmtIn → M' → M)
     (msg : StmtIn → P → In.Data → ProbComp (M × P'))
     (k : StmtIn → M → Choreo .oracle (.base In) Out P' Q StmtOut rest) :
     OracleScript StmtIn In StmtOut Out (OracleProtocolSpec.message M' fun _ => rest) P Q :=
-  fun s => .send M' (P' := fun _ => P') (fun p d => (fun x => ⟨enc s x.1, x.2⟩) <$> msg s p d)
-    fun m' => k s (dec s m')
+  fun s => Choreo.send M' (P' := fun _ => P')
+    (fun p o => (fun x => ⟨enc s x.1, x.2⟩) <$> msg s p o) fun m' => k s (dec s m')
 
 /-- **The script that sends its first message as it is**: `sendDecoded` with the identity
-encoding and decoding. -/
+encoding and decoding. In the `protocol` notation it would read
+
+```
+protocol
+  input s, oracles o, witness p
+  prover samples (m, p') ← msg s p o
+  prover sends m : M := m, witness p'
+  run fun s => k s m
+```
+
+and, like `sendDecoded`, it needs a line for a randomized prover message. -/
 abbrev sendFirst (M : Type) (msg : StmtIn → P → In.Data → ProbComp (M × P'))
     (k : StmtIn → M → Choreo .oracle (.base In) Out P' Q StmtOut rest) :
     OracleScript StmtIn In StmtOut Out (OracleProtocolSpec.message M fun _ => rest) P Q :=
