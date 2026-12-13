@@ -26,7 +26,7 @@ Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17`.
   level (`RowLiftCompat.of_growth_zero`).
 * **The statements.** The lemma `oodCollision_of_multiCandidate` and the degree lemma
   `rowsSupportLT_two_pow` apply at these fixtures. `#print axioms` of every theorem of the module
-  is guarded. A theorem whose proof is open lists `sorryAx`.
+  is guarded.
 
 ## References
 
@@ -179,32 +179,29 @@ theorem scalar_rowLiftCompat (j d : ℕ) : (FoldingRound.scalar F17 (Fin 6) 1).R
 #print axioms Whir.append_lowPart_highPart
 
 /-- info: 'Whir.commitKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.commitKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.commit_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.commit_rbrKnowledgeSoundness
 
-/-- info: 'Whir.commitOverflowKnowledgeStateFunction_extractAlong' depends on axioms: [propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+/-- info: 'Whir.commitOverflowKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.commitOverflowKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.commitOverflowKnowledgeStateFunction_extractAlong_honest' depends on axioms:
 [propext,
- sorryAx,
  Classical.choice,
  Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.commitOverflowKnowledgeStateFunction_extractAlong_honest
 
 /-- info: 'Whir.commitOverflow_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.commitOverflow_rbrKnowledgeSoundness
 
@@ -241,72 +238,72 @@ theorem scalar_rowLiftCompat (j d : ℕ) : (FoldingRound.scalar F17 (Fin 6) 1).R
 #print axioms Whir.MultiCandidate.mono
 
 /-- info: 'Whir.oodCollision_of_multiCandidate' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodCollision_of_multiCandidate
 
 /-- info: 'Whir.oodBlockCollision_of_multiCandidate' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlockCollision_of_multiCandidate
 
 /-- info: 'Whir.oodStep_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodStep_knowledgeTerminal
 
 /-- info: 'Whir.oodStepKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodStepKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.prob_oodStepBad_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_oodStepBad_le
 
 /-- info: 'Whir.oodStepKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodStepKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.oodStep_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodStep_rbrKnowledgeSoundness
 
 /-- info: 'Whir.oodStepOut_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodStepOut_rbrKnowledgeSoundness
 
 /-- info: 'Whir.oodBlock_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlock_knowledgeTerminal
 
 /-- info: 'Whir.oodBlockKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlockKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.prob_oodBlockBad_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_oodBlockBad_le
 
 /-- info: 'Whir.oodBlockKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlockKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.oodBlock_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlock_rbrKnowledgeSoundness
 
 /-- info: 'Whir.oodSeq_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodSeq_rbrKnowledgeSoundness
 
@@ -320,39 +317,37 @@ theorem scalar_rowLiftCompat (j d : ℕ) : (FoldingRound.scalar F17 (Fin 6) 1).R
 #print axioms Whir.FoldingRound.McaBoundAt.of_subsingleton
 
 /-- info: 'Whir.foldRound_knowledgeTerminal' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRound_knowledgeTerminal
 
 /-- info: 'Whir.foldRoundKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRoundKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.prob_foldRoundBad_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_foldRoundBad_le
 
-/-- info: 'Whir.foldRoundKnowledgeStateFunction_locallyBounded' depends on axioms: [propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+/-- info: 'Whir.foldRoundKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRoundKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.foldRound_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRound_rbrKnowledgeSoundness
 
 /-- info: 'Whir.foldLoop_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldLoop_rbrKnowledgeSoundness
 
 /-- info: 'Interactive.Choreo.badEventsKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Quot.sound] -/
+[propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Interactive.Choreo.badEventsKnowledgeStateFunction_extractAlong
 
@@ -396,12 +391,12 @@ theorem scalar_rowLiftCompat (j d : ℕ) : (FoldingRound.scalar F17 (Fin 6) 1).R
 #print axioms WhirSecurityTest.not_multiCandidate_at_four
 
 /-- info: 'Whir.FoldingRound.RowLiftCompat.of_growth_zero' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.FoldingRound.RowLiftCompat.of_growth_zero
 
 /-- info: 'WhirSecurityTest.scalar_rowLiftCompat' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms WhirSecurityTest.scalar_rowLiftCompat
 
