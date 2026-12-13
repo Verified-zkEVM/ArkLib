@@ -287,8 +287,11 @@ is computable. -/
 def foldRoundExtract (elems : List F) (x : FoldStmt R (j + 1 + c) × B.Data)
     (tr : OracleTranscript (foldRoundSpec R)) (w : Fin (2 ^ (j + c)) → F) :
     Fin (2 ^ (j + 1 + c)) → F :=
+  -- Keep the public Fintype parameter even though the search only enumerates `elems`.
+  let _ := (inferInstance : Fintype F)
   ((messageList elems (2 ^ (j + 1 + c))).find? fun m =>
-    decide (m ∈ candidates E.toEvaluableCode (j + 1) (A - R.loss) (word x) ∧
+    decide (A - R.loss ≤ #(univ.filter fun y =>
+      E.toEvaluableCode.interleavedWord (j + 1) m y = word x y) ∧
       R.foldMessage tr.1 tr.2.2.1 (castMsg (Nat.add_right_comm j 1 c) m) = w)).getD 0
 
 /-- **The extractor returns a qualifying message when one exists.** Let `elems` list every field
@@ -303,6 +306,7 @@ theorem foldRoundExtract_spec (elems : List F) (helems : ∀ a, a ∈ elems)
         candidates E.toEvaluableCode (j + 1) (A - R.loss) (word x) ∧
       R.foldMessage tr.1 tr.2.2.1
         (castMsg (Nat.add_right_comm j 1 c) (foldRoundExtract R E j A word elems x tr w)) = w := by
+  simp only [mem_candidates] at h ⊢
   unfold foldRoundExtract
   cases hfind : List.find? _ _ with
   | none =>
@@ -321,6 +325,7 @@ theorem foldRoundExtract_eq_zero (elems : List F) (x : FoldStmt R (j + 1 + c) ×
     (h : ¬ ∃ m ∈ candidates E.toEvaluableCode (j + 1) (A - R.loss) (word x),
       R.foldMessage tr.1 tr.2.2.1 (castMsg (Nat.add_right_comm j 1 c) m) = w) :
     foldRoundExtract R E j A word elems x tr w = 0 := by
+  simp only [mem_candidates] at h
   unfold foldRoundExtract
   rw [List.find?_eq_none.mpr (fun m _ hm => h ⟨m, of_decide_eq_true hm⟩)]
   rfl
