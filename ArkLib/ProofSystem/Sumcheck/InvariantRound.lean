@@ -353,7 +353,7 @@ def MidRel (t : F) (x : Stmt (k + 1)) (msg : C.Msg) (o : In.Data) (w : W) : Prop
 omit [DecidableEq F] in
 /-- **The relation between the message of a round and its challenge**, as a set. -/
 def relMid : Set ((MidStmt Stmt C k × In.Data) × W) :=
-  {p | Φ.MidRel C k p.1.1.1.1 p.1.1.1.2 p.1.1.2 p.1.2 p.2}
+  {⟨⟨⟨⟨t, x⟩, msg⟩, o⟩, w⟩ | Φ.MidRel C k t x msg o w}
 
 omit [DecidableEq F] in
 /-- **The honest message is the honest polynomial** when the codec is lawful for the rule of the

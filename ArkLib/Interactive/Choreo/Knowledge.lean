@@ -19,8 +19,9 @@ pattern. The verifier of `fun stmt => (s₁ stmt).bindPath s₂` agrees with `Or
 of the verifiers of the parts (`Choreo.bindPath_oracleVerifier_agrees_append`). The state function
 `OracleVerifier.appendKnowledgeStateFunction` composes knowledge state functions along the append,
 and the agreement turns it into a state function of the composed script
-(`OracleVerifier.Agrees.validAcceptance_iff`). The composite state functions have names, and
-`Choreo/MeasuredKnowledge.lean` attaches measured extraction programs to them.
+(`OracleVerifier.Agrees.validAcceptance_iff`). The composite state functions have names.
+`Choreo/MeasuredKnowledge.lean` gives measured extraction programs for `bindPath`, `bind` and
+`repeatUp`.
 
 The module also states, for scripts, that round-by-round soundness gives round-by-round knowledge
 soundness when the relations have witness `Unit`
