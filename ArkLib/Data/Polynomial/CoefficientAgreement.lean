@@ -78,8 +78,8 @@ section Domain
 
 variable {R : Type*} [CommRing R] [IsDomain R] [Fintype R] [DecidableEq R]
 
-/-- **Batching count.** A discrepancy vector `d : Fin J → R` that is not identically zero has
-`∑ t, d t * λ ^ t = 0` at no more than `J - 1` values of `λ`. -/
+/-- **Batching count.** Over a finite integral domain `R`, a discrepancy vector `d : Fin J → R` that
+is not identically zero has `∑ t, d t * λ ^ t = 0` at no more than `J - 1` values of `λ`. -/
 theorem card_powerBatch_eq_zero_le {J : ℕ} (d : Fin J → R) (h : ∃ t, d t ≠ 0) :
     (univ.filter fun l : R ↦ ∑ t : Fin J, d t * l ^ (t : ℕ) = 0).card ≤ J - 1 := by
   obtain ⟨t, ht⟩ := h
@@ -93,8 +93,9 @@ theorem card_powerBatch_eq_zero_le {J : ℕ} (d : Fin J → R) (h : ∃ t, d t �
   rw [eval_ofFn, eval_zero]
   exact (mem_filter.mp hx).2
 
-/-- **Low-degree agreement count.** Two distinct coefficient vectors `c ≠ c'` of length `d + 1`
-give polynomials `∑ i, c i X ^ i` and `∑ i, c' i X ^ i` that agree at no more than `d` points. -/
+/-- **Low-degree agreement count.** Over a finite integral domain `R`, two distinct coefficient
+vectors `c ≠ c'` of length `d + 1` give polynomials `∑ i, c i X ^ i` and `∑ i, c' i X ^ i` that
+agree at no more than `d` points. -/
 theorem card_polyEval_eq_le {d : ℕ} (c c' : Fin (d + 1) → R) (hne : c ≠ c') :
     (univ.filter fun x : R ↦ ∑ i : Fin (d + 1), c i * x ^ (i : ℕ) =
         ∑ i : Fin (d + 1), c' i * x ^ (i : ℕ)).card ≤ d := by
@@ -104,9 +105,9 @@ theorem card_polyEval_eq_le {d : ℕ} (c c' : Fin (d + 1) → R) (hne : c ≠ c'
   rw [eval_ofFn, eval_ofFn]
   exact (mem_filter.mp hx).2
 
-/-- **Quadratic agreement count.** Two distinct polynomials of degree at most `2`, given by their
-coefficient vectors `c ≠ c'` in Horner form `c₀ + x (c₁ + x c₂)`, agree at no more than `2`
-points. -/
+/-- **Quadratic agreement count.** Over a finite integral domain `R`, two distinct polynomials of
+degree at most `2`, given by their coefficient vectors `c ≠ c'` in Horner form `c₀ + x (c₁ + x c₂)`,
+agree at no more than `2` points. -/
 theorem card_quadratic_eq_le (c c' : Fin 3 → R) (hne : c ≠ c') :
     (univ.filter fun x : R ↦
         c 0 + x * (c 1 + x * c 2) = c' 0 + x * (c' 1 + x * c' 2)).card ≤ 2 := by

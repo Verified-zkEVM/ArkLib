@@ -66,9 +66,9 @@ private theorem evalMle_eq_eval_MLE' {κ : ℕ} (g : CMlPolynomialEval F κ) (z 
   rw [eval_mle_eq_eval, ← eval_ofFn_eq_MvPolynomial_MLE']
   simp only [arrayVectorEquivFin, Equiv.coe_fn_mk, Vector.ofFn_getElem]
 
-/-- **Schwartz–Zippel for CompPoly tables.** Two distinct tables `g ≠ g'` on `κ` variables have
-equal multilinear extensions at no more than `κ q ^ (κ - 1)` points `z : Vector F κ`, where
-`q = |F|`. -/
+/-- **Schwartz–Zippel for CompPoly tables.** Over a finite integral domain `F`, two distinct tables
+`g ≠ g'` on `κ` variables have equal multilinear extensions at no more than `κ q ^ (κ - 1)` points
+`z : Vector F κ`, where `q = |F|`. -/
 theorem card_evalMle_eq_le [DecidableEq F] {κ : ℕ} {g g' : CMlPolynomialEval F κ}
     (hne : g ≠ g') :
     (univ.filter fun z : Vector F κ ↦ evalMle g z = evalMle g' z).card ≤
@@ -79,9 +79,10 @@ theorem card_evalMle_eq_le [DecidableEq F] {κ : ℕ} {g g' : CMlPolynomialEval 
   intro z
   simp only [mem_filter, mem_univ, evalMle_eq_eval_MLE']
 
-/-- **Out-of-domain collisions in a finite set of tables.** For a finite set `L` of tables on `κ`
-variables, at no more than `choose |L| 2 * (κ q ^ (κ - 1))` points `z : Vector F κ` do two
-distinct members of `L` have equal multilinear extensions, where `q = |F|`. -/
+/-- **Out-of-domain collisions in a finite set of tables.** Over a finite integral domain `F`, for a
+finite set `L` of tables on `κ` variables, at no more than `choose |L| 2 * (κ q ^ (κ - 1))` points
+`z : Vector F κ` do two distinct members of `L` have equal multilinear extensions, where
+`q = |F|`. -/
 theorem card_ood_collision_le {κ : ℕ} (L : Finset (CMlPolynomialEval F κ))
     [DecidablePred fun z : Vector F κ ↦ ∃ g ∈ L, ∃ g' ∈ L, g ≠ g' ∧ evalMle g z = evalMle g' z] :
     (univ.filter fun z : Vector F κ ↦
@@ -94,10 +95,10 @@ theorem card_ood_collision_le {κ : ℕ} (L : Finset (CMlPolynomialEval F κ))
   intro z
   simp only [mem_filter, mem_univ, evalMle_eq_eval_MLE', e]
 
-/-- **Out-of-domain collisions in a decoded list.** Let `dec` map each candidate of a finite list
-`L` to a table on `κ` variables, injectively on `L`. Then at no more than
-`choose |L| 2 * (κ q ^ (κ - 1))` points `z : Vector F κ` do two distinct candidates in `L` decode
-to tables with equal multilinear extensions, where `q = |F|`. -/
+/-- **Out-of-domain collisions in a decoded list.** Over a finite integral domain `F`, let `dec` map
+each candidate of a finite list `L` to a table on `κ` variables, injectively on `L`. Then at no more
+than `choose |L| 2 * (κ q ^ (κ - 1))` points `z : Vector F κ` do two distinct candidates in `L`
+decode to tables with equal multilinear extensions, where `q = |F|`. -/
 theorem card_ood_collision_image_le {X : Type*} {κ : ℕ} (L : Finset X)
     (dec : X → CMlPolynomialEval F κ) (hinj : Set.InjOn dec L)
     [DecidablePred fun z : Vector F κ ↦

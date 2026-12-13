@@ -94,7 +94,7 @@ example : (univ.filter fun z : Vector (ZMod 5) 2 ↦
 private def lines : Finset (CMlPolynomialEval (ZMod 5) 1) := {lineX, lineZero, lineOneSubX}
 
 -- Each unordered pair collides at one point: `x = 0` at `0`, `0 = 1 - x` at `1` and `x = 1 - x`
--- at `3`. Ordered pairs would double count these points.
+-- at `3`. Summing over ordered pairs would give a bound of 6 instead of 3.
 /-- info: 3 -/
 #guard_msgs in
 #eval (univ.filter fun z : Vector (ZMod 5) 1 ↦

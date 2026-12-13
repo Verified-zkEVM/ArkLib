@@ -101,9 +101,9 @@ section Domain
 
 variable {F : Type*} [CommRing F] [IsDomain F] [Fintype F]
 
-/-- **Schwartz–Zippel for multilinear extensions.** Two distinct tables `v ≠ v'` on the cube
-`σ → Fin 2` have equal multilinear extensions at no more than `|σ| q ^ (|σ| - 1)` points of
-`σ → F`, where `q = |F|`. -/
+/-- **Schwartz–Zippel for multilinear extensions.** Over a finite integral domain `F`, two distinct
+tables `v ≠ v'` on the cube `σ → Fin 2` have equal multilinear extensions at no more than
+`|σ| q ^ (|σ| - 1)` points of `σ → F`, where `q = |F|`. -/
 theorem card_eval_MLE_eq_le [DecidableEq F] {σ : Type*} [Fintype σ] [DecidableEq σ]
     {v v' : (σ → Fin 2) → F} (hne : v ≠ v') :
     (univ.filter fun z : σ → F ↦ eval z (MLE v) = eval z (MLE v')).card ≤
@@ -113,10 +113,10 @@ theorem card_eval_MLE_eq_le [DecidableEq F] {σ : Type*} [Fintype σ] [Decidable
     (max_le (totalDegree_MLE_le v) (totalDegree_MLE_le v'))
   simpa only [eval_sub, sub_eq_zero] using card_zeros_le_of_totalDegree_le _ hne₀ hdeg
 
-/-- **Schwartz–Zippel for multilinear extensions, integer-indexed tables.** Two distinct tables
-`v ≠ v'` of length `2 ^ κ` have equal multilinear extensions at no more than `κ q ^ (κ - 1)`
-points of `Fin κ → F`, where `q = |F|`. For `κ = 0` the bound is `0`: distinct one-entry tables
-have distinct constant extensions. -/
+/-- **Schwartz–Zippel for multilinear extensions, integer-indexed tables.** Over a finite integral
+domain `F`, two distinct tables `v ≠ v'` of length `2 ^ κ` have equal multilinear extensions at no
+more than `κ q ^ (κ - 1)` points of `Fin κ → F`, where `q = |F|`. For `κ = 0` the bound is `0`:
+distinct one-entry tables have distinct constant extensions. -/
 theorem card_eval_MLE'_eq_le [DecidableEq F] {κ : ℕ} {v v' : Fin (2 ^ κ) → F}
     (hne : v ≠ v') :
     (univ.filter fun z : Fin κ → F ↦ eval z (MLE' v) = eval z (MLE' v')).card ≤
@@ -126,9 +126,10 @@ theorem card_eval_MLE'_eq_le [DecidableEq F] {κ : ℕ} {v v' : Fin (2 ^ κ) →
   rw [Fintype.card_fin] at h
   exact h
 
-/-- **Out-of-domain collisions in a finite set.** For a finite set `L` of tables of length
-`2 ^ κ`, at no more than `choose |L| 2 * (κ q ^ (κ - 1))` points `z : Fin κ → F` do two distinct
-members of `L` have equal multilinear extensions, where `q = |F|`. -/
+/-- **Out-of-domain collisions in a finite set.** Over a finite integral domain `F`, for a finite
+set `L` of tables of length `2 ^ κ`, at no more than `choose |L| 2 * (κ q ^ (κ - 1))` points
+`z : Fin κ → F` do two distinct members of `L` have equal multilinear extensions, where
+`q = |F|`. -/
 theorem card_eval_MLE'_collision_le {κ : ℕ} (L : Finset (Fin (2 ^ κ) → F))
     [DecidablePred fun z : Fin κ → F ↦
       ∃ v ∈ L, ∃ v' ∈ L, v ≠ v' ∧ eval z (MLE' v) = eval z (MLE' v')] :
@@ -151,10 +152,10 @@ theorem card_eval_MLE'_collision_le {κ : ℕ} (L : Finset (Fin (2 ^ κ) → F))
     refine (card_le_card fun z hz ↦ ?_).trans (card_eval_MLE'_eq_le hne)
     exact mem_filter.mpr ⟨mem_univ _, (mem_filter.mp hz).2 v (by simp) v' (by simp)⟩
 
-/-- **Out-of-domain collisions in a decoded list.** Let `dec` map each candidate of a finite list
-`L` to a table of length `2 ^ κ`, injectively on `L`. Then at no more than
-`choose |L| 2 * (κ q ^ (κ - 1))` points `z : Fin κ → F` do two distinct candidates in `L` decode to
-tables with equal multilinear extensions, where `q = |F|`. -/
+/-- **Out-of-domain collisions in a decoded list.** Over a finite integral domain `F`, let `dec` map
+each candidate of a finite list `L` to a table of length `2 ^ κ`, injectively on `L`. Then at no
+more than `choose |L| 2 * (κ q ^ (κ - 1))` points `z : Fin κ → F` do two distinct candidates in `L`
+decode to tables with equal multilinear extensions, where `q = |F|`. -/
 theorem card_eval_MLE'_collision_image_le {X : Type*} {κ : ℕ} (L : Finset X)
     (dec : X → Fin (2 ^ κ) → F) (hinj : Set.InjOn dec L)
     [DecidablePred fun z : Fin κ → F ↦
