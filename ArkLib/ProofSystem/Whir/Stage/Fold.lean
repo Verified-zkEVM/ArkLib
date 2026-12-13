@@ -11,11 +11,11 @@ public import ArkLib.ProofSystem.Whir.Stage.State
 /-!
 # The folding stages of WHIR
 
-`foldRound R j` is one folding round of the folding round `R`, as a script in the `protocol`
-notation. It folds `j + 1` row bits of the message into `j` row bits: the verifier draws the
-pre-challenge, the prover sends the round message, and the verifier draws the challenge. The
-statement is the running claim with the challenges so far (`FoldStmt`), the oracles pass through,
-and the prover's state is the message, which folds with the challenges.
+`foldRound R j` runs one round of the folding rule `R` in `protocol` notation. It folds `j + 1`
+row bits of the message into `j` row bits: the verifier draws the pre-challenge, the prover sends
+the round message, and the verifier draws the challenge. The statement is the running claim with
+the challenges so far (`FoldStmt`), the oracles pass through, and the prover's state is the
+message, which folds with the challenges.
 
 `foldLoop R k` runs the rounds `k - 1, …, 0` with `repeat downward` and leaves a claim and a
 message with no row bits.
