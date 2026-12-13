@@ -47,8 +47,9 @@ at zero rows, the virtual old word is `vword`, and its threshold is `A`.
   `oodOutRel` with `keep := CloseTo`.
 * `Whir.positions_knowledgeTerminal`: a valid output witness gives a valid input witness, or a bad
   event.
-* `Whir.prob_positionsBad_le`: the bad event has probability at most `δ` when the sampler misses
-  every set of fewer than `A` positions with fraction at most `δ`.
+* `Whir.prob_positionsBad_le`: the bad event has probability at most `δ` when, for every set of
+  fewer than `A` positions, the fraction of challenges whose sampled positions all lie in that set
+  is at most `δ`.
 * `Whir.positions_rbrKnowledgeSoundness`: round-by-round knowledge soundness of `positions`.
 * `Whir.reply_rbrKnowledgeSoundness`: round-by-round knowledge soundness of `reply`, with error
   `0`.
@@ -250,10 +251,11 @@ theorem positionsKnowledgeStateFunction_extractAlong (x : X × B.Data)
 
 variable [DecidableEq ι] [Fintype C] [SampleableType C]
 
-/-- **The bound at the challenge of `positions`.** Let the sampler miss every set of fewer than `A`
-positions with fraction at most `δ`. Then for every input, a uniform challenge is bad with
-probability at most `δ`. A far candidate agrees with the virtual old word on fewer than `A`
-positions, and the bad event says that every sampled position is among them. -/
+/-- **The bound at the challenge of `positions`.** Suppose that for every set of fewer than `A`
+positions, the fraction of challenges whose sampled positions all lie in that set is at most `δ`
+(`hmiss`). Then for every input, a uniform challenge is bad with probability at most `δ`. A far
+candidate agrees with the virtual old word on fewer than `A` positions, and the bad event says that
+every sampled position is among them. -/
 theorem prob_positionsBad_le {δ : ℝ≥0∞}
     (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ δ)
     (x : X × B.Data) :
@@ -291,8 +293,8 @@ theorem positionsKnowledgeStateFunction_locallyBounded {δ : ℝ≥0∞}
 
 /-- **Round-by-round knowledge soundness of `positions`**, from `positionsInRel` to
 `positionsOutRel`, with the uniform sampler and the error `δ` at the challenge. The hypothesis
-`hmiss` is the miss bound of the sampler for sets of fewer than `A` positions. The extractor is the
-identity. -/
+`hmiss` says that, for every set of fewer than `A` positions, the fraction of challenges whose
+sampled positions all lie in that set is at most `δ`. The extractor is the identity. -/
 theorem positions_rbrKnowledgeSoundness {δ : ℝ≥0∞}
     (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ δ) :
     (oracleVerifier
@@ -315,8 +317,9 @@ namespace PositionSampler
 variable {C : Type} [Fintype C] [DecidableEq ι] (S : PositionSampler ι C)
 
 /-- **A rational miss bound gives the hypothesis of the position stage.** Let `S` obey its miss
-bound, and let `S.miss g ≤ q` for every `g < A`. Then every set of fewer than `A` positions is
-missed with fraction at most `ENNReal.ofReal q`. The samplers `iid`, `dedup`, `subset` and `full`
+bound, and let `S.miss g ≤ q` for every `g < A`. Then for every set of fewer than `A` positions,
+the fraction of challenges whose sampled positions all lie in that set is at most
+`ENNReal.ofReal (q : ℝ)`. The samplers `iid`, `dedup`, `subset` and `full`
 obey `MissBound` (`iid_missBound`, `dedup_missBound`, `subset_missBound`, `full_missBound`). -/
 theorem MissBound.miss_div_le_ofReal (hS : S.MissBound) (A : ℕ) {q : ℚ}
     (hq : ∀ g, g < A → S.miss g ≤ q) :

@@ -17,9 +17,12 @@ public import ArkLib.ProofSystem.Whir.Stage.Sample
 The batching stage `batchSeed B` draws the seed `ρ` of a batching schedule `B` and combines the
 pending claims into one claim with the coefficients `B.coeffs ρ`. A message that satisfies the
 combined claim satisfies every pending claim, unless the errors of the claims cancel at `ρ`. The
-errors of a candidate `m'` are the vector `i ↦ (cl i).error m'`, and a zero-evading schedule
+errors of a candidate `m'` are the vector `i ↦ (cl i).error m'`. For a candidate that fails a
+pending claim, the vector is nonzero, and a zero-evading schedule
 (`BatchSchedule.IsZeroEvading`) bounds the seeds at which a nonzero reachable vector cancels. A
-candidate list of at most `L` messages gives the union bound `L * B.evasionProbBound`.
+candidate that satisfies every pending claim has the zero vector, which cancels at every seed and
+is never bad. A candidate list of at most `L` messages gives the union bound
+`L * B.evasionProbBound`.
 
 Write `n = k' + c'` for the message bits of the next level. The new word has `k'` row bits, the
 code `C' : EvaluableCode F c' ι'`, and threshold `A'`.
@@ -63,6 +66,9 @@ code `C' : EvaluableCode F c' ι'`, and threshold `A'`.
 * **Reachability.** The bound of a schedule holds only for the reachable error vectors. The
   theorems take the hypothesis `hreach` that the error vector of every candidate is reachable. It
   holds for the schedules `power`, `independent` and `eqTensor`, whose `Reachable` is `True`.
+* **Computability.** `evasionError` is computable. Only the multiplication in `batchError` is
+  noncomputable, since it needs `ENNReal.instCommSemiring`. No extractor evaluates either bound:
+  the state functions are computable, and the bounds appear only in the theorems about them.
 * **The new word is read from the statement and the oracle data.** The accessor
   `gword : S × O.Data → ι' → Fin (2 ^ k') → F` reads the new word at the input. The output
   statement is the combined claim, so `batchOutRel` takes a second accessor `gword'` on
@@ -152,9 +158,10 @@ theorem allHold_or_combinedBad {cands : Finset (Fin (2 ^ n) → F)} {pending : L
   · exact Or.inr ⟨m, hm, h, hcb⟩
 
 /-- **The error of one message.** The zero-evasion error of the schedule `B` as an extended
-nonnegative real. For one message that is fixed before the seed is drawn, it bounds the probability
-that the combination hides it. -/
-noncomputable def evasionError {C : Type} [Fintype C] {t : ℕ} (B : BatchSchedule F C t) : ℝ≥0∞ :=
+nonnegative real. Let `B` be zero-evading, and let the message be fixed before the seed is drawn,
+with a reachable error vector. Then the probability that the message fails a pending claim and
+passes the combination is at most this error (`prob_combinedFails_le`). -/
+def evasionError {C : Type} [Fintype C] {t : ℕ} (B : BatchSchedule F C t) : ℝ≥0∞ :=
   ENNReal.ofReal (B.evasionProbBound : ℝ)
 
 /-- **The error of `L` candidates.** The union bound over a list of at most `L` messages, each with
@@ -175,8 +182,11 @@ theorem LinearClaim.exists_nth_eq_of_mem {t : ℕ} {pending : List (LinearClaim 
 variable {C : Type} [Fintype C] [SampleableType C] {t : ℕ} {B : BatchSchedule F C t}
 
 omit [Fintype F] in
-/-- If the indexed claims cover the pending list, a zero-evading schedule hides a failure on
-one fixed message with probability at most `evasionError B`. -/
+/-- **One fixed message fails a claim and passes the combination with probability at most
+`evasionError B`.** Let the schedule be zero-evading, let the indexed claims cover the pending
+list, and let the error vector of the message `m` be reachable. Then a uniform seed is such that
+`m` fails a pending claim and satisfies the combined claim with probability at most
+`evasionError B`. -/
 theorem prob_combinedFails_le (hB : B.IsZeroEvading) {pending : List (LinearClaim F n)}
     {cls : Fin t → LinearClaim F n} (hcover : ∀ cl ∈ pending, ∃ i, cls i = cl)
     {m : Fin (2 ^ n) → F} (hreach : B.Reachable fun i => (cls i).error m) :
@@ -294,9 +304,10 @@ variable [Fintype C] [SampleableType C]
 /-- **The bound at the seed of `batchSeed`.** Let the schedule `B` be zero-evading, let the error
 vector `i ↦ (cls i).error m'` of every candidate be reachable, and let the candidate list have at
 most `L` members. Then a uniform seed is bad with probability at most `L * B.evasionProbBound`. A
-candidate that fails a claim has a nonzero error vector, and for each candidate the combined error
-vanishes at a seed with probability at most `B.evasionProbBound`. The sum over the candidates is the
-union bound. -/
+candidate that fails a pending claim has a nonzero error vector, and for each such candidate the
+combined error vanishes at a seed with probability at most `B.evasionProbBound`. A candidate that
+satisfies every pending claim has error zero at every seed and is never bad. The sum over the
+candidates is the union bound. -/
 theorem prob_batchSeedBad_le (hB : B.IsZeroEvading) {L : ℕ}
     (x : (Fin t → LinearClaim F (k' + c')) × O.Data)
     (hreach : ∀ m' ∈ candidates C' k' A' (gword x), B.Reachable fun i => (x.1 i).error m')

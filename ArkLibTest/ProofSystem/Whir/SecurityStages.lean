@@ -217,6 +217,63 @@ example : (BatchSchedule.power F17 2).evasionProbBound = 1 / 17 := by
   rw [BatchSchedule.power_evasionProbBound]
   simp
 
+/-! ## The stage theorems applied -/
+
+/-- The independent sampler on six positions with one query misses every set of fewer than `3`
+positions with fraction at most `2 / 6`. -/
+theorem S1_miss_le : ∀ good : Finset (Fin 6), good.card < 3 →
+    (S1.missCount good : ENNReal) / Fintype.card (Fin 1 → Fin 6) ≤
+      ENNReal.ofReal (((2 / 6 : ℚ)) : ℝ) :=
+  PositionSampler.MissBound.miss_div_le_ofReal S1 (PositionSampler.iid_missBound 1) 3 fun g hg => by
+    interval_cases g <;> norm_num [S1, PositionSampler.iid, PositionSampler.densityPow]
+
+/-- **`positions_rbrKnowledgeSoundness` applies** to the word `w`, the old word `vw`, the thresholds
+`4` and `3`, no pending claims and the sampler `S1`, with error `2 / 6` at the challenge. -/
+example :
+    (Choreo.oracleVerifier (positions (X := Unit) (B := OracleBundle.empty)
+      (W := Fin (2 ^ (0 + 1)) → F17) O1)).rbrKnowledgeSoundnessOfNodes
+      (positionsInRel E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => []) E1.toEvaluableCode 3
+        (fun _ => vw))
+      (fun _ _ => positionsOutRel E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => [])
+        E1.toEvaluableCode (fun _ => vw))
+      ⟨Choreo.uniformDraw (positionsSpec (Fin 1 → Fin 6))⟩
+      (fun _ => ENNReal.ofReal (((2 / 6 : ℚ)) : ℝ)) :=
+  positions_rbrKnowledgeSoundness O1 E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => [])
+    E1.toEvaluableCode 3 (fun _ => vw) S1_miss_le
+
+/-- The batching error of one candidate under the powers schedule on two claims is `1 / 17`. -/
+theorem batchError_power : batchError (BatchSchedule.power F17 2) 1 =
+    ENNReal.ofReal (((1 / 17 : ℚ)) : ℝ) := by
+  have h : (BatchSchedule.power F17 2).evasionProbBound = 1 / 17 := by
+    rw [BatchSchedule.power_evasionProbBound]
+    simp
+  simp [batchError, evasionError, h]
+
+/-- **`batchSeed_rbrKnowledgeSoundness` applies** to the powers schedule on two claims and the word
+`w`, whose only candidate is `line 1 2` (`candidates_w`), so `L = 1` and the error is
+`batchError _ 1 = 1 / 17` (`batchError_power`). -/
+example :
+    (Choreo.oracleVerifier (batchSeed (n := 0 + 1) (O := OracleBundle.empty)
+      (W := Fin (2 ^ (0 + 1)) → F17) (BatchSchedule.power F17 2))).rbrKnowledgeSoundnessOfNodes
+      (batchInRel E1.toEvaluableCode 0 4 (fun _ => w) (fun y => List.ofFn y.1))
+      (fun _ _ => batchOutRel E1.toEvaluableCode 0 4 (fun _ => w))
+      ⟨Choreo.uniformDraw (batchSeedSpec F17)⟩
+      (fun _ => batchError (BatchSchedule.power F17 2) 1) :=
+  batchSeed_rbrKnowledgeSoundness (BatchSchedule.power F17 2) E1.toEvaluableCode 0 4
+    (fun _ => w) (fun _ => w) (BatchSchedule.power_isZeroEvading 2)
+    (fun _ _ _ => rfl) (fun _ _ _ => trivial)
+    (fun _ => by simp only [candidates_w]; simp)
+
+/-- The relation of the final message stage: no condition. -/
+def finalRel : Unit × OracleBundle.empty.Data → (Fin (2 ^ 1) → F17) → Prop := fun _ _ => True
+
+-- The extractor of the final message stage is computable. Along the transcript that sends
+-- `line 1 2`, it returns that message, whatever the output witness is.
+/-- info: some [1, 2] -/
+#guard_msgs in
+#eval ((finalMessageKnowledgeStateFunction (c := 1) (B := OracleBundle.empty) finalRel).extractAlong
+  ((), ()) ⟨line 1 2, ⟨⟩⟩ (line 3 5)).map List.ofFn
+
 /-! ## Both modes of `terminal` -/
 
 /-- The claim `cl1` fails on `line 1 2`. -/
@@ -550,6 +607,21 @@ theorem not_terminalOutRel_deferred :
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.tail_rbrKnowledgeSoundness
+
+/-- info: 'Whir.tailKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.tailKnowledgeStateFunction_extractAlong
+
+/-- info: 'Whir.tailRoundKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.tailRoundKnowledgeStateFunction_locallyBounded
+
+/-- info: 'Whir.tailKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.tailKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.terminal_knowledgeTerminal' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

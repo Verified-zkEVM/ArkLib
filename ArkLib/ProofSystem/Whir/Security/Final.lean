@@ -34,6 +34,9 @@ knowledge soundness of each closing stage of `Stage/Final.lean`.
 * `Whir.finalMessageOutRel`: the relation that holds on the sent message.
 * `Whir.finalCheckInRel`: the pending claims hold on the message, and a relation `Q` holds.
 * `Whir.finalCheckBatchedBadEvents`: the bad event at the seed of the batched final check.
+* `Whir.tailRoundBadEvents`, `Whir.tailRoundKnowledgeStateFunction`,
+  `Whir.tailKnowledgeStateFunction`: the bad event of a round of the tail, and the named state
+  functions of a round and of the tail.
 * `Whir.terminalInRel`, `Whir.terminalOutRel`: the relations of `terminal`, with the claim in the
   output relation only in the deferred mode.
 * `Whir.finalMessageKnowledgeStateFunction`, `Whir.finalCheckKnowledgeStateFunction`,
@@ -51,6 +54,9 @@ knowledge soundness of each closing stage of `Stage/Final.lean`.
   check, with the `OfList` and `For` versions.
 * `Whir.tail_rbrKnowledgeSoundness`: round-by-round knowledge soundness of the Sum-check tail, from
   `Sumcheck.Summand.sumcheckWith_rbrKnowledgeSoundness` through `tail_eq_sumcheckWith`.
+* `Whir.tailKnowledgeStateFunction_extractAlong`,
+  `Whir.tailKnowledgeStateFunction_locallyBounded`: the extractor of the state function of the
+  tail returns `()`, and the state function is locally bounded by `C.sumcheckRbrError n`.
 * `Whir.terminal_rbrKnowledgeSoundness`: round-by-round knowledge soundness of `terminal`.
 
 ## Implementation notes
@@ -69,7 +75,11 @@ knowledge soundness of each closing stage of `Stage/Final.lean`.
   is reachable (`hreach`), which holds for the `power`, `independent` and `eqTensor` schedules.
 * **The tail.** `tail S D C n` is by definition `S.sumcheckWith D C n`
   (`tail_eq_sumcheckWith`), so the theorem for the loop gives the theorem for the tail with the
-  same relations and errors. The tail has no state function of its own.
+  same relations and errors. That theorem is existential. `tailKnowledgeStateFunction` is the named
+  and computable state function: the bad event of a round is that the input claim is false, the
+  check on the decoded polynomial passes and the output claim is true
+  (`tailRoundBadEvents`), and `Choreo.repeatDownKnowledgeStateFunction` composes the rounds with
+  the empty loop.
 * **The direct and the deferred mode.** In the direct mode the verifier checks the final claim, so
   the claim holds on an accepted transcript, and the output relation is `Q`. In the deferred mode
   the check always passes, so the output relation asks the claim as well.
@@ -528,6 +538,9 @@ section Tail
 
 open Sumcheck
 
+open scoped NNReal
+open Sumcheck.Impl.Representation (evaluate toMessage evaluate_eq)
+
 variable {R : Type} [CommSemiring R] [DecidableEq R] {deg d : ℕ}
   [IsDomain R] [Fintype R] [SampleableType R]
 
@@ -540,6 +553,126 @@ theorem tail_rbrKnowledgeSoundness (S : Summand R deg) (D : Fin d → R) (C : Co
       ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) := by
   rw [tail_eq_sumcheckWith]
   exact S.sumcheckWith_rbrKnowledgeSoundness D C n
+
+/-- **The bad event of a round of the tail** at the input claim `x`: after the message `msg`, the
+challenge `r` is bad if the input claim is false, the check `∑ i, g (D i) = t` of the decoded
+polynomial `g` passes, and the output claim at `r` is true. It is the event of
+`Sumcheck.Summand.roundWith_rbrSoundness`. -/
+def tailRoundBadEvents (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) (k : ℕ)
+    (x : (R × S.Stmt (k + 1)) × (S.Oracle (k + 1)).Data) :
+    BadEventTree oracleRoles C.roundProtocolSpec :=
+  .message fun msg => .oracleChallenge
+    (fun r => x ∉ S.language D (k + 1) ∧
+      ∑ i, evaluate R deg (C.decode (Rule.grid D) x.1.1 msg) (D i) = x.1.1 ∧
+      ((evaluate R deg (C.decode (Rule.grid D) x.1.1 msg) r, S.fixStmt r x.1.2),
+        (S.fixOracle r).f x.2) ∈ S.language D k) fun _ => .done
+
+/-- **The knowledge state function of a round of the tail**, from the bad events
+`tailRoundBadEvents`. The witness is `()`, and the extractor returns it. -/
+def tailRoundKnowledgeStateFunction (S : Summand R deg) (D : Fin d → R) (C : Codec R deg)
+    (k : ℕ) :
+    (Choreo.oracleVerifier (S.roundWith D C k)).KnowledgeStateFunction
+      (W := fun _ _ => Unit) (fun c (_ : Unit) => c ∈ S.language D (k + 1))
+      (fun _ _ out (_ : Unit) => out ∈ S.language D k) :=
+  Choreo.badEventsKnowledgeStateFunction (S.roundWith D C k) _ _ (tailRoundBadEvents S D C k)
+    (fun _ _ _ => ()) fun x tr w hchk hout => by
+      obtain ⟨⟨t, y⟩, o⟩ := x
+      obtain ⟨msg, r, ⟨⟩⟩ := tr
+      by_cases h : ((t, y), o) ∈ S.language D (k + 1)
+      · exact Or.inl h
+      · rw [Summand.eval_roundWith, Summand.eval_round] at hchk hout
+        simp only [List.mem_singleton, forall_eq] at hchk
+        exact Or.inr (Or.inl ⟨h, of_decide_eq_true hchk, hout⟩)
+
+/-- **The knowledge state function of the empty loop of the tail**: the loop of no rounds outputs
+its input claim, so the state is the input relation, with the witness `()`. -/
+def tailZeroKnowledgeStateFunction (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) :
+    (Choreo.oracleVerifier (tail S D C 0)).KnowledgeStateFunction
+      (W := fun _ _ => Unit) (fun c (_ : Unit) => c ∈ S.language D 0)
+      (fun _ _ out (_ : Unit) => out ∈ S.language D 0) :=
+  Choreo.badEventsKnowledgeStateFunction (tail S D C 0) _ _ (fun _ => .done)
+    (fun _ _ _ => ()) fun _ _ _ _ hout => Or.inl hout
+
+/-- **The knowledge state function of the Sum-check tail.** It composes the state functions of the
+rounds `tailRoundKnowledgeStateFunction` with the state function of the empty loop
+(`Choreo.repeatDownKnowledgeStateFunction`). A state is true if the input claim is true or the
+bad event of some round has occurred. -/
+def tailKnowledgeStateFunction (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) (n : ℕ) :
+    (Choreo.oracleVerifier (tail S D C n)).KnowledgeStateFunction
+      (W := fun _ _ => Unit) (fun c (_ : Unit) => c ∈ S.language D n)
+      (fun _ _ out (_ : Unit) => out ∈ S.language D 0) :=
+  Choreo.repeatDownKnowledgeStateFunction (T := fun k => R × S.Stmt k) (B := S.Oracle)
+    (W := fun _ => Unit) (p := fun _ => C.roundProtocolSpec) (Wit := fun _ => Unit) n
+    (fun k => S.roundWith D C k) (S.sumcheckWith D C 0) (fun k c _ => c ∈ S.language D k)
+    (fun k => tailRoundKnowledgeStateFunction S D C k) (tailZeroKnowledgeStateFunction S D C)
+
+omit [Fintype R] [SampleableType R] in
+/-- **The extractor of the tail returns the unit witness.** Along every transcript, the state
+function `tailKnowledgeStateFunction` extracts `()` from the output witness `()`. -/
+theorem tailKnowledgeStateFunction_extractAlong (S : Summand R deg) (D : Fin d → R)
+    (C : Codec R deg) (n : ℕ) (x : (R × S.Stmt n) × (S.Oracle n).Data)
+    (tr : OracleTranscript (C.sumcheckProtocolSpec n)) (w : Unit) :
+    (tailKnowledgeStateFunction S D C n).extractAlong x tr w = some () := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    obtain ⟨m, r, rest⟩ := tr
+    let head : OracleTranscript C.roundProtocolSpec := ⟨m, r, ⟨⟩⟩
+    change (Choreo.bindKnowledgeStateFunction (S.roundWith D C n) (tail S D C n)
+      (tailRoundKnowledgeStateFunction S D C n) (tailKnowledgeStateFunction S D C n)).extractAlong
+        x (Generic.Transcript.append C.roundProtocolSpec (fun _ => C.sumcheckProtocolSpec n)
+          head rest) w = some ()
+    rw [Choreo.bindKnowledgeStateFunction_extractAlong, ih, Option.bind_some]
+    exact Choreo.badEventsKnowledgeStateFunction_extractAlong (S.roundWith D C n) _ _
+      (tailRoundBadEvents S D C n) (fun _ _ _ => ()) _ _ head w
+
+/-- **The state function of a round of the tail is locally bounded** at the error `deg / |R|` at
+its one challenge, with the uniform sampler. The decoded polynomial depends only on the claim and
+the message, both fixed before the challenge, so the argument of
+`Sumcheck.Summand.roundWith_rbrSoundness` applies. -/
+theorem tailRoundKnowledgeStateFunction_locallyBounded (S : Summand R deg) (D : Fin d → R)
+    (C : Codec R deg) (k : ℕ) :
+    (tailRoundKnowledgeStateFunction S D C k).LocallyBoundedOfNodes
+      ⟨Choreo.uniformDraw C.roundProtocolSpec⟩
+      (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
+  refine Choreo.locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
+  obtain ⟨⟨t, y⟩, o⟩ := x
+  refine fun msg => ⟨?_, fun _ _ => BadEventTree.bounded_done _ _⟩
+  set g := C.decode (Rule.grid D) t msg
+  change Pr{let r ← $ᵗ R}[((t, y), o) ∉ S.language D (k + 1) ∧
+      ∑ i, evaluate R deg g (D i) = t ∧
+      ((evaluate R deg g r, S.fixStmt r y), (S.fixOracle r).f o) ∈ S.language D k] ≤
+    (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
+  by_cases hfalse : ((t, y), o) ∈ S.language D (k + 1)
+  · exact (prEvent_eq_zero_of_forall_not _ _ fun r hr => hr.1 hfalse).trans_le bot_le
+  by_cases hsum : ∑ i, evaluate R deg g (D i) = t
+  · obtain ⟨a, ha⟩ : ∃ a, evaluate R deg (roundMessage deg D (S.poly y o)) (D a) ≠
+        evaluate R deg g (D a) := by
+      by_contra! h
+      exact hfalse ((sum_evaluate_roundMessage deg D (S.poly y o)).symm.trans
+        ((Finset.sum_congr rfl fun a _ => h a).trans hsum))
+    refine (prEvent_mono _ _ _ fun r hr => ?_).trans (Probability.prob_agreement_of_sum_ne {D a}
+      (toMessage R deg (roundMessage deg D (S.poly y o))) (toMessage R deg g)
+      (by simpa [← evaluate_eq] using ha))
+    rw [← evaluate_eq, ← evaluate_eq, evaluate_roundMessage_eq_sum_fixFirstVar,
+      ← S.poly_fixStmt_fixOracle]
+    exact hr.2.2
+  · exact (prEvent_eq_zero_of_forall_not _ _ fun r hr => hsum hr.2.1).trans_le bot_le
+
+/-- **The state function of the tail is locally bounded** at the errors `C.sumcheckRbrError n`
+with the uniform sampler of the loop. The rounds are bounded by
+`tailRoundKnowledgeStateFunction_locallyBounded`, and the empty loop has no challenge. -/
+theorem tailKnowledgeStateFunction_locallyBounded (S : Summand R deg) (D : Fin d → R)
+    (C : Codec R deg) (n : ℕ) :
+    (tailKnowledgeStateFunction S D C n).LocallyBoundedOfNodes
+      ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) :=
+  Choreo.locallyBoundedOfNodes_repeatDownKnowledgeStateFunction_uniform
+    (T := fun k => R × S.Stmt k) (B := S.Oracle) (W := fun _ => Unit)
+    (p := fun _ => C.roundProtocolSpec) (Wit := fun _ => Unit) n (fun k => S.roundWith D C k)
+    (S.sumcheckWith D C 0) (fun k c _ => c ∈ S.language D k) _
+    (fun k => tailRoundKnowledgeStateFunction_locallyBounded S D C k)
+    (Choreo.locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _
+      (fun _ => BadEventTree.bounded_done _ _) _)
 
 end Tail
 
