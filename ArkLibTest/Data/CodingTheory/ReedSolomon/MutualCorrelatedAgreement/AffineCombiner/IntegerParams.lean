@@ -15,13 +15,15 @@ This file tests the results of
 ported from leanVM.
 
 The worked example takes `(n, d, A, m, D) = (2²⁰, 2¹⁸, 576717, 3, 49)` from Remark 5.3 of
-[CWYZ26], with the persistence threshold `B = 560000`. It has `M = 6`, Johnson factor `8` at `B`
-for codes with pairwise agreement at most `d + 1`, and Johnson factor `5` at `A - 1` for codes
-with pairwise agreement at most `d`, and the tuple is admissible. Changing one parameter breaks
-one condition: `m = 1` breaks only the interpolation inequality, and `B = 2¹⁹` breaks only the
-Johnson condition `n (d + 1) < B²`. A small case checks that the equation count stops at
-`min(m - 1, M)`, and another that the Johnson quotient is floored before the multiplication by
-`max(q, C(n, 2))`.
+[CWYZ26]. It has `M = 6` and Johnson factor `5` at `A - 1` for codes with pairwise agreement at
+most `d`. At the persistence threshold `B = 567980` of the source, the Johnson factor at `B` for
+codes with pairwise agreement at most `d + 1` is `6`, and the tuple is admissible. At
+`B = 560000` that factor is `8`, the tuple is again admissible, and the error bound over a field
+of `2⁶⁴` elements drops below `2⁻⁵⁵`. Changing one parameter breaks one condition: `m = 1` breaks
+only the interpolation inequality, and `B = 2¹⁹` breaks only the Johnson condition
+`n (d + 1) < B²`. A small case with `n (d + 1) = B²` checks that the Johnson condition is strict.
+Another small case checks that the equation count stops at `min(m - 1, M)`, and a third that the
+Johnson quotient is floored before the multiplication by `max(q, C(n, 2))`.
 
 ## References
 
@@ -38,6 +40,10 @@ namespace IntegerParamsTest
 /-- The `Z`-degree budget of the worked example is `M = 6`. -/
 example : integerRootBudget (2 ^ 18) 576717 3 49 = 6 := by decide
 
+/-- The Johnson factor at the persistence threshold `B = 567980` for codes with pairwise agreement
+at most `d + 1` is `6`. -/
+example : Code.pairwiseJohnsonListBound (2 ^ 20) (2 ^ 18 + 1) 567980 = 6 := by decide
+
 /-- The Johnson factor at the persistence threshold `B = 560000` for codes with pairwise agreement
 at most `d + 1` is `8`. -/
 example : Code.pairwiseJohnsonListBound (2 ^ 20) (2 ^ 18 + 1) 560000 = 8 := by decide
@@ -50,7 +56,10 @@ unknowns. -/
 example : interpolationEquations (2 ^ 20) (2 ^ 18) 576717 3 49 = 310378496 ∧
     interpolationUnknowns (2 ^ 18) 576717 3 49 = 317807462 := by decide
 
-/-- The worked example is admissible. -/
+/-- The worked example is admissible at `B = 567980`. -/
+example : IntegerAffineParams (2 ^ 20) (2 ^ 18) 576717 3 49 567980 := by decide
+
+/-- The worked example is admissible at `B = 560000`. -/
 example : IntegerAffineParams (2 ^ 20) (2 ^ 18) 576717 3 49 560000 := by decide
 
 /-! ## Rejected tuples -/
@@ -69,6 +78,15 @@ example : ¬ IntegerAffineParams (2 ^ 20) (2 ^ 18) 576717 3 49 (2 ^ 19) := by de
 
 /-- With `B = d + 1`, the tuple is not admissible. -/
 example : ¬ IntegerAffineParams (2 ^ 20) (2 ^ 18) 576717 3 49 (2 ^ 18 + 1) := by decide
+
+/-- At `(n, d, A, m, D) = (8, 1, 7, 1, 1)` the budget is `M = 1`, and the interpolation has `16`
+equations and `17` unknowns. -/
+example : integerRootBudget 1 7 1 1 = 1 ∧ interpolationEquations 8 1 7 1 1 = 16 ∧
+    interpolationUnknowns 1 7 1 1 = 17 := by decide
+
+/-- At `(n, d, A, m, D, B) = (8, 1, 7, 1, 1, 4)` every condition holds except the Johnson
+condition, where `n (d + 1) = B² = 16`, so the tuple is not admissible. -/
+example : ¬ IntegerAffineParams 8 1 7 1 1 4 := by decide
 
 /-! ## The counts -/
 

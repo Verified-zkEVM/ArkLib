@@ -8,6 +8,8 @@ module
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.ExceptionalCount
 public import
+  ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.IntegerParams
+public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.InterpolationParams
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.Persistent
@@ -35,6 +37,8 @@ The counting bounds have no sampler assumptions.
 
 ## Main statements
 
+* `ReedSolomon.exists_affineExceptional_finset_card_map_le_of_surplus`: the count at free
+  thresholds `B < A` and any interpolation budgets, for challenges from a finite subset of `E`.
 * `ReedSolomon.exists_affineExceptional_finset_card_map_le` and
   `ReedSolomon.exists_affineExceptional_finset_card_map_le_of_interpolation`: counts for
   challenges from a finite subset of `E`.
@@ -94,6 +98,56 @@ private theorem cast_div_mul_le {n d B M : ℕ} (hdB : d + 1 ≤ B) (hJ : n * (d
 
 variable {F : Type*} [Field F] [DecidableEq F] {ι : Type*} [Fintype ι]
 
+/-- At loss one and free thresholds `B < A`, few challenges from `K` are exceptional.
+
+Let `E` be a finite field and `φ : K ↪ E` an injective map from a finite type, so challenges
+come from a finite subset of `E`. A challenge `(α, β) ∈ K²` is exceptional if `(φ α, φ β)` has an
+exceptional candidate over `E`. Let `n` be the domain size and `q = |K|`. Assume `1 ≤ d`,
+`B < A ≤ n` and `n (d + 1) < B²`. The interpolation multiplicity is `m`, the `(Y, Z)`-degree
+budget is `D` and the `Z`-degree budget is `M`; they satisfy the sufficient interpolation
+condition
+`n ∑_{s < m} (m - s)(D + 1 - s) < ∑_{j ≤ M} (m A - D - d j)(D + 1 - j)`, with subtraction in `ℕ`.
+Then a set of at most `J max(q, C(n, 2)) + D² + 4 d² M² D³ (n / (A - B))²` challenges contains
+every exceptional challenge, where `J = ⌊n (B - d - 1) / (B² - n (d + 1))⌋` is computed in `ℕ`
+and `A - B` is computed in `ℕ`. -/
+theorem exists_affineExceptional_finset_card_map_le_of_surplus {K E : Type*} [Fintype K]
+    [Field E] [Finite E] [DecidableEq E] (domain : ι ↪ E) (f g : ι → E) (φ : K ↪ E)
+    {d A B m D M : ℕ} (hd : 1 ≤ d) (hBA : B < A) (hAn : A ≤ Fintype.card ι)
+    (hsurplus : Fintype.card ι * #(constraintSupport m (D + 1)) <
+      #(monomialSupport d (m * A - D) (M + 1) (D + 1)))
+    (hJ : Fintype.card ι * (d + 1) < B * B) :
+    ∃ Ex : Finset (K × K), (#Ex : ℝ) ≤
+        (integerPersistentCount (Fintype.card K) (Fintype.card ι) d B : ℝ) +
+          (D ^ 2 + 4 * d ^ 2 * M ^ 2 * D ^ 3 * ((Fintype.card ι : ℝ) / (A - B : ℕ)) ^ 2) ∧
+      ∀ c ∉ Ex, ∀ P, ¬ IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P := by
+  classical
+  have hdB : d ≤ B := by
+    by_contra! h
+    exact hJ.not_ge (Nat.mul_le_mul (hBA.le.trans hAn) (h.le.trans (Nat.le_succ d)))
+  obtain ⟨Q, hQ, -⟩ := exists_isAffineInterpolant domain f g hsurplus
+  obtain ⟨Ex, hEx, hgood⟩ := exists_finset_card_le_forall_isAffinePersistent_of_interpolant
+    domain f g hQ hd hdB hBA hAn
+  -- Restrict the nonpersistent challenges to the image of K² in E².
+  let ψ := φ.prodMap φ
+  let S := Ex.preimage ψ ψ.injective.injOn
+  have hS : (#S : ℝ) ≤ #Ex := by
+    rw [Nat.cast_le, Finset.card_preimage]
+    exact Finset.card_filter_le _ _
+  -- Count the persistent challenges in K² to retain the factor |K|.
+  let T : Finset (K × K) := {c | ∃ P, IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P ∧
+    IsAffinePersistent domain f g d B (φ c.1) (φ c.2) P}
+  have hT : #T ≤ integerPersistentCount (Fintype.card K) (Fintype.card ι) d B := by
+    simpa only [T, integerPersistentCount, Code.pairwiseJohnsonListBound, sq] using
+      card_isAffineExceptional_persistent_map_le domain f g φ (A := A) (B := B) (by rwa [sq])
+  refine ⟨T ∪ S, ?_, fun c hc P hP ↦ ?_⟩
+  · calc
+      (#(T ∪ S) : ℝ) ≤ #T + #S := by exact_mod_cast Finset.card_union_le T S
+      _ ≤ _ := add_le_add (Nat.cast_le.mpr hT) (hS.trans hEx)
+  · have hcEx : ψ c ∉ Ex :=
+      fun hc' ↦ hc (Finset.mem_union_right _ (Finset.mem_preimage.mpr hc'))
+    exact hc (Finset.mem_union_left _
+      (Finset.mem_filter.mpr ⟨Finset.mem_univ _, P, hP, hgood _ hcEx P hP⟩))
+
 /-- At loss one and threshold `A = ⌈(√ρ + η)n⌉`, few challenges from `K` are exceptional.
 
 Let `E` be a finite field and `φ : K ↪ E` an injective map from a finite type.
@@ -130,39 +184,10 @@ theorem exists_affineExceptional_finset_card_map_le_of_interpolation {K E : Type
             affinePersistenceThreshold d (Fintype.card ι) 1 η : ℕ)) ^ 2) ∧
       ∀ c ∉ Ex, ∀ P, ¬ IsAffineExceptional domain f g d (affineThreshold d (Fintype.card ι) η) 1
         (φ c.1) (φ c.2) P := by
-  classical
-  set n := Fintype.card ι
-  set A := affineThreshold d n η
-  set B := affinePersistenceThreshold d n 1 η
   obtain ⟨hBA, hAn⟩ := threshold_facts (Nat.zero_lt_of_lt hdn) hη hη1
-  have hdB : d + 1 < B := by
-    by_contra h
-    have h1 : B ^ 2 ≤ (d + 1) ^ 2 := Nat.pow_le_pow_left (not_lt.mp h) 2
-    have h2 : (d + 1) ^ 2 ≤ n * (d + 1) := by rw [sq]; exact Nat.mul_le_mul_right _ hdn
-    omega
-  obtain ⟨Q, hQ, -⟩ := exists_isAffineInterpolant domain f g hsurplus
-  -- The nonpersistent challenges are counted in `E²`; their preimage in `K²` is no larger.
-  obtain ⟨Ex₀, hcard, hgood⟩ := exists_finset_card_le_forall_isAffinePersistent_of_interpolant
-    domain f g hQ hd (by omega) hBA hAn
-  set Ex₁ : Finset (K × K) := {c | (φ c.1, φ c.2) ∈ Ex₀}
-  have h₁ : (#Ex₁ : ℝ) ≤ #Ex₀ := by
-    refine Nat.cast_le.mpr (Finset.card_le_card_of_injOn (fun c ↦ (φ c.1, φ c.2))
-      (fun c hc ↦ (Finset.mem_filter.mp hc).2) fun c _ c' _ h ↦ ?_)
-    simp only [Prod.mk.injEq] at h
-    exact Prod.ext (φ.injective h.1) (φ.injective h.2)
-  -- The persistent challenges are counted directly in `K²`.
-  set Pset : Finset (K × K) := {c | ∃ P, IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P ∧
-    IsAffinePersistent domain f g d B (φ c.1) (φ c.2) P}
-  have hpers : (#Pset : ℝ) ≤ ((n * (B - (d + 1)) / (B ^ 2 - n * (d + 1)) *
-      max (Fintype.card K) (n.choose 2) : ℕ) : ℝ) := by
-    exact_mod_cast card_isAffineExceptional_persistent_map_le domain f g φ (A := A) hJ
-  refine ⟨Pset ∪ Ex₁, ?_, fun c hc P hP ↦ ?_⟩
-  · calc (#(Pset ∪ Ex₁) : ℝ) ≤ #Pset + #Ex₁ := by exact_mod_cast Finset.card_union_le _ _
-      _ ≤ _ := by linarith
-  · have hc₁ : (φ c.1, φ c.2) ∉ Ex₀ := fun h ↦
-      hc (Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩))
-    exact hc (Finset.mem_union_left _
-      (Finset.mem_filter.mpr ⟨Finset.mem_univ _, P, hP, hgood _ hc₁ P hP⟩))
+  simpa only [integerPersistentCount, Code.pairwiseJohnsonListBound, sq] using
+    exists_affineExceptional_finset_card_map_le_of_surplus domain f g φ hd hBA hAn hsurplus
+      (by rwa [← sq])
 
 /-- At loss one and threshold `A = ⌈(√ρ + η)n⌉`, a finite set contains every exceptional challenge.
 

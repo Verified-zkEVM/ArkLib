@@ -44,11 +44,9 @@ The challenges stay in `F`, so the count keeps `q = |F|`.
 
 * `ReedSolomon.exists_finset_card_le_forall_isAffinePersistent_of_integerAffineParams`: outside
   few challenges, every exceptional candidate is persistent.
-* `ReedSolomon.exists_affineExceptional_finset_card_map_le_of_surplus`: the count for one word
-  at free thresholds and any interpolation budgets, with challenges from a finite type mapped
-  injectively into the field.
-* `ReedSolomon.exists_affineExceptional_finset_card_map_le_of_integerAffineParams`: the same
-  count at admissible integer parameters, in `ℚ`.
+* `ReedSolomon.exists_affineExceptional_finset_card_map_le_of_integerAffineParams`: the count
+  for one word at admissible integer parameters, in `ℚ`, with challenges from a finite type
+  mapped injectively into the field.
 * `ReedSolomon.card_interleavedAffineExceptional_le_integerAffineCount`: the count for
   interleaved words.
 * `ReedSolomon.interleavedAffineMcaError_le_integerAffineCount`: the interleaved affine MCA
@@ -102,55 +100,6 @@ end OneWord
 section Map
 
 variable {K E : Type*} [Fintype K] [Field E] [Finite E] [DecidableEq E]
-
-/-- At loss one and free thresholds `B < A`, few challenges from `K` are exceptional.
-
-Let `E` be a finite field and `φ : K ↪ E` an injective map from a finite type, so challenges
-come from a finite subset of `E`. A challenge `(α, β) ∈ K²` is exceptional if `(φ α, φ β)` has an
-exceptional candidate over `E`. Let `n` be the domain size and `q = |K|`. Assume `1 ≤ d`,
-`B < A ≤ n` and `n (d + 1) < B²`. The interpolation multiplicity is `m`, the `(Y, Z)`-degree
-budget is `D` and the `Z`-degree budget is `M`; they satisfy the sufficient interpolation
-condition
-`n ∑_{s < m} (m - s)(D + 1 - s) < ∑_{j ≤ M} (m A - D - d j)(D + 1 - j)`, with subtraction in `ℕ`.
-Then a set of at most `J max(q, C(n, 2)) + D² + 4 d² M² D³ (n / (A - B))²` challenges contains
-every exceptional challenge, where `J = ⌊n (B - d - 1) / (B² - n (d + 1))⌋` is computed in `ℕ`
-and `A - B` is computed in `ℕ`. -/
-theorem exists_affineExceptional_finset_card_map_le_of_surplus (domain : ι ↪ E) (f g : ι → E)
-    (φ : K ↪ E) {d A B m D M : ℕ} (hd : 1 ≤ d) (hBA : B < A) (hAn : A ≤ Fintype.card ι)
-    (hsurplus : Fintype.card ι * #(constraintSupport m (D + 1)) <
-      #(monomialSupport d (m * A - D) (M + 1) (D + 1)))
-    (hJ : Fintype.card ι * (d + 1) < B * B) :
-    ∃ Ex : Finset (K × K), (#Ex : ℝ) ≤
-        (integerPersistentCount (Fintype.card K) (Fintype.card ι) d B : ℝ) +
-          (D ^ 2 + 4 * d ^ 2 * M ^ 2 * D ^ 3 * ((Fintype.card ι : ℝ) / (A - B : ℕ)) ^ 2) ∧
-      ∀ c ∉ Ex, ∀ P, ¬ IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P := by
-  classical
-  have hdB : d ≤ B := by
-    by_contra! h
-    exact hJ.not_ge (Nat.mul_le_mul (hBA.le.trans hAn) (h.le.trans (Nat.le_succ d)))
-  obtain ⟨Q, hQ, -⟩ := exists_isAffineInterpolant domain f g hsurplus
-  obtain ⟨Ex, hEx, hgood⟩ := exists_finset_card_le_forall_isAffinePersistent_of_interpolant
-    domain f g hQ hd hdB hBA hAn
-  -- Restrict the nonpersistent challenges to the image of K² in E².
-  let ψ := φ.prodMap φ
-  let S := Ex.preimage ψ ψ.injective.injOn
-  have hS : (#S : ℝ) ≤ #Ex := by
-    rw [Nat.cast_le, Finset.card_preimage]
-    exact Finset.card_filter_le _ _
-  -- Count the persistent challenges in K² to retain the factor |K|.
-  let T : Finset (K × K) := {c | ∃ P, IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P ∧
-    IsAffinePersistent domain f g d B (φ c.1) (φ c.2) P}
-  have hT : #T ≤ integerPersistentCount (Fintype.card K) (Fintype.card ι) d B := by
-    simpa only [T, integerPersistentCount, Code.pairwiseJohnsonListBound, sq] using
-      card_isAffineExceptional_persistent_map_le domain f g φ (A := A) (B := B) (by rwa [sq])
-  refine ⟨T ∪ S, ?_, fun c hc P hP ↦ ?_⟩
-  · calc
-      (#(T ∪ S) : ℝ) ≤ #T + #S := by exact_mod_cast Finset.card_union_le T S
-      _ ≤ _ := add_le_add (Nat.cast_le.mpr hT) (hS.trans hEx)
-  · have hcEx : ψ c ∉ Ex :=
-      fun hc' ↦ hc (Finset.mem_union_right _ (Finset.mem_preimage.mpr hc'))
-    exact hc (Finset.mem_union_left _
-      (Finset.mem_filter.mpr ⟨Finset.mem_univ _, P, hP, hgood _ hcEx P hP⟩))
 
 /-- At loss one and admissible integer parameters, few challenges from `K` are exceptional.
 
