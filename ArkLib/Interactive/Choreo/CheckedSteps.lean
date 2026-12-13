@@ -54,9 +54,9 @@ through unchanged.
 
 * `Choreo.sendDecoded M' enc dec msg k`: the prover sends its first message `m : M` encoded as
   `enc s m : M'`. The verifier decodes a wire message `m'` as `dec s m'` and continues with the
-  script `k s (dec s m')`. `Choreo.sendFirst M msg k` is the same script without encoding. In the
-  notation it would read as below, but the notation has no line for the randomized message `msg`
-  that also changes the prover's state, so the definition writes that step as a term.
+  script `k s (dec s m')`. `Choreo.sendFirst M msg k` is the same script without encoding.
+  `sendDecoded` samples the message and next state together, then sends the encoding and installs
+  the new state.
 
   ```
   protocol
@@ -559,7 +559,7 @@ variable {In Out : OracleBundle} {StmtIn StmtOut P P' Q M : Type} {rest : Oracle
 first message `m : M` and its next private state `p'` with the randomized `msg`, and sends the
 encoding `enc s m : M'`. The verifier decodes the wire message `m'` as `dec s m'` and the script
 continues with `k s (dec s m')`. The rest of the protocol `rest` does not depend on the message.
-In the `protocol` notation the script would read
+The script reads
 
 ```
 protocol
@@ -569,18 +569,19 @@ protocol
   run fun s => k s (dec s m')
 ```
 
-The notation has no line for a randomized prover message that also changes the prover's private
-state (see the implementation notes of `ArkLib.Interactive.Choreo.Notation`), so the definition
-writes this one `Choreo.send` step as a term. Its continuation is the `run` line. -/
+Its continuation is the `run` line. -/
 def sendDecoded (M' : Type) (enc : StmtIn → M → M') (dec : StmtIn → M' → M)
     (msg : StmtIn → P → In.Data → ProbComp (M × P'))
     (k : StmtIn → M → Choreo .oracle (.base In) Out P' Q StmtOut rest) :
     OracleScript StmtIn In StmtOut Out (OracleProtocolSpec.message M' fun _ => rest) P Q :=
-  fun s => Choreo.send M' (P' := fun _ => P')
-    (fun p o => (fun x => ⟨enc s x.1, x.2⟩) <$> msg s p o) fun m' => k s (dec s m')
+  protocol
+    input s, oracles o, witness p
+    prover samples (m, p') ← msg s p o
+    prover sends m' : M' := enc s m, witness p'
+    run fun s => k s (dec s m')
 
 /-- **The script that sends its first message as it is**: `sendDecoded` with the identity
-encoding and decoding. In the `protocol` notation it would read
+encoding and decoding. The script reads
 
 ```
 protocol
@@ -589,12 +590,15 @@ protocol
   prover sends m : M := m, witness p'
   run fun s => k s m
 ```
-
-and, like `sendDecoded`, it needs a line for a randomized prover message. -/
+-/
 abbrev sendFirst (M : Type) (msg : StmtIn → P → In.Data → ProbComp (M × P'))
     (k : StmtIn → M → Choreo .oracle (.base In) Out P' Q StmtOut rest) :
     OracleScript StmtIn In StmtOut Out (OracleProtocolSpec.message M fun _ => rest) P Q :=
-  sendDecoded M (fun _ => id) (fun _ => id) msg k
+  protocol
+    input s, oracles o, witness p
+    prover samples (m, p') ← msg s p o
+    prover sends m : M := m, witness p'
+    run fun s => k s m
 
 /-- On the transcript of the wire message `m'` followed by `tr`, the decoded script evaluates as
 its continuation at the decoded message `dec s m'`. -/
@@ -623,7 +627,7 @@ theorem sendDecoded_perfectlyComplete {M' : Type} {enc : StmtIn → M → M'}
   dsimp only at hres
   rw [hdec] at hres
   apply h (s, d) w hin ⟨⟨m, res.1⟩, res.2⟩
-  simp only [jointRun, sendFirst, sendDecoded, jointRunAux_send, mem_support_bind_iff,
+  simp only [jointRun, sendFirst, jointRunAux_send, mem_support_bind_iff,
     support_liftUnif, support_simulateQ_liftChalMessage, mem_support_pure_iff]
   refine ⟨⟨m, p⟩, ?_, res, hres, rfl⟩
   rw [_root_.support_map]

@@ -274,7 +274,7 @@ example : ((wireStep ()).eval () ⟨(1 : ℕ), ⟨⟩⟩).1 = [⟨"bit", false�
 is in `trueRel`. -/
 example : PerfectlyComplete wireStep Set.univ trueRel :=
   sendDecoded_perfectlyComplete (by decide) fun _ _ _ obs hobs => by
-    simp only [jointRun, sendFirst, sendDecoded, sendTrue, jointRunAux_send, mem_support_bind_iff,
+    simp only [jointRun, sendFirst, sendTrue, jointRunAux_send, mem_support_bind_iff,
       support_liftUnif, support_simulateQ_liftChalMessage, _root_.support_map, support_pure,
       Set.mem_singleton_iff] at hobs
     obtain ⟨_, ⟨_, rfl, rfl⟩, res, hres, rfl⟩ := hobs
@@ -475,5 +475,33 @@ example : ((commitQuestion 3).eval () ⟨(3 : ℕ), ⟨⟩⟩).1 = [⟨"commit",
 
 /-- The question rejects an oracle that differs from the statement. -/
 example : ((commitQuestion 3).eval () ⟨(4 : ℕ), ⟨⟩⟩).1 = [⟨"commit", false⟩] := by decide
+
+/--
+info: 'Interactive.Choreo.sendDecoded_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Interactive.Choreo.sendDecoded_perfectlyComplete
+
+/--
+info: 'Interactive.Choreo.sendDecodedKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Interactive.Choreo.sendDecodedKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Interactive.Choreo.sendDecodedKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.sendDecodedKnowledgeStateFunction_locallyBounded
+
+/--
+info: 'Interactive.Choreo.sendDecoded_rbrKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Interactive.Choreo.sendDecoded_rbrKnowledgeSoundness
 
 end Choreo.CheckedStepsTests
