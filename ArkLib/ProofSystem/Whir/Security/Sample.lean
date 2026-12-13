@@ -561,7 +561,7 @@ variable [SampleableType Chal]
 
 /-- **The errors of `oodSeq`**: the error `e` at the challenge of step `0` of the loop, and `0` at
 the challenges of the other steps. -/
-noncomputable def oodSeqError (s : ℕ) (e : ℝ≥0∞) :
+def oodSeqError (s : ℕ) (e : ℝ≥0∞) :
     ChallengeNode oracleRoles (oodSeqSpec F Chal s idx.length) → ℝ≥0∞ :=
   repeatNodes (M := fun _ => ℝ≥0∞) s OracleProtocolSpec.done
     (fun i _ => if (i : ℕ) = 0 then e else 0) fun _ => 0
