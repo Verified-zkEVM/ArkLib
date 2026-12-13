@@ -1,0 +1,337 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Choreo.Knowledge
+public import ArkLib.Interactive.Choreo.KnowledgeBadEvents
+public import ArkLib.ProofSystem.Whir.Security.Candidates
+public import ArkLib.ProofSystem.Whir.Security.Sample
+public import ArkLib.ProofSystem.Whir.Stage.Read
+
+/-!
+# Round-by-round knowledge of the WHIR position stage
+
+At the boundary between two levels the verifier holds a list of candidates for the new word of the
+next level and a virtual old word, the old word folded by the challenges of the loop. The position
+stage `positions O` draws a challenge of a position sampler and reads the positions of its ordered
+list. The message `m` of the next level is *close* to the old word when its encoding under the old
+code agrees with the virtual old word on at least `A` positions. A position of the sample at which
+the encoding of a far candidate disagrees exposes that candidate.
+
+The stage passes the statement through and adds the positions, so the output relation asks, for a
+candidate `m`, that its encoding agrees with the virtual old word on every sampled position. If the
+candidate is the only one and is far from the old word, the sample must miss every position at
+which the candidate disagrees, and that is the bad event of the challenge. The announcement stage
+`reply` draws no challenge, and it passes any relation through.
+
+Write `n = k' + c'` for the message bits of the next level. The new word has `k'` row bits and the
+code `C' : EvaluableCode F c' ι'`, with threshold `A'`. The old code `C₀ : EvaluableCode F n ι` is
+at zero rows, the virtual old word is `vword`, and its threshold is `A`.
+
+## Main definitions
+
+* `Whir.CloseTo C₀ A v m`: the encoding of `m` under `C₀` agrees with `v` on at least `A`
+  positions.
+* `Whir.positionsInRel`, `Whir.positionsOutRel`: the input and output relations of `positions`.
+* `Whir.positionsChalBad`, `Whir.positionsBadEvents`: the bad event at the challenge of the stage.
+* `Whir.positionsKnowledgeStateFunction`: the named bad-event state function of `positions`.
+* `Whir.replyKnowledgeStateFunction`: the state function of `reply`, with no bad event.
+
+## Main statements
+
+* `Whir.closeTo_iff_mem_candidates`: closeness is membership in the candidates at zero rows.
+* `Whir.positionsInRel_eq_oodOutRel`: for pending claims as the statement, the input relation is
+  `oodOutRel` with `keep := CloseTo`.
+* `Whir.positions_knowledgeTerminal`: a valid output witness gives a valid input witness, or a bad
+  event.
+* `Whir.prob_positionsBad_le`: the bad event has probability at most `δ` when the sampler misses
+  every set of fewer than `A` positions with fraction at most `δ`.
+* `Whir.positions_rbrKnowledgeSoundness`: round-by-round knowledge soundness of `positions`.
+* `Whir.reply_rbrKnowledgeSoundness`: round-by-round knowledge soundness of `reply`, with error
+  `0`.
+* `Whir.PositionSampler.MissBound.miss_div_le_ofReal`: a rational miss bound gives the form of
+  `hmiss` that `positions_rbrKnowledgeSoundness` asks for. The samplers `iid`, `dedup`, `subset`
+  and `full` obey `MissBound`.
+
+## Implementation notes
+
+* **Closeness.** `CloseTo` counts the agreements of `C₀.enc m` with the virtual word directly. The
+  candidates of the old code at zero rows live on `Fin (2 ^ (0 + n))`, and `0 + n` is not `n` for
+  a variable `n`, so `m ∈ candidates C₀ 0 A _` needs a cast of the message
+  (`closeTo_iff_mem_candidates`). The count has no cast, and the cast form is the bridge lemma.
+* **Accessors.** The new word `gword`, the pending claims `claims` and the virtual old word
+  `vword` are read from the statement and the oracle data `X × B.Data`. The stage passes the
+  statement through, so the output reads the same accessors at `(out.1.1, out.2)`, and no
+  compatibility hypothesis is needed.
+* **The bad event is not a union.** The event asks for a *unique* far candidate, so it names one
+  message and bounds one miss probability. The sampler enters through
+  `hmiss : ∀ good, good.card < A → missCount good / |C| ≤ δ`. The candidate has fewer than `A`
+  agreements with the virtual word, so its agreement set is such a `good`.
+* **The extractor is the identity.** The stage keeps the prover's message.
+* **No challenge in `reply`.** Its state function has no bad event, and every error is `0`.
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
+* [Bünz, B., Chiesa, A., Fenzi, G., Wang, W., *Linear-Time Accumulation Schemes*, ePrint
+  2025/753][BCFW25]
+-/
+
+@[expose] public section
+
+namespace Whir
+
+open Interactive Interactive.Choreo OracleComp Finset
+open scoped ENNReal
+
+variable {F : Type} [Field F] {ι ι' : Type} {c' : ℕ} {X : Type} {B : OracleBundle}
+
+/-! ## Closeness to the old word -/
+
+section Closeness
+
+variable [DecidableEq F] [Fintype ι]
+
+/-- **Closeness to a word.** The encoding of `m` under the code `C₀` agrees with the word `v` on at
+least `A` positions. At the boundary between two levels `v` is the virtual old word, and the
+message of the next level is close to it when it is a candidate for the old word at zero rows. -/
+def CloseTo {n : ℕ} (C₀ : EvaluableCode F n ι) (A : ℕ) (v : ι → F) (m : Fin (2 ^ n) → F) :
+    Prop :=
+  A ≤ #(univ.filter fun p => C₀.enc m p = v p)
+
+/-- **Closeness is membership in the candidates at zero rows.** The word `v` has one row, so it is
+`fun p _ => v p`. The candidates of `C₀` at zero rows are messages on `0 + n` bits, and the message
+is cast along `0 + n = n`. -/
+theorem closeTo_iff_mem_candidates [Fintype F] {n : ℕ} (C₀ : EvaluableCode F n ι) (A : ℕ)
+    (v : ι → F)
+    (m : Fin (2 ^ n) → F) :
+    CloseTo C₀ A v m ↔ castMsg (Nat.zero_add n).symm m ∈ candidates C₀ 0 A (fun p _ => v p) := by
+  sorry
+
+end Closeness
+
+/-! ## The relations of the position stage -/
+
+section Relations
+
+variable [Fintype F] [DecidableEq F] [Fintype ι] [Fintype ι']
+
+variable (C' : EvaluableCode F c' ι') (k' A' : ℕ) (gword : X × B.Data → ι' → Fin (2 ^ k') → F)
+  (claims : X × B.Data → List (LinearClaim F (k' + c'))) (C₀ : EvaluableCode F (k' + c') ι)
+  (vword : X × B.Data → ι → F)
+
+/-- **The input relation of `positions`.** The message `m` of the next level is a candidate for the
+new word that satisfies the pending claims and is close to the virtual old word with threshold `A`,
+or two distinct messages are candidates (`MultiCandidate`). -/
+def positionsInRel (A : ℕ) : X × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
+  fun x m =>
+    (CandidateRel C' k' A' gword claims x m ∧ CloseTo C₀ A (vword x) m) ∨
+      MultiCandidate C' k' A' gword claims x
+
+/-- **The output relation of `positions`.** The statement is the input statement with the sampled
+positions `out.1.2`. The message is a candidate whose encoding under `C₀` agrees with the virtual
+old word on every sampled position, or two distinct messages are candidates. -/
+def positionsOutRel : (X × List ι) × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
+  fun out m =>
+    (CandidateRel C' k' A' gword claims (out.1.1, out.2) m ∧
+        ∀ p ∈ out.1.2, C₀.enc m p = vword (out.1.1, out.2) p) ∨
+      MultiCandidate C' k' A' gword claims (out.1.1, out.2)
+
+/-- **The input relation of `positions` is `oodOutRel` with `keep := CloseTo`.** When the statement
+is the list of pending claims and the words are read from the oracle data, the input relation of the
+position stage is the output relation of an out-of-domain sample that preserves closeness. The two
+sides unfold to the same disjunction. -/
+theorem positionsInRel_eq_oodOutRel (A : ℕ) (word : B.Data → ι' → Fin (2 ^ k') → F)
+    (vword' : B.Data → ι → F) :
+    positionsInRel (X := List (LinearClaim F (k' + c'))) C' k' A' (fun y => word y.2)
+        (fun y => y.1) C₀ (fun y => vword' y.2) A =
+      oodOutRel C' k' A' word (fun o m => CloseTo C₀ A (vword' o) m) :=
+  rfl
+
+end Relations
+
+/-! ## The bad event of the position stage -/
+
+section BadEvents
+
+variable [Fintype F] [DecidableEq F] [Fintype ι] [Fintype ι'] {C : Type}
+  {S : PositionSampler ι C} (O : PositionOrder S)
+  (C' : EvaluableCode F c' ι') (k' A' : ℕ) (gword : X × B.Data → ι' → Fin (2 ^ k') → F)
+  (claims : X × B.Data → List (LinearClaim F (k' + c'))) (C₀ : EvaluableCode F (k' + c') ι)
+  (A : ℕ) (vword : X × B.Data → ι → F)
+
+/-- **The bad challenges of `positions`**, at the input `x`. The challenge `ch` is bad when some
+message `m'` is the only candidate that satisfies the pending claims, `m'` is not close to the
+virtual old word, and the encoding of `m'` agrees with the virtual old word on every position of
+`O.order ch`. The sample then misses every position at which `m'` is exposed. -/
+def positionsChalBad (x : X × B.Data) (ch : C) : Prop :=
+  ∃ m', CandidateRel C' k' A' gword claims x m' ∧
+    (∀ m'', CandidateRel C' k' A' gword claims x m'' → m'' = m') ∧
+      ¬ CloseTo C₀ A (vword x) m' ∧ ∀ p ∈ O.order ch, C₀.enc m' p = vword x p
+
+/-- **The bad events of `positions`.** The only node is the challenge of the sampler. -/
+def positionsBadEvents (x : X × B.Data) : BadEventTree oracleRoles (positionsSpec C) :=
+  .oracleChallenge (positionsChalBad O C' k' A' gword claims C₀ A vword x) fun _ => .done
+
+end BadEvents
+
+/-! ## The state function of the position stage -/
+
+section StateFunction
+
+variable [Fintype F] [DecidableEq F] [Fintype ι] [Fintype ι'] {C : Type}
+  {S : PositionSampler ι C} (O : PositionOrder S)
+  (C' : EvaluableCode F c' ι') (k' A' : ℕ) (gword : X × B.Data → ι' → Fin (2 ^ k') → F)
+  (claims : X × B.Data → List (LinearClaim F (k' + c'))) (C₀ : EvaluableCode F (k' + c') ι)
+  (A : ℕ) (vword : X × B.Data → ι → F)
+
+/-- **The terminal condition of `positions`.** If the output witness `w` satisfies the output
+relation, then it satisfies the input relation, or the challenge of the transcript is bad. If the
+output has two candidates, so has the input. Otherwise `w` is a candidate that agrees with the
+virtual word on the sampled positions. If `w` is close, it satisfies the input relation. If another
+candidate exists, the input has two. Otherwise `w` is the only candidate, and it is far, so the
+challenge is bad. -/
+theorem positions_knowledgeTerminal (x : X × B.Data)
+    (tr : OracleTranscript (positionsSpec C)) (w : Fin (2 ^ (k' + c')) → F)
+    (hout : positionsOutRel C' k' A' gword claims C₀ vword
+      (((positions (B := B) (W := Fin (2 ^ (k' + c')) → F) O x.1).eval x.2 tr).2.1,
+        ((positions (B := B) (W := Fin (2 ^ (k' + c')) → F) O x.1).eval x.2 tr).2.2) w) :
+    positionsInRel C' k' A' gword claims C₀ vword A x w ∨
+      (positionsBadEvents O C' k' A' gword claims C₀ A vword x).Occurs tr := by
+  sorry
+
+/-- **The state function of `positions`**, from `positionsInRel` to `positionsOutRel`: the
+bad-event state function of `positionsBadEvents`, whose leaf is the identity. -/
+def positionsKnowledgeStateFunction :
+    (oracleVerifier
+      (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)).KnowledgeStateFunction
+      (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
+      (positionsInRel C' k' A' gword claims C₀ vword A)
+      (fun _ _ => positionsOutRel C' k' A' gword claims C₀ vword) :=
+  badEventsKnowledgeStateFunction
+    (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)
+    (positionsInRel C' k' A' gword claims C₀ vword A)
+    (positionsOutRel C' k' A' gword claims C₀ vword)
+    (positionsBadEvents O C' k' A' gword claims C₀ A vword) (fun _ _ w => w)
+    fun x tr w _ hout =>
+      positions_knowledgeTerminal O C' k' A' gword claims C₀ A vword x tr w hout
+
+/-- **The extractor of `positions` is the identity**: along every transcript it returns the output
+witness. -/
+theorem positionsKnowledgeStateFunction_extractAlong (x : X × B.Data)
+    (tr : OracleTranscript (positionsSpec C)) (w : Fin (2 ^ (k' + c')) → F) :
+    (positionsKnowledgeStateFunction O C' k' A' gword claims C₀ A vword).extractAlong x tr w =
+      some w :=
+  Choreo.badEventsKnowledgeStateFunction_extractAlong _ _ _ _ _ _ x tr w
+
+variable [DecidableEq ι] [Fintype C] [SampleableType C]
+
+/-- **The bound at the challenge of `positions`.** Let the sampler miss every set of fewer than `A`
+positions with fraction at most `δ`. Then for every input, a uniform challenge is bad with
+probability at most `δ`. A far candidate agrees with the virtual old word on fewer than `A`
+positions, and the bad event says that every sampled position is among them. -/
+theorem prob_positionsBad_le {δ : ℝ≥0∞}
+    (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ δ)
+    (x : X × B.Data) :
+    Pr{let ch ← $ᵗ C}[positionsChalBad O C' k' A' gword claims C₀ A vword x ch] ≤ δ := by
+  sorry
+
+/-- **The state function of `positions` is locally bounded**, with the uniform sampler and the
+error `δ` at the challenge. -/
+theorem positionsKnowledgeStateFunction_locallyBounded {δ : ℝ≥0∞}
+    (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ δ) :
+    KnowledgeStateFunction.LocallyBoundedOfNodes
+      (positionsKnowledgeStateFunction O C' k' A' gword claims C₀ A vword)
+      ⟨uniformDraw (positionsSpec C)⟩ (fun _ => δ) :=
+  locallyBoundedOfNodes_badEventsKnowledgeStateFunction
+    (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O) _ _
+    (positionsBadEvents O C' k' A' gword claims C₀ A vword) _
+    (fun x => ⟨prob_positionsBad_le O C' k' A' gword claims C₀ A vword hmiss x,
+      fun _ _ => trivial⟩)
+    fun x tr w _ hout => positions_knowledgeTerminal O C' k' A' gword claims C₀ A vword x tr w hout
+
+/-- **Round-by-round knowledge soundness of `positions`**, from `positionsInRel` to
+`positionsOutRel`, with the uniform sampler and the error `δ` at the challenge. The hypothesis
+`hmiss` is the miss bound of the sampler for sets of fewer than `A` positions. The extractor is the
+identity. -/
+theorem positions_rbrKnowledgeSoundness {δ : ℝ≥0∞}
+    (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ δ) :
+    (oracleVerifier
+      (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)).rbrKnowledgeSoundnessOfNodes
+      (positionsInRel C' k' A' gword claims C₀ vword A)
+      (fun _ _ => positionsOutRel C' k' A' gword claims C₀ vword)
+      ⟨uniformDraw (positionsSpec C)⟩ (fun _ => δ) :=
+  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
+    (positionsBadEvents O C' k' A' gword claims C₀ A vword) (fun _ _ w => w)
+    (fun x => ⟨prob_positionsBad_le O C' k' A' gword claims C₀ A vword hmiss x,
+      fun _ _ => trivial⟩)
+    fun x tr w _ hout => positions_knowledgeTerminal O C' k' A' gword claims C₀ A vword x tr w hout
+
+end StateFunction
+
+/-! ## The miss bound of a sampler -/
+
+namespace PositionSampler
+
+variable {C : Type} [Fintype C] [DecidableEq ι] (S : PositionSampler ι C)
+
+/-- **A rational miss bound gives the hypothesis of the position stage.** Let `S` obey its miss
+bound, and let `S.miss g ≤ q` for every `g < A`. Then every set of fewer than `A` positions is
+missed with fraction at most `ENNReal.ofReal q`. The samplers `iid`, `dedup`, `subset` and `full`
+obey `MissBound` (`iid_missBound`, `dedup_missBound`, `subset_missBound`, `full_missBound`). -/
+theorem MissBound.miss_div_le_ofReal (hS : S.MissBound) (A : ℕ) {q : ℚ}
+    (hq : ∀ g, g < A → S.miss g ≤ q) :
+    ∀ good : Finset ι, good.card < A →
+      (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ ENNReal.ofReal (q : ℝ) := by
+  sorry
+
+end PositionSampler
+
+/-! ## The reply stage -/
+
+section Reply
+
+variable {c : ℕ} (C₀ : EvaluableCode F c ι) (rel : List ι × B.Data → (Fin (2 ^ c) → F) → Prop)
+
+/-- **The state function of `reply`**: the bad-event state function with no bad event. The input
+relation is `rel`, and the output relation `fun out w => rel (out.1.1, out.2) w` asks the same of
+the positions and the oracle data of the output. The announced symbols `out.1.2` are dropped. The
+extractor is the identity. -/
+def replyKnowledgeStateFunction :
+    (oracleVerifier (reply (B := B) C₀)).KnowledgeStateFunction
+      (W := fun _ _ => Fin (2 ^ c) → F) rel (fun _ _ out w => rel (out.1.1, out.2) w) :=
+  badEventsKnowledgeStateFunction (reply (B := B) C₀) rel
+    (fun out w => rel (out.1.1, out.2) w) (fun _ => .message fun _ => .done) (fun _ _ w => w)
+    (fun _ _ _ _ h => Or.inl h)
+
+/-- **The extractor of `reply` is the identity**: along every transcript it returns the output
+witness. -/
+theorem replyKnowledgeStateFunction_extractAlong (x : List ι × B.Data)
+    (tr : OracleTranscript (replySpec F)) (w : Fin (2 ^ c) → F) :
+    (replyKnowledgeStateFunction C₀ rel).extractAlong x tr w = some w :=
+  Choreo.badEventsKnowledgeStateFunction_extractAlong _ _ _ _ _ _ x tr w
+
+/-- **The state function of `reply` is locally bounded**, with the uniform sampler and error `0`.
+The stage has no challenge. -/
+theorem replyKnowledgeStateFunction_locallyBounded :
+    KnowledgeStateFunction.LocallyBoundedOfNodes (replyKnowledgeStateFunction C₀ rel)
+      ⟨uniformDraw (replySpec F)⟩ (fun _ => 0) :=
+  locallyBoundedOfNodes_badEventsKnowledgeStateFunction (reply (B := B) C₀) rel _
+    (fun _ => .message fun _ => .done) _ (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
+
+/-- **Round-by-round knowledge soundness of `reply`**, from any relation `rel` on the positions to
+the relation that forgets the announced symbols, with the uniform sampler and error `0`. The stage
+has no challenge and no check, and the extractor is the identity. -/
+theorem reply_rbrKnowledgeSoundness :
+    (oracleVerifier (reply (B := B) C₀)).rbrKnowledgeSoundnessOfNodes rel
+      (fun _ _ out w => rel (out.1.1, out.2) w) ⟨uniformDraw (replySpec F)⟩ (fun _ => 0) :=
+  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (fun _ => .message fun _ => .done)
+    (fun _ _ w => w) (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
+
+end Reply
+
+end Whir

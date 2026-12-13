@@ -1,0 +1,459 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Choreo.Knowledge
+public import ArkLib.Interactive.Choreo.KnowledgeBadEvents
+public import ArkLib.ProofSystem.Whir.Security.Candidates
+public import ArkLib.ProofSystem.Whir.Stage.Sample
+
+/-!
+# Round-by-round knowledge of the WHIR batching stage
+
+The batching stage `batchSeed B` draws the seed `ρ` of a batching schedule `B` and combines the
+pending claims into one claim with the coefficients `B.coeffs ρ`. A message that satisfies the
+combined claim satisfies every pending claim, unless the errors of the claims cancel at `ρ`. The
+errors of a candidate `m'` are the vector `i ↦ (cl i).error m'`, and a zero-evading schedule
+(`BatchSchedule.IsZeroEvading`) bounds the seeds at which a nonzero reachable vector cancels. A
+candidate list of at most `L` messages gives the union bound `L * B.evasionProbBound`.
+
+Write `n = k' + c'` for the message bits of the next level. The new word has `k'` row bits, the
+code `C' : EvaluableCode F c' ι'`, and threshold `A'`.
+
+## Main definitions
+
+* `Whir.batchInRel`: the message is a candidate that satisfies the pending claims, or two distinct
+  messages are candidates.
+* `Whir.batchOutRel`: the message is a candidate that satisfies the combined claim.
+* `Whir.CombinedFails`, `Whir.combinedBad`: a message fails a pending claim and satisfies the
+  combined claim, and some candidate of a list does.
+* `Whir.evasionError`, `Whir.batchError`: the error of one message and of `L` candidates.
+* `Whir.batchSeedBadEvents`, `Whir.batchSeedKnowledgeStateFunction`: the bad event and the named
+  state function of `batchSeed`. `batchSeedOfList` and `batchSeedFor` have the same names with
+  `OfList` and `For`.
+
+## Main statements
+
+* `Whir.allHold_or_combinedBad`: a candidate that satisfies the combined claim satisfies every
+  pending claim, or a bad event holds.
+* `Whir.batchSeed_knowledgeTerminal`: a valid output witness gives a valid input witness, or a bad
+  event.
+* `Whir.prob_batchSeedBad_le`: the bad event has probability at most `L * B.evasionProbBound`.
+* `Whir.batchSeed_rbrKnowledgeSoundness`: round-by-round knowledge soundness of `batchSeed`, with
+  the same statements for `batchSeedOfList` and `batchSeedFor`.
+
+## Implementation notes
+
+* **The output has no `MultiCandidate` disjunct.** If the combined claim holds and no bad event
+  occurs, every pending claim holds. The output relation is the candidate relation of the next
+  level with one claim, and the input relation keeps the second disjunct of the earlier stages so
+  that those stages compose with this one. The terminal condition never uses it.
+* **The extractor is the identity**, since the stage keeps the prover's message.
+* **Three entry points.** `batchSeed` takes exactly `t` pending claims. `batchSeedOfList` takes a
+  list of at most `t` claims and pads it with zero claims (`LinearClaim.nth`). `batchSeedFor` takes
+  a fixed list `cls` and picks the schedule `B cls.length`. The three share the relations, which
+  read the pending claims through an accessor, and the generic bad event `combinedBad`.
+* **Reachability.** The bound of a schedule holds only for the reachable error vectors. The
+  theorems take the hypothesis `hreach` that the error vector of every candidate is reachable. It
+  holds for the schedules `power`, `independent` and `eqTensor`, whose `Reachable` is `True`.
+* **The new word is read from the oracle data.** `gword : O.Data → ι' → Fin (2 ^ k') → F` does not
+  depend on the statement, because the stage passes the oracles through.
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
+* [Bünz, B., Chiesa, A., Fenzi, G., Wang, W., *Linear-Time Accumulation Schemes*, ePrint
+  2025/753][BCFW25]
+-/
+
+@[expose] public section
+
+namespace Whir
+
+open Interactive Interactive.Choreo OracleComp Finset
+open scoped ENNReal
+
+variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι' : Type} [Fintype ι']
+  {c' : ℕ} {O : OracleBundle}
+
+/-! ## The relations of the batching stages -/
+
+section Relations
+
+variable {S : Type} (C' : EvaluableCode F c' ι') (k' A' : ℕ)
+  (gword : O.Data → ι' → Fin (2 ^ k') → F)
+
+/-- **The input relation of a batching stage.** The message is a candidate for the new word that
+satisfies the pending claims `pending x`, or two distinct messages are candidates
+(`MultiCandidate`). The pending claims are read from the statement and the oracle data, so one
+relation serves the stage on `t` claims, on a list and on a fixed list. -/
+def batchInRel (pending : S × O.Data → List (LinearClaim F (k' + c'))) :
+    S × O.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
+  fun x m =>
+    CandidateRel C' k' A' (fun y => gword y.2) pending x m ∨
+      MultiCandidate C' k' A' (fun y => gword y.2) pending x
+
+/-- **The output relation of a batching stage.** The message is a candidate for the new word that
+satisfies the combined claim, the statement of the output. It has no `MultiCandidate` disjunct. -/
+def batchOutRel : LinearClaim F (k' + c') × O.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
+  CandidateRel C' k' A' (fun y => gword y.2) (fun y => [y.1])
+
+end Relations
+
+/-! ## The bad event of a combination -/
+
+section Combined
+
+variable {n : ℕ}
+
+/-- **A message that the combination hides.** The message `m` fails some claim of the list
+`pending`, and yet it satisfies the combined claim `cb`. -/
+def CombinedFails (pending : List (LinearClaim F n)) (cb : LinearClaim F n)
+    (m : Fin (2 ^ n) → F) : Prop :=
+  ¬ AllHold pending m ∧ cb.Holds m
+
+/-- **The combination hides a candidate.** Some message of the list `cands` fails a pending claim
+and satisfies the combined claim. -/
+def combinedBad (cands : Finset (Fin (2 ^ n) → F)) (pending : List (LinearClaim F n))
+    (cb : LinearClaim F n) : Prop :=
+  ∃ m' ∈ cands, CombinedFails pending cb m'
+
+omit [Fintype F] [DecidableEq F] in
+/-- **A candidate that satisfies the combined claim satisfies every pending claim, or the
+combination hides a candidate.** -/
+theorem allHold_or_combinedBad {cands : Finset (Fin (2 ^ n) → F)} {pending : List (LinearClaim F n)}
+    {cb : LinearClaim F n} {m : Fin (2 ^ n) → F} (hm : m ∈ cands) (hcb : cb.Holds m) :
+    AllHold pending m ∨ combinedBad cands pending cb := by
+  by_cases h : AllHold pending m
+  · exact Or.inl h
+  · exact Or.inr ⟨m, hm, h, hcb⟩
+
+/-- **The error of one message.** The zero-evasion error of the schedule `B` as an extended
+nonnegative real. For one message that is fixed before the seed is drawn, it bounds the probability
+that the combination hides it. -/
+noncomputable def evasionError {C : Type} [Fintype C] {t : ℕ} (B : BatchSchedule F C t) : ℝ≥0∞ :=
+  ENNReal.ofReal (B.evasionProbBound : ℝ)
+
+/-- **The error of `L` candidates.** The union bound over a list of at most `L` messages, each with
+the error `evasionError B`. -/
+noncomputable def batchError {C : Type} [Fintype C] {t : ℕ} (B : BatchSchedule F C t) (L : ℕ) :
+    ℝ≥0∞ :=
+  L * evasionError B
+
+end Combined
+
+/-! ## The batching stage on `t` claims -/
+
+section Seed
+
+variable {C : Type} {t : ℕ} (B : BatchSchedule F C t) (C' : EvaluableCode F c' ι') (k' A' : ℕ)
+  (gword : O.Data → ι' → Fin (2 ^ k') → F)
+
+/-- **The bad events of `batchSeed`**, at the input `x`. The seed `ρ` is bad when some candidate for
+the new word fails a pending claim and satisfies the combined claim of `ρ`. -/
+def batchSeedBadEvents (x : (Fin t → LinearClaim F (k' + c')) × O.Data) :
+    BadEventTree oracleRoles (batchSeedSpec C) :=
+  .oracleChallenge
+    (fun ρ => combinedBad (candidates C' k' A' (gword x.2)) (List.ofFn x.1)
+      (LinearClaim.combine (B.coeffs ρ) x.1)) fun _ => .done
+
+/-- **The terminal condition of `batchSeed`.** If the output witness `w` is a candidate that
+satisfies the combined claim, then `w` satisfies the input relation, or the seed of the transcript
+is bad. Either `w` satisfies every pending claim, or it is a candidate that the combination hides.
+-/
+theorem batchSeed_knowledgeTerminal (x : (Fin t → LinearClaim F (k' + c')) × O.Data)
+    (tr : OracleTranscript (batchSeedSpec C)) (w : Fin (2 ^ (k' + c')) → F)
+    (hout : batchOutRel C' k' A' gword
+      (((batchSeed (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B x.1).eval x.2 tr).2.1,
+        ((batchSeed (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B x.1).eval x.2
+          tr).2.2) w) :
+    batchInRel C' k' A' gword (fun y => List.ofFn y.1) x w ∨
+      (batchSeedBadEvents B C' k' A' gword x).Occurs tr := by
+  sorry
+
+/-- **The state function of `batchSeed`**, from `batchInRel` to `batchOutRel`: the bad-event state
+function of `batchSeedBadEvents`, whose leaf is the identity. -/
+def batchSeedKnowledgeStateFunction :
+    (oracleVerifier
+      (batchSeed (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B)).KnowledgeStateFunction
+      (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
+      (batchInRel C' k' A' gword (fun y => List.ofFn y.1))
+      (fun _ _ => batchOutRel C' k' A' gword) :=
+  badEventsKnowledgeStateFunction
+    (batchSeed (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B)
+    (batchInRel C' k' A' gword (fun y => List.ofFn y.1)) (batchOutRel C' k' A' gword)
+    (batchSeedBadEvents B C' k' A' gword) (fun _ _ w => w)
+    fun x tr w _ hout => batchSeed_knowledgeTerminal B C' k' A' gword x tr w hout
+
+/-- **The extractor of `batchSeed` is the identity**: along every transcript it returns the output
+witness. -/
+theorem batchSeedKnowledgeStateFunction_extractAlong
+    (x : (Fin t → LinearClaim F (k' + c')) × O.Data) (tr : OracleTranscript (batchSeedSpec C))
+    (w : Fin (2 ^ (k' + c')) → F) :
+    (batchSeedKnowledgeStateFunction B C' k' A' gword).extractAlong x tr w = some w :=
+  Choreo.badEventsKnowledgeStateFunction_extractAlong _ _ _ _ _ _ x tr w
+
+variable [Fintype C] [SampleableType C]
+
+/-- **The bound at the seed of `batchSeed`.** Let the schedule `B` be zero-evading, let the error
+vector `i ↦ (cls i).error m'` of every candidate be reachable, and let the candidate list have at
+most `L` members. Then a uniform seed is bad with probability at most `L * B.evasionProbBound`. A
+candidate that fails a claim has a nonzero error vector, and for each candidate the combined error
+vanishes at a seed with probability at most `B.evasionProbBound`. The sum over the candidates is the
+union bound. -/
+theorem prob_batchSeedBad_le (hB : B.IsZeroEvading) {L : ℕ}
+    (x : (Fin t → LinearClaim F (k' + c')) × O.Data)
+    (hreach : ∀ m' ∈ candidates C' k' A' (gword x.2), B.Reachable fun i => (x.1 i).error m')
+    (hL : (candidates C' k' A' (gword x.2)).card ≤ L) :
+    Pr{let ρ ← $ᵗ C}[combinedBad (candidates C' k' A' (gword x.2)) (List.ofFn x.1)
+      (LinearClaim.combine (B.coeffs ρ) x.1)] ≤ batchError B L := by
+  sorry
+
+/-- **The state function of `batchSeed` is locally bounded**, with the uniform sampler and the error
+`batchError B L` at the seed. -/
+theorem batchSeedKnowledgeStateFunction_locallyBounded (hB : B.IsZeroEvading) {L : ℕ}
+    (hreach : ∀ (cls : Fin t → LinearClaim F (k' + c')) (o : O.Data),
+      ∀ m' ∈ candidates C' k' A' (gword o), B.Reachable fun i => (cls i).error m')
+    (hL : ∀ o, (candidates C' k' A' (gword o)).card ≤ L) :
+    KnowledgeStateFunction.LocallyBoundedOfNodes
+      (batchSeedKnowledgeStateFunction B C' k' A' gword)
+      ⟨uniformDraw (batchSeedSpec C)⟩ (fun _ => batchError B L) :=
+  locallyBoundedOfNodes_badEventsKnowledgeStateFunction
+    (batchSeed (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B) _ _
+    (batchSeedBadEvents B C' k' A' gword) _
+    (fun x => ⟨prob_batchSeedBad_le B C' k' A' gword hB x (hreach x.1 x.2) (hL x.2),
+      fun _ _ => trivial⟩)
+    fun x tr w _ hout => batchSeed_knowledgeTerminal B C' k' A' gword x tr w hout
+
+/-- **Round-by-round knowledge soundness of `batchSeed`**, from `batchInRel` to `batchOutRel`, with
+the uniform sampler and the error `L * B.evasionProbBound` at the seed. The extractor is the
+identity. -/
+theorem batchSeed_rbrKnowledgeSoundness (hB : B.IsZeroEvading) {L : ℕ}
+    (hreach : ∀ (cls : Fin t → LinearClaim F (k' + c')) (o : O.Data),
+      ∀ m' ∈ candidates C' k' A' (gword o), B.Reachable fun i => (cls i).error m')
+    (hL : ∀ o, (candidates C' k' A' (gword o)).card ≤ L) :
+    (oracleVerifier
+      (batchSeed (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F)
+        B)).rbrKnowledgeSoundnessOfNodes
+      (batchInRel C' k' A' gword (fun y => List.ofFn y.1))
+      (fun _ _ => batchOutRel C' k' A' gword)
+      ⟨uniformDraw (batchSeedSpec C)⟩ (fun _ => batchError B L) :=
+  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
+    (batchSeedBadEvents B C' k' A' gword) (fun _ _ w => w)
+    (fun x => ⟨prob_batchSeedBad_le B C' k' A' gword hB x (hreach x.1 x.2) (hL x.2),
+      fun _ _ => trivial⟩)
+    fun x tr w _ hout => batchSeed_knowledgeTerminal B C' k' A' gword x tr w hout
+
+end Seed
+
+/-! ## The batching stage on a list of claims -/
+
+section OfList
+
+variable {C : Type} {t : ℕ} (B : BatchSchedule F C t) (C' : EvaluableCode F c' ι') (k' A' : ℕ)
+  (gword : O.Data → ι' → Fin (2 ^ k') → F)
+
+/-- **The bad events of `batchSeedOfList`**, at the input `x`. The seed `ρ` is bad when some
+candidate fails a claim of the list and satisfies the combined claim of the list padded with zero
+claims. -/
+def batchSeedOfListBadEvents
+    (x : { cls : List (LinearClaim F (k' + c')) // cls.length ≤ t } × O.Data) :
+    BadEventTree oracleRoles (batchSeedSpec C) :=
+  .oracleChallenge
+    (fun ρ => combinedBad (candidates C' k' A' (gword x.2)) x.1.val
+      (LinearClaim.combine (B.coeffs ρ) fun i => LinearClaim.nth x.1.val i)) fun _ => .done
+
+/-- **The terminal condition of `batchSeedOfList`.** The list analogue of
+`batchSeed_knowledgeTerminal`. -/
+theorem batchSeedOfList_knowledgeTerminal
+    (x : { cls : List (LinearClaim F (k' + c')) // cls.length ≤ t } × O.Data)
+    (tr : OracleTranscript (batchSeedSpec C)) (w : Fin (2 ^ (k' + c')) → F)
+    (hout : batchOutRel C' k' A' gword
+      (((batchSeedOfList (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B x.1).eval x.2
+          tr).2.1,
+        ((batchSeedOfList (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B x.1).eval x.2
+          tr).2.2) w) :
+    batchInRel C' k' A' gword (fun y => y.1.val) x w ∨
+      (batchSeedOfListBadEvents B C' k' A' gword x).Occurs tr := by
+  sorry
+
+/-- **The state function of `batchSeedOfList`**, from `batchInRel` to `batchOutRel`, with the
+identity leaf. -/
+def batchSeedOfListKnowledgeStateFunction :
+    (oracleVerifier
+      (batchSeedOfList (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F)
+        B)).KnowledgeStateFunction
+      (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
+      (batchInRel C' k' A' gword (fun y => y.1.val))
+      (fun _ _ => batchOutRel C' k' A' gword) :=
+  badEventsKnowledgeStateFunction
+    (batchSeedOfList (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B)
+    (batchInRel C' k' A' gword (fun y => y.1.val)) (batchOutRel C' k' A' gword)
+    (batchSeedOfListBadEvents B C' k' A' gword) (fun _ _ w => w)
+    fun x tr w _ hout => batchSeedOfList_knowledgeTerminal B C' k' A' gword x tr w hout
+
+/-- **The extractor of `batchSeedOfList` is the identity.** -/
+theorem batchSeedOfListKnowledgeStateFunction_extractAlong
+    (x : { cls : List (LinearClaim F (k' + c')) // cls.length ≤ t } × O.Data)
+    (tr : OracleTranscript (batchSeedSpec C)) (w : Fin (2 ^ (k' + c')) → F) :
+    (batchSeedOfListKnowledgeStateFunction B C' k' A' gword).extractAlong x tr w = some w :=
+  Choreo.badEventsKnowledgeStateFunction_extractAlong _ _ _ _ _ _ x tr w
+
+variable [Fintype C] [SampleableType C]
+
+/-- **The bound at the seed of `batchSeedOfList`.** The list analogue of
+`prob_batchSeedBad_le`, with the error vector `i ↦ (LinearClaim.nth cls i).error m'` of the padded
+list. A candidate that fails a claim of the list has a nonzero error vector, because the list has
+at most `t` claims. -/
+theorem prob_batchSeedOfListBad_le (hB : B.IsZeroEvading) {L : ℕ}
+    (x : { cls : List (LinearClaim F (k' + c')) // cls.length ≤ t } × O.Data)
+    (hreach : ∀ m' ∈ candidates C' k' A' (gword x.2),
+      B.Reachable fun i => (LinearClaim.nth x.1.val i).error m')
+    (hL : (candidates C' k' A' (gword x.2)).card ≤ L) :
+    Pr{let ρ ← $ᵗ C}[combinedBad (candidates C' k' A' (gword x.2)) x.1.val
+      (LinearClaim.combine (B.coeffs ρ) fun i => LinearClaim.nth x.1.val i)] ≤
+        batchError B L := by
+  sorry
+
+/-- **The state function of `batchSeedOfList` is locally bounded**, with the uniform sampler and the
+error `batchError B L` at the seed. -/
+theorem batchSeedOfListKnowledgeStateFunction_locallyBounded (hB : B.IsZeroEvading) {L : ℕ}
+    (hreach : ∀ (cls : { cls : List (LinearClaim F (k' + c')) // cls.length ≤ t })
+      (o : O.Data), ∀ m' ∈ candidates C' k' A' (gword o),
+        B.Reachable fun i => (LinearClaim.nth cls.val i).error m')
+    (hL : ∀ o, (candidates C' k' A' (gword o)).card ≤ L) :
+    KnowledgeStateFunction.LocallyBoundedOfNodes
+      (batchSeedOfListKnowledgeStateFunction B C' k' A' gword)
+      ⟨uniformDraw (batchSeedSpec C)⟩ (fun _ => batchError B L) :=
+  locallyBoundedOfNodes_badEventsKnowledgeStateFunction
+    (batchSeedOfList (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B) _ _
+    (batchSeedOfListBadEvents B C' k' A' gword) _
+    (fun x => ⟨prob_batchSeedOfListBad_le B C' k' A' gword hB x (hreach x.1 x.2) (hL x.2),
+      fun _ _ => trivial⟩)
+    fun x tr w _ hout => batchSeedOfList_knowledgeTerminal B C' k' A' gword x tr w hout
+
+/-- **Round-by-round knowledge soundness of `batchSeedOfList`**, from `batchInRel` to
+`batchOutRel`, with the uniform sampler and the error `L * B.evasionProbBound` at the seed. -/
+theorem batchSeedOfList_rbrKnowledgeSoundness (hB : B.IsZeroEvading) {L : ℕ}
+    (hreach : ∀ (cls : { cls : List (LinearClaim F (k' + c')) // cls.length ≤ t })
+      (o : O.Data), ∀ m' ∈ candidates C' k' A' (gword o),
+        B.Reachable fun i => (LinearClaim.nth cls.val i).error m')
+    (hL : ∀ o, (candidates C' k' A' (gword o)).card ≤ L) :
+    (oracleVerifier
+      (batchSeedOfList (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F)
+        B)).rbrKnowledgeSoundnessOfNodes
+      (batchInRel C' k' A' gword (fun y => y.1.val))
+      (fun _ _ => batchOutRel C' k' A' gword)
+      ⟨uniformDraw (batchSeedSpec C)⟩ (fun _ => batchError B L) :=
+  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
+    (batchSeedOfListBadEvents B C' k' A' gword) (fun _ _ w => w)
+    (fun x => ⟨prob_batchSeedOfListBad_le B C' k' A' gword hB x (hreach x.1 x.2) (hL x.2),
+      fun _ _ => trivial⟩)
+    fun x tr w _ hout => batchSeedOfList_knowledgeTerminal B C' k' A' gword x tr w hout
+
+end OfList
+
+/-! ## The batching stage for a given list of claims -/
+
+section For
+
+variable {C : ℕ → Type} (B : ∀ t, BatchSchedule F (C t) t) (C' : EvaluableCode F c' ι')
+  (k' A' : ℕ) (cls : List (LinearClaim F (k' + c'))) (gword : O.Data → ι' → Fin (2 ^ k') → F)
+
+/-- **The bad events of `batchSeedFor`**, at the input `x`. The seed `ρ` of the schedule
+`B cls.length` is bad when some candidate fails a claim of `cls` and satisfies the combined claim
+of `ρ`. -/
+def batchSeedForBadEvents (x : Unit × O.Data) :
+    BadEventTree oracleRoles (batchSeedSpec (C cls.length)) :=
+  .oracleChallenge
+    (fun ρ => combinedBad (candidates C' k' A' (gword x.2)) cls
+      (LinearClaim.combine ((B cls.length).coeffs ρ) cls.get)) fun _ => .done
+
+/-- **The terminal condition of `batchSeedFor`.** The analogue of `batchSeed_knowledgeTerminal` for
+the fixed list `cls`. -/
+theorem batchSeedFor_knowledgeTerminal (x : Unit × O.Data)
+    (tr : OracleTranscript (batchSeedSpec (C cls.length))) (w : Fin (2 ^ (k' + c')) → F)
+    (hout : batchOutRel C' k' A' gword
+      (((batchSeedFor (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B cls x.1).eval x.2
+          tr).2.1,
+        ((batchSeedFor (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B cls x.1).eval x.2
+          tr).2.2) w) :
+    batchInRel C' k' A' gword (fun _ => cls) x w ∨
+      (batchSeedForBadEvents B C' k' A' cls gword x).Occurs tr := by
+  sorry
+
+/-- **The state function of `batchSeedFor`**, from `batchInRel` to `batchOutRel`, with the identity
+leaf. -/
+def batchSeedForKnowledgeStateFunction :
+    (oracleVerifier
+      (batchSeedFor (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F)
+        B cls)).KnowledgeStateFunction
+      (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
+      (batchInRel C' k' A' gword (fun _ => cls))
+      (fun _ _ => batchOutRel C' k' A' gword) :=
+  badEventsKnowledgeStateFunction
+    (batchSeedFor (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B cls)
+    (batchInRel C' k' A' gword (fun _ => cls)) (batchOutRel C' k' A' gword)
+    (batchSeedForBadEvents B C' k' A' cls gword) (fun _ _ w => w)
+    fun x tr w _ hout => batchSeedFor_knowledgeTerminal B C' k' A' cls gword x tr w hout
+
+/-- **The extractor of `batchSeedFor` is the identity.** -/
+theorem batchSeedForKnowledgeStateFunction_extractAlong (x : Unit × O.Data)
+    (tr : OracleTranscript (batchSeedSpec (C cls.length))) (w : Fin (2 ^ (k' + c')) → F) :
+    (batchSeedForKnowledgeStateFunction B C' k' A' cls gword).extractAlong x tr w = some w :=
+  Choreo.badEventsKnowledgeStateFunction_extractAlong _ _ _ _ _ _ x tr w
+
+variable [Fintype (C cls.length)] [SampleableType (C cls.length)]
+
+/-- **The bound at the seed of `batchSeedFor`.** The analogue of `prob_batchSeedBad_le` for the
+schedule `B cls.length` and the error vector `i ↦ (cls.get i).error m'`. -/
+theorem prob_batchSeedForBad_le (hB : (B cls.length).IsZeroEvading) {L : ℕ} (x : Unit × O.Data)
+    (hreach : ∀ m' ∈ candidates C' k' A' (gword x.2),
+      (B cls.length).Reachable fun i => (cls.get i).error m')
+    (hL : (candidates C' k' A' (gword x.2)).card ≤ L) :
+    Pr{let ρ ← $ᵗ (C cls.length)}[combinedBad (candidates C' k' A' (gword x.2)) cls
+      (LinearClaim.combine ((B cls.length).coeffs ρ) cls.get)] ≤ batchError (B cls.length) L := by
+  sorry
+
+/-- **The state function of `batchSeedFor` is locally bounded**, with the uniform sampler and the
+error `batchError (B cls.length) L` at the seed. -/
+theorem batchSeedForKnowledgeStateFunction_locallyBounded (hB : (B cls.length).IsZeroEvading)
+    {L : ℕ}
+    (hreach : ∀ (o : O.Data), ∀ m' ∈ candidates C' k' A' (gword o),
+      (B cls.length).Reachable fun i => (cls.get i).error m')
+    (hL : ∀ o, (candidates C' k' A' (gword o)).card ≤ L) :
+    KnowledgeStateFunction.LocallyBoundedOfNodes
+      (batchSeedForKnowledgeStateFunction B C' k' A' cls gword)
+      ⟨uniformDraw (batchSeedSpec (C cls.length))⟩ (fun _ => batchError (B cls.length) L) :=
+  locallyBoundedOfNodes_badEventsKnowledgeStateFunction
+    (batchSeedFor (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B cls) _ _
+    (batchSeedForBadEvents B C' k' A' cls gword) _
+    (fun x => ⟨prob_batchSeedForBad_le B C' k' A' cls gword hB x (hreach x.2) (hL x.2),
+      fun _ _ => trivial⟩)
+    fun x tr w _ hout => batchSeedFor_knowledgeTerminal B C' k' A' cls gword x tr w hout
+
+/-- **Round-by-round knowledge soundness of `batchSeedFor`**, from `batchInRel` to `batchOutRel`,
+with the uniform sampler and the error `L * (B cls.length).evasionProbBound` at the seed. -/
+theorem batchSeedFor_rbrKnowledgeSoundness (hB : (B cls.length).IsZeroEvading) {L : ℕ}
+    (hreach : ∀ (o : O.Data), ∀ m' ∈ candidates C' k' A' (gword o),
+      (B cls.length).Reachable fun i => (cls.get i).error m')
+    (hL : ∀ o, (candidates C' k' A' (gword o)).card ≤ L) :
+    (oracleVerifier
+      (batchSeedFor (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F)
+        B cls)).rbrKnowledgeSoundnessOfNodes
+      (batchInRel C' k' A' gword (fun _ => cls))
+      (fun _ _ => batchOutRel C' k' A' gword)
+      ⟨uniformDraw (batchSeedSpec (C cls.length))⟩ (fun _ => batchError (B cls.length) L) :=
+  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
+    (batchSeedForBadEvents B C' k' A' cls gword) (fun _ _ w => w)
+    (fun x => ⟨prob_batchSeedForBad_le B C' k' A' cls gword hB x (hreach x.2) (hL x.2),
+      fun _ _ => trivial⟩)
+    fun x tr w _ hout => batchSeedFor_knowledgeTerminal B C' k' A' cls gword x tr w hout
+
+end For
+
+end Whir
