@@ -1377,6 +1377,9 @@ public import ArkLib.ProofSystem.VanishingCheck.Univariate.Residual
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.ZeroTest
 public import ArkLib.ProofSystem.Whir.Claim
 public import ArkLib.ProofSystem.Whir.Constrained
+public import ArkLib.ProofSystem.Whir.FoldRule
+public import ArkLib.ProofSystem.Whir.FoldRule.Affine
+public import ArkLib.ProofSystem.Whir.FoldRule.Scalar
 public import ArkLib.ProofSystem.Whir.LaneCode
 public import ArkLib.ProofSystem.Whir.ProductEncoding
 public import ArkLib.ProofSystem.Whir.Weight
