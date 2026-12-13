@@ -300,4 +300,81 @@ info: 'Sumcheck.TableFormulaTest.ν₄_injective' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.TableFormulaTest.ν₄_injective
 
+/--
+info: 'CompPoly.CMlPolynomialEval.evalMle_restrictTop' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms CompPoly.CMlPolynomialEval.evalMle_restrictTop
+
+/--
+info: 'CompPoly.CMlPolynomialEval.evalMle_restrictBot' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms CompPoly.CMlPolynomialEval.evalMle_restrictBot
+
+/--
+info: 'Sumcheck.TableFormula.claim_succ' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.claim_succ
+
+/--
+info: 'Sumcheck.TableFormula.claim_highFirst_eq_sum_restrictTop' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.claim_highFirst_eq_sum_restrictTop
+
+/--
+info: 'Sumcheck.TableFormula.claim_lowFirst_eq_sum_restrictBot' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.claim_lowFirst_eq_sum_restrictBot
+
+/--
+info: 'Sumcheck.TableFormula.evaluate_poly' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.evaluate_poly
+
+/--
+info: 'Sumcheck.TableFormula.family_honest' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.family_honest
+
+/--
+info: 'Sumcheck.TableFormula.family_sound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.family_sound
+
+/--
+info: 'Sumcheck.TableFormula.rounds_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.rounds_perfectlyComplete
+
+/--
+info: 'Sumcheck.TableFormula.roundsKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.roundsKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Sumcheck.TableFormula.rounds_rbrKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.rounds_rbrKnowledgeSoundness
+
 end Sumcheck.TableFormulaTest

@@ -329,12 +329,76 @@ variable {F : Type} [Field F] {X : Type} {In : OracleBundle} {W : Type} {n m : �
 point `z`. -/
 theorem claim_n (x : X) (z : Vector F n) (o : In.Data) (w : W) :
     T.claim ord wt n x z o w = T.weightedSum wt x o w := by
-  sorry
+  cases ord <;> simp [claim, weightedSum, cubeWeight, BindOrder.point, BindOrder.free]
 
 /-- **With no coordinate free, the claim is the summand at the point.** -/
 theorem claim_zero (x : X) (z : Vector F n) (o : In.Data) (w : W) :
     T.claim ord wt 0 x z o w = T.summand x o w z := by
-  sorry
+  have hp (b : ℕ) : ord.point n 0 z b = z := by
+    ext i hi
+    cases ord <;> simp [BindOrder.point]
+  simp [claim, cubeWeight, hp]
+
+/-- The two halves of the cube have highest bit zero and one. -/
+private theorem sum_halves (k : ℕ) (f : ℕ → F) :
+    (∑ b : Fin (2 ^ (k + 1)), f b) =
+      (∑ b : Fin (2 ^ k), f b) + ∑ b : Fin (2 ^ k), f (2 ^ k + b) := by
+  rw [Fin.sum_univ_eq_sum_range (fun i => f (2 ^ k + i))]
+  simp only [Fin.sum_univ_eq_sum_range, pow_succ, mul_two, Finset.sum_range_add]
+
+/-- A summand factors into its highest bit's weight and the smaller cube's summand. -/
+private theorem term_high (k b a : ℕ) (hl : ∀ i < k, a.testBit i = b.testBit i)
+    (x : X) (z : Vector F n) (o : In.Data) (w : W) :
+    cubeWeight .highFirst wt x (k + 1) a *
+        T.summand x o w (BindOrder.point .highFirst n (k + 1) z a) =
+      bitWeight (wt.at x k) (a.testBit k) *
+        (cubeWeight .highFirst wt x k b * T.summand x o w
+          (BindOrder.point .highFirst n k
+            (BindOrder.bind .highFirst n k (bitVal (a.testBit k)) z) b)) := by
+  have hp : BindOrder.point .highFirst n (k + 1) z a =
+      BindOrder.point .highFirst n k
+        (BindOrder.bind .highFirst n k (bitVal (a.testBit k)) z) b := by
+    ext i hi
+    simp only [BindOrder.point, BindOrder.bind, BindOrder.bound, Vector.getElem_ofFn,
+      Fin.getElem_fin]
+    by_cases h : i < k
+    · simp [h, Nat.lt_succ_of_lt h, hl i h]
+    · by_cases e : i = k
+      · subst i
+        simp
+      · simp [h, e, show ¬i < k + 1 by omega]
+  rw [hp, ← mul_assoc, mul_comm (bitWeight _ _)]
+  congr 1
+  simp only [cubeWeight, Fin.prod_univ_castSucc, BindOrder.free, Fin.val_castSucc,
+    Fin.val_last, show ∀ i : Fin k, a.testBit i = b.testBit i from fun i => hl i i.isLt]
+
+/-- A summand factors into its lowest bit's weight and the smaller cube's summand. -/
+private theorem term_low {k : ℕ} (hk : k < n) (b : ℕ) (v : Bool)
+    (x : X) (z : Vector F n) (o : In.Data) (w : W) :
+    cubeWeight .lowFirst wt x (k + 1) (Nat.bit v b) *
+        T.summand x o w (BindOrder.point .lowFirst n (k + 1) z (Nat.bit v b)) =
+      bitWeight (wt.at x (n - 1 - k)) v *
+        (cubeWeight .lowFirst wt x k b * T.summand x o w
+          (BindOrder.point .lowFirst n k (BindOrder.bind .lowFirst n k (bitVal v) z) b)) := by
+  have hp : BindOrder.point .lowFirst n (k + 1) z (Nat.bit v b) =
+      BindOrder.point .lowFirst n k (BindOrder.bind .lowFirst n k (bitVal v) z) b := by
+    ext i hi
+    simp only [BindOrder.point, BindOrder.bind, BindOrder.bound, Vector.getElem_ofFn,
+      Fin.getElem_fin]
+    by_cases h : i < n - (k + 1)
+    · simp [h, show i < n - k by omega, show i ≠ n - 1 - k by omega]
+    by_cases e : i = n - 1 - k
+    · simp [h, show i < n - k by omega, show i - (n - (k + 1)) = 0 by omega]
+      subst i
+      simp
+    · simp [h, show ¬i < n - k by omega, show i - (n - (k + 1)) = (i - (n - k)).succ by
+        omega, Nat.testBit_bit_succ]
+  rw [hp, ← mul_assoc]
+  congr 1
+  simp only [cubeWeight, Fin.prod_univ_succ, BindOrder.free, Fin.val_zero, Fin.val_succ,
+    Nat.testBit_bit_zero, Nat.testBit_bit_succ, Nat.add_zero,
+    show n - (k + 1) = n - 1 - k by omega,
+    show ∀ i, n - 1 - k + (i + 1) = n - k + i by intro i; omega]
 
 /-- **Binding one coordinate splits the claim.** With `k + 1` variables left, the claim is the
 claims with the round's coordinate set to `0` and to `1`, weighted by that coordinate's weights.
@@ -344,7 +408,41 @@ theorem claim_succ {k : ℕ} (hk : k < n) (x : X) (z : Vector F n) (o : In.Data)
     T.claim ord wt (k + 1) x z o w =
       (wt.at x (ord.bound n k)).1 * T.claim ord wt k x (ord.bind n k 0 z) o w +
         (wt.at x (ord.bound n k)).2 * T.claim ord wt k x (ord.bind n k 1 z) o w := by
-  sorry
+  simp only [claim, ite_eq_left (show k + 1 ≤ n from hk), ite_eq_left hk.le, Finset.mul_sum]
+  cases ord with
+  | highFirst =>
+    rw [sum_halves k (fun a => cubeWeight .highFirst wt x (k + 1) a *
+      T.summand x o w (BindOrder.point .highFirst n (k + 1) z a))]
+    congr 1
+    · refine Finset.sum_congr rfl fun b _ => ?_
+      rw [T.term_high wt k b b (fun _ _ => rfl), Nat.testBit_lt_two_pow b.isLt]
+      rfl
+    · refine Finset.sum_congr rfl fun b _ => ?_
+      rw [T.term_high wt k b (2 ^ k + b) (fun _ hi => Nat.testBit_two_pow_add_gt hi _),
+        Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow b.isLt]
+      rfl
+  | lowFirst =>
+    rw [← Fin.sum_univ_pow_two_even_add_odd (n := k) (fun a =>
+      cubeWeight .lowFirst wt x (k + 1) a *
+        T.summand x o w (BindOrder.point .lowFirst n (k + 1) z a))]
+    congr 1
+    · exact Finset.sum_congr rfl fun b _ => T.term_low wt hk b false x z o w
+    · exact Finset.sum_congr rfl fun b _ => T.term_low wt hk b true x z o w
+
+/-- At a Boolean point in little-endian order the extension returns the indexed entry. -/
+private theorem eval_bits {k : ℕ} (t : CMlPolynomialEval F k) (b : Fin (2 ^ k)) :
+    evalMle t (Vector.ofFn fun a : Fin k => bitVal (b.val.testBit a)) = t[b] := by
+  have hb := eval_ofFn_boolean t.get (finFunctionFinEquiv.symm b)
+  rw [Vector.ofFn_get, Equiv.apply_symm_apply] at hb
+  rw [eval_mle_eq_eval]
+  refine Eq.trans ?_ hb
+  congr 1
+  apply congrArg Vector.ofFn
+  funext i
+  rw [Nat.testBit_eq_decide_div_mod_eq]
+  simp only [finFunctionFinEquiv, bitVal]
+  have h : b.val / 2 ^ i.val % 2 < 2 := Nat.mod_lt _ (by decide)
+  interval_cases e : b.val / 2 ^ i.val % 2 <;> simp [e]
 
 /-- **The partial-sum identity on restricted tables, binding the highest coordinate first.** After
 `j` rounds, with `k + j = n` coordinates, the claim with `k` free coordinates is the weighted sum,
@@ -359,7 +457,21 @@ theorem claim_highFirst_eq_sum_restrictTop {k j : ℕ} (hn : k + j = n) (x : X) 
           (Vector.ofFn fun i : Fin m =>
             (restrictTop j (CMlPolynomialEval.cast hn.symm (T.tables x o w i))
               (Vector.ofFn fun a : Fin j => z[n - 1 - a.val]'(by have := a.isLt; omega)))[b]) := by
-  sorry
+  subst n
+  rw [claim, ite_eq_left (by omega)]
+  refine Finset.sum_congr rfl fun b _ => ?_
+  unfold summand values
+  congr 2
+  apply congrArg Vector.ofFn
+  funext i
+  rw [← eval_bits, evalMle_restrictTop]
+  change evalMle (T.tables x o w i) _ = evalMle (T.tables x o w i) _
+  congr 1
+  ext a ha
+  simp only [BindOrder.point, Vector.getElem_ofFn, Fin.getElem_fin,
+    Vector.getElem_reverse,
+    Vector.getElem_append]
+  split_ifs <;> first | rfl | omega | congr 1; omega
 
 /-- **The partial-sum identity on restricted tables, binding the lowest coordinate first.** After
 `j` rounds, with `k + j = n` coordinates, the claim with `k` free coordinates is the weighted sum,
@@ -374,7 +486,20 @@ theorem claim_lowFirst_eq_sum_restrictBot {k j : ℕ} (hn : k + j = n) (x : X) (
           (Vector.ofFn fun i : Fin m =>
             (restrictBot j (CMlPolynomialEval.cast hn.symm (T.tables x o w i))
               (Vector.ofFn fun a : Fin j => z[a.val]'(by have := a.isLt; omega)))[b]) := by
-  sorry
+  subst n
+  rw [claim, ite_eq_left (by omega)]
+  refine Finset.sum_congr rfl fun b _ => ?_
+  unfold summand values
+  congr 2
+  apply congrArg Vector.ofFn
+  funext i
+  rw [← eval_bits, evalMle_restrictBot]
+  change evalMle (T.tables x o w i) _ = evalMle (T.tables x o w i) _
+  congr 1
+  ext a ha
+  simp only [BindOrder.point, Vector.getElem_ofFn, Fin.getElem_fin, Vector.getElem_cast,
+    Vector.getElem_append, Nat.add_sub_cancel_left]
+  split_ifs <;> rfl
 
 /-- **The claim is a polynomial of degree at most `d` in the round's coordinate**, when the summand
 has degree at most `d` in each coordinate. The next claim, as a function of the challenge, is then
@@ -383,7 +508,23 @@ theorem exists_poly_claim {d : ℕ} (hV : ∀ x o w, IndividualDegreeLE (T.summa
     (hk : k < n) (x : X) (z : Vector F n) (o : In.Data) (w : W) :
     ∃ P : Polynomial F, P.natDegree ≤ d ∧
       ∀ r, T.claim ord wt k x (ord.bind n k r z) o w = P.eval r := by
-  sorry
+  have hb : ord.bound n k < n := by cases ord <;> simp [BindOrder.bound] <;> omega
+  have hp (b : Fin (2 ^ k)) (r : F) :
+      ord.point n k (ord.bind n k r z) b =
+        (ord.point n k z b).set (ord.bound n k) r hb := by
+    ext i hi
+    cases ord <;>
+      simp only [BindOrder.point, BindOrder.bind, BindOrder.bound, Vector.getElem_ofFn,
+        Fin.getElem_fin, Vector.getElem_set, eq_comm (a := i)] <;>
+      split_ifs <;> first | rfl | omega
+  choose p hd he using fun b : Fin (2 ^ k) =>
+    hV x o w (ord.bound n k) (ord.point n k z b) hb
+  refine ⟨∑ b : Fin (2 ^ k), Polynomial.C (cubeWeight ord wt x k b) * p b, ?_, ?_⟩
+  · exact Polynomial.natDegree_sum_le_of_forall_le _ _ fun b _ =>
+      (Polynomial.natDegree_C_mul_le _ _).trans (hd b)
+  · intro r
+    simp only [claim, ite_eq_left hk.le, hp, he, Polynomial.eval_finsetSum,
+      Polynomial.eval_mul, Polynomial.eval_C]
 
 variable [DecidableEq F] {d : ℕ} (ν : Fin (d + 1) → F)
 
@@ -395,7 +536,17 @@ theorem evaluate_poly (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d)
     (hν : Function.Injective ν) {k : ℕ} (hk : k < n) (x : X) (z : Vector F n) (o : In.Data)
     (w : W) (r : F) :
     evaluate F d (T.poly ord wt ν k x z o w) r = T.claim ord wt k x (ord.bind n k r z) o w := by
-  sorry
+  obtain ⟨P, hd, he⟩ := T.exists_poly_claim ord wt hV hk x z o w
+  let g : Message F d := ⟨⟨P.toImpl, CPolynomial.Raw.isCanonical_toImpl P⟩, by
+    rw [CPolynomial.degree_toPoly, CPolynomial.toPoly_mk_toImpl]
+    exact Polynomial.degree_le_of_natDegree_le hd⟩
+  have hg (a : F) : evaluate F d g a = T.claim ord wt k x (ord.bind n k a z) o w := by
+    rw [Impl.Representation.evaluate_eq_eval_toPoly, he]
+    exact congrArg (Polynomial.eval a) (CPolynomial.toPoly_mk_toImpl P)
+  have hn : Function.Injective (fun i => Node.pt (ν i)) := fun _ _ h => hν (Node.pt.inj h)
+  have hpoly : T.poly ord wt ν k x z o w = g :=
+    (nodeInterpolate_eq_iff hn _ g).mpr fun i => hg (ν i)
+  rw [hpoly, hg]
 
 /-- **The honest polynomial passes the check.** Its weighted sum over the round's domain is the
 running claim. -/
@@ -403,7 +554,8 @@ theorem sum_domain_poly (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d)
     (hν : Function.Injective ν) {k : ℕ} (hk : k < n) (x : X) (z : Vector F n) (o : In.Data)
     (w : W) :
     (domain ord wt k x).sum (T.poly ord wt ν k x z o w) = T.claim ord wt (k + 1) x z o w := by
-  sorry
+  rw [T.claim_succ ord wt hk]
+  simp [domain, hk, WeightedDomain.sum, T.evaluate_poly ord wt ν hV hν hk]
 
 /-! ### The laws of the family -/
 
@@ -411,7 +563,8 @@ variable (side : X → In.Data → W → Prop)
 
 /-- **The input relation is the relation of the family** with `n` variables left. -/
 theorem rel_n : (T.family ord wt ν side).rel n = T.relIn wt side := by
-  sorry
+  ext p
+  simp only [InvariantFamily.rel, InvariantFamily.Rel, relIn, Set.mem_ofPred_eq, family, claim_n]
 
 /-- **The relation of the family with no variable left**: the side condition holds, and the claim
 is the summand at the final point. -/
@@ -419,19 +572,25 @@ theorem mem_rel_zero (p : ((F × (X × Vector F n)) × In.Data) × W) :
     p ∈ (T.family ord wt ν side).rel 0 ↔
       side p.1.1.2.1 p.1.2 p.2 ∧
         p.1.1.1 = T.summand p.1.1.2.1 p.1.2 p.2 p.1.1.2.2 := by
-  sorry
+  simp only [InvariantFamily.rel, InvariantFamily.Rel, Set.mem_ofPred_eq, family, claim_zero]
 
 /-- **The family is honest** for the `n` rounds, when the summand has degree at most `d` in each
 coordinate and the nodes are distinct: the honest polynomial passes the check and takes the next
 claim at every challenge, and no challenge changes the side condition. -/
 theorem family_honest (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d)
     (hν : Function.Injective ν) : (T.family ord wt ν side).Honest n := by
-  sorry
+  exact {
+    check := fun _ hk s => T.sum_domain_poly ord wt ν hV hν hk s.1 s.2
+    next := fun _ hk s => T.evaluate_poly ord wt ν hV hν hk s.1 s.2
+    inv_fix := fun _ _ _ _ _ _ h => h }
 
 /-- **The family is sound** for the `n` rounds, for every side condition: no challenge restores a
 side condition that fails, because the side condition does not read the challenges. -/
 theorem family_sound [Finite F] : (T.family ord wt ν side).Sound n := by
-  sorry
+  intro k _ s o w h
+  have : IsEmpty {_r : F // side s.1 o w} := ⟨fun a => h a.property⟩
+  change Nat.card {_r : F // side s.1 o w} ≤ d
+  simp
 
 end TableFormula
 
@@ -457,7 +616,9 @@ theorem rounds_perfectlyComplete (hV : ∀ x o w, IndividualDegreeLE (T.summand 
     (hC : ∀ k < n, ∀ x, C.Lawful ((T.family ord wt ν side).domain k x).toRule) :
     Choreo.PerfectlyComplete (T.rounds ord wt ν side C) (T.relIn wt side)
       ((T.family ord wt ν side).rel 0) := by
-  sorry
+  rw [← T.rel_n ord wt ν side]
+  exact (T.family ord wt ν side).rounds_perfectlyComplete C n
+    (T.family_honest ord wt ν side hV hν) hC
 
 variable [SampleableType F]
 
@@ -478,7 +639,7 @@ from that witness it is the tables themselves. -/
 theorem roundsKnowledgeStateFunction_extractAlong (stmt : (F × (X × Vector F n)) × In.Data)
     (tr : OracleTranscript (C.sumcheckProtocolSpec n)) (w : W) :
     (T.roundsKnowledgeStateFunction ord wt ν side C).extractAlong stmt tr w = some w := by
-  sorry
+  exact (T.family ord wt ν side).roundsKnowledgeStateFunction_extractAlong C n stmt tr w
 
 variable [Fintype F] [Subsingleton W]
 
@@ -488,7 +649,8 @@ theorem roundsKnowledgeStateFunction_locallyBounded
     (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d) (hν : Function.Injective ν) :
     (T.roundsKnowledgeStateFunction ord wt ν side C).LocallyBoundedOfNodes
       ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) := by
-  sorry
+  exact (T.family ord wt ν side).roundsKnowledgeStateFunction_locallyBounded C n
+    (T.family_honest ord wt ν side hV hν).toConsistent (T.family_sound ord wt ν side)
 
 /-- **Round-by-round knowledge soundness of the rounds**, at the error `C.sumcheckRbrError n`,
 which is at most `d / |F|` at every challenge and sums to at most `n * d / |F|` along every path.
@@ -500,7 +662,9 @@ theorem rounds_rbrKnowledgeSoundness (hV : ∀ x o w, IndividualDegreeLE (T.summ
       (fun c (w : W) => (c, w) ∈ (T.family ord wt ν side).rel n)
       (fun _ _ o (w : W) => (o, w) ∈ (T.family ord wt ν side).rel 0)
       ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) := by
-  sorry
+  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨T.roundsKnowledgeStateFunction ord wt ν side C,
+      T.roundsKnowledgeStateFunction_locallyBounded ord wt ν side C hV hν⟩
 
 end TableFormula
 

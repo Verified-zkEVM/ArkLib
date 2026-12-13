@@ -100,7 +100,7 @@ theorem getElem_bindTop {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) (i :
     (bindTop t r)[i] =
       (1 - r) * t[i]'(by rw [pow_succ]; omega) +
         r * t[i + 2 ^ n]'(by rw [pow_succ]; omega) := by
-  sorry
+  simp [bindTop]
 
 /-- The entries of a table with its lowest coordinate set to `r`. -/
 theorem getElem_bindBot {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) (i : ℕ)
@@ -108,19 +108,49 @@ theorem getElem_bindBot {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) (i :
     (bindBot t r)[i] =
       (1 - r) * t[2 * i]'(by rw [pow_succ]; omega) +
         r * t[2 * i + 1]'(by rw [pow_succ]; omega) := by
-  sorry
+  simp [bindBot]
+
+/-- Interpolating opposite ends of the table commutes. -/
+private theorem bindBot_bindTop {n : ℕ} (t : CMlPolynomialEval R (n + 1 + 1)) (r s : R) :
+    bindBot (bindTop t r) s = bindTop (bindBot t s) r := by
+  ext i hi
+  simp only [getElem_bindBot, getElem_bindTop]
+  have he : 2 * (i + 2 ^ n) = 2 * i + 2 ^ (n + 1) := by rw [pow_succ]; omega
+  simp only [he, Nat.add_right_comm (2 * i) (2 ^ (n + 1)) 1]
+  ring
 
 /-- **The value of a table with its highest coordinate set to `r`** at `z` is the value of the
 table at `z` followed by `r`. -/
 theorem evalMle_bindTop {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) (z : Vector R n) :
     evalMle (bindTop t r) z = evalMle t (z.push r) := by
-  sorry
+  induction n with
+  | zero =>
+    rw [evalMle_zero, evalMle_succ, evalMle_zero]
+    have h : (z.push r).head = r := Vector.getElem_push_eq
+    rw [h]
+    rfl
+  | succ n ih =>
+    have hh : (z.push r).head = z.head := Vector.getElem_push_lt (by omega)
+    have ht : (z.push r).tail = z.tail.push r := by
+      ext i hi
+      simp only [Vector.tail_eq_cast_extract, Vector.getElem_cast, Vector.getElem_extract,
+        Vector.getElem_push]
+      split_ifs <;> first | rfl | omega
+    change evalMle (bindBot (bindTop t r) z.head) z.tail = _
+    rw [bindBot_bindTop, ih, evalMle_succ t, hh, ht]
+    rfl
 
 /-- **The value of a table with its lowest coordinate set to `r`** at `z` is the value of the table
 at `z` preceded by `r`. -/
 theorem evalMle_bindBot {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) (z : Vector R n) :
     evalMle (bindBot t r) z = evalMle t (consPoint r z) := by
-  sorry
+  have hh : (consPoint r z).head = r := by
+    simp [Vector.head, consPoint, Fin.cons]
+  have ht : (consPoint r z).tail = z := by
+    ext i hi
+    simp [consPoint, Nat.add_comm, Fin.cons]
+  rw [evalMle_succ t, hh, ht]
+  rfl
 
 /-- **The value of a table with its `j` highest coordinates set to `c`** at `z` is the value of the
 table at `z` followed by the challenges, the last challenge first: the first challenge is the
@@ -128,13 +158,42 @@ highest coordinate. -/
 theorem evalMle_restrictTop {k : ℕ} (j : ℕ) (t : CMlPolynomialEval R (k + j)) (c : Vector R j)
     (z : Vector R k) :
     evalMle (restrictTop j t c) z = evalMle t (z ++ c.reverse) := by
-  sorry
+  induction j with
+  | zero =>
+    rw [restrictTop]
+    congr 1
+    exact Vector.ext fun i hi => (Vector.getElem_append_left hi).symm
+  | succ j ih =>
+    rw [restrictTop, ih, evalMle_bindTop]
+    congr 1
+    ext i hi
+    simp only [Vector.getElem_push, Vector.getElem_append, Vector.getElem_reverse,
+      Vector.getElem_ofFn]
+    split_ifs <;> first | rfl | omega | congr 1; omega
 
 /-- **The value of a table with its `j` lowest coordinates set to `c`** at `z` is the value of the
 table at the challenges followed by `z`: the first challenge is the lowest coordinate. -/
 theorem evalMle_restrictBot {k : ℕ} (j : ℕ) (t : CMlPolynomialEval R (k + j)) (c : Vector R j)
     (z : Vector R k) :
     evalMle (restrictBot j t c) z = evalMle t (Vector.cast (Nat.add_comm j k) (c ++ z)) := by
-  sorry
+  induction j with
+  | zero =>
+    rw [restrictBot]
+    congr 1
+    ext i hi
+    simp
+  | succ j ih =>
+    rw [restrictBot, ih, evalMle_bindBot]
+    congr 1
+    ext i hi
+    cases i with
+    | zero => simp [consPoint, Fin.cons, Vector.getElem_append]
+    | succ i =>
+      have hs (r : R) (v : Vector R (k + j)) :
+          (consPoint r v)[i + 1] = v[i] := by
+        rw [consPoint, Vector.getElem_ofFn]
+        rfl
+      simp only [hs, Vector.getElem_cast, Vector.getElem_append, Vector.getElem_ofFn,
+        Nat.succ_lt_succ_iff, Nat.succ_sub_succ_eq_sub]
 
 end CompPoly.CMlPolynomialEval

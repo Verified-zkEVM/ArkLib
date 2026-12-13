@@ -332,30 +332,86 @@ info: 'Sumcheck.TableFormula.eval_finalValuesUnchecked' depends on axioms:
 
 /--
 info: 'Sumcheck.TableFormula.sumcheck_perfectlyComplete' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.TableFormula.sumcheck_perfectlyComplete
 
 /--
 info: 'Sumcheck.TableFormula.sumcheck_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.TableFormula.sumcheck_rbrKnowledgeSoundness
 
 /--
 info: 'Sumcheck.TableFormula.final_unchecked_no_security' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.TableFormula.final_unchecked_no_security
 
 /--
 info: 'Sumcheck.TableValuesTest.final_unchecked_no_security_T₇' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.TableValuesTest.final_unchecked_no_security_T₇
+
+/--
+info: 'Sumcheck.TableFormula.finalValues_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.finalValues_perfectlyComplete
+
+/--
+info: 'Sumcheck.TableFormula.finalValues_rbrKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.finalValues_rbrKnowledgeSoundness
+
+/--
+info: 'Sumcheck.TableFormula.finalValues_knowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.finalValues_knowledgeStateFunction_extractAlong
+
+/--
+info: 'Sumcheck.TableFormula.sumcheck_completeness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.sumcheck_completeness
+
+/--
+info: 'Sumcheck.TableFormula.sumcheckKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.sumcheckKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Sumcheck.TableFormula.sumcheckKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.sumcheckKnowledgeStateFunction_locallyBounded
+
+/--
+info: 'Sumcheck.TableFormula.tableRbrError_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.tableRbrError_le
+
+/--
+info: 'Sumcheck.TableFormula.sum_challengeNodesOn_tableRbrError_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.sum_challengeNodesOn_tableRbrError_le
 
 end Sumcheck.TableValuesTest
