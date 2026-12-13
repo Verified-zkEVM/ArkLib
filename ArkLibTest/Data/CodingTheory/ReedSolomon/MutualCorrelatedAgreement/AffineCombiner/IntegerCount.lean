@@ -95,7 +95,8 @@ example (hn : Fintype.card ι = 2 ^ 20) (domain : ι ↪ F) (f g : ι → F) :
   exact exists_finset_card_le_forall_isAffinePersistent_of_integerAffineParams domain f g
     (workedExample hn)
 
-instance : Fact (Nat.Prime 29) := ⟨by decide⟩
+/-- The prime modulus makes ZMod 29 a field for the mapped count. -/
+local instance : Fact (Nat.Prime 29) := ⟨by decide⟩
 
 /-- The domain of eight points `0, …, 7` of `ZMod 29`. -/
 def smallDomain : Fin 8 ↪ ZMod 29 := Fin.castLEEmb (by norm_num : 8 ≤ 29)
@@ -144,3 +145,8 @@ example (hn : Fintype.card ι = 2 ^ 20) (domain : ι ↪ F) (f g : ι → F) :
     (M := 6) (by decide) (by decide) (by rw [hn]; decide) h (by rw [hn]; decide)
 
 end IntegerCountTest
+
+/-- info: 'ReedSolomon.card_monomialSupport_succ' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.card_monomialSupport_succ
