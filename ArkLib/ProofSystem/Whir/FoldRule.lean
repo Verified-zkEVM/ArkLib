@@ -43,6 +43,7 @@ coefficients their weights cover.
   polynomial.
 * `Whir.FoldRule.McaBound`: the mutual-correlated-agreement bound at a threshold `A`, a degree `d`
   and an error `ε`. The error is a hypothesis, so no instance assumes the capacity conjecture.
+* `Whir.FoldRule.LaneDegreeOk`: the per-lane degree bound on a recovered witness.
 * `Whir.FoldRule.ExceptionalSound`: outside the exceptional challenges, a candidate close to the
   folded word is the fold of a lane tuple close to the received word.
 * `Whir.FoldRule.Lawful`: the laws together.
@@ -201,6 +202,10 @@ structure FoldRule (F : Type u) [Field F] (ι : Type*) (c : ℕ) where
   [fintypePreChal : Fintype PreChal]
   /-- The challenge space is finite. -/
   [fintypeChal : Fintype Chal]
+  /-- The pre-challenge space is nonempty. -/
+  [nonemptyPreChal : Nonempty PreChal]
+  /-- The challenge space is nonempty. -/
+  [nonemptyChal : Nonempty Chal]
   /-- Fold one column of `2 ^ (j + 1)` lane values at a position with field value `z`. Lane
   `2 u` and lane `2 u + 1` combine into lane `u`. -/
   foldColumn : ∀ {j : ℕ}, PreChal → Chal → F → (Fin (2 ^ (j + 1)) → F) → Fin (2 ^ j) → F
@@ -221,13 +226,18 @@ structure FoldRule (F : Type u) [Field F] (ι : Type*) (c : ℕ) where
   growth : ℕ
   /-- The agreement loss of the rule's correlated agreement. -/
   loss : ℕ
+  /-- Whether recovered witness lanes of a parity have degree strictly below the output degree
+  `d` (`true`) or at most `d` (`false`). `laneStrict false` is for even lanes `2 u`,
+  `laneStrict true` for odd lanes `2 u + 1`. -/
+  laneStrict : Bool → Bool
   /-- The challenges `(pre, ch)` that are exceptional for the received word `f` on the domain
   `dom`, at output degree `d` and agreement threshold `A`: some candidate of degree at most `d`
   agrees with the folded word on `A` columns and has no witness among the lanes of `f`. -/
   exceptional : ∀ {j : ℕ}, (ι ↪ F) → (d A : ℕ) → (Fin (2 ^ (j + 1)) → ι → F) →
     PreChal × Chal → Prop
 
-attribute [instance] FoldRule.fintypePreChal FoldRule.fintypeChal
+attribute [instance] FoldRule.fintypePreChal FoldRule.fintypeChal FoldRule.nonemptyPreChal
+  FoldRule.nonemptyChal
 
 namespace FoldRule
 
@@ -268,18 +278,52 @@ def ClaimRootBound [Fintype F] (j : ℕ) : Prop :=
         Fintype.card R.Chal ≤ (R.claimDegree : ℝ≥0∞) / Fintype.card F
 
 open Classical in
-/-- The mutual-correlated-agreement bound at `j` rows of pairs, output degree `d`, threshold `A`
+/-- The mutual-correlated-agreement bound at `2 ^ j` pairs of rows, output degree `d`, threshold `A`
 and error `ε`: for every received word, the exceptional pairs of challenges are at most an `ε`
 fraction of all pairs. The error `ε` is a hypothesis or a certificate. -/
-def McaBound [Fintype F] (dom : ι ↪ F) (j d A : ℕ) (ε : ℝ≥0∞) : Prop :=
+def McaBound (dom : ι ↪ F) (j d A : ℕ) (ε : ℝ≥0∞) : Prop :=
   ∀ f : Fin (2 ^ (j + 1)) → ι → F,
     ((univ.filter fun ch : R.PreChal × R.Chal => R.exceptional dom d A f ch).card : ℝ≥0∞) /
       Fintype.card (R.PreChal × R.Chal) ≤ ε
 
 /-- A bound with error `ε` is a bound with any larger error. -/
-theorem McaBound.mono [Fintype F] {dom : ι ↪ F} {j d A : ℕ} {ε ε' : ℝ≥0∞}
+theorem McaBound.mono {dom : ι ↪ F} {j d A : ℕ} {ε ε' : ℝ≥0∞}
     (h : R.McaBound dom j d A ε) (hε : ε ≤ ε') : R.McaBound dom j d A ε' := by
   exact fun f => (h f).trans hε
+
+open Polynomial in
+/-- The degree bound on witness lane `v` at output degree `d`: below `d` when `laneStrict` is set
+for the parity of `v`, otherwise at most `d`. -/
+def LaneDegreeOk {j : ℕ} (d : ℕ) (v : Fin (2 ^ (j + 1))) (q : F[X]) : Prop :=
+  if R.laneStrict (v.val % 2 == 1) then q.degree < d else q.degree ≤ d
+
+open Polynomial in
+/-- Every lane degree bound implies the weaker bound `degree ≤ d`. -/
+theorem LaneDegreeOk.degree_le {j d : ℕ} {v : Fin (2 ^ (j + 1))} {q : F[X]}
+    (h : R.LaneDegreeOk d v q) : q.degree ≤ d := by
+  unfold LaneDegreeOk at h
+  split_ifs at h with hs
+  · exact h.le
+  · exact h
+
+open Polynomial in
+/-- The lane degree bounds of an interleaved tuple follow from the bounds on its even and odd
+halves, each with the bound of its parity. -/
+theorem laneDegreeOk_interleave {j d : ℕ} {U V : Fin (2 ^ j) → F[X]}
+    (hU : ∀ u, if R.laneStrict false then (U u).degree < d else (U u).degree ≤ d)
+    (hV : ∀ u, if R.laneStrict true then (V u).degree < d else (V u).degree ≤ d) :
+    ∀ v : Fin (2 ^ (j + 1)), R.LaneDegreeOk d v (Fin.interleave U V v) := by
+  intro v
+  unfold LaneDegreeOk Fin.interleave
+  by_cases h : v.val % 2 = 0
+  · have hb : (v.val % 2 == 1) = false := by simp [h]
+    rw [hb]
+    simp only [h, ↓reduceIte]
+    exact hU _
+  · have hb : (v.val % 2 == 1) = true := by simp; omega
+    rw [hb]
+    simp only [h, ↓reduceIte]
+    exact hV _
 
 open Polynomial in
 /-- Outside the exceptional challenges, every candidate close to the folded word is the fold of a
@@ -288,14 +332,22 @@ candidate-list invariant uses this law.
 
 For a received word `f`, a challenge `ch` that is not exceptional, and a tuple `P` of degree at
 most `d` that agrees with the folded word on a set `S` of at least `A` positions, there is a
-tuple `Q` of degree at most `d` whose fold is `P` at every position and that agrees with `f` on
-all of `S` but at most `loss` positions. -/
+tuple `Q` whose fold is `P` at every position and that agrees with `f` on all of `S` but at most
+`loss` positions. The lanes of `Q` obey the per-lane bound `LaneDegreeOk`, which depends on the
+rule and on the parity of the lane:
+
+* the scalar fold has degree at most `d` in both lanes,
+* the deployed affine fold has degree below `d` in even lanes and at most `d` in odd lanes,
+* the equal-degree affine fold has degree below `d` in both lanes.
+
+The strict comparison `< d` is the usual one for natural numbers, so at `d = 0` it admits only
+the zero polynomial. -/
 def ExceptionalSound [Fintype ι] [DecidableEq F] (dom : ι ↪ F) (j d A : ℕ) : Prop :=
   ∀ (f : Fin (2 ^ (j + 1)) → ι → F) (ch : R.PreChal × R.Chal) (P : Fin (2 ^ j) → F[X]),
     ¬ R.exceptional dom d A f ch → (∀ u, (P u).degree ≤ d) →
       A ≤ #(univ.filter fun x => ∀ u,
         (P u).eval (dom x) = R.foldColumn ch.1 ch.2 (dom x) (fun v => f v x) u) →
-      ∃ Q : Fin (2 ^ (j + 1)) → F[X], (∀ v, (Q v).degree ≤ d) ∧
+      ∃ Q : Fin (2 ^ (j + 1)) → F[X], (∀ v, R.LaneDegreeOk d v (Q v)) ∧
         (∀ x u, (P u).eval (dom x) =
           R.foldColumn ch.1 ch.2 (dom x) (fun v => (Q v).eval (dom x)) u) ∧
         #((univ.filter fun x => ∀ u,

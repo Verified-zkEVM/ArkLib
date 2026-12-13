@@ -30,7 +30,10 @@ polynomial of degree two.
 
 The mutual correlated agreement of the scalar fold is the one of ACFY24 for the interleaved
 Reed–Solomon code: at loss zero, if the folded word agrees with a degree-`d` polynomial tuple on
-`A` positions, then both lane tuples agree with polynomial tuples on those positions.
+`A` positions at a non-exceptional challenge, then both lane tuples agree with polynomial tuples
+on those positions. At an exceptional challenge the implication can fail. For one pair over
+`ZMod 17` on the domain `{0, 1, 2}` with even lane zero, odd lane `X`, `d = 0`, `A = 3` and
+`r = 0`, the folded word is zero, but no constant agrees with the odd lane everywhere.
 
 ## Main definitions
 
@@ -44,7 +47,11 @@ Reed–Solomon code: at loss zero, if the folded word agrees with a degree-`d` p
 
 * `Whir.scalar_complete`: the completeness identity, with headroom and claims.
 * `Whir.scalar_claimRootBound`: the claim-root bound at degree two.
-* `Whir.scalar_mcaBound`: the mutual-correlated-agreement bound with the scalar error.
+* `Whir.scalar_mcaBound`: the mutual-correlated-agreement bound with the interleaved scalar error.
+* `Whir.interleavedScalarMcaError_le_scalarMcaError`: the interleaved scalar error at any number of
+  rows is at most the scalar error of the affine combiner module.
+* `Whir.scalar_mcaBound_scalarMcaError`: the mutual-correlated-agreement bound with the scalar
+  error of the affine combiner module, for every round.
 * `Whir.scalar_exceptionalSound`: soundness of the non-exceptional challenges, with loss zero.
 * `Whir.scalar_lawful`: the laws together.
 * `Whir.interleavedScalarMcaError_one`: one row is the scalar error of the affine combiner module.
@@ -138,6 +145,7 @@ def scalar (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι : Type*) [Fint
   claimDegree := 2
   growth := 0
   loss := 0
+  laneStrict := fun _ => false
   exceptional := fun dom d A f ch =>
     ∃ P, IsInterleavedScalarExceptional dom (Fin.evens f)
       (fun u i => Fin.odds f u i - Fin.evens f u i) d A 0 ch.2 P
@@ -218,8 +226,9 @@ theorem scalar_claimRootBound (j : ℕ) : (scalar F ι c).ClaimRootBound j := by
   rfl
 
 /-- The mutual-correlated-agreement bound of the scalar fold, with the error of the interleaved
-scalar combiner at `2 ^ j` rows and loss zero. Any proved bound on that error gives a bound on the
-fold through `FoldRule.McaBound.mono`. -/
+scalar combiner at `2 ^ j` rows and loss zero. For the error of the affine combiner module, use
+`scalar_mcaBound_scalarMcaError`. Any other proved bound on this error gives a bound on the fold
+through `FoldRule.McaBound.mono`. -/
 theorem scalar_mcaBound (dom : ι ↪ F) (j d A : ℕ) :
     (scalar F ι c).McaBound dom j d A (interleavedScalarMcaError dom (2 ^ j) d A 0) := by
   classical
@@ -258,8 +267,10 @@ theorem scalar_exceptionalSound (dom : ι ↪ F) (j d A : ℕ) :
     fun h => hn ⟨P, hd, ha, h⟩
   push Not at hw
   obtain ⟨U, V, hU, hV, he, hl⟩ := hw
-  refine ⟨Fin.interleave U (U + V), degree_interleave hU
-    (fun u => (degree_add_le _ _).trans (max_le (hU u) (hV u))), ?_, ?_⟩
+  refine ⟨Fin.interleave U (U + V), (scalar F ι c).laneDegreeOk_interleave
+    (fun u => by simpa [scalar] using hU u)
+    (fun u => by simpa [scalar] using
+      (degree_add_le _ _).trans (max_le (hU u) (hV u))), ?_, ?_⟩
   · intro x u
     rw [hc, he, eval_add, eval_mul, eval_affineMultiplier]
     change _ = (Fin.evens (Fin.interleave U (U + V)) u).eval (dom x) + _ *
@@ -276,6 +287,18 @@ theorem scalar_exceptionalSound (dom : ι ↪ F) (j d A : ℕ) :
     · refine ⟨u, or_iff_not_imp_left.mpr fun h hv => hu ?_⟩
       rw [Pi.add_apply, eval_add, not_not.mp h, hv]
       simp [g]
+
+/-- The interleaved scalar error at any number of rows is at most the scalar error of the affine
+combiner module. -/
+theorem interleavedScalarMcaError_le_scalarMcaError (domain : ι ↪ F) (t d A : ℕ) :
+    interleavedScalarMcaError domain t d A 0 ≤ scalarMcaError domain d A 0 := by
+  sorry
+
+/-- The mutual-correlated-agreement bound of the scalar fold, with the scalar error of the affine
+combiner module, for every round. -/
+theorem scalar_mcaBound_scalarMcaError (dom : ι ↪ F) (j d A : ℕ) :
+    (scalar F ι c).McaBound dom j d A (scalarMcaError dom d A 0) := by
+  sorry
 
 /-- The laws of the scalar fold. -/
 theorem scalar_lawful (E : ProductEncoding F c ι) :

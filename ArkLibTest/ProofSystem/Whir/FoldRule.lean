@@ -7,14 +7,31 @@ import ArkLib.ProofSystem.Whir.FoldRule.Scalar
 import ArkLib.ProofSystem.Whir.FoldRule.Affine
 import Mathlib.Algebra.Field.ZMod
 
-/-! Small-field checks of `ArkLib.ProofSystem.Whir.FoldRule` and its instances in
-`ArkLib.ProofSystem.Whir.FoldRule.Scalar` and `ArkLib.ProofSystem.Whir.FoldRule.Affine`, over
-`ZMod 17` and `ZMod 29`.
+/-!
+# Tests of the WHIR fold rules
+
+Small-field checks of the fold rule interface and its three instances, over `ZMod 17` and
+`ZMod 29`.
 
 For each rule the checks run the column fold, the message fold and the claim update on concrete
 inputs. They test the completeness identity with headroom and on an honest claim, and they test
-that a false claim or a dishonest round message is rejected for most challenges. A last check runs
-two affine rounds on lane polynomials and compares with the polynomial fold computed by hand. -/
+that a false claim or a dishonest round message is rejected for most challenges. Two affine rounds
+on lane polynomials are compared with the polynomial fold computed by hand. Two small examples
+over `ZMod 17` show which witness lanes the scalar, deployed affine and equal-degree rules admit.
+
+## Main checks
+
+* `columnOk`: the `column` law of `FoldRule.Complete` at one challenge, with its hypotheses.
+* `roomOk`: the `room` law of `FoldRule.Complete` at one challenge, with its hypotheses.
+* `claimOk`: the `claim` law of `FoldRule.Complete`: the honest updated claim holds.
+* `survivors`: the number of challenges that a false claim or a dishonest message survives.
+
+## References
+
+* `ArkLib.ProofSystem.Whir.FoldRule`: the interface and the laws.
+* `ArkLib.ProofSystem.Whir.FoldRule.Scalar`: the scalar fold rule.
+* `ArkLib.ProofSystem.Whir.FoldRule.Affine`: the deployed and equal-degree affine fold rules.
+-/
 
 namespace WhirFoldRuleTest
 
@@ -368,6 +385,67 @@ def folded17 : Fin (2 ^ (0 + 3)) → F17 :=
       (7 + 2 * dom17 x) * (E17₃.toLaneCode.enc (lanes 2 m17₂ 1) x +
         (3 + 5 * dom17 x) * E17₃.toLaneCode.enc (lanes 2 m17₂ 0) x))
 
+/-! ## Witness lanes at a single pair
+
+One pair over `ZMod 17` on the domain `{0, 1, 2}`, with the even lane zero and the odd lane `X`.
+The received word lists the lane values at the three domain points. These checks only use the
+fold maps, so they do not depend on the proofs of the laws. -/
+
+/-- The domain `{0, 1, 2}` of `ZMod 17`. -/
+def dom3 : Fin 3 ↪ F17 := ⟨fun i => (i.val : F17), by decide⟩
+
+/-- The monomial encoding of messages of length `2 ^ 2` on `dom3`. -/
+def E3 : ProductEncoding F17 2 (Fin 3) := ProductEncoding.powMonomial dom3 2
+
+/-- The received word of one pair: even lane `0`, odd lane `X`. -/
+def f3 : Fin (2 ^ (0 + 1)) → Fin 3 → F17 := fun v x => if v.val = 0 then 0 else dom3 x
+
+/-- The scalar fold on `ZMod 17` over the domain `dom3`. -/
+abbrev sc3 : FoldRule F17 (Fin 3) 2 := scalar F17 (Fin 3) 2
+
+/-- The deployed affine fold on `ZMod 17` over the domain `dom3`. -/
+abbrev aff3 : FoldRule F17 (Fin 3) 2 := affine F17 (Fin 3) 2 (XShift.pow F17 2)
+
+/-- The equal-degree affine fold on `ZMod 17` over the domain `dom3`. -/
+abbrev eq3 : FoldRule F17 (Fin 3) 2 := equalDegree F17 (Fin 3) 2 (XShift.pow F17 2)
+
+-- Scalar fold at `d = 0`, `r = 0`, `A = 3`: the folded word is zero at all three positions, so
+-- the zero polynomial agrees with it on `A = 3` positions.
+/-- info: true -/
+#guard_msgs in
+#eval decide (∀ x : Fin 3,
+  sc3.foldColumn (j := 0) PUnit.unit (0 : F17) (dom3 x) (fun v => f3 v x) 0 = 0)
+
+-- But no constant, the only polynomials of degree at most `0`, matches the odd lane `X` at all
+-- three positions. So the lane recovery of `ExceptionalSound` fails here, and the challenge
+-- `r = 0` has to be exceptional.
+/-- info: true -/
+#guard_msgs in
+#eval decide (∀ b : F17, ¬ ∀ x : Fin 3, b = dom3 x)
+
+/-- The message of the witness lanes `(0, X)` at `c = 2`: entry `u + 2 w` is coefficient `w` of
+lane `u`. -/
+def m3 : Fin (2 ^ (0 + 2 + 1)) → F17 := fun i => if i.val = 3 then 1 else 0
+
+-- Deployed fold at `d = 1`, `θ = α = β = 0`: the witness lanes `(0, X)` fold to `X`, and the
+-- column of their level word is the received word, so the loss is zero.
+/-- info: true -/
+#guard_msgs in
+#eval columnOk aff3 E3 0 PUnit.unit ((0, 0) : F17 × F17) m3 2
+
+/-- info: true -/
+#guard_msgs in
+#eval decide (∀ x : Fin 3, aff3.foldColumn (j := 0) PUnit.unit ((0, 0) : F17 × F17) (dom3 x)
+    (E3.toLaneCode.levelWord (0 + 1) (asLevel 0 m3) x) 0 = dom3 x ∧
+  E3.toLaneCode.levelWord (0 + 1) (asLevel 0 m3) x = fun v => f3 v x)
+
+-- The equal-degree fold at `θ = α = β = 0` needs two constants as witness lanes, and its fold
+-- of two constants `(a, b)` is the constant `b`, which cannot be `X` at all three positions.
+/-- info: true -/
+#guard_msgs in
+#eval decide (∀ a b : F17, ¬ ∀ x : Fin 3,
+  eq3.foldColumn (j := 0) (0 : F17) ((0, 0) : F17 × F17) (dom3 x) ![a, b] 0 = dom3 x)
+
 /-! ## The laws, instantiated
 
 These checks instantiate each law at the concrete fields and encodings above. -/
@@ -428,6 +506,34 @@ info: 'Whir.interleavedScalarMcaError_one' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.interleavedScalarMcaError_one
+
+/--
+info: 'Whir.scalar_complete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.scalar_complete
+
+/--
+info: 'Whir.scalar_claimRootBound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.scalar_claimRootBound
+
+/--
+info: 'Whir.scalar_mcaBound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.scalar_mcaBound
+
+/--
+info: 'Whir.scalar_exceptionalSound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.scalar_exceptionalSound
 
 /--
 info: 'Whir.scalar_lawful' depends on axioms:

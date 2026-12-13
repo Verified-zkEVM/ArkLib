@@ -1,7 +1,20 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Tom Wambsgans, scaraven, Quang Dao
+
+Derived-source notice:
+Copyright (c) 2026 leanEthereum
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Tom Wambsgans, scaraven
+Modified for ArkLib: lane bits are the lowest index bits, the fold works over an arbitrary field,
+the fold takes the pre-challenge `θ` of the equal-degree combiner, and the statements are stated for
+an abstract shift `XShift` and abstract product encoding. Docstrings are rewritten.
+Source: https://github.com/leanEthereum/leanVM at revision
+273ee9794677b73d2051d8882ae478e30afbd937, under `formal/lean_vm/LeanVM/Protocol/`:
+* `Whir/Sound/Tuple.lean`
+* `Whir/Sound/FoldRound.lean`
+* `ToArkLib/Whir/AffineCombinerLemma43.lean`
 -/
 module
 
@@ -23,9 +36,10 @@ the overflow coefficients, which the commit stage sends. The fold never drops a 
 the lanes stay below `2 ^ c - 1` (`Whir.LanesBelow`). The prover also sends the claim correction.
 
 Both rules use the same polynomial arithmetic, packaged as `Whir.XShift`: multiplication by `X`
-on a lane message of `2 ^ c` coefficients, which drops the top entry. Other bases, such as the
-novel basis of leanVM with its `mulXA` formula, supply their own `XShift` with a proof of
-`XShift.Spec`.
+on a lane message of `2 ^ c` coefficients. `XShift.Spec` constrains it only on messages with
+headroom, that is, supported on fewer than `2 ^ c` coefficients. The monomial shift `XShift.pow`
+additionally drops the top entry. Other bases, such as the novel basis of leanVM with its `mulXA`
+formula, supply their own `XShift` with a proof of `XShift.Spec`.
 
 ## The deployed affine fold
 
@@ -48,7 +62,11 @@ below `d` while the output has degree at most `d`. The round message has the sam
 computed from the lanes `(F + θ G, G)`. The folded claim is the deployed one with `σ` replaced by
 `σ + θ u₀`, since `Λ₀ (F + θ G) + Λ₁ G = σ + θ u₀`. Its exceptional challenges are those of the
 interleaved equal-degree combiner, and its error is `ReedSolomon.interleavedEqualDegreeMcaError`
-at loss one. The choice `θ = 0` recovers the deployed fold.
+at loss one. The choice `θ = 0` recovers the deployed fold and its claim computations. It does not
+recover the strict witness bound of the equal-degree rule: for one pair over `ZMod 17` on the domain
+`{0, 1, 2}` with even lane zero, odd lane `X`, `d = 1`, `A = 3` and `θ = α = β = 0`, the folded
+word is `X`. The deployed rule admits the witness lanes `(0, X)` with zero loss, but the
+equal-degree rule needs two constants, which cannot produce `X`.
 
 ## Main definitions
 
@@ -89,9 +107,9 @@ variable {F : Type u} [Field F] {ι : Type*} {c : ℕ}
 
 /-! ## Multiplication by `X` -/
 
-/-- Multiplication by `X` on a lane message of `2 ^ c` coefficients. The product of a message
-below `2 ^ c - 1` is again a message of `2 ^ c` coefficients. Above that, the map drops the top
-entry. -/
+/-- Multiplication by `X` on a lane message of `2 ^ c` coefficients. `XShift.Spec` asks for the
+right product only on messages with headroom, that is, supported on fewer than `2 ^ c`
+coefficients. On other inputs the map is unconstrained. -/
 structure XShift (F : Type u) [Field F] (c : ℕ) where
   /-- Multiplication by `X` on lane messages. -/
   mulX : (Fin (2 ^ c) → F) →ₗ[F] (Fin (2 ^ c) → F)
@@ -105,7 +123,7 @@ def XShift.Spec (X : XShift F c) (E : ProductEncoding F c ι) : Prop :=
       ∀ x, E.dom x * E.toLaneCode.enc m x = E.toLaneCode.enc (X.mulX m) x
 
 /-- The shift of the monomial basis: `X · X ^ w = X ^ (w + 1)`. It moves entry `w` to entry
-`w + 1` and drops the top entry. -/
+`w + 1` and drops the top entry, so it truncates a message that has no headroom. -/
 def XShift.pow (F : Type u) [Field F] (c : ℕ) : XShift F c where
   mulX :=
     { toFun := fun m w => if h : w.val = 0 then 0 else m ⟨w.val - 1, by have := w.2; omega⟩
@@ -378,6 +396,7 @@ def affine (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι : Type*) [Fint
   claimDegree := 2
   growth := 1
   loss := 1
+  laneStrict := fun b => !b
   exceptional := fun dom d A f ch =>
     ∃ P, IsInterleavedAffineExceptional dom (Fin.odds f) (Fin.evens f) d A 1 ch.2.1 ch.2.2 P
 
@@ -436,7 +455,8 @@ theorem affine_exceptionalSound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) 
         (Fin.evens f) 1 ch.2.1 ch.2.2 P U V := fun h => hn ⟨P, hd, ha, h⟩
   push Not at hw
   obtain ⟨U, V, hU, hV, he, hl⟩ := hw
-  refine ⟨Fin.interleave V U, degree_interleave (fun u => (hV u).le) hU, ?_, ?_⟩
+  refine ⟨Fin.interleave V U, (affine F ι c X).laneDegreeOk_interleave
+    (fun u => by simpa [affine] using hV u) (fun u => by simpa [affine] using hU u), ?_, ?_⟩
   · intro x u
     change _ = (Fin.odds (Fin.interleave V U) u).eval (dom x) + (ch.2.1 + ch.2.2 * dom x) *
       ((Fin.evens (Fin.interleave V U) u).eval (dom x) +
@@ -474,6 +494,7 @@ def equalDegree (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι : Type*) 
   claimDegree := 2
   growth := 1
   loss := 1
+  laneStrict := fun _ => true
   exceptional := fun dom d A f ch =>
     ∃ P, IsInterleavedEqualDegreeExceptional dom (Fin.evens f) (Fin.odds f) d A 1 ch.1 ch.2.1
       ch.2.2 P
@@ -534,7 +555,8 @@ theorem equalDegree_exceptionalSound (X : XShift F c) (dom : ι ↪ F) (j d A : 
         ch.1 ch.2.1 ch.2.2 P U V) := fun h => hn ⟨P, hd, ha, h⟩
   push Not at hw
   obtain ⟨U, V, hU, hV, he, hl⟩ := hw
-  refine ⟨Fin.interleave U V, degree_interleave (fun u => (hU u).le) (fun u => (hV u).le),
+  refine ⟨Fin.interleave U V, (equalDegree F ι c X).laneDegreeOk_interleave
+    (fun u => by simpa [equalDegree] using hU u) (fun u => by simpa [equalDegree] using hV u),
     ?_, ?_⟩
   · intro x u
     change _ = (Fin.odds (Fin.interleave U V) u).eval (dom x) + (ch.2.1 + ch.2.2 * dom x) *
