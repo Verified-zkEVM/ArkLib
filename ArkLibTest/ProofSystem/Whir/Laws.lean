@@ -122,6 +122,18 @@ example : ∀ m m' : Fin (2 ^ 2) → F, m ≠ m' →
     (univ.filter fun z : F => AgreeOn (monoProbe.weights z) m m').card ≤ 3 :=
   (Probe.powMonomialProbe_law dom 2).pair_le
 
+/-- The Lagrange probe has at most three collisions for this pair. -/
+example : collisions lagProbe msg msgCubic ≤ 3 :=
+  (Probe.powLagrangeProbe_law dom 2).pair_le msg msgCubic (by decide)
+
+/-- The novel basis probe has at most three collisions for the same pair. -/
+example : collisions (Probe.novelMonomialProbe dom 2 WhirTest.β WhirTest.hβ) msg msgCubic ≤ 3 :=
+  (Probe.novelMonomialProbe_law dom 2 WhirTest.β WhirTest.hβ).pair_le msg msgCubic (by decide)
+
+/-- At most nine pairs of challenges make both monomial probes collide. -/
+example : collisions (monoProbe.block 2) msg msgQuad ≤ 9 :=
+  (Probe.block_law (Probe.powMonomialProbe_law dom 2) 2).pair_le msg msgQuad (by decide)
+
 /-- The list collision law of the multilinear probe, for a list of two messages. -/
 example : (univ.filter fun z : Fin 2 → F => ∃ m ∈ ({msg, msgCubic} : Finset _),
     ∃ m' ∈ ({msg, msgCubic} : Finset _), m ≠ m' ∧ AgreeOn (mlProbe.weights z) m m').card ≤
@@ -185,6 +197,22 @@ example : (((PositionSampler.iid (Fin 4) 2).missCount {0, 1} : ℕ) : ℚ) /
     Fintype.card (Fin 2 → Fin 4) ≤ (PositionSampler.iid (Fin 4) 2).miss 2 :=
   (PositionSampler.iid_law 2).miss_le {0, 1}
 
+/-- Deduplication keeps the original two draws as the challenge. -/
+example : ((PositionSampler.dedup (Fin 4) 2).missCount {0, 1} : ℚ) /
+    Fintype.card (Fin 2 → Fin 4) ≤ (PositionSampler.dedup (Fin 4) 2).miss 2 :=
+  (PositionSampler.dedup_law 2).miss_le {0, 1}
+
+/-- The subset sampler draws from the six two-element subsets of four positions. -/
+example : ((PositionSampler.subset (Fin 4) 2).missCount {0, 1} : ℚ) /
+    Fintype.card (powersetCard 2 (univ : Finset (Fin 4)) : Finset (Finset (Fin 4))) ≤
+      (PositionSampler.subset (Fin 4) 2).miss 2 :=
+  (PositionSampler.subset_law 2).miss_le {0, 1}
+
+/-- Full enumeration has one challenge and cannot miss when only two positions are good. -/
+example : ((PositionSampler.full (Fin 4)).missCount {0, 1} : ℚ) /
+    Fintype.card Unit ≤ (PositionSampler.full (Fin 4)).miss 2 :=
+  (PositionSampler.full_law).miss_le {0, 1}
+
 /-! ## Batching schedules -/
 
 /-- The powers of one challenge, for three claims. -/
@@ -228,6 +256,10 @@ def tensorB : BatchSchedule F (Fin 2 → F) (2 ^ 2) := BatchSchedule.eqTensor F 
 /-- The zero-evasion law of the powers schedule on a reachable nonzero error vector. -/
 example (v : Fin 3 → F) (hv : v ≠ 0) : powerB.evasionCount v ≤ 2 :=
   (BatchSchedule.power_law 3).zero_evasion v trivial hv
+
+/-- At most 17 independent coefficient pairs cancel the error vector `(1, 1)`. -/
+example : indepB.evasionCount ![1, 1] ≤ 17 :=
+  (BatchSchedule.independent_law 2).zero_evasion _ trivial (by decide)
 
 /-- The zero-evasion law of the equality tensor on a reachable nonzero error vector. -/
 example (v : Fin (2 ^ 2) → F) (hv : v ≠ 0) : tensorB.evasionCount v ≤ 2 * 17 ^ 1 :=
@@ -404,6 +436,13 @@ info: 'Whir.BatchSchedule.independent_law' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.BatchSchedule.independent_law
+
+/--
+info: 'Whir.BatchSchedule.independent_evasion_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.BatchSchedule.independent_evasion_le
 
 /--
 info: 'Whir.BatchSchedule.independent_error_le' depends on axioms:
