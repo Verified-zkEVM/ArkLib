@@ -904,11 +904,15 @@ private meta partial def bindStatement (names : Names) (stale : Array (Name × S
   let W := W.map (·.1)
   let mut names : Names := (names.1, names.2 ++ patternVars pat)
   let mut stale := stale
+  -- A new oracle or witness may reuse the name of an old one, but not that of a sampled variable.
+  let sampled := stale.filter (·.2 == sampledDesc)
   if let some F := F then
+    checkStale sampled F
     stale := stale.filter (·.1 != F.getId)
     checkFresh names F true
     names := addPrivate names F.getId "an oracle"
   if let some W := W then
+    checkStale sampled W
     stale := stale.filter (·.1 != W.getId)
     checkFresh names W true
     names := addPrivate names W.getId "the witness"
