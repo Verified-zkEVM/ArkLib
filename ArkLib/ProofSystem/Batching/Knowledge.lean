@@ -164,7 +164,13 @@ theorem combineClaims_perfectlyComplete_of_forall (G : Generator S ℓ F) (W : T
     {relOut : Set ((((F × (ℓ → F) × ((i : ℓ) → Stmt i))) × B.Data) × W)}
     (h : ∀ c o w, ((c, o), w) ∈ relIn → ∀ σ, ((combinedClaim G c σ, o), w) ∈ relOut) :
     PerfectlyComplete (combineClaims (Stmt := Stmt) (B := B) G W) relIn relOut := by
-  sorry
+  rintro ⟨c, o⟩ w hc obs hobs
+  simp only [Choreo.jointRun, combineClaims, Choreo.withInputOracles,
+    Choreo.jointRunAux_challenge, Choreo.jointRunAux_finish, pure_bind, simulateQ_pure,
+    support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff, exists_prop,
+    Choreo.VerifierComp.eval_monadPure] at hobs
+  obtain ⟨σ, -, rfl⟩ := hobs
+  exact ⟨rfl, h c o w hc σ⟩
 
 end Completeness
 
@@ -181,7 +187,10 @@ true vector, fixed before the state and the seed. -/
 theorem hasTrueVector_claimsLanguage :
     HasTrueVector (W := W) G {q | q.1 ∈ claimsLanguage value}
       {q | q.1 ∈ combinedLanguage value} := by
-  sorry
+  intro c o
+  refine ⟨fun i => value i (c i).2 o, ?_⟩
+  intro w σ hin hout
+  exact ⟨fun heq => hin fun i => congrFun heq.symm i, hout⟩
 
 end Languages
 
@@ -200,7 +209,11 @@ claimed targets minus the true vector, such that every bad seed has weights `G �
 theorem exists_orthogonal_of_badSeed (h : HasTrueVector G relIn relOut)
     (c : (i : ℓ) → F × Stmt i) (o : B.Data) (hbad : ∃ σ, BadSeed G relIn relOut c o σ) :
     ∃ v : ℓ → F, v ≠ 0 ∧ ∀ σ, BadSeed G relIn relOut c o σ → G σ ⬝ᵥ v = 0 := by
-  sorry
+  obtain ⟨a, ha⟩ := h c o
+  obtain ⟨σ₀, w₀, hin₀, hout₀⟩ := hbad
+  refine ⟨(fun i => (c i).1) - a, sub_ne_zero.mpr (ha w₀ σ₀ hin₀ hout₀).1.symm, ?_⟩
+  rintro σ ⟨w, hin, hout⟩
+  rw [dotProduct_sub, (ha w σ hin hout).2, sub_self]
 
 /-- **The bad seeds are a bounded event.** Suppose that the step has a true vector, and that the
 weights of a uniform seed are orthogonal to each fixed nonzero vector with probability at most
@@ -210,7 +223,10 @@ theorem prEvent_badSeed_le [SampleableType S] (h : HasTrueVector G relIn relOut)
     (hG : ∀ v : ℓ → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε)
     (c : (i : ℓ) → F × Stmt i) (o : B.Data) :
     Pr{let σ ← $ᵗ S}[BadSeed G relIn relOut c o σ] ≤ ε := by
-  sorry
+  by_cases hbad : ∃ σ, BadSeed G relIn relOut c o σ
+  · obtain ⟨v, hv, horth⟩ := exists_orthogonal_of_badSeed h c o hbad
+    exact (prEvent_mono _ _ _ horth).trans (hG v hv)
+  · exact (prEvent_eq_zero_of_forall_not _ _ (not_exists.mp hbad)).trans_le bot_le
 
 end Orthogonal
 
@@ -270,7 +286,8 @@ theorem of the extractor: it is the identity on `W`, whatever the generator and 
 theorem combineClaims_extractAlong (stmt : ((i : ℓ) → F × Stmt i) × B.Data)
     (tr : OracleTranscript (combineClaimsProtocolSpec S)) (w : W) :
     (combineClaimsKnowledgeStateFunction G relIn relOut).extractAlong stmt tr w = some w := by
-  sorry
+  obtain ⟨_, ⟨⟩⟩ := tr
+  rfl
 
 /-- **The local bound of `combineClaims`.** Suppose that the step has a true vector, and that the
 weights of a uniform seed are orthogonal to each fixed nonzero vector with probability at most
@@ -281,7 +298,13 @@ theorem combineClaimsKnowledgeStateFunction_locallyBounded
     (hG : ∀ v : ℓ → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (combineClaimsKnowledgeStateFunction G relIn relOut).LocallyBoundedOfNodes
       ⟨uniformDraw (combineClaimsProtocolSpec S)⟩ (fun _ => ε) := by
-  sorry
+  rintro ⟨c, o⟩ _ _ pathPrefix hr history
+  cases pathPrefix with
+  | root =>
+    let T := combineClaimsTree G relIn relOut ⟨uniformDraw (combineClaimsProtocolSpec S)⟩
+      (fun _ => ε) c o (prEvent_badSeed_le h hG c o)
+    exact T.stateAt_challengeBound (.root _) hr history
+  | down _ tail => cases tail
 
 /-- **Round-by-round knowledge soundness of `combineClaims`**, with error `ε` at the seed, for
 every type `W` of prover state. Suppose that the step has a true vector, and that the weights of a
@@ -295,7 +318,8 @@ theorem combineClaims_rbrKnowledgeSoundness
     (oracleVerifier (combineClaims (Stmt := Stmt) (B := B) G W)).rbrKnowledgeSoundnessOfNodes
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
       ⟨uniformDraw (combineClaimsProtocolSpec S)⟩ (fun _ => ε) := by
-  sorry
+  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded _ _ _ _ _).mpr
+    ⟨_, combineClaimsKnowledgeStateFunction_locallyBounded h hG⟩
 
 /-- **Round-by-round knowledge soundness of `combineClaims` with a zero-evading generator**, over
 a field: the error at the seed is the zero-evasion error `ε` of `G`
@@ -308,7 +332,7 @@ theorem combineClaims_rbrKnowledgeSoundness_of_isZeroEvading {F : Type} [Field F
     (oracleVerifier (combineClaims (Stmt := Stmt) (B := B) G W)).rbrKnowledgeSoundnessOfNodes
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
       ⟨uniformDraw (combineClaimsProtocolSpec S)⟩ (fun _ => ENNReal.ofReal ε) := by
-  sorry
+  exact combineClaims_rbrKnowledgeSoundness h hG.prob_le
 
 end Soundness
 
@@ -347,7 +371,13 @@ theorem card_badSeed_combineByPowers_le [Finite F]
     (h : HasTrueVector (powerBatchGenerator F k) relIn relOut)
     (c : (i : Fin k) → F × Stmt i) (o : B.Data) :
     Nat.card {σ : F // BadSeed (powerBatchGenerator F k) relIn relOut c o σ} ≤ k - 1 := by
-  sorry
+  classical
+  let := Fintype.ofFinite F
+  let := SampleableType.ofFintype F
+  have hprob := prEvent_badSeed_le h prob_dotProduct_powerBatchGenerator_eq_zero_le c o
+  rw [SampleableType.prEvent_uniformSample_le_div_iff, ← Fintype.card_subtype,
+    ← Nat.card_eq_fintype_card] at hprob
+  exact hprob
 
 /-- **Round-by-round knowledge soundness of batching by powers**, at the error `(k - 1) / |F|`,
 for every type `W` of prover state. Suppose that the step has a true vector. Then the oracle
@@ -359,7 +389,10 @@ theorem combineByPowers_rbrKnowledgeSoundness [Finite F] [SampleableType F]
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
       ⟨uniformDraw (combineClaimsProtocolSpec F)⟩
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
-  sorry
+  let := Fintype.ofFinite F
+  apply combineClaims_rbrKnowledgeSoundness h
+  rw [Nat.card_eq_fintype_card]
+  exact prob_dotProduct_powerBatchGenerator_eq_zero_le
 
 /-- **Knowledge soundness of batching by powers for the claim languages.** Take the families of
 true claims (`claimsLanguage`) as the input relation and the true combined claims
@@ -373,7 +406,7 @@ theorem combineByPowers_rbrKnowledgeSoundness_claimsLanguage [Finite F] [Samplea
       (fun _ _ o (_ : W) => o ∈ combinedLanguage value)
       ⟨uniformDraw (combineClaimsProtocolSpec F)⟩
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
-  sorry
+  exact combineByPowers_rbrKnowledgeSoundness (hasTrueVector_claimsLanguage value _)
 
 end Powers
 

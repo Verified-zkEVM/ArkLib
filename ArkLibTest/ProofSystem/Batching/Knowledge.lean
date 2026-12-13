@@ -183,27 +183,90 @@ example :
 
 /-! ### Axioms of the main theorems -/
 
--- The proofs of the main theorems are still `sorry`, so each depends on `sorryAx`. Once they are
--- proved, these messages list only `propext`, `Classical.choice` and `Quot.sound`.
 /--
 info: 'Batching.combineClaims_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Batching.combineClaims_rbrKnowledgeSoundness
 
 /--
 info: 'Batching.combineByPowers_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Batching.combineByPowers_rbrKnowledgeSoundness
 
 /--
 info: 'Batching.card_badSeed_combineByPowers_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Batching.card_badSeed_combineByPowers_le
+
+/--
+info: 'Batching.combineClaims_perfectlyComplete_of_forall' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.combineClaims_perfectlyComplete_of_forall
+
+/--
+info: 'Batching.hasTrueVector_claimsLanguage' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.hasTrueVector_claimsLanguage
+
+/--
+info: 'Batching.exists_orthogonal_of_badSeed' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.exists_orthogonal_of_badSeed
+
+/--
+info: 'Batching.prEvent_badSeed_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.prEvent_badSeed_le
+
+/--
+info: 'Batching.combineClaims_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.combineClaims_extractAlong
+
+/--
+info: 'Batching.combineClaimsKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.combineClaimsKnowledgeStateFunction_locallyBounded
+
+/--
+info: 'Batching.combineClaims_rbrKnowledgeSoundness_of_isZeroEvading' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.combineClaims_rbrKnowledgeSoundness_of_isZeroEvading
+
+/--
+info: 'Batching.combineByPowers_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.combineByPowers_perfectlyComplete
+
+/--
+info: 'Batching.combineByPowers_rbrKnowledgeSoundness_claimsLanguage' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Batching.combineByPowers_rbrKnowledgeSoundness_claimsLanguage
 
 end Batching.KnowledgeTest
