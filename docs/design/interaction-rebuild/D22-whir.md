@@ -35,11 +35,11 @@ They differ in these parameters.
 | Axis | Options seen |
 |---|---|
 | Lane code | multilinear on the power curve; monomial; novel basis; other linear codes |
-| Probe basis | the basis of the column reads, or a different one |
+| Out-of-domain sample basis | the basis of the column reads, or a different one |
 | First word | one table; base-to-extension embedding; stacked, jagged or concatenated |
 | Round message | the Sum-check codecs of D21 |
 | Fold | scalar; affine with a degree overflow; levels with `k = 0` |
-| Out-of-domain samples | none; one block of probes, then the answers; alternating |
+| Out-of-domain samples | none; one block of samples, then the answers; alternating |
 | Query positions | i.i.d. with repeats; deduplicated; uniform subset; stratified; all |
 | Prover reply before batching | none; expected symbols; an introductory quadratic |
 | Batching | powers of one challenge; independent coefficients; an equality tensor |
@@ -49,8 +49,9 @@ They differ in these parameters.
 ACFY24, OpenVM and Pico encode by the multilinear extension on the power curve. The reference
 crate, Plonky3, SP1, Ziren and ProveKit use plain monomial coefficients. leanVM, Flock and
 Plonky3's Boolean variant use the novel basis over a binary field, and Ligerito admits other
-linear codes. Plonky3 probes the multilinear extension on the power curve while its column reads
-use coefficients. Stacked and jagged first words, and concatenated roots, are read at one index.
+linear codes. Plonky3 samples out of domain with the multilinear extension on the power curve
+while its column reads use coefficients. Stacked and jagged first words, and concatenated roots,
+are read at one index.
 The affine folds with overflow come from binary-field consumers. Ligerito has no out-of-domain
 samples (unique decoding) and replies with the expected symbols; Flock replies with an
 introductory quadratic. Small domains are queried by full enumeration. An equality tensor batches
@@ -128,10 +129,10 @@ the old and new oracles.
 
 | Stage | Nodes | Parameter |
 |---|---|---|
-| `foldRound R` | message (codec), challenge | fold rule |
+| `foldRound R` | message (codec), challenge | folding round |
 | `commit` | oracle, overflow message | next lane code |
-| `oodBlock P s` | challenge tuple, answer tuple | probe |
-| `oodSeq P s` | `s` × (challenge, answer) | probe |
+| `oodBlock P s` | challenge tuple, answer tuple | out-of-domain sample |
+| `oodSeq P s` | `s` × (challenge, answer) | out-of-domain sample |
 | `positions S` | challenge | position sampler |
 | `reply Q` | message | expected symbols or introductory quadratic |
 | `batchSeed B` | challenge | batching schedule |
@@ -162,15 +163,17 @@ stays separate from the domain of the next commitment: Construction 5.1 allows t
 
 ## 5. Security layer
 
-Each parameter carries its laws: a fold rule its completeness identity, claim-root bound and
-mutual-correlated-agreement bound; a probe its collision bound; a sampler its miss law for a fixed
-bad set; a batching schedule its zero-evasion bound over the error vectors a prover can reach. The
+Each parameter carries its security properties: a folding round its completeness identity,
+claim-root bound and mutual-correlated-agreement bound; an out-of-domain sample its collision
+bound; a sampler its miss bound for a fixed bad set; a batching schedule its zero-evasion bound
+over the error vectors a prover can reach. The
 invariant is the candidate list: for the current oracle, the messages whose encodings agree with
 it on enough columns, each with the running claim. The list holds messages, not codewords, so the
 stage lemmas assume an injective encoder (section 3), and a list bound on the code then bounds
 the list of messages. Each challenge-bearing stage has one
 round-by-round lemma through `Choreo.oracleVerifier_rbrKnowledgeSoundness_of_badEvents`, generic
-over its parameter's laws. A system's theorem is the composition, and its error function is built
+over its parameter's security properties. A system's theorem is the composition, and its error
+function is built
 with `repeatNodes` and `combineDraw` as `friRbrError` is, with read-back lemmas in the system's own
 terms. Proximity-gap thresholds are hypotheses or per-instance certificates; no instance assumes
 the general capacity conjecture.
@@ -198,9 +201,9 @@ They can share the data layer of section 3.
 | PR | Content | Depends on |
 |---|---|---|
 | 1 | Data layer of section 3 with runtime tests (#1802) | `main` |
-| 2 | Fold rules with their laws: scalar and two affine forms with overflow | 1 |
+| 2 | Folding rounds with their security properties: scalar and two affine forms with overflow | 1 |
 | 3 | Stage library of section 4 with `eval_*` lemmas and completeness | 2 |
-| 4 | Laws: probe collisions, sampler miss laws, batching zero evasion | 1 |
+| 4 | Out-of-domain collision bounds, sampler miss bounds, batching zero evasion | 1 |
 | 5 | Candidate-list invariant and stage lemmas | 3, 4 |
 | 6 | Instances: ACFY24 with the fiber chart, leanVM, a second binary-field consumer | 5 |
 | 7 | Ring switching on the interaction layer | 1 |
@@ -212,7 +215,7 @@ instance in PRs 6 and 9 proves that its rescheduled reads, if any, give the same
 decision as the specified order (section 4), and keeps its folded query domain separate from its
 next commitment domain.
 
-Issue #1753 maps onto this plan: its foldable-code items become lane codes and fold rules, its
+Issue #1753 maps onto this plan: its foldable-code items become lane codes and folding rounds, its
 linear constraint items PR 1, its out-of-domain and batching items PR 4, and its protocol items
 PRs 3 to 6.
 
@@ -221,9 +224,9 @@ PRs 3 to 6.
 1. **Levels.** A level is a lane-interleaved word over a `LaneCode`. The three Reed–Solomon
    product encodings of section 3 are the instances. Construction 5.1 enters through the fiber
    chart. Other linear codes fit the interface, and no instance of one is planned here.
-2. **Folds.** A fold rule is a parameter with laws (completeness identity, claim-root bound,
-   mutual-correlated-agreement bound). Instances: the scalar fold and two affine folds with
-   overflow.
+2. **Folds.** A folding round is a parameter with security properties (completeness identity,
+   claim-root bound, mutual-correlated-agreement bound). Instances: the scalar fold and two
+   affine folds with overflow.
 3. **Claims.** Claims are linear, with executable weights, and a final weight can be returned to
    the caller instead of evaluated. For linear weights, ACFY24's constrained code is read back
    exactly on smooth domains of size `2 ^ n` with `c ≤ n` (section 3). No surveyed system uses a weight that is nonlinear in the claimed value,

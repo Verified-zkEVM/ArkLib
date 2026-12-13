@@ -3,37 +3,39 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
-import ArkLib.ProofSystem.Whir.Laws.Batching
-import ArkLib.ProofSystem.Whir.Laws.Probe
-import ArkLib.ProofSystem.Whir.Laws.Sampler
+import ArkLib.ProofSystem.Whir.BatchSchedule
+import ArkLib.ProofSystem.Whir.OutOfDomainSample
+import ArkLib.ProofSystem.Whir.PositionSampler
 import ArkLib.Data.Polynomial.FrobeniusMap
 import ArkLibTest.ProofSystem.Whir.LaneCode
 import Mathlib.Algebra.Field.ZMod
 
 /-!
-# Tests for the probe, position sampler and batching laws
+# Tests for out-of-domain samples, position samplers and batching schedules
 
-These tests cover `ArkLib.ProofSystem.Whir.Laws.Probe`, `ArkLib.ProofSystem.Whir.Laws.Sampler`
-and `ArkLib.ProofSystem.Whir.Laws.Batching` over `ZMod 17`. The file contains four kinds of check.
+These tests cover `ArkLib.ProofSystem.Whir.OutOfDomainSample`,
+`ArkLib.ProofSystem.Whir.PositionSampler` and `ArkLib.ProofSystem.Whir.BatchSchedule` over
+`ZMod 17`. The file contains four kinds of check.
 
-* **Value checks** evaluate the executable parameters: probe weights and evaluators, sampled
-  positions, and batching coefficients.
-* **Event counts** count the challenges in the event that a law bounds, for example the
+* **Value checks** evaluate the executable parameters: out-of-domain sample weights and
+  evaluators, sampled positions, and batching coefficients.
+* **Event counts** count the challenges in the event that a bound covers, for example the
   challenges at which two messages collide or all positions miss. Some counts meet the bound
   exactly, and none exceeds it.
-* **Law applications** apply a `Law` structure to a concrete instance, to check that the stated
-  bound holds on that input.
+* **Bound applications** apply a bound structure (`OutOfDomainSample.CollisionBound`,
+  `PositionSampler.MissBound` or `BatchSchedule.IsZeroEvading`) to a concrete instance, to check
+  that the stated bound holds on that input.
 * **Axiom checks** print the axioms of the main theorems, which must be among `propext`,
   `Classical.choice` and `Quot.sound`.
 
 ## References
 
-* `ArkLib.ProofSystem.Whir.Laws.Probe`
-* `ArkLib.ProofSystem.Whir.Laws.Sampler`
-* `ArkLib.ProofSystem.Whir.Laws.Batching`
+* `ArkLib.ProofSystem.Whir.OutOfDomainSample`
+* `ArkLib.ProofSystem.Whir.PositionSampler`
+* `ArkLib.ProofSystem.Whir.BatchSchedule`
 -/
 
-namespace WhirLawsTest
+namespace WhirSamplingAndBatchingTest
 
 open Whir Finset
 
@@ -47,19 +49,19 @@ def msgCubic : Fin (2 ^ 2) → F := ![3, 1, 4, 2]
 /-- `msg` plus `X ^ 2 - 1`: the difference has the two roots `1` and `-1`. -/
 def msgQuad : Fin (2 ^ 2) → F := ![2, 1, 5, 1]
 
-/-! ## Probes -/
+/-! ## Out-of-domain samples -/
 
-/-- The univariate probe of `powMonomial`. -/
-def monoProbe : Probe F 2 F Unit := Probe.powMonomialProbe dom 2
+/-- The univariate out-of-domain sample of `powMonomial`. -/
+def monoSample : OutOfDomainSample F 2 F Unit := OutOfDomainSample.monomial dom 2
 
-/-- The univariate probe of `powLagrange`. -/
-def lagProbe : Probe F 2 F Unit := Probe.powLagrangeProbe dom 2
+/-- The univariate out-of-domain sample of `powLagrange`. -/
+def lagSample : OutOfDomainSample F 2 F Unit := OutOfDomainSample.lagrange dom 2
 
-/-- The multilinear probe. -/
-def mlProbe : Probe F 2 (Fin 2 → F) Unit := Probe.eqProbe F 2
+/-- The multilinear out-of-domain sample. -/
+def mlSample : OutOfDomainSample F 2 (Fin 2 → F) Unit := OutOfDomainSample.eq F 2
 
-/-- The number of challenges at which `m` and `m'` agree on the probe `P`. -/
-def collisions {Chal Idx : Type} [Fintype Chal] [Fintype Idx] (P : Probe F 2 Chal Idx)
+/-- The number of challenges at which `m` and `m'` agree on the sample `P`. -/
+def collisions {Chal Idx : Type} [Fintype Chal] [Fintype Idx] (P : OutOfDomainSample F 2 Chal Idx)
     (m m' : Fin (2 ^ 2) → F) : ℕ :=
   (univ.filter fun z : Chal => AgreeOn (P.weights z) m m').card
 
@@ -67,7 +69,7 @@ def collisions {Chal Idx : Type} [Fintype Chal] [Fintype Idx] (P : Probe F 2 Cha
 -- product with `msg` is `3 + 3 + 36 + 10 = 52 = 1`.
 /-- info: ([1, 3, 9, 10], 1, 1) -/
 #guard_msgs in
-#eval (List.ofFn (monoProbe.weights 3 ()).table, (monoProbe.weights 3 ()).inner msg,
+#eval (List.ofFn (monoSample.weights 3 ()).table, (monoSample.weights 3 ()).inner msg,
   (ProductEncoding.powMonomial dom 2).evalAt msg 3)
 
 -- The weight of `powLagrange` at `y = 3` is the table of `(1 - y)(1 - y ^ 2)`, `y (1 - y ^ 2)`,
@@ -75,71 +77,74 @@ def collisions {Chal Idx : Type} [Fintype Chal] [Fintype Idx] (P : Probe F 2 Cha
 -- `y (1 - y ^ 2) = 10`, the entry at index `1`.
 /-- info: ([16, 10, 16, 10], 10) -/
 #guard_msgs in
-#eval (List.ofFn (lagProbe.weights 3 ()).table, (lagProbe.weights 3 ()).eval ![1, 0])
+#eval (List.ofFn (lagSample.weights 3 ()).table, (lagSample.weights 3 ()).eval ![1, 0])
 
 -- At 3 the two novel basis factors are 3 and 3 * (3 - 1) / 2 = 3.
 /-- info: ([1, 3, 3, 9], 10) -/
 #guard_msgs in
 #eval
-  let P := Probe.novelMonomialProbe dom 2 WhirTest.β WhirTest.hβ
+  let P := OutOfDomainSample.novelBasis dom 2 WhirTest.β WhirTest.hβ
   (List.ofFn (P.weights 3 ()).table, (P.weights 3 ()).inner msg)
 
 -- The equality weight at `(2, 5)` has the evaluator `eqKernel (2, 5) (1, 0) = 2 * (-4) = 9`.
 /-- info: 9 -/
 #guard_msgs in
-#eval (mlProbe.weights ![2, 5] ()).eval ![1, 0]
+#eval (mlSample.weights ![2, 5] ()).eval ![1, 0]
 
 -- `msg` and `msgCubic` differ by `X ^ 3`, which vanishes only at `0`: one collision, and the pair
 -- bound is `2 ^ 2 - 1 = 3`.
 /-- info: (1, 3) -/
 #guard_msgs in
-#eval (collisions monoProbe msg msgCubic, monoProbe.pairBound)
+#eval (collisions monoSample msg msgCubic, monoSample.maxCollisions)
 
 -- `msg` and `msgQuad` differ by `X ^ 2 - 1`, which vanishes at `1` and `-1`.
 /-- info: 2 -/
 #guard_msgs in
-#eval collisions monoProbe msg msgQuad
+#eval collisions monoSample msg msgQuad
 
--- A pair one below the multilinear probe bound: the difference `X₀ X₁` of `msg` and
+-- A pair one below the multilinear sample bound: the difference `X₀ X₁` of `msg` and
 -- `msgCubic` vanishes on `17 + 17 - 1 = 33` of the `289` points, and the bound is
 -- `2 * 17 = 34`.
 /-- info: (33, 34) -/
 #guard_msgs in
-#eval (collisions mlProbe msg msgCubic, mlProbe.pairBound)
+#eval (collisions mlSample msg msgCubic, mlSample.maxCollisions)
 
--- A block of two probes: a pair collides only when both challenges are roots, so the count is
+-- A block of two samples: a pair collides only when both challenges are roots, so the count is
 -- the square of the single count.
 /-- info: (4, 9) -/
 #guard_msgs in
-#eval (collisions (monoProbe.block 2) msg msgQuad, (monoProbe.block 2).pairBound)
+#eval (collisions (monoSample.block 2) msg msgQuad, (monoSample.block 2).maxCollisions)
 
 -- The collision error for a list of `3` messages: `choose 3 2 * 3 / 17`.
 /-- info: 9 / 17 -/
 #guard_msgs in
-#eval monoProbe.error 3
+#eval monoSample.collisionError 3
 
-/-- The pair bound of the univariate probe, as a statement about its law. -/
+/-- The pair bound of the univariate sample, as a statement about its collision bound. -/
 example : ∀ m m' : Fin (2 ^ 2) → F, m ≠ m' →
-    (univ.filter fun z : F => AgreeOn (monoProbe.weights z) m m').card ≤ 3 :=
-  (Probe.powMonomialProbe_law dom 2).pair_le
+    (univ.filter fun z : F => AgreeOn (monoSample.weights z) m m').card ≤ 3 :=
+  (OutOfDomainSample.monomial_collisionBound dom 2).pair_le
 
-/-- The Lagrange probe has at most three collisions for this pair. -/
-example : collisions lagProbe msg msgCubic ≤ 3 :=
-  (Probe.powLagrangeProbe_law dom 2).pair_le msg msgCubic (by decide)
+/-- The Lagrange sample has at most three collisions for this pair. -/
+example : collisions lagSample msg msgCubic ≤ 3 :=
+  (OutOfDomainSample.lagrange_collisionBound dom 2).pair_le msg msgCubic (by decide)
 
-/-- The novel basis probe has at most three collisions for the same pair. -/
-example : collisions (Probe.novelMonomialProbe dom 2 WhirTest.β WhirTest.hβ) msg msgCubic ≤ 3 :=
-  (Probe.novelMonomialProbe_law dom 2 WhirTest.β WhirTest.hβ).pair_le msg msgCubic (by decide)
+/-- The novel basis sample has at most three collisions for the same pair. -/
+example :
+    collisions (OutOfDomainSample.novelBasis dom 2 WhirTest.β WhirTest.hβ) msg msgCubic ≤ 3 :=
+  (OutOfDomainSample.novelBasis_collisionBound dom 2 WhirTest.β WhirTest.hβ).pair_le
+    msg msgCubic (by decide)
 
-/-- At most nine pairs of challenges make both monomial probes collide. -/
-example : collisions (monoProbe.block 2) msg msgQuad ≤ 9 :=
-  (Probe.block_law (Probe.powMonomialProbe_law dom 2) 2).pair_le msg msgQuad (by decide)
+/-- At most nine pairs of challenges make both monomial samples collide. -/
+example : collisions (monoSample.block 2) msg msgQuad ≤ 9 :=
+  (OutOfDomainSample.block_collisionBound (OutOfDomainSample.monomial_collisionBound dom 2)
+    2).pair_le msg msgQuad (by decide)
 
-/-- The list collision law of the multilinear probe, for a list of two messages. -/
+/-- The list collision bound of the multilinear sample, for a list of two messages. -/
 example : (univ.filter fun z : Fin 2 → F => ∃ m ∈ ({msg, msgCubic} : Finset _),
-    ∃ m' ∈ ({msg, msgCubic} : Finset _), m ≠ m' ∧ AgreeOn (mlProbe.weights z) m m').card ≤
+    ∃ m' ∈ ({msg, msgCubic} : Finset _), m ≠ m' ∧ AgreeOn (mlSample.weights z) m m').card ≤
       Nat.choose 2 2 * (2 * 17 ^ 1) :=
-  (Probe.eqProbe_law 2).collision_le _
+  (OutOfDomainSample.eq_collisionBound 2).collision_le _
 
 /-! ## Position samplers -/
 
@@ -193,26 +198,26 @@ def positions {ι C : Type} [LinearOrder ι] (S : PositionSampler ι C) (c : C) 
 #eval ((PositionSampler.iid (Fin 4) 2).miss 2, (PositionSampler.subset (Fin 4) 2).miss 3,
   (PositionSampler.full (Fin 4)).miss 3, (PositionSampler.full (Fin 4)).miss 4)
 
-/-- The miss law of `iid` for `good = {0, 1}`. -/
+/-- The miss bound of `iid` for `good = {0, 1}`. -/
 example : (((PositionSampler.iid (Fin 4) 2).missCount {0, 1} : ℕ) : ℚ) /
     Fintype.card (Fin 2 → Fin 4) ≤ (PositionSampler.iid (Fin 4) 2).miss 2 :=
-  (PositionSampler.iid_law 2).miss_le {0, 1}
+  (PositionSampler.iid_missBound 2).miss_le {0, 1}
 
 /-- Deduplication keeps the original two draws as the challenge. -/
 example : ((PositionSampler.dedup (Fin 4) 2).missCount {0, 1} : ℚ) /
     Fintype.card (Fin 2 → Fin 4) ≤ (PositionSampler.dedup (Fin 4) 2).miss 2 :=
-  (PositionSampler.dedup_law 2).miss_le {0, 1}
+  (PositionSampler.dedup_missBound 2).miss_le {0, 1}
 
 /-- The subset sampler draws from the six two-element subsets of four positions. -/
 example : ((PositionSampler.subset (Fin 4) 2).missCount {0, 1} : ℚ) /
     Fintype.card (powersetCard 2 (univ : Finset (Fin 4)) : Finset (Finset (Fin 4))) ≤
       (PositionSampler.subset (Fin 4) 2).miss 2 :=
-  (PositionSampler.subset_law 2).miss_le {0, 1}
+  (PositionSampler.subset_missBound 2).miss_le {0, 1}
 
 /-- Full enumeration has one challenge and cannot miss when only two positions are good. -/
 example : ((PositionSampler.full (Fin 4)).missCount {0, 1} : ℚ) /
     Fintype.card Unit ≤ (PositionSampler.full (Fin 4)).miss 2 :=
-  (PositionSampler.full_law).miss_le {0, 1}
+  (PositionSampler.full_missBound).miss_le {0, 1}
 
 /-! ## Batching schedules -/
 
@@ -254,35 +259,35 @@ def tensorB : BatchSchedule F (Fin 2 → F) (2 ^ 2) := BatchSchedule.eqTensor F 
 #guard_msgs in
 #eval (powerB.error, indepB.error, tensorB.error)
 
-/-- The zero-evasion law of the powers schedule on a reachable nonzero error vector. -/
+/-- The zero-evading property of the powers schedule on a reachable nonzero error vector. -/
 example (v : Fin 3 → F) (hv : v ≠ 0) : powerB.evasionCount v ≤ 2 :=
-  (BatchSchedule.power_law 3).zero_evasion v trivial hv
+  (BatchSchedule.power_isZeroEvading 3).zero_evasion v trivial hv
 
 /-- At most 17 independent coefficient pairs cancel the error vector `(1, 1)`. -/
 example : indepB.evasionCount ![1, 1] ≤ 17 :=
-  (BatchSchedule.independent_law 2).zero_evasion _ trivial (by decide)
+  (BatchSchedule.independent_isZeroEvading 2).zero_evasion _ trivial (by decide)
 
-/-- The zero-evasion law of the equality tensor on a reachable nonzero error vector. -/
+/-- The zero-evading property of the equality tensor on a reachable nonzero error vector. -/
 example (v : Fin (2 ^ 2) → F) (hv : v ≠ 0) : tensorB.evasionCount v ≤ 2 * 17 ^ 1 :=
-  (BatchSchedule.eqTensor_law 2).zero_evasion v trivial hv
+  (BatchSchedule.eqTensor_isZeroEvading 2).zero_evasion v trivial hv
 
-end WhirLawsTest
+end WhirSamplingAndBatchingTest
 
 /-! ## Axiom checks -/
 
 /--
-info: 'Whir.Probe.Law.collision_le' depends on axioms:
+info: 'Whir.OutOfDomainSample.CollisionBound.collision_le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.Probe.Law.collision_le
+#print axioms Whir.OutOfDomainSample.CollisionBound.collision_le
 
 /--
-info: 'Whir.Probe.Law.collision_prob_le' depends on axioms:
+info: 'Whir.OutOfDomainSample.CollisionBound.collision_prob_le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.Probe.Law.collision_prob_le
+#print axioms Whir.OutOfDomainSample.CollisionBound.collision_prob_le
 
 /--
 info: 'Whir.ProductEncoding.card_evalAt_agree_le' depends on axioms:
@@ -292,46 +297,46 @@ info: 'Whir.ProductEncoding.card_evalAt_agree_le' depends on axioms:
 #print axioms Whir.ProductEncoding.card_evalAt_agree_le
 
 /--
-info: 'Whir.Probe.ofProductEncoding_law' depends on axioms:
+info: 'Whir.OutOfDomainSample.ofProductEncoding_collisionBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.Probe.ofProductEncoding_law
+#print axioms Whir.OutOfDomainSample.ofProductEncoding_collisionBound
 
 /--
-info: 'Whir.Probe.powMonomialProbe_law' depends on axioms:
+info: 'Whir.OutOfDomainSample.monomial_collisionBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.Probe.powMonomialProbe_law
+#print axioms Whir.OutOfDomainSample.monomial_collisionBound
 
 /--
-info: 'Whir.Probe.powLagrangeProbe_law' depends on axioms:
+info: 'Whir.OutOfDomainSample.lagrange_collisionBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.Probe.powLagrangeProbe_law
+#print axioms Whir.OutOfDomainSample.lagrange_collisionBound
 
 /--
-info: 'Whir.Probe.novelMonomialProbe_law' depends on axioms:
+info: 'Whir.OutOfDomainSample.novelBasis_collisionBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.Probe.novelMonomialProbe_law
+#print axioms Whir.OutOfDomainSample.novelBasis_collisionBound
 
 /--
-info: 'Whir.Probe.eqProbe_law' depends on axioms:
+info: 'Whir.OutOfDomainSample.eq_collisionBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.Probe.eqProbe_law
+#print axioms Whir.OutOfDomainSample.eq_collisionBound
 
 /--
-info: 'Whir.Probe.block_law' depends on axioms:
+info: 'Whir.OutOfDomainSample.block_collisionBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.Probe.block_law
+#print axioms Whir.OutOfDomainSample.block_collisionBound
 
 /--
 info: 'Whir.PositionSampler.card_miss_exists_le' depends on axioms:
@@ -341,11 +346,11 @@ info: 'Whir.PositionSampler.card_miss_exists_le' depends on axioms:
 #print axioms Whir.PositionSampler.card_miss_exists_le
 
 /--
-info: 'Whir.PositionSampler.iid_law' depends on axioms:
+info: 'Whir.PositionSampler.iid_missBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.PositionSampler.iid_law
+#print axioms Whir.PositionSampler.iid_missBound
 
 /--
 info: 'Whir.PositionSampler.iid_miss_le' depends on axioms:
@@ -355,11 +360,11 @@ info: 'Whir.PositionSampler.iid_miss_le' depends on axioms:
 #print axioms Whir.PositionSampler.iid_miss_le
 
 /--
-info: 'Whir.PositionSampler.dedup_law' depends on axioms:
+info: 'Whir.PositionSampler.dedup_missBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.PositionSampler.dedup_law
+#print axioms Whir.PositionSampler.dedup_missBound
 
 /--
 info: 'Whir.PositionSampler.dedup_miss_le' depends on axioms:
@@ -369,11 +374,11 @@ info: 'Whir.PositionSampler.dedup_miss_le' depends on axioms:
 #print axioms Whir.PositionSampler.dedup_miss_le
 
 /--
-info: 'Whir.PositionSampler.subset_law' depends on axioms:
+info: 'Whir.PositionSampler.subset_missBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.PositionSampler.subset_law
+#print axioms Whir.PositionSampler.subset_missBound
 
 /--
 info: 'Whir.PositionSampler.subset_miss_le' depends on axioms:
@@ -383,11 +388,11 @@ info: 'Whir.PositionSampler.subset_miss_le' depends on axioms:
 #print axioms Whir.PositionSampler.subset_miss_le
 
 /--
-info: 'Whir.PositionSampler.full_law' depends on axioms:
+info: 'Whir.PositionSampler.full_missBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.PositionSampler.full_law
+#print axioms Whir.PositionSampler.full_missBound
 
 /--
 info: 'Whir.PositionSampler.full_miss_le' depends on axioms:
@@ -404,18 +409,18 @@ info: 'Whir.PositionSampler.full_miss_eq_zero' depends on axioms:
 #print axioms Whir.PositionSampler.full_miss_eq_zero
 
 /--
-info: 'Whir.BatchSchedule.Law.evasion_prob_le' depends on axioms:
+info: 'Whir.BatchSchedule.IsZeroEvading.evasion_prob_le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.BatchSchedule.Law.evasion_prob_le
+#print axioms Whir.BatchSchedule.IsZeroEvading.evasion_prob_le
 
 /--
-info: 'Whir.BatchSchedule.power_law' depends on axioms:
+info: 'Whir.BatchSchedule.power_isZeroEvading' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.BatchSchedule.power_law
+#print axioms Whir.BatchSchedule.power_isZeroEvading
 
 /--
 info: 'Whir.BatchSchedule.power_error' depends on axioms:
@@ -432,11 +437,11 @@ info: 'Whir.BatchSchedule.power_coeffs_eq_generator' depends on axioms:
 #print axioms Whir.BatchSchedule.power_coeffs_eq_generator
 
 /--
-info: 'Whir.BatchSchedule.independent_law' depends on axioms:
+info: 'Whir.BatchSchedule.independent_isZeroEvading' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.BatchSchedule.independent_law
+#print axioms Whir.BatchSchedule.independent_isZeroEvading
 
 /--
 info: 'FrobeniusMap.card_linear_zero_le' depends on axioms:
@@ -453,11 +458,11 @@ info: 'Whir.BatchSchedule.independent_error_le' depends on axioms:
 #print axioms Whir.BatchSchedule.independent_error_le
 
 /--
-info: 'Whir.BatchSchedule.eqTensor_law' depends on axioms:
+info: 'Whir.BatchSchedule.eqTensor_isZeroEvading' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.BatchSchedule.eqTensor_law
+#print axioms Whir.BatchSchedule.eqTensor_isZeroEvading
 
 /--
 info: 'Whir.BatchSchedule.eqTensor_error_le' depends on axioms:

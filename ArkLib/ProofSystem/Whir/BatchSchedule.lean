@@ -21,19 +21,20 @@ minus the claimed value, as in `LinearClaim.error`: `cl.weight.inner m - cl.valu
 claim has the error `∑ i, coeffs ρ i * v i`. When some claim is false, `v ≠ 0`, and the combined
 claim is false unless this sum vanishes. A *batching schedule* is a coefficient map together with
 a bound on the number of seeds at which the sum vanishes, for every reachable nonzero error
-vector. This is the zero-evasion law of the schedule.
+vector. The schedule is *zero-evading* when this bound holds.
 
 A schedule fixes which coefficient multiplies which claim, and the stage that draws the seed fixes
-when the prover learns it. The schedule itself states only the coefficients and the law.
+when the prover learns it. The schedule itself states only the coefficients and the bound.
+`IsZeroEvading` is the separate statement that the bound holds.
 
 ## Main definitions
 
 * `Whir.BatchSchedule F C t`: a seed space `C`, coefficients `coeffs : C → Fin t → F`, a
   predicate `Reach` on the error vectors a prover can produce, and a bound `errCount`.
-* `Whir.BatchSchedule.Law`: the zero-evasion law of a schedule.
+* `Whir.BatchSchedule.IsZeroEvading`: the zero-evading property of a schedule.
 * `Whir.BatchSchedule.error`: the zero-evasion count bound divided by the size of the seed space.
-  If `B.Law` holds, fix a reachable `v ≠ 0` before the draw. For a uniform seed `ρ` from a
-  nonempty seed space, `B.error` bounds the probability of the event `B.combine ρ v = 0`.
+  If `B.IsZeroEvading` holds, fix a reachable `v ≠ 0` before the draw. For a uniform seed `ρ`
+  from a nonempty seed space, `B.error` bounds the probability of the event `B.combine ρ v = 0`.
 * `Whir.BatchSchedule.power F t`: the powers `1, ρ, …, ρ ^ (t - 1)` of one challenge `ρ : F`.
 * `Whir.BatchSchedule.independent F t`: independent coefficients, whose seed is the vector of
   coefficients. Its error is at most `1 / |F|` when `1 ≤ t`.
@@ -43,8 +44,8 @@ when the prover learns it. The schedule itself states only the coefficients and 
 
 ## Main statements
 
-* `Whir.BatchSchedule.power_law`, `independent_law`, `eqTensor_law`: the three schedules obey
-  their zero-evasion laws.
+* `Whir.BatchSchedule.power_isZeroEvading`, `independent_isZeroEvading`,
+  `eqTensor_isZeroEvading`: the three schedules are zero-evading.
 * `Whir.BatchSchedule.power_error`: the powers schedule has error `(t - 1) / |F|`, from
   `Polynomial.card_powerBatch_eq_zero_le`.
 * `FrobeniusMap.card_linear_zero_le`: for `v ≠ 0`, at most `|F| ^ (t - 1)` coefficient vectors
@@ -76,7 +77,7 @@ open Finset
 /-- A batching schedule for `t` claims over `F`, with seed space `C`. The seed `ρ` gives the
 coefficient `coeffs ρ i` of claim `i`. The predicate `Reach` holds on the error vectors that a
 prover can reach. For each reachable `v ≠ 0`, at most `errCount` seeds are meant to make the
-combined error `∑ i, coeffs ρ i * v i` vanish; `BatchSchedule.Law` states this. -/
+combined error `∑ i, coeffs ρ i * v i` vanish; `BatchSchedule.IsZeroEvading` states this. -/
 structure BatchSchedule (F : Type*) [Field F] (C : Type*) (t : ℕ) where
   /-- The coefficient that the seed `ρ` gives to claim `i`. -/
   coeffs : C → Fin t → F
@@ -97,24 +98,24 @@ def combine (B : BatchSchedule F C t) (ρ : C) (v : Fin t → F) : F :=
 def evasionCount [DecidableEq F] [Fintype C] (B : BatchSchedule F C t) (v : Fin t → F) : ℕ :=
   (univ.filter fun ρ : C => B.combine ρ v = 0).card
 
-/-- The zero-evasion error of a schedule, as a fraction of the seed space. If `B.Law` holds, fix
-a reachable `v ≠ 0` before the draw. For a uniform seed `ρ` from a nonempty seed space, it bounds
-the probability of the event `B.combine ρ v = 0`. -/
+/-- The zero-evasion error of a schedule, as a fraction of the seed space. If `B.IsZeroEvading`
+holds, fix a reachable `v ≠ 0` before the draw. For a uniform seed `ρ` from a nonempty seed space,
+it bounds the probability of the event `B.combine ρ v = 0`. -/
 def error [Fintype C] (B : BatchSchedule F C t) : ℚ :=
   (B.errCount : ℚ) / Fintype.card C
 
-/-- **Zero-evasion law.** For a reachable error vector `v ≠ 0`, at most `errCount` seeds make the
-combined error `∑ i, coeffs ρ i * v i` zero. -/
-structure Law [DecidableEq F] [Fintype C] (B : BatchSchedule F C t) : Prop where
+/-- **Zero-evading property.** For a reachable error vector `v ≠ 0`, at most `errCount` seeds make
+the combined error `∑ i, coeffs ρ i * v i` zero. -/
+structure IsZeroEvading [DecidableEq F] [Fintype C] (B : BatchSchedule F C t) : Prop where
   /-- At most `errCount` seeds make a reachable nonzero error vector vanish. -/
   zero_evasion : ∀ v : Fin t → F, B.Reach v → v ≠ 0 → B.evasionCount v ≤ B.errCount
 
-/-- Under `B.Law`, the count of seeds `ρ` with `B.combine ρ v = 0` for a reachable `v ≠ 0`,
-divided by the size of the seed space, is at most `B.error`. Fix `v` before the draw. For a
-uniform seed from a nonempty seed space, this bounds the probability of the event
+/-- Under `B.IsZeroEvading`, the count of seeds `ρ` with `B.combine ρ v = 0` for a reachable
+`v ≠ 0`, divided by the size of the seed space, is at most `B.error`. Fix `v` before the draw. For
+a uniform seed from a nonempty seed space, this bounds the probability of the event
 `B.combine ρ v = 0`. -/
-theorem Law.evasion_prob_le [DecidableEq F] [Fintype C] {B : BatchSchedule F C t} (hB : B.Law)
-    (v : Fin t → F) (hv : B.Reach v) (hne : v ≠ 0) :
+theorem IsZeroEvading.evasion_prob_le [DecidableEq F] [Fintype C] {B : BatchSchedule F C t}
+    (hB : B.IsZeroEvading) (v : Fin t → F) (hv : B.Reach v) (hne : v ≠ 0) :
     (B.evasionCount v : ℚ) / Fintype.card C ≤ B.error := by
   exact div_le_div_of_nonneg_right (Nat.cast_le.mpr (hB.zero_evasion v hv hne))
     (Nat.cast_nonneg _)
@@ -130,14 +131,15 @@ theorem power_evasion_le [DecidableEq F] [Fintype F] (t : ℕ) (v : Fin t → F)
     Polynomial.card_powerBatch_eq_zero_le v ⟨i, hi⟩
 
 /-- The powers of one challenge. The seed is `ρ : F`, claim `i` has the coefficient `ρ ^ i`, and
-every error vector is reachable. The zero-evasion error is `(t - 1) / |F|` (`power_law`). -/
+every error vector is reachable. The zero-evasion error is `(t - 1) / |F|`
+(`power_isZeroEvading`). -/
 def power (F : Type*) [Field F] (t : ℕ) : BatchSchedule F F t where
   coeffs := fun ρ i => ρ ^ (i : ℕ)
   Reach := fun _ => True
   errCount := t - 1
 
-/-- The powers schedule obeys the zero-evasion law with `errCount = t - 1`. -/
-theorem power_law [DecidableEq F] [Fintype F] (t : ℕ) : (power F t).Law where
+/-- The powers schedule is zero-evading with `errCount = t - 1`. -/
+theorem power_isZeroEvading [DecidableEq F] [Fintype F] (t : ℕ) : (power F t).IsZeroEvading where
   zero_evasion := fun v _ hne => power_evasion_le t v hne
 
 /-- The coefficient of claim `i` in the powers schedule is the `i`-th power of the seed. -/
@@ -158,14 +160,15 @@ theorem power_coeffs_eq_generator {F : Type} [Field F] (t : ℕ) :
 
 /-- Independent coefficients. The seed is the vector `ρ : Fin t → F` of coefficients, and every
 error vector is reachable. For `1 ≤ t`, the zero-evasion error is at most `1 / |F|`
-(`independent_law`, `independent_error_le`). -/
+(`independent_isZeroEvading`, `independent_error_le`). -/
 def independent (F : Type*) [Field F] [Fintype F] (t : ℕ) : BatchSchedule F (Fin t → F) t where
   coeffs := fun ρ => ρ
   Reach := fun _ => True
   errCount := Fintype.card F ^ (t - 1)
 
-/-- Independent coefficients obey the zero-evasion law with `errCount = |F| ^ (t - 1)`. -/
-theorem independent_law [DecidableEq F] [Fintype F] (t : ℕ) : (independent F t).Law where
+/-- Independent coefficients are zero-evading with `errCount = |F| ^ (t - 1)`. -/
+theorem independent_isZeroEvading [DecidableEq F] [Fintype F] (t : ℕ) :
+    (independent F t).IsZeroEvading where
   zero_evasion := fun _ _ hne => FrobeniusMap.card_linear_zero_le hne
 
 /-- The coefficient of claim `i` under independent coefficients is entry `i` of the seed. -/
@@ -198,14 +201,15 @@ theorem eqTensor_evasion_le [DecidableEq F] [Fintype F] (κ : ℕ) (v : Fin (2 ^
 /-- The equality tensor on the Boolean cube. The `2 ^ κ` claims are indexed by the points of the
 cube, the seed is `τ : Fin κ → F`, and claim `j` has the coefficient `eqKernel (bitsOf j) τ`.
 Every error vector is reachable. The zero-evasion error is at most `κ / |F|`
-(`eqTensor_law`, `eqTensor_error_le`). -/
+(`eqTensor_isZeroEvading`, `eqTensor_error_le`). -/
 def eqTensor (F : Type*) [Field F] [Fintype F] (κ : ℕ) : BatchSchedule F (Fin κ → F) (2 ^ κ) where
   coeffs := fun τ j => eqKernel (bitsOf j) τ
   Reach := fun _ => True
   errCount := κ * Fintype.card F ^ (κ - 1)
 
-/-- The equality tensor obeys the zero-evasion law with `errCount = κ * |F| ^ (κ - 1)`. -/
-theorem eqTensor_law [DecidableEq F] [Fintype F] (κ : ℕ) : (eqTensor F κ).Law where
+/-- The equality tensor is zero-evading with `errCount = κ * |F| ^ (κ - 1)`. -/
+theorem eqTensor_isZeroEvading [DecidableEq F] [Fintype F] (κ : ℕ) :
+    (eqTensor F κ).IsZeroEvading where
   zero_evasion := fun v _ hne => eqTensor_evasion_le κ v hne
 
 /-- The coefficient of claim `j` in the equality tensor is the equality kernel of its bits with

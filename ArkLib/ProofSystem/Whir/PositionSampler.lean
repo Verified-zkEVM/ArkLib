@@ -20,22 +20,22 @@ import Mathlib.Tactic.Positivity
 
 After the prover commits, the WHIR verifier samples query positions in the domain `ι` of the
 word it checks. A sampler turns a challenge `c : C` into the multiset of positions to read. For
-each fixed set `good`, the miss law bounds the fraction of challenges for which all sampled
+each fixed set `good`, the miss bound limits the fraction of challenges for which all sampled
 positions lie in `good`. For a uniform draw from a nonempty challenge space, this fraction is the
 miss probability. For a fixed candidate codeword, let `good` be the positions where it agrees with
 the received word. A query outside `good` exposes a disagreement with that candidate. If the
-verifier batches the resulting claims, the zero-evasion law bounds the chance that their errors
-cancel.
+verifier batches the resulting claims, the zero-evading property of the batching schedule
+bounds the chance that their errors cancel.
 
 The sampler records its positions as a multiset, so a sampler with repeats keeps the repeats and
-a deduplicated sampler does not. Membership is decidable, so the miss law is a count of
+a deduplicated sampler does not. Membership is decidable, so the miss bound is a count of
 challenges that a program can evaluate.
 
 ## Main definitions
 
 * `Whir.PositionSampler ι C`: a map `sample : C → Multiset ι` with a query count bound and a
   miss bound.
-* `Whir.PositionSampler.Law`: the query count law and the miss law of a sampler.
+* `Whir.PositionSampler.MissBound`: the query count bound and the miss bound of a sampler.
 * `Whir.PositionSampler.missCount S good`: the number of challenges whose positions all lie in
   `good`.
 * `Whir.PositionSampler.iid ι s`: `s` independent uniform positions, repeats kept.
@@ -45,8 +45,8 @@ challenges that a program can evaluate.
 
 ## Main statements
 
-* `Whir.PositionSampler.iid_law`, `dedup_law`, `subset_law`, `full_law`: the four samplers obey
-  their laws.
+* `Whir.PositionSampler.iid_missBound`, `dedup_missBound`, `subset_missBound`,
+  `full_missBound`: the four samplers obey their miss bounds.
 * `Whir.PositionSampler.card_miss_exists_le`: for one shared challenge, at most `|L| * N`
   challenges miss for some candidate of a finite list `L`, if each candidate has at most `N`.
 * `Whir.PositionSampler.iid_miss_le`: the miss fraction of `iid` is at most `(|good| / |ι|) ^ s`.
@@ -64,8 +64,8 @@ challenges that a program can evaluate.
 ## Implementation notes
 
 The miss bound `miss` is a function of `|good|`, with the domain size fixed by the type `ι`, so
-that it also covers an empty domain. The laws bound fractions of the challenge space, so they
-read as probabilities only when the challenge space is nonempty. For example, `subset` over a
+that it also covers an empty domain. The miss bounds bound fractions of the challenge space, so
+they read as probabilities only when the challenge space is nonempty. For example, `subset` over a
 domain of size `2` with `s = 3` has no challenges, and both the count and the ratio are zero.
 A stage that draws one challenge and checks every candidate of a finite list uses the union bound
 `card_miss_exists_le`, which bounds the union over the candidates from above.
@@ -87,7 +87,7 @@ open Finset
 /-- A position sampler on the domain `ι` with challenge space `C`. The challenge `c` selects the
 multiset `sample c` of positions to read. At most `queries` positions are meant to be read, and
 for every fixed set `good` of positions, the fraction of challenges whose positions all lie in
-`good` is meant to be at most `miss |good|`. `PositionSampler.Law` states both. -/
+`good` is meant to be at most `miss |good|`. `PositionSampler.MissBound` states both. -/
 structure PositionSampler (ι : Type*) (C : Type*) where
   /-- The positions that the challenge selects, repeats included. -/
   sample : C → Multiset ι
@@ -104,11 +104,11 @@ variable {ι : Type*} {C : Type*}
 def missCount [Fintype C] [DecidableEq ι] (S : PositionSampler ι C) (good : Finset ι) : ℕ :=
   (univ.filter fun c : C => ∀ q ∈ S.sample c, q ∈ good).card
 
-/-- The law of a position sampler: a query count bound and the miss law. -/
-structure Law [Fintype C] [DecidableEq ι] (S : PositionSampler ι C) : Prop where
+/-- The miss bound of a position sampler: a query count bound and the miss fraction bound. -/
+structure MissBound [Fintype C] [DecidableEq ι] (S : PositionSampler ι C) : Prop where
   /-- Every challenge reads at most `queries` positions. -/
   card_sample_le : ∀ c, Multiset.card (S.sample c) ≤ S.queries
-  /-- **Miss law.** For every fixed `good`, the fraction of challenges whose positions all lie in
+  /-- **Miss bound.** For every fixed `good`, the fraction of challenges whose positions all lie in
   `good` is at most `miss |good|`. -/
   miss_le : ∀ good : Finset ι,
     (S.missCount good : ℚ) / Fintype.card C ≤ S.miss good.card
@@ -117,7 +117,7 @@ structure Law [Fintype C] [DecidableEq ι] (S : PositionSampler ι C) : Prop whe
 agrees with the word. For one shared challenge, if at most `N` challenges have all their positions
 in `good U` for each member `U` of a finite list `L`, then at most `|L| * N` challenges do so for
 some member. This is an upper bound on the union, not an equality, and it needs no sampler
-law. -/
+miss bound. -/
 theorem card_miss_exists_le [DecidableEq ι] [Fintype C] (S : PositionSampler ι C) {X : Type*}
     (L : Finset X) (good : X → Finset ι) {N : ℕ} (h : ∀ U ∈ L, S.missCount (good U) ≤ N) :
     (univ.filter fun c : C => ∃ U ∈ L, ∀ q ∈ S.sample c, q ∈ good U).card ≤ L.card * N := by
@@ -145,7 +145,7 @@ def iid (ι : Type*) [Fintype ι] (s : ℕ) : PositionSampler ι (Fin s → ι) 
   queries := s
   miss := densityPow ι s
 
-/-- **Miss law of independent positions.** The fraction of challenges that send every query into
+/-- **Miss bound of independent positions.** The fraction of challenges that send every query into
 `good` is at most `(|good| / |ι|) ^ s`. The proof counts exactly `|good| ^ s` of the `|ι| ^ s`
 challenges. -/
 theorem iid_miss_le (s : ℕ) (good : Finset ι) :
@@ -158,8 +158,8 @@ theorem iid_miss_le (s : ℕ) (good : Finset ι) :
     simp [iid, List.mem_ofFn]
   simp [h, densityPow, div_pow]
 
-/-- `iid` obeys the sampler law. -/
-theorem iid_law (s : ℕ) : (iid ι s).Law where
+/-- `iid` obeys the sampler miss bound. -/
+theorem iid_missBound (s : ℕ) : (iid ι s).MissBound where
   card_sample_le := fun c => by simp [iid]
   miss_le := iid_miss_le s
 
@@ -172,7 +172,7 @@ def dedup (ι : Type*) [Fintype ι] [DecidableEq ι] (s : ℕ) : PositionSampler
   queries := s
   miss := densityPow ι s
 
-/-- **Miss law of deduplicated positions.** The fraction of challenges whose deduplicated sample
+/-- **Miss bound of deduplicated positions.** The fraction of challenges whose deduplicated sample
 lies in `good` is at most `(|good| / |ι|) ^ s`. Removing repeats does not change which positions
 are in the sample, so the count is that of `iid`. -/
 theorem dedup_miss_le (s : ℕ) (good : Finset ι) :
@@ -185,8 +185,8 @@ theorem dedup_miss_le (s : ℕ) (good : Finset ι) :
   rw [h]
   exact iid_miss_le s good
 
-/-- `dedup` obeys the sampler law. -/
-theorem dedup_law (s : ℕ) : (dedup ι s).Law where
+/-- `dedup` obeys the sampler miss bound. -/
+theorem dedup_missBound (s : ℕ) : (dedup ι s).MissBound where
   card_sample_le := fun c => by
     refine (Multiset.card_le_card (Multiset.dedup_le (List.ofFn c : Multiset ι))).trans ?_
     simp [dedup]
@@ -233,7 +233,7 @@ private theorem choose_ratio_le {g n : ℕ} (s : ℕ) (h : g ≤ n) :
   · rw [Nat.choose_eq_zero_of_lt (lt_of_not_ge hs), Nat.cast_zero, div_zero]
     positivity
 
-/-- **Miss law of uniform subsets.** The fraction of subsets of size `s` that lie in `good` is at
+/-- **Miss bound of uniform subsets.** The fraction of subsets of size `s` that lie in `good` is at
 most `(|good| / |ι|) ^ s`. The proof counts exactly `choose |good| s` of the `choose |ι| s`
 subsets. -/
 theorem subset_miss_le (s : ℕ) (good : Finset ι) :
@@ -253,8 +253,8 @@ theorem subset_miss_le (s : ℕ) (good : Finset ι) :
   rw [hcount, Fintype.card_coe, card_powersetCard, card_univ]
   exact choose_ratio_le s good.card_le_univ
 
-/-- `subset` obeys the sampler law. -/
-theorem subset_law (s : ℕ) : (subset ι s).Law where
+/-- `subset` obeys the sampler miss bound. -/
+theorem subset_missBound (s : ℕ) : (subset ι s).MissBound where
   card_sample_le := fun c => (mem_powersetCard.mp c.2).2.le
   miss_le := subset_miss_le s
 
@@ -271,7 +271,7 @@ def full (ι : Type*) [Fintype ι] : PositionSampler ι Unit where
   queries := Fintype.card ι
   miss := fullMiss ι
 
-/-- **Miss law of full enumeration.** The miss fraction is at most `fullMiss`: the sample is the
+/-- **Miss bound of full enumeration.** The miss fraction is at most `fullMiss`: the sample is the
 whole domain, so a miss happens only when `good` is the whole domain. -/
 theorem full_miss_le (good : Finset ι) :
     ((full ι).missCount good : ℚ) / Fintype.card Unit ≤ fullMiss ι good.card := by
@@ -284,8 +284,8 @@ theorem full_miss_le (good : Finset ι) :
     simp only [fullMiss, hlt, ↓reduceIte, missCount, full, hmiss, filter_false]
     simp
 
-/-- `full` obeys the sampler law. -/
-theorem full_law : (full ι).Law where
+/-- `full` obeys the sampler miss bound. -/
+theorem full_missBound : (full ι).MissBound where
   card_sample_le := fun _ => by simp [full]
   miss_le := full_miss_le
 
