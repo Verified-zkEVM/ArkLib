@@ -58,7 +58,12 @@ Each script below is written in the `protocol` notation and checked in up to thr
     clause of `prover sends` lines. Scripts with them equal by `rfl` the raw `Choreo.send` and
     `Choreo.sendOracle` terms, including a witness that changes its type. A `prover samples` line
     without a `prover sends` line right below it is rejected, and so is a later line that mentions
-    a sampled variable.
+    a sampled variable, also through a type annotation of a later pattern. Only the binders of a
+    pattern count as sampled variables, so a type name in `(b : Bool)` stays free.
+
+## References
+
+* `ArkLib.Interactive.Choreo.Notation`: the syntax under test.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -1201,16 +1206,14 @@ def sampleOraclePP : OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ �
     output v, oracles g
 
 /-- The raw `Choreo.sendOracle` term of `sampleOraclePP`. -/
-def sampleOracleHand : OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
-    oneOracleProtocolSpec ℕ (ℕ × Bool) :=
-  fun t => withInputOracles fun f =>
+example : sampleOraclePP = (fun t => withInputOracles fun f =>
     Choreo.sendOracle (ℕ → ℕ) inferInstance
       (fun w data => let f := (OracleMap.weaken f).f data
         (fun r => (fun z => f z + r, (w, r == w))) <$>
           ((fun b => if b then f t else w) <$> ($ᵗ Bool : ProbComp Bool)))
-      fun g => Choreo.finish (OracleMap.weaken g) (VerifierComp.query g t >>= fun v => pure v)
-
-example : sampleOraclePP = sampleOracleHand :=
+      fun g => Choreo.finish (OracleMap.weaken g) (VerifierComp.query g t >>= fun v => pure v) :
+    OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
+      oneOracleProtocolSpec ℕ (ℕ × Bool)) :=
   rfl
 
 /-- A deterministic update after an oracle message, in the notation. -/
@@ -1223,14 +1226,12 @@ def detOraclePP : OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → 
     output v, oracles g
 
 /-- The raw `Choreo.sendOracle` term of `detOraclePP`, with `pure`. -/
-def detOracleHand : OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
-    oneOracleProtocolSpec ℕ (ℕ × ℕ) :=
-  fun t => withInputOracles fun f =>
+example : detOraclePP = (fun t => withInputOracles fun f =>
     Choreo.sendOracle (ℕ → ℕ) inferInstance
       (fun w data => let f := (OracleMap.weaken f).f data; pure (fun z => f z + w, (w, t)))
-      fun g => Choreo.finish (OracleMap.weaken g) (VerifierComp.query g t >>= fun v => pure v)
-
-example : detOraclePP = detOracleHand :=
+      fun g => Choreo.finish (OracleMap.weaken g) (VerifierComp.query g t >>= fun v => pure v) :
+    OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
+      oneOracleProtocolSpec ℕ (ℕ × ℕ)) :=
   rfl
 
 /-- Two sampled pairs with the same pattern. The first message `m` has the name of a sampled
@@ -1347,6 +1348,46 @@ def sampleReusesWitness : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
     prover samples w ← ($ᵗ Bool : ProbComp Bool)
     prover sends a : ℕ := t
     output a
+
+-- A type annotation of a later pattern is checked against the stale names: `b` is stale after
+-- the first `prover sends` line, and the type `Fin (b + 1)` mentions it.
+/--
+error: `b` names a value that a `prover samples` line sampled. Only the `prover sends` line right
+below a `prover samples` line can use its variables. Send the value, or update the witness, in that
+line.
+-/
+#guard_msgs (error, drop warning) in
+def sampleStaleAnnotation : PlainScript ℕ ℕ
+    (ProtocolSpec.message ℕ fun _ => oneMessageProtocolSpec) ℕ ℕ :=
+  protocol
+    input t, witness w
+    prover samples b ← (pure w : ProbComp ℕ)
+    prover sends a : ℕ := b
+    prover samples (i : Fin (b + 1)) ← pure 0
+    prover sends c : ℕ := a + i.val
+    output c
+
+/-- Only the pattern binds: in `(b : Bool)` the type `Bool` is not a sampled variable, so later
+lines may use it. -/
+def sampleTypedPP : PlainScript ℕ ℕ
+    (ProtocolSpec.message ℕ fun _ => ProtocolSpec.message Bool fun _ => ProtocolSpec.done) ℕ ℕ :=
+  protocol
+    input t, witness w
+    prover samples (b : Bool) ← ($ᵗ Bool : ProbComp Bool)
+    prover sends a : ℕ := if b then w else t
+    prover sends c : Bool := true
+    output if c then a else 0
+
+/-- The script with the typed pattern is the one without the type. -/
+example : sampleTypedPP = (protocol
+    input t, witness w
+    prover samples b ← ($ᵗ Bool : ProbComp Bool)
+    prover sends a : ℕ := if b then w else t
+    prover sends c : Bool := true
+    output if c then a else 0 : PlainScript ℕ ℕ
+      (ProtocolSpec.message ℕ fun _ => ProtocolSpec.message Bool fun _ => ProtocolSpec.done)
+      ℕ ℕ) :=
+  rfl
 
 end Samples
 

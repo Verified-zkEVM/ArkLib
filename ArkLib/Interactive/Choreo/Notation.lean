@@ -325,6 +325,8 @@ as stated above.
   `Choreo.send` types the next state by a family `P' : X → Type`, which the macro sets to
   `fun _ => _`, a state type that does not depend on the message. `Choreo.sendOracle` takes a plain
   type `P'`.
+  The binders of the pattern are its identifiers outside the type of an ascription `(pat : T)`.
+  The macro checks `T` against the stale names, as it does the draw.
 * A `run` line as the last line of a block is the script itself, not `Choreo.bind` with a script
   that only outputs. The decision of the script, its final computation, stays the decision of the
   block. A `run` line before other lines becomes `Choreo.bind`, which turns the decision of its
@@ -379,6 +381,12 @@ as stated above.
   reads each component by the same rule, so that a component may itself be a tuple. An
   `OracleMap` is not a product, and a tuple in these clauses could not elaborate before the
   notation accepted it.
+
+## References
+
+* `ArkLib.Interactive.Choreo.Basic`: the constructors `Choreo.send`, `Choreo.sendOracle`,
+  `Choreo.challenge`, `Choreo.verifierRun`, `Choreo.check`, `Choreo.proverUpdate` and
+  `Choreo.finish` that the lines expand to.
 -/
 
 @[expose] public section
@@ -548,6 +556,24 @@ private meta partial def patternVars (s : Syntax) : Array Name :=
     if !v.isAnonymous && v.eraseMacroScopes.isAtomic then #[v] else #[]
   | .node _ _ args => args.foldl (fun acc a => acc ++ patternVars a) #[]
   | _ => #[]
+
+/-- The binders of a pattern, with the syntax of its type annotations. For an ascription
+`(pat : T)`, the binders are those of `pat` and `T` is returned as a type, since the identifiers
+of a type (`Bool`, or a variable in `Fin (b + 1)`) are not binders. Like `patternVars`, the binders
+include any simple identifier of the pattern, such as a constructor name. -/
+private meta partial def patternBinders (s : Syntax) : Array Name × Array Syntax :=
+  match s with
+  | .ident _ _ v _ =>
+    if !v.isAnonymous && v.eraseMacroScopes.isAtomic then (#[v], #[]) else (#[], #[])
+  | .node _ k args =>
+    if k == ``Lean.Parser.Term.typeAscription && args.size > 1 then
+      let (vs, tys) := patternBinders args[1]!
+      (vs, tys ++ args.extract 2 args.size)
+    else
+      args.foldl (fun (vs, tys) a =>
+        let (vs', tys') := patternBinders a
+        (vs ++ vs', tys ++ tys')) (#[], #[])
+  | _ => (#[], #[])
 
 /-- The `i`-th argument of the optional clause `opt`, if the clause is present. -/
 private meta def optArg (opt : Syntax) (i : Nat) : Option Syntax :=
@@ -964,7 +990,8 @@ private meta partial def expandSamples (ctx : Ctx) (stx : Syntax) (rest : List S
   unless next.getKind == ``sendLine || next.getKind == ``sendOracleLine do
     Macro.throwErrorAt next "a `prover samples` line is followed by a `prover sends` line"
   checkStale ctx.stale e₀
-  let vars := patternVars pat
+  let (vars, tys) := patternBinders pat
+  for ty in tys do checkStale ctx.stale ty
   for v in vars do
     if let some (_, what) := ctx.names.1.find? (·.1 == v) then
       Macro.throwErrorAt pat s!"`{v.eraseMacroScopes}` already names {what}. A sampled value \

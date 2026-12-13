@@ -54,9 +54,9 @@ through unchanged.
 
 * `Choreo.sendDecoded M' enc dec msg k`: the prover sends its first message `m : M` encoded as
   `enc s m : M'`. The verifier decodes a wire message `m'` as `dec s m'` and continues with the
-  script `k s (dec s m')`. `Choreo.sendFirst M msg k` is the same script without encoding. In the
-  notation it would read as below, but the notation has no line for the randomized message `msg`
-  that also changes the prover's state, so the definition writes that step as a term.
+  script `k s (dec s m')`. `Choreo.sendFirst M msg k` is the same script without encoding.
+  `sendDecoded` samples the message and next state together, then sends the encoding and installs
+  the new state.
 
   ```
   protocol
