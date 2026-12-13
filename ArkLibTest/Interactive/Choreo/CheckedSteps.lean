@@ -334,6 +334,28 @@ branch at the decoded message, not a fixed extractor. -/
 example : (wireKnowledgeStateFunction not).extractAlong ((), ()) ⟨(2 : ℕ), ⟨⟩⟩ true = some false :=
   rfl
 
+/-- A knowledge state function of the script that sends its bit as it is, whose leaf map depends on
+the bit: it keeps the witness after `true` and negates it after `false`. -/
+def branchKnowledgeStateFunction :
+    (oracleVerifier (sendFirst Bool sendTrue afterBit)).KnowledgeStateFunction
+      (fun _ (_ : Bool) => True) (fun _ _ _ (_ : Bool) => True) :=
+  RBRKnowledgeCert.toKnowledgeStateFunction
+    (draw := ⟨uniformDraw (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)⟩)
+    (ε := 0) _ _ fun _ =>
+      .ofTree <| .messageKeep fun b => .done (if b then id else not) fun _ _ => trivial
+
+/-- **The decoded extractor follows the decoded branch.** On the wire message `1`, which decodes
+to `false`, the decoded extractor negates the output witness `true`. -/
+example : (sendDecodedKnowledgeStateFunction (enc := encBit) (dec := decBit)
+    branchKnowledgeStateFunction).extractAlong ((), ()) ⟨(1 : ℕ), ⟨⟩⟩ true = some false :=
+  rfl
+
+/-- On the wire message `2`, which decodes to `true`, the decoded extractor keeps the output
+witness `true`. -/
+example : (sendDecodedKnowledgeStateFunction (enc := encBit) (dec := decBit)
+    branchKnowledgeStateFunction).extractAlong ((), ()) ⟨(2 : ℕ), ⟨⟩⟩ true = some true :=
+  rfl
+
 /-- After the bit `b`, the verifier draws a bit `c` and outputs `b && c`. -/
 def andAfter (_ : Unit) (b : Bool) :
     Choreo .oracle (.base OracleBundle.empty) OracleBundle.empty Unit Unit Bool

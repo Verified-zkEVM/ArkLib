@@ -41,9 +41,11 @@ through unchanged.
 The checked message `sendChecked` is knowledge sound at every error when a passing message whose
 output claim is in the output relation at a witness puts the input claim in the input relation at
 the same witness. Its protocol has no challenge, so the local error condition holds at every
-error, but this alone does not give knowledge soundness: the state function also needs that
-hypothesis. Conversely, every knowledge state function maps a passing message with an output in
-the output relation to some input witness, possibly a different one. So if some message passes
+error, but this alone does not give knowledge soundness. The state function
+`sendCheckedKnowledgeStateFunction` needs the same-witness hypothesis because its extractor is the
+identity; another extractor may return a different witness. Conversely, every knowledge state
+function maps a passing message with an output in the output relation to some input witness,
+possibly a different one. So if some message passes
 the check on a statement with no witness, and its output claim is in the output relation at some
 witness, no knowledge state function exists at all. The challenge step is knowledge sound at error
 `N / |C|` when the challenge is drawn uniformly from `C` and every claim that passes the check has
@@ -370,8 +372,10 @@ theorem sampleChallenge_perfectlyComplete
 /-- **The knowledge tree of the checked challenge** at the claim `(s, d)`, for the node draw
 `draw` and the node errors `ε`. The state before the challenge is the input relation. The state
 after the challenge `c` at the witness `w` is that `s` passes the check and `((f s c, d), w)` is in
-the output relation. Every extraction map keeps the witness. The hypothesis `hbound` says that the
-drawn challenge is bad with probability at most the error at the challenge. -/
+the output relation. Every extraction map keeps the witness. The hypothesis `hbound` bounds, by the
+error at the challenge, the probability of the joint event that `s` passes the check and the drawn
+challenge `c` is bad, that is, `sampleBadChallenge relIn relOut f s d c` holds. The predicate
+`sampleBadChallenge` alone omits the check. -/
 def sampleChallengeTree
     (draw : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.challenge C OracleProtocolSpec.done)) ProbComp)
