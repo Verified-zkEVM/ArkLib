@@ -856,6 +856,7 @@ private meta partial def bindStatement (names : Names) (stale : Array (Name × S
     (pat : Term) (F W : Option ClauseName) (rest : List Syntax) (fresh : Bool := false) :
     MacroM Term := do
   checkClauseTypes stale [(F, "the oracles"), (W, "the witness")]
+  for ty in (patternBinders pat).2 do checkStale stale ty
   let clauses := (F, W)
   let F := F.map (·.1)
   let W := W.map (·.1)
@@ -960,7 +961,7 @@ private meta partial def expandSend (ctx : Ctx) (stx : Syntax)
   let result : Term ← if isOracle then `(($e, $wnew)) else `(⟨$e, $wnew⟩)
   let (comp, uses) ← match sample with
     | some (pat, e₀, _) =>
-      pure (← `((fun $pat => $result) <$> $e₀), Syntax.node .none `null #[e, e₀, wnew])
+      pure (← `((fun $pat => $result) <$> $e₀), Syntax.node .none `null #[pat, e, e₀, wnew])
     | none => pure (← `(pure $result), Syntax.node .none `null #[e, wnew])
   let msg ← proverFun oracles wit uses comp
   let sampled : Array (Name × String) :=

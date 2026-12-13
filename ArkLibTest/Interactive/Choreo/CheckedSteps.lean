@@ -483,4 +483,18 @@ info: 'Interactive.Choreo.sendDecoded_perfectlyComplete' depends on axioms:
 #guard_msgs in
 #print axioms Interactive.Choreo.sendDecoded_perfectlyComplete
 
+/--
+info: 'Interactive.Choreo.sendDecodedKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Interactive.Choreo.sendDecodedKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Interactive.Choreo.sendDecoded_rbrKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Interactive.Choreo.sendDecoded_rbrKnowledgeSoundness
+
 end Choreo.CheckedStepsTests

@@ -1389,6 +1389,80 @@ example : sampleTypedPP = (protocol
       ℕ ℕ) :=
   rfl
 
+-- The annotation of a typed `input` line after a bare `run` line is checked against the stale
+-- names too. The outer parameter `b` stays in scope, so only the macro check rejects the type.
+/--
+error: `b` names a value that a `prover samples` line sampled. Only the `prover sends` line right
+below a `prover samples` line can use its variables. Send the value, or update the witness, in that
+line.
+-/
+#guard_msgs (error, drop warning) in
+def staleAfterBare (b : ℕ) (k : PlainScript ℕ (Fin (b + 1)) ProtocolSpec.done ℕ ℕ) :
+    PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
+  protocol
+    input t, witness w
+    prover samples b ← (pure w : ProbComp ℕ)
+    prover sends a : ℕ := b
+    run k
+    input (x : Fin (b + 1))
+    output x.val + a
+
+-- The same for the `input` line after a loop.
+/--
+error: `b` names a value that a `prover samples` line sampled. Only the `prover sends` line right
+below a `prover samples` line can use its variables. Send the value, or update the witness, in that
+line.
+-/
+#guard_msgs (error, drop warning) in
+def staleAfterLoop (b : ℕ) (k : PlainScript ℕ ℕ ProtocolSpec.done ℕ ℕ) :
+    PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
+  protocol
+    input t, witness w
+    prover samples b ← (pure w : ProbComp ℕ)
+    prover sends a : ℕ := b
+    repeat _i < 2, statement ℕ
+      run k
+    input (x : Fin (b + 1))
+    output x.val + a
+
+-- The same for the `input` line that starts the body of a loop.
+/--
+error: `b` names a value that a `prover samples` line sampled. Only the `prover sends` line right
+below a `prover samples` line can use its variables. Send the value, or update the witness, in that
+line.
+-/
+#guard_msgs (error, drop warning) in
+def staleInLoopBody (b : ℕ) : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
+  protocol
+    input t, witness w
+    prover samples b ← (pure w : ProbComp ℕ)
+    prover sends a : ℕ := b
+    repeat _i < 2, statement ℕ
+      input (x : Fin (b + 1))
+      output x.val
+    input y
+    output y + a
+
+/-- An oracle that only the annotation of a sampled pattern reads. The macro binds the contents of
+`f` for the prover's function, although `f` occurs in no other prover expression. -/
+def useOracleType : OracleScript ℕ natSlot.bundle ℕ .empty
+    (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done) ℕ ℕ :=
+  protocol
+    input t, oracles f : natSlot.bundle, witness w : ℕ
+    prover samples (i : Fin (f t + 1)) ← pure 0
+    prover sends a : ℕ := i.val + w
+    output a
+
+/-- The expansion reads `f` through `OracleMap.weaken`. -/
+example : useOracleType = (fun t => withInputOracles (In := natSlot.bundle) (P := ℕ) fun f =>
+    Choreo.send ℕ (P' := fun _ => _)
+      (fun w data => let f := (OracleMap.weaken f).f data
+        (fun (i : Fin (f t + 1)) => ⟨i.val + w, w⟩) <$> pure 0)
+      fun a => Choreo.finish (OracleMap.toEmpty _) (pure a) :
+    OracleScript ℕ natSlot.bundle ℕ .empty
+      (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done) ℕ ℕ) :=
+  rfl
+
 end Samples
 
 end Choreo.NotationTests
