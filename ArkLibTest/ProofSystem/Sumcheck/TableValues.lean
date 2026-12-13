@@ -18,6 +18,9 @@ from `ArkLib.ProofSystem.Sumcheck.TableValues`.
   `(3, 5)` when the lowest one is. The output values are those of the tables at the point.
 * **A false claim.** The claim `5` is rejected, for both orders.
 * **No variable.** With `n = 0`, the whole protocol is the last message.
+* **The composed theorems, closed.** On the one-variable table `[0, 1]`, the degree bound is
+  proved (`affine_degree`), and completeness and knowledge soundness of the whole protocol apply
+  with no hypothesis left, so the hypotheses of the composed theorems are satisfiable.
 * **A custom output.** On the table with no variable, the last message with the output map that
   returns the values is complete for the relation that requires them to be the entries of the
   constant table.
@@ -42,6 +45,7 @@ from `ArkLib.ProofSystem.Sumcheck.TableValues`.
 * `runSumcheck`, `runFinal`, `runFinalUnchecked`: the honest runs of the whole protocol with given
   weights, of the last message and of the last message without the check.
 * `wtEq`: the equality weights of the point `(2, 3)`.
+* `affine`, `affine_degree`: the one-variable table `[0, 1]` and the proof of its degree bound.
 * `oneRoundChallenges`, `runInv`: the challenge handler and the honest run of `sumcheckWith` with
   one round, on the zero table with the invariant `invR`.
 * `out₁`, `relOut₁`: the output map and the output relation of that run.
@@ -431,6 +435,51 @@ example (stmt : (F × (Unit × Vector F 2)) × OracleBundle.empty.Data)
       () = some () :=
   T₇.sumcheckKnowledgeStateFunction_extractAlong .highFirst unitWeights ν₇ triv C₇ stmt tr ()
 
+/-! ### A closed instance of the composed theorems -/
+
+/-- **An affine table on one variable**: the table `[0, 1]` over `ZMod 7`, with the summand equal
+to the value. The weighted sum is `1`. -/
+def affine : TableFormula F Unit OracleBundle.empty Unit 1 1 where
+  tables _ _ _ _ := #v[0, 1]
+  formula _ _ v := v[0]
+
+/-- **The degree hypothesis holds on the affine table**: its summand has degree at most `1` in the
+only coordinate. This discharges the degree hypothesis of the composed theorems, which the runs
+never consult. -/
+theorem affine_degree : ∀ x o w, IndividualDegreeLE (affine.summand x o w) 1 := by
+  intro x o w k z hk
+  obtain rfl : k = 0 := by omega
+  refine ⟨Polynomial.X, by simp, ?_⟩
+  intro a
+  rw [Polynomial.eval_X]
+  change evalMle (n := 1) (#v[0, 1] : CMlPolynomialEval F 1) (z.set 0 a hk) = a
+  rw [evalMle_succ (n := 0), evalMle_zero, evalMleLayer_get]
+  change (1 - (z.set 0 a hk)[0]) * 0 + (z.set 0 a hk)[0] * 1 = a
+  simp
+
+/-- The input with the target `1` and the initial point `#v[0]` is in the input relation: the
+side condition holds and `1` is the weighted sum. -/
+example : (((1, ((), #v[0])), ()), ()) ∈ affine.relIn unitWeights triv :=
+  ⟨trivial, by decide⟩
+
+/-- **Completeness of the whole protocol on the affine table**, with no hypothesis left: the
+degree bound is proved by `affine_degree`, and the nodes `0, 1` are injective. -/
+example : Choreo.PerfectlyComplete (affine.sumcheck .lowFirst unitWeights TableFormulaTest.ν₁
+      triv C₁) (affine.relIn unitWeights triv) (affine.relOut triv) :=
+  affine.sumcheck_perfectlyComplete .lowFirst unitWeights TableFormulaTest.ν₁ triv C₁
+    affine_degree (by decide) fun _ _ _ => Codec.coeffs_lawful _
+
+/-- **Knowledge soundness of the whole protocol on the affine table**, with no hypothesis left,
+at the error of one challenge. -/
+example :
+    (Choreo.oracleVerifier (affine.sumcheck .lowFirst unitWeights TableFormulaTest.ν₁ triv
+      C₁)).rbrKnowledgeSoundnessOfNodes
+      (fun c (w : Unit) => (c, w) ∈ affine.relIn unitWeights triv)
+      (fun _ _ o (w : Unit) => (o, w) ∈ affine.relOut triv)
+      ⟨Choreo.uniformDraw (tableProtocolSpec C₁ 1 1)⟩ (tableRbrError C₁) :=
+  affine.sumcheck_rbrKnowledgeSoundness .lowFirst unitWeights TableFormulaTest.ν₁ triv C₁
+    affine_degree (by decide)
+
 /-! ### Axioms of the checked theorems -/
 
 /--
@@ -594,5 +643,12 @@ info: 'Sumcheck.TableFormula.sumcheckWithKnowledgeStateFunction_locallyBounded' 
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.TableFormula.sumcheckWithKnowledgeStateFunction_locallyBounded
+
+/--
+info: 'Sumcheck.TableValuesTest.affine_degree' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableValuesTest.affine_degree
 
 end Sumcheck.TableValuesTest
