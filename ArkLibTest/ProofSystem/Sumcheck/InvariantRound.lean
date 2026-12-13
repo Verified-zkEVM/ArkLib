@@ -30,12 +30,16 @@ on the two-round Sum-check of `f = 1 + 2x₀ + 3x₁ + x₀x₁` over `ZMod 7` a
 * `runRound` and `runLoop`: the honest prover against the verifier of one round and of the loop.
 * `Ψ`: a one-round family over `ZMod 7` whose domain `[(0, 1), (1, x)]` depends on the public
   statement `x`, and whose invariant `x = 0` is restored by exactly one challenge.
+* `Ω`: a one-round family over `ZMod 7` with unit statements and witness, the claim `1` and the
+  honest polynomial `0`, which is consistent for no number of rounds.
 
 ## Main results
 
 * `Φ_honest`, `Φ_sound`: the laws of the family, as examples of `Honest` and `Sound`.
 * `round_error`, `rounds_error`: the knowledge error `1 / 7` of a round and of the loop.
 * `Ψ_honest`, `Ψ_sound`, `Ψ_round_error`: the laws of `Ψ` and the bound `1 / 7` for its round.
+* `Ω_not_consistent`, `Ω_sendMsg_complete`: `Ω` has no consistent horizon, yet its literal message
+  step is complete (`sendMsg_coeffs_perfectlyComplete`).
 
 ## References
 
@@ -412,6 +416,31 @@ example : Nat.card {r // Choreo.sampleBadChallenge (Ψ.relMid C 0) (Ψ.rel 0)
 #guard_msgs in
 #eval (runΨ 3 2 0).2.2.isNone
 
+/-! ### A literal message step that is complete without consistency -/
+
+/-- **A family with a false claim**: unit statements and witness, no oracles, the plain domain,
+the invariant `True`, the claim `1` and the honest polynomial `0`, which sums to `0` over the
+plain domain. -/
+def Ω : InvariantFamily F (fun _ => Unit) OracleBundle.empty Unit 1 where
+  claim _ _ _ _ := 1
+  poly _ _ _ _ := Message.ofFn ![0, 0]
+  domain _ _ := WeightedDomain.plain
+  fix _ _ _ := ()
+  inv _ _ _ _ := True
+
+/-- **`Ω` is consistent for no positive number of rounds**: its first check would need
+`0 = 1`. -/
+theorem Ω_not_consistent (n : ℕ) (hn : 0 < n) : ¬ Ω.Consistent n := by
+  intro H
+  have h := H.check 0 hn () () ()
+  simp [Ω, WeightedDomain.sum_plain, Impl.Representation.evaluate_ofFn, Fin.sum_univ_two] at h
+
+/-- **The literal message step of `Ω` is perfectly complete at `k = 0`**, although `Ω` is not
+consistent, so `sendMsg_perfectlyComplete` does not apply. -/
+theorem Ω_sendMsg_complete :
+    Choreo.PerfectlyComplete (Ω.sendMsg Codec.coeffs 0) (Ω.rel 1) (Ω.relMid Codec.coeffs 0) :=
+  Ω.sendMsg_coeffs_perfectlyComplete 0
+
 /-! ### Axioms of the main theorems -/
 
 /--
@@ -577,5 +606,19 @@ depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Interactive.Choreo.locallyBoundedOfNodes_repeatDownKnowledgeStateFunction_uniform
+
+/--
+info: 'Sumcheck.InvariantFamily.sendMsg_coeffs_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantFamily.sendMsg_coeffs_perfectlyComplete
+
+/--
+info: 'Interactive.Choreo.rbrKnowledgeSoundness_repeatDown' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.rbrKnowledgeSoundness_repeatDown
 
 end Sumcheck.InvariantRoundTest

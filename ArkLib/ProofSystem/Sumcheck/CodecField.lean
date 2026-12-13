@@ -52,8 +52,7 @@ The round with an invariant also transports along the wire. Any knowledge state 
 round with the literal wire `Codec.coeffs`, between any relations and at any error, gives one for
 the round with `divCoeff j`, with the same error and the original extractor read on the decoded
 message (`InvariantFamily.round_divCoeff_rbrKnowledgeSoundness_transport`). It needs no hypothesis
-on the weight. It specializes `InvariantFamily.round_rbrKnowledgeSoundness_transport`, which is the
-transport of leanVM's `Sumcheck.Wire.transport`.
+on the weight. It specializes `InvariantFamily.round_rbrKnowledgeSoundness_transport`.
 
 ## Main definitions
 
@@ -82,6 +81,7 @@ transport of leanVM's `Sumcheck.Wire.transport`.
 
 * The leanVM Sum-check, the source of the decoder that derives the omitted coefficient from the
   running claim.
+* `LeanVM.Protocol.Sumcheck.transport` in leanVM, the source of the transport along the wire.
 -/
 
 @[expose] public section
@@ -361,8 +361,7 @@ theorem InvariantFamily.round_divCoeff_rbrKnowledgeSoundness [Fintype F] [Sample
 challenge, then so is the round with `divCoeff j`, at the same error and between the same
 relations. It needs no hypothesis on the weight of `X ^ j`, on the family or on the prover state,
 and its extractor reads the original one on the decoded message
-(`InvariantFamily.roundTransportKnowledgeStateFunction_extractAlong`). This is leanVM's
-`Sumcheck.Wire.transport`, at the decoder `divCoeff j`. -/
+(`InvariantFamily.roundTransportKnowledgeStateFunction_extractAlong`). -/
 theorem InvariantFamily.round_divCoeff_rbrKnowledgeSoundness_transport [SampleableType F]
     {Stmt : ℕ → Type} {In : OracleBundle} {W : Type} (Φ : InvariantFamily F Stmt In W deg)
     (j : Fin (deg + 1)) (k : ℕ) {Wit WitOut : Type}

@@ -37,8 +37,8 @@ the codec that omits one coefficient and recovers it by dividing by the rule's w
 ## Main results
 
 * `uncheckedDraw_not_sound`: no knowledge soundness of the unchecked draw below error one.
-* Examples that instantiate `divCoeff_lawful_iff`, `divCoeff_determines_iff`,
-  `divCoeff_lawful_boolean_iff` and `divCoeff_lawful_gruen_iff` at each field.
+* The examples check the Boolean and Gruen rules over `ZMod 7`, Gruen's rule over `GF(4)`, and the
+  Boolean rule at zero weight over `ZMod 2`.
 
 ## References
 

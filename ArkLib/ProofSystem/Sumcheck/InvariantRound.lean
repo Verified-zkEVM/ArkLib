@@ -92,8 +92,7 @@ A codec changes only the wire. Any knowledge state function of the round with th
 `Codec.coeffs`, between any relations and at any error, transports to the round with every codec
 `C`, at the same error, and the original extractor reads the decoded message
 (`Φ.roundTransportKnowledgeStateFunction`, `Φ.round_rbrKnowledgeSoundness_transport`). The
-transport needs no hypothesis on the family, on the prover state or on the codec. It is leanVM's
-`Sumcheck.Wire.transport`.
+transport needs no hypothesis on the family, on the prover state or on the codec.
 
 The literal-coefficient wire `Codec.coeffs` sends the `d + 1` coefficients of the round polynomial
 and reads them back with `Message.ofFn`. It round-trips every polynomial of degree at most `d`
@@ -140,12 +139,14 @@ and reads them back with `Message.ofFn`. It round-trips every polynomial of degr
   `Sumcheck.InvariantFamily.round_rbrKnowledgeSoundness_transport`: transport along the wire.
 * `Sumcheck.Codec.coeffs_decode_encode`, `Sumcheck.Codec.coeffs_lawful`: the literal wire
   round-trips.
+* `Sumcheck.InvariantFamily.sendMsg_coeffs_perfectlyComplete`: the literal message step is
+  perfectly complete for every family, with no hypothesis on the family.
 
 ## References
 
 * The leanVM Sum-check round, the source of the family, the checked message and challenge and the
-  bound of `d` bad points, and the leanVM `Sumcheck.Wire.transport`, the source of the transport
-  along the wire.
+  bound of `d` bad points.
+* `LeanVM.Protocol.Sumcheck.transport` in leanVM, the source of the transport along the wire.
 -/
 
 @[expose] public section
@@ -190,7 +191,8 @@ theorem sum_plain (g : Message F d) :
   simp [plain, sum]
 
 /-- **The normalized domain at `α`**: the points `0` and `1` with the weights `1 - α` and `α`, a
-cofactor of the equality factor of a coordinate `α` of an equality point. -/
+coordinate `α` of an equality point. These weights are the values of `(1 - α)(1 - X) + αX` at zero
+and one. -/
 def eqNormalized {F : Type} [CommRing F] (α : F) : WeightedDomain F := [(0, 1 - α), (1, α)]
 
 /-- The rule of the normalized domain at `α` is Gruen's rule at `α`. -/
@@ -207,8 +209,8 @@ end WeightedDomain
 `k`, the statement `x : Stmt k` and the oracle data `o` and prover state `w` give the true claim
 `claim k x o w`. From `x : Stmt (k + 1)` the honest prover's round polynomial is `poly k x o w`, and
 the verifier sums over the weighted domain `domain k x`, which is public. The challenge `r` turns
-`x` into `fix k r x`. The side condition `inv k x o w` is a fact that the round does not touch and
-that a protocol carries. -/
+`x` into `fix k r x`. The side condition `inv k x o w` is for `x : Stmt k`. An honest family
+preserves it under `fix`. -/
 structure InvariantFamily (F : Type) [CommSemiring F] (Stmt : ℕ → Type) (In : OracleBundle)
     (W : Type) (d : ℕ) where
   /-- The true claim at the stage `k`. -/
@@ -240,8 +242,7 @@ def rel (k : ℕ) : Set (((F × Stmt k) × In.Data) × W) :=
 
 /-- **A consistent family for `n` rounds**: at every stage `k < n`, the honest polynomial passes
 the check, and its value at every challenge is the next claim. What knowledge soundness needs of
-the honest polynomials. The stages `k ≥ n` do not exist, and a family may leave them
-unconstrained. -/
+the honest polynomials. Only transitions from `k + 1` to `k` with `k < n` are constrained. -/
 structure Consistent (n : ℕ) : Prop where
   /-- The honest polynomial's weighted sum over its domain is the claim. -/
   check : ∀ k < n, ∀ x o w, (Φ.domain k x).sum (Φ.poly k x o w) = Φ.claim (k + 1) x o w
@@ -429,8 +430,8 @@ variable {F : Type} [Field F] {Stmt : ℕ → Type} {In : OracleBundle} {W : Typ
   [Subsingleton W]
 
 /-- **At most `d` challenges are bad.** Let the family be consistent and sound, and let the
-recorded message pass the check. A challenge `r` is bad when the stage's relation fails at the
-message and the claim after `r` is in the relation of the next stage. If the side condition
+recorded message pass the check. A challenge is bad if some witness fails the intermediate
+relation `Φ.relMid C k` and satisfies `Φ.rel k` after the challenge. If the side condition
 fails, soundness of the family bounds the restoring challenges by `d`. Otherwise the polynomial
 read from the message is not the honest one, since the honest one sums to the true claim and the
 running claim or the polynomial differs, and two polynomials of degree `d` agree at `d` points at
@@ -722,6 +723,26 @@ theorem coeffs_decode_val {m : ℕ} (ρ : Rule F m) (t : F) (p : CompPoly.CPolyn
 
 end Codec
 
+/-! ### The literal message step -/
+
+namespace InvariantFamily
+
+/-- **Completeness of the literal message step, for every family.** The prover sends the
+coefficients of the honest polynomial, and the verifier records them. The relation between the
+message and the challenge holds whatever the claim is: the coefficients read back as the honest
+polynomial (`Codec.coeffs_decode_encode`), and no check has run yet. It needs no consistency of the
+family, unlike `sendMsg_perfectlyComplete`, which serves every lawful codec. -/
+theorem sendMsg_coeffs_perfectlyComplete {R : Type} [CommSemiring R] [DecidableEq R]
+    {Stmt : ℕ → Type} {In : OracleBundle} {W : Type} {d : ℕ}
+    (A : InvariantFamily R Stmt In W d) (k : ℕ) :
+    Choreo.PerfectlyComplete (A.sendMsg Codec.coeffs k)
+      (A.rel (k + 1)) (A.relMid Codec.coeffs k) := by
+  apply Choreo.sendChecked_perfectlyComplete
+  rintro ⟨t, x⟩ o w h
+  exact ⟨rfl, h, Codec.coeffs_decode_encode _ _ _⟩
+
+end InvariantFamily
+
 /-! ### Transport along the wire -/
 
 namespace InvariantFamily
@@ -762,8 +783,7 @@ variable {Wit WitOut : Type} {relIn : (F × Stmt (k + 1)) × In.Data → Wit →
 relations. Below the wire message `m'`, the result is `G` below the coefficients of the polynomial
 that `Φ.decoded C k` reads from `m'`. It is `Interactive.KnowledgeStateFunction.decodeFirst` with
 the decoder `m' ↦ Codec.coeffs.encode (Φ.decoded C k (s, m'))`, and it needs no hypothesis on the
-codec (`validAcceptance_round_decode`). This is the transport of leanVM's `Sumcheck.Wire.transport`
-for rounds with an invariant. -/
+codec (`validAcceptance_round_decode`). -/
 def roundTransportKnowledgeStateFunction
     (G : (Choreo.oracleVerifier (Φ.round Codec.coeffs k)).KnowledgeStateFunction
       (W := fun _ _ => WitOut) relIn (fun _ _ => relOut)) :
@@ -814,7 +834,7 @@ theorem roundTransportKnowledgeStateFunction_locallyBounded {e : ℝ≥0∞}
 literal wire is knowledge sound between any relations at the error `e` for its challenge, then the
 round with every codec `C` is knowledge sound between the same relations at the same error, with
 the extractor of `roundTransportKnowledgeStateFunction`. It needs no hypothesis on the codec, on
-the family or on the prover state. This is leanVM's `Sumcheck.Wire.transport`. -/
+the family or on the prover state. -/
 theorem round_rbrKnowledgeSoundness_transport {e : ℝ≥0∞}
     (h : (Choreo.oracleVerifier (Φ.round Codec.coeffs k)).rbrKnowledgeSoundnessOfNodes
       relIn (fun _ _ => relOut)
