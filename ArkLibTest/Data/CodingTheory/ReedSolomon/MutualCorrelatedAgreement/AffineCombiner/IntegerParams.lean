@@ -10,17 +10,18 @@ import
 /-!
 # Integer affine parameters acceptance cases
 
-This file tests the module
+This file tests the results of
 `ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.IntegerParams`,
 ported from leanVM.
 
-The worked example of Remark 5.3 of [CWYZ26] is
-`(n, d, A, m, D, B) = (2²⁰, 2¹⁸, 576717, 3, 49, 567980)`. It has `M = 6`, Johnson factor `6` at
-the persistence threshold `B` with distance `d + 1`, and Johnson factor `5` at `A - 1` with
-distance `d`, and the tuple is admissible. Changing one parameter breaks one condition: `m = 1`
-breaks only the interpolation inequality, and `B = 2¹⁹` breaks only the Johnson condition
-`n (d + 1) < B²`. A small case checks that the Johnson quotient is floored before the
-multiplication by `max(q, C(n, 2))`.
+The worked example takes `(n, d, A, m, D) = (2²⁰, 2¹⁸, 576717, 3, 49)` from Remark 5.3 of
+[CWYZ26], with the persistence threshold `B = 560000`. It has `M = 6`, Johnson factor `8` at `B`
+for codes with pairwise agreement at most `d + 1`, and Johnson factor `5` at `A - 1` for codes
+with pairwise agreement at most `d`, and the tuple is admissible. Changing one parameter breaks
+one condition: `m = 1` breaks only the interpolation inequality, and `B = 2¹⁹` breaks only the
+Johnson condition `n (d + 1) < B²`. A small case checks that the equation count stops at
+`min(m - 1, M)`, and another that the Johnson quotient is floored before the multiplication by
+`max(q, C(n, 2))`.
 
 ## References
 
@@ -37,10 +38,11 @@ namespace IntegerParamsTest
 /-- The `Z`-degree budget of the worked example is `M = 6`. -/
 example : integerRootBudget (2 ^ 18) 576717 3 49 = 6 := by decide
 
-/-- The Johnson factor at the persistence threshold `B = 567980` with distance `d + 1` is `6`. -/
-example : Code.pairwiseJohnsonListBound (2 ^ 20) (2 ^ 18 + 1) 567980 = 6 := by decide
+/-- The Johnson factor at the persistence threshold `B = 560000` for codes with pairwise agreement
+at most `d + 1` is `8`. -/
+example : Code.pairwiseJohnsonListBound (2 ^ 20) (2 ^ 18 + 1) 560000 = 8 := by decide
 
-/-- The Johnson factor at `A - 1 = 576716` with distance `d` is `5`. -/
+/-- The Johnson factor at `A - 1 = 576716` for codes with pairwise agreement at most `d` is `5`. -/
 example : Code.pairwiseJohnsonListBound (2 ^ 20) (2 ^ 18) (576717 - 1) = 5 := by decide
 
 /-- The interpolation of the worked example has `310378496` equations and `317807462`
@@ -49,7 +51,7 @@ example : interpolationEquations (2 ^ 20) (2 ^ 18) 576717 3 49 = 310378496 ∧
     interpolationUnknowns (2 ^ 18) 576717 3 49 = 317807462 := by decide
 
 /-- The worked example is admissible. -/
-example : IntegerAffineParams (2 ^ 20) (2 ^ 18) 576717 3 49 567980 := by decide
+example : IntegerAffineParams (2 ^ 20) (2 ^ 18) 576717 3 49 560000 := by decide
 
 /-! ## Rejected tuples -/
 
@@ -60,7 +62,7 @@ example : integerRootBudget (2 ^ 18) 576717 1 49 = 2 ∧
     interpolationUnknowns (2 ^ 18) 576717 1 49 = 46759316 := by decide
 
 /-- With `m = 1` the tuple is not admissible. -/
-example : ¬ IntegerAffineParams (2 ^ 20) (2 ^ 18) 576717 1 49 567980 := by decide
+example : ¬ IntegerAffineParams (2 ^ 20) (2 ^ 18) 576717 1 49 560000 := by decide
 
 /-- With `B = 2¹⁹`, `B² = 2³⁸ < n (d + 1) = 2³⁸ + 2²⁰`, and the tuple is not admissible. -/
 example : ¬ IntegerAffineParams (2 ^ 20) (2 ^ 18) 576717 3 49 (2 ^ 19) := by decide
@@ -70,30 +72,41 @@ example : ¬ IntegerAffineParams (2 ^ 20) (2 ^ 18) 576717 3 49 (2 ^ 18 + 1) := b
 
 /-! ## The counts -/
 
+/-- The equation count stops at `min(m - 1, M)`. At `n = 5`, `d = 1`, `A = 5`, `m = 3`, `D = 13`
+the budget is `M = 1 < m - 1`, so the equations are `5 (3 · 14 + 2 · 13) = 340`. Including order
+two would give `400`. -/
+example : integerRootBudget 1 5 3 13 = 1 ∧ interpolationEquations 5 1 5 3 13 = 340 := by decide
+
 /-- The floor comes before the multiplication. At `n = 8`, `d = 1`, `B = 5` the real Johnson
 factor is `8 · 3 / 9 = 8/3`, floored to `2`. With `q = 29 > C(8, 2) = 28` the persistent term is
 `2 · 29 = 58`, below `⌊(8/3) · 29⌋ = 77`. -/
 example : Code.pairwiseJohnsonListBound 8 2 5 = 2 ∧ integerPersistentCount 29 8 1 5 = 58 := by
   decide
 
-/-! Over a field of `2⁶⁴` elements the persistent term of the worked example is `6 · 2⁶⁴`, since
+/-! Over a field of `2⁶⁴` elements the persistent term of the worked example is `8 · 2⁶⁴`, since
 `2⁶⁴ > C(2²⁰, 2)`. `decide` exceeds the recursion depth on `Nat.choose (2²⁰) 2`, so these
 checks use `#eval`. -/
 
 /-- info: true -/
 #guard_msgs in
-#eval integerPersistentCount (2 ^ 64) (2 ^ 20) (2 ^ 18) 567980 = 6 * 2 ^ 64
+#eval integerPersistentCount (2 ^ 64) (2 ^ 20) (2 ^ 18) 560000 = 8 * 2 ^ 64
 
-/-- info: 1280060223766573570158342842785 / 76335169 -/
+/-- info: 1280060223766573570646040973705 / 279458089 -/
 #guard_msgs in
-#eval integerNonpersistentCount (2 ^ 20) (2 ^ 18) 576717 3 49 567980
+#eval integerNonpersistentCount (2 ^ 20) (2 ^ 18) 576717 3 49 560000
 
-/-- info: 1288509035724771772635472341409 / 76335169 -/
+/-- info: 1321300958543461142131274748297 / 279458089 -/
 #guard_msgs in
-#eval integerAffineCount (2 ^ 64) (2 ^ 20) (2 ^ 18) 576717 3 49 567980
+#eval integerAffineCount (2 ^ 64) (2 ^ 20) (2 ^ 18) 576717 3 49 560000
 
-/-! Over a field of `2⁶⁴` elements the worked example gives an affine MCA error below `2⁻⁵⁴`,
-but not below `2⁻⁵⁵`. -/
+/-! Over a field of `2⁶⁴` elements the worked example gives an affine MCA error below `2⁻⁵⁵`. -/
+
+/-- info: true -/
+#guard_msgs in
+#eval decide
+  (integerAffineCount (2 ^ 64) (2 ^ 20) (2 ^ 18) 576717 3 49 560000 * 2 ^ 55 < (2 ^ 64) ^ 2)
+
+/-! At `B = 567980`, the computed upper bound lies in `[2⁻⁵⁵, 2⁻⁵⁴)`. -/
 
 /-- info: true -/
 #guard_msgs in

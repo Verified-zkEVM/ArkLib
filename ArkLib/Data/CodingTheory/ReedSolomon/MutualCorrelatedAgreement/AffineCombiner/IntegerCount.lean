@@ -32,8 +32,8 @@ Let `n` be the domain size and `q` the number of challenges in each coordinate. 
 `integerAffineCount q n d A m D B = J max(q, C(n, 2)) + D² + 4 d² M² D³ (n / (A - B))²`
 challenges have an exceptional candidate, where `J = ⌊n (B - d - 1) / (B² - n (d + 1))⌋` and
 `M = min D ⌊(m A - D - 1) / d⌋`. Outside at most `D² + 4 d² M² D³ (n / (A - B))²` challenges,
-every exceptional candidate is persistent at `B`. The persistent challenges number at most
-`J max(q, C(n, 2))`.
+every exceptional candidate is persistent at `B`. At most `J max(q, C(n, 2))` challenges have a
+persistent exceptional candidate.
 
 For interleaved words with `t` rows over a finite field `F`, the bound holds with `q = |F|` for
 every `t`. When `t = 0`, the empty witness tuples lose no agreement points, so no challenge is

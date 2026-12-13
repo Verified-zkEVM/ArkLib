@@ -34,13 +34,15 @@ The interpolation has
 A tuple is admissible when `1 ≤ d`, `A ≤ n`, `1 ≤ m`, `1 ≤ M`, there are fewer equations than
 unknowns, `d + 1 < B < A` and `n (d + 1) < B²`.
 
-At an admissible tuple, the number of exceptional challenges is at most
+Let `q` be the field size. At an admissible tuple and agreement loss one, the number of
+challenges with an exceptional candidate is at most
 `J max(q, C(n, 2)) + D² + 4 d² M² D³ (n / (A - B))²`, where
 `J = ⌊n (B - d - 1) / (B² - n (d + 1))⌋` is the pairwise Johnson quotient
 `Code.pairwiseJohnsonListBound n (d + 1) B` in `ℕ`. Only `J` is floored, and the floor comes
 before the multiplication by `max(q, C(n, 2))`. Dividing this bound by `q²` gives an upper bound
-on the affine MCA error. `ReedSolomon.card_interleavedAffineExceptional_le_integerAffineCount`
-proves the bound on the number of challenges.
+on the affine MCA error at agreement loss one.
+`ReedSolomon.card_interleavedAffineExceptional_le_integerAffineCount` proves the bound on the
+number of challenges.
 
 ## Main definitions
 
@@ -136,8 +138,8 @@ def integerNonpersistentCount (n d A m D B : ℕ) : ℚ :=
     ((n : ℚ) / ((A - B : ℕ) : ℚ)) ^ 2
 
 /-- The affine MCA count `J max(q, C(n, 2)) + D² + 4 d² M² D³ (n / (A - B))²` at one parameter
-tuple, for a field of `q` elements. Divided by `q²`, it bounds the affine MCA error at
-admissible parameters. -/
+tuple, where `q` is the field size. Divided by `q²`, it bounds the affine MCA error at agreement
+loss one and admissible parameters. -/
 def integerAffineCount (q n d A m D B : ℕ) : ℚ :=
   integerPersistentCount q n d B + integerNonpersistentCount n d A m D B
 
