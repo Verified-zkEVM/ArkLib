@@ -44,6 +44,10 @@ later stage uses it for the closeness of the message to the old word.
   `oodOutRel`, with no bad event.
 * `Whir.oodSeqRel`, `Whir.oodSeqKnowledgeStateFunction`: the state function of the sequence, from
   `oodInRel` to `oodOutRel`, by `Choreo.repeatUpKnowledgeStateFunction`.
+* `Whir.restrictRelOut`: a knowledge state function for a smaller output relation.
+* `Whir.oodStepUniqueKnowledgeStateFunction`, `Whir.oodBlockUniqueKnowledgeStateFunction`,
+  `Whir.oodSeqUniqueKnowledgeStateFunction`: the named state functions from the candidate-list
+  input relation to `UniqueCandidateRel`. The sequence one is defined for every `s`.
 
 ## Main statements
 
@@ -64,6 +68,13 @@ later stage uses it for the closeness of the message to the old word.
   `Whir.oodSeq_rbrKnowledgeSoundness_unique`: the specializations to the output relation
   `UniqueCandidateRel`, with the input relation of the membership in the candidate list. The
   sequence version holds for every `s`.
+* `Whir.oodStepUniqueKnowledgeStateFunction_extractAlong`,
+  `Whir.oodBlockUniqueKnowledgeStateFunction_extractAlong`,
+  `Whir.oodSeqUniqueKnowledgeStateFunction_extractAlong`: the extractors of the unique-candidate
+  state functions are the identity.
+* `Whir.oodStepUniqueKnowledgeStateFunction_locallyBounded`,
+  `Whir.oodBlockUniqueKnowledgeStateFunction_locallyBounded`,
+  `Whir.oodSeqUniqueKnowledgeStateFunction_locallyBounded`: their local bounds.
 * `Whir.rbrKnowledgeSoundnessOfNodes_of_relOut_le`: a smaller output relation keeps
   round-by-round knowledge soundness.
 
@@ -118,6 +129,23 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι : Type} [Fintype �
 
 /-! ## Restricting the output relation -/
 
+/-- **A knowledge state function for a smaller output relation.** The state function `K` of the
+verifier `V` for the output relation `relOut` is also one for any output relation `relOut'` that
+implies `relOut`. The states, the witnesses and the extractor stay those of `K`, since fewer
+outputs are valid (`KnowledgeStateFunction.restrictOutput`). -/
+def restrictRelOut {StmtIn StmtOut : Type}
+    {spec : OracleProtocolSpec} {inputOracles outputOracles : OracleBundle}
+    {WitIn : (StmtIn × inputOracles.Data) → Type}
+    {W : (StmtIn × inputOracles.Data) → OracleTranscript spec → Type}
+    {V : OracleVerifier spec StmtIn StmtOut inputOracles outputOracles}
+    {relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop}
+    {relOut relOut' : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript spec) →
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop}
+    (K : V.KnowledgeStateFunction relIn relOut)
+    (hle : ∀ stmt tr out w, relOut' stmt tr out w → relOut stmt tr out w) :
+    V.KnowledgeStateFunction relIn relOut' :=
+  K.restrictOutput fun stmt tr w ⟨out, hdecision, hout⟩ => ⟨out, hdecision, hle stmt tr out w hout⟩
+
 /-- **A smaller output relation keeps round-by-round knowledge soundness.** If the verifier is
 round-by-round knowledge sound for the output relation `relOut`, it is so for any output relation
 `relOut'` that implies `relOut`, with the same draw and errors. Fewer outputs are valid, so the
@@ -138,9 +166,7 @@ theorem rbrKnowledgeSoundnessOfNodes_of_relOut_le {StmtIn StmtOut : Type}
     V.rbrKnowledgeSoundnessOfNodes relIn relOut' draw ε := by
   rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded] at h ⊢
   obtain ⟨K, hK⟩ := h
-  refine ⟨K.restrictOutput ?_, hK⟩
-  rintro stmt tr w ⟨out, hdecision, hout⟩
-  exact ⟨out, hdecision, hle stmt tr out w hout⟩
+  exact ⟨restrictRelOut K hle, hK⟩
 
 /-! ## Relations and collisions -/
 
@@ -309,6 +335,28 @@ theorem oodStepOutKnowledgeStateFunction_extractAlong
   unfold oodStepOutKnowledgeStateFunction
   rw [badEventsKnowledgeStateFunction_extractAlong]
 
+/-- **The state function of `oodStep` for a unique candidate**, from `oodInRel` with `keep` the
+membership in the candidate list to `UniqueCandidateRel`. It is `oodStepKnowledgeStateFunction`
+restricted to the output relation `UniqueCandidateRel`, which implies `oodOutRel`: a unique
+candidate excludes `MultiCandidate`. -/
+def oodStepUniqueKnowledgeStateFunction (hidx : CoversIdx idx) :
+    (oracleVerifier (oodStep (B := B) P idx)).KnowledgeStateFunction
+      (W := fun _ _ => Fin (2 ^ (k + c)) → F)
+      (oodInRel fun o m => m ∈ candidates C k A (word o))
+      (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1)) :=
+  restrictRelOut
+    (oodStepKnowledgeStateFunction P idx C A word (fun o m => m ∈ candidates C k A (word o))
+      hidx)
+    fun _ _ _ _ h => Or.inl ⟨h.candidateRel, h.candidateRel.1⟩
+
+/-- **The extractor of `oodStep` for a unique candidate is the identity**: along every transcript
+it returns the output witness. -/
+theorem oodStepUniqueKnowledgeStateFunction_extractAlong (hidx : CoversIdx idx)
+    (x : List (LinearClaim F (k + c)) × B.Data)
+    (tr : OracleTranscript (oodStepSpec F Chal idx.length)) (w : Fin (2 ^ (k + c)) → F) :
+    (oodStepUniqueKnowledgeStateFunction P idx C A word hidx).extractAlong x tr w = some w := by
+  sorry
+
 variable [SampleableType Chal]
 
 /-- **The collision bound of a step.** Let `P` obey its collision bound, and let the candidate list
@@ -384,12 +432,27 @@ theorem oodStepOut_rbrKnowledgeSoundness :
     ⟨oodStepOutKnowledgeStateFunction P idx C A word keep,
       oodStepOutKnowledgeStateFunction_locallyBounded P idx C A word keep⟩
 
+/-- **The state function of `oodStep` for a unique candidate is locally bounded**, with the uniform
+sampler and the error `ENNReal.ofReal (P.collisionProbBound L)` at the challenge, the error of
+`oodStepKnowledgeStateFunction_locallyBounded`. -/
+theorem oodStepUniqueKnowledgeStateFunction_locallyBounded [Fintype Chal] [Fintype Idx]
+    (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
+    (hidx : CoversIdx idx) :
+    KnowledgeStateFunction.LocallyBoundedOfNodes
+      (oodStepUniqueKnowledgeStateFunction P idx C A word hidx)
+      ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩
+      (fun _ => ENNReal.ofReal (P.collisionProbBound L)) := by
+  sorry
+
 /-- **Round-by-round knowledge soundness of `oodStep` for a unique candidate.** The input
 relation is `oodInRel` with `keep` the membership in the candidate list, and the output relation is
 `UniqueCandidateRel`: the witness is the only candidate that satisfies the pending claims. The
 sampler and the error are those of `oodStep_rbrKnowledgeSoundness`, and so is the extractor, the
-identity (`oodStepKnowledgeStateFunction`). The statement is the restriction of that theorem to
-the first disjunct of `oodOutRel`, since a unique candidate excludes `MultiCandidate`. -/
+identity. It is the existence of the named state function `oodStepUniqueKnowledgeStateFunction`,
+locally bounded by `oodStepUniqueKnowledgeStateFunction_locallyBounded`
+(`rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded`). The state function is the restriction
+of `oodStepKnowledgeStateFunction` to the first disjunct of `oodOutRel`, since a unique candidate
+excludes `MultiCandidate`. -/
 theorem oodStep_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
     (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
     (hidx : CoversIdx idx) :
@@ -456,6 +519,28 @@ theorem oodBlockKnowledgeStateFunction_extractAlong (hidx : CoversIdx idx)
   unfold oodBlockKnowledgeStateFunction
   rw [badEventsKnowledgeStateFunction_extractAlong]
 
+/-- **The state function of `oodBlock` for a unique candidate**, from `oodInRel` with `keep` the
+membership in the candidate list to `UniqueCandidateRel`. It is `oodBlockKnowledgeStateFunction`
+restricted to the output relation `UniqueCandidateRel`, which implies `oodOutRel`. -/
+def oodBlockUniqueKnowledgeStateFunction (hidx : CoversIdx idx) :
+    (oracleVerifier (oodBlock (B := B) P s idx)).KnowledgeStateFunction
+      (W := fun _ _ => Fin (2 ^ (k + c)) → F)
+      (oodInRel fun o m => m ∈ candidates C k A (word o))
+      (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1)) :=
+  restrictRelOut
+    (oodBlockKnowledgeStateFunction P s idx C A word (fun o m => m ∈ candidates C k A (word o))
+      hidx)
+    fun _ _ _ _ h => Or.inl ⟨h.candidateRel, h.candidateRel.1⟩
+
+/-- **The extractor of `oodBlock` for a unique candidate is the identity**: along every transcript
+it returns the output witness. -/
+theorem oodBlockUniqueKnowledgeStateFunction_extractAlong (hidx : CoversIdx idx)
+    (x : List (LinearClaim F (k + c)) × B.Data)
+    (tr : OracleTranscript (oodBlockSpec F Chal s idx.length)) (w : Fin (2 ^ (k + c)) → F) :
+    (oodBlockUniqueKnowledgeStateFunction P s idx C A word hidx).extractAlong x tr w =
+      some w := by
+  sorry
+
 variable [SampleableType Chal]
 
 /-- **The collision bound of a block.** Let `P` obey its collision bound, and let the candidate
@@ -499,10 +584,25 @@ theorem oodBlock_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.Coll
     (fun x => ⟨prob_oodBlockBad_le P s C A word hP L x.2 (hL x.2), fun _ _ _ => trivial⟩)
     fun x tr w _ hout => oodBlock_knowledgeTerminal P s idx C A word keep hidx x tr w hout
 
+/-- **The state function of `oodBlock` for a unique candidate is locally bounded**, with the
+uniform sampler and the error `ENNReal.ofReal ((P.block s).collisionProbBound L)` at the challenge
+tuple, the error of `oodBlockKnowledgeStateFunction_locallyBounded`. -/
+theorem oodBlockUniqueKnowledgeStateFunction_locallyBounded [Fintype Chal] [Fintype Idx]
+    (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
+    (hidx : CoversIdx idx) :
+    KnowledgeStateFunction.LocallyBoundedOfNodes
+      (oodBlockUniqueKnowledgeStateFunction P s idx C A word hidx)
+      ⟨uniformDraw (oodBlockSpec F Chal s idx.length)⟩
+      (fun _ => ENNReal.ofReal ((P.block s).collisionProbBound L)) := by
+  sorry
+
 /-- **Round-by-round knowledge soundness of `oodBlock` for a unique candidate.** The input
 relation is `oodInRel` with `keep` the membership in the candidate list, and the output relation is
 `UniqueCandidateRel`. The sampler and the error are those of `oodBlock_rbrKnowledgeSoundness`, and
-so is the extractor, the identity (`oodBlockKnowledgeStateFunction`). -/
+so is the extractor, the identity. It is the existence of the named state function
+`oodBlockUniqueKnowledgeStateFunction`, locally bounded by
+`oodBlockUniqueKnowledgeStateFunction_locallyBounded`
+(`rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded`). -/
 theorem oodBlock_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
     (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
     (hidx : CoversIdx idx) :
@@ -627,6 +727,41 @@ theorem oodSeqKnowledgeStateFunction_extractAlong (s : ℕ) (hs : 0 < s) (hidx :
       (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length)))
       (fun _ _ w => w) (fun _ _ _ _ h => Or.inl h) y t m
 
+/-- **The state function of `oodSeq` for a unique candidate**, from `oodInRel` with `keep` the
+membership in the candidate list to `UniqueCandidateRel`, for every number of steps `s`.
+
+With `s = 0` the stage outputs its input claims unchanged. The state function is
+`badEventsKnowledgeStateFunction` with the bad event `.done` and the identity leaf: a unique
+candidate that satisfies the claims is a candidate that satisfies them, which is `oodInRel`
+(`UniqueCandidateRel.candidateRel`). With `s + 1` steps it is `oodSeqKnowledgeStateFunction`
+restricted to the output relation `UniqueCandidateRel`, which implies `oodOutRel`. -/
+def oodSeqUniqueKnowledgeStateFunction (s : ℕ) (hidx : CoversIdx idx) :
+    (oracleVerifier (oodSeq (B := B) P s idx)).KnowledgeStateFunction
+      (W := fun _ _ => Fin (2 ^ (k + c)) → F)
+      (oodInRel fun o m => m ∈ candidates C k A (word o))
+      (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1)) :=
+  match s with
+  | 0 =>
+    badEventsKnowledgeStateFunction (oodSeq (B := B) P 0 idx)
+      (oodInRel fun o m => m ∈ candidates C k A (word o))
+      (UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
+      (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length)))
+      (fun _ _ w => w) fun _ _ _ _ h => Or.inl h.candidateRel
+  | s + 1 =>
+    restrictRelOut
+      (oodSeqKnowledgeStateFunction P idx C A word (fun o m => m ∈ candidates C k A (word o))
+        (s + 1) (Nat.succ_pos s) hidx)
+      fun _ _ _ _ h => Or.inl ⟨h.candidateRel, h.candidateRel.1⟩
+
+/-- **The extractor of `oodSeq` for a unique candidate is the identity**: along every transcript it
+returns the output witness, for every number of steps `s`. -/
+theorem oodSeqUniqueKnowledgeStateFunction_extractAlong (s : ℕ) (hidx : CoversIdx idx)
+    (x : List (LinearClaim F (k + c)) × B.Data)
+    (tr : OracleTranscript (oodSeqSpec F Chal s idx.length)) (w : Fin (2 ^ (k + c)) → F) :
+    (oodSeqUniqueKnowledgeStateFunction P idx C A word s hidx).extractAlong x tr w =
+      some w := by
+  sorry
+
 variable [SampleableType Chal]
 
 /-- **The errors of `oodSeq`**: the error `e` at the challenge of step `0` of the loop, and `0` at
@@ -688,10 +823,26 @@ theorem oodSeq_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.Collis
     ⟨oodSeqKnowledgeStateFunction P idx C A word keep s hs hidx,
       oodSeqKnowledgeStateFunction_locallyBounded P idx C A word keep hP s hs L hL hidx⟩
 
+/-- **The state function of `oodSeq` for a unique candidate is locally bounded**, with the uniform
+sampler and the error of `oodSeqKnowledgeStateFunction_locallyBounded`, for every number of steps
+`s`: the error `ENNReal.ofReal (P.collisionProbBound L)` at the challenge of step `0`, and `0` at
+the others (`oodSeqError`). With `s = 0` the protocol has no challenge. -/
+theorem oodSeqUniqueKnowledgeStateFunction_locallyBounded [Fintype Chal] [Fintype Idx]
+    (hP : P.CollisionBound) (s : ℕ) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
+    (hidx : CoversIdx idx) :
+    KnowledgeStateFunction.LocallyBoundedOfNodes
+      (oodSeqUniqueKnowledgeStateFunction P idx C A word s hidx)
+      ⟨uniformDraw (oodSeqSpec F Chal s idx.length)⟩
+      (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) := by
+  sorry
+
 /-- **Round-by-round knowledge soundness of `oodSeq` for a unique candidate.** The input relation
 is `oodInRel` with `keep` the membership in the candidate list, and the output relation is
 `UniqueCandidateRel`. The sampler and the error are those of `oodSeq_rbrKnowledgeSoundness`
-(`oodSeqError`). The extractor is the identity.
+(`oodSeqError`). The extractor is the identity. It is the existence of the named state function
+`oodSeqUniqueKnowledgeStateFunction`, locally bounded by
+`oodSeqUniqueKnowledgeStateFunction_locallyBounded`
+(`rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded`).
 
 The statement holds for every `s`, including `s = 0`. For `s > 0` it restricts
 `oodSeq_rbrKnowledgeSoundness` to the first disjunct of `oodOutRel`, with the same named state

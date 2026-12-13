@@ -38,7 +38,9 @@ Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17` and `ZMod 3`.
 * **Plain commit.** The stage preserves a Boolean witness independently of the new oracle word.
 * **A unique candidate.** At threshold `4` with no claims, the first line is the unique candidate
   (`UniqueCandidateRel`), and a sequence of no steps is knowledge sound for it
-  (`oodSeq_rbrKnowledgeSoundness_unique` at `s = 0`).
+  (`oodSeq_rbrKnowledgeSoundness_unique` at `s = 0`). The named state functions of the unique
+  candidate compile without `noncomputable`, and the extractor of the sequence of no steps returns
+  its witness.
 * **The overflow read-back.** The extractor of `commitOverflow` returns the low entries followed by
   the high entries, whatever the oracle word holds.
 * **The statements.** The lemma `oodCollision_of_multiCandidate` and the degree lemma
@@ -462,6 +464,29 @@ example :
   oodSeq_rbrKnowledgeSoundness_unique (k := 0) (c := 1) (B := OracleBundle.empty) P1 [()]
     E1.toEvaluableCode 4 (fun _ => w) (OutOfDomainSample.monomial_collisionBound dom17 1) 0 1
     (fun _ => by rw [candidates_four]; simp) covers_unit
+
+/-- The unique-candidate state function of a step compiles without `noncomputable`. -/
+def testStepUnique := @Whir.oodStepUniqueKnowledgeStateFunction
+
+/-- The unique-candidate state function of a block compiles without `noncomputable`. -/
+def testBlockUnique := @Whir.oodBlockUniqueKnowledgeStateFunction
+
+/-- The unique-candidate state function of a sequence compiles without `noncomputable`. -/
+def testSeqUnique := @Whir.oodSeqUniqueKnowledgeStateFunction
+
+-- The extractor of a sequence of no steps returns the output witness, here the first line.
+/-- info: true -/
+#guard_msgs in
+#eval ((oodSeqUniqueKnowledgeStateFunction (B := OracleBundle.empty) (Chal := F17) P1 [()]
+    E1.toEvaluableCode 4 (fun _ => w) 0 covers_unit).extractAlong ([], ()) ⟨⟩ (line 1 2)) ==
+  some (line 1 2)
+
+-- It is the identity, so it does not return the first line for another witness.
+/-- info: true -/
+#guard_msgs in
+#eval ((oodSeqUniqueKnowledgeStateFunction (B := OracleBundle.empty) (Chal := F17) P1 [()]
+    E1.toEvaluableCode 4 (fun _ => w) 0 covers_unit).extractAlong ([], ()) ⟨⟩ (line 3 5)) !=
+  some (line 1 2)
 
 /-- Both coordinates give the same answer on the two lines. -/
 example : oodCollision (k := 0) (c := 1) (P1.block 2)
@@ -893,5 +918,53 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms WhirSecurityTest.uniqueCandidateRel_line12
+
+/-- info: 'Whir.oodStepUniqueKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.oodStepUniqueKnowledgeStateFunction_extractAlong
+
+/-- info: 'Whir.oodStepUniqueKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.oodStepUniqueKnowledgeStateFunction_locallyBounded
+
+/-- info: 'Whir.oodBlockUniqueKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.oodBlockUniqueKnowledgeStateFunction_extractAlong
+
+/-- info: 'Whir.oodBlockUniqueKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.oodBlockUniqueKnowledgeStateFunction_locallyBounded
+
+/-- info: 'Whir.oodSeqUniqueKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.oodSeqUniqueKnowledgeStateFunction_extractAlong
+
+/-- info: 'Whir.oodSeqUniqueKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.oodSeqUniqueKnowledgeStateFunction_locallyBounded
 
 end WhirSecurityTest

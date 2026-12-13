@@ -47,8 +47,10 @@ relation that forgets the new word.
   `commitOverflow` it is `fun out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2)`. The output
   statement is the input statement with the high part `out.1.2`.
 * **Leaf of the overflow stage.** The leaf is `fun _ tr w => Fin.append w tr.2.1`, built from the
-  clear message of the transcript. An identity leaf is impossible, since the output witness has
-  `2 ^ (k' + c')` coefficients and the input witness has `ℓ` more.
+  clear message of the transcript. Positive overflow, `0 < ℓ`, needs the clear high part to rebuild
+  the witness: the output witness has `2 ^ (k' + c')` coefficients and the input witness has `ℓ`
+  more, so an identity leaf cannot work. At `ℓ = 0` the same `Fin.append` also works. It appends
+  the empty high part.
 * **Errors.** The protocols have no challenge node, so every error function is the zero function.
 
 ## References
