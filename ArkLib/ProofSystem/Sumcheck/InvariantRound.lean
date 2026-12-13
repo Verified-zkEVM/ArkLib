@@ -194,6 +194,8 @@ structure InvariantFamily (F : Type) [CommSemiring F] (Stmt : ℕ → Type) (In 
 
 namespace InvariantFamily
 
+section Defs
+
 variable {F : Type} [CommSemiring F] {Stmt : ℕ → Type} {In : OracleBundle} {W : Type} {d : ℕ}
   (Φ : InvariantFamily F Stmt In W d)
 
@@ -368,9 +370,13 @@ theorem rounds_completeness (n : ℕ) (H : Φ.Honest n)
 
 /-! ### Knowledge soundness -/
 
+end Defs
+
 section Soundness
 
-variable [IsDomain F] [Finite F] [Subsingleton W]
+variable {F : Type} [Field F] {Stmt : ℕ → Type} {In : OracleBundle} {W : Type} {d : ℕ}
+  (Φ : InvariantFamily F Stmt In W d) (C : Codec F d) (k : ℕ) [DecidableEq F] [Finite F]
+  [Subsingleton W]
 
 /-- **At most `d` challenges are bad.** Let the family be consistent and sound, and let the
 recorded message pass the check. A challenge `r` is bad when the stage's relation fails at the
@@ -378,7 +384,9 @@ message and the claim after `r` is in the relation of the next stage. If the sid
 fails, soundness of the family bounds the restoring challenges by `d`. Otherwise the polynomial
 read from the message is not the honest one, since the honest one sums to the true claim and the
 running claim or the polynomial differs, and two polynomials of degree `d` agree at `d` points at
-most. The prover state is a subsingleton, so the state of the bad event is the given one. -/
+most. The prover state is a subsingleton, so the state of the bad event is the given one. Soundness
+needs a field: in the Boolean semiring (`+` is OR, `*` is AND), `1` and `1 + X` agree at every
+point, so two distinct polynomials of degree `1` can agree everywhere. -/
 theorem card_sampleBadChallenge_le {n : ℕ} (hk : k < n) (H : Φ.Consistent n) (S : Φ.Sound n)
     (s : MidStmt Stmt C k)
     (o : In.Data) (hc : Φ.passes C k s = true) :
