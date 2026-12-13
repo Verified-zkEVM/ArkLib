@@ -77,9 +77,9 @@ section Coefficients
 variable {K : Type*} [CommRing K]
 
 /-- Two polynomials without constant term that agree below `n` have `b`-th powers that agree
-below `n + b - 1`, for `b ≥ 1`. -/
+below `n + (b - 1)`. At `b = 0` both powers are `1`. -/
 theorem coeff_pow_eq_of_agree {ε π : K[X]} (hε : ε.coeff 0 = 0) (hπ : π.coeff 0 = 0) {n : ℕ}
-    (hagree : ∀ i < n, ε.coeff i = π.coeff i) {b m : ℕ} (hb : 1 ≤ b) (hm : m + 1 < n + b) :
+    (hagree : ∀ i < n, ε.coeff i = π.coeff i) {b m : ℕ} (hm : m < n + (b - 1)) :
     (ε ^ b).coeff m = (π ^ b).coeff m := by
   have hX : X ∣ ε := X_dvd_iff.mpr hε
   have hX' : X ∣ π := X_dvd_iff.mpr hπ
@@ -164,10 +164,8 @@ theorem eq_numerators_of_root (Rshift : K[X][X]) (s : K) (hs : s ≠ 0)
         ring
       · simp only [h0, ↓reduceIte, add_zero]
         by_cases hab : 2 ≤ 2 * a + b
-        · have hcoeff : (ε ^ b).coeff (t + 1 - a) = (π ^ b).coeff (t + 1 - a) := by
-            rcases Nat.eq_zero_or_pos b with hb | hb
-            · subst hb; simp
-            · exact coeff_pow_eq_of_agree hε0 hπ0 hagree hb (by omega)
+        · have hcoeff : (ε ^ b).coeff (t + 1 - a) = (π ^ b).coeff (t + 1 - a) :=
+            coeff_pow_eq_of_agree hε0 hπ0 hagree (by omega)
           have hp : s ^ (2 * a + b) = s ^ 2 * s ^ (2 * a + b - 2) := by
             rw [← pow_add]; congr 1; omega
           rw [hcoeff, hp]

@@ -9,6 +9,7 @@ import ArkLib.Interactive.Choreo.Projection
 import ArkLib.ProofSystem.Fri.ExtractionCost
 import ArkLib.ProofSystem.Fri.Knowledge
 import ArkLib.ProofSystem.Fri.MeasuredKnowledge
+import ArkLib.ProofSystem.Fri.MeasuredKnowledgeSoundness
 import Mathlib.Algebra.Field.ZMod
 
 /-!
@@ -48,6 +49,13 @@ eight-point coset `3 * ⟨2⟩`, with two binary folds, final degree bound `1`, 
    and the charge fits the budget `extractCostBound 3 schedule 1 1`. With the final polynomial `X`
    the guard fails, and the program returns `0` with no instruction. The main statements of
    `MeasuredKnowledge.lean` depend only on the standard axioms.
+9. Knowledge soundness with a measured extractor (`MeasuredKnowledgeSoundness.lean`). The program
+   `friStraightLineProgram` of the straight-line extractor returns `some p₀` on the transcripts of
+   item 8 whose guard passes, charges exactly the instructions of `extractProgram` there, and
+   fits the budget `extractCostBound 3 schedule 1 1`. When the guard fails it returns `some 0`
+   with no instruction. `fri_classicalKnowledgeSoundnessWithResources_le` instantiates on the
+   fixture at the parameters of item 7, with the closed-form error. The new statements depend
+   only on the standard axioms.
 -/
 
 /--
@@ -132,6 +140,27 @@ info: 'Fri.programAlong_budget_friMeasuredStages_le_closedForm' depends on axiom
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Fri.programAlong_budget_friMeasuredStages_le_closedForm
+
+/--
+info: 'Fri.run_friStraightLineProgram' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.run_friStraightLineProgram
+
+/--
+info: 'Fri.fri_classicalKnowledgeSoundnessWithResources' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.fri_classicalKnowledgeSoundnessWithResources
+
+/--
+info: 'Fri.fri_classicalKnowledgeSoundnessWithResources_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.fri_classicalKnowledgeSoundnessWithResources_le
 
 namespace Fri.KnowledgeTest
 
@@ -367,6 +396,40 @@ private def inputChangedAtOne : ZMod 17 → ZMod 17 := changedAt [1] 0
   ((CPolynomial.X : CPolynomial (ZMod 17)).val.size == 2, r.1, r.2.1 == some 0,
     costKinds.all fun kind => runCharge M.program () kind = 0)
 
+/-! ### The straight-line extractor of `fri` -/
+
+/-- The program of the straight-line extractor of `fri` on the fixture with two queries, at the
+input word `v` and the transcript `tr`, with the output witness `Unit`. -/
+private def straightLine (v : ZMod 17 → ZMod 17)
+    (tr : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 2)) :=
+  friStraightLineProgram domain schedule scheduleFits 1 2 0 0 (WitOut := fun _ => Unit)
+    (friInput v) tr
+
+-- On the honest words, and with the input word changed at `domain 1`, the program of the
+-- straight-line extractor returns `some p₀`, and its charge fits the budget
+-- `extractCostBound 3 schedule 1 1` of `fri_classicalKnowledgeSoundnessWithResources`.
+/-- info: [(true, true), (true, true)] -/
+#guard_msgs in
+#eval [word₀ 0, inputChangedAtOne].map fun v =>
+  let P := straightLine v (friTranscript (finalWords 1) finalStmt.2 ![0, 5])
+  (P.run () == some p₀, costKinds.all fun kind => runCharge P () kind ≤ budget kind)
+
+-- When the guard passes, the program of the straight-line extractor charges exactly the
+-- instructions of `extractProgram` on the words of the transcript: decoding and every other stage
+-- are free.
+/-- info: [true, true] -/
+#guard_msgs in
+#eval [(word₀ 0, finalWords), (inputChangedAtOne, changedAt [1])].map fun (v, w) =>
+  let P := straightLine v (friTranscript (finalWords 1) finalStmt.2 ![0, 5])
+  costKinds.map (runCharge P ()) == costKinds.map (extractRun w).2
+
+-- With the final polynomial `X` the guard fails: the program returns `some 0` with no instruction.
+/-- info: (true, true) -/
+#guard_msgs in
+#eval
+  let P := straightLine (word₀ 0) (friTranscript (finalWords 1) CPolynomial.X ![0, 5])
+  (P.run () == some 0, costKinds.all fun kind => runCharge P () kind = 0)
+
 /-! ### Knowledge soundness on the fixture -/
 
 /-- Uniform challenges in `ZMod 17 = Fin 17`. -/
@@ -500,6 +563,26 @@ example :
       ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 8)⟩
       (friRbrError domain schedule 1 8 (1 / 8) (5 / 16)) :=
   fri_rbrKnowledgeSoundness domain schedule scheduleFits 1 8 (1 / 8) (5 / 16) _
+
+/-- **Knowledge soundness with a measured extractor** of `fri` on the fixture at the parameters of
+this section, with the closed-form error `foldingError 0 + foldingError 1 + (7 / 8) ^ 8`, for every
+output decoder and the output relation `Set.univ`. Every execution path of the extractor's program
+costs at most `extractCostBound 3 schedule 1 1`. -/
+example {ProverOut WitOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (WitOut := WitOut) (OracleVerifier.Output (FinalStatement (ZMod 17) 1)
+        (historySlot (ZMod 17) 1).bundle) Unit) :
+    OracleVerifier.classicalKnowledgeSoundnessWithResources
+      (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8))
+      (.ofStateless ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 8)⟩)
+      {z | proximityRelation domain schedule 1 (5 / 16) z.1 z.2} Set.univ D
+      (friStraightLineExtractor domain schedule scheduleFits 1 8 (1 / 8) (5 / 16))
+      (∑ j, (foldingError (ω := domain) schedule 1 (1 / 8) j : ℝ≥0∞) +
+        ENNReal.ofReal (1 - min (1 / 8 : ℝ) (5 / 16)) ^ 8)
+      (friStraightLineProgram domain schedule scheduleFits 1 8 (1 / 8) (5 / 16))
+      (fun _ _ => extractCostBound 3 schedule 1 1) :=
+  fri_classicalKnowledgeSoundnessWithResources_le domain schedule scheduleFits 1 8 (1 / 8) (5 / 16)
+    Set.univ D
 
 open PFunctor FreeM in
 /-- **An error below one.** With `θ = 1 / 8`, `δ = 5 / 16` and `l = 8` queries, the errors

@@ -94,6 +94,9 @@ or returns a witness whose pair with the input is not in the input relation.
    `OfRoundByRound/Trace` (a supported run's cache and verdict), `OfRoundByRound/BadKey`
    (acceptance with an output in the output language on a false input lands on a bad key) and
    `OfRoundByRound/Charge` (the union bound over the charged keys).
+4. `Measured` and `MeasuredOfRoundByRound`: knowledge soundness with one extractor for every
+   query budget that runs a measured program, and its proof from round-by-round knowledge
+   soundness.
 
 `Completion` and `Honest` serve replay and the Fiat–Shamir compiler and extractor. `Completion`
 shows that every challenge answer of a supported completion is in the final cache
@@ -111,7 +114,10 @@ classical cached experiment (`Verifier.experiment_srGame_ofProverStrategy`).
   can carry salt in its prover messages, and the salt is then part of every later node. The
   former game with a separate prover-chosen salt field per round has no dedicated theorem here.
 * Oracle verifiers enter through their plain image `OracleVerifier.toPlain`.
-* Measured extraction, which bounds the extractor's cost, is not ported to this game.
+* The notions of `Notions` and the theorems of `OfRoundByRound` bound probabilities only and
+  place no resource bound on the extractor. `Measured` adds the cost-indexed form
+  `Verifier.srKnowledgeSoundnessWithResources`, and `MeasuredOfRoundByRound` proves it from a
+  measured knowledge state function.
 
 ## References
 
