@@ -355,7 +355,8 @@ theorem oodStepUniqueKnowledgeStateFunction_extractAlong (hidx : CoversIdx idx)
     (x : List (LinearClaim F (k + c)) × B.Data)
     (tr : OracleTranscript (oodStepSpec F Chal idx.length)) (w : Fin (2 ^ (k + c)) → F) :
     (oodStepUniqueKnowledgeStateFunction P idx C A word hidx).extractAlong x tr w = some w := by
-  sorry
+  exact oodStepKnowledgeStateFunction_extractAlong P idx C A word
+    (fun o m => m ∈ candidates C k A (word o)) hidx x tr w
 
 variable [SampleableType Chal]
 
@@ -442,7 +443,8 @@ theorem oodStepUniqueKnowledgeStateFunction_locallyBounded [Fintype Chal] [Finty
       (oodStepUniqueKnowledgeStateFunction P idx C A word hidx)
       ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩
       (fun _ => ENNReal.ofReal (P.collisionProbBound L)) := by
-  sorry
+  exact oodStepKnowledgeStateFunction_locallyBounded P idx C A word
+    (fun o m => m ∈ candidates C k A (word o)) hP L hL hidx
 
 /-- **Round-by-round knowledge soundness of `oodStep` for a unique candidate.** The input
 relation is `oodInRel` with `keep` the membership in the candidate list, and the output relation is
@@ -461,10 +463,9 @@ theorem oodStep_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
       (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
       ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩
       (fun _ => ENNReal.ofReal (P.collisionProbBound L)) := by
-  refine rbrKnowledgeSoundnessOfNodes_of_relOut_le
-    (oodStep_rbrKnowledgeSoundness P idx C A word
-      (fun o m => m ∈ candidates C k A (word o)) hP L hL hidx) ?_
-  exact fun _ _ _ _ h => Or.inl ⟨h.candidateRel, h.candidateRel.1⟩
+  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨oodStepUniqueKnowledgeStateFunction P idx C A word hidx,
+      oodStepUniqueKnowledgeStateFunction_locallyBounded P idx C A word hP L hL hidx⟩
 
 end Step
 
@@ -539,7 +540,8 @@ theorem oodBlockUniqueKnowledgeStateFunction_extractAlong (hidx : CoversIdx idx)
     (tr : OracleTranscript (oodBlockSpec F Chal s idx.length)) (w : Fin (2 ^ (k + c)) → F) :
     (oodBlockUniqueKnowledgeStateFunction P s idx C A word hidx).extractAlong x tr w =
       some w := by
-  sorry
+  exact oodBlockKnowledgeStateFunction_extractAlong P s idx C A word
+    (fun o m => m ∈ candidates C k A (word o)) hidx x tr w
 
 variable [SampleableType Chal]
 
@@ -594,7 +596,8 @@ theorem oodBlockUniqueKnowledgeStateFunction_locallyBounded [Fintype Chal] [Fint
       (oodBlockUniqueKnowledgeStateFunction P s idx C A word hidx)
       ⟨uniformDraw (oodBlockSpec F Chal s idx.length)⟩
       (fun _ => ENNReal.ofReal ((P.block s).collisionProbBound L)) := by
-  sorry
+  exact oodBlockKnowledgeStateFunction_locallyBounded P s idx C A word
+    (fun o m => m ∈ candidates C k A (word o)) hP L hL hidx
 
 /-- **Round-by-round knowledge soundness of `oodBlock` for a unique candidate.** The input
 relation is `oodInRel` with `keep` the membership in the candidate list, and the output relation is
@@ -611,10 +614,9 @@ theorem oodBlock_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
       (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
       ⟨uniformDraw (oodBlockSpec F Chal s idx.length)⟩
       (fun _ => ENNReal.ofReal ((P.block s).collisionProbBound L)) := by
-  refine rbrKnowledgeSoundnessOfNodes_of_relOut_le
-    (oodBlock_rbrKnowledgeSoundness P s idx C A word
-      (fun o m => m ∈ candidates C k A (word o)) hP L hL hidx) ?_
-  exact fun _ _ _ _ h => Or.inl ⟨h.candidateRel, h.candidateRel.1⟩
+  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨oodBlockUniqueKnowledgeStateFunction P s idx C A word hidx,
+      oodBlockUniqueKnowledgeStateFunction_locallyBounded P s idx C A word hP L hL hidx⟩
 
 end Block
 
@@ -760,7 +762,12 @@ theorem oodSeqUniqueKnowledgeStateFunction_extractAlong (s : ℕ) (hidx : Covers
     (tr : OracleTranscript (oodSeqSpec F Chal s idx.length)) (w : Fin (2 ^ (k + c)) → F) :
     (oodSeqUniqueKnowledgeStateFunction P idx C A word s hidx).extractAlong x tr w =
       some w := by
-  sorry
+  cases s with
+  | zero =>
+    erw [oodSeqUniqueKnowledgeStateFunction, badEventsKnowledgeStateFunction_extractAlong]
+  | succ s =>
+    exact oodSeqKnowledgeStateFunction_extractAlong P idx C A word
+      (fun o m => m ∈ candidates C k A (word o)) (s + 1) (Nat.succ_pos s) hidx x tr w
 
 variable [SampleableType Chal]
 
@@ -834,7 +841,15 @@ theorem oodSeqUniqueKnowledgeStateFunction_locallyBounded [Fintype Chal] [Fintyp
       (oodSeqUniqueKnowledgeStateFunction P idx C A word s hidx)
       ⟨uniformDraw (oodSeqSpec F Chal s idx.length)⟩
       (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) := by
-  sorry
+  cases s with
+  | zero =>
+    rw [oodSeqUniqueKnowledgeStateFunction]
+    exact locallyBoundedOfNodes_badEventsKnowledgeStateFunction (oodSeq (B := B) P 0 idx) _ _
+      (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length))) _
+      (fun _ => trivial) _
+  | succ s =>
+    exact oodSeqKnowledgeStateFunction_locallyBounded P idx C A word
+      (fun o m => m ∈ candidates C k A (word o)) hP (s + 1) (Nat.succ_pos s) L hL hidx
 
 /-- **Round-by-round knowledge soundness of `oodSeq` for a unique candidate.** The input relation
 is `oodInRel` with `keep` the membership in the candidate list, and the output relation is
@@ -859,17 +874,9 @@ theorem oodSeq_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
       (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
       ⟨uniformDraw (oodSeqSpec F Chal s idx.length)⟩
       (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) := by
-  cases s with
-  | zero =>
-    refine oracleVerifier_rbrKnowledgeSoundness_of_badEvents (oodSeq (B := B) P 0 idx) _ _ _ _
-      (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length)))
-      (fun _ _ w => w) (fun _ => trivial) ?_
-    exact fun _ _ _ _ h => Or.inl h.candidateRel
-  | succ s =>
-    refine rbrKnowledgeSoundnessOfNodes_of_relOut_le
-      (oodSeq_rbrKnowledgeSoundness P idx C A word
-        (fun o m => m ∈ candidates C k A (word o)) hP (s + 1) (Nat.succ_pos s) L hL hidx) ?_
-    exact fun _ _ _ _ h => Or.inl ⟨h.candidateRel, h.candidateRel.1⟩
+  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨oodSeqUniqueKnowledgeStateFunction P idx C A word s hidx,
+      oodSeqUniqueKnowledgeStateFunction_locallyBounded P idx C A word hP s L hL hidx⟩
 
 end Seq
 

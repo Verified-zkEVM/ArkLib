@@ -920,50 +920,32 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #print axioms WhirSecurityTest.uniqueCandidateRel_line12
 
 /-- info: 'Whir.oodStepUniqueKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodStepUniqueKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.oodStepUniqueKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodStepUniqueKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.oodBlockUniqueKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlockUniqueKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.oodBlockUniqueKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlockUniqueKnowledgeStateFunction_locallyBounded
 
 /-- info: 'Whir.oodSeqUniqueKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodSeqUniqueKnowledgeStateFunction_extractAlong
 
 /-- info: 'Whir.oodSeqUniqueKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext,
- sorryAx,
- Classical.choice,
- Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodSeqUniqueKnowledgeStateFunction_locallyBounded
 
