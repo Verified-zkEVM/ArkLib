@@ -233,7 +233,12 @@ theorem sendChecked_perfectlyComplete
     (h : ∀ s d w, ((s, d), w) ∈ relIn →
       check s (honest s d w) = true ∧ ((out s (honest s d w), d), w) ∈ relOut) :
     PerfectlyComplete (sendChecked M honest check out) relIn relOut := by
-  sorry
+  rintro ⟨s, d⟩ w hin obs hobs
+  obtain ⟨hc, hout⟩ := h s d w hin
+  simp only [jointRun, sendChecked, jointRunAux_send, liftUnif_pure, jointRunAux_finish,
+    simulateQ_pure, mem_support_bind_iff, mem_support_pure_iff] at hobs
+  obtain ⟨_, rfl, _, rfl, rfl⟩ := hobs
+  exact ⟨by simpa using! hc, hout⟩
 
 /-- **The knowledge state function of the checked message.** Suppose that a message `m` passing
 the check, with an output claim `(out s m, d)` in the output relation at the witness `w`, puts the
