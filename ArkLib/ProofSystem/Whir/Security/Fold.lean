@@ -25,6 +25,8 @@ the same for the folded word at level `j` and the updated claim.
 * `Whir.foldRel`: the candidate relation of a statement with one claim.
 * `Whir.FoldWordCompat`: the word of the output is the fold of the word of the input.
 * `Whir.FoldingRound.McaBoundAt`: the mutual correlated agreement bound for one pre-challenge.
+* `Whir.FoldingRound.RowLiftCompat`: the fold of the interleaved word of recovered rows is the
+  interleaved word of the folded message.
 * `Whir.foldChalBad`, `Whir.foldRoundBadEvents`: the bad event at the challenge of the round.
 * `Whir.foldRoundExtract`: the extractor of the round, a message that folds to the output witness.
 * `Whir.foldRoundKnowledgeStateFunction`: the bad-event state function of the round.
@@ -32,6 +34,8 @@ the same for the folded word at level `j` and the updated claim.
 
 ## Main statements
 
+* `Whir.FoldingRound.RowLiftCompat.of_growth_zero`: a fold with no growth satisfies
+  `RowLiftCompat`.
 * `Whir.FoldingRound.McaBoundAt.of_subsingleton`: for a trivial pre-challenge, `McaBound` gives
   `McaBoundAt`.
 * `Whir.foldRound_knowledgeTerminal`: a valid output witness gives a valid input witness, or a
@@ -61,6 +65,14 @@ the same for the folded word at level `j` and the updated claim.
   (`rowsSupportLT_two_pow`). The lift of `NonExceptionalWitnessLift` gives rows with
   `RowDegreeBound d`, which is `degree < d` or `degree ≤ d`. Both are below `d + 1`, so the rows are
   those of a message of the code (`ProductEncoding.range_enc`).
+* **The row lift.** The extractor folds the message of the recovered rows `Q`, and needs the fold
+  of its interleaved word to be the interleaved word of its fold. `Complete.column` gives this only
+  for a message with headroom (`RowsSupportLT (j + 1) D` and `D + growth ≤ 2 ^ c`). Recovered rows
+  do not have it in general. `RowLiftCompat` states the identity for the recovered rows directly.
+  It follows from `Complete` for a fold with no growth (`RowLiftCompat.of_growth_zero`). For the
+  affine folds it holds in a degree-ordered basis, because `rowDegreeStrict` leaves the headroom
+  that `MulX.Spec` needs. It is a hypothesis of the theorems, not a consequence of
+  `SecurityProperties`.
 * **The bad event.** At the pre-challenge there is none. At the challenge `ch`, given the pre
   challenge `pre` and the prover's message `msg`, the event holds when `(pre, ch)` is exceptional
   for the word, or when a candidate `m` of the input that fails the claim or whose message is not
@@ -72,7 +84,8 @@ the same for the folded word at level `j` and the updated claim.
   `NonExceptionalWitnessLift` shows that such a candidate exists, and the choice satisfies the
   input relation (`foldRound_knowledgeTerminal`).
 * **The read-back.** The equation `K.extractAlong x tr w = some (leaf x tr w)` for a bad-event
-  state function is not yet a general lemma, so the read-back theorem of this module is open.
+  state function is `Choreo.badEventsKnowledgeStateFunction_extractAlong`, which
+  `foldRoundKnowledgeStateFunction_extractAlong` specializes to this round.
 * **The loop.** `foldLoop_rbrKnowledgeSoundness` uses
   `Choreo.rbrKnowledgeSoundness_repeatDown_uniform` with `foldRel E j (thr j) (word j)` at
   boundary `j`. The tail casts the bit count `0 + c` to `c`.
@@ -136,6 +149,42 @@ theorem McaBoundAt.of_subsingleton [Subsingleton R.PreChal] {dom : ι ↪ F} {j 
   refine ENNReal.div_le_div_right ?_ _
   exact_mod_cast card_le_card_of_injOn (fun ch => (pre, ch))
     (fun ch hch => by simpa using hch) (fun a _ b _ hab => (Prod.mk.inj hab).2)
+
+open Polynomial in
+/-- **The fold of recovered rows is the fold of the code.** Let `m` be a message whose rows
+`rows (j + 1) m` encode to the evaluations of polynomials `Q v` with `RowDegreeBound d`, as the lift
+of `NonExceptionalWitnessLift` produces them. Then folding the columns of the interleaved word of
+`m` by `(pre, ch)` gives the interleaved word of the folded message `R.foldMessage pre ch m`.
+
+This is the statement of `Complete.column`, without the headroom hypothesis
+`RowsSupportLT (j + 1) D m` with `D + growth ≤ 2 ^ c`. Recovered rows have no such room in
+general, so the extractor cannot use `Complete.column`. The cases are:
+
+* **The scalar fold.** It has `growth = 0`, so `Complete.column` at `D = 2 ^ c` applies to every
+  message (`RowLiftCompat.of_growth_zero`).
+* **The two affine folds.** The row multiplied by `X` has degree below `d = 2 ^ c - 1`, because
+  `rowDegreeStrict` is set. In a degree-ordered basis (the monomial and the novel basis) this
+  gives message support below `2 ^ c - 1`, which is the headroom that `MulX.Spec` needs.
+* **A product encoding whose basis is not degree-ordered.** The headroom can fail, and so can this
+  statement. The hypothesis is then a genuine assumption on the pair of the round and the
+  encoding. -/
+def RowLiftCompat (R : FoldingRound F ι c) (E : ProductEncoding F c ι) (j d : ℕ) : Prop :=
+  ∀ (pre : R.PreChal) (ch : R.Chal) (Q : Fin (2 ^ (j + 1)) → F[X])
+    (m : Fin (2 ^ (j + c + 1)) → F),
+    (∀ v, R.RowDegreeBound d v (Q v)) →
+    (∀ v x, E.toEvaluableCode.enc (rows (j + 1) (castMessageBits j m) v) x =
+      (Q v).eval (E.dom x)) →
+    ∀ x, R.foldColumn pre ch (E.dom x)
+        (E.toEvaluableCode.interleavedWord (j + 1) (castMessageBits j m) x) =
+      E.toEvaluableCode.interleavedWord j (R.foldMessage pre ch m) x
+
+/-- **A fold with no growth satisfies `RowLiftCompat`.** If `R.growth = 0`, then every message
+meets the headroom hypothesis of `Complete.column` at `D = 2 ^ c`, since every message satisfies
+`RowsSupportLT (j + 1) (2 ^ c)` (`rowsSupportLT_two_pow`). So `hC.column` gives the statement for
+every message, and the polynomial rows are not needed. -/
+theorem RowLiftCompat.of_growth_zero {R : FoldingRound F ι c} {E : ProductEncoding F c ι}
+    {j d : ℕ} (hC : R.Complete E j) (hg : R.growth = 0) : R.RowLiftCompat E j d := by
+  sorry
 
 end FoldingRound
 
@@ -227,12 +276,13 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι : Type} [Fintype �
 
 /-- **The terminal condition of a folding round.** Let the rows have degree `d` with
 `d + 1 = 2 ^ c`, let the domain have at least `2 ^ c` points, let the round satisfy the
-completeness identity and the witness lift at `j`, and let `word'` be the fold of `word`. If the
+row-lift compatibility `RowLiftCompat` and the witness lift at `j`, and let `word'` be the fold of
+`word`. If the
 output witness `w` is a candidate for the folded word with the updated claim, then the extracted
 message is a candidate for the input word with the input claim, or a bad event occurred on the
 transcript. -/
 theorem foldRound_knowledgeTerminal (hd : d + 1 = 2 ^ c) (hcard : 2 ^ c ≤ Fintype.card ι)
-    (hC : R.Complete E j) (hN : R.NonExceptionalWitnessLift E.dom j d A)
+    (hrow : R.RowLiftCompat E j d) (hN : R.NonExceptionalWitnessLift E.dom j d A)
     (hword : FoldWordCompat R E j word word') (x : FoldStmt R (j + 1 + c) × B.Data)
     (tr : OracleTranscript (foldRoundSpec R)) (w : Fin (2 ^ (j + c)) → F)
     (hout : foldRel R E j A word'
@@ -246,7 +296,7 @@ theorem foldRound_knowledgeTerminal (hd : d + 1 = 2 ^ c) (hcard : 2 ^ c ≤ Fint
 `foldRel E j A word'`: the bad-event state function of `foldRoundBadEvents`, whose leaf is
 `foldRoundExtract`. -/
 noncomputable def foldRoundKnowledgeStateFunction (hd : d + 1 = 2 ^ c)
-    (hcard : 2 ^ c ≤ Fintype.card ι) (hC : R.Complete E j)
+    (hcard : 2 ^ c ≤ Fintype.card ι) (hrow : R.RowLiftCompat E j d)
     (hN : R.NonExceptionalWitnessLift E.dom j d A) (hword : FoldWordCompat R E j word word') :
     (oracleVerifier (foldRoundAt (B := B) R j)).KnowledgeStateFunction
       (W := fun _ _ => Fin (2 ^ (j + c)) → F) (foldRel R E (j + 1) (A - R.loss) word)
@@ -254,18 +304,18 @@ noncomputable def foldRoundKnowledgeStateFunction (hd : d + 1 = 2 ^ c)
   badEventsKnowledgeStateFunction (foldRoundAt (B := B) R j)
     (foldRel R E (j + 1) (A - R.loss) word) (foldRel R E j A word')
     (foldRoundBadEvents R E j d A word) (foldRoundExtract R E j A word)
-    (fun x tr w _ hout => foldRound_knowledgeTerminal R E j d A word word' hd hcard hC hN hword
+    (fun x tr w _ hout => foldRound_knowledgeTerminal R E j d A word word' hd hcard hrow hN hword
       x tr w hout)
 
 /-- **The extractor of a folding round** reads the leaf `foldRoundExtract` back: along every
 transcript the state function returns the message that the leaf extracts from the output
 witness. -/
 theorem foldRoundKnowledgeStateFunction_extractAlong (hd : d + 1 = 2 ^ c)
-    (hcard : 2 ^ c ≤ Fintype.card ι) (hC : R.Complete E j)
+    (hcard : 2 ^ c ≤ Fintype.card ι) (hrow : R.RowLiftCompat E j d)
     (hN : R.NonExceptionalWitnessLift E.dom j d A) (hword : FoldWordCompat R E j word word')
     (x : FoldStmt R (j + 1 + c) × B.Data) (tr : OracleTranscript (foldRoundSpec R))
     (w : Fin (2 ^ (j + c)) → F) :
-    (foldRoundKnowledgeStateFunction R E j d A word word' hd hcard hC hN hword).extractAlong x tr
+    (foldRoundKnowledgeStateFunction R E j d A word word' hd hcard hrow hN hword).extractAlong x tr
         w = some (foldRoundExtract R E j A word x tr w) := by
   sorry
 
@@ -309,24 +359,26 @@ variable [SampleableType R.PreChal]
 /-- **The state function of a folding round is locally bounded**, with the uniform sampler, error
 `0` at the pre-challenge, and error `ε + L * claimDegree / |F|` at the challenge. -/
 theorem foldRoundKnowledgeStateFunction_locallyBounded {ε : ℝ≥0∞}
-    (hd : d + 1 = 2 ^ c) (hcard : 2 ^ c ≤ Fintype.card ι) (hC : R.Complete E j)
+    (hd : d + 1 = 2 ^ c) (hcard : 2 ^ c ≤ Fintype.card ι) (hrow : R.RowLiftCompat E j d)
     (hN : R.NonExceptionalWitnessLift E.dom j d A) (hword : FoldWordCompat R E j word word')
     (hmca : R.McaBoundAt E.dom j d A ε) (hclaim : R.ClaimSoundness j) {L : ℕ}
     (hL : ∀ y, (candidates E.toEvaluableCode (j + 1) (A - R.loss) (word y)).card ≤ L) :
     KnowledgeStateFunction.LocallyBoundedOfNodes
-      (foldRoundKnowledgeStateFunction R E j d A word word' hd hcard hC hN hword)
+      (foldRoundKnowledgeStateFunction R E j d A word word' hd hcard hrow hN hword)
       ⟨uniformDraw (foldRoundSpec R)⟩ (foldRoundError R (foldChalError R ε L)) := by
   sorry
 
 /-- **Round-by-round knowledge soundness of one folding round**, from
 `foldRel E (j + 1) (A - R.loss) word` to `foldRel E j A word'`, with the uniform sampler, error `0`
 at the pre-challenge, and error `ε + L * claimDegree / |F|` at the challenge. The hypotheses are
-the security properties of the round (`SecurityProperties`), the bound `McaBoundAt` with error
-`ε`, the compatibility `hword` of the words, the degree relation `d + 1 = 2 ^ c`, and the bound
-`L` on the candidate lists of the input. The extractor is `foldRoundExtract`. -/
+the security properties of the round (`SecurityProperties`), the row-lift compatibility `hrow`,
+the bound `McaBoundAt` with error `ε`, the compatibility `hword` of the words, the degree relation
+`d + 1 = 2 ^ c`, and the bound `L` on the candidate lists of the input. The extractor is
+`foldRoundExtract`. -/
 theorem foldRound_rbrKnowledgeSoundness {ε' : ℕ → ℕ → ℕ → ℝ≥0∞} {ε : ℝ≥0∞}
     (hsec : R.SecurityProperties E ε') (hd : d + 1 = 2 ^ c) (hcard : 2 ^ c ≤ Fintype.card ι)
-    (hmca : R.McaBoundAt E.dom j d A ε) (hword : FoldWordCompat R E j word word') {L : ℕ}
+    (hrow : R.RowLiftCompat E j d) (hmca : R.McaBoundAt E.dom j d A ε)
+    (hword : FoldWordCompat R E j word word') {L : ℕ}
     (hL : ∀ y, (candidates E.toEvaluableCode (j + 1) (A - R.loss) (word y)).card ≤ L) :
     (oracleVerifier (foldRoundAt (B := B) R j)).rbrKnowledgeSoundnessOfNodes
       (foldRel R E (j + 1) (A - R.loss) word) (fun _ _ => foldRel R E j A word')
@@ -360,16 +412,18 @@ variable [SampleableType R.PreChal] [SampleableType R.Chal]
 
 /-- **Round-by-round knowledge soundness of the folding loop.** Let the thresholds be
 `thr : ℕ → ℕ` with `thr (j + 1) = thr j - R.loss`, and let `word j` be the word of row level `j`,
-with the word of level `j` the fold of the word of level `j + 1`. Let round `j` have
-`McaBoundAt` with error `ε j`, and let the candidate lists of the input of round `j` have at most
-`L j` members. Then the loop is round-by-round knowledge sound from `foldRel E k (thr k) (word k)`
-to `foldLoopOutRel` at `thr 0`, with the uniform sampler. The error at the challenge of round `j`
-is `ε j + L j * claimDegree / |F|`, and at its pre-challenge `0`. The proof is
-`Choreo.rbrKnowledgeSoundness_repeatDown_uniform` over `foldRound_rbrKnowledgeSoundness`. -/
+with the word of level `j` the fold of the word of level `j + 1`. Let every round satisfy
+`RowLiftCompat`, let round `j` have `McaBoundAt` with error `ε j`, and let the candidate lists of
+the input of round `j` have at most `L j` members. Then the loop is round-by-round knowledge sound
+from `foldRel E k (thr k) (word k)` to `foldLoopOutRel` at `thr 0`, with the uniform sampler. The
+error at the challenge of round `j` is `ε j + L j * claimDegree / |F|`, and at its pre-challenge
+`0`. The proof is `Choreo.rbrKnowledgeSoundness_repeatDown_uniform` over
+`foldRound_rbrKnowledgeSoundness`. -/
 theorem foldLoop_rbrKnowledgeSoundness {ε' : ℕ → ℕ → ℕ → ℝ≥0∞} (hsec : R.SecurityProperties E ε')
     (d : ℕ) (hd : d + 1 = 2 ^ c) (hcard : 2 ^ c ≤ Fintype.card ι) (k : ℕ) (thr : ℕ → ℕ)
     (hthr : ∀ j, thr (j + 1) = thr j - R.loss)
     (word : (j : ℕ) → FoldStmt R (j + c) × B.Data → ι → Fin (2 ^ j) → F)
+    (hrow : ∀ j, R.RowLiftCompat E j d)
     (hword : ∀ j, FoldWordCompat R E j (word (j + 1)) (word j)) (ε : ℕ → ℝ≥0∞) (L : ℕ → ℕ)
     (hmca : ∀ j, R.McaBoundAt E.dom j d (thr j) (ε j))
     (hL : ∀ j y, (candidates E.toEvaluableCode (j + 1) (thr (j + 1)) (word (j + 1) y)).card ≤

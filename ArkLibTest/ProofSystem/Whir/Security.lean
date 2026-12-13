@@ -3,6 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
+import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
 import ArkLib.ProofSystem.Whir.Security
 import Mathlib.Algebra.Field.ZMod
 
@@ -21,6 +22,8 @@ Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17`.
 * **An out-of-domain sample that collides.** At the point where the lines meet, both give the same
   answer, so both lines satisfy the claims of the answer, `MultiCandidate` holds, and
   `oodCollision_of_multiCandidate` gives the collision.
+* **The row lift.** The scalar fold has `growth = 0`, so it satisfies `RowLiftCompat` at every
+  level (`RowLiftCompat.of_growth_zero`).
 * **The statements.** The lemma `oodCollision_of_multiCandidate` and the degree lemma
   `rowsSupportLT_two_pow` apply at these fixtures. `#print axioms` of every theorem of the module
   is guarded. A theorem whose proof is open lists `sorryAx`.
@@ -152,6 +155,14 @@ theorem not_multiCandidate_at_four {B : OracleBundle} (o : B.Data) :
 /-- Every message has rows below `2 ^ c`, so with `d + 1 = 2 ^ c` the degree hypothesis of the
 folding round is no restriction on the message. -/
 example (m : Fin (2 ^ (3 + 2)) → F17) : RowsSupportLT 3 (2 ^ 2) m := rowsSupportLT_two_pow 3 m
+
+/-- The scalar fold has no growth. -/
+example : (FoldingRound.scalar F17 (Fin 6) 1).growth = 0 := rfl
+
+/-- The scalar fold satisfies the row-lift compatibility of the fold round at every level, from
+its completeness and `growth = 0`. -/
+theorem scalar_rowLiftCompat (j d : ℕ) : (FoldingRound.scalar F17 (Fin 6) 1).RowLiftCompat E1 j d :=
+  FoldingRound.RowLiftCompat.of_growth_zero (FoldingRound.scalar_complete E1 j) rfl
 
 /-! ## Axioms -/
 
@@ -383,5 +394,15 @@ example (m : Fin (2 ^ (3 + 2)) → F17) : RowsSupportLT 3 (2 ^ 2) m := rowsSuppo
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms WhirSecurityTest.not_multiCandidate_at_four
+
+/-- info: 'Whir.FoldingRound.RowLiftCompat.of_growth_zero' depends on axioms:
+[propext, sorryAx, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.FoldingRound.RowLiftCompat.of_growth_zero
+
+/-- info: 'WhirSecurityTest.scalar_rowLiftCompat' depends on axioms:
+[propext, sorryAx, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms WhirSecurityTest.scalar_rowLiftCompat
 
 end WhirSecurityTest
