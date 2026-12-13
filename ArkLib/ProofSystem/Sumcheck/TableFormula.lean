@@ -72,9 +72,9 @@ once `d ≥ 2`, and nothing here needs them. The wire is the codec `C`: `Codec.c
 `Codec.evals`, or another lawful codec for the Boolean rule of each round.
 
 The family does not construct a computable summand polynomial from a degree bound on a function.
-A function with a degree bound has no executable polynomial. The round polynomial is built
-instead from the claim at the nodes, with the proof of its degree inside the message
-(`Sumcheck.nodeInterpolate`).
+The existential proof in `DegreeLEAt` does not give the prover access to the polynomial’s
+coefficients at runtime. The round polynomial is built instead from the claim at the nodes, with
+the proof of its degree inside the message (`Sumcheck.nodeInterpolate`).
 
 *Restricted tables* (`CompPoly.CMlPolynomialEval.restrictTop`, `restrictBot`). After `j` rounds,
 each table restricted to the `j` bound coordinates is a table with `2 ^ k` entries for the `k` free
