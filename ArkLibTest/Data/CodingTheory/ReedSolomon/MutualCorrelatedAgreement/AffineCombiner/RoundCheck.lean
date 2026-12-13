@@ -79,8 +79,12 @@ example : admissibleFast (2 ^ 20) (2 ^ 18) 576717 3 49 (2 ^ 19) = false := by de
 
 /-- The fast test and the admissibility predicate agree on a grid of small parameters. -/
 example : (List.range 4).all (fun m ↦ (List.range 4).all fun D ↦ (List.range 9).all fun B ↦
-    admissibleFast 8 1 5 (m + 1) (D + 1) (B + 1) ==
-      decide (IntegerAffineParams 8 1 5 (m + 1) (D + 1) (B + 1))) = true := by
+    admissibleFast 8 1 7 (m + 1) (D + 1) (B + 1) ==
+      decide (IntegerAffineParams 8 1 7 (m + 1) (D + 1) (B + 1))) = true := by
+  decide +kernel
+
+/-- The grid contains a passing tuple and a rejection at the strict Johnson threshold. -/
+example : admissibleFast 8 1 7 1 1 5 = true ∧ admissibleFast 8 1 7 1 1 4 = false := by
   decide +kernel
 
 /-! ## The check of one round -/

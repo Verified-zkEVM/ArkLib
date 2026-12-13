@@ -943,7 +943,7 @@ example : levelOK qE foldBudget
 /-- Raising one persistence threshold `B` to the agreement threshold breaks admissibility. -/
 example : levelOK qE foldBudget
     (10, 1, 6, 1478, [(313, 3331, 1472), (129, 1346, 1472), (81, 843, 1474), (60, 591, 1475),
-      (47, 469, 1476), (38, 397, 1479)]) = false := by decide +kernel
+      (47, 469, 1476), (38, 397, 1478)]) = false := by decide +kernel
 
 /-- A zero budget is too small for the level that passes at the fold budget. -/
 example : levelOK qE 0 level₀ = false := by decide +kernel
