@@ -22,8 +22,9 @@ evaluation with `CompPoly.CMlPolynomialEval.eval_ofFn_eq_MvPolynomial_MLE'`.
   `3`. The set count meets `choose 3 2 * 1 = 3` with equality.
 * A decoder that is injective on the list but not everywhere gives the same bound.
 
-Each count is computed by `#eval` on CompPoly's evaluation, and a proved identity rewrites the
-count of the extensions into that computable form.
+The pair and finite-set counts are computed by `#eval` on CompPoly's evaluation, and a proved
+identity rewrites the count of the extensions into that computable form. The decoded example
+applies the bound directly.
 -/
 
 open Finset MvPolynomial

@@ -65,7 +65,7 @@ open Finset
 
 section Semiring
 
-variable {R : Type*} [CommSemiring R] [DecidableEq R]
+variable {R : Type*} [Semiring R] [DecidableEq R]
 
 /-- The polynomial with coefficient vector `c` evaluates at `x` to `∑ i, c i * x ^ i`. -/
 theorem eval_ofFn {J : ℕ} (c : Fin J → R) (x : R) :

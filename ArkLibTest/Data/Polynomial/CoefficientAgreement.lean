@@ -48,7 +48,7 @@ example : (univ.filter fun l : ZMod 5 ↦
 #eval (univ.filter fun l : ZMod 5 ↦
   ∑ t : Fin 3, (0 : Fin 3 → ZMod 5) t * l ^ (t : ℕ) = 0).card
 
--- A length-one discrepancy is a nonzero constant and never batches to zero.
+-- The specific vector `![3]` gives a nonzero constant, which never batches to zero.
 example : (univ.filter fun l : ZMod 5 ↦
     ∑ t : Fin 1, ![(3 : ZMod 5)] t * l ^ (t : ℕ) = 0).card = 0 :=
   Nat.le_zero.mp (card_powerBatch_eq_zero_le ![3] ⟨0, by decide⟩)

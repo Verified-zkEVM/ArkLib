@@ -22,10 +22,13 @@ import Mathlib.Data.Fintype.BigOperators
 
 Two counts recur in round-by-round soundness analyses such as WHIR's.
 
-A verifier that makes `|Q|` independent queries into a domain `ι` draws a map `x : Q → ι`. If a
-word is far from the code, its agreement set `A ⊆ ι` with every candidate codeword is small, and
-the verifier is fooled only when every query lands in `A`. Exactly `|A| ^ |Q|` of the `|ι| ^ |Q|`
-query maps do so, repeated queries included, which gives the error `(|A| / |ι|) ^ |Q|`.
+A verifier that makes `|Q|` queries into a domain `ι` draws a map `x : Q → ι`. If a word is far
+from the code, its agreement set `A ⊆ ι` with each candidate codeword is small. Exactly
+`|A| ^ |Q|` of the `|ι| ^ |Q|` query maps send every query into `A`, repeated queries included.
+Suppose the verifier samples uniformly with replacement from a nonempty domain `ι` and the
+candidate is fixed before sampling. Then `(|A| / |ι|) ^ |Q|` is the probability that every query
+lands in that candidate's agreement set. It bounds the error if this event is necessary for
+acceptance. The Lean count itself needs no sampling assumptions.
 
 A challenge is bad for a finite list `L` of candidates when it is bad for some member of `L`. If
 each member has at most `N` bad challenges, at most `|L| * N` challenges are bad for the list.

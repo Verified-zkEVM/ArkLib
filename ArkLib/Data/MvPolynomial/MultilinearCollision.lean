@@ -28,11 +28,15 @@ values on the cube. Their difference is then a nonzero polynomial of total degre
 the Schwartz–Zippel lemma (`MvPolynomial.card_zeros_le_of_totalDegree_le`) bounds its zeros. So two
 distinct tables have equal extensions at no more than `κ q ^ (κ - 1)` of the `q ^ κ` points.
 
-WHIR's out-of-domain step samples a point `z` and asks the prover for the value of the extension
-of each candidate table at `z`. The step fails when two distinct candidates in a finite list `L`
-have equal values at `z`. A union over the `choose |L| 2` unordered pairs bounds the failing
-points by `choose |L| 2 * (κ q ^ (κ - 1))`. In the protocol the candidates are codewords that a
-decoder maps to tables, and the decoder need only be injective on `L`.
+WHIR's out-of-domain step samples a point `z`, and the prover sends one claimed value at `z`. The
+soundness proof compares that value with the extension of each candidate table at `z`. The bad
+event is failure of separation: two distinct candidates in a finite list `L` have equal values at
+`z`. A collision can prevent unique identification even though the verifier sees no failure. For
+example, at zero the tables for the lines `x` and `0` both support the answer zero. Outside that
+event at most one candidate matches the answer. A union over the `choose |L| 2` unordered pairs
+bounds the points where separation fails by `choose |L| 2 * (κ q ^ (κ - 1))`. In the protocol
+the candidates are codewords that a decoder maps to tables, and the decoder need only be injective
+on `L`.
 
 All `κ` coordinates of the point vary independently here. The collision count for a power curve
 `z = (ζ, ζ ^ 2, …)` is `BitZ.card_collisionSet_le` in
