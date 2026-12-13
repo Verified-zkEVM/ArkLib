@@ -1,0 +1,161 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Choreo.Completeness
+public import ArkLib.ProofSystem.Whir.Stage.State
+
+/-!
+# The read stages of WHIR
+
+After a folding loop, the verifier reads columns of the old word and turns them into claims on the
+folded message. The old word is the interleaved word with `k` lane bits that the previous level
+committed. A column read at the position `x` holds the `2 ^ k` lane values at `x`. Folding it by
+the challenges of the loop gives the value at `x` of the encoding of the folded message
+(`LaneCode.foldColumn_levelWord`), so the folded column is the value of the claim whose weight is
+the column weight of the code at `x`.
+
+* `reply C` lets the prover announce these values, the expected symbols, before the verifier
+  reads. A system such as Ligerito announces them and checks them against the old word.
+* `readColumns R dom C k` queries the old word at the positions, folds each column by the
+  challenges, adds a claim for each, and checks the announced symbols if there are any.
+
+The positions are on the domain `ι` of the old word, the query domain. The next commitment has its
+own domain, which these stages never mention.
+
+## Main definitions
+
+* `Whir.replySpec`, `Whir.reply C`: the prover announces the values of its message at the
+  positions.
+* `Whir.readSpec`, `Whir.readColumns R dom C k`: the verifier reads and folds the columns of the
+  old word.
+* `Whir.readValues`, `Whir.readClaims`: the folded values and their claims.
+
+## Main statements
+
+* `Whir.eval_reply`, `Whir.eval_readColumns`: the checks and outputs of the stages.
+* `Whir.reply_perfectlyComplete`: the announced symbols are the encodings of the message.
+* `Whir.readColumns_perfectlyComplete`: if the old word folds to the encoding of the message, the
+  read checks pass and the new claims hold on the message.
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
+* [Novakovic, A. and Angeris, G., *Ligerito: A Small and Concretely Fast Polynomial Commitment
+    Scheme*][Ligerito]
+-/
+
+@[expose] public section
+
+namespace Whir
+
+open Interactive Interactive.Choreo
+open scoped Interactive.Choreo.ProtocolNotation
+
+variable {F : Type} [Field F] {ι : Type} {c : ℕ}
+
+/-! ## The announced symbols -/
+
+/-- **The protocol spec of `reply`**: the prover sends the list of expected symbols. -/
+abbrev replySpec (F : Type) : OracleProtocolSpec :=
+  OracleProtocolSpec.message (List F) fun _ => OracleProtocolSpec.done
+
+/-- **The reply stage.** For the positions `pos`, the prover announces the value of the encoding of
+its message at each position, in order. The positions pass through, and the announced symbols join
+them in the output. The prover's message stays its state. -/
+def reply {B : OracleBundle} (C : LaneCode F c ι) :
+    Choreo.OracleScript (List ι) B (List ι × List F) B (replySpec F)
+      (Fin (2 ^ c) → F) (Fin (2 ^ c) → F) :=
+  protocol
+    input pos, oracles o, witness m
+    prover sends syms : List F := pos.map (C.enc m)
+    output (pos, syms), oracles o
+
+/-- On the symbols `syms`, `reply` makes no check and outputs the positions with the symbols. -/
+@[simp]
+theorem eval_reply {B : OracleBundle} (C : LaneCode F c ι) (pos : List ι) (o : B.Data)
+    (syms : List F) :
+    (reply (B := B) C pos).eval o ⟨syms, ⟨⟩⟩ = ([], (pos, syms), o) :=
+  rfl
+
+/-- **Perfect completeness of `reply`.** The announced symbols are the encodings of the message at
+the positions. -/
+theorem reply_perfectlyComplete {B : OracleBundle} (C : LaneCode F c ι) :
+    Choreo.PerfectlyComplete (reply (B := B) C) Set.univ
+      {x | x.1.1.2 = x.1.1.1.map (C.enc x.2)} :=
+  sorry
+
+/-! ## Reading the old word -/
+
+/-- The values of the folded message that the columns `col` give: each column is folded by the
+challenges of the statement, at the field value `dom x` of its position `x`. -/
+def readValues {R : FoldingRound F ι c} (dom : ι → F) {k : ℕ} (st : ReadStmt R)
+    (col : Fin st.positions.length → Fin (2 ^ k) → F) : List F :=
+  List.ofFn fun i => R.foldList (dom (st.positions.get i)) st.history (col i)
+
+/-- The claims that the folded columns give: at the position `x` the claim has the weight of the
+column at `x` and the folded value. -/
+def readClaims {R : FoldingRound F ι c} (C : LaneCode F c ι) (st : ReadStmt R)
+    (vals : List F) : List (LinearClaim F c) :=
+  (st.positions.zip vals).map fun p => ⟨C.colWeight p.1, p.2⟩
+
+/-- **The protocol spec of `readColumns`**: the verifier only queries, so nothing is sent. -/
+abbrev readSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.done
+
+/-- **The read stage.** The verifier queries the old word, with `k` lane bits, at every position of
+the statement, in order. It folds each column by the challenges of the folding loop, with `dom x`
+as the field value of the position `x`. If the prover announced symbols, they must equal the folded
+values. The folded values give one claim each, with the column weight of the code at the position,
+and the claims join the pending claims. The old word passes through. -/
+def readColumns [DecidableEq F] {W : Type} (R : FoldingRound F ι c) (dom : ι → F)
+    (C : LaneCode F c ι) (k : ℕ) :
+    Choreo.OracleScript (ReadStmt R) (wordSlot F ι k).bundle (ReadStmt R)
+      (wordSlot F ι k).bundle readSpec W W :=
+  protocol
+    input st, oracles f
+    verifier queries col i : Fin (2 ^ k) → F := f (st.positions.get i) for i < st.positions.length
+    verifier checks "expected symbols" :
+      st.expected = [] ∨ st.expected = readValues dom st col
+    output ⟨st.history, st.positions, st.expected,
+      st.claims ++ readClaims C st (readValues dom st col)⟩, oracles f
+
+/-- On the answers `col` to its queries, `readColumns` makes the check of the announced symbols,
+and outputs the statement with the claims of the folded columns. It forwards the word. -/
+@[simp]
+theorem eval_readColumns [DecidableEq F] {W : Type} (R : FoldingRound F ι c) (dom : ι → F)
+    (C : LaneCode F c ι) (k : ℕ) (st : ReadStmt R) (f : ι → Fin (2 ^ k) → F) :
+    (readColumns (W := W) R dom C k st).eval f ⟨⟩ =
+      ([⟨"expected symbols", decide (st.expected = [] ∨
+          st.expected = readValues dom st fun i => f (st.positions.get i))⟩],
+        ⟨st.history, st.positions, st.expected, st.claims ++
+          readClaims C st (readValues dom st fun i => f (st.positions.get i))⟩, f) := by
+  simp only [readColumns, withInputOracles, Choreo.eval, VerifierComp.eval_monadBind]
+  rw [VerifierComp.eval_ofFn_of_checks_eq_nil _ _ _ fun _ => rfl]
+  simp only [VerifierComp.eval_check, VerifierComp.eval_query, VerifierComp.eval_monadPure,
+    List.nil_append, List.append_nil]
+  rfl
+
+/-- **The honest read relation.** The old word `f` has the columns that fold to the encoding of the
+message `m` under the challenges of the statement, and the positions of the statement are valid for
+the word. -/
+def ReadOk (R : FoldingRound F ι c) (E : ProductEncoding F c ι) {k : ℕ}
+    (st : ReadStmt R) (f : ι → Fin (2 ^ k) → F) (m : Fin (2 ^ c) → F) : Prop :=
+  R.Consistent E st.history f m ∧ AllHold st.claims m ∧
+    (st.expected = [] ∨ st.expected = st.positions.map (E.toLaneCode.enc m))
+
+/-- **Perfect completeness of `readColumns`.** If the old word is consistent with the message and
+the pending claims and announced symbols are the honest ones, then every check passes and the new
+claims hold on the message. -/
+theorem readColumns_perfectlyComplete [DecidableEq F] (R : FoldingRound F ι c)
+    (E : ProductEncoding F c ι) (k : ℕ) :
+    Choreo.PerfectlyComplete
+      (readColumns (W := Fin (2 ^ c) → F) R E.dom E.toLaneCode k)
+      {x | ReadOk R E x.1.1 x.1.2 x.2} {x | AllHold x.1.1.claims x.2} :=
+  sorry
+
+end Whir
