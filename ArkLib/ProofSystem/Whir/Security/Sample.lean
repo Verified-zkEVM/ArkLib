@@ -15,8 +15,9 @@ public import ArkLib.ProofSystem.Whir.Stage.Sample
 
 Outside a collision, at most one candidate survives an out-of-domain sample. The verifier draws
 a challenge `z`, the prover announces the answers at `z`, and the answers become pending claims.
-Two distinct candidates both satisfy the new claims only if they agree on all the weights at `z`
-(`AgreeOnWeights`), and a collision bound (`OutOfDomainSample.CollisionBound`) makes that rare.
+If the answer list covers every index (`CoversIdx idx`), two distinct candidates both satisfy the
+new claims only if they agree on all the weights at `z` (`AgreeOnWeights`), and a collision bound
+(`OutOfDomainSample.CollisionBound`) bounds the collision probability.
 
 This module proves round-by-round knowledge soundness of the three sampling stages `oodStep`,
 `oodBlock` and `oodSeq` (`Stage/Sample.lean`). The bad event is a collision at the challenge of
@@ -25,8 +26,9 @@ identity, since the stages keep the prover's message.
 
 The word is read from the oracle data by an accessor `word : B.Data → ι → Fin (2 ^ k) → F`, not by
 a fixed slot, so the same lemma serves the old word of a level, and the new word that the commit
-stage adds. Every stage also preserves a predicate `keep` on the oracle data and the message. A
-later stage uses it for the closeness of the message to the old word.
+stage adds. Outside the collision event, every stage also preserves a predicate `keep` on the
+oracle data and the message. A later stage uses it for the closeness of the message to the old
+word.
 
 ## Main definitions
 
@@ -44,15 +46,15 @@ later stage uses it for the closeness of the message to the old word.
   `oodOutRel`, with no bad event.
 * `Whir.oodSeqRel`, `Whir.oodSeqKnowledgeStateFunction`: the state function of the sequence, from
   `oodInRel` to `oodOutRel`, by `Choreo.repeatUpKnowledgeStateFunction`.
-* `Whir.restrictRelOut`: a knowledge state function for a smaller output relation.
 * `Whir.oodStepUniqueKnowledgeStateFunction`, `Whir.oodBlockUniqueKnowledgeStateFunction`,
   `Whir.oodSeqUniqueKnowledgeStateFunction`: the named state functions from the candidate-list
   input relation to `UniqueCandidateRel`. The sequence one is defined for every `s`.
 
 ## Main statements
 
-* `Whir.oodCollision_of_multiCandidate`, `Whir.oodBlockCollision_of_multiCandidate`: if two
-  distinct candidates satisfy the claims of the answers at `z`, then `z` is a collision.
+* `Whir.oodCollision_of_multiCandidate`, `Whir.oodBlockCollision_of_multiCandidate`: if the answer
+  list covers every index (`CoversIdx idx`) and two distinct candidates satisfy the claims of the
+  answers at `z`, then `z` is a collision.
 * `Whir.prob_oodStepBad_le`, `Whir.prob_oodBlockBad_le`: the collision bound
   `OutOfDomainSample.collisionProbBound` for a uniform challenge.
 * `Whir.oodStep_rbrKnowledgeSoundness`, `Whir.oodBlock_rbrKnowledgeSoundness`: round-by-round
@@ -75,8 +77,6 @@ later stage uses it for the closeness of the message to the old word.
 * `Whir.oodStepUniqueKnowledgeStateFunction_locallyBounded`,
   `Whir.oodBlockUniqueKnowledgeStateFunction_locallyBounded`,
   `Whir.oodSeqUniqueKnowledgeStateFunction_locallyBounded`: their local bounds.
-* `Whir.rbrKnowledgeSoundnessOfNodes_of_relOut_le`: a smaller output relation keeps
-  round-by-round knowledge soundness.
 
 ## Implementation notes
 
@@ -126,47 +126,6 @@ open scoped Interactive.Choreo.ProtocolNotation
 
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι : Type} [Fintype ι] {c k : ℕ}
   {Chal Idx : Type} {B : OracleBundle}
-
-/-! ## Restricting the output relation -/
-
-/-- **A knowledge state function for a smaller output relation.** The state function `K` of the
-verifier `V` for the output relation `relOut` is also one for any output relation `relOut'` that
-implies `relOut`. The states, the witnesses and the extractor stay those of `K`, since fewer
-outputs are valid (`KnowledgeStateFunction.restrictOutput`). -/
-def restrictRelOut {StmtIn StmtOut : Type}
-    {spec : OracleProtocolSpec} {inputOracles outputOracles : OracleBundle}
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript spec → Type}
-    {V : OracleVerifier spec StmtIn StmtOut inputOracles outputOracles}
-    {relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop}
-    {relOut relOut' : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript spec) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop}
-    (K : V.KnowledgeStateFunction relIn relOut)
-    (hle : ∀ stmt tr out w, relOut' stmt tr out w → relOut stmt tr out w) :
-    V.KnowledgeStateFunction relIn relOut' :=
-  K.restrictOutput fun stmt tr w ⟨out, hdecision, hout⟩ => ⟨out, hdecision, hle stmt tr out w hout⟩
-
-/-- **A smaller output relation keeps round-by-round knowledge soundness.** If the verifier is
-round-by-round knowledge sound for the output relation `relOut`, it is so for any output relation
-`relOut'` that implies `relOut`, with the same draw and errors. Fewer outputs are valid, so the
-extractor of `relOut` still works. `Choreo.Knowledge` and the round-by-round modules have no such
-lemma: `rbrKnowledgeSoundnessOfNodes_mono` changes the errors only. -/
-theorem rbrKnowledgeSoundnessOfNodes_of_relOut_le {StmtIn StmtOut : Type}
-    {spec : OracleProtocolSpec} {inputOracles outputOracles : OracleBundle}
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript spec → Type}
-    {V : OracleVerifier spec StmtIn StmtOut inputOracles outputOracles}
-    {relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop}
-    {relOut relOut' : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript spec) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles spec) ProbComp}
-    {ε : ChallengeNode oracleRoles spec → ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundnessOfNodes relIn relOut draw ε)
-    (hle : ∀ stmt tr out w, relOut' stmt tr out w → relOut stmt tr out w) :
-    V.rbrKnowledgeSoundnessOfNodes relIn relOut' draw ε := by
-  rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded] at h ⊢
-  obtain ⟨K, hK⟩ := h
-  exact ⟨restrictRelOut K hle, hK⟩
 
 /-! ## Relations and collisions -/
 
@@ -220,8 +179,9 @@ theorem oodCollision_of_multiCandidate (P : OutOfDomainSample F (k + c) Chal Idx
     (oodAnswer_eq_of_allHold P idx z ans ((allHold_append _ _ _).mp h').2).symm
 
 /-- **Two candidates after a block give a collision.** The block analogue of
-`oodCollision_of_multiCandidate`: two distinct candidates that satisfy the claims of the block
-answers `ans` at the challenges `z` agree on all weights of the block `P.block s` at `z`. -/
+`oodCollision_of_multiCandidate`. If the answer list covers every index (`CoversIdx idx`), two
+distinct candidates that satisfy the claims of the block answers `ans` at the challenges `z` agree
+on all weights of the block `P.block s` at `z`. -/
 theorem oodBlockCollision_of_multiCandidate (P : OutOfDomainSample F (k + c) Chal Idx) (s : ℕ)
     (idx : List Idx) (hidx : CoversIdx idx) (C : EvaluableCode F c ι) (A : ℕ)
     (word : B.Data → ι → Fin (2 ^ k) → F) (cls : List (LinearClaim F (k + c))) (o : B.Data)
@@ -344,10 +304,10 @@ def oodStepUniqueKnowledgeStateFunction (hidx : CoversIdx idx) :
       (W := fun _ _ => Fin (2 ^ (k + c)) → F)
       (oodInRel fun o m => m ∈ candidates C k A (word o))
       (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1)) :=
-  restrictRelOut
-    (oodStepKnowledgeStateFunction P idx C A word (fun o m => m ∈ candidates C k A (word o))
-      hidx)
-    fun _ _ _ _ h => Or.inl ⟨h.candidateRel, h.candidateRel.1⟩
+  (oodStepKnowledgeStateFunction P idx C A word (fun o m => m ∈ candidates C k A (word o))
+    hidx).restrictOutput
+    fun _ _ _ ⟨out, hdecision, hout⟩ =>
+      ⟨out, hdecision, Or.inl ⟨hout.candidateRel, hout.candidateRel.1⟩⟩
 
 /-- **The extractor of `oodStep` for a unique candidate is the identity**: along every transcript
 it returns the output witness. -/
@@ -528,10 +488,10 @@ def oodBlockUniqueKnowledgeStateFunction (hidx : CoversIdx idx) :
       (W := fun _ _ => Fin (2 ^ (k + c)) → F)
       (oodInRel fun o m => m ∈ candidates C k A (word o))
       (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1)) :=
-  restrictRelOut
-    (oodBlockKnowledgeStateFunction P s idx C A word (fun o m => m ∈ candidates C k A (word o))
-      hidx)
-    fun _ _ _ _ h => Or.inl ⟨h.candidateRel, h.candidateRel.1⟩
+  (oodBlockKnowledgeStateFunction P s idx C A word (fun o m => m ∈ candidates C k A (word o))
+    hidx).restrictOutput
+    fun _ _ _ ⟨out, hdecision, hout⟩ =>
+      ⟨out, hdecision, Or.inl ⟨hout.candidateRel, hout.candidateRel.1⟩⟩
 
 /-- **The extractor of `oodBlock` for a unique candidate is the identity**: along every transcript
 it returns the output witness. -/
@@ -750,10 +710,10 @@ def oodSeqUniqueKnowledgeStateFunction (s : ℕ) (hidx : CoversIdx idx) :
       (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length)))
       (fun _ _ w => w) fun _ _ _ _ h => Or.inl h.candidateRel
   | s + 1 =>
-    restrictRelOut
-      (oodSeqKnowledgeStateFunction P idx C A word (fun o m => m ∈ candidates C k A (word o))
-        (s + 1) (Nat.succ_pos s) hidx)
-      fun _ _ _ _ h => Or.inl ⟨h.candidateRel, h.candidateRel.1⟩
+    (oodSeqKnowledgeStateFunction P idx C A word (fun o m => m ∈ candidates C k A (word o))
+      (s + 1) (Nat.succ_pos s) hidx).restrictOutput
+      fun _ _ _ ⟨out, hdecision, hout⟩ =>
+        ⟨out, hdecision, Or.inl ⟨hout.candidateRel, hout.candidateRel.1⟩⟩
 
 /-- **The extractor of `oodSeq` for a unique candidate is the identity**: along every transcript it
 returns the output witness, for every number of steps `s`. -/

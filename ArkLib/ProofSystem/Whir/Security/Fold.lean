@@ -394,7 +394,7 @@ private theorem exists_fold_candidate (hd : d + 1 = 2 ^ c) (hcard : 2 ^ c ≤ Fi
     rw [he]
     exact funext fun u => (hfold x u).symm.trans (heval u x)
 
-/-- **The terminal condition of a folding round.** Let the rows have degree `d` with
+/-- **The terminal condition of a folding round.** Let `d` bound the output row degrees, with
 `d + 1 = 2 ^ c`, let the domain have at least `2 ^ c` points, let the round satisfy the
 row-lift compatibility `RowLiftCompat` and the witness lift at `j`, let `word'` be the fold of
 `word`, and let `elems` list every field element. If the output witness `w` is a candidate for the

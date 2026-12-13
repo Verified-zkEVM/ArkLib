@@ -889,11 +889,6 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #guard_msgs in
 #print axioms Whir.UniqueCandidateRel.candidateRel
 
-/-- info: 'Whir.rbrKnowledgeSoundnessOfNodes_of_relOut_le' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Whir.rbrKnowledgeSoundnessOfNodes_of_relOut_le
-
 /-- info: 'Whir.oodStep_rbrKnowledgeSoundness_unique' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
