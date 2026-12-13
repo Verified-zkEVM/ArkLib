@@ -97,6 +97,10 @@ scheme or its compiler theorem has been formalized.
   transcript the composed extraction program costs at most `extractCostBound n s d d` for each
   kind of instruction
   ([FRI design record, section 8.7](../../design/interaction-rebuild/D17-fri.md#87-the-measured-state-function)).
+- [FRI knowledge soundness with a measured extractor](../../../ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean):
+  `Fri.fri_classicalKnowledgeSoundnessWithResources` proves straight-line knowledge soundness
+  of FRI with the extractor of that state function, whose program costs at most
+  `extractCostBound n s d d` for each kind of instruction on every execution path.
 - [`ArkLib/Data/CodingTheory/ExtensionCodes.lean`](../../../ArkLib/Data/CodingTheory/ExtensionCodes.lean)
   — `ExtensionFieldPresentation`, `IsSystematic`, `extensionEncode`, its `F`-linear-map packaging,
   systematic identity and range bridge, `extensionCode` / `extensionCodeSubmodule`, presentation
@@ -176,11 +180,11 @@ scheme or its compiler theorem has been formalized.
     the stage programs `Fri.friMeasuredStages`. The other stages are free, and along every
     transcript the composed extraction program costs at most `extractCostBound n s d d`.
     Definition 4.2 bounds the extractor's running time at each round. The count covers declared
-    arithmetic instructions only, and no theorem yet states knowledge soundness with this time
-    bound. A straight-line or state-restoration knowledge theorem for FRI with this extractor is
-    intended, not existing. The straight-line form would apply
-    `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, and the Choreo
-    state-restoration theorem has no measured form yet.
+    arithmetic instructions only. `Fri.fri_classicalKnowledgeSoundnessWithResources` states
+    straight-line knowledge soundness of FRI with this extractor and budget, and no theorem states
+    round-by-round knowledge soundness with this time bound. A state-restoration knowledge theorem
+    for FRI with this extractor is intended, not existing. The Choreo state-restoration theorem has
+    no measured form yet.
 - **Batched FRI round-by-round knowledge soundness is an instance of the same per-radius variant,
   with a noncomputable batching extractor.** `Fri.batchedFri_rbrKnowledgeSoundness`
   inherits the endpoint, per-radius and timing differences listed above for FRI, with one change

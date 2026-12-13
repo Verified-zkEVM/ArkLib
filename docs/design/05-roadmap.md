@@ -230,10 +230,11 @@ program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cos
 `extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`). The other native
 clients are acceptance fixtures. The measured straight-line theorems
 (`Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, its oracle and
-Choreo forms) bound the stage programs by one common step bound per move. Two pieces remain open:
-an end-to-end measured knowledge-soundness theorem for FRI, and a measured state-restoration
-theorem. FRI's round-by-round knowledge soundness (`Fri.fri_rbrKnowledgeSoundness`) and its
-stage programs exist. A measured form of
+Choreo forms) bound the stage programs by one common step bound per move. The oracle form gives
+FRI's end-to-end measured knowledge soundness
+(`Fri.fri_classicalKnowledgeSoundnessWithResources`). One piece remains open: a measured
+state-restoration theorem. FRI's round-by-round knowledge soundness
+(`Fri.fri_rbrKnowledgeSoundness`) and its stage programs exist. A measured form of
 `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied
 oracle state function, with its local bound, and a lemma that transports `extractAlong` from the
 plain image to the oracle function at `p.ofPlainTranscript tr`. Today

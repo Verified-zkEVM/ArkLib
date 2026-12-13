@@ -1184,6 +1184,7 @@ public import ArkLib.ProofSystem.Fri.ExtractionCost
 public import ArkLib.ProofSystem.Fri.FoldingSoundness
 public import ArkLib.ProofSystem.Fri.Knowledge
 public import ArkLib.ProofSystem.Fri.MeasuredKnowledge
+public import ArkLib.ProofSystem.Fri.MeasuredKnowledgeSoundness
 public import ArkLib.ProofSystem.Fri.Projection
 public import ArkLib.ProofSystem.Fri.Protocol
 public import ArkLib.ProofSystem.Fri.QueryCompleteness

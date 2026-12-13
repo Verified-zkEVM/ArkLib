@@ -326,12 +326,15 @@ Native contracts and path composition are implemented on `main` and validated by
 fixtures. FRI is a concrete client: [`Fri/MeasuredKnowledge.lean`][fri-measured] defines
 `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that the composed
 program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cost by
-`extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`). What remains open is
-an end-to-end measured knowledge-soundness theorem for FRI and a measured state-restoration
-theorem. The [native composition priorities](05-roadmap.md#native-resource-composition) own the
-remaining client and resource-closure obligations.
+`extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`).
+[`Fri/MeasuredKnowledgeSoundness.lean`][fri-measured-ks] proves end-to-end measured knowledge
+soundness of FRI with that program and budget (`Fri.fri_classicalKnowledgeSoundnessWithResources`).
+What remains open is a measured state-restoration theorem. The
+[native composition priorities](05-roadmap.md#native-resource-composition) own the remaining
+client and resource-closure obligations.
 
 [fri-measured]: ../../ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean
+[fri-measured-ks]: ../../ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean
 
 ## Complete execution
 

@@ -40,13 +40,16 @@ sound with an extractor that decodes the input words noncomputably
 instantiate the knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed
 those transfers with the rest of the old interaction-layer Sumcheck. FRI also has a measured
 knowledge state function (`Fri.friMeasuredKnowledgeStateFunction`), whose composed
-extraction program fits the budget `extractCostBound n s d d`.
+extraction program fits the budget `extractCostBound n s d d`, and the verifier of `fri` is
+straight-line knowledge sound with that extractor and budget
+(`Fri.fri_classicalKnowledgeSoundnessWithResources`).
 Two forms of one implication derive plain (not round-by-round) knowledge soundness from the
 round-by-round theorems. A test applies `Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
 to two rounds of Sum-check. `Spartan.spartan_knowledgeSoundness` applies
 `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`, the form with a named
 extractor, to the whole protocol. What remains open: no protocol under `ArkLib/ProofSystem/`
-instantiates the state-restoration certificates or proves measured straight-line knowledge
+instantiates the state-restoration certificates, and no protocol other than FRI
+(`Fri.fri_classicalKnowledgeSoundnessWithResources`) proves measured straight-line knowledge
 soundness. There is no interaction-layer rewinding extractor and no state-restoration theorem
 with a measured extractor. The interaction-layer state-restoration game adds no salt of its own,
 and the former game with a separate prover-chosen salt field per round has no dedicated theorem
@@ -213,10 +216,12 @@ with a guarded leaf with its stage programs, and carries that program as its onl
 (
 [D17, section 8.7](interaction-rebuild/D17-fri.md#87-the-measured-state-function)). Its stage
 programs compute its extraction, and along every transcript they cost at most
-`extractCostBound n s d d` for each kind of instruction. A straight-line or state-restoration
-knowledge theorem for `fri` with this extractor and budget is intended, not existing. The
-straight-line form would apply `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`
-(#1768). The Choreo state-restoration theorem (#1765) has no measured form yet.
+`extractCostBound n s d d` for each kind of instruction. The verifier of `fri` is straight-line
+knowledge sound with this extractor and budget, and with the path sums of `Fri.friRbrError` as
+its error (`Fri.fri_classicalKnowledgeSoundnessWithResources`). The error is at most the error of
+`Fri.fri_soundness` (`Fri.fri_classicalKnowledgeSoundnessWithResources_le`). A state-restoration
+knowledge theorem for `fri` with this extractor and budget is intended, not existing. The Choreo
+state-restoration theorem (#1765) has no measured form yet.
 
 Batched FRI on the interaction layer is in `ArkLib/ProofSystem/Fri/Batched/`
 ([D17, section 9](interaction-rebuild/D17-fri.md#9-batched-fri), #1737). The block `batchedFri`
@@ -504,9 +509,9 @@ round has no dedicated theorem now, and no state-restoration theorem carries a m
 No protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration certificates yet, and FRI
 (`Fri.friMeasuredKnowledgeStateFunction`) is the only protocol with measured extraction
-stages; the other clients are the acceptance examples. An end-to-end measured straight-line
-theorem for FRI is intended, not existing. The Choreo state-restoration theorem has no measured
-form yet. Probability bounds use small moves
+stages; the other clients are the acceptance examples. FRI has an end-to-end measured
+straight-line theorem (`Fri.fri_classicalKnowledgeSoundnessWithResources`). The Choreo
+state-restoration theorem has no measured form yet. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 `Security/RoundByRound/Prefix.lean` records. The [design roadmap](05-roadmap.md) lists this work.
 

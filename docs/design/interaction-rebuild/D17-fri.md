@@ -24,6 +24,8 @@ The whole protocol is one `protocol` block that calls its rounds. The files are 
 - `MeasuredKnowledge.lean`: a named knowledge state function for `fri` with a guarded leaf, and
   its stage programs over the arithmetic instruction set within the budget
   `extractCostBound n s d d` (section 8.7).
+- `MeasuredKnowledgeSoundness.lean`: straight-line knowledge soundness of `fri` with the
+  extractor of that state function, its program and its budget (section 8.7).
 - `Batched/Protocol.lean`, `Batched/Completeness.lean`, `Batched/Soundness.lean` and
   `Batched/Knowledge.lean`: batched FRI, one block that runs the batching round and then `fri`,
   with its completeness, soundness and round-by-round knowledge soundness (section 9).
@@ -695,8 +697,10 @@ The differences:
   function `friMeasuredKnowledgeStateFunction` of section 8.7 carries it. It pairs the named state
   function `friKnowledgeStateFunction`, which has a guarded leaf, with the stage programs
   `friMeasuredStages`. The stage programs compute its extraction, and along every transcript they
-  cost at most `extractCostBound n s d d` for each kind of instruction. No theorem yet states knowledge
-  soundness with a time bound in the sense of Definition 4.2.
+  cost at most `extractCostBound n s d d` for each kind of instruction.
+  `fri_classicalKnowledgeSoundnessWithResources` states straight-line knowledge soundness of `fri`
+  with the extractor that runs these stage programs, within that budget (section 8.7). No theorem
+  states round-by-round knowledge soundness with a time bound in the sense of Definition 4.2.
 
 The trick of `KnowledgeOfSoundness.lean` ("the input is in the language, or the soundness state
 holds") gives knowledge soundness only for `Unit` witnesses, and the proof does not use it.
@@ -769,11 +773,10 @@ and `OracleVerifier.appendKnowledgeStateFunction`, each with a local boundedness
     (`Fri/Spec/Extraction/*Cost.lean`) are for the legacy program.
   - *The measured state function.* Section 8.7 gives `extractBudgetedProgram` as the program of
     the query round's leaf stage, behind a guard on the size of `q`.
-- **End-to-end knowledge with a measured extractor.** A straight-line or state-restoration
-  knowledge theorem for `fri` whose extractor is the composed program of section 8.7, with its
-  budget, is intended, not existing. The straight-line form would apply
-  `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` (#1768). The Choreo
-  state-restoration theorem (#1765) has no measured form yet.
+- **State-restoration knowledge with a measured extractor.** The straight-line form is proved
+  (`fri_classicalKnowledgeSoundnessWithResources`, section 8.7). A state-restoration knowledge
+  theorem for `fri` whose extractor is the composed program of section 8.7, with its budget, is
+  intended, not existing. The Choreo state-restoration theorem (#1765) has no measured form yet.
 - **Batched FRI.** Knowledge soundness of `batchedFri` is proved (section 9.4). Its extractor
   decodes the input words with `Classical.epsilon` and is not computable. A computable decoder for
   joint proximity is intended, not existing.
@@ -826,11 +829,25 @@ instruction set, with costs in `CompPoly.ArithmeticCost`.
   `Choreo.bindProgramAlong_budget` for scripts). The measured form of `repeatUp` asks for zero
   root and leaf budgets in the rounds and a zero root budget in the tail, which makes every seam
   free. The seams of `fri` are free, and its budget is the same in both forms.
+- **Knowledge soundness.** `ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean` applies
+  `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` to the
+  measured state function with the output witness `Unit` and the output relation `True`
+  (`friStraightLineMeasured`). The verifier of `fri`, with every challenge drawn uniformly, is
+  classically knowledge sound from `proximityRelation` to every output relation, for every output
+  decoder, with the straight-line extractor `friStraightLineExtractor`
+  (`fri_classicalKnowledgeSoundnessWithResources`). The error is the largest sum of `friRbrError`
+  along a path, and `fri_classicalKnowledgeSoundnessWithResources_le` bounds it by
+  `∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`, the error of `fri_soundness`. The
+  extractor returns the run of `friStraightLineProgram`, which decodes the output witness to `()`
+  for free and runs the stage programs (`run_friStraightLineProgram`). Every execution path of that
+  program costs at most `extractCostBound n s d d`, independent of the input and the transcript,
+  because the root and step budgets are `0`.
 - **The tests.** `ArkLibTest/ProofSystem/Fri/Knowledge.lean` runs the composed program on
   the `ZMod 17` fixture. On the honest words, and with the input word changed at one point, it
   returns the extraction `p₀`, charges exactly the instructions of `extractProgram`, and fits the
   budget. With a final polynomial of two coefficients the guard fails, and it returns `0` with no
-  instruction.
+  instruction. The program of the straight-line extractor gives the same results, and
+  `fri_classicalKnowledgeSoundnessWithResources_le` instantiates on the fixture.
 
 ## 9. Batched FRI
 
