@@ -38,10 +38,10 @@ A pair of a state `w` and a seed `σ` is *bad* for the claim `(c, o)` when `w` i
 relation at `(c, o)` and the combined claim is in the output relation at `w`. The step has a
 *true vector* when each claim `(c, o)` has a vector `a : ℓ → F`, fixed before the state and the
 seed, such that every bad pair makes `a` differ from the claimed targets and makes the two
-combinations `G σ ⬝ᵥ (claimed targets)` and `G σ ⬝ᵥ a` equal. Then the difference of `a` and the
-claimed targets is nonzero, and every bad seed has weights orthogonal to it, whatever the state.
-If no bad pair exists, no seed is bad. The fixed vector is what makes this statement work with a
-general state. The conversion from soundness to knowledge soundness with the state `Unit`
+combinations `G σ ⬝ᵥ (claimed targets)` and `G σ ⬝ᵥ a` equal. If a bad pair exists, the claimed
+targets minus `a` form a nonzero vector, and every bad seed has weights orthogonal to that same
+vector. Otherwise the bad-seed event is empty. The fixed vector is what makes this statement work
+with a general state. The conversion from soundness to knowledge soundness with the state `Unit`
 (`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`) does not give it.
 
 The knowledge state function `Batching.combineClaimsKnowledgeStateFunction` keeps the state: the
@@ -106,10 +106,12 @@ seeds are bad (`Batching.card_badSeed_combineByPowers_le`).
   `Choreo.sampleChallenge`, but `combineClaims` makes no check. Its tree uses the uniform draw
   and the error `⊤`, so the definition does not depend on a bound. The theorems read the same tree
   at the error `ε`.
-* **Two steps.** `combineClaims` outputs the combined claim, so its output cannot read the seed
-  or the statements beyond the combination. `batch` keeps the output map `out s ρ t` of the source
-  step, which may read the seed and the statement. A knowledge soundness statement for it needs a
-  true vector at each claim, and the count of bad seeds at one claim needs it at that claim only.
+* **Two steps.** `combineByPowers` returns the combined target, the weights and all public
+  statements. `batch` records one always-passing check and calls `out s ρ t` with the original
+  statement, the seed and the combined target. This lets `out` use the seed even when the weights
+  do not determine it, as happens for a single claim. A knowledge soundness statement for `batch`
+  needs a true vector at each claim, and the count of bad seeds at one claim needs it at that
+  claim only.
 * **The state does not enter the error.** The error `ε` bounds the seeds that are bad for some
   state, which is a bound on the union over `w`. A true vector makes this bound the same as the
   one for a single state.
@@ -146,7 +148,7 @@ input relation at `(c, o)`, and the combined claim at `σ` is in the output rela
 def BadSeed (G : Generator S ℓ F) (relIn : Set (((((i : ℓ) → F × Stmt i)) × B.Data) × W))
     (relOut : Set ((((F × (ℓ → F) × ((i : ℓ) → Stmt i))) × B.Data) × W))
     (c : (i : ℓ) → F × Stmt i) (o : B.Data) (σ : S) : Prop :=
-  ∃ w, ((c, o), w) ∉ relIn ∧ ((combinedClaim G c σ, o), w) ∈ relOut
+  sampleBadChallenge relIn relOut (combinedClaim G) c o σ
 
 /-- **The true vector of a batching step.** Each claim `(c, o)` has a vector `a : ℓ → F`, fixed
 before the state `w` and the seed `σ`. Every bad pair `(w, σ)` makes `a` differ from the claimed
@@ -376,10 +378,12 @@ variable [Field F] {k : ℕ} {StmtIn StmtOut : Type}
 /-- **Batching by powers with any output map.** The statement `s` claims the values
 `value s : Fin k → F`. The verifier draws one field element `ρ`, and the output statement is
 `out s ρ t`, where `t = (1, ρ, …, ρ^(k-1)) ⬝ᵥ value s` is the combination of the claimed values
-with the weights of `CoreDefinitions.powerBatchGenerator F k`. The verifier makes no check, the
-oracles pass through unchanged, and the prover's private state has type `W`.
-Unlike `combineByPowers`, the output may read the statement and the seed, not only the
-combination. It is `Choreo.sampleChallenge` with the check that always passes. -/
+with the weights of `CoreDefinitions.powerBatchGenerator F k`. The oracles pass through unchanged,
+and the prover's private state has type `W`. `combineByPowers` returns the combined target, the
+weights and all public statements. `batch` records one always-passing check and calls `out s ρ t`
+with the original statement, the seed and the combined target. This lets `out` use the seed even
+when the weights do not determine it, as happens for a single claim. It is
+`Choreo.sampleChallenge` with the check that always passes. -/
 def batch (B : OracleBundle) (F : Type) [Field F] (k : ℕ) {StmtIn StmtOut : Type}
     (value : StmtIn → Fin k → F) (out : StmtIn → F → F → StmtOut) (W : Type := Unit) :
     Choreo.OracleScript StmtIn B StmtOut B
@@ -458,7 +462,7 @@ theorem card_badBatch_le [Finite F] (s : StmtIn) (o : B.Data)
 /-- **The local bound of `batch`.** Suppose that every claim `(s, o)` has a true vector. Then the
 knowledge state function of `batch` is locally bounded with the error `(k - 1) / |F|` at its
 seed. -/
-theorem batchKnowledgeStateFunction_locallyBounded [Finite F] [SampleableType F]
+theorem batchKnowledgeStateFunction_locallyBounded [SampleableType F]
     (h : ∀ s o, HasBatchVectorAt relIn relOut value out s o) :
     (batchKnowledgeStateFunction relIn relOut value out (B := B) (W := W)).LocallyBoundedOfNodes
       ⟨uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done)⟩
@@ -471,7 +475,7 @@ theorem batchKnowledgeStateFunction_locallyBounded [Finite F] [SampleableType F]
 vector. Then the oracle verifier of `batch` is round-by-round knowledge sound with the error
 `(k - 1) / |F|` at its seed, with the knowledge state function `batchKnowledgeStateFunction`,
 whose extractor keeps the state. -/
-theorem batch_rbrKnowledgeSoundness [Finite F] [SampleableType F]
+theorem batch_rbrKnowledgeSoundness [SampleableType F]
     (h : ∀ s o, HasBatchVectorAt relIn relOut value out s o) :
     (oracleVerifier (batch B F k value out W)).rbrKnowledgeSoundnessOfNodes
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
@@ -541,7 +545,7 @@ theorem card_badSeed_combineByPowers_le [Finite F]
 for every type `W` of prover state. Suppose that the step has a true vector. Then the oracle
 verifier of `combineByPowers F k W` is round-by-round knowledge sound with the error
 `(k - 1) / |F|` at its seed, and its extractor is the identity on `W`. -/
-theorem combineByPowers_rbrKnowledgeSoundness [Finite F] [SampleableType F]
+theorem combineByPowers_rbrKnowledgeSoundness [SampleableType F]
     (h : HasTrueVector (powerBatchGenerator F k) relIn relOut) :
     (oracleVerifier (combineByPowers (Stmt := Stmt) (B := B) F k W)).rbrKnowledgeSoundnessOfNodes
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
@@ -557,7 +561,7 @@ true claims (`claimsLanguage`) as the input relation and the true combined claim
 (`combinedLanguage`) as the output relation, each at every state `w : W`. Then batching by powers
 is round-by-round knowledge sound at `(k - 1) / |F|`, whatever the type `W` of the prover's
 state. -/
-theorem combineByPowers_rbrKnowledgeSoundness_claimsLanguage [Finite F] [SampleableType F]
+theorem combineByPowers_rbrKnowledgeSoundness_claimsLanguage [SampleableType F]
     (value : (i : Fin k) → Stmt i → B.Data → F) :
     (oracleVerifier (combineByPowers (Stmt := Stmt) (B := B) F k W)).rbrKnowledgeSoundnessOfNodes
       (fun x (_ : W) => x ∈ claimsLanguage value)

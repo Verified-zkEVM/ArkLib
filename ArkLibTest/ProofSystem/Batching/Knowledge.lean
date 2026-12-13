@@ -284,7 +284,7 @@ def relOut2 : Set (((F × (Fin 2 → F) × ((i : Fin 2) → Unit)) × (ValuesOra
 example (σ : F) :
     Batching.BadSeed (powerBatchGenerator F 2) relIn2 relOut2
       (claims ![0, 1]) ![0, 0] σ ↔ σ = 0 := by
-  simp [BadSeed, relIn2, relOut2, combinedClaim, powerBatchGenerator,
+  simp [BadSeed, Choreo.sampleBadChallenge, relIn2, relOut2, combinedClaim, powerBatchGenerator,
     univariatePowersGenerator, dotProduct, Fin.sum_univ_two, claims]
 
 -- For the targets `(0, 0)`, the combined target is `0` at all seven seeds.
@@ -311,7 +311,8 @@ example : ¬ Batching.HasTrueVector (powerBatchGenerator F 2) relIn2 relOut2 := 
   intro h
   have hall (σ : F) : Batching.BadSeed (powerBatchGenerator F 2) relIn2 relOut2
       (claims ![0, 0]) ![0, 0] σ := by
-    simp [BadSeed, relIn2, relOut2, combinedClaim, dotProduct, Fin.sum_univ_two, claims]
+    simp [BadSeed, Choreo.sampleBadChallenge, relIn2, relOut2, combinedClaim, dotProduct,
+      Fin.sum_univ_two, claims]
   have hcard := Batching.card_badSeed_combineByPowers_le h (claims ![0, 0]) ![0, 0]
   rw [Nat.card_eq_fintype_card, Fintype.card_subtype] at hcard
   simp [hall, F, ZMod.card] at hcard
