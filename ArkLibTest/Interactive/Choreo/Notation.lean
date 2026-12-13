@@ -1183,8 +1183,7 @@ example : (protocol
       Choreo.proverUpdate (fun w _ => pure (w.1 + w.2, w.2))
         (Choreo.finish (OracleMap.toEmpty _) (pure a)) := rfl
 
-/-- An oracle message after a draw that reads `f`, with a witness of a new type, as the raw
-`Choreo.sendOracle`. -/
+/-- An oracle message after a draw that reads `f`, with a new witness type, as `sendOracle`. -/
 example : (protocol
     input t, oracles f : natSlot.bundle, witness w : ℕ
     prover samples r ← (fun b => if b then f t else w) <$> ($ᵗ Bool : ProbComp Bool)
@@ -1308,6 +1307,7 @@ def sampleStaleAnnotation : PlainScript ℕ ℕ twoMsgSpec ℕ ℕ :=
     prover sends c : ℕ := a + i.val
     output c
 
+/-- The prover sends a natural number followed by a Boolean. -/
 abbrev natBoolSpec : ProtocolSpec := .message ℕ fun _ => .message Bool fun _ => .done
 
 /-- Only the pattern binds: the type `Bool` of `(b : Bool)` is no sampled variable. -/
