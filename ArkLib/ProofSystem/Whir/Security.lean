@@ -33,7 +33,8 @@ between the stages. This module imports the security statements of the stages.
   functions of the out-of-domain samples.
 * `Whir.positionsKnowledgeStateFunction`, `Whir.replyKnowledgeStateFunction`
   (`Security/Positions.lean`): the state functions of the position sample and the reply.
-* `Whir.readColumnsKnowledgeStateFunction` (`Security/Read.lean`): the state function of the read.
+* `Whir.readInRel`, `Whir.readOutRel`, `Whir.readColumnsKnowledgeStateFunction`
+  (`Security/Read.lean`): the relations and the state function of the read stage.
 * `Whir.batchSeedKnowledgeStateFunction` and its `OfList` and `For` variants
   (`Security/Batch.lean`): the state functions of the batching seed.
 * `Whir.finalMessageKnowledgeStateFunction`, `Whir.finalCheckKnowledgeStateFunction`,
@@ -51,7 +52,9 @@ between the stages. This module imports the security statements of the stages.
   `Whir.oodSeq_rbrKnowledgeSoundness`: the out-of-domain samples.
 * `Whir.positions_rbrKnowledgeSoundness`, `Whir.reply_rbrKnowledgeSoundness`: the position sample
   and the reply.
-* `Whir.readColumns_rbrKnowledgeSoundness`: the read of the columns.
+* `Whir.readColumns_rbrKnowledgeSoundness`: the read of the columns, and
+  `Whir.readOutRel_eq_batchInRel` (`Security/Batch.lean`): its output relation is the input
+  relation of the batching stage.
 * `Whir.batchSeed_rbrKnowledgeSoundness`, `Whir.batchSeedOfList_rbrKnowledgeSoundness`,
   `Whir.batchSeedFor_rbrKnowledgeSoundness`: the batching seed.
 * `Whir.finalMessage_rbrKnowledgeSoundness`, `Whir.finalCheck_rbrKnowledgeSoundness`,

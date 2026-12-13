@@ -17,6 +17,10 @@ Checks of `ArkLib.ProofSystem.Whir.Security.Positions`, `.Read`, `.Batch` and `.
   at two positions is not close at threshold `3`. A position sample that falls inside the agreement
   set is a bad challenge of `positions` (`positionsChalBad`). A sample at a position outside the
   agreement set is not bad. `PositionSampler.missCount` of the agreement set is `2`.
+* **The read relations.** The new claims of the read columns say that a message encodes to the
+  folded old word at the positions of the statement, which is why `readInRel` has the equation at
+  the positions and `readOutRel` does not. `readOutRel` is `batchInRel` for the claims of the
+  statement (`readOutRel_eq_batchInRel`).
 * **A seed that evades.** The powers schedule combines two claims with the coefficients `(1, ρ)`.
   One claim fails with error `1` and the other with error `-1`, so the seed `ρ = 1` is the one seed
   at which the combined claim holds (`CombinedFails`). Every other seed catches the failure.
@@ -105,6 +109,59 @@ theorem not_positionsChalBad_outside :
   have h5 := hall 5 (by simp [O1])
   revert h5
   decide
+
+/-- The only candidate `line 1 2` is far from `vw`, and it is the only candidate, so the input
+relation of `positions` (with the order `C₀ A vword`) fails at `line 1 2`. -/
+theorem not_positionsInRel :
+    ¬ positionsInRel (X := Unit) (B := OracleBundle.empty) E1.toEvaluableCode 0 4 (fun _ => w)
+      (fun _ => []) E1.toEvaluableCode 3 (fun _ => vw) ((), ()) (line 1 2) := by
+  rintro (⟨-, hc⟩ | ⟨m₁, m₂, hne, h₁, h₂⟩)
+  · exact not_closeTo hc
+  · have e₁ := h₁.1
+    have e₂ := h₂.1
+    simp only [candidates_w, Finset.mem_singleton] at e₁ e₂
+    exact hne (e₁.trans e₂.symm)
+
+/-- The batching relation reads the new word at the whole input `(cls, o)`: here the accessor
+ignores the input and returns `w`, and `line 1 2` is a candidate with no pending claims. -/
+example :
+    batchInRel (O := OracleBundle.empty) E1.toEvaluableCode 0 4
+      (fun _ : Unit × Unit => w) (fun _ => []) ((), ()) (line 1 2) := by
+  refine Or.inl ⟨?_, by simp [AllHold]⟩
+  simp only [candidates_w]
+  simp
+
+/-! ## The read relations -/
+
+/-- A message that satisfies the claims of the read columns encodes to the folded old word at every
+position of the statement. This is the step from `readOutRel` to the equation of `readInRel`. -/
+example (R : FoldingRound F17 (Fin 6) 1) (dom : Fin 6 → F17) (st : ReadStmt R) (k : ℕ)
+    (col : Fin st.positions.length → Fin (2 ^ k) → F17) (m : Fin (2 ^ 1) → F17)
+    (h : AllHold (readClaims E1.toEvaluableCode st (readValues dom st col)) m)
+    (i : Fin st.positions.length) :
+    E1.toEvaluableCode.enc m (st.positions.get i) =
+      R.foldList (dom (st.positions.get i)) st.history (col i) := by
+  have hmem : (⟨E1.toEvaluableCode.colWeight (st.positions.get i),
+      R.foldList (dom (st.positions.get i)) st.history (col i)⟩ : LinearClaim F17 1) ∈
+        readClaims E1.toEvaluableCode st (readValues dom st col) := by
+    unfold readClaims
+    rw [List.mem_map]
+    refine ⟨(st.positions.get i, R.foldList (dom (st.positions.get i)) st.history (col i)),
+      ?_, rfl⟩
+    rw [List.mem_iff_getElem]
+    refine ⟨i.val, ?_, ?_⟩
+    · simp [readValues]
+    · simp [readValues]
+  have hi := h _ hmem
+  rw [EvaluableCode.enc_apply]
+  exact hi
+
+/-- The output relation of the read stage is the input relation of the batching stage. -/
+example (R : FoldingRound F17 (Fin 6) (0 + 1)) (A' : ℕ) (B : OracleBundle)
+    (gword : ReadStmt R × B.Data → Fin 6 → Fin (2 ^ 0) → F17) :
+    readOutRel R E1.toEvaluableCode A' gword =
+      batchInRel E1.toEvaluableCode 0 A' gword (fun y => y.1.claims) :=
+  readOutRel_eq_batchInRel R E1.toEvaluableCode A' gword
 
 /-! ## A seed that evades -/
 
@@ -245,7 +302,7 @@ theorem not_terminalOutRel_deferred :
 #print axioms Whir.PositionSampler.MissBound.miss_div_le_ofReal
 
 /-- info: 'Whir.replyKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.replyKnowledgeStateFunction_extractAlong
 
@@ -289,6 +346,11 @@ theorem not_terminalOutRel_deferred :
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.allHold_or_combinedBad
+
+/-- info: 'Whir.readOutRel_eq_batchInRel' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.readOutRel_eq_batchInRel
 
 /-- info: 'Whir.batchSeed_knowledgeTerminal' depends on axioms:
 [propext, sorryAx, Classical.choice, Quot.sound] -/
@@ -381,7 +443,7 @@ theorem not_terminalOutRel_deferred :
 #print axioms Whir.batchSeedFor_rbrKnowledgeSoundness
 
 /-- info: 'Whir.finalMessageKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Quot.sound] -/
+[propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalMessageKnowledgeStateFunction_extractAlong
 

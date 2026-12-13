@@ -122,12 +122,12 @@ variable [Fintype F] [DecidableEq F] [Fintype ι] [Fintype ι']
 
 variable (C' : EvaluableCode F c' ι') (k' A' : ℕ) (gword : X × B.Data → ι' → Fin (2 ^ k') → F)
   (claims : X × B.Data → List (LinearClaim F (k' + c'))) (C₀ : EvaluableCode F (k' + c') ι)
-  (vword : X × B.Data → ι → F)
+  (A : ℕ) (vword : X × B.Data → ι → F)
 
 /-- **The input relation of `positions`.** The message `m` of the next level is a candidate for the
 new word that satisfies the pending claims and is close to the virtual old word with threshold `A`,
 or two distinct messages are candidates (`MultiCandidate`). -/
-def positionsInRel (A : ℕ) : X × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
+def positionsInRel : X × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
   fun x m =>
     (CandidateRel C' k' A' gword claims x m ∧ CloseTo C₀ A (vword x) m) ∨
       MultiCandidate C' k' A' gword claims x
@@ -145,10 +145,10 @@ def positionsOutRel : (X × List ι) × B.Data → (Fin (2 ^ (k' + c')) → F) �
 is the list of pending claims and the words are read from the oracle data, the input relation of the
 position stage is the output relation of an out-of-domain sample that preserves closeness. The two
 sides unfold to the same disjunction. -/
-theorem positionsInRel_eq_oodOutRel (A : ℕ) (word : B.Data → ι' → Fin (2 ^ k') → F)
+theorem positionsInRel_eq_oodOutRel (word : B.Data → ι' → Fin (2 ^ k') → F)
     (vword' : B.Data → ι → F) :
     positionsInRel (X := List (LinearClaim F (k' + c'))) C' k' A' (fun y => word y.2)
-        (fun y => y.1) C₀ (fun y => vword' y.2) A =
+        (fun y => y.1) C₀ A (fun y => vword' y.2) =
       oodOutRel C' k' A' word (fun o m => CloseTo C₀ A (vword' o) m) :=
   rfl
 
@@ -200,7 +200,7 @@ theorem positions_knowledgeTerminal (x : X × B.Data)
     (hout : positionsOutRel C' k' A' gword claims C₀ vword
       (((positions (B := B) (W := Fin (2 ^ (k' + c')) → F) O x.1).eval x.2 tr).2.1,
         ((positions (B := B) (W := Fin (2 ^ (k' + c')) → F) O x.1).eval x.2 tr).2.2) w) :
-    positionsInRel C' k' A' gword claims C₀ vword A x w ∨
+    positionsInRel C' k' A' gword claims C₀ A vword x w ∨
       (positionsBadEvents O C' k' A' gword claims C₀ A vword x).Occurs tr := by
   sorry
 
@@ -210,11 +210,11 @@ def positionsKnowledgeStateFunction :
     (oracleVerifier
       (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)).KnowledgeStateFunction
       (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
-      (positionsInRel C' k' A' gword claims C₀ vword A)
+      (positionsInRel C' k' A' gword claims C₀ A vword)
       (fun _ _ => positionsOutRel C' k' A' gword claims C₀ vword) :=
   badEventsKnowledgeStateFunction
     (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)
-    (positionsInRel C' k' A' gword claims C₀ vword A)
+    (positionsInRel C' k' A' gword claims C₀ A vword)
     (positionsOutRel C' k' A' gword claims C₀ vword)
     (positionsBadEvents O C' k' A' gword claims C₀ A vword) (fun _ _ w => w)
     fun x tr w _ hout =>
@@ -262,7 +262,7 @@ theorem positions_rbrKnowledgeSoundness {δ : ℝ≥0∞}
     (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ δ) :
     (oracleVerifier
       (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)).rbrKnowledgeSoundnessOfNodes
-      (positionsInRel C' k' A' gword claims C₀ vword A)
+      (positionsInRel C' k' A' gword claims C₀ A vword)
       (fun _ _ => positionsOutRel C' k' A' gword claims C₀ vword)
       ⟨uniformDraw (positionsSpec C)⟩ (fun _ => δ) :=
   oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
