@@ -31,9 +31,10 @@ that sums over a list of points chosen by an earlier stage.
 
 An `InvariantFamily F Stmt In W d` says what the claim should be at every stage: from a statement
 `x : Stmt k` with `k` variables left, the oracle data `o` and the prover state `w`, it gives the
-true claim `claim k x o w`, and from `x : Stmt (k + 1)` the honest round polynomial
-`poly k x o w` of degree at most `d`, the weighted domain `domain k x` that the verifier sums over,
-the statement `fix k r x` after the challenge `r`, and the side condition `inv k x o w`. The
+true claim `claim k x o w` and the side condition `inv k x o w`. From `y : Stmt (k + 1)` it gives
+the honest round polynomial `poly k y o w` of degree at most `d`, the weighted domain `domain k y`
+that the verifier sums over, and the statement `fix k r y` after the challenge `r`. A round takes
+the input invariant `inv (k + 1) y o w` to the output invariant `inv k (fix k r y) o w`. The
 relation `rel k` holds of a claim `(t, x)` when the invariant holds and `t` is the true claim.
 
 `Φ.round C k` is the round from `k + 1` variables left to `k`, with the polynomial sent through the
@@ -74,10 +75,10 @@ points at most. If the invariant fails instead, soundness of the family bounds t
 challenges. The proof splits on the failed condition, so each challenge costs `d / |F|` once, and
 not the sum of the two bounds.
 
-The check is part of the round. A decoder that does not determine the rule can only make the
-honest prover fail, so soundness holds for every codec while the check stays in the script. Without
-the check, a challenge that carries every broken claim into the relation has knowledge error one
-(`Choreo.sampleChallenge_one_le`).
+The check is part of the round. Lawfulness suffices for honest completeness. The verifier checks
+the decoded polynomial against the claim, so knowledge soundness holds for every codec. If the
+codec determines the rule, this check always passes. Without the check, a challenge that carries
+every broken claim into the relation has knowledge error one (`Choreo.sampleChallenge_one_le`).
 
 The loop has a named extractor (`Φ.roundsKnowledgeStateFunction`), built from that of each round
 with `Choreo.repeatDownKnowledgeStateFunction` and the identity at the end
