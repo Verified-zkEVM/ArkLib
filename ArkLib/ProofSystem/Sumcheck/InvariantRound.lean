@@ -1,17 +1,16 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Tom Wambsgans, Quang Dao
+Authors: Tom Wambsgans, scaraven, Quang Dao
 
 Derived-source notice:
 Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Tom Wambsgans
-Modified for ArkLib: the round is a checked message and a checked challenge on the Interactive
-layer, indexed by the variables left, with a codec on the wire, a named knowledge state function
-and a loop that counts down
+Authors: Tom Wambsgans, scaraven
+Modified for ArkLib: checked rounds, loop extraction and codec transport on the Interactive layer
 Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
 formal/lean_vm/LeanVM/Protocol/ToArkLib/SumcheckRound.lean
+formal/lean_vm/LeanVM/Protocol/ToArkLib/Sumcheck.lean
 -/
 module
 
@@ -608,7 +607,10 @@ omit [Finite F] [Subsingleton W] in
 theorem roundsZeroKnowledgeStateFunction_locallyBounded :
     (Φ.roundsZeroKnowledgeStateFunction C).LocallyBoundedOfNodes
       ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec 0)⟩ (fun _ => 0) := by
-  sorry
+  erw [Choreo.uniformDraw_repeatDownProtocolSpec (fun _ => C.roundProtocolSpec) 0
+    OracleProtocolSpec.done]
+  intro _ _ _ pathPrefix
+  cases pathPrefix
 
 omit [Finite F] [Subsingleton W] in
 /-- **The knowledge state function of the loop**: that of the first round followed by that of the
@@ -629,7 +631,17 @@ state function of the loop extracts the output state `w` as the input state `w`.
 theorem roundsKnowledgeStateFunction_extractAlong (n : ℕ) (stmt : (F × Stmt n) × In.Data)
     (tr : OracleTranscript (C.sumcheckProtocolSpec n)) (w : W) :
     (Φ.roundsKnowledgeStateFunction C n).extractAlong stmt tr w = some w := by
-  sorry
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    obtain ⟨m, r, tail⟩ := tr
+    let head : OracleTranscript C.roundProtocolSpec := ⟨m, r, ⟨⟩⟩
+    change (Choreo.bindKnowledgeStateFunction (Φ.round C n) (Φ.rounds C n)
+      (Φ.roundKnowledgeStateFunction C n) (Φ.roundsKnowledgeStateFunction C n)).extractAlong
+        stmt (Generic.Transcript.append C.roundProtocolSpec (fun _ => C.sumcheckProtocolSpec n)
+          head tail) w = some w
+    rw [Choreo.bindKnowledgeStateFunction_extractAlong, ih, Option.bind_some,
+      roundKnowledgeStateFunction_extractAlong]
 
 /-- **The knowledge state function of the loop is locally bounded** with the error
 `C.sumcheckRbrError n`, which is at most `d / |F|` at every challenge
@@ -640,24 +652,25 @@ theorem roundsKnowledgeStateFunction_locallyBounded [Fintype F] (n : ℕ) (H : �
     (S : Φ.Sound n) :
     (Φ.roundsKnowledgeStateFunction C n).LocallyBoundedOfNodes
       ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) := by
-  sorry
+  exact Choreo.locallyBoundedOfNodes_repeatDownKnowledgeStateFunction_uniform
+    (T := fun k => F × Stmt k) (B := fun _ => In) (W := fun _ => W)
+    (p := fun _ => C.roundProtocolSpec) (Wit := fun _ => W) n
+    (fun k => Φ.round C k) (Φ.rounds C 0) (fun k c w => (c, w) ∈ Φ.rel k) _
+    (fun k => Φ.roundKnowledgeStateFunction_locallyBounded C k k.isLt H S)
+    (Φ.roundsZeroKnowledgeStateFunction_locallyBounded C)
 
 /-- **Round-by-round knowledge soundness of the loop**, with the error `C.sumcheckRbrError n`,
 which is at most `d / |F|` at every challenge (`Codec.sumcheckRbrError_le`) and sums to at most
 `n * d / |F|` along every path (`Codec.sum_challengeNodesOn_sumcheckRbrError_le`). It needs the
-family to be consistent and sound and the prover state to be a subsingleton. The existential
-statement also follows from `roundsKnowledgeStateFunction_locallyBounded`. -/
+family to be consistent and sound and the prover state to be a subsingleton. The extractor is
+the one in `roundsKnowledgeStateFunction_locallyBounded`. -/
 theorem rounds_rbrKnowledgeSoundness [Fintype F] (n : ℕ) (H : Φ.Consistent n)
     (S : Φ.Sound n) :
     (Choreo.oracleVerifier (Φ.rounds C n)).rbrKnowledgeSoundnessOfNodes
       (fun c (w : W) => (c, w) ∈ Φ.rel n) (fun _ _ o (w : W) => (o, w) ∈ Φ.rel 0)
       ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) :=
-  Choreo.rbrKnowledgeSoundness_repeatDown_uniform (T := fun k => F × Stmt k)
-    (B := fun _ => In) (W := fun _ => W) (p := fun _ => C.roundProtocolSpec)
-    (Wit := fun _ => W) n (fun k => Φ.round C k) (Φ.rounds C 0)
-    (fun k c w => (c, w) ∈ Φ.rel k) _
-    (fun k => Φ.round_rbrKnowledgeSoundness C k k.isLt H S)
-    (Φ.rounds_zero_rbrKnowledgeSoundness C)
+  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨Φ.roundsKnowledgeStateFunction C n, Φ.roundsKnowledgeStateFunction_locallyBounded C n H S⟩
 
 end Soundness
 
@@ -729,7 +742,16 @@ theorem validAcceptance_round_decode (s : F × Stmt (k + 1)) (o : In.Data) (m' :
     (Choreo.oracleVerifier (Φ.round C k)).validAcceptance (s, o) ⟨m', tr⟩ L ↔
       (Choreo.oracleVerifier (Φ.round Codec.coeffs k)).validAcceptance (s, o)
         ⟨Codec.coeffs.encode (Φ.decoded C k (s, m')), tr⟩ L := by
-  sorry
+  obtain ⟨r, ⟨⟩⟩ := tr
+  rw [Choreo.oracleVerifier_validAcceptance_iff, Choreo.oracleVerifier_validAcceptance_iff]
+  have heval (D : Codec F d) (m : D.Msg) :
+      (Φ.round D k s).eval o ⟨m, r, ⟨⟩⟩ =
+        ([⟨"sendChecked", true⟩, ⟨"sampleChallenge", Φ.passes D k (s, m)⟩],
+          Φ.advance D k (s, m) r, o) := rfl
+  rw [heval, heval]
+  have hdecode : Φ.decoded Codec.coeffs k (s, Codec.coeffs.encode (Φ.decoded C k (s, m'))) =
+      Φ.decoded C k (s, m') := Codec.coeffs_decode_encode _ _ _
+  simp only [passes, advance, hdecode]
 
 variable {Wit WitOut : Type} {relIn : (F × Stmt (k + 1)) × In.Data → Wit → Prop}
   {relOut : OracleVerifier.Output (F × Stmt k) In → WitOut → Prop}
@@ -762,7 +784,8 @@ theorem roundTransportKnowledgeStateFunction_extractAlong
     (w : WitOut) :
     (Φ.roundTransportKnowledgeStateFunction C k G).extractAlong stmt ⟨m', tr⟩ w =
       G.extractAlong stmt ⟨Codec.coeffs.encode (Φ.decoded C k (stmt.1, m')), tr⟩ w := by
-  sorry
+  exact G.extractAlong_decodeFirst
+    (fun stmt m' => Codec.coeffs.encode (Φ.decoded C k (stmt.1, m'))) _ stmt m' tr w
 
 section Bounded
 
@@ -780,7 +803,11 @@ theorem roundTransportKnowledgeStateFunction_locallyBounded {e : ℝ≥0∞}
       ⟨Choreo.uniformDraw (Codec.coeffs : Codec F d).roundProtocolSpec⟩ (fun _ => e)) :
     (Φ.roundTransportKnowledgeStateFunction C k G).LocallyBoundedOfNodes
       ⟨Choreo.uniformDraw C.roundProtocolSpec⟩ (fun _ => e) := by
-  sorry
+  intro stmt
+  refine KnowledgeStateFunction.BoundedAt.decodeFirst (F := G)
+    (dec := fun stmt m' => Codec.coeffs.encode (Φ.decoded C k (stmt.1, m')))
+    (stmt := stmt) _ fun m' => ?_
+  exact (hG stmt).child (Codec.coeffs.encode (Φ.decoded C k (stmt.1, m')))
 
 /-- **Transport of round-by-round knowledge soundness along the wire.** If the round with the
 literal wire is knowledge sound between any relations at the error `e` for its challenge, then the

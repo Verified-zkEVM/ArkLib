@@ -35,21 +35,18 @@ field element: `2` on `c₀` of the Boolean rule in characteristic other than tw
 (`Codec.divCoeff_lawful_toRule_iff`). At `wⱼ = 1` the decoded polynomial is that of `omitCoeff j`
 (`Codec.divCoeff_decode_eq_omitCoeff`).
 
-At `wⱼ = 0` the field's `x / 0 = 0` keeps the decoder total, and the decoded polynomial has
-coefficient `0` at `X ^ j`. Its weighted sum is then `∑ k ≠ j, c_k w_k`, whatever the claim, so
-the codec determines the rule at no message that sums to a different claim
-(`Codec.divCoeff_not_determines_of_eq_zero`). Completeness fails at every claim and polynomial
-whose omitted coefficient is nonzero (`Codec.divCoeff_not_lawful_of_eq_zero`).
+At `wⱼ = 0`, division by zero returns zero. The decoded polynomial has coefficient `0` at
+`X ^ j`, so the round trip fails whenever the original coefficient was nonzero
+(`Codec.divCoeff_not_lawful_of_eq_zero`). The decoded polynomial has weighted sum
+`∑ k ≠ j, c_k w_k` for every claim (`Codec.apply_divCoeff_decode_of_eq_zero`).
 
-Soundness of a round needs nothing of the codec, as long as the round keeps its check. A round with
-`divCoeff j` is round-by-round sound at every weight, including the weight zero
+The checked round is sound at every weight, including zero
 (`Summand.roundWith_divCoeff_rbrSoundness`, `WeightedSummand.roundWith_divCoeff_rbrSoundness`,
 `InvariantFamily.round_divCoeff_rbrKnowledgeSoundness`). At weight zero the check rejects a claim
-that differs from the sent coefficients against their weights
-(`Summand.check_roundWith_divCoeff_of_eq_zero`). A claim equal to that weighted sum still passes,
-since the decoder drops the omitted coefficient and cannot tell the claims apart. A verifier that
-skips the check, as production verifiers do when the codec determines the rule, accepts what the
-decoder produces, and at weight zero that can be a polynomial that does not satisfy the rule.
+that differs from the weighted sum of the sent coefficients
+(`Summand.check_roundWith_divCoeff_of_eq_zero`). A false claim equal to that sum still passes.
+Without the check, the verifier can accept a polynomial that violates the rule
+(`Codec.divCoeff_not_determines_of_eq_zero`).
 
 The round with an invariant also transports along the wire. Any knowledge state function of the
 round with the literal wire `Codec.coeffs`, between any relations and at any error, gives one for

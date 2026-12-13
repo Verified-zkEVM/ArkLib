@@ -22,8 +22,8 @@ the codec that omits one coefficient and recovers it by dividing by the rule's w
   puts weight `2 = 0` on `c₀`, so `divCoeff 0` is not lawful and does not determine the rule.
 * **A zero weight.** The round with the check rejects a claim that differs from the sent
   coefficients against their weights, and it passes a claim that equals that sum, whatever the
-  omitted coefficient was. The round without the check accepts the false claim and outputs a
-  claim that lies in the next relation, so it is not knowledge sound.
+  omitted coefficient was. Without the check, the honest message takes a false claim into the
+  next relation at every challenge. The unchecked draw therefore needs error at least one.
 
 ## Main definitions
 
@@ -284,7 +284,7 @@ def runUnchecked (t r : ZMod 2) :=
   | some ((claim, stmt), _) => claim == 1 && stmt == [1]
   | none => false
 
--- The checked round rejects the false claim `0`.
+-- With the honest message `![1]`, the checked round rejects the false claim `0`.
 /-- info: true -/
 #guard_msgs in
 #eval (runChecked 0 1).2.2.isNone
@@ -323,6 +323,18 @@ theorem uncheckedDraw_not_sound
     rw [Codec.divCoeff_decode, hw, div_zero, Impl.Representation.evaluate_ofFn,
       Fin.sum_univ_two]
     simp
+
+/-- Even at weight zero, transport preserves zero error for the always-true relations.
+The underlying prover state and the witnesses can both have more than one value. -/
+example (Φ : InvariantFamily (ZMod 2) (fun _ => List (ZMod 2)) OracleBundle.empty Bool 1) :
+    (Choreo.oracleVerifier (Φ.round C₂ 0)).rbrKnowledgeSoundnessOfNodes
+      (fun _ (_ : Bool) => True) (fun _ _ _ (_ : Bool) => True)
+      ⟨Choreo.uniformDraw C₂.roundProtocolSpec⟩ (fun _ => 0) := by
+  apply Φ.round_divCoeff_rbrKnowledgeSoundness_transport 0 0
+  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes _ _ _ _ _ fun _ => ?_
+  refine .ofTree <| .messageKeep fun _ => .oracleChallenge (fun _ => Bool)
+    (fun _ _ => True) (fun _ => id) ?_ fun _ => .done id fun _ _ => trivial
+  exact le_of_eq (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨_, h, _⟩ => h trivial)
 
 end ZeroWeight
 
@@ -383,5 +395,61 @@ info: 'Sumcheck.InvariantFamily.round_divCoeff_rbrKnowledgeSoundness' depends on
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.InvariantFamily.round_divCoeff_rbrKnowledgeSoundness
+
+/--
+info: 'Sumcheck.Codec.divCoeff_decode_coeff_self' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Codec.divCoeff_decode_coeff_self
+
+/--
+info: 'Sumcheck.Codec.divCoeff_lawful_boolean_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Codec.divCoeff_lawful_boolean_iff
+
+/--
+info: 'Sumcheck.Codec.divCoeff_lawful_gruen_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Codec.divCoeff_lawful_gruen_iff
+
+/--
+info: 'Sumcheck.Summand.roundWith_divCoeff_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Summand.roundWith_divCoeff_perfectlyComplete
+
+/--
+info: 'Sumcheck.Summand.roundWith_divCoeff_rbrSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Summand.roundWith_divCoeff_rbrSoundness
+
+/--
+info: 'Sumcheck.WeightedSummand.roundWith_divCoeff_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.WeightedSummand.roundWith_divCoeff_perfectlyComplete
+
+/--
+info: 'Sumcheck.WeightedSummand.roundWith_divCoeff_rbrSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.WeightedSummand.roundWith_divCoeff_rbrSoundness
+
+/--
+info: 'Sumcheck.InvariantFamily.round_divCoeff_rbrKnowledgeSoundness_transport' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantFamily.round_divCoeff_rbrKnowledgeSoundness_transport
 
 end Sumcheck.CodecFieldTest

@@ -18,8 +18,8 @@ on the two-round Sum-check of `f = 1 + 2x₀ + 3x₁ + x₀x₁` over `ZMod 7` a
   `f(r₀, r₁)` at the end. The family is consistent, honest and sound for the two rounds.
 * **The honest run.** With the challenges `3` and `5` and the message of `Codec.coeffs`, the
   prover sends `(5, 5)` and then `(0, 6)`, and the verifier outputs the claim `f(3, 5) = 2`.
-* **A wrong claim.** The check of the first round rejects the claim `2`, since the honest
-  polynomial sums to `1`.
+* **A wrong claim.** The verifier rejects the claim `2` with the honest polynomial, which sums
+  to `1`. With `5 + 6X`, the same claim passes and only the challenge `0` gives a true next claim.
 * **The error bound.** The knowledge error of every round is `1 / 7`, one `d / |F|` for each
   challenge, and the loop sums to at most `2 / 7` along every path.
 
@@ -39,8 +39,7 @@ on the two-round Sum-check of `f = 1 + 2x₀ + 3x₁ + x₀x₁` over `ZMod 7` a
 ## References
 
 * `ArkLib.ProofSystem.Sumcheck.InvariantRound`: the module under test.
-* `ArkLib.ProofSystem.Sumcheck.CodecField`: the zero-weight and unchecked-round checks of the same
-  family shape.
+* `ArkLibTest.ProofSystem.Sumcheck.CodecField` tests a zero weight and an unchecked round.
 -/
 
 namespace Sumcheck.InvariantRoundTest
@@ -197,6 +196,20 @@ def runLoop (t : F) :=
       (Φ.advance C 1 s (r : F)).1 == Φ.claim 1 (Φ.advance C 1 s (r : F)).2 () ()) ==
       [0]
 
+/-- The polynomial `5 + 6X` attains the bound of one bad challenge at claim `2`. -/
+example : Nat.card {r // Choreo.sampleBadChallenge (Φ.relMid C 1) (Φ.rel 1)
+    (Φ.advance C 1) ((2, []), ![5, 6]) () r} = 1 := by
+  refine le_antisymm (Φ.card_sampleBadChallenge_le C 1 (n := 2) (by decide)
+    Φ_honest.toConsistent Φ_sound ((2, []), ![5, 6]) () ?_) ?_
+  · apply decide_eq_true
+    change WeightedDomain.plain.sum (Message.ofFn ![(5 : F), 6]) = 2
+    simp only [WeightedDomain.sum_plain, Impl.Representation.evaluate_ofFn]
+    decide
+  refine Nat.card_pos_iff.mpr ⟨⟨⟨0, (), ?_, rfl, ?_⟩⟩, inferInstance⟩
+  · exact fun h => (show (2 : F) ≠ 1 by decide) h.1.2
+  · change evaluate F 1 (Message.ofFn ![5, 6]) 0 = 5 + 5 * 0
+    simp [Impl.Representation.evaluate_ofFn, Fin.sum_univ_two]
+
 /-! ### The literal coefficient wire -/
 
 -- The wire message is the list of coefficients, and decoding it reads the polynomial back, at
@@ -254,6 +267,26 @@ theorem rounds_error :
 theorem rounds_complete :
     Choreo.PerfectlyComplete (Φ.rounds C 2) (Φ.rel 2) (Φ.rel 0) :=
   Φ.rounds_perfectlyComplete C 2 Φ_honest fun _ _ _ => Codec.coeffs_lawful _
+
+/-! ### Extracting the prover state -/
+
+/-- With no rounds left, extraction keeps the state at the final claim. -/
+example : (Φ.roundsKnowledgeStateFunction C 0).extractAlong ((2, [5, 3]), ()) ⟨⟩ () = some () :=
+  Φ.roundsKnowledgeStateFunction_extractAlong C 0 _ _ _
+
+/-- The two messages and challenges of the honest loop leave the state unchanged. -/
+example : (Φ.roundsKnowledgeStateFunction C 2).extractAlong ((1, []), ())
+    ⟨![5, 5], (3 : F), ![0, 6], (5 : F), ⟨⟩⟩ () = some () :=
+  Φ.roundsKnowledgeStateFunction_extractAlong C 2 _ _ _
+
+/-- info: true -/
+#guard_msgs in
+#eval (Φ.roundsKnowledgeStateFunction C 0).extractAlong ((2, [5, 3]), ()) ⟨⟩ () == some ()
+
+/-- info: true -/
+#guard_msgs in
+#eval (Φ.roundsKnowledgeStateFunction C 2).extractAlong ((1, []), ())
+  ⟨![5, 5], (3 : F), ![0, 6], (5 : F), ⟨⟩⟩ () == some ()
 
 /-! ### A domain that depends on the statement -/
 
@@ -332,6 +365,19 @@ def runΨ (t x r : F) :=
     ((List.range 7).filter fun r => decide ((Ψ.advance C 0 s (r : F)).2 = 0)) == [0] &&
     (List.range 7).all fun r => (Ψ.advance C 0 s (r : F)).1 == 2 * (r : F)
 
+/-- At `x = 2`, challenge `0` restores the invariant and attains the bound. -/
+example : Nat.card {r // Choreo.sampleBadChallenge (Ψ.relMid C 0) (Ψ.rel 0)
+    (Ψ.advance C 0) ((4, 2), ![0, 2]) () r} = 1 := by
+  refine le_antisymm (Ψ.card_sampleBadChallenge_le C 0 (n := 1) (by decide)
+    Ψ_honest.toConsistent Ψ_sound ((4, 2), ![0, 2]) () ?_) ?_
+  · apply decide_eq_true
+    exact Ψ_honest.check 0 (by decide) 2 () ()
+  refine Nat.card_pos_iff.mpr ⟨⟨⟨0, (), ?_, ?_, ?_⟩⟩, inferInstance⟩
+  · exact fun h => (show (2 : F) ≠ 0 by decide) h.1.1
+  · exact mul_zero (2 : F)
+  · change evaluate F 1 (Message.ofFn ![0, 2]) 0 = 2 * 0
+    simp [Impl.Representation.evaluate_ofFn, Fin.sum_univ_two]
+
 -- The honest run at `x = 2`, the claim `4` and the challenge `0` accepts and outputs the claim
 -- `0` about the statement `0`. A wrong claim `3` is rejected.
 /-- info: true -/
@@ -345,6 +391,13 @@ def runΨ (t x r : F) :=
 #eval (runΨ 3 2 0).2.2.isNone
 
 /-! ### Axioms of the main theorems -/
+
+/--
+info: 'Interactive.Choreo.bindKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.bindKnowledgeStateFunction_extractAlong
 
 /--
 info: 'Sumcheck.InvariantFamily.card_sampleBadChallenge_le' depends on axioms:
@@ -408,5 +461,99 @@ info: 'Sumcheck.InvariantRoundTest.Ψ_round_error' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.InvariantRoundTest.Ψ_round_error
+
+/--
+info: 'Sumcheck.InvariantFamily.rounds_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantFamily.rounds_perfectlyComplete
+
+/--
+info: 'Sumcheck.Codec.coeffs_decode_encode' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Codec.coeffs_decode_encode
+
+/--
+info: 'Sumcheck.Codec.coeffs_lawful' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Codec.coeffs_lawful
+
+/--
+info: 'Sumcheck.InvariantFamily.roundKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantFamily.roundKnowledgeStateFunction_locallyBounded
+
+/--
+info: 'Sumcheck.InvariantFamily.roundsZeroKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantFamily.roundsZeroKnowledgeStateFunction_locallyBounded
+
+/--
+info: 'Sumcheck.InvariantFamily.roundsKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantFamily.roundsKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Sumcheck.InvariantFamily.roundsKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantFamily.roundsKnowledgeStateFunction_locallyBounded
+
+/--
+info: 'Sumcheck.InvariantFamily.validAcceptance_round_decode' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantFamily.validAcceptance_round_decode
+
+/--
+info: 'Sumcheck.InvariantFamily.roundTransportKnowledgeStateFunction_extractAlong'
+depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantFamily.roundTransportKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Sumcheck.InvariantFamily.roundTransportKnowledgeStateFunction_locallyBounded'
+depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantFamily.roundTransportKnowledgeStateFunction_locallyBounded
+
+/--
+info: 'Sumcheck.InvariantFamily.round_rbrKnowledgeSoundness_transport' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantFamily.round_rbrKnowledgeSoundness_transport
+
+/--
+info: 'Interactive.Choreo.locallyBoundedOfNodes_repeatDownKnowledgeStateFunction' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.locallyBoundedOfNodes_repeatDownKnowledgeStateFunction
+
+/--
+info: 'Interactive.Choreo.locallyBoundedOfNodes_repeatDownKnowledgeStateFunction_uniform'
+depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.locallyBoundedOfNodes_repeatDownKnowledgeStateFunction_uniform
 
 end Sumcheck.InvariantRoundTest
