@@ -862,19 +862,18 @@ private meta def withClauses (F W : Option ClauseName) (body : Term) : MacroM Te
 
 /-- The sampled variables that stay stale at the end of the lines `lines` of a block, in the order
 of the lines: a `prover samples` line makes its variables stale after the `prover sends` line below
-it, unless that line gives its message one of those names, and a later draw of a name makes it
-usable again for its own send. The lines of the body of a `repeat` line count too. `stale` are the
-sampled variables that are stale before `lines`. -/
+it, and a later draw of a name makes it usable again for its own send. A send that names its message
+like a sampled variable counts too: the message is in scope only inside the loop body, so the name
+is stale after the loop. The lines of the body of a `repeat` line count too. `stale` are the sampled
+variables that are stale before `lines`. -/
 private meta partial def sampledStale (stale : Array (Name × String)) :
     List Syntax → MacroM (Array (Name × String))
   | [] => pure stale
   | s :: rest => do
     if s.getKind == ``samplesLine then
       let (vars, _) ← patternBinders s[2]
-      let sent : Option Name := rest.head?.map fun next =>
-        (if next.getKind == ``sendOracleLine then next[3] else next[2]).getId
       let kept := stale.filter fun (n, _) => !vars.contains n
-      sampledStale (kept ++ (vars.filter (some · != sent)).map (·, sampledDesc)) rest
+      sampledStale (kept ++ vars.map (·, sampledDesc)) rest
     else if s.getKind == ``repeatLine then
       let inside ← sampledStale #[] (s[s.getNumArgs - 1].getArgs.toList)
       sampledStale (stale ++ inside) rest
@@ -950,11 +949,11 @@ private meta partial def expand (ctx : Ctx) : List Syntax → MacroM Term
       expandRepeat ctx stx rest
     else if kind == ``samplesLine then
       expandSamples ctx stx rest
+    else if kind == ``sendOracleLine || kind == ``sendLine then
+      expandSend ctx stx none rest
     else
     checkStale stale stx
-    if kind == ``sendOracleLine || kind == ``sendLine then
-      expandSend ctx stx none rest
-    else if kind == ``challengeLine then
+    if kind == ``challengeLine then
       let r : Ident := ⟨stx[3]⟩
       checkFresh names r false
       let C : Term := ⟨stx[5]⟩

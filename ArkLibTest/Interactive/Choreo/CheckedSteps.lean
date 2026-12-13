@@ -491,6 +491,13 @@ info: 'Interactive.Choreo.sendDecodedKnowledgeStateFunction_extractAlong' depend
 #print axioms Interactive.Choreo.sendDecodedKnowledgeStateFunction_extractAlong
 
 /--
+info: 'Interactive.Choreo.sendDecodedKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.sendDecodedKnowledgeStateFunction_locallyBounded
+
+/--
 info: 'Interactive.Choreo.sendDecoded_rbrKnowledgeSoundness' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/

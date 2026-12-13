@@ -55,10 +55,9 @@ Each script below is written in the `protocol` notation and checked in up to thr
     output oracles reads each component of the output data. It also answers one query to each
     component through the verifier's output map.
 12. Prover sampling and witness updates (`prover samples`, `, witness w'`). Scripts equal by `rfl`
-    the raw `Choreo.send` and `Choreo.sendOracle` terms, also with a witness of a new type.
-    Rejected: a `prover samples` line without a `prover sends` line below it, a pattern that is
-    not an identifier, `_`, `⟨...⟩`, tuple or ascription, and a later mention of a sampled
-    variable, also in a type. Only binders are sampled variables: `Bool` in `(b : Bool)` is free.
+    the raw `Choreo.send` and `Choreo.sendOracle` terms. Rejected: a `prover samples` line without
+    a `prover sends` line below it, an unsupported pattern, and a later mention of a sampled
+    variable (also in a type or after a loop). Only binders count: `Bool` in `(b : Bool)` is free.
 
 ## References
 
@@ -1214,8 +1213,7 @@ example : (protocol
         fun g => Choreo.finish (OracleMap.weaken g) (VerifierComp.query g t >>= fun v => pure v) :=
   rfl
 
-/-- Two draws with the same pattern. The message `m` has a sampled name, and the second draw reads
-it. -/
+/-- Two draws with one pattern. The message `m` has a sampled name, and the second draw reads it. -/
 example : (protocol
     input t, witness w
     prover samples (m, p') ← (fun b => (if b then w else t, w + 1)) <$> ($ᵗ Bool : ProbComp Bool)
@@ -1249,7 +1247,6 @@ def samplesThenOutput : PlainScript ℕ ℕ ProtocolSpec.done ℕ ℕ :=
     prover samples b ← ($ᵗ Bool : ProbComp Bool)
     output t
 
--- Sampled variables are visible in the `prover sends` line below only: other lines reject them.
 /-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
 def sampleStaleCheckAfter : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
@@ -1300,7 +1297,6 @@ def sampleReusesWitness : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
     prover sends a : ℕ := t
     output a
 
--- A type annotation of a later pattern is checked too: `Fin (b + 1)` mentions the stale `b`.
 /-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
 def sampleStaleAnnotation : PlainScript ℕ ℕ twoMsgSpec ℕ ℕ :=
@@ -1312,22 +1308,20 @@ def sampleStaleAnnotation : PlainScript ℕ ℕ twoMsgSpec ℕ ℕ :=
     prover sends c : ℕ := a + i.val
     output c
 
+abbrev natBoolSpec : ProtocolSpec := .message ℕ fun _ => .message Bool fun _ => .done
+
 /-- Only the pattern binds: the type `Bool` of `(b : Bool)` is no sampled variable. -/
 example : (protocol
     input t, witness w
     prover samples (b : Bool) ← ($ᵗ Bool : ProbComp Bool)
     prover sends a : ℕ := if b then w else t
     prover sends c : Bool := true
-    output if c then a else 0 : PlainScript ℕ ℕ
-      (ProtocolSpec.message ℕ fun _ => ProtocolSpec.message Bool fun _ => ProtocolSpec.done)
-      ℕ ℕ) = (protocol
+    output if c then a else 0 : PlainScript ℕ ℕ natBoolSpec ℕ ℕ) = (protocol
     input t, witness w
     prover samples b ← ($ᵗ Bool : ProbComp Bool)
     prover sends a : ℕ := if b then w else t
     prover sends c : Bool := true
-    output if c then a else 0 : PlainScript ℕ ℕ
-      (ProtocolSpec.message ℕ fun _ => ProtocolSpec.message Bool fun _ => ProtocolSpec.done)
-      ℕ ℕ) := rfl
+    output if c then a else 0 : PlainScript ℕ ℕ natBoolSpec ℕ ℕ) := rfl
 
 /-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
@@ -1376,10 +1370,8 @@ def staleInLoopBody (b : ℕ) : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ �
     repeat _i < 2, statement ℕ
       input (x : Fin (b + 1))
       output x.val
-    input y
-    output y + a
+    output a
 
--- A sampled `b` of a loop body is stale after the loop too, also through a nested loop.
 /-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
 #guard_msgs (error, drop warning) in
 def loopTail (b : ℕ) : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
@@ -1406,12 +1398,22 @@ def loopTailNested (b : ℕ) : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ �
         prover samples b ← (pure v : ProbComp ℕ)
         prover sends a : ℕ := b
         output a
-      input y
-      output y
-    input y
+      output 0
     output b
 
-/-- An oracle that only the annotation of a draw reads: the macro still binds its contents. -/
+/-- error: `b` is a sampled value. Only the `prover sends` line right below its draw can use it. -/
+#guard_msgs (error, drop warning) in
+def loopShadow (b : ℕ) : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
+  protocol
+    input t
+    repeat _i < 1, statement ℕ, witness ℕ
+      input _x, witness w
+      prover samples b ← (pure w : ProbComp ℕ)
+      prover sends b : ℕ := b
+      output b
+    output b
+
+/-- An oracle that only the annotation of a draw reads. The expansion reads `f` through `weaken`. -/
 def useOracleType : OracleScript ℕ natSlot.bundle ℕ .empty
     (OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done) ℕ ℕ :=
   protocol
@@ -1420,7 +1422,6 @@ def useOracleType : OracleScript ℕ natSlot.bundle ℕ .empty
     prover sends a : ℕ := i.val + w
     output a
 
-/-- The expansion reads `f` through `OracleMap.weaken`. -/
 example : useOracleType = (fun t => withInputOracles (In := natSlot.bundle) (P := ℕ) fun f =>
     Choreo.send ℕ (P' := fun _ => _)
       (fun w data => let f := (OracleMap.weaken f).f data
@@ -1486,8 +1487,7 @@ def sampleStaleInterface (b : ℕ) (I : OracleInterface ℕ) :
 def sampleShapesPP : PlainScript ℕ ℕ twoMsgSpec ℕ ℕ :=
   protocol
     input fst, witness w
-    prover samples ⟨(x : ℕ), _⟩ ← (fun b => (if b then w else fst, true)) <$>
-      ($ᵗ Bool : ProbComp Bool)
+    prover samples ⟨(x : ℕ), _⟩ ← (pure (w, true) : ProbComp (ℕ × Bool))
     prover sends a : ℕ := x
     prover samples ((y : ℕ), (z : Bool)) ← pure (w, true)
     prover sends c : ℕ := if z then y else a
