@@ -320,8 +320,8 @@ theorem oodStepUniqueKnowledgeStateFunction_extractAlong (hidx : CoversIdx idx)
 
 variable [SampleableType Chal]
 
-/-- **The collision bound of a step.** Let `P` obey its collision bound, and let the candidate list
-of every input have at most `L` members. A uniform challenge is a collision with probability at
+/-- **The collision bound of a step.** Suppose `P` satisfies its collision bound and the candidate
+list for `word o` has at most `L` members. A uniform challenge is a collision with probability at
 most `P.collisionProbBound L`, that is `choose L 2 * maxCollisions / |Chal|`
 (`OutOfDomainSample.CollisionBound.collision_prob_le`). -/
 theorem prob_oodStepBad_le [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound) (L : ℕ)
@@ -505,8 +505,8 @@ theorem oodBlockUniqueKnowledgeStateFunction_extractAlong (hidx : CoversIdx idx)
 
 variable [SampleableType Chal]
 
-/-- **The collision bound of a block.** Let `P` obey its collision bound, and let the candidate
-list of every input have at most `L` members. A uniform tuple of challenges is a collision of the
+/-- **The collision bound of a block.** Suppose `P` satisfies its collision bound and the candidate
+list for `word o` has at most `L` members. A uniform tuple of challenges is a collision of the
 block with probability at most `(P.block s).collisionProbBound L`
 (`OutOfDomainSample.block_collisionBound`). -/
 theorem prob_oodBlockBad_le [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound) (L : ℕ)
