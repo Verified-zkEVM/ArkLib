@@ -90,8 +90,8 @@ papers in detail.
   game has the shape of the game in [CGKY25] Definition 3.17. [CGKY25] §3.3.2 gives functional
   commitments an interactive syntax and a state-restoration binding game. The fixed-claim game
   for openings with challenges runs a fixed list of separate opening strategies. It is not the
-  state-restoration game. It is also weaker than a joint game in which later claims may
-  depend on earlier challenges.
+  state-restoration game. In `ArkLib.Commitments.FunctionalCommitment.JointBinding`, a joint
+  adversary can choose later claims after seeing earlier challenges.
 * **Empty classes.** An empty class satisfies any bound. Every scheme, even one that always
   rejects or always accepts, is correct and binding against the empty class.
 
@@ -319,7 +319,8 @@ abbrev FixedClaimAdversary (L : ℕ) :=
 
 /-- The adversary fixes all claims and provers before any opening runs. The game runs every
 opening and returns the claims and whether the verifier accepted every opening. The adversary
-wins when the outcome satisfies `BindingOutcome.Wins`. -/
+wins when the outcome satisfies `BindingOutcome.Wins`. In `functionBindingGame`, the joint
+adversary can also use earlier challenges to choose later claims. -/
 def fixedClaimBindingGame (chal : FC.ChallengeSampler) (L : ℕ)
     (A : FC.FixedClaimAdversary L) : OracleComp (unifSpec + ambient) (BindingOutcome I L) := do
   let pp ← FC.setup
@@ -345,7 +346,9 @@ noncomputable def fixedClaimBindingAdvantage {σ : Type} (init : ProbComp σ)
 
 /-- Every adversary in `Adv` has fixed-claim binding advantage at most `ε`.
 The adversary fixes all claims and provers before any opening runs. The predicate holds at fixed
-parameters for the given class `Adv`. It holds trivially for an empty class. -/
+parameters for the given class `Adv`. It holds trivially for an empty class.
+`ArkLib.Commitments.FunctionalCommitment.JointBinding` defines `FunctionBinding` for joint
+adversaries that can choose later claims after seeing earlier challenges. -/
 def FixedClaimBinding {σ : Type} (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (chal : FC.ChallengeSampler) (L : ℕ) (Adv : Set (FC.FixedClaimAdversary L))
     (ε : ℝ≥0∞) : Prop :=
