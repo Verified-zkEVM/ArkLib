@@ -6,6 +6,7 @@ Authors: Quang Dao
 import ArkLib.ProofSystem.Whir.Laws.Batching
 import ArkLib.ProofSystem.Whir.Laws.Probe
 import ArkLib.ProofSystem.Whir.Laws.Sampler
+import ArkLibTest.ProofSystem.Whir.LaneCode
 import Mathlib.Algebra.Field.ZMod
 
 /-! Small-field checks of the probe, position sampler and batching laws of
@@ -63,6 +64,13 @@ def collisions {Chal Idx : Type} [Fintype Chal] [Fintype Idx] (P : Probe F 2 Cha
 /-- info: ([16, 10, 16, 10], 10) -/
 #guard_msgs in
 #eval (List.ofFn (lagProbe.weights 3 ()).table, (lagProbe.weights 3 ()).eval ![1, 0])
+
+-- At 3 the two novel basis factors are 3 and 3 * (3 - 1) / 2 = 3.
+/-- info: ([1, 3, 3, 9], 10) -/
+#guard_msgs in
+#eval
+  let P := Probe.novelMonomialProbe dom 2 WhirTest.β WhirTest.hβ
+  (List.ofFn (P.weights 3 ()).table, (P.weights 3 ()).inner msg)
 
 -- The equality weight at `(2, 5)` has the evaluator `eqKernel (2, 5) (1, 0) = 2 * (-4) = 9`.
 /-- info: 9 -/
@@ -296,11 +304,25 @@ info: 'Whir.PositionSampler.iid_law' depends on axioms:
 #print axioms Whir.PositionSampler.iid_law
 
 /--
+info: 'Whir.PositionSampler.iid_miss_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.PositionSampler.iid_miss_le
+
+/--
 info: 'Whir.PositionSampler.dedup_law' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.PositionSampler.dedup_law
+
+/--
+info: 'Whir.PositionSampler.dedup_miss_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.PositionSampler.dedup_miss_le
 
 /--
 info: 'Whir.PositionSampler.subset_law' depends on axioms:
@@ -310,11 +332,25 @@ info: 'Whir.PositionSampler.subset_law' depends on axioms:
 #print axioms Whir.PositionSampler.subset_law
 
 /--
+info: 'Whir.PositionSampler.subset_miss_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.PositionSampler.subset_miss_le
+
+/--
 info: 'Whir.PositionSampler.full_law' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.PositionSampler.full_law
+
+/--
+info: 'Whir.PositionSampler.full_miss_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.PositionSampler.full_miss_le
 
 /--
 info: 'Whir.PositionSampler.full_miss_eq_zero' depends on axioms:
@@ -336,6 +372,13 @@ info: 'Whir.BatchSchedule.power_law' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.BatchSchedule.power_law
+
+/--
+info: 'Whir.BatchSchedule.power_error' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.BatchSchedule.power_error
 
 /--
 info: 'Whir.BatchSchedule.power_coeffs_eq_generator' depends on axioms:
