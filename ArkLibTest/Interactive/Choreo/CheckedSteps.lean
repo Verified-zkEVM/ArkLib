@@ -12,12 +12,13 @@ This file tests `ArkLib.Interactive.Choreo.CheckedSteps`, ported from leanVM.
 
 1. **A checked square root.** The prover sends a square root `m` of the claim `s`, and the verifier
    checks `m * m = s`. The check fails on a wrong message. The step is complete, and knowledge
-   sound at every error because the check and the output relation imply the input relation.
+   sound at every error because the check and the output relation imply the input relation. Its
+   extractor returns the output witness.
 2. **A check that passes without a witness.** With a check that always passes and an empty input
    relation, the checked message has no knowledge soundness statement at all.
 3. **A checked challenge.** The verifier draws a bit `c` and outputs `s || c`. The claim `true`
    is the language. From the claim `false` exactly one of the two challenges is bad, so the error
-   is `1 / 2`. A failed check rejects every challenge.
+   is `1 / 2`. A failed check rejects every challenge. The extractor returns the output witness.
 4. **Error one.** If every challenge carries a claim with no witness into the output relation,
    every knowledge soundness statement has error at least `1` at the challenge, and the uniform
    bound `N / |C|` with `N = |C|` attains it.
@@ -25,7 +26,10 @@ This file tests `ArkLib.Interactive.Choreo.CheckedSteps`, ported from leanVM.
    The wire messages `0` and `2` decode to the same message, and the decoded script is complete
    and knowledge sound at the original's errors. A second suffix draws a uniform bit `c` after
    the bit `b` and outputs `b && c`. From the empty input relation into the claim `true`, the
-   original is knowledge sound at error `1 / 2`, and the parity decoder keeps that error.
+   original is knowledge sound at error `1 / 2`, and the parity decoder keeps that error. With
+   Boolean witnesses, the decoded extractor on a wire message is the original extractor on its
+   parity: on the wire message `2` it returns `true` from `true` and `false` from `false`, and it
+   negates when the original's leaf map does.
 6. **Regression tests for the results that ArkLib already has.** The uniform root draw (leanVM's
    front verifiers), the composition of two checked steps (leanVM's `Append`), a step that maps
    the statement and sends nothing (leanVM's `PassThrough`) and a query followed by a check
@@ -68,6 +72,12 @@ example : ((sqrtStep 9).eval () ⟨(4 : ℕ), ⟨⟩⟩).2.1 = 4 := by decide
 example : PerfectlyComplete sqrtStep sqrtRel eqRel :=
   sendChecked_perfectlyComplete fun _ _ _ h => ⟨by simpa [sqrtRel] using h, rfl⟩
 
+/-- A passing message equal to the output witness is a square root of the claim. -/
+theorem sqrt_reflect (s : ℕ) (d : OracleBundle.empty.Data) (w m : ℕ)
+    (hc : (m * m == s) = true) (hout : ((m, d), w) ∈ eqRel) : ((s, d), w) ∈ sqrtRel := by
+  change w = m at hout
+  simpa [sqrtRel, hout] using hc
+
 /-- The checked square root is round-by-round knowledge sound at every error: a passing message
 equal to the output witness is a square root of the claim. -/
 example (draw : QueryImpl (challengeSpec oracleRoles
@@ -76,9 +86,13 @@ example (draw : QueryImpl (challengeSpec oracleRoles
       ℝ≥0∞) :
     (oracleVerifier sqrtStep).rbrKnowledgeSoundnessOfNodes (fun x w => (x, w) ∈ sqrtRel)
       (fun _ _ o w => (o, w) ∈ eqRel) draw ε :=
-  sendChecked_rbrKnowledgeSoundness (fun s d w m hc hout => by
-    change w = m at hout
-    simpa [sqrtRel, hout] using hc) draw ε
+  sendChecked_rbrKnowledgeSoundness sqrt_reflect draw ε
+
+/-- The extractor of the checked square root returns the output witness, here `3` along the
+message `3` on the claim `9`. -/
+example : (sendCheckedKnowledgeStateFunction (honest := fun _ _ w => w) sqrt_reflect).extractAlong
+    (9, ()) ⟨(3 : ℕ), ⟨⟩⟩ 3 = some 3 :=
+  sendCheckedKnowledgeStateFunction_extractAlong _ _ _ _
 
 /-! ### 2. A check that passes without a witness -/
 
@@ -154,6 +168,12 @@ example : (oracleVerifier orStep).rbrKnowledgeSoundnessOfNodes (fun x w => (x, w
     (fun _ => (1 : ℝ≥0∞) / (Nat.card Bool : ℝ≥0∞)) :=
   sampleChallenge_rbrKnowledgeSoundness 1 fun s d _ => by
     cases s <;> simp [sampleBadChallenge, trueRel]
+
+/-- The extractor of the checked challenge returns the output witness. -/
+example : (sampleChallengeKnowledgeStateFunction (Wit := Unit) (C := Bool)
+    (In := OracleBundle.empty) (check := fun _ => true) (f := fun s c => s || c) (relIn := trueRel)
+    (relOut := trueRel)).extractAlong (false, ()) ⟨true, ⟨⟩⟩ () = some () :=
+  sampleChallengeKnowledgeStateFunction_extractAlong _ _ _
 
 /-- `orStep` is complete from the language to the language. -/
 example : PerfectlyComplete orStep trueRel trueRel :=
@@ -265,6 +285,54 @@ example {relIn : Unit × OracleBundle.empty.Data → Unit → Prop}
   sendDecoded_rbrKnowledgeSoundness
     (fun _ _ => QueryImpl.ext fun q => PEmpty.elim q.val)
     (fun _ _ => funext fun q => PEmpty.elim q.val) h
+
+/-- A knowledge state function of the script that sends its bit as it is, with Boolean witnesses
+and relations that accept both witnesses. Its leaf map is `leaf`, and every other extraction map
+keeps the witness. -/
+def bitKnowledgeStateFunction (leaf : Bool → Bool) :
+    (oracleVerifier (sendFirst Bool sendTrue afterBit)).KnowledgeStateFunction
+      (fun _ (_ : Bool) => True) (fun _ _ _ (_ : Bool) => True) :=
+  RBRKnowledgeCert.toKnowledgeStateFunction
+    (draw := ⟨uniformDraw (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)⟩)
+    (ε := 0) _ _ fun _ => .ofTree <| .messageKeep fun _ => .done leaf fun _ _ => trivial
+
+/-- The knowledge state function of `wireStep` read through the parity decoder from
+`bitKnowledgeStateFunction leaf`. -/
+abbrev wireKnowledgeStateFunction (leaf : Bool → Bool) :
+    (oracleVerifier wireStep).KnowledgeStateFunction
+      (fun _ (_ : Bool) => True) (fun _ _ _ (_ : Bool) => True) :=
+  sendDecodedKnowledgeStateFunction (bitKnowledgeStateFunction leaf)
+
+/-- **The decoded extractor keeps distinct witnesses apart.** On the wire message `2`, which decodes
+to `true`, the decoded state function built from the one that keeps the witness extracts `true`
+from `true` and `false` from `false`. A constant or negating leaf map would fail one of the two. -/
+example : (wireKnowledgeStateFunction id).extractAlong ((), ()) ⟨(2 : ℕ), ⟨⟩⟩ true = some true :=
+  rfl
+
+/-- The decoded extractor on the wire message `2` extracts `false` from `false`. -/
+example : (wireKnowledgeStateFunction id).extractAlong ((), ()) ⟨(2 : ℕ), ⟨⟩⟩ false = some false :=
+  rfl
+
+/-- **The decoded extractor is the original extractor on the decoded message**, for both witnesses
+and the wire messages `0` to `3`, whose parities cover both bits, with the leaf map that keeps the
+witness and the one that negates it. -/
+example : ∀ leaf ∈ [id, not], ∀ w : Bool, ∀ n : Fin 4,
+    (wireKnowledgeStateFunction leaf).extractAlong ((), ()) ⟨n.val, ⟨⟩⟩ w =
+      (bitKnowledgeStateFunction leaf).extractAlong ((), ()) ⟨decBit () n.val, ⟨⟩⟩ w := by
+  decide
+
+/-- The same equation from `sendDecodedKnowledgeStateFunction_extractAlong`, at every wire message
+and witness. -/
+example (leaf : Bool → Bool) (n : ℕ) (w : Bool) :
+    (wireKnowledgeStateFunction leaf).extractAlong ((), ()) ⟨n, ⟨⟩⟩ w =
+      (bitKnowledgeStateFunction leaf).extractAlong ((), ()) ⟨decBit () n, ⟨⟩⟩ w :=
+  sendDecodedKnowledgeStateFunction_extractAlong (enc := encBit) (dec := decBit)
+    (bitKnowledgeStateFunction leaf) () () n ⟨⟩ w
+
+/-- With the negating leaf map, the decoded extractor negates too: it returns the original's
+branch at the decoded message, not a fixed extractor. -/
+example : (wireKnowledgeStateFunction not).extractAlong ((), ()) ⟨(2 : ℕ), ⟨⟩⟩ true = some false :=
+  rfl
 
 /-- After the bit `b`, the verifier draws a bit `c` and outputs `b && c`. -/
 def andAfter (_ : Unit) (b : Bool) :
