@@ -20,6 +20,7 @@ public import ArkLib.Interactive.Choreo.Draw
 public import ArkLib.Interactive.Choreo.Notation
 public import ArkLib.Interactive.Security.RoundByRound.ChallengeBounds
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTree
+public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
 # Checked one-step scripts
@@ -103,7 +104,7 @@ verifier's input relation is `fun x w => (x, w) ∈ relIn`, and its output relat
 namespace Interactive.Choreo
 
 open Interaction
-open PFunctor FreeM OracleComp
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 open scoped ENNReal
 
 /-! ### A checked prover message -/
@@ -143,7 +144,13 @@ theorem sendChecked_perfectlyComplete
     (h : ∀ s d w, ((s, d), w) ∈ relIn →
       check s (honest s d w) = true ∧ ((out s (honest s d w), d), w) ∈ relOut) :
     PerfectlyComplete (sendChecked M honest check out) relIn relOut := by
-  sorry
+  rintro ⟨s, d⟩ w hin obs hobs
+  obtain ⟨hc, hout⟩ := h s d w hin
+  simp only [jointRun, sendChecked, sendDet, jointRunAux_send, liftUnif_pure,
+    jointRunAux_check, done, jointRunAux_finish, simulateQ_pure, mem_support_bind_iff,
+    mem_support_pure_iff] at hobs
+  obtain ⟨_, rfl, _, rfl, rfl⟩ := hobs
+  exact ⟨by simp [hc, VerifierComp.eval_pure], hout⟩
 
 /-- **Knowledge soundness of the checked message at every error.** Suppose that a message `m`
 passing the check, with an output claim `(out s m, d)` in the output relation at the witness `w`,
@@ -158,7 +165,13 @@ theorem sendChecked_rbrKnowledgeSoundness
       ℝ≥0∞) :
     (oracleVerifier (sendChecked M honest check out)).rbrKnowledgeSoundnessOfNodes
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut) draw ε := by
-  sorry
+  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes _ _ _ _ _ ?_
+  rintro ⟨s, d⟩
+  refine .ofTree <| .messageKeep fun m => .done id ?_
+  intro w hv
+  have ha := (oracleVerifier_validAcceptance_iff _ _ _ _ _).mp hv
+  rw [eval_sendChecked] at ha
+  exact h s d w m (ha.1 _ List.mem_cons_self) ha.2
 
 /-- **Every knowledge state function of the checked message reflects the output relation.** Let
 `F` be any knowledge state function of the checked message. If a message `m` passes the check on
@@ -169,7 +182,12 @@ theorem sendChecked_reflect
       (fun x w => (x, w) ∈ relIn) (fun _ _ o (w : Wit) => (o, w) ∈ relOut))
     (s : StmtIn) (d : In.Data) (m : M) (hc : check s m = true) (w : Wit)
     (hout : ((out s m, d), w) ∈ relOut) : ∃ w', ((s, d), w') ∈ relIn := by
-  sorry
+  have hv : (oracleVerifier (sendChecked M honest check out)).validAcceptance (s, d)
+      ⟨m, ⟨⟩⟩ {o | (o, w) ∈ relOut} := by
+    rw [oracleVerifier_validAcceptance_iff, eval_sendChecked]
+    exact ⟨by simpa using hc, hout⟩
+  obtain ⟨w', _, hw'⟩ := F.exists_extractAlong_of_noChallenge (s, d) ⟨m, ⟨⟩⟩ w hv rfl
+  exact ⟨w', hw'⟩
 
 /-- **No knowledge soundness of a checked message that accepts without a witness.** Suppose the
 claim `(s, d)` has no witness in the input relation, while some message `m` passes the check on
@@ -185,7 +203,10 @@ theorem sendChecked_not_rbrKnowledgeSoundness
     (w : Wit) (hout : ((out s m, d), w) ∈ relOut) :
     ¬ (oracleVerifier (sendChecked M honest check out)).rbrKnowledgeSoundnessOfNodes
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut) draw ε := by
-  sorry
+  rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded]
+  rintro ⟨F, _⟩
+  obtain ⟨w', hw'⟩ := sendChecked_reflect F s d m hc w hout
+  exact hin w' hw'
 
 end sendChecked
 
@@ -227,7 +248,15 @@ theorem card_sampleBadChallenge_le_of_unit {C : Type} [Finite C]
     {f : StmtIn → C → StmtOut} (N : ℕ) (s : StmtIn) (d : In.Data)
     (h : ((s, d), ()) ∉ relIn → Nat.card {c // ((f s c, d), ()) ∈ relOut} ≤ N) :
     Nat.card {c // sampleBadChallenge relIn relOut f s d c} ≤ N := by
-  sorry
+  by_cases hin : ((s, d), ()) ∈ relIn
+  · have : IsEmpty {c // sampleBadChallenge relIn relOut f s d c} :=
+      ⟨fun ⟨_, ⟨⟩, hw, _⟩ => hw hin⟩
+    simp
+  · refine le_trans ?_ (h hin)
+    refine Nat.card_le_card_of_injective (fun c => ⟨c.1, ?_⟩)
+      fun _ _ he => Subtype.ext (congrArg Subtype.val he :)
+    obtain ⟨⟨⟩, _, hw⟩ := c.2
+    exact hw
 
 variable {C : Type} {check : StmtIn → Bool} {f : StmtIn → C → StmtOut}
   {relIn : Set ((StmtIn × In.Data) × Wit)} {relOut : Set ((StmtOut × In.Data) × Wit)}
@@ -238,7 +267,12 @@ the same witness. Then the checked challenge is perfectly complete. -/
 theorem sampleChallenge_perfectlyComplete
     (h : ∀ s d w, ((s, d), w) ∈ relIn → check s = true ∧ ∀ c, ((f s c, d), w) ∈ relOut) :
     PerfectlyComplete (sampleChallenge C check f) relIn relOut := by
-  sorry
+  rintro ⟨s, d⟩ w hin obs hobs
+  obtain ⟨hc, hout⟩ := h s d w hin
+  simp only [jointRun, sampleChallenge, jointRunAux_check, jointRunAux_challenge, done,
+    jointRunAux_finish, simulateQ_pure, mem_support_bind_iff, mem_support_pure_iff] at hobs
+  obtain ⟨c, _, _, rfl, rfl⟩ := hobs
+  exact ⟨by simp [hc, VerifierComp.eval_pure], hout c⟩
 
 /-- **Knowledge soundness of the checked challenge at error `N / |C|`.** Let the challenge be
 drawn uniformly from the finite type `C`. Suppose that every statement passing the check has at
@@ -251,7 +285,26 @@ theorem sampleChallenge_rbrKnowledgeSoundness [SampleableType C] [Finite C] (N :
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
       ⟨uniformDraw (OracleProtocolSpec.challenge C OracleProtocolSpec.done)⟩
       (fun _ => (N : ℝ≥0∞) / (Nat.card C : ℝ≥0∞)) := by
-  sorry
+  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes _ _ _ _ _ ?_
+  rintro ⟨s, d⟩
+  refine .ofTree <| .oracleChallenge (fun _ => Wit)
+    (fun c w => check s = true ∧ ((f s c, d), w) ∈ relOut) (fun _ => id) ?_ fun c => .done id ?_
+  · change Pr{let c ← $ᵗ C}[∃ w, ((s, d), w) ∉ relIn ∧
+        check s = true ∧ ((f s c, d), w) ∈ relOut] ≤ (N : ℝ≥0∞) / Nat.card C
+    by_cases hc : check s = true
+    · classical
+      let := Fintype.ofFinite C
+      simp only [hc, true_and]
+      change Pr{let c ← $ᵗ C}[sampleBadChallenge relIn relOut f s d c] ≤ _
+      rw [Nat.card_eq_fintype_card, SampleableType.prEvent_uniformSample_le_div_iff,
+        ← Fintype.card_subtype, ← Nat.card_eq_fintype_card]
+      exact hN s d hc
+    · exact (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨_, _, hcheck, _⟩ =>
+        hc hcheck).trans_le bot_le
+  · intro w hv
+    have ha := (oracleVerifier_validAcceptance_iff _ _ _ _ _).mp hv
+    rw [eval_sampleChallenge] at ha
+    exact ⟨ha.1 _ List.mem_cons_self, ha.2⟩
 
 /-- **Every knowledge soundness statement of the checked challenge bounds the escape.** Let the
 oracle verifier of the checked challenge be round-by-round knowledge sound with the node draw
@@ -268,7 +321,13 @@ theorem sampleChallenge_prEvent_escape_le
     (s : StmtIn) (d : In.Data) (hin : ∀ w, ((s, d), w) ∉ relIn) (hc : check s = true) :
     Pr{let c ← @id (ProbComp C) (draw ⟨.inl ⟨⟩, rfl⟩)}[∃ w, ((f s c, d), w) ∈ relOut] ≤
       ε ⟨.inl ⟨⟩, rfl⟩ := by
-  sorry
+  rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes] at hsound
+  have hb := prEvent_escape_le_of_rbrKnowledgeSoundnessOfNodes hsound rfl (s, d) hin
+  refine le_trans (prEvent_mono _ _ _ ?_) hb
+  rintro c ⟨w, hout⟩
+  refine ⟨⟨⟩, w, rfl, ?_⟩
+  rw [oracleVerifier_validAcceptance_iff, eval_sampleChallenge]
+  exact ⟨by simpa using hc, hout⟩
 
 /-- **No knowledge soundness of the checked challenge below error one.** Let the oracle verifier
 of the checked challenge be round-by-round knowledge sound with the node draw `draw` and the node
@@ -285,7 +344,8 @@ theorem sampleChallenge_one_le
     (s : StmtIn) (d : In.Data) (hin : ∀ w, ((s, d), w) ∉ relIn) (hc : check s = true)
     (hesc : ∀ c, ∃ w, ((f s c, d), w) ∈ relOut) :
     1 ≤ ε ⟨.inl ⟨⟩, rfl⟩ := by
-  sorry
+  have hb := sampleChallenge_prEvent_escape_le hsound s d hin hc
+  exact ((prEvent_eq_one_iff _ _).mpr fun c _ => hesc c).symm.trans_le hb
 
 end sampleChallenge
 
@@ -332,7 +392,50 @@ theorem sendDecoded_perfectlyComplete {M' : Type} {enc : StmtIn → M → M'}
     (hdec : ∀ s m, dec s (enc s m) = m)
     (h : PerfectlyComplete (sendFirst M msg k) relIn relOut) :
     PerfectlyComplete (sendDecoded M' enc dec msg k) relIn relOut := by
-  sorry
+  rintro ⟨s, d⟩ w hin obs hobs
+  simp only [jointRun, sendDecoded, jointRunAux_send, mem_support_bind_iff, support_liftUnif,
+    support_simulateQ_liftChalMessage, mem_support_pure_iff] at hobs
+  obtain ⟨mp, hmp, res, hres, rfl⟩ := hobs
+  obtain ⟨⟨m, p⟩, hm, rfl⟩ := mem_support_map_peel _ _ hmp
+  dsimp only at hres
+  rw [hdec] at hres
+  apply h (s, d) w hin ⟨⟨m, res.1⟩, res.2⟩
+  simp only [jointRun, sendFirst, sendDecoded, jointRunAux_send, mem_support_bind_iff,
+    support_liftUnif, support_simulateQ_liftChalMessage, mem_support_pure_iff]
+  refine ⟨⟨m, p⟩, ?_, res, hres, rfl⟩
+  rw [_root_.support_map]
+  exact ⟨(m, p), hm, rfl⟩
+
+/-- A bounded state function gives a knowledge tree at each input, starting with the same
+root witnesses and predicate. -/
+private theorem nonempty_knowledgeTree {S : Type} {p : OracleProtocolSpec}
+    {WitIn : S → Type} {W : S → OracleTranscript p → Type}
+    {rel : (x : S) → WitIn x → Prop} {valid : (x : S) → (tr : OracleTranscript p) → W x tr → Prop}
+    (F : KnowledgeStateFunction oracleRoles p S W WitIn rel valid)
+    {draw : QueryImpl (challengeSpec oracleRoles p) ProbComp}
+    {ε : ChallengeNode oracleRoles p → ℝ≥0∞} (x : S) (hb : F.BoundedAtOfNodes draw ε x) :
+    Nonempty (RBRKnowledgeTree oracleRoles p (F.Witness x (.root _) ⟨⟩)
+      (F.toFun x (.root _) ⟨⟩) (W x) (valid x) draw ε) := by
+  induction p using FreeM.rec generalizing WitIn with
+  | pure u =>
+    cases u
+    exact ⟨.done (F.extractLeaf x (.root _) ⟨⟩) (F.fullTranscript (.root _) ⟨⟩ x)⟩
+  | liftBind a next ih =>
+    have child (m : Move oracleRoles a) :=
+      ih _ (F.child m) (draw := drawChild oracleRoles draw m) (ε := errChild oracleRoles ε m)
+        (KnowledgeStateFunction.BoundedAt.child hb m)
+    cases ho : owner oracleRoles a with
+    | sender =>
+      exact ⟨.proverMove ho _ _ (F.extractStep x (.root _) ⟨⟩)
+        (F.proverMove (.root _) ⟨⟩ x ho) fun m => Classical.choice (child m)⟩
+    | receiver =>
+      refine ⟨.challenge ho _ _ (F.extractStep x (.root _) ⟨⟩) ?_
+        fun m => Classical.choice (child m)⟩
+      have bound := hb a next (.root _) ho ⟨⟩
+      have he : prefixSampleAt oracleRoles (PrefixDraw.ofNodes oracleRoles draw) (.root _) ho ⟨⟩ =
+          rootDraw oracleRoles a next draw ho := LawfulFunctor.id_map _
+      rw [he] at bound
+      exact bound
 
 /-- **Knowledge soundness of the decoded script at the same errors.** Let the script that sends
 its first message as it is (`sendFirst`) be round-by-round knowledge sound with the node draw
@@ -358,7 +461,28 @@ theorem sendDecoded_rbrKnowledgeSoundness {Wit WitOut M' : Type} {enc : StmtIn �
       (fun _ _ => relOut) draw ε) :
     (oracleVerifier (sendDecoded M' enc dec msg k)).rbrKnowledgeSoundnessOfNodes relIn
       (fun _ _ => relOut) draw' ε' := by
-  sorry
+  rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded] at h
+  obtain ⟨F, hb⟩ := h
+  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes _ _ _ _ _ ?_
+  rintro ⟨s, d⟩
+  refine ⟨_, _, F.extractRoot (s, d), F.emptyTranscript (s, d), ?_⟩
+  refine .message (fun m' => (F.child (dec s m')).Witness (s, d) (.root _) ⟨⟩)
+    (fun m' => (F.child (dec s m')).toFun (s, d) (.root _) ⟨⟩)
+    (fun m' => F.extractStep (s, d) (.root _) ⟨⟩ (dec s m'))
+    (fun m' => F.proverMove (.root _) ⟨⟩ (s, d) rfl (dec s m')) ?_
+  intro m'
+  rw [hdraw m' (dec s m'), herr m' (dec s m')]
+  have he : (fun (tr : OracleTranscript rest) (w : WitOut) =>
+      (oracleVerifier (sendDecoded M' enc dec msg k)).validAcceptance (s, d)
+        ⟨m', tr⟩ {o | relOut o w}) =
+      (fun tr w => (oracleVerifier (sendFirst M msg k)).validAcceptance (s, d)
+        ⟨dec s m', tr⟩ {o | relOut o w}) := by
+    funext tr w
+    rw [oracleVerifier_validAcceptance_iff, oracleVerifier_validAcceptance_iff]
+    rfl
+  rw [he]
+  exact Classical.choice (nonempty_knowledgeTree (F.child (dec s m')) (s, d)
+    ((hb (s, d)).child (dec s m')))
 
 end sendDecoded
 

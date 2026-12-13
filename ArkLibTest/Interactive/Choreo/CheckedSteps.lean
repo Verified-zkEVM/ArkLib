@@ -75,7 +75,8 @@ example (draw : QueryImpl (challengeSpec oracleRoles
     (oracleVerifier sqrtStep).rbrKnowledgeSoundnessOfNodes (fun x w => (x, w) ∈ sqrtRel)
       (fun _ _ o w => (o, w) ∈ eqRel) draw ε :=
   sendChecked_rbrKnowledgeSoundness (fun s d w m hc hout => by
-    sorry) draw ε
+    change w = m at hout
+    simpa [sqrtRel, hout] using hc) draw ε
 
 /-! ### 2. A check that passes without a witness -/
 
@@ -133,25 +134,30 @@ example : ((orStep false).eval () ⟨false, ⟨⟩⟩).2.1 = false := by decide
 
 /-- From the claim `false`, exactly one challenge of two is bad. -/
 example : Nat.card {c // sampleBadChallenge trueRel trueRel (fun s c => s || c) false () c} = 1 :=
-  by sorry
+  by simp [sampleBadChallenge, trueRel]
 
 /-- With the witness `Unit`, the count of bad challenges reduces to the count of challenges that
 carry the claim into the output relation. -/
 example (s : Bool) :
     Nat.card {c // sampleBadChallenge trueRel trueRel (fun s c => s || c) s () c} ≤ 1 :=
   card_sampleBadChallenge_le_of_unit (In := OracleBundle.empty) (relIn := trueRel)
-    (relOut := trueRel) 1 s () fun _ => by sorry
+    (relOut := trueRel) 1 s () fun hs => by
+      change s ≠ true at hs
+      simp [trueRel, Bool.eq_false_iff.2 hs]
 
 /-- **Knowledge soundness at error `1 / 2`.** -/
 example : (oracleVerifier orStep).rbrKnowledgeSoundnessOfNodes (fun x w => (x, w) ∈ trueRel)
     (fun _ _ o w => (o, w) ∈ trueRel)
     ⟨uniformDraw (OracleProtocolSpec.challenge Bool OracleProtocolSpec.done)⟩
     (fun _ => (1 : ℝ≥0∞) / (Nat.card Bool : ℝ≥0∞)) :=
-  sampleChallenge_rbrKnowledgeSoundness 1 fun s d _ => by sorry
+  sampleChallenge_rbrKnowledgeSoundness 1 fun s d _ => by
+    cases s <;> simp [sampleBadChallenge, trueRel]
 
 /-- `orStep` is complete from the language to the language. -/
 example : PerfectlyComplete orStep trueRel trueRel :=
-  sampleChallenge_perfectlyComplete fun s d w h => ⟨rfl, fun c => by sorry⟩
+  sampleChallenge_perfectlyComplete fun s d w h => ⟨rfl, fun c => by
+    change s = true at h
+    simp [trueRel, h]⟩
 
 /-- **Every bound on `orStep` is at least the escape probability.** From the claim `false`, the
 uniform challenge reaches the language with probability `1 / 2`, so every error at the challenge
@@ -163,7 +169,12 @@ example {ε : ChallengeNode oracleRoles (OracleProtocolSpec.challenge Bool Oracl
       ⟨uniformDraw (OracleProtocolSpec.challenge Bool OracleProtocolSpec.done)⟩ ε) :
     1 / 2 ≤ ε ⟨.inl ⟨⟩, rfl⟩ := by
   have := sampleChallenge_prEvent_escape_le h false () (fun _ h => by simp [trueRel] at h) rfl
-  sorry
+  refine le_trans ?_ this
+  calc
+    (1 / 2 : ℝ≥0∞) = Pr{let c ← ($ᵗ Bool : ProbComp Bool)}[c = true] := by
+      rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_bool, Nat.cast_ofNat,
+        one_div]
+    _ ≤ _ := prEvent_mono _ _ _ fun _ hc => ⟨(), hc⟩
 
 /-! ### 4. Error one -/
 
@@ -191,7 +202,9 @@ example : (oracleVerifier echoStep).rbrKnowledgeSoundnessOfNodes
     (fun _ _ o w => (o, w) ∈ (Set.univ : Set ((Bool × OracleBundle.empty.Data) × Unit)))
     ⟨uniformDraw (OracleProtocolSpec.challenge Bool OracleProtocolSpec.done)⟩
     (fun _ => (2 : ℕ) / (Nat.card Bool : ℝ≥0∞)) :=
-  sampleChallenge_rbrKnowledgeSoundness 2 fun _ _ _ => by sorry
+  sampleChallenge_rbrKnowledgeSoundness 2 fun _ _ _ => by
+    refine (Finite.card_subtype_le _).trans ?_
+    simp
 
 /-! ### 5. A decoder that is not injective -/
 
@@ -247,7 +260,9 @@ example {relIn : Unit × OracleBundle.empty.Data → Unit → Prop}
     (h : (oracleVerifier (sendFirst Bool sendTrue afterBit)).rbrKnowledgeSoundnessOfNodes relIn
       (fun _ _ => relOut) draw ε) :
     (oracleVerifier wireStep).rbrKnowledgeSoundnessOfNodes relIn (fun _ _ => relOut) draw' ε' :=
-  sendDecoded_rbrKnowledgeSoundness (by sorry) (by sorry) h
+  sendDecoded_rbrKnowledgeSoundness
+    (fun _ _ => QueryImpl.ext fun q => PEmpty.elim q.val)
+    (fun _ _ => funext fun q => PEmpty.elim q.val) h
 
 /-! ### 6. Regression tests for results ArkLib already has -/
 

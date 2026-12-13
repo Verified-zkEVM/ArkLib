@@ -73,11 +73,13 @@ example
       (fun _ => (1 : ℝ≥0∞) / (Nat.card Bool : ℝ≥0∞))) :
     (oracleVerifier orStep).rbrKnowledgeSoundnessOfNodes (fun x w => (x, w) ∈ trueRel)
       (fun _ _ o w => (o, w) ∈ trueRel) ⟨uniformDraw bitSpec⟩ (fun _ => 1) :=
-  OracleVerifier.rbrKnowledgeSoundnessOfNodes_mono h fun _ => by sorry
+  OracleVerifier.rbrKnowledgeSoundnessOfNodes_mono h fun _ => by
+    rw [one_div, ← SampleableType.prEvent_uniformSample_eq_singleton_natCard true]
+    exact prEvent_le_one _
 
 /-! ### 3. Challenge-free impossibility -/
 
-/-- The verifier reads a number, checks nothing and outputs it. -/
+/-- The verifier reads a number, records a check that always passes and outputs the number. -/
 def openStep : OracleScript ℕ OracleBundle.empty ℕ OracleBundle.empty natSpec Unit Unit :=
   sendChecked ℕ (fun _ _ _ => 0) (fun _ _ => true) fun _ m => m
 
@@ -89,7 +91,9 @@ example (draw : QueryImpl (challengeSpec oracleRoles natSpec) ProbComp)
       (fun (_ : ℕ × OracleBundle.empty.Data) (_ : Unit) => False)
       (fun _ _ _ (_ : Unit) => True) draw ε :=
   OracleVerifier.not_rbrKnowledgeSoundnessOfNodes_of_noChallenge (0, ()) (fun _ h => h)
-    ⟨(7 : ℕ), ⟨⟩⟩ () (by sorry) rfl
+    ⟨(7 : ℕ), ⟨⟩⟩ () (by
+      rw [openStep, oracleVerifier_validAcceptance_iff, eval_sendChecked]
+      exact ⟨by simp, trivial⟩) rfl
 
 /-! ### 4. Error one -/
 
@@ -112,6 +116,8 @@ example {ε : ChallengeNode oracleRoles bitSpec → ℝ≥0∞}
       ⟨uniformDraw bitSpec⟩ ε) :
     1 ≤ ε ⟨.inl ⟨⟩, rfl⟩ := by
   have := prEvent_escape_le_of_rbrKnowledgeSoundnessOfNodes hsound rfl () fun _ h => h
-  sorry
+  refine le_trans ?_ this
+  refine (prEvent_eq_one_of_forall_mem_support _ _ ?_).ge
+  exact fun _ _ => ⟨⟨⟩, (), rfl, trivial⟩
 
 end Security.ChallengeBoundsTests
