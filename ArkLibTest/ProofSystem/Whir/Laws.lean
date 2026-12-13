@@ -6,6 +6,7 @@ Authors: Quang Dao
 import ArkLib.ProofSystem.Whir.Laws.Batching
 import ArkLib.ProofSystem.Whir.Laws.Probe
 import ArkLib.ProofSystem.Whir.Laws.Sampler
+import ArkLib.Data.Polynomial.FrobeniusMap
 import ArkLibTest.ProofSystem.Whir.LaneCode
 import Mathlib.Algebra.Field.ZMod
 
@@ -438,11 +439,11 @@ info: 'Whir.BatchSchedule.independent_law' depends on axioms:
 #print axioms Whir.BatchSchedule.independent_law
 
 /--
-info: 'Whir.BatchSchedule.independent_evasion_le' depends on axioms:
+info: 'FrobeniusMap.card_linear_zero_le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.BatchSchedule.independent_evasion_le
+#print axioms FrobeniusMap.card_linear_zero_le
 
 /--
 info: 'Whir.BatchSchedule.independent_error_le' depends on axioms:

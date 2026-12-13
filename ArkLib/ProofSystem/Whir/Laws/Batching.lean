@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Data.CodingTheory.ProximityGenerator.ZeroEvading
 public import ArkLib.Data.Polynomial.CoefficientAgreement
+public import ArkLib.Data.Polynomial.FrobeniusMap
 public import ArkLib.Data.MvPolynomial.MultilinearCollision
 public import ArkLib.ProofSystem.Whir.Weight
 public import Mathlib.Data.Fintype.Pi
@@ -31,8 +32,8 @@ when the prover learns it. The schedule itself states only the coefficients and 
   predicate `Reach` on the error vectors a prover can produce, and a bound `errCount`.
 * `Whir.BatchSchedule.Law`: the zero-evasion law of a schedule.
 * `Whir.BatchSchedule.error`: the zero-evasion count bound divided by the size of the seed space.
-  For a uniform draw from a nonempty seed space, it bounds the probability that a reachable
-  nonzero error vector vanishes.
+  If `B.Law` holds, fix a reachable `v ≠ 0` before the draw. For a uniform seed `ρ` from a
+  nonempty seed space, `B.error` bounds the probability of the event `B.combine ρ v = 0`.
 * `Whir.BatchSchedule.power F t`: the powers `1, ρ, …, ρ ^ (t - 1)` of one challenge `ρ : F`.
 * `Whir.BatchSchedule.independent F t`: independent coefficients, whose seed is the vector of
   coefficients. Its error is at most `1 / |F|` when `1 ≤ t`.
@@ -46,8 +47,8 @@ when the prover learns it. The schedule itself states only the coefficients and 
   their zero-evasion laws.
 * `Whir.BatchSchedule.power_error`: the powers schedule has error `(t - 1) / |F|`, from
   `Polynomial.card_powerBatch_eq_zero_le`.
-* `Whir.BatchSchedule.independent_evasion_le`: for `v ≠ 0`, at most `|F| ^ (t - 1)` seeds make
-  the combined error vanish.
+* `FrobeniusMap.card_linear_zero_le`: for `v ≠ 0`, at most `|F| ^ (t - 1)` coefficient vectors
+  make the combined error of independent coefficients vanish.
 * `Whir.BatchSchedule.independent_error_le`: for `1 ≤ t`, independent coefficients have error at
   most `1 / |F|`.
 * `Whir.BatchSchedule.eqTensor_error_le`: the equality tensor has error at most `κ / |F|`, from
@@ -96,7 +97,9 @@ def combine (B : BatchSchedule F C t) (ρ : C) (v : Fin t → F) : F :=
 def evasionCount [DecidableEq F] [Fintype C] (B : BatchSchedule F C t) (v : Fin t → F) : ℕ :=
   (univ.filter fun ρ : C => B.combine ρ v = 0).card
 
-/-- The zero-evasion error of a schedule, as a fraction of the seed space. -/
+/-- The zero-evasion error of a schedule, as a fraction of the seed space. If `B.Law` holds, fix
+a reachable `v ≠ 0` before the draw. For a uniform seed `ρ` from a nonempty seed space, it bounds
+the probability of the event `B.combine ρ v = 0`. -/
 def error [Fintype C] (B : BatchSchedule F C t) : ℚ :=
   (B.errCount : ℚ) / Fintype.card C
 
@@ -106,9 +109,10 @@ structure Law [DecidableEq F] [Fintype C] (B : BatchSchedule F C t) : Prop where
   /-- At most `errCount` seeds make a reachable nonzero error vector vanish. -/
   zero_evasion : ∀ v : Fin t → F, B.Reach v → v ≠ 0 → B.evasionCount v ≤ B.errCount
 
-/-- The count of seeds at which a reachable nonzero error vector vanishes, divided by the size of
-the seed space, is at most `B.error`. For a uniform draw from a nonempty seed space, this bounds
-the probability that the error vector vanishes. -/
+/-- Under `B.Law`, the count of seeds `ρ` with `B.combine ρ v = 0` for a reachable `v ≠ 0`,
+divided by the size of the seed space, is at most `B.error`. Fix `v` before the draw. For a
+uniform seed from a nonempty seed space, this bounds the probability of the event
+`B.combine ρ v = 0`. -/
 theorem Law.evasion_prob_le [DecidableEq F] [Fintype C] {B : BatchSchedule F C t} (hB : B.Law)
     (v : Fin t → F) (hv : B.Reach v) (hne : v ≠ 0) :
     (B.evasionCount v : ℚ) / Fintype.card C ≤ B.error := by
@@ -152,32 +156,6 @@ theorem power_coeffs_eq_generator {F : Type} [Field F] (t : ℕ) :
 
 /-! ## Independent coefficients -/
 
-/-- **Zero evasion of independent coefficients.** For `v ≠ 0`, at most `|F| ^ (t - 1)` of the
-`|F| ^ t` coefficient vectors `ρ` have `∑ i, ρ i * v i = 0`. -/
-theorem independent_evasion_le [DecidableEq F] [Fintype F] (t : ℕ) (v : Fin t → F) (hne : v ≠ 0) :
-    (univ.filter fun ρ : Fin t → F => ∑ i, ρ i * v i = 0).card ≤ Fintype.card F ^ (t - 1) := by
-  obtain ⟨j, hj⟩ := Function.ne_iff.mp hne
-  let I := (univ : Finset (Fin t)).erase j
-  let restrict (ρ : Fin t → F) (i : I) := ρ i
-  have hcard : (univ : Finset (I → F)).card = Fintype.card F ^ (t - 1) := by
-    simp [I]
-  rw [← hcard]
-  refine card_le_card_of_injOn restrict (fun _ _ => mem_univ _) ?_
-  intro ρ hρ σ hσ heq
-  have hrest (i : Fin t) (hi : i ∈ I) : ρ i = σ i := congrFun heq ⟨i, hi⟩
-  funext i
-  by_cases hi : i = j
-  · subst i
-    have hsum : ∑ i, ρ i * v i = ∑ i, σ i * v i :=
-      (mem_filter.mp hρ).2.trans (mem_filter.mp hσ).2.symm
-    rw [← sum_erase_add _ _ (mem_univ j), ← sum_erase_add _ (fun i => σ i * v i)
-      (mem_univ j)] at hsum
-    have he : ∑ i ∈ I, ρ i * v i = ∑ i ∈ I, σ i * v i :=
-      sum_congr rfl fun k hk => by rw [hrest k hk]
-    rw [he] at hsum
-    exact mul_right_cancel₀ hj (add_left_cancel hsum)
-  · exact hrest i (mem_erase.mpr ⟨hi, mem_univ _⟩)
-
 /-- Independent coefficients. The seed is the vector `ρ : Fin t → F` of coefficients, and every
 error vector is reachable. For `1 ≤ t`, the zero-evasion error is at most `1 / |F|`
 (`independent_law`, `independent_error_le`). -/
@@ -188,7 +166,7 @@ def independent (F : Type*) [Field F] [Fintype F] (t : ℕ) : BatchSchedule F (F
 
 /-- Independent coefficients obey the zero-evasion law with `errCount = |F| ^ (t - 1)`. -/
 theorem independent_law [DecidableEq F] [Fintype F] (t : ℕ) : (independent F t).Law where
-  zero_evasion := fun v _ hne => independent_evasion_le t v hne
+  zero_evasion := fun _ _ hne => FrobeniusMap.card_linear_zero_le hne
 
 /-- The coefficient of claim `i` under independent coefficients is entry `i` of the seed. -/
 @[simp]

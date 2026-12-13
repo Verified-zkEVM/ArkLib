@@ -39,8 +39,9 @@ pair collide. A union bound over the pairs of a finite list gives the bound for 
   with its pairwise collision bound.
 * `Whir.Probe.Law`: the pairwise collision law of a probe.
 * `Whir.Probe.error`: the collision count bound for a list of a given size divided by the size
-  of the challenge space, as a rational number. For a uniform draw from a nonempty challenge
-  space, it bounds the probability of a collision.
+  of the challenge space, as a rational number. If `P.Law` holds, fix a list of `n` messages
+  before the draw. For a uniform challenge from a nonempty challenge space, `P.error n` bounds
+  the probability that two distinct messages of the list collide.
 * `Whir.Probe.ofProductEncoding E`: the univariate probe at a point `y : F`. The weight is
   `E.pointWeight y`, so the answer is `E.evalAt m y`. For `powMonomial`, `powLagrange` and
   `novelMonomial` the instances are `powMonomialProbe`, `powLagrangeProbe` and
@@ -112,8 +113,9 @@ structure Law [DecidableEq F] [Fintype Chal] [Fintype Idx] (P : Probe F c Chal I
     (univ.filter fun z : Chal => AgreeOn (P.weights z) m m').card ≤ P.pairBound
 
 /-- The collision error of a probe for a candidate list of `n` messages, as a fraction of the
-challenge space: `choose n 2 * pairBound / |Chal|`. For a uniform draw from a nonempty challenge
-space, it bounds the probability of a collision. -/
+challenge space: `choose n 2 * pairBound / |Chal|`. If `P.Law` holds, fix a list of `n` messages
+before the draw. For a uniform challenge from a nonempty challenge space, it bounds the
+probability that two distinct messages of the list collide. -/
 def error [Fintype Chal] (P : Probe F c Chal Idx) (n : ℕ) : ℚ :=
   (n.choose 2 * P.pairBound : ℕ) / Fintype.card Chal
 

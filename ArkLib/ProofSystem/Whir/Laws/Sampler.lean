@@ -19,11 +19,11 @@ import Mathlib.Tactic.Positivity
 # Position samplers
 
 After the prover commits, the WHIR verifier samples query positions in the domain `ι` of the
-word it checks. A sampler turns a challenge `c : C` into the multiset of positions to read. Its
-*miss law* bounds, for every fixed set `good` of positions, the number of challenges whose
-positions all lie in `good`. For a nonempty challenge space, a uniform challenge has this
-event with probability at most the bound. A word far from the code has a small agreement set
-`good` with each candidate codeword, and the verifier rejects unless it misses the disagreement.
+word it checks. A sampler turns a challenge `c : C` into the multiset of positions to read. For
+each fixed set `good`, the miss law bounds the fraction of challenges for which all sampled
+positions lie in `good`. For a uniform draw from a nonempty challenge space, this fraction is the
+miss probability. A word far from the code has a small agreement set `good` with each candidate
+codeword, and the verifier rejects unless it misses the disagreement.
 
 The sampler records its positions as a multiset, so a sampler with repeats keeps the repeats and
 a deduplicated sampler does not. Membership is decidable, so the miss law is a count of
@@ -103,7 +103,7 @@ def missCount [Fintype C] [DecidableEq ι] (S : PositionSampler ι C) (good : Fi
   (univ.filter fun c : C => ∀ q ∈ S.sample c, q ∈ good).card
 
 /-- The law of a position sampler: a query count bound and the miss law. -/
-structure Law [Fintype C] [DecidableEq ι] [Fintype ι] (S : PositionSampler ι C) : Prop where
+structure Law [Fintype C] [DecidableEq ι] (S : PositionSampler ι C) : Prop where
   /-- Every challenge reads at most `queries` positions. -/
   card_sample_le : ∀ c, Multiset.card (S.sample c) ≤ S.queries
   /-- **Miss law.** For every fixed `good`, the fraction of challenges whose positions all lie in
