@@ -9,6 +9,8 @@ public import ArkLib.Data.Fin.Tuple.EvenOdd
 public import ArkLib.ProofSystem.Whir.FoldRule
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.FoldingRound
+import ArkLib.Data.Polynomial.CoefficientAgreement
+import ArkLib.ToMathlib.Finset.AffineZeros
 
 /-!
 # The two affine fold rules with headroom
@@ -116,10 +118,35 @@ def XShift.pow (F : Type u) [Field F] (c : ℕ) : XShift F c where
         simp only [Pi.smul_apply, RingHom.id_apply]
         split_ifs <;> simp }
 
+/-- Shifting coefficients with a zero top entry multiplies their value by the argument. -/
+private theorem eval_shift (n : ℕ) (m v : Fin n → F) (z : F)
+    (ht : ∀ i, i.val + 1 = n → m i = 0)
+    (hv : ∀ i, v i = if h : i.val = 0 then 0 else m ⟨i.val - 1, by omega⟩) :
+    z * (∑ i, m i * z ^ i.val) = ∑ i, v i * z ^ i.val := by
+  cases n with
+  | zero => simp
+  | succ n =>
+    rw [Fin.sum_univ_castSucc, Fin.sum_univ_succ (fun i => v i * z ^ i.val),
+      ht (Fin.last n) rfl, hv 0]
+    rw [zero_mul, add_zero, dite_eq_left (by rfl), zero_mul, zero_add, mul_sum]
+    refine sum_congr rfl fun i _ => ?_
+    rw [hv i.succ, dite_eq_right (by simp)]
+    change z * (m i.castSucc * z ^ i.val) = m i.castSucc * z ^ (i.val + 1)
+    rw [pow_succ]
+    ring
+
 /-- The shift `XShift.pow` matches the monomial encoding. -/
 theorem XShift.pow_spec (dom : ι ↪ F) :
     (XShift.pow F c).Spec (ProductEncoding.powMonomial dom c) := by
-  sorry
+  intro D m hD hm
+  constructor
+  · intro w hw
+    change (if h : w.val = 0 then 0 else m ⟨w.val - 1, by omega⟩) = 0
+    rw [dite_eq_right (by omega)]
+    exact hm _ (by simp only; omega)
+  · intro x
+    rw [ProductEncoding.powMonomial_enc_apply, ProductEncoding.powMonomial_enc_apply]
+    exact eval_shift _ m _ (dom x) (fun i hi => hm i (by omega)) (fun _ => rfl)
 
 /-- The shift applied to every lane of a message with `j` lane bits and `c` message bits. -/
 def XShift.laneMul (X : XShift F c) (j : ℕ) (m : Fin (2 ^ (j + c)) → F) : Fin (2 ^ (j + c)) → F :=
@@ -173,6 +200,167 @@ lane `u` is `G + (α + β z)(F + θ G)` for `F = f_{2u}` and `G = f_{2u+1}`. -/
 def affineFoldColumn {j : ℕ} (θ α β z : F) (col : Fin (2 ^ (j + 1)) → F) : Fin (2 ^ j) → F :=
   fun u => Fin.odds col u + (α + β * z) * (Fin.evens col u + θ * Fin.odds col u)
 
+/-- The mixed even lane and the odd lane both retain the input support bound. -/
+private theorem affine_support {j D : ℕ} (θ : F) {m : Fin (2 ^ (j + c + 1)) → F}
+    (hm : LanesBelow (j + 1) D (asLevel j m)) (u : Fin (2 ^ j)) (w : Fin (2 ^ c))
+    (hw : D ≤ w.val) :
+    lanes j (foldedEven θ m) u w = 0 ∧ lanes j (restrictLow 1 m) u w = 0 := by
+  have he : lanes j (foldedEven θ m) u =
+      lanes j (restrictLow 0 m) u + θ • lanes j (restrictLow 1 m) u := rfl
+  rw [he, lanes_restrictLow, lanes_restrictLow]
+  simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, Fin.evens, Fin.odds]
+  erw [hm _ w hw, hm _ w hw]
+  simp
+
+/-- The shift and the affine combination act separately on each lane. -/
+private theorem affine_lane (X : XShift F c) {j : ℕ} (θ α β : F)
+    (m : Fin (2 ^ (j + c + 1)) → F) (u : Fin (2 ^ j)) :
+    lanes j (affineFoldMessage X θ α β m) u =
+      lanes j (restrictLow 1 m) u + α • lanes j (foldedEven θ m) u +
+        β • X.mulX (lanes j (foldedEven θ m) u) := by
+  change _ + β • lanes j (X.laneMul j (foldedEven θ m)) u = _
+  rw [XShift.laneMul, lanes_unlanes]
+  rfl
+
+/-- The encoding of a folded lane is the affine combination at the domain point. -/
+private theorem affine_column (X : XShift F c) (E : ProductEncoding F c ι) (hX : X.Spec E)
+    {j D : ℕ} (θ α β : F) (m : Fin (2 ^ (j + c + 1)) → F) (hD : D + 1 ≤ 2 ^ c)
+    (hm : LanesBelow (j + 1) D (asLevel j m)) (x : ι) :
+    affineFoldColumn θ α β (E.dom x) (E.toLaneCode.levelWord (j + 1) (asLevel j m) x) =
+      E.toLaneCode.levelWord j (affineFoldMessage X θ α β m) x := by
+  funext u
+  have hs := (hX D (lanes j (foldedEven θ m) u) hD
+    (fun w hw => (affine_support θ hm u w hw).1)).2 x
+  have he : lanes j (foldedEven θ m) u =
+      lanes j (restrictLow 0 m) u + θ • lanes j (restrictLow 1 m) u := rfl
+  unfold LaneCode.levelWord
+  rw [affine_lane, map_add, map_add, map_smul, map_smul, Pi.add_apply, Pi.smul_apply, ← hs,
+    he, map_add, map_smul, lanes_restrictLow, lanes_restrictLow]
+  simp only [sub_self, sub_zero, zero_smul, one_smul, add_zero, zero_add, Pi.add_apply,
+    Pi.smul_apply, smul_eq_mul]
+  unfold affineFoldColumn Fin.odds Fin.evens
+  ring
+
+/-- An affine fold consumes at most one coefficient of headroom. -/
+private theorem affine_room (X : XShift F c) (E : ProductEncoding F c ι) (hX : X.Spec E)
+    {j D : ℕ} (θ α β : F) (m : Fin (2 ^ (j + c + 1)) → F) (hD : D + 1 ≤ 2 ^ c)
+    (hm : LanesBelow (j + 1) D (asLevel j m)) :
+    LanesBelow j (D + 1) (affineFoldMessage X θ α β m) := by
+  intro u w hw
+  have hs := (hX D (lanes j (foldedEven θ m) u) hD
+    (fun i hi => (affine_support θ hm u i hi).1)).1 w hw
+  obtain ⟨he, ho⟩ := affine_support θ hm u w (by omega)
+  rw [affine_lane]
+  simp [he, ho, hs]
+
+/-- The affine update with the true claim and honest scalars gives the folded inner product. -/
+private theorem affine_inner (X : XShift F c) {j : ℕ} (θ α β : F)
+    (W : EvaluableWeight F (j + c + 1)) (m : Fin (2 ^ (j + c + 1)) → F) :
+    (W.restrictLow α).inner (affineFoldMessage X θ α β m) =
+      affineFoldValue (W.inner m + θ * (affineHonestMsg X θ W m).u₀) α β
+        (affineHonestMsg X θ W m) := by
+  rw [inner_split_low, inner_restrictLow]
+  simp only [affineFoldValue, affineHonestMsg, affineFoldMessage, sliceInner, foldedEven,
+    EvaluableWeight.inner_add_right, EvaluableWeight.inner_smul_right]
+  ring
+
+/-- A true claim remains true after an honest affine fold at any pre-challenge. -/
+private theorem affine_claim (X : XShift F c) {j : ℕ} (θ α β : F)
+    (cl : LinearClaim F (j + c + 1)) (m : Fin (2 ^ (j + c + 1)) → F) (h : cl.Holds m) :
+    (affineUpdateClaim θ α β (affineHonestMsg X θ cl.weight m) cl).Holds
+      (affineFoldMessage X θ α β m) := by
+  unfold LinearClaim.Holds at *
+  simp only [affineUpdateClaim, affine_inner, h]
+
+/-- If the coefficient of the second challenge is a nonzero affine polynomial, at most
+`2 * |F|` challenge pairs solve the equation. -/
+private theorem affine_graph_count [Fintype F] [DecidableEq F] (a b : F) (p : F → F)
+    (h : a ≠ 0 ∨ b ≠ 0) :
+    #{t : F × F | p t.1 + t.2 * (a + t.1 * b) = 0} ≤ 2 * Fintype.card F := by
+  let S := univ.filter fun t : F × F => a + t.1 * b + t.2 * 0 = 0
+  let T := univ.image fun x : F => (x, -p x / (a + x * b))
+  have hs : S.card ≤ Fintype.card F :=
+    card_filter_add_mul_add_mul_eq_zero_le (h.imp_right Or.inl)
+  have ht : T.card ≤ Fintype.card F := card_image_le.trans_eq card_univ
+  rw [two_mul]
+  refine le_trans (card_le_card ?_) ((card_union_le S T).trans (Nat.add_le_add hs ht))
+  intro t ht
+  apply mem_union.mpr
+  by_cases hz : a + t.1 * b = 0
+  · exact Or.inl (mem_filter.mpr ⟨mem_univ _, by simp [hz]⟩)
+  · refine Or.inr (mem_image.mpr ⟨t.1, mem_univ _, Prod.ext rfl ?_⟩)
+    exact (div_eq_iff hz).mpr (neg_eq_of_add_eq_zero_right (mem_filter.mp ht).2)
+
+/-- Two different affine transcripts give the same value on at most `2 * |F|` challenges. -/
+private theorem affine_count [Fintype F] [DecidableEq F] (θ σ τ : F) (U V : AffineMsg F)
+    (h : ¬ (σ = τ ∧ V = U)) :
+    #{t : F × F | affineFoldValue (σ + θ * U.u₀) t.1 t.2 U =
+      affineFoldValue (τ + θ * V.u₀) t.1 t.2 V} ≤ 2 * Fintype.card F := by
+  let a := U.c₀ - V.c₀
+  let b := (U.c₁ - U.c₀) - (V.c₁ - V.c₀)
+  by_cases hc : a ≠ 0 ∨ b ≠ 0
+  · let p := fun x => affineFoldValue (σ + θ * U.u₀) x 0 U -
+      affineFoldValue (τ + θ * V.u₀) x 0 V
+    refine le_trans (card_le_card ?_) (affine_graph_count a b p hc)
+    intro t ht
+    have he := (mem_filter.mp ht).2
+    refine mem_filter.mpr ⟨mem_univ _, ?_⟩
+    unfold p a b
+    unfold affineFoldValue at *
+    linear_combination he
+  push Not at hc
+  have h₀ : U.c₀ = V.c₀ := sub_eq_zero.mp hc.1
+  have h₁ : U.c₁ = V.c₁ := by
+    have hd : U.c₁ - U.c₀ = V.c₁ - V.c₀ := sub_eq_zero.mp hc.2
+    rw [h₀] at hd
+    exact sub_left_injective hd
+  let q := fun (s : F) (M : AffineMsg F) => ![M.u₀, s + θ * M.u₀ - M.u₀, M.w]
+  have hne : q σ U ≠ q τ V := by
+    intro he
+    have hu : U.u₀ = V.u₀ := congrFun he 0
+    have hv : σ + θ * U.u₀ - U.u₀ = τ + θ * V.u₀ - V.u₀ := congrFun he 1
+    have hw : U.w = V.w := congrFun he 2
+    rw [hu] at hv
+    refine h ⟨add_right_cancel (sub_left_injective hv), ?_⟩
+    cases U
+    cases V
+    symm
+    congr
+  have hq := card_quadratic_eq_le _ _ hne
+  refine le_trans (card_le_card ?_) ((card_product _ univ).le.trans
+    (Nat.mul_le_mul hq (card_univ (α := F)).le))
+  intro t ht
+  have he := (mem_filter.mp ht).2
+  refine mem_product.mpr ⟨mem_filter.mpr ⟨mem_univ _, ?_⟩, mem_univ _⟩
+  change U.u₀ + t.1 * (σ + θ * U.u₀ - U.u₀ + t.1 * U.w) =
+    V.u₀ + t.1 * (τ + θ * V.u₀ - V.u₀ + t.1 * V.w)
+  unfold affineFoldValue at he
+  rw [h₀, h₁] at he
+  linear_combination he
+
+open Classical in
+/-- At each pre-challenge the fraction of surviving false affine claims is at most `2 / |F|`. -/
+private theorem affine_survival [Fintype F] (X : XShift F c) {j : ℕ} (θ : F)
+    (cl : LinearClaim F (j + c + 1)) (m : Fin (2 ^ (j + c + 1)) → F) (msg : AffineMsg F)
+    (h : ¬ (cl.Holds m ∧ msg = affineHonestMsg X θ cl.weight m)) :
+    (#{t : F × F | (affineUpdateClaim θ t.1 t.2 msg cl).Holds
+      (affineFoldMessage X θ t.1 t.2 m)} : ℝ≥0∞) / Fintype.card (F × F) ≤
+        (2 : ℕ) / (Fintype.card F : ℝ≥0∞) := by
+  classical
+  have hc := affine_count θ (cl.weight.inner m) cl.value (affineHonestMsg X θ cl.weight m) msg h
+  rw [Fintype.card_prod, Nat.cast_mul]
+  refine le_trans ?_ (ENNReal.mul_div_mul_right _ _ (by positivity)
+    (ENNReal.natCast_ne_top (Fintype.card F))).le
+  apply ENNReal.div_le_div_right
+  rw [← Nat.cast_mul]
+  apply Nat.cast_le.mpr
+  refine le_of_eq_of_le (congrArg Finset.card ?_) hc
+  congr 1
+  funext t
+  apply propext
+  rw [← affine_inner]
+  rfl
+
 /-! ## The deployed affine fold -/
 
 /-- The deployed affine fold rule. There is no pre-challenge, the challenge is `(α, β)`, and the
@@ -200,12 +388,18 @@ variable [Fintype F] [DecidableEq F] [Fintype ι]
 /-- Completeness of the deployed affine fold, for a shift that matches the encoding. -/
 theorem affine_complete (X : XShift F c) (E : ProductEncoding F c ι)
     (hX : X.Spec E) (j : ℕ) : (affine F ι c X).Complete E j := by
-  sorry
+  constructor
+  · intro θ ch m D hD hm x
+    exact affine_column X E hX 0 ch.1 ch.2 m hD hm x
+  · intro θ ch m D hD hm
+    exact affine_room X E hX 0 ch.1 ch.2 m hD hm
+  · intro θ ch cl m h
+    exact affine_claim X 0 ch.1 ch.2 cl m h
 
 /-- The claim-root bound of the deployed affine fold: a false claim, or a dishonest round
 message, survives a uniform challenge `(α, β)` with probability at most `2 / |F|`. -/
 theorem affine_claimRootBound (X : XShift F c) (j : ℕ) : (affine F ι c X).ClaimRootBound j := by
-  sorry
+  exact fun _ cl m msg h => affine_survival X 0 cl m msg h
 
 /-- The mutual-correlated-agreement bound of the deployed affine fold, with the error of the
 interleaved affine combiner at `2 ^ j` rows and loss one. Any proved bound on that error, such as
@@ -213,12 +407,47 @@ interleaved affine combiner at `2 ^ j` rows and loss one. Any proved bound on th
 `FoldRule.McaBound.mono`. -/
 theorem affine_mcaBound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
     (affine F ι c X).McaBound dom j d A (interleavedAffineMcaError dom (2 ^ j) d A 1) := by
-  sorry
+  classical
+  intro f
+  let p := fun ch : F × F => ∃ P, IsInterleavedAffineExceptional dom
+    (Fin.odds f) (Fin.evens f) d A 1 ch.1 ch.2 P
+  refine le_trans ?_ (le_interleavedAffineMcaError dom d A 1 (Fin.odds f) (Fin.evens f))
+  change (#{ch : PUnit.{u + 1} × F × F | p ch.2} : ℝ≥0∞) /
+    Fintype.card (PUnit.{u + 1} × F × F) ≤ _
+  rw [card_filter_punit p, ENNReal.ofReal_div_of_pos (by positivity)]
+  rw [ENNReal.ofReal_pow (by positivity)]
+  simp [Fintype.card_prod, pow_two, p]
 
 /-- Soundness of the non-exceptional challenges of the deployed affine fold, with loss one. -/
 theorem affine_exceptionalSound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
     (affine F ι c X).ExceptionalSound dom j d A := by
-  sorry
+  intro f ch P hn hd ha
+  change PUnit.{u + 1} × F × F at ch
+  have hs : (univ.filter fun x => ∀ u, (P u).eval (dom x) =
+      (affine F ι c X).foldColumn ch.1 ch.2 (dom x) (fun v => f v x) u) =
+      interleavedAgreementSet dom (Fin.odds f) (Fin.evens f) ch.2.1 ch.2.2 P := by
+    ext x
+    rw [mem_filter, mem_interleavedAgreementSet]
+    simp only [mem_univ, true_and, affine, affineFoldColumn, zero_mul, add_zero]
+    rfl
+  rw [hs] at ha ⊢
+  have hw : ¬ ∀ U V : Fin (2 ^ j) → F[X], (∀ u, (U u).degree ≤ d) →
+      (∀ u, (V u).degree < d) → ¬ IsInterleavedLossWitness dom (Fin.odds f)
+        (Fin.evens f) 1 ch.2.1 ch.2.2 P U V := fun h => hn ⟨P, hd, ha, h⟩
+  push Not at hw
+  obtain ⟨U, V, hU, hV, he, hl⟩ := hw
+  refine ⟨Fin.interleave V U, degree_interleave (fun u => (hV u).le) hU, ?_, ?_⟩
+  · intro x u
+    change _ = (Fin.odds (Fin.interleave V U) u).eval (dom x) + (ch.2.1 + ch.2.2 * dom x) *
+      ((Fin.evens (Fin.interleave V U) u).eval (dom x) +
+        0 * (Fin.odds (Fin.interleave V U) u).eval (dom x))
+    rw [he, eval_add, eval_mul, eval_affineMultiplier, Fin.odds_interleave,
+      Fin.evens_interleave, zero_mul, add_zero]
+  · refine le_trans (card_le_card ?_) hl
+    intro x hx
+    obtain ⟨hx, hbad⟩ := mem_filter.mp hx
+    obtain ⟨u, hu⟩ := mismatch_interleave V U f x (dom x) hbad
+    exact mem_filter.mpr ⟨hx, u, hu.symm⟩
 
 /-- The laws of the deployed affine fold. -/
 theorem affine_lawful (X : XShift F c) (E : ProductEncoding F c ι) (hX : X.Spec E) :
@@ -256,27 +485,67 @@ variable [Fintype F] [DecidableEq F] [Fintype ι]
 /-- Completeness of the equal-degree affine fold, for a shift that matches the encoding. -/
 theorem equalDegree_complete (X : XShift F c) (E : ProductEncoding F c ι)
     (hX : X.Spec E) (j : ℕ) : (equalDegree F ι c X).Complete E j := by
-  sorry
+  constructor
+  · intro θ ch m D hD hm x
+    exact affine_column X E hX θ ch.1 ch.2 m hD hm x
+  · intro θ ch m D hD hm
+    exact affine_room X E hX θ ch.1 ch.2 m hD hm
+  · intro θ ch cl m h
+    exact affine_claim X θ ch.1 ch.2 cl m h
 
 /-- The claim-root bound of the equal-degree affine fold: for every `θ`, a false claim, or a
 dishonest round message, survives a uniform challenge `(α, β)` with probability at most
 `2 / |F|`. -/
 theorem equalDegree_claimRootBound (X : XShift F c) (j : ℕ) :
     (equalDegree F ι c X).ClaimRootBound j := by
-  sorry
+  exact fun θ cl m msg h => affine_survival X θ cl m msg h
 
 /-- The mutual-correlated-agreement bound of the equal-degree affine fold, with the error of the
 interleaved equal-degree combiner at `2 ^ j` rows and loss one. -/
 theorem equalDegree_mcaBound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
     (equalDegree F ι c X).McaBound dom j d A
       (interleavedEqualDegreeMcaError dom (2 ^ j) d A 1) := by
-  sorry
+  intro f
+  refine le_trans ?_ (le_interleavedEqualDegreeMcaError dom d A 1 (Fin.evens f) (Fin.odds f))
+  rw [ENNReal.ofReal_div_of_pos (by positivity)]
+  rw [ENNReal.ofReal_pow (by positivity)]
+  change (_ : ℝ≥0∞) / Fintype.card (F × F × F) ≤ _
+  simp only [Fintype.card_prod, Nat.cast_mul, ENNReal.ofReal_natCast, pow_succ, pow_zero,
+    one_mul, mul_assoc]
+  exact le_rfl
 
 /-- Soundness of the non-exceptional challenges of the equal-degree affine fold, with loss
 one. -/
 theorem equalDegree_exceptionalSound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
     (equalDegree F ι c X).ExceptionalSound dom j d A := by
-  sorry
+  intro f ch P hn hd ha
+  change F × F × F at ch
+  have hs : (univ.filter fun x => ∀ u, (P u).eval (dom x) =
+      (equalDegree F ι c X).foldColumn ch.1 ch.2 (dom x) (fun v => f v x) u) =
+      interleavedEqualDegreeAgreementSet dom (Fin.evens f) (Fin.odds f) ch.1 ch.2.1 ch.2.2 P := by
+    ext x
+    rw [mem_filter, mem_interleavedEqualDegreeAgreementSet, and_iff_right (mem_univ _)]
+    rfl
+  rw [hs] at ha ⊢
+  have hw : ¬ ∀ U V : Fin (2 ^ j) → F[X], (∀ u, (U u).degree < d) →
+      (∀ u, (V u).degree < d) →
+      (∀ u, P u = V u + affineMultiplier ch.2.1 ch.2.2 * (U u + C ch.1 * V u)) →
+      1 < #(interleavedEqualDegreeAgreementLoss dom (Fin.evens f) (Fin.odds f)
+        ch.1 ch.2.1 ch.2.2 P U V) := fun h => hn ⟨P, hd, ha, h⟩
+  push Not at hw
+  obtain ⟨U, V, hU, hV, he, hl⟩ := hw
+  refine ⟨Fin.interleave U V, degree_interleave (fun u => (hU u).le) (fun u => (hV u).le),
+    ?_, ?_⟩
+  · intro x u
+    change _ = (Fin.odds (Fin.interleave U V) u).eval (dom x) + (ch.2.1 + ch.2.2 * dom x) *
+      ((Fin.evens (Fin.interleave U V) u).eval (dom x) +
+        ch.1 * (Fin.odds (Fin.interleave U V) u).eval (dom x))
+    rw [he, eval_add, eval_mul, eval_affineMultiplier, Fin.odds_interleave,
+      Fin.evens_interleave, eval_add, eval_mul, eval_C]
+  · refine le_trans (card_le_card ?_) hl
+    intro x hx
+    obtain ⟨hx, hbad⟩ := mem_filter.mp hx
+    exact mem_filter.mpr ⟨hx, mismatch_interleave U V f x (dom x) hbad⟩
 
 /-- The laws of the equal-degree affine fold. -/
 theorem equalDegree_lawful (X : XShift F c) (E : ProductEncoding F c ι) (hX : X.Spec E) :

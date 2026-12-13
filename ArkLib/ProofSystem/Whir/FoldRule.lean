@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Data.Fin.Tuple.EvenOdd
 public import ArkLib.ProofSystem.Whir.Claim
 public import ArkLib.ProofSystem.Whir.ProductEncoding
 
@@ -83,11 +84,16 @@ def unlanes (k : ℕ) (L : Fin (2 ^ k) → Fin (2 ^ c) → F) : Fin (2 ^ (k + c)
 
 /-- Splitting a message into its lanes and putting the lanes back gives the message. -/
 theorem unlanes_lanes (k : ℕ) (m : Fin (2 ^ (k + c)) → F) : unlanes k (lanes k m) = m := by
-  sorry
+  apply sub_eq_zero.mp
+  funext i
+  simp [unlanes, lanes, Nat.mod_add_div]
 
 /-- Putting lanes into one table and splitting it again gives the lanes. -/
 theorem lanes_unlanes (k : ℕ) (L : Fin (2 ^ k) → Fin (2 ^ c) → F) : lanes k (unlanes k L) = L := by
-  sorry
+  apply sub_eq_zero.mp
+  funext u w
+  simp [lanes, unlanes, Nat.mod_eq_of_lt u.isLt, Nat.add_mul_div_left _ _ (Nat.two_pow_pos k),
+    Nat.div_eq_of_lt u.isLt]
 
 /-- A message of `j + c + 1` bits, read as a message with `j + 1` lane bits and `c` message bits.
 The index is unchanged, and only the split of the bits differs. -/
@@ -105,6 +111,76 @@ the lane `b` of the message. -/
 def sliceInner {n : ℕ} (W : EvaluableWeight F (n + 1)) (a b : F) (m : Fin (2 ^ (n + 1)) → F) :
     F :=
   (W.restrictLow a).inner (restrictLow b m)
+
+/-- Fixing the low bit interpolates between the even and odd entries. -/
+theorem restrictLow_pair {n : ℕ} (r : F) (m : Fin (2 ^ (n + 1)) → F) :
+    restrictLow r m = (1 - r) • Fin.evens m + r • Fin.odds m := rfl
+
+/-- Restriction pairs consecutive lanes, preserving the coefficient index. -/
+theorem lanes_restrictLow (j : ℕ) (r : F) (m : Fin (2 ^ (j + c + 1)) → F)
+    (u : Fin (2 ^ j)) :
+    lanes j (restrictLow r m) u =
+      (1 - r) • Fin.evens (lanes (j + 1) (asLevel j m)) u +
+        r • Fin.odds (lanes (j + 1) (asLevel j m)) u := by
+  funext w
+  simp only [lanes, restrictLow, asLevel, Function.comp_apply, Pi.add_apply, Pi.smul_apply,
+    smul_eq_mul, Fin.evens, Fin.odds]
+  congr 3 <;> apply Fin.ext <;> simp only [Fin.val_cast, pow_succ] <;> ring
+
+/-- The original claim pairs the two weight halves with the matching message halves. -/
+theorem inner_split_low {n : ℕ} (W : EvaluableWeight F (n + 1)) (m : Fin (2 ^ (n + 1)) → F) :
+    W.inner m = sliceInner W 0 0 m + sliceInner W 1 1 m := by
+  let e : Fin (2 ^ n) × Fin 2 ≃ Fin (2 ^ (n + 1)) := finProdFinEquiv
+  simp only [sliceInner, EvaluableWeight.inner, EvaluableWeight.restrictLow, restrictLow,
+    sub_zero, one_mul, zero_mul, add_zero, sub_self, zero_add]
+  rw [← e.sum_comp, Fintype.sum_prod_type, ← sum_add_distrib]
+  apply sum_congr rfl
+  intro i _
+  rw [Fin.sum_univ_two]
+  have he (b : Fin 2) : e (i, b) = ⟨2 * i.val + b.val, by rw [pow_succ]; omega⟩ :=
+    Fin.ext (Nat.add_comm _ _)
+  rw [he, he]
+  rfl
+
+/-- Restricting a weight interpolates its two inner products. -/
+theorem inner_restrictLow {n : ℕ} (W : EvaluableWeight F (n + 1)) (r : F)
+    (m : Fin (2 ^ n) → F) :
+    (W.restrictLow r).inner m =
+      (1 - r) * (W.restrictLow 0).inner m + r * (W.restrictLow 1).inner m := by
+  simp [EvaluableWeight.inner, EvaluableWeight.restrictLow, restrictLow, add_mul, mul_sum,
+    sum_add_distrib, mul_assoc]
+
+/-- A dummy pre-challenge leaves the number of exceptional challenges unchanged. -/
+theorem card_filter_punit {T : Type u} [Fintype T] (p : T → Prop) [DecidablePred p] :
+    #{ch : PUnit.{u + 1} × T | p ch.2} = #{ch : T | p ch} := by
+  rw [card_filter, card_filter, Fintype.sum_prod_type, Fintype.sum_unique]
+
+open Polynomial in
+/-- Bounds on both halves of a polynomial tuple give a bound on every lane. -/
+theorem degree_interleave {n d : ℕ} {U V : Fin n → F[X]}
+    (hU : ∀ i, (U i).degree ≤ d) (hV : ∀ i, (V i).degree ≤ d) :
+    ∀ v, (Fin.interleave U V v).degree ≤ d := by
+  intro v
+  unfold Fin.interleave
+  split
+  · exact hU _
+  · exact hV _
+
+open Polynomial in
+/-- A mismatch in an interleaved tuple gives a mismatch in an even or odd lane. -/
+theorem mismatch_interleave {n : ℕ} (U V : Fin n → F[X]) (f : Fin (n * 2) → ι → F)
+    (x : ι) (z : F) (h : ∃ v, (Fin.interleave U V v).eval z ≠ f v x) :
+    ∃ u, (U u).eval z ≠ Fin.evens f u x ∨ (V u).eval z ≠ Fin.odds f u x := by
+  obtain ⟨v, hv⟩ := h
+  obtain ⟨u, he | ho⟩ := Fin.exists_eq_evens_or_eq_odds id v
+  · change v = ⟨2 * u.val, _⟩ at he
+    subst v
+    change (Fin.evens (Fin.interleave U V) u).eval z ≠ Fin.evens f u x at hv
+    exact ⟨u, Or.inl (by simpa using hv)⟩
+  · change v = ⟨2 * u.val + 1, _⟩ at ho
+    subst v
+    change (Fin.odds (Fin.interleave U V) u).eval z ≠ Fin.odds f u x at hv
+    exact ⟨u, Or.inr (by simpa using hv)⟩
 
 /-! ## The interface -/
 
@@ -203,7 +279,7 @@ def McaBound [Fintype F] (dom : ι ↪ F) (j d A : ℕ) (ε : ℝ≥0∞) : Prop
 /-- A bound with error `ε` is a bound with any larger error. -/
 theorem McaBound.mono [Fintype F] {dom : ι ↪ F} {j d A : ℕ} {ε ε' : ℝ≥0∞}
     (h : R.McaBound dom j d A ε) (hε : ε ≤ ε') : R.McaBound dom j d A ε' := by
-  sorry
+  exact fun f => (h f).trans hε
 
 open Polynomial in
 /-- Outside the exceptional challenges, every candidate close to the folded word is the fold of a

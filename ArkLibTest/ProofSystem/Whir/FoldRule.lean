@@ -370,8 +370,7 @@ def folded17 : Fin (2 ^ (0 + 3)) → F17 :=
 
 /-! ## The laws, instantiated
 
-The proofs of the laws are open. These checks fix the statements: each law has the expected type
-at the concrete fields and encodings above. -/
+These checks instantiate each law at the concrete fields and encodings above. -/
 
 example (E : ProductEncoding F17 2 (Fin 6)) :
     sc17.Lawful E (fun j d A => interleavedScalarMcaError E.dom (2 ^ j) d A 0) :=
@@ -399,3 +398,68 @@ example (hJ : Fintype.card (Fin 6) * 3 < (6 - 1) ^ 2) :
   equalDegree_mcaBound_of_affine X17 dom17 1 3 6 hJ
 
 end WhirFoldRuleTest
+
+/-! ## Axiom checks -/
+
+/--
+info: 'Whir.unlanes_lanes' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.unlanes_lanes
+
+/--
+info: 'Whir.lanes_unlanes' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.lanes_unlanes
+
+/--
+info: 'Whir.FoldRule.McaBound.mono' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FoldRule.McaBound.mono
+
+/--
+info: 'Whir.interleavedScalarMcaError_one' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.interleavedScalarMcaError_one
+
+/--
+info: 'Whir.scalar_lawful' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.scalar_lawful
+
+/--
+info: 'Whir.XShift.pow_spec' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.XShift.pow_spec
+
+/--
+info: 'Whir.affine_lawful' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.affine_lawful
+
+/--
+info: 'Whir.equalDegree_lawful' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.equalDegree_lawful
+
+/--
+info: 'Whir.equalDegree_mcaBound_of_affine' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.equalDegree_mcaBound_of_affine

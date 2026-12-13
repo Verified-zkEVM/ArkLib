@@ -9,6 +9,7 @@ public import ArkLib.Data.Fin.Tuple.EvenOdd
 public import ArkLib.ProofSystem.Whir.FoldRule
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.Interleaved
+import ArkLib.Data.Polynomial.CoefficientAgreement
 
 /-!
 # The scalar fold rule
@@ -94,11 +95,31 @@ noncomputable def interleavedScalarMcaError [Fintype F] [DecidableEq F] [Fintype
       ((#{α : F | ∃ P, IsInterleavedScalarExceptional domain w.1 w.2 d A s α P} : ℝ) /
         (Fintype.card F : ℝ))
 
+/-- A single row is exceptional exactly when its scalar combiner is exceptional. -/
+private theorem scalar_exceptional_one_iff [DecidableEq F] [Fintype ι] (dom : ι ↪ F)
+    (f g : Fin 1 → ι → F) (d A s : ℕ) (r : F) (P : Fin 1 → F[X]) :
+    IsInterleavedScalarExceptional dom f g d A s r P ↔
+      IsScalarExceptional dom (f 0) (g 0) d A s r (P 0) := by
+  have hm : affineMultiplier r 0 = C r := by simp [affineMultiplier]
+  simp only [IsInterleavedScalarExceptional, IsScalarExceptional, IsInterleavedLossWitness,
+    IsLossWitness, interleavedAgreementSet_one, interleavedAgreementLoss_one,
+    Fin.forall_fin_one, hm]
+  refine and_congr_right fun _ => and_congr_right fun _ => ⟨?_, ?_⟩
+  · exact fun h U V => h (fun _ => U) (fun _ => V)
+  · exact fun h U V => h (U 0) (V 0)
+
 /-- One row is the scalar combiner of the affine combiner module. -/
 theorem interleavedScalarMcaError_one [Fintype F] [DecidableEq F] [Fintype ι]
     (domain : ι ↪ F) (d A s : ℕ) :
     interleavedScalarMcaError domain 1 d A s = scalarMcaError domain d A s := by
-  sorry
+  classical
+  unfold interleavedScalarMcaError scalarMcaError
+  refine (Equiv.prodCongr (Equiv.funUnique (Fin 1) (ι → F))
+    (Equiv.funUnique (Fin 1) (ι → F))).iSup_congr fun w => ?_
+  congr 3
+  refine (congrArg Finset.card (Finset.filter_congr fun r _ => ?_)).symm
+  have h := scalar_exceptional_one_iff domain w.1 w.2 d A s r
+  exact ⟨fun ⟨P, hP⟩ => ⟨P 0, (h P).mp hP⟩, fun ⟨P, hP⟩ => ⟨fun _ => P, (h _).mpr hP⟩⟩
 
 /-- The scalar fold rule. The challenge is `r : F`, the round message is the pair `(a, b)` of
 `scalarFoldValue`, and there is no pre-challenge. The fold pairs lane `2 u` with lane `2 u + 1`
@@ -121,6 +142,40 @@ def scalar (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι : Type*) [Fint
     ∃ P, IsInterleavedScalarExceptional dom (Fin.evens f)
       (fun u i => Fin.odds f u i - Fin.evens f u i) d A 0 ch.2 P
 
+/-- The true value of the restricted claim is the honest quadratic at the challenge. -/
+private theorem scalar_inner {n : ℕ} (W : EvaluableWeight F (n + 1))
+    (m : Fin (2 ^ (n + 1)) → F) (r : F) :
+    (W.restrictLow r).inner (restrictLow r m) =
+      scalarFoldValue (W.inner m) r (sliceInner W 0 0 m)
+        (sliceInner W 0 1 m + sliceInner W 1 0 m) := by
+  rw [inner_split_low, inner_restrictLow]
+  have hr : restrictLow r m = (1 - r) • restrictLow 0 m + r • restrictLow 1 m := by
+    simp [restrictLow_pair]
+  rw [hr, EvaluableWeight.inner_add_right, EvaluableWeight.inner_add_right]
+  simp only [scalarFoldValue, sliceInner, EvaluableWeight.inner_smul_right]
+  ring
+
+/-- The coefficients of the scalar claim determine its value and both round scalars. -/
+private theorem scalar_count [Fintype F] [DecidableEq F] (σ τ a b x y : F)
+    (h : ¬ (σ = τ ∧ (x, y) = (a, b))) :
+    #{r : F | scalarFoldValue σ r a b = scalarFoldValue τ r x y} ≤ 2 := by
+  have hne : ![a, b - 2 * a, σ - b] ≠ ![x, y - 2 * x, τ - y] := by
+    intro he
+    have ha : a = x := congrFun he 0
+    have hb : b - 2 * a = y - 2 * x := congrFun he 1
+    have hs : σ - b = τ - y := congrFun he 2
+    subst x
+    have : b = y := sub_left_injective hb
+    subst y
+    exact h ⟨sub_left_injective hs, rfl⟩
+  refine le_trans (card_le_card ?_) (card_quadratic_eq_le _ _ hne)
+  intro r hr
+  have he := (mem_filter.mp hr).2
+  refine mem_filter.mpr ⟨mem_univ _, ?_⟩
+  change a + r * (b - 2 * a + r * (σ - b)) = x + r * (y - 2 * x + r * (τ - y))
+  unfold scalarFoldValue at he
+  linear_combination he
+
 variable [Fintype F] [DecidableEq F] [Fintype ι]
 
 /-- Completeness of the scalar fold: columns of the honest level word fold to the level word of the
@@ -129,26 +184,98 @@ folded message. The first part is
 `LaneCode.foldColumn_levelWord` for one lane bit. -/
 theorem scalar_complete (E : ProductEncoding F c ι) (j : ℕ) :
     (scalar F ι c).Complete E j := by
-  sorry
+  constructor <;> dsimp only [scalar]
+  · intro _ r m _ _ _ x
+    funext u
+    change restrictLow r (E.toLaneCode.levelWord (j + 1) (asLevel j m) x) u =
+      E.toLaneCode.enc (lanes j (restrictLow r m) u) x
+    rw [lanes_restrictLow, map_add, map_smul, map_smul]
+    rfl
+  · intro _ r m D _ hm u w hw
+    rw [lanes_restrictLow]
+    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, Fin.evens, Fin.odds]
+    erw [hm _ w hw, hm _ w hw]
+    simp
+  · intro _ r cl m h
+    change (cl.weight.restrictLow r).inner (restrictLow r m) = _
+    rw [scalar_inner, show cl.weight.inner m = cl.value from h]
 
 /-- The claim-root bound of the scalar fold: a false claim, or a dishonest round message, survives
 a uniform challenge with probability at most `2 / |F|`. -/
 theorem scalar_claimRootBound (j : ℕ) : (scalar F ι c).ClaimRootBound j := by
-  sorry
+  unfold FoldRule.ClaimRootBound
+  dsimp only [scalar]
+  intro _ cl m msg h
+  apply ENNReal.div_le_div_right
+  apply Nat.cast_le.mpr
+  refine le_of_eq_of_le (congrArg Finset.card ?_) (scalar_count (cl.weight.inner m) cl.value
+    (sliceInner cl.weight 0 0 m) (sliceInner cl.weight 0 1 m + sliceInner cl.weight 1 0 m)
+    msg.1 msg.2 h)
+  congr 1
+  funext r
+  apply propext
+  rw [← scalar_inner]
+  rfl
 
 /-- The mutual-correlated-agreement bound of the scalar fold, with the error of the interleaved
 scalar combiner at `2 ^ j` rows and loss zero. Any proved bound on that error gives a bound on the
 fold through `FoldRule.McaBound.mono`. -/
 theorem scalar_mcaBound (dom : ι ↪ F) (j d A : ℕ) :
     (scalar F ι c).McaBound dom j d A (interleavedScalarMcaError dom (2 ^ j) d A 0) := by
-  sorry
+  classical
+  intro f
+  let g : Fin (2 ^ j) → ι → F := fun u i => Fin.odds f u i - Fin.evens f u i
+  refine le_iSup_of_le (Fin.evens f, g) ?_
+  let p := fun r => ∃ P, IsInterleavedScalarExceptional dom (Fin.evens f) g d A 0 r P
+  change (#{ch : PUnit.{u + 1} × F | p ch.2} : ℝ≥0∞) / Fintype.card (PUnit.{u + 1} × F) ≤
+    ENNReal.ofReal ((#{r : F | p r} : ℝ) / Fintype.card F)
+  rw [card_filter_punit p, ENNReal.ofReal_div_of_pos (by positivity)]
+  simp
 
 /-- Soundness of the non-exceptional challenges of the scalar fold, with loss zero: a tuple close
 to the folded word is the fold of a lane tuple that agrees with the received word on the same
 positions. -/
 theorem scalar_exceptionalSound (dom : ι ↪ F) (j d A : ℕ) :
     (scalar F ι c).ExceptionalSound dom j d A := by
-  sorry
+  intro f ch P hn hd ha
+  change PUnit.{u + 1} × F at ch
+  let g : Fin (2 ^ j) → ι → F := fun u i => Fin.odds f u i - Fin.evens f u i
+  have hc (v : Fin (2 ^ (j + 1)) → F) (u : Fin (2 ^ j)) (z : F) :
+      (scalar F ι c).foldColumn ch.1 ch.2 z v u =
+        Fin.evens v u + (ch.2 + 0 * z) * (Fin.odds v u - Fin.evens v u) := by
+    change (1 - ch.2) * Fin.evens v u + ch.2 * Fin.odds v u = _
+    ring
+  have hs : (univ.filter fun x => ∀ u, (P u).eval (dom x) =
+      (scalar F ι c).foldColumn ch.1 ch.2 (dom x) (fun v => f v x) u) =
+      interleavedAgreementSet dom (Fin.evens f) g ch.2 0 P := by
+    ext x
+    simp only [mem_filter, mem_univ, true_and, mem_interleavedAgreementSet, hc]
+    rfl
+  rw [hs] at ha ⊢
+  have hw : ¬ ∀ U V : Fin (2 ^ j) → F[X], (∀ u, (U u).degree ≤ d) →
+      (∀ u, (V u).degree ≤ d) →
+        ¬ IsInterleavedLossWitness dom (Fin.evens f) g 0 ch.2 0 P U V :=
+    fun h => hn ⟨P, hd, ha, h⟩
+  push Not at hw
+  obtain ⟨U, V, hU, hV, he, hl⟩ := hw
+  refine ⟨Fin.interleave U (U + V), degree_interleave hU
+    (fun u => (degree_add_le _ _).trans (max_le (hU u) (hV u))), ?_, ?_⟩
+  · intro x u
+    rw [hc, he, eval_add, eval_mul, eval_affineMultiplier]
+    change _ = (Fin.evens (Fin.interleave U (U + V)) u).eval (dom x) + _ *
+      ((Fin.odds (Fin.interleave U (U + V)) u).eval (dom x) -
+        (Fin.evens (Fin.interleave U (U + V)) u).eval (dom x))
+    rw [Fin.evens_interleave, Fin.odds_interleave]
+    simp [eval_add]
+  · refine le_trans (card_le_card ?_) hl
+    intro x hx
+    obtain ⟨hx, hbad⟩ := mem_filter.mp hx
+    refine mem_filter.mpr ⟨hx, ?_⟩
+    obtain ⟨u, hu | hu⟩ := mismatch_interleave U (U + V) f x (dom x) hbad
+    · exact ⟨u, Or.inl hu⟩
+    · refine ⟨u, or_iff_not_imp_left.mpr fun h hv => hu ?_⟩
+      rw [Pi.add_apply, eval_add, not_not.mp h, hv]
+      simp [g]
 
 /-- The laws of the scalar fold. -/
 theorem scalar_lawful (E : ProductEncoding F c ι) :
