@@ -282,11 +282,11 @@ info: 'Whir.Probe.block_law' depends on axioms:
 #print axioms Whir.Probe.block_law
 
 /--
-info: 'Whir.PositionSampler.Law.card_miss_exists_le' depends on axioms:
+info: 'Whir.PositionSampler.card_miss_exists_le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.PositionSampler.Law.card_miss_exists_le
+#print axioms Whir.PositionSampler.card_miss_exists_le
 
 /--
 info: 'Whir.PositionSampler.iid_law' depends on axioms:

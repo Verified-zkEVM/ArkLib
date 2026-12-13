@@ -21,8 +21,9 @@ import Mathlib.Tactic.Positivity
 After the prover commits, the WHIR verifier samples query positions in the domain `ι` of the
 word it checks. A sampler turns a challenge `c : C` into the multiset of positions to read. Its
 *miss law* bounds, for every fixed set `good` of positions, the number of challenges whose
-positions all lie in `good`. A word far from the code has a small agreement set `good` with each
-candidate codeword, and the verifier rejects unless it misses the disagreement.
+positions all lie in `good`. For a nonempty challenge space, a uniform challenge has this
+event with probability at most the bound. A word far from the code has a small agreement set
+`good` with each candidate codeword, and the verifier rejects unless it misses the disagreement.
 
 The sampler records its positions as a multiset, so a sampler with repeats keeps the repeats and
 a deduplicated sampler does not. Membership is decidable, so the miss law is a count of
@@ -44,19 +45,28 @@ challenges that a program can evaluate.
 
 * `Whir.PositionSampler.iid_law`, `dedup_law`, `subset_law`, `full_law`: the four samplers obey
   their laws.
-* `Whir.PositionSampler.iid_miss_le`: exactly `|good| ^ s` of the `|ι| ^ s` challenges of `iid`
-  miss. The count is `Finset.card_filter_forall_mem_fin`.
-* `Whir.PositionSampler.dedup_miss_le`: removing repeats does not change membership, so `dedup`
-  has the same miss count.
-* `Whir.PositionSampler.subset_miss_le`: `choose |good| s` of the `choose |ι| s` subsets miss,
-  which is at most `(|good| / |ι|) ^ s`.
-* `Whir.PositionSampler.full_miss_le`: no challenge misses unless `good` is the whole domain.
+* `Whir.PositionSampler.card_miss_exists_le`: for one shared challenge, at most `|L| * N`
+  challenges miss for some candidate of a finite list `L`, if each candidate has at most `N`.
+* `Whir.PositionSampler.iid_miss_le`: the miss fraction of `iid` is at most `(|good| / |ι|) ^ s`.
+  The supporting count is exactly `|good| ^ s` of the `|ι| ^ s` challenges
+  (`Finset.card_filter_forall_mem_fin`).
+* `Whir.PositionSampler.dedup_miss_le`: the miss fraction of `dedup` is at most
+  `(|good| / |ι|) ^ s`. Removing repeats does not change membership, so the miss count is that
+  of `iid`.
+* `Whir.PositionSampler.subset_miss_le`: the miss fraction of `subset` is at most
+  `(|good| / |ι|) ^ s`. The supporting count is exactly `choose |good| s` of the
+  `choose |ι| s` subsets.
+* `Whir.PositionSampler.full_miss_le`: the miss fraction of `full` is at most `fullMiss`, which
+  is `0` unless `good` is the whole domain.
 
 ## Implementation notes
 
 The miss bound `miss` is a function of `|good|`, with the domain size fixed by the type `ι`, so
-that it also covers an empty domain. The error of a stage that repeats a sampler per candidate
-is the union bound over the list of candidates (`Finset.card_filter_exists_le`).
+that it also covers an empty domain. The laws bound fractions of the challenge space, so they
+read as probabilities only when the challenge space is nonempty. For example, `subset` over a
+domain of size `2` with `s = 3` has no challenges, and both the count and the ratio are zero.
+A stage that draws one challenge and checks every candidate of a finite list uses the union bound
+`card_miss_exists_le`, which bounds the union over the candidates from above.
 
 ## References
 
@@ -101,21 +111,22 @@ structure Law [Fintype C] [DecidableEq ι] [Fintype ι] (S : PositionSampler ι 
   miss_le : ∀ good : Finset ι,
     (S.missCount good : ℚ) / Fintype.card C ≤ S.miss good.card
 
+/-- **Union bound over candidates.** Let `good U` be the set of positions where the candidate `U`
+agrees with the word. For one shared challenge, if at most `N` challenges have all their positions
+in `good U` for each member `U` of a finite list `L`, then at most `|L| * N` challenges do so for
+some member. This is an upper bound on the union, not an equality, and it needs no sampler
+law. -/
+theorem card_miss_exists_le [DecidableEq ι] [Fintype C] (S : PositionSampler ι C) {X : Type*}
+    (L : Finset X) (good : X → Finset ι) {N : ℕ} (h : ∀ U ∈ L, S.missCount (good U) ≤ N) :
+    (univ.filter fun c : C => ∃ U ∈ L, ∀ q ∈ S.sample c, q ∈ good U).card ≤ L.card * N := by
+  exact card_filter_exists_le L (fun U c => ∀ q ∈ S.sample c, q ∈ good U) h
+
 variable [Fintype ι] [DecidableEq ι] [Fintype C]
 
 /-- On a finite domain one can count misses by checking every position for membership. -/
 private theorem missCount_eq (S : PositionSampler ι C) (good : Finset ι) :
     S.missCount good = (univ.filter fun c => ∀ q ∈ S.sample c, q ∈ good).card := by
   exact congrArg Finset.card (filter_congr_decidable _ _ _)
-
-/-- **Union bound over candidates.** Let `good U` be the set of positions where the candidate `U`
-agrees with the word. If at most `N` challenges have all their positions in `good U`, for each
-member `U` of a finite list `L`, then at most `|L| * N` challenges do so for some member. -/
-theorem Law.card_miss_exists_le {S : PositionSampler ι C} (_hS : S.Law) {X : Type*}
-    (L : Finset X) (good : X → Finset ι) {N : ℕ} (h : ∀ U ∈ L, S.missCount (good U) ≤ N) :
-    (univ.filter fun c : C => ∃ U ∈ L, ∀ q ∈ S.sample c, q ∈ good U).card ≤ L.card * N := by
-  simp_rw [missCount_eq] at h
-  exact card_filter_exists_le L (fun U c => ∀ q ∈ S.sample c, q ∈ good U) h
 
 /-- The density `(g / |ι|) ^ s` of a set of `g` good positions, raised to the number of
 queries. -/
@@ -125,15 +136,16 @@ def densityPow (ι : Type*) [Fintype ι] (s g : ℕ) : ℚ :=
 /-! ## Independent positions with repeats -/
 
 /-- `s` independent uniform positions with repeats: the challenge is a vector `Fin s → ι`, and
-the sample is its entries. At most `s` positions are read, and a miss has probability
-`(|good| / |ι|) ^ s`. -/
+the sample is its entries. At most `s` positions are read, and a miss has probability at most
+`(|good| / |ι|) ^ s` (`iid_miss_le`). -/
 def iid (ι : Type*) [Fintype ι] (s : ℕ) : PositionSampler ι (Fin s → ι) where
   sample := fun c => (List.ofFn c : Multiset ι)
   queries := s
   miss := densityPow ι s
 
-/-- **Miss law of independent positions.** Exactly `|good| ^ s` of the `|ι| ^ s` challenges send
-every query into `good`, so the miss fraction is `(|good| / |ι|) ^ s`. -/
+/-- **Miss law of independent positions.** The fraction of challenges that send every query into
+`good` is at most `(|good| / |ι|) ^ s`. The proof counts exactly `|good| ^ s` of the `|ι| ^ s`
+challenges. -/
 theorem iid_miss_le (s : ℕ) (good : Finset ι) :
     ((iid ι s).missCount good : ℚ) / Fintype.card (Fin s → ι) ≤ densityPow ι s good.card := by
   have h : (iid ι s).missCount good = good.card ^ s := by
@@ -152,14 +164,15 @@ theorem iid_law (s : ℕ) : (iid ι s).Law where
 /-! ## Independent positions without repeats -/
 
 /-- `s` independent uniform positions with repeats removed. At most `s` distinct positions are
-read, and a miss has probability `(|good| / |ι|) ^ s`. -/
+read, and a miss has probability at most `(|good| / |ι|) ^ s` (`dedup_miss_le`). -/
 def dedup (ι : Type*) [Fintype ι] [DecidableEq ι] (s : ℕ) : PositionSampler ι (Fin s → ι) where
   sample := fun c => (List.ofFn c : Multiset ι).dedup
   queries := s
   miss := densityPow ι s
 
-/-- **Miss law of deduplicated positions.** Removing repeats does not change which positions are
-in the sample, so the miss fraction is that of `iid`. -/
+/-- **Miss law of deduplicated positions.** The fraction of challenges whose deduplicated sample
+lies in `good` is at most `(|good| / |ι|) ^ s`. Removing repeats does not change which positions
+are in the sample, so the count is that of `iid`. -/
 theorem dedup_miss_le (s : ℕ) (good : Finset ι) :
     ((dedup ι s).missCount good : ℚ) / Fintype.card (Fin s → ι) ≤ densityPow ι s good.card := by
   have h : (dedup ι s).missCount good = (iid ι s).missCount good := by
@@ -218,8 +231,9 @@ private theorem choose_ratio_le {g n : ℕ} (s : ℕ) (h : g ≤ n) :
   · rw [Nat.choose_eq_zero_of_lt (lt_of_not_ge hs), Nat.cast_zero, div_zero]
     positivity
 
-/-- **Miss law of uniform subsets.** Exactly `choose |good| s` of the `choose |ι| s` subsets of
-size `s` lie in `good`. This fraction is at most `(|good| / |ι|) ^ s`. -/
+/-- **Miss law of uniform subsets.** The fraction of subsets of size `s` that lie in `good` is at
+most `(|good| / |ι|) ^ s`. The proof counts exactly `choose |good| s` of the `choose |ι| s`
+subsets. -/
 theorem subset_miss_le (s : ℕ) (good : Finset ι) :
     ((subset ι s).missCount good : ℚ) /
       Fintype.card (powersetCard s (univ : Finset ι) : Finset (Finset ι)) ≤
@@ -255,8 +269,8 @@ def full (ι : Type*) [Fintype ι] : PositionSampler ι Unit where
   queries := Fintype.card ι
   miss := fullMiss ι
 
-/-- **Miss law of full enumeration.** The sample is the whole domain, so a miss happens only when
-`good` is the whole domain. -/
+/-- **Miss law of full enumeration.** The miss fraction is at most `fullMiss`: the sample is the
+whole domain, so a miss happens only when `good` is the whole domain. -/
 theorem full_miss_le (good : Finset ι) :
     ((full ι).missCount good : ℚ) / Fintype.card Unit ≤ fullMiss ι good.card := by
   by_cases h : good = univ

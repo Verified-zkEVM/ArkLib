@@ -15,11 +15,12 @@ public import Mathlib.Data.Fintype.Pi
 # Batching schedules
 
 A verifier that holds `t` linear claims combines them into one with coefficients that depend on a
-seed `ρ : C`. If the claims have errors `v i` (the claimed value minus the true inner product),
-the combined claim has the error `∑ i, coeffs ρ i * v i`. When some claim is false, `v ≠ 0`, and
-the combined claim is false unless this sum vanishes. A *batching schedule* is a coefficient map
-together with a bound on the number of seeds at which the sum vanishes, for every error vector a
-prover can reach. This is the zero-evasion law of the schedule.
+seed `ρ : C`. If the claims have errors `v i` (the inner product of the message with the weight
+minus the claimed value, as in `LinearClaim.error`: `cl.weight.inner m - cl.value`), the combined
+claim has the error `∑ i, coeffs ρ i * v i`. When some claim is false, `v ≠ 0`, and the combined
+claim is false unless this sum vanishes. A *batching schedule* is a coefficient map together with
+a bound on the number of seeds at which the sum vanishes, for every reachable nonzero error
+vector. This is the zero-evasion law of the schedule.
 
 A schedule fixes which coefficient multiplies which claim, and the stage that draws the seed fixes
 when the prover learns it. The schedule itself states only the coefficients and the law.
@@ -32,7 +33,7 @@ when the prover learns it. The schedule itself states only the coefficients and 
 * `Whir.BatchSchedule.error`: the zero-evasion error as a fraction of the seed space.
 * `Whir.BatchSchedule.power F t`: the powers `1, ρ, …, ρ ^ (t - 1)` of one challenge `ρ : F`.
 * `Whir.BatchSchedule.independent F t`: independent coefficients, whose seed is the vector of
-  coefficients.
+  coefficients. Its error is at most `1 / |F|` when `1 ≤ t`.
 * `Whir.BatchSchedule.eqTensor F κ`: the equality tensor on the Boolean cube. The claims are
   indexed by `Fin (2 ^ κ)`, and the coefficient of claim `j` is `eqKernel (bitsOf j) τ` for
   `τ : Fin κ → F`.
@@ -43,7 +44,10 @@ when the prover learns it. The schedule itself states only the coefficients and 
   their zero-evasion laws.
 * `Whir.BatchSchedule.power_error`: the powers schedule has error `(t - 1) / |F|`, from
   `Polynomial.card_powerBatch_eq_zero_le`.
-* `Whir.BatchSchedule.independent_error_le`: independent coefficients have error `1 / |F|`.
+* `Whir.BatchSchedule.independent_evasion_le`: for `v ≠ 0`, at most `|F| ^ (t - 1)` seeds make
+  the combined error vanish.
+* `Whir.BatchSchedule.independent_error_le`: for `1 ≤ t`, independent coefficients have error at
+  most `1 / |F|`.
 * `Whir.BatchSchedule.eqTensor_error_le`: the equality tensor has error at most `κ / |F|`, from
   the Schwartz–Zippel bound for the multilinear extension
   (`MvPolynomial.card_eval_MLE'_eq_le`).
@@ -144,7 +148,7 @@ theorem power_coeffs_eq_generator {F : Type} [Field F] (t : ℕ) :
 
 /-! ## Independent coefficients -/
 
-/-- **Zero evasion of independent coefficients.** For `v ≠ 0`, exactly `|F| ^ (t - 1)` of the
+/-- **Zero evasion of independent coefficients.** For `v ≠ 0`, at most `|F| ^ (t - 1)` of the
 `|F| ^ t` coefficient vectors `ρ` have `∑ i, ρ i * v i = 0`. -/
 theorem independent_evasion_le [DecidableEq F] [Fintype F] (t : ℕ) (v : Fin t → F) (hne : v ≠ 0) :
     (univ.filter fun ρ : Fin t → F => ∑ i, ρ i * v i = 0).card ≤ Fintype.card F ^ (t - 1) := by
@@ -171,7 +175,8 @@ theorem independent_evasion_le [DecidableEq F] [Fintype F] (t : ℕ) (v : Fin t 
   · exact hrest i (mem_erase.mpr ⟨hi, mem_univ _⟩)
 
 /-- Independent coefficients. The seed is the vector `ρ : Fin t → F` of coefficients, and every
-error vector is reachable. The zero-evasion error is `1 / |F|` (`independent_law`). -/
+error vector is reachable. For `1 ≤ t`, the zero-evasion error is at most `1 / |F|`
+(`independent_law`, `independent_error_le`). -/
 def independent (F : Type*) [Field F] [Fintype F] (t : ℕ) : BatchSchedule F (Fin t → F) t where
   coeffs := fun ρ => ρ
   Reach := fun _ => True
@@ -186,7 +191,7 @@ theorem independent_law [DecidableEq F] [Fintype F] (t : ℕ) : (independent F t
 theorem independent_coeffs [Fintype F] (t : ℕ) (ρ : Fin t → F) :
     (independent F t).coeffs ρ = ρ := rfl
 
-/-- The error of independent coefficients is `1 / |F|` when there is at least one claim. -/
+/-- For at least one claim, the error of independent coefficients is at most `1 / |F|`. -/
 theorem independent_error_le [Fintype F] {t : ℕ} (ht : 1 ≤ t) :
     (independent F t).error ≤ 1 / Fintype.card F := by
   obtain _ | t := t

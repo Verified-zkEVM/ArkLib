@@ -1,7 +1,15 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Tom Wambsgans, scaraven, Quang Dao
+
+Derived-source notice:
+Copyright (c) 2026 leanEthereum
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Tom Wambsgans, scaraven
+Modified for ArkLib: generalizes multilinear collisions to arbitrary probe weights
+Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
+formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/Ood.lean
 -/
 module
 
@@ -13,11 +21,11 @@ public import ArkLib.ProofSystem.Whir.ProductEncoding
 /-!
 # Out-of-domain probe laws
 
-WHIR's verifier makes the prover commit to its answers at random out-of-domain points, so that
-two different candidate messages cannot both fit one answer. A *probe* draws a challenge `z` and
-turns it into evaluable weights `weights z j`, one for each answer index `j`. The prover answers
-with the inner products of its message with these weights. Two distinct messages *collide* at `z`
-when they have the same answers.
+WHIR's verifier makes the prover commit to its answers at random out-of-domain points, so that,
+outside the collision event, at most one candidate message fits an answer. A *probe* draws a
+challenge `z` and turns it into evaluable weights `weights z j`, one for each answer index `j`.
+The prover answers with the inner products of its message with these weights. Two distinct
+messages *collide* at `z` when they have the same answers.
 
 A probe is computable data: the weights and a bound `pairBound` on the number of challenges at
 which one pair of distinct messages collides. Its collision law `Probe.Law` is a separate
@@ -61,8 +69,8 @@ round, so it needs no combinator.
 
 * [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
     with Super-Fast Verification*][ACFY24]
-* leanVM, `formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir` at commit `273ee9794`, the source of
-  the collision counts.
+* leanVM, `formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/Ood.lean` at commit `273ee9794`, the
+  source of the collision counts.
 -/
 
 @[expose] public section
@@ -76,6 +84,8 @@ def AgreeOn {F : Type*} [Field F] {c : ℕ} {Idx : Type*}
     (W : Idx → EvaluableWeight F c) (m m' : Fin (2 ^ c) → F) : Prop :=
   ∀ j, (W j).inner m = (W j).inner m'
 
+/-- Agreement on finitely many weights is decidable when equality in the field is decidable: the
+check compares the inner products for each answer index. -/
 instance {F : Type*} [Field F] [DecidableEq F] {c : ℕ} {Idx : Type*} [Fintype Idx]
     (W : Idx → EvaluableWeight F c) (m m' : Fin (2 ^ c) → F) : Decidable (AgreeOn W m m') :=
   inferInstanceAs (Decidable (∀ j, (W j).inner m = (W j).inner m'))
