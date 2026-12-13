@@ -30,10 +30,10 @@ with `J = ⌊n (B - d - 1) / (B² - n (d + 1))⌋`. Both the `η`-derived parame
 (`ReedSolomon.AffineParams.toFreeThresholdParams`) and the integer parameters
 (`ReedSolomon.IntegerAffineParams.toFreeThresholdParams`) give free-threshold parameters, and the
 count of the integer parameters is the free count at `M = integerRootBudget d A m D`
-(`ReedSolomon.integerAffineCount_eq_freeAffineCount`). A larger `B` shrinks the persistent term's
-Johnson factor `J` but enlarges the factor `(n / (A - B))²` of the nonpersistent terms, so the
-best `B` depends on the code. The exceptional set does not depend on `B`, so two admissible
-choices of `B` give the smaller of the two counts
+(`ReedSolomon.integerAffineCount_eq_freeAffineCount`). A larger `B` cannot increase the
+persistent term's Johnson factor `J` but enlarges the factor `(n / (A - B))²` of the
+nonpersistent terms, so the best `B` depends on the code. The exceptional set does not depend on
+`B`, so two admissible choices of `B` give the smaller of the two counts
 (`ReedSolomon.exists_affineExceptional_finset_card_map_le_min`).
 
 The relative fold count, the equal-degree error and the linear-claim error of Theorem 5.1 of
@@ -358,7 +358,8 @@ theorem interleavedAffineMcaError_le_freeAffineCount (domain : ι ↪ F) (t : �
     (card_interleavedAffineExceptional_le_freeAffineCount domain w.1 w.2 h)
 
 /-- Two admissible persistence thresholds give the smaller of the two interleaved counts. -/
-theorem card_interleavedAffineExceptional_le_min (domain : ι ↪ F) (f g : Fin t → ι → F)
+theorem exists_interleavedAffineExceptional_finset_card_le_min (domain : ι ↪ F)
+    (f g : Fin t → ι → F)
     {d A B₁ B₂ m₁ m₂ D₁ D₂ M₁ M₂ : ℕ}
     (h₁ : FreeThresholdParams (Fintype.card ι) d A B₁ m₁ D₁ M₁)
     (h₂ : FreeThresholdParams (Fintype.card ι) d A B₂ m₂ D₂ M₂) :

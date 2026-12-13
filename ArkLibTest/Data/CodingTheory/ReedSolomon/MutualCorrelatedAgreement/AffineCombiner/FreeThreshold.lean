@@ -167,7 +167,7 @@ example (hn : Fintype.card ι = 2 ^ 20) (domain : ι ↪ F) {t : ℕ} (f g : Fin
         (freeAffineCount (Fintype.card F) (2 ^ 20) (2 ^ 18) 576717 49 6 560000) ∧
       ∀ c ∉ S, ∀ P, ¬ IsInterleavedAffineExceptional domain f g (2 ^ 18) 576717 1 c.1 c.2 P := by
   rw [← hn]
-  exact card_interleavedAffineExceptional_le_min domain f g
+  exact exists_interleavedAffineExceptional_finset_card_le_min domain f g
     (workedExample hn (B := 540000) (by decide)) (workedExample hn (B := 560000) (by decide))
 
 /-- **One word, challenges from a subfield.** The count for one word at the free threshold, with
@@ -259,10 +259,10 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms ReedSolomon.interleavedAffineMcaError_le_freeAffineCount
 
-/-- info: 'ReedSolomon.card_interleavedAffineExceptional_le_min' depends on axioms:
+/-- info: 'ReedSolomon.exists_interleavedAffineExceptional_finset_card_le_min' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms ReedSolomon.card_interleavedAffineExceptional_le_min
+#print axioms ReedSolomon.exists_interleavedAffineExceptional_finset_card_le_min
 
 /-- info: 'ReedSolomon.card_foldBadR_le_freeAffineCount' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
