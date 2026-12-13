@@ -140,8 +140,8 @@ variable [DecidableEq StmtIn] {δ : Nat} {protocol : ProtocolSpec}
 
 /-- Parse the salt and protocol path carried by a concrete backward-chain certificate. -/
 def parseBacktrackChain (codec : Codec protocol U)
-  (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U)
-  (chain : Backtrack.BacktrackSequence table.toQueryLog input) :
+    (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U)
+    (chain : Backtrack.BacktrackSequence table.toQueryLog input) :
     Option (SqueezeKey StmtIn U δ protocol) := do
   let capacity ← table.hashLookup chain.stmt
   let start : CanonicalDuplexSponge U :=
@@ -156,7 +156,7 @@ def parseBacktrackChain (codec : Codec protocol U)
 /-- **[CO25, §5.2]** Scan backwards and parse the recovered chain. Conflicting predecessors
 remain an error, distinct from finding no parseable verifier-message boundary. -/
 def backtrackSqueezeKey (codec : Codec protocol U)
-  (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U) :
+    (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U) :
     ExperimentOutput (SqueezeKey StmtIn U δ protocol) :=
   let trace := table.toQueryLog
   let index := ListBacked.DefaultTraceDelta.ofQueryLog (U := U) trace
@@ -169,7 +169,7 @@ def backtrackSqueezeKey (codec : Codec protocol U)
 
 /-- The optional candidate used by the block hybrids; a scan error also yields no candidate. -/
 def recoverSqueezeKeyCandidate (codec : Codec protocol U)
-  (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U) :
+    (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U) :
     Option (SqueezeKey StmtIn U δ protocol) :=
   match backtrackSqueezeKey codec table input with
   | .some key => some key
@@ -177,15 +177,15 @@ def recoverSqueezeKeyCandidate (codec : Codec protocol U)
 
 /-- Recover a candidate with BackTrack and check its complete honest sponge evaluation. -/
 def recoverSqueezeKey (codec : Codec protocol U)
-  (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U) :
+    (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U) :
     Option (SqueezeKey StmtIn U δ protocol) :=
   (recoverSqueezeKeyCandidate codec table input).filter fun key =>
     decide (honestSqueezeInput codec table key = some input)
 
 /-- Every returned key reconstructs the queried permutation input under the supplied table. -/
 theorem honestSqueezeInput_of_recoverSqueezeKey (codec : Codec protocol U)
-  (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U)
-  (key : SqueezeKey StmtIn U δ protocol) (h : recoverSqueezeKey codec table input = some key) :
+    (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U)
+    (key : SqueezeKey StmtIn U δ protocol) (h : recoverSqueezeKey codec table input = some key) :
     honestSqueezeInput codec table key = some input := by
   unfold recoverSqueezeKey at h
   exact of_decide_eq_true ((Option.filter_eq_some_iff.mp h).2)

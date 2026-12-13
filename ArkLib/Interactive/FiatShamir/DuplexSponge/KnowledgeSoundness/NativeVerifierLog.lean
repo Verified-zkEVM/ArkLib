@@ -125,7 +125,7 @@ variable {StmtIn : Type} [DecidableEq StmtIn] [DecidableEq U]
 
 /-- The word key emitted by BackTrack at the first block of a verifier message. -/
 def firstSqueezeWordKey {protocol : ProtocolSpec} (codec : Codec protocol U)
- {δ : Nat} (occurrences : SpongeTable StmtIn U)
+    {δ : Nat} (occurrences : SpongeTable StmtIn U)
     (input : CanonicalSpongeState U) :
     Option (StmtIn × Vector U δ × ChallengeNode plainRoles protocol) :=
   match backtrackSqueezeKey (δ := δ) codec occurrences input with

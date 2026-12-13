@@ -908,7 +908,7 @@ theorem backtrackSqueezeKey_eq {δ : Nat} (schedule : StaticProtocol)
 /-- For an aligned codec and a collision-free table, the executable parser inverts honest
 sponge evaluation. The reverse direction runs BackTrack; it does not choose an existential key. -/
 theorem parseSqueezeKey_eq_some_iff {δ : Nat} (schedule : StaticProtocol)
-  (sc : StaticCodec U schedule)
+    (sc : StaticCodec U schedule)
     (haligned : sc.ChallengesAligned) {table : SpongeTable StmtIn U} (hcf : table.CollisionFree)
     (input : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ schedule.toProtocol) :
     parseSqueezeKey (toCodec schedule sc) table input = some key ↔
