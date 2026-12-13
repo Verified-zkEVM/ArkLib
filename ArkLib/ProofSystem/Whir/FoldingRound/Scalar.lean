@@ -14,13 +14,13 @@ import ArkLib.Data.Polynomial.CoefficientAgreement
 /-!
 # The scalar folding round
 
-The scalar fold fixes the lowest lane bit to a challenge `r`: lane `u` of the folded word is
-`(1 - r) f_{2u} + r f_{2u+1}`. On columns it is `Whir.restrictLow r`. On messages it is the
-same map, since the lane bits are the lowest bits. The folded word stays in the code, so the
+The scalar fold fixes the lowest row bit to a challenge `r`: row `u` of the folded word is
+`(1 - r) f_{2u} + r f_{2u+1}`. On columns it is `Whir.partialEvalLow r`. On messages it is the
+same map, since the row bits are the lowest bits. The folded word stays in the code, so the
 scalar fold needs no headroom: `growth` is zero.
 
-A linear claim `⟨W, m⟩ = σ` splits over the two lanes. Write `W_a` for the weight with lowest
-variable `a`, and `m_b` for the lane `b` of the message. Then `σ = ⟨W₀, m₀⟩ + ⟨W₁, m₁⟩`. The
+A linear claim `⟨W, m⟩ = σ` splits over the two rows. Write `W_a` for the weight with lowest
+variable `a`, and `m_b` for the row `b` of the message. Then `σ = ⟨W₀, m₀⟩ + ⟨W₁, m₁⟩`. The
 folded claim is `⟨W_r, m_r⟩`, where `W_r = (1 - r) W₀ + r W₁` and `m_r = (1 - r) m₀ + r m₁`.
 It is a quadratic in `r` with coefficients `a = ⟨W₀, m₀⟩`, `b = ⟨W₀, m₁⟩ + ⟨W₁, m₀⟩` and
 `σ - a = ⟨W₁, m₁⟩`:
@@ -30,10 +30,10 @@ polynomial of degree two.
 
 The mutual correlated agreement of the scalar fold is the one of ACFY24 for the interleaved
 Reed–Solomon code: at loss zero, if the folded word agrees with a degree-`d` polynomial tuple on
-`A` positions at a non-exceptional challenge, then both lane tuples agree with polynomial tuples
+`A` positions at a non-exceptional challenge, then both row tuples agree with polynomial tuples
 on those positions. At an exceptional challenge the implication can fail. For one pair over
-`ZMod 17` on the domain `{0, 1, 2}` with even lane zero, odd lane `X`, `d = 0`, `A = 3` and
-`r = 0`, the folded word is zero, but no constant agrees with the odd lane everywhere.
+`ZMod 17` on the domain `{0, 1, 2}` with even row zero, odd row `X`, `d = 0`, `A = 3` and
+`r = 0`, the folded word is zero, but no constant agrees with the odd row everywhere.
 
 ## Main definitions
 
@@ -46,15 +46,15 @@ on those positions. At an exceptional challenge the implication can fail. For on
 ## Main statements
 
 * `Whir.FoldingRound.scalar_complete`: the completeness identity, with headroom and claims.
-* `Whir.FoldingRound.scalar_claimRootBound`: the claim-root bound at degree two.
+* `Whir.FoldingRound.scalar_claimSoundness`: the claim-root bound at degree two.
 * `Whir.FoldingRound.scalar_mcaBound`: the mutual-correlated-agreement bound with the interleaved
   scalar error.
 * `Whir.interleavedScalarMcaError_le_scalarMcaError`: the interleaved scalar error at any number of
   rows is at most the scalar error of the affine combiner module.
 * `Whir.FoldingRound.scalar_mcaBound_scalarMcaError`: the mutual-correlated-agreement bound with
   the scalar error of the affine combiner module, for every round.
-* `Whir.FoldingRound.scalar_exceptionalSound`: soundness of the non-exceptional challenges, with
-  loss zero.
+* `Whir.FoldingRound.scalar_nonExceptionalWitnessLift`: soundness of the non-exceptional
+  challenges, with loss zero.
 * `Whir.FoldingRound.scalar_securityProperties`: the security properties together.
 * `Whir.interleavedScalarMcaError_one`: one row is the scalar error of the affine combiner module.
 
@@ -131,7 +131,7 @@ theorem interleavedScalarMcaError_one [Fintype F] [DecidableEq F] [Fintype ι]
   exact ⟨fun ⟨P, hP⟩ => ⟨P 0, (h P).mp hP⟩, fun ⟨P, hP⟩ => ⟨fun _ => P, (h _).mpr hP⟩⟩
 
 /-- The scalar folding round. The challenge is `r : F`, the round message is the pair `(a, b)` of
-`scalarFoldValue`, and there is no pre-challenge. The fold pairs lane `2 u` with lane `2 u + 1`
+`scalarFoldValue`, and there is no pre-challenge. The fold pairs row `2 u` with row `2 u + 1`
 and its exceptional challenges are those of the interleaved scalar combiner on the rows
 `f_{2u}` and `f_{2u+1} - f_{2u}`, at loss zero. -/
 def FoldingRound.scalar (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι : Type*)
@@ -140,15 +140,15 @@ def FoldingRound.scalar (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι :
   PreChal := PUnit
   Chal := F
   Msg := F × F
-  foldColumn := fun _ r _ col => restrictLow r col
-  foldMessage := fun _ r m => restrictLow r m
-  honestMsg := fun _ W m => (sliceInner W 0 0 m, sliceInner W 0 1 m + sliceInner W 1 0 m)
+  foldColumn := fun _ r _ col => partialEvalLow r col
+  foldMessage := fun _ r m => partialEvalLow r m
+  honestMsg := fun _ W m => (partialInner W 0 0 m, partialInner W 0 1 m + partialInner W 1 0 m)
   updateClaim := fun _ r msg cl =>
-    ⟨cl.weight.restrictLow r, scalarFoldValue cl.value r msg.1 msg.2⟩
+    ⟨cl.weight.partialEvalLow r, scalarFoldValue cl.value r msg.1 msg.2⟩
   claimDegree := 2
   growth := 0
   loss := 0
-  laneStrict := fun _ => false
+  rowDegreeStrict := fun _ => false
   exceptional := fun dom d A f ch =>
     ∃ P, IsInterleavedScalarExceptional dom (Fin.evens f)
       (fun u i => Fin.odds f u i - Fin.evens f u i) d A 0 ch.2 P
@@ -156,14 +156,14 @@ def FoldingRound.scalar (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι :
 /-- The true value of the restricted claim is the honest quadratic at the challenge. -/
 private theorem scalar_inner {n : ℕ} (W : EvaluableWeight F (n + 1))
     (m : Fin (2 ^ (n + 1)) → F) (r : F) :
-    (W.restrictLow r).inner (restrictLow r m) =
-      scalarFoldValue (W.inner m) r (sliceInner W 0 0 m)
-        (sliceInner W 0 1 m + sliceInner W 1 0 m) := by
-  rw [inner_split_low, inner_restrictLow]
-  have hr : restrictLow r m = (1 - r) • restrictLow 0 m + r • restrictLow 1 m := by
-    simp [restrictLow_pair]
+    (W.partialEvalLow r).inner (partialEvalLow r m) =
+      scalarFoldValue (W.inner m) r (partialInner W 0 0 m)
+        (partialInner W 0 1 m + partialInner W 1 0 m) := by
+  rw [inner_split_low, inner_partialEvalLow]
+  have hr : partialEvalLow r m = (1 - r) • partialEvalLow 0 m + r • partialEvalLow 1 m := by
+    simp [partialEvalLow_pair]
   rw [hr, EvaluableWeight.inner_add_right, EvaluableWeight.inner_add_right]
-  simp only [scalarFoldValue, sliceInner, EvaluableWeight.inner_smul_right]
+  simp only [scalarFoldValue, partialInner, EvaluableWeight.inner_smul_right]
   ring
 
 /-- The coefficients of the scalar claim determine its value and both round scalars. -/
@@ -189,38 +189,38 @@ private theorem scalar_count [Fintype F] [DecidableEq F] (σ τ a b x y : F)
 
 variable [Fintype F] [DecidableEq F] [Fintype ι]
 
-/-- Completeness of the scalar fold: columns of the honest level word fold to the level word of the
-folded message, the lanes stay below the same bound, and the honest claim update holds on the
-folded message. The first part is
-`LaneCode.foldColumn_levelWord` for one lane bit. -/
+/-- Completeness of the scalar fold: columns of the honest interleaved word fold to the
+interleaved word of the folded message, the rows stay below the same bound, and the honest
+claim update holds on the folded message. The first part is
+`EvaluableCode.foldColumn_interleavedWord` for one row bit. -/
 theorem FoldingRound.scalar_complete (E : ProductEncoding F c ι) (j : ℕ) :
     (scalar F ι c).Complete E j := by
   constructor <;> dsimp only [scalar]
   · intro _ r m _ _ _ x
     funext u
-    change restrictLow r (E.toLaneCode.levelWord (j + 1) (asLevel j m) x) u =
-      E.toLaneCode.enc (lanes j (restrictLow r m) u) x
-    rw [lanes_restrictLow, map_add, map_smul, map_smul]
+    change partialEvalLow r (E.toEvaluableCode.interleavedWord (j + 1) (castMessageBits j m) x) u =
+      E.toEvaluableCode.enc (rows j (partialEvalLow r m) u) x
+    rw [rows_partialEvalLow, map_add, map_smul, map_smul]
     rfl
   · intro _ r m D _ hm u w hw
-    rw [lanes_restrictLow]
+    rw [rows_partialEvalLow]
     simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, Fin.evens, Fin.odds]
     erw [hm _ w hw, hm _ w hw]
     simp
   · intro _ r cl m h
-    change (cl.weight.restrictLow r).inner (restrictLow r m) = _
+    change (cl.weight.partialEvalLow r).inner (partialEvalLow r m) = _
     rw [scalar_inner, show cl.weight.inner m = cl.value from h]
 
 /-- The claim-root bound of the scalar fold: a false claim, or a dishonest round message, survives
 a uniform challenge with probability at most `2 / |F|`. -/
-theorem FoldingRound.scalar_claimRootBound (j : ℕ) : (scalar F ι c).ClaimRootBound j := by
-  unfold FoldingRound.ClaimRootBound
+theorem FoldingRound.scalar_claimSoundness (j : ℕ) : (scalar F ι c).ClaimSoundness j := by
+  unfold FoldingRound.ClaimSoundness
   dsimp only [scalar]
   intro _ cl m msg h
   apply ENNReal.div_le_div_right
   apply Nat.cast_le.mpr
   refine le_of_eq_of_le (congrArg Finset.card ?_) (scalar_count (cl.weight.inner m) cl.value
-    (sliceInner cl.weight 0 0 m) (sliceInner cl.weight 0 1 m + sliceInner cl.weight 1 0 m)
+    (partialInner cl.weight 0 0 m) (partialInner cl.weight 0 1 m + partialInner cl.weight 1 0 m)
     msg.1 msg.2 h)
   congr 1
   funext r
@@ -245,10 +245,10 @@ theorem FoldingRound.scalar_mcaBound (dom : ι ↪ F) (j d A : ℕ) :
   simp
 
 /-- Soundness of the non-exceptional challenges of the scalar fold, with loss zero: a tuple close
-to the folded word is the fold of a lane tuple that agrees with the received word on the same
+to the folded word is the fold of a row tuple that agrees with the received word on the same
 positions. -/
-theorem FoldingRound.scalar_exceptionalSound (dom : ι ↪ F) (j d A : ℕ) :
-    (scalar F ι c).ExceptionalSound dom j d A := by
+theorem FoldingRound.scalar_nonExceptionalWitnessLift (dom : ι ↪ F) (j d A : ℕ) :
+    (scalar F ι c).NonExceptionalWitnessLift dom j d A := by
   intro f ch P hn hd ha
   change PUnit.{u + 1} × F at ch
   let g : Fin (2 ^ j) → ι → F := fun u i => Fin.odds f u i - Fin.evens f u i
@@ -270,7 +270,7 @@ theorem FoldingRound.scalar_exceptionalSound (dom : ι ↪ F) (j d A : ℕ) :
     fun h => hn ⟨P, hd, ha, h⟩
   push Not at hw
   obtain ⟨U, V, hU, hV, he, hl⟩ := hw
-  refine ⟨Fin.interleave U (U + V), (scalar F ι c).laneDegreeOk_interleave
+  refine ⟨Fin.interleave U (U + V), (scalar F ι c).rowDegreeBound_interleave
     (fun u => by simpa [scalar] using hU u)
     (fun u => by simpa [scalar] using
       (degree_add_le _ _).trans (max_le (hU u) (hV u))), ?_, ?_⟩
@@ -384,7 +384,7 @@ theorem FoldingRound.scalar_mcaBound_scalarMcaError (dom : ι ↪ F) (j d A : �
 theorem FoldingRound.scalar_securityProperties (E : ProductEncoding F c ι) :
     (scalar F ι c).SecurityProperties E
       (fun j d A => interleavedScalarMcaError E.dom (2 ^ j) d A 0) :=
-  ⟨scalar_complete E, scalar_claimRootBound, fun j d A => scalar_mcaBound E.dom j d A,
-    fun j d A => scalar_exceptionalSound E.dom j d A⟩
+  ⟨scalar_complete E, scalar_claimSoundness, fun j d A => scalar_mcaBound E.dom j d A,
+    fun j d A => scalar_nonExceptionalWitnessLift E.dom j d A⟩
 
 end Whir

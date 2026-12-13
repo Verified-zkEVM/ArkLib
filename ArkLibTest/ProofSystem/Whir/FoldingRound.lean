@@ -16,14 +16,15 @@ Small-field checks of the folding round interface and its three instances, over 
 For each folding round the checks run the column fold, the message fold and the claim update on
 concrete inputs. They test the completeness identity with headroom and on an honest claim, and
 they test that a false claim or a dishonest round message is rejected for most challenges. Two
-affine rounds on lane polynomials are compared with the polynomial fold computed by hand. Two
+affine rounds on row polynomials are compared with the polynomial fold computed by hand. Two
 small examples over `ZMod 17` distinguish the exceptional challenges of the three folding rounds.
 
 ## Main checks
 
 * `columnOk`: the `column` identity of `FoldingRound.Complete` at one challenge, with its
   hypotheses.
-* `roomOk`: the `room` bound of `FoldingRound.Complete` at one challenge, with its hypotheses.
+* `headroomOk`: the `headroom` bound of `FoldingRound.Complete` at one challenge, with its
+  hypotheses.
 * `claimOk`: the `claim` identity of `FoldingRound.Complete`: the honest updated claim holds.
 * `survivors`: the number of challenges that a false claim or a dishonest message survives.
 
@@ -43,29 +44,29 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι : Type} [Fintype �
 
 /-! ## Generic checkers -/
 
-/-- `LanesBelow` is decidable on finite messages. -/
-instance (k D : ℕ) (m : Fin (2 ^ (k + c)) → F) : Decidable (LanesBelow k D m) :=
-  inferInstanceAs (Decidable (∀ u w, D ≤ w.val → lanes k m u w = 0))
+/-- `RowsSupportLT` is decidable on finite messages. -/
+instance (k D : ℕ) (m : Fin (2 ^ (k + c)) → F) : Decidable (RowsSupportLT k D m) :=
+  inferInstanceAs (Decidable (∀ u w, D ≤ w.val → rows k m u w = 0))
 
-/-- The hypotheses of the `column` and `room` properties of `FoldingRound.Complete` hold at the
-lane bound `D`: the fold has room for `growth` more coefficients and every lane of `m` is below
+/-- The hypotheses of the `column` and `headroom` properties of `FoldingRound.Complete` hold at the
+row bound `D`: the fold has room for `growth` more coefficients and every row of `m` is below
 `D`. -/
 def hypOk (R : FoldingRound F ι c) (j : ℕ) (m : Fin (2 ^ (j + c + 1)) → F) (D : ℕ) : Bool :=
-  decide (D + R.growth ≤ 2 ^ c) && decide (LanesBelow (j + 1) D (asLevel j m))
+  decide (D + R.growth ≤ 2 ^ c) && decide (RowsSupportLT (j + 1) D (castMessageBits j m))
 
 /-- The `column` identity of `FoldingRound.Complete` at one pre-challenge, challenge, message and
-lane bound. The check also requires the hypotheses. -/
+row bound. The check also requires the hypotheses. -/
 def columnOk (R : FoldingRound F ι c) (E : ProductEncoding F c ι) (j : ℕ)
     (pre : R.PreChal) (ch : R.Chal) (m : Fin (2 ^ (j + c + 1)) → F) (D : ℕ) : Bool :=
   hypOk R j m D && decide (∀ x, R.foldColumn pre ch (E.dom x)
-      (E.toLaneCode.levelWord (j + 1) (asLevel j m) x) =
-    E.toLaneCode.levelWord j (R.foldMessage pre ch m) x)
+      (E.toEvaluableCode.interleavedWord (j + 1) (castMessageBits j m) x) =
+    E.toEvaluableCode.interleavedWord j (R.foldMessage pre ch m) x)
 
-/-- The `room` bound of `FoldingRound.Complete` at one pre-challenge, challenge, message and lane
+/-- The `room` bound of `FoldingRound.Complete` at one pre-challenge, challenge, message and row
 bound. The check also requires the hypotheses. -/
-def roomOk (R : FoldingRound F ι c) (j : ℕ)
+def headroomOk (R : FoldingRound F ι c) (j : ℕ)
     (pre : R.PreChal) (ch : R.Chal) (m : Fin (2 ^ (j + c + 1)) → F) (D : ℕ) : Bool :=
-  hypOk R j m D && decide (LanesBelow j (D + R.growth) (R.foldMessage pre ch m))
+  hypOk R j m D && decide (RowsSupportLT j (D + R.growth) (R.foldMessage pre ch m))
 
 /-- The claim identity of `FoldingRound.Complete`: the honest updated claim holds on the folded
 message. -/
@@ -91,13 +92,13 @@ abbrev F17 := ZMod 17
 def dom17 : Fin 6 ↪ F17 := ⟨fun i => (i.val : F17) + 1, by decide⟩
 
 /-- The monomial encoding of messages of length `2 ^ 2` on `dom17`. -/
-def E17 : ProductEncoding F17 2 (Fin 6) := ProductEncoding.powMonomial dom17 2
+def E17 : ProductEncoding F17 2 (Fin 6) := ProductEncoding.monomial dom17 2
 
-/-- A message of `2 ^ 4` entries: two lane bits for a fold of one lane bit remaining, and two
+/-- A message of `2 ^ 4` entries: two row bits for a fold of one row bit remaining, and two
 message bits. -/
 def m17 : Fin (2 ^ 4) → F17 := fun i => ((i.val * i.val + 3 * i.val + 5 : ℕ) : F17)
 
-/-- The message `m17` with its lanes cut to degree below `2`, which leaves room for an affine fold
+/-- The message `m17` with its rows cut to degree below `2`, which leaves room for an affine fold
 at `c = 2`: the entries at message index `2` and above, that is, at indices `≥ 8`, are zero. -/
 def m17' : Fin (2 ^ 4) → F17 := fun i => if i.val < 8 then m17 i else 0
 
@@ -109,28 +110,28 @@ def cl17 : LinearClaim F17 4 :=
 def bad17 : LinearClaim F17 4 := ⟨cl17.weight, cl17.value + 1⟩
 
 /-- The shift of the monomial basis on two message bits. -/
-def X17 : XShift F17 2 := XShift.pow F17 2
+def X17 : MulX F17 2 := MulX.monomial F17 2
 
 -- The shift moves entry `w` to entry `w + 1` and drops the last entry.
 /-- info: ![0, 1, 2, 3] -/
 #guard_msgs in
 #eval (X17.mulX ![1, 2, 3, 4] : Fin 4 → F17)
 
--- `XShift.Spec` at `c = 2`: for a message below `D`, the shifted message is below `D + 1`, and
+-- `MulX.Spec` at `c = 2`: for a message below `D`, the shifted message is below `D + 1`, and
 -- `x * enc m x = enc (mulX m) x`.
 /-- info: true -/
 #guard_msgs in
 #eval decide (∀ x : Fin 6, ∀ Dm ∈ [((3 : ℕ), (![1, 2, 3, 0] : Fin 4 → F17)),
       (2, ![5, 9, 0, 0]), (1, ![0, 0, 0, 0]), (0, ![0, 0, 0, 0])],
     (∀ w : Fin 4, Dm.1 + 1 ≤ w.val → X17.mulX Dm.2 w = 0) ∧
-      dom17 x * E17.toLaneCode.enc Dm.2 x = E17.toLaneCode.enc (X17.mulX Dm.2) x)
+      dom17 x * E17.toEvaluableCode.enc Dm.2 x = E17.toEvaluableCode.enc (X17.mulX Dm.2) x)
 
 /-! ### Scalar fold -/
 
 /-- The scalar fold on `ZMod 17`. -/
 abbrev sc17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.scalar F17 (Fin 6) 2
 
--- The scalar fold by `3` combines lane `2 u` and lane `2 u + 1` with weights `1 - 3 = -2` and
+-- The scalar fold by `3` combines row `2 u` and row `2 u + 1` with weights `1 - 3 = -2` and
 -- `3`: `-2 * 1 + 3 * 2 = 4` and `-2 * 3 + 3 * 4 = 6`.
 /-- info: ![4, 6] -/
 #guard_msgs in
@@ -146,12 +147,12 @@ abbrev sc17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.scalar F17 (Fin 6) 2
 
 /-- info: true -/
 #guard_msgs in
-#eval roomOk sc17 1 PUnit.unit (3 : F17) m17 4
+#eval headroomOk sc17 1 PUnit.unit (3 : F17) m17 4
 
--- Even lanes of degree below `2` stay below `2` under the scalar fold.
+-- Even rows of degree below `2` stay below `2` under the scalar fold.
 /-- info: true -/
 #guard_msgs in
-#eval roomOk sc17 1 PUnit.unit (3 : F17) m17' 2
+#eval headroomOk sc17 1 PUnit.unit (3 : F17) m17' 2
 
 -- The honest claim is carried to the folded message.
 /-- info: true -/
@@ -179,7 +180,7 @@ abbrev sc17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.scalar F17 (Fin 6) 2
 /-- The deployed affine fold on `ZMod 17`. -/
 abbrev aff17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.affine F17 (Fin 6) 2 X17
 
--- Lane `u` is `G + (α + β z) F` with `α + β z = 3 + 5 = 8`: `2 + 8 * 1 = 10` and
+-- Row `u` is `G + (α + β z) F` with `α + β z = 3 + 5 = 8`: `2 + 8 * 1 = 10` and
 -- `4 + 8 * 3 = 28 = 11`.
 /-- info: ![10, 11] -/
 #guard_msgs in
@@ -193,12 +194,12 @@ abbrev aff17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.affine F17 (Fin 6) 2 X
 #guard_msgs in
 #eval columnOk aff17 E17 1 PUnit.unit ((9, 0) : F17 × F17) m17' 2
 
--- The fold raises the lane bound from `2` to `3`.
+-- The fold raises the row bound from `2` to `3`.
 /-- info: true -/
 #guard_msgs in
-#eval roomOk aff17 1 PUnit.unit ((3, 5) : F17 × F17) m17' 2
+#eval headroomOk aff17 1 PUnit.unit ((3, 5) : F17 × F17) m17' 2
 
--- Without headroom the hypotheses fail: lanes of `m17` are not below `2`.
+-- Without headroom the hypotheses fail: rows of `m17` are not below `2`.
 /-- info: false -/
 #guard_msgs in
 #eval hypOk aff17 1 m17 2
@@ -224,7 +225,7 @@ abbrev aff17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.affine F17 (Fin 6) 2 X
 /-- The equal-degree affine fold on `ZMod 17`. -/
 abbrev eq17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.equalDegreeAffine F17 (Fin 6) 2 X17
 
--- Lane `u` is `G + 8 (F + 7 G)`: `2 + 8 * (1 + 14) = 122 = 3` and
+-- Row `u` is `G + 8 (F + 7 G)`: `2 + 8 * (1 + 14) = 122 = 3` and
 -- `4 + 8 * (3 + 28) = 252 = 14`.
 /-- info: ![3, 14] -/
 #guard_msgs in
@@ -236,7 +237,7 @@ abbrev eq17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.equalDegreeAffine F17 (
 
 /-- info: true -/
 #guard_msgs in
-#eval roomOk eq17 1 (7 : F17) ((3, 5) : F17 × F17) m17' 2
+#eval headroomOk eq17 1 (7 : F17) ((3, 5) : F17 × F17) m17' 2
 
 /-- info: true -/
 #guard_msgs in
@@ -261,7 +262,7 @@ abbrev eq17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.equalDegreeAffine F17 (
     (eq17.updateClaim (0 : F17) ch (eq17.honestMsg (0 : F17) cl17.weight m17) cl17).value =
       (aff17.updateClaim PUnit.unit ch (aff17.honestMsg PUnit.unit cl17.weight m17) cl17).value)
 
-/-! ## `ZMod 29`, with one message bit and two lane bits left after the round -/
+/-! ## `ZMod 29`, with one message bit and two row bits left after the round -/
 
 private instance : Fact (Nat.Prime 29) := ⟨by decide⟩
 
@@ -272,12 +273,12 @@ abbrev F29 := ZMod 29
 def dom29 : Fin 5 ↪ F29 := ⟨fun i => (i.val : F29) + 2, by decide⟩
 
 /-- The monomial encoding of messages of length `2 ^ 1` on `dom29`. -/
-def E29 : ProductEncoding F29 1 (Fin 5) := ProductEncoding.powMonomial dom29 1
+def E29 : ProductEncoding F29 1 (Fin 5) := ProductEncoding.monomial dom29 1
 
-/-- A message of `2 ^ 4` entries: three lane bits, of which one is folded, and one message bit. -/
+/-- A message of `2 ^ 4` entries: three row bits, of which one is folded, and one message bit. -/
 def m29 : Fin (2 ^ 4) → F29 := fun i => ((7 * i.val * i.val + 2 * i.val + 11 : ℕ) : F29)
 
-/-- The message `m29` with constant lanes: the entries at indices `≥ 8` are zero. -/
+/-- The message `m29` with constant rows: the entries at indices `≥ 8` are zero. -/
 def m29' : Fin (2 ^ 4) → F29 := fun i => if i.val < 8 then m29 i else 0
 
 /-- A claim that holds on `m29`. -/
@@ -288,7 +289,7 @@ def cl29 : LinearClaim F29 (2 + 1 + 1) :=
 def bad29 : LinearClaim F29 (2 + 1 + 1) := ⟨cl29.weight, cl29.value + 3⟩
 
 /-- The shift of the monomial basis on one message bit. -/
-def X29 : XShift F29 1 := XShift.pow F29 1
+def X29 : MulX F29 1 := MulX.monomial F29 1
 
 /-- The scalar fold on `ZMod 29`. -/
 abbrev sc29 : FoldingRound F29 (Fin 5) 1 := FoldingRound.scalar F29 (Fin 5) 1
@@ -299,14 +300,14 @@ abbrev aff29 : FoldingRound F29 (Fin 5) 1 := FoldingRound.affine F29 (Fin 5) 1 X
 /-- The equal-degree affine fold on `ZMod 29`. -/
 abbrev eq29 : FoldingRound F29 (Fin 5) 1 := FoldingRound.equalDegreeAffine F29 (Fin 5) 1 X29
 
--- `XShift.Spec` at `c = 1`: constant messages shift to messages below `2`.
+-- `MulX.Spec` at `c = 1`: constant messages shift to messages below `2`.
 /-- info: true -/
 #guard_msgs in
 #eval decide (∀ x : Fin 5, ∀ Dm ∈ [((1 : ℕ), (![5, 0] : Fin 2 → F29)), (0, ![0, 0])],
     (∀ w : Fin 2, Dm.1 + 1 ≤ w.val → X29.mulX Dm.2 w = 0) ∧
-      dom29 x * E29.toLaneCode.enc Dm.2 x = E29.toLaneCode.enc (X29.mulX Dm.2) x)
+      dom29 x * E29.toEvaluableCode.enc Dm.2 x = E29.toEvaluableCode.enc (X29.mulX Dm.2) x)
 
--- The scalar fold takes the full message, and the affine folds take constant lanes.
+-- The scalar fold takes the full message, and the affine folds take constant rows.
 /-- info: (true, true, true) -/
 #guard_msgs in
 #eval (columnOk sc29 E29 2 PUnit.unit (13 : F29) m29 2,
@@ -315,9 +316,9 @@ abbrev eq29 : FoldingRound F29 (Fin 5) 1 := FoldingRound.equalDegreeAffine F29 (
 
 /-- info: (true, true, true) -/
 #guard_msgs in
-#eval (roomOk sc29 2 PUnit.unit (13 : F29) m29 2,
-  roomOk aff29 2 PUnit.unit ((13, 6) : F29 × F29) m29' 1,
-  roomOk eq29 2 (4 : F29) ((13, 6) : F29 × F29) m29' 1)
+#eval (headroomOk sc29 2 PUnit.unit (13 : F29) m29 2,
+  headroomOk aff29 2 PUnit.unit ((13, 6) : F29 × F29) m29' 1,
+  headroomOk eq29 2 (4 : F29) ((13, 6) : F29 × F29) m29' 1)
 
 -- The honest claim is carried to the folded message by all three rules.
 /-- info: (true, true, true) -/
@@ -343,26 +344,27 @@ abbrev eq29 : FoldingRound F29 (Fin 5) 1 := FoldingRound.equalDegreeAffine F29 (
 
 /-! ## Two affine rounds against the polynomial fold
 
-Four lanes `L₀, …, L₃` of degree below `2` fold in two rounds to one lane, with `c = 3` message
+Four rows `L₀, …, L₃` of degree below `2` fold in two rounds to one row, with `c = 3` message
 bits, so that the folds have room: `2 + 2 ≤ 8`. The first round uses `(α₁, β₁) = (3, 5)` and
-gives the lanes `L₁ + (α₁ + β₁ X) L₀` and `L₃ + (α₁ + β₁ X) L₂`. The second round uses
+gives the rows `L₁ + (α₁ + β₁ X) L₀` and `L₃ + (α₁ + β₁ X) L₂`. The second round uses
 `(α₂, β₂) = (7, 2)`. The polynomial fold is
 `L₃ + (α₁ + β₁ X) L₂ + (α₂ + β₂ X) (L₁ + (α₁ + β₁ X) L₀)`. -/
 
 /-- The monomial encoding of messages of length `2 ^ 3` on `dom17`. -/
-def E17₃ : ProductEncoding F17 3 (Fin 6) := ProductEncoding.powMonomial dom17 3
+def E17₃ : ProductEncoding F17 3 (Fin 6) := ProductEncoding.monomial dom17 3
 
 /-- The deployed affine fold on `ZMod 17` with `c = 3`. -/
-abbrev aff17₃ : FoldingRound F17 (Fin 6) 3 := FoldingRound.affine F17 (Fin 6) 3 (XShift.pow F17 3)
+abbrev aff17₃ : FoldingRound F17 (Fin 6) 3 :=
+  FoldingRound.affine F17 (Fin 6) 3 (MulX.monomial F17 3)
 
-/-- The coefficients of the four lanes `L₀ = 1 + 2 X`, `L₁ = 3 + X`, `L₂ = 2` and
+/-- The coefficients of the four rows `L₀ = 1 + 2 X`, `L₁ = 3 + X`, `L₂ = 2` and
 `L₃ = 5 + 4 X`. -/
-def laneCoeffs : List (List F17) := [[1, 2], [3, 1], [2], [5, 4]]
+def rowCoeffs : List (List F17) := [[1, 2], [3, 1], [2], [5, 4]]
 
-/-- The message of four lanes of eight coefficients: entry `u + 4 w` is coefficient `w` of
-lane `u`. -/
+/-- The message of four rows of eight coefficients: entry `u + 4 w` is coefficient `w` of
+row `u`. -/
 def m17₂ : Fin (2 ^ (1 + 3 + 1)) → F17 := fun i =>
-  ((laneCoeffs.getD (i.val % 4) []).getD (i.val / 4) 0)
+  ((rowCoeffs.getD (i.val % 4) []).getD (i.val / 4) 0)
 
 /-- The message after the two rounds. -/
 def folded17 : Fin (2 ^ (0 + 3)) → F17 :=
@@ -377,20 +379,20 @@ def folded17 : Fin (2 ^ (0 + 3)) → F17 :=
 #guard_msgs in
 #eval List.ofFn fun i => (folded17 i).val
 
--- The two folds raise the lane bound from `2` to `4`, and the evaluations at the domain match
+-- The two folds raise the row bound from `2` to `4`, and the evaluations at the domain match
 -- the polynomial fold at every point.
 /-- info: true -/
 #guard_msgs in
-#eval decide (LanesBelow 2 2 (asLevel 1 m17₂) ∧ LanesBelow 0 4 folded17 ∧ ∀ x : Fin 6,
-  E17₃.toLaneCode.enc folded17 x =
-    E17₃.toLaneCode.enc (lanes 2 m17₂ 3) x +
-      (3 + 5 * dom17 x) * E17₃.toLaneCode.enc (lanes 2 m17₂ 2) x +
-      (7 + 2 * dom17 x) * (E17₃.toLaneCode.enc (lanes 2 m17₂ 1) x +
-        (3 + 5 * dom17 x) * E17₃.toLaneCode.enc (lanes 2 m17₂ 0) x))
+#eval decide (RowsSupportLT 2 2 (castMessageBits 1 m17₂) ∧ RowsSupportLT 0 4 folded17 ∧ ∀ x : Fin 6,
+  E17₃.toEvaluableCode.enc folded17 x =
+    E17₃.toEvaluableCode.enc (rows 2 m17₂ 3) x +
+      (3 + 5 * dom17 x) * E17₃.toEvaluableCode.enc (rows 2 m17₂ 2) x +
+      (7 + 2 * dom17 x) * (E17₃.toEvaluableCode.enc (rows 2 m17₂ 1) x +
+        (3 + 5 * dom17 x) * E17₃.toEvaluableCode.enc (rows 2 m17₂ 0) x))
 
-/-! ## Witness lanes at a single pair
+/-! ## Witness rows at a single pair
 
-One pair over `ZMod 17` on the domain `{0, 1, 2}`, with the even lane zero and the odd lane `X`.
+One pair over `ZMod 17` on the domain `{0, 1, 2}`, with the even row zero and the odd row `X`.
 The runtime checks evaluate the fold maps. The examples below them check the exceptional
 challenge predicates on the same inputs. -/
 
@@ -398,20 +400,20 @@ challenge predicates on the same inputs. -/
 def dom3 : Fin 3 ↪ F17 := ⟨fun i => (i.val : F17), by decide⟩
 
 /-- The monomial encoding of messages of length `2 ^ 2` on `dom3`. -/
-def E3 : ProductEncoding F17 2 (Fin 3) := ProductEncoding.powMonomial dom3 2
+def E3 : ProductEncoding F17 2 (Fin 3) := ProductEncoding.monomial dom3 2
 
-/-- The received word of one pair: even lane `0`, odd lane `X`. -/
+/-- The received word of one pair: even row `0`, odd row `X`. -/
 def f3 : Fin (2 ^ (0 + 1)) → Fin 3 → F17 := fun v x => if v.val = 0 then 0 else dom3 x
 
 /-- The scalar fold on `ZMod 17` over the domain `dom3`. -/
 abbrev sc3 : FoldingRound F17 (Fin 3) 2 := FoldingRound.scalar F17 (Fin 3) 2
 
 /-- The deployed affine fold on `ZMod 17` over the domain `dom3`. -/
-abbrev aff3 : FoldingRound F17 (Fin 3) 2 := FoldingRound.affine F17 (Fin 3) 2 (XShift.pow F17 2)
+abbrev aff3 : FoldingRound F17 (Fin 3) 2 := FoldingRound.affine F17 (Fin 3) 2 (MulX.monomial F17 2)
 
 /-- The equal-degree affine fold on `ZMod 17` over the domain `dom3`. -/
 abbrev eq3 : FoldingRound F17 (Fin 3) 2 :=
-  FoldingRound.equalDegreeAffine F17 (Fin 3) 2 (XShift.pow F17 2)
+  FoldingRound.equalDegreeAffine F17 (Fin 3) 2 (MulX.monomial F17 2)
 
 -- Scalar fold at `d = 0`, `r = 0`, `A = 3`: the folded word is zero at all three positions, so
 -- the zero polynomial agrees with it on `A = 3` positions.
@@ -420,19 +422,19 @@ abbrev eq3 : FoldingRound F17 (Fin 3) 2 :=
 #eval decide (∀ x : Fin 3,
   sc3.foldColumn (j := 0) PUnit.unit (0 : F17) (dom3 x) (fun v => f3 v x) 0 = 0)
 
--- But no constant, the only polynomials of degree at most `0`, matches the odd lane `X` at all
--- three positions. So the lane recovery of `ExceptionalSound` fails here, and the challenge
+-- But no constant, the only polynomials of degree at most `0`, matches the odd row `X` at all
+-- three positions. So the row recovery of `NonExceptionalWitnessLift` fails here, and the challenge
 -- `r = 0` has to be exceptional.
 /-- info: true -/
 #guard_msgs in
 #eval decide (∀ b : F17, ¬ ∀ x : Fin 3, b = dom3 x)
 
-/-- The message of the witness lanes `(0, X)` at `c = 2`: entry `u + 2 w` is coefficient `w` of
-lane `u`. -/
+/-- The message of the witness rows `(0, X)` at `c = 2`: entry `u + 2 w` is coefficient `w` of
+row `u`. -/
 def m3 : Fin (2 ^ (0 + 2 + 1)) → F17 := fun i => if i.val = 3 then 1 else 0
 
--- Deployed fold at `d = 1`, `θ = α = β = 0`: the witness lanes `(0, X)` fold to `X`, and the
--- column of their level word is the received word, so the loss is zero.
+-- Deployed fold at `d = 1`, `θ = α = β = 0`: the witness rows `(0, X)` fold to `X`, and the
+-- column of their interleaved word is the received word, so the loss is zero.
 /-- info: true -/
 #guard_msgs in
 #eval columnOk aff3 E3 0 PUnit.unit ((0, 0) : F17 × F17) m3 2
@@ -440,10 +442,10 @@ def m3 : Fin (2 ^ (0 + 2 + 1)) → F17 := fun i => if i.val = 3 then 1 else 0
 /-- info: true -/
 #guard_msgs in
 #eval decide (∀ x : Fin 3, aff3.foldColumn (j := 0) PUnit.unit ((0, 0) : F17 × F17) (dom3 x)
-    (E3.toLaneCode.levelWord (0 + 1) (asLevel 0 m3) x) 0 = dom3 x ∧
-  E3.toLaneCode.levelWord (0 + 1) (asLevel 0 m3) x = fun v => f3 v x)
+    (E3.toEvaluableCode.interleavedWord (0 + 1) (castMessageBits 0 m3) x) 0 = dom3 x ∧
+  E3.toEvaluableCode.interleavedWord (0 + 1) (castMessageBits 0 m3) x = fun v => f3 v x)
 
--- The equal-degree fold at `θ = α = β = 0` needs two constants as witness lanes, and its fold
+-- The equal-degree fold at `θ = α = β = 0` needs two constants as witness rows, and its fold
 -- of two constants `(a, b)` is the constant `b`, which cannot be `X` at all three positions.
 /-- info: true -/
 #guard_msgs in
@@ -452,7 +454,7 @@ def m3 : Fin (2 ^ (0 + 2 + 1)) → F17 := fun i => if i.val = 3 then 1 else 0
 
 open Polynomial ReedSolomon Finset
 
--- No degree-zero second witness can agree with the odd lane on the whole domain.
+-- No degree-zero second witness can agree with the odd row on the whole domain.
 example : sc3.exceptional (j := 0) dom3 0 3 f3 (PUnit.unit, (0 : F17)) := by
   let g : Fin 1 → Fin 3 → F17 := fun _ i => dom3 i
   change ∃ P, IsInterleavedScalarExceptional dom3 (Fin.evens f3)
@@ -477,7 +479,7 @@ example : sc3.exceptional (j := 0) dom3 0 3 f3 (PUnit.unit, (0 : F17)) := by
     rw [← hv 0, ← hv 1, eq_C_of_degree_le_zero hd, eval_C, eval_C]
   exact (by decide : (0 : Fin 3) ≠ 1) (dom3.injective he)
 
--- At zero multiplier the deployed rule can use the zero even lane for every candidate.
+-- At zero multiplier the deployed rule can use the zero even row for every candidate.
 example : ¬ aff3.exceptional (j := 0) dom3 1 3 f3 (PUnit.unit, ((0, 0) : F17 × F17)) := by
   rintro ⟨P, hP⟩
   have h := (isInterleavedAffineExceptional_one_iff dom3 (Fin.odds f3) (Fin.evens f3)
@@ -502,10 +504,10 @@ example : eq3.exceptional (j := 0) dom3 1 3 f3 ((0, 0, 0) : F17 × F17 × F17) :
   rw [← hx] at hd
   simp at hd
 
--- At degree zero the deployed rule requires a zero even lane and allows a constant odd lane.
-example : aff3.LaneDegreeOk (j := 0) 0 0 0 ∧ ¬ aff3.LaneDegreeOk (j := 0) 0 0 1 ∧
-    aff3.LaneDegreeOk (j := 0) 0 1 1 ∧ ¬ eq3.LaneDegreeOk (j := 0) 0 1 1 := by
-  simp [FoldingRound.LaneDegreeOk, aff3, FoldingRound.affine, eq3, FoldingRound.equalDegreeAffine]
+-- At degree zero the deployed rule requires a zero even row and allows a constant odd row.
+example : aff3.RowDegreeBound (j := 0) 0 0 0 ∧ ¬ aff3.RowDegreeBound (j := 0) 0 0 1 ∧
+    aff3.RowDegreeBound (j := 0) 0 1 1 ∧ ¬ eq3.RowDegreeBound (j := 0) 0 1 1 := by
+  simp [FoldingRound.RowDegreeBound, aff3, FoldingRound.affine, eq3, FoldingRound.equalDegreeAffine]
 
 -- The challenge spaces are inhabited even for a generic rule.
 example {K : Type} [Field K] (R : FoldingRound K ι c) : Nonempty (R.PreChal × R.Chal) :=
@@ -530,14 +532,14 @@ example : sc17.McaBound dom17 1 3 6 (scalarMcaError dom17 3 6 0) :=
 
 example : aff17.SecurityProperties E17
     (fun j d A => ReedSolomon.interleavedAffineMcaError dom17 (2 ^ j) d A 1) :=
-  FoldingRound.affine_securityProperties X17 E17 (XShift.pow_spec dom17)
+  FoldingRound.affine_securityProperties X17 E17 (MulX.monomial_spec dom17)
 
 example : eq17.SecurityProperties E17
     (fun j d A => ReedSolomon.interleavedEqualDegreeMcaError dom17 (2 ^ j) d A 1) :=
-  FoldingRound.equalDegreeAffine_securityProperties X17 E17 (XShift.pow_spec dom17)
+  FoldingRound.equalDegreeAffine_securityProperties X17 E17 (MulX.monomial_spec dom17)
 
 -- The claim-root bound of the deployed affine fold at the third round of `ZMod 29`.
-example : aff29.ClaimRootBound 2 := FoldingRound.affine_claimRootBound X29 2
+example : aff29.ClaimSoundness 2 := FoldingRound.affine_claimSoundness X29 2
 
 -- The equal-degree error is at most the affine error plus the Johnson list term.
 example (hJ : Fintype.card (Fin 6) * 3 < (6 - 1) ^ 2) :
@@ -554,18 +556,18 @@ end WhirFoldingRoundTest
 /-! ## Axiom checks -/
 
 /--
-info: 'Whir.unlanes_lanes' depends on axioms:
+info: 'Whir.ofRows_rows' depends on axioms:
 [propext, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.unlanes_lanes
+#print axioms Whir.ofRows_rows
 
 /--
-info: 'Whir.lanes_unlanes' depends on axioms:
+info: 'Whir.rows_ofRows' depends on axioms:
 [propext, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.lanes_unlanes
+#print axioms Whir.rows_ofRows
 
 /--
 info: 'Whir.FoldingRound.McaBound.mono' depends on axioms:
@@ -589,11 +591,11 @@ info: 'Whir.FoldingRound.scalar_complete' depends on axioms:
 #print axioms Whir.FoldingRound.scalar_complete
 
 /--
-info: 'Whir.FoldingRound.scalar_claimRootBound' depends on axioms:
+info: 'Whir.FoldingRound.scalar_claimSoundness' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.FoldingRound.scalar_claimRootBound
+#print axioms Whir.FoldingRound.scalar_claimSoundness
 
 /--
 info: 'Whir.FoldingRound.scalar_mcaBound' depends on axioms:
@@ -603,11 +605,11 @@ info: 'Whir.FoldingRound.scalar_mcaBound' depends on axioms:
 #print axioms Whir.FoldingRound.scalar_mcaBound
 
 /--
-info: 'Whir.FoldingRound.scalar_exceptionalSound' depends on axioms:
+info: 'Whir.FoldingRound.scalar_nonExceptionalWitnessLift' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.FoldingRound.scalar_exceptionalSound
+#print axioms Whir.FoldingRound.scalar_nonExceptionalWitnessLift
 
 /--
 info: 'Whir.interleavedScalarMcaError_le_scalarMcaError' depends on axioms:
@@ -631,11 +633,11 @@ info: 'Whir.FoldingRound.scalar_securityProperties' depends on axioms:
 #print axioms Whir.FoldingRound.scalar_securityProperties
 
 /--
-info: 'Whir.XShift.pow_spec' depends on axioms:
+info: 'Whir.MulX.monomial_spec' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.XShift.pow_spec
+#print axioms Whir.MulX.monomial_spec
 
 /--
 info: 'Whir.FoldingRound.affine_complete' depends on axioms:
@@ -645,11 +647,11 @@ info: 'Whir.FoldingRound.affine_complete' depends on axioms:
 #print axioms Whir.FoldingRound.affine_complete
 
 /--
-info: 'Whir.FoldingRound.affine_claimRootBound' depends on axioms:
+info: 'Whir.FoldingRound.affine_claimSoundness' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.FoldingRound.affine_claimRootBound
+#print axioms Whir.FoldingRound.affine_claimSoundness
 
 /--
 info: 'Whir.FoldingRound.affine_mcaBound' depends on axioms:
@@ -659,11 +661,11 @@ info: 'Whir.FoldingRound.affine_mcaBound' depends on axioms:
 #print axioms Whir.FoldingRound.affine_mcaBound
 
 /--
-info: 'Whir.FoldingRound.affine_exceptionalSound' depends on axioms:
+info: 'Whir.FoldingRound.affine_nonExceptionalWitnessLift' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.FoldingRound.affine_exceptionalSound
+#print axioms Whir.FoldingRound.affine_nonExceptionalWitnessLift
 
 /--
 info: 'Whir.FoldingRound.affine_securityProperties' depends on axioms:
@@ -680,11 +682,11 @@ info: 'Whir.FoldingRound.equalDegreeAffine_complete' depends on axioms:
 #print axioms Whir.FoldingRound.equalDegreeAffine_complete
 
 /--
-info: 'Whir.FoldingRound.equalDegreeAffine_claimRootBound' depends on axioms:
+info: 'Whir.FoldingRound.equalDegreeAffine_claimSoundness' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.FoldingRound.equalDegreeAffine_claimRootBound
+#print axioms Whir.FoldingRound.equalDegreeAffine_claimSoundness
 
 /--
 info: 'Whir.FoldingRound.equalDegreeAffine_mcaBound' depends on axioms:
@@ -694,11 +696,11 @@ info: 'Whir.FoldingRound.equalDegreeAffine_mcaBound' depends on axioms:
 #print axioms Whir.FoldingRound.equalDegreeAffine_mcaBound
 
 /--
-info: 'Whir.FoldingRound.equalDegreeAffine_exceptionalSound' depends on axioms:
+info: 'Whir.FoldingRound.equalDegreeAffine_nonExceptionalWitnessLift' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.FoldingRound.equalDegreeAffine_exceptionalSound
+#print axioms Whir.FoldingRound.equalDegreeAffine_nonExceptionalWitnessLift
 
 /--
 info: 'Whir.FoldingRound.equalDegreeAffine_securityProperties' depends on axioms:
