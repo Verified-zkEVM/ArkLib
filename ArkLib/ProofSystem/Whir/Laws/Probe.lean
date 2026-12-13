@@ -122,7 +122,7 @@ def error [Fintype Chal] (P : Probe F c Chal Idx) (n : ℕ) : ℚ :=
 /-- **List collision law.** For a finite list `L` of messages, at most `choose |L| 2 * pairBound`
 challenges make two distinct members of `L` agree on the probe weights. -/
 theorem Law.collision_le [DecidableEq F] [Fintype Chal] [Fintype Idx]
-    {P : Probe F c Chal Idx} (_hP : P.Law) (L : Finset (Fin (2 ^ c) → F)) :
+    {P : Probe F c Chal Idx} (hP : P.Law) (L : Finset (Fin (2 ^ c) → F)) :
     (univ.filter fun z : Chal =>
       ∃ m ∈ L, ∃ m' ∈ L, m ≠ m' ∧ AgreeOn (P.weights z) m m').card ≤
         L.card.choose 2 * P.pairBound := by
@@ -139,18 +139,18 @@ theorem Law.collision_le [DecidableEq F] [Fintype Chal] [Fintype Idx]
       rintro a (rfl | rfl) b (rfl | rfl) j <;> simp [h j]
   · intro A hA
     obtain ⟨m, m', hne, rfl⟩ := card_eq_two.mp (mem_powersetCard.mp hA).2
-    refine (card_le_card fun z hz => ?_).trans (_hP.pair_le m m' hne)
+    refine (card_le_card fun z hz => ?_).trans (hP.pair_le m m' hne)
     exact mem_filter.mpr ⟨mem_univ _, (mem_filter.mp hz).2 m (by simp) m' (by simp)⟩
 
 /-- The count of colliding challenges for a list of `n` messages, divided by the size of the
 challenge space, is at most `P.error n`. For a uniform draw from a nonempty challenge space, this
 bounds the probability of a collision. -/
 theorem Law.collision_prob_le [DecidableEq F] [Fintype Chal] [Fintype Idx]
-    {P : Probe F c Chal Idx} (_hP : P.Law) (L : Finset (Fin (2 ^ c) → F)) :
+    {P : Probe F c Chal Idx} (hP : P.Law) (L : Finset (Fin (2 ^ c) → F)) :
     ((univ.filter fun z : Chal =>
       ∃ m ∈ L, ∃ m' ∈ L, m ≠ m' ∧ AgreeOn (P.weights z) m m').card : ℚ) /
         Fintype.card Chal ≤ P.error L.card := by
-  exact div_le_div_of_nonneg_right (Nat.cast_le.mpr (_hP.collision_le L))
+  exact div_le_div_of_nonneg_right (Nat.cast_le.mpr (hP.collision_le L))
     (Nat.cast_nonneg _)
 
 end Probe

@@ -22,8 +22,10 @@ After the prover commits, the WHIR verifier samples query positions in the domai
 word it checks. A sampler turns a challenge `c : C` into the multiset of positions to read. For
 each fixed set `good`, the miss law bounds the fraction of challenges for which all sampled
 positions lie in `good`. For a uniform draw from a nonempty challenge space, this fraction is the
-miss probability. A word far from the code has a small agreement set `good` with each candidate
-codeword, and the verifier rejects unless it misses the disagreement.
+miss probability. For a fixed candidate codeword, let `good` be the positions where it agrees with
+the received word. A query outside `good` exposes a disagreement with that candidate. If the
+verifier batches the resulting claims, the zero-evasion law bounds the chance that their errors
+cancel.
 
 The sampler records its positions as a multiset, so a sampler with repeats keeps the repeats and
 a deduplicated sampler does not. Membership is decidable, so the miss law is a count of
