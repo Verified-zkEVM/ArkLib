@@ -5,14 +5,14 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.FoldRule
+public import ArkLib.ProofSystem.Whir.FoldingRound
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.Interleaved
 import ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.FullAgreement
 import ArkLib.Data.Polynomial.CoefficientAgreement
 
 /-!
-# The scalar fold rule
+# The scalar folding round
 
 The scalar fold fixes the lowest lane bit to a challenge `r`: lane `u` of the folded word is
 `(1 - r) f_{2u} + r f_{2u+1}`. On columns it is `Whir.restrictLow r`. On messages it is the
@@ -41,19 +41,21 @@ on those positions. At an exceptional challenge the implication can fail. For on
 * `Whir.IsInterleavedScalarExceptional`: an exceptional challenge of the interleaved scalar
   combiner, in the style of the affine combiner's exceptional predicate.
 * `Whir.interleavedScalarMcaError`: the worst-case probability of an exceptional scalar challenge.
-* `Whir.scalar`: the scalar fold rule.
+* `Whir.FoldingRound.scalar`: the scalar folding round.
 
 ## Main statements
 
-* `Whir.scalar_complete`: the completeness identity, with headroom and claims.
-* `Whir.scalar_claimRootBound`: the claim-root bound at degree two.
-* `Whir.scalar_mcaBound`: the mutual-correlated-agreement bound with the interleaved scalar error.
+* `Whir.FoldingRound.scalar_complete`: the completeness identity, with headroom and claims.
+* `Whir.FoldingRound.scalar_claimRootBound`: the claim-root bound at degree two.
+* `Whir.FoldingRound.scalar_mcaBound`: the mutual-correlated-agreement bound with the interleaved
+  scalar error.
 * `Whir.interleavedScalarMcaError_le_scalarMcaError`: the interleaved scalar error at any number of
   rows is at most the scalar error of the affine combiner module.
-* `Whir.scalar_mcaBound_scalarMcaError`: the mutual-correlated-agreement bound with the scalar
-  error of the affine combiner module, for every round.
-* `Whir.scalar_exceptionalSound`: soundness of the non-exceptional challenges, with loss zero.
-* `Whir.scalar_lawful`: the laws together.
+* `Whir.FoldingRound.scalar_mcaBound_scalarMcaError`: the mutual-correlated-agreement bound with
+  the scalar error of the affine combiner module, for every round.
+* `Whir.FoldingRound.scalar_exceptionalSound`: soundness of the non-exceptional challenges, with
+  loss zero.
+* `Whir.FoldingRound.scalar_securityProperties`: the security properties together.
 * `Whir.interleavedScalarMcaError_one`: one row is the scalar error of the affine combiner module.
 
 ## References
@@ -128,12 +130,13 @@ theorem interleavedScalarMcaError_one [Fintype F] [DecidableEq F] [Fintype ι]
   have h := scalar_exceptional_one_iff domain w.1 w.2 d A s r
   exact ⟨fun ⟨P, hP⟩ => ⟨P 0, (h P).mp hP⟩, fun ⟨P, hP⟩ => ⟨fun _ => P, (h _).mpr hP⟩⟩
 
-/-- The scalar fold rule. The challenge is `r : F`, the round message is the pair `(a, b)` of
+/-- The scalar folding round. The challenge is `r : F`, the round message is the pair `(a, b)` of
 `scalarFoldValue`, and there is no pre-challenge. The fold pairs lane `2 u` with lane `2 u + 1`
 and its exceptional challenges are those of the interleaved scalar combiner on the rows
 `f_{2u}` and `f_{2u+1} - f_{2u}`, at loss zero. -/
-def scalar (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι : Type*) [Fintype ι] (c : ℕ) :
-    FoldRule F ι c where
+def FoldingRound.scalar (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι : Type*)
+    [Fintype ι] (c : ℕ) :
+    FoldingRound F ι c where
   PreChal := PUnit
   Chal := F
   Msg := F × F
@@ -190,7 +193,7 @@ variable [Fintype F] [DecidableEq F] [Fintype ι]
 folded message, the lanes stay below the same bound, and the honest claim update holds on the
 folded message. The first part is
 `LaneCode.foldColumn_levelWord` for one lane bit. -/
-theorem scalar_complete (E : ProductEncoding F c ι) (j : ℕ) :
+theorem FoldingRound.scalar_complete (E : ProductEncoding F c ι) (j : ℕ) :
     (scalar F ι c).Complete E j := by
   constructor <;> dsimp only [scalar]
   · intro _ r m _ _ _ x
@@ -210,8 +213,8 @@ theorem scalar_complete (E : ProductEncoding F c ι) (j : ℕ) :
 
 /-- The claim-root bound of the scalar fold: a false claim, or a dishonest round message, survives
 a uniform challenge with probability at most `2 / |F|`. -/
-theorem scalar_claimRootBound (j : ℕ) : (scalar F ι c).ClaimRootBound j := by
-  unfold FoldRule.ClaimRootBound
+theorem FoldingRound.scalar_claimRootBound (j : ℕ) : (scalar F ι c).ClaimRootBound j := by
+  unfold FoldingRound.ClaimRootBound
   dsimp only [scalar]
   intro _ cl m msg h
   apply ENNReal.div_le_div_right
@@ -227,9 +230,9 @@ theorem scalar_claimRootBound (j : ℕ) : (scalar F ι c).ClaimRootBound j := by
 
 /-- The mutual-correlated-agreement bound of the scalar fold, with the error of the interleaved
 scalar combiner at `2 ^ j` rows and loss zero. For the error of the affine combiner module, use
-`scalar_mcaBound_scalarMcaError`. Any other proved bound on this error gives a bound on the fold
-through `FoldRule.McaBound.mono`. -/
-theorem scalar_mcaBound (dom : ι ↪ F) (j d A : ℕ) :
+`FoldingRound.scalar_mcaBound_scalarMcaError`. Any other proved bound on this error gives a bound
+on the fold through `FoldingRound.McaBound.mono`. -/
+theorem FoldingRound.scalar_mcaBound (dom : ι ↪ F) (j d A : ℕ) :
     (scalar F ι c).McaBound dom j d A (interleavedScalarMcaError dom (2 ^ j) d A 0) := by
   classical
   intro f
@@ -244,7 +247,7 @@ theorem scalar_mcaBound (dom : ι ↪ F) (j d A : ℕ) :
 /-- Soundness of the non-exceptional challenges of the scalar fold, with loss zero: a tuple close
 to the folded word is the fold of a lane tuple that agrees with the received word on the same
 positions. -/
-theorem scalar_exceptionalSound (dom : ι ↪ F) (j d A : ℕ) :
+theorem FoldingRound.scalar_exceptionalSound (dom : ι ↪ F) (j d A : ℕ) :
     (scalar F ι c).ExceptionalSound dom j d A := by
   intro f ch P hn hd ha
   change PUnit.{u + 1} × F at ch
@@ -372,14 +375,15 @@ theorem interleavedScalarMcaError_le_scalarMcaError (domain : ι ↪ F) (t d A :
 
 /-- The mutual-correlated-agreement bound of the scalar fold, with the scalar error of the affine
 combiner module, for every round. -/
-theorem scalar_mcaBound_scalarMcaError (dom : ι ↪ F) (j d A : ℕ) :
+theorem FoldingRound.scalar_mcaBound_scalarMcaError (dom : ι ↪ F) (j d A : ℕ) :
     (scalar F ι c).McaBound dom j d A (scalarMcaError dom d A 0) := by
   exact (scalar_mcaBound dom j d A).mono _
     (interleavedScalarMcaError_le_scalarMcaError dom (2 ^ j) d A)
 
-/-- The laws of the scalar fold. -/
-theorem scalar_lawful (E : ProductEncoding F c ι) :
-    (scalar F ι c).Lawful E (fun j d A => interleavedScalarMcaError E.dom (2 ^ j) d A 0) :=
+/-- The security properties of the scalar folding round. -/
+theorem FoldingRound.scalar_securityProperties (E : ProductEncoding F c ι) :
+    (scalar F ι c).SecurityProperties E
+      (fun j d A => interleavedScalarMcaError E.dom (2 ^ j) d A 0) :=
   ⟨scalar_complete E, scalar_claimRootBound, fun j d A => scalar_mcaBound E.dom j d A,
     fun j d A => scalar_exceptionalSound E.dom j d A⟩
 

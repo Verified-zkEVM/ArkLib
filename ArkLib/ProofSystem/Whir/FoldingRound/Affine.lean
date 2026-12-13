@@ -15,14 +15,14 @@ formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerLemma43.lean
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.FoldRule
+public import ArkLib.ProofSystem.Whir.FoldingRound
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.FoldingRound
 import ArkLib.Data.Polynomial.CoefficientAgreement
 import ArkLib.ToMathlib.Finset.AffineZeros
 
 /-!
-# The two affine fold rules with headroom
+# The two affine folding rounds with headroom
 
 An affine fold combines the lane pair `(F, G) = (f_{2u}, f_{2u+1})` into the lane
 `G + (α + β X) F` of the folded word. It can raise the maximum input degree by at most one, so
@@ -34,8 +34,8 @@ fold drops no coefficient while the lanes stay below `2 ^ c - 1` (`Whir.LanesBel
 that starts with `2 ^ c₀` coefficients per lane, `k` affine rounds fit when `2 ^ c₀ + k ≤ 2 ^ c`, so
 choose the working width `c` at least that large. The prover also sends the claim correction.
 
-Both rules use the same polynomial arithmetic, packaged as `Whir.XShift`: multiplication by `X`
-on a lane message of `2 ^ c` coefficients. `XShift.Spec` constrains it only on messages with
+Both folding rounds use the same polynomial arithmetic, packaged as `Whir.XShift`: multiplication
+by `X` on a lane message of `2 ^ c` coefficients. `XShift.Spec` constrains it only on messages with
 headroom, that is, messages whose top coefficient is zero, and does not by itself fix the
 coefficients of the product. The monomial shift `XShift.pow` implements multiplication by `X` and
 drops the top entry. Other bases, such as the novel basis of leanVM with its `mulXA`
@@ -75,15 +75,16 @@ equal-degree rule needs two constants, which cannot produce the folded word `X`.
 * `Whir.XShift.pow`: the shift of the monomial basis `X ^ w`.
 * `Whir.AffineMsg`: the round message `(u₀, w, c₀, c₁)`.
 * `Whir.affineFoldValue`: the claim value after an affine fold.
-* `Whir.affine`: the deployed affine fold rule.
-* `Whir.equalDegree`: the equal-degree affine fold rule.
+* `Whir.FoldingRound.affine`: the deployed affine folding round.
+* `Whir.FoldingRound.equalDegreeAffine`: the equal-degree affine folding round.
 
 ## Main statements
 
-* `Whir.affine_lawful` and `Whir.equalDegree_lawful`: the laws of each rule, for a
-  shift that matches the encoding (`Whir.XShift.Spec`).
-* `Whir.equalDegree_mcaBound_of_affine`: the equal-degree error is at most the affine error plus
-  the Johnson list term of CWYZ26.
+* `Whir.FoldingRound.affine_securityProperties` and
+  `Whir.FoldingRound.equalDegreeAffine_securityProperties`: the security properties of each
+  folding round, for a shift that matches the encoding (`Whir.XShift.Spec`).
+* `Whir.FoldingRound.equalDegreeAffine_mcaBound_of_affine`: the equal-degree error is at most the
+  affine error plus the Johnson list term of CWYZ26.
 * `Whir.XShift.pow_spec`: `XShift.pow` matches the monomial encoding.
 
 ## References
@@ -382,11 +383,11 @@ private theorem affine_survival [Fintype F] (X : XShift F c) {j : ℕ} (θ : F)
 
 /-! ## The deployed affine fold -/
 
-/-- The deployed affine fold rule. There is no pre-challenge, the challenge is `(α, β)`, and the
+/-- The deployed affine folding round. There is no pre-challenge, the challenge is `(α, β)`, and the
 round message is `(u₀, w, c₀, c₁)`. Lane `u` of the folded word is `G + (α + β x) F` for
 `F = f_{2u}` and `G = f_{2u+1}`. -/
-def affine (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι : Type*) [Fintype ι] (c : ℕ)
-    (X : XShift F c) : FoldRule F ι c where
+def FoldingRound.affine (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι : Type*)
+    [Fintype ι] (c : ℕ) (X : XShift F c) : FoldingRound F ι c where
   PreChal := PUnit
   Chal := F × F
   Msg := AffineMsg F
@@ -406,7 +407,7 @@ section AffineLaws
 variable [Fintype F] [DecidableEq F] [Fintype ι]
 
 /-- Completeness of the deployed affine fold, for a shift that matches the encoding. -/
-theorem affine_complete (X : XShift F c) (E : ProductEncoding F c ι)
+theorem FoldingRound.affine_complete (X : XShift F c) (E : ProductEncoding F c ι)
     (hX : X.Spec E) (j : ℕ) : (affine F ι c X).Complete E j := by
   constructor
   · intro θ ch m D hD hm x
@@ -418,14 +419,15 @@ theorem affine_complete (X : XShift F c) (E : ProductEncoding F c ι)
 
 /-- The claim-root bound of the deployed affine fold: a false claim, or a dishonest round
 message, survives a uniform challenge `(α, β)` with probability at most `2 / |F|`. -/
-theorem affine_claimRootBound (X : XShift F c) (j : ℕ) : (affine F ι c X).ClaimRootBound j := by
+theorem FoldingRound.affine_claimRootBound (X : XShift F c) (j : ℕ) :
+    (affine F ι c X).ClaimRootBound j := by
   exact fun _ cl m msg h => affine_survival X 0 cl m msg h
 
 /-- The mutual-correlated-agreement bound of the deployed affine fold, with the error of the
 interleaved affine combiner at `2 ^ j` rows and loss one. Any proved bound on that error, such as
 `ReedSolomon.interleavedAffineMcaError_le_integerAffineCount`, gives a bound on the fold through
-`FoldRule.McaBound.mono`. -/
-theorem affine_mcaBound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
+`FoldingRound.McaBound.mono`. -/
+theorem FoldingRound.affine_mcaBound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
     (affine F ι c X).McaBound dom j d A (interleavedAffineMcaError dom (2 ^ j) d A 1) := by
   classical
   intro f
@@ -439,7 +441,7 @@ theorem affine_mcaBound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
   simp [Fintype.card_prod, pow_two, p]
 
 /-- Soundness of the non-exceptional challenges of the deployed affine fold, with loss one. -/
-theorem affine_exceptionalSound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
+theorem FoldingRound.affine_exceptionalSound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
     (affine F ι c X).ExceptionalSound dom j d A := by
   intro f ch P hn hd ha
   change PUnit.{u + 1} × F × F at ch
@@ -470,9 +472,11 @@ theorem affine_exceptionalSound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) 
     obtain ⟨u, hu⟩ := mismatch_interleave V U f x (dom x) hbad
     exact mem_filter.mpr ⟨hx, u, hu.symm⟩
 
-/-- The laws of the deployed affine fold. -/
-theorem affine_lawful (X : XShift F c) (E : ProductEncoding F c ι) (hX : X.Spec E) :
-    (affine F ι c X).Lawful E (fun j d A => interleavedAffineMcaError E.dom (2 ^ j) d A 1) :=
+/-- The security properties of the deployed affine folding round. -/
+theorem FoldingRound.affine_securityProperties (X : XShift F c) (E : ProductEncoding F c ι)
+    (hX : X.Spec E) :
+    (affine F ι c X).SecurityProperties E
+      (fun j d A => interleavedAffineMcaError E.dom (2 ^ j) d A 1) :=
   ⟨affine_complete X E hX, affine_claimRootBound X, fun j d A => affine_mcaBound X E.dom j d A,
     fun j d A => affine_exceptionalSound X E.dom j d A⟩
 
@@ -480,11 +484,11 @@ end AffineLaws
 
 /-! ## The equal-degree affine fold -/
 
-/-- The equal-degree affine fold rule. The pre-challenge is `θ`, the challenge is `(α, β)`, and the
-round message is `(u₀, w, c₀, c₁)` computed from the lanes `(F + θ G, G)`. Lane `u` of the folded
-word is `G + (α + β x)(F + θ G)` for `F = f_{2u}` and `G = f_{2u+1}`. -/
-def equalDegree (F : Type u) [Field F] [Fintype F] [DecidableEq F] (ι : Type*) [Fintype ι]
-    (c : ℕ) (X : XShift F c) : FoldRule F ι c where
+/-- The equal-degree affine folding round. The pre-challenge is `θ`, the challenge is `(α, β)`, and
+the round message is `(u₀, w, c₀, c₁)` computed from the lanes `(F + θ G, G)`. Lane `u` of the
+folded word is `G + (α + β x)(F + θ G)` for `F = f_{2u}` and `G = f_{2u+1}`. -/
+def FoldingRound.equalDegreeAffine (F : Type u) [Field F] [Fintype F] [DecidableEq F]
+    (ι : Type*) [Fintype ι] (c : ℕ) (X : XShift F c) : FoldingRound F ι c where
   PreChal := F
   Chal := F × F
   Msg := AffineMsg F
@@ -505,8 +509,8 @@ section EqualDegreeLaws
 variable [Fintype F] [DecidableEq F] [Fintype ι]
 
 /-- Completeness of the equal-degree affine fold, for a shift that matches the encoding. -/
-theorem equalDegree_complete (X : XShift F c) (E : ProductEncoding F c ι)
-    (hX : X.Spec E) (j : ℕ) : (equalDegree F ι c X).Complete E j := by
+theorem FoldingRound.equalDegreeAffine_complete (X : XShift F c) (E : ProductEncoding F c ι)
+    (hX : X.Spec E) (j : ℕ) : (equalDegreeAffine F ι c X).Complete E j := by
   constructor
   · intro θ ch m D hD hm x
     exact affine_column X E hX θ ch.1 ch.2 m hD hm x
@@ -518,14 +522,14 @@ theorem equalDegree_complete (X : XShift F c) (E : ProductEncoding F c ι)
 /-- The claim-root bound of the equal-degree affine fold: for every `θ`, a false claim, or a
 dishonest round message, survives a uniform challenge `(α, β)` with probability at most
 `2 / |F|`. -/
-theorem equalDegree_claimRootBound (X : XShift F c) (j : ℕ) :
-    (equalDegree F ι c X).ClaimRootBound j := by
+theorem FoldingRound.equalDegreeAffine_claimRootBound (X : XShift F c) (j : ℕ) :
+    (equalDegreeAffine F ι c X).ClaimRootBound j := by
   exact fun θ cl m msg h => affine_survival X θ cl m msg h
 
 /-- The mutual-correlated-agreement bound of the equal-degree affine fold, with the error of the
 interleaved equal-degree combiner at `2 ^ j` rows and loss one. -/
-theorem equalDegree_mcaBound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
-    (equalDegree F ι c X).McaBound dom j d A
+theorem FoldingRound.equalDegreeAffine_mcaBound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
+    (equalDegreeAffine F ι c X).McaBound dom j d A
       (interleavedEqualDegreeMcaError dom (2 ^ j) d A 1) := by
   intro f
   refine le_trans ?_ (le_interleavedEqualDegreeMcaError dom d A 1 (Fin.evens f) (Fin.odds f))
@@ -538,12 +542,12 @@ theorem equalDegree_mcaBound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
 
 /-- Soundness of the non-exceptional challenges of the equal-degree affine fold, with loss
 one. -/
-theorem equalDegree_exceptionalSound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
-    (equalDegree F ι c X).ExceptionalSound dom j d A := by
+theorem FoldingRound.equalDegreeAffine_exceptionalSound (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ) :
+    (equalDegreeAffine F ι c X).ExceptionalSound dom j d A := by
   intro f ch P hn hd ha
   change F × F × F at ch
   have hs : (univ.filter fun x => ∀ u, (P u).eval (dom x) =
-      (equalDegree F ι c X).foldColumn ch.1 ch.2 (dom x) (fun v => f v x) u) =
+      (equalDegreeAffine F ι c X).foldColumn ch.1 ch.2 (dom x) (fun v => f v x) u) =
       interleavedEqualDegreeAgreementSet dom (Fin.evens f) (Fin.odds f) ch.1 ch.2.1 ch.2.2 P := by
     ext x
     rw [mem_filter, mem_interleavedEqualDegreeAgreementSet, and_iff_right (mem_univ _)]
@@ -556,8 +560,9 @@ theorem equalDegree_exceptionalSound (X : XShift F c) (dom : ι ↪ F) (j d A : 
         ch.1 ch.2.1 ch.2.2 P U V) := fun h => hn ⟨P, hd, ha, h⟩
   push Not at hw
   obtain ⟨U, V, hU, hV, he, hl⟩ := hw
-  refine ⟨Fin.interleave U V, (equalDegree F ι c X).laneDegreeOk_interleave
-    (fun u => by simpa [equalDegree] using hU u) (fun u => by simpa [equalDegree] using hV u),
+  refine ⟨Fin.interleave U V, (equalDegreeAffine F ι c X).laneDegreeOk_interleave
+    (fun u => by simpa [equalDegreeAffine] using hU u)
+    (fun u => by simpa [equalDegreeAffine] using hV u),
     ?_, ?_⟩
   · intro x u
     change _ = (Fin.odds (Fin.interleave U V) u).eval (dom x) + (ch.2.1 + ch.2.2 * dom x) *
@@ -570,26 +575,27 @@ theorem equalDegree_exceptionalSound (X : XShift F c) (dom : ι ↪ F) (j d A : 
     obtain ⟨hx, hbad⟩ := mem_filter.mp hx
     exact mem_filter.mpr ⟨hx, mismatch_interleave U V f x (dom x) hbad⟩
 
-/-- The laws of the equal-degree affine fold. -/
-theorem equalDegree_lawful (X : XShift F c) (E : ProductEncoding F c ι) (hX : X.Spec E) :
-    (equalDegree F ι c X).Lawful E
+/-- The security properties of the equal-degree affine folding round. -/
+theorem FoldingRound.equalDegreeAffine_securityProperties (X : XShift F c)
+    (E : ProductEncoding F c ι) (hX : X.Spec E) :
+    (equalDegreeAffine F ι c X).SecurityProperties E
       (fun j d A => interleavedEqualDegreeMcaError E.dom (2 ^ j) d A 1) :=
-  ⟨equalDegree_complete X E hX, equalDegree_claimRootBound X,
-    fun j d A => equalDegree_mcaBound X E.dom j d A,
-    fun j d A => equalDegree_exceptionalSound X E.dom j d A⟩
+  ⟨equalDegreeAffine_complete X E hX, equalDegreeAffine_claimRootBound X,
+    fun j d A => equalDegreeAffine_mcaBound X E.dom j d A,
+    fun j d A => equalDegreeAffine_exceptionalSound X E.dom j d A⟩
 
 /-- The equal-degree fold has the error of the affine fold plus a Johnson list term. For domain
 size `n` and field size `q`, assume `n d < (A - 1)²` in ℕ. The equal-degree error is at most the
 affine error plus `⌊n (A - 1 - d) / ((A - 1)² - n d)⌋₊ / q`. Compute the quotient inside the floor
 in ℝ and take its floor in ℕ. -/
-theorem equalDegree_mcaBound_of_affine (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ)
+theorem FoldingRound.equalDegreeAffine_mcaBound_of_affine (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ)
     (hJ : Fintype.card ι * d < (A - 1) ^ 2) :
-    (equalDegree F ι c X).McaBound dom j d A
+    (equalDegreeAffine F ι c X).McaBound dom j d A
       (interleavedAffineMcaError dom (2 ^ j) d A 1 +
         ENNReal.ofReal
           (((⌊(Fintype.card ι : ℝ) * ((A : ℝ) - 1 - d) /
             (((A : ℝ) - 1) ^ 2 - Fintype.card ι * d)⌋₊ : ℕ) : ℝ) / Fintype.card F)) :=
-  (equalDegree_mcaBound X dom j d A).mono _
+  (equalDegreeAffine_mcaBound X dom j d A).mono _
     (interleavedEqualDegreeMcaError_le_interleavedAffineMcaError_add dom (2 ^ j) hJ)
 
 end EqualDegreeLaws

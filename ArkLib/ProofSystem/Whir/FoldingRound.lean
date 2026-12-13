@@ -10,14 +10,15 @@ public import ArkLib.ProofSystem.Whir.Claim
 public import ArkLib.ProofSystem.Whir.ProductEncoding
 
 /-!
-# Fold rules for one WHIR fold round
+# Folding rounds of WHIR
 
 A level of WHIR holds a message `m : Fin (2 ^ (k + c)) → F` with `k` lane bits and `c` message
 bits, and its interleaved word has `2 ^ k` lanes. The prover folds the lanes one bit at a time.
-A *fold round* pairs lane `2 u` with lane `2 u + 1` for every `u` and combines each pair into one
-lane, so a word with `j + 1` lane bits becomes a word with `j` lane bits. A *fold rule* is
-everything that varies between WHIR systems in this step: what the verifier samples, what the
-prover sends, how columns and messages fold, and how the running linear claim updates.
+A *folding round* pairs lane `2 u` with lane `2 u + 1` for every `u` and combines each pair into
+one lane, so a word with `j + 1` lane bits becomes a word with `j` lane bits. The structure
+`FoldingRound` holds everything that varies between WHIR systems in this step: what the verifier
+samples, what the prover sends, how columns and messages fold, and how the running linear claim
+updates.
 
 One round has the shape *pre-challenge, round message, challenge*. The pre-challenge is drawn
 before the prover sends its round message and is `Unit` for the scalar fold and the deployed affine
@@ -36,24 +37,25 @@ Linear claims weigh whichever coefficients their weights cover.
 
 ## Main definitions
 
-* `Whir.FoldRule F ι c`: the data of a fold rule. All fields are computable, and the exceptional
-  challenges are given by a `Prop`.
+* `Whir.FoldingRound F ι c`: the data of a folding round. All fields are computable, and the
+  exceptional challenges are given by a `Prop`.
 * `Whir.LanesBelow`: every lane of a message is supported on its first `D` coefficients.
-* `Whir.FoldRule.Complete`: the completeness identity, for columns, headroom and claims.
-* `Whir.FoldRule.ClaimRootBound`: the claim-root bound, at the degree of the rule's claim
-  polynomial.
-* `Whir.FoldRule.McaBound`: the mutual-correlated-agreement bound at a threshold `A`, a degree `d`
-  and an error `ε`. The error is a hypothesis, so no instance assumes the capacity conjecture.
-* `Whir.FoldRule.LaneDegreeOk`: the per-lane degree bound on a recovered witness.
-* `Whir.FoldRule.ExceptionalSound`: outside the exceptional challenges, a candidate close to the
-  folded word is the fold of a lane tuple close to the received word.
-* `Whir.FoldRule.Lawful`: the laws together.
+* `Whir.FoldingRound.Complete`: the completeness identity, for columns, headroom and claims.
+* `Whir.FoldingRound.ClaimRootBound`: the claim-root bound, at the degree of the claim
+  polynomial of the folding round.
+* `Whir.FoldingRound.McaBound`: the mutual-correlated-agreement bound at a threshold `A`, a
+  degree `d` and an error `ε`. The error is a hypothesis, so no instance assumes the capacity
+  conjecture.
+* `Whir.FoldingRound.LaneDegreeOk`: the per-lane degree bound on a recovered witness.
+* `Whir.FoldingRound.ExceptionalSound`: outside the exceptional challenges, a candidate close to
+  the folded word is the fold of a lane tuple close to the received word.
+* `Whir.FoldingRound.SecurityProperties`: the security properties together.
 * `Whir.unlanes`, `Whir.asLevel`, `Whir.sliceInner`: reindexing helpers shared by the instances.
 
 ## Main statements
 
 * `Whir.unlanes_lanes`: `unlanes` inverts `lanes`.
-* `Whir.FoldRule.McaBound.mono`: a bound with error `ε` is a bound with any larger error.
+* `Whir.FoldingRound.McaBound.mono`: a bound with error `ε` is a bound with any larger error.
 
 ## References
 
@@ -186,13 +188,13 @@ theorem mismatch_interleave {n : ℕ} (U V : Fin n → F[X]) (f : Fin (n * 2) �
 
 /-! ## The interface -/
 
-/-- A fold rule for one fold round, over the field `F`, the positions `ι` and lanes of `c` message
-bits. A round folds `j + 1` lane bits into `j` lane bits.
+/-- A folding round over the field `F`, the positions `ι` and lanes of `c` message bits. A round
+folds `j + 1` lane bits into `j` lane bits.
 
 The verifier draws `PreChal`, the prover sends `Msg`, and the verifier draws `Chal`. Both
 challenge spaces are finite and nonempty. The predicate `exceptional` identifies the exceptional
 challenge pairs for a received word, and `McaBound` bounds their fraction. -/
-structure FoldRule (F : Type u) [Field F] (ι : Type*) (c : ℕ) where
+structure FoldingRound (F : Type u) [Field F] (ι : Type*) (c : ℕ) where
   /-- The challenge drawn before the round message. -/
   PreChal : Type u
   /-- The challenge drawn after the round message. -/
@@ -237,12 +239,12 @@ structure FoldRule (F : Type u) [Field F] (ι : Type*) (c : ℕ) where
   exceptional : ∀ {j : ℕ}, (ι ↪ F) → (d A : ℕ) → (Fin (2 ^ (j + 1)) → ι → F) →
     PreChal × Chal → Prop
 
-attribute [instance] FoldRule.fintypePreChal FoldRule.fintypeChal FoldRule.nonemptyPreChal
-  FoldRule.nonemptyChal
+attribute [instance] FoldingRound.fintypePreChal FoldingRound.fintypeChal
+  FoldingRound.nonemptyPreChal FoldingRound.nonemptyChal
 
-namespace FoldRule
+namespace FoldingRound
 
-variable (R : FoldRule F ι c)
+variable (R : FoldingRound F ι c)
 
 /-- The completeness identity for the first round of a level, for a product encoding `E`.
 
@@ -329,13 +331,13 @@ theorem laneDegreeOk_interleave {j d : ℕ} {U V : Fin (2 ^ j) → F[X]}
 open Polynomial in
 /-- Outside the exceptional challenges, every candidate close to the folded word is the fold of a
 lane tuple that is close to the received word, losing at most `loss` agreements. The
-candidate-list invariant uses this law.
+candidate-list invariant uses this property.
 
 For a received word `f`, a challenge `ch` that is not exceptional, and a tuple `P` of degree at
 most `d` that agrees with the folded word on a set `S` of at least `A` positions, there is a
 tuple `Q` whose fold is `P` at every position and that agrees with `f` on all of `S` but at most
 `loss` positions. The lanes of `Q` obey the per-lane bound `LaneDegreeOk`, which depends on the
-rule and on the parity of the lane:
+folding round and on the parity of the lane:
 
 * the scalar fold has degree at most `d` in both lanes,
 * the deployed affine fold has degree below `d` in even lanes and at most `d` in odd lanes,
@@ -354,9 +356,10 @@ def ExceptionalSound [Fintype ι] [DecidableEq F] (dom : ι ↪ F) (j d A : ℕ)
             (P u).eval (dom x) = R.foldColumn ch.1 ch.2 (dom x) (fun v => f v x) u).filter
           fun x => ∃ v, (Q v).eval (dom x) ≠ f v x) ≤ R.loss
 
-/-- The laws of a fold rule, for the product encoding `E` and an error certificate `ε j d A` for
-the mutual-correlated-agreement bound at each round `j`, degree `d` and threshold `A`. -/
-structure Lawful [Fintype F] [Fintype ι] [DecidableEq F] (E : ProductEncoding F c ι)
+/-- The security properties of a folding round, for the product encoding `E` and an error
+certificate `ε j d A` for the mutual-correlated-agreement bound at each round `j`, degree `d` and
+threshold `A`. -/
+structure SecurityProperties [Fintype F] [Fintype ι] [DecidableEq F] (E : ProductEncoding F c ι)
     (ε : ℕ → ℕ → ℕ → ℝ≥0∞) : Prop where
   /-- The completeness identity at every round. -/
   complete : ∀ j, R.Complete E j
@@ -367,6 +370,6 @@ structure Lawful [Fintype F] [Fintype ι] [DecidableEq F] (E : ProductEncoding F
   /-- Soundness of the non-exceptional challenges at every round, degree and threshold. -/
   exceptionalSound : ∀ j d A, R.ExceptionalSound E.dom j d A
 
-end FoldRule
+end FoldingRound
 
 end Whir

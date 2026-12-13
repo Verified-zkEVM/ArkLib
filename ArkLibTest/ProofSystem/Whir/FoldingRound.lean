@@ -3,37 +3,39 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
-import ArkLib.ProofSystem.Whir.FoldRule.Scalar
-import ArkLib.ProofSystem.Whir.FoldRule.Affine
+import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
+import ArkLib.ProofSystem.Whir.FoldingRound.Affine
 import Mathlib.Algebra.Field.ZMod
 
 /-!
-# Tests of the WHIR fold rules
+# Tests of the WHIR folding rounds
 
-Small-field checks of the fold rule interface and its three instances, over `ZMod 17` and
+Small-field checks of the folding round interface and its three instances, over `ZMod 17` and
 `ZMod 29`.
 
-For each rule the checks run the column fold, the message fold and the claim update on concrete
-inputs. They test the completeness identity with headroom and on an honest claim, and they test
-that a false claim or a dishonest round message is rejected for most challenges. Two affine rounds
-on lane polynomials are compared with the polynomial fold computed by hand. Two small examples
-over `ZMod 17` distinguish the exceptional challenges of the three rules.
+For each folding round the checks run the column fold, the message fold and the claim update on
+concrete inputs. They test the completeness identity with headroom and on an honest claim, and
+they test that a false claim or a dishonest round message is rejected for most challenges. Two
+affine rounds on lane polynomials are compared with the polynomial fold computed by hand. Two
+small examples over `ZMod 17` distinguish the exceptional challenges of the three folding rounds.
 
 ## Main checks
 
-* `columnOk`: the `column` law of `FoldRule.Complete` at one challenge, with its hypotheses.
-* `roomOk`: the `room` law of `FoldRule.Complete` at one challenge, with its hypotheses.
-* `claimOk`: the `claim` law of `FoldRule.Complete`: the honest updated claim holds.
+* `columnOk`: the `column` identity of `FoldingRound.Complete` at one challenge, with its
+  hypotheses.
+* `roomOk`: the `room` bound of `FoldingRound.Complete` at one challenge, with its hypotheses.
+* `claimOk`: the `claim` identity of `FoldingRound.Complete`: the honest updated claim holds.
 * `survivors`: the number of challenges that a false claim or a dishonest message survives.
 
 ## References
 
-* `ArkLib.ProofSystem.Whir.FoldRule`: the interface and the laws.
-* `ArkLib.ProofSystem.Whir.FoldRule.Scalar`: the scalar fold rule.
-* `ArkLib.ProofSystem.Whir.FoldRule.Affine`: the deployed and equal-degree affine fold rules.
+* `ArkLib.ProofSystem.Whir.FoldingRound`: the interface and its security properties.
+* `ArkLib.ProofSystem.Whir.FoldingRound.Scalar`: the scalar folding round.
+* `ArkLib.ProofSystem.Whir.FoldingRound.Affine`: the deployed and equal-degree affine folding
+  rounds.
 -/
 
-namespace WhirFoldRuleTest
+namespace WhirFoldingRoundTest
 
 open Whir
 
@@ -45,34 +47,35 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι : Type} [Fintype �
 instance (k D : ℕ) (m : Fin (2 ^ (k + c)) → F) : Decidable (LanesBelow k D m) :=
   inferInstanceAs (Decidable (∀ u w, D ≤ w.val → lanes k m u w = 0))
 
-/-- The hypotheses of the `column` and `room` laws of `FoldRule.Complete` hold at the lane bound
-`D`: the fold has room for `growth` more coefficients and every lane of `m` is below `D`. -/
-def hypOk (R : FoldRule F ι c) (j : ℕ) (m : Fin (2 ^ (j + c + 1)) → F) (D : ℕ) : Bool :=
+/-- The hypotheses of the `column` and `room` properties of `FoldingRound.Complete` hold at the
+lane bound `D`: the fold has room for `growth` more coefficients and every lane of `m` is below
+`D`. -/
+def hypOk (R : FoldingRound F ι c) (j : ℕ) (m : Fin (2 ^ (j + c + 1)) → F) (D : ℕ) : Bool :=
   decide (D + R.growth ≤ 2 ^ c) && decide (LanesBelow (j + 1) D (asLevel j m))
 
-/-- The `column` law of `FoldRule.Complete` at one pre-challenge, challenge, message and lane
-bound. The check also requires the hypotheses of the law. -/
-def columnOk (R : FoldRule F ι c) (E : ProductEncoding F c ι) (j : ℕ)
+/-- The `column` identity of `FoldingRound.Complete` at one pre-challenge, challenge, message and
+lane bound. The check also requires the hypotheses. -/
+def columnOk (R : FoldingRound F ι c) (E : ProductEncoding F c ι) (j : ℕ)
     (pre : R.PreChal) (ch : R.Chal) (m : Fin (2 ^ (j + c + 1)) → F) (D : ℕ) : Bool :=
   hypOk R j m D && decide (∀ x, R.foldColumn pre ch (E.dom x)
       (E.toLaneCode.levelWord (j + 1) (asLevel j m) x) =
     E.toLaneCode.levelWord j (R.foldMessage pre ch m) x)
 
-/-- The `room` law of `FoldRule.Complete` at one pre-challenge, challenge, message and lane
-bound. The check also requires the hypotheses of the law. -/
-def roomOk (R : FoldRule F ι c) (j : ℕ)
+/-- The `room` bound of `FoldingRound.Complete` at one pre-challenge, challenge, message and lane
+bound. The check also requires the hypotheses. -/
+def roomOk (R : FoldingRound F ι c) (j : ℕ)
     (pre : R.PreChal) (ch : R.Chal) (m : Fin (2 ^ (j + c + 1)) → F) (D : ℕ) : Bool :=
   hypOk R j m D && decide (LanesBelow j (D + R.growth) (R.foldMessage pre ch m))
 
-/-- The claim identity of `FoldRule.Complete`: the honest updated claim holds on the folded
+/-- The claim identity of `FoldingRound.Complete`: the honest updated claim holds on the folded
 message. -/
-def claimOk (R : FoldRule F ι c) (j : ℕ) (pre : R.PreChal) (ch : R.Chal)
+def claimOk (R : FoldingRound F ι c) (j : ℕ) (pre : R.PreChal) (ch : R.Chal)
     (cl : LinearClaim F (j + c + 1)) (m : Fin (2 ^ (j + c + 1)) → F) : Bool :=
   decide ((R.updateClaim pre ch (R.honestMsg pre cl.weight m) cl).Holds (R.foldMessage pre ch m))
 
 /-- The number of challenges for which the updated claim with round message `msg` holds on the
 folded message. -/
-def survivors (R : FoldRule F ι c) (j : ℕ) (pre : R.PreChal)
+def survivors (R : FoldingRound F ι c) (j : ℕ) (pre : R.PreChal)
     (cl : LinearClaim F (j + c + 1)) (m : Fin (2 ^ (j + c + 1)) → F) (msg : R.Msg) : ℕ :=
   (Finset.univ.filter fun ch : R.Chal =>
     (R.updateClaim pre ch msg cl).Holds (R.foldMessage pre ch m)).card
@@ -125,7 +128,7 @@ def X17 : XShift F17 2 := XShift.pow F17 2
 /-! ### Scalar fold -/
 
 /-- The scalar fold on `ZMod 17`. -/
-abbrev sc17 : FoldRule F17 (Fin 6) 2 := scalar F17 (Fin 6) 2
+abbrev sc17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.scalar F17 (Fin 6) 2
 
 -- The scalar fold by `3` combines lane `2 u` and lane `2 u + 1` with weights `1 - 3 = -2` and
 -- `3`: `-2 * 1 + 3 * 2 = 4` and `-2 * 3 + 3 * 4 = 6`.
@@ -174,7 +177,7 @@ abbrev sc17 : FoldRule F17 (Fin 6) 2 := scalar F17 (Fin 6) 2
 /-! ### Deployed affine fold -/
 
 /-- The deployed affine fold on `ZMod 17`. -/
-abbrev aff17 : FoldRule F17 (Fin 6) 2 := affine F17 (Fin 6) 2 X17
+abbrev aff17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.affine F17 (Fin 6) 2 X17
 
 -- Lane `u` is `G + (α + β z) F` with `α + β z = 3 + 5 = 8`: `2 + 8 * 1 = 10` and
 -- `4 + 8 * 3 = 28 = 11`.
@@ -219,7 +222,7 @@ abbrev aff17 : FoldRule F17 (Fin 6) 2 := affine F17 (Fin 6) 2 X17
 /-! ### Equal-degree affine fold -/
 
 /-- The equal-degree affine fold on `ZMod 17`. -/
-abbrev eq17 : FoldRule F17 (Fin 6) 2 := equalDegree F17 (Fin 6) 2 X17
+abbrev eq17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.equalDegreeAffine F17 (Fin 6) 2 X17
 
 -- Lane `u` is `G + 8 (F + 7 G)`: `2 + 8 * (1 + 14) = 122 = 3` and
 -- `4 + 8 * (3 + 28) = 252 = 14`.
@@ -288,13 +291,13 @@ def bad29 : LinearClaim F29 (2 + 1 + 1) := ⟨cl29.weight, cl29.value + 3⟩
 def X29 : XShift F29 1 := XShift.pow F29 1
 
 /-- The scalar fold on `ZMod 29`. -/
-abbrev sc29 : FoldRule F29 (Fin 5) 1 := scalar F29 (Fin 5) 1
+abbrev sc29 : FoldingRound F29 (Fin 5) 1 := FoldingRound.scalar F29 (Fin 5) 1
 
 /-- The deployed affine fold on `ZMod 29`. -/
-abbrev aff29 : FoldRule F29 (Fin 5) 1 := affine F29 (Fin 5) 1 X29
+abbrev aff29 : FoldingRound F29 (Fin 5) 1 := FoldingRound.affine F29 (Fin 5) 1 X29
 
 /-- The equal-degree affine fold on `ZMod 29`. -/
-abbrev eq29 : FoldRule F29 (Fin 5) 1 := equalDegree F29 (Fin 5) 1 X29
+abbrev eq29 : FoldingRound F29 (Fin 5) 1 := FoldingRound.equalDegreeAffine F29 (Fin 5) 1 X29
 
 -- `XShift.Spec` at `c = 1`: constant messages shift to messages below `2`.
 /-- info: true -/
@@ -350,7 +353,7 @@ gives the lanes `L₁ + (α₁ + β₁ X) L₀` and `L₃ + (α₁ + β₁ X) L�
 def E17₃ : ProductEncoding F17 3 (Fin 6) := ProductEncoding.powMonomial dom17 3
 
 /-- The deployed affine fold on `ZMod 17` with `c = 3`. -/
-abbrev aff17₃ : FoldRule F17 (Fin 6) 3 := affine F17 (Fin 6) 3 (XShift.pow F17 3)
+abbrev aff17₃ : FoldingRound F17 (Fin 6) 3 := FoldingRound.affine F17 (Fin 6) 3 (XShift.pow F17 3)
 
 /-- The coefficients of the four lanes `L₀ = 1 + 2 X`, `L₁ = 3 + X`, `L₂ = 2` and
 `L₃ = 5 + 4 X`. -/
@@ -401,13 +404,14 @@ def E3 : ProductEncoding F17 2 (Fin 3) := ProductEncoding.powMonomial dom3 2
 def f3 : Fin (2 ^ (0 + 1)) → Fin 3 → F17 := fun v x => if v.val = 0 then 0 else dom3 x
 
 /-- The scalar fold on `ZMod 17` over the domain `dom3`. -/
-abbrev sc3 : FoldRule F17 (Fin 3) 2 := scalar F17 (Fin 3) 2
+abbrev sc3 : FoldingRound F17 (Fin 3) 2 := FoldingRound.scalar F17 (Fin 3) 2
 
 /-- The deployed affine fold on `ZMod 17` over the domain `dom3`. -/
-abbrev aff3 : FoldRule F17 (Fin 3) 2 := affine F17 (Fin 3) 2 (XShift.pow F17 2)
+abbrev aff3 : FoldingRound F17 (Fin 3) 2 := FoldingRound.affine F17 (Fin 3) 2 (XShift.pow F17 2)
 
 /-- The equal-degree affine fold on `ZMod 17` over the domain `dom3`. -/
-abbrev eq3 : FoldRule F17 (Fin 3) 2 := equalDegree F17 (Fin 3) 2 (XShift.pow F17 2)
+abbrev eq3 : FoldingRound F17 (Fin 3) 2 :=
+  FoldingRound.equalDegreeAffine F17 (Fin 3) 2 (XShift.pow F17 2)
 
 -- Scalar fold at `d = 0`, `r = 0`, `A = 3`: the folded word is zero at all three positions, so
 -- the zero polynomial agrees with it on `A = 3` positions.
@@ -501,39 +505,39 @@ example : eq3.exceptional (j := 0) dom3 1 3 f3 ((0, 0, 0) : F17 × F17 × F17) :
 -- At degree zero the deployed rule requires a zero even lane and allows a constant odd lane.
 example : aff3.LaneDegreeOk (j := 0) 0 0 0 ∧ ¬ aff3.LaneDegreeOk (j := 0) 0 0 1 ∧
     aff3.LaneDegreeOk (j := 0) 0 1 1 ∧ ¬ eq3.LaneDegreeOk (j := 0) 0 1 1 := by
-  simp [FoldRule.LaneDegreeOk, aff3, affine, eq3, equalDegree]
+  simp [FoldingRound.LaneDegreeOk, aff3, FoldingRound.affine, eq3, FoldingRound.equalDegreeAffine]
 
 -- The challenge spaces are inhabited even for a generic rule.
-example {K : Type} [Field K] (R : FoldRule K ι c) : Nonempty (R.PreChal × R.Chal) :=
+example {K : Type} [Field K] (R : FoldingRound K ι c) : Nonempty (R.PreChal × R.Chal) :=
   inferInstance
 
 -- Only the challenge spaces need to be finite for this bound.
-example {K : Type} [Field K] (R : FoldRule K ι c) (dom : ι ↪ K) (j d A : ℕ)
+example {K : Type} [Field K] (R : FoldingRound K ι c) (dom : ι ↪ K) (j d A : ℕ)
     (ε ε' : ENNReal) (h : R.McaBound dom j d A ε) (hle : ε ≤ ε') :
     R.McaBound dom j d A ε' := h.mono R hle
 
-/-! ## The laws, instantiated
+/-! ## The security properties, instantiated
 
-These checks instantiate each law at the concrete fields and encodings above. -/
+These checks instantiate each property at the concrete fields and encodings above. -/
 
 example (E : ProductEncoding F17 2 (Fin 6)) :
-    sc17.Lawful E (fun j d A => interleavedScalarMcaError E.dom (2 ^ j) d A 0) :=
-  scalar_lawful E
+    sc17.SecurityProperties E (fun j d A => interleavedScalarMcaError E.dom (2 ^ j) d A 0) :=
+  FoldingRound.scalar_securityProperties E
 
 -- Two pairs share the same scalar error bound as one pair.
 example : sc17.McaBound dom17 1 3 6 (scalarMcaError dom17 3 6 0) :=
-  scalar_mcaBound_scalarMcaError dom17 1 3 6
+  FoldingRound.scalar_mcaBound_scalarMcaError dom17 1 3 6
 
-example : aff17.Lawful E17
+example : aff17.SecurityProperties E17
     (fun j d A => ReedSolomon.interleavedAffineMcaError dom17 (2 ^ j) d A 1) :=
-  affine_lawful X17 E17 (XShift.pow_spec dom17)
+  FoldingRound.affine_securityProperties X17 E17 (XShift.pow_spec dom17)
 
-example : eq17.Lawful E17
+example : eq17.SecurityProperties E17
     (fun j d A => ReedSolomon.interleavedEqualDegreeMcaError dom17 (2 ^ j) d A 1) :=
-  equalDegree_lawful X17 E17 (XShift.pow_spec dom17)
+  FoldingRound.equalDegreeAffine_securityProperties X17 E17 (XShift.pow_spec dom17)
 
 -- The claim-root bound of the deployed affine fold at the third round of `ZMod 29`.
-example : aff29.ClaimRootBound 2 := affine_claimRootBound X29 2
+example : aff29.ClaimRootBound 2 := FoldingRound.affine_claimRootBound X29 2
 
 -- The equal-degree error is at most the affine error plus the Johnson list term.
 example (hJ : Fintype.card (Fin 6) * 3 < (6 - 1) ^ 2) :
@@ -543,9 +547,9 @@ example (hJ : Fintype.card (Fin 6) * 3 < (6 - 1) ^ 2) :
           (((⌊(Fintype.card (Fin 6) : ℝ) * ((6 : ℝ) - 1 - 3) /
             (((6 : ℝ) - 1) ^ 2 - Fintype.card (Fin 6) * 3)⌋₊ : ℕ) : ℝ) /
               Fintype.card F17)) :=
-  equalDegree_mcaBound_of_affine X17 dom17 1 3 6 hJ
+  FoldingRound.equalDegreeAffine_mcaBound_of_affine X17 dom17 1 3 6 hJ
 
-end WhirFoldRuleTest
+end WhirFoldingRoundTest
 
 /-! ## Axiom checks -/
 
@@ -564,11 +568,11 @@ info: 'Whir.lanes_unlanes' depends on axioms:
 #print axioms Whir.lanes_unlanes
 
 /--
-info: 'Whir.FoldRule.McaBound.mono' depends on axioms:
+info: 'Whir.FoldingRound.McaBound.mono' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.FoldRule.McaBound.mono
+#print axioms Whir.FoldingRound.McaBound.mono
 
 /--
 info: 'Whir.interleavedScalarMcaError_one' depends on axioms:
@@ -578,32 +582,32 @@ info: 'Whir.interleavedScalarMcaError_one' depends on axioms:
 #print axioms Whir.interleavedScalarMcaError_one
 
 /--
-info: 'Whir.scalar_complete' depends on axioms:
+info: 'Whir.FoldingRound.scalar_complete' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.scalar_complete
+#print axioms Whir.FoldingRound.scalar_complete
 
 /--
-info: 'Whir.scalar_claimRootBound' depends on axioms:
+info: 'Whir.FoldingRound.scalar_claimRootBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.scalar_claimRootBound
+#print axioms Whir.FoldingRound.scalar_claimRootBound
 
 /--
-info: 'Whir.scalar_mcaBound' depends on axioms:
+info: 'Whir.FoldingRound.scalar_mcaBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.scalar_mcaBound
+#print axioms Whir.FoldingRound.scalar_mcaBound
 
 /--
-info: 'Whir.scalar_exceptionalSound' depends on axioms:
+info: 'Whir.FoldingRound.scalar_exceptionalSound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.scalar_exceptionalSound
+#print axioms Whir.FoldingRound.scalar_exceptionalSound
 
 /--
 info: 'Whir.interleavedScalarMcaError_le_scalarMcaError' depends on axioms:
@@ -613,18 +617,18 @@ info: 'Whir.interleavedScalarMcaError_le_scalarMcaError' depends on axioms:
 #print axioms Whir.interleavedScalarMcaError_le_scalarMcaError
 
 /--
-info: 'Whir.scalar_mcaBound_scalarMcaError' depends on axioms:
+info: 'Whir.FoldingRound.scalar_mcaBound_scalarMcaError' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.scalar_mcaBound_scalarMcaError
+#print axioms Whir.FoldingRound.scalar_mcaBound_scalarMcaError
 
 /--
-info: 'Whir.scalar_lawful' depends on axioms:
+info: 'Whir.FoldingRound.scalar_securityProperties' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.scalar_lawful
+#print axioms Whir.FoldingRound.scalar_securityProperties
 
 /--
 info: 'Whir.XShift.pow_spec' depends on axioms:
@@ -634,78 +638,78 @@ info: 'Whir.XShift.pow_spec' depends on axioms:
 #print axioms Whir.XShift.pow_spec
 
 /--
-info: 'Whir.affine_complete' depends on axioms:
+info: 'Whir.FoldingRound.affine_complete' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.affine_complete
+#print axioms Whir.FoldingRound.affine_complete
 
 /--
-info: 'Whir.affine_claimRootBound' depends on axioms:
+info: 'Whir.FoldingRound.affine_claimRootBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.affine_claimRootBound
+#print axioms Whir.FoldingRound.affine_claimRootBound
 
 /--
-info: 'Whir.affine_mcaBound' depends on axioms:
+info: 'Whir.FoldingRound.affine_mcaBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.affine_mcaBound
+#print axioms Whir.FoldingRound.affine_mcaBound
 
 /--
-info: 'Whir.affine_exceptionalSound' depends on axioms:
+info: 'Whir.FoldingRound.affine_exceptionalSound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.affine_exceptionalSound
+#print axioms Whir.FoldingRound.affine_exceptionalSound
 
 /--
-info: 'Whir.affine_lawful' depends on axioms:
+info: 'Whir.FoldingRound.affine_securityProperties' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.affine_lawful
+#print axioms Whir.FoldingRound.affine_securityProperties
 
 /--
-info: 'Whir.equalDegree_complete' depends on axioms:
+info: 'Whir.FoldingRound.equalDegreeAffine_complete' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.equalDegree_complete
+#print axioms Whir.FoldingRound.equalDegreeAffine_complete
 
 /--
-info: 'Whir.equalDegree_claimRootBound' depends on axioms:
+info: 'Whir.FoldingRound.equalDegreeAffine_claimRootBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.equalDegree_claimRootBound
+#print axioms Whir.FoldingRound.equalDegreeAffine_claimRootBound
 
 /--
-info: 'Whir.equalDegree_mcaBound' depends on axioms:
+info: 'Whir.FoldingRound.equalDegreeAffine_mcaBound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.equalDegree_mcaBound
+#print axioms Whir.FoldingRound.equalDegreeAffine_mcaBound
 
 /--
-info: 'Whir.equalDegree_exceptionalSound' depends on axioms:
+info: 'Whir.FoldingRound.equalDegreeAffine_exceptionalSound' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.equalDegree_exceptionalSound
+#print axioms Whir.FoldingRound.equalDegreeAffine_exceptionalSound
 
 /--
-info: 'Whir.equalDegree_lawful' depends on axioms:
+info: 'Whir.FoldingRound.equalDegreeAffine_securityProperties' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.equalDegree_lawful
+#print axioms Whir.FoldingRound.equalDegreeAffine_securityProperties
 
 /--
-info: 'Whir.equalDegree_mcaBound_of_affine' depends on axioms:
+info: 'Whir.FoldingRound.equalDegreeAffine_mcaBound_of_affine' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.equalDegree_mcaBound_of_affine
+#print axioms Whir.FoldingRound.equalDegreeAffine_mcaBound_of_affine
