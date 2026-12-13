@@ -1,0 +1,211 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+import ArkLib.ProofSystem.Whir.Laws.Batching
+import ArkLib.ProofSystem.Whir.Laws.Probe
+import ArkLib.ProofSystem.Whir.Laws.Sampler
+import Mathlib.Algebra.Field.ZMod
+
+/-! Small-field checks of the probe, position sampler and batching laws of
+`ArkLib.ProofSystem.Whir.Laws.Probe`, `ArkLib.ProofSystem.Whir.Laws.Sampler` and
+`ArkLib.ProofSystem.Whir.Laws.Batching`, over `ZMod 17`. Each check evaluates the executable
+parameter and counts the challenges that violate the property the law bounds. -/
+
+namespace WhirLawsTest
+
+open Whir Finset
+
+private instance : Fact (Nat.Prime 17) := ⟨by decide⟩
+
+/-- The field of the checks. -/
+abbrev F := ZMod 17
+
+/-- The powers `2 ^ i` for `i < 8`: the subgroup of order `8` of the units of `F`. -/
+def dom : Fin 8 ↪ F := ⟨fun i => (2 : F) ^ (i : ℕ), by decide⟩
+
+/-- A message of length `2 ^ 2`. -/
+def msg : Fin (2 ^ 2) → F := ![3, 1, 4, 1]
+
+/-- `msg` plus `X ^ 3`: the difference has the single root `0`. -/
+def msgCubic : Fin (2 ^ 2) → F := ![3, 1, 4, 2]
+
+/-- `msg` plus `X ^ 2 - 1`: the difference has the two roots `1` and `-1`. -/
+def msgQuad : Fin (2 ^ 2) → F := ![2, 1, 5, 1]
+
+/-! ## Probes -/
+
+/-- The univariate probe of `powMonomial`. -/
+def monoProbe : Probe F 2 F Unit := Probe.powMonomialProbe dom 2
+
+/-- The univariate probe of `powLagrange`. -/
+def lagProbe : Probe F 2 F Unit := Probe.powLagrangeProbe dom 2
+
+/-- The multilinear probe. -/
+def mlProbe : Probe F 2 (Fin 2 → F) Unit := Probe.eqProbe F 2
+
+/-- The number of challenges at which `m` and `m'` agree on the probe `P`. -/
+def collisions {Chal Idx : Type} [Fintype Chal] [Fintype Idx] (P : Probe F 2 Chal Idx)
+    (m m' : Fin (2 ^ 2) → F) : ℕ :=
+  (univ.filter fun z : Chal => AgreeOn (P.weights z) m m').card
+
+-- The weight of `powMonomial` at `y = 3` is `(1, 3, 9, 27) = (1, 3, 9, 10)`, and its inner
+-- product with `msg` is `3 + 3 + 36 + 10 = 52 = 1`.
+/-- info: ([1, 3, 9, 10], 1, 1) -/
+#guard_msgs in
+#eval (List.ofFn (monoProbe.weights 3 ()).table, (monoProbe.weights 3 ()).inner msg,
+  (ProductEncoding.powMonomial dom 2).evalAt msg 3)
+
+-- The weight of `powLagrange` at `y = 3` is the table of `(1 - y)(1 - y ^ 2)`, `y (1 - y ^ 2)`,
+-- `(1 - y) y ^ 2`, `y ^ 3`, which is `(16, 10, 16, 10)`. Its evaluator at `(1, 0)` is
+-- `y (1 - y ^ 2) = 10`, the entry at index `1`.
+/-- info: ([16, 10, 16, 10], 10) -/
+#guard_msgs in
+#eval (List.ofFn (lagProbe.weights 3 ()).table, (lagProbe.weights 3 ()).eval ![1, 0])
+
+-- The equality weight at `(2, 5)` has the evaluator `eqKernel (2, 5) (1, 0) = 2 * (-4) = 9`.
+/-- info: 9 -/
+#guard_msgs in
+#eval (mlProbe.weights ![2, 5] ()).eval ![1, 0]
+
+-- `msg` and `msgCubic` differ by `X ^ 3`, which vanishes only at `0`: one collision, and the pair
+-- bound is `2 ^ 2 - 1 = 3`.
+/-- info: (1, 3) -/
+#guard_msgs in
+#eval (collisions monoProbe msg msgCubic, monoProbe.pairBound)
+
+-- `msg` and `msgQuad` differ by `X ^ 2 - 1`, which vanishes at `1` and `-1`.
+/-- info: 2 -/
+#guard_msgs in
+#eval collisions monoProbe msg msgQuad
+
+-- A pair at the exact bound for the multilinear probe: the difference `X₀ X₁` of `msg` and
+-- `msgCubic` vanishes on `17 + 17 - 1 = 33` of the `289` points, and the bound is
+-- `2 * 17 = 34`.
+/-- info: (33, 34) -/
+#guard_msgs in
+#eval (collisions mlProbe msg msgCubic, mlProbe.pairBound)
+
+-- A block of two probes: a pair collides only when both challenges are roots, so the count is
+-- the square of the single count.
+/-- info: (4, 9) -/
+#guard_msgs in
+#eval (collisions (monoProbe.block 2) msg msgQuad, (monoProbe.block 2).pairBound)
+
+-- The collision error for a list of `3` messages: `choose 3 2 * 3 / 17`.
+/-- info: 9 / 17 -/
+#guard_msgs in
+#eval monoProbe.error 3
+
+/-- The pair bound of the univariate probe, as a statement about its law. -/
+example : ∀ m m' : Fin (2 ^ 2) → F, m ≠ m' →
+    (univ.filter fun z : F => AgreeOn (monoProbe.weights z) m m').card ≤ 3 :=
+  (Probe.powMonomialProbe_law dom 2).pair_le
+
+/-- The list collision law of the multilinear probe, for a list of two messages. -/
+example : (univ.filter fun z : Fin 2 → F => ∃ m ∈ ({msg, msgCubic} : Finset _),
+    ∃ m' ∈ ({msg, msgCubic} : Finset _), m ≠ m' ∧ AgreeOn (mlProbe.weights z) m m').card ≤
+      Nat.choose 2 2 * (2 * 17 ^ 1) :=
+  (Probe.eqProbe_law 2).collision_le _
+
+/-! ## Position samplers -/
+
+/-- The sampled positions of one challenge, as a sorted list. -/
+def positions {ι C : Type} [LinearOrder ι] (S : PositionSampler ι C) (c : C) : List ι :=
+  (S.sample c).sort (· ≤ ·)
+
+-- One challenge of each sampler on the domain `Fin 4`: the repeated query `1` is kept by `iid`
+-- and removed by `dedup`.
+/-- info: ([1, 1], [1], [0, 3], [0, 1, 2, 3]) -/
+#guard_msgs in
+#eval (positions (PositionSampler.iid (Fin 4) 2) ![1, 1],
+  positions (PositionSampler.dedup (Fin 4) 2) ![1, 1],
+  positions (PositionSampler.subset (Fin 4) 2)
+    ⟨{0, 3}, by simp [mem_powersetCard]⟩,
+  positions (PositionSampler.full (Fin 4)) ())
+
+-- The miss counts for `good = {0, 1}` (`|good| = 2` of `4`): `iid` and `dedup` miss for `2 ^ 2`
+-- of the `16` challenges, `subset` for `choose 2 2 = 1` of the `6`, and `full` never.
+/-- info: (4, 4, 1, 0) -/
+#guard_msgs in
+#eval ((PositionSampler.iid (Fin 4) 2).missCount {0, 1},
+  (PositionSampler.dedup (Fin 4) 2).missCount {0, 1},
+  (PositionSampler.subset (Fin 4) 2).missCount {0, 1},
+  (PositionSampler.full (Fin 4)).missCount {0, 1})
+
+-- With three good positions, `iid` misses for `3 ^ 2 = 9` challenges and `subset` for
+-- `choose 3 2 = 3`.
+/-- info: (9, 3, 0) -/
+#guard_msgs in
+#eval ((PositionSampler.iid (Fin 4) 2).missCount {0, 1, 2},
+  (PositionSampler.subset (Fin 4) 2).missCount {0, 1, 2},
+  (PositionSampler.full (Fin 4)).missCount {0, 1, 2})
+
+-- Only when `good` is the whole domain does the full sampler miss, with probability one.
+/-- info: (1, 16) -/
+#guard_msgs in
+#eval ((PositionSampler.full (Fin 4)).missCount univ,
+  (PositionSampler.iid (Fin 4) 2).missCount univ)
+
+-- The miss bounds at `|good| = 2` and `3` of `4`: `(2 / 4) ^ 2 = 1 / 4`, `(3 / 4) ^ 2 = 9 / 16`,
+-- and `0` for the full sampler.
+/-- info: (1 / 4, 9 / 16, 0, 1) -/
+#guard_msgs in
+#eval ((PositionSampler.iid (Fin 4) 2).miss 2, (PositionSampler.subset (Fin 4) 2).miss 3,
+  (PositionSampler.full (Fin 4)).miss 3, (PositionSampler.full (Fin 4)).miss 4)
+
+/-- The miss law of `iid` for `good = {0, 1}`. -/
+example : (((PositionSampler.iid (Fin 4) 2).missCount {0, 1} : ℕ) : ℚ) /
+    Fintype.card (Fin 2 → Fin 4) ≤ (PositionSampler.iid (Fin 4) 2).miss 2 :=
+  (PositionSampler.iid_law 2).miss_le {0, 1}
+
+/-! ## Batching schedules -/
+
+/-- The powers of one challenge, for three claims. -/
+def powerB : BatchSchedule F F 3 := BatchSchedule.power F 3
+
+/-- Independent coefficients, for two claims. -/
+def indepB : BatchSchedule F (Fin 2 → F) 2 := BatchSchedule.independent F 2
+
+/-- The equality tensor on the cube `{0, 1} ^ 2`. -/
+def tensorB : BatchSchedule F (Fin 2 → F) (2 ^ 2) := BatchSchedule.eqTensor F 2
+
+-- Coefficients: the powers `(1, 2, 4)` of the seed `2`, the seed `(5, 6)` itself, and the
+-- equality tensor at `(1, 0)`, which is the indicator of the point `(1, 0)` (index `1`).
+/-- info: ([1, 2, 4], [5, 6], [0, 1, 0, 0]) -/
+#guard_msgs in
+#eval (List.ofFn (powerB.coeffs 2), List.ofFn (indepB.coeffs ![5, 6]),
+  List.ofFn (tensorB.coeffs ![1, 0]))
+
+-- The nonzero error `(-1, 0, 1)` makes `ρ ^ 2 - 1` vanish at the two seeds `±1`, which meets the
+-- bound `t - 1 = 2`. The error `(1, 1, 1)` has `ρ ^ 2 + ρ + 1` with no root modulo `17`.
+/-- info: (2, 2, 0) -/
+#guard_msgs in
+#eval (powerB.evasionCount ![16, 0, 1], powerB.errCount, powerB.evasionCount ![1, 1, 1])
+
+-- Independent coefficients: `ρ₀ + ρ₁ = 0` has `17` solutions, the bound `17 ^ (2 - 1)`.
+/-- info: (17, 17) -/
+#guard_msgs in
+#eval (indepB.evasionCount ![1, 1], indepB.errCount)
+
+-- The equality tensor: the error `(0, 0, 0, 1)` has the value `τ₀ τ₁`, which vanishes at
+-- `33` of the `289` seeds, below the bound `2 * 17 = 34`.
+/-- info: (33, 34) -/
+#guard_msgs in
+#eval (tensorB.evasionCount ![0, 0, 0, 1], tensorB.errCount)
+
+-- The errors as fractions of the seed space: `2 / 17`, `17 / 289 = 1 / 17`, `34 / 289 = 2 / 17`.
+/-- info: (2 / 17, 1 / 17, 2 / 17) -/
+#guard_msgs in
+#eval (powerB.error, indepB.error, tensorB.error)
+
+/-- The zero-evasion law of the powers schedule on a reachable nonzero error vector. -/
+example (v : Fin 3 → F) (hv : v ≠ 0) : powerB.evasionCount v ≤ 2 :=
+  (BatchSchedule.power_law 3).zero_evasion v trivial hv
+
+/-- The zero-evasion law of the equality tensor on a reachable nonzero error vector. -/
+example (v : Fin (2 ^ 2) → F) (hv : v ≠ 0) : tensorB.evasionCount v ≤ 2 * 17 ^ 1 :=
+  (BatchSchedule.eqTensor_law 2).zero_evasion v trivial hv
+
+end WhirLawsTest

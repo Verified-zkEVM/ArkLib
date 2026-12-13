@@ -1378,6 +1378,9 @@ public import ArkLib.ProofSystem.VanishingCheck.Univariate.ZeroTest
 public import ArkLib.ProofSystem.Whir.Claim
 public import ArkLib.ProofSystem.Whir.Constrained
 public import ArkLib.ProofSystem.Whir.LaneCode
+public import ArkLib.ProofSystem.Whir.Laws.Batching
+public import ArkLib.ProofSystem.Whir.Laws.Probe
+public import ArkLib.ProofSystem.Whir.Laws.Sampler
 public import ArkLib.ProofSystem.Whir.ProductEncoding
 public import ArkLib.ProofSystem.Whir.Weight
 public import ArkLib.Relation.Basic
