@@ -103,6 +103,7 @@ namespace Whir
 
 open Interactive Interactive.Choreo OracleComp
 open scoped ENNReal
+open scoped Interactive.Choreo.ProtocolNotation
 
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι : Type} [Fintype ι] {c k : ℕ}
   {Chal Idx : Type} {B : OracleBundle}
@@ -524,8 +525,11 @@ private theorem extractAlong_repeatUp_oodStep (s : ℕ) {q : OracleProtocolSpec}
   induction s generalizing q with
   | zero => exact htail x tr w
   | succ s ih =>
-    refine ih (fun y => (oodStep P idx y).bind tail) (Ftail :=
-      bindKnowledgeStateFunction _ _ (Fbody (Fin.last s)) Ftail)
+    refine ih (protocol
+      input y
+      run oodStep P idx
+      run tail)
+      (Ftail := bindKnowledgeStateFunction _ _ (Fbody (Fin.last s)) Ftail)
       (fun i => hbody i.castSucc) ?_ tr
     rintro y ⟨z, ans, rest⟩ m
     refine (bindKnowledgeStateFunction_extractAlong _ _ (Fbody (Fin.last s)) Ftail y

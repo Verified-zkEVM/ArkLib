@@ -89,11 +89,7 @@ omit [Field F] in
 /-- A message is its low part followed by its high part. -/
 @[simp]
 theorem append_lowPart_highPart {n ℓ : ℕ} (m : Fin (n + ℓ) → F) :
-    Fin.append (lowPart m) (highPart m) = m := by
-  funext i
-  refine Fin.addCases (fun j => ?_) (fun j => ?_) i
-  · simp [lowPart]
-  · simp [highPart]
+    Fin.append (lowPart m) (highPart m) = m := Fin.append_castAdd_natAdd
 
 /-! ## The commit stage -/
 

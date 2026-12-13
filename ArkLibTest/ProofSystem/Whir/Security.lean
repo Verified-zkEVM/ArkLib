@@ -160,6 +160,18 @@ theorem not_multiCandidate_at_four {B : OracleBundle} (o : B.Data) :
     simpa using hmem
   exact hne ((key m₁ h₁).trans (key m₂ h₂).symm)
 
+/-- At `5`, two candidates survive, so the output relation holds even when `keep` is false. -/
+example : oodOutRel (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w)
+    (fun _ _ => False) (oodClaims P1 [()] 5 (oodAnswer P1 [()] 5 (line 1 2)), ()) (line 0 0) :=
+  Or.inr (multiCandidate_at_five (B := OracleBundle.empty) ())
+
+/-- At `4`, only one candidate survives, so the output relation fails when `keep` is false. -/
+example : ¬ oodOutRel (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w)
+    (fun _ _ => False) (oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2)), ()) (line 0 0) := by
+  rintro (⟨_, hkeep⟩ | hmulti)
+  · exact hkeep
+  · exact not_multiCandidate_at_four (B := OracleBundle.empty) () hmulti
+
 /-- Every message has rows below `2 ^ c`, so with `d + 1 = 2 ^ c` the degree hypothesis of the
 folding round is no restriction on the message. -/
 example (m : Fin (2 ^ (3 + 2)) → F17) : RowsSupportLT 3 (2 ^ 2) m := rowsSupportLT_two_pow 3 m
@@ -201,7 +213,7 @@ theorem elems3_complete : ∀ a, a ∈ elems3 := by decide
 def x3 (R : FoldingRound F3 (Fin 3) 1) : FoldStmt R (0 + 1 + 1) × OracleBundle.empty.Data :=
   (⟨⟨0, 0⟩, []⟩, ())
 
-/-- The transcript of one fold with the challenge `2`. -/
+/-- The transcript of one fold with the supplied challenge `r`. -/
 def tr3 (R : FoldingRound F3 (Fin 3) 1) (pre : R.PreChal) (msg : R.Msg) (r : R.Chal) :
     OracleTranscript (foldRoundSpec R) :=
   ⟨pre, ⟨msg, ⟨r, ⟨⟩⟩⟩⟩
@@ -224,7 +236,7 @@ def msg3 : R3.Msg := ((0 : F3), (0 : F3))
 /-- A round message of the scalar fold with loss. -/
 def msg3loss : R3loss.Msg := ((0 : F3), (0 : F3))
 
-/-- The message of two lines `1 + 2 x` and `0 + x`. -/
+/-- The message whose rows encode the lines `1` and `2 + x`. -/
 def m3 : Fin (2 ^ (0 + 1 + 1)) → F3 := ![1, 2, 0, 1]
 
 /-- The exact word of `m3`, with two rows. -/
@@ -290,6 +302,21 @@ def foldRoundKnowledgeStateFunction_computable := @Whir.foldRoundKnowledgeStateF
     (ext3 R3loss pre3loss msg3loss r3loss 3 f3' w3)) = w3)
 
 /-! ## Sequences and blocks of out-of-domain samples -/
+
+open Interactive.Choreo in
+/-- The two-step sequence is knowledge sound for the predicate that fixes the first line. -/
+example :
+    (oracleVerifier (oodSeq (B := OracleBundle.empty) P1 2 [()])).rbrKnowledgeSoundnessOfNodes
+      (W := fun _ _ => Fin (2 ^ (0 + 1)) → F17)
+      (oodInRel (k := 0) (c := 1) (fun _ m => m = line 1 2))
+      (fun _ _ => oodOutRel E1.toEvaluableCode 0 3 (fun _ => w) (fun _ m => m = line 1 2))
+      ⟨uniformDraw (oodSeqSpec F17 F17 2 1)⟩
+      (oodSeqError [()] 2 (ENNReal.ofReal (P1.collisionProbBound 2))) := by
+  have hcard : (candidates E1.toEvaluableCode 0 3 w).card = 2 := by decide
+  exact oodSeq_rbrKnowledgeSoundness (k := 0) (c := 1) (B := OracleBundle.empty) P1 [()]
+    E1.toEvaluableCode 3 (fun _ => w) (fun _ m => m = line 1 2)
+    (OutOfDomainSample.monomial_collisionBound dom17 1) 2 (by decide) 2 (fun _ => hcard.le)
+    covers_unit
 
 -- One sample of the monomial encoding has one collision, so two candidates give `1 / 17`.
 /-- info: true -/

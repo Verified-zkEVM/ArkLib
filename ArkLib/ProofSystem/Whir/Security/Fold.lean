@@ -61,7 +61,7 @@ the same for the folded word at level `j` and the updated claim.
 * **The level of a round.** `foldRound R j` starts at `j + c + 1` bits, but the candidate relation
   at row level `j + 1` is on `(j + 1) + c` bits. The theorems use `foldRoundAt R j`, which is
   `foldRoundOf R j (Nat.add_right_comm j 1 c)` and is the body of `foldLoop`. Its input statement
-  has `j + 1 + c` bits, so `foldRel E (j + 1)` applies to it with no cast.
+  has `j + 1 + c` bits, so `foldRel R E (j + 1)` applies to it with no cast.
 * **The two thresholds.** The threshold `A` is the agreement of the output level, the one that
   `exceptional`, `McaBoundAt` and `NonExceptionalWitnessLift` use for the folded word. A lift of an
   output candidate to the input word loses at most `R.loss` agreements, so the input relation has
@@ -103,7 +103,7 @@ the same for the folded word at level `j` and the updated claim.
   state function is `Choreo.badEventsKnowledgeStateFunction_extractAlong`, which
   `foldRoundKnowledgeStateFunction_extractAlong` specializes to this round.
 * **The loop.** `foldLoopKnowledgeStateFunction` is
-  `Choreo.repeatDownKnowledgeStateFunction` with `foldRel E j (thr j) (word j)` at boundary `j`.
+  `Choreo.repeatDownKnowledgeStateFunction` with `foldRel R E j (thr j) (word j)` at boundary `j`.
   The tail is the loop of no rounds, `foldLoop R 0`, which casts the bit count `0 + c` to `c`. The
   premises on the rounds (`hthr`, `hrow`, `hN`, `hword`, `hmca`, `hL`) are for `j : Fin k`, the
   rounds that the loop runs. A premise at an unused level would ask the starting word to come
@@ -183,12 +183,13 @@ general, so the extractor cannot use `Complete.column`. The cases are:
 
 * **The scalar fold.** It has `growth = 0`, so `Complete.column` at `D = 2 ^ c` applies to every
   message (`RowLiftCompat.of_growth_zero`).
-* **The two affine folds.** The row multiplied by `X` has degree below `d = 2 ^ c - 1`, because
-  `rowDegreeStrict` is set. Suppose that `d + 1 = 2 ^ c ≤ Fintype.card ι`, so that equal
-  evaluations on the domain are equal rows (`ProductEncoding.enc_injective`), that the basis is
-  degree-ordered (the monomial and the novel basis), and that the shift satisfies `MulX.Spec E`.
-  Then the support of the message is below `2 ^ c - 1`, which is the headroom that `MulX.Spec`
-  needs. Without the injectivity of evaluation, equal evaluations do not give the headroom.
+* **The two affine folds.** Suppose that `d + 1 = 2 ^ c ≤ Fintype.card ι`, the basis is
+  degree-ordered (as in the monomial and novel bases), and the shift satisfies `MulX.Spec E`.
+  The deployed fold requires degree strictly below `d` only for the even row, which it passes
+  to `MulX.mulX`. In the equal-degree fold, both rows have degree strictly below `d`,
+  so their combination `F + θ G` passed to `MulX.mulX` does too. By injectivity of evaluation
+  (`ProductEncoding.enc_injective`), each such input row has support below `2 ^ c - 1`, as
+  required by `MulX.Spec`.
 * **A product encoding whose basis is not degree-ordered.** The headroom can fail, and so can this
   statement. The hypothesis is then a genuine assumption on the pair of the round and the
   encoding. -/
@@ -423,8 +424,8 @@ theorem foldRound_knowledgeTerminal (hd : d + 1 = 2 ^ c) (hcard : 2 ^ c ≤ Fint
   by_contra hfail
   exact hbad (.inr ⟨_, hmem, fun h => hfail h.1, heq.symm ▸ hpass⟩)
 
-/-- **The state function of a folding round**, from `foldRel E (j + 1) (A - R.loss) word` to
-`foldRel E j A word'`: the bad-event state function of `foldRoundBadEvents`, whose leaf is
+/-- **The state function of a folding round**, from `foldRel R E (j + 1) (A - R.loss) word` to
+`foldRel R E j A word'`: the bad-event state function of `foldRoundBadEvents`, whose leaf is
 `foldRoundExtract` over the list `elems`. The list must contain every field element
 (`helems`). The state function is computable, since the leaf is a search through a list. -/
 def foldRoundKnowledgeStateFunction (hd : d + 1 = 2 ^ c)
@@ -524,11 +525,11 @@ theorem foldRoundKnowledgeStateFunction_locallyBounded {ε : ℝ≥0∞}
     ⟨prob_foldRoundBad_le R E j d A word hmca hclaim x (hL x) pre msg, fun _ _ => trivial⟩⟩
 
 /-- **Round-by-round knowledge soundness of one folding round**, from
-`foldRel E (j + 1) (A - R.loss) word` to `foldRel E j A word'`, with the uniform sampler, error `0`
-at the pre-challenge, and error `ε + L * claimDegree / |F|` at the challenge. The hypotheses are
-the security properties of the round (`SecurityProperties`), the row-lift compatibility `hrow`,
-the bound `McaBoundAt` with error `ε`, the compatibility `hword` of the words, the degree relation
-`d + 1 = 2 ^ c`, and the bound `L` on the candidate lists of the input. The extractor is
+`foldRel R E (j + 1) (A - R.loss) word` to `foldRel R E j A word'`, with the uniform sampler,
+error `0` at the pre-challenge, and error `ε + L * claimDegree / |F|` at the challenge.
+The hypotheses are the round's security properties (`SecurityProperties`), row-lift compatibility
+`hrow`, the bound `McaBoundAt` with error `ε`, the compatibility `hword` of the words, the degree
+relation `d + 1 = 2 ^ c`, and the bound `L` on the candidate lists of the input. The extractor is
 `foldRoundExtract`. -/
 theorem foldRound_rbrKnowledgeSoundness {ε' : ℕ → ℕ → ℕ → ℝ≥0∞} {ε : ℝ≥0∞}
     (hsec : R.SecurityProperties E ε') (hd : d + 1 = 2 ^ c) (hcard : 2 ^ c ≤ Fintype.card ι)
@@ -555,7 +556,7 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι : Type} [Fintype �
   {B : OracleBundle} (R : FoldingRound F ι c) (E : ProductEncoding F c ι)
 
 /-- **The output relation of the folding loop.** The loop ends with a statement and a witness cast
-from `0 + c` to `c` bits. This is `foldRel E 0 A word` read through the cast. -/
+from `0 + c` to `c` bits. This is `foldRel R E 0 A word` read through the cast. -/
 def foldLoopOutRel (A : ℕ) (word : FoldStmt R (0 + c) × B.Data → ι → Fin (2 ^ 0) → F) :
     OracleVerifier.Output (FoldStmt R c) B → (Fin (2 ^ c) → F) → Prop :=
   fun out w => foldRel R E 0 A word (out.1.cast (Nat.zero_add c).symm, out.2)
@@ -570,7 +571,7 @@ def foldLoopError (k : ℕ) (e : ℕ → ℝ≥0∞) :
 
 /-- **The terminal condition of the loop tail.** The tail of the loop, `foldLoop R 0`, makes no
 check and casts the statement and the witness from `0 + c` to `c` bits. So the output relation
-`foldLoopOutRel` at the cast witness is the input relation `foldRel E 0` at the witness. -/
+`foldLoopOutRel` at the cast witness is the input relation `foldRel R E 0` at the witness. -/
 theorem foldLoopTail_knowledgeTerminal (A : ℕ)
     (word : FoldStmt R (0 + c) × B.Data → ι → Fin (2 ^ 0) → F)
     (x : FoldStmt R (0 + c) × B.Data) (tr : OracleTranscript (foldLoopSpec R 0))
@@ -589,7 +590,7 @@ theorem foldLoopTail_knowledgeTerminal (A : ℕ)
   rw [hcast] at hout
   exact Or.inl hout
 
-/-- **The state function of the loop tail**, from `foldRel E 0 A word` to `foldLoopOutRel`: the
+/-- **The state function of the loop tail**, from `foldRel R E 0 A word` to `foldLoopOutRel`: the
 bad-event state function of the script `foldLoop R 0`, with no bad event. Its leaf casts the
 witness from `c` to `0 + c` bits. -/
 def foldLoopTailKnowledgeStateFunction (A : ℕ)
@@ -623,7 +624,7 @@ theorem foldLoopTailKnowledgeStateFunction_locallyBounded (A : ℕ)
   exact locallyBoundedOfNodes_badEventsKnowledgeStateFunction (foldLoop (B := B) R 0) _ _
     (fun _ => (.done : BadEventTree oracleRoles (foldLoopSpec R 0))) _ (fun _ => trivial) _
 
-/-- **The state function of the folding loop**, from `foldRel E k (thr k) (word k)` to
+/-- **The state function of the folding loop**, from `foldRel R E k (thr k) (word k)` to
 `foldLoopOutRel` at `thr 0`. It is `Choreo.repeatDownKnowledgeStateFunction` of the state functions
 `foldRoundKnowledgeStateFunction` of the rounds `j < k`, with the state function of the tail
 `foldLoopTailKnowledgeStateFunction`. The thresholds satisfy `thr (j + 1) = thr j - R.loss` for
@@ -751,7 +752,7 @@ level `j`, with the word of level `j` the fold of the word of level `j + 1` for 
 round `j < k` satisfy `RowLiftCompat`, let it have `McaBoundAt` with error `ε j`, and let the
 candidate lists of its input have at most `L j` members. The hypotheses are for the rounds that the
 loop runs, so the loop of no rounds does not depend on the other levels. Then the loop is
-round-by-round knowledge sound from `foldRel E k (thr k) (word k)` to `foldLoopOutRel` at
+round-by-round knowledge sound from `foldRel R E k (thr k) (word k)` to `foldLoopOutRel` at
 `thr 0`, with the uniform sampler. The error at the challenge of round `j` is
 `ε j + L j * claimDegree / |F|`, and at its pre-challenge `0`. The proof is derived from the named
 state function `foldLoopKnowledgeStateFunction` and its local bound
