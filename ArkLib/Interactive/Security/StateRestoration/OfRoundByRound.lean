@@ -25,6 +25,10 @@ uniformly. The conclusions use `Verifier.srModel`, which runs the game with the 
 challenge oracle that starts from an empty cache and samples uniformly on a cache miss. None of
 the theorems here starts from a round-by-round bound under another challenge distribution.
 
+The theorems here bound probabilities only. `MeasuredOfRoundByRound` proves the cost-indexed
+form `Verifier.srKnowledgeSoundnessWithResources` from a measured knowledge state function, with
+the same error.
+
 The error bound adds the supremum of the completion path sums to `Q` times the supremum of the
 node errors. With at most `k` challenges per path and node errors at most `e`, the error is at
 most `(Q + k) * e`. For a fixed number of rounds these bounds have the form of those of

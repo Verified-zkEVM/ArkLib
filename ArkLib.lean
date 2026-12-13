@@ -863,6 +863,7 @@ public import ArkLib.Interactive.FiatShamir.Compiler
 public import ArkLib.Interactive.FiatShamir.Completeness
 public import ArkLib.Interactive.FiatShamir.Extractor
 public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
+public import ArkLib.Interactive.FiatShamir.MeasuredKnowledgeSoundness
 public import ArkLib.Interactive.FiatShamir.Soundness
 public import ArkLib.Interactive.Legacy.Execution
 public import ArkLib.Interactive.Legacy.LiftContext
@@ -893,6 +894,7 @@ public import ArkLib.Interactive.NonInteractive.Basic
 public import ArkLib.Interactive.NonInteractive.Composition
 public import ArkLib.Interactive.NonInteractive.LegacyZeroKnowledge
 public import ArkLib.Interactive.NonInteractive.Logged
+public import ArkLib.Interactive.NonInteractive.MeasuredSecurity
 public import ArkLib.Interactive.NonInteractive.Security
 public import ArkLib.Interactive.NonInteractive.ZeroKnowledge
 public import ArkLib.Interactive.Oracle.Accepts
@@ -956,6 +958,8 @@ public import ArkLib.Interactive.Security.Soundness
 public import ArkLib.Interactive.Security.StateRestoration.Completion
 public import ArkLib.Interactive.Security.StateRestoration.Game
 public import ArkLib.Interactive.Security.StateRestoration.Honest
+public import ArkLib.Interactive.Security.StateRestoration.Measured
+public import ArkLib.Interactive.Security.StateRestoration.MeasuredOfRoundByRound
 public import ArkLib.Interactive.Security.StateRestoration.Notions
 public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
 public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.BadKey

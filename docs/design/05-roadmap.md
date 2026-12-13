@@ -189,8 +189,10 @@ compose along a typed path with the exact extractor identity and summed instruct
 That path fold survives the removal of the fixed-round state-restoration game, as do separate
 message and challenge step bounds (`MeasuredStages.ProtocolBudgetAtMost` in
 `Security/RoundByRound/MeasuredExtraction.lean`). The per-role sum bound and the game-return
-identity of the former [state-restoration resource contract][sr-resources] did not survive, and
-their tree version for `srGame` is planned. The remaining bounds are declared instruction bounds;
+identity of the former [state-restoration resource contract][sr-resources] did not survive. Their
+tree version for `srGame` is `Verifier.srKnowledgeSoundnessWithResources`
+(`Security/StateRestoration/Measured.lean`), proved from round-by-round knowledge soundness and
+carried through Fiat–Shamir ([D23](interaction-rebuild/D23-resource-indexed-security.md)). The remaining bounds are declared instruction bounds;
 the [accounting boundary](03a-extractor-efficiency.md#proof-and-accounting-boundary) separates them
 from complete execution and uniform implementation.
 The milestone legend is fixed across the efficiency chapters:
@@ -230,9 +232,11 @@ program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cos
 `extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`). The other native
 clients are acceptance fixtures. The measured straight-line theorems
 (`Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, its oracle and
-Choreo forms) bound the stage programs by one common step bound per move. Two pieces remain open:
-an end-to-end measured knowledge-soundness theorem for FRI, and a measured state-restoration
-theorem. FRI's round-by-round knowledge soundness (`Fri.fri_rbrKnowledgeSoundness`) and its
+Choreo forms) bound the stage programs by one common step bound per move, and so do the measured
+state-restoration and Fiat–Shamir theorems
+(`Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`,
+`Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`). One piece remains
+open: an end-to-end measured knowledge-soundness theorem for FRI. FRI's round-by-round knowledge soundness (`Fri.fri_rbrKnowledgeSoundness`) and its
 stage programs exist. A measured form of
 `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied
 oracle state function, with its local bound, and a lemma that transports `extractAlong` from the

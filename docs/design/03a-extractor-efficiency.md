@@ -88,7 +88,7 @@ notion needs its own statement of what its unbounded form means, with its actual
 | Terminal knowledge soundness | `Extractor.Straightline` | Relation soundness, by the collapse above | Complete execution of the named extractor in its declared access model |
 | Round-by-round knowledge soundness | Legacy `Extractor.RoundByRound`; the backward witness maps of an interaction-layer `KnowledgeStateFunction` | The legacy notion coincides with round-by-round soundness of the induced languages when input-witness types are inhabited; interaction-layer certificates retain their local obligations | Execution of each stage on its available prefix, intermediate witness sizes, and their composition |
 | Special soundness and CWSS | `Extractor.TreeBased`, from the statement, a transcript tree and its leaf witnesses | Each structured accepting tree with valid leaf witnesses yields an input witness, or exhibits an escape event; with a classical selector, the input statement lies in the language of the input relation | Tree processing; a knowledge corollary also bounds obtaining the tree and producing any escape |
-| State-restoration knowledge soundness | `SRExtractor` | One extractor per budget; below | below |
+| State-restoration knowledge soundness | `SRExtractor` | One extractor per budget; below | One extractor for every budget, realized by a measured program within a cost bound (`srKnowledgeSoundnessWithResources`); below |
 
 **Round-by-round knowledge soundness.** The legacy existential notion `rbrKnowledgeSoundness`
 admits a round-by-round extractor built directly by classical choice, so it carries no efficiency
@@ -143,9 +143,12 @@ example, if one fixed input witness is valid for every input, the constant extra
 it has error zero, even when a proposed terminal decoder returns `none` on every valid output.
 
 Efficient extraction also needs the cost of extraction together with replay and simulation of the
-restoration oracle. No state-restoration theorem carries a measured extractor now. The former
-fixed-round wrapper added declared stage accounting, not a replay or running-time bound, and the
-[resource contract](#state-restoration-resource-contract) records it as historical.
+restoration oracle. `Verifier.srKnowledgeSoundnessWithResources` supplies the first part as an
+operation count: one extractor for every budget, the run of a named measured program, with a cost
+bound that may depend on the number of counted prover queries and on the statement. It bounds
+neither replay nor running time. The
+[resource contract](#state-restoration-resource-contract) states what it charges. The former
+fixed-round wrapper, which it replaces, is recorded there as historical.
 
 **Special and coordinate-wise special soundness.** FMN24 requires polynomial-time extraction from a
 tree and derives a knowledge extractor with an expected number of prover executions;
@@ -260,6 +263,8 @@ merely because the security game mentions it.
 | Native measured stages and `programAlong` | see the note below the table | see there |
 | Former state-restoration resource theorem | historical; see the contract below | see there |
 | Native `classicalKnowledgeSoundnessWithResources` from round-by-round knowledge | The classical probability theorem for the named straight-line extractor, the identity between the extractor and the run of the decoder program followed by `programAlong`, and the decoding budget plus the stage bounds along the transcript | The native stage exclusions, the output decoder `D` of the game and the verifier's run |
+| Native `srKnowledgeSoundnessWithResources` from round-by-round knowledge | The state-restoration probability theorem at every query budget for `F.srExtractor decode`, the identity between it and the run of `srProgram`, and the decoding bound plus the stage bounds along the path, uniformly over the path | The native stage exclusions, the payload reader, `readWitness`, the completion of the view and the game's run |
+| Native Fiat–Shamir `knowledgeSoundnessWithResources` from round-by-round knowledge | The NARG probability theorem at every query budget for `E.toNARG`, the identity between it and the run of `FiatShamir.extractorProgram`, and `k • readCost` for the challenge reads plus the state-restoration budget | The native stage exclusions, the decoder `D`, the search for each log entry and the game's run |
 
 **Native measured stages and `programAlong`.** Each selected stage map is realized. Backward path
 composition returns `KnowledgeStateFunction.extractAlong` and sums the stage budgets. Beyond the
@@ -298,16 +303,43 @@ Statement-indexed bounds asserted neither a growth rate nor one uniform executab
 
 [sr-budget]: https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLib/Interactive/Security/StateRestoration/Budget.lean
 
-**Planned.** The tree version for `srGame` is planned and not implemented. It would bound a named
-measured program for `KnowledgeStateFunction.srExtractor` and identify its return with that
-extractor. What survives is the path fold: `MeasuredStages.programAlong` and
-`programAlong_budget_le` compose stage programs along a completed transcript.
-`MeasuredStages.ProtocolBudgetAtMost` supplies separate message and challenge bounds over the
-prefixes at a fixed statement, and `MeasuredStages.BudgetAtMost.protocolBudgetAtMost` turns one
-common stage bound into equal message and challenge bounds. Both live in
-`Security/RoundByRound/MeasuredExtraction.lean`. These bound individual steps. They give neither
-the former sum by role nor the identity between a measured program and the state-restoration
-extractor.
+**Current tree version.** `Security/StateRestoration/Measured.lean` defines the tree version for
+`srGame`. An `SRExtractor.Program` gives a measured program at each statement, path and completed
+view, on the converted output witness and both query logs. The predicate
+`Verifier.srKnowledgeSoundnessWithResources` asks for three things:
+
+- the extractor `E` meets `srKnowledgeSoundnessWith` at every query budget `Q`, with error
+  `error Q`;
+- `E` returns the run of the program on every input (`SRExtractor.RealizedBy`);
+- every completed path of the program costs at most `budget n stmt` on an input whose prover log
+  has `n` counted queries (`MeasuredProgram.CostWithin`).
+
+The cost type `ω` is a parameter: PolyFun's cost language and a change of cost model
+(`MeasuredProgram.mapCost`) instantiate it. `srGame_countedQueries_le` shows that the prover log of
+every supported outcome of a `Q`-bounded prover has at most `Q` counted queries. With it,
+`charge_le` bounds the cost by `budget Q stmt` on the game's outcomes.
+
+`Security/StateRestoration/MeasuredOfRoundByRound.lean` proves the predicate from a measured
+knowledge state function `M`:
+`Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` names the program
+`M.srProgram decodeProgram`, which decodes and then runs `MeasuredStages.programAlong` along the
+completed view. The budget is `decodeBound stmt + (leafBound + moves • stepBound + rootBound)`,
+where `moves` bounds the number of moves on every path. The budget does not grow with `Q`,
+because the program reads no query log. The error is the one of
+`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`, and the `_uniform` form bounds it by
+`(Q + k) * e`.
+
+`FiatShamir/MeasuredKnowledgeSoundness.lean` carries the predicate through the compiler.
+`FiatShamir.extractorProgram` reads the completed view from the verifier log with one read per
+challenge node, at `readCost` each, and then runs the state-restoration program.
+`Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr` concludes
+`NARG.Verifier.knowledgeSoundnessWithResources`
+(`NonInteractive/MeasuredSecurity.lean`) for `E.toNARG` with the same error and the budget
+`k • readCost + budget n stmt`, where `k` bounds the challenge nodes on every path. The answer to a
+read is the log's entry, found without charge. The per-entry charge therefore counts reads, not
+the search for an entry. The corollary
+`Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` combines both
+steps. [D23](interaction-rebuild/D23-resource-indexed-security.md) records the design.
 
 **Current straight-line extraction.** For straight-line extraction outside state restoration,
 `Security/Implications/MeasuredKnowledgeSoundness.lean` is the current measured result:
@@ -327,8 +359,7 @@ fixtures. FRI is a concrete client: [`Fri/MeasuredKnowledge.lean`][fri-measured]
 `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that the composed
 program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cost by
 `extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`). What remains open is
-an end-to-end measured knowledge-soundness theorem for FRI and a measured state-restoration
-theorem. The [native composition priorities](05-roadmap.md#native-resource-composition) own the
+an end-to-end measured knowledge-soundness theorem for FRI. The [native composition priorities](05-roadmap.md#native-resource-composition) own the
 remaining client and resource-closure obligations.
 
 [fri-measured]: ../../ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean
@@ -358,8 +389,9 @@ certificate lives in `ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lea
 certificate remains proposed. Interaction-layer games consume the same measured programs through
 their own adapter: `ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean` defines
 `KnowledgeStateFunction.MeasuredStages` and `MeasuredKnowledgeStateFunction`. The
-[state-restoration resource contract](#state-restoration-resource-contract) is historical, and
-its tree version is planned.
+[state-restoration resource contract](#state-restoration-resource-contract) records the former
+fixed-round version as historical and its tree version in
+`Interactive/Security/StateRestoration/Measured.lean`.
 `MeasuredStages.programAlong` in `MeasuredExtraction.lean` returns a budgeted program for the
 same `KnowledgeStateFunction.extractAlong` on each completed transcript and output witness. Its
 accounting boundary is stated above, rather than being an additional execution-time guarantee.

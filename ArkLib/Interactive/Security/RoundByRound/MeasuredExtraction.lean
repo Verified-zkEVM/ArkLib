@@ -93,9 +93,10 @@ along `tr₂` and, when it returns a witness, the prefix program along `tr₁`. 
 of their budgets.
 `Fri/MeasuredKnowledge.lean` instantiates them for FRI.
 
-Not here yet: a uniform extractor contract for a security game, which also needs a bound on depth
-or size, and the end-to-end straight-line and state-restoration theorems with a measured
-extractor.
+The end-to-end theorems with a measured extractor live elsewhere:
+`Implications/MeasuredKnowledgeSoundness.lean` for straight-line extraction,
+`StateRestoration/MeasuredOfRoundByRound.lean` for the state-restoration game and
+`FiatShamir/MeasuredKnowledgeSoundness.lean` for the Fiat–Shamir compiler.
 
 ## References
 

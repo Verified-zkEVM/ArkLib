@@ -205,8 +205,10 @@ entry says so, the specification is not claimed to be executable.
   stages for knowledge state functions
   (`Interactive/Security/RoundByRound/MeasuredExtraction.lean`).
   Composition (`MeasuredStages.programAlong`) preserves the named extractor and sums its stage
-  budgets. FRI's measured stages are the production client. An end-to-end measured
-  knowledge-soundness theorem for FRI and a measured state-restoration theorem remain open. The
+  budgets. FRI's measured stages are the production client. State-restoration and Fiat–Shamir
+  knowledge soundness have measured forms
+  ([D23](docs/design/interaction-rebuild/D23-resource-indexed-security.md)). An end-to-end
+  measured knowledge-soundness theorem for FRI remains open. The
   [extractor-efficiency design](docs/design/03a-extractor-efficiency.md) states their accounting scope.
 - **Commitment games**: binding and extractability experiments that keep the oracle state left by
   setup ([`Commitments/Functional/Basic.lean`](ArkLib/Commitments/Functional/Basic.lean)).
