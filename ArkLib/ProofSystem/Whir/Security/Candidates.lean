@@ -30,8 +30,9 @@ accessors of the same relation.
   positions.
 * `Whir.CandidateRel C k A word claims`: a message is a candidate for the word of the input and
   satisfies every pending claim.
-* `Whir.UniqueCandidateRel C k A word claims`: the same, and no other message satisfies
-  `CandidateRel`.
+* `Whir.MultiCandidate C k A word claims x`: at the input `x`, two distinct messages satisfy
+  `CandidateRel`. It is the failure of uniqueness, and the stages that make a candidate unique
+  state their output as "the message is a candidate, or `MultiCandidate` holds".
 
 ## Main statements
 
@@ -43,6 +44,8 @@ accessors of the same relation.
 * `Whir.card_candidates_le_johnson`: the Johnson bound for the candidate list.
 * `Whir.card_candidates_le_johnson_productEncoding`: the same for a product encoding on a domain
   of at least `2 ^ c` points.
+* `Whir.MultiCandidate.mono`: more claims mean fewer candidates, so `MultiCandidate` for more
+  claims gives `MultiCandidate` for fewer.
 
 ## Implementation notes
 
@@ -176,22 +179,25 @@ def CandidateRel (C : EvaluableCode F c ι) (k A : ℕ)
     S × B.Data → (Fin (2 ^ (k + c)) → F) → Prop :=
   fun x m => m ∈ candidates C k A (word x) ∧ AllHold (claims x) m
 
-/-- **The unique candidate relation.** The message `m` satisfies `CandidateRel`, and every message
-that satisfies `CandidateRel` at the same input is `m`. -/
-def UniqueCandidateRel (C : EvaluableCode F c ι) (k A : ℕ)
+/-- **Two candidates at one input.** At the input `x`, two distinct messages are candidates for the
+word with threshold `A` that satisfy every pending claim (`CandidateRel`). Its negation says that
+the input has at most one candidate. -/
+def MultiCandidate (C : EvaluableCode F c ι) (k A : ℕ)
     (word : S × B.Data → ι → Fin (2 ^ k) → F)
-    (claims : S × B.Data → List (LinearClaim F (k + c))) :
-    S × B.Data → (Fin (2 ^ (k + c)) → F) → Prop :=
-  fun x m => CandidateRel C k A word claims x m ∧
-    ∀ m', CandidateRel C k A word claims x m' → m' = m
+    (claims : S × B.Data → List (LinearClaim F (k + c)))
+    (x : S × B.Data) : Prop :=
+  ∃ m₁ m₂, m₁ ≠ m₂ ∧ CandidateRel C k A word claims x m₁ ∧ CandidateRel C k A word claims x m₂
 
-/-- A unique candidate is a candidate. -/
-theorem UniqueCandidateRel.candidateRel {C : EvaluableCode F c ι} {k A : ℕ}
+/-- **More claims mean fewer candidates.** Suppose every message that satisfies the claims
+`claims' x` satisfies the claims `claims x`. If two candidates satisfy `claims' x`, they satisfy
+`claims x`, so `MultiCandidate` for `claims'` gives `MultiCandidate` for `claims`. -/
+theorem MultiCandidate.mono {C : EvaluableCode F c ι} {k A : ℕ}
     {word : S × B.Data → ι → Fin (2 ^ k) → F}
-    {claims : S × B.Data → List (LinearClaim F (k + c))} {x : S × B.Data}
-    {m : Fin (2 ^ (k + c)) → F} (h : UniqueCandidateRel C k A word claims x m) :
-    CandidateRel C k A word claims x m :=
-  h.1
+    {claims claims' : S × B.Data → List (LinearClaim F (k + c))} {x : S × B.Data}
+    (h : ∀ m, AllHold (claims' x) m → AllHold (claims x) m)
+    (hm : MultiCandidate C k A word claims' x) : MultiCandidate C k A word claims x := by
+  obtain ⟨m₁, m₂, hne, h₁, h₂⟩ := hm
+  exact ⟨m₁, m₂, hne, ⟨h₁.1, h m₁ h₁.2⟩, ⟨h₂.1, h m₂ h₂.2⟩⟩
 
 end Relations
 

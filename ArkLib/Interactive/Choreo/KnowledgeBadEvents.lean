@@ -28,6 +28,8 @@ as it is: its output relation has the form `fun _ _ => relOut`.
 
 ## Main statements
 
+* `Choreo.badEventsKnowledgeStateFunction_extractAlong`: its extractor along a transcript is the
+  leaf map applied to the output witness.
 * `Choreo.locallyBoundedOfNodes_badEventsKnowledgeStateFunction`: it is locally bounded by the
   errors of bounded bad events.
 * `Choreo.oracleVerifier_rbrKnowledgeSoundness_of_badEvents`: bounded bad events, and a leaf map
@@ -81,6 +83,24 @@ def badEventsKnowledgeStateFunction
   KnowledgeStateFunction.ofBadEvents relIn _ bad leaf fun x tr w hacc =>
     have hiff := oracleVerifier_validAcceptance_iff s x.1 x.2 tr {out | relOut out w}
     hterminal x tr w (hiff.1 hacc).1 (hiff.1 hacc).2
+
+/-- **The extractor of the bad-event state function is the leaf map.** Along every transcript `tr`,
+the state function `badEventsKnowledgeStateFunction` extracts from the output witness `w` the
+input witness `leaf x tr w`: every step map is the identity and the root map is `some`. -/
+theorem badEventsKnowledgeStateFunction_extractAlong
+    (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
+    (relIn : StmtIn × In.Data → Wit → Prop)
+    (relOut : OracleVerifier.Output StmtOut Out → WitOut → Prop)
+    (bad : StmtIn × In.Data → BadEventTree oracleRoles p)
+    (leaf : StmtIn × In.Data → OracleTranscript p → WitOut → Wit)
+    (hterminal : ∀ x tr w,
+      (∀ chk ∈ ((s x.1).eval x.2 tr).1, chk.holds = true) →
+      relOut (((s x.1).eval x.2 tr).2.1, ((s x.1).eval x.2 tr).2.2) w →
+      relIn x (leaf x tr w) ∨ (bad x).Occurs tr)
+    (x : StmtIn × In.Data) (tr : OracleTranscript p) (w : WitOut) :
+    (badEventsKnowledgeStateFunction s relIn relOut bad leaf hterminal).extractAlong x tr w =
+      some (leaf x tr w) := by
+  sorry
 
 /-- **The bad-event state function of a script is locally bounded** by the errors `ε` of bounded
 bad events (`KnowledgeStateFunction.locallyBoundedOfNodes_ofBadEvents`). -/

@@ -17,11 +17,11 @@ Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17`.
   threshold `4`, and none at threshold `6`.
 * **An out-of-domain sample that separates.** The two lines meet at one point of the field. At any
   other challenge the answers differ, and no two candidates collide (`oodCollision`). The answers
-  of the first line leave only that line among the candidates, which is the unique candidate
-  relation of `oodStep`.
+  of the first line leave only that line among the candidates, so `MultiCandidate` fails.
 * **An out-of-domain sample that collides.** At the point where the lines meet, both give the same
-  answer, and the two candidates collide.
-* **The statements.** The lemma `oodStep_unique_of_not_collision` and the degree lemma
+  answer, so both lines satisfy the claims of the answer, `MultiCandidate` holds, and
+  `oodCollision_of_multiCandidate` gives the collision.
+* **The statements.** The lemma `oodCollision_of_multiCandidate` and the degree lemma
   `rowsSupportLT_two_pow` apply at these fixtures. `#print axioms` of every theorem of the module
   is guarded. A theorem whose proof is open lists `sorryAx`.
 
@@ -85,33 +85,69 @@ example : oodCollision (k := 0) (c := 1) P1 (candidates E1.toEvaluableCode 0 3 w
   unfold oodCollision AgreeOnWeights
   decide
 
-/-- With the honest answer of the first line at the separating challenge `4`, the first line is the
-only candidate that satisfies the claims of the answer. -/
-example : ((candidates E1.toEvaluableCode 0 3 w).filter fun m =>
+/-- The single answer index covers the sample. -/
+theorem covers_unit : CoversIdx [()] := fun _ => by simp
+
+/-- The word of the fixture, read from any oracle data. -/
+abbrev wordOf {B : OracleBundle} (_ : List (LinearClaim F17 (0 + 1)) × B.Data) :
+    Fin 6 → Fin (2 ^ 0) → F17 := w
+
+/-- The first line is a candidate at threshold `3`. -/
+theorem line12_mem : line 1 2 ∈ candidates E1.toEvaluableCode 0 3 w := by decide
+
+/-- The second line is a candidate at threshold `3`. -/
+theorem line35_mem : line 3 5 ∈ candidates E1.toEvaluableCode 0 3 w := by decide
+
+/-- At the challenge `5`, the first line satisfies the claims of its own answer. -/
+theorem line12_holds_five :
+    AllHold (oodClaims P1 [()] 5 (oodAnswer P1 [()] 5 (line 1 2))) (line 1 2) := by
+  unfold AllHold oodClaims
+  decide
+
+/-- At the challenge `5`, the second line satisfies the claims of the first line's answer. -/
+theorem line35_holds_five :
+    AllHold (oodClaims P1 [()] 5 (oodAnswer P1 [()] 5 (line 1 2))) (line 3 5) := by
+  unfold AllHold oodClaims
+  decide
+
+/-- At the colliding challenge `5`, both lines satisfy the claims of the answer of the first line,
+so two distinct candidates satisfy the claims, and `MultiCandidate` holds. -/
+theorem multiCandidate_at_five {B : OracleBundle} (o : B.Data) :
+    MultiCandidate E1.toEvaluableCode 0 3 wordOf (fun y => y.1)
+      ([] ++ oodClaims P1 [()] 5 (oodAnswer P1 [()] 5 (line 1 2)), o) :=
+  ⟨line 1 2, line 3 5, by decide, ⟨line12_mem, line12_holds_five⟩,
+    ⟨line35_mem, line35_holds_five⟩⟩
+
+/-- `MultiCandidate` after the step gives the collision at `5`, by
+`oodCollision_of_multiCandidate`. -/
+example {B : OracleBundle} (o : B.Data) :
+    oodCollision (k := 0) (c := 1) P1 (candidates E1.toEvaluableCode 0 3 w) 5 :=
+  oodCollision_of_multiCandidate (k := 0) (c := 1) (B := B) P1 [()] covers_unit
+    E1.toEvaluableCode 3 (fun _ => w) [] o 5 (oodAnswer P1 [()] 5 (line 1 2))
+    (multiCandidate_at_five o)
+
+/-- At the separating challenge `4`, the first line is the only candidate that satisfies the claims
+of its own answer. -/
+theorem filter_at_four : ((candidates E1.toEvaluableCode 0 3 w).filter fun m =>
     AllHold (oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2))) m) = {line 1 2} := by
   unfold AllHold oodClaims
   decide
 
-/-- At the colliding challenge `5`, both lines satisfy the claims of the answer of the first
-line. -/
-example : ((candidates E1.toEvaluableCode 0 3 w).filter fun m =>
-    AllHold (oodClaims P1 [()] 5 (oodAnswer P1 [()] 5 (line 1 2))) m) =
-      {line 1 2, line 3 5} := by
-  unfold AllHold oodClaims
-  decide
-
-/-- The single answer index covers the sample. -/
-theorem covers_unit : CoversIdx [()] := fun _ => by simp
-
-/-- The no-collision lemma of `oodStep` applies to the fixture. -/
-example {B : OracleBundle} (word : B.Data → Fin 6 → Fin (2 ^ 0) → F17)
-    (cls : List (LinearClaim F17 (0 + 1))) (o : B.Data) (ans : Fin [()].length → F17)
-    (hz : ¬ oodCollision (k := 0) (c := 1) P1 (candidates E1.toEvaluableCode 0 3 (word o)) 4)
-    (m : Fin (2 ^ (0 + 1)) → F17)
-    (hm : oodCandidateRel E1.toEvaluableCode 0 3 word (cls ++ oodClaims P1 [()] 4 ans, o) m) :
-    oodUniqueCandidateRel E1.toEvaluableCode 0 3 word (cls ++ oodClaims P1 [()] 4 ans, o) m :=
-  oodStep_unique_of_not_collision (k := 0) (c := 1) (B := B) P1 [()] covers_unit
-    E1.toEvaluableCode 3 word cls o 4 ans hz m hm
+/-- At the separating challenge `4`, two distinct candidates cannot both satisfy the claims of the
+answer of the first line, so `MultiCandidate` fails. -/
+theorem not_multiCandidate_at_four {B : OracleBundle} (o : B.Data) :
+    ¬ MultiCandidate E1.toEvaluableCode 0 3 wordOf (fun y => y.1)
+      ([] ++ oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2)), o) := by
+  rintro ⟨m₁, m₂, hne, h₁, h₂⟩
+  have key : ∀ m, CandidateRel E1.toEvaluableCode 0 3 wordOf (fun y => y.1)
+      ([] ++ oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2)), o) m → m = line 1 2 := by
+    intro m hm
+    have hmem : m ∈ (candidates E1.toEvaluableCode 0 3 w).filter fun m =>
+        AllHold (oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2))) m :=
+      Finset.mem_filter.mpr ⟨hm.1, hm.2⟩
+    rw [filter_at_four] at hmem
+    simpa using hmem
+  exact hne ((key m₁ h₁).trans (key m₂ h₂).symm)
 
 /-- Every message has rows below `2 ^ c`, so with `d + 1 = 2 ^ c` the degree hypothesis of the
 folding round is no restriction on the message. -/
@@ -189,13 +225,22 @@ example (m : Fin (2 ^ (3 + 2)) → F17) : RowsSupportLT 3 (2 ^ 2) m := rowsSuppo
 #guard_msgs in
 #print axioms Whir.card_candidates_le_johnson_productEncoding
 
-/-- info: 'Whir.UniqueCandidateRel.candidateRel' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
+/-- info: 'Whir.MultiCandidate.mono' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Whir.UniqueCandidateRel.candidateRel
+#print axioms Whir.MultiCandidate.mono
+
+/-- info: 'Whir.oodCollision_of_multiCandidate' depends on axioms:
+[propext, sorryAx, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.oodCollision_of_multiCandidate
+
+/-- info: 'Whir.oodBlockCollision_of_multiCandidate' depends on axioms:
+[propext, sorryAx, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.oodBlockCollision_of_multiCandidate
 
 /-- info: 'Whir.oodStep_knowledgeTerminal' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
+[propext, sorryAx, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodStep_knowledgeTerminal
 
@@ -219,18 +264,13 @@ example (m : Fin (2 ^ (3 + 2)) → F17) : RowsSupportLT 3 (2 ^ 2) m := rowsSuppo
 #guard_msgs in
 #print axioms Whir.oodStep_rbrKnowledgeSoundness
 
-/-- info: 'Whir.oodStep_cand_rbrKnowledgeSoundness' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Whir.oodStep_cand_rbrKnowledgeSoundness
-
-/-- info: 'Whir.oodStep_unique_of_not_collision' depends on axioms:
+/-- info: 'Whir.oodStepOut_rbrKnowledgeSoundness' depends on axioms:
 [propext, sorryAx, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Whir.oodStep_unique_of_not_collision
+#print axioms Whir.oodStepOut_rbrKnowledgeSoundness
 
 /-- info: 'Whir.oodBlock_knowledgeTerminal' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
+[propext, sorryAx, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlock_knowledgeTerminal
 
@@ -253,16 +293,6 @@ example (m : Fin (2 ^ (3 + 2)) → F17) : RowsSupportLT 3 (2 ^ 2) m := rowsSuppo
 [propext, sorryAx, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodBlock_rbrKnowledgeSoundness
-
-/-- info: 'Whir.oodBlock_unique_of_not_collision' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Whir.oodBlock_unique_of_not_collision
-
-/-- info: 'Whir.oodUniqueCandidateRel_append' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Whir.oodUniqueCandidateRel_append
 
 /-- info: 'Whir.oodSeq_rbrKnowledgeSoundness' depends on axioms:
 [propext, sorryAx, Classical.choice, Quot.sound] -/
@@ -309,5 +339,49 @@ example (m : Fin (2 ^ (3 + 2)) → F17) : RowsSupportLT 3 (2 ^ 2) m := rowsSuppo
 [propext, sorryAx, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldLoop_rbrKnowledgeSoundness
+
+/-- info: 'Interactive.Choreo.badEventsKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, sorryAx, Quot.sound] -/
+#guard_msgs in
+#print axioms Interactive.Choreo.badEventsKnowledgeStateFunction_extractAlong
+
+/-- info: 'WhirSecurityTest.covers_unit' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms WhirSecurityTest.covers_unit
+
+/-- info: 'WhirSecurityTest.line12_mem' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms WhirSecurityTest.line12_mem
+
+/-- info: 'WhirSecurityTest.line35_mem' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms WhirSecurityTest.line35_mem
+
+/-- info: 'WhirSecurityTest.line12_holds_five' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms WhirSecurityTest.line12_holds_five
+
+/-- info: 'WhirSecurityTest.line35_holds_five' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms WhirSecurityTest.line35_holds_five
+
+/-- info: 'WhirSecurityTest.multiCandidate_at_five' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms WhirSecurityTest.multiCandidate_at_five
+
+/-- info: 'WhirSecurityTest.filter_at_four' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms WhirSecurityTest.filter_at_four
+
+/-- info: 'WhirSecurityTest.not_multiCandidate_at_four' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms WhirSecurityTest.not_multiCandidate_at_four
 
 end WhirSecurityTest

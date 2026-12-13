@@ -13,25 +13,28 @@ public import ArkLib.ProofSystem.Whir.Stage.Sample
 /-!
 # Round-by-round knowledge of the out-of-domain samples of WHIR
 
-An out-of-domain sample turns a list of candidates into one candidate. The verifier draws a
-challenge `z`, the prover announces the answers at `z`, and the answers become pending claims. Two
-distinct candidates both satisfy the new claims only if they agree on all the weights at `z`
+An out-of-domain sample turns a list of candidates into at most one candidate. The verifier draws
+a challenge `z`, the prover announces the answers at `z`, and the answers become pending claims.
+Two distinct candidates both satisfy the new claims only if they agree on all the weights at `z`
 (`AgreeOnWeights`), and a collision bound (`OutOfDomainSample.CollisionBound`) makes that rare.
 
 This module proves round-by-round knowledge soundness of the three sampling stages `oodStep`,
 `oodBlock` and `oodSeq` (`Stage/Sample.lean`), with one bad event at each challenge: two distinct
-candidates of the word of the input agree on all weights at `z`. The input relation is
-`CandidateRel` and the output relation is `UniqueCandidateRel`. The extractor is the identity,
+candidates of the word of the input agree on all weights at `z`. The extractor is the identity,
 since the stages keep the prover's message.
 
 The word is read from the oracle data by an accessor `word : B.Data → ι → Fin (2 ^ k) → F`, not by
 a fixed slot, so the same lemma serves the old word of a level, and the new word that the commit
-stage adds.
+stage adds. Every stage also preserves a predicate `keep` on the oracle data and the message. A
+later stage uses it for the closeness of the message to the old word.
 
 ## Main definitions
 
-* `Whir.oodCandidateRel`, `Whir.oodUniqueCandidateRel`: the input and output relations of the
-  sampling stages.
+* `Whir.oodInRel`: the input relation of a sampling stage. The message satisfies `keep` and the
+  pending claims.
+* `Whir.oodOutRel`: the output relation. The message is a candidate for the word that satisfies
+  `keep` and the pending claims, or `MultiCandidate` holds: two distinct candidates satisfy the
+  pending claims.
 * `Whir.oodCollision`: two distinct members of a list agree on all weights at `z`.
 * `Whir.oodStepBadEvents`, `Whir.oodBlockBadEvents`: the bad event at the challenge of a step and
   of a block.
@@ -40,33 +43,36 @@ stage adds.
 
 ## Main statements
 
+* `Whir.oodCollision_of_multiCandidate`, `Whir.oodBlockCollision_of_multiCandidate`: if two
+  distinct candidates satisfy the claims of the answers at `z`, then `z` is a collision.
 * `Whir.prob_oodStepBad_le`, `Whir.prob_oodBlockBad_le`: the collision bound
   `OutOfDomainSample.collisionProbBound` for a uniform challenge.
-* `Whir.oodStep_unique_of_not_collision`, `Whir.oodBlock_unique_of_not_collision`: if the
-  challenge is not a collision, every candidate that satisfies the new claims is the only one.
-* `Whir.oodStep_rbrKnowledgeSoundness`, `Whir.oodBlock_rbrKnowledgeSoundness`,
-  `Whir.oodSeq_rbrKnowledgeSoundness`: round-by-round knowledge soundness of the stages.
+* `Whir.oodStep_rbrKnowledgeSoundness`, `Whir.oodBlock_rbrKnowledgeSoundness`: round-by-round
+  knowledge soundness of a step and of a block, from `oodInRel` to `oodOutRel`.
+* `Whir.oodStepOut_rbrKnowledgeSoundness`: a later step keeps `oodOutRel` with error `0`.
+* `Whir.oodSeq_rbrKnowledgeSoundness`: the sequence of steps, from `oodInRel` to `oodOutRel`.
 
 ## Implementation notes
 
-* **The terminal condition is immediate.** The framework asks that a valid output witness give an
-  input witness or a bad event (`Choreo.badEventsKnowledgeStateFunction`). `UniqueCandidateRel` is
-  `CandidateRel` and one more clause, and the claims of the input are among those of the output,
-  so the input relation holds at the output witness with no bad event. The bad event and its
-  bound record where the uniqueness comes from, and `oodStep_unique_of_not_collision` is the
-  converse that uses them: with no collision at `z`, every candidate of the output claims is
-  unique.
+* **The output is a disjunction.** A sample does not make a candidate unique, since a collision
+  can leave two candidates. The output relation therefore says that the message is a candidate
+  that satisfies `keep`, or `MultiCandidate` holds. The terminal condition of the state function
+  splits on the two cases. In the first, the claims of the input are among the pending claims of
+  the output, so the input relation holds at the output witness. In the second,
+  `oodCollision_of_multiCandidate` gives a collision at the challenge, which is the bad event.
+  The identity leaf is correct in both cases.
+* **No candidacy in the input.** `oodInRel` does not say that the message is a candidate for the
+  word. The commit stage before a sample commits the new word of the message, and it cannot
+  constrain the candidates of that word.
 * **The word does not depend on the statement.** The accessor `word : B.Data → …` reads the oracle
   data only. The stages pass the oracles through, so the same word is read before and after the
   stage.
-* **One loop of steps.** `oodSeq` is a loop of `oodStep`. Uniqueness does not pass backward from
-  the claims of a later step to those of an earlier step (a candidate of the earlier claims need
-  not satisfy the later claims). The proof composes steps that keep `CandidateRel` through
-  `Choreo.rbrKnowledgeSoundness_repeatUp_uniform` and ends with a script that outputs
-  `UniqueCandidateRel`. Step `0` has the collision bad event and the other steps have none (error
-  `0`): one collision-free challenge makes the candidate unique, and further claims keep it unique
-  (`oodUniqueCandidateRel_append`). `oodStep_cand_rbrKnowledgeSoundness` is the step lemma with
-  any bad event, from `oodCandidateRel` to itself.
+* **One loop of steps.** `oodSeq` is a loop of `oodStep`. Step `0` is a step from `oodInRel` to
+  `oodOutRel`, with the collision bad event. Every later step goes from `oodOutRel` to itself
+  with error `0` and no bad event (`oodStepOut_rbrKnowledgeSoundness`): added claims only remove
+  candidates, so `MultiCandidate.mono` keeps the second disjunct. The proof composes the steps
+  with `Choreo.rbrKnowledgeSoundness_repeatUp_uniform`. A sequence of no steps would need
+  candidacy in the input, so `oodSeq_rbrKnowledgeSoundness` assumes `0 < s`.
 
 ## References
 
@@ -88,18 +94,24 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι : Type} [Fintype �
 
 /-! ## Relations and collisions -/
 
-/-- **The input relation of a sampling stage.** The message is a candidate of threshold `A` for the
-word that `word` reads from the oracle data, and every pending claim holds on it. -/
-abbrev oodCandidateRel (C : EvaluableCode F c ι) (k A : ℕ) (word : B.Data → ι → Fin (2 ^ k) → F) :
+/-- **The input relation of a sampling stage.** The message satisfies the preserved predicate
+`keep` on the oracle data, and every pending claim holds on it. It does not say that the message is
+a candidate for the new word, because the commit stage before a sample cannot constrain the
+candidates of that word. -/
+def oodInRel (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop) :
     List (LinearClaim F (k + c)) × B.Data → (Fin (2 ^ (k + c)) → F) → Prop :=
-  CandidateRel C k A (fun x => word x.2) (fun x => x.1)
+  fun x m => keep x.2 m ∧ AllHold x.1 m
 
-/-- **The output relation of a sampling stage.** The message is the only candidate of threshold `A`
-for the word that satisfies the pending claims. -/
-abbrev oodUniqueCandidateRel (C : EvaluableCode F c ι) (k A : ℕ)
-    (word : B.Data → ι → Fin (2 ^ k) → F) :
+/-- **The output relation of a sampling stage.** Either the message is a candidate for the word
+that satisfies the pending claims and `keep`, or two distinct candidates satisfy the pending
+claims (`MultiCandidate`). The second case is where a collision of the challenge is the bad
+event. -/
+def oodOutRel (C : EvaluableCode F c ι) (k A : ℕ) (word : B.Data → ι → Fin (2 ^ k) → F)
+    (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop) :
     List (LinearClaim F (k + c)) × B.Data → (Fin (2 ^ (k + c)) → F) → Prop :=
-  UniqueCandidateRel C k A (fun x => word x.2) (fun x => x.1)
+  fun x m =>
+    (CandidateRel C k A (fun y => word y.2) (fun y => y.1) x m ∧ keep x.2 m) ∨
+      MultiCandidate C k A (fun y => word y.2) (fun y => y.1) x
 
 /-- **A collision at `z`.** Two distinct members of the list `L` agree on all weights that the
 challenge `z` selects. -/
@@ -107,12 +119,38 @@ def oodCollision {Chal' Idx' : Type} (P : OutOfDomainSample F (k + c) Chal' Idx'
     (L : Finset (Fin (2 ^ (k + c)) → F)) (z : Chal') : Prop :=
   ∃ m ∈ L, ∃ m' ∈ L, m ≠ m' ∧ AgreeOnWeights (P.weights z) m m'
 
+/-- **Two candidates after a step give a collision.** Let `idx` cover all answer indices. If two
+distinct candidates for the word satisfy the claims `cls` and the claims of the answer `ans` at
+`z`, then both give the answers `ans` on every weight, so they agree on all weights at `z`
+(`agreeOnWeights_iff_oodAnswer`), and `z` is a collision. -/
+theorem oodCollision_of_multiCandidate (P : OutOfDomainSample F (k + c) Chal Idx)
+    (idx : List Idx) (hidx : CoversIdx idx) (C : EvaluableCode F c ι) (A : ℕ)
+    (word : B.Data → ι → Fin (2 ^ k) → F) (cls : List (LinearClaim F (k + c))) (o : B.Data)
+    (z : Chal) (ans : Fin idx.length → F)
+    (h : MultiCandidate C k A (fun y => word y.2) (fun y => y.1)
+      (cls ++ oodClaims P idx z ans, o)) :
+    oodCollision P (candidates C k A (word o)) z := by
+  sorry
+
+/-- **Two candidates after a block give a collision.** The block analogue of
+`oodCollision_of_multiCandidate`: two distinct candidates that satisfy the claims of the block
+answers `ans` at the challenges `z` agree on all weights of the block `P.block s` at `z`. -/
+theorem oodBlockCollision_of_multiCandidate (P : OutOfDomainSample F (k + c) Chal Idx) (s : ℕ)
+    (idx : List Idx) (hidx : CoversIdx idx) (C : EvaluableCode F c ι) (A : ℕ)
+    (word : B.Data → ι → Fin (2 ^ k) → F) (cls : List (LinearClaim F (k + c))) (o : B.Data)
+    (z : Fin s → Chal) (ans : Fin s → Fin idx.length → F)
+    (h : MultiCandidate C k A (fun y => word y.2) (fun y => y.1)
+      (cls ++ oodBlockClaims P s idx z ans, o)) :
+    oodCollision (P.block s) (candidates C k A (word o)) z := by
+  sorry
+
 /-! ## One out-of-domain step -/
 
 section Step
 
 variable (P : OutOfDomainSample F (k + c) Chal Idx) (idx : List Idx) (C : EvaluableCode F c ι)
   (A : ℕ) (word : B.Data → ι → Fin (2 ^ k) → F)
+  (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop)
 
 /-- **The bad events of `oodStep`**, at the input `x`. The challenge `z` is bad when two distinct
 candidates for the word agree on all weights at `z`. The answer has no event. -/
@@ -121,33 +159,35 @@ def oodStepBadEvents (x : List (LinearClaim F (k + c)) × B.Data) :
   .oracleChallenge (fun z => oodCollision P (candidates C k A (word x.2)) z) fun _ =>
     .message fun _ => .done
 
-/-- **The terminal condition of `oodStep`.** A valid output witness is a valid input witness. The
-output relation is the input relation and uniqueness, and the claims of the input are among the
-output claims. -/
-theorem oodStep_knowledgeTerminal (x : List (LinearClaim F (k + c)) × B.Data)
+/-- **The terminal condition of `oodStep`.** Let `idx` cover all answer indices. If the output
+witness satisfies `oodOutRel`, then it satisfies `oodInRel` at the input, or the challenge is a
+collision. In the first disjunct of the output, the claims of the input are among the output
+claims. In the second, `oodCollision_of_multiCandidate` gives the collision. -/
+theorem oodStep_knowledgeTerminal (hidx : CoversIdx idx)
+    (x : List (LinearClaim F (k + c)) × B.Data)
     (tr : OracleTranscript (oodStepSpec F Chal idx.length)) (w : Fin (2 ^ (k + c)) → F)
-    (hout : oodUniqueCandidateRel C k A word
+    (hout : oodOutRel C k A word keep
       (((oodStep (B := B) P idx x.1).eval x.2 tr).2.1,
         ((oodStep (B := B) P idx x.1).eval x.2 tr).2.2) w) :
-    oodCandidateRel C k A word x w ∨ (oodStepBadEvents P idx C A word x).Occurs tr := by
-  obtain ⟨z, ans, ⟨⟩⟩ := tr
-  exact Or.inl ⟨hout.1.1, ((allHold_append _ _ _).1 hout.1.2).1⟩
+    oodInRel keep x w ∨ (oodStepBadEvents P idx C A word x).Occurs tr := by
+  sorry
 
-/-- **The state function of `oodStep`**, from `oodCandidateRel` to `oodUniqueCandidateRel`: the
-bad-event state function of `oodStepBadEvents`, whose leaf is the identity. -/
-def oodStepKnowledgeStateFunction :
+/-- **The state function of `oodStep`**, from `oodInRel` to `oodOutRel`: the bad-event state
+function of `oodStepBadEvents`, whose leaf is the identity. -/
+def oodStepKnowledgeStateFunction (hidx : CoversIdx idx) :
     (oracleVerifier (oodStep (B := B) P idx)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k + c)) → F) (oodCandidateRel C k A word)
-      (fun _ _ => oodUniqueCandidateRel C k A word) :=
-  badEventsKnowledgeStateFunction (oodStep (B := B) P idx) (oodCandidateRel C k A word)
-    (oodUniqueCandidateRel C k A word) (oodStepBadEvents P idx C A word) (fun _ _ w => w)
-    fun x tr w _ hout => oodStep_knowledgeTerminal P idx C A word x tr w hout
+      (W := fun _ _ => Fin (2 ^ (k + c)) → F) (oodInRel keep)
+      (fun _ _ => oodOutRel C k A word keep) :=
+  badEventsKnowledgeStateFunction (oodStep (B := B) P idx) (oodInRel keep)
+    (oodOutRel C k A word keep) (oodStepBadEvents P idx C A word) (fun _ _ w => w)
+    fun x tr w _ hout => oodStep_knowledgeTerminal P idx C A word keep hidx x tr w hout
 
 /-- **The extractor of `oodStep` is the identity**: along every transcript it returns the output
 witness. -/
-theorem oodStepKnowledgeStateFunction_extractAlong (x : List (LinearClaim F (k + c)) × B.Data)
+theorem oodStepKnowledgeStateFunction_extractAlong (hidx : CoversIdx idx)
+    (x : List (LinearClaim F (k + c)) × B.Data)
     (tr : OracleTranscript (oodStepSpec F Chal idx.length)) (w : Fin (2 ^ (k + c)) → F) :
-    (oodStepKnowledgeStateFunction P idx C A word).extractAlong x tr w = some w := by
+    (oodStepKnowledgeStateFunction P idx C A word keep hidx).extractAlong x tr w = some w := by
   sorry
 
 variable [SampleableType Chal]
@@ -165,63 +205,44 @@ theorem prob_oodStepBad_le [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound) 
 /-- **The state function of `oodStep` is locally bounded**, with the uniform sampler and the error
 `ENNReal.ofReal (P.collisionProbBound L)` at the challenge. -/
 theorem oodStepKnowledgeStateFunction_locallyBounded [Fintype Chal] [Fintype Idx]
-    (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes (oodStepKnowledgeStateFunction P idx C A word)
+    (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
+    (hidx : CoversIdx idx) :
+    KnowledgeStateFunction.LocallyBoundedOfNodes
+      (oodStepKnowledgeStateFunction P idx C A word keep hidx)
       ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩
       (fun _ => ENNReal.ofReal (P.collisionProbBound L)) :=
   locallyBoundedOfNodes_badEventsKnowledgeStateFunction (oodStep (B := B) P idx) _ _
     (oodStepBadEvents P idx C A word) _
     (fun x => ⟨prob_oodStepBad_le P C A word hP L x.2 (hL x.2), fun _ _ _ => trivial⟩)
-    fun x tr w _ hout => oodStep_knowledgeTerminal P idx C A word x tr w hout
+    fun x tr w _ hout => oodStep_knowledgeTerminal P idx C A word keep hidx x tr w hout
 
-/-- **Round-by-round knowledge soundness of `oodStep`**, from `oodCandidateRel` to
-`oodUniqueCandidateRel`, with the uniform sampler and the error
-`ENNReal.ofReal (P.collisionProbBound L)`, that is `choose L 2 * maxCollisions / |Chal|`, at the
-challenge. The collision bound of `P` and the bound `L` on the candidate lists give the error. The
-extractor is the identity. -/
-theorem oodStep_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx]
-    (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L) :
+/-- **Round-by-round knowledge soundness of `oodStep`**, from `oodInRel` to `oodOutRel`, with the
+uniform sampler and the error `ENNReal.ofReal (P.collisionProbBound L)`, that is
+`choose L 2 * maxCollisions / |Chal|`, at the challenge. The collision bound of `P`, the bound `L`
+on the candidate lists, and `CoversIdx idx` give the error. The extractor is the identity. -/
+theorem oodStep_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound)
+    (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L) (hidx : CoversIdx idx) :
     (oracleVerifier (oodStep (B := B) P idx)).rbrKnowledgeSoundnessOfNodes
-      (oodCandidateRel C k A word) (fun _ _ => oodUniqueCandidateRel C k A word)
+      (oodInRel keep) (fun _ _ => oodOutRel C k A word keep)
       ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩
       (fun _ => ENNReal.ofReal (P.collisionProbBound L)) :=
   oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (oodStepBadEvents P idx C A word)
     (fun _ _ w => w)
     (fun x => ⟨prob_oodStepBad_le P C A word hP L x.2 (hL x.2), fun _ _ _ => trivial⟩)
-    fun x tr w _ hout => oodStep_knowledgeTerminal P idx C A word x tr w hout
+    fun x tr w _ hout => oodStep_knowledgeTerminal P idx C A word keep hidx x tr w hout
 
-/-- **A step that keeps `oodCandidateRel`, with any bad event.** For every event `bad` on the
-challenge with probability at most `e`, the step is round-by-round knowledge sound from
-`oodCandidateRel` to itself with error `e`. The terminal condition holds with no bad event, since
-every claim of the input is a claim of the output. `oodSeq_rbrKnowledgeSoundness` uses this with
-the collision event for the first step and with `False` for the others. -/
-theorem oodStep_cand_rbrKnowledgeSoundness (bad : Chal → Prop) (e : ℝ≥0∞)
-    (hbad : Pr{let z ← $ᵗ Chal}[bad z] ≤ e) :
+/-- **A later step keeps `oodOutRel`, with error `0`.** After the first step of a sequence, the
+output relation is already the input relation. The step has no bad event, so its error is `0`.
+Added claims only remove candidates, so `MultiCandidate.mono` keeps the second disjunct, and the
+first disjunct keeps the candidate and `keep` with fewer claims to check. The extractor is the
+identity. -/
+theorem oodStepOut_rbrKnowledgeSoundness :
     (oracleVerifier (oodStep (B := B) P idx)).rbrKnowledgeSoundnessOfNodes
-      (oodCandidateRel C k A word) (fun _ _ => oodCandidateRel C k A word)
-      ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩ (fun _ => e) :=
-  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
-    (fun _ => .oracleChallenge bad fun _ => .message fun _ => .done) (fun _ _ w => w)
-    (fun _ => ⟨hbad, fun _ _ _ => trivial⟩)
-    fun x tr w _ hout => by
-      obtain ⟨z, ans, ⟨⟩⟩ := tr
-      exact Or.inl ⟨hout.1, ((allHold_append _ _ _).1 hout.2).1⟩
+      (oodOutRel C k A word keep) (fun _ _ => oodOutRel C k A word keep)
+      ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩ (fun _ => 0) := by
+  sorry
 
 end Step
-
-/-- **No collision gives uniqueness, for a step.** Let `idx` cover all answer indices. Suppose no
-two distinct candidates for the word agree on all weights at `z`. Then every candidate that
-satisfies the claims of the input and the claims of the answer `ans` at `z` is the only one. Two
-such candidates have the answers `ans` on the weights of `idx`, so they agree on all weights at
-`z` (`agreeOnWeights_iff_oodAnswer`). -/
-theorem oodStep_unique_of_not_collision (P : OutOfDomainSample F (k + c) Chal Idx)
-    (idx : List Idx) (hidx : CoversIdx idx) (C : EvaluableCode F c ι) (A : ℕ)
-    (word : B.Data → ι → Fin (2 ^ k) → F) (cls : List (LinearClaim F (k + c))) (o : B.Data)
-    (z : Chal) (ans : Fin idx.length → F)
-    (hz : ¬ oodCollision P (candidates C k A (word o)) z) (m : Fin (2 ^ (k + c)) → F)
-    (hm : oodCandidateRel C k A word (cls ++ oodClaims P idx z ans, o) m) :
-    oodUniqueCandidateRel C k A word (cls ++ oodClaims P idx z ans, o) m := by
-  sorry
 
 /-! ## One block of out-of-domain samples -/
 
@@ -229,6 +250,7 @@ section Block
 
 variable (P : OutOfDomainSample F (k + c) Chal Idx) (s : ℕ) (idx : List Idx)
   (C : EvaluableCode F c ι) (A : ℕ) (word : B.Data → ι → Fin (2 ^ k) → F)
+  (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop)
 
 /-- **The bad events of `oodBlock`**, at the input `x`. The challenge tuple `z` is bad when two
 distinct candidates for the word agree on all weights of the block `P.block s` at `z`. -/
@@ -237,32 +259,34 @@ def oodBlockBadEvents (x : List (LinearClaim F (k + c)) × B.Data) :
   .oracleChallenge (fun z => oodCollision (P.block s) (candidates C k A (word x.2)) z) fun _ =>
     .message fun _ => .done
 
-/-- **The terminal condition of `oodBlock`.** A valid output witness is a valid input witness, for
-the reason of `oodStep_knowledgeTerminal`. -/
-theorem oodBlock_knowledgeTerminal (x : List (LinearClaim F (k + c)) × B.Data)
+/-- **The terminal condition of `oodBlock`.** The block analogue of `oodStep_knowledgeTerminal`,
+with `oodBlockCollision_of_multiCandidate` for the second disjunct. -/
+theorem oodBlock_knowledgeTerminal (hidx : CoversIdx idx)
+    (x : List (LinearClaim F (k + c)) × B.Data)
     (tr : OracleTranscript (oodBlockSpec F Chal s idx.length)) (w : Fin (2 ^ (k + c)) → F)
-    (hout : oodUniqueCandidateRel C k A word
+    (hout : oodOutRel C k A word keep
       (((oodBlock (B := B) P s idx x.1).eval x.2 tr).2.1,
         ((oodBlock (B := B) P s idx x.1).eval x.2 tr).2.2) w) :
-    oodCandidateRel C k A word x w ∨ (oodBlockBadEvents P s idx C A word x).Occurs tr := by
-  obtain ⟨z, ans, ⟨⟩⟩ := tr
-  exact Or.inl ⟨hout.1.1, ((allHold_append _ _ _).1 hout.1.2).1⟩
+    oodInRel keep x w ∨ (oodBlockBadEvents P s idx C A word x).Occurs tr := by
+  sorry
 
-/-- **The state function of `oodBlock`**, from `oodCandidateRel` to `oodUniqueCandidateRel`: the
-bad-event state function of `oodBlockBadEvents`, whose leaf is the identity. -/
-def oodBlockKnowledgeStateFunction :
+/-- **The state function of `oodBlock`**, from `oodInRel` to `oodOutRel`: the bad-event state
+function of `oodBlockBadEvents`, whose leaf is the identity. -/
+def oodBlockKnowledgeStateFunction (hidx : CoversIdx idx) :
     (oracleVerifier (oodBlock (B := B) P s idx)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k + c)) → F) (oodCandidateRel C k A word)
-      (fun _ _ => oodUniqueCandidateRel C k A word) :=
-  badEventsKnowledgeStateFunction (oodBlock (B := B) P s idx) (oodCandidateRel C k A word)
-    (oodUniqueCandidateRel C k A word) (oodBlockBadEvents P s idx C A word) (fun _ _ w => w)
-    fun x tr w _ hout => oodBlock_knowledgeTerminal P s idx C A word x tr w hout
+      (W := fun _ _ => Fin (2 ^ (k + c)) → F) (oodInRel keep)
+      (fun _ _ => oodOutRel C k A word keep) :=
+  badEventsKnowledgeStateFunction (oodBlock (B := B) P s idx) (oodInRel keep)
+    (oodOutRel C k A word keep) (oodBlockBadEvents P s idx C A word) (fun _ _ w => w)
+    fun x tr w _ hout => oodBlock_knowledgeTerminal P s idx C A word keep hidx x tr w hout
 
 /-- **The extractor of `oodBlock` is the identity**: along every transcript it returns the output
 witness. -/
-theorem oodBlockKnowledgeStateFunction_extractAlong (x : List (LinearClaim F (k + c)) × B.Data)
+theorem oodBlockKnowledgeStateFunction_extractAlong (hidx : CoversIdx idx)
+    (x : List (LinearClaim F (k + c)) × B.Data)
     (tr : OracleTranscript (oodBlockSpec F Chal s idx.length)) (w : Fin (2 ^ (k + c)) → F) :
-    (oodBlockKnowledgeStateFunction P s idx C A word).extractAlong x tr w = some w := by
+    (oodBlockKnowledgeStateFunction P s idx C A word keep hidx).extractAlong x tr w =
+      some w := by
   sorry
 
 variable [SampleableType Chal]
@@ -280,66 +304,42 @@ theorem prob_oodBlockBad_le [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound)
 /-- **The state function of `oodBlock` is locally bounded**, with the uniform sampler and the error
 `ENNReal.ofReal ((P.block s).collisionProbBound L)` at the challenge tuple. -/
 theorem oodBlockKnowledgeStateFunction_locallyBounded [Fintype Chal] [Fintype Idx]
-    (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L) :
+    (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
+    (hidx : CoversIdx idx) :
     KnowledgeStateFunction.LocallyBoundedOfNodes
-      (oodBlockKnowledgeStateFunction P s idx C A word)
+      (oodBlockKnowledgeStateFunction P s idx C A word keep hidx)
       ⟨uniformDraw (oodBlockSpec F Chal s idx.length)⟩
       (fun _ => ENNReal.ofReal ((P.block s).collisionProbBound L)) :=
   locallyBoundedOfNodes_badEventsKnowledgeStateFunction (oodBlock (B := B) P s idx) _ _
     (oodBlockBadEvents P s idx C A word) _
     (fun x => ⟨prob_oodBlockBad_le P s C A word hP L x.2 (hL x.2), fun _ _ _ => trivial⟩)
-    fun x tr w _ hout => oodBlock_knowledgeTerminal P s idx C A word x tr w hout
+    fun x tr w _ hout => oodBlock_knowledgeTerminal P s idx C A word keep hidx x tr w hout
 
-/-- **Round-by-round knowledge soundness of `oodBlock`**, from `oodCandidateRel` to
-`oodUniqueCandidateRel`, with the uniform sampler and the error
-`ENNReal.ofReal ((P.block s).collisionProbBound L)` at the challenge tuple, that is
-`choose L 2 * maxCollisions ^ s / |Chal| ^ s`. The collision bound of the block comes from that of
-`P` (`OutOfDomainSample.block_collisionBound`). The extractor is the identity. -/
-theorem oodBlock_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx]
-    (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L) :
+/-- **Round-by-round knowledge soundness of `oodBlock`**, from `oodInRel` to `oodOutRel`, with the
+uniform sampler and the error `ENNReal.ofReal ((P.block s).collisionProbBound L)` at the challenge
+tuple, that is `choose L 2 * maxCollisions ^ s / |Chal| ^ s`. The collision bound of the block
+comes from that of `P` (`OutOfDomainSample.block_collisionBound`). The extractor is the
+identity. -/
+theorem oodBlock_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound)
+    (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L) (hidx : CoversIdx idx) :
     (oracleVerifier (oodBlock (B := B) P s idx)).rbrKnowledgeSoundnessOfNodes
-      (oodCandidateRel C k A word) (fun _ _ => oodUniqueCandidateRel C k A word)
+      (oodInRel keep) (fun _ _ => oodOutRel C k A word keep)
       ⟨uniformDraw (oodBlockSpec F Chal s idx.length)⟩
       (fun _ => ENNReal.ofReal ((P.block s).collisionProbBound L)) :=
   oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
     (oodBlockBadEvents P s idx C A word) (fun _ _ w => w)
     (fun x => ⟨prob_oodBlockBad_le P s C A word hP L x.2 (hL x.2), fun _ _ _ => trivial⟩)
-    fun x tr w _ hout => oodBlock_knowledgeTerminal P s idx C A word x tr w hout
+    fun x tr w _ hout => oodBlock_knowledgeTerminal P s idx C A word keep hidx x tr w hout
 
 end Block
-
-/-- **No collision gives uniqueness, for a block.** Let `idx` cover all answer indices. Suppose no
-two distinct candidates for the word agree on all weights of the block at `z`. Then every
-candidate that satisfies the claims of the input and the claims of the answers `ans` at `z` is the
-only one. -/
-theorem oodBlock_unique_of_not_collision (P : OutOfDomainSample F (k + c) Chal Idx) (s : ℕ)
-    (idx : List Idx) (hidx : CoversIdx idx) (C : EvaluableCode F c ι) (A : ℕ)
-    (word : B.Data → ι → Fin (2 ^ k) → F) (cls : List (LinearClaim F (k + c))) (o : B.Data)
-    (z : Fin s → Chal) (ans : Fin s → Fin idx.length → F)
-    (hz : ¬ oodCollision (P.block s) (candidates C k A (word o)) z)
-    (m : Fin (2 ^ (k + c)) → F)
-    (hm : oodCandidateRel C k A word (cls ++ oodBlockClaims P s idx z ans, o) m) :
-    oodUniqueCandidateRel C k A word (cls ++ oodBlockClaims P s idx z ans, o) m := by
-  sorry
-
-/-- **Uniqueness persists when claims are added.** If the message is the only candidate that
-satisfies the claims `cls`, and it satisfies the further claims `extra`, then it is the only
-candidate that satisfies `cls ++ extra`: more claims only remove candidates. This is why a
-sequence of steps needs one collision-free step. -/
-theorem oodUniqueCandidateRel_append (C : EvaluableCode F c ι) (A : ℕ)
-    (word : B.Data → ι → Fin (2 ^ k) → F) (cls extra : List (LinearClaim F (k + c)))
-    (o : B.Data) (m : Fin (2 ^ (k + c)) → F)
-    (hm : oodUniqueCandidateRel C k A word (cls, o) m) (hextra : AllHold extra m) :
-    oodUniqueCandidateRel C k A word (cls ++ extra, o) m :=
-  ⟨⟨hm.1.1, (allHold_append _ _ _).2 ⟨hm.1.2, hextra⟩⟩,
-    fun m' hm' => hm.2 m' ⟨hm'.1, ((allHold_append _ _ _).1 hm'.2).1⟩⟩
 
 /-! ## A sequence of out-of-domain steps -/
 
 section Seq
 
 variable (P : OutOfDomainSample F (k + c) Chal Idx) (idx : List Idx) (C : EvaluableCode F c ι)
-  (A : ℕ) (word : B.Data → ι → Fin (2 ^ k) → F) [SampleableType Chal]
+  (A : ℕ) (word : B.Data → ι → Fin (2 ^ k) → F)
+  (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop) [SampleableType Chal]
 
 /-- **The errors of `oodSeq`**: the error `e` at the challenge of step `0` of the loop, and `0` at
 the challenges of the other steps. -/
@@ -348,17 +348,21 @@ noncomputable def oodSeqError (s : ℕ) (e : ℝ≥0∞) :
   repeatNodes (M := fun _ => ℝ≥0∞) s OracleProtocolSpec.done
     (fun i _ => if (i : ℕ) = 0 then e else 0) fun _ => 0
 
-/-- **Round-by-round knowledge soundness of `oodSeq`**, from `oodCandidateRel` to
-`oodUniqueCandidateRel`, with the uniform sampler. Step `0` of the loop has the collision error
-`ENNReal.ofReal (P.collisionProbBound L)` at its challenge, and the other steps have error `0`
-(`oodSeqError`). The proof composes `oodStep_cand_rbrKnowledgeSoundness` over the steps with
-`Choreo.rbrKnowledgeSoundness_repeatUp_uniform`, using the collision event at step `0` and `False`
-at the others, and ends with the tail that outputs the claims. -/
-theorem oodSeq_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx]
-    (hP : P.CollisionBound) (s : ℕ) (L : ℕ)
-    (hL : ∀ y, (candidates C k A (word y)).card ≤ L) :
+/-- **Round-by-round knowledge soundness of `oodSeq`**, from `oodInRel` to `oodOutRel`, with the
+uniform sampler. Step `0` of the loop has the collision error
+`ENNReal.ofReal (P.collisionProbBound L)` at its challenge, and the later steps have error `0`
+(`oodSeqError`). The proof composes `oodStep_rbrKnowledgeSoundness` for step `0` with
+`oodStepOut_rbrKnowledgeSoundness` for the later steps, through
+`Choreo.rbrKnowledgeSoundness_repeatUp_uniform`, and ends with the tail that outputs the claims.
+
+The loop must have a step, `0 < s`. A loop of no steps outputs its input claims, and `oodOutRel`
+would then ask the message to be a candidate for the word. The input relation `oodInRel` says
+nothing about the word, so it cannot give that. -/
+theorem oodSeq_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound)
+    (s : ℕ) (hs : 0 < s) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
+    (hidx : CoversIdx idx) :
     (oracleVerifier (oodSeq (B := B) P s idx)).rbrKnowledgeSoundnessOfNodes
-      (oodCandidateRel C k A word) (fun _ _ => oodUniqueCandidateRel C k A word)
+      (oodInRel keep) (fun _ _ => oodOutRel C k A word keep)
       ⟨uniformDraw (oodSeqSpec F Chal s idx.length)⟩
       (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) := by
   sorry

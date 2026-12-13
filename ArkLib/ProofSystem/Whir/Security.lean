@@ -18,14 +18,15 @@ between the stages. This module imports the security statements of the stages.
 
 ## Main definitions
 
-* `Whir.candidates`, `Whir.CandidateRel`, `Whir.UniqueCandidateRel` (`Security/Candidates.lean`):
+* `Whir.candidates`, `Whir.CandidateRel`, `Whir.MultiCandidate` (`Security/Candidates.lean`):
   the candidate list of a word and the relations between the stages.
 * `Whir.foldRoundKnowledgeStateFunction`, `Whir.foldRoundBadEvents`, `Whir.foldRoundExtract`
   (`Security/Fold.lean`): the state function, the bad events and the extractor of a folding round.
 * `Whir.commitKnowledgeStateFunction`, `Whir.commitOverflowKnowledgeStateFunction`
   (`Security/Commit.lean`): the state functions of the commitment stages.
-* `Whir.oodStepKnowledgeStateFunction`, `Whir.oodBlockKnowledgeStateFunction`
-  (`Security/Sample.lean`): the state functions of the out-of-domain samples.
+* `Whir.oodInRel`, `Whir.oodOutRel`, `Whir.oodStepKnowledgeStateFunction`,
+  `Whir.oodBlockKnowledgeStateFunction` (`Security/Sample.lean`): the relations and the state
+  functions of the out-of-domain samples.
 
 ## Main statements
 
