@@ -23,6 +23,11 @@ The extractors in [CO25, Theorem 3.19]
 read the statement, the prover's trace and the proof or final messages
 ([CO25, Definitions 3.6 and 3.14]) in the straight-line case. The rewinding case also gives
 the extractor the verifier's challenges and black-box access to the prover.
+
+The statements here bound probabilities only and place no resource bound on the extractor.
+`MeasuredKnowledgeSoundness` gives the measured form: when the SR extractor runs a measured
+program, `E.toNARG` runs a named program that also charges each challenge read from the verifier
+log (`Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr`).
 -/
 
 @[expose] public section

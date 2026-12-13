@@ -62,6 +62,8 @@ home_page/            site assets and assembled website root
   docstring is the folder overview), its soundness and knowledge-soundness notions
   (`Notions.lean`) and the theorems that round-by-round soundness and knowledge soundness imply
   them (`OfRoundByRound.lean`), with one file per proof step under `OfRoundByRound/`.
+  `Measured.lean` and `MeasuredOfRoundByRound.lean` hold the cost-indexed knowledge notion and its
+  proof from a measured knowledge state function.
   `StateRestoration/Completion.lean` and `StateRestoration/Honest.lean` hold the completion and
   honest-run lemmas that the Fiat–Shamir compiler and extractor use. `Adaptive.lean` defines the
   classical adaptive prover. `Implications/RoundByRound.lean` proves that round-by-round
@@ -1083,9 +1085,11 @@ home_page/            site assets and assembled website root
   `MeasuredStages.programAlong` composes the stage programs along a completed transcript and
   returns the same extracted witness, and `programAlong_budget_le` bounds its budget by the
   root bound, the step bounds along the transcript and the leaf bound.
-  No state-restoration theorem carries a measured extractor. The fixed-round game that supplied
-  the [role-specific resource contract][sr-resources] was removed on 2026-12-12. That contract is
-  now historical, and its tree version for `srGame` is planned. The
+  The fixed-round game that supplied the [role-specific resource contract][sr-resources] was
+  removed on 2026-12-12, and that contract is now historical. Its tree version for `srGame` is
+  `Verifier.srKnowledgeSoundnessWithResources` in `StateRestoration/Measured.lean`, proved from a
+  measured knowledge state function in `StateRestoration/MeasuredOfRoundByRound.lean` and carried
+  through Fiat–Shamir in `FiatShamir/MeasuredKnowledgeSoundness.lean`. The
   [common accounting boundary](../design/03a-extractor-efficiency.md#proof-and-accounting-boundary)
   applies to every count certificate, and the
   [native composition priorities](../design/05-roadmap.md#native-resource-composition) record

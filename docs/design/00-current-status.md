@@ -22,8 +22,8 @@ results:
 - state-restoration soundness and knowledge soundness on arbitrary protocol trees, from
   round-by-round soundness and knowledge soundness, with per-node errors;
 - measured extraction stages: operation-count budgets for the named backward witness maps, and
-  the measured form of the straight-line theorem, which bounds the operation counts of its
-  extractor;
+  the measured forms of the straight-line, state-restoration and Fiat–Shamir knowledge theorems,
+  which bound the operation counts of their extractors;
 - the Sumcheck with soundness, completeness, round-by-round soundness, and a computable
   verifier and honest provers.
 
@@ -47,8 +47,9 @@ to two rounds of Sum-check. `Spartan.spartan_knowledgeSoundness` applies
 `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`, the form with a named
 extractor, to the whole protocol. What remains open: no protocol under `ArkLib/ProofSystem/`
 instantiates the state-restoration certificates or proves measured straight-line knowledge
-soundness. There is no interaction-layer rewinding extractor and no state-restoration theorem
-with a measured extractor. The interaction-layer state-restoration game adds no salt of its own,
+soundness. There is no interaction-layer rewinding extractor. The state-restoration and
+Fiat–Shamir knowledge theorems have measured forms ([below](#interaction-layer-security)), which no
+protocol instantiates yet. The interaction-layer state-restoration game adds no salt of its own,
 and the former game with a separate prover-chosen salt field per round has no dedicated theorem
 now (see
 [below](#interaction-layer-security)).
@@ -175,6 +176,7 @@ core counterpart or records why it was retired.
 | Knowledge composition and measured extraction | `Security/Composition/RoundByRoundKnowledge`, `Security/Composition/KnowledgeStateFunction`, `Security/RoundByRound/MeasuredExtraction` | #1482 |
 | Measured composition of state functions | `Security/Composition/MeasuredStages`, `Choreo/MeasuredKnowledge` | this branch |
 | State restoration on protocol trees | `Security/StateRestoration/*` | #1647, #1648 |
+| Measured state restoration and Fiat–Shamir | `Security/StateRestoration/Measured`, `Security/StateRestoration/MeasuredOfRoundByRound`, `NonInteractive/MeasuredSecurity`, `FiatShamir/MeasuredKnowledgeSoundness` | this branch |
 | Agreeing oracle verifiers | `Security/Agreement` | #1484, #1717 |
 | Embedding of legacy reductions and security transfers | `Legacy/*`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
 | Context lifting along lenses, run laws and security transfers | `LiftContext`, `Oracle/LiftContext`, `Legacy/LiftContext`; see [lift-context.md](interaction-layer/lift-context.md) | this branch |
@@ -380,6 +382,7 @@ old-layer security modules to these modules.
 | Measured extraction stages | `MeasuredExtraction` (`KnowledgeStateFunction.MeasuredStages`, `MeasuredStages.programAlong`, `MeasuredKnowledgeStateFunction`) | #1482 |
 | Measured straight-line extraction | `MeasuredKnowledgeSoundness` (`Verifier.classicalKnowledgeSoundnessWithResources`, `OracleVerifier.classicalKnowledgeSoundnessWithResources`); `Implications/MeasuredKnowledgeSoundness` (`MeasuredKnowledgeStateFunction.straightLineProgram`, `Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, their `_uniform` forms); `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` | this branch |
 | State-restoration soundness and knowledge soundness | see below the table | #1647, #1648 |
+| Measured state-restoration and Fiat–Shamir extraction | `StateRestoration/Measured` (`Verifier.srKnowledgeSoundnessWithResources`, `srGame_countedQueries_le`); `StateRestoration/MeasuredOfRoundByRound` (`MeasuredKnowledgeStateFunction.srProgram`, `Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` and its `_uniform` form); `FiatShamir/MeasuredKnowledgeSoundness` (`FiatShamir.extractorProgram`, `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr`, `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`) | this branch |
 | Agreeing oracle verifiers | `Agreement` | #1484 |
 
 The state-restoration row covers `StateRestoration/Notions` (`Verifier.srSoundness`,
@@ -451,9 +454,15 @@ functions of `bindPath`, `bind`, `repeatUp` and bad events. At an append seam th
 charges the prefix step, the prefix leaf and the suffix root. On a fixed transcript `tr₁ ++ tr₂`,
 `MeasuredStages.appendProgramAlong` runs the suffix program along `tr₂` and, when it returns a
 witness, the prefix program along `tr₁`, and its budget is the sum of the two budgets.
-No state-restoration theorem carries a measured extractor. The
-[resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract) records the
-former per-round wrapper as historical and its tree version as planned.
+`Security/StateRestoration/Measured.lean` states state-restoration knowledge soundness with one
+extractor for every query budget that returns the run of a named measured program, with a cost
+bound in the number of counted prover queries and the statement
+(`Verifier.srKnowledgeSoundnessWithResources`). `MeasuredOfRoundByRound` proves it for
+`KnowledgeStateFunction.srExtractor`, and `FiatShamir/MeasuredKnowledgeSoundness.lean` carries it
+to the Fiat–Shamir extractor, charging one read per challenge entry of the verifier log. The
+[resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract) states what
+these programs charge, and
+[D23](interaction-rebuild/D23-resource-indexed-security.md) records the design.
 `Security/MeasuredKnowledgeSoundness.lean` states classical knowledge soundness together with a
 cost bound (`Verifier.classicalKnowledgeSoundnessWithResources`). The extractor returns the run of
 a named measured program for each input statement and transcript. Every execution path of that

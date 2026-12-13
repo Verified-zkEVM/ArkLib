@@ -5,7 +5,9 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.Security.Implications.RoundByRound
+import ArkLib.Interactive.Security.StateRestoration.MeasuredOfRoundByRound
 import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
+import VCVio.OracleComp.QueryTracking.MeasuredProgram
 import ArkLibTest.Interactive.Security
 
 /-!
@@ -15,6 +17,7 @@ one-challenge coin protocol, and a two-challenge protocol bounded through the un
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp
+open PFunctor.FreeM (MeasuredProgram BudgetedProgram)
 open MeasureTheory
 open scoped ENNReal
 
@@ -358,6 +361,90 @@ example (init : ProbComp Nat) (Q : ℕ) :
       (statement := SROutcome.verdict) (witness := fun _ _ _ _ _ => some ())
       (readWitness := fun _ _ _ _ => ()) challengeVerdict_rbrKnowledgeSoundness
       (fun _ _ w => some w) (by
+        intro stmt tr t w h _
+        obtain ⟨st, verdict, final, hrun, rfl⟩ :=
+          (challengeVerdict.validAcceptance_iff_support tick stmt tr _).mp h
+        change (some verdict, final) ∈ support (pure (some tr.1, st) : ProbComp _) at hrun
+        rw [support_pure, Set.mem_singleton_iff] at hrun
+        exact ⟨(), rfl, Option.some.inj (congrArg Prod.fst hrun)⟩) (fun _ => trivial)
+      (fun _ => le_rfl) coin_card
+
+/-! ### Measured state restoration for `challengeVerdict`
+
+The state function of `challengeVerdict_rbrKnowledgeSoundness` with uncharged stages, and a
+decoder that charges one instruction, instantiate
+`Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform`: one extractor has
+error `0` at every query budget, and every path of its program costs one instruction.
+-/
+
+/-- The state function of `challengeVerdict_rbrKnowledgeSoundness`, with uncharged stages. -/
+private def challengeVerdictState :
+    MeasuredKnowledgeStateFunction Unit plainRoles SecurityTests.coin Bool (fun _ _ => Unit)
+      (fun _ => Unit) (fun stmt wit => (stmt, wit) ∈ unitRelation)
+      (fun stmt tr wit => challengeVerdict.validAcceptance tick stmt tr
+        (Set.ofPred fun t => challengeRel stmt tr t wit)) :=
+  let F : KnowledgeStateFunction plainRoles SecurityTests.coin Bool (fun _ _ => Unit)
+      (fun _ => Unit) (fun stmt wit => (stmt, wit) ∈ unitRelation)
+      (fun stmt tr wit => challengeVerdict.validAcceptance tick stmt tr
+        (Set.ofPred fun t => challengeRel stmt tr t wit)) := {
+    Witness := fun _ {_} _ _ => Unit
+    toFun := fun _ {_} _ _ _ => True
+    extractRoot := fun _ _ => some ()
+    extractStep := fun _ {_ _} _ _ _ _ => ()
+    extractLeaf := fun _ _ _ _ => ()
+    emptyTranscript := fun _ _ _ => ⟨(), rfl, trivial⟩
+    proverMove := fun {_ _} _ _ _ _ _ _ _ => trivial
+    fullTranscript := fun _ _ _ _ _ => trivial }
+  { F with stages := KnowledgeStateFunction.MeasuredStages.zero F }
+
+private theorem challengeVerdictState_bounded :
+    challengeVerdictState.LocallyBoundedOfNodes
+      (challengeQueryImpl plainRoles SecurityTests.coin) (fun _ => 0) := by
+  intro _ _ _ _ _ _
+  simp only [challengeVerdictState, KnowledgeStateFunction.badChallenge, not_true_eq_false,
+    false_and, exists_false, Set.ofPred_false]
+  exact (prEvent_eq_zero_of_forall_mem_support _ _ fun _ _ h => h).trans_le zero_le
+
+/-- One charged instruction with a trivial response. -/
+private def tickSpec (_ : Unit) : OracleSpec Unit := fun _ => Unit
+
+/-- Decoding that returns the witness after one charged instruction. -/
+private def tickDecode : MeasuredProgram Unit (Option Unit) (Unit → ℕ) where
+  View := Unit
+  view := id
+  Op := Unit
+  spec := tickSpec
+  program v := do
+    let _ ← liftM (OracleSpec.query (spec := tickSpec v) ())
+    return some v
+  answer _ := fun _ => ()
+  cost := fun _ _ => 1
+
+/-- The decoder as a budgeted program with a budget of one instruction. -/
+private def tickDecodeBudgeted : BudgetedProgram (fun w : Unit => some w) (Unit → ℕ) :=
+  ⟨tickDecode, 1, fun _ => rfl,
+    MeasuredProgram.costAtMost_of_runAdd_le _ 1 (fun _ _ _ => rfl) (fun _ _ => le_rfl)⟩
+
+/-- The extractor of `challengeVerdictState` is measured SR knowledge sound for
+`challengeVerdict` with error `0` at every query budget, and every completed path of its program
+costs at most one instruction: the decoder's. -/
+example (init : ProbComp Nat) :
+    challengeVerdict.srKnowledgeSoundnessWithResources (StatefulOracle.mk _ init tick)
+      coinCounts unitRelation challengeOutput (Out := fun _ _ => Unit) SROutcome.verdict
+      (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ())
+      (challengeVerdictState.srExtractor fun _ _ w => some w) (fun _ => 0)
+      (challengeVerdictState.srProgram fun _ _ => tickDecodeBudgeted) (fun _ _ => 1) := by
+  simpa only [mul_zero, smul_zero, add_zero, zero_add] using
+    Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform
+      (world := ⟨_, init, tick⟩) (counts := coinCounts) (inputRelation := unitRelation)
+      (outputRelation := challengeOutput) (Out := fun _ _ => Unit)
+      (WitOut := fun _ _ => Unit) (k := 1) (e := 0) (moves := 1)
+      (decodeBound := fun _ => 1)
+      (statement := SROutcome.verdict) (witness := fun _ _ _ _ _ => some ())
+      (readWitness := fun _ _ _ _ => ()) challengeVerdictState challengeVerdictState_bounded
+      (KnowledgeStateFunction.MeasuredStages.zero_budgetAtMost _) (fun _ _ w => some w)
+      (fun _ _ => tickDecodeBudgeted) (fun _ _ => le_rfl)
+      (by rintro ⟨_, ⟨⟩⟩; exact le_rfl) (by
         intro stmt tr t w h _
         obtain ⟨st, verdict, final, hrun, rfl⟩ :=
           (challengeVerdict.validAcceptance_iff_support tick stmt tr _).mp h

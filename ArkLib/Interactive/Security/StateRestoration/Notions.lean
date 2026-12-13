@@ -17,6 +17,11 @@ before `OfRoundByRound`. It states soundness (`Verifier.srSoundness`) and knowle
 
 The adaptive model restricts the prover by its query budget. Completion and verification run
 after the prover, and extraction continues from the state left by verification.
+
+The notions here bound probabilities only: they place no resource bound on the extractor, and
+`Verifier.srKnowledgeSoundness` permits a different extractor at each query budget. `Measured`
+defines `Verifier.srKnowledgeSoundnessWithResources`, in which one extractor serves every budget
+and runs a measured program within a cost bound.
 -/
 
 @[expose] public section
@@ -159,7 +164,8 @@ theorem Verifier.srExtractionInterface_marginal (queryBound : ℕ)
 /-- For every state-restoration prover within `queryBound`, extraction with `E` must preserve the
 joint distribution of the statement and outcome. The probability of an
 accepted output with a valid decoded witness and no valid extracted witness is at most `ε`. The
-definition places no time bound on `E`. -/
+definition places no resource bound on `E`. `Verifier.srKnowledgeSoundnessWithResources` bounds
+the declared operations of a program that `E` realizes. That bound is not a running-time bound. -/
 def Verifier.srKnowledgeSoundnessWith (inputRelation : Set (StmtIn × WitIn))
     (outputRelation : Set (StmtOut × DecodedWit))
     (statement : (obs : RunOutcome) → Option StmtOut)
@@ -176,8 +182,10 @@ def Verifier.srKnowledgeSoundnessWith (inputRelation : Set (StmtIn × WitIn))
 /-- At the supplied query budget, there is one straight-line extractor that works for every
 prover. Its extraction experiment preserves the joint distribution of statement and outcome. The
 probability of an accepted output with a valid decoded witness and no valid
-extracted witness is at most `ε`. The definition places no time bound on the extractor and permits
-a different extractor at each budget. -/
+extracted witness is at most `ε`. The definition places no resource bound on the extractor and
+permits a different extractor at each budget. `Verifier.srKnowledgeSoundnessWithResources` fixes
+one extractor for every budget and bounds the declared operations of a program that it realizes.
+-/
 def Verifier.srKnowledgeSoundness (inputRelation : Set (StmtIn × WitIn))
     (outputRelation : Set (StmtOut × DecodedWit))
     (statement : (obs : RunOutcome) → Option StmtOut)
