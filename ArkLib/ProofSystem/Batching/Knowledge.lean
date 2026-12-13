@@ -15,9 +15,8 @@ formal/lean_vm/LeanVM/Protocol/ToArkLib/Typed/Batch.lean
 module
 
 public import ArkLib.Interactive.Choreo.CheckedSteps
-public import ArkLib.Interactive.Security.RoundByRound.Extraction
-public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTree
 public import ArkLib.ProofSystem.Batching.Claims
+import ArkLib.Data.Polynomial.CoefficientAgreement
 
 /-!
 # Knowledge soundness of generator batching
@@ -364,95 +363,6 @@ theorem combineClaims_rbrKnowledgeSoundness_of_isZeroEvading {F : Type} [Field F
 
 end Soundness
 
-/-! ### Batching by powers -/
-
-section Powers
-
-variable [Field F] {k : ℕ} {Stmt : Fin k → Type}
-
-/-- **Batching by powers.** The verifier draws one field element `σ`, and it combines `k` claims
-with the weights `(1, σ, …, σ^(k-1))`. It is `combineClaims` with the powers generator
-`CoreDefinitions.powerBatchGenerator F k`, and the prover's private state has type `W`. -/
-abbrev combineByPowers (F : Type) [Field F] (k : ℕ) {Stmt : Fin k → Type} {B : OracleBundle}
-    (W : Type := Unit) :
-    Choreo.OracleScript ((i : Fin k) → F × Stmt i) B
-      (F × (Fin k → F) × ((i : Fin k) → Stmt i)) B (combineClaimsProtocolSpec F) W W :=
-  combineClaims (powerBatchGenerator F k) W
-
-variable {relIn : Set (((((i : Fin k) → F × Stmt i)) × B.Data) × W)}
-  {relOut : Set ((((F × (Fin k → F) × ((i : Fin k) → Stmt i))) × B.Data) × W)}
-
-/-- **Completeness of batching by powers.** Suppose that every claim in the input relation at the
-state `w` has its combined claim at every seed in the output relation at the same state. Then
-batching by powers is perfectly complete. -/
-theorem combineByPowers_perfectlyComplete
-    (h : ∀ c o w, ((c, o), w) ∈ relIn →
-      ∀ σ, ((combinedClaim (powerBatchGenerator F k) c σ, o), w) ∈ relOut) :
-    PerfectlyComplete (combineByPowers (Stmt := Stmt) (B := B) F k W) relIn relOut :=
-  combineClaims_perfectlyComplete_of_forall _ W h
-
-/-- **At most `k - 1` seeds are bad at one claim.** Take a claim `(c, o)` and suppose that it has
-a true vector `a`, fixed before the state `w` and the seed `σ`: every bad pair makes `a` differ
-from the claimed targets and makes the two combinations equal. Then at most `k - 1` seeds are bad
-at `(c, o)`. The other claims need no true vector. If some seed is bad, every bad seed is a root
-of the same nonzero polynomial of degree less than `k`, given by the difference of the claimed
-targets and `a`. Otherwise no seed is bad. -/
-theorem card_badSeed_combineByPowers_le_of_exists [Finite F]
-    (c : (i : Fin k) → F × Stmt i) (o : B.Data)
-    (h : ∃ a : Fin k → F, ∀ (w : W) (σ : F), ((c, o), w) ∉ relIn →
-      ((combinedClaim (powerBatchGenerator F k) c σ, o), w) ∈ relOut →
-        a ≠ (fun i => (c i).1) ∧
-          powerBatchGenerator F k σ ⬝ᵥ (fun i => (c i).1) = powerBatchGenerator F k σ ⬝ᵥ a) :
-    Nat.card {σ : F // BadSeed (powerBatchGenerator F k) relIn relOut c o σ} ≤ k - 1 := by
-  sorry
-
-/-- **At most `k - 1` seeds are bad.** Suppose that the batching by powers has a true vector.
-Then at most `k - 1` seeds `σ` are bad at each claim `(c, o)`. If some seed is bad, every bad seed
-is a root of the same nonzero polynomial of degree less than `k`, given by the difference of the
-claimed targets and the true vector. Otherwise no seed is bad. -/
-theorem card_badSeed_combineByPowers_le [Finite F]
-    (h : HasTrueVector (powerBatchGenerator F k) relIn relOut)
-    (c : (i : Fin k) → F × Stmt i) (o : B.Data) :
-    Nat.card {σ : F // BadSeed (powerBatchGenerator F k) relIn relOut c o σ} ≤ k - 1 := by
-  classical
-  let := Fintype.ofFinite F
-  let := SampleableType.ofFintype F
-  have hprob := prEvent_badSeed_le h prob_dotProduct_powerBatchGenerator_eq_zero_le c o
-  rw [SampleableType.prEvent_uniformSample_le_div_iff, ← Fintype.card_subtype,
-    ← Nat.card_eq_fintype_card] at hprob
-  exact hprob
-
-/-- **Round-by-round knowledge soundness of batching by powers**, at the error `(k - 1) / |F|`,
-for every type `W` of prover state. Suppose that the step has a true vector. Then the oracle
-verifier of `combineByPowers F k W` is round-by-round knowledge sound with the error
-`(k - 1) / |F|` at its seed, and its extractor is the identity on `W`. -/
-theorem combineByPowers_rbrKnowledgeSoundness [Finite F] [SampleableType F]
-    (h : HasTrueVector (powerBatchGenerator F k) relIn relOut) :
-    (oracleVerifier (combineByPowers (Stmt := Stmt) (B := B) F k W)).rbrKnowledgeSoundnessOfNodes
-      (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
-      ⟨uniformDraw (combineClaimsProtocolSpec F)⟩
-      (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
-  let := Fintype.ofFinite F
-  apply combineClaims_rbrKnowledgeSoundness h
-  rw [Nat.card_eq_fintype_card]
-  exact prob_dotProduct_powerBatchGenerator_eq_zero_le
-
-/-- **Knowledge soundness of batching by powers for the claim languages.** Take the families of
-true claims (`claimsLanguage`) as the input relation and the true combined claims
-(`combinedLanguage`) as the output relation, each at every state `w : W`. Then batching by powers
-is round-by-round knowledge sound at `(k - 1) / |F|`, whatever the type `W` of the prover's
-state. -/
-theorem combineByPowers_rbrKnowledgeSoundness_claimsLanguage [Finite F] [SampleableType F]
-    (value : (i : Fin k) → Stmt i → B.Data → F) :
-    (oracleVerifier (combineByPowers (Stmt := Stmt) (B := B) F k W)).rbrKnowledgeSoundnessOfNodes
-      (fun x (_ : W) => x ∈ claimsLanguage value)
-      (fun _ _ o (_ : W) => o ∈ combinedLanguage value)
-      ⟨uniformDraw (combineClaimsProtocolSpec F)⟩
-      (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
-  exact combineByPowers_rbrKnowledgeSoundness (hasTrueVector_claimsLanguage value _)
-
-end Powers
-
 /-! ### Batching by powers with any output map -/
 
 section Batch
@@ -495,7 +405,8 @@ theorem batch_perfectlyComplete
     (h : ∀ s o w, ((s, o), w) ∈ relIn →
       ∀ ρ, ((out s ρ (powerBatchGenerator F k ρ ⬝ᵥ value s), o), w) ∈ relOut) :
     PerfectlyComplete (batch B F k value out W) relIn relOut := by
-  sorry
+  apply sampleChallenge_perfectlyComplete
+  exact fun s o w hin => ⟨rfl, h s o w hin⟩
 
 variable (relIn relOut) in
 /-- **The knowledge state function of `batch`.** It is the one of the checked challenge
@@ -515,7 +426,7 @@ function of `batch` extracts the output state `w` as the input state `w`. -/
 theorem batch_extractAlong [SampleableType F] (stmt : StmtIn × B.Data)
     (tr : OracleTranscript (OracleProtocolSpec.challenge F OracleProtocolSpec.done)) (w : W) :
     (batchKnowledgeStateFunction relIn relOut value out).extractAlong stmt tr w = some w := by
-  sorry
+  exact sampleChallengeKnowledgeStateFunction_extractAlong stmt tr w
 
 /-- **At most `k - 1` seeds are bad at one claim**, for any output map. Suppose that the claim
 `(s, o)` has a true vector (`Batching.HasBatchVectorAt`). Then at most `k - 1` seeds `ρ` are bad
@@ -526,7 +437,23 @@ theorem card_badBatch_le [Finite F] (s : StmtIn) (o : B.Data)
     (h : HasBatchVectorAt relIn relOut value out s o) :
     Nat.card {ρ : F // sampleBadChallenge relIn relOut
       (fun s ρ => out s ρ (powerBatchGenerator F k ρ ⬝ᵥ value s)) s o ρ} ≤ k - 1 := by
-  sorry
+  classical
+  let := Fintype.ofFinite F
+  rw [Nat.card_eq_fintype_card, Fintype.card_subtype]
+  obtain ⟨a, ha⟩ := h
+  by_cases heq : a = value s
+  · refine le_trans (le_of_eq ?_) (Nat.zero_le _)
+    rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
+    rintro ρ _ ⟨w, hin, hout⟩
+    exact (ha w ρ hin hout).1 heq
+  · have hne : value s - a ≠ 0 := sub_ne_zero.mpr (Ne.symm heq)
+    refine (Finset.card_le_card ?_).trans
+      (Polynomial.card_powerBatch_eq_zero_le _ (Function.ne_iff.mp hne))
+    intro ρ hρ
+    obtain ⟨w, hin, hout⟩ := (Finset.mem_filter.mp hρ).2
+    refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩
+    change (value s - a) ⬝ᵥ powerBatchGenerator F k ρ = 0
+    rw [dotProduct_comm, dotProduct_sub, (ha w ρ hin hout).2, sub_self]
 
 /-- **The local bound of `batch`.** Suppose that every claim `(s, o)` has a true vector. Then the
 knowledge state function of `batch` is locally bounded with the error `(k - 1) / |F|` at its
@@ -536,7 +463,8 @@ theorem batchKnowledgeStateFunction_locallyBounded [Finite F] [SampleableType F]
     (batchKnowledgeStateFunction relIn relOut value out (B := B) (W := W)).LocallyBoundedOfNodes
       ⟨uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done)⟩
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
-  sorry
+  apply sampleChallengeKnowledgeStateFunction_locallyBounded (k - 1)
+  exact fun s o _ => card_badBatch_le s o (h s o)
 
 /-- **Round-by-round knowledge soundness of batching by powers with any output map**, at the error
 `(k - 1) / |F|`, for every type `W` of prover state. Suppose that every claim `(s, o)` has a true
@@ -549,8 +477,95 @@ theorem batch_rbrKnowledgeSoundness [Finite F] [SampleableType F]
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
       ⟨uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done)⟩
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
-  sorry
+  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded _ _ _ _ _).mpr
+    ⟨_, batchKnowledgeStateFunction_locallyBounded h⟩
 
 end Batch
+
+/-! ### Batching by powers -/
+
+section Powers
+
+variable [Field F] {k : ℕ} {Stmt : Fin k → Type}
+
+/-- **Batching by powers.** The verifier draws one field element `σ`, and it combines `k` claims
+with the weights `(1, σ, …, σ^(k-1))`. It is `combineClaims` with the powers generator
+`CoreDefinitions.powerBatchGenerator F k`, and the prover's private state has type `W`. -/
+abbrev combineByPowers (F : Type) [Field F] (k : ℕ) {Stmt : Fin k → Type} {B : OracleBundle}
+    (W : Type := Unit) :
+    Choreo.OracleScript ((i : Fin k) → F × Stmt i) B
+      (F × (Fin k → F) × ((i : Fin k) → Stmt i)) B (combineClaimsProtocolSpec F) W W :=
+  combineClaims (powerBatchGenerator F k) W
+
+variable {relIn : Set (((((i : Fin k) → F × Stmt i)) × B.Data) × W)}
+  {relOut : Set ((((F × (Fin k → F) × ((i : Fin k) → Stmt i))) × B.Data) × W)}
+
+/-- **Completeness of batching by powers.** Suppose that every claim in the input relation at the
+state `w` has its combined claim at every seed in the output relation at the same state. Then
+batching by powers is perfectly complete. -/
+theorem combineByPowers_perfectlyComplete
+    (h : ∀ c o w, ((c, o), w) ∈ relIn →
+      ∀ σ, ((combinedClaim (powerBatchGenerator F k) c σ, o), w) ∈ relOut) :
+    PerfectlyComplete (combineByPowers (Stmt := Stmt) (B := B) F k W) relIn relOut :=
+  combineClaims_perfectlyComplete_of_forall _ W h
+
+/-- **At most `k - 1` seeds are bad at one claim.** Take a claim `(c, o)` and suppose that it has
+a true vector `a`, fixed before the state `w` and the seed `σ`: every bad pair makes `a` differ
+from the claimed targets and makes the two combinations equal. Then at most `k - 1` seeds are bad
+at `(c, o)`. The other claims need no true vector. If some seed is bad, every bad seed is a root
+of the same nonzero polynomial of degree less than `k`, given by the difference of the claimed
+targets and `a`. Otherwise no seed is bad. -/
+theorem card_badSeed_combineByPowers_le_of_exists [Finite F]
+    (c : (i : Fin k) → F × Stmt i) (o : B.Data)
+    (h : ∃ a : Fin k → F, ∀ (w : W) (σ : F), ((c, o), w) ∉ relIn →
+      ((combinedClaim (powerBatchGenerator F k) c σ, o), w) ∈ relOut →
+        a ≠ (fun i => (c i).1) ∧
+          powerBatchGenerator F k σ ⬝ᵥ (fun i => (c i).1) = powerBatchGenerator F k σ ⬝ᵥ a) :
+    Nat.card {σ : F // BadSeed (powerBatchGenerator F k) relIn relOut c o σ} ≤ k - 1 := by
+  exact card_badBatch_le (StmtIn := (i : Fin k) → F × Stmt i) (k := k)
+    (relIn := relIn) (relOut := relOut)
+    (value := fun c i => (c i).1)
+    (out := fun c σ t => (t, powerBatchGenerator F k σ, fun i => (c i).2)) c o h
+
+/-- **At most `k - 1` seeds are bad.** Suppose that the batching by powers has a true vector.
+Then at most `k - 1` seeds `σ` are bad at each claim `(c, o)`. If some seed is bad, every bad seed
+is a root of the same nonzero polynomial of degree less than `k`, given by the difference of the
+claimed targets and the true vector. Otherwise no seed is bad. -/
+theorem card_badSeed_combineByPowers_le [Finite F]
+    (h : HasTrueVector (powerBatchGenerator F k) relIn relOut)
+    (c : (i : Fin k) → F × Stmt i) (o : B.Data) :
+    Nat.card {σ : F // BadSeed (powerBatchGenerator F k) relIn relOut c o σ} ≤ k - 1 := by
+  exact card_badSeed_combineByPowers_le_of_exists c o (h c o)
+
+/-- **Round-by-round knowledge soundness of batching by powers**, at the error `(k - 1) / |F|`,
+for every type `W` of prover state. Suppose that the step has a true vector. Then the oracle
+verifier of `combineByPowers F k W` is round-by-round knowledge sound with the error
+`(k - 1) / |F|` at its seed, and its extractor is the identity on `W`. -/
+theorem combineByPowers_rbrKnowledgeSoundness [Finite F] [SampleableType F]
+    (h : HasTrueVector (powerBatchGenerator F k) relIn relOut) :
+    (oracleVerifier (combineByPowers (Stmt := Stmt) (B := B) F k W)).rbrKnowledgeSoundnessOfNodes
+      (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
+      ⟨uniformDraw (combineClaimsProtocolSpec F)⟩
+      (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
+  let := Fintype.ofFinite F
+  apply combineClaims_rbrKnowledgeSoundness h
+  rw [Nat.card_eq_fintype_card]
+  exact prob_dotProduct_powerBatchGenerator_eq_zero_le
+
+/-- **Knowledge soundness of batching by powers for the claim languages.** Take the families of
+true claims (`claimsLanguage`) as the input relation and the true combined claims
+(`combinedLanguage`) as the output relation, each at every state `w : W`. Then batching by powers
+is round-by-round knowledge sound at `(k - 1) / |F|`, whatever the type `W` of the prover's
+state. -/
+theorem combineByPowers_rbrKnowledgeSoundness_claimsLanguage [Finite F] [SampleableType F]
+    (value : (i : Fin k) → Stmt i → B.Data → F) :
+    (oracleVerifier (combineByPowers (Stmt := Stmt) (B := B) F k W)).rbrKnowledgeSoundnessOfNodes
+      (fun x (_ : W) => x ∈ claimsLanguage value)
+      (fun _ _ o (_ : W) => o ∈ combinedLanguage value)
+      ⟨uniformDraw (combineClaimsProtocolSpec F)⟩
+      (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
+  exact combineByPowers_rbrKnowledgeSoundness (hasTrueVector_claimsLanguage value _)
+
+end Powers
 
 end Batching

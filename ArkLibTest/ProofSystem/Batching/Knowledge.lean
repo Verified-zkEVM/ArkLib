@@ -200,7 +200,7 @@ example :
 
 /-! ### The general step and the count at one claim -/
 
-/-- The statement of the general step at `k = 1`: the seed's value `s`, claimed as `![s]`. -/
+/-- The statement `s` supplies the single claimed value, independently of the seed. -/
 def valueOne (s : F) : Fin 1 → F := ![s]
 
 /-- The output of the general step at `k = 1`: it reads the seed `ρ` and the combined value `t`. -/
@@ -214,7 +214,50 @@ def outPair (_ : F) (ρ t : F) : F × F := (ρ, t)
 #eval [(0 : F), 1].map fun ρ =>
   let (checks, out, _) :=
     (Batching.batch (ValuesOracle 0) F 1 valueOne outPair Bool 3).eval ![] ⟨ρ, ⟨⟩⟩
-  (checks.all (·.2), out.1, out.2)
+  (checks.length == 1 && checks.all (·.2), out.1, out.2)
+
+/-- The combined claim alone cannot distinguish the two seeds. -/
+example (s : F) :
+    combinedClaim (powerBatchGenerator F 1) (claims ![s]) 0 =
+      combinedClaim (powerBatchGenerator F 1) (claims ![s]) 1 := by
+  have hw : powerBatchGenerator F 1 0 = powerBatchGenerator F 1 1 := by
+    funext i
+    rw [Fin.eq_zero i]
+    simp [powerBatchGenerator, univariatePowersGenerator]
+  unfold combinedClaim
+  rw [hw]
+
+/-- The input statement must be zero. -/
+def relIn1 : Set ((F × (ValuesOracle 0).Data) × Bool) := {q | q.1.1 = 0}
+
+/-- The combined value must be zero at any seed. -/
+def relOut1 : Set (((F × F) × (ValuesOracle 0).Data) × Bool) := {q | q.1.1.2 = 0}
+
+/-- A single weight of one leaves the statement unchanged. -/
+private theorem combine_one (s ρ : F) : powerBatchGenerator F 1 ρ ⬝ᵥ valueOne s = s := by
+  simp [dotProduct, powerBatchGenerator, univariatePowersGenerator, valueOne]
+
+/-- Every seed sends the zero statement to an accepted pair. -/
+example : PerfectlyComplete (Batching.batch (ValuesOracle 0) F 1 valueOne outPair Bool)
+    relIn1 relOut1 := by
+  apply Batching.batch_perfectlyComplete
+  intro s o w hin ρ
+  rw [combine_one]
+  exact hin
+
+/-- No seed can hide a nonzero statement, so the error is zero. -/
+example :
+    (oracleVerifier
+      (Batching.batch (ValuesOracle 0) F 1 valueOne outPair Bool)).rbrKnowledgeSoundnessOfNodes
+      (fun x w => (x, w) ∈ relIn1) (fun _ _ o w => (o, w) ∈ relOut1)
+      ⟨uniformDraw (Batching.combineClaimsProtocolSpec F)⟩ (fun _ => 0) := by
+  have h : ∀ s o, Batching.HasBatchVectorAt relIn1 relOut1 valueOne outPair s o := by
+    intro s o
+    refine ⟨0, ?_⟩
+    intro w ρ hin hout
+    rw [combine_one] at hout
+    exact (hin hout).elim
+  simpa using Batching.batch_rbrKnowledgeSoundness h
 
 -- The knowledge state function of the general step keeps the state.
 /-- info: some false -/
@@ -237,6 +280,13 @@ def relOut2 : Set (((F × (Fin 2 → F) × ((i : Fin 2) → Unit)) × (ValuesOra
 #guard_msgs in
 #eval elements.filter fun σ => accepts (k := 2) ![0, 1] ![0, 0] σ
 
+/-- With the empty input relation, precisely the seed zero hides the targets `(0, 1)`. -/
+example (σ : F) :
+    Batching.BadSeed (powerBatchGenerator F 2) relIn2 relOut2
+      (claims ![0, 1]) ![0, 0] σ ↔ σ = 0 := by
+  simp [BadSeed, relIn2, relOut2, combinedClaim, powerBatchGenerator,
+    univariatePowersGenerator, dotProduct, Fin.sum_univ_two, claims]
+
 -- For the targets `(0, 0)`, the combined target is `0` at all seven seeds.
 /-- info: 7 -/
 #guard_msgs in
@@ -254,6 +304,17 @@ example :
       rw [dotProduct_zero]
       change (powerBatchGenerator F 2 σ ⬝ᵥ fun i => (claims ![0, 1] i).1) = 0 at h
       exact h⟩⟩
+
+/-- A global true vector would bound the seven bad seeds at `(0, 0)` by one. -/
+example : ¬ Batching.HasTrueVector (powerBatchGenerator F 2) relIn2 relOut2 := by
+  classical
+  intro h
+  have hall (σ : F) : Batching.BadSeed (powerBatchGenerator F 2) relIn2 relOut2
+      (claims ![0, 0]) ![0, 0] σ := by
+    simp [BadSeed, relIn2, relOut2, combinedClaim, dotProduct, Fin.sum_univ_two, claims]
+  have hcard := Batching.card_badSeed_combineByPowers_le h (claims ![0, 0]) ![0, 0]
+  rw [Nat.card_eq_fintype_card, Fintype.card_subtype] at hcard
+  simp [hall, F, ZMod.card] at hcard
 
 /-! ### Axioms of the main theorems -/
 
@@ -343,48 +404,44 @@ info: 'Batching.combineByPowers_rbrKnowledgeSoundness_claimsLanguage' depends on
 #guard_msgs in
 #print axioms Batching.combineByPowers_rbrKnowledgeSoundness_claimsLanguage
 
--- The new theorems of the review round are `sorry` for now, so they depend on `sorryAx`.
-
 /--
 info: 'Batching.card_badSeed_combineByPowers_le_of_exists' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Batching.card_badSeed_combineByPowers_le_of_exists
 
 /--
 info: 'Batching.batch_perfectlyComplete' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Batching.batch_perfectlyComplete
 
 /--
 info: 'Batching.batch_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Batching.batch_extractAlong
 
 /--
 info: 'Batching.card_badBatch_le' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Batching.card_badBatch_le
 
 /--
-info: 'Batching.batchKnowledgeStateFunction_locallyBounded' depends on axioms: [propext,
- sorryAx,
- Classical.choice,
- Quot.sound]
+info: 'Batching.batchKnowledgeStateFunction_locallyBounded' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Batching.batchKnowledgeStateFunction_locallyBounded
 
 /--
 info: 'Batching.batch_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Batching.batch_rbrKnowledgeSoundness
