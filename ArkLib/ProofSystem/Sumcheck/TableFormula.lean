@@ -47,9 +47,10 @@ The rounds are the checked rounds of `Sumcheck.InvariantFamily` (`InvariantRound
 tables are never part of a statement. The honest round polynomial and the true claim read them
 from the prover's state `w`, which `InvariantFamily` passes to `claim` and `poly`. The statement
 with `k` variables left is the pair `(x, z)` of the public data and a point `z` of `n`
-coordinates. The coordinates already bound hold the challenges, and the others are never read.
-With no variable bound, `z` is arbitrary. After all `n` rounds, `z` is the final point in
-coordinate order, with no reversal.
+coordinates. The coordinates already bound hold the challenges. The running sum ignores the free
+coordinates of `z`. For a fixed side condition, the initial point is arbitrary. A custom invariant
+may inspect the entire point, including coordinates that have yet to be bound. After all `n`
+rounds, `z` is the final point in coordinate order, with no reversal.
 
 *Binding order* (`BindOrder`). With `highFirst`, the round with `k + 1` variables left binds the
 highest free coordinate `k`, so the free coordinates are `0, …, k - 1`. This is the convention of
@@ -698,10 +699,9 @@ def roundsKnowledgeStateFunction :
       (fun _ _ o (w : W) => (o, w) ∈ (T.family ord wt ν side).rel 0) :=
   (T.family ord wt ν side).roundsKnowledgeStateFunction C n
 
-/-- **The extractor of the rounds keeps the prover state.** Along every transcript, the knowledge
-state function of the rounds extracts the output state `w` as the input state `w`. This is the
-read-back of the extractor: it returns the witness that the prover holds, and with tables read
-from that witness it is the tables themselves. -/
+/-- **The extractor of the rounds keeps the output witness.** For every transcript, extraction
+returns the supplied output witness `w` unchanged. Applying `T.tables x o` to that witness recovers
+the same tables at the input. -/
 theorem roundsKnowledgeStateFunction_extractAlong (stmt : (F × (X × Vector F n)) × In.Data)
     (tr : OracleTranscript (C.sumcheckProtocolSpec n)) (w : W) :
     (T.roundsKnowledgeStateFunction ord wt ν side C).extractAlong stmt tr w = some w := by

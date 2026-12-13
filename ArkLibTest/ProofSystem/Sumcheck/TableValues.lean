@@ -66,11 +66,7 @@ open CompPoly CMlPolynomialEval Interactive Interaction OracleComp OracleSpec Su
   TableFormula ConcreteBinaryTower
 open Sumcheck.Impl.Representation (Message evaluate)
 
-/-- The test field `ZMod 7`. -/
-abbrev F := ZMod 7
-
-/-- `7` is prime, which gives `ZMod 7` its field structure. -/
-instance : Fact (Nat.Prime 7) := ⟨by decide⟩
+open Sumcheck.TableFormulaTest (F T₇ ν₇ T₀ GF4 α T₄ ν₄)
 
 /-! ### The challenge handlers -/
 
@@ -113,20 +109,6 @@ def coins : QueryImpl unifSpec Id where
   toFun n := pure ⟨0, Nat.zero_lt_succ n⟩
 
 /-! ### The instances -/
-
-/-- The first table, `[1, 2, 3, 4]`. -/
-def tab₀ : CMlPolynomialEval F 2 := #v[1, 2, 3, 4]
-
-/-- The second table, `[2, 0, 1, 5]`. -/
-def tab₁ : CMlPolynomialEval F 2 := #v[2, 0, 1, 5]
-
-/-- **The product of two tables over `ZMod 7`**, with no public statement and no side data. -/
-def T₇ : TableFormula F Unit OracleBundle.empty Unit 2 2 where
-  tables _ _ _ i := if i = 0 then tab₀ else tab₁
-  formula _ _ v := v[0] * v[1]
-
-/-- The nodes `0, 1, 2` of `ZMod 7`. -/
-def ν₇ : Fin 3 → F := ![0, 1, 2]
 
 /-- The codec of the round messages: the coefficients. -/
 abbrev C₇ : Codec F 2 := Codec.coeffs
@@ -273,12 +255,6 @@ theorem final_unchecked_no_security_T₇
 
 /-! ### No variable -/
 
-/-- **A table formula with no variable**: one table with the single entry `3`, and the summand
-`v² + 1`. -/
-def T₀ : TableFormula F Unit OracleBundle.empty Unit 0 1 where
-  tables _ _ _ _ := #v[3]
-  formula _ _ v := v[0] * v[0] + 1
-
 /-- The codec of the round messages with no round. -/
 abbrev C₀ : Codec F 1 := Codec.coeffs
 
@@ -310,20 +286,6 @@ example :
   T₀.finalValuesWith_perfectlyComplete .highFirst unitWeights ![0, 1] _ _ _ fun _ _ _ _ => rfl
 
 /-! ### Characteristic two -/
-
-/-- The field with four elements, as the first level of the binary tower. -/
-abbrev GF4 := ConcreteBTField 1
-
-/-- The generator `α` of `GF(4)`, with `α² = α + 1`. -/
-abbrev α : GF4 := Z 1
-
-/-- **The square of a table over `GF(4)`**, with the table `[1, α, α + 1, 0]`. -/
-def T₄ : TableFormula GF4 Unit OracleBundle.empty Unit 2 1 where
-  tables _ _ _ _ := #v[1, α, α + 1, 0]
-  formula _ _ v := v[0] * v[0]
-
-/-- The nodes `0, 1, α` of `GF(4)`. -/
-def ν₄ : Fin 3 → GF4 := ![0, 1, α]
 
 /-- The codec of the round messages over `GF(4)`. -/
 abbrev C₄ : Codec GF4 2 := Codec.coeffs

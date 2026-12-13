@@ -620,11 +620,11 @@ variable {F : Type} [Field F] [DecidableEq F] {X : Type} {In : OracleBundle} {W 
   [Fintype F] [SampleableType F]
 
 omit [Fintype F] in
-/-- **The extractor of the table Sum-check keeps the prover state.** Along every transcript, the
-knowledge state function of the composition extracts the output state `w` as the input state `w`.
-It is the extractor of the rounds composed with that of the last message
-(`Choreo.bindKnowledgeStateFunction_extractAlong`), and both keep the state. With tables read from
-the state, this is the read-back of the tables. -/
+/-- **The extractor of the table Sum-check keeps the output witness.** For every transcript,
+extraction returns the supplied output witness `w` unchanged. Applying `T.tables x o` to that
+witness recovers the same tables at the input. It is the extractor of the rounds composed with that
+of the last message (`Choreo.bindKnowledgeStateFunction_extractAlong`), and both keep the
+witness. -/
 theorem sumcheckKnowledgeStateFunction_extractAlong (stmt : (F × (X × Vector F n)) × In.Data)
     (tr : OracleTranscript (tableProtocolSpec C n m)) (w : W) :
     (T.sumcheckKnowledgeStateFunction ord wt ν side C).extractAlong stmt tr w = some w := by
