@@ -41,14 +41,14 @@ uniform samplers the combination is again the uniform sampler (`Choreo.uniformDr
   `Choreo.card_challengeNodesOn_repeatProtocolSpec_le`: the error along a path of a loop is at most
   the sum of the round bounds. The number of challenges along a path is at most the sum of the round
   counts.
-* `Choreo.soundness_repeatUp`: soundness of a loop with the summed error bound.
+* `Choreo.nonAdaptiveSoundness_repeatUp`: soundness of a loop with the summed error bound.
 * `Choreo.rbrSoundnessUsing_repeatDown`, `Choreo.rbrSoundness_repeatDown`,
   `Choreo.sum_challengeNodesOn_repeatDownNodes_le`,
-  `Choreo.card_challengeNodesOn_repeatDownProtocolSpec_le`, `Choreo.soundness_repeatDown`: the same
-  for a loop that counts down, with a language `lang k` at each boundary and `lang n` at the
-  start.
-* `Choreo.soundness_of_rbrSoundnessUsing_le`: soundness from round-by-round soundness and a bound on
-  the error along each path.
+  `Choreo.card_challengeNodesOn_repeatDownProtocolSpec_le`,
+  `Choreo.nonAdaptiveSoundness_repeatDown`: the same for a loop that counts down, with a language
+  `lang k` at each boundary and `lang n` at the start.
+* `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`: soundness from round-by-round soundness and
+  a bound on the error along each path.
 
 ## Implementation notes
 
@@ -362,7 +362,7 @@ variable {StmtIn : Type} {protocol : OracleProtocolSpec} {StmtOut : Type}
 /-- **Soundness from round-by-round soundness and a path bound.** Suppose the errors sum to at
 most `E` along every path of the protocol. Then round-by-round soundness gives soundness with
 error `E`, for the stateless challenge oracle of the same sampler. -/
-theorem soundness_of_rbrSoundnessUsing_le
+theorem nonAdaptiveSoundness_of_rbrSoundnessUsing_le
     {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
     {inputLanguage : Set (StmtIn × inputOracles.Data)}
     {outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)}
@@ -370,9 +370,9 @@ theorem soundness_of_rbrSoundnessUsing_le
     {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞} {E : ℝ≥0∞}
     (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε)
     (hE : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c ≤ E) :
-    V.soundness (.ofStateless draw) inputLanguage outputLanguage E := by
-  have hs := OracleVerifier.soundness_of_rbrSoundnessUsing h
-  rw [OracleVerifier.soundness_iff] at hs ⊢
+    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage E := by
+  have hs := OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing h
+  rw [OracleVerifier.nonAdaptiveSoundness_iff] at hs ⊢
   intro ProverOut stmt hlang prover
   exact (hs ProverOut stmt hlang prover).trans (iSup_le hE)
 
@@ -384,7 +384,7 @@ variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : �
 of its protocol. Suppose the errors of the tail sum to at most `eTail` along every path of the
 tail's protocol. Then the loop is sound from `lang 0` to `outputLanguage` with error
 `∑ i, e i + eTail`. The soundness is for the stateless challenge oracle of the combined sampler. -/
-theorem soundness_repeatUp (n : ℕ) {q : OracleProtocolSpec}
+theorem nonAdaptiveSoundness_repeatUp (n : ℕ) {q : OracleProtocolSpec}
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
     (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)
@@ -399,10 +399,11 @@ theorem soundness_repeatUp (n : ℕ) {q : OracleProtocolSpec}
     (htail : (oracleVerifier tail).rbrSoundnessUsing (lang n) outputLanguage drawTail εTail)
     (he : ∀ (i : Fin n) path, ∑ c ∈ challengeNodesOn oracleRoles (p i) path, ε i c ≤ e i)
     (heTail : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles q path, εTail c ≤ eTail) :
-    (oracleVerifier (repeatUp n body tail)).soundness
+    (oracleVerifier (repeatUp n body tail)).nonAdaptiveSoundness
       (.ofStateless ⟨repeatNodes n q (fun i => draw i) drawTail⟩) (lang 0) outputLanguage
       (∑ i, e i + eTail) :=
-  soundness_of_rbrSoundnessUsing_le (rbrSoundnessUsing_repeatUp n body tail lang draw ε hbody htail)
+  nonAdaptiveSoundness_of_rbrSoundnessUsing_le
+    (rbrSoundnessUsing_repeatUp n body tail lang draw ε hbody htail)
     (sum_challengeNodesOn_repeatNodes_le n q ε εTail e eTail he heTail)
 
 /-- **Soundness of a loop that counts down, with summed errors.** Assume the hypotheses of
@@ -411,7 +412,7 @@ path of its protocol. Suppose the errors of the tail sum to at most `eTail` alon
 tail's protocol. Then the loop is sound from `lang n` to `outputLanguage` with error
 `∑ k, e k + eTail`. The soundness is for the stateless challenge oracle of the combined
 sampler. -/
-theorem soundness_repeatDown (n : ℕ) {q : OracleProtocolSpec}
+theorem nonAdaptiveSoundness_repeatDown (n : ℕ) {q : OracleProtocolSpec}
     (body : (k : Fin n) → T (k + 1) →
       Choreo .oracle (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k))
     (tail : T 0 → Choreo .oracle (.base (B 0)) Out (W 0) R StmtOut q)
@@ -426,10 +427,10 @@ theorem soundness_repeatDown (n : ℕ) {q : OracleProtocolSpec}
     (htail : (oracleVerifier tail).rbrSoundnessUsing (lang 0) outputLanguage drawTail εTail)
     (he : ∀ (k : Fin n) path, ∑ c ∈ challengeNodesOn oracleRoles (p k) path, ε k c ≤ e k)
     (heTail : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles q path, εTail c ≤ eTail) :
-    (oracleVerifier (repeatDown n body tail)).soundness
+    (oracleVerifier (repeatDown n body tail)).nonAdaptiveSoundness
       (.ofStateless ⟨repeatDownNodes n q (fun k => draw k) drawTail⟩) (lang n) outputLanguage
       (∑ k, e k + eTail) :=
-  soundness_of_rbrSoundnessUsing_le
+  nonAdaptiveSoundness_of_rbrSoundnessUsing_le
     (rbrSoundnessUsing_repeatDown n body tail lang draw ε hbody htail)
     (sum_challengeNodesOn_repeatDownNodes_le n q ε εTail e eTail he heTail)
 

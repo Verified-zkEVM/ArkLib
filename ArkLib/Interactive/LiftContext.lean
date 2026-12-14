@@ -487,7 +487,7 @@ theorem Verifier.Compatible.of_liftWorld_coins
   exact mem_support_of_mem_support_liftComp _ _ _ hv
 
 /-- Soundness lifts along a sound statement lens, at the same error. -/
-theorem Verifier.liftContext_soundness
+theorem Verifier.liftContext_nonAdaptiveSoundness
     (lens : StatementLens protocol OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient protocol InnerIn InnerOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
@@ -497,9 +497,9 @@ theorem Verifier.liftContext_soundness
     {ε : ℝ≥0∞}
     (hlens : lens.IsSound outerLanguage innerLanguage outerOutputLanguage innerOutputLanguage
       V.Compatible)
-    (h : V.soundness oracle innerLanguage innerOutputLanguage ε) :
-    (V.liftContext lens).soundness oracle outerLanguage outerOutputLanguage ε := by
-  rw [Verifier.soundness_iff_soundnessUsing] at h ⊢
+    (h : V.nonAdaptiveSoundness oracle innerLanguage innerOutputLanguage ε) :
+    (V.liftContext lens).nonAdaptiveSoundness oracle outerLanguage outerOutputLanguage ε := by
+  rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing] at h ⊢
   intro ProverOut stmt hlang p
   have hlangI := hlens.proj_sound stmt hlang
   refine le_trans ?_ (h ProverOut (lens.proj stmt) hlangI p)

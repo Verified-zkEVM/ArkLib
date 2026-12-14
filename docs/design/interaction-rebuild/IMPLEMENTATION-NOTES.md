@@ -21,7 +21,7 @@ and moves, oracle payloads and oracle queries lie in `Type` (entry 18).
 Records D4 and D7 describe a run that either outputs a statement or rejects. The code's
 `Outcome` keeps the full transcript and prover output together with an optional verdict
 (`Execution.lean`), and `Reduction.run` gives the accepting `OptionT` presentation. Rejection is
-therefore a returned observation, distinct from missing probability mass. In the classical
+therefore a returned observation, distinct from missing probability mass. In the non-adaptive
 experiment every program is an `OracleComp`, which cannot fail, so rejection is the only way a run
 can fail to accept; the security tests check that half the mass of a one-challenge run is a returned
 rejection and that the total mass is one.
@@ -47,7 +47,7 @@ security and knowledge assemble the generic predicate explicitly.
 ## 5. Errors in `ℝ≥0∞` with measurable observations
 
 The legacy layer uses `ℝ≥0` errors. The code uses `ℝ≥0∞` and discrete measurable spaces on
-statements, outcomes and witnesses, for general models and the classical wrappers alike. Each
+statements, outcomes and witnesses, for general models and the non-adaptive wrappers alike. Each
 security event is measurable in the product space, so its measure is its probability
 ([core design §6](../02-oracle-reduction-core.md)). The bounds are uninformative at error one or more, as usual.
 
@@ -59,9 +59,9 @@ budget counting adversary re-entry, and returns an optional witness, with an exp
 counted as bad (`Knowledge.lean`). This prevents an extractor from deleting accepted mass. For a
 general interface whose extractor can lose mass it is stronger than legacy `knowledgeSoundnessWith`,
 whose bad event simply drops the missing mass, so a transfer from the legacy layer needs a
-non-loss premise or a chosen failure-completion semantics. For the classical straight-line and
-transcript-only interfaces the qualification is moot: `classicalStraightLine_marginal` and
-`classicalTranscriptOnly_marginal` prove that marginal preservation always holds, since the
+non-loss premise or a chosen failure-completion semantics. For the non-adaptive straight-line and
+transcript-only interfaces the qualification is moot: `nonAdaptiveStraightLine_marginal` and
+`nonAdaptiveTranscriptOnly_marginal` prove that marginal preservation always holds, since the
 extractor runs after the observation is fixed and `OracleComp` cannot lose mass.
 
 ## 7. Round-by-round terminal obligations cover every ambient state
@@ -229,7 +229,7 @@ large-query logging interface from VCVio is needed. Extraction does not use the 
 bundle handler, so its result holds only two ambient logs. `map_runWithLog_eq_runWithAmbientLog`
 proves that it is the full-log run with the decision log restricted to its ambient entries, and
 `map_fst_runWithAmbientLog` proves that forgetting both logs gives `OracleVerifier.run`. The
-oracle extraction game, the classical oracle extraction models and their marginal lemmas run on
+oracle extraction game, the non-adaptive oracle extraction models and their marginal lemmas run on
 it.
 
 **Execution and composition.** Step 3 of the
@@ -250,7 +250,7 @@ claim families and bundles have no universe parameters.
 `AdversaryModel` keeps one universe `w` for its adversaries, and an `ExtractionInterface` over a
 model takes its extractors in the same universe. The generic round-by-round definitions keep
 the position universe `uA` of `P : PFunctor.{uA, 0}`. Generic monads keep their result
-universe, which the monad argument determines: `soundnessWith`, `validAcceptanceWith` and the
+universe, which the monad argument determines: `nonAdaptiveSoundnessWith`, `validAcceptanceWith` and the
 implication lemmas take `m : Type → Type v`, and `PrefixDraw` takes `m : Type → Type vDraw`.
 Step 2 deleted `KnowledgeStateFunction.lift`, `rbrKnowledgeSoundness.lift`, the explicit witness
 universe that `rbrKnowledgeSoundness` and its verifier and oracle-verifier forms passed to the
@@ -440,7 +440,7 @@ or `Wout : OracleTranscript s → Type`. Their arguments are ordered
 `(stmt : S) → (tr : Generic.Transcript _ s) → Wout tr → …`, so the witness is typed at the transcript passed
 with it. The extraction games read the prover output through `readOut : ∀ tr, Out tr → Wout tr`;
 the identity is a valid `readOut` when `Wout = Out`. The `withLogs` adapters, both extraction
-games, `mem_support_extractionGame`, the classical interfaces and their marginal lemmas carry the
+games, `mem_support_extractionGame`, the non-adaptive interfaces and their marginal lemmas carry the
 family. `ProverStrategy`, the generic `knowledgeSoundnessWith` and `knowledgeSoundness`, and the
 input witness types are unchanged.
 
@@ -835,10 +835,10 @@ passive oracle verifier reaches only through bundle queries in its final decisio
 All forms allow missing probability mass in any lawful distribution monad. The oracle soundness
 and acceptance predicates take an `OracleBundle` input, as `OracleVerifier.run` does.
 
-`soundnessUsing` interprets the whole computation. Exact specialization laws retain the
+`nonAdaptiveSoundnessUsing` interprets the whole computation. Exact specialization laws retain the
 classical initial state distribution and the existential ambient state of `validAcceptance` at the
 end of the run.
-The generic and classical implications share their run-to-decision and acceptance proof.
+The generic and non-adaptive implications share their run-to-decision and acceptance proof.
 The path supremum is bounded by arbitrary finite rank-indexed sums, as well as the existing
 all-node sum and uniform-error corollaries.
 
@@ -862,7 +862,7 @@ what stays.
 `Sumcheck.Soundness` now proves full-run soundness in the interaction layer for every map
 `D : Fin d → R`, with indexed sums that retain repeated points. `Indexed` proves the local
 false-to-true bound and constructs the round-by-round state function. It applies #1486's
-`OracleVerifier.soundness_of_rbrSoundnessUsing_uniform` and counts one challenge per round to obtain
+`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` and counts one challenge per round to obtain
 `n * (deg / |R|)` for the actual core run of every prover. `Soundness` derives arbitrary-list
 and injective corollaries, plus committed and possibly failing randomized one-round bounds in
 probability and measure form. These interaction layer security theorems do not use the legacy
@@ -1127,7 +1127,7 @@ oracle node (`erase_spineChallenge_prefixToPlain`), and therefore draws and errs
 does (`sampleAt_prefixToPlain`). `prefixDrawToPlain` moves a draw or an error on oracle prefixes to
 plain prefixes (`prefixDrawToPlain_prefixToPlain`).
 
-**Security notions.** Classical soundness, classical knowledge soundness and the round-by-round
+**Security notions.** Non-adaptive soundness, non-adaptive knowledge soundness and the round-by-round
 notions of an oracle verifier are defined through `V.toPlain`. They keep their names, and an
 unconditional `_iff` lemma states the direct oracle form for each. `OracleVerifier.validAcceptance`
 reads `V.decisionOn` directly as a value without an ambient handler, and
@@ -1137,13 +1137,13 @@ output relation read the oracle transcript through `ofPlainTranscript`.
 
 | Notion | Definition | Direct oracle form |
 | --- | --- | --- |
-| `OracleVerifier.soundness V oracle` | `V.toPlain.soundness (oracle.route (routeChallenges protocol))` | `soundness_iff_classicalModel`; also `soundness_iff` |
+| `OracleVerifier.nonAdaptiveSoundness V oracle` | `V.toPlain.nonAdaptiveSoundness (oracle.route (routeChallenges protocol))` | `nonAdaptiveSoundness_iff_nonAdaptiveModel`; also `nonAdaptiveSoundness_iff` |
 | `OracleVerifier.validAcceptance` | `∃ stmtOut, V.decisionOn stmt tr = some stmtOut ∧ stmtOut ∈ outputLanguage` | `validAcceptance_iff_verifyWith`, `toPlain_validAcceptance_iff` |
 | `OracleVerifier.rbrSoundnessUsing` | `V.toPlain.rbrSoundnessUsing` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrSoundnessUsing_iff` |
 | `OracleVerifier.rbrKnowledgeSoundnessPrefixDraw` | `V.toPlain.rbrKnowledgeSoundnessPrefixDraw` with the draw and error moved by `prefixDrawToPlain` | `rbrKnowledgeSoundnessPrefixDraw_iff` |
 | `OracleVerifier.rbrKnowledgeSoundnessUsing` | `V.toPlain.rbrKnowledgeSoundnessUsing` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrKnowledgeSoundnessUsing_iff` |
-| `OracleVerifier.classicalKnowledgeSoundnessWith V oracle L L' D E` | `V.toPlain.classicalKnowledgeSoundnessWith (oracle.route (routeChallenges protocol)) L L' D.toPlain E.toPlain` | `classicalKnowledgeSoundnessWith_iff` |
-| `OracleVerifier.classicalKnowledgeSoundness V oracle L L' D` | `V.toPlain.classicalKnowledgeSoundness (oracle.route (routeChallenges protocol)) L L' D.toPlain` | `classicalKnowledgeSoundness_iff` |
+| `OracleVerifier.nonAdaptiveKnowledgeSoundnessWith V oracle L L' D E` | `V.toPlain.nonAdaptiveKnowledgeSoundnessWith (oracle.route (routeChallenges protocol)) L L' D.toPlain E.toPlain` | `nonAdaptiveKnowledgeSoundnessWith_iff` |
+| `OracleVerifier.nonAdaptiveKnowledgeSoundness V oracle L L' D` | `V.toPlain.nonAdaptiveKnowledgeSoundness (oracle.route (routeChallenges protocol)) L L' D.toPlain` | `nonAdaptiveKnowledgeSoundness_iff` |
 
 **Round-by-round pullback.** `OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff` and
 `OracleProtocolSpec.rbrKnowledgeSoundnessPrefixDraw_toPlain_iff` prove that the per-node conditions on an oracle
@@ -1160,7 +1160,7 @@ game (`keyedChallengeSpec`, `StateRestoration/Keyed.lean`) and the fixed-round g
 (`Key`, `StateRestoration/Game.lean`) are unchanged, and each result is stated for its own game.
 Oracle completeness already takes inputs as pairs `(x, d)`, and no duplicate became removable.
 
-**Classical knowledge soundness.** The two classical knowledge forms of an oracle verifier take a
+**Non-adaptive knowledge soundness.** The two non-adaptive knowledge forms of an oracle verifier take a
 decoder `D` and, in the fixed-extractor form, a straight-line oracle extractor `E`. The plain
 forms read each plain transcript as an oracle transcript: `Extractor.OutputDecoder.toPlain` and
 `Extractor.OracleStraightLine.toPlain` compose with `ofPlainTranscript`, and

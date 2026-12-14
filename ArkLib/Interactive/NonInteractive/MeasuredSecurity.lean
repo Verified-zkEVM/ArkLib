@@ -24,8 +24,9 @@ depend on the number of the prover's counted queries and on the statement.
 log to an optional input witness. `Extractor.StraightLine.RealizedByLogProgram E program` says that
 `E` returns the run of the program as a pure computation. Such an extractor draws no coins and
 makes no queries. The program may read both logs and charge that reading.
-`Security/MeasuredKnowledgeSoundness` has the classical form, whose program reads the output
-witness only.
+`Security/MeasuredKnowledgeSoundness` has the non-adaptive interactive form
+(`Verifier.nonAdaptiveKnowledgeSoundnessWithResources`), whose program reads the output witness
+only.
 
 ## The budget
 

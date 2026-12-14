@@ -38,7 +38,7 @@ measured form implies its probability-only form by projection.
 | Notion | Module | Cost today |
 |---|---|---|
 | Round-by-round knowledge (stage maps) | `Security/RoundByRound/MeasuredExtraction` | Yes: `MeasuredKnowledgeStateFunction` names a budgeted program per stage; `MeasuredStages.programAlong` composes them along a transcript |
-| Straight-line knowledge | `Security/MeasuredKnowledgeSoundness`, `Security/Implications/MeasuredKnowledgeSoundness` | Yes: `classicalKnowledgeSoundnessWithResources` for plain and oracle verifiers, and the Choreo form |
+| Straight-line knowledge | `Security/MeasuredKnowledgeSoundness`, `Security/Implications/MeasuredKnowledgeSoundness` | Yes: `nonAdaptiveKnowledgeSoundnessWithResources` for plain and oracle verifiers, and the Choreo form |
 | Composition of state functions | `Security/Composition/MeasuredStages`, `Choreo/MeasuredKnowledge` | Yes: append, change of input statement, `bindPath`, `bind`, `repeatUp`, bad events |
 | State-restoration knowledge | `Security/StateRestoration/Notions` | No before this PR. Now `srKnowledgeSoundnessWithResources` (section 4) |
 | Fiat–Shamir knowledge (NARG) | `NonInteractive/Security`, `FiatShamir/KnowledgeSoundness` | No before this PR. Now `NARG.Verifier.knowledgeSoundnessWithResources` and the Fiat–Shamir corollary (section 4) |

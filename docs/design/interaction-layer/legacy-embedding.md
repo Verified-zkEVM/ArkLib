@@ -74,9 +74,9 @@ The interaction-layer completeness takes the prover's output statement and witne
 and requires the verifier's statement to equal the prover's. This matches the legacy event
 `(stmtOut, witOut) ∈ relOut ∧ prvStmtOut = stmtOut`.
 
-**Soundness** (`soundness_iff`). For a legacy verifier `V`, the following are equivalent:
+**Soundness** (`nonAdaptiveSoundness_iff`). For a legacy verifier `V`, the following are equivalent:
 
-- `(embedVerifier V).soundness oracle langIn (fun _ => langOut) ε`
+- `(embedVerifier V).nonAdaptiveSoundness oracle langIn (fun _ => langOut) ε`
 - Legacy soundness for `V` lifted into the shared-oracle and private-coin interface, with
   `world.init`, `world.withImports.impl`, the original languages and error `ε`.
 
@@ -91,15 +91,15 @@ Each direction translates every adversary of one layer into the other.
 
 Neither transfer needs `PureChallengeSlots`, because both use the distributional correspondence.
 
-**Knowledge soundness** (`knowledgeSoundnessWith_iff`, `knowledgeSoundness_iff`). For a legacy
+**Knowledge soundness** (`nonAdaptiveKnowledgeSoundnessWith_iff`, `nonAdaptiveKnowledgeSoundness_iff`). For a legacy
 verifier `V` and a legacy straight-line extractor `E`, the following are equivalent:
 
-- `(embedVerifier V).classicalKnowledgeSoundnessWith oracle relIn relOut knowledgeOutputDecoder
+- `(embedVerifier V).nonAdaptiveKnowledgeSoundnessWith oracle relIn relOut knowledgeOutputDecoder
   (liftExtractor E) ε`
 - Legacy knowledge soundness for the lifted verifier and `combinedExtractor E`, with
   `world.init`, `world.withImports.impl`, the original relations and error `ε`.
 
-The classical definitions put the measurable structure `⊤` on the whole extraction product
+The non-adaptive definitions put the measurable structure `⊤` on the whole extraction product
 `StmtIn × Outcome × Option WitIn`. The prover's output family is `fun _ => StmtOut × WitOut`.
 The judgement from `knowledgeOutputDecoder` checks the verifier's statement with the prover's
 output witness, as the legacy bad event does, and the extractor reads that witness.
@@ -255,15 +255,15 @@ data come from its output map, so both legacy output-oracle representations are 
 
 ### Security transfers
 
-The oracle notions use `OracleVerifier.classicalModel` with
+The oracle notions use `OracleVerifier.nonAdaptiveModel` with
 `oracleChallengeImpl challengeQueryImpl`. Statements are pairs `(stmt, oStmt)`; legacy oracle
 notions are defined through `V.toVerifier`.
 
 - `oracleCompleteness_iff`: completeness of the embedded oracle reduction for the honest-output
   judgement is legacy `R.completeness`.
-- `oracleSoundness_iff`: soundness of `embedOracleVerifier V` against every oracle-tree prover is
-  legacy `V.soundness`. An oracle-tree prover is transported to the plain tree; a legacy prover
-  embeds as `embedOracleProver`.
+- `oracleNonAdaptiveSoundness_iff`: non-adaptive soundness of `embedOracleVerifier V` against every
+  oracle-tree prover is legacy `V.soundness`. An oracle-tree prover is transported to the plain
+  tree; a legacy prover embeds as `embedOracleProver`.
 - `oracleAcceptanceAgrees`: the oracle verifier's `validAcceptance` agrees with legacy `verify`
   on the decoded transcript. The generic round-by-round transfers of `Layout` then give
   `embedOracleVerifier_rbrSoundnessUsing`, `rbrSoundness_of_embedOracleVerifier`,
@@ -274,9 +274,9 @@ notions are defined through `V.toVerifier`.
 ### Straight-line knowledge soundness
 
 `OracleKnowledge` states the straight-line transfers for `embedOracleVerifier V` (with the legacy
-spec specialized to `[]ₒ`). Its proofs restate classical knowledge soundness of the oracle verifier
-with `OracleVerifier.classicalKnowledgeSoundnessWith_iff` in the classical straight-line oracle
-interface `OracleVerifier.classicalStraightLine`, with the judgement
+spec specialized to `[]ₒ`). Its proofs restate non-adaptive knowledge soundness of the oracle verifier
+with `OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff` in the non-adaptive straight-line oracle
+interface `OracleVerifier.nonAdaptiveStraightLine`, with the judgement
 `(knowledgeOutputDecoderOn (oracleProtocol pSpec)).judgement`: the verifier's output statement and
 output oracle data, with the prover's output witness. Because `OracleVerifier` has no ambient
 oracle, the oracle extractor takes no world-query logs (`liftOracleExtractor` passes empty logs and
@@ -292,13 +292,13 @@ answers coins through `coinsOfPlain`).
   proof uses `embedOracleVerifier_verifyWith` and `queryLog_emptySpec0_eq_nil`.
 - `liftOracleExtractor` decodes the oracle transcript with `oracleDecode`; `lowerOracleExtractor`
   reads a legacy transcript back with `(oracleTranscriptEquiv pSpec).symm`.
-- `oracleKnowledgeSoundnessWith_iff`: a legacy straight-line extractor `E` certifies knowledge
+- `oracleNonAdaptiveKnowledgeSoundnessWith_iff`: a legacy straight-line extractor `E` certifies knowledge
   soundness of `embedOracleVerifier V` exactly when it certifies legacy
   `V.knowledgeSoundnessWith`, with the same relations and error. A rejected run yields no witness
   and an explicit extraction failure stays in the bad event, in both layers.
-  `oracleKnowledgeSoundness_iff` is the existential form.
+  `oracleNonAdaptiveKnowledgeSoundness_iff` is the existential form.
 
-The outcome-marginal obligation is the core's `OracleVerifier.classicalStraightLine_marginal`.
+The outcome-marginal obligation is the core's `OracleVerifier.nonAdaptiveStraightLine_marginal`.
 
 ### Output-oracle simulations
 
@@ -330,13 +330,13 @@ because both layers hand the extractor only `QueryLog.fst` of the prover's log: 
 shared-oracle log in the experiment state (`logImpl`), so the challenge-moving argument of the
 unlogged correspondence applies unchanged (`runEq_ambientLogged_prover`).
 
-`knowledgeSoundnessWith_iff` and `knowledgeSoundness_iff` therefore have the legacy statement's
+`nonAdaptiveKnowledgeSoundnessWith_iff` and `nonAdaptiveKnowledgeSoundness_iff` therefore have the legacy statement's
 hypotheses only. They fix an instantiation of the core notion: the prover's output family is
 `fun _ => StmtOut × WitOut`, the judgement is `(knowledgeOutputDecoder).judgement` (the verifier's
 statement with the prover's output witness), the extractor reads that witness, and the
-classical definitions put the measurable structure `⊤` on the whole extraction product. The
-access budget is `0`, which the classical straight-line interface meets. The qualification of
-entry 6 does not arise, because `classicalStraightLine_marginal` gives marginal preservation for
+non-adaptive definitions put the measurable structure `⊤` on the whole extraction product. The
+access budget is `0`, which the non-adaptive straight-line interface meets. The qualification of
+entry 6 does not arise, because `nonAdaptiveStraightLine_marginal` gives marginal preservation for
 every extractor.
 
 ### 15. Round-by-round transfers into the interaction layer assume all-state terminal certificates

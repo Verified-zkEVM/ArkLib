@@ -35,7 +35,7 @@ Section 4b builds the uniform sampler of a loop from evidence for its rounds onl
 the uniform sampler of a loop of zero rounds over any family from the tail's evidence. Section 4c
 checks that `repeat downward` lines expand to `Choreo.repeatDown`, and runs a loop that counts
 down. It unfolds the loop by `rfl` and applies `Choreo.PerfectlyComplete.repeatDown`,
-`Choreo.rbrSoundness_repeatDown` and `Choreo.soundness_repeatDown` to it. Section 4d
+`Choreo.rbrSoundness_repeatDown` and `Choreo.nonAdaptiveSoundness_repeatDown` to it. Section 4d
 checks that the `protocol` clause of a `repeat` line accepts a family of `OracleProtocolSpec`s or of
 `ProtocolSpec`s as it is, and still accepts a family of `Mode.oracle.Tree`s or of
 `Mode.plain.Tree`s.
@@ -686,15 +686,15 @@ example (n : ℕ) :
     (fun x => evalTail x) (fun _ => Set.univ) _ (fun _ => rbrSoundnessUsing_univ _ _ _ _)
     (rbrSoundnessUsing_univ _ _ _ _)
 
-/-- **Soundness of the evaluation loop with summed errors**, by `Choreo.soundness_repeatDown`.
-The errors are `0`, and so is their sum. -/
+/-- **Soundness of the evaluation loop with summed errors**, by
+`Choreo.nonAdaptiveSoundness_repeatDown`. The errors are `0`, and so is their sum. -/
 example (n : ℕ) :
-    (oracleVerifier (evalLoop n)).soundness
+    (oracleVerifier (evalLoop n)).nonAdaptiveSoundness
       (.ofStateless ⟨repeatDownNodes n OracleProtocolSpec.done
         (fun _ => uniformDraw digitProtocolSpec) (uniformDraw OracleProtocolSpec.done)⟩)
       Set.univ Set.univ ((∑ _ : Fin n, 0) + 0) := by
   rw [evalLoop_eq]
-  exact soundness_repeatDown (T := fun k => (Fin k → ℕ) → ℕ) (B := fun _ => .empty)
+  exact nonAdaptiveSoundness_repeatDown (T := fun k => (Fin k → ℕ) → ℕ) (B := fun _ => .empty)
     (W := fun _ => Unit) (p := fun _ => digitProtocolSpec) n (fun k x => evalRound k x)
     (fun x => evalTail x) (fun _ => Set.univ) (fun _ => ⟨uniformDraw digitProtocolSpec⟩)
     (drawTail := ⟨uniformDraw OracleProtocolSpec.done⟩) (fun _ _ => 0) (fun _ => 0) 0
@@ -871,8 +871,8 @@ run_cmd do
       ``Interactive.Choreo.rbrSoundness_repeatUp,
       ``Interactive.Choreo.sum_challengeNodesOn_repeatNodes_le,
       ``Interactive.Choreo.card_challengeNodesOn_repeatProtocolSpec_le,
-      ``Interactive.Choreo.soundness_of_rbrSoundnessUsing_le,
-      ``Interactive.Choreo.soundness_repeatUp,
+      ``Interactive.Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le,
+      ``Interactive.Choreo.nonAdaptiveSoundness_repeatUp,
       ``Interactive.Choreo.repeatDown_succ,
       ``Interactive.Choreo.repeatDownNodes_le,
       ``Interactive.Choreo.UniformChallenges.draw_repeatDown,
@@ -882,7 +882,7 @@ run_cmd do
       ``Interactive.Choreo.rbrSoundness_repeatDown,
       ``Interactive.Choreo.sum_challengeNodesOn_repeatDownNodes_le,
       ``Interactive.Choreo.card_challengeNodesOn_repeatDownProtocolSpec_le,
-      ``Interactive.Choreo.soundness_repeatDown,
+      ``Interactive.Choreo.nonAdaptiveSoundness_repeatDown,
       ``Choreo.RunRepeatTests.evalLoop_eq,
       ``Choreo.RunRepeatTests.evalLoop_succ,
       ``Choreo.RunRepeatTests.evalLoop_perfectlyComplete,

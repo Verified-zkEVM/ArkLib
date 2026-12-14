@@ -340,8 +340,8 @@ theorem Fri.fri_rbrSoundness :
     (oracleVerifier (fri ω s hs d l)).rbrSoundness (proximityLanguage ω s d δ) Set.univ
       ⟨uniformDraw (friProtocolSpec F n k l)⟩ (friRbrError ω s d l θ δ)
 
-theorem Fri.fri_soundness :
-    (oracleVerifier (fri ω s hs d l)).soundness (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
+theorem Fri.fri_nonAdaptiveSoundness :
+    (oracleVerifier (fri ω s hs d l)).nonAdaptiveSoundness (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
       (proximityLanguage ω s d δ) Set.univ
       (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l)
 ```
@@ -441,7 +441,7 @@ challenge and `ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. Every pa
 and the query vector once. `sum_challengeNodesOn_friRbrError_le` bounds the sum along a path by
 `∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`, with
 `Choreo.sum_challengeNodesOn_repeatNodes_le` and `sum_challengeNodesOn_combineDraw`. Then
-`Choreo.soundness_of_rbrSoundnessUsing_le` turns `fri_rbrSoundness` into `fri_soundness`.
+`Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le` turns `fri_rbrSoundness` into `fri_nonAdaptiveSoundness`.
 
 **Numerical use.** The theorems are symbolic, and a numerical instance needs more work.
 `foldingError i` is the worst-case MCA probability of fold `i`. It is a supremum over all tuples
@@ -698,7 +698,7 @@ The differences:
   function `friKnowledgeStateFunction`, which has a guarded leaf, with the stage programs
   `friMeasuredStages`. The stage programs compute its extraction, and along every transcript they
   cost at most `extractCostBound n s d d` for each kind of instruction.
-  `fri_classicalKnowledgeSoundnessWithResources` states straight-line knowledge soundness of `fri`
+  `fri_nonAdaptiveKnowledgeSoundnessWithResources` states straight-line knowledge soundness of `fri`
   with an extractor that is realized by a program built from these stage programs: the program's
   run returns what the extractor returns, and its declared instructions fit that budget
   (section 8.7). No theorem
@@ -776,7 +776,7 @@ and `OracleVerifier.appendKnowledgeStateFunction`, each with a local boundedness
   - *The measured state function.* Section 8.7 gives `extractBudgetedProgram` as the program of
     the query round's leaf stage, behind a guard on the size of `q`.
 - **State-restoration knowledge with a measured extractor.** The straight-line form is proved
-  (`fri_classicalKnowledgeSoundnessWithResources`, section 8.7). A state-restoration knowledge
+  (`fri_nonAdaptiveKnowledgeSoundnessWithResources`, section 8.7). A state-restoration knowledge
   theorem for `fri` whose extractor is the composed program of section 8.7, with its budget, is
   intended, not existing. The Choreo state-restoration theorem (#1765) has no measured form yet.
 - **Batched FRI.** Knowledge soundness of `batchedFri` is proved (section 9.4). Its extractor
@@ -832,14 +832,14 @@ instruction set, with costs in `CompPoly.ArithmeticCost`.
   root and leaf budgets in the rounds and a zero root budget in the tail, which makes every seam
   free. The seams of `fri` are free, and its budget is the same in both forms.
 - **Knowledge soundness.** `ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean` applies
-  `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` to the
+  `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` to the
   measured state function with the output witness `Unit` and the output relation `True`
   (`friStraightLineMeasured`). The verifier of `fri`, with every challenge drawn uniformly, is
-  classically knowledge sound from `proximityRelation` to every output relation, for every output
+  non-adaptively knowledge sound from `proximityRelation` to every output relation, for every output
   decoder, with the straight-line extractor `friStraightLineExtractor`
-  (`fri_classicalKnowledgeSoundnessWithResources`). The error is the largest sum of `friRbrError`
-  along a path, and `fri_classicalKnowledgeSoundnessWithResources_le` bounds it by
-  `∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`, the error of `fri_soundness`. The
+  (`fri_nonAdaptiveKnowledgeSoundnessWithResources`). The error is the largest sum of `friRbrError`
+  along a path, and `fri_nonAdaptiveKnowledgeSoundnessWithResources_le` bounds it by
+  `∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`, the error of `fri_nonAdaptiveSoundness`. The
   extractor returns the run of `friStraightLineProgram`, which decodes the output witness to `()`
   for free and runs the stage programs (`run_friStraightLineProgram`). Every execution path of that
   program costs at most `extractCostBound n s d d`, independent of the input and the transcript,
@@ -849,7 +849,7 @@ instruction set, with costs in `CompPoly.ArithmeticCost`.
   returns the extraction `p₀`, charges exactly the instructions of `extractProgram`, and fits the
   budget. With a final polynomial of two coefficients the guard fails, and it returns `0` with no
   instruction. The program of the straight-line extractor gives the same results, and
-  `fri_classicalKnowledgeSoundnessWithResources_le` instantiates on the fixture.
+  `fri_nonAdaptiveKnowledgeSoundnessWithResources_le` instantiates on the fixture.
 
 ## 9. Batched FRI
 
@@ -985,8 +985,8 @@ theorem batchedFri_rbrSoundness :
       Set.univ ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩
       (batchedFriRbrError ω s d l G θ δ)
 
-theorem batchedFri_soundness :
-    (oracleVerifier (batchedFri ω s hs d l G)).soundness
+theorem batchedFri_nonAdaptiveSoundness :
+    (oracleVerifier (batchedFri ω s hs d l G)).nonAdaptiveSoundness
       (.ofStateless ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩)
       (batchedProximityLanguage ω s d δ) Set.univ
       (caError G C δ δ + ∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) +
@@ -1002,7 +1002,7 @@ In Lean, `C` is written
 
 Both theorems hold for every generator `G`, every real `θ` and every `δ : ℝ≥0`. Their only
 hypothesis is the schedule fit `hs`, which FRI needs. The test instantiates
-`batchedFri_soundness` on the `ZMod 17` fixture with two words, the generator `x ↦ ![1, x]`,
+`batchedFri_nonAdaptiveSoundness` on the `ZMod 17` fixture with two words, the generator `x ↦ ![1, x]`,
 radii `θ = δ = 1 / 16` and eight queries. It proves that the honest words are in
 `batchedProximityLanguage` at `1 / 16` and that the words with one point changed are not. The
 instance therefore applies to an input outside the language.
@@ -1014,7 +1014,7 @@ bounds hold below the Johnson radius `1 - ReedSolomon.sqrtRate deg domain`:
 for the powers generator `univariatePowersGenerator F m`, and
 [`caError_affineSpace_le`](../../../ArkLib/Data/CodingTheory/ProximityGap/BCIKS20/GeneratorBounds.lean)
 for the affine-space generator `AffineSpaceGenerator F m`. No theorem in the batched folder
-specializes `batchedFri_soundness` to these generators, and no theorem certifies a numerical
+specializes `batchedFri_nonAdaptiveSoundness` to these generators, and no theorem certifies a numerical
 instance.
 
 ### 9.4 Knowledge soundness
@@ -1106,6 +1106,6 @@ the honest polynomials, and it instantiates `batchedFri_rbrKnowledgeSoundness` o
 - The query program rereads the point shared by adjacent levels (section 3.2).
 - Batched FRI's knowledge extractor decodes the input words with `Classical.epsilon`. A
   computable decoder is intended, not existing (section 9.4).
-- Batched FRI has no specialization of `batchedFri_soundness` to the generators of
+- Batched FRI has no specialization of `batchedFri_nonAdaptiveSoundness` to the generators of
   `caError_powers_le` and `caError_affineSpace_le`, and no certified numerical instance (intended,
   not existing).

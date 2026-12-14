@@ -291,7 +291,7 @@ run_cmd do
       ``Interactive.Choreo.oracleVerifier_mapStmt_run,
       ``Interactive.Choreo.oracleVerifier_liftContext_agrees,
       ``Interactive.Choreo.oracleReduction_liftContext_runOutcome,
-      ``Interactive.Choreo.liftContext_soundness,
+      ``Interactive.Choreo.liftContext_nonAdaptiveSoundness,
       ``Interactive.Choreo.liftContext_rbrSoundnessUsing,
       ``Interactive.Choreo.liftContext_rbrKnowledgeSoundnessPrefixDraw,
       ``Interactive.Choreo.liftContext_completeness,

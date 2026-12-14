@@ -26,10 +26,11 @@ transcript or index arithmetic:
 
 * `twoPart S D m k`, `head S D m k` then `chain S D m`, is perfectly complete by
   `StageChain.Provers.completeness_append`, and sound with error `(k + m) • (deg / |R|)` by
-  `StageChain.RbrSoundnessStages.soundness_append`.
+  `StageChain.RbrSoundnessStages.nonAdaptiveSoundness_append`.
 * `threePart S D m k₂ k₁`, `head S D (m + k₂) k₁` then `head S D m k₂` then `chain S D m`, gets
   its provers, stages, error bounds and challenge counts by applying the `append` lemmas part by
-  part, then `StageChain.Provers.completeness` and `StageChain.RbrSoundnessStages.soundness` once.
+  part, then `StageChain.Provers.completeness` and
+  `StageChain.RbrSoundnessStages.nonAdaptiveSoundness` once.
 
 The concrete tests run plain Sum-check (`oracleSummand`) over `ZMod 7` on the polynomial
 `1 + 2x₀ + 3x₁ + x₀x₁` from the Sum-check tests, with challenges `3` and `5`. They run the appended
@@ -301,24 +302,24 @@ theorem twoPart_rbrSoundnessUsing (m k : ℕ) :
 
 /-- **Soundness of `twoPart`** with error `(k + m) • (deg / |R|)`, from the stages, error bounds
 and challenge counts of its two parts. -/
-theorem twoPart_soundness (m k : ℕ) :
-    (twoPart S D m k).verifier.soundness (.ofStateless ⟨(twoPart S D m k).chain.draw⟩)
+theorem twoPart_nonAdaptiveSoundness (m k : ℕ) :
+    (twoPart S D m k).verifier.nonAdaptiveSoundness (.ofStateless ⟨(twoPart S D m k).chain.draw⟩)
       (S.language D (m + k)) (S.language D 0)
       ((k + m) • (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  StageChain.RbrSoundnessStages.soundness_append (headStages S D m k) (chainStages S D m)
+  StageChain.RbrSoundnessStages.nonAdaptiveSoundness_append (headStages S D m k) (chainStages S D m)
     (headStages_errorsLE S D m k) (chainStages_errorsLE S D m)
     (card_challengeNodesOn_head S D m k) (card_challengeNodesOn_chain S D m)
     (twoPart S D m k).compatibility
 
 /-- **Soundness of `threePart`** with error `(k₁ + (k₂ + m)) • (deg / |R|)`. The stages, the
 error bounds and the challenge counts are appended part by part, and
-`StageChain.RbrSoundnessStages.soundness` applies once. -/
-theorem threePart_soundness (m k₂ k₁ : ℕ) :
-    (threePart S D m k₂ k₁).verifier.soundness
+`StageChain.RbrSoundnessStages.nonAdaptiveSoundness` applies once. -/
+theorem threePart_nonAdaptiveSoundness (m k₂ k₁ : ℕ) :
+    (threePart S D m k₂ k₁).verifier.nonAdaptiveSoundness
       (.ofStateless ⟨(threePart S D m k₂ k₁).chain.draw⟩) (S.language D (m + k₂ + k₁))
       (S.language D 0)
       ((k₁ + (k₂ + m)) • (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  StageChain.RbrSoundnessStages.soundness (threePart S D m k₂ k₁)
+  StageChain.RbrSoundnessStages.nonAdaptiveSoundness (threePart S D m k₂ k₁)
     ((headStages S D (m + k₂) k₁).append
       ((headStages S D m k₂).append (chainStages S D m)))
     (StageChain.RbrSoundnessStages.stageErrorsLE_append _ _ (headStages_errorsLE S D _ _)

@@ -43,7 +43,7 @@ Security follows from the one-round theorems through the theorems about `Choreo.
 loop is perfectly complete by `Choreo.PerfectlyComplete.repeatDown` and `round_perfectlyComplete`.
 It is round-by-round sound by `Choreo.rbrSoundness_repeatDown` and `round_rbrSoundnessUsing`,
 with error `sumcheckRbrError`, which is `deg / |R|` at every challenge. Every path meets `n`
-challenges, and `Choreo.soundness_of_rbrSoundnessUsing_le` gives soundness with error
+challenges, and `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le` gives soundness with error
 `n * deg / |R|`. Round-by-round knowledge soundness with witness `Unit` follows by
 `Choreo.rbrKnowledgeSoundness_repeatDown`. The soundness theorems are stated for the
 verifier of `S.sumcheck D n`, with `W := Unit`. The verifier is the same for every `W`
@@ -86,7 +86,7 @@ verifier of `S.sumcheck D n`, with `W := Unit`. The verifier is the same for eve
   `Sumcheck.Summand.sumcheck_completeness_top`: the loop is perfectly complete.
 * `Sumcheck.Summand.sumcheck_rbrSoundness`: round-by-round soundness with error
   `sumcheckRbrError`, at most `deg / |R|` at every challenge (`sumcheckRbrError_le`).
-* `Sumcheck.Summand.sumcheck_soundness`: soundness with error `n * deg / |R|`.
+* `Sumcheck.Summand.sumcheck_nonAdaptiveSoundness`: soundness with error `n * deg / |R|`.
 * `Sumcheck.Summand.sumcheck_rbrKnowledgeSoundness`: round-by-round knowledge soundness
   with witness `Unit`.
 
@@ -308,7 +308,7 @@ theorem toPublic_sumcheck (n : ℕ) (W : Type) (c : R × S.Stmt n) :
 /-- **The verifier of the loop does not depend on the prover state.** The script of
 `S.sumcheck D n W` differs from that of `S.sumcheck D n`, where `W := Unit`, only in the prover's
 private state, which the verifier never reads. The security theorems about the verifier of
-`S.sumcheck D n` (`sumcheck_rbrSoundness`, `sumcheck_soundness`,
+`S.sumcheck D n` (`sumcheck_rbrSoundness`, `sumcheck_nonAdaptiveSoundness`,
 `sumcheck_rbrKnowledgeSoundness`) therefore hold for the verifier of `S.sumcheck D n W`. -/
 theorem oracleVerifier_sumcheck (n : ℕ) (W : Type) :
     Choreo.oracleVerifier (S.sumcheck D n W) = Choreo.oracleVerifier (S.sumcheck D n) :=
@@ -530,11 +530,11 @@ satisfying `IsDomain R` and the challenges are uniform. Let the input claim be f
 variables left. Then every prover makes the verifier output a true final claim with probability at
 most `n * deg / |R|`. The errors of `sumcheck_rbrSoundness` sum to this bound along every path
 (`sum_challengeNodesOn_sumcheckRbrError_le`). -/
-theorem sumcheck_soundness (n : ℕ) :
-    (Choreo.oracleVerifier (S.sumcheck D n)).soundness
+theorem sumcheck_nonAdaptiveSoundness (n : ℕ) :
+    (Choreo.oracleVerifier (S.sumcheck D n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec R deg n)⟩) (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundnessUsing_le (S.sumcheck_rbrSoundness D n)
+  Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (S.sumcheck_rbrSoundness D n)
     (sum_challengeNodesOn_sumcheckRbrError_le R deg n)
 
 /-- **Round-by-round knowledge soundness of the loop**, with witness `Unit` and the errors of

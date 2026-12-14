@@ -53,7 +53,7 @@ Every security theorem composes those of the parts with the theorems about `Chor
 `Choreo.rbrKnowledgeSoundnessUsing_bind`. The round-by-round errors are `combineDraw` of the errors
 of the parts (`checkedSumcheckRbrError`, `zeroCheckRbrError`). The final check adds error `0`.
 Separate lemmas bound the errors at every challenge and sum them along every path, and soundness
-follows from `Choreo.soundness_of_rbrSoundnessUsing_le`.
+follows from `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`.
 
 ## Main definitions
 
@@ -71,14 +71,14 @@ follows from `Choreo.soundness_of_rbrSoundnessUsing_le`.
   `Sumcheck.Summand.checkedSumcheck_completeness`: `checkedSumcheck` is perfectly
   complete.
 * `Sumcheck.Summand.checkedSumcheck_rbrSoundness`,
-  `Sumcheck.Summand.checkedSumcheck_soundness`,
+  `Sumcheck.Summand.checkedSumcheck_nonAdaptiveSoundness`,
   `Sumcheck.Summand.checkedSumcheck_rbrKnowledgeSoundness`: `checkedSumcheck` is
   round-by-round sound with error at most `deg / |R|` at every challenge, sound with error
   `n * deg / |R|`, and round-by-round knowledge sound with witness `Unit`.
 * `Sumcheck.Summand.zeroCheck_perfectlyComplete`,
   `Sumcheck.Summand.zeroCheck_completeness`: `zeroCheck` is perfectly complete.
 * `Sumcheck.Summand.zeroCheck_rbrSoundness`,
-  `Sumcheck.Summand.zeroCheck_soundness`,
+  `Sumcheck.Summand.zeroCheck_nonAdaptiveSoundness`,
   `Sumcheck.Summand.zeroCheck_rbrKnowledgeSoundness`: `zeroCheck` is round-by-round
   sound with error `n / |R|` at `τ` and `(degG + 1) / |R|` at the challenge of every round, sound
   with error `n / |R| + n * (degG + 1) / |R|`, and round-by-round knowledge sound with witness
@@ -271,11 +271,11 @@ domain and the challenges are uniform: on a false claim with `n` variables left,
 makes the verifier accept with probability at most `n * deg / |R|`. The errors of
 `checkedSumcheck_rbrSoundness` sum to this bound along every path
 (`sum_challengeNodesOn_checkedSumcheckRbrError_le`). -/
-theorem checkedSumcheck_soundness (n : ℕ) :
-    (Choreo.oracleVerifier (S.checkedSumcheck D E n)).soundness
+theorem checkedSumcheck_nonAdaptiveSoundness (n : ℕ) :
+    (Choreo.oracleVerifier (S.checkedSumcheck D E n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec R deg n)⟩) (S.language D n)
       Set.univ ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundnessUsing_le (S.checkedSumcheck_rbrSoundness D E n)
+  Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (S.checkedSumcheck_rbrSoundness D E n)
     (sum_challengeNodesOn_checkedSumcheckRbrError_le R deg n)
 
 /-- **Round-by-round knowledge soundness of `checkedSumcheck`**, with witness `Unit` and the errors
@@ -383,13 +383,13 @@ finite integral domain and the challenges are uniform: on a claim about a summan
 not vanish on the cube, every prover makes the verifier accept with at most this probability. The
 errors of `zeroCheck_rbrSoundness` sum to this bound along every path
 (`sum_challengeNodesOn_zeroCheckRbrError_le`). -/
-theorem zeroCheck_soundness (n : ℕ) :
-    (Choreo.oracleVerifier (G.zeroCheck E n)).soundness
+theorem zeroCheck_nonAdaptiveSoundness (n : ℕ) :
+    (Choreo.oracleVerifier (G.zeroCheck E n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (zeroCheckProtocolSpec R degG n)⟩)
       (G.zeroCheckLanguage n) Set.univ
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * ((((degG + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundnessUsing_le (G.zeroCheck_rbrSoundness E n)
+  Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (G.zeroCheck_rbrSoundness E n)
     (sum_challengeNodesOn_zeroCheckRbrError_le R degG n)
 
 /-- **Round-by-round knowledge soundness of `zeroCheck`**, with witness `Unit` and the errors of

@@ -191,8 +191,8 @@ count-down iterators and the error and challenge-count lemmas):
   challenge oracle, stateful or stateless (`StatefulOracle`), and every type of prover state.
   Under the uniform sampler `Choreo.uniformDraw`, `Choreo.rbrSoundness_repeatDown`
   composes `round_rbrSoundnessUsing` into `sumcheck_rbrSoundness` with error `sumcheckRbrError`, at
-  most `deg / |R|` at every challenge, and `sumcheck_soundness` gives soundness with error
-  `k * deg / |R|` through `Choreo.soundness_of_rbrSoundnessUsing_le`.
+  most `deg / |R|` at every challenge, and `sumcheck_nonAdaptiveSoundness` gives soundness with error
+  `k * deg / |R|` through `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`.
   `Choreo.rbrKnowledgeSoundness_repeatDown` gives `sumcheck_rbrKnowledgeSoundness` with
   the witness type `Unit`. The soundness theorems are stated for prover state `Unit`, and
   `oracleVerifier_sumcheck` states that the verifier is the same for every prover state.
@@ -244,7 +244,7 @@ line can therefore call it, as `checkedSumcheck` and `zeroCheck` do.
   with `OracleVerifier.liftContext` along the statement lens.
   `oracleReduction_liftContext_runOutcome` states that the lifted oracle reduction runs the lifted
   verifier against `Generic.ProverStrategy.liftContext` of the inner prover.
-- **Security.** `liftContext_soundness`, `liftContext_rbrSoundnessUsing`,
+- **Security.** `liftContext_nonAdaptiveSoundness`, `liftContext_rbrSoundnessUsing`,
   `liftContext_rbrKnowledgeSoundnessPrefixDraw` and `liftContext_completeness` transfer through the
   theorems of `ArkLib/Interactive/Oracle/LiftContext.lean`. `PerfectlyComplete.liftState` and
   `PerfectlyComplete.liftContext` transfer perfect completeness in both modes, with direct

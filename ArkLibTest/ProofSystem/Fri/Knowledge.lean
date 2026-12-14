@@ -53,7 +53,7 @@ eight-point coset `3 * ⟨2⟩`, with two binary folds, final degree bound `1`, 
    `friStraightLineProgram` of the straight-line extractor returns `some p₀` on the transcripts of
    item 8 whose guard passes, charges exactly the instructions of `extractProgram` there, and
    fits the budget `extractCostBound 3 schedule 1 1`. When the guard fails it returns `some 0`
-   with no instruction. `fri_classicalKnowledgeSoundnessWithResources_le` instantiates on the
+   with no instruction. `fri_nonAdaptiveKnowledgeSoundnessWithResources_le` instantiates on the
    fixture at the parameters of item 7, with the closed-form error. The new statements depend
    only on the standard axioms.
 -/
@@ -149,18 +149,18 @@ info: 'Fri.run_friStraightLineProgram' depends on axioms:
 #print axioms Fri.run_friStraightLineProgram
 
 /--
-info: 'Fri.fri_classicalKnowledgeSoundnessWithResources' depends on axioms:
+info: 'Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fri.fri_classicalKnowledgeSoundnessWithResources
+#print axioms Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources
 
 /--
-info: 'Fri.fri_classicalKnowledgeSoundnessWithResources_le' depends on axioms:
+info: 'Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources_le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fri.fri_classicalKnowledgeSoundnessWithResources_le
+#print axioms Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources_le
 
 namespace Fri.KnowledgeTest
 
@@ -407,7 +407,7 @@ private def straightLine (v : ZMod 17 → ZMod 17)
 
 -- On the honest words, and with the input word changed at `domain 1`, the program of the
 -- straight-line extractor returns `some p₀`, and its charge fits the budget
--- `extractCostBound 3 schedule 1 1` of `fri_classicalKnowledgeSoundnessWithResources`.
+-- `extractCostBound 3 schedule 1 1` of `fri_nonAdaptiveKnowledgeSoundnessWithResources`.
 /-- info: [(true, true), (true, true)] -/
 #guard_msgs in
 #eval [word₀ 0, inputChangedAtOne].map fun v =>
@@ -570,7 +570,7 @@ example {ProverOut WitOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) �
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output (FinalStatement (ZMod 17) 1)
         (historySlot (ZMod 17) 1).bundle) Unit) :
-    OracleVerifier.classicalKnowledgeSoundnessWithResources
+    OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources
       (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8))
       (.ofStateless ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 8)⟩)
       {z | proximityRelation domain schedule 1 (5 / 16) z.1 z.2} Set.univ D
@@ -579,8 +579,8 @@ example {ProverOut WitOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) �
         ENNReal.ofReal (1 - min (1 / 8 : ℝ) (5 / 16)) ^ 8)
       (friStraightLineProgram domain schedule scheduleFits 1 8 (1 / 8) (5 / 16))
       (fun _ _ => extractCostBound 3 schedule 1 1) :=
-  fri_classicalKnowledgeSoundnessWithResources_le domain schedule scheduleFits 1 8 (1 / 8) (5 / 16)
-    Set.univ D
+  fri_nonAdaptiveKnowledgeSoundnessWithResources_le domain schedule scheduleFits 1 8 (1 / 8)
+    (5 / 16) Set.univ D
 
 open PFunctor FreeM in
 /-- **An error below one.** With `θ = 1 / 8`, `δ = 5 / 16` and `l = 8` queries, the errors

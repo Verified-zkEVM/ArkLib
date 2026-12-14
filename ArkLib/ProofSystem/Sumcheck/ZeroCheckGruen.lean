@@ -90,13 +90,13 @@ zero-check over `G.eqWeighted` has error `n / |R| + n * (degG + 1) / |R|`.
 * `Sumcheck.Summand.gruenZeroCheckReduction_perfectlyComplete`,
   `Sumcheck.Summand.gruenZeroCheckReduction_completeness`,
   `Sumcheck.Summand.gruenZeroCheckReduction_rbrSoundness`,
-  `Sumcheck.Summand.gruenZeroCheckReduction_soundness`,
+  `Sumcheck.Summand.gruenZeroCheckReduction_nonAdaptiveSoundness`,
   `Sumcheck.Summand.gruenZeroCheckReduction_rbrKnowledgeSoundness`: security of the
   reduction.
 * `Sumcheck.Summand.gruenZeroCheck_perfectlyComplete`,
   `Sumcheck.Summand.gruenZeroCheck_completeness`,
   `Sumcheck.Summand.gruenZeroCheck_rbrSoundness`,
-  `Sumcheck.Summand.gruenZeroCheck_soundness`,
+  `Sumcheck.Summand.gruenZeroCheck_nonAdaptiveSoundness`,
   `Sumcheck.Summand.gruenZeroCheck_rbrKnowledgeSoundness`: security of the zero-check.
 * `Sumcheck.Summand.gruenZeroCheck_omitCoeff_zero_completeness`: the zero-check with the
   codec `omitCoeff 0` is complete.
@@ -377,13 +377,13 @@ theorem gruenZeroCheckReduction_rbrSoundness (n : ℕ) :
 on a claim about a summand `G` that does not vanish on the cube, every prover makes the verifier
 output a true final claim about `G.eqFactored` with at most this probability
 (`Codec.sum_challengeNodesOn_gruenZeroCheckReductionRbrError_le`). -/
-theorem gruenZeroCheckReduction_soundness (n : ℕ) :
-    (Choreo.oracleVerifier (G.gruenZeroCheckReduction C n)).soundness
+theorem gruenZeroCheckReduction_nonAdaptiveSoundness (n : ℕ) :
+    (Choreo.oracleVerifier (G.gruenZeroCheckReduction C n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (C.gruenZeroCheckReductionProtocolSpec n)⟩)
       (G.zeroCheckLanguage n) (G.eqFactored.language 0)
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * (((degG : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundnessUsing_le (G.gruenZeroCheckReduction_rbrSoundness C n)
+  Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (G.gruenZeroCheckReduction_rbrSoundness C n)
     (C.sum_challengeNodesOn_gruenZeroCheckReductionRbrError_le n)
 
 /-- **Round-by-round knowledge soundness of `gruenZeroCheckReduction`**, for every codec, with
@@ -509,13 +509,13 @@ theorem gruenZeroCheck_rbrSoundness (n : ℕ) :
 `R` is a finite integral domain and the challenges are uniform: on a claim about a summand `G`
 that does not vanish on the cube, every prover makes the verifier accept with at most this
 probability (`Codec.sum_challengeNodesOn_gruenZeroCheckRbrError_le`). -/
-theorem gruenZeroCheck_soundness (n : ℕ) :
-    (Choreo.oracleVerifier (G.gruenZeroCheck C E n)).soundness
+theorem gruenZeroCheck_nonAdaptiveSoundness (n : ℕ) :
+    (Choreo.oracleVerifier (G.gruenZeroCheck C E n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (C.gruenZeroCheckProtocolSpec n)⟩)
       (G.zeroCheckLanguage n) Set.univ
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * (((degG : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundnessUsing_le (G.gruenZeroCheck_rbrSoundness C E n)
+  Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (G.gruenZeroCheck_rbrSoundness C E n)
     (C.sum_challengeNodesOn_gruenZeroCheckRbrError_le n)
 
 /-- **Round-by-round knowledge soundness of `gruenZeroCheck`**, for every codec, with witness
