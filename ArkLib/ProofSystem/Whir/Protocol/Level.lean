@@ -26,8 +26,10 @@ linear claim on the folded message, committed as the new word. It runs, in order
 The level is the script `levelStep L`, in the `protocol` notation. Its statement is the claim,
 its oracle is the word, and the prover's state is the message.
 
-The ordinary transition follows the level in [ACFY24], Construction 5.1. The overflow
-transition sends the high coefficients separately and corrects every claim on the low part.
+The ordinary transition follows [ACFY24], Construction 5.1. In count mode the position
+draw determines the arity. The transcript contains one common seed. For a family of
+different seed spaces, the verifier projects that seed into the space at the actual count.
+Only the projected seed appears in the corresponding standalone `batchSeedFor` transcript.
 
 ## Main definitions
 
@@ -36,15 +38,15 @@ transition sends the high coefficients separately and corrects every claim on th
 * `Whir.oodStage`, `Whir.replyStage`, `Whir.batchStage`: the stages that dispatch on a mode.
 * `Whir.levelSpec`, `Whir.levelStep`: the protocol spec and the script of one level.
 * `Whir.LevelComplete`: the hypotheses of perfect completeness of a level.
-* `Whir.LevelSpec.withFamily`, `Whir.familyBatch`: schedules indexed by the claim count.
-* `Whir.OverflowSpec`, `Whir.overflowStep`: a transition with a clear high part.
+* `Whir.LevelSpec.withFamily`, `Whir.BatchMode.count`: fixed and runtime claim counts.
+* `Whir.BatchSchedule.project`: schedules driven by projections of a common seed.
 
 ## Main statements
 
 * `Whir.levelStep_perfectlyComplete`: perfect completeness of a level.
 * `Whir.batchStage_exact_family`: agreement with the unpadded family.
-* `Whir.familyBatch_perfectlyComplete`: completeness at the actual claim count.
-* `Whir.overflowStep_perfectlyComplete`: completeness for a split buffer.
+* `Whir.batchStage_count_project`: agreement with `batchSeedFor` on the projected seed.
+* `Whir.BatchSchedule.IsZeroEvading.project`: transfer under a uniform projection.
 
 ## References
 
@@ -81,14 +83,15 @@ inductive ReplyMode : Type
   deriving DecidableEq
 
 /-- How a level combines its pending claims into one claim. -/
-inductive BatchMode : Type
+inductive BatchMode (F : Type) [Field F] (C : Type) : Type
   /-- The claims are padded with zero claims to the arity of the schedule (`batchSeedOfList`).
   The verifier checks that there are at most as many claims as the arity. -/
   | ofList
   /-- The claims are exactly as many as the arity of the schedule (`batchSeed`). The verifier
   checks the count. -/
   | exact
-  deriving DecidableEq
+  /-- Use the schedule at the actual count, with a common challenge type across counts. -/
+  | count (schedules : ∀ t, BatchSchedule F C t)
 
 /-! ## The parameters of a level -/
 
@@ -123,12 +126,12 @@ structure LevelSpec (F : Type) [Field F] {ι : Type} (k k' : ℕ) {ι' : Type} {
   replyMode : ReplyMode
   /-- The seed type of the batching schedule. -/
   BatchChal : Type
-  /-- The arity of the batching schedule. -/
+  /-- The fixed arity for the padded and exact modes. Count mode ignores this field. -/
   arity : ℕ
-  /-- The batching schedule. -/
+  /-- The schedule for the padded and exact modes. Count mode supplies its own family. -/
   batch : BatchSchedule F BatchChal arity
   /-- The mode of the batching stage. -/
-  batchMode : BatchMode
+  batchMode : BatchMode F BatchChal
   /-- The out-of-domain challenges form a finite type. -/
   [fintypeOodChal : Fintype OodChal]
   /-- The answer indices form a finite type. -/
@@ -217,11 +220,11 @@ abbrev batchStageSpec (C : Type) : OracleProtocolSpec :=
   FreeM.append (batchSeedSpec C) fun _ => OracleProtocolSpec.done
 
 /-- **The batching stage.** The input is the statement of the read phase, with the old word and
-the new word as oracles. The verifier checks the number of pending claims against the arity of the
-schedule `B` and combines them into one claim with a seed. The output keeps only the new word. -/
+the new word as oracles. The verifier checks the arity in fixed modes or selects a schedule at
+the actual count. The output keeps the combined claim and only the new word. -/
 def batchStage {Bo Bn : OracleBundle} {R : FoldingRound F ι c} {C : Type} {t : ℕ}
     (B : BatchSchedule F C t) :
-    BatchMode → Choreo.OracleScript (ReadStmt R) (Bo.sum Bn) (LinearClaim F c) Bn
+    BatchMode F C → Choreo.OracleScript (ReadStmt R) (Bo.sum Bn) (LinearClaim F c) Bn
       (batchStageSpec C) (Fin (2 ^ c) → F) (Fin (2 ^ c) → F)
   | .ofList =>
     protocol
@@ -234,6 +237,11 @@ def batchStage {Bo Bn : OracleBundle} {R : FoldingRound F ι c} {C : Type} {t : 
       input rs
       verifier checks "batch arity" : rs.claims.length = t
       run cl, oracles o ← fun rs => batchSeed B fun i => LinearClaim.nth rs.claims i
+      output cl, oracles (OracleMap.snd Bo Bn).comp o
+  | .count schedules =>
+    protocol
+      input rs
+      run cl, oracles o ← fun rs => batchSeedFor (C := fun _ => C) schedules rs.claims ()
       output cl, oracles (OracleMap.snd Bo Bn).comp o
 
 end Stages
@@ -318,11 +326,13 @@ def LevelSpec.claimCount (L : LevelSpec F k k' C₀ C') (ch : L.PosChal) : ℕ :
   1 + L.oodMode.samples * L.oodIdx.length + (L.order.order ch).length
 
 /-- **The arity of the schedule fits the claims.** At every position challenge, the claims are at
-most the arity in the mode `ofList` and exactly the arity in the mode `exact`. -/
+most the arity in mode `ofList` and exactly the arity in mode `exact`. Mode `count` adapts to
+any number of claims. -/
 def LevelSpec.ArityFits (L : LevelSpec F k k' C₀ C') : Prop :=
   ∀ ch, match L.batchMode with
     | .ofList => L.claimCount ch ≤ L.arity
     | .exact => L.claimCount ch = L.arity
+    | .count _ => True
 
 /-- **The hypotheses of perfect completeness of a level**, for messages whose rows are supported
 below `D` on input and below `D'` on output. The old code is a product encoding whose domain is
@@ -344,7 +354,7 @@ structure LevelComplete (L : LevelSpec F k k' C₀ C') (D D' : ℕ) : Prop where
 
 /-- When a stage accepts and satisfies its output relation, it suffices to prove completeness
 of the remaining stages on each such output. -/
-theorem completeAfter {In Mid Out : OracleBundle} {X Y Z U V W : Type}
+theorem complete_after {In Mid Out : OracleBundle} {X Y Z U V W : Type}
     {p q : OracleProtocolSpec} {s : OracleScript X In Y Mid p U V}
     {r : Set ((X × In.Data) × U)} {t : Set ((Y × Mid.Data) × V)}
     (hs : PerfectlyComplete s r t) {x : X} {o : In.Data} {u : U} (hx : ((x, o), u) ∈ r)
@@ -410,7 +420,7 @@ private theorem oodSeq_counted {B : OracleBundle} {n : ℕ} {Ch Idx : Type}
 
 omit [DecidableEq F] in
 /-- The initial read statement contains the folded claim and all the true sample claims. -/
-private theorem oodStage_counted {B : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
+theorem oodStage_counted {B : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
     {Ch Idx : Type} (P : OutOfDomainSample F n Ch Idx) (idx : List Idx) (mode : OodMode)
     (fs : FoldStmt R n) (o : B.Data) (m : Fin (2 ^ n) → F) :
     PerfectlyComplete (oodStage (B := B) (R := R) P idx mode)
@@ -439,7 +449,7 @@ private theorem oodStage_counted {B : OracleBundle} {n : ℕ} {R : FoldingRound 
       rfl
     · simp [oodBlockClaims, oodClaims, OodMode.samples, List.map_const', Nat.add_comm]
   case seq s =>
-    refine completeAfter (oodSeq_counted (B := B) P s idx o m) (x := [fs.claim])
+    refine complete_after (oodSeq_counted (B := B) P s idx o m) (x := [fs.claim])
       ⟨hcls, rfl, rfl, rfl⟩ ?_
     rintro cls d w ⟨hhold, hlen, hd, hw⟩ a ha
     simp only [jointRun, withInputOracles, jointRunAux_finish, mem_support_pure_iff] at ha
@@ -448,7 +458,7 @@ private theorem oodStage_counted {B : OracleBundle} {n : ℕ} {R : FoldingRound 
 
 omit [DecidableEq F] in
 /-- Replies preserve the pending claims and describe the encoded symbols at the positions. -/
-private theorem replyStage_honest {B : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
+theorem replyStage_honest {B : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
     (C : EvaluableCode F n ι) (mode : ReplyMode) (st : ReadStmt R) (pos : List ι)
     (o : B.Data) (m : Fin (2 ^ n) → F) :
     PerfectlyComplete (replyStage (B := B) (R := R) C mode) {x | x = (((st, pos), o), m)}
@@ -471,31 +481,31 @@ theorem levelStep_perfectlyComplete (L : LevelSpec F k k' C₀ C') {D D' : ℕ}
     Choreo.PerfectlyComplete (levelStep L) (honestRel C₀ k D) (honestRel C' k' D') := by
   obtain ⟨E, hE, hdom, hcomp⟩ := h.encoding
   rintro ⟨cl, o⟩ m ⟨hc, hr, ho⟩
-  refine completeAfter (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
+  refine complete_after (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
     L.R E hcomp k D h.headroom id (fun _ => True)) (x := ⟨cl, []⟩)
     ⟨hc, hr, rfl, by rw [hE]; exact ho, trivial⟩ ?_
   rintro fs f w ⟨hcl, hw, -, hf, -⟩
   rw [hE, hdom] at hf
-  refine completeAfter (commit_perfectlyComplete (B := (wordSlot F ι k).bundle) C' k'
+  refine complete_after (commit_perfectlyComplete (B := (wordSlot F ι k).bundle) C' k'
     (fun x d v => x = fs ∧ d = f ∧ v = w)) ⟨rfl, rfl, rfl⟩ ?_
   rintro fs' ⟨f', g⟩ w' ⟨⟨rfl, rfl, rfl⟩, hg⟩
-  refine completeAfter (oodStage_counted (B := (wordSlot F ι k).bundle.sum
+  refine complete_after (oodStage_counted (B := (wordSlot F ι k).bundle.sum
     (wordSlot F ι' k').bundle) L.ood L.oodIdx L.oodMode fs' (f', g) w') ⟨rfl, hcl⟩ ?_
   rintro st d v ⟨hhold, hlen, hhist, hd, hv⟩
   dsimp only at hd hv hhold hlen hhist hg
   subst d v
-  refine completeAfter (positions_perfectlyComplete (B := (wordSlot F ι k).bundle.sum
+  refine complete_after (positions_perfectlyComplete (B := (wordSlot F ι k).bundle.sum
     (wordSlot F ι' k').bundle) L.order (fun x d v => x = st ∧ d = (f', g) ∧ v = w'))
     ⟨rfl, rfl, rfl⟩ ?_
   rintro ⟨st', pos⟩ d v ⟨⟨hst, hd, hv⟩, ch, hpos, -⟩
   dsimp only at hst hd hv hpos
   subst st' d v pos
-  refine completeAfter (replyStage_honest (B := (wordSlot F ι k).bundle.sum
+  refine complete_after (replyStage_honest (B := (wordSlot F ι k).bundle.sum
     (wordSlot F ι' k').bundle) C₀ L.replyMode st (L.order.order ch) (f', g) w') rfl ?_
   rintro rs d v ⟨heq, hpos, hh, hann, hd, hv⟩
   dsimp only at hd hv heq hpos hh hann
   subst d v
-  refine completeAfter (readColumns_counted L.R L.dom C₀ k (OracleMap.fst _ _)
+  refine complete_after (readColumns_counted L.R L.dom C₀ k (OracleMap.fst _ _)
     rs (f', g) w') ⟨rfl, by rw [hh, hhist]; exact hf, by rw [heq]; exact hhold, hann⟩ ?_
   rintro ss d v ⟨hcls, hcount, hd, hv⟩
   dsimp only at hcount hcls hd hv
@@ -505,12 +515,21 @@ theorem levelStep_perfectlyComplete (L : LevelSpec F k k' C₀ C') {D D' : ℕ}
   change ss.claims.length = L.claimCount ch at hcount
   rw [← hcount] at ha
   intro a ha'
-  cases hb : L.batchMode <;> rw [hb] at ha ha' <;>
+  cases hb : L.batchMode <;> rw [hb] at ha ha'
+  case count schedules =>
+    simp only [jointRun, batchStage, batchSeedFor, Choreo.bind, bindPath, jointRunAux_challenge,
+      jointRunAux_verifierRun, jointRunAux_mapBundle, jointRunAux_finish, withInputOracles,
+      pure_bind, simulateQ_pure, mem_support_bind_iff, mem_support_pure_iff] at ha'
+    obtain ⟨ρ, -, rfl⟩ := ha'
+    exact ⟨rfl, LinearClaim.holds_combine _ _ _ (fun i => hcls _ (List.get_mem _ i)),
+      h.rows _ hw, hg⟩
+  all_goals
     simp only [jointRun, batchStage, jointRunAux_check, decide_eq_true ha, batchSeedOfList,
       batchSeed, Choreo.bind, bindPath, jointRunAux_challenge, jointRunAux_verifierRun,
       jointRunAux_mapBundle, jointRunAux_finish, withInputOracles, pure_bind, simulateQ_pure,
-      mem_support_bind_iff, mem_support_pure_iff] at ha' <;>
-    obtain ⟨ρ, -, rfl⟩ := ha' <;> refine ⟨rfl, ?_, h.rows _ hw, hg⟩
+      mem_support_bind_iff, mem_support_pure_iff] at ha'
+    obtain ⟨ρ, -, rfl⟩ := ha'
+    refine ⟨rfl, ?_, h.rows _ hw, hg⟩
   · exact AllHold.combine_nth (cls := ss.claims.take L.arity)
       (by rw [List.take_of_length_le ha]; exact hcls) (L.batch.coeffs ρ)
   · exact hcls.combine_nth (L.batch.coeffs ρ)
@@ -548,231 +567,68 @@ theorem batchStage_exact_family {Bo Bn : OracleBundle} {n : ℕ} {R : FoldingRou
   rw [decide_eq_true rfl, hn]
   rfl
 
-/-- For a count known only at the end of a prefix, select a script indexed by the actual list.
-Its seed type is `Ch cls.length`, including for the empty list. -/
-def familyBatch {O : OracleBundle} {n : ℕ} (B : ∀ t, BatchSchedule F (Ch t) t)
-    (cls : List (LinearClaim F n)) :
-    OracleScript Unit O (LinearClaim F n) O (batchSeedSpec (Ch cls.length))
-      (Fin (2 ^ n) → F) (Fin (2 ^ n) → F) :=
-  protocol
-    input u
-    run batchSeedFor B cls
+namespace BatchSchedule
 
-/-- At every prefix, the unpadded family script accepts true claims and preserves the witness. -/
-theorem familyBatch_perfectlyComplete {O : OracleBundle} {n : ℕ}
-    (B : ∀ t, BatchSchedule F (Ch t) t) (cls : List (LinearClaim F n))
-    (inv : O.Data → (Fin (2 ^ n) → F) → Prop) :
-    PerfectlyComplete (familyBatch (O := O) B cls)
-      {x | AllHold cls x.2 ∧ inv x.1.2 x.2} {x | x.1.1.Holds x.2 ∧ inv x.1.2 x.2} :=
-  batchSeedFor_perfectlyComplete B cls inv
+variable {C D : Type} {t : ℕ}
+
+/-- Project a common seed to the schedule's seed space. Each target seed has `d` preimages
+under a uniform projection, so the evasion count bound scales by `d`. -/
+def project (B : BatchSchedule F C t) (π : D → C) (d : ℕ) : BatchSchedule F D t where
+  coeffs x := B.coeffs (π x)
+  Reachable := B.Reachable
+  evasionBound := B.evasionBound * d
+
+/-- Every event in the target seed space has exactly `d` times as many seeds upstairs. -/
+def UniformProjection [Fintype C] [Fintype D] (π : D → C) (d : ℕ) : Prop :=
+  ∀ p : C → Prop, ∀ [DecidablePred p],
+    (Finset.univ.filter fun x => p (π x)).card = (Finset.univ.filter p).card * d
+
+/-- A uniform projection preserves zero evasion, counting all lifts of every bad seed. -/
+theorem IsZeroEvading.project [DecidableEq F] [Fintype C] [Fintype D]
+    {B : BatchSchedule F C t} (h : B.IsZeroEvading) {π : D → C} {d : ℕ}
+    (hp : UniformProjection π d) : (B.project π d).IsZeroEvading where
+  zero_evasion v hv hn :=
+    (hp (fun x => B.combine x v = 0)).le.trans (Nat.mul_le_mul_right d (h.zero_evasion v hv hn))
+
+/-- The projected schedule has the same evasion probability bound as the original. -/
+theorem UniformProjection.evasionProbBound_project [Fintype C] [Fintype D]
+    {π : D → C} {d : ℕ} (hp : UniformProjection π d) (hd : 0 < d)
+    (B : BatchSchedule F C t) :
+    (B.project π d).evasionProbBound = B.evasionProbBound := by
+  have hcard : Fintype.card D = Fintype.card C * d := by
+    simpa using hp (fun _ => True)
+  simp only [evasionProbBound, project, hcard, Nat.cast_mul]
+  exact mul_div_mul_right _ _ (by positivity : (d : ℚ) ≠ 0)
+
+/-- A bijection of seed spaces reindexes the schedule without changing its seed count. -/
+def reseed (B : BatchSchedule F C t) (e : D ≃ C) : BatchSchedule F D t :=
+  B.project e 1
+
+/-- Each seed has one preimage under a bijection. -/
+theorem uniformProjection_equiv [Fintype C] [Fintype D] (e : D ≃ C) :
+    UniformProjection e 1 := by
+  intro p inst
+  rw [Nat.mul_one]
+  exact Finset.card_equiv e fun x => by simp
+
+/-- Reindexing by a bijection preserves zero evasion. -/
+theorem IsZeroEvading.reseed [DecidableEq F] [Fintype C] [Fintype D]
+    {B : BatchSchedule F C t} (h : B.IsZeroEvading) (e : D ≃ C) :
+    (B.reseed e).IsZeroEvading :=
+  h.project (uniformProjection_equiv e)
+
+end BatchSchedule
+
+/-- The level records the common seed `ρ`. At a prefix with `m` claims the standalone script
+records `π m ρ`. Both verifiers return the same checks, claim and new oracle. -/
+theorem batchStage_count_project {Bo Bn : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
+    {C : Type} {a : ℕ} (fixed : BatchSchedule F C a) (B : ∀ t, BatchSchedule F (Ch t) t)
+    (π : ∀ t, C → Ch t) (d : ℕ → ℕ) (st : ReadStmt R) (o : (Bo.sum Bn).Data) (ρ : C) :
+    ((batchStage (Bo := Bo) (Bn := Bn) fixed
+      (.count fun t => (B t).project (π t) (d t)) st).eval o ⟨ρ, ⟨⟩⟩) =
+      ((batchSeedFor (O := Bn) (W := Unit) B st.claims ()).eval o.2
+        ⟨π st.claims.length ρ, ⟨⟩⟩) := rfl
 
 end Family
-
-/-! ## Overflow commitments -/
-
-section Overflow
-
-variable {F : Type} [Field F] {ι ι' : Type} {n k k' c' ℓ : ℕ}
-  {C₀ : EvaluableCode F n ι} {C' : EvaluableCode F c' ι'}
-
-/-- A transition whose folded buffer consists of a low message and `ℓ` clear coefficients.
-The verifier reads a fixed set of columns large enough to certify agreement and batches those
-claims together with the folded claim. -/
-structure OverflowSpec (F : Type) [Field F] {ι ι' : Type} (k k' ℓ : ℕ) {n c' : ℕ}
-    (C₀ : EvaluableCode F n ι) (C' : EvaluableCode F c' ι') : Type 1 where
-  /-- The length of the folded buffer. -/
-  width : 2 ^ n = 2 ^ (k' + c') + ℓ
-  /-- The folding round on the old word. -/
-  R : FoldingRound F ι n
-  /-- Field values used to fold the old columns. -/
-  dom : ι → F
-  /-- Number of columns to open. -/
-  reads : ℕ
-  /-- The positions, in query order. -/
-  pos : Fin reads → ι
-  /-- The batching seed type. -/
-  BatchChal : Type
-  /-- A schedule for the folded claim followed by one claim per column. -/
-  batch : BatchSchedule F BatchChal (reads + 1)
-  /-- The batching seed space is finite. -/
-  [finiteBatch : Fintype BatchChal]
-
-attribute [instance] OverflowSpec.finiteBatch
-
-variable (L : OverflowSpec F k k' ℓ C₀ C')
-
-/-- Reindex the folded message as a low part followed by the high coefficients. -/
-def OverflowSpec.buffer (m : Fin (2 ^ n) → F) : Fin (2 ^ (k' + c') + ℓ) → F :=
-  fun i => m (Fin.cast L.width.symm i)
-
-/-- Restore the folded message from the low witness and the high coefficients. -/
-def OverflowSpec.rejoin (w : Fin (2 ^ (k' + c')) → F) (high : Fin ℓ → F) : Fin (2 ^ n) → F :=
-  fun i => Fin.append w high (Fin.cast L.width i)
-
-/-- Splitting the honest buffer and reattaching its high coefficients recovers the message. -/
-theorem OverflowSpec.rejoin_buffer (m : Fin (2 ^ n) → F) :
-    L.rejoin (lowPart (L.buffer m)) (highPart (L.buffer m)) = m := by
-  unfold rejoin
-  rw [append_lowPart_highPart]
-  rfl
-
-/-- Subtract the high coefficients' contribution and restrict the weight to the low indices. -/
-def OverflowSpec.correct (high : Fin ℓ → F) (cl : LinearClaim F n) : LinearClaim F (k' + c') :=
-  ⟨.dense (lowPart (L.buffer cl.weight.table)),
-    cl.value - ∑ i, highPart (L.buffer cl.weight.table) i * high i⟩
-
-/-- A corrected claim holds on the low witness exactly when the original holds on the buffer. -/
-theorem OverflowSpec.correct_iff (high : Fin ℓ → F) (cl : LinearClaim F n)
-    (w : Fin (2 ^ (k' + c')) → F) :
-    (L.correct high cl).Holds w ↔ cl.Holds (L.rejoin w high) := by
-  unfold LinearClaim.Holds EvaluableWeight.inner
-  rw [← Equiv.sum_comp (finCongr L.width).symm
-    (fun i => cl.weight.table i * L.rejoin w high i), Fin.sum_univ_add]
-  simp only [correct, EvaluableWeight.dense, buffer, lowPart, highPart, rejoin,
-    finCongr_symm, finCongr_apply, Fin.cast_cast, Fin.cast_refl, id_eq,
-    Fin.append_left,
-    Fin.append_right, eq_sub_iff_add_eq]
-
-/-- The corrected folded claim and the corrected claims from the queried columns. -/
-def OverflowSpec.claims (fs : FoldStmt L.R n) (high : Fin ℓ → F)
-    (cols : Fin L.reads → Fin (2 ^ k) → F) : Fin (L.reads + 1) → LinearClaim F (k' + c') :=
-  Fin.cons (L.correct high fs.claim) fun i =>
-    L.correct high ⟨C₀.colWeight (L.pos i), L.R.foldList (L.dom (L.pos i)) fs.history (cols i)⟩
-
-/-- All corrected claims certify the folded claim and each column of the full buffer. -/
-theorem OverflowSpec.claims_iff (fs : FoldStmt L.R n) (high : Fin ℓ → F)
-    (cols : Fin L.reads → Fin (2 ^ k) → F) (w : Fin (2 ^ (k' + c')) → F) :
-    (∀ i, (L.claims fs high cols i).Holds w) ↔
-      fs.claim.Holds (L.rejoin w high) ∧ ∀ i, C₀.enc (L.rejoin w high) (L.pos i) =
-        L.R.foldList (L.dom (L.pos i)) fs.history (cols i) := by
-  simp only [Fin.forall_fin_succ, claims, Fin.cons_zero, Fin.cons_succ, correct_iff]
-  rfl
-
-/-- The change of indices before the split commitment sends no message. -/
-def overflowBuffer : OracleScript (FoldStmt L.R n) (wordSlot F ι k).bundle (FoldStmt L.R n)
-    (wordSlot F ι k).bundle OracleProtocolSpec.done
-    (Fin (2 ^ n) → F) (Fin (2 ^ (k' + c') + ℓ) → F) :=
-  protocol
-    input fs, oracles o, witness w
-    output fs, oracles o, witness L.buffer w
-
-/-- Query the old word and apply the clear high part to the claim and the read columns. -/
-def overflowRead : OracleScript (FoldStmt L.R n × (Fin ℓ → F))
-    ((wordSlot F ι k).bundle.sum (wordSlot F ι' k').bundle)
-    (Fin (L.reads + 1) → LinearClaim F (k' + c')) (wordSlot F ι' k').bundle readSpec
-    (Fin (2 ^ (k' + c')) → F) (Fin (2 ^ (k' + c')) → F) :=
-  protocol
-    input (fs, high), oracles o
-    verifier runs cols := VerifierComp.ofFn L.reads fun i =>
-      VerifierComp.query ((OracleMap.fst (wordSlot F ι k).bundle _).comp o) (L.pos i)
-    output L.claims fs high cols, oracles (OracleMap.snd _ _).comp o
-
-/-- The read stage returns exactly the corrected claims and keeps the low commitment. -/
-theorem eval_overflowRead (fs : FoldStmt L.R n) (high : Fin ℓ → F)
-    (f : (wordSlot F ι k).bundle.Data) (g : (wordSlot F ι' k').bundle.Data) :
-    (overflowRead L (fs, high)).eval (f, g) ⟨⟩ = ([], L.claims fs high (f ∘ L.pos), g) := by
-  simp only [overflowRead, withInputOracles, Choreo.eval, VerifierComp.eval_monadBind]
-  rw [VerifierComp.eval_ofFn_of_checks_eq_nil _ _ _ fun _ => rfl]
-  simp only [VerifierComp.eval_query, VerifierComp.eval_monadPure, List.nil_append]
-  rfl
-
-/-- The overflow level sends the high coefficients immediately after the low commitment. -/
-abbrev overflowSpec : OracleProtocolSpec :=
-  FreeM.append (foldLoopSpec L.R k) fun _ =>
-  FreeM.append OracleProtocolSpec.done fun _ =>
-  FreeM.append (commitOverflowSpec F ι' k' ℓ) fun _ =>
-  FreeM.append readSpec fun _ => batchSeedSpec L.BatchChal
-
-/-- The overflow level has uniform draws when its folding and batching challenges do. -/
-instance overflowSpec.hasUniformChallenges [SampleableType L.R.PreChal]
-    [SampleableType L.R.Chal] [SampleableType L.BatchChal] :
-    HasUniformChallenges (overflowSpec L) :=
-  @HasUniformChallenges.append _ _ inferInstance fun _ =>
-  @HasUniformChallenges.append _ _ inferInstance fun _ =>
-  @HasUniformChallenges.append _ _ inferInstance fun _ =>
-  @HasUniformChallenges.append _ _ inferInstance fun _ => inferInstance
-
-/-- Fold, commit the low part, reveal the high part and batch the corrected claims. -/
-def overflowStep : OracleScript (LinearClaim F (k + n)) (wordSlot F ι k).bundle
-    (LinearClaim F (k' + c')) (wordSlot F ι' k').bundle (overflowSpec L)
-    (Fin (2 ^ (k + n)) → F) (Fin (2 ^ (k' + c')) → F) :=
-  protocol
-    input cl
-    run fs ← fun cl => foldLoop L.R k ⟨cl, []⟩
-    run fs ← overflowBuffer L
-    run pair ← commitOverflow C' k' ℓ
-    run cls ← overflowRead L
-    run batchSeed L.batch
-
-/-- Completeness requires headroom for the folds and support for the low message. -/
-structure OverflowComplete (D D' : ℕ) : Prop where
-  /-- The old code and field values agree with a complete product encoding. -/
-  encoding : ∃ E : ProductEncoding F n ι,
-    E.toEvaluableCode = C₀ ∧ ⇑E.dom = L.dom ∧ ∀ j, L.R.Complete E j
-  /-- Each fold fits in the old buffer. -/
-  headroom : D + k * L.R.growth ≤ 2 ^ n
-  /-- The low rows meet the next stage's bound. -/
-  rows : ∀ m : Fin (2 ^ n) → F,
-    RowsSupportLT 0 (D + k * L.R.growth) (castMsg (Nat.zero_add _).symm m) →
-      RowsSupportLT k' D' (lowPart (L.buffer m))
-
-/-- Reindexing the prover's buffer preserves the statement and the oracle. -/
-private theorem overflowBuffer_honest (fs : FoldStmt L.R n) (f : (wordSlot F ι k).bundle.Data)
-    (m : Fin (2 ^ n) → F) :
-    PerfectlyComplete (overflowBuffer L) {x | x = ((fs, f), m)}
-      {x | x = ((fs, f), L.buffer m)} := by
-  rintro ⟨s, o⟩ w h a ha
-  cases h
-  simp only [jointRun, overflowBuffer, withInputOracles, jointRunAux_proverUpdate,
-    liftUnif_pure, pure_bind, jointRunAux_finish, mem_support_pure_iff] at ha
-  subst a
-  exact ⟨rfl, rfl⟩
-
-/-- The honest read produces the corrected claims and preserves the low witness. -/
-private theorem overflowRead_honest (fs : FoldStmt L.R n) (high : Fin ℓ → F)
-    (f : (wordSlot F ι k).bundle.Data) (g : (wordSlot F ι' k').bundle.Data)
-    (w : Fin (2 ^ (k' + c')) → F) :
-    PerfectlyComplete (overflowRead L) {x | x = (((fs, high), (f, g)), w)}
-      {x | x = ((L.claims fs high (f ∘ L.pos), g), w)} := by
-  rintro ⟨⟨s, h⟩, ⟨a, b⟩⟩ v hx obs ha
-  cases hx
-  have he := eval_overflowRead L fs high f g
-  simp only [overflowRead, withInputOracles, Choreo.eval, Prod.mk.injEq] at he
-  simp only [jointRun, overflowRead, withInputOracles, jointRunAux_finish,
-    mem_support_pure_iff] at ha
-  subst obs
-  rw [he.1, he.2.1]
-  exact ⟨rfl, rfl⟩
-
-/-- The honest low commitment satisfies the batch of all corrected claims. -/
-theorem overflowStep_perfectlyComplete {D D' : ℕ} (h : OverflowComplete L D D') :
-    PerfectlyComplete (overflowStep L) (honestRel C₀ k D) (honestRel C' k' D') := by
-  obtain ⟨E, hE, hdom, hcomp⟩ := h.encoding
-  rintro ⟨cl, o⟩ m ⟨hc, hr, ho⟩
-  refine completeAfter (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
-    L.R E hcomp k D h.headroom id (fun _ => True)) (x := ⟨cl, []⟩)
-    ⟨hc, hr, rfl, by rw [hE]; exact ho, trivial⟩ ?_
-  rintro fs f w ⟨hcl, hw, -, hf, -⟩
-  rw [hE, hdom] at hf
-  refine completeAfter (overflowBuffer_honest L fs f w) rfl ?_
-  rintro s a v he
-  cases he
-  refine completeAfter (commitOverflow_perfectlyComplete (B := (wordSlot F ι k).bundle)
-    C' k' ℓ (fun x d v => x = fs ∧ d = f ∧ v = L.buffer w)) ⟨rfl, rfl, rfl⟩ ?_
-  rintro ⟨s, high⟩ ⟨a, g⟩ v ⟨buf, ⟨hs, ha, hb⟩, hg, hh, hv⟩
-  dsimp only at hs ha hb hg hh hv
-  subst s a buf high v
-  refine completeAfter (overflowRead_honest L fs (highPart (L.buffer w)) f g
-    (lowPart (L.buffer w))) rfl ?_
-  rintro cls d v he
-  cases he
-  refine batchSeed_perfectlyComplete (n := k' + c') (O := (wordSlot F ι' k').bundle) L.batch
-    (fun o m => RowsSupportLT k' D' m ∧ o = C'.interleavedWord k' m)
-    (L.claims fs (highPart (L.buffer w)) (f ∘ L.pos), g) (lowPart (L.buffer w))
-    ⟨?_, h.rows _ hw, hg⟩
-  rw [OverflowSpec.claims_iff, OverflowSpec.rejoin_buffer]
-  exact ⟨hcl, fun i => (hf (L.pos i)).symm⟩
-
-end Overflow
 
 end Whir

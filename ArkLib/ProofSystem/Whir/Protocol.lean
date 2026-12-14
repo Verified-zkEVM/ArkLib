@@ -9,6 +9,7 @@ public import ArkLib.ProofSystem.Whir.Protocol.Chain
 public import ArkLib.ProofSystem.Whir.Protocol.Level
 public import ArkLib.ProofSystem.Whir.Protocol.LevelSecurity
 public import ArkLib.ProofSystem.Whir.Protocol.MeasuredKnowledge
+public import ArkLib.ProofSystem.Whir.Protocol.Overflow
 public import ArkLib.ProofSystem.Whir.Protocol.Security
 
 /-!
@@ -24,14 +25,14 @@ and commits the low part. The closing stage can run Sum-check before its termina
 
 * `Whir.LevelSpec`, `Whir.levelStep`, `Whir.LevelSpec.withFamily` (`Protocol/Level.lean`):
   ordinary levels with configurable sampling, replies and fixed or count-indexed batching.
-* `Whir.OverflowSpec`, `Whir.overflowStep` (`Protocol/Level.lean`): split commitments with
-  fixed column reads and a correction for the high coefficients in every pending claim.
+* `Whir.OverflowSpec`, `Whir.overflowStep` (`Protocol/Overflow.lean`): working rows with room
+  for degree growth, low commitments, clear high coefficients and sampled reads.
 * `Whir.CloseSpec`, `Whir.TailMode`, `Whir.closeStage`, `Whir.Levels`, `Whir.WhirSpec`, `Whir.whir`
   (`Protocol/Chain.lean`): the closing stage, the telescope of levels and the protocol.
 * `Whir.levelStepKnowledgeStateFunction`, `Whir.overflowStepKnowledgeStateFunction`,
   `Whir.closeStageKnowledgeStateFunction`, `Whir.whirLevelsKnowledgeStateFunction`,
-  `Whir.whirKnowledgeStateFunction` (`Protocol/LevelSecurity.lean`, `Protocol/Security.lean`):
-  the named, computable state functions.
+  `Whir.whirKnowledgeStateFunction` in `Protocol/LevelSecurity.lean`, `Protocol/Overflow.lean` and
+  `Protocol/Security.lean`: the named, computable state functions.
 * `Whir.whirMeasuredKnowledgeStateFunction`, `Whir.whirStraightLineExtractor`,
   `Whir.whirStraightLineProgram` (`Protocol/MeasuredKnowledge.lean`): the measured extractor.
 * `Whir.whirSRExtractor`, `Whir.whirFiatShamirExtractor` (`Protocol/MeasuredKnowledge.lean`):

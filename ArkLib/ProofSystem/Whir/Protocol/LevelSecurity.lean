@@ -11,23 +11,22 @@ public import ArkLib.ProofSystem.Whir.Protocol.Level
 # Knowledge soundness of one WHIR transition
 
 The one-level argument in [ACFY24], Theorem 5.2, motivates the generic composition here.
-Both ordinary and overflow transitions use the candidate relation `wordRel` at each end.
 The ordinary transition maps `wordRel C₀ k Ain` to `wordRel C' k' Aout`. Only the messages
-and challenges before batching determine the claim vectors that need to be reachable.
+and challenges before batching determine the claim vectors that need to be reachable. In
+count mode the error bound takes the supremum over the possible position draws.
 
 ## Main definitions
 
 * `Whir.LevelSecurity`, `Whir.LevelPrefix`: hypotheses and prefixes of the ordinary level.
 * `Whir.levelStepKnowledgeStateFunction`, `Whir.levelExtract`: the state function and extractor.
-* `Whir.OverflowSecurity`, `Whir.overflowStepKnowledgeStateFunction`: the split-buffer case.
+* `Whir.levelBatchError`: the batching bound for the selected mode.
 
 ## Main statements
 
 * `Whir.levelStepKnowledgeStateFunction_extractAlong`, `Whir.levelRbrError_sum_le`:
   read-back and the sum of node errors.
-* `Whir.levelStep_rbrKnowledgeSoundness`, `Whir.overflowStep_rbrKnowledgeSoundness`:
-  round-by-round knowledge soundness under the respective hypotheses.
-* `Whir.familyBatch_rbrKnowledgeSoundness`: security at the actual claim count.
+* `Whir.levelStep_rbrKnowledgeSoundness`: round-by-round knowledge soundness of the level.
+* `Whir.LevelPrefix.claims_length`: the draw fixes the count even for dishonest replies.
 
 ## References
 
@@ -65,22 +64,6 @@ holds on it. -/
 def wordRel {n : ℕ} (C : EvaluableCode F n ι) (k A : ℕ) :
     LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data → (Fin (2 ^ (k + n)) → F) → Prop :=
   CandidateRel C k A (B := (wordSlot F ι k).bundle) (fun x => x.2) (fun x => [x.1])
-
-/-- At each prefix the unpadded family uses the evasion bound for exactly its claim count. -/
-theorem familyBatch_rbrKnowledgeSoundness {Ch : ℕ → Type}
-    (B : ∀ t, BatchSchedule F (Ch t) t) (C : EvaluableCode F c' ι') (k' A : ℕ)
-    (cls : List (LinearClaim F (k' + c'))) [Fintype (Ch cls.length)]
-    [SampleableType (Ch cls.length)] (hB : (B cls.length).IsZeroEvading) {L : ℕ}
-    (hreach : ∀ g, ∀ m ∈ candidates C k' A g,
-      (B cls.length).Reachable fun i => (cls.get i).error m)
-    (hL : ∀ g, (candidates C k' A g).card ≤ L) :
-    (oracleVerifier
-      (familyBatch (O := (wordSlot F ι' k').bundle) B cls)).rbrKnowledgeSoundnessOfNodes
-      (batchInRel (O := (wordSlot F ι' k').bundle) C k' A (fun x => x.2) (fun _ => cls))
-      (fun _ _ => wordRel C k' A)
-      ⟨uniformDraw (batchSeedSpec (Ch cls.length))⟩ (fun _ => batchError (B cls.length) L) :=
-  batchSeedFor_rbrKnowledgeSoundness (O := (wordSlot F ι' k').bundle) B C k' A cls
-    (fun x => x.2) (fun x => x.2) hB (fun _ _ => rfl) (fun x => hreach x.2) (fun x => hL x.2)
 
 /-- **The bounds of a level.** The thresholds `Ain` of the old word and `Aout` of the new word are
 indices, so the bounds of consecutive levels agree on the threshold between them. The fields are
@@ -173,15 +156,15 @@ def LevelPrefix.pending {L : LevelSpec F k k' C₀ C'} (p : LevelPrefix L) :
     List (LinearClaim F (k' + c')) :=
   match L.batchMode with
   | .ofList => p.batchInput.1.claims.take L.arity
-  | .exact => p.batchInput.1.claims
+  | .exact | .count _ => p.batchInput.1.claims
 
 /-- **The hypotheses of round-by-round knowledge soundness of a level.** The encoding `E` is the old
 code with the field values of the level. The folding round has claim soundness, the mutual
 correlated agreement bound, the witness lift and the row lift at every round, and the candidate
-lists of the fold rounds and of the new word are bounded. The out-of-domain indices cover the
-answers and the sample has the collision bound. With no out-of-domain challenge, the new word has
-at most one candidate. The sampler misses with probability at most `missErr`, and the schedule is
-zero evading on reachable error vectors. -/
+lists of the fold rounds and of the new word are bounded. With a positive sample count the
+indices cover every answer and the sample satisfies the collision bound. At count zero the new
+word has at most one candidate. The sampler misses with probability at most `missErr`, and the
+schedule is zero evading on reachable error vectors. -/
 structure LevelSecurity (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout) : Prop where
   /-- The encoding is the old code. -/
   encoding : P.E.toEvaluableCode = C₀
@@ -206,19 +189,24 @@ structure LevelSecurity (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Ao
   newList : ∀ g : ι' → Fin (2 ^ k') → F, (candidates C' k' Aout g).card ≤ P.listSize
   /-- With no out-of-domain challenge, the new word has at most one candidate. -/
   unique : L.oodMode.samples = 0 → P.listSize ≤ 1
-  /-- The answer indices cover the answers. -/
-  coversIdx : CoversIdx L.oodIdx
-  /-- The out-of-domain sample has the collision bound. -/
-  collision : L.ood.CollisionBound
+  /-- When sampling, the answer indices cover the answers. -/
+  coversIdx : 0 < L.oodMode.samples → CoversIdx L.oodIdx
+  /-- The collision bound is needed only for positive sample counts. -/
+  collision : 0 < L.oodMode.samples → L.ood.CollisionBound
   /-- For a set `good` smaller than the read threshold, the probability that every sample
   lies in `good`, equivalently that the sampler misses its complement, is at most `missErr`. -/
   miss : ∀ good : Finset ι, good.card < P.thr 0 →
     (L.sampler.missCount good : ℝ≥0∞) / Fintype.card L.PosChal ≤ P.missErr
-  /-- The schedule is zero evading. -/
-  zeroEvading : L.batch.IsZeroEvading
+  /-- The schedule is zero evading at every count used by the script. -/
+  zeroEvading : match L.batchMode with
+    | .count B => ∀ p : LevelPrefix L, (B p.batchInput.1.claims.length).IsZeroEvading
+    | _ => L.batch.IsZeroEvading
   /-- Every candidate of the new word has a reachable error vector on the prefix claims. -/
   reachable : ∀ p : LevelPrefix L, ∀ m ∈ candidates C' k' Aout p.batchInput.2.2,
-    L.batch.Reachable fun i => (LinearClaim.nth p.pending i).error m
+    match L.batchMode with
+    | .count B => (B p.batchInput.1.claims.length).Reachable
+        fun i => (p.batchInput.1.claims.get i).error m
+    | _ => L.batch.Reachable fun i => (LinearClaim.nth p.pending i).error m
 
 /-- **The bad events of a loop with one event tree per round.** Every round of the loop has the
 events `b i`, and the tail has `bq`. -/
@@ -230,7 +218,7 @@ def repeatBadEvents {p : ℕ → OracleProtocolSpec} (b : ∀ i, BadEventTree or
 
 /-- **The bad events of the out-of-domain stage** in the mode `mode`: a collision of two candidates
 of the new word at each challenge. -/
-def oodStageBadEvents {O : OracleBundle} {Chal Idx : Type} [Fintype Chal] [Fintype Idx]
+def oodStageBadEvents {O : OracleBundle} {Chal Idx : Type}
     (P : OutOfDomainSample F (k' + c') Chal Idx) (idx : List Idx) (C' : EvaluableCode F c' ι')
     (A' : ℕ) (word : O.Data → ι' → Fin (2 ^ k') → F) :
     (mode : OodMode) → List (LinearClaim F (k' + c')) × O.Data →
@@ -249,13 +237,16 @@ fails a pending claim and satisfies the combined claim. -/
 def batchStageBadEvents {O : OracleBundle} {R : FoldingRound F ι (k' + c')} {Ch : Type}
     {t : ℕ} (B : BatchSchedule F Ch t) (C' : EvaluableCode F c' ι') (A' : ℕ)
     (gword : O.Data → ι' → Fin (2 ^ k') → F) :
-    BatchMode → ReadStmt R × O.Data → BadEventTree oracleRoles (batchStageSpec Ch)
+    BatchMode F Ch → ReadStmt R × O.Data → BadEventTree oracleRoles (batchStageSpec Ch)
   | .ofList, x =>
     (batchSeedOfListBadEvents B C' k' A' (fun y => gword y.2)
       (⟨x.1.claims.take t, List.length_take_le _ _⟩, x.2)).append fun _ => .done
   | .exact, x =>
     (batchSeedBadEvents B C' k' A' (fun y => gword y.2)
       (fun i => LinearClaim.nth x.1.claims i, x.2)).append fun _ => .done
+  | .count schedules, x =>
+    (batchSeedForBadEvents (C := fun _ => Ch) schedules C' k' A' x.1.claims
+      (fun y => gword y.2) ((), x.2)).append fun _ => .done
 
 /-- **The bad events of a folding loop**, from fold level `j`, for a word in the oracle: the bad
 events `foldRoundBadEvents` of each round at the threshold `thr` of its level, at the statement
@@ -497,10 +488,11 @@ private theorem oodSeq_tail {Ch Id : Type} {O : OracleBundle}
 
 omit [Fintype ι] [DecidableEq ι] in
 /-- Sampling keeps the folded claim and rules out two candidates unless a collision occurs. -/
-private theorem oodStage_spec {Ch Id : Type} [Fintype Ch] [Fintype Id]
+theorem oodStage_spec {Ch Id : Type}
     {R : FoldingRound F ι (k' + c')} {O : OracleBundle}
-    (P : OutOfDomainSample F (k' + c') Ch Id) (idx : List Id) (hi : CoversIdx idx)
+    (P : OutOfDomainSample F (k' + c') Ch Id) (idx : List Id)
     (word : O.Data → ι' → Fin (2 ^ k') → F) (mode : OodMode)
+    (hi : 0 < mode.samples → CoversIdx idx)
     (fs : FoldStmt R (k' + c')) (o : O.Data)
     (tr : OracleTranscript (oodStageSpec F Ch idx.length mode))
     (hu : mode.samples = 0 → (candidates C' k' Aout (word o)).card ≤ 1)
@@ -518,8 +510,11 @@ private theorem oodStage_spec {Ch Id : Type} [Fintype Ch] [Fintype Id]
   | none => exact ⟨rfl, rfl, List.mem_singleton_self _, unique rfl _⟩
   | block s =>
     obtain ⟨z, ans, ⟨⟩⟩ := tr
-    refine ⟨rfl, rfl, List.mem_append_left _ (List.mem_singleton_self _), fun h => hb (.inl ?_)⟩
-    exact oodBlockCollision_of_multiCandidate P s idx hi C' Aout word [fs.claim] o z ans h
+    refine ⟨rfl, rfl, List.mem_append_left _ (List.mem_singleton_self _), ?_⟩
+    by_cases hs : 0 < s
+    · exact fun h => hb (.inl (oodBlockCollision_of_multiCandidate P s idx (hi hs) C' Aout
+        word [fs.claim] o z ans h))
+    · exact unique (Nat.eq_zero_of_not_pos hs) _
   | seq s =>
     obtain ⟨t, u, rfl⟩ := split_stages (p := oodSeqSpec F Ch s idx.length)
       (q := OracleProtocolSpec.done) tr
@@ -538,7 +533,8 @@ private theorem oodStage_spec {Ch Id : Type} [Fintype Ch] [Fintype Id]
         (FreeM.append (oodStepSpec F Ch idx.length) fun _ => OracleProtocolSpec.done) t
       apply hn
       left
-      apply oodCollision_of_multiCandidate P idx hi C' Aout word ([fs.claim] ++ r.1) o
+      apply oodCollision_of_multiCandidate P idx (hi (Nat.succ_pos _)) C' Aout word
+        ([fs.claim] ++ r.1) o
         r.2.1 r.2.2.1
       rw [List.append_assoc]
       exact h
@@ -546,7 +542,7 @@ private theorem oodStage_spec {Ch Id : Type} [Fintype Ch] [Fintype Id]
 omit [Fintype ι] [DecidableEq ι] in
 /-- A passing batch with a good seed gives all the read claims and the new candidate. -/
 private theorem batchStage_spec {Ch : Type} {t : ℕ} {R : FoldingRound F ι (k' + c')}
-    (B : BatchSchedule F Ch t) (mode : BatchMode)
+    (B : BatchSchedule F Ch t) (mode : BatchMode F Ch)
     (rs : ReadStmt R) (o : (readOracles F ι ι' k k').Data)
     (tr : OracleTranscript (batchStageSpec Ch)) (w : Fin (2 ^ (k' + c')) → F)
     (hchk : ∀ chk ∈ ((batchStage (Bo := (wordSlot F ι k).bundle)
@@ -574,6 +570,10 @@ private theorem batchStage_spec {Ch : Type} {t : ℕ} {R : FoldingRound F ι (k'
       exact hb (.inl ⟨w, hout.1, hn, hh⟩)
     intro cl hcl
     exact ha cl (List.mem_ofFn.mpr (LinearClaim.exists_nth_eq_of_mem h.le cl hcl))
+  | count schedules =>
+    refine .inl ⟨hout.1, ?_⟩
+    by_contra hn
+    exact hb (.inl ⟨w, hout.1, hn, hh⟩)
 
 omit [Fintype ι] [DecidableEq ι] in
 /-- The reply preserves the oracle data and adds only the optional expected symbols. -/
@@ -615,7 +615,7 @@ theorem levelStep_knowledgeTerminal (L : LevelSpec F k k' C₀ C') (P : LevelBou
   let o : (readOracles F ι ι' k k').Data := (x.2, g)
   let st := ((oodStage (B := readOracles F ι ι' k k') L.ood L.oodIdx L.oodMode fs).eval o ts).2.1
   obtain ⟨ho, hh, hm, hu⟩ := oodStage_spec (C' := C') (Aout := Aout) L.ood L.oodIdx
-    hsec.coversIdx (fun y : (readOracles F ι ι' k k').Data => y.2) L.oodMode fs o ts
+    (fun y : (readOracles F ι ι' k k').Data => y.2) L.oodMode hsec.coversIdx fs o ts
     (fun h => (hsec.newList g).trans (hsec.unique h)) hs
   obtain ⟨hr, hpos⟩ := replyStage_spec L L.replyMode st o (L.order.order ch) tp w Aout
   simp only [levelStep, eval_stages, Generic.Transcript.split_append, eval_foldLoop] at hchk hout
@@ -698,10 +698,65 @@ noncomputable def oodStageErrorSum {n : ℕ} {Chal Idx : Type} [Fintype Chal]
   | .block s => ENNReal.ofReal ((P.block s).collisionProbBound Ls)
   | .seq s => s * ENNReal.ofReal (P.collisionProbBound Ls)
 
+omit [Fintype F] [DecidableEq F] [Fintype ι] [DecidableEq ι] in
+/-- Each OOD step adds one claim per answer index, regardless of the answers. -/
+private theorem oodStage_length {Ch Id : Type} {O : OracleBundle} {n : ℕ}
+    {R : FoldingRound F ι n} (P : OutOfDomainSample F n Ch Id) (idx : List Id)
+    (mode : OodMode) (fs : FoldStmt R n) (o : O.Data)
+    (tr : OracleTranscript (oodStageSpec F Ch idx.length mode)) :
+    (((oodStage (B := O) P idx mode fs).eval o tr).2.1.claims.length) =
+      1 + mode.samples * idx.length := by
+  cases mode with
+  | none => simp [oodStage, OodMode.samples, withInputOracles, Choreo.eval]
+  | block s =>
+    obtain ⟨z, ans, ⟨⟩⟩ := tr
+    change ([fs.claim] ++ oodBlockClaims P s idx z ans).length = _
+    simp [oodBlockClaims, oodClaims, OodMode.samples, List.map_const', Nat.add_comm]
+  | seq s =>
+    have aux (j : ℕ) (q : OracleProtocolSpec)
+        (t : OracleTranscript (repeatProtocolSpec (fun _ => oodStepSpec F Ch idx.length) j q)) :
+        (oodSeqRun P idx j q t).1.length = j * idx.length := by
+      induction j generalizing q with
+      | zero => simp [oodSeqRun]
+      | succ j ih =>
+        simp only [oodSeqRun, List.length_append, oodClaims, List.length_ofFn, Nat.succ_mul]
+        rw [ih (FreeM.append (oodStepSpec F Ch idx.length) fun _ => q) t]
+    obtain ⟨t, u, rfl⟩ := split_stages (p := oodSeqSpec F Ch s idx.length)
+      (q := OracleProtocolSpec.done) tr
+    simp only [oodStageSpec, oodStage]
+    rw [Choreo.eval_bind, eval_oodSeq]
+    change ([fs.claim] ++ oodSeqClaims P idx s t).length = _
+    rw [List.length_append, oodSeqClaims, aux]
+    rfl
+
+omit [Fintype F] [Fintype ι] [DecidableEq ι] [Fintype ι'] in
+/-- The position draw fixes the claim count on every prefix, including dishonest replies. -/
+theorem LevelPrefix.claims_length {L : LevelSpec F k k' C₀ C'} (p : LevelPrefix L) :
+    p.batchInput.1.claims.length = L.claimCount p.draw.1 := by
+  have reply_len (mode : ReplyMode) (st : ReadStmt L.R) (pos : List ι)
+      (o : (readOracles F ι ι' k k').Data) (tr : OracleTranscript (replyStageSpec F mode)) :
+      let y := ((replyStage (B := readOracles F ι ι' k k') C₀ mode (st, pos)).eval o tr).2.1
+      y.claims = st.claims ∧ y.positions = pos := by
+    cases mode <;> exact ⟨rfl, rfl⟩
+  obtain ⟨x, tf, tc, ts, ⟨ch, ⟨⟩⟩, tr, ⟨⟩⟩ := p
+  simp only [batchInput, eval_readColumns, readClaims, readValues,
+    List.length_append, List.length_map, List.length_zip, List.length_ofFn, min_self]
+  rw [(reply_len _ _ _ _ _).1, (reply_len _ _ _ _ _).2]
+  erw [eval_positions (B := readOracles F ι ι' k k') (W := Fin (2 ^ (k' + c')) → F) L.order]
+  rw [oodStage_length]
+  rfl
+
+/-- The fixed schedule's error, or the largest error over the actual counts of position draws.
+The verifier records a common seed at the same node in every case. -/
+noncomputable def levelBatchError (L : LevelSpec F k k' C₀ C') (size : ℕ) : ℝ≥0∞ :=
+  match L.batchMode with
+  | .count B => ⨆ ch : L.PosChal, batchError (B (L.claimCount ch)) size
+  | _ => batchError L.batch size
+
 /-- **The round-by-round error of a level**, node by node: the fold error
 `foldChalError (foldErr j) (foldList j)` at the challenge of fold round `j`, nothing at the
 commitment, the collision errors of the out-of-domain stage, the miss error at the positions,
-nothing at the reply and the read, and `batchError` of the schedule at the seed. -/
+nothing at the reply and the read, and `levelBatchError` at the seed. -/
 noncomputable def levelRbrError (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout) :
     ChallengeNode oracleRoles (levelSpec L) → ℝ≥0∞ :=
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (foldLoopSpec L.R k) _
@@ -716,14 +771,14 @@ noncomputable def levelRbrError (L : LevelSpec F k k' C₀ C') (P : LevelBounds 
     (fun _ => 0) fun _ =>
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles readSpec _ (fun _ => 0) fun _ =>
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchSeedSpec L.BatchChal) _
-    (fun _ => batchError L.batch P.listSize) fun _ _ => 0
+    (fun _ => levelBatchError L P.listSize) fun _ _ => 0
 
 /-- **The sum of the errors of a level**: the fold errors of the `k` rounds, the out-of-domain
 errors, the miss error and the batching error. -/
 noncomputable def levelErrorSum (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout) :
     ℝ≥0∞ :=
   ∑ j : Fin k, foldChalError L.R (P.foldErr j) (P.foldList j) +
-    oodStageErrorSum L.ood P.listSize L.oodMode + P.missErr + batchError L.batch P.listSize
+    oodStageErrorSum L.ood P.listSize L.oodMode + P.missErr + levelBatchError L P.listSize
 
 /-- A position or batch challenge contributes its error once. -/
 theorem sum_singleChallenge {C : Type} (e : ℝ≥0∞) (path : FreeM.Path (positionsSpec C)) :
@@ -747,7 +802,7 @@ theorem foldLoopError_sum_le {n : ℕ} (R : FoldingRound F ι n) (k : ℕ) (e : 
 
 omit [Fintype F] [DecidableEq F] in
 /-- Each out-of-domain challenge contributes one collision bound to the path sum. -/
-private theorem oodStageError_sum_le {n : ℕ} {Ch Idx : Type} [Fintype Ch]
+theorem oodStageError_sum_le {n : ℕ} {Ch Idx : Type} [Fintype Ch]
     (P : OutOfDomainSample F n Ch Idx) (len L : ℕ) (m : OodMode)
     (path : FreeM.Path (oodStageSpec F Ch len m)) :
     ∑ c ∈ challengeNodesOn oracleRoles (oodStageSpec F Ch len m) path,
@@ -786,7 +841,7 @@ theorem levelRbrError_sum_le (L : LevelSpec F k k' C₀ C') (P : LevelBounds L A
 /-! ## Round-by-round knowledge soundness -/
 
 /-- Uniform evidence at a challenge or oracle move determines the continuation. -/
-theorem uniformNext : ∀ {p : OracleProtocolSpec} (u : UniformChallenges p),
+theorem uniform_next : ∀ {p : OracleProtocolSpec} (u : UniformChallenges p),
     match p, u with
     | .liftBind (.challenge C) next, h =>
       ∃ (inst : SampleableType C) (k : UniformChallenges (next ⟨⟩)),
@@ -801,7 +856,7 @@ theorem uniformNext : ∀ {p : OracleProtocolSpec} (u : UniformChallenges p),
   | _ => trivial
 
 /-- Uniform sampling on a concatenation gives uniform sampling on each prefix and suffix. -/
-theorem splitUniform (p q : OracleProtocolSpec)
+theorem split_uniform (p q : OracleProtocolSpec)
     (u : UniformChallenges (p.append fun _ => q)) :
     ∃ (v : UniformChallenges p) (w : FreeM.Path p → UniformChallenges q),
       u = v.append (p₂ := fun _ => q) w := by
@@ -816,11 +871,11 @@ theorem splitUniform (p q : OracleProtocolSpec)
         exact ⟨.message _ v, fun y => w y.1 y.2, congrArg (UniformChallenges.message X)
           (funext hw)⟩
     | oracle X I =>
-      obtain ⟨k, rfl⟩ := uniformNext u
+      obtain ⟨k, rfl⟩ := uniform_next u
       obtain ⟨v, w, rfl⟩ := ih ⟨⟩ k
       exact ⟨.oracle _ _ v, fun y => w y.2, rfl⟩
     | challenge C =>
-      obtain ⟨inst, k, rfl⟩ := uniformNext u
+      obtain ⟨inst, k, rfl⟩ := uniform_next u
       obtain ⟨v, w, rfl⟩ := ih ⟨⟩ k
       exact ⟨@UniformChallenges.challenge C inst _ v, fun y => w y.2, rfl⟩
 
@@ -833,13 +888,13 @@ theorem boundedUniform_append {p q : OracleProtocolSpec}
     (u : UniformChallenges (p.append fun _ => q)) :
     (b.append (p₂ := fun _ => q) c).Bounded ⟨u.draw⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p (fun _ => q) e fun _ => f) := by
-  obtain ⟨v, w, rfl⟩ := splitUniform p q u
+  obtain ⟨v, w, rfl⟩ := split_uniform p q u
   rw [UniformChallenges.draw_append]
   exact BadEventTree.bounded_append b c ⟨v.draw⟩ (fun t => ⟨(w t).draw⟩) e (fun _ => f)
     (hb v) fun t _ => hc t _
 
 /-- Each iteration satisfies the same local bound for every uniform sampler. -/
-private theorem boundedUniform_repeat {p : OracleProtocolSpec}
+theorem boundedUniform_repeat {p : OracleProtocolSpec}
     (b : BadEventTree oracleRoles p) (e : ℝ≥0∞)
     (hb : ∀ u : UniformChallenges p, b.Bounded ⟨u.draw⟩ (fun _ => e)) (s : ℕ)
     {q : OracleProtocolSpec} (c : BadEventTree oracleRoles q)
@@ -871,70 +926,105 @@ theorem foldLoopBadEvents_bounded {n : ℕ} (R : FoldingRound F ι n)
     rw [foldLoopBadEvents, foldLoopError, repeatDownNodes]
     refine boundedUniform_append ?_ (fun _ => ih (Nat.le_of_succ_le hi) _) u
     intro v
-    obtain ⟨_, r, rfl⟩ := uniformNext v
+    obtain ⟨_, r, rfl⟩ := uniform_next v
     cases r with
     | message _ next =>
       refine ⟨(prEvent_false _).le, fun pre _ msg => ?_⟩
       have hl := hL i hi x
       rw [foldThr_succ A R.loss hi] at hl
-      obtain ⟨inst, _, hv⟩ := uniformNext (next msg)
+      obtain ⟨inst, _, hv⟩ := uniform_next (next msg)
       refine ⟨?_, fun _ _ => trivial⟩
       change Pr{let ch ← (next msg).draw ⟨.inl ⟨⟩, rfl⟩}[
         foldChalBad R E i d _ _ x pre msg ch] ≤ foldChalError R (e i) (L i)
       rw [hv]
       exact prob_foldRoundBad_le R E i d _ _ (hmca i hi) (hclaim i hi) x hl pre msg
 
-/-- The out-of-domain stage charges one collision bound per draw. -/
-private theorem oodStage_bounded (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
-    (hs : LevelSecurity L P) (mode : OodMode)
-    (x : List (LinearClaim F (k' + c')) × (readOracles F ι ι' k k').Data)
-    (u : UniformChallenges (oodStageSpec F L.OodChal L.oodIdx.length mode)) :
-    (oodStageBadEvents L.ood L.oodIdx C' Aout (fun o : (readOracles F ι ι' k k').Data => o.2)
-      mode x).Bounded ⟨u.draw⟩ (oodStageError L.ood L.oodIdx.length P.listSize mode) := by
-  let g := fun y : (readOracles F ι ι' k k').Data => y.2
+omit [Fintype ι] [DecidableEq ι] in
+/-- At a positive sample count every draw charges one collision bound. A block of length
+zero draws the unique empty challenge and needs no bound on the base sampler. -/
+theorem oodStage_bounded {O : OracleBundle} {Ch Id : Type} [Fintype Ch] [Fintype Id]
+    (S : OutOfDomainSample F (k' + c') Ch Id) (idx : List Id) (C' : EvaluableCode F c' ι')
+    (Aout : ℕ) (word : O.Data → ι' → Fin (2 ^ k') → F) (mode : OodMode) (size : ℕ)
+    (hcol : 0 < mode.samples → S.CollisionBound)
+    (hL : ∀ o, (candidates C' k' Aout (word o)).card ≤ size)
+    (x : List (LinearClaim F (k' + c')) × O.Data)
+    (u : UniformChallenges (oodStageSpec F Ch idx.length mode)) :
+    (oodStageBadEvents S idx C' Aout word mode x).Bounded ⟨u.draw⟩
+      (oodStageError S idx.length size mode) := by
   cases mode with
   | none => trivial
   | block s =>
     rw [oodStageBadEvents, oodStageError]
     refine boundedUniform_append (c := fun _ => .done) ?_ (fun _ _ => trivial) u
     intro v
-    obtain ⟨inst, _, rfl⟩ := uniformNext v
-    exact ⟨prob_oodStepBad_le (B := readOracles F ι ι' k k') (L.ood.block s) C' Aout g
-      (OutOfDomainSample.block_collisionBound hs.collision s) P.listSize x.2 (hs.newList _),
+    obtain ⟨inst, _, rfl⟩ := uniform_next v
+    have hb : (S.block s).CollisionBound := by
+      cases s with
+      | zero =>
+        constructor
+        intro m m' _
+        refine (Finset.card_le_univ _).trans ?_
+        simp [OutOfDomainSample.block]
+      | succ s => exact OutOfDomainSample.block_collisionBound (hcol (Nat.succ_pos s)) _
+    exact ⟨prob_oodStepBad_le (B := O) (S.block s) C' Aout word hb size x.2 (hL _),
       fun _ _ _ => trivial⟩
   | seq s =>
     rw [oodStageBadEvents, oodStageError]
     refine boundedUniform_append (c := fun _ => .done) ?_ (fun _ _ => trivial) u
-    refine boundedUniform_repeat _ _ ?_ s _ _ (fun _ => trivial)
-    intro v
-    obtain ⟨inst, _, rfl⟩ := uniformNext v
-    exact ⟨prob_oodStepBad_le (B := readOracles F ι ι' k k') L.ood C' Aout g
-      hs.collision P.listSize x.2 (hs.newList _), fun _ _ _ => trivial⟩
+    cases s with
+    | zero => exact fun _ => trivial
+    | succ s =>
+      refine boundedUniform_repeat _ _ ?_ _ _ _ (fun _ => trivial)
+      intro v
+      obtain ⟨inst, _, rfl⟩ := uniform_next v
+      exact ⟨prob_oodStepBad_le (B := O) S C' Aout word (hcol (Nat.succ_pos s)) size x.2
+        (hL _), fun _ _ _ => trivial⟩
 
-/-- Either batching mode charges the evasion error for each candidate. -/
+/-- Each batching mode charges the evasion error for each candidate. -/
 private theorem batchStage_bounded (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
     (hs : LevelSecurity L P) (p : LevelPrefix L)
     (u : UniformChallenges (batchStageSpec L.BatchChal)) :
     (batchStageBadEvents L.batch C' Aout (fun o : (readOracles F ι ι' k k').Data => o.2)
       L.batchMode p.batchInput).Bounded ⟨u.draw⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchSeedSpec L.BatchChal)
-        (fun _ => OracleProtocolSpec.done) (fun _ => batchError L.batch P.listSize)
+        (fun _ => OracleProtocolSpec.done) (fun _ => levelBatchError L P.listSize)
         fun _ _ => 0) := by
   let x := p.batchInput
   have hr := hs.reachable p
+  have hz := hs.zeroEvading
   unfold LevelPrefix.pending at hr
-  generalize L.batchMode = mode at hr ⊢
-  cases mode <;> rw [batchStageBadEvents] <;>
-    refine boundedUniform_append (c := fun _ => .done) ?_ (fun _ _ => trivial) u <;>
-    intro v <;>
-    obtain ⟨inst, _, rfl⟩ := uniformNext v
-  · exact ⟨prob_batchSeedOfListBad_le (O := readOracles F ι ι' k k') L.batch C' k' Aout
-      (fun y => y.2.2) hs.zeroEvading
-      (⟨x.1.claims.take L.arity, List.length_take_le _ _⟩, x.2)
+  unfold levelBatchError
+  generalize L.batchMode = mode at hz hr ⊢
+  cases mode with
+  | ofList =>
+    rw [batchStageBadEvents]
+    refine boundedUniform_append (c := fun _ => .done) ?_ (fun _ _ => trivial) u
+    intro v
+    obtain ⟨inst, _, rfl⟩ := uniform_next v
+    exact ⟨prob_batchSeedOfListBad_le (O := readOracles F ι ι' k k') L.batch C' k' Aout
+      (fun y => y.2.2) hz (⟨x.1.claims.take L.arity, List.length_take_le _ _⟩, x.2)
       hr (hs.newList _), fun _ _ => trivial⟩
-  · exact ⟨prob_batchSeedBad_le (O := readOracles F ι ι' k k') L.batch C' k' Aout
-      (fun y => y.2.2) hs.zeroEvading (fun i => LinearClaim.nth x.1.claims i, x.2)
+  | exact =>
+    rw [batchStageBadEvents]
+    refine boundedUniform_append (c := fun _ => .done) ?_ (fun _ _ => trivial) u
+    intro v
+    obtain ⟨inst, _, rfl⟩ := uniform_next v
+    exact ⟨prob_batchSeedBad_le (O := readOracles F ι ι' k k') L.batch C' k' Aout
+      (fun y => y.2.2) hz (fun i => LinearClaim.nth x.1.claims i, x.2)
       hr (hs.newList _), fun _ _ => trivial⟩
+  | count B =>
+    rw [batchStageBadEvents]
+    refine boundedUniform_append (c := fun _ => .done) ?_ (fun _ _ => trivial) u
+    intro v
+    obtain ⟨inst, _, rfl⟩ := uniform_next v
+    have he : batchError (B x.1.claims.length) P.listSize ≤
+        ⨆ ch : L.PosChal, batchError (B (L.claimCount ch)) P.listSize := by
+      dsimp only [x]
+      rw [p.claims_length]
+      exact le_iSup (fun ch => batchError (B (L.claimCount ch)) P.listSize) p.draw.1
+    exact ⟨(prob_batchSeedForBad_le (O := readOracles F ι ι' k k') (C := fun _ => L.BatchChal)
+      B C' k' Aout x.1.claims (fun y => y.2.2) (hz p) ((), x.2)
+      hr (hs.newList _)).trans he, fun _ _ => trivial⟩
 
 /-- **The state function of a level is locally bounded**, with the uniform sampler and the errors
 `levelRbrError`. -/
@@ -951,10 +1041,12 @@ theorem levelStepKnowledgeStateFunction_locallyBounded (L : LevelSpec F k k' C�
     (foldLoopBadEvents_bounded L.R P.E P.d Ain L.dom P.foldErr P.foldList hsec.mca
       hsec.claimSoundness hsec.foldList k le_rfl _) (fun tr₁ => ?_) _
   refine boundedUniform_append (fun _ => BadEventTree.bounded_none _) (fun tr₂ => ?_)
-  refine boundedUniform_append (oodStage_bounded L P hsec _ _) (fun tr₃ => ?_)
+  refine boundedUniform_append (oodStage_bounded (O := readOracles F ι ι' k k') L.ood L.oodIdx
+    C' Aout (fun y => y.2) L.oodMode P.listSize hsec.collision (fun y => hsec.newList y.2) _)
+    (fun tr₃ => ?_)
   refine boundedUniform_append ?_ (fun tr₄ => ?_)
   · intro u
-    obtain ⟨inst, _, rfl⟩ := uniformNext u
+    obtain ⟨inst, _, rfl⟩ := uniform_next u
     exact ⟨prob_positionsBad_le (B := readOracles F ι ι' k k') (X := ReadStmt L.R)
       L.order C' k' Aout (fun y => y.2.2) (fun y => y.1.claims)
       C₀ _ (levelVirtualWord L) hsec.miss _, fun _ _ => trivial⟩
@@ -977,217 +1069,5 @@ theorem levelStep_rbrKnowledgeSoundness (L : LevelSpec F k k' C₀ C')
       levelStepKnowledgeStateFunction_locallyBounded L P hsec _ helems⟩
 
 end Security
-
-/-! ## Security of overflow transitions -/
-
-section Overflow
-
-variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι ι' : Type} [Fintype ι]
-  [DecidableEq ι] [Fintype ι'] {k k' ℓ n c' Ain Aout : ℕ}
-  {C₀ : EvaluableCode F n ι} {C' : EvaluableCode F c' ι'}
-  (L : OverflowSpec F k k' ℓ C₀ C')
-
-/-- Fold parameters for the full buffer and the candidate count for the low commitment. -/
-structure OverflowBounds (L : OverflowSpec F k k' ℓ C₀ C') (Ain Aout : ℕ) where
-  /-- The old product encoding. -/
-  E : ProductEncoding F n ι
-  /-- Maximum row degree. -/
-  d : ℕ
-  /-- Per-round mutual correlated agreement errors. -/
-  foldErr : ℕ → ℝ≥0∞
-  /-- Per-round input list sizes. -/
-  foldList : ℕ → ℕ
-  /-- The maximum number of candidates for the low commitment. -/
-  listSize : ℕ
-
-/-- The threshold at each fold of the full buffer. -/
-def OverflowBounds.thr {L : OverflowSpec F k k' ℓ C₀ C'} (_P : OverflowBounds L Ain Aout)
-    (j : ℕ) : ℕ := foldThr Ain k L.R.loss j
-
-/-- The corrected claims from the prefix ending with the clear coefficients. -/
-def overflowPending (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
-    (tf : OracleTranscript (foldLoopSpec L.R k)) (high : Fin ℓ → F) :
-    Fin (L.reads + 1) → LinearClaim F (k' + c') :=
-  L.claims (foldLoopEval L.R k ⟨x.1, []⟩ tf) high (x.2 ∘ L.pos)
-
-/-- The folds satisfy the usual lift hypotheses. The checked columns already cover the read
-threshold, and zero evasion applies to the corrected claims of each candidate. -/
-structure OverflowSecurity (P : OverflowBounds L Ain Aout) : Prop where
-  /-- The old encoding is the one used in the fold proof. -/
-  encoding : P.E.toEvaluableCode = C₀
-  /-- The old field values agree. -/
-  dom : ⇑P.E.dom = L.dom
-  /-- The row degree bound corresponds to the full buffer. -/
-  degree : P.d + 1 = 2 ^ n
-  /-- The old domain has room for a row. -/
-  card : 2 ^ n ≤ Fintype.card ι
-  /-- Each fold preserves false claims except on its bad challenges. -/
-  claimSoundness : ∀ j < k, L.R.ClaimSoundness j
-  /-- Each round satisfies its agreement bound. -/
-  mca : ∀ j < k, L.R.McaBoundAt P.E.dom j P.d (P.thr j) (P.foldErr j)
-  /-- Outside the exceptional set a folded witness lifts. -/
-  witnessLift : ∀ j < k, L.R.NonExceptionalWitnessLift P.E.dom j P.d (P.thr j)
-  /-- Each row lift agrees with the encoding. -/
-  rowLift : ∀ j < k, L.R.RowLiftCompat P.E j P.d
-  /-- Each input candidate list respects its bound. -/
-  foldList : ∀ j < k, ∀ y : FoldStmt L.R (j + 1 + n) × (wordSlot F ι k).bundle.Data,
-    (candidates P.E.toEvaluableCode (j + 1) (P.thr (j + 1))
-      (foldWord L.R L.dom (j + 1) y)).card ≤ P.foldList j
-  /-- Every new word has at most the declared number of candidates. -/
-  newList : ∀ g, (candidates C' k' Aout g).card ≤ P.listSize
-  /-- At least the threshold number of distinct positions are read. -/
-  coverage : P.thr 0 ≤ (Finset.univ.image L.pos).card
-  /-- The batch hides a nonzero reachable vector only with the schedule's evasion error. -/
-  zeroEvading : L.batch.IsZeroEvading
-  /-- Reachability only concerns corrected claims at actual prefixes. -/
-  reachable : ∀ x tf high g, ∀ m ∈ candidates C' k' Aout g,
-    L.batch.Reachable fun i => (overflowPending L x tf high i).error m
-
-variable (P : OverflowBounds L Ain Aout)
-
-/-- The bad events are the folding events and a seed that hides a failed corrected claim. -/
-def overflowBadEvents (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data) :
-    BadEventTree oracleRoles (overflowSpec L) :=
-  (foldLoopBadEvents L.R P.E P.d P.thr L.dom k (⟨x.1, []⟩, x.2)).append fun tf =>
-  BadEventTree.append (roles := oracleRoles) (p₂ := fun _ => batchSeedSpec L.BatchChal)
-    (BadEventTree.none (commitOverflowSpec F ι' k' ℓ)) fun tc =>
-  batchSeedBadEvents (O := (wordSlot F ι' k').bundle) L.batch C' k' Aout (fun y => y.2)
-    (overflowPending L x tf tc.2.1, tc.1)
-
-/-- Reattach the clear coefficients before undoing the folds of the full message. -/
-def overflowExtract (elems : List F)
-    (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
-    (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F) :
-    Fin (2 ^ (k + n)) → F :=
-  let sp := Generic.Transcript.split (foldLoopSpec L.R k) _ tr
-  foldLoopExtract L.R P.E P.thr L.dom elems k (⟨x.1, []⟩, x.2) sp.1 (L.rejoin w sp.2.2.1)
-
-omit [DecidableEq ι] [Fintype ι'] in
-/-- The split commitment extractor supplies exactly the buffer passed to the fold extractor. -/
-theorem overflowExtract_commit (elems : List F)
-    (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
-    (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F)
-    (rel : FoldStmt L.R n × (wordSlot F ι k).bundle.Data →
-      (Fin (2 ^ (k' + c') + ℓ) → F) → Prop) :
-    let sp := Generic.Transcript.split (foldLoopSpec L.R k) _ tr
-    let tc : OracleTranscript (commitOverflowSpec F ι' k' ℓ) := ⟨sp.2.1, sp.2.2.1, ⟨⟩⟩
-    let fs := foldLoopEval L.R k ⟨x.1, []⟩ sp.1
-    ((commitOverflowKnowledgeStateFunction (B := (wordSlot F ι k).bundle) C' k' ℓ rel).extractAlong
-      (fs, x.2) tc w).map (fun buf =>
-        foldLoopExtract L.R P.E P.thr L.dom elems k (⟨x.1, []⟩, x.2) sp.1
-          (fun i => buf (Fin.cast L.width i))) = some (overflowExtract L P elems x tr w) := by
-  dsimp only
-  rw [commitOverflowKnowledgeStateFunction_extractAlong]
-  rfl
-
-/-- With a good seed the corrected claims give the folded claim and enough agreement to lift. -/
-theorem overflowStep_knowledgeTerminal (hsec : OverflowSecurity L P) (elems : List F)
-    (helems : ∀ a, a ∈ elems) (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
-    (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F)
-    (hout : wordRel C' k' Aout ((overflowStep L x.1).eval x.2 tr).2 w) :
-    wordRel C₀ k Ain x (overflowExtract L P elems x tr w) ∨
-      (overflowBadEvents L P x).Occurs tr := by
-  obtain ⟨tf, u, rfl⟩ := split_stages tr
-  obtain ⟨g, high, seed, ⟨⟩⟩ := u
-  refine or_iff_not_imp_right.mpr fun hb => ?_
-  unfold overflowBadEvents at hb
-  rw [BadEventTree.occurs_append] at hb
-  simp only [overflowStep, eval_stages, Generic.Transcript.split_append, eval_foldLoop] at hout
-  let fs := foldLoopEval L.R k ⟨x.1, []⟩ tf
-  let cls := overflowPending L x tf high
-  have hout' : wordRel C' k' Aout (LinearClaim.combine (L.batch.coeffs seed) cls, g) w := by
-    have he := eval_overflowRead L fs high x.2 g
-    change wordRel C' k' Aout
-      ((batchSeed (O := (wordSlot F ι' k').bundle) (W := Fin (2 ^ (k' + c')) → F) L.batch
-        ((overflowRead L (fs, high)).eval (x.2, g) ⟨⟩).2.1).eval
-          ((overflowRead L (fs, high)).eval (x.2, g) ⟨⟩).2.2 ⟨seed, ⟨⟩⟩).2 w at hout
-    rw [he] at hout
-    exact hout
-  have hall : AllHold (List.ofFn cls) w := by
-    by_contra hn
-    exact hb (.inr (.inl ⟨w, hout'.1, hn, hout'.2 _ (List.mem_singleton_self _)⟩))
-  obtain ⟨hc, hcols⟩ := (L.claims_iff fs high (x.2 ∘ L.pos) w).mp
-    (fun i => hall _ (List.mem_ofFn.mpr ⟨i, rfl⟩))
-  simp only [overflowExtract, Generic.Transcript.split_append]
-  refine foldLoop_word L.R P.E hsec.encoding L.dom hsec.dom hsec.degree hsec.card P.thr rfl
-    hsec.rowLift hsec.witnessLift elems helems x tf _ hc ?_ (fun h => hb (.inl h))
-  refine hsec.coverage.trans (Finset.card_le_card ?_)
-  intro y hy
-  obtain ⟨i, _, rfl⟩ := Finset.mem_image.mp hy
-  exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hcols i⟩
-
-/-- The overflow transition's state function uses the corrected claims and full-buffer lift. -/
-def overflowStepKnowledgeStateFunction (hsec : OverflowSecurity L P)
-    (elems : List F) (helems : ∀ a, a ∈ elems) :
-    (oracleVerifier (overflowStep L)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F) (wordRel C₀ k Ain)
-      (fun _ _ => wordRel C' k' Aout) :=
-  badEventsKnowledgeStateFunction (overflowStep L) (wordRel C₀ k Ain) (wordRel C' k' Aout)
-    (overflowBadEvents L P) (overflowExtract L P elems)
-    fun x tr w _ hout => overflowStep_knowledgeTerminal L P hsec elems helems x tr w hout
-
-/-- The overflow state function reads back the high coefficients and undoes the folds. -/
-theorem overflowStepKnowledgeStateFunction_extractAlong (hsec : OverflowSecurity L P)
-    (elems : List F) (helems : ∀ a, a ∈ elems)
-    (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
-    (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F) :
-    (overflowStepKnowledgeStateFunction L P hsec elems helems).extractAlong x tr w =
-      some (overflowExtract L P elems x tr w) :=
-  badEventsKnowledgeStateFunction_extractAlong (overflowStep L) _ _ _ _ _ x tr w
-
-/-- Only folds and the batching seed contribute to the error of an overflow level. -/
-noncomputable def overflowRbrError : ChallengeNode oracleRoles (overflowSpec L) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (foldLoopSpec L.R k)
-    (fun _ => FreeM.append (commitOverflowSpec F ι' k' ℓ) fun _ => batchSeedSpec L.BatchChal)
-    (foldLoopError L.R k fun j => foldChalError L.R (P.foldErr j) (P.foldList j)) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (commitOverflowSpec F ι' k' ℓ)
-    (fun _ => batchSeedSpec L.BatchChal) (fun _ => 0) fun _ _ => batchError L.batch P.listSize
-
-/-- The sum of fold errors and the error for batching the corrected claims. -/
-noncomputable def overflowErrorSum : ℝ≥0∞ :=
-  ∑ j : Fin k, foldChalError L.R (P.foldErr j) (P.foldList j) + batchError L.batch P.listSize
-
-omit [DecidableEq F] [Fintype ι] [DecidableEq ι] [Fintype ι'] in
-/-- The overflow level's path sum is bounded by its fold and batch errors. -/
-theorem overflowRbrError_sum_le (path : FreeM.Path (overflowSpec L)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (overflowSpec L) path, overflowRbrError L P c ≤
-      overflowErrorSum L P := by
-  refine (sum_challengeNodesOn_combineDraw (foldLoopSpec L.R k)
-    (fun _ => FreeM.append (commitOverflowSpec F ι' k' ℓ) fun _ =>
-      batchSeedSpec L.BatchChal) _ _ path).le.trans ?_
-  refine add_le_add (foldLoopError_sum_le _ _ _ _) ?_
-  rw [sum_challengeNodesOn_combineDraw, Finset.sum_const_zero, zero_add]
-  exact (sum_singleChallenge _ _).le
-
-/-- The corrected batch obeys the local error bound at every prefix of an overflow level. -/
-theorem overflowStepKnowledgeStateFunction_locallyBounded
-    [HasUniformChallenges (overflowSpec L)] (hsec : OverflowSecurity L P) (elems : List F)
-    (helems : ∀ a, a ∈ elems) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
-      (overflowStepKnowledgeStateFunction L P hsec elems helems)
-      ⟨uniformDraw (overflowSpec L)⟩ (overflowRbrError L P) := by
-  unfold overflowStepKnowledgeStateFunction
-  refine locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
-  unfold overflowBadEvents overflowRbrError
-  refine boundedUniform_append
-    (foldLoopBadEvents_bounded L.R P.E P.d Ain L.dom P.foldErr P.foldList hsec.mca
-      hsec.claimSoundness hsec.foldList k le_rfl _) (fun tf => ?_) _
-  refine boundedUniform_append (fun _ => BadEventTree.bounded_none _) (fun tc u => ?_)
-  obtain ⟨inst, _, rfl⟩ := uniformNext u
-  exact ⟨prob_batchSeedBad_le (O := (wordSlot F ι' k').bundle) L.batch C' k' Aout
-    (fun y => y.2) hsec.zeroEvading (overflowPending L x tf tc.2.1, tc.1)
-    (hsec.reachable x tf tc.2.1 tc.1) (hsec.newList _), fun _ _ => trivial⟩
-
-/-- Round-by-round knowledge soundness for the split commitment and corrected reads. -/
-theorem overflowStep_rbrKnowledgeSoundness [HasUniformChallenges (overflowSpec L)]
-    (hsec : OverflowSecurity L P) :
-    (oracleVerifier (overflowStep L)).rbrKnowledgeSoundnessOfNodes (wordRel C₀ k Ain)
-      (fun _ _ => wordRel C' k' Aout) ⟨uniformDraw (overflowSpec L)⟩ (overflowRbrError L P) := by
-  have he : ∀ a : F, a ∈ (Finset.univ : Finset F).toList := fun a => by simp
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
-    ⟨overflowStepKnowledgeStateFunction L P hsec _ he,
-      overflowStepKnowledgeStateFunction_locallyBounded L P hsec _ he⟩
-
-end Overflow
 
 end Whir

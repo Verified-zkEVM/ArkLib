@@ -1392,6 +1392,7 @@ public import ArkLib.ProofSystem.Whir.Protocol.Chain
 public import ArkLib.ProofSystem.Whir.Protocol.Level
 public import ArkLib.ProofSystem.Whir.Protocol.LevelSecurity
 public import ArkLib.ProofSystem.Whir.Protocol.MeasuredKnowledge
+public import ArkLib.ProofSystem.Whir.Protocol.Overflow
 public import ArkLib.ProofSystem.Whir.Protocol.Security
 public import ArkLib.ProofSystem.Whir.Security
 public import ArkLib.ProofSystem.Whir.Security.Batch

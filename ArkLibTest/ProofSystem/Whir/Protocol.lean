@@ -294,7 +294,7 @@ abbrev level : LevelSpec F17 1 0 code code where
   OodChal := F17
   OodIdx := Unit
   ood := OutOfDomainSample.monomial dom 0
-  oodIdx := [()]
+  oodIdx := []
   oodMode := .none
   PosChal := Unit
   sampler := PositionSampler.full Unit
@@ -350,7 +350,7 @@ def bounds : WhirBounds config 1 where
   close := closeBounds
 
 /-- Every column has at most one preimage, regardless of the number of rows. -/
-private theorem unique (k : ℕ) (f : Unit → Fin (2 ^ k) → F17) :
+theorem unique (k : ℕ) (f : Unit → Fin (2 ^ k) → F17) :
     (candidates code k 1 f).card ≤ 1 := by
   have eq (m) (hm : m ∈ candidates code k 1 f) : code.interleavedWord k m = f := by
     obtain ⟨x, hx⟩ := Finset.card_pos.mp ((mem_candidates ..).mp hm)
@@ -376,7 +376,7 @@ private theorem scalar_zero : scalarMcaError dom 0 1 0 ≤ 0 := by
   simp [hx] at hbad
 
 /-- Every sample contains the only position. -/
-private theorem no_miss (good : Finset Unit) (h : good.card < 1) :
+theorem no_miss (good : Finset Unit) (h : good.card < 1) :
     ((PositionSampler.full Unit).missCount good : ℝ≥0∞) / Fintype.card Unit ≤ 0 := by
   rw [PositionSampler.full_miss_eq_zero good (good.card_lt_iff_ne_univ.mp (by simpa using h))]
   simp
@@ -397,8 +397,8 @@ theorem level_secure : LevelSecurity level levelBounds where
   foldList j _ _ := unique (j + 1) _
   newList := unique 0
   unique _ := le_rfl
-  coversIdx := fun _ => List.mem_singleton_self _
-  collision := OutOfDomainSample.monomial_collisionBound dom 0
+  coversIdx h := nomatch h
+  collision h := nomatch h
   miss := no_miss
   zeroEvading := BatchSchedule.power_isZeroEvading 2
   reachable := by intros; trivial
@@ -425,7 +425,7 @@ theorem secure : WhirSecurity config bounds := ⟨⟨level_secure, trivial⟩, c
 theorem error_lt_one : whirErrorSum config bounds < 1 := by
   change levelErrorSum level levelBounds + 0 + closeErrorSum close closeBounds < 1
   simp only [levelErrorSum, closeErrorSum, Finset.sum_fin_eq_sum_range, Finset.sum_range_one,
-    Finset.sum_range_zero, foldChalError, batchError, evasionError]
+    Finset.sum_range_zero, foldChalError]
   change (0 + (1 : ℕ) * (2 : ℕ) / Fintype.card F17 + 0 + 0 +
     (1 : ℕ) * ENNReal.ofReal (((BatchSchedule.power F17 2).evasionProbBound : ℚ) : ℝ)) +
     0 + (0 + 0 + 0 + 0) < (1 : ℝ≥0∞)
@@ -458,14 +458,6 @@ example : (level.withFamily (Ch := fun t => Fin t → F17) (BatchSchedule.indepe
     2 (fun _ => rfl)).val.ArityFits :=
   (level.withFamily (Ch := fun t => Fin t → F17) (BatchSchedule.independent F17)
     2 (fun _ => rfl)).property
-
--- The alternative script draws exactly one coefficient for a one-claim prefix.
-/-- info: true -/
-#guard_msgs in
-#eval
-  let stage := familyBatch (O := (wordSlot F17 D.carrier 1).bundle) (Ch := fun t => Fin t → F17)
-    (BatchSchedule.independent F17) [claim]
-  decide (((stage ()).eval word ⟨![3], ⟨⟩⟩).2.1.value = 3 * claim.value)
 
 /-- The honest prover and verifier use the same deterministic coins as the six-point run. -/
 def transcript : OracleTranscript (whirSpec config) :=
@@ -549,11 +541,22 @@ def E : ProductEncoding F17 1 D.carrier := ProductEncoding.monomial dom 1
 
 /-- The transition sends exactly the second coefficient in the clear. -/
 abbrev level : OverflowSpec F17 0 0 1 E.toEvaluableCode OnePoint.code where
-  width := rfl
+  p := 1
+  width := le_rfl
+  size := le_rfl
   R := FoldingRound.scalar F17 (Fin 2) 1
-  dom := dom
-  reads := 2
-  pos := id
+  E := E
+  lowR := FoldingRound.scalar F17 (Fin 2) 0
+  OodChal := F17
+  OodIdx := Unit
+  ood := OutOfDomainSample.monomial dom 0
+  oodIdx := []
+  oodMode := .none
+  PosChal := Unit
+  sampler := PositionSampler.full (Fin 2)
+  order := ⟨fun _ => [0, 1], by decide⟩
+  replyMode := .none
+  arity := 3
   BatchChal := F17
   batch := BatchSchedule.power F17 3
 
@@ -568,9 +571,11 @@ abbrev config : WhirSpec F17 D 0 E.toEvaluableCode where
 
 /-- Both the original message and the low part fit their code widths. -/
 theorem level_complete : OverflowComplete level 2 1 where
-  encoding := ⟨E, rfl, rfl, FoldingRound.scalar_complete E⟩
+  encoding := extendZero_monomial le_rfl dom
+  complete := FoldingRound.scalar_complete E
   headroom := le_rfl
   rows _ _ := rowsSupportLT_two_pow (c := 0) 0 _
+  arity _ := le_rfl
 
 /-- The overflow path is complete through the direct closing check. -/
 theorem complete : WhirComplete config 2 :=
@@ -578,7 +583,7 @@ theorem complete : WhirComplete config 2 :=
     ⟨⟨OnePoint.E, rfl, rfl, FoldingRound.scalar_complete OnePoint.E⟩,
       le_rfl, by intro h; cases h⟩⟩
 
-/-- The overflow stage has no fold rounds and draws only the batching seed. -/
+/-- The fixed read uses a singleton challenge space between the two batching seeds. -/
 instance : HasUniformChallenges (whirLevelsSpec config.levels) := by
   let : SampleableType level.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
   let : SampleableType level.R.Chal := inferInstanceAs (SampleableType F17)
@@ -589,7 +594,7 @@ instance : HasUniformChallenges (whirLevelsSpec config.levels) := by
 def word : (wordSlot F17 D.carrier 0).bundle.Data :=
   E.toEvaluableCode.interleavedWord 0 OnePoint.message
 
-/-- The honest transcript starts with the commitment and the clear high coefficient. -/
+/-- The commitment and clear coefficient follow the padding challenge. -/
 def transcript : OracleTranscript (whirSpec config) :=
   let draw : QueryImpl (challengeSpec oracleRoles (whirSpec config)) Id :=
     ⟨fun c => simulateQ verifierCoins17 (uniformDraw (whirSpec config) c)⟩
@@ -598,7 +603,7 @@ def transcript : OracleTranscript (whirSpec config) :=
 
 /-- Change only the clear coefficient. The low commitment and closing transcript stay fixed. -/
 def tampered : OracleTranscript (whirSpec config) :=
-  ⟨transcript.1, fun _ => 10, transcript.2.2⟩
+  ⟨transcript.1, transcript.2.1, fun _ => 10, transcript.2.2.2⟩
 
 -- The committed low value is 4 and the transmitted high value is 9. Changing the latter fails.
 /-- info: (true, true, true, false) -/
@@ -606,21 +611,38 @@ def tampered : OracleTranscript (whirSpec config) :=
 #eval
   let check (t : OracleTranscript (whirSpec config)) :=
     ((whir config OnePoint.claim).eval word t).1.all (·.holds)
-  (decide (transcript.1 () 0 = (4 : F17)), decide (transcript.2.1 0 = (9 : F17)),
+  (decide (transcript.2.1 () 0 = (4 : F17)), decide (transcript.2.2.1 0 = (9 : F17)),
     check transcript, check tampered)
 
 /-- Both points of the original word and the sole low column must agree. -/
 def levelBounds : OverflowBounds level 2 1 where
-  E := E
   d := 1
+  padList := 1
+  missErr := 0
   foldErr _ := 0
   foldList _ := 1
   listSize := 1
 
+/-- Agreement at both points determines the full polynomial before the split. -/
+private theorem unique (f : Fin 2 → Fin (2 ^ 0) → F17) :
+    (candidates E.toEvaluableCode 0 2 f).card ≤ 1 := by
+  have eq (m) (hm : m ∈ candidates E.toEvaluableCode 0 2 f) :
+      E.toEvaluableCode.interleavedWord 0 m = f := by
+    have h := (mem_candidates ..).mp hm
+    let good := Finset.univ.filter fun x => E.toEvaluableCode.interleavedWord 0 m x = f x
+    have he := Finset.eq_univ_of_card good (le_antisymm (Finset.card_le_univ good)
+      (by simpa [D] using (show 2 ≤ good.card from h)))
+    funext x
+    have hx : x ∈ good := by rw [he]; exact Finset.mem_univ _
+    exact (Finset.mem_filter.mp hx).2
+  exact Finset.card_le_one.mpr fun a ha b hb =>
+    E.toEvaluableCode.interleavedWord_injective (E.enc_injective (by simp [D])) 0
+      ((eq a ha).trans (eq b hb).symm)
+
 /-- Opening both columns covers the threshold. The low column determines its unique candidate. -/
 theorem level_secure : OverflowSecurity level levelBounds where
-  encoding := rfl
-  dom := rfl
+  encoding := extendZero_monomial le_rfl dom
+  padList := unique
   degree := rfl
   card := by change 2 ≤ Fintype.card (Fin 2); simp
   claimSoundness _ h := (Nat.not_lt_zero _ h).elim
@@ -629,7 +651,14 @@ theorem level_secure : OverflowSecurity level levelBounds where
   rowLift _ h := (Nat.not_lt_zero _ h).elim
   foldList _ h := (Nat.not_lt_zero _ h).elim
   newList := OnePoint.unique 0
-  coverage := by change 2 ≤ (Finset.univ.image (id : Fin 2 → Fin 2)).card; simp
+  unique _ := le_rfl
+  coversIdx h := nomatch h
+  collision h := nomatch h
+  miss good h := by
+    have hlt : good.card < Fintype.card (Fin 2) := by simpa using (show good.card < 2 from h)
+    change ((PositionSampler.full (Fin 2)).missCount good : ENNReal) / Fintype.card Unit ≤ 0
+    rw [PositionSampler.full_miss_eq_zero good (good.card_lt_iff_ne_univ.mp hlt)]
+    simp
   zeroEvading := BatchSchedule.power_isZeroEvading 3
   reachable := by intros; trivial
 
@@ -864,20 +893,6 @@ info: 'Whir.batchStage_exact_family' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.batchStage_exact_family
-
-/--
-info: 'Whir.familyBatch_perfectlyComplete' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.familyBatch_perfectlyComplete
-
-/--
-info: 'Whir.familyBatch_rbrKnowledgeSoundness' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.familyBatch_rbrKnowledgeSoundness
 
 /--
 info: 'Whir.OverflowSpec.rejoin_buffer' depends on axioms:

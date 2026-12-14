@@ -609,7 +609,7 @@ theorem closeStageKnowledgeStateFunction_locallyBounded (S : CloseSpec F k C)
   refine boundedUniform_append (fun _ => BadEventTree.bounded_none _) (fun tr₂ => ?_)
   refine boundedUniform_append ?_ (fun tr₃ => ?_)
   · intro u
-    obtain ⟨inst, _, rfl⟩ := uniformNext u
+    obtain ⟨inst, _, rfl⟩ := uniform_next u
     refine ⟨?_, fun _ _ => trivial⟩
     let fs := ((foldLoop (B := (wordSlot F ι k).bundle) S.R k ⟨x.1, []⟩).eval x.2 tr₁).2.1
     let v := closeVirtualWord S fs.history x.2
@@ -634,7 +634,7 @@ theorem closeStageKnowledgeStateFunction_locallyBounded (S : CloseSpec F k C)
   | direct => exact fun _ => trivial
   | batched =>
     intro u
-    obtain ⟨inst, _, rfl⟩ := uniformNext u
+    obtain ⟨inst, _, rfl⟩ := uniform_next u
     exact ⟨prob_finalCheckBatchedOfListBad_le (O := (wordSlot F ι k).bundle)
       S.checkBatch (hsec.zeroEvading hm) _ (hsec.reachable hm x tr₁ tr₂.1 tr₃.1 tr₄),
       fun _ _ => trivial⟩
@@ -662,7 +662,7 @@ private theorem boundedUniform_bind {In Mid Out : OracleBundle} {X Y Z P Q R A B
     (u : UniformChallenges (p.append fun _ => q)) :
     KnowledgeStateFunction.LocallyBoundedOfNodes (bindKnowledgeStateFunction s t G H)
       ⟨u.draw⟩ (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p (fun _ => q) e fun _ => f) := by
-  obtain ⟨v, w, rfl⟩ := splitUniform p q u
+  obtain ⟨v, w, rfl⟩ := split_uniform p q u
   rw [UniformChallenges.draw_append]
   exact locallyBoundedOfNodes_bindPathKnowledgeStateFunction (p₂ := fun _ => q)
     s (fun _ => t) _ _ G (fun _ => H) _ _ (hg ⟨v⟩) fun path => hh ⟨w path⟩
@@ -694,7 +694,8 @@ def Levels.Secure {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D.
   | .overflow L rest, _, Ps => OverflowSecurity L Ps.2.1 ∧ rest.Secure Ps.1 Ps.2.2
 
 /-- **The extractor of a telescope.** With no level it is the identity. With a level it extracts
-the message of the next word from the rest of the transcript and then applies `levelExtract`. -/
+the next message from the suffix. An ordinary level then applies `levelExtract`. A split level
+uses `overflowExtract` to rejoin the high part, undo the folds and trim the working rows. -/
 def whirLevelsExtract (elems : List F) {D Df : FinDomain} {k kf n nf : ℕ}
     {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier} :
     (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → Ls.Bounds Ain →
@@ -769,8 +770,8 @@ theorem whirLevelsKnowledgeStateFunction_extractAlong (elems : List F) (helems :
     refine h.trans ?_
     simp only [whirLevelsExtract, Generic.Transcript.split_append]
 
-/-- **The round-by-round error of a telescope**, node by node: the error `levelRbrError` of each
-level on its challenges. -/
+/-- Each challenge in the telescope receives its level's error. Ordinary levels use
+`levelRbrError`. Split levels use `overflowRbrError`, including the padding check. -/
 noncomputable def whirLevelsRbrError {D Df : FinDomain} {k kf n nf : ℕ}
     {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier} :
     (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → Ls.Bounds Ain →
@@ -783,7 +784,7 @@ noncomputable def whirLevelsRbrError {D Df : FinDomain} {k kf n nf : ℕ}
     combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (overflowSpec L) (fun _ => whirLevelsSpec rest)
       (overflowRbrError L Ps.2.1) fun _ => whirLevelsRbrError rest Ps.1 Ps.2.2
 
-/-- **The sum of the errors of a telescope**: the sum of `levelErrorSum` over its levels. -/
+/-- Sum `levelErrorSum` for ordinary levels and `overflowErrorSum` for split levels. -/
 noncomputable def whirLevelsErrorSum {D Df : FinDomain} {k kf n nf : ℕ}
     {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier} :
     (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → Ls.Bounds Ain → ℝ≥0∞
@@ -915,8 +916,8 @@ noncomputable def whirErrorSum (W : WhirSpec F D k C) (P : WhirBounds W A) : ℝ
   whirLevelsErrorSum W.levels A P.levels + closeErrorSum W.close P.close
 
 omit [DecidableEq F] in
-/-- **The errors along a path of WHIR** sum to at most the sum of `levelErrorSum` over the levels
-and `closeErrorSum`. -/
+/-- The full path bound adds `levelErrorSum` for each ordinary level, `overflowErrorSum` for
+each split level and `closeErrorSum` for the closing stage. -/
 theorem whirRbrError_sum_le (W : WhirSpec F D k C) (P : WhirBounds W A)
     (path : FreeM.Path (whirSpec W)) :
     ∑ c ∈ challengeNodesOn oracleRoles (whirSpec W) path, whirRbrError W P c ≤

@@ -368,16 +368,17 @@ def overflowExtractProgram (L : OverflowSpec F k k' ℓ C C') (P : OverflowBound
     (elems : List F) (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (overflowSpec L)) :
     BudgetedProgram (overflowExtract L P elems x tr) ArithmeticCost :=
-  let sp := Generic.Transcript.split (foldLoopSpec L.R k) _ tr
-  (foldLoopExtractProgram L.R P.E P.thr L.dom elems k (⟨x.1, []⟩, x.2) sp.1).contramap
-    fun w => L.rejoin w sp.2.2.1
+  let sp := Generic.Transcript.split (foldLoopSpec L.R k) _ tr.2
+  (BudgetedProgram.ofFun L.trim).comp
+    ((foldLoopExtractProgram L.R L.E P.thr L.E.dom elems k
+      (⟨L.initial x.1 tr.1, []⟩, x.2) sp.1).contramap fun w => L.rejoin w sp.2.2.1)
 
 /-- The stage programs of an overflow level run the search at the leaf. -/
 def overflowStepMeasuredStages (L : OverflowSpec F k k' ℓ C C') (P : OverflowBounds L Ain Aout)
     (hsec : OverflowSecurity L P) (elems : List F) (helems : ∀ a, a ∈ elems) :
     MeasuredStages (overflowStepKnowledgeStateFunction L P hsec elems helems) ArithmeticCost :=
   badEventsMeasuredStages (overflowStep L) _ _ (overflowBadEvents L P) (overflowExtract L P elems)
-    (fun x tr w _ hout => overflowStep_knowledgeTerminal L P hsec elems helems x tr w hout)
+    (overflowStep_knowledgeTerminal L P hsec elems helems)
     (overflowExtractProgram L P elems)
 
 /-- Only the leaf of an overflow level charges for the folding loop. -/
@@ -385,9 +386,11 @@ theorem budgetAtMost_overflowStepMeasuredStages (L : OverflowSpec F k k' ℓ C C
     (P : OverflowBounds L Ain Aout) (hsec : OverflowSecurity L P) (elems : List F)
     (helems : ∀ a, a ∈ elems) :
     (overflowStepMeasuredStages L P hsec elems helems).BudgetAtMost 0 0
-      (foldExtractCost elems.length (Fintype.card ι) n k) :=
+      (foldExtractCost elems.length (Fintype.card ι) L.p k) :=
   budgetAtMost_badEventsMeasuredStages (overflowStep L) _ _ _ _ _ (overflowExtractProgram L P elems)
-    fun _ _ => (foldLoopExtractProgram_budget _ _ _ _ _ _ _ _).le
+    fun _ _ => by
+      simp only [overflowExtractProgram, BudgetedProgram.comp, BudgetedProgram.ofFun,
+        BudgetedProgram.contramap, foldLoopExtractProgram_budget, add_zero, le_refl]
 
 /-- The closing search starts from the message sent after the last folding loop. -/
 def closeExtractProgram (S : CloseSpec F k C) (P : CloseBounds S A) (elems : List F)
@@ -431,8 +434,8 @@ def whirLevelsCost (size : ℕ) {D Df : FinDomain} {k kf n nf : ℕ}
   | .nil _ => 0
   | @Levels.cons _ _ _ _ _ _ k' c' _ _ _ _ _ _ rest =>
     whirLevelsCost size rest + foldExtractCost size (Fintype.card D.carrier) (k' + c') k
-  | .overflow _ rest =>
-    whirLevelsCost size rest + foldExtractCost size (Fintype.card D.carrier) n k
+  | .overflow L rest =>
+    whirLevelsCost size rest + foldExtractCost size (Fintype.card D.carrier) L.p k
 
 /-- The measured stages of a telescope. Roots and steps may run searches at the seams.
 The identity script at the end has a free leaf. -/

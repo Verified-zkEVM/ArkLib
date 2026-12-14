@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Protocol.LevelSecurity
+public import ArkLib.ProofSystem.Whir.Protocol.Overflow
 
 /-!
 # The generic multi-level WHIR protocol
@@ -42,8 +42,8 @@ the telescope, and `whir` runs the levels and then the closing stage.
 ## Implementation notes
 
 The generic script follows [ACFY24], Construction 5.1. Ordinary levels can sample out of
-domain, request replies and use padded or exact batching. The overflow transition sends the
-high coefficients in the clear and corrects the folded claim and the queried columns. The
+domain, request replies and choose fixed or count-indexed batching. A split level sends the
+supported high coefficients, samples the low message and checks corrected columns. The
 closing stage supports direct and batched checks and an optional Sum-check tail.
 
 ## References
@@ -282,8 +282,8 @@ end Close
 
 /-- **A telescope of levels.** `Levels F D k C Df kf Cf` runs from a word with `k` row bits and
 the code `C` over the domain `D` to a word with `kf` row bits and the code `Cf` over the domain
-`Df`. The telescope `nil` has no level, and `cons L rest` runs the level `L` and then `rest`. The
-domains, codes, row bits and folding rounds may differ from level to level. -/
+`Df`. The telescope `nil` has no level. Both `cons` and `overflow` run one level before the suffix.
+A split level can use more working coefficients than the committed row contains. -/
 inductive Levels (F : Type) [Field F] : (D : FinDomain) → (k : ℕ) → {n : ℕ} →
     EvaluableCode F n D.carrier → (Df : FinDomain) → (kf : ℕ) → {nf : ℕ} →
     EvaluableCode F nf Df.carrier → Type 1
@@ -441,7 +441,7 @@ theorem closeEnd_perfectlyComplete {O : OracleBundle} {n : ℕ} (mode : Terminal
     exact terminal_perfectlyComplete (B := O) mode (fun _ y _ v => y = v)
       ((cl, m), o) m ⟨hc, rfl⟩
   | sumcheck T =>
-    refine completeAfter (tail_perfectlyComplete (T.publicSummand O) T.grid T.codec T.lawful
+    refine complete_after (tail_perfectlyComplete (T.publicSummand O) T.grid T.codec T.lawful
       T.rounds (W := Fin (2 ^ n) → F) (fun _ _ _ w => w = m) (fun _ _ _ _ h => h))
       (x := T.input O cl m) ⟨(T.start_iff cl m).mpr hc, rfl⟩ ?_
     rintro ⟨t, s, a⟩ d v ⟨h, hv⟩
@@ -458,28 +458,28 @@ theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode 
     Choreo.PerfectlyComplete (closeStage S) (honestRel C k D) closeHonestOut := by
   obtain ⟨E, hE, hdom, hcomp⟩ := h.encoding
   rintro ⟨cl, o⟩ m ⟨hc, hr, ho⟩
-  refine completeAfter (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
+  refine complete_after (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
     S.R E hcomp k D h.headroom id (fun _ => True)) (x := ⟨cl, []⟩)
     ⟨hc, hr, rfl, by rw [hE]; exact ho, trivial⟩ ?_
   rintro fs f w ⟨hcl, -, -, hf, -⟩
   rw [hE, hdom] at hf
-  refine completeAfter (finalMessage_perfectlyComplete (B := (wordSlot F ι k).bundle)
+  refine complete_after (finalMessage_perfectlyComplete (B := (wordSlot F ι k).bundle)
     (fun x d v => x = fs ∧ d = f ∧ v = w)) ⟨rfl, rfl, rfl⟩ ?_
   rintro ⟨fs', msg⟩ d v ⟨⟨hs, hd, hv⟩, hm⟩
   dsimp only at hs hd hv hm
   subst fs' d v msg
-  refine completeAfter (positions_perfectlyComplete (B := (wordSlot F ι k).bundle) S.order
+  refine complete_after (positions_perfectlyComplete (B := (wordSlot F ι k).bundle) S.order
     (fun x d v => x = (fs, w) ∧ d = f ∧ v = w)) ⟨rfl, rfl, rfl⟩ ?_
   rintro ⟨fm, pos⟩ d v ⟨⟨hs, hd, hv⟩, ch, hpos, -⟩
   dsimp only at hs hd hv hpos
   subst fm d v pos
-  refine completeAfter (readColumns_counted S.R S.dom C k (OracleMap.id _)
+  refine complete_after (readColumns_counted S.R S.dom C k (OracleMap.id _)
     ⟨fs.history, S.order.order ch, none, []⟩ f w)
     ⟨rfl, hf, by simp [AllHold], by simp⟩ ?_
   rintro rs d v ⟨hcls, hcount, hd, hv⟩
   dsimp only at hd hv hcount
   subst d v
-  refine completeAfter (closeCheck_honest (O := (wordSlot F ι k).bundle)
+  refine complete_after (closeCheck_honest (O := (wordSlot F ι k).bundle)
     S.checkBatch S.checkMode w) (x := (rs.claims, w)) ⟨hcls, rfl, rfl, ?_⟩ ?_
   · intro hb
     simpa only [hcount, List.length_nil, Nat.zero_add] using h.arity hb ch
