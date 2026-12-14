@@ -1391,6 +1391,7 @@ public import ArkLib.ProofSystem.Whir.Security
 public import ArkLib.ProofSystem.Whir.Security.Candidates
 public import ArkLib.ProofSystem.Whir.Security.Commit
 public import ArkLib.ProofSystem.Whir.Security.Fold
+public import ArkLib.ProofSystem.Whir.Security.LinearSolve
 public import ArkLib.ProofSystem.Whir.Security.Sample
 public import ArkLib.ProofSystem.Whir.Stage
 public import ArkLib.ProofSystem.Whir.Stage.Commit
