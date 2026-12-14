@@ -22,8 +22,9 @@ folding rounds of [CWYZ26] and the novel polynomial basis of [LCH14].
 * `Whir.binaryAffineLevelSpec`, `Whir.binaryAffineCloseSpec`, `Whir.binaryAffineWhirSpec`,
   `Whir.binaryAffineWhir` (`BinaryAffine.Protocol`): the levels, the closing stage and the
   protocol.
-* `Whir.binaryAffineErrorSum`, `Whir.binaryAffineExtract` (`BinaryAffine.Security`): the
-  closed-form error and the extractor.
+* `Whir.binaryAffineExtract` and `Whir.binaryAffineKnowledgeStateFunction` use the computable
+  `Whir.binaryAffineBounds`. The security theorems use `Whir.binaryAffineErrors` and the
+  closed-form bound `Whir.binaryAffineErrorSum` (`BinaryAffine.Security`).
 * `Whir.levelStepDeferredRead` (`BinaryAffine.Reschedule`): a level with the batching seed drawn
   before the reads.
 
@@ -33,7 +34,9 @@ folding rounds of [CWYZ26] and the novel polynomial basis of [LCH14].
 * `Whir.binaryAffine_perfectlyComplete`: perfect completeness.
 * `Whir.binaryAffine_rbrKnowledgeSoundness`,
   `Whir.binaryAffine_classicalKnowledgeSoundnessWithResources`,
-  `Whir.binaryAffine_fiatShamir_knowledgeSoundness`: knowledge soundness.
+  `Whir.binaryAffine_srKnowledgeSoundnessWithResources` and
+  `Whir.binaryAffine_fiatShamir_knowledgeSoundnessWithResources` give knowledge soundness
+  and resource bounds for the measured extractors.
 * `Whir.levelStepDeferredRead_eval`: the rescheduled level evaluates as the canonical one.
 
 ## References

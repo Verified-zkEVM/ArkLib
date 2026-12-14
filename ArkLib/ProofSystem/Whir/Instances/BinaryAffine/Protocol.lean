@@ -26,8 +26,9 @@ degree of a row by one per round, so `k` rounds take rows below `D` to rows belo
 message width must leave room for them. The out-of-domain sample is the novel-basis sample
 (`OutOfDomainSample.novelBasis`) in any `OodMode`. The positions are independent, with or without
 repeats (`Whir.SamplerMode`), read in the order of the challenge. The batching schedule is the
-power schedule (`BatchSchedule.power`). The closing stage folds with the same rounds, checks the
-read claims directly or batched, and ends in the direct or the deferred terminal mode.
+power schedule (`BatchSchedule.power`) at a fixed arity. The closing stage uses the committed
+width, with no overflow coefficients or Sum-check tail. It folds with the same rounds, checks
+the read claims directly or batched, and ends in the direct or the deferred terminal mode.
 
 ## Main definitions
 
@@ -239,6 +240,19 @@ end Rounds
 
 /-! ## One level -/
 
+/-- The two fixed-arity power schedules available in a binary affine level. -/
+inductive BinaryAffineBatchMode
+  /-- Pad the pending list to the configured arity. -/
+  | ofList
+  /-- Require exactly the configured number of claims. -/
+  | exact
+  deriving DecidableEq
+
+/-- Use the field as the seed type for either fixed-arity schedule. -/
+def BinaryAffineBatchMode.toBatchMode {F : Type} [Field F] : BinaryAffineBatchMode → BatchMode F F
+  | .ofList => .ofList
+  | .exact => .exact
+
 /-- **The configuration of a level**: the out-of-domain mode, the number of positions and how they
 are drawn, the reply mode, and the arity and mode of the batching. -/
 structure BinaryAffineLevelConfig : Type where
@@ -253,7 +267,7 @@ structure BinaryAffineLevelConfig : Type where
   /-- The arity of the power schedule. -/
   arity : ℕ
   /-- The mode of the batching stage. -/
-  batchMode : BatchMode
+  batchMode : BinaryAffineBatchMode
   deriving DecidableEq
 
 section Level
@@ -282,7 +296,7 @@ def binaryAffineLevelSpec (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
   BatchChal := F
   arity := cfg.arity
   batch := BatchSchedule.power F cfg.arity
-  batchMode := cfg.batchMode
+  batchMode := cfg.batchMode.toBatchMode
 
 /-- **A level has uniform challenges** if the field is sampleable. -/
 instance binaryAffineLevelSpec.hasUniformChallenges [SampleableType F] (mode : AffineMode)
@@ -330,6 +344,7 @@ receives the folded message, reads the positions of the configuration, checks th
 ends in the terminal mode of the configuration. -/
 def binaryAffineCloseSpec (mode : AffineMode) (k : ℕ) {n : ℕ} (N : NovelDomain F n)
     (cfg : BinaryAffineCloseConfig) : CloseSpec F k N.code where
+  work := N.code
   R := mode.round F N.D.carrier n N.mulX
   dom := N.dom
   PosChal := Fin cfg.queries → N.D.carrier
@@ -413,7 +428,7 @@ def binaryAffineWhirSpec (P : BinaryAffineParams F k N) : WhirSpec F N.D k N.cod
   levels := P.levels.toLevels
   close := binaryAffineCloseSpec P.closeMode P.kf P.Nf P.close
 
-/-- **Binary-field affine WHIR** ([CWYZ26], [ACFY24], Construction 5.1): the generic protocol
+/-- **Binary-field affine WHIR** uses the generic protocol
 `whir` with the parameters `binaryAffineWhirSpec P`. The input is a claim on a message of
 `k + n` bits with its word under the novel-basis code of `N`, and the output is the folded claim
 and the final message. -/
@@ -505,7 +520,7 @@ private theorem BinaryAffineLevelConfig.arityFits (mode : AffineMode) (k : ℕ) 
     exact (Nat.add_le_add_left (cfg.sampler.length_order_le ch) _).trans h
   | exact =>
     cases hs : cfg.sampler
-    · simpa [hb, hs, SamplerMode.order] using h
+    · simpa [hb, hs, SamplerMode.order, BinaryAffineBatchMode.toBatchMode] using h
     · simp [hb, hs] at h
 
 omit [Fintype F] [DecidableEq F] in

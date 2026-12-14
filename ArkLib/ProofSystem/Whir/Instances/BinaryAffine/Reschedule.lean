@@ -32,25 +32,9 @@ the spec `levelSpec L` of the canonical script.
 * `Whir.levelStepDeferredRead_eval`: on every transcript of `levelSpec L`, the rescheduled level
   evaluates exactly as `levelStep L`.
 
-## Implementation notes
-
-* **The deferred terminal mode.** In the mode `TerminalMode.deferred`, the closing stage does not
-  evaluate the weight of the folded claim. Its check `"direct sum"` passes, and it outputs the
-  folded claim with the final message. The output relation `whirOutRel .deferred` then asks that
-  the claim hold on the message, which the verifier has not checked. A caller discharges it with
-  a further protocol whose input is that claim: the Sum-check tail `Whir.tail` of
-  `ArkLib.ProofSystem.Whir.Stage.Final` takes the claimed value and the summand of the weight,
-  and reduces the weighted sum to a claim on fewer variables. The composite is
-  `Choreo.bind (whir W cl) fun out => tail S D C n W' (toTail out)`, for a map `toTail` from the
-  claim and the message to the input of the tail. Its completeness and soundness follow from those
-  of the parts by the composition theorems of `Choreo`, because the output relation of WHIR in the
-  deferred mode is the input relation of the tail.
-* **Overflow commitments.** The affine folds raise the degree of a row by one per round. This
-  module and `Whir.binaryAffineWhirSpec` keep the messages below the degree of the code
-  (`BinaryAffineLevels.Complete`). A verifier may instead commit only the low
-  `2 ^ (k' + c')` coefficients and send the top `ℓ` coefficients in the clear
-  (`Whir.commitOverflow`). That commitment has another protocol spec, and is not part of the
-  generic level.
+Fixed schedules check the arity. Count-indexed schedules use the number of claims after the
+read. This equivalence covers ordinary levels. Split commitments use `Whir.overflowStep`,
+which has a different transcript.
 
 ## References
 
@@ -72,13 +56,13 @@ section Combine
 variable {F : Type} [Field F] {ι : Type} {c : ℕ}
 
 /-- **The combination at an earlier seed.** The input is the statement of the read phase, with
-the old word and the new word as oracles. The verifier checks the number of pending claims
-against the arity of the schedule `B` and combines them into one claim with the coefficients of
+the old word and the new word as oracles. The verifier checks the arity of a fixed
+schedule or selects the schedule for the pending claims, then combines them with the coefficients of
 the seed `ρ`, which it drew before the read. The output keeps only the new word. The checks and
 the combination are those of `batchStage`. -/
 def deferredCombine {Bo Bn : OracleBundle} {R : FoldingRound F ι c} {C : Type} {t : ℕ}
     (B : BatchSchedule F C t) (ρ : C) :
-    BatchMode → Choreo.OracleScript (ReadStmt R) (Bo.sum Bn) (LinearClaim F c) Bn
+    BatchMode F C → Choreo.OracleScript (ReadStmt R) (Bo.sum Bn) (LinearClaim F c) Bn
       OracleProtocolSpec.done (Fin (2 ^ c) → F) (Fin (2 ^ c) → F)
   | .ofList =>
     protocol
@@ -91,6 +75,11 @@ def deferredCombine {Bo Bn : OracleBundle} {R : FoldingRound F ι c} {C : Type} 
       input rs, oracles o
       verifier checks "batch arity" : rs.claims.length = t
       output LinearClaim.combine (B.coeffs ρ) (fun i => LinearClaim.nth rs.claims i),
+        oracles (OracleMap.snd Bo Bn).comp o
+  | .count schedules =>
+    protocol
+      input rs, oracles o
+      output LinearClaim.combine ((schedules rs.claims.length).coeffs ρ) rs.claims.get,
         oracles (OracleMap.snd Bo Bn).comp o
 
 end Combine

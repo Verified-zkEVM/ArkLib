@@ -40,7 +40,8 @@ levels and the closing stage of the counts above.
 * `Whir.AffineMode.foldErr`: the error of a fold round from the free-threshold count.
 * `Whir.JohnsonListBound`: the Johnson condition on a list size.
 * `Whir.BinaryAffineSecure`: the numerical hypotheses of knowledge soundness.
-* `Whir.binaryAffineBounds`: the bounds of the generic theorems.
+* `Whir.binaryAffineBounds` gives the computable parameters for extraction.
+* `Whir.binaryAffineErrors` gives the fractional estimates for each stage.
 * `Whir.binaryAffineErrorSum`: the closed-form error.
 * `Whir.binaryAffineExtract`, `Whir.binaryAffineKnowledgeStateFunction`: the extractor and the
   state function.
@@ -53,25 +54,25 @@ levels and the closing stage of the counts above.
 * `Whir.binaryAffine_rbrKnowledgeSoundness`: round-by-round knowledge soundness.
 * `Whir.binaryAffine_classicalKnowledgeSoundnessWithResources`: knowledge soundness with the
   measured straight-line extractor and the error `binaryAffineErrorSum`.
-* `Whir.binaryAffine_fiatShamir_knowledgeSoundness`: knowledge soundness of the Fiat–Shamir
-  transform.
+* `Whir.binaryAffine_srKnowledgeSoundnessWithResources` and
+  `Whir.binaryAffine_fiatShamir_knowledgeSoundnessWithResources` bound the error and cost of
+  extraction for state restoration and Fiat–Shamir.
+* `Whir.binaryAffine_fiatShamir_knowledgeSoundness` gives the existential Fiat–Shamir result.
 * `Whir.binaryAffineKnowledgeStateFunction_extractAlong`: the extractor of the state function is
   `binaryAffineExtract`.
 
 ## Implementation notes
 
-* **The equal-degree round.** The generic theorems use the bound `McaBoundAt` at each
-  pre-challenge. The affine round has a trivial pre-challenge, so its joint bound is a
-  bound at each pre-challenge (`FoldingRound.McaBoundAt.of_subsingleton`). The equal-degree round
-  draws its pre-challenge `θ` from the field, and this module derives the bound at each `θ` from
-  the joint bound by `Whir.mcaBoundAt_of_mcaBound`, at the cost of a factor `|F|`. The error of
-  that mode is therefore `|F|` times the joint error, a weak bound that a direct per-`θ` analysis
-  would improve.
-* **Computability.** The errors are extended nonnegative reals, and their arithmetic is
-  noncomputable in Mathlib. The bounds `binaryAffineBounds` and the state function are therefore
-  noncomputable. The extractor reads only the encodings and the thresholds of the bounds, so the
-  extractor `binaryAffineExtract` uses the computable bounds `binaryAffineExtractBounds`, which have
-  the same encodings and thresholds and zero errors (`binaryAffineExtract_eq_whirExtract`).
+* **The equal-degree round.** The joint error ε bounds the exceptional fraction of pairs
+  of challenges. At cutoff δ = max(1/q, √ε), the pre-challenge costs ε/δ and the main
+  challenge costs δ plus the claim error. Ordinary affine rounds have a trivial pre-challenge.
+* **Computability.** `binaryAffineBounds` contains the encodings, thresholds and list sizes
+  for extraction. Only the security proofs use the fractional estimates in `binaryAffineErrors`.
+* **Zero out-of-domain samples.** The certificate then requires a list size at most one.
+  For a threshold at most the domain size, the Johnson estimate here gives a list bound
+  of at least two. Indeed, writing `x = √(d/n)`, we have `2ηx ≤ 2(1 - x)x ≤ 1/2`.
+  A higher threshold makes the next stage's miss bound at least one. Use a positive sample
+  count for a nontrivial total bound with these certificates.
 * **Certificates.** A round certificate fixes the persistence threshold `B`, the multiplicity `m`
   and the degree budgets `D` and `M` of the interpolation of [CWYZ26]. `RoundCert.check` tests a
   certificate in closed form with `ReedSolomon.checkIntegerAffineParams`, so a concrete
@@ -92,14 +93,14 @@ levels and the closing stage of the counts above.
 
 namespace Whir
 
-open Interactive Interactive.Choreo OracleComp PFunctor ReedSolomon
+open Interactive Interactive.Choreo Interaction OracleComp PFunctor ReedSolomon
 open scoped ENNReal
 
 /-! ## Certificates -/
 
 /-- **The certificate of one fold round**: the persistence threshold `B`, the multiplicity `m`,
-the `(Y, Z)`-degree budget `D` and the `Z`-degree budget `M` of the free-threshold count of
-[CWYZ26] (`ReedSolomon.FreeThresholdParams`). -/
+the `(Y, Z)`-degree budget `D` and the `Z`-degree budget `M` of the free-threshold count
+(`ReedSolomon.FreeThresholdParams`). -/
 structure RoundCert : Type where
   /-- The persistence threshold. -/
   B : ℕ
@@ -218,17 +219,14 @@ equal-degree error. -/
 noncomputable def johnsonFloor (n d A : ℕ) : ℕ :=
   ⌊(n : ℝ) * ((A : ℝ) - 1 - d) / (((A : ℝ) - 1) ^ 2 - n * d)⌋₊
 
-/-- **The error of a fold round of a mode** over a field of `q` elements, on a domain of `n`
-points, at the degree bound `d` and the threshold `A`, from the certificate `r`. For the
-affine round it is `affineCountError`. For the equal-degree round it is `q` times the joint error
-`freeAffineCount / q ^ 2 + johnsonFloor / q` of
-`ReedSolomon.interleavedEqualDegreeMcaError_le_of_freeThresholdParams`; see the implementation
-notes. -/
+/-- An upper bound on the joint exceptional fraction for a certified round.
+The equal-degree combiner adds the rounded Johnson list size divided by the field
+size to the affine count bound. -/
 noncomputable def AffineMode.foldErr (mode : AffineMode) (q n d A : ℕ) (r : RoundCert) :
     ℝ≥0∞ :=
   match mode with
   | .affine => affineCountError q n d A r
-  | .equalDegree => q * ENNReal.ofReal ((freeAffineCount q n d A r.D r.M r.B : ℝ) / (q : ℝ) ^ 2 +
+  | .equalDegree => ENNReal.ofReal ((freeAffineCount q n d A r.D r.M r.B : ℝ) / (q : ℝ) ^ 2 +
       (johnsonFloor n d A : ℝ) / q)
 
 /-- **The miss error of the positions**: `s` positions on a domain of `n` points all fall in a set
@@ -351,74 +349,33 @@ section Bounds
 
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
 
-/-- **The bounds of a level with given errors**: the novel-basis encoding of the old domain, the
-degree bound `2 ^ (k' + c') - 1`, the list sizes of the certificate, and the fold and miss
-errors `foldErr` and `missErr`. -/
-def binaryAffineLevelBoundsWith (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
+/-- The old encoding, degree and list sizes used by the level extractor. -/
+def binaryAffineLevelBounds (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
     (N₀ : NovelDomain F (k' + c')) (N₁ : NovelDomain F c') (cfg : BinaryAffineLevelConfig)
-    (Ain : ℕ) (cert : BinaryAffineLevelCert) (foldErr : ℕ → ℝ≥0∞) (missErr : ℝ≥0∞) :
+    (Ain : ℕ) (cert : BinaryAffineLevelCert) :
     LevelBounds (binaryAffineLevelSpec mode k N₀ N₁ cfg) Ain cert.Aout where
   E := N₀.encoding
   d := 2 ^ (k' + c') - 1
-  foldErr := foldErr
   foldList := cert.foldListAt
   listSize := cert.listSize
-  missErr := missErr
 
-/-- **The bounds of a level**: `binaryAffineLevelBoundsWith` with the fold error
-`AffineMode.foldErr` of each round and the miss error `binaryAffineMissErr` below the read
-threshold `Ain + k`. -/
-noncomputable def binaryAffineLevelBounds (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
-    (N₀ : NovelDomain F (k' + c')) (N₁ : NovelDomain F c') (cfg : BinaryAffineLevelConfig)
-    (Ain : ℕ) (cert : BinaryAffineLevelCert) :
-    LevelBounds (binaryAffineLevelSpec mode k N₀ N₁ cfg) Ain cert.Aout :=
-  binaryAffineLevelBoundsWith mode k N₀ N₁ cfg Ain cert
-    (fun j => mode.foldErr (Fintype.card F) (Fintype.card N₀.D.carrier) (2 ^ (k' + c') - 1)
-      (foldThr Ain k 1 j) (cert.round j))
-    (binaryAffineMissErr (Fintype.card N₀.D.carrier) cfg.queries (Ain + k - 1))
-
-/-- **The bounds of the closing stage with given errors**: the novel-basis encoding of the domain,
-the degree bound `2 ^ n - 1`, the list sizes of the certificate, and the errors `foldErr` and
-`missErr`. -/
-def binaryAffineCloseBoundsWith (mode : AffineMode) (k : ℕ) {n : ℕ} (N : NovelDomain F n)
-    (cfg : BinaryAffineCloseConfig) (A : ℕ) (cert : BinaryAffineCloseCert)
-    (foldErr : ℕ → ℝ≥0∞) (missErr : ℝ≥0∞) : CloseBounds (binaryAffineCloseSpec mode k N cfg) A where
+/-- The working encoding, degree and list sizes used by the closing extractor. -/
+def binaryAffineCloseBounds (mode : AffineMode) (k : ℕ) {n : ℕ}
+    (N : NovelDomain F n) (cfg : BinaryAffineCloseConfig) (A : ℕ) (cert : BinaryAffineCloseCert) :
+    CloseBounds (binaryAffineCloseSpec mode k N cfg) A where
   E := N.encoding
   d := 2 ^ n - 1
-  foldErr := foldErr
   foldList := cert.foldListAt
-  missErr := missErr
-
-/-- **The bounds of the closing stage**: `binaryAffineCloseBoundsWith` with the fold error
-`AffineMode.foldErr` of each round and the miss error below the read threshold `A + k`. -/
-noncomputable def binaryAffineCloseBounds (mode : AffineMode) (k : ℕ) {n : ℕ}
-    (N : NovelDomain F n) (cfg : BinaryAffineCloseConfig) (A : ℕ) (cert : BinaryAffineCloseCert) :
-    CloseBounds (binaryAffineCloseSpec mode k N cfg) A :=
-  binaryAffineCloseBoundsWith mode k N cfg A cert
-    (fun j => mode.foldErr (Fintype.card F) (Fintype.card N.D.carrier) (2 ^ n - 1)
-      (foldThr A k 1 j) (cert.round j))
-    (binaryAffineMissErr (Fintype.card N.D.carrier) cfg.queries (A + k - 1))
 
 /-- **The bounds of a telescope** from the threshold `Ain`: `binaryAffineLevelBounds` at every
 level. -/
-noncomputable def BinaryAffineLevels.toBounds {k kf n nf : ℕ} {N : NovelDomain F n}
+def BinaryAffineLevels.toBounds {k kf n nf : ℕ} {N : NovelDomain F n}
     {Nf : NovelDomain F nf} :
     (Ls : BinaryAffineLevels F k N kf Nf) → (Ain : ℕ) → Ls.Certs → Ls.toLevels.Bounds Ain
   | .nil _, _, _ => ()
   | @BinaryAffineLevels.cons _ _ k _ _ _ _ N₀ N₁ _ mode cfg rest, Ain, cs =>
     ⟨cs.1.Aout, binaryAffineLevelBounds mode k N₀ N₁ cfg Ain cs.1,
       rest.toBounds cs.1.Aout cs.2⟩
-
-/-- **The extraction bounds of a telescope**: the bounds of `BinaryAffineLevels.toBounds` with
-zero errors. The extractor reads only their encodings and thresholds, which are those of
-`toBounds`, and they are computable. -/
-def BinaryAffineLevels.toExtractBounds {k kf n nf : ℕ} {N : NovelDomain F n}
-    {Nf : NovelDomain F nf} :
-    (Ls : BinaryAffineLevels F k N kf Nf) → (Ain : ℕ) → Ls.Certs → Ls.toLevels.Bounds Ain
-  | .nil _, _, _ => ()
-  | @BinaryAffineLevels.cons _ _ k _ _ _ _ N₀ N₁ _ mode cfg rest, Ain, cs =>
-    ⟨cs.1.Aout, binaryAffineLevelBoundsWith mode k N₀ N₁ cfg Ain cs.1 (fun _ => 0) 0,
-      rest.toExtractBounds cs.1.Aout cs.2⟩
 
 /-- The bounds of a telescope end at the threshold `BinaryAffineLevels.outThr`. -/
 theorem BinaryAffineLevels.outThr_toBounds {k kf n nf : ℕ} {N : NovelDomain F n}
@@ -428,30 +385,44 @@ theorem BinaryAffineLevels.outThr_toBounds {k kf n nf : ℕ} {N : NovelDomain F 
   | .nil _, _, _ => rfl
   | @BinaryAffineLevels.cons _ _ _ k' c' _ _ _ _ _ _ _ rest, _, cs => rest.outThr_toBounds _ cs.2
 
-/-- The extraction bounds of a telescope end at the threshold `BinaryAffineLevels.outThr`. -/
-theorem BinaryAffineLevels.outThr_toExtractBounds {k kf n nf : ℕ} {N : NovelDomain F n}
-    {Nf : NovelDomain F nf} :
-    (Ls : BinaryAffineLevels F k N kf Nf) → (Ain : ℕ) → (cs : Ls.Certs) →
-      Ls.toLevels.outThr Ain (Ls.toExtractBounds Ain cs) = Ls.outThr Ain cs
-  | .nil _, _, _ => rfl
-  | @BinaryAffineLevels.cons _ _ _ k' c' _ _ _ _ _ _ _ rest, _, cs =>
-    rest.outThr_toExtractBounds _ cs.2
-
 variable {k n : ℕ} {N : NovelDomain F n}
 
 /-- **The bounds of binary-field affine WHIR** from the threshold `Ain` of the first word: the
 bounds of the levels and of the closing stage. -/
-noncomputable def binaryAffineBounds (P : BinaryAffineParams F k N) (Ain : ℕ)
+def binaryAffineBounds (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) : WhirBounds (binaryAffineWhirSpec P) Ain where
   levels := P.levels.toBounds Ain cs.levels
   close := binaryAffineCloseBounds P.closeMode P.kf P.Nf P.close _ cs.close
 
-/-- **The extraction bounds of binary-field affine WHIR**: the bounds of `binaryAffineBounds` with
-zero errors. They are computable. -/
-def binaryAffineExtractBounds (P : BinaryAffineParams F k N) (Ain : ℕ)
-    (cs : BinaryAffineCerts P) : WhirBounds (binaryAffineWhirSpec P) Ain where
-  levels := P.levels.toExtractBounds Ain cs.levels
-  close := binaryAffineCloseBoundsWith P.closeMode P.kf P.Nf P.close _ cs.close (fun _ => 0) 0
+/-- The fold and miss errors for one stage. Equal-degree rounds use a positive cutoff
+to split the joint estimate between the pre-challenge and the main challenge. -/
+noncomputable def AffineMode.stageErrors (mode : AffineMode) (q n d A k queries : ℕ)
+    (round : ℕ → RoundCert) : StageErrors :=
+  let ε := fun j => mode.foldErr q n d (foldThr A k 1 j) (round j)
+  { foldErr := ε
+    missErr := binaryAffineMissErr n queries (A + k - 1)
+    cutoff := fun j => match mode with
+      | .affine => none
+      | .equalDegree => some (max (1 / q) (ε j ^ (1 / 2 : ℝ))) }
+
+/-- Level errors in execution order. Entries beyond the last level are unused. -/
+noncomputable def BinaryAffineLevels.errors {k kf n nf : ℕ} {N : NovelDomain F n}
+    {Nf : NovelDomain F nf} :
+    (Ls : BinaryAffineLevels F k N kf Nf) → ℕ → Ls.Certs → WhirErrors
+  | .nil _, _, _ => fun _ => { foldErr := fun _ => 0, missErr := 0 }
+  | @BinaryAffineLevels.cons _ _ k k' c' _ _ N₀ _ _ mode cfg rest, Ain, cs =>
+    fun
+    | 0 => mode.stageErrors (Fintype.card F) (Fintype.card N₀.D.carrier)
+        (2 ^ (k' + c') - 1) Ain k cfg.queries cs.1.round
+    | i + 1 => rest.errors cs.1.Aout cs.2 i
+
+/-- The closing estimates occupy index zero. Index `i + 1` gives the estimates of level `i`. -/
+noncomputable def binaryAffineErrors (P : BinaryAffineParams F k N) (Ain : ℕ)
+    (cs : BinaryAffineCerts P) : WhirErrors
+  | 0 => P.closeMode.stageErrors (Fintype.card F) (Fintype.card P.Nf.D.carrier)
+      (2 ^ P.nf - 1) (P.levels.toLevels.outThr Ain (P.levels.toBounds Ain cs.levels))
+      P.kf P.close.queries cs.close.round
+  | i + 1 => P.levels.errors Ain cs.levels i
 
 end Bounds
 
@@ -461,14 +432,15 @@ section ErrorSum
 
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
 
-/-- **The closed-form error of a level** of `k` rounds from the threshold `Ain`: the fold errors
-`AffineMode.foldErr` with the claim errors `2 L / q` of the fold lists, the out-of-domain error,
+/-- **The closed-form error of a level** of `k` rounds from the threshold `Ain`: the two challenge
+charges per fold, the claim errors `2 L / q` of the fold lists, the out-of-domain error,
 the miss error and the batching error, where `q = |F|`. -/
 noncomputable def binaryAffineLevelErrorSum (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
     (N₀ : NovelDomain F (k' + c')) (cfg : BinaryAffineLevelConfig) (Ain : ℕ)
     (cert : BinaryAffineLevelCert) : ℝ≥0∞ :=
-  ∑ j : Fin k, (mode.foldErr (Fintype.card F) (Fintype.card N₀.D.carrier) (2 ^ (k' + c') - 1)
-      (foldThr Ain k 1 j) (cert.round j) + (cert.foldListAt j : ℝ≥0∞) * 2 / Fintype.card F) +
+  let e := mode.stageErrors (Fintype.card F) (Fintype.card N₀.D.carrier) (2 ^ (k' + c') - 1)
+    Ain k cfg.queries cert.round
+  ∑ j : Fin k, (e.pre j + (e.main j + (cert.foldListAt j : ℝ≥0∞) * 2 / Fintype.card F)) +
     binaryAffineOodErr (Fintype.card F) (k' + c') cert.listSize cfg.oodMode +
     binaryAffineMissErr (Fintype.card N₀.D.carrier) cfg.queries (Ain + k - 1) +
     binaryAffineBatchErr (Fintype.card F) cfg.arity cert.listSize
@@ -479,8 +451,9 @@ error `(t - 1) / q` of the power schedule of arity `t`. -/
 noncomputable def binaryAffineCloseErrorSum (mode : AffineMode) (k : ℕ) {n : ℕ}
     (N : NovelDomain F n) (cfg : BinaryAffineCloseConfig) (A : ℕ)
     (cert : BinaryAffineCloseCert) : ℝ≥0∞ :=
-  ∑ j : Fin k, (mode.foldErr (Fintype.card F) (Fintype.card N.D.carrier) (2 ^ n - 1)
-      (foldThr A k 1 j) (cert.round j) + (cert.foldListAt j : ℝ≥0∞) * 2 / Fintype.card F) +
+  let e := mode.stageErrors (Fintype.card F) (Fintype.card N.D.carrier) (2 ^ n - 1)
+    A k cfg.queries cert.round
+  ∑ j : Fin k, (e.pre j + (e.main j + (cert.foldListAt j : ℝ≥0∞) * 2 / Fintype.card F)) +
     binaryAffineMissErr (Fintype.card N.D.carrier) cfg.queries (A + k - 1) +
     match cfg.checkMode with
     | .direct => 0
@@ -520,19 +493,22 @@ private theorem NovelDomain.ood_error {c : ℕ} (N : NovelDomain F c) (L : ℕ) 
 private theorem level_error_eq (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
     (N₀ : NovelDomain F (k' + c')) (N₁ : NovelDomain F c') (cfg : BinaryAffineLevelConfig)
     (Ain : ℕ) (cert : BinaryAffineLevelCert) :
-    levelErrorSum _ (binaryAffineLevelBounds mode k N₀ N₁ cfg Ain cert) =
+    levelErrorSum _ (binaryAffineLevelBounds mode k N₀ N₁ cfg Ain cert)
+        (mode.stageErrors (Fintype.card F) (Fintype.card N₀.D.carrier) (2 ^ (k' + c') - 1)
+          Ain k cfg.queries cert.round) =
       binaryAffineLevelErrorSum mode k N₀ cfg Ain cert := by
-  simp [levelErrorSum, binaryAffineLevelErrorSum, binaryAffineLevelBounds,
-    binaryAffineLevelBoundsWith, binaryAffineLevelSpec, foldChalError, ← N₀.ood_error,
-    batchError, evasionError, BatchSchedule.evasionProbBound, BatchSchedule.power,
-    binaryAffineBatchErr]
-  rfl
+  cases hb : cfg.batchMode <;>
+    simp [levelErrorSum, binaryAffineLevelErrorSum, binaryAffineLevelBounds, splitRoundSum,
+      levelBatchError, hb, BinaryAffineBatchMode.toBatchMode, binaryAffineLevelSpec,
+      foldChalError, ← N₀.ood_error, batchError, evasionError, BatchSchedule.evasionProbBound,
+      BatchSchedule.power, binaryAffineBatchErr] <;> rfl
 
 /-- The generic and explicit error sums agree along the telescope. -/
 private theorem BinaryAffineLevels.error_eq {k kf n nf : ℕ} {N : NovelDomain F n}
     {Nf : NovelDomain F nf} :
     (Ls : BinaryAffineLevels F k N kf Nf) → (Ain : ℕ) → (cs : Ls.Certs) →
-      whirLevelsErrorSum Ls.toLevels Ain (Ls.toBounds Ain cs) = Ls.errorSum Ain cs
+      whirLevelsErrorSum Ls.toLevels Ain (Ls.toBounds Ain cs) (Ls.errors Ain cs) =
+        Ls.errorSum Ain cs
   | .nil _, _, _ => rfl
   | @BinaryAffineLevels.cons _ _ k _ _ _ _ N₀ N₁ _ mode cfg rest, Ain, cs =>
     congrArg₂ (· + ·) (level_error_eq mode k N₀ N₁ cfg Ain cs.1) (rest.error_eq _ cs.2)
@@ -540,18 +516,22 @@ private theorem BinaryAffineLevels.error_eq {k kf n nf : ℕ} {N : NovelDomain F
 /-- The closing stage adds a power-schedule error only for a batched check. -/
 private theorem close_error_eq (mode : AffineMode) (k : ℕ) {n : ℕ}
     (N : NovelDomain F n) (cfg : BinaryAffineCloseConfig) (A : ℕ) (cert : BinaryAffineCloseCert) :
-    closeErrorSum _ (binaryAffineCloseBounds mode k N cfg A cert) =
+    closeErrorSum _ (binaryAffineCloseBounds mode k N cfg A cert)
+        (mode.stageErrors (Fintype.card F) (Fintype.card N.D.carrier) (2 ^ n - 1)
+          A k cfg.queries cert.round) =
       binaryAffineCloseErrorSum mode k N cfg A cert := by
   cases h : cfg.checkMode <;>
     simp [closeErrorSum, binaryAffineCloseErrorSum, binaryAffineCloseBounds,
-      binaryAffineCloseBoundsWith, binaryAffineCloseSpec, foldChalError, h, closeCheckErrorSum,
+      splitRoundSum, binaryAffineCloseSpec, foldChalError, h, closeCheckErrorSum,
+      tailErrorSum, AffineMode.stageErrors,
       evasionError, BatchSchedule.evasionProbBound, BatchSchedule.power, binaryAffineBatchErr]
 
-/-- **The generic error sum is at most the closed form.** The sum `whirErrorSum` of the errors of
-the bounds `binaryAffineBounds` is at most `binaryAffineErrorSum`. -/
+/-- **The generic error sum is at most the closed form.** The sum `whirErrorSum` of the estimates in
+`binaryAffineErrors` is at most `binaryAffineErrorSum`. -/
 theorem binaryAffineWhirErrorSum_le (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) :
-    whirErrorSum (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs) ≤
+    whirErrorSum (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+        (binaryAffineErrors P Ain cs) ≤
       binaryAffineErrorSum P Ain cs := by
   apply le_of_eq
   unfold whirErrorSum binaryAffineErrorSum
@@ -582,25 +562,24 @@ section Components
 
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
 
-/-- **The bound at each pre-challenge of the rounds over the novel basis.** In characteristic
-two, free-threshold parameters at the domain size, the degree bound `d` and the threshold `A` give
-the bound `McaBoundAt` of every mode with the error `AffineMode.foldErr`. -/
-theorem AffineMode.round_mcaBoundAt [CharP F 2] (mode : AffineMode) {c : ℕ}
-    (N : NovelDomain F c) (j d A : ℕ) (r : RoundCert)
-    (h : FreeThresholdParams (Fintype.card N.D.carrier) d A r.B r.m r.D r.M) :
-    (mode.round F N.D.carrier c N.mulX).McaBoundAt N.dom j d A
-      (mode.foldErr (Fintype.card F) (Fintype.card N.D.carrier) d A r) := by
+/-- A free-threshold certificate bounds the exceptional pairs at round `j`.
+The affine pre-challenge is trivial. The equal-degree round uses the joint estimate. -/
+theorem AffineMode.round_mcaEstimate [CharP F 2] (mode : AffineMode) {c : ℕ}
+    (N : NovelDomain F c) (j d A k queries : ℕ) (round : ℕ → RoundCert)
+    (h : FreeThresholdParams (Fintype.card N.D.carrier) d (foldThr A k 1 j)
+      (round j).B (round j).m (round j).D (round j).M) :
+    (mode.round F N.D.carrier c N.mulX).McaEstimate N.dom j d (foldThr A k 1 j)
+      (mode.stageErrors (Fintype.card F) (Fintype.card N.D.carrier) d A k queries round) := by
+  have hm := (mode.round_securityProperties N).mca j d (foldThr A k 1 j)
   cases mode
-  · have hm := (AffineMode.round_securityProperties AffineMode.affine N).mca j d A
-    have : Subsingleton (FoldingRound.affine F N.D.carrier c N.mulX).PreChal :=
+  · have : Subsingleton (FoldingRound.affine F N.D.carrier c N.mulX).PreChal :=
       inferInstanceAs (Subsingleton PUnit)
     exact FoldingRound.McaBoundAt.of_subsingleton
       (R := FoldingRound.affine F N.D.carrier c N.mulX)
       fun f => (hm f).trans (interleavedAffineMcaError_le_freeAffineCount N.dom (2 ^ j) h)
-  · have hm := (AffineMode.round_securityProperties AffineMode.equalDegree N).mca j d A
-    exact mcaBoundAt_of_mcaBound (R := FoldingRound.equalDegreeAffine F N.D.carrier c N.mulX)
-      fun f => (hm f).trans
-        (interleavedEqualDegreeMcaError_le_of_freeThresholdParams N.dom (2 ^ j) h)
+  · refine ⟨lt_of_lt_of_le ?_ (le_max_left _ _), fun f => (hm f).trans ?_⟩
+    · exact ENNReal.div_pos_iff.mpr ⟨one_ne_zero, ENNReal.natCast_ne_top _⟩
+    · exact interleavedEqualDegreeMcaError_le_of_freeThresholdParams N.dom (2 ^ j) h
 
 open Polynomial
 
@@ -767,7 +746,9 @@ theorem binaryAffineLevelSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {k' 
     (N₀ : NovelDomain F (k' + c')) (N₁ : NovelDomain F c') (cfg : BinaryAffineLevelConfig)
     (Ain : ℕ) (cert : BinaryAffineLevelCert) (h : cert.Secure k N₀ N₁ cfg Ain) :
     LevelSecurity (binaryAffineLevelSpec mode k N₀ N₁ cfg)
-      (binaryAffineLevelBounds mode k N₀ N₁ cfg Ain cert) where
+      (binaryAffineLevelBounds mode k N₀ N₁ cfg Ain cert)
+      (mode.stageErrors (Fintype.card F) (Fintype.card N₀.D.carrier) (2 ^ (k' + c') - 1)
+        Ain k cfg.queries cert.round) where
   encoding := rfl
   dom := rfl
   degree := Nat.sub_add_cancel Nat.one_le_two_pow
@@ -775,7 +756,7 @@ theorem binaryAffineLevelSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {k' 
   claimSoundness j _ := (mode.round_securityProperties N₀).claimSoundness j
   mca j hj := by
     rw [binaryAffineLevelBounds_thr]
-    exact mode.round_mcaBoundAt N₀ j _ _ (cert.round j) (h.rounds j hj)
+    exact mode.round_mcaEstimate N₀ j _ Ain k cfg.queries cert.round (h.rounds j hj)
   witnessLift j _ := by
     rw [binaryAffineLevelBounds_thr]
     exact (mode.round_securityProperties N₀).nonExceptionalWitnessLift j (2 ^ (k' + c') - 1)
@@ -786,13 +767,19 @@ theorem binaryAffineLevelSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {k' 
     exact N₀.card_candidates_le_of_johnson h.card (h.foldList j hj) _
   newList g := N₁.card_candidates_le_of_johnson h.newCard h.newList g
   unique := h.unique
-  coversIdx := fun _ => List.mem_singleton_self _
-  collision := OutOfDomainSample.novelBasis_collisionBound _ _ _ _
+  coversIdx := fun _ _ => List.mem_singleton_self _
+  collision := fun _ => OutOfDomainSample.novelBasis_collisionBound _ _ _ _
   miss good hg := by
     rw [binaryAffineLevelBounds_thr, foldThr] at hg
     exact cfg.sampler.missCount_le N₀.D.carrier cfg.queries (Ain + k - 1) good (by omega)
-  zeroEvading := BatchSchedule.power_isZeroEvading _
-  reachable _ _ := trivial
+  zeroEvading := by
+    cases hb : cfg.batchMode <;>
+      simp only [binaryAffineLevelSpec, hb, BinaryAffineBatchMode.toBatchMode] <;>
+      exact BatchSchedule.power_isZeroEvading _
+  reachable _ _ _ := by
+    cases hb : cfg.batchMode <;>
+      simp only [binaryAffineLevelSpec, hb, BinaryAffineBatchMode.toBatchMode] <;>
+      trivial
 
 /-- **The numerical hypotheses of the closing stage give `CloseSecurity`.** In characteristic
 two, a certificate that satisfies `BinaryAffineCloseCert.Secure` gives the hypotheses of the
@@ -801,19 +788,22 @@ theorem binaryAffineCloseSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {n :
     (N : NovelDomain F n) (cfg : BinaryAffineCloseConfig) (A : ℕ)
     (cert : BinaryAffineCloseCert) (h : cert.Secure k N A) :
     CloseSecurity (binaryAffineCloseSpec mode k N cfg)
-      (binaryAffineCloseBounds mode k N cfg A cert) := by
+      (binaryAffineCloseBounds mode k N cfg A cert)
+      (mode.stageErrors (Fintype.card F) (Fintype.card N.D.carrier) (2 ^ n - 1)
+        A k cfg.queries cert.round) := by
   have hthr (j : ℕ) : (binaryAffineCloseBounds mode k N cfg A cert).thr j =
       foldThr A k 1 j := by simp [CloseBounds.thr, binaryAffineCloseSpec]
-  refine ⟨rfl, rfl, Nat.sub_add_cancel Nat.one_le_two_pow, h.card,
-    fun j _ => (mode.round_securityProperties N).claimSoundness j, ?_, ?_,
-    fun j _ => mode.round_rowLiftCompat N h.card j, ?_, ?_,
-    fun _ => BatchSchedule.power_isZeroEvading _, fun _ _ _ => trivial⟩
+  refine ⟨rfl, rfl, fun j _ => (mode.round_securityProperties N).claimSoundness j,
+    ?_, ?_, ?_, ?_, fun _ => BatchSchedule.power_isZeroEvading _, fun _ _ _ _ _ _ => trivial⟩
   · intro j hj
     rw [hthr]
-    exact mode.round_mcaBoundAt N j _ _ (cert.round j) (h.rounds j hj)
+    exact mode.round_mcaEstimate N j _ A k cfg.queries cert.round (h.rounds j hj)
   · intro j _
     rw [hthr]
-    exact (mode.round_securityProperties N).nonExceptionalWitnessLift j _ _
+    simp only [CloseSpec.support, binaryAffineCloseSpec, Nat.zero_sub, Nat.add_zero]
+    exact FoldingRound.SupportedLift.full _ N.encoding j (2 ^ n - 1) (foldThr A k 1 j)
+      (Nat.sub_add_cancel Nat.one_le_two_pow) h.card (mode.round_rowLiftCompat N h.card j)
+      ((mode.round_securityProperties N).nonExceptionalWitnessLift j _ _)
   · intro j hj y
     rw [hthr]
     exact N.card_candidates_le_of_johnson h.card (h.foldList j hj) _
@@ -825,7 +815,7 @@ theorem binaryAffineCloseSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {n :
 theorem BinaryAffineLevels.secure_toBounds [CharP F 2] {k kf n nf : ℕ} {N : NovelDomain F n}
     {Nf : NovelDomain F nf} :
     (Ls : BinaryAffineLevels F k N kf Nf) → (Ain : ℕ) → (cs : Ls.Certs) → Ls.Secure Ain cs →
-      Ls.toLevels.Secure Ain (Ls.toBounds Ain cs)
+      Ls.toLevels.Secure Ain (Ls.toBounds Ain cs) (Ls.errors Ain cs)
   | .nil _, _, _, _ => trivial
   | @BinaryAffineLevels.cons _ _ _ k' c' _ _ _ _ _ mode cfg rest, _, cs, h =>
     ⟨binaryAffineLevelSecurity mode _ _ _ cfg _ cs.1 h.1, rest.secure_toBounds _ cs.2 h.2⟩
@@ -837,7 +827,8 @@ variable {k n : ℕ} {N : NovelDomain F n}
 `binaryAffineBounds P Ain cs`. -/
 theorem binaryAffineSecure_whirSecurity [CharP F 2] (P : BinaryAffineParams F k N) {Ain : ℕ}
     {cs : BinaryAffineCerts P} (h : BinaryAffineSecure P Ain cs) :
-    WhirSecurity (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs) where
+    WhirSecurity (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+      (binaryAffineErrors P Ain cs) where
   levels := P.levels.secure_toBounds Ain cs.levels h.levels
   close := binaryAffineCloseSecurity _ _ _ _ _ _
     ((P.levels.outThr_toBounds Ain cs.levels).symm ▸ h.close)
@@ -850,54 +841,30 @@ section Extractor
 
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {k n : ℕ} {N : NovelDomain F n}
 
-/-- **The extractor of binary-field affine WHIR**: `whirExtract` with the computable extraction
-bounds `binaryAffineExtractBounds`. It decodes each fold round by search over the field elements
-`elems`. -/
+/-- The extractor searches over `elems` using the same computable bounds as the security proof. -/
 def binaryAffineExtract (P : BinaryAffineParams F k N) (Ain : ℕ) (cs : BinaryAffineCerts P)
     (elems : List F) (x : LinearClaim F (k + n) × (wordSlot F N.D.carrier k).bundle.Data)
     (tr : OracleTranscript (whirSpec (binaryAffineWhirSpec P))) (w : Unit) :
     Fin (2 ^ (k + n)) → F :=
-  whirExtract (binaryAffineWhirSpec P) (binaryAffineExtractBounds P Ain cs) elems x tr w
+  whirExtract (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs) elems x tr w
 
-/-- Zeroing the errors leaves extraction unchanged at every level. -/
-private theorem BinaryAffineLevels.extract_eq (elems : List F) {k kf n nf : ℕ}
-    {N : NovelDomain F n} {Nf : NovelDomain F nf} :
-    (Ls : BinaryAffineLevels F k N kf Nf) → (Ain : ℕ) → (cs : Ls.Certs) →
-      whirLevelsExtract elems Ls.toLevels Ain (Ls.toExtractBounds Ain cs) =
-        whirLevelsExtract elems Ls.toLevels Ain (Ls.toBounds Ain cs) := by
-  intro Ls
-  induction Ls with
-  | nil => intros; rfl
-  | cons mode cfg rest ih =>
-    intro Ain cs
-    funext x tr w
-    simp only [toLevels, toExtractBounds, toBounds, whirLevelsExtract, ih]
-    rfl
-
-/-- **The extractor reads only encodings and thresholds**: `binaryAffineExtract` is
-`whirExtract` with the bounds `binaryAffineBounds`. -/
+/-- The specialized extractor agrees with `whirExtract` on every transcript. -/
 theorem binaryAffineExtract_eq_whirExtract (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) (elems : List F)
     (x : LinearClaim F (k + n) × (wordSlot F N.D.carrier k).bundle.Data)
     (tr : OracleTranscript (whirSpec (binaryAffineWhirSpec P))) (w : Unit) :
     binaryAffineExtract P Ain cs elems x tr w =
-      whirExtract (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs) elems x tr w := by
-  simp only [binaryAffineExtract, whirExtract, binaryAffineExtractBounds, binaryAffineBounds,
-    binaryAffineWhirSpec, BinaryAffineLevels.extract_eq]
-  rw [P.levels.outThr_toBounds, P.levels.outThr_toExtractBounds]
+      whirExtract (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs) elems x tr w :=
   rfl
 
-/-- **The state function of binary-field affine WHIR**: `whirKnowledgeStateFunction` with the
-bounds `binaryAffineBounds` and the hypotheses of `binaryAffineSecure_whirSecurity`. It is
-noncomputable only because the bounds carry extended real errors; its extractor is the computable
-`binaryAffineExtract` (`binaryAffineKnowledgeStateFunction_extractAlong`). -/
-noncomputable def binaryAffineKnowledgeStateFunction [CharP F 2] (P : BinaryAffineParams F k N)
+/-- The computable knowledge state function uses the joint marking predicate only in proofs. -/
+def binaryAffineKnowledgeStateFunction [CharP F 2] (P : BinaryAffineParams F k N)
     (Ain : ℕ) (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs) (elems : List F)
     (helems : ∀ a, a ∈ elems) :
     (oracleVerifier (binaryAffineWhir P)).KnowledgeStateFunction (W := fun _ _ => Unit)
       (whirInRel N.code k Ain) (fun _ _ => whirOutRel P.close.terminalMode) :=
   whirKnowledgeStateFunction (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-    (binaryAffineSecure_whirSecurity P h) elems helems
+    (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal elems helems
 
 /-- **The extractor of the state function is `binaryAffineExtract`**, along every transcript. -/
 theorem binaryAffineKnowledgeStateFunction_extractAlong [CharP F 2]
@@ -908,7 +875,8 @@ theorem binaryAffineKnowledgeStateFunction_extractAlong [CharP F 2]
     (binaryAffineKnowledgeStateFunction P Ain cs h elems helems).extractAlong x tr w =
       some (binaryAffineExtract P Ain cs elems x tr w) := by
   rw [binaryAffineExtract_eq_whirExtract]
-  exact whirKnowledgeStateFunction_extractAlong _ _ _ elems helems x tr w
+  exact whirKnowledgeStateFunction_extractAlong _ _ (binaryAffineErrors P Ain cs).mark
+    (binaryAffineSecure_whirSecurity P h).terminal elems helems x tr w
 
 end Extractor
 
@@ -925,23 +893,38 @@ omit [SampleableType F] [CharP F 2] in
 theorem binaryAffineRbrError_sum_le (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) (path : FreeM.Path (whirSpec (binaryAffineWhirSpec P))) :
     ∑ c ∈ challengeNodesOn oracleRoles (whirSpec (binaryAffineWhirSpec P)) path,
-        whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs) c ≤
+        whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+          (binaryAffineErrors P Ain cs) c ≤
       binaryAffineErrorSum P Ain cs :=
-  (whirRbrError_sum_le _ _ path).trans (binaryAffineWhirErrorSum_le P Ain cs)
+  (whirRbrError_sum_le _ _ _ path).trans (binaryAffineWhirErrorSum_le P Ain cs)
 
-/-- **Round-by-round knowledge soundness of binary-field affine WHIR** ([ACFY24], Theorem 5.2,
-with the affine folds of [CWYZ26]). In characteristic two, under the numerical hypotheses
+/-- The named state function satisfies the node bounds for every complete field enumeration. -/
+theorem binaryAffineKnowledgeStateFunction_locallyBounded (P : BinaryAffineParams F k N)
+    (Ain : ℕ) (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs)
+    (elems : List F) (helems : ∀ a, a ∈ elems) :
+    KnowledgeStateFunction.LocallyBoundedOfNodes
+      (binaryAffineKnowledgeStateFunction P Ain cs h elems helems)
+      ⟨uniformDraw (whirSpec (binaryAffineWhirSpec P))⟩
+      (whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+        (binaryAffineErrors P Ain cs)) :=
+  whirKnowledgeStateFunction_locallyBounded _ _ _ (binaryAffineSecure_whirSecurity P h)
+    elems helems
+
+/-- **Round-by-round knowledge soundness of binary-field affine WHIR.** Under the hypotheses
 `BinaryAffineSecure P Ain cs`, the verifier is round-by-round knowledge sound from
 `whirInRel N.code k Ain` to `whirOutRel`, with the uniform sampler and the errors `whirRbrError`
-of the bounds `binaryAffineBounds`. Along every path these errors sum to at most
+from `binaryAffineErrors`. Along every path these errors sum to at most
 `binaryAffineErrorSum` (`binaryAffineRbrError_sum_le`). -/
 theorem binaryAffine_rbrKnowledgeSoundness (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs) :
     (oracleVerifier (binaryAffineWhir P)).rbrKnowledgeSoundnessOfNodes (whirInRel N.code k Ain)
       (fun _ _ => whirOutRel P.close.terminalMode)
       ⟨uniformDraw (whirSpec (binaryAffineWhirSpec P))⟩
-      (whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)) :=
-  whir_rbrKnowledgeSoundness _ _ (binaryAffineSecure_whirSecurity P h)
+      (whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+        (binaryAffineErrors P Ain cs)) :=
+  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨_, binaryAffineKnowledgeStateFunction_locallyBounded P Ain cs h Finset.univ.toList
+      (by simp)⟩
 
 /-- **Knowledge soundness of binary-field affine WHIR with a measured extractor.** In
 characteristic two, under `BinaryAffineSecure P Ain cs`, the verifier with uniform challenges is
@@ -951,6 +934,7 @@ error `binaryAffineErrorSum`. Every execution path of the extractor program cost
 `whirExtractCostBound`. -/
 theorem binaryAffine_classicalKnowledgeSoundnessWithResources (P : BinaryAffineParams F k N)
     (Ain : ℕ) (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs)
+    (elems : List F) (helems : ∀ a, a ∈ elems)
     {ProverOut WitOut : OracleTranscript (whirSpec (binaryAffineWhirSpec P)) → Type}
     {DecodedWit : Type}
     (outputRelation : Set (OracleVerifier.Output (LinearClaim F P.nf × (Fin (2 ^ P.nf) → F))
@@ -963,13 +947,16 @@ theorem binaryAffine_classicalKnowledgeSoundnessWithResources (P : BinaryAffineP
       (.ofStateless ⟨uniformDraw (whirSpec (binaryAffineWhirSpec P))⟩)
       {z | whirInRel N.code k Ain z.1 z.2} outputRelation dec
       (whirStraightLineExtractor (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-        (binaryAffineSecure_whirSecurity P h) Finset.univ.toList fun a => by simp)
+        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
+        elems helems)
       (binaryAffineErrorSum P Ain cs)
       (whirStraightLineProgram (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-        (binaryAffineSecure_whirSecurity P h) Finset.univ.toList fun a => by simp)
-      (fun _ _ => whirExtractCostBound) :=
+        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
+        elems helems)
+      (fun _ tr => whirExtractCostBound (binaryAffineWhirSpec P) elems tr) :=
   have h' := whir_classicalKnowledgeSoundnessWithResources_le (binaryAffineWhirSpec P)
-    (binaryAffineBounds P Ain cs) (binaryAffineSecure_whirSecurity P h) outputRelation houtRel dec
+    (binaryAffineBounds P Ain cs) (binaryAffineErrors P Ain cs)
+    (binaryAffineSecure_whirSecurity P h) elems helems outputRelation houtRel dec
   ⟨AdversaryModel.knowledgeSoundnessWith_mono h'.1 (binaryAffineWhirErrorSum_le P Ain cs), h'.2⟩
 
 /-- **Fiat–Shamir knowledge soundness of binary-field affine WHIR.** In characteristic two, under
@@ -999,14 +986,102 @@ theorem binaryAffine_fiatShamir_knowledgeSoundness (P : BinaryAffineParams F k N
         (OracleVerifier.Output (LinearClaim F P.nf × (Fin (2 ^ P.nf) → F))
           (wordSlot F P.Nf.D.carrier P.kf).bundle) DecodedWit)
     {e : ℝ≥0∞} {m : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
-    (hε : ∀ c, whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs) c ≤ e)
+    (hε : ∀ c, whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+      (binaryAffineErrors P Ain cs) c ≤ e)
     (hcount : ∀ path,
       (challengeNodesOn oracleRoles (whirSpec (binaryAffineWhirSpec P)) path).card ≤ m) :
     NARG.Verifier.knowledgeSoundness (oracleVerifier (binaryAffineWhir P)).toPlain.fiatShamir
       (world.prod (.cached _)) counts {z | whirInRel N.code k Ain z.1 z.2} outputRelation dec
       (fun q => (q + m : ℕ) * e) :=
   whir_fiatShamir_knowledgeSoundness (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-    (binaryAffineSecure_whirSecurity P h) houtRel world dec hcounts hε hcount
+    (binaryAffineErrors P Ain cs) (binaryAffineSecure_whirSecurity P h) houtRel world dec
+    hcounts hε hcount
+
+section MeasuredTransfers
+
+open OracleSpec
+
+variable (P : BinaryAffineParams F k N) (Ain : ℕ) (cs : BinaryAffineCerts P)
+  (h : BinaryAffineSecure P Ain cs)
+  [∀ c, SampleableType (challengeSpec plainRoles (whirSpec (binaryAffineWhirSpec P)).toPlain c)]
+  [DecidableEq (ChallengeNode plainRoles (whirSpec (binaryAffineWhirSpec P)).toPlain)]
+  [DecidableEq (ExtractInput F N.D k n)]
+  (elems : List F) (helems : ∀ a, a ∈ elems) {DecodedWit : Type}
+  {outputRelation : Set (ExtractOutput (binaryAffineWhirSpec P) × DecodedWit)}
+  (houtRel : ∀ z ∈ outputRelation, whirOutRel P.close.terminalMode z.1 ())
+  {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F N.D k n ×
+    ChallengeNode plainRoles (whirSpec (binaryAffineWhirSpec P)).toPlain)) → Prop}
+  [DecidablePred counts]
+  (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
+  {e : ℝ≥0∞} {m moves : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
+  (hε : ∀ c, whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+    (binaryAffineErrors P Ain cs) c ≤ e)
+  (hcount : ∀ path, (challengeNodesOn oracleRoles (whirSpec (binaryAffineWhirSpec P))
+    path).card ≤ m)
+  (hmoves : ∀ tr : OracleTranscript (whirSpec (binaryAffineWhirSpec P)),
+    (completeSpine oracleRoles tr).length ≤ moves)
+
+include houtRel hcounts hε hcount hmoves
+
+/-- With node error at most `e` and at most `m` challenges, the SR extractor has error
+`(Q + m) * e` at budget `Q`. The move bound limits the cost of the measured search. -/
+theorem binaryAffine_srKnowledgeSoundnessWithResources
+    {Payload : ExtractInput F N.D k n → FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain →
+      Type}
+    {statement : SROutcome whirAmbient (ExtractInput F N.D k n)
+      (whirSpec (binaryAffineWhirSpec P)).toPlain Payload (ExtractOutput (binaryAffineWhirSpec P)) →
+      Option (ExtractOutput (binaryAffineWhirSpec P))}
+    {witness : ∀ stmt path,
+      TranscriptAt plainRoles (whirSpec (binaryAffineWhirSpec P)).toPlain path →
+      ExtractOutput (binaryAffineWhirSpec P) → Payload stmt path → Option DecodedWit}
+    {WitOut : ExtractInput F N.D k n → FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain →
+      Type}
+    {readWitness : ∀ stmt path, ExtractOutput (binaryAffineWhirSpec P) → DecodedWit →
+      WitOut stmt path} :
+    (oracleVerifier (binaryAffineWhir P)).toPlain.srKnowledgeSoundnessWithResources
+      (Out := Payload) world counts
+      {z | whirInRel N.code k Ain z.1 z.2} outputRelation statement witness readWitness
+      (whirSRExtractor (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
+        elems helems world)
+      (fun Q => (Q + m : ℕ) * e)
+      (whirSRProgram (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
+        elems helems)
+      (fun _ _ => whirMoveBudget (binaryAffineWhirSpec P) elems moves) :=
+  whir_srKnowledgeSoundnessWithResources (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+    (binaryAffineErrors P Ain cs) (binaryAffineSecure_whirSecurity P h) elems helems houtRel
+    world hcounts hε hcount hmoves
+
+/-- The Fiat–Shamir extractor has error `(Q + m) * e` at budget `Q`. In addition to the
+measured search, it charges for at most `m` reads from the verifier log. -/
+theorem binaryAffine_fiatShamir_knowledgeSoundnessWithResources
+    {ProverOut WitOut : Transcript (ProtocolSpec.narg
+      (FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain)) → Type}
+    (dec : ExtractInput F N.D k n →
+      Extractor.OutputDecoder
+        (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain))
+        (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+        (ExtractOutput (binaryAffineWhirSpec P)) DecodedWit)
+    (readCost : CompPoly.ArithmeticCost) :
+    NARG.Verifier.knowledgeSoundnessWithResources
+      (oracleVerifier (binaryAffineWhir P)).toPlain.fiatShamir
+      (world.prod (.cached _)) counts {z | whirInRel N.code k Ain z.1 z.2} outputRelation dec
+      (whirFiatShamirExtractor (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
+        elems helems world)
+      (fun Q => (Q + m : ℕ) * e)
+      (FiatShamir.extractorProgram readCost
+        (whirSRProgram (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+          (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
+          elems helems))
+      (fun _ _ => m • readCost + whirMoveBudget (binaryAffineWhirSpec P) elems moves) :=
+  whir_fiatShamir_knowledgeSoundnessWithResources (binaryAffineWhirSpec P)
+    (binaryAffineBounds P Ain cs) (binaryAffineErrors P Ain cs)
+    (binaryAffineSecure_whirSecurity P h) elems helems houtRel world dec hcounts hε hcount
+    hmoves readCost
+
+end MeasuredTransfers
 
 end Soundness
 

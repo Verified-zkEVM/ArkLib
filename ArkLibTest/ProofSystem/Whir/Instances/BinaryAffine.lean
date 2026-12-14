@@ -25,9 +25,11 @@ two positions without repeats and checks the claims batched.
   false input claim is rejected, and so is a transcript whose final message is changed.
 * The rescheduled level `levelStepDeferredRead` makes the same checks and outputs the same claim as
   `levelStep` on the honest transcript of the level.
-* The extractor `binaryAffineExtract` recovers the message from an honest transcript.
-* The numerical hypotheses of completeness hold, and a round certificate passes its check.
-* The main theorems elaborate.
+* Both `binaryAffineExtract` and `whirExtract` recover the message from an honest transcript.
+  A smaller protocol folds once at closing and tests extraction with all `16` field elements.
+* The numerical hypotheses of completeness hold. The fold certificate passes its check and
+  gives a fractional error estimate.
+* The main theorems depend only on standard axioms.
 
 ## References
 
@@ -223,18 +225,21 @@ def withFinalMessage (m : Fin (2 ^ 2) → G16) :
     OracleTranscript (whirSpec (binaryAffineWhirSpec (params .affine))) :=
   let sp := Generic.Transcript.split (whirLevelsSpec (params .affine).levels.toLevels)
     (fun _ => closeSpec closeA) (run .affine cl8).1
-  let sc := Generic.Transcript.split (foldLoopSpec closeA.R 0) _ sp.2
-  let sm := Generic.Transcript.split (finalMessageSpec G16 2) _ sc.2
+  let pad := Generic.Transcript.split OracleProtocolSpec.done _ sp.2
+  let sc := Generic.Transcript.split (foldLoopSpec closeA.R 0) _ pad.2
+  let sm := Generic.Transcript.split (closeMessageSpec closeA) _ sc.2
   Generic.Transcript.append _ (fun _ => closeSpec closeA) sp.1
-    (Generic.Transcript.append _ _ sc.1
-      (Generic.Transcript.append (finalMessageSpec G16 2) _ ⟨m, ⟨⟩⟩ sm.2))
+    (Generic.Transcript.append OracleProtocolSpec.done _ pad.1
+      (Generic.Transcript.append _ _ sc.1
+        (Generic.Transcript.append (closeMessageSpec closeA) _ ⟨m, ⟨⟩⟩ sm.2)))
 
 /-- The honest final message of the affine mode. -/
 def honestFinal : Fin (2 ^ 2) → G16 :=
   let sp := Generic.Transcript.split (whirLevelsSpec (params .affine).levels.toLevels)
     (fun _ => closeSpec closeA) (run .affine cl8).1
-  let sc := Generic.Transcript.split (foldLoopSpec closeA.R 0) _ sp.2
-  (Generic.Transcript.split (finalMessageSpec G16 2) _ sc.2).1.1
+  let pad := Generic.Transcript.split OracleProtocolSpec.done _ sp.2
+  let sc := Generic.Transcript.split (foldLoopSpec closeA.R 0) _ pad.2
+  (Generic.Transcript.split (closeMessageSpec closeA) _ sc.2).1.1
 
 -- Rebuilding the transcript with the honest final message passes every check, and a changed
 -- final message fails a check.
@@ -269,10 +274,24 @@ def levelTranscript : OracleTranscript (levelSpec levelA) :=
 
 /-! ## Extraction -/
 
-/-- The certificates: threshold `15` on the first word and `8` on the second. The extractor
-reads only the thresholds, so the round certificates and the list sizes are placeholders. -/
+/-- The single fold raises the agreement threshold from `15` to `16` on the first domain. -/
+def levelCert : BinaryAffineLevelCert := ⟨8, [⟨9, 1, 1, 1⟩], [4], 4⟩
+
+/-- The fold certificate passes the free-threshold check at the actual round threshold. -/
+example : FreeThresholdParams 16 3 (foldThr 15 1 1 0) 9 1 1 1 :=
+  BinaryAffineLevelCert.freeThresholdParams_of_checkRounds (cert := levelCert)
+    (by decide +kernel) 0 (by decide)
+
+-- The rational error estimate is fractional. On this small field it exceeds one.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let r := levelCert.round 0
+  freeAffineCount 16 16 3 16 r.D r.M r.B / 16 ^ 2 == (32785 / 12544 : ℚ)
+
+/-- The level commits the second word at threshold `8`. The closing stage has no fold rounds. -/
 def certs (mode : AffineMode) : BinaryAffineCerts (params mode) where
-  levels := (⟨8, [], [], 1⟩, ())
+  levels := (levelCert, ())
   close := ⟨[], []⟩
 
 /-- The bits `0` and `1`. The extractor searches only the messages with entries in this list,
@@ -287,6 +306,14 @@ def bits : List G16 := [0, 1]
   decide (binaryAffineExtract (params mode) 15 (certs mode) bits (cl8, word8) (run mode cl8).1 () =
     m8)
 
+-- The generic extractor runs with the same bounds as the soundness theorem.
+/-- info: [true, true] -/
+#guard_msgs in
+#eval [AffineMode.affine, .equalDegree].map fun mode =>
+  let bounds := binaryAffineBounds (params mode) 15 (certs mode)
+  decide (whirExtract (binaryAffineWhirSpec (params mode)) bounds bits (cl8, word8)
+    (run mode cl8).1 () = m8)
+
 /-- The extractor of the state function is `binaryAffineExtract`. -/
 example (mode : AffineMode) (h : BinaryAffineSecure (params mode) 15 (certs mode))
     (elems : List G16) (helems : ∀ a, a ∈ elems)
@@ -295,6 +322,89 @@ example (mode : AffineMode) (h : BinaryAffineSecure (params mode) 15 (certs mode
     (binaryAffineKnowledgeStateFunction (params mode) 15 (certs mode) h elems helems).extractAlong
       x tr () = some (binaryAffineExtract (params mode) 15 (certs mode) elems x tr ()) :=
   binaryAffineKnowledgeStateFunction_extractAlong _ _ _ h elems helems x tr ()
+
+/-! ## Closing fold with a complete field enumeration -/
+
+/-- Eight evaluation points for linear polynomials in the novel basis. -/
+def shortDomain : NovelDomain G16 1 where
+  D := N8.D
+  sampleable := N8.sampleable
+  dom := N8.dom
+  β := N8.β
+  hβ := fun i hi => N8.hβ i (by omega)
+
+/-- This protocol has only the closing stage, with one equal-degree fold. -/
+def shortParams : BinaryAffineParams G16 1 shortDomain where
+  kf := 1
+  nf := 1
+  Nf := shortDomain
+  levels := .nil shortDomain
+  closeMode := .equalDegree
+  close := cfgClose
+
+/-- The fold takes the agreement threshold from `7` to `8`. -/
+def shortCerts : BinaryAffineCerts shortParams where
+  levels := ()
+  close := ⟨[⟨5, 1, 1, 1⟩], [4]⟩
+
+/-- At threshold seven, the Johnson condition allows a list of four candidates. -/
+private theorem shortList : JohnsonListBound 8 1 7 4 := by
+  have hu : √((1 : ℝ) / 8) ≤ 3 / 8 := Real.sqrt_le_iff.mpr (by norm_num)
+  have hl : 1 / 4 ≤ √((1 : ℝ) / 8) :=
+    (Real.le_sqrt (by norm_num) (by norm_num)).mpr (by norm_num)
+  refine ⟨by decide, by decide, 1 / 2, by norm_num, ?_, ?_⟩
+  · push_cast
+    linarith
+  · rw [div_le_iff₀ (by positivity)]
+    push_cast
+    linarith
+
+/-- The closing fold meets the free-threshold and list-size conditions. -/
+theorem shortSecure : BinaryAffineSecure shortParams 7 shortCerts := by
+  refine ⟨True.intro, ?_⟩
+  change shortCerts.close.Secure 1 shortDomain 7
+  have hc : Fintype.card shortDomain.D.carrier = 8 := Fintype.card_fin 8
+  refine ⟨by rw [hc]; decide, ?_, ?_⟩
+  · intro j hj
+    rw [hc]
+    exact BinaryAffineCloseCert.freeThresholdParams_of_checkRounds
+      (cert := shortCerts.close) (by decide +kernel) j hj
+  · intro j hj
+    rw [hc, Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ hj)]
+    exact shortList
+
+-- The affine term of the joint estimate lies strictly between zero and one.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let r := shortCerts.close.round 0
+  freeAffineCount 16 8 1 8 r.D r.M r.B / 16 ^ 2 == (769 / 2304 : ℚ)
+
+/-- The candidate search covers the entire field. -/
+def elems16 : List G16 := (List.finRange 16).map g16Equiv
+
+/-- Every element occurs in the list used by the closing extractor. -/
+theorem elems16_complete (a : G16) : a ∈ elems16 :=
+  List.mem_map.mpr ⟨g16Equiv.symm a, List.mem_finRange _, g16Equiv.apply_symm_apply a⟩
+
+-- With four coefficients the search space has 16 ^ 4 messages. Both extractors reach the
+-- target after checking only 256 earlier messages in lexicographic order.
+/-- info: (true, true, true) -/
+#guard_msgs in
+#eval
+  let m : Fin (2 ^ (1 + 1)) → G16 := ![0, 1, 0, 0]
+  let word := shortDomain.code.interleavedWord 1 m
+  let w := EvaluableWeight.eq ![g 2, g 3]
+  let cl : LinearClaim G16 (1 + 1) := ⟨w, w.inner m⟩
+  let W := binaryAffineWhirSpec shortParams
+  let draw : QueryImpl (challengeSpec oracleRoles (whirSpec W)) Id :=
+    ⟨fun c => simulateQ verifierCoins (uniformDraw (whirSpec W) c)⟩
+  let out := simulateQ (coins + draw)
+    ((Choreo.oracleReduction (binaryAffineWhir shortParams)).runOutcome cl word m)
+  let state := binaryAffineKnowledgeStateFunction shortParams 7 shortCerts shortSecure
+    elems16 elems16_complete
+  (out.2.2.isSome, decide (whirExtract W (binaryAffineBounds shortParams 7 shortCerts)
+    elems16 (cl, word) out.1 () = m), decide (state.extractAlong (cl, word) out.1 () = some m))
 
 /-! ## Hypotheses and certificates -/
 
@@ -341,7 +451,12 @@ example : FreeThresholdParams 8 1 (foldThr 6 1 1 0) 5 1 1 (integerRootBudget 1 7
 #check @binaryAffineKnowledgeStateFunction_extractAlong
 #check @levelStepDeferredRead_eval
 
-/-! ## Axioms of the fully proved parts -/
+/-! ## Axioms of the main theorems and extractors -/
+
+/-- info: 'WhirBinaryAffineTest.shortSecure'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms shortSecure
 
 /-- info: 'Whir.MulX.novelBasis' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -409,5 +524,141 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms binaryAffineExtract_eq_whirExtract
+
+/-- info: 'Whir.RoundCert.freeThresholdParams_of_checkAffineFoldRound'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RoundCert.freeThresholdParams_of_checkAffineFoldRound
+
+/-- info: 'Whir.BinaryAffineLevelCert.freeThresholdParams_of_checkRounds'
+depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms BinaryAffineLevelCert.freeThresholdParams_of_checkRounds
+
+/-- info: 'Whir.BinaryAffineCloseCert.freeThresholdParams_of_checkRounds'
+depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms BinaryAffineCloseCert.freeThresholdParams_of_checkRounds
+
+/-- info: 'Whir.AffineMode.round_complete'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms AffineMode.round_complete
+
+/-- info: 'Whir.AffineMode.round_securityProperties'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms AffineMode.round_securityProperties
+
+/-- info: 'Whir.AffineMode.round_mcaEstimate'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms AffineMode.round_mcaEstimate
+
+/-- info: 'Whir.binaryAffine_perfectlyComplete'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffine_perfectlyComplete
+
+/-- info: 'Whir.binaryAffineLevelSecurity'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffineLevelSecurity
+
+/-- info: 'Whir.BinaryAffineLevels.secure_toBounds'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms BinaryAffineLevels.secure_toBounds
+
+/-- info: 'Whir.binaryAffineKnowledgeStateFunction_extractAlong'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffineKnowledgeStateFunction_extractAlong
+
+/-- info: 'Whir.binaryAffineKnowledgeStateFunction_locallyBounded'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffineKnowledgeStateFunction_locallyBounded
+
+/-- info: 'Whir.binaryAffineRbrError_sum_le'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffineRbrError_sum_le
+
+/-- info: 'Whir.binaryAffine_rbrKnowledgeSoundness'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffine_rbrKnowledgeSoundness
+
+/-- info: 'Whir.binaryAffine_classicalKnowledgeSoundnessWithResources'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffine_classicalKnowledgeSoundnessWithResources
+
+/-- info: 'Whir.binaryAffine_srKnowledgeSoundnessWithResources'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffine_srKnowledgeSoundnessWithResources
+
+/-- info: 'Whir.binaryAffine_fiatShamir_knowledgeSoundness'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffine_fiatShamir_knowledgeSoundness
+
+/-- info: 'Whir.binaryAffine_fiatShamir_knowledgeSoundnessWithResources'
+depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffine_fiatShamir_knowledgeSoundnessWithResources
+
+/-- info: 'Whir.AffineMode.round_growth'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms AffineMode.round_growth
+
+/-- info: 'Whir.AffineMode.round_loss'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms AffineMode.round_loss
+
+/-- info: 'Whir.AffineMode.round_claimDegree'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms AffineMode.round_claimDegree
+
+/-- info: 'Whir.MulX.novelBasis_mulX_apply'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms MulX.novelBasis_mulX_apply
+
+/-- info: 'Whir.binaryAffineLevelBounds_thr'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffineLevelBounds_thr
+
+/-- info: 'Whir.BinaryAffineLevels.outThr_toBounds'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms BinaryAffineLevels.outThr_toBounds
+
+/-- info: 'Whir.SamplerMode.missBound'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms SamplerMode.missBound
+
+/-- info: 'Whir.binaryAffineKnowledgeStateFunction'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffineKnowledgeStateFunction
+
+/-- info: 'Whir.binaryAffineBounds'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffineBounds
 
 end WhirBinaryAffineTest
