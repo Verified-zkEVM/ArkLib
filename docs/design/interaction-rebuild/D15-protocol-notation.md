@@ -297,7 +297,7 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   `ArkLibTest/Interactive/Choreo/Extraction.lean` applies it to the toy block and to two rounds of
   Sum-check, with error `2 / 17`. It also runs the extractor of the first step of the toy block on
   concrete transcripts over `ZMod 17`.
-- `Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` is the measured form.
+- `Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded` is the measured form.
   It starts from a named `MeasuredKnowledgeStateFunction`, whose backward maps carry budgeted
   stage programs, and a budgeted program for `decode`. It gives the same error for the extractor
   `M.oracleStraightLineExtractor decode`. It also proves that the extractor returns the run of

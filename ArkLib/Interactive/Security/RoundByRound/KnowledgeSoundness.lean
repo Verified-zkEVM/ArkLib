@@ -49,13 +49,16 @@ A valid output therefore yields a valid input witness unless some challenge was 
 * **The bound.** Each form asks for one such function with the bound of Definition 4.2 at every
   receiver cursor, for every input. As in Definition 4.2, the existential over the later witness
   is inside the event on the challenge.
-* **Challenge nodes.** A challenge node (`ChallengeNode`) is the position of a challenge in the
-  protocol tree: its round together with the earlier public prover messages that select the
-  branch. A public prover message can choose the rest of the protocol, so a round number alone
-  does not name a challenge.
+* **Challenge nodes.** A challenge node (`ChallengeNode`) is a receiver position of the protocol
+  tree, identified by its branch path: the branches that the earlier moves select. For
+  `plainRoles` and `oracleRoles`, only a public prover message selects a branch, so a challenge
+  node is its round together with the earlier public prover messages. A public prover message can
+  choose the rest of the protocol, so a round number alone does not name a challenge. Under
+  another role assignment a receiver move may also select a branch, and the path then records
+  that challenge.
 * **Three forms.** They differ in how the challenge is drawn and what the error reads:
-  * `rbrKnowledgeSoundness` is the notion of the papers. Each challenge is a fresh uniform sample
-    (`challengeQueryImpl`), and the error is one number per challenge node.
+  * `rbrKnowledgeSoundness` is the form to compare with the papers. Each challenge is a fresh
+    uniform sample (`challengeQueryImpl`), and the error is one number per challenge node.
   * `rbrKnowledgeSoundnessUsing` takes any challenge draw per challenge node, with one error per
     challenge node. The headline is this form with the uniform draw
     (`rbrKnowledgeSoundness_iff_using`).
@@ -114,9 +117,11 @@ transcripts of the oracle protocol.
   every `δ` has the same draw and error. No theorem here relates either encoding to
   Definition 4.2.
 * **The error index.** The papers give one error `ε_i` per round `i`. Here the error is indexed
-  by the challenge node, so it may depend on the earlier public prover messages that select the
-  branch. It cannot depend on earlier challenges, on the contents of oracle messages or on the
-  statement. For a protocol of fixed shape, one error per round is the special case. The prefix
+  by the challenge node, so it may depend on the branches that lead to the challenge. For
+  `plainRoles` and `oracleRoles` these are the earlier public prover messages, and the error
+  cannot depend on earlier challenges or on the contents of oracle messages. Under a role
+  assignment in which a receiver move selects a branch, the error may depend on that earlier
+  challenge. For a protocol of fixed shape, one error per round is the special case. The prefix
   form `rbrKnowledgeSoundnessPrefixDraw` lets the error read the whole history.
 * **The error takes no statement.** In Definition 4.2 the error `ε_i(x, δ)` may depend on the
   input. Here the error takes no statement, so one bound must hold for every statement. The
@@ -132,7 +137,9 @@ transcripts of the oracle protocol.
   time bound; `MeasuredExtraction.lean` attaches stage programs and budgets. [ACFY24]
   (Section 3.1) calls its own variant without a time bound round-by-round soundness.
 * **Other sources.** [ABF26] (Appendix A.1) also puts the existential over the later witness
-  inside the event on the challenge.
+  inside the event on the challenge. [CCHLRRW19] (Definition 5.3) and [ChiesaYogev2024]
+  (Definition 31.1.2) define round-by-round soundness, the analogue without witnesses
+  (`rbrSoundness`), with fresh uniform challenges and one error per round.
 
 ## References
 
@@ -273,21 +280,18 @@ abbrev rbrKnowledgeSoundnessUsing {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens 
 /-- **Round-by-round knowledge soundness** with fresh uniform challenges and one error per
 challenge node. Some knowledge state function `F` satisfies: for every input, every receiver
 cursor and every history at it, a fresh uniform challenge (`challengeQueryImpl`) is bad with
-probability at most the error `ε c` of its challenge node `c`. A challenge node is the position of
-a challenge in the protocol tree: its round together with the earlier public prover messages that
-select the branch. A challenge is bad if some witness `wit` makes `F` true after the challenge
-while `F` is false before it at `F.extractStep … wit`.
+probability at most the error `ε c` of its challenge node `c`. A challenge node is a receiver
+position of the protocol tree, identified by the branches that lead to it (`ChallengeNode`). A
+challenge is bad if some witness `wit` makes `F` true after the challenge while `F` is false
+before it at `F.extractStep … wit`.
 
-This is the notion of [BCFW25] (Definition 4.2), which [CCHLRRW19] (Definition 5.3) and
-[ChiesaYogev2024] (Definition 31.1.2) state without witnesses, as round-by-round soundness
-(`rbrSoundness`). All three draw fresh uniform challenges. There are two differences:
-* The papers give one error `ε_i` per round `i`. Here the error is indexed by the challenge node,
-  so it may depend on the earlier public prover messages that select the branch. It cannot depend
-  on earlier challenges, on the contents of oracle messages or on the statement. For a protocol of
-  fixed shape, one error per round is the special case.
-* In [BCFW25] the error `ε_i(x, δ)` may depend on the input `x` and the proximity parameter `δ`.
-  Here one error holds for every statement, and `δ` lives in the relation, as a family of
-  relations.
+This is a variant of the round-by-round knowledge soundness of the papers that the module
+docstring cites. The challenge draw and the bad event are the same, and "Differences from the
+papers" in the module docstring lists every difference. In particular, the error takes no
+statement, so one bound holds for every input. For `plainRoles` and `oracleRoles` a challenge
+node is its round together with the earlier public prover messages, so the error cannot depend on
+earlier challenges or on the contents of oracle messages. Under a role assignment in which a
+receiver move selects a branch, the error may depend on that earlier challenge.
 
 `rbrKnowledgeSoundnessUsing` takes any draw per challenge node
 (`rbrKnowledgeSoundness_iff_using`), and `rbrKnowledgeSoundnessPrefixDraw` lets the draw and the

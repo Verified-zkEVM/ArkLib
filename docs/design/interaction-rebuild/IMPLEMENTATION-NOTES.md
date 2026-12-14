@@ -583,14 +583,15 @@ theorem. The disposition record keeps these claims separate.
 ### Full-prefix distributions and local errors
 
 The shared `PrefixDraw` and `PrefixError` interfaces index draws and errors by the same receiver
-cursor and full history. The public `rbrKnowledgeSoundness` predicate and the plain verifier form
-use these interfaces. The oracle verifier form takes a `PrefixDraw viewRoles` and applies it to the
+cursor and full history. The `rbrKnowledgeSoundnessPrefixDraw` predicate and its plain verifier
+form use these interfaces. The oracle verifier form takes a `PrefixDraw viewRoles` and applies it to the
 prefix with oracle messages erased (`PrefixDraw.ofView`); its error keeps the full prefix. `combinePrefixDraw` retains the first error before the seam. After the seam,
 it selects the second error family by the complete first transcript and evaluates it at the
 second prefix history. `appendPrefixSampler_eq_combinePrefixDraw` proves the matching sampler law.
 
 The `_prefix` composition theorems accept these families. The history-indexed predicates end in
-`PrefixDraw`, and the node-indexed predicates take the plain names. The established node
+`PrefixDraw`. The node-indexed predicates with any draw end in `Using`, and the plain names fix the
+uniform draw. The established node
 composition theorems follow from the general laws by ignoring history. There is one local-bound and composition proof development. P1 removes only challenge
 selection that depends on oracle messages and effectful receiver actions. Earlier public challenges
 and prover messages may select later distributions and local errors. Fresh uniform draws are a

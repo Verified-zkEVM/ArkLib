@@ -10,11 +10,17 @@ public import ArkLib.Interactive.Choreo.Repeat
 /-!
 # Challenge samplers of scripts (`Choreo.uniformDraw`)
 
-A round-by-round soundness statement about a script names a challenge sampler: a program that
-draws the challenge at each challenge node of the script's protocol. The sampler is a parameter of
-the security statement and never of the script. This module defines the uniform sampler, which
-draws every challenge of type `C` by `$ᵗ C`, and shows that it composes. The uniform sampler of
-`p₁.append p₂` is `combineDraw` of the uniform samplers of the parts. The uniform sampler of a
+A challenge node of a script's protocol is the position of one challenge in the protocol tree. It is
+fixed by the moves before the challenge and by the values of the earlier prover messages, which
+select the branch. Earlier challenge values and oracle messages do not select it. A challenge
+sampler is a program that draws the challenge at each challenge node. The sampler is a parameter of
+the security statement and never of the script. The headline round-by-round statements
+(`rbrSoundness`, `rbrKnowledgeSoundness`) do not name it: they draw with the uniform handler
+`challengeQueryImpl`, which instance search builds from the `SampleableType` instances of the
+challenge types, and which is `⟨uniformDraw p⟩` (`challengeQueryImpl_eq_uniformDraw`). The `Using`
+forms of these statements take the sampler as an argument. This module defines the uniform sampler,
+which draws every challenge of type `C` by `$ᵗ C`, and shows that it composes. The uniform sampler
+of `p₁.append p₂` is `combineDraw` of the uniform samplers of the parts. The uniform sampler of a
 loop's protocol `repeatProtocolSpec p n q` is `repeatNodes` of those of the rounds and the tail, and
 that of `repeatDownProtocolSpec p n q` is `repeatDownNodes` of them. These are the samplers that
 `Choreo.rbrSoundnessUsing_bindPath`, `Choreo.rbrSoundnessUsing_repeatUp` and

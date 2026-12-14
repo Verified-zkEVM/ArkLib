@@ -66,7 +66,7 @@ port a protocol.
    `hrel` asks that `decode` gives a valid output witness whenever the verifier accepts and the
    output decoder reads a related witness from the prover's output. With stage programs
    (`MeasuredKnowledgeStateFunction`) and a budgeted program for `decode`,
-   `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`
+   `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/MeasuredKnowledgeSoundness.lean`) also bounds the operation counts of
    that extractor. The client should name such stage programs.
 3. **FRI slice.** Use a derived virtual oracle view and prove a two-way bridge to the established
@@ -232,7 +232,7 @@ FRI is a concrete client: `ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean` define
 program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cost by
 `extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`). The other native
 clients are acceptance fixtures. The measured straight-line theorems
-(`Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, its oracle and
+(`Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`, its oracle and
 Choreo forms) bound the stage programs by one common step bound per move, and so do the measured
 state-restoration and Fiat–Shamir theorems
 (`Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`,

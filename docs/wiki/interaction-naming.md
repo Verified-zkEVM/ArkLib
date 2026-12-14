@@ -303,10 +303,12 @@ the two directions of `transcriptEquiv`. `focalToPlain` and `focalOfPlain` trans
 strategies, and `classicalProverToPlain` and `classicalProverOfPlain` translate classical provers
 over `unifSpec`. `OracleVerifier.toPlain` is the plain verifier over the empty ambient spec `[]ₒ`
 that makes the oracle verifier's decision on a statement paired with its input oracle data;
-`decisionOn` is that decision on one full transcript. `ChallengeNode.erase` and `eraseNode` give
-the node of the oracle protocol that a plain node comes from: they forget the values of earlier
-oracle messages. `plainDraw`, `plainDrawImpl`, and `routeChallenges` draw or route a plain
-challenge at its erased node. For partial transcripts, `prefixToPlain` and `prefixOfPlain` match
+`decisionOn` is that decision on one full transcript. A challenge node is a receiver position of
+the protocol tree, identified by the branches that lead to it
+([Round-by-round security names](#round-by-round-security-names)). `ChallengeNode.erase` and
+`eraseNode` give the node of the oracle protocol that a plain node comes from: they forget the
+values of earlier oracle messages. `plainDraw`, `plainDrawImpl`, and `routeChallenges` draw or
+route a plain challenge at its erased node. For partial transcripts, `prefixToPlain` and `prefixOfPlain` match
 oracle and plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error.
 `OracleProtocolSpec.ofPlainOutcome` reads a plain outcome as an oracle outcome, and
 `Extractor.OutputDecoder.toPlain` and `Extractor.OracleStraightLine.toPlain` read an oracle
@@ -369,9 +371,12 @@ and extraction interfaces always carry a qualifier.
 
 ## Round-by-round security names
 
-A **challenge node** is the position of a challenge in the protocol tree: its round, together
-with the earlier public prover messages that select the branch. Earlier challenge values do not
-select it. `ChallengeNode roles protocol` is the type of challenge nodes. In prose, write
+A **challenge node** is a receiver position of the protocol tree, identified by its branch path:
+the branches that the earlier moves select. `ChallengeNode roles protocol` is the type of
+challenge nodes. For `plainRoles` and `oracleRoles`, only a public prover message selects a
+branch, so a challenge node is its round together with the earlier public prover messages, and
+earlier challenge values and oracle messages do not select it. Under another role assignment a
+receiver move may also select a branch, and the path then records that challenge. In prose, write
 "challenge node", not "round", since two branches can reach the same round at different nodes.
 
 Each round-by-round notion has up to three forms. The suffix says how the verifier's challenges
@@ -384,10 +389,14 @@ are drawn.
 | `PrefixDraw` | A `PrefixDraw`, which may read the history of the prefix | A `PrefixError`, which may read the history too | `rbrKnowledgeSoundnessPrefixDraw` |
 
 Each form exists in the `Interactive`, `Verifier` and `OracleVerifier` namespaces. The headline
-is the notion of the literature. The docstring of `Interactive.rbrKnowledgeSoundness` compares it
-with BCFW25 Definition 4.2, Canetti et al. 2019 Definition 5.3 and Chiesa–Yogev Definition
-31.1.2. `rbrSoundness_iff_using` and `rbrKnowledgeSoundness_iff_using` unfold a headline to its
-`Using` form with the draw `challengeQueryImpl`. For a script of the `protocol` notation, the
+is the form to compare with the literature, which also draws fresh uniform challenges.
+`rbrKnowledgeSoundness` is a variant of BCFW25 Definition 4.2: the module docstring of
+`RoundByRound/KnowledgeSoundness.lean` maps the paper's conditions to the Lean fields and lists
+every difference under "Differences from the papers". Canetti et al. 2019 Definition 5.3 and
+Chiesa–Yogev Definition 31.1.2 define round-by-round soundness, the analogue without witnesses,
+which `rbrSoundness` states with errors indexed by challenge nodes. `rbrSoundness_iff_using` and
+`rbrKnowledgeSoundness_iff_using` unfold a headline to its `Using` form with the draw
+`challengeQueryImpl`. For a script of the `protocol` notation, the
 instance `Choreo.HasUniformChallenges.sampleableOracle` supplies the `SampleableType` instances,
 and `Choreo.rbrSoundness_iff_uniformDraw` and `Choreo.rbrKnowledgeSoundness_iff_uniformDraw`
 state the headline with the uniform sampler `⟨uniformDraw p⟩`.
@@ -397,7 +406,15 @@ state the headline with the uniform sampler `⟨uniformDraw p⟩`.
   `PrefixDraw`. For example, `Choreo.rbrSoundnessUsing_bind` composes any draws, and
   `Choreo.rbrSoundness_repeatUp` composes uniform samplers. The bridge lemmas name both sides:
   `rbrKnowledgeSoundnessUsing_iff_prefixDraw` and
-  `rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw`.
+  `rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw`. An implication that
+  assumes a state function locally bounded under any node draw also takes `Using`, as
+  `OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` does.
+- **`_uniform` on an implication bounds the errors.** A theorem such as
+  `Verifier.soundness_of_rbrSoundnessUsing_uniform` assumes that every node error is at most one
+  bound `e` and concludes with error `k • e`. The suffix says nothing about the draw. The Choreo
+  implications `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness` and
+  `Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded` give the same `k • e` bound
+  for the uniform draw, without the suffix.
 - **Knowledge state functions follow the same rule.** `KnowledgeStateFunction.BoundedAt` and
   `LocallyBounded` bound the local error under a node draw. `BoundedAtPrefixDraw` and
   `LocallyBoundedPrefixDraw` bound it under a prefix draw. The soundness `StateFunction.BoundedAt`
@@ -405,7 +422,7 @@ state the headline with the uniform sampler `⟨uniformDraw p⟩`.
 - **Proof systems state the headline.** The headline security theorem of a proof system states
   `rbrSoundness` or `rbrKnowledgeSoundness` when its challenges are uniform. If a proof draws them
   with a hand-written sampler, it proves that the sampler is the uniform one, as
-  `Sumcheck.Summand.uniformDraw_roundProtocolSpec` does, or moves the statement with
+  `Sumcheck.uniformDraw_roundProtocolSpec` does, or moves the statement with
   `Interactive.rbrKnowledgeSoundnessUsing_of_prEvent_eq`. Internal lemmas may keep the `Using`
   form.
 

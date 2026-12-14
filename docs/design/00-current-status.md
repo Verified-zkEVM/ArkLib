@@ -46,8 +46,8 @@ straight-line knowledge sound with that extractor and budget
 Two forms of one implication derive plain (not round-by-round) knowledge soundness from the
 round-by-round theorems. A test applies `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`
 to two rounds of Sum-check. `Spartan.spartan_nonAdaptiveKnowledgeSoundness` applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`, the form with a named
-extractor, to the whole protocol. What remains open: no protocol under `ArkLib/ProofSystem/`
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`, the form with a
+named extractor, to the whole protocol. What remains open: no protocol under `ArkLib/ProofSystem/`
 instantiates the state-restoration certificates, and no protocol other than FRI
 (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`) proves measured straight-line knowledge
 soundness. There is no interaction-layer rewinding extractor. The state-restoration and
@@ -279,7 +279,7 @@ version is at commit
 `spartan_nonAdaptiveKnowledgeSoundness` proves non-adaptive knowledge soundness of the new Spartan with the
 same error and fresh uniform challenges. Its extractor `spartanStraightLineExtractor` returns
 `spartanExtract tr`. The proof applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` to the state function
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` to the state function
 of `spartan_extractAlong`.
 
 Sumcheck on the interaction layer is the Sumcheck in
@@ -385,7 +385,7 @@ old-layer security modules to these modules.
 | Composition soundness | `CompositionSoundness` (`Verifier.append_soundness`, `OracleVerifier.append_soundness_ae`, weighted and runtime forms) | #1485 |
 | Knowledge composition | `KnowledgeComposition` (`rbrKnowledgeSoundnessPrefixDraw_append_prefix`, `Verifier.rbrKnowledgeSoundnessPrefixDraw_append_prefix`, `OracleVerifier.validAcceptance_append`); `KnowledgeComposition/Extraction` (`KnowledgeStateFunction.LocallyBounded`) | #1482 |
 | Measured extraction stages | `MeasuredExtraction` (`KnowledgeStateFunction.MeasuredStages`, `MeasuredStages.programAlong`, `MeasuredKnowledgeStateFunction`) | #1482 |
-| Measured straight-line extraction | `MeasuredKnowledgeSoundness` (`Verifier.nonAdaptiveKnowledgeSoundnessWithResources`, `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`); `Implications/MeasuredKnowledgeSoundness` (`MeasuredKnowledgeStateFunction.straightLineProgram`, `Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, their `_uniform` forms); `Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` | this branch |
+| Measured straight-line extraction | `MeasuredKnowledgeSoundness` (`Verifier.nonAdaptiveKnowledgeSoundnessWithResources`, `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`); `Implications/MeasuredKnowledgeSoundness` (`MeasuredKnowledgeStateFunction.straightLineProgram`, `Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`, `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`, their `_uniform` forms); `Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded` | this branch |
 | State-restoration soundness and knowledge soundness | see below the table | #1647, #1648 |
 | Measured state-restoration and Fiat–Shamir extraction | `StateRestoration/Measured` (`Verifier.srKnowledgeSoundnessWithResources`, `srGame_countedQueries_le`); `StateRestoration/MeasuredOfRoundByRound` (`MeasuredKnowledgeStateFunction.srProgram`, `Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` and its `_uniform` form); `FiatShamir/MeasuredKnowledgeSoundness` (`FiatShamir.extractorProgram`, `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr`, `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`) | this branch |
 | Agreeing oracle verifiers | `Agreement` | #1484 |
@@ -504,8 +504,8 @@ non-adaptive straight-line knowledge soundness of the oracle verifier itself, wi
 drawn by `Choreo.uniformDraw p` and error `k • e`. `ArkLibTest/Interactive/Choreo/Extraction.lean`
 applies it to the toy block and to two rounds of Sum-check over `ZMod 17`, with error `2 / 17`,
 and runs the extractor of the toy block's first step on concrete transcripts.
-`Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` adds the cost bound for
-a measured state function, and the test instantiates it for the first step with named stage
+`Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded` adds the cost bound for a
+measured state function, and the test instantiates it for the first step with named stage
 programs.
 
 **Open.** There is no interaction-layer rewinding extractor and no BCS bridge from state

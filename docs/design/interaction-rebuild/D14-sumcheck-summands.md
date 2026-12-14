@@ -394,7 +394,7 @@ theorem OracleVerifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
     {outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)}
     {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
     {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (h : V.rbrSoundness inputLanguage outputLanguage draw ε) :
+    (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε) :
     V.rbrKnowledgeSoundnessUsing (WitIn := fun _ => Unit) (W := fun _ _ => Unit)
       (fun stmt _ => stmt ∈ inputLanguage) (fun _ _ out _ => out ∈ outputLanguage) draw ε
 ```

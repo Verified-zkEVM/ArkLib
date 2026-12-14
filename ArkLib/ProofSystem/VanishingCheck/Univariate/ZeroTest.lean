@@ -254,8 +254,8 @@ game draws `ζ` fresh and uniformly. For every prover and every claim `(s, o)` o
 The proof turns `zeroTest_rbrSoundness` into a soundness state function
 (`OracleVerifier.rbrSoundnessUsing_iff`), and then into a knowledge state function with witness
 `Unit` (`StateFunction.toKnowledgeStateFunction`). It applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` with the decoder map
-that returns `()`. Extraction along every transcript returns `()`
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` with the decoder
+map that returns `()`. Extraction along every transcript returns `()`
 (`StateFunction.extractAlong_toKnowledgeStateFunction`). The extractor of the implication is
 therefore the constant one. Every path meets one challenge, and the path sum of the errors is
 `d / |F|`. -/
@@ -266,7 +266,7 @@ theorem zeroTest_nonAdaptiveKnowledgeSoundnessWith (hcard : D.points.card ≤ d)
       ((d : ℝ≥0∞) / Fintype.card F) := by
   obtain ⟨S, hS⟩ := (OracleVerifier.rbrSoundnessUsing_iff _ _ _ _ _).mp
     (zeroTest_rbrSoundness P D hcard)
-  have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+  have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing
     (V := oracleVerifier (zeroTest P D)) (inputRelation := {q | q.1 ∈ P.language D.points})
     (outputRelation := Set.univ) (relOut := fun _ _ out (_ : Unit) => out ∈ Set.univ)
     S.toKnowledgeStateFunction (S.locallyBounded_toKnowledgeStateFunction

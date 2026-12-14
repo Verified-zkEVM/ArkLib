@@ -92,12 +92,13 @@ its plain verifier `V.toPlain`
 empty ambient spec `[]ₒ` and reads the input oracle data and the oracle messages as data.
 `OracleVerifier.validAcceptance` reads `V.decisionOn` directly as a value
 (`validAcceptance_iff_verifyWith`), and `toPlain_validAcceptance_iff` equates it to
-`Verifier.validAcceptance` for `V.toPlain`. In the node-indexed forms (`rbrSoundness` and
-`rbrKnowledgeSoundnessUsing`), the plain challenge at a node is drawn with the oracle draw at
-its erased node (`ChallengeNode.erase`), and an error `ε` on oracle challenge nodes becomes
-`fun c => ε c.erase`. The general knowledge form `rbrKnowledgeSoundness` takes a draw that
-depends on the view and an error on full prefixes, and `prefixDrawToPlain` moves both to the
-matching plain prefixes. `OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff` and
+`Verifier.validAcceptance` for `V.toPlain`. In the node-indexed forms (`rbrSoundnessUsing`,
+`rbrKnowledgeSoundnessUsing` and their uniform headlines `rbrSoundness` and
+`rbrKnowledgeSoundness`), the plain challenge at a node is drawn with the oracle draw at its
+erased node (`ChallengeNode.erase`), and an error `ε` on oracle challenge nodes becomes
+`fun c => ε c.erase`. The history-dependent knowledge form `rbrKnowledgeSoundnessPrefixDraw`
+takes a draw that depends on the view and an error on full prefixes, and `prefixDrawToPlain`
+moves both to the matching plain prefixes. `OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff` and
 `OracleProtocolSpec.rbrKnowledgeSoundnessPrefixDraw_toPlain_iff` prove that the per-node conditions on the two
 protocols are the same, preserving each oracle notion's meaning. Non-adaptive oracle runs use a
 challenge-only oracle `StatefulOracle unifSpec (challengeSpec oracleRoles protocol)` routed along

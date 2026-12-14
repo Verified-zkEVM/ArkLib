@@ -39,11 +39,14 @@ the sum of the `ε_i` (`Implications/RoundByRound.lean`).
     condition 2, where the prover's message comes before the challenge.
   * The full-transcript condition (`fullTranscript`): at a complete transcript with a false state,
     the verifier does not accept.
-* **Challenge nodes.** A challenge node (`ChallengeNode`) is the position of a challenge in the
-  protocol tree: its round together with the earlier public prover messages that select the
-  branch. A public prover message can choose the rest of the protocol, so a round number alone
-  does not name a challenge. The error `ε` takes a challenge node where the paper's `ε_i` takes a
-  round.
+* **Challenge nodes.** A challenge node (`ChallengeNode`) is a receiver position of the protocol
+  tree, identified by its branch path: the branches that the earlier moves select. For
+  `plainRoles` and `oracleRoles`, only a public prover message selects a branch, so a challenge
+  node is its round together with the earlier public prover messages, and the error cannot depend
+  on earlier challenges or on the contents of oracle messages. A public prover message can choose
+  the rest of the protocol, so a round number alone does not name a challenge. Under another role
+  assignment a receiver move may also select a branch, and the path then records that challenge.
+  The error `ε` takes a challenge node where the paper's `ε_i` takes a round.
 * **The bound.** `rbrSoundnessUsing` asks for one state function that meets condition 2 at every
   receiver cursor and history, for every input outside the language. The paper asks for
   condition 2 on every input. The two definitions are equivalent: on inputs in the language, a
@@ -134,10 +137,12 @@ def rbrSoundnessUsing {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
         ε (spineChallenge roles pathPrefix h)
 
 /-- **Round-by-round soundness** with fresh uniform challenges (`challengeQueryImpl`) and one error
-per challenge node. This is [CCHLRRW19] (Definition 5.3) for a public-coin protocol, with errors
-indexed by challenge nodes instead of rounds. A challenge node is the position of a challenge in
-the protocol tree: its round together with the earlier public prover messages that select the
-branch. -/
+per challenge node. This is the round-by-round soundness of the paper that the module docstring
+cites, for a public-coin protocol, with errors indexed by challenge nodes instead of rounds. A
+challenge node is a receiver position of the protocol tree, identified by the branches that lead
+to it (`ChallengeNode`). For `plainRoles` and `oracleRoles` it is the round together with the
+earlier public prover messages. Under a role assignment in which a receiver move selects a branch,
+it also records that earlier challenge. -/
 abbrev rbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     {StmtIn : Type} (protocol : FreeM P Unit)
     [∀ c, SampleableType (challengeSpec roles protocol c)]

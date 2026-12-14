@@ -25,9 +25,9 @@ the corollary `fri_nonAdaptiveKnowledgeSoundnessWithResources_le` bounds it in c
 `∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`, the error of `fri_nonAdaptiveSoundness`.
 
 The proof applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` to the measured
-state function, its local bound `locallyBounded_friKnowledgeStateFunction` and its stage bounds
-`budgetAtMost_friMeasuredStages`.
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing` to the
+measured state function, its local bound `locallyBounded_friKnowledgeStateFunction` and its stage
+bounds `budgetAtMost_friMeasuredStages`.
 
 ## Main definitions
 
@@ -144,7 +144,7 @@ execution path of that program costs at most `extractCostBound n s d d`, for eac
 arithmetic instruction. No hypothesis on `θ` or `δ` is needed.
 
 The proof applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` to
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing` to
 `friStraightLineMeasured`, which is locally bounded with the errors `friRbrError`
 (`locallyBounded_friKnowledgeStateFunction`) and has stage bounds `0`, `0` and
 `extractCostBound n s d d` (`budgetAtMost_friMeasuredStages`). -/
@@ -163,7 +163,7 @@ theorem fri_nonAdaptiveKnowledgeSoundnessWithResources
         ∑ c ∈ challengeNodesOn oracleRoles (friProtocolSpec F n k l) path,
           friRbrError ω s d l θ δ c)
       (friStraightLineProgram ω s hs d l θ δ) (fun _ _ => extractCostBound n s d d) :=
-  (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
+  (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing
     (V := oracleVerifier (fri ω s hs d l))
     (inputRelation := {z | proximityRelation ω s d δ z.1 z.2}) (outputRelation := outputRelation)
     (relOut := fun _ _ _ _ => True) (friStraightLineMeasured ω s hs d l θ δ)
