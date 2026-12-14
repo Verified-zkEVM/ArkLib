@@ -11,7 +11,7 @@ import ArkLibTest.ProofSystem.Whir.Protocol
 Tests of `ArkLib.ProofSystem.Whir.Protocol` over `ZMod 17`. The two draws `[0, 0]` and `[0, 1]`
 leave one and two distinct reads. The schedule shifts the seed by the actual number of claims,
 including the input claim. We compare the batched value against the unpadded `batchSeedFor`
-and recover the message through the scalar closing fold with a complete field enumeration.
+and recover the message through the scalar closing fold.
 
 ## References
 
@@ -102,6 +102,7 @@ def bounds : WhirBounds config 1 where
 
 /-- The shifted schedule is zero evading for either number of reads. -/
 theorem level_secure : LevelSecurity level levelBounds (zeroErrors 1) where
+  threshold _ h := nomatch h
   encoding := rfl
   dom := rfl
   degree := rfl
@@ -127,6 +128,7 @@ theorem level_secure : LevelSecurity level levelBounds (zeroErrors 1) where
 
 /-- The closing fold is secure with no exceptional challenge. -/
 theorem close_secure : CloseSecurity close closeBounds (zeroErrors 0) where
+  threshold := OnePoint.level_secure.threshold
   encoding := rfl
   dom := rfl
   claimSoundness := OnePoint.level_secure.claimSoundness
@@ -218,7 +220,6 @@ def run (ch : Fin 2 → Fin 2) : ℕ × F17 × Bool × Bool × Bool :=
   let sp := Generic.Transcript.split (whirLevelsSpec config.levels) (fun _ => closeSpec close) tr
   let v := ((whirLevels config.levels OnePoint.claim).eval word sp.1).2.1.value
   let state := whirKnowledgeStateFunction config bounds zeroErrors.mark secure.terminal
-    elems17 elems17_complete
   (level.claimCount tr.2.1, v, result.2.2.isSome, decide (v = reference ch),
     decide (state.extractAlong (OnePoint.claim, word) tr () = some OnePoint.message))
 

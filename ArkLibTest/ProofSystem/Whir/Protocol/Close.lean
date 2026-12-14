@@ -87,7 +87,7 @@ def bounds : CloseBounds stage 5 where
 
 /-- info: [0, 0, 1, 0] -/
 #guard_msgs in
-#eval List.ofFn (closeExtract stage bounds [0, 1] (.zero, word) (transcript (folded 2)) ())
+#eval List.ofFn (closeExtract stage bounds (.zero, word) (transcript (folded 2)) ())
 
 /-! ## The deployed affine fold does not enforce the committed row support -/
 
@@ -106,10 +106,16 @@ private def acceptsQuadratic (a b : F17) (i : Fin 6) : Bool :=
     ⟨⟨⟩, ⟨0, 0, 0, 0⟩, (a, b), ![0, 0, 1], (fun _ => i), ⟨⟩⟩
   ((closeStage stage .zero).eval badWord t).1.all (·.holds)
 
+/-- Both components of the challenge range over all residues. -/
+private def challenges : List F17 := (List.range 17).map fun i : ℕ => (i : F17)
+
+example (a : F17) : a ∈ challenges := by
+  exact List.mem_map.mpr ⟨a.val, List.mem_range.mpr a.val_lt, ZMod.natCast_zmod_val a⟩
+
 -- Every challenge pair and every constant position draw passes the closing checks.
 /-- info: 1734 -/
 #guard_msgs in
-#eval (elems17.flatMap fun a => elems17.flatMap fun b =>
+#eval (challenges.flatMap fun a => challenges.flatMap fun b =>
   (List.finRange 6).filter (acceptsQuadratic a b)).length
 
 /-- Every challenge has an ordinary affine witness with zero loss. -/

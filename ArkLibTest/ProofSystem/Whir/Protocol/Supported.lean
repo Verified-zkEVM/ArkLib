@@ -22,17 +22,18 @@ when the search permits a linear input row.
 
 namespace WhirProtocolTest.Supported
 
-open Whir Interactive Interactive.Choreo
+open Whir Interactive Interactive.Choreo OracleComp
 
 private instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 
-/-- Search the binary-coefficient candidates at width `D` in a four-coefficient buffer. -/
+/-- Decode the monomial at width `D` in a four-coefficient buffer. -/
 def recover (D : ℕ) : List (ZMod 17) :=
-  let E := ProductEncoding.monomial (Function.Embedding.refl (ZMod 17)) 2
-  let R := (FoldingRound.affine (ZMod 17) (ZMod 17) 2 (MulX.monomial _ _)).withSupport E
+  let dom : Fin 17 ↪ ZMod 17 := ⟨fun i => i.val, by decide⟩
+  let E := ProductEncoding.monomial dom 2
+  let R := (FoldingRound.affine (ZMod 17) (Fin 17) 2 (MulX.monomial _ _)).withSupport E
     (fun j => if j = 0 then 3 else D)
   let tr : OracleTranscript (foldRoundSpec R) := ⟨⟨⟩, ⟨0, 0, 0, 0⟩, (0, 1), ⟨⟩⟩
-  List.ofFn (supportedRoundExtract R E 0 17 D (fun x => ![x, 0]) [0, 1] tr ![0, 0, 1, 0])
+  List.ofFn (supportedRoundExtract R E 0 17 D (fun x => ![dom x, 0]) tr ![0, 0, 1, 0])
 
 /-- info: [0, 0, 1, 0, 0, 0, 0, 0] -/
 #guard_msgs in
@@ -42,13 +43,29 @@ def recover (D : ℕ) : List (ZMod 17) :=
 #guard_msgs in
 #eval recover 1
 
+-- Corrupt one of the first five columns while preserving its fold. All five trials run
+-- four pivots each. Only the trial discarding the corruption recovers the supported rows.
+/-- info: ([0, 0, 1, 0, 0, 0, 0, 0], 20, 1940) -/
+#guard_msgs in
+#eval
+  let dom : Fin 17 ↪ ZMod 17 := ⟨fun i => i.val, by decide⟩
+  let E := ProductEncoding.monomial dom 2
+  let R := FoldingRound.affine (ZMod 17) (Fin 17) 2 (MulX.monomial _ _)
+  let f := fun i => if i = 2 then ![dom i + 1, -dom i] else ![dom i, 0]
+  let p := CandidateSearch.supportedProgram (j := 0) f 17 R E ⟨⟩ (0, 1) 2
+  let v := p.program.view ![0, 0, 1, 0]
+  let result := (simulateQ ((p.program.queryImpl v).withAddCost p.program.cost)
+    (p.program.program v)).runAdd
+  (List.ofFn result.1, result.2 .inv, p.budget .inv)
+
 end WhirProtocolTest.Supported
 
 /--
-info: 'Whir.mem_supportedMessages' depends on axioms: [propext, Quot.sound]
+info: 'Whir.CandidateSearch.decode_bound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Whir.mem_supportedMessages
+#print axioms Whir.CandidateSearch.decode_bound
 
 /--
 info: 'Whir.FoldingRound.withSupport_lift' depends on axioms:
@@ -91,3 +108,17 @@ info: 'Whir.supportedLoopExtractProgram_budget' depends on axioms:
 -/
 #guard_msgs in
 #print axioms Whir.supportedLoopExtractProgram_budget
+
+/--
+info: 'Whir.supportedRound_knowledgeTerminal' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.supportedRound_knowledgeTerminal
+
+/--
+info: 'Whir.CandidateSearch.roundCost_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.CandidateSearch.roundCost_le

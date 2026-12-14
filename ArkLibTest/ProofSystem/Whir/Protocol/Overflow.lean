@@ -306,7 +306,7 @@ def bounds : WhirBounds spec 8 where
 /-- info: (true, false) -/
 #guard_msgs in
 #eval
-  let recovers t := decide (whirExtract spec bounds bits17 (cl, f) t () = m)
+  let recovers t := decide (whirExtract spec bounds (cl, f) t () = m)
   (recovers run, recovers tampered)
 
 /--
