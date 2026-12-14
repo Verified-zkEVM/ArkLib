@@ -10,6 +10,7 @@ public import ArkLib.ProofSystem.Whir.Security.Candidates
 public import ArkLib.ProofSystem.Whir.Security.Commit
 public import ArkLib.ProofSystem.Whir.Security.Final
 public import ArkLib.ProofSystem.Whir.Security.Fold
+public import ArkLib.ProofSystem.Whir.Security.LinearSolve
 public import ArkLib.ProofSystem.Whir.Security.Positions
 public import ArkLib.ProofSystem.Whir.Security.Read
 public import ArkLib.ProofSystem.Whir.Security.Sample
@@ -24,6 +25,8 @@ between the stages. This module imports the security statements of the stages.
 
 * `Whir.candidates`, `Whir.CandidateRel`, `Whir.MultiCandidate` (`Security/Candidates.lean`):
   the candidate list of a word and the relations between the stages.
+* `Whir.solveLinearMulti`, `Whir.solveLinearMultiBudgetedProgram` (`Security/LinearSolve.lean`):
+  simultaneous Gaussian elimination and its arithmetic budget.
 * `Whir.foldRoundKnowledgeStateFunction`, `Whir.foldRoundBadEvents`, `Whir.foldRoundExtract`
   (`Security/Fold.lean`): the state function, the bad events and the extractor of a folding round.
 * `Whir.commitKnowledgeStateFunction`, `Whir.commitOverflowKnowledgeStateFunction`
@@ -44,6 +47,8 @@ between the stages. This module imports the security statements of the stages.
 ## Main statements
 
 * `Whir.card_candidates_le_johnson`: the Johnson bound for the candidate list.
+* `Whir.solveLinearMulti_spec`, `Whir.mem_decodeTrials`: recovery from sufficiently many correct
+  columns in the folded agreement set.
 * `Whir.foldRound_rbrKnowledgeSoundness`, `Whir.foldLoop_rbrKnowledgeSoundness`: the folding round
   and the folding loop.
 * `Whir.commit_rbrKnowledgeSoundness`, `Whir.commitOverflow_rbrKnowledgeSoundness`: the

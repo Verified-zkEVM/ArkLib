@@ -3,6 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
+import ArkLib.ProofSystem.Whir.FoldingRound.Affine
 import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
 import ArkLib.ProofSystem.Whir.Security
 import Mathlib.Algebra.Field.ZMod
@@ -26,10 +27,13 @@ Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17` and `ZMod 3`.
   `oodCollision_of_multiCandidate` gives the collision.
 * **The row lift.** The scalar fold has `growth = 0`, so it satisfies `RowLiftCompat` at every
   level (`RowLiftCompat.of_growth_zero`).
+* **Simultaneous elimination.** A row swap, two right-hand sides, a singular system and the
+  measured program test the solver and its arithmetic cost.
 * **The executable fold extractor.** `foldRoundExtract` runs over `ZMod 3`. It returns the unique
   candidate that folds to the target, returns `0` when no candidate does, and takes the threshold
   `A - R.loss` of a fold with positive loss. `foldRoundKnowledgeStateFunction` compiles without
-  `noncomputable`.
+  `noncomputable`. Over `ZMod 17` the affine test corrupts a column without changing its fold,
+  and the scalar test recovers eight coefficients in a nonmonomial basis.
 * **The folding loop.** A single scalar round on a one-point domain tests knowledge soundness,
   the error at each challenge node, and extraction along the zero transcript.
 * **Sequences and blocks of samples.** The error of a two-step sequence is the sample error at the
@@ -218,6 +222,49 @@ its completeness and `growth = 0`. -/
 theorem scalar_rowLiftCompat (j d : ℕ) : (FoldingRound.scalar F17 (Fin 6) 1).RowLiftCompat E1 j d :=
   FoldingRound.RowLiftCompat.of_growth_zero (FoldingRound.scalar_complete E1 j) rfl
 
+/-! ## Simultaneous elimination -/
+
+namespace Solve
+
+private def A : Fin 2 → Fin 2 → F17 := ![![0, 2], ![3, 1]]
+private def B : Fin 2 → Fin 2 → F17 := ![![4, 5], ![8, 13]]
+private def X : Fin 2 → Fin 2 → F17 := ![![1, 2], ![3, 4]]
+private def singular : Fin 2 → Fin 2 → F17 := ![![1, 2], ![2, 4]]
+
+-- The first pivot requires a row swap.
+/-- info: true -/
+#guard_msgs in
+#eval solveLinearMulti A B == some X
+
+-- The second pivot is missing, even for a consistent system.
+/-- info: true -/
+#guard_msgs in
+#eval solveLinearMulti singular (0 : Fin 2 → Fin 2 → F17) == none
+
+-- The budget covers every coordinate. Both right-hand sides share two inversions.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let P := solveLinearMultiBudgetedProgram F17 2 2
+  let cost := (CompPoly.profileArithmetic (solveLinearMultiProgram A B)).2
+  P.program.run (A, B) == solveLinearMulti A B &&
+    P.program.run (singular, B) == none && cost .inv == 2 &&
+    decide (∀ q, cost q ≤ P.budget q ∧ P.budget q = solveLinearMultiCost 2 2 q)
+
+/-- info: true -/
+#guard_msgs in
+#eval solveLinearMulti (0 : Fin 0 → Fin 0 → F17) (0 : Fin 2 → Fin 0 → F17) == some 0
+
+-- A larger triangular system exercises reuse of the materialized columns across pivots.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let L := fun i j : Fin 32 => if j ≤ i then (1 : F17) else 0
+  let sums := fun (_ : Fin 3) (i : Fin 32) => (i.val : F17) + 1
+  solveLinearMulti L sums == some (fun _ _ => 1)
+
+end Solve
+
 /-! ## The executable extractor of a folding round -/
 
 private instance : Fact (Nat.Prime 3) := ⟨by decide⟩
@@ -236,12 +283,6 @@ def R3 : FoldingRound F3 (Fin 3) 1 := FoldingRound.scalar F3 (Fin 3) 1
 
 /-- The scalar fold with the agreement loss set to one, to tell the two thresholds apart. -/
 def R3loss : FoldingRound F3 (Fin 3) 1 := { R3 with loss := 1 }
-
-/-- Every element of `ZMod 3`, in order. -/
-def elems3 : List F3 := [0, 1, 2]
-
-/-- The list `elems3` has every field element. -/
-theorem elems3_complete : ∀ a, a ∈ elems3 := by decide
 
 /-- The input statement of a fold of the fixtures: the zero claim and no history. -/
 def x3 (R : FoldingRound F3 (Fin 3) 1) : FoldStmt R (0 + 1 + 1) × OracleBundle.empty.Data :=
@@ -288,7 +329,7 @@ def w3 : Fin (2 ^ (0 + 1)) → F3 := R3.foldMessage pre3 r3 (castMsg (Nat.add_ri
 def ext3 (R : FoldingRound F3 (Fin 3) 1) (pre : R.PreChal) (msg : R.Msg) (r : R.Chal) (A : ℕ)
     (f : Fin 3 → Fin (2 ^ (0 + 1)) → F3) (w : Fin (2 ^ (0 + 1)) → F3) :
     Fin (2 ^ (0 + 1 + 1)) → F3 :=
-  foldRoundExtract R E3 0 A (fun _ => f) elems3 (x3 R) (tr3 R pre msg r) w
+  foldRoundExtract R E3 0 A (fun _ => f) (x3 R) (tr3 R pre msg r) w
 
 /-- The state function of a folding round compiles without `noncomputable`: its extractor searches
 a list. -/
@@ -335,6 +376,54 @@ def foldRoundKnowledgeStateFunction_computable := @Whir.foldRoundKnowledgeStateF
   R3loss.foldMessage pre3loss r3loss (castMsg (Nat.add_right_comm 0 1 1)
     (ext3 R3loss pre3loss msg3loss r3loss 3 f3' w3)) = w3)
 
+/-! ## Decoding over a larger field -/
+
+namespace Decode
+
+private abbrev R := FoldingRound.affine F17 (Fin 6) 1 (MulX.monomial F17 1)
+private def m : Fin (2 ^ (0 + 1 + 1)) → F17 := ![1, 2, 0, 3]
+private def ch : R.Chal := ((3 : F17), (2 : F17))
+private def w := R.foldMessage (j := 0) PUnit.unit ch m
+
+-- At z = 1 the multiplier is 3 + 2z = 5. Adding (1, -5) preserves the folded value.
+private def f (x : Fin 6) : Fin (2 ^ (0 + 1)) → F17 :=
+  E1.toEvaluableCode.interleavedWord 1 m x + if x = 0 then ![1, -5] else 0
+
+/-- info: true -/
+#guard_msgs in
+#eval
+  let S := agreeSet R E1 0 PUnit.unit ch f w
+  S.sort (· ≤ ·) == [0, 1, 2, 3, 4, 5] &&
+    (S.filter fun x => E1.toEvaluableCode.interleavedWord 1 m x ≠ f x) == {0}
+
+-- The first two trials retain the corrupted position. Only the third recovers the witness.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let trials := decodeTrials R E1 0 PUnit.unit ch f w
+  trials.length == 3 && (trials.take 2).all (· != m) && trials.getLast? == some m
+
+/-- info: true -/
+#guard_msgs in
+#eval foldRoundExtract (B := OracleBundle.empty) R E1 0 6 (fun _ => f)
+  (⟨⟨0, 0⟩, []⟩, ()) ⟨PUnit.unit, (⟨0, 0, 0, 0⟩ : AffineMsg F17), ch, ⟨⟩⟩ w == m
+
+private abbrev scalar := FoldingRound.scalar F17 (Fin 6) 2
+private def E := ProductEncoding.powMultilinear dom17 2
+private def large : Fin (2 ^ (0 + 1 + 2)) → F17 := ![1, 5, 2, 6, 3, 7, 4, 8]
+
+-- A full message enumeration would contain 17 ^ 8 entries. One trial suffices.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let word := E.toEvaluableCode.interleavedWord 1 large
+  let target := scalar.foldMessage (j := 0) PUnit.unit (4 : F17) large
+  (decodeTrials scalar E 0 PUnit.unit (4 : F17) word target).length == 1 &&
+    foldRoundExtract (B := OracleBundle.empty) scalar E 0 6 (fun _ => word)
+      (⟨⟨0, 0⟩, []⟩, ()) ⟨PUnit.unit, ((0 : F17), (0 : F17)), (4 : F17), ⟨⟩⟩ target == large
+
+end Decode
+
 /-! ## One scalar round on a one-point domain -/
 
 namespace OnePoint
@@ -379,7 +468,7 @@ example :
   have hsec := FoldingRound.scalar_securityProperties E
   refine foldLoop_rbrKnowledgeSoundness (B := OracleBundle.empty) R E hsec 0 rfl (by decide)
     1 (fun _ => 1) (fun _ => rfl) word (fun j => row_compat j) (fun j => word_compat j)
-    (fun j => interleavedScalarMcaError E.dom (2 ^ j) 0 1 0) (fun _ => 1)
+    (fun _ => by decide) (fun j => interleavedScalarMcaError E.dom (2 ^ j) 0 1 0) (fun _ => 1)
     (fun j => FoldingRound.McaBoundAt.of_subsingleton R (hsec.mca j 0 1)) ?_
   intro j _
   fin_cases j
@@ -398,7 +487,7 @@ example (msg : R.Msg) : foldLoopError R 1 (fun _ => 2 / 3)
 #eval (foldLoopKnowledgeStateFunction (B := OracleBundle.empty) R E 0 rfl (by decide) 1
   (fun _ => 1) (fun _ => rfl) word (fun j => row_compat j)
   (fun j => (FoldingRound.scalar_securityProperties E).nonExceptionalWitnessLift j 0 1)
-  (fun j => word_compat j) elems3 elems3_complete).extractAlong (⟨⟨0, 0⟩, []⟩, ())
+  (fun j => word_compat j) (fun _ => by decide)).extractAlong (⟨⟨0, 0⟩, []⟩, ())
     ⟨PUnit.unit, ((0 : F3), (0 : F3)), (0 : F3), ⟨⟩⟩ 0 == some 0
 
 end OnePoint
@@ -703,6 +792,51 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #guard_msgs in
 #print axioms Whir.FoldingRound.McaBoundAt.of_subsingleton
 
+/-- info: 'Whir.mem_decodeTrials' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.mem_decodeTrials
+
+/-- info: 'Whir.decodeTrials_length_le' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.decodeTrials_length_le
+
+/-- info: 'Whir.exists_fold_candidate' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.exists_fold_candidate
+
+/-- info: 'Whir.ProductEncoding.eq_of_enc_eqOn' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.ProductEncoding.eq_of_enc_eqOn
+
+/-- info: 'Whir.solveLinearMultiBudgetedProgram' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.solveLinearMultiBudgetedProgram
+
+/-- info: 'Whir.profileArithmetic_solveLinearMultiProgram_le' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.profileArithmetic_solveLinearMultiProgram_le
+
+/-- info: 'Whir.solveLinearMulti_of_singular' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.solveLinearMulti_of_singular
+
+/-- info: 'Whir.solveLinearMultiBudgetedProgram_budget' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.solveLinearMultiBudgetedProgram_budget
+
+/-- info: 'Whir.solveLinearMulti_spec' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.solveLinearMulti_spec
+
 /-- info: 'Whir.foldRound_knowledgeTerminal' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -878,11 +1012,6 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms WhirSecurityTest.overflow_readBack
-
-/-- info: 'WhirSecurityTest.elems3_complete' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms WhirSecurityTest.elems3_complete
 
 /-- info: 'Whir.UniqueCandidateRel.candidateRel' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
