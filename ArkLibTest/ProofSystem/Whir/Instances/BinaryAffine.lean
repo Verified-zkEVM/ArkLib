@@ -10,25 +10,38 @@ import VCVio.OracleComp.Constructions.SampleableType.Basic
 /-!
 # Tests of binary-field affine WHIR
 
-Checks of `ArkLib.ProofSystem.Whir.Instances.BinaryAffine` over the binary tower field with
-`16` elements. The protocol has one level and the closing stage. The level folds one row bit of a
-message of `2 ^ 3` entries, committed under the novel-basis code of the whole field, and commits
-the folded message under the novel-basis code of a subspace of `8` points with another basis. So
-the domain, the rate and the basis change at the level. It draws one out-of-domain sample, three
-positions with repeats, and batches the claims with the power schedule. The closing stage reads
-two positions without repeats and checks the claims batched.
+These tests run `ArkLib.ProofSystem.Whir.Instances.BinaryAffine` over GF(16) and prove a
+total error bound over GF(256). The main GF(16) protocol has one level and a closing stage.
 
-* The basis `1, 2, 4, 8` and the basis `1, 3, 5, 9` are independent, by `decide`.
+## Main examples
+
+The level folds one row bit of a message of `2 ^ 3` entries committed over the whole field.
+It commits the folded message over a subspace of eight points with a different basis and rate.
+It draws one out-of-domain sample and three positions with replacement, then batches the claims
+with the power schedule. The closing stage draws
+two positions, removes duplicates, then checks the resulting claims in a batch.
+
+* The bases `1, 2, 4, 8` and `1, 4, 2, 8` are independent. They give different polynomials
+  at index two.
 * `MulX.novelBasis` multiplies by `X` in the novel basis on messages with room for the shift, and
   drops the top term otherwise.
 * For both affine modes, the honest prover runs against the verifier and the verifier accepts. A
   false input claim is rejected, and so is a transcript whose final message is changed.
+* With distinct queries, changing either entry of a sampled column or the out-of-domain
+  answer makes the affine verifier reject.
 * The rescheduled level `levelStepDeferredRead` makes the same checks and outputs the same claim as
   `levelStep` on the honest transcript of the level.
 * Both `binaryAffineExtract` and `whirExtract` recover the message from an honest transcript.
   A smaller protocol folds once at closing and tests extraction with all `16` field elements.
 * The numerical hypotheses of completeness hold. The fold certificate passes its check and
   gives a fractional error estimate.
+* The two-round check distinguishes certificate order from execution order.
+
+## Main statements
+
+* `shortSecure` certifies the closing fold used in the full-field extraction test.
+* `secure256` proves `BinaryAffineSecure` and `binaryAffineErrorSum < 1` for the same
+  equal-degree closing fold over GF(256) with three draws and a batched check.
 * The main theorems depend only on standard axioms.
 
 ## References
@@ -63,8 +76,8 @@ def g (i : ℕ) : G16 := ConcreteBTField.ofBitVec (BitVec.ofNat 4 i)
 /-- The bit basis `1, 2, 4, 8`. -/
 def β16 (i : ℕ) : G16 := g (2 ^ i)
 
-/-- Another basis, `1, 3, 5, 9`. -/
-def βalt (i : ℕ) : G16 := g (2 ^ i ||| 1)
+/-- The bit basis with the middle vectors exchanged, `1, 4, 2, 8`. -/
+def βalt (i : ℕ) : G16 := β16 (if i = 1 then 2 else if i = 2 then 1 else i)
 
 /-- The bit basis is independent. -/
 theorem β16_indep : AdditiveNTT.Coset.Independent β16 4 := by
@@ -101,6 +114,13 @@ def N8 : NovelDomain G16 2 where
   dom := dom8
   β := βalt
   hβ := fun i hi => βalt_indep i (by omega)
+
+-- At the common point `g 2`, the two encodings disagree on basis polynomial number two.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let e₂ : Fin (2 ^ 2) → G16 := ![0, 0, 1, 0]
+  N16.code.enc e₂ (2 : Fin 16) != N8.code.enc e₂ (2 : Fin 8)
 
 /-! ## Multiplication by `X` -/
 
@@ -140,8 +160,8 @@ def cfgLevel : BinaryAffineLevelConfig where
   arity := 5
   batchMode := .ofList
 
-/-- The closing stage: two positions without repeats, the batched check with arity `2`, and the
-direct terminal mode. -/
+/-- The closing stage deduplicates two draws, batches the checks with arity `2`, and uses
+the direct terminal mode. -/
 def cfgClose : BinaryAffineCloseConfig where
   queries := 2
   sampler := .dedup
@@ -182,7 +202,8 @@ def verifierCoins : QueryImpl unifSpec Id where
 /-- The challenges: the uniform sampler of the protocol, run on the coins `verifierCoins`. -/
 def chal (mode : AffineMode) :
     QueryImpl (challengeSpec oracleRoles (whirSpec (binaryAffineWhirSpec (params mode)))) Id where
-  toFun c := simulateQ verifierCoins (uniformDraw (whirSpec (binaryAffineWhirSpec (params mode))) c)
+  toFun c :=
+    simulateQ verifierCoins (uniformDraw (whirSpec (binaryAffineWhirSpec (params mode))) c)
 
 /-- The honest run of the protocol against its verifier, on the claim `cl`, the word `word8` and
 the message `m8`. -/
@@ -272,6 +293,51 @@ def levelTranscript : OracleTranscript (levelSpec levelA) :=
   a.1.map (fun c => (c.name, c.holds)) == b.1.map (fun c => (c.name, c.holds)) &&
     a.2.1.value == b.2.1.value
 
+/-! ## Distinct queries and tampered data -/
+
+/-- Run the affine prover and verifier with successive coin indices starting at one. -/
+def distinctRun :=
+  let W := binaryAffineWhirSpec (params .affine)
+  let next : QueryImpl unifSpec (StateM ℕ) :=
+    ⟨fun n => modifyGet fun i => (⟨i % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩, i + 1)⟩
+  let draw : QueryImpl (challengeSpec oracleRoles (whirSpec W)) (StateM ℕ) :=
+    ⟨fun c => simulateQ next (uniformDraw (whirSpec W) c)⟩
+  (simulateQ (next + draw)
+    ((Choreo.oracleReduction (binaryAffineWhir (params .affine))).runOutcome cl8 word8 m8)).run' 1
+
+/-- Check every step on a fixed transcript and a supplied input word. -/
+def verify (word : (wordSlot G16 N16.D.carrier 1).bundle.Data)
+    (tr : OracleTranscript (whirSpec (binaryAffineWhirSpec (params .affine)))) : Bool :=
+  ((binaryAffineWhir (params .affine) cl8).eval word tr).1.all (·.holds)
+
+-- The three queries differ from each other and the out-of-domain point. The even row
+-- contributes at every query, and the four added claims change the folded value.
+/-- info: (true, true, true) -/
+#guard_msgs in
+#eval
+  let ⟨pre, msg, (α, β), _, z, _, pos, ρ, _⟩ := distinctRun.1
+  let points : List (Fin 16) := List.ofFn pos
+  let draws := g 4 == z 0 && points == [5, 6, 7] && g 8 == ρ
+  let multipliers := points.all fun p => (α : G16) + β * dom16 p != 0
+  let fold := levelA.R.updateClaim pre (α, β) msg cl8
+  let accepted := match distinctRun.2.2 with
+    | some ((cl, m), _) => holds cl m && cl.value != fold.value
+    | none => false
+  (draws, multipliers, accepted)
+
+-- Perturb just the even or odd entry of the first sampled column, or just the single
+-- out-of-domain answer. Keep all other messages and challenges fixed.
+/-- info: (true, false, false, false) -/
+#guard_msgs in
+#eval
+  let tr := distinctRun.1
+  let ⟨pre, msg, r, newWord, z, ans, pos, ρ, rest⟩ := tr
+  let tamper (row : Fin 2) := verify
+    (fun p i => if p = pos (0 : Fin 3) ∧ i = row then word8 p i + 1 else word8 p i) tr
+  let changed := verify word8
+    ⟨pre, msg, r, newWord, z, (fun i j => ans i j + 1), pos, ρ, rest⟩
+  (verify word8 tr, tamper 0, tamper 1, changed)
+
 /-! ## Extraction -/
 
 /-- The single fold raises the agreement threshold from `15` to `16` on the first domain. -/
@@ -342,10 +408,13 @@ def shortParams : BinaryAffineParams G16 1 shortDomain where
   closeMode := .equalDegree
   close := cfgClose
 
+/-- The closing examples use persistence threshold five and list size four. -/
+def closingCert : BinaryAffineCloseCert := ⟨[⟨5, 1, 1, 1⟩], [4]⟩
+
 /-- The fold takes the agreement threshold from `7` to `8`. -/
 def shortCerts : BinaryAffineCerts shortParams where
   levels := ()
-  close := ⟨[⟨5, 1, 1, 1⟩], [4]⟩
+  close := closingCert
 
 /-- At threshold seven, the Johnson condition allows a list of four candidates. -/
 private theorem shortList : JohnsonListBound 8 1 7 4 := by
@@ -359,19 +428,21 @@ private theorem shortList : JohnsonListBound 8 1 7 4 := by
     push_cast
     linarith
 
-/-- The closing fold meets the free-threshold and list-size conditions. -/
-theorem shortSecure : BinaryAffineSecure shortParams 7 shortCerts := by
-  refine ⟨True.intro, ?_⟩
-  change shortCerts.close.Secure 1 shortDomain 7
-  have hc : Fintype.card shortDomain.D.carrier = 8 := Fintype.card_fin 8
+/-- Both fields use the same closing certificate on eight evaluation points. -/
+private theorem closingSecure {F : Type} [Field F] (N : NovelDomain F 1)
+    (hc : Fintype.card N.D.carrier = 8) : closingCert.Secure 1 N 7 := by
   refine ⟨by rw [hc]; decide, ?_, ?_⟩
   · intro j hj
     rw [hc]
     exact BinaryAffineCloseCert.freeThresholdParams_of_checkRounds
-      (cert := shortCerts.close) (by decide +kernel) j hj
+      (cert := closingCert) (by decide +kernel) j hj
   · intro j hj
     rw [hc, Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ hj)]
     exact shortList
+
+/-- The closing fold meets the free-threshold and list-size conditions. -/
+theorem shortSecure : BinaryAffineSecure shortParams 7 shortCerts :=
+  ⟨True.intro, closingSecure shortDomain (Fintype.card_fin 8)⟩
 
 -- The affine term of the joint estimate lies strictly between zero and one.
 /-- info: true -/
@@ -406,13 +477,104 @@ theorem elems16_complete (a : G16) : a ∈ elems16 :=
   (out.2.2.isSome, decide (whirExtract W (binaryAffineBounds shortParams 7 shortCerts)
     elems16 (cl, word) out.1 () = m), decide (state.extractAlong (cl, word) out.1 () = some m))
 
+/-! ## A total error bound below one -/
+
+/-- Eight distinct field elements for evaluating linear polynomials over GF(256). -/
+def domain256 : NovelDomain (ConcreteBTField 3) 1 where
+  D := ⟨Fin 8⟩
+  sampleable := inferInstanceAs (SampleableType (Fin 8))
+  dom := ⟨fun i => ConcreteBTField.ofBitVec (BitVec.ofFin (i.castLE (by decide))),
+    fun _ _ h => Fin.castLE_injective (by decide) (congrArg (fun x => x.toBitVec.toFin) h)⟩
+  β := fun _ => 1
+  hβ := by
+    unfold AdditiveNTT.Coset.Independent
+    decide +kernel
+
+/-- One equal-degree fold followed by three draws and a batched check of arity three. -/
+def params256 : BinaryAffineParams (ConcreteBTField 3) 1 domain256 where
+  kf := 1
+  nf := 1
+  Nf := domain256
+  levels := .nil domain256
+  closeMode := .equalDegree
+  close := { cfgClose with queries := 3, checkArity := 3 }
+
+/-- The same numerical certificate as the small closing example. -/
+def certs256 : BinaryAffineCerts params256 where
+  levels := ()
+  close := closingCert
+
+open scoped ENNReal
+
+/-- The two challenge charges for the equal-degree fold are each at most `1/9`. -/
+private theorem split256 :
+    let e := AffineMode.equalDegree.stageErrors 256 8 1 7 1 3 certs256.close.round
+    e.pre 0 ≤ ENNReal.ofReal (1 / 9) ∧ e.main 0 ≤ ENNReal.ofReal (1 / 9) := by
+  let ε := AffineMode.equalDegree.foldErr 256 8 1 8 ⟨5, 1, 1, 1⟩
+  let r := ε ^ (1 / 2 : ℝ)
+  let δ := max (1 / 256 : ℝ≥0∞) r
+  change ε / δ ≤ ENNReal.ofReal (1 / 9) ∧ δ ≤ ENNReal.ofReal (1 / 9)
+  have count : freeAffineCount 256 8 1 8 1 1 5 = 4873 / 9 := by decide +kernel
+  have floor : johnsonFloor 8 1 8 = 1 := by norm_num [johnsonFloor]
+  have joint : ε ≤ ENNReal.ofReal (1 / 9) ^ 2 := by
+    rw [← ENNReal.ofReal_pow (by norm_num)]
+    apply ENNReal.ofReal_le_ofReal
+    norm_num [count, floor]
+  have hr : r ≤ ENNReal.ofReal (1 / 9) := by
+    have h := ENNReal.rpow_le_rpow joint (show 0 ≤ ((2 : ℕ) : ℝ)⁻¹ by norm_num)
+    rw [ENNReal.pow_rpow_inv_natCast (by decide)] at h
+    simpa [r] using h
+  constructor
+  · apply ENNReal.div_le_of_le_mul
+    calc
+      ε = r * r := by
+        simpa [r, sq] using (ENNReal.rpow_inv_natCast_pow (n := 2) (by decide) ε).symm
+      _ ≤ _ := mul_le_mul' hr (le_max_right _ _)
+  · refine max_le ?_ hr
+    rw [ENNReal.ofReal_div_of_pos (by norm_num), ENNReal.ofReal_one, ENNReal.ofReal_ofNat]
+    exact ENNReal.div_le_div_left (by norm_num) _
+
+/-- The total includes the split charges, the claim error, missed positions and batching. -/
+private theorem total256 :
+    binaryAffineErrorSum params256 7 certs256 ≤ ENNReal.ofReal (4291 / 4608) := by
+  have hq : Fintype.card (ConcreteBTField 3) = 256 := (getBTFResult 3).fieldFintypeCard
+  have hn : Fintype.card domain256.D.carrier = 8 := Fintype.card_fin 8
+  change (0 : ℝ≥0∞) + binaryAffineCloseErrorSum .equalDegree 1 domain256 params256.close 7
+    certs256.close ≤ _
+  simp only [_root_.zero_add, binaryAffineCloseErrorSum, hn, hq, Fin.sum_univ_one,
+    Nat.cast_ofNat, show certs256.close.foldListAt 0 = 4 from rfl, Fin.val_zero]
+  let e := AffineMode.equalDegree.stageErrors 256 8 1 7 1 3 certs256.close.round
+  change e.pre 0 + (e.main 0 + (4 : ℝ≥0∞) * 2 / 256) +
+    binaryAffineMissErr 8 3 7 + binaryAffineBatchErr 256 3 1 ≤ _
+  have hpre : e.pre 0 ≤ ENNReal.ofReal (1 / 9) := split256.1
+  have hmain : e.main 0 ≤ ENNReal.ofReal (1 / 9) := split256.2
+  grw [hpre, hmain]
+  have claim : (4 : ℝ≥0∞) * 2 / 256 = ENNReal.ofReal (8 / 256) := by
+    rw [ENNReal.ofReal_div_of_pos (by norm_num)]
+    norm_num
+  rw [claim]
+  norm_num [binaryAffineMissErr, binaryAffineBatchErr, ← ENNReal.ofReal_add,
+    ENNReal.ofReal_le_ofReal_iff]
+
+/-- The same GF(256) parameters meet the security hypotheses and give total error below one. -/
+theorem secure256 :
+    BinaryAffineSecure params256 7 certs256 ∧ binaryAffineErrorSum params256 7 certs256 < 1 :=
+  ⟨⟨True.intro, closingSecure domain256 (Fintype.card_fin 8)⟩,
+    total256.trans_lt (ENNReal.ofReal_lt_one.mpr (by norm_num))⟩
+
+/-- info: 'WhirBinaryAffineTest.secure256'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms secure256
+
 /-! ## Hypotheses and certificates -/
 
 /-- The numerical hypotheses of completeness hold for rows below `3`: the level has room for one
 round, the folded rows are below `4`, five claims fit the arity, and two positions fit the
 arity of the closing check. -/
 theorem params_complete (mode : AffineMode) : BinaryAffineComplete (params mode) 3 := by
-  cases mode <;> exact ⟨4, ⟨4, by decide, by decide, by decide, rfl⟩, by decide, fun _ => by decide⟩
+  cases mode <;>
+    exact ⟨4, ⟨4, by decide, by decide, by decide, rfl⟩, by decide, fun _ => by decide⟩
 
 /-- Perfect completeness of the test protocol. -/
 example (mode : AffineMode) :
@@ -437,6 +599,15 @@ example : FreeThresholdParams 8 1 (foldThr 6 1 1 0) 5 1 1 (integerRootBudget 1 7
   BinaryAffineLevelCert.freeThresholdParams_of_checkRounds
     (cert := ⟨0, [⟨5, 1, 1, integerRootBudget 1 7 1 1⟩], [], 0⟩) (by decide +kernel) 0
     (by decide)
+
+-- The first fold uses threshold seven and executes at index one. Only the last fold,
+-- at threshold eight, permits a persistence threshold of seven.
+/-- info: (false, true) -/
+#guard_msgs in
+#eval
+  let check (b₀ b₁ : ℕ) := BinaryAffineCloseCert.checkRounds 8 1 6 2
+    ⟨[⟨b₀, 1, 1, 1⟩, ⟨b₁, 1, 1, 1⟩], []⟩
+  (check 5 7, check 7 5)
 
 /-! ## The main theorems -/
 

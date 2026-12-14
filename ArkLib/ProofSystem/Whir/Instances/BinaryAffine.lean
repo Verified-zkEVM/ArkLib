@@ -48,3 +48,5 @@ folding rounds of [CWYZ26] and the novel polynomial basis of [LCH14].
 * [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
     with Super-Fast Verification*][ACFY24]
 -/
+
+@[expose] public section

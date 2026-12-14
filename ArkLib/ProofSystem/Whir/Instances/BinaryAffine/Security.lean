@@ -20,18 +20,19 @@ This module proves the knowledge soundness of binary-field affine WHIR
 hypotheses of the generic theorems (`Whir.whir_rbrKnowledgeSoundness` and its corollaries) with
 the binary-field components:
 
-* the mutual correlated agreement error of each fold round is the free-threshold count of
-  [CWYZ26] (`ReedSolomon.freeAffineCount`), at the persistence threshold, multiplicity and degree
-  budgets of a certificate `Whir.RoundCert`;
-* the candidate lists are bounded by the Johnson bound for interleaved Reed–Solomon codes
-  (`ReedSolomon.card_interleavedAgreementList_code_le_johnson`);
-* the out-of-domain sample has the collision bound of the novel basis
-  (`OutOfDomainSample.novelBasis_collisionBound`);
-* the positions miss with the density bound of `PositionSampler.iid` and `PositionSampler.dedup`;
-* the power schedule is zero evading (`BatchSchedule.power_isZeroEvading`).
+* Each fold uses the free-threshold count of [CWYZ26] (`ReedSolomon.freeAffineCount`)
+  with the persistence threshold, multiplicity and degree budgets of `Whir.RoundCert`.
+  The equal-degree round also includes a Johnson term.
+* The Johnson bound for interleaved Reed–Solomon codes bounds the candidate list sizes
+  (`ReedSolomon.card_interleavedAgreementList_code_le_johnson`).
+* The out-of-domain sample has the collision bound of the novel basis
+  (`OutOfDomainSample.novelBasis_collisionBound`).
+* The miss probability satisfies the density bound of `PositionSampler.iid` and
+  `PositionSampler.dedup`.
+* The power schedule is zero evading (`BatchSchedule.power_isZeroEvading`).
 
-The error of the protocol is then the closed form `Whir.binaryAffineErrorSum`, a sum over the
-levels and the closing stage of the counts above.
+The sum `Whir.binaryAffineErrorSum` gives an upper bound on the protocol error. It adds the
+estimates above over the levels and the closing stage.
 
 ## Main definitions
 
@@ -42,7 +43,7 @@ levels and the closing stage of the counts above.
 * `Whir.BinaryAffineSecure`: the numerical hypotheses of knowledge soundness.
 * `Whir.binaryAffineBounds` gives the computable parameters for extraction.
 * `Whir.binaryAffineErrors` gives the fractional estimates for each stage.
-* `Whir.binaryAffineErrorSum`: the closed-form error.
+* `Whir.binaryAffineErrorSum` gives the closed-form upper bound on the protocol error.
 * `Whir.binaryAffineExtract`, `Whir.binaryAffineKnowledgeStateFunction`: the extractor and the
   state function.
 * `Whir.RoundCert.check`: a Boolean certificate check, sound for `FreeThresholdParams`.
@@ -96,7 +97,13 @@ namespace Whir
 open Interactive Interactive.Choreo Interaction OracleComp PFunctor ReedSolomon
 open scoped ENNReal
 
-/-! ## Certificates -/
+/-! ## Certificates
+
+The protocol executes the folds in decreasing order `j = k - 1, ..., 0`. Both `rounds` and
+`foldList` use the fold index `j`, so their first entries describe the **last** fold.
+Starting from agreement threshold `Ain`, fold `j` takes input at threshold `Ain + (k - j - 1)`
+and produces output at threshold `Ain + (k - j)`.
+-/
 
 /-- **The certificate of one fold round**: the persistence threshold `B`, the multiplicity `m`,
 the `(Y, Z)`-degree budget `D` and the `Z`-degree budget `M` of the free-threshold count
@@ -120,9 +127,11 @@ rounds, the list sizes of the inputs of the fold rounds, and the list size of th
 structure BinaryAffineLevelCert : Type where
   /-- The threshold of the new word. -/
   Aout : ℕ
-  /-- The certificates of the fold rounds, in the order of the rounds. -/
+  /-- Fold certificates indexed by `j`. Index zero certifies the last fold at output
+  threshold `Ain + k`. -/
   rounds : List RoundCert
-  /-- The list sizes of the inputs of the fold rounds, in the order of the rounds. -/
+  /-- Input list bounds indexed by `j`. Index zero bounds the last fold's input at
+  threshold `Ain + k - 1`. -/
   foldList : List ℕ
   /-- The list size of the new word. -/
   listSize : ℕ
@@ -139,9 +148,11 @@ def BinaryAffineLevelCert.foldListAt (cert : BinaryAffineLevelCert) (j : ℕ) : 
 /-- **The certificate of the closing stage**: the certificates of the fold rounds and the list
 sizes of their inputs. -/
 structure BinaryAffineCloseCert : Type where
-  /-- The certificates of the fold rounds, in the order of the rounds. -/
+  /-- Fold certificates indexed by `j`. Index zero certifies the last fold at output
+  threshold `A + k`. -/
   rounds : List RoundCert
-  /-- The list sizes of the inputs of the fold rounds, in the order of the rounds. -/
+  /-- Input list bounds indexed by `j`. Index zero bounds the last fold's input at
+  threshold `A + k - 1`. -/
   foldList : List ℕ
   deriving DecidableEq, Repr
 
@@ -181,7 +192,7 @@ theorem RoundCert.freeThresholdParams_of_checkAffineFoldRound {q κ R k Aend j m
 
 /-- **The check of the fold rounds of a level** of `k` rounds from the threshold `Ain`, on a
 domain of `n` points and the degree bound `d`: every round certificate passes `RoundCert.check`
-at the threshold `foldThr Ain k 1 j` of its round. -/
+at output threshold `foldThr Ain k 1 j`. The check starts with the last fold (`j = 0`). -/
 def BinaryAffineLevelCert.checkRounds (n d Ain k : ℕ) (cert : BinaryAffineLevelCert) : Bool :=
   (List.range k).all fun j => (cert.round j).check n d (foldThr Ain k 1 j)
 
@@ -194,7 +205,8 @@ theorem BinaryAffineLevelCert.freeThresholdParams_of_checkRounds {n d Ain k : �
     (List.all_eq_true.mp h j (List.mem_range.mpr hj))
 
 /-- **The check of the fold rounds of the closing stage** of `k` rounds from the threshold `A`,
-on a domain of `n` points and the degree bound `d`. -/
+on a domain of `n` points and the degree bound `d`. The check starts with the last fold
+(`j = 0`) and tests index `j` at output threshold `foldThr A k 1 j`. -/
 def BinaryAffineCloseCert.checkRounds (n d A k : ℕ) (cert : BinaryAffineCloseCert) : Bool :=
   (List.range k).all fun j => (cert.round j).check n d (foldThr A k 1 j)
 
@@ -271,10 +283,12 @@ structure BinaryAffineLevelCert.Secure {F : Type} [Field F] (k : ℕ) {k' c' : �
   card : 2 ^ (k' + c') ≤ Fintype.card N₀.D.carrier
   /-- The new domain has room for the new message. -/
   newCard : 2 ^ c' ≤ Fintype.card N₁.D.carrier
-  /-- Every fold round has free-threshold parameters. -/
+  /-- The certificate at index `j` applies at the output threshold of fold `j`,
+  which is `Ain + k` for the last fold (`j = 0`). -/
   rounds : ∀ j < k, FreeThresholdParams (Fintype.card N₀.D.carrier) (2 ^ (k' + c') - 1)
     (foldThr Ain k 1 j) (cert.round j).B (cert.round j).m (cert.round j).D (cert.round j).M
-  /-- The input lists of the fold rounds satisfy the Johnson condition. -/
+  /-- The list bound at index `j` satisfies the Johnson condition at the input threshold
+  of fold `j`, which is `Ain + k - 1` for the last fold. -/
   foldList : ∀ j < k, JohnsonListBound (Fintype.card N₀.D.carrier) (2 ^ (k' + c') - 1)
     (foldThr Ain k 1 (j + 1)) (cert.foldListAt j)
   /-- The list of the new word satisfies the Johnson condition. -/
@@ -289,10 +303,12 @@ structure BinaryAffineCloseCert.Secure {F : Type} [Field F] (k : ℕ) {n : ℕ}
     (N : NovelDomain F n) (A : ℕ) (cert : BinaryAffineCloseCert) : Prop where
   /-- The domain has room for the folded message. -/
   card : 2 ^ n ≤ Fintype.card N.D.carrier
-  /-- Every fold round has free-threshold parameters. -/
+  /-- The certificate at index `j` applies at the output threshold of fold `j`,
+  which is `A + k` for the last fold (`j = 0`). -/
   rounds : ∀ j < k, FreeThresholdParams (Fintype.card N.D.carrier) (2 ^ n - 1)
     (foldThr A k 1 j) (cert.round j).B (cert.round j).m (cert.round j).D (cert.round j).M
-  /-- The input lists of the fold rounds satisfy the Johnson condition. -/
+  /-- The list bound at index `j` satisfies the Johnson condition at the input threshold
+  of fold `j`, which is `A + k - 1` for the last fold. -/
   foldList : ∀ j < k, JohnsonListBound (Fintype.card N.D.carrier) (2 ^ n - 1)
     (foldThr A k 1 (j + 1)) (cert.foldListAt j)
 
@@ -469,8 +485,8 @@ noncomputable def BinaryAffineLevels.errorSum {k kf n nf : ℕ} {N : NovelDomain
 
 variable {k n : ℕ} {N : NovelDomain F n}
 
-/-- **The closed-form error of binary-field affine WHIR** from the threshold `Ain`: the errors of
-the levels, then the error of the closing stage at the threshold of the last word. Every term is
+/-- **The closed-form error bound for binary-field affine WHIR** from the threshold `Ain`.
+The sum includes the level bounds and the closing bound at the last threshold. Every term is
 explicit: the free-threshold counts `freeAffineCount` of the fold rounds, the claim errors of the
 fold lists, the novel-basis collision errors, the density miss errors and the power-schedule
 errors. -/
@@ -526,8 +542,8 @@ private theorem close_error_eq (mode : AffineMode) (k : ℕ) {n : ℕ}
       tailErrorSum, AffineMode.stageErrors,
       evasionError, BatchSchedule.evasionProbBound, BatchSchedule.power, binaryAffineBatchErr]
 
-/-- **The generic error sum is at most the closed form.** The sum `whirErrorSum` of the estimates in
-`binaryAffineErrors` is at most `binaryAffineErrorSum`. -/
+/-- The generic error sum `whirErrorSum` for `binaryAffineErrors` is at most the closed-form
+bound `binaryAffineErrorSum`. -/
 theorem binaryAffineWhirErrorSum_le (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) :
     whirErrorSum (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
@@ -1029,8 +1045,8 @@ theorem binaryAffine_srKnowledgeSoundnessWithResources
     {Payload : ExtractInput F N.D k n → FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain →
       Type}
     {statement : SROutcome whirAmbient (ExtractInput F N.D k n)
-      (whirSpec (binaryAffineWhirSpec P)).toPlain Payload (ExtractOutput (binaryAffineWhirSpec P)) →
-      Option (ExtractOutput (binaryAffineWhirSpec P))}
+      (whirSpec (binaryAffineWhirSpec P)).toPlain Payload
+      (ExtractOutput (binaryAffineWhirSpec P)) → Option (ExtractOutput (binaryAffineWhirSpec P))}
     {witness : ∀ stmt path,
       TranscriptAt plainRoles (whirSpec (binaryAffineWhirSpec P)).toPlain path →
       ExtractOutput (binaryAffineWhirSpec P) → Payload stmt path → Option DecodedWit}

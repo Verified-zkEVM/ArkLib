@@ -57,9 +57,9 @@ variable {F : Type} [Field F] {ι : Type} {c : ℕ}
 
 /-- **The combination at an earlier seed.** The input is the statement of the read phase, with
 the old word and the new word as oracles. The verifier checks the arity of a fixed
-schedule or selects the schedule for the pending claims, then combines them with the coefficients of
-the seed `ρ`, which it drew before the read. The output keeps only the new word. The checks and
-the combination are those of `batchStage`. -/
+schedule or selects a schedule by claim count. It combines the claims using the seed `ρ`
+drawn before the read. The output keeps only the new word. The checks and the combination
+are those of `batchStage`. -/
 def deferredCombine {Bo Bn : OracleBundle} {R : FoldingRound F ι c} {C : Type} {t : ℕ}
     (B : BatchSchedule F C t) (ρ : C) :
     BatchMode F C → Choreo.OracleScript (ReadStmt R) (Bo.sum Bn) (LinearClaim F c) Bn

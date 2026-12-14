@@ -104,7 +104,7 @@ abbrev encoding (N : NovelDomain F c) : ProductEncoding F c N.D.carrier :=
   ProductEncoding.novelBasis N.dom c N.β N.hβ
 
 /-- **The novel-basis code** of a domain: the evaluable code of its encoding, the Reed–Solomon
-code of degree `2 ^ c` on the domain. -/
+code of degree below `2 ^ c` (at most `2 ^ c - 1`) on the domain. -/
 abbrev code (N : NovelDomain F c) : EvaluableCode F c N.D.carrier :=
   N.encoding.toEvaluableCode
 
