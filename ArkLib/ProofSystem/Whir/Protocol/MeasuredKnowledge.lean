@@ -68,13 +68,17 @@ on the selected path. The declared read price covers one lookup, independent of 
   output witness, so the state function has the output witness `Unit`. Every output witness
   decodes to `()` for free. The output relation of the verifier must imply `whirOutRel`, which in
   the deferred terminal mode asks that the final claim holds on the low coefficients.
-* **What the budget charges.** Each round encodes the witness and compares it with the folded
-  columns once. With row width `N` and loss `l`, at most `(N + l).choose l` trials solve for all
-  rows and check the resulting messages. Each solve uses the scalar arithmetic program for
-  Gaussian elimination. Each check charges for encoding, agreement, folding and comparison.
-  Supported rounds also charge for checking zero padding. The model counts one lookup per
-  folding output symbol and one read per virtual symbol. It excludes the implementation of
-  those lookups, index operations, list construction and control flow.
+* **What the budget charges.** Each round builds one weight table. At each domain point the
+  encoding supplies `c` opaque evaluations `E.factor l (E.dom y)`. Each costs one lookup tick.
+  The program charges two multiplications and two additions per bit for the two bit factors,
+  then `c` multiplications for each of the `N = 2 ^ c` tensor products in the row. The witness
+  encoding, trial matrices and candidate encodings share this table.
+  For loss `l`, at most `(N + l).choose l` trials read a matrix and all right-hand sides,
+  charging one tick per entry before the scalar operations of simultaneous Gaussian elimination.
+  The budget also covers the encoding multiply-adds, agreement tests, virtual symbol reads,
+  fold lookups, folded message comparisons and any zero-padding checks. The model counts one
+  lookup per folding output symbol. It excludes the internals of supplied evaluators and virtual
+  reads, index operations, list construction and control flow.
 * **Computability.** The extractor `whirExtract` is computable. The state function carries the
   proof `WhirTerminal` and the predicate `Marks`. Lean erases both during compilation. The
   resource theorems use `WhirErrors` for the probability bounds.
@@ -260,12 +264,12 @@ def whirMeasuredStages (W : WhirSpec F D k C) (P : WhirBounds W A)
       (fun _ => budgetAtMost_closeStageMeasuredStages W.close P.close (mark 0) hsec.close))
 
 /-- Each root or step charges at most the sum of all level searches. The leaf charges for
-the closing search. The bound allows every search to examine its entire candidate list. -/
+the closing search. Each round includes one weight table and all trial reads and solves. -/
 def whirMoveBudget (W : WhirSpec F D k C) (moves : ℕ) : ArithmeticCost :=
   foldExtractCost W.close.R.loss (Fintype.card W.Df.carrier) W.close.p true W.kf +
     moves • whirLevelsCost W.levels + whirLevelsCost W.levels
 
-/-- Charge the root, each move of the transcript and the closing search. -/
+/-- Charge the root, each move and the closing search, including their table and read costs. -/
 def whirExtractCostBound (W : WhirSpec F D k C)
     (tr : OracleTranscript (whirSpec W)) : ArithmeticCost :=
   whirMoveBudget W (completeSpine oracleRoles tr).length

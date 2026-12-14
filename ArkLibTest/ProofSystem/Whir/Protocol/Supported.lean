@@ -26,6 +26,28 @@ open Whir Interactive Interactive.Choreo OracleComp
 
 private instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 
+-- With one position retained, each recursive branch can stop at the forced suffix.
+/-- info: 20 -/
+#guard_msgs in
+#eval (sublistsLenPruned 19 (List.range 20)).length
+
+-- Three points each require two factor lookups, four additions and twelve multiplications.
+/-- info: ([3, 11, 13, 8], 6, 12, 36) -/
+#guard_msgs in
+#eval
+  let dom : Fin 3 ↪ ZMod 17 := ⟨fun i => i.val, by decide⟩
+  let E := ProductEncoding.powMultilinear dom 2
+  let (W, cost) := CompPoly.profileArithmetic (CandidateSearch.weightTableProgram E)
+  (List.ofFn (W.val 2), cost .metadata, cost .add, cost .mul)
+
+-- Four sample points supply a square matrix and two right-hand sides.
+/-- info: (16, 8) -/
+#guard_msgs in
+#eval
+  let read := fun n => CompPoly.profileArithmetic
+    (CandidateSearch.readMatrix (fun i : Fin n => fun k : Fin 4 => (i.val + k.val : ZMod 17)))
+  ((read 4).2 .metadata, (read 2).2 .metadata)
+
 /-- Decode the monomial at width `D` in a four-coefficient buffer. -/
 def recover (D : ℕ) : List (ZMod 17) :=
   let dom : Fin 17 ↪ ZMod 17 := ⟨fun i => i.val, by decide⟩
@@ -45,7 +67,8 @@ def recover (D : ℕ) : List (ZMod 17) :=
 
 -- Corrupt one of the first five columns while preserving its fold. All five trials run
 -- four pivots each. Only the trial discarding the corruption recovers the supported rows.
-/-- info: ([0, 0, 1, 0, 0, 0, 0, 0], 20, 1940) -/
+-- The 914 ticks cover 34 factor lookups, 5 * 24 input reads and 20 * 38 solver steps.
+/-- info: ([0, 0, 1, 0, 0, 0, 0, 0], 20, 1940, 914, 2094) -/
 #guard_msgs in
 #eval
   let dom : Fin 17 ↪ ZMod 17 := ⟨fun i => i.val, by decide⟩
@@ -56,7 +79,7 @@ def recover (D : ℕ) : List (ZMod 17) :=
   let v := p.program.view ![0, 0, 1, 0]
   let result := (simulateQ ((p.program.queryImpl v).withAddCost p.program.cost)
     (p.program.program v)).runAdd
-  (List.ofFn result.1, result.2 .inv, p.budget .inv)
+  (List.ofFn result.1, result.2 .inv, p.budget .inv, result.2 .metadata, p.budget .metadata)
 
 end WhirProtocolTest.Supported
 
@@ -122,3 +145,24 @@ info: 'Whir.CandidateSearch.roundCost_le' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.CandidateSearch.roundCost_le
+
+/--
+info: 'Whir.sublistsLenPruned_eq_sublistsLen' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.sublistsLenPruned_eq_sublistsLen
+
+/--
+info: 'Whir.CandidateSearch.weightTableProgram_cost' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.CandidateSearch.weightTableProgram_cost
+
+/--
+info: 'Whir.CandidateSearch.readMatrix_cost' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.CandidateSearch.readMatrix_cost
