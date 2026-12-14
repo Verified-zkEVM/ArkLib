@@ -26,13 +26,14 @@ the word `g + (α + β x) f` at a challenge `(α, β)`. Let `Λ₀, Λ₁` be `F
 `t`-tuples of polynomials. The round's claim on a pair `(F₀, G₀)` is `Λ₀ F₀ + Λ₁ G₀ = c`. After
 the fold, the claim on a tuple `P` becomes
 `(1 - α) Λ₀ P + α Λ₁ P = u₀ + α (c - u₀) + α² v + β c₀ + α β (c₁ - c₀)`
-(`ReedSolomon.ClaimHolds`), where `u₀, v, c₀, c₁` are claimed values.
+(`ReedSolomon.AffineFoldClaimHolds`), where `u₀, v, c₀, c₁` are claimed values.
 
 This file counts the challenges `(α, β)` that escape. A challenge escapes
-(`ReedSolomon.foldBadR`) when some tuple `P` of degree at most `d` agrees with the fold on at
-least `A` columns, every near pair of its agreement set satisfies a predicate `Bp`, and the new
-claim holds. A near pair (`ReedSolomon.NearPair`) is a pair of tuples of degree at most `d` that
-agrees with `(f, g)` on the agreement set except on at most one column. The escape set uses
+(`ReedSolomon.badRelativeAffineFoldChallenges`) when some tuple `P` of degree at most `d` agrees
+with the fold on at least `A` columns, every near pair of its agreement set satisfies a predicate
+`Bp`, and the new claim holds. A near pair (`ReedSolomon.IsInterleavedNearPair`) is a pair of
+tuples of degree at most `d` that agrees with `(f, g)` on the agreement set except on at most
+one column. The escape set uses
 classical membership, because it quantifies over tuples of polynomials and accepts an arbitrary
 predicate `Bp` without a decision procedure. It is a mathematical count, not a program.
 
@@ -47,27 +48,30 @@ serves any invariant on pairs.
 
 The exceptional set of `ReedSolomon.IsInterleavedAffineExceptional` requires witnesses `U` of
 degree `< d`. At `d = 0` this forces `U = 0`, while the natural-number bound `d - 1 = 0` allows
-constant `U`. The set `ReedSolomon.IsInterleavedAffineExceptionalNat` uses the bound
+constant `U`. The set `ReedSolomon.IsInterleavedAffineExceptionalDegreeLE` uses the bound
 `degree U ≤ (d - 1 : ℕ)` and is contained in the first set. The count
-`ReedSolomon.card_foldBadR_le_of_degree_le` with this smaller set is at least as strong as
-`ReedSolomon.card_foldBadR_le`, and strictly stronger at `d = 0`. The two coincide for `d ≥ 1`.
+`ReedSolomon.card_badRelativeAffineFoldChallenges_le_of_degree_le` with this smaller set is at
+least as strong as `ReedSolomon.card_badRelativeAffineFoldChallenges_le`, and strictly stronger
+at `d = 0`. The two coincide for `d ≥ 1`.
 
 ## Main definitions
 
-* `ReedSolomon.ClaimHolds`: the folded claim holds for a tuple.
-* `ReedSolomon.NearPair`: a pair of low-degree tuples agreeing with `(f, g)` except on at most
-  one column.
-* `ReedSolomon.foldBadR`: the relative escape set of a fold round.
-* `ReedSolomon.IsInterleavedAffineExceptionalNat`: exceptional tuples with the witness degree
+* `ReedSolomon.AffineFoldClaimHolds`: the folded claim holds for a tuple.
+* `ReedSolomon.IsInterleavedNearPair`: a pair of low-degree tuples agreeing with `(f, g)` except
+  on at most one column.
+* `ReedSolomon.badRelativeAffineFoldChallenges`: the relative escape set of a fold round.
+* `ReedSolomon.IsInterleavedAffineExceptionalDegreeLE`: exceptional tuples with the witness degree
   bound `d - 1` taken in `ℕ`.
 
 ## Main statements
 
-* `ReedSolomon.card_foldBadR_le`: at most `|exceptional challenges| + 2 J q` escapes.
-* `ReedSolomon.card_foldBadR_le_of_degree_le`: the same count with the exceptional challenges of
-  `ReedSolomon.IsInterleavedAffineExceptionalNat`, which is the source bound at `d = 0`.
-* `ReedSolomon.card_foldBadR_le_nAff'`: at admissible integer parameters, at most
-  `integerAffineCount + 2 J q` escapes.
+* `ReedSolomon.card_badRelativeAffineFoldChallenges_le`: at most
+  `|exceptional challenges| + 2 J q` escapes.
+* `ReedSolomon.card_badRelativeAffineFoldChallenges_le_of_degree_le`: the same count with the
+  exceptional challenges of `ReedSolomon.IsInterleavedAffineExceptionalDegreeLE`, which is the
+  source bound at `d = 0`.
+* `ReedSolomon.card_badRelativeAffineFoldChallenges_le_integerAffineCount`: at admissible integer
+  parameters, at most `integerAffineCount + 2 J q` escapes.
 
 ## References
 
@@ -90,13 +94,13 @@ variable {F : Type*} [Field F] [DecidableEq F] {ι : Type*} [Fintype ι] {t : �
 /-- **The folded claim.** The tuple `P` satisfies
 `(1 - α) Λ₀ P + α Λ₁ P = u₀ + α (c - u₀) + α² v + β c₀ + α β (c₁ - c₀)` for the challenge
 `(α, β)` and the claimed values `c, u₀, v, c₀, c₁`. -/
-def ClaimHolds (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F) (α β c u₀ v c₀ c₁ : F) (P : Fin t → F[X]) :
-    Prop :=
+def AffineFoldClaimHolds (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F) (α β c u₀ v c₀ c₁ : F)
+    (P : Fin t → F[X]) : Prop :=
   (1 - α) * Λ₀ P + α * Λ₁ P = u₀ + α * (c - u₀) + α ^ 2 * v + β * c₀ + α * β * (c₁ - c₀)
 
 /-- **A near pair.** The pair `p = (F₀, G₀)` has every row of both halves of degree at most `d`,
 and agrees with `(f, g)` on all of the column set `S` except at most one column. -/
-def NearPair (domain : ι ↪ F) (f g : Fin t → ι → F) (d : ℕ) (S : Finset ι)
+def IsInterleavedNearPair (domain : ι ↪ F) (f g : Fin t → ι → F) (d : ℕ) (S : Finset ι)
     (p : (Fin t → F[X]) × (Fin t → F[X])) : Prop :=
   (∀ r, (p.1 r).degree ≤ d) ∧ (∀ r, (p.2 r).degree ≤ d) ∧
     #(S.filter fun x ↦ ∃ r, (p.1 r).eval (domain x) ≠ f r x ∨ (p.2 r).eval (domain x) ≠ g r x) ≤ 1
@@ -105,20 +109,21 @@ open Classical in
 /-- **The relative escapes of a fold round.** The challenges `(α, β)` for which some tuple `P`
 of degree at most `d` agrees with `g + (α + β x) f` on at least `A` columns, every near pair of
 the agreement set of `P` satisfies `Bp`, and `P` satisfies the folded claim. -/
-noncomputable def foldBadR [Fintype F] (domain : ι ↪ F) (f g : Fin t → ι → F) (A d : ℕ)
-    (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F) (c u₀ v c₀ c₁ : F)
+noncomputable def badRelativeAffineFoldChallenges [Fintype F] (domain : ι ↪ F)
+    (f g : Fin t → ι → F) (A d : ℕ) (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F) (c u₀ v c₀ c₁ : F)
     (Bp : (Fin t → F[X]) × (Fin t → F[X]) → Prop) : Finset (F × F) :=
   univ.filter fun s ↦ ∃ P : Fin t → F[X], (∀ r, (P r).degree ≤ d) ∧
     A ≤ #(interleavedAgreementSet domain g f s.1 s.2 P) ∧
-      (∀ p, NearPair domain f g d (interleavedAgreementSet domain g f s.1 s.2 P) p → Bp p) ∧
-        ClaimHolds Λ₀ Λ₁ s.1 s.2 c u₀ v c₀ c₁ P
+      (∀ p, IsInterleavedNearPair domain f g d (interleavedAgreementSet domain g f s.1 s.2 P) p →
+        Bp p) ∧
+        AffineFoldClaimHolds Λ₀ Λ₁ s.1 s.2 c u₀ v c₀ c₁ P
 
 /-- **Exceptional tuples with the witness degree bound taken in `ℕ`.** This is
 `ReedSolomon.IsInterleavedAffineExceptional` with the second witness required to satisfy
 `degree ≤ d - 1`, where `d - 1` is the natural-number subtraction, in place of `degree < d`.
 The two bounds agree for `d ≥ 1`. At `d = 0`, the first allows constant second witnesses and the
 second allows only the zero polynomial, so fewer tuples are exceptional here. -/
-def IsInterleavedAffineExceptionalNat (domain : ι ↪ F) (f g : Fin t → ι → F) (d A s : ℕ)
+def IsInterleavedAffineExceptionalDegreeLE (domain : ι ↪ F) (f g : Fin t → ι → F) (d A s : ℕ)
     (α β : F) (P : Fin t → F[X]) : Prop :=
   (∀ r, (P r).degree ≤ d) ∧ A ≤ #(interleavedAgreementSet domain f g α β P) ∧
     ∀ F₀ G₀ : Fin t → F[X], (∀ r, (F₀ r).degree ≤ d) →
@@ -126,9 +131,9 @@ def IsInterleavedAffineExceptionalNat (domain : ι ↪ F) (f g : Fin t → ι �
         ¬ IsInterleavedLossWitness domain f g s α β P F₀ G₀
 
 /-- A near pair on at least `A` columns belongs to the list at threshold `A - 1`. -/
-private theorem NearPair.mem_pairList [Finite F] {domain : ι ↪ F} {f g : Fin t → ι → F}
+private theorem IsInterleavedNearPair.mem_pairList [Finite F] {domain : ι ↪ F} {f g : Fin t → ι → F}
     {A d : ℕ} {S : Finset ι} {p : (Fin t → F[X]) × (Fin t → F[X])}
-    (hp : NearPair domain f g d S p) (hA : A ≤ #S) :
+    (hp : IsInterleavedNearPair domain f g d S p) (hA : A ≤ #S) :
     p ∈ pairList domain f g (A - 1) d := by
   obtain ⟨hF, hG, hloss⟩ := hp
   rw [ReedSolomon.mem_pairList]
@@ -207,7 +212,7 @@ open Classical in
 /-- For a pair violating the original claim, at most `2 |F|` challenges satisfy the fold claim. -/
 private theorem card_fold_claim_le [Fintype F] (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F)
     (c u₀ v c₀ c₁ : F) (V U : Fin t → F[X]) (hviol : Λ₀ V + Λ₁ U ≠ c) :
-    #{s : F × F | ClaimHolds Λ₀ Λ₁ s.1 s.2 c u₀ v c₀ c₁
+    #{s : F × F | AffineFoldClaimHolds Λ₀ Λ₁ s.1 s.2 c u₀ v c₀ c₁
       (fun r ↦ U r + affineMultiplier s.1 s.2 * V r)} ≤ 2 * Fintype.card F := by
   let XV := fun r ↦ X * V r
   refine le_trans (card_le_card ?_) (card_fold_quadratic_le (Λ₀ U - u₀)
@@ -215,7 +220,7 @@ private theorem card_fold_claim_le [Fintype F] (Λ₀ Λ₁ : (Fin t → F[X]) �
     (Λ₀ XV - c₀) (Λ₁ XV - Λ₀ XV - (c₁ - c₀)) ?_)
   · intro s hs
     have h := (mem_filter.mp hs).2
-    simp only [ClaimHolds, map_affine_fold] at h
+    simp only [AffineFoldClaimHolds, map_affine_fold] at h
     refine mem_filter.mpr ⟨mem_univ _, ?_⟩
     unfold XV
     linear_combination h
@@ -229,34 +234,36 @@ Suppose `n d < (A - 1)²`, and every pair of the list `pairList domain f g (A - 
 satisfies `Bp` violates the claim `Λ₀ F₀ + Λ₁ G₀ = c`. Then for all claimed values `u₀, v, c₀, c₁`,
 at most `|exceptional challenges of (g, f)| + 2 J(n, d, A - 1) q` challenges escape, where the
 exceptional challenges are those with a tuple satisfying
-`ReedSolomon.IsInterleavedAffineExceptionalNat` at loss one. This is the source bound and it
+`ReedSolomon.IsInterleavedAffineExceptionalDegreeLE` at loss one. This is the source bound and it
 covers `d = 0`. -/
-theorem card_foldBadR_le_of_degree_le [Fintype F] (domain : ι ↪ F) (f g : Fin t → ι → F)
-    {A d : ℕ} (hgap : Fintype.card ι * d < (A - 1) * (A - 1))
+theorem card_badRelativeAffineFoldChallenges_le_of_degree_le [Fintype F] (domain : ι ↪ F)
+    (f g : Fin t → ι → F) {A d : ℕ} (hgap : Fintype.card ι * d < (A - 1) * (A - 1))
     (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F) (c : F)
     (Bp : (Fin t → F[X]) × (Fin t → F[X]) → Prop)
     (hviol : ∀ p ∈ pairList domain f g (A - 1) d, Bp p → Λ₀ p.1 + Λ₁ p.2 ≠ c)
     (u₀ v c₀ c₁ : F) :
-    #(foldBadR domain f g A d Λ₀ Λ₁ c u₀ v c₀ c₁ Bp) ≤
-      #{s : F × F | ∃ P, IsInterleavedAffineExceptionalNat domain g f d A 1 s.1 s.2 P} +
+    #(badRelativeAffineFoldChallenges domain f g A d Λ₀ Λ₁ c u₀ v c₀ c₁ Bp) ≤
+      #{s : F × F | ∃ P, IsInterleavedAffineExceptionalDegreeLE domain g f d A 1 s.1 s.2 P} +
         2 * Code.pairwiseJohnsonListBound (Fintype.card ι) d (A - 1) * Fintype.card F := by
   classical
   let pairs := (pairList domain f g (A - 1) d).filter Bp
   let claims (p : (Fin t → F[X]) × (Fin t → F[X])) := univ.filter fun s : F × F ↦
-    ClaimHolds Λ₀ Λ₁ s.1 s.2 c u₀ v c₀ c₁ (fun r ↦ p.2 r + affineMultiplier s.1 s.2 * p.1 r)
+    AffineFoldClaimHolds Λ₀ Λ₁ s.1 s.2 c u₀ v c₀ c₁
+      (fun r ↦ p.2 r + affineMultiplier s.1 s.2 * p.1 r)
   let exc : Finset (F × F) :=
-    {s | ∃ P, IsInterleavedAffineExceptionalNat domain g f d A 1 s.1 s.2 P}
-  have hsub : foldBadR domain f g A d Λ₀ Λ₁ c u₀ v c₀ c₁ Bp ⊆ exc ∪ pairs.biUnion claims := by
+    {s | ∃ P, IsInterleavedAffineExceptionalDegreeLE domain g f d A 1 s.1 s.2 P}
+  have hsub : badRelativeAffineFoldChallenges domain f g A d Λ₀ Λ₁ c u₀ v c₀ c₁ Bp ⊆
+      exc ∪ pairs.biUnion claims := by
     intro s hs
     obtain ⟨P, hP, hA, hpull, hclaim⟩ := (mem_filter.mp hs).2
-    by_cases hE : IsInterleavedAffineExceptionalNat domain g f d A 1 s.1 s.2 P
+    by_cases hE : IsInterleavedAffineExceptionalDegreeLE domain g f d A 1 s.1 s.2 P
     · exact mem_union_left _ (mem_filter.mpr ⟨mem_univ _, P, hE⟩)
     obtain ⟨U, V, hU, hV, hfold, hloss⟩ : ∃ U V : Fin t → F[X],
         (∀ r, (U r).degree ≤ d) ∧ (∀ r, (V r).degree ≤ ((d - 1 : ℕ) : WithBot ℕ)) ∧
         IsInterleavedLossWitness domain g f 1 s.1 s.2 P U V := by
       by_contra hno
       exact hE ⟨hP, hA, fun U V hU hV hw ↦ hno ⟨U, V, hU, hV, hw⟩⟩
-    have hnear : NearPair domain f g d (interleavedAgreementSet domain g f s.1 s.2 P)
+    have hnear : IsInterleavedNearPair domain f g d (interleavedAgreementSet domain g f s.1 s.2 P)
         (V, U) := by
       have hle : ((d - 1 : ℕ) : WithBot ℕ) ≤ d := WithBot.coe_le_coe.mpr (Nat.sub_le d 1)
       refine ⟨fun r ↦ (hV r).trans hle, hU, ?_⟩
@@ -283,16 +290,18 @@ open Classical in
 Then for all claimed values `u₀, v, c₀, c₁`, at most
 `|exceptional challenges of (g, f)| + 2 J(n, d, A - 1) q` challenges escape, where the
 exceptional challenges are those with an exceptional tuple at loss one. -/
-theorem card_foldBadR_le [Fintype F] (domain : ι ↪ F) (f g : Fin t → ι → F) {A d : ℕ}
+theorem card_badRelativeAffineFoldChallenges_le [Fintype F] (domain : ι ↪ F)
+    (f g : Fin t → ι → F) {A d : ℕ}
     (hgap : Fintype.card ι * d < (A - 1) * (A - 1))
     (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F) (c : F)
     (Bp : (Fin t → F[X]) × (Fin t → F[X]) → Prop)
     (hviol : ∀ p ∈ pairList domain f g (A - 1) d, Bp p → Λ₀ p.1 + Λ₁ p.2 ≠ c)
     (u₀ v c₀ c₁ : F) :
-    #(foldBadR domain f g A d Λ₀ Λ₁ c u₀ v c₀ c₁ Bp) ≤
+    #(badRelativeAffineFoldChallenges domain f g A d Λ₀ Λ₁ c u₀ v c₀ c₁ Bp) ≤
       #{s : F × F | ∃ P, IsInterleavedAffineExceptional domain g f d A 1 s.1 s.2 P} +
         2 * Code.pairwiseJohnsonListBound (Fintype.card ι) d (A - 1) * Fintype.card F := by
-  refine (card_foldBadR_le_of_degree_le domain f g hgap Λ₀ Λ₁ c Bp hviol u₀ v c₀ c₁).trans
+  refine (card_badRelativeAffineFoldChallenges_le_of_degree_le domain f g hgap Λ₀ Λ₁ c Bp hviol
+    u₀ v c₀ c₁).trans
     (Nat.add_le_add (card_le_card ?_) le_rfl)
   intro s hs
   obtain ⟨P, hP, hA, hno⟩ := (mem_filter.mp hs).2
@@ -307,18 +316,19 @@ theorem card_foldBadR_le [Fintype F] (domain : ι ↪ F) (f g : Fin t → ι →
 satisfies `Bp` violates the claim `Λ₀ F₀ + Λ₁ G₀ = c`. Then at most
 `integerAffineCount q n d A m D B + 2 J(n, d, A - 1) q` challenges escape, in `ℚ`, where
 `q = |F|` and `n` is the domain size. -/
-theorem card_foldBadR_le_nAff' [Fintype F] (domain : ι ↪ F) (f g : Fin t → ι → F)
+theorem card_badRelativeAffineFoldChallenges_le_integerAffineCount [Fintype F]
+    (domain : ι ↪ F) (f g : Fin t → ι → F)
     {A d m D B : ℕ} (hgap : Fintype.card ι * d < (A - 1) * (A - 1))
     (hadm : IntegerAffineParams (Fintype.card ι) d A m D B)
     (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F) (c : F)
     (Bp : (Fin t → F[X]) × (Fin t → F[X]) → Prop)
     (hviol : ∀ p ∈ pairList domain f g (A - 1) d, Bp p → Λ₀ p.1 + Λ₁ p.2 ≠ c)
     (u₀ v c₀ c₁ : F) :
-    (#(foldBadR domain f g A d Λ₀ Λ₁ c u₀ v c₀ c₁ Bp) : ℚ) ≤
+    (#(badRelativeAffineFoldChallenges domain f g A d Λ₀ Λ₁ c u₀ v c₀ c₁ Bp) : ℚ) ≤
       integerAffineCount (Fintype.card F) (Fintype.card ι) d A m D B +
         2 * (Code.pairwiseJohnsonListBound (Fintype.card ι) d (A - 1) : ℚ) *
           (Fintype.card F : ℚ) := by
-  have h := card_foldBadR_le domain f g hgap Λ₀ Λ₁ c Bp hviol u₀ v c₀ c₁
+  have h := card_badRelativeAffineFoldChallenges_le domain f g hgap Λ₀ Λ₁ c Bp hviol u₀ v c₀ c₁
   refine le_trans ?_ (add_le_add
     (card_interleavedAffineExceptional_le_integerAffineCount domain g f hadm) le_rfl)
   exact_mod_cast h
