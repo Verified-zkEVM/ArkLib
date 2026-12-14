@@ -183,9 +183,8 @@ message `m'` is the only candidate that satisfies the pending claims, `m'` is no
 virtual old word, and the encoding of `m'` agrees with the virtual old word on every position of
 `O.order ch`. The sample then misses every position at which `m'` is exposed. -/
 def positionsChalBad (x : X × B.Data) (ch : C) : Prop :=
-  ∃ m', CandidateRel C' k' A' gword claims x m' ∧
-    (∀ m'', CandidateRel C' k' A' gword claims x m'' → m'' = m') ∧
-      ¬ CloseTo C₀ A (vword x) m' ∧ ∀ p ∈ O.order ch, C₀.enc m' p = vword x p
+  ∃ m', UniqueCandidateRel C' k' A' gword claims x m' ∧
+    ¬ CloseTo C₀ A (vword x) m' ∧ ∀ p ∈ O.order ch, C₀.enc m' p = vword x p
 
 /-- **The bad events of `positions`.** The only node is the challenge of the sampler. -/
 def positionsBadEvents (x : X × B.Data) : BadEventTree oracleRoles (positionsSpec C) :=
@@ -223,7 +222,7 @@ theorem positions_knowledgeTerminal (x : X × B.Data)
     · exact Or.inl (Or.inl ⟨hw, hclose⟩)
     by_cases hmulti : MultiCandidate C' k' A' gword claims x
     · exact Or.inl (Or.inr hmulti)
-    refine Or.inr (Or.inl ⟨w, hw, ?_, hclose, hagree⟩)
+    refine Or.inr (Or.inl ⟨w, ⟨hw, ?_⟩, hclose, hagree⟩)
     exact fun m hm => by_contra fun hne => hmulti ⟨m, w, hne, hm, hw⟩
   · exact Or.inl (Or.inr hmulti)
 
@@ -264,11 +263,11 @@ theorem prob_positionsBad_le {δ : ℝ≥0∞}
     Pr{let ch ← $ᵗ C}[positionsChalBad O C' k' A' gword claims C₀ A vword x ch] ≤ δ := by
   classical
   by_cases h : ∃ ch, positionsChalBad O C' k' A' gword claims C₀ A vword x ch
-  · obtain ⟨_, m, _, huniq, hfar, _⟩ := h
+  · obtain ⟨_, m, ⟨_, huniq⟩, hfar, _⟩ := h
     let good := univ.filter fun p => C₀.enc m p = vword x p
     refine le_trans ?_ (hmiss good (lt_of_not_ge hfar))
     refine (prEvent_mono _ _ (fun ch => ∀ p ∈ S.sample ch, p ∈ good) ?_).trans ?_
-    · rintro ch ⟨m', hm', _, _, hagree⟩ p hp
+    · rintro ch ⟨m', ⟨hm', _⟩, _, hagree⟩ p hp
       obtain rfl := huniq m' hm'
       rw [← O.sample_eq] at hp
       exact mem_filter.mpr ⟨mem_univ _, hagree p hp⟩

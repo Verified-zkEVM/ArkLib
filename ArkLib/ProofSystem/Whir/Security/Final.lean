@@ -65,11 +65,10 @@ knowledge soundness of each closing stage of `Stage/Final.lean`.
   prover sent. Its output relation asks the input relation `rel` of the *sent* message, and ignores
   the output witness. The extractor returns the sent message `tr.1`, which is the clear message of
   the transcript.
-* **The checks give the input relation.** `finalCheck` and the batched checks have an input
-  relation that says the pending claims hold on the message and that a relation `Q` holds. A
-  transcript on which the checks pass gives the claims, so the terminal condition reads `hchk`, the
-  hypothesis that every check of the script holds. The relation `Q` on the message, the oracle data
-  and the prover's state passes through, and the extractor is the identity.
+* **What passing the checks establishes.** A passing `finalCheck` establishes `AllHold` for the
+  pending claims. A passing batched check establishes the combined claim. If any pending claim
+  fails, the seed is a bad event. In both cases the output relation supplies `Q`, and the extractor
+  returns the output witness unchanged.
 * **Batching is one message.** The batched checks have one seed and one message, so the union bound
   of `Security/Batch.lean` has one term. The theorems take that the error vector of the message
   is reachable (`hreach`), which holds for the `power`, `independent` and `eqTensor` schedules.

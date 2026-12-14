@@ -85,7 +85,7 @@ theorem not_closeTo : ¬ CloseTo E1.toEvaluableCode 3 vw (line 1 2) := by
 theorem positionsChalBad_inside :
     positionsChalBad (X := Unit) (B := OracleBundle.empty) O1 E1.toEvaluableCode 0 4
       (fun _ => w) (fun _ => []) E1.toEvaluableCode 3 (fun _ => vw) ((), ()) (fun _ => 0) := by
-  refine ⟨line 1 2, ?_, ?_, not_closeTo, ?_⟩
+  refine ⟨line 1 2, ⟨?_, ?_⟩, not_closeTo, ?_⟩
   · refine ⟨?_, by simp [AllHold]⟩
     simp only [candidates_w]
     simp
@@ -102,7 +102,7 @@ theorem positionsChalBad_inside :
 theorem not_positionsChalBad_outside :
     ¬ positionsChalBad (X := Unit) (B := OracleBundle.empty) O1 E1.toEvaluableCode 0 4
       (fun _ => w) (fun _ => []) E1.toEvaluableCode 3 (fun _ => vw) ((), ()) (fun _ => 5) := by
-  rintro ⟨m, hm, huniq, -, hall⟩
+  rintro ⟨m, ⟨hm, _⟩, -, hall⟩
   have hmem := hm.1
   simp only [candidates_w, Finset.mem_singleton] at hmem
   subst hmem
