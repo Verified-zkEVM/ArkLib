@@ -38,10 +38,10 @@ verifier projection drops prover updates.
 * **Knowledge.** `Plonk.plonk_circuit_extractAlong` maps the knowledge state function of
   `Plonk.plonk_extractAlong`. `KnowledgeStateFunction.comap` decodes the extracted wire table with
   `circuitWitness`, and `KnowledgeStateFunction.weakenInput` replaces the image relation with the
-  circuit relation. Both keep the local bounds (`BoundedAt.comap`, `BoundedAt.weakenInput`), and
-  the extraction equation follows from `KnowledgeStateFunction.extractAlong_comap` and
-  `KnowledgeStateFunction.extractAlong_weakenInput`. The straight-line theorems follow from
-  `Plonk.classicalKnowledgeSoundnessWith_of_extractAlong`.
+  circuit relation. Both keep the local bounds (`BoundedAtPrefixDraw.comap`,
+  `BoundedAtPrefixDraw.weakenInput`), and the extraction equation follows from
+  `KnowledgeStateFunction.extractAlong_comap` and `KnowledgeStateFunction.extractAlong_weakenInput`.
+  The straight-line theorems follow from `Plonk.classicalKnowledgeSoundnessWith_of_extractAlong`.
 
 ## Main definitions
 
@@ -208,7 +208,7 @@ satisfying private assignment, the verifier accepts only after a bad challenge. 
 `plonk_rbrSoundness` for the same verifier and the same input language. -/
 theorem plonk_circuit_rbrSoundness :
     (oracleVerifier (plonkCircuit ix)).rbrSoundness {q | ∃ z, circuitRelation ix q z} Set.univ
-      ⟨uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) := by
+      (plonkError ix) := by
   rw [oracleVerifier_plonkCircuit, circuitLanguage_eq]
   exact plonk_rbrSoundness ix
 
@@ -240,7 +240,7 @@ theorem plonk_circuit_extractAlong :
         (fun _ => Fin (ix.m - ix.ℓ) → F) (circuitRelation ix)
         (fun stmt tr _ => (oracleVerifier (plonkCircuit ix)).validAcceptance stmt tr
           {out | out ∈ Set.univ}),
-      K.LocallyBoundedOfNodes ⟨uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
+      K.LocallyBounded ⟨uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
       ∀ stmt tr, K.extractAlong stmt tr () = some (circuitWitness ix stmt.1 tr.1) := by
   obtain ⟨K, hK, hext⟩ := plonk_extractAlong ix
   have hin : ∀ stmt z, (∃ a, wireRelation ix (id stmt) a ∧ circuitWitness ix stmt.1 a = z) →
@@ -259,11 +259,11 @@ theorem plonk_circuit_extractAlong :
 `plonkError ix`, when `F` is finite and the challenges are uniform. The theorem forgets the
 extractor equation of `plonk_circuit_extractAlong`. -/
 theorem plonk_circuit_rbrKnowledgeSoundness :
-    (oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundnessOfNodes (circuitRelation ix)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨uniformDraw (plonkProtocolSpec ix)⟩
+    (oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundness (circuitRelation ix)
+      (fun _ _ out (_ : Unit) => out ∈ Set.univ)
       (plonkError ix) := by
   obtain ⟨K, hK, -⟩ := plonk_circuit_extractAlong ix
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _).mpr ⟨K, hK⟩
+  exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff _ _ _ _ _).mpr ⟨K, hK⟩
 
 /-- **Knowledge soundness of PLONK for the circuit relation, with its extractor**, with error
 `(7N - 3) / |F|`, when `F` is finite and the challenges are uniform (D20, section 6.5). For every

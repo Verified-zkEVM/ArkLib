@@ -14,7 +14,7 @@ A protocol is *round-by-round sound* [CCHLRRW19] when there is a *state function
 partial transcripts with four properties. It is false at the start for every statement outside
 the language. No prover message turns a false state true. A challenge turns a false state true
 only with small probability. A full transcript whose state is false is not accepted, so every
-accepted transcript ends in a true state. `Interactive.rbrSoundness` states this with a state
+accepted transcript ends in a true state. `Interactive.rbrSoundnessUsing` states this with a state
 function indexed by a cursor into the protocol and a partial transcript at that cursor. For a
 verifier with an output language, "accepted" means *valid acceptance*: the verifier accepts and
 its output lies in the output language.
@@ -33,10 +33,10 @@ three properties above:
 Together they say that a prover who starts from a false state reaches an accepted transcript only
 if some challenge turns the state true.
 
-`RBRSoundnessTree.toRbrSoundness` turns a tree for each statement outside the language into a
-state function (`RBRSoundnessTree.stateAt`) and proves `Interactive.rbrSoundness`. Writing a tree
-is easier than writing a state function: each state is stated where its moves are in scope, with
-no cursor or partial-transcript indexing. This suits both protocols whose state depends only on
+`RBRSoundnessTree.toRbrSoundnessUsing` turns a tree for each statement outside the language into a
+state function (`RBRSoundnessTree.stateAt`) and proves `Interactive.rbrSoundnessUsing`. Writing a
+tree is easier than writing a state function: each state is stated where its moves are in scope,
+with no cursor or partial-transcript indexing. This suits both protocols whose state depends only on
 the last round, such as Sum-check, and protocols whose state depends on the whole history, such as
 FRI.
 
@@ -58,10 +58,11 @@ plain protocols (`PlainPoly`, `plainRoles`) and oracle protocols (`OraclePoly`, 
 
 ## Main statements
 
-* `RBRSoundnessTree.toRbrSoundness`: a tree for each statement outside the language gives
-  `Interactive.rbrSoundness`.
-* `RBRSoundnessTree.verifier_rbrSoundness`, `RBRSoundnessTree.oracleVerifier_rbrSoundness`: the
-  same for `Verifier.rbrSoundness` and `OracleVerifier.rbrSoundness`.
+* `RBRSoundnessTree.toRbrSoundnessUsing`: a tree for each statement outside the language gives
+  `Interactive.rbrSoundnessUsing`.
+* `RBRSoundnessTree.verifier_rbrSoundnessUsing`,
+  `RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing`: the same for `Verifier.rbrSoundnessUsing` and
+  `OracleVerifier.rbrSoundnessUsing`.
 
 ## Implementation notes
 
@@ -499,7 +500,7 @@ theorem stateAt_challengeBound {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P r
 the false state, then the protocol is round-by-round sound for `language` with errors `ε`. The
 state function is `stateAt` of the tree of each statement outside the language, and `True` on the
 language. -/
-theorem toRbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
+theorem toRbrSoundnessUsing {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {StmtIn : Type} {protocol : FreeM P Unit}
     (language : Set StmtIn)
     (accepts : StmtIn → Generic.Transcript roles protocol → Prop)
@@ -507,7 +508,7 @@ theorem toRbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0
     (ε : ChallengeNode roles protocol → ℝ≥0∞)
     (build : ∀ stmt ∉ language,
       RBRSoundnessTree roles protocol False (accepts stmt) draw ε) :
-    Interactive.rbrSoundness roles protocol language accepts draw ε := by
+    Interactive.rbrSoundnessUsing roles protocol language accepts draw ε := by
   classical
   refine ⟨{
     toFun := fun pathPrefix history stmt =>
@@ -533,7 +534,7 @@ theorem toRbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0
 
 /-- A plain verifier is round-by-round sound when every statement outside `inputLanguage` has a
 tree from the false state for the predicate "the verifier accepts validly". -/
-theorem verifier_rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+theorem verifier_rbrSoundnessUsing {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -543,12 +544,12 @@ theorem verifier_rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     (build : ∀ stmt ∉ inputLanguage,
       RBRSoundnessTree plainRoles protocol False
         (fun tr => V.validAcceptance impl stmt tr outputLanguage) draw ε) :
-    V.rbrSoundness impl inputLanguage outputLanguage draw ε :=
-  toRbrSoundness plainRoles inputLanguage _ draw ε build
+    V.rbrSoundnessUsing impl inputLanguage outputLanguage draw ε :=
+  toRbrSoundnessUsing plainRoles inputLanguage _ draw ε build
 
 /-- An oracle verifier is round-by-round sound when every statement outside `inputLanguage` has a
 tree from the false state for the predicate "the verifier accepts validly". -/
-theorem oracleVerifier_rbrSoundness {protocol : OracleProtocolSpec} {StmtIn StmtOut : Type}
+theorem oracleVerifier_rbrSoundnessUsing {protocol : OracleProtocolSpec} {StmtIn StmtOut : Type}
     {In Out : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
     (inputLanguage : Set (StmtIn × In.Data))
@@ -558,9 +559,9 @@ theorem oracleVerifier_rbrSoundness {protocol : OracleProtocolSpec} {StmtIn Stmt
     (build : ∀ x ∉ inputLanguage,
       RBRSoundnessTree oracleRoles protocol False
         (fun tr => V.validAcceptance x tr outputLanguage) draw ε) :
-    V.rbrSoundness inputLanguage outputLanguage draw ε := by
-  rw [OracleVerifier.rbrSoundness_iff]
-  exact toRbrSoundness oracleRoles inputLanguage _ draw ε build
+    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε := by
+  rw [OracleVerifier.rbrSoundnessUsing_iff]
+  exact toRbrSoundnessUsing oracleRoles inputLanguage _ draw ε build
 
 end RBRSoundnessTree
 

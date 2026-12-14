@@ -279,11 +279,11 @@ variable [IsDomain R] [Fintype R] [SampleableType R]
 which is at most `deg / |R|` at every challenge (`Codec.sumcheckRbrError_le`), for every codec, when
 `R` is a finite commutative semiring satisfying `IsDomain R` and the challenges are uniform. Each
 round is round-by-round sound (`roundWith_rbrSoundness`), and
-`Choreo.rbrSoundness_repeatDown_uniform` composes the rounds. -/
+`Choreo.rbrSoundness_repeatDown` composes the rounds. -/
 theorem sumcheckWith_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith D C n)).rbrSoundness (S.language D n)
-      (S.language D 0) ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) :=
-  Choreo.rbrSoundness_repeatDown_uniform (T := fun k => R × S.Stmt k) (B := S.Oracle)
+      (S.language D 0) (C.sumcheckRbrError n) :=
+  Choreo.rbrSoundness_repeatDown (T := fun k => R × S.Stmt k) (B := S.Oracle)
     (W := fun _ => Unit) (p := fun _ => C.roundProtocolSpec) n (fun k => S.roundWith D C k)
     (S.sumcheckWith D C 0) (S.language D) _ (fun k => S.roundWith_rbrSoundness D C k)
     (S.sumcheck_zero_rbrSoundness D)
@@ -296,22 +296,23 @@ theorem sumcheckWith_soundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith D C n)).soundness
       (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩) (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundness_le (S.sumcheckWith_rbrSoundness D C n)
+  Choreo.soundness_of_rbrSoundnessUsing_le (S.sumcheckWith_rbrSoundness D C n)
     (C.sum_challengeNodesOn_sumcheckRbrError_le n)
 
 /-- **Round-by-round knowledge soundness of the loop with a codec**, with witness `Unit` and the
 errors of `sumcheckWith_rbrSoundness`, for every codec. Each round is round-by-round knowledge
-sound by `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`, and
-`Choreo.rbrKnowledgeSoundness_repeatDown_uniform` composes the rounds. -/
+sound by `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`, and
+`Choreo.rbrKnowledgeSoundness_repeatDown` composes the rounds. -/
 theorem sumcheckWith_rbrKnowledgeSoundness (n : ℕ) :
-    (Choreo.oracleVerifier (S.sumcheckWith D C n)).rbrKnowledgeSoundnessOfNodes
+    (Choreo.oracleVerifier (S.sumcheckWith D C n)).rbrKnowledgeSoundness
       (fun c (_ : Unit) => c ∈ S.language D n) (fun _ _ out (_ : Unit) => out ∈ S.language D 0)
-      ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) :=
-  Choreo.rbrKnowledgeSoundness_repeatDown_uniform (T := fun k => R × S.Stmt k) (B := S.Oracle)
+      (C.sumcheckRbrError n) :=
+  Choreo.rbrKnowledgeSoundness_repeatDown (T := fun k => R × S.Stmt k) (B := S.Oracle)
     (W := fun _ => Unit) (p := fun _ => C.roundProtocolSpec) (Wit := fun _ => Unit) n
     (fun k => S.roundWith D C k) (S.sumcheckWith D C 0) (fun k c _ => c ∈ S.language D k) _
-    (fun k => Choreo.rbrKnowledgeSoundness_of_rbrSoundness (S.roundWith_rbrSoundness D C k))
-    (Choreo.rbrKnowledgeSoundness_of_rbrSoundness (S.sumcheck_zero_rbrSoundness D))
+    (fun k => Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
+      (S.roundWith_rbrSoundness D C k))
+    (Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing (S.sumcheck_zero_rbrSoundness D))
 
 end Soundness
 

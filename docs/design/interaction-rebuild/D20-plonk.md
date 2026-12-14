@@ -404,7 +404,7 @@ structure GrandProduct (F : Type) [Field F] [DecidableEq F] (Stmt : Type) (In : 
   `dN = dQ = 3 (N − 1)`, which gives `4 (N − 1)`.
 - **Completeness.** `grandProduct_perfectlyComplete`, from `honestAccumulator_relation`, which needs
   nonzero denominators and `0 < N`.
-- **Soundness.** `grandProduct_rbrSoundness`, error `0`. The verifier draws no challenge. When the
+- **Soundness.** `grandProduct_rbrSoundnessUsing`, error `0`. The verifier draws no challenge. When the
   products differ, no `Z` with `Z(1) = 1` satisfies the recurrence: both endpoints of the
   telescoping product use `Z(1) = 1` (`accumulator_products_eq`).
 
@@ -449,7 +449,7 @@ abbrev powerBatch (polys : Fin k → Stmt → In.Data → F<(d + 1)) (B : Residu
   the bound.
   For `k = 0` there is no false input.
 - **Knowledge.** `generatorBatch_rbrKnowledgeSoundness` follows from the soundness theorem by
-  `Choreo.rbrKnowledgeSoundness_of_rbrSoundness` (`Choreo/Knowledge.lean:312`), with witness `Unit`.
+  `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing` (`Choreo/Knowledge.lean:312`), with witness `Unit`.
 
 **The shared soundness lemma (follow-up 2 on #1769).** Spartan's `batch` and the zero-check's
 `drawEqPoint` have the same shape as `generatorBatch`: the verifier draws one seed, and the output
@@ -480,7 +480,7 @@ states this shape once and proves its soundness once.
 - The second PR of follow-up 2 proves `IsGeneratorBatch` for the other two stages and rebuilds
   their soundness theorems on the shared lemma, with unchanged statements.
   - `Spartan.isGeneratorBatch_batch`: Spartan's `batch` with the independent generator, error vector
-    `v - rowValuesAt pp x o`. `Spartan.batch_rbrSoundness` rewrites `batchDraw` to `uniformDraw`
+    `v - rowValuesAt pp x o`. `Spartan.batch_rbrSoundnessUsing` rewrites `batchDraw` to `uniformDraw`
     (`uniformDraw_batchProtocolSpec`) and applies `IsGeneratorBatch.rbrSoundness` with the bound
     `prob_dotProduct_independentGenerator_eq_zero`. The stage-specific proof
     `Spartan.prob_batchedValue_eq_le` is replaced by the corollary `Spartan.prob_batchedValue_eq`
@@ -490,10 +490,10 @@ states this shape once and proves its soundness once.
   - `Sumcheck.Summand.isGeneratorBatch_drawEqPoint`: `drawEqPoint` with `eqGenerator R k`, error
     vector the values of the summand on the cube. The bridge
     `mem_eqWeighted_language_iff_dotProduct_eqGenerator` reads the output claim as the batch
-    `eq(τ, ·) ⬝ᵥ v = 0`. `drawEqPoint_rbrSoundness` applies the shared lemma with
+    `eq(τ, ·) ⬝ᵥ v = 0`. `drawEqPoint_rbrSoundnessUsing` applies the shared lemma with
     `prob_dotProduct_eqGenerator_eq_zero_le`.
   - `Sumcheck.Summand.isGeneratorBatch_drawEqFactoredPoint`: Gruen's step, with the same error
-    vector through `mem_eqFactored_language_iff_eqWeighted`. `drawEqFactoredPoint_rbrSoundness`
+    vector through `mem_eqFactored_language_iff_eqWeighted`. `drawEqFactoredPoint_rbrSoundnessUsing`
     goes through the shared lemma too. The Schwartz–Zippel bound of the zero-check,
     `prob_mem_eqWeighted_language_le` (Lemma 4.3 of Spartan), keeps its statement as a corollary
     of the bridge and `prob_dotProduct_eqGenerator_eq_zero_le`. The eq generator's bound is now
@@ -567,7 +567,7 @@ points `rootsOfUnityPoints ω hω` and `evalNodal z = z ^ N − 1`. Its certific
   the nonzero difference vanishes at `ζ` (`prob_eval_eq_mul_nodal_le`, `:97`, which takes
   `S.card ≤ d`, `natDegree f ≤ d` and `natDegree q ≤ d − S.card`; the degree of the difference is
   bounded by `natDegree_sub_mul_nodal_le`, `:84`).
-- **Knowledge.** `zeroTest_rbrKnowledgeSoundness` follows by `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`.
+- **Knowledge.** `zeroTest_rbrKnowledgeSoundness` follows by `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`.
   The straight-line theorem names its extractor, as the legacy
   `oracleVerifier_knowledgeSoundnessWith` (`Component/QuotientZeroTest.lean:264`) names
   `rbrExtractor` (`:164`). The witness is `Unit`, and the extractor is the constant one:
@@ -584,11 +584,11 @@ points `rootsOfUnityPoints ω hω` and `evalNodal z = z ^ N − 1`. Its certific
   `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`
   (`Security/Implications/KnowledgeSoundness.lean:584`), not the existential Choreo wrapper:
 
-  1. `OracleVerifier.rbrSoundness_iff` (`Security/RoundByRound/Soundness.lean:276`) turns
+  1. `OracleVerifier.rbrSoundnessUsing_iff` (`Security/RoundByRound/Soundness.lean:276`) turns
      `zeroTest_rbrSoundness` into a soundness state function `S` with its local bound.
   2. `S.toKnowledgeStateFunction` (`Security/RoundByRound/KnowledgeOfSoundness.lean:66`) installs
      the root extractor `some ()` and the constant step maps, and
-     `locallyBoundedOfNodes_toKnowledgeStateFunction` (`:87`) transfers the bound.
+     `locallyBounded_toKnowledgeStateFunction` (`:87`) transfers the bound.
   3. The bridge certifies `S.toKnowledgeStateFunction.oracleStraightLineExtractor` with the decoder
      map `fun _ _ _ => some ()` and the decoder premise at `d := ()`. A new public lemma
      `extractAlong_toKnowledgeStateFunction` states `extractAlong = some ()` on every transcript.
@@ -606,7 +606,7 @@ points `rootsOfUnityPoints ω hω` and `evalNodal z = z ^ N − 1`. Its certific
 ### 4.6 The seams of PLONK
 
 Two seams join a generic language to a PLONK-specific one. PLONK proves each as a set equality and
-rewrites with it before `rbrSoundness_bind`:
+rewrites with it before `rbrSoundnessUsing_bind`:
 
 - `copyFingerprint_outLanguage`: the output language of line 2 is
   `(accumulatorFactors ix).inLanguage H`, by definition of `accumulatorFactors ix`, whose frame is
@@ -683,7 +683,7 @@ theorem plonk_soundness :
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 
 theorem plonk_rbrKnowledgeSoundness :
-    (Choreo.oracleVerifier (plonk ix)).rbrKnowledgeSoundnessOfNodes (wireRelation ix)
+    (Choreo.oracleVerifier (plonk ix)).rbrKnowledgeSoundnessUsing (wireRelation ix)
       (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩
       (plonkError ix)
 
@@ -693,7 +693,7 @@ theorem plonk_extractAlong :
         (wireRelation ix)
         (fun stmt tr _ => (Choreo.oracleVerifier (plonk ix)).validAcceptance stmt tr
           {out | out ∈ Set.univ}),
-      K.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
+      K.LocallyBounded ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
       ∀ stmt tr, K.extractAlong stmt tr () = some tr.1
 
 theorem plonk_knowledgeSoundnessWith :
@@ -779,9 +779,9 @@ theorem to keep the exact sum.
 
 Lines 1 and 3 draw no challenge and add no error. Along every path the errors sum to
 `(7N − 3) / |F|` (`sum_plonkError_le`, from `Assembly.error_sum`, `Assembly/Data.lean:23`). The
-legacy `n` is the full domain size, here `N`. `Choreo.rbrSoundness_bind` (`Choreo/Soundness.lean:108`)
+legacy `n` is the full domain size, here `N`. `Choreo.rbrSoundnessUsing_bind` (`Choreo/Soundness.lean:108`)
 composes the samplers and node errors with `combineDraw`. `uniformDraw_append` (`Choreo/Draw.lean:254`)
-gives the sampler equation, and `soundness_of_rbrSoundness_le` (`Choreo/Soundness.lean:346`) sums
+gives the sampler equation, and `soundness_of_rbrSoundnessUsing_le` (`Choreo/Soundness.lean:346`) sums
 along paths. The errors are defined into `ℝ≥0∞`, and the proofs transport the legacy arithmetic with
 the cardinality of `F`.
 
@@ -857,11 +857,11 @@ theorem plonk_circuit_extractAlong :
         (fun _ => Fin (ix.m - ix.ℓ) → F) (circuitRelation ix)
         (fun stmt tr _ => (Choreo.oracleVerifier (plonkCircuit ix)).validAcceptance stmt tr
           {out | out ∈ Set.univ}),
-      K.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
+      K.LocallyBounded ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
       ∀ stmt tr, K.extractAlong stmt tr () = some (circuitWitness ix stmt.1 tr.1)
 
 theorem plonk_circuit_rbrKnowledgeSoundness :
-    (Choreo.oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundnessOfNodes (circuitRelation ix)
+    (Choreo.oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundnessUsing (circuitRelation ix)
       (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩
       (plonkError ix)
 
@@ -900,16 +900,16 @@ languages. A satisfying circuit witness gives a satisfying wire table by `inputR
    (fun _ _ w => w) (fun _ _ _ h => h)` (`Composition/RoundByRoundKnowledge.lean:86`) keeps the
    history states, the step maps and the leaf map of `K`. Its root relation is
    `fun stmt z => ∃ a, wireRelation ix stmt a ∧ circuitWitness ix stmt.1 a = z`.
-   `BoundedAt.comap` (`:135`) keeps each local bound.
+   `BoundedAtPrefixDraw.comap` (`:135`) keeps each local bound.
 3. Widen the root relation. `K₂ := K₁.widen (circuitRelation ix) hwiden`, where `hwiden` turns the
    image relation into the circuit relation by `relation_circuitExtractor` (`Assembly/Data.lean:105`)
    and `inputRelation_iff_polynomialRelation` (`:87–102`). `widen` changes only the root obligation
-   and keeps the states, and `BoundedAt.widen` keeps each local bound by `rfl`.
+   and keeps the states, and `BoundedAtPrefixDraw.widen` keeps each local bound by `rfl`.
 4. The extractor equation. `extractAlong_comap` and `extractAlong_widen` give
    `K₂.extractAlong stmt tr () = (K.extractAlong stmt tr ()).map (circuitWitness ix stmt.1)`, which
    is `some (circuitWitness ix stmt.1 tr.1)` by step 1.
 
-`KnowledgeStateFunction.widen`, `BoundedAt.widen`, `extractAlong_comap` and `extractAlong_widen` are
+`KnowledgeStateFunction.widen`, `BoundedAtPrefixDraw.widen`, `extractAlong_comap` and `extractAlong_widen` are
 new, in `ArkLib/Interactive/Security/Composition/RoundByRoundKnowledge.lean` next to `condition` and
 `comap`. `plonk_circuit_rbrKnowledgeSoundness` forgets the extractor equation. The straight-line
 theorems follow by the four steps of section 6.3 with `K₂`. Step 3 there rewrites the extractor to
@@ -1135,11 +1135,11 @@ transcript-only family that covers both bits (two of two), with a decidable pred
 `plonk_completeness_circuit`.
 
 **Round-by-round soundness.** Each stage after line 1 has a round-by-round soundness theorem from
-its bad events (`oracleVerifier_rbrSoundness_of_badEvents`, `Security/Implications/BadEvents.lean:147`)
-between the claims of the seam table. `rbrSoundness_bind` composes lines 2 to 5 into
+its bad events (`oracleVerifier_rbrSoundnessUsing_of_badEvents`, `Security/Implications/BadEvents.lean:147`)
+between the claims of the seam table. `rbrSoundnessUsing_bind` composes lines 2 to 5 into
 `plonkAfterWitness_rbrSoundness`, with the two set equalities of section 4.6 at the seams.
-`attachWitness_rbrSoundness` (`AttachWitness.lean:150`) adds line 1.
-`soundness_of_rbrSoundness_le` and `sum_plonkError_le` give `plonk_soundness`.
+`attachWitness_rbrSoundnessUsing` (`AttachWitness.lean:150`) adds line 1.
+`soundness_of_rbrSoundnessUsing_le` and `sum_plonkError_le` give `plonk_soundness`.
 
 **Knowledge.** `attachWitness_bind_extractAlong` (`AttachWitness.lean:179`) applied to
 `plonkAfterWitness_rbrSoundness` and the pointwise `hL` of section 6.1 gives `plonk_extractAlong`.
@@ -1345,7 +1345,7 @@ prove more general results than PLONK needs, and the blueprint states them
 |---|---|---|
 | zero test over any certified finite domain | generalized: `zeroTest` takes `FiniteDomainQuotient.Domain`, and the subgroup domain is an instance (section 4.5) | cheap: the honest quotient, the degree lemma and the probability bound already work over any finite set |
 | zero test on one polynomial oracle | generalized: `Residual.ofOracle` is that input (section 4.1) | cheap: a residual whose evaluator makes one query |
-| zero test, fixed-prefix round-by-round knowledge and ordinary knowledge with the named extractor `rbrExtractor.foldExtractor` (`Component/QuotientZeroTest.lean:164`, `:264`) | generalized: `zeroTest_rbrKnowledgeSoundness`, and `zeroTest_knowledgeSoundnessWith` for the named constant extractor `fun _ _ _ => OptionT.mk (pure (some ()))` (section 4.5) | cheap: `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`, then the explicit-state #1766 bridge on `toKnowledgeStateFunction`; the round-by-round statement becomes nodewise, and both extractors return the only witness `()` |
+| zero test, fixed-prefix round-by-round knowledge and ordinary knowledge with the named extractor `rbrExtractor.foldExtractor` (`Component/QuotientZeroTest.lean:164`, `:264`) | generalized: `zeroTest_rbrKnowledgeSoundness`, and `zeroTest_knowledgeSoundnessWith` for the named constant extractor `fun _ _ _ => OptionT.mk (pure (some ()))` (section 4.5) | cheap: `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`, then the explicit-state #1766 bridge on `toKnowledgeStateFunction`; the round-by-round statement becomes nodewise, and both extractors return the only witness `()` |
 | batching with a zero-evading generator over any seed type with `[SampleableType S]` | generalized: `generatorBatch G`, with `powerBatch` as the instance, and the same single instance on `S` (section 4.4) | cheap: `prob_zeroOn_generatorBatch_le_of_pointwise` and `prob_zeroOn_generatorBatch_le` already take `G` and only `[SampleableType S]` |
 | batching on an arbitrary finite domain | generalized: `H` is any `Finset F` | cheap: no lemma uses the subgroup |
 | batching, fixed-prefix round-by-round knowledge | generalized: `generatorBatch_rbrKnowledgeSoundness` | cheap: the same `Unit` lemma |
@@ -1442,7 +1442,7 @@ others, and decision 12 follows decision 7 of #1769, which the maintainer accept
    ArkLib also has a multilinear check of the same kind of claim: the Sum-check zero-check on the
    Boolean cube. `ProofSystem/Sumcheck/ZeroCheck.lean` defines its language
    (`Sumcheck.Summand.zeroCheckLanguage`) and the reduction `zeroCheckReduction`. The
-   reduction draws `τ` (`drawEqPoint`, with `drawEqPoint_rbrSoundness`) and runs Sum-check on the
+   reduction draws `τ` (`drawEqPoint`, with `drawEqPoint_rbrSoundnessUsing`) and runs Sum-check on the
    claim `∑ y, eq(τ, y) · G(y) = 0`. `Summand.zeroCheck` in `Checked.lean` adds the final check.
    Spartan runs the draw and the weighted Sum-check stages itself. Hachi has a
    second multilinear zero-check in `Commitments/Functional/Hachi/ZeroCheck/`. `VanishingCheck/`
@@ -1568,7 +1568,7 @@ depend on PR 0 and can start at once.
    `plonk_circuit_knowledgeSoundnessWith`, `plonk_circuit_knowledgeSoundness`, with the
    definitions `plonkExtractor`, `plonkDecoder`, `plonkOutputRelation`, `circuitRelation`,
    `honestWireTable`, `circuitWitness`, `plonkCircuit` and `plonkCircuitExtractor`. Adds
-   `KnowledgeStateFunction.widen`, `BoundedAt.widen`, `extractAlong_comap` and `extractAlong_widen`
+   `KnowledgeStateFunction.widen`, `BoundedAtPrefixDraw.widen`, `extractAlong_comap` and `extractAlong_widen`
    to `Interactive/Security/Composition/RoundByRoundKnowledge.lean`. Uses the merged #1766. Its
    tests evaluate `plonkExtractor` and `plonkCircuitExtractor` directly on a transcript of an
    accepted run, and test rejection through the extraction game or an outcome wrapper that branches

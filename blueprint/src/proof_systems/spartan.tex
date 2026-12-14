@@ -125,7 +125,7 @@ round-by-round error charged to each challenge of that line, where $q = |\mathbb
 \begin{theorem}[Soundness]
     \label{thm:spartan_soundness}
     \lean{Spartan.totalError, Spartan.error_ledger, Spartan.sum_spartanError_le,
-      Spartan.spartan_soundness, Interactive.Choreo.soundness_of_rbrSoundness_le}
+      Spartan.spartan_soundness, Interactive.Choreo.soundness_of_rbrSoundnessUsing_le}
     \leanok
     \uses{thm:spartan_rbr}
     Along every path of the protocol the per-challenge errors sum to at most
@@ -137,7 +137,7 @@ round-by-round error charged to each challenge of that line, where $q = |\mathbb
     error $(4\ell_m + 2\ell_n + 1)/q$ for the instances that have no satisfying witness. The
     soundness game draws a fresh uniform challenge at every challenge node
     (\texttt{.ofStateless}). The proof applies the interaction-layer theorem
-    \texttt{Interactive.Choreo.soundness\_of\_rbrSoundness\_le}: if a verifier is round-by-round
+    \texttt{Interactive.Choreo.soundness\_of\_rbrSoundnessUsing\_le}: if a verifier is round-by-round
     sound and the errors along every path sum to at most $E$, it is sound with error $E$.
 \end{theorem}
 

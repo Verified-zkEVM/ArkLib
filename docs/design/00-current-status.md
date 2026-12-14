@@ -297,7 +297,7 @@ core contained and lists the modules under `ArkLib/ProofSystem/Sumcheck/` that s
 |---|---|---|
 | Sumcheck at CompPoly carriers: one `Choreo` round per variable and the `k`-round chain, with perfect completeness and, over a finite integral domain `R` with uniform challenges, RBR soundness and soundness with error `k * deg` over the size of `R`; the chain outputs its final claim for a downstream check | since #1731, the theorems of the next row over `oracleSummand` | #1719 |
 | Sumcheck over any summand (`Summand`: public statement, oracles and the law `poly_fix`), with the same completeness and soundness theorems for every summand; each round sends its polynomial in the clear; plain Sumcheck is `oracleSummand` ([D14](interaction-rebuild/D14-sumcheck-summands.md)) | `Summand.round` in `Sumcheck/` (#1731); the loop `Summand.sumcheck` with `Summand.sumcheck_completeness`, `Summand.sumcheck_rbrSoundness`, `Summand.sumcheck_soundness` and `Summand.sumcheck_rbrKnowledgeSoundness` in `Sumcheck/Loop.lean` (this branch, which replaces the stage chain `Summand.chain` of #1731) | #1731, this branch |
-| Sum-check with its final check and the zero-check as `Choreo` protocol blocks: `Summand.checkedSumcheck` runs the loop and then `FinalEval.finalCheck`; `Summand.zeroCheck` runs `zeroCheckReduction` (`drawEqPoint`, which draws `τ`, then the loop over `G.eqWeighted`) and then the final check. The two blocks and `zeroCheckReduction` are perfectly complete and round-by-round sound, sound and round-by-round knowledge sound, with the errors composed by `Choreo.rbrSoundness_bind` and `Choreo.rbrKnowledgeSoundness_bind` | `Summand.checkedSumcheck_completeness`, `checkedSumcheck_rbrSoundness`, `checkedSumcheck_soundness`, `checkedSumcheck_rbrKnowledgeSoundness`, and the same four for `zeroCheck`, in `Sumcheck/Checked.lean`; the same four for `zeroCheckReduction` in `Sumcheck/ZeroCheck.lean` | this branch |
+| Sum-check with its final check and the zero-check as `Choreo` protocol blocks: `Summand.checkedSumcheck` runs the loop and then `FinalEval.finalCheck`; `Summand.zeroCheck` runs `zeroCheckReduction` (`drawEqPoint`, which draws `τ`, then the loop over `G.eqWeighted`) and then the final check. The two blocks and `zeroCheckReduction` are perfectly complete and round-by-round sound, sound and round-by-round knowledge sound, with the errors composed by `Choreo.rbrSoundnessUsing_bind` and `Choreo.rbrKnowledgeSoundnessUsing_bind` | `Summand.checkedSumcheck_completeness`, `checkedSumcheck_rbrSoundness`, `checkedSumcheck_soundness`, `checkedSumcheck_rbrKnowledgeSoundness`, and the same four for `zeroCheck`, in `Sumcheck/Checked.lean`; the same four for `zeroCheckReduction` in `Sumcheck/ZeroCheck.lean` | this branch |
 | Summand combinators: the product `Summand.mul` of two summands with independent oracles, and the summand `c · eq(τ, ·) · G` of zero-checks and Spartan's first Sumcheck (`Summand.eqWeighted`) for the Boolean domain, with the computable `eq` polynomial, its correspondence with `MvPolynomial.eqPolynomial`, its value, its degree bound `1` and its first variable fixed; both get the security theorems of `Summand` ([D14](interaction-rebuild/D14-sumcheck-summands.md) section 6, items 1 and 5) | `Summand.mul`, `Summand.mem_mul_language`, `Summand.eqWeighted`, `Summand.mem_eqWeighted_language`, `Summand.IsFixInvariant.eqWeighted` in `Sumcheck/Summand.lean`; `CMvPolynomial.eqPolynomial`, `CMvPolynomial.fromCMvPolynomial_eqPolynomial`, `CMvPolynomial.eval_eqPolynomial`, `CMvPolynomial.degreeOf_eqPolynomial_le`, `CMvPolynomial.partialEvalFirst_eqPolynomial` in `ToCompPoly/Multivariate/Eq.lean`; `ArkLibTest/ProofSystem/Sumcheck/Combinators.lean` | this branch |
 
 `Summand.sumcheck D k` reduces a claim with `k` variables left to a claim with none. It is a
@@ -380,10 +380,10 @@ old-layer security modules to these modules.
 | Result | Modules and principal declarations | Landed in |
 |---|---|---|
 | Completeness, soundness and round-by-round definitions | `Completeness`, `Soundness`, `RoundByRound` (`rbrSoundness`, `KnowledgeStateFunction`, `rbrKnowledgeSoundness`) | #1473 |
-| Round-by-round soundness implies soundness | `Implications` (`prEvent_runPrefixChallenges_soundness`, `Verifier.soundness_of_rbrSoundness_uniform`, `OracleVerifier.soundness_of_rbrSoundness_uniform`) | #1486 |
-| Round-by-round knowledge soundness implies straight-line knowledge soundness | `Implications/KnowledgeSoundness` (`Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`, `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`, their `With` and `_uniform` forms, `KnowledgeStateFunction.straightLineExtractor`, `KnowledgeStateFunction.oracleStraightLineExtractor`); the acceptance client is `ArkLibTest/Interactive/Choreo/Extraction.lean` | this branch |
+| Round-by-round soundness implies soundness | `Implications` (`prEvent_runPrefixChallenges_soundness`, `Verifier.soundness_of_rbrSoundnessUsing_uniform`, `OracleVerifier.soundness_of_rbrSoundnessUsing_uniform`) | #1486 |
+| Round-by-round knowledge soundness implies straight-line knowledge soundness | `Implications/KnowledgeSoundness` (`Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, their `With` and `_uniform` forms, `KnowledgeStateFunction.straightLineExtractor`, `KnowledgeStateFunction.oracleStraightLineExtractor`); the acceptance client is `ArkLibTest/Interactive/Choreo/Extraction.lean` | this branch |
 | Composition soundness | `CompositionSoundness` (`Verifier.append_soundness`, `OracleVerifier.append_soundness_ae`, weighted and runtime forms) | #1485 |
-| Knowledge composition | `KnowledgeComposition` (`rbrKnowledgeSoundness_append_prefix`, `Verifier.rbrKnowledgeSoundness_append_prefix`, `OracleVerifier.validAcceptance_append`); `KnowledgeComposition/Extraction` (`KnowledgeStateFunction.LocallyBounded`) | #1482 |
+| Knowledge composition | `KnowledgeComposition` (`rbrKnowledgeSoundnessPrefixDraw_append_prefix`, `Verifier.rbrKnowledgeSoundnessPrefixDraw_append_prefix`, `OracleVerifier.validAcceptance_append`); `KnowledgeComposition/Extraction` (`KnowledgeStateFunction.LocallyBounded`) | #1482 |
 | Measured extraction stages | `MeasuredExtraction` (`KnowledgeStateFunction.MeasuredStages`, `MeasuredStages.programAlong`, `MeasuredKnowledgeStateFunction`) | #1482 |
 | Measured straight-line extraction | `MeasuredKnowledgeSoundness` (`Verifier.classicalKnowledgeSoundnessWithResources`, `OracleVerifier.classicalKnowledgeSoundnessWithResources`); `Implications/MeasuredKnowledgeSoundness` (`MeasuredKnowledgeStateFunction.straightLineProgram`, `Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, their `_uniform` forms); `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` | this branch |
 | State-restoration soundness and knowledge soundness | see below the table | #1647, #1648 |
@@ -399,7 +399,7 @@ and their `_uniform` forms).
 run's path turns the round-by-round state from false to true. `Implications` bounds soundness by
 the supremum, over paths of the protocol spec, of the sum of the node errors along the path. The bounds apply to
 any lawful monad with distribution semantics, and the run may lose mass in a subprobability monad.
-`Sumcheck.Summand.sumcheck_soundness` applies `Choreo.soundness_of_rbrSoundness_le`.
+`Sumcheck.Summand.sumcheck_soundness` applies `Choreo.soundness_of_rbrSoundnessUsing_le`.
 
 **Knowledge state functions.** A `KnowledgeStateFunction` carries intermediate witnesses and names,
 at every move, a backward map from a witness after the move to a witness before it.
@@ -410,9 +410,9 @@ middle claim.
 
 **Straight-line extraction.** `Security/Implications/KnowledgeSoundness.lean` proves that
 round-by-round knowledge soundness implies classical straight-line knowledge soundness
-(`Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`,
-`OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`, and their `With` forms for
-a given state function). The error is the one of `Verifier.soundness_of_rbrSoundness`: the
+(`Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`,
+`OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`, and their `With` forms for
+a given state function). The error is the one of `Verifier.soundness_of_rbrSoundnessUsing`: the
 supremum, over paths of the protocol spec, of the sum of the node errors along the path. The extractor
 (`KnowledgeStateFunction.straightLineExtractor`, `oracleStraightLineExtractor`) decodes the
 prover's output witness and runs the backward maps of the state function along the transcript,
@@ -485,7 +485,7 @@ own the remaining client and resource-closure work.
 **Scripts.** `ArkLib/Interactive/Choreo/FiatShamir.lean` connects the Choreo knowledge API to
 state restoration and Fiat–Shamir. A script states round-by-round knowledge soundness of its
 oracle verifier with the uniform sampler `Choreo.uniformDraw p`.
-`Choreo.toPlain_rbrKnowledgeSoundnessOfNodes` turns that statement into round-by-round knowledge
+`Choreo.toPlain_rbrKnowledgeSoundness` turns that statement into round-by-round knowledge
 soundness of the plain verifier `V.toPlain` over every world for the empty spec, with the sampler
 `challengeQueryImpl plainRoles p.toPlain`. `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`
 and `Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` then give state-restoration

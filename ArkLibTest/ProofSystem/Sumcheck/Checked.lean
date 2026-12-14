@@ -199,9 +199,9 @@ example :
 
 /-- Round-by-round knowledge soundness of the loop with two rounds, with `Unit` witnesses. -/
 example :
-    (Choreo.oracleVerifier (S.sumcheck D 2)).rbrKnowledgeSoundnessOfNodes
+    (Choreo.oracleVerifier (S.sumcheck D 2)).rbrKnowledgeSoundness
       (fun c (_ : Unit) => c ∈ S.language D 2) (fun _ _ out (_ : Unit) => out ∈ S.language D 0)
-      ⟨Choreo.uniformDraw (sumcheckProtocolSpec F 1 2)⟩ (sumcheckRbrError F 1 2) :=
+      (sumcheckRbrError F 1 2) :=
   S.sumcheck_rbrKnowledgeSoundness D 2
 
 /-- Perfect completeness of checked Sum-check with two rounds over plain Sum-check. -/
@@ -221,9 +221,9 @@ example :
 
 /-- Round-by-round knowledge soundness of checked Sum-check with two rounds. -/
 example :
-    (Choreo.oracleVerifier (S.checkedSumcheck D E 2)).rbrKnowledgeSoundnessOfNodes
+    (Choreo.oracleVerifier (S.checkedSumcheck D E 2)).rbrKnowledgeSoundness
       (fun c (_ : Unit) => c ∈ S.language D 2) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec F 1 2)⟩ (checkedSumcheckRbrError F 1 2) :=
+      (checkedSumcheckRbrError F 1 2) :=
   S.checkedSumcheck_rbrKnowledgeSoundness D E 2
 
 /-- Perfect completeness of the zero-check with two variables. -/
@@ -271,11 +271,17 @@ example (g₀ g₁ : Sumcheck.Impl.Representation.Message F 3) :
       ((((3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) from rfl, ZMod.card]
   norm_num
 
+/-- The challenges of the zero-check with two variables are uniform. The instance term that
+instance search builds from the parts exceeds its size limit inside the `SampleableType` instances
+of the round-by-round security notions, and naming the instance keeps that term small. -/
+instance : Choreo.HasUniformChallenges (zeroCheckProtocolSpec F 2 2) :=
+  inferInstance
+
 /-- Round-by-round knowledge soundness of the zero-check with two variables. -/
 example :
-    (Choreo.oracleVerifier (G.zeroCheck EG 2)).rbrKnowledgeSoundnessOfNodes
+    (Choreo.oracleVerifier (G.zeroCheck EG 2)).rbrKnowledgeSoundness
       (fun c (_ : Unit) => c ∈ G.zeroCheckLanguage 2) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      ⟨Choreo.uniformDraw (zeroCheckProtocolSpec F 2 2)⟩ (zeroCheckRbrError F 2 2) :=
+      (zeroCheckRbrError F 2 2) :=
   G.zeroCheck_rbrKnowledgeSoundness EG 2
 
 end Sumcheck.CheckedTest

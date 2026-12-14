@@ -237,7 +237,7 @@ example : Pr{let w ← $ᵗ (GrindingCheck.threshold (2 ^ 64) (2 ^ 62)).Word}[
 
 `SecurityTests.coinVerifier` reads a shared counter and accepts a true statement or a true
 challenge. It is round-by-round sound and knowledge sound with error `1 / 2`, and no smaller error
-holds (`SecurityTests.coin_not_rbrSoundness`). Grinding with one bit and a Boolean nonce scales
+holds (`SecurityTests.coin_not_rbrSoundnessUsing`). Grinding with one bit and a Boolean nonce scales
 that error to `1 / 4`. With one challenge on every path and one counted prover query, the
 Fiat–Shamir error is `(1 + 1) * (1 / 4) = 1 / 2`. -/
 
@@ -316,7 +316,7 @@ theorem coin_fiatShamir_knowledgeSoundnessWith_withGrinding :
   have h := coinVerifier.fiatShamir_knowledgeSoundnessWith_withGrinding counterWorld
     (fun _ => True) (fun _ => coinGroundDecoder) (inputRelation := boolRelation)
     (outputRelation := anyOutput) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
-    coinKnowledge coinKnowledge_locallyBoundedOfNodes_uniform
+    coinKnowledge coinKnowledge_locallyBounded_uniform
     (fun _ _ _ => some ()) (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial)
     coin_grindError card_challengeNodesOn_coin_le 1
   rwa [two_mul_quarter] at h
@@ -431,9 +431,9 @@ end Coin
 #print axioms GrindingCheck.prEvent_threshold_pass
 #print axioms prEvent_powWord_eq_zero_and
 #print axioms rbrSoundness_withGrinding
-#print axioms rbrKnowledgeSoundnessOfNodes_withGrinding
+#print axioms rbrKnowledgeSoundness_withGrinding
 #print axioms Verifier.rbrSoundness_withGrinding
-#print axioms Verifier.rbrKnowledgeSoundnessOfNodes_withGrinding
+#print axioms Verifier.rbrKnowledgeSoundness_withGrinding
 #print axioms Verifier.srSoundness_withGrinding
 #print axioms Verifier.srKnowledgeSoundness_withGrinding
 #print axioms Verifier.fiatShamir_soundness_withGrinding

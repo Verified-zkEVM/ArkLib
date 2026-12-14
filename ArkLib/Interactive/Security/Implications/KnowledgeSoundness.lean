@@ -15,7 +15,7 @@ public import ArkLib.Interactive.Security.KnowledgeSoundness
 A round-by-round knowledge sound verifier has a knowledge state function `F` whose bad challenges
 have small probability at every receiver node (`RoundByRound/KnowledgeSoundness.lean`). This file
 shows that such a verifier is knowledge sound in the classical straight-line sense
-(`Security/KnowledgeSoundness.lean`), with the error of `Verifier.soundness_of_rbrSoundness`:
+(`Security/KnowledgeSoundness.lean`), with the error of `Verifier.soundness_of_rbrSoundnessUsing`:
 ```text
 ⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c
 ```
@@ -49,10 +49,10 @@ error.
 * `Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`: a locally bounded
   knowledge state function `F` makes a plain verifier classically knowledge sound with the
   extractor `F.straightLineExtractor decode`.
-  `Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness` is the form that starts from
-  `Verifier.rbrKnowledgeSoundnessOfNodes`.
+  `Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing` is the form that starts from
+  `Verifier.rbrKnowledgeSoundnessUsing`.
 * `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` and
-  `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`: the same for oracle
+  `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`: the same for oracle
   verifiers, with the extractor `F.oracleStraightLineExtractor decode`.
 * The `_uniform` forms bound the error by `k • e` when every node error is at most `e` and every
   path meets at most `k` challenges.
@@ -83,7 +83,7 @@ error.
   set `KnowledgeStateFunction.badChallenge` at a prefix quantifies over all later witnesses. It
   therefore covers every completion of the prefix. `BadSeen` holds once some receiver move of the
   prefix lies in that set. It flips at a challenge only when the challenge is in the set
-  (`mem_of_seenAlong_flip`), and `LocallyBoundedOfNodes` bounds that probability. A challenge that
+  (`mem_of_seenAlong_flip`), and `LocallyBounded` bounds that probability. A challenge that
   is bad along the transcript at the extracted witnesses also lies in the set. Failed extraction
   on a valid output therefore makes `BadSeen` flip along the transcript
   (`KnowledgeStateFunction.escapeAlong_of_extractOutcome`).
@@ -256,7 +256,7 @@ theorem prEvent_badSeen_flip_le
     {F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput}
     {draw : QueryImpl (challengeSpec roles protocol) ProbComp}
     {ε : ChallengeNode roles protocol → ℝ≥0∞} {stmt : StmtIn}
-    (bounded : F.BoundedAtOfNodes draw ε stmt) (a : P.A) (next : P.B a → FreeM P Unit)
+    (bounded : F.BoundedAt draw ε stmt) (a : P.A) (next : P.B a → FreeM P Unit)
     (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver)
     (history : PartialTranscriptAt roles pathPrefix) :
     Pr{let x ← sampleAt roles draw pathPrefix h}[¬ F.BadSeen stmt pathPrefix history ∧
@@ -455,7 +455,7 @@ straight-line extractor of `F` and `decode` makes `V` classically knowledge soun
 with challenges drawn by `draw`, with error the supremum over paths of the protocol spec of the
 summed node errors. -/
 theorem Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
-    (bounded : F.LocallyBoundedOfNodes draw ε)
+    (bounded : F.LocallyBounded draw ε)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       StmtOut DecodedWit)
     (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
@@ -503,8 +503,8 @@ node `c`, and `decode` turns every related witness that `D` reads from an accept
 valid output witness (`hrel`), then `V` is classically knowledge sound against `world` with
 challenges drawn by `draw`. The error is the supremum over paths of the protocol spec of the summed
 node errors. -/
-theorem Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
+theorem Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing [Nonempty world.State]
+    (h : V.rbrKnowledgeSoundnessUsing world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut draw ε)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       StmtOut DecodedWit)
@@ -521,9 +521,9 @@ theorem Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty 
 /-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
 challenge nodes, round-by-round knowledge soundness implies classical knowledge soundness with error
 `k • e`. -/
-theorem Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
+theorem Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform
     [Nonempty world.State] {e : ℝ≥0∞} {k : ℕ}
-    (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
+    (h : V.rbrKnowledgeSoundnessUsing world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut draw ε)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       StmtOut DecodedWit)
@@ -535,7 +535,7 @@ theorem Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
     V.classicalKnowledgeSoundness (world.prod (.ofStateless draw)) inputRelation outputRelation D
       (k • e) :=
   AdversaryModel.knowledgeSoundness_mono
-    (classicalKnowledgeSoundness_of_rbrKnowledgeSoundness h D decode hrel)
+    (classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing h D decode hrel)
     (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
 
 end Plain
@@ -585,7 +585,7 @@ straight-line oracle extractor of `F` and `decode` makes `V` classically knowled
 challenges drawn by `draw`, with error the supremum over paths of the protocol spec of the summed
 node errors. -/
 theorem OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
-    (F : OracleKState) (bounded : F.LocallyBoundedOfNodes draw ε)
+    (F : OracleKState) (bounded : F.LocallyBounded draw ε)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
     (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
@@ -630,8 +630,8 @@ error `ε c` at each node `c`, and `decode` turns every related witness that `D`
 accepted output into a valid output witness (`hrel`), then `V` is classically knowledge sound with
 challenges drawn by `draw`. The error is the supremum over paths of the protocol spec of the summed
 node errors. -/
-theorem OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness
-    (h : V.rbrKnowledgeSoundnessOfNodes (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut
+theorem OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing
+    (h : V.rbrKnowledgeSoundnessUsing (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut
       draw ε)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
@@ -641,7 +641,7 @@ theorem OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d) :
     V.classicalKnowledgeSoundness (.ofStateless draw) inputRelation outputRelation D
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
-  obtain ⟨F, bounded⟩ := (V.rbrKnowledgeSoundnessOfNodes_iff_nodes _ relOut draw ε).mp h
+  obtain ⟨F, bounded⟩ := (V.rbrKnowledgeSoundnessUsing_iff _ relOut draw ε).mp h
   exact (OracleVerifier.classicalKnowledgeSoundness_iff V _ inputRelation outputRelation D
     _).mpr ⟨F.oracleStraightLineExtractor decode,
       (OracleVerifier.classicalKnowledgeSoundnessWith_iff V _ inputRelation outputRelation D _
@@ -650,9 +650,9 @@ theorem OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness
 /-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
 challenge nodes, round-by-round knowledge soundness of an oracle verifier implies its classical
 knowledge soundness with error `k • e`. -/
-theorem OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
+theorem OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform
     {e : ℝ≥0∞} {k : ℕ}
-    (h : V.rbrKnowledgeSoundnessOfNodes (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut
+    (h : V.rbrKnowledgeSoundnessUsing (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut
       draw ε)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
@@ -663,7 +663,7 @@ theorem OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_unif
     (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k) :
     V.classicalKnowledgeSoundness (.ofStateless draw) inputRelation outputRelation D (k • e) :=
   AdversaryModel.knowledgeSoundness_mono
-    (classicalKnowledgeSoundness_of_rbrKnowledgeSoundness h D decode hrel)
+    (classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing h D decode hrel)
     (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
 
 end Oracle

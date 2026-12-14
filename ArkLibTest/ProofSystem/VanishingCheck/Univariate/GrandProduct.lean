@@ -191,8 +191,8 @@ def run (den : CPolynomial.DegreeLT F 2) :=
 -- The security theorems rest on the standard axioms only. The check accepts any subset of them.
 run_cmd do
   for decl in [``VanishingCheck.Univariate.grandProduct_perfectlyComplete,
-      ``VanishingCheck.Univariate.grandProduct_rbrSoundness,
-      ``VanishingCheck.Univariate.grandProduct_rbrKnowledgeSoundness] do
+      ``VanishingCheck.Univariate.grandProduct_rbrSoundnessUsing,
+      ``VanishingCheck.Univariate.grandProduct_rbrKnowledgeSoundnessUsing] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

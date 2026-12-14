@@ -178,11 +178,11 @@ example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (eqPointPro
   G.drawEqPoint_completeness 2 ⊤ oracle
 
 /-- **Round-by-round soundness of `drawEqPoint` over `G`** with error `2 / 17`. -/
-theorem drawEqPoint_rbrSoundness_two_div :
-    (Choreo.oracleVerifier (G.drawEqPoint 2)).rbrSoundness (G.zeroCheckLanguage 2)
+theorem drawEqPoint_rbrSoundnessUsing_two_div :
+    (Choreo.oracleVerifier (G.drawEqPoint 2)).rbrSoundnessUsing (G.zeroCheckLanguage 2)
       (G.eqWeighted.language ![0, 1] 2) ⟨eqPointDraw F 2⟩
       (fun _ => ((2 / 17 : ℝ≥0) : ℝ≥0∞)) := by
-  have h := G.drawEqPoint_rbrSoundness 2
+  have h := G.drawEqPoint_rbrSoundnessUsing 2
   simp only [ZMod.card, Nat.cast_ofNat] at h
   exact h
 

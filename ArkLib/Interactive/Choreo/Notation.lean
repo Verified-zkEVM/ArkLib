@@ -399,8 +399,8 @@ as stated above.
 * The lemmas about `run` and `repeat` lines are those of `Choreo.bind`, `Choreo.repeatUp` and
   `Choreo.repeatDown`: `Choreo.eval_bind`, `Choreo.repeatUp_succ`, `Choreo.repeatDown_succ`,
   `Choreo.PerfectlyComplete.bind`, `Choreo.PerfectlyComplete.repeatUp`,
-  `Choreo.PerfectlyComplete.repeatDown`, `Choreo.rbrSoundness_bind`,
-  `Choreo.rbrSoundness_repeatUp` and `Choreo.rbrSoundness_repeatDown`.
+  `Choreo.PerfectlyComplete.repeatDown`, `Choreo.rbrSoundnessUsing_bind`,
+  `Choreo.rbrSoundnessUsing_repeatUp` and `Choreo.rbrSoundnessUsing_repeatDown`.
 * The types of the `oracles` and `witness` clauses of an `input` or `run` line become the named
   arguments `In` and `P` of `withInputOracles`. They set these indices at the application that
   binds the oracle map, and that application gives the continuation `fun F => k` its type. Lean

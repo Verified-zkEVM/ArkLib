@@ -236,10 +236,10 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (langOut : Set (Nat × ∀ i, OutSum i)) (ε : twoWay.ChallengeIdx → NNReal)
     (h : sumVerifier.rbrSoundness init impl langIn langOut ε)
     (hinit : ∀ st, st ∈ support init) :
-    (embedOracleVerifier sumVerifier).rbrSoundness langIn langOut
+    (embedOracleVerifier sumVerifier).rbrSoundnessUsing langIn langOut
       (oracleChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
       (fun c => ε (oracleChallengeRound 0 3 (Nat.zero_add 3) c)) :=
-  embedOracleVerifier_rbrSoundness init impl sumVerifier langIn langOut ε
+  embedOracleVerifier_rbrSoundnessUsing init impl sumVerifier langIn langOut ε
     (StateTerminalCertificate.of_support_init hinit) h
 
 end Interactive.Legacy.OracleExecutionTests

@@ -33,9 +33,9 @@ example (h : Agrees V V')
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ENNReal) :
-    V.rbrSoundness inputLanguage outputLanguage draw ε ↔ V'.rbrSoundness inputLanguage
-      outputLanguage draw ε :=
-  h.rbrSoundness_iff inputLanguage outputLanguage draw ε
+    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε ↔
+      V'.rbrSoundnessUsing inputLanguage outputLanguage draw ε :=
+  h.rbrSoundnessUsing_iff inputLanguage outputLanguage draw ε
 
 example {WitIn : (StmtIn × (∀ i, A i)) → Type}
     {W : (StmtIn × (∀ i, A i)) → OracleTranscript protocol → Type}
@@ -44,9 +44,9 @@ example {WitIn : (StmtIn × (∀ i, A i)) → Type}
     (relOut : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript protocol) →
       OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol) :
-    V.rbrKnowledgeSoundness relIn relOut draw ε ↔
-      V'.rbrKnowledgeSoundness relIn relOut draw ε :=
-  h.rbrKnowledgeSoundness_iff relIn relOut draw ε
+    V.rbrKnowledgeSoundnessPrefixDraw relIn relOut draw ε ↔
+      V'.rbrKnowledgeSoundnessPrefixDraw relIn relOut draw ε :=
+  h.rbrKnowledgeSoundnessPrefixDraw_iff relIn relOut draw ε
 
 -- These applications specialize the Cast APIs before any tree equality is supplied.
 #check OracleVerifier.soundness_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
@@ -56,7 +56,7 @@ section KnowledgeCast
 variable {WitIn : (StmtIn × (∀ i, A i)) → Type}
   {W : (StmtIn × (∀ i, A i)) → OracleTranscript protocol → Type}
 
-#check OracleVerifier.rbrKnowledgeSoundness_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
+#check OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
   (inputOracles := .ofIndexed A O) (outputOracles := outputOracles) (WitIn := WitIn) (W := W)
 end KnowledgeCast
 section LegacyOutputs

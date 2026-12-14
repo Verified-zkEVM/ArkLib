@@ -313,8 +313,8 @@ private def relOut (stmt : Unit) (tr : Transcript protocolSpec) (_ : Unit)
     (_ : Witness stmt tr) : Prop := True
 
 private theorem rbr :
-    acceptTrue.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ unitRelation)
-      relOut (challengeQueryImpl plainRoles protocolSpec) (fun _ => 0) := by
+    acceptTrue.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ unitRelation)
+      relOut (fun _ => 0) := by
   refine ⟨{
     Witness := fun _ {_} _ _ => Unit
     toFun := fun _ {_} _ _ _ => True

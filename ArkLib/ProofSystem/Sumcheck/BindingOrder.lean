@@ -224,7 +224,7 @@ a finite commutative semiring satisfying `IsDomain R` and the challenges are uni
 theorem oracleSummandRev_sumcheck_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier ((oracleSummandRev R deg).sumcheck D n)).rbrSoundness
       ((oracleSummand R deg).language D n) ((oracleSummand R deg).language D 0)
-      ⟨Choreo.uniformDraw (sumcheckProtocolSpec R deg n)⟩ (sumcheckRbrError R deg n) := by
+      (sumcheckRbrError R deg n) := by
   have h := (oracleSummandRev R deg).sumcheck_rbrSoundness D n
   rwa [language_oracleSummandRev, language_oracleSummandRev] at h
 
@@ -244,10 +244,10 @@ theorem oracleSummandRev_sumcheck_soundness (n : ℕ) :
 language of plain Sum-check and the errors of `oracleSummandRev_sumcheck_rbrSoundness`. It is
 `sumcheck_rbrKnowledgeSoundness` with `language_oracleSummandRev`. -/
 theorem oracleSummandRev_sumcheck_rbrKnowledgeSoundness (n : ℕ) :
-    (Choreo.oracleVerifier ((oracleSummandRev R deg).sumcheck D n)).rbrKnowledgeSoundnessOfNodes
+    (Choreo.oracleVerifier ((oracleSummandRev R deg).sumcheck D n)).rbrKnowledgeSoundness
       (fun c (_ : Unit) => c ∈ (oracleSummand R deg).language D n)
       (fun _ _ out (_ : Unit) => out ∈ (oracleSummand R deg).language D 0)
-      ⟨Choreo.uniformDraw (sumcheckProtocolSpec R deg n)⟩ (sumcheckRbrError R deg n) := by
+      (sumcheckRbrError R deg n) := by
   have h := (oracleSummandRev R deg).sumcheck_rbrKnowledgeSoundness D n
   rwa [language_oracleSummandRev, language_oracleSummandRev] at h
 

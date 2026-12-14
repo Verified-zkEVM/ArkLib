@@ -395,7 +395,7 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSound
     (M : MeasuredKnowledgeStateFunction Kind plainRoles protocol StmtIn W (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation) (fun stmt tr wit =>
         V.validAcceptance world.impl stmt tr (Set.ofPred fun t => relOut stmt tr t wit)))
-    (bounded : M.LocallyBoundedOfNodes (challengeQueryImpl plainRoles protocol) ε)
+    (bounded : M.LocallyBounded (challengeQueryImpl plainRoles protocol) ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (decode : ∀ stmt (tr : Transcript protocol), WitOut ⟨tr.path, ()⟩ → Option (W stmt tr))
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))

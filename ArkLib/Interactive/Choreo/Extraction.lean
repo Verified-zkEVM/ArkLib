@@ -15,7 +15,7 @@ public import ArkLib.Interactive.Security.Implications.MeasuredKnowledgeSoundnes
 A Choreo script states round-by-round knowledge soundness of its oracle verifier with the uniform
 sampler of its protocol `p`:
 ```text
-(oracleVerifier s).rbrKnowledgeSoundnessOfNodes relIn relOut ⟨uniformDraw p⟩ errorAt
+(oracleVerifier s).rbrKnowledgeSoundness relIn relOut errorAt
 ```
 This module turns that statement into classical knowledge soundness of the oracle verifier, in
 which every challenge of `p` is drawn by `uniformDraw p` and one straight-line extractor serves
@@ -92,8 +92,7 @@ theorem classicalKnowledgeSoundness_of_rbrKnowledgeSoundness
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output StmtOut Out) DecodedWit)
-    (h : V.rbrKnowledgeSoundnessOfNodes (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut
-      ⟨uniformDraw p⟩ errorAt)
+    (h : V.rbrKnowledgeSoundness (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut errorAt)
     (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
     (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
       D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
@@ -101,7 +100,8 @@ theorem classicalKnowledgeSoundness_of_rbrKnowledgeSoundness
     (hε : ∀ c, errorAt c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) :
     V.classicalKnowledgeSoundness (.ofStateless ⟨uniformDraw p⟩) inputRelation outputRelation D
       (k • e) :=
-  OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform h D decode hrel hε
+  OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform h D decode hrel
+    hε
     hcount
 
 variable {Kind : Type} [Finite Kind] {rootBound stepBound leafBound : Kind → ℕ}
@@ -124,7 +124,7 @@ theorem classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
     (M : MeasuredKnowledgeStateFunction Kind oracleRoles p (StmtIn × In.Data) W (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
       (fun stmt tr wit => V.validAcceptance stmt tr (Set.ofPred fun t => relOut stmt tr t wit)))
-    (bounded : M.LocallyBoundedOfNodes ⟨uniformDraw p⟩ errorAt)
+    (bounded : M.LocallyBounded ⟨uniformDraw p⟩ errorAt)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))

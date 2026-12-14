@@ -216,7 +216,7 @@ migration, agreement and every agreement and cast law take their data in `Type`.
 The output relation receives
 the input statement, completed transcript, output and witness in that order. The owner definition
 in `Security/RoundByRound.lean` is unchanged. Prefix-dependent draws and local errors remain
-available; Sumcheck specializes them through `rbrKnowledgeSoundnessOfNodes`. The
+available; Sumcheck specializes them through `rbrKnowledgeSoundnessUsing`. The
 [Agreement inventory](../interaction-layer/sumcheck.md#agreement-universes-and-parent-limits)
 marks F7 superseded and 3A equivalent and records the ordinary-import clients. Neither P1 nor
 P2 retires an Agreement output or witness contract; the change to plain outputs replaces F7.
@@ -563,18 +563,18 @@ plain verifier composition theorems.
 | `condition`, `comap` and their local bounds | Conjoin a statement predicate, or pull back statements and map dependent input/output witnesses. |
 | `BadChallengeFrom`, `BadChallengeAlong` | Follow the actual suffix extraction of the supplied output witness. `extraction_failure_implies_badChallengeAlong` identifies a receiver transition without choosing a different witness. |
 | `rbrKnowledgeSoundness` and both verifier wrappers | Pass the output family through to the certificate. Legacy wrappers specialize to their original output families. |
-| `rbrKnowledgeSoundness_append`, `_of_mid` | Compose local errors and dependent middle relations on every prefix transcript, including false middle claims. `_of_mid` accepts explicit input and output witness maps. |
+| `rbrKnowledgeSoundnessUsing_append`, `_of_mid` | Compose local errors and dependent middle relations on every prefix transcript, including false middle claims. `_of_mid` accepts explicit input and output witness maps. |
 | Plain/oracle `simulateQ_append_run`, `support_append`, `validAcceptance_append` | Decompose the two decisions with the same intermediate ambient state and, for oracle verifiers, actual routed suffix data. The support laws work in any lawful monad with lawful support. The oracle law takes an `OracleBundle` input. |
-| `PrefixDraw.ofView`, `combineViewPrefixDraw`, `rbrKnowledgeSoundness_append_view` | Oracle verifiers draw challenges from the verifier view (`viewRoles`), and the suffix draw is chosen from the first stage's view. Errors, states, carriers and backward maps keep the full prefix. |
-| `Verifier.rbrKnowledgeSoundness_append`, `_of_pure` | Compose standalone plain verifier hypotheses. The supported prefix result must equal the named middle statement; `_of_pure` derives that law for a pure prefix decision. |
+| `PrefixDraw.ofView`, `combineViewPrefixDraw`, `rbrKnowledgeSoundnessPrefixDraw_append_view` | Oracle verifiers draw challenges from the verifier view (`viewRoles`), and the suffix draw is chosen from the first stage's view. Errors, states, carriers and backward maps keep the full prefix. |
+| `Verifier.rbrKnowledgeSoundnessUsing_append`, `_of_pure` | Compose standalone plain verifier hypotheses. The supported prefix result must equal the named middle statement; `_of_pure` derives that law for a pure prefix decision. |
 
 The plain verifier proof conditions suffix states on possible prefix acceptance. The suffix has
 its own output relation. No theorem identifies two independently existential acceptance events
 with composite acceptance. `Verifier.append_verify_transcript` exposes the split in the decision
 fold; heterogeneous equality identifies outputs at equal paths.
 
-The oracle fixture instead uses `rbrKnowledgeSoundness_append`, `_of_mid` and
-`rbrKnowledgeSoundness_append_view` with `composed_validAcceptance_iff` as an explicit
+The oracle fixture instead uses `rbrKnowledgeSoundnessUsing_append`, `_of_mid` and
+`rbrKnowledgeSoundnessPrefixDraw_append_view` with `composed_validAcceptance_iff` as an explicit
 relation-level bridge. It does not instantiate a generic standalone oracle verifier composition
 theorem. The plain `indexed_composed` client (two empty protocols) and `challenge_composed` (one
 uniform challenge that selects the middle claim) do instantiate the standalone plain verifier
@@ -589,9 +589,9 @@ prefix with oracle messages erased (`PrefixDraw.ofView`); its error keeps the fu
 it selects the second error family by the complete first transcript and evaluates it at the
 second prefix history. `appendPrefixSampler_eq_combinePrefixDraw` proves the matching sampler law.
 
-The `_prefix` composition theorems accept these families. The node-indexed predicates end in
-`OfNodes`; the established node composition theorems follow from the general laws by ignoring
-history. There is one local-bound and composition proof development. P1 removes only challenge
+The `_prefix` composition theorems accept these families. The history-indexed predicates end in
+`PrefixDraw`, and the node-indexed predicates take the plain names. The established node
+composition theorems follow from the general laws by ignoring history. There is one local-bound and composition proof development. P1 removes only challenge
 selection that depends on oracle messages and effectful receiver actions. Earlier public challenges
 and prover messages may select later distributions and local errors. Fresh uniform draws are a
 separate premise of the public-coin specialization. Regressions in `PrefixKnowledge.lean` send
@@ -862,7 +862,7 @@ what stays.
 `Sumcheck.Soundness` now proves full-run soundness in the interaction layer for every map
 `D : Fin d → R`, with indexed sums that retain repeated points. `Indexed` proves the local
 false-to-true bound and constructs the round-by-round state function. It applies #1486's
-`OracleVerifier.soundness_of_rbrSoundness_uniform` and counts one challenge per round to obtain
+`OracleVerifier.soundness_of_rbrSoundnessUsing_uniform` and counts one challenge per round to obtain
 `n * (deg / |R|)` for the actual core run of every prover. `Soundness` derives arbitrary-list
 and injective corollaries, plus committed and possibly failing randomized one-round bounds in
 probability and measure form. These interaction layer security theorems do not use the legacy
@@ -1139,14 +1139,14 @@ output relation read the oracle transcript through `ofPlainTranscript`.
 | --- | --- | --- |
 | `OracleVerifier.soundness V oracle` | `V.toPlain.soundness (oracle.route (routeChallenges protocol))` | `soundness_iff_classicalModel`; also `soundness_iff` |
 | `OracleVerifier.validAcceptance` | `∃ stmtOut, V.decisionOn stmt tr = some stmtOut ∧ stmtOut ∈ outputLanguage` | `validAcceptance_iff_verifyWith`, `toPlain_validAcceptance_iff` |
-| `OracleVerifier.rbrSoundness` | `V.toPlain.rbrSoundness` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrSoundness_iff` |
-| `OracleVerifier.rbrKnowledgeSoundness` | `V.toPlain.rbrKnowledgeSoundness` with the draw and error moved by `prefixDrawToPlain` | `rbrKnowledgeSoundness_iff` |
-| `OracleVerifier.rbrKnowledgeSoundnessOfNodes` | `V.toPlain.rbrKnowledgeSoundnessOfNodes` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrKnowledgeSoundnessOfNodes_iff_nodes` |
+| `OracleVerifier.rbrSoundnessUsing` | `V.toPlain.rbrSoundnessUsing` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrSoundnessUsing_iff` |
+| `OracleVerifier.rbrKnowledgeSoundnessPrefixDraw` | `V.toPlain.rbrKnowledgeSoundnessPrefixDraw` with the draw and error moved by `prefixDrawToPlain` | `rbrKnowledgeSoundnessPrefixDraw_iff` |
+| `OracleVerifier.rbrKnowledgeSoundnessUsing` | `V.toPlain.rbrKnowledgeSoundnessUsing` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrKnowledgeSoundnessUsing_iff` |
 | `OracleVerifier.classicalKnowledgeSoundnessWith V oracle L L' D E` | `V.toPlain.classicalKnowledgeSoundnessWith (oracle.route (routeChallenges protocol)) L L' D.toPlain E.toPlain` | `classicalKnowledgeSoundnessWith_iff` |
 | `OracleVerifier.classicalKnowledgeSoundness V oracle L L' D` | `V.toPlain.classicalKnowledgeSoundness (oracle.route (routeChallenges protocol)) L L' D.toPlain` | `classicalKnowledgeSoundness_iff` |
 
-**Round-by-round pullback.** `OracleProtocolSpec.rbrSoundness_toPlain_iff` and
-`OracleProtocolSpec.rbrKnowledgeSoundness_toPlain_iff` prove that the per-node conditions on an oracle
+**Round-by-round pullback.** `OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff` and
+`OracleProtocolSpec.rbrKnowledgeSoundnessPrefixDraw_toPlain_iff` prove that the per-node conditions on an oracle
 protocol and on its plain protocol are the same. A plain prefix is matched with an oracle prefix,
 its challenge is drawn with the oracle draw at the erased node, and its error is the oracle error
 there. The proofs move state functions, and for knowledge also witnesses and extractors, along the

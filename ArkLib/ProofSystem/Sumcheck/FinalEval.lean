@@ -45,8 +45,8 @@ protocol
 It has no moves and draws no challenge. It accepts exactly the claims in `S.language D 0`
 (`decisionOn_finalCheck`). It is therefore perfectly complete from the true final claims
 (`finalCheck_perfectlyComplete`, `finalCheck_completeness`) and rejects every final claim outside
-the final language with probability one (`finalCheck_rbrSoundness`, `finalCheck_soundness`, both
-with error `0`). `S.checkedSumcheck D E n` (`Sumcheck/Checked.lean`) runs `E.finalCheck`
+the final language with probability one (`finalCheck_rbrSoundnessUsing`, `finalCheck_soundness`,
+both with error `0`). `S.checkedSumcheck D E n` (`Sumcheck/Checked.lean`) runs `E.finalCheck`
 after the rounds of Sum-check.
 
 ## Main definitions
@@ -64,7 +64,7 @@ after the rounds of Sum-check.
 * `Sumcheck.Summand.FinalEval.decisionOn_finalCheck`: the final check accepts a final
   claim exactly when the constant summand is the target.
 * `Sumcheck.Summand.FinalEval.finalCheck_perfectlyComplete`,
-  `FinalEval.finalCheck_completeness`, `FinalEval.finalCheck_rbrSoundness`,
+  `FinalEval.finalCheck_completeness`, `FinalEval.finalCheck_rbrSoundnessUsing`,
   `FinalEval.finalCheck_soundness`: the final check is perfectly complete and sound with error
   `0`.
 
@@ -276,10 +276,10 @@ def finalCheckDraw :
 
 /-- **Round-by-round soundness of the final check** with error `0`. The stage has no challenges,
 and its check `"final"` fails on every final claim outside `S.language D 0`. -/
-theorem finalCheck_rbrSoundness :
-    (oracleVerifier E.finalCheck).rbrSoundness (S.language D 0) Set.univ ⟨finalCheckDraw⟩
+theorem finalCheck_rbrSoundnessUsing :
+    (oracleVerifier E.finalCheck).rbrSoundnessUsing (S.language D 0) Set.univ ⟨finalCheckDraw⟩
       (fun _ => 0) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
+  refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
   refine .done fun _ hacc => hfalse ?_
   rw [oracleVerifier_validAcceptance_iff, eval_finalCheck] at hacc
   exact (S.mem_language_zero D t x o).mpr (of_decide_eq_true (hacc.1 _ List.mem_cons_self))
@@ -289,8 +289,8 @@ theorem finalCheck_rbrSoundness :
 theorem finalCheck_soundness :
     (oracleVerifier E.finalCheck).soundness (.ofStateless ⟨finalCheckDraw⟩) (S.language D 0)
       Set.univ 0 := by
-  simpa using OracleVerifier.soundness_of_rbrSoundness_uniform (k := 0) (e := 0)
-    (E.finalCheck_rbrSoundness D) (fun _ => le_rfl) fun path => by
+  simpa using OracleVerifier.soundness_of_rbrSoundnessUsing_uniform (k := 0) (e := 0)
+    (E.finalCheck_rbrSoundnessUsing D) (fun _ => le_rfl) fun path => by
       rcases path with ⟨⟩
       simp
 

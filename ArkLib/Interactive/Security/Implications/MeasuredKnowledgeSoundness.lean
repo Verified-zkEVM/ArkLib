@@ -189,7 +189,7 @@ of the summed node errors. The extractor returns the run of
 most the decoding budget, plus the leaf bound, the step bound once per move of `tr`, and the root
 bound. -/
 theorem Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
-    (M : MeasuredKState) (bounded : M.LocallyBoundedOfNodes draw ε)
+    (M : MeasuredKState) (bounded : M.LocallyBounded draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       StmtOut DecodedWit)
@@ -213,7 +213,7 @@ theorem Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundne
 challenge nodes, `Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` holds
 with error `k • e`, the same extractor, program and budget. -/
 theorem Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform
-    {e : ℝ≥0∞} {k : ℕ} (M : MeasuredKState) (bounded : M.LocallyBoundedOfNodes draw ε)
+    {e : ℝ≥0∞} {k : ℕ} (M : MeasuredKState) (bounded : M.LocallyBounded draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       StmtOut DecodedWit)
@@ -283,7 +283,7 @@ the summed node errors. The extractor returns the run of
 most the decoding budget, plus the leaf bound, the step bound once per move of the oracle transcript
 `tr`, and the root bound. -/
 theorem OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
-    (M : MeasuredOracleKState) (bounded : M.LocallyBoundedOfNodes draw ε)
+    (M : MeasuredOracleKState) (bounded : M.LocallyBounded draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
@@ -307,7 +307,7 @@ theorem OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeS
 challenge nodes, `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`
 holds with error `k • e`, the same extractor, program and budget. -/
 theorem OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform
-    {e : ℝ≥0∞} {k : ℕ} (M : MeasuredOracleKState) (bounded : M.LocallyBoundedOfNodes draw ε)
+    {e : ℝ≥0∞} {k : ℕ} (M : MeasuredOracleKState) (bounded : M.LocallyBounded draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output StmtOut outputOracles) DecodedWit)

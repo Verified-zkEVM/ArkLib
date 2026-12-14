@@ -315,11 +315,56 @@ the round-by-round notions of an oracle verifier are defined through `OracleVeri
 `OracleVerifier.validAcceptance` reads `V.decisionOn` directly as a value
 (`validAcceptance_iff_verifyWith`), and `toPlain_validAcceptance_iff` equates it to
 `Verifier.validAcceptance` for `V.toPlain`. Lemmas that state the oracle notions directly end in
-`_iff` (`soundness_iff_classicalModel`, `rbrSoundness_iff`, `classicalKnowledgeSoundness_iff`).
+`_iff` (`soundness_iff_classicalModel`, `rbrSoundnessUsing_iff`, `classicalKnowledgeSoundness_iff`).
 Lemmas that compare the conditions on the two protocols end in `_toPlain_iff`
-(`OracleProtocolSpec.rbrSoundness_toPlain_iff`).
+(`OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff`).
 [Implementation notes, entries 28 and 29](../design/interaction-rebuild/IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
 list the definitions and `_iff` lemmas.
+
+## Round-by-round security names
+
+A **challenge node** is the position of a challenge in the protocol tree: its round, together
+with the earlier public prover messages that select the branch. Earlier challenge values do not
+select it. `ChallengeNode roles protocol` is the type of challenge nodes. In prose, write
+"challenge node", not "round", since two branches can reach the same round at different nodes.
+
+Each round-by-round notion has up to three forms. The suffix says how the verifier's challenges
+are drawn.
+
+| Form | Challenge draw | Error | Definitions |
+| --- | --- | --- | --- |
+| Headline, no suffix | Uniform: `challengeQueryImpl`, from `SampleableType` instances | One error per challenge node | `rbrSoundness`, `rbrKnowledgeSoundness` |
+| `Using` | Any draw `QueryImpl (challengeSpec roles protocol) ProbComp`, one per challenge node | One error per challenge node | `rbrSoundnessUsing`, `rbrKnowledgeSoundnessUsing` |
+| `PrefixDraw` | A `PrefixDraw`, which may read the history of the prefix | A `PrefixError`, which may read the history too | `rbrKnowledgeSoundnessPrefixDraw` |
+
+Each form exists in the `Interactive`, `Verifier` and `OracleVerifier` namespaces. The headline
+is the notion of the literature. The docstring of `Interactive.rbrKnowledgeSoundness` compares it
+with BCFW25 Definition 4.2, Canetti et al. 2019 Definition 5.3 and Chiesa–Yogev Definition
+31.1.2. `rbrSoundness_iff_using` and `rbrKnowledgeSoundness_iff_using` unfold a headline to its
+`Using` form with the draw `challengeQueryImpl`. For a script of the `protocol` notation, the
+instance `Choreo.HasUniformChallenges.sampleableOracle` supplies the `SampleableType` instances,
+and `Choreo.rbrSoundness_iff_uniformDraw` and `Choreo.rbrKnowledgeSoundness_iff_uniformDraw`
+state the headline with the uniform sampler `⟨uniformDraw p⟩`.
+
+- **A theorem name follows its statement.** A theorem that states or assumes a headline takes the
+  plain name, a theorem about any node draw takes `Using`, and a theorem about prefix draws takes
+  `PrefixDraw`. For example, `Choreo.rbrSoundnessUsing_bind` composes any draws, and
+  `Choreo.rbrSoundness_repeatUp` composes uniform samplers. The bridge lemmas name both sides:
+  `rbrKnowledgeSoundnessUsing_iff_prefixDraw` and
+  `rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw`.
+- **Knowledge state functions follow the same rule.** `KnowledgeStateFunction.BoundedAt` and
+  `LocallyBounded` bound the local error under a node draw. `BoundedAtPrefixDraw` and
+  `LocallyBoundedPrefixDraw` bound it under a prefix draw. The soundness `StateFunction.BoundedAt`
+  keeps its name.
+- **Proof systems state the headline.** The headline security theorem of a proof system states
+  `rbrSoundness` or `rbrKnowledgeSoundness` when its challenges are uniform. If a proof draws them
+  with a hand-written sampler, it proves that the sampler is the uniform one, as
+  `Sumcheck.Summand.uniformDraw_roundProtocolSpec` does, or moves the statement with
+  `Interactive.rbrKnowledgeSoundnessUsing_of_prEvent_eq`. Internal lemmas may keep the `Using`
+  form.
+
+The legacy layer under `ArkLib/OracleReduction/` keeps its own `Verifier.rbrSoundness` and
+`Verifier.rbrKnowledgeSoundness`, which index the error by round.
 
 ## Other interaction names
 
@@ -397,8 +442,15 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | `ExecutionInterface.Out` | `ExecutionInterface.oracles` |
 | Unfolding `OracleVerifier.validAcceptance` | `OracleVerifier.validAcceptance_iff_verify` |
 | Unfolding `OracleVerifier.soundness` | `OracleVerifier.soundness_iff_classicalModel` |
-| Unfolding `OracleVerifier.rbrSoundness` | `OracleVerifier.rbrSoundness_iff` |
-| Unfolding `OracleVerifier.rbrKnowledgeSoundness`, `rbrKnowledgeSoundnessOfNodes` | `rbrKnowledgeSoundness_iff`, `rbrKnowledgeSoundnessOfNodes_iff_nodes` |
+| Unfolding `OracleVerifier.rbrSoundness` (any draw) | `OracleVerifier.rbrSoundnessUsing_iff` |
+| Unfolding `OracleVerifier.rbrKnowledgeSoundness` (prefix draw), `rbrKnowledgeSoundnessOfNodes` | `rbrKnowledgeSoundnessPrefixDraw_iff`, `rbrKnowledgeSoundnessUsing_iff` |
+| `rbrSoundness` with a draw argument | `rbrSoundnessUsing`; `rbrSoundness` with no draw is now uniform |
+| `rbrKnowledgeSoundness` with a prefix draw | `rbrKnowledgeSoundnessPrefixDraw` |
+| `rbrKnowledgeSoundnessOfNodes` | `rbrKnowledgeSoundnessUsing`; `rbrKnowledgeSoundness` with no draw is now uniform |
+| `KnowledgeStateFunction.BoundedAt`, `LocallyBounded` (prefix draw) | `BoundedAtPrefixDraw`, `LocallyBoundedPrefixDraw` |
+| `KnowledgeStateFunction.BoundedAtOfNodes`, `LocallyBoundedOfNodes` | `BoundedAt`, `LocallyBounded` |
+| Choreo combinators `rbrSoundness_bind`, `rbrSoundness_repeatUp`, and their knowledge forms | `rbrSoundnessUsing_bind`, `rbrSoundnessUsing_repeatUp`, and so on |
+| Choreo combinators `rbrSoundness_repeatUp_uniform`, and the other `_uniform` combinators | `rbrSoundness_repeatUp`, and so on |
 | Unfolding `OracleVerifier.classicalKnowledgeSoundnessWith`, `classicalKnowledgeSoundness` | `classicalKnowledgeSoundnessWith_iff`, `classicalKnowledgeSoundness_iff` |
 
 For virtual oracles, rename old `mapSource` uses to `substSource` before renaming `rebase` to

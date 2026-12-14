@@ -235,18 +235,17 @@ challenges.
 From a family with a false claim, the verifier outputs a true final claim about `sumOf S` only after
 a bad challenge. It composes `Batching.combineClaims_rbrSoundness`, with the combined claim read as
 a claim about `sumOf S` (`combinedLanguage_gridSum`), and `sumcheck_rbrSoundness` over `sumOf S`
-with `Choreo.rbrSoundness_bind`. -/
+with `Choreo.rbrSoundnessUsing_bind`. -/
 theorem batchedSumcheck_rbrSoundness (G : Generator Seed ℓ R) (n : ℕ) {ε : ℝ≥0∞}
     (hG : ∀ v : ℓ → R, v ≠ 0 → Pr{let σ ← $ᵗ Seed}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (Choreo.oracleVerifier (batchedSumcheck S D G n)).rbrSoundness
       (Batching.claimsLanguage (gridSum S D n)) ((sumOf S).language D 0)
-      ⟨Choreo.uniformDraw (batchedSumcheckProtocolSpec R deg Seed n)⟩
       (batchedSumcheckRbrError R deg Seed n ε) := by
   have h₁ := Batching.combineClaims_rbrSoundness (gridSum S D n) G hG
   rw [combinedLanguage_gridSum] at h₁
-  have h := Choreo.rbrSoundness_bind _ ((sumOf S).sumcheck D n) h₁
+  have h := Choreo.rbrSoundnessUsing_bind _ ((sumOf S).sumcheck D n) h₁
     ((sumOf S).sumcheck_rbrSoundness D n)
-  rw [batchedSumcheck_eq_bind, Choreo.uniformDraw_append]
+  rw [batchedSumcheck_eq_bind, Choreo.rbrSoundness_iff_uniformDraw, Choreo.uniformDraw_append]
   unfold batchedSumcheckRbrError
   exact h
 
@@ -261,26 +260,28 @@ theorem batchedSumcheck_soundness (G : Generator Seed ℓ R) (n : ℕ) {ε : ℝ
       (.ofStateless ⟨Choreo.uniformDraw (batchedSumcheckProtocolSpec R deg Seed n)⟩)
       (Batching.claimsLanguage (gridSum S D n)) ((sumOf S).language D 0)
       (ε + (n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundness_le (batchedSumcheck_rbrSoundness S D G n hG)
+  Choreo.soundness_of_rbrSoundnessUsing_le (batchedSumcheck_rbrSoundness S D G n hG)
     (sum_challengeNodesOn_batchedSumcheckRbrError_le R deg Seed n ε)
 
 /-- **Round-by-round knowledge soundness of `batchedSumcheck`**, with witness `Unit` and the errors
 of `batchedSumcheck_rbrSoundness`. The input relation holds at `(c, ())` when `c` is a family of
 true claims, and a valid output is a true final claim about `sumOf S`. It composes the
-round-by-round soundness of `combineClaims` (`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`) and
-`sumcheck_rbrKnowledgeSoundness` over `sumOf S` with `Choreo.rbrKnowledgeSoundness_bind`. -/
+round-by-round soundness of `combineClaims`
+(`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`) and `sumcheck_rbrKnowledgeSoundness` over
+`sumOf S` with `Choreo.rbrKnowledgeSoundnessUsing_bind`. -/
 theorem batchedSumcheck_rbrKnowledgeSoundness (G : Generator Seed ℓ R) (n : ℕ) {ε : ℝ≥0∞}
     (hG : ∀ v : ℓ → R, v ≠ 0 → Pr{let σ ← $ᵗ Seed}[G σ ⬝ᵥ v = 0] ≤ ε) :
-    (Choreo.oracleVerifier (batchedSumcheck S D G n)).rbrKnowledgeSoundnessOfNodes
+    (Choreo.oracleVerifier (batchedSumcheck S D G n)).rbrKnowledgeSoundness
       (fun c (_ : Unit) => c ∈ Batching.claimsLanguage (gridSum S D n))
       (fun _ _ out (_ : Unit) => out ∈ (sumOf S).language D 0)
-      ⟨Choreo.uniformDraw (batchedSumcheckProtocolSpec R deg Seed n)⟩
       (batchedSumcheckRbrError R deg Seed n ε) := by
   have h₁ := Batching.combineClaims_rbrSoundness (gridSum S D n) G hG
   rw [combinedLanguage_gridSum] at h₁
-  have h := Choreo.rbrKnowledgeSoundness_bind _ ((sumOf S).sumcheck D n)
-    (Choreo.rbrKnowledgeSoundness_of_rbrSoundness h₁) ((sumOf S).sumcheck_rbrKnowledgeSoundness D n)
-  rw [batchedSumcheck_eq_bind, Choreo.uniformDraw_append]
+  have h := Choreo.rbrKnowledgeSoundnessUsing_bind _ ((sumOf S).sumcheck D n)
+    (Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing h₁)
+      ((sumOf S).sumcheck_rbrKnowledgeSoundness D n)
+  rw [batchedSumcheck_eq_bind, Choreo.rbrKnowledgeSoundness_iff_uniformDraw,
+    Choreo.uniformDraw_append]
   unfold batchedSumcheckRbrError
   exact h
 
@@ -299,7 +300,6 @@ theorem batchedSumcheck_rbrSoundness_of_isZeroEvading (G : Generator Seed ℓ R)
     {ε : unitInterval} (hG : IsZeroEvadingGenerator G ε) :
     (Choreo.oracleVerifier (batchedSumcheck S D G n)).rbrSoundness
       (Batching.claimsLanguage (gridSum S D n)) ((sumOf S).language D 0)
-      ⟨Choreo.uniformDraw (batchedSumcheckProtocolSpec R deg Seed n)⟩
       (batchedSumcheckRbrError R deg Seed n (ENNReal.ofReal ε)) :=
   batchedSumcheck_rbrSoundness S D G n hG.prob_le
 

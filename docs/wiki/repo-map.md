@@ -1066,7 +1066,7 @@ home_page/            site assets and assembled website root
   `OracleVerifier.knowledgeSoundness_of_rbrKnowledgeSoundness_of_guarded`); its straightline
   extractor folds the round-by-round extractor backward over the actual transcript.
   `Security/GuardedSoundness.lean` gives the corresponding soundness bridges
-  (`Verifier.GuardedForm.soundness_of_rbrSoundness`,
+  (`Verifier.GuardedForm.soundness_of_rbrSoundnessUsing`,
   `OracleVerifier.soundness_of_rbrSoundness_of_guarded`).
 - Measured extraction lives in `Security/Resources.lean`. Its game-independent core is
   `PFunctor.FreeM.MeasuredProgram` in

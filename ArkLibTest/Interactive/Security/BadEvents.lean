@@ -40,9 +40,9 @@ Its security proof follows the script line by line, as FRI's does:
 * if both checks pass, `z` is a root of `f₀ + α f₁`, which is the bad event of `z`.
 
 The tests prove round-by-round soundness of `Choreo.oracleVerifier foldZeroTest` with errors
-`1 / |R|` and `d / |R|` through `Choreo.oracleVerifier_rbrSoundness_of_badEvents`, and soundness
-with error `(1 + d) / |R|` through `Choreo.oracleVerifier_soundness_of_badEvents`, then instantiate
-both over `ZMod 5`.
+`1 / |R|` and `d / |R|` through `Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents`, and
+soundness with error `(1 + d) / |R|` through `Choreo.oracleVerifier_soundness_of_badEvents`, then
+instantiate both over `ZMod 5`.
 
 The plain script `agreeTest` covers two cases that `foldZeroTest` does not. It draws two bits and
 checks that they agree, and its output language is `{true}`, not `Set.univ`:
@@ -223,11 +223,11 @@ theorem foldZeroBad_occurs (x : Unit × (zeroSlot R d).bundle.Data)
 
 /-- **Round-by-round soundness of the batched zero test**, with error `1 / |R|` at the fold
 challenge and `d / |R|` at the query challenge, through
-`Choreo.oracleVerifier_rbrSoundness_of_badEvents`. -/
-theorem foldZeroTest_rbrSoundness :
-    (Choreo.oracleVerifier (foldZeroTest R d)).rbrSoundness (zeroLanguage R d) Set.univ
+`Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents`. -/
+theorem foldZeroTest_rbrSoundnessUsing :
+    (Choreo.oracleVerifier (foldZeroTest R d)).rbrSoundnessUsing (zeroLanguage R d) Set.univ
       (foldZeroDraw R d) (foldZeroErr R d) :=
-  Choreo.oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _ (foldZeroBad R d)
+  Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _ (foldZeroBad R d)
     foldZeroBad_bounded fun x _ tr hchecks _ => foldZeroBad_occurs x tr hchecks
 
 omit [DecidableEq R] [SampleableType R] in
@@ -366,11 +366,11 @@ example (r₁ r₂ : Bool) : (agreeBad ()).Occurs ⟨r₁, ⟨r₂, ⟨⟩⟩⟩
 
 /-- **Round-by-round soundness of the agreement test** for the output language `{true}`, with error
 `1 / 2` at the first challenge and `0` at the second, through
-`Choreo.verifier_rbrSoundness_of_badEvents`. -/
-theorem agreeTest_rbrSoundness {σ : Type} [Nonempty σ]
+`Choreo.verifier_rbrSoundnessUsing_of_badEvents`. -/
+theorem agreeTest_rbrSoundnessUsing {σ : Type} [Nonempty σ]
     (impl : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) (StateT σ ProbComp)) :
-    (Choreo.verifier agreeTest).rbrSoundness impl ∅ {true} agreeDraw agreeErr :=
-  Choreo.verifier_rbrSoundness_of_badEvents agreeTest impl ∅ {true} agreeDraw agreeErr agreeBad
+    (Choreo.verifier agreeTest).rbrSoundnessUsing impl ∅ {true} agreeDraw agreeErr :=
+  Choreo.verifier_rbrSoundnessUsing_of_badEvents agreeTest impl ∅ {true} agreeDraw agreeErr agreeBad
     (fun x _ => agreeBad_bounded x) fun x _ tr hchecks hout => agreeBad_occurs x tr hchecks hout
 
 /-- Every path of `agreeProtocolSpec` meets both challenges, and their errors sum to `1 / 2 + 0`. -/
@@ -403,19 +403,19 @@ end Security.BadEventsTests
 
 run_cmd do
   for decl in [``Interactive.RBRSoundnessTree.ofBadEvents,
-      ``Interactive.rbrSoundness_of_badEvents,
-      ``Interactive.Verifier.rbrSoundness_of_badEvents,
-      ``Interactive.OracleVerifier.rbrSoundness_of_badEvents,
+      ``Interactive.rbrSoundnessUsing_of_badEvents,
+      ``Interactive.Verifier.rbrSoundnessUsing_of_badEvents,
+      ``Interactive.OracleVerifier.rbrSoundnessUsing_of_badEvents,
       ``Interactive.Verifier.soundness_of_badEvents,
       ``Interactive.OracleVerifier.soundness_of_badEvents,
-      ``Interactive.Choreo.verifier_rbrSoundness_of_badEvents,
+      ``Interactive.Choreo.verifier_rbrSoundnessUsing_of_badEvents,
       ``Interactive.Choreo.verifier_soundness_of_badEvents,
-      ``Interactive.Choreo.oracleVerifier_rbrSoundness_of_badEvents,
+      ``Interactive.Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents,
       ``Interactive.Choreo.oracleVerifier_soundness_of_badEvents,
-      ``Security.BadEventsTests.foldZeroTest_rbrSoundness,
+      ``Security.BadEventsTests.foldZeroTest_rbrSoundnessUsing,
       ``Security.BadEventsTests.foldZeroTest_soundness,
       ``Security.BadEventsTests.foldZeroTest_soundness_zmod5,
-      ``Security.BadEventsTests.agreeTest_rbrSoundness,
+      ``Security.BadEventsTests.agreeTest_rbrSoundnessUsing,
       ``Security.BadEventsTests.agreeTest_soundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

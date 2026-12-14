@@ -156,7 +156,7 @@ parameter, so the plain and oracle transfers share them.
 | `ExtractorLens.IsKnowledgeSound` | `lift_knowledgeSound`: a valid inner input witness lifts to a valid outer one. `proj_knowledgeSound`: a compatible accepted outer output witness projects to a valid inner one, or every inner input witness lifts to a valid outer one. | round-by-round knowledge soundness |
 
 The round-by-round transfers are first proved for the generic predicates
-`Interactive.rbrSoundness` and `Interactive.rbrKnowledgeSoundness`, given a statement map and an
+`Interactive.rbrSoundnessUsing` and `Interactive.rbrKnowledgeSoundnessPrefixDraw`, given a statement map and an
 implication between the leaf acceptance predicates. The plain and oracle forms then supply that
 implication from `validAcceptance_iff_support` and the lens condition.
 

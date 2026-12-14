@@ -66,7 +66,7 @@ size of the uniformly sampled challenge type `R`.
 The proof first bounds a false-to-true transition of the remaining-sum relation at each fresh
 challenge. `indexedVerifier_rbrSoundness` packages these bounds as a core state function.
 `indexedVerifier_soundness` then applies the parent stack's
-`OracleVerifier.soundness_of_rbrSoundness_uniform`, using exactly one challenge per round.
+`OracleVerifier.soundness_of_rbrSoundnessUsing_uniform`, using exactly one challenge per round.
 For every classical prover (over `unifSpec`) and every output family, the probability that the run
 returns a claim satisfying the final evaluation relation, from a false input claim, is at most
 `n * (deg / |R|)`. The ring assumptions are a finite
@@ -282,7 +282,7 @@ output statements and witnesses. `verifier_rbrKnowledgeSoundness` is a local cer
 `Unit` input and output witnesses: it quantifies over statements, receiver prefixes, histories
 and challenges, not over provers. The claim about every prover belongs to the run soundness
 theorems `verifier_soundness_of_legacy` and `indexedVerifier_soundness`.
-`verifier_rbrSoundness` is the separate compatibility round-by-round transfer, also a local
+`verifier_rbrSoundnessUsing` is the separate compatibility round-by-round transfer, also a local
 certificate. The interaction-layer round-by-round theorem is `indexedVerifier_rbrSoundness`.
 `verifier_soundness_of_legacy` in `LegacySoundness` and its rounds form
 `verifier_soundness_rounds_of_legacy` preserve the old transfer for the compatibility `verifier`
@@ -604,8 +604,8 @@ The exact parent dispositions, including freshness and failure scope, are in
 
 | Exact source | Exact target in `ArkLib/Interactive/Security/Implications/RoundByRound.lean` | Status |
 |---|---|---|
-| #3, L57 `executeStrategies_soundness` | `OracleVerifier.soundness_of_rbrSoundness` | premise-required (P1/P2), row T3 of the parent disposition |
-| #4, L58 `executeStrategies_soundness_uniform` | `OracleVerifier.soundness_of_rbrSoundness_uniform` | premise-required (P1/P2), row T4 of the parent disposition |
+| #3, L57 `executeStrategies_soundness` | `OracleVerifier.soundness_of_rbrSoundnessUsing` | premise-required (P1/P2), row T3 of the parent disposition |
+| #4, L58 `executeStrategies_soundness_uniform` | `OracleVerifier.soundness_of_rbrSoundnessUsing_uniform` | premise-required (P1/P2), row T4 of the parent disposition |
 | #5, L60 `OrdinaryState.exists_verifier_escape` | `StateFunction.escapeAlong` | premise-required (P1/P2), row T5 of the parent disposition |
 | #6, L61 `LocalSoundness.random_prefix` | `flip_random_prefix_le` | equivalent |
 
@@ -710,13 +710,13 @@ queries and data lie in `Type`. Indexed inputs specialize this API through
 `W stmt tr`, and relations `relOut stmt tr output witness`, with witnesses in `Type`. They also preserve the
 parent's challenge draws, which read the verifier's view of each prefix (`PrefixDraw viewRoles`),
 and its full-prefix local errors. Sumcheck's compatibility theorem uses
-`rbrKnowledgeSoundnessOfNodes`, the parent specialization that ignores prefix history, and
-rewrites it to the view form with `rbrKnowledgeSoundnessOfNodes_iff`.
+`rbrKnowledgeSoundnessUsing`, the parent specialization that ignores prefix history, and
+rewrites it to the view form with `rbrKnowledgeSoundnessUsing_iff_prefixDraw`.
 
 | Reviewed contract | Status | Evidence |
 |---|---|---|
 | F7: path-dependent outputs throughout Agreement | superseded by plain outputs | Verifier output types are plain (record D6): `Agrees`, its consequences and the laws that transport a verifier use the verifier's fixed output statement type `T` and output bundle `outputs`. A claim that should follow a public message carries a tag in its statement. Transporting a verifier along a tree equality is equality substitution (`cast_eq_eqRec`). |
-| 3A: statement-dependent knowledge witnesses and relations | equivalent | `Agrees.rbrKnowledgeSoundness_iff` and `rbrKnowledgeSoundness_cast` use the unchanged owner's argument shapes. Sumcheck passes `fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n)`. |
+| 3A: statement-dependent knowledge witnesses and relations | equivalent | `Agrees.rbrKnowledgeSoundnessPrefixDraw_iff` and `rbrKnowledgeSoundnessPrefixDraw_cast` use the unchanged owner's argument shapes. Sumcheck passes `fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n)`. |
 
 `ArkLibTest/Interactive/AgreementUniverses.lean` imports the public API. Its verifiers have a
 plain output statement type `StmtOut` and output bundle `outputOracles`. Its knowledge client

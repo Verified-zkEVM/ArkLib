@@ -30,7 +30,7 @@ Two kinds of target theorem appear below:
   predicate. The caller proves this link.
 - **Verifier methods.** For plain verifiers, the theorems concluding `Verifier.soundnessUsing` or
   `Verifier.soundnessWith` use `Verifier.run` with node-indexed draws. For oracle verifiers, which
-  have no ambient oracle, `OracleVerifier.soundness_of_rbrSoundness` (and its `_tsum` and
+  have no ambient oracle, `OracleVerifier.soundness_of_rbrSoundnessUsing` (and its `_tsum` and
   `_uniform` corollaries) conclude classical `OracleVerifier.soundness` over a challenge-only
   oracle. They prove the link from the verifier's final decision.
 
@@ -178,7 +178,7 @@ by the **whole** `experiment init impl draw`, which samples `init` once and thre
 state across all queries. The [plain acceptance bridge][plain-acc] retains `∃ state`, then evaluates
 the decision from that state. Oracle verifiers no longer take an ambient oracle or expose
 `soundnessUsing`/`soundnessWith`: their `OracleVerifier.validAcceptance` reads the decision directly
-as a value (`validAcceptance_iff_verifyWith`), and `OracleVerifier.soundness_of_rbrSoundness`
+as a value (`validAcceptance_iff_verifyWith`), and `OracleVerifier.soundness_of_rbrSoundnessUsing`
 targets classical soundness over a challenge-only `StatefulOracle.ofStateless draw`. Bundle answers
 and the oracle output map remain those of the fixed transcript. The classical implication wrappers
 use the generic implication without a separate run-to-decision or acceptance proof.

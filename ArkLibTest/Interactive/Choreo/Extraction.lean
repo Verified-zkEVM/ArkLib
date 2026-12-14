@@ -30,7 +30,7 @@ straight-line extractor of that function on concrete outcomes.
    soundness with error `0`, the program that the extractor runs, and that budget.
 5. Classical knowledge soundness of the toy protocol from its round-by-round statement, for the
    oracle verifier (`Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`) and for the
-   plain verifier (`Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`).
+   plain verifier (`Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform`).
 6. Classical knowledge soundness of two rounds of Sum-check over `ZMod 17`, with the positive
    error `2 / 17`.
 7. The new theorems use only the standard axioms.
@@ -64,7 +64,7 @@ def commitKnowledge : KnowledgeStateFunction oracleRoles (commitProtocolSpec F)
 
 /-- `commitKnowledge` is locally bounded with error `0`. The first step has no challenges. -/
 theorem commitKnowledge_bounded :
-    (commitKnowledge (F := F)).LocallyBoundedOfNodes ⟨uniformDraw (commitProtocolSpec F)⟩ 0 :=
+    (commitKnowledge (F := F)).LocallyBounded ⟨uniformDraw (commitProtocolSpec F)⟩ 0 :=
   fun stmt _ _ pathPrefix h history =>
     (attachWitnessCert (witInterface F) (L := committedLang) (fun _ _ _ h => h)
       ⟨uniformDraw (commitProtocolSpec F)⟩ 0 stmt).tree.stateAt_challengeBound pathPrefix h history
@@ -348,8 +348,8 @@ theorem toy_toPlain_classicalKnowledgeSoundness
       (world.prod (.ofStateless (challengeQueryImpl plainRoles (toyProtocolSpec F).toPlain)))
       {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D 0 :=
   AdversaryModel.knowledgeSoundness_mono
-    (Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform (k := 1) (e := 0)
-      (toPlain_rbrKnowledgeSoundnessOfNodes (W := fun _ _ => Unit)
+    (Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform (k := 1) (e := 0)
+      (toPlain_rbrKnowledgeSoundness (W := fun _ _ => Unit)
         (relOut := fun _ _ out _ => out ∈ outLang) _ world toy_rbrKnowledgeSoundness_uniform)
       D (fun _ _ _ => some ()) (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩)
       (fun c => toy_error_le c.erase)
@@ -452,11 +452,11 @@ run_cmd do
       ``Interactive.AdversaryModel.knowledgeSoundness_mono,
       ``Interactive.Verifier.prEvent_experiment_le_of_escape,
       ``Interactive.Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness,
-      ``Interactive.Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,
-      ``Interactive.Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform,
+      ``Interactive.Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing,
+      ``Interactive.Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform,
       ``Interactive.OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness,
-      ``Interactive.OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,
-      ``Interactive.OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform,
+      ``Interactive.OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing,
+      ``OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform,
       ``Interactive.Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,
       ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundnessWith,
       ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundness,

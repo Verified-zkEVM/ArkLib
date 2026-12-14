@@ -196,7 +196,7 @@ example : Choreo.PerfectlyComplete (zeroTest P D₁) {x | x.1 ∈ P.language D�
   zeroTest_perfectlyComplete P D₁
 
 example : (Choreo.oracleVerifier (zeroTest P D₂)).rbrSoundness (P.language D₂.points) Set.univ
-    ⟨Choreo.uniformDraw (zeroTestProtocolSpec F D₂ 4)⟩ (fun _ => 4 / 13) := by
+    (fun _ => 4 / 13) := by
   rw [← error_eq]
   exact zeroTest_rbrSoundness P D₂ card₂
 

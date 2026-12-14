@@ -938,7 +938,7 @@ with an all-state terminal certificate, on any layout whose acceptance agrees wi
 verifier. The hypothesis `h` is the per-prefix bound of `Verifier.rbrSoundness` for `S`. The
 interaction-layer state function is `embedStateFunction`, and the error at a challenge node is
 the legacy error of its round. -/
-theorem rbrSoundness_of_legacyWith (hacc : L.AcceptanceAgrees impl V acc) (langIn : Set StmtIn)
+theorem rbrSoundnessUsing_of_legacyWith (hacc : L.AcceptanceAgrees impl V acc) (langIn : Set StmtIn)
     (langOut : Set StmtOut) (ε : pSpec.ChallengeIdx → ℝ≥0)
     (S : V.StateFunction init impl langIn langOut) (hS : StateTerminalCertificate S)
     (h : ∀ stmtIn ∉ langIn, ∀ i : pSpec.ChallengeIdx,
@@ -946,7 +946,7 @@ theorem rbrSoundness_of_legacyWith (hacc : L.AcceptanceAgrees impl V acc) (langI
       pSpec,
       Pr{let c ← $ᵗ (pSpec.Challenge i)}[
         ¬ S i.1.castSucc stmtIn tr ∧ S i.1.succ stmtIn (tr.concat c)] ≤ ε i) :
-    Interactive.rbrSoundness L.l L.protocol
+    Interactive.rbrSoundnessUsing L.l L.protocol
       langIn (acc langOut)
       (L.challengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c)) := by
@@ -972,23 +972,23 @@ agrees with the legacy verifier, when every legacy state function has an all-sta
 certificate. The error at a challenge node is the legacy error of its round. The certificate
 hypothesis holds by `StateTerminalCertificate.of_support_init`,
 `StateTerminalCertificate.of_stateIndependent`, or `StateTerminalCertificate.of_guarded`. -/
-theorem rbrSoundness_of_legacy (hacc : L.AcceptanceAgrees impl V acc) (langIn : Set StmtIn)
+theorem rbrSoundnessUsing_of_legacy (hacc : L.AcceptanceAgrees impl V acc) (langIn : Set StmtIn)
     (langOut : Set StmtOut) (ε : pSpec.ChallengeIdx → ℝ≥0)
     (hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S)
     (h : V.rbrSoundness init impl langIn langOut ε) :
-    Interactive.rbrSoundness L.l L.protocol
+    Interactive.rbrSoundnessUsing L.l L.protocol
       langIn (acc langOut)
       (L.challengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c)) := by
   obtain ⟨S, hS⟩ := h
-  exact L.rbrSoundness_of_legacyWith hacc langIn langOut ε S (hcert S) hS
+  exact L.rbrSoundnessUsing_of_legacyWith hacc langIn langOut ε S (hcert S) hS
 
 /-- **Round-by-round soundness, interaction layer to legacy**, on any layout whose acceptance
 agrees with the legacy verifier. No hypothesis on `init` is needed: an interaction-layer
 terminal obligation covers every ambient state, hence every state drawn by `init`. -/
 theorem legacy_rbrSoundness (hacc : L.AcceptanceAgrees impl V acc) (langIn : Set StmtIn)
     (langOut : Set StmtOut) (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : Interactive.rbrSoundness L.l L.protocol
+    (h : Interactive.rbrSoundnessUsing L.l L.protocol
       langIn (acc langOut)
       (L.challengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c))) :
@@ -1146,13 +1146,13 @@ whose acceptance agrees with the legacy verifier. The interaction-layer knowledg
 is `embedKnowledgeStateFunction`: the witness at a full prefix is the legacy intermediate witness
 at its legacy transcript prefix, and the extraction functions are the legacy extractor's,
 reindexed. -/
-theorem rbrKnowledgeSoundness_of_legacyWith (hacc : L.AcceptanceAgrees impl V acc)
+theorem rbrKnowledgeSoundnessUsing_of_legacyWith (hacc : L.AcceptanceAgrees impl V acc)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     {E : Extractor.RoundByRound oSpec StmtIn WitIn WitOut pSpec WitMid}
     {K : V.KnowledgeStateFunction init impl relIn relOut E} (hK : KnowledgeTerminalCertificate K)
     (h : V.rbrKnowledgeSoundnessWith init impl relIn relOut WitMid E K ε) :
-    Interactive.rbrKnowledgeSoundnessOfNodes L.l L.protocol
+    Interactive.rbrKnowledgeSoundnessUsing L.l L.protocol
       (fun stmt w => (stmt, w) ∈ relIn)
       (fun stmt tr wit => acc {t | (t, wit) ∈ relOut} stmt tr)
       (L.challengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
@@ -1182,20 +1182,20 @@ acceptance agrees with the legacy verifier, when every legacy knowledge state fu
 all-state terminal certificate. The certificate hypothesis holds by
 `KnowledgeTerminalCertificate.of_support_init`, `KnowledgeTerminalCertificate.of_stateIndependent`,
 or `KnowledgeTerminalCertificate.of_guarded`. -/
-theorem rbrKnowledgeSoundness_of_legacy (hacc : L.AcceptanceAgrees impl V acc)
+theorem rbrKnowledgeSoundnessUsing_of_legacy (hacc : L.AcceptanceAgrees impl V acc)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (hcert : ∀ (M : Fin (n + 1) → Type)
       (E : Extractor.RoundByRound oSpec StmtIn WitIn WitOut pSpec M)
       (K : V.KnowledgeStateFunction init impl relIn relOut E), KnowledgeTerminalCertificate K)
     (h : V.rbrKnowledgeSoundness init impl relIn relOut ε) :
-    Interactive.rbrKnowledgeSoundnessOfNodes L.l L.protocol
+    Interactive.rbrKnowledgeSoundnessUsing L.l L.protocol
       (fun stmt w => (stmt, w) ∈ relIn)
       (fun stmt tr wit => acc {t | (t, wit) ∈ relOut} stmt tr)
       (L.challengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c)) := by
   obtain ⟨M, E, K, hK⟩ := h
-  exact L.rbrKnowledgeSoundness_of_legacyWith hacc relIn relOut ε (hcert M E K) hK
+  exact L.rbrKnowledgeSoundnessUsing_of_legacyWith hacc relIn relOut ε (hcert M E K) hK
 
 /-- **Round-by-round knowledge soundness, interaction layer to legacy**, on any layout whose
 acceptance agrees with the legacy verifier.
@@ -1208,7 +1208,7 @@ knowledge soundness with a chosen extractor. That last step needs `Nonempty WitI
 theorem legacy_rbrKnowledgeSoundness [Nonempty WitIn] (hacc : L.AcceptanceAgrees impl V acc)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : Interactive.rbrKnowledgeSoundnessOfNodes L.l L.protocol
+    (h : Interactive.rbrKnowledgeSoundnessUsing L.l L.protocol
       (fun stmt w => (stmt, w) ∈ relIn)
       (fun stmt tr wit => acc {t | (t, wit) ∈ relOut} stmt tr)
       (L.challengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
@@ -1244,16 +1244,17 @@ terminal certificate. It is needed because the interaction layer's terminal obli
 quantifies over every ambient state, while the legacy one is stated for a fresh `init` state. It
 holds when `init` can produce every ambient state, when the legacy verdict does not depend on the
 ambient state, and for every guarded verifier. -/
-theorem embedVerifier_rbrSoundness [Nonempty σ] (init : ProbComp σ)
+theorem embedVerifier_rbrSoundnessUsing [Nonempty σ] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) (langIn : Set StmtIn) (langOut : Set StmtOut)
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S)
     (h : V.rbrSoundness init impl langIn langOut ε) :
-    (embedVerifier V).rbrSoundness impl langIn langOut
+    (embedVerifier V).rbrSoundnessUsing impl langIn langOut
       (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) :=
-  (plainLayout pSpec).rbrSoundness_of_legacy (validAcceptance_embed_iff V impl) langIn langOut ε
+  (plainLayout pSpec).rbrSoundnessUsing_of_legacy
+    (validAcceptance_embed_iff V impl) langIn langOut ε
     hcert h
 
 /-- **Round-by-round soundness, interaction layer to legacy.** If the embedded verifier is
@@ -1262,7 +1263,7 @@ of each node's round, then the legacy verifier is round-by-round sound, for ever
 theorem rbrSoundness_of_embedVerifier [Nonempty σ] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (langIn : Set StmtIn) (langOut : Set StmtOut) (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : (embedVerifier V).rbrSoundness impl langIn langOut
+    (h : (embedVerifier V).rbrSoundnessUsing impl langIn langOut
       (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε :=
@@ -1276,12 +1277,12 @@ theorem rbrSoundness_iff [Nonempty σ] (init : ProbComp σ)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) (langIn : Set StmtIn) (langOut : Set StmtOut)
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S) :
-    (embedVerifier V).rbrSoundness impl langIn langOut
+    (embedVerifier V).rbrSoundnessUsing impl langIn langOut
         (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
         (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) ↔
       V.rbrSoundness init impl langIn langOut ε :=
   ⟨rbrSoundness_of_embedVerifier init impl V langIn langOut ε,
-    embedVerifier_rbrSoundness init impl V langIn langOut ε hcert⟩
+    embedVerifier_rbrSoundnessUsing init impl V langIn langOut ε hcert⟩
 
 /-- **Round-by-round knowledge soundness, legacy to interaction layer.** A legacy round-by-round
 knowledge sound verifier embeds as a round-by-round knowledge sound verifier under the
@@ -1289,7 +1290,7 @@ reindexed legacy challenge implementation, with the legacy error of each challen
 The supplied extraction functions are kept, reindexed by legacy transcript prefixes. The
 hypothesis `hcert` gives every legacy knowledge state function an all-state terminal
 certificate. -/
-theorem embedVerifier_rbrKnowledgeSoundness [Nonempty σ] (init : ProbComp σ)
+theorem embedVerifier_rbrKnowledgeSoundnessUsing [Nonempty σ] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
@@ -1297,12 +1298,12 @@ theorem embedVerifier_rbrKnowledgeSoundness [Nonempty σ] (init : ProbComp σ)
       (E : Extractor.RoundByRound oSpec StmtIn WitIn WitOut pSpec M)
       (K : V.KnowledgeStateFunction init impl relIn relOut E), KnowledgeTerminalCertificate K)
     (h : V.rbrKnowledgeSoundness init impl relIn relOut ε) :
-    Interactive.Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier V) impl
+    Interactive.Verifier.rbrKnowledgeSoundnessUsing (embedVerifier V) impl
       (fun stmt w => (stmt, w) ∈ relIn)
       (fun _ _ t w => (t, w) ∈ relOut)
         (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) :=
-  (plainLayout pSpec).rbrKnowledgeSoundness_of_legacy (validAcceptance_embed_iff V impl) relIn
+  (plainLayout pSpec).rbrKnowledgeSoundnessUsing_of_legacy (validAcceptance_embed_iff V impl) relIn
     relOut ε hcert h
 
 /-- **Round-by-round knowledge soundness, interaction layer to legacy.** If the embedded
@@ -1313,7 +1314,7 @@ theorem rbrKnowledgeSoundness_of_embedVerifier [Nonempty σ] [Nonempty WitIn] (i
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : Interactive.Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier V) impl
+    (h : Interactive.Verifier.rbrKnowledgeSoundnessUsing (embedVerifier V) impl
       (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
       (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c))) :
@@ -1332,13 +1333,13 @@ theorem rbrKnowledgeSoundness_iff [Nonempty σ] [Nonempty WitIn] (init : ProbCom
     (hcert : ∀ (M : Fin (n + 1) → Type)
       (E : Extractor.RoundByRound oSpec StmtIn WitIn WitOut pSpec M)
       (K : V.KnowledgeStateFunction init impl relIn relOut E), KnowledgeTerminalCertificate K) :
-    Interactive.Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier V) impl
+    Interactive.Verifier.rbrKnowledgeSoundnessUsing (embedVerifier V) impl
         (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
         (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
         (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) ↔
       V.rbrKnowledgeSoundness init impl relIn relOut ε :=
   ⟨rbrKnowledgeSoundness_of_embedVerifier init impl V relIn relOut ε,
-    embedVerifier_rbrKnowledgeSoundness init impl V relIn relOut ε hcert⟩
+    embedVerifier_rbrKnowledgeSoundnessUsing init impl V relIn relOut ε hcert⟩
 
 end Plain
 

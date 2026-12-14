@@ -25,7 +25,7 @@ the corollary `fri_classicalKnowledgeSoundnessWithResources_le` bounds it in clo
 `∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`, the error of `fri_soundness`.
 
 The proof applies `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`
-to the measured state function, its local bound `locallyBoundedOfNodes_friKnowledgeStateFunction`
+to the measured state function, its local bound `locallyBounded_friKnowledgeStateFunction`
 and its stage bounds `budgetAtMost_friMeasuredStages`.
 
 ## Main definitions
@@ -145,7 +145,7 @@ arithmetic instruction. No hypothesis on `θ` or `δ` is needed.
 The proof applies
 `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` to
 `friStraightLineMeasured`, which is locally bounded with the errors `friRbrError`
-(`locallyBoundedOfNodes_friKnowledgeStateFunction`) and has stage bounds `0`, `0` and
+(`locallyBounded_friKnowledgeStateFunction`) and has stage bounds `0`, `0` and
 `extractCostBound n s d d` (`budgetAtMost_friMeasuredStages`). -/
 theorem fri_classicalKnowledgeSoundnessWithResources
     {ProverOut WitOut : OracleTranscript (friProtocolSpec F n k l) → Type} {DecodedWit : Type}
@@ -166,7 +166,7 @@ theorem fri_classicalKnowledgeSoundnessWithResources
     (V := oracleVerifier (fri ω s hs d l))
     (inputRelation := {z | proximityRelation ω s d δ z.1 z.2}) (outputRelation := outputRelation)
     (relOut := fun _ _ _ _ => True) (friStraightLineMeasured ω s hs d l θ δ)
-    (locallyBoundedOfNodes_friKnowledgeStateFunction ω s hs d l θ δ _)
+    (locallyBounded_friKnowledgeStateFunction ω s hs d l θ δ _)
     (budgetAtMost_friMeasuredStages ω s hs d l θ δ _) D (fun _ tr (_ : WitOut tr) => some ())
     (fun _ _ => BudgetedProgram.ofFun _) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩).mono
     fun _ _ => le_of_eq (by simp [BudgetedProgram.ofFun])

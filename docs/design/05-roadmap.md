@@ -56,10 +56,10 @@ port a protocol.
    with a nontrivial witness, for example a committed or hidden polynomial. State the witness
    relation explicitly and prove `OracleVerifier.rbrKnowledgeSoundness` for the actual verifier,
    with challenge draws that read only the verifier view.
-   `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
+   `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/KnowledgeSoundness.lean`) gives straight-line knowledge soundness, with
    the state function's backward maps as the extractor, under two further conditions. First, it
-   takes the node form `OracleVerifier.rbrKnowledgeSoundnessOfNodes`, in which the draw and the
+   takes the node form `OracleVerifier.rbrKnowledgeSoundnessUsing`, in which the draw and the
    error depend only on the challenge node. It does not cover draws that read the verifier view.
    Second, it needs a decoder compatible with the output relation: a map `decode` from the
    prover's output witness to an output witness of the state function, and the hypothesis `hrel`.
@@ -118,7 +118,7 @@ written, stated and proved; the migration order of the previous section is separ
    - The proofs of completeness, round-by-round soundness and soundness go directly by rounds,
      not by transfer from the Sum-check.
      Knowledge soundness is a corollary for the relation with witness `Unit`, from
-     `OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`
+     `OracleVerifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`
      (`Security/RoundByRound/KnowledgeOfSoundness.lean`, described in
      [D14, section 5](interaction-rebuild/D14-sumcheck-summands.md#5-knowledge-soundness-follows-from-soundness-for-these-relations)).
    - Each proof in `Statements.lean` is one line that applies a theorem from `Proofs/`.
@@ -244,7 +244,7 @@ state-restoration and Fiat–Shamir knowledge for FRI. FRI's round-by-round know
 `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied
 oracle state function, with its local bound, and a lemma that transports `extractAlong` from the
 plain image to the oracle function at `p.ofPlainTranscript tr`. Today
-`OracleProtocolSpec.rbrKnowledgeSoundness_toPlain_iff` builds that image inside an existential proof,
+`OracleProtocolSpec.rbrKnowledgeSoundnessPrefixDraw_toPlain_iff` builds that image inside an existential proof,
 from the private helpers `stepOfPlain` and `leafOfPlain`. The cost proof can then run the original
 oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured stages. The world
 and sampler facts are already public (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,

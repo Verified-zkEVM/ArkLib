@@ -146,8 +146,8 @@ path data and output maps rather than a run.
   every prover.
 - `oracleCompleteness_iff` and `oracleSoundness_iff` transfer completeness and soundness.
   `oracleAcceptanceAgrees` instantiates the generic round-by-round transfers of `Layout`, which
-  give `embedOracleVerifier_rbrSoundness`, `rbrSoundness_of_embedOracleVerifier`,
-  `embedOracleVerifier_rbrKnowledgeSoundness` and
+  give `embedOracleVerifier_rbrSoundnessUsing`, `rbrSoundness_of_embedOracleVerifier`,
+  `embedOracleVerifier_rbrKnowledgeSoundnessUsing` and
   `rbrKnowledgeSoundness_of_embedOracleVerifier`.
 - `oracleKnowledgeSoundnessWith_iff` and `oracleKnowledgeSoundness_iff` transfer straight-line
   knowledge soundness, with the same relations, error, rejection semantics and explicit

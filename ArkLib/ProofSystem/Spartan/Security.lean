@@ -15,14 +15,14 @@ public import ArkLib.ProofSystem.Spartan.Error
 This file proves that `Spartan.spartan` is perfectly complete and round-by-round knowledge sound
 for R1CS, and that it is sound and knowledge sound with error
 `(4 ℓ_m + 2 ℓ_n + 1) / |R|`. Every proof composes the
-theorems of the stages with `Choreo.PerfectlyComplete.bind`, `Choreo.rbrSoundness_bind` and
+theorems of the stages with `Choreo.PerfectlyComplete.bind`, `Choreo.rbrSoundnessUsing_bind` and
 `Choreo.attachWitness_bind_extractAlong`. No proof unfolds the whole script.
 
 The input relation `Spartan.r1csRelation` holds at `((x, M), w)` when the witness `w` satisfies
 the R1CS instance with public input `x` and the matrices that the tables `M` present. The proof
 splits Spartan after step 1, in which the prover sends its witness as an oracle:
 
-* Step 1 is knowledge sound with error `0` (`Choreo.attachWitness_rbrKnowledgeSoundness`). Its
+* Step 1 is knowledge sound with error `0` (`Choreo.attachWitness_rbrKnowledgeSoundnessUsing`). Its
   extractor reads the witness from the oracle message.
 * Steps 2 to 7 have no private witness. They are round-by-round sound from `r1csLanguage` to
   acceptance (`Spartan.spartanAfterWitness_rbrSoundness`). The errors are those of the stages:
@@ -36,7 +36,7 @@ function. Its extractor is `Spartan.spartanExtract`, which reads the witness tab
 message (`Spartan.spartan_extractAlong`).
 
 Along every path the errors sum to `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, the bound of `Spartan.totalError`
-(`Spartan.error_ledger`). Soundness follows by `Choreo.soundness_of_rbrSoundness_le`. Knowledge
+(`Spartan.error_ledger`). Soundness follows by `Choreo.soundness_of_rbrSoundnessUsing_le`. Knowledge
 soundness follows by `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`,
 with the straight-line extractor `Spartan.spartanStraightLineExtractor`, which returns
 `Spartan.spartanExtract`.
@@ -67,11 +67,11 @@ with the straight-line extractor `Spartan.spartanStraightLineExtractor`, which r
 
 ## Implementation notes
 
-* **Soundness over a field.** The batching bound (`Spartan.batch_rbrSoundness`) needs a field,
+* **Soundness over a field.** The batching bound (`Spartan.batch_rbrSoundnessUsing`) needs a field,
   so the soundness theorems assume `[Field R]` with `R` finite and challenges drawn uniformly.
 * **The errors follow the composition.** `spartanAfterWitnessError` nests `combineDraw` in the
   order of the binds in `spartanAfterWitness_eq_bind`. With this nesting the composed theorem of
-  `Choreo.rbrSoundness_bind` has exactly this error, and no rewriting of errors is needed.
+  `Choreo.rbrSoundnessUsing_bind` has exactly this error, and no rewriting of errors is needed.
 * **Completeness with the trivial invariant.** The Sum-check stages are complete for any
   invariant of the summand. Spartan uses the invariant `⊤`, and a private monotonicity lemma
   drops the `True` conjunct between the stages.
@@ -280,29 +280,32 @@ variable (R : Type) [Field R] [DecidableEq R] [Fintype R] [SampleableType R] (pp
 claim `(x, (M, z))` in which `z` does not satisfy R1CS for `x` and `M`, the verifier accepts only
 after a bad challenge. It composes the round-by-round soundness of the zero-check round, the
 first Sum-check, `rowValues`, `batch` and the checked second Sum-check with
-`Choreo.rbrSoundness_bind`. -/
+`Choreo.rbrSoundnessUsing_bind`. -/
 theorem spartanAfterWitness_rbrSoundness :
     (Choreo.oracleVerifier (spartanAfterWitness R pp)).rbrSoundness (r1csLanguage R pp) Set.univ
-      ⟨Choreo.uniformDraw (spartanAfterWitnessProtocolSpec R pp)⟩
       (spartanAfterWitnessError R pp) := by
-  have h₄ := Choreo.rbrSoundness_bind (batch R pp)
+  have h₄ := Choreo.rbrSoundnessUsing_bind (batch R pp)
     ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n)
-    (batch_rbrSoundness R pp)
-    ((batchedSummand R pp).checkedSumcheck_rbrSoundness ![0, 1] (batchedFinalEval R pp) pp.ℓ_n)
-  have h₃ := Choreo.rbrSoundness_bind (rowValues R pp)
+    (batch_rbrSoundnessUsing R pp)
+    ((Choreo.rbrSoundness_iff_uniformDraw _ _ _ _).1
+      ((batchedSummand R pp).checkedSumcheck_rbrSoundness ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
+  have h₃ := Choreo.rbrSoundnessUsing_bind (rowValues R pp)
     (fun c => (batch R pp c).bind
       ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
-    rowValues_rbrSoundness h₄
-  have h₂ := Choreo.rbrSoundness_bind ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m)
+    ((Choreo.rbrSoundness_iff_uniformDraw _ _ _ _).1 rowValues_rbrSoundness) h₄
+  have h₂ := Choreo.rbrSoundnessUsing_bind
+    ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m)
     (fun c => (rowValues R pp c).bind fun c => (batch R pp c).bind
       ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
-    ((residualSummand R pp).eqWeighted.sumcheck_rbrSoundness ![0, 1] pp.ℓ_m) h₃
-  have h₁ := Choreo.rbrSoundness_bind ((residualSummand R pp).drawEqPoint pp.ℓ_m)
+    ((Choreo.rbrSoundness_iff_uniformDraw _ _ _ _).1
+      ((residualSummand R pp).eqWeighted.sumcheck_rbrSoundness ![0, 1] pp.ℓ_m)) h₃
+  have h₁ := Choreo.rbrSoundnessUsing_bind ((residualSummand R pp).drawEqPoint pp.ℓ_m)
     (fun c => ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m Unit c).bind fun c =>
       (rowValues R pp c).bind fun c => (batch R pp c).bind
         ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
-    ((residualSummand R pp).drawEqPoint_rbrSoundness pp.ℓ_m) h₂
+    ((residualSummand R pp).drawEqPoint_rbrSoundnessUsing pp.ℓ_m) h₂
   rw [spartanAfterWitness_eq_bind, ← zeroCheckLanguage_residualSummand]
+  refine (Choreo.rbrSoundness_iff_uniformDraw _ _ _ _).2 ?_
   simp only [Choreo.uniformDraw_append, uniformDraw_eqPointProtocolSpec,
     uniformDraw_batchProtocolSpec] at h₁ ⊢
   unfold spartanAfterWitnessError
@@ -320,18 +323,18 @@ private theorem r1csRelation_of_mem (x : R1CS.Statement R pp.toSizeR1CS)
 /-- **Round-by-round soundness of Spartan**, with the error `spartanError`, when `R` is a finite
 field and the challenges are uniform. From an instance `(x, M)` for which no witness satisfies
 R1CS, the verifier accepts only after a bad challenge. Step 1 is sound with error `0`
-(`Choreo.attachWitness_rbrSoundness`), and the later steps by
+(`Choreo.attachWitness_rbrSoundnessUsing`), and the later steps by
 `spartanAfterWitness_rbrSoundness`. -/
 theorem spartan_rbrSoundness :
     (Choreo.oracleVerifier (spartan R pp)).rbrSoundness {q | ∃ w, r1csRelation R pp q w} Set.univ
-      ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩ (spartanError R pp) := by
+      (spartanError R pp) := by
   have h₂ := spartanAfterWitness_rbrSoundness R pp
   rw [← zeroCheckLanguage_residualSummand] at h₂
-  have h := Choreo.rbrSoundness_bind (Choreo.attachWitness (witnessInterface R pp))
+  have h := Choreo.rbrSoundnessUsing_bind (Choreo.attachWitness (witnessInterface R pp))
     (spartanAfterWitness R pp)
-    (Choreo.attachWitness_rbrSoundness (fun x d w h => ⟨w, r1csRelation_of_mem R pp x d w h⟩)
+    (Choreo.attachWitness_rbrSoundnessUsing (fun x d w h => ⟨w, r1csRelation_of_mem R pp x d w h⟩)
       ⟨Choreo.uniformDraw _⟩) h₂
-  rw [spartan_eq_bind, Choreo.uniformDraw_append]
+  rw [spartan_eq_bind, Choreo.rbrSoundness_iff_uniformDraw, Choreo.uniformDraw_append]
   exact h
 
 /-- **Soundness of Spartan**, with error `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, when `R` is a finite field
@@ -343,7 +346,7 @@ theorem spartan_soundness :
       (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩)
       {q | ∃ w, r1csRelation R pp q w} Set.univ
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
-  Choreo.soundness_of_rbrSoundness_le (spartan_rbrSoundness R pp) (sum_spartanError_le R pp)
+  Choreo.soundness_of_rbrSoundnessUsing_le (spartan_rbrSoundness R pp) (sum_spartanError_le R pp)
 
 /-- **The certified extractor of Spartan.** When `R` is a finite field and the challenges are
 uniform, the verifier of Spartan has a knowledge state function `F` from `r1csRelation` that is
@@ -360,7 +363,7 @@ theorem spartan_extractAlong :
         (fun _ => R1CS.Witness R pp.toSizeR1CS) (r1csRelation R pp)
         (fun stmt tr _ => (Choreo.oracleVerifier (spartan R pp)).validAcceptance stmt tr
           {out | out ∈ Set.univ}),
-      F.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩ (spartanError R pp) ∧
+      F.LocallyBounded ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩ (spartanError R pp) ∧
       ∀ stmt tr, F.extractAlong stmt tr () = some (spartanExtract tr) := by
   have h₂ := spartanAfterWitness_rbrSoundness R pp
   rw [← zeroCheckLanguage_residualSummand] at h₂
@@ -371,15 +374,15 @@ theorem spartan_extractAlong :
 /-- **Round-by-round knowledge soundness of Spartan**, from `r1csRelation`, with the error
 `spartanError`, when `R` is a finite field and the challenges are uniform. Step 1 is knowledge
 sound with error `0`, with the extractor that reads the witness from the oracle message
-(`Choreo.attachWitness_rbrKnowledgeSoundness`). The later steps are round-by-round sound
+(`Choreo.attachWitness_rbrKnowledgeSoundnessUsing`). The later steps are round-by-round sound
 (`spartanAfterWitness_rbrSoundness`), which gives knowledge soundness with witness `Unit`. The
 theorem forgets the extractor of `spartan_extractAlong`. -/
 theorem spartan_rbrKnowledgeSoundness :
-    (Choreo.oracleVerifier (spartan R pp)).rbrKnowledgeSoundnessOfNodes (r1csRelation R pp)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩
+    (Choreo.oracleVerifier (spartan R pp)).rbrKnowledgeSoundness (r1csRelation R pp)
+      (fun _ _ out (_ : Unit) => out ∈ Set.univ)
       (spartanError R pp) := by
   obtain ⟨F, hF, -⟩ := spartan_extractAlong R pp
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _).mpr ⟨F, hF⟩
+  exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff _ _ _ _ _).mpr ⟨F, hF⟩
 
 /-- **Knowledge soundness of Spartan**, with the straight-line extractor
 `spartanStraightLineExtractor` and error `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, when `R` is a finite field
