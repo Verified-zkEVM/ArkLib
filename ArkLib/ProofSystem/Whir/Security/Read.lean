@@ -96,9 +96,10 @@ variable (R : FoldingRound F ι (k' + c')) (C' : EvaluableCode F c' ι') (A' : �
   (vword : ReadStmt R × B.Data → ι → F)
 
 /-- **The input relation of the read stage**, at the statement `x.1` and the oracle data `x.2`.
-Either the message `m` of the next level is a candidate for the new word that satisfies the pending
-claims of the statement, and its encoding under `C₀` equals the virtual old word at every position
-of the statement, or two distinct messages are candidates (`MultiCandidate`). -/
+Either the message `m` of the next level is a candidate for the new word, satisfies every pending
+claim of the statement, and agrees under `C₀` with the virtual old word at every position of the
+statement, or two distinct candidates for the new word each satisfy every pending claim
+(`MultiCandidate`). -/
 def readInRel : ReadStmt R × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
   fun x m =>
     (CandidateRel C' k' A' gword (fun y => y.1.claims) x m ∧
@@ -107,10 +108,10 @@ def readInRel : ReadStmt R × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
 
 omit [DecidableEq F] in
 /-- **The output relation of the read stage**, at the output statement `x.1` and the oracle data
-`x.2`. Either the message `m` of the next level is a candidate for the new word that satisfies the
-pending claims of the output statement, which include the claims of the read columns, or two
-distinct messages are candidates. The equation at the positions is not part of it, because the new
-claims give it. -/
+`x.2`. Either the message `m` of the next level is a candidate for the new word and satisfies every
+pending claim of the output statement, which include the claims of the read columns, or two
+distinct candidates for the new word each satisfy every pending claim of the output statement. The
+equation at the positions is not part of it, because the new claims give it. -/
 def readOutRel : ReadStmt R × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
   fun x m =>
     CandidateRel C' k' A' gword (fun y => y.1.claims) x m ∨

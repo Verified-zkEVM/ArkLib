@@ -136,17 +136,19 @@ variable (C' : EvaluableCode F c' ι') (k' A' : ℕ) (gword : X × B.Data → ι
   (claims : X × B.Data → List (LinearClaim F (k' + c'))) (C₀ : EvaluableCode F (k' + c') ι)
   (A : ℕ) (vword : X × B.Data → ι → F)
 
-/-- **The input relation of `positions`.** The message `m` of the next level is a candidate for the
-new word that satisfies the pending claims and is close to the virtual old word with threshold `A`,
-or two distinct messages are candidates (`MultiCandidate`). -/
+/-- **The input relation of `positions`.** Either the message `m` of the next level is a candidate
+for the new word, satisfies every pending claim, and is close to the virtual old word with
+threshold `A`, or two distinct candidates for the new word each satisfy every pending claim
+(`MultiCandidate`). -/
 def positionsInRel : X × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
   fun x m =>
     (CandidateRel C' k' A' gword claims x m ∧ CloseTo C₀ A (vword x) m) ∨
       MultiCandidate C' k' A' gword claims x
 
 /-- **The output relation of `positions`.** The statement is the input statement with the sampled
-positions `out.1.2`. The message is a candidate whose encoding under `C₀` agrees with the virtual
-old word on every sampled position, or two distinct messages are candidates. -/
+positions `out.1.2`. Either the message is a candidate for the new word, satisfies every pending
+claim, and agrees under `C₀` with the virtual old word at every sampled position, or two distinct
+candidates for the new word each satisfy every pending claim. -/
 def positionsOutRel : (X × List ι) × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
   fun out m =>
     (CandidateRel C' k' A' gword claims (out.1.1, out.2) m ∧

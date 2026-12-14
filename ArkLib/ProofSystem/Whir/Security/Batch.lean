@@ -75,8 +75,9 @@ code `C' : EvaluableCode F c' ι'`, and threshold `A'`.
   `LinearClaim F (k' + c') × O.Data`. The hypothesis `hgword` (`batchSeedWordCompat` and its
   variants) says that `gword'` at the output reads the word that `gword` reads at the input.
 * **Read output is batch input.** `readOutRel` of `Security/Read.lean` is `batchInRel` with the
-  pending claims `fun y => y.1.claims` (`readOutRel_eq_batchInRel`), so the read stage composes with
-  the batching stage with no change of relation.
+  pending claims `fun y => y.1.claims` (`readOutRel_eq_batchInRel`). The relations coincide on
+  `ReadStmt R`. A composition must still pass the pending claims in the form its batching script
+  expects.
 
 ## References
 
@@ -103,10 +104,11 @@ section Relations
 variable {S : Type} (C' : EvaluableCode F c' ι') (k' A' : ℕ)
   (gword : S × O.Data → ι' → Fin (2 ^ k') → F)
 
-/-- **The input relation of a batching stage.** The message is a candidate for the new word that
-satisfies the pending claims `pending x`, or two distinct messages are candidates
-(`MultiCandidate`). The pending claims are read from the statement and the oracle data, so one
-relation serves the stage on `t` claims, on a list and on a fixed list. -/
+/-- **The input relation of a batching stage.** Either the message is a candidate for the new word
+and satisfies every pending claim in `pending x`, or two distinct candidates for the new word each
+satisfy every pending claim in `pending x` (`MultiCandidate`). The pending claims are read from the
+statement and the oracle data, so one relation serves the stage on `t` claims, on a list and on a
+fixed list. -/
 def batchInRel (pending : S × O.Data → List (LinearClaim F (k' + c'))) :
     S × O.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
   fun x m =>
