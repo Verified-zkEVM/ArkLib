@@ -1,4 +1,4 @@
-# D22. The WHIR family: lane codes, stages and compositions
+# D22. The WHIR family: evaluable codes, stages and compositions
 
 **Status:** Decided: the design choices of section 9 are settled. PR 1 of section 8 (#1802) is
 open and implements only the data layer of section 3. The stage scripts, the security layer and
@@ -7,8 +7,9 @@ the instances (sections 4, 5 and 8) are later work.
 **Scope:** One formalization of WHIR (ACFY24, Construction 5.1) on the interaction layer that also
 states the variants deployed in practice: prime-field WHIR over a plain monomial basis, binary-field
 WHIR over the novel basis, affine folds with overflow, and Ligerito. The record fixes the data
-layer (lane codes, weights, linear claims), the transcript layer (a library of stage scripts) and
-the security layer (one invariant, one lemma per stage, one theorem per composition).
+layer (evaluable codes, weights, linear claims), the transcript layer (a library of stage
+scripts) and the security layer (one invariant, one lemma per stage, one theorem per
+composition).
 
 The names of section 3 exist in `ArkLib/ProofSystem/Whir/` as of PR 1. Every other Lean block
 and name in this record is intended, not existing, except names on `main` (`9863da872b`), which
@@ -28,18 +29,18 @@ The main theorem of each instance should read like the instance's own security s
 The survey read the reference WHIR crate (`worldfnd/whir`), Plonky3's `p3-whir` (prime and
 Boolean), OpenVM v2 (SWIRL), Pico 3, Ziren 2, SP1, LambdaVM, Airbender's release candidate,
 ProveKit, leanVM, Flock, Ligerito and its implementations, and the BitZ papers and prototypes.
-All of them fold `2 ^ k` lanes of an interleaved word by `k` Sum-check rounds, commit the folded
+All of them fold `2 ^ k` rows of an interleaved word by `k` Sum-check rounds, commit the folded
 message on a new domain, and turn reads of the old word into linear claims on the new message.
 They differ in these parameters.
 
 | Axis | Options seen |
 |---|---|
-| Lane code | multilinear on the power curve; monomial; novel basis; other linear codes |
-| Probe basis | the basis of the column reads, or a different one |
+| Evaluable code | multilinear on the power curve; monomial; novel basis; other linear codes |
+| Out-of-domain sample basis | the basis of the column reads, or a different one |
 | First word | one table; base-to-extension embedding; stacked, jagged or concatenated |
 | Round message | the Sum-check codecs of D21 |
 | Fold | scalar; affine with a degree overflow; levels with `k = 0` |
-| Out-of-domain samples | none; one block of probes, then the answers; alternating |
+| Out-of-domain samples | none; one block of samples, then the answers; alternating |
 | Query positions | i.i.d. with repeats; deduplicated; uniform subset; stratified; all |
 | Prover reply before batching | none; expected symbols; an introductory quadratic |
 | Batching | powers of one challenge; independent coefficients; an equality tensor |
@@ -49,8 +50,9 @@ They differ in these parameters.
 ACFY24, OpenVM and Pico encode by the multilinear extension on the power curve. The reference
 crate, Plonky3, SP1, Ziren and ProveKit use plain monomial coefficients. leanVM, Flock and
 Plonky3's Boolean variant use the novel basis over a binary field, and Ligerito admits other
-linear codes. Plonky3 probes the multilinear extension on the power curve while its column reads
-use coefficients. Stacked and jagged first words, and concatenated roots, are read at one index.
+linear codes. Plonky3 samples out of domain with the multilinear extension on the power curve
+while its column reads use coefficients. Stacked and jagged first words, and concatenated roots,
+are read at one index.
 The affine folds with overflow come from binary-field consumers. Ligerito has no out-of-domain
 samples (unique decoding) and replies with the expected symbols; Flock replies with an
 introductory quadratic. Small domains are queried by full enumeration. An equality tensor batches
@@ -61,22 +63,22 @@ seed layout cannot express OpenVM, Ziren, Flock, LambdaVM or Plonky3.
 
 ## 3. Data layer (PR 1)
 
-A level has `k` lane bits and `c` message bits. Its message is `m : Fin (2 ^ (k + c)) → F`, and
-the lane bits are the lowest `k` bits of the index. Bits are little-endian, as in Spartan's
+A level has `k` row bits and `c` message bits. Its message is `m : Fin (2 ^ (k + c)) → F`, and
+the row bits are the lowest `k` bits of the index. Bits are little-endian, as in Spartan's
 `Realization.tableEval`, and fixing the lowest variable to `a` sends `T` to
 `j ↦ (1 - a) T(2j) + a T(2j+1)`, as `foldStep` in BinaryBasefold.
 
-The core keeps the lane bits lowest. A system with another lane layout (contiguous coefficient
+The core keeps the row bits lowest. A system with another row layout (contiguous coefficient
 blocks, prefix or suffix layouts) is stated through a reindexing of the message and the weight
 table together, with a proved invariance of the inner product, applied per level outside the core
-definitions. Changing only a weight evaluator cannot do this: for `[a, b, c, d]` with one lane
-bit, contiguous blocks give the lanes `[a, b]` and `[c, d]`, while `lanes` gives `[a, c]` and
+definitions. Changing only a weight evaluator cannot do this: for `[a, b, c, d]` with one row
+bit, contiguous blocks give the rows `[a, b]` and `[c, d]`, while `rows` gives `[a, c]` and
 `[b, d]`, so the committed words differ.
 
 - **`EvaluableWeight F n`**: a table with an executable evaluator equal to its multilinear
   extension. Constructors: equality weights `eq z`, power-point weights `powEq ζ`, dense tables,
-  sums, scalar multiples and restriction of the lowest variable.
-- **`LaneCode F c ι`**: a column weight per position. Its encoder is
+  sums, scalar multiples and partial evaluation of the lowest variable (`partialEvalLow`).
+- **`EvaluableCode F c ι`**: a column weight per position. Its encoder is
   `enc m x = ⟪colWeight x, m⟫`, so the verifier evaluates every column functional it needs.
 - **`ProductEncoding`**: `enc m x = ∑ w, m w ∏ l, b (w_l) l (dom x)` with
   `b e l = coeff l e 0 + coeff l e 1 · P_l`, `P_l` of degree exactly `2 ^ l` and `coeff l`
@@ -87,11 +89,11 @@ bit, contiguous blocks give the lanes `[a, b]` and `[c, d]`, while `lanes` gives
 
   | Instance | `P_l` | `b 0`, `b 1` | Encoding |
   |---|---|---|---|
-  | `powLagrange` | `X ^ 2 ^ l` | `1 - P_l`, `P_l` | multilinear extension at `(x, x², x⁴, …)` |
-  | `powMonomial` | `X ^ 2 ^ l` | `1`, `P_l` | `∑ w, m w · x ^ w` |
-  | `novelMonomial` | subspace polynomial `Ŵ_l` | `1`, `P_l` | novel-basis evaluation of `m` |
+  | `powMultilinear` | `X ^ 2 ^ l` | `1 - P_l`, `P_l` | multilinear extension at `(x, x², x⁴, …)` |
+  | `monomial` | `X ^ 2 ^ l` | `1`, `P_l` | `∑ w, m w · x ^ w` |
+  | `novelBasis` | subspace polynomial `Ŵ_l` | `1`, `P_l` | novel-basis evaluation of `m` |
 
-  The `novelMonomial` statement is novel-basis evaluation at each point, on any domain over any
+  The `novelBasis` statement is novel-basis evaluation at each point, on any domain over any
   field in which the basis is independent. On the subspace domains of a binary field, CompPoly's
   additive NTT (`network_ntt`, with `novelEval_pad` for extra rows) computes these values.
   Linking that algorithm to the encoder is a later step.
@@ -101,13 +103,14 @@ bit, contiguous blocks give the lanes `[a, b]` and `[c, d]`, while `lanes` gives
   candidate list of section 5 is a list of messages, so it needs an injective encoder. A product
   encoding is injective when `2 ^ c ≤ Fintype.card ι` (`ProductEncoding.enc_injective`, from
   `range_enc` and rank-nullity).
-- **Interleaved level words**: `levelWord C k m x u = enc (lane u of m) x`. Reading the folded
-  column at `x` gives the encoding of the folded message at `x` (`foldColumn_levelWord`). This is
-  the identity that turns column reads into linear claims.
+- **Interleaved words**: `interleavedWord C k m x u = enc (row u of m) x`. Reading the folded
+  column at `x` gives the encoding of the folded message at `x`
+  (`foldColumn_interleavedWord`). This is the identity that turns column reads into linear
+  claims.
 - **`LinearClaim`**: a weight and a value, with combination and its error identity.
 - **Read-back to ACFY24**: on a smooth domain of size `2 ^ n` with `c ≤ n`, for a linear
   weight, ACFY24's constrained Reed–Solomon code (`ReedSolomon.constrainedCode`,
-  `ArkLib/Data/CodingTheory/ReedSolomon/Constrained.lean`) is the set of `powLagrange` encodings
+  `ArkLib/Data/CodingTheory/ReedSolomon/Constrained.lean`) is the set of `powMultilinear` encodings
   whose message satisfies the claim. Without `c ≤ n` the domain can be too small to determine the
   message, and the equivalence fails.
 
@@ -128,10 +131,10 @@ the old and new oracles.
 
 | Stage | Nodes | Parameter |
 |---|---|---|
-| `foldRound R` | message (codec), challenge | fold rule |
-| `commit` | oracle, overflow message | next lane code |
-| `oodBlock P s` | challenge tuple, answer tuple | probe |
-| `oodSeq P s` | `s` × (challenge, answer) | probe |
+| `foldRound R` | message (codec), challenge | folding round |
+| `commit` | oracle, overflow message | next evaluable code |
+| `oodBlock P s` | challenge tuple, answer tuple | out-of-domain sample |
+| `oodSeq P s` | `s` × (challenge, answer) | out-of-domain sample |
 | `positions S` | challenge | position sampler |
 | `reply Q` | message | expected symbols or introductory quadratic |
 | `batchSeed B` | challenge | batching schedule |
@@ -162,15 +165,19 @@ stays separate from the domain of the next commitment: Construction 5.1 allows t
 
 ## 5. Security layer
 
-Each parameter carries its laws: a fold rule its completeness identity, claim-root bound and
-mutual-correlated-agreement bound; a probe its collision bound; a sampler its miss law for a fixed
-bad set; a batching schedule its zero-evasion bound over the error vectors a prover can reach. The
+Each parameter carries its security properties: a folding round its completeness identity,
+`ClaimSoundness`, `RowDegreeBound`, `NonExceptionalWitnessLift` and mutual-correlated-agreement
+bound; an out-of-domain sample its collision bound (at most `maxCollisions` challenges make a
+pair `AgreeOnWeights`, and `collisionProbBound` for a candidate list); a sampler its miss bound
+for a fixed bad set; a batching schedule its `evasionBound` over the `Reachable` error vectors a
+prover can reach, with `evasionProbBound` as the fraction of the seed space. The
 invariant is the candidate list: for the current oracle, the messages whose encodings agree with
 it on enough columns, each with the running claim. The list holds messages, not codewords, so the
 stage lemmas assume an injective encoder (section 3), and a list bound on the code then bounds
 the list of messages. Each challenge-bearing stage has one
 round-by-round lemma through `Choreo.oracleVerifier_rbrKnowledgeSoundness_of_badEvents`, generic
-over its parameter's laws. A system's theorem is the composition, and its error function is built
+over its parameter's security properties. A system's theorem is the composition, and its error
+function is built
 with `repeatNodes` and `combineDraw` as `friRbrError` is, with read-back lemmas in the system's own
 terms. Proximity-gap thresholds are hypotheses or per-instance certificates; no instance assumes
 the general capacity conjecture.
@@ -198,9 +205,9 @@ They can share the data layer of section 3.
 | PR | Content | Depends on |
 |---|---|---|
 | 1 | Data layer of section 3 with runtime tests (#1802) | `main` |
-| 2 | Fold rules with their laws: scalar and two affine forms with overflow | 1 |
+| 2 | Folding rounds with their security properties: scalar and two affine forms with overflow | 1 |
 | 3 | Stage library of section 4 with `eval_*` lemmas and completeness | 2 |
-| 4 | Laws: probe collisions, sampler miss laws, batching zero evasion | 1 |
+| 4 | Out-of-domain collision bounds, sampler miss bounds, batching zero evasion | 1 |
 | 5 | Candidate-list invariant and stage lemmas | 3, 4 |
 | 6 | Instances: ACFY24 with the fiber chart, leanVM, a second binary-field consumer | 5 |
 | 7 | Ring switching on the interaction layer | 1 |
@@ -212,18 +219,20 @@ instance in PRs 6 and 9 proves that its rescheduled reads, if any, give the same
 decision as the specified order (section 4), and keeps its folded query domain separate from its
 next commitment domain.
 
-Issue #1753 maps onto this plan: its foldable-code items become lane codes and fold rules, its
-linear constraint items PR 1, its out-of-domain and batching items PR 4, and its protocol items
-PRs 3 to 6.
+Issue #1753 maps onto this plan: its foldable-code items become evaluable codes and folding
+rounds, its linear constraint items PR 1, its out-of-domain and batching items PR 4, and its
+protocol items PRs 3 to 6.
 
 ## 9. Design decisions
 
-1. **Levels.** A level is a lane-interleaved word over a `LaneCode`. The three Reed–Solomon
+1. **Levels.** A level is a row-interleaved word over an `EvaluableCode`. The three Reed–Solomon
    product encodings of section 3 are the instances. Construction 5.1 enters through the fiber
    chart. Other linear codes fit the interface, and no instance of one is planned here.
-2. **Folds.** A fold rule is a parameter with laws (completeness identity, claim-root bound,
-   mutual-correlated-agreement bound). Instances: the scalar fold and two affine folds with
-   overflow.
+2. **Folds.** A folding round is a parameter with security properties (completeness identity,
+   `ClaimSoundness`, `RowDegreeBound`, `NonExceptionalWitnessLift`, mutual-correlated-agreement
+   bound). Instances: the scalar fold and two affine folds with overflow. A fold with overflow
+   drops no coefficient while the rows satisfy `RowsSupportLT`; the monomial basis uses the shift
+   `MulX.monomial`.
 3. **Claims.** Claims are linear, with executable weights, and a final weight can be returned to
    the caller instead of evaluated. For linear weights, ACFY24's constrained code is read back
    exactly on smooth domains of size `2 ^ n` with `c ≤ n` (section 3). No surveyed system uses a weight that is nonlinear in the claimed value,
@@ -243,8 +252,8 @@ PRs 3 to 6.
    paper or the code, the instance states it as a rescheduling and proves that the transcript
    and the decision agree. The folded query domain stays separate from the next commitment
    domain. Hashing, nonce placement and grinding stay in the Fiat–Shamir compiler.
-9. **Bit order.** Lane bits are the lowest bits and are folded first. A system with another
-   lane layout (contiguous coefficient blocks, prefix or suffix layouts) is stated through a
+9. **Bit order.** Row bits are the lowest bits and are folded first. A system with another
+   row layout (contiguous coefficient blocks, prefix or suffix layouts) is stated through a
    reindexing of the message and the weight table together, with a proved invariance of the
    inner product, applied per level outside the core definitions (section 3).
 10. **Sum-check rounds.** Round messages use the codecs of D21; each instance picks the codec its
