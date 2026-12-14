@@ -466,6 +466,8 @@ public import
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.FoldingSampling
 public import
+  ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.FreeThreshold
+public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.FrobeniusFactor
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.IntegerCount
@@ -499,6 +501,10 @@ public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.Probability
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.RationalPair
+public import
+  ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.RelativeFold
+public import
+  ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.RoundCheck
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.Separation
 public import
@@ -1120,6 +1126,7 @@ public import ArkLib.ProofSystem.BatchedFri.Spec.General
 public import ArkLib.ProofSystem.BatchedFri.Spec.SingleRound
 public import ArkLib.ProofSystem.Batching.Claims
 public import ArkLib.ProofSystem.Batching.Generator
+public import ArkLib.ProofSystem.Batching.Knowledge
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Algebra
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Basic
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Basic.IndexAndSumcheck
@@ -1388,12 +1395,15 @@ public import ArkLib.ProofSystem.VanishingCheck.Univariate.GeneratorBatch
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.GrandProduct
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.Residual
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.ZeroTest
+public import ArkLib.ProofSystem.Whir.BatchSchedule
 public import ArkLib.ProofSystem.Whir.Claim
 public import ArkLib.ProofSystem.Whir.Constrained
 public import ArkLib.ProofSystem.Whir.EvaluableCode
 public import ArkLib.ProofSystem.Whir.FoldingRound
 public import ArkLib.ProofSystem.Whir.FoldingRound.Affine
 public import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
+public import ArkLib.ProofSystem.Whir.OutOfDomainSample
+public import ArkLib.ProofSystem.Whir.PositionSampler
 public import ArkLib.ProofSystem.Whir.ProductEncoding
 public import ArkLib.ProofSystem.Whir.Weight
 public import ArkLib.Relation.Basic

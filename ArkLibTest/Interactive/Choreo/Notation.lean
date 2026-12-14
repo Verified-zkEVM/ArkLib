@@ -54,6 +54,13 @@ Each script below is written in the `protocol` notation and checked in up to thr
     that names a query answer after the last move is rejected. A run of a script with three
     output oracles reads each component of the output data. It also answers one query to each
     component through the verifier's output map.
+
+The tests of the `prover runs` and `prover updates witness` lines are in
+`ArkLibTest/Interactive/Choreo/NotationProver.lean`.
+
+## References
+
+* `ArkLib.Interactive.Choreo.Notation`: the syntax under test.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp
