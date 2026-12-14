@@ -483,13 +483,69 @@ def BinaryAffineComplete (P : BinaryAffineParams F k N) (Din : ℕ) : Prop :=
   ∃ Dout, P.levels.Complete Din Dout ∧ Dout + P.kf ≤ 2 ^ P.nf ∧
     (P.close.checkMode = .batched → P.close.queries ≤ P.close.checkArity)
 
+/-- Deduplicating positions can only shorten the list of queries. -/
+private theorem SamplerMode.length_order_le (mode : SamplerMode) {ι : Type}
+    [Fintype ι] [DecidableEq ι] {s : ℕ} (ch : Fin s → ι) :
+    ((mode.order ι s).order ch).length ≤ s := by
+  cases mode
+  · exact (List.length_ofFn (f := ch)).le
+  · exact (List.dedup_sublist (List.ofFn ch)).length_le.trans (List.length_ofFn.le)
+
+/-- The numerical arity condition accounts for every claim sent to the batch stage. -/
+private theorem BinaryAffineLevelConfig.arityFits (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
+    (N₀ : NovelDomain F (k' + c')) (N₁ : NovelDomain F c') (cfg : BinaryAffineLevelConfig)
+    (h : cfg.ArityOk) : (binaryAffineLevelSpec mode k N₀ N₁ cfg).ArityFits := by
+  intro ch
+  change Fin cfg.queries → N₀.D.carrier at ch
+  simp only [LevelSpec.claimCount, binaryAffineLevelSpec, List.length_singleton, mul_one]
+  unfold ArityOk at h
+  cases hb : cfg.batchMode with
+  | ofList =>
+    rw [hb] at h
+    exact (Nat.add_le_add_left (cfg.sampler.length_order_le ch) _).trans h
+  | exact =>
+    cases hs : cfg.sampler
+    · simpa [hb, hs, SamplerMode.order] using h
+    · simp [hb, hs] at h
+
+omit [Fintype F] [DecidableEq F] in
+/-- If the table vanishes from index `2 ^ k * D'` on, each row vanishes from `D'` on. -/
+private theorem rowsSupportLT_of_flat {k c D D' : ℕ} (h : D ≤ 2 ^ k * D')
+    (m : Fin (2 ^ (k + c)) → F)
+    (hm : RowsSupportLT 0 D (castMsg (Nat.zero_add _).symm m)) :
+    RowsSupportLT k D' m := by
+  intro u w hw
+  let i : Fin (2 ^ (k + c)) := ⟨_, row_index_lt u w⟩
+  have hi : D ≤ i.val :=
+    h.trans ((Nat.mul_le_mul_left _ hw).trans (Nat.le_add_left _ _))
+  simpa [rows, castMsg, i] using hm ⟨0, Nat.two_pow_pos 0⟩ i hi
+
+/-- Each numerical level certificate supplies the generic headroom and row bounds. -/
+private theorem BinaryAffineLevels.complete_toLevels [CharP F 2] {k kf n nf : ℕ}
+    {N : NovelDomain F n} {Nf : NovelDomain F nf} :
+    (Ls : BinaryAffineLevels F k N kf Nf) → (Din Dout : ℕ) → Ls.Complete Din Dout →
+      Ls.toLevels.Complete Din Dout
+  | .nil _, _, _, h => h
+  | @BinaryAffineLevels.cons _ _ k k' c' _ _ N₀ N₁ _ mode cfg rest, _, _, h => by
+    obtain ⟨D', hroom, hrows, harity, hrest⟩ := h
+    refine ⟨D', ⟨⟨N₀.encoding, rfl, rfl, mode.round_complete N₀⟩, ?_, ?_,
+      cfg.arityFits mode k N₀ N₁ harity⟩, rest.complete_toLevels _ _ hrest⟩
+    · simpa [binaryAffineLevelSpec] using hroom
+    · simp only [binaryAffineLevelSpec, AffineMode.round_growth, mul_one]
+      exact rowsSupportLT_of_flat hrows
+
 /-- **The numerical hypotheses give the hypotheses of generic completeness.** In characteristic
 two, `BinaryAffineComplete P Din` gives `WhirComplete (binaryAffineWhirSpec P) Din`: the
 encodings are the novel-basis encodings, the rounds are complete by `AffineMode.round_complete`,
 and the headroom, row and arity conditions follow from the numerical ones. -/
 theorem binaryAffineComplete_whirComplete [CharP F 2] (P : BinaryAffineParams F k N) {Din : ℕ}
     (h : BinaryAffineComplete P Din) : WhirComplete (binaryAffineWhirSpec P) Din := by
-  sorry
+  obtain ⟨Dout, hlevels, hroom, harity⟩ := h
+  refine ⟨Dout, P.levels.complete_toLevels _ _ hlevels,
+    ⟨⟨P.Nf.encoding, rfl, rfl, P.closeMode.round_complete P.Nf⟩, ?_, ?_⟩⟩
+  · simpa [binaryAffineWhirSpec, binaryAffineCloseSpec] using hroom
+  · intro hb ch
+    exact (P.close.sampler.length_order_le ch).trans (harity hb)
 
 /-- **Perfect completeness of binary-field affine WHIR.** In characteristic two, under the
 numerical hypotheses `BinaryAffineComplete P Din`, an honest prover whose message satisfies the

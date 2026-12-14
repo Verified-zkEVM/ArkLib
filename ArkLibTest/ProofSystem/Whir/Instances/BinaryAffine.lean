@@ -356,4 +356,58 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms binaryAffineExtract
 
+/-- info: 'Whir.MulX.novelBasis_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms MulX.novelBasis_spec
+
+/-- info: 'Whir.levelStepDeferredRead_eval'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms levelStepDeferredRead_eval
+
+/-- info: 'Whir.binaryAffineComplete_whirComplete'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffineComplete_whirComplete
+
+/-- info: 'Whir.mcaBoundAt_of_mcaBound'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms mcaBoundAt_of_mcaBound
+
+/-- info: 'Whir.AffineMode.round_rowLiftCompat'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms AffineMode.round_rowLiftCompat
+
+/-- info: 'Whir.NovelDomain.card_candidates_le_of_johnson'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NovelDomain.card_candidates_le_of_johnson
+
+/-- info: 'Whir.SamplerMode.missCount_le'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms SamplerMode.missCount_le
+
+/-- info: 'Whir.binaryAffineCloseSecurity'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffineCloseSecurity
+
+/-- info: 'Whir.binaryAffineSecure_whirSecurity'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffineSecure_whirSecurity
+
+/-- info: 'Whir.binaryAffineWhirErrorSum_le'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffineWhirErrorSum_le
+
+/-- info: 'Whir.binaryAffineExtract_eq_whirExtract'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffineExtract_eq_whirExtract
+
 end WhirBinaryAffineTest

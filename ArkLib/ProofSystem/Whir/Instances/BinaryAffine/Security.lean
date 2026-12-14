@@ -507,13 +507,58 @@ noncomputable def binaryAffineErrorSum (P : BinaryAffineParams F k N) (Ain : ℕ
     binaryAffineCloseErrorSum P.closeMode P.kf P.Nf P.close (P.levels.outThr Ain cs.levels)
       cs.close
 
+omit [DecidableEq F] in
+/-- The novel-basis collision count gives the stated error in each sampling mode. -/
+private theorem NovelDomain.ood_error {c : ℕ} (N : NovelDomain F c) (L : ℕ) (mode : OodMode) :
+    oodStageErrorSum N.ood L mode = binaryAffineOodErr (Fintype.card F) c L mode := by
+  cases mode <;>
+    simp [oodStageErrorSum, binaryAffineOodErr, OutOfDomainSample.collisionProbBound,
+      OutOfDomainSample.block, NovelDomain.ood, OutOfDomainSample.novelBasis,
+      OutOfDomainSample.ofProductEncoding]
+
+/-- The generic level error counts the same folds, samples and batch as the explicit sum. -/
+private theorem level_error_eq (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
+    (N₀ : NovelDomain F (k' + c')) (N₁ : NovelDomain F c') (cfg : BinaryAffineLevelConfig)
+    (Ain : ℕ) (cert : BinaryAffineLevelCert) :
+    levelErrorSum _ (binaryAffineLevelBounds mode k N₀ N₁ cfg Ain cert) =
+      binaryAffineLevelErrorSum mode k N₀ cfg Ain cert := by
+  simp [levelErrorSum, binaryAffineLevelErrorSum, binaryAffineLevelBounds,
+    binaryAffineLevelBoundsWith, binaryAffineLevelSpec, foldChalError, ← N₀.ood_error,
+    batchError, evasionError, BatchSchedule.evasionProbBound, BatchSchedule.power,
+    binaryAffineBatchErr]
+  rfl
+
+/-- The generic and explicit error sums agree along the telescope. -/
+private theorem BinaryAffineLevels.error_eq {k kf n nf : ℕ} {N : NovelDomain F n}
+    {Nf : NovelDomain F nf} :
+    (Ls : BinaryAffineLevels F k N kf Nf) → (Ain : ℕ) → (cs : Ls.Certs) →
+      whirLevelsErrorSum Ls.toLevels Ain (Ls.toBounds Ain cs) = Ls.errorSum Ain cs
+  | .nil _, _, _ => rfl
+  | @BinaryAffineLevels.cons _ _ k _ _ _ _ N₀ N₁ _ mode cfg rest, Ain, cs =>
+    congrArg₂ (· + ·) (level_error_eq mode k N₀ N₁ cfg Ain cs.1) (rest.error_eq _ cs.2)
+
+/-- The closing stage adds a power-schedule error only for a batched check. -/
+private theorem close_error_eq (mode : AffineMode) (k : ℕ) {n : ℕ}
+    (N : NovelDomain F n) (cfg : BinaryAffineCloseConfig) (A : ℕ) (cert : BinaryAffineCloseCert) :
+    closeErrorSum _ (binaryAffineCloseBounds mode k N cfg A cert) =
+      binaryAffineCloseErrorSum mode k N cfg A cert := by
+  cases h : cfg.checkMode <;>
+    simp [closeErrorSum, binaryAffineCloseErrorSum, binaryAffineCloseBounds,
+      binaryAffineCloseBoundsWith, binaryAffineCloseSpec, foldChalError, h, closeCheckErrorSum,
+      evasionError, BatchSchedule.evasionProbBound, BatchSchedule.power, binaryAffineBatchErr]
+
 /-- **The generic error sum is at most the closed form.** The sum `whirErrorSum` of the errors of
 the bounds `binaryAffineBounds` is at most `binaryAffineErrorSum`. -/
 theorem binaryAffineWhirErrorSum_le (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) :
     whirErrorSum (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs) ≤
       binaryAffineErrorSum P Ain cs := by
-  sorry
+  apply le_of_eq
+  unfold whirErrorSum binaryAffineErrorSum
+  refine congrArg₂ (· + ·) (P.levels.error_eq Ain cs.levels) ?_
+  exact (close_error_eq P.closeMode P.kf P.Nf P.close _ cs.close).trans
+    (congrArg (fun A => binaryAffineCloseErrorSum P.closeMode P.kf P.Nf P.close A cs.close)
+      (P.levels.outThr_toBounds Ain cs.levels))
 
 end ErrorSum
 
@@ -524,7 +569,14 @@ end ErrorSum
 theorem mcaBoundAt_of_mcaBound {F : Type} [Field F] {ι : Type} {c : ℕ} {R : FoldingRound F ι c}
     {dom : ι ↪ F} {j d A : ℕ} {ε : ℝ≥0∞} (h : R.McaBound dom j d A ε) :
     R.McaBoundAt dom j d A (Fintype.card R.PreChal * ε) := by
-  sorry
+  classical
+  intro pre f
+  refine le_trans ?_ (mul_le_mul_right (h f) (Fintype.card R.PreChal : ℝ≥0∞))
+  rw [Fintype.card_prod, Nat.cast_mul, ← mul_div_assoc,
+    ENNReal.mul_div_mul_left _ _ (by positivity) (by simp)]
+  refine ENNReal.div_le_div_right ?_ _
+  exact_mod_cast Finset.card_le_card_of_injOn (fun ch => (pre, ch))
+    (fun ch hch => by simpa using hch) (fun _ _ _ _ hab => (Prod.mk.inj hab).2)
 
 section Components
 
@@ -550,13 +602,105 @@ theorem AffineMode.round_mcaBoundAt [CharP F 2] (mode : AffineMode) {c : ℕ}
       fun f => (hm f).trans
         (interleavedEqualDegreeMcaError_le_of_freeThresholdParams N.dom (2 ^ j) h)
 
+open Polynomial
+
+omit [Fintype F] [DecidableEq F] in
+/-- A message supported at index zero encodes a constant on the whole domain. -/
+private theorem NovelDomain.enc_constant {c : ℕ} (N : NovelDomain F c) (a : F)
+    (x : N.D.carrier) : N.code.enc (Pi.single 0 a) x = a := by
+  rw [ProductEncoding.novelBasis_enc_apply, AdditiveNTT.Coset.novelEval,
+    ← Fin.sum_univ_eq_sum_range]
+  simp [Pi.single_apply, AdditiveNTT.Coset.novel]
+
+omit [Fintype F] [DecidableEq F] in
+/-- A polynomial of degree below `D` has a novel-basis representation supported below `D`. -/
+private theorem NovelDomain.exists_supported [CharP F 2] {c : ℕ} (N : NovelDomain F c)
+    (D : ℕ) (hD : D ≤ 2 ^ c) (q : F[X]) (hq : q.degree < D) :
+    ∃ m : Fin (2 ^ c) → F, (∀ w : Fin (2 ^ c), D ≤ w.val → m w = 0) ∧
+      ∀ x, N.code.enc m x = q.eval (N.dom x) := by
+  induction D generalizing q with
+  | zero =>
+    have : q = 0 := by
+      ext i
+      exact ((degree_lt_iff_coeff_zero q 0).mp hq i (Nat.zero_le i)).trans (coeff_zero i).symm
+    subst q
+    exact ⟨0, fun _ _ => rfl, fun x => by rw [map_zero, eval_zero]; rfl⟩
+  | succ D ih =>
+    have hdiv : q.divX.degree < D := by
+      rw [degree_lt_iff_coeff_zero]
+      intro i hi
+      rw [coeff_divX]
+      exact (degree_lt_iff_coeff_zero q _).mp hq _ (Nat.succ_le_succ hi)
+    obtain ⟨m, hm, he⟩ := ih (Nat.le_of_succ_le hD) q.divX hdiv
+    obtain ⟨hs, hx⟩ := MulX.novelBasis_spec N.dom c N.β N.hβ D m hD hm
+    refine ⟨N.mulX.mulX m + Pi.single 0 (q.coeff 0), ?_, ?_⟩
+    · intro w hw
+      have hne : w ≠ 0 := by intro e; subst w; simp at hw
+      rw [Pi.add_apply, hs w hw, Pi.single_eq_of_ne hne, add_zero]
+    · intro x
+      rw [map_add, Pi.add_apply, N.enc_constant, ← hx, he]
+      have h := congrArg (eval (N.dom x)) (X_mul_divX_add q)
+      rw [eval_add, eval_mul, eval_X, eval_C] at h
+      exact h
+
+omit [Fintype F] [DecidableEq F] in
+/-- Injectivity forces a recovered row of strict degree to have zero top coefficient. -/
+private theorem NovelDomain.support_of_degree [CharP F 2] {c : ℕ} (N : NovelDomain F c)
+    (hcard : 2 ^ c ≤ Fintype.card N.D.carrier) (m : Fin (2 ^ c) → F)
+    (q : F[X]) (hq : q.degree < ↑(2 ^ c - 1 : ℕ))
+    (he : ∀ x, N.code.enc m x = q.eval (N.dom x)) :
+    ∀ w : Fin (2 ^ c), 2 ^ c - 1 ≤ w.val → m w = 0 := by
+  obtain ⟨m', hm', he'⟩ := N.exists_supported _ (Nat.sub_le _ _) q hq
+  have h : m = m' :=
+    N.encoding.enc_injective hcard (funext fun x => (he x).trans (he' x).symm)
+  exact h.symm ▸ hm'
+
+omit [Fintype F] [DecidableEq F] in
+/-- The affine column identity needs headroom only in the even rows multiplied by `X`. -/
+private theorem NovelDomain.affine_column [CharP F 2] {c j : ℕ} (N : NovelDomain F c)
+    (α β : F) (m : Fin (2 ^ (j + c + 1)) → F)
+    (hs : ∀ (u : Fin (2 ^ j)) (w : Fin (2 ^ c)), 2 ^ c - 1 ≤ w.val →
+      Fin.evens (rows (j + 1) (castMessageBits j m)) u w = 0) (x : N.D.carrier) :
+    affineFoldColumn 0 α β (N.dom x)
+        (N.code.interleavedWord (j + 1) (castMessageBits j m) x) =
+      N.code.interleavedWord j (affineFoldMessage N.mulX 0 α β m) x := by
+  funext u
+  have he : rows j (mixedEven 0 m) u = Fin.evens (rows (j + 1) (castMessageBits j m)) u := by
+    simp [mixedEven, rows_partialEvalLow]
+  have hx := (MulX.novelBasis_spec N.dom c N.β N.hβ (2 ^ c - 1) (rows j (mixedEven 0 m) u)
+    (Nat.sub_lt (Nat.two_pow_pos _) Nat.one_pos) (he.symm ▸ hs u)).2 x
+  have hl : rows j (affineFoldMessage N.mulX 0 α β m) u =
+      rows j (partialEvalLow 1 m) u + α • rows j (mixedEven 0 m) u +
+        β • N.mulX.mulX (rows j (mixedEven 0 m) u) := by
+    change _ + β • rows j (N.mulX.mapRows j (mixedEven 0 m)) u = _
+    rw [MulX.mapRows, rows_ofRows]
+    rfl
+  unfold EvaluableCode.interleavedWord
+  rw [hl, map_add, map_add, map_smul, map_smul, Pi.add_apply, Pi.smul_apply, ← hx, he,
+    rows_partialEvalLow]
+  simp only [affineFoldColumn, Fin.odds, Fin.evens, Pi.add_apply, Pi.smul_apply, smul_eq_mul,
+    sub_self, zero_smul, one_smul, zero_add, zero_mul, add_zero]
+  rw [add_mul, ← add_assoc, mul_assoc]
+  rfl
+
 /-- **The row lift of the rounds over the novel basis.** In characteristic two, if the domain has
 room for the message, every mode satisfies `RowLiftCompat` for the novel-basis encoding at the
 degree bound `2 ^ c - 1`. -/
 theorem AffineMode.round_rowLiftCompat [CharP F 2] (mode : AffineMode) {c : ℕ}
     (N : NovelDomain F c) (hcard : 2 ^ c ≤ Fintype.card N.D.carrier) (j : ℕ) :
     (mode.round F N.D.carrier c N.mulX).RowLiftCompat N.encoding j (2 ^ c - 1) := by
-  sorry
+  cases mode with
+  | affine =>
+    intro pre ch Q m hd he
+    refine N.affine_column ch.1 ch.2 m fun u => ?_
+    apply N.support_of_degree hcard _ _ _ (he ⟨2 * u.val, by rw [pow_succ]; omega⟩)
+    simpa [FoldingRound.RowDegreeBound, AffineMode.round, FoldingRound.affine] using
+      hd ⟨2 * u.val, by rw [pow_succ]; omega⟩
+  | equalDegree =>
+    intro pre ch Q m hd he
+    refine (AffineMode.equalDegree.round_complete N j).column pre ch m (2 ^ c - 1)
+      (Nat.sub_add_cancel Nat.one_le_two_pow).le fun v => ?_
+    exact N.support_of_degree hcard _ _ (hd v) (he v)
 
 /-- **The Johnson bound on the candidates of a novel-basis code.** If the domain has room for the
 message and the Johnson condition holds at the threshold `A` and the list size `L`, then every
@@ -567,7 +711,15 @@ theorem NovelDomain.card_candidates_le_of_johnson {c : ℕ} (N : NovelDomain F c
     (hcard : 2 ^ c ≤ Fintype.card N.D.carrier) {k A L : ℕ}
     (h : JohnsonListBound (Fintype.card N.D.carrier) (2 ^ c - 1) A L)
     (f : N.D.carrier → Fin (2 ^ k) → F) : (candidates N.code k A f).card ≤ L := by
-  sorry
+  obtain ⟨hd, hn, η, hη, hA, hL⟩ := h
+  rw [card_candidates_eq _ (N.encoding.enc_injective hcard)]
+  have he : Set.range N.code.enc =
+      (ReedSolomon.code N.dom (2 ^ c) : Set (N.D.carrier → F)) :=
+    congrArg SetLike.coe N.encoding.range_enc
+  have hj := card_interleavedAgreementList_code_le_johnson N.dom hd hn hη hA (Matrix.of f)
+  rw [Nat.sub_add_cancel Nat.one_le_two_pow] at hj
+  rw [he]
+  exact_mod_cast hj.trans hL
 
 /-- The position sampler of every mode has the miss bound `densityPow`. -/
 theorem SamplerMode.missBound (mode : SamplerMode) (ι : Type) [Fintype ι] [DecidableEq ι]
@@ -582,7 +734,15 @@ theorem SamplerMode.missCount_le (mode : SamplerMode) (ι : Type) [Fintype ι] [
     (s g : ℕ) (good : Finset ι) (hg : good.card < g + 1) :
     ((mode.sampler ι s).missCount good : ℝ≥0∞) / Fintype.card (Fin s → ι) ≤
       binaryAffineMissErr (Fintype.card ι) s g := by
-  sorry
+  have h : ∀ a, a < g + 1 →
+      (mode.sampler ι s).miss a ≤ PositionSampler.densityPow ι s g := by
+    intro a ha
+    have hle : PositionSampler.densityPow ι s a ≤ PositionSampler.densityPow ι s g :=
+      pow_le_pow_left₀ (by positivity)
+        (div_le_div_of_nonneg_right (by exact_mod_cast Nat.le_of_lt_succ ha) (by positivity)) s
+    cases mode <;> exact hle
+  have hm := (mode.missBound ι s).miss_div_le_ofReal _ _ h good hg
+  simpa [PositionSampler.densityPow, binaryAffineMissErr] using hm
 
 end Components
 
@@ -642,7 +802,24 @@ theorem binaryAffineCloseSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {n :
     (cert : BinaryAffineCloseCert) (h : cert.Secure k N A) :
     CloseSecurity (binaryAffineCloseSpec mode k N cfg)
       (binaryAffineCloseBounds mode k N cfg A cert) := by
-  sorry
+  have hthr (j : ℕ) : (binaryAffineCloseBounds mode k N cfg A cert).thr j =
+      foldThr A k 1 j := by simp [CloseBounds.thr, binaryAffineCloseSpec]
+  refine ⟨rfl, rfl, Nat.sub_add_cancel Nat.one_le_two_pow, h.card,
+    fun j _ => (mode.round_securityProperties N).claimSoundness j, ?_, ?_,
+    fun j _ => mode.round_rowLiftCompat N h.card j, ?_, ?_,
+    fun _ => BatchSchedule.power_isZeroEvading _, fun _ _ _ => trivial⟩
+  · intro j hj
+    rw [hthr]
+    exact mode.round_mcaBoundAt N j _ _ (cert.round j) (h.rounds j hj)
+  · intro j _
+    rw [hthr]
+    exact (mode.round_securityProperties N).nonExceptionalWitnessLift j _ _
+  · intro j hj y
+    rw [hthr]
+    exact N.card_candidates_le_of_johnson h.card (h.foldList j hj) _
+  · intro good hg
+    rw [hthr, foldThr] at hg
+    exact cfg.sampler.missCount_le N.D.carrier cfg.queries (A + k - 1) good (by omega)
 
 /-- **The numerical hypotheses of a telescope give `Levels.Secure`.** -/
 theorem BinaryAffineLevels.secure_toBounds [CharP F 2] {k kf n nf : ℕ} {N : NovelDomain F n}
@@ -682,6 +859,21 @@ def binaryAffineExtract (P : BinaryAffineParams F k N) (Ain : ℕ) (cs : BinaryA
     Fin (2 ^ (k + n)) → F :=
   whirExtract (binaryAffineWhirSpec P) (binaryAffineExtractBounds P Ain cs) elems x tr w
 
+/-- Zeroing the errors leaves extraction unchanged at every level. -/
+private theorem BinaryAffineLevels.extract_eq (elems : List F) {k kf n nf : ℕ}
+    {N : NovelDomain F n} {Nf : NovelDomain F nf} :
+    (Ls : BinaryAffineLevels F k N kf Nf) → (Ain : ℕ) → (cs : Ls.Certs) →
+      whirLevelsExtract elems Ls.toLevels Ain (Ls.toExtractBounds Ain cs) =
+        whirLevelsExtract elems Ls.toLevels Ain (Ls.toBounds Ain cs) := by
+  intro Ls
+  induction Ls with
+  | nil => intros; rfl
+  | cons mode cfg rest ih =>
+    intro Ain cs
+    funext x tr w
+    simp only [toLevels, toExtractBounds, toBounds, whirLevelsExtract, ih]
+    rfl
+
 /-- **The extractor reads only encodings and thresholds**: `binaryAffineExtract` is
 `whirExtract` with the bounds `binaryAffineBounds`. -/
 theorem binaryAffineExtract_eq_whirExtract (P : BinaryAffineParams F k N) (Ain : ℕ)
@@ -690,7 +882,10 @@ theorem binaryAffineExtract_eq_whirExtract (P : BinaryAffineParams F k N) (Ain :
     (tr : OracleTranscript (whirSpec (binaryAffineWhirSpec P))) (w : Unit) :
     binaryAffineExtract P Ain cs elems x tr w =
       whirExtract (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs) elems x tr w := by
-  sorry
+  simp only [binaryAffineExtract, whirExtract, binaryAffineExtractBounds, binaryAffineBounds,
+    binaryAffineWhirSpec, BinaryAffineLevels.extract_eq]
+  rw [P.levels.outThr_toBounds, P.levels.outThr_toExtractBounds]
+  rfl
 
 /-- **The state function of binary-field affine WHIR**: `whirKnowledgeStateFunction` with the
 bounds `binaryAffineBounds` and the hypotheses of `binaryAffineSecure_whirSecurity`. It is

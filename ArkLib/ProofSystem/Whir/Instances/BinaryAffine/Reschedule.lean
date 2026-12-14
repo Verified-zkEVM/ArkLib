@@ -121,6 +121,18 @@ def levelStepDeferredRead (L : LevelSpec F k k' C₀ C') :
     run st ← readColumns L.R L.dom C₀ k (OracleMap.fst _ _)
     run deferredCombine L.batch ρ L.batchMode
 
+/-- A common prefix preserves equality of the checks and outputs of two continuations. -/
+private theorem eval_bind_congr {A B D : OracleBundle} {X Y P Q R : Type}
+    {p q : OracleProtocolSpec} {s : Choreo .oracle (.base A) B P Q X p}
+    {f g : Choreo.OracleScript X B Y D q Q R}
+    (h : ∀ x d t, (f x).eval d t = (g x).eval d t)
+    {o : A.Data} {tr : OracleTranscript (FreeM.append p fun _ => q)} :
+    (s.bind f).eval o tr = (s.bind g).eval o tr := by
+  rw [← Generic.Transcript.append_split p (fun _ => q) tr]
+  refine (Choreo.eval_bind s f o _ _).trans ?_
+  refine Eq.trans ?_ (Choreo.eval_bind s g o _ _).symm
+  simp only [h]
+
 /-- **The rescheduled level is the same protocol.** On every input claim, input oracle data and
 transcript of `levelSpec L`, the level with the seed before the reads makes the same checks in
 the same order as `levelStep L`, and outputs the same claim and the same oracle data. -/
@@ -128,7 +140,11 @@ theorem levelStepDeferredRead_eval (L : LevelSpec F k k' C₀ C')
     (cl : LinearClaim F (k + (k' + c'))) (o : (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (levelSpec L)) :
     (levelStepDeferredRead L cl).eval o tr = (levelStep L cl).eval o tr := by
-  sorry
+  unfold levelStepDeferredRead levelStep
+  iterate 5
+    apply eval_bind_congr
+    intro x d t
+  cases L.batchMode <;> rfl
 
 end Level
 

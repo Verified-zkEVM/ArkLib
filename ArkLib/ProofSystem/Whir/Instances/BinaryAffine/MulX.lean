@@ -108,6 +108,164 @@ theorem novelBasis_mulX_apply (c : ℕ) (β : ℕ → F) (m : Fin (2 ^ c) → F)
     (novelBasis c β).mulX m = (novelBasisMatrix c β).mulVec m :=
   rfl
 
+open Finset
+
+/-- Setting a clear bit leaves all other bits unchanged. -/
+private theorem testBit_set_clear {w l j : ℕ} (hw : w.testBit l = false) (hj : j ≠ l) :
+    (w + 2 ^ l).testBit j = w.testBit j := by
+  rcases lt_or_gt_of_ne hj with h | h
+  · rw [add_comm, Nat.testBit_two_pow_add_gt h]
+  · simp only [Nat.testBit_eq_decide_div_mod_eq, decide_eq_false_iff_not] at hw
+    rw [show j = (j - l - 1 + 1) + l by omega, Nat.testBit_add, Nat.testBit_add w,
+      Nat.add_div_right _ (Nat.two_pow_pos l), Nat.testBit_add_one, Nat.testBit_add_one]
+    rw [show (w / 2 ^ l + 1) / 2 = w / 2 ^ l / 2 by omega]
+
+/-- Setting bit `l` inserts the factor `Ŵ_l` into the novel basis product. -/
+private theorem novel_set_clear (β : ℕ → F) {c w l : ℕ} (hl : l < c)
+    (hw : w.testBit l = false) (x : F) :
+    novel β c (w + 2 ^ l) x = normalized β l x * novel β c w x := by
+  have h := mem_range.mpr hl
+  unfold novel
+  rw [← mul_prod_erase _ _ h, ← mul_prod_erase (range c)
+    (fun j => if w.testBit j then normalized β j x else 1) h]
+  simp only [Nat.add_comm w, Nat.testBit_two_pow_add_eq, hw, Bool.not_false, ↓reduceIte,
+    Bool.false_eq_true, one_mul]
+  congr 1
+  refine prod_congr rfl fun j hj => ?_
+  rw [Nat.add_comm _ w, testBit_set_clear hw (mem_erase.mp hj).1]
+
+/-- Squaring a normalized subspace polynomial gives a linear combination of it and the next. -/
+private theorem normalized_sq [CharP F 2] {β : ℕ → F} {c l : ℕ} (hβ : Independent β c)
+    (hl : l + 1 < c) (x : F) :
+    normalized β l x ^ 2 =
+      normalized β l x + novelBasisRatio β l * normalized β (l + 1) x := by
+  have h₀ := vanishing_basis_ne_zero β hβ (show l < c by omega)
+  have h₁ := vanishing_basis_ne_zero β hβ hl
+  rw [add_comm, ← CharTwo.sub_eq_add, eq_sub_iff_add_eq]
+  unfold normalized novelBasisRatio
+  field_simp
+  rw [vanishing_succ' β l x]
+
+/-- Each term of the product has index at most `w + 2 ^ l`. -/
+private theorem terms_bound (β : ℕ → F) (fuel l w : ℕ) (p : ℕ × F)
+    (hp : p ∈ novelBasisMulWTerms β fuel l w) : p.1 ≤ w + 2 ^ l := by
+  induction fuel generalizing l w p with
+  | zero =>
+    simp only [novelBasisMulWTerms, List.mem_singleton] at hp
+    exact hp ▸ le_rfl
+  | succ fuel ih =>
+    rw [novelBasisMulWTerms] at hp
+    split at hp
+    next hw =>
+      rcases List.mem_cons.mp hp with rfl | hp
+      · exact Nat.le_add_right _ _
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+      have h := ih _ _ _ hq
+      rw [pow_succ] at h
+      have := Nat.ge_two_pow_of_testBit hw
+      exact h.trans (by omega)
+    next =>
+      simp only [List.mem_singleton] at hp
+      exact hp ▸ le_rfl
+
+/-- Scaling the coefficients scales the value of a list of terms. -/
+private theorem sum_scaled (ps : List (ℕ × F)) (a : F) (f : ℕ → F) :
+    ((ps.map fun p => (p.1, a * p.2)).map fun p => p.2 * f p.1).sum =
+      a * (ps.map fun p => p.2 * f p.1).sum := by
+  induction ps with
+  | nil => simp
+  | cons p ps ih => simp only [List.map_cons, List.sum_cons, ih, mul_add, mul_assoc]
+
+/-- When the product fits, the terms evaluate to `Ŵ_l · X_w`. -/
+private theorem terms_eval [CharP F 2] {β : ℕ → F} {c : ℕ} (hβ : Independent β c)
+    (fuel l w : ℕ) (hf : fuel + l = c) (hw : w + 2 ^ l < 2 ^ c) (x : F) :
+    ((novelBasisMulWTerms β fuel l w).map fun p => p.2 * novel β c p.1 x).sum =
+      normalized β l x * novel β c w x := by
+  have hl : l < c := by
+    by_contra! h
+    have := Nat.pow_le_pow_right (by decide : 0 < 2) h
+    omega
+  induction fuel generalizing l w with
+  | zero => omega
+  | succ fuel ih =>
+    rw [novelBasisMulWTerms]
+    split
+    next hbit =>
+      have hw' : w - 2 ^ l + 2 ^ (l + 1) < 2 ^ c := by
+        have := Nat.ge_two_pow_of_testBit hbit
+        rw [pow_succ]
+        omega
+      have hl' : l + 1 < c := by
+        by_contra! h
+        have := Nat.pow_le_pow_right (by decide : 0 < 2) h
+        omega
+      have he : 2 ^ l + (w - 2 ^ l) = w :=
+        Nat.add_sub_of_le (Nat.ge_two_pow_of_testBit hbit)
+      have hb : (w - 2 ^ l).testBit l = false := by
+        have ht := Nat.testBit_two_pow_add_eq (w - 2 ^ l) l
+        rw [he, hbit] at ht
+        simpa using ht.symm
+      have hn := novel_set_clear β hl hb x
+      rw [Nat.add_comm, he] at hn
+      rw [List.map_cons, List.sum_cons, one_mul, sum_scaled _ _ (fun j => novel β c j x)]
+      rw [ih (l + 1) (w - 2 ^ l) (by omega) hw' hl', hn,
+        ← mul_assoc (normalized β l x), ← sq, normalized_sq hβ hl' x]
+      ring
+    next hbit =>
+      simp [novel_set_clear β hl (Bool.eq_false_iff.mpr hbit) x]
+
+/-- The column for `X · X_w` has no terms above index `w + 1`. -/
+private theorem column_bound (β : ℕ → F) (c w : ℕ) (p : ℕ × F)
+    (hp : p ∈ novelBasisColumn β c w) : p.1 ≤ w + 1 := by
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  simpa using terms_bound β c 0 w q hq
+
+/-- Grouping terms by index preserves their value when every index fits in the vector. -/
+private theorem sum_grouped (n : ℕ) (f : ℕ → F) (ps : List (ℕ × F))
+    (hp : ∀ p ∈ ps, p.1 < n) :
+    (∑ i : Fin n, f i * ((ps.filter fun p => p.1 == i.val).map Prod.snd).sum) =
+      (ps.map fun p => p.2 * f p.1).sum := by
+  induction ps with
+  | nil => simp
+  | cons p ps ih =>
+    have hi := hp p List.mem_cons_self
+    let k : Fin n := ⟨p.1, hi⟩
+    rw [List.map_cons, List.sum_cons, ← ih (fun q hq => hp q (List.mem_cons_of_mem _ hq))]
+    have hs : p.2 * f p.1 = ∑ i : Fin n, if k = i then p.2 * f i else 0 := by
+      simp [k]
+    rw [hs, ← sum_add_distrib]
+    refine sum_congr rfl fun i _ => ?_
+    by_cases h : k = i
+    · subst i
+      simp [k, mul_add, mul_comm]
+    · have hne : p.1 ≠ i.val := fun e => h (Fin.ext e)
+      simp [h, hne]
+
+/-- A column with space for the leading term evaluates to `x · X_w(x)`. -/
+private theorem column_eval [CharP F 2] {β : ℕ → F} {c : ℕ} (hβ : Independent β c)
+    (w : Fin (2 ^ c)) (hw : w.val + 1 < 2 ^ c) (x : F) :
+    (∑ i : Fin (2 ^ c), novel β c i x * novelBasisMatrix c β i w) =
+      x * novel β c w x := by
+  unfold novelBasisMatrix
+  rw [sum_grouped _ (fun i => novel β c i x) _ (fun p hp =>
+    (column_bound β c w p hp).trans_lt hw)]
+  rw [novelBasisColumn, sum_scaled _ _ (fun j => novel β c j x)]
+  rw [terms_eval hβ c 0 w (by omega) (by simpa using hw) x, ← mul_assoc]
+  have hc : 0 < c := by
+    by_contra! h
+    simp [Nat.eq_zero_of_le_zero h] at hw
+  have hn : β 0 ≠ 0 := by simpa using vanishing_basis_ne_zero β hβ hc
+  simp only [normalized, vanishing_zero]
+  field_simp
+
+/-- The novel-basis encoder is the finite sum of the weighted message coefficients. -/
+private theorem enc_sum {ι : Type*} (dom : ι ↪ F) {c : ℕ} {β : ℕ → F}
+    (hβ : Independent β c) (m : Fin (2 ^ c) → F) (x : ι) :
+    (ProductEncoding.novelBasis dom c β hβ).toEvaluableCode.enc m x =
+      ∑ i, novel β c i.val (dom x) * m i := by
+  rw [ProductEncoding.novelBasis_enc_apply, novelEval, ← Fin.sum_univ_eq_sum_range]
+  simp
+
 /-- **The shift of the novel basis matches the novel-basis encoding.** In characteristic two, for
 a basis `β` whose first `c` elements are independent, `MulX.novelBasis c β` satisfies
 `MulX.Spec` for `ProductEncoding.novelBasis dom c β hβ` on every domain `dom`: it keeps a
@@ -116,7 +274,30 @@ point. -/
 theorem novelBasis_spec [CharP F 2] {ι : Type*} (dom : ι ↪ F) (c : ℕ) (β : ℕ → F)
     (hβ : Independent β c) :
     (novelBasis c β).Spec (ProductEncoding.novelBasis dom c β hβ) := by
-  sorry
+  intro D m hD hm
+  rw [novelBasis_mulX_apply]
+  constructor
+  · intro i hi
+    unfold Matrix.mulVec dotProduct
+    refine sum_eq_zero fun w _ => ?_
+    by_cases hw : D ≤ w.val
+    · rw [hm w hw, mul_zero]
+    have he : ((novelBasisColumn β c w).filter fun p => p.1 == i.val) = [] := by
+      refine List.filter_eq_nil_iff.mpr fun p hp => ?_
+      have := column_bound β c w p hp
+      simp only [beq_iff_eq]
+      omega
+    simp [novelBasisMatrix, he]
+  · intro x
+    rw [enc_sum, enc_sum]
+    change dom x * _ = _
+    simp only [Matrix.mulVec, dotProduct, mul_sum]
+    rw [sum_comm (s := univ) (t := univ)]
+    refine sum_congr rfl fun w _ => ?_
+    simp only [← mul_assoc, ← sum_mul]
+    by_cases hw : D ≤ w.val
+    · simp [hm w hw]
+    rw [column_eval hβ w (by omega)]
 
 end MulX
 
