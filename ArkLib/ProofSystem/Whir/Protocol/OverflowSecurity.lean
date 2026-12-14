@@ -77,6 +77,8 @@ def overflowPending (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) (st : ReadStm
 /-- Working candidates lift through the folds. Zero evasion holds on the low claims at every
 prefix, and the samples isolate the low candidate and check agreement with the old word. -/
 structure OverflowSecurity (P : OverflowBounds L Ain Aout) (e : StageErrors) : Prop where
+  /-- Enough positions agree after each fold to decode despite the possible losses. -/
+  threshold : ∀ j < k, 2 ^ L.p + L.R.loss ≤ P.thr j
   /-- A zero-extended input row has its committed encoding. -/
   encoding : ∀ u, L.E.toEvaluableCode.enc (extendZero (pow_le_of_width L.width) u) = C₀.enc u
   /-- Each old word has at most the declared number of working candidates. -/
@@ -158,19 +160,19 @@ def overflowBadEvents (mark : ℕ → ℝ≥0∞ → Prop)
     .ofList (overflowPending L fs high st x.2 tp.1, o)
 
 /-- Restore the high coefficients and implicit zeros, undo all folds and drop the padding. -/
-def overflowExtract (elems : List F)
+def overflowExtract [LinearOrder ι]
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F) :
     Fin (2 ^ (k + n)) → F :=
   let s := Generic.Transcript.split OracleProtocolSpec.done _ tr
   let t := Generic.Transcript.split (paddingSpec F L.padding) _ s.2
   let sp := Generic.Transcript.split (foldLoopSpec L.R k) _ t.2
-  L.trim (supportedLoopExtract L.R L.E P.thr L.E.dom elems (L.support L.padding) k
+  L.trim (supportedLoopExtract L.R L.E P.thr L.E.dom (L.support L.padding) k
     (⟨L.initial x.1 L.padding t.1, []⟩, x.2) sp.1 (L.rejoin w sp.2.2.1))
 
 omit [Fintype F] [DecidableEq ι] [Fintype ι'] in
 /-- The split commitment extractor supplies the supported prefix of the working buffer. -/
-theorem overflowExtract_commit (elems : List F)
+theorem overflowExtract_commit [LinearOrder ι]
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F)
     (rel : FoldStmt L.R L.p × (wordSlot F ι k).bundle.Data →
@@ -181,9 +183,9 @@ theorem overflowExtract_commit (elems : List F)
     let fs := foldLoopEval L.R k ⟨L.initial x.1 L.padding t.1, []⟩ sp.1
     ((commitOverflowKnowledgeStateFunction (B := (wordSlot F ι k).bundle) C' k' ℓ rel).extractAlong
       (fs, x.2) tc w).map (fun buf =>
-        L.trim (supportedLoopExtract L.R L.E P.thr L.E.dom elems (L.support L.padding) k
+        L.trim (supportedLoopExtract L.R L.E P.thr L.E.dom (L.support L.padding) k
           (⟨L.initial x.1 L.padding t.1, []⟩, x.2) sp.1 (extendZero L.size buf))) =
-      some (overflowExtract L P elems x tr w) := by
+      some (overflowExtract L P x tr w) := by
   dsimp only
   rw [commitOverflowKnowledgeStateFunction_extractAlong]
   rfl
@@ -379,13 +381,12 @@ private theorem overflow_close (fs : FoldStmt L.R L.p) (high : Fin ℓ → F)
 
 /-- An accepted low witness lifts to a committed-width input witness unless a challenge
 fails the padding, folding, sampling or final batching guarantee. -/
-theorem overflowStep_knowledgeTerminal (mark : ℕ → ℝ≥0∞ → Prop)
-    (hsec : ∃ e, OverflowSecurity L P e) (elems : List F)
-    (helems : ∀ a, a ∈ elems) (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
+theorem overflowStep_knowledgeTerminal [LinearOrder ι] (mark : ℕ → ℝ≥0∞ → Prop)
+    (hsec : ∃ e, OverflowSecurity L P e) (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F)
     (hchk : ∀ chk ∈ ((overflowStep L x.1).eval x.2 tr).1, chk.holds = true)
     (hout : wordRel C' k' Aout ((overflowStep L x.1).eval x.2 tr).2 w) :
-    wordRel C₀ k Ain x (overflowExtract L P elems x tr w) ∨
+    wordRel C₀ k Ain x (overflowExtract L P x tr w) ∨
       (overflowBadEvents L P mark x).Occurs tr := by
   obtain ⟨e, hs⟩ := hsec
   obtain ⟨⟨⟩, a, ha⟩ := split_stages tr
@@ -435,50 +436,48 @@ theorem overflowStep_knowledgeTerminal (mark : ℕ → ℝ≥0∞ → Prop)
     | direct => exact extendZero_last L.size _
     | randomized => exact fun _ i hi => (Nat.not_le_of_lt i.isLt hi).elim
   have hv := supportedLoop_word L.R L.E rfl L.E.dom rfl P.thr rfl (L.support L.padding)
-    hs.lift elems helems (L.initial x.1 L.padding r, x.2) tf (L.rejoin w high)
+    hs.lift hs.threshold (L.initial x.1 L.padding r, x.2) tf (L.rejoin w high)
     ((L.correct_iff _ _ _).mp (hcl _ hm)) hc hsup hf
   exact overflow_trim_word L P hs x.1 r x.2 _ hv.1 hv.2 hpad
 
 /-- The state function lifts corrected claims using the prescribed row support in direct
 mode. In randomized mode it lifts through the full buffer and checks the padding constraints. -/
-def overflowStepKnowledgeStateFunction (mark : ℕ → ℝ≥0∞ → Prop)
-    (hsec : ∃ e, OverflowSecurity L P e) (elems : List F) (helems : ∀ a, a ∈ elems) :
+def overflowStepKnowledgeStateFunction [LinearOrder ι] (mark : ℕ → ℝ≥0∞ → Prop)
+    (hsec : ∃ e, OverflowSecurity L P e) :
     (oracleVerifier (overflowStep L)).KnowledgeStateFunction
       (W := fun _ _ => Fin (2 ^ (k' + c')) → F) (wordRel C₀ k Ain)
       (fun _ _ => wordRel C' k' Aout) :=
   badEventsKnowledgeStateFunction (overflowStep L) (wordRel C₀ k Ain) (wordRel C' k' Aout)
-    (overflowBadEvents L P mark) (overflowExtract L P elems)
-    (overflowStep_knowledgeTerminal L P mark hsec elems helems)
+    (overflowBadEvents L P mark) (overflowExtract L P)
+    (overflowStep_knowledgeTerminal L P mark hsec)
 
 /-- The overflow state function reads back the high coefficients and undoes the folds. -/
-theorem overflowStepKnowledgeStateFunction_extractAlong (mark : ℕ → ℝ≥0∞ → Prop)
-    (hsec : ∃ e, OverflowSecurity L P e) (elems : List F) (helems : ∀ a, a ∈ elems)
+theorem overflowStepKnowledgeStateFunction_extractAlong [LinearOrder ι] (mark : ℕ → ℝ≥0∞ → Prop)
+    (hsec : ∃ e, OverflowSecurity L P e)
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F) :
-    (overflowStepKnowledgeStateFunction L P mark hsec elems helems).extractAlong x tr w =
-      some (overflowExtract L P elems x tr w) :=
+    (overflowStepKnowledgeStateFunction L P mark hsec).extractAlong x tr w =
+      some (overflowExtract L P x tr w) :=
   badEventsKnowledgeStateFunction_extractAlong (overflowStep L) _ _ _ _ _ x tr w
 
 /-- All challenge nodes obey their local error bounds. -/
-theorem overflowStepKnowledgeStateFunction_locallyBounded
-    [HasUniformChallenges (overflowSpec L)] (e : StageErrors) (hsec : OverflowSecurity L P e)
-    (elems : List F) (helems : ∀ a, a ∈ elems) :
+theorem overflowStepKnowledgeStateFunction_locallyBounded [LinearOrder ι]
+    [HasUniformChallenges (overflowSpec L)] (e : StageErrors) (hsec : OverflowSecurity L P e) :
     KnowledgeStateFunction.LocallyBoundedOfNodes
-      (overflowStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩ elems helems)
+      (overflowStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩)
       ⟨uniformDraw (overflowSpec L)⟩ (overflowRbrError L P e) := by
   unfold overflowStepKnowledgeStateFunction
   refine locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
   exact overflowBadEvents_bounded L P e hsec x HasUniformChallenges.uniform
 
 /-- Round-by-round knowledge soundness for the split commitment and corrected reads. -/
-theorem overflowStep_rbrKnowledgeSoundness [HasUniformChallenges (overflowSpec L)]
+theorem overflowStep_rbrKnowledgeSoundness [LinearOrder ι] [HasUniformChallenges (overflowSpec L)]
     (e : StageErrors) (hsec : OverflowSecurity L P e) :
     (oracleVerifier (overflowStep L)).rbrKnowledgeSoundnessOfNodes (wordRel C₀ k Ain)
       (fun _ _ => wordRel C' k' Aout) ⟨uniformDraw (overflowSpec L)⟩ (overflowRbrError L P e) := by
-  have he : ∀ a : F, a ∈ (Finset.univ : Finset F).toList := fun a => by simp
   exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
-    ⟨overflowStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩ _ he,
-      overflowStepKnowledgeStateFunction_locallyBounded L P e hsec _ he⟩
+    ⟨overflowStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩,
+      overflowStepKnowledgeStateFunction_locallyBounded L P e hsec⟩
 
 end Overflow
 

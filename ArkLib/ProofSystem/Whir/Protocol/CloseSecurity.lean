@@ -323,6 +323,8 @@ bounded candidate list. The sampler misses with probability at most `missErr`. I
 the batched mode the schedule is zero evading and accepts the padded error vectors of the read
 claims on the sent message. -/
 structure CloseSecurity (S : CloseSpec F k C) (P : CloseBounds S A) (e : StageErrors) : Prop where
+  /-- Enough positions agree after each fold to decode despite the possible losses. -/
+  threshold : ∀ j < k, 2 ^ S.p + S.R.loss ≤ P.thr j
   /-- The encoding is the code. -/
   encoding : P.E.toEvaluableCode = S.work
   /-- The domain of the encoding has the field values of the stage. -/
@@ -398,13 +400,13 @@ def closeBadEvents (S : CloseSpec F k C) (P : CloseBounds S A)
 
 /-- The extractor rejoins the low and high coefficients and searches backwards for supported
 preimages. The input witness consists of just the committed coefficients. -/
-def closeExtract (S : CloseSpec F k C) (P : CloseBounds S A) (elems : List F)
+def closeExtract [LinearOrder ι] (S : CloseSpec F k C) (P : CloseBounds S A)
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (closeSpec S)) (_w : Unit) : Fin (2 ^ (k + n)) → F :=
   let rest := (Generic.Transcript.split OracleProtocolSpec.done _ tr).2
   let sp := Generic.Transcript.split (foldLoopSpec S.R k) _ rest
   let msg := (Generic.Transcript.split (closeMessageSpec S) _ sp.2).1.1
-  S.trim (supportedLoopExtract S.R P.E P.thr S.dom elems S.support k
+  S.trim (supportedLoopExtract S.R P.E P.thr S.dom S.support k
     (⟨S.initial x.1, []⟩, x.2) sp.1 (S.rejoin msg))
 
 omit [Fintype F] [Fintype ι] [DecidableEq ι] in
@@ -459,15 +461,14 @@ theorem close_trim_word (S : CloseSpec F k C) (cl : LinearClaim F (k + n))
 /-- **The terminal condition of the closing stage.** If every check of the stage holds and the
 output satisfies `whirOutRel`, then the extracted message is a candidate for the last word that
 satisfies the input claim, or a bad event of the stage occurs. -/
-theorem closeStage_knowledgeTerminal (S : CloseSpec F k C) (P : CloseBounds S A)
+theorem closeStage_knowledgeTerminal [LinearOrder ι] (S : CloseSpec F k C) (P : CloseBounds S A)
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, CloseSecurity S P e)
-    (elems : List F) (helems : ∀ a, a ∈ elems)
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (closeSpec S)) (w : Unit)
     (hchk : ∀ chk ∈ ((closeStage S x.1).eval x.2 tr).1, chk.holds = true)
     (hout : whirOutRel S.terminalMode
       (((closeStage S x.1).eval x.2 tr).2.1, ((closeStage S x.1).eval x.2 tr).2.2) w) :
-    wordRel C k A x (closeExtract S P elems x tr w) ∨ (closeBadEvents S P mark x).Occurs tr := by
+    wordRel C k A x (closeExtract S P x tr w) ∨ (closeBadEvents S P mark x).Occurs tr := by
   obtain ⟨e, hsec⟩ := hsec
   obtain ⟨⟨⟩, t, htr⟩ := split_stages tr
   subst tr
@@ -517,31 +518,30 @@ theorem closeStage_knowledgeTerminal (S : CloseSpec F k C) (P : CloseBounds S A)
     simp only [CloseSpec.support, zero_mul, Nat.sub_zero]
     exact extendZero_last S.size msg
   have h := supportedLoop_word S.R P.E hsec.encoding S.dom hsec.dom P.thr rfl S.support
-    hsec.lift elems helems (S.initial x.1, x.2) tf m ((S.correct_iff _ _).mp hcl) hw hs hf
+    hsec.lift hsec.threshold (S.initial x.1, x.2) tf m ((S.correct_iff _ _).mp hcl) hw hs hf
   exact close_trim_word S x.1 x.2 _ h.1 h.2
 
 /-- **The state function of the closing stage**, from `wordRel C k A` to `whirOutRel`: the
 bad-event state function of `closeStage S` with the bad events `closeBadEvents` and the extractor
 `closeExtract`. -/
-def closeStageKnowledgeStateFunction (S : CloseSpec F k C) (P : CloseBounds S A)
-    (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, CloseSecurity S P e)
-    (elems : List F) (helems : ∀ a, a ∈ elems) :
+def closeStageKnowledgeStateFunction [LinearOrder ι] (S : CloseSpec F k C) (P : CloseBounds S A)
+    (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, CloseSecurity S P e) :
     (oracleVerifier (closeStage S)).KnowledgeStateFunction
       (W := fun _ _ => Unit) (wordRel C k A)
       (fun _ _ => whirOutRel S.terminalMode) :=
   badEventsKnowledgeStateFunction (closeStage S) (wordRel C k A) (whirOutRel S.terminalMode)
-    (closeBadEvents S P mark) (closeExtract S P elems)
-    fun x tr w hchk hout => closeStage_knowledgeTerminal S P mark hsec elems helems x tr w hchk hout
+    (closeBadEvents S P mark) (closeExtract S P)
+    fun x tr w hchk hout => closeStage_knowledgeTerminal S P mark hsec x tr w hchk hout
 
 /-- **The extractor of the state function of the closing stage is `closeExtract`**, along every
 transcript. -/
-theorem closeStageKnowledgeStateFunction_extractAlong (S : CloseSpec F k C) (P : CloseBounds S A)
+theorem closeStageKnowledgeStateFunction_extractAlong [LinearOrder ι]
+    (S : CloseSpec F k C) (P : CloseBounds S A)
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, CloseSecurity S P e)
-    (elems : List F) (helems : ∀ a, a ∈ elems)
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (closeSpec S)) (w : Unit) :
-    (closeStageKnowledgeStateFunction S P mark hsec elems helems).extractAlong x tr w =
-      some (closeExtract S P elems x tr w) :=
+    (closeStageKnowledgeStateFunction S P mark hsec).extractAlong x tr w =
+      some (closeExtract S P x tr w) :=
   badEventsKnowledgeStateFunction_extractAlong (closeStage S) _ _ _ _ _ x tr w
 
 /-- **The errors of the closing check** in the mode `mode`: none in the direct mode, and the
@@ -607,12 +607,11 @@ theorem closeRbrError_sum_le (S : CloseSpec F k C) (P : CloseBounds S A) (e : St
 
 /-- **The state function of the closing stage is locally bounded**, with the uniform sampler and
 the errors `closeRbrError`. -/
-theorem closeStageKnowledgeStateFunction_locallyBounded (S : CloseSpec F k C)
+theorem closeStageKnowledgeStateFunction_locallyBounded [LinearOrder ι] (S : CloseSpec F k C)
     [HasUniformChallenges (closeSpec S)] (P : CloseBounds S A) (e : StageErrors)
-    (hsec : CloseSecurity S P e)
-    (elems : List F) (helems : ∀ a, a ∈ elems) :
+    (hsec : CloseSecurity S P e) :
     KnowledgeStateFunction.LocallyBoundedOfNodes
-      (closeStageKnowledgeStateFunction S P e.mark ⟨e, hsec⟩ elems helems)
+      (closeStageKnowledgeStateFunction S P e.mark ⟨e, hsec⟩)
       ⟨uniformDraw (closeSpec S)⟩ (closeRbrError S P e) := by
   unfold closeStageKnowledgeStateFunction
   refine locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _

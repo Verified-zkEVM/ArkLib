@@ -1409,6 +1409,7 @@ public import ArkLib.ProofSystem.Whir.Security.Candidates
 public import ArkLib.ProofSystem.Whir.Security.Commit
 public import ArkLib.ProofSystem.Whir.Security.Final
 public import ArkLib.ProofSystem.Whir.Security.Fold
+public import ArkLib.ProofSystem.Whir.Security.LinearSolve
 public import ArkLib.ProofSystem.Whir.Security.Positions
 public import ArkLib.ProofSystem.Whir.Security.Read
 public import ArkLib.ProofSystem.Whir.Security.Sample
