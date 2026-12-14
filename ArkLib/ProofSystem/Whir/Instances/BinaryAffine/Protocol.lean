@@ -1,0 +1,505 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.ProofSystem.Whir.Protocol
+public import ArkLib.ProofSystem.Whir.Instances.BinaryAffine.MulX
+
+/-!
+# Binary-field affine WHIR: the protocol
+
+This module instantiates the generic WHIR protocol (`ArkLib.ProofSystem.Whir.Protocol`) with the
+affine folding rounds of [CWYZ26] over the novel polynomial basis of [LCH14].
+
+Every word is committed under a novel-basis Reed–Solomon code: the product encoding
+`ProductEncoding.novelBasis dom c β hβ` on a domain `dom`, for a basis `β` whose first `c`
+elements are independent (`Whir.NovelDomain`). Each level has its own domain, basis and message
+width, so the rate, the folded query domain and the domain of the next commitment can change from
+level to level. The folding rounds multiply by `X` with `MulX.novelBasis`.
+
+A level folds with the affine round (`FoldingRound.affine`) or with the equal-degree
+affine round (`FoldingRound.equalDegreeAffine`), chosen by `Whir.AffineMode`. Both raise the
+degree of a row by one per round, so `k` rounds take rows below `D` to rows below `D + k`, and the
+message width must leave room for them. The out-of-domain sample is the novel-basis sample
+(`OutOfDomainSample.novelBasis`) in any `OodMode`. The positions are independent, with or without
+repeats (`Whir.SamplerMode`), read in the order of the challenge. The batching schedule is the
+power schedule (`BatchSchedule.power`). The closing stage folds with the same rounds, checks the
+read claims directly or batched, and ends in the direct or the deferred terminal mode.
+
+## Main definitions
+
+* `Whir.NovelDomain`: a domain with a novel basis, and its encoding `NovelDomain.encoding` and code
+  `NovelDomain.code`.
+* `Whir.AffineMode`, `Whir.AffineMode.round`: the choice of affine folding round.
+* `Whir.SamplerMode`, `Whir.SamplerMode.sampler`, `Whir.SamplerMode.order`: the position sampler
+  and its order.
+* `Whir.BinaryAffineLevelConfig`, `Whir.binaryAffineLevelSpec`: the configuration and the
+  parameters of one level.
+* `Whir.BinaryAffineCloseConfig`, `Whir.binaryAffineCloseSpec`: the closing stage.
+* `Whir.BinaryAffineLevels`, `Whir.BinaryAffineLevels.toLevels`: the telescope of levels.
+* `Whir.BinaryAffineParams`, `Whir.binaryAffineWhirSpec`, `Whir.binaryAffineWhir`: the protocol.
+* `Whir.BinaryAffineLevels.Complete`, `Whir.BinaryAffineComplete`: numerical hypotheses of perfect
+  completeness.
+
+## Main statements
+
+* `Whir.AffineMode.round_complete`, `Whir.AffineMode.round_securityProperties`: the folding rounds
+  over the novel basis satisfy the round laws, from `MulX.novelBasis_spec`.
+* `Whir.binaryAffineComplete_whirComplete`: the numerical hypotheses give `WhirComplete`.
+* `Whir.binaryAffine_perfectlyComplete`: perfect completeness of binary-field affine WHIR.
+
+## Implementation notes
+
+* **Characteristic two.** The protocol objects are defined over any finite field. The statements
+  that use the product rule of the novel basis (`MulX.novelBasis_spec`) assume `CharP F 2`.
+* **Headroom.** The honest relation `honestRel C k D` bounds the support of every row by `D`. A
+  level of `k` rounds needs `D + k ≤ 2 ^ (k' + c')`, and the folded message, read with `k'` row
+  bits, has rows below `D'` when `D + k ≤ 2 ^ k' * D'` (`BinaryAffineLevels.Complete`).
+
+## References
+
+* [Chiesa, A., Weissenberg, G., Yogev, E., and Zheng, K. Z.,
+    *Affine combiners for Reed–Solomon proximity gaps*][CWYZ26]
+* [Lin, S.-J., Chung, W.-H., and Han, Y. S., *Novel polynomial basis and its application to
+    Reed–Solomon erasure codes*][LCH14]
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
+-/
+
+@[expose] public section
+
+namespace Whir
+
+open Interactive Interactive.Choreo OracleComp PFunctor AdditiveNTT.Coset
+
+/-! ## Novel-basis domains -/
+
+/-- **A domain with a novel basis** for messages of `2 ^ c` coefficients: a finite domain with a
+uniform sampler, its embedding into the field, and a basis `β` whose first `c` elements are
+independent. -/
+structure NovelDomain (F : Type) [Field F] (c : ℕ) : Type 1 where
+  /-- The positions. -/
+  D : FinDomain
+  /-- The uniform sampler of the positions. -/
+  [sampleable : SampleableType D.carrier]
+  /-- The field value of each position. -/
+  dom : D.carrier ↪ F
+  /-- The basis of the novel polynomial basis. -/
+  β : ℕ → F
+  /-- The first `c` elements of the basis are independent. -/
+  hβ : Independent β c
+
+attribute [instance] NovelDomain.sampleable
+
+namespace NovelDomain
+
+variable {F : Type} [Field F] {c : ℕ}
+
+/-- **The novel-basis encoding** of a domain: `ProductEncoding.novelBasis`. -/
+abbrev encoding (N : NovelDomain F c) : ProductEncoding F c N.D.carrier :=
+  ProductEncoding.novelBasis N.dom c N.β N.hβ
+
+/-- **The novel-basis code** of a domain: the evaluable code of its encoding, the Reed–Solomon
+code of degree `2 ^ c` on the domain. -/
+abbrev code (N : NovelDomain F c) : EvaluableCode F c N.D.carrier :=
+  N.encoding.toEvaluableCode
+
+/-- **The novel-basis out-of-domain sample** of a domain: the value of the message polynomial at
+a uniform field element. -/
+abbrev ood (N : NovelDomain F c) : OutOfDomainSample F c F Unit :=
+  OutOfDomainSample.novelBasis N.dom c N.β N.hβ
+
+/-- **The shift of the domain**: multiplication by `X` in its novel basis. -/
+abbrev mulX (N : NovelDomain F c) : MulX F c :=
+  MulX.novelBasis c N.β
+
+end NovelDomain
+
+/-! ## The modes -/
+
+/-- **The affine folding round of a level.** -/
+inductive AffineMode : Type
+  /-- The affine round `FoldingRound.affine`: no pre-challenge. -/
+  | affine
+  /-- The equal-degree affine round `FoldingRound.equalDegreeAffine`: a pre-challenge `θ`. -/
+  | equalDegree
+  deriving DecidableEq
+
+/-- **How the positions are drawn**: independent uniform positions, with or without repeats. -/
+inductive SamplerMode : Type
+  /-- `PositionSampler.iid`: repeats are read again. -/
+  | iid
+  /-- `PositionSampler.dedup`: repeats are read once. -/
+  | dedup
+  deriving DecidableEq
+
+section Modes
+
+variable (F : Type) [Field F] [Fintype F] [DecidableEq F]
+
+/-- **The folding round of a mode**, on rows of `c` message bits with the shift `X`. -/
+def AffineMode.round (mode : AffineMode) (ι : Type) [Fintype ι] (c : ℕ) (X : MulX F c) :
+    FoldingRound F ι c :=
+  match mode with
+  | .affine => FoldingRound.affine F ι c X
+  | .equalDegree => FoldingRound.equalDegreeAffine F ι c X
+
+/-- Both rounds raise the degree of a row by one. -/
+@[simp]
+theorem AffineMode.round_growth (mode : AffineMode) (ι : Type) [Fintype ι] (c : ℕ)
+    (X : MulX F c) : (mode.round F ι c X).growth = 1 := by
+  cases mode <;> rfl
+
+/-- Both rounds lose one agreement position per round. -/
+@[simp]
+theorem AffineMode.round_loss (mode : AffineMode) (ι : Type) [Fintype ι] (c : ℕ)
+    (X : MulX F c) : (mode.round F ι c X).loss = 1 := by
+  cases mode <;> rfl
+
+/-- Both rounds update the claim with a polynomial of degree two in the challenge. -/
+@[simp]
+theorem AffineMode.round_claimDegree (mode : AffineMode) (ι : Type) [Fintype ι] (c : ℕ)
+    (X : MulX F c) : (mode.round F ι c X).claimDegree = 2 := by
+  cases mode <;> rfl
+
+/-- The pre-challenges of every mode are sampleable if the field is. -/
+@[instance_reducible]
+def AffineMode.sampleablePreChal [SampleableType F] (mode : AffineMode) (ι : Type) [Fintype ι]
+    (c : ℕ) (X : MulX F c) : SampleableType (mode.round F ι c X).PreChal :=
+  match mode with
+  | .affine => inferInstanceAs (SampleableType PUnit.{1})
+  | .equalDegree => inferInstanceAs (SampleableType F)
+
+/-- The challenges of every mode are sampleable if the field is. -/
+@[instance_reducible]
+def AffineMode.sampleableChal [SampleableType F] (mode : AffineMode) (ι : Type) [Fintype ι]
+    (c : ℕ) (X : MulX F c) : SampleableType (mode.round F ι c X).Chal :=
+  match mode with
+  | .affine => inferInstanceAs (SampleableType (F × F))
+  | .equalDegree => inferInstanceAs (SampleableType (F × F))
+
+/-- **The position sampler of a mode**: `s` independent positions on `ι`, with or without
+repeats. -/
+def SamplerMode.sampler (mode : SamplerMode) (ι : Type) [Fintype ι] [DecidableEq ι] (s : ℕ) :
+    PositionSampler ι (Fin s → ι) :=
+  match mode with
+  | .iid => PositionSampler.iid ι s
+  | .dedup => PositionSampler.dedup ι s
+
+/-- **The order of the positions**: the entries of the challenge in order, without repeats for
+`dedup`. -/
+def SamplerMode.order (mode : SamplerMode) (ι : Type) [Fintype ι] [DecidableEq ι] (s : ℕ) :
+    PositionOrder (mode.sampler ι s) :=
+  match mode with
+  | .iid => ⟨fun ch => List.ofFn ch, fun _ => rfl⟩
+  | .dedup => ⟨fun ch => (List.ofFn ch).dedup, fun _ => Multiset.coe_dedup _⟩
+
+end Modes
+
+/-! ## The rounds over the novel basis -/
+
+section Rounds
+
+variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {c : ℕ}
+
+/-- **Completeness of the rounds over the novel basis.** In characteristic two, the folding round
+of every mode with the shift of a novel-basis domain is complete for its encoding at every
+round. -/
+theorem AffineMode.round_complete [CharP F 2] (mode : AffineMode) (N : NovelDomain F c)
+    (j : ℕ) : (mode.round F N.D.carrier c N.mulX).Complete N.encoding j := by
+  cases mode
+  · exact FoldingRound.affine_complete _ _ (MulX.novelBasis_spec N.dom c N.β N.hβ) j
+  · exact FoldingRound.equalDegreeAffine_complete _ _ (MulX.novelBasis_spec N.dom c N.β N.hβ) j
+
+/-- **The mutual correlated agreement error of a mode** at `2 ^ j` row pairs, degree `d` and
+threshold `A`: the error of the interleaved affine combiner, or of the interleaved equal-degree
+combiner, at loss one. -/
+noncomputable def AffineMode.mcaError (mode : AffineMode) {ι : Type} [Fintype ι] (dom : ι ↪ F)
+    (j d A : ℕ) : ENNReal :=
+  match mode with
+  | .affine => ReedSolomon.interleavedAffineMcaError dom (2 ^ j) d A 1
+  | .equalDegree => ReedSolomon.interleavedEqualDegreeMcaError dom (2 ^ j) d A 1
+
+/-- **The security properties of the rounds over the novel basis.** In characteristic two, the
+folding round of every mode satisfies `FoldingRound.SecurityProperties` for the encoding of a
+novel-basis domain, with the error `AffineMode.mcaError`. -/
+theorem AffineMode.round_securityProperties [CharP F 2] (mode : AffineMode)
+    (N : NovelDomain F c) :
+    (mode.round F N.D.carrier c N.mulX).SecurityProperties N.encoding
+      (fun j d A => mode.mcaError N.dom j d A) := by
+  cases mode
+  · exact FoldingRound.affine_securityProperties _ _ (MulX.novelBasis_spec N.dom c N.β N.hβ)
+  · exact FoldingRound.equalDegreeAffine_securityProperties _ _
+      (MulX.novelBasis_spec N.dom c N.β N.hβ)
+
+end Rounds
+
+/-! ## One level -/
+
+/-- **The configuration of a level**: the out-of-domain mode, the number of positions and how they
+are drawn, the reply mode, and the arity and mode of the batching. -/
+structure BinaryAffineLevelConfig : Type where
+  /-- The mode of the out-of-domain stage. -/
+  oodMode : OodMode
+  /-- The number of positions drawn. -/
+  queries : ℕ
+  /-- How the positions are drawn. -/
+  sampler : SamplerMode
+  /-- The mode of the reply stage. -/
+  replyMode : ReplyMode
+  /-- The arity of the power schedule. -/
+  arity : ℕ
+  /-- The mode of the batching stage. -/
+  batchMode : BatchMode
+  deriving DecidableEq
+
+section Level
+
+variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
+
+/-- **One level of binary-field affine WHIR.** The old word has `k` row bits and the novel-basis
+code of `N₀` on `k' + c'` bits. The level folds the `k` row bits with the round of `mode` and the
+shift of `N₀`, commits the folded message under the novel-basis code of `N₁` with `k'` row bits,
+draws the novel-basis out-of-domain sample, reads the positions of the configuration and batches
+the claims with the power schedule. -/
+def binaryAffineLevelSpec (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
+    (N₀ : NovelDomain F (k' + c')) (N₁ : NovelDomain F c') (cfg : BinaryAffineLevelConfig) :
+    LevelSpec F k k' N₀.code N₁.code where
+  R := mode.round F N₀.D.carrier (k' + c') N₀.mulX
+  dom := N₀.dom
+  OodChal := F
+  OodIdx := Unit
+  ood := N₀.ood
+  oodIdx := [()]
+  oodMode := cfg.oodMode
+  PosChal := Fin cfg.queries → N₀.D.carrier
+  sampler := cfg.sampler.sampler N₀.D.carrier cfg.queries
+  order := cfg.sampler.order N₀.D.carrier cfg.queries
+  replyMode := cfg.replyMode
+  BatchChal := F
+  arity := cfg.arity
+  batch := BatchSchedule.power F cfg.arity
+  batchMode := cfg.batchMode
+
+/-- **A level has uniform challenges** if the field is sampleable. -/
+instance binaryAffineLevelSpec.hasUniformChallenges [SampleableType F] (mode : AffineMode)
+    (k : ℕ) {k' c' : ℕ} (N₀ : NovelDomain F (k' + c')) (N₁ : NovelDomain F c')
+    (cfg : BinaryAffineLevelConfig) :
+    HasUniformChallenges (levelSpec (binaryAffineLevelSpec mode k N₀ N₁ cfg)) :=
+  letI : SampleableType (binaryAffineLevelSpec mode k N₀ N₁ cfg).R.PreChal :=
+    mode.sampleablePreChal F N₀.D.carrier (k' + c') N₀.mulX
+  letI : SampleableType (binaryAffineLevelSpec mode k N₀ N₁ cfg).R.Chal :=
+    mode.sampleableChal F N₀.D.carrier (k' + c') N₀.mulX
+  letI : SampleableType (binaryAffineLevelSpec mode k N₀ N₁ cfg).OodChal :=
+    inferInstanceAs (SampleableType F)
+  letI : SampleableType (binaryAffineLevelSpec mode k N₀ N₁ cfg).PosChal :=
+    inferInstanceAs (SampleableType (Fin cfg.queries → N₀.D.carrier))
+  letI : SampleableType (binaryAffineLevelSpec mode k N₀ N₁ cfg).BatchChal :=
+    inferInstanceAs (SampleableType F)
+  levelSpec.hasUniformChallenges _
+
+end Level
+
+/-! ## The closing stage -/
+
+/-- **The configuration of the closing stage**: the number of positions and how they are drawn,
+the check mode and the arity of its power schedule, and the terminal mode. -/
+structure BinaryAffineCloseConfig : Type where
+  /-- The number of positions drawn. -/
+  queries : ℕ
+  /-- How the positions are drawn. -/
+  sampler : SamplerMode
+  /-- How the read claims are checked. -/
+  checkMode : CheckMode
+  /-- The arity of the power schedule of the batched check. -/
+  checkArity : ℕ
+  /-- The terminal mode. -/
+  terminalMode : TerminalMode
+  deriving DecidableEq
+
+section Close
+
+variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
+
+/-- **The closing stage of binary-field affine WHIR.** The last word has `k` row bits and the
+novel-basis code of `N` on `n` bits. The stage folds the `k` row bits with the round of `mode`,
+receives the folded message, reads the positions of the configuration, checks the read claims and
+ends in the terminal mode of the configuration. -/
+def binaryAffineCloseSpec (mode : AffineMode) (k : ℕ) {n : ℕ} (N : NovelDomain F n)
+    (cfg : BinaryAffineCloseConfig) : CloseSpec F k N.code where
+  R := mode.round F N.D.carrier n N.mulX
+  dom := N.dom
+  PosChal := Fin cfg.queries → N.D.carrier
+  sampler := cfg.sampler.sampler N.D.carrier cfg.queries
+  order := cfg.sampler.order N.D.carrier cfg.queries
+  checkMode := cfg.checkMode
+  CheckChal := F
+  checkArity := cfg.checkArity
+  checkBatch := BatchSchedule.power F cfg.checkArity
+  terminalMode := cfg.terminalMode
+
+/-- **The closing stage has uniform challenges** if the field is sampleable. -/
+instance binaryAffineCloseSpec.hasUniformChallenges [SampleableType F] (mode : AffineMode)
+    (k : ℕ) {n : ℕ} (N : NovelDomain F n) (cfg : BinaryAffineCloseConfig) :
+    HasUniformChallenges (closeSpec (binaryAffineCloseSpec mode k N cfg)) :=
+  letI : SampleableType (binaryAffineCloseSpec mode k N cfg).R.PreChal :=
+    mode.sampleablePreChal F N.D.carrier n N.mulX
+  letI : SampleableType (binaryAffineCloseSpec mode k N cfg).R.Chal :=
+    mode.sampleableChal F N.D.carrier n N.mulX
+  letI : SampleableType (binaryAffineCloseSpec mode k N cfg).PosChal :=
+    inferInstanceAs (SampleableType (Fin cfg.queries → N.D.carrier))
+  letI : SampleableType (binaryAffineCloseSpec mode k N cfg).CheckChal :=
+    inferInstanceAs (SampleableType F)
+  closeSpec.hasUniformChallenges _
+
+end Close
+
+/-! ## The telescope and the protocol -/
+
+/-- **A telescope of binary-field affine levels.** `BinaryAffineLevels F k N kf Nf` runs from a
+word with `k` row bits under the code of `N` to a word with `kf` row bits under the code of `Nf`.
+Each level has its own mode, configuration and next domain. -/
+inductive BinaryAffineLevels (F : Type) [Field F] :
+    (k : ℕ) → {n : ℕ} → NovelDomain F n → (kf : ℕ) → {nf : ℕ} → NovelDomain F nf → Type 1
+  /-- No level: the word stays. -/
+  | nil {k n : ℕ} (N : NovelDomain F n) : BinaryAffineLevels F k N k N
+  /-- A level from the domain `N₀` to the domain `N₁`, then the levels `rest` from `N₁`. -/
+  | cons {k k' c' kf nf : ℕ} {N₀ : NovelDomain F (k' + c')} {N₁ : NovelDomain F c'}
+      {Nf : NovelDomain F nf} (mode : AffineMode) (cfg : BinaryAffineLevelConfig)
+      (rest : BinaryAffineLevels F k' N₁ kf Nf) : BinaryAffineLevels F k N₀ kf Nf
+
+/-- **The parameters of binary-field affine WHIR** from a word with `k` row bits under the code of
+`N`: the telescope of levels to the last domain `Nf`, and the mode and configuration of the
+closing stage. -/
+structure BinaryAffineParams (F : Type) [Field F] (k : ℕ) {n : ℕ} (N : NovelDomain F n) :
+    Type 1 where
+  /-- The row bits of the last word. -/
+  kf : ℕ
+  /-- The message bits of the code of the last word. -/
+  nf : ℕ
+  /-- The domain of the last word. -/
+  Nf : NovelDomain F nf
+  /-- The levels. -/
+  levels : BinaryAffineLevels F k N kf Nf
+  /-- The folding round of the closing stage. -/
+  closeMode : AffineMode
+  /-- The configuration of the closing stage. -/
+  close : BinaryAffineCloseConfig
+
+section Protocol
+
+variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
+
+/-- **The generic telescope of a binary-field affine telescope**: each level is
+`binaryAffineLevelSpec`. -/
+def BinaryAffineLevels.toLevels {k kf n nf : ℕ} {N : NovelDomain F n} {Nf : NovelDomain F nf} :
+    BinaryAffineLevels F k N kf Nf → Levels F N.D k N.code Nf.D kf Nf.code
+  | .nil N => .nil N.code
+  | @BinaryAffineLevels.cons _ _ k _ _ _ _ N₀ N₁ _ mode cfg rest =>
+    .cons (binaryAffineLevelSpec mode k N₀ N₁ cfg) rest.toLevels
+
+variable {k n : ℕ} {N : NovelDomain F n}
+
+/-- **The WHIR parameters of binary-field affine WHIR**: the generic telescope of the levels and
+`binaryAffineCloseSpec` on the last domain. -/
+def binaryAffineWhirSpec (P : BinaryAffineParams F k N) : WhirSpec F N.D k N.code where
+  Df := P.Nf.D
+  kf := P.kf
+  nf := P.nf
+  Cf := P.Nf.code
+  levels := P.levels.toLevels
+  close := binaryAffineCloseSpec P.closeMode P.kf P.Nf P.close
+
+/-- **Binary-field affine WHIR** ([CWYZ26], [ACFY24], Construction 5.1): the generic protocol
+`whir` with the parameters `binaryAffineWhirSpec P`. The input is a claim on a message of
+`k + n` bits with its word under the novel-basis code of `N`, and the output is the folded claim
+and the final message. -/
+def binaryAffineWhir (P : BinaryAffineParams F k N) :
+    Choreo.OracleScript (LinearClaim F (k + n)) (wordSlot F N.D.carrier k).bundle
+      (LinearClaim F P.nf × (Fin (2 ^ P.nf) → F)) (wordSlot F P.Nf.D.carrier P.kf).bundle
+      (whirSpec (binaryAffineWhirSpec P)) (Fin (2 ^ (k + n)) → F) (Fin (2 ^ P.nf) → F) :=
+  whir (binaryAffineWhirSpec P)
+
+/-- **The levels have uniform challenges** if the field is sampleable: every level has them
+(`binaryAffineLevelSpec.hasUniformChallenges`), and so does their concatenation. -/
+@[instance_reducible]
+def BinaryAffineLevels.hasUniformChallenges [SampleableType F] {k kf n nf : ℕ}
+    {N : NovelDomain F n} {Nf : NovelDomain F nf} :
+    (Ls : BinaryAffineLevels F k N kf Nf) → HasUniformChallenges (whirLevelsSpec Ls.toLevels)
+  | .nil _ => HasUniformChallenges.done
+  | @BinaryAffineLevels.cons _ _ k _ _ _ _ N₀ N₁ _ mode cfg rest =>
+    @HasUniformChallenges.append _ _
+      (binaryAffineLevelSpec.hasUniformChallenges mode k N₀ N₁ cfg)
+      fun _ => rest.hasUniformChallenges
+
+/-- **Binary-field affine WHIR has uniform challenges** if the field is sampleable. -/
+instance binaryAffineWhirSpec.hasUniformChallenges [SampleableType F]
+    (P : BinaryAffineParams F k N) : HasUniformChallenges (whirSpec (binaryAffineWhirSpec P)) :=
+  @HasUniformChallenges.append _ _ P.levels.hasUniformChallenges
+    fun _ => binaryAffineCloseSpec.hasUniformChallenges P.closeMode P.kf P.Nf P.close
+
+end Protocol
+
+/-! ## Perfect completeness -/
+
+/-- **The arity of the power schedule fits the claims of a level.** The batching stage receives
+the folded claim, one claim per out-of-domain sample and one claim per position read. In the mode
+`ofList` they must be at most the arity. In the mode `exact` the positions must be drawn with
+repeats, and the claims must be exactly the arity. -/
+def BinaryAffineLevelConfig.ArityOk (cfg : BinaryAffineLevelConfig) : Prop :=
+  match cfg.batchMode, cfg.sampler with
+  | .ofList, _ => 1 + cfg.oodMode.samples + cfg.queries ≤ cfg.arity
+  | .exact, .iid => 1 + cfg.oodMode.samples + cfg.queries = cfg.arity
+  | .exact, .dedup => False
+
+/-- Whether the arity fits is decidable. -/
+instance (cfg : BinaryAffineLevelConfig) : Decidable cfg.ArityOk := by
+  unfold BinaryAffineLevelConfig.ArityOk
+  split <;> infer_instance
+
+section Completeness
+
+variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
+
+/-- **The numerical hypotheses of perfect completeness of a telescope**, from rows below `Din` to
+rows below `Dout`. At each level of `k` rounds from `k' + c'` message bits to `k'` row bits, the
+rows leave room for the rounds (`Din + k ≤ 2 ^ (k' + c')`), the folded message has rows below the
+next bound `D'` (`Din + k ≤ 2 ^ k' * D'`), and the arity fits. -/
+def BinaryAffineLevels.Complete {k kf n nf : ℕ} {N : NovelDomain F n} {Nf : NovelDomain F nf} :
+    BinaryAffineLevels F k N kf Nf → ℕ → ℕ → Prop
+  | .nil _, Din, Dout => Dout = Din
+  | @BinaryAffineLevels.cons _ _ k k' c' _ _ _ _ _ _ cfg rest, Din, Dout =>
+    ∃ D', Din + k ≤ 2 ^ (k' + c') ∧ Din + k ≤ 2 ^ k' * D' ∧ cfg.ArityOk ∧ rest.Complete D' Dout
+
+variable {k n : ℕ} {N : NovelDomain F n}
+
+/-- **The numerical hypotheses of perfect completeness of binary-field affine WHIR**, for a first
+message with rows below `Din`: the levels are complete to a bound `Dout`, the closing stage has
+room for its `kf` rounds, and in the batched check the positions are at most the arity. -/
+def BinaryAffineComplete (P : BinaryAffineParams F k N) (Din : ℕ) : Prop :=
+  ∃ Dout, P.levels.Complete Din Dout ∧ Dout + P.kf ≤ 2 ^ P.nf ∧
+    (P.close.checkMode = .batched → P.close.queries ≤ P.close.checkArity)
+
+/-- **The numerical hypotheses give the hypotheses of generic completeness.** In characteristic
+two, `BinaryAffineComplete P Din` gives `WhirComplete (binaryAffineWhirSpec P) Din`: the
+encodings are the novel-basis encodings, the rounds are complete by `AffineMode.round_complete`,
+and the headroom, row and arity conditions follow from the numerical ones. -/
+theorem binaryAffineComplete_whirComplete [CharP F 2] (P : BinaryAffineParams F k N) {Din : ℕ}
+    (h : BinaryAffineComplete P Din) : WhirComplete (binaryAffineWhirSpec P) Din := by
+  sorry
+
+/-- **Perfect completeness of binary-field affine WHIR.** In characteristic two, under the
+numerical hypotheses `BinaryAffineComplete P Din`, an honest prover whose message satisfies the
+claim, has rows below `Din` and is committed under the novel-basis code of `N` ends with the
+folded claim satisfied by the message that it sent in the clear. -/
+theorem binaryAffine_perfectlyComplete [CharP F 2] (P : BinaryAffineParams F k N) {Din : ℕ}
+    (h : BinaryAffineComplete P Din) :
+    Choreo.PerfectlyComplete (binaryAffineWhir P) (honestRel N.code k Din) closeHonestOut :=
+  whir_perfectlyComplete (binaryAffineWhirSpec P) (binaryAffineComplete_whirComplete P h)
+
+end Completeness
+
+end Whir

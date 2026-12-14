@@ -1404,6 +1404,11 @@ public import ArkLib.ProofSystem.Whir.EvaluableCode
 public import ArkLib.ProofSystem.Whir.FoldingRound
 public import ArkLib.ProofSystem.Whir.FoldingRound.Affine
 public import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
+public import ArkLib.ProofSystem.Whir.Instances.BinaryAffine
+public import ArkLib.ProofSystem.Whir.Instances.BinaryAffine.MulX
+public import ArkLib.ProofSystem.Whir.Instances.BinaryAffine.Protocol
+public import ArkLib.ProofSystem.Whir.Instances.BinaryAffine.Reschedule
+public import ArkLib.ProofSystem.Whir.Instances.BinaryAffine.Security
 public import ArkLib.ProofSystem.Whir.OutOfDomainSample
 public import ArkLib.ProofSystem.Whir.PositionSampler
 public import ArkLib.ProofSystem.Whir.ProductEncoding
