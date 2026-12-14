@@ -215,12 +215,12 @@ example : ∃ E : KnowledgeStateFunction oracleRoles (spartanProtocolSpec F pp)
       (fun _ => R1CS.Witness F pp.toSizeR1CS) (r1csRelation F pp)
       (fun stmt tr _ => (Choreo.oracleVerifier (spartan F pp)).validAcceptance stmt tr
         {out | out ∈ Set.univ}),
-    E.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩ (spartanError F pp) ∧
+    E.LocallyBounded ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩ (spartanError F pp) ∧
     ∀ stmt tr, E.extractAlong stmt tr () = some (spartanExtract tr) :=
   spartan_extractAlong F pp
 
-example : (Choreo.oracleVerifier (spartan F pp)).rbrKnowledgeSoundnessOfNodes (r1csRelation F pp)
-    (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩
+example : (Choreo.oracleVerifier (spartan F pp)).rbrKnowledgeSoundness (r1csRelation F pp)
+    (fun _ _ out (_ : Unit) => out ∈ Set.univ)
     (spartanError F pp) :=
   spartan_rbrKnowledgeSoundness F pp
 

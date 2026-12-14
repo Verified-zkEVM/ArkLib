@@ -66,7 +66,7 @@ multivariate summand `G` on the Boolean cube. Its language is
 (`Sumcheck.Summand.drawEqPoint`), and the claim becomes that the sum over the cube of
 `eq(τ, y) · G(y)` is zero. Sum-check then reduces that sum, and a final check decides the last
 claim. For `k` variables over a finite integral domain `R`, with `τ` uniform on `R^k`, the error at
-the draw of `τ` is `k / |R|` (`Sumcheck.Summand.drawEqPoint_rbrSoundness`). The univariate
+the draw of `τ` is `k / |R|` (`Sumcheck.Summand.drawEqPoint_rbrSoundnessUsing`). The univariate
 test instead divides by the nodal polynomial of the domain and checks one evaluation. When the
 domain has at most `d` points and `ζ` is uniform on `F`, its error is `d / |F|`.
 
@@ -205,8 +205,8 @@ at `ζ` only if `f(ζ) = t(ζ) · Z(ζ)`, which has probability at most `d / |F|
 degree of `t · Z` by `d`. -/
 theorem zeroTest_rbrSoundness (hcard : D.points.card ≤ d) :
     (oracleVerifier (zeroTest P D)).rbrSoundness (P.language D.points) Set.univ
-      ⟨uniformDraw (zeroTestProtocolSpec F D d)⟩ (fun _ => (d : ℝ≥0∞) / Fintype.card F) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨s, o⟩ hfalse => ?_
+      (fun _ => (d : ℝ≥0∞) / Fintype.card F) := by
+  refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun ⟨s, o⟩ hfalse => ?_
   refine .oracleKeep fun t => ?_
   let good (ζ : F) : Prop := (P.poly s o).1.toPoly.eval ζ =
     t.1.toPoly.eval ζ * (Lagrange.nodal D.points id).eval ζ
@@ -221,12 +221,12 @@ theorem zeroTest_rbrSoundness (hcard : D.points.card ≤ d) :
 `d / |F|` of `zeroTest_rbrSoundness` at `ζ`. It assumes that the domain has at most `d` points and
 that `ζ` is uniform. The input relation holds at `(q, ())` when
 `q ∈ P.language D.points`, and every output is valid. The extractor returns `()`
-(`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`). -/
+(`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`). -/
 theorem zeroTest_rbrKnowledgeSoundness (hcard : D.points.card ≤ d) :
-    (oracleVerifier (zeroTest P D)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (zeroTest P D)).rbrKnowledgeSoundness
       (fun q (_ : Unit) => q ∈ P.language D.points) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      ⟨uniformDraw (zeroTestProtocolSpec F D d)⟩ (fun _ => (d : ℝ≥0∞) / Fintype.card F) :=
-  rbrKnowledgeSoundness_of_rbrSoundness (zeroTest_rbrSoundness P D hcard)
+      (fun _ => (d : ℝ≥0∞) / Fintype.card F) :=
+  Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing (zeroTest_rbrSoundness P D hcard)
 
 end Soundness
 
@@ -251,10 +251,10 @@ game draws `ζ` fresh and uniformly. For every prover and every claim `(s, o)` o
 `P.language D.points`, the runs in which the verifier accepts have probability at most `d / |F|`.
 
 The proof turns `zeroTest_rbrSoundness` into a soundness state function
-(`OracleVerifier.rbrSoundness_iff`), and then into a knowledge state function with witness `Unit`
-(`StateFunction.toKnowledgeStateFunction`). It applies
-`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` with the decoder map that
-returns `()`. Extraction along every transcript returns `()`
+(`OracleVerifier.rbrSoundnessUsing_iff`), and then into a knowledge state function with witness
+`Unit` (`StateFunction.toKnowledgeStateFunction`). It applies
+`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` with the decoder map
+that returns `()`. Extraction along every transcript returns `()`
 (`StateFunction.extractAlong_toKnowledgeStateFunction`). The extractor of the implication is
 therefore the constant one. Every path meets one challenge, and the path sum of the errors is
 `d / |F|`. -/
@@ -263,11 +263,12 @@ theorem zeroTest_knowledgeSoundnessWith (hcard : D.points.card ≤ d) :
       (.ofStateless ⟨uniformDraw _⟩) {q | q.1 ∈ P.language D.points} Set.univ
       (zeroTestDecoder P D) (fun _ _ _ => OptionT.mk (pure (some ())))
       ((d : ℝ≥0∞) / Fintype.card F) := by
-  obtain ⟨S, hS⟩ := (OracleVerifier.rbrSoundness_iff _ _ _ _ _).mp (zeroTest_rbrSoundness P D hcard)
-  have h := OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+  obtain ⟨S, hS⟩ := (OracleVerifier.rbrSoundnessUsing_iff _ _ _ _ _).mp
+    (zeroTest_rbrSoundness P D hcard)
+  have h := OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing
     (V := oracleVerifier (zeroTest P D)) (inputRelation := {q | q.1 ∈ P.language D.points})
     (outputRelation := Set.univ) (relOut := fun _ _ out (_ : Unit) => out ∈ Set.univ)
-    S.toKnowledgeStateFunction (S.locallyBoundedOfNodes_toKnowledgeStateFunction
+    S.toKnowledgeStateFunction (S.locallyBounded_toKnowledgeStateFunction
       (draw := ⟨uniformDraw (zeroTestProtocolSpec F D d)⟩)
       (ε := fun _ => (d : ℝ≥0∞) / Fintype.card F) hS)
     (zeroTestDecoder P D) (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩

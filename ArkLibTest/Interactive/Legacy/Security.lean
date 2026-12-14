@@ -264,10 +264,10 @@ terminal certificates. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (StateT Unit ProbComp))
     (langIn langOut : Set Nat) (ε : twoWay.ChallengeIdx → ℝ≥0)
     (h : lastIfTrue.rbrSoundness (pure ()) impl langIn langOut ε) :
-    (embedVerifier lastIfTrue).rbrSoundness impl langIn langOut
+    (embedVerifier lastIfTrue).rbrSoundnessUsing impl langIn langOut
       (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
       (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) :=
-  embedVerifier_rbrSoundness (pure ()) impl lastIfTrue langIn langOut ε
+  embedVerifier_rbrSoundnessUsing (pure ()) impl lastIfTrue langIn langOut ε
     (StateTerminalCertificate.of_support_init fun _ => by simp) h
 
 /-- Round-by-round soundness of the embedded verifier gives legacy round-by-round soundness for
@@ -275,7 +275,7 @@ every `init`. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (impl : QueryImpl []ₒ (StateT Unit ProbComp)) (langIn langOut : Set Nat)
     (ε : twoWay.ChallengeIdx → ℝ≥0)
-    (h : (embedVerifier lastIfTrue).rbrSoundness impl langIn langOut
+    (h : (embedVerifier lastIfTrue).rbrSoundnessUsing impl langIn langOut
       (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
       (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c))) :
     lastIfTrue.rbrSoundness init impl langIn langOut ε :=
@@ -285,7 +285,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
 soundness, for `Nat` witnesses and `init := pure ()`. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (StateT Unit ProbComp))
     (relIn relOut : Set (Nat × Nat)) (ε : twoWay.ChallengeIdx → ℝ≥0) :
-    Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier lastIfTrue) impl
+    Verifier.rbrKnowledgeSoundnessUsing (embedVerifier lastIfTrue) impl
         (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
         (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
         (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) ↔
@@ -320,17 +320,17 @@ embedded verifier through the guarded certificates. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (StateT Bool ProbComp))
     (langIn langOut : Set Nat) (ε : twoWay.ChallengeIdx → ℝ≥0)
     (h : lastIfTrue.rbrSoundness (pure false) impl langIn langOut ε) :
-    (embedVerifier lastIfTrue).rbrSoundness impl langIn langOut
+    (embedVerifier lastIfTrue).rbrSoundnessUsing impl langIn langOut
       (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
       (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) :=
-  embedVerifier_rbrSoundness (pure false) impl lastIfTrue langIn langOut ε
+  embedVerifier_rbrSoundnessUsing (pure false) impl lastIfTrue langIn langOut ε
     (StateTerminalCertificate.of_guarded lastIfTrueGuarded) h
 
 /-- Round-by-round knowledge soundness of the embedded verifier is legacy round-by-round knowledge
 soundness from `init := pure false`, through the guarded certificates. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (StateT Bool ProbComp))
     (relIn relOut : Set (Nat × Nat)) (ε : twoWay.ChallengeIdx → ℝ≥0) :
-    Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier lastIfTrue) impl
+    Verifier.rbrKnowledgeSoundnessUsing (embedVerifier lastIfTrue) impl
         (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
         (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
         (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) ↔

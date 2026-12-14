@@ -346,7 +346,7 @@ steps. [D23](interaction-rebuild/D23-resource-indexed-security.md) records the d
 **Current straight-line extraction.** For straight-line extraction outside state restoration,
 `Security/Implications/MeasuredKnowledgeSoundness.lean` is the current measured result:
 `MeasuredKnowledgeStateFunction.straightLineProgram` and
-`Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` bound the stage
+`Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing` bound the stage
 programs by one common step bound per move. The resource predicates they conclude,
 `Verifier.classicalKnowledgeSoundnessWithResources` and
 `OracleVerifier.classicalKnowledgeSoundnessWithResources`, are defined in

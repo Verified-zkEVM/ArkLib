@@ -44,14 +44,14 @@ agree exactly when their plain verifiers are equal, so agreement transfers every
   against every prover, equal extraction games and classical-model experiments, and the same valid
   acceptance.
 * `Agrees.soundness_iff`, `Agrees.oracleVerifier_soundness_iff`, `Agrees.knowledgeSoundness_iff`,
-  `Agrees.completeness_iff`, `Agrees.oracleReduction_completeness_iff`, `Agrees.rbrSoundness_iff`,
-  `Agrees.rbrKnowledgeSoundness_iff`: every security notion of the classical and round-by-round
-  models holds for one of two agreeing verifiers exactly when it holds for the other, with the same
-  languages or relations, challenge oracle and error.
+  `Agrees.completeness_iff`, `Agrees.oracleReduction_completeness_iff`,
+  `Agrees.rbrSoundnessUsing_iff`, `Agrees.rbrKnowledgeSoundnessPrefixDraw_iff`: every security
+  notion of the classical and round-by-round models holds for one of two agreeing verifiers exactly
+  when it holds for the other, with the same languages or relations, challenge oracle and error.
 * `runWithLog_eq_of_verify_eq`: verifiers whose decisions are equal programs and whose output
   oracle data agree have equal logged runs.
-* `run_cast`, `soundness_cast`, `rbrSoundness_cast`, `rbrKnowledgeSoundness_cast`: transport along
-  an equality of oracle protocols keeps the run and the security notions.
+* `run_cast`, `soundness_cast`, `rbrSoundnessUsing_cast`, `rbrKnowledgeSoundnessPrefixDraw_cast`:
+  transport along an equality of oracle protocols keeps the run and the security notions.
 
 ## Implementation notes
 
@@ -336,34 +336,35 @@ theorem Agrees.validAcceptance_eq (h : Agrees V V')
   exact propext (h.validAcceptance_iff stmt tr _)
 
 /-- Agreeing verifiers are round-by-round sound together. -/
-theorem Agrees.rbrSoundness_iff (h : Agrees V V')
+theorem Agrees.rbrSoundnessUsing_iff (h : Agrees V V')
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    V.rbrSoundness inputLanguage outputLanguage draw ε ↔ V'.rbrSoundness inputLanguage
+    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε ↔ V'.rbrSoundnessUsing inputLanguage
       outputLanguage draw ε := by
   have eq : (fun stmt tr => V.validAcceptance stmt tr outputLanguage) =
       (fun stmt tr => V'.validAcceptance stmt tr outputLanguage) :=
     funext fun stmt => funext fun tr => propext (h.validAcceptance_iff stmt tr _)
-  rw [OracleVerifier.rbrSoundness_iff, OracleVerifier.rbrSoundness_iff, eq]
+  rw [OracleVerifier.rbrSoundnessUsing_iff, OracleVerifier.rbrSoundnessUsing_iff, eq]
 
 /-- Agreeing verifiers are round-by-round knowledge sound together, for every family of
 output witnesses and every statement-and-transcript-indexed output relation. -/
-theorem Agrees.rbrKnowledgeSoundness_iff (h : Agrees V V')
+theorem Agrees.rbrKnowledgeSoundnessPrefixDraw_iff (h : Agrees V V')
     {WitIn : (StmtIn × inputOracles.Data) → Type}
     {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
     (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
       OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol) :
-    V.rbrKnowledgeSoundness relIn relOut draw ε ↔
-      V'.rbrKnowledgeSoundness relIn relOut draw ε := by
+    V.rbrKnowledgeSoundnessPrefixDraw relIn relOut draw ε ↔
+      V'.rbrKnowledgeSoundnessPrefixDraw relIn relOut draw ε := by
   have eq : (fun stmt tr wit => V.validAcceptance stmt tr {t | relOut stmt tr t wit}) =
       (fun stmt tr wit => V'.validAcceptance stmt tr {t | relOut stmt tr t wit}) := by
     funext stmt tr _
     exact propext (h.validAcceptance_iff stmt tr _)
-  rw [OracleVerifier.rbrKnowledgeSoundness_iff, OracleVerifier.rbrKnowledgeSoundness_iff, eq]
+  rw [OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_iff,
+    OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_iff, eq]
 
 end Classical
 
@@ -520,21 +521,21 @@ theorem soundness_cast (e : protocol' = protocol)
 
 /-- Transporting a verifier, its challenge oracle and its error along a tree equality preserves
 round-by-round soundness. -/
-theorem rbrSoundness_cast (e : protocol' = protocol)
+theorem rbrSoundnessUsing_cast (e : protocol' = protocol)
     (V : OracleVerifier protocol' StmtIn StmtOut inputOracles
       outputOracles)
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol') ProbComp)
     (ε : ChallengeNode oracleRoles protocol' → ℝ≥0∞) :
-    (V.cast e).rbrSoundness inputLanguage outputLanguage (e ▸ draw) (e ▸ ε) ↔
-      V.rbrSoundness inputLanguage outputLanguage draw ε := by
+    (V.cast e).rbrSoundnessUsing inputLanguage outputLanguage (e ▸ draw) (e ▸ ε) ↔
+      V.rbrSoundnessUsing inputLanguage outputLanguage draw ε := by
   subst e; exact Iff.rfl
 
 /-- Transporting a verifier, its prefix-dependent challenge sampler and its error along a tree
 equality preserves round-by-round knowledge soundness. Input witnesses depend on statements;
 output witnesses and their relations depend on statements and completed transcripts. -/
-theorem rbrKnowledgeSoundness_cast (e : protocol' = protocol)
+theorem rbrKnowledgeSoundnessPrefixDraw_cast (e : protocol' = protocol)
     (V : OracleVerifier protocol' StmtIn StmtOut inputOracles
       outputOracles)
     {WitIn : (StmtIn × inputOracles.Data) → Type}
@@ -543,9 +544,9 @@ theorem rbrKnowledgeSoundness_cast (e : protocol' = protocol)
     (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
       OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol') (ε : PrefixError oracleRoles protocol') :
-    (V.cast e).rbrKnowledgeSoundness
+    (V.cast e).rbrKnowledgeSoundnessPrefixDraw
         relIn relOut (e ▸ draw) (e ▸ ε) ↔
-      V.rbrKnowledgeSoundness
+      V.rbrKnowledgeSoundnessPrefixDraw
         relIn (W := fun stmt tr => W stmt (e ▸ tr))
         (fun stmt tr out wit => relOut stmt (e ▸ tr) out wit) draw ε := by
   subst e; rfl

@@ -107,11 +107,11 @@ info: 'Fri.finalRelation_guardedExtract_iff' depends on axioms:
 #print axioms Fri.finalRelation_guardedExtract_iff
 
 /--
-info: 'Fri.locallyBoundedOfNodes_friKnowledgeStateFunction' depends on axioms:
+info: 'Fri.locallyBounded_friKnowledgeStateFunction' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fri.locallyBoundedOfNodes_friKnowledgeStateFunction
+#print axioms Fri.locallyBounded_friKnowledgeStateFunction
 
 /--
 info: 'Fri.friMeasuredStages' depends on axioms:
@@ -438,9 +438,8 @@ private instance : SampleableType (ZMod 17) := inferInstanceAs (SampleableType (
 /-- Round-by-round knowledge soundness of the verifier of `fri` on the fixture, with two queries,
 `θ = 1 / 4` and `δ = 1 / 2`, and the output relation `True`. -/
 example :
-    (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 2)).rbrKnowledgeSoundnessOfNodes
+    (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 2)).rbrKnowledgeSoundness
       (proximityRelation domain schedule 1 (1 / 2)) (fun _ _ _ (_ : Unit) => True)
-      ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 2)⟩
       (friRbrError domain schedule 1 2 (1 / 4) (1 / 2)) :=
   fri_rbrKnowledgeSoundness domain schedule scheduleFits 1 2 (1 / 4) (1 / 2) _
 
@@ -558,9 +557,8 @@ example : ENNReal.ofReal (1 - min (1 / 8 : ℝ) (5 / 16)) ^ 8 = ENNReal.ofReal (
 /-- Round-by-round knowledge soundness of `fri` on the fixture at the parameters of this section:
 `θ = 1 / 8`, `δ = 5 / 16` and `l = 8`. -/
 example :
-    (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8)).rbrKnowledgeSoundnessOfNodes
+    (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8)).rbrKnowledgeSoundness
       (proximityRelation domain schedule 1 (5 / 16)) (fun _ _ _ (_ : Unit) => True)
-      ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 8)⟩
       (friRbrError domain schedule 1 8 (1 / 8) (5 / 16)) :=
   fri_rbrKnowledgeSoundness domain schedule scheduleFits 1 8 (1 / 8) (5 / 16) _
 

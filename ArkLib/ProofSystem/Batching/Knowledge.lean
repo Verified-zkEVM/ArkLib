@@ -41,7 +41,7 @@ combinations `G σ ⬝ᵥ (claimed targets)` and `G σ ⬝ᵥ a` equal. If a bad
 targets minus `a` form a nonzero vector, and every bad seed has weights orthogonal to that same
 vector. Otherwise the bad-seed event is empty. The fixed vector is what makes this statement work
 with a general state. The conversion from soundness to knowledge soundness with the state `Unit`
-(`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`) does not give it.
+(`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`) does not give it.
 
 The knowledge state function `Batching.combineClaimsKnowledgeStateFunction` keeps the state: the
 extractor returns the output state as the input state (`Batching.combineClaims_extractAlong`).
@@ -324,7 +324,7 @@ at its seed. -/
 theorem combineClaimsKnowledgeStateFunction_locallyBounded
     (h : HasReferenceVector G relIn relOut) {ε : ℝ≥0∞}
     (hG : ∀ v : ℓ → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
-    (combineClaimsKnowledgeStateFunction G relIn relOut).LocallyBoundedOfNodes
+    (combineClaimsKnowledgeStateFunction G relIn relOut).LocallyBounded
       ⟨uniformDraw (combineClaimsProtocolSpec S)⟩ (fun _ => ε) := by
   rintro ⟨c, o⟩ _ _ pathPrefix hr history
   cases pathPrefix with
@@ -343,10 +343,10 @@ keeps the state. -/
 theorem combineClaims_rbrKnowledgeSoundness
     (h : HasReferenceVector G relIn relOut) {ε : ℝ≥0∞}
     (hG : ∀ v : ℓ → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
-    (oracleVerifier (combineClaims (Stmt := Stmt) (B := B) G W)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (combineClaims (Stmt := Stmt) (B := B) G W)).rbrKnowledgeSoundness
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
-      ⟨uniformDraw (combineClaimsProtocolSpec S)⟩ (fun _ => ε) := by
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded _ _ _ _ _).mpr
+      (fun _ => ε) := by
+  exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded _ _ _ _ _).mpr
     ⟨_, combineClaimsKnowledgeStateFunction_locallyBounded h hG⟩
 
 /-- **Round-by-round knowledge soundness of `combineClaims` with a zero-evading generator**, over
@@ -357,9 +357,9 @@ theorem combineClaims_rbrKnowledgeSoundness_of_isZeroEvading {F : Type} [Field F
     {relIn : Set (((((i : ℓ) → F × Stmt i)) × B.Data) × W)}
     {relOut : Set ((((F × (ℓ → F) × ((i : ℓ) → Stmt i))) × B.Data) × W)}
     (h : HasReferenceVector G relIn relOut) {ε : unitInterval} (hG : IsZeroEvadingGenerator G ε) :
-    (oracleVerifier (combineClaims (Stmt := Stmt) (B := B) G W)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (combineClaims (Stmt := Stmt) (B := B) G W)).rbrKnowledgeSoundness
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
-      ⟨uniformDraw (combineClaimsProtocolSpec S)⟩ (fun _ => ENNReal.ofReal ε) := by
+      (fun _ => ENNReal.ofReal ε) := by
   exact combineClaims_rbrKnowledgeSoundness h hG.prob_le
 
 end Soundness
@@ -463,7 +463,7 @@ the knowledge state function of `batch` is locally bounded with the error `(k - 
 seed. -/
 theorem batchKnowledgeStateFunction_locallyBounded [SampleableType F]
     (h : ∀ s o, HasReferenceVectorAt relIn relOut value out s o) :
-    (batchKnowledgeStateFunction relIn relOut value out (B := B) (W := W)).LocallyBoundedOfNodes
+    (batchKnowledgeStateFunction relIn relOut value out (B := B) (W := W)).LocallyBounded
       ⟨uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done)⟩
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
   apply sampleChallengeKnowledgeStateFunction_locallyBounded (k - 1)
@@ -476,11 +476,10 @@ vector. Then the oracle verifier of `batch` is round-by-round knowledge sound wi
 whose extractor keeps the state. -/
 theorem batch_rbrKnowledgeSoundness [SampleableType F]
     (h : ∀ s o, HasReferenceVectorAt relIn relOut value out s o) :
-    (oracleVerifier (batch B F k value out W)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (batch B F k value out W)).rbrKnowledgeSoundness
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
-      ⟨uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done)⟩
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded _ _ _ _ _).mpr
+  exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded _ _ _ _ _).mpr
     ⟨_, batchKnowledgeStateFunction_locallyBounded h⟩
 
 end Batch
@@ -546,9 +545,8 @@ verifier of `combineByPowers F k W` is round-by-round knowledge sound with the e
 `(k - 1) / |F|` at its seed, and its extractor is the identity on `W`. -/
 theorem combineByPowers_rbrKnowledgeSoundness [SampleableType F]
     (h : HasReferenceVector (powerBatchGenerator F k) relIn relOut) :
-    (oracleVerifier (combineByPowers (Stmt := Stmt) (B := B) F k W)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (combineByPowers (Stmt := Stmt) (B := B) F k W)).rbrKnowledgeSoundness
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
-      ⟨uniformDraw (combineClaimsProtocolSpec F)⟩
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
   let := Fintype.ofFinite F
   apply combineClaims_rbrKnowledgeSoundness h
@@ -562,10 +560,9 @@ is round-by-round knowledge sound at `(k - 1) / |F|`, whatever the type `W` of t
 state. -/
 theorem combineByPowers_rbrKnowledgeSoundness_claimsLanguage [SampleableType F]
     (value : (i : Fin k) → Stmt i → B.Data → F) :
-    (oracleVerifier (combineByPowers (Stmt := Stmt) (B := B) F k W)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (combineByPowers (Stmt := Stmt) (B := B) F k W)).rbrKnowledgeSoundness
       (fun x (_ : W) => x ∈ claimsLanguage value)
       (fun _ _ o (_ : W) => o ∈ combinedLanguage value)
-      ⟨uniformDraw (combineClaimsProtocolSpec F)⟩
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
   exact combineByPowers_rbrKnowledgeSoundness (hasReferenceVector_claimsLanguage value _)
 

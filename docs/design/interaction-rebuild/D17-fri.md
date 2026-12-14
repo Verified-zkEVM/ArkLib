@@ -338,7 +338,7 @@ statements are:
 ```lean
 theorem Fri.fri_rbrSoundness :
     (oracleVerifier (fri ω s hs d l)).rbrSoundness (proximityLanguage ω s d δ) Set.univ
-      ⟨uniformDraw (friProtocolSpec F n k l)⟩ (friRbrError ω s d l θ δ)
+      (friRbrError ω s d l θ δ)
 
 theorem Fri.fri_soundness :
     (oracleVerifier (fri ω s hs d l)).soundness (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
@@ -368,7 +368,7 @@ At boundary `0` no fold has happened, and `boundaryLanguage_zero` states that th
 `proximityLanguage`.
 
 **One bad event per round.** Each round has one challenge, and its soundness comes from one bad
-event at that challenge through `Choreo.oracleVerifier_rbrSoundness_of_badEvents`
+event at that challenge through `Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents`
 (`ArkLib/Interactive/Security/Implications/BadEvents.lean`, D16). The lemma asks for two facts
 about every input outside the round's input language. First, the event has probability at most
 the round's error. Second, the event occurs on every transcript that the round accepts with an
@@ -425,10 +425,10 @@ most `1 - min θ δ`. The `l` independent uniform positions all accept with prob
 
 **Composition.** `fri_rbrSoundness` composes the rounds as the block composes them:
 
-1. `Choreo.rbrSoundness_bind` composes `finalFold_rbrSoundness` and `queryRound_rbrSoundness`,
+1. `Choreo.rbrSoundnessUsing_bind` composes `finalFold_rbrSoundness` and `queryRound_rbrSoundness`,
    from `boundaryLanguage k` to `Set.univ`. `uniformDraw_append` splits the uniform sampler of the
    tail into the samplers of the two rounds.
-2. `Choreo.rbrSoundness_repeatUp_uniform` puts the fold rounds in front of the tail. It takes the
+2. `Choreo.rbrSoundness_repeatUp` puts the fold rounds in front of the tail. It takes the
    languages of the loop indexed by `ℕ`. `boundaryLanguageNat ω s d θ δ i` is
    `boundaryLanguage ω s d θ δ i` for `i ≤ k` and the set of all inputs for `i > k`.
    `boundaryLanguageNat_of_lt` rewrites it back at every boundary that FRI meets.
@@ -441,7 +441,7 @@ challenge and `ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. Every pa
 and the query vector once. `sum_challengeNodesOn_friRbrError_le` bounds the sum along a path by
 `∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`, with
 `Choreo.sum_challengeNodesOn_repeatNodes_le` and `sum_challengeNodesOn_combineDraw`. Then
-`Choreo.soundness_of_rbrSoundness_le` turns `fri_rbrSoundness` into `fri_soundness`.
+`Choreo.soundness_of_rbrSoundnessUsing_le` turns `fri_rbrSoundness` into `fri_soundness`.
 
 **Numerical use.** The theorems are symbolic, and a numerical instance needs more work.
 `foldingError i` is the worst-case MCA probability of fold `i`. It is a supremum over all tuples
@@ -483,8 +483,8 @@ is computable and is in `ArkLib/ProofSystem/Fri/Extraction.lean`. The main state
 ```lean
 theorem Fri.fri_rbrKnowledgeSoundness {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut → Prop) :
-    (oracleVerifier (fri ω s hs d l)).rbrKnowledgeSoundnessOfNodes (proximityRelation ω s d δ)
-      (fun _ _ => relOut) ⟨uniformDraw (friProtocolSpec F n k l)⟩ (friRbrError ω s d l θ δ)
+    (oracleVerifier (fri ω s hs d l)).rbrKnowledgeSoundness (proximityRelation ω s d δ)
+      (fun _ _ => relOut) (friRbrError ω s d l θ δ)
 ```
 
 It holds for every `θ`, every `δ` and every output relation, with no hypothesis beyond the
@@ -538,7 +538,7 @@ that the query round's leaf map extracts.
 ### 8.2 The knowledge state function and the extractor
 
 Each round proves its knowledge soundness from one bad event at its challenge through
-`Choreo.oracleVerifier_rbrKnowledgeSoundness_of_badEvents`
+`Choreo.oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents`
 (`ArkLib/Interactive/Choreo/KnowledgeBadEvents.lean`). That lemma builds the knowledge state
 function `Choreo.badEventsKnowledgeStateFunction`, an instance of
 `KnowledgeStateFunction.ofBadEvents`
@@ -575,7 +575,7 @@ of them.
 
 The composition theorems glue the round state functions (`KnowledgeStateFunction.append` in
 `ArkLib/Interactive/Security/Composition/KnowledgeStateFunction.lean`, used by
-`OracleVerifier.rbrKnowledgeSoundnessOfNodes_append`). The composite state differs from the round
+`OracleVerifier.rbrKnowledgeSoundnessUsing_append`). The composite state differs from the round
 states in two ways:
 
 - **Acceptance gate.** Inside a later round, the composite state is that round's state at the
@@ -648,7 +648,7 @@ The legacy extractor fails when fewer than `D` positions pass. Its theorem there
 ### 8.4 Relation to BCFW25 Definitions 4.1 and 4.2
 
 `fri_rbrKnowledgeSoundness` is an instance of ArkLib's round-by-round knowledge soundness
-(`rbrKnowledgeSoundnessOfNodes`), an unmeasured variant of BCFW25, Definitions 4.1 and 4.2. The
+(`rbrKnowledgeSoundness`), an unmeasured variant of BCFW25, Definitions 4.1 and 4.2. The
 module docstring of `ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean` maps the
 paper's conditions to the fields of `KnowledgeStateFunction` and lists, under "Differences from
 the papers", how the definition differs in general. This section shows how the FRI proof meets
@@ -669,7 +669,7 @@ The fields, as the FRI proof meets them:
   check passes. The query round gives `finalRelation` at the extracted polynomial, or its bad
   event, by a case split on that relation and the checks of `eval_queryRound`.
 - **The challenge bound** (Definition 4.2). A bad step at a challenge implies the round's bad
-  event (`KnowledgeStateFunction.locallyBoundedOfNodes_ofBadEvents`), and the table of section
+  event (`KnowledgeStateFunction.locallyBounded_ofBadEvents`), and the table of section
   8.3 bounds it.
 
 The differences:
@@ -712,9 +712,9 @@ holds") gives knowledge soundness only for `Unit` witnesses, and the proof does 
 `fri_rbrKnowledgeSoundness` composes the rounds as `fri_rbrSoundness` does, with the knowledge
 theorems of `ArkLib/Interactive/Choreo/Knowledge.lean`:
 
-1. `Choreo.rbrKnowledgeSoundness_bind` composes `finalFold_rbrKnowledgeSoundness` and
+1. `Choreo.rbrKnowledgeSoundnessUsing_bind` composes `finalFold_rbrKnowledgeSoundness` and
    `queryRound_rbrKnowledgeSoundness`, from `boundaryRelation k` to `relOut`.
-2. `Choreo.rbrKnowledgeSoundness_repeatUp_uniform` puts the fold rounds
+2. `Choreo.rbrKnowledgeSoundness_repeatUp` puts the fold rounds
    (`foldRound_rbrKnowledgeSoundness`) in front, with the relations `boundaryRelationNat`,
    indexed by `ℕ` as `boundaryLanguageNat` is.
 3. `boundaryRelation_zero` turns the relation at boundary `0` into `proximityRelation`.
@@ -794,7 +794,7 @@ instruction set, with costs in `CompPoly.ArithmeticCost`.
   `Choreo.bindKnowledgeStateFunction` and `Choreo.repeatUpKnowledgeStateFunction`, and weakens
   the input relation `boundaryRelationNat 0` to `proximityRelation`
   (`KnowledgeStateFunction.weakenInput`). It is locally bounded with the uniform sampler and the
-  errors `friRbrError` (`locallyBoundedOfNodes_friKnowledgeStateFunction`), as in
+  errors `friRbrError` (`locallyBounded_friKnowledgeStateFunction`), as in
   `fri_rbrKnowledgeSoundness`.
 - **The guarded leaf.** The leaf of the query round is `guardedExtract`: `extractPolynomial` if
   the final polynomial `q` has at most `d` coefficients, and `0` otherwise. The guard does not
@@ -832,7 +832,7 @@ instruction set, with costs in `CompPoly.ArithmeticCost`.
   root and leaf budgets in the rounds and a zero root budget in the tail, which makes every seam
   free. The seams of `fri` are free, and its budget is the same in both forms.
 - **Knowledge soundness.** `ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean` applies
-  `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` to the
+  `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing` to the
   measured state function with the output witness `Unit` and the output relation `True`
   (`friStraightLineMeasured`). The verifier of `fri`, with every challenge drawn uniformly, is
   classically knowledge sound from `proximityRelation` to every output relation, for every output
@@ -972,7 +972,7 @@ round-by-round sound from `batchedProximityLanguage ω s d δ` to FRI's input la
 `proximityLanguage ω s d δ`, with the uniform sampler and error `caError G C δ δ`. Its bad event
 `batchBadEvents` is `BatchBad` at the seed, bounded by `prob_batchBad_le`. A seed that is not bad
 leaves FRI a word outside its language (`combineWords_not_mem_proximityLanguage`).
-`Choreo.rbrSoundness_bind` composes it with `fri_rbrSoundness`. `batchedFriRbrError` assigns
+`Choreo.rbrSoundnessUsing_bind` composes it with `fri_rbrSoundness`. `batchedFriRbrError` assigns
 `caError G C δ δ` to the seed and FRI's `friRbrError` to the challenges after it, through
 `combineDraw`. `sum_challengeNodesOn_batchedFriRbrError_le` bounds the error of a whole run by
 `caError G C δ δ + (∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l)`.
@@ -982,8 +982,7 @@ The theorems, with `C` as above:
 ```lean
 theorem batchedFri_rbrSoundness :
     (oracleVerifier (batchedFri ω s hs d l G)).rbrSoundness (batchedProximityLanguage ω s d δ)
-      Set.univ ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩
-      (batchedFriRbrError ω s d l G θ δ)
+      Set.univ (batchedFriRbrError ω s d l G θ δ)
 
 theorem batchedFri_soundness :
     (oracleVerifier (batchedFri ω s hs d l G)).soundness
@@ -1026,13 +1025,12 @@ the verifier of `batchedFri`, with the same sampler and the same errors as
 ```lean
 theorem batchedFri_rbrKnowledgeSoundness {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut → Prop) :
-    (oracleVerifier (batchedFri ω s hs d l G)).rbrKnowledgeSoundnessOfNodes
-      (batchedProximityRelation ω s d δ) (fun _ _ => relOut)
-      ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩ (batchedFriRbrError ω s d l G θ δ)
+    (oracleVerifier (batchedFri ω s hs d l G)).rbrKnowledgeSoundness
+      (batchedProximityRelation ω s d δ) (fun _ _ => relOut) (batchedFriRbrError ω s d l G θ δ)
 ```
 
 It holds for every generator `G`, every real `θ`, every `δ : ℝ≥0` and every output relation, with
-no hypothesis beyond the schedule fit `hs`. `Choreo.rbrKnowledgeSoundness_bind` composes the
+no hypothesis beyond the schedule fit `hs`. `Choreo.rbrKnowledgeSoundnessUsing_bind` composes the
 batching round (`batchRound_rbrKnowledgeSoundness`) with `fri_rbrKnowledgeSoundness`, after
 `uniformDraw_append` splits the sampler. The errors are those of soundness, `batchedFriRbrError`:
 `caError G C δ δ` at the seed and `friRbrError` after it.
@@ -1058,7 +1056,7 @@ languages do.
 **The batching round.** `batchRound_rbrKnowledgeSoundness` proves that the batching round is
 round-by-round knowledge sound from `batchedProximityRelation ω s d δ` to
 `proximityRelation ω s d δ`, with the uniform sampler and error `caError G C δ δ`. The proof uses
-`Choreo.oracleVerifier_rbrKnowledgeSoundness_of_badEvents` with one bad event at the seed:
+`Choreo.oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents` with one bad event at the seed:
 
 | Round | Bad event at the seed | Bound | Error |
 |---|---|---|---|
@@ -1086,7 +1084,7 @@ leave FRI outside its strict language, and knowledge needs FRI's strict witness 
 bad.
 
 **Computability.** The extractor decodes with `Classical.epsilon` and is not computable. It is an
-object of the proof, inside the existential of `rbrKnowledgeSoundnessOfNodes`, and no definition
+object of the proof, inside the existential of `rbrKnowledgeSoundnessUsing`, and no definition
 in the module is `noncomputable`. The scripts, the verifier, the prover and the sampler are
 unchanged and stay computable. ArkLib has no computable decoder for joint proximity to a
 Reed–Solomon code over an arbitrary field. FRI's extractor recovers one polynomial from the fold

@@ -142,12 +142,12 @@ that a full prefix decodes to. Its lemmas carry the correspondence:
 Each transfer reads the interaction-layer error at challenge node `c` as
 `ε (challengeRound 0 n (Nat.zero_add n) c)`, the legacy error of that node's round.
 
-**Round-by-round soundness** (`embedVerifier_rbrSoundness`, `rbrSoundness_of_embedVerifier`,
+**Round-by-round soundness** (`embedVerifier_rbrSoundnessUsing`, `rbrSoundness_of_embedVerifier`,
 `rbrSoundness_iff`). For a legacy verifier `V` and `ε : pSpec.ChallengeIdx → ℝ≥0`:
 
 - `V.rbrSoundness init impl langIn langOut ε` and
   `hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S` give
-  `(embedVerifier V).rbrSoundness impl langIn (fun _ => langOut)
+  `(embedVerifier V).rbrSoundnessUsing impl langIn (fun _ => langOut)
   (plainChallengeImpl challengeQueryImpl) (fun c => ε (challengeRound 0 n _ c))`.
 - The converse holds for every `init`, without a certificate.
 
@@ -158,14 +158,14 @@ prefix with this legacy prefix is in the state". Each per-prefix bound is the ot
 at the corresponding prefix: the event is the image of the legacy event under the reindexed
 challenge draw.
 
-**Round-by-round knowledge soundness** (`embedVerifier_rbrKnowledgeSoundness`,
+**Round-by-round knowledge soundness** (`embedVerifier_rbrKnowledgeSoundnessUsing`,
 `rbrKnowledgeSoundness_of_embedVerifier`, `rbrKnowledgeSoundness_iff`). The interaction-layer
 instance has input relation `fun stmt w => (stmt, w) ∈ relIn`, and output
 relation `fun _ _ t w => (t, w) ∈ relOut`, at the constant output witness family `fun _ => WitOut`.
 
 - `V.rbrKnowledgeSoundness init impl relIn relOut ε` and a `KnowledgeTerminalCertificate` for
   every legacy knowledge state function give
-  `(embedVerifier V).rbrKnowledgeSoundnessOfNodes impl (fun stmt w => (stmt, w) ∈ relIn)
+  `(embedVerifier V).rbrKnowledgeSoundnessUsing impl (fun stmt w => (stmt, w) ∈ relIn)
   (fun _ _ t w => (t, w) ∈ relOut) (plainChallengeImpl challengeQueryImpl)
   (fun c => ε (challengeRound 0 n _ c))`, for a nonempty state type `σ`. `embedKnowledgeStateFunction` uses
   `WitMid (legacyPrefix sp hist).1` as the witness at a full prefix, and reindexes the legacy
@@ -191,7 +191,7 @@ Each certificate holds for every state function in three cases:
 | `of_stateIndependent` | the legacy verdict is the same from every ambient state | any |
 | `of_guarded` | a `Verifier.GuardedForm` of the legacy verifier | any |
 
-`Layout.rbrSoundness_of_legacyWith` and `Layout.rbrKnowledgeSoundness_of_legacyWith` take one
+`Layout.rbrSoundnessUsing_of_legacyWith` and `Layout.rbrKnowledgeSoundnessUsing_of_legacyWith` take one
 certified state function, or one certified extractor and knowledge state function, with its
 bound. The existential transfers take a certificate for every state function. The test
 `ArkLibTest/Interactive/Legacy/Security.lean` instantiates them for a guarded verifier with
@@ -266,8 +266,8 @@ notions are defined through `V.toVerifier`.
   embeds as `embedOracleProver`.
 - `oracleAcceptanceAgrees`: the oracle verifier's `validAcceptance` agrees with legacy `verify`
   on the decoded transcript. The generic round-by-round transfers of `Layout` then give
-  `embedOracleVerifier_rbrSoundness`, `rbrSoundness_of_embedOracleVerifier`,
-  `embedOracleVerifier_rbrKnowledgeSoundness` and
+  `embedOracleVerifier_rbrSoundnessUsing`, `rbrSoundness_of_embedOracleVerifier`,
+  `embedOracleVerifier_rbrKnowledgeSoundnessUsing` and
   `rbrKnowledgeSoundness_of_embedOracleVerifier`, with the certificate hypotheses of the plain
   transfers, for the state functions of `V.toVerifier`.
 
@@ -341,7 +341,7 @@ every extractor.
 
 ### 15. Round-by-round transfers into the interaction layer assume all-state terminal certificates
 
-`embedVerifier_rbrSoundness`, `embedVerifier_rbrKnowledgeSoundness`, `rbrSoundness_iff`,
+`embedVerifier_rbrSoundnessUsing`, `embedVerifier_rbrKnowledgeSoundnessUsing`, `rbrSoundness_iff`,
 `rbrKnowledgeSoundness_iff`, their oracle forms and the `Layout` transfers assume an all-state
 terminal certificate (`StateTerminalCertificate`, `KnowledgeTerminalCertificate`). The terminal
 obligation of an interaction-layer state function, `fullTranscript`, refutes `validAcceptance`. That

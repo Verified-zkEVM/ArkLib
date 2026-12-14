@@ -516,9 +516,8 @@ open scoped ENNReal NNReal in
 /-- Round-by-round knowledge soundness of the verifier of `batchedFri` on the fixture with eight
 queries, radii `θ = δ = 1 / 16` and the output relation `True`. The errors are those of
 `batchedFri_rbrSoundness`. -/
-example : (Choreo.oracleVerifier (bfri 8)).rbrKnowledgeSoundnessOfNodes
+example : (Choreo.oracleVerifier (bfri 8)).rbrKnowledgeSoundness
     (batchedProximityRelation domain schedule 1 (1 / 16)) (fun _ _ _ (_ : Unit) ↦ True)
-    ⟨uniformDraw (bfriProtocolSpec 8)⟩
     (batchedFriRbrError domain schedule 1 8 gen (1 / 16) (1 / 16)) :=
   batchedFri_rbrKnowledgeSoundness domain schedule scheduleFits 1 8 gen (1 / 16) (1 / 16) _
 

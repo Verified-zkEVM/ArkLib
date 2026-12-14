@@ -255,7 +255,6 @@ theorem Summand.roundWith_divCoeff_rbrSoundness [Fintype F] [SampleableType F] (
     (D : Fin d → F) (j : Fin (deg + 1)) (k : ℕ) :
     (Choreo.oracleVerifier (S.roundWith D (Codec.divCoeff j) k)).rbrSoundness
       (S.language D (k + 1)) (S.language D k)
-      ⟨Choreo.uniformDraw (Codec.divCoeff j : Codec F deg).roundProtocolSpec⟩
       (fun _ => (((deg : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   exact S.roundWith_rbrSoundness D (Codec.divCoeff j) k
 
@@ -293,7 +292,6 @@ theorem WeightedSummand.roundWith_divCoeff_rbrSoundness [Fintype F] [SampleableT
     (S : WeightedSummand F deg d) (j : Fin (deg + 1)) (k : ℕ) :
     (Choreo.oracleVerifier (S.roundWith (Codec.divCoeff j) k)).rbrSoundness
       (S.language (k + 1)) (S.language k)
-      ⟨Choreo.uniformDraw (Codec.divCoeff j : Codec F deg).roundProtocolSpec⟩
       (fun _ => (((deg : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   exact S.roundWith_rbrSoundness (Codec.divCoeff j) k
 
