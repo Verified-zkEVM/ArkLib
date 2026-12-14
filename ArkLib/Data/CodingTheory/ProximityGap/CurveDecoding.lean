@@ -489,7 +489,7 @@ private theorem curve_decodable_output_card_le_field_card
 /-! ### Nonzero codes -/
 
 open scoped NNReal ProbabilityTheory in
-omit [DecidableEq F] in
+omit [DecidableEq F] [Fintype A] in
 open Classical in
 /-- Outside the active coordinates, the words vanish on fewer than `n - ⌊δ n⌋` coordinates.
 Otherwise every challenge is close to the curve `γ ↦ γ ^ (ℓ + 1) • d₀`, which meets a degree-`ℓ`
@@ -499,10 +499,10 @@ private theorem curve_active_outside_common_zero_card_lt
     (hbe : ℓ * (Nat.floor (δ * Fintype.card ι) + 1) + 1 ≤ b)
     (hcd : IsCurveDecodable (F := F) ℓ ((C : Set (ι → A))) δ a b)
     (u : Fin (ℓ + 1) → ι → A) (B : Finset F) (haB : a < B.card) :
-    let J := Finset.univ.filter fun i : ι => ∃ c : C, c.1 i ≠ 0
+    let J := @Finset.filter ι (fun i ↦ ∃ c : C, c.1 i ≠ 0) (Classical.decPred _) Finset.univ
     let Z := Finset.univ.filter fun i : ι => i ∉ J ∧ ∀ j, u j i = 0
     Z.card < Fintype.card ι - Nat.floor (δ * Fintype.card ι) := by
-  let J := Finset.univ.filter fun i : ι => ∃ c : C, c.1 i ≠ 0
+  let J := @Finset.filter ι (fun i ↦ ∃ c : C, c.1 i ≠ 0) (Classical.decPred _) Finset.univ
   let Z := Finset.univ.filter fun i : ι => i ∉ J ∧ ∀ j, u j i = 0
   change Z.card < Fintype.card ι - Nat.floor (δ * Fintype.card ι)
   obtain ⟨d₀, hd₀⟩ := exists_ne (0 : C)
@@ -565,7 +565,7 @@ omit [DecidableEq ι] [DecidableEq F] [Fintype A] in
 open scoped NNReal ProbabilityTheory in
 /-- At most `a` bad challenges for a nonzero code. -/
 private theorem curve_nontrivial_bad_set_card_le_a
-    [Finite A] (C : ModuleCode ι F A) [Nontrivial C] (δ : ℝ≥0) (ℓ : ℕ) (hℓ : 1 ≤ ℓ) (a b : ℕ)
+    (C : ModuleCode ι F A) [Nontrivial C] (δ : ℝ≥0) (ℓ : ℕ) (hℓ : 1 ≤ ℓ) (a b : ℕ)
     (hbe : ℓ * (Nat.floor (δ * Fintype.card ι) + 1) + 1 ≤ b)
     (hnq : Fintype.card ι < Fintype.card F ∨ ℓ * Fintype.card ι + 1 ≤ b)
     (hcd : IsCurveDecodable (F := F) ℓ ((C : Set (ι → A))) δ a b)
@@ -573,10 +573,9 @@ private theorem curve_nontrivial_bad_set_card_le_a
     (w : ∀ γ : {γ : F // γ ∈ B}, CurveMCABadWitness C δ ℓ γ.1 u) :
     B.card ≤ a := by
   classical
-  let _ := Fintype.ofFinite A
   by_contra hle
   have haB : a < B.card := Nat.lt_of_not_ge hle
-  let J := Finset.univ.filter fun i : ι => ∃ c : C, c.1 i ≠ 0
+  let J := @Finset.filter ι (fun i ↦ ∃ c : C, c.1 i ≠ 0) (Classical.decPred _) Finset.univ
   have hJle : J.card ≤ Fintype.card ι := by
     simpa only [J] using Finset.card_le_univ J
   have haq : a ≤ Fintype.card F := haB.le.trans (Finset.card_le_univ B)
@@ -851,14 +850,13 @@ open scoped NNReal ProbabilityTheory in
 omit [DecidableEq ι] [DecidableEq F] [Fintype A] in
 open Classical in
 private theorem curve_fixed_stack_bad_set_card_le_a
-    [Finite A] (C : ModuleCode ι F A) (δ : ℝ≥0) (hδlt : δ < 1) (ℓ : ℕ) (hℓ : 1 ≤ ℓ) (a b : ℕ)
+    (C : ModuleCode ι F A) (δ : ℝ≥0) (hδlt : δ < 1) (ℓ : ℕ) (hℓ : 1 ≤ ℓ) (a b : ℕ)
     (hbe : ℓ * (Nat.floor (δ * Fintype.card ι) + 1) + 1 ≤ b)
     (hnq : Fintype.card ι < Fintype.card F ∨ ℓ * Fintype.card ι + 1 ≤ b)
     (hcd : IsCurveDecodable (F := F) ℓ ((C : Set (ι → A))) δ a b)
     (u : Fin (ℓ + 1) → ι → A) :
     (Finset.univ.filter fun γ : F =>
       IsMCA (univariatePowersGenerator F ℓ) C γ u (δ : ℝ)).card ≤ a := by
-  let _ := Fintype.ofFinite A
   let B := Finset.univ.filter fun γ : F =>
     IsMCA (univariatePowersGenerator F ℓ) C γ u (δ : ℝ)
   let w : ∀ γ : {γ : F // γ ∈ B}, CurveMCABadWitness C δ ℓ γ.1 u :=
@@ -878,13 +876,12 @@ open scoped NNReal ProbabilityTheory in
 omit [DecidableEq ι] [DecidableEq F] [Fintype A] in
 open Classical in
 private theorem curve_mcaError_le_of_card
-    [Finite A] (C : ModuleCode ι F A) (δ : ℝ≥0) (hδlt : δ < 1) (ℓ : ℕ) (hℓ : 1 ≤ ℓ) (a b : ℕ)
+    (C : ModuleCode ι F A) (δ : ℝ≥0) (hδlt : δ < 1) (ℓ : ℕ) (hℓ : 1 ≤ ℓ) (a b : ℕ)
     (hbe : ℓ * (Nat.floor (δ * Fintype.card ι) + 1) + 1 ≤ b)
     (hnq : Fintype.card ι < Fintype.card F ∨ ℓ * Fintype.card ι + 1 ≤ b)
     (hcd : IsCurveDecodable (F := F) ℓ ((C : Set (ι → A))) δ a b) :
     mcaError (univariatePowersGenerator F ℓ) C (δ : ℝ)
         ≤ (a : ENNReal) / (Fintype.card F : ENNReal) := by
-  let _ := Fintype.ofFinite A
   unfold mcaError
   refine iSup_le fun u => ?_
   rw [SampleableType.prEvent_uniformSample]
@@ -893,14 +890,14 @@ private theorem curve_mcaError_le_of_card
 
 open scoped NNReal ProbabilityTheory in
 omit [DecidableEq ι] [DecidableEq F] [Fintype A] in
-/-- **[GG25] Theorem 3.5.** If `C` is `(ℓ, δ, a, ℓ n + 1)`-curve-decodable, then its MCA error
+/-- If `C` is `(ℓ, δ, a, ℓ n + 1)`-curve-decodable, then its MCA error
 for the degree-`ℓ` powers generator is at most `a / |F|`:
 
   `IsCurveDecodable ℓ C δ a (ℓ n + 1) → mcaError(univariatePowersGenerator F ℓ, C, δ) ≤ a / |F|`
 
 where `n = |ι|`, `1 ≤ ℓ` and `δ < 1`. -/
 theorem IsCurveDecodable.mcaError_le
-    [Finite A] (C : ModuleCode ι F A) (δ : ℝ≥0) (ℓ : ℕ) (hℓ : 1 ≤ ℓ) (a : ℕ)
+    (C : ModuleCode ι F A) (δ : ℝ≥0) (ℓ : ℕ) (hℓ : 1 ≤ ℓ) (a : ℕ)
     (hδ_lt : δ < 1)
     (h : IsCurveDecodable (F := F) ℓ ((C : Set (ι → A))) δ a
       (ℓ * Fintype.card ι + 1)) :
@@ -918,12 +915,11 @@ omit [DecidableEq ι] [DecidableEq F] [Fintype A] in
 
   `mcaError(univariatePowersGenerator F ℓ, C, δ) ≤ a / |F|`,
 
-where `n = |ι|`, `1 ≤ ℓ` and `δ < 1`. [LXYYZ26] Theorem 4.9 proves the bound from
-`b ≥ ⌊ℓ δ n + ℓ⌋ + 1` with no condition on `|F|`; this theorem takes the threshold
-`ℓ (⌊δ n⌋ + 1) + 1`, which is at most `⌊ℓ δ n + ℓ⌋ + 1`, and adds the hypothesis `n < |F|`.
+where `n = |ι|`, `1 ≤ ℓ` and `δ < 1`. The threshold `ℓ (⌊δ n⌋ + 1) + 1` is at most
+`⌊ℓ δ n + ℓ⌋ + 1`; the module docstring compares this with the published statement.
 For `ℓ = 1` this is `IsLineDecodable.mcaError_le_of_floor_add_two`. -/
 theorem IsCurveDecodable.mcaError_le_of_mul_floor_add_one
-    [Finite A] (C : ModuleCode ι F A) (δ : ℝ≥0) (ℓ : ℕ) (hℓ : 1 ≤ ℓ) (a b : ℕ)
+    (C : ModuleCode ι F A) (δ : ℝ≥0) (ℓ : ℕ) (hℓ : 1 ≤ ℓ) (a b : ℕ)
     (hδ_lt : δ < 1)
     (hbe : ℓ * (Nat.floor (δ * Fintype.card ι) + 1) + 1 ≤ b)
     (hnq : Fintype.card ι < Fintype.card F)

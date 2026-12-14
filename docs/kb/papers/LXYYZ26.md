@@ -53,8 +53,8 @@ univariate multiplicity codes and refines the proximity-gap analysis of `GG25` f
 ## Open Formalization Gaps
 
 - Theorem 4.9 without the hypothesis `n < |F|`.
-- Corollary 4.10 and Theorem 4.14 (the folded Reed--Solomon and multiplicity-code bounds for
-  curves).
+- Corollary 4.10, the curve MCA bound for general linear codes.
+- Theorem 4.14, the curve MCA bounds for folded Reed--Solomon and multiplicity codes.
 
 ## Source Access
 

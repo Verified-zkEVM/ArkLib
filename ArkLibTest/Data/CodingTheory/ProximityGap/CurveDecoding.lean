@@ -17,8 +17,8 @@ open scoped NNReal
 /-- Degree-one curve decoding gives the line-decoding MCA bound with `⌊δ n⌋ + 2` aligned
 challenges, `IsLineDecodable.mcaError_le_of_floor_add_two`. -/
 example {ι F A : Type} [Fintype ι] [Nonempty ι] [DecidableEq ι] [Field F] [Fintype F]
-    [SampleableType F] [DecidableEq F] [Fintype A] [DecidableEq A] [AddCommGroup A]
-    [Module F A] (C : ModuleCode ι F A) (δ : ℝ≥0) (a b : ℕ) (hδ : δ < 1)
+    [SampleableType F] [DecidableEq F] [DecidableEq A] [AddCommGroup A] [Module F A]
+    (C : ModuleCode ι F A) (δ : ℝ≥0) (a b : ℕ) (hδ : δ < 1)
     (hbe : Nat.floor (δ * Fintype.card ι) + 2 ≤ b) (hnq : Fintype.card ι < Fintype.card F)
     (h : IsLineDecodable (F := F) (C : Set (ι → A)) δ a b) :
     mcaError (AffineLineGenerator F) C (δ : ℝ) ≤ (a : ENNReal) / (Fintype.card F : ENNReal) := by
@@ -69,15 +69,65 @@ example : mcaError (univariatePowersGenerator (ZMod 5) 2)
   · rw [ENNReal.div_lt_iff (by norm_num) (by norm_num)]
     norm_num
 
-/-- The same degree-two instance satisfies the hypotheses of
-`IsCurveDecodable.mcaError_le_of_mul_floor_add_one` with `b = ℓ (⌊δ n⌋ + 1) + 1 = 3` and
-`n = 1 < 5 = |F|`. -/
-example : mcaError (univariatePowersGenerator (ZMod 5) 2)
-      (⊥ : ModuleCode (Fin 1) (ZMod 5) (ZMod 5)) ((0 : ℝ≥0) : ℝ) ≤ 3 / 5 := by
+private instance : Fact (Nat.Prime 7) := ⟨by decide⟩
+
+/-- Over `ZMod 7` with three coordinates, `ℓ = 2` and `δ = 1 / 3`, the zero code satisfies the
+hypotheses of `IsCurveDecodable.mcaError_le_of_mul_floor_add_one` with
+`b = ℓ (⌊δ n⌋ + 1) + 1 = 5`, below the threshold `ℓ n + 1 = 7` of `IsCurveDecodable.mcaError_le`.
+The resulting bound is `5 / 7`. -/
+example : mcaError (univariatePowersGenerator (ZMod 7) 2)
+      (⊥ : ModuleCode (Fin 3) (ZMod 7) (ZMod 7)) ((1 / 3 : ℝ≥0) : ℝ) ≤ 5 / 7 := by
+  have hδ : (1 / 3 : ℝ≥0) * (Fintype.card (Fin 3) : ℝ≥0) = 1 := by
+    rw [Fintype.card_fin, Nat.cast_ofNat]
+    exact one_div_mul_cancel (by norm_num)
   have h := IsCurveDecodable.mcaError_le_of_mul_floor_add_one
-    (⊥ : ModuleCode (Fin 1) (ZMod 5) (ZMod 5)) 0 2 (by norm_num) 3 3 (by norm_num)
-    (by simp) (by simp [ZMod.card]) (isCurveDecodable_bot 2 0 3)
+    (⊥ : ModuleCode (Fin 3) (ZMod 7) (ZMod 7)) (1 / 3) 2 (by norm_num) 5 5
+    ((div_lt_one (by norm_num)).mpr (by norm_num)) (by rw [hδ]; simp) (by simp [ZMod.card])
+    (isCurveDecodable_bot 2 (1 / 3) 5)
   refine h.trans_eq ?_
   norm_num [ZMod.card]
+
+/-- The curve `γ ↦ γ ^ 2 - γ` of constant words of length one over `ZMod 5`. -/
+private def negCurve : Fin (2 + 1) → Fin 1 → ZMod 5 := ![0, -1, 1]
+
+/-- At `δ = 0` the curve `γ ^ 2 - γ` is close to the zero word exactly at `γ = 0` and `γ = 1`. -/
+private theorem negCurve_close_iff (γ : ZMod 5) :
+    δᵣ(∑ j : Fin (2 + 1), γ ^ (j : ℕ) • negCurve j, (0 : Fin 1 → ZMod 5)) ≤ (0 : ℝ≥0) ↔
+      γ = 0 ∨ γ = 1 := by
+  rw [Code.pairRelDist_le_iff_pairDist_le, zero_mul, Nat.floor_zero]
+  revert γ
+  decide
+
+/-- `IsCurveDecodable` rejects parameters that the zero code does not meet. Over `ZMod 5` with
+one coordinate, `ℓ = 2` and `δ = 0`, the curve `γ ^ 2 - γ` and the constant zero codeword family
+are close at `2` challenges and aligned (with the only curve of codewords, zero) at all `5`. The
+definition counts only challenges that are both close and aligned, so `a = 2` does not give
+`b = 3`. -/
+example : ¬ IsCurveDecodable (F := ZMod 5) 2
+    (((⊥ : ModuleCode (Fin 1) (ZMod 5) (ZMod 5))) : Set (Fin 1 → ZMod 5)) 0 2 3 := by
+  classical
+  intro h
+  have hpair : ∀ s : Finset (ZMod 5), (∀ γ ∈ s, γ = 0 ∨ γ = 1) → s.card ≤ 2 := by
+    intro s hs
+    calc s.card ≤ ({0, 1} : Finset (ZMod 5)).card :=
+          Finset.card_le_card fun γ hγ ↦ by simpa using hs γ hγ
+      _ = 2 := by decide
+  have h01 : 2 ≤ ({0, 1} : Finset (ZMod 5)).card := by decide
+  obtain ⟨c, -, hout⟩ := h negCurve (fun _ ↦ 0) (fun _ ↦ by simp) (by
+    rw [SampleableType.prEvent_uniformSample]
+    apply ENNReal.div_le_div_right
+    exact_mod_cast (h01.trans (Finset.card_le_card fun γ hγ ↦
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _, (negCurve_close_iff γ).mpr (by simpa using hγ)⟩)))
+  have hlt : ∀ (p : ZMod 5 → Prop) {_ : DecidablePred p}, (∀ γ, p γ → γ = 0 ∨ γ = 1) →
+      ((Finset.univ.filter p).card : ENNReal) < ((3 : ℕ) : ENNReal) := by
+    intro p _ hp
+    have h2 := hpair (Finset.univ.filter p) fun γ hγ ↦ hp γ (Finset.mem_filter.mp hγ).2
+    exact_mod_cast Nat.lt_of_le_of_lt h2 (by norm_num)
+  rw [SampleableType.prEvent_uniformSample] at hout
+  refine absurd hout (not_le.mpr ?_)
+  refine ENNReal.div_lt_div_right (by simp) (by simp) ?_
+  refine hlt _ ?_
+  intro γ hγ
+  exact (negCurve_close_iff γ).mp hγ.1
 
 end CurveDecodingTest
