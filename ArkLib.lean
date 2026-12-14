@@ -1387,6 +1387,11 @@ public import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
 public import ArkLib.ProofSystem.Whir.OutOfDomainSample
 public import ArkLib.ProofSystem.Whir.PositionSampler
 public import ArkLib.ProofSystem.Whir.ProductEncoding
+public import ArkLib.ProofSystem.Whir.Protocol
+public import ArkLib.ProofSystem.Whir.Protocol.Chain
+public import ArkLib.ProofSystem.Whir.Protocol.Level
+public import ArkLib.ProofSystem.Whir.Protocol.MeasuredKnowledge
+public import ArkLib.ProofSystem.Whir.Protocol.Security
 public import ArkLib.ProofSystem.Whir.Security
 public import ArkLib.ProofSystem.Whir.Security.Batch
 public import ArkLib.ProofSystem.Whir.Security.Candidates

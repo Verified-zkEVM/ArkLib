@@ -1,0 +1,357 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.ProofSystem.Whir.Protocol.Level
+
+/-!
+# The generic multi-level WHIR protocol
+
+This module chains levels (`ArkLib.ProofSystem.Whir.Protocol.Level`) into the generic WHIR
+protocol. A protocol is a telescope of `M` levels, each with its own domain, codes and folding
+round, followed by the closing stage. The telescope `Levels` allows `M = 0`.
+
+The closing stage folds the last word, sends the folded message in the clear, reads the last word
+at sampled positions, checks the read claims on the message directly or batched, and ends with the
+terminal stage in the direct or the deferred mode.
+
+All scripts are in the `protocol` notation. The script of `M` levels is defined by recursion on
+the telescope, and `whir` runs the levels and then the closing stage.
+
+## Main definitions
+
+* `Whir.FinDomain`: a finite domain with decidable equality, bundled, so that the instances of
+  each domain of a telescope are canonical.
+* `Whir.CheckMode`, `Whir.CloseSpec`, `Whir.closeCheck`, `Whir.closeSpec`, `Whir.closeStage`: the
+  closing stage.
+* `Whir.Levels`, `Whir.whirLevelsSpec`, `Whir.whirLevels`: the telescope of levels and its script.
+* `Whir.WhirSpec`, `Whir.whirSpec`, `Whir.whir`: the full protocol.
+* `Whir.CloseComplete`, `Whir.Levels.Complete`, `Whir.WhirComplete`: the hypotheses of perfect
+  completeness.
+
+## Main statements
+
+* `Whir.closeStage_perfectlyComplete`, `Whir.whirLevels_perfectlyComplete`,
+  `Whir.whir_perfectlyComplete`: perfect completeness of the closing stage, of the levels and of
+  the full protocol.
+
+## Implementation notes
+
+* **Supported modes.** The levels support the out-of-domain modes `none`, `block` and `seq`, the
+  reply modes and the batching modes `ofList` and `exact`. Three stages of the stage library are
+  not modes of the generic level: `commitOverflow` needs the column correction that a later stage
+  provides, `batchSeedFor` needs a claim list fixed before the protocol runs, and `tail` needs a
+  Sum-check summand of the closing claim. The closing stage checks the read claims with
+  `finalCheck` or `finalCheckBatchedOfList`.
+
+## References
+
+* [ACFY24] Gal Arnon, Alessandro Chiesa, Giacomo Fenzi, and Eylon Yogev. *WHIR: Reed–Solomon
+  Proximity Testing with Super-Fast Verification*.
+-/
+
+@[expose] public section
+
+namespace Whir
+
+open Interactive Interactive.Choreo OracleComp PFunctor
+open scoped Interactive.Choreo.ProtocolNotation
+
+/-! ## Domains -/
+
+/-- **A finite domain with decidable equality.** The telescope of levels is indexed by bundled
+domains, so the `Fintype` and `DecidableEq` instances of a domain are the same at the level that
+commits a word on it and at the level that reads the word. -/
+structure FinDomain : Type 1 where
+  /-- The positions of the domain. -/
+  carrier : Type
+  /-- The positions form a finite type. -/
+  [fintype : Fintype carrier]
+  /-- Equality of positions is decidable. -/
+  [decEq : DecidableEq carrier]
+
+attribute [instance] FinDomain.fintype FinDomain.decEq
+
+/-! ## The closing stage -/
+
+/-- How the closing stage checks the read claims on the message. -/
+inductive CheckMode : Type
+  /-- Every claim on its own (`finalCheck`). -/
+  | direct
+  /-- One combined claim with a seed of a schedule (`finalCheckBatchedOfList`). The verifier
+  checks that the claims are at most the arity of the schedule. -/
+  | batched
+  deriving DecidableEq
+
+section Close
+
+variable {F : Type} [Field F] [DecidableEq F] {c : ℕ}
+
+/-- **The protocol spec of the closing check** in the mode `mode`, with seeds of type `C`. -/
+def closeCheckSpec (C : Type) : CheckMode → OracleProtocolSpec
+  | .direct => finalCheckSpec
+  | .batched => batchSeedSpec C
+
+/-- The closing check has uniform challenges in every mode, if its seeds are sampleable. -/
+instance closeCheckSpec.hasUniformChallenges (C : Type) [SampleableType C] :
+    (mode : CheckMode) → HasUniformChallenges (closeCheckSpec C mode)
+  | .direct => HasUniformChallenges.done
+  | .batched => inferInstanceAs (HasUniformChallenges (batchSeedSpec C))
+
+/-- **The closing check.** In the mode `direct`, the verifier checks every read claim on the
+message. In the mode `batched`, it checks that the claims are at most the arity `t` of the
+schedule `B`, and checks the combined claim of a seed. The output is the message. -/
+def closeCheck {O : OracleBundle} {C : Type} {t : ℕ} (B : BatchSchedule F C t) :
+    (mode : CheckMode) →
+      Choreo.OracleScript (List (LinearClaim F c) × (Fin (2 ^ c) → F)) O (Fin (2 ^ c) → F) O
+        (closeCheckSpec C mode) (Fin (2 ^ c) → F) (Fin (2 ^ c) → F)
+  | .direct =>
+    protocol
+      input _x
+      run finalCheck
+  | .batched =>
+    protocol
+      input (cls, msg)
+      verifier checks "final arity" : cls.length ≤ t
+      run fun _ => finalCheckBatchedOfList B (⟨cls.take t, List.length_take_le _ _⟩, msg)
+
+/-- **The parameters of the closing stage.** The last word has `k` row bits and the code `C` on
+`n` bits over the domain `ι`. The stage folds the `k` row bits with the folding round `R`, sends
+the folded message, reads the last word at the positions of the sampler, checks the read claims in
+the mode `checkMode`, and ends in the terminal mode `terminalMode`. -/
+structure CloseSpec (F : Type) [Field F] {ι : Type} (k : ℕ) {n : ℕ} (C : EvaluableCode F n ι) :
+    Type 1 where
+  /-- The folding round of the closing stage. -/
+  R : FoldingRound F ι n
+  /-- The field value of each position, used to fold columns. -/
+  dom : ι → F
+  /-- The challenge type of the position sampler. -/
+  PosChal : Type
+  /-- The position sampler on the last domain. -/
+  sampler : PositionSampler ι PosChal
+  /-- The order in which the verifier reads the positions. -/
+  order : PositionOrder sampler
+  /-- How the read claims are checked. -/
+  checkMode : CheckMode
+  /-- The seed type of the batched check. -/
+  CheckChal : Type
+  /-- The arity of the schedule of the batched check. -/
+  checkArity : ℕ
+  /-- The schedule of the batched check. -/
+  checkBatch : BatchSchedule F CheckChal checkArity
+  /-- The terminal mode. -/
+  terminalMode : TerminalMode
+  /-- The position challenges form a finite type. -/
+  [fintypePosChal : Fintype PosChal]
+  /-- The seeds of the batched check form a finite type. -/
+  [fintypeCheckChal : Fintype CheckChal]
+
+attribute [instance] CloseSpec.fintypePosChal CloseSpec.fintypeCheckChal
+
+variable {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι}
+
+/-- **The protocol spec of the closing stage**: the folding loop, the final message, the
+positions, the read (no move), the closing check and the terminal stage (no move). -/
+abbrev closeSpec (S : CloseSpec F k C) : OracleProtocolSpec :=
+  FreeM.append (foldLoopSpec S.R k) fun _ =>
+  FreeM.append (finalMessageSpec F n) fun _ =>
+  FreeM.append (positionsSpec S.PosChal) fun _ =>
+  FreeM.append readSpec fun _ =>
+  FreeM.append (closeCheckSpec S.CheckChal S.checkMode) fun _ =>
+  finalCheckSpec
+
+/-- **The closing stage has uniform challenges** if the challenges of its folding round, its
+positions and its check seeds are sampleable. The instance appends the stages one at a time, so
+that each search stays small. -/
+instance closeSpec.hasUniformChallenges (S : CloseSpec F k C)
+    [SampleableType S.R.PreChal] [SampleableType S.R.Chal] [SampleableType S.PosChal]
+    [SampleableType S.CheckChal] : HasUniformChallenges (closeSpec S) :=
+  @HasUniformChallenges.append _ _ inferInstance fun _ =>
+  @HasUniformChallenges.append _ _ inferInstance fun _ =>
+  @HasUniformChallenges.append _ _ inferInstance fun _ =>
+  @HasUniformChallenges.append _ _ inferInstance fun _ =>
+  @HasUniformChallenges.append _ _ inferInstance fun _ => inferInstance
+
+/-- **The closing stage of WHIR** ([ACFY24], Construction 5.1, final round). The input is a claim
+on the last message with the last word as the oracle. The stage folds the `k` row bits, the prover
+sends the folded message, the verifier reads and folds the columns of the last word at the
+sampled positions, checks the read claims on the message, and ends with the terminal stage on the
+folded claim. The output is the folded claim and the message, with the last word kept as the
+oracle. -/
+def closeStage (S : CloseSpec F k C) :
+    Choreo.OracleScript (LinearClaim F (k + n)) (wordSlot F ι k).bundle
+      (LinearClaim F n × (Fin (2 ^ n) → F)) (wordSlot F ι k).bundle (closeSpec S)
+      (Fin (2 ^ (k + n)) → F) (Fin (2 ^ n) → F) :=
+  protocol
+    input cl
+    run fs ← fun cl => foldLoop S.R k ⟨cl, []⟩
+    run fm ← finalMessage
+    run sp ← positions S.order
+    run rs ← fun sp => readColumnsWord S.R S.dom C k ⟨sp.1.1.history, sp.2, none, []⟩
+    run msg ← fun rs => closeCheck S.checkBatch S.checkMode (rs.claims, fm.2)
+    run fun msg => terminal S.terminalMode (fm.1.claim, msg)
+
+end Close
+
+/-! ## The telescope of levels -/
+
+/-- **A telescope of levels.** `Levels F D k C Df kf Cf` runs from a word with `k` row bits and
+the code `C` over the domain `D` to a word with `kf` row bits and the code `Cf` over the domain
+`Df`. The telescope `nil` has no level, and `cons L rest` runs the level `L` and then `rest`. The
+domains, codes, row bits and folding rounds may differ from level to level. -/
+inductive Levels (F : Type) [Field F] : (D : FinDomain) → (k : ℕ) → {n : ℕ} →
+    EvaluableCode F n D.carrier → (Df : FinDomain) → (kf : ℕ) → {nf : ℕ} →
+    EvaluableCode F nf Df.carrier → Type 1
+  /-- No level: the word stays. -/
+  | nil {D : FinDomain} {k n : ℕ} (C : EvaluableCode F n D.carrier) : Levels F D k C D k C
+  /-- The level `L`, then the levels `rest` from the new word of `L`. -/
+  | cons {D D' Df : FinDomain} {k k' c' kf nf : ℕ} {C₀ : EvaluableCode F (k' + c') D.carrier}
+      {C' : EvaluableCode F c' D'.carrier} {Cf : EvaluableCode F nf Df.carrier}
+      (L : LevelSpec F k k' C₀ C') (rest : Levels F D' k' C' Df kf Cf) : Levels F D k C₀ Df kf Cf
+
+section Levels
+
+variable {F : Type} [Field F] [DecidableEq F]
+
+/-- **The protocol spec of a telescope**: the specs of its levels, appended in order. -/
+def whirLevelsSpec {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D.carrier}
+    {Cf : EvaluableCode F nf Df.carrier} : Levels F D k C Df kf Cf → OracleProtocolSpec
+  | .nil _ => OracleProtocolSpec.done
+  | .cons L rest => FreeM.append (levelSpec L) fun _ => whirLevelsSpec rest
+
+/-- **The levels of WHIR**: the levels of the telescope, one after the other. The input is a claim
+on the first message with the first word as the oracle, and the output is the claim on the last
+message with the last word as the oracle. -/
+def whirLevels {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D.carrier}
+    {Cf : EvaluableCode F nf Df.carrier} :
+    (Ls : Levels F D k C Df kf Cf) →
+      Choreo.OracleScript (LinearClaim F (k + n)) (wordSlot F D.carrier k).bundle
+        (LinearClaim F (kf + nf)) (wordSlot F Df.carrier kf).bundle (whirLevelsSpec Ls)
+        (Fin (2 ^ (k + n)) → F) (Fin (2 ^ (kf + nf)) → F)
+  | .nil _ =>
+    protocol
+      input cl, oracles f
+      output cl, oracles f
+  | .cons L rest =>
+    protocol
+      input cl
+      run cl ← levelStep L
+      run whirLevels rest
+
+end Levels
+
+/-! ## The protocol -/
+
+/-- **The parameters of WHIR**, from a word with `k` row bits and the code `C` over the domain
+`D`: the telescope of levels to the last word and the closing stage on it. -/
+structure WhirSpec (F : Type) [Field F] (D : FinDomain) (k : ℕ) {n : ℕ}
+    (C : EvaluableCode F n D.carrier) : Type 1 where
+  /-- The domain of the last word. -/
+  Df : FinDomain
+  /-- The row bits of the last word. -/
+  kf : ℕ
+  /-- The message bits of the code of the last word. -/
+  nf : ℕ
+  /-- The code of the last word. -/
+  Cf : EvaluableCode F nf Df.carrier
+  /-- The levels. -/
+  levels : Levels F D k C Df kf Cf
+  /-- The closing stage. -/
+  close : CloseSpec F kf Cf
+
+section Whir
+
+variable {F : Type} [Field F] [DecidableEq F] {D : FinDomain} {k n : ℕ}
+  {C : EvaluableCode F n D.carrier}
+
+/-- **The protocol spec of WHIR**: the specs of the levels, then the spec of the closing stage. -/
+abbrev whirSpec (W : WhirSpec F D k C) : OracleProtocolSpec :=
+  FreeM.append (whirLevelsSpec W.levels) fun _ => closeSpec W.close
+
+/-- **The generic WHIR protocol** ([ACFY24], Construction 5.1): the levels of the telescope, then
+the closing stage. The input is a claim on the message with its committed word as the oracle and
+the message as the prover's state. The output is the folded claim and the message that the prover
+sent in the clear, with the last word as the oracle. -/
+def whir (W : WhirSpec F D k C) :
+    Choreo.OracleScript (LinearClaim F (k + n)) (wordSlot F D.carrier k).bundle
+      (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F)) (wordSlot F W.Df.carrier W.kf).bundle
+      (whirSpec W) (Fin (2 ^ (k + n)) → F) (Fin (2 ^ W.nf) → F) :=
+  protocol
+    input cl
+    run cl ← whirLevels W.levels
+    run closeStage W.close
+
+end Whir
+
+/-! ## Perfect completeness -/
+
+section Completeness
+
+variable {F : Type} [Field F] [DecidableEq F]
+
+/-- **The honest output relation of the closing stage**: the folded claim holds on the sent
+message, and the prover's state is that message. -/
+def closeHonestOut {ι : Type} {k n : ℕ} :
+    Set (((LinearClaim F n × (Fin (2 ^ n) → F)) × (wordSlot F ι k).bundle.Data) ×
+      (Fin (2 ^ n) → F)) :=
+  {x | x.1.1.1.Holds x.1.1.2 ∧ x.1.1.2 = x.2}
+
+/-- **The hypotheses of perfect completeness of the closing stage**, for messages whose rows are
+supported below `D`. The code is a product encoding with the field values of the stage, the
+folding round is complete for it, the rows leave room for `k` rounds of growth, and in the batched
+mode the positions are at most the arity of the schedule. -/
+structure CloseComplete {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι} (S : CloseSpec F k C)
+    (D : ℕ) : Prop where
+  /-- The code is a product encoding with the field values of the stage, and every round of the
+  folding round is complete for it. -/
+  encoding : ∃ E : ProductEncoding F n ι, E.toEvaluableCode = C ∧ ⇑E.dom = S.dom ∧
+    ∀ j, S.R.Complete E j
+  /-- The rows leave room for `k` rounds of growth. -/
+  headroom : D + k * S.R.growth ≤ 2 ^ n
+  /-- In the batched mode, the read claims are at most the arity of the schedule. -/
+  arity : S.checkMode = .batched → ∀ ch, (S.order.order ch).length ≤ S.checkArity
+
+/-- **Perfect completeness of the closing stage.** An honest prover whose message satisfies the
+claim and is committed under the code ends with the folded claim satisfied by the message it
+sent. -/
+theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι}
+    (S : CloseSpec F k C) {D : ℕ} (h : CloseComplete S D) :
+    Choreo.PerfectlyComplete (closeStage S) (honestRel C k D) closeHonestOut := by
+  sorry
+
+/-- **The hypotheses of perfect completeness of a telescope**, from rows below `D` to rows below
+`Df`: each level is complete from the bound of its input to the bound of the next level. -/
+def Levels.Complete {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D.carrier}
+    {Cf : EvaluableCode F nf Df.carrier} : Levels F D k C Df kf Cf → ℕ → ℕ → Prop
+  | .nil _, Din, Dout => Dout = Din
+  | .cons L rest, Din, Dout => ∃ D', LevelComplete L Din D' ∧ rest.Complete D' Dout
+
+/-- **Perfect completeness of the levels.** Every level maps the honest relation of its input word
+to the honest relation of its new word, so the telescope maps the honest relation of the first
+word to that of the last word. -/
+theorem whirLevels_perfectlyComplete {D Df : FinDomain} {k kf n nf : ℕ}
+    {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier}
+    (Ls : Levels F D k C Df kf Cf) {Din Dout : ℕ} (h : Ls.Complete Din Dout) :
+    Choreo.PerfectlyComplete (whirLevels Ls) (honestRel C k Din) (honestRel Cf kf Dout) := by
+  sorry
+
+/-- **The hypotheses of perfect completeness of WHIR**, for a first message with rows below `D`:
+the levels are complete to a bound `Df`, and the closing stage is complete from `Df`. -/
+def WhirComplete {D : FinDomain} {k n : ℕ} {C : EvaluableCode F n D.carrier}
+    (W : WhirSpec F D k C) (Din : ℕ) : Prop :=
+  ∃ Dout, W.levels.Complete Din Dout ∧ CloseComplete W.close Dout
+
+/-- **Perfect completeness of WHIR.** An honest prover whose message satisfies the claim and is
+committed under the first code ends with the folded claim satisfied by the message that it sent in
+the clear. -/
+theorem whir_perfectlyComplete {D : FinDomain} {k n : ℕ} {C : EvaluableCode F n D.carrier}
+    (W : WhirSpec F D k C) {Din : ℕ} (h : WhirComplete W Din) :
+    Choreo.PerfectlyComplete (whir W) (honestRel C k Din) closeHonestOut := by
+  sorry
+
+end Completeness
+
+end Whir
