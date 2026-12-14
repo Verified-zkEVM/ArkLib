@@ -32,14 +32,16 @@ two positions, removes duplicates, then checks the resulting claims in a batch.
 * The rescheduled level `levelStepDeferredRead` makes the same checks and outputs the same claim as
   `levelStep` on the honest transcript of the level.
 * Both `binaryAffineExtract` and `whirExtract` recover the message from an honest transcript.
-  A smaller protocol folds once at closing and tests extraction with all `16` field elements.
+  The affine decoder tolerates one corrupted column among the first five folded agreements.
+* `whirExtractCostBound` counts the arithmetic operations and reads for the level.
+* A smaller protocol folds once at closing and tests extraction through the state function.
 * The numerical hypotheses of completeness hold. The fold certificate passes its check and
   gives a fractional error estimate.
 * The two-round check distinguishes certificate order from execution order.
 
 ## Main statements
 
-* `shortSecure` certifies the closing fold used in the full-field extraction test.
+* `shortSecure` certifies the closing fold used in the state function test.
 * `secure256` proves `BinaryAffineSecure` and `binaryAffineErrorSum < 1` for the same
   equal-degree closing fold over GF(256) with three draws and a batched check.
 * The main theorems depend only on standard axioms.
@@ -360,36 +362,64 @@ def certs (mode : AffineMode) : BinaryAffineCerts (params mode) where
   levels := (levelCert, ())
   close := ⟨[], []⟩
 
-/-- The bits `0` and `1`. The extractor searches only the messages with entries in this list,
-since a search over the whole field enumerates `16 ^ 8` messages. The entries of `m8` are
-bits. -/
-def bits : List G16 := [0, 1]
-
 -- `binaryAffineExtract` recovers the message from the honest transcript, for both modes.
 /-- info: [true, true] -/
 #guard_msgs in
 #eval [AffineMode.affine, .equalDegree].map fun mode =>
-  decide (binaryAffineExtract (params mode) 15 (certs mode) bits (cl8, word8) (run mode cl8).1 () =
-    m8)
+  decide (binaryAffineExtract (params mode) 15 (certs mode) (cl8, word8) (run mode cl8).1 () = m8)
 
 -- The generic extractor runs with the same bounds as the soundness theorem.
 /-- info: [true, true] -/
 #guard_msgs in
 #eval [AffineMode.affine, .equalDegree].map fun mode =>
   let bounds := binaryAffineBounds (params mode) 15 (certs mode)
-  decide (whirExtract (binaryAffineWhirSpec (params mode)) bounds bits (cl8, word8)
+  decide (whirExtract (binaryAffineWhirSpec (params mode)) bounds (cl8, word8)
     (run mode cl8).1 () = m8)
+
+-- Both modes also recover coefficients outside the prime subfield.
+/-- info: [(true, true), (true, true)] -/
+#guard_msgs in
+#eval [AffineMode.affine, .equalDegree].map fun mode =>
+  let m : Fin (2 ^ (1 + (0 + 2))) → G16 := ![g 15, g 7, g 3, g 11, g 8, g 6, 0, 0]
+  let word := N16.code.interleavedWord 1 m
+  let cl : LinearClaim G16 (1 + (0 + 2)) := ⟨cl8.weight, cl8.weight.inner m⟩
+  let out := simulateQ (coins + chal mode)
+    ((Choreo.oracleReduction (binaryAffineWhir (params mode))).runOutcome cl word m)
+  let recovered := binaryAffineExtract (params mode) 15 (certs mode) (cl, word) out.1 ()
+  (out.2.2.isSome, decide (recovered = m))
+
+-- Alter the even and odd entries together so that the folded column stays unchanged.
+-- The decoder can discard one of the first five positions. Two errors put the input
+-- below the required fifteen agreements.
+/-- info: (true, true) -/
+#guard_msgs in
+#eval
+  let tr := distinctRun.1
+  let ⟨_, _, (α, β), _⟩ := tr
+  let recover (errors : List (Fin 16)) :=
+    let word (p : Fin 16) (i : Fin 2) :=
+      if errors.contains p then word8 p i + (if i = 0 then 1 else α + β * dom16 p)
+      else word8 p i
+    binaryAffineExtract (params .affine) 15 (certs .affine) (cl8, word) tr ()
+  (decide (recover [2] = m8), decide (recover [2, 3] = 0))
+
+-- The bound charges the root and eleven moves. Each allows five trials with a
+-- four-by-four matrix and two right-hand sides.
+/-- info: (34032, 25632, 23280, 32496, 25104, 25584, 23712) -/
+#guard_msgs in
+#eval
+  let cost := whirExtractCostBound (binaryAffineWhirSpec (params .affine)) (run .affine cl8).1
+  (cost .mul, cost .eq, cost .inv, cost .add, cost .metadata, cost .valueRead, cost .nodeRead)
 
 /-- The extractor of the state function is `binaryAffineExtract`. -/
 example (mode : AffineMode) (h : BinaryAffineSecure (params mode) 15 (certs mode))
-    (elems : List G16) (helems : ∀ a, a ∈ elems)
     (x : LinearClaim G16 (1 + (0 + 2)) × (wordSlot G16 N16.D.carrier 1).bundle.Data)
     (tr : OracleTranscript (whirSpec (binaryAffineWhirSpec (params mode)))) :
-    (binaryAffineKnowledgeStateFunction (params mode) 15 (certs mode) h elems helems).extractAlong
-      x tr () = some (binaryAffineExtract (params mode) 15 (certs mode) elems x tr ()) :=
-  binaryAffineKnowledgeStateFunction_extractAlong _ _ _ h elems helems x tr ()
+    (binaryAffineKnowledgeStateFunction (params mode) 15 (certs mode) h).extractAlong
+      x tr () = some (binaryAffineExtract (params mode) 15 (certs mode) x tr ()) :=
+  binaryAffineKnowledgeStateFunction_extractAlong _ _ _ h x tr ()
 
-/-! ## Closing fold with a complete field enumeration -/
+/-! ## Extraction through a certified closing fold -/
 
 /-- Eight evaluation points for linear polynomials in the novel basis. -/
 def shortDomain : NovelDomain G16 1 where
@@ -451,15 +481,7 @@ theorem shortSecure : BinaryAffineSecure shortParams 7 shortCerts :=
   let r := shortCerts.close.round 0
   freeAffineCount 16 8 1 8 r.D r.M r.B / 16 ^ 2 == (769 / 2304 : ℚ)
 
-/-- The candidate search covers the entire field. -/
-def elems16 : List G16 := (List.finRange 16).map g16Equiv
-
-/-- Every element occurs in the list used by the closing extractor. -/
-theorem elems16_complete (a : G16) : a ∈ elems16 :=
-  List.mem_map.mpr ⟨g16Equiv.symm a, List.mem_finRange _, g16Equiv.apply_symm_apply a⟩
-
--- With four coefficients the search space has 16 ^ 4 messages. Both extractors reach the
--- target after checking only 256 earlier messages in lexicographic order.
+-- The generic extractor and the state function recover the same closing witness.
 /-- info: (true, true, true) -/
 #guard_msgs in
 #eval
@@ -473,9 +495,8 @@ theorem elems16_complete (a : G16) : a ∈ elems16 :=
   let out := simulateQ (coins + draw)
     ((Choreo.oracleReduction (binaryAffineWhir shortParams)).runOutcome cl word m)
   let state := binaryAffineKnowledgeStateFunction shortParams 7 shortCerts shortSecure
-    elems16 elems16_complete
   (out.2.2.isSome, decide (whirExtract W (binaryAffineBounds shortParams 7 shortCerts)
-    elems16 (cl, word) out.1 () = m), decide (state.extractAlong (cl, word) out.1 () = some m))
+    (cl, word) out.1 () = m), decide (state.extractAlong (cl, word) out.1 () = some m))
 
 /-! ## A total error bound below one -/
 

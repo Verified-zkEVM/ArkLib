@@ -67,6 +67,9 @@ estimates above over the levels and the closing stage.
 * **The equal-degree round.** The joint error ε bounds the exceptional fraction of pairs
   of challenges. At cutoff δ = max(1/q, √ε), the pre-challenge costs ε/δ and the main
   challenge costs δ plus the claim error. Ordinary affine rounds have a trivial pre-challenge.
+* **Decoding.** Both affine modes lose at most one agreement per fold. The free-threshold
+  inequality gives at least `2 ^ c + 1` agreeing positions for rows of width `2 ^ c`.
+  The extractor takes the first such positions in domain order and tries omitting each in turn.
 * **Computability.** `binaryAffineBounds` contains the encodings, thresholds and list sizes
   for extraction. Only the security proofs use the fractional estimates in `binaryAffineErrors`.
 * **Zero out-of-domain samples.** The certificate then requires a list size at most one.
@@ -755,6 +758,17 @@ theorem binaryAffineLevelBounds_thr (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
     (binaryAffineLevelBounds mode k N₀ N₁ cfg Ain cert).thr j = foldThr Ain k 1 j := by
   simp [LevelBounds.thr, binaryAffineLevelSpec]
 
+/-- The fold threshold leaves room to discard one position before decoding a row. -/
+private theorem affine_decode_threshold {n c A B m D M : ℕ}
+    (h : FreeThresholdParams n (2 ^ c - 1) A B m D M) : 2 ^ c + 1 ≤ A := by
+  have hBn := h.persistenceThreshold_lt.le.trans h.threshold_le
+  have hwidth : 2 ^ c < B := by
+    by_contra! hB
+    apply h.mul_lt_persistenceThreshold_sq.not_ge
+    rw [Nat.sub_add_cancel Nat.one_le_two_pow]
+    exact Nat.mul_le_mul hBn hB
+  exact Nat.succ_le_of_lt (hwidth.trans h.persistenceThreshold_lt)
+
 /-- **The numerical hypotheses of a level give `LevelSecurity`.** In characteristic two, a level
 certificate that satisfies `BinaryAffineLevelCert.Secure` gives the hypotheses of the generic
 theorem for the bounds `binaryAffineLevelBounds`. -/
@@ -765,6 +779,10 @@ theorem binaryAffineLevelSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {k' 
       (binaryAffineLevelBounds mode k N₀ N₁ cfg Ain cert)
       (mode.stageErrors (Fintype.card F) (Fintype.card N₀.D.carrier) (2 ^ (k' + c') - 1)
         Ain k cfg.queries cert.round) where
+  threshold j hj := by
+    rw [binaryAffineLevelBounds_thr]
+    simpa only [binaryAffineLevelSpec, AffineMode.round_loss] using
+      affine_decode_threshold (h.rounds j hj)
   encoding := rfl
   dom := rfl
   degree := Nat.sub_add_cancel Nat.one_le_two_pow
@@ -809,8 +827,12 @@ theorem binaryAffineCloseSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {n :
         A k cfg.queries cert.round) := by
   have hthr (j : ℕ) : (binaryAffineCloseBounds mode k N cfg A cert).thr j =
       foldThr A k 1 j := by simp [CloseBounds.thr, binaryAffineCloseSpec]
-  refine ⟨rfl, rfl, fun j _ => (mode.round_securityProperties N).claimSoundness j,
+  refine ⟨?_, rfl, rfl, fun j _ => (mode.round_securityProperties N).claimSoundness j,
     ?_, ?_, ?_, ?_, fun _ => BatchSchedule.power_isZeroEvading _, fun _ _ _ _ _ _ => trivial⟩
+  · intro j hj
+    rw [hthr]
+    simpa only [binaryAffineCloseSpec, AffineMode.round_loss] using
+      affine_decode_threshold (h.rounds j hj)
   · intro j hj
     rw [hthr]
     exact mode.round_mcaEstimate N j _ A k cfg.queries cert.round (h.rounds j hj)
@@ -857,42 +879,41 @@ section Extractor
 
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {k n : ℕ} {N : NovelDomain F n}
 
-/-- The extractor searches over `elems` using the same computable bounds as the security proof. -/
+/-- The extractor reverses each affine fold by decoding rows at the agreeing positions. -/
 def binaryAffineExtract (P : BinaryAffineParams F k N) (Ain : ℕ) (cs : BinaryAffineCerts P)
-    (elems : List F) (x : LinearClaim F (k + n) × (wordSlot F N.D.carrier k).bundle.Data)
+    (x : LinearClaim F (k + n) × (wordSlot F N.D.carrier k).bundle.Data)
     (tr : OracleTranscript (whirSpec (binaryAffineWhirSpec P))) (w : Unit) :
     Fin (2 ^ (k + n)) → F :=
-  whirExtract (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs) elems x tr w
+  whirExtract (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs) x tr w
 
 /-- The specialized extractor agrees with `whirExtract` on every transcript. -/
 theorem binaryAffineExtract_eq_whirExtract (P : BinaryAffineParams F k N) (Ain : ℕ)
-    (cs : BinaryAffineCerts P) (elems : List F)
+    (cs : BinaryAffineCerts P)
     (x : LinearClaim F (k + n) × (wordSlot F N.D.carrier k).bundle.Data)
     (tr : OracleTranscript (whirSpec (binaryAffineWhirSpec P))) (w : Unit) :
-    binaryAffineExtract P Ain cs elems x tr w =
-      whirExtract (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs) elems x tr w :=
+    binaryAffineExtract P Ain cs x tr w =
+      whirExtract (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs) x tr w :=
   rfl
 
 /-- The computable knowledge state function uses the joint marking predicate only in proofs. -/
 def binaryAffineKnowledgeStateFunction [CharP F 2] (P : BinaryAffineParams F k N)
-    (Ain : ℕ) (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs) (elems : List F)
-    (helems : ∀ a, a ∈ elems) :
+    (Ain : ℕ) (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs) :
     (oracleVerifier (binaryAffineWhir P)).KnowledgeStateFunction (W := fun _ _ => Unit)
       (whirInRel N.code k Ain) (fun _ _ => whirOutRel P.close.terminalMode) :=
   whirKnowledgeStateFunction (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-    (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal elems helems
+    (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
 
 /-- **The extractor of the state function is `binaryAffineExtract`**, along every transcript. -/
 theorem binaryAffineKnowledgeStateFunction_extractAlong [CharP F 2]
     (P : BinaryAffineParams F k N) (Ain : ℕ) (cs : BinaryAffineCerts P)
-    (h : BinaryAffineSecure P Ain cs) (elems : List F) (helems : ∀ a, a ∈ elems)
+    (h : BinaryAffineSecure P Ain cs)
     (x : LinearClaim F (k + n) × (wordSlot F N.D.carrier k).bundle.Data)
     (tr : OracleTranscript (whirSpec (binaryAffineWhirSpec P))) (w : Unit) :
-    (binaryAffineKnowledgeStateFunction P Ain cs h elems helems).extractAlong x tr w =
-      some (binaryAffineExtract P Ain cs elems x tr w) := by
+    (binaryAffineKnowledgeStateFunction P Ain cs h).extractAlong x tr w =
+      some (binaryAffineExtract P Ain cs x tr w) := by
   rw [binaryAffineExtract_eq_whirExtract]
   exact whirKnowledgeStateFunction_extractAlong _ _ (binaryAffineErrors P Ain cs).mark
-    (binaryAffineSecure_whirSecurity P h).terminal elems helems x tr w
+    (binaryAffineSecure_whirSecurity P h).terminal x tr w
 
 end Extractor
 
@@ -914,17 +935,15 @@ theorem binaryAffineRbrError_sum_le (P : BinaryAffineParams F k N) (Ain : ℕ)
       binaryAffineErrorSum P Ain cs :=
   (whirRbrError_sum_le _ _ _ path).trans (binaryAffineWhirErrorSum_le P Ain cs)
 
-/-- The named state function satisfies the node bounds for every complete field enumeration. -/
+/-- The named state function satisfies the error bound at each challenge node. -/
 theorem binaryAffineKnowledgeStateFunction_locallyBounded (P : BinaryAffineParams F k N)
-    (Ain : ℕ) (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs)
-    (elems : List F) (helems : ∀ a, a ∈ elems) :
+    (Ain : ℕ) (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs) :
     KnowledgeStateFunction.LocallyBoundedOfNodes
-      (binaryAffineKnowledgeStateFunction P Ain cs h elems helems)
+      (binaryAffineKnowledgeStateFunction P Ain cs h)
       ⟨uniformDraw (whirSpec (binaryAffineWhirSpec P))⟩
       (whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs)) :=
   whirKnowledgeStateFunction_locallyBounded _ _ _ (binaryAffineSecure_whirSecurity P h)
-    elems helems
 
 /-- **Round-by-round knowledge soundness of binary-field affine WHIR.** Under the hypotheses
 `BinaryAffineSecure P Ain cs`, the verifier is round-by-round knowledge sound from
@@ -939,8 +958,7 @@ theorem binaryAffine_rbrKnowledgeSoundness (P : BinaryAffineParams F k N) (Ain :
       (whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs)) :=
   (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
-    ⟨_, binaryAffineKnowledgeStateFunction_locallyBounded P Ain cs h Finset.univ.toList
-      (by simp)⟩
+    ⟨_, binaryAffineKnowledgeStateFunction_locallyBounded P Ain cs h⟩
 
 /-- **Knowledge soundness of binary-field affine WHIR with a measured extractor.** In
 characteristic two, under `BinaryAffineSecure P Ain cs`, the verifier with uniform challenges is
@@ -950,7 +968,6 @@ error `binaryAffineErrorSum`. Every execution path of the extractor program cost
 `whirExtractCostBound`. -/
 theorem binaryAffine_classicalKnowledgeSoundnessWithResources (P : BinaryAffineParams F k N)
     (Ain : ℕ) (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs)
-    (elems : List F) (helems : ∀ a, a ∈ elems)
     {ProverOut WitOut : OracleTranscript (whirSpec (binaryAffineWhirSpec P)) → Type}
     {DecodedWit : Type}
     (outputRelation : Set (OracleVerifier.Output (LinearClaim F P.nf × (Fin (2 ^ P.nf) → F))
@@ -963,16 +980,14 @@ theorem binaryAffine_classicalKnowledgeSoundnessWithResources (P : BinaryAffineP
       (.ofStateless ⟨uniformDraw (whirSpec (binaryAffineWhirSpec P))⟩)
       {z | whirInRel N.code k Ain z.1 z.2} outputRelation dec
       (whirStraightLineExtractor (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
-        elems helems)
+        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
       (binaryAffineErrorSum P Ain cs)
       (whirStraightLineProgram (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
-        elems helems)
-      (fun _ tr => whirExtractCostBound (binaryAffineWhirSpec P) elems tr) :=
+        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
+      (fun _ tr => whirExtractCostBound (binaryAffineWhirSpec P) tr) :=
   have h' := whir_classicalKnowledgeSoundnessWithResources_le (binaryAffineWhirSpec P)
     (binaryAffineBounds P Ain cs) (binaryAffineErrors P Ain cs)
-    (binaryAffineSecure_whirSecurity P h) elems helems outputRelation houtRel dec
+    (binaryAffineSecure_whirSecurity P h) outputRelation houtRel dec
   ⟨AdversaryModel.knowledgeSoundnessWith_mono h'.1 (binaryAffineWhirErrorSum_le P Ain cs), h'.2⟩
 
 /-- **Fiat–Shamir knowledge soundness of binary-field affine WHIR.** In characteristic two, under
@@ -1022,7 +1037,7 @@ variable (P : BinaryAffineParams F k N) (Ain : ℕ) (cs : BinaryAffineCerts P)
   [∀ c, SampleableType (challengeSpec plainRoles (whirSpec (binaryAffineWhirSpec P)).toPlain c)]
   [DecidableEq (ChallengeNode plainRoles (whirSpec (binaryAffineWhirSpec P)).toPlain)]
   [DecidableEq (ExtractInput F N.D k n)]
-  (elems : List F) (helems : ∀ a, a ∈ elems) {DecodedWit : Type}
+  {DecodedWit : Type}
   {outputRelation : Set (ExtractOutput (binaryAffineWhirSpec P) × DecodedWit)}
   (houtRel : ∀ z ∈ outputRelation, whirOutRel P.close.terminalMode z.1 ())
   {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F N.D k n ×
@@ -1040,7 +1055,7 @@ variable (P : BinaryAffineParams F k N) (Ain : ℕ) (cs : BinaryAffineCerts P)
 include houtRel hcounts hε hcount hmoves
 
 /-- With node error at most `e` and at most `m` challenges, the SR extractor has error
-`(Q + m) * e` at budget `Q`. The move bound limits the cost of the measured search. -/
+`(Q + m) * e` at budget `Q`. The extractor costs at most `whirMoveBudget` for `moves` moves. -/
 theorem binaryAffine_srKnowledgeSoundnessWithResources
     {Payload : ExtractInput F N.D k n → FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain →
       Type}
@@ -1058,19 +1073,17 @@ theorem binaryAffine_srKnowledgeSoundnessWithResources
       (Out := Payload) world counts
       {z | whirInRel N.code k Ain z.1 z.2} outputRelation statement witness readWitness
       (whirSRExtractor (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
-        elems helems world)
+        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal world)
       (fun Q => (Q + m : ℕ) * e)
       (whirSRProgram (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
-        elems helems)
-      (fun _ _ => whirMoveBudget (binaryAffineWhirSpec P) elems moves) :=
+        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
+      (fun _ _ => whirMoveBudget (binaryAffineWhirSpec P) moves) :=
   whir_srKnowledgeSoundnessWithResources (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-    (binaryAffineErrors P Ain cs) (binaryAffineSecure_whirSecurity P h) elems helems houtRel
+    (binaryAffineErrors P Ain cs) (binaryAffineSecure_whirSecurity P h) houtRel
     world hcounts hε hcount hmoves
 
 /-- The Fiat–Shamir extractor has error `(Q + m) * e` at budget `Q`. In addition to the
-measured search, it charges for at most `m` reads from the verifier log. -/
+decoding budget `whirMoveBudget`, it charges for at most `m` reads from the verifier log. -/
 theorem binaryAffine_fiatShamir_knowledgeSoundnessWithResources
     {ProverOut WitOut : Transcript (ProtocolSpec.narg
       (FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain)) → Type}
@@ -1084,17 +1097,15 @@ theorem binaryAffine_fiatShamir_knowledgeSoundnessWithResources
       (oracleVerifier (binaryAffineWhir P)).toPlain.fiatShamir
       (world.prod (.cached _)) counts {z | whirInRel N.code k Ain z.1 z.2} outputRelation dec
       (whirFiatShamirExtractor (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
-        elems helems world)
+        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal world)
       (fun Q => (Q + m : ℕ) * e)
       (FiatShamir.extractorProgram readCost
         (whirSRProgram (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-          (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
-          elems helems))
-      (fun _ _ => m • readCost + whirMoveBudget (binaryAffineWhirSpec P) elems moves) :=
+          (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal))
+      (fun _ _ => m • readCost + whirMoveBudget (binaryAffineWhirSpec P) moves) :=
   whir_fiatShamir_knowledgeSoundnessWithResources (binaryAffineWhirSpec P)
     (binaryAffineBounds P Ain cs) (binaryAffineErrors P Ain cs)
-    (binaryAffineSecure_whirSecurity P h) elems helems houtRel world dec hcounts hε hcount
+    (binaryAffineSecure_whirSecurity P h) houtRel world dec hcounts hε hcount
     hmoves readCost
 
 end MeasuredTransfers
