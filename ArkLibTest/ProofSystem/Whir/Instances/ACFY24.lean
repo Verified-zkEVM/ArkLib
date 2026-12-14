@@ -31,6 +31,8 @@ positions, and the closing stage reads two positions.
 
 ## References
 
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
 * `ArkLib.ProofSystem.Whir.Instances.ACFY24`: the protocol under test.
 -/
 

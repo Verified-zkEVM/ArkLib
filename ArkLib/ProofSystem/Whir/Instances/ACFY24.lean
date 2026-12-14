@@ -459,8 +459,9 @@ section Security
 
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
 
-/-- The extractor searches rows of degree at most `2 ^ (k' + c') - 1`. The fold lists have
-size at most `L`, and the new word has at most `L'` candidates. -/
+/-- The extractor searches rows of degree at most `2 ^ (k' + c') - 1`. The level records `L` for
+the fold lists and `L'` for the new word. Under the domain and list certificate hypotheses,
+`acfy24LevelSecurity` proves these bounds. -/
 def acfy24LevelBounds {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + n) F)
     (D' : SmoothCosetFftDomain (k' + n') F) (s t A L A' L' : ℕ) :
     LevelBounds (acfy24LevelSpec (c' := c') D D' s t) A A' where

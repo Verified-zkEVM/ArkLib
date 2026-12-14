@@ -316,7 +316,8 @@ def levelEquiv (D : SmoothCosetFftDomain (k + n) F)
     (Equiv.prodCongr (Equiv.refl _) (pairDraw F k' n' n s t)).trans
       (splitAt folds (pairedTail F k' n' n s t)).symm
 
-/-- Public transcripts split at the boundary between the levels and closing stage. -/
+/-- The full transcript split between the levels and closing stage, including the committed words.
+`ViewParts` gives the corresponding public views. -/
 abbrev Parts (P : ACFY24Params F k c n) :=
   OracleTranscript (whirLevelsSpec (acfy24WhirSpec P).levels) ×
     OracleTranscript (closeSpec (acfy24WhirSpec P).close)
