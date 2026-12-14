@@ -22,8 +22,8 @@ open MeasureTheory
 open scoped ENNReal
 
 
--- These ordinary imports expose both classical specialization lemmas for plain verifiers.
-#check Verifier.soundness_iff_soundnessUsing
+-- These ordinary imports expose both non-adaptive specialization lemmas for plain verifiers.
+#check Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing
 #check Verifier.validAcceptance_iff_validAcceptanceUsing
 
 #check runPrefixChallenges_eq_run
@@ -47,10 +47,12 @@ example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protoc
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
     (h : V.rbrSoundnessUsing world.impl inputLanguage outputLanguage draw ε) :
-    V.soundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) ∧
-    V.soundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage (∑' c, ε c) :=
-  ⟨Verifier.soundness_of_rbrSoundnessUsing h, Verifier.soundness_of_rbrSoundnessUsing_tsum h⟩
+    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+      (∑' c, ε c) :=
+  ⟨Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing h,
+    Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum h⟩
 
 -- Disposition S3: soundness-implication-disposition.md#soundnesslean.
 example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
@@ -61,8 +63,8 @@ example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protoc
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k)
     (h : V.rbrSoundnessUsing world.impl inputLanguage outputLanguage draw fun _ => e) :
-    V.soundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage (k • e) :=
-  Verifier.soundness_of_rbrSoundnessUsing_uniform h (fun _ => le_rfl) hcount
+    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage (k • e) :=
+  Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform h (fun _ => le_rfl) hcount
 
 -- Disposition S2, oracle form: soundness-implication-disposition.md#soundnesslean.
 example {I : Type} {StmtIn : Type}
@@ -75,11 +77,11 @@ example {I : Type} {StmtIn : Type}
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
     (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε) :
-    V.soundness (.ofStateless draw) inputLanguage outputLanguage
+    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) ∧
-    V.soundness (.ofStateless draw) inputLanguage outputLanguage (∑' c, ε c) :=
-  ⟨OracleVerifier.soundness_of_rbrSoundnessUsing h,
-    OracleVerifier.soundness_of_rbrSoundnessUsing_tsum h⟩
+    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage (∑' c, ε c) :=
+  ⟨OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing h,
+    OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum h⟩
 
 -- Disposition S3, oracle form: soundness-implication-disposition.md#soundnesslean.
 example {I : Type} {StmtIn : Type}
@@ -92,8 +94,8 @@ example {I : Type} {StmtIn : Type}
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k)
     (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw fun _ => e) :
-    V.soundness (.ofStateless draw) inputLanguage outputLanguage (k • e) :=
-  OracleVerifier.soundness_of_rbrSoundnessUsing_uniform h (fun _ => le_rfl) hcount
+    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage (k • e) :=
+  OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform h (fun _ => le_rfl) hcount
 
 -- The oracle implication takes any input bundle, as `OracleVerifier.run` does; the examples above
 -- specialize it to an indexed bundle built by `OracleBundle.ofIndexed`.
@@ -107,11 +109,11 @@ example {StmtIn : Type}
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
     (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε) :
-    V.soundness (.ofStateless draw) inputLanguage outputLanguage (∑' c, ε c) :=
-  OracleVerifier.soundness_of_rbrSoundnessUsing_tsum h
+    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage (∑' c, ε c) :=
+  OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum h
 
--- The oracle conclusion is the model soundness of the classical oracle model, with acceptance read
--- from the verdict and the output oracle data of the outcome.
+-- The oracle conclusion is the model soundness of the non-adaptive oracle model, with acceptance
+-- read from the verdict and the output oracle data of the outcome.
 example {I : Type} {StmtIn : Type}
     {protocol : OracleProtocolSpec} {StmtOut : Type} {A : I → Type}
     {O : ∀ i, OracleInterface (A i)}
@@ -121,11 +123,11 @@ example {I : Type} {StmtIn : Type}
     (inputLanguage : Set (StmtIn × (∀ i, A i)))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) :
-    V.soundness oracle inputLanguage outputLanguage ε ↔
+    V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
       ∀ ProverOut : OracleTranscript protocol → Type,
-        (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
+        (V.nonAdaptiveModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
           (fun obs => obs.2.2) ε :=
-  V.soundness_iff_classicalModel oracle inputLanguage outputLanguage ε
+  V.nonAdaptiveSoundness_iff_nonAdaptiveModel oracle inputLanguage outputLanguage ε
 
 -- Disposition R1: soundness-implication-disposition.md#roundbyroundlean.
 example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly) {protocol : FreeM P PUnit}
@@ -249,10 +251,10 @@ theorem coin_card (path : Path SecurityTests.coin) :
   rfl
 
 example (init : ProbComp Nat) :
-    coinVerifier.soundness ((StatefulOracle.mk _ init tick).prod (.ofStateless draw))
+    coinVerifier.nonAdaptiveSoundness ((StatefulOracle.mk _ init tick).prod (.ofStateless draw))
       boolRelation.language anyOutput.language (1 / 2) := by
   simpa only [one_nsmul] using
-    Verifier.soundness_of_rbrSoundnessUsing_uniform
+    Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform
       (world := ⟨_, init, tick⟩) coin_rbrSoundnessUsing
       (fun _ => le_rfl) coin_card
 
@@ -575,9 +577,10 @@ theorem two_card (path : Path twoChallenges) :
   rfl
 
 example (init : ProbComp Nat) :
-    twoVerifier.soundness ((StatefulOracle.mk _ init tick).prod (.ofStateless drawTwo))
+    twoVerifier.nonAdaptiveSoundness ((StatefulOracle.mk _ init tick).prod (.ofStateless drawTwo))
       boolRelation.language twoOutput.language (2 • (1 / 4)) :=
-  Verifier.soundness_of_rbrSoundnessUsing_uniform two_rbrSoundnessUsing (fun _ => le_rfl) two_card
+  Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform two_rbrSoundnessUsing (fun _ => le_rfl)
+    two_card
 
 private local instance : DecidableEq (ChallengeNode plainRoles twoChallenges) := by
   rintro ⟨(_ | ⟨_, _ | ⟨_, tail⟩⟩), _⟩ ⟨(_ | ⟨_, _ | ⟨_, other⟩⟩), _⟩
@@ -829,8 +832,8 @@ example {m : Type → Type 1} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
     (h : rbrSoundnessUsing plainRoles protocol inputLanguage
       (V.validAcceptanceWith ⟨fun q => H (.inl q)⟩ outputLanguage)
         draw ε) :
-    V.soundnessWith H inputLanguage outputLanguage (∑' c, ε c) :=
-  Verifier.soundnessWith_of_rbrSoundnessUsing_tsum fresh h
+    V.nonAdaptiveSoundnessWith H inputLanguage outputLanguage (∑' c, ε c) :=
+  Verifier.nonAdaptiveSoundnessWith_of_rbrSoundnessUsing_tsum fresh h
 
 /-- The optional handler keeps the challenge draw separate from ambient failure. -/
 def optionalHandler : QueryImpl (counter + challengeSpec plainRoles coin) (OptionT ProbComp) :=
@@ -879,11 +882,11 @@ theorem optional_rbrSoundnessUsing :
   exact F.fullTranscript pathPrefix history stmt hfalse ((optionalAcceptance _ _).mp hacc)
 
 /-- Generic soundness applies in `OptionT ProbComp`, where ambient queries lose mass. -/
-theorem optional_soundness :
-    optionalVerifier.soundnessWith optionalHandler
+theorem optional_nonAdaptiveSoundness :
+    optionalVerifier.nonAdaptiveSoundnessWith optionalHandler
       boolRelation.language anyOutput.language (1 / 2) := by
   simpa only [one_nsmul] using
-    Verifier.soundnessWith_of_rbrSoundnessUsing_uniform optionalHandler_fresh
+    Verifier.nonAdaptiveSoundnessWith_of_rbrSoundnessUsing_uniform optionalHandler_fresh
       optional_rbrSoundnessUsing
       (fun _ => le_rfl) coin_card
 
@@ -898,12 +901,13 @@ theorem optional_counting_run (stmt : Bool) :
         OptionT ProbComp (Outcome plainRoles coin (fun _ => Nat) Nat)) := by
   rfl
 
-/-- `optional_soundness` bounds the acceptance probability of that run on a false statement. -/
+/-- `optional_nonAdaptiveSoundness` bounds the acceptance probability of that run on a false
+statement. -/
 theorem optional_counting_bound :
     Pr{let ⟨_, _, decision⟩ ←
       (simulateQ optionalHandler (optionalVerifier.run false countingProver))}[
       ∃ t, decision = some t ∧ t ∈ anyOutput.language] ≤ 1 / 2 :=
-  optional_soundness (fun _ => Nat) false (fun hmem => by
+  optional_nonAdaptiveSoundness (fun _ => Nat) false (fun hmem => by
     obtain ⟨_, h⟩ := (Set.mem_language_iff _ _).mp hmem
     exact Bool.false_ne_true h) countingProver
 
@@ -976,12 +980,12 @@ end EmptyResponse
 end Interactive.ImplicationsTests
 
 run_cmd do
-  for name in [``Interactive.Verifier.soundness_of_rbrSoundnessUsing,
-      ``Interactive.Verifier.soundness_of_rbrSoundnessUsing_tsum,
-      ``Interactive.Verifier.soundness_of_rbrSoundnessUsing_uniform,
-      ``Interactive.OracleVerifier.soundness_of_rbrSoundnessUsing,
-      ``Interactive.OracleVerifier.soundness_of_rbrSoundnessUsing_tsum,
-      ``Interactive.OracleVerifier.soundness_of_rbrSoundnessUsing_uniform,
+  for name in [``Interactive.Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing,
+      ``Interactive.Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum,
+      ``Interactive.Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform,
+      ``Interactive.OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing,
+      ``Interactive.OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum,
+      ``Interactive.OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform,
       ``Interactive.runPrefixChallenges_eq_run,
       ``Interactive.prEvent_runPrefixChallenges_le,
       ``Interactive.prEvent_runPrefixChallenges_soundness,
@@ -1000,11 +1004,11 @@ run_cmd do
       ``Interactive.Verifier.prEvent_run_le_of_local,
       ``Interactive.Verifier.prEvent_run_le_of_escape,
       ``Interactive.OracleVerifier.prEvent_run_le_of_escape,
-      ``Interactive.Verifier.soundnessUsing_of_localSoundness,
-      ``Interactive.Verifier.soundness_iff_soundnessUsing,
+      ``Interactive.Verifier.nonAdaptiveSoundnessUsing_of_localSoundness,
+      ``Interactive.Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing,
       ``Interactive.Verifier.validAcceptance_iff_validAcceptanceUsing,
-      ``Interactive.Verifier.soundnessWith_of_rbrSoundnessUsing,
-      ``Interactive.ImplicationsTests.optional_soundness,
+      ``Interactive.Verifier.nonAdaptiveSoundnessWith_of_rbrSoundnessUsing,
+      ``Interactive.ImplicationsTests.optional_nonAdaptiveSoundness,
       ``Interactive.ImplicationsTests.optionalAmbient_mass,
       ``Interactive.ImplicationsTests.EmptyResponse.interpreted_action,
       ``Interactive.ImplicationsTests.EmptyResponse.run_mass,

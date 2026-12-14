@@ -56,7 +56,8 @@ round. Over `n` rounds, its soundness error is `ε + n * deg / |R|`.
 * `Sumcheck.Summand.combinedLanguage_gridSum`: the true combined claims about the grid sums are the
   true Sum-check claims about `sumOf S`.
 * `Sumcheck.Summand.batchedSumcheck_perfectlyComplete`,
-  `Sumcheck.Summand.batchedSumcheck_rbrSoundness`, `Sumcheck.Summand.batchedSumcheck_soundness`,
+  `Sumcheck.Summand.batchedSumcheck_rbrSoundness`,
+  `Sumcheck.Summand.batchedSumcheck_nonAdaptiveSoundness`,
   `Sumcheck.Summand.batchedSumcheck_rbrKnowledgeSoundness`: the security of the block.
 * `Sumcheck.Summand.batchedSumcheck_rbrSoundness_of_isZeroEvading`: round-by-round soundness with
   the zero-evasion error of a zero-evading generator over a finite field.
@@ -254,13 +255,13 @@ theorem batchedSumcheck_rbrSoundness (G : Generator Seed ℓ R) (n : ℕ) {ε : 
 output a true final claim about `sumOf S` with probability at most `ε + n * deg / |R|`. The errors
 of `batchedSumcheck_rbrSoundness` sum to this bound along every path
 (`sum_challengeNodesOn_batchedSumcheckRbrError_le`). -/
-theorem batchedSumcheck_soundness (G : Generator Seed ℓ R) (n : ℕ) {ε : ℝ≥0∞}
+theorem batchedSumcheck_nonAdaptiveSoundness (G : Generator Seed ℓ R) (n : ℕ) {ε : ℝ≥0∞}
     (hG : ∀ v : ℓ → R, v ≠ 0 → Pr{let σ ← $ᵗ Seed}[G σ ⬝ᵥ v = 0] ≤ ε) :
-    (Choreo.oracleVerifier (batchedSumcheck S D G n)).soundness
+    (Choreo.oracleVerifier (batchedSumcheck S D G n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (batchedSumcheckProtocolSpec R deg Seed n)⟩)
       (Batching.claimsLanguage (gridSum S D n)) ((sumOf S).language D 0)
       (ε + (n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundnessUsing_le (batchedSumcheck_rbrSoundness S D G n hG)
+  Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (batchedSumcheck_rbrSoundness S D G n hG)
     (sum_challengeNodesOn_batchedSumcheckRbrError_le R deg Seed n ε)
 
 /-- **Round-by-round knowledge soundness of `batchedSumcheck`**, with witness `Unit` and the errors

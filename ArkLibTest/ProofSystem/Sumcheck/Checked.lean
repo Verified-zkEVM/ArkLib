@@ -86,11 +86,11 @@ example {out : F × S.Stmt 0}
 /-- Soundness of the loop with prover state `Bool`, from the theorem for `Unit` through
 `oracleVerifier_sumcheck`. -/
 example :
-    (Choreo.oracleVerifier (S.sumcheck D 2 Bool)).soundness
+    (Choreo.oracleVerifier (S.sumcheck D 2 Bool)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec F 1 2)⟩) (S.language D 2)
       (S.language D 0) ((2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   rw [S.oracleVerifier_sumcheck D 2 Bool]
-  exact_mod_cast S.sumcheck_soundness D 2
+  exact_mod_cast S.sumcheck_nonAdaptiveSoundness D 2
 
 /-! ### Checked Sum-check -/
 
@@ -192,10 +192,10 @@ example (oracle : StatefulOracle unifSpec
 
 /-- Soundness of the loop with two rounds over plain Sum-check, with error `2 * (1 / 17)`. -/
 example :
-    (Choreo.oracleVerifier (S.sumcheck D 2)).soundness
+    (Choreo.oracleVerifier (S.sumcheck D 2)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec F 1 2)⟩) (S.language D 2)
       (S.language D 0) ((2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
-  exact_mod_cast S.sumcheck_soundness D 2
+  exact_mod_cast S.sumcheck_nonAdaptiveSoundness D 2
 
 /-- Round-by-round knowledge soundness of the loop with two rounds, with `Unit` witnesses. -/
 example :
@@ -214,10 +214,10 @@ example (oracle :
 /-- Soundness of checked Sum-check with two rounds over plain Sum-check, with error
 `2 * (1 / 17)`. -/
 example :
-    (Choreo.oracleVerifier (S.checkedSumcheck D E 2)).soundness
+    (Choreo.oracleVerifier (S.checkedSumcheck D E 2)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec F 1 2)⟩) (S.language D 2)
       Set.univ ((2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
-  exact_mod_cast S.checkedSumcheck_soundness D E 2
+  exact_mod_cast S.checkedSumcheck_nonAdaptiveSoundness D E 2
 
 /-- Round-by-round knowledge soundness of checked Sum-check with two rounds. -/
 example :
@@ -235,12 +235,12 @@ example (oracle :
 
 /-- Soundness of the zero-check with two variables, with error `2 / 17 + 2 * (3 / 17)`. -/
 example :
-    (Choreo.oracleVerifier (G.zeroCheck EG 2)).soundness
+    (Choreo.oracleVerifier (G.zeroCheck EG 2)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (zeroCheckProtocolSpec F 2 2)⟩)
       (G.zeroCheckLanguage 2) Set.univ
       ((((2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) +
         (2 : ℝ≥0∞) * (((3 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
-  exact_mod_cast G.zeroCheck_soundness EG 2
+  exact_mod_cast G.zeroCheck_nonAdaptiveSoundness EG 2
 
 /-! The errors of the zero-check with two variables and degree two, at its challenge nodes: `2 / 17`
 at `τ`, and `3 / 17` at the challenge of each of the two rounds over the weighted summand. -/
@@ -291,22 +291,22 @@ end Sumcheck.CheckedTest
 run_cmd do
   for decl in [``Sumcheck.Summand.sumcheck_perfectlyComplete,
       ``Sumcheck.Summand.sumcheck_rbrSoundness,
-      ``Sumcheck.Summand.sumcheck_soundness,
+      ``Sumcheck.Summand.sumcheck_nonAdaptiveSoundness,
       ``Sumcheck.Summand.sumcheck_rbrKnowledgeSoundness,
       ``Sumcheck.Summand.output_sumcheck_eq_of_verifyWith_eq_some,
       ``Sumcheck.Summand.eval_sumcheck_succ_target,
       ``Sumcheck.Summand.oracleVerifier_sumcheck,
       ``Sumcheck.Summand.checkedSumcheck_perfectlyComplete,
       ``Sumcheck.Summand.checkedSumcheck_rbrSoundness,
-      ``Sumcheck.Summand.checkedSumcheck_soundness,
+      ``Sumcheck.Summand.checkedSumcheck_nonAdaptiveSoundness,
       ``Sumcheck.Summand.checkedSumcheck_rbrKnowledgeSoundness,
       ``Sumcheck.Summand.zeroCheckReduction_perfectlyComplete,
       ``Sumcheck.Summand.zeroCheckReduction_rbrSoundness,
-      ``Sumcheck.Summand.zeroCheckReduction_soundness,
+      ``Sumcheck.Summand.zeroCheckReduction_nonAdaptiveSoundness,
       ``Sumcheck.Summand.zeroCheckReduction_rbrKnowledgeSoundness,
       ``Sumcheck.Summand.zeroCheck_perfectlyComplete,
       ``Sumcheck.Summand.zeroCheck_rbrSoundness,
-      ``Sumcheck.Summand.zeroCheck_soundness,
+      ``Sumcheck.Summand.zeroCheck_nonAdaptiveSoundness,
       ``Sumcheck.Summand.zeroCheck_rbrKnowledgeSoundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

@@ -114,11 +114,11 @@ the state `s` to `s ∨ bad ch`. Every theorem goes through it and then through
 
 * `rbrSoundnessUsing_of_badEvents` (any `roles`), `Verifier.rbrSoundnessUsing_of_badEvents`,
   `OracleVerifier.rbrSoundnessUsing_of_badEvents`;
-* `Verifier.soundness_of_badEvents`, `OracleVerifier.soundness_of_badEvents`, through
-  `Verifier.soundness_of_rbrSoundnessUsing` and `OracleVerifier.soundness_of_rbrSoundnessUsing`;
-* `Choreo.verifier_rbrSoundnessUsing_of_badEvents`, `Choreo.verifier_soundness_of_badEvents`,
+* `Verifier.nonAdaptiveSoundness_of_badEvents`, `OracleVerifier.nonAdaptiveSoundness_of_badEvents`, through
+  `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` and `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`;
+* `Choreo.verifier_rbrSoundnessUsing_of_badEvents`, `Choreo.verifier_nonAdaptiveSoundness_of_badEvents`,
   `Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents`,
-  `Choreo.oracleVerifier_soundness_of_badEvents`, with the terminal lemma stated through
+  `Choreo.oracleVerifier_nonAdaptiveSoundness_of_badEvents`, with the terminal lemma stated through
   `Choreo.eval`.
 
 The oracle form of the main theorem is
@@ -160,7 +160,7 @@ theorem OracleVerifier.rbrSoundnessUsing_of_badEvents {protocol : OracleProtocol
 
 ### 3.4 Ordinary soundness
 
-The union bound is `Verifier.soundness_of_rbrSoundnessUsing` and `OracleVerifier.soundness_of_rbrSoundnessUsing`
+The union bound is `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` and `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`
 (`ArkLib/Interactive/Security/Implications/RoundByRound.lean`). The bad-event corollaries add no
 second union bound. Their error is `⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c`, the
 supremum over paths of the protocol spec of the sum of the errors of the challenge nodes on the path. The
@@ -178,7 +178,7 @@ shows this for `foldZeroTest`, whose error is `(1 + d) / |R|`.
 ## 4. FRI
 
 This section maps the legacy FRI proof (`ArkLib/ProofSystem/Fri/Spec/`) onto `BadEventTree`. The
-native proof exists: `Fri.fri_rbrSoundness` and `Fri.fri_soundness` in
+native proof exists: `Fri.fri_rbrSoundness` and `Fri.fri_nonAdaptiveSoundness` in
 `ArkLib/ProofSystem/Fri/Soundness.lean` follow this mapping, one round at a time, and
 [D17, section 7](D17-fri.md#7-soundness) describes them. The legacy files are cited for the
 argument only. The native modules do not import them, and no result transfers from them.
@@ -279,14 +279,14 @@ together. No tree covers the whole protocol.
 | Part | State |
 |---|---|
 | `RBRSoundnessTree`, `RBRSoundnessTree.toRbrSoundnessUsing` | Exists (D13) |
-| `Verifier.soundness_of_rbrSoundnessUsing`, `OracleVerifier.soundness_of_rbrSoundnessUsing` | Exist |
+| `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`, `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` | Exist |
 | `Choreo.oracleVerifier_validAcceptance_iff`, `Choreo.verifier_validAcceptance_iff` | Exist |
 | `Choreo.oracleReduction_completeness_of_jointRun` | Exists |
 | `rbrSoundnessUsing_append`, `StageChain.RbrSoundnessStages` | Exist |
 | `BadEventTree`, `Occurs`, `Bounded`, `RBRSoundnessTree.ofBadEvents` | Added in `ArkLib.Interactive.Security.RoundByRound.BadEvents` |
 | `rbrSoundnessUsing_of_badEvents` and its plain and oracle forms | Added in `ArkLib.Interactive.Security.RoundByRound.BadEvents` |
 | `Choreo.verifier_rbrSoundnessUsing_of_badEvents`, `Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents` | Added in `ArkLib.Interactive.Security.Implications.BadEvents` |
-| `Verifier.soundness_of_badEvents`, `OracleVerifier.soundness_of_badEvents` and their `Choreo` forms | Added in `ArkLib.Interactive.Security.Implications.BadEvents` |
+| `Verifier.nonAdaptiveSoundness_of_badEvents`, `OracleVerifier.nonAdaptiveSoundness_of_badEvents` and their `Choreo` forms | Added in `ArkLib.Interactive.Security.Implications.BadEvents` |
 | Tactics that walk a script and leave one obligation per challenge line and one terminal lemma | Intended, not existing |
 | A completeness theorem with one hypothesis per `verifier checks` line | Intended, not existing |
 | Bad-event trees for `RBRKnowledgeTree` (round-by-round knowledge soundness) | Intended, not existing |

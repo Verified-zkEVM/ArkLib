@@ -39,19 +39,21 @@ agree exactly when their plain verifiers are equal, so agreement transfers every
 * `Agrees.of_verify_eq`: two verifiers agree when their decisions are equal programs and their
   output oracle data agree.
 * `Agrees.iff_toPlain_eq`: two verifiers agree exactly when their plain verifiers are equal.
-* `Agrees.run_eq`, `Agrees.extractionGame_eq`, `Agrees.classicalModel_eq`,
+* `Agrees.run_eq`, `Agrees.extractionGame_eq`, `Agrees.nonAdaptiveModel_eq`,
   `Agrees.validAcceptance_iff`, `Agrees.validAcceptance_eq`: agreeing verifiers have equal runs
-  against every prover, equal extraction games and classical-model experiments, and the same valid
-  acceptance.
-* `Agrees.soundness_iff`, `Agrees.oracleVerifier_soundness_iff`, `Agrees.knowledgeSoundness_iff`,
-  `Agrees.completeness_iff`, `Agrees.oracleReduction_completeness_iff`,
-  `Agrees.rbrSoundnessUsing_iff`, `Agrees.rbrKnowledgeSoundnessPrefixDraw_iff`: every security
-  notion of the classical and round-by-round models holds for one of two agreeing verifiers exactly
-  when it holds for the other, with the same languages or relations, challenge oracle and error.
+  against every prover, equal extraction games and non-adaptive-model experiments, and the same
+  valid acceptance.
+* `Agrees.nonAdaptiveSoundness_iff`, `Agrees.oracleVerifier_nonAdaptiveSoundness_iff`,
+  `Agrees.nonAdaptiveKnowledgeSoundness_iff`, `Agrees.completeness_iff`,
+  `Agrees.oracleReduction_completeness_iff`, `Agrees.rbrSoundnessUsing_iff`,
+  `Agrees.rbrKnowledgeSoundnessPrefixDraw_iff`: every security notion of the non-adaptive and
+  round-by-round models holds for one of two agreeing verifiers exactly when it holds for the other,
+  with the same languages or relations, challenge oracle and error.
 * `runWithLog_eq_of_verify_eq`: verifiers whose decisions are equal programs and whose output
   oracle data agree have equal logged runs.
-* `run_cast`, `soundness_cast`, `rbrSoundnessUsing_cast`, `rbrKnowledgeSoundnessPrefixDraw_cast`:
-  transport along an equality of oracle protocols keeps the run and the security notions.
+* `run_cast`, `nonAdaptiveSoundness_cast`, `rbrSoundnessUsing_cast`,
+  `rbrKnowledgeSoundnessPrefixDraw_cast`: transport along an equality of oracle protocols keeps the
+  run and the security notions.
 
 ## Implementation notes
 
@@ -233,16 +235,16 @@ theorem Agrees.extractionGame_eq (h : Agrees V V') {ProverOut WitOut :
     V.extractionGame readOut E stmt p = V'.extractionGame readOut E stmt p := by
   simp only [OracleVerifier.extractionGame, h.run_eq]
 
-/-- Agreeing verifiers have the same classical model. -/
-theorem Agrees.classicalModel_eq (h : Agrees V V') {ProverOut : OracleTranscript
+/-- Agreeing verifiers have the same non-adaptive model. -/
+theorem Agrees.nonAdaptiveModel_eq (h : Agrees V V') {ProverOut : OracleTranscript
     protocol → Type}
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)) :
-    V.classicalModel (ProverOut := ProverOut) oracle = V'.classicalModel oracle := by
-  simp only [OracleVerifier.classicalModel, h.run_eq]
+    V.nonAdaptiveModel (ProverOut := ProverOut) oracle = V'.nonAdaptiveModel oracle := by
+  simp only [OracleVerifier.nonAdaptiveModel, h.run_eq]
 
-/-- Agreeing verifiers are knowledge sound together in the classical straight-line
+/-- Agreeing verifiers are knowledge sound together in the non-adaptive straight-line
 interface, for every family of output witnesses. -/
-theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {ProverOut WitOut :
+theorem Agrees.nonAdaptiveKnowledgeSoundness_iff (h : Agrees V V') {ProverOut WitOut :
     OracleTranscript protocol → Type} {WitIn DecodedWit : Type}
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
@@ -250,31 +252,31 @@ theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {ProverOut WitOut :
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
     (ε : ℝ≥0∞) :
-    V.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε ↔
-      V'.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε := by
-  have hV := OracleVerifier.classicalKnowledgeSoundness_iff V oracle inputRelation outputRelation
+    V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε ↔
+      V'.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε := by
+  have hV := OracleVerifier.nonAdaptiveKnowledgeSoundness_iff V oracle inputRelation outputRelation
     D ε
-  have hV' := OracleVerifier.classicalKnowledgeSoundness_iff V' oracle inputRelation
+  have hV' := OracleVerifier.nonAdaptiveKnowledgeSoundness_iff V' oracle inputRelation
     outputRelation D ε
   rw [hV, hV']
   unfold AdversaryModel.knowledgeSoundness
   apply exists_congr
   intro E
   change Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut at E
-  simp only [OracleVerifier.classicalStraightLine, OracleVerifier.classicalModel,
+  simp only [OracleVerifier.nonAdaptiveStraightLine, OracleVerifier.nonAdaptiveModel,
     AdversaryModel.knowledgeSoundnessWith_ofFamily_iff, h.run_eq, h.extractionGame_eq]
 
-/-- Agreeing verifiers satisfy `OracleVerifier.soundness` together via `toPlain_eq`. -/
-theorem Agrees.oracleVerifier_soundness_iff (h : Agrees V V')
+/-- Agreeing verifiers satisfy `OracleVerifier.nonAdaptiveSoundness` together via `toPlain_eq`. -/
+theorem Agrees.oracleVerifier_nonAdaptiveSoundness_iff (h : Agrees V V')
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) (ε : ℝ≥0∞) :
-    V.soundness oracle inputLanguage outputLanguage ε ↔
-      V'.soundness oracle inputLanguage outputLanguage ε := by
-  rw [OracleVerifier.soundness, OracleVerifier.soundness, h.toPlain_eq]
+    V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
+      V'.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε := by
+  rw [OracleVerifier.nonAdaptiveSoundness, OracleVerifier.nonAdaptiveSoundness, h.toPlain_eq]
 
-/-- Agreeing verifiers are sound together in their classical models. -/
-theorem Agrees.soundness_iff (h : Agrees V V') {ProverOut : OracleTranscript
+/-- Agreeing verifiers are sound together in their non-adaptive models. -/
+theorem Agrees.nonAdaptiveSoundness_iff (h : Agrees V V') {ProverOut : OracleTranscript
     protocol → Type}
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
@@ -283,11 +285,11 @@ theorem Agrees.soundness_iff (h : Agrees V V') {ProverOut : OracleTranscript
       outputOracles)) →
       Option (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) :
-    (V.classicalModel oracle).soundness inputLanguage outputLanguage
+    (V.nonAdaptiveModel oracle).soundness inputLanguage outputLanguage
         verdict ε ↔
-      (V'.classicalModel oracle).soundness inputLanguage outputLanguage
+      (V'.nonAdaptiveModel oracle).soundness inputLanguage outputLanguage
         verdict ε := by
-  rw [h.classicalModel_eq]
+  rw [h.nonAdaptiveModel_eq]
 
 /-- Agreeing verifiers are complete together, for the same honest prover family
 `honestProver`. -/
@@ -504,7 +506,7 @@ theorem queryImpl_eq_cast (e : protocol' = protocol) (f : QueryImpl (challengeSp
 
 /-- Transporting a verifier and its challenge oracle along a tree equality preserves soundness,
 for every prover output family. -/
-theorem soundness_cast (e : protocol' = protocol)
+theorem nonAdaptiveSoundness_cast (e : protocol' = protocol)
     (V : OracleVerifier protocol' StmtIn StmtOut inputOracles
       outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol'))
@@ -512,10 +514,10 @@ theorem soundness_cast (e : protocol' = protocol)
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) :
     (∀ ProverOut : OracleTranscript protocol → Type,
-      ((V.cast e).classicalModel (ProverOut := ProverOut) (e ▸ oracle)).soundness
+      ((V.cast e).nonAdaptiveModel (ProverOut := ProverOut) (e ▸ oracle)).soundness
         inputLanguage outputLanguage (fun obs => obs.2.2) ε) ↔
     (∀ ProverOut : OracleTranscript protocol' → Type,
-      (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
+      (V.nonAdaptiveModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
         (fun obs => obs.2.2) ε) := by
   subst e; exact Iff.rfl
 

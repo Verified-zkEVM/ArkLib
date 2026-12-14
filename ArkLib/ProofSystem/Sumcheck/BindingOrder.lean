@@ -67,7 +67,7 @@ writing a reversed point: `List.ofFn (r ∘ Fin.rev)` is `List.ofFn r` reversed.
 * `Sumcheck.language_oracleSummandRev`: the claims about `oracleSummandRev R deg` are the
   claims about `oracleSummand R deg`.
 * `Sumcheck.oracleSummandRev_sumcheck_completeness`,
-  `oracleSummandRev_sumcheck_rbrSoundness`, `oracleSummandRev_sumcheck_soundness`,
+  `oracleSummandRev_sumcheck_rbrSoundness`, `oracleSummandRev_sumcheck_nonAdaptiveSoundness`,
   `oracleSummandRev_sumcheck_rbrKnowledgeSoundness`: the loop over the reversed summand is
   complete and sound for the language of plain Sum-check, with error `n * deg / |R|`.
 * `Sumcheck.Summand.fixStmts_recordChallenges`,
@@ -231,13 +231,13 @@ theorem oracleSummandRev_sumcheck_rbrSoundness (n : ℕ) :
 /-- **Soundness of the reversed loop**, for the language of plain Sum-check, with error
 `n * deg / |R|`, when `R` is a finite commutative semiring satisfying `IsDomain R` and the
 challenges are uniform: binding the last variable first costs no error. It is
-`sumcheck_soundness` with `language_oracleSummandRev`. -/
-theorem oracleSummandRev_sumcheck_soundness (n : ℕ) :
-    (Choreo.oracleVerifier ((oracleSummandRev R deg).sumcheck D n)).soundness
+`sumcheck_nonAdaptiveSoundness` with `language_oracleSummandRev`. -/
+theorem oracleSummandRev_sumcheck_nonAdaptiveSoundness (n : ℕ) :
+    (Choreo.oracleVerifier ((oracleSummandRev R deg).sumcheck D n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec R deg n)⟩)
       ((oracleSummand R deg).language D n) ((oracleSummand R deg).language D 0)
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  have h := (oracleSummandRev R deg).sumcheck_soundness D n
+  have h := (oracleSummandRev R deg).sumcheck_nonAdaptiveSoundness D n
   rwa [language_oracleSummandRev, language_oracleSummandRev] at h
 
 /-- **Round-by-round knowledge soundness of the reversed loop**, with witness `Unit`, for the

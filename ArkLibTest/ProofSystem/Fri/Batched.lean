@@ -35,7 +35,7 @@ evaluations of `X ^ 3 + 2 * X + 5` and of `X ^ 2 + 1`, with the generator `x ↦
    case. At that radius the changed words are in the closed language, and the seed `3` is bad for
    them (`BatchBad`). The combined word that the batching round outputs is outside FRI's strict
    language.
-6. Axiom guards on the completeness and soundness theorems, and `batchedFri_soundness`
+6. Axiom guards on the completeness and soundness theorems, and `batchedFri_nonAdaptiveSoundness`
    instantiated on the fixture at `θ = δ = 1 / 16` with eight queries. Item 5 shows that the
    changed words are outside the input language at that radius.
 7. Knowledge soundness. Axiom guards on the knowledge theorems. At every radius the honest words
@@ -64,11 +64,11 @@ info: 'Fri.batchedFri_rbrSoundness' depends on axioms: [propext, Classical.choic
 #print axioms Fri.batchedFri_rbrSoundness
 
 /--
-info: 'Fri.batchedFri_soundness' depends on axioms: [propext, Classical.choice,
+info: 'Fri.batchedFri_nonAdaptiveSoundness' depends on axioms: [propext, Classical.choice,
  Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fri.batchedFri_soundness
+#print axioms Fri.batchedFri_nonAdaptiveSoundness
 
 /--
 info: 'Fri.batchedProximityLanguage_eq' depends on axioms: [propext, Classical.choice,
@@ -489,7 +489,7 @@ open scoped ENNReal NNReal in
 applies to the changed words. At these radii every agreement test needs full agreement on its
 domain, and the reviewer's calculation outside Lean bounds the error by
 `3 / 17 + (15 / 16) ^ 8 < 1`. No Lean theorem here certifies that number. -/
-example : (Choreo.oracleVerifier (bfri 8)).soundness
+example : (Choreo.oracleVerifier (bfri 8)).nonAdaptiveSoundness
     (.ofStateless ⟨uniformDraw (bfriProtocolSpec 8)⟩)
     (batchedProximityLanguage domain schedule 1 (1 / 16)) Set.univ
     (ProximityGap.caError gen
@@ -498,7 +498,7 @@ example : (Choreo.oracleVerifier (bfri 8)).soundness
         (1 / 16) (1 / 16) +
       ∑ j, (foldingError (ω := domain) schedule 1 (1 / 16) j : ℝ≥0∞) +
       ENNReal.ofReal (1 - min (1 / 16) (((1 / 16 : ℝ≥0)) : ℝ)) ^ 8) :=
-  batchedFri_soundness domain schedule scheduleFits 1 8 gen (1 / 16) (1 / 16)
+  batchedFri_nonAdaptiveSoundness domain schedule scheduleFits 1 8 gen (1 / 16) (1 / 16)
 
 /-! ### Knowledge soundness -/
 

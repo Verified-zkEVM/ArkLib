@@ -852,17 +852,17 @@ instance : Countable (Transcript coin) :=
   Function.Injective.countable (β := Bool) (f := fun tr => tr.1) fun
     | ⟨_, ⟨⟩⟩, ⟨_, ⟨⟩⟩, rfl => rfl
 
-/-- The classical model of the coin verifier, with fresh challenges and a shared counter. -/
+/-- The non-adaptive model of the coin verifier, with fresh challenges and a shared counter. -/
 noncomputable abbrev coinModel :=
-  coinVerifier.classicalModel (ProverOut := fun _ => Nat) coinOracle
+  coinVerifier.nonAdaptiveModel (ProverOut := fun _ => Nat) coinOracle
 
-/-- The classical model pairs the counting prover's statement with the outcome from `coinObs`
+/-- The non-adaptive model pairs the counting prover's statement with the outcome from `coinObs`
 on a uniform challenge. -/
 theorem outcome_counting (stmt : Bool)
     (S : Set (Bool × Outcome plainRoles coin (fun _ => Nat) Nat)) :
     coinModel.outcome ⟨stmt, countingProverWithCoins⟩ S =
       𝒟[($ᵗ Bool : ProbComp Bool)] ((fun b => (stmt, coinObs stmt b)) ⁻¹' S) := by
-  unfold coinModel Verifier.classicalModel
+  unfold coinModel Verifier.nonAdaptiveModel
   rw [AdversaryModel.ofFamily_outcome_apply, countingProverWithCoins,
     Verifier.runWithCoins_liftProver, experiment_counting,
     LawfulMonad.bind_pure_comp, evalDist_map _ Measurable.of_discrete,
@@ -972,13 +972,14 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin Bool (Bool × Nat) 
   obtain ⟨n, hn⟩ := hE _ _ _ _ _ _ hw
   exact hbad _ hn hacc
 
-/-- The logged extractor certifies classical knowledge soundness with zero error. -/
-example : coinVerifier.classicalKnowledgeSoundnessWith coinOracle coinInput anyOutput coinDecoder
+/-- The logged extractor certifies non-adaptive knowledge soundness with zero error. -/
+example : coinVerifier.nonAdaptiveKnowledgeSoundnessWith coinOracle coinInput anyOutput coinDecoder
     coinLoggedExtractor 0 := by
-  unfold Verifier.classicalKnowledgeSoundnessWith Verifier.classicalModel classicalStraightLine
+  unfold Verifier.nonAdaptiveKnowledgeSoundnessWith Verifier.nonAdaptiveModel
+    nonAdaptiveStraightLine
   rw [AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
   intro stmt adv
-  exact ⟨classicalStraightLine_marginal (Bool × Nat) coinVerifier coinOracle
+  exact ⟨nonAdaptiveStraightLine_marginal (Bool × Nat) coinVerifier coinOracle
     coinReadWitness coinLoggedExtractor stmt adv (OracleSpec.SubSpec.identity counter),
     le_refl _,
     (bad_eq_zero coinLoggedExtractor
@@ -986,15 +987,15 @@ example : coinVerifier.classicalKnowledgeSoundnessWith coinOracle coinInput anyO
 
 /-- The transcript-only extractor certifies the same bound without either log. -/
 example : coinModel.knowledgeSoundnessWith coinInput anyOutput (fun _ => coinJudgement)
-    (classicalTranscriptOnly (ambient := counter) (ProverOut := fun _ => Nat) (Bool × Nat)
+    (nonAdaptiveTranscriptOnly (ambient := counter) (ProverOut := fun _ => Nat) (Bool × Nat)
       coinVerifier coinOracle
       coinDecoder (OracleSpec.SubSpec.identity counter)
       (OracleSpec.SubSpec.identity_lawful counter) Function.injective_id)
     coinTranscriptExtractor 0 := by
-  unfold coinModel Verifier.classicalModel classicalTranscriptOnly
+  unfold coinModel Verifier.nonAdaptiveModel nonAdaptiveTranscriptOnly
   rw [AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
   intro stmt adv
-  exact ⟨classicalTranscriptOnly_marginal (Bool × Nat) coinVerifier coinOracle
+  exact ⟨nonAdaptiveTranscriptOnly_marginal (Bool × Nat) coinVerifier coinOracle
     coinReadWitness coinTranscriptExtractor stmt adv (OracleSpec.SubSpec.identity counter),
     le_refl _,
     (bad_eq_zero coinTranscriptExtractor.withLogs
@@ -1036,15 +1037,15 @@ end Interactive.SecurityTests
 
 run_cmd do
   for decl in [``Interactive.completeness, ``Interactive.AdversaryModel.soundness,
-      ``Interactive.AdversaryModel.knowledgeSoundnessWith, ``Interactive.classicalStraightLine,
-      ``Interactive.classicalTranscriptOnly, ``Interactive.Verifier.runWithLog_fst,
-      ``Interactive.OracleVerifier.classicalStraightLine, ``Interactive.rbrSoundnessUsing,
+      ``Interactive.AdversaryModel.knowledgeSoundnessWith, ``Interactive.nonAdaptiveStraightLine,
+      ``Interactive.nonAdaptiveTranscriptOnly, ``Interactive.Verifier.runWithLog_fst,
+      ``Interactive.OracleVerifier.nonAdaptiveStraightLine, ``Interactive.rbrSoundnessUsing,
       ``Interactive.rbrKnowledgeSoundnessPrefixDraw, ``Interactive.Verifier.verdict_mem_support_run,
       ``Interactive.mem_support_extractionGame,
       ``Interactive.map_run_withLogging_addLift_fst,
       ``Interactive.OracleVerifier.map_fst_runWithLog,
-      ``Interactive.classicalStraightLine_marginal,
-      ``Interactive.classicalTranscriptOnly_marginal,
+      ``Interactive.nonAdaptiveStraightLine_marginal,
+      ``Interactive.nonAdaptiveTranscriptOnly_marginal,
       ``Interactive.SecurityTests.coin_rbrSoundnessUsing,
       ``Interactive.SecurityTests.coin_not_rbrSoundnessUsing,
       ``Interactive.SecurityTests.coin_rbrKnowledgeSoundnessUsing,

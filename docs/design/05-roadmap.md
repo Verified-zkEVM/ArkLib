@@ -56,7 +56,7 @@ port a protocol.
    with a nontrivial witness, for example a committed or hidden polynomial. State the witness
    relation explicitly and prove `OracleVerifier.rbrKnowledgeSoundness` for the actual verifier,
    with challenge draws that read only the verifier view.
-   `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`
+   `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/KnowledgeSoundness.lean`) gives straight-line knowledge soundness, with
    the state function's backward maps as the extractor, under two further conditions. First, it
    takes the node form `OracleVerifier.rbrKnowledgeSoundnessUsing`, in which the draw and the
@@ -66,7 +66,7 @@ port a protocol.
    `hrel` asks that `decode` gives a valid output witness whenever the verifier accepts and the
    output decoder reads a related witness from the prover's output. With stage programs
    (`MeasuredKnowledgeStateFunction`) and a budgeted program for `decode`,
-   `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`
+   `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/MeasuredKnowledgeSoundness.lean`) also bounds the operation counts of
    that extractor. The client should name such stage programs.
 3. **FRI slice.** Use a derived virtual oracle view and prove a two-way bridge to the established
@@ -232,13 +232,13 @@ FRI is a concrete client: `ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean` define
 program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cost by
 `extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`). The other native
 clients are acceptance fixtures. The measured straight-line theorems
-(`Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`, its oracle and
+(`Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`, its oracle and
 Choreo forms) bound the stage programs by one common step bound per move, and so do the measured
 state-restoration and Fiat–Shamir theorems
 (`Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`,
 `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`). The oracle form
 gives FRI's end-to-end measured knowledge soundness
-(`Fri.fri_classicalKnowledgeSoundnessWithResources`). One piece remains open: measured
+(`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`). One piece remains open: measured
 state-restoration and Fiat–Shamir knowledge for FRI. FRI's round-by-round knowledge soundness
 (`Fri.fri_rbrKnowledgeSoundness`) and its stage programs exist. A measured form of
 `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied

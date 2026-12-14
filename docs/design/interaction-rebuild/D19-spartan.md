@@ -160,8 +160,8 @@ theorem spartan_rbrSoundness :
     (Choreo.oracleVerifier (spartan R pp)).rbrSoundness {q | ∃ w, r1csRelation R pp q w} Set.univ
       (spartanError R pp)
 
-theorem spartan_soundness :
-    (Choreo.oracleVerifier (spartan R pp)).soundness
+theorem spartan_nonAdaptiveSoundness :
+    (Choreo.oracleVerifier (spartan R pp)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩)
       {q | ∃ w, r1csRelation R pp q w} Set.univ
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
@@ -179,11 +179,11 @@ theorem spartan_extractAlong :
       F.LocallyBounded ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩ (spartanError R pp) ∧
       ∀ stmt tr, F.extractAlong stmt tr () = some (spartanExtract tr)
 
-theorem spartan_knowledgeSoundness
+theorem spartan_nonAdaptiveKnowledgeSoundness
     {ProverOut WitOut : OracleTranscript (spartanProtocolSpec R pp) → Type} {DecodedWit : Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output Unit OracleBundle.empty) DecodedWit) :
-    (Choreo.oracleVerifier (spartan R pp)).classicalKnowledgeSoundnessWith
+    (Choreo.oracleVerifier (spartan R pp)).nonAdaptiveKnowledgeSoundnessWith
       (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩)
       {q | r1csRelation R pp q.1 q.2} Set.univ D (spartanStraightLineExtractor R pp)
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
@@ -193,7 +193,7 @@ theorem spartan_knowledgeSoundness
 an executable function on transcripts. `spartan_extractAlong` states that the knowledge state
 function behind `spartan_rbrKnowledgeSoundness` extracts with it on every transcript.
 `Spartan.spartanStraightLineExtractor` is the straight-line extractor that draws no coins and
-returns `spartanExtract tr`. `spartan_knowledgeSoundness` holds for every output decoder `D`,
+returns `spartanExtract tr`. `spartan_nonAdaptiveKnowledgeSoundness` holds for every output decoder `D`,
 because the output relation is `Set.univ`.
 
 `Spartan.spartanError` charges each challenge node the error of its stage:
@@ -244,8 +244,8 @@ drops the `True` conjunct between the stages.
 2. Line 1 is round-by-round sound with error `0` from the instances that have a witness
    (`Choreo.attachWitness_rbrSoundnessUsing`): if the sent table puts the claim in `r1csLanguage`,
    the claim has a witness for `r1csRelation`. In Spartan that witness is the sent table.
-3. `Spartan.spartan_rbrSoundness` composes 1 and 2. `Spartan.spartan_soundness` follows from it
-   and `sum_spartanError_le` by `Choreo.soundness_of_rbrSoundnessUsing_le`.
+3. `Spartan.spartan_rbrSoundness` composes 1 and 2. `Spartan.spartan_nonAdaptiveSoundness` follows from it
+   and `sum_spartanError_le` by `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`.
 
 **Knowledge soundness.** `Spartan.spartan_extractAlong` comes from the general lemma
 `Choreo.attachWitness_bind_extractAlong` in `ArkLib/Interactive/Choreo/AttachWitness.lean`,
@@ -261,8 +261,8 @@ part is the general lemma `StateFunction.locallyBounded_toKnowledgeStateFunction
 (`OracleVerifier.rbrKnowledgeSoundnessUsing_iff`). The composition
 `Choreo.rbrKnowledgeSoundnessUsing_bind` would give the same theorem. Its knowledge state function is
 existential, and for that reason it cannot state which extractor it uses.
-`Spartan.spartan_knowledgeSoundness` applies the interaction-layer implication
-`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` (#1766) to the state
+`Spartan.spartan_nonAdaptiveKnowledgeSoundness` applies the interaction-layer implication
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` (#1766) to the state
 function of `spartan_extractAlong`, with the output-witness decoder that returns `()`. The
 implication's extractor is then `spartanStraightLineExtractor`, and `sum_spartanError_le` bounds
 the path sums.
@@ -339,7 +339,7 @@ implementation departs from it as follows.
   step 1" is `spartanAfterWitness_rbrSoundness`. The implementation also proves
   `spartan_rbrSoundness` for the whole protocol, from the instances that have a witness. It
   needs the new general lemma `Choreo.attachWitness_rbrSoundnessUsing` in
-  `ArkLib/Interactive/Choreo/AttachWitness.lean`. `spartan_soundness` is stated for the whole
+  `ArkLib/Interactive/Choreo/AttachWitness.lean`. `spartan_nonAdaptiveSoundness` is stated for the whole
   protocol.
 - **The witness step is `Choreo.attachWitness`.** The plan called the general lemma
   `Choreo.sendWitness`. #1756 added it as `Choreo.attachWitness`.

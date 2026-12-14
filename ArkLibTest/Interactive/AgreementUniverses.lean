@@ -49,7 +49,7 @@ example {WitIn : (StmtIn × (∀ i, A i)) → Type}
   h.rbrKnowledgeSoundnessPrefixDraw_iff relIn relOut draw ε
 
 -- These applications specialize the Cast APIs before any tree equality is supplied.
-#check OracleVerifier.soundness_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
+#check OracleVerifier.nonAdaptiveSoundness_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
   (inputOracles := .ofIndexed A O) (outputOracles := outputOracles)
 
 section KnowledgeCast
@@ -65,7 +65,7 @@ variable {J T : Type} {B : J → Type} {Oₒ : ∀ j, OracleInterface (B j)}
 -- These legacy relation adapters transport completeness and knowledge soundness along a tree
 -- equality.
 #check Legacy.completeness_cast (StmtIn' := StmtIn) (Oᵢ := O) (Oₒ := Oₒ)
-#check Legacy.knowledgeSoundness_cast (StmtIn' := StmtIn) (Oᵢ := O) (Oₒ := Oₒ)
+#check Legacy.nonAdaptiveKnowledgeSoundness_cast (StmtIn' := StmtIn) (Oᵢ := O) (Oₒ := Oₒ)
 end LegacyOutputs
 
 section Bundles

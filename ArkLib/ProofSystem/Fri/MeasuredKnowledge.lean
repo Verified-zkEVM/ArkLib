@@ -85,7 +85,7 @@ to the final polynomial and to its length is not charged in `ExtractionCost.lean
   (`KnowledgeStateFunction.weakenInput`), which is the same relation.
 * **End to end.** `MeasuredKnowledgeSoundness.lean` proves straight-line knowledge soundness of
   `fri` with the extractor of this state function and this budget
-  (`fri_classicalKnowledgeSoundnessWithResources`). A state-restoration knowledge theorem with
+  (`fri_nonAdaptiveKnowledgeSoundnessWithResources`). A state-restoration knowledge theorem with
   them is intended, not existing. The Choreo state-restoration theorem has no measured form yet.
 
 ## References

@@ -10,7 +10,7 @@ A PR of 2026-12-10 removed the interaction-layer Sum-check that the rest of this
 them. Design record [D14](../interaction-rebuild/D14-sumcheck-summands.md) describes it:
 `Sumcheck.Summand.round` is one round over a summand presented by public statements and
 oracles, the loop `Sumcheck.Summand.sumcheck` runs `k` rounds, and
-`sumcheck_completeness`, `sumcheck_rbrSoundness` and `sumcheck_soundness` give its security.
+`sumcheck_completeness`, `sumcheck_rbrSoundness` and `sumcheck_nonAdaptiveSoundness` give its security.
 
 These modules under `ArkLib/ProofSystem/Sumcheck/` stay, because the legacy Binius and
 ring-switching developments or the Sum-check import them, because the blueprint cites
@@ -66,7 +66,7 @@ size of the uniformly sampled challenge type `R`.
 The proof first bounds a false-to-true transition of the remaining-sum relation at each fresh
 challenge. `indexedVerifier_rbrSoundness` packages these bounds as a core state function.
 `indexedVerifier_soundness` then applies the parent stack's
-`OracleVerifier.soundness_of_rbrSoundnessUsing_uniform`, using exactly one challenge per round.
+`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`, using exactly one challenge per round.
 For every classical prover (over `unifSpec`) and every output family, the probability that the run
 returns a claim satisfying the final evaluation relation, from a false input claim, is at most
 `n * (deg / |R|)`. The ring assumptions are a finite
@@ -604,8 +604,8 @@ The exact parent dispositions, including freshness and failure scope, are in
 
 | Exact source | Exact target in `ArkLib/Interactive/Security/Implications/RoundByRound.lean` | Status |
 |---|---|---|
-| #3, L57 `executeStrategies_soundness` | `OracleVerifier.soundness_of_rbrSoundnessUsing` | premise-required (P1/P2), row T3 of the parent disposition |
-| #4, L58 `executeStrategies_soundness_uniform` | `OracleVerifier.soundness_of_rbrSoundnessUsing_uniform` | premise-required (P1/P2), row T4 of the parent disposition |
+| #3, L57 `executeStrategies_soundness` | `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` | premise-required (P1/P2), row T3 of the parent disposition |
+| #4, L58 `executeStrategies_soundness_uniform` | `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` | premise-required (P1/P2), row T4 of the parent disposition |
 | #5, L60 `OrdinaryState.exists_verifier_escape` | `StateFunction.escapeAlong` | premise-required (P1/P2), row T5 of the parent disposition |
 | #6, L61 `LocalSoundness.random_prefix` | `flip_random_prefix_le` | equivalent |
 
@@ -731,7 +731,7 @@ The parent interfaces add no restriction beyond the policy's data in `Type`:
 |---|---|---|
 | `OracleVerifier.runWithLog_eq_of_verify_eq` | `OracleVerifier.runWithLog` in `Security/Extractor.lean` | Bundle-query indices and oracle-node queries lie in `Type`. The full log is therefore a run output in `Type`. |
 | `Agrees.run_eq` and `run_cast` | `OracleVerifier.run` in `Interactive/Oracle/Verifier.lean` | Prover-spec and output indices, output statements, oracle data and queries lie in `Type`. |
-| Extraction and classical security laws | `classicalModel`, `extractionGame`, `classicalStraightLine`, `validAcceptance` and the RBR wrappers | Probability computations return values in `Type`, including output statements, output indices and extracted witnesses. Adversaries keep the model's universe. |
+| Extraction and classical security laws | `nonAdaptiveModel`, `extractionGame`, `nonAdaptiveStraightLine`, `validAcceptance` and the RBR wrappers | Probability computations return values in `Type`, including output statements, output indices and extracted witnesses. Adversaries keep the model's universe. |
 
 ## Production declaration inventory
 

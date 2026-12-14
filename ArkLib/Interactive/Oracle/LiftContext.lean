@@ -58,7 +58,7 @@ oracle data. A lifted run is the inner run with its output lifted along it
   and the lifted run are the inner ones on the projected input, with the output lifted.
 * `OracleVerifier.validAcceptance_liftContext`: the lifted decision accepts an output in an
   event exactly when the inner decision accepts an output whose lift is in the event.
-* `OracleVerifier.liftContext_completeness`, `OracleVerifier.liftContext_soundness`,
+* `OracleVerifier.liftContext_completeness`, `OracleVerifier.liftContext_nonAdaptiveSoundness`,
   `OracleVerifier.liftContext_rbrSoundnessUsing`,
   `OracleVerifier.liftContext_rbrKnowledgeSoundnessPrefixDraw`: completeness, soundness,
   round-by-round soundness and round-by-round knowledge soundness transfer along a lens that
@@ -360,7 +360,7 @@ theorem validAcceptance_liftContext
 
 /-- If `V` is sound with error `ε` and the statement lens on statements with oracle data is sound
 for `V.Compatible`, the lifted verifier is sound with the same error. -/
-theorem liftContext_soundness
+theorem liftContext_nonAdaptiveSoundness
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
     (V : OracleVerifier protocol InnerIn InnerOut inputsI outputsI)
@@ -372,9 +372,9 @@ theorem liftContext_soundness
       {ε : ℝ≥0∞}
     (hlens : lens.toStatementLens.IsSound outerLanguage innerLanguage outerOutputLanguage
       innerOutputLanguage V.Compatible)
-    (h : V.soundness oracle innerLanguage innerOutputLanguage ε) :
-    (V.liftContext lens).soundness oracle outerLanguage outerOutputLanguage ε := by
-  rw [soundness_iff] at h ⊢
+    (h : V.nonAdaptiveSoundness oracle innerLanguage innerOutputLanguage ε) :
+    (V.liftContext lens).nonAdaptiveSoundness oracle outerLanguage outerOutputLanguage ε := by
+  rw [nonAdaptiveSoundness_iff] at h ⊢
   intro ProverOut stmt hlang p
   let : MeasurableSpace (Outcome oracleRoles protocol ProverOut
     (OracleVerifier.Output OuterOut outputsO)) := ⊤

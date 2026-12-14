@@ -38,7 +38,7 @@ Security follows from the one-round theorems through the theorems about `Choreo.
 `sumcheckWith`. The loop is perfectly complete when the codec is lawful for the grid rule
 (`sumcheckWithSubset_perfectlyComplete`). It is round-by-round sound with error `deg / |Ch|` at
 every challenge, and sound with error `n * deg / |Ch|`, for every codec
-(`sumcheckWithSubset_rbrSoundness`, `sumcheckWithSubset_soundness`).
+(`sumcheckWithSubset_rbrSoundness`, `sumcheckWithSubset_nonAdaptiveSoundness`).
 
 ## Main definitions
 
@@ -64,7 +64,7 @@ every challenge, and sound with error `n * deg / |Ch|`, for every codec
   the codec is lawful for the grid rule.
 * `Sumcheck.Summand.sumcheckWithSubset_rbrSoundness`: round-by-round soundness with error
   `deg / |Ch|` at every challenge, for every codec.
-* `Sumcheck.Summand.sumcheckWithSubset_soundness`: soundness with error
+* `Sumcheck.Summand.sumcheckWithSubset_nonAdaptiveSoundness`: soundness with error
   `n * deg / |Ch|`.
 * `Sumcheck.Summand.sumcheckWithSubset_rbrKnowledgeSoundness`: round-by-round knowledge
   soundness with witness `Unit`.
@@ -336,11 +336,11 @@ theorem sumcheckWithSubset_rbrSoundness (n : ℕ) :
 every codec, when `R` is a finite commutative semiring satisfying `IsDomain R` and the challenges
 `c : Ch` are uniform. The errors of `sumcheckWithSubset_rbrSoundness` sum to this bound along
 every path (`Codec.sum_challengeNodesOn_subsetSumcheckRbrError_le`). -/
-theorem sumcheckWithSubset_soundness (n : ℕ) :
-    (Choreo.oracleVerifier (S.sumcheckWithSubset D C ι n)).soundness
+theorem sumcheckWithSubset_nonAdaptiveSoundness (n : ℕ) :
+    (Choreo.oracleVerifier (S.sumcheckWithSubset D C ι n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (C.subsetSumcheckProtocolSpec Ch n)⟩) (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card Ch : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundnessUsing_le (S.sumcheckWithSubset_rbrSoundness D C ι n)
+  Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (S.sumcheckWithSubset_rbrSoundness D C ι n)
     (C.sum_challengeNodesOn_subsetSumcheckRbrError_le Ch n)
 
 /-- **Round-by-round knowledge soundness of the loop with challenges from a subset**, with witness

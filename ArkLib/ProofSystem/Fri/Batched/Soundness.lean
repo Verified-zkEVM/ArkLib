@@ -37,7 +37,7 @@ The batching round is round-by-round sound from `batchedProximityLanguage` to FR
 `caError G C δ δ` at the seed followed by FRI's errors (`batchedFriRbrError`). Every path meets the
 seed once and then follows a path of FRI, and the soundness error is
 `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`
-(`Choreo.soundness_of_rbrSoundnessUsing_le`).
+(`Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`).
 
 ## Main definitions
 
@@ -53,7 +53,7 @@ seed once and then follows a path of FRI, and the soundness error is
   input language.
 * `Fri.batchedFri_rbrSoundness`: round-by-round soundness of `batchedFri` with errors
   `batchedFriRbrError`.
-* `Fri.batchedFri_soundness`: soundness of `batchedFri` with error
+* `Fri.batchedFri_nonAdaptiveSoundness`: soundness of `batchedFri` with error
   `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`.
 -/
 
@@ -214,15 +214,16 @@ probability at most `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal 
 The output language is `Set.univ`. The theorem holds for every generator `G`, radius `θ` and radius
 `δ`, with no hypothesis beyond the schedule fit `hs`. The bound is `batchedFri_rbrSoundness` summed
 along a path (`sum_challengeNodesOn_batchedFriRbrError_le`). -/
-theorem batchedFri_soundness :
-    (oracleVerifier (batchedFri ω s hs d l G)).soundness
+theorem batchedFri_nonAdaptiveSoundness :
+    (oracleVerifier (batchedFri ω s hs d l G)).nonAdaptiveSoundness
       (.ofStateless ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩)
       (batchedProximityLanguage ω s d δ) Set.univ
       (caError G ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) : Submodule F (Fin (2 ^ n) → F)) :
           Set (Fin (2 ^ n) → F)) δ δ +
         ∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) +
         ENNReal.ofReal (1 - min θ (δ : ℝ)) ^ l) :=
-  soundness_of_rbrSoundnessUsing_le (batchedFri_rbrSoundness ω s hs d l G θ δ) fun path =>
+  nonAdaptiveSoundness_of_rbrSoundnessUsing_le (batchedFri_rbrSoundness ω s hs d l G θ δ)
+    fun path =>
     (sum_challengeNodesOn_batchedFriRbrError_le ω s d l G θ δ path).trans_eq
       (add_assoc _ _ _).symm
 

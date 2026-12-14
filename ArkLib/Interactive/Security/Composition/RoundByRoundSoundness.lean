@@ -22,10 +22,11 @@ and its error is that stage's error at that challenge (`combineDraw`, which also
 draws). The composed error function is therefore not a sum: the sum happens when round-by-round
 soundness gives soundness. Both bounds below hold for the soundness experiment in which every
 challenge is drawn fresh from the same `draw` as the round-by-round bounds
-(`StatefulOracle.ofStateless draw`). `OracleVerifier.soundness_of_rbrSoundnessUsing` bounds the
-soundness error by the supremum, over paths of the protocol spec, of the sum of the errors at the
-challenges on the path. `OracleVerifier.soundness_of_rbrSoundnessUsing_uniform` bounds it by `k • e`
-when every error is at most `e` and every path of the protocol spec meets at most `k` challenges.
+(`StatefulOracle.ofStateless draw`). `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`
+bounds the soundness error by the supremum, over paths of the protocol spec, of the sum of the
+errors at the challenges on the path.
+`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` bounds it by `k • e` when every
+error is at most `e` and every path of the protocol spec meets at most `k` challenges.
 `StageChain.RbrSoundnessStages.error_le` gives the first hypothesis for a chain from a bound on
 every stage.
 
@@ -76,12 +77,12 @@ stage's input language `midInLang` may depend on the first transcript. In oracle
 * `StageChain.RbrSoundnessStages.error_le`, `StageChain.RbrSoundnessStages.iterateDown_errorsLE`:
   the chain's error at each challenge is the error of the stage that draws it, so a bound on
   every stage's error bounds the chain's, also for count-down chains.
-* `StageChain.RbrSoundnessStages.soundness`: a chain is sound with error `k • e` if every stage's
-  error is at most `e` and every path meets at most `k` challenges.
+* `StageChain.RbrSoundnessStages.nonAdaptiveSoundness`: a chain is sound with error `k • e` if every
+  stage's error is at most `e` and every path meets at most `k` challenges.
   `StageChain.card_challengeNodesOn_cons_le` and
   `StageChain.Composed.card_challengeNodesOn_append_le` give the challenge count part by part.
 * `StageChain.RbrSoundnessStages.rbrSoundnessUsing_append`,
-  `StageChain.RbrSoundnessStages.soundness_append`,
+  `StageChain.RbrSoundnessStages.nonAdaptiveSoundness_append`,
   `StageChain.RbrKnowledgeStages.rbrKnowledgeSoundnessUsing_append`: round-by-round soundness,
   soundness and round-by-round knowledge soundness of an appended chain from those of its parts,
   with each challenge keeping the error of the stage that draws it
@@ -92,7 +93,7 @@ stage's input language `midInLang` may depend on the first transcript. In oracle
 `StageChain.Composed.append c₁ c₂` has the whole chain `c₁` as its first stage. So the `append`
 of stage certificates is `cons` with the composed certificate of `c₁`, and a protocol built from
 several stages and chains gets its certificate by `cons` and `append` part by part, then
-`rbrSoundnessUsing`, `soundness` or `rbrKnowledgeSoundnessUsing` once for the whole.
+`rbrSoundnessUsing`, `nonAdaptiveSoundness` or `rbrKnowledgeSoundnessUsing` once for the whole.
 
 At the generic role-assignment level (`roles : PFunctor.Lens P rolePoly0`), `StateFunction.append`
 switches from the prefix state function `F₁` to the transcript-indexed suffix state function
@@ -1116,8 +1117,8 @@ def StageErrorsLE (e : ℝ≥0∞) : {StmtIn : Type} → {B : OracleBundle} →
   | _, _, _, _, .cons _ _ ε _ next => (∀ ch, ε ch ≤ e) ∧ ∀ path, (next path).StageErrorsLE e
 
 /-- If every stage's error is at most `e`, so is the chain's error at every challenge. With
-`OracleVerifier.soundness_of_rbrSoundnessUsing_uniform` this gives the soundness bound `k • e` for a
-chain with at most `k` challenges on each path. -/
+`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` this gives the soundness bound
+`k • e` for a chain with at most `k` challenges on each path. -/
 theorem error_le {e : ℝ≥0∞} : {StmtIn : Type} → {B : OracleBundle} →
     {c : StageChain StmtIn B StmtOut outputOracles} → {L : Set (StmtIn × B.Data)} →
     (S : StageChain.RbrSoundnessStages finalLang c L) → S.StageErrorsLE e → ∀ ch, S.error ch ≤ e
@@ -1129,16 +1130,17 @@ theorem error_le {e : ℝ≥0∞} : {StmtIn : Type} → {B : OracleBundle} →
 /-- **Soundness of a chain from round-by-round soundness of its stages.** If every stage's error is
 at most `e` and every path of the chain meets at most `k` challenges, the chain is sound with error
 `k • e` when every challenge is drawn fresh from the stages' draws. This is
-`OracleVerifier.soundness_of_rbrSoundnessUsing_uniform` applied to `composed` and `error_le`.
-`StageChain.card_challengeNodesOn_cons_le` and
+`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` applied to `composed` and
+`error_le`. `StageChain.card_challengeNodesOn_cons_le` and
 `StageChain.Composed.card_challengeNodesOn_append_le` give `hcount` part by part. -/
-theorem soundness {StmtIn : Type} {B : OracleBundle}
+theorem nonAdaptiveSoundness {StmtIn : Type} {B : OracleBundle}
     (c : StageChain.Composed StmtIn B StmtOut outputOracles) {L : Set (StmtIn × B.Data)}
     (S : StageChain.RbrSoundnessStages finalLang c.chain L) {e : ℝ≥0∞} {k : ℕ}
     (he : S.StageErrorsLE e)
     (hcount : ∀ path, (challengeNodesOn oracleRoles c.chain.protocolSpec path).card ≤ k) :
-    c.verifier.soundness (.ofStateless ⟨c.chain.draw⟩) L finalLang (k • e) :=
-  OracleVerifier.soundness_of_rbrSoundnessUsing_uniform (S.composed c) (S.error_le he) hcount
+    c.verifier.nonAdaptiveSoundness (.ofStateless ⟨c.chain.draw⟩) L finalLang (k • e) :=
+  OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform (S.composed c) (S.error_le he)
+    hcount
 
 section append
 
@@ -1188,16 +1190,17 @@ theorem rbrSoundnessUsing_append (S₁ : StageChain.RbrSoundnessStages Lmid c₁
 every path of `c₁` meets at most `k₁` challenges and every path of `c₂` at most `k₂`, the appended
 chain is sound with error `(k₁ + k₂) • e` when every challenge is drawn fresh from the stages'
 draws. -/
-theorem soundness_append {e : ℝ≥0∞} {k₁ k₂ : ℕ}
+theorem nonAdaptiveSoundness_append {e : ℝ≥0∞} {k₁ k₂ : ℕ}
     (S₁ : StageChain.RbrSoundnessStages Lmid c₁.chain L)
     (S₂ : StageChain.RbrSoundnessStages finalLang c₂.chain Lmid) (he₁ : S₁.StageErrorsLE e)
     (he₂ : S₂.StageErrorsLE e)
     (hcount₁ : ∀ path, (challengeNodesOn oracleRoles c₁.chain.protocolSpec path).card ≤ k₁)
     (hcount₂ : ∀ path, (challengeNodesOn oracleRoles c₂.chain.protocolSpec path).card ≤ k₂)
     (e' : (c₁.append c₂).chain.Compatibility) :
-    ((c₁.append c₂).chain.verifier e').soundness (.ofStateless ⟨(c₁.append c₂).chain.draw⟩) L
-      finalLang ((k₁ + k₂) • e) :=
-  OracleVerifier.soundness_of_rbrSoundnessUsing_uniform (rbrSoundnessUsing_append S₁ S₂ e')
+    ((c₁.append c₂).chain.verifier e').nonAdaptiveSoundness
+      (.ofStateless ⟨(c₁.append c₂).chain.draw⟩) L finalLang ((k₁ + k₂) • e) :=
+  OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform
+    (rbrSoundnessUsing_append S₁ S₂ e')
     ((S₁.append S₂).error_le (stageErrorsLE_append S₁ S₂ he₁ he₂))
     (StageChain.Composed.card_challengeNodesOn_append_le c₁ c₂ hcount₁ hcount₂)
 

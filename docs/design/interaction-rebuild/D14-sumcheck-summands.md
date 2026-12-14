@@ -176,7 +176,7 @@ The theorems hold for every summand `S`, with no hypothesis on it:
 | `sumcheck_completeness_top` | the case `W = Unit` and `inv = ⊤`: from a true claim the verifier accepts and the final claim is true |
 | `round_rbrSoundnessUsing` | round-by-round soundness with error `deg / \|R\|` |
 | `sumcheck_rbrSoundness`, `sumcheckRbrError_le` | round-by-round soundness with error at most `deg / \|R\|` at every challenge |
-| `sumcheck_soundness` | soundness with error `k * deg / \|R\|` |
+| `sumcheck_nonAdaptiveSoundness` | soundness with error `k * deg / \|R\|` |
 | `sumcheck_rbrKnowledgeSoundness` | round-by-round knowledge soundness with `Unit` witnesses and the same errors |
 | `oracleVerifier_sumcheck` | the verifier is the same for every type of prover state, and the soundness theorems above therefore hold for each |
 | `eval_sumcheck_target`, `eval_sumcheck_succ_target`, `output_sumcheck_eq_of_verifyWith_eq_some` | the output claim: the target is `sumcheckTarget`, the last message at the last challenge after at least one round, and the accepted statement is `(sumcheckTarget R deg k t tr, S.fixStmts r x)` |
@@ -442,7 +442,7 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    (`ZeroCheck.lean`), which outputs the final claim about `G.eqWeighted`. Running the final
    check after it is
    `G.zeroCheck E k` (`Checked.lean`), with soundness error `k / |R| + k * (deg + 1) / |R|`
-   (`zeroCheckReduction_soundness`, `zeroCheck_soundness`). The rest of this item is intended, not existing. On
+   (`zeroCheckReduction_nonAdaptiveSoundness`, `zeroCheck_nonAdaptiveSoundness`). The rest of this item is intended, not existing. On
    another domain the Boolean weight fails: with one variable, `R = 𝔽₃` and `D = [0, 1, 2]`, the
    sum of `τ y + (1 − τ)(1 − y)` over `D` is `0` for every `τ`. There the weight is a product of
    the Lagrange basis polynomials of `D`, with degree `d − 1` in each variable. This construction
@@ -481,7 +481,7 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    and `FinalEval.eqWeighted` exist. The protocol block `E.finalCheck` runs `E.eval x` and checks
    the result against the target. It accepts exactly the claims of `S.language D 0`
    (`decisionOn_finalCheck`), and it is perfectly complete and sound with error `0`
-   (`finalCheck_completeness`, `finalCheck_rbrSoundnessUsing`, `finalCheck_soundness`).
+   (`finalCheck_completeness`, `finalCheck_rbrSoundnessUsing`, `finalCheck_nonAdaptiveSoundness`).
    `Summand.checkedSumcheck` (`Checked.lean`) runs it after the loop. A program `eval` exists
    only if the constant `S.poly x o` depends on `o` only through the answers of the bundle. This is D10's extensionality criterion,
    applied to the final claim. Spartan's first Sum-check meets the criterion. A program for it is

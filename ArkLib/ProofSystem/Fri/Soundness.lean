@@ -44,8 +44,9 @@ languages, with one bad event at its challenge
 `Choreo.rbrSoundnessUsing_bind` composes the final fold and the query round, and
 `Choreo.rbrSoundness_repeatUp` puts the fold rounds in front of them. At boundary `0` no
 fold has happened, and the language is `proximityLanguage` (`boundaryLanguage_zero`). Soundness
-follows by `Choreo.soundness_of_rbrSoundnessUsing_le`: every path meets each fold and the query
-vector once, and the errors along it sum to the total error (`sum_challengeNodesOn_friRbrError_le`).
+follows by `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`: every path meets each fold and the
+query vector once, and the errors along it sum to the total error
+(`sum_challengeNodesOn_friRbrError_le`).
 
 ## Main definitions
 
@@ -60,7 +61,7 @@ vector once, and the errors along it sum to the total error (`sum_challengeNodes
 * `Fri.foldRound_rbrSoundness`, `Fri.finalFold_rbrSoundness`,
   `Fri.queryRound_rbrSoundness`: round-by-round soundness of each round.
 * `Fri.fri_rbrSoundness`: round-by-round soundness of `fri` with errors `friRbrError`.
-* `Fri.fri_soundness`: soundness of `fri` with error
+* `Fri.fri_nonAdaptiveSoundness`: soundness of `fri` with error
   `∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`.
 
 ## Implementation notes
@@ -498,12 +499,12 @@ theorem fri_rbrSoundness :
 verifier of `fri`, with every challenge drawn uniformly, accepts with probability at most
 `∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. The output language is `Set.univ`. The
 bound is `fri_rbrSoundness` summed along a path (`sum_challengeNodesOn_friRbrError_le`). -/
-theorem fri_soundness :
-    (oracleVerifier (fri ω s hs d l)).soundness
+theorem fri_nonAdaptiveSoundness :
+    (oracleVerifier (fri ω s hs d l)).nonAdaptiveSoundness
     (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
       (proximityLanguage ω s d δ) Set.univ
       (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l) :=
-  soundness_of_rbrSoundnessUsing_le (fri_rbrSoundness ω s hs d l θ δ)
+  nonAdaptiveSoundness_of_rbrSoundnessUsing_le (fri_rbrSoundness ω s hs d l θ δ)
     (sum_challengeNodesOn_friRbrError_le ω s d l θ δ)
 
 end fri

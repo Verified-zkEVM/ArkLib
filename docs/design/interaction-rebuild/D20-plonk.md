@@ -573,15 +573,15 @@ points `rootsOfUnityPoints ω hω` and `evalNodal z = z ^ N − 1`. Its certific
   `rbrExtractor` (`:164`). The witness is `Unit`, and the extractor is the constant one:
 
   ```lean
-  theorem zeroTest_knowledgeSoundnessWith (hcard : D.points.card ≤ d) :
-      (Choreo.oracleVerifier (zeroTest P D)).classicalKnowledgeSoundnessWith
+  theorem zeroTest_nonAdaptiveKnowledgeSoundnessWith (hcard : D.points.card ≤ d) :
+      (Choreo.oracleVerifier (zeroTest P D)).nonAdaptiveKnowledgeSoundnessWith
         (.ofStateless ⟨Choreo.uniformDraw _⟩) {q | q.1 ∈ P.language D.points} Set.univ
         (zeroTestDecoder P D) (fun _ _ _ => OptionT.mk (pure (some ())))
         ((d : ℝ≥0∞) / Fintype.card F)
   ```
 
   The proof goes through the explicit-state #1766 bridge
-  `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`
+  `OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`
   (`Security/Implications/KnowledgeSoundness.lean`), not the existential Choreo wrapper:
 
   1. `OracleVerifier.rbrSoundnessUsing_iff` (`Security/RoundByRound/Soundness.lean`) turns
@@ -601,7 +601,7 @@ points `rootsOfUnityPoints ω hω` and `evalNodal z = z ^ N − 1`. Its certific
 
   The new `zeroTestDecoder P D` is a `Unit` output decoder with the fields of `unitDecoder`
   (`ArkLibTest/Interactive/Choreo/Extraction.lean:67–75`): no claim, and the witness `some ()`.
-  `zeroTest_knowledgeSoundness` forgets the extractor.
+  `zeroTest_nonAdaptiveKnowledgeSoundness` forgets the extractor.
 
 ### 4.6 The seams of PLONK
 
@@ -676,8 +676,8 @@ theorem plonk_rbrSoundness :
     (Choreo.oracleVerifier (plonk ix)).rbrSoundness {q | ∃ a, wireRelation ix q a} Set.univ
       (plonkError ix)
 
-theorem plonk_soundness :
-    (Choreo.oracleVerifier (plonk ix)).soundness
+theorem plonk_nonAdaptiveSoundness :
+    (Choreo.oracleVerifier (plonk ix)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | ∃ a, wireRelation ix q a} Set.univ
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
@@ -695,14 +695,14 @@ theorem plonk_extractAlong :
       K.LocallyBounded ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
       ∀ stmt tr, K.extractAlong stmt tr () = some tr.1
 
-theorem plonk_knowledgeSoundnessWith :
-    (Choreo.oracleVerifier (plonk ix)).classicalKnowledgeSoundnessWith
+theorem plonk_nonAdaptiveKnowledgeSoundnessWith :
+    (Choreo.oracleVerifier (plonk ix)).nonAdaptiveKnowledgeSoundnessWith
       (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | wireRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix) (plonkExtractor ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 
-theorem plonk_knowledgeSoundness :
-    (Choreo.oracleVerifier (plonk ix)).classicalKnowledgeSoundness
+theorem plonk_nonAdaptiveKnowledgeSoundness :
+    (Choreo.oracleVerifier (plonk ix)).nonAdaptiveKnowledgeSoundness
       (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | wireRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
@@ -743,10 +743,10 @@ sole output pair. The knowledge statement therefore covers every accepted proof.
 returns `none` would drop every acceptance from the knowledge game. The test decoder `unitDecoder`
 (`ArkLibTest/Interactive/Choreo/Extraction.lean:67–75`) has the same shape.
 
-The proof of `plonk_knowledgeSoundnessWith` opens the existential and rewrites:
+The proof of `plonk_nonAdaptiveKnowledgeSoundnessWith` opens the existential and rewrites:
 
 1. Obtain `K`, its local bound and its extractor equation from `plonk_extractAlong`.
-2. Apply `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`
+2. Apply `OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/KnowledgeSoundness.lean`) to `K`, `plonkDecoder ix` and the decoder
    `plonkDecode := fun _ _ _ => some ()`. Its premise `hrel` holds with `d := ()`. The result has
    the extractor `K.oracleStraightLineExtractor plonkDecode` and the error
@@ -758,9 +758,9 @@ The proof of `plonk_knowledgeSoundnessWith` opens the existential and rewrites:
 4. Bound the error by `(7N − 3) / |F|` with `sum_plonkError_le` and
    `AdversaryModel.knowledgeSoundnessWith_mono` (`:340`).
 
-`plonk_knowledgeSoundness` follows by exhibiting `plonkExtractor ix`.
+`plonk_nonAdaptiveKnowledgeSoundness` follows by exhibiting `plonkExtractor ix`.
 
-The Choreo wrapper `Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
+The Choreo wrapper `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`
 (`Choreo/Extraction.lean:79`) gives `k • e` for a uniform node bound `e` and a path count `k`. Here
 `k = 3`, and the least uniform bound gives `15 / |F|` at `N = 2` and `12 (N − 1) / |F|` for `N ≥ 3`,
 against the exact `(7N − 3) / |F|` (`11 / |F|` at `N = 2`). The port uses the explicit-state
@@ -780,7 +780,7 @@ Lines 1 and 3 draw no challenge and add no error. Along every path the errors su
 `(7N − 3) / |F|` (`sum_plonkError_le`, from `Assembly.error_sum`, `Assembly/Data.lean:23`). The
 legacy `n` is the full domain size, here `N`. `Choreo.rbrSoundnessUsing_bind` (`Choreo/Soundness.lean:108`)
 composes the samplers and node errors with `combineDraw`. `uniformDraw_append` (`Choreo/Draw.lean:254`)
-gives the sampler equation, and `soundness_of_rbrSoundnessUsing_le` (`Choreo/Soundness.lean:346`) sums
+gives the sampler equation, and `nonAdaptiveSoundness_of_rbrSoundnessUsing_le` (`Choreo/Soundness.lean:346`) sums
 along paths. The errors are defined into `ℝ≥0∞`, and the proofs transport the legacy arithmetic with
 the cardinality of `F`.
 
@@ -844,8 +844,8 @@ theorem plonk_circuit_rbrSoundness :
     (Choreo.oracleVerifier (plonkCircuit ix)).rbrSoundness {q | ∃ z, circuitRelation ix q z}
       Set.univ (plonkError ix)
 
-theorem plonk_circuit_soundness :
-    (Choreo.oracleVerifier (plonkCircuit ix)).soundness
+theorem plonk_circuit_nonAdaptiveSoundness :
+    (Choreo.oracleVerifier (plonkCircuit ix)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | ∃ z, circuitRelation ix q z} Set.univ
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
@@ -863,15 +863,15 @@ theorem plonk_circuit_rbrKnowledgeSoundness :
     (Choreo.oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundness (circuitRelation ix)
       (fun _ _ out (_ : Unit) => out ∈ Set.univ) (plonkError ix)
 
-theorem plonk_circuit_knowledgeSoundnessWith :
-    (Choreo.oracleVerifier (plonkCircuit ix)).classicalKnowledgeSoundnessWith
+theorem plonk_circuit_nonAdaptiveKnowledgeSoundnessWith :
+    (Choreo.oracleVerifier (plonkCircuit ix)).nonAdaptiveKnowledgeSoundnessWith
       (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | circuitRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
       (plonkCircuitExtractor ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 
-theorem plonk_circuit_knowledgeSoundness :
-    (Choreo.oracleVerifier (plonkCircuit ix)).classicalKnowledgeSoundness
+theorem plonk_circuit_nonAdaptiveKnowledgeSoundness :
+    (Choreo.oracleVerifier (plonkCircuit ix)).nonAdaptiveKnowledgeSoundness
       (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | circuitRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
@@ -886,8 +886,8 @@ circuit relation into `wireRelation` with `honestWireTable` (`inputRelation_hone
 languages. A satisfying circuit witness gives a satisfying wire table by `inputRelation_honestWires`
 (`Assembly/Data.lean:144`), and a satisfying wire table decodes to a circuit witness by
 `relation_circuitExtractor` (`:105`), both with `inputRelation_iff_polynomialRelation` (`:87–102`).
-`plonk_circuit_rbrSoundness` and `plonk_circuit_soundness` then specialize `plonk_rbrSoundness` and
-`plonk_soundness`: the proofs rewrite by `oracleVerifier_plonkCircuit` and by the language equality
+`plonk_circuit_rbrSoundness` and `plonk_circuit_nonAdaptiveSoundness` then specialize `plonk_rbrSoundness` and
+`plonk_nonAdaptiveSoundness`: the proofs rewrite by `oracleVerifier_plonkCircuit` and by the language equality
 `{q | ∃ a, wireRelation ix q a} = {q | ∃ z, circuitRelation ix q z}`, which
 `Set.ext exists_wireRelation_iff` gives.
 
@@ -1137,7 +1137,7 @@ its bad events (`oracleVerifier_rbrSoundnessUsing_of_badEvents`, `Security/Impli
 between the claims of the seam table. `rbrSoundnessUsing_bind` composes lines 2 to 5 into
 `plonkAfterWitness_rbrSoundness`, with the two set equalities of section 4.6 at the seams.
 `attachWitness_rbrSoundnessUsing` (`AttachWitness.lean:150`) adds line 1.
-`soundness_of_rbrSoundnessUsing_le` and `sum_plonkError_le` give `plonk_soundness`.
+`nonAdaptiveSoundness_of_rbrSoundnessUsing_le` and `sum_plonkError_le` give `plonk_nonAdaptiveSoundness`.
 
 **Knowledge.** `attachWitness_bind_extractAlong` (`AttachWitness.lean:179`) applied to
 `plonkAfterWitness_rbrSoundness` and the pointwise `hL` of section 6.1 gives `plonk_extractAlong`.
@@ -1343,7 +1343,7 @@ prove more general results than PLONK needs, and the blueprint states them
 |---|---|---|
 | zero test over any certified finite domain | generalized: `zeroTest` takes `FiniteDomainQuotient.Domain`, and the subgroup domain is an instance (section 4.5) | cheap: the honest quotient, the degree lemma and the probability bound already work over any finite set |
 | zero test on one polynomial oracle | generalized: `Residual.ofOracle` is that input (section 4.1) | cheap: a residual whose evaluator makes one query |
-| zero test, fixed-prefix round-by-round knowledge and ordinary knowledge with the named extractor `rbrExtractor.foldExtractor` (`Component/QuotientZeroTest.lean:164`, `:264`) | generalized: `zeroTest_rbrKnowledgeSoundness`, and `zeroTest_knowledgeSoundnessWith` for the named constant extractor `fun _ _ _ => OptionT.mk (pure (some ()))` (section 4.5) | cheap: `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`, then the explicit-state #1766 bridge on `toKnowledgeStateFunction`; the round-by-round statement becomes nodewise, and both extractors return the only witness `()` |
+| zero test, fixed-prefix round-by-round knowledge and ordinary knowledge with the named extractor `rbrExtractor.foldExtractor` (`Component/QuotientZeroTest.lean:164`, `:264`) | generalized: `zeroTest_rbrKnowledgeSoundness`, and `zeroTest_nonAdaptiveKnowledgeSoundnessWith` for the named constant extractor `fun _ _ _ => OptionT.mk (pure (some ()))` (section 4.5) | cheap: `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`, then the explicit-state #1766 bridge on `toKnowledgeStateFunction`; the round-by-round statement becomes nodewise, and both extractors return the only witness `()` |
 | batching with a zero-evading generator over any seed type with `[SampleableType S]` | generalized: `generatorBatch G`, with `powerBatch` as the instance, and the same single instance on `S` (section 4.4) | cheap: `prob_zeroOn_generatorBatch_le_of_pointwise` and `prob_zeroOn_generatorBatch_le` already take `G` and only `[SampleableType S]` |
 | batching on an arbitrary finite domain | generalized: `H` is any `Finset F` | cheap: no lemma uses the subgroup |
 | batching, fixed-prefix round-by-round knowledge | generalized: `generatorBatch_rbrKnowledgeSoundness` | cheap: the same `Unit` lemma |
@@ -1533,7 +1533,7 @@ depend on PR 0 and can start at once.
    - **3b. `feat(vanishing-check): residuals, generator batching and the zero test over finite
      domains`.** `ArkLib/ProofSystem/VanishingCheck/Univariate/{Residual,GeneratorBatch,ZeroTest}.lean`
      with the contracts of sections 4.1, 4.4 and 4.5, including the knowledge theorems,
-     `zeroTestDecoder` and `zeroTest_knowledgeSoundnessWith`, and
+     `zeroTestDecoder` and `zeroTest_nonAdaptiveKnowledgeSoundnessWith`, and
      `GeneratorBatch.batchLT` with `batchLT_toPoly` in `Data/Polynomial/GeneratorBatch.lean`. Adds
      `extractAlong_toKnowledgeStateFunction` to
      `Interactive/Security/RoundByRound/KnowledgeOfSoundness.lean`.
@@ -1549,7 +1549,7 @@ depend on PR 0 and can start at once.
    `Residuals.lean` holds `permResidual`, `plonkResiduals`, `plonkBatch`, `plonkBatch_toPoly` and
    `plonkEval`. Theorems: `plonk_eq_bind`, `plonkAfterWitness_eq_bind`, `eval_plonk`,
    `eval_plonk_residuals`, `copyFingerprint_rbrSoundness`, `plonkAfterWitness_rbrSoundness`,
-   `plonk_rbrSoundness`, `plonk_soundness`, `sum_plonkError_le`, `plonk_rbrKnowledgeSoundness`,
+   `plonk_rbrSoundness`, `plonk_nonAdaptiveSoundness`, `sum_plonkError_le`, `plonk_rbrKnowledgeSoundness`,
    `plonk_extractAlong`. The sampler equation comes from `uniformDraw_append`, and a test checks
    the composed node errors on the actual protocol. `ArkLibTest/ProofSystem/Plonk/Protocol.lean`
    runs the honest prover and the verifier with `#eval` over `ZMod` on a small circuit, reads back
@@ -1559,11 +1559,11 @@ depend on PR 0 and can start at once.
    sampler. Depends on PRs 1 and 3c.
 5. **`feat(plonk): completeness and straight-line knowledge soundness of PLONK, for wires and
    circuits`.** `Plonk/Security.lean` and `Plonk/Circuit.lean`. Theorems:
-   `copyFingerprint_completeOutside`, `plonk_completeness`, `plonk_knowledgeSoundnessWith`,
-   `plonk_knowledgeSoundness`, `oracleVerifier_plonkCircuit`, `plonk_completeness_circuit`,
-   `exists_wireRelation_iff`, `plonk_circuit_rbrSoundness`, `plonk_circuit_soundness`,
+   `copyFingerprint_completeOutside`, `plonk_completeness`, `plonk_nonAdaptiveKnowledgeSoundnessWith`,
+   `plonk_nonAdaptiveKnowledgeSoundness`, `oracleVerifier_plonkCircuit`, `plonk_completeness_circuit`,
+   `exists_wireRelation_iff`, `plonk_circuit_rbrSoundness`, `plonk_circuit_nonAdaptiveSoundness`,
    `plonk_circuit_extractAlong`, `plonk_circuit_rbrKnowledgeSoundness`,
-   `plonk_circuit_knowledgeSoundnessWith`, `plonk_circuit_knowledgeSoundness`, with the
+   `plonk_circuit_nonAdaptiveKnowledgeSoundnessWith`, `plonk_circuit_nonAdaptiveKnowledgeSoundness`, with the
    definitions `plonkExtractor`, `plonkDecoder`, `plonkOutputRelation`, `circuitRelation`,
    `honestWireTable`, `circuitWitness`, `plonkCircuit` and `plonkCircuitExtractor`. Adds
    `KnowledgeStateFunction.widen`, `BoundedAtPrefixDraw.widen`, `extractAlong_comap` and `extractAlong_widen`
@@ -1594,16 +1594,16 @@ depend on PR 0 and can start at once.
      Lines 52–54 (`oracleVerifier_rbrKnowledgeSoundnessWith`, `error`, `sum_error`,
      `transcriptExtractor`, `oracleVerifier_knowledgeSoundnessWith`) become
      `plonk_rbrKnowledgeSoundness`, `plonkError`, `sum_plonkError_le`, `plonkExtractor` and
-     `plonk_knowledgeSoundnessWith`. The circuit theorem (lines 79–90) cites `Plonk.relation`,
+     `plonk_nonAdaptiveKnowledgeSoundnessWith`. The circuit theorem (lines 79–90) cites `Plonk.relation`,
      `plonkCircuit`, `circuitRelation`, `plonk_circuit_rbrKnowledgeSoundness`,
-     `plonk_circuit_extractAlong` and `plonk_circuit_knowledgeSoundnessWith`, and its text states
+     `plonk_circuit_extractAlong` and `plonk_circuit_nonAdaptiveKnowledgeSoundnessWith`, and its text states
      nodewise round-by-round knowledge soundness, the extractor equation and knowledge soundness
      with error `(7N − 3) / |F|`.
    - **Blueprint, components.** In `blueprint/src/proof_systems/simple_protocols.tex`, repoints
      `def:quotient_zero_test` (lines 207–227) and its theorem to
      `VanishingCheck.Univariate.zeroTest`, `Residual.ofOracle`, `FiniteDomainQuotient.Domain`,
      `zeroTest_perfectlyComplete`, `zeroTest_rbrKnowledgeSoundness` and
-     `zeroTest_knowledgeSoundnessWith`, and states the round-by-round claim as nodewise.
+     `zeroTest_nonAdaptiveKnowledgeSoundnessWith`, and states the round-by-round claim as nodewise.
      `def:generator_batch` and its theorem (lines 233–253) stay.
      The `SendSingleWitness` and `SendWitness` entries (lines 43–119) cite the generic
      `Component/SendWitness.lean`, which stays.

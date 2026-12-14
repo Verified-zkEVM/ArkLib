@@ -19,7 +19,8 @@ import ArkLib.Interactive.Security.Implications.RoundByRound
    `StageChain.RbrSoundnessStages.iterateDown`, error bounds below one from
    `StageChain.RbrSoundnessStages.iterateDown_errorsLE` and `error_le`, challenge counts from
    `card_challengeNodesOn_countdown_le`, and soundness from
-   `OracleVerifier.soundness_of_rbrSoundnessUsing_uniform`, checked against concrete values.
+   `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`, checked against concrete
+   values.
 5. Axiom-cleanliness guards (`Lean.collectAxioms`).
 -/
 
@@ -851,26 +852,27 @@ theorem guessDownFin4_card_two
 
 /-- Soundness of the `k`-segment guessing chain over `Fin 4` with error `k • (1 / 4)`, from the
 composed RBR soundness of `guessDownStages`, the bound `guessDownFin4_error_le`, and the count
-`guessDownChain_card_le`, through `OracleVerifier.soundness_of_rbrSoundnessUsing_uniform`. -/
-theorem guessDownFin4_soundness (k : ℕ) :
-    (guessDownChain (fun _ => Fin 4) k).verifier.soundness
+`guessDownChain_card_le`, through
+`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`. -/
+theorem guessDownFin4_nonAdaptiveSoundness (k : ℕ) :
+    (guessDownChain (fun _ => Fin 4) k).verifier.nonAdaptiveSoundness
       (.ofStateless ⟨(guessDownChain (fun _ => Fin 4) k).chain.draw⟩) guessLang guessLang
       (k • (1 / 4)) :=
-  OracleVerifier.soundness_of_rbrSoundnessUsing_uniform
+  OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform
     ((guessDownStages (fun _ => Fin 4) k).composed (guessDownChain (fun _ => Fin 4) k))
     (guessDownFin4_error_le k) (guessDownChain_card_le _ k)
 
 /-- Soundness of the two-segment guessing chain over `Fin 4` with error
 `2 • (1 / 4) = 1 / 2`, which is below one. -/
-theorem guessDownFin4_soundness_two :
-    (guessDownChain (fun _ => Fin 4) 2).verifier.soundness
+theorem guessDownFin4_nonAdaptiveSoundness_two :
+    (guessDownChain (fun _ => Fin 4) 2).verifier.nonAdaptiveSoundness
       (.ofStateless ⟨(guessDownChain (fun _ => Fin 4) 2).chain.draw⟩) guessLang guessLang
       (1 / 2) := by
   have h4 : (4 : ℝ≥0∞) = 2 * 2 := by norm_num
   have h2 : (2 • (1 / 4 : ℝ≥0∞)) = 1 / 2 := by
     rw [nsmul_eq_mul, Nat.cast_ofNat, h4, one_div, one_div, ENNReal.mul_inv (by simp) (by simp),
       ← mul_assoc, ENNReal.mul_inv_cancel (by simp) (by simp), one_mul]
-  simpa only [h2] using guessDownFin4_soundness 2
+  simpa only [h2] using guessDownFin4_nonAdaptiveSoundness 2
 
 /-- Routing check, first challenge: in the two-segment chain over `R k = Fin (k + 2)`, the first
 stage guesses in `Fin 3`, so the error at its challenge is `1 / 3`, not the second stage's
@@ -928,14 +930,14 @@ run_cmd do
       ``Interactive.StageChain.RbrSoundnessStages.iterateDown_errorsLE,
       ``Interactive.StageChain.RbrSoundnessStages.error_le,
       ``Interactive.card_challengeNodesOn_countdown_le,
-      ``Interactive.OracleVerifier.soundness_of_rbrSoundnessUsing_uniform,
+      ``Interactive.OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform,
       ``Security.RoundByRoundCompositionTests.guessDownChain_card_le,
       ``Security.RoundByRoundCompositionTests.guessDownStages_errorsLE,
       ``Security.RoundByRoundCompositionTests.guessDownFin4_error_le,
       ``Security.RoundByRoundCompositionTests.guessDownFin4_error_first,
       ``Security.RoundByRoundCompositionTests.guessDownFin4_card_two,
-      ``Security.RoundByRoundCompositionTests.guessDownFin4_soundness,
-      ``Security.RoundByRoundCompositionTests.guessDownFin4_soundness_two,
+      ``Security.RoundByRoundCompositionTests.guessDownFin4_nonAdaptiveSoundness,
+      ``Security.RoundByRoundCompositionTests.guessDownFin4_nonAdaptiveSoundness_two,
       ``Security.RoundByRoundCompositionTests.guessDownFinSucc_error_first,
       ``Security.RoundByRoundCompositionTests.guessDownFinSucc_error_second] do
     for ax in ← Lean.collectAxioms decl do

@@ -200,20 +200,20 @@ example : (Choreo.oracleVerifier (zeroTest P D₂)).rbrSoundness (P.language D�
   rw [← error_eq]
   exact zeroTest_rbrSoundness P D₂ card₂
 
-example : (Choreo.oracleVerifier (zeroTest P D₁)).classicalKnowledgeSoundness
+example : (Choreo.oracleVerifier (zeroTest P D₁)).nonAdaptiveKnowledgeSoundness
     (.ofStateless ⟨Choreo.uniformDraw _⟩)
     {q : (Unit × CPolynomial.DegreeLT F 5) × Unit | q.1 ∈ P.language D₁.points} Set.univ
     (zeroTestDecoder P D₁) (4 / 13) := by
   rw [← error_eq]
-  exact zeroTest_knowledgeSoundness P D₁ card₁
+  exact zeroTest_nonAdaptiveKnowledgeSoundness P D₁ card₁
 
 -- The security theorems rest on the standard axioms only. The check accepts any subset of them.
 run_cmd do
   for decl in [``VanishingCheck.Univariate.zeroTest_perfectlyComplete,
       ``VanishingCheck.Univariate.zeroTest_rbrSoundness,
       ``VanishingCheck.Univariate.zeroTest_rbrKnowledgeSoundness,
-      ``VanishingCheck.Univariate.zeroTest_knowledgeSoundnessWith,
-      ``VanishingCheck.Univariate.zeroTest_knowledgeSoundness] do
+      ``VanishingCheck.Univariate.zeroTest_nonAdaptiveKnowledgeSoundnessWith,
+      ``VanishingCheck.Univariate.zeroTest_nonAdaptiveKnowledgeSoundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

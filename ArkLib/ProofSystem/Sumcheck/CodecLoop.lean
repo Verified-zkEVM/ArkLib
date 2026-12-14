@@ -38,7 +38,7 @@ Security follows from the one-round theorems through the theorems about `Choreo.
 for the plain loop. The loop is perfectly complete when the codec is lawful for the grid rule
 (`sumcheckWith_perfectlyComplete`). It is round-by-round sound with error `deg / |R|` at every
 challenge, and sound with error `n * deg / |R|`, for every codec (`sumcheckWith_rbrSoundness`,
-`sumcheckWith_soundness`).
+`sumcheckWith_nonAdaptiveSoundness`).
 
 ## Main definitions
 
@@ -61,7 +61,7 @@ challenge, and sound with error `n * deg / |R|`, for every codec (`sumcheckWith_
   codec is lawful for the grid rule.
 * `Sumcheck.Summand.sumcheckWith_rbrSoundness`: round-by-round soundness with error
   `deg / |R|` at every challenge, for every codec.
-* `Sumcheck.Summand.sumcheckWith_soundness`: soundness with error `n * deg / |R|`.
+* `Sumcheck.Summand.sumcheckWith_nonAdaptiveSoundness`: soundness with error `n * deg / |R|`.
 * `Sumcheck.Summand.sumcheckWith_rbrKnowledgeSoundness`: round-by-round knowledge
   soundness with witness `Unit`.
 -/
@@ -292,11 +292,11 @@ theorem sumcheckWith_rbrSoundness (n : ℕ) :
 a finite commutative semiring satisfying `IsDomain R` and the challenges are uniform. The errors of
 `sumcheckWith_rbrSoundness` sum to this bound along every path
 (`Codec.sum_challengeNodesOn_sumcheckRbrError_le`). -/
-theorem sumcheckWith_soundness (n : ℕ) :
-    (Choreo.oracleVerifier (S.sumcheckWith D C n)).soundness
+theorem sumcheckWith_nonAdaptiveSoundness (n : ℕ) :
+    (Choreo.oracleVerifier (S.sumcheckWith D C n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩) (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundnessUsing_le (S.sumcheckWith_rbrSoundness D C n)
+  Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (S.sumcheckWith_rbrSoundness D C n)
     (C.sum_challengeNodesOn_sumcheckRbrError_le n)
 
 /-- **Round-by-round knowledge soundness of the loop with a codec**, with witness `Unit` and the

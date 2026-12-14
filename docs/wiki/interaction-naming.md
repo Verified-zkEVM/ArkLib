@@ -20,11 +20,11 @@ Then explain implementation details and restrictions. For example, say "the prov
 strategy, including its private memory" before referring to a continuation. Say "interpret
 the output oracles using this execution's inputs and messages" when explaining closing.
 
-Names such as `execute_append` or `soundness_append` are good choices when the namespace and
-statement identify the operation. Supporting lemmas may name the exact upstream operation, such
-as `appendFlat` or `splitPrefix`. Do not rename existing public APIs just to shorten their names;
-preserve useful distinctions and compatibility. Prefer sensible namespace placement and local
-qualified names to repeated `_root_` qualifiers when possible.
+Names such as `execute_append` or `nonAdaptiveSoundness_append` are good choices when the
+namespace and statement identify the operation. Supporting lemmas may name the exact upstream
+operation, such as `appendFlat` or `splitPrefix`. Do not rename existing public APIs just to
+shorten their names; preserve useful distinctions and compatibility. Prefer sensible namespace
+placement and local qualified names to repeated `_root_` qualifiers when possible.
 
 Review wording together with the theorem: identify the quantified prover, what is random, the
 winning event, which intermediate inputs need a bound, and whether effects may be reordered.
@@ -312,16 +312,64 @@ route a plain challenge at its erased node. For partial transcripts, `prefixToPl
 oracle and plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error.
 `OracleProtocolSpec.ofPlainOutcome` reads a plain outcome as an oracle outcome, and
 `Extractor.OutputDecoder.toPlain` and `Extractor.OracleStraightLine.toPlain` read an oracle
-decoder or extractor on plain transcripts. Classical soundness, classical knowledge soundness, and
-the round-by-round notions of an oracle verifier are defined through `OracleVerifier.toPlain`.
-`OracleVerifier.validAcceptance` reads `V.decisionOn` directly as a value
+decoder or extractor on plain transcripts. Non-adaptive soundness, non-adaptive knowledge
+soundness, and the round-by-round notions of an oracle verifier are defined through
+`OracleVerifier.toPlain`. `OracleVerifier.validAcceptance` reads `V.decisionOn` directly as a value
 (`validAcceptance_iff_verifyWith`), and `toPlain_validAcceptance_iff` equates it to
 `Verifier.validAcceptance` for `V.toPlain`. Lemmas that state the oracle notions directly end in
-`_iff` (`soundness_iff_classicalModel`, `rbrSoundnessUsing_iff`, `classicalKnowledgeSoundness_iff`).
+`_iff` (`nonAdaptiveSoundness_iff`, `rbrSoundnessUsing_iff`,
+`nonAdaptiveKnowledgeSoundness_iff`).
 Lemmas that compare the conditions on the two protocols end in `_toPlain_iff`
 (`OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff`).
 [Implementation notes, entries 28 and 29](../design/interaction-rebuild/IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
 list the definitions and `_iff` lemmas.
+
+## Adaptive and non-adaptive security names
+
+An unqualified soundness or knowledge-soundness name is the adaptive notion: the prover chooses the
+statement during its run. The two notions bound different bad events. Soundness bounds the
+probability that the chosen statement is outside the input language and the verifier accepts with
+an output in the output language. Knowledge soundness bounds, for the given class of adaptive
+provers, the probability that the verifier accepts, the decoded output pair is in the output
+relation, and the extractor finds no witness for the chosen statement in the input relation. This
+event can occur on a true statement as well. A notion that fixes the statement before the prover
+runs carries the prefix `nonAdaptive`, which draws attention to the restriction. Adversary models
+and extraction interfaces always carry a qualifier.
+
+| Kind | Adaptive | Non-adaptive |
+| --- | --- | --- |
+| Adversary model | `Verifier.adaptiveModel`, `adaptiveModelOn` | `Verifier.nonAdaptiveModel`, `OracleVerifier.nonAdaptiveModel` |
+| Extraction interface | `Verifier.adaptiveStraightLine`, `adaptiveStraightLineOn` | `nonAdaptiveStraightLine`, `nonAdaptiveTranscriptOnly`, `OracleVerifier.nonAdaptiveStraightLine` |
+| Soundness | `Verifier.soundness` | `Verifier.nonAdaptiveSoundness`, `nonAdaptiveSoundnessUsing`, `nonAdaptiveSoundnessWith`, `OracleVerifier.nonAdaptiveSoundness` |
+| Knowledge soundness | `Verifier.knowledgeSoundness`, `knowledgeSoundnessWith` | `Verifier.nonAdaptiveKnowledgeSoundness`, `nonAdaptiveKnowledgeSoundnessWith`, `nonAdaptiveKnowledgeSoundnessWithResources`, and the `OracleVerifier` forms |
+
+- **A theorem name follows its statement.** A theorem that states or assumes a non-adaptive notion
+  carries `nonAdaptive` in its name, as in `Fri.fri_nonAdaptiveSoundness`,
+  `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` and
+  `Verifier.append_nonAdaptiveSoundness_of_standalone`. An equivalence between an adaptive and a
+  non-adaptive statement names both sides, as in
+  `Verifier.knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness`.
+- **Adaptive implies non-adaptive, under sufficient conditions.** Both implications keep the
+  error `ε`, and their non-adaptive side pairs the world oracle with fresh uniform challenges.
+  `Verifier.nonAdaptiveSoundness_of_soundness` uses the identity embedding of the verifier's
+  oracles. `Verifier.nonAdaptiveKnowledgeSoundness_of_knowledgeSoundness` assumes the adaptive
+  notion for every adaptive prover and a decoder that does not depend on the statement, and it
+  needs a lawful, injective embedding. These conditions are sufficient, not necessary:
+  `Verifier.knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness` gives the
+  non-adaptive knowledge notion from the adaptive one stated only for tagged pure choosers, a
+  smaller class than every adaptive prover, and
+  `Verifier.soundness_adaptiveModelOn_ofProverStrategy_iff_nonAdaptiveModel` does the same for
+  soundness at a fixed prover output type. ArkLib proves no implication from a non-adaptive
+  notion to an adaptive one for the full class of adaptive provers.
+- **The textbook definition is non-adaptive.** Chiesa–Yogev Definition 13.1.2 fixes the statement
+  before the prover runs, so it corresponds to `Verifier.nonAdaptiveSoundness`.
+- **Oracle verifiers have no adaptive notions yet.** ArkLib has no adaptive model for oracle
+  verifiers, so `OracleVerifier.soundness` and `OracleVerifier.knowledgeSoundness` are not defined.
+- **Names outside this rule.** `NARG.Verifier.soundness` and `NARG.Verifier.knowledgeSoundness` are
+  adaptive and keep their names. The legacy layer under `ArkLib/OracleReduction/` keeps its own
+  `Verifier.soundness`. Completeness and the round-by-round notions keep their names.
+  `classicalProverToPlain` and `classicalProverOfPlain` translate provers with private coins over
+  `unifSpec`. Their prefix does not refer to the non-adaptive model.
 
 ## Round-by-round security names
 
@@ -363,12 +411,12 @@ state the headline with the uniform sampler `⟨uniformDraw p⟩`.
   `rbrKnowledgeSoundnessUsing_iff_prefixDraw` and
   `rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw`. An implication that
   assumes a state function locally bounded under any node draw also takes `Using`, as
-  `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` does.
+  `OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` does.
 - **`_uniform` on an implication bounds the errors.** A theorem such as
-  `Verifier.soundness_of_rbrSoundnessUsing_uniform` assumes that every node error is at most one
+  `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` assumes that every node error is at most one
   bound `e` and concludes with error `k • e`. The suffix says nothing about the draw. The Choreo
-  implications `Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness` and
-  `Choreo.classicalKnowledgeSoundnessWithResources_of_locallyBounded` give the same `k • e` bound
+  implications `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness` and
+  `Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded` give the same `k • e` bound
   for the uniform draw, without the suffix.
 - **Knowledge state functions follow the same rule.** `KnowledgeStateFunction.BoundedAt` and
   `LocallyBounded` bound the local error under a node draw. `BoundedAtPrefixDraw` and
@@ -459,7 +507,7 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | `ExecutionInterface.Idx`, `ExecutionInterface.Obj` | `ExecutionInterface.Index`, `ExecutionInterface.Realization` |
 | `ExecutionInterface.Out` | `ExecutionInterface.oracles` |
 | Unfolding `OracleVerifier.validAcceptance` | `OracleVerifier.validAcceptance_iff_verify` |
-| Unfolding `OracleVerifier.soundness` | `OracleVerifier.soundness_iff_classicalModel` |
+| Unfolding `OracleVerifier.nonAdaptiveSoundness` | `OracleVerifier.nonAdaptiveSoundness_iff_nonAdaptiveModel` |
 | Unfolding `OracleVerifier.rbrSoundness` (any draw) | `OracleVerifier.rbrSoundnessUsing_iff` |
 | Unfolding `OracleVerifier.rbrKnowledgeSoundness` (prefix draw), `rbrKnowledgeSoundnessOfNodes` | `rbrKnowledgeSoundnessPrefixDraw_iff`, `rbrKnowledgeSoundnessUsing_iff` |
 | `rbrSoundness` with a draw argument | `rbrSoundnessUsing`; `rbrSoundness` with no draw is now uniform |
@@ -469,7 +517,23 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | `KnowledgeStateFunction.BoundedAtOfNodes`, `LocallyBoundedOfNodes` | `BoundedAt`, `LocallyBounded` |
 | Choreo combinators `rbrSoundness_bind`, `rbrSoundness_repeatUp`, and their knowledge forms | `rbrSoundnessUsing_bind`, `rbrSoundnessUsing_repeatUp`, and so on |
 | Choreo combinators `rbrSoundness_repeatUp_uniform`, and the other `_uniform` combinators | `rbrSoundness_repeatUp`, and so on |
-| Unfolding `OracleVerifier.classicalKnowledgeSoundnessWith`, `classicalKnowledgeSoundness` | `classicalKnowledgeSoundnessWith_iff`, `classicalKnowledgeSoundness_iff` |
+| Unfolding `OracleVerifier.nonAdaptiveKnowledgeSoundnessWith`, `nonAdaptiveKnowledgeSoundness` | `nonAdaptiveKnowledgeSoundnessWith_iff`, `nonAdaptiveKnowledgeSoundness_iff` |
+| Fixed-statement models, interfaces and knowledge notions with the prefix `classical` | The same names with the prefix `nonAdaptive` |
+| The theorems `knowledgeSoundnessWith` and `knowledgeSoundness` about the `classical` resource notion, for `Verifier` and `OracleVerifier` | `nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundnessWith`, `.nonAdaptiveKnowledgeSoundness` |
+| `Verifier.soundness`, `OracleVerifier.soundness` (statement fixed), `soundnessUsing`, `soundnessWith` | `nonAdaptiveSoundness`, `nonAdaptiveSoundnessUsing`, `nonAdaptiveSoundnessWith` |
+| `Verifier.adaptiveKnowledgeSoundness`, `adaptiveKnowledgeSoundnessWith` | `Verifier.knowledgeSoundness`, `knowledgeSoundnessWith` |
+| Theorems about a fixed-statement notion, such as `fri_soundness` and `soundness_of_rbrSoundnessUsing` | `fri_nonAdaptiveSoundness`, `nonAdaptiveSoundness_of_rbrSoundnessUsing`, and so on |
+| `Verifier.append_soundness_of_standalone`, `_of_evalDistEq`, `_of_pure`, `_of_stateless` | `Verifier.append_nonAdaptiveSoundness_of_standalone` and the same suffixes |
+| `Legacy.knowledgeSoundnessWith_iff`, `knowledgeSoundness_iff`, `knowledgeSoundnessWith_of_legacy`, `knowledgeSoundness_of_legacy` | `Legacy.nonAdaptiveKnowledgeSoundnessWith_iff`, and so on |
+| `Legacy.oracleKnowledgeSoundnessWith_iff`, `oracleKnowledgeSoundness_iff`, and their `_of_legacy` forms | `Legacy.oracleNonAdaptiveKnowledgeSoundnessWith_iff`, and so on |
+| `Legacy.knowledgeSoundness_cast` | `Legacy.nonAdaptiveKnowledgeSoundness_cast` |
+| `Verifier.soundness_adaptiveModelOn_ofProverStrategy_iff` | `Verifier.soundness_adaptiveModelOn_ofProverStrategy_iff_nonAdaptiveModel` |
+| `Verifier.knowledgeSoundness_adaptiveStraightLineOn_ofProverStrategy_iff` | `Verifier.knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness` |
+
+The unqualified `Verifier.soundness` now lives in `ArkLib/Interactive/Security/Adaptive.lean`. A
+file that imports only `Security/Soundness.lean` and used the old fixed-statement
+`Verifier.soundness` either switches to `Verifier.nonAdaptiveSoundness` or imports
+`Security/Adaptive.lean` for the adaptive notion.
 
 For virtual oracles, rename old `mapSource` uses to `substSource` before renaming `rebase` to
 `mapSource`. Apply the same substitutions to associated theorem names and explicit `Tree` named arguments

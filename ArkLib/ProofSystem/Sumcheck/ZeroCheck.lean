@@ -113,7 +113,7 @@ of its `n` challenges, applies to it. The reduction is round-by-round sound with
   `Sumcheck.Summand.zeroCheckReduction_completeness`: the reduction is perfectly
   complete.
 * `Sumcheck.Summand.zeroCheckReduction_rbrSoundness`,
-  `Sumcheck.Summand.zeroCheckReduction_soundness`,
+  `Sumcheck.Summand.zeroCheckReduction_nonAdaptiveSoundness`,
   `Sumcheck.Summand.zeroCheckReduction_rbrKnowledgeSoundness`: the reduction is
   round-by-round sound with error `n / |R|` at `τ` and `(degG + 1) / |R|` at the challenge of
   every round, sound with error `n / |R| + n * (degG + 1) / |R|`, and round-by-round knowledge
@@ -465,13 +465,13 @@ is a finite integral domain and the challenges are uniform: on a claim about a s
 does not vanish on the cube, every prover makes the verifier output a true final claim about
 `G.eqWeighted` with at most this probability. The errors of `zeroCheckReduction_rbrSoundness` sum
 to this bound along every path (`sum_challengeNodesOn_zeroCheckReductionRbrError_le`). -/
-theorem zeroCheckReduction_soundness (n : ℕ) :
-    (Choreo.oracleVerifier (G.zeroCheckReduction n)).soundness
+theorem zeroCheckReduction_nonAdaptiveSoundness (n : ℕ) :
+    (Choreo.oracleVerifier (G.zeroCheckReduction n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (zeroCheckReductionProtocolSpec R degG n)⟩)
       (G.zeroCheckLanguage n) (G.eqWeighted.language ![0, 1] 0)
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * ((((degG + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundnessUsing_le (G.zeroCheckReduction_rbrSoundness n)
+  Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (G.zeroCheckReduction_rbrSoundness n)
     (sum_challengeNodesOn_zeroCheckReductionRbrError_le R degG n)
 
 /-- **Round-by-round knowledge soundness of `zeroCheckReduction`**, with witness `Unit` and the

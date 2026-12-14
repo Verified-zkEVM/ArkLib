@@ -215,7 +215,7 @@ example {m : Type → Type 1} [Monad m] [EvalDistSemantics m] {ι StmtIn : Type}
     (run : {α : Type} → OracleComp (ambient + challengeSpec plainRoles protocol) α → m α)
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
       (ε : ℝ≥0∞) : Prop :=
-  V.soundnessUsing run inputLanguage outputLanguage ε
+  V.nonAdaptiveSoundnessUsing run inputLanguage outputLanguage ε
 
 end LargeMonad
 

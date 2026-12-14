@@ -257,8 +257,8 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   the error.
 - `Choreo.rbrSoundnessUsing_bind`, `Choreo.rbrSoundnessUsing_bindPath`, `Choreo.rbrSoundnessUsing_repeatUp` and
   `Choreo.rbrSoundnessUsing_repeatDown` (`ArkLib/Interactive/Choreo/Soundness.lean`) compose
-  round-by-round soundness with per-round errors. `Choreo.soundness_repeatUp` and
-  `Choreo.soundness_repeatDown` give soundness with the summed errors.
+  round-by-round soundness with per-round errors. `Choreo.nonAdaptiveSoundness_repeatUp` and
+  `Choreo.nonAdaptiveSoundness_repeatDown` give soundness with the summed errors.
 - `Choreo.rbrKnowledgeSoundnessUsing_bind`, `Choreo.rbrKnowledgeSoundnessUsing_bindPath`,
   `Choreo.rbrKnowledgeSoundnessUsing_repeatUp` and `Choreo.rbrKnowledgeSoundnessUsing_repeatDown`
   (`ArkLib/Interactive/Choreo/Knowledge.lean`) compose round-by-round knowledge soundness with
@@ -284,11 +284,11 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   `ArkLibTest/Interactive/Choreo/FiatShamir.lean` follows a toy block from its `protocol`
   definition to a Fiat–Shamir knowledge statement, and applies the Fiat–Shamir corollary to two
   rounds of Sum-check with a positive error.
-- `Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
+- `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`
   (`ArkLib/Interactive/Choreo/Extraction.lean`) turns round-by-round knowledge soundness with the
-  sampler `Choreo.uniformDraw p` into classical straight-line knowledge soundness of the oracle
+  sampler `Choreo.uniformDraw p` into non-adaptive straight-line knowledge soundness of the oracle
   verifier, with every challenge drawn by `uniformDraw p` and error `k • e`. It applies
-  `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform`
+  `OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform`
   (`ArkLib/Interactive/Security/Implications/KnowledgeSoundness.lean`), whose extractor
   `KnowledgeStateFunction.oracleStraightLineExtractor` runs the backward maps of the knowledge
   state function along the transcript. It needs a decoder condition `hrel` like that of the
@@ -297,7 +297,7 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   `ArkLibTest/Interactive/Choreo/Extraction.lean` applies it to the toy block and to two rounds of
   Sum-check, with error `2 / 17`. It also runs the extractor of the first step of the toy block on
   concrete transcripts over `ZMod 17`.
-- `Choreo.classicalKnowledgeSoundnessWithResources_of_locallyBounded` is the measured form.
+- `Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded` is the measured form.
   It starts from a named `MeasuredKnowledgeStateFunction`, whose backward maps carry budgeted
   stage programs, and a budgeted program for `decode`. It gives the same error for the extractor
   `M.oracleStraightLineExtractor decode`. It also proves that the extractor returns the run of
@@ -328,7 +328,7 @@ them as the block composes the rounds (D17 §5 and §7):
 - `Fri.fri_rbrSoundness` applies `rbrSoundnessUsing_bind` to the final fold and the query
   round, and `rbrSoundness_repeatUp` to the fold rounds. It goes through the boundary
   languages `boundaryLanguage ω s d θ δ i` and `finalLanguage ω s d θ δ`, with the sampler
-  `uniformDraw (friProtocolSpec F n k l)`. `Fri.fri_soundness` sums the errors along a path.
+  `uniformDraw (friProtocolSpec F n k l)`. `Fri.fri_nonAdaptiveSoundness` sums the errors along a path.
 - The composition theorems index the relations and languages of a loop by `ℕ`, and FRI's are
   indexed by the boundary `i ≤ k`. A small wrapper (`foldRelNat`, `boundaryLanguageNat`) extends
   them past `k`, and a lemma rewrites it back at every boundary that FRI meets. The statements of
@@ -565,7 +565,8 @@ clause, and malformed scripts, also when another macro writes the script.
    `StageChain.Composed.append` and `StageChain.Composed.appendFree` compose stage chains in the
    same way. The security of the result follows from that of its parts:
    `StageChain.Provers.append` with `StageChain.Provers.completeness_append`,
-   `StageChain.RbrSoundnessStages.append` with `rbrSoundnessUsing_append` and `soundness_append`, and
+   `StageChain.RbrSoundnessStages.append` with `rbrSoundnessUsing_append` and
+   `nonAdaptiveSoundness_append`, and
    `StageChain.RbrKnowledgeStages.append` with `rbrKnowledgeSoundnessUsing_append`. Theorems that
    connect a block with `run` lines to the stage chain of its parts are intended, not existing.
 2. **An independent printer.** A command `#show_protocol s` would walk the elaborated `Choreo` term

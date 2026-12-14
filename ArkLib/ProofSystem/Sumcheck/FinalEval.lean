@@ -45,9 +45,9 @@ protocol
 It has no moves and draws no challenge. It accepts exactly the claims in `S.language D 0`
 (`decisionOn_finalCheck`). It is therefore perfectly complete from the true final claims
 (`finalCheck_perfectlyComplete`, `finalCheck_completeness`) and rejects every final claim outside
-the final language with probability one (`finalCheck_rbrSoundnessUsing`, `finalCheck_soundness`,
-both with error `0`). `S.checkedSumcheck D E n` (`Sumcheck/Checked.lean`) runs `E.finalCheck`
-after the rounds of Sum-check.
+the final language with probability one (`finalCheck_rbrSoundnessUsing`,
+`finalCheck_nonAdaptiveSoundness`, both with error `0`). `S.checkedSumcheck D E n`
+(`Sumcheck/Checked.lean`) runs `E.finalCheck` after the rounds of Sum-check.
 
 ## Main definitions
 
@@ -65,8 +65,8 @@ after the rounds of Sum-check.
   claim exactly when the constant summand is the target.
 * `Sumcheck.Summand.FinalEval.finalCheck_perfectlyComplete`,
   `FinalEval.finalCheck_completeness`, `FinalEval.finalCheck_rbrSoundnessUsing`,
-  `FinalEval.finalCheck_soundness`: the final check is perfectly complete and sound with error
-  `0`.
+  `FinalEval.finalCheck_nonAdaptiveSoundness`: the final check is perfectly complete and sound with
+  error `0`.
 
 ## Implementation notes
 
@@ -286,10 +286,10 @@ theorem finalCheck_rbrSoundnessUsing :
 
 /-- **Soundness of the final check** with error `0`: on every final claim outside
 `S.language D 0`, every prover makes the verifier accept with probability `0`. -/
-theorem finalCheck_soundness :
-    (oracleVerifier E.finalCheck).soundness (.ofStateless ⟨finalCheckDraw⟩) (S.language D 0)
-      Set.univ 0 := by
-  simpa using OracleVerifier.soundness_of_rbrSoundnessUsing_uniform (k := 0) (e := 0)
+theorem finalCheck_nonAdaptiveSoundness :
+    (oracleVerifier E.finalCheck).nonAdaptiveSoundness (.ofStateless ⟨finalCheckDraw⟩)
+      (S.language D 0) Set.univ 0 := by
+  simpa using OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform (k := 0) (e := 0)
     (E.finalCheck_rbrSoundnessUsing D) (fun _ => le_rfl) fun path => by
       rcases path with ⟨⟩
       simp
