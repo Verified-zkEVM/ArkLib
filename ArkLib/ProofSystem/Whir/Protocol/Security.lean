@@ -212,6 +212,40 @@ def closeExtract (S : CloseSpec F k C) (P : CloseBounds S A) (elems : List F)
   let msg : Fin (2 ^ n) → F := (Generic.Transcript.split (finalMessageSpec F n) _ sp.2).1.1
   foldLoopExtract S.R P.E P.thr S.dom elems k (⟨x.1, []⟩, x.2) sp.1 msg
 
+omit [Fintype F] [Fintype ι] [DecidableEq ι] in
+/-- With no bad seed, both closing checks certify every claim on the sent message. -/
+private theorem closeCheck_spec {O : OracleBundle} {Ch : Type} {t : ℕ}
+    (B : BatchSchedule F Ch t) (mode : CheckMode) (cls : List (LinearClaim F n))
+    (m : Fin (2 ^ n) → F) (o : O.Data) (tr : OracleTranscript (closeCheckSpec Ch mode))
+    (h : ∀ chk ∈ ((closeCheck (O := O) B mode (cls, m)).eval o tr).1, chk.holds = true)
+    (hb : ¬ (closeCheckBadEvents (O := O) B mode ((cls, m), o)).Occurs tr) :
+    ((closeCheck (O := O) B mode (cls, m)).eval o tr).2 = (m, o) ∧ AllHold cls m := by
+  cases mode with
+  | direct => exact ⟨rfl, of_decide_eq_true (h _ List.mem_cons_self)⟩
+  | batched =>
+    obtain ⟨seed, ⟨⟩⟩ := tr
+    have hlen : cls.length ≤ t := of_decide_eq_true (h _ List.mem_cons_self)
+    refine ⟨rfl, ?_⟩
+    have hc : AllHold (cls.take t) m := by
+      by_contra hn
+      exact hb (.inl ⟨hn, of_decide_eq_true (h _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩)
+    rwa [List.take_of_length_le hlen] at hc
+
+omit [Fintype F] [Fintype ι] [DecidableEq ι] in
+/-- Passing the read claims gives agreement with the folded word at each sampled position. -/
+private theorem close_agree (S : CloseSpec F k C) (hist : List (S.R.PreChal × S.R.Chal))
+    (o : (wordSlot F ι k).bundle.Data) (pos : List ι) (m : Fin (2 ^ n) → F)
+    (h : AllHold ((readColumnsWord (W := Fin (2 ^ n) → F) S.R S.dom C k
+      ⟨hist, pos, none, []⟩).eval o ⟨⟩).2.1.claims m) :
+    ∀ p ∈ pos, C.enc m p = closeVirtualWord S hist o p := by
+  rw [readColumnsWord, eval_readColumns] at h
+  change AllHold ([] ++ readClaims C (R := S.R) ⟨hist, pos, none, []⟩
+    (List.ofFn fun i : Fin pos.length => closeVirtualWord S hist o pos[i.val])) m at h
+  rw [List.nil_append, List.ofFn_getElem_eq_map, readClaims] at h
+  dsimp only at h
+  rw [← List.map_prod_left_eq_zip, List.map_map] at h
+  exact fun _ hp => h _ (List.mem_map_of_mem hp)
+
 /-- **The terminal condition of the closing stage.** If every check of the stage holds and the
 output satisfies `whirOutRel`, then the extracted message is a candidate for the last word that
 satisfies the input claim, or a bad event of the stage occurs. -/
@@ -223,7 +257,45 @@ theorem closeStage_knowledgeTerminal (S : CloseSpec F k C) (P : CloseBounds S A)
     (hout : whirOutRel S.terminalMode
       (((closeStage S x.1).eval x.2 tr).2.1, ((closeStage S x.1).eval x.2 tr).2.2) w) :
     wordRel C k A x (closeExtract S P elems x tr w) ∨ (closeBadEvents S P x).Occurs tr := by
-  sorry
+  obtain ⟨tf, u, rfl⟩ := split_stages tr
+  obtain ⟨⟨msg, ⟨⟩⟩, v, rfl⟩ := split_stages u
+  obtain ⟨⟨ch, ⟨⟩⟩, y, rfl⟩ := split_stages v
+  obtain ⟨⟨⟩, z, hy⟩ := split_stages y
+  subst y
+  obtain ⟨tc, ⟨⟩, rfl⟩ := split_stages z
+  refine or_iff_not_imp_right.mpr fun hb => ?_
+  simp only [closeBadEvents, good_stages, Generic.Transcript.split_append, eval_foldLoop] at hb
+  obtain ⟨hf, -, hp, -, hb, -⟩ := hb
+  simp only [closeStage, eval_stages, Generic.Transcript.split_append, eval_foldLoop] at hchk hout
+  erw [eval_finalMessage, eval_positions] at hchk hout
+  let fs := foldLoopEval S.R k ⟨x.1, []⟩ tf
+  let rs := ((readColumnsWord (W := Fin (2 ^ n) → F) S.R S.dom C k
+    ⟨fs.history, S.order.order ch, none, []⟩).eval x.2 ⟨⟩).2.1
+  have hor : ((readColumnsWord (W := Fin (2 ^ n) → F) S.R S.dom C k
+      ⟨fs.history, S.order.order ch, none, []⟩).eval x.2 ⟨⟩).2.2 = x.2 := by
+    rw [readColumnsWord, eval_readColumns]
+  erw [hor] at hchk hout
+  obtain ⟨heq, hall⟩ := closeCheck_spec (O := (wordSlot F ι k).bundle) S.checkBatch
+    S.checkMode rs.claims msg x.2 tc (fun c h => hchk c (by
+      simp only [List.mem_append]
+      exact .inr (.inr (.inr (.inr (.inl h)))))) hb
+  erw [heq] at hchk hout
+  erw [eval_terminal] at hchk hout
+  have hcl : fs.claim.Holds msg := by
+    have hc : S.terminalMode = .deferred ∨ fs.claim.Holds msg :=
+      of_decide_eq_true (hchk _ (by
+        simp only [List.mem_append]
+        exact .inr (.inr (.inr (.inr (.inr List.mem_cons_self))))))
+    rcases hc with hd | hc
+    · unfold whirOutRel terminalOutRel at hout
+      rw [ite_eq_left hd] at hout
+      exact hout.2
+    · exact hc
+  simp only [closeExtract, Generic.Transcript.split_append]
+  refine foldLoop_word S.R P.E hsec.encoding S.dom hsec.dom hsec.degree hsec.card P.thr rfl
+    hsec.rowLift hsec.witnessLift elems helems x tf msg hcl ?_ hf
+  by_contra hn
+  exact hp (.inl ⟨hn, close_agree S fs.history x.2 (S.order.order ch) msg hall⟩)
 
 /-- **The state function of the closing stage**, from `wordRel C k A` to `whirOutRel`: the
 bad-event state function of `closeStage S` with the bad events `closeBadEvents` and the extractor
@@ -286,7 +358,15 @@ theorem closeRbrError_sum_le (S : CloseSpec F k C) (P : CloseBounds S A)
     (path : FreeM.Path (closeSpec S)) :
     ∑ c ∈ challengeNodesOn oracleRoles (closeSpec S) path, closeRbrError S P c ≤
       closeErrorSum S P := by
-  sorry
+  simp only [closeRbrError, sum_challengeNodesOn_combineDraw, Finset.sum_const_zero, zero_add,
+    add_zero, closeErrorSum, add_assoc]
+  refine add_le_add (foldLoopError_sum_le _ _ _ _) (add_le_add (sum_singleChallenge _ _).le ?_)
+  suffices ∀ (mode : CheckMode) (p : FreeM.Path (closeCheckSpec S.CheckChal mode)),
+      ∑ c ∈ challengeNodesOn oracleRoles (closeCheckSpec S.CheckChal mode) p,
+        closeCheckError S.checkBatch mode c ≤ closeCheckErrorSum S.checkBatch mode from this _ _
+  rintro (_ | _) p
+  · simp [closeCheckError, closeCheckErrorSum]
+  · exact (sum_singleChallenge _ _).le
 
 /-- **The state function of the closing stage is locally bounded**, with the uniform sampler and
 the errors `closeRbrError`. -/
@@ -296,7 +376,43 @@ theorem closeStageKnowledgeStateFunction_locallyBounded (S : CloseSpec F k C)
     KnowledgeStateFunction.LocallyBoundedOfNodes
       (closeStageKnowledgeStateFunction S P hsec elems helems)
       ⟨uniformDraw (closeSpec S)⟩ (closeRbrError S P) := by
-  sorry
+  unfold closeStageKnowledgeStateFunction
+  refine locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
+  unfold closeBadEvents closeRbrError
+  refine boundedUniform_append
+    (foldLoopBadEvents_bounded S.R P.E P.d A S.dom P.foldErr P.foldList hsec.mca
+      hsec.claimSoundness hsec.foldList k le_rfl _) (fun tr₁ => ?_) _
+  refine boundedUniform_append (fun _ => BadEventTree.bounded_none _) (fun tr₂ => ?_)
+  refine boundedUniform_append ?_ (fun tr₃ => ?_)
+  · intro u
+    obtain ⟨inst, _, rfl⟩ := uniformNext u
+    refine ⟨?_, fun _ _ => trivial⟩
+    let fs := ((foldLoop (B := (wordSlot F ι k).bundle) S.R k ⟨x.1, []⟩).eval x.2 tr₁).2.1
+    let v := closeVirtualWord S fs.history x.2
+    let good := univ.filter fun p => C.enc tr₂.1 p = v p
+    by_cases h : CloseTo C (P.thr 0) v tr₂.1
+    · exact (prEvent_mono _ _ (fun _ => False) fun _ hb => hb.1 h).trans
+        ((prEvent_false _).le.trans zero_le)
+    refine le_trans ?_ (hsec.miss good (lt_of_not_ge h))
+    refine (prEvent_mono _ _ (fun ch => ∀ p ∈ S.sampler.sample ch, p ∈ good) ?_).trans ?_
+    · intro ch hb p hp
+      rw [← S.order.sample_eq] at hp
+      exact mem_filter.mpr ⟨mem_univ _, hb.2 p hp⟩
+    · change Pr{let ch ← $ᵗ S.PosChal}[∀ p ∈ S.sampler.sample ch, p ∈ good] ≤ _
+      rw [SampleableType.prEvent_uniformSample]
+      apply le_of_eq
+      unfold PositionSampler.missCount
+      congr! 4
+  refine boundedUniform_append (fun _ => BadEventTree.bounded_none _) (fun tr₄ => ?_)
+  refine boundedUniform_append ?_ (fun _ _ => trivial)
+  generalize hm : S.checkMode = mode
+  cases mode with
+  | direct => exact fun _ => trivial
+  | batched =>
+    intro u
+    obtain ⟨inst, _, rfl⟩ := uniformNext u
+    exact ⟨prob_finalCheckBatchedOfListBad_le (O := (wordSlot F ι k).bundle)
+      S.checkBatch (hsec.zeroEvading hm) _ (hsec.reachable hm _ _), fun _ _ => trivial⟩
 
 end Close
 
@@ -305,6 +421,26 @@ end Close
 section Levels
 
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
+
+/-- Uniform local bounds compose when the suffix sampler can vary with the prefix path. -/
+private theorem boundedUniform_bind {In Mid Out : OracleBundle} {X Y Z P Q R A B C : Type}
+    {p q : OracleProtocolSpec} (s : Choreo.OracleScript X In Y Mid p P Q)
+    (t : Choreo.OracleScript Y Mid Z Out q Q R) {r : X × In.Data → A → Prop}
+    {m : Y × Mid.Data → B → Prop} {z : Z × Out.Data → C → Prop}
+    {G : (oracleVerifier s).KnowledgeStateFunction (W := fun _ _ => B) r (fun _ _ => m)}
+    {H : (oracleVerifier t).KnowledgeStateFunction (W := fun _ _ => C) m (fun _ _ => z)}
+    {e : ChallengeNode oracleRoles p → ℝ≥0∞} {f : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (hg : ∀ u : HasUniformChallenges p, KnowledgeStateFunction.LocallyBoundedOfNodes G
+      ⟨u.uniform.draw⟩ e)
+    (hh : ∀ u : HasUniformChallenges q, KnowledgeStateFunction.LocallyBoundedOfNodes H
+      ⟨u.uniform.draw⟩ f)
+    (u : UniformChallenges (p.append fun _ => q)) :
+    KnowledgeStateFunction.LocallyBoundedOfNodes (bindKnowledgeStateFunction s t G H)
+      ⟨u.draw⟩ (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p (fun _ => q) e fun _ => f) := by
+  obtain ⟨v, w, rfl⟩ := splitUniform p q u
+  rw [UniformChallenges.draw_append]
+  exact locallyBoundedOfNodes_bindPathKnowledgeStateFunction (p₂ := fun _ => q)
+    s (fun _ => t) _ _ G (fun _ => H) _ _ (hg ⟨v⟩) fun path => hh ⟨w path⟩
 
 /-- **The bounds of a telescope** from the threshold `Ain` of the first word: for each level, the
 threshold of its new word and its bounds. -/
@@ -427,7 +563,17 @@ theorem whirLevelsKnowledgeStateFunction_locallyBounded (elems : List F)
     KnowledgeStateFunction.LocallyBoundedOfNodes
       (whirLevelsKnowledgeStateFunction elems helems Ls Ain Ps hs)
       ⟨uniformDraw (whirLevelsSpec Ls)⟩ (whirLevelsRbrError Ls Ain Ps) := by
-  sorry
+  rename_i u
+  revert u Ain
+  induction Ls with
+  | nil C =>
+    intro _ _ _ _ _ _ _ spine
+    cases spine
+  | cons L rest ih =>
+    intro u Ain Ps hs
+    exact boundedUniform_bind (levelStep L) (whirLevels rest)
+      (fun _ => levelStepKnowledgeStateFunction_locallyBounded L Ps.2.1 hs.1 elems helems)
+      (fun v => @ih v _ Ps.2.2 hs.2) u.uniform
 
 end Levels
 
@@ -524,7 +670,11 @@ theorem whirKnowledgeStateFunction_locallyBounded (W : WhirSpec F D k C)
     (elems : List F) (helems : ∀ a, a ∈ elems) :
     KnowledgeStateFunction.LocallyBoundedOfNodes (whirKnowledgeStateFunction W P hsec elems helems)
       ⟨uniformDraw (whirSpec W)⟩ (whirRbrError W P) := by
-  sorry
+  exact boundedUniform_bind (whirLevels W.levels) (closeStage W.close)
+    (fun _ => whirLevelsKnowledgeStateFunction_locallyBounded elems helems W.levels A
+      P.levels hsec.levels)
+    (fun _ => closeStageKnowledgeStateFunction_locallyBounded W.close P.close hsec.close
+      elems helems) _
 
 /-- **Round-by-round knowledge soundness of WHIR** ([ACFY24], Theorem 5.2), from
 `whirInRel C k A` to `whirOutRel`, with the uniform sampler and the errors `whirRbrError`. It is

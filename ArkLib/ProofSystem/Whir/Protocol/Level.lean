@@ -350,13 +350,178 @@ structure LevelComplete (L : LevelSpec F k k' C₀ C') (D D' : ℕ) : Prop where
   /-- The arity of the schedule fits the claims. -/
   arity : L.ArityFits
 
+/-- When a stage accepts and satisfies its output relation, it suffices to prove completeness
+of the remaining stages on each such output. -/
+theorem completeAfter {In Mid Out : OracleBundle} {X Y Z U V W : Type}
+    {p q : OracleProtocolSpec} {s : OracleScript X In Y Mid p U V}
+    {r : Set ((X × In.Data) × U)} {t : Set ((Y × Mid.Data) × V)}
+    (hs : PerfectlyComplete s r t) {x : X} {o : In.Data} {u : U} (hx : ((x, o), u) ∈ r)
+    {k : OracleScript Y Mid Z Out q V W} {out : Set ((Z × Out.Data) × W)}
+    (hk : ∀ y d v, ((y, d), v) ∈ t → ∀ a ∈ support (jointRun k y d v),
+      a.2.2 = some a.2.1.1 ∧ a.2.1 ∈ out) :
+    ∀ a ∈ support (((s x).bind k).jointRunAux u o true),
+      a.2.2 = some a.2.1.1 ∧ a.2.1 ∈ out :=
+  PerfectlyComplete.bind hs (fun z => hk z.1 z.2) (x, o) u hx
+
+/-- A read adds exactly one true claim per position and preserves the oracle and witness. -/
+theorem readColumns_counted {B : OracleBundle} {n : ℕ} (R : FoldingRound F ι n)
+    (dom : ι → F) (C : EvaluableCode F n ι) (k : ℕ) (M : OracleMap B (wordSlot F ι k).bundle)
+    (st : ReadStmt R) (o : B.Data) (m : Fin (2 ^ n) → F) :
+    PerfectlyComplete (readColumns (W := Fin (2 ^ n) → F) R dom C k M)
+      {x | x = ((st, o), m) ∧ ReadOk R dom C st (M.f o) m}
+      {x | AllHold x.1.1.claims m ∧ x.1.1.claims.length = st.claims.length + st.positions.length ∧
+        x.1.2 = o ∧ x.2 = m} := by
+  rintro ⟨st', o'⟩ m' ⟨he, hin⟩ obs hobs
+  cases he
+  obtain ⟨hok, hcls, -⟩ := readColumns_perfectlyComplete R dom C k M (fun _ _ => True)
+    (st, o) m ⟨hin, trivial⟩ obs hobs
+  have heval := eval_readColumns (W := Fin (2 ^ n) → F) R dom C k M st o
+  simp only [readColumns, withInputOracles, Choreo.eval, Prod.mk.injEq] at heval
+  simp only [jointRun, readColumns, withInputOracles, jointRunAux_finish,
+    mem_support_pure_iff] at hobs
+  subst obs
+  refine ⟨hok, hcls, ?_, rfl, rfl⟩
+  rw [heval.2.1]
+  simp [readClaims, readValues]
+
+omit [DecidableEq F] in
+/-- The sequence keeps the oracle and witness and adds one claim per answer index per step. -/
+private theorem oodSeq_counted {B : OracleBundle} {n : ℕ} {Ch Idx : Type}
+    (P : OutOfDomainSample F n Ch Idx) (s : ℕ) (idx : List Idx)
+    (o : B.Data) (m : Fin (2 ^ n) → F) :
+    PerfectlyComplete (oodSeq (B := B) P s idx)
+      {x | AllHold x.1.1 m ∧ x.1.1.length = 1 ∧ x.1.2 = o ∧ x.2 = m}
+      {x | AllHold x.1.1 m ∧ x.1.1.length = 1 + s * idx.length ∧ x.1.2 = o ∧ x.2 = m} := by
+  unfold oodSeq
+  refine PerfectlyComplete.repeatUp (m := .oracle) (T := fun _ => List (LinearClaim F n))
+    (B := fun _ => B) (W := fun _ => Fin (2 ^ n) → F)
+    (p := fun _ => oodStepSpec F Ch idx.length) s
+    (fun i => {x | AllHold x.1.1 m ∧ x.1.1.length = 1 + idx.length * i ∧
+      x.1.2 = o ∧ x.2 = m}) ?_ ?_
+  · rintro i ⟨cls, d⟩ w ⟨hcls, hlen, hd, hw⟩ a ha
+    dsimp only at hd hw hlen
+    subst d w
+    obtain ⟨hok, hhold, -⟩ := oodStep_perfectlyComplete (B := B) P idx (fun _ _ => True)
+      (cls, o) m ⟨hcls, trivial⟩ a ha
+    simp only [jointRun, oodStep, withInputOracles, jointRunAux_challenge, jointRunAux_send,
+      liftUnif_pure, pure_bind, jointRunAux_finish, simulateQ_pure, mem_support_bind_iff,
+      mem_support_pure_iff] at ha
+    obtain ⟨z, -, rfl⟩ := ha
+    refine ⟨hok, hhold, ?_, rfl, rfl⟩
+    change (cls ++ oodClaims P idx z (oodAnswer P idx z m)).length = _
+    simp [oodClaims, hlen, Nat.mul_succ, Nat.add_assoc]
+  · intro stmt w hin a ha
+    simp only [jointRun, withInputOracles, jointRunAux_finish, mem_support_pure_iff] at ha
+    subst a
+    rw [Nat.mul_comm idx.length s] at hin
+    exact ⟨rfl, hin⟩
+
+omit [DecidableEq F] in
+/-- The initial read statement contains the folded claim and all the true sample claims. -/
+private theorem oodStage_counted {B : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
+    {Ch Idx : Type} (P : OutOfDomainSample F n Ch Idx) (idx : List Idx) (mode : OodMode)
+    (fs : FoldStmt R n) (o : B.Data) (m : Fin (2 ^ n) → F) :
+    PerfectlyComplete (oodStage (B := B) (R := R) P idx mode)
+      {x | x = ((fs, o), m) ∧ fs.claim.Holds m}
+      {x | AllHold x.1.1.claims m ∧ x.1.1.claims.length = 1 + mode.samples * idx.length ∧
+        x.1.1.history = fs.history ∧ x.1.2 = o ∧ x.2 = m} := by
+  cases mode <;> simp only [oodStageSpec, oodStage] <;>
+    rintro ⟨fs', d⟩ w ⟨he, hc⟩ <;> cases he <;>
+    have hcls : AllHold [fs.claim] m := by simpa [AllHold]
+  case none =>
+    intro a ha
+    simp only [jointRun, withInputOracles, jointRunAux_finish] at ha
+    obtain rfl := (mem_support_pure_iff _ _).mp ha
+    exact ⟨rfl, hcls, by simp [OodMode.samples], rfl, rfl, rfl⟩
+  case block s =>
+    intro a ha
+    simp only [jointRun, oodBlock, Choreo.bind, bindPath, withInputOracles,
+      jointRunAux_challenge, jointRunAux_send, jointRunAux_verifierRun, jointRunAux_mapBundle,
+      liftUnif_pure, pure_bind, jointRunAux_finish, simulateQ_pure] at ha
+    obtain ⟨z, -, hz⟩ := (mem_support_bind_iff _ _ _).mp ha
+    obtain rfl := (mem_support_pure_iff _ _).mp hz
+    refine ⟨rfl, (allHold_append _ _ _).mpr ⟨hcls, ?_⟩, ?_, rfl, rfl, rfl⟩
+    · intro cl hcl
+      obtain ⟨i, -, hm⟩ := List.mem_flatMap.mp hcl
+      obtain ⟨j, rfl⟩ := List.mem_ofFn.mp hm
+      rfl
+    · simp [oodBlockClaims, oodClaims, OodMode.samples, List.map_const', Nat.add_comm]
+  case seq s =>
+    refine completeAfter (oodSeq_counted (B := B) P s idx o m) (x := [fs.claim])
+      ⟨hcls, rfl, rfl, rfl⟩ ?_
+    rintro cls d w ⟨hhold, hlen, hd, hw⟩ a ha
+    simp only [jointRun, withInputOracles, jointRunAux_finish, mem_support_pure_iff] at ha
+    subst a
+    exact ⟨rfl, hhold, hlen, rfl, hd, hw⟩
+
+omit [DecidableEq F] in
+/-- Replies preserve the pending claims and describe the encoded symbols at the positions. -/
+private theorem replyStage_honest {B : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
+    (C : EvaluableCode F n ι) (mode : ReplyMode) (st : ReadStmt R) (pos : List ι)
+    (o : B.Data) (m : Fin (2 ^ n) → F) :
+    PerfectlyComplete (replyStage (B := B) (R := R) C mode) {x | x = (((st, pos), o), m)}
+      {x | x.1.1.claims = st.claims ∧ x.1.1.positions = pos ∧ x.1.1.history = st.history ∧
+        (∀ syms, x.1.1.expected = some syms → syms = x.1.1.positions.map (C.enc m)) ∧
+        x.1.2 = o ∧ x.2 = m} := by
+  cases mode <;> simp only [replyStageSpec, replyStage] <;>
+    rintro ⟨⟨st', p⟩, d⟩ w he a ha <;> cases he <;>
+    simp only [jointRun, reply, Choreo.bind, bindPath, withInputOracles,
+      jointRunAux_send, jointRunAux_verifierRun, jointRunAux_mapBundle, liftUnif_pure, pure_bind,
+      jointRunAux_finish, simulateQ_pure] at ha <;>
+    obtain rfl := (mem_support_pure_iff _ _).mp ha <;>
+    exact ⟨rfl, rfl, rfl, rfl, by simp [VerifierComp.eval_monadPure], rfl, rfl⟩
+
 /-- **Perfect completeness of a level.** Under `LevelComplete`, an honest prover whose message
 satisfies the claim and is committed under the old code ends with a message that satisfies the
 batched claim and is committed under the new code. -/
 theorem levelStep_perfectlyComplete (L : LevelSpec F k k' C₀ C') {D D' : ℕ}
     (h : LevelComplete L D D') :
     Choreo.PerfectlyComplete (levelStep L) (honestRel C₀ k D) (honestRel C' k' D') := by
-  sorry
+  obtain ⟨E, hE, hdom, hcomp⟩ := h.encoding
+  rintro ⟨cl, o⟩ m ⟨hc, hr, ho⟩
+  refine completeAfter (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
+    L.R E hcomp k D h.headroom id (fun _ => True)) (x := ⟨cl, []⟩)
+    ⟨hc, hr, rfl, by rw [hE]; exact ho, trivial⟩ ?_
+  rintro fs f w ⟨hcl, hw, -, hf, -⟩
+  rw [hE, hdom] at hf
+  refine completeAfter (commit_perfectlyComplete (B := (wordSlot F ι k).bundle) C' k'
+    (fun x d v => x = fs ∧ d = f ∧ v = w)) ⟨rfl, rfl, rfl⟩ ?_
+  rintro fs' ⟨f', g⟩ w' ⟨⟨rfl, rfl, rfl⟩, hg⟩
+  refine completeAfter (oodStage_counted (B := (wordSlot F ι k).bundle.sum
+    (wordSlot F ι' k').bundle) L.ood L.oodIdx L.oodMode fs' (f', g) w') ⟨rfl, hcl⟩ ?_
+  rintro st d v ⟨hhold, hlen, hhist, hd, hv⟩
+  dsimp only at hd hv hhold hlen hhist hg
+  subst d v
+  refine completeAfter (positions_perfectlyComplete (B := (wordSlot F ι k).bundle.sum
+    (wordSlot F ι' k').bundle) L.order (fun x d v => x = st ∧ d = (f', g) ∧ v = w'))
+    ⟨rfl, rfl, rfl⟩ ?_
+  rintro ⟨st', pos⟩ d v ⟨⟨hst, hd, hv⟩, ch, hpos, -⟩
+  dsimp only at hst hd hv hpos
+  subst st' d v pos
+  refine completeAfter (replyStage_honest (B := (wordSlot F ι k).bundle.sum
+    (wordSlot F ι' k').bundle) C₀ L.replyMode st (L.order.order ch) (f', g) w') rfl ?_
+  rintro rs d v ⟨heq, hpos, hh, hann, hd, hv⟩
+  dsimp only at hd hv heq hpos hh hann
+  subst d v
+  refine completeAfter (readColumns_counted L.R L.dom C₀ k (OracleMap.fst _ _)
+    rs (f', g) w') ⟨rfl, by rw [hh, hhist]; exact hf, by rw [heq]; exact hhold, hann⟩ ?_
+  rintro ss d v ⟨hcls, hcount, hd, hv⟩
+  dsimp only at hcount hcls hd hv
+  subst d v
+  rw [heq, hpos, hlen] at hcount
+  have ha := h.arity ch
+  change ss.claims.length = L.claimCount ch at hcount
+  rw [← hcount] at ha
+  intro a ha'
+  cases hb : L.batchMode <;> rw [hb] at ha ha' <;>
+    simp only [jointRun, batchStage, jointRunAux_check, decide_eq_true ha, batchSeedOfList,
+      batchSeed, Choreo.bind, bindPath, jointRunAux_challenge, jointRunAux_verifierRun,
+      jointRunAux_mapBundle, jointRunAux_finish, withInputOracles, pure_bind, simulateQ_pure,
+      mem_support_bind_iff, mem_support_pure_iff] at ha' <;>
+    obtain ⟨ρ, -, rfl⟩ := ha' <;> refine ⟨rfl, ?_, h.rows _ hw, hg⟩
+  · exact AllHold.combine_nth (cls := ss.claims.take L.arity)
+      (by rw [List.take_of_length_le ha]; exact hcls) (L.batch.coeffs ρ)
+  · exact hcls.combine_nth (L.batch.coeffs ρ)
 
 end Completeness
 
@@ -587,6 +752,270 @@ def levelExtract (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout) (el
   foldLoopExtract L.R P.E P.thr L.dom elems k (⟨x.1, []⟩, x.2)
     (Generic.Transcript.split (foldLoopSpec L.R k) _ tr).1 w
 
+/-- A fold raises the agreement threshold by the loss of the round. -/
+theorem foldThr_succ {j k : ℕ} (A loss : ℕ) (hj : j < k) :
+    foldThr A k loss (j + 1) = foldThr A k loss j - loss := by
+  rw [foldThr, foldThr, show k - j = k - (j + 1) + 1 by omega, Nat.add_mul]
+  simp [← Nat.add_assoc]
+
+omit [Fintype F] [DecidableEq F] [Fintype ι] [DecidableEq ι] in
+/-- Appending a challenge pair folds the remaining column once more. -/
+private theorem foldTo_snoc {n j : ℕ} (R : FoldingRound F ι n) (z : F)
+    (hs : List (R.PreChal × R.Chal)) (h : hs.length + (j + 1) = k)
+    (p : R.PreChal × R.Chal) (col : Fin (2 ^ k) → F) :
+    R.foldTo z j (hs ++ [p]) col = R.foldColumn p.1 p.2 z (R.foldTo z (j + 1) hs col) := by
+  induction hs generalizing k with
+  | nil =>
+    simp only [List.length_nil, Nat.zero_add] at h
+    subst k
+    simp [FoldingRound.foldTo]
+  | cons q hs ih =>
+    cases k with
+    | zero => omega
+    | succ k => exact ih (by simp at h; omega) _
+
+omit [Fintype F] [DecidableEq F] [Fintype ι] [DecidableEq ι] in
+/-- With one row left, partial folding gives the value used by the read stage. -/
+private theorem foldTo_zero {n : ℕ} (R : FoldingRound F ι n) (z : F)
+    (hs : List (R.PreChal × R.Chal)) (col : Fin (2 ^ k) → F) (i : Fin (2 ^ 0)) :
+    R.foldTo z 0 hs col i = R.foldList z hs col := by
+  have hi : i = 0 := Fin.ext (by omega)
+  subst i
+  induction hs generalizing k with
+  | nil => simp [FoldingRound.foldTo, FoldingRound.foldList]
+  | cons p hs ih => cases k with
+    | zero => rfl
+    | succ k => exact ih _
+
+omit [DecidableEq ι] in
+/-- Outside the bad events, a close message satisfying the folded claim lifts through the loop. -/
+theorem foldLoop_lift {n A d : ℕ} (R : FoldingRound F ι n) (E : ProductEncoding F n ι)
+    (dom : ι → F) (hdom : ⇑E.dom = dom) (hd : d + 1 = 2 ^ n) (hc : 2 ^ n ≤ Fintype.card ι)
+    (thr : ℕ → ℕ) (ht : thr = foldThr A k R.loss)
+    (hr : ∀ j < k, R.RowLiftCompat E j d)
+    (hl : ∀ j < k, R.NonExceptionalWitnessLift E.dom j d (thr j))
+    (elems : List F) (he : ∀ a, a ∈ elems) (o : (wordSlot F ι k).bundle.Data)
+    (j : ℕ) (s : FoldStmt R (j + n)) (hlen : s.history.length + j = k)
+    (tr : OracleTranscript (foldLoopSpec R j)) (w : Fin (2 ^ n) → F)
+    (hcl : (foldLoopEval R j s tr).claim.Holds w)
+    (hw : CloseTo E.toEvaluableCode (thr 0)
+      (fun y => R.foldList (dom y) (foldLoopEval R j s tr).history (o y)) w)
+    (hb : ¬ (foldLoopBadEvents R E d thr dom j (s, o)).Occurs tr) :
+    foldRel R E j (thr j) (foldWord R dom j) (s, o)
+      (foldLoopExtract R E thr dom elems j (s, o) tr w) := by
+  induction j with
+  | zero =>
+    apply (foldLoopTail_knowledgeTerminal R E (thr 0) (foldWord R dom 0) (s, o) tr w
+      ?_).resolve_right hb
+    refine ⟨?_, ?_⟩
+    · change castMsg _ w ∈ candidates _ _ _ (fun y => R.foldTo (dom y) 0 s.history (o y))
+      simp_rw [show ∀ y, R.foldTo (dom y) 0 s.history (o y) =
+        fun _ => R.foldList (dom y) s.history (o y) from fun y => funext (foldTo_zero R _ _ _)]
+      exact (closeTo_iff_mem_candidates ..).mp hw
+    · simp only [AllHold, List.mem_singleton, forall_eq]
+      exact (LinearClaim.holds_cast (Nat.zero_add n).symm _ _).mpr hcl
+  | succ j ih =>
+    obtain ⟨pre, msg, ch, tail⟩ := tr
+    let p : R.PreChal × R.Chal := (pre, ch)
+    let s' : FoldStmt R (j + n) :=
+      ⟨R.updateClaim pre ch msg (s.claim.cast (Nat.add_right_comm j 1 n)), s.history ++ [p]⟩
+    have hj : j < k := by omega
+    have ht' : thr (j + 1) = thr j - R.loss := by
+      rw [ht, foldThr_succ A R.loss hj]
+    rw [foldLoopBadEvents] at hb
+    have hb' := mt (BadEventTree.occurs_append (roles := oracleRoles)
+      (p₁ := foldRoundSpec R) (p₂ := fun _ => foldLoopSpec R j)
+      (foldRoundBadEvents R E j d (thr j) (foldWord R dom (j + 1)) (s, o))
+      (fun t => foldLoopBadEvents R E d thr dom j
+        (((foldRoundAt (B := (wordSlot F ι k).bundle) R j s).eval o t).2.1, o))
+      ⟨pre, msg, ch, ⟨⟩⟩ tail).mpr hb
+    have h := ih s' (by simp [s']; omega) tail hcl hw (fun h => hb' (.inr h))
+    let f := foldWord R dom (j + 1) (s, o)
+    let g := fun x : FoldStmt R (j + n) × (wordSlot F ι k).bundle.Data =>
+      let q := x.1.history.getLast?.getD p
+      fun y => R.foldColumn q.1 q.2 (E.dom y) (f y)
+    have hg : FoldWordCompat R E j (fun _ => f) g := by
+      intro t a b m c y
+      simp [g]
+    have heq : g (s', o) = foldWord R dom j (s', o) := by
+      funext y
+      simp only [g, s', List.getLast?_append_cons, List.getLast?_singleton, Option.getD_some,
+        f, foldWord, hdom]
+      exact (foldTo_snoc R _ _ hlen p _).symm
+    rw [ht']
+    apply Or.resolve_right (foldRound_knowledgeTerminal R E j d (thr j) _ g elems hd hc
+      (hr j hj) (hl j hj) hg he (s, o) ⟨pre, msg, ch, ⟨⟩⟩ _ ?_) (fun h => hb' (.inl h))
+    exact ⟨heq.symm ▸ h.1, h.2⟩
+
+omit [DecidableEq ι] in
+/-- Starting with an empty history recovers the original word and threshold. -/
+theorem foldLoop_word {n A d : ℕ} {C : EvaluableCode F n ι}
+    (R : FoldingRound F ι n) (E : ProductEncoding F n ι) (hE : E.toEvaluableCode = C)
+    (dom : ι → F) (hdom : ⇑E.dom = dom) (hd : d + 1 = 2 ^ n) (hc : 2 ^ n ≤ Fintype.card ι)
+    (thr : ℕ → ℕ) (ht : thr = foldThr A k R.loss)
+    (hr : ∀ j < k, R.RowLiftCompat E j d)
+    (hl : ∀ j < k, R.NonExceptionalWitnessLift E.dom j d (thr j))
+    (elems : List F) (he : ∀ a, a ∈ elems)
+    (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
+    (tr : OracleTranscript (foldLoopSpec R k)) (w : Fin (2 ^ n) → F)
+    (hcl : (foldLoopEval R k ⟨x.1, []⟩ tr).claim.Holds w)
+    (hw : CloseTo C (thr 0)
+      (fun y => R.foldList (dom y) (foldLoopEval R k ⟨x.1, []⟩ tr).history (x.2 y)) w)
+    (hb : ¬ (foldLoopBadEvents R E d thr dom k (⟨x.1, []⟩, x.2)).Occurs tr) :
+    wordRel C k A x (foldLoopExtract R E thr dom elems k (⟨x.1, []⟩, x.2) tr w) := by
+  subst C
+  have h := foldLoop_lift R E dom hdom hd hc thr ht hr hl elems he x.2 k ⟨x.1, []⟩
+    (Nat.zero_add k) tr w hcl hw hb
+  have heq : foldWord R dom k (⟨x.1, []⟩, x.2) = x.2 := by
+    funext y i
+    simp [foldWord, FoldingRound.foldTo]
+  unfold foldRel CandidateRel at h
+  rw [heq, show thr k = A by simp [ht, foldThr]] at h
+  exact h
+
+/-- A transcript splits into the runs of the two successive stages. -/
+theorem split_stages {p q : OracleProtocolSpec}
+    (tr : OracleTranscript (FreeM.append p fun _ => q)) :
+    ∃ a b, tr = Generic.Transcript.append p (fun _ => q) a b :=
+  ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
+
+/-- Evaluating successive stages splits the transcript at the stage boundary. -/
+theorem eval_stages {I M O : OracleBundle} {P Q R X Y : Type} {p q : OracleProtocolSpec}
+    (a : Choreo .oracle (.base I) M P Q X p) (b : Choreo.OracleScript X M Y O q Q R)
+    (o : I.Data) (tr : OracleTranscript (FreeM.append p fun _ => q)) :
+    (a.bind b).eval o tr =
+      let t := Generic.Transcript.split p (fun _ => q) tr
+      let r := a.eval o t.1
+      let s := (b r.2.1).eval r.2.2 t.2
+      (r.1 ++ s.1, s.2) := by
+  obtain ⟨t, u, rfl⟩ := split_stages tr
+  rw [Choreo.eval_bind, Generic.Transcript.split_append]
+
+/-- A run avoids the bad events exactly when each successive stage avoids its events. -/
+theorem good_stages {p q : OracleProtocolSpec} (a : BadEventTree oracleRoles p)
+    (b : OracleTranscript p → BadEventTree oracleRoles q)
+    (tr : OracleTranscript (FreeM.append p fun _ => q)) :
+    (¬ (a.append (p₂ := fun _ => q) b).Occurs tr) ↔
+      let t := Generic.Transcript.split p (fun _ => q) tr
+      ¬ a.Occurs t.1 ∧ ¬ (b t.1).Occurs t.2 := by
+  obtain ⟨t, u, rfl⟩ := split_stages tr
+  rw [BadEventTree.occurs_append, Generic.Transcript.split_append]
+  exact not_or
+
+omit [Fintype ι] [DecidableEq ι] in
+/-- A collision at the last sample is a bad event of the sequence. -/
+private theorem oodSeq_tail {Ch Id : Type} {O : OracleBundle}
+    (P : OutOfDomainSample F (k' + c') Ch Id) (idx : List Id)
+    (word : O.Data → ι' → Fin (2 ^ k') → F) (x : List (LinearClaim F (k' + c')) × O.Data)
+    (s : ℕ) {q : OracleProtocolSpec} (b : BadEventTree oracleRoles q)
+    (tr : OracleTranscript
+      (repeatProtocolSpec (fun _ => oodStepSpec F Ch idx.length) s q))
+    (hb : ¬ (repeatBadEvents (p := fun _ => oodStepSpec F Ch idx.length)
+      (fun _ => oodStepBadEvents P idx C' Aout word x) s b).Occurs tr) :
+    ¬ b.Occurs (oodSeqRun P idx s q tr).2 := by
+  induction s generalizing q with
+  | zero => exact hb
+  | succ s ih =>
+    have h := ih _ tr hb
+    simp only [oodSeqRun]
+    generalize oodSeqRun P idx s _ tr = r at h ⊢
+    obtain ⟨_, z, ans, rest⟩ := r
+    exact fun h' => h (.inr h')
+
+omit [Fintype ι] [DecidableEq ι] in
+/-- Sampling keeps the folded claim and rules out two candidates unless a collision occurs. -/
+private theorem oodStage_spec {Ch Id : Type} [Fintype Ch] [Fintype Id]
+    {R : FoldingRound F ι (k' + c')} {O : OracleBundle}
+    (P : OutOfDomainSample F (k' + c') Ch Id) (idx : List Id) (hi : CoversIdx idx)
+    (word : O.Data → ι' → Fin (2 ^ k') → F) (mode : OodMode)
+    (fs : FoldStmt R (k' + c')) (o : O.Data)
+    (tr : OracleTranscript (oodStageSpec F Ch idx.length mode))
+    (hu : mode.samples = 0 → (candidates C' k' Aout (word o)).card ≤ 1)
+    (hb : ¬ (oodStageBadEvents P idx C' Aout word mode ([fs.claim], o)).Occurs tr) :
+    let r := (oodStage (B := O) P idx mode fs).eval o tr
+    r.2.2 = o ∧ r.2.1.history = fs.history ∧ fs.claim ∈ r.2.1.claims ∧
+      ¬ MultiCandidate C' k' Aout (fun y : ReadStmt R × O.Data => word y.2)
+        (fun y => y.1.claims) (r.2.1, o) := by
+  have unique (h : mode.samples = 0) (st : ReadStmt R) :
+      ¬ MultiCandidate C' k' Aout (fun y : ReadStmt R × O.Data => word y.2)
+        (fun y => y.1.claims) (st, o) := by
+    rintro ⟨m, m', hne, hm, hm'⟩
+    exact hne (Finset.card_le_one.mp (hu h) m hm.1 m' hm'.1)
+  cases mode with
+  | none => exact ⟨rfl, rfl, List.mem_singleton_self _, unique rfl _⟩
+  | block s =>
+    obtain ⟨z, ans, ⟨⟩⟩ := tr
+    refine ⟨rfl, rfl, List.mem_append_left _ (List.mem_singleton_self _), fun h => hb (.inl ?_)⟩
+    exact oodBlockCollision_of_multiCandidate P s idx hi C' Aout word [fs.claim] o z ans h
+  | seq s =>
+    obtain ⟨t, u, rfl⟩ := split_stages (p := oodSeqSpec F Ch s idx.length)
+      (q := OracleProtocolSpec.done) tr
+    simp only [oodStageSpec, oodStage]
+    rw [Choreo.eval_bind, eval_oodSeq]
+    refine ⟨rfl, rfl, List.mem_append_left _ (List.mem_singleton_self _), ?_⟩
+    cases s with
+    | zero => exact unique rfl _
+    | succ s =>
+      simp only [oodStageSpec, oodStageBadEvents, BadEventTree.occurs_append] at hb
+      have hn := oodSeq_tail (C' := C') (Aout := Aout) P idx word ([fs.claim], o) s
+        ((oodStepBadEvents P idx C' Aout word ([fs.claim], o)).append
+          (p₂ := fun _ => OracleProtocolSpec.done) fun _ => .done) t (fun h => hb (.inl h))
+      intro h
+      let r := oodSeqRun P idx s
+        (FreeM.append (oodStepSpec F Ch idx.length) fun _ => OracleProtocolSpec.done) t
+      apply hn
+      left
+      apply oodCollision_of_multiCandidate P idx hi C' Aout word ([fs.claim] ++ r.1) o
+        r.2.1 r.2.2.1
+      rw [List.append_assoc]
+      exact h
+
+omit [Fintype ι] [DecidableEq ι] in
+/-- A passing batch with a good seed gives all the read claims and the new candidate. -/
+private theorem batchStage_spec {Ch : Type} {t : ℕ} {R : FoldingRound F ι (k' + c')}
+    (B : BatchSchedule F Ch t) (mode : BatchMode)
+    (rs : ReadStmt R) (o : (readOracles F ι ι' k k').Data)
+    (tr : OracleTranscript (batchStageSpec Ch)) (w : Fin (2 ^ (k' + c')) → F)
+    (hchk : ∀ chk ∈ ((batchStage (Bo := (wordSlot F ι k).bundle)
+      (Bn := (wordSlot F ι' k').bundle) B mode rs).eval o tr).1, chk.holds = true)
+    (hout : wordRel C' k' Aout ((batchStage (Bo := (wordSlot F ι k).bundle)
+      (Bn := (wordSlot F ι' k').bundle) B mode rs).eval o tr).2 w)
+    (hb : ¬ (batchStageBadEvents B C' Aout (fun y : (readOracles F ι ι' k k').Data => y.2)
+      mode (rs, o)).Occurs tr) :
+    readOutRel (B := readOracles F ι ι' k k') R C' Aout (fun y => y.2.2) (rs, o) w := by
+  obtain ⟨seed, ⟨⟩⟩ := tr
+  have hh := hout.2 _ (List.mem_singleton_self _)
+  cases mode with
+  | ofList =>
+    have h : rs.claims.length ≤ t := of_decide_eq_true (hchk _ List.mem_cons_self)
+    refine .inl ⟨hout.1, ?_⟩
+    have ha : AllHold (rs.claims.take t) w := by
+      by_contra hn
+      exact hb (.inl ⟨w, hout.1, hn, hh⟩)
+    rwa [List.take_of_length_le h] at ha
+  | exact =>
+    have h : rs.claims.length = t := of_decide_eq_true (hchk _ List.mem_cons_self)
+    refine .inl ⟨hout.1, ?_⟩
+    have ha : AllHold (List.ofFn fun i : Fin t => LinearClaim.nth rs.claims i) w := by
+      by_contra hn
+      exact hb (.inl ⟨w, hout.1, hn, hh⟩)
+    intro cl hcl
+    exact ha cl (List.mem_ofFn.mpr (LinearClaim.exists_nth_eq_of_mem h.le cl hcl))
+
+omit [Fintype ι] [DecidableEq ι] in
+/-- The reply preserves the oracle data and adds only the optional expected symbols. -/
+private theorem replyStage_spec (L : LevelSpec F k k' C₀ C') (mode : ReplyMode)
+    (st : ReadStmt L.R) (o : (readOracles F ι ι' k k').Data) (pos : List ι)
+    (tr : OracleTranscript (replyStageSpec F mode)) (w : Fin (2 ^ (k' + c')) → F) (A : ℕ) :
+    let r := (replyStage (B := readOracles F ι ι' k k') C₀ mode (st, pos)).eval o tr
+    r.2.2 = o ∧
+      (readInRel L.R C' A (fun y : ReadStmt L.R × (readOracles F ι ι' k k').Data => y.2.2)
+        C₀ (levelVirtualWord L) (r.2.1, o) w →
+      positionsOutRel C' k' A (fun y : ReadStmt L.R × (readOracles F ι ι' k k').Data => y.2.2)
+        (fun y => y.1.claims) C₀ (levelVirtualWord L)
+        ((st, pos), o) w) := by
+  cases mode <;> exact ⟨rfl, id⟩
+
 /-- **The terminal condition of a level.** If every check of the level holds and the output
 witness is a candidate for the new word that satisfies the batched claim, then the extracted
 message is a candidate for the old word that satisfies the input claim, or a bad event of the level
@@ -599,7 +1028,54 @@ theorem levelStep_knowledgeTerminal (L : LevelSpec F k k' C₀ C') (P : LevelBou
     (hout : wordRel C' k' Aout (((levelStep L x.1).eval x.2 tr).2.1,
       ((levelStep L x.1).eval x.2 tr).2.2) w) :
     wordRel C₀ k Ain x (levelExtract L P elems x tr w) ∨ (levelBadEvents L P x).Occurs tr := by
-  sorry
+  obtain ⟨tf, u, rfl⟩ := split_stages tr
+  obtain ⟨⟨g, ⟨⟩⟩, v, rfl⟩ := split_stages u
+  obtain ⟨ts, z, rfl⟩ := split_stages v
+  obtain ⟨⟨ch, ⟨⟩⟩, y, rfl⟩ := split_stages z
+  obtain ⟨tp, a, rfl⟩ := split_stages y
+  obtain ⟨⟨⟩, tb, ha⟩ := split_stages a
+  subst a
+  refine or_iff_not_imp_right.mpr fun hb => ?_
+  simp only [levelBadEvents, good_stages, Generic.Transcript.split_append, eval_foldLoop] at hb
+  obtain ⟨hf, -, hs, hp, -, -, hb⟩ := hb
+  let fs := foldLoopEval L.R k ⟨x.1, []⟩ tf
+  let o : (readOracles F ι ι' k k').Data := (x.2, g)
+  let st := ((oodStage (B := readOracles F ι ι' k k') L.ood L.oodIdx L.oodMode fs).eval o ts).2.1
+  obtain ⟨ho, hh, hm, hu⟩ := oodStage_spec (C' := C') (Aout := Aout) L.ood L.oodIdx
+    hsec.coversIdx (fun y : (readOracles F ι ι' k k').Data => y.2) L.oodMode fs o ts
+    (fun h => (hsec.newList g).trans (hsec.unique h)) hs
+  obtain ⟨hr, hpos⟩ := replyStage_spec L L.replyMode st o (L.order.order ch) tp w Aout
+  simp only [levelStep, eval_stages, Generic.Transcript.split_append, eval_foldLoop] at hchk hout
+  let rp := ((replyStage (B := readOracles F ι ι' k k') C₀ L.replyMode
+    (st, L.order.order ch)).eval o tp).2.1
+  have hor : ((readColumns (W := Fin (2 ^ (k' + c')) → F) L.R L.dom C₀ k
+      (OracleMap.fst _ _) rp).eval o ⟨⟩).2.2 = o := by rw [eval_readColumns]
+  erw [eval_commit, ho, eval_positions, hr, hor] at hchk hout
+  let rs := ((readColumns (W := Fin (2 ^ (k' + c')) → F) L.R L.dom C₀ k
+    (OracleMap.fst _ _) rp).eval o ⟨⟩).2.1
+  have hread := batchStage_spec (C' := C') (Aout := Aout) L.batch L.batchMode rs o tb w
+    (fun c h => hchk c (by
+      simp only [List.mem_append]
+      exact .inr (.inr (.inr (.inr (.inr (.inr h))))))) hout hb
+  have hr' := readColumns_knowledgeTerminal L.R L.dom C' Aout
+    (fun y : ReadStmt L.R × (readOracles F ι ι' k k').Data => y.2.2) C₀ k
+    (OracleMap.fst _ _) (levelVirtualWord L) (fun _ _ => rfl) (fun _ _ _ => rfl)
+    (rp, o) ⟨⟩ w (by
+      rw [eval_readColumns]
+      unfold rs at hread
+      rw [eval_readColumns] at hread
+      exact hread)
+  have h := (positions_knowledgeTerminal L.order C' k' Aout
+    (fun y : ReadStmt L.R × (readOracles F ι ι' k k').Data => y.2.2)
+    (fun y => y.1.claims) C₀ (P.thr 0) (levelVirtualWord L) (st, o) ⟨ch, ⟨⟩⟩ w
+    (hpos (hr'.resolve_right id))).resolve_right hp
+  obtain ⟨hw, hc⟩ := h.resolve_right hu
+  simp only [levelExtract, Generic.Transcript.split_append]
+  apply foldLoop_word L.R P.E hsec.encoding L.dom hsec.dom hsec.degree hsec.card P.thr rfl
+    hsec.rowLift hsec.witnessLift elems helems x tf w (hw.2 _ hm) _ hf
+  unfold levelVirtualWord at hc
+  erw [hh] at hc
+  exact hc
 
 /-- **The state function of a level**, from `wordRel C₀ k Ain` to `wordRel C' k' Aout`: the
 bad-event state function of `levelStep L` with the bad events `levelBadEvents` and the extractor
@@ -676,6 +1152,52 @@ noncomputable def levelErrorSum (L : LevelSpec F k k' C₀ C') (P : LevelBounds 
   ∑ j : Fin k, foldChalError L.R (P.foldErr j) (P.foldList j) +
     oodStageErrorSum L.ood P.listSize L.oodMode + P.missErr + batchError L.batch P.listSize
 
+/-- A position or batch challenge contributes its error once. -/
+theorem sum_singleChallenge {C : Type} (e : ℝ≥0∞) (path : FreeM.Path (positionsSpec C)) :
+    ∑ _ ∈ challengeNodesOn oracleRoles (positionsSpec C) path, e = e := by
+  obtain ⟨_, ⟨⟩⟩ := path
+  rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty, add_zero]
+
+omit [Fintype F] [DecidableEq F] [Fintype ι] [DecidableEq ι] in
+/-- Only the second challenge of each folding round contributes to the path sum. -/
+theorem foldLoopError_sum_le {n : ℕ} (R : FoldingRound F ι n) (k : ℕ) (e : ℕ → ℝ≥0∞)
+    (path : FreeM.Path (foldLoopSpec R k)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (foldLoopSpec R k) path, foldLoopError R k e c ≤
+      ∑ j : Fin k, e j := by
+  unfold foldLoopError
+  refine (sum_challengeNodesOn_repeatDownNodes_le k _ _ _ (fun j => e j) 0 ?_
+    (fun _ => by simp) path).trans_eq (add_zero _)
+  rintro i ⟨_, _, _, ⟨⟩⟩
+  rw [sum_challengeNodesOn_receiver (h := rfl), sum_challengeNodesOn_sender (h := rfl),
+    sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty, add_zero]
+  exact (zero_add _).le
+
+omit [Fintype F] [DecidableEq F] in
+/-- Each out-of-domain challenge contributes one collision bound to the path sum. -/
+private theorem oodStageError_sum_le {n : ℕ} {Ch Idx : Type} [Fintype Ch]
+    (P : OutOfDomainSample F n Ch Idx) (len L : ℕ) (m : OodMode)
+    (path : FreeM.Path (oodStageSpec F Ch len m)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (oodStageSpec F Ch len m) path,
+      oodStageError P len L m c ≤ oodStageErrorSum P L m := by
+  have single {X Y : Type} (e : ℝ≥0∞) (p : FreeM.Path (OracleProtocolSpec.challenge X
+      (OracleProtocolSpec.message Y fun _ => .done))) :
+      ∑ _ ∈ challengeNodesOn oracleRoles (OracleProtocolSpec.challenge X
+        (OracleProtocolSpec.message Y fun _ => .done)) p, e ≤ e := by
+    obtain ⟨_, _, ⟨⟩⟩ := p
+    rw [sum_challengeNodesOn_receiver (h := rfl), sum_challengeNodesOn_sender (h := rfl),
+      challengeNodesOn_pure, Finset.sum_empty, add_zero]
+  cases m with
+  | none => simp [oodStageError, oodStageErrorSum]
+  | block s =>
+    erw [oodStageError, sum_challengeNodesOn_combineDraw, Finset.sum_const_zero, add_zero]
+    exact single _ _
+  | seq s =>
+    erw [oodStageError, sum_challengeNodesOn_combineDraw, Finset.sum_const_zero, add_zero]
+    refine (sum_challengeNodesOn_repeatNodes_le s _ _ _
+      (fun _ => ENNReal.ofReal (P.collisionProbBound L)) 0 (fun _ => single _)
+      (fun _ => by simp) _).trans_eq ?_
+    simp [oodStageErrorSum, nsmul_eq_mul]
+
 omit [DecidableEq F] [Fintype ι] [DecidableEq ι] [Fintype ι'] in
 /-- **The errors along a path of a level** sum to at most `levelErrorSum`: every path meets each
 challenge of the level once. -/
@@ -683,9 +1205,160 @@ theorem levelRbrError_sum_le (L : LevelSpec F k k' C₀ C') (P : LevelBounds L A
     (path : FreeM.Path (levelSpec L)) :
     ∑ c ∈ challengeNodesOn oracleRoles (levelSpec L) path, levelRbrError L P c ≤
       levelErrorSum L P := by
-  sorry
+  simp only [levelRbrError, sum_challengeNodesOn_combineDraw, Finset.sum_const_zero, zero_add,
+    add_zero, levelErrorSum, add_assoc]
+  exact add_le_add (foldLoopError_sum_le _ _ _ _) (add_le_add (oodStageError_sum_le _ _ _ _ _)
+    (add_le_add (sum_singleChallenge _ _).le (sum_singleChallenge _ _).le))
 
 /-! ## Round-by-round knowledge soundness -/
+
+/-- Uniform evidence at a challenge or oracle move determines the continuation. -/
+theorem uniformNext : ∀ {p : OracleProtocolSpec} (u : UniformChallenges p),
+    match p, u with
+    | .liftBind (.challenge C) next, h =>
+      ∃ (inst : SampleableType C) (k : UniformChallenges (next ⟨⟩)),
+        h = @UniformChallenges.challenge C inst _ k
+    | .liftBind (.oracle X I) next, h =>
+      ∃ k : UniformChallenges (next ⟨⟩), h = .oracle X I k
+    | _, _ => True := by
+  intro p u
+  cases u with
+  | challenge C k => exact ⟨_, k, rfl⟩
+  | oracle X I k => exact ⟨k, rfl⟩
+  | _ => trivial
+
+/-- Uniform sampling on a concatenation gives uniform sampling on each prefix and suffix. -/
+theorem splitUniform (p q : OracleProtocolSpec)
+    (u : UniformChallenges (p.append fun _ => q)) :
+    ∃ (v : UniformChallenges p) (w : FreeM.Path p → UniformChallenges q),
+      u = v.append (p₂ := fun _ => q) w := by
+  induction p with
+  | pure x => exact ⟨.done, fun _ => u, rfl⟩
+  | liftBind a next ih =>
+    cases a with
+    | message X =>
+      cases u with
+      | message _ k =>
+        choose v w hw using fun x => ih x (k x)
+        exact ⟨.message _ v, fun y => w y.1 y.2, congrArg (UniformChallenges.message X)
+          (funext hw)⟩
+    | oracle X I =>
+      obtain ⟨k, rfl⟩ := uniformNext u
+      obtain ⟨v, w, rfl⟩ := ih ⟨⟩ k
+      exact ⟨.oracle _ _ v, fun y => w y.2, rfl⟩
+    | challenge C =>
+      obtain ⟨inst, k, rfl⟩ := uniformNext u
+      obtain ⟨v, w, rfl⟩ := ih ⟨⟩ k
+      exact ⟨@UniformChallenges.challenge C inst _ v, fun y => w y.2, rfl⟩
+
+/-- Bounds for any uniform draws compose, even when the suffix draw depends on the path. -/
+theorem boundedUniform_append {p q : OracleProtocolSpec}
+    {b : BadEventTree oracleRoles p} {c : OracleTranscript p → BadEventTree oracleRoles q}
+    {e : ChallengeNode oracleRoles p → ℝ≥0∞} {f : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (hb : ∀ u : UniformChallenges p, b.Bounded ⟨u.draw⟩ e)
+    (hc : ∀ tr (u : UniformChallenges q), (c tr).Bounded ⟨u.draw⟩ f)
+    (u : UniformChallenges (p.append fun _ => q)) :
+    (b.append (p₂ := fun _ => q) c).Bounded ⟨u.draw⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p (fun _ => q) e fun _ => f) := by
+  obtain ⟨v, w, rfl⟩ := splitUniform p q u
+  rw [UniformChallenges.draw_append]
+  exact BadEventTree.bounded_append b c ⟨v.draw⟩ (fun t => ⟨(w t).draw⟩) e (fun _ => f)
+    (hb v) fun t _ => hc t _
+
+/-- Each iteration satisfies the same local bound for every uniform sampler. -/
+private theorem boundedUniform_repeat {p : OracleProtocolSpec}
+    (b : BadEventTree oracleRoles p) (e : ℝ≥0∞)
+    (hb : ∀ u : UniformChallenges p, b.Bounded ⟨u.draw⟩ (fun _ => e)) (s : ℕ)
+    {q : OracleProtocolSpec} (c : BadEventTree oracleRoles q)
+    (f : ChallengeNode oracleRoles q → ℝ≥0∞)
+    (hc : ∀ u : UniformChallenges q, c.Bounded ⟨u.draw⟩ f)
+    (u : UniformChallenges (repeatProtocolSpec (fun _ => p) s q)) :
+    (repeatBadEvents (p := fun _ => p) (fun _ => b) s c).Bounded ⟨u.draw⟩
+      (repeatNodes (M := fun _ => ℝ≥0∞) s q (fun _ _ => e) f) := by
+  induction s generalizing q with
+  | zero => exact hc u
+  | succ s ih => exact ih _ _ (boundedUniform_append hb (fun _ => hc)) u
+
+omit [DecidableEq ι] in
+/-- The local error at every fold challenge bounds its bad event on every transcript prefix. -/
+theorem foldLoopBadEvents_bounded {n : ℕ} (R : FoldingRound F ι n)
+    (E : ProductEncoding F n ι) (d A : ℕ) (dom : ι → F) (e : ℕ → ℝ≥0∞) (L : ℕ → ℕ)
+    (hmca : ∀ j < k, R.McaBoundAt E.dom j d (foldThr A k R.loss j) (e j))
+    (hclaim : ∀ j < k, R.ClaimSoundness j)
+    (hL : ∀ j < k, ∀ y : FoldStmt R (j + 1 + n) × (wordSlot F ι k).bundle.Data,
+      (candidates E.toEvaluableCode (j + 1) (foldThr A k R.loss (j + 1))
+        (foldWord R dom (j + 1) y)).card ≤ L j)
+    (i : ℕ) (hi : i ≤ k) (x : FoldStmt R (i + n) × (wordSlot F ι k).bundle.Data)
+    (u : UniformChallenges (foldLoopSpec R i)) :
+    (foldLoopBadEvents R E d (foldThr A k R.loss) dom i x).Bounded ⟨u.draw⟩
+      (foldLoopError R i fun j => foldChalError R (e j) (L j)) := by
+  induction i with
+  | zero => trivial
+  | succ i ih =>
+    rw [foldLoopBadEvents, foldLoopError, repeatDownNodes]
+    refine boundedUniform_append ?_ (fun _ => ih (Nat.le_of_succ_le hi) _) u
+    intro v
+    obtain ⟨_, r, rfl⟩ := uniformNext v
+    cases r with
+    | message _ next =>
+      refine ⟨(prEvent_false _).le, fun pre _ msg => ?_⟩
+      have hl := hL i hi x
+      rw [foldThr_succ A R.loss hi] at hl
+      obtain ⟨inst, _, hv⟩ := uniformNext (next msg)
+      refine ⟨?_, fun _ _ => trivial⟩
+      change Pr{let ch ← (next msg).draw ⟨.inl ⟨⟩, rfl⟩}[
+        foldChalBad R E i d _ _ x pre msg ch] ≤ foldChalError R (e i) (L i)
+      rw [hv]
+      exact prob_foldRoundBad_le R E i d _ _ (hmca i hi) (hclaim i hi) x hl pre msg
+
+/-- The out-of-domain stage charges one collision bound per draw. -/
+private theorem oodStage_bounded (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
+    (hs : LevelSecurity L P) (mode : OodMode)
+    (x : List (LinearClaim F (k' + c')) × (readOracles F ι ι' k k').Data)
+    (u : UniformChallenges (oodStageSpec F L.OodChal L.oodIdx.length mode)) :
+    (oodStageBadEvents L.ood L.oodIdx C' Aout (fun o : (readOracles F ι ι' k k').Data => o.2)
+      mode x).Bounded ⟨u.draw⟩ (oodStageError L.ood L.oodIdx.length P.listSize mode) := by
+  let g := fun y : (readOracles F ι ι' k k').Data => y.2
+  cases mode with
+  | none => trivial
+  | block s =>
+    rw [oodStageBadEvents, oodStageError]
+    refine boundedUniform_append (c := fun _ => .done) ?_ (fun _ _ => trivial) u
+    intro v
+    obtain ⟨inst, _, rfl⟩ := uniformNext v
+    exact ⟨prob_oodStepBad_le (B := readOracles F ι ι' k k') (L.ood.block s) C' Aout g
+      (OutOfDomainSample.block_collisionBound hs.collision s) P.listSize x.2 (hs.newList _),
+      fun _ _ _ => trivial⟩
+  | seq s =>
+    rw [oodStageBadEvents, oodStageError]
+    refine boundedUniform_append (c := fun _ => .done) ?_ (fun _ _ => trivial) u
+    refine boundedUniform_repeat _ _ ?_ s _ _ (fun _ => trivial)
+    intro v
+    obtain ⟨inst, _, rfl⟩ := uniformNext v
+    exact ⟨prob_oodStepBad_le (B := readOracles F ι ι' k k') L.ood C' Aout g
+      hs.collision P.listSize x.2 (hs.newList _), fun _ _ _ => trivial⟩
+
+/-- Either batching mode charges the evasion error for each candidate. -/
+private theorem batchStage_bounded (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
+    (hs : LevelSecurity L P) (mode : BatchMode)
+    (x : ReadStmt L.R × (readOracles F ι ι' k k').Data)
+    (u : UniformChallenges (batchStageSpec L.BatchChal)) :
+    (batchStageBadEvents L.batch C' Aout (fun o : (readOracles F ι ι' k k').Data => o.2)
+      mode x).Bounded ⟨u.draw⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchSeedSpec L.BatchChal)
+        (fun _ => OracleProtocolSpec.done) (fun _ => batchError L.batch P.listSize)
+        fun _ _ => 0) := by
+  cases mode <;> rw [batchStageBadEvents] <;>
+    refine boundedUniform_append (c := fun _ => .done) ?_ (fun _ _ => trivial) u <;>
+    intro v <;>
+    obtain ⟨inst, _, rfl⟩ := uniformNext v
+  · exact ⟨prob_batchSeedOfListBad_le (O := readOracles F ι ι' k k') L.batch C' k' Aout
+      (fun y => y.2.2) hs.zeroEvading
+      (⟨x.1.claims.take L.arity, List.length_take_le _ _⟩, x.2)
+      (fun m _ => hs.reachable _ m) (hs.newList _), fun _ _ => trivial⟩
+  · exact ⟨prob_batchSeedBad_le (O := readOracles F ι ι' k k') L.batch C' k' Aout
+      (fun y => y.2.2) hs.zeroEvading (fun i => LinearClaim.nth x.1.claims i, x.2)
+      (fun m _ => hs.reachable _ m) (hs.newList _), fun _ _ => trivial⟩
 
 /-- **The state function of a level is locally bounded**, with the uniform sampler and the errors
 `levelRbrError`. -/
@@ -695,7 +1368,23 @@ theorem levelStepKnowledgeStateFunction_locallyBounded (L : LevelSpec F k k' C�
     KnowledgeStateFunction.LocallyBoundedOfNodes
       (levelStepKnowledgeStateFunction L P hsec elems helems)
       ⟨uniformDraw (levelSpec L)⟩ (levelRbrError L P) := by
-  sorry
+  unfold levelStepKnowledgeStateFunction
+  refine locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
+  unfold levelBadEvents levelRbrError
+  refine boundedUniform_append
+    (foldLoopBadEvents_bounded L.R P.E P.d Ain L.dom P.foldErr P.foldList hsec.mca
+      hsec.claimSoundness hsec.foldList k le_rfl _) (fun tr₁ => ?_) _
+  refine boundedUniform_append (fun _ => BadEventTree.bounded_none _) (fun tr₂ => ?_)
+  refine boundedUniform_append (oodStage_bounded L P hsec _ _) (fun tr₃ => ?_)
+  refine boundedUniform_append ?_ (fun tr₄ => ?_)
+  · intro u
+    obtain ⟨inst, _, rfl⟩ := uniformNext u
+    exact ⟨prob_positionsBad_le (B := readOracles F ι ι' k k') (X := ReadStmt L.R)
+      L.order C' k' Aout (fun y => y.2.2) (fun y => y.1.claims)
+      C₀ _ (levelVirtualWord L) hsec.miss _, fun _ _ => trivial⟩
+  refine boundedUniform_append (fun _ => BadEventTree.bounded_none _) (fun tr₅ => ?_)
+  exact boundedUniform_append (fun _ => BadEventTree.bounded_none _)
+    (fun _ => batchStage_bounded L P hsec _ _)
 
 /-- **Round-by-round knowledge soundness of a level** ([ACFY24], Theorem 5.2, one iteration), from
 `wordRel C₀ k Ain` to `wordRel C' k' Aout`, with the uniform sampler and the errors

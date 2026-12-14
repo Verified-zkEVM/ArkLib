@@ -314,13 +314,64 @@ structure CloseComplete {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι} (S : 
   /-- In the batched mode, the read claims are at most the arity of the schedule. -/
   arity : S.checkMode = .batched → ∀ ch, (S.order.order ch).length ≤ S.checkArity
 
+/-- The closing check accepts true claims when the batch has room for all of them. -/
+private theorem closeCheck_honest {O : OracleBundle} {n t : ℕ} {Ch : Type}
+    (B : BatchSchedule F Ch t) (mode : CheckMode) (m : Fin (2 ^ n) → F) :
+    PerfectlyComplete (closeCheck (O := O) (c := n) B mode)
+      {x | AllHold x.1.1.1 x.1.1.2 ∧ x.1.1.2 = m ∧ x.2 = m ∧
+        (mode = .batched → x.1.1.1.length ≤ t)}
+      {x | x.1.1 = m ∧ x.2 = m} := by
+  rintro ⟨⟨cls, msg⟩, o⟩ w ⟨hcls, hm, hw, hlen⟩
+  cases mode with
+  | direct =>
+    exact finalCheck_perfectlyComplete (B := O) (fun y _ v => y = m ∧ v = m)
+      ((cls, msg), o) w ⟨hcls, hm, hw⟩
+  | batched =>
+    have h : cls.length ≤ t := hlen rfl
+    simp only [closeCheckSpec, closeCheck, jointRun, jointRunAux_check, decide_eq_true h,
+      Bool.and_true]
+    exact finalCheckBatchedOfList_perfectlyComplete (O := O) B (fun y _ v => y = m ∧ v = m)
+      ((⟨cls.take t, List.length_take_le _ _⟩, msg), o) w
+      ⟨by dsimp only; rw [List.take_of_length_le h]; exact hcls, hm, hw⟩
+
 /-- **Perfect completeness of the closing stage.** An honest prover whose message satisfies the
 claim and is committed under the code ends with the folded claim satisfied by the message it
 sent. -/
 theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι}
     (S : CloseSpec F k C) {D : ℕ} (h : CloseComplete S D) :
     Choreo.PerfectlyComplete (closeStage S) (honestRel C k D) closeHonestOut := by
-  sorry
+  obtain ⟨E, hE, hdom, hcomp⟩ := h.encoding
+  rintro ⟨cl, o⟩ m ⟨hc, hr, ho⟩
+  refine completeAfter (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
+    S.R E hcomp k D h.headroom id (fun _ => True)) (x := ⟨cl, []⟩)
+    ⟨hc, hr, rfl, by rw [hE]; exact ho, trivial⟩ ?_
+  rintro fs f w ⟨hcl, -, -, hf, -⟩
+  rw [hE, hdom] at hf
+  refine completeAfter (finalMessage_perfectlyComplete (B := (wordSlot F ι k).bundle)
+    (fun x d v => x = fs ∧ d = f ∧ v = w)) ⟨rfl, rfl, rfl⟩ ?_
+  rintro ⟨fs', msg⟩ d v ⟨⟨hs, hd, hv⟩, hm⟩
+  dsimp only at hs hd hv hm
+  subst fs' d v msg
+  refine completeAfter (positions_perfectlyComplete (B := (wordSlot F ι k).bundle) S.order
+    (fun x d v => x = (fs, w) ∧ d = f ∧ v = w)) ⟨rfl, rfl, rfl⟩ ?_
+  rintro ⟨fm, pos⟩ d v ⟨⟨hs, hd, hv⟩, ch, hpos, -⟩
+  dsimp only at hs hd hv hpos
+  subst fm d v pos
+  refine completeAfter (readColumns_counted S.R S.dom C k (OracleMap.id _)
+    ⟨fs.history, S.order.order ch, none, []⟩ f w)
+    ⟨rfl, hf, by simp [AllHold], by simp⟩ ?_
+  rintro rs d v ⟨hcls, hcount, hd, hv⟩
+  dsimp only at hd hv hcount
+  subst d v
+  refine completeAfter (closeCheck_honest (O := (wordSlot F ι k).bundle)
+    S.checkBatch S.checkMode w) (x := (rs.claims, w)) ⟨hcls, rfl, rfl, ?_⟩ ?_
+  · intro hb
+    simpa only [hcount, List.length_nil, Nat.zero_add] using h.arity hb ch
+  rintro msg d v ⟨hm, hv⟩
+  dsimp only at hm hv
+  subst msg v
+  exact terminal_perfectlyComplete (B := (wordSlot F ι k).bundle) S.terminalMode
+    (fun _ y _ v => y = v) ((fs.claim, w), d) w ⟨hcl, rfl⟩
 
 /-- **The hypotheses of perfect completeness of a telescope**, from rows below `D` to rows below
 `Df`: each level is complete from the bound of its input to the bound of the next level. -/
@@ -336,7 +387,19 @@ theorem whirLevels_perfectlyComplete {D Df : FinDomain} {k kf n nf : ℕ}
     {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier}
     (Ls : Levels F D k C Df kf Cf) {Din Dout : ℕ} (h : Ls.Complete Din Dout) :
     Choreo.PerfectlyComplete (whirLevels Ls) (honestRel C k Din) (honestRel Cf kf Dout) := by
-  sorry
+  induction Ls generalizing Din with
+  | nil C =>
+    change Dout = Din at h
+    subst Dout
+    simp only [whirLevels, whirLevelsSpec]
+    intro x w hx a ha
+    simp only [jointRun, withInputOracles,
+      jointRunAux_finish] at ha
+    obtain rfl := (mem_support_pure_iff _ _).mp ha
+    exact ⟨rfl, hx⟩
+  | cons L rest ih =>
+    obtain ⟨D', hL, hr⟩ := h
+    exact PerfectlyComplete.bind (levelStep_perfectlyComplete L hL) (ih hr)
 
 /-- **The hypotheses of perfect completeness of WHIR**, for a first message with rows below `D`:
 the levels are complete to a bound `Df`, and the closing stage is complete from `Df`. -/
@@ -350,7 +413,9 @@ the clear. -/
 theorem whir_perfectlyComplete {D : FinDomain} {k n : ℕ} {C : EvaluableCode F n D.carrier}
     (W : WhirSpec F D k C) {Din : ℕ} (h : WhirComplete W Din) :
     Choreo.PerfectlyComplete (whir W) (honestRel C k Din) closeHonestOut := by
-  sorry
+  obtain ⟨Dout, hls, hc⟩ := h
+  exact PerfectlyComplete.bind (whirLevels_perfectlyComplete W.levels hls)
+    (closeStage_perfectlyComplete W.close hc)
 
 end Completeness
 

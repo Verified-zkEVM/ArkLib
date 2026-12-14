@@ -281,4 +281,95 @@ example (hsec : WhirSecurity whir17 whirBounds17) (helems : ∀ a, a ∈ elems17
 #check @whir_srKnowledgeSoundness
 #check @whir_fiatShamir_knowledgeSoundness
 
+/--
+info: 'Whir.levelStep_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.levelStep_perfectlyComplete
+
+/--
+info: 'Whir.closeStage_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.closeStage_perfectlyComplete
+
+/--
+info: 'Whir.whirLevels_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whirLevels_perfectlyComplete
+
+/--
+info: 'Whir.whir_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whir_perfectlyComplete
+
+/--
+info: 'Whir.levelStep_rbrKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.levelStep_rbrKnowledgeSoundness
+
+/--
+info: 'Whir.whir_rbrKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whir_rbrKnowledgeSoundness
+
+/--
+info: 'Whir.whirRbrError_sum_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whirRbrError_sum_le
+
+/--
+info: 'Whir.whirKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whirKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Whir.run_whirStraightLineProgram' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.run_whirStraightLineProgram
+
+/--
+info: 'Whir.whir_classicalKnowledgeSoundnessWithResources' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whir_classicalKnowledgeSoundnessWithResources
+
+/--
+info: 'Whir.whir_classicalKnowledgeSoundnessWithResources_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whir_classicalKnowledgeSoundnessWithResources_le
+
+/--
+info: 'Whir.whir_srKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whir_srKnowledgeSoundness
+
+/--
+info: 'Whir.whir_fiatShamir_knowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whir_fiatShamir_knowledgeSoundness
+
 end WhirProtocolTest
