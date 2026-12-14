@@ -23,8 +23,9 @@ positions, and the closing stage reads two positions.
 * The eager and deferred scripts agree on public moves, commitments and acceptance.
 * The honest prover runs against the verifier (`Choreo.oracleReduction`) and the verifier accepts.
 * A false input claim is rejected, and so is a transcript whose final message is changed.
-* `whirExtract` recovers the message from an honest transcript. A second run over all of
-  `ZMod 17` also checks the certified state function, straight-line extractor and its program.
+* `whirExtract` recovers the message from an honest transcript. We check the arithmetic budget
+  for both stages and compare the state function, straight-line extractor and measured program.
+* A closing stage recovers the message with one corrupted column but fails with two.
 * A level with no out-of-domain points uses unique decoding at the next word.
 * A two-stage example over `ZMod 97` has a certified total error below one.
 * The main theorems depend only on standard axioms.
@@ -282,15 +283,34 @@ def moves17 (tr : OracleTranscript (deferredSpec P17)) :
 
 /-! ## Extraction -/
 
-/-- The bits `0` and `1`. The evaluated extractor searches only the messages with entries in this
-list, since a search over all of `F17` enumerates `17 ^ 8` messages. The entries of `m8`, and of
-its folds under the challenge that the coins `verifierCoins17` draw, are bits. -/
-def bits17 : List F17 := [0, 1]
-
--- `whirExtract` recovers the message from the honest transcript.
+-- The decoder recovers the original message across both stages.
 /-- info: true -/
 #guard_msgs in
-#eval decide (whirExtract W17 (acfy24WhirBounds P17) bits17 (cl8, word8) (run17 cl8).1 () = m8)
+#eval decide (whirExtract W17 (acfy24WhirBounds P17) (cl8, word8) (run17 cl8).1 () = m8)
+
+-- The root and 13 moves each budget a width-four solve. The closing solve has width two.
+-- For example, the inversion bound is 14 * 388 + 82.
+/-- info: (13, 6878, 5750, 5514, 6426, 5972, 5746, 5630) -/
+#guard_msgs in
+#eval
+  let tr := (run17 cl8).1
+  let cost := whirExtractCostBound W17 tr
+  ((completeSpine oracleRoles tr).length, cost .mul, cost .eq, cost .inv, cost .add,
+    cost .metadata, cost .valueRead, cost .nodeRead)
+
+-- Recover nonbinary coefficients through the same two folds, including the measured program.
+/-- info: (true, true) -/
+#guard_msgs in
+#eval
+  let cl : LinearClaim F17 (1 + (1 + 1)) := ⟨cl8.weight, cl8.weight.inner m8'⟩
+  let word := fiberWord domain8 ((smoothCode domain8 (1 + (1 + 1))).enc m8')
+  let tr := (simulateQ (coins17 + chal17)
+    ((Choreo.oracleReduction (acfy24Whir P17)).runOutcome cl word m8')).1
+  let program := whirStraightLineProgram W17 (acfy24WhirBounds P17)
+    (acfy24WhirErrors P17).mark (acfy24WhirSecurity P17 P17_secure).terminal
+    (WitOut := fun _ => Unit)
+  (decide (whirExtract W17 (acfy24WhirBounds P17) (cl, word) tr () = m8'),
+    decide ((program (cl, word) tr).run () = some m8'))
 
 /-! ## List bounds and total error -/
 
@@ -350,7 +370,7 @@ theorem error_lt_one : acfy24ErrorSum params < 1 := by
 
 end SmallError
 
-/-! ## Certified extraction with the full field -/
+/-! ## Certified extraction at threshold three -/
 
 namespace FullSearch
 
@@ -360,16 +380,24 @@ def params : ACFY24Params F17 1 1 2 := .close domain8 2 3 4
 /-- The closing stage has a Johnson certificate at threshold three. -/
 theorem secure : params.Secure := ⟨by decide, .johnson johnson⟩
 
-/-- The complete field enumeration, in increasing order of representatives. -/
-def elems : List F17 := (List.range 17).map fun i : ℕ => (i : F17)
+/-- For every message and scalar challenge, the trial on the honest word recovers the message. -/
+theorem complete (m : Fin (2 ^ (1 + 1)) → F17) (r : F17) :
+    let R := FoldingRound.scalar F17 (Fin (2 ^ 2)) 1
+    m ∈ decodeTrials R (foldedEncoding domain8 1) 0 PUnit.unit r
+      (fiberWord domain8 ((smoothCode domain8 (1 + 1)).enc m))
+      (R.foldMessage (j := 0) PUnit.unit r m) := by
+  dsimp only
+  rw [fiberWord_enc]
+  apply mem_decodeTrials
+  · have h := (FoldingRound.scalar_complete (foldedEncoding domain8 1) 0).column
+      PUnit.unit r m (2 ^ 1) le_rfl (rowsSupportLT_two_pow _ _)
+    unfold agreeSet
+    rw [Finset.filter_true_of_mem]
+    · decide
+    · exact fun x _ => (h x).symm
+  · simp [foldedCode]
 
-/-- Every element occurs at its least nonnegative representative. -/
-theorem complete (a : F17) : a ∈ elems := by
-  unfold elems
-  rw [List.mem_map]
-  exact ⟨a.val, List.mem_range.mpr a.val_lt, ZMod.natCast_zmod_val a⟩
-
-/-- A message with a coefficient outside the binary search alphabet. -/
+/-- A message with a nonbinary coefficient. -/
 def message : Fin (2 ^ (1 + 1)) → F17 := ![0, 0, 1, 3]
 
 /-- The two rows of the message encoded on the folded domain. -/
@@ -392,23 +420,35 @@ def transcript : OracleTranscript (whirSpec (acfy24WhirSpec params)) :=
 #guard_msgs in
 #eval
   let x := (claim, word)
-  let state := acfy24KnowledgeStateFunction params secure elems complete
+  let state := acfy24KnowledgeStateFunction params secure
   (((acfy24Whir params claim).eval word transcript).1.all (·.holds),
-    decide (whirExtract (acfy24WhirSpec params) (acfy24WhirBounds params) elems x transcript () =
+    decide (whirExtract (acfy24WhirSpec params) (acfy24WhirBounds params) x transcript () =
       message),
     decide (state.extractAlong x transcript () = some message))
 
--- The straight-line extractor and its measured program use the same complete enumeration.
+-- With three agreements the decoder skips the first column. With only two, the recovered
+-- rows fail the threshold check even though two columns determine each row.
+/-- info: (true, false) -/
+#guard_msgs in
+#eval
+  let recovers (errors : ℕ) :=
+    let damaged : Fin 4 → Fin 2 → F17 := fun y i =>
+      if y.val < errors then word y i + 1 else word y i
+    decide (whirExtract (acfy24WhirSpec params) (acfy24WhirBounds params)
+      (claim, damaged) transcript () = message)
+  (recovers 1, recovers 2)
+
+-- The straight-line extractor and its measured program both recover the nonbinary message.
 /-- info: (true, true) -/
 #guard_msgs in
 #eval
   let x := (claim, word)
   let extract := whirStraightLineExtractor (acfy24WhirSpec params) (acfy24WhirBounds params)
     (acfy24WhirErrors params).mark (acfy24WhirSecurity params secure).terminal
-    elems complete (WitOut := fun _ => Unit)
+    (WitOut := fun _ => Unit)
   let program := whirStraightLineProgram (acfy24WhirSpec params) (acfy24WhirBounds params)
     (acfy24WhirErrors params).mark (acfy24WhirSecurity params secure).terminal
-    elems complete (WitOut := fun _ => Unit)
+    (WitOut := fun _ => Unit)
   (decide (Id.run (simulateQ coins17 (extract x transcript ()).run) = some message),
     decide ((program x transcript).run () = some message))
 
@@ -431,6 +471,7 @@ end FullSearch
 #check @acfy24_rbrKnowledgeSoundness_smooth
 #check @acfy24_rbrError_sum_le
 #check @acfy24_classicalKnowledgeSoundnessWithResources
+#check @acfy24_srKnowledgeSoundnessWithResources
 #check @acfy24_fiatShamir_knowledgeSoundness
 #check @acfy24_fiatShamir_knowledgeSoundnessWithResources
 
@@ -558,6 +599,13 @@ info: 'Whir.FiberChart.whirInRel_iff_smoothRel' depends on axioms:
 #print axioms Whir.FiberChart.whirInRel_iff_smoothRel
 
 /--
+info: 'Whir.ACFY24.ListBoundCert.threshold' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.ListBoundCert.threshold
+
+/--
 info: 'Whir.ACFY24.ACFY24Params.Secure.le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
@@ -668,6 +716,13 @@ info: 'Whir.ACFY24.acfy24_classicalKnowledgeSoundnessWithResources' depends on a
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.ACFY24.acfy24_classicalKnowledgeSoundnessWithResources
+
+/--
+info: 'Whir.ACFY24.acfy24_srKnowledgeSoundnessWithResources' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24_srKnowledgeSoundnessWithResources
 
 /--
 info: 'Whir.ACFY24.acfy24_fiatShamir_knowledgeSoundness' depends on axioms:
