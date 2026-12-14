@@ -61,6 +61,7 @@ abbrev level : LevelSpec F17 0 1 E.toEvaluableCode OnePoint.code where
 
 /-- Close the two constant rows by one scalar fold and a full read. -/
 abbrev close : CloseSpec F17 1 OnePoint.code where
+  work := OnePoint.code
   R := OnePoint.level.R
   dom := OnePoint.dom
   PosChal := Unit
@@ -85,18 +86,14 @@ abbrev config : WhirSpec F17 D 0 E.toEvaluableCode where
 def levelBounds : LevelBounds level 1 1 where
   E := E
   d := 1
-  foldErr _ := 0
   foldList _ := 1
   listSize := 1
-  missErr := 0
 
 /-- The closing fold has the same bounds as the scalar round on one point. -/
 def closeBounds : CloseBounds close 1 where
   E := OnePoint.E
   d := 0
-  foldErr _ := 0
   foldList _ := 1
-  missErr := 0
 
 /-- Both words use threshold one. -/
 def bounds : WhirBounds config 1 where
@@ -104,7 +101,7 @@ def bounds : WhirBounds config 1 where
   close := closeBounds
 
 /-- The shifted schedule is zero evading for either number of reads. -/
-theorem level_secure : LevelSecurity level levelBounds where
+theorem level_secure : LevelSecurity level levelBounds (zeroErrors 1) where
   encoding := rfl
   dom := rfl
   degree := rfl
@@ -122,29 +119,29 @@ theorem level_secure : LevelSecurity level levelBounds where
     change good.card < 1 at h
     have hm : level.sampler.missCount ∅ = 0 := by decide
     rw [Finset.card_eq_zero.mp (Nat.lt_one_iff.mp h), hm]
-    simp [levelBounds]
+    simp [zeroErrors]
   zeroEvading := fun p =>
     (BatchSchedule.power_isZeroEvading p.batchInput.1.claims.length).reseed
       (Equiv.addRight (p.batchInput.1.claims.length : F17))
   reachable _ _ _ := trivial
 
 /-- The closing fold is secure with no exceptional challenge. -/
-theorem close_secure : CloseSecurity close closeBounds where
+theorem close_secure : CloseSecurity close closeBounds (zeroErrors 0) where
   encoding := rfl
   dom := rfl
-  degree := rfl
-  card := OnePoint.level_secure.card
   claimSoundness := OnePoint.level_secure.claimSoundness
   mca := OnePoint.level_secure.mca
-  witnessLift := OnePoint.level_secure.witnessLift
-  rowLift := OnePoint.level_secure.rowLift
+  lift j hj := FoldingRound.SupportedLift.full close.R OnePoint.E j 0 1 rfl
+    OnePoint.level_secure.card (OnePoint.level_secure.rowLift j hj)
+    (OnePoint.level_secure.witnessLift j hj)
   foldList := OnePoint.level_secure.foldList
   miss := OnePoint.level_secure.miss
   zeroEvading h := by cases h
   reachable h := by cases h
 
 /-- The variable-count level and closing fold satisfy the composed security hypotheses. -/
-theorem secure : WhirSecurity config bounds := ⟨⟨level_secure, trivial⟩, close_secure⟩
+theorem secure : WhirSecurity config bounds zeroErrors :=
+  ⟨⟨level_secure, trivial⟩, close_secure⟩
 
 /-- Every draw fits the selected schedule, including the draw with a repeated position. -/
 theorem complete : WhirComplete config 2 := by
@@ -172,12 +169,13 @@ theorem batch_bound : levelBatchError level 1 ≤ batchError (BatchSchedule.powe
   rwa [Nat.mul_one]
 
 /-- Both batch sizes give a nontrivial composed error bound. -/
-theorem error_lt_one : whirErrorSum config bounds < 1 := by
-  change levelErrorSum level levelBounds + 0 + closeErrorSum close closeBounds < 1
+theorem error_lt_one : whirErrorSum config bounds zeroErrors < 1 := by
+  change levelErrorSum level levelBounds (zeroErrors 1) + 0 +
+    closeErrorSum close closeBounds (zeroErrors 0) < 1
   simp only [levelErrorSum, closeErrorSum, Finset.sum_fin_eq_sum_range, Finset.sum_range_one,
-    Finset.sum_range_zero, foldChalError]
+    Finset.sum_range_zero, splitRoundSum, foldChalError]
   change (0 + 0 + 0 + levelBatchError level 1) + 0 +
-    (0 + (1 : ℕ) * (2 : ℕ) / Fintype.card F17 + 0 + 0 + 0) < (1 : ℝ≥0∞)
+    (0 + (0 + (1 : ℕ) * (2 : ℕ) / Fintype.card F17) + 0 + 0 + 0) < (1 : ℝ≥0∞)
   refine lt_of_le_of_lt (add_le_add (add_le_add (add_le_add le_rfl batch_bound) le_rfl)
     le_rfl) ?_
   norm_num [batchError, evasionError, BatchSchedule.power_evasionProbBound, F17, ZMod.card,
@@ -219,7 +217,8 @@ def run (ch : Fin 2 → Fin 2) : ℕ × F17 × Bool × Bool × Bool :=
   let tr := result.1
   let sp := Generic.Transcript.split (whirLevelsSpec config.levels) (fun _ => closeSpec close) tr
   let v := ((whirLevels config.levels OnePoint.claim).eval word sp.1).2.1.value
-  let state := whirKnowledgeStateFunction config bounds secure elems17 elems17_complete
+  let state := whirKnowledgeStateFunction config bounds zeroErrors.mark secure.terminal
+    elems17 elems17_complete
   (level.claimCount tr.2.1, v, result.2.2.isSome, decide (v = reference ch),
     decide (state.extractAlong (OnePoint.claim, word) tr () = some OnePoint.message))
 

@@ -7,13 +7,17 @@ import ArkLibTest.ProofSystem.Whir.Protocol
 import ArkLib.ProofSystem.Whir.FoldingRound.Affine
 
 /-!
-# Two successive affine folds with overflow
+# Successive affine folds and direct overflow
 
 Tests of `ArkLib.ProofSystem.Whir.Protocol.Overflow` and `ArkLib.ProofSystem.Whir.Protocol.Chain`.
 The first level folds four committed coefficients per row into five coefficients. The second
 level folds two coefficients per row into three. Each level sends exactly one high coefficient,
 samples the low part and checks an announced reply at a sampled position. These parameters
 exercise completeness and rejection. The small domain gives no subunit security bound.
+
+The direct transition starts with the zero weight and the committed rows `X` and `0`.
+The first challenge pair is `(0, 1)`, giving the polynomial `X²`. The high coefficient is
+essential for recovering the input.
 
 ## References
 
@@ -89,6 +93,7 @@ abbrev second : OverflowSpec F17 1 0 1 (code 1) (code 1) where
 
 /-- The last word has one row. Its two coefficients are sent directly. -/
 abbrev close : CloseSpec F17 0 (code 1) where
+  work := code 1
   R := FoldingRound.scalar F17 (Fin 9) 1
   dom := dom
   PosChal := Fin 1 → Fin 9
@@ -215,6 +220,97 @@ info: 'WhirProtocolTest.AffineOverflow.complete' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms complete
+
+/-! ## Direct overflow with no padding draw -/
+
+namespace Direct
+
+/-- Start the two-coefficient fold immediately, without a random padding seed. -/
+abbrev level : OverflowSpec F17 1 0 1 (code 1) (code 1) :=
+  { second with padding := .direct }
+
+/-- One direct transition followed by the ordinary closing check. -/
+abbrev spec : WhirSpec F17 D 1 (code 1) where
+  Df := D
+  kf := 0
+  nf := 1
+  Cf := code 1
+  levels := .overflow level (.nil (code 1))
+  close := close
+
+/-- A linear even row fills its two committed slots before the affine fold. -/
+theorem complete : WhirComplete spec 2 :=
+  ⟨2, ⟨2, ⟨second_complete.encoding, second_complete.complete, second_complete.headroom,
+      second_complete.rows, second_complete.arity⟩, rfl⟩,
+    ⟨⟨ProductEncoding.monomial dom 1, rfl, rfl, FoldingRound.scalar_complete _⟩,
+      le_rfl, by intro h; cases h⟩⟩
+
+/-- The first draw of the direct level is the fold's singleton pre-challenge. -/
+instance : HasUniformChallenges (whirLevelsSpec spec.levels) := by
+  let : SampleableType level.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
+  let : SampleableType level.R.Chal := inferInstanceAs (SampleableType (F17 × F17))
+  exact inferInstanceAs (HasUniformChallenges (PFunctor.FreeM.append (overflowSpec level)
+    fun _ => OracleProtocolSpec.done))
+
+/-- The even row is `X`, the odd row is zero. -/
+def m : Fin (2 ^ (1 + 1)) → F17 := ![0, 0, 1, 0]
+
+/-- The commitment contains only the two coefficients per row. -/
+def f : (wordSlot F17 D.carrier 1).bundle.Data := (code 1).interleavedWord 1 m
+
+/-- The zero weight makes the honest first message identically zero. -/
+def cl : LinearClaim F17 (1 + 1) := ⟨.dense 0, 0⟩
+
+/-- Select the first two coordinates of a uniform pair as zero and one. -/
+def pairCoins : QueryImpl unifSpec (StateM ℕ) where
+  toFun n := modifyGet fun i => (⟨min i n, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩, i + 1)
+
+/-- A full honest execution with the affine fold challenge `(0, 1)`. -/
+def run : OracleTranscript (whirSpec spec) :=
+  letI : SampleableType close.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
+  letI : SampleableType close.R.Chal := inferInstanceAs (SampleableType F17)
+  let draw : QueryImpl (challengeSpec oracleRoles (whirSpec spec)) Id :=
+    ⟨fun c => (simulateQ pairCoins (uniformDraw (whirSpec spec) c)).run' 0⟩
+  (simulateQ (coins17 + draw) ((Choreo.oracleReduction (whir spec)).runOutcome cl f m)).1
+
+/-- The verifier reads the high coefficient immediately after the low commitment. -/
+def tampered : OracleTranscript (whirSpec spec) :=
+  let ⟨pre, msg, r, low, _, rest⟩ := run
+  ⟨pre, msg, r, low, (fun _ => 0), rest⟩
+
+/-- Replay every check on the committed word. -/
+def verify (t : OracleTranscript (whirSpec spec)) : Bool :=
+  ((whir spec cl).eval f t).1.all (·.holds)
+
+-- The typed projections check that no field seed precedes the first affine message.
+/-- info: ([0, 0, 0, 0], (0, 1), 1, true, false) -/
+#guard_msgs in
+#eval
+  let _pre : PUnit := run.1
+  let msg : AffineMsg F17 := run.2.1
+  let r : F17 × F17 := run.2.2.1
+  ([msg.u₀, msg.w, msg.c₀, msg.c₁], r, run.2.2.2.2.1 0, verify run, verify tampered)
+
+/-- The supported search checks eight of the nine positions of the old word. -/
+def bounds : WhirBounds spec 8 where
+  levels := ⟨9, ⟨3, 1, fun _ => 1, 1⟩, ()⟩
+  close := ⟨ProductEncoding.monomial dom 1, 1, fun _ => 1⟩
+
+-- The input and all folded coefficients are bits. Dropping the high entry loses the input.
+/-- info: (true, false) -/
+#guard_msgs in
+#eval
+  let recovers t := decide (whirExtract spec bounds bits17 (cl, f) t () = m)
+  (recovers run, recovers tampered)
+
+/--
+info: 'WhirProtocolTest.AffineOverflow.Direct.complete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms complete
+
+end Direct
 
 end WhirProtocolTest.AffineOverflow
 

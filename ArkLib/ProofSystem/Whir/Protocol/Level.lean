@@ -50,8 +50,8 @@ Only the projected seed appears in the corresponding standalone `batchSeedFor` t
 
 ## References
 
-* [ACFY24] Gal Arnon, Alessandro Chiesa, Giacomo Fenzi, and Eylon Yogev. *WHIR: Reed–Solomon
-  Proximity Testing with Super-Fast Verification*.
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
 -/
 
 @[expose] public section
@@ -630,5 +630,9 @@ theorem batchStage_count_project {Bo Bn : OracleBundle} {n : ℕ} {R : FoldingRo
         ⟨π st.claims.length ρ, ⟨⟩⟩) := rfl
 
 end Family
+
+/-- The verifier reads both the old word and the new word. -/
+abbrev readOracles (F ι ι' : Type) (k k' : ℕ) : OracleBundle :=
+  (wordSlot F ι k).bundle.sum (wordSlot F ι' k').bundle
 
 end Whir

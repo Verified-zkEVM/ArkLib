@@ -19,7 +19,9 @@ This module imports the generic WHIR protocol, built from the stage library
 (`ArkLib.ProofSystem.Whir.Stage`) and the stage security lemmas
 (`ArkLib.ProofSystem.Whir.Security`).
 Each level either commits the full folded message or sends the high coefficients in the clear
-and commits the low part. The closing stage can run Sum-check before its terminal check.
+and commits the low part. A split level can start with the first fold or check padding
+with a separate challenge. The closing stage checks the full transmitted polynomial and
+can run Sum-check on the low coefficients before its terminal check.
 
 ## Main definitions
 
@@ -27,12 +29,14 @@ and commits the low part. The closing stage can run Sum-check before its termina
   ordinary levels with configurable sampling, replies and fixed or count-indexed batching.
 * `Whir.OverflowSpec`, `Whir.overflowStep` (`Protocol/Overflow.lean`): working rows with room
   for degree growth, low commitments, clear high coefficients and sampled reads.
-* `Whir.CloseSpec`, `Whir.TailMode`, `Whir.closeStage`, `Whir.Levels`, `Whir.WhirSpec`, `Whir.whir`
-  (`Protocol/Chain.lean`): the closing stage, the telescope of levels and the protocol.
+* `Whir.CloseSpec`, `Whir.TailMode`, `Whir.closeStage` (`Protocol/Close.lean`) describe closing.
+* `Whir.Levels`, `Whir.WhirSpec`, `Whir.whir` (`Protocol/Chain.lean`) compose all stages.
+* `Whir.StageErrors` (`Protocol/FoldJoint.lean`) describes fixed and joint agreement bounds.
 * `Whir.levelStepKnowledgeStateFunction`, `Whir.overflowStepKnowledgeStateFunction`,
   `Whir.closeStageKnowledgeStateFunction`, `Whir.whirLevelsKnowledgeStateFunction`,
-  `Whir.whirKnowledgeStateFunction` in `Protocol/LevelSecurity.lean`, `Protocol/Overflow.lean` and
-  `Protocol/Security.lean`: the named, computable state functions.
+  `Whir.whirKnowledgeStateFunction` in `Protocol/LevelSecurity.lean`,
+  `Protocol/OverflowSecurity.lean`, `Protocol/CloseSecurity.lean` and `Protocol/Security.lean`
+  give the named state functions.
 * `Whir.whirMeasuredKnowledgeStateFunction`, `Whir.whirStraightLineExtractor`,
   `Whir.whirStraightLineProgram` (`Protocol/MeasuredKnowledge.lean`): the measured extractor.
 * `Whir.whirSRExtractor`, `Whir.whirFiatShamirExtractor` (`Protocol/MeasuredKnowledge.lean`):
@@ -49,6 +53,6 @@ and commits the low part. The closing stage can run Sum-check before its termina
 
 ## References
 
-* [ACFY24] Gal Arnon, Alessandro Chiesa, Giacomo Fenzi, and Eylon Yogev. *WHIR: Reed–Solomon
-  Proximity Testing with Super-Fast Verification*.
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
 -/

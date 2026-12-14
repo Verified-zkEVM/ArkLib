@@ -85,6 +85,7 @@ abbrev level17 : LevelSpec F17 1 1 C2 C1 where
 /-- The closing stage: one scalar fold, three positions, the direct check and the direct terminal
 mode. -/
 abbrev close17 : CloseSpec F17 1 C1 where
+  work := C1
   R := FoldingRound.scalar F17 (Fin 6) 1
   dom i := dom17 i
   PosChal := Fin 3 → Fin 6
@@ -184,18 +185,21 @@ def holds {n : ℕ} (cl : LinearClaim F17 n) (m : Fin (2 ^ n) → F17) : Bool :=
 def withFinalMessage (msg : Fin (2 ^ 1) → F17) : OracleTranscript (whirSpec whir17) :=
   let sp := Generic.Transcript.split (whirLevelsSpec whir17.levels) (fun _ => closeSpec close17)
     (run17 cl8).1
-  let sc := Generic.Transcript.split (foldLoopSpec close17.R 1) _ sp.2
-  let sm := Generic.Transcript.split (finalMessageSpec F17 1) _ sc.2
+  let t := Generic.Transcript.split OracleProtocolSpec.done _ sp.2
+  let sc := Generic.Transcript.split (foldLoopSpec close17.R 1) _ t.2
+  let sm := Generic.Transcript.split (closeMessageSpec close17) _ sc.2
   Generic.Transcript.append _ (fun _ => closeSpec close17) sp.1
-    (Generic.Transcript.append _ _ sc.1
-      (Generic.Transcript.append (finalMessageSpec F17 1) _ ⟨msg, ⟨⟩⟩ sm.2))
+    (Generic.Transcript.append OracleProtocolSpec.done _ t.1
+      (Generic.Transcript.append _ _ sc.1
+        (Generic.Transcript.append (closeMessageSpec close17) _ ⟨msg, ⟨⟩⟩ sm.2)))
 
 /-- The honest final message. -/
 def honestFinal : Fin (2 ^ 1) → F17 :=
   let sp := Generic.Transcript.split (whirLevelsSpec whir17.levels) (fun _ => closeSpec close17)
     (run17 cl8).1
-  let sc := Generic.Transcript.split (foldLoopSpec close17.R 1) _ sp.2
-  (Generic.Transcript.split (finalMessageSpec F17 1) _ sc.2).1.1
+  let t := Generic.Transcript.split OracleProtocolSpec.done _ sp.2
+  let sc := Generic.Transcript.split (foldLoopSpec close17.R 1) _ t.2
+  (Generic.Transcript.split (closeMessageSpec close17) _ sc.2).1.1
 
 -- Rebuilding the transcript with the honest final message passes every check, and a changed
 -- final message fails a check.
@@ -208,23 +212,18 @@ def honestFinal : Fin (2 ^ 1) → F17 :=
 
 /-! ## Extraction -/
 
-/-- The six-point search uses threshold `6` on both words and the trivial probability bound
-one. The smaller instances below test security certificates. -/
+/-- The six-point search uses threshold `6` on both words. -/
 def levelBounds17 : LevelBounds level17 6 6 where
   E := ProductEncoding.monomial dom17 2
   d := 3
-  foldErr _ := 1
   foldList _ := 1
   listSize := 1
-  missErr := 1
 
 /-- The bounds of the closing stage, with threshold `6`. -/
 def closeBounds17 : CloseBounds close17 6 where
   E := ProductEncoding.monomial dom17 1
   d := 1
-  foldErr _ := 1
   foldList _ := 1
-  missErr := 1
 
 /-- The bounds of WHIR, with threshold `6` on every word. -/
 def whirBounds17 : WhirBounds whir17 6 where
@@ -265,6 +264,9 @@ theorem elems17_complete (a : F17) : a ∈ elems17 := by
   exact ⟨a.val, List.mem_range.mpr a.val_lt, ZMod.natCast_zmod_val a⟩
 
 /-! ## Certified extraction over a one-point domain -/
+
+/-- No exceptional challenges or missed positions in the exact-agreement fixtures. -/
+def zeroErrors : WhirErrors := fun _ => { foldErr := fun _ => 0, missErr := 0 }
 
 namespace OnePoint
 
@@ -307,6 +309,7 @@ abbrev level : LevelSpec F17 1 0 code code where
 
 /-- The final stage checks the constant message directly. -/
 abbrev close : CloseSpec F17 0 code where
+  work := code
   R := FoldingRound.scalar F17 Unit 0
   dom := dom
   PosChal := Unit
@@ -331,18 +334,14 @@ abbrev config : WhirSpec F17 D 1 code where
 def levelBounds : LevelBounds level 1 1 where
   E := E
   d := 0
-  foldErr _ := 0
   foldList _ := 1
   listSize := 1
-  missErr := 0
 
 /-- The closing stage reads the entire word and has no folds. -/
 def closeBounds : CloseBounds close 1 where
   E := E
   d := 0
-  foldErr _ := 0
   foldList _ := 1
-  missErr := 0
 
 /-- Both words require agreement at their only position. -/
 def bounds : WhirBounds config 1 where
@@ -382,7 +381,7 @@ theorem no_miss (good : Finset Unit) (h : good.card < 1) :
   simp
 
 /-- The level satisfies the scalar fold, list, sampling and batching bounds. -/
-theorem level_secure : LevelSecurity level levelBounds where
+theorem level_secure : LevelSecurity level levelBounds (zeroErrors 1) where
   encoding := rfl
   dom := rfl
   degree := rfl
@@ -404,29 +403,28 @@ theorem level_secure : LevelSecurity level levelBounds where
   reachable := by intros; trivial
 
 /-- The closing stage has no folds, uses a full sample and checks every claim. -/
-theorem close_secure : CloseSecurity close closeBounds where
+theorem close_secure : CloseSecurity close closeBounds (zeroErrors 0) where
   encoding := rfl
   dom := rfl
-  degree := rfl
-  card := by change 1 ≤ Fintype.card Unit; simp
   claimSoundness _ h := (Nat.not_lt_zero _ h).elim
   mca _ h := (Nat.not_lt_zero _ h).elim
-  witnessLift _ h := (Nat.not_lt_zero _ h).elim
-  rowLift _ h := (Nat.not_lt_zero _ h).elim
+  lift _ h := (Nat.not_lt_zero _ h).elim
   foldList _ h := (Nat.not_lt_zero _ h).elim
   miss := no_miss
   zeroEvading := by intro h; cases h
   reachable := by intro h; cases h
 
 /-- The security certificate uses the established bounds at both stages. -/
-theorem secure : WhirSecurity config bounds := ⟨⟨level_secure, trivial⟩, close_secure⟩
+theorem secure : WhirSecurity config bounds zeroErrors :=
+  ⟨⟨level_secure, trivial⟩, close_secure⟩
 
 /-- The fold and batch contribute at most two and one bad seeds respectively. -/
-theorem error_lt_one : whirErrorSum config bounds < 1 := by
-  change levelErrorSum level levelBounds + 0 + closeErrorSum close closeBounds < 1
+theorem error_lt_one : whirErrorSum config bounds zeroErrors < 1 := by
+  change levelErrorSum level levelBounds (zeroErrors 1) + 0 +
+    closeErrorSum close closeBounds (zeroErrors 0) < 1
   simp only [levelErrorSum, closeErrorSum, Finset.sum_fin_eq_sum_range, Finset.sum_range_one,
-    Finset.sum_range_zero, foldChalError]
-  change (0 + (1 : ℕ) * (2 : ℕ) / Fintype.card F17 + 0 + 0 +
+    Finset.sum_range_zero, splitRoundSum, foldChalError]
+  change (0 + (0 + (1 : ℕ) * (2 : ℕ) / Fintype.card F17) + 0 + 0 +
     (1 : ℕ) * ENNReal.ofReal (((BatchSchedule.power F17 2).evasionProbBound : ℚ) : ℝ)) +
     0 + (0 + 0 + 0 + 0) < (1 : ℝ≥0∞)
   rw [BatchSchedule.power_evasionProbBound]
@@ -478,37 +476,85 @@ def transcript : OracleTranscript (whirSpec config) :=
 #guard_msgs in
 #eval
   let x := (claim, word)
-  let state := whirKnowledgeStateFunction config bounds secure elems17 elems17_complete
-  let extract := whirStraightLineExtractor config bounds secure elems17 elems17_complete
+  let state := whirKnowledgeStateFunction config bounds zeroErrors.mark secure.terminal
+    elems17 elems17_complete
+  let extract := whirStraightLineExtractor config bounds zeroErrors.mark secure.terminal
+    elems17 elems17_complete
     (WitOut := fun _ => Unit)
-  let prog := whirStraightLineProgram config bounds secure elems17 elems17_complete
+  let prog := whirStraightLineProgram config bounds zeroErrors.mark secure.terminal
+    elems17 elems17_complete
     (WitOut := fun _ => Unit)
   (decide (state.extractAlong x transcript () = some message),
     decide (Id.run (simulateQ coins17 (extract x transcript ()).run) = some message),
     decide ((prog x transcript).run () = some message))
 
+/-- The scalar joint estimate uses a positive cutoff and a fractional miss bound. -/
+noncomputable def fractional : WhirErrors
+  | 0 => zeroErrors 0
+  | _ + 1 =>
+    { foldErr := fun _ => scalarMcaError dom 0 1 0
+      missErr := 1 / 17
+      cutoff := fun _ => some (1 / 5) }
+
+/-- The same protocol has a certificate with a noncomputable probability estimate. -/
+theorem fractional_secure : WhirSecurity config bounds fractional := by
+  have h : LevelSecurity level levelBounds (fractional 1) :=
+    { level_secure with
+      miss := fun g hg => (no_miss g hg).trans bot_le
+      mca := fun j _ => ⟨show (0 : ℝ≥0∞) < 1 / 5 by norm_num,
+        FoldingRound.scalar_mcaBound_scalarMcaError (c := 0) dom j 0 1⟩ }
+  exact ⟨⟨h, trivial⟩, close_secure⟩
+
+-- The proof-only policy and certificate erase even with extended-real division.
+/-- info: (true, true, true, true) -/
+#guard_msgs in
+#eval
+  let x := (claim, word)
+  let state := whirKnowledgeStateFunction config bounds fractional.mark
+    fractional_secure.terminal elems17 elems17_complete
+  let extract := whirStraightLineExtractor config bounds fractional.mark
+    fractional_secure.terminal elems17 elems17_complete (WitOut := fun _ => Unit)
+  let prog := whirStraightLineProgram config bounds fractional.mark
+    fractional_secure.terminal elems17 elems17_complete (WitOut := fun _ => Unit)
+  (decide (whirExtract config bounds elems17 x transcript () = message),
+    decide (state.extractAlong x transcript () = some message),
+    decide (Id.run (simulateQ coins17 (extract x transcript ()).run) = some message),
+    decide ((prog x transcript).run () = some message))
+
+/--
+info: 'WhirProtocolTest.OnePoint.fractional_secure' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms fractional_secure
+
 -- The complete search for a preimage charges multiplications on this transcript.
 /-- info: true -/
 #guard_msgs in
 #eval
-  let measured := whirMeasuredKnowledgeStateFunction config bounds secure elems17 elems17_complete
+  let measured := whirMeasuredKnowledgeStateFunction config bounds zeroErrors.mark secure.terminal
+    elems17 elems17_complete
   decide (0 < (measured.stages.programAlong (claim, word) transcript).budget .mul)
 
 /-- The state function agrees with the full search on every transcript. -/
 example (x : LinearClaim F17 (1 + 0) × (wordSlot F17 D.carrier 1).bundle.Data)
     (tr : OracleTranscript (whirSpec config)) :
-    (whirKnowledgeStateFunction config bounds secure elems17 elems17_complete).extractAlong
+    (whirKnowledgeStateFunction config bounds zeroErrors.mark secure.terminal
+    elems17 elems17_complete).extractAlong
         x tr () =
       some (whirExtract config bounds elems17 x tr ()) :=
-  whirKnowledgeStateFunction_extractAlong config bounds secure elems17 elems17_complete x tr ()
+  whirKnowledgeStateFunction_extractAlong config bounds zeroErrors.mark secure.terminal
+    elems17 elems17_complete x tr ()
 
 /-- The program agrees with the full search on every transcript. -/
 example (x : LinearClaim F17 (1 + 0) × (wordSlot F17 D.carrier 1).bundle.Data)
     (tr : OracleTranscript (whirSpec config)) :
-    (whirStraightLineProgram config bounds secure elems17 elems17_complete
+    (whirStraightLineProgram config bounds zeroErrors.mark secure.terminal
+    elems17 elems17_complete
       (WitOut := fun _ => Unit) x tr).run () =
       some (whirExtract config bounds elems17 x tr ()) :=
-  run_whirStraightLineProgram config bounds secure elems17 elems17_complete x tr ()
+  run_whirStraightLineProgram config bounds zeroErrors.mark secure.terminal
+    elems17 elems17_complete x tr ()
 
 /--
 info: 'WhirProtocolTest.OnePoint.secure' depends on axioms:
@@ -618,8 +664,6 @@ def tampered : OracleTranscript (whirSpec config) :=
 def levelBounds : OverflowBounds level 2 1 where
   d := 1
   padList := 1
-  missErr := 0
-  foldErr _ := 0
   foldList _ := 1
   listSize := 1
 
@@ -640,15 +684,13 @@ private theorem unique (f : Fin 2 → Fin (2 ^ 0) → F17) :
       ((eq a ha).trans (eq b hb).symm)
 
 /-- Opening both columns covers the threshold. The low column determines its unique candidate. -/
-theorem level_secure : OverflowSecurity level levelBounds where
+theorem level_secure : OverflowSecurity level levelBounds (zeroErrors 1) where
   encoding := extendZero_monomial le_rfl dom
-  padList := unique
-  degree := rfl
-  card := by change 2 ≤ Fintype.card (Fin 2); simp
+  padList _ := unique
+  initialSupport h := nomatch h
   claimSoundness _ h := (Nat.not_lt_zero _ h).elim
   mca _ h := (Nat.not_lt_zero _ h).elim
-  witnessLift _ h := (Nat.not_lt_zero _ h).elim
-  rowLift _ h := (Nat.not_lt_zero _ h).elim
+  lift _ h := (Nat.not_lt_zero _ h).elim
   foldList _ h := (Nat.not_lt_zero _ h).elim
   newList := OnePoint.unique 0
   unique _ := le_rfl
@@ -668,7 +710,8 @@ def bounds : WhirBounds config 2 where
   close := OnePoint.closeBounds
 
 /-- The overflow instance satisfies all hypotheses of the composed security theorem. -/
-theorem secure : WhirSecurity config bounds := ⟨⟨level_secure, trivial⟩, OnePoint.close_secure⟩
+theorem secure : WhirSecurity config bounds zeroErrors :=
+  ⟨⟨level_secure, trivial⟩, OnePoint.close_secure⟩
 
 /-- The composed completeness theorem applies to the positive overflow instance. -/
 example : PerfectlyComplete (whir config) (honestRel E.toEvaluableCode 0 2) closeHonestOut :=
@@ -678,15 +721,16 @@ example : PerfectlyComplete (whir config) (honestRel E.toEvaluableCode 0 2) clos
 example :
     (oracleVerifier (whir config)).rbrKnowledgeSoundnessOfNodes
       (whirInRel E.toEvaluableCode 0 2) (fun _ _ => whirOutRel config.close.terminalMode)
-      ⟨uniformDraw (whirSpec config)⟩ (whirRbrError config bounds) :=
-  whir_rbrKnowledgeSoundness config bounds secure
+      ⟨uniformDraw (whirSpec config)⟩ (whirRbrError config bounds zeroErrors) :=
+  whir_rbrKnowledgeSoundness config bounds zeroErrors secure
 
 -- Reattaching the high part recovers both coefficients through the measured program.
 /-- info: (true, true) -/
 #guard_msgs in
 #eval
   let x := (OnePoint.claim, word)
-  let prog := whirStraightLineProgram config bounds secure elems17 elems17_complete
+  let prog := whirStraightLineProgram config bounds zeroErrors.mark secure.terminal
+    elems17 elems17_complete
     (WitOut := fun _ => Unit)
   (decide (whirExtract config bounds elems17 x transcript () = OnePoint.message),
     decide ((prog x transcript).run () = some OnePoint.message))
@@ -708,6 +752,48 @@ info: 'WhirProtocolTest.Overflow.secure' depends on axioms:
 end Overflow
 
 /-! ## The main theorems -/
+
+/--
+info: 'Whir.eval_prepareFold' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_prepareFold
+
+/--
+info: 'Whir.Levels.Secure.terminal' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.Levels.Secure.terminal
+
+/--
+info: 'Whir.WhirSecurity.terminal' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.WhirSecurity.terminal
+
+/--
+info: 'Whir.foldLoop_lift' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.foldLoop_lift
+
+/--
+info: 'Whir.foldLoop_word' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.foldLoop_word
+
+/--
+info: 'Whir.levelStep_knowledgeTerminal' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.levelStep_knowledgeTerminal
 
 #check @levelStep_perfectlyComplete
 #check @whir_perfectlyComplete
@@ -1158,6 +1244,7 @@ theorem padded_zeroEvading : padded.IsZeroEvading where
 
 /-- The closing stage reads one position, pads its check to arity two and runs one tail round. -/
 abbrev stage : CloseSpec F17 0 C1 where
+  work := C1
   R := close17.R
   dom := dom17
   PosChal := Fin 1 → Fin 6
@@ -1186,29 +1273,24 @@ theorem padded_reachable (x : LinearClaim F17 (0 + 1) × (wordSlot F17 D6.carrie
 def bounds : CloseBounds stage 1 where
   E := ProductEncoding.monomial dom17 1
   d := 1
-  foldErr _ := 0
   foldList _ := 0
-  missErr := 0
 
 /-- The closing security hypotheses hold for this restricted schedule and positive tail. -/
-theorem secure : CloseSecurity stage bounds where
+theorem secure : CloseSecurity stage bounds (zeroErrors 0) where
   encoding := rfl
   dom := rfl
-  degree := rfl
-  card := by decide
   claimSoundness _ h := nomatch h
   mca _ h := nomatch h
-  witnessLift _ h := nomatch h
-  rowLift _ h := nomatch h
+  lift _ h := nomatch h
   foldList _ h := nomatch h
   miss good h := by
     change good.card < 1 at h
     have he := Finset.card_eq_zero.mp (Nat.lt_one_iff.mp h)
     have hm : stage.sampler.missCount ∅ = 0 := by decide
     rw [he, hm]
-    simp [bounds]
+    simp [zeroErrors]
   zeroEvading _ := padded_zeroEvading
-  reachable _ := padded_reachable
+  reachable _ x tf msg ch tr := padded_reachable x tf (stage.rejoin msg) ch tr
 
 /-- The sent message is nonzero at both entries. -/
 def msg : Fin (2 ^ 1) → F17 := ![3, 7]

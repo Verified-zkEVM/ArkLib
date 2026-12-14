@@ -5,16 +5,16 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Protocol.LevelSecurity
+public import ArkLib.ProofSystem.Whir.Protocol.Level
 
 /-!
 # WHIR levels with overflow
 
 The input code has `2 ^ n` coefficients per row. The prover extends the rows to `2 ^ p`
-before the folds. A verifier challenge batches the input claim with a zero constraint for
-every new coordinate, ruling out spurious witnesses in the larger code up to the batching
-error. The low commitment and the clear high coefficients cover the supported prefix of
-the folded row. The remaining entries are implicit zeros.
+before the folds. In direct mode, the first challenge belongs to the first fold. In
+randomized mode, a verifier challenge batches the input claim with a zero constraint for
+every new coordinate. The low commitment and the clear high coefficients cover the supported prefix
+of the folded row. The remaining entries are implicit zeros.
 
 The verifier samples the low part out of domain, then samples positions of the old word.
 It subtracts the contribution of the high part from the folded claim and the column values.
@@ -23,21 +23,21 @@ A singleton position challenge implements fixed reads.
 ## Main definitions
 
 * `Whir.OverflowSpec`, `Whir.overflowStep`: a split commitment.
-* `Whir.OverflowSecurity`, `Whir.overflowRbrError`: hypotheses and node errors.
-* `Whir.overflowStepKnowledgeStateFunction`, `Whir.overflowExtract`: working-width extraction.
+
+
 
 ## Main statements
 
 * `Whir.overflowStep_perfectlyComplete`: completeness of the transition.
-* `Whir.overflowStep_rbrKnowledgeSoundness`: knowledge soundness of the transition.
+
 * `Whir.extendZero_interleavedWord`: padding preserves the encoded columns.
-* `Whir.overflowStepKnowledgeStateFunction_extractAlong`: read-back of the extracted message.
-* `Whir.overflowRbrError_sum_le`: the error along any path is at most `overflowErrorSum`.
+
+
 
 ## References
 
-* [ACFY24] Gal Arnon, Alessandro Chiesa, Giacomo Fenzi, and Eylon Yogev. *WHIR: Reed–Solomon
-  Proximity Testing with Super-Fast Verification*.
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
 -/
 
 @[expose] public section
@@ -143,6 +143,29 @@ theorem support_zero_rows (m : Fin (2 ^ p) → F)
   simp only [rows, castMsg, Fin.val_zero, pow_zero, one_mul, zero_add] at h
   exact h
 
+/-- Trimming supported interleaved rows and padding again preserves the message. -/
+theorem extendZero_rows_restrict (h : n ≤ p) (k : ℕ) (v : Fin (2 ^ (k + p)) → F)
+    (hv : RowsSupportLT k (2 ^ n) v) :
+    extendZero (width_le_of_le k h) (v ∘ Fin.castLE (width_le_of_le k h)) = v := by
+  apply extendZero_restrict
+  intro i hi
+  have hp : 0 < 2 ^ k := by positivity
+  have lt : i.val < 2 ^ k * 2 ^ p := lt_of_lt_of_eq i.isLt (pow_add _ _ _)
+  rw [pow_add] at hi
+  let u : Fin (2 ^ k) := ⟨i.val % 2 ^ k, Nat.mod_lt _ hp⟩
+  let w : Fin (2 ^ p) := ⟨i.val / 2 ^ k, (Nat.div_lt_iff_lt_mul hp).mpr (by
+    rw [Nat.mul_comm]; exact lt)⟩
+  have hw : 2 ^ n ≤ w.val := (Nat.le_div_iff_mul_le hp).mpr (by rw [Nat.mul_comm]; exact hi)
+  have he : (⟨u.val + 2 ^ k * w.val, row_index_lt u w⟩ : Fin (2 ^ (k + p))) = i :=
+    Fin.ext (Nat.mod_add_div _ _)
+  exact he ▸ (show v ⟨_, row_index_lt u w⟩ = 0 from hv u w hw)
+
+/-- Padding the supported prefix of the last row gives a supported working message. -/
+theorem extendZero_last (h : a ≤ 2 ^ p) (v : Fin a → F) :
+    RowsSupportLT 0 a (castMsg (Nat.zero_add _).symm (extendZero h v)) := by
+  intro u i hi
+  simp [rows, castMsg, extendZero, not_lt.mpr hi]
+
 end Width
 
 /-! ## Overflow commitments -/
@@ -152,10 +175,19 @@ section Overflow
 variable {F : Type} [Field F] {ι ι' : Type} {n k k' c' ℓ : ℕ}
   {C₀ : EvaluableCode F n ι} {C' : EvaluableCode F c' ι'}
 
+/-- Direct folding restricts the backward search. Randomized folding checks padding first. -/
+inductive PaddingMode
+  /-- Start immediately with the zero-extended input claim. -/
+  | direct
+  /-- Batch the input claim with the zero constraints on the padding. -/
+  | randomized
+
 /-- An overflow level works in rows of size `2 ^ p` and transmits exactly `ℓ` coefficients
 beyond the new message. The old commitment only uses the first `2 ^ n` entries per row. -/
 structure OverflowSpec (F : Type) [Field F] {ι ι' : Type} (k k' ℓ : ℕ) {n c' : ℕ}
     (C₀ : EvaluableCode F n ι) (C' : EvaluableCode F c' ι') : Type 1 where
+  /-- How the verifier enforces the original support. -/
+  padding : PaddingMode := .randomized
   /-- Bits per working row. -/
   p : ℕ
   /-- Old rows fit before folding. -/
@@ -356,10 +388,77 @@ theorem eval_overflowRead (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) (st : R
     List.nil_append, List.append_nil]
   rfl
 
+/-- Direct mode has no padding challenge. -/
+def paddingSpec (F : Type) : PaddingMode → OracleProtocolSpec
+  | .direct => .done
+  | .randomized => batchSeedSpec F
+
+/-- The padding stage requires at most one field draw. -/
+instance paddingSpec.hasUniformChallenges [SampleableType F] :
+    (mode : PaddingMode) → HasUniformChallenges (paddingSpec F mode)
+  | .direct => HasUniformChallenges.done
+  | .randomized => inferInstanceAs (HasUniformChallenges (batchSeedSpec F))
+
+/-- The claim passed to the fold loop, determined by the padding transcript. -/
+def OverflowSpec.initial (cl : LinearClaim F (k + n)) :
+    (mode : PaddingMode) → OracleTranscript (paddingSpec F mode) → LinearClaim F (k + L.p)
+  | .direct, _ => L.padClaims cl 0
+  | .randomized, t => LinearClaim.combine (L.padBatch.coeffs t.1) (L.padClaims cl)
+
+/-- Either extend just the weight or combine it with all padding checks. -/
+def prepareFold : (mode : PaddingMode) →
+    OracleScript (LinearClaim F (k + n)) (wordSlot F ι k).bundle
+      (LinearClaim F (k + L.p)) (wordSlot F ι k).bundle (paddingSpec F mode)
+      (Fin (2 ^ (k + L.p)) → F) (Fin (2 ^ (k + L.p)) → F)
+  | .direct =>
+    protocol
+      input cl, oracles o
+      output L.padClaims cl 0, oracles o
+  | .randomized =>
+    protocol
+      input cl
+      run fun cl => batchSeed L.padBatch (L.padClaims cl)
+
+omit [DecidableEq F] in
+/-- Preparation changes only the input claim. -/
+theorem eval_prepareFold (mode : PaddingMode) (cl : LinearClaim F (k + n))
+    (o : (wordSlot F ι k).bundle.Data) (t : OracleTranscript (paddingSpec F mode)) :
+    (prepareFold L mode cl).eval o t = ([], L.initial cl mode t, o) := by
+  cases mode <;> rfl
+
+omit [DecidableEq F] in
+/-- With no padding draw, the verifier uses the zero-extended input weight. -/
+private theorem prepareDirect_honest (cl : LinearClaim F (k + n))
+    (o : (wordSlot F ι k).bundle.Data) (m : Fin (2 ^ (k + L.p)) → F)
+    (ha : (L.padClaims cl 0).Holds m) :
+    ∀ a ∈ support (jointRun (p := OracleProtocolSpec.done) (prepareFold L .direct) cl o m),
+      a.2.2 = some a.2.1.1 ∧ a.2.1.1.1.Holds a.2.1.2 ∧ a.2.1.1.2 = o ∧ a.2.1.2 = m := by
+  intro a h
+  simp only [jointRun, prepareFold, withInputOracles, jointRunAux_finish,
+    mem_support_pure_iff] at h
+  subst a
+  exact ⟨rfl, ha, rfl, rfl⟩
+
+omit [DecidableEq F] in
+/-- The claim presented to the first fold holds on the honest zero extension. -/
+private theorem prepareFold_honest (mode : PaddingMode) (cl : LinearClaim F (k + n))
+    (o : (wordSlot F ι k).bundle.Data) (m : Fin (2 ^ (k + L.p)) → F) :
+    PerfectlyComplete (prepareFold L mode)
+      {x | x = ((cl, o), m) ∧ ∀ i, (L.padClaims cl i).Holds m}
+      {x | x.1.1.Holds x.2 ∧ x.1.2 = o ∧ x.2 = m} := by
+  rintro ⟨s, f⟩ v ⟨h, ha⟩
+  cases h
+  cases mode with
+  | randomized =>
+    exact batchSeed_perfectlyComplete (O := (wordSlot F ι k).bundle)
+      L.padBatch (fun f v => f = o ∧ v = m) (L.padClaims cl, o) m ⟨ha, rfl, rfl⟩
+  | direct =>
+    exact prepareDirect_honest L cl o m (ha 0)
+
 /-- The low commitment precedes both the out-of-domain and position challenges. -/
 abbrev overflowSpec : OracleProtocolSpec :=
   FreeM.append OracleProtocolSpec.done fun _ =>
-  FreeM.append (batchSeedSpec F) fun _ =>
+  FreeM.append (paddingSpec F L.padding) fun _ =>
   FreeM.append (foldLoopSpec L.R k) fun _ =>
   FreeM.append OracleProtocolSpec.done fun _ =>
   FreeM.append (commitOverflowSpec F ι' k' ℓ) fun _ =>
@@ -390,7 +489,7 @@ def overflowStep : OracleScript (LinearClaim F (k + n)) (wordSlot F ι k).bundle
   protocol
     input cl
     run cl ← overflowPad L
-    run cb ← fun cl => batchSeed L.padBatch (L.padClaims cl)
+    run cb ← prepareFold L L.padding
     run fs ← fun cb => foldLoop L.R k ⟨cb, []⟩
     run fs ← overflowBuffer L
     run pair ← commitOverflow C' k' ℓ
@@ -483,9 +582,8 @@ theorem overflowStep_perfectlyComplete {D D' : ℕ} (h : OverflowComplete L D D'
   have htrim : L.trim (L.pad m) = m := by
     funext i
     exact extendZero_castLE _ _ _
-  refine complete_after (batchSeed_perfectlyComplete (O := (wordSlot F ι k).bundle)
-    L.padBatch (fun f v => f = o ∧ v = L.pad m)) (x := L.padClaims cl)
-    ⟨(L.padClaims_iff cl (L.pad m)).mpr (by rw [htrim]; exact ⟨hc, rfl⟩), rfl, rfl⟩ ?_
+  refine complete_after (prepareFold_honest L L.padding cl o (L.pad m))
+    ⟨rfl, (L.padClaims_iff cl (L.pad m)).mpr (by rw [htrim]; exact ⟨hc, rfl⟩)⟩ ?_
   rintro cb a v ⟨hcb, rfl, rfl⟩
   refine complete_after (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
     L.R L.E h.complete k D (h.headroom.trans L.size) id (fun _ => True)) (x := ⟨cb, []⟩)
@@ -538,388 +636,6 @@ theorem overflowStep_perfectlyComplete {D D' : ℕ} (h : OverflowComplete L D D'
   refine ⟨rfl, ?_, h.rows w hw, hg⟩
   exact AllHold.combine_nth (cls := ss.claims.take L.arity)
     (by rw [List.take_of_length_le ha]; exact hcls) (L.batch.coeffs ρ)
-
-end Overflow
-
-/-! ## Security of overflow transitions -/
-
-section Overflow
-
-variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
-  {ι ι' : Type} [Fintype ι] [DecidableEq ι] [Fintype ι']
-  {n k k' c' ℓ Ain Aout : ℕ} {C₀ : EvaluableCode F n ι} {C' : EvaluableCode F c' ι'}
-  (L : OverflowSpec F k k' ℓ C₀ C')
-
-/-- Thresholds and list sizes for the working code, low commitment and sampled columns. -/
-structure OverflowBounds (L : OverflowSpec F k k' ℓ C₀ C') (Ain Aout : ℕ) where
-  /-- Maximum working row degree. -/
-  d : ℕ
-  /-- Maximum candidate count before checking padding. -/
-  padList : ℕ
-  /-- Per-round mutual correlated agreement errors. -/
-  foldErr : ℕ → ℝ≥0∞
-  /-- Per-round input list sizes. -/
-  foldList : ℕ → ℕ
-  /-- Maximum candidate count for the low commitment. -/
-  listSize : ℕ
-  /-- Miss probability at the read threshold. -/
-  missErr : ℝ≥0∞
-
-/-- The threshold at each fold of the working buffer. -/
-def OverflowBounds.thr {L : OverflowSpec F k k' ℓ C₀ C'} (_P : OverflowBounds L Ain Aout)
-    (j : ℕ) : ℕ := foldThr Ain k L.R.loss j
-
-/-- Input claim on the working message, with padding constraints batched at the seed `r`. -/
-def OverflowSpec.initial (cl : LinearClaim F (k + n)) (r : F) : LinearClaim F (k + L.p) :=
-  LinearClaim.combine (L.padBatch.coeffs r) (L.padClaims cl)
-
-/-- The low claim list before batching, including all the sampled and corrected columns. -/
-def overflowPending (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) (st : ReadStmt L.lowR)
-    (f : (wordSlot F ι k).bundle.Data) (ch : L.PosChal) : ReadStmt L.lowR :=
-  let pos := L.order.order ch
-  ⟨[], pos, none, st.claims ++ L.claims fs high pos (f ∘ pos.get)⟩
-
-/-- Working candidates lift through the folds. Zero evasion holds on the low claims at every
-prefix, and the samples isolate the low candidate and check agreement with the old word. -/
-structure OverflowSecurity (P : OverflowBounds L Ain Aout) : Prop where
-  /-- A zero-extended input row has its committed encoding. -/
-  encoding : ∀ u, L.E.toEvaluableCode.enc (extendZero (pow_le_of_width L.width) u) = C₀.enc u
-  /-- Each old word has at most the declared number of working candidates. -/
-  padList : ∀ f, (candidates L.E.toEvaluableCode k Ain f).card ≤ P.padList
-  /-- The row degree bound corresponds to the full buffer. -/
-  degree : P.d + 1 = 2 ^ L.p
-  /-- The old domain has room for a row. -/
-  card : 2 ^ L.p ≤ Fintype.card ι
-  /-- Each fold preserves false claims except on its bad challenges. -/
-  claimSoundness : ∀ j < k, L.R.ClaimSoundness j
-  /-- Each round satisfies its agreement bound. -/
-  mca : ∀ j < k, L.R.McaBoundAt L.E.dom j P.d (P.thr j) (P.foldErr j)
-  /-- Outside the exceptional set a folded witness lifts. -/
-  witnessLift : ∀ j < k, L.R.NonExceptionalWitnessLift L.E.dom j P.d (P.thr j)
-  /-- Each row lift agrees with the encoding. -/
-  rowLift : ∀ j < k, L.R.RowLiftCompat L.E j P.d
-  /-- Each input candidate list respects its bound. -/
-  foldList : ∀ j < k, ∀ y : FoldStmt L.R (j + 1 + L.p) × (wordSlot F ι k).bundle.Data,
-    (candidates L.E.toEvaluableCode (j + 1) (P.thr (j + 1))
-      (foldWord L.R L.E.dom (j + 1) y)).card ≤ P.foldList j
-  /-- Every new word has at most the declared number of candidates. -/
-  newList : ∀ g, (candidates C' k' Aout g).card ≤ P.listSize
-  /-- With no sample the low list is already unique. -/
-  unique : L.oodMode.samples = 0 → P.listSize ≤ 1
-  /-- Every answer index is checked when sampling. -/
-  coversIdx : 0 < L.oodMode.samples → CoversIdx L.oodIdx
-  /-- Collision bound of the enabled sampler. -/
-  collision : 0 < L.oodMode.samples → L.ood.CollisionBound
-  /-- Below threshold, every sample lies in `good`, equivalently the sampler misses its
-  complement, with probability at most `missErr`. -/
-  miss : ∀ good : Finset ι, good.card < P.thr 0 →
-    (L.sampler.missCount good : ℝ≥0∞) / Fintype.card L.PosChal ≤ P.missErr
-  /-- A nonzero reachable vector evades the schedule only with its declared error. -/
-  zeroEvading : L.batch.IsZeroEvading
-  /-- Reachability concerns only candidates of the committed word on the actual prefix. -/
-  reachable : ∀ (cl : LinearClaim F (k + n)) r tf high (o : (readOracles F ι ι' k k').Data)
-      ts ch, ∀ m ∈ candidates C' k' Aout o.2,
-    let fs := foldLoopEval L.R k ⟨L.initial cl r, []⟩ tf
-    let st := ((oodStage (B := readOracles F ι ι' k k') L.ood L.oodIdx L.oodMode
-      (L.start fs high)).eval o ts).2.1
-    L.batch.Reachable fun i =>
-      (LinearClaim.nth ((overflowPending L fs high st o.1 ch).claims.take L.arity) i).error m
-
-variable (P : OverflowBounds L Ain Aout)
-
-/-- The virtual old word, folded and corrected for the high coefficients. -/
-def overflowVirtual (fs : FoldStmt L.R L.p) (high : Fin ℓ → F)
-    (x : ReadStmt L.lowR × (readOracles F ι ι' k k').Data) (y : ι) : F :=
-  L.value fs high y (x.2.1 y)
-
-/-- The two batching events, fold events, collisions at low samples and misses at old reads. -/
-def overflowBadEvents (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data) :
-    BadEventTree oracleRoles (overflowSpec L) :=
-  (BadEventTree.none OracleProtocolSpec.done).append fun _ =>
-  (batchSeedBadEvents (O := (wordSlot F ι k).bundle) L.padBatch L.E.toEvaluableCode k Ain
-    (fun y => y.2) (L.padClaims x.1, x.2)).append fun t =>
-  let cb := L.initial x.1 t.1
-  (foldLoopBadEvents L.R L.E P.d P.thr L.E.dom k (⟨cb, []⟩, x.2)).append fun tf =>
-  let fs := foldLoopEval L.R k ⟨cb, []⟩ tf
-  (BadEventTree.none OracleProtocolSpec.done).append fun _ =>
-  (BadEventTree.none (commitOverflowSpec F ι' k' ℓ)).append fun tc =>
-  let high := tc.2.1
-  let o : (readOracles F ι ι' k k').Data := (x.2, tc.1)
-  (oodStageBadEvents L.ood L.oodIdx C' Aout (fun y : (readOracles F ι ι' k k').Data => y.2)
-    L.oodMode ([(L.start fs high).claim], o)).append fun ts =>
-  let st := ((oodStage (B := readOracles F ι ι' k k') L.ood L.oodIdx L.oodMode
-    (L.start fs high)).eval o ts).2.1
-  (positionsBadEvents L.order C' k' Aout
-    (fun y : ReadStmt L.lowR × (readOracles F ι ι' k k').Data => y.2.2) (fun y => y.1.claims)
-    L.lowCode (P.thr 0) (overflowVirtual L fs high) (st, o)).append fun tp =>
-  (BadEventTree.none (replyStageSpec F L.replyMode)).append fun _ =>
-  (BadEventTree.none readSpec).append fun _ =>
-  batchStageBadEvents L.batch C' Aout (fun y : (readOracles F ι ι' k k').Data => y.2)
-    .ofList (overflowPending L fs high st x.2 tp.1, o)
-
-/-- Restore the high coefficients and implicit zeros, undo all folds and drop the padding. -/
-def overflowExtract (elems : List F)
-    (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
-    (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F) :
-    Fin (2 ^ (k + n)) → F :=
-  let s := Generic.Transcript.split OracleProtocolSpec.done _ tr
-  let t := Generic.Transcript.split (batchSeedSpec F) _ s.2
-  let sp := Generic.Transcript.split (foldLoopSpec L.R k) _ t.2
-  L.trim (foldLoopExtract L.R L.E P.thr L.E.dom elems k
-    (⟨L.initial x.1 t.1.1, []⟩, x.2) sp.1 (L.rejoin w sp.2.2.1))
-
-omit [DecidableEq ι] [Fintype ι'] in
-/-- The split commitment extractor supplies the supported prefix of the working buffer. -/
-theorem overflowExtract_commit (elems : List F)
-    (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
-    (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F)
-    (rel : FoldStmt L.R L.p × (wordSlot F ι k).bundle.Data →
-      (Fin (2 ^ (k' + c') + ℓ) → F) → Prop) :
-    let sp := Generic.Transcript.split (foldLoopSpec L.R k) _ tr.2
-    let tc : OracleTranscript (commitOverflowSpec F ι' k' ℓ) := ⟨sp.2.1, sp.2.2.1, ⟨⟩⟩
-    let fs := foldLoopEval L.R k ⟨L.initial x.1 tr.1, []⟩ sp.1
-    ((commitOverflowKnowledgeStateFunction (B := (wordSlot F ι k).bundle) C' k' ℓ rel).extractAlong
-      (fs, x.2) tc w).map (fun buf =>
-        L.trim (foldLoopExtract L.R L.E P.thr L.E.dom elems k
-          (⟨L.initial x.1 tr.1, []⟩, x.2) sp.1 (extendZero L.size buf))) =
-      some (overflowExtract L P elems x tr w) := by
-  dsimp only
-  rw [commitOverflowKnowledgeStateFunction_extractAlong]
-  rfl
-
-/-- Outside the padding event, a working witness restricts to an input witness for the same
-oracle and threshold. -/
-theorem overflow_trim_word (hs : OverflowSecurity L P) (cl : LinearClaim F (k + n))
-    (r : F) (f : (wordSlot F ι k).bundle.Data) (v : Fin (2 ^ (k + L.p)) → F)
-    (hv : wordRel L.E.toEvaluableCode k Ain (L.initial cl r, f) v)
-    (hb : ¬ (batchSeedBadEvents (O := (wordSlot F ι k).bundle) L.padBatch
-      L.E.toEvaluableCode k Ain (fun y => y.2) (L.padClaims cl, f)).Occurs ⟨r, ⟨⟩⟩) :
-    wordRel C₀ k Ain (cl, f) (L.trim v) := by
-  have hall := (allHold_or_combinedBad (pending := List.ofFn (L.padClaims cl)) hv.1
-    (hv.2 _ (List.mem_singleton_self _))).resolve_right (fun h => hb (.inl h))
-  obtain ⟨hc, he⟩ := (L.padClaims_iff cl v).mp
-    (fun i => hall _ (List.mem_ofFn.mpr ⟨i, rfl⟩))
-  refine ⟨?_, by simpa [AllHold] using hc⟩
-  have hm := hv.1
-  rw [mem_candidates] at hm ⊢
-  rw [← extendZero_interleavedWord L.width _ _ hs.encoding]
-  change Ain ≤ (Finset.univ.filter fun i =>
-    L.E.toEvaluableCode.interleavedWord k (L.pad (L.trim v)) i = f i).card
-  rw [he]
-  exact hm
-
-/-- The padding challenge, folds, low samples, old reads and final batch each contribute
-their own node errors. -/
-noncomputable def overflowRbrError : ChallengeNode oracleRoles (overflowSpec L) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles OracleProtocolSpec.done _ (fun _ => 0) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchSeedSpec F) _
-    (fun _ => batchError L.padBatch P.padList) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (foldLoopSpec L.R k) _
-    (foldLoopError L.R k fun j => foldChalError L.R (P.foldErr j) (P.foldList j)) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles OracleProtocolSpec.done _ (fun _ => 0) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (commitOverflowSpec F ι' k' ℓ) _
-    (fun _ => 0) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles
-    (oodStageSpec F L.OodChal L.oodIdx.length L.oodMode) _
-    (oodStageError L.ood L.oodIdx.length P.listSize L.oodMode) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (positionsSpec L.PosChal) _
-    (fun _ => P.missErr) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (replyStageSpec F L.replyMode) _
-    (fun _ => 0) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles readSpec _ (fun _ => 0) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchSeedSpec L.BatchChal) _
-    (fun _ => batchError L.batch P.listSize) fun _ _ => 0
-
-/-- The total error budget includes both sampling errors even when the low part is smaller
-than the working message. -/
-noncomputable def overflowErrorSum : ℝ≥0∞ :=
-  batchError L.padBatch P.padList +
-    ∑ j : Fin k, foldChalError L.R (P.foldErr j) (P.foldList j) +
-    oodStageErrorSum L.ood P.listSize L.oodMode + P.missErr + batchError L.batch P.listSize
-
-omit [DecidableEq F] [Fintype ι] [DecidableEq ι] [Fintype ι'] in
-/-- The sum of the errors on any path of a split commitment is at most its budget. -/
-theorem overflowRbrError_sum_le (path : FreeM.Path (overflowSpec L)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (overflowSpec L) path, overflowRbrError L P c ≤
-      overflowErrorSum L P := by
-  simp only [overflowRbrError, sum_challengeNodesOn_combineDraw, Finset.sum_const_zero, zero_add,
-    add_zero, overflowErrorSum, add_assoc]
-  exact add_le_add (sum_singleChallenge _ _).le (add_le_add (foldLoopError_sum_le _ _ _ _)
-    (add_le_add (oodStageError_sum_le _ _ _ _ _)
-      (add_le_add (sum_singleChallenge _ _).le (sum_singleChallenge _ _).le)))
-
-/-- The local bounds hold for every prefix, under any uniform implementation of the draws. -/
-theorem overflowBadEvents_bounded (hs : OverflowSecurity L P)
-    (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
-    (u : UniformChallenges (overflowSpec L)) :
-    (overflowBadEvents L P x).Bounded ⟨u.draw⟩ (overflowRbrError L P) := by
-  unfold overflowBadEvents overflowRbrError
-  refine boundedUniform_append (fun _ => BadEventTree.bounded_none _) (fun _ => ?_) u
-  refine boundedUniform_append ?_ (fun t => ?_)
-  · intro v
-    obtain ⟨inst, _, rfl⟩ := uniform_next v
-    exact ⟨prob_batchSeedBad_le (O := (wordSlot F ι k).bundle) L.padBatch L.E.toEvaluableCode
-      k Ain (fun y => y.2) (BatchSchedule.power_isZeroEvading _) (L.padClaims x.1, x.2)
-      (fun _ _ => trivial) (hs.padList _), fun _ _ => trivial⟩
-  refine boundedUniform_append
-    (foldLoopBadEvents_bounded L.R L.E P.d Ain L.E.dom P.foldErr P.foldList hs.mca
-      hs.claimSoundness hs.foldList k le_rfl _) (fun tf => ?_)
-  refine boundedUniform_append (fun _ => BadEventTree.bounded_none _) (fun _ => ?_)
-  refine boundedUniform_append (fun _ => BadEventTree.bounded_none _) (fun tc => ?_)
-  refine boundedUniform_append (oodStage_bounded (O := readOracles F ι ι' k k')
-    L.ood L.oodIdx C' Aout (fun y => y.2) L.oodMode P.listSize hs.collision
-    (fun y => hs.newList y.2) _) (fun ts => ?_)
-  let fs := foldLoopEval L.R k ⟨L.initial x.1 t.1, []⟩ tf
-  let o : (readOracles F ι ι' k k').Data := (x.2, tc.1)
-  let st := ((oodStage (B := readOracles F ι ι' k k') L.ood L.oodIdx L.oodMode
-    (L.start fs tc.2.1)).eval o ts).2.1
-  refine boundedUniform_append ?_ (fun tp => ?_)
-  · intro v
-    obtain ⟨inst, _, rfl⟩ := uniform_next v
-    exact ⟨prob_positionsBad_le (B := readOracles F ι ι' k k') (X := ReadStmt L.lowR)
-      L.order C' k' Aout (fun y => y.2.2) (fun y => y.1.claims)
-      L.lowCode _ (overflowVirtual L fs tc.2.1) hs.miss (st, o), fun _ _ => trivial⟩
-  refine boundedUniform_append (fun _ => BadEventTree.bounded_none _) (fun _ => ?_)
-  refine boundedUniform_append (fun _ => BadEventTree.bounded_none _) (fun _ v => ?_)
-  rw [batchStageBadEvents]
-  refine boundedUniform_append (c := fun _ => .done) ?_ (fun _ _ => trivial) v
-  intro v
-  obtain ⟨inst, _, rfl⟩ := uniform_next v
-  let rs := overflowPending L fs tc.2.1 st x.2 tp.1
-  exact ⟨prob_batchSeedOfListBad_le (O := readOracles F ι ι' k k') L.batch C' k' Aout
-    (fun y => y.2.2) hs.zeroEvading (⟨rs.claims.take L.arity, List.length_take_le _ _⟩, o)
-    (hs.reachable x.1 t.1 tf tc.2.1 o ts tp.1) (hs.newList _), fun _ _ => trivial⟩
-
-omit [Fintype F] [DecidableEq F] [Fintype ι] [DecidableEq ι] [Fintype ι'] in
-/-- Optional replies leave the sampled positions and pending claims unchanged. -/
-private theorem overflow_reply (mode : ReplyMode) (st : ReadStmt L.lowR)
-    (o : (readOracles F ι ι' k k').Data) (pos : List ι)
-    (tr : OracleTranscript (replyStageSpec F mode)) :
-    let y := (replyStage (B := readOracles F ι ι' k k') L.lowCode mode (st, pos)).eval o tr
-    y.2.2 = o ∧ y.2.1.claims = st.claims ∧ y.2.1.positions = pos := by
-  cases mode <;> exact ⟨rfl, rfl, rfl⟩
-
-omit [DecidableEq ι] in
-/-- With a good position challenge, a unique low candidate satisfying the read claims
-gives agreement at the working width. -/
-private theorem overflow_close (fs : FoldStmt L.R L.p) (high : Fin ℓ → F)
-    (st : ReadStmt L.lowR) (o : (readOracles F ι ι' k k').Data) (ch : L.PosChal)
-    (w : Fin (2 ^ (k' + c')) → F)
-    (hu : ¬ MultiCandidate C' k' Aout
-      (fun y : ReadStmt L.lowR × (readOracles F ι ι' k k').Data => y.2.2)
-      (fun y => y.1.claims) (st, o))
-    (hp : ¬ (positionsBadEvents L.order C' k' Aout
-      (fun y : ReadStmt L.lowR × (readOracles F ι ι' k k').Data => y.2.2)
-      (fun y => y.1.claims) L.lowCode (P.thr 0) (overflowVirtual L fs high)
-      (st, o)).Occurs ⟨ch, ⟨⟩⟩)
-    (hc : w ∈ candidates C' k' Aout o.2)
-    (ha : AllHold (overflowPending L fs high st o.1 ch).claims w) :
-    AllHold st.claims w ∧ CloseTo L.E.toEvaluableCode (P.thr 0)
-      (fun y => L.R.foldList (L.E.dom y) fs.history (o.1 y)) (L.rejoin w high) := by
-  obtain ⟨hs, hr⟩ := (allHold_append _ _ _).mp ha
-  have h := (positions_knowledgeTerminal L.order C' k' Aout
-    (fun y : ReadStmt L.lowR × (readOracles F ι ι' k k').Data => y.2.2)
-    (fun y => y.1.claims) L.lowCode (P.thr 0) (overflowVirtual L fs high) (st, o)
-    ⟨ch, ⟨⟩⟩ w (.inl ⟨⟨hc, hs⟩, (L.claims_iff _ _ _ _ _).mp hr⟩)).resolve_right hp
-  refine ⟨hs, (h.resolve_right hu).2.trans (Finset.card_le_card ?_)⟩
-  intro y hy
-  exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,
-    (L.value_iff _ _ _ _ _).mp (Finset.mem_filter.mp hy).2⟩
-
-/-- An accepted low witness lifts to a committed-width input witness unless a challenge
-fails the padding, folding, sampling or final batching guarantee. -/
-theorem overflowStep_knowledgeTerminal (hs : OverflowSecurity L P) (elems : List F)
-    (helems : ∀ a, a ∈ elems) (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
-    (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F)
-    (hchk : ∀ chk ∈ ((overflowStep L x.1).eval x.2 tr).1, chk.holds = true)
-    (hout : wordRel C' k' Aout ((overflowStep L x.1).eval x.2 tr).2 w) :
-    wordRel C₀ k Ain x (overflowExtract L P elems x tr w) ∨
-      (overflowBadEvents L P x).Occurs tr := by
-  obtain ⟨⟨⟩, a, ha⟩ := split_stages tr
-  subst tr
-  obtain ⟨⟨r, ⟨⟩⟩, b, rfl⟩ := split_stages a
-  obtain ⟨tf, c, rfl⟩ := split_stages b
-  obtain ⟨⟨⟩, d, hd⟩ := split_stages c
-  subst c
-  obtain ⟨⟨g, high, ⟨⟩⟩, u, rfl⟩ := split_stages d
-  obtain ⟨ts, z, rfl⟩ := split_stages u
-  obtain ⟨⟨ch, ⟨⟩⟩, y, rfl⟩ := split_stages z
-  obtain ⟨tp, a, rfl⟩ := split_stages y
-  obtain ⟨⟨⟩, ⟨seed, ⟨⟩⟩, rfl⟩ := split_stages a
-  refine or_iff_not_imp_right.mpr fun hb => ?_
-  simp only [overflowBadEvents, good_stages, Generic.Transcript.split_append] at hb
-  obtain ⟨-, hpad, hf, -, -, ho, hp, -, -, hb⟩ := hb
-  let fs := foldLoopEval L.R k ⟨L.initial x.1 r, []⟩ tf
-  let o : (readOracles F ι ι' k k').Data := (x.2, g)
-  let st := ((oodStage (B := readOracles F ι ι' k k') L.ood L.oodIdx L.oodMode
-    (L.start fs high)).eval o ts).2.1
-  obtain ⟨hor, -, hm, hu⟩ := oodStage_spec (C' := C') (Aout := Aout) L.ood L.oodIdx
-    (fun y : (readOracles F ι ι' k k').Data => y.2) L.oodMode hs.coversIdx
-    (L.start fs high) o ts (fun h => (hs.newList g).trans (hs.unique h)) ho
-  obtain ⟨hr, hcs, hps⟩ := overflow_reply L L.replyMode st o (L.order.order ch) tp
-  let rs := overflowPending L fs high st x.2 ch
-  have ep : (overflowPad L x.1).eval x.2 ⟨⟩ = ([], x) := rfl
-  have eb : (overflowBuffer L fs).eval x.2 ⟨⟩ = ([], fs, x.2) := rfl
-  simp only [overflowStep, eval_stages, Generic.Transcript.split_append, ep,
-    eval_foldLoop] at hchk hout
-  erw [eb, eval_commitOverflow, hor, eval_positions, hr, eval_overflowRead, hcs, hps] at hchk hout
-  have hout' : wordRel C' k' Aout (LinearClaim.combine (L.batch.coeffs seed)
-      (fun i => LinearClaim.nth (rs.claims.take L.arity) i), g) w := hout
-  have hlen : rs.claims.length ≤ L.arity := by
-    apply of_decide_eq_true
-    exact hchk ⟨"batch arity", decide (rs.claims.length ≤ L.arity)⟩ (by
-      simp only [List.mem_append]
-      exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr List.mem_cons_self)))))))))
-  have ha : AllHold rs.claims w := by
-    rw [← List.take_of_length_le hlen]
-    by_contra hn
-    exact hb (.inl ⟨w, hout'.1, hn, hout'.2 _ (List.mem_singleton_self _)⟩)
-  obtain ⟨hcl, hc⟩ := overflow_close L P fs high st o ch w hu hp hout'.1 ha
-  simp only [overflowExtract, Generic.Transcript.split_append]
-  refine overflow_trim_word L P hs x.1 r x.2 _ ?_ hpad
-  exact foldLoop_word L.R L.E rfl L.E.dom rfl hs.degree hs.card P.thr rfl hs.rowLift
-    hs.witnessLift elems helems (L.initial x.1 r, x.2) tf (L.rejoin w high)
-    ((L.correct_iff _ _ _).mp (hcl _ hm)) hc hf
-
-/-- The overflow transition's state function uses the corrected claims and full-buffer lift. -/
-def overflowStepKnowledgeStateFunction (hsec : OverflowSecurity L P)
-    (elems : List F) (helems : ∀ a, a ∈ elems) :
-    (oracleVerifier (overflowStep L)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F) (wordRel C₀ k Ain)
-      (fun _ _ => wordRel C' k' Aout) :=
-  badEventsKnowledgeStateFunction (overflowStep L) (wordRel C₀ k Ain) (wordRel C' k' Aout)
-    (overflowBadEvents L P) (overflowExtract L P elems)
-    (overflowStep_knowledgeTerminal L P hsec elems helems)
-
-/-- The overflow state function reads back the high coefficients and undoes the folds. -/
-theorem overflowStepKnowledgeStateFunction_extractAlong (hsec : OverflowSecurity L P)
-    (elems : List F) (helems : ∀ a, a ∈ elems)
-    (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
-    (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F) :
-    (overflowStepKnowledgeStateFunction L P hsec elems helems).extractAlong x tr w =
-      some (overflowExtract L P elems x tr w) :=
-  badEventsKnowledgeStateFunction_extractAlong (overflowStep L) _ _ _ _ _ x tr w
-
-/-- All challenge nodes obey their local error bounds. -/
-theorem overflowStepKnowledgeStateFunction_locallyBounded
-    [HasUniformChallenges (overflowSpec L)] (hsec : OverflowSecurity L P) (elems : List F)
-    (helems : ∀ a, a ∈ elems) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
-      (overflowStepKnowledgeStateFunction L P hsec elems helems)
-      ⟨uniformDraw (overflowSpec L)⟩ (overflowRbrError L P) := by
-  unfold overflowStepKnowledgeStateFunction
-  refine locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
-  exact overflowBadEvents_bounded L P hsec x HasUniformChallenges.uniform
-
-/-- Round-by-round knowledge soundness for the split commitment and corrected reads. -/
-theorem overflowStep_rbrKnowledgeSoundness [HasUniformChallenges (overflowSpec L)]
-    (hsec : OverflowSecurity L P) :
-    (oracleVerifier (overflowStep L)).rbrKnowledgeSoundnessOfNodes (wordRel C₀ k Ain)
-      (fun _ _ => wordRel C' k' Aout) ⟨uniformDraw (overflowSpec L)⟩ (overflowRbrError L P) := by
-  have he : ∀ a : F, a ∈ (Finset.univ : Finset F).toList := fun a => by simp
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
-    ⟨overflowStepKnowledgeStateFunction L P hsec _ he,
-      overflowStepKnowledgeStateFunction_locallyBounded L P hsec _ he⟩
 
 end Overflow
 
