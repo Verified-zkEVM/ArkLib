@@ -20,11 +20,11 @@ Then explain implementation details and restrictions. For example, say "the prov
 strategy, including its private memory" before referring to a continuation. Say "interpret
 the output oracles using this execution's inputs and messages" when explaining closing.
 
-Names such as `execute_append` or `soundness_append` are good choices when the namespace and
-statement identify the operation. Supporting lemmas may name the exact upstream operation, such
-as `appendFlat` or `splitPrefix`. Do not rename existing public APIs just to shorten their names;
-preserve useful distinctions and compatibility. Prefer sensible namespace placement and local
-qualified names to repeated `_root_` qualifiers when possible.
+Names such as `execute_append` or `nonAdaptiveSoundness_append` are good choices when the
+namespace and statement identify the operation. Supporting lemmas may name the exact upstream
+operation, such as `appendFlat` or `splitPrefix`. Do not rename existing public APIs just to
+shorten their names; preserve useful distinctions and compatibility. Prefer sensible namespace
+placement and local qualified names to repeated `_root_` qualifiers when possible.
 
 Review wording together with the theorem: identify the quantified prover, what is random, the
 winning event, which intermediate inputs need a bound, and whether effects may be reordered.
@@ -315,7 +315,7 @@ soundness, and the round-by-round notions of an oracle verifier are defined thro
 `OracleVerifier.toPlain`. `OracleVerifier.validAcceptance` reads `V.decisionOn` directly as a value
 (`validAcceptance_iff_verifyWith`), and `toPlain_validAcceptance_iff` equates it to
 `Verifier.validAcceptance` for `V.toPlain`. Lemmas that state the oracle notions directly end in
-`_iff` (`nonAdaptiveSoundness_iff_nonAdaptiveModel`, `rbrSoundnessUsing_iff`,
+`_iff` (`nonAdaptiveSoundness_iff`, `rbrSoundnessUsing_iff`,
 `nonAdaptiveKnowledgeSoundness_iff`).
 Lemmas that compare the conditions on the two protocols end in `_toPlain_iff`
 (`OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff`).
@@ -325,9 +325,14 @@ list the definitions and `_iff` lemmas.
 ## Adaptive and non-adaptive security names
 
 An unqualified soundness or knowledge-soundness name is the adaptive notion: the prover chooses the
-statement during its run, and the bound covers every statement outside the language. A notion
-that fixes the statement before the prover runs carries the prefix `nonAdaptive`, which draws
-attention to the restriction. Adversary models and extraction interfaces always carry a qualifier.
+statement during its run. The two notions bound different bad events. Soundness bounds the
+probability that the chosen statement is outside the input language and the verifier accepts with
+an output in the output language. Knowledge soundness bounds, for the given class of adaptive
+provers, the probability that the verifier accepts, the decoded output pair is in the output
+relation, and the extractor finds no witness for the chosen statement in the input relation. This
+event can occur on a true statement as well. A notion that fixes the statement before the prover
+runs carries the prefix `nonAdaptive`, which draws attention to the restriction. Adversary models
+and extraction interfaces always carry a qualifier.
 
 | Kind | Adaptive | Non-adaptive |
 | --- | --- | --- |
@@ -342,13 +347,16 @@ attention to the restriction. Adversary models and extraction interfaces always 
   `Verifier.append_nonAdaptiveSoundness_of_standalone`. An equivalence between an adaptive and a
   non-adaptive statement names both sides, as in
   `Verifier.knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness`.
-- **Adaptive implies non-adaptive, under conditions.** Both implications keep the error `ε`, and
-  their non-adaptive side pairs the world oracle with fresh uniform challenges.
+- **Adaptive implies non-adaptive, under sufficient conditions.** Both implications keep the
+  error `ε`, and their non-adaptive side pairs the world oracle with fresh uniform challenges.
   `Verifier.nonAdaptiveSoundness_of_soundness` uses the identity embedding of the verifier's
   oracles. `Verifier.nonAdaptiveKnowledgeSoundness_of_knowledgeSoundness` assumes the adaptive
   notion for every adaptive prover and a decoder that does not depend on the statement, and it
-  needs a lawful, injective embedding. Only under these conditions is the adaptive notion at
-  least as strong. ArkLib proves no converse.
+  needs a lawful, injective embedding. These conditions are sufficient, not necessary:
+  `Verifier.knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness` gives the
+  non-adaptive knowledge notion from the adaptive one stated only for tagged pure choosers, a
+  smaller class than every adaptive prover. Apart from that equivalence, ArkLib proves no
+  implication from a non-adaptive notion to an adaptive one.
 - **The textbook definition is non-adaptive.** Chiesa–Yogev Definition 13.1.2 fixes the statement
   before the prover runs, so it corresponds to `Verifier.nonAdaptiveSoundness`.
 - **Oracle verifiers have no adaptive notions yet.** ArkLib has no adaptive model for oracle

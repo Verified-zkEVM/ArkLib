@@ -27,8 +27,13 @@ states the reduction form as `Verifier.soundness` in `ArkLib/OracleReduction/Sec
 
 The unqualified `Verifier.soundness` (`Security/Adaptive.lean`) is the adaptive notion: the
 prover chooses the statement with private coins and world queries before it interacts.
-`Verifier.nonAdaptiveSoundness_of_soundness` shows that adaptive soundness implies non-adaptive
-soundness with the same error, so the adaptive notion is at least as strong.
+`Verifier.nonAdaptiveSoundness_of_soundness` shows that adaptive soundness with the world oracle
+`world` and the identity embedding of the verifier's oracles implies non-adaptive soundness with
+the same error for the oracle `world.prod (.fresh _)`, which pairs `world` with fresh uniform
+challenges. Non-adaptive soundness takes any joint oracle for world and challenge queries, and the
+implication covers only this one. For example, a verifier that accepts a false statement exactly
+when its challenge bit is zero is adaptively sound with error ½. For a challenge oracle that always
+returns zero, it is not non-adaptively sound with any error below 1.
 
 ## From the paper to the Lean definition
 
@@ -172,8 +177,10 @@ def Verifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemant
 for the non-adaptive model `V.nonAdaptiveModel oracle`, for every prover output type `ProverOut`.
 Each prover receives a fixed input statement. This is the textbook definition [ChiesaYogev2024,
 Definition 13.1.2]. `Verifier.soundness` (`Security/Adaptive.lean`) lets the prover choose the
-statement and implies this notion with the same error
-(`Verifier.nonAdaptiveSoundness_of_soundness`).
+statement. With the identity embedding of the verifier's oracles, it implies this notion with the
+same error for the oracle `world.prod (.fresh _)`, which pairs its world oracle `world` with fresh
+uniform challenges (`Verifier.nonAdaptiveSoundness_of_soundness`). ArkLib proves no implication
+for other oracles.
 
 The oracle answers world and challenge queries. Every prover can also draw uniform private
 coins. -/

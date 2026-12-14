@@ -108,8 +108,8 @@ manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
 - `OracleVerifier.Agrees` (`∀ stmt data tr, V.decisionOn (stmt, data) tr = V'.decisionOn (stmt, data) tr`,
   in `ArkLib/Interactive/Security/Agreement.lean`): two verifiers agree when their decisions are
   equal. Since only decisions are compared, rejecting transcripts need not have identical
-  `outputMap.f`. Agreement transfers
-  `toPlain`, `run`, `validAcceptance`, `soundness`, `knowledgeSoundness`, `rbrSoundness`,
+  `outputMap.f`. Agreement transfers `toPlain`, `run`, `validAcceptance`,
+  `nonAdaptiveSoundness`, `nonAdaptiveKnowledgeSoundness`, `rbrSoundness`,
   `rbrKnowledgeSoundness`, and `completeness` for the same honest prover paired with either
   verifier. PR #1717 added this notion as `OracleVerifier.DecisionAgrees`, next to an `Agrees`
   that also compared raw output maps; PR #1729 merged the two into `Agrees`.

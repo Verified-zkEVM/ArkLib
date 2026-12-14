@@ -408,8 +408,9 @@ end Model
 
 end Verifier
 
-/-- Adaptive soundness implies non-adaptive soundness with the same error, with the world oracle
-`world` and fresh uniform challenges. A prover for a fixed statement is an adaptive prover whose
+/-- Adaptive soundness with the identity embedding of the verifier's oracles implies non-adaptive
+soundness with the same error for the oracle `world.prod (.fresh _)`, which pairs the world oracle
+`world` with fresh uniform challenges. A prover for a fixed statement is an adaptive prover whose
 chooser returns that statement without a query. -/
 theorem Verifier.nonAdaptiveSoundness_of_soundness
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]

@@ -1009,7 +1009,7 @@ path reads, the independent-query-universe verifier, and state-restoration oracl
 and selected output maps. A further search also delegates both projections in the routing test's
 `closingMap` and the ambient injection in the budget test's `finishSelected`. Proof-local
 handlers in `map_fst_runWithProverSetup`, `sentOracleMessageMap_query` and
-`OracleVerifier.soundnessUsing_of_localSoundness` also delegate to the existing owners.
+`Verifier.nonAdaptiveSoundnessUsing_of_localSoundness` also delegate to the existing owners.
 Theorem-statement handlers, direct input reads in decisions, legacy transcript queries and
 primitive owner implementations retain their explicit query forms. Legacy index
 elimination, equality transport, challenge-node transport, setup logging, path elimination,
