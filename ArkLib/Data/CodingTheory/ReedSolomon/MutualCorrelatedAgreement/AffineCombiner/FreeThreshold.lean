@@ -55,8 +55,8 @@ The relative fold count, the equal-degree error and the linear-claim error of Th
 * `ReedSolomon.card_interleavedAffineExceptional_le_freeAffineCount` and
   `ReedSolomon.interleavedAffineMcaError_le_freeAffineCount`: the interleaved forms, for every
   number of rows.
-* `ReedSolomon.card_foldBadR_le_freeAffineCount`: the relative fold count of
-  `ReedSolomon.card_foldBadR_le_nAff'` at free parameters.
+* `ReedSolomon.card_badRelativeAffineFoldChallenges_le_freeAffineCount`: the relative fold count of
+  `ReedSolomon.card_badRelativeAffineFoldChallenges_le_integerAffineCount` at free parameters.
 * `ReedSolomon.equalDegreeMcaError_le_of_freeThresholdParams` and
   `ReedSolomon.linearClaimMcaError_le_of_freeThresholdParams`: the equal-degree and linear-claim
   errors, with the Johnson term `ℓ₀ / q`.
@@ -386,20 +386,22 @@ variable {ι : Type*} [Fintype ι] {F : Type*} [Field F] [Fintype F] [DecidableE
 satisfies `Bp` violates the claim `Λ₀ F₀ + Λ₁ G₀ = c`. Then for all claimed values
 `u₀, v, c₀, c₁`, at most `freeAffineCount q n d A D M B + 2 J(n, d, A - 1) q` challenges escape,
 in `ℚ`, where `q = |F|` and `n` is the domain size. The Johnson hypothesis `n d < (A - 1)²` of
-`ReedSolomon.card_foldBadR_le` follows from the parameters. -/
-theorem card_foldBadR_le_freeAffineCount (domain : ι ↪ F) (f g : Fin t → ι → F)
-    {A d B m D M : ℕ} (h : FreeThresholdParams (Fintype.card ι) d A B m D M)
+`ReedSolomon.card_badRelativeAffineFoldChallenges_le` follows from the parameters. -/
+theorem card_badRelativeAffineFoldChallenges_le_freeAffineCount (domain : ι ↪ F)
+    (f g : Fin t → ι → F) {A d B m D M : ℕ}
+    (h : FreeThresholdParams (Fintype.card ι) d A B m D M)
     (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F) (c : F)
     (Bp : (Fin t → F[X]) × (Fin t → F[X]) → Prop)
     (hviol : ∀ p ∈ pairList domain f g (A - 1) d, Bp p → Λ₀ p.1 + Λ₁ p.2 ≠ c)
     (u₀ v c₀ c₁ : F) :
-    (#(foldBadR domain f g A d Λ₀ Λ₁ c u₀ v c₀ c₁ Bp) : ℚ) ≤
+    (#(badRelativeAffineFoldChallenges domain f g A d Λ₀ Λ₁ c u₀ v c₀ c₁ Bp) : ℚ) ≤
       freeAffineCount (Fintype.card F) (Fintype.card ι) d A D M B +
         2 * (Code.pairwiseJohnsonListBound (Fintype.card ι) d (A - 1) : ℚ) *
           (Fintype.card F : ℚ) := by
   refine le_trans ?_ (add_le_add
     (card_interleavedAffineExceptional_le_freeAffineCount domain g f h) le_rfl)
-  exact_mod_cast card_foldBadR_le domain f g h.mul_degree_lt_sq Λ₀ Λ₁ c Bp hviol u₀ v c₀ c₁
+  exact_mod_cast card_badRelativeAffineFoldChallenges_le domain f g h.mul_degree_lt_sq
+    Λ₀ Λ₁ c Bp hviol u₀ v c₀ c₁
 
 end Fold
 

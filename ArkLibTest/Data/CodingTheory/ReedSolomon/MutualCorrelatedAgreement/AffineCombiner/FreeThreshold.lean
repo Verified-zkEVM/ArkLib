@@ -214,19 +214,19 @@ example (hn : Fintype.card ι = 2 ^ 20) (domain : ι ↪ F) (f g : ι → F) :
     (workedExample hn (B := 540000) (by decide))
 
 /-- **The relative fold count at the free threshold.** The Johnson hypothesis of
-`ReedSolomon.card_foldBadR_le` is not an extra assumption. -/
+`ReedSolomon.card_badRelativeAffineFoldChallenges_le` is not an extra assumption. -/
 example (hn : Fintype.card ι = 2 ^ 20) (domain : ι ↪ F) {t : ℕ} (f g : Fin t → ι → F)
     (Λ₀ Λ₁ : (Fin t → F[X]) →ₗ[F] F) (c : F)
     (Bp : (Fin t → F[X]) × (Fin t → F[X]) → Prop)
     (hviol : ∀ p ∈ pairList domain f g (576717 - 1) (2 ^ 18), Bp p → Λ₀ p.1 + Λ₁ p.2 ≠ c)
     (u₀ v c₀ c₁ : F) :
-    (#(foldBadR domain f g 576717 (2 ^ 18) Λ₀ Λ₁ c u₀ v c₀ c₁ Bp) : ℚ) ≤
+    (#(badRelativeAffineFoldChallenges domain f g 576717 (2 ^ 18) Λ₀ Λ₁ c u₀ v c₀ c₁ Bp) : ℚ) ≤
       freeAffineCount (Fintype.card F) (2 ^ 20) (2 ^ 18) 576717 49 6 540000 +
         2 * (Code.pairwiseJohnsonListBound (2 ^ 20) (2 ^ 18) (576717 - 1) : ℚ) *
           (Fintype.card F : ℚ) := by
   rw [← hn]
-  exact card_foldBadR_le_freeAffineCount domain f g (workedExample hn (B := 540000) (by decide))
-    Λ₀ Λ₁ c Bp hviol u₀ v c₀ c₁
+  exact card_badRelativeAffineFoldChallenges_le_freeAffineCount domain f g
+    (workedExample hn (B := 540000) (by decide)) Λ₀ Λ₁ c Bp hviol u₀ v c₀ c₁
 
 /-- **The equal-degree error at the free threshold.** -/
 example (hn : Fintype.card ι = 2 ^ 20) (domain : ι ↪ F) :
@@ -308,10 +308,10 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms ReedSolomon.exists_interleavedAffineExceptional_finset_card_le_min
 
-/-- info: 'ReedSolomon.card_foldBadR_le_freeAffineCount' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
+/-- info: 'ReedSolomon.card_badRelativeAffineFoldChallenges_le_freeAffineCount'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms ReedSolomon.card_foldBadR_le_freeAffineCount
+#print axioms ReedSolomon.card_badRelativeAffineFoldChallenges_le_freeAffineCount
 
 /-- info: 'ReedSolomon.interleavedEqualDegreeMcaError_le_of_freeThresholdParams' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
