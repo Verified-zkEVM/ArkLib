@@ -73,7 +73,7 @@ abbrev S1 : PositionSampler (Fin 6) (Fin 1 → Fin 6) := PositionSampler.iid (Fi
 /-- The order of the positions of `S1`: the list of the one position. -/
 def O1 : PositionOrder S1 := ⟨fun c => List.ofFn c, fun _ => rfl⟩
 
-/-- The positions that agree with the line `1 + 2 * x` are `0` and `1`. -/
+/-- Exactly two challenges of `S1` select a position in `{0, 1}`. -/
 example : S1.missCount {0, 1} = 2 := by decide
 
 /-- The line `1 + 2 * x` agrees with `vw` at two positions, so it is not close at threshold `3`. -/
