@@ -10,25 +10,26 @@ public import ArkLib.OracleReduction.Composition.Sequential.General
 public import ArkLib.OracleReduction.LiftContext.OracleReduction
 public import ArkLib.OracleReduction.LiftContext.Purity
 public import VCVio.OracleComp.SimSemantics.OptionT.Basic
-public import ArkLib.ProofSystem.Component.SendClaim
-public import ArkLib.ProofSystem.Component.CheckClaim
-public import ArkLib.ProofSystem.Component.RandomQuery
-public import ArkLib.ProofSystem.Component.ReduceClaim
+public import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
+public import ArkLib.Data.Probability.Instances
+public import ArkLib.OracleReduction.Security.GuardedSoundness
 public import ArkLib.Data.Fin.Basic
+public import ArkLib.Data.MvPolynomial.EvalExcept
 -- `Vector.finRange` is unfolded by `rw` below; its body is not exposed by default.
 import all Init.Data.Vector.FinRange
 
 /-!
 # Single round of the Sum-check Protocol
 
-We define a single round of the sum-check protocol as a two-message oracle reduction, and prove that
-it is perfect complete and round-by-round knowledge sound. Specification & security proofs of the
-full sum-check protocol are given in `Basic.lean`, following our sequential composition results.
+We define a single round of the sum-check protocol as a two-message oracle reduction. The simple
+round and its lifted form have perfect completeness and round-by-round knowledge soundness
+with error `deg / |R|` at every fixed prefix.
+`General.lean` composes the rounds into the full protocol.
 
 ## Protocol Description
 
 The sum-check protocol is parameterized by the following:
-- `R`: the underlying ring (for soundness, required to be finite and a domain)
+- `R`: the underlying commutative semiring (for soundness, finite with `IsDomain R`)
 - `n + 1 : ℕ+`: the number of variables (also number of rounds)
 - `deg : ℕ`: the individual degree bound for the polynomial
 - `D : Fin m ↪ R`: the set of `m` evaluation points for each variable (for some `m`), represented as
@@ -37,15 +38,14 @@ The sum-check protocol is parameterized by the following:
 - `oSpec : OracleSpec ι`: the set of underlying oracles (e.g. random oracles) that may be needed for
   other reductions. However, the sum-check protocol does _not_ use any oracles.
 
-The statement for the `i`-th round, where `i : Fin (n + 1)`, contains:
+The sum-check relation has no witness. The statement for the `i`-th round, where `i : Fin (n + 1)`,
+ contains:
 - `target : R`, which is the target value for sum-check
 - `challenges : Fin i → R`, which is the list of challenges sent from the verifier to the prover in
   previous rounds
 
-The oracle statement records the round polynomials and challenges of the previous rounds.
-
-The witness is:
-- `poly : R⦃≤ deg⦄[X Fin n]`, the multivariate polynomial that is summed over
+There is a single oracle statement, which is:
+- `poly : MvPolynomial (Fin (n + 1)) R`, the multivariate polynomial that is summed over
 
 The sum-check relation for the `i`-th round checks that:
 
@@ -136,50 +136,29 @@ structure StatementRound (i : Fin (n + 1)) where
 
 abbrev OutputStatement := StatementRound R _ (.last n)
 
-abbrev OracleIdx := Fin 2
-abbrev OracleIdx.responsePoly : OracleIdx := 0
-abbrev OracleIdx.challenges : OracleIdx := 1
-
-/-- Oracle statement for sum-check: the round polynomials sent so far and the challenges sampled
-  so far. -/
+/-- Oracle statement for sum-check, which is a multivariate polynomial over `n` variables of
+  individual degree at most `deg`, equipped with the poly evaluation oracle interface. -/
 @[reducible]
-def OracleStatementRound (round : Fin (n + 1)) (idx : OracleIdx) : Type :=
-  match idx with
-    | .responsePoly => Fin round → R⦃≤ deg⦄[X]
-    | .challenges => Fin round → R
-
-instance
-  (round : Fin (n + 1))
-  (idx : OracleIdx)
-: OracleInterface (OracleStatementRound R n deg round idx) :=
-  letI responsePolyI := (inferInstance : OracleInterface (R⦃≤ deg⦄[X]))
-{
-  Query := match idx with
-    | .responsePoly => Fin round × responsePolyI.Query
-    | .challenges => Fin round
-  toOC.spec := match idx with
-    | .responsePoly => fun x => responsePolyI.toOC.spec x.2
-    | .challenges => fun _ => R
-  toOC.impl := match idx with
-    | .responsePoly => fun inputs => do
-      let responses ← read
-      return Polynomial.eval inputs.2 (responses inputs.1)
-    | .challenges => fun challengeIdx => do
-      let challenges ← read
-      return challenges challengeIdx
-}
-
-/-- Witness for sum-check: the multivariate polynomial over `n` variables of individual degree at
-  most `deg` that is summed over. -/
-@[reducible]
-def WitnessPoly : Type := R⦃≤ deg⦄[X Fin n]
+def OracleStatement : Unit → Type := fun _ => R⦃≤ deg⦄[X Fin n]
 
 /-- The sum-check relation for the `i`-th round, for `i ≤ n` -/
-def relationRound (round : Fin (n + 1)) :
-    Set (((StatementRound R n round) × (∀ i, OracleStatementRound R n deg round i)) ×
-      WitnessPoly R n deg) :=
-  { ⟨⟨⟨target, challenges⟩, _⟩, poly⟩ |
-    ∑ x ∈ (univ.map D) ^ᶠ (n - round), poly.val ⸨challenges, x⸩ = target }
+def relationRound (i : Fin (n + 1)) :
+    Set (((StatementRound R n i) × (∀ i, OracleStatement R n deg i)) × Unit) :=
+  { ⟨⟨⟨target, challenges⟩, polyOracle⟩, _⟩ |
+    ∑ x ∈ (univ.map D) ^ᶠ (n - i), (polyOracle ()).val ⸨challenges, x⸩ = target }
+
+/-- At the last round there is no variable left to sum over: the final relation says that the
+polynomial evaluates to the target at the challenges. -/
+theorem relationRound_last_iff (stmt : StatementRound R n (Fin.last n))
+    (oStmt : ∀ i, OracleStatement R n deg i) :
+    ((stmt, oStmt), ()) ∈ relationRound R n deg D (Fin.last n) ↔
+      MvPolynomial.eval stmt.challenges (oStmt ()).val = stmt.target := by
+  have : IsEmpty (Fin (n - (Fin.last n : ℕ))) := ⟨fun i => by have := i.2; simp at this⟩
+  have hch : ∀ x : Fin (n - (Fin.last n : ℕ)) → R,
+      (Fin.append stmt.challenges x ∘ Fin.cast (by simp)) = stmt.challenges := fun x => by
+    funext i
+    simp [Fin.append, Fin.addCases, Fin.cast]
+  simp [relationRound, hch]
 
 namespace SingleRound
 
@@ -218,157 +197,14 @@ instance instSampleableTypeChallengePSpec [SampleableType R] :
     ∀ i, SampleableType ((pSpec R deg).Challenge i) :=
   instSampleableTypeChallengeAppend
 
-namespace Simpler
-
--- We further break it down into each message:
--- In order of (witness, oracle statement, public statement; relation):
--- (∅, p : R⦃≤ d⦄[X], old_claim : R; ∑ x ∈ univ.map D, p.eval x = old_claim) =>[Initial Context]
--- (∅, (p, q) : R⦃≤ d⦄[X] × R⦃≤ d⦄[X], old_claim : R;
---   ∑ x ∈ univ.map D, q.eval x = old_claim; p = q) =>[Send Claim] (note replaced `p` with `q`)
--- (∅, (p, q) : R⦃≤ d⦄[X] × R⦃≤ d⦄[X], old_claim : R; p = q) =>[Check Claim]
--- (∅, (p, q) : R⦃≤ d⦄[X] × R⦃≤ d⦄[X], ∅; p = q) =>[Reduce Claim]
--- (∅, (p, q) : R⦃≤ d⦄[X] × R⦃≤ d⦄[X], r : R; p.eval r = q.eval r) =>[Random Query]
--- (∅, p : R⦃≤ d⦄[X], new_claim : R; ∑ x ∈ univ.map D, p.eval x = new_claim) =>[Reduce Claim]
-
-/-!
-### Composing a single sum-check round from components
-
-A single round of the sum-check protocol can be formally constructed by sequentially composing
-several simpler, reusable oracle reductions defined in `ArkLib/ProofSystem/Component/`. This modular
-construction simplifies the overall security proof, as we can prove security for each component and
-then use a composition theorem.
-
-The context for our single round is:
-- **Public Statement**: `a: R` (the claimed sum).
-- **Oracle Statement**: `p: R⦃≤ deg⦄[X]` (the claimed polynomial).
-- **Initial Relation**: `∑_{x ∈ D} p.eval(x) = a`.
-
-The protocol proceeds in four main steps, each corresponding to an oracle reduction:
-
-1. **`SendClaim`**: The prover sends its claimed polynomial `q`.
-   - **Action**: The prover, having oracle access to `p`, sends a polynomial `q` to the verifier. An
-     honest prover sends `q = p`.
-   - **Input Context**: `(Stmt: a, OStmt: p)` with relation `∑ p.eval = a`.
-   - **Output Context**: `(Stmt: a, OStmt: (p, q))` with relation `(∑ p.eval = a) ∧ (p = q)`. The
-     verifier now has oracle access to both the honest (`p`) and claimed (`q`) polynomials.
-
-2. **`CheckClaim`**: The verifier checks if the sum of evaluations of `q` over `D` equals the
-   target.
-   - **Action**: The verifier queries `q` at all points in the domain `D`, computes the sum, and
-     checks if it equals `a`. This is a non-interactive reduction (no messages exchanged).
-   - **Input Context**: `(Stmt: a, OStmt: (p, q))` with relation `(∑ q.eval = a) ∧ (p = q)`. The
-     predicate checked by `CheckClaim` is `∑ q.eval = a`.
-   - **Output Context**: `(Stmt: a, OStmt: (p, q))` with the remaining relation `p = q`.
-
-3. **`RandomQuery`**: The verifier sends a random challenge to reduce the polynomial identity check
-   to a single point evaluation. This is the core of the Schwartz-Zippel lemma.
-   - **Action**: The verifier samples a random challenge `r` from `R` and sends it to the prover.
-   - **Input Context**: `(OStmt: (p, q))` with relation `p = q`.
-   - **Output Context**: `(Stmt: r, OStmt: (p, q))` with relation `p.eval(r) = q.eval(r)`.
-
-4. **`ReduceClaim`**: The claim is updated for the next round of sum-check.
-   - **Action**: This is a non-interactive reduction to set up the context for the subsequent round.
-     The new target is computed as `b := q.eval(r)`.
-   - **Input Context**: `(Stmt: r, OStmt: (p, q))` with relation `p.eval(r) = q.eval(r)`.
-   - **Output Context**:
-     - `StmtOut`: `(b, r)` (to be part of the challenges for the next round).
-     - `OStmtOut`: The new honest polynomial for the next round, which is conceptually the original
-       multivariate polynomial with its first variable fixed to `r`.
-     - `RelOut`: `p.eval(r) = b`. This is the starting relation for the next round.
--/
-
-@[reducible, simp] def StmtIn : Type := R
-@[reducible, simp] def OStmtIn : Unit → Type := fun _ => R⦃≤ deg⦄[X]
-
-def inputRelation : Set (((StmtIn R) × (∀ i, OStmtIn R deg i)) × Unit) :=
-  { ⟨⟨target, oStmt⟩, _⟩ | ∑ x ∈ (univ.map D), (oStmt ()).1.eval x = target }
-
-@[reducible, simp] def StmtAfterSendClaim : Type := R
-@[reducible, simp] def OStmtAfterSendClaim : Unit ⊕ Unit → Type := fun _ => R⦃≤ deg⦄[X]
-
-def relationAfterSendClaim :
-    Set (((StmtAfterSendClaim R) × (∀ i, OStmtAfterSendClaim R deg i)) × Unit) :=
-  { ⟨⟨target, oStmt⟩, _⟩ |
-    ∑ x ∈ (univ.map D), (oStmt (Sum.inl ())).1.eval x = target
-      ∧ oStmt (Sum.inr ()) = oStmt (Sum.inl ()) }
-
-@[reducible, simp] def StmtAfterCheckClaim : Type := R
-@[reducible, simp] def OStmtAfterCheckClaim : Unit ⊕ Unit → Type := fun _ => R⦃≤ deg⦄[X]
-
-def relationAfterCheckClaim :
-    Set (((StmtAfterCheckClaim R) × (∀ i, OStmtAfterCheckClaim R deg i)) × Unit) :=
-  { ⟨⟨_, oStmt⟩, _⟩ | oStmt (Sum.inr ()) = oStmt (Sum.inl ()) }
-
-@[reducible, simp] def StmtAfterRandomQuery : Type := R
-@[reducible, simp] def OStmtAfterRandomQuery : Unit ⊕ Unit → Type := fun _ => R⦃≤ deg⦄[X]
-
-def relationAfterRandomQuery :
-    Set (((StmtAfterRandomQuery R) × (∀ i, OStmtAfterRandomQuery R deg i)) × Unit) :=
-  { ⟨⟨chal, oStmt⟩, _⟩ | (oStmt (Sum.inr ())).1.eval chal = (oStmt (Sum.inl ())).1.eval chal }
-
-@[reducible, simp] def StmtOut : Type := R × R
-@[reducible, simp] def OStmtOut : Unit → Type := fun _ => R⦃≤ deg⦄[X]
-
-def outputRelation :
-    Set (((StmtOut R) × (∀ i, OStmtOut R deg i)) × Unit) :=
-  { ⟨⟨⟨newTarget, chal⟩, oStmt⟩, _⟩ | (oStmt ()).1.eval chal = newTarget }
-
-variable {ι : Type} (oSpec : OracleSpec ι)
-
-def oracleReduction.sendClaim : OracleReduction oSpec (StmtIn R) (OStmtIn R deg) Unit
-    (StmtAfterSendClaim R) (OStmtAfterSendClaim R deg) Unit ⟨!v[.P_to_V], !v[R⦃≤ deg⦄[X]]⟩ := sorry
-  -- by
-  -- refine SendClaim.oracleReduction oSpec (StmtIn R) (OStmtIn R deg) ?_
-  -- (SendClaim.oracleReduction oSpec (StmtIn R) (OStmtIn R deg) Unit)
-
-def oracleReduction.checkClaim : OracleReduction oSpec
-    (StmtAfterSendClaim R) (OStmtAfterSendClaim R deg) Unit
-    (StmtAfterCheckClaim R) (OStmtAfterCheckClaim R deg) Unit !p[] :=
-  sorry
-
-def oracleReduction.randomQuery : OracleReduction oSpec
-    (StmtAfterCheckClaim R) (OStmtAfterCheckClaim R deg) Unit
-    (StmtAfterRandomQuery R) (OStmtAfterRandomQuery R deg) Unit ⟨!v[.V_to_P], !v[R]⟩ :=
-  sorry
-
-def oracleReduction.reduceClaim : OracleReduction oSpec
-    (StmtAfterRandomQuery R) (OStmtAfterRandomQuery R deg) Unit
-    (StmtOut R) (OStmtOut R deg) Unit !p[] := by
-  refine ReduceClaim.oracleReduction oSpec
-    ?_ (fun _ _ => ()) (Function.Embedding.inl) (by simp) (by intro i; rfl)
-  · simp; sorry
-
-def oracleReduction : OracleReduction oSpec (StmtIn R) (OStmtIn R deg) Unit
-    (StmtOut R) (OStmtOut R deg) Unit (pSpec R deg) :=
-  ((oracleReduction.sendClaim R deg oSpec)
-  |>.append (oracleReduction.checkClaim R deg oSpec)
-  |>.append (oracleReduction.randomQuery R deg oSpec)
-  |>.append (oracleReduction.reduceClaim R deg oSpec))
-
-open NNReal
-
-variable [SampleableType R]
-  {σ : Type} {init : ProbComp σ} {impl : QueryImpl oSpec (StateT σ ProbComp)}
-
--- Completeness of this experimental decomposition awaits implementations of its component
--- reductions and their correctness certificates.
-
-theorem oracleVerifier_rbrKnowledgeSoundness [Fintype R] :
-    (oracleReduction R deg oSpec).verifier.rbrKnowledgeSoundness init impl
-      (inputRelation R deg D) (outputRelation R deg)
-        (fun _ => (deg : ℝ≥0) / (Fintype.card R)) := by
-  sorry
-
-end Simpler
-
 namespace Simple
 
 -- Let's try to simplify a single round of sum-check, and appeal to compositionality to lift
 -- the result to the full protocol.
 
 -- In this simplified setting, the sum-check protocol consists of a _univariate_ polynomial
--- `p : R⦃≤ d⦄[X]` of degree at most `d`, held by the prover as its witness, and the relation is
--- that `∑ x ∈ univ.map D, p.eval x = newTarget`.
+-- `p : R⦃≤ d⦄[X]` of degree at most `d`, and the relation is that
+-- `∑ x ∈ univ.map D, p.eval x = newTarget`.
 
 @[reducible, simp]
 def StmtIn : Type := R
@@ -376,60 +212,35 @@ def StmtIn : Type := R
 @[reducible, simp]
 def StmtOut : Type := R × R
 
-def OStmtIn : Empty → Type := fun _ => Unit
-
-instance (i : Empty) : OracleInterface.{0, 0} (OStmtIn i) := i.elim
+@[reducible, simp]
+def OStmtIn : Unit → Type := fun _ => R⦃≤ deg⦄[X]
 
 @[reducible, simp]
-def WitIn : Type := R⦃≤ deg⦄[X]
+def OStmtOut : Unit → Type := fun _ => R⦃≤ deg⦄[X]
 
-@[reducible, simp]
-def WitOut : Type := R⦃≤ deg⦄[X]
+def inputRelation : Set ((StmtIn R × (∀ i, OStmtIn R deg i)) × Unit) :=
+  { ⟨⟨target, oStmt⟩, _⟩ | ∑ x ∈ (univ.map D), (oStmt ()).1.eval x = target }
 
-abbrev OStmtOutIdx := Fin 2
-abbrev OStmtOutIdx.message : OStmtOutIdx := 0
-abbrev OStmtOutIdx.challenge : OStmtOutIdx := 1
-
-@[reducible, simp]
-def OStmtOut : OStmtOutIdx → Type := fun idx =>
-  match idx with
-    | .message => R⦃≤ deg⦄[X]
-    | .challenge => R
-
-instance
-  (i)
-: OracleInterface (OStmtOut R deg i) :=
-match i with
-  | .message => inferInstance
-  | .challenge => {
-    Query := Unit
-    toOC.spec := fun _ => R
-    toOC.impl := fun _ => do read
-  }
-
-def inputRelation : Set ((StmtIn R × (∀ i, OStmtIn i)) × WitIn R deg) :=
-  { ⟨⟨target, _⟩, poly⟩ | ∑ x ∈ (univ.map D), poly.1.eval x = target }
-
-def outputRelation : Set ((StmtOut R × (∀ i, OStmtOut R deg i)) × WitOut R deg) :=
-  { ⟨⟨⟨newTarget, chal⟩, _⟩, poly⟩ | poly.1.eval chal = newTarget }
+def outputRelation : Set ((StmtOut R × (∀ i, OStmtOut R deg i)) × Unit) :=
+  { ⟨⟨⟨newTarget, chal⟩, oStmt⟩, _⟩ | (oStmt ()).1.eval chal = newTarget }
 
 variable {ι : Type} (oSpec : OracleSpec ι)
 
 /-- The prover in the simple description of a single round of sum-check.
 
-  Takes in input `target : R` and witness `poly : R⦃≤ deg⦄[X]`, and:
+  Takes in input `target : R` and `poly : R⦃≤ deg⦄[X]`, and:
   - Sends a message `poly' := poly` to the verifier
   - Receive `chal` from the verifier
-  - Outputs `(newTarget, chal) : R × R`, where `newTarget := poly.eval chal`, and the witness `poly`
+  - Outputs `(newTarget, chal) : R × R`, where `newTarget := poly.eval chal`
 -/
-def prover : OracleProver oSpec (StmtIn R) OStmtIn (WitIn R deg) (StmtOut R) (OStmtOut R deg)
-    (WitOut R deg) (pSpec R deg) where
+def prover : OracleProver oSpec (StmtIn R) (OStmtIn R deg) Unit (StmtOut R) (OStmtOut R deg) Unit
+    (pSpec R deg) where
   PrvState
     | 0 => R⦃≤ deg⦄[X]
     | 1 => R⦃≤ deg⦄[X]
     | 2 => R⦃≤ deg⦄[X] × R
 
-  input := fun ⟨_, poly⟩ => poly
+  input := fun ⟨⟨_, oStmt⟩, _⟩ => oStmt ()
 
   sendMessage
   | ⟨0, _⟩ => fun polyLE => pure ⟨polyLE, polyLE⟩
@@ -439,13 +250,7 @@ def prover : OracleProver oSpec (StmtIn R) OStmtIn (WitIn R deg) (StmtOut R) (OS
   | ⟨0, h⟩ => nomatch h
   | ⟨1, _⟩ => fun polyLE => pure fun chal => ⟨polyLE, chal⟩
 
-  output := fun ⟨polyLE, chal⟩ => pure (
-    ((polyLE.val.eval chal, chal),
-    fun idx => match idx with
-      | .message => polyLE
-      | .challenge => chal
-    ), polyLE
-  )
+  output := fun ⟨polyLE, chal⟩ => pure (((polyLE.val.eval chal, chal), fun _ => polyLE), ())
 
 /-- The simple round's output computes only polynomial values and performs no oracle query. -/
 instance instOutputIsPureProver : (prover R deg oSpec).OutputIsPure :=
@@ -454,35 +259,27 @@ instance instOutputIsPureProver : (prover R deg oSpec).OutputIsPure :=
 variable [DecidableEq R] [SampleableType R]
 
 /-- The verifier for the simple description of a single round of sum-check -/
-def verifier : Verifier oSpec (StmtIn R × (∀ i, OStmtIn i))
+def verifier : Verifier oSpec (StmtIn R × (∀ i, OStmtIn R deg i))
     (StmtOut R × (∀ i, OStmtOut R deg i)) (pSpec R deg) where
-  verify := fun ⟨target, _⟩ transcript => do
-    guard (∑ x ∈ (univ.map D), (transcript 0).val.eval x = target)
-    pure ⟨
-      ⟨(transcript 0).val.eval (transcript 1), transcript 1⟩,
-      fun idx => match idx with
-        | .message => transcript 0
-        | .challenge => transcript 1
-    ⟩
+  verify := fun ⟨target, oStmt⟩ transcript => do
+    let polyLE : R⦃≤ deg⦄[X] := transcript 0
+    guard (∑ x ∈ (univ.map D), polyLE.val.eval x = target)
+    let chal : R := transcript 1
+    pure ⟨⟨polyLE.val.eval chal, chal⟩, fun _ => oStmt ()⟩
 
 /-- The simple verifier rejects an inconsistent round sum, then computes its next statement. -/
 def verifierGuardedForm : (verifier R deg D oSpec).GuardedForm where
   check := fun input tr => decide (∑ x ∈ (univ.map D), (tr 0).val.eval x = input.1)
-  out := fun _ tr =>
-    (
-      ((tr 0).val.eval (tr 1), tr 1),
-      fun idx => match idx with
-        | .message => tr 0
-        | .challenge => tr 1
-    )
+  out := fun input tr =>
+    (((tr 0).val.eval (tr 1), tr 1), fun _ => input.2 ())
   verify_eq := by
     intro input tr
     simp only [verifier, OracleComp.guard_eq]
     split <;> simp_all
 
 /-- The reduction for the simple description of a single round of sum-check -/
-def reduction : Reduction oSpec (StmtIn R × (∀ i, OStmtIn i)) (WitIn R deg)
-    (StmtOut R × (∀ i, OStmtOut R deg i)) (WitOut R deg) (pSpec R deg) where
+def reduction : Reduction oSpec (StmtIn R × (∀ i, OStmtIn R deg i)) Unit
+    (StmtOut R × (∀ i, OStmtOut R deg i)) Unit (pSpec R deg) where
   prover := prover R deg oSpec
   verifier := verifier R deg D oSpec
 
@@ -493,68 +290,115 @@ instance t {ι₁ ι₂ ι₃}
   (OracleQuery (spec₁ + (spec₂ + spec₃))) := by
   infer_instance
 
+omit [SampleableType R] in
 open Function in
-def oracleVerifier : OracleVerifier oSpec (StmtIn R) OStmtIn (StmtOut R) (OStmtOut R deg)
+def oracleVerifier : OracleVerifier oSpec (StmtIn R) (OStmtIn R deg) (StmtOut R) (OStmtOut R deg)
     (pSpec R deg) where
   verify := fun target chal => do
-    /-
-      The queried polynomial `h_hat_{<<domain>>}`
-    -/
     let evals : Vector R m ← (Vector.finRange m).mapM
       (fun i => OptionT.lift <| OracleComp.liftComp
         (OracleComp.lift <|
           OracleSpec.query (show [(pSpec R deg).Message]ₒ.Domain from ⟨default, D i⟩))
         _)
-    /-
-      The actual sum from 1.a) `Σ_{b∈{0,1}} h_hat_{<<domain>>}`, guard on 'target'
-    -/
     guard (evals.sum = target)
     let newTarget ← OptionT.lift <| OracleComp.liftComp
       (OracleComp.lift <|
         OracleSpec.query (show [(pSpec R deg).Message]ₒ.Domain from ⟨default, chal default⟩))
       _
     pure (newTarget, chal default)
-  outputOracle := Sum.inr {
-    materializeOutput challenges _ messages oracleIdx := match oracleIdx with
-      | .message => messages ⟨0, rfl⟩
-      | .challenge => challenges ⟨1, rfl⟩
-    simulateOutputQuery challenges domain := match domain with
-        | ⟨.message, query⟩ => OracleComp.queryBind (Sum.inr (Sum.inr ⟨⟨0, rfl⟩, query⟩)) (pure ·)
-        | ⟨.challenge, _⟩ => do return challenges ⟨1, rfl⟩
-    simulateOutputQuery_eq := by
-      intro challenges oStmt messages q
-      simp_all only [
-        OStmtOut, MessageIdx, Nat.reduceAdd, Nat.add_zero, Fin.vcons_fin_zero,
-        Fin.vappend_zero, Message, add_apply_inr, add_apply_inl, PFunctor.FreeM.liftBind_eq,
-        ofPFunctor_toPFunctor, PFunctor.FreeM.bind_eq_bind, Fin.isValue, Challenge]
-      obtain ⟨fst, snd⟩ := q
-      simp_all only [OStmtOut, Fin.isValue]
-      split
-      next idx =>
-        simp_all only [Fin.zero_eta, Fin.isValue, simulateQ_bind]
-        rfl
-      next idx =>
-        simp_all only [Fin.reduceFinMk, Fin.isValue]
-        rfl
-  }
+  outputOracle := .inl {
+    embed := .inl
+    hEq := fun i => by simp [pSpec]
+    outputInterface_heq := by
+      intro i
+      rw [show Function.Embedding.inl i = Sum.inl i from rfl] }
 
-def oracleReduction : OracleReduction oSpec (StmtIn R) OStmtIn (WitIn R deg)
-    (StmtOut R) (OStmtOut R deg) (WitOut R deg) (pSpec R deg) where
+def oracleReduction : OracleReduction oSpec (StmtIn R) (OStmtIn R deg) Unit
+    (StmtOut R) (OStmtOut R deg) Unit (pSpec R deg) where
   prover := prover R deg oSpec
   verifier := oracleVerifier R deg D oSpec
 
+omit [SampleableType R] in
+/-- Every query made by the simple verifier is to its round message oracle. -/
+theorem oracleVerifier_only_message_queries (target : StmtIn R)
+    (challenges : (pSpec R deg).Challenges) :
+    AllQueriesSatisfy ((oracleVerifier R deg D oSpec).verify target challenges).run
+      (fun q => ∃ i, q = Sum.inr (Sum.inr i)) := by
+  let P : (oSpec + ([OStmtIn R deg]ₒ + [(pSpec R deg).Message]ₒ)).Domain → Prop :=
+    fun q => ∃ i, q = Sum.inr (Sum.inr i)
+  let ask (x : R) : OptionT
+      (OracleComp (oSpec + ([OStmtIn R deg]ₒ + [(pSpec R deg).Message]ₒ))) R :=
+    OptionT.lift <| OracleComp.liftComp
+      (OracleComp.lift <| OracleSpec.query
+        (show [(pSpec R deg).Message]ₒ.Domain from ⟨default, x⟩)) _
+  have hquery (x : R) : AllQueriesSatisfy (ask x).run P := by
+    simp only [ask, OptionT.lift, OracleComp.liftComp_query,
+      OracleQuery.cont_query, OracleQuery.input_query]
+    change AllQueriesSatisfy
+      (some <$> (liftM (OracleSpec.query
+        (spec := oSpec + ([OStmtIn R deg]ₒ + [(pSpec R deg).Message]ₒ)) (Sum.inr (Sum.inr
+        (show [(pSpec R deg).Message]ₒ.Domain from ⟨default, x⟩)))) :
+        OracleComp (oSpec + ([OStmtIn R deg]ₒ + [(pSpec R deg).Message]ₒ)) R)) P
+    rw [allQueriesSatisfy_def, isQueryBound_map_iff, ← allQueriesSatisfy_def]
+    exact (allQueriesSatisfy_query_iff _ _).2 ⟨_, rfl⟩
+  have hvector {k : ℕ} (v : Vector (Fin m) k) :
+      AllQueriesSatisfy (v.mapM (fun i => ask (D i))).run P := by
+    induction k with
+    | zero =>
+        rw [Vector.eq_empty (xs := v)]
+        simp only [Vector.mapM_mk_empty, OptionT.run_pure]
+        exact allQueriesSatisfy_pure _ _
+    | succ k ih =>
+        obtain ⟨v, i, rfl⟩ := Vector.exists_push (xs := v)
+        have hsingle : (#v[i].mapM (fun i => ask (D i))).run =
+            (Option.map fun x => #v[x]) <$> (ask (D i)).run := by
+          have heq : (#v[i].mapM (fun i => ask (D i))) =
+              (fun x => #v[x]) <$> ask (D i) := by
+            apply Vector.map_toArray_inj.mp
+            simp
+          rw [heq, OptionT.run_map]
+        rw [← Vector.append_singleton, Vector.mapM_append]
+        simp only [OptionT.run_bind, OptionT.run_pure, Option.elimM]
+        apply allQueriesSatisfy_bind (ih v)
+        intro x
+        cases x with
+        | none => exact allQueriesSatisfy_pure _ _
+        | some x =>
+            apply allQueriesSatisfy_bind
+            · rw [hsingle]
+              rw [allQueriesSatisfy_def, isQueryBound_map_iff, ← allQueriesSatisfy_def]
+              exact hquery (D i)
+            · intro y; cases y <;> exact allQueriesSatisfy_pure _ _
+  change AllQueriesSatisfy ((do
+    let evals ← (Vector.finRange m).mapM (fun i => ask (D i))
+    guard (evals.sum = target)
+    let newTarget ← ask (challenges default)
+    pure (newTarget, challenges default) : OptionT _ _).run) P
+  simp only [OptionT.run_bind, OptionT.run_pure, Option.elimM]
+  change AllQueriesSatisfy
+    (((Vector.finRange m).mapM (fun i => ask (D i))).run >>= fun evals =>
+      Option.elim evals (pure none) (fun evals =>
+        ((guard (evals.sum = target) : OptionT _ Unit).run >>= fun checked =>
+          Option.elim checked (pure none) (fun _ =>
+            (ask (challenges default)).run >>= fun newTarget =>
+              pure (Option.map (fun x => (x, challenges default)) newTarget))))) P
+  apply allQueriesSatisfy_bind (hvector _)
+  intro evals
+  cases evals with
+  | none => exact allQueriesSatisfy_pure _ _
+  | some evals =>
+      simp only [Option.elim_some]
+      by_cases h : evals.sum = target
+      · simp only [OracleComp.guard_eq, h, ite_true, OptionT.run_pure, pure_bind, Option.elim_some]
+        apply allQueriesSatisfy_bind (hquery _)
+        intro x
+        exact allQueriesSatisfy_pure _ _
+      · simp only [OracleComp.guard_eq, h, ite_false, OptionT.run_failure, pure_bind,
+          Option.elim_none]
+        exact allQueriesSatisfy_pure _ _
+
 open Reduction
-open scoped NNReal
-
--- instance : ∀ i, SampleableType (OracleInterface.Response (Challenge (pSpec R deg) i))
---   | ⟨1, _⟩ => by dsimp [pSpec, OracleInterface.Response]; infer_instance
-
--- instance : Nonempty []ₒ.QueryLog := by simp [QueryLog]; infer_instance
--- instance : Nonempty ((pSpec R deg).FullTranscript) := by
---   refine ⟨fun i => ?_⟩
---   rcases i with _ | _
---   · simp; exact default
---   · simp; exact default
+open scoped NNReal ENNReal
 
 omit [SampleableType R] in
 theorem oracleVerifier_eq_verifier :
@@ -573,7 +417,7 @@ theorem oracleVerifier_eq_verifier :
   -- Each oracle query in mapM resolves to pure evaluation
   set impl := (QueryImpl.liftTarget (OracleComp oSpec) (QueryImpl.id oSpec) +
     QueryImpl.liftTarget (OracleComp oSpec)
-      ((OracleInterface.simOracle0 OStmtIn oStmt).add
+      ((OracleInterface.simOracle0 (OStmtIn R deg) oStmt).add
         (OracleInterface.simOracle0
           (fun i => (pSpec R deg).Message i) transcript.messages)))
   have hmapM := simulateQ_optionT_vector_mapM_pure impl
@@ -610,7 +454,7 @@ theorem oracleVerifier_eq_verifier :
   · -- Both true: resolve newTarget query
     erw [simulateQ_bind]
     simp only [map_pure, Function.comp, simulateQ_map]
-    cbv
+    rfl
   · exfalso; simp only [FullTranscript.messages, pSpec] at *; tauto
   · exfalso; simp only [FullTranscript.messages, pSpec] at *; tauto
   · rfl
@@ -624,199 +468,36 @@ theorem oracleReduction_eq_reduction :
 
 variable {σ : Type} {init : ProbComp σ} {impl : QueryImpl oSpec (StateT σ ProbComp)}
 
--- Without this the `val2 = some` branch is left with unsolved goals: the `OptionT`/`StateT`
--- layers around `simulateQ_pure` no longer reduce under v4.33's transparency-respecting defeq.
-set_option backward.isDefEq.respectTransparency false in
 /-- Perfect completeness for the (non-oracle) reduction -/
 theorem reduction_perfectCompleteness :
     (reduction R deg D oSpec).perfectCompleteness init impl
       (inputRelation R deg D) (outputRelation R deg) := by
-  simp only [Reduction.perfectCompleteness, Reduction.completeness, ENNReal.coe_zero, tsub_zero]
-  intro ⟨target, oStmt⟩ poly hValid
-  have optionT_lift_eq_map {M : Type → Type} [Monad M] [LawfulMonad M]
-      {α : Type} (mx : M α) :
-      (OptionT.lift mx : OptionT M α) = OptionT.mk (some <$> mx) := by
-    apply OptionT.ext
-    change (monadLift mx : OptionT M α).run = some <$> mx
-    rw [OptionT.run_monadLift, monadLift_self]
-  simp only [inputRelation, Set.mem_ofPred_eq] at hValid
-  -- 1. Unfold reduction and expand pSpec to resolve directions
-  simp only [reduction, Reduction.run, Prover.run, Verifier.run, prover, verifier,
-    Prover.runToRound, Prover.processRound, Fin.induction_two, pSpec,
-    bind_pure_comp]
-  -- 2. Resolve round 0 direction (P_to_V)
-  split <;> rename_i hDir0
-  · exact absurd hDir0 (by decide)
-  try simp only [pure_bind]
-  -- 3. Resolve round 1 direction (V_to_P)
-  split <;> rename_i hDir1
-  swap
-  · exact absurd hDir1 (by decide)
-  -- 4. Inline pure computations via liftComp_pure, evaluate transcript access, resolve guard
-  simp only [MonadLift.monadLift, liftM, monadLift, MonadLiftT.monadLift,
-    OracleComp.liftComp_pure, pure_bind, map_pure,
-    bind_pure_comp, Transcript.concat,
-    guard, optionT_lift_eq_map, OptionT.mk]
-  -- 5. Reduce probability one to a support invariant of the underlying optional computation.
-  apply ge_of_eq
-  rw [← prEvent_eq_evalDist_map]
-  change Pr{let x ← OptionT.mk _}[_] = 1
-  rw [OracleComp.OptionT.prEvent_mk_eq_one_iff]
-  intro o ho
-  simp only [support_bind, Set.mem_iUnion] at ho
-  obtain ⟨s, _, ho⟩ := ho
-  rcases o with _ | x
-  · -- No failure
-    exfalso
-    have hmem := ho
-    simp only [StateT.run'_eq, support_map, Set.mem_image] at hmem
-    obtain ⟨⟨_, s'⟩, hmem, rfl⟩ := hmem
-    -- The computation always returns some (guard passes by hValid, output by construction).
-    -- Needs: support decomposition through simulateQ's PFunctor.FreeM.mapM representation.
-    -- Peel outer OptionT bind via simulateQ_bind
-    erw [simulateQ_bind] at hmem
-    erw [StateT.run_bind] at hmem
-    rw [mem_support_bind_iff] at hmem
-    obtain ⟨⟨x, s''⟩, hx, hs⟩ := hmem
-    -- OptionT.lift wraps in some: peel via simulateQ_map
-    erw [simulateQ_map] at hx
-    rw [StateT.run_map] at hx
-    simp only [support_map, Set.mem_image] at hx
-    obtain ⟨⟨val, s₀⟩, hval, heq⟩ := hx
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq
-    -- x = some val; OptionT bind matches on some → takes some branch
-    -- Peel second OptionT bind (stmtOut)
-    erw [simulateQ_bind] at hs
-    erw [StateT.run_bind] at hs
-    rw [mem_support_bind_iff] at hs
-    obtain ⟨⟨y, s'''⟩, hy, hs⟩ := hs
-    -- OptionT.lift wraps in some; peel via simulateQ_map (inner + outer)
-    erw [simulateQ_map] at hy
-    erw [simulateQ_map] at hy
-    rw [StateT.run_map] at hy
-    simp only [support_map, Set.mem_image] at hy
-    obtain ⟨⟨val2, s₁⟩, hval2, heq2⟩ := hy
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq2
-    -- y = some val2; match on some → continues
-    -- val2 : Option output_type; if some, getM succeeds; if none, getM fails
-    dsimp only [] at hs
-    rcases val2 with _ | ⟨out⟩
-    · -- val2 = none: getM fails → produces none. But guard always passes.
-      exfalso
-      -- Decompose hval: peel the do block's first bind
-      erw [simulateQ_bind] at hval
-      erw [StateT.run_bind] at hval
-      rw [mem_support_bind_iff] at hval
-      obtain ⟨⟨chal_res, s₂⟩, hchal, hval⟩ := hval
-      -- The initial pure step is fused into the map in v4.33; peel that map directly.
-      erw [simulateQ_map] at hchal
-      erw [StateT.run_map] at hchal
-      simp only [support_map, Set.mem_image] at hchal
-      obtain ⟨⟨inner_val, s_inner⟩, hinner, heq_c⟩ := hchal
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq_c
-      simp only [QueryImpl.addLift_def,
-        QueryImpl.simulateQ_add_liftComp_right] at hinner
-      erw [simulateQ_query] at hinner
-      erw [StateT.run_map] at hinner
-      simp only [support_map, Set.mem_image] at hinner
-      obtain ⟨⟨oracle_resp, s_o⟩, _, heq_q⟩ := hinner
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq_q
-      erw [simulateQ_pure] at hval
-      simp only [StateT.run_pure, support_pure, Set.mem_singleton_iff] at hval
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj hval
-      -- Now decompose hval2
-      simp only [QueryImpl.addLift_def, OracleQuery.cont, OracleQuery.input_query,
-        Fin.snoc] at hval2
-      norm_num at hval2
-      rw [Finset.sum_map] at hValid
-      simp only [apply_ite] at hval2
-      erw [ite_eq_left hValid] at hval2
-      erw [simulateQ_pure] at hval2
-      simp only [StateT.run_pure] at hval2
-      simp at hval2
-    · -- val2 = some out: getM succeeds, final map wraps in some, contradicts none
-      simp only [Option.getM] at hs
-      erw [simulateQ_pure] at hs
-      simp only [StateT.run_pure, support_pure, Set.mem_singleton_iff] at hs
-      exact absurd (congr_arg Prod.fst hs) (by simp)
-  · -- All successful outputs satisfy the event
-    refine ⟨x, rfl, ?_⟩
-    have hx := ho
-    simp only [StateT.run'_eq, support_map, Set.mem_image] at hx
-    obtain ⟨⟨_, s'⟩, hx, rfl⟩ := hx
-    -- Same decomposition as sorry 1: peel outer OptionT bind
-    erw [simulateQ_bind] at hx
-    erw [StateT.run_bind] at hx
-    rw [mem_support_bind_iff] at hx
-    obtain ⟨⟨x_opt, s''⟩, hx_first, hx_rest⟩ := hx
-    -- Peel some <$> from OptionT.lift
-    erw [simulateQ_map] at hx_first
-    rw [StateT.run_map] at hx_first
-    simp only [support_map, Set.mem_image] at hx_first
-    obtain ⟨⟨val, s₀⟩, hval, heq⟩ := hx_first
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq
-    -- x_opt = some val; peel second OptionT bind
-    erw [simulateQ_bind] at hx_rest
-    erw [StateT.run_bind] at hx_rest
-    rw [mem_support_bind_iff] at hx_rest
-    obtain ⟨⟨y, s'''⟩, hy, hx_rest⟩ := hx_rest
-    -- Peel some <$> from inner computation
-    erw [simulateQ_map] at hy
-    erw [simulateQ_map] at hy
-    rw [StateT.run_map] at hy
-    simp only [support_map, Set.mem_image] at hy
-    obtain ⟨⟨val2, s₁⟩, hval2, heq2⟩ := hy
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq2
-    -- y = some val2; case split on val2
-    dsimp only [] at hx_rest
-    rcases val2 with _ | ⟨out⟩
-    · -- val2 = none: getM fails, produces none, but x is some — contradiction
-      simp only [Option.getM] at hx_rest
-      erw [simulateQ_pure] at hx_rest
-      simp only [StateT.run_pure, support_pure, Set.mem_singleton_iff] at hx_rest
-      exact absurd (congr_arg Prod.fst hx_rest) (by simp)
-    · -- val2 = some out: getM succeeds, x is concrete
-      simp only [Option.getM] at hx_rest
-      erw [simulateQ_pure] at hx_rest
-      simp only [StateT.run_pure, support_pure, Set.mem_singleton_iff] at hx_rest
-      obtain ⟨rfl, rfl⟩ := hx_rest
-      erw [simulateQ_bind] at hval
-      erw [StateT.run_bind] at hval
-      rw [mem_support_bind_iff] at hval
-      obtain ⟨⟨chal_res, s₂⟩, hchal, hval⟩ := hval
-      -- The initial pure step is fused into the map in v4.33; peel that map directly.
-      erw [simulateQ_map] at hchal
-      erw [StateT.run_map] at hchal
-      simp only [support_map, Set.mem_image] at hchal
-      obtain ⟨⟨inner_val, s_inner⟩, hinner, heq_c⟩ := hchal
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq_c
-      simp only [QueryImpl.addLift_def,
-        QueryImpl.simulateQ_add_liftComp_right] at hinner
-      erw [simulateQ_query] at hinner
-      erw [StateT.run_map] at hinner
-      simp only [support_map, Set.mem_image] at hinner
-      obtain ⟨⟨oracle_resp, s_o⟩, _, heq_q⟩ := hinner
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq_q
-      erw [simulateQ_pure] at hval
-      simp only [StateT.run_pure, support_pure, Set.mem_singleton_iff] at hval
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj hval
-      -- Decompose hval2: resolve guard
-      simp only [QueryImpl.addLift_def, OracleQuery.cont, OracleQuery.input_query,
-        Fin.snoc] at hval2
-      norm_num at hval2
-      rw [Finset.sum_map] at hValid
-      simp only [apply_ite] at hval2
-      erw [ite_eq_left hValid] at hval2
-      erw [simulateQ_pure] at hval2
-      simp only [StateT.run_pure] at hval2
-      obtain ⟨_, ⟨_, rfl⟩, _, rfl⟩ := hval2
-      simp only [Set.mem_ofPred_eq, outputRelation]
-      constructor
-      · simp
-      · simp only [StmtOut, OStmtOut, Nat.reduceAdd, Nat.add_zero, Fin.vcons_fin_zero,
-        ChallengeIdx, Fin.vappend_zero, Challenge, Fin.isValue, OracleQuery.cont_query,
-        OracleQuery.input_query, id_eq]
-
+  apply Reduction.perfectCompleteness_of_run_support
+  rintro ⟨target, oStmt⟩ ⟨⟩ hValid x hx
+  have step1 : (prover R deg oSpec).runToRound ((1 : Fin 2).castSucc) (target, oStmt) () =
+      (prover R deg oSpec).processRound 0
+        ((prover R deg oSpec).runToRound ((0 : Fin 2).castSucc) (target, oStmt) ()) :=
+    Prover.runToRound_succ 0 _ _ _
+  have hround : (prover R deg oSpec).runToRound (Fin.last 2) (target, oStmt) () = (do
+      let chal ← (pSpec R deg).getChallenge ⟨1, rfl⟩
+      pure (FullTranscript.mk2 (oStmt ()) chal, (oStmt (), chal))) := by
+    refine (Prover.runToRound_succ 1 _ _ _).trans ?_
+    rw [step1, Prover.processRound_of_dir_eq_P_to_V 0 rfl,
+      Prover.processRound_of_dir_eq_V_to_P 1 rfl]
+    simp only [prover, Prover.runToRound_zero_of_prover_first, Nat.reduceAdd, Fin.castSucc_zero,
+      Fin.reduceLast, Fin.coe_ofNat_eq_mod, liftM_pure, bind_pure_comp, map_pure, pure_bind]
+    congr 1
+    funext c
+    exact congrArg (·, oStmt (), c) (FullTranscript.mk2_eq_snoc_snoc _ _).symm
+  simp only [inputRelation, Set.mem_ofPred_eq, Finset.sum_map] at hValid
+  simp only [Reduction.run, Prover.run, reduction, hround] at hx
+  simp only [verifier, Verifier.run, prover, hValid, Nat.reduceAdd, Fin.reduceLast,
+    Fin.coe_ofNat_eq_mod, bind_pure_comp, liftM_pure, map_pure, Functor.map_map, liftM_map, sum_map,
+    guard_eq, OptionT.run_map, bind_map_left, ↓reduceIte, OptionT.run_pure, pure_bind,
+    Option.map_some, Option.getM_some, OptionT.run_monadLift, MonadAttach.support_map,
+    Set.mem_image] at hx
+  obtain ⟨c, -, rfl⟩ := hx
+  exact ⟨_, rfl, rfl, rfl⟩
 
 /-- Perfect completeness for the oracle reduction -/
 theorem oracleReduction_perfectCompleteness :
@@ -826,393 +507,468 @@ theorem oracleReduction_perfectCompleteness :
   rw [oracleReduction_eq_reduction]
   exact reduction_perfectCompleteness R deg D oSpec
 
-/-- Round-by-round knowledge soundness for the verifier -/
-theorem verifier_rbrKnowledgeSoundness [Fintype R] :
-    (verifier R deg D oSpec).rbrKnowledgeSoundness init impl
-    (inputRelation R deg D) (outputRelation R deg) (fun _ => (deg : ℝ≥0) / (Fintype.card R)) := by
-  sorry
+private def state (k : Fin 3)
+    (stmt : StmtIn R × (∀ j, OStmtIn R deg j))
+    (tr : Transcript k (pSpec R deg)) (_ : Unit) : Prop :=
+  (stmt, ()) ∈ inputRelation R deg D ∨
+    if h : k.val = 2 then
+      let q : R⦃≤ deg⦄[X] := tr ⟨0, by omega⟩
+      let r : R := tr ⟨1, by omega⟩
+      (∑ x ∈ univ.map D, q.val.eval x = stmt.1) ∧
+        (stmt.2 ()).val.eval r = q.val.eval r
+    else False
 
-/-- Round-by-round knowledge soundness for the oracle verifier -/
-theorem oracleVerifier_rbrKnowledgeSoundness [Fintype R] :
-    (oracleVerifier R deg D oSpec).rbrKnowledgeSoundness init impl
-    (inputRelation R deg D) (outputRelation R deg) (fun _ => (deg : ℝ≥0) / (Fintype.card R)) := by
-  sorry
+private def knowledge : (verifier R deg D oSpec).KnowledgeStateFunction init impl
+    (inputRelation R deg D) (outputRelation R deg)
+    Extractor.RoundByRound.unit where
+  toFun := state R deg D
+  toFun_empty := by intro stmt w h; simpa [state, Extractor.RoundByRound.unit] using h
+  toFun_next := by
+    intro k hk stmt tr msg w h
+    fin_cases k
+    · simpa [state] using h
+    · exact Direction.noConfusion (show Direction.V_to_P = Direction.P_to_V from hk)
+  toFun_full := by
+    intro stmt tr w hp
+    have h := (verifierGuardedForm R deg D oSpec).check_and_of_prEvent_pos hp
+    simp only [state, Fin.val_last]
+    exact Or.inr (by simpa [verifierGuardedForm, outputRelation] using h)
+
+omit [DecidableEq R] [SampleableType R] in
+private theorem bad_event_iff (stmt : StmtIn R × (∀ j, OStmtIn R deg j))
+    (tr : Transcript (1 : Fin 2).castSucc (pSpec R deg)) (r : R) :
+    (∃ w : Unit, ¬ state R deg D 1 stmt tr () ∧
+      state R deg D 2 stmt (tr.concat r) w) ↔
+    (stmt, ()) ∉ inputRelation R deg D ∧
+      (∑ x ∈ univ.map D, (tr ⟨0, by decide⟩).val.eval x = stmt.1) ∧
+      (stmt.2 ()).val.eval r = (tr ⟨0, by decide⟩).val.eval r := by
+  have h0 : (tr.concat r) ⟨0, by decide⟩ = tr ⟨0, by decide⟩ :=
+    eq_of_heq (Transcript.concat_apply_lt tr r 0 (by decide) (by decide))
+  have h1 : (tr.concat r) ⟨1, by decide⟩ = r :=
+    eq_of_heq (Transcript.concat_apply_last tr r 1 rfl (by decide))
+  simp only [state, show (1 : Fin 3).val ≠ 2 by decide,
+    show (2 : Fin 3).val = 2 from rfl, dite_eq_left]
+  erw [h0, h1]
+  simp only [dite_eq_right (fun h : False => h), or_false]
+  constructor
+  · rintro ⟨w, hn, hs⟩
+    exact ⟨hn, hs.resolve_left hn⟩
+  · rintro ⟨hn, hs⟩
+    exact ⟨(), hn, Or.inr hs⟩
+
+omit [DecidableEq R] in
+private theorem fixed_message_bound [Fintype R] [IsDomain R]
+    (target : R) (p q : R⦃≤ deg⦄[X]) :
+    Pr{let r ← $ᵗ R}[
+      (∑ x ∈ univ.map D, p.val.eval x) ≠ target ∧
+      (∑ x ∈ univ.map D, q.val.eval x) = target ∧
+      p.val.eval r = q.val.eval r] ≤
+      (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
+  classical
+  by_cases hsum : (∑ x ∈ univ.map D, q.val.eval x) = target
+  · by_cases hfalse : (∑ x ∈ univ.map D, p.val.eval x) ≠ target
+    · have hne : (∑ x ∈ univ.map D, p.val.eval x) ≠ ∑ x ∈ univ.map D, q.val.eval x :=
+        fun h => hfalse (h.trans hsum)
+      exact (prEvent_mono _ _ _ (fun _ h => h.2.2)).trans
+        (Probability.prob_agreement_of_sum_ne (univ.map D) p q hne)
+    · exact (prEvent_eq_zero_of_forall_not ($ᵗ R) _ (fun _ h => hfalse h.1)).le.trans zero_le
+  · exact (prEvent_eq_zero_of_forall_not ($ᵗ R) _ (fun _ h => hsum h.2.1)).le.trans zero_le
+
+/-- At every fixed prefix, a false sum becomes valid with probability at most `deg / |R|`. -/
+theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
+    (verifier R deg D oSpec).rbrKnowledgeSoundness init impl
+      (inputRelation R deg D) (outputRelation R deg)
+      (fun _ => (deg : ℝ≥0) / Fintype.card R) := by
+  refine ⟨fun _ => Unit, Extractor.RoundByRound.unit, knowledge R deg D oSpec, ?_⟩
+  intro stmt i tr
+  rcases i with ⟨i, hi⟩
+  fin_cases i
+  · exact Direction.noConfusion (show Direction.P_to_V = Direction.V_to_P from hi)
+  · change Pr{let r ← $ᵗ R}[
+      ∃ w : Unit, ¬ state R deg D 1 stmt tr () ∧
+        state R deg D 2 stmt (tr.concat r) w] ≤ _
+    refine le_trans (prEvent_mono _ _ _ ?_)
+      (fixed_message_bound R deg D stmt.1 (stmt.2 ()) (tr ⟨0, Nat.zero_lt_succ 0⟩))
+    intro r hr
+    simpa only [inputRelation, Set.mem_ofPred_eq] using
+      (bad_event_iff R deg D stmt tr r).mp hr
+
+/-- Round-by-round knowledge soundness for the oracle verifier. -/
+theorem oracleVerifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
+    (oracleVerifier R deg D oSpec).toVerifier.rbrKnowledgeSoundness init impl
+    (inputRelation R deg D) (outputRelation R deg) (fun _ => (deg : ℝ≥0) / Fintype.card R) := by
+  rw [oracleVerifier_eq_verifier]
+  exact verifier_rbrKnowledgeSoundness R deg D oSpec
 
 -- TODO: break down the oracle reduction into a series of oracle reductions as stated above
 
 end Simple
 
-/-- Auxiliary lemma for proving that the polynomial sent by the honest prover is of degree at most
-  `deg` -/
-theorem sumcheck_roundPoly_degreeLE (i : Fin (n + 1)) {challenges : Fin i.castSucc → R}
-    {poly : R[X Fin (n + 1)]} (hp : poly ∈ R⦃≤ deg⦄[X Fin (n + 1)]) :
-      ∑ x ∈ (univ.map D) ^ᶠ (n - i), poly ⸨X ⦃i⦄, challenges, x⸩'
-        (by simp; omega) ∈ R⦃≤ deg⦄[X] := by
-  refine mem_degreeLE.mpr (le_trans (degree_sum_le ((univ.map D) ^ᶠ (n - i)) _) ?_)
-  simp only [Finset.sup_le_iff, Fintype.mem_piFinset, mem_map, mem_univ, true_and]
-  intro x hx
-  refine le_trans (degree_map_le) (natDegree_le_iff_degree_le.mp ?_)
-  rw [natDegree_finSuccEquivNth]
-  exact degreeOf_le_iff.mpr fun m a ↦ hp a i
-
-/-- Assignment to the variables after round `i`, formed by appending the
-prior challenges to a remaining-domain suffix.  Naming this cast-sensitive
+/-- Assignment to all variables except round `i`'s free coordinate, formed by appending
+the prior challenges to a remaining-domain suffix.  Naming this cast-sensitive
 map keeps the materialized polynomial and executable query path definitionally
 aligned. -/
-def roundSuffix (i : Fin (n + 1)) (challenges : Fin i.castSucc → R)
-    (x : Fin (n - i) → R) : Fin n → R :=
-  Fin.append challenges x ∘ Fin.cast (by simp; omega)
+def roundSuffix (i : Fin n) (challenges : Fin i.castSucc → R)
+    (x : Fin (n - 1 - i) → R) : Fin (n - 1) → R :=
+  Fin.append challenges x ∘ Fin.cast (by have := i.isLt; simp; omega)
 
 /-- The univariate round polynomial obtained from the multivariate sum-check
 oracle at round `i`.  This named definition is shared by the extensional lens
 and its query-by-query implementation. -/
 def projectedRoundPolynomial (i : Fin n) (challenges : Fin i.castSucc → R)
     (poly : R⦃≤ deg⦄[X Fin n]) : R⦃≤ deg⦄[X] :=
-  match h : n with
-  | 0 => ⟨Polynomial.C <| MvPolynomial.isEmptyAlgEquiv R (Fin 0) poly, by
-      rw [Polynomial.mem_degreeLE]
-      exact le_trans Polynomial.degree_C_le (by simp)⟩
-  | n + 1 =>
-      ⟨∑ x ∈ (univ.map D) ^ᶠ (n - i),
-          Polynomial.map (MvPolynomial.eval (roundSuffix R n i challenges x))
-            (MvPolynomial.finSuccEquivNth R i poly.val), by
-        simpa only [roundSuffix] using
-          sumcheck_roundPoly_degreeLE R n deg D i poly.property⟩
+  ⟨∑ x ∈ (univ.map D) ^ᶠ (n - 1 - i),
+      poly.val.evalExcept i (roundSuffix R n i challenges x),
+    Submodule.sum_mem _ fun _ _ => MvPolynomial.evalExcept_mem_degreeLE i _ poly.property⟩
 
-/-- The oracle statement lens that connect the simple to the full single-round sum-check protocol.
-The simple round has no input oracles, and its output oracles are appended to the response
-polynomials and challenges of the full round. -/
+/-- The projected polynomial satisfies the univariate sum claim of the input round. -/
+theorem projected_sum_of_relationRound (i : Fin n)
+    (stmt : Spec.StatementRound R n i.castSucc) (p : Spec.OracleStatement R n deg ())
+    (h : ((stmt, fun _ => p), ()) ∈ Spec.relationRound R n deg D i.castSucc) :
+    ((univ.map D).toList.map (fun x =>
+      (projectedRoundPolynomial R n deg D i stmt.challenges p).val.eval x)).sum =
+        stmt.target := by
+  cases n with
+  | zero => exact Fin.elim0 i
+  | succ n =>
+    have hlist := Multiset.sum_map_toList (univ.map D).1
+      (fun a => (projectedRoundPolynomial R (n + 1) deg D i stmt.challenges p).val.eval a)
+    change _ = ∑ a ∈ univ.map D, _ at hlist
+    apply hlist.trans
+    simp only [projectedRoundPolynomial, Polynomial.eval_finsetSum]
+    refine (MvPolynomial.sum_eval_evalExcept_append (l := n - i) i stmt.challenges
+      (fun _ => univ.map D) (by omega) p.val).trans ?_
+    change (∑ z ∈ (univ.map D) ^ᶠ (n + 1 - i.val),
+      p.val.eval (Fin.append stmt.challenges z ∘ Fin.cast (by simp))) = _ at h
+    rw [Fin.sum_piFinset_cast _ (show n + 1 - i.val = (n - i.val) + 1 by omega)] at h
+    rw [← h]
+    apply Finset.sum_congr rfl
+    intro x _
+    congr 1
+    rw [Fin.append_cast_right]
+    rfl
+
+/-- The projected sum claim and the current multivariate relation are equivalent. -/
+theorem projected_sum_iff_relationRound (i : Fin n)
+    (stmt : Spec.StatementRound R n i.castSucc) (p : Spec.OracleStatement R n deg ()) :
+    ((univ.map D).toList.map (fun x =>
+      (projectedRoundPolynomial R n deg D i stmt.challenges p).val.eval x)).sum =
+        stmt.target ↔ ((stmt, fun _ => p), ()) ∈ Spec.relationRound R n deg D i.castSucc := by
+  let total := ∑ x ∈ (univ.map D) ^ᶠ (n - i.val),
+    p.val.eval (Fin.append stmt.challenges x ∘ Fin.cast (by simp))
+  have h := projected_sum_of_relationRound R n deg D i
+    ⟨total, stmt.challenges⟩ p (by rfl)
+  change _ = total at h
+  change _ = stmt.target ↔ total = stmt.target
+  rw [h]
+
+/-- Updating the target to the projected evaluation establishes the next multivariate round. -/
+theorem relationRound_projected_output (i : Fin n)
+    (stmt : Spec.StatementRound R n i.castSucc) (p : Spec.OracleStatement R n deg ())
+    (r : R) :
+    (((⟨(projectedRoundPolynomial R n deg D i stmt.challenges p).val.eval r,
+      Fin.snoc stmt.challenges r⟩ : Spec.StatementRound R n i.succ), fun _ => p), ()) ∈
+        Spec.relationRound R n deg D i.succ := by
+  cases n with
+  | zero => exact Fin.elim0 i
+  | succ n =>
+    change _ = (∑ x ∈ (univ.map D) ^ᶠ (n - i),
+      p.val.evalExcept i (Fin.append stmt.challenges x ∘ Fin.cast (by simp; omega))).eval r
+    simp only [Polynomial.eval_finsetSum, MvPolynomial.eval_evalExcept_append]
+    change (∑ x ∈ (univ.map D) ^ᶠ (n + 1 - (i + 1)),
+      p.val.eval (Fin.append (Fin.snoc stmt.challenges r) x ∘ Fin.cast (by simp; omega))) = _
+    rw [Fin.sum_piFinset_cast (univ.map D)
+      (show n + 1 - (i + 1) = n - i by omega)]
+    apply Finset.sum_congr rfl
+    intro x _
+    congr 1
+    rw [Fin.append_cast_right]
+    rfl
+
+/-- For an arbitrary next target, the successor relation is exactly projected evaluation. -/
+theorem relationRound_output_iff (i : Fin n)
+    (stmt : Spec.StatementRound R n i.castSucc) (p : Spec.OracleStatement R n deg ())
+    (r target : R) :
+    (((⟨target, Fin.snoc stmt.challenges r⟩ : Spec.StatementRound R n i.succ),
+      fun _ => p), ()) ∈ Spec.relationRound R n deg D i.succ ↔
+      (projectedRoundPolynomial R n deg D i stmt.challenges p).val.eval r = target := by
+  have h := relationRound_projected_output R n deg D i stmt p r
+  change (∑ x ∈ (univ.map D) ^ᶠ (n - i.succ.val),
+    p.val.eval (Fin.append (Fin.snoc stmt.challenges r) x ∘ Fin.cast (by simp))) = _ at h
+  change (∑ x ∈ (univ.map D) ^ᶠ (n - i.succ.val),
+    p.val.eval (Fin.append (Fin.snoc stmt.challenges r) x ∘ Fin.cast (by simp))) = target ↔ _
+  rw [h]
+
+/-- The oracle statement lens that connect the simple to the full single-round sum-check protocol
+
+The round index guarantees positive arity. The projection sums over the suffix domain. -/
 def oStmtLens (i : Fin n) : OracleStatement.Lens
-    (OuterStmtIn := StatementRound R n i.castSucc)
-    (OuterStmtOut := StatementRound R n i.succ)
-    (InnerStmtIn := Simple.StmtIn R)
-    (InnerStmtOut := Simple.StmtOut R)
-    (OuterOStmtIn := OracleStatementRound R n deg i.castSucc)
-    (OuterOStmtOut := OracleStatementRound R n deg i.succ)
-    (InnerOStmtIn := Simple.OStmtIn)
-    (InnerOStmtOut := Simple.OStmtOut R deg) where
+    (StatementRound R n i.castSucc) (StatementRound R n i.succ) (Simple.StmtIn R) (Simple.StmtOut R)
+    (OracleStatement R n deg) (OracleStatement R n deg)
+    (Simple.OStmtIn R deg) (Simple.OStmtOut R deg) where
 
-  toFunA := fun x => ⟨x.1.target, fun i => i.elim⟩
+  toFunA := fun ⟨⟨target, challenges⟩, oStmt⟩ =>
+    ⟨target, fun _ => projectedRoundPolynomial R n deg D i challenges (oStmt ())⟩
 
-  toFunB := fun ⟨⟨_oldTarget, challenges⟩, oStmt⟩ ⟨⟨newTarget, chal⟩, innerOStmtOut⟩ =>
-    ⟨⟨newTarget, Fin.snoc challenges chal⟩, fun idx => match idx with
-      | .responsePoly => Fin.snoc (oStmt .responsePoly) (innerOStmtOut .message) -- TODO do we want .message here?
-      | .challenges => Fin.snoc (oStmt .challenges) (innerOStmtOut .challenge)
-    ⟩
+  toFunB := fun ⟨⟨_oldTarget, challenges⟩, oStmt⟩ ⟨⟨newTarget, chal⟩, _⟩ =>
+    ⟨⟨newTarget, Fin.snoc challenges chal⟩, oStmt⟩
 
-/-- The witness lens that connect the simple to the full single-round sum-check protocol.
+/-- Query the multivariate sum-check input oracle at one point. -/
+def queryRoundInput (point : Fin n → R) :
+    OracleComp [OracleStatement R n deg]ₒ R :=
+  liftM <| OracleSpec.query
+    (show [OracleStatement R n deg]ₒ.Domain from ⟨(), point⟩)
 
-For `n = 0`, since `poly : R[X Fin 0]` is just a constant, we need to embed it as a constant poly.
+@[simp]
+theorem simulateQ_queryRoundInput (oStmt : ∀ j, OracleStatement R n deg j)
+    (point : Fin n → R) :
+    simulateQ (OracleInterface.simOracle0 (OracleStatement R n deg) oStmt)
+        (queryRoundInput R n deg point) = pure ((oStmt ()).val.eval point) := by
+  simp only [queryRoundInput]
+  rfl
 
-For other `n := n + 1`, we proceed with the sum `∑ x ∈ D ^ (n - i), poly ⸨challenges, X, x⸩` -/
-def witLens (i : Fin n) : Witness.Lens
-    (StatementRound R n i.castSucc × ∀ j, OracleStatementRound R n deg i.castSucc j)
-    (Simple.StmtOut R × ∀ j, Simple.OStmtOut R deg j)
-    (WitnessPoly R n deg) (WitnessPoly R n deg)
-    (Simple.WitIn R deg) (Simple.WitOut R deg) where
-  toFunA := fun ⟨⟨stmt, _⟩, poly⟩ => projectedRoundPolynomial R n deg D i stmt.challenges poly
-  toFunB := fun ⟨_, poly⟩ _ => poly
+/-- Query implementation of `projectedRoundPolynomial`.  A univariate
+evaluation query is answered by querying the multivariate input oracle once
+for every remaining suffix in the sum-check domain and summing the answers. -/
+def simulateProjectedRoundPolynomial (i : Fin n)
+    (stmt : StatementRound R n i.castSucc) :
+    QueryImpl [Simple.OStmtIn R deg]ₒ
+      (OracleComp [OracleStatement R n deg]ₒ) where
+  toFun q := by
+    rcases q with ⟨u, r⟩
+    rcases u with ⟨⟩
+    match h : n with
+    | 0 => exact Fin.elim0 (h ▸ i)
+    | n + 1 =>
+        exact do
+          let evals ← ((univ.map D) ^ᶠ (n - i)).toList.mapM fun x =>
+            queryRoundInput R (n + 1) deg <| Fin.insertNth i r
+              (roundSuffix R (n + 1) i stmt.challenges x)
+          pure evals.sum
 
-/-- The witness lens for the extractor, in the reverse direction of `witLens`. -/
-def witInvLens (i : Fin n) : Witness.InvLens
-    (StatementRound R n i.castSucc × ∀ j, OracleStatementRound R n deg i.castSucc j)
-    (WitnessPoly R n deg) (WitnessPoly R n deg)
-    (Simple.WitIn R deg) (Simple.WitOut R deg) where
-  toFunA := fun ⟨⟨stmt, _⟩, poly⟩ => projectedRoundPolynomial R n deg D i stmt.challenges poly
-  toFunB := fun ⟨_, poly⟩ _ => poly
+theorem simulateProjectedRoundPolynomial_eq (i : Fin n)
+    (stmt : StatementRound R n i.castSucc)
+    (oStmt : ∀ j, OracleStatement R n deg j)
+    (q : [Simple.OStmtIn R deg]ₒ.Domain) :
+    simulateQ (OracleInterface.simOracle0 (OracleStatement R n deg) oStmt)
+        (simulateProjectedRoundPolynomial R n deg D i stmt q) =
+      (inferInstance : OracleInterface (Simple.OStmtIn R deg q.1)).answer
+        (projectedRoundPolynomial R n deg D i stmt.challenges (oStmt ())) q.2 := by
+  rcases q with ⟨u, r⟩
+  rcases u with ⟨⟩
+  match h : n with
+  | 0 => exact Fin.elim0 (h ▸ i)
+  | n + 1 =>
+      change _ = Polynomial.eval r
+        (projectedRoundPolynomial R (n + 1) deg D i stmt.challenges (oStmt ())).val
+      simp only [simulateProjectedRoundPolynomial, simulateQ_bind,
+        simulateQ_list_mapM, simulateQ_queryRoundInput, List.mapM_pure,
+        pure_bind]
+      change
+        (List.map (fun x => (oStmt ()).val.eval <|
+            Fin.insertNth i r
+              (roundSuffix R (n + 1) i stmt.challenges x))
+          ((univ.map D) ^ᶠ (n - i)).toList).sum =
+        Polynomial.eval r
+          (projectedRoundPolynomial R (n + 1) deg D i stmt.challenges (oStmt ())).val
+      calc
+        _ = ∑ x ∈ (univ.map D) ^ᶠ (n - i), (oStmt ()).val.eval
+              (Fin.insertNth i r
+                (roundSuffix R (n + 1) i stmt.challenges x)) := by
+            exact Multiset.sum_map_toList
+              (((univ.map D) ^ᶠ (n - i)).1) _
+        _ = _ := by
+          symm
+          simp only [projectedRoundPolynomial, Polynomial.eval_finsetSum,
+            MvPolynomial.eval_evalExcept]
+          rfl
 
 /-- Executable oracle-statement lens for a full sum-check round. -/
 def oStmtExecutableLens (i : Fin n) : OracleStatement.ExecutableLens
     (StatementRound R n i.castSucc) (StatementRound R n i.succ)
     (Simple.StmtIn R) (Simple.StmtOut R)
-    (OracleStatementRound R n deg i.castSucc) (OracleStatementRound R n deg i.succ)
-    Simple.OStmtIn (Simple.OStmtOut R deg) where
+    (OracleStatement R n deg) (OracleStatement R n deg)
+    (Simple.OStmtIn R deg) (Simple.OStmtOut R deg) where
   projStmt := StatementRound.target
-  materializeInput := fun _ _ i => i.elim
-  simulateInput := fun _ q => q.1.elim
-  simulateInput_eq := fun _ _ q => q.1.elim
+  materializeInput := fun stmt oStmt _ =>
+    projectedRoundPolynomial R n deg D i stmt.challenges (oStmt ())
+  simulateInput := simulateProjectedRoundPolynomial R n deg D i
+  simulateInput_eq := simulateProjectedRoundPolynomial_eq R n deg D i
   liftStmt := fun stmt ⟨newTarget, chal⟩ =>
     ⟨newTarget, Fin.snoc stmt.challenges chal⟩
-  materializeOutput := fun outerOStmt innerOStmtOut idx => match idx with
-    | .responsePoly => Fin.snoc (outerOStmt .responsePoly) (innerOStmtOut .message)
-    | .challenges => Fin.snoc (outerOStmt .challenges) (innerOStmtOut .challenge)
-  simulateOutput query := match h1: query.1 with
-    | .responsePoly =>
-      let query' : Fin (i.val + 1) × R := cast (by {
-        rw [h1]
-        rfl
-      }) query.2
-      if h2 : query'.1.val = i.val then
-        OracleComp.queryBind
-          (Sum.inr ⟨.message, query'.2⟩)
-          (fun data => do return (cast (by {
-            obtain ⟨a, b⟩ := query
-            simp at h1
-            rw! (castMode := .all) [h1]
-            rfl
-          }) data))
-      else
-        OracleComp.queryBind
-          (Sum.inl ⟨.responsePoly, ⟨⟨query'.1.val, by grind⟩, query'.2⟩⟩)
-          (fun data => do return (cast (by {
-            obtain ⟨a, b⟩ := query
-            simp at h1
-            rw! (castMode := .all) [h1]
-            rfl
-          }) data))
-    | .challenges =>
-      let query' : Fin (i.val + 1) := cast (by rw [h1]; rfl) query.2
-      if h2 : query'.val = i.val then
-        OracleComp.queryBind
-          (Sum.inr ⟨.challenge, ()⟩)
-          (fun data => do return (cast (by {
-            obtain ⟨a, b⟩ := query
-            simp at h1
-            rw! (castMode := .all) [h1]
-            rfl
-          }) data))
-      else
-        OracleComp.queryBind
-          (Sum.inl ⟨.challenges, ⟨query'.val, by grind⟩⟩)
-          (fun data => do return (cast (by {
-            obtain ⟨a, b⟩ := query
-            simp at h1
-            rw! (castMode := .all) [h1]
-            rfl
-          }) data))
+  materializeOutput := fun outerOStmt _ => outerOStmt
+  simulateOutput := ⟨fun q => liftM <| OracleSpec.query
+    (show ([OracleStatement R n deg]ₒ + [Simple.OStmtOut R deg]ₒ).Domain from Sum.inl q)⟩
   simulateOutput_eq := by
-    -- This proof is bad, I am aware that it is bad
     intro outerOStmt innerOStmt q
-    obtain ⟨idx,data⟩ := q
-    fin_cases idx
-    . simp
-      obtain ⟨⟨round, h_lt⟩, innerData⟩ := data
-      split_ifs with h
-      . simp at h
-        have : ⟨round, h_lt⟩ = Fin.last i := by
-          simp [Fin.last, h]
-        rw! [this, this]
-        simp [OracleInterface.answer, OracleInterface.toOC, Functor.map, ReaderT.run, read, readThe, MonadReaderOf.read, ReaderT.read, pure]
-        unfold bind ReaderT.instMonad
-        simp [ReaderT.bind, bind, ReaderT.pure, pure]
-        rfl
-      . simp at h
-        have h_lt_i : round < i := by grind
-        have : ⟨round, h_lt⟩ = Fin.castSucc ⟨round, h_lt_i⟩ := by grind
-        rw! [this]
-        set x := Fin.castSucc ⟨round, h_lt_i⟩ with eq
-        rw! [←eq]
-        simp [OracleInterface.answer, OracleInterface.toOC, Functor.map, ReaderT.run, read, readThe, MonadReaderOf.read, ReaderT.read, pure]
-        unfold bind ReaderT.instMonad
-        simp [ReaderT.bind, bind, ReaderT.pure, pure]
-        rw! [eq, Fin.snoc_castSucc]
-        rfl
-    . simp
-      obtain ⟨round, h_lt⟩ := data
-      split_ifs with h
-      . simp at h
-        have : ⟨round, h_lt⟩ = Fin.last i := by
-          simp [Fin.last, h]
-        rw! [this, this]
-        simp [OracleInterface.answer, OracleInterface.toOC, Functor.map, ReaderT.run, read, readThe, MonadReaderOf.read, ReaderT.read, pure]
-        unfold bind ReaderT.instMonad
-        simp [ReaderT.bind, bind, ReaderT.pure, pure]
-        rfl
-      . have h_lt_i : round < i := by grind
-        have : ⟨round, h_lt⟩ = Fin.castSucc ⟨round, h_lt_i⟩ := by grind
-        rw! [this]
-        set x := Fin.castSucc ⟨round, h_lt_i⟩ with eq
-        rw! [←eq]
-        simp [OracleInterface.answer, OracleInterface.toOC, Functor.map, ReaderT.run, read, readThe, MonadReaderOf.read, ReaderT.read, pure]
-        unfold bind ReaderT.instMonad
-        simp [ReaderT.bind, bind, ReaderT.pure, pure]
-        rw! [eq, Fin.snoc_castSucc]
-        rfl
-
+    rcases q with ⟨u, point⟩
+    rcases u with ⟨⟩
+    simp only [simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query]
+    rfl
 
 @[simp]
 theorem oStmtExecutableLens_toLens (i : Fin n) :
-    (oStmtExecutableLens R n deg i).toLens = oStmtLens R n deg i := by
+    (oStmtExecutableLens R n deg D i).toLens = oStmtLens R n deg D i := by
   rfl
 
-/-- The lifted round exposes the response polynomials and challenges of all rounds so far. -/
-def liftOutputSimulation {i : Fin n} {ι : Type} (oSpec : OracleSpec ι) :
-    OracleOutputSimulation oSpec (OracleStatementRound R n deg i.castSucc)
-      (OracleStatementRound R n deg i.succ) (pSpec R deg) where
-  materializeOutput := fun challenges oracleStatement messages idx => match idx with
-    | .responsePoly => Fin.snoc (oracleStatement .responsePoly) (messages ⟨0, rfl⟩)
-    | .challenges => Fin.snoc (oracleStatement .challenges) (challenges ⟨1, rfl⟩)
-  simulateOutputQuery challenges domain := match h_idx : domain.1 with
-    | .responsePoly =>
-      let query : Fin (i+1) × R := cast (by rw [h_idx]; rfl) domain.2
-      let round := query.1
-      let point := query.2
-      OracleComp.queryBind
-      (
-        if h : round = Fin.last _ then
-          Sum.inr (Sum.inr ⟨⟨0, rfl⟩, point⟩)
-        else
-          Sum.inr (Sum.inl ⟨.responsePoly, ⟨⟨round.val, by grind⟩, point⟩⟩)
-      )
-      (
-        fun data => do return (cast (by {
-          obtain ⟨a,b⟩ := domain
-          simp at h_idx
-          subst h_idx
-          split_ifs <;> rfl
-        }) data)
-      )
-    | .challenges =>
-      let query : Fin (i+1) := cast (by rw [h_idx]; rfl) domain.2
-      if h : query = Fin.last _ then
-        do return (cast (by {
-          obtain ⟨a,b⟩ := domain
-          simp at h_idx
-          subst h_idx
-          rfl
-        }) (challenges ⟨1, rfl⟩))
-      else
-        OracleComp.queryBind
-          (Sum.inr (Sum.inl ⟨.challenges, ⟨query.val, by grind⟩⟩))
-          (fun data => do return (cast (by {
-            obtain ⟨a,b⟩ := domain
-            simp at h_idx
-            subst h_idx
-            rfl
-          }) data))
-
+/-- The lifted round exposes the original multivariate oracle.  It is written
+as a virtual identity oracle so the same query semantics survives every
+adapter and sequential composition path. -/
+def liftOutputSimulation {ι : Type} (oSpec : OracleSpec ι) :
+    OracleOutputSimulation oSpec (OracleStatement R n deg)
+      (OracleStatement R n deg) (pSpec R deg) where
+  materializeOutput := fun _ oStmt _ => oStmt
+  simulateOutputQuery _ := ⟨fun q => liftM <| OracleSpec.query
+    (show (oSpec + ([OracleStatement R n deg]ₒ + [(pSpec R deg).Message]ₒ)).Domain from
+      Sum.inr (Sum.inl q))⟩
   simulateOutputQuery_eq := by
-    intro challenges oracleStatement messages query
-    obtain ⟨a,b⟩ := query
-    fin_cases a
-    · obtain ⟨⟨round, h_lt⟩,innerData⟩ := b
-      dsimp
-      split_ifs with h
-      · have : ⟨round, h_lt⟩ = Fin.last i := by
-          simp [Fin.last, h]
-        rw! (castMode := .all) [this, this]
-        rw! (castMode := .all) [dite_eq_left_of_eq_true (by simp)]
-        unfold OracleInterface.answer ReaderT.run OracleInterface.toOC instOracleInterfaceOracleStatementRound
-        dsimp
-        conv_rhs =>
-          -- Pushing snoc into all the monadic functions to the point that we can reduce down which part of it we're looking at
-          unfold pure bind
-          unfold ReaderT.instMonad
-          dsimp [ReaderT.bind, bind]
-          unfold ReaderT.instApplicativeOfMonad
-          dsimp [ReaderT.pure, pure, read, readThe, MonadReaderOf.read, ReaderT.read]
-          simp
-        rfl
-      · have h_lt_i : round < i := by grind
-        have : ⟨round, h_lt⟩ = Fin.castSucc ⟨round, h_lt_i⟩ := by grind
-        rw! (castMode := .all) [this]
-        set x := Fin.castSucc ⟨round, h_lt_i⟩ with eq
-        rw! (castMode := .all) [←eq]
-        rw! (castMode := .all) [dite_eq_right_of_eq_false (by grind)]
-        conv_rhs =>
-          unfold pure bind OracleInterface.answer
-          unfold OracleInterface.toOC instOracleInterfaceOracleStatementRound
-          simp [Functor.map, ReaderT.run, read, readThe, MonadReaderOf.read, ReaderT.read, pure]
-          simp [bind, ReaderT.bind, ReaderT.pure, pure]
-          rewrite [eq, Fin.snoc_castSucc]
-        rfl
-    · obtain ⟨round, h_lt⟩ := b
-      dsimp
-      split_ifs with h
-      · have : ⟨round, h_lt⟩ = Fin.last i := by
-          simp [Fin.last, h]
-        rw! (castMode := .all) [this, this]
-        unfold OracleInterface.answer ReaderT.run OracleInterface.toOC instOracleInterfaceOracleStatementRound
-        dsimp
-        conv_rhs =>
-          -- Pushing snoc into all the monadic functions to the point that we can reduce down which part of it we're looking at
-          unfold pure bind
-          unfold ReaderT.instMonad
-          dsimp [ReaderT.bind, bind]
-          unfold ReaderT.instApplicativeOfMonad
-          dsimp [ReaderT.pure, pure, read, readThe, MonadReaderOf.read, ReaderT.read]
-          simp
-        rfl
-      · have h_lt_i : round < i := by grind
-        have : ⟨round, h_lt⟩ = Fin.castSucc ⟨round, h_lt_i⟩ := by grind
-        rw! (castMode := .all) [this]
-        set x := Fin.castSucc ⟨round, h_lt_i⟩ with eq
-        rw! (castMode := .all) [←eq]
-        conv_rhs =>
-          unfold pure bind OracleInterface.answer
-          unfold OracleInterface.toOC instOracleInterfaceOracleStatementRound
-          simp [Functor.map, ReaderT.run, read, readThe, MonadReaderOf.read, ReaderT.read, pure]
-          simp [bind, ReaderT.bind, ReaderT.pure, pure]
-          rewrite [eq, Fin.snoc_castSucc]
-        rfl
+    intro challenges oStmt messages q
+    rcases q with ⟨u, point⟩
+    rcases u with ⟨⟩
+    simp only [simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
+      OracleInterface.simOracle2]
+    rfl
 
 def liftContextOutput {ι : Type} (oSpec : OracleSpec ι)
-    [DecidableEq R] [SampleableType R] (i : Fin n) :
-    OracleVerifier.LiftContextOutput (oStmtExecutableLens R n deg i)
+    [DecidableEq R] (i : Fin n) :
+    OracleVerifier.LiftContextOutput (oStmtExecutableLens R n deg D i)
       (Simple.oracleVerifier R deg D oSpec) where
   outputOracle := .inr (liftOutputSimulation R n deg oSpec)
   materialize_eq := by
     intro outerStmt challenges outerOStmt messages
-    simp [OracleVerifier.materializeOutputOracle, liftOutputSimulation]
-    simp [oStmtExecutableLens]
-    funext idx
-    congr
+    rfl
 
 @[simp]
 def oCtxExecutableLens (i : Fin n) : OracleContext.ExecutableLens
     (StatementRound R n i.castSucc) (StatementRound R n i.succ)
     (Simple.StmtIn R) (Simple.StmtOut R)
-    (OracleStatementRound R n deg i.castSucc) (OracleStatementRound R n deg i.succ)
-    Simple.OStmtIn (Simple.OStmtOut R deg)
-    (WitnessPoly R n deg) (WitnessPoly R n deg) (Simple.WitIn R deg) (Simple.WitOut R deg) where
-  wit := witLens R n deg D i
-  stmt := oStmtExecutableLens R n deg i
+    (OracleStatement R n deg) (OracleStatement R n deg)
+    (Simple.OStmtIn R deg) (Simple.OStmtOut R deg)
+    Unit Unit Unit Unit where
+  wit := Witness.Lens.trivial
+  stmt := oStmtExecutableLens R n deg D i
 
 @[simp]
 def oCtxLens (i : Fin n) : OracleContext.Lens
     (StatementRound R n i.castSucc) (StatementRound R n i.succ) (Simple.StmtIn R) (Simple.StmtOut R)
-    (OracleStatementRound R n deg i.castSucc) (OracleStatementRound R n deg i.succ)
-    Simple.OStmtIn (Simple.OStmtOut R deg)
-    (WitnessPoly R n deg) (WitnessPoly R n deg) (Simple.WitIn R deg) (Simple.WitOut R deg) where
-  wit := witLens R n deg D i
-  stmt := oStmtLens R n deg i
+    (OracleStatement R n deg) (OracleStatement R n deg)
+    (Simple.OStmtIn R deg) (Simple.OStmtOut R deg)
+    Unit Unit Unit Unit where
+  wit := Witness.Lens.trivial
+  stmt := oStmtLens R n deg D i
 
 @[simp]
 def extractorLens (i : Fin n) : Extractor.Lens
-    (StatementRound R n i.castSucc × (∀ j, OracleStatementRound R n deg i.castSucc j))
-    (StatementRound R n i.succ × (∀ j, OracleStatementRound R n deg i.succ j))
-    (Simple.StmtIn R × (∀ i, Simple.OStmtIn i))
+    (StatementRound R n i.castSucc × (∀ i, OracleStatement R n deg i))
+    (StatementRound R n i.succ × (∀ i, OracleStatement R n deg i))
+    (Simple.StmtIn R × (∀ i, Simple.OStmtIn R deg i))
     (Simple.StmtOut R × (∀ i, Simple.OStmtOut R deg i))
-    (WitnessPoly R n deg) (WitnessPoly R n deg) (Simple.WitIn R deg) (Simple.WitOut R deg) where
-  stmt := oStmtLens R n deg i
-  wit := witInvLens R n deg D i
+    Unit Unit Unit Unit where
+  stmt := oStmtLens R n deg D i
+  wit := Witness.InvLens.trivial
 
-variable {ι : Type} (oSpec : OracleSpec ι) [DecidableEq R] [SampleableType R]
+variable {ι : Type} (oSpec : OracleSpec ι) [DecidableEq R]
 
 /-- The verifier for the `i`-th round of the sum-check protocol -/
 def verifier (i : Fin n) : Verifier oSpec
-    (StatementRound R n i.castSucc × (∀ j, OracleStatementRound R n deg i.castSucc j))
-    (StatementRound R n i.succ × (∀ j, OracleStatementRound R n deg i.succ j)) (pSpec R deg) :=
-  (Simple.verifier R deg D oSpec).liftContext (oStmtLens R n deg i)
+    (StatementRound R n i.castSucc × (∀ i, OracleStatement R n deg i))
+    (StatementRound R n i.succ × (∀ i, OracleStatement R n deg i)) (pSpec R deg) :=
+  (Simple.verifier R deg D oSpec).liftContext (oStmtLens R n deg D i)
 
-/-- The oracle verifier for the `i`-th round of the sum-check protocol -/
-def oracleVerifier (i : Fin n) : OracleVerifier oSpec
-  (StatementRound R n i.castSucc)
-  (OracleStatementRound R n deg i.castSucc)
-  (StatementRound R n i.succ)
-  (OracleStatementRound R n deg i.succ)
-  (pSpec R deg)
-:=
-  (Simple.oracleVerifier R deg D oSpec).liftContext
-    (oStmtExecutableLens R n deg i) (liftContextOutput R n deg D oSpec i)
+/-- The verifier forwards base and message queries.  Its univariate input handler
+is unreachable because the simple verifier queries only message polynomials. -/
+def verifierQueryImpl : QueryImpl
+    (oSpec + ([Simple.OStmtIn R deg]ₒ + [(pSpec R deg).Message]ₒ))
+    (OracleComp (oSpec + ([OracleStatement R n deg]ₒ + [(pSpec R deg).Message]ₒ))) :=
+  QueryImpl.addLift (QueryImpl.id' oSpec)
+    (QueryImpl.addLift (⟨fun q => by
+      rcases q with ⟨u, point⟩
+      rcases u with ⟨⟩
+      exact pure (0 : R)⟩ : QueryImpl [Simple.OStmtIn R deg]ₒ
+        (OracleComp [OracleStatement R n deg]ₒ))
+      (QueryImpl.id' [(pSpec R deg).Message]ₒ) :
+      QueryImpl ([Simple.OStmtIn R deg]ₒ + [(pSpec R deg).Message]ₒ)
+        (OracleComp ([OracleStatement R n deg]ₒ + [(pSpec R deg).Message]ₒ)))
+
+/-- The oracle verifier for the `i`-th round of the sum-check protocol. -/
+def oracleVerifier (i : Fin n) :
+    OracleVerifier oSpec (StatementRound R n i.castSucc)
+    (OracleStatement R n deg) (StatementRound R n i.succ) (OracleStatement R n deg) (pSpec R deg)
+    where
+  verify := fun stmt challenges => OptionT.mk <|
+    Option.map (fun result : R × R =>
+      (⟨result.1, Fin.snoc stmt.challenges result.2⟩ : StatementRound R n i.succ)) <$>
+      simulateQ (verifierQueryImpl R n deg oSpec)
+        ((Simple.oracleVerifier R deg D oSpec).verify stmt.target challenges).run
+  outputOracle := .inr (liftOutputSimulation R n deg oSpec)
+
+variable [SampleableType R]
+
+omit [SampleableType R] in
+/-- The message-only verifier agrees exactly with the virtual-polynomial context lift. -/
+theorem oracleVerifier_eq_liftContext (i : Fin n) :
+    oracleVerifier R n deg D oSpec i =
+      (Simple.oracleVerifier R deg D oSpec).liftContext
+        (oStmtExecutableLens R n deg D i) (liftContextOutput R n deg D oSpec i) := by
+  apply OracleVerifier.ext
+  · funext stmt challenges
+    apply OptionT.ext
+    change Option.map (fun result : R × R =>
+        (⟨result.1, Fin.snoc stmt.challenges result.2⟩ : StatementRound R n i.succ)) <$>
+        simulateQ (verifierQueryImpl R n deg oSpec)
+          ((Simple.oracleVerifier R deg D oSpec).verify stmt.target challenges).run =
+      Option.map (fun result : R × R =>
+        (⟨result.1, Fin.snoc stmt.challenges result.2⟩ : StatementRound R n i.succ)) <$>
+        simulateQ (OracleVerifier.liftContextQueryImpl (oStmtExecutableLens R n deg D i) stmt)
+          ((Simple.oracleVerifier R deg D oSpec).verify stmt.target challenges).run
+    congr 1
+    have hb := Simple.oracleVerifier_only_message_queries R deg D oSpec stmt.target challenges
+    generalize
+      ((Simple.oracleVerifier R deg D oSpec).verify stmt.target challenges).run = oa at hb ⊢
+    revert hb
+    induction oa using OracleComp.inductionOn with
+    | pure x => intro _; rfl
+    | query_bind q next ih =>
+        intro hb
+        obtain ⟨⟨j, rfl⟩, hnext⟩ := (allQueriesSatisfy_query_bind_iff _ _ _).1 hb
+        simp only [simulateQ_bind, simulateQ_spec_query]
+        have hh : verifierQueryImpl R n deg oSpec (Sum.inr (Sum.inr j)) =
+            OracleVerifier.liftContextQueryImpl (oStmtExecutableLens R n deg D i) stmt
+              (Sum.inr (Sum.inr j)) := by
+          simp only [verifierQueryImpl, OracleVerifier.liftContextQueryImpl,
+            QueryImpl.addLift_def, QueryImpl.add_apply_inr, QueryImpl.liftTarget_apply]
+        rw [hh]
+        congr 1
+        funext answer
+        exact ih answer (hnext answer)
+  · rfl
+
+omit [SampleableType R] in
+/-- A full sum-check round queries only its sent message polynomial.  Its virtual
+projection of the input polynomial is never evaluated by the verifier. -/
+theorem oracleVerifier_only_message_queries (i : Fin n)
+    (stmt : StatementRound R n i.castSucc) (challenges : (pSpec R deg).Challenges) :
+    AllQueriesSatisfy ((oracleVerifier R n deg D oSpec i).verify stmt challenges).run
+      (fun q => ∃ j, q = Sum.inr (Sum.inr j)) := by
+  rw [oracleVerifier_eq_liftContext]
+  change AllQueriesSatisfy (Option.map _ <$> simulateQ
+    (OracleVerifier.liftContextQueryImpl (oStmtExecutableLens R n deg D i) stmt)
+    ((Simple.oracleVerifier R deg D oSpec).verify
+      ((oStmtExecutableLens R n deg D i).projStmt stmt) challenges).run) _
+  rw [allQueriesSatisfy_def, isQueryBound_map_iff, ← allQueriesSatisfy_def]
+  apply (Simple.oracleVerifier_only_message_queries R deg D oSpec _ challenges).simulateQ
+  rintro q ⟨j, rfl⟩
+  simp only [OracleVerifier.liftContextQueryImpl, QueryImpl.addLift_def,
+    QueryImpl.add_apply_inr, QueryImpl.liftTarget_apply]
+  change AllQueriesSatisfy (liftM (OracleSpec.query
+    (spec := oSpec + ([OracleStatement R n deg]ₒ + [(pSpec R deg).Message]ₒ))
+    (Sum.inr (Sum.inr j)))) _
+  exact (allQueriesSatisfy_query_iff _ _).2 ⟨j, rfl⟩
 
 /-- The sum-check reduction for the `i`-th round of the sum-check protocol -/
 def reduction (i : Fin n) : Reduction oSpec
-  ((StatementRound R n i.castSucc) × (∀ j, OracleStatementRound R n deg i.castSucc j))
-  (WitnessPoly R n deg)
-  ((StatementRound R n i.succ) × (∀ j, OracleStatementRound R n deg i.succ j))
-  (WitnessPoly R n deg) (pSpec R deg)
-:=
+    ((StatementRound R n i.castSucc) × (∀ i, OracleStatement R n deg i)) Unit
+    ((StatementRound R n i.succ) × (∀ i, OracleStatement R n deg i)) Unit (pSpec R deg) :=
   (Simple.reduction R deg D oSpec).liftContext (oCtxLens R n deg D i).toContext
 
 /-- Ordinary context lifting retains pure prover output for a full sum-check round. -/
@@ -1225,14 +981,13 @@ instance instOutputIsPureReduction (i : Fin n) :
 /-- The lifted full round retains the simple verifier's rejection guard. -/
 def verifierGuardedForm (i : Fin n) :
     (reduction R n deg D oSpec i).verifier.GuardedForm :=
-  Verifier.GuardedForm.liftContext (oStmtLens R n deg i)
+  Verifier.GuardedForm.liftContext (oStmtLens R n deg D i)
     (Simple.verifier R deg D oSpec) (Simple.verifierGuardedForm R deg D oSpec)
 
 /-- The sum-check oracle reduction for the `i`-th round of the sum-check protocol -/
 def oracleReduction (i : Fin n) : OracleReduction oSpec
-    (StatementRound R n i.castSucc) (OracleStatementRound R n deg i.castSucc) (WitnessPoly R n deg)
-    (StatementRound R n i.succ) (OracleStatementRound R n deg i.succ) (WitnessPoly R n deg)
-    (pSpec R deg) :=
+    (StatementRound R n i.castSucc) (OracleStatement R n deg) Unit
+    (StatementRound R n i.succ) (OracleStatement R n deg) Unit (pSpec R deg) :=
   (Simple.oracleReduction R deg D oSpec).liftContext
     (oCtxExecutableLens R n deg D i) (liftContextOutput R n deg D oSpec i)
 
@@ -1242,10 +997,25 @@ lemma reduction_verifier_eq_verifier {i : Fin n} :
     (reduction R n deg D oSpec i).verifier = verifier R n deg D oSpec i := by
   rfl
 
+omit [SampleableType R] in
 @[simp]
 lemma oracleReduction_verifier_eq_verifier {i : Fin n} :
     (oracleReduction R n deg D oSpec i).verifier = oracleVerifier R n deg D oSpec i := by
-  rfl
+  exact (oracleVerifier_eq_liftContext R n deg D oSpec i).symm
+
+omit [SampleableType R] in
+/-- Materializing the oracle round gives its ordinary context-lifted reduction. -/
+@[simp]
+theorem oracleReduction_toReduction (i : Fin n) :
+    (oracleReduction R n deg D oSpec i).toReduction = reduction R n deg D oSpec i := by
+  calc
+    _ = (Simple.oracleReduction R deg D oSpec).toReduction.liftContext
+        (oCtxExecutableLens R n deg D i).toLens.toContext :=
+      OracleReduction.liftContext_toReduction_comm (oCtxExecutableLens R n deg D i)
+        (Simple.oracleReduction R deg D oSpec) (liftContextOutput R n deg D oSpec i)
+    _ = reduction R n deg D oSpec i := by
+      rw [Simple.oracleReduction_eq_reduction]
+      rfl
 
 section Security
 
@@ -1256,7 +1026,78 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R]
   {n : ℕ} {deg : ℕ} {m : ℕ} {D : Fin m ↪ R}
   {ι : Type} {oSpec : OracleSpec ι} (i : Fin n)
 
--- Showing that the lenses satisfy the completeness and rbr knowledge soundness conditions
+omit [DecidableEq R] [SampleableType R] in
+private lemma input_projection (stmt : StatementRound R n i.castSucc)
+    (os : ∀ j, OracleStatement R n deg j) :
+    (((oStmtLens R n deg D i).proj (stmt, os)), ()) ∈ Simple.inputRelation R deg D ↔
+      ((stmt, os), ()) ∈ relationRound R n deg D i.castSucc := by
+  have h := projected_sum_iff_relationRound R n deg D i stmt (os ())
+  have hsum := Multiset.sum_map_toList (univ.map D).val
+    (fun x => (projectedRoundPolynomial R n deg D i stmt.challenges (os ())).val.eval x)
+  change (List.map _ (univ.map D).toList).sum = ∑ x ∈ univ.map D, _ at hsum
+  rw [hsum] at h
+  simpa [Simple.inputRelation, oStmtLens, Statement.Lens.proj] using h
+
+omit [DecidableEq R] [SampleableType R] in
+private lemma output_projection (stmt : StatementRound R n i.castSucc)
+    (os : ∀ j, OracleStatement R n deg j) (target r : R) :
+    (((oStmtLens R n deg D i).lift (stmt, os) ((target, r), fun _ =>
+      projectedRoundPolynomial R n deg D i stmt.challenges (os ()))), ()) ∈
+        relationRound R n deg D i.succ ↔
+      ((((target, r), fun _ => projectedRoundPolynomial R n deg D i stmt.challenges (os ())), ()) ∈
+        Simple.outputRelation R deg) := by
+  simpa [oStmtLens, Statement.Lens.lift, Simple.outputRelation] using
+    relationRound_output_iff R n deg D i stmt (os ()) r target
+
+omit [SampleableType R] in
+private lemma verifier_polynomial (stmt : StatementRound R n i.castSucc)
+    (os : ∀ j, OracleStatement R n deg j)
+    (out : Simple.StmtOut R × (∀ j, Simple.OStmtOut R deg j))
+    (hc : (Simple.oracleVerifier R deg D oSpec).toVerifier.compatStatement
+      (oStmtLens R n deg D i) (stmt, os) out) :
+    out.2 () = projectedRoundPolynomial R n deg D i stmt.challenges (os ()) := by
+  rw [Simple.oracleVerifier_eq_verifier] at hc
+  rcases hc with ⟨tr, htr⟩
+  simp only [Simple.StmtOut, Simple.OStmtOut, Verifier.run, Simple.StmtIn, Simple.OStmtIn,
+    Simple.verifier, Fin.isValue, sum_map, guard_eq, bind_pure_comp, Statement.Lens.proj,
+    oStmtLens, Fin.val_castSucc, ofPFunctor_toPFunctor, Fin.val_succ, MonadAttach.support_map,
+    MonadAttach.support_ite, MonadAttach.support_pure, support_failure, Set.mem_image,
+    Set.mem_ite_empty_right, Set.mem_singleton_iff, and_true, exists_const] at htr
+  exact (congrFun (congrArg Prod.snd htr.2) ()).symm
+
+private lemma reduction_prover_support {SI WI SO WO : Type} {k : ℕ} {ps : ProtocolSpec k}
+    (red : Reduction oSpec SI WI SO WO ps) (x : SI) (w : WI)
+    (z : (FullTranscript ps × SO × WO) × SO)
+    (hz : z ∈ support (red.run x w)) : z.1 ∈ support (red.prover.run x w) := by
+  change some z ∈ support (red.run x w).run at hz
+  rw [Reduction.run_run_eq_bind] at hz
+  simp only [mem_support_bind_iff, mem_support_pure_iff] at hz
+  rcases hz with ⟨pr, hpr, o, _ho, heq⟩
+  cases o with
+  | none => simp at heq
+  | some out =>
+    simp only [Option.map_some, Option.some.injEq] at heq
+    subst z
+    exact hpr
+
+omit [DecidableEq R] [SampleableType R] in
+private lemma honest_round (stmt : Simple.StmtIn R × (∀ j, Simple.OStmtIn R deg j)) :
+    (Simple.prover R deg oSpec).runToRound (Fin.last 2) stmt () = (do
+      let chal ← (pSpec R deg).getChallenge ⟨1, rfl⟩
+      pure (FullTranscript.mk2 (stmt.2 ()) chal, (stmt.2 (), chal))) := by
+  have step1 : (Simple.prover R deg oSpec).runToRound ((1 : Fin 2).castSucc) stmt () =
+      (Simple.prover R deg oSpec).processRound 0
+        ((Simple.prover R deg oSpec).runToRound ((0 : Fin 2).castSucc) stmt ()) :=
+    Prover.runToRound_succ 0 _ _ _
+  refine (Prover.runToRound_succ 1 _ _ _).trans ?_
+  rw [step1, Prover.processRound_of_dir_eq_P_to_V 0 rfl,
+    Prover.processRound_of_dir_eq_V_to_P 1 rfl]
+  simp only [Simple.prover, Prover.runToRound_zero_of_prover_first, Nat.reduceAdd,
+    Fin.castSucc_zero, Fin.reduceLast, Fin.coe_ofNat_eq_mod, liftM_pure,
+    bind_pure_comp, map_pure, pure_bind]
+  congr 1
+  funext c
+  exact congrArg (·, stmt.2 (), c) (FullTranscript.mk2_eq_snoc_snoc _ _).symm
 
 instance oCtxLens_complete :
     (oCtxLens R n deg D i).toContext.IsComplete
@@ -1266,52 +1107,47 @@ instance oCtxLens_complete :
         (oCtxLens R n deg D i).toContext)
 where
   proj_complete := by
-    simp only [relationRound, Fin.val_castSucc, Set.mem_ofPred_eq, Simple.StmtIn,
-      Simple.inputRelation, sum_map, Simple.StmtOut, Simple.OStmtOut,
-      oCtxLens, forall_const, Prod.forall]
-    unfold witLens
-    unfold projectedRoundPolynomial
-    induction n with
-    | zero => exact Fin.elim0 i
-    | succ n ih =>
-      intro stmt oStmt poly hRelIn
-      simp only [← hRelIn]
-      simp_rw [Polynomial.eval_finsetSum]
-      simp_rw [← eval_eq_eval_mv_eval_finSuccEquivNth]
-      -- Remaining: ∑ a ∈ D, ∑ y ∈ D^(n-i), eval (insertNth i a (append c y ∘ cast)) p
-      --          = ∑ z ∈ D^(n+1-i), eval (append c z ∘ cast) p
-      -- Needs: (1) insertNth i a (append c y ∘ cast) = append c (cons a y) ∘ cast
-      --        (2) piFinset cons decomposition for D^(n+1-i) ↔ D × D^(n-i)
-      sorry
+    rintro ⟨stmt, os⟩ ⟨⟩ h
+    exact (input_projection i stmt os).mpr h
   lift_complete := by
-    simp only [Simple.StmtOut, Simple.OStmtOut, Simple.StmtIn,
-      oCtxLens, relationRound, Fin.val_castSucc, Set.mem_ofPred_eq, Fin.val_succ,
-      Prod.forall]
-    unfold compatContext oStmtLens
-    -- simp
-    -- induction n with
-    -- | zero => exact Fin.elim0 i
-    -- | succ n ih =>
-    --   simp
-    sorry
+    rintro ⟨stmt, os⟩ ⟨⟩ out ⟨⟩ hc _hi _ho
+    rw [Simple.oracleReduction_eq_reduction] at hc
+    rcases hc with ⟨z, hz, hout⟩
+    have hp := reduction_prover_support (Simple.reduction R deg D oSpec) _ _ z hz
+    change z.1 ∈ support ((Simple.prover R deg oSpec).run
+      ((oStmtLens R n deg D i).proj (stmt, os)) ()) at hp
+    rw [Prover.run, honest_round] at hp
+    simp only [Simple.StmtOut, Simple.OStmtOut, ChallengeIdx, Nat.reduceAdd, Nat.add_zero,
+      Fin.vcons_fin_zero, Fin.vappend_zero, Challenge, Fin.reduceLast, Simple.StmtIn,
+      Simple.OStmtIn, Simple.prover, Fin.isValue, MessageIdx, Message, Fin.castSucc_zero,
+      Fin.succ_zero_eq_one, Fin.castSucc_one, Fin.succ_one_eq_two,
+      HasQuery.instOfMonadLift_query, Fin.coe_ofNat_eq_mod, Nat.reduceMod, bind_pure_comp,
+      liftM_pure, map_pure, Functor.map_map, MonadAttach.support_map, Set.mem_image,
+      MonadAttach.mem_support] at hp
+    obtain ⟨c, _hc, heq⟩ := hp
+    change z.1.2 = (out, ()) at hout
+    rw [← heq] at hout
+    simp only [Prod.mk.injEq, and_true] at hout
+    subst out
+    exact (output_projection i stmt os _ c).mpr rfl
 
 instance extractorLens_rbr_knowledge_soundness :
     Extractor.Lens.IsKnowledgeSound
       (relationRound R n deg D i.castSucc) (Simple.inputRelation R deg D)
       (relationRound R n deg D i.succ) (Simple.outputRelation R deg)
-      ((Simple.oracleVerifier R deg D oSpec).toVerifier.compatStatement (oStmtLens R n deg i))
+      ((Simple.oracleVerifier R deg D oSpec).toVerifier.compatStatement (oStmtLens R n deg D i))
       (fun _ _ => True)
-      (extractorLens R n deg D i) where
+      ⟨oStmtLens R n deg D i, Witness.InvLens.trivial⟩ where
   proj_knowledgeSound := by
-    -- simp [relationRound, Simple.outputRelation, Verifier.compatStatement,
-    --   Simple.oracleVerifier_eq_verifier, Simple.verifier, Verifier.run]
-    sorry
+    rintro ⟨stmt, os⟩ ⟨⟨target, r⟩, ios⟩ ⟨⟩ hc ho
+    left
+    have hp := verifier_polynomial i stmt os ((target, r), ios) hc
+    have hi := (output_projection i stmt os target r).mp ho
+    change ios () = projectedRoundPolynomial R n deg D i stmt.challenges (os ()) at hp
+    simpa [Simple.outputRelation, hp] using hi
   lift_knowledgeSound := by
-    simp only [Simple.StmtIn, Simple.inputRelation, sum_map,
-      Statement.Lens.proj, Simple.StmtOut, Simple.OStmtOut, Set.mem_ofPred_eq,
-      relationRound, Fin.val_castSucc, forall_const, Prod.forall]
-    sorry
-
+    rintro ⟨stmt, os⟩ ⟨⟩ ⟨⟩ _ h
+    exact (input_projection i stmt os).mp h
 
 variable {σ : Type} {init : ProbComp σ} {impl : QueryImpl oSpec (StateT σ ProbComp)}
 
@@ -1320,16 +1156,24 @@ theorem reduction_perfectCompleteness :
     (relationRound R n deg D i.castSucc) (relationRound R n deg D i.succ) :=
   Reduction.liftContext_perfectCompleteness
     (lens := (oCtxLens R n deg D i).toContext)
-    (lensComplete := by simp; sorry)
+    (lensComplete := by
+      rw [← Simple.oracleReduction_eq_reduction]
+      exact oCtxLens_complete i)
     (Simple.reduction_perfectCompleteness R deg D oSpec)
 
-theorem verifier_rbrKnowledgeSoundness [Fintype R] :
+/-- Round-by-round knowledge soundness for the lifted round verifier. -/
+theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
     (verifier R n deg D oSpec i).rbrKnowledgeSoundness init impl
     (relationRound R n deg D i.castSucc) (relationRound R n deg D i.succ)
-    (fun _ => (deg : ℝ≥0) / Fintype.card R) := sorry
-  -- Verifier.liftContext_rbrKnowledgeSoundness (lens := (oCtxLens R n deg D i).toContext)
-  --   (lensKS := extractorLens_rbr_knowledge_soundness i)
-  --   (Simple.verifier_rbrKnowledgeSoundness R deg D oSpec i)
+    (fun _ => (deg : ℝ≥0) / Fintype.card R) := by
+  exact Verifier.liftContext_rbrKnowledgeSoundness
+    (stmtLens := oStmtLens R n deg D i)
+    (witLens := Witness.InvLens.trivial)
+    (Simple.verifier R deg D oSpec)
+    (lensKS := by
+      rw [← Simple.oracleVerifier_eq_verifier]
+      exact extractorLens_rbr_knowledge_soundness i)
+    (Simple.verifier_rbrKnowledgeSoundness R deg D oSpec)
 
 /-- Completeness theorem for single-round of sum-check, obtained by transporting the completeness
 proof for the simplified version -/
@@ -1349,69 +1193,21 @@ theorem oracleReduction_perfectCompleteness :
       exact oCtxLens_complete i)
     (Simple.oracleReduction_perfectCompleteness R deg D oSpec)
 
-
 local instance : Inhabited R := ⟨0⟩
 
-local instance
-  (i : Simple.OStmtOutIdx)
-: Inhabited (Simple.OStmtOut R deg i) := match i with
-  | .message => inferInstance
-  | .challenge => inferInstance
-
-/-- Round-by-round knowledge soundness theorem for single-round of sum-check, obtained by
-  transporting the knowledge soundness proof for the simplified version -/
-theorem oracleVerifier_rbrKnowledgeSoundness [Fintype R] :
-    (oracleVerifier R n deg D oSpec i).rbrKnowledgeSoundness init impl
+/-- Round-by-round knowledge soundness for the lifted oracle verifier. -/
+theorem oracleVerifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
+    (oracleVerifier R n deg D oSpec i).toVerifier.rbrKnowledgeSoundness init impl
     (relationRound R n deg D i.castSucc) (relationRound R n deg D i.succ)
-    (fun _ => (deg : ℝ≥0) / Fintype.card R) :=
-  OracleVerifier.liftContext_rbr_knowledgeSoundness
-    (stmtLens := oStmtExecutableLens R n deg i)
-    (witLens := witInvLens R n deg D i)
+    (fun _ => (deg : ℝ≥0) / Fintype.card R) := by
+  rw [oracleVerifier_eq_liftContext]
+  exact OracleVerifier.liftContext_rbrKnowledgeSoundness
+    (stmtLens := oStmtExecutableLens R n deg D i)
+    (witLens := Witness.InvLens.trivial)
     (Simple.oracleVerifier R deg D oSpec)
     (liftContextOutput R n deg D oSpec i)
     (lensKS := by simpa using extractorLens_rbr_knowledge_soundness i)
     (Simple.oracleVerifier_rbrKnowledgeSoundness R deg D oSpec)
-
--- /-- State function for round-by-round soundness. No need for this manual definition -/
--- def stateFunction (i : Fin (n + 1)) : Verifier.StateFunction pSpec oSpec
---     (relationRound R n deg D i.castSucc).language (relationRound R n deg D i.succ).language
---     (reduction R n deg D oSpec i).verifier where
---   toFun := fun m ⟨stmt, oStmt⟩ partialTranscript => match m with
---    -- If `m = 0` (e.g. the transcript is empty), returns whether
---     -- the statement satisfies the relation
---     | 0 => relationRound R n deg D i.castSucc ⟨stmt, oStmt⟩ ()
---     -- If `m = 1`, so the transcript contains the new polynomial `p_i`, returns the above check,
---     -- and also whether `p_i` is as expected
---     | 1 => relationRound R n deg D i.castSucc ⟨stmt, oStmt⟩ ()
---       ∧ (by simpa using partialTranscript ⟨0, by simp⟩ : R⦃≤ deg⦄[X]) =
---         ⟨∑ x ∈ (univ.map D) ^ᶠ (n - i), (oStmt 0).1 ⸨X ⦃i⦄, stmt.challenges, x⸩'(by simp; omega),
---           sumcheck_roundPoly_degreeLE R n deg D i (oStmt 0).2⟩
---     -- If `m = 2`, so we get the full transcript, returns the above checks, and also whether the
---     -- updated statement satisfies the new relation
---     | 2 => relationRound R n deg D i.succ ⟨⟨stmt.target,
---       by simpa using
---          Fin.snoc stmt.challenges (by simpa using partialTranscript ⟨1, by simp⟩ : R)⟩,
---        oStmt⟩ ()
---   toFun_empty := fun stmt hStmt => by simp_all [Function.language]
---   toFun_next := fun m hDir => match m with
---     | 0 => fun stmt tr hFalse => by simp_all
---     | 1 => nomatch hDir
---   toFun_full := fun stmt tr hFalse => by
---     simp_all [Function.language]
---     -- intro stmt' oStmt log h ()
---     -- simp [Verifier.run] at h
---     -- have h' : ⟨stmt', oStmt⟩ ∈ Prod.fst ''
---     --   (simulate loggingOracle ∅ ((verifier R n deg D oSpec i).verify stmt tr)).support := by
---     --   simp [h]; exact ⟨log, h⟩
---     -- contrapose! h'
---     -- rw [← OracleComp.support_map]
---     -- simp [verifier]
---     -- let x := tr ⟨0, by simp⟩
---     sorry
-
--- /-- Trivial extractor since witness is `Unit` -/
--- def rbrExtractor : Extractor.RoundByRound (pSpec R deg) oSpec (Statement R n i.castSucc) Unit :=
---   fun _ _ _ _ => ()
 
 end Security
 
@@ -1423,18 +1219,15 @@ namespace Unfolded
 @[reducible]
 def proverState (i : Fin n) : ProverState 2 where
   PrvState
-  | 0 => ((StatementRound R n i.castSucc) × (∀ j, OracleStatementRound R n deg i.castSucc j)) ×
-      WitnessPoly R n deg
-  | 1 => ((StatementRound R n i.castSucc) × (∀ j, OracleStatementRound R n deg i.castSucc j)) ×
-      WitnessPoly R n deg × (pSpec R deg).Message ⟨0, rfl⟩
-  | 2 => ((StatementRound R n i.succ) × (∀ j, OracleStatementRound R n deg i.succ j)) ×
-      WitnessPoly R n deg
+  | 0 => (StatementRound R n i.castSucc) × (∀ i, OracleStatement R n deg i)
+  | 1 => (StatementRound R n i.castSucc) × (∀ i, OracleStatement R n deg i)
+  | 2 => (StatementRound R n i.succ) × (∀ i, OracleStatement R n deg i)
 
 /-- Prover input for the `i`-th round of the sum-check protocol, where `i < n` -/
 def proverInput (i : Fin n) : ProverInput
-    ((StatementRound R n i.castSucc) × (∀ j, OracleStatementRound R n deg i.castSucc j))
-    (WitnessPoly R n deg) ((proverState R n deg i).PrvState 0) where
-  input := id
+    ((StatementRound R n i.castSucc) × (∀ i, OracleStatement R n deg i))
+    Unit ((proverState R n deg i).PrvState 0) where
+  input := Prod.fst
 
 /-- Prover interaction for the `i`-th round of the sum-check protocol, where `i < n`. -/
 def proverRound (i : Fin n) : ProverRound oSpec (pSpec R deg) where
@@ -1442,44 +1235,30 @@ def proverRound (i : Fin n) : ProverRound oSpec (pSpec R deg) where
 
   sendMessage
   | ⟨0, _⟩ => fun state =>
-    match n with
-    | 0 => Fin.elim0 i
-    | n + 1 =>
-      let ⟨⟨⟨_, challenges⟩, _⟩, ⟨poly, hp⟩⟩ := state
-      let message := ⟨∑ x ∈ (univ.map D) ^ᶠ (n - i), poly ⸨X ⦃i⦄, challenges, x⸩'(by simp; omega),
-        sumcheck_roundPoly_degreeLE R n deg D i hp⟩
-      pure ⟨ message,
-          (
-            state.1,
-            (state.2, message)
-          )⟩
+    let ⟨⟨_, challenges⟩, oStmt⟩ := state
+    pure ⟨projectedRoundPolynomial R n deg D i challenges (oStmt ()), state⟩
   | ⟨1, h⟩ => nomatch h
 
   receiveChallenge
   | ⟨0, h⟩ => nomatch h
-  | ⟨1, _⟩ => fun ⟨⟨⟨_, challenges⟩, oStmt⟩, (polyLE, message)⟩ => pure fun chal =>
+  | ⟨1, _⟩ => fun ⟨⟨target, challenges⟩, oStmt⟩ => pure fun chal =>
+    let ⟨poly, hp⟩ := oStmt 0
     letI newChallenges : Fin i.succ → R := Fin.snoc challenges chal
-    letI newTarget :=
-      ∑ x ∈ (univ.map D) ^ᶠ (n - i - 1), polyLE.val ⸨newChallenges, x⸩'(by simp; omega)
-    ⟨⟨⟨newTarget, newChallenges⟩, fun idx => match idx with
-      | .responsePoly => Fin.snoc (oStmt .responsePoly) message
-      | .challenges => newChallenges
-    ⟩, polyLE⟩
+    letI newTarget := ∑ x ∈ (univ.map D) ^ᶠ (n - i - 1), poly ⸨newChallenges, x⸩'(by simp; omega)
+    ⟨⟨newTarget, newChallenges⟩, fun _ => ⟨poly, hp⟩⟩
 
-/-- The prover's output for each round `i < n` of the sum-check protocol is its final state: the
-  next statement together with the unchanged witness polynomial. -/
+/-- Since there is no witness, the prover's output for each round `i < n` of the sum-check protocol
+  is trivial -/
 def proverOutput (i : Fin n) : ProverOutput oSpec
-    ((StatementRound R n i.succ × (∀ j, OracleStatementRound R n deg i.succ j)) ×
-      WitnessPoly R n deg)
+    ((StatementRound R n i.succ × (∀ i, OracleStatement R n deg i)) × Unit)
     ((proverState R n deg i).PrvState (Fin.last 2)) where
-  output := fun x => pure x
+  output := fun x => pure (x, ())
 
 /-- The overall prover for the `i`-th round of the sum-check protocol, where `i < n`. This is only
   well-defined for `n > 0`, since when `n = 0` there is no protocol. -/
 def prover (i : Fin n) : OracleProver oSpec
-    (StatementRound R n i.castSucc) (OracleStatementRound R n deg i.castSucc) (WitnessPoly R n deg)
-    (StatementRound R n i.succ) (OracleStatementRound R n deg i.succ) (WitnessPoly R n deg)
-    (pSpec R deg) where
+    (StatementRound R n i.castSucc) (OracleStatement R n deg) Unit
+    (StatementRound R n i.succ) (OracleStatement R n deg) Unit (pSpec R deg) where
   toProverState := proverState R n deg i
   toProverInput := proverInput R n deg i
   sendMessage := (proverRound R n deg D oSpec i).sendMessage
@@ -1488,46 +1267,32 @@ def prover (i : Fin n) : OracleProver oSpec
 
 /-- The (non-oracle) verifier of the sum-check protocol for the `i`-th round, where `i < n + 1` -/
 def verifier (i : Fin n) : Verifier oSpec
-    ((StatementRound R n i.castSucc) × (∀ j, OracleStatementRound R n deg i.castSucc j))
-    (StatementRound R n i.succ × (∀ j, OracleStatementRound R n deg i.succ j)) (pSpec R deg) where
+    ((StatementRound R n i.castSucc) × (∀ i, OracleStatement R n deg i))
+    (StatementRound R n i.succ × (∀ i, OracleStatement R n deg i)) (pSpec R deg) where
   verify := fun ⟨⟨target, challenges⟩, oStmt⟩ transcript => do
     let ⟨p_i, _⟩ : R⦃≤ deg⦄[X] := transcript 0
     let r_i : R := transcript 1
     guard (∑ x ∈ (univ.map D), p_i.eval x = target)
-    pure ⟨⟨p_i.eval r_i, Fin.snoc challenges r_i⟩, fun idx => match idx with
-      | .responsePoly => Fin.snoc (oStmt .responsePoly) (transcript 0)
-      | .challenges => Fin.snoc challenges r_i
-    ⟩
-
--- /-- The oracle verifier for the `i`-th round, where `i < n + 1` -/
--- def oracleVerifier
---     --[Inhabited
---       ((i : (pSpec R deg).MessageIdx) × OracleInterface.Query ((pSpec R deg).Message i))]
---     (i : Fin n) : OracleVerifier oSpec
---     (StatementRound R n i.castSucc) (OracleStatement R n deg)
---     (StatementRound R n i.succ) (OracleStatement R n deg) (pSpec R deg) where
---   -- Queries for the evaluations of the polynomial at all points in `D`,
---   -- plus one query for the evaluation at the challenge `r_i`
---   -- Check that the evaluation sum equals the target, then update the statement accordingly.
---   -- (the new target is the evaluation of the polynomial at the challenge `r_i`)
---   verify := fun ⟨target, challenges⟩ chal => do
---     let evals : List R ← (List.finRange m).mapM
---       (fun i => do
---         return ← query
---           (spec := (oSpec + ([OracleStatement R n deg]ₒ + [(pSpec R deg).Message]ₒ)))
---             (Sum.inr <| Sum.inr (D i)))
---     guard (evals.sum = target)
---     let newTarget ← query
---       (spec := (oSpec + ([OracleStatement R n deg]ₒ + [(pSpec R deg).Message]ₒ)))
---         (Sum.inr <| Sum.inr (D i)) --(by simpa only using chal default)
---     letI newTarget : R := by simpa only
---     pure ⟨newTarget, Fin.snoc challenges (chal default)⟩
-
---   embed := Function.Embedding.inl
-
---   hEq := fun _ => rfl
+    pure ⟨⟨p_i.eval r_i, Fin.snoc challenges r_i⟩, oStmt⟩
 
 end Unfolded
+
+omit [SampleableType R] in
+/-- Projecting the input and lifting the output gives the explicit legacy round verifier. -/
+theorem verifier_eq_unfolded (i : Fin n) :
+    verifier R n deg D oSpec i = Unfolded.verifier R n deg D oSpec i := by
+  ext ⟨stmt, oStmt⟩ transcript
+  rcases hq : transcript 0 with ⟨q, hqdeg⟩
+  simp [verifier, Verifier.liftContext, Simple.verifier, Unfolded.verifier,
+    oStmtLens, Statement.Lens.proj, Statement.Lens.lift, hq, OracleComp.guard_eq]
+
+omit [SampleableType R] in
+/-- The executable oracle projection preserves the repaired legacy verifier. -/
+theorem oracleVerifier_eq_verifier (i : Fin n) :
+    (oracleVerifier R n deg D oSpec i).toVerifier = verifier R n deg D oSpec i := by
+  rw [oracleVerifier_eq_liftContext, OracleVerifier.liftContext_toVerifier_comm,
+    Simple.oracleVerifier_eq_verifier, oStmtExecutableLens_toLens]
+  rfl
 
 end SingleRound
 

@@ -7,6 +7,8 @@ module
 
 public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 public import ArkLib.OracleReduction.Composition.Sequential.GuardedNary
+public import ArkLib.OracleReduction.Composition.Sequential.GuardedRoundByRound
+public import ArkLib.OracleReduction.Security.GuardedBridges
 
 /-!
 # The Sum-check Protocol
@@ -16,13 +18,14 @@ underlying polynomials are represented using Mathlib's noncomputable types `Poly
 `MvPolynomial`. See `SingleRound.lean` for a single round of the protocol, and the definition of the
 sum-check relations.
 
-In the future, we will have files that deal with implementations of the protocol, and we will prove
-that those implementations derive security from that of the abstract protocol.
+The oracle verifier computes only with the sent univariate messages. The honest prover
+materializes semantic polynomial projections and is noncomputable. The executable Sum-check is the
+interaction-layer loop `Sumcheck.Summand.sumcheck`.
 
 ## Protocol Specification
 
 The sum-check protocol is parameterized by the following:
-- `R`: the underlying ring (for soundness, required to be finite and a domain)
+- `R`: the underlying commutative semiring (for soundness, finite with `IsDomain R`)
 - `n : ℕ+`: the number of variables (also number of rounds)
 - `deg : ℕ`: the individual degree bound for the polynomial
 - `D : Fin m ↪ R`: the set of `m` evaluation points for each variable (for some `m`), represented as
@@ -31,14 +34,13 @@ The sum-check protocol is parameterized by the following:
 - `oSpec : OracleSpec ι`: the set of underlying oracles (e.g. random oracles) that may be needed for
   other reductions. However, the sum-check protocol does _not_ use any oracles.
 
-The statement for the `i`-th round, where `i : Fin (n + 1)`, contains:
+The sum-check relation has no witness. The statement for the `i`-th round, where `i : Fin (n + 1)`,
+ contains:
 - `target : R`, which is the target value for sum-check
 - `challenges : Fin i → R`, which is the list of challenges sent from the verifier to the prover in
   previous rounds
 
-The oracle statement records the round polynomials and challenges of the previous rounds.
-
-The witness is:
+There is a single oracle statement, which is:
 - `poly : MvPolynomial (Fin n) R`, the multivariate polynomial that is summed over
 
 The sum-check relation for the `i`-th round, where `i = 0, ..., n`, checks that:
@@ -111,8 +113,6 @@ namespace Sumcheck
 
 open Polynomial MvPolynomial OracleSpec OracleComp ProtocolSpec Finset
 
-noncomputable section
-
 namespace Spec
 
 variable (R : Type) [CommSemiring R] (deg : ℕ) {m : ℕ} (D : Fin m ↪ R) (n : ℕ)
@@ -129,8 +129,15 @@ variable {ι : Type} (oSpec : OracleSpec ι)
 @[reducible]
 def pSpec : ProtocolSpec (Fin.vsum (fun _ : Fin n => 2)) :=
   ProtocolSpec.seqCompose (fun _ => SingleRound.pSpec R deg)
-  -- n * 2
-  -- fun i => if i % 2 = 0 then (.P_to_V, R⦃≤ d⦄[X]) else (.V_to_P, R)
+
+/-- Every sent sum-check polynomial uses the univariate evaluation interface. -/
+instance instOracleInterfaceMessagePSpec : ∀ i, OracleInterface ((pSpec R deg n).Message i) :=
+  inferInstanceAs (∀ i, OracleInterface ((ProtocolSpec.seqCompose
+    (fun _ : Fin n => SingleRound.pSpec R deg)).Message i))
+
+instance instOracleInterfaceMessageStep (rounds : ℕ) :
+    ∀ i, OracleInterface (((SingleRound.pSpec R deg) ++ₚ pSpec R deg rounds).Message i) :=
+  instOracleInterfaceMessageAppend
 
 -- TODO: the input statement should not mention sum-check challenges at all (currently it does,
 -- initial challenge vector is empty). We can compose with a `ReduceClaim` (oracle) reduction to get
@@ -141,146 +148,318 @@ def pSpec : ProtocolSpec (Fin.vsum (fun _ : Fin n => 2)) :=
 @[reducible, simp]
 def StmtIn := R
 
--- def relIn : (StmtIn R) × (∀ i, OStmtIn R d n i) → WitIn → Prop :=
---   fun ⟨target, polyOracle⟩ _ => ∑ x ∈ (univ.map D) ^ᶠ (n + 1), (polyOracle ()).val ⸨x⸩ = target
-
--- def relOut : (StmtOut R n) × (∀ i, OStmtOut R d n i) → WitOut → Prop :=
---   fun ⟨⟨target, challenges⟩, polyOracle⟩ _ => (polyOracle ()).1 ⸨challenges⸩ = target
-
 variable [DecidableEq R] [SampleableType R]
 
+/-- The ordinary sum-check verifier materializes its polynomial oracles using mathematical
+evaluation, which is noncomputable for Mathlib polynomials. -/
 @[reducible]
-def partialVerifier
-  (num_rounds : Fin (n + 1))
-: Verifier oSpec
-  (StatementRound R n 0 × (∀ i, OracleStatementRound R n deg 0 i))
-  (StatementRound R n num_rounds × (∀ i, OracleStatementRound R n deg num_rounds i))
-  (pSpec R deg num_rounds)
-:=
+noncomputable def verifier :
+    Verifier oSpec (StatementRound R n 0 × (∀ i, OracleStatement R n deg i))
+    (StatementRound R n (.last n) × (∀ i, OracleStatement R n deg i)) (pSpec R deg n) :=
   Verifier.seqCompose (oSpec := oSpec)
-    (Stmt := fun (i : Fin (num_rounds + 1)) ↦
-      StatementRound R n (i.castLE (by grind)) ×
-      (∀ j, OracleStatementRound R n deg (i.castLE (by grind)) j)
-    )
+    (Stmt := fun i => StatementRound R n i × (∀ j, OracleStatement R n deg j))
     (pSpec := fun _ => SingleRound.pSpec R deg)
-    (V := fun (i : Fin num_rounds) ↦ SingleRound.verifier R n deg D oSpec (i.castLE (by grind)))
+    (SingleRound.verifier R n deg D oSpec)
 
-/-- The verifier for the (full) sum-check protocol -/
+/-- Retype a round computation to its sent-message oracle. -/
+def messageOnlyRoundProgram {α : Type} :
+    (oa : OracleComp (oSpec + ([OracleStatement R n deg]ₒ +
+      [(SingleRound.pSpec R deg).Message]ₒ)) α) →
+    AllQueriesSatisfy oa (fun q => ∃ j, q = Sum.inr (Sum.inr j)) →
+    OracleComp [(SingleRound.pSpec R deg).Message]ₒ α
+  | .pure x, _ => pure x
+  | .queryBind (Sum.inl q) next, h => False.elim (by
+      obtain ⟨⟨j, hj⟩, _⟩ := (allQueriesSatisfy_query_bind_iff _ _ _).1 h
+      cases hj)
+  | .queryBind (Sum.inr (Sum.inl q)) next, h => False.elim (by
+      obtain ⟨⟨j, hj⟩, _⟩ := (allQueriesSatisfy_query_bind_iff _ _ _).1 h
+      cases hj)
+  | .queryBind (Sum.inr (Sum.inr q)) next, h =>
+      liftM (OracleSpec.query (spec := [(SingleRound.pSpec R deg).Message]ₒ) q) >>= fun answer =>
+        messageOnlyRoundProgram (next answer)
+          (((allQueriesSatisfy_query_bind_iff _ _ _).1 h).2 answer)
+
+omit [DecidableEq R] [SampleableType R] in
+/-- Lifting the restricted round program restores the original program. -/
+private theorem messageOnlyRoundProgram_lift {α : Type}
+    (oa : OracleComp (oSpec + ([OracleStatement R n deg]ₒ +
+      [(SingleRound.pSpec R deg).Message]ₒ)) α)
+    (h : AllQueriesSatisfy oa (fun q => ∃ j, q = Sum.inr (Sum.inr j))) :
+    OracleComp.liftComp (messageOnlyRoundProgram R deg n oSpec oa h)
+      (oSpec + ([OracleStatement R n deg]ₒ + [(SingleRound.pSpec R deg).Message]ₒ)) = oa := by
+  induction oa using OracleComp.inductionOn with
+  | pure x => rfl
+  | query_bind q next ih =>
+      obtain ⟨⟨j, rfl⟩, hn⟩ := (allQueriesSatisfy_query_bind_iff _ _ _).1 h
+      change OracleComp.liftComp (liftM (OracleSpec.query
+        (spec := [(SingleRound.pSpec R deg).Message]ₒ) j) >>= fun answer =>
+        messageOnlyRoundProgram R deg n oSpec (next answer) (hn answer)) _ = _
+      rw [OracleComp.liftComp_bind, OracleComp.liftComp_liftM_query]
+      congr 1
+      funext answer
+      exact ih answer (hn answer)
+
+/-- Embed a round's message queries in the prefix of a sum-check transcript. -/
+@[simps -isSimp]
+def leftMessageQuery (rounds : ℕ) :
+    QueryImpl [(SingleRound.pSpec R deg).Message]ₒ
+      (OracleComp [((SingleRound.pSpec R deg) ++ₚ pSpec R deg rounds).Message]ₒ) where
+  toFun
+  | ⟨i, q⟩ => by
+    have hType : (SingleRound.pSpec R deg).Message i =
+        ((SingleRound.pSpec R deg) ++ₚ pSpec R deg rounds).Message (MessageIdx.inl i) := by
+      simp [MessageIdx.inl, ProtocolSpec.append, Fin.vappend_eq_append, Fin.append_left]
+    exact OracleVerifier.queryAlongHEq inferInstance inferInstance hType (message_interface_inl i)
+      (fun point => liftM (OracleSpec.query
+        (spec := [((SingleRound.pSpec R deg) ++ₚ pSpec R deg rounds).Message]ₒ)
+        ⟨MessageIdx.inl i, point⟩)) q
+
+/-- Embed the remaining message queries in the suffix of a sum-check transcript. -/
+@[simps -isSimp]
+def rightMessageQuery (rounds : ℕ) :
+    QueryImpl [(pSpec R deg rounds).Message]ₒ
+      (OracleComp [((SingleRound.pSpec R deg) ++ₚ pSpec R deg rounds).Message]ₒ) where
+  toFun
+  | ⟨i, q⟩ => by
+    have hType : (pSpec R deg rounds).Message i =
+        ((SingleRound.pSpec R deg) ++ₚ pSpec R deg rounds).Message (MessageIdx.inr i) := by
+      simp [MessageIdx.inr, ProtocolSpec.append, Fin.vappend_eq_append, Fin.append_right]
+    exact OracleVerifier.queryAlongHEq inferInstance inferInstance hType (message_interface_inr i)
+      (fun point => liftM (OracleSpec.query
+        (spec := [((SingleRound.pSpec R deg) ++ₚ pSpec R deg rounds).Message]ₒ)
+        ⟨MessageIdx.inr i, point⟩)) q
+
+/-- Compose round programs using only the sent univariate-polynomial oracles. -/
+def oracleVerifierProgram {rounds : ℕ} (S : Fin (rounds + 1) → Type)
+    (V : (i : Fin rounds) → S i.castSucc → (SingleRound.pSpec R deg).Challenges →
+      OptionT (OracleComp [(SingleRound.pSpec R deg).Message]ₒ) (S i.succ)) :
+    S 0 → (pSpec R deg rounds).Challenges →
+      OracleComp [(pSpec R deg rounds).Message]ₒ (Option (S (Fin.last rounds))) :=
+  match rounds with
+  | 0 => fun stmt _ => pure (some stmt)
+  | rounds + 1 => fun stmt
+      (challenges : ((SingleRound.pSpec R deg) ++ₚ pSpec R deg rounds).Challenges) =>
+    (simulateQ (leftMessageQuery R deg rounds) (V 0 stmt challenges.fst).run >>= fun next =>
+      match next with
+      | some next => simulateQ (rightMessageQuery R deg rounds)
+          (oracleVerifierProgram (S ∘ Fin.succ) (fun i => V i.succ) next challenges.snd)
+      | none => pure none :
+      OracleComp [((SingleRound.pSpec R deg) ++ₚ pSpec R deg rounds).Message]ₒ
+        (Option (S (Fin.last (rounds + 1)))))
+
+omit [DecidableEq R] [SampleableType R] in
+/-- The message-only fold implements ordinary sequential oracle verification. -/
+private theorem oracleVerifierProgram_lift {rounds : ℕ} (S : Fin (rounds + 1) → Type)
+    (V : (i : Fin rounds) → OracleVerifier oSpec (S i.castSucc) (OracleStatement R n deg)
+      (S i.succ) (OracleStatement R n deg) (SingleRound.pSpec R deg))
+    (hV : ∀ i stmt challenges, AllQueriesSatisfy ((V i).verify stmt challenges).run
+      (fun q => ∃ j, q = Sum.inr (Sum.inr j)))
+    (stmt : S 0) (challenges : (pSpec R deg rounds).Challenges) :
+    OracleComp.liftComp ((oracleVerifierProgram R deg S (fun i s c => OptionT.mk
+      (messageOnlyRoundProgram R deg n oSpec ((V i).verify s c).run (hV i s c)))
+        stmt challenges))
+      (oSpec + ([OracleStatement R n deg]ₒ + [(pSpec R deg rounds).Message]ₒ)) =
+      ((OracleVerifier.seqCompose S (fun _ => OracleStatement R n deg) V).verify
+        stmt challenges).run := by
+  have htransport {A B : Type} (OA : OracleInterface A) (OB : OracleInterface B)
+      (hType : A = B) (hInterface : HEq OA OB) {ι₁ ι₂ : Type}
+      {spec₁ : OracleSpec ι₁} {spec₂ : OracleSpec ι₂}
+      [MonadLiftT (OracleQuery spec₁) (OracleQuery spec₂)]
+      (impl : (q : OB.Query) → OracleComp spec₁ (OB.Response q)) (q : OA.Query) :
+      OracleComp.liftComp (OracleVerifier.queryAlongHEq OA OB hType hInterface impl q) spec₂ =
+        OracleVerifier.queryAlongHEq OA OB hType hInterface
+          (fun q => OracleComp.liftComp (impl q) spec₂) q := by
+    cases hType
+    cases eq_of_heq hInterface
+    rfl
+  have hleft (k : ℕ) (q : [(SingleRound.pSpec R deg).Message]ₒ.Domain) :
+      OracleComp.liftComp (leftMessageQuery R deg k q)
+        (oSpec + ([OracleStatement R n deg]ₒ +
+          [((SingleRound.pSpec R deg) ++ₚ pSpec R deg k).Message]ₒ)) =
+        messageQueryInl (oSpec := oSpec) (OStmt₁ := OracleStatement R n deg)
+          (pSpec₁ := SingleRound.pSpec R deg) (pSpec₂ := pSpec R deg k) q := by
+    rcases q with ⟨i, point⟩
+    dsimp only [leftMessageQuery, messageQueryInl]
+    exact htransport _ _ _ _ _ _
+  have hright (k : ℕ) (q : [(pSpec R deg k).Message]ₒ.Domain) :
+      OracleComp.liftComp (rightMessageQuery R deg k q)
+        (oSpec + ([OracleStatement R n deg]ₒ +
+          [((SingleRound.pSpec R deg) ++ₚ pSpec R deg k).Message]ₒ)) =
+        messageQueryInr (oSpec := oSpec) (OStmt₁ := OracleStatement R n deg)
+          (pSpec₁ := SingleRound.pSpec R deg) (pSpec₂ := pSpec R deg k) q := by
+    rcases q with ⟨i, point⟩
+    dsimp only [rightMessageQuery, messageQueryInr]
+    exact htransport _ _ _ _ _ _
+  have hprefix (k : ℕ) {α : Type} (oa : OracleComp [(SingleRound.pSpec R deg).Message]ₒ α) :
+      OracleComp.liftComp (simulateQ (leftMessageQuery R deg k) oa)
+        (oSpec + ([OracleStatement R n deg]ₒ +
+          [((SingleRound.pSpec R deg) ++ₚ pSpec R deg k).Message]ₒ)) =
+      simulateQ (firstQueryImpl (oSpec := oSpec) (OStmt₁ := OracleStatement R n deg)
+        (pSpec₁ := SingleRound.pSpec R deg) (pSpec₂ := pSpec R deg k))
+        (OracleComp.liftComp oa
+          (oSpec + ([OracleStatement R n deg]ₒ + [(SingleRound.pSpec R deg).Message]ₒ))) := by
+    induction oa using OracleComp.inductionOn with
+    | pure x => rfl
+    | query_bind q next ih =>
+        simp only [simulateQ_bind, OracleComp.liftComp_bind, simulateQ_spec_query,
+          OracleComp.liftComp_liftM_query]
+        simp only [firstQueryImpl, QueryImpl.simulateQ_add_add_liftM_query_right,
+          QueryImpl.add_apply_inr]
+        rw [hleft]
+        exact bind_congr ih
+  have hsuffix (k : ℕ) {S₁ S₂ : Type}
+      (W : OracleVerifier oSpec S₁ (OracleStatement R n deg) S₂ (OracleStatement R n deg)
+        (SingleRound.pSpec R deg)) (c : (SingleRound.pSpec R deg).Challenges)
+      {α : Type} (oa : OracleComp [(pSpec R deg k).Message]ₒ α) :
+      OracleComp.liftComp (simulateQ (rightMessageQuery R deg k) oa)
+        (oSpec + ([OracleStatement R n deg]ₒ +
+          [((SingleRound.pSpec R deg) ++ₚ pSpec R deg k).Message]ₒ)) =
+      simulateQ (secondQueryImpl (pSpec₂ := pSpec R deg k) W c)
+        (OracleComp.liftComp oa
+          (oSpec + ([OracleStatement R n deg]ₒ + [(pSpec R deg k).Message]ₒ))) := by
+    induction oa using OracleComp.inductionOn with
+    | pure x => rfl
+    | query_bind q next ih =>
+        simp only [simulateQ_bind, OracleComp.liftComp_bind, simulateQ_spec_query,
+          OracleComp.liftComp_liftM_query]
+        simp only [secondQueryImpl, QueryImpl.simulateQ_add_add_liftM_query_right,
+          QueryImpl.add_apply_inr]
+        rw [hright]
+        exact bind_congr ih
+  induction rounds with
+  | zero => rfl
+  | succ rounds ih =>
+      rw [OracleVerifier.seqCompose_succ]
+      change ((SingleRound.pSpec R deg) ++ₚ pSpec R deg rounds).Challenges at challenges
+      change S ((0 : Fin (rounds + 1)).castSucc) at stmt
+      simp only [oracleVerifierProgram, OracleVerifier.append]
+      have hraw : OracleComp.liftComp
+        (simulateQ (leftMessageQuery R deg rounds)
+          (messageOnlyRoundProgram R deg n oSpec ((V 0).verify stmt challenges.fst).run
+            (hV 0 stmt challenges.fst)) >>= fun next =>
+          match next with
+          | some next => simulateQ (rightMessageQuery R deg rounds)
+              (oracleVerifierProgram R deg (S ∘ Fin.succ) (fun i s c => OptionT.mk
+                (messageOnlyRoundProgram R deg n oSpec ((V i.succ).verify s c).run
+                  (hV i.succ s c))) next challenges.snd)
+          | none => pure none)
+        (oSpec + ([OracleStatement R n deg]ₒ +
+          [((SingleRound.pSpec R deg) ++ₚ pSpec R deg rounds).Message]ₒ)) =
+        (simulateQ (firstQueryImpl (oSpec := oSpec) (OStmt₁ := OracleStatement R n deg)
+          (pSpec₁ := SingleRound.pSpec R deg) (pSpec₂ := pSpec R deg rounds))
+            ((V 0).verify stmt challenges.fst).run >>= fun next =>
+          match next with
+          | some next => simulateQ (secondQueryImpl (pSpec₂ := pSpec R deg rounds)
+              (V 0) challenges.fst)
+              ((OracleVerifier.seqCompose (S ∘ Fin.succ)
+                (fun _ => OracleStatement R n deg) (fun i => V i.succ)).verify
+                  next challenges.snd).run
+          | none => pure none) := by
+        rw [OracleComp.liftComp_bind, hprefix, messageOnlyRoundProgram_lift]
+        apply bind_congr
+        intro next
+        cases next with
+        | none => rfl
+        | some next =>
+            rw [hsuffix, ih]
+      dsimp only [OptionT.run, Bind.bind, OptionT.instMonad, OptionT.bind, OptionT.mk] at hraw ⊢
+      apply Eq.trans hraw
+      congr 1
+      funext next
+      cases next <;> rfl
+
+/-- The oracle verifier for the full sum-check protocol. It computes only with the sent messages. -/
 @[reducible]
-def verifier : Verifier oSpec (StatementRound R n 0 × (∀ i, OracleStatementRound R n deg 0 i))
-    (StatementRound R n (.last n) × (∀ i, OracleStatementRound R n deg (.last n) i)) (pSpec R deg n) :=
-  partialVerifier (num_rounds := .last n)
-    (R := R)
-    (deg := deg)
-    (D := D)
-    (oSpec := oSpec)
+def oracleVerifier : OracleVerifier oSpec (StatementRound R n 0) (OracleStatement R n deg)
+    (StatementRound R n (.last n)) (OracleStatement R n deg) (pSpec R deg n) where
+  verify stmt challenges := OptionT.mk <| OracleComp.liftComp
+    (oracleVerifierProgram R deg (StatementRound R n) (fun i s c => OptionT.mk
+      (messageOnlyRoundProgram R deg n oSpec
+        ((SingleRound.oracleVerifier R n deg D oSpec i).verify s c).run
+        (SingleRound.oracleVerifier_only_message_queries R n deg D oSpec i s c)))
+      stmt challenges)
+    (oSpec + ([OracleStatement R n deg]ₒ + [(pSpec R deg n).Message]ₒ))
+  outputOracle := .inl ⟨Function.Embedding.inl, fun _ => rfl, fun _ => HEq.rfl⟩
 
+omit [SampleableType R] in
+/-- The executable verifier has the same query program as sequential round verification. -/
+theorem oracleVerifier_verify_eq_seqCompose
+    (stmt : StatementRound R n 0) (challenges : (pSpec R deg n).Challenges) :
+    ((oracleVerifier R deg D n oSpec).verify stmt challenges).run =
+      ((OracleVerifier.seqCompose (StatementRound R n) (fun _ => OracleStatement R n deg)
+        (SingleRound.oracleVerifier R n deg D oSpec)).verify stmt challenges).run :=
+  oracleVerifierProgram_lift R deg n oSpec (StatementRound R n)
+    (SingleRound.oracleVerifier R n deg D oSpec)
+    (SingleRound.oracleVerifier_only_message_queries R n deg D oSpec) stmt challenges
+
+omit [SampleableType R] in
+/-- The full sum-check verifier queries only the univariate polynomials sent in
+the rounds.  It never queries the input multivariate polynomial. -/
+theorem sumcheck_verifier_no_inputPolynomial_queries
+    (stmt : StatementRound R n 0) (challenges : (pSpec R deg n).Challenges) :
+    AllQueriesSatisfy ((oracleVerifier R deg D n oSpec).verify stmt challenges).run
+      (fun q => ∃ i, q = Sum.inr (Sum.inr i)) := by
+  rw [oracleVerifier_verify_eq_seqCompose]
+  exact OracleVerifier.seqCompose_only_message_queries (StatementRound R n)
+    (fun _ => OracleStatement R n deg) (SingleRound.oracleVerifier R n deg D oSpec)
+    (SingleRound.oracleVerifier_only_message_queries R n deg D oSpec) stmt challenges
+
+omit [SampleableType R] in
+/-- Sum-check retains the original input polynomial as its output oracle. -/
+@[simp]
+private theorem seqCompose_materializeOutput
+    (challenges : (pSpec R deg n).Challenges)
+    (oStmt : ∀ i, OracleStatement R n deg i) (messages : (pSpec R deg n).Messages) :
+    (OracleVerifier.seqCompose (StatementRound R n) (fun _ => OracleStatement R n deg)
+      (SingleRound.oracleVerifier R n deg D oSpec)).materializeOutput
+        challenges oStmt messages = oStmt := by
+  exact OracleVerifier.seqCompose_materializeOutput (StatementRound R n)
+    (OracleStatement R n deg) (SingleRound.oracleVerifier R n deg D oSpec)
+    (fun _ _ _ _ => rfl) challenges oStmt messages
+
+omit [SampleableType R] in
+/-- Sum-check retains its original input polynomial as its output oracle. -/
+@[simp]
+theorem oracleVerifier_materializeOutput
+    (challenges : (pSpec R deg n).Challenges)
+    (oStmt : ∀ i, OracleStatement R n deg i) (messages : (pSpec R deg n).Messages) :
+    (oracleVerifier R deg D n oSpec).materializeOutput challenges oStmt messages = oStmt := rfl
+
+omit [SampleableType R] in
+/-- Materializing the executable verifier agrees with sequential round verification. -/
+theorem oracleVerifier_toVerifier_eq_seqCompose :
+    (oracleVerifier R deg D n oSpec).toVerifier =
+      (OracleVerifier.seqCompose (StatementRound R n) (fun _ => OracleStatement R n deg)
+        (SingleRound.oracleVerifier R n deg D oSpec)).toVerifier := by
+  ext ⟨stmt, oStmt⟩ transcript
+  simp only [OracleVerifier.toVerifier, oracleVerifier_materializeOutput,
+    seqCompose_materializeOutput]
+  congr 4
+  exact oracleVerifier_verify_eq_seqCompose R deg D n oSpec stmt transcript.challenges
+
+/-- The sum-check reduction with semantic polynomial projection in its honest prover. -/
 @[reducible]
-def partialOracleVerifier
-  (num_rounds : Fin (n + 1))
-: OracleVerifier oSpec
-  (StatementRound R n 0)
-  (OracleStatementRound R n deg 0)
-  (StatementRound R n num_rounds)
-  (OracleStatementRound R n deg num_rounds)
-  (pSpec R deg num_rounds)
-:=
-  OracleVerifier.seqCompose (oSpec := oSpec)
-    (Stmt := fun (i : Fin (num_rounds + 1)) ↦
-      StatementRound R n (i.castLE (by grind))
-    )
-    (OStmt := fun (i : Fin (num_rounds + 1)) j ↦
-      OracleStatementRound R n deg (i.castLE (by grind)) j
-    )
-    (pSpec := fun (i : Fin num_rounds) ↦ SingleRound.pSpec R deg)
-    (V := fun (i : Fin num_rounds) ↦
-      SingleRound.oracleVerifier R n deg D oSpec (i.castLE (by grind))
-    )
-
-/-- The last response polynomial materialized by the partial sum-check oracle verifier is exactly
-the prover message sent at the head of the final round. -/
-theorem partialOracleVerifier_materializeOutput_responsePoly_last
-    (num_rounds : Fin (n + 1)) (h : 0 < num_rounds.val)
-    (challenges : (pSpec R deg num_rounds).Challenges)
-    (oStmt : ∀ j, OracleStatementRound R n deg 0 j)
-    (messages : (pSpec R deg num_rounds).Messages) :
-    HEq (((partialOracleVerifier R deg D n oSpec num_rounds).materializeOutput
-            challenges oStmt messages) OracleIdx.responsePoly
-          ⟨num_rounds.val - 1, by omega⟩)
-      (messages (sigmaMessageIdxToSeqCompose
-        (⟨num_rounds.val - 1, by omega⟩ : Fin num_rounds.val)
-        (⟨0, rfl⟩ : (SingleRound.pSpec R deg).MessageIdx))) := by
-  obtain ⟨num_rounds, hlt⟩ := num_rounds
-  cases num_rounds with
-  | zero => exact absurd h (lt_irrefl 0)
-  | succ k =>
-    exact OracleVerifier.seqCompose_materializeOutput_last
-      (Stmt := fun (i : Fin (k + 2)) => StatementRound R n (i.castLE (by omega)))
-      (ιₛ := fun _ => OracleIdx)
-      (OStmt := fun (i : Fin (k + 2)) j => OracleStatementRound R n deg (i.castLE (by omega)) j)
-      _ _
-      (V := fun (i : Fin (k + 1)) =>
-        SingleRound.oracleVerifier R n deg D oSpec (i.castLE (by omega)))
-      (T := R⦃≤ deg⦄[X])
-      (f := fun i state => state OracleIdx.responsePoly (Fin.last i.val))
-      (msg := fun _ => (⟨0, rfl⟩ : (SingleRound.pSpec R deg).MessageIdx))
-      (fun i ch oS ms => by
-        have hsnoc : (SingleRound.oracleVerifier R n deg D oSpec
-              (Fin.castLE (by omega) i)).materializeOutput ch oS ms OracleIdx.responsePoly
-            = Fin.snoc (oS OracleIdx.responsePoly) (ms ⟨0, rfl⟩) := rfl
-        rw [hsnoc, Fin.snoc_last])
-      challenges oStmt messages
-
-/-- The oracle verifier for the (full) sum-check protocol -/
-@[reducible]
-def oracleVerifier : OracleVerifier oSpec (StatementRound R n 0) (OracleStatementRound R n deg 0)
-    (StatementRound R n (.last n)) (OracleStatementRound R n deg (.last n)) (pSpec R deg n) :=
-  partialOracleVerifier R deg D n oSpec (num_rounds := .last n)
-
-/-- The sum-check protocol as a reduction -/
-@[reducible]
-def reduction : Reduction oSpec
-    (StatementRound R n 0 × ∀ i, OracleStatementRound R n deg 0 i) (WitnessPoly R n deg)
-    (StatementRound R n (.last n) × ∀ i, OracleStatementRound R n deg (.last n) i)
-    (WitnessPoly R n deg) (pSpec R deg n) :=
+noncomputable def reduction : Reduction oSpec
+    (StatementRound R n 0 × ∀ i, OracleStatement R n deg i) Unit
+    (StatementRound R n (.last n) × ∀ i, OracleStatement R n deg i) Unit
+    (pSpec R deg n) :=
   Reduction.seqCompose (oSpec := oSpec)
-    (Stmt := fun i => StatementRound R n i × (∀ j, OracleStatementRound R n deg i j))
-    (Wit := fun _ => WitnessPoly R n deg)
+    (Stmt := fun i => StatementRound R n i × (∀ j, OracleStatement R n deg j))
+    (Wit := fun _ => Unit)
     (pSpec := fun _ => SingleRound.pSpec R deg)
     (SingleRound.reduction R n deg D oSpec)
 
-/-- The sum-check protocol as an oracle reduction -/
+/-- The oracle sum-check reduction. Its semantic honest prover materializes polynomial
+projections. -/
 @[reducible]
-def partialOracleReduction
-  (num_rounds : Fin (n + 1))
-: OracleReduction oSpec
-  (StatementRound R n 0)
-  (OracleStatementRound R n deg 0)
-  (WitnessPoly R n deg)
-  (StatementRound R n num_rounds)
-  (OracleStatementRound R n deg num_rounds)
-  (WitnessPoly R n deg)
-  (pSpec R deg num_rounds)
-:= OracleReduction.seqCompose
-  (oSpec := oSpec)
-  (Stmt := fun (i : Fin (num_rounds + 1)) => StatementRound R n (i.castLE (by grind)))
-  (OStmt := fun (i : Fin (num_rounds + 1)) => OracleStatementRound R n deg (i.castLE (by grind)))
-  (Wit := fun (i : Fin (num_rounds + 1)) => WitnessPoly R n deg)
-  (pSpec := fun (i : Fin num_rounds) => SingleRound.pSpec R deg)
-  (R := fun (i : Fin num_rounds) =>
-    SingleRound.oracleReduction R n deg D oSpec (i.castLE (by grind))
-  )
-
-
-@[reducible]
-def oracleReduction
-: OracleReduction oSpec
-  (StatementRound R n 0) (OracleStatementRound R n deg 0) (WitnessPoly R n deg)
-  (StatementRound R n (.last n)) (OracleStatementRound R n deg (.last n)) (WitnessPoly R n deg)
-  (pSpec R deg n)
-:=
-  partialOracleReduction R deg D n oSpec (.last n)
-
+noncomputable def oracleReduction : OracleReduction oSpec
+    (StatementRound R n 0) (OracleStatement R n deg) Unit
+    (StatementRound R n (.last n)) (OracleStatement R n deg) Unit
+    (pSpec R deg n) where
+  prover := Prover.seqCompose
+    (fun i => StatementRound R n i × (∀ j, OracleStatement R n deg j))
+    (fun _ => Unit) (fun i => (SingleRound.oracleReduction R n deg D oSpec i).prover)
+  verifier := oracleVerifier R deg D n oSpec
 
 omit [SampleableType R] in
 @[simp]
@@ -288,10 +467,24 @@ lemma reduction_verifier_eq_verifier :
     (reduction R deg D n oSpec).verifier = verifier R deg D n oSpec := by
   rfl
 
+omit [SampleableType R] in
 @[simp]
 lemma oracleReduction_verifier_eq_oracleVerifier :
     (oracleReduction R deg D n oSpec).verifier = oracleVerifier R deg D n oSpec := by
   rfl
+
+omit [SampleableType R] in
+/-- Materializing the oracle protocol gives the ordinary sum-check reduction. -/
+@[simp]
+theorem oracleReduction_toReduction :
+    (oracleReduction R deg D n oSpec).toReduction = reduction R deg D n oSpec := by
+  apply Reduction.ext
+  · rfl
+  · change (oracleVerifier R deg D n oSpec).toVerifier = verifier R deg D n oSpec
+    rw [oracleVerifier_toVerifier_eq_seqCompose, OracleVerifier.seqCompose_toVerifier]
+    congr 1
+    funext i
+    exact SingleRound.oracleVerifier_eq_verifier R n deg D oSpec i
 
 variable {σ : Type} {init : ProbComp σ} {impl : QueryImpl oSpec (StateT σ ProbComp)}
 
@@ -302,26 +495,54 @@ theorem reduction_perfectCompleteness :
     (reduction R deg D n oSpec).perfectCompleteness init impl
       (relationRound R n deg D 0) (relationRound R n deg D (.last n)) :=
   Reduction.seqCompose_perfectCompleteness_of_guarded_verifiers
-    (fun i => StatementRound R n i × ∀ j, OracleStatementRound R n deg i j)
-    (fun _ => WitnessPoly R n deg) init impl (relationRound R n deg D)
+    (fun i => StatementRound R n i × ∀ j, OracleStatement R n deg j)
+    (fun _ => Unit) init impl (relationRound R n deg D)
     (SingleRound.reduction R n deg D oSpec)
     (fun _ => inferInstance) (SingleRound.verifierGuardedForm R n deg D oSpec)
     (fun i s => SingleRound.reduction_perfectCompleteness (init := pure s) i)
 
-/-- Round-by-round knowledge soundness with error `deg / |R|` per challenge for the (full)
-  sum-check protocol -/
-theorem oracleVerifier_rbrKnowledgeSoundness [Fintype R] :
-    (oracleVerifier R deg D n oSpec).rbrKnowledgeSoundness init impl
+/-- Perfect completeness of the full oracle sum-check protocol. -/
+theorem oracleReduction_perfectCompleteness :
+    (oracleReduction R deg D n oSpec).perfectCompleteness init impl
+      (relationRound R n deg D 0) (relationRound R n deg D (.last n)) := by
+  change (oracleReduction R deg D n oSpec).toReduction.perfectCompleteness init impl _ _
+  rw [oracleReduction_toReduction]
+  exact reduction_perfectCompleteness R deg D n oSpec
+
+/-- The full oracle verifier retains the checks of every sum-check round.
+This semantic guarded form uses the noncomputable polynomial interfaces of the round lifts. -/
+noncomputable def oracleVerifierGuardedForm :
+    (oracleVerifier R deg D n oSpec).toVerifier.GuardedForm :=
+  Verifier.GuardedForm.ofEq (oracleVerifier_toVerifier_eq_seqCompose R deg D n oSpec).symm <|
+  OracleVerifier.seqComposeGuardedForm (StatementRound R n)
+    (fun _ => OracleStatement R n deg) (fun i =>
+      Verifier.GuardedForm.ofEq (SingleRound.oracleVerifier_eq_verifier R n deg D oSpec i).symm
+        (SingleRound.verifierGuardedForm R n deg D oSpec i))
+
+/-- Knowledge soundness with error `deg / |R|` at every challenge. -/
+theorem oracleVerifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
+    (oracleVerifier R deg D n oSpec).toVerifier.rbrKnowledgeSoundness init impl
       (relationRound R n deg D 0) (relationRound R n deg D (.last n))
-      (fun _ => (deg : ℝ≥0) / (Fintype.card R)) :=
-  OracleVerifier.seqCompose_rbrKnowledgeSoundness
-    (rel := relationRound R n deg D)
-    (V := SingleRound.oracleVerifier R n deg D oSpec)
-    (h := fun i => SingleRound.oracleVerifier_rbrKnowledgeSoundness i)
+      (fun _ => (deg : ℝ≥0) / Fintype.card R) := by
+  rw [oracleVerifier_toVerifier_eq_seqCompose]
+  exact OracleVerifier.seqCompose_rbrKnowledgeSoundness_of_guarded
+    (StatementRound R n) (fun _ => OracleStatement R n deg) (fun _ => Unit)
+    (relationRound R n deg D) (SingleRound.oracleVerifier R n deg D oSpec)
+    (fun i => Verifier.GuardedForm.ofEq
+      (SingleRound.oracleVerifier_eq_verifier R n deg D oSpec i).symm
+      (SingleRound.verifierGuardedForm R n deg D oSpec i))
+    (fun _ _ => (deg : ℝ≥0) / Fintype.card R)
+    (fun i => SingleRound.oracleVerifier_rbrKnowledgeSoundness i)
+
+/-- Ordinary knowledge soundness with the sum of the per-challenge errors. -/
+theorem oracleVerifier_knowledgeSoundness [Fintype R] [IsDomain R] :
+    (oracleVerifier R deg D n oSpec).knowledgeSoundness init impl
+      (relationRound R n deg D 0) (relationRound R n deg D (.last n))
+      (∑ _ : (pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R) :=
+  OracleVerifier.knowledgeSoundness_of_rbrKnowledgeSoundness_of_guarded
+    (oracleVerifierGuardedForm R deg D n oSpec)
+    (oracleVerifier_rbrKnowledgeSoundness R deg D n oSpec)
 
 end Spec
-
--- end for noncomputable section
-end
 
 end Sumcheck

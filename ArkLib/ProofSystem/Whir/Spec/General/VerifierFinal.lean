@@ -38,9 +38,9 @@ noncomputable def verifierFinal
   OracleVerifier
     (oSpec := oSpec)
     (StmtIn := whirStatement × sumcheckStatement)
-    (OStmtIn := OracleStatementMid domainRound deg)
+    (OStmtIn := OracleStatementPre domainRound)
     (StmtOut := whirStatement × sumcheckStatement)
-    (OStmtOut := OracleStatementMid domainRound deg)
+    (OStmtOut := OracleStatementPre domainRound)
     (pSpec :=
       pSpecFinal
         F

@@ -1,0 +1,65 @@
+name: Pull Request Checks
+
+# The title and the body come from the pull request author. Pass them to the scripts through
+# environment variables. Never interpolate them into a shell command.
+
+on:
+  # Check every pull request, including a stacked one whose base is a different pull request.
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+# No concurrency group: the jobs take about a minute, and cancelling a run for the same head
+# (after a title or body edit) would leave a cancelled check on the current head. An `edited`
+# event can also change the base branch, which changes the prose to check.
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    name: Check Pull Request Title
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.6"
+          enable-cache: false
+      - name: Check the title format (warnings only)
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: uv run --no-project --python 3.12 python ./scripts/check-pr-title.py
+
+  writing:
+    name: Check Writing (warnings only)
+    runs-on: ubuntu-latest
+    steps:
+      # Check out the pull request head, not the merge commit, so that annotation lines match
+      # the lines on the Files changed tab.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # The writing checker comes from the PolyFun revision that lake-manifest.json pins.
+      - uses: Verified-zkEVM/PolyFun/.github/actions/scripts@852f4f5a0e4206108097dc8c664b69b7634d591d # PolyFun's scripts action
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.6"
+          enable-cache: false
+      # The event's base commit can be missing from the branch histories if the base branch
+      # was rewritten after the event. A failed fetch fails the job.
+      - name: Fetch the base commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${BASE_SHA}"
+      - name: Check the changed prose
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: uv run --no-project --python 3.12 python ./scripts/check-writing.py --base "${BASE_SHA}" --github
+      - name: Check the pull request body
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s\n' "$PR_BODY" | uv run --no-project --python 3.12 python ./scripts/check-writing.py --stdin body --github

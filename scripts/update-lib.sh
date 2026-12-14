@@ -39,11 +39,24 @@ trap cleanup EXIT
 # See docs/wiki/module-system.md.
 printf 'module\n\n' > "$tmp_file"
 
-git ls-files -- 'ArkLib/*.lean' \
-  | LC_ALL=C sort \
-  | sed 's/\.lean//;s,/,.,g;s/^/public import /' >> "$tmp_file"
+while IFS= read -r lean_path; do
+  module_path="${lean_path%.lean}"
+  module_path="${module_path//\//.}"
+  if (( ${#module_path} + 14 > 100 )); then
+    printf 'public import\n  %s\n' "$module_path" >> "$tmp_file"
+  else
+    printf 'public import %s\n' "$module_path" >> "$tmp_file"
+  fi
+done < <(git ls-files -- 'ArkLib/*.lean' | LC_ALL=C sort)
 
-import_count="$(grep -c '^public import ' "$tmp_file")"
+import_count="$(grep -c '^public import' "$tmp_file")"
+
+# Like `Mathlib.lean`, which Mathlib's `longFile` linter skips by module name, the umbrella has
+# no length limit. `lake exe lint-style` and the build plugin accept this exact final command in
+# `ArkLib.lean` only; `scripts/check-imports.sh` pins the whole file to this output.
+printf '\n%s\n%s\n' \
+  '-- Like `Mathlib.lean`, this umbrella imports every module and has no length limit.' \
+  'set_option linter.style.longFile 0' >> "$tmp_file"
 
 mv "$tmp_file" ArkLib.lean
 trap - EXIT

@@ -3,10 +3,10 @@ name: Interaction acceptance
 on:
   pull_request:
     paths:
-      - 'ArkLib/Interaction/**'
-      - 'ArkLibTest/Interaction/**'
-      - 'ArkLib/ProofSystem/Sumcheck/Interaction/**'
-      - 'ArkLibTest/ProofSystem/Sumcheck/Interaction/**'
+      - 'ArkLib/Interactive/**'
+      - 'ArkLibTest/Interactive/**'
+      - 'ArkLib/ProofSystem/Sumcheck/**'
+      - 'ArkLibTest/ProofSystem/Sumcheck/**'
       - 'lakefile.toml'
       - 'lake-manifest.json'
       - 'lean-toolchain'
@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Free disk space for the existing Lean cache
-        uses: jlumbroso/free-disk-space@v1.3.1
+        uses: jlumbroso/free-disk-space@v2.0.0
         with:
           tool-cache: false
           android: true
@@ -38,15 +38,34 @@ jobs:
         with:
           persist-credentials: false
 
-      # Restore only: untrusted PR code must not publish a shared dependency cache.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.6"
+          enable-cache: false
+
+      # Restore only: untrusted PR code must not publish a shared cache. Paths and keys must match
+      # the saves in ci.yml exactly, or the restore misses.
       - uses: actions/cache/restore@v6
         with:
-          path: ./.lake
-          key: ${{ runner.os }}-lean-ci-${{ hashFiles('lake-manifest.json') }}
+          path: |
+            .lake/packages
+            !.lake/packages/**/*.setup.json
+          key: ${{ runner.os }}-lean-deps-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}
           restore-keys: |
-            ${{ runner.os }}-lean-ci-
+            ${{ runner.os }}-lean-deps-
 
-      - uses: leanprover/lean-action@v1.6.0
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            .lake/build
+            !.lake/build/**/*.setup.json
+          key: ${{ runner.os }}-arklib-build-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-arklib-build-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}-
+            ${{ runner.os }}-arklib-build-
+
+      - uses: leanprover/lean-action@v1.7.1
         with:
           auto-config: false
           build: false
@@ -63,9 +82,9 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t modules < <(
-            git ls-files -- 'ArkLib/Interaction/*.lean' 'ArkLibTest/Interaction/*.lean' \
-              'ArkLib/ProofSystem/Sumcheck/Interaction/*.lean' \
-              'ArkLibTest/ProofSystem/Sumcheck/Interaction/*.lean' |
+            git ls-files -- 'ArkLib/Interactive/*.lean' 'ArkLibTest/Interactive/*.lean' \
+              'ArkLib/ProofSystem/Sumcheck/*.lean' \
+              'ArkLibTest/ProofSystem/Sumcheck/*.lean' |
               LC_ALL=C sort | sed 's/\.lean$//;s,/,.,g'
           )
           if (( ${#modules[@]} == 0 )); then
@@ -78,11 +97,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/check-warning-log.py "$RUNNER_TEMP/interaction-build.log" \
-            --path-prefix ArkLib/Interaction/ --label 'Interaction warnings (including admissions)'
-          python3 scripts/check-warning-log.py "$RUNNER_TEMP/interaction-build.log" \
-            --path-prefix ArkLibTest/Interaction/ --label 'Interaction acceptance warnings'
-          python3 scripts/check-warning-log.py "$RUNNER_TEMP/interaction-build.log" \
-            --path-prefix ArkLib/ProofSystem/Sumcheck/Interaction/ --label 'Typed Sumcheck warnings'
-          python3 scripts/check-warning-log.py "$RUNNER_TEMP/interaction-build.log" \
-            --path-prefix ArkLibTest/ProofSystem/Sumcheck/Interaction/ --label 'Typed Sumcheck acceptance warnings'
+          uv run --no-project --python 3.12 python scripts/check-warning-log.py "$RUNNER_TEMP/interaction-build.log" \
+            --path-prefix ArkLib/Interactive/ --label 'Interaction warnings (including admissions)'
+          uv run --no-project --python 3.12 python scripts/check-warning-log.py "$RUNNER_TEMP/interaction-build.log" \
+            --path-prefix ArkLibTest/Interactive/ --label 'Interaction acceptance warnings'
+          uv run --no-project --python 3.12 python scripts/check-warning-log.py "$RUNNER_TEMP/interaction-build.log" \
+            --path-prefix ArkLib/ProofSystem/Sumcheck/ --label 'Sumcheck warnings'
+          uv run --no-project --python 3.12 python scripts/check-warning-log.py "$RUNNER_TEMP/interaction-build.log" \
+            --path-prefix ArkLibTest/ProofSystem/Sumcheck/ --label 'Sumcheck acceptance warnings'

@@ -10,7 +10,8 @@ import Lean.Elab.ParseImportsFast
 # ArkLib source-style checks
 
 This module contains the pure part of ArkLib's text-based source linter. The policy is deliberately
-fail-closed and has no exception mechanism: a violation must be fixed in source.
+fail-closed and has no exception mechanism: a violation must be fixed in source. The one hardcoded
+case is the generated umbrella's long-file exemption (`umbrellaLongFileCommand`).
 
 Unicode mathematical notation is unrestricted. Common mathematical variation selectors U+FE00–
 U+FE0F and U+E0100–U+E01EF remain valid; we reject ASCII/C1 controls, Unicode format controls,
@@ -32,8 +33,12 @@ deriving BEq, Repr
 private def violation (code : String) (line : Nat) (message : String) : Violation :=
   { code, line, message }
 
+/-- Literal/comment modes form a stack, so interpolation expressions may contain nested literals.
+
+`code 0` is top-level code; positive depths count braces in an interpolation expression. -/
 private inductive ScanMode where
-  | code
+  | code (braceDepth : Nat)
+  | interpolated (escaped : Bool)
   | blockComment (depth : Nat)
   | quoted (escaped : Bool)
   | raw (hashes : Nat)
@@ -65,96 +70,153 @@ private def escapedCharLiteralEnd? : List Char → Option (Nat × List Char)
 When `preserveModuleDocs` is true, a module-doc opener encountered in top-level code is retained so
 the header check can distinguish it from the same text nested inside an ordinary comment.
 -/
-private partial def sanitizeChars (chars : List Char) (mode : ScanMode)
-    (preserveModuleDocs : Bool) : List Char × ScanMode :=
-  match chars, mode with
-  | [], mode => ([], mode)
-  | '-' :: '-' :: rest, .code => (spaces rest.length, .code)
-  | '/' :: '-' :: '!' :: rest, .code =>
-      let (tail, mode) := sanitizeChars rest (.blockComment 1) preserveModuleDocs
-      ((if preserveModuleDocs then "/-!".toList else spaces 3) ++ tail, mode)
-  | '/' :: '-' :: rest, .code =>
-      let (tail, mode) := sanitizeChars rest (.blockComment 1) preserveModuleDocs
-      (' ' :: ' ' :: tail, mode)
-  | '\'' :: '\\' :: rest, .code =>
+private partial def sanitizeChars (chars : List Char) (modes : List ScanMode)
+    (preserveModuleDocs : Bool) (preserveLineComments : Bool := false) :
+    List Char × List ScanMode :=
+  match chars, modes with
+  | [], modes => ([], modes)
+  | _, [] => sanitizeChars chars [.code 0] preserveModuleDocs preserveLineComments
+  | '-' :: '-' :: rest, .code depth :: modes =>
+      (if preserveLineComments then '-' :: '-' :: rest else spaces (rest.length + 2),
+        .code depth :: modes)
+  | '/' :: '-' :: '!' :: rest, .code depth :: modes =>
+      let (tail, modes) := sanitizeChars rest (.blockComment 1 :: .code depth :: modes)
+        preserveModuleDocs preserveLineComments
+      ((if preserveModuleDocs && depth == 0 then "/-!".toList else spaces 3) ++ tail, modes)
+  | '/' :: '-' :: rest, .code depth :: modes =>
+      let (tail, modes) := sanitizeChars rest (.blockComment 1 :: .code depth :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: ' ' :: tail, modes)
+  | '\'' :: '\\' :: rest, .code depth :: modes =>
       match escapedCharLiteralEnd? rest with
       | some (width, tail) =>
-          let (out, mode) := sanitizeChars tail .code preserveModuleDocs
-          (spaces (width + 2) ++ out, mode)
+          let (out, modes) := sanitizeChars tail (.code depth :: modes)
+            preserveModuleDocs preserveLineComments
+          (spaces (width + 2) ++ out, modes)
       | none =>
-          let (out, mode) := sanitizeChars rest .code preserveModuleDocs
-          ('\'' :: '\\' :: out, mode)
-  | '\'' :: _ :: '\'' :: rest, .code =>
-      let (out, mode) := sanitizeChars rest .code preserveModuleDocs
-      (spaces 3 ++ out, mode)
-  | '«' :: rest, .code =>
-      let (out, mode) := sanitizeChars rest .quotedIdent preserveModuleDocs
-      ('x' :: out, mode)
-  | 'r' :: rest, .code =>
+          let (out, modes) := sanitizeChars rest (.code depth :: modes)
+            preserveModuleDocs preserveLineComments
+          ('\'' :: '\\' :: out, modes)
+  | '\'' :: _ :: '\'' :: rest, .code depth :: modes =>
+      let (out, modes) := sanitizeChars rest (.code depth :: modes)
+        preserveModuleDocs preserveLineComments
+      (spaces 3 ++ out, modes)
+  | '«' :: rest, .code depth :: modes =>
+      let (out, modes) := sanitizeChars rest (.quotedIdent :: .code depth :: modes)
+        preserveModuleDocs preserveLineComments
+      ('x' :: out, modes)
+  | 'r' :: rest, .code depth :: modes =>
       let (hashes, afterHashes) := countHashes rest
       match afterHashes with
       | '"' :: tail =>
-          let (out, mode) := sanitizeChars tail (.raw hashes) preserveModuleDocs
-          (spaces (hashes + 2) ++ out, mode)
+          let (out, modes) := sanitizeChars tail (.raw hashes :: .code depth :: modes)
+            preserveModuleDocs preserveLineComments
+          (spaces (hashes + 2) ++ out, modes)
       | _ =>
-          let (out, mode) := sanitizeChars rest .code preserveModuleDocs
-          ('r' :: out, mode)
-  | '"' :: rest, .code =>
-      let (out, mode) := sanitizeChars rest (.quoted false) preserveModuleDocs
-      (' ' :: out, mode)
-  | c :: rest, .code =>
-      let (out, mode) := sanitizeChars rest .code preserveModuleDocs
-      (c :: out, mode)
-  | '/' :: '-' :: rest, .blockComment depth =>
-      let (out, mode) := sanitizeChars rest (.blockComment (depth + 1)) preserveModuleDocs
-      (' ' :: ' ' :: out, mode)
-  | '-' :: '/' :: rest, .blockComment 1 =>
-      let (out, mode) := sanitizeChars rest .code preserveModuleDocs
-      (' ' :: ' ' :: out, mode)
-  | '-' :: '/' :: rest, .blockComment (depth + 2) =>
-      let (out, mode) := sanitizeChars rest (.blockComment (depth + 1)) preserveModuleDocs
-      (' ' :: ' ' :: out, mode)
-  | _ :: rest, .blockComment depth =>
-      let (out, mode) := sanitizeChars rest (.blockComment depth) preserveModuleDocs
-      (' ' :: out, mode)
-  | '\\' :: rest, .quoted false =>
-      let (out, mode) := sanitizeChars rest (.quoted true) preserveModuleDocs
-      (' ' :: out, mode)
-  | _ :: rest, .quoted true =>
-      let (out, mode) := sanitizeChars rest (.quoted false) preserveModuleDocs
-      (' ' :: out, mode)
-  | '"' :: rest, .quoted false =>
-      let (out, mode) := sanitizeChars rest .code preserveModuleDocs
-      (' ' :: out, mode)
-  | _ :: rest, .quoted false =>
-      let (out, mode) := sanitizeChars rest (.quoted false) preserveModuleDocs
-      (' ' :: out, mode)
-  | '"' :: rest, .raw hashes =>
+          let (out, modes) := sanitizeChars rest (.code depth :: modes)
+            preserveModuleDocs preserveLineComments
+          ('r' :: out, modes)
+  | '!' :: '"' :: rest, .code depth :: modes =>
+      let (out, modes) := sanitizeChars rest (.interpolated false :: .code depth :: modes)
+        preserveModuleDocs preserveLineComments
+      ('!' :: ' ' :: out, modes)
+  | '"' :: rest, .code depth :: modes =>
+      let (out, modes) := sanitizeChars rest (.quoted false :: .code depth :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | '{' :: rest, .code (depth + 1) :: modes =>
+      let (out, modes) := sanitizeChars rest (.code (depth + 2) :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | '}' :: rest, .code 1 :: modes =>
+      let (out, modes) := sanitizeChars rest modes preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | '}' :: rest, .code (depth + 2) :: modes =>
+      let (out, modes) := sanitizeChars rest (.code (depth + 1) :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | c :: rest, .code depth :: modes =>
+      let (out, modes) := sanitizeChars rest (.code depth :: modes)
+        preserveModuleDocs preserveLineComments
+      ((if depth == 0 then c else ' ') :: out, modes)
+  | '/' :: '-' :: rest, .blockComment depth :: modes =>
+      let (out, modes) := sanitizeChars rest (.blockComment (depth + 1) :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: ' ' :: out, modes)
+  | '-' :: '/' :: rest, .blockComment 1 :: modes =>
+      let (out, modes) := sanitizeChars rest modes preserveModuleDocs preserveLineComments
+      (' ' :: ' ' :: out, modes)
+  | '-' :: '/' :: rest, .blockComment (depth + 2) :: modes =>
+      let (out, modes) := sanitizeChars rest (.blockComment (depth + 1) :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: ' ' :: out, modes)
+  | _ :: rest, .blockComment depth :: modes =>
+      let (out, modes) := sanitizeChars rest (.blockComment depth :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | '\\' :: rest, .quoted false :: modes =>
+      let (out, modes) := sanitizeChars rest (.quoted true :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | _ :: rest, .quoted true :: modes =>
+      let (out, modes) := sanitizeChars rest (.quoted false :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | '"' :: rest, .quoted false :: modes =>
+      let (out, modes) := sanitizeChars rest modes preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | _ :: rest, .quoted false :: modes =>
+      let (out, modes) := sanitizeChars rest (.quoted false :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | '\\' :: rest, .interpolated false :: modes =>
+      let (out, modes) := sanitizeChars rest (.interpolated true :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | _ :: rest, .interpolated true :: modes =>
+      let (out, modes) := sanitizeChars rest (.interpolated false :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | '"' :: rest, .interpolated false :: modes =>
+      let (out, modes) := sanitizeChars rest modes preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | '{' :: rest, .interpolated false :: modes =>
+      let (out, modes) := sanitizeChars rest (.code 1 :: .interpolated false :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | _ :: rest, .interpolated false :: modes =>
+      let (out, modes) := sanitizeChars rest (.interpolated false :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | '"' :: rest, .raw hashes :: modes =>
       match dropHashes hashes rest with
       | some tail =>
-          let (out, mode) := sanitizeChars tail .code preserveModuleDocs
-          (spaces (hashes + 1) ++ out, mode)
+          let (out, modes) := sanitizeChars tail modes preserveModuleDocs preserveLineComments
+          (spaces (hashes + 1) ++ out, modes)
       | none =>
-          let (out, mode) := sanitizeChars rest (.raw hashes) preserveModuleDocs
-          (' ' :: out, mode)
-  | _ :: rest, .raw hashes =>
-      let (out, mode) := sanitizeChars rest (.raw hashes) preserveModuleDocs
-      (' ' :: out, mode)
-  | '»' :: rest, .quotedIdent =>
-      let (out, mode) := sanitizeChars rest .code preserveModuleDocs
-      (' ' :: out, mode)
-  | _ :: rest, .quotedIdent =>
-      let (out, mode) := sanitizeChars rest .quotedIdent preserveModuleDocs
-      (' ' :: out, mode)
+          let (out, modes) := sanitizeChars rest (.raw hashes :: modes)
+            preserveModuleDocs preserveLineComments
+          (' ' :: out, modes)
+  | _ :: rest, .raw hashes :: modes =>
+      let (out, modes) := sanitizeChars rest (.raw hashes :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | '»' :: rest, .quotedIdent :: modes =>
+      let (out, modes) := sanitizeChars rest modes preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
+  | _ :: rest, .quotedIdent :: modes =>
+      let (out, modes) := sanitizeChars rest (.quotedIdent :: modes)
+        preserveModuleDocs preserveLineComments
+      (' ' :: out, modes)
 
-private def sanitizeLinesWith (lines : Array String) (preserveModuleDocs : Bool) :
-    Array String := Id.run do
-  let mut mode := ScanMode.code
+private def sanitizeLinesWith (lines : Array String) (preserveModuleDocs : Bool)
+    (preserveLineComments : Bool := false) : Array String := Id.run do
+  let mut modes := [ScanMode.code 0]
   let mut result := #[]
   for line in lines do
-    let (chars, next) := sanitizeChars line.toList mode preserveModuleDocs
+    let (chars, next) := sanitizeChars line.toList modes preserveModuleDocs preserveLineComments
     result := result.push (String.ofList chars)
-    mode := next
+    modes := next
   return result
 
 private def sanitizeLines (lines : Array String) : Array String :=
@@ -254,8 +316,9 @@ private def unicodeViolations (lines : Array String) : Array Violation := Id.run
           s!"Hazardous invisible, control, bidi, or nonstandard-space character {hex c.toNat}"
   return result
 
-private def headerViolations (lines codeLines : Array String) : Array Violation := Id.run do
-  if isImportsOnly codeLines then return #[]
+private def headerViolations (lines codeLines : Array String) (importsOnly : Bool) :
+    Array Violation := Id.run do
+  if importsOnly then return #[]
   let moduleDocLines := sanitizeLinesWith lines true
   let mut result := #[]
   if lines.isEmpty || lines[0]! != "/-" then
@@ -323,7 +386,8 @@ private def lineViolations (lines codeLines : Array String) : Array Violation :=
       let nextCode := codeLines[i + 1]!
       let nextTrimmed := nextCode.trimAsciiStart.toString
       if !nextTrimmed.isEmpty && !nextTrimmed.startsWith "#" then
-        let expected := if nextTrimmed.startsWith "| " || code.endsWith "where" then 2 else 4
+        let expected :=
+          if nextTrimmed.startsWith "| " || code.trimAsciiEnd.toString.endsWith "where" then 2 else 4
         if leadingSpaces next != expected then
           result := result.push <| violation "ERR_IND" (i + 2)
             s!"Continuation of a declaration must be indented {expected} spaces"
@@ -401,6 +465,73 @@ private def startsToken (token : String) (chars : List Char) : Bool :=
     | next :: _ => !isIdentContinue next
     | [] => true
 
+/-- Drop one balanced attribute list after its opening bracket. Literal bodies are already masked. -/
+private def dropAttribute? : List Char → Nat → Option (List Char)
+  | [], _ => none
+  | '[' :: rest, depth => dropAttribute? rest (depth + 1)
+  | ']' :: rest, 1 => some rest
+  | ']' :: rest, depth + 2 => dropAttribute? rest (depth + 1)
+  | _ :: rest, depth => dropAttribute? rest depth
+
+private def commentDeclarationModifiers : List String :=
+  ["public", "meta", "private", "protected", "noncomputable", "partial", "unsafe", "nonrec",
+    "scoped", "local"]
+
+private def commentDeclarationKeywords : List String :=
+  ["theorem", "lemma", "def", "abbrev", "instance", "example", "structure", "class",
+    "inductive", "axiom", "opaque"]
+
+private def dropCommentWhitespace (chars : List Char) : List Char :=
+  chars.dropWhile Char.isWhitespace
+
+/-- Strip attributes and modifiers, retaining exact keyword boundaries. -/
+private partial def stripCommentDeclarationPrefix (chars : List Char) : List Char :=
+  let chars := dropCommentWhitespace chars
+  match chars with
+  | '@' :: '[' :: rest =>
+      match dropAttribute? rest 1 with
+      | some rest => stripCommentDeclarationPrefix rest
+      | none => chars
+  | _ =>
+      match commentDeclarationModifiers.find? (fun modifier =>
+          modifier.toList.isPrefixOf chars &&
+            (chars.drop modifier.length).head?.any Char.isWhitespace) with
+      | some modifier => stripCommentDeclarationPrefix (chars.drop modifier.length)
+      | none => chars
+
+/-- Recognise a declaration header, while allowing keyword-led prose such as instance-search notes.
+
+An identifier may end the line (a continued header), or lead into binders, a type/value, or the
+`where`/`extends` forms. More prose words after the identifier do not form a declaration header.
+-/
+private def isCommentedDeclaration (text : String) : Bool :=
+  let (chars, _) := sanitizeChars text.toList [.code 0] false
+  let chars := stripCommentDeclarationPrefix chars
+  commentDeclarationKeywords.any fun keyword =>
+    keyword.toList.isPrefixOf chars &&
+      let afterKeyword := chars.drop keyword.length
+      afterKeyword.head?.any Char.isWhitespace &&
+        let header := dropCommentWhitespace afterKeyword
+        match header with
+        | c :: rest =>
+            [':', '{', '(', '['].contains c ||
+              (Lean.isIdFirst c &&
+                let afterName := dropCommentWhitespace <|
+                  rest.dropWhile (fun c => Lean.isIdRest c || c == '.')
+                afterName.isEmpty || afterName.head?.any ([':', '{', '(', '[', '|'].contains ·) ||
+                  startsToken "where" afterName || startsToken "extends" afterName)
+        | [] => false
+
+private def commentedDeclarationViolations (lines : Array String) : Array Violation := Id.run do
+  let commentLines := sanitizeLinesWith lines false true
+  let mut result := #[]
+  for h : i in [:commentLines.size] do
+    let pieces := commentLines[i].splitOn "--"
+    if pieces.length > 1 && isCommentedDeclaration ("--".intercalate pieces.tail) then
+      result := result.push <| violation "ERR_COMMENT_DECL" (i + 1)
+        "Commented-out declarations are not allowed: delete the code or restore it"
+  return result
+
 private partial def skipRawBlockComment (chars : List Char) (depth line : Nat) :
     List Char × Nat :=
   match chars with
@@ -440,6 +571,20 @@ private def forbiddenRawOptionRoot? (chars : List Char) (line : Nat) :
       if !quoted || tail.head? == some '»' then some (root, line) else none
     else none
 
+/-- Elaboration-budget options: the exact names `maxHeartbeats` and `maxRecDepth`, and every
+option under the `synthInstance` root. Returns the option spelling used in the diagnostic. -/
+private def forbiddenRawBudgetOption? (chars : List Char) (line : Nat) :
+    Option (String × Nat) :=
+  let (chars, line) := skipRawTrivia chars line
+  let quoted := chars.head? == some '«'
+  let chars := if quoted then chars.tail else chars
+  [("maxHeartbeats", "maxHeartbeats"), ("maxRecDepth", "maxRecDepth"),
+      ("synthInstance", "synthInstance.*")].findSome? fun (name, shown) =>
+    if startsToken name chars then
+      let tail := chars.drop name.length
+      if !quoted || tail.head? == some '»' then some (shown, line) else none
+    else none
+
 private partial def rawOptionViolationsAux (chars : List Char) (line : Nat)
     (previousIsIdent : Bool) (acc : Array Violation) : Array Violation :=
   match chars with
@@ -447,10 +592,15 @@ private partial def rawOptionViolationsAux (chars : List Char) (line : Nat)
   | c :: rest =>
       let acc :=
         if !previousIsIdent && startsToken "set_option" chars then
-          match forbiddenRawOptionRoot? (chars.drop "set_option".length) line with
+          let optionChars := chars.drop "set_option".length
+          match forbiddenRawOptionRoot? optionChars line with
           | some (root, rootLine) => acc.push <| violation "ERR_OPT" rootLine
               s!"Forbidden `set_option {root}.*`; fix the source instead of changing or suppressing the linter"
-          | none => acc
+          | none =>
+            match forbiddenRawBudgetOption? optionChars line with
+            | some (option, optionLine) => acc.push <| violation "ERR_BUDGET" optionLine
+                s!"Forbidden `set_option {option}`; make the proof cheaper instead of raising the elaboration budget"
+            | none => acc
         else acc
       rawOptionViolationsAux rest (if c == '\n' then line + 1 else line)
         (isIdentContinue c) acc
@@ -515,19 +665,51 @@ private def suppressionViolations (lines codeLines : Array String) : Array Viola
       "`@[nolint]` suppressions are forbidden; fix the declaration"
   return result
 
-/-- Apply pure text checks.
+/-- The path of the generated umbrella module, relative to the repository root. -/
+def umbrellaPath : String := "ArkLib.lean"
+
+/-- The one option command the text gate accepts, and only as the last line of the umbrella.
+
+`ArkLib.lean` imports every ArkLib module, so it outgrows the 1500-line limit that
+`lakefile.toml` sets for Mathlib's `linter.style.longFile`. Mathlib's linter skips its own
+umbrella `Mathlib.lean` by module name, and this command gives ArkLib's umbrella the same
+exemption. `scripts/update-lib.sh` writes it as the umbrella's last line, and
+`scripts/check-imports.sh` pins the whole umbrella to the generator's output. -/
+def umbrellaLongFileCommand : String := "set_option linter.style.longFile 0"
+
+/-- The line number of the umbrella's long-file exemption, if the file has one.
+
+The case is hardcoded on purpose, with three conditions. The path must be `umbrellaPath`. The last
+line must be exactly `umbrellaLongFileCommand`, both in the source and after masking comments and
+literals. Every earlier line must be module header (imports, comments, blank lines). Since nothing
+follows the command, it cannot be a `set_option ... in` form. Every other option stays forbidden in
+the umbrella, and this command stays forbidden in every other file. -/
+private def umbrellaLongFileExemptionLine? (path : String) (lines codeLines : Array String) :
+    Option Nat :=
+  if path == umbrellaPath && lines.back? == some umbrellaLongFileCommand &&
+      codeLines.back? == some umbrellaLongFileCommand && isImportsOnly codeLines.pop then
+    some lines.size
+  else none
+
+/-- Apply pure text checks to the lines of the file at `path`, relative to the repository root.
+
+The path matters only for the umbrella's long-file exemption (`umbrellaLongFileExemptionLine?`).
 
 Suppression checks intentionally remain independent from the build plugin. The plugin provides
 syntax-precise diagnostics (including extensible interpolations); this source pass ensures that
 ordinary suppression syntax still fails if code in the module tampers with Lean's mutable linter
 registry or captures elaborator diagnostics.
 -/
-def lintLines (lines : Array String) : Array Violation :=
+def lintLines (lines : Array String) (path : String := "") : Array Violation :=
   let codeLines := sanitizeLines lines
+  let exemptLine? := umbrellaLongFileExemptionLine? path lines codeLines
+  let importsOnly := isImportsOnly (if exemptLine?.isSome then codeLines.pop else codeLines)
+  let suppressions := suppressionViolations lines codeLines |>.filter fun v =>
+    !(v.code == "ERR_OPT" && some v.line == exemptLine?)
   unicodeViolations lines ++ lineViolations lines codeLines ++
-    suppressionViolations lines codeLines ++
-    fileLengthViolations lines (isImportsOnly codeLines) ++
-    headerViolations lines codeLines
+    commentedDeclarationViolations lines ++ suppressions ++
+    fileLengthViolations lines importsOnly ++
+    headerViolations lines codeLines importsOnly
 
 /-- Convert a violation count to a portable nonzero process exit code. -/
 def violationExitCode (errorCount : Nat) : UInt32 :=
@@ -546,8 +728,8 @@ def importViolation? (name : Name) : Option (String × String) :=
 private def assertSelfTest (condition : Bool) (message : String) : IO Unit :=
   unless condition do throw <| IO.userError s!"lint-style self-test failed: {message}"
 
-private def hasCode (code : String) (lines : Array String) : Bool :=
-  (lintLines lines).any (·.code == code)
+private def hasCode (code : String) (lines : Array String) (path : String := "") : Bool :=
+  (lintLines lines path).any (·.code == code)
 
 /-- Fast, deterministic checks for the source scanner and security policy. -/
 def runSelfTests : IO Unit := do
@@ -562,6 +744,30 @@ def runSelfTests : IO Unit := do
     isHazardousUnicode (Char.ofNat 0x1bca0) && isHazardousUnicode (Char.ofNat 0x1d173) &&
     isHazardousUnicode (Char.ofNat 0xe007f))
     "invisible, annotation/tag, and bidirectional controls must be rejected"
+  for keyword in commentDeclarationKeywords do
+    assertSelfTest (hasCode "ERR_COMMENT_DECL" #[s!"-- {keyword} declaration : Nat"])
+      s!"commented {keyword} headers must be rejected"
+    assertSelfTest (!hasCode "ERR_COMMENT_DECL" #[s!"-- {keyword}ish declaration : Nat"])
+      s!"{keyword} prefixes must respect exact keyword boundaries"
+  for modifier in commentDeclarationModifiers do
+    assertSelfTest (hasCode "ERR_COMMENT_DECL" #[s!"-- {modifier} theorem named : True"])
+      s!"commented declaration modifiers must be recognised: {modifier}"
+  for header in [": True", "{n : Nat}", "(n : Nat)", "[Inhabited Nat]", "named",
+      "named : True", "α : True", "«quoted name» : True", "named where", "named extends Base"] do
+    assertSelfTest (hasCode "ERR_COMMENT_DECL" #[s!"-- example {header}"])
+      s!"commented declaration header must be recognised: {header}"
+  assertSelfTest (!hasCode "ERR_COMMENT_DECL" #["-- instance search is slow here",
+    "-- theorem names should describe the conclusion", "-- def", "-- theoremish t : True"])
+    "keyword-led prose and incomplete keyword-only comments must remain valid"
+  assertSelfTest (!hasCode "ERR_COMMENT_DECL" #["def text := \"escaped \\\" -- def hidden := 1\"",
+    "def character := '-'", "def text := r###\"-- def hidden := 1\"###",
+    "/- outer /- inner -/", "-- theorem hidden : True", "-/"])
+    "escaped strings, character literals, raw strings, and nested block comments must be ignored"
+  let positioned := commentedDeclarationViolations
+    #["/- -- theorem hidden : True -/", "def text := \"-- lemma hidden : True\"",
+      "-- theorem visible : True"]
+  assertSelfTest (positioned.map (·.line) == #[3])
+    "commented declaration diagnostics must retain source line numbers"
   let sample := #["def ok := \"@[nolint] set_option linter.foo true\"",
     "/- outer /- @[nolint] -/ set_option pp.foo true -/"]
   let masked := sanitizeLines sample
@@ -611,8 +817,27 @@ def runSelfTests : IO Unit := do
     "def f (x : Nat) := 1"])
     "later nolint attributes with comment trivia must be rejected"
   assertSelfTest (!hasCode "ERR_OPT" #["def set_optionx := 1",
-    "set_option linterish.test false", "set_option maxRecDepth 1000"])
+    "set_option linterish.test false", "set_option autoImplicit false"])
     "option checks must respect exact keyword and root boundaries"
+  for option in ["maxHeartbeats", "maxRecDepth", "synthInstance.maxHeartbeats",
+      "synthInstance.maxSize"] do
+    assertSelfTest (hasCode "ERR_BUDGET" #[s!"set_option {option} 400000 in",
+      "theorem t : True := trivial"])
+      s!"a command-level {option} budget must be rejected"
+    assertSelfTest (hasCode "ERR_BUDGET" #[s!"def t := set_option {option} 400000 in 1",
+      s!"example : True := by set_option {option} 400000 in trivial"])
+      s!"term and tactic {option} budgets must be rejected"
+    assertSelfTest (!hasCode "ERR_OPT" #[s!"set_option {option} 400000"])
+      s!"{option} is an elaboration budget, not a linter suppression"
+  assertSelfTest (hasCode "ERR_BUDGET" #["set_option /- outer /- nested -/ comment -/",
+    "  «maxHeartbeats» 400000 in (1 : Nat)"])
+    "nested trivia and a quoted budget option must not bypass the lexical backstop"
+  assertSelfTest (hasCode "ERR_BUDGET" #["set_option maxRecDepth 4096"])
+    "a file-level budget must be rejected"
+  assertSelfTest (!hasCode "ERR_BUDGET" #["def maxHeartbeats := 1",
+    "set_option maxHeartbeatsx 1", "set_option maxRecDepthα 1",
+    "set_option synthInstanceα.maxSize 1", "set_option autoImplicit false"])
+    "budget checks must respect exact option-name and root boundaries"
   assertSelfTest (!hasCode "ERR_OPT" #["set_option ppα.test true",
     "set_option linterα.test true", "set_option profilerα.test true",
     "set_option traceα.test true"])
@@ -675,6 +900,9 @@ def runSelfTests : IO Unit := do
     "a `public` declaration opener must still be covered by the continuation-indent check"
   assertSelfTest (hasCode "ERR_IND" #["meta def f :", "  Nat := 1"])
     "a `meta` declaration opener must still be covered by the continuation-indent check"
+  assertSelfTest (!hasCode "ERR_IND" #["def value : Fin 1 where--",
+    "  val := 0", "  isLt := by decide"])
+    "an empty trailing comment after `where` must preserve two-space field indentation"
   assertSelfTest (violationExitCode 0 == 0 && violationExitCode 1 == 1 &&
     violationExitCode 125 == 125 && violationExitCode 126 == 125)
     "violations must map to a portable nonzero process exit code"
@@ -694,6 +922,34 @@ def runSelfTests : IO Unit := do
     assertSelfTest (hasCode code lines) s!"expected fixture to trigger {code}"
   assertSelfTest (hasCode "ERR_NUM_LIN"
     (#["def x := 1"] ++ Array.replicate 1500 "")) "1500-line cap must be enforced"
+  let umbrella (tail : Array String) : Array String :=
+    #["module", ""] ++ Array.replicate 1500 "public import ArkLib.Data.Fin.Basic" ++
+      #["", "-- The umbrella has no length limit."] ++ tail
+  -- The umbrella's last import is on line 1502 and the comment on line 1504.
+  let optionLines (lines : Array String) (path : String := umbrellaPath) : Array Nat :=
+    (lintLines lines path).filter (·.code == "ERR_OPT") |>.map (·.line)
+  assertSelfTest (lintLines (umbrella #[umbrellaLongFileCommand]) umbrellaPath).isEmpty
+    "the generated umbrella's long-file exemption must be accepted"
+  for path in ["ArkLib/Data/Fin/Basic.lean", "./ArkLib.lean", "ArkLib/../ArkLib.lean",
+      "/repo/ArkLib.lean", "arklib.lean"] do
+    assertSelfTest (optionLines (umbrella #[umbrellaLongFileCommand]) path == #[1505])
+      s!"the long-file exemption must be rejected under path {path}"
+  for lastLine in ["set_option linter.style.longFile 2000",
+      "set_option linter.style.longLine false", "set_option «linter».style.longFile 0",
+      "set_option  linter.style.longFile 0", "set_option linter.style.longFile 0 -- note"] do
+    assertSelfTest (optionLines (umbrella #[lastLine]) == #[1505])
+      s!"the umbrella must reject `{lastLine}`"
+  assertSelfTest
+    (optionLines (umbrella #[umbrellaLongFileCommand, "def exampleValue : Nat := 1"]) == #[1505])
+    "an exemption followed by a declaration must be rejected on its own line"
+  assertSelfTest
+    (optionLines (umbrella #[umbrellaLongFileCommand, umbrellaLongFileCommand]) == #[1505, 1506])
+    "both copies of a repeated exemption must be rejected"
+  assertSelfTest (optionLines
+      (umbrella #[s!"{umbrellaLongFileCommand} in", "def exampleValue : Nat := 1"]) == #[1505])
+    "the scoped `in` form of the exemption must be rejected"
+  assertSelfTest (optionLines (umbrella #[umbrellaLongFileCommand, ""]) == #[1505])
+    "the exemption must be the umbrella's last line"
   let allowed ← Lean.parseImports' "import ArkLib.Data.Math.Basic\n" "allowed.lean"
   assertSelfTest (allowed.imports.all (importViolation? ·.module |>.isNone))
     "specific owner-module imports must be accepted"

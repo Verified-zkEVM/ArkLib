@@ -19,12 +19,12 @@ sampling `(init, impl)`.
 
 The point is composition. `CWSSPackage.append` — written with the infix `▷` — chains two
 packages along a matching seam (`L₁.relOut = L₂.relIn`, discharged by `rfl`): it appends the
-verifiers (`Verifier.append`), appends the structures (`CWSSStructure.append`), composes the purity
-data (`Verifier.PureForm.append`), composes the extractors (`Extractor.TreeBased.append`, seamed by
-the left verifier's verdict function `L₁.isPure.verify`), and threads the two certificates through
-`Verifier.append_coordinateWiseSpecialSoundWith`. Because purity is a package field, the
-composed package is itself pure and can be a left factor again, so a multi-step reduction reads as a
-single pleasant chain:
+verifiers (`Verifier.append`), appends the structures (`BlockCWSSStructure.append`), composes the
+purity data (`Verifier.PureForm.append`), composes the extractors (`Extractor.TreeBased.append`,
+seamed by the left verifier's verdict function `L₁.isPure.verify`), and threads the two
+certificates through `Verifier.append_coordinateWiseSpecialSoundWith`. Because purity is a package
+field, the composed package is itself pure and can be a left factor again, so a multi-step
+reduction reads as a single pleasant chain:
 
 ```
 def chain := head ▷ middle ▷ tail
@@ -77,7 +77,7 @@ structure CWSSPackage (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ Pr
   /-- The package's verifier. -/
   verifier : Verifier oSpec StmtIn StmtOut pSpec
   /-- The coordinate-wise structure the verifier is special sound for. -/
-  struct : CWSSStructure pSpec
+  struct : BlockCWSSStructure pSpec
   /-- The input relation. -/
   relIn : Set (StmtIn × WitIn)
   /-- The output relation. -/
@@ -86,7 +86,7 @@ structure CWSSPackage (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ Pr
   deterministic function of statement and transcript, and composition reads that function here. -/
   isPure : verifier.PureForm
   /-- The package's named extraction algorithm. -/
-  extractor : Extractor.TreeBased StmtIn WitIn WitOut pSpec (CWSSStructure.toShape struct).arity
+  extractor : Extractor.TreeBased StmtIn WitIn WitOut pSpec struct.toShape.arity
   /-- The certificate: `extractor` witnesses that `verifier` is coordinate-wise special sound
   for `struct`, reducing `relIn` to `relOut`. -/
   isCWSS : Verifier.coordinateWiseSpecialSoundWith init impl struct relIn relOut verifier
@@ -104,7 +104,6 @@ right factor's certificate is passed **named** (`L₂.isCWSS` directly, not its 
 closure), since the composed extractor contains `E₂`. -/
 def append {StmtA WitA StmtB WitB StmtC WitC : Type}
     {m n : ℕ} {pSpec₁ : ProtocolSpec m} {pSpec₂ : ProtocolSpec n}
-    [∀ i, SampleableType (pSpec₁.Challenge i)]
     (L₁ : CWSSPackage init impl StmtA WitA StmtB WitB pSpec₁)
     (L₂ : CWSSPackage init impl StmtB WitB StmtC WitC pSpec₂)
     (hseam : L₁.relOut = L₂.relIn := by rfl) :

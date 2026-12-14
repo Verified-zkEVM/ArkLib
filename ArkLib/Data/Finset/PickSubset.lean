@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Ilia Vlasov, Aristotle (Harmonic)
+Authors: Ilia Vlasov
 -/
 module
 
@@ -11,12 +11,14 @@ public import Mathlib.Data.Finset.Lattice.Basic
 public import Mathlib.Data.Finset.SDiff
 public import Mathlib.Data.Finset.Card
 public import Mathlib.Tactic.Cases
-public import Mathlib.Tactic.LinearCombinationPrime
+public import Mathlib.Tactic.LinearCombination
 
 /-!
   This module provides tools for picking a
   subset from a finset. I.e., obtain a subset
   of a given finite set of a certain cardinality.
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section
@@ -59,8 +61,7 @@ lemma pick_subset_subset {s : Finset α} {n : ℕ} :
   | zero => simp
   | succ n ih =>
     by_cases h : (s \ s.pickSubset n).Nonempty
-      <;> try
-        (simp only [pickSubset, h, ↓reduceDIte, ih, singleton_union])
+      <;> simp only [pickSubset, h, ↓reduceDIte, ih, singleton_union]
     rw [Finset.insert_subset_iff]
     have h_choose := Classical.choose_spec (Finset.Nonempty.exists_mem h)
     aesop

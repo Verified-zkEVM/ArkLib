@@ -102,7 +102,7 @@ variable {n μ d : ℕ} {F : Type} {Stmt : Type}
 together with the instance's admissibility predicate on witnesses. -/
 def relLin (getM : Stmt → PolyMatrix S n μ) (getY : Stmt → PolyVec S n)
     (zOk : Stmt → PolyVec S μ → Prop) : Set (Stmt × PolyVec S μ) :=
-  {p | getM p.1 *ᵥ p.2 = getY p.1 ∧ zOk p.1 p.2}
+  { ⟨stmtIn, witIn⟩ | getM stmtIn *ᵥ witIn = getY stmtIn ∧ zOk stmtIn witIn }
 
 section CheckAt
 
@@ -239,7 +239,7 @@ theorem coordinateWiseSpecialSoundWithEscape [IsPresentation P] (hφF : Function
     (short_zOk : ∀ s w, wShort w → sideCond s → zOk s w.z)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp)) :
     Verifier.coordinateWiseSpecialSoundWithEscape init impl
-      (scalarStructure (2 * d) (by have := hd ▸ P.natDegree_modulus_pos; omega))
+      (scalarStructure (2 * d) (by have := hd ▸ P.natDegree_modulus_pos; omega)).toBlock
       (escEvent P φF getM getY sideCond K hd)
       (relLin getM getY zOk) (relOut P φF getM getY sideCond K)
       (verifier (oSpec := oSpec) (F := F) K)
@@ -332,7 +332,7 @@ def package [IsPresentation P] (hφF : Function.Injective φF)
       (CommittedScalar.Statement Stmt K.TCom F) (LiftedWitness R S d μ n)
       (pSpecScalar K.TCom F) where
   verifier := verifier K
-  struct := scalarStructure (2 * d) (by have := hd ▸ P.natDegree_modulus_pos; omega)
+  struct := (scalarStructure (2 * d) (by have := hd ▸ P.natDegree_modulus_pos; omega)).toBlock
   relIn := relLin getM getY zOk
   relOut := relOut P φF getM getY sideCond K
   esc := escEvent P φF getM getY sideCond K hd

@@ -29,7 +29,7 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoC
   A *pure* verifier states its conditions in the output relation instead of rejecting. That is not
   available here — the output statement is `Unit` and retains none of the data the check reads — so
   the check runs at verification time and rejects on failure. That is a **guarded** verifier, in
-  the sense of `CoordinateWiseSpecialSoundness/Guarded.lean`.
+  the sense of `Security/Guarded.lean`.
 
   ## How extraction works
 
@@ -184,7 +184,7 @@ def endPieceExtractor
     (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig)) :
     Extractor.TreeBased (WEvalStatement K.TCom F m₀) (LiftedWitness Φ μ n) Unit
       (pSpecEndPiece (LiftedWitness Φ μ n))
-      (CWSSStructure.toShape (CWSSStructure.ofIsEmpty
+      (BlockCWSSStructure.toShape (BlockCWSSStructure.ofIsEmpty
         (pSpec := pSpecEndPiece (LiftedWitness Φ μ n)))).arity :=
   fun stmtIn tree _ => some (endPieceWitness Φ m₀ stmtIn tree.onlyPath.fullTranscript)
 
@@ -202,13 +202,13 @@ theorem endPiece_coordinateWiseSpecialSoundWith
     (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig))
     [BEq K.TCom] [LawfulBEq K.TCom] (φF : ZMod q →+* F) :
     Verifier.coordinateWiseSpecialSoundWith init impl
-      CWSSStructure.ofIsEmpty
+      BlockCWSSStructure.ofIsEmpty
       (relWEvalClaim Φ m₀ bound bDig b K φF)
       (Set.univ : Set (Unit × Unit))
       (endPieceVerifier (oSpec := oSpec) Φ m₀ bound bDig b K φF)
       (endPieceExtractor Φ m₀ bound bDig K) := by
   refine Verifier.coordinateWiseSpecialSoundWith_of_isEmpty_challengeIdx init impl
-    CWSSStructure.ofIsEmpty _ _ _ (endPieceWitness Φ m₀) ?_
+    BlockCWSSStructure.ofIsEmpty _ _ _ (endPieceWitness Φ m₀) ?_
   intro stmtIn tr hAcc
   have hcheck : endPieceCheck Φ m₀ bound bDig b K φF stmtIn (tr 0) = true := by
     by_contra hc
@@ -290,7 +290,8 @@ lemma endPieceProver_run_support {TCom : Type}
   intro x hx
   unfold Prover.run at hx
   rw [step1, step0, Prover.processRound_of_dir_eq_P_to_V (0 : Fin 1) rfl] at hx
-  simp only [endPieceProver, Fin.isValue, Fin.vcons_of_one] at hx
+  simp only [endPieceProver, Fin.isValue, Fin.vcons_of_one, pure_bind, liftM_pure,
+    support_pure, Set.mem_singleton_iff] at hx
   subst hx
   exact ⟨rfl, rfl⟩
 
@@ -308,32 +309,11 @@ lemma endPieceReduction_run_support
       ∃ tr, x = some ((tr, (), ()), ()) := by
   have hg : endPieceCheck Φ m₀ bound bDig b K φF stmt w = true :=
     (endPieceCheck_eq_true_iff Φ m₀ bound bDig b K φF stmt w).mpr h
-  intro x hx
-  unfold Reduction.run at hx
-  simp only [OptionT.run_bind, Option.elimM] at hx
-  rw [mem_support_bind_iff] at hx
-  obtain ⟨prOpt, hpr, hx⟩ := hx
-  rw [show ((liftM (Prover.run stmt w
-        (endPieceReduction (oSpec := oSpec) Φ m₀ bound bDig b K φF).prover) :
-        OptionT (OracleComp _) _)).run
-      = (Prover.run stmt w
-          (endPieceReduction (oSpec := oSpec) Φ m₀ bound bDig b K φF).prover)
-        >>= fun a => pure (some a) from rfl] at hpr
-  rw [mem_support_bind_iff] at hpr
-  obtain ⟨pr, hpr, hprOpt⟩ := hpr
-  rw [mem_support_pure_iff] at hprOpt
-  subst hprOpt
-  rw [show (endPieceReduction (oSpec := oSpec) Φ m₀ bound bDig b K φF).prover
-      = endPieceProver (TCom := K.TCom) Φ m₀ from rfl] at hpr
-  obtain ⟨hmsg, hout⟩ :=
-    endPieceProver_run_support (oSpec := oSpec) (TCom := K.TCom) Φ m₀ stmt w pr hpr
-  refine ⟨pr.1, ?_⟩
-  simp only [Option.elim_some, endPieceReduction, endPieceVerifier, Verifier.run, hmsg, hg,
-    ite_true] at hx
-  simp only [OptionT.run_pure, liftM_pure, ProgrammingPolicy.empty_apply, pure_bind,
-    Option.elim_some, Option.getM_some, support_pure, Set.mem_singleton_iff] at hx
-  have hpr : pr = (pr.1, (), ()) := Prod.ext rfl hout
-  rw [hx, hpr]
+  have : ProverOnly (pSpecEndPiece (LiftedWitness Φ μ n)) := { prover_first' := rfl }
+  simp only [Reduction.run_run_eq_bind, endPieceReduction, endPieceVerifier, Verifier.run,
+    Prover.run_of_prover_first, endPieceProver, apply_ite OptionT.run, OptionT.run_pure,
+    OptionT.run_failure]
+  simp [liftComp_eq_liftM, hg]
 
 omit [NeZero q] [IsCyclotomic Φ] in
 /-- **Perfect completeness of the end-piece**, error exactly `0`: a witness in `relWEvalClaim`
@@ -366,7 +346,7 @@ def endPiece (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
       Unit Unit
       (pSpecEndPiece (LiftedWitness Φ μ n)) where
   verifier := endPieceVerifier (oSpec := oSpec) Φ m₀ bound bDig b K φF
-  struct := CWSSStructure.ofIsEmpty
+  struct := BlockCWSSStructure.ofIsEmpty
   relIn := relWEvalClaim Φ m₀ bound bDig b K φF
   relOut := Set.univ
   isGuarded := endPieceVerifierGuardedForm Φ m₀ bound bDig b K φF

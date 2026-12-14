@@ -1,0 +1,100 @@
+% Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+% Released under Apache 2.0 license as described in the file LICENSE.
+
+\section{The Plonk Polynomial IOP}\label{sec:plonk}
+
+ArkLib formalizes the polynomial IOP underlying Plonk~\cite{GWZC19}, without blinding, as one
+protocol block of the interaction layer. The block composes five stages. The result concerns the
+polynomial IOP; it does not include a polynomial commitment scheme or Fiat--Shamir.
+
+Fix a field $\field$ with decidable equality and a constraint system with $m$ variables, $n$
+gates and $\ell\leq m$ public inputs. Each gate constrains a left, right and output wire, and copy
+constraints identify wires that carry the same variable. Preparing the constraint system
+prepends $\ell$ public-equality rows, which gives $N=\ell+n$ rows. Assume $N\geq 2$. Fix a
+primitive $N$-th root of unity $\omega$, take $H=\{1,\omega,\ldots,\omega^{N-1}\}$ as the row
+domain, and fix coset labels for the three wire columns. The public constants of the prepended rows
+are cleared, and a public input $x\in\field^{\ell}$ enters through the public-input polynomial
+$\mathit{PI}(x)$. A wire table is three polynomials $a_0,a_1,a_2$ of degree less than $N$.
+
+\begin{definition}[Plonk polynomial IOP]\label{def:plonk_assembly}
+\lean{Plonk.plonk, Plonk.wireRelation}
+\leanok
+\uses{def:quotient_zero_test}
+The input relation holds for a public input $x$ and a wire table when the gate residual built
+from the table and $\mathit{PI}(x)$ vanishes on $H$, and the wire values on $H$ satisfy every
+copy constraint of the prepared system. The protocol is the sequential composition of five
+stages.
+\begin{enumerate}
+  \item \textbf{Wire reveal.} The prover sends the wire table as one polynomial oracle.
+  \item \textbf{Copy fingerprint.} The verifier sends the permutation challenges
+    $(\beta,\gamma)$ jointly.
+  \item \textbf{Grand product.} The prover sends the accumulator polynomial $Z$ of degree less
+    than $N$. The claim becomes that the gate, permutation and boundary residuals vanish on $H$.
+  \item \textbf{Power batch.} The verifier sends one challenge $\alpha$, and the three residuals
+    are combined with the coefficients $1,\alpha,\alpha^2$ into one polynomial $B$.
+  \item \textbf{Quotient.} The prover sends the quotient $t$ of $B$ by $X^N-1$, the verifier
+    sends a point $\zeta$, queries $a_0(\zeta),a_1(\zeta),a_2(\zeta),Z(\zeta),Z(\omega\zeta)$ and
+    $t(\zeta)$, and checks $B(\zeta)=t(\zeta)\,(\zeta^N-1)$
+    (Definition~\ref{def:quotient_zero_test}). The output relation accepts every output.
+\end{enumerate}
+The wire table and the accumulator remain available as oracles up to the final check.
+\end{definition}
+
+\begin{theorem}[Plonk completeness]\label{thm:plonk_completeness}
+\lean{Plonk.plonk_completeness, Plonk.plonk_completeness_circuit, Plonk.plonkBadEvents,
+Plonk.plonk_completeOutside}
+\leanok
+\uses{def:plonk_assembly}
+Let $\field$ be finite and sampleable, and let the sampler draw every challenge fresh and
+uniformly, with no shared state. For every public input and every wire table in the input
+relation, the honest run is accepted with probability at least $1-3N/|\field|$. An honest run
+can be rejected at the final check only if one of the $3N$ factors of the accumulator's
+denominator vanished at the permutation challenges $(\beta,\gamma)$. The same holds, with the same error, for the circuit
+relation below, where the honest prover first interpolates the wire table from a satisfying
+assignment.
+\end{theorem}
+
+\begin{theorem}[Plonk knowledge soundness]\label{thm:plonk_knowledge_soundness}
+\lean{Plonk.plonk_rbrKnowledgeSoundness, Plonk.plonkError, Plonk.sum_plonkError_le,
+Plonk.plonkExtractor, Plonk.plonk_knowledgeSoundnessWith}
+\leanok
+\uses{def:plonk_assembly}
+Under the hypotheses of Theorem~\ref{thm:plonk_completeness}, the verifier is nodewise
+round-by-round knowledge sound for the input relation: each challenge node is charged its own
+error,
+\[
+  \frac{3N-1}{|\field|}\ \text{at }(\beta,\gamma),\qquad
+  \frac{2}{|\field|}\ \text{at }\alpha,\qquad
+  \frac{4(N-1)}{|\field|}\ \text{at }\zeta.
+\]
+No challenge is sampled when the prover sends an oracle. On every path the sum of the node errors
+is at most $(7N-3)/|\field|$.
+Consequently the verifier is knowledge sound with error $(7N-3)/|\field|$ and the straight-line
+extractor that returns the wire table of the first prover message: for every prover and every
+public input, the probability that the verifier accepts but the extracted wire table is not in
+the input relation is at most $(7N-3)/|\field|$.
+\end{theorem}
+
+\paragraph{The circuit relation.}
+The Plonk relation holds for a public input $x\in\field^{\ell}$ and a private witness
+$w\in\field^{m-\ell}$ when the assignment $(x,w)$ satisfies every gate and copy constraint of the
+constraint system. In the circuit protocol, the prover holds $w$, interpolates the wire table of
+$(x,w)$ on the prepared system, and runs the protocol of Definition~\ref{def:plonk_assembly}.
+Its verifier is the verifier of that protocol.
+
+\begin{theorem}[Plonk knowledge soundness for the circuit relation]
+\label{thm:plonk_circuit_knowledge_soundness}
+\lean{Plonk.relation, Plonk.plonkCircuit, Plonk.circuitRelation,
+Plonk.plonk_circuit_rbrKnowledgeSoundness, Plonk.plonk_circuit_extractAlong,
+Plonk.plonk_circuit_knowledgeSoundnessWith}
+\leanok
+\uses{thm:plonk_knowledge_soundness}
+Under the hypotheses of Theorem~\ref{thm:plonk_completeness}, the verifier of the circuit
+protocol is nodewise round-by-round knowledge sound for the Plonk relation, with the errors of
+Theorem~\ref{thm:plonk_knowledge_soundness} at the three challenge nodes. Its knowledge state
+function satisfies the extractor equation: along every full transcript, the extractor returns
+the private witness decoded from the values on $H$ of the wire table in the first prover
+message. Consequently the verifier is knowledge sound for the Plonk relation with error
+$(7N-3)/|\field|$, where $N=\ell+n$, and the straight-line extractor that decodes the private
+witness from the first prover message.
+\end{theorem}

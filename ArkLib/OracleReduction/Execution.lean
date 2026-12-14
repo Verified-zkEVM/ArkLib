@@ -6,18 +6,25 @@ Authors: Quang Dao, Alexander Hicks, Devon Tuma, Pietro Monticone, Tobias Rothma
 module
 
 public import ArkLib.OracleReduction.Basic
+public import ArkLib.Security.PrivateCoins
+public import VCVio.OracleComp.SimSemantics.StateT.Basic
 public import ArkLib.Data.Fin.Basic
 public import ArkLib.ToMathlib.Control.MonadLift
-public import ArkLib.ToVCVio.OracleComp.EvalDist
+public import VCVio.OracleComp.EvalDist
+public import VCVio.EvalDist.List
+public import ToMathlib.Data.Vector
 -- Owns `OracleComp.support_ofFn_mapM_index`, used in `Verifier.run_all_eq_bind` below.
 public import VCVio.OracleComp.Constructions.Replicate
-public import VCVio.OracleComp.QueryTracking.LoggingOracle
+public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
+public import VCVio.OracleComp.SimSemantics.OptionT.Basic
 
 /-!
   # Execution Semantics of Interactive Oracle Reductions
 
-  We define what it means to execute an interactive oracle reduction, and prove some basic
-  properties.
+  The prover runs against the world and challenge oracles, then the verifier decides from the
+  transcript. When the prover has private coins, the slots are coins, world and challenges.
+  A verifier with an embedded world interface reaches the same world queries in the enlarged
+  game. A fixed tape supplies the prover's private answers and preserves its world requests.
 -/
 
 @[expose] public section
@@ -25,57 +32,6 @@ public import VCVio.OracleComp.QueryTracking.LoggingOracle
 open OracleComp OracleSpec SubSpec ProtocolSpec
 
 universe u v
-
--- namespace loggingOracle
-
--- variable {ι : Type u} {spec : OracleSpec ι} {α β : Type u}
-
--- @[simp]
--- theorem impl_run {i : ι} {t : spec.domain i} :
---     (loggingOracle.impl (query i t)).run = (do let u ← query i t; return (u, [⟨i, ⟨t, u⟩⟩])) :=
---   rfl
-
--- @[simp]
--- theorem simulateQ_map_fst (oa : OracleComp spec α) :
---     Prod.fst <$> (simulateQ loggingOracle oa).run = oa := by
---   induction oa using OracleComp.induction with
---   | pure a => simp
---   | query_bind i t oa ih => simp [simulateQ_bind, ih]
---   | failure => simp
-
--- @[simp]
--- theorem simulateQ_bind_fst (oa : OracleComp spec α) (f : α → OracleComp spec β) :
---     (do let a ← (simulateQ loggingOracle oa).run; f a.1) = oa >>= f := by
---   induction oa using OracleComp.induction with
---   | pure a => simp
---   | query_bind i t oa ih => simp [simulateQ_bind, ih]
---   | failure => simp
-
--- /-- We often have to specify `oa` and `f` for this to be applied -/
--- theorem simulateQ_bind_fst_comp (oa : OracleComp spec α) (f : α → OracleComp spec β) :
---     (do let a ← (simulateQ loggingOracle oa).run; f a.1) = (do let a ← oa; f a) := by
---   induction oa using OracleComp.induction with
---   | pure a => simp
---   | query_bind i t oa ih => simp [simulateQ_bind, ih]
---   | failure => simp
-
--- /-- Ideally, this theorem can also compare the logs of the two oracle computations.
-
--- For this to work, we need an extra function mapping `superSpec.QueryLog` to `spec.QueryLog`.
-
--- This function always exists if `superSpec` is `spec + something`, and extensions thereof, but may
--- not be guaranteed to exist in general, if we just have the current fields in the type class. -/
--- @[simp]
--- theorem simulateQ_run_liftComp_fst {ι' : Type u} {superSpec : OracleSpec ι'}
---     (oa : OracleComp spec α) [SubSpec spec superSpec] :
---       Prod.fst <$> (simulateQ loggingOracle oa).run.liftComp superSpec =
---         Prod.fst <$> (simulateQ loggingOracle (oa.liftComp superSpec)).run := by
---   induction oa using OracleComp.induction with
---   | pure a => simp
---   | query_bind i t oa ih => simp [simulateQ_bind, ih]
---   | failure => simp
-
--- end loggingOracle
 
 section Execution
 
@@ -109,6 +65,15 @@ def processRound (j : Fin n)
     let ⟨msg, newState⟩ ← prover.sendMessage ⟨j, hDir⟩ state
     return ⟨transcript.concat msg, newState⟩
 
+/-- Processing a round factors through its current transcript and private state. -/
+theorem processRound_bind (prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (j : Fin n)
+    (current : OracleComp (oSpec + [pSpec.Challenge]ₒ)
+      (pSpec.Transcript j.castSucc × prover.PrvState j.castSucc)) :
+    prover.processRound j current =
+      current >>= fun x ↦ prover.processRound j (pure x) := by
+  simp only [processRound, pure_bind]
+
 /-- Run the prover in an interactive reduction up to round index `i`, via first inputting the
   statement and witness, and then processing each round up to round `i`. Returns the transcript up
   to round `i`, and the prover's state after round `i`.
@@ -133,13 +98,6 @@ def runWithLogToRound (i : Fin (n + 1))
       OracleComp (oSpec + [pSpec.Challenge]ₒ)
         ((pSpec.Transcript i × prover.PrvState i) × QueryLog (oSpec + [pSpec.Challenge]ₒ)) :=
   WriterT.run (simulateQ loggingOracle (prover.runToRound i stmt wit))
-
-@[simp]
-lemma runWithLogToRound_discard_log_eq_runToRound (i : Fin (n + 1))
-    (stmt : StmtIn) (wit : WitIn) (prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) :
-      Prod.fst <$> prover.runWithLogToRound i stmt wit =
-        prover.runToRound i stmt wit := by
-  simp [runWithLogToRound, runToRound]
 
 /-- Run the prover in an interactive reduction. Returns the output statement and witness, and the
   transcript. See `runWithLog` for a version that additionally returns the log of the
@@ -214,6 +172,24 @@ def Reduction.run (stmt : StmtIn) (wit : WitIn)
   let proverResult ← reduction.prover.run stmt wit
   let stmtOut ← liftM (reduction.verifier.run stmt proverResult.1).run
   return ⟨proverResult, ← stmtOut.getM⟩
+
+/-- Expose the prover/verifier boundary in the optional reduction execution. -/
+theorem Reduction.run_run_eq_bind
+    (reduction : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (stmt : StmtIn) (wit : WitIn) :
+    (reduction.run stmt wit).run = (do
+      let pr ← reduction.prover.run stmt wit
+      let out ← liftComp (reduction.verifier.run stmt pr.1).run
+        (oSpec + [pSpec.Challenge]ₒ)
+      pure (out.map (fun v ↦ (pr, v)))) := by
+  simp only [Reduction.run, OptionT.run_bind, ← monadLift_liftM_OptionT,
+    OptionT.run_monadLift, Option.elimM,
+    bind_map_left, Option.elim_some, liftComp_eq_liftM]
+  congr 1
+  funext pr
+  congr 1
+  funext out
+  cases out <;> rfl
 
 /-- Run a reduction and return only the verifier's output statement, discarding the full transcript
   and prover witness. Useful when only the final verdict matters (e.g. for `Proof`s). -/
@@ -369,7 +345,8 @@ lemma Reduction.support_run_pure_verifier
       simp only [ChallengeIdx, Challenge, Verifier.run, hf, OptionT.run_pure, liftM_pure,
         support_pure, Set.mem_singleton_iff] at hstmtOutOpt
       subst stmtOutOpt
-      simp only [Option.elim_some, Option.getM_some, OptionT.run_pure] at hy
+      simp only [Option.elim_some, Option.getM_some, OptionT.run_pure, pure_bind,
+        support_pure, Set.mem_singleton_iff] at hy
       injection hy with hpair
       have htd : td = proverResult.1 := congrArg Prod.fst (congrArg Prod.fst hpair)
       have hvOut : vOut = f stmt proverResult.1 := congrArg Prod.snd hpair
@@ -397,7 +374,7 @@ def Reduction.runWithLog (stmt : StmtIn) (wit : WitIn)
 
 Both logs are discarded the same way: `monadLift_bind_fst` pulls the `Prod.fst` projection inside
 the lift, which exposes the party's logged run to the lemma that strips its log —
-`Prover.runWithLog_discard_log_eq_run` for the prover and VCV-io's
+`Prover.runWithLog_discard_log_eq_run` for the prover and VCVio's
 `loggingOracle.fst_map_run_simulateQ` for the verifier. The `▸`/`exact` spelling is forced rather
 than stylistic: after `simp only` the goal is not type-correct at `instances` transparency (ArkLib's
 `Verifier.run` is an `OptionT`, which `kabstract` sees as `OracleComp _ (Option _)`), so `rw`
@@ -467,17 +444,6 @@ theorem OracleReduction.run_eq_run_reduction [∀ i, OracleInterface (pSpec.Mess
   simp only [OracleReduction.run, Reduction.run, OracleVerifier.run_eq_run_verifier,
     OracleReduction.toReduction]
 
-/-- Running an oracle reduction with logging of queries to the shared oracle is equal to running its
-  non-oracle counterpart with logging of queries to the shared oracle -/
-@[simp]
-theorem OracleReduction.runWithLog_eq_runWithLog_reduction [∀ i, OracleInterface (pSpec.Message i)]
-    {stmt : StmtIn} {oStmt : ∀ i, OStmtIn i} {wit : WitIn}
-    {oracleReduction : OracleReduction oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec} :
-      oracleReduction.run stmt oStmt wit =
-        oracleReduction.toReduction.run ⟨stmt, oStmt⟩ wit := by
-  simp only [OracleReduction.run, Reduction.run, OracleVerifier.run_eq_run_verifier,
-    OracleReduction.toReduction]
-
 @[simp]
 theorem Prover.runToRound_zero_of_prover_first
     (stmt : StmtIn) (wit : WitIn) (prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) :
@@ -530,6 +496,128 @@ theorem Prover.processRound_of_dir_eq_P_to_V (j : Fin n) (hDir : pSpec.dir j = .
   split <;> rename_i h
   · exact absurd (hDir.symm.trans h) (by decide)
   · rfl
+
+/-- Answer private prover coins from the tape and leave world and challenge queries as
+queries in their original slots. Only coin requests advance the tape. -/
+def _root_.QueryImpl.fixProverTape {κ : Type} {chal : OracleSpec κ}
+    (tape : OracleComp.CoinTape) :
+    QueryImpl ((unifSpec + oSpec) + chal) (StateT ℕ (OracleComp (oSpec + chal))) :=
+  let forward := QueryImpl.id' (oSpec + chal)
+  ((OracleComp.fixTape (m := OracleComp (oSpec + chal)) tape).addLift forward.restrictLeft :
+    QueryImpl (unifSpec + oSpec) (StateT ℕ (OracleComp (oSpec + chal)))) +
+      forward.restrictRight.liftTarget (StateT ℕ (OracleComp (oSpec + chal)))
+
+/-- Fix the coins in one prover stage and relay its requests to the world. -/
+def _root_.QueryImpl.fixProverStage (tape : OracleComp.CoinTape) :
+    QueryImpl (unifSpec + oSpec) (StateT ℕ (OracleComp oSpec)) :=
+  (OracleComp.fixTape (m := OracleComp oSpec) tape).addLift (QueryImpl.id' oSpec)
+
+namespace Prover
+
+/-- Give a prover a fixed tape for its private coins. Its state carries the tape position across
+all rounds, including the computation that prepares a challenge-dependent state update. -/
+@[reducible] def fixTape (prover : Prover (unifSpec + oSpec) StmtIn WitIn StmtOut WitOut pSpec)
+    (tape : OracleComp.CoinTape) : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec where
+  PrvState i := prover.PrvState i × ℕ
+  input input := (prover.input input, 0)
+  sendMessage i st :=
+    (fun r => (r.1.1, r.1.2, r.2)) <$>
+      (simulateQ (QueryImpl.fixProverStage tape) (prover.sendMessage i st.1)).run st.2
+  receiveChallenge i st :=
+    (fun r challenge => (r.1 challenge, r.2)) <$>
+      (simulateQ (QueryImpl.fixProverStage tape) (prover.receiveChallenge i st.1)).run st.2
+  output st := (simulateQ (QueryImpl.fixProverStage tape) (prover.output st.1)).run' st.2
+
+-- Capture the left injection used by the generic round runner before specializing its specs.
+private abbrev liftStageLeft {κ α : Type} {chal : OracleSpec κ}
+    (program : OracleComp oSpec α) : OracleComp (oSpec + chal) α := liftM program
+
+private theorem liftComp_run_fixProverStage {κ α : Type} {chal : OracleSpec κ}
+    (tape : OracleComp.CoinTape) (program : OracleComp (unifSpec + oSpec) α)
+    (pos : ℕ) :
+    liftComp ((simulateQ (QueryImpl.fixProverStage tape) program).run pos) (oSpec + chal) =
+      (simulateQ (QueryImpl.fixProverTape tape) (liftStageLeft (chal := chal) program)).run
+        pos := by
+  let forward := (QueryImpl.id' (oSpec + chal)).restrictLeft
+  let stage : QueryImpl (unifSpec + oSpec) (StateT ℕ (OracleComp (oSpec + chal))) :=
+    (OracleComp.fixTape (m := OracleComp (oSpec + chal)) tape).addLift forward
+  have hstage : simulateQ (QueryImpl.fixProverTape tape)
+      (liftStageLeft (chal := chal) program) = simulateQ stage program := by
+    change simulateQ _ (simulateQ (QueryImpl.id' ((unifSpec + oSpec) + chal)).restrictLeft
+      program) = _
+    apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+    rintro (q | q)
+    · change simulateQ _ (liftM (((unifSpec + oSpec) + chal).query (.inl (.inl q)))) = _
+      rw [simulateQ_spec_query]
+      rfl
+    · change simulateQ _ (liftM (((unifSpec + oSpec) + chal).query (.inl (.inr q)))) = _
+      rw [simulateQ_spec_query]
+      rfl
+  rw [hstage, liftComp_def]
+  apply simulateQ_StateT_compose
+  intro q s
+  rcases q with q | q
+  · change simulateQ _ (pure (tape s q, s + 1)) = pure (tape s q, s + 1)
+    rw [simulateQ_pure]
+  · simp only [QueryImpl.fixProverStage, stage, QueryImpl.addLift_def, QueryImpl.liftTarget_self,
+      QueryImpl.add_apply_inr, QueryImpl.liftTarget_apply, StateT.run_monadLift,
+      QueryImpl.id'_apply]
+    rfl
+
+private theorem runToRound_fixTape
+    (prover : Prover (unifSpec + oSpec) StmtIn WitIn StmtOut WitOut pSpec)
+    (tape : OracleComp.CoinTape) (stmt : StmtIn) (wit : WitIn) (i : Fin (n + 1)) :
+    (prover.fixTape tape).runToRound i stmt wit =
+      (fun r => (r.1.1, r.1.2, r.2)) <$>
+        (simulateQ (QueryImpl.fixProverTape tape) (prover.runToRound i stmt wit)).run 0 := by
+  induction i using Fin.induction with
+  | zero => simp [fixTape]
+  | succ j ih =>
+    rw [Prover.runToRound_succ, Prover.runToRound_succ, ih]
+    cases h : pSpec.dir j
+    · rw [Prover.processRound_of_dir_eq_P_to_V _ h, Prover.processRound_of_dir_eq_P_to_V _ h]
+      simp only [simulateQ_bind, StateT.run_bind, _root_.map_bind, bind_map_left]
+      apply bind_congr
+      intro r
+      conv_lhs =>
+        simp only [fixTape, ← liftComp_eq_liftM, liftComp_map, bind_map_left,
+          liftComp_run_fixProverStage]
+      simp [StateT.run_pure]
+    · rw [Prover.processRound_of_dir_eq_V_to_P _ h, Prover.processRound_of_dir_eq_V_to_P _ h]
+      simp only [simulateQ_bind, StateT.run_bind, _root_.map_bind, bind_map_left]
+      apply bind_congr
+      intro r
+      have challenge :
+          (simulateQ (QueryImpl.fixProverTape (oSpec := oSpec) tape)
+            (liftM (pSpec.getChallenge ⟨j, h⟩) :
+              OracleComp ((unifSpec + oSpec) + [pSpec.Challenge]ₒ) _)).run r.2 =
+            (fun c => (c, r.2)) <$>
+              (liftM (pSpec.getChallenge ⟨j, h⟩) : OracleComp (oSpec + [pSpec.Challenge]ₒ) _) := by
+        rfl
+      erw [challenge, bind_map_left]
+      apply bind_congr
+      intro c
+      conv_lhs =>
+        simp only [fixTape, ← liftComp_eq_liftM, liftComp_map, bind_map_left,
+          liftComp_run_fixProverStage]
+      simp [StateT.run_pure]
+
+/-- Fixing the tape within each prover round gives the same run as answering its private coin
+queries from the tape throughout the execution. -/
+theorem run_fixTape (prover : Prover (unifSpec + oSpec) StmtIn WitIn StmtOut WitOut pSpec)
+    (tape : OracleComp.CoinTape) (stmt : StmtIn) (wit : WitIn) :
+    (prover.fixTape tape).run stmt wit =
+      (simulateQ (QueryImpl.fixProverTape tape) (prover.run stmt wit)).run' 0 := by
+  simp only [run, runToRound_fixTape, StateT.run'_eq, simulateQ_bind, StateT.run_bind,
+    _root_.map_bind, bind_map_left]
+  apply bind_congr
+  intro r
+  conv_lhs =>
+    simp only [← liftComp_eq_liftM, liftComp_map, bind_map_left, liftComp_run_fixProverStage]
+  simp only [simulateQ_pure, StateT.run_pure, LawfulApplicative.map_pure]
+  rfl
+
+end Prover
 
 end Execution
 
@@ -674,52 +762,56 @@ theorem Reduction.run_of_prover_first [ProverOnly pSpec] (stmt : StmtIn) (wit : 
   simp only [liftComp_eq_liftM, bind_assoc, pure_bind, monadLift_bind, monadLift_pure,
     monadLift_liftM_OptionT]
 
+namespace Reduction
+
+local instance nonInteractiveProverOnly (Message : Type) :
+    ProverOnly (⟨!v[.P_to_V], !v[Message]⟩ : ProtocolSpec 1) where
+  prover_first' := rfl
+
+private theorem sim_add_optionLift {ι κ : Type} {spec : OracleSpec ι}
+    {extra : OracleSpec κ} {α : Type} (impl : QueryImpl spec ProbComp)
+    (g : QueryImpl extra ProbComp) (oa : OracleComp spec α) :
+    simulateQ (impl + g) (liftM oa : OptionT (OracleComp (spec + extra)) α).run =
+      some <$> simulateQ impl oa := by
+  rw [← monadLift_liftM_OptionT]
+  simp only [OptionT.run_monadLift, simulateQ_map, ← liftComp_eq_liftM, monadLift_self]
+  rw [QueryImpl.simulateQ_add_liftComp_left]
+
+/-- Interpreting an optional value retains both success and failure unchanged. -/
+theorem _root_.OracleComp.simulateQ_getM_run {ι α : Type} {spec : OracleSpec ι}
+    {m : Type → Type*} [Monad m] (impl : QueryImpl spec m) (x : Option α) :
+    simulateQ impl (x.getM : OptionT (OracleComp spec) α).run = pure x := by
+  cases x <;> rfl
+
+/-- Under a stateless oracle handler, a one-message execution first generates the message,
+then computes the prover's output from its final state and verifies the single-message transcript.
+The result is `none` if verification fails. -/
+theorem simulate_narg_run {ι : Type} {spec : OracleSpec ι} {Message Stmt Wit Out OutWit : Type}
+    (R : NonInteractiveReduction Message spec Stmt Wit Out OutWit)
+    (impl : QueryImpl spec ProbComp) (stmt : Stmt) (wit : Wit) :
+    simulateQ (impl + (⟨fun q => isEmptyElim q.1⟩ : QueryImpl
+      ([(⟨!v[.P_to_V], !v[Message]⟩ : ProtocolSpec 1).Challenge]ₒ'challengeOracleInterface)
+      ProbComp))
+      (R.run stmt wit).run = (do
+      let (message, lastPrvState) ← simulateQ impl
+        (R.prover.sendMessage ⟨0, rfl⟩ (R.prover.input (stmt, wit)))
+      let output ← simulateQ impl (R.prover.output lastPrvState)
+      let transcript : (⟨!v[.P_to_V], !v[Message]⟩ : ProtocolSpec 1).FullTranscript :=
+        fun i => match i with | ⟨0, _⟩ => message
+      let result ← simulateQ impl (R.verifier.verify stmt transcript).run
+      pure (result.map fun b => ((transcript, output), b))) := by
+  rw [Reduction.run_of_prover_first]
+  simp only [OptionT.run_bind, Option.elimM, simulateQ_bind, sim_add_optionLift, bind_map_left,
+    Option.elim_some]
+  apply bind_congr
+  intro sent
+  apply bind_congr
+  intro output
+  simp only [simulateQ_getM_run, pure_bind]
+  apply bind_congr
+  intro result
+  cases result <;> rfl
+
+end Reduction
+
 end SingleMessage
-
-section Classes
-
-variable {ι : Type} {oSpec : OracleSpec ι}
-    {StmtIn WitIn StmtOut WitOut : Type}
-    {pSpec : ProtocolSpec 2}
-
--- /-- Simplification of the prover's execution in a single-round, two-message protocol where the
---   prover speaks first -/
--- theorem Prover.run_of_isSingleRound [IsSingleRound pSpec] (stmt : StmtIn) (wit : WitIn)
---     (prover : Prover pSpec oSpec StmtIn WitIn StmtOut WitOut) :
---       prover.run stmt wit = (do
---         let state ← liftComp (prover.load stmt wit)
---         let ⟨⟨msg, state⟩, queryLog⟩ ← liftComp
---           (simulate loggingOracle ∅ (prover.sendMessage default state emptyTranscript))
---         let challenge ← query (Sum.inr default) ()
---         let state ← liftComp (prover.receiveChallenge default state transcript challenge)
---         let transcript := Transcript.mk2 msg challenge
---         let witOut := prover.output state
---         return (transcript, queryLog, witOut)) := by
---   simp [Prover.run, Prover.runToRound, Fin.reduceFinMk, Fin.val_two,
---     Fin.val_zero, Fin.coe_castSucc, Fin.val_succ, dir_apply, bind_pure_comp, getType_apply,
---     Fin.induction_two, Fin.val_one, pure_bind, map_bind, liftComp]
---   split <;> rename_i hDir0
---   · exfalso; simp only [prover_first, reduceCtorEq] at hDir0
---   split <;> rename_i hDir1
---   swap
---   · exfalso; simp only [verifier_last_of_two, reduceCtorEq] at hDir1
---   simp only [Functor.map_map, bind_map_left, default]
---   congr; funext x; congr; funext y;
---   simp only [Fin.isValue, map_bind, Functor.map_map, dir_apply, Fin.succ_one_eq_two,
---     Fin.succ_zero_eq_one, queryBind_inj', true_and, exists_const]
---   funext chal; simp [OracleSpec.append] at chal
---   congr; funext state; congr
---   rw [← Transcript.mk2_eq_toFull_snoc_snoc _ _]
-
--- theorem Reduction.run_of_isSingleRound [IsSingleRound pSpec]
---     (reduction : Reduction pSpec oSpec StmtIn WitIn StmtOut WitOut PrvState)
---     (stmt : StmtIn) (wit : WitIn) :
---       reduction.run stmt wit = do
---         let state := reduction.prover.load stmt wit
---         let ⟨⟨msg, state⟩, queryLog⟩ ← liftComp (simulate loggingOracle ∅
---           (reduction.prover.sendMessage default state))
---         let challenge := reduction.prover.receiveChallenge default state
---         let stmtOut ← reduction.verifier.verify stmt transcript
---         return (transcript, queryLog, stmtOut, reduction.prover.output state) := by sorry
-
-end Classes

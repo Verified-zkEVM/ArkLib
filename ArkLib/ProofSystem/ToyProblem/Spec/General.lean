@@ -10,7 +10,9 @@ public import ArkLib.ProofSystem.ToyProblem.Definitions
 public import ArkLib.Data.CodingTheory.ListDecodability
 public import ArkLib.Data.CodingTheory.ProximityGap.Errors
 public import ArkLib.ProofSystem.ToyProblem.SoundnessBounds
-public import ArkLib.ToVCVio.OracleComp.SimSemantics.SimulateQ
+public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
+public import VCVio.OracleComp.SimSemantics.OptionT.Basic
+public import VCVio.OracleComp.SimSemantics.StateT.Basic
 public import ArkLib.OracleReduction.Security.RbrGame
 
 /-!
@@ -36,8 +38,8 @@ ArkLib's `OracleReduction` framework, following the conventions used by
 The `prover` / `verifier` / `oracleReduction` triple is complete.
 Completeness (C6.2, `oracleReduction_perfectCompleteness`) and
 round-by-round knowledge soundness (L6.8,
-`oracleVerifier_rbrKnowledgeSoundnessWorstCase`, with
-`oracleVerifier_rbrKnowledgeSoundness` as its averaged corollary) are **fully proven** here. Plain
+`oracleVerifier_rbrKnowledgeSoundness`) are
+**fully proven** here. Plain
 knowledge soundness (L6.6, `oracleVerifier_knowledgeSoundness_winningSetUpperBound`) is **fully
 proven** in the sibling file `Spec/KnowledgeSoundness.lean`. The generic theorem
 uses the sharper Definition 6.11 winning-set expression
@@ -70,7 +72,7 @@ check) and for every `j ∈ Fin t`, `encode(g)(xⱼ) = f₁(xⱼ) + γ · f₂(x
 
 ## Paper ↔ framework mapping
 
-How each step of Construction 6.2 lands on an ArkLib / VCV-io primitive:
+How each step of Construction 6.2 lands on an ArkLib / VCVio primitive:
 
 * `γ ←$ F` (combination randomness) ↦ `pSpec` round 0 (`.V_to_P`); the
   security games sample it via the `SampleableType F` instance on the
@@ -88,14 +90,13 @@ How each step of Construction 6.2 lands on an ArkLib / VCV-io primitive:
 * the §6.2 round-by-round state and extractor (L6.8) ↦ `GammaState`,
   `rbrKnowledgeStateFunction`, `rbrExtractor`.
 * verifier query routing ↦ `OracleInterface.simOracle2` / `simulateQ`
-  (VCV-io's query-simulation semantics).
+  (VCVio's query-simulation semantics).
 * completeness game ↦ `OracleReduction.perfectCompleteness`.
 * knowledge-soundness games (paper App A.1, Defs A.2 / A.4 / A.5) ↦
   `OracleVerifier.knowledgeSoundness` / `OracleVerifier.rbrKnowledgeSoundness`.
   Two caveats: extraction **time** (the paper's `O(enc + ecor)` extractor
   cost) is outside ArkLib's cost-free model, and the verifier's query
-  complexity (`2t + 1`) is documented, not enforced
-  (`OracleVerifier.numQueries` is upstream-sorried).
+  complexity (`2t + 1`) is documented, not enforced.
 
 ## Codeword alphabet `A` (folding-generic)
 
@@ -113,7 +114,7 @@ values and the encoder `(Fin k → F) →ₗ[F] (ι → A)` range over `A`.
 Combination of codeword values is the module action `f₀ + γ • f₁` (it
 specializes to `f₀ + γ · f₁` when `A = F`).
 
-## Verified vs. admitted
+## Verified reduction and numeric bounds
 
 What is verified here is the **reduction**, with a **symbolic** error. Every theorem in
 `ProofSystem/ToyProblem/` is `sorry`-free, and the headline declarations (completeness, the plain
@@ -125,24 +126,19 @@ bounds, and the actual-vs-certified bridges) depend only on `propext`, `Classica
 `Code.Lambda`, not numerals. Nothing in this directory evaluates them.
 
 Numeric values for the bracket come from the MCA/CA capacity bounds under
-`Data/CodingTheory/ProximityGap/CapacityBounds`. Several of those are fully proven; the rest
-are **external admits** (each `sorry` is tagged with the primary source it stands in for) —
-in particular the Johnson-range MCA input `rs_mcaError_le_in_johnson_range`.
-That subtree is deliberately **not** in this directory's import cone, so the quarantine is
-structural rather than a convention: no toy-problem theorem can silently acquire a numeric
-claim, admit-backed or otherwise. Consequently the
-theorems apply at production parameter sizes — they are parametric in `C`, `δ`, and `t` — but
-no numeric error value is proven in-tree at any production shape. For the interleaved-RS profile
-the remaining distance is short and is spelled out in `Impl/IRS.lean`.
-
-One further admitted region sits outside every proof here and must not be read as backing any
-statement in this file: the generic `StateT` security-composition theorems of
-`OracleReduction/Composition/Sequential/Append.lean` (admitted, with no toy-problem
-consumer — the virtual-output *execution* lemmas that composition needs are proven
-separately).
+`Data/CodingTheory/ProximityGap/CapacityBounds`. Several of those are fully proven, including
+the Johnson-range MCA input `rs_mcaError_le_in_johnson_range`, proved via [DKT26] with the
+printed constant from [BCHKS25] Theorem 4.6. Other catalogue entries remain external assumptions.
+That subtree is deliberately outside this directory's import cone, so no toy-problem theorem
+can silently acquire a numeric claim. Consequently the theorems apply at production parameter
+sizes, since they are parametric in `C`, `δ`, and `t`, but no numeric error value is proven
+in-tree at any production shape. For the interleaved-RS profile, the remaining composition of
+proved inputs is spelled out in `Impl/IRS.lean`.
 
 ## References
 
+* [BCHKS25] Theorem 4.6 (Johnson-range printed constant).
+* [DKT26] (proof of the Johnson-range MCA bound).
 * [Arnon, G., Boneh, D., Fenzi, G., *Open Problems in List Decoding and
   Correlated Agreement*][ABF26] (§6).
 -/
@@ -275,9 +271,9 @@ the shared fixed-encoder relation family. -/
 def inputRelationFor (encode : (Fin k → F) → (ι → A)) :
     Set ((Statement (F := F) k × (∀ i, OracleStatement ι A i)) ×
       Witness (F := F) k) :=
-  fun input ↦
+  {input |
     (∀ i : Fin 2, input.1.2 i = encode (input.2 i)) ∧
-    (∀ i : Fin 2, ∑ j, input.2 i j * input.1.1.1 j = ![input.1.1.2.1, input.1.1.2.2] i)
+    (∀ i : Fin 2, ∑ j, input.2 i j * input.1.1.1 j = ![input.1.1.2.1, input.1.1.2.2] i)}
 
 /-- The IOR-shaped **fixed-encoding** *relaxed* output relation.
 The soundness statement of L6.6/6.8 is with respect to this: the verifier's
@@ -290,11 +286,11 @@ language membership. -/
 def outputRelationFor (encode : (Fin k → F) → (ι → A)) (δ : ℝ≥0) :
     Set ((Statement (F := F) k × (∀ i, OracleStatement ι A i)) ×
       Witness (F := F) k) :=
-  fun input ↦
+  {input |
     (∀ i : Fin 2, ∑ j, input.2 i j * input.1.1.1 j =
       ![input.1.1.2.1, input.1.1.2.2] i) ∧
     ∃ S : Finset ι, (1 - (δ : ℝ)) * Fintype.card ι ≤ S.card ∧
-      ∀ i : Fin 2, ∀ j ∈ S, input.1.2 i j = encode (input.2 i) j
+      ∀ i : Fin 2, ∀ j ∈ S, input.1.2 i j = encode (input.2 i) j}
 
 omit [Fintype ι] in
 /-- The language-level exact relation `RelationFor` is precisely the
@@ -449,11 +445,10 @@ failure (`extractedWitIn? = none`) is scored against the prover; an
 always-failing `OptionT` extractor therefore certifies nothing, and none of the
 knowledge-soundness statements below can be discharged vacuously through it.
 The generic existence theorems (`oracleVerifier_knowledgeSoundness_winningSetUpperBound`,
-`oracleVerifier_rbrKnowledgeSoundnessWorstCase` with its averaged corollary
 `oracleVerifier_rbrKnowledgeSoundness`, and the alphabet-generic
 `verifier_knowledgeSoundness` in `Spec/SimplifiedIOR.lean`) use the classical
 `chooseRelaxedWitness` selector; `Impl/IRS.lean` supplies the principal
-executable path — exact named straightline and worst-case/averaged RBR
+executable path — exact named straightline and RBR
 extractors for both the three-round protocol and the virtual-oracle reduction.
 -/
 
@@ -568,7 +563,7 @@ lemma oracleVerifier_verify_simulateQ_eq_pure
     (hAcc1 : ∑ j, (msgs ⟨1, rfl⟩) j * stmt1 j = mu1 + γ * mu2)
     (hAcc2 : ∀ j : Fin t, encode (msgs ⟨1, rfl⟩) (xs j)
       = oStmt 0 (xs j) + γ • oStmt 1 (xs j)) :
-    simulateQ (OracleInterface.simOracle2 (emptySpec.{0, 0}) oStmt msgs)
+    simulateQ (OracleInterface.simOracle2 emptySpec0 oStmt msgs)
       (do
         let g : Fin k → F ← liftM (queryMessage (ι := ι) (F := F) (k := k) (t := t))
         guard (∑ j, g j * stmt1 j = mu1 + γ * mu2)
@@ -578,7 +573,7 @@ lemma oracleVerifier_verify_simulateQ_eq_pure
             let f₁ : A ← liftM (queryOracleStatement (ι := ι) (A := A) 1 (xs j))
             (fun _ ↦ ForInStep.yield PUnit.unit) <$>
               guard (encode g (xs j) = f₀ + γ • f₁) :
-        OptionT (OracleComp (emptySpec.{0, 0} + ([OracleStatement ι A]ₒ +
+        OptionT (OracleComp (emptySpec0 + ([OracleStatement ι A]ₒ +
             [(pSpec (ι := ι) (F := F) k t).Message]ₒ))) Unit)
       = pure (some ()) := by
   -- Bridge each OptionT-lifted query helper to `OptionT.lift` of its OracleComp lift.
@@ -632,16 +627,16 @@ lemma oracleVerifier_verify_simulateQ_eq_pure
   -- `hForIn`'s type is checked against the goal-shaped equation by `isDefEq` (bridging the
   -- lift-instance gaps); a `conv … change` then re-spells the goal's loop to `hForIn`'s LHS.
   have hForIn :
-      simulateQ (OracleInterface.simOracle2 (emptySpec.{0, 0}) oStmt msgs)
+      simulateQ (OracleInterface.simOracle2 emptySpec0 oStmt msgs)
         ((forIn (List.finRange t) PUnit.unit fun (j : Fin t) (_ : PUnit) ↦
           (OptionT.lift (liftM (queryOracleStatement (ι := ι) (A := A) 0 (xs j))) >>= fun f₀ ↦
             OptionT.lift (liftM (queryOracleStatement (ι := ι) (A := A) 1 (xs j))) >>=
               fun f₁ ↦
               guard (encode (msgs ⟨1, rfl⟩) (xs j) = f₀ + γ • f₁) >>=
                 pure ∘ fun _ ↦ ForInStep.yield PUnit.unit) :
-            OptionT (OracleComp (emptySpec.{0, 0} + ([OracleStatement ι A]ₒ +
+            OptionT (OracleComp (emptySpec0 + ([OracleStatement ι A]ₒ +
                 [(pSpec (ι := ι) (F := F) k t).Message]ₒ))) PUnit))
-      = (pure (some PUnit.unit) : OracleComp (emptySpec.{0, 0}) (Option PUnit)) := by
+      = (pure (some PUnit.unit) : OracleComp emptySpec0 (Option PUnit)) := by
     apply simulateQ_optionT_forIn_yield_pure_some
     intro j
     simp only [simulateQ_optionT_bind, simulateQ_optionT_lift,
@@ -702,17 +697,17 @@ lemma oracleVerifier_verify_simulateQ_eq_pure
   -- Collapse the loop. The goal's bound `simulateQ … (forIn …)` is defeq to `hForIn`'s LHS but
   -- not `rw`-matchable (the `ForIn`/`MonadLift` instance trees differ syntactically). A
   -- `conv … change` re-spells the focused loop as `hForIn`'s exact LHS (the universes are pinned
-  -- to `0` by the `emptySpec.{0,0}` ascription in the statement), after which `rw [hForIn]` fires.
+  -- to `0` by the `emptySpec0` ascription in the statement), after which `rw [hForIn]` fires.
   conv_lhs =>
     enter [1]
-    change simulateQ (OracleInterface.simOracle2 (emptySpec.{0, 0}) oStmt msgs)
+    change simulateQ (OracleInterface.simOracle2 emptySpec0 oStmt msgs)
         ((forIn (List.finRange t) PUnit.unit fun (j : Fin t) (_ : PUnit) ↦
           (OptionT.lift (liftM (queryOracleStatement (ι := ι) (A := A) 0 (xs j))) >>= fun f₀ ↦
             OptionT.lift (liftM (queryOracleStatement (ι := ι) (A := A) 1 (xs j))) >>=
               fun f₁ ↦
               guard (encode (msgs ⟨1, rfl⟩) (xs j) = f₀ + γ • f₁) >>=
                 pure ∘ fun _ ↦ ForInStep.yield PUnit.unit) :
-            OptionT (OracleComp (emptySpec.{0, 0} + ([OracleStatement ι A]ₒ +
+            OptionT (OracleComp (emptySpec0 + ([OracleStatement ι A]ₒ +
                 [(pSpec (ι := ι) (F := F) k t).Message]ₒ))) PUnit))
   rw [hForIn]
   -- After collapsing the loop the goal is `(pure (some ()) : OracleComp []ₒ _) >>= …`; the bind
@@ -747,7 +742,7 @@ lemma oracleVerifier_verify_simulateQ_eq_pure_ite
     (msgs : (j : (pSpec (ι := ι) (F := F) k t).MessageIdx) →
       (pSpec (ι := ι) (F := F) k t).Message j)
     (stmt1 : Fin k → F) (mu1 mu2 : F) (γ : F) (xs : Fin t → ι) :
-    simulateQ (OracleInterface.simOracle2 (emptySpec.{0, 0}) oStmt msgs)
+    simulateQ (OracleInterface.simOracle2 emptySpec0 oStmt msgs)
       (do
         let g : Fin k → F ← liftM (queryMessage (ι := ι) (F := F) (k := k) (t := t))
         guard (∑ j, g j * stmt1 j = mu1 + γ * mu2)
@@ -757,7 +752,7 @@ lemma oracleVerifier_verify_simulateQ_eq_pure_ite
             let f₁ : A ← liftM (queryOracleStatement (ι := ι) (A := A) 1 (xs j))
             (fun _ ↦ ForInStep.yield PUnit.unit) <$>
               guard (encode g (xs j) = f₀ + γ • f₁) :
-        OptionT (OracleComp (emptySpec.{0, 0} + ([OracleStatement ι A]ₒ +
+        OptionT (OracleComp (emptySpec0 + ([OracleStatement ι A]ₒ +
             [(pSpec (ι := ι) (F := F) k t).Message]ₒ))) Unit)
       = pure (if (∑ j, (msgs ⟨1, rfl⟩) j * stmt1 j = mu1 + γ * mu2) ∧
             (∀ j : Fin t, encode (msgs ⟨1, rfl⟩) (xs j)
@@ -823,7 +818,7 @@ lemma oracleVerifier_verify_simulateQ_eq_pure_ite
           = pure PUnit.unit from rfl, pure_bind]
       -- Collapse the spot-check `forIn` to `pure none` (some spot check fails, by `h2`).
       have hForIn :
-          simulateQ (OracleInterface.simOracle2 (emptySpec.{0, 0}) oStmt msgs)
+          simulateQ (OracleInterface.simOracle2 emptySpec0 oStmt msgs)
             ((forIn (List.finRange t) PUnit.unit fun (j : Fin t) (_ : PUnit) ↦
               (OptionT.lift (liftM (queryOracleStatement (ι := ι) (A := A) 0 (xs j))) >>=
                 fun f₀ ↦
@@ -831,9 +826,9 @@ lemma oracleVerifier_verify_simulateQ_eq_pure_ite
               fun f₁ ↦
                   guard (encode (msgs ⟨1, rfl⟩) (xs j) = f₀ + γ • f₁) >>=
                     pure ∘ fun _ ↦ ForInStep.yield PUnit.unit) :
-                OptionT (OracleComp (emptySpec.{0, 0} + ([OracleStatement ι A]ₒ +
+                OptionT (OracleComp (emptySpec0 + ([OracleStatement ι A]ₒ +
                     [(pSpec (ι := ι) (F := F) k t).Message]ₒ))) PUnit))
-          = (pure none : OracleComp (emptySpec.{0, 0}) (Option PUnit)) := by
+          = (pure none : OracleComp emptySpec0 (Option PUnit)) := by
         refine simulateQ_optionT_forIn_yield_pure_none _ _ _ _
           (fun j ↦ encode (msgs ⟨1, rfl⟩) (xs j) = oStmt 0 (xs j) + γ • oStmt 1 (xs j))
           (fun j ↦ ?_) (fun hall ↦ h2 (fun j ↦ hall j (List.mem_finRange j)))
@@ -905,7 +900,7 @@ lemma oracleVerifier_verify_simulateQ_eq_pure_ite
       -- Re-spell the goal's loop to `hForIn`'s LHS and collapse; failure then propagates.
       conv_lhs =>
         enter [1]
-        change simulateQ (OracleInterface.simOracle2 (emptySpec.{0, 0}) oStmt msgs)
+        change simulateQ (OracleInterface.simOracle2 emptySpec0 oStmt msgs)
             ((forIn (List.finRange t) PUnit.unit fun (j : Fin t) (_ : PUnit) ↦
               (OptionT.lift (liftM (queryOracleStatement (ι := ι) (A := A) 0 (xs j))) >>=
                 fun f₀ ↦
@@ -913,12 +908,12 @@ lemma oracleVerifier_verify_simulateQ_eq_pure_ite
               fun f₁ ↦
                   guard (encode (msgs ⟨1, rfl⟩) (xs j) = f₀ + γ • f₁) >>=
                     pure ∘ fun _ ↦ ForInStep.yield PUnit.unit) :
-                OptionT (OracleComp (emptySpec.{0, 0} + ([OracleStatement ι A]ₒ +
+                OptionT (OracleComp (emptySpec0 + ([OracleStatement ι A]ₒ +
                     [(pSpec (ι := ι) (F := F) k t).Message]ₒ))) PUnit))
       rw [hForIn]
-      rw [show (pure none : OracleComp (emptySpec.{0, 0}) (Option PUnit))
-          = ((failure : OptionT (OracleComp (emptySpec.{0, 0})) PUnit) :
-              OracleComp (emptySpec.{0, 0}) (Option PUnit)) from rfl,
+      rw [show (pure none : OracleComp emptySpec0 (Option PUnit))
+          = ((failure : OptionT (OracleComp emptySpec0) PUnit) :
+              OracleComp emptySpec0 (Option PUnit)) from rfl,
         failure_bind]
   case neg =>
     rw [ite_eq_right (fun hc ↦ h1 hc.1)]
@@ -975,7 +970,8 @@ lemma oracleVerifier_simulateQ_eq_pure_ite
     (oStmt := oStmt) (msgs := msgs) (stmt1 := stmt.1)
     (mu1 := stmt.2.1) (mu2 := stmt.2.2)
     (γ := challenges ⟨0, rfl⟩) (xs := challenges ⟨2, rfl⟩) using 1
-  all_goals (simp only [Accepts, bind_pure_comp]; try congr 1)
+  all_goals simp only [Accepts, bind_pure_comp]
+  congr 1
 
 omit [Fintype ι] [DecidableEq ι] [Fintype F] [Fintype A] in
 /-- **Soundness direction of the verifier-run support characterization** (converse companion
@@ -1031,7 +1027,7 @@ lemma accepts_of_mem_support_verifier_run
       split at hresult
       · rename_i hcond
         exact hcond
-      · contradiction
+      · exact absurd hresult (Option.some_ne_none a)
 
 omit [Fintype ι] [DecidableEq ι] [Fintype F] [Fintype A] in
 /-- Round-by-round-framework wrapper for `accepts_of_mem_support_verifier_run`, consuming the
@@ -1050,10 +1046,10 @@ lemma accepts_of_probEvent_pos_verifier_run
     (tr : FullTranscript (pSpec (ι := ι) (F := F) k t))
     (witOut : OutputWitness)
     (relOut : Set ((OutputStatement × ∀ i, OutputOracleStatement i) × OutputWitness))
-    (h : Pr{let stmtOut ← OptionT.mk do
+    (h : Pr{let stmtOut ← (OptionT.mk do
           (simulateQ impl
               (((oracleVerifier (k := k) (t := t) encode).toVerifier).run stmtIn tr)).run'
-            (← init)}[(stmtOut, witOut) ∈ relOut] > 0) :
+            (← init))}[(stmtOut, witOut) ∈ relOut] > 0) :
     Accepts (k := k) (t := t) encode stmtIn.1 stmtIn.2
       (tr ⟨0, by decide⟩) (tr ⟨1, by decide⟩) (tr ⟨2, by decide⟩) := by
   rw [gt_iff_lt, OracleComp.OptionT.prEvent_mk_pos_iff] at h
@@ -1080,11 +1076,6 @@ its own knowledge-state definition (a witness `F̄ ≠ ḡ` can pass the spot ch
 while the verifier, checking `ḡ`, rejects — and makes the `(1−δ)^t` transition
 bound false). The acceptance predicate is what the transition analysis actually
 uses. -/
-
-/-- `Pr_{x ← D}[P x] = 0` for a never-satisfied predicate `P`. -/
-private lemma Pr_eq_zero_of_forall_not {α : Type} (D : PMF α) (P : α → Prop)
-    (h : ∀ x, ¬ P x) : Pr_{let x ← D}[P x] = 0 := by
-  classical rw [prob_tsum_form_singleton]; simp [h]
 
 omit [DecidableEq ι] [Fintype F] [DecidableEq F] in
 /-- The post-`γ` knowledge state of the round-by-round argument: `m`
@@ -1214,7 +1205,7 @@ private noncomputable def rbrExtractor (encode : (Fin k → F) → (ι → A)) (
       (Statement (F := F) k × (∀ i, OracleStatement ι A i))
       (Witness (F := F) k) OutputWitness
       (pSpec (ι := ι) (F := F) k t) (rbrWitMid (F := F) k) where
-  eqIn := rfl
+  extractIn := fun _ w => w
   extractMid
   | ⟨0, _⟩ => fun stmtIn _ _ ↦ chooseRelaxedWitness k encode δ stmtIn
   | ⟨1, _⟩ => fun _ _ w ↦ w
@@ -1246,7 +1237,7 @@ private noncomputable def rbrKnowledgeStateFunction
       Accepts (k := k) (t := t) encode stmtIn.1 stmtIn.2
         (tr ⟨0, Nat.zero_lt_succ _⟩) (tr ⟨1, Nat.succ_lt_succ (Nat.zero_lt_succ _)⟩)
         (tr ⟨2, Nat.succ_lt_succ (Nat.succ_lt_succ (Nat.zero_lt_succ _))⟩)
-  toFun_empty := fun _ _ ↦ Iff.rfl
+  toFun_empty := fun _ _ h ↦ h
   toFun_next := fun m ↦ match m with
     | ⟨0, _⟩ => fun hDir ↦ absurd hDir (fun h ↦ Direction.noConfusion h)
     | ⟨1, _⟩ => fun _ _ _ _ _ h ↦ h
@@ -1259,12 +1250,11 @@ omit [DecidableEq ι] [DecidableEq F] [Fintype A] in
 /-- Per-transcript combination-round bound for the generic classical
 toy-protocol extractor.  The error is the certified affine-line
 MCA-plus-two-row-list upper bound. -/
-lemma gamma_round_game_bound [SampleableType F] [Nonempty ι] [Finite A]
+lemma gamma_round_game_bound [SampleableType F] [Finite A]
     (C : ModuleCode ι F A) (δ : ℝ≥0)
     (encode : (Fin k → F) →ₗ[F] (ι → A))
     (hinj : Function.Injective encode)
     (hC : Set.range encode = (C : Set (ι → A)))
-    (hδ_pos : 0 < δ)
     (hδ_lt : δ < (minRelHammingDistCode (C : Set (ι → A)) : ℝ≥0))
     (stmtIn : Statement (F := F) k × (∀ i, OracleStatement ι A i)) :
     Pr{let γ ← $ᵗ F}[∃ w : Fin k → F,
@@ -1276,12 +1266,10 @@ lemma gamma_round_game_bound [SampleableType F] [Nonempty ι] [Finite A]
       ] ≤ (certifiedGammaError C δ : ENNReal) := by
   classical
   let _ := Fintype.ofFinite A
-  rw [prEvent_uniformSample_eq_prob_uniformOfFintype]
   by_cases hw : ∃ M,
       (stmtIn, M) ∈ outputRelationFor k
         (encode : (Fin k → F) → (ι → A)) δ
   · refine le_trans (le_of_eq ?_) zero_le
-    rw [prob_tsum_form_singleton]
     have hnot : ∀ γ : F, ¬ (∃ w : Fin k → F,
         (stmtIn, chooseRelaxedWitness k (encode : (Fin k → F) → (ι → A)) δ stmtIn) ∉
             outputRelationFor k (encode : (Fin k → F) → (ι → A)) δ ∧
@@ -1289,8 +1277,8 @@ lemma gamma_round_game_bound [SampleableType F] [Nonempty ι] [Finite A]
             stmtIn.1.1 stmtIn.1.2.1 stmtIn.1.2.2
             (stmtIn.2 0) (stmtIn.2 1) γ w) :=
       fun _ h ↦ h.choose_spec.1 (chooseRelaxedWitness_mem k hw)
-    simp [hnot]
-  · refine le_trans (Pr_le_Pr_of_implies _ _
+    exact prEvent_eq_zero_of_forall_not _ _ hnot
+  · refine le_trans (prEvent_mono _ _
       (fun γ ↦ ∃ m : Fin k → F,
         (∑ j, m j * stmtIn.1.1 j = stmtIn.1.2.1 + γ * stmtIn.1.2.2) ∧
         ∃ S : Finset ι, (1 - (δ : ℝ)) * Fintype.card ι ≤ S.card ∧
@@ -1308,7 +1296,7 @@ lemma gamma_round_game_bound [SampleableType F] [Nonempty ι] [Finite A]
         fin_cases i
         · simpa using h3 0 j hj
         · simpa using h3 1 j hj
-      refine le_trans (gamma_transition_prob_le C δ encode hinj hC hδ_pos hδ_lt
+      refine le_trans (gamma_transition_prob_le C δ encode hinj hC hδ_lt
         stmtIn.1.1 stmtIn.1.2.1 stmtIn.1.2.2
         (stmtIn.2 0) (stmtIn.2 1) hNoWit) (le_of_eq ?_)
       rw [coe_certifiedGammaError]
@@ -1317,10 +1305,10 @@ omit [DecidableEq ι] [Fintype F] [DecidableEq F] [Fintype A] [DecidableEq A] in
 /-- Per-transcript spot-check-round bound for the toy protocol: if the
 post-combination knowledge state is false, uniform spot checks accept with
 probability at most `(1 - δ)^t`. -/
-lemma spotcheck_round_game_bound [Nonempty ι]
+lemma spotcheck_round_game_bound
     (encode : (Fin k → F) → (ι → A)) (δ : ℝ≥0)
     (stmtIn : Statement (F := F) k × (∀ i, OracleStatement ι A i))
-    (γ : F) (g : Fin k → F) [SampleableType (Fin t → ι)] :
+    (γ : F) (g : Fin k → F) [SampleableType ι] :
     Pr{let xs ← $ᵗ (Fin t → ι)}[∃ _w : PUnit,
         ¬ GammaState k encode δ stmtIn.1.1 stmtIn.1.2.1 stmtIn.1.2.2
             (stmtIn.2 0) (stmtIn.2 1) γ g ∧
@@ -1328,23 +1316,27 @@ lemma spotcheck_round_game_bound [Nonempty ι]
       ] ≤ (((1 - δ) ^ t : ℝ≥0) : ENNReal) := by
   classical
   let _ : DecidableEq F := Classical.decEq F
-  rw [prEvent_uniformSample_eq_prob_uniformOfFintype]
   by_cases hbad : GammaState k encode δ stmtIn.1.1 stmtIn.1.2.1 stmtIn.1.2.2
       (stmtIn.2 0) (stmtIn.2 1) γ g
-  · refine (Pr_eq_zero_of_forall_not _ _ ?_).trans_le zero_le
+  · refine (prEvent_eq_zero_of_forall_not _ _ ?_).trans_le zero_le
     rintro xs ⟨-, hne, -⟩
     exact hne hbad
   by_cases hlin : ∑ j, g j * stmtIn.1.1 j = stmtIn.1.2.1 + γ * stmtIn.1.2.2
   swap
-  · refine (Pr_eq_zero_of_forall_not _ _ ?_).trans_le zero_le
+  · refine (prEvent_eq_zero_of_forall_not _ _ ?_).trans_le zero_le
     rintro xs ⟨-, -, hacc⟩
     exact hlin hacc.1
   let S₀ : Finset ι :=
     Finset.univ.filter (fun j ↦ stmtIn.2 0 j + γ • stmtIn.2 1 j = encode g j)
-  have hι : (0 : ℝ) < Fintype.card ι := by exact_mod_cast Fintype.card_pos
   have hAcard : (S₀.card : ℝ) < (1 - (δ : ℝ)) * Fintype.card ι :=
     not_le.mp fun hge ↦ hbad ⟨hlin, S₀, hge,
       fun j hj ↦ (Finset.mem_filter.mp hj).2⟩
+  have hι : (0 : ℝ) < Fintype.card ι := by
+    by_contra hzero
+    have hcard : (Fintype.card ι : ℝ) = 0 :=
+      le_antisymm (not_lt.mp hzero) (Nat.cast_nonneg _)
+    rw [hcard, mul_zero] at hAcard
+    exact (not_lt_of_ge (Nat.cast_nonneg S₀.card)) hAcard
   have hδ1 : δ ≤ 1 := by
     by_contra hgt
     have h1δ : (1 : ℝ) - (δ : ℝ) < 0 :=
@@ -1352,11 +1344,11 @@ lemma spotcheck_round_game_bound [Nonempty ι]
     linarith [mul_neg_of_neg_of_pos h1δ hι,
       (Nat.cast_nonneg S₀.card : (0 : ℝ) ≤ S₀.card)]
   have hbase : ((S₀.card : ℝ≥0) / (Fintype.card ι : ℝ≥0)) ≤ 1 - δ := by
-    rw [div_le_iff₀ (by exact_mod_cast Fintype.card_pos :
+    rw [div_le_iff₀ (by exact_mod_cast hι :
       (0 : ℝ≥0) < Fintype.card ι), ← NNReal.coe_le_coe]
     push_cast [NNReal.coe_sub hδ1]
     linarith
-  refine le_trans (Pr_le_Pr_of_implies _ _ (fun xs ↦ ∀ j, xs j ∈ S₀) ?_) ?_
+  refine le_trans (prEvent_mono _ _ (fun xs ↦ ∀ j, xs j ∈ S₀) ?_) ?_
   · rintro xs ⟨-, -, hacc⟩ j
     exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hacc.2 j).symm⟩
   · refine le_trans (prob_uniform_pi_mem_finset_le S₀ t) ?_
@@ -1366,74 +1358,46 @@ lemma spotcheck_round_game_bound [Nonempty ι]
         (ENNReal.coe_natCast _).symm,
       show ((Fintype.card ι : ENNReal)) =
         ((Fintype.card ι : ℝ≥0) : ENNReal) from (ENNReal.coe_natCast _).symm,
-      ← ENNReal.coe_div (Nat.cast_ne_zero.mpr Fintype.card_ne_zero)]
+      ← ENNReal.coe_div (by exact_mod_cast ne_of_gt hι)]
     exact ENNReal.coe_le_coe.mpr hbase
 
 omit [DecidableEq ι] [Fintype A] in
-/-- Worst-case-per-fixed-prefix round-by-round knowledge soundness of
+/-- Round-by-round knowledge soundness of
 the toy protocol in the alphabet-generic classical-extractor form.  Concrete
-IRS clients should prefer `Impl.IRS.oracleVerifier_rbrKnowledgeSoundnessWorstCase`,
+IRS clients should prefer `Impl.IRS.oracleVerifier_rbrKnowledgeSoundness`,
 whose extractor is executable and named. -/
-theorem oracleVerifier_rbrKnowledgeSoundnessWorstCase
-    [SampleableType F] [SampleableType ι] [Nonempty ι] [Finite A]
+theorem oracleVerifier_rbrKnowledgeSoundness
+    [SampleableType F] [SampleableType ι] [Finite A]
     {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl []ₒ (StateT σ ProbComp))
     (C : ModuleCode ι F A) (δ : ℝ≥0)
     (encode : (Fin k → F) →ₗ[F] (ι → A))
     (hinj : Function.Injective encode)
     (hC : Set.range encode = (C : Set (ι → A)))
-    (hδ_pos : 0 < δ)
     (hδ_lt_min : δ <
       (minRelHammingDistCode (C : Set (ι → A)) : ℝ≥0)) :
     ((oracleVerifier (k := k) (t := t)
-      (encode : (Fin k → F) → (ι → A))).toVerifier).rbrKnowledgeSoundnessWorstCase
+      (encode : (Fin k → F) → (ι → A))).toVerifier).rbrKnowledgeSoundness
       (WitIn := Witness (F := F) k) (WitOut := OutputWitness)
       init impl (outputRelationFor k (encode : (Fin k → F) → (ι → A)) δ)
       (Set.univ : Set ((OutputStatement × ∀ i, OutputOracleStatement i) ×
         OutputWitness))
       (fun i ↦ if i.1 = 0 then certifiedGammaError C δ else (1 - δ) ^ t) := by
   let _ := Fintype.ofFinite A
-  unfold Verifier.rbrKnowledgeSoundnessWorstCase
+  unfold Verifier.rbrKnowledgeSoundness
   refine ⟨rbrWitMid (F := F) k,
     rbrExtractor k t (encode : (Fin k → F) → (ι → A)) δ,
     rbrKnowledgeStateFunction k t (encode : (Fin k → F) → (ι → A)) δ init impl, ?_⟩
   intro stmtIn i transcript
   obtain ⟨⟨iv, hi⟩, hdir⟩ := i
   rcases iv with _ | _ | _ | iv
-  · exact gamma_round_game_bound k C δ encode hinj hC hδ_pos hδ_lt_min stmtIn
+  · exact gamma_round_game_bound k C δ encode hinj hC hδ_lt_min stmtIn
   · exact absurd hdir (fun h ↦ Direction.noConfusion h)
   · exact spotcheck_round_game_bound k t
       (encode : (Fin k → F) → (ι → A)) δ stmtIn
       (transcript ⟨0, Nat.zero_lt_succ _⟩)
       (transcript ⟨1, Nat.succ_lt_succ (Nat.zero_lt_succ _)⟩)
   · exact absurd hi (by omega)
-
-omit [DecidableEq ι] [Fintype A] in
-/-- Averaged round-by-round knowledge soundness, retained under the established
-public API name as a corollary of the stronger worst-case-per-prefix theorem. -/
-theorem oracleVerifier_rbrKnowledgeSoundness
-    [SampleableType F] [SampleableType ι] [Nonempty ι] [Finite A]
-    {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl []ₒ (StateT σ ProbComp))
-    (C : ModuleCode ι F A) (δ : ℝ≥0)
-    (encode : (Fin k → F) →ₗ[F] (ι → A))
-    (hinj : Function.Injective encode)
-    (hC : Set.range encode = (C : Set (ι → A)))
-    (hδ_pos : 0 < δ)
-    (hδ_lt_min : δ <
-      (minRelHammingDistCode (C : Set (ι → A)) : ℝ≥0)) :
-    (oracleVerifier (k := k) (t := t)
-      (encode : (Fin k → F) → (ι → A))).rbrKnowledgeSoundness
-      (WitOut := OutputWitness) init impl
-      (outputRelationFor k (encode : (Fin k → F) → (ι → A)) δ)
-      (Set.univ : Set ((OutputStatement × ∀ i, OutputOracleStatement i) ×
-        OutputWitness))
-      (fun i ↦ if i.1 = 0 then certifiedGammaError C δ else (1 - δ) ^ t) := by
-  let _ := Fintype.ofFinite A
-  unfold OracleVerifier.rbrKnowledgeSoundness
-  exact Verifier.rbrKnowledgeSoundnessWorstCase_implies_rbrKnowledgeSoundness
-    init impl (oracleVerifier_rbrKnowledgeSoundnessWorstCase k t init impl C δ encode
-      hinj hC hδ_pos hδ_lt_min)
 
 end Protocol
 

@@ -39,7 +39,7 @@ open OracleSpec OracleComp PFunctor
 -/
 @[inline, reducible]
 def Statement.Lens (OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut : Type) :=
-  PFunctor.Lens (OuterStmtIn X^ OuterStmtOut) (InnerStmtIn X^ InnerStmtOut)
+  PFunctor.Lens (monomial OuterStmtIn OuterStmtOut) (monomial InnerStmtIn InnerStmtOut)
 
 namespace Statement.Lens
 
@@ -62,46 +62,26 @@ end Statement.Lens
 /-- A lens for transporting input and output statements (both oracle and non-oracle) for the
   oracle verifier of an oracle reduction.
 
-  TODO: figure out the right way to define this -/
+  This lens acts on whole oracle values, so it needs no oracle interfaces and suffices for
+  relation-level reasoning. An oracle verifier must instead answer queries, which
+  `OracleStatement.ExecutableLens` below provides together with a proof that its query
+  implementations agree with this extensional lens (see `ExecutableLens.toLens`). -/
 @[inline, reducible]
 def OracleStatement.Lens (OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut : Type)
-    {Outer_ιₛᵢ : Type} (OuterOStmtIn : Outer_ιₛᵢ → Type) [∀ i, OracleInterface (OuterOStmtIn i)]
-    {Outer_ιₛₒ : Type} (OuterOStmtOut : Outer_ιₛₒ → Type) [∀ i, OracleInterface (OuterOStmtOut i)]
-    {Inner_ιₛᵢ : Type} (InnerOStmtIn : Inner_ιₛᵢ → Type) [∀ i, OracleInterface (InnerOStmtIn i)]
-    {Inner_ιₛₒ : Type} (InnerOStmtOut : Inner_ιₛₒ → Type)
-    [∀ i, OracleInterface (InnerOStmtOut i)] :=
+    {Outer_ιₛᵢ : Type} (OuterOStmtIn : Outer_ιₛᵢ → Type)
+    {Outer_ιₛₒ : Type} (OuterOStmtOut : Outer_ιₛₒ → Type)
+    {Inner_ιₛᵢ : Type} (InnerOStmtIn : Inner_ιₛᵢ → Type)
+    {Inner_ιₛₒ : Type} (InnerOStmtOut : Inner_ιₛₒ → Type) :=
     Statement.Lens (OuterStmtIn × ∀ i, OuterOStmtIn i) (OuterStmtOut × ∀ i, OuterOStmtOut i)
                   (InnerStmtIn × ∀ i, InnerOStmtIn i) (InnerStmtOut × ∀ i, InnerOStmtOut i)
-  -- TODO: fill in the extra conditions
-  /- For a legacy embedded output, the lens must preserve the embedding into the input oracle
-  statements and prover messages. Derived virtual outputs instead use `ExecutableLens`, which
-  transports their query implementation and materialization-agreement proof.
-
-  We also need to provide a `QueryImpl` instance for simulating the outer oracle verifier using
-  the inner oracle verifier.
-  -/
-
-  -- simulateOutputQuery : QueryImpl [InnerOStmtIn]ₒ
-  --   (ReaderT OuterStmtIn (OracleComp [OuterOStmtIn]ₒ))
-
-  -- simOStmt_neverFails : ∀ i, ∀ t, ∀ outerStmtIn,
-  --   ((simulateOutputQuery.impl (query i t)).run outerStmtIn).neverFails
-  -- To get back an output oracle statement in the outer context, we may simulate it using the input
-  -- (non-oracle) statement of the outer context, the output (non-oracle) statement of the inner
-  -- context, along with oracle access to the inner output oracle statements
-
-  -- liftOStmt : QueryImpl [OuterOStmtOut]ₒ
-  --   (ReaderT (OuterStmtIn × InnerStmtOut) (OracleComp ([OuterOStmtIn]ₒ + [InnerOStmtOut]ₒ)))
-  -- liftOStmt_neverFails : ∀ i, ∀ t, ∀ outerStmtIn, ∀ innerStmtOut,
-  --   ((liftOStmt.impl (query i t)).run (outerStmtIn, innerStmtOut)).neverFails
 
 namespace OracleStatement.Lens
 
 variable {OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut : Type}
-    {Outer_ιₛᵢ : Type} {OuterOStmtIn : Outer_ιₛᵢ → Type} [∀ i, OracleInterface (OuterOStmtIn i)]
-    {Outer_ιₛₒ : Type} {OuterOStmtOut : Outer_ιₛₒ → Type} [∀ i, OracleInterface (OuterOStmtOut i)]
-    {Inner_ιₛᵢ : Type} {InnerOStmtIn : Inner_ιₛᵢ → Type} [∀ i, OracleInterface (InnerOStmtIn i)]
-    {Inner_ιₛₒ : Type} {InnerOStmtOut : Inner_ιₛₒ → Type} [∀ i, OracleInterface (InnerOStmtOut i)]
+    {Outer_ιₛᵢ : Type} {OuterOStmtIn : Outer_ιₛᵢ → Type}
+    {Outer_ιₛₒ : Type} {OuterOStmtOut : Outer_ιₛₒ → Type}
+    {Inner_ιₛᵢ : Type} {InnerOStmtIn : Inner_ιₛᵢ → Type}
+    {Inner_ιₛₒ : Type} {InnerOStmtOut : Inner_ιₛₒ → Type}
     (lens : OracleStatement.Lens OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut
                 OuterOStmtIn OuterOStmtOut InnerOStmtIn InnerOStmtOut)
 /-- Transport input statements from the outer context to the inner context
@@ -119,11 +99,6 @@ def proj : OuterStmtIn × (∀ i, OuterOStmtIn i) → InnerStmtIn × (∀ i, Inn
 def lift : OuterStmtIn × (∀ i, OuterOStmtIn i) → InnerStmtOut × (∀ i, InnerOStmtOut i) →
     OuterStmtOut × (∀ i, OuterOStmtOut i) :=
   lens.toFunB
-
--- def toVerifierLens : Statement.Lens
---     (OuterStmtIn × ∀ i, OuterOStmtIn i) (OuterStmtOut × ∀ i, OuterOStmtOut i)
---     (InnerStmtIn × ∀ i, InnerOStmtIn i) (InnerStmtOut × ∀ i, InnerOStmtOut i)
---   := oStmtLens
 
 end OracleStatement.Lens
 
@@ -221,8 +196,8 @@ end OracleStatement.ExecutableLens
 @[inline, reducible]
 def Witness.Lens
     (OuterStmtIn InnerStmtOut OuterWitIn OuterWitOut InnerWitIn InnerWitOut : Type) :=
-  PFunctor.Lens ((OuterStmtIn × OuterWitIn) X^ OuterWitOut)
-    (InnerWitIn X^ (InnerStmtOut × InnerWitOut))
+  PFunctor.Lens (monomial (OuterStmtIn × OuterWitIn) OuterWitOut)
+    (monomial InnerWitIn (InnerStmtOut × InnerWitOut))
 
 namespace Witness.Lens
 
@@ -372,7 +347,8 @@ and requires in addition the outer input statement.
 -/
 @[inline, reducible]
 def Witness.InvLens (OuterStmtIn OuterWitIn OuterWitOut InnerWitIn InnerWitOut : Type) :=
-  PFunctor.Lens ((OuterStmtIn × OuterWitOut) X^ OuterWitIn) (InnerWitOut X^ InnerWitIn)
+  PFunctor.Lens (monomial (OuterStmtIn × OuterWitOut) OuterWitIn)
+    (monomial InnerWitOut InnerWitIn)
 
 namespace Witness.InvLens
 
@@ -418,15 +394,6 @@ def proj (lens : Extractor.Lens OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOu
     OuterWitIn OuterWitOut InnerWitIn InnerWitOut) :
     OuterStmtIn × OuterWitOut → InnerStmtIn × InnerWitOut :=
   fun ⟨stmtIn, witOut⟩ => ⟨lens.stmt.proj stmtIn, lens.wit.proj (stmtIn, witOut)⟩
-
--- /-- Transport the inner input witness to the outer input witness, also relying on the tuple
--- (outer--   input statement, outer output witness) -/
--- @[inline, reducible]
--- def lift (lens : Extractor.Lens OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut
---               OuterWitIn OuterWitOut InnerWitIn InnerWitOut) :
---     OuterStmtIn × OuterWitOut → InnerWitIn → OuterWitIn :=
---   fun ⟨stmtIn, witOut⟩ innerWitIn =>
---     lens.wit.lift (stmtIn, witOut) innerWitIn
 
 end Extractor.Lens
 
@@ -486,6 +453,7 @@ class Statement.Lens.IsSound {OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut 
     outerStmtIn ∉ outerLangIn → lens.proj outerStmtIn ∉ innerLangIn
 
   lift_sound : ∀ outerStmtIn innerStmtOut,
+    outerStmtIn ∉ outerLangIn →
     compatStmt outerStmtIn innerStmtOut →
     innerStmtOut ∉ innerLangOut →
     lens.lift outerStmtIn innerStmtOut ∉ outerLangOut
@@ -494,10 +462,10 @@ class Statement.Lens.IsSound {OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut 
   statement lens -/
 @[reducible, simp]
 def OracleStatement.Lens.IsSound {OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut : Type}
-    {Outer_ιₛᵢ : Type} {OuterOStmtIn : Outer_ιₛᵢ → Type} [∀ i, OracleInterface (OuterOStmtIn i)]
-    {Outer_ιₛₒ : Type} {OuterOStmtOut : Outer_ιₛₒ → Type} [∀ i, OracleInterface (OuterOStmtOut i)]
-    {Inner_ιₛᵢ : Type} {InnerOStmtIn : Inner_ιₛᵢ → Type} [∀ i, OracleInterface (InnerOStmtIn i)]
-    {Inner_ιₛₒ : Type} {InnerOStmtOut : Inner_ιₛₒ → Type} [∀ i, OracleInterface (InnerOStmtOut i)]
+    {Outer_ιₛᵢ : Type} {OuterOStmtIn : Outer_ιₛᵢ → Type}
+    {Outer_ιₛₒ : Type} {OuterOStmtOut : Outer_ιₛₒ → Type}
+    {Inner_ιₛᵢ : Type} {InnerOStmtIn : Inner_ιₛᵢ → Type}
+    {Inner_ιₛₒ : Type} {InnerOStmtOut : Inner_ιₛₒ → Type}
     (outerLangIn : Set (OuterStmtIn × (∀ i, OuterOStmtIn i)))
     (outerLangOut : Set (OuterStmtOut × (∀ i, OuterOStmtOut i)))
     (innerLangIn : Set (InnerStmtIn × (∀ i, InnerOStmtIn i)))
@@ -521,11 +489,14 @@ class Extractor.Lens.IsKnowledgeSound
     (lens : Extractor.Lens OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut
                             OuterWitIn OuterWitOut InnerWitIn InnerWitOut) where
 
-  /-- outer_to_inner for output witness (note: for statements, it's `lift` in this condition) -/
+  /-- An accepting output witness either projects inward or lifts every compatible input
+  witness to a valid outer input witness. -/
   proj_knowledgeSound : ∀ outerStmtIn innerStmtOut outerWitOut,
     compatStmt outerStmtIn innerStmtOut →
     (lens.stmt.lift outerStmtIn innerStmtOut, outerWitOut) ∈ outerRelOut →
-    (innerStmtOut, lens.wit.proj (outerStmtIn, outerWitOut)) ∈ innerRelOut
+    (innerStmtOut, lens.wit.proj (outerStmtIn, outerWitOut)) ∈ innerRelOut ∨
+      ∀ innerWitIn, compatWit outerWitOut innerWitIn →
+        (outerStmtIn, lens.wit.lift (outerStmtIn, outerWitOut) innerWitIn) ∈ outerRelIn
 
   /-- inner_to_outer for input witness (note: for statements, it's `proj` in this condition) -/
   lift_knowledgeSound : ∀ outerStmtIn outerWitOut innerWitIn,
@@ -546,8 +517,9 @@ variable {OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut : Type}
     (lens : Extractor.Lens OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut
                 OuterWitIn OuterWitOut InnerWitIn InnerWitOut)
 
-/-- If an extractor lens is knowledge sound, then the associated statement lens is sound. -/
-instance [Inhabited OuterWitOut]
+/-- A knowledge-sound extractor lens induces a sound statement lens. Nonempty inner input
+witnesses let the shortcut supply an outer input witness. -/
+instance [Inhabited OuterWitOut] [Nonempty InnerWitIn]
     [instKS : lens.IsKnowledgeSound
                 outerRelIn innerRelIn
                 outerRelOut innerRelOut
@@ -564,15 +536,15 @@ instance [Inhabited OuterWitOut]
     let outerWitIn := lens.wit.lift (outerStmtIn, default) innerWitIn
     have hOuterWitIn := instKS.lift_knowledgeSound outerStmtIn default innerWitIn (by simp) hRelIn
     exact ⟨outerWitIn, hOuterWitIn⟩
-  lift_sound := fun outerStmtIn innerStmtOut hCompat hInnerRelOut => by
+  lift_sound := fun outerStmtIn innerStmtOut hOuterRelIn hCompat hInnerRelOut => by
     simp only [Set.mem_image, Prod.exists, exists_and_right, exists_eq_right,
-      not_exists] at hCompat hInnerRelOut ⊢
+      not_exists] at hOuterRelIn hInnerRelOut ⊢
     intro outerWitOut hOuterRelOut
-    contrapose! hInnerRelOut
-    let innerWitOut := lens.wit.proj (outerStmtIn, outerWitOut)
-    have hInnerWitOut :=
-      instKS.proj_knowledgeSound outerStmtIn innerStmtOut outerWitOut hCompat hOuterRelOut
-    exact ⟨innerWitOut, hInnerWitOut⟩
+    rcases instKS.proj_knowledgeSound outerStmtIn innerStmtOut outerWitOut
+      hCompat hOuterRelOut with hInner | hShortcut
+    · exact hInnerRelOut _ hInner
+    · obtain ⟨innerWitIn⟩ := ‹Nonempty InnerWitIn›
+      exact hOuterRelIn _ (hShortcut innerWitIn trivial)
 
 end Extractor.Lens.IsKnowledgeSound
 
@@ -811,6 +783,48 @@ def idWit {stmtLens : Statement.Lens OuterStmtIn OuterStmtOut InnerStmtIn InnerS
   wit := Witness.InvLens.id
 
 alias trivialWit := Extractor.Lens.idWit
+
+variable (stmtLens : Statement.Lens OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut)
+    (outerLangIn : Set OuterStmtIn) (outerLangOut : Set OuterStmtOut)
+    (innerLangIn : Set InnerStmtIn) (innerLangOut : Set InnerStmtOut)
+    (compatStmt : OuterStmtIn → InnerStmtOut → Prop)
+
+/-- A sound statement lens is knowledge sound with trivial `Unit` witnesses. -/
+theorem unit_knowledgeSound
+    (h : stmtLens.IsSound outerLangIn outerLangOut innerLangIn innerLangOut compatStmt) :
+    (idWit (stmtLens := stmtLens) (OuterWitIn := Unit) (OuterWitOut := Unit)).IsKnowledgeSound
+      (outerLangIn ×ˢ Set.univ) (innerLangIn ×ˢ Set.univ)
+      (outerLangOut ×ˢ Set.univ) (innerLangOut ×ˢ Set.univ) compatStmt (fun _ _ => True) where
+  proj_knowledgeSound := by
+    intro x y _ hc ho
+    by_cases hi : y ∈ innerLangOut
+    · exact Or.inl ⟨hi, trivial⟩
+    · right
+      have hx : x ∈ outerLangIn := by
+        by_contra hx
+        exact h.lift_sound x y hx hc hi ho.1
+      exact fun _ _ => ⟨hx, trivial⟩
+  lift_knowledgeSound := by
+    intro x _ _ _ hi
+    refine ⟨?_, trivial⟩
+    by_contra hx
+    exact h.proj_sound x hx hi.1
+
+/-- Knowledge soundness with trivial `Unit` witnesses implies statement soundness. -/
+theorem sound_of_unit_knowledgeSound
+    (h : (idWit (stmtLens := stmtLens) (OuterWitIn := Unit)
+      (OuterWitOut := Unit)).IsKnowledgeSound
+      (outerLangIn ×ˢ Set.univ) (innerLangIn ×ˢ Set.univ)
+      (outerLangOut ×ˢ Set.univ) (innerLangOut ×ˢ Set.univ) compatStmt (fun _ _ => True)) :
+    stmtLens.IsSound outerLangIn outerLangOut innerLangIn innerLangOut compatStmt where
+  proj_sound := by
+    intro x hx hi
+    exact hx (h.lift_knowledgeSound x () () trivial ⟨hi, trivial⟩).1
+  lift_sound := by
+    intro x y hx hc hi ho
+    rcases h.proj_knowledgeSound x y () hc ⟨ho, trivial⟩ with hInner | hShortcut
+    · exact hi hInner.1
+    · exact hx (hShortcut () trivial).1
 
 end Extractor.Lens
 

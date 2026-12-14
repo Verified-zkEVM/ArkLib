@@ -4,10 +4,66 @@ In this section, we give the basic definitions of a public-coin interactive orac
 (henceforth called an oracle reduction or IOR). We will define its building blocks, and various
 security properties.
 
+\subsection{Probability and Oracle Computations}
+\label{sec:finite_probability_interface}
+
+We write \(\Uniform(A)\) for the uniform distribution on a nonempty finite set \(A\),
+and \(\Delta\) for event-supremum statistical distance, including for subprobability distributions.
+A probabilistic algorithm uses its own private coins. An oracle superscript specifies
+which oracles it may query.
+
+\subsubsection{Oracle Queries and Traces}
+\label{sec:oracle_trace_interface}
+
+\paragraph{Query and answer types.}
+A query type \(Q\) and answer types \(A(q)\) specify the type of a function
+\(\OracleFunction\in\prod_{q\in Q}A(q)\). An algorithm with query access to \(\OracleFunction\)
+receives \(\OracleFunction(q)\) when it submits \(q\). In Lean,
+\href{../docs/find/\#doc/OracleSpec}{\texttt{OracleSpec}}
+specifies only these types; it does not specify a probability distribution.
+In general, a random function may be sampled from independently chosen
+distributions \(\mu_q\) on the answer types. The Lean random-oracle handler
+below uses uniform sampling.
+
+The query and answer types and their probability laws are fixed before an oracle experiment begins. In particular, an oracle's output size is part of its answer type. For parameterized NARG security, these data may depend on a public security parameter \(\secpar\in\mathbb N\) and instance-size bound \(\InstanceSizeBound\in\mathbb N\); the experiment samples from \(\OracleDistribution(\secpar,\InstanceSizeBound)\). A concrete construction may fix these data and write simply \(\OracleDistribution\). The oracle distribution never depends on the adversary's query budget.
+
+\begin{definition}[Lazy sampling table]
+\label{def:lazy_sampling_table}
+\lean{OracleSpec.QueryCache, OracleSpec.randomOracle}
+\leanok
+For an oracle specification with sampleable answer types \(A(q)\), a lazy sampling
+table \(C\) is a partial map \(C(q)\in\operatorname{Option}(A(q))\). Its domain
+\begin{equation*}
+\operatorname{dom}(C)=\{q\in Q\mid C(q)\text{ is defined}\}
+\end{equation*}
+is the set of queries with stored answers. On query \(q\), the uniform random-oracle
+handler returns the stored answer if \(q\in\operatorname{dom}(C)\); otherwise it
+samples \(a\) uniformly from \(A(q)\), stores \(C(q)=a\), and returns \(a\).
+Lean's \texttt{QueryCache} imposes no finite-domain requirement, and
+\texttt{randomOracle} implements this cache-hit and cache-miss behavior.
+\end{definition}
+
+\begin{definition}[Oracle computation with trace]
+\label{def:oracle_run}
+\lean{OracleComp, simulateQ, OracleComp.withQueryLog}
+\leanok
+An oracle algorithm is an \texttt{OracleComp} computation. A query handler
+interprets its calls, possibly maintaining a lazy table as in
+\Cref{def:lazy_sampling_table}. Logging additionally records each query and answer
+in order, including repetitions; Lean uses such logs for extraction and backtracking. We
+write
+\begin{equation*}
+y\xleftarrow{T}\OracleRun_{\OracleSpec}(\adv)
+\end{equation*}
+to mean: run \(\adv\) with the specified oracle handler, return \(y\), and
+record the ordered query-answer log \(T\), including repeated queries.
+The log is distinct from the final cache.
+\end{definition}
+
 \subsection{Format}\label{sec:oracle_reductions_defs_format}
 
 An \textbf{(interactive) oracle reduction (IOR)} is an interactive protocol between two parties, a
-\emph{prover} $\mathcal{P}$ and a \emph{verifier} $\mathcal{V}$. In ArkLib, IORs are defined in the
+\emph{prover} \(\IORProver\) and a \emph{verifier} \(\IORVerifier\). In ArkLib, IORs are defined in the
 following setting:
 \begin{enumerate}
     \item We work in an ambient dependent type theory (in our case, Lean).
@@ -18,11 +74,12 @@ following setting:
     \item The prover and verifier has access to some inputs (called the \emph{(oracle) context}) at
     the beginning of the protocol. These inputs are classified as follows:
     \begin{itemize}
-        \item \emph{Public inputs} (or \emph{statement}) $\mathbbm{x}$: available to both parties;
-        \item \emph{Private inputs} (or \emph{witness}) $\mathbbm{w}$: available only to the prover;
-        \item \emph{Oracle inputs} (or \emph{oracle statement}) $\mathbbm{ox}$: the underlying data
-        is available to the prover, but it's only exposed as an oracle to the verifier. See~\Cref{def:oracle_interface} for more information.
-        \item \emph{Shared oracle} $\mathcal{O}$: the oracle is available to both parties via an
+        \item \emph{Public inputs} (or \emph{statement}) \(\Instance\): available to both parties;
+        \item \emph{Private inputs} (or \emph{witness}) \(\WitnessValue\): available only to the prover;
+        \item \emph{Oracle inputs} (or \emph{oracle statement}) \(\mathbbm{ox}\): the underlying data
+        is available to the prover, but it's only exposed as an oracle to the verifier.
+        See~\Cref{def:oracle_interface} for more information.
+        \item \emph{Shared oracle} \(\AmbientOracles\): the oracle is available to both parties via an
         interface; in most cases, it is either empty, a probabilistic sampling oracle, a random
         oracle, or a group oracle (for the Algebraic Group Model). See~\Cref{sec:vcvio} for more
         information on oracle computations.
@@ -36,7 +93,7 @@ following setting:
     through oracle interfaces. In the (non-oracle) reduction setting, all messages are available
     directly. Future extensions may allow for mixed visibility for prover's messages.
 
-    \item $\mathcal{V}$ is assumed to be \emph{public-coin}, meaning that its challenges are chosen
+    \item \(\IORVerifier\) is assumed to be \emph{public-coin}, meaning that its challenges are chosen
     uniformly at random from the finite type corresponding to that round, and it uses no randomness
     otherwise, except from those coming from the shared oracle.
 
@@ -44,8 +101,12 @@ following setting:
     \begin{itemize}
         \item The verifier takes in the input statement and the challenges, performs an \emph{oracle} computation on the input oracle statements and the oracle messages, and outputs a new output statement.
 
-        The verifier also outputs the new oracle statement in an implicit manner, by specifying a
-        subset of the input oracle statements \& the oracle messages. Future extensions may allow for more flexibility in specifying output oracle statements (i.e. not just a subset, but a linear combination, or any other function).
+        The verifier also outputs the new oracle statements, in one of two representations. Either
+        each output oracle is an embedded copy of an input oracle statement or an oracle message,
+        or the output family is \emph{virtual}: each query to it is answered by queries to the
+        input oracle statements and oracle messages, and this answer is certified against an
+        explicit map that materializes the output data. The virtual form covers derived outputs
+        such as a linear combination of input polynomials.
         \item The prover takes in some final private state (maintained during protocol execution), and outputs a new output statement, new output oracle statement, and new output witness.
     \end{itemize}
 \end{enumerate}
@@ -53,7 +114,7 @@ following setting:
 \begin{remark}[Literature Comparison]
 In the literature, our definition corresponds to the notion of \emph{functional} IORs. Historically,
 (vector) IOPs were the first notion to be introduced by~\cite{IOPs}; these are IORs where the output
-statement is true/false, all oracle statements and messages are vectors over some alphabet $\Sigma$,
+statement is true/false, all oracle statements and messages are vectors over some alphabet \(\Alphabet\),
 and the oracle interfaces are for querying specific positions in the vector. More recent works have
 considered other oracle interfaces, e.g., polynomial oracles~\cite{Marlin, DARK}, generalized proofs
 to reductions~\cite{ARoK, WARP, Arc, fics-facs}, and considered general oracle
@@ -67,17 +128,22 @@ We now go into more details on these objects, and how they are represented in Le
 
 \begin{definition}[Oracle Interface]
     \label{def:oracle_interface}
-    An oracle interface for an underlying data type $\mathsf{D}$ consists of the following:
+    An oracle interface for an underlying data type \(\mathsf{D}\) consists of the following:
     \begin{itemize}
-        \item A type $\mathsf{Q}$ for queries to the oracle,
-        \item A type $\mathsf{R}$ for responses from the oracle,
-        \item A function $\mathsf{oracle} : \mathsf{D} \to \mathsf{Q} \to \mathsf{R}$ that specifies
-        the oracle's behavior given the underlying data and a query.
+        \item A type \(\mathsf{Q}\) for queries to the oracle,
+        \item A response family \(\mathsf{R} : \mathsf{Q} \to \Type\), so that the type of the
+        response may depend on the query,
+        \item An answering function \(\mathsf{answer} : \mathsf{D} \to (q : \mathsf{Q}) \to
+        \mathsf{R}(q)\) that specifies the oracle's behavior given the underlying data and a query.
     \end{itemize}
+    In Lean the response family and answering function are packaged as an oracle context whose
+    implementation reads the underlying data. A constant response family \(\mathsf{R}(q) = \mathsf{R}\)
+    is the common special case.
     \lean{OracleInterface}
+    \leanok
 \end{definition}
 
-See \texttt{OracleInterface.lean} for common instances of $\mathsf{OracleInterface}$.
+See \texttt{OracleInterface.lean} for common instances of \(\mathsf{OracleInterface}\).
 
 
 \begin{definition}[Context]
@@ -91,61 +157,64 @@ See \texttt{OracleInterface.lean} for common instances of $\mathsf{OracleInterfa
 
 \begin{definition}[Protocol Specification]
     \label{def:protocol_spec}
-    A protocol specification for an $n$-message (oracle) reduction, is an element of the following type:
+    A protocol specification for an \(n\)-message (oracle) reduction, is an element of the following type:
     \begin{align*}
         \ProtocolSpec\ n &:= \Fin\ n \to \Direction \times \Type.
     \end{align*}
-    In the above, $\Direction := \{ \PtoVdir, \VtoPdir \}$ is the type of possible directions of messages, and $\Fin\ n := \{ i : \bbN \quotient i < n \}$ is the type of all natural numbers less than $n$.
+    In the above, \(\Direction := \{ \PtoVdir, \VtoPdir \}\) is the type of possible directions of messages, and \(\Fin\ n := \{ i : \bbN \quotient i < n \}\) is the type of all natural numbers less than \(n\).
 
-    In other words, for each step $i$ of interaction, the protocol specification describes the \emph{direction} of the message sent in that step, i.e., whether it is from the prover or from the verifier. It also describes the \emph{type} of that message.
+    In other words, for each step \(i\) of interaction, the protocol specification describes the \emph{direction} of the message sent in that step, i.e., whether it is from the prover or from the verifier. It also describes the \emph{type} of that message.
 
     In the oracle setting, we also expect an oracle interface for each message from the prover to the verifier.
     \lean{ProtocolSpec}
+    \leanok
 \end{definition}
 
 We define some supporting definitions for a protocol specification.
 
 \begin{definition}[Protocol Specification Components]
     \label{def:protocol_spec_components}
-    Given a protocol spec $\pSpec : \ProtocolSpec\ n$, we define:
+    Given a protocol spec \(\pSpec : \ProtocolSpec\ n\), we define:
     \begin{itemize}
-        \item $\pSpec.\Dir\ i := (\pSpec\ i).\mathsf{fst}$ extracts the direction of the $i$-th message.
-        \item $\pSpec.\Type\ i := (\pSpec\ i).\mathsf{snd}$ extracts the type of the $i$-th message.
-        \item $\pSpec.\MessageIdx := \{i : \Fin\ n \quotient \pSpec.\Dir\ i = \PtoVdir\}$ is the subtype of indices corresponding to prover messages.
-        \item $\pSpec.\ChallengeIdx := \{i : \Fin\ n \quotient \pSpec.\Dir\ i = \VtoPdir\}$ is the subtype of indices corresponding to verifier challenges.
-        \item $\pSpec.\mathsf{Message}\ i := (i : \pSpec.\MessageIdx) \to \pSpec.\Type\ i.\mathsf{val}$ is an indexed family of message types in the protocol.
-        \item $\pSpec.\mathsf{Challenge}\ i := (i : \pSpec.\ChallengeIdx) \to \pSpec.\Type\ i.\mathsf{val}$ is an indexed family of challenge types in the protocol.
+        \item \(\pSpec.\Dir\ i := (\pSpec\ i).\mathsf{fst}\) extracts the direction of the \(i\)-th message.
+        \item \(\pSpec.\Type\ i := (\pSpec\ i).\mathsf{snd}\) extracts the type of the \(i\)-th message.
+        \item \(\pSpec.\MessageIdx := \{i : \Fin\ n \quotient \pSpec.\Dir\ i = \PtoVdir\}\) is the subtype of indices corresponding to prover messages.
+        \item \(\pSpec.\ChallengeIdx := \{i : \Fin\ n \quotient \pSpec.\Dir\ i = \VtoPdir\}\) is the subtype of indices corresponding to verifier challenges.
+        \item \(\pSpec.\mathsf{Message}\ i := (i : \pSpec.\MessageIdx) \to \pSpec.\Type\ i.\mathsf{val}\) is an indexed family of message types in the protocol.
+        \item \(\pSpec.\mathsf{Challenge}\ i := (i : \pSpec.\ChallengeIdx) \to \pSpec.\Type\ i.\mathsf{val}\) is an indexed family of challenge types in the protocol.
     \end{itemize}
     \lean{ProtocolSpec.dir, ProtocolSpec.Type, ProtocolSpec.MessageIdx, ProtocolSpec.ChallengeIdx, ProtocolSpec.Message, ProtocolSpec.Challenge}
+    \leanok
     \uses{def:protocol_spec}
 \end{definition}
 
 \begin{definition}[Protocol Transcript]
     \label{def:transcript}
-        Given protocol specification $\pSpec : \ProtocolSpec\ n$, we define:
+        Given protocol specification \(\pSpec : \ProtocolSpec\ n\), we define:
     \begin{itemize}
-        \item A \emph{transcript} up to round $k : \Fin\ (n + 1)$ is an element of type
-                \[ \Transcript\ k\ \pSpec := (i : \Fin\ k) \to \pSpec.\Type\ (\uparrow i : \Fin\ n) \]
-        where $\uparrow i : \Fin\ n$ denotes casting $i : \Fin\ k$ to $\Fin\ n$ (valid since $k \leq n + 1$).
+        \item A \emph{transcript} up to round \(k : \Fin\ (n + 1)\) is an element of type
+                \begin{equation*} \Transcript\ k\ \pSpec := (i : \Fin\ k) \to \pSpec.\Type\ (\uparrow i : \Fin\ n) \end{equation*}
+        where \(\uparrow i : \Fin\ n\) denotes casting \(i : \Fin\ k\) to \(\Fin\ n\) (valid since \(k \leq n + 1\)).
 
-        \item A \emph{full transcript} is $\FullTranscript\ \pSpec := (i : \Fin\ n) \to \pSpec.\Type\ i$.
+        \item A \emph{full transcript} is \(\FullTranscript\ \pSpec := (i : \Fin\ n) \to \pSpec.\Type\ i\).
 
         \item The type of all \emph{messages} from prover to verifier is
-        \[ \pSpec.\Messages := \prod_{i : \pSpec.\MessageIdx} \pSpec.\Message\ i \]
+        \begin{equation*} \pSpec.\Messages := \prod_{i : \pSpec.\MessageIdx} \pSpec.\Message\ i \end{equation*}
 
         \item The type of all \emph{challenges} from verifier to prover is
-        \[ \pSpec.\Challenges := \prod_{i : \pSpec.\ChallengeIdx} \pSpec.\Challenge\ i \]
+        \begin{equation*} \pSpec.\Challenges := \prod_{i : \pSpec.\ChallengeIdx} \pSpec.\Challenge\ i \end{equation*}
     \end{itemize}
-    \lean{ProtocolSpec.Transcript, ProtocolSpec.Message, ProtocolSpec.Challenge}
+    \lean{ProtocolSpec.Transcript, ProtocolSpec.FullTranscript, ProtocolSpec.Messages, ProtocolSpec.Challenges}
+    \leanok
     \uses{def:protocol_spec, def:protocol_spec_components}
 \end{definition}
 
-% In the interactive protocols we consider, both parties $P$ and $V$ may have access to a shared
-% oracle $O$. An interactive protocol becomes an \emph{interactive (oracle) reduction} if its
-% execution reduces an input relation $R_{\mathsf{in}}$ to an output relation $R_{\mathsf{out}}$. Here
-% a relation is just a function $\mathsf{IsValid}: \mathsf{Statement} \times \mathsf{Witness} \to
-% \mathsf{Bool}$, for some types \verb|Statement| and \verb|Witness|. We do not concern ourselves with
-% the running time of $\mathsf{IsValid}$ in this project (though future extensions may prove that
+% In the interactive protocols we consider, both parties \(P\) and \(V\) may have access to a shared
+% oracle \(O\). An interactive protocol becomes an \emph{interactive (oracle) reduction} if its
+% execution reduces an input relation \(R_{\mathsf{in}}\) to an output relation \(R_{\mathsf{out}}\). Here
+% a relation is just a function \(\mathsf{IsValid}: \mathsf{Statement} \times \mathsf{Witness} \to
+% \mathsf{Bool}\), for some types \verb|Statement| and \verb|Witness|. We do not concern ourselves with
+% the running time of \(\mathsf{IsValid}\) in this project (though future extensions may prove that
 % relations can be decided in polynomial time, for a suitable model of computation).
 
 \begin{remark}[Design Decision]
@@ -154,38 +223,42 @@ We define some supporting definitions for a protocol specification.
 
 \begin{definition}[Type Signature of a Prover]
     \label{def:prover}
-    A prover $\mathcal{P}$ in a reduction consists of the following components:
+    A prover \(\IORProver\) in a reduction consists of the following components:
 
     \begin{itemize}
-        \item \textbf{Prover State}: A family of types $\mathsf{PrvState} : \Fin(n+1) \to \Type$ representing the prover's internal state at each round of the protocol.
+        \item \textbf{Prover State}: A family of types \(\mathsf{PrvState} : \Fin(n+1) \to \Type\) representing the prover's internal state at each round of the protocol.
 
         \item \textbf{Input Processing}: A function
-        \[ \mathsf{input} : \StmtIn \to \WitIn \to \mathsf{PrvState}(0) \]
+        \begin{equation*} \mathsf{input} : \StmtIn \to \WitIn \to \mathsf{PrvState}(0) \end{equation*}
         that initializes the prover's state from the input statement and witness.
 
-        \item \textbf{Message Sending}: For each message index $i : \pSpec.\MessageIdx$, a function
-        \[ \mathsf{sendMessage}_i : \mathsf{PrvState}(i.\mathsf{val}.\mathsf{castSucc}) \to \OracleComp(\oSpec, \pSpec.\Message(i) \times \mathsf{PrvState}(i.\mathsf{val}.\mathsf{succ})) \]
+        \item \textbf{Message Sending}: For each message index \(i : \pSpec.\MessageIdx\), a function
+        \begin{equation*} \mathsf{sendMessage}_i : \mathsf{PrvState}(i.\mathsf{val}.\mathsf{castSucc}) \to \OracleComp(\oSpec, \pSpec.\Message(i) \times \mathsf{PrvState}(i.\mathsf{val}.\mathsf{succ})) \end{equation*}
         that generates the message and updates the prover's state.
 
-        \item \textbf{Challenge Processing}: For each challenge index $i : \pSpec.\ChallengeIdx$, a function
-        \[ \mathsf{receiveChallenge}_i : \mathsf{PrvState}(i.\mathsf{val}.\mathsf{castSucc}) \to \pSpec.\Challenge(i) \to \mathsf{PrvState}(i.\mathsf{val}.\mathsf{succ}) \]
-        that updates the prover's state upon receiving a challenge.
+        \item \textbf{Challenge Processing}: For each challenge index \(i : \pSpec.\ChallengeIdx\), a function
+        \begin{equation*} \mathsf{receiveChallenge}_i : \mathsf{PrvState}(i.\mathsf{val}.\mathsf{castSucc}) \to \OracleComp(\oSpec, \pSpec.\Challenge(i) \to \mathsf{PrvState}(i.\mathsf{val}.\mathsf{succ})) \end{equation*}
+        Before seeing the challenge, the prover runs an oracle computation that returns a
+        state-update function; applying it to the challenge gives the next state.
 
         \item \textbf{Output Generation}: A function
-        \[ \mathsf{output} : \mathsf{PrvState}(\Fin.\mathsf{last}(n)) \to \StmtOut \times \WitOut \]
-        that produces the final output statement and witness from the prover's final state.
+        \begin{equation*} \mathsf{output} : \mathsf{PrvState}(\Fin.\mathsf{last}(n)) \to \OracleComp(\oSpec, \StmtOut \times \WitOut) \end{equation*}
+        that produces the final output statement and witness from the prover's final state. It
+        may query the shared oracle.
     \end{itemize}
     \lean{Prover, ProverState, ProverInput, ProverRound, ProverOutput}
+    \leanok
 \end{definition}
 
 \begin{definition}[Type Signature of an Oracle Prover]
     \label{def:oracle_prover}
-    An oracle prover is a prover whose input statement includes the underlying data for oracle statements, and whose output includes oracle statements. Formally, it is a prover with input statement type $\StmtIn \times (\forall i : \iota_{\mathsf{si}}, \OStmtIn(i))$ and output statement type $\StmtOut \times (\forall i : \iota_{\mathsf{so}}, \OStmtOut(i))$, where:
+    An oracle prover is a prover whose input statement includes the underlying data for oracle statements, and whose output includes oracle statements. Formally, it is a prover with input statement type \(\StmtIn \times (\forall i : \iota_{\mathsf{si}}, \OStmtIn(i))\) and output statement type \(\StmtOut \times (\forall i : \iota_{\mathsf{so}}, \OStmtOut(i))\), where:
     \begin{itemize}
-        \item $\OStmtIn : \iota_{\mathsf{si}} \to \Type$ are the input oracle statement types
-        \item $\OStmtOut : \iota_{\mathsf{so}} \to \Type$ are the output oracle statement types
+        \item \(\OStmtIn : \iota_{\mathsf{si}} \to \Type\) are the input oracle statement types
+        \item \(\OStmtOut : \iota_{\mathsf{so}} \to \Type\) are the output oracle statement types
     \end{itemize}
     \lean{OracleProver}
+    \leanok
 \end{definition}
 
 % Our modeling of oracle reductions only consider \emph{public-coin} verifiers; that is, verifiers who
@@ -203,38 +276,45 @@ of the context, and oracle access to either the shared oracle, or the oracle inp
 
 \begin{definition}[Type Signature of a Verifier]
     \label{def:verifier}
-    A verifier $\mathcal{V}$ in a reduction is specified by a single function:
-    \[ \mathsf{verify} : \StmtIn \to \FullTranscript(\pSpec) \to \OracleComp(\oSpec, \StmtOut) \]
+    A verifier \(\IORVerifier\) in a reduction is specified by a single function:
+    \begin{equation*} \mathsf{verify} : \StmtIn \to \FullTranscript(\pSpec) \to \mathsf{OptionT}(\OracleComp(\oSpec), \StmtOut) \end{equation*}
 
-    This function takes the input statement and the complete transcript of the protocol interaction, and performs an oracle computation (potentially querying the shared oracle $\oSpec$) to produce an output statement.
+    This function takes the input statement and the complete transcript of the protocol interaction, and performs an oracle computation (potentially querying the shared oracle \(\oSpec\)) that either produces an output statement or fails. Failure, the \(\mathsf{none}\) result of the \(\mathsf{OptionT}\) layer, is how the verifier rejects.
 
     The verifier is assumed to be \emph{public-coin}, meaning it only sends uniformly random challenges and uses no other randomness beyond what is provided by the shared oracle.
     \lean{Verifier}
+    \leanok
 \end{definition}
 
 \begin{definition}[Type Signature of an Oracle Verifier]
     \label{def:oracle_verifier}
-    An oracle verifier $\mathcal{V}$ consists of the following components:
+    An oracle verifier \(\IORVerifier\) consists of the following components:
 
     \begin{itemize}
         \item \textbf{Verification Logic}: A function
-        \[ \mathsf{verify} : \StmtIn \to \pSpec.\Challenges \to \OracleComp(\oSpec \mathrel{++_\mathsf{o}} ([\OStmtIn]_\mathsf{o} \mathrel{++_\mathsf{o}} [\pSpec.\Message]_\mathsf{o}), \StmtOut) \]
-        that takes the input statement and verifier challenges, and performs oracle queries to the shared oracle, input oracle statements, and prover messages to produce an output statement.
+        \begin{equation*} \mathsf{verify} : \StmtIn \to \pSpec.\Challenges \to \mathsf{OptionT}(\OracleComp(\oSpec \mathrel{++_\mathsf{o}} ([\OStmtIn]_\mathsf{o} \mathrel{++_\mathsf{o}} [\pSpec.\Message]_\mathsf{o})), \StmtOut) \end{equation*}
+        that takes the input statement and verifier challenges, and performs oracle queries to the shared oracle, input oracle statements, and prover messages to produce an output statement or reject. As for a verifier, rejection is the \(\mathsf{none}\) result of the \(\mathsf{OptionT}\) layer.
 
-        \item \textbf{Output Oracle Embedding}: An injective function
-        \[ \mathsf{embed} : \iota_{\mathsf{so}} \hookrightarrow \iota_{\mathsf{si}} \oplus \pSpec.\MessageIdx \]
-        that specifies how each output oracle statement is derived from either an input oracle statement or a prover message.
-
-        \item \textbf{Type Compatibility}: A proof term
-        \[ \mathsf{hEq} : \forall i : \iota_{\mathsf{so}}, \OStmtOut(i) = \begin{cases}
-            \OStmtIn(j) & \text{if } \mathsf{embed}(i) = \mathsf{inl}(j) \\
-            \pSpec.\Message(k) & \text{if } \mathsf{embed}(i) = \mathsf{inr}(k)
-        \end{cases} \]
-        ensuring that output oracle statement types match their sources.
+        \item \textbf{Output Oracle Representation}: one of the following two forms.
+        \begin{itemize}
+            \item \emph{Embedding.} An injective function
+            \begin{equation*} \mathsf{embed} : \iota_{\mathsf{so}} \hookrightarrow \iota_{\mathsf{si}} \oplus \pSpec.\MessageIdx \end{equation*}
+            that selects, for each output oracle statement, an input oracle statement or a prover
+            message, together with a proof
+            \begin{equation*} \mathsf{hEq} : \forall i : \iota_{\mathsf{so}}, \OStmtOut(i) = \begin{cases}
+                \OStmtIn(j) & \text{if } \mathsf{embed}(i) = \mathsf{inl}(j) \\
+                \pSpec.\Message(k) & \text{if } \mathsf{embed}(i) = \mathsf{inr}(k)
+            \end{cases} \end{equation*}
+            that the types match, and a proof that the oracle interfaces match.
+            \item \emph{Virtual simulation.} A map \(\mathsf{materializeOutput}\) from the
+            challenges, the input oracle data and the messages to the output oracle data; a query
+            implementation \(\mathsf{simulateOutputQuery}\) answering each output-oracle query by
+            queries to the input oracle statements and prover messages; and a proof that, on actual
+            data, the simulated answer equals the answer computed from the materialized output.
+        \end{itemize}
     \end{itemize}
-
-    This design ensures that output oracle statements are always a subset of the available input oracle statements and prover messages.
-    \lean{OracleVerifier}
+    \lean{OracleVerifier, OracleOutputEmbedding, OracleOutputSimulation}
+    \leanok
 \end{definition}
 
 \begin{definition}[Oracle Verifier to Verifier Conversion]
@@ -243,13 +323,15 @@ of the context, and oracle access to either the shared oracle, or the oracle inp
 
     The conversion works as follows: when the oracle verifier needs to make an oracle query to some data, the converted verifier can respond to this query immediately using the actual underlying data it possesses. This is accomplished through the \texttt{OracleInterface} type class, which specifies for each data type how to respond to queries given the underlying data.
 
-    Specifically, given an oracle verifier $\mathcal{V}_{\text{oracle}}$:
+    Specifically, given an oracle verifier \(\IORVerifier_{\text{oracle}}\):
     \begin{itemize}
-        \item The converted verifier $\mathcal{V}_{\text{oracle}}.\mathsf{toVerifier}$ takes as input both the statement \emph{and} the actual underlying data for all oracle statements
-        \item When $\mathcal{V}_{\text{oracle}}$ attempts to query an oracle statement or prover message, the converted verifier uses the corresponding \texttt{OracleInterface} instance to compute the response from the actual data
-        \item The output oracle statements are constructed according to the embedding specification, selecting the appropriate subset of input oracle statements and prover messages
+        \item The converted verifier \(\IORVerifier_{\text{oracle}}.\mathsf{toVerifier}\) takes as input both the statement \emph{and} the actual underlying data for all oracle statements
+        \item When \(\IORVerifier_{\text{oracle}}\) attempts to query an oracle statement or prover message, the converted verifier uses the corresponding \texttt{OracleInterface} instance to compute the response from the actual data
+        \item The output oracle statements are the materialized output: in the embedding case, the selected input oracle statements and prover messages; in the virtual case, the value of \(\mathsf{materializeOutput}\) on the challenges, input oracle data and messages
+        \item If the oracle verifier rejects, so does the converted verifier
     \end{itemize}
     \lean{OracleVerifier.toVerifier}
+    \leanok
     \uses{def:oracle_verifier}
 \end{definition}
 
@@ -258,35 +340,82 @@ verifier for that type signature.
 
 \begin{definition}[Interactive Reduction]
     \label{def:reduction}
-    An interactive reduction for protocol specification $\pSpec : \ProtocolSpec(n)$ and oracle specification $\oSpec$ consists of:
+    An interactive reduction for protocol specification \(\pSpec : \ProtocolSpec(n)\) and oracle specification \(\oSpec\) consists of:
     \begin{itemize}
-        \item A \textbf{prover} $\mathcal{P} : \Prover(\pSpec, \oSpec, \StmtIn, \WitIn, \StmtOut, \WitOut)$
-        \item A \textbf{verifier} $\mathcal{V} : \Verifier(\pSpec, \oSpec, \StmtIn, \StmtOut)$
+        \item A \textbf{prover} \(\IORProver : \Prover(\pSpec, \oSpec, \StmtIn, \WitIn, \StmtOut, \WitOut)\)
+        \item A \textbf{verifier} \(\IORVerifier : \Verifier(\pSpec, \oSpec, \StmtIn, \StmtOut)\)
     \end{itemize}
 
-    The reduction establishes a relationship between input relations on $(\StmtIn, \WitIn)$ and output relations on $(\StmtOut, \WitOut)$ through the interactive protocol defined by $\pSpec$.
+    The reduction establishes a relationship between input relations on \((\StmtIn, \WitIn)\) and output relations on \((\StmtOut, \WitOut)\) through the interactive protocol defined by \(\pSpec\).
     \lean{Reduction}
+    \leanok
     \uses{def:prover, def:verifier}
 \end{definition}
 
 \begin{definition}[Interactive Oracle Reduction]
     \label{def:oracle_reduction}
-    An interactive oracle reduction for protocol specification $\pSpec : \ProtocolSpec(n)$ with oracle interfaces for all prover messages, and oracle specification $\oSpec$, consists of:
+    An interactive oracle reduction for protocol specification \(\pSpec : \ProtocolSpec(n)\) with oracle interfaces for all prover messages, and oracle specification \(\oSpec\), consists of:
     \begin{itemize}
-        \item An \textbf{oracle prover} $\mathcal{P} : \OracleProver(\pSpec, \oSpec, \StmtIn, \WitIn, \StmtOut, \WitOut, \OStmtIn, \OStmtOut)$
-        \item An \textbf{oracle verifier} $\mathcal{V} : \OracleVerifier(\pSpec, \oSpec, \StmtIn, \StmtOut, \OStmtIn, \OStmtOut)$
+        \item An \textbf{oracle prover} \(\IORProver : \OracleProver(\pSpec, \oSpec, \StmtIn, \WitIn, \StmtOut, \WitOut, \OStmtIn, \OStmtOut)\)
+        \item An \textbf{oracle verifier} \(\IORVerifier : \OracleVerifier(\pSpec, \oSpec, \StmtIn, \StmtOut, \OStmtIn, \OStmtOut)\)
     \end{itemize}
 
     where:
     \begin{itemize}
-        \item $\OStmtIn : \iota_{\mathsf{si}} \to \Type$ are the input oracle statement types with oracle interfaces
-        \item $\OStmtOut : \iota_{\mathsf{so}} \to \Type$ are the output oracle statement types
+        \item \(\OStmtIn : \iota_{\mathsf{si}} \to \Type\) are the input oracle statement types with oracle interfaces
+        \item \(\OStmtOut : \iota_{\mathsf{so}} \to \Type\) are the output oracle statement types
     \end{itemize}
 
     The oracle reduction allows the verifier to access prover messages and oracle statements only through specified oracle interfaces, enabling more flexible and composable protocol designs.
     \lean{OracleReduction}
+    \leanok
     \uses{def:oracle_prover, def:oracle_verifier}
 \end{definition}
+
+\subsubsection{Public-Coin Interactive Proofs}
+
+The following is the ordinary interactive-proof specialization of the reduction
+framework: the verifier returns an acceptance bit rather than a new statement.
+
+\begin{definition}[Public-coin IP structure {\cite[Definition~13.1.3]{ChiesaYogev2024}}]
+\label{def:public_coin_ip_structure}
+\uses{def:prover, def:verifier}
+For input statement \(\Instance\) and witness \(\WitnessValue\), write \(\IPProverMessages=(\IPProverMessage_{\RoundIndex})_{\RoundIndex\in[\IPRoundComplexity]}\) and \(\IPVerifierMessages=(\IPVerifierMessage_{\RoundIndex})_{\RoundIndex\in[\IPRoundComplexity]}\) for the complete prover- and verifier-message tuples in the alternating schedule with \(\IPRoundComplexity\) rounds. An ordinary public-coin IP consists of:
+\begin{itemize}
+\item a round count \(\IPRoundComplexity\);
+\item prover message spaces
+\(\IPProverMessageSpace{\RoundIndex}\) and verifier message spaces
+\(\IPVerifierMessageSpace{\RoundIndex}\) for each round;
+\item a probabilistic, possibly stateful prover transition that produces the next prover
+message from the instance, witness, previous prover state, and previous
+verifier message;
+\item a deterministic verifier predicate
+\(\IPVerifier(\IPVerifierInput)\in\Bits\).
+\end{itemize}
+The public-coin property is represented by sampling verifier messages
+uniformly and independently from their round message spaces.
+The predicate \(\IPVerifier\) is the final decision procedure, not the source
+of these messages. The public-coin view below records the message exchange
+without evaluating that predicate.
+The prover uses private randomness, and the IP has no additional oracle access.
+The Lean specialization uses a Boolean verifier with an empty external-oracle
+interface; an implementation that returns no verifier result is treated as rejecting.
+The general reduction interfaces remain available internally.
+\lean{IP.Verifier}
+\leanok
+\end{definition}
+
+\paragraph{Transcript notation.}
+A full transcript (\Cref{def:transcript}) records both parties'
+messages in protocol order. Let \(\IPProverPositions\) and \(\IPVerifierPositions\) be the prover- and verifier-message
+positions. Write the transcript as \(T=(\IPProverMessages,\IPVerifierMessages)\), where
+\(\IPProverMessages=(\IPProverMessage_i)_{i\in \IPProverPositions}\) and \(\IPVerifierMessages=(\IPVerifierMessage_i)_{i\in \IPVerifierPositions}\) are the prover-
+and verifier-message tuples; the fixed schedule determines their interleaving.
+In the paper's alternating schedule, this is
+\(((\IPProverMessage_1,\IPVerifierMessage_1),\ldots,(\IPProverMessage_{\IPRoundComplexity},\IPVerifierMessage_{\IPRoundComplexity}))\), where \(\IPRoundComplexity\) is the round count.
+The instance \(\Instance\) is separate from \(T\), and recording \(T\) does not require
+running the verifier's final decision procedure. This notation applies whether
+verifier messages are sampled during an interaction or derived from an oracle.
 
 \subsection{Execution Semantics}\label{sec:execution_semantics}
 
@@ -299,23 +428,24 @@ about the execution, such as the log of oracle queries for the shared oracles, f
 
 \begin{definition}[Prover Execution to Round]
     \label{def:prover_run_to_round}
-    The execution of a prover up to round $i : \Fin(n+1)$ is defined inductively:
+    The execution of a prover up to round \(i : \Fin(n+1)\) is defined inductively:
 
-    \[ \mathsf{Prover}.\mathsf{runToRound}(i, \mathsf{stmt}, \mathsf{wit}) := \]
-    \[ \mathsf{Fin}.\mathsf{induction}( \]
-    \[ \quad \mathsf{pure}(\langle \mathsf{default}, \mathsf{prover}.\mathsf{input}(\mathsf{stmt}, \mathsf{wit}) \rangle), \]
-    \[ \quad \mathsf{prover}.\mathsf{processRound}, \]
-    \[ \quad i \]
-    \[ ) \]
+    \begin{equation*} \mathsf{Prover}.\mathsf{runToRound}(i, \mathsf{stmt}, \mathsf{wit}) := \end{equation*}
+    \begin{equation*} \mathsf{Fin}.\mathsf{induction}( \end{equation*}
+    \begin{equation*} \quad \mathsf{pure}(\langle \mathsf{default}, \mathsf{prover}.\mathsf{input}(\mathsf{stmt}, \mathsf{wit}) \rangle), \end{equation*}
+    \begin{equation*} \quad \mathsf{prover}.\mathsf{processRound}, \end{equation*}
+    \begin{equation*} \quad i \end{equation*}
+    \begin{equation*} ) \end{equation*}
 
-    where $\mathsf{processRound}$ handles individual rounds by either:
+    where \(\mathsf{processRound}\) handles individual rounds by either:
     \begin{itemize}
-        \item \textbf{Verifier Challenge} ($\pSpec.\mathsf{dir}(j) = \mathsf{V\_to\_P}$): Query for a challenge and update prover state
-        \item \textbf{Prover Message} ($\pSpec.\mathsf{dir}(j) = \mathsf{P\_to\_V}$): Generate message via $\mathsf{sendMessage}$ and update state
+        \item \textbf{Verifier Challenge} (\(\pSpec.\mathsf{dir}(j) = \mathsf{V\_to\_P}\)): Query for a challenge and update prover state
+        \item \textbf{Prover Message} (\(\pSpec.\mathsf{dir}(j) = \mathsf{P\_to\_V}\)): Generate message via \(\mathsf{sendMessage}\) and update state
     \end{itemize}
 
-    Returns the transcript up to round $i$ and the prover's state after round $i$.
+    Returns the transcript up to round \(i\) and the prover's state after round \(i\).
     \lean{Prover.runToRound, Prover.processRound}
+    \leanok
     \uses{def:prover, def:protocol_spec, def:transcript}
 \end{definition}
 
@@ -323,14 +453,16 @@ about the execution, such as the log of oracle queries for the shared oracles, f
     \label{def:prover_run}
     The complete execution of a prover is defined as:
 
-    \[ \mathsf{Prover}.\mathsf{run}(\mathsf{stmt}, \mathsf{wit}) := \mathsf{do} \; \{ \]
-    \[ \quad \langle \mathsf{transcript}, \mathsf{state} \rangle \leftarrow \mathsf{prover}.\mathsf{runToRound}(\Fin.\mathsf{last}(n), \mathsf{stmt}, \mathsf{wit}) \]
-    \[ \quad \langle \mathsf{stmtOut}, \mathsf{witOut} \rangle := \mathsf{prover}.\mathsf{output}(\mathsf{state}) \]
-    \[ \quad \mathsf{return} \; \langle \mathsf{stmtOut}, \mathsf{witOut}, \mathsf{transcript} \rangle \]
-    \[ \} \]
+    \begin{equation*} \mathsf{Prover}.\mathsf{run}(\mathsf{stmt}, \mathsf{wit}) := \mathsf{do} \; \{ \end{equation*}
+    \begin{equation*} \quad \langle \mathsf{transcript}, \mathsf{state} \rangle \leftarrow \mathsf{prover}.\mathsf{runToRound}(\Fin.\mathsf{last}(n), \mathsf{stmt}, \mathsf{wit}) \end{equation*}
+    \begin{equation*} \quad \langle \mathsf{stmtOut}, \mathsf{witOut} \rangle \leftarrow \mathsf{prover}.\mathsf{output}(\mathsf{state}) \end{equation*}
+    \begin{equation*} \quad \mathsf{return} \; \langle \mathsf{transcript}, \mathsf{stmtOut}, \mathsf{witOut} \rangle \end{equation*}
+    \begin{equation*} \} \end{equation*}
 
-    Returns the output statement, output witness, and complete transcript.
+    Returns the complete transcript, the output statement and the output witness, as an oracle
+    computation that may also query the challenge oracle.
     \lean{Prover.run}
+    \leanok
     \uses{def:prover, def:prover_run_to_round}
 \end{definition}
 
@@ -338,25 +470,27 @@ about the execution, such as the log of oracle queries for the shared oracles, f
     \label{def:verifier_run}
     The execution of a verifier is simply the application of its verification function:
 
-    \[ \mathsf{Verifier}.\mathsf{run}(\mathsf{stmt}, \mathsf{transcript}) := \mathsf{verifier}.\mathsf{verify}(\mathsf{stmt}, \mathsf{transcript}) \]
+    \begin{equation*} \mathsf{Verifier}.\mathsf{run}(\mathsf{stmt}, \mathsf{transcript}) := \mathsf{verifier}.\mathsf{verify}(\mathsf{stmt}, \mathsf{transcript}) \end{equation*}
 
-    This takes the input statement and full transcript, and returns the output statement via an oracle computation.
+    This takes the input statement and full transcript, and returns the output statement, or
+    rejects, via an optional oracle computation.
     \lean{Verifier.run}
+    \leanok
     \uses{def:verifier}
 \end{definition}
 
 \begin{definition}[Oracle Verifier Execution]
     \label{def:oracle_verifier_run}
-    The execution of an oracle verifier is defined as:
+    The execution of an oracle verifier is the execution of its converted verifier:
 
-    \[ \mathsf{OracleVerifier}.\mathsf{run}(\mathsf{stmt}, \mathsf{oStmtIn}, \mathsf{transcript}) := \mathsf{do} \; \{ \]
-    \[ \quad \mathsf{f} := \mathsf{simOracle2}(\oSpec, \mathsf{oStmtIn}, \mathsf{transcript}.\mathsf{messages}) \]
-    \[ \quad \mathsf{stmtOut} \leftarrow \mathsf{simulateQ}(\mathsf{f}, \mathsf{verifier}.\mathsf{verify}(\mathsf{stmt}, \mathsf{transcript}.\mathsf{challenges})) \]
-    \[ \quad \mathsf{return} \; \mathsf{stmtOut} \]
-    \[ \} \]
+    \begin{equation*} \mathsf{OracleVerifier}.\mathsf{run}(\mathsf{stmt}, \mathsf{oStmtIn}, \mathsf{transcript}) := \mathsf{verifier}.\mathsf{toVerifier}.\mathsf{run}(\langle \mathsf{stmt}, \mathsf{oStmtIn} \rangle, \mathsf{transcript}) \end{equation*}
 
-    This simulates the oracle access to input oracle statements and prover messages, then executes the verification logic.
+    It answers queries to the input oracle statements and prover messages from the actual data,
+    runs the verification logic, and on acceptance returns the pair of the output statement and
+    the materialized output oracle data. Its type is
+    \(\mathsf{OptionT}(\OracleComp(\oSpec), \StmtOut \times (\forall i, \OStmtOut(i)))\).
     \lean{OracleVerifier.run}
+    \leanok
     \uses{def:oracle_verifier, def:oracle_interface}
 \end{definition}
 
@@ -364,40 +498,48 @@ about the execution, such as the log of oracle queries for the shared oracles, f
     \label{def:reduction_run}
     The execution of an interactive reduction consists of running the prover followed by the verifier:
 
-    \[ \mathsf{Reduction}.\mathsf{run}(\mathsf{stmt}, \mathsf{wit}) := \mathsf{do} \; \{ \]
-    \[ \quad \langle \mathsf{prvStmtOut}, \mathsf{witOut}, \mathsf{transcript} \rangle \leftarrow \mathsf{reduction}.\mathsf{prover}.\mathsf{run}(\mathsf{stmt}, \mathsf{wit}) \]
-    \[ \quad \mathsf{stmtOut} \leftarrow \mathsf{reduction}.\mathsf{verifier}.\mathsf{run}(\mathsf{stmt}, \mathsf{transcript}) \]
-    \[ \quad \mathsf{return} \; ((\mathsf{prvStmtOut}, \mathsf{witOut}), \mathsf{stmtOut}, \mathsf{transcript}) \]
-    \[ \} \]
+    \begin{equation*} \mathsf{Reduction}.\mathsf{run}(\mathsf{stmt}, \mathsf{wit}) := \mathsf{do} \; \{ \end{equation*}
+    \begin{equation*} \quad \langle \mathsf{transcript}, \mathsf{prvStmtOut}, \mathsf{witOut} \rangle \leftarrow \mathsf{reduction}.\mathsf{prover}.\mathsf{run}(\mathsf{stmt}, \mathsf{wit}) \end{equation*}
+    \begin{equation*} \quad \mathsf{stmtOut} \leftarrow \mathsf{reduction}.\mathsf{verifier}.\mathsf{run}(\mathsf{stmt}, \mathsf{transcript}) \end{equation*}
+    \begin{equation*} \quad \mathsf{return} \; (\langle \mathsf{transcript}, \mathsf{prvStmtOut}, \mathsf{witOut} \rangle, \mathsf{stmtOut}) \end{equation*}
+    \begin{equation*} \} \end{equation*}
 
-    Returns both the prover's output (statement and witness) and the verifier's output statement, along with the complete transcript.
+    Returns the prover's result (the complete transcript, output statement and output witness)
+    and the verifier's output statement. The execution is an optional oracle computation: it fails
+    when the verifier rejects.
     \lean{Reduction.run}
+    \leanok
     \uses{def:reduction, def:prover_run, def:verifier_run}
 \end{definition}
 
 \begin{definition}[Oracle Reduction Execution]
     \label{def:oracle_reduction_run}
-    The execution of an interactive oracle reduction is similar to a standard reduction but includes logging of oracle queries:
+    The execution of an interactive oracle reduction runs the oracle prover on the statement
+    together with the oracle statement data, and then the oracle verifier:
 
-    \[ \mathsf{OracleReduction}.\mathsf{run}(\mathsf{stmt}, \mathsf{wit}, \mathsf{oStmt}) := \mathsf{do} \; \{ \]
-    \[ \quad \langle \langle \mathsf{prvStmtOut}, \mathsf{witOut}, \mathsf{transcript} \rangle, \mathsf{proveQueryLog} \rangle \leftarrow \]
-    \[ \qquad (\mathsf{simulateQ}(\mathsf{loggingOracle}, \mathsf{reduction}.\mathsf{prover}.\mathsf{run}(\langle \mathsf{stmt}, \mathsf{oStmt} \rangle, \mathsf{wit}))).\mathsf{run} \]
-    \[ \quad \langle \mathsf{stmtOut}, \mathsf{verifyQueryLog} \rangle \leftarrow \]
-    \[ \qquad (\mathsf{simulateQ}(\mathsf{loggingOracle}, \mathsf{reduction}.\mathsf{verifier}.\mathsf{run}(\mathsf{stmt}, \mathsf{oStmt}, \mathsf{transcript}))).\mathsf{run} \]
-    \[ \quad \mathsf{return} \; ((\mathsf{prvStmtOut}, \mathsf{witOut}), \mathsf{stmtOut}, \mathsf{transcript}, \mathsf{proveQueryLog}, \mathsf{verifyQueryLog}) \]
-    \[ \} \]
+    \begin{equation*} \mathsf{OracleReduction}.\mathsf{run}(\mathsf{stmt}, \mathsf{oStmt}, \mathsf{wit}) := \mathsf{do} \; \{ \end{equation*}
+    \begin{equation*} \quad \langle \mathsf{transcript}, \mathsf{prvStmtOut}, \mathsf{witOut} \rangle \leftarrow \mathsf{reduction}.\mathsf{prover}.\mathsf{run}(\langle \mathsf{stmt}, \mathsf{oStmt} \rangle, \mathsf{wit}) \end{equation*}
+    \begin{equation*} \quad \mathsf{stmtOut} \leftarrow \mathsf{reduction}.\mathsf{verifier}.\mathsf{run}(\mathsf{stmt}, \mathsf{oStmt}, \mathsf{transcript}) \end{equation*}
+    \begin{equation*} \quad \mathsf{return} \; (\langle \mathsf{transcript}, \mathsf{prvStmtOut}, \mathsf{witOut} \rangle, \mathsf{stmtOut}) \end{equation*}
+    \begin{equation*} \} \end{equation*}
 
-    Returns the same outputs as a standard reduction, plus logs of all oracle queries made by both the prover and verifier.
-    \lean{OracleReduction.run}
+    Here \(\mathsf{prvStmtOut}\) and \(\mathsf{stmtOut}\) each pair an output statement with output
+    oracle data. The execution fails when the verifier rejects, and it returns no query logs.
+
+    The logged variant \(\mathsf{OracleReduction}.\mathsf{runWithLog}\) runs the prover and the
+    verifier under the logging oracle. On acceptance it returns the same two components, followed
+    by the log of the prover's queries (to the shared oracle and the challenge oracle) and the
+    log of the verifier's queries to the shared oracle. Extractors read these logs.
+    \lean{OracleReduction.run, OracleReduction.runWithLog}
+    \leanok
     \uses{def:oracle_reduction, def:prover_run, def:oracle_verifier_run}
 \end{definition}
 
-
 \subsection{Security Properties}\label{sec:security}
 
-We can now define properties of interactive reductions. The two main properties we consider in this
-project are completeness and various notions of soundness. We will cover zero-knowledge at a later
-stage.
+We can now define security properties: completeness, various notions of soundness, and zero knowledge.
+
+Each security notion specifies protocol and message spaces, statement and witness spaces, a relation or language, honest algorithms, and any oracle sampling, answering, and programming procedures. In parameterized NARG definitions the public parameters \((\secpar,\InstanceSizeBound)\) may index the oracle model and algorithms; the entire family is fixed before the adversary is chosen. Error bounds display the varying parameters, such as \((\secpar,\InstanceSizeBound,\PublicOracleQueryBound)\). A concrete theorem may fix the model and give a bound depending only on the query or move budget, uniform over all its allowed statements. Such bounds imply their size-restricted specializations.
 
 First, for completeness, this is essentially probabilistic Hoare-style conditions on the execution
 of the oracle reduction (with the honest prover and verifier). In other words, given a predicate on
@@ -405,27 +547,31 @@ the initial context, and a predicate on the final context, we require that if th
 holds, then the final predicate holds with high probability (except for some \emph{completeness}
 error).
 
+\subsubsection{Completeness}
+
 \begin{definition}[Completeness]
     \label{def:completeness}
-    A reduction satisfies \textbf{completeness} with error $\epsilon \geq 0$ and with respect to
-    input relation $R_{\text{in}}$ and output relation $R_{\text{out}}$, if for all valid statement-witness pair
-    $(x_{\text{in}}, w_{\text{in}})$ for $R_{\text{in}}$, the execution between the honest prover and the honest verifier
-    will result in a tuple $((x_{\text{out}}^P, w_{\text{out}}), x_{\text{out}}^V)$ such that:
+    A reduction satisfies \textbf{completeness} with error \(\epsilon \geq 0\) and with respect to
+    input relation \(\InputRelation\) and output relation \(\OutputRelation\), if for all valid statement-witness pair
+    \((\Instance_{\text{in}}, \WitnessValue_{\text{in}})\) for \(\InputRelation\), the execution between the honest prover and the honest verifier
+    will result in a tuple \(((\Instance_{\text{out}}^P, \WitnessValue_{\text{out}}), \Instance_{\text{out}}^V)\) such that:
     \begin{itemize}
-        \item $R_{\text{out}}(x_{\text{out}}^V, w_{\text{out}}) = \text{True}$ (the output statement-witness pair is valid), and
-        \item $x_{\text{out}}^P = x_{\text{out}}^V$ (the output statements are the same from both prover and verifier)
+        \item \(\OutputRelation(\Instance_{\text{out}}^V, \WitnessValue_{\text{out}}) = \text{True}\) (the output statement-witness pair is valid), and
+        \item \(\Instance_{\text{out}}^P = \Instance_{\text{out}}^V\) (the output statements are the same from both prover and verifier)
     \end{itemize}
-    except with probability $\epsilon$.
+    except with probability \(\epsilon\).
     \lean{Reduction.completeness}
+    \leanok
     \uses{def:reduction, def:reduction_run}
 \end{definition}
 
 \begin{definition}[Perfect Completeness]
     \label{def:perfect_completeness}
-    A reduction satisfies \textbf{perfect completeness} if it satisfies completeness with error $0$.
+    A reduction satisfies \textbf{perfect completeness} if it satisfies completeness with error \(0\).
     This means that the probability of the reduction outputting a valid statement-witness pair is
-    \emph{exactly} 1 (instead of at least $1 - 0$).
+    \emph{exactly} 1 (instead of at least \(1 - 0\)).
     \lean{Reduction.perfectCompleteness}
+    \leanok
     \uses{def:completeness}
 \end{definition}
 
@@ -438,36 +584,52 @@ For knowledge soundness, we need to consider different types of extractors that 
 
 \begin{definition}[Straightline Extractor]
     \label{def:straightline_extractor}
-    A \textbf{straightline, deterministic, non-oracle-querying extractor} takes in:
+    A \textbf{straightline extractor} takes in:
     \begin{itemize}
-        \item the output witness $w_{\text{out}}$,
-        \item the initial statement $x_{\text{in}}$,
-        \item the IOR transcript $\tau$,
+        \item the initial statement \(\Instance_{\text{in}}\),
+        \item the output witness \(\WitnessValue_{\text{out}}\),
+        \item the IOR transcript \(\TranscriptValue\),
         \item the query logs from the prover and verifier
     \end{itemize}
-    and returns a corresponding initial witness $w_{\text{in}}$.
+    and returns a corresponding initial witness \(\WitnessValue_{\text{in}}\). It runs once, after the
+    execution, without rewinding the prover. It may query the shared oracle and may fail.
 
     Note that the extractor does not need to take in the output statement, since it can be derived
     via re-running the verifier on the initial statement, the transcript, and the verifier's query
     log.
 
-    This form of extractor suffices for proving knowledge soundness of most hash-based IOPs.
+    The type bounds neither the running time nor the computability of the extractor. This form of
+    extractor suffices for proving knowledge soundness of most hash-based IOPs.
     \lean{Extractor.Straightline}
+    \leanok
     \uses{def:transcript}
+\end{definition}
+
+\begin{definition}[Monotone Straightline Extractor]
+    \label{def:monotone_straightline_extractor}
+    A straightline extractor is \textbf{monotone} if, whenever the prover's and verifier's query
+    logs are extended (as sublists), the probability that it returns a valid input witness does
+    not decrease.
+    \lean{Verifier.Extractor.Straightline.IsMonotone}
+    \leanok
+    \uses{def:straightline_extractor}
 \end{definition}
 
 \begin{definition}[Round-by-Round Extractor]
     \label{def:rbr_extractor}
-    A \textbf{round-by-round extractor} with index $m$ is given:
+    Given intermediate witness types \(W_0, \ldots, W_n\), a \textbf{round-by-round extractor}
+    extracts the input witness backward from the output witness, one round at a time. It consists
+    of three functions, each also given the input statement \(\Instance_{\text{in}}\):
     \begin{itemize}
-        \item the input statement $x_{\text{in}}$,
-        \item a partial transcript of length $m$,
-        \item the prover's query log
+        \item \(\mathsf{extractOut}\) maps a full transcript and an output witness to an
+        intermediate witness in \(W_n\);
+        \item \(\mathsf{extractMid}\), for each round \(m < n\), maps the transcript up to round \(m+1\)
+        and an intermediate witness in \(W_{m+1}\) to one in \(W_m\);
+        \item \(\mathsf{extractIn}\) maps an intermediate witness in \(W_0\) to an input witness.
     \end{itemize}
-    and returns a witness to the statement.
-
-    Note that the RBR extractor does not need to take in the output statement or witness.
+    The extractor reads no query log.
     \lean{Extractor.RoundByRound}
+    \leanok
     \uses{def:transcript}
 \end{definition}
 
@@ -480,29 +642,10 @@ For knowledge soundness, we need to consider different types of extractors that 
         \item A function that runs the extractor with the prover's oracle interface, allowing for calling the prover multiple times
     \end{itemize}
     This allows the extractor to rewind the prover to earlier states and try different challenges.
+    Only the interface is defined; no knowledge-soundness notion uses it yet.
     \lean{Extractor.Rewinding}
+    \leanok
     \uses{def:prover, def:oracle_interface}
-\end{definition}
-
-\subsubsection{Adversarial Provers}
-
-% \begin{definition}[Adaptive Prover]
-%     \label{def:adaptive_prover}
-%     An \textbf{adaptive prover} extends the basic prover type with the ability to choose the input statement adaptively based on oracle access. This models stronger adversaries that can choose their statements after seeing some oracle responses.
-%     \lean{Prover.Adaptive}
-%     \uses{def:prover}
-% \end{definition}
-
-\begin{definition}[State-Restoration Prover]
-    \label{def:sr_prover}
-    A \textbf{state-restoration prover} is a modified prover that has query access to challenge oracles that can return the $i$-th challenge, for all $i$, given the input statement and the transcript up to that point.
-
-    It takes in the input statement and witness, and outputs a full transcript of interaction,
-    along with the output statement and witness.
-
-    This models adversaries in the state-restoration setting where challenges can be queried programmably.
-    \lean{Prover.StateRestoration.KnowledgeSoundness}
-    \uses{def:transcript}
 \end{definition}
 
 \subsubsection{Soundness Definitions}
@@ -511,60 +654,98 @@ For soundness, we need to consider different notions. These notions differ in tw
 \begin{itemize}
     \item Whether we consider the plain soundness, or knowledge soundness. The latter relies on the
     notion of an \emph{extractor}.
-    \item Whether we consider plain, state-restoration, round-by-round, or rewinding notion of
+    \item Whether we consider plain, state-restoration, round-by-round, or tree-based (special)
     soundness.
 \end{itemize}
 
-We note that state-restoration knowledge soundness is necessary for the security of the SNARK
-protocol obtained from the oracle reduction after composing with a commitment scheme and applying
-the Fiat-Shamir transform. It in turn is implied by either round-by-round knowledge soundness, or
-special soundness (via rewinding). At the moment, we only care about non-rewinding soundness, so mostly we will care about round-by-round knowledge soundness.
+State-restoration knowledge soundness is necessary for the security of the SNARK obtained from an
+oracle reduction after composing with a commitment scheme and applying the Fiat--Shamir transform.
+Round-by-round knowledge certificates in the interaction layer imply it
+(\Cref{sec:state_restoration_security}). Special soundness is the other classical source of
+knowledge soundness, via a rewinding extractor; its tree-based definitions are given in
+\Cref{sec:tree_special_soundness}, but the rewinding argument from them to knowledge soundness is
+not yet formalized.
 
 \begin{definition}[Soundness]
     \label{def:soundness}
-    A reduction satisfies \textbf{soundness} with error $\epsilon \geq 0$ and with respect to input
-    language $L_{\text{in}} \subseteq \text{Statement}_{\text{in}}$ and output language $L_{\text{out}} \subseteq \text{Statement}_{\text{out}}$ if:
+    A reduction satisfies \textbf{soundness} with error \(\epsilon \geq 0\) and with respect to input
+    language \(\InputLanguage \subseteq \text{Statement}_{\text{in}}\) and output language \(\OutputLanguage \subseteq \text{Statement}_{\text{out}}\) if:
     \begin{itemize}
         \item for all (malicious) provers with arbitrary types for witness types,
         \item for all arbitrary input witness,
-        \item for all input statement $x_{\text{in}} \notin L_{\text{in}}$,
+        \item for all input statement \(\Instance_{\text{in}} \notin \InputLanguage\),
     \end{itemize}
     the execution between the prover and the honest verifier will result in an output statement
-    $x_{\text{out}} \in L_{\text{out}}$ with probability at most $\epsilon$.
+    \(\Instance_{\text{out}} \in \OutputLanguage\) with probability at most \(\epsilon\).
     \lean{Verifier.soundness}
+    \leanok
     \uses{def:verifier, def:prover_run}
 \end{definition}
 
 \begin{definition}[Knowledge Soundness]
     \label{def:knowledge_soundness}
-    A reduction satisfies \textbf{(straightline) knowledge soundness} with error $\epsilon \geq 0$ and
-    with respect to input relation $R_{\text{in}}$ and output relation $R_{\text{out}}$ if:
+    A reduction satisfies \textbf{(straightline) knowledge soundness} with error \(\epsilon \geq 0\) and
+    with respect to input relation \(\InputRelation\) and output relation \(\OutputRelation\) if:
     \begin{itemize}
-        \item there exists a straightline extractor $E$, such that
-        \item for all input statement $x_{\text{in}}$, witness $w_{\text{in}}$, and (malicious) prover,
-        \item if the execution with the honest verifier results in a pair $(x_{\text{out}}, w_{\text{out}})$,
+        \item there exists a straightline extractor \(E\), such that
+        \item for every input statement \(\Instance_{\text{in}}\), every private-input type and private input
+        of the prover, and every (malicious) prover, all chosen after \(E\),
+        \item if the execution with the honest verifier results in a pair \((\Instance_{\text{out}}, \WitnessValue_{\text{out}})\),
     \end{itemize}
-    then the probability that $(x_{\text{out}}, w_{\text{out}})$ is valid for $R_{\text{out}}$ and yet the extractor fails to produce a witness $w'_{\text{in}}$ such that $(x_{\text{in}}, w'_{\text{in}})$ is valid for $R_{\text{in}}$ is at most $\epsilon$.
+    then the probability that \((\Instance_{\text{out}}, \WitnessValue_{\text{out}})\) is valid for \(\OutputRelation\) and yet the extractor fails to produce a witness \(\WitnessValue'_{\text{in}}\) such that \((\Instance_{\text{in}}, \WitnessValue'_{\text{in}})\) is valid for \(\InputRelation\) is at most \(\epsilon\).
 
     Note that the extractor failing outright (it is a partial computation) counts as a win for the adversary: whenever the prover convinces the verifier, the extractor is obliged to succeed and produce a valid witness. (Excluding extractor failure from the bad event would render the definition vacuous, as the always-failing extractor would satisfy it for any verifier.) In contrast, runs in which the protocol execution itself fails (e.g.\ the verifier aborts) impose no obligation on the extractor, matching the convention for plain soundness.
 
-    A (straightline) extractor for knowledge soundness is a deterministic algorithm that takes in the output public context after executing the oracle reduction, the side information (i.e. log of oracle queries from the malicious prover) observed during execution, and outputs the witness for the input context.
-
-    Note that since we assume the context is append-only, and we append only the public (or oracle)
-    messages obtained during protocol execution, it follows that the witness stays the same throughout
-    the execution.
-    \lean{Verifier.knowledgeSoundness}
+    The same game for one named extractor \(E\) is \(\mathsf{knowledgeSoundnessWith}\); knowledge
+    soundness is its existential closure over \(E\).
+    \lean{Verifier.knowledgeSoundness, Verifier.knowledgeSoundnessWith}
+    \leanok
     \uses{def:verifier, def:reduction_run, def:straightline_extractor}
+\end{definition}
+
+\begin{remark}[Extraction cost]
+    \label{rem:extraction_cost}
+    The extractor in \Cref{def:knowledge_soundness} is unconstrained: it may be noncomputable and
+    may pick a witness by classical choice. With that extractor, knowledge soundness is equivalent
+    to \emph{relation soundness}, which bounds the probability that the prover outputs a valid
+    output pair from an input statement with no valid input witness
+    (\Cref{thm:knowledge_soundness_iff_relation_soundness}). Knowledge soundness in the
+    cryptographic sense is the game for a named extractor together with a cost bound for that
+    extractor. The measured contract
+    \(\mathsf{knowledgeSoundnessWithResources}\) adds this bound: the extractor's run is the
+    execution of a named measured program, without querying the shared oracle, and every
+    execution path of the program costs at most a stated budget.
+\end{remark}
+
+\begin{theorem}[Unbounded Knowledge Soundness is Relation Soundness]
+    \label{thm:knowledge_soundness_iff_relation_soundness}
+    Knowledge soundness with error \(\epsilon\) holds if and only if relation soundness with error
+    \(\epsilon\) holds, for the same relations.
+    \lean{Verifier.knowledgeSoundness_iff_relationSoundness}
+    \leanok
+    \uses{def:knowledge_soundness}
+\end{theorem}
+
+\begin{definition}[Knowledge Soundness with Measured Extraction]
+    \label{def:knowledge_soundness_with_resources}
+    For a named straightline extractor \(E\), a measured program \(M\) and a budget \(B\),
+    \(\mathsf{knowledgeSoundnessWithResources}\) holds when \(E\) satisfies the knowledge game of
+    \Cref{def:knowledge_soundness} with error \(\epsilon\), the run of \(E\) is the execution of \(M\) on
+    its view without querying the shared oracle, and every execution path of \(M\) costs at most
+    \(B\). The budget counts only the instructions that \(M\) declares.
+    \lean{Verifier.knowledgeSoundnessWithResources}
+    \leanok
+    \uses{def:knowledge_soundness}
 \end{definition}
 
 \subsubsection{Round-by-Round Security}
 
-To define round-by-round (knowledge) soundness, we need to define the notion of a \emph{state function}. This is a (possibly inefficient) function $\mathsf{StateF}$ that, for every challenge sent by the verifier, takes in the transcript of the protocol so far and outputs whether the state is doomed or not. Roughly speaking, the requirement of round-by-round soundness is that, for any (possibly malicious) prover $P$, if the state function outputs that the state is doomed on some partial transcript of the protocol, then the verifier will reject with high probability.
+To define round-by-round (knowledge) soundness, we need to define the notion of a \emph{state function}. This is a (possibly inefficient) function \(\mathsf{StateF}\) that, for every challenge sent by the verifier, takes in the transcript of the protocol so far and outputs whether the state is doomed or not. Roughly speaking, the requirement of round-by-round soundness is that, for any (possibly malicious) prover \(P\), if the state function outputs that the state is doomed on some partial transcript of the protocol, then the verifier will reject with high probability.
 
 \begin{definition}[State Function]
     \label{def:state_function}
-    A \textbf{(deterministic) state function} for a verifier, with respect to input language $L_{\text{in}}$ and
-    output language $L_{\text{out}}$, consists of a function that maps partial transcripts to boolean values, satisfying:
+    A \textbf{(deterministic) state function} for a verifier, with respect to input language \(\InputLanguage\) and
+    output language \(\OutputLanguage\), consists of a function that maps partial transcripts to boolean values, satisfying:
     \begin{itemize}
         \item For all input statements not in the language, the state function is false for the empty transcript
         \item If the state function is false for a partial transcript, and the next message is from the
@@ -574,124 +755,187 @@ To define round-by-round (knowledge) soundness, we need to define the notion of 
         in the output language
     \end{itemize}
     \lean{Verifier.StateFunction}
+    \leanok
 \end{definition}
 
 \begin{definition}[Knowledge State Function]
     \label{def:knowledge_state_function}
-    A \textbf{knowledge state function} for a verifier, with respect to input relation $R_{\text{in}}$, output
-    relation $R_{\text{out}}$, and intermediate witness types, extends the basic state function to track
+    A \textbf{knowledge state function} for a verifier, with respect to input relation \(\InputRelation\), output
+    relation \(\OutputRelation\), and intermediate witness types, extends the basic state function to track
     witness validity throughout the protocol execution. This is used to define round-by-round knowledge soundness.
     \lean{Verifier.KnowledgeStateFunction}
+    \leanok
 \end{definition}
+
+Both round-by-round notions below bound a bad transition at every \emph{fixed} transcript prefix,
+with the probability taken over the fresh challenge alone. This fixed-prefix form is the only
+round-by-round notion in the library. Bounds averaged over prefixes reached with honestly sampled
+earlier challenges follow from it with the same error, but they do not survive Fiat--Shamir or
+state restoration, where the adversary chooses the prefix to extend.
 
 \begin{definition}[Round-by-Round Soundness]
     \label{def:round_by_round_soundness}
-    A protocol with verifier $\mathcal{V}$ satisfies \textbf{round-by-round soundness} with respect to input language
-    $L_{\text{in}}$, output language $L_{\text{out}}$, and error function $\epsilon: \text{ChallengeIdx} \to \mathbb{R}_{\geq 0}$ if:
+    A protocol with verifier \(\IORVerifier\) satisfies \textbf{round-by-round soundness} with respect to input language
+    \(\InputLanguage\), output language \(\OutputLanguage\), and error function \(\epsilon: \text{ChallengeIdx} \to \mathbb{R}_{\geq 0}\) if:
     \begin{itemize}
         \item there exists a state function for the verifier and the input/output languages, such that
-        \item for all initial statements $x_{\text{in}} \notin L_{\text{in}}$,
-        \item for all initial witnesses,
-        \item for all provers,
-        \item for all challenge rounds $i$,
+        \item for all initial statements \(\Instance_{\text{in}} \notin \InputLanguage\),
+        \item for all challenge rounds \(i\),
+        \item for all transcript prefixes \(\TranscriptValue\) up to round \(i\),
     \end{itemize}
-    the probability that:
+    the probability, over the next challenge \(c\) chosen uniformly at random, that:
     \begin{itemize}
-        \item the state function is false for the partial transcript output by the prover
-        \item the state function is true for the partial transcript appended by next challenge (chosen randomly)
+        \item the state function is false at \(\TranscriptValue\), and
+        \item the state function is true at \(\TranscriptValue\) extended by \(c\)
     \end{itemize}
-    is at most $\epsilon(i)$.
+    is at most \(\epsilon(i)\). This is the formulation of~\cite{CCHLRRW19} and~\cite{ABF26}.
     \lean{Verifier.rbrSoundness}
-    \uses{def:verifier, def:state_function, def:prover_run_to_round}
+    \leanok
+    \uses{def:verifier, def:state_function}
 \end{definition}
 
 \begin{definition}[Round-by-Round Knowledge Soundness]
     \label{def:round_by_round_knowledge_soundness}
-    A protocol with verifier $\mathcal{V}$ satisfies \textbf{round-by-round knowledge soundness} with respect to input
-    relation $R_{\text{in}}$, output relation $R_{\text{out}}$, and error function $\epsilon: \text{ChallengeIdx} \to \mathbb{R}_{\geq 0}$ if:
+    A protocol with verifier \(\IORVerifier\) satisfies \textbf{round-by-round knowledge soundness} with respect to input
+    relation \(\InputRelation\), output relation \(\OutputRelation\), and error function \(\epsilon: \text{ChallengeIdx} \to \mathbb{R}_{\geq 0}\) if:
     \begin{itemize}
-        \item there exists a knowledge state function for the verifier and the languages of the input/output relations,
-        \item there exists a round-by-round extractor,
+        \item there exist a family of intermediate witness types, a round-by-round extractor, and a
+        knowledge state function for the verifier and the input/output relations, such that
         \item for all initial statements,
-        \item for all initial witnesses,
-        \item for all provers,
-        \item for all challenge rounds $i$,
+        \item for all challenge rounds \(i\),
+        \item for all transcript prefixes \(\TranscriptValue\) up to round \(i\),
     \end{itemize}
-    the probability that:
+    the probability, over the next challenge \(c\) chosen uniformly at random, that some
+    intermediate witness \(\WitnessValue\) satisfies:
     \begin{itemize}
-        \item the extracted witness does not satisfy the input relation
-        \item the state function is false for the partial transcript output by the prover
-        \item the state function is true for the partial transcript appended by next challenge (chosen randomly)
+        \item the knowledge state function is true for \(\WitnessValue\) at \(\TranscriptValue\) extended by \(c\), and
+        \item it is false at \(\TranscriptValue\) for the witness extracted back from \(\WitnessValue\)
     \end{itemize}
-    is at most $\epsilon(i)$.
+    is at most \(\epsilon(i)\). As for round-by-round soundness, the bound holds at every fixed
+    transcript prefix. As in \Cref{rem:extraction_cost}, the extractor is unconstrained.
     \lean{Verifier.rbrKnowledgeSoundness}
-    \uses{def:verifier, def:knowledge_state_function, def:rbr_extractor, def:prover_run_to_round}
+    \leanok
+    \uses{def:verifier, def:knowledge_state_function, def:rbr_extractor}
 \end{definition}
 
-% \begin{remark}[Alternative Formulations of RBR Knowledge Soundness]
-%     There are different ways to formulate round-by-round knowledge soundness, differing in whether
-%     the extractor's failure to produce a valid witness is included as part of the security condition.
-%     Some formulations condition on the extractor producing an invalid witness while the state function
-%     transitions from false to true, while others may condition on the state function transition
-%     regardless of extractor success. The current formalization includes the extractor failure as
-%     part of the security condition.
-% \end{remark}
+\begin{definition}[Round-by-Round Knowledge Soundness with a Named Extractor]
+    \label{def:round_by_round_knowledge_soundness_with}
+    \(\mathsf{rbrKnowledgeSoundnessWith}\) is the condition of
+    \Cref{def:round_by_round_knowledge_soundness} for one given family of intermediate witness
+    types, round-by-round extractor and knowledge state function. These objects stay visible in the
+    statement, so downstream composition and extraction theorems can name them. Round-by-round
+    knowledge soundness is its existential closure.
+    \lean{Verifier.rbrKnowledgeSoundnessWith}
+    \leanok
+    \uses{def:round_by_round_knowledge_soundness}
+\end{definition}
 
-% \subsubsection{Extractor Properties}
+\subsubsection{Tree-Based Special Soundness}\label{sec:tree_special_soundness}
 
-% These definitions are highly experimental and may change in the future. The goal is to put some conditions on the extractor in order for prove sequential composition preserves knowledge soundness.
+Special soundness and its relatives extract a witness from a tree of accepting transcripts that
+share every message before the round where their challenges diverge.
 
-% \begin{definition}[Monotone Straightline Extractor]
-%     \label{def:monotone_straightline_extractor}
-%     An extractor is \textbf{monotone} if its success probability on a given query log is the same as
-%     the success probability on any extension of that query log. This property ensures that the extractor's
-%     performance does not degrade when given more information.
-%     \lean{Verifier.Extractor.Straightline.IsMonotone}
-%     \uses{def:straightline_extractor}
-% \end{definition}
+\begin{definition}[Challenge Tree]
+    \label{def:challenge_tree}
+    A \textbf{challenge tree} for a protocol specification branches only at challenge rounds: a
+    message round has one child, and a challenge round has one child per branch, labelled by the
+    challenge sent on that branch. Every root-to-leaf path reads off one full transcript. A
+    \emph{shape} fixes the branching arity of each challenge round and a condition on the sibling
+    challenges at each node.
+    \lean{ProtocolSpec.ChallengeTree, ProtocolSpec.ChallengeTreeShape}
+    \leanok
+    \uses{def:transcript}
+\end{definition}
 
-% \begin{definition}[Monotone RBR Extractor]
-%     \label{def:monotone_rbr_extractor}
-%     A round-by-round extractor is \textbf{monotone} if its success probability on a given query log
-%     is the same as the success probability on any extension of that query log.
-%     \lean{Extractor.RoundByRoundOneShot.IsMonotone}
-%     \uses{def:rbr_extractor}
-% \end{definition}
+\begin{definition}[Tree Special Soundness]
+    \label{def:tree_special_soundness}
+    A verifier is \textbf{tree special sound} for a shape \(S\) and relations
+    \(\InputRelation, \OutputRelation\) if there is a tree-based extractor such that, for every input
+    statement and every challenge tree that satisfies \(S\) and on which the verifier accepts every
+    leaf, the extractor returns a valid input witness from every valid witnessing of the leaves.
+    \emph{\((k_i)\)-special soundness} is the instance in which the \(k_i\) sibling challenges at
+    each round are pairwise distinct. \emph{Coordinate-wise special soundness}~\cite{FMN24} is the
+    instance with arity \(\ell_i(k_i - 1) + 1\) and the coordinate-wise sibling condition.
+    \lean{Verifier.treeSpecialSound, Verifier.specialSound, Verifier.coordinateWiseSpecialSound,
+      Verifier.coordinateWiseSpecialSoundWith}
+    \leanok
+    \uses{def:challenge_tree}
+\end{definition}
+
+\begin{theorem}[Coordinate-Wise Special Soundness Generalizes Special Soundness]
+    \label{thm:cwss_of_special_sound_iff}
+    For \(k_i \geq 2\), coordinate-wise special soundness with one coordinate per round (\(\ell_i = 1\))
+    is equivalent to \((k_i)\)-special soundness, for the same relations.
+    \lean{Verifier.coordinateWiseSpecialSound_ofSpecialSound_iff}
+    \leanok
+    \uses{def:tree_special_soundness}
+\end{theorem}
 
 \subsubsection{Implications Between Security Notions}
 
-We have a lattice of security notions, with knowledge and round-by-round being two strengthenings of soundness.
+\begin{definition}[Guarded Verifier]
+    \label{def:guarded_verifier}
+    A verifier is \textbf{guarded} if there are a Boolean check and a deterministic output map
+    such that, on every statement and full transcript, it returns the output map's value when the
+    check passes and aborts otherwise. Pure verifiers are the special case with the trivially true
+    check. When the output statement type is nonempty, a verifier is guarded exactly when its
+    verdict makes no query to the shared oracle. A \emph{guarded form} carries the check and the
+    output map as data.
+    \lean{Verifier.IsGuarded, Verifier.GuardedForm, Verifier.isGuarded_iff_isTotalQueryBound_zero}
+    \leanok
+    \uses{def:verifier}
+\end{definition}
 
-\begin{theorem}[Knowledge Soundness Implies Soundness]
-    \label{thm:knowledge_soundness_implies_soundness}
-    Knowledge soundness with knowledge error $\epsilon < 1$ implies soundness with the same
-    soundness error $\epsilon$, and for the corresponding input and output languages.
-    \lean{Verifier.knowledgeSoundness_implies_soundness}
-    \uses{def:knowledge_soundness, def:soundness}
-\end{theorem}
+Round-by-round soundness implies soundness, and round-by-round knowledge soundness implies knowledge
+soundness, for guarded verifiers. A state function's terminal condition is checked from a fresh
+oracle state, while the ordinary games run the verifier from whatever oracle state the prover left
+behind, so without the guard the implications fail. The library states no implication from
+knowledge soundness to soundness: the knowledge game fixes the output witness before a randomized
+verifier runs, so the usual argument does not apply.
 
 \begin{theorem}[RBR Soundness Implies Soundness]
     \label{thm:rbr_soundness_implies_soundness}
-    Round-by-round soundness with error function $\epsilon$ implies soundness with error
-    $\sum_i \epsilon(i)$, where the sum is over all challenge rounds $i$.
-    \lean{Verifier.rbrSoundness_implies_soundness}
-    \uses{def:round_by_round_soundness, def:soundness}
+    For a verifier with a guarded form, round-by-round soundness with error function \(\epsilon\)
+    implies soundness with error \(\sum_i \epsilon(i)\), where the sum is over all challenge rounds
+    \(i\), for arbitrary shared-oracle state and provers.
+    \lean{Verifier.GuardedForm.soundness_of_rbrSoundness}
+    \leanok
+    \uses{def:round_by_round_soundness, def:soundness, def:guarded_verifier}
 \end{theorem}
 
 \begin{theorem}[RBR Knowledge Soundness Implies RBR Soundness]
     \label{thm:rbr_knowledge_soundness_implies_rbr_soundness}
-    Round-by-round knowledge soundness with error function $\epsilon$ implies round-by-round
-    soundness with the same error function $\epsilon$.
+    Round-by-round knowledge soundness for relations \(\InputRelation, \OutputRelation\) with error
+    function \(\epsilon\) implies round-by-round soundness for the induced languages (the statements
+    that have some valid witness) with the same error function \(\epsilon\).
     \lean{Verifier.rbrKnowledgeSoundness_implies_rbrSoundness}
+    \leanok
+    \uses{def:round_by_round_knowledge_soundness, def:round_by_round_soundness}
+\end{theorem}
+
+\begin{theorem}[RBR Soundness and RBR Knowledge Soundness Coincide]
+    \label{thm:rbr_soundness_iff_rbr_knowledge_soundness}
+    If the input witness type is nonempty, round-by-round soundness of the induced languages with
+    error function \(\epsilon\) is equivalent to round-by-round knowledge soundness with the same
+    \(\epsilon\). More precisely, this equivalence holds for all relations and all error functions
+    if and only if the input witness type is nonempty, or no input statement, full transcript and
+    output witness exist together. The condition depends neither on the verifier nor on the error.
+    The equivalence uses an unconstrained round-by-round extractor.
+    \lean{Verifier.rbrSoundness_iff_rbrKnowledgeSoundness,
+      Verifier.forall_rbrSoundness_iff_rbrKnowledgeSoundness_iff}
+    \leanok
     \uses{def:round_by_round_knowledge_soundness, def:round_by_round_soundness}
 \end{theorem}
 
 \begin{theorem}[RBR Knowledge Soundness Implies Knowledge Soundness]
     \label{thm:rbr_knowledge_soundness_implies_knowledge_soundness}
-    Round-by-round knowledge soundness with error function $\epsilon$ implies knowledge soundness
-    with error $\sum_i \epsilon(i)$, where the sum is over all challenge rounds $i$.
-    \lean{Verifier.rbrKnowledgeSoundness_implies_knowledgeSoundness}
-    \uses{def:round_by_round_knowledge_soundness, def:knowledge_soundness}
+    For a verifier with a guarded form, round-by-round knowledge soundness with error function
+    \(\epsilon\) implies knowledge soundness with error \(\sum_i \epsilon(i)\), where the sum is over
+    all challenge rounds \(i\). The extractor folds the round-by-round extractor backward along the
+    transcript.
+    \lean{Verifier.GuardedForm.knowledgeSoundness_of_rbrKnowledgeSoundness}
+    \leanok
+    \uses{def:round_by_round_knowledge_soundness, def:knowledge_soundness, def:guarded_verifier}
 \end{theorem}
 
 \subsubsection{Zero-Knowledge}
@@ -706,14 +950,17 @@ We have a lattice of security notions, with knowledge and round-by-round being t
     The simulator should have programming access to the shared oracles and be able to generate
     transcripts that are indistinguishable from real protocol executions.
     \lean{Reduction.Simulator}
+    \leanok
 \end{definition}
 
 \begin{remark}[Zero-Knowledge Definition]
-    We define honest-verifier zero-knowledge as follows: There exists a simulator such that for all
-    (malicious) verifiers, the distributions of transcripts generated by the simulator and the
-    interaction between the verifier and the prover are (statistically) indistinguishable.
-    A full definition will be provided in future versions.
+    \emph{Honest-verifier} zero-knowledge asks for a simulator whose transcripts, on every valid
+    input, are (statistically) indistinguishable from those of the interaction between the honest
+    prover and the honest verifier. Full zero-knowledge asks the same against every (malicious)
+    verifier. Public-coin honest-verifier zero-knowledge is formalized below (\Cref{def:hvzk}); full interactive zero-knowledge is not.
 \end{remark}
+
+\input{oracle_reductions/security/zero-knowledge}
 
 \subsubsection{Oracle-Specific Security}
 
@@ -724,6 +971,7 @@ For oracle reductions, the security definitions are analogous to those for stand
     Completeness of an oracle reduction is the same as for non-oracle reductions, but applied to the
     converted reduction where oracle statements are handled through their interfaces.
     \lean{OracleReduction.completeness}
+    \leanok
     \uses{def:oracle_reduction, def:completeness, def:oracle_verifier_to_verifier}
 \end{definition}
 
@@ -732,6 +980,7 @@ For oracle reductions, the security definitions are analogous to those for stand
     Soundness of an oracle verifier is defined by converting it to a standard verifier and applying
     the standard soundness definition.
     \lean{OracleVerifier.soundness}
+    \leanok
     \uses{def:oracle_verifier, def:soundness, def:oracle_verifier_to_verifier}
 \end{definition}
 
@@ -740,6 +989,7 @@ For oracle reductions, the security definitions are analogous to those for stand
     Knowledge soundness of an oracle verifier is defined by converting it to a standard verifier
     and applying the standard knowledge soundness definition.
     \lean{OracleVerifier.knowledgeSoundness}
+    \leanok
     \uses{def:oracle_verifier, def:knowledge_soundness, def:oracle_verifier_to_verifier}
 \end{definition}
 
@@ -748,6 +998,7 @@ For oracle reductions, the security definitions are analogous to those for stand
     Round-by-round soundness of an oracle verifier is defined by converting it to a standard verifier
     and applying the standard round-by-round soundness definition.
     \lean{OracleVerifier.rbrSoundness}
+    \leanok
     \uses{def:oracle_verifier, def:round_by_round_soundness, def:oracle_verifier_to_verifier}
 \end{definition}
 
@@ -756,168 +1007,247 @@ For oracle reductions, the security definitions are analogous to those for stand
     Round-by-round knowledge soundness of an oracle verifier is defined by converting it to a standard
     verifier and applying the standard round-by-round knowledge soundness definition.
     \lean{OracleVerifier.rbrKnowledgeSoundness}
+    \leanok
     \uses{def:oracle_verifier, def:round_by_round_knowledge_soundness, def:oracle_verifier_to_verifier}
 \end{definition}
 
-By default, the properties we consider are perfect completeness and (straightline) round-by-round knowledge soundness. We can encapsulate these properties into the following typing judgement:
+\subsubsection{State-Restoration Security}\label{sec:state_restoration_security}
 
-\[
-    \Gamma := (\Psi; \Theta; \varSigma; \rho; \mathcal{O}) \vdash \{\mathcal{R}_1\} \quad \langle\mathcal{P}, \mathcal{V}, \mathcal{E}\rangle \quad \{\!\!\{\mathcal{R}_2; \mathsf{St}; \epsilon\}\!\!\}
-\]
+State-restoration security is developed in the interaction layer (\texttt{ArkLib/Interactive}),
+which is meant to replace the legacy oracle-reduction layer used in the rest of this chapter. It
+covers a plain protocol given by an arbitrary protocol tree: each node is a prover message or a
+verifier challenge, and a prover message may choose the rest of the tree, including the number of
+rounds. A challenge never changes the rest of the tree. Each challenge type comes with a uniform
+sampler. The verifier may also query a stateful world oracle. In the
+state-restoration setting the adversary may query the challenge for any input statement and any
+sequence of prover messages that reaches a challenge, in any order and repeatedly, before it
+selects one input and one path of prover messages. A query holds no earlier challenge values: the
+oracle supplies them, and the adversary cannot choose them as part of a prefix.
 
-\subsubsection{State-Restoration Security}
+\begin{definition}[State-Restoration Experiment]
+    \label{def:sr_experiment}
+    A \textbf{challenge node} of the protocol tree is the position of a challenge together with
+    the prover messages that precede it. It contains no challenge: the earlier challenges are read
+    from the oracle's answers at the earlier nodes. A \textbf{restoration key} is a pair of an input
+    statement and a challenge node. The challenge oracle answers each key with a challenge of
+    that node's type, and is implemented as a lazily sampled random oracle starting from an
+    empty cache.
 
-\begin{definition}[State-Restoration Soundness]
-    \label{def:sr_soundness}
-    \textbf{State-restoration soundness} is a security notion where the adversarial prover has access to
-    challenge oracles that can return the $i$-th challenge for any round $i$, given the input statement
-    and the transcript up to that point. This models stronger adversaries in the programmable random
-    oracle model or when challenges can be computed deterministically.
+    A \textbf{state-restoration adversary} is an oracle computation with access to private coins,
+    the world oracle and the challenge oracle. It queries adaptively, then selects an input
+    statement \(z\), a path of prover messages through the tree, and an output. Its query budget
+    \(Q\) bounds the queries that a counting predicate selects; the theorems below require the
+    predicate to count every query to the challenge oracle, and it may count other queries too.
+    Under that requirement an adversary with budget \(Q\) makes at most \(Q\) challenge-oracle
+    queries, and repeated queries count again. The experiment then completes the selected
+    path: at each challenge node of the path, in order, it queries the same oracle at the key of
+    \(z\) and that node. The verifier runs on \(z\) and the completed view, may query the world
+    oracle, and returns either a rejection or an output statement. The experiment records the
+    adversary's and the verifier's public queries.
 
-    A verifier satisfies state-restoration soundness if for all input statements not in the language,
-    for all witnesses, and for all state-restoration provers, the probability that the verifier
-    outputs a statement in the output language is bounded by the soundness error.
-
-    \emph{Note: This definition is currently under development in the Lean formalization.}
-    % \lean{Verifier.srSoundness}
+    The game is an unsalted tree variant of the state-restoration games for IPs and IOPs in
+    \cite[Definitions~13.2.1 and~23.2.1]{ChiesaYogev2024} and of
+    \cite[Definitions~3.12--3.14]{CO25}. Those games key each challenge by a prefix that includes
+    a separate prover-chosen salt field per round. The prover may reuse a salt or choose it from
+    earlier answers, and two moves that differ only in salt can receive different answers there.
+    This game adds no salt: a key holds only the input statement and the challenge node. At a
+    fixed input and fixed preceding prover messages, a salt outside the messages cannot change the
+    key. A protocol can instead encode the salt in a prover message, and the salt then changes
+    every later challenge node. Take the alternating tree of a cited protocol's messages and
+    challenges, with a fixed number of rounds, the same inputs and alphabets, and empty salts.
+    Then the keys of the cited games and of this game correspond one to one, but no theorem proves
+    that this game specializes to the cited ones.
+    \lean{Interactive.keyedChallengeSpec,
+      Interactive.SRProver,
+      Interactive.complete,
+      Interactive.srGame,
+      Interactive.SROutcome}
+    \leanok
 \end{definition}
 
-\begin{definition}[State-Restoration Knowledge Soundness]
-    \label{def:sr_knowledge_soundness}
-    \textbf{State-restoration knowledge soundness} extends state-restoration soundness with the
-    requirement that there exists a straightline extractor that can recover valid witnesses from
-    any state-restoration prover that convinces the verifier.
+\begin{definition}[State-Restoration Soundness and Knowledge Soundness]
+    \label{def:interaction_sr_notions}
+    A verifier has \textbf{state-restoration soundness} error \(\epsilon\) against adversaries with
+    budget \(Q\), for an input language and an output language, if for every such adversary the
+    probability that it selects an input outside the input language and the verifier accepts with
+    an output in the output language is at most \(\epsilon\).
 
-    Equivalently, for every state-restoration prover, the probability that the prover outputs a
-    valid output witness and induces an accepting verifier output, while the extractor fails to
-    produce any valid input witness, is bounded by the state-restoration knowledge-soundness error.
-    The extractor is partial in the Lean formalization, so extractor failure counts as a bad event
-    on accepting executions.
+    The adversary's output carries a payload. An optional \textbf{payload reader} reads a decoded
+    output witness from the payload, the accepted output and the completed view, and a map
+    \texttt{readWitness} converts a decoded witness into the extractor's input type. A
+    \textbf{state-restoration extractor} is straight line: it receives the input statement, the
+    selected path, the completed view, the converted witness and both public query logs, and it
+    may draw private coins and query the world and the challenge oracle, sharing their state with
+    the game. A verifier has \textbf{state-restoration knowledge soundness} error \(\epsilon\)
+    at budget \(Q\) if some extractor works for every adversary with budget \(Q\): extraction
+    does not change the joint distribution of the input and the outcome, and the following event
+    has probability at most \(\epsilon\). The verifier accepts an output that, with the decoded
+    witness, lies in the output relation, and extraction fails: the extractor returns no witness,
+    or returns a witness whose pair with the input is not in the input relation.
 
-    \lean{Verifier.StateRestoration.knowledgeSoundness}
+    The definition places no time bound on the extractor and allows a different extractor at each
+    budget. In \cite[Definition~13.2.3]{ChiesaYogev2024}, one time-bounded probabilistic extractor
+    works for all salt sizes, instance bounds, budgets and deterministic provers. It receives the
+    instance, the prover messages, the salts, the verifier messages and the move-response trace.
+    \lean{Interactive.Verifier.srModel,
+      Interactive.Verifier.srSoundness,
+      Interactive.SRExtractor,
+      Interactive.Verifier.srKnowledgeSoundnessWith,
+      Interactive.Verifier.srKnowledgeSoundness}
+    \leanok
+    \uses{def:sr_experiment}
 \end{definition}
 
+\begin{definition}[Round-by-Round Knowledge Certificate in the Interaction Layer]
+    \label{def:interaction_knowledge_certificate}
+    For an input \(z\), an \textbf{interaction-layer round-by-round extractor} assigns to each
+    transcript prefix a knowledge state (a witness type with a validity predicate) and a named
+    map that transports a later witness one step backward. A prefix records the earlier
+    challenge values; a challenge node does not. Only the error is indexed by challenge
+    nodes. It is \emph{prover preserving} if prover
+    messages cannot make an invalid witness valid under these maps. It is \emph{locally bounded}
+    with error \(\epsilon_c\) at challenge node \(c\) if, at every authored transcript prefix
+    ending at \(c\), including prefixes of probability zero in an honest run, the
+    probability over the fresh uniform challenge that some later witness is valid while its
+    backward image is invalid is at most \(\epsilon_c\). A \emph{knowledge certificate} bundles
+    such an extractor with these two properties; a \emph{measured} certificate adds a budgeted
+    program for each extraction stage.
+    \lean{Interactive.KnowledgeStateFunction,
+      Interactive.KnowledgeStateFunction.LocallyBounded,
+      Interactive.KnowledgeStateFunction.LocallyBoundedOfNodes,
+      Interactive.rbrKnowledgeSoundness,
+      Interactive.MeasuredKnowledgeStateFunction}
+    \leanok
+    \uses{def:sr_experiment}
+\end{definition}
 
-% We can now define properties of interactive reductions. The two main properties we consider in this
-% project are completeness and various notions of soundness. We will cover zero-knowledge at a later
-% stage.
+\begin{theorem}[Round-by-Round Soundness Implies State-Restoration Soundness]
+    \label{thm:sr_soundness}
+    Suppose the verifier is round-by-round sound with error \(\epsilon_c\) at each challenge node
+    \(c\), under uniform challenges, for an input language and an output language. Consider an
+    adversary that makes at most \(Q\) challenge-oracle queries, counted as in
+    \Cref{def:sr_experiment}. The probability that it selects an input outside the input language
+    and the verifier accepts with an output in the output language is at most
+    \begin{equation*}
+        Q \cdot \sup_c \epsilon_c + \sup_{\text{paths } p} \sum_{c \text{ on } p} \epsilon_c .
+    \end{equation*}
+    If every node error is at most \(e\) and every path meets at most \(k\) challenge nodes, the
+    error is at most \((Q + k) \cdot e\).
+    \lean{Interactive.Verifier.srSoundness_of_rbrSoundness,
+      Interactive.Verifier.srSoundness_of_rbrSoundness_uniform,
+      Interactive.srError_le_uniform}
+    \leanok
+    \uses{def:interaction_sr_notions}
+\end{theorem}
+\begin{proof}
+    \leanok
+    Suppose the input is outside the input language and the verifier accepts the completed
+    transcript with an output in the output language. The round-by-round state is false at the
+    root, because a true root state puts the input in the language. It is true at the leaf,
+    because at a false leaf state the verifier cannot accept with an output in the output
+    language. Prover messages keep a false state false. The completed path therefore contains a
+    challenge at which the state flips from false to true. The key of that challenge depends only
+    on the input and the earlier prover messages, and the earlier challenges come from earlier
+    keys. Resampling its answer therefore leaves the state before it unchanged. The
+    resampled answer is bad with probability at most the node error. Charge each challenge-oracle
+    query the error of its node: the adversary's at most \(Q\) queries cost at most
+    \(Q \cdot \sup_c \epsilon_c\), and completion queries each challenge node of the selected path
+    once, costing at most the path sum.
+\end{proof}
 
-% First, for completeness, this is essentially probabilistic Hoare-style conditions on the execution
-% of the oracle reduction (with the honest prover and verifier). In other words, given a predicate on
-% the initial context, and a predicate on the final context, we require that if the initial predicate
-% holds, then the final predicate holds with high probability (except for some \emph{completeness}
-% error).
+\begin{theorem}[State-Restoration Knowledge Soundness]
+    \label{thm:sr_knowledge_soundness}
+    Suppose the verifier is round-by-round knowledge sound with error \(\epsilon_c\) at each
+    challenge node \(c\), under uniform challenges: there is a knowledge certificate, locally
+    bounded with these node errors, whose terminal witnesses are valid when the verifier can accept
+    with an output related to them by the terminal relation. Its states need not coincide with the
+    relations at the endpoints. Two one-way implications connect them: a true root state yields,
+    through the root extraction map, a witness in the input relation; and a valid terminal witness
+    yields, through the leaf map, a true state at the leaf.
 
-% \begin{definition}[Completeness]
-%     \label{def:completeness}
-%     \lean{Reduction.completeness}
-%     \uses{def:oracle_reduction}
-% \end{definition}
+    Suppose also that a \textbf{terminal decoder} maps the converted witness of
+    \Cref{def:interaction_sr_notions} to an optional terminal witness, and that it is compatible
+    with the output relation: for every input statement \(z\), every transcript \(\tau\), every
+    output \(t\) that the verifier, from some world state, can accept on \(z\) and \(\tau\),
+    and every external witness \(w\) with \((t, w)\) in the output relation, decoding
+    \(\texttt{readWitness}(w)\) succeeds and gives a terminal witness related to \(t\) by the
+    terminal relation. The condition covers every such \(w\), not only the witnesses that the
+    payload reader returns. The theorem needs it. Take a verifier with no challenges that accepts,
+    an empty input relation, an empty terminal relation and a knowledge state that is false
+    everywhere. The other conditions hold and the bound is zero, yet extraction fails with
+    probability one against an adversary whose output lies in a nonempty output relation.
+    Consider adversaries that make at most \(Q\) challenge-oracle queries, counted as in
+    \Cref{def:sr_experiment}. Then the completed-view extractor, which decodes the converted
+    witness and runs the named backward maps along the completed transcript, gives
+    state-restoration knowledge soundness at every budget \(Q\) with error
+    \begin{equation*}
+        Q \cdot \sup_c \epsilon_c + \sup_{\text{paths } p} \sum_{c \text{ on } p} \epsilon_c .
+    \end{equation*}
+    With node errors at most \(e\) and at most \(k\) challenge nodes per path, the error is at
+    most \((Q + k) \cdot e\). The extractor uses no oracle and neither query log. When backward
+    extraction, on every successful decode with valid acceptance, equals a given function of the
+    input and the prover messages, the deterministic extractor that applies this function has the
+    same error. It has the prover-message form of \cite[Construction~31.3.2]{ChiesaYogev2024}.
+    \lean{Interactive.KnowledgeStateFunction.srExtractor,
+      Interactive.Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness,
+      Interactive.Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors,
+      Interactive.Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness,
+      Interactive.Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform,
+      Interactive.Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness}
+    \leanok
+    \uses{def:interaction_sr_notions, def:interaction_knowledge_certificate}
+\end{theorem}
+\begin{proof}
+    \leanok
+    Suppose the verifier accepts with an output related to the decoded output witness, and
+    extraction fails. By the compatibility condition, the terminal decoder gives a valid terminal
+    witness, whose state at the leaf is true.
+    The state at the root is false, because a true root state would give a witness in the input
+    relation. Prover messages carry a true state backward to a true state. The completed path
+    therefore contains a challenge at which the knowledge state switches from false to true.
+    The rest of the argument follows \Cref{thm:sr_soundness}, with one difference. Backward
+    extraction gives the witness at which the knowledge state switches, and that witness can depend
+    on the answer at the switching challenge and on the whole later transcript. Resampling the
+    key's answer fixes the history of the prefix and the witness predicate at the prefix, which
+    depend only on strictly earlier keys. The local bound then controls the event that some later
+    witness makes the step bad: the state before the challenge is false at the witness given by the
+    extraction step, and the state after it is true. This event contains the actual switch. Because
+    it covers every later witness, the proof holds for a completion that the adversary chooses
+    adaptively after seeing the answer. Charging each query its node error gives the bound.
+\end{proof}
 
-% Almost all oracle reductions we consider actually satisfy \emph{perfect completeness}, which
-% simplifies the proof obligation. In particular, this means we only need to show that no matter what challenges are chosen, the verifier will always accept given messages from the honest prover.
+An oracle verifier enters the game through its plain form, which reads oracle messages as values
+and whose accepted output is the output statement together with the data of the output oracles.
+For an oracle protocol with uniform challenges and no world oracle,
+\texttt{Choreo.srKnowledgeSoundness\_of\_rbrKnowledgeSoundness} states the
+\((Q + k) \cdot e\) bound of \Cref{thm:sr_knowledge_soundness} for that plain verifier.
+The interaction layer has one state-restoration game, the unsalted tree variant of
+\Cref{def:sr_experiment}. The former game with a separate prover-chosen salt field per round has
+no dedicated theorem now. For a fixed number of rounds, the bounds of \Cref{thm:sr_soundness} and
+\Cref{thm:sr_knowledge_soundness} have the form of those of
+\cite[Theorems~31.2.1 and~31.3.1]{ChiesaYogev2024} with \(t = Q\). The bounds correspond, but
+no theorem derives the cited theorems from them. No interaction-layer state-restoration theorem
+carries a measured extractor. The bound concerns the interaction-layer verifier. In the
+interaction layer, \texttt{Verifier.fiatShamir\_knowledgeSoundness\_of\_rbrKnowledgeSoundness}
+transfers the uniform bound to the Fiat--Shamir transform. It states that one extractor works at
+every budget, and builds that extractor inside its proof from the completed-view extractor. That
+transform is separate from the legacy transform with one salt string of
+\Cref{sec:fiat_shamir_security}, and the BCS transform has no such result yet.
+\texttt{docs/design/00-current-status.md} records the status of the interaction layer.
 
-% For soundness, we need to consider different notions. These notions differ in two main aspects:
-% \begin{itemize}
-%     \item Whether we consider the plain soundness, or knowledge soundness. The latter relies on the
-%     notion of an \emph{extractor}.
-%     \item Whether we consider plain, state-restoration, round-by-round, or rewinding notion of
-%     soundness.
-% \end{itemize}
+\subsubsection{Query bounds}
 
-% We note that state-restoration knowledge soundness is necessary for the security of the SNARK
-% protocol obtained from the oracle reduction after composing with a commitment scheme and applying
-% the Fiat-Shamir transform. It in turn is implied by either round-by-round knowledge soundness, or
-% special soundness (via rewinding). At the moment, we only care about non-rewinding soundness, so mostly we will care about round-by-round knowledge soundness.
+\begin{definition}[Counted prover queries]
+  \label{def:counted_queries}
+An argument prover is \emph{\(\CountedQueryBound\)-query} if it makes at most   \(\CountedQueryBound\) calls to the oracles designated by the experiment in every   execution, for every sequence of oracle replies and private choices; repeated   queries count again. Private coins do not contribute to the count.
+  \lean{OracleComp.publicQuerySelector, Verifier.StateRestoration.isSrChallengeMove}
+  \leanok
+\end{definition}
 
-% \begin{definition}[Soundness]
-%     \label{def:soundness}
-%     \lean{Verifier.soundness}
-%     \uses{def:oracle_reduction}
-% \end{definition}
+\subsubsection{Adaptive NARG soundness and knowledge soundness}
 
-% A (straightline) extractor for knowledge soundness is a deterministic algorithm that takes in the output public context after executing the oracle reduction, the side information (i.e. log of oracle queries from the malicious prover) observed during execution, and outputs the witness for the input context.
+\input{oracle_reductions/security/adaptive-narg}
 
-% Note that since we assume the context is append-only, and we append only the public (or oracle)
-% messages obtained during protocol execution, it follows that the witness stays the same throughout
-% the execution.
+\subsubsection{State-restoration security}
 
-% \begin{definition}[Knowledge Soundness]
-%     \label{def:knowledge_soundness}
-%     \lean{Verifier.knowledgeSoundness}
-%     \uses{def:oracle_reduction}
-% \end{definition}
-
-% To define round-by-round (knowledge) soundness, we need to define the notion of a \emph{state function}. This is a (possibly inefficient) function $\mathsf{StateF}$ that, for every challenge sent by the verifier, takes in the transcript of the protocol so far and outputs whether the state is doomed or not. Roughly speaking, the requirement of round-by-round soundness is that, for any (possibly malicious) prover $P$, if the state function outputs that the state is doomed on some partial transcript of the protocol, then the verifier will reject with high probability.
-
-% \begin{definition}[State Function]
-%     \label{def:state_function}
-%     \lean{Verifier.StateFunction}
-% \end{definition}
-
-% \begin{definition}[Round-by-Round Soundness]
-%     \label{def:round_by_round_soundness}
-%     \lean{Verifier.rbrSoundness}
-%     \uses{def:oracle_reduction}
-% \end{definition}
-
-% \begin{definition}[Round-by-Round Knowledge Soundness]
-%     \label{def:round_by_round_knowledge_soundness}
-%     \lean{Verifier.rbrKnowledgeSoundness}
-%     \uses{def:oracle_reduction}
-% \end{definition}
-
-% \textbf{PL Formalization.} We write our definitions in PL notation in~\Cref{fig:type-defs}. The set of types $\Type$ is the same as Lean's dependent type theory (omitting universe levels); in particular, we care about basic dependent types (Pi and Sigma), finite natural numbers, finite fields, lists, vectors, and polynomials.
-
-% \begin{figure}[t]
-%     \[\begin{array}{rcl}
-%         % Basic types
-%         \mathsf{Type} &::=& \mathsf{Unit} \mid \mathsf{Bool} \mid \mathbb{N} \mid \mathsf{Fin}\; n \mid \mathbb{F}_q \mid \mathsf{List}\;(\alpha : \mathsf{Type}) \mid (i : \iota) \to \alpha\; i \mid (i : \iota) \times \alpha\; i \mid \dots \\[1em]
-%         % Protocol message types
-%         \mathsf{Dir} &::=& \mathsf{P2V.Pub} \mid \mathsf{P2V.Orac} \mid \mathsf{V2P} \\
-%         \mathsf{OI}\; (\mathrm{M} : \Type) &::=& \langle \mathrm{Q}, \mathrm{R}, \mathrm{M} \to \mathrm{Q} \to \mathrm{R} \rangle \\
-%         % Protocol type signature
-%         \pSpec\; (n : \mathbb{N}) &::=& \mathsf{Fin}\; n \to (d : \mathsf{Dir}) \times (M : \Type) \times (\mathsf{if}\; d = \mathsf{P2V.Orac} \; \mathsf{then} \; \mathsf{OI}(M) \; \mathsf{else} \; \mathsf{Unit}) \\
-%         % Oracle type signature
-%         \oSpec \; (\iota : \mathsf{Type}) &::=& (i : \iota) \to \mathsf{dom}\; i \times \mathsf{range}\; i \\[1em]
-%         % Contexts
-%         \varSigma &::=& \emptyset \mid \varSigma \times \Type \\
-%         \Omega &::=& \emptyset \mid \Omega \times \langle \mathrm{M} : \Type, \mathsf{OI}(\mathrm{M}) \rangle \\
-%         \Psi &::=& \emptyset \mid \Psi \times \Type\\
-%     \end{array}\]
-%     \[\begin{array}{rcl}
-%         \Gamma &::=& (\Psi; \Omega; \varSigma; \rho; \mathcal{O})\\
-%         \mathsf{OComp}^{\mathcal{O}}\; (\alpha : \Type) &::=& \mid\; \mathsf{pure}\; (a : \alpha) \\
-%         && \mid\; \mathsf{queryBind}\;(i : \iota)\; (q : \mathsf{dom}\; i)\; (k : \mathsf{range}\; i \to \mathsf{OComp}^{\mathcal{O}}\; \alpha) \\
-%         && \mid\; \mathsf{fail} \\[1em]
-%         \tau_{\mathsf{P}}(\Gamma) &::=& (i : \mathsf{Fin}\; n) \to (h : (\rho \; i).\mathsf{fst} = \mathsf{P2V}) \to \\
-%         && \varSigma \to \Omega \to \Psi \to \rho_{[:i]} \to \mathsf{OComp}^{\mathcal{O}}\;\left( (\rho \; i).\mathsf{snd}\right) \\[1em]
-
-%         \tau_{\mathsf{V}}(\Gamma) &::=& \varSigma \to (\rho.\mathsf{Chals}) \to \mathsf{OComp}^{\mathcal{O} :: \OI(\Omega) :: \OI(\rho.\mathsf{Msg.Orac})}\; \mathsf{Unit} \\[1em]
-%         \tau_{\mathsf{E}}(\Gamma) &::=& \varSigma \to \Omega \to \rho.\mathsf{Transcript} \to \calO.\mathsf{QueryLog} \to \Psi
-%     \end{array}\]
-%     \caption{Type definitions for interactive oracle reductions}
-%     \label{fig:type-defs}
-% \end{figure}
-
-% Using programming language notation, we can express an interactive oracle reduction as a typing judgment:
-% \[
-%     \Gamma := (\Psi; \Theta; \varSigma; \rho; \mathcal{O}) \vdash \mathcal{P} : \tau_{\mathsf{P}}(\Gamma), \; \mathcal{V} : \tau_{\mathsf{V}}(\Gamma)
-% \]
-% where:
-% \begin{itemize}
-%     \item $\Psi$ represents the witness (private) inputs
-%     \item $\Theta$ represents the oracle inputs
-%     \item $\varSigma$ represents the public inputs (i.e. statements)
-%     \item $\mathcal{O} : \oSpec\; \iota$ represents the shared oracle
-%     \item $\rho : \pSpec\; n$ represents the protocol type signature
-%     \item $\mathcal{P}$ and $\mathcal{V}$ are the prover and verifier, respectively, being of the given types $\tau_{\mathsf{P}}(\Gamma)$ and $\tau_{\mathsf{V}}(\Gamma)$.
-% \end{itemize}
-
-% To exhibit valid elements for the prover and verifier types, we will use existing functions in the ambient programming language (e.g. Lean).
-
-% By default, the properties we consider are perfect completeness and (straightline) round-by-round knowledge soundness. We can encapsulate these properties into the following typing judgement:
-
-% \[
-%     \Gamma := (\Psi; \Theta; \varSigma; \rho; \mathcal{O}) \vdash \{\mathcal{R}_1\} \quad \langle\mathcal{P}, \mathcal{V}, \mathcal{E}\rangle \quad \{\!\!\{\mathcal{R}_2; \mathsf{St}; \epsilon\}\!\!\}
-% \]
+\input{oracle_reductions/security/state-restoration}

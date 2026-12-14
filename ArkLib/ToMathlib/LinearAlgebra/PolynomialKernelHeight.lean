@@ -32,15 +32,16 @@ chosen primitive: its coordinates generate the unit ideal of `F[X]`.
 
 * `Matrix.exists_ne_zero_mulVec_eq_zero_degreeLT` uses arbitrary finite row and column index
   types and records the bound as membership in `Polynomial.degreeLT`, including for zero
-  coordinates. `Matrix.exists_ne_zero_mulVec_eq_zero_natDegree_le` is the exact natural-degree
-  interface of the source theorem.
+  coordinates. `Matrix.exists_ne_zero_mulVec_eq_zero_natDegree_le` is its natural-degree form.
 * `Matrix.exists_ne_zero_mulVec_eq_zero_degreeLT_of_rank_le` replaces the row count by an upper
   bound `s` on the rank of `M.map φ`, for any injective ring homomorphism `φ` from `F[X]` to a
   field. `Matrix.exists_ne_zero_mulVec_eq_zero_natDegree_le_of_rank_le` is its natural-degree
   form.
+* `Matrix.exists_primitive_kernel_vector_degreeLT`: dividing a nonzero polynomial kernel vector by
+  the gcd of its coordinates gives a primitive kernel vector that keeps every coordinate in its
+  own `degreeLT` budget.
 * `Matrix.exists_primitive_ne_zero_mulVec_eq_zero_degreeLT_of_rank_le` adds to the rank form the
   conclusion that the coordinates of the kernel vector generate the unit ideal.
-
 ## Proof outline
 
 The row-count theorem treats the bounded coefficients of the kernel vector as scalar unknowns.
@@ -51,32 +52,16 @@ dimension, so rank-nullity supplies a nonzero vector in its kernel.
 For the rank form, `Matrix.exists_rows_submatrix_mulVec_eq_zero_iff` selects `rank (M.map φ)`
 rows of `M` with the same right kernel as `M`. The row-count theorem applies to this submatrix,
 and the resulting bound is at most the bound for `s` because `r * b / (c - r)` is monotone in
-`r` for `r < c`. For the primitive form, `Matrix.exists_primitive_kernel_vector_eq_smul` writes
-the kernel vector as `g • u` with `g ≠ 0` and `u` primitive, and
-`Polynomial.mem_degreeLT_of_mul_left` (in `ArkLib.ToMathlib.Polynomial.DegreeLT`) transfers the
-degree bound from `g * u j` to `u j`. The natural-degree forms follow from the `degreeLT` forms
-by `Polynomial.natDegree_le_of_mem_degreeLT_succ`.
+`r` for `r < c`. For the primitive form, `Matrix.exists_primitive_kernel_vector_degreeLT` applies
+`Matrix.exists_primitive_kernel_vector_eq_smul`, which writes the kernel vector as `g • u` with
+`g ≠ 0` and `u` primitive, and `Polynomial.mem_degreeLT_of_mul_left` (in
+`ArkLib.ToMathlib.Polynomial.DegreeLT`) transfers the degree bound from `g * u j` to `u j`.
+The natural-degree forms follow from the `degreeLT` forms by
+`Polynomial.natDegree_le_of_mem_degreeLT_succ`.
 
 ## References
 
-The theorem family is extracted and generalized from `ArkLib.ToMathlib.LinearAlgebra` at
-immutable source revision `a5aa2677fee4e3a79d6bb05136631cce4a08587d`. The row-count theorem
-generalizes `Matrix.exists_ne_zero_mulVec_eq_zero_natDegree_le` in
-`PolynomialKernelHeight.lean`. The rank forms generalize
-`Matrix.exists_ne_zero_mulVec_eq_zero_natDegree_le_of_rank_eq` in the same file and
-`Matrix.exists_primitive_ne_zero_mulVec_eq_zero_natDegree_le_of_rank_eq` in
-`PrimitivePolynomialKernel.lean`. Those source theorems fix the rank to be exactly `s`, measure it
-over `RatFunc F`, and use `Fin` indices, so a caller with only `rank ≤ r` had to prove the
-monotonicity of the bound itself. The source's row-count primitive theorem
-`Matrix.exists_primitive_ne_zero_mulVec_eq_zero_natDegree_le` is the primitive rank form with
-`s := Fintype.card rows` and the rank bound `Matrix.rank_le_card_height`.
-
-The shifted and column families of the same revision remain to be ported:
-`Matrix.exists_ne_zero_mulVec_eq_zero_shifted_degreeLT` and
-`Matrix.exists_primitive_mulVec_eq_zero_of_shifted_surplus` in `ShiftedDegreeKernel.lean`, and
-`Matrix.exists_ne_zero_mulVec_eq_zero_column_degreeLT`,
-`Matrix.exists_ne_zero_mulVec_eq_zero_column_degreeLT_of_rank`, and
-`Matrix.exists_primitive_mulVec_eq_zero_of_column_surplus` in `ColumnDegreeKernel.lean`.
+* [DKT26]
 -/
 
 @[expose] public section
@@ -148,8 +133,7 @@ theorem exists_ne_zero_mulVec_eq_zero_degreeLT {rows cols : Type*}
     exact Polynomial.natDegree_sum_le_of_forall_le Finset.univ _ fun j _ ↦ hproduct i j
   have hmulVec : M *ᵥ v = 0 := by
     funext i
-    apply Polynomial.ext
-    intro k
+    ext k : 2
     by_cases hk : k < h + b + 1
     · let k' : Fin (h + b + 1) := ⟨k, hk⟩
       have hzero := congrFun (congrFun (LinearMap.mem_ker.mp hc) i) k'
@@ -250,6 +234,25 @@ theorem exists_ne_zero_mulVec_eq_zero_natDegree_le_of_rank_le {rows cols K : Typ
     exists_ne_zero_mulVec_eq_zero_degreeLT_of_rank_le M hdeg φ hφ hrank hs
   exact ⟨v, hv, hMv, fun j ↦ Polynomial.natDegree_le_of_mem_degreeLT_succ (hvdegree j)⟩
 
+/-- Primitive normalization of a polynomial kernel vector preserves per-coordinate degree budgets.
+
+Let `v ≠ 0` satisfy `M *ᵥ v = 0` and `v j ∈ Polynomial.degreeLT F (slots j)` for every `j`. Then
+some `u ≠ 0` with `M *ᵥ u = 0` has `u j ∈ Polynomial.degreeLT F (slots j)` for every `j` and
+`Ideal.span (Set.range u) = ⊤`. The vector `u` is `v` divided by the gcd of its coordinates, so
+each `v j` is a nonzero multiple of `u j` and its degree bound passes to `u j`. The budgets may
+differ between coordinates, and a budget `slots j = 0` (which forces `v j = 0`) also forces
+`u j = 0`. The hypothesis `v ≠ 0` is needed because the zero vector has no primitive multiple.
+The row index type is arbitrary. -/
+theorem exists_primitive_kernel_vector_degreeLT {rows cols : Type*} [Fintype cols]
+    (M : Matrix rows cols F[X]) (slots : cols → ℕ) {v : cols → F[X]} (hv : v ≠ 0)
+    (hMv : M *ᵥ v = 0) (hvdegree : ∀ j, v j ∈ Polynomial.degreeLT F (slots j)) :
+    ∃ u : cols → F[X],
+      u ≠ 0 ∧ M *ᵥ u = 0 ∧ (∀ j, u j ∈ Polynomial.degreeLT F (slots j)) ∧
+        Ideal.span (Set.range u) = ⊤ := by
+  classical
+  obtain ⟨g, u, hg, rfl, hu, hMu, hspan⟩ := M.exists_primitive_kernel_vector_eq_smul hv hMv
+  exact ⟨u, hu, hMu, fun j ↦ Polynomial.mem_degreeLT_of_mul_left hg (hvdegree j), hspan⟩
+
 /-- A polynomial matrix whose rank is below its column count has a primitive right-kernel vector
 of uniformly bounded degree.
 
@@ -258,15 +261,13 @@ vector can also be chosen with `Ideal.span (Set.range v) = ⊤`: its coordinates
 factor of positive degree. The degree budget is the same `degreeLT` bound, so zero coordinates
 and the case `s = 0` behave as in that theorem.
 
-The immutable source states primitivity together with the specialization clause
-`∀ {E} [Field E] (ι : F →+* E) (z : E), (fun j ↦ (v j).eval₂ ι z) ≠ 0`. That clause follows from
-the unit-ideal conclusion: apply `Ideal.comp_ne_zero_of_span_range_eq_top` with
-`φ := Polynomial.eval₂RingHom ι z`, whose target `E` is nontrivial.
+The unit-ideal conclusion implies the specialization clause
+`∀ {E} [Field E] (ι : F →+* E) (z : E), (fun j ↦ (v j).eval₂ ι z) ≠ 0`: apply
+`Ideal.comp_ne_zero_of_span_range_eq_top` with `φ := Polynomial.eval₂RingHom ι z`, whose target
+`E` is nontrivial.
 
-The row-count primitive form of the source,
-`Matrix.exists_primitive_ne_zero_mulVec_eq_zero_natDegree_le`, is the case
-`s := Fintype.card rows` with `hrank := Matrix.rank_le_card_height (M.map φ)`, which needs a
-`Fintype` instance on the rows. -/
+The row-count primitive form is the case `s := Fintype.card rows` with
+`hrank := Matrix.rank_le_card_height (M.map φ)`, which needs a `Fintype` instance on the rows. -/
 theorem exists_primitive_ne_zero_mulVec_eq_zero_degreeLT_of_rank_le {rows cols K : Type*}
     [Finite rows] [Fintype cols] [Field K] {b s : ℕ}
     (M : Matrix rows cols F[X]) (hdeg : ∀ i j, (M i j).natDegree ≤ b)
@@ -276,10 +277,8 @@ theorem exists_primitive_ne_zero_mulVec_eq_zero_degreeLT_of_rank_le {rows cols K
       v ≠ 0 ∧ M *ᵥ v = 0 ∧
         (∀ j, v j ∈ Polynomial.degreeLT F (s * b / (Fintype.card cols - s) + 1)) ∧
           Ideal.span (Set.range v) = ⊤ := by
-  classical
   obtain ⟨v, hv, hMv, hvdegree⟩ :=
     exists_ne_zero_mulVec_eq_zero_degreeLT_of_rank_le M hdeg φ hφ hrank hs
-  obtain ⟨g, u, hg, rfl, hu, hMu, hspan⟩ := M.exists_primitive_kernel_vector_eq_smul hv hMv
-  exact ⟨u, hu, hMu, fun j ↦ Polynomial.mem_degreeLT_of_mul_left hg (hvdegree j), hspan⟩
+  exact exists_primitive_kernel_vector_degreeLT M _ hv hMv hvdegree
 
 end Matrix

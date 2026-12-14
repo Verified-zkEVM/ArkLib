@@ -30,7 +30,7 @@ structure ProverStateRound0
 where
   α : Fin num_sumcheck_rounds → F
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
-  h_hat_k : F⦃≤ 2 * deg⦄[X]
+  sumcheck_target : F
   ω_hat : F⦃≤ deg⦄[X Fin (num_vars + 1)]
 
 open Polynomial MvPolynomial in
@@ -47,7 +47,7 @@ where
   g : (domain.subdomain num_sumcheck_rounds) → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
   ω_hat : F⦃≤ deg⦄[X Fin (num_vars + 1)]
-  h_hat_k : F⦃≤ 2 * deg⦄[X]
+  sumcheck_target : F
 
 open Polynomial MvPolynomial in
 structure ProverStateRound2
@@ -62,7 +62,7 @@ where
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
   g : (domain.subdomain num_sumcheck_rounds) → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
-  h_hat_k : F⦃≤ 2 * deg⦄[X]
+  sumcheck_target : F
   ω_hat : F⦃≤ deg⦄[X Fin (num_vars + 1)]
   z0 : Fin (num_vars - num_sumcheck_rounds) → F
 
@@ -79,7 +79,7 @@ where
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
   g : (domain.subdomain num_sumcheck_rounds) → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
-  h_hat_k : F⦃≤ 2 * deg⦄[X]
+  sumcheck_target : F
   ω_hat : F⦃≤ deg⦄[X Fin (num_vars + 1)]
   y : F
   z0 : Fin (num_vars - num_sumcheck_rounds) → F
@@ -99,7 +99,7 @@ where
   g : (domain.subdomain num_sumcheck_rounds) → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
   γ : F
-  h_hat_k : F⦃≤ 2 * deg⦄[X]
+  sumcheck_target : F
   ω_hat : F⦃≤ deg⦄[X Fin (num_vars + 1)]
   y : F
   zs : Fin (num_queries + 1) → Fin (num_vars - num_sumcheck_rounds) → F
@@ -188,12 +188,11 @@ noncomputable def foldProver
   (num_vars : ℕ)
   {deg : ℕ} [NeZero deg]
   (num_sumcheck_rounds : Fin (num_vars + 1))
-  (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
   (num_queries : ℕ) :
   OracleProver
     oSpec
     (Statement F num_vars deg × Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
-    (OracleStatementMid domain deg)
+    (OracleStatementPre domain)
     (WitnessPreSumcheck F num_vars)
     (Statement F (num_vars - num_sumcheck_rounds) deg)
     (OracleStatementPre (Domain.CosetFftDomain.subdomain domain num_sumcheck_rounds.1))
@@ -210,12 +209,11 @@ where
   input ins :=
     let whir_statement := ins.1.1.1
     let sumcheck_statement := ins.1.1.2
-    let oracle_statement := ins.1.2
     let witness := ins.2
     {
       α := sumcheck_statement.challenges
       f_hat := witness.f_hat
-      h_hat_k := oracle_statement .SumcheckResult
+      sumcheck_target := sumcheck_statement.target
       ω_hat := whir_statement.weightPolynomial
     }
 
@@ -241,7 +239,7 @@ where
         f_hat := f_hat
         g := g
         g_hat := g_hat
-        h_hat_k := state.h_hat_k
+        sumcheck_target := state.sumcheck_target
         ω_hat := state.ω_hat
       }
       return (msg, newState)
@@ -256,7 +254,7 @@ where
         f_hat := state.f_hat
         g := state.g
         g_hat := state.g_hat
-        h_hat_k := state.h_hat_k
+        sumcheck_target := state.sumcheck_target
         ω_hat := state.ω_hat
         y := y0
         z0 := state.z0
@@ -276,7 +274,7 @@ where
           f_hat := state.f_hat
           g := state.g
           g_hat := state.g_hat
-          h_hat_k := state.h_hat_k
+          sumcheck_target := state.sumcheck_target
           ω_hat := state.ω_hat
           z0 := z0
         }
@@ -295,7 +293,7 @@ where
           f_hat := state.f_hat
           g := state.g
           g_hat := state.g_hat
-          h_hat_k := state.h_hat_k
+          sumcheck_target := state.sumcheck_target
           ω_hat := state.ω_hat
           y := state.y
           zs := zs
@@ -311,8 +309,6 @@ where
       Vector.ofFn (fun j : Fin num_queries => state.g_hat.val.eval (state.zs j.succ))
     )
     let γ : F := state.γ
-    let α_k : F := state.α ⟨num_sumcheck_rounds.val - 1, by grind⟩
-    let h_hat_k := state.h_hat_k.val
     let zs := state.zs
     --
     let αs_poly : Fin num_sumcheck_rounds → F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
@@ -341,7 +337,7 @@ where
         Utils.whirWeightPolynomial_mem_restrictDegree _ state.ω_hat.2 state.α zs γ
       ⟩
     let newTarget :=
-      h_hat_k.eval α_k + ∑ i, γ ^ (i.1 + 1) * ys.get i
+      state.sumcheck_target + ∑ i, γ ^ (i.1 + 1) * ys.get i
     --
     let statement := {
       target := newTarget

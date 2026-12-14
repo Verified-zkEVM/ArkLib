@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Ilia Vlasov, Aristotle (Harmonic)
+Authors: Ilia Vlasov
 -/
 module
 
@@ -10,7 +10,7 @@ public import ArkLib.Data.Polynomial.Bivariate
 public import Mathlib.Algebra.Polynomial.Basic
 public import Mathlib.LinearAlgebra.Lagrange
 public import Mathlib.Tactic.Cases
-public import Mathlib.Tactic.LinearCombinationPrime
+public import Mathlib.Tactic.LinearCombination
 
 /-! This module is mostly needed from proving lemma 4.9
   from [ACFY24] but we thought it might be useful for
@@ -20,6 +20,8 @@ public import Mathlib.Tactic.LinearCombinationPrime
 
 * [Arnon, G., Chiesa, A., Fenzi, G., Yogev, E.,
   *STIR: Reed–Solomon Proximity Testing with Fewer Queries*][ACFY24]
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section
@@ -74,8 +76,7 @@ lemma indicator_eq_1_of_neg_empty_empty_of_pos_nonempty
     have heval := indicator_eval_of_mem_union (pos := pos) (neg := ∅) hx
     simpa [hxpos] using heval
 
-/-- If `pos` is non-empty then the indicator polynomial is the constant
-  zero polynomial. -/
+/-- If `pos` is non-empty then the indicator polynomial is not the zero polynomial. -/
 lemma indicator_ne_zero_of_pos_nonempty {pos neg : Finset F}
     (h : pos.Nonempty) :
   indicator pos neg ≠ 0 := by

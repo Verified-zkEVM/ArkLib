@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Ilia Vlasov, Aristotle (Harmonic)
+Authors: Ilia Vlasov
 -/
 module
 
@@ -25,6 +25,8 @@ public import CompPoly.Data.MvPolynomial.Notation
 
   * [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
       with Super-Fast Verification*][ACFY24]
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section
@@ -105,7 +107,7 @@ private lemma aeval_split_mem {n : ℕ} [NeZero n] {R : Type} [Field R]
     (by rw [MvPolynomial.C_mul']; exact Submodule.smul_mem _ _ (odd_pred p).2)
 
 omit [DecidableEq F] in
-private lemma aeval_substFun_mem [NeZero n] {gg : F⦃≤ 1⦄[X (Fin n)]}
+private lemma aeval_substFun_mem {gg : F⦃≤ 1⦄[X (Fin n)]}
   (hchar : ¬CharP F 2) :
   ∀ (m : ℕ), m ≤ n → ∀ (β : Fin m → F),
     MvPolynomial.aeval (substFun m β) gg.1 ∈ MvPolynomial.restrictDegree (Fin (n - m)) F 1 := by
@@ -167,6 +169,6 @@ theorem iteratedFoldWord_eq_evalOnPoints_powAlgHom [FoldingContext k d n]
     funext i
     simp only [evalOnPoints, LinearMap.coe_mk, AddHom.coe_mk]
     congr 1
-    exact subdomain_comp (ω := domain) (k := k) (j := 1) (by grind) rfl
+    exact subdomain_comp (ω := domain) (k := k) (j := 1) rfl
 
 end ProximityGap

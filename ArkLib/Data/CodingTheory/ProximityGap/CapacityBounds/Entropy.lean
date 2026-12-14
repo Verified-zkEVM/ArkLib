@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks, Aleph
+Authors: Alexander Hicks
 -/
 module
 
@@ -16,6 +16,8 @@ correlated-agreement breakdown for Reed--Solomon codes in the entropy-defined ra
 ## Main result
 
 - `rs_epsCa_eq_one_of_entropy_rate` — ABF26 Theorem 4.17 [CS25 Cor 1].
+
+Parts of this file were produced with Aleph (Logical Intelligence).
 -/
 
 @[expose] public section
@@ -137,7 +139,7 @@ private theorem rs_entropy_rate_full_parameter_facts_proof
       n - f - k ≤ k + f := by
   obtain ⟨hmargin, hfpos, hflt, _⟩ :=
     rs_entropy_rate_parameter_facts q n k f hn hlo hhi
-  have hdle := rs_entropy_rate_d_le_kf_proof q n k f hq hn hlo
+  have hdle := rs_entropy_rate_d_le_kf_proof q n k f hq hlo
   exact ⟨hmargin, hfpos, hflt, by omega, hdle⟩
 
 private theorem rs_exact_error_exchange_fiber_card_le_proof
@@ -197,8 +199,8 @@ private theorem rs_exact_error_union_card_proof
     _ = f + (E \ E').card := by omega
 
 private theorem rsAgreementPair_finrank_proof
-    {ι F : Type} [Fintype ι] [Nonempty ι] [DecidableEq ι]
-    [Field F] [Fintype F] [DecidableEq F]
+    {ι F : Type} [Fintype ι] [DecidableEq ι]
+    [Field F]
     (domain : ι ↪ F) (k f : ℕ) (E E' : Finset ι)
     (hsmall : k + f ≤ Fintype.card ι)
     (hE : E.card = f) (hE' : E'.card = f) :
@@ -227,8 +229,8 @@ private theorem rsAgreementPair_finrank_proof
     omega
 
 private theorem rsAgreementPairCount_eq_pow_proof
-    {ι F : Type} [Fintype ι] [Nonempty ι] [DecidableEq ι]
-    [Field F] [Fintype F] [DecidableEq F]
+    {ι F : Type} [Fintype ι] [DecidableEq ι]
+    [Field F] [Fintype F]
     (domain : ι ↪ F) (k f : ℕ) (E E' : Finset ι)
     (hsmall : k + f ≤ Fintype.card ι)
     (hE : E.card = f) (hE' : E'.card = f) :
@@ -260,8 +262,8 @@ private theorem rsAgreementPairCount_eq_pow_proof
 
 open scoped BigOperators in
 private theorem rsAgreementPairCount_high_overlap_sum_le_proof
-    {ι F : Type} [Fintype ι] [Nonempty ι] [DecidableEq ι]
-    [Field F] [Fintype F] [DecidableEq F]
+    {ι F : Type} [Fintype ι] [DecidableEq ι]
+    [Field F] [Fintype F]
     (domain : ι ↪ F) (k f : ℕ) (E : Finset ι)
     (hsmall : k + f ≤ Fintype.card ι) (hE : E.card = f) :
     ∑ E' ∈ (rsExactErrorSets (ι := ι) f).filter
@@ -299,8 +301,8 @@ private theorem rsAgreementPairCount_high_overlap_sum_le_proof
 
 open scoped BigOperators in
 private theorem rsAgreementPairCount_low_overlap_fiber_le_proof
-    {ι F : Type} [Fintype ι] [Nonempty ι] [DecidableEq ι]
-    [Field F] [Fintype F] [DecidableEq F]
+    {ι F : Type} [Fintype ι] [DecidableEq ι]
+    [Field F] [Fintype F]
     (domain : ι ↪ F) (k f ℓ : ℕ) (E : Finset ι)
     (hsmall : k + f ≤ Fintype.card ι) (hE : E.card = f)
     (hℓ : ℓ < Fintype.card ι - f - k) :
@@ -335,8 +337,8 @@ private theorem rsAgreementPairCount_low_overlap_fiber_le_proof
 
 open scoped BigOperators in
 private theorem rsAgreementPairCount_low_overlap_sum_le_proof
-    {ι F : Type} [Fintype ι] [Nonempty ι] [DecidableEq ι]
-    [Field F] [Fintype F] [DecidableEq F]
+    {ι F : Type} [Fintype ι] [DecidableEq ι]
+    [Field F] [Fintype F]
     (domain : ι ↪ F) (k f : ℕ) (E : Finset ι)
     (hsmall : k + f ≤ Fintype.card ι) (hE : E.card = f)
     (hdle : Fintype.card ι - f - k ≤ k + f) :
@@ -392,8 +394,8 @@ private theorem rsAgreementPairCount_low_overlap_sum_le_proof
 
 open scoped BigOperators in
 private theorem rsAgreementPairCount_fixed_error_sum_le_proof
-    {ι F : Type} [Fintype ι] [Nonempty ι] [DecidableEq ι]
-    [Field F] [Fintype F] [DecidableEq F]
+    {ι F : Type} [Fintype ι] [DecidableEq ι]
+    [Field F] [Fintype F]
     (domain : ι ↪ F) (k f : ℕ) (E : Finset ι)
     (hsmall : k + f ≤ Fintype.card ι) (hE : E.card = f)
     (hdle : Fintype.card ι - f - k ≤ k + f) :
@@ -439,7 +441,7 @@ private theorem rsAgreementPairCount_fixed_error_sum_le_proof
 
 open scoped BigOperators in
 private theorem cs25CertificateCount_sq_sum_le_proof
-    {ι F : Type} [Fintype ι] [Nonempty ι] [DecidableEq ι]
+    {ι F : Type} [Fintype ι] [DecidableEq ι]
     [Field F] [Fintype F] [DecidableEq F]
     (domain : ι ↪ F) (k f : ℕ)
     (hsmall : k + f ≤ Fintype.card ι)
@@ -481,7 +483,7 @@ private theorem cs25CertificateCount_sq_sum_le_proof
 
 open scoped BigOperators in
 private theorem cs25CertificateSupport_lower_bound_proof
-    {ι F : Type} [Fintype ι] [Nonempty ι] [DecidableEq ι]
+    {ι F : Type} [Fintype ι] [DecidableEq ι]
     [Field F] [Fintype F] [DecidableEq F]
     (domain : ι ↪ F) (k f : ℕ)
     (hqpos : 0 < Fintype.card F)
@@ -536,7 +538,7 @@ private theorem cs25CertificateSupport_lower_bound_proof
         (N : ℝ) * (q : ℝ) ^ (K - d) * ((AN : ℝ) + (N : ℝ)) := by
     exact_mod_cast hsqNat
   have hANcast : (AN : ℝ) = A := by
-    simpa only [AN, A, q, n] using cs25SecondMomentANat_cast_proof q n k f hqpos
+    simpa only [AN, A, q, n] using cs25SecondMomentANat_cast_proof q n k f
   have hsqSupport :
       ∑ w ∈ S, (X w : ℝ) ^ 2 ≤
         (N : ℝ) * (q : ℝ) ^ (K - d) * (A + (N : ℝ)) := by
@@ -610,7 +612,7 @@ private theorem cs25CertificateSupport_lower_bound_proof
 
 open scoped BigOperators in
 private theorem rsFarWords_weighted_card_bound_proof
-    {ι F : Type} [Fintype ι] [Nonempty ι] [DecidableEq ι]
+    {ι F : Type} [Fintype ι] [DecidableEq ι]
     [Field F] [Fintype F] [DecidableEq F]
     (domain : ι ↪ F) (k f : ℕ)
     (hqpos : 0 < Fintype.card F)
@@ -752,7 +754,7 @@ private theorem cs25SecondMomentA_le_entropy_power_proof
   dsimp
   have hqNat : 0 < q := by omega
   have hqR : (0 : ℝ) < q := by exact_mod_cast hqNat
-  have hover := cs25OverlapSum_le_exp_two_sqrt q n k f hqNat
+  have hover := cs25OverlapSum_le_exp_two_sqrt q n k f
   have hexp := cs25_overlap_exp_le_entropy_power_proof q n f hq hnq hfpos hflt
   have hcomp :
       cs25OverlapSum q n k f ≤
@@ -826,7 +828,7 @@ private theorem cs25_second_momentA_small_of_entropy_rate_proof
         (n : ℝ) * H := by
     norm_num at hexp ⊢
     nlinarith only [hexp, hid]
-  have hshell0 := cs25_entropy_shell_le_choose_proof q n f hq hn hfpos hflt
+  have hshell0 := cs25_entropy_shell_le_choose_proof q n f hq hfpos hflt
   have hshell :
       (q : ℝ) ^ ((n : ℝ) * H) ≤ (Nat.choose n f : ℝ) * B := by
     simpa only [H, B, D, mul_assoc] using hshell0
@@ -860,8 +862,6 @@ private theorem rsFarWords_card_lt_of_entropy_rate_proof
     [Field F] [Fintype F] [DecidableEq F]
     (domain : ι ↪ F) (k f : ℕ)
     (hq : 10 ≤ Fintype.card F)
-    (hnq : Fintype.card ι ≤ Fintype.card F)
-    (hf : f ≤ Fintype.card ι)
     (hlo :
       1 - qEntropy (Fintype.card F) ((f : ℝ) / Fintype.card ι) +
           2 / (Fintype.card ι : ℝ) +
@@ -897,27 +897,23 @@ private theorem rsFarWords_card_lt_of_entropy_rate_proof
         (by simpa only [q, n] using hdle)
   have hA : 0 ≤ A := by
     simpa only [A] using cs25SecondMomentA_nonneg_proof q n k f
-  have hN : 0 < N := by
-    dsimp [N]
-    exact Nat.choose_pos (by simpa only [n] using hf)
   have hAsm : ((q : ℝ) - 1) * A < (N : ℝ) := by
     simpa only [q, n, N, A] using
       cs25_second_momentA_small_of_entropy_rate_proof q n k f
-        (by simpa only [q] using hq) (by simpa only [q, n] using hnq) hn
+        (by simpa only [q] using hq)
+        (by simpa only [q, n] using Fintype.card_le_of_embedding domain) hn
         (by simpa only [q, n] using hlo) (by simpa only [n] using hhi)
   have hfinal := nat_card_lt_pow_pred_of_weighted_bound
-    q n N B.card A hq1 hn hN hA hAsm hweighted
+    q n N B.card A hq1 hA hAsm hweighted
   simpa only [q, n, B] using hfinal
 
 open scoped ProbabilityTheory in
 open scoped BigOperators in
 private theorem rs_epsCa_eq_one_of_entropy_rate_impl
     {ι : Type} [Fintype ι] [Nonempty ι]
-    {F : Type} [Field F] [Fintype F] [DecidableEq F]
+    {F : Type} [Field F] [Fintype F] [DecidableEq F] [SampleableType F]
     (domain : ι ↪ F) (k f : ℕ)
     (_hq_ge : 10 ≤ Fintype.card F)
-    (_hn_le_q : Fintype.card ι ≤ Fintype.card F)
-    (_hf_le : f ≤ Fintype.card ι)
     (_hδ_lo :
         1 - qEntropy (Fintype.card F) ((f : ℝ) / Fintype.card ι)
             + 2 / (Fintype.card ι : ℝ)
@@ -943,7 +939,7 @@ private theorem rs_epsCa_eq_one_of_entropy_rate_impl
     dsimp [C]
     simpa [rsFarWords] using
       rsFarWords_card_lt_of_entropy_rate_proof domain k f
-        _hq_ge _hn_le_q _hf_le _hδ_lo _hδ_hi
+        _hq_ge _hδ_lo _hδ_hi
   obtain ⟨u0, hu0⟩ :=
     exists_base_all_translates_close_of_bad_count C v f hbad
   let u : Code.WordStack F (Fin 2) ι :=
@@ -980,10 +976,9 @@ omit [DecidableEq ι] in
 The radius is the integer grid point `f/n`; the entropy hypothesis is not extended to arbitrary
 real radii. -/
 theorem rs_epsCa_eq_one_of_entropy_rate
+    [SampleableType F]
     (domain : ι ↪ F) (k f : ℕ)
     (_hq_ge : 10 ≤ Fintype.card F)
-    (_hn_le_q : Fintype.card ι ≤ Fintype.card F)
-    (_hf_le : f ≤ Fintype.card ι)
     (_hδ_lo :
         1 - qEntropy (Fintype.card F) ((f : ℝ) / Fintype.card ι)
             + 2 / (Fintype.card ι : ℝ)
@@ -998,7 +993,7 @@ theorem rs_epsCa_eq_one_of_entropy_rate
     epsCa (F := F) (A := F) ((ReedSolomon.code domain k : Set (ι → F))) δ δ = 1 := by
   classical
   exact rs_epsCa_eq_one_of_entropy_rate_impl domain k f
-    _hq_ge _hn_le_q _hf_le _hδ_lo _hδ_hi
+    _hq_ge _hδ_lo _hδ_hi
 
 end ReedSolomon
 

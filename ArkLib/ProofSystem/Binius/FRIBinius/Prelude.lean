@@ -7,10 +7,16 @@ module
 
 public import ArkLib.ProofSystem.RingSwitching.Packing.Prelude
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Spec
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Commitment
+public import ArkLib.ProofSystem.RingSwitching.Packing.Compatibility
 
 /-!
 # FRI-Binius IOPCS Prelude
-This module contains the preliminary definitions for the FRI-Binius IOPCS.
+Packing uses a `K`-basis. Binary Basefold uses a separate basis over a two-element field `𝔽₂`.
+Hypercube indices use least-significant-bit-first order.
+Relaxed compatibility permits unique-radius closeness; strict compatibility requires
+an exact first-codeword encoding. Functionality and honest coverage certify this oracle relation
+separately from the later opening protocol.
 -/
 
 @[expose] public section
@@ -20,43 +26,61 @@ noncomputable section
 namespace Binius.FRIBinius
 
 open OracleSpec OracleComp ProtocolSpec Finset AdditiveNTT Polynomial
-  MvPolynomial TensorProduct Module
+  MvPolynomial TensorProduct Module Sumcheck.Structured
 open scoped NNReal
 
+/-- An additive-domain basis supplies the independent vectors for Binary Basefold. -/
+scoped instance instBinaryBasefoldVectorsIndependent {𝔽₂ L ι : Type} [Field 𝔽₂] [Field L]
+    [Algebra 𝔽₂ L] (b : Basis ι 𝔽₂ L) : Fact (LinearIndependent 𝔽₂ (b : ι → L)) :=
+  ⟨b.linearIndependent⟩
+
 variable (κ : ℕ) [NeZero κ]
-variable (L : Type) [Field L] [Fintype L] [DecidableEq L] [CharP L 2]
+variable (L : Type) [Field L] [Fintype L] [DecidableEq L]
   [SampleableType L]
-variable (K : Type) [Field K] [Fintype K] [DecidableEq K]
-variable [h_Fq_char_prime : Fact (Nat.Prime (ringChar K))] [hF₂ : Fact (Fintype.card K = 2)]
-variable [Algebra K L]
+variable (K : Type) [Field K] [Algebra K L]
 variable (β : Basis (Fin (2 ^ κ)) K L)
-variable (ℓ ℓ' 𝓡 ϑ γ_repetitions : ℕ) [NeZero ℓ] [NeZero ℓ'] [NeZero 𝓡] [NeZero ϑ]
-variable (h_ℓ_add_R_rate : ℓ' + 𝓡 < 2 ^ κ)
-variable (h_l : ℓ = ℓ' + κ)
-variable [hdiv : Fact (ϑ ∣ ℓ')]
 
-omit [NeZero κ] in
-lemma card_bool_hypercube_eq :
-    Fintype.card (Fin κ → Fin 2) = 2 ^ κ := by
-  simp only [Fintype.card_pi, Fintype.card_fin, prod_const, card_univ]
-
+/-- The canonical radix-two enumeration of the Boolean hypercube. -/
 def hypercubeEquivFin : (Fin κ → Fin 2) ≃ Fin (2 ^ κ) :=
-  Fintype.equivFinOfCardEq (card_bool_hypercube_eq κ)
+  finFunctionFinEquiv
 
+/-- The basis reindexed by Boolean-hypercube coordinates. -/
 def booleanHypercubeBasis : Basis (Fin κ → Fin 2) K L :=
   β.reindex (e := (hypercubeEquivFin κ).symm)
 
-instance linearIndependentBooleanHypercubeBasis : Fact (LinearIndependent K ⇑β) := by
-  constructor
-  exact β.linearIndependent
+/-- The Binius ring-switching profile: the tensor-product profile at the Boolean-hypercube
+reindexing `booleanHypercubeBasis` of `β`. -/
+def biniusProfile : RingSwitching.RingSwitchingProfile K L κ :=
+  RingSwitching.tensorProductProfile κ K L (booleanHypercubeBasis κ L K β)
 
-def BinaryBasefoldAbstractOStmtIn : (RingSwitching.AbstractOStmtIn L ℓ') where
-  ιₛᵢ := Fin (BinaryBasefold.toOutCodewordsCount ℓ' ϑ (i:=0))
-  OStmtIn := BinaryBasefold.OracleStatement K β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) ϑ 0
-  Oₛᵢ := Binius.BinaryBasefold.instOracleStatementBinaryBasefold K β
-    (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (ϑ := ϑ) (i := 0)
-  initialCompatibility := fun ⟨t, oStmt⟩ =>
-    Binius.BinaryBasefold.firstOracleWitnessConsistencyProp K β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-      t (f₀ := Binius.BinaryBasefold.getFirstOracle K β oStmt)
+variable {𝔽₂ : Type} [Field 𝔽₂] [Fintype 𝔽₂] [Fact (Fintype.card 𝔽₂ = 2)] [Algebra 𝔽₂ L]
+variable {r : ℕ} [NeZero r] (b : Basis (Fin r) 𝔽₂ L)
+variable (ℓ' 𝓡 ϑ : ℕ) [NeZero ℓ'] [NeZero 𝓡] [NeZero ϑ] [Fact (ϑ ∣ ℓ')]
+variable (h_ℓ_add_R_rate : ℓ' + 𝓡 < r)
+
+/-- The first-oracle interface for the chosen additive-domain basis. -/
+def binaryBasefoldInput : RingSwitching.AbstractOStmtIn L ℓ' :=
+  BinaryBasefold.firstOracleInterface 𝔽₂ b (ϑ := ϑ)
+    (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+
+omit [SampleableType L] [NeZero 𝓡] in
+/-- Unique-radius compatibility determines the initial committed polynomial. -/
+theorem binaryBasefold_initialCompatibility_functional :
+    (binaryBasefoldInput L b ℓ' 𝓡 ϑ h_ℓ_add_R_rate).Functional :=
+  BinaryBasefold.firstOracleInterface_functional 𝔽₂ b ϑ
+
+/-- Honest first-codeword oracles cover every packed polynomial. -/
+def honestPackedOracle (t : MultilinearPoly L ℓ') :
+    ∀ j, (binaryBasefoldInput L b ℓ' 𝓡 ϑ h_ℓ_add_R_rate).OStmtIn j :=
+  BinaryBasefold.honestInitialOracleStatement 𝔽₂ b ϑ
+    (h_ℓ_add_R_rate := h_ℓ_add_R_rate) t
+
+omit [SampleableType L] [NeZero 𝓡] in
+/-- Honest families also meet the exact encoding premise used for completeness. -/
+theorem honestPackedOracle_strictCompatible (t : MultilinearPoly L ℓ') :
+    (binaryBasefoldInput L b ℓ' 𝓡 ϑ h_ℓ_add_R_rate).strictInitialCompatibility
+      (t, honestPackedOracle L b ℓ' 𝓡 ϑ h_ℓ_add_R_rate t) := by
+  classical
+  exact BinaryBasefold.firstOracleInterface_strictInitialCompatibility_honest 𝔽₂ b ϑ t
 
 end Binius.FRIBinius

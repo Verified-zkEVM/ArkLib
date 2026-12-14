@@ -37,10 +37,10 @@ noncomputable def proverFinal
   OracleProver
     (oSpec := oSpec)
     (StmtIn := whirStatement × sumcheckStatement)
-    (OStmtIn := OracleStatementMid domainRound deg)
+    (OStmtIn := OracleStatementPre domainRound)
     (WitIn := WitnessPreSumcheck F remaining_vars)
     (StmtOut := whirStatement × sumcheckStatement)
-    (OStmtOut := OracleStatementMid domainRound deg)
+    (OStmtOut := OracleStatementPre domainRound)
     (WitOut := WitnessPreSumcheck F remaining_vars)
     (pSpec :=
       pSpecFinal
@@ -62,7 +62,7 @@ noncomputable def proverFinal
     PrvState := fun _ ↦
       (
         (whirStatement × sumcheckStatement) ×
-        (∀ j, OracleStatementMid domainRound deg j)
+        (∀ j, OracleStatementPre domainRound j)
       ) ×
       WitnessPreSumcheck F remaining_vars
 

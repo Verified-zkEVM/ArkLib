@@ -49,7 +49,7 @@ ArkLib's oracle refinement uses a polynomial that distinguishes public moves fro
 oracle messages:
 
 ```lean
-Interaction.Oracle.TypeTree :=
+Interactive.Oracle.TypeTree :=
   PFunctor.FreeM Oracle.TypeTree.basePFunctor PUnit
 
 Oracle.Position.Branch (.public X) := X
@@ -103,7 +103,7 @@ The broad prototype predates the generic rename. Ported ArkLib declarations use 
 
 | Prototype name | Normative ArkLib name |
 |---|---|
-| `Interaction.Oracle.Spec` | `Interaction.Oracle.TypeTree` |
+| `Interactive.Oracle.Spec` | `Interactive.Oracle.TypeTree` |
 | `Oracle/Spec.lean` | `Oracle/TypeTree.lean` |
 | `Oracle.Spec.basePFunctor` | `Oracle.TypeTree.basePFunctor` |
 | `Oracle.Spec.executionLens` | `Oracle.TypeTree.runtimeLens` |
@@ -124,9 +124,9 @@ The broad prototype predates the generic rename. Ported ArkLib declarations use 
 This table is a source-porting aid, not a compatibility layer. New modules contain no aliases for
 the prototype names.
 
-## 5. Acceptance gate for the ArkLib naming slice
+## 5. Acceptance conditions
 
-AR-2A and AR-2B establish this contract when:
+The contract holds when:
 
 1. `Oracle.Position`, `Oracle.TypeTree`, `BranchPath`, and `ExecutionPath` elaborate at independent
    relevant universes;

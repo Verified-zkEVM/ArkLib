@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Julian Sutherland, Ilia Vlasov, Aristotle (Harmonic)
+Authors: Julian Sutherland, Ilia Vlasov
 -/
 module
 
@@ -21,6 +21,8 @@ public import ArkLib.Data.Domain.FftDomain.Mem
 # ArkLib.Data.Domain.CosetFftDomain.ToList
 
 Definitions and results for this component of ArkLib.
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section
@@ -37,6 +39,7 @@ variable {D : Type} [FunLike D ι F] [CosetFftDomainClass D ι F]
 noncomputable def toList (ω : D) : List (toFinset ω) :=
   Finset.toListWithProof <| toFinset ω
 
+omit [AddCommGroup ι] [Field F] [CosetFftDomainClass D ι F] in
 lemma toList_eq_finset_toList {ω : D} :
     (toList ω).map (fun x ↦ x.1) = (toFinset ω).toList := by
   exact Finset.toListWithProof_eq_toList

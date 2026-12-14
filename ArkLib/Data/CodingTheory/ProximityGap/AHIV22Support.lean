@@ -1,14 +1,13 @@
 /-
 Copyright (c) 2024-2025 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Katerina Hristova, František Silváši, Chung Thai Nguyen, Elias Judin,
-  Aristotle (Harmonic)
+Authors: Katerina Hristova, František Silváši, Chung Thai Nguyen, Elias Judin
 -/
 module
 
 public import ArkLib.Data.CodingTheory.InterleavedCode
 public import ArkLib.Data.CodingTheory.ReedSolomon
-public import ArkLib.Data.Probability.Notation
+public import ArkLib.Data.Probability.Uniform
 public import Mathlib.Data.Fintype.BigOperators
 public import Mathlib.LinearAlgebra.Quotient.Card
 
@@ -22,6 +21,8 @@ public import Mathlib.LinearAlgebra.Quotient.Card
 * [Ames, S., Hazay, C., Ishai, Y., and Venkitasubramaniam, M., *Ligero: Lightweight sublinear
     arguments without a trusted setup*][AHIV22]
       * NB we use version 20221118:030830
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section
@@ -30,7 +31,7 @@ noncomputable section
 
 open Code ProbabilityTheory
 
--- `Pr_{...}[...]` notation is universe-restricted (requires `F : Type`).
+-- `Pr{...}[...]` notation is universe-restricted (requires `F : Type`).
 variable {F : Type} [Field F] [Finite F] [DecidableEq F]
          {κ : Type*} [Fintype κ]
          {ι : Type} [Fintype ι]

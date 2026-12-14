@@ -259,7 +259,7 @@ theorem coordinateWiseSpecialSoundWithEscape {ι : Type} {oSpec : OracleSpec ι}
       Function.Injective fam → (∀ j, checkAt s (fam j) w) → Short w →
         (s, project w) ∈ relIn)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp)) :
-    Verifier.coordinateWiseSpecialSoundWithEscape init impl (scalarStructure k hk)
+    Verifier.coordinateWiseSpecialSoundWithEscape init impl (scalarStructure k hk).toBlock
       (escEvent hk K checkAt) relIn (rel K checkAt)
       (verifier (oSpec := oSpec) K) (treeExtractor hk K project) :=
   ScalarRound.coordinateWiseSpecialSoundWithEscape_of_mkWitness_scalar init impl hk
@@ -286,7 +286,7 @@ def package {ι : Type} {oSpec : OracleSpec ι} {σ : Type}
     EscapeCWSSPackage init impl Stmt WitIn (Statement Stmt K.TCom Challenge) W
       (pSpecScalar K.TCom Challenge) where
   verifier := verifier K
-  struct := scalarStructure k hk
+  struct := (scalarStructure k hk).toBlock
   relIn := relIn
   relOut := rel K checkAt
   esc := escEvent hk K checkAt
@@ -395,33 +395,9 @@ lemma reduction_run_support (stmt : Stmt) (wit : WitIn)
         x = some ((FullTranscript.mk2 (K.com (computeW stmt wit)) c,
               (stmt, K.com (computeW stmt wit), c), computeW stmt wit),
             (stmt, K.com (computeW stmt wit), c)) := by
-  intro x hx
-  unfold Reduction.run at hx
-  simp only [OptionT.run_bind, Option.elimM] at hx
-  rw [mem_support_bind_iff] at hx
-  obtain ⟨prOpt, hpr, hx⟩ := hx
-  rw [show ((liftM (Prover.run stmt wit
-        (reduction (oSpec := oSpec) (Challenge := Challenge) K computeW).prover) :
-        OptionT (OracleComp _) _)).run
-      = (Prover.run stmt wit
-          (reduction (oSpec := oSpec) (Challenge := Challenge) K computeW).prover)
-        >>= fun a => pure (some a) from rfl] at hpr
-  rw [mem_support_bind_iff] at hpr
-  obtain ⟨pr, hpr, hprOpt⟩ := hpr
-  rw [mem_support_pure_iff] at hprOpt
-  subst hprOpt
-  rw [show (reduction (oSpec := oSpec) (Challenge := Challenge) K computeW).prover
-      = prover (WitIn := WitIn) (Challenge := Challenge) K computeW from rfl,
-    prover_run_eq K computeW stmt wit hdir, mem_support_bind_iff] at hpr
-  obtain ⟨c, -, hpr⟩ := hpr
-  rw [mem_support_pure_iff] at hpr
-  subst hpr
-  refine ⟨c, ?_⟩
-  simp only [Option.elim_some, reduction, verifier, Verifier.run] at hx
-  simp only [ProtocolSpec.ChallengeIdx, ProtocolSpec.Challenge, OptionT.run_pure, liftM_pure,
-    ProgrammingPolicy.empty_apply, pure_bind, Option.elim_some, Option.getM_some, support_pure,
-    Set.mem_singleton_iff] at hx
-  exact hx
+  simp only [Reduction.run_run_eq_bind, reduction, verifier, Verifier.run, OptionT.run_pure]
+  rw [prover_run_eq K computeW stmt wit hdir]
+  simp [liftComp_eq_liftM]
 
 end Execution
 

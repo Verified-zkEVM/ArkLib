@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Julian Sutherland, Ilia Vlasov, Aristotle (Harmonic)
+Authors: Julian Sutherland, Ilia Vlasov
 -/
 module
 
@@ -35,6 +35,7 @@ domains.
 - `CosetFftDomain.mem_iff_exists_mul`: Membership as a coset-generator multiple.
 - `CosetFftDomainClass.card_toFinset`: Cardinality of the image finset.
 
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section
@@ -47,12 +48,18 @@ variable {ι : Type} [AddCommGroup ι]
 variable {F : Type} [Field F]
 
 /-- Membership in a class-level coset FFT domain means
-  being equal to one of the values of its indexing function. -/
+  being equal to one of the values of its indexing function.
+
+  The `CosetFftDomainClass` argument only restricts the instance to domains. Without it, every
+  `FunLike` type, such as linear maps or ring homomorphisms, would get this membership relation. -/
 instance {D : Type}
   [FunLike D ι F] [CosetFftDomainClass D ι F] : Membership F D where
   mem ω x := ∃ i, ω i = x
 
-/-- A class-level coset FFT domain coerces to the type associated to its finset of elements. -/
+/-- A class-level coset FFT domain coerces to the type associated to its finset of elements.
+
+  As with membership, the `CosetFftDomainClass` argument only restricts the instance to domains,
+  so that other `FunLike` types do not coerce to the image of their functions. -/
 instance
     {ι : Type} [AddCommGroup ι] [Fintype ι]
     {F : Type} [Field F] [DecidableEq F]
@@ -90,6 +97,7 @@ lemma mem_toFinset_iff_mem [Fintype ι] [DecidableEq F] :
 lemma mem_toFinset_self [Fintype ι] [DecidableEq F] {i : ι} :
     ω i ∈ toFinset ω := by simp
 
+omit [AddCommGroup ι] [Field F] [CosetFftDomainClass D ι F] in
 lemma card_toFinset_le_fintype_card [Fintype F] [Fintype ι] [DecidableEq F] :
     Finset.card (toFinset ω) ≤ Fintype.card F := Finset.card_le_card (by simp)
 
@@ -151,6 +159,25 @@ lemma mem_toFinset_iff_mem [Fintype ι] [DecidableEq F] :
 @[simp high]
 lemma mem_toFinset_self [Fintype ι] [DecidableEq F] {i : ι} :
     ω i ∈ ω.toFinset := CosetFftDomainClass.mem_toFinset_self
+
+/-- The indexing type and the subtype of domain elements describe the same finite domain. -/
+noncomputable def equivToFinset [Fintype ι] [DecidableEq F] (ω : CosetFftDomain ι F) :
+    ι ≃ ω.toFinset :=
+  Equiv.ofBijective (fun i ↦ ⟨ω i, mem_toFinset_self⟩) ⟨
+    fun _ _ h ↦ injective (congrArg Subtype.val h),
+    fun ⟨x, hx⟩ ↦ by
+      obtain ⟨i, rfl⟩ := mem_toFinset_iff_mem.mp hx
+      exact ⟨i, rfl⟩⟩
+
+@[simp]
+theorem equivToFinset_apply [Fintype ι] [DecidableEq F] (ω : CosetFftDomain ι F) (i : ι) :
+    ω.equivToFinset i = ⟨ω i, mem_toFinset_self⟩ := rfl
+
+@[simp]
+theorem equivToFinset_symm_apply [Fintype ι] [DecidableEq F]
+    (ω : CosetFftDomain ι F) (x : ω.toFinset) :
+    ω (ω.equivToFinset.symm x) = x.val :=
+  congrArg Subtype.val (ω.equivToFinset.apply_symm_apply x)
 
 end CosetFftDomain
 

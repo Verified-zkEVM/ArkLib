@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks, Aleph
+Authors: Alexander Hicks
 -/
 module
 
@@ -20,6 +20,8 @@ correlated agreement.
 ## References
 
 - [DG25dist] Theorem 2.5.
+
+Parts of this file were produced with Aleph (Logical Intelligence).
 -/
 
 @[expose] public section
@@ -33,17 +35,17 @@ section Sampling
 
 open scoped ProbabilityTheory
 
-variable {ι : Type} [Fintype ι] [Nonempty ι] [DecidableEq ι]
-variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
+variable {ι : Type} [Fintype ι] [Nonempty ι]
+variable {F : Type} [Field F] [Fintype F] [SampleableType F] [DecidableEq F]
 
 /-- Lower-bounds linear-code CA error by the probability that a uniformly sampled ambient
 word is within radius `δ`, provided `δ` is below the relative covering radius. -/
 theorem linear_close_probability_le_epsCa
     (C : LinearCode ι F) (δ δ' : ℝ≥0)
     (_h_δ' : (δ' : ENNReal) = ⨆ u : ι → F, δᵣ(u, (C : Set (ι → F))))
-    (_hδ_pos : 0 < δ) (_hδ_lt : δ < δ') :
+    (_hδ_lt : δ < δ') :
     ((Fintype.card F - 1 : ℝ≥0) / Fintype.card F : ENNReal)
-        * Pr_{let u ← $ᵖ (ι → F)}[δᵣ(u, (C : Set (ι → F))) ≤ δ] ≤
+        * Pr{let u ← $ᵗ (ι → F)}[δᵣ(u, (C : Set (ι → F))) ≤ δ] ≤
       epsCa (F := F) (A := F) ((C : Set (ι → F))) δ δ := by
   classical
   let Good : (ι → F) → Prop := fun w => δᵣ(w, (C : Set (ι → F))) ≤ (δ : ENNReal)
@@ -76,7 +78,7 @@ theorem linear_close_probability_le_epsCa
     calc
       ∑ d : ι → F, (L d).card =
           ∑ d : ι → F, ∑ r : F, if Good (z + r • d) then 1 else 0 := by
-            simp [L, Finset.card_filter]
+            simp only [L, Finset.card_filter]
       _ = ∑ r : F, ∑ d : ι → F, if Good (z + r • d) then 1 else 0 := by
             rw [Finset.sum_comm]
       _ = ∑ r : F, if r = 0 then 0 else G.card := by
@@ -101,10 +103,10 @@ theorem linear_close_probability_le_epsCa
     omega
   have havg :
       ((Fintype.card F - 1 : ℝ≥0) / Fintype.card F : ENNReal) *
-          Pr_{let w ← $ᵖ (ι → F)}[Good w] ≤
-        Pr_{let r ← $ᵖ F}[Good (z + r • d)] := by
-    rw [Probability.prob_uniform_eq_card_filter_div_card,
-      Probability.prob_uniform_eq_card_filter_div_card]
+          Pr{let w ← $ᵗ (ι → F)}[Good w] ≤
+        Pr{let r ← $ᵗ F}[Good (z + r • d)] := by
+    rw [SampleableType.prEvent_uniformSample,
+      SampleableType.prEvent_uniformSample]
     change ((Fintype.card F - 1 : ENNReal) / Fintype.card F) *
         ((G.card : ENNReal) / Fintype.card (ι → F)) ≤
       ((L d).card : ENNReal) / Fintype.card F
@@ -132,12 +134,10 @@ theorem linear_close_probability_le_epsCa
     apply hz
     simpa [Good, u] using hzero
   have hline :
-      Pr_{let r ← $ᵖ F}[Good (z + r • d)] ≤
+      Pr{let r ← $ᵗ F}[Good (z + r • d)] ≤
         epsCa (F := F) (A := F) (C : Set (ι → F)) δ δ := by
-    unfold epsCa
-    refine le_trans (le_of_eq ?_) (le_iSup (fun v : Code.WordStack F (Fin 2) ι =>
-      if Code.jointProximity (C := (C : Set (ι → F))) (u := v) δ then 0
-      else Pr_{let r ← $ᵖ F}[δᵣ(v 0 + r • v 1, (C : Set (ι → F))) ≤ δ]) u)
+    simp only [epsCa_eq]
+    refine le_iSup_of_le u (le_of_eq ?_)
     rw [ite_eq_right hnotjoint]
     simp [u, Good]
   simpa [Good] using havg.trans hline

@@ -21,8 +21,7 @@ noncomputable def sumcheckLens
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_vars : ℕ)
   {deg : ℕ}
-  (num_sumcheck_rounds : Fin (num_vars + 1))
-  (h_num_sumcheck_rounds : num_sumcheck_rounds > 0) :
+  (num_sumcheck_rounds : Fin (num_vars + 1)) :
   OracleContext.ExecutableLens
     (OuterStmtIn := Statement F num_vars deg)
     (InnerStmtIn := (Sumcheck.Spec.StatementRound F num_vars 0))
@@ -32,17 +31,16 @@ noncomputable def sumcheckLens
       (Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
     )
     (OuterOStmtIn := OracleStatementPre domain)
-    (InnerOStmtIn := Sumcheck.Spec.OracleStatementRound F num_vars (deg := 2 * deg) 0)
-    (InnerOStmtOut :=
-      Sumcheck.Spec.OracleStatementRound F num_vars (deg := 2 * deg) num_sumcheck_rounds)
-    (OuterOStmtOut := OracleStatementMid domain deg)
+    (InnerOStmtIn := Sumcheck.Spec.OracleStatement F num_vars (2 * deg))
+    (InnerOStmtOut := Sumcheck.Spec.OracleStatement F num_vars (2 * deg))
+    (OuterOStmtOut := OracleStatementPre domain)
     (OuterWitIn := WitnessPreSumcheck F num_vars)
-    (InnerWitIn := Sumcheck.Spec.WitnessPoly F num_vars (2 * deg))
-    (InnerWitOut := Sumcheck.Spec.WitnessPoly F num_vars (2 * deg))
+    (InnerWitIn := Unit)
+    (InnerWitOut := Unit)
     (OuterWitOut := WitnessPreSumcheck F num_vars)
 where
   stmt := OracleStatement.sumcheckExecutableLens
-    domain num_vars num_sumcheck_rounds h_num_sumcheck_rounds
+    domain num_vars num_sumcheck_rounds
   wit := Witness.sumcheckLens
     domain num_vars num_sumcheck_rounds
 

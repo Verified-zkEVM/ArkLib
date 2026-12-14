@@ -128,19 +128,15 @@ where
     | ⟨1, h⟩ => nomatch h
     | ⟨2, _⟩ => Unit
     | ⟨3, h⟩ => nomatch h
-  toOC.spec := match idx with
+  spec := match idx with
     | ⟨0, _⟩ =>  fun _ => F
     | ⟨1, h⟩ => nomatch h
     | ⟨2, _⟩ => fun _ => F
     | ⟨3, h⟩ => nomatch h
-  toOC.impl := match idx with
-    | ⟨0, _⟩ => fun point => do
-      let folded_function ← read
-      return (folded_function point)
+  answer := match idx with
+    | ⟨0, _⟩ => fun folded_function point => folded_function point
     | ⟨1, h⟩ => nomatch h
-    | ⟨2, _⟩ => fun _ => do
-      let answer ← read
-      return answer
+    | ⟨2, _⟩ => fun answer _ => answer
     | ⟨3, h⟩ => nomatch h
 
 /-- The challenges of `foldPSpec` are sampled uniformly: the out-of-domain point from `F`, and the

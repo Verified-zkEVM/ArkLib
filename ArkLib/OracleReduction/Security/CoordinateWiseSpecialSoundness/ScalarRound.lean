@@ -497,21 +497,19 @@ theorem coordinateWiseSpecialSoundWith_of_mkWitness_scalar
     (hmk : ∀ s v (fam : Fin k → C) (resp : Fin k → WitOut),
       (∀ j, ((s, v, fam j), resp j) ∈ relOut) → Function.Injective fam →
       (s, mkWitness s v fam resp) ∈ relIn) :
-    Verifier.coordinateWiseSpecialSoundWith init impl (scalarStructure k hk) relIn relOut V
+    Verifier.coordinateWiseSpecialSoundWith init impl (scalarStructure k hk).toBlock relIn relOut V
       (treeExtractorScalar hk mkWitness) := by
-  intro stmtIn tree hStruct hAcc
+  refine (Verifier.coordinateWiseSpecialSoundWith_toBlock_iff init impl _ _ _ _ _).mpr ?_
+  intro stmtIn tree hStruct _
   obtain ⟨v, challenges, rfl⟩ := tree_shape tree
   have harity := (scalarStructure_arity (Msg := Msg) (C := C) (k := k) hk).symm
   intro o hvalid
-  have hne : (support init).Nonempty :=
-    Verifier.support_init_nonempty_of_accepting hAcc
-      (branchPathOf (tree2 v challenges) (Fin.cast harity ⟨0, by omega⟩))
   have hvalid' : ∀ p : LeafPath (tree2 v challenges), ∃ w, o p = some w ∧
       ((stmtIn, p.fullTranscript.messages ⟨0, rfl⟩, p.fullTranscript.challenges ⟨1, rfl⟩), w)
         ∈ relOut :=
     (ChallengeTree.LeafWitnesses.isValid_iff_pure init impl
       (fun s tr => (s, tr.messages ⟨0, rfl⟩, tr.challenges ⟨1, rfl⟩))
-      hpure hne relOut stmtIn o).mp hvalid
+      hpure relOut stmtIn o).mp hvalid
   obtain ⟨resp, hro, hbranch⟩ := collect_branch_data harity stmtIn v challenges o hvalid'
   have hinj := injective_of_nodeOk (Msg := Msg) (C := C) (hk := hk) hStruct.1
   have hcol : SingleRound.collect (fun j : Fin k =>
@@ -548,25 +546,23 @@ theorem coordinateWiseSpecialSoundWithEscape_of_mkWitness_scalar
     (hmk : ∀ s v (fam : Fin k → C) (resp : Fin k → WitOut),
       (∀ j, ((s, v, fam j), resp j) ∈ relOut) → Function.Injective fam →
       escLocal s v fam resp ∨ (s, mkWitness s v fam resp) ∈ relIn) :
-    Verifier.coordinateWiseSpecialSoundWithEscape init impl (scalarStructure k hk)
+    Verifier.coordinateWiseSpecialSoundWithEscape init impl (scalarStructure k hk).toBlock
       (escEventScalar hk relOut escLocal) relIn relOut V
       (treeExtractorScalar hk mkWitness) := by
   classical
-  intro stmtIn tree hStruct hAcc
+  refine (Verifier.coordinateWiseSpecialSoundWithEscape_toBlock_iff init impl _ _ _ _ _ _).mpr ?_
+  intro stmtIn tree hStruct _
   obtain ⟨v, challenges, rfl⟩ := tree_shape tree
   have harity := (scalarStructure_arity (Msg := Msg) (C := C) (k := k) hk).symm
   by_cases hesc : escEventScalar hk relOut escLocal stmtIn (tree2 v challenges)
   · exact Or.inl hesc
   refine Or.inr fun o hvalid => ?_
-  have hne : (support init).Nonempty :=
-    Verifier.support_init_nonempty_of_accepting hAcc
-      (branchPathOf (tree2 v challenges) (Fin.cast harity ⟨0, by omega⟩))
   have hvalid' : ∀ p : LeafPath (tree2 v challenges), ∃ w, o p = some w ∧
       ((stmtIn, p.fullTranscript.messages ⟨0, rfl⟩, p.fullTranscript.challenges ⟨1, rfl⟩), w)
         ∈ relOut :=
     (ChallengeTree.LeafWitnesses.isValid_iff_pure init impl
       (fun s tr => (s, tr.messages ⟨0, rfl⟩, tr.challenges ⟨1, rfl⟩))
-      hpure hne relOut stmtIn o).mp hvalid
+      hpure relOut stmtIn o).mp hvalid
   obtain ⟨resp, hro, hbranch⟩ := collect_branch_data harity stmtIn v challenges o hvalid'
   have hinj := injective_of_nodeOk (Msg := Msg) (C := C) (hk := hk) hStruct.1
   have hcol : SingleRound.collect (fun j : Fin k =>
@@ -703,10 +699,11 @@ theorem coordinateWiseSpecialSoundWithEscape_of_mkWitness_scalar_guarded
       (∀ j, check s v (fam j) = true) →
       (∀ j, (out s v (fam j), resp j) ∈ relOut) → Function.Injective fam →
       escLocal s v fam resp ∨ (s, mkWitness s v fam resp) ∈ relIn) :
-    Verifier.coordinateWiseSpecialSoundWithEscape init impl (scalarStructure k hk)
+    Verifier.coordinateWiseSpecialSoundWithEscape init impl (scalarStructure k hk).toBlock
       (escEventScalarOfValid hk (fun s v fam j w => (out s v (fam j), w) ∈ relOut) escLocal)
       relIn relOut V (treeExtractorScalarOfValid hk mkWitness) := by
   classical
+  refine (Verifier.coordinateWiseSpecialSoundWithEscape_toBlock_iff init impl _ _ _ _ _ _).mpr ?_
   intro stmtIn tree hStruct hAcc
   obtain ⟨v, challenges, rfl⟩ := tree_shape tree
   have harity := (scalarStructure_arity (Msg := Msg) (C := C) (k := k) hk).symm

@@ -28,12 +28,12 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoC
   ## Security
 
   The verifier is pure and has no challenge rounds, hence **coordinate-wise special sound**
-  (`oracleVerifier_coordinateWiseSpecialSoundWith`) for any `CWSSStructure`, via the no-challenge
-  bridge `OracleVerifier.coordinateWiseSpecialSoundWith_of_isEmpty_challengeIdx`. The extractor is
-  trivial (`e := fun _ _ => ()`, there is no witness) and the output relation `toORelOut relIn P`
-  refines the input relation by the claim predicate `P`, so accepting into its language forces the
-  input into `relIn`. These results are `sorryAx`-free. This mirrors `SendSingleWitness` (the
-  special case `Message := Witness`) on the verifier side.
+  (`oracleVerifier_coordinateWiseSpecialSoundWith`) for any `BlockCWSSStructure`, via the
+  no-challenge bridge `OracleVerifier.coordinateWiseSpecialSoundWith_of_isEmpty_challengeIdx`. The
+  extractor is trivial (`e := fun _ _ => ()`, there is no witness) and the output relation
+  `toORelOut relIn P` refines the input relation by the claim predicate `P`, so accepting into its
+  language forces the input into `relIn`. These results are `sorryAx`-free. This mirrors
+  `SendSingleWitness` (the special case `Message := Witness`) on the verifier side.
 
   Perfect completeness — that an honest prover's claim `f stmt oStmt` lands in `toORelOut` whenever
   the input is in `relIn` and `f` respects `P` — is deferred: it needs the same all-pure
@@ -189,7 +189,7 @@ a transcript-level obligation. The named extractor is trivial (`fun _ _ _ => som
 witness) and **witnessing-agnostic**; since the output oracle statements at `inl` are the input
 oracles unchanged and `toORelOut relIn P` refines `relIn`, accepting into `toORelOut.language`
 forces the input into `relIn`. Holds for any `D`. -/
-theorem oracleVerifier_coordinateWiseSpecialSoundWith (D : CWSSStructure (pSpec Message)) :
+theorem oracleVerifier_coordinateWiseSpecialSoundWith (D : BlockCWSSStructure (pSpec Message)) :
     (oracleVerifier oSpec Statement OStatement Message).coordinateWiseSpecialSoundWith init
       impl
       D relIn (toORelOut relIn P)

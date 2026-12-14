@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Julian Sutherland, Ilia Vlasov, Aristotle (Harmonic)
+Authors: Julian Sutherland, Ilia Vlasov
 -/
 module
 
@@ -40,6 +40,7 @@ representation.
   The value at zero is the coset generator.
 - `CosetFftDomain.injective`: Coset FFT domains are injective.
 
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section
@@ -337,9 +338,9 @@ abbrev SmoothCosetFftDomain (n : ℕ) (F : Type) [Field F] : Type :=
 variable [Fintype ι] [DecidableEq F]
 
 namespace CosetFftDomainClass
-/-- The elements of a domain as a finset. -/
-def toFinset {D : Type} [FunLike D ι F] [CosetFftDomainClass D ι F]
-    (ω : D) : Finset F := Finset.image ω Finset.univ
+/-- The values of `ω` as a finset. For a domain this is its set of elements; `card_toFinset`
+uses the domain's injectivity to count them. -/
+def toFinset {D : Type} [FunLike D ι F] (ω : D) : Finset F := Finset.image ω Finset.univ
 
 /-- The cardinality of the finset of elements of a domain is
   the cardinality of the indexing type. -/

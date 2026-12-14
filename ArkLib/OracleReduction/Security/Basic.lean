@@ -1,29 +1,31 @@
 /-
 Copyright (c) 2024-2025 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
 public import ArkLib.OracleReduction.Execution
-public import VCVio.OracleComp.SimSemantics.StateT.Measure
+public import ArkLib.Security.Game
+public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 /-!
-  # Security Definitions for (Oracle) Reductions
+# Security Definitions for (Oracle) Reductions
 
-  This file defines basic security notions for (oracle) reductions:
+This file defines basic security notions for (oracle) reductions:
 
-  - (Perfect) Completeness
+- (Perfect) Completeness
 
-  - (Straightline) (Knowledge) Soundness
+- (Straightline) (Knowledge) Soundness
 
-  - (Honest-verifier) Zero-knowledge
+- Simulator types for zero-knowledge
 
-  For each security notion, we provide a typeclass for it, so that security can be synthesized
-  automatically with verified transformations.
+Security notions are predicates on reductions and verifiers. The adaptive NARG notions are in
+`ArkLib.NonInteractiveArgument.NARG`, and the adapters from one-message reductions to NARGs are in
+`ArkLib.OracleReduction.NARG.Adapter`.
 
-  See other files in the same directory for more refined soundness notions (i.e. state-restoration,
-  round-by-round, rewinding, etc.)
+Other files in the same directory define more refined soundness notions, such as
+state-restoration, round-by-round, and rewinding soundness.
 -/
 
 @[expose] public section
@@ -46,8 +48,8 @@ variable {ι : Type} {oSpec : OracleSpec ι}
 TODO: the "right" factoring for the security definitions are the following:
 
 - We have a two-layer interpretation approach: first, interpret the oracle queries into some monad
-  `m` which admits a monad morphism into `PMF` (i.e. `HasEvalDist`); then we interpret the resulting
-  monad into `PMF`.
+  `m` with native distribution semantics; then interpret the resulting computation
+  as its measure `𝒟[·]`.
 
   This does not preclude `m` from being the same oracle computation type, but more interesting
   possibilities are possible, such as `m = ReaderT ρ` for lazy sampling of the shared oracle.
@@ -66,7 +68,6 @@ TODO: the "right" factoring for the security definitions are the following:
 namespace Reduction
 
 section Completeness
-
 
 /-- A reduction satisfies **completeness** with regards to:
   - an initialization function `init : ProbComp σ` for some ambient state `σ`,
@@ -155,8 +156,7 @@ theorem completeness_relOut_mono {ε : ℝ≥0} {relOut' : Set (StmtOut × WitOu
       completeness init impl relIn relOut reduction ε →
         completeness init impl relIn relOut' reduction ε := by
   intro h stmtIn witIn hIn
-  exact ge_trans (prEvent_mono _ _ _ fun _ ⟨h1, h2⟩ ↦ ⟨hrelOut h1, h2⟩)
-    (h stmtIn witIn hIn)
+  exact ge_trans (prEvent_mono _ _ _ fun _ ⟨h1, h2⟩ ↦ ⟨hrelOut h1, h2⟩) (h _ _ hIn)
 
 /-- Perfect completeness means that the probability of the reduction outputting a valid
   statement-witness pair is _exactly_ 1 (instead of at least `1 - 0`). -/
@@ -171,18 +171,48 @@ theorem perfectCompleteness_eq_prob_one :
           (stmtOut, witOut) ∈ relOut ∧ prvStmtOut = stmtOut] = 1 := by
   simp only [perfectCompleteness, completeness, ENNReal.coe_zero, tsub_zero]
   exact forall_congr' fun _ => forall_congr' fun _ => imp_congr_right fun _ =>
-    ⟨fun h => le_antisymm (prEvent_le_one _ _) (ge_iff_le.mp h),
+    ⟨fun h => le_antisymm (prEvent_le_one _) (ge_iff_le.mp h),
      fun h => ge_of_eq h⟩
+
+/-- Under a stateless handler, completeness is a support property of the interpreted run.
+The supplied initialization is independent and has no effect on this property. -/
+theorem perfectCompleteness_stateless_iff
+    {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {spec : OracleSpec ι}
+    {Stmt Wit Out OutWit σ : Type} [∀ i, SampleableType (pSpec.Challenge i)]
+    (P : Reduction spec Stmt Wit Out OutWit pSpec)
+    (init : ProbComp σ) (impl : QueryImpl spec ProbComp)
+    (relation : Set (Stmt × Wit)) (relOut : Set (Out × OutWit)) :
+    P.perfectCompleteness init (impl.liftTarget (StateT σ ProbComp)) relation relOut ↔
+    ∀ stmt wit, (stmt, wit) ∈ relation →
+      ∀ x ∈ support (simulateQ (impl + challengeQueryImpl) (P.run stmt wit).run),
+        ∃ result, x = some result ∧
+          (result.2, result.1.2.2) ∈ relOut ∧ result.1.2.1 = result.2 := by
+  rw [Reduction.perfectCompleteness_eq_prob_one]
+  have hi : QueryImpl.addLift (impl.liftTarget (StateT σ ProbComp))
+      (challengeQueryImpl (pSpec := pSpec)) =
+      (impl + challengeQueryImpl).liftTarget (StateT σ ProbComp) := by
+    ext q : 1
+    cases q <;> rfl
+  simp only [hi, simulateQ_liftTarget, StateT.run'_eq, StateT.run_monadLift,
+    map_bind, map_pure, monadLift_self, bind_pure, OptionT.prEvent_mk_eq_one_iff,
+    mem_support_bind_iff]
+  constructor
+  · intro h stmt wit hrel x hx
+    obtain ⟨s, hs⟩ := support_nonempty init
+    exact h stmt wit hrel x ⟨s, hs, hx⟩
+  · intro h stmt wit hrel x hx
+    obtain ⟨s, _hs, hx⟩ := hx
+    exact h stmt wit hrel x hx
 
 /-- **Support criterion for perfect completeness.** A reduction is perfectly complete as soon as
 every element of the support of the *unsimulated* execution `(reduction.run stmtIn witIn).run` is
 a successful result satisfying the completeness event.
 
 This is the standard route to `perfectCompleteness` for protocols whose honest execution is
-deterministic in the challenges: it discharges the probabilistic content once and for all, leaving
-a purely support-level obligation about `Reduction.run`. In particular no property of the challenge
-distribution is needed — only that `oSpec`'s queries are answered by `impl` and the initial state
-is drawn from `init`, both of which the underlying VCVio lemma
+deterministic in the verifier messages: it discharges the probabilistic content once and for all,
+leaving a purely support-level obligation about `Reduction.run`. The proof needs no property of
+the verifier message distribution. It needs only that `impl` answers `oSpec`'s queries and that
+the initial state is drawn from `init`, both of which the underlying VCVio lemma
 `OptionT.prEvent_mk_simulateQ_run'_eq_one_of_support` handles uniformly.
 
 The triple to supply for each `x` in the support is: a result `result` with `x = some result`
@@ -202,13 +232,6 @@ theorem perfectCompleteness_of_run_support
       obtain ⟨⟨⟨tr, prvStmtOut, witOut⟩, stmtOut⟩, hx, hrel, hstmt⟩ := h stmtIn witIn hIn x hx
       exact ⟨⟨⟨tr, prvStmtOut, witOut⟩, stmtOut⟩, hx, hrel, hstmt⟩)
 
--- /-- For a reduction without shared oracles (i.e. `oSpec = []ₒ`), perfect completeness occurs
---   when the reduction produces satisfying statement-witness pairs for all possible challenges. -/
--- theorem perfectCompleteness_forall_challenge [reduction.IsDeterministic] :
---       reduction.perfectCompleteness relIn relOut ↔
---         ∀ stmtIn witIn, relIn stmtIn witIn → ∀ chals : ∀ i, pSpec.Challenge i,
---           reduction.runWithChallenges stmtIn witIn chals = 1 := by
-
 end Completeness
 
 end Reduction
@@ -220,9 +243,8 @@ section Soundness
   1. (Plain) soundness
   2. Knowledge soundness
 
-  For adaptivity, we may want to seed the definition with a term
-    `chooseStmtIn : OracleComp oSpec StmtIn`
-  (though this is essentially the same as quantifying over all `stmtIn : StmtIn`).
+  These definitions fix the input statement before initializing the shared oracle. The adaptive
+  interactive definitions in `InteractiveProof/Soundness.lean` allow an oracle-aided chooser.
 
   Note: all soundness definitions are really defined for the **verifier** only. The (honest)
 prover does not feature into the definitions.
@@ -234,13 +256,16 @@ namespace Extractor
 
 variable (oSpec : OracleSpec ι) (StmtIn WitIn WitOut : Type) {n : ℕ} (pSpec : ProtocolSpec n)
 
-/-- A straightline, deterministic, non-oracle-querying extractor takes in the output witness, the
-  initial statement, the IOR transcript, and the query logs from the prover and verifier, and
-  returns a corresponding initial witness.
+/-- A straightline extractor takes in the input statement, the output witness, the IOR transcript,
+  and the query logs from the prover and verifier, and returns a corresponding input witness.
 
-  Note that the extractor does not need to take in the output statement, since it can be derived
-  via re-running the verifier on the initial statement, the transcript, and the verifier's query
-  log.
+  It runs once, after the execution, without rewinding the prover. It may query the shared oracles
+  `oSpec` and may fail. The type bounds neither its running time nor its computability: a
+  noncomputable function that picks a witness by classical choice is an extractor. A cost bound is
+  a separate statement about a named extractor (see `Verifier.knowledgeSoundnessWith`).
+
+  The extractor does not need the output statement, since re-running the verifier on the input
+  statement, the transcript, and the verifier's query log recovers it.
 
   This form of extractor suffices for proving knowledge soundness of most hash-based IOPs.
 -/
@@ -251,6 +276,57 @@ def Straightline :=
   QueryLog oSpec → -- prover's query log
   QueryLog oSpec → -- verifier's query log
   OptionT (OracleComp oSpec) WitIn -- input witness
+
+/-- A straight-line extractor with private coins. Like `Straightline`, it runs once, after the
+execution, and never receives the prover. It sees the input statement, the output witness, the
+transcript and both public query logs, and it queries the shared oracles `oSpec` through the
+game's handler, in the shared state that the execution leaves. It also samples private coins
+through the `unifSpec` slot of `unifSpec + oSpec`, which the game answers uniformly. A
+deterministic extractor is the case that never samples. -/
+abbrev StraightlineWithCoins :=
+  StmtIn → -- input statement
+  WitOut → -- output witness
+  FullTranscript pSpec → -- reduction transcript
+  QueryLog oSpec → -- prover's public query log
+  QueryLog oSpec → -- verifier's query log
+  OptionT (OracleComp (unifSpec + oSpec)) WitIn -- input witness
+
+variable {oSpec StmtIn WitIn WitOut pSpec}
+
+/-- A straight-line extractor that samples no coins is a straight-line extractor with coins. -/
+def Straightline.withCoins (E : Straightline oSpec StmtIn WitIn WitOut pSpec) :
+    StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec :=
+  fun x wOut tr logP logV => OptionT.mk (liftComp (E x wOut tr logP logV).run (unifSpec + oSpec))
+
+/-- A straight-line extractor that makes no shared-oracle queries, such as `IP.SRExtractor`, is a
+straight-line extractor with coins. -/
+def StraightlineWithCoins.ofProbComp
+    (E : StmtIn → WitOut → FullTranscript pSpec → QueryLog oSpec → QueryLog oSpec →
+      OptionT ProbComp WitIn) :
+    StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec :=
+  fun x wOut tr logP logV => OptionT.mk (liftComp (E x wOut tr logP logV).run (unifSpec + oSpec))
+
+/-- In the game, a lifted coin-free extractor runs exactly as the original extractor on `impl`. -/
+@[simp] theorem Straightline.simulateQ_withCoins {σ : Type}
+    (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (E : Straightline oSpec StmtIn WitIn WitOut pSpec) (x : StmtIn) (wOut : WitOut)
+    (tr : FullTranscript pSpec) (logP logV : QueryLog oSpec) :
+    simulateQ ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp))
+      (E.withCoins x wOut tr logP logV).run = simulateQ impl (E x wOut tr logP logV).run := by
+  simp only [withCoins, OptionT.run_mk, QueryImpl.addLift_def,
+    QueryImpl.simulateQ_add_liftComp_right, QueryImpl.liftTarget_self]
+
+/-- In the game, a lifted extractor without shared-oracle queries runs on its own coins and
+leaves the shared state unchanged. -/
+@[simp] theorem StraightlineWithCoins.simulateQ_ofProbComp {σ : Type}
+    (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (E : StmtIn → WitOut → FullTranscript pSpec → QueryLog oSpec → QueryLog oSpec →
+      OptionT ProbComp WitIn) (x : StmtIn) (wOut : WitOut)
+    (tr : FullTranscript pSpec) (logP logV : QueryLog oSpec) :
+    simulateQ ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp))
+      (ofProbComp E x wOut tr logP logV).run = liftM (E x wOut tr logP logV).run := by
+  simp only [ofProbComp, OptionT.run_mk, QueryImpl.addLift_def,
+    QueryImpl.simulateQ_add_liftComp_left, simulateQ_liftTarget, simulateQ_id']
 
 end Extractor
 
@@ -289,26 +365,31 @@ class IsSound (langIn : Set StmtIn) (langOut : Set StmtOut)
   is_sound : soundness init impl langIn langOut verifier soundnessError
 
 -- How would one define a rewinding extractor? It should have oracle access to the prover's
--- functions (receive challenges and send messages), and be able to observe & simulate the prover's
--- oracle queries
+-- functions (receive verifier messages and send messages), and be able to observe & simulate the
+-- prover's oracle queries
 /-- The straightline knowledge-soundness game for one specified extractor.
 
 Unlike `knowledgeSoundness`, this predicate keeps the extractor's identity in its type. This is
 the appropriate public contract when a caller needs to name, execute, or audit the exact
-extractor certified by a theorem. -/
+extractor certified by a theorem. The extractor is fixed before the arbitrary malicious prover,
+which has its own private input of any type.
+
+The predicate bounds only the error. Knowledge soundness in the cryptographic sense also needs a
+bound on the cost of this extractor, stated separately for the same named extractor. -/
 def knowledgeSoundnessWith
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec)
     (extractor : Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec)
     (knowledgeError : ℝ≥0) : Prop :=
+  ∀ Aux : Type,
   ∀ stmtIn : StmtIn,
-  ∀ witIn : WitIn,
-  ∀ prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec,
+  ∀ aux : Aux,
+  ∀ prover : Prover oSpec StmtIn Aux StmtOut WitOut pSpec,
     let pImpl : QueryImpl (oSpec + [pSpec.Challenge]ₒ) (StateT σ ProbComp) :=
       impl.addLift challengeQueryImpl
     let exec := do
       let ⟨⟨⟨transcript, ⟨_, witOut⟩⟩, stmtOut⟩, proveQueryLog, verifyQueryLog⟩
-        ← (Reduction.mk prover verifier).runWithLog stmtIn witIn
+        ← (Reduction.mk prover verifier).runWithLog stmtIn aux
       let extractedWitIn? ←
         liftM (extractor stmtIn witOut transcript proveQueryLog.fst verifyQueryLog).run
       return (stmtIn, extractedWitIn?, stmtOut, witOut)
@@ -320,7 +401,8 @@ def knowledgeSoundnessWith
 /-- A reduction satisfies **(straightline) knowledge soundness** with error `knowledgeError ≥ 0` and
   with respect to input relation `relIn` and output relation `relOut` if:
   - there exists a straightline extractor `E`, such that
-  - for all input statement `stmtIn`, witness `witIn`, and (malicious) prover `prover`,
+  - for every private input type `Aux`, input statement `stmtIn`, private input `aux : Aux`,
+    and arbitrary malicious prover `prover` with that input type, chosen after the extractor,
   - if the execution with the honest verifier results in a pair `(stmtOut, witOut)`,
 
   then the probability that `(stmtOut, witOut)` is valid and yet the extractor fails to produce
@@ -340,25 +422,19 @@ def knowledgeSoundnessWith
   In contrast, failures of the reduction execution itself (e.g. the verifier aborting) are
   still excluded from the event, matching the convention for (plain) soundness: a run in which
   the verifier does not accept imposes no obligation on the extractor.
+
+  The extractor is unconstrained, so this contract carries no efficiency content. The classical
+  witness selector `Extractor.Straightline.choose` makes it equivalent to
+  `Verifier.relationSoundness` (`Verifier.knowledgeSoundness_iff_relationSoundness`). Extraction in
+  the cryptographic sense needs a named extractor and a bound on its complete execution.
+  `knowledgeSoundnessWith` fixes the extractor. `knowledgeSoundnessWithResources` in
+  `Security/Resources.lean` additionally bounds the declared instruction counts of a measured
+  program returning the same value, which does not bound the extractor's complete execution.
 -/
 def knowledgeSoundness (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec) (knowledgeError : ℝ≥0) : Prop :=
   ∃ extractor : Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec,
-  ∀ stmtIn : StmtIn,
-  ∀ witIn : WitIn,
-  ∀ prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec,
-    let pImpl : QueryImpl (oSpec + [pSpec.Challenge]ₒ) (StateT σ ProbComp) :=
-      impl.addLift challengeQueryImpl
-    let exec := do
-      let ⟨⟨⟨transcript, ⟨_, witOut⟩⟩, stmtOut⟩, proveQueryLog, verifyQueryLog⟩
-        ← (Reduction.mk prover verifier).runWithLog stmtIn witIn
-      let extractedWitIn? ←
-        liftM (extractor stmtIn witOut transcript proveQueryLog.fst verifyQueryLog).run
-      return (stmtIn, extractedWitIn?, stmtOut, witOut)
-    Pr{let ⟨stmtIn, extractedWitIn?, stmtOut, witOut⟩ ← OptionT.mk do
-      (simulateQ pImpl exec.run).run' (← init)}[
-        (∀ extractedWitIn ∈ extractedWitIn?, (stmtIn, extractedWitIn) ∉ relIn) ∧
-          (stmtOut, witOut) ∈ relOut] ≤ knowledgeError
+    verifier.knowledgeSoundnessWith init impl relIn relOut extractor knowledgeError
 
 /-- Existential knowledge soundness is exactly the existence of an extractor satisfying
 `knowledgeSoundnessWith`. -/
@@ -381,7 +457,26 @@ theorem knowledgeSoundness_of_with
   (knowledgeSoundness_iff_exists_with init impl relIn relOut verifier knowledgeError).mpr
     ⟨extractor, h⟩
 
-/-- Type class for knowledge soundness for a verifier -/
+/-- Increasing the allowed error preserves soundness. -/
+theorem soundness_error_mono {langIn : Set StmtIn} {langOut : Set StmtOut}
+    {verifier : Verifier oSpec StmtIn StmtOut pSpec} {ε ε' : ℝ≥0}
+    (hε : ε ≤ ε') (h : verifier.soundness init impl langIn langOut ε) :
+    verifier.soundness init impl langIn langOut ε' :=
+  fun WitIn WitOut witIn prover stmtIn hstmt =>
+    (h WitIn WitOut witIn prover stmtIn hstmt).trans (by exact_mod_cast hε)
+
+/-- Increasing the allowed error preserves knowledge soundness. -/
+theorem knowledgeSoundness_error_mono
+    {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)}
+    {verifier : Verifier oSpec StmtIn StmtOut pSpec} {ε ε' : ℝ≥0}
+    (hε : ε ≤ ε') (h : verifier.knowledgeSoundness init impl relIn relOut ε) :
+    verifier.knowledgeSoundness init impl relIn relOut ε' := by
+  obtain ⟨extractor, h⟩ := h
+  refine ⟨extractor, fun Aux stmt aux prover => ?_⟩
+  exact (h Aux stmt aux prover).trans (by exact_mod_cast hε)
+
+/-- Type class for knowledge soundness for a verifier. Like `knowledgeSoundness`, it bounds no
+extractor cost. -/
 class IsKnowledgeSound (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec) where
   knowledgeError : ℝ≥0
@@ -392,9 +487,7 @@ class IsKnowledgeSound (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut ×
 class Extractor.Straightline.IsMonotone
     (relIn : Set (StmtIn × WitIn))
     (E : Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec)
-    [∀ t, MeasurableSpace (oSpec.Range t)]
-    [∀ t, DiscreteMeasurableSpace (oSpec.Range t)]
-    [oSpec.IsUniformMeasureSpec]
+    [oSpec.UniformAnswerMeasure]
     where
   is_monotone : ∀ witOut stmtIn transcript, ∀ proveQueryLog₁ proveQueryLog₂ : oSpec.QueryLog,
     ∀ verifyQueryLog₁ verifyQueryLog₂ : oSpec.QueryLog,
@@ -407,6 +500,15 @@ class Extractor.Straightline.IsMonotone
       (stmtIn, witIn) ∈ relIn]
 
 end Verifier
+
+/-- Extraction-failure event for ArkLib's relation-valued reduction and state-restoration
+interfaces. Unlike the paper's NARG event, these interfaces genuinely carry an output witness. -/
+def relationKSFailEvent {StmtIn WitIn StmtOut WitOut : Type}
+    (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) :
+    StmtIn × Option WitIn × Option StmtOut × WitOut → Prop
+  | (x, some witIn, some stmtOut, witOut) => (stmtOut, witOut) ∈ relOut ∧ (x, witIn) ∉ relIn
+  | (_, none, some stmtOut, witOut) => (stmtOut, witOut) ∈ relOut
+  | _ => False
 
 end Soundness
 
@@ -422,23 +524,9 @@ structure Simulator (oSpec : OracleSpec ι) (StmtIn : Type) {n : ℕ} (pSpec : P
   oracleSim : QueryImpl oSpec (StateT SimState (OracleComp oSpec))
   proverSim : StmtIn → StateT SimState (OracleComp oSpec) pSpec.FullTranscript
 
-/-
-  We define honest-verifier zero-knowledge as follows:
-  There exists a simulator such that for all (malicious) verifier, the distributions of transcripts
-  generated by the simulator and the interaction between the verifier and the prover are
-  (statistically) indistinguishable.
--/
--- def zeroKnowledge (prover : Prover pSpec oSpec) : Prop :=
---   ∃ simulator : Simulator,
---   ∀ verifier : Verifier pSpec oSpec,
---   ∀ stmtIn : Statement,
---   ∀ witIn : Witness,
---   relIn.isValid stmtIn witIn = true →
---     let result := (Reduction.mk prover verifier).run stmtIn witIn
---     let transcript := Prod.fst <$> Prod.snd <$> result
---     let simTranscript := simulator
---     -- let prob := spec.relOut.isValid' <$> output
---     sorry
+/- Public-coin honest-verifier and adaptive NARG zero-knowledge are defined in
+`ArkLib.OracleReduction.InteractiveProof.ZeroKnowledge` and
+`ArkLib.NonInteractiveArgument.ZeroKnowledge`, respectively. -/
 
 end ZeroKnowledge
 
@@ -516,6 +604,16 @@ theorem knowledgeSoundness_of_with
     verifier.knowledgeSoundness init impl relIn relOut knowledgeError :=
   Verifier.knowledgeSoundness_of_with init impl h
 
+/-- Increasing the allowed error preserves oracle knowledge soundness. -/
+theorem knowledgeSoundness_error_mono
+    {relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn)}
+    {relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)}
+    {verifier : OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec}
+    {ε ε' : ℝ≥0} (hε : ε ≤ ε')
+    (h : verifier.knowledgeSoundness init impl relIn relOut ε) :
+    verifier.knowledgeSoundness init impl relIn relOut ε' :=
+  Verifier.knowledgeSoundness_error_mono init impl hε h
+
 end OracleVerifier
 
 end OracleProtocol
@@ -550,10 +648,24 @@ def soundness (langIn : Set Statement)
   verifier.soundness init impl langIn acceptRejectRel.language soundnessError
 
 @[reducible, simp]
-def knowledgeSoundness (relation : Set (Statement × Bool))
+def knowledgeSoundness (relation : Set (Statement × Witness))
     (verifier : Verifier oSpec Statement Bool pSpec)
     (knowledgeError : ℝ≥0) : Prop :=
   verifier.knowledgeSoundness init impl relation acceptRejectRel knowledgeError
+
+/-- Under a stateless handler, completeness is a support property of the interpreted run.
+The supplied initialization is independent and has no effect on this property. -/
+theorem perfectCompleteness_stateless_iff
+    {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {spec : OracleSpec ι}
+    {Stmt Wit σ : Type} [∀ i, SampleableType (pSpec.Challenge i)]
+    (P : Proof spec Stmt Wit pSpec) (init : ProbComp σ) (impl : QueryImpl spec ProbComp)
+    (relation : Set (Stmt × Wit)) :
+    P.perfectCompleteness init (impl.liftTarget (StateT σ ProbComp)) relation ↔
+    ∀ stmt wit, (stmt, wit) ∈ relation →
+      ∀ x ∈ support (simulateQ (impl + challengeQueryImpl) (P.run stmt wit).run),
+        ∃ result, x = some result ∧
+          (result.2, result.1.2.2) ∈ acceptRejectRel ∧ result.1.2.1 = result.2 :=
+  Reduction.perfectCompleteness_stateless_iff P init impl relation acceptRejectRel
 
 end Proof
 
@@ -666,7 +778,7 @@ theorem Verifier.id_knowledgeSoundness {rel : Set (StmtIn × WitIn)} :
   -- game, the identity verifier outputs the input statement, so the bad event requires both
   -- `(stmtIn, witOut) ∉ rel` (extracted witness invalid) and `(stmtIn, witOut) ∈ rel`
   -- (output pair valid): a contradiction.
-  refine ⟨Extractor.Straightline.id, fun stmtIn witIn prover => ?_⟩
+  refine ⟨Extractor.Straightline.id, fun Aux stmtIn aux prover => ?_⟩
   simp only [ENNReal.coe_zero, le_zero_iff]
   rw [OptionT.prEvent_mk_eq_zero_iff]
   intro x hx

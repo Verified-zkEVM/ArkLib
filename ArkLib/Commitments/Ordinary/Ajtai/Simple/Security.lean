@@ -42,7 +42,8 @@ def bindingAdvToModuleSIS {rows cols : Nat}
     [SampleableType (PublicParams Φ rows cols)]
     [DecidableEq (PolyVec (Rq Φ) cols)] [DecidableEq (PolyVec (Rq Φ) rows)]
     (isShortSIS : ModuleSIS.Solution Φ cols → Bool)
-    (adv : BindingAdv (PublicParams Φ rows cols) (Message Φ cols) (Commitment Φ rows) Opening) :
+    (adv : BindingAdversary
+      (PublicParams Φ rows cols) (Message Φ cols) (Commitment Φ rows) Opening) :
     ModuleSIS.Adversary Φ rows cols isShortSIS :=
   fun A => do
     let (_c, s₁, _o₁, s₂, _o₂) ← adv A
@@ -56,15 +57,15 @@ theorem bindingAdvantage_le_moduleSIS_of_shortClosure {rows cols : Nat}
     (isShort : Message Φ cols → Bool) (isShortSIS : ModuleSIS.Solution Φ cols → Bool)
     (hsub : ∀ s₁ s₂ : Message Φ cols, isShort s₁ = true → isShort s₂ = true →
       isShortSIS (s₁ - s₂) = true)
-    (adv : BindingAdv (PublicParams Φ rows cols) (Message Φ cols) (Commitment Φ rows) Opening) :
+    (adv : BindingAdversary
+      (PublicParams Φ rows cols) (Message Φ cols) (Commitment Φ rows) Opening) :
     bindingAdvantage (commitmentScheme Φ rows cols isShort) adv ≤
       ModuleSIS.advantage Φ rows cols isShortSIS (bindingAdvToModuleSIS Φ isShortSIS adv) := by
-  unfold bindingAdvantage CommitmentScheme.bindingExp ModuleSIS.advantage
+  unfold bindingAdvantage CommitmentScheme.bindingExperiment ModuleSIS.advantage
     SIS.advantage SIS.experiment ModuleSIS.problem bindingAdvToModuleSIS
     commitmentScheme ModuleSIS.relation
   simp only [bind_assoc, pure_bind]
-  refine evalDist_bind_apply_mono_of_support _ _ _ (measurableSet_singleton true)
-    (fun A _ => ?_)
+  refine evalDist_bind_apply_mono_of_support _ _ _ (measurableSet_singleton true) fun A _ ↦ ?_
   refine evalDist_bind_apply_mono_of_support (adv A) _ _ (measurableSet_singleton true)
     (fun (x : Commitment Φ rows × Message Φ cols × Opening × Message Φ cols × Opening) _ => ?_)
   rcases x with ⟨c, s₁, o₁, s₂, o₂⟩
@@ -95,7 +96,8 @@ subtraction closure is discharged by `sub_l2NormSq_le`. -/
 theorem bindingAdvantage_le_moduleSIS {rows cols : Nat}
     [SampleableType (PublicParams Φ rows cols)]
     [DecidableEq (Message Φ cols)] [DecidableEq (Commitment Φ rows)] (boundSq : ℕ)
-    (adv : BindingAdv (PublicParams Φ rows cols) (Message Φ cols) (Commitment Φ rows) Opening) :
+    (adv : BindingAdversary
+      (PublicParams Φ rows cols) (Message Φ cols) (Commitment Φ rows) Opening) :
     bindingAdvantage
         (commitmentScheme Φ rows cols (fun s => decide (‖s‖₂² ≤ boundSq))) adv ≤
       ModuleSIS.advantage Φ rows cols

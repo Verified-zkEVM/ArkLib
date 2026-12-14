@@ -7,7 +7,7 @@ module
 
 public import ArkLib.Data.Fin.Tuple.Lemmas
 public import ArkLib.OracleReduction.Prelude
-public import ArkLib.OracleReduction.OracleInterface
+public import ArkLib.Relation.OracleInterface
 
 /-!
 # Protocol Specifications for (Oracle) Reductions
@@ -51,6 +51,17 @@ def empty : ProtocolSpec 0 := ⟨!v[], !v[]⟩
 @[reducible, simp]
 def MessageIdx (pSpec : ProtocolSpec n) :=
   {i : Fin n // pSpec.dir i = Direction.P_to_V}
+
+/-- The first step of a nonempty protocol is a prover message. -/
+abbrev StartsWithProverMessage (pSpec : ProtocolSpec (n + 1)) : Prop :=
+  pSpec.dir 0 = .P_to_V
+
+/-- A verifier message occurs strictly after this protocol step. -/
+def HasLaterVerifierMessage (p : ProtocolSpec n) (j : Fin n) : Prop :=
+  ∃ k : Fin n, j < k ∧ p.dir k = .V_to_P
+
+instance (p : ProtocolSpec n) (j : Fin n) : Decidable (HasLaterVerifierMessage p j) :=
+  inferInstanceAs (Decidable (∃ k : Fin n, j < k ∧ p.dir k = .V_to_P))
 
 /-- Subtype of `Fin n` for the indices corresponding to challenges in a protocol specification -/
 @[reducible, simp]
@@ -335,6 +346,16 @@ end Instances
 
 variable {pSpec : ProtocolSpec n}
 
+/-- The prefix ending immediately after the last prover message; zero when there are none. -/
+def proverMessageEnd (pSpec : ProtocolSpec n) : Fin (n + 1) :=
+  Finset.univ.sup (fun j : pSpec.MessageIdx => j.1.succ)
+
+/-- Every prover message belongs to the prefix ending at `proverMessageEnd`. -/
+theorem message_lt_proverMessageEnd (pSpec : ProtocolSpec n) (j : pSpec.MessageIdx) :
+    j.1.val < (proverMessageEnd pSpec).val := by
+  have h := Finset.le_sup (f := fun j : pSpec.MessageIdx => j.1.succ) (Finset.mem_univ j)
+  exact Nat.lt_of_succ_le h
+
 namespace MessagesUpTo
 
 variable {k : Fin (n + 1)}
@@ -344,9 +365,24 @@ def take (j : Fin (k + 1)) (messages : MessagesUpTo k pSpec) :
     MessagesUpTo (j.castLE (by omega)) pSpec :=
   fun i => messages ⟨i.val.castLE (by simp; omega), i.property⟩
 
+/-- View a prefix containing every prover message as the full message tuple. -/
+def completeMessages (i : Fin (n + 1)) (messages : pSpec.MessagesUpTo i)
+    (h : ∀ j : pSpec.MessageIdx, j.1.val < i.val) : pSpec.Messages :=
+  fun j => messages ⟨⟨j.1.val, h j⟩, j.2⟩
+
 end MessagesUpTo
 
 namespace Messages
+
+/-- Read a complete message tuple at a message round, exposing the protocol's ambient round type
+rather than the proof-indexed `Message` alias. -/
+def get (messages : Messages pSpec) (i : Fin n) (hi : pSpec.dir i = .P_to_V) :
+    pSpec.«Type» i :=
+  messages ⟨i, hi⟩
+
+/-- View a complete message tuple as the prefix containing all protocol rounds. -/
+def asUpTo (messages : Messages pSpec) : MessagesUpTo (Fin.last n) pSpec :=
+  fun ⟨i, hi⟩ => get messages i (by exact hi)
 
 /-- Take the messages up to round `j : Fin (n + 1)` -/
 def take (j : Fin (n + 1)) (messages : Messages pSpec) : MessagesUpTo j pSpec :=
@@ -483,6 +519,22 @@ def extend {k : Fin n} (challenges : ChallengesUpTo k.castSucc pSpec)
   --     haveI := i.property
   --     simp_all [Fin.castLE])
 
+/-- Read the challenge at the final round of a nonempty challenge prefix. -/
+def last {k : Fin n} (cs : ChallengesUpTo k.succ pSpec) (h : pSpec.dir k = .V_to_P) :
+    pSpec.Challenge ⟨k, h⟩ :=
+  cs ⟨Fin.last k.1, by
+    have hlast : (Fin.last k.1).castLE (by omega) = k := by ext; rfl
+    change pSpec.dir ((Fin.last k.1).castLE (by omega)) = .V_to_P
+    rw [hlast]
+    exact h⟩
+
+/-- Read a globally indexed challenge from a prefix known to contain its round. -/
+def getAt {k : Fin (n + 1)} (cs : ChallengesUpTo k pSpec) (i : pSpec.ChallengeIdx)
+    (hi : i.1.1 < k.1) : pSpec.Challenge i :=
+  cs ⟨⟨i.1.1, hi⟩, by
+    change pSpec.dir i.1 = .V_to_P
+    exact i.2⟩
+
 end ChallengesUpTo
 
 namespace Transcript
@@ -507,20 +559,18 @@ instance : Unique (Transcript 0 pSpec) where
   default := fun i => Fin.elim0 i
   uniq := fun T => by ext i; exact Fin.elim0 i
 
--- Potential natural re-indexing of messages and challenges.
--- Not needed for now, but could be useful.
-
--- instance instFinEnumMessageIdx : FinEnum pSpec.MessageIdx :=
---   FinEnum.Subtype.finEnum fun x ↦ pSpec.dir x = Direction.P_to_V
--- instance instFinEnumChallengeIdx : FinEnum pSpec.ChallengeIdx :=
---   FinEnum.Subtype.finEnum fun x ↦ pSpec.dir x = Direction.V_to_P
-
 /-- Concatenate a message to the end of a partial transcript. This is definitionally equivalent to
     `Fin.snoc`. -/
 @[inline]
 abbrev concat {m : Fin n} (msg : pSpec.«Type» m) (T : Transcript m.castSucc pSpec) :
     Transcript m.succ pSpec :=
   Fin.snoc T msg
+
+/-- Append one protocol-round value while keeping the restricted transcript representation opaque
+to downstream rewriting tactics. -/
+def appendRound {m : Fin n} (msg : pSpec.«Type» m) (T : Transcript m.castSucc pSpec) :
+    Transcript m.succ pSpec :=
+  concat msg T
 
 /-- Appending a message preserves every earlier transcript entry. -/
 @[simp]
@@ -567,6 +617,17 @@ lemma concat_apply_last {m : Fin n} (T : Transcript m.castSucc pSpec) (msg : pSp
   rw [dite_eq_right (Nat.lt_irrefl m.val)]
   exact cast_heq _ _
 
+/-- **Extensionality for partial transcripts at propositionally equal rounds.** Two partial
+transcripts whose rounds have equal values are heterogeneously equal when they agree entrywise at
+every raw `ℕ` index. Companion of `concat_apply_lt` / `concat_apply_last`: composition proofs
+compare transcripts at rounds such as `min k m` or `k - m` that are only propositionally equal. -/
+theorem heq_ext {k k' : Fin (n + 1)} {T : Transcript k pSpec} {T' : Transcript k' pSpec}
+    (hk : k.val = k'.val)
+    (h : ∀ (i : ℕ) (hi : i < k.val) (hi' : i < k'.val), HEq (T ⟨i, hi⟩) (T' ⟨i, hi'⟩)) :
+    HEq T T' := by
+  obtain rfl : k = k' := Fin.ext hk
+  exact heq_of_eq (funext fun i => eq_of_heq (h i.val i.isLt i.isLt))
+
 -- Define conversions to and from `Transcript` with `MessagesUpTo` and `ChallengesUpTo`
 
 variable {k : Fin (n + 1)}
@@ -598,8 +659,9 @@ def equivMessagesChallenges :
   invFun := ofMessagesChallenges.uncurry
   left_inv := fun T => by
     ext i
-    simp [ofMessagesChallenges, toMessagesChallenges, toMessagesUpTo, toChallengesUpTo]
-    split <;> simp
+    unfold ofMessagesChallenges toMessagesChallenges toMessagesUpTo toChallengesUpTo
+    dsimp only [Function.uncurry]
+    split <;> rfl
   right_inv := fun ⟨messages, challenges⟩ => by
     ext i
     · have : pSpec.dir (i.val.castLE (by omega)) = Direction.P_to_V := i.property
@@ -608,9 +670,6 @@ def equivMessagesChallenges :
     · have : pSpec.dir (i.val.castLE (by omega)) = Direction.V_to_P := i.property
       simp [ofMessagesChallenges, toMessagesChallenges, toChallengesUpTo]
       split <;> aesop
-
--- TODO: state theorem that `Transcript.concat` is equivalent to `MessagesUpTo.{concat/extend}` with
--- `ChallengesUpTo.{extend/concat}`, depending on the direction of the round
 
 end Transcript
 
@@ -702,16 +761,16 @@ end OracleInterfaces
 instance challengeOracleInterface {pSpec : ProtocolSpec n} :
     ∀ i, OracleInterface (pSpec.Challenge i) := fun i =>
   { Query := Unit
-    toOC.spec := fun _ => pSpec.Challenge i
-    toOC.impl := fun _ => do read }
+    spec := fun _ => pSpec.Challenge i
+    answer := fun c _ => c }
 
 -- dtumad: Longer term I think you want this, but need to change `[_]ₒ` stuff for that
 @[instance_reducible]
 def challengeOracleInterface' {pSpec : ProtocolSpec n} :
     OracleInterface (∀ i, pSpec.Challenge i) where
   Query := pSpec.ChallengeIdx
-  toOC.spec := pSpec.Challenge
-  toOC.impl i := do return (← read) i
+  spec := pSpec.Challenge
+  answer c i := c i
 
 /-- Query a verifier's challenge for a given challenge round `i`, given the default challenge
   oracle interface `challengeOracleInterface`.
@@ -729,9 +788,10 @@ def getChallenge (pSpec : ProtocolSpec n) (i : pSpec.ChallengeIdx) :
 This is a randomness oracle: it simply calls the `selectElem` method inherited from the
   `SampleableType` instance on the challenge types.
 -/
+@[simps]
 def challengeQueryImpl {pSpec : ProtocolSpec n} [∀ i, SampleableType (pSpec.Challenge i)] :
-    QueryImpl ([pSpec.Challenge]ₒ'challengeOracleInterface) ProbComp :=
-  fun q => $ᵗ (pSpec.Challenge q.1)
+    QueryImpl ([pSpec.Challenge]ₒ'challengeOracleInterface) ProbComp where
+  toFun q := $ᵗ (pSpec.Challenge q.1)
 
 section ChallengeReindex
 
@@ -830,10 +890,8 @@ the point of deriving a new challenge. To be precise:
 def challengeOracleInterfaceSR (StmtIn : Type) (pSpec : ProtocolSpec n) :
     ∀ i, OracleInterface (pSpec.Challenge i) := fun i =>
   { Query := StmtIn × pSpec.MessagesUpTo i.1.castSucc
-    toOC.spec := fun _ => pSpec.Challenge i
-    toOC.impl := fun _ => read }
-
-alias challengeOracleInterfaceFS := challengeOracleInterfaceSR
+    spec := fun _ => pSpec.Challenge i
+    answer := fun c _ => c }
 
 /-- The oracle interface for Fiat-Shamir.
 
@@ -842,47 +900,25 @@ the point of deriving a new challenge. To be precise:
 - The domain of the oracle is `Statement × pSpec.MessagesUpTo i.1.castSucc`
 - The range of the oracle is `pSpec.Challenge i`
 
-Some variants of Fiat-Shamir takes in a salt each round. We assume that such salts are included in
-the input statement (i.e. we can always transform a given reduction into one where every round has a
-random salt). -/
+Single-salt Fiat-Shamir and its state-restoration game instantiate the query context
+`Statement` with `StmtIn × Salt`. The salt is chosen by the prover and included in each query;
+the original IP verifier still receives only `StmtIn` and the protocol transcript. -/
 @[inline, reducible]
-def srChallengeOracle (Statement : Type) {n : ℕ} (pSpec : ProtocolSpec n) :
+def srVerifierMessageOracle (Statement : Type) {n : ℕ} (pSpec : ProtocolSpec n) :
     OracleSpec
       ((i : pSpec.ChallengeIdx) × (challengeOracleInterfaceSR Statement pSpec i).Query) :=
   [pSpec.Challenge]ₒ'(challengeOracleInterfaceSR Statement pSpec)
 
-alias fsChallengeOracle := srChallengeOracle
+alias fsVerifierMessageOracle := srVerifierMessageOracle
 
--- dtumad: If we keep these they should just move to VCV about `OracleContext`.
-/-- Decidable equality for the state-restoration / (slow) Fiat-Shamir oracle -/
-instance {pSpec : ProtocolSpec n} {Statement : Type}
-    [DecidableEq Statement]
-    [∀ i, DecidableEq (pSpec.Message i)]
-    [∀ i, DecidableEq (pSpec.Challenge i)] :
-    OracleSpec.DecidableEq (srChallengeOracle Statement pSpec) := by
-  refine { decidableEqA := ?_, decidableEqB := fun q => ?_ }
-  · dsimp only [srChallengeOracle, OracleInterface.toOracleSpec,
-      challengeOracleInterfaceSR, OracleSpec.toPFunctor,
-      OracleInterface.Query]
-    infer_instance
-  · dsimp only [srChallengeOracle, OracleInterface.toOracleSpec,
-      challengeOracleInterfaceSR, OracleSpec.toPFunctor,
-      OracleInterface.Response]
-    infer_instance
-
-instance {pSpec : ProtocolSpec n} {Statement : Type} [∀ i, VCVCompatible (pSpec.Challenge i)] :
-    OracleSpec.Fintype (srChallengeOracle Statement pSpec) := by
-  refine { fintypeB := fun q => ?_ }
-  dsimp only [srChallengeOracle, OracleInterface.toOracleSpec,
-    challengeOracleInterfaceSR, OracleSpec.toPFunctor, OracleInterface.Response]
-  infer_instance
-
-instance {pSpec : ProtocolSpec n} {Statement : Type} [∀ i, VCVCompatible (pSpec.Challenge i)] :
-    OracleSpec.Fintype (fsChallengeOracle Statement pSpec) := by
-  refine { fintypeB := fun q => ?_ }
-  dsimp only [fsChallengeOracle, srChallengeOracle, OracleInterface.toOracleSpec,
-    challengeOracleInterfaceSR, OracleSpec.toPFunctor, OracleInterface.Response]
-  infer_instance
+/-- Decidable equality on the query domain of the state-restoration / Fiat-Shamir challenge
+oracle. This replaces the bundled `OracleSpec.DecidableEq (srVerifierMessageOracle Statement pSpec)`
+instance that the retired bundled class provided. -/
+instance instDecidableEqSRChallengeDomain {pSpec : ProtocolSpec n} {Statement : Type}
+    [DecidableEq Statement] [∀ i, DecidableEq (pSpec.Message i)] :
+    DecidableEq ((i : pSpec.ChallengeIdx) × (challengeOracleInterfaceSR Statement pSpec i).Query) :=
+  inferInstanceAs (DecidableEq ((i : pSpec.ChallengeIdx) ×
+    (Statement × pSpec.MessagesUpTo i.1.castSucc)))
 
 /-- Define the query implementation for the state-restoration / (slow) Fiat-Shamir oracle (returns a
     challenge given messages up to that point) in terms of `ProbComp`.
@@ -896,35 +932,43 @@ instance {pSpec : ProtocolSpec n} {Statement : Type} [∀ i, VCVCompatible (pSpe
   For implementation where the whole function is sampled ahead of time, and we answer with that
   function, see `srChallengeQueryImpl'`.
 -/
-@[reducible, inline, specialize, simp]
+@[inline, specialize, simps]
 def srChallengeQueryImpl {Statement : Type} {pSpec : ProtocolSpec n}
     [∀ i, SampleableType (pSpec.Challenge i)] :
-    QueryImpl (srChallengeOracle Statement pSpec) ProbComp :=
-  fun q => $ᵗ (pSpec.Challenge q.1)
+    QueryImpl (srVerifierMessageOracle Statement pSpec) ProbComp where
+  toFun q := $ᵗ (pSpec.Challenge q.1)
 
-/-- Alternate version of query implementation that takes in a cached function `f` and returns
-  the result and the updated function.
+/-- Answer a verifier-message query from a function `f` sampled before the game. The state is
+  `f` itself: the query `q` returns `f q` and leaves the state unchanged, so repeated queries get
+  the same answer. Nothing is sampled or cached during the game; the caller samples `f` up front,
+  as the `init` argument of the state-restoration experiments does.
 
-  TODO: upstream this as a more general construction in VCVio -/
-@[reducible, inline, specialize, simp]
-def srChallengeQueryImpl' {Statement : Type} {pSpec : ProtocolSpec n}
-    [∀ i, SampleableType (pSpec.Challenge i)] :
-    QueryImpl (srChallengeOracle Statement pSpec)
-      (StateT (QueryImpl (srChallengeOracle Statement pSpec) Id) ProbComp) :=
-  fun | ⟨i, t⟩ => fun f => pure (f ⟨i, t⟩, f)
+  TODO: replace eager sampling by a lazily sampled oracle, which needs no finite domain. -/
+@[inline, specialize, simps]
+def srChallengeQueryImpl' {Statement : Type} {pSpec : ProtocolSpec n} :
+    QueryImpl (srVerifierMessageOracle Statement pSpec)
+      (StateT (QueryImpl (srVerifierMessageOracle Statement pSpec) Id) ProbComp) where
+  toFun q := fun f => pure (f q, f)
 
 alias fsChallengeQueryImpl' := srChallengeQueryImpl'
 
+/-- Query one state-restoration / Fiat-Shamir challenge, with the dependent response type kept
+behind a named wrapper so clients need not unfold the oracle-interface encoding. -/
+def getChallengeSR {ι : Type} {oSpec : OracleSpec ι} {Statement : Type}
+    (i : pSpec.ChallengeIdx) (input : Statement × pSpec.MessagesUpTo i.1.castSucc) :
+    OracleComp (oSpec + srVerifierMessageOracle Statement pSpec) (pSpec.Challenge i) :=
+  query (spec := srVerifierMessageOracle Statement pSpec) ⟨i, input⟩
+
 namespace MessagesUpTo
 
-/-- Auxiliary function for deriving the transcript up to round `k` from the (full) messages, via
-  querying the state-restoration / Fiat-Shamir oracle for the challenges.
+/-- Derive the transcript before round `j ≤ k` from the supplied prover messages before `k`,
+querying the state-restoration / Fiat-Shamir oracle at each challenge round.
 
-  This is used to define `deriveTranscriptFS`. -/
+This is used to define `deriveTranscriptSR` and its alias `deriveTranscriptFS`. -/
 def deriveTranscriptSRAux {ι : Type} {oSpec : OracleSpec ι} {StmtIn : Type}
     (stmt : StmtIn) (k : Fin (n + 1)) (messages : pSpec.MessagesUpTo k)
     (j : Fin (k + 1)) :
-    OracleComp (oSpec + fsChallengeOracle StmtIn pSpec)
+    OracleComp (oSpec + fsVerifierMessageOracle StmtIn pSpec)
       (pSpec.Transcript (j.castLE (by omega))) := do
   Fin.induction (n := k)
     (pure (fun i => i.elim0))
@@ -933,17 +977,37 @@ def deriveTranscriptSRAux {ι : Type} {oSpec : OracleSpec ι} {StmtIn : Type}
       match hDir : pSpec.dir (i.castLE (by omega)) with
       | .V_to_P =>
         let challenge : pSpec.Challenge ⟨i.castLE (by omega), hDir⟩ ←
-          query (spec := fsChallengeOracle _ _) ⟨⟨i.castLE (by omega), hDir⟩,
-            (stmt, messages.take i.castSucc)⟩
-        return prevTranscript.concat challenge
-      | .P_to_V => return prevTranscript.concat (messages ⟨i, hDir⟩))
+          getChallengeSR (oSpec := oSpec) ⟨i.castLE (by omega), hDir⟩
+            (stmt, messages.take i.castSucc)
+        return Transcript.appendRound (pSpec := pSpec) challenge prevTranscript
+      | .P_to_V =>
+        return Transcript.appendRound (pSpec := pSpec) (messages ⟨i, hDir⟩) prevTranscript)
     j
+
+/-- Reconstruction starts with the empty transcript. -/
+lemma deriveTranscriptSRAux_zero {ι : Type} {oSpec : OracleSpec ι} {StmtIn : Type}
+    (stmt : StmtIn) (k : Fin (n + 1)) (messages : pSpec.MessagesUpTo k) :
+    messages.deriveTranscriptSRAux (oSpec := oSpec) stmt k 0 = pure (fun i => i.elim0) :=
+  Fin.induction_zero _ _
+
+/-- Reconstruction appends a message or the next oracle answer. -/
+lemma deriveTranscriptSRAux_succ {ι : Type} {oSpec : OracleSpec ι} {StmtIn : Type}
+    (stmt : StmtIn) (k : Fin (n + 1)) (messages : pSpec.MessagesUpTo k) (j : Fin k) :
+    messages.deriveTranscriptSRAux (oSpec := oSpec) stmt k j.succ = (do
+      let prev ← messages.deriveTranscriptSRAux (oSpec := oSpec) stmt k j.castSucc
+      match h : pSpec.dir (j.castLE (by omega)) with
+      | .V_to_P => do
+        let c ← query (spec := fsVerifierMessageOracle StmtIn pSpec)
+          ⟨⟨j.castLE (by omega), h⟩, stmt, messages.take j.castSucc⟩
+        pure (prev.concat c)
+      | .P_to_V => pure (prev.concat (messages ⟨j, h⟩))) :=
+  Fin.induction_succ _ _ _
 
 /-- Derive the transcript up to round `k` from the (full) messages, via querying the
     state-restoration / Fiat-Shamir oracle for the challenges. -/
 def deriveTranscriptSR {ι : Type} {oSpec : OracleSpec ι} {StmtIn : Type}
     (stmt : StmtIn) (k : Fin (n + 1)) (messages : pSpec.MessagesUpTo k) :
-    OracleComp (oSpec + fsChallengeOracle StmtIn pSpec) (pSpec.Transcript k) := do
+    OracleComp (oSpec + fsVerifierMessageOracle StmtIn pSpec) (pSpec.Transcript k) := do
   deriveTranscriptSRAux stmt k messages (Fin.last k)
 
 alias deriveTranscriptFS := deriveTranscriptSR
@@ -952,24 +1016,187 @@ end MessagesUpTo
 
 namespace Messages
 
-/-- Derive the transcript up to round `k` from the (full) messages, via querying the
-    state-restoration / Fiat-Shamir oracle for the challenges. -/
+/-- Derive the full transcript from the prover messages, querying the state-restoration /
+Fiat-Shamir oracle at each challenge round. -/
 def deriveTranscriptSR {ι : Type} {oSpec : OracleSpec ι} {StmtIn : Type}
     (stmt : StmtIn) (messages : pSpec.Messages) :
-    OracleComp (oSpec + fsChallengeOracle StmtIn pSpec) pSpec.FullTranscript := do
-  MessagesUpTo.deriveTranscriptSR stmt (Fin.last n) messages
+    OracleComp (oSpec + fsVerifierMessageOracle StmtIn pSpec) pSpec.FullTranscript := do
+  MessagesUpTo.deriveTranscriptSR stmt (Fin.last n) (asUpTo messages)
 
+/-- **[CO25, Construction 3.17]** Derive the transcript from the messages via the Fiat–Shamir
+oracle; alias of `deriveTranscriptSR`. -/
 alias deriveTranscriptFS := deriveTranscriptSR
 
 end Messages
 
+section TableReconstruction
+
+variable {StmtIn : Type}
+
+/-- The message prefix before a specified round of a longer transcript. -/
+def Transcript.messagesBefore {k : Fin (n + 1)}
+    (tr : pSpec.Transcript k) (j : Fin n) (h : j.val ≤ k.val) :
+    pSpec.MessagesUpTo j.castSucc :=
+  tr.toMessagesUpTo.take ⟨j.val, by omega⟩
+
+/-- Earlier message prefixes are unchanged by appending a round. -/
+lemma Transcript.messagesBefore_concat {j : Fin n}
+    (tr : pSpec.Transcript j.castSucc) (x : pSpec.Type j) (i : Fin n)
+    (h : i.val ≤ j.val) :
+    (tr.concat x).messagesBefore i (Nat.le_trans h (Nat.le_succ _)) =
+      tr.messagesBefore i h := by
+  funext q
+  unfold messagesBefore
+  change tr.concat x (Fin.castSucc
+    (⟨q.1.val, Nat.lt_of_lt_of_le q.1.isLt h⟩ : Fin j)) = _
+  rw [Transcript.concat_castSucc]
+  rfl
+
+/-- A transcript's message projection appends a prover message. -/
+lemma Transcript.toMessagesUpTo_concat_message {j : Fin n}
+    (tr : pSpec.Transcript j.castSucc) (h : pSpec.dir j = .P_to_V)
+    (x : pSpec.Message ⟨j, h⟩) :
+    (tr.concat x).toMessagesUpTo = tr.toMessagesUpTo.concat h x := by
+  funext q
+  rcases q with ⟨i, hi⟩
+  unfold Transcript.toMessagesUpTo
+  refine Fin.lastCases ?_ (fun i => ?_) i hi
+  · intro hi
+    dsimp only
+    rw [Transcript.concat_last]
+    unfold MessagesUpTo.concat MessagesUpTo.concat'
+    dsimp only
+    erw [Fin.dconcat_last]
+  · intro hi
+    unfold MessagesUpTo.concat MessagesUpTo.concat'
+    dsimp only
+    erw [Fin.dconcat_castSucc]
+    exact Fin.snoc_castSucc ..
+
+/-- A challenge round does not add a prover message. -/
+lemma Transcript.toMessagesUpTo_concat_challenge {j : Fin n}
+    (tr : pSpec.Transcript j.castSucc) (h : pSpec.dir j = .V_to_P)
+    (x : pSpec.Challenge ⟨j, h⟩) :
+    (tr.concat x).toMessagesUpTo = tr.toMessagesUpTo.extend h := by
+  funext q
+  rcases q with ⟨i, hi⟩
+  unfold Transcript.toMessagesUpTo
+  refine Fin.lastCases ?_ (fun i => ?_) i hi
+  · intro hi
+    exact absurd (hi.symm.trans h) (by decide)
+  · intro hi
+    unfold MessagesUpTo.extend MessagesUpTo.concat'
+    dsimp only
+    erw [Fin.dconcat_castSucc]
+    exact Fin.snoc_castSucc ..
+
+/-- Reconstruct a transcript from messages and a fixed challenge table. -/
+def MessagesUpTo.transcriptOfTable {k : Fin (n + 1)}
+    (messages : pSpec.MessagesUpTo k) (stmt : StmtIn)
+    (f : QueryImpl (srVerifierMessageOracle StmtIn pSpec) Id) : pSpec.Transcript k :=
+  Transcript.ofMessagesChallenges messages fun ⟨j, h⟩ =>
+    f ⟨⟨j.castLE (by omega), h⟩, stmt,
+      messages.take ⟨j.val, by omega⟩⟩
+
+/-- At a message round, reconstruction returns the supplied message. -/
+lemma MessagesUpTo.transcriptOfTable_message {k : Fin (n + 1)}
+    (messages : pSpec.MessagesUpTo k) (stmt : StmtIn)
+    (f : QueryImpl (srVerifierMessageOracle StmtIn pSpec) Id) (i : Fin k)
+    (h : pSpec.dir (i.castLE (by omega)) = .P_to_V) :
+    messages.transcriptOfTable stmt f i = messages ⟨i, h⟩ := by
+  unfold transcriptOfTable Transcript.ofMessagesChallenges
+  split <;> rename_i hd
+  · rfl
+  · exact absurd (h.symm.trans hd) (by decide)
+
+/-- At a challenge round, reconstruction reads the table at the preceding message prefix. -/
+lemma MessagesUpTo.transcriptOfTable_challenge {k : Fin (n + 1)}
+    (messages : pSpec.MessagesUpTo k) (stmt : StmtIn)
+    (f : QueryImpl (srVerifierMessageOracle StmtIn pSpec) Id) (i : Fin k)
+    (h : pSpec.dir (i.castLE (by omega)) = .V_to_P) :
+    messages.transcriptOfTable stmt f i =
+      f ⟨⟨i.castLE (by omega), h⟩, stmt,
+        fun q => messages ⟨q.1.castLE (by simp), q.2⟩⟩ := by
+  unfold transcriptOfTable Transcript.ofMessagesChallenges
+  split <;> rename_i hd
+  · exact absurd (h.symm.trans hd) (by decide)
+  · rfl
+
+/-- Appending a message preserves table-derived earlier challenges. -/
+lemma MessagesUpTo.transcriptOfTable_concat {j : Fin n}
+    (messages : pSpec.MessagesUpTo j.castSucc) (h : pSpec.dir j = .P_to_V)
+    (msg : pSpec.Message ⟨j, h⟩) (stmt : StmtIn)
+    (f : QueryImpl (srVerifierMessageOracle StmtIn pSpec) Id) :
+    (messages.concat h msg).transcriptOfTable stmt f =
+      (messages.transcriptOfTable stmt f).concat msg := by
+  funext i
+  refine Fin.lastCases ?_ (fun i => ?_) i
+  · rw [MessagesUpTo.transcriptOfTable_message _ _ _ _ h, Transcript.concat_last]
+    unfold MessagesUpTo.concat MessagesUpTo.concat'
+    dsimp only
+    erw [Fin.dconcat_last]
+  · rw [Transcript.concat_castSucc]
+    cases hd : pSpec.dir (i.castLE (Nat.le_of_lt j.isLt)) with
+    | P_to_V =>
+      rw [MessagesUpTo.transcriptOfTable_message _ _ _ _ hd,
+        MessagesUpTo.transcriptOfTable_message _ _ _ _ hd]
+      unfold MessagesUpTo.concat MessagesUpTo.concat'
+      dsimp only
+      erw [Fin.dconcat_castSucc]
+    | V_to_P =>
+      rw [MessagesUpTo.transcriptOfTable_challenge _ _ _ _ hd,
+        MessagesUpTo.transcriptOfTable_challenge _ _ _ _ hd]
+      congr 3
+      funext q
+      unfold MessagesUpTo.concat MessagesUpTo.concat'
+      dsimp only
+      erw [Fin.dconcat_castSucc (i :=
+        (⟨q.1.val, Nat.lt_trans (show q.1.val < i.val from q.1.isLt) i.isLt⟩ : Fin j))]
+      rfl
+
+/-- A challenge round appends precisely the answer stored at its current prefix. -/
+lemma MessagesUpTo.transcriptOfTable_extend {j : Fin n}
+    (messages : pSpec.MessagesUpTo j.castSucc) (h : pSpec.dir j = .V_to_P)
+    (stmt : StmtIn) (f : QueryImpl (srVerifierMessageOracle StmtIn pSpec) Id) :
+    (messages.extend h).transcriptOfTable stmt f =
+      (messages.transcriptOfTable stmt f).concat (f ⟨⟨j, h⟩, stmt, messages⟩) := by
+  funext i
+  refine Fin.lastCases ?_ (fun i => ?_) i
+  · erw [MessagesUpTo.transcriptOfTable_challenge _ _ _ _ h, Transcript.concat_last]
+    congr 3
+    funext q
+    unfold MessagesUpTo.extend MessagesUpTo.concat'
+    dsimp only
+    erw [Fin.dconcat_castSucc]
+    rfl
+  · erw [Transcript.concat_castSucc]
+    cases hd : pSpec.dir (i.castLE (Nat.le_of_lt j.isLt)) with
+    | P_to_V =>
+      rw [MessagesUpTo.transcriptOfTable_message _ _ _ _ hd,
+        MessagesUpTo.transcriptOfTable_message _ _ _ _ hd]
+      unfold MessagesUpTo.extend MessagesUpTo.concat'
+      dsimp only
+      erw [Fin.dconcat_castSucc]
+    | V_to_P =>
+      rw [MessagesUpTo.transcriptOfTable_challenge _ _ _ _ hd,
+        MessagesUpTo.transcriptOfTable_challenge _ _ _ _ hd]
+      congr 3
+      funext q
+      unfold MessagesUpTo.extend MessagesUpTo.concat'
+      dsimp only
+      erw [Fin.dconcat_castSucc (i :=
+        (⟨q.1.val, Nat.lt_trans (show q.1.val < i.val from q.1.isLt) i.isLt⟩ : Fin j))]
+      rfl
+
+/-- Regard a complete message prefix as the full message function. -/
+def MessagesUpTo.toMessages
+    (messages : pSpec.MessagesUpTo (Fin.last n)) : pSpec.Messages := messages
+
+/-- Reconstruct a full transcript from a fixed table and all the prover messages. -/
+def Messages.transcriptOfTable (messages : pSpec.Messages) (stmt : StmtIn)
+    (f : QueryImpl (srVerifierMessageOracle StmtIn pSpec) Id) : pSpec.FullTranscript :=
+  MessagesUpTo.transcriptOfTable (k := Fin.last n) messages stmt f
+
+end TableReconstruction
+
 end ProtocolSpec
-
--- -- Notation for the type signature of an interactive protocol
--- notation "𝒫——⟦" term "⟧⟶𝒱" => (Direction.P_to_V, term)
--- notation "𝒫⟵⟦" term "⟧——𝒱" => (Direction.V_to_P, term)
-
--- -- Test notation
--- def pSpecNotationTest : ProtocolSpec 2 :=
---   ![ 𝒫——⟦ Polynomial (ZMod 101) ⟧⟶𝒱,
---      𝒫⟵⟦ ZMod 101 ⟧——𝒱]

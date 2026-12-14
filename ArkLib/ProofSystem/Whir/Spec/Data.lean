@@ -6,7 +6,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 module
 
 public import ArkLib.Data.CodingTheory.ReedSolomon.Constrained
-public import ArkLib.OracleReduction.OracleInterface
+public import ArkLib.Relation.OracleInterface
 
 /-! # WHIR: statements, oracle statements and witnesses -/
 
@@ -55,67 +55,15 @@ instance oracleInterfacePre
   OracleInterface (OracleStatementPre domain idx) where
   Query := match idx with
       | .CodeWord => domain.toFinset
-  toOC.spec := fun _ => F
-  toOC.impl input := do
-    let oracle_statement ← read
-    match h : idx with
-      | .CodeWord =>
-        let point : domain.toFinset := cast (by {
-          rw! [h]
-          rfl
-        }) input
-        let codeword : domain.toFinset → F := cast (by {
-          rw! [h]
-          rfl
-        }) oracle_statement
-        return codeword point
+  spec := fun _ => F
+  answer := match idx with
+    | .CodeWord => fun (codeword : domain.toFinset → F) (point : domain.toFinset) => codeword point
 
 end OraclesPre
 
--- The Oracles after the Sumcheck step
-section OraclesMid
-
-abbrev OracleIdxMid := Fin 2
-abbrev OracleIdxMid.CodeWord : OracleIdxMid := 0
-abbrev OracleIdxMid.SumcheckResult : OracleIdxMid := 1
-
-open Polynomial in
-@[reducible]
-def OracleStatementMid
-    {F : Type} [Field F] [DecidableEq F]
-  {log_order : ℕ}
-  (domain : Domain.SmoothCosetFftDomain log_order F)
-  (deg : ℕ)
-  (idx : OracleIdxMid) :
-  Type :=
-  match idx with
-    -- f
-  | .CodeWord => OracleStatementPre domain .CodeWord
-    -- h_k
-  | .SumcheckResult => F⦃≤ 2 * deg⦄[X]
-
-open Polynomial in
-instance oracleInterfaceMid
-  {F : Type} [Field F] [DecidableEq F]
-  {log_order : ℕ}
-  (domain : Domain.SmoothCosetFftDomain log_order F)
-  (deg : ℕ)
-  (idx : OracleIdxMid) :
-  OracleInterface (OracleStatementMid domain deg idx) where
-  Query := match idx with
-    | .CodeWord => (oracleInterfacePre domain .CodeWord).Query
-    | .SumcheckResult => F
-  toOC.spec := match idx with
-    | .CodeWord => (oracleInterfacePre domain .CodeWord).toOC.spec
-    | .SumcheckResult => F →ₒ F
-  toOC.impl input := match idx with
-    | .CodeWord => (oracleInterfacePre domain .CodeWord).toOC.impl input
-    | .SumcheckResult => do
-      let vals : F := input
-      let poly : F⦃≤ 2 * deg⦄[X] ← read
-      return Polynomial.eval vals poly
-
-end OraclesMid
+/- The sumcheck step keeps the oracles unchanged. The final sumcheck round polynomial `h_k` is not
+an oracle: the verifier only needs `h_k(α_k)`, which the sumcheck output statement carries as its
+target. -/
 
 end Oracles
 

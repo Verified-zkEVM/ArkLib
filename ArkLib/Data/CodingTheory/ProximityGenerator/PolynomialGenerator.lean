@@ -5,8 +5,11 @@ Authors: Katerina Hristova
 -/
 module
 
+public import ArkLib.Data.CodingTheory.ReedSolomon
 public import ArkLib.Data.CodingTheory.ProximityGenerator.MDSGenerator
 public import ArkLib.Data.CodingTheory.ProximityGenerator.TensorGenerator
+import ArkLib.Data.CodingTheory.ProximityGap.BCIKS20.CurveExplicit
+import ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.Johnson.FullCode
 
 /-!
 # Mutual correlated agreement for polynomial generators
@@ -25,14 +28,12 @@ by right multiplication with a coefficient matrix that has a left inverse.
   generators have MCA with the factors' errors adding; the `tight` variant is proved, from a
   factor hypothesis quantified over module codes of a fixed relative distance.
 - `PolynomialGenIsMCA.isMCAGenerator_of_isPolynomialGeneratorOf`: a polynomial generator over
-  restricted seed sets has MCA for every linear code. Its only unproved input is
-  `isMCAGenerator_of_isMDSGenerator`.
+  restricted seed sets has MCA for every linear code, using the proved MDS-generator bound.
 - `RSCode.reedSolomonMCAError`: the MCA error function for Reed-Solomon codes.
-- `RSCode.isMCAGenerator_univariatePowersGenerator` (sorried): the univariate powers generator
-  has MCA for Reed-Solomon codes up to the Johnson bound.
+- `RSCode.isMCAGenerator_univariatePowersGenerator`: exact power agreement gives MCA for
+  Reed-Solomon codes up to the Johnson bound, with the BCGM25 explicit error.
 - `RSCode.isMCAGenerator_of_isPolynomialGeneratorOfFull`: a full-field polynomial generator has
-  MCA for Reed-Solomon codes up to the Johnson bound, assuming the previous item and the open
-  `isMCAGenerator_tensorGenerator_tight`.
+  MCA for Reed-Solomon codes up to the Johnson bound.
 
 These results formalize §8 and §9 of [BCGM25] (Definitions 8.1 and 9.1, Theorem 8.2, Lemma 9.3,
 Theorem 9.2); the per-declaration correspondence is catalogued in
@@ -89,6 +90,7 @@ noncomputable def powersMCAError [DecidableEq F] (LC : LinearCode ι F) (d m : �
         else
         1
 
+omit [Nonempty ι] in
 /-- The MDS error bound `mdsMCAError` for output size `d + 1` (the univariate powers generator of
 degree `d`, whose code has dimension `d + 1`) coincides with the univariate-powers error
 `powersMCAError` of degree `d`. -/
@@ -109,10 +111,10 @@ def tensorGeneratorPi {s : ℕ} {α : Fin s → Type} {ℓ : Fin s → Type}
 
 omit [Nonempty ι] in
 /-- The iterated tensor product of a family of MCA generators has MCA for any module code `MC`,
-with error the sum `∑ᵢ εᵢ` of the factors' errors. The inductive step is the open
-`isMCAGenerator_tensorGenerator_tight`, which this lemma therefore inherits; see
-`isMCAGenerator_tensorGeneratorPi_tight` for the proved variant with a stronger factor
-hypothesis.
+with error the sum `∑ᵢ εᵢ` of the factors' errors. The inductive step is
+`isMCAGenerator_tensorGenerator_tight` (BCGM25 Lemma 4.4); see
+`isMCAGenerator_tensorGeneratorPi_tight` for the variant whose factor hypothesis is anchored on a
+relative distance.
 
 The seeds and generator entries stay over `F` — it is only the code alphabet that is a general
 `F`-module, which is all the induction needs: both `isMCAGenerator_tensorGenerator_tight` and
@@ -121,14 +123,16 @@ linear-code statement, since `LinearCode ι F` and `ModuleCode ι F F` are the s
 lemma isMCAGenerator_tensorGeneratorPi {A : Type} [AddCommMonoid A] [Module F A]
     (MC : ModuleCode ι F A) :
     ∀ {s : ℕ} {α : Fin s → Type} {ℓ : Fin s → Type}
-      [∀ i, Fintype (α i)] [∀ i, Nonempty (α i)] [∀ i, Fintype (ℓ i)]
+      [∀ i, Nonempty (α i)] [∀ i, SampleableType (α i)]
+      [SampleableType (∀ i, α i)]
+      [∀ i, Fintype (ℓ i)]
       (G : ∀ i, Generator (α i) (ℓ i) F) (ε : Fin s → I → ℝ≥0),
       (∀ i, IsMCAGenerator (G i) (ε i) MC) →
       IsMCAGenerator (tensorGeneratorPi G) (fun γ => ∑ i, ε i γ) MC := by
   intro s
   induction s with
   | zero =>
-    intro α ℓ _ _ _ G ε _ γ
+    intro α ℓ _ _ _ _ G ε _ γ
     classical
     refine iSup_le fun U => ?_
     have hfalse : ∀ x : (∀ i : Fin 0, α i), ¬ IsMCA (tensorGeneratorPi G) MC x U (γ : ℝ) := by
@@ -139,12 +143,14 @@ lemma isMCAGenerator_tensorGeneratorPi {A : Type} [AddCommMonoid A] [Module F A]
         rw [Fintype.sum_subsingleton _ j]
         simp [tensorGeneratorPi]
       rwa [hvec] at hmem
-    rw [prob_uniform_eq_ofReal, Finset.filter_false_of_mem fun x _ => hfalse x]
-    simp
+    simpa using le_of_eq (prEvent_eq_zero_of_forall_not ($ᵗ _) _ hfalse)
   | succ s ih =>
-    intro α ℓ _ _ _ G ε hmca
-    let : ∀ i : Fin s, Fintype (Fin.tail α i) := fun i => inferInstanceAs (Fintype (α i.succ))
-    let : ∀ i : Fin s, Nonempty (Fin.tail α i) := fun i => inferInstanceAs (Nonempty (α i.succ))
+    intro α ℓ _ hα _ _ G ε hmca
+    let : ∀ i : Fin s, Fintype (Fin.tail α i) := fun i =>
+      have : Finite (Fin.tail α i) := inferInstanceAs (Finite (α i.succ))
+      Fintype.ofFinite _
+    let : ∀ i : Fin s, SampleableType (Fin.tail α i) := fun i => hα i.succ
+    let : SampleableType (∀ i : Fin s, Fin.tail α i) := SampleableType.piOfFintype _
     let : ∀ i : Fin s, Fintype (Fin.tail ℓ i) := fun i => inferInstanceAs (Fintype (ℓ i.succ))
     set eS : (∀ i : Fin (s + 1), α i) ≃ (α 0 × (∀ i : Fin s, Fin.tail α i)) :=
       (Fin.consEquiv α).symm with heS
@@ -182,13 +188,15 @@ its fixed error `ε i`, for *every* module code over `ι` of relative distance `
 
 That hypothesis is closed under the interleavings the induction steps through
 (`Code.minRelHammingDistCode_moduleInterleavedCode`), so the inductive step can use the proved
-`TensorMCA.isMCAGenerator_tensorGenerator_of_moduleInterleavedCode` instead of the open
+`TensorMCA.isMCAGenerator_tensorGenerator_of_moduleInterleavedCode` instead of
 `isMCAGenerator_tensorGenerator_tight`. The hypothesis is supplied by any generator whose MCA
 error reads the code only through its block length and relative distance — in particular by
 `isMCAGenerator_of_isMDSGenerator`, whose error `mdsMCAError` does (`mdsMCAError_congr`). -/
 lemma isMCAGenerator_tensorGeneratorPi_tight {δ₀ : ℚ≥0} :
     ∀ {s : ℕ} {α : Fin s → Type} {ℓ : Fin s → Type}
-      [∀ i, Fintype (α i)] [∀ i, Nonempty (α i)] [∀ i, Fintype (ℓ i)] [∀ i, Nonempty (ℓ i)]
+      [∀ i, Nonempty (α i)] [∀ i, SampleableType (α i)]
+      [SampleableType (∀ i, α i)]
+      [∀ i, Fintype (ℓ i)]
       (G : ∀ i, Generator (α i) (ℓ i) F) (ε : Fin s → I → ℝ≥0),
       (∀ i, ∀ {A : Type} [AddCommMonoid A] [Module F A] [DecidableEq A]
         (MC : ModuleCode ι F A), Code.minRelHammingDistCode MC.carrier = δ₀ →
@@ -210,14 +218,25 @@ lemma isMCAGenerator_tensorGeneratorPi_tight {δ₀ : ℚ≥0} :
         rw [Fintype.sum_subsingleton _ j]
         simp [tensorGeneratorPi]
       rwa [hvec] at hmem
-    rw [prob_uniform_eq_ofReal, Finset.filter_false_of_mem fun x _ => hfalse x]
-    simp
+    simpa using le_of_eq (prEvent_eq_zero_of_forall_not ($ᵗ _) _ hfalse)
   | succ s ih =>
-    intro α ℓ _ _ _ _ G ε hmca A _ _ _ MC hδ
-    let : ∀ i : Fin s, Fintype (Fin.tail α i) := fun i => inferInstanceAs (Fintype (α i.succ))
-    let : ∀ i : Fin s, Nonempty (Fin.tail α i) := fun i => inferInstanceAs (Nonempty (α i.succ))
+    intro α ℓ _ hα _ _ G ε hmca A _ _ _ MC hδ
+    classical
+    by_cases hℓ : Nonempty (ℓ 0)
+    case neg =>
+      intro γ
+      refine iSup_le fun U => ?_
+      have hfalse : ∀ x, ¬ IsMCA (tensorGeneratorPi G) MC x U (γ : ℝ) := by
+        rintro x ⟨T, hT, hmem, j, hj⟩
+        exact hℓ ⟨j 0⟩
+      exact (prEvent_eq_zero_of_forall_not ($ᵗ _) _ hfalse).le.trans (by positivity)
+    let := hℓ
+    let : ∀ i : Fin s, Fintype (Fin.tail α i) := fun i =>
+      have : Finite (Fin.tail α i) := inferInstanceAs (Finite (α i.succ))
+      Fintype.ofFinite _
+    let : ∀ i : Fin s, SampleableType (Fin.tail α i) := fun i => hα i.succ
+    let : SampleableType (∀ i : Fin s, Fin.tail α i) := SampleableType.piOfFintype _
     let : ∀ i : Fin s, Fintype (Fin.tail ℓ i) := fun i => inferInstanceAs (Fintype (ℓ i.succ))
-    let : ∀ i : Fin s, Nonempty (Fin.tail ℓ i) := fun i => inferInstanceAs (Nonempty (ℓ i.succ))
     set eS : (∀ i : Fin (s + 1), α i) ≃ (α 0 × (∀ i : Fin s, Fin.tail α i)) :=
       (Fin.consEquiv α).symm with heS
     set eL : (ℓ 0 × (∀ i : Fin s, Fin.tail ℓ i)) ≃ (∀ i : Fin (s + 1), ℓ i) :=
@@ -271,7 +290,7 @@ univariate powers generator of degree `d`, at sharpness parameter `m`: up to the
 radius `1 - (1 + 1/(2m))√ρ` the error is `(d n²/|F|) · (m + 1/2)⁷ / (3 ρ^{3/2})`, and beyond it
 the trivial bound `1`. Valued in `ℝ≥0`, clamping the underlying real expression at `0` via
 `Real.toNNReal`. -/
-noncomputable def reedSolomonMCAError [Fintype F] [NeZero k] (d m : ℕ) : I → ℝ≥0 :=
+noncomputable def reedSolomonMCAError [Fintype F] (d m : ℕ) : I → ℝ≥0 :=
   letI n : ℝ := Fintype.card ι
   let ρ_sqrt := ReedSolomon.sqrtRate k D
   fun γ =>
@@ -281,15 +300,64 @@ noncomputable def reedSolomonMCAError [Fintype F] [NeZero k] (d m : ℕ) : I →
       else
         1
 
+/-- A constant powers generator returns its sole input word, so its MCA error is zero. -/
+theorem mcaError_zeroPowers_eq_zero [SampleableType F]
+    {A : Type} [AddCommMonoid A] [Module F A] (MC : ModuleCode ι F A) (radius : ℝ) :
+    mcaError (univariatePowersGenerator F 0) MC radius = 0 := by
+  classical
+  have : Subsingleton (Fin (0 + 1)) := inferInstanceAs (Subsingleton (Fin 1))
+  apply le_antisymm _ bot_le
+  refine iSup_le fun U ↦ ?_
+  have hfalse : ∀ x : F, ¬ IsMCA (univariatePowersGenerator F 0) MC x U radius := by
+    rintro x ⟨T, -, hmem, j, hj⟩
+    apply hj
+    have hvec : (fun i ↦ ∑ j', univariatePowersGenerator F 0 x j' • U j' i) = U j := by
+      funext i
+      rw [Fintype.sum_subsingleton _ j]
+      simp [univariatePowersGenerator]
+    rwa [hvec] at hmem
+  exact le_of_eq (prEvent_eq_zero_of_forall_not _ _ hfalse)
+
 /-- The univariate powers generator of degree `d` has MCA for the Reed-Solomon code of degree
 `k` over the domain `D`, with error `reedSolomonMCAError k D d m`, for every `m ≥ 3`.
 
-Sorried: the proof requires the Guruswami-Sudan list-decoding machinery, which is not yet
-available in this development. -/
-lemma isMCAGenerator_univariatePowersGenerator [Fintype F] [NeZero k] (d m : ℕ) (hm : 3 ≤ m) :
+A single Johnson exceptional set controls every agreeing polynomial and every MCA witness
+subset. The finite count fits the explicit multiplicity budget. Constant codes use the
+pair-collision bound; full codes and degree-zero generators have no MCA failure event. -/
+lemma isMCAGenerator_univariatePowersGenerator [Fintype F] [SampleableType F] [NeZero k]
+    (d m : ℕ) (hm : 3 ≤ m) :
     IsMCAGenerator (univariatePowersGenerator F d) (reedSolomonMCAError k D d m)
       (ReedSolomon.code D k) := by
-  sorry
+  classical
+  intro γ
+  by_cases hfull : Fintype.card ι ≤ k
+  · rw [ReedSolomon.mcaError_eq_zero_of_card_le _ D hfull]
+    exact bot_le
+  have hproper : k < Fintype.card ι := by omega
+  have hkpos : 0 < k := NeZero.pos k
+  have hn : 0 < Fintype.card ι := by omega
+  let : Nonempty ι := Fintype.card_pos_iff.mp hn
+  by_cases hd : d = 0
+  · subst d
+    rw [mcaError_zeroPowers_eq_zero]
+    exact bot_le
+  unfold reedSolomonMCAError
+  split_ifs with hγ
+  swap
+  · simpa using mcaError_le_one (univariatePowersGenerator F d) (ReedSolomon.code D k) (γ : ℝ)
+  let A : ℕ := ⌈(Fintype.card ι : ℝ) * (1 - (γ : ℝ))⌉₊
+  let B : ℝ := (m + 1 / 2 : ℝ) ^ 7 * (Fintype.card ι : ℝ) ^ 2 /
+    (3 * (ReedSolomon.sqrtRate k D : ℝ) ^ 3)
+  have hexact := ProximityGap.exists_curve_exactPowerAgreement_explicit_budget
+    k D d m (γ : ℝ) hkpos hproper hm hγ
+  have hbound := ProximityGap.mcaError_powers_le_of_exactPowerAgreement k D d A
+    (d * B) (γ : ℝ) le_rfl hexact
+  apply hbound.trans
+  change ENNReal.ofReal _ ≤ ENNReal.ofReal _
+  apply ENNReal.ofReal_le_ofReal
+  dsimp [B]
+  ring_nf
+  exact le_rfl
 
 /-- The multi-index (as a finitely supported function) associated to a bounded exponent vector. -/
 noncomputable def exponentFinsupp {s : ℕ} {d : Fin s → ℕ} (e : (i : Fin s) → Fin (d i + 1)) :
@@ -320,31 +388,30 @@ def tensorGeneratorPiUnivariate {s : ℕ} (d : Fin s → ℕ) :
 
 /-- The `s`-fold tensor product of univariate powers generators has MCA for any module code
 `MC`, with error the sum `∑ i, ε (d i)` of the factors' errors, provided each univariate powers
-generator has MCA for `MC` with error `ε e`. Routed through `isMCAGenerator_tensorGeneratorPi`,
-so it inherits the open `isMCAGenerator_tensorGenerator_tight`.
+generator has MCA for `MC` with error `ε e`. Routed through `isMCAGenerator_tensorGeneratorPi`.
 
 Only the code alphabet is generalised: the generator `x ↦ (1, x, …, x^e)` is still over `F`.
 At `A := F` this is the linear-code statement. -/
-lemma isMCAGenerator_tensorGeneratorPiUnivariate [Fintype F]
+lemma isMCAGenerator_tensorGeneratorPiUnivariate [SampleableType F]
     {A : Type} [AddCommMonoid A] [Module F A] (MC : ModuleCode ι F A)
     (ε : ℕ → I → ℝ≥0)
     (huniv : ∀ e : ℕ, IsMCAGenerator (univariatePowersGenerator F e) (ε e) MC) :
-    ∀ {s : ℕ} (d : Fin s → ℕ),
+    ∀ {s : ℕ} [SampleableType (Fin s → F)] (d : Fin s → ℕ),
       IsMCAGenerator (tensorGeneratorPiUnivariate d) (fun γ => ∑ i, ε (d i) γ) MC := by
-  intro s d
+  intro s _ d
   exact isMCAGenerator_tensorGeneratorPi MC (fun i => univariatePowersGenerator F (d i))
     (fun i => ε (d i)) (fun i => huniv (d i))
 
 /-- The coefficient matrix expressing the polynomial generator `G` as a right multiplication of
 the tensor generator of powers: the entry at `(e, j)` is the coefficient of the monomial
 `exponentFinsupp e` in the polynomial `P j` (see `generatorByRightMul_coeffMatrix`). -/
-noncomputable def coeffMatrix {s : ℕ} {ℓ : Type} [Fintype ℓ] (P : ℓ → MvPolynomial (Fin s) F)
+noncomputable def coeffMatrix {s : ℕ} {ℓ : Type} (P : ℓ → MvPolynomial (Fin s) F)
     (d : Fin s → ℕ) : Matrix ((i : Fin s) → Fin (d i + 1)) ℓ F :=
   fun e j => (P j).coeff (exponentFinsupp e)
 
 /-- A generator that evaluates the polynomials `P` is the right multiplication of the tensor
 generator of powers by the coefficient matrix of `P`. -/
-lemma generatorByRightMul_coeffMatrix {s : ℕ} {ℓ : Type} [Fintype ℓ]
+lemma generatorByRightMul_coeffMatrix {s : ℕ} {ℓ : Type}
     (P : ℓ → MvPolynomial (Fin s) F) (d : Fin s → ℕ)
     (hdeg : ∀ (j : ℓ) (i : Fin s), (P j).degreeOf i ≤ d i)
     (G : Generator (Fin s → F) ℓ F) (hG : ∀ x, G x = MvPolynomial.eval x ∘ P) :
@@ -365,10 +432,11 @@ lemma generatorByRightMul_coeffMatrix {s : ℕ} {ℓ : Type} [Fintype ℓ]
 
 /-- The coefficient matrix of a linearly independent family of polynomials whose individual
 degrees are bounded by the box `d` has a left inverse. -/
-lemma hasLeftPseudoInverse_coeffMatrix {s : ℕ} {ℓ : Type} [Fintype ℓ] [DecidableEq ℓ]
+lemma hasLeftPseudoInverse_coeffMatrix {s : ℕ} {ℓ : Type} [Finite ℓ] [DecidableEq ℓ]
     (P : ℓ → MvPolynomial (Fin s) F) (d : Fin s → ℕ)
     (hdeg : ∀ (j : ℓ) (i : Fin s), (P j).degreeOf i ≤ d i) (hP : LinearIndependent F P) :
     HasLeftPseudoInverse (coeffMatrix P d) := by
+  have := Fintype.ofFinite ℓ
   set A := coeffMatrix P d with hA
   have hinj : LinearMap.ker A.mulVecLin = ⊥ := by
     rw [LinearMap.ker_eq_bot']
@@ -406,18 +474,17 @@ lemma hasLeftPseudoInverse_coeffMatrix {s : ℕ} {ℓ : Type} [Fintype ℓ] [Dec
 /-- A full-field polynomial generator has MCA for the Reed-Solomon code of degree `k` over the
 domain `D`, with error `∑ i, reedSolomonMCAError k D (maxDegreeOf P i) m`, for every `m ≥ 3`.
 
-The proof factors the generator through `tensorGeneratorPiUnivariate` via `coeffMatrix` and
-consumes two unproved inputs: `isMCAGenerator_univariatePowersGenerator` for each factor, and —
-through `isMCAGenerator_tensorGeneratorPiUnivariate` — the open
-`isMCAGenerator_tensorGenerator_tight`. -/
-lemma isMCAGenerator_of_isPolynomialGeneratorOfFull [Fintype F] [NeZero k] (m : ℕ) (hm : 3 ≤ m)
-    {ℓ : Type} [Fintype ℓ] {s : ℕ} {P : ℓ → MvPolynomial (Fin s) F}
+The proof factors the generator through `tensorGeneratorPiUnivariate` via `coeffMatrix`. Its
+only unproved input is `isMCAGenerator_univariatePowersGenerator` (Lemma 9.3) for each factor. -/
+lemma isMCAGenerator_of_isPolynomialGeneratorOfFull [Fintype F] [NeZero k]
+    (m : ℕ) (hm : 3 ≤ m)
+    {ℓ : Type} [Fintype ℓ] {s : ℕ} [SampleableType (Fin s → F)]
+    {P : ℓ → MvPolynomial (Fin s) F}
     (G : Generator ((Fin s) → F) ℓ F) (hG : IsPolynomialGeneratorOfFull G P) :
     letI ε := ∑ i : Fin s, reedSolomonMCAError k D (maxDegreeOf P i) m
     IsMCAGenerator G ε (ReedSolomon.code D k) := by
   classical
-  show IsMCAGenerator G (∑ i : Fin s, reedSolomonMCAError k D (maxDegreeOf P i) m)
-    (ReedSolomon.code D k)
+  let : SampleableType F := SampleableType.ofFintype F
   have hdeg : ∀ (j : ℓ) (i : Fin s), (P j).degreeOf i ≤ maxDegreeOf P i := by
     intro j i
     simpa [maxDegreeOf] using
@@ -448,7 +515,7 @@ def univariatePowersGeneratorOn (s : Set F) (d : ℕ) : Generator s (Fin (d + 1)
 
 /-- The code `C_G` of the restricted univariate powers generator is the Reed–Solomon code of
 degree less than `d + 1` over `s`: its `M_G` matrix is the non-square Vandermonde matrix. -/
-lemma univariatePowersGeneratorOn_code_eq_reedSolomon (s : Set F) [Fintype s] [Nonempty s] (d : ℕ) :
+lemma univariatePowersGeneratorOn_code_eq_reedSolomon (s : Set F) (d : ℕ) :
     fromColGenMat (M_G (univariatePowersGeneratorOn s d))
       = ReedSolomon.code (Function.Embedding.subtype (· ∈ s)) (d + 1) := by
   have hMG : M_G (univariatePowersGeneratorOn s d)
@@ -469,12 +536,12 @@ lemma isMDSGenerator_univariatePowersGeneratorOn [DecidableEq F] (s : Set F) [Fi
 every module code over `ι` whose relative distance equals that of `LC` — in particular for `LC`
 itself (`MC := LC`, `hδ := rfl`) and for every iterated interleaving of `LC`.
 
-For `d ≥ 1` this is `isMCAGenerator_of_isMDSGenerator` (sorried) together with the
+For `d ≥ 1` this is `isMCAGenerator_of_isMDSGenerator` together with the
 identifications `mdsMCAError_congr` (as `mdsMCAError` reads the code only through `δᵣ`) and
 `mdsMCAError_eq_powersMCAError`; for `d = 0` the MCA event is vacuous at any alphabet, so the
 error `0 ≤ powersMCAError` suffices. -/
 lemma isMCAGenerator_univariatePowersGeneratorOn {ι : Type} [Fintype ι] [Nonempty ι] [DecidableEq F]
-    (s : Set F) [Fintype s] [Inhabited s]
+    (s : Set F) [Fintype s] [Inhabited s] [SampleableType s]
     (LC : LinearCode ι F) (d : ℕ) (η : ℝ) (hη : 0 < η ∧ η < 1)
     (h : d + 1 ≤ Fintype.card ↥s)
     {A : Type} [AddCommMonoid A] [Module F A] [DecidableEq A] (MC : ModuleCode ι F A)
@@ -495,7 +562,8 @@ lemma isMCAGenerator_univariatePowersGeneratorOn {ι : Type} [Fintype ι] [Nonem
         rw [Fintype.sum_subsingleton _ j]
         simp [univariatePowersGeneratorOn]
       rwa [hvec] at hmem
-    rw [prob_uniform_eq_ofReal, Finset.filter_false_of_mem fun x _ => hfalse x]
+    rw [SampleableType.prEvent_uniformSample_eq_ofReal,
+      Finset.filter_false_of_mem fun x _ => hfalse x]
     simp
   · have hℓ : 2 ≤ Fintype.card (Fin (d + 1)) := by rw [Fintype.card_fin]; omega
     have hdim : LinearCode.dim (fromColGenMat (M_G (univariatePowersGeneratorOn s d)))
@@ -517,11 +585,12 @@ def tensorGeneratorPiUnivariateOn {s : ℕ} (S : Fin s → Set F) (d : Fin s →
 code `LC`, with error the sum `∑ᵢ powersMCAError LC dᵢ` of the factors' errors. Proved through
 `isMCAGenerator_tensorGeneratorPi_tight`: `isMCAGenerator_univariatePowersGeneratorOn` supplies
 each factor's MCA at every module code of relative distance `δᵣ LC`, which covers the iterated
-interleavings the induction routes through, so the open `isMCAGenerator_tensorGenerator_tight`
-is not needed. -/
+interleavings the induction routes through. -/
 lemma isMCAGenerator_tensorGeneratorPiUnivariateOn {ι : Type} [Fintype ι] [Nonempty ι]
     [DecidableEq F] (LC : LinearCode ι F) (η : ℝ) (hη : 0 < η ∧ η < 1)
     {s : ℕ} (S : Fin s → Set F) [∀ i, Fintype ↥(S i)] [∀ i, Inhabited ↥(S i)]
+    [∀ i, SampleableType ↥(S i)]
+    [SampleableType ((i : Fin s) → ↥(S i))]
     (d : Fin s → ℕ) (hcard : ∀ i, d i + 1 ≤ Fintype.card ↥(S i)) :
     IsMCAGenerator (tensorGeneratorPiUnivariateOn S d)
       (fun γ => ∑ i, powersMCAError LC (d i) (Fintype.card ↥(S i)) η γ) LC :=
@@ -535,7 +604,7 @@ lemma isMCAGenerator_tensorGeneratorPiUnivariateOn {ι : Type} [Fintype ι] [Non
 
 /-- A generator that evaluates the polynomials `P` on restricted seed sets is the right
 multiplication of the restricted tensor generator of powers by the coefficient matrix of `P`. -/
-lemma generatorByRightMul_coeffMatrix_on {s : ℕ} {ℓ : Type} [Fintype ℓ]
+lemma generatorByRightMul_coeffMatrix_on {s : ℕ} {ℓ : Type}
     (S : Fin s → Set F) (P : ℓ → MvPolynomial (Fin s) F) (d : Fin s → ℕ)
     (hdeg : ∀ (j : ℓ) (i : Fin s), (P j).degreeOf i ≤ d i)
     (G : Generator (∀ i, ↥(S i)) ℓ F)
@@ -557,21 +626,22 @@ lemma generatorByRightMul_coeffMatrix_on {s : ℕ} {ℓ : Type} [Fintype ℓ]
 /-- A polynomial generator over restricted seed sets `Sᵢ` with `|Sᵢ| ≥ dᵢ + 1` has MCA for
 every linear code `LC`, with error `∑ᵢ powersMCAError LC dᵢ |Sᵢ| η`, for every `0 < η < 1`.
 
-Its only unproved input is `isMCAGenerator_of_isMDSGenerator`: the tensor stage is
+The base case is `isMCAGenerator_of_isMDSGenerator`; the tensor stage is
 `isMCAGenerator_tensorGeneratorPi_tight`, which reaches the unscaled error sum through the
-proved interleaved-hypothesis lemma rather than the open
-`isMCAGenerator_tensorGenerator_tight`. -/
+proved interleaved-hypothesis lemma. -/
 theorem isMCAGenerator_of_isPolynomialGeneratorOf {ι : Type} [Fintype ι] [Nonempty ι]
     [DecidableEq F] {ℓ : Type} [Fintype ℓ] (LC : LinearCode ι F)
     (η : ℝ) (hη : 0 < η ∧ η < 1)
-    {s : ℕ} (S : Fin s → Set F) [∀ i, Fintype (S i)] [∀ i, Inhabited (S i)]
+    {s : ℕ} (S : Fin s → Set F) [∀ i, Inhabited (S i)]
+    [∀ i, SampleableType (S i)]
+    [SampleableType ((i : Fin s) → S i)]
     (G : Generator (∀ i, S i) ℓ F)
     (P : ℓ → MvPolynomial (Fin s) F) (hG : IsPolynomialGeneratorOf S G P)
     (hS : ∀ i : Fin s, (maxDegreeOf P i + 1) ≤ (Set.ncard (S i))) :
     letI ε : I → ℝ≥0 := ∑ i : Fin s, (powersMCAError LC (maxDegreeOf P i) (Set.ncard (S i)) η)
     IsMCAGenerator G ε LC := by
   classical
-  show IsMCAGenerator G (∑ i : Fin s, powersMCAError LC (maxDegreeOf P i) (Set.ncard (S i)) η) LC
+  let _ : ∀ i, Fintype (S i) := fun _ => Fintype.ofFinite _
   have hcard : ∀ i : Fin s, Set.ncard (S i) = Fintype.card (S i) := by
     intro i
     rw [Set.ncard_eq_toFinset_card', Set.toFinset_card]

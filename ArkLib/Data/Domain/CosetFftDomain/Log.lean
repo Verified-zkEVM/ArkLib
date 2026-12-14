@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Ilia Vlasov, Aristotle (Harmonic)
+Authors: Ilia Vlasov
 -/
 module
 
@@ -32,6 +32,7 @@ maps to it.
 - `log_right_inverse`: `log` is a right inverse.
 - `log_left_inverse`: `log` is a left inverse.
 
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section
@@ -60,6 +61,7 @@ def logAux (ω : D)
 /-- Finds a preimage of `x` under the mapping `ω`. -/
 def log (ω : D) (x : ω) : Fin (2 ^ n) := logAux ω x (2 ^ n)
 
+omit [Field F] [CosetFftDomainClass D (Fin (2 ^ n)) F] in
 /-- Evaluating `ω` at the index found by `log` recovers `x`. -/
 @[simp]
 lemma log_right_inverse' {ω : D} {x : ω} :
