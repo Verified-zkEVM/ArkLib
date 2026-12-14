@@ -6,8 +6,11 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Whir.Constrained
+public import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
 public import ArkLib.ProofSystem.Whir.Protocol.Security
 public import ArkLib.Data.CodingTheory.Basic.BlockRelDistance
+public import ArkLib.Data.CodingTheory.ProximityGap.Folding
+public import VCVio.OracleComp.QueryTracking.RunLog
 
 /-!
 # The fiber chart of a smooth domain
@@ -25,7 +28,9 @@ coefficients of that polynomial in the basis of the multilinear encoding. On a c
 `powMultilinear` encoding with `k + c` bits, the chart gives the interleaved word of the same
 message under the `powMultilinear` encoding of the folded domain with `c` bits.
 
-All maps of the chart are computable.
+All maps of the chart are computable. The oracle implementation queries each index in the
+fiber once. It pairs opposite roots at each round and interpolates at a bit of the requested
+row index. Interpolating instead at the verifier's field challenges gives the folded value.
 
 ## Main definitions
 
@@ -36,6 +41,8 @@ All maps of the chart are computable.
 * `Whir.FiberChart.smoothCode D c` and `Whir.FiberChart.foldedCode D c`: the `powMultilinear`
   codes on the smooth and the folded domain.
 * `Whir.FiberChart.fiberWord D f`: the interleaved word of a word `f` on the smooth domain.
+* `Whir.FiberChart.fiberOracleMap D` implements each column query by smooth-word queries.
+* `Whir.FiberChart.fiberButterfly D y` computes a column from the ordered fiber at `y`.
 * `Whir.FiberChart.smoothWord D o`: the word on the smooth domain of an interleaved word `o`.
 * `Whir.FiberChart.fiberAgreement D f g`: the number of fibers on which `f` and `g` agree.
 * `Whir.FiberChart.SmoothRel D c A`: the input relation of WHIR on the smooth domain, stated with
@@ -47,6 +54,11 @@ All maps of the chart are computable.
   interleaved word of the message on the folded domain.
 * `Whir.FiberChart.fiberWord_smoothWord` and `Whir.FiberChart.smoothWord_fiberWord`: the two maps
   of the chart are inverse to each other.
+* `Whir.FiberChart.fiberOracleMap_runLog` gives the exact query log for a column.
+* `Whir.FiberChart.simulate_fiberOracleMap` proves that routing a computation through the
+  oracle map gives the same result as running it against the interleaved word.
+* `Whir.FiberChart.scalar_foldList_readFiber_eq_iteratedFoldWord` identifies the scalar
+  verifier's folded query answer with iterated folding on an arbitrary smooth word.
 * `Whir.FiberChart.card_agree_fiberWord`: two interleaved words agree at as many positions as the
   smooth words agree on fibers.
 * `Whir.FiberChart.fiberAgreement_add_blockDistance`: the fiber agreement and the block distance
@@ -358,6 +370,272 @@ theorem fiberWord_apply_eq_iff (D : SmoothCosetFftDomain (k + n) F)
   · intro h
     funext u
     simp only [fiberWord, fiberCoeff, h]
+
+/-! ## The indexed butterfly -/
+
+section Butterfly
+
+variable {N : ℕ}
+
+/-- The first of the two roots of the point at index `i`. -/
+def butterflyLeft (i : Fin (2 ^ (N - 1))) : Fin (2 ^ N) :=
+  ⟨i.val, i.isLt.trans_le (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _))⟩
+
+/-- The opposite root lies half a domain away. -/
+def butterflyRight (h : 0 < N) (i : Fin (2 ^ (N - 1))) : Fin (2 ^ N) :=
+  ⟨i.val + 2 ^ (N - 1), by
+    have hn : 2 ^ N = 2 ^ (N - 1) * 2 := by rw [← pow_succ, Nat.sub_add_cancel h]
+    omega⟩
+
+private lemma roots_ne (h : 0 < N) (i : Fin (2 ^ (N - 1))) :
+    butterflyLeft i ≠ butterflyRight h i := by
+  simp [butterflyLeft, butterflyRight]
+
+private lemma roots_sq (D : SmoothCosetFftDomain N F) (h : 0 < N)
+    (i : Fin (2 ^ (N - 1))) :
+    D (butterflyLeft i) ^ 2 = D.subdomain 1 i ∧
+      D (butterflyRight h i) ^ 2 = D.subdomain 1 i := by
+  have he (j : Fin (2 ^ N)) (hj : j.val % 2 ^ (N - 1) = i.val) :
+      D j ^ 2 = D.subdomain 1 i := by
+    have hi : CosetFftDomainClass.sqFoldMapGen (i := 1) j = i := Fin.ext hj
+    simpa only [hi, pow_one] using
+      (CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen (ω := D) (i := 1) j).symm
+  exact ⟨he _ (Nat.mod_eq_of_lt i.isLt), he _ (by simp [butterflyRight, Nat.mod_eq_of_lt i.isLt])⟩
+
+/-- Evaluate a sequence of binary folds by pairing indices from the two halves of each domain. -/
+def butterfly (D : SmoothCosetFftDomain N F) (f : Fin (2 ^ N) → F) :
+    (m : ℕ) → m ≤ N → (Fin m → F) → Fin (2 ^ (N - m)) → F
+  | 0, _, _, i => f i
+  | m + 1, hm, α, i =>
+    let h : 0 < N - m := by omega
+    let prev := butterfly D f m (by omega) (fun j => α j.castSucc)
+    let a := prev (butterflyLeft i)
+    let b := prev (butterflyRight h i)
+    (a + b) / 2 + α (Fin.last m) * ((a - b) / (2 * D.subdomain m (butterflyLeft i)))
+
+private theorem butterfly_eq [DecidableEq F] (D : SmoothCosetFftDomain N F)
+    (f : Fin (2 ^ N) → F) {m : ℕ} (hm : m ≤ N) (α : Fin m → F) :
+    butterfly D f m hm α = ProximityGap.iteratedFoldWord D f m α := by
+  induction m with
+  | zero => rfl
+  | succ m ih =>
+    funext i
+    have h : 0 < N - m := by omega
+    obtain ⟨hl, hr⟩ := roots_sq (D.subdomain m) h i
+    rw [ProximityGap.iteratedFoldWord_succ',
+      ProximityGap.foldWord_k_1_of_sq_roots (roots_ne h i) hl hr, butterfly, ih]
+
+/-- Interpolating at one coordinate leaves all other coordinates fixed. -/
+private theorem tableEval_pair (T : Fin (2 ^ k) → F) (r u v : Fin k → F) (l : Fin k)
+    {x : F} (hx : x ≠ 0) (htwo : (2 : F) ≠ 0) (hu : u l = x) (hv : v l = -x)
+    (h : ∀ j, j ≠ l → u j = r j ∧ v j = r j) :
+    (tableEval T u + tableEval T v) / 2 +
+      r l * ((tableEval T u - tableEval T v) / (2 * x)) = tableEval T r := by
+  unfold tableEval
+  rw [← sum_add_distrib, ← sum_sub_distrib, sum_div, sum_div, mul_sum, ← sum_add_distrib]
+  refine sum_congr rfl fun b _ => ?_
+  let p (z : Fin k → F) (i : Fin k) := bitsOf b i * z i + (1 - bitsOf b i) * (1 - z i)
+  let w := ∏ i ∈ univ.erase l, p r i
+  have he (z : Fin k → F) (hz : ∀ i, i ≠ l → z i = r i) :
+      eqKernel (bitsOf b) z = p z l * w := by
+    rw [eqKernel, ← mul_prod_erase univ (p z) (mem_univ l)]
+    exact congrArg (p z l * ·) (prod_congr rfl fun i hi => by
+      simp only [p, hz i (mem_erase.mp hi).1])
+  rw [he u (fun i hi => (h i hi).1), he v (fun i hi => (h i hi).2), he r (fun _ _ => rfl)]
+  simp only [p, hu, hv]
+  field_simp
+  ring
+
+/-- The first `m` coordinates are challenges. The rest are successive squares of `x`. -/
+private def partialPoint {m : ℕ} (α : Fin m → F) (x : F) : Fin k → F :=
+  fun l => if h : l.val < m then α ⟨l.val, h⟩ else x ^ 2 ^ (l.val - m)
+
+private theorem partialPoint_step {m : ℕ} (hm : m < k) (α : Fin (m + 1) → F)
+    {x : F} (hx : x ≠ 0) (htwo : (2 : F) ≠ 0) (T : Fin (2 ^ k) → F) :
+    let u : Fin k → F := partialPoint (fun j : Fin m => α j.castSucc) x
+    let v : Fin k → F := partialPoint (fun j : Fin m => α j.castSucc) (-x)
+    (tableEval T u + tableEval T v) / 2 +
+      α (Fin.last m) * ((tableEval T u - tableEval T v) / (2 * x)) =
+        tableEval T (partialPoint α (x ^ 2)) := by
+  let l : Fin k := ⟨m, hm⟩
+  have ha : α (Fin.last m) = partialPoint α (x ^ 2) l := by
+    simp [partialPoint, l, Fin.last]
+  rw [ha]
+  refine tableEval_pair T _ _ _ l hx htwo (by simp [partialPoint, l])
+    (by simp [partialPoint, l]) ?_
+  intro j hj
+  have hj' : j.val ≠ m := fun e => hj (Fin.ext e)
+  by_cases h : j.val < m
+  · simp only [partialPoint, dite_eq_left h, dite_eq_left (show j.val < m + 1 by omega)]
+    exact ⟨rfl, rfl⟩
+  · simp only [partialPoint, dite_eq_right h, dite_eq_right (show ¬ j.val < m + 1 by omega)]
+    rw [show j.val - m = (j.val - (m + 1)) + 1 by omega, pow_succ', pow_mul, pow_mul, neg_sq]
+    exact ⟨rfl, rfl⟩
+
+/-- After `m` folds the remaining variables still range over powers of the current point. -/
+private theorem butterfly_partial (D : SmoothCosetFftDomain (k + n) F)
+    (o : Fin (2 ^ n) → Fin (2 ^ k) → F) (y : Fin (2 ^ n)) {m : ℕ} (hm : m ≤ k)
+    (α : Fin m → F) (i : Fin (2 ^ (k + n - m))) (hi : i.val % 2 ^ n = y.val) :
+    butterfly D (smoothWord D o) m (by omega) α i =
+      tableEval (o y) (partialPoint α (D.subdomain m i)) := by
+  induction m with
+  | zero =>
+    have hy : fiberBase i = y := Fin.ext hi
+    simp [butterfly, smoothWord, hy, foldColumn]
+    congr 1
+  | succ m ih =>
+    have h : 0 < k + n - m := by omega
+    obtain ⟨hl, hr⟩ := roots_sq (D.subdomain m) h i
+    have hneg : D.subdomain m (butterflyRight h i) = -D.subdomain m (butterflyLeft i) :=
+      (eq_or_eq_neg_of_sq_eq_sq _ _ (hr.trans hl.symm)).resolve_left fun e =>
+        roots_ne h i (CosetFftDomainClass.injective _ e.symm)
+    have hr' : (butterflyRight h i).val % 2 ^ n = y.val := by
+      have hd : 2 ^ n ∣ 2 ^ (k + n - m - 1) := pow_dvd_pow _ (by omega)
+      rw [butterflyRight, Nat.add_mod, hi, Nat.mod_eq_zero_of_dvd hd, Nat.add_zero,
+        Nat.mod_eq_of_lt y.isLt]
+    have : NeZero (k + n) := ⟨by omega⟩
+    rw [CosetFftDomain.subdomain_subdomain_one] at hl
+    rw [butterfly]
+    rw [ih (by omega) _ (butterflyLeft i) hi, ih (by omega) _ _ hr', hneg, ← hl]
+    exact partialPoint_step hm α (CosetFftDomainClass.ne_zero _ _)
+      (CosetFftDomainClass.domain_implies_2_ne_0 D) _
+
+/-- Index `y` in the domain left after `k` binary folds. -/
+def foldedIdx (k : ℕ) (y : Fin (2 ^ n)) : Fin (2 ^ (k + n - k)) :=
+  ⟨y.val, by simp⟩
+
+private theorem butterfly_fiberWord (D : SmoothCosetFftDomain (k + n) F)
+    (f : Fin (2 ^ (k + n)) → F) (y : Fin (2 ^ n)) (α : Fin k → F) :
+    butterfly D f k (by omega) α (foldedIdx k y) = foldColumn α (fiberWord D f y) := by
+  have he (x : F) : partialPoint α x = (α : Fin k → F) := by
+    funext l
+    simp [partialPoint, l.isLt]
+  have h := butterfly_partial D (fiberWord D f) y le_rfl α (foldedIdx k y)
+    (Nat.mod_eq_of_lt y.isLt)
+  rwa [smoothWord_fiberWord, he] at h
+
+/-- For any smooth word and challenges, folding the column at `y` gives the iterated binary
+fold at the corresponding position of the folded domain. -/
+theorem foldColumn_fiberWord_eq_iteratedFoldWord [DecidableEq F]
+    (D : SmoothCosetFftDomain (k + n) F) (f : Fin (2 ^ (k + n)) → F) (y : Fin (2 ^ n))
+    (α : Fin k → F) :
+    foldColumn α (fiberWord D f y) =
+      ProximityGap.iteratedFoldWord D f k α (foldedIdx k y) := by
+  rw [← butterfly_fiberWord, butterfly_eq]
+
+/-- Given just the values in one fiber, interpolate each pair of opposite roots successively
+at the bits of the requested row index. The resulting column is in multilinear coordinates. -/
+def fiberButterfly (D : SmoothCosetFftDomain (k + n) F) (y : Fin (2 ^ n))
+    (values : Fin (2 ^ k) → F) : Fin (2 ^ k) → F :=
+  fun u => butterfly D (fun i => values (fiberPos i)) k (by omega) (bitsOf u) (foldedIdx k y)
+
+/-- The indexed butterfly on the ordered fiber values gives the same column as the inverse
+Fourier formula for the chart. -/
+theorem fiberButterfly_eq (D : SmoothCosetFftDomain (k + n) F) (f : Fin (2 ^ (k + n)) → F)
+    (y : Fin (2 ^ n)) :
+    fiberButterfly D y (fun j => f (fiberIdx y j)) = fiberWord D f y := by
+  funext u
+  rw [fiberButterfly, butterfly_fiberWord, foldColumn, tableEval_bitsOf]
+  exact congrFun ((fiberWord_apply_eq_iff D _ f y).mpr (fun j => by
+    rw [fiberPos_fiberIdx])) u
+
+end Butterfly
+
+/-! ## Smooth-word queries -/
+
+open Interactive OracleComp
+
+/-- The smooth-word oracle answers a single evaluation index with one field element. -/
+abbrev smoothBundle (F : Type) (m : ℕ) : OracleBundle :=
+  OracleBundle.of (Fin (2 ^ m) → F) OracleInterface.instFunction
+
+/-- Collect the values in increasing fiber order, then apply the indexed butterfly. -/
+def readFiber (D : SmoothCosetFftDomain (k + n) F) (y : Fin (2 ^ n)) :
+    OracleComp (smoothBundle F (k + n)).spec (Fin (2 ^ k) → F) :=
+  fiberButterfly D y <$> Fin.mOfFn (2 ^ k) fun j =>
+    liftM ((smoothBundle F (k + n)).spec.query (fiberIdx y j))
+
+/-- Every smooth word gives the chart's answer at the requested column. -/
+theorem fiberOracleMap_law (D : SmoothCosetFftDomain (k + n) F)
+    (f : Fin (2 ^ (k + n)) → F) (y : Fin (2 ^ n)) :
+    simulateQ ((smoothBundle F (k + n)).answer f) (readFiber D y) = fiberWord D f y := by
+  rw [readFiber, simulateQ_map, simulateQ_fin_mOfFn_pure _ _ (fun j => f (fiberIdx y j))
+    (fun _ => rfl)]
+  exact fiberButterfly_eq D f y
+
+/-- The oracle map from a smooth word to its interleaved chart. -/
+def fiberOracleMap (D : SmoothCosetFftDomain (k + n) F) :
+    OracleMap (smoothBundle F (k + n)) (wordSlot F (Fin (2 ^ n)) k).bundle where
+  f := fiberWord D
+  impl := ⟨readFiber D⟩
+  law := fiberOracleMap_law D
+
+private lemma flatten_singletons {β : Type} {m : ℕ} (f : Fin m → β) :
+    (List.ofFn fun i => [f i]).flatten = List.ofFn f := by
+  induction m with
+  | zero => simp
+  | succ m ih => simp [List.ofFn_succ, ih]
+
+/-- The implementation reads each index of the fiber once, in order, and no other indices. -/
+theorem fiberOracleMap_runLog (D : SmoothCosetFftDomain (k + n) F)
+    (f : Fin (2 ^ (k + n)) → F) (y : Fin (2 ^ n)) :
+    runLog ((smoothBundle F (k + n)).answer f) ((fiberOracleMap D).impl y) =
+      List.ofFn fun j => ⟨fiberIdx y j, f (fiberIdx y j)⟩ := by
+  change runLog _ (readFiber D y) = _
+  simp only [readFiber, runLog_map, runLog_fin_mOfFn, runLog_query]
+  exact flatten_singletons _
+
+/-- Replacing each column query by smooth-word queries preserves the result of any computation,
+including computations that choose later positions from the answers to earlier queries. -/
+theorem simulate_fiberOracleMap (D : SmoothCosetFftDomain (k + n) F)
+    (f : Fin (2 ^ (k + n)) → F) {α : Type}
+    (program : OracleComp (wordSlot F (Fin (2 ^ n)) k).bundle.spec α) :
+    simulateQ ((smoothBundle F (k + n)).answer f) (simulateQ (fiberOracleMap D).impl program) =
+      simulateQ ((wordSlot F (Fin (2 ^ n)) k).bundle.answer (fiberWord D f)) program :=
+  (fiberOracleMap D).simulate_eq f program
+
+/-- Folding the column obtained from smooth queries gives the same value as folding the
+whole smooth word and selecting the corresponding point. -/
+theorem foldColumn_readFiber_eq_iteratedFoldWord [DecidableEq F]
+    (D : SmoothCosetFftDomain (k + n) F) (f : Fin (2 ^ (k + n)) → F) (y : Fin (2 ^ n))
+    (α : Fin k → F) :
+    foldColumn α (Id.run (simulateQ ((smoothBundle F (k + n)).answer f)
+      ((fiberOracleMap D).impl y))) =
+        ProximityGap.iteratedFoldWord D f k α (foldedIdx k y) := by
+  rw [(fiberOracleMap D).law]
+  exact foldColumn_fiberWord_eq_iteratedFoldWord D f y α
+
+section Scalar
+
+variable [DecidableEq F] [Fintype F]
+
+/-- Scalar rounds consume the challenges in order from the lowest row bit to the highest.
+Their singleton pre-challenges leave the column unchanged. -/
+theorem scalar_foldList_eq_foldColumn (ι : Type) [Fintype ι] (c : ℕ) (z : F) (α : Fin k → F)
+    (col : Fin (2 ^ k) → F) :
+    (FoldingRound.scalar F ι c).foldList z (List.ofFn fun i => (PUnit.unit, α i)) col =
+      foldColumn α col := by
+  induction k with
+  | zero => simp [FoldingRound.foldList, foldColumn, tableEval, eqKernel]
+  | succ k ih =>
+    rw [List.ofFn_succ, FoldingRound.foldList]
+    refine (ih (Fin.tail α) (partialEvalLow (α 0) col)).trans ?_
+    exact (tableEval_partialEvalLow (α 0) col (Fin.tail α)).trans
+      (congrArg (tableEval col) (Fin.cons_self_tail α))
+
+/-- The scalar verifier's folded value from a smooth oracle agrees with iterated binary folding
+for every challenge vector, even when the committed word is arbitrary. -/
+theorem scalar_foldList_readFiber_eq_iteratedFoldWord (D : SmoothCosetFftDomain (k + n) F)
+    (c : ℕ) (f : Fin (2 ^ (k + n)) → F) (y : Fin (2 ^ n)) (α : Fin k → F) :
+    (FoldingRound.scalar F (Fin (2 ^ n)) c).foldList (foldedDomain D y)
+      (List.ofFn fun i => (PUnit.unit, α i))
+      (Id.run (simulateQ ((smoothBundle F (k + n)).answer f) ((fiberOracleMap D).impl y))) =
+        ProximityGap.iteratedFoldWord D f k α (foldedIdx k y) := by
+  rw [scalar_foldList_eq_foldColumn, foldColumn_readFiber_eq_iteratedFoldWord]
+
+end Scalar
+
+/-! ## Fiber distance -/
 
 variable [DecidableEq F]
 

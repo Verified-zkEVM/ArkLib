@@ -14,10 +14,11 @@ public import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
 # The WHIR protocol of [ACFY24]
 
 This file instantiates the generic WHIR protocol (`Whir.whir`) with the parameters of [ACFY24],
-Construction 5.1. Every word is a Reed–Solomon codeword on a smooth domain, read through the fiber
-chart (`ArkLib.ProofSystem.Whir.Instances.FiberChart`) as an interleaved word on the folded
-domain. A word on a smooth domain `D` of size `2 ^ (k + n)` with `k` row bits and `c` code bits is
-the interleaved word of the `powMultilinear` code on the folded domain `D ^ (2 ^ k)`.
+Construction 5.1. The generic verifier queries interleaved columns. The implementation
+`smoothVerify` answers these queries from the smooth input and subsequent smooth commitments
+through the fiber chart. On a smooth domain `D` of size `2 ^ (k + n)`,
+the chart sends a Reed–Solomon codeword with `k` row bits and `c` code bits to the interleaved
+word of the `powMultilinear` code on the folded domain `D ^ (2 ^ k)`.
 
 Each level of the protocol
 
@@ -34,10 +35,10 @@ and checks every read claim directly.
 
 ## Rescheduling
 
-[ACFY24] reads the old word at the positions before it batches the claims, and the generic level
-`levelStep` does the same: the folding loop, the commitment, the out-of-domain block, the
-positions, the read and the batching seed come in this order within each level. The instance
-therefore needs no rescheduling, and this file exposes no deferred view.
+In [ACFY24], Construction 5.1, interaction step 2(d), the verifier draws the positions and
+batching seed together. It reads the old word in decision step 2(b), after the final randomness.
+The generic `levelStep` reads the old word between the position draw and the seed draw.
+`ArkLib.ProofSystem.Whir.Instances.ACFY24Reschedule` relates the two schedules.
 
 ## Main definitions
 
@@ -51,14 +52,19 @@ therefore needs no rescheduling, and this file exposes no deferred view.
 * `Whir.ACFY24.acfy24WhirErrors` gives the scalar agreement and sampling errors for each stage.
 * `Whir.ACFY24.acfy24KnowledgeStateFunction` searches the supplied list of field elements.
 * `Whir.ACFY24.acfy24ErrorSum`: the closed form of the sum of the round-by-round errors.
-* `Whir.ACFY24.ACFY24Params.Secure`: the hypotheses of soundness, a Johnson bound certificate for
-  every word.
+* `Whir.ACFY24.ListBoundCert` certifies a list bound by Johnson or unique decoding.
+* `Whir.ACFY24.ACFY24Params.Secure` requires a certificate for each word and a list bound of at
+  most one after each level without out-of-domain samples.
+* `Whir.ACFY24.smoothPathMap` routes queries to the smooth word for each commitment.
+* `Whir.ACFY24.smoothVerify` runs the verifier over these smooth words.
 
 ## Main statements
 
+* `Whir.ACFY24.simulate_smoothVerify` identifies its decision with the interleaved decision.
 * `Whir.ACFY24.acfy24_perfectlyComplete`: perfect completeness.
 * `Whir.ACFY24.acfy24_perfectlyComplete_constrained`: perfect completeness on the chart of a word
   of the constrained Reed–Solomon code ([ACFY24], Definition 4.5).
+* `Whir.ACFY24.candidates_le_one` bounds the number of candidates in the unique decoding range.
 * `Whir.ACFY24.acfy24WhirSecurity`: the hypotheses of the generic security theorem hold under
   `ACFY24Params.Secure`.
 * `Whir.ACFY24.acfy24_rbrKnowledgeSoundness`: round-by-round knowledge soundness
@@ -93,7 +99,7 @@ section Sampleable
 
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
 
-/-- The scalar folding round draws no pre-challenge. -/
+/-- At the scalar pre-challenge node the verifier always draws the unique element of `PUnit`. -/
 instance scalar_sampleablePreChal (ι : Type) [Fintype ι] (c : ℕ) :
     SampleableType (FoldingRound.scalar F ι c).PreChal :=
   inferInstanceAs (SampleableType PUnit.{1})
@@ -220,13 +226,20 @@ def JohnsonFits (n c A L : ℕ) : Prop :=
     (√(((2 ^ c - 1 : ℕ) : ℝ) / 2 ^ n) + η) * 2 ^ n ≤ A ∧
     1 / (2 * η * √(((2 ^ c - 1 : ℕ) : ℝ) / 2 ^ n)) ≤ L
 
-/-- **The hypotheses of soundness.** Every word has at most as many code bits as the
-folded domain has bits and a Johnson certificate for its threshold and list bound. A level with no
-out-of-domain point leaves the next word with at most one candidate. -/
+/-- A certificate that every word has at most `L` candidates at agreement threshold `A` when
+the code has `c` bits and the folded domain has `2 ^ n` points, with `c ≤ n`. -/
+inductive ListBoundCert (n c A L : ℕ) : Prop where
+  /-- The threshold and list bound meet the Johnson bound. -/
+  | johnson (h : JohnsonFits n c A L)
+  /-- Any two candidates agree on more points than the degree bound. -/
+  | unique (h : 2 ^ n + (2 ^ c - 1) < 2 * A) (hL : 1 ≤ L)
+
+/-- Each code fits its folded domain and has a certified list bound. A level with no
+out-of-domain points requires a list bound of at most one for the next word. -/
 def ACFY24Params.Secure : {k c n : ℕ} → ACFY24Params F k c n → Prop
-  | _, c, n, .close _ _ A L => c ≤ n ∧ JohnsonFits n c A L
+  | _, c, n, .close _ _ A L => c ≤ n ∧ ListBoundCert n c A L
   | _, _, _, @ACFY24Params.level _ _ _ k' c' n _ _ p rest =>
-    k' + c' ≤ n ∧ JohnsonFits n (k' + c') p.thr p.list ∧ (p.ood = 0 → rest.list ≤ 1) ∧
+    k' + c' ≤ n ∧ ListBoundCert n (k' + c') p.thr p.list ∧ (p.ood = 0 → rest.list ≤ 1) ∧
       rest.Secure
 
 /-- Under the hypotheses of soundness, the first word has at most as many code bits as the folded
@@ -288,6 +301,88 @@ def acfy24Uniform [SampleableType F] : {k c n : ℕ} → (P : ACFY24Params F k c
 instance acfy24WhirSpec.hasUniformChallenges [SampleableType F] {k c n : ℕ}
     (P : ACFY24Params F k c n) : HasUniformChallenges (whirSpec (acfy24WhirSpec P)) :=
   @HasUniformChallenges.append _ _ (acfy24Uniform P).1 fun _ => (acfy24Uniform P).2
+
+/-! ## Verification through the smooth words -/
+
+/-- A routing rule supplies all oracle messages on a path from the smooth words in `B`. -/
+abbrev MessageRoute (B : OracleBundle) (p : OracleProtocolSpec) :=
+  ∀ path : FreeM.Path p, OracleMap B (oracleMessageBundle p path)
+
+/-- Compose two routing rules at the path boundary between two stages. -/
+def appendRoute {B : OracleBundle} (a b : OracleProtocolSpec)
+    (left : MessageRoute B a) (right : MessageRoute B b) :
+    MessageRoute B (FreeM.append a fun _ => b) :=
+  fun path =>
+    let sp := FreeM.Path.split a (fun _ => b) path
+    (FreeM.Path.append_split a (fun _ => b) path) ▸
+      (oracleMessageBundle_append a (fun _ => b) sp.1 sp.2).comp
+        ((left sp.1).pair (right sp.2))
+
+/-- The scalar folding loop has no oracle messages. Only the subsequent stages need routing. -/
+def afterFolds {B : OracleBundle} {ι : Type} {c : ℕ} (R : FoldingRound F ι c)
+    (b : OracleProtocolSpec) (r : MessageRoute B b) :
+    (k : ℕ) → MessageRoute B (FreeM.append (foldLoopSpec R k) fun _ => b)
+  | 0, path => r path
+  | k + 1, ⟨_, _, _, path⟩ => afterFolds R b r k path
+
+/-- The smooth words sent after the input, in commitment order. -/
+def smoothCommitments : {k c n : ℕ} → ACFY24Params F k c n → OracleBundle
+  | _, _, _, .close _ _ _ _ => .empty
+  | _, _, _, @ACFY24Params.level _ _ _ k' _ _ n' _ _ rest =>
+    (smoothBundle F (k' + n')).sum (smoothCommitments rest)
+
+/-- Each level commits one word on the next domain. Its column queries use that domain's
+fiber chart, independently of all earlier or later commitments. -/
+def smoothLevelMaps : {k c n : ℕ} → (P : ACFY24Params F k c n) →
+    MessageRoute (smoothCommitments P) (whirLevelsSpec (acfy24WhirSpec P).levels)
+  | _, _, _, .close _ _ _ _ => fun _ => OracleMap.toEmpty _
+  | k, _, n, @ACFY24Params.level _ _ _ k' c' _ n' D p rest =>
+    let L := acfy24LevelSpec (c' := c') D rest.domain p.ood p.queries
+    let tail := FreeM.append (commitSpec F (Fin (2 ^ n')) k') fun _ =>
+      FreeM.append (oodBlockSpec F F p.ood 1) fun _ =>
+      OracleProtocolSpec.challenge (Fin p.queries → Fin (2 ^ n)) (batchStageSpec F)
+    let head := (fiberOracleMap rest.domain).comp
+      (OracleMap.fst (smoothBundle F (k' + n')) (smoothCommitments rest))
+    appendRoute (levelSpec L) (whirLevelsSpec (acfy24WhirSpec rest).levels)
+      (afterFolds L.R tail (fun _ => head.pair (OracleMap.toEmpty _)) k)
+      (fun path => (smoothLevelMaps rest path).comp
+        (OracleMap.snd (smoothBundle F (k' + n')) (smoothCommitments rest)))
+
+/-- The closing stage sends a plain message and introduces no new oracle. -/
+def smoothCloseMap {B : OracleBundle} : {k c n : ℕ} → (P : ACFY24Params F k c n) →
+    MessageRoute B (closeSpec (acfy24WhirSpec P).close)
+  | k, c, n, .close D t _ _ =>
+    let S := acfy24CloseSpec (c := c) D t
+    afterFolds S.R (OracleProtocolSpec.message (Fin (2 ^ c) → F) fun _ =>
+      positionsSpec (Fin t → Fin (2 ^ n))) (fun _ => OracleMap.toEmpty B) k
+  | _, _, _, .level _ _ rest => smoothCloseMap rest
+
+/-- The smooth input followed by the words sent during the interaction. -/
+abbrev smoothWords {k c n : ℕ} (P : ACFY24Params F k c n) :=
+  (smoothBundle F (k + n)).sum (smoothCommitments P)
+
+/-- The input and all later words answer the verifier's column queries via their fiber maps. -/
+def smoothPathMap {k c n : ℕ} (P : ACFY24Params F k c n)
+    (path : FreeM.Path (whirSpec (acfy24WhirSpec P))) :
+    OracleMap (smoothWords P)
+      (pathBundle (wordSlot F (Fin (2 ^ n)) k).bundle (whirSpec (acfy24WhirSpec P)) path) :=
+  (fiberOracleMap P.domain).par
+    (appendRoute (whirLevelsSpec (acfy24WhirSpec P).levels) (closeSpec (acfy24WhirSpec P).close)
+      (smoothLevelMaps P) (smoothCloseMap P) path)
+
+/-- The verifier's decision as a query program on the smooth input and smooth commitments. -/
+def smoothVerify {k c n : ℕ} (P : ACFY24Params F k c n) (cl : LinearClaim F (k + c))
+    (v : ViewTranscript (whirSpec (acfy24WhirSpec P))) :=
+  simulateQ (smoothPathMap P v.path).impl ((oracleVerifier (acfy24Whir P)).verify cl v).run
+
+/-- On any view and arbitrary smooth words, the smooth query program returns the same
+decision as the interleaved verifier on the corresponding charts. -/
+theorem simulate_smoothVerify {k c n : ℕ} (P : ACFY24Params F k c n)
+    (cl : LinearClaim F (k + c)) (v : ViewTranscript (whirSpec (acfy24WhirSpec P)))
+    (words : (smoothWords P).Data) :
+    simulateQ ((smoothWords P).answer words) (smoothVerify P cl v) =
+      (oracleVerifier (acfy24Whir P)).verifyWith cl v ((smoothPathMap P v.path).f words) :=
+  (smoothPathMap P v.path).simulate_eq words _
 
 end Protocol
 
@@ -419,27 +514,54 @@ noncomputable def acfy24WhirErrors : {k c n : ℕ} → ACFY24Params F k c n → 
     | 1 => acfy24StageErrors D (k' + c') p.queries p.thr
     | i + 2 => acfy24WhirErrors rest (i + 1)
 
-/-- The Johnson certificate bounds the candidate list for every number of rows. -/
-private theorem candidates_le {k n c A L : ℕ} (D : SmoothCosetFftDomain (k + n) F)
-    (hc : c ≤ n) (hJ : JohnsonFits n c A L) (j : ℕ) (g : Fin (2 ^ n) → Fin (2 ^ j) → F) :
-    (candidates (foldedCode D c) j A g).card ≤ L := by
-  obtain ⟨hpos, η, hη, hA, hL⟩ := hJ
-  have hD : 0 < 2 ^ c - 1 := Nat.sub_pos_of_lt (one_lt_pow₀ (by decide) hpos.ne')
+/-- In the unique decoding range, two candidates agree on at least `2 ^ c` common columns.
+These columns determine every row and hence the entire message. -/
+theorem candidates_le_one {k n c A : ℕ} (D : SmoothCosetFftDomain (k + n) F) (hc : c ≤ n)
+    (hA : 2 ^ n + (2 ^ c - 1) < 2 * A) (j : ℕ) (g : Fin (2 ^ n) → Fin (2 ^ j) → F) :
+    (candidates (foldedCode D c) j A g).card ≤ 1 := by
   have hcard : 2 ^ c ≤ Fintype.card (Fin (2 ^ n)) := by
     rw [Fintype.card_fin]
     exact Nat.pow_le_pow_right (by decide) hc
   rw [card_candidates_eq _ ((foldedEncoding D c).enc_injective hcard)]
-  have h := ReedSolomon.card_interleavedAgreementList_code_le_johnson
-    (foldedEncoding D c).dom hD Fintype.card_pos hη (a := A)
-    (by simpa using hA) (Matrix.of g)
-  rw [Nat.sub_add_cancel (Nat.two_pow_pos c), ← ProductEncoding.range_enc] at h
-  simp only [Fintype.card_fin, Nat.cast_pow, Nat.cast_ofNat] at h
-  exact Nat.cast_le (α := ℝ) |>.mp (h.trans hL)
+  change (Code.interleavedAgreementList
+    (LinearMap.range (foldedEncoding D c).toEvaluableCode.enc : Set _) A (Matrix.of g)).card ≤ 1
+  rw [ProductEncoding.range_enc]
+  apply Finset.card_le_one.mpr
+  intro U hU V hV
+  obtain ⟨hu, S, hS, hs⟩ := (Code.mem_interleavedAgreementList_iff_exists ..).mp hU
+  obtain ⟨hv, T, hT, ht⟩ := (Code.mem_interleavedAgreementList_iff_exists ..).mp hV
+  refine ReedSolomon.eq_of_mem_interleavedCodeSet_of_agree _ hu hv (S ∩ T) ?_ ?_
+  · have hsum := Finset.card_union_add_card_inter S T
+    have hunion := Finset.card_le_univ (S ∪ T)
+    rw [Fintype.card_fin] at hunion
+    omega
+  · intro i hi r
+    obtain ⟨hiS, hiT⟩ := Finset.mem_inter.mp hi
+    exact (hs i hiS r).trans (ht i hiT r).symm
 
-/-- When the code fits the folded domain and the Johnson certificate holds, the scalar folds
+/-- Either certificate bounds the candidate list for every number of rows. -/
+private theorem candidates_le {k n c A L : ℕ} (D : SmoothCosetFftDomain (k + n) F)
+    (hc : c ≤ n) (hcert : ListBoundCert n c A L) (j : ℕ) (g : Fin (2 ^ n) → Fin (2 ^ j) → F) :
+    (candidates (foldedCode D c) j A g).card ≤ L := by
+  rcases hcert with hJ | ⟨hA, hL⟩
+  · obtain ⟨hpos, η, hη, hA, hL⟩ := hJ
+    have hD : 0 < 2 ^ c - 1 := Nat.sub_pos_of_lt (one_lt_pow₀ (by decide) hpos.ne')
+    have hcard : 2 ^ c ≤ Fintype.card (Fin (2 ^ n)) := by
+      rw [Fintype.card_fin]
+      exact Nat.pow_le_pow_right (by decide) hc
+    rw [card_candidates_eq _ ((foldedEncoding D c).enc_injective hcard)]
+    have h := ReedSolomon.card_interleavedAgreementList_code_le_johnson
+      (foldedEncoding D c).dom hD Fintype.card_pos hη (a := A)
+      (by simpa using hA) (Matrix.of g)
+    rw [Nat.sub_add_cancel (Nat.two_pow_pos c), ← ProductEncoding.range_enc] at h
+    simp only [Fintype.card_fin, Nat.cast_pow, Nat.cast_ofNat] at h
+    exact Nat.cast_le (α := ℝ) |>.mp (h.trans hL)
+  · exact (candidates_le_one D hc hA j g).trans hL
+
+/-- When the code fits the folded domain and has a certified list bound, the scalar folds
 and independent position queries meet the closing stage's error and list bounds. -/
 theorem acfy24CloseSecurity {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (t A L : ℕ)
-    (hc : c ≤ n) (hJ : JohnsonFits n c A L) :
+    (hc : c ≤ n) (hcert : ListBoundCert n c A L) :
     CloseSecurity (acfy24CloseSpec (c := c) D t) (acfy24CloseBounds (c := c) D t A L)
       (acfy24StageErrors D c t A) := by
   have hR := FoldingRound.scalar_securityProperties (foldedEncoding D c)
@@ -458,7 +580,7 @@ theorem acfy24CloseSecurity {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (
       (Nat.sub_add_cancel (Nat.two_pow_pos c)) hcard
       (FoldingRound.RowLiftCompat.of_growth_zero (hR.complete j) rfl)
       (hR.nonExceptionalWitnessLift j _ _)
-    foldList := fun j _ _ => candidates_le D hc hJ (j + 1) _
+    foldList := fun j _ _ => candidates_le D hc hcert (j + 1) _
     miss := ?_
     zeroEvading := fun h => nomatch h
     reachable := fun h => nomatch h }
@@ -474,16 +596,16 @@ theorem acfy24CloseSecurity {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (
     exact h
 
 /-- Each level satisfies the fold, sampling and batching bounds when both codes fit their
-folded domains and have Johnson certificates. If the level samples no out-of-domain points,
+folded domains and have certified list bounds. If the level samples no out-of-domain points,
 the next word must have list bound at most one. -/
 theorem acfy24LevelSecurity {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + n) F)
     (D' : SmoothCosetFftDomain (k' + n') F) (s t A L A' L' : ℕ) (hc : k' + c' ≤ n)
-    (hc' : c' ≤ n') (hJ : JohnsonFits n (k' + c') A L) (hJ' : JohnsonFits n' c' A' L')
+    (hc' : c' ≤ n') (hcert : ListBoundCert n (k' + c') A L) (hcert' : ListBoundCert n' c' A' L')
     (hs : s = 0 → L' ≤ 1) :
     LevelSecurity (acfy24LevelSpec (c' := c') D D' s t)
       (acfy24LevelBounds (c' := c') D D' s t A L A' L')
       (acfy24StageErrors D (k' + c') t A) := by
-  have h := acfy24CloseSecurity D t A L hc hJ
+  have h := acfy24CloseSecurity D t A L hc hcert
   have hR := FoldingRound.scalar_securityProperties (foldedEncoding D (k' + c'))
   exact {
     encoding := h.encoding
@@ -495,7 +617,7 @@ theorem acfy24LevelSecurity {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + 
     witnessLift := fun j _ => hR.nonExceptionalWitnessLift j _ _
     rowLift := fun j _ => FoldingRound.RowLiftCompat.of_growth_zero (hR.complete j) rfl
     foldList := h.foldList
-    newList := candidates_le D' hc' hJ' k'
+    newList := candidates_le D' hc' hcert' k'
     unique := hs
     coversIdx := fun _ _ => List.mem_singleton.mpr rfl
     collision := fun _ => OutOfDomainSample.powMultilinear_collisionBound _ _
@@ -511,12 +633,12 @@ theorem acfy24WhirSecurity {k c n : ℕ} (P : ACFY24Params F k c n) (h : P.Secur
   | close D t A L => exact ⟨trivial, acfy24CloseSecurity D t A L h.1 h.2⟩
   | @level _ _ c' _ n' D p rest ih =>
     have hr := h.2.2.2
-    have hJ : JohnsonFits n' c' rest.thr rest.list := by
+    have hcert : ListBoundCert n' c' rest.thr rest.list := by
       cases rest with
       | close => exact hr.2
       | level => exact hr.2.1
     exact ⟨⟨acfy24LevelSecurity D rest.domain p.ood p.queries p.thr p.list rest.thr rest.list
-      h.1 hr.le h.2.1 hJ h.2.2.1, (ih hr).levels⟩, (ih hr).close⟩
+      h.1 hr.le h.2.1 hcert h.2.2.1, (ih hr).levels⟩, (ih hr).close⟩
 
 /-! ## The errors -/
 

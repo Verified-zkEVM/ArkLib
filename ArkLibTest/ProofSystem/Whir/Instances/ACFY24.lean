@@ -3,24 +3,30 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
-import ArkLib.ProofSystem.Whir.Instances.ACFY24
+import ArkLib.ProofSystem.Whir.Instances.ACFY24Reschedule
 import Mathlib.Algebra.Field.ZMod
 
 /-!
 # Tests of the WHIR instance of [ACFY24]
 
-Checks of `ArkLib.ProofSystem.Whir.Instances.FiberChart` and
-`ArkLib.ProofSystem.Whir.Instances.ACFY24` over `ZMod 17`. The first word lives on the eight-point
+Checks of `ArkLib.ProofSystem.Whir.Instances.FiberChart`,
+`ArkLib.ProofSystem.Whir.Instances.ACFY24Reschedule` and
+`ArkLib.ProofSystem.Whir.Instances.ACFY24` over `ZMod 17` and `ZMod 97`. In the first example
+over `ZMod 17`, the first word lives on the eight-point
 smooth domain `3 * ⟨2⟩` with one row bit, and the second word on the four-point smooth domain
 `3 * ⟨4⟩` with one row bit. The protocol has one level with one out-of-domain point and two
 positions, and the closing stage reads two positions.
 
 * The fiber chart maps a smooth codeword to the interleaved word of the same message, its two
   maps invert each other, and the folded domain is the square of every fiber point.
+* A perturbed fiber changes its column answer. The smooth verifier reads both commitments.
+* The eager and deferred scripts agree on public moves, commitments and acceptance.
 * The honest prover runs against the verifier (`Choreo.oracleReduction`) and the verifier accepts.
 * A false input claim is rejected, and so is a transcript whose final message is changed.
 * `whirExtract` recovers the message from an honest transcript. A second run over all of
   `ZMod 17` also checks the certified state function, straight-line extractor and its program.
+* A level with no out-of-domain points uses unique decoding at the next word.
+* A two-stage example over `ZMod 97` has a certified total error below one.
 * The main theorems depend only on standard axioms.
 
 ## References
@@ -88,7 +94,7 @@ def smooth8 : Fin (2 ^ (1 + 2)) → F17 := (smoothCode domain8 (1 + (1 + 1))).en
 #eval decide (fiberWord domain8 ((smoothCode domain8 (1 + (1 + 1))).enc m8') =
   (foldedCode domain8 (1 + 1)).interleavedWord 1 m8')
 
-/-- A word on `domain8` that is not a codeword. -/
+/-- An arbitrary word on `domain8` for the inverse tests. -/
 def noisy8 : Fin (2 ^ (1 + 2)) → F17 := fun i => ((i.val ^ 3 + 1 : ℕ) : F17)
 
 -- The two maps of the chart invert each other.
@@ -113,6 +119,16 @@ def changed8 : Fin (2 ^ (1 + 2)) → F17 := fun i => if i.val = 5 then smooth8 i
   (Finset.univ.filter fun y =>
     fiberWord domain8 smooth8 y = fiberWord domain8 changed8 y).card)
 
+-- The query touches each index of the perturbed fiber once and detects the change.
+/-- info: ([1, 5], true, true) -/
+#guard_msgs in
+#eval
+  let ans := (smoothBundle F17 (1 + 2)).answer changed8
+  let q := (fiberOracleMap domain8).impl (1 : Fin 4)
+  let col : Fin 2 → F17 := Id.run (simulateQ ans q)
+  ((runLog ans q).map (fun x => (x.1 : Fin 8).val), decide (col = fiberWord domain8 changed8 1),
+    decide (col ≠ fiberWord domain8 smooth8 1))
+
 /-! ## The protocol -/
 
 /-- The parameters: one level from `domain8` with one out-of-domain point, two positions, the
@@ -120,6 +136,11 @@ threshold `4` and the list bound `1`, then the closing stage on `domain4` with t
 threshold `2` and the list bound `1`. -/
 def P17 : ACFY24Params F17 1 (1 + 1) 2 :=
   .level domain8 ⟨1, 2, 4, 1⟩ (.close domain4 2 2 1)
+
+/-- At full agreement each of the two words determines its message. -/
+theorem P17_secure : P17.Secure :=
+  ⟨by decide, .unique (by decide) le_rfl, fun _ => le_rfl, by decide,
+    .unique (by decide) le_rfl⟩
 
 /-- The parameters of the generic protocol. -/
 abbrev W17 := acfy24WhirSpec P17
@@ -207,6 +228,56 @@ def honestFinal : Fin (2 ^ 1) → F17 :=
     ((acfy24Whir P17 cl8).eval word8 (withFinalMessage msg)).1.all (·.holds)
   (chk honestFinal, chk (honestFinal + fun _ => 1))
 
+/-! ## Decision-phase reads -/
+
+/-- Run the deferred script with the same prover coins and verifier coins as the eager script. -/
+def runDeferred17 (cl : LinearClaim F17 (1 + (1 + 1))) :=
+  let draw : QueryImpl (challengeSpec oracleRoles (deferredSpec P17)) Id :=
+    ⟨fun c => simulateQ verifierCoins17 (uniformDraw (deferredSpec P17) c)⟩
+  simulateQ (coins17 + draw)
+    ((Choreo.oracleReduction (deferredWhir P17)).runOutcome cl word8 m8)
+
+/-- All nontrivial moves of the test interaction, including the committed word. -/
+def moves17 (tr : OracleTranscript (deferredSpec P17)) :
+    (F17 × F17) × F17 × (Fin 2 → Fin 2 → F17) × (Fin 1 → F17) × (Fin 1 → Fin 1 → F17) ×
+      ((Fin 2 → Fin 4) × F17) × (F17 × F17) × F17 × (Fin 2 → F17) × (Fin 2 → Fin 2) :=
+  let ⟨_, q, r, w, z, ans, draw, _, q', r', msg, pos, _⟩ := tr
+  (q, r, w, z, ans, draw, q', r', msg, pos)
+
+-- The independent runs produce identical moves on both a true and a false input claim.
+/-- info: ((true, true, true), true, false, false) -/
+#guard_msgs in
+#eval
+  let compareRuns (cl : LinearClaim F17 (1 + (1 + 1))) :=
+    let eager := run17 cl
+    let late := runDeferred17 cl
+    (decide (moves17 (transcriptEquiv P17 eager.1) = moves17 late.1),
+      eager.2.2.isSome, late.2.2.isSome)
+  (compareRuns cl8, compareRuns bad8)
+
+-- Replay the same honest and tampered messages through both check schedules.
+/-- info: ((true, true), false, false) -/
+#guard_msgs in
+#eval
+  let checkBoth (msg : Fin 2 → F17) :=
+    let tr := withFinalMessage msg
+    (((acfy24Whir P17 cl8).eval word8 tr).1.all (·.holds),
+      ((deferredWhir P17 cl8).eval word8 (transcriptEquiv P17 tr)).1.all (·.holds))
+  (checkBoth honestFinal, checkBoth (honestFinal + fun _ => 1))
+
+-- With the public view fixed, corrupt first the input and then the later commitment.
+/-- info: (true, false, false) -/
+#guard_msgs in
+#eval
+  let tr := (run17 cl8).1
+  let word4 : Fin 2 → Fin 2 → F17 := tr.2.2.2.1
+  let smooth4 := smoothWord domain4 word4
+  let program := smoothVerify P17 cl8 (toView (whirSpec W17) tr)
+  let accepts (words : (smoothWords P17).Data) :=
+    (Id.run (simulateQ ((smoothWords P17).answer words) program)).isSome
+  (accepts (smooth8, smooth4, ()), accepts (changed8, smooth4, ()),
+    accepts (smooth8, smooth4 + fun _ => 1, ()))
+
 /-! ## Extraction -/
 
 /-- The bits `0` and `1`. The evaluated extractor searches only the messages with entries in this
@@ -219,6 +290,64 @@ def bits17 : List F17 := [0, 1]
 #guard_msgs in
 #eval decide (whirExtract W17 (acfy24WhirBounds P17) bits17 (cl8, word8) (run17 cl8).1 () = m8)
 
+/-! ## List bounds and total error -/
+
+/-- At reduced rate `1/4`, the Johnson margin `1/4` gives threshold `3` and list bound `4`. -/
+private theorem johnson : JohnsonFits 2 1 3 4 := by
+  have hs : √(((2 ^ 1 - 1 : ℕ) : ℝ) / 2 ^ 2) = 1 / 2 := by
+    rw [show ((2 ^ 1 - 1 : ℕ) : ℝ) / 2 ^ 2 = (1 / 2) ^ 2 by norm_num]
+    exact Real.sqrt_sq (by norm_num)
+  refine ⟨by decide, 1 / 4, by norm_num, ?_, ?_⟩ <;> rw [hs] <;> norm_num
+
+/-- A scalar fold reduces to a linear message on four points, with no out-of-domain sample. -/
+def zeroSample : ACFY24Params F17 1 (0 + 1) 2 :=
+  .level domain8 ⟨0, 2, 3, 4⟩ (.close (k := 0) (n := 2) domain4 2 3 1)
+
+/-- The next word has at most one candidate agreeing on three of the four points. -/
+theorem zeroSample_secure : zeroSample.Secure :=
+  ⟨by decide, .johnson johnson, fun _ => le_rfl, by decide, .unique (by decide) le_rfl⟩
+
+example : WhirSecurity (acfy24WhirSpec zeroSample) (acfy24WhirBounds zeroSample)
+    (acfy24WhirErrors zeroSample) :=
+  acfy24WhirSecurity zeroSample zeroSample_secure
+
+namespace SmallError
+
+private instance : Fact (Nat.Prime 97) := ⟨by decide⟩
+
+/-- The generator `22` squares to `-1` in `ZMod 97`. -/
+def root : (ZMod 97)ˣ := ⟨22, 75, by decide, by decide⟩
+
+/-- The subgroup of order four, with no row bits. -/
+def domain : SmoothCosetFftDomain (0 + 2) (ZMod 97) where
+  subgroupDomain :=
+    { toFun := fun i ↦ root ^ i.toAdd.val
+      map_one' := by decide
+      map_mul' := by decide }
+  subgroupDomain_inj := by decide
+  cosetGenerator := 1
+
+/-- One out-of-domain point and four queries at each word, with no scalar folds. -/
+def params : ACFY24Params (ZMod 97) 0 (0 + 1) 2 :=
+  .level domain ⟨1, 4, 3, 4⟩ (.close (k := 0) (n := 2) domain 4 3 4)
+
+/-- Both words meet the Johnson bound with margin `1 / 4`. -/
+theorem secure : params.Secure :=
+  ⟨by decide, .johnson johnson, by decide, by decide, .johnson johnson⟩
+
+/-- The two miss terms, the collision term and the batching term sum to
+`2 (3 / 4) ^ 4 + 26 / 97 < 1`. -/
+theorem error_lt_one : acfy24ErrorSum params < 1 := by
+  simp only [params, acfy24ErrorSum, acfy24FoldErrorSum, acfy24MissErr, ACFY24Params.list,
+    Nat.cast_zero, zero_mul, zero_add, ZMod.card, show Nat.choose 4 2 = 6 by decide]
+  rw [← ENNReal.ofReal_natCast 4, ← ENNReal.ofReal_mul (by positivity),
+    ← ENNReal.ofReal_add (by positivity) (by positivity),
+    ← ENNReal.ofReal_add (by positivity) (by positivity),
+    ← ENNReal.ofReal_add (by positivity) (by positivity), ENNReal.ofReal_lt_one]
+  norm_num
+
+end SmallError
+
 /-! ## Certified extraction with the full field -/
 
 namespace FullSearch
@@ -226,13 +355,8 @@ namespace FullSearch
 /-- The closing stage folds two linear rows and samples twice from four positions. -/
 def params : ACFY24Params F17 1 1 2 := .close domain8 2 3 4
 
-/-- At reduced rate `1/4`, the Johnson margin `1/4` gives threshold `3` and list bound `4`. -/
-theorem secure : params.Secure := by
-  have hs : √(((2 ^ 1 - 1 : ℕ) : ℝ) / 2 ^ 2) = 1 / 2 := by
-    rw [show ((2 ^ 1 - 1 : ℕ) : ℝ) / 2 ^ 2 = (1 / 2) ^ 2 by norm_num]
-    exact Real.sqrt_sq (by norm_num)
-  change 1 ≤ 2 ∧ JohnsonFits 2 1 3 4
-  refine ⟨by decide, by decide, 1 / 4, by norm_num, ?_, ?_⟩ <;> rw [hs] <;> norm_num
+/-- The closing stage has a Johnson certificate at threshold three. -/
+theorem secure : params.Secure := ⟨by decide, .johnson johnson⟩
 
 /-- The complete field enumeration, in increasing order of representatives. -/
 def elems : List F17 := (List.range 17).map fun i : ℕ => (i : F17)
@@ -570,3 +694,143 @@ info: 'WhirACFY24Test.FullSearch.complete' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms WhirACFY24Test.FullSearch.complete
+
+/--
+info: 'Whir.ACFY24.candidates_le_one' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.candidates_le_one
+
+/--
+info: 'WhirACFY24Test.P17_secure' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms WhirACFY24Test.P17_secure
+
+/--
+info: 'WhirACFY24Test.zeroSample_secure' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms WhirACFY24Test.zeroSample_secure
+
+/--
+info: 'WhirACFY24Test.SmallError.secure' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms WhirACFY24Test.SmallError.secure
+
+/--
+info: 'WhirACFY24Test.SmallError.error_lt_one' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms WhirACFY24Test.SmallError.error_lt_one
+
+/--
+info: 'Whir.FiberChart.foldColumn_fiberWord_eq_iteratedFoldWord' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.foldColumn_fiberWord_eq_iteratedFoldWord
+
+/--
+info: 'Whir.FiberChart.fiberButterfly_eq' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.fiberButterfly_eq
+
+/--
+info: 'Whir.FiberChart.fiberOracleMap_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.fiberOracleMap_law
+
+/--
+info: 'Whir.FiberChart.fiberOracleMap_runLog' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.fiberOracleMap_runLog
+
+/--
+info: 'Whir.FiberChart.simulate_fiberOracleMap' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.simulate_fiberOracleMap
+
+/--
+info: 'Whir.FiberChart.foldColumn_readFiber_eq_iteratedFoldWord' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.foldColumn_readFiber_eq_iteratedFoldWord
+
+/--
+info: 'Whir.FiberChart.scalar_foldList_eq_foldColumn' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.scalar_foldList_eq_foldColumn
+
+/--
+info: 'Whir.FiberChart.scalar_foldList_readFiber_eq_iteratedFoldWord' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.scalar_foldList_readFiber_eq_iteratedFoldWord
+
+/--
+info: 'Whir.ACFY24.simulate_smoothVerify' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.simulate_smoothVerify
+
+/--
+info: 'Whir.ACFY24.Plan.preview_weight' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.Plan.preview_weight
+
+/--
+info: 'Whir.ACFY24.scalarFoldValue_coeffs' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.scalarFoldValue_coeffs
+
+/--
+info: 'Whir.ACFY24.transcript_roundTrip' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.transcript_roundTrip
+
+/--
+info: 'Whir.ACFY24.deferredWhir_eval' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.deferredWhir_eval
+
+/--
+info: 'Whir.ACFY24.deferredWhir_decision' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.deferredWhir_decision
+
+/--
+info: 'Whir.ACFY24.deferredWhir_toView' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.deferredWhir_toView
