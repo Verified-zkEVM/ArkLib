@@ -249,7 +249,7 @@ def friKnowledgeStateFunction {WitOut : Type}
 
 /-! ### Local boundedness -/
 
-section LocallyBoundedPrefixDraw
+section LocallyBounded
 
 variable [SampleableType F]
 
@@ -297,7 +297,7 @@ theorem locallyBounded_friKnowledgeStateFunction {WitOut : Type}
       (Ftail := finalQueryKnowledgeStateFunction ω s hs d l θ δ relOut)
       (fun i _ => foldingError (ω := ω) s d θ i.castSucc) hfold htail stmt)
 
-end LocallyBoundedPrefixDraw
+end LocallyBounded
 
 /-! ### The stage programs -/
 

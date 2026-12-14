@@ -24,9 +24,10 @@ The error is the largest sum of the errors `friRbrError` along a path of `friPro
 the corollary `fri_classicalKnowledgeSoundnessWithResources_le` bounds it in closed form by
 `∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`, the error of `fri_soundness`.
 
-The proof applies `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`
-to the measured state function, its local bound `locallyBounded_friKnowledgeStateFunction`
-and its stage bounds `budgetAtMost_friMeasuredStages`.
+The proof applies
+`OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing` to the
+measured state function, its local bound `locallyBounded_friKnowledgeStateFunction` and its stage
+bounds `budgetAtMost_friMeasuredStages`.
 
 ## Main definitions
 
@@ -143,7 +144,7 @@ execution path of that program costs at most `extractCostBound n s d d`, for eac
 arithmetic instruction. No hypothesis on `θ` or `δ` is needed.
 
 The proof applies
-`OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` to
+`OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing` to
 `friStraightLineMeasured`, which is locally bounded with the errors `friRbrError`
 (`locallyBounded_friKnowledgeStateFunction`) and has stage bounds `0`, `0` and
 `extractCostBound n s d d` (`budgetAtMost_friMeasuredStages`). -/
@@ -162,7 +163,7 @@ theorem fri_classicalKnowledgeSoundnessWithResources
         ∑ c ∈ challengeNodesOn oracleRoles (friProtocolSpec F n k l) path,
           friRbrError ω s d l θ δ c)
       (friStraightLineProgram ω s hs d l θ δ) (fun _ _ => extractCostBound n s d d) :=
-  (OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
+  (OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing
     (V := oracleVerifier (fri ω s hs d l))
     (inputRelation := {z | proximityRelation ω s d δ z.1 z.2}) (outputRelation := outputRelation)
     (relOut := fun _ _ _ _ => True) (friStraightLineMeasured ω s hs d l θ δ)

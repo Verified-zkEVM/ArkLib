@@ -40,9 +40,9 @@ This module adds no definitions. The extractor is
 * `Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`: if every node error is at most
   `e` and every path of `p` meets at most `k` challenges, the oracle verifier is classically
   knowledge sound with error `k • e`.
-* `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`: the same error for
-  the extractor of a locally bounded measured knowledge state function, together with the program
-  that the extractor runs and the budget of that program
+* `Choreo.classicalKnowledgeSoundnessWithResources_of_locallyBounded`: the same error for the
+  extractor of a locally bounded measured knowledge state function, together with the program that
+  the extractor runs and the budget of that program
   (`OracleVerifier.classicalKnowledgeSoundnessWithResources`).
 
 ## Implementation notes
@@ -117,7 +117,7 @@ classically knowledge sound with every challenge drawn by the uniform sampler, t
 `M.straightLineProgram decodeProgram stmt tr`, and every execution path of that program costs at
 most the decoding budget, plus the leaf bound, the step bound once per move of `tr`, and the root
 bound. -/
-theorem classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
+theorem classicalKnowledgeSoundnessWithResources_of_locallyBounded
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output StmtOut Out) DecodedWit)
@@ -137,7 +137,7 @@ theorem classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
       (fun stmt tr => (M.straightLineProgram decodeProgram stmt tr).program)
       (fun stmt tr => (decodeProgram stmt tr).budget +
         (leafBound + (completeSpine oracleRoles tr).length • stepBound + rootBound)) :=
-  OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform M
+  OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform M
     bounded budget D decode decodeProgram hrel hε hcount
 
 end Choreo

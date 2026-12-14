@@ -338,7 +338,7 @@ statements are:
 ```lean
 theorem Fri.fri_rbrSoundness :
     (oracleVerifier (fri ω s hs d l)).rbrSoundness (proximityLanguage ω s d δ) Set.univ
-      ⟨uniformDraw (friProtocolSpec F n k l)⟩ (friRbrError ω s d l θ δ)
+      (friRbrError ω s d l θ δ)
 
 theorem Fri.fri_soundness :
     (oracleVerifier (fri ω s hs d l)).soundness (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
@@ -483,8 +483,8 @@ is computable and is in `ArkLib/ProofSystem/Fri/Extraction.lean`. The main state
 ```lean
 theorem Fri.fri_rbrKnowledgeSoundness {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut → Prop) :
-    (oracleVerifier (fri ω s hs d l)).rbrKnowledgeSoundnessUsing (proximityRelation ω s d δ)
-      (fun _ _ => relOut) ⟨uniformDraw (friProtocolSpec F n k l)⟩ (friRbrError ω s d l θ δ)
+    (oracleVerifier (fri ω s hs d l)).rbrKnowledgeSoundness (proximityRelation ω s d δ)
+      (fun _ _ => relOut) (friRbrError ω s d l θ δ)
 ```
 
 It holds for every `θ`, every `δ` and every output relation, with no hypothesis beyond the
@@ -648,7 +648,7 @@ The legacy extractor fails when fewer than `D` positions pass. Its theorem there
 ### 8.4 Relation to BCFW25 Definitions 4.1 and 4.2
 
 `fri_rbrKnowledgeSoundness` is an instance of ArkLib's round-by-round knowledge soundness
-(`rbrKnowledgeSoundnessUsing`), an unmeasured variant of BCFW25, Definitions 4.1 and 4.2. The
+(`rbrKnowledgeSoundness`), an unmeasured variant of BCFW25, Definitions 4.1 and 4.2. The
 module docstring of `ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean` maps the
 paper's conditions to the fields of `KnowledgeStateFunction` and lists, under "Differences from
 the papers", how the definition differs in general. This section shows how the FRI proof meets
@@ -832,7 +832,7 @@ instruction set, with costs in `CompPoly.ArithmeticCost`.
   root and leaf budgets in the rounds and a zero root budget in the tail, which makes every seam
   free. The seams of `fri` are free, and its budget is the same in both forms.
 - **Knowledge soundness.** `ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean` applies
-  `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` to the
+  `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing` to the
   measured state function with the output witness `Unit` and the output relation `True`
   (`friStraightLineMeasured`). The verifier of `fri`, with every challenge drawn uniformly, is
   classically knowledge sound from `proximityRelation` to every output relation, for every output
@@ -982,8 +982,7 @@ The theorems, with `C` as above:
 ```lean
 theorem batchedFri_rbrSoundness :
     (oracleVerifier (batchedFri ω s hs d l G)).rbrSoundness (batchedProximityLanguage ω s d δ)
-      Set.univ ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩
-      (batchedFriRbrError ω s d l G θ δ)
+      Set.univ (batchedFriRbrError ω s d l G θ δ)
 
 theorem batchedFri_soundness :
     (oracleVerifier (batchedFri ω s hs d l G)).soundness
@@ -1026,9 +1025,8 @@ the verifier of `batchedFri`, with the same sampler and the same errors as
 ```lean
 theorem batchedFri_rbrKnowledgeSoundness {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut → Prop) :
-    (oracleVerifier (batchedFri ω s hs d l G)).rbrKnowledgeSoundnessUsing
-      (batchedProximityRelation ω s d δ) (fun _ _ => relOut)
-      ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩ (batchedFriRbrError ω s d l G θ δ)
+    (oracleVerifier (batchedFri ω s hs d l G)).rbrKnowledgeSoundness
+      (batchedProximityRelation ω s d δ) (fun _ _ => relOut) (batchedFriRbrError ω s d l G θ δ)
 ```
 
 It holds for every generator `G`, every real `θ`, every `δ : ℝ≥0` and every output relation, with

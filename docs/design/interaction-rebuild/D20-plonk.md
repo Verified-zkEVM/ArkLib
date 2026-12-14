@@ -581,7 +581,7 @@ points `rootsOfUnityPoints ω hω` and `evalNodal z = z ^ N − 1`. Its certific
   ```
 
   The proof goes through the explicit-state #1766 bridge
-  `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`
+  `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`
   (`Security/Implications/KnowledgeSoundness.lean:584`), not the existential Choreo wrapper:
 
   1. `OracleVerifier.rbrSoundnessUsing_iff` (`Security/RoundByRound/Soundness.lean:276`) turns
@@ -674,7 +674,7 @@ theorem plonk_completeness :
 
 theorem plonk_rbrSoundness :
     (Choreo.oracleVerifier (plonk ix)).rbrSoundness {q | ∃ a, wireRelation ix q a} Set.univ
-      ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix)
+      (plonkError ix)
 
 theorem plonk_soundness :
     (Choreo.oracleVerifier (plonk ix)).soundness
@@ -683,9 +683,8 @@ theorem plonk_soundness :
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 
 theorem plonk_rbrKnowledgeSoundness :
-    (Choreo.oracleVerifier (plonk ix)).rbrKnowledgeSoundnessUsing (wireRelation ix)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩
-      (plonkError ix)
+    (Choreo.oracleVerifier (plonk ix)).rbrKnowledgeSoundness (wireRelation ix)
+      (fun _ _ out (_ : Unit) => out ∈ Set.univ) (plonkError ix)
 
 theorem plonk_extractAlong :
     ∃ K : KnowledgeStateFunction oracleRoles (plonkProtocolSpec ix)
@@ -747,7 +746,7 @@ returns `none` would drop every acceptance from the knowledge game. The test dec
 The proof of `plonk_knowledgeSoundnessWith` opens the existential and rewrites:
 
 1. Obtain `K`, its local bound and its extractor equation from `plonk_extractAlong`.
-2. Apply `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`
+2. Apply `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/KnowledgeSoundness.lean:584`) to `K`, `plonkDecoder ix` and the decoder
    `plonkDecode := fun _ _ _ => some ()`. Its premise `hrel` holds with `d := ()`. The result has
    the extractor `K.oracleStraightLineExtractor plonkDecode` (`:554`) and the error
@@ -843,7 +842,7 @@ theorem exists_wireRelation_iff (q : (Fin ix.ℓ → F) × OracleBundle.empty.Da
 
 theorem plonk_circuit_rbrSoundness :
     (Choreo.oracleVerifier (plonkCircuit ix)).rbrSoundness {q | ∃ z, circuitRelation ix q z}
-      Set.univ ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix)
+      Set.univ (plonkError ix)
 
 theorem plonk_circuit_soundness :
     (Choreo.oracleVerifier (plonkCircuit ix)).soundness
@@ -861,9 +860,8 @@ theorem plonk_circuit_extractAlong :
       ∀ stmt tr, K.extractAlong stmt tr () = some (circuitWitness ix stmt.1 tr.1)
 
 theorem plonk_circuit_rbrKnowledgeSoundness :
-    (Choreo.oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundnessUsing (circuitRelation ix)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩
-      (plonkError ix)
+    (Choreo.oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundness (circuitRelation ix)
+      (fun _ _ out (_ : Unit) => out ∈ Set.univ) (plonkError ix)
 
 theorem plonk_circuit_knowledgeSoundnessWith :
     (Choreo.oracleVerifier (plonkCircuit ix)).classicalKnowledgeSoundnessWith

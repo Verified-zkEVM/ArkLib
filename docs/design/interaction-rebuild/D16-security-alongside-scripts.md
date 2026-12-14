@@ -124,7 +124,7 @@ the state `s` to `s ∨ bad ch`. Every theorem goes through it and then through
 The oracle form of the main theorem is
 
 ```lean
-theorem OracleVerifier.rbrSoundness_of_badEvents {protocol : OracleProtocolSpec}
+theorem OracleVerifier.rbrSoundnessUsing_of_badEvents {protocol : OracleProtocolSpec}
     {StmtIn StmtOut : Type} {In Out : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
     (inputLanguage : Set (StmtIn × In.Data))
@@ -135,7 +135,7 @@ theorem OracleVerifier.rbrSoundness_of_badEvents {protocol : OracleProtocolSpec}
     (hbound : ∀ x ∉ inputLanguage, (bad x).Bounded draw ε)
     (hterminal : ∀ x ∉ inputLanguage, ∀ tr,
       V.validAcceptance x tr outputLanguage → (bad x).Occurs tr) :
-    V.rbrSoundness inputLanguage outputLanguage draw ε
+    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε
 ```
 
 ### 3.3 Why

@@ -267,8 +267,7 @@ theorem commitBlock_rbrSoundness (r : Fin (ϑ * (k + 1)) → L)
     (G : (L → L) → Input L 1 (ϑ * (k + 1)) → Prop) (hG : ∀ f t t', G f t → G f t' → t = t')
     {b : ℕ} (hb : b ≤ k) :
     (oracleVerifier (commitBlock β r b)).rbrSoundness (blockLanguage r G (ϑ * b) b)
-      (blockLanguage r G (ϑ * (b + 1)) (b + 1)) ⟨uniformDraw (blockProtocolSpec L ϑ)⟩
-      (blockError L ϑ)
+      (blockLanguage r G (ϑ * (b + 1)) (b + 1)) (blockError L ϑ)
 ```
 
 under `[Fintype L] [SampleableType L]`, where `blockError L ϑ` is `2 / |L|` at each of the `ϑ`
@@ -286,9 +285,9 @@ phase, which this file does not cover.
 
 ```lean
 theorem basefold_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j) (γ : ℕ) :
-    (oracleVerifier (basefold β (ϑ := ϑ) (k := k) R γ)).rbrKnowledgeSoundnessUsing
+    (oracleVerifier (basefold β (ϑ := ϑ) (k := k) R γ)).rbrKnowledgeSoundness
       (knowledgeRel 𝔽q β' hrate β) (fun _ _ _ (_ : Unit) => True)
-      ⟨uniformDraw (basefoldProtocolSpec L ϑ k R γ)⟩ (basefoldKnowledgeError L ϑ k R γ)
+      (basefoldKnowledgeError L ϑ k R γ)
 ```
 
 Its section variables are those of 7.2 with `[SampleableType L]`, `[NeZero ϑ]` and `[NeZero R]`.
@@ -297,7 +296,7 @@ takes the legacy domain data of 7.2 and `hbasis` instead, as the stage theorems 
 names the error `basefoldKnowledgeError`.
 
 The output witness is `Unit`, and the output predicate is `fun _ _ _ _ => True`.
-`OracleVerifier.rbrKnowledgeSoundnessUsing`
+`OracleVerifier.rbrKnowledgeSoundness`
 (`ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean`) takes an output predicate of
 four arguments: the input, the transcript, the output and the output witness. The composition
 lemmas of 7.5 take it in the form `fun _ _ => relOut`, here with `relOut := fun _ _ => True`.

@@ -1356,7 +1356,7 @@ shared-oracle state that the interaction has produced. To obtain a bound for exe
 already-used stateful shared oracle, one must supply the appropriate current-state or guarded
 terminal bridge; the bare state-function definition does not establish that bridge.
 [`Security/GuardedSoundness.lean`](ArkLib/OracleReduction/Security/GuardedSoundness.lean)
-(`GuardedForm.soundness_of_rbrSoundnessUsing`) and
+(`GuardedForm.soundness_of_rbrSoundness`) and
 [`Security/GuardedBridges.lean`](ArkLib/OracleReduction/Security/GuardedBridges.lean) provide these
 bridges for guarded verifiers, whose verdict depends only on the statement and transcript.
 

@@ -20,13 +20,13 @@ straight-line extractor of that function on concrete outcomes.
    message. The extracted witness is a square root of the claim exactly when the output claim is
    in `committedLang`.
 3. Classical knowledge soundness of the first step with this extractor and error `0`
-   (`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`).
+   (`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`).
 4. Measured extraction for the first step. Stage programs over the instruction kinds `Instr`
    count one `read` at the step, and a decoder program counts one `decode`. When decoding
    succeeds, `straightLineProgram` returns the sent message and charges both kinds within its
    budget. When a charged decoder finds no witness, it returns `none`, charges the decoding and
    runs no stage program. The measured Choreo theorem
-   (`Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`) gives knowledge
+   (`Choreo.classicalKnowledgeSoundnessWithResources_of_locallyBounded`) gives knowledge
    soundness with error `0`, the program that the extractor runs, and that budget.
 5. Classical knowledge soundness of the toy protocol from its round-by-round statement, for the
    oracle verifier (`Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`) and for the
@@ -148,7 +148,7 @@ theorem commitStep_classicalKnowledgeSoundnessWith
     (oracleVerifier (commitStep (F := F))).classicalKnowledgeSoundnessWith
       (.ofStateless ⟨uniformDraw (commitProtocolSpec F)⟩) {z | squareRel z.1 z.2}
       {z | z.1 ∈ committedLang} D commitExtractor 0 := by
-  have h := OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+  have h := OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing
     (V := oracleVerifier (commitStep (F := F))) (inputRelation := {z | squareRel z.1 z.2})
     (outputRelation := {z | z.1 ∈ committedLang})
     (relOut := fun _ _ out _ => out ∈ committedLang) commitKnowledge commitKnowledge_bounded D
@@ -304,7 +304,7 @@ theorem commitStep_classicalKnowledgeSoundnessWithResources
     (oracleVerifier (commitStep (F := F))).classicalKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (commitProtocolSpec F)⟩) {z | squareRel z.1 z.2}
       {z | z.1 ∈ committedLang} D commitExtractor 0 commitProgram commitBudget := by
-  have h := classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness (k := 0) (e := 0)
+  have h := classicalKnowledgeSoundnessWithResources_of_locallyBounded (k := 0) (e := 0)
     (inputRelation := {z | squareRel z.1 z.2}) (outputRelation := {z | z.1 ∈ committedLang})
     (relOut := fun _ _ out _ => out ∈ committedLang) _ D commitMeasured commitKnowledge_bounded
     commitStages_budgetAtMost (fun _ _ _ => some ()) commitDecodeProgram
@@ -446,38 +446,38 @@ info: 'Choreo.ExtractionTests.sumcheck_classicalKnowledgeSoundness' depends on a
 
 run_cmd do
   for decl in [``Interactive.KnowledgeStateFunction.escapeAlong_of_badChallengeAlong,
-      ``Interactive.KnowledgeStateFunction.prEvent_badSeen_flip_le,
-      ``Interactive.KnowledgeStateFunction.escapeAlong_of_extractOutcome,
-      ``Interactive.AdversaryModel.knowledgeSoundnessWith_mono,
-      ``Interactive.AdversaryModel.knowledgeSoundness_mono,
-      ``Interactive.Verifier.prEvent_experiment_le_of_escape,
-      ``Interactive.Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness,
-      ``Interactive.Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing,
-      ``Interactive.Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform,
-      ``Interactive.OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness,
-      ``Interactive.OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing,
-      ``OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform,
-      ``Interactive.Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,
-      ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundnessWith,
-      ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundness,
-      ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.mono,
-      ``OracleVerifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundnessWith,
-      ``Interactive.OracleVerifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundness,
-      ``Interactive.OracleVerifier.classicalKnowledgeSoundnessWithResources.mono,
-      ``PFunctor.FreeM.MeasuredProgram.run_optionBind,
-      ``PFunctor.FreeM.MeasuredProgram.Realizes.optionBind,
-      ``PFunctor.FreeM.MeasuredProgram.CostAtMost.optionBind,
-      ``Interactive.MeasuredKnowledgeStateFunction.run_straightLineProgram,
-      ``Interactive.MeasuredKnowledgeStateFunction.straightLineProgram_costAtMost,
-      ``Interactive.MeasuredKnowledgeStateFunction.straightLineExtractor_realizedBy,
-      ``Interactive.MeasuredKnowledgeStateFunction.oracleStraightLineExtractor_realizedBy,
-      ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness,
-      ``Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform,
-      ``OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness,
-      ``OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform,
-      ``Interactive.Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness,
-      ``Choreo.ExtractionTests.commitStages_budgetAtMost,
-      ``Choreo.ExtractionTests.commitKnowledge_bounded] do
+    ``Interactive.KnowledgeStateFunction.prEvent_badSeen_flip_le,
+    ``Interactive.KnowledgeStateFunction.escapeAlong_of_extractOutcome,
+    ``Interactive.AdversaryModel.knowledgeSoundnessWith_mono,
+    ``Interactive.AdversaryModel.knowledgeSoundness_mono,
+    ``Interactive.Verifier.prEvent_experiment_le_of_escape,
+    ``Interactive.Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing,
+    ``Interactive.Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing,
+    ``Interactive.Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform,
+    ``Interactive.OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing,
+    ``Interactive.OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing,
+    ``OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform,
+    ``Interactive.Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,
+    ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundnessWith,
+    ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundness,
+    ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.mono,
+    ``OracleVerifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundnessWith,
+    ``Interactive.OracleVerifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundness,
+    ``Interactive.OracleVerifier.classicalKnowledgeSoundnessWithResources.mono,
+    ``PFunctor.FreeM.MeasuredProgram.run_optionBind,
+    ``PFunctor.FreeM.MeasuredProgram.Realizes.optionBind,
+    ``PFunctor.FreeM.MeasuredProgram.CostAtMost.optionBind,
+    ``Interactive.MeasuredKnowledgeStateFunction.run_straightLineProgram,
+    ``Interactive.MeasuredKnowledgeStateFunction.straightLineProgram_costAtMost,
+    ``Interactive.MeasuredKnowledgeStateFunction.straightLineExtractor_realizedBy,
+    ``Interactive.MeasuredKnowledgeStateFunction.oracleStraightLineExtractor_realizedBy,
+    ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing,
+    ``Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform,
+    ``OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing,
+    ``OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform,
+    ``Interactive.Choreo.classicalKnowledgeSoundnessWithResources_of_locallyBounded,
+    ``Choreo.ExtractionTests.commitStages_budgetAtMost,
+    ``Choreo.ExtractionTests.commitKnowledge_bounded] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

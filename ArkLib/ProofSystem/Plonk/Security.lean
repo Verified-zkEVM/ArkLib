@@ -48,9 +48,9 @@ language of the grand product is the input language of the power batch: the norm
 give `Plonk.plonk_soundness`. `Choreo.attachWitness_bind_extractAlong`, applied to
 `Plonk.plonkAfterWitness_rbrSoundness`, gives `Plonk.plonk_extractAlong`, and
 `Plonk.plonk_rbrKnowledgeSoundness` forgets its extractor equation.
-`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` turns the state function
-of `Plonk.plonk_extractAlong` into knowledge soundness with its straight-line extractor. The
-extractor equation identifies that extractor with `Plonk.plonkExtractor`
+`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` turns the state
+function of `Plonk.plonk_extractAlong` into knowledge soundness with its straight-line extractor.
+The extractor equation identifies that extractor with `Plonk.plonkExtractor`
 (`Plonk.classicalKnowledgeSoundnessWith_of_extractAlong`), and `Plonk.sum_plonkError_le` bounds the
 error. This gives `Plonk.plonk_knowledgeSoundnessWith`.
 
@@ -562,7 +562,7 @@ backward extraction with `K` along every full transcript `tr` returns `e stmt tr
 extractor that returns `e stmt tr` makes `V` knowledge sound with the decoder `plonkDecoder ix`, the
 output relation `plonkOutputRelation` and the error `(7N - 3) / |F|`.
 
-The proof applies `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` to
+The proof applies `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` to
 `K` with the decoder map that returns `()`, rewrites its extractor with the extraction equation,
 and bounds the path sums of `plonkError ix` with `sum_plonkError_le`. -/
 theorem classicalKnowledgeSoundnessWith_of_extractAlong {WitIn : Type}
@@ -580,7 +580,7 @@ theorem classicalKnowledgeSoundnessWith_of_extractAlong {WitIn : Type}
       inputRelation plonkOutputRelation (plonkDecoder ix)
       (fun stmt tr _ => OptionT.mk (pure (some (e stmt tr))))
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
-  have h := OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+  have h := OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing
     (outputRelation := plonkOutputRelation) (relOut := fun _ _ out (_ : Unit) => out ∈ Set.univ)
     K hK (plonkDecoder ix) (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩
   have hE : K.oracleStraightLineExtractor (WitOut := fun _ => Unit) (fun _ _ _ => some ()) =

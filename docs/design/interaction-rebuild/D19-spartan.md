@@ -158,7 +158,7 @@ theorem spartan_perfectlyComplete :
 
 theorem spartan_rbrSoundness :
     (Choreo.oracleVerifier (spartan R pp)).rbrSoundness {q | ∃ w, r1csRelation R pp q w} Set.univ
-      ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩ (spartanError R pp)
+      (spartanError R pp)
 
 theorem spartan_soundness :
     (Choreo.oracleVerifier (spartan R pp)).soundness
@@ -167,9 +167,8 @@ theorem spartan_soundness :
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
 
 theorem spartan_rbrKnowledgeSoundness :
-    (Choreo.oracleVerifier (spartan R pp)).rbrKnowledgeSoundnessUsing (r1csRelation R pp)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩
-      (spartanError R pp)
+    (Choreo.oracleVerifier (spartan R pp)).rbrKnowledgeSoundness (r1csRelation R pp)
+      (fun _ _ out (_ : Unit) => out ∈ Set.univ) (spartanError R pp)
 
 theorem spartan_extractAlong :
     ∃ F : KnowledgeStateFunction oracleRoles (spartanProtocolSpec R pp)
@@ -263,7 +262,7 @@ part is the general lemma `StateFunction.locallyBounded_toKnowledgeStateFunction
 `Choreo.rbrKnowledgeSoundnessUsing_bind` would give the same theorem. Its knowledge state function is
 existential, and for that reason it cannot state which extractor it uses.
 `Spartan.spartan_knowledgeSoundness` applies the interaction-layer implication
-`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` (#1766) to the state
+`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` (#1766) to the state
 function of `spartan_extractAlong`, with the output-witness decoder that returns `()`. The
 implication's extractor is then `spartanStraightLineExtractor`, and `sum_spartanError_le` bounds
 the path sums.
