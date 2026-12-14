@@ -181,8 +181,9 @@ section Completeness
 
 variable {F : Type} [Field F] [DecidableEq F]
 
-/-- **The hypotheses of perfect completeness of a telescope**, from rows below `D` to rows below
-`Df`: each level is complete from the bound of its input to the bound of the next level. -/
+/-- **The hypotheses of perfect completeness of a telescope**, from rows supported below `Din` to
+rows supported below `Dout`: each level is complete from the bound of its input to the bound of the
+next level. -/
 def Levels.Complete {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D.carrier}
     {Cf : EvaluableCode F nf Df.carrier} : Levels F D k C Df kf Cf → ℕ → ℕ → Prop
   | .nil _, Din, Dout => Dout = Din

@@ -243,7 +243,11 @@ private theorem padding_sum (size : ℕ) (m : PaddingMode) (p : FreeM.Path (padd
       paddingCharge L size m := by
   cases m with
   | direct => simp [paddingCharge]
-  | randomized => exact sum_singleChallenge _ _
+  | randomized =>
+    dsimp only [paddingSpec] at p ⊢
+    obtain ⟨_, ⟨⟩⟩ := p
+    rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty,
+      add_zero]
 
 /-- The optional padding challenge, folds, low samples, old reads and final batch each
 contribute their own node errors. -/
@@ -282,9 +286,14 @@ theorem overflowRbrError_sum_le (e : StageErrors) (path : FreeM.Path (overflowSp
       overflowErrorSum L P e := by
   simp only [overflowRbrError, sum_challengeNodesOn_combineDraw, Finset.sum_const_zero, zero_add,
     add_zero, overflowErrorSum, add_assoc]
+  have single {C : Type} (e : ℝ≥0∞) (p : FreeM.Path (positionsSpec C)) :
+      ∑ _ ∈ challengeNodesOn oracleRoles (positionsSpec C) p, e ≤ e := by
+    obtain ⟨_, ⟨⟩⟩ := p
+    exact le_of_eq (by
+      rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty,
+        add_zero])
   exact add_le_add (padding_sum L _ _ _).le (add_le_add (foldLoopError_sum_le _ _ _ _ _)
-    (add_le_add (oodStageError_sum_le _ _ _ _ _)
-      (add_le_add (sum_singleChallenge _ _).le (sum_singleChallenge _ _).le)))
+    (add_le_add (oodStageError_sum_le _ _ _ _ _) (add_le_add (single _ _) (single _ _))))
 
 /-- The local bounds hold for every prefix, under any uniform implementation of the draws. -/
 theorem overflowBadEvents_bounded (e : StageErrors) (hs : OverflowSecurity L P e)

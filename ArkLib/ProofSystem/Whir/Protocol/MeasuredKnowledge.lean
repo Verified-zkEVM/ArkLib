@@ -594,7 +594,8 @@ def whirSRExtractor (W : WhirSpec F D k C) (P : WhirBounds W A)
   (whirPlainKnowledgeStateFunction W P mark hsec elems helems world).srExtractor
     fun _ _ _ => some ()
 
-/-- With any logs, the state-restoration extractor returns the WHIR preimage of the view. -/
+/-- For any logs, the state-restoration extractor returns `some` of the `whirExtract` result on
+the completed view. Under acceptance, see `whirPlain_terminal`. -/
 theorem run_whirSRExtractor (x : ExtractInput F D k n) (path : FreeM.Path (whirSpec W).toPlain)
     (view : TranscriptAt plainRoles (whirSpec W).toPlain path) (out : Payload x path)
     (proverLog : QueryLog (whirAmbient +
@@ -654,7 +655,8 @@ def whirFiatShamirExtractor (W : WhirSpec F D k C) (P : WhirBounds W A)
   (whirSRExtractor W P mark hsec elems helems world
     (Payload := fun _ path => WitOut ⟨path, ()⟩)).toNARG
 
-/-- A complete verifier log gives the WHIR preimage of the reconstructed view. -/
+/-- If the verifier log reconstructs the view, the Fiat–Shamir extractor returns `some` of the
+`whirExtract` result on that view. Under acceptance, see `whirPlain_terminal`. -/
 theorem run_whirFiatShamirExtractor
     [DecidableEq (ExtractInput F D k n)]
     [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]

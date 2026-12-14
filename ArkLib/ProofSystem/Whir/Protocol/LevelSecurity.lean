@@ -782,12 +782,6 @@ noncomputable def levelErrorSum (L : LevelSpec F k k' C₀ C') (P : LevelBounds 
   ∑ j : Fin k, splitRoundSum L.R e P.foldList j +
     oodStageErrorSum L.ood P.listSize L.oodMode + e.missErr + levelBatchError L P.listSize
 
-/-- A position or batch challenge contributes its error once. -/
-theorem sum_singleChallenge {C : Type} (e : ℝ≥0∞) (path : FreeM.Path (positionsSpec C)) :
-    ∑ _ ∈ challengeNodesOn oracleRoles (positionsSpec C) path, e = e := by
-  obtain ⟨_, ⟨⟩⟩ := path
-  rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty, add_zero]
-
 omit [DecidableEq F] [Fintype ι] [DecidableEq ι] in
 /-- Every round contributes its pre-challenge and challenge errors to the path sum. -/
 theorem foldLoopError_sum_le {n : ℕ} (R : FoldingRound F ι n) (k : ℕ) (e : StageErrors)
@@ -838,8 +832,14 @@ theorem levelRbrError_sum_le (L : LevelSpec F k k' C₀ C') (P : LevelBounds L A
       levelErrorSum L P e := by
   simp only [levelRbrError, sum_challengeNodesOn_combineDraw, Finset.sum_const_zero, zero_add,
     add_zero, levelErrorSum, add_assoc]
+  have single {C : Type} (e : ℝ≥0∞) (p : FreeM.Path (positionsSpec C)) :
+      ∑ _ ∈ challengeNodesOn oracleRoles (positionsSpec C) p, e ≤ e := by
+    obtain ⟨_, ⟨⟩⟩ := p
+    exact le_of_eq (by
+      rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty,
+        add_zero])
   exact add_le_add (foldLoopError_sum_le _ _ _ _ _) (add_le_add (oodStageError_sum_le _ _ _ _ _)
-    (add_le_add (sum_singleChallenge _ _).le (sum_singleChallenge _ _).le))
+    (add_le_add (single _ _) (single _ _)))
 
 /-! ## Round-by-round knowledge soundness -/
 

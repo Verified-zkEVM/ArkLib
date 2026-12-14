@@ -296,7 +296,8 @@ def verify (t : OracleTranscript (whirSpec spec)) : Bool :=
   let r : F17 × F17 := run.2.2.1
   ([msg.u₀, msg.w, msg.c₀, msg.c₁], r, run.2.2.2.2.1 0, verify run, verify tampered)
 
-/-- The supported search checks eight of the nine positions of the old word. -/
+/-- The search compares each candidate with all nine old columns and requires at least eight
+matches. -/
 def bounds : WhirBounds spec 8 where
   levels := ⟨9, ⟨3, 1, fun _ => 1, 1⟩, ()⟩
   close := ⟨ProductEncoding.monomial dom 1, 1, fun _ => 1⟩

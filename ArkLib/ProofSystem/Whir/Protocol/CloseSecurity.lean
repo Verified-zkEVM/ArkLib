@@ -590,14 +590,20 @@ theorem closeRbrError_sum_le (S : CloseSpec F k C) (P : CloseBounds S A) (e : St
       closeErrorSum S P e := by
   simp only [closeRbrError, sum_challengeNodesOn_combineDraw, Finset.sum_const_zero, zero_add,
     closeErrorSum, add_assoc]
-  refine add_le_add (foldLoopError_sum_le _ _ _ _ _) (add_le_add (sum_singleChallenge _ _).le ?_)
+  have single {C : Type} (e : ℝ≥0∞) (p : FreeM.Path (positionsSpec C)) :
+      ∑ _ ∈ challengeNodesOn oracleRoles (positionsSpec C) p, e ≤ e := by
+    obtain ⟨_, ⟨⟩⟩ := p
+    exact le_of_eq (by
+      rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty,
+        add_zero])
+  refine add_le_add (foldLoopError_sum_le _ _ _ _ _) (add_le_add (single _ _) ?_)
   refine add_le_add ?_ (tailError_sum_le S.tailMode _)
   suffices ∀ (mode : CheckMode) (p : FreeM.Path (closeCheckSpec S.CheckChal mode)),
       ∑ c ∈ challengeNodesOn oracleRoles (closeCheckSpec S.CheckChal mode) p,
         closeCheckError S.checkBatch mode c ≤ closeCheckErrorSum S.checkBatch mode from this _ _
   rintro (_ | _) p
   · simp [closeCheckError, closeCheckErrorSum]
-  · exact (sum_singleChallenge _ _).le
+  · exact single _ p
 
 /-- **The state function of the closing stage is locally bounded**, with the uniform sampler and
 the errors `closeRbrError`. -/
