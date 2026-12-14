@@ -230,3 +230,152 @@ def bits17 : List F17 := [0, 1]
 #check @acfy24_fiatShamir_knowledgeSoundness
 
 end WhirACFY24Test
+
+/-! ## Axiom checks for the fiber chart and the instance proofs -/
+
+/--
+info: 'Whir.FiberChart.foldedDomain_apply' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.foldedDomain_apply
+
+/--
+info: 'Whir.FiberChart.smoothWord_interleavedWord' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.smoothWord_interleavedWord
+
+/--
+info: 'Whir.FiberChart.fiberWord_smoothWord' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.fiberWord_smoothWord
+
+/--
+info: 'Whir.FiberChart.smoothWord_fiberWord' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.smoothWord_fiberWord
+
+/--
+info: 'Whir.FiberChart.fiberWord_enc' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.fiberWord_enc
+
+/--
+info: 'Whir.FiberChart.mem_honestRel_fiberWord' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.mem_honestRel_fiberWord
+
+/--
+info: 'Whir.FiberChart.fiberWord_apply_eq_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.fiberWord_apply_eq_iff
+
+/--
+info: 'Whir.FiberChart.card_agree_fiberWord' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.card_agree_fiberWord
+
+/--
+info: 'Whir.FiberChart.fiberAgreement_add_blockDistance' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.fiberAgreement_add_blockDistance
+
+/--
+info: 'Whir.FiberChart.whirInRel_fiberWord_iff_constrained' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.whirInRel_fiberWord_iff_constrained
+
+/--
+info: 'Whir.FiberChart.exists_whirInRel_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.exists_whirInRel_iff
+
+/--
+info: 'Whir.FiberChart.exists_whirInRel_full_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.exists_whirInRel_full_iff
+
+/--
+info: 'Whir.FiberChart.whirInRel_iff_smoothRel' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.whirInRel_iff_smoothRel
+
+/--
+info: 'Whir.ACFY24.acfy24LevelComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24LevelComplete
+
+/--
+info: 'Whir.ACFY24.acfy24CloseComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24CloseComplete
+
+/--
+info: 'Whir.ACFY24.acfy24_whirComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24_whirComplete
+
+/--
+info: 'Whir.ACFY24.acfy24_whirExtract_eq' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24_whirExtract_eq
+
+/--
+info: 'Whir.ACFY24.acfy24LevelSecurity' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24LevelSecurity
+
+/--
+info: 'Whir.ACFY24.acfy24CloseSecurity' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24CloseSecurity
+
+/--
+info: 'Whir.ACFY24.acfy24WhirSecurity' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24WhirSecurity
+
+/--
+info: 'Whir.ACFY24.acfy24_whirErrorSum' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24_whirErrorSum

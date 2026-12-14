@@ -126,11 +126,25 @@ subdomain of `D` of log-size `n`, with points `D i ^ (2 ^ k)`. -/
 def foldedDomain (D : SmoothCosetFftDomain (k + n) F) : SmoothCosetFftDomain n F :=
   castDomain (Nat.add_sub_cancel_left k n) (CosetFftDomainClass.subdomain D k)
 
+/-- Transporting the domain preserves evaluation at the same numerical index. -/
+private lemma castDomain_apply {a b : ℕ} (h : a = b) (D : SmoothCosetFftDomain a F)
+    (u : Fin (2 ^ b)) (v : Fin (2 ^ a)) (hu : u.val = v.val) :
+    castDomain h D u = D v := by
+  subst b
+  exact congrArg D (Fin.ext hu)
+
 /-- **Position `y` of the folded domain** is the `2 ^ k`-th power of every point of the fiber
 over `y`. -/
 theorem foldedDomain_apply (D : SmoothCosetFftDomain (k + n) F) (y : Fin (2 ^ n))
     (j : Fin (2 ^ k)) : foldedDomain D y = D (fiberIdx y j) ^ 2 ^ k := by
-  sorry
+  rw [← CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen]
+  apply castDomain_apply
+  simp [CosetFftDomainClass.sqFoldMapGen, fiberIdx, Nat.mod_eq_of_lt y.isLt]
+
+/-- Raising a domain point to the block size gives the point at its base. -/
+private lemma pow_eq_foldedDomain (D : SmoothCosetFftDomain (k + n) F)
+    (i : Fin (2 ^ (k + n))) : D i ^ 2 ^ k = foldedDomain D (fiberBase i) := by
+  rw [foldedDomain_apply D _ (fiberPos i), fiberIdx_fiberBase_fiberPos]
 
 /-- **The `powMultilinear` code on the smooth domain** with `c` message bits. -/
 abbrev smoothCode (D : SmoothCosetFftDomain (k + n) F) (c : ℕ) :
@@ -178,19 +192,136 @@ folding the column at `y` at the powers of a fiber point evaluates the message t
 theorem smoothWord_interleavedWord (D : SmoothCosetFftDomain (k + n) F) {c : ℕ}
     (m : Fin (2 ^ (k + c)) → F) :
     smoothWord D ((foldedCode D c).interleavedWord k m) = (smoothCode D (k + c)).enc m := by
-  sorry
+  funext i
+  rw [smoothWord, EvaluableCode.foldColumn_interleavedWord]
+  unfold foldedCode foldedEncoding smoothCode
+  rw [ProductEncoding.powMultilinear_enc_apply, ProductEncoding.powMultilinear_enc_apply,
+    tableEval_foldRows]
+  congr 1
+  funext l
+  refine Fin.addCases (fun j => ?_) (fun j => ?_) l
+  · rw [Fin.append_left]
+    rfl
+  · rw [Fin.append_right]
+    change foldedDomain D (fiberBase i) ^ 2 ^ j.val = D i ^ 2 ^ (k + j.val)
+    rw [← pow_eq_foldedDomain, ← pow_mul, ← pow_add]
+
+/-- The indicator that the bits of `w` occur in the input represents the monomial `X ^ w`
+when the variables are successive squares of `x`. -/
+private lemma tableEval_mask (x : F) (w : ℕ) (hw : w < 2 ^ k) :
+    tableEval (fun u : Fin (2 ^ k) => if w &&& u.val = w then (1 : F) else 0)
+      (fun l => x ^ 2 ^ l.val) = x ^ w := by
+  induction k generalizing x w with
+  | zero =>
+    have : w = 0 := by simpa using hw
+    subst w
+    simp [tableEval, eqKernel]
+  | succ k ih =>
+    have hp : (fun l : Fin (k + 1) => x ^ 2 ^ l.val) =
+        Fin.cons x (fun l : Fin k => (x ^ 2) ^ 2 ^ l.val) := by
+      funext l
+      cases l using Fin.cases with
+      | zero => simp
+      | succ l => simp [pow_succ', pow_mul]
+    rw [hp, ← tableEval_partialEvalLow]
+    rw [pow_succ] at hw
+    obtain ⟨v, hv, he⟩ : ∃ v < 2 ^ k, w = 2 * v ∨ w = 2 * v + 1 :=
+      ⟨w / 2, by omega, by omega⟩
+    let T := fun u : Fin (2 ^ k) => if v &&& u.val = v then (1 : F) else 0
+    have ht : tableEval T (fun l => (x ^ 2) ^ 2 ^ l.val) = (x ^ 2) ^ v := ih _ _ hv
+    rcases he with rfl | rfl
+    · rw [← pow_mul] at ht
+      refine Eq.trans (congrArg (fun t => tableEval t _) ?_) ht
+      funext u
+      simp only [partialEvalLow, T, ← Nat.bit_true_apply]
+      simp only [← Nat.bit_false_apply, Nat.land_bit]
+      simp [Nat.bit_false_apply]
+      split <;> ring
+    · rw [pow_succ' x (2 * v), pow_mul x, ← ht, ← tableEval_smul]
+      congr 1
+      funext u
+      simp only [partialEvalLow, T, Pi.smul_apply, smul_eq_mul, ← Nat.bit_true_apply]
+      simp only [← Nat.bit_false_apply, Nat.land_bit]
+      have hne : 2 * (v &&& u.val) ≠ 2 * v + 1 := by omega
+      simp [Nat.bit_false_apply, Nat.bit_true_apply, hne]
+
+/-- Folding a column of the chart at the powers of `x` evaluates its fiber polynomial. -/
+private lemma foldColumn_fiberWord (D : SmoothCosetFftDomain (k + n) F)
+    (f : Fin (2 ^ (k + n)) → F) (y : Fin (2 ^ n)) (x : F) :
+    foldColumn (fun l : Fin k => x ^ 2 ^ l.val) (fiberWord D f y) =
+      ∑ w : Fin (2 ^ k), fiberCoeff D f y w * x ^ w.val := by
+  have he : fiberWord D f y = ∑ w : Fin (2 ^ k), fiberCoeff D f y w •
+      (fun u : Fin (2 ^ k) => if w.val &&& u.val = w.val then (1 : F) else 0) := by
+    funext u
+    simp [fiberWord, sum_filter]
+  rw [foldColumn, he, tableEval_sum]
+  exact sum_congr rfl fun w _ => by rw [tableEval_smul, tableEval_mask x w.val w.isLt]
+
+/-- The sum of powers of a ratio vanishes for distinct points in the same fiber. -/
+private lemma sum_ratio_pow (D : SmoothCosetFftDomain (k + n) F)
+    (y : Fin (2 ^ n)) (i j : Fin (2 ^ k)) (hne : j ≠ i) :
+    ∑ w : Fin (2 ^ k), (D (fiberIdx y i) / D (fiberIdx y j)) ^ w.val = 0 := by
+  have hj := CosetFftDomainClass.ne_zero D (fiberIdx y j)
+  have hr : D (fiberIdx y i) / D (fiberIdx y j) ≠ 1 := by
+    intro h
+    have he := CosetFftDomainClass.injective D ((div_eq_one_iff_eq hj).mp h)
+    exact hne (by simpa using congrArg fiberPos he.symm)
+  rw [Fin.sum_univ_eq_sum_range (fun w => (D (fiberIdx y i) / D (fiberIdx y j)) ^ w)]
+  apply (mul_eq_zero.mp _).resolve_right (sub_ne_zero.mpr hr)
+  rw [geom_sum_mul, div_pow, ← foldedDomain_apply, ← foldedDomain_apply,
+    div_self (CosetFftDomainClass.ne_zero _ _), sub_self]
+
+/-- The inverse Fourier coefficients interpolate the original word on each fiber. -/
+private lemma foldColumn_fiberWord_apply (D : SmoothCosetFftDomain (k + n) F)
+    (f : Fin (2 ^ (k + n)) → F) (y : Fin (2 ^ n)) (i : Fin (2 ^ k)) :
+    foldColumn (fun l : Fin k => D (fiberIdx y i) ^ 2 ^ l.val) (fiberWord D f y) =
+      f (fiberIdx y i) := by
+  have hn : ((2 ^ k : ℕ) : F) ≠ 0 := by
+    by_cases hk : k = 0
+    · simp [hk]
+    have : NeZero (k + n) := ⟨by omega⟩
+    rw [Nat.cast_pow, Nat.cast_ofNat]
+    exact pow_ne_zero _ (CosetFftDomainClass.domain_implies_2_ne_0 D)
+  rw [foldColumn_fiberWord]
+  unfold fiberCoeff
+  simp only [mul_assoc, sum_mul, ← mul_sum]
+  rw [sum_comm]
+  have hterm (j : Fin (2 ^ k)) (w : Fin (2 ^ k)) :
+      (D (fiberIdx y j) ^ w.val)⁻¹ * D (fiberIdx y i) ^ w.val =
+        (D (fiberIdx y i) / D (fiberIdx y j)) ^ w.val := by
+    rw [div_pow, div_eq_mul_inv, mul_comm]
+  simp only [hterm, ← mul_sum]
+  rw [sum_eq_single i]
+  · simp only [div_self (CosetFftDomainClass.ne_zero D _), one_pow, sum_const, card_univ,
+      Fintype.card_fin, nsmul_eq_mul, mul_one]
+    rw [mul_comm (f _), inv_mul_cancel_left₀ hn]
+  · intro j _ hne
+    rw [sum_ratio_pow D y i j hne, mul_zero]
+  · simp
 
 /-- **The chart inverts `smoothWord`.** A column of `2 ^ k` values is determined by its folds at
 the `2 ^ k` points of a fiber. -/
 theorem fiberWord_smoothWord (D : SmoothCosetFftDomain (k + n) F)
     (o : Fin (2 ^ n) → Fin (2 ^ k) → F) : fiberWord D (smoothWord D o) = o := by
-  sorry
+  funext y
+  let dom : Fin (2 ^ k) ↪ F :=
+    ⟨fun i => D (fiberIdx y i), fun _ _ h => by
+      simpa using congrArg fiberPos (CosetFftDomainClass.injective D h)⟩
+  apply (ProductEncoding.powMultilinear dom k).enc_injective (by rw [Fintype.card_fin])
+  funext i
+  rw [ProductEncoding.powMultilinear_enc_apply, ProductEncoding.powMultilinear_enc_apply]
+  have h := foldColumn_fiberWord_apply D (smoothWord D o) y i
+  rw [smoothWord, fiberBase_fiberIdx] at h
+  exact h
 
 /-- **`smoothWord` inverts the chart.** The fiber polynomial takes the values of `f` on the
 fiber. -/
 theorem smoothWord_fiberWord (D : SmoothCosetFftDomain (k + n) F) (f : Fin (2 ^ (k + n)) → F) :
     smoothWord D (fiberWord D f) = f := by
-  sorry
+  funext i
+  have h := foldColumn_fiberWord_apply D f (fiberBase i) (fiberPos i)
+  rw [fiberIdx_fiberBase_fiberPos] at h
+  exact h
 
 /-- **Exact encoding equivalence.** The chart maps the smooth codeword of a message `m` of
 `k + c` bits to the interleaved word of `m` on the folded domain with `k` row bits. -/
@@ -218,7 +349,15 @@ theorem mem_honestRel_fiberWord (D : SmoothCosetFftDomain (k + n) F) {c : ℕ} (
 theorem fiberWord_apply_eq_iff (D : SmoothCosetFftDomain (k + n) F)
     (f g : Fin (2 ^ (k + n)) → F) (y : Fin (2 ^ n)) :
     fiberWord D f y = fiberWord D g y ↔ ∀ j, f (fiberIdx y j) = g (fiberIdx y j) := by
-  sorry
+  constructor
+  · intro h j
+    have h' := congrFun (smoothWord_fiberWord D f) (fiberIdx y j)
+    have h'' := congrFun (smoothWord_fiberWord D g) (fiberIdx y j)
+    rw [← h', ← h'']
+    simp only [smoothWord, fiberBase_fiberIdx, h]
+  · intro h
+    funext u
+    simp only [fiberWord, fiberCoeff, h]
 
 variable [DecidableEq F]
 
@@ -238,7 +377,23 @@ which they disagree ([ACFY24], Definition 4.17) partition the folded domain. -/
 theorem fiberAgreement_add_blockDistance (D : SmoothCosetFftDomain (k + n) F)
     (f g : Fin (2 ^ (k + n)) → F) :
     fiberAgreement D f g + BlockRelDistance.blockDistance k D f g = 2 ^ n := by
-  sorry
+  let agree := fun y : Fin (2 ^ n) => ∀ j : Fin (2 ^ k), f (fiberIdx y j) = g (fiberIdx y j)
+  have hcard : (univ.filter fun y => ¬agree y).card = BlockRelDistance.blockDistance k D f g := by
+    unfold BlockRelDistance.blockDistance BlockRelDistance.disagreementSet
+    apply card_bij (fun y _ => foldedDomain D y)
+    · intro y hy
+      obtain ⟨j, hj⟩ := not_forall.mp (mem_filter.mp hy).2
+      refine mem_filter.mpr ⟨?_, fiberIdx y j, ?_, hj⟩
+      · rw [foldedDomain_apply D y j, ← CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen]
+        exact CosetFftDomainClass.mem_toFinset_self
+      · rw [CosetFftDomainClass.mem_blockIdx, ← foldedDomain_apply]
+    · exact fun _ _ _ _ he => CosetFftDomainClass.injective _ he
+    · intro z hz
+      obtain ⟨_, i, hi, hne⟩ := mem_filter.mp hz
+      rw [CosetFftDomainClass.mem_blockIdx, pow_eq_foldedDomain] at hi
+      refine ⟨fiberBase i, mem_filter.mpr ⟨mem_univ _, fun h => hne ?_⟩, hi⟩
+      simpa only [fiberIdx_fiberBase_fiberPos] using h (fiberPos i)
+  rw [← hcard, fiberAgreement, card_filter_add_card_filter_not agree, card_univ, Fintype.card_fin]
 
 /-! ## The input relation of WHIR on the chart -/
 
@@ -295,7 +450,18 @@ theorem exists_whirInRel_full_iff (D : SmoothCosetFftDomain (k + n) F) (hc : c �
     (cl : LinearClaim F (k + c)) (f : Fin (2 ^ (k + n)) → F) :
     (∃ m, whirInRel (foldedCode D c) k (2 ^ n) (cl, fiberWord D f) m) ↔
       f ∈ ReedSolomon.constrainedCode D (k + c) (linearWeightPoly cl.weight) cl.value := by
-  sorry
+  rw [exists_whirInRel_iff D hc]
+  constructor
+  · rintro ⟨g, hg, h⟩
+    have he : g = f := by
+      unfold fiberAgreement at h
+      conv_lhs at h => rw [← Fintype.card_fin (2 ^ n), ← card_univ]
+      have hall := card_filter_eq_iff.mp (le_antisymm (card_filter_le _ _) h)
+      funext i
+      simpa only [fiberIdx_fiberBase_fiberPos] using hall (fiberBase i) (mem_univ _) (fiberPos i)
+    exact he ▸ hg
+  · intro hf
+    exact ⟨f, hf, by simp [fiberAgreement]⟩
 
 /-- **The input relation of WHIR on the smooth domain.** The smooth codeword of the message lies
 in the constrained Reed–Solomon code of the claim and agrees with the smooth word `x.2` on at

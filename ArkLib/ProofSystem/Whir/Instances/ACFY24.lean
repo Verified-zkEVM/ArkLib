@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.InterleavedJohnson
 public import ArkLib.ProofSystem.Whir.Instances.FiberChart
 public import ArkLib.ProofSystem.Whir.Protocol
 public import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
@@ -295,13 +296,18 @@ schedule. -/
 theorem acfy24LevelComplete {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + n) F)
     (D' : SmoothCosetFftDomain (k' + n') F) (s t : ℕ) :
     LevelComplete (acfy24LevelSpec (c' := c') D D' s t) (2 ^ (k' + c')) (2 ^ c') := by
-  sorry
+  refine ⟨⟨foldedEncoding D (k' + c'), rfl, rfl, FoldingRound.scalar_complete _⟩,
+    le_rfl, fun m _ => rowsSupportLT_two_pow k' m, ?_⟩
+  intro ch
+  change 1 + s * [()].length + (List.ofFn (α := Fin (2 ^ n)) ch).length = 1 + s + t
+  simp
 
 /-- **The closing stage is complete** for messages of `k + c` bits whose rows have degree below
 `2 ^ c`. -/
 theorem acfy24CloseComplete {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (t : ℕ) :
     CloseComplete (acfy24CloseSpec (c := c) D t) (2 ^ c) := by
-  sorry
+  exact ⟨⟨foldedEncoding D c, rfl, rfl, FoldingRound.scalar_complete _⟩, le_rfl,
+    fun h => nomatch h⟩
 
 /-- **The hypotheses of completeness of [ACFY24]** hold for every choice of parameters. -/
 theorem acfy24_whirComplete : {k c n : ℕ} → (P : ACFY24Params F k c n) →
@@ -425,12 +431,80 @@ def acfy24ExtractBounds : {k c n : ℕ} → (P : ACFY24Params F k c n) →
         rest.thr rest.list (fun _ => 0) 0, (acfy24ExtractBounds rest).levels⟩
       close := (acfy24ExtractBounds rest).close }
 
+/-- The level and closing extractors each ignore the error bounds. -/
+private theorem extractors_eq {k c n : ℕ} (P : ACFY24Params F k c n) (elems : List F) :
+    whirLevelsExtract elems (acfy24WhirSpec P).levels P.thr (acfy24WhirBounds P).levels =
+      whirLevelsExtract elems (acfy24WhirSpec P).levels P.thr (acfy24ExtractBounds P).levels ∧
+    closeExtract (acfy24WhirSpec P).close (acfy24WhirBounds P).close elems =
+      closeExtract (acfy24WhirSpec P).close (acfy24ExtractBounds P).close elems := by
+  induction P with
+  | close => exact ⟨rfl, rfl⟩
+  | level D p rest ih =>
+    refine ⟨?_, ih.2⟩
+    funext x tr w
+    simp only [acfy24WhirSpec, acfy24WhirBounds, acfy24ExtractBounds, whirLevelsExtract, ih.1]
+    rfl
+
 /-- **The extractor ignores the errors**: the extractor of `acfy24WhirBounds` is the extractor of
 `acfy24ExtractBounds`. -/
 theorem acfy24_whirExtract_eq {k c n : ℕ} (P : ACFY24Params F k c n) (elems : List F) :
     whirExtract (acfy24WhirSpec P) (acfy24WhirBounds P) elems =
       whirExtract (acfy24WhirSpec P) (acfy24ExtractBounds P) elems := by
-  sorry
+  obtain ⟨hl, hc⟩ := extractors_eq P elems
+  funext x tr w
+  unfold whirExtract
+  rw [hl, hc]
+
+/-- The Johnson certificate bounds the candidate list for every number of rows. -/
+private theorem candidates_le {k n c A L : ℕ} (D : SmoothCosetFftDomain (k + n) F)
+    (hc : c ≤ n) (hJ : JohnsonFits n c A L) (j : ℕ) (g : Fin (2 ^ n) → Fin (2 ^ j) → F) :
+    (candidates (foldedCode D c) j A g).card ≤ L := by
+  obtain ⟨hpos, η, hη, hA, hL⟩ := hJ
+  have hD : 0 < 2 ^ c - 1 := Nat.sub_pos_of_lt (one_lt_pow₀ (by decide) hpos.ne')
+  have hcard : 2 ^ c ≤ Fintype.card (Fin (2 ^ n)) := by
+    rw [Fintype.card_fin]
+    exact Nat.pow_le_pow_right (by decide) hc
+  rw [card_candidates_eq _ ((foldedEncoding D c).enc_injective hcard)]
+  have h := ReedSolomon.card_interleavedAgreementList_code_le_johnson
+    (foldedEncoding D c).dom hD Fintype.card_pos hη (a := A)
+    (by simpa using hA) (Matrix.of g)
+  rw [Nat.sub_add_cancel (Nat.two_pow_pos c), ← ProductEncoding.range_enc] at h
+  simp only [Fintype.card_fin, Nat.cast_pow, Nat.cast_ofNat] at h
+  exact Nat.cast_le (α := ℝ) |>.mp (h.trans hL)
+
+/-- Scalar folds and independent position queries meet the bounds for each word. -/
+private theorem word_security {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (t A L : ℕ)
+    (hc : c ≤ n) (hJ : JohnsonFits n c A L) :
+    CloseSecurity (acfy24CloseSpec (c := c) D t) (acfy24CloseBounds (c := c) D t A L) := by
+  have hR := FoldingRound.scalar_securityProperties (foldedEncoding D c)
+  let : Subsingleton (FoldingRound.scalar F (Fin (2 ^ n)) c).PreChal :=
+    inferInstanceAs (Subsingleton PUnit.{1})
+  refine {
+    encoding := rfl
+    dom := rfl
+    degree := Nat.sub_add_cancel (Nat.two_pow_pos c)
+    card := ?_
+    claimSoundness := fun j _ => hR.claimSoundness j
+    mca := fun j _ => FoldingRound.McaBoundAt.of_subsingleton
+      (FoldingRound.scalar F (Fin (2 ^ n)) c) (FoldingRound.scalar_mcaBound_scalarMcaError _ j _ _)
+    witnessLift := fun j _ => hR.nonExceptionalWitnessLift j _ _
+    rowLift := fun j _ => FoldingRound.RowLiftCompat.of_growth_zero (hR.complete j) rfl
+    foldList := fun j _ _ => candidates_le D hc hJ (j + 1) _
+    miss := ?_
+    zeroEvading := fun h => nomatch h
+    reachable := fun h => nomatch h }
+  · rw [Fintype.card_fin]
+    exact Nat.pow_le_pow_right (by decide) hc
+  · have h := PositionSampler.MissBound.miss_div_le_ofReal
+      (PositionSampler.iid (Fin (2 ^ n)) t) (PositionSampler.iid_missBound t) A
+      (q := PositionSampler.densityPow (Fin (2 ^ n)) t A) (by
+        intro g hg
+        change ((g : ℚ) / _) ^ t ≤ ((A : ℚ) / _) ^ t
+        exact pow_le_pow_left₀ (by positivity)
+          (div_le_div_of_nonneg_right (Nat.cast_le.mpr hg.le) (by positivity)) _)
+    simp only [PositionSampler.densityPow, Rat.cast_pow, Rat.cast_div, Rat.cast_natCast,
+      Fintype.card_fin, Nat.cast_pow, Nat.cast_ofNat] at h
+    exact h
 
 /-- **The hypotheses of security of one level.** If the old word has at most `n` code bits and
 the Johnson certificates of the old word and of the new word hold, and a level without
@@ -445,7 +519,11 @@ theorem acfy24LevelSecurity {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + 
     (hs : s = 0 → L' ≤ 1) :
     LevelSecurity (acfy24LevelSpec (c' := c') D D' s t)
       (acfy24LevelBounds (c' := c') D D' s t A L A' L') := by
-  sorry
+  have h := word_security D t A L hc hJ
+  exact ⟨h.encoding, h.dom, h.degree, h.card, h.claimSoundness, h.mca, h.witnessLift,
+    h.rowLift, h.foldList, candidates_le D' hc' hJ' k', hs, fun _ => List.mem_singleton.mpr rfl,
+    OutOfDomainSample.powMultilinear_collisionBound _ _, h.miss,
+    BatchSchedule.power_isZeroEvading _, fun _ _ => trivial⟩
 
 /-- **The hypotheses of security of the closing stage.** If the last word has at most `n` code
 bits and its Johnson certificate holds, the bounds of the closing stage satisfy
@@ -454,13 +532,22 @@ theorem acfy24CloseSecurity {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (
     (hc : c ≤ n) (hJ : JohnsonFits n c A L) :
     CloseSecurity (acfy24CloseSpec (c := c) D t)
       (acfy24CloseBounds (c := c) D t A L) := by
-  sorry
+  exact word_security D t A L hc hJ
 
 /-- **The hypotheses of the generic security theorem hold** for parameters that satisfy
 `ACFY24Params.Secure`. -/
 theorem acfy24WhirSecurity {k c n : ℕ} (P : ACFY24Params F k c n) (h : P.Secure) :
     WhirSecurity (acfy24WhirSpec P) (acfy24WhirBounds P) := by
-  sorry
+  induction P with
+  | close D t A L => exact ⟨trivial, acfy24CloseSecurity D t A L h.1 h.2⟩
+  | @level _ _ c' _ n' D p rest ih =>
+    have hr := h.2.2.2
+    have hJ : JohnsonFits n' c' rest.thr rest.list := by
+      cases rest with
+      | close => exact hr.2
+      | level => exact hr.2.1
+    exact ⟨⟨acfy24LevelSecurity D rest.domain p.ood p.queries p.thr p.list rest.thr rest.list
+      h.1 hr.le h.2.1 hJ h.2.2.1, (ih hr).levels⟩, (ih hr).close⟩
 
 /-! ## The errors -/
 
@@ -471,6 +558,13 @@ noncomputable def acfy24FoldErrorSum {k n : ℕ} (D : SmoothCosetFftDomain (k + 
     (c A L : ℕ) : ℝ≥0∞ :=
   k * (ReedSolomon.scalarMcaError (foldedDomain D : Fin (2 ^ n) ↪ F) (2 ^ c - 1) A 0 +
     L * 2 / Fintype.card F)
+
+/-- All scalar rounds have the same threshold and claim degree. -/
+private theorem sum_fold_errors {k n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (c A L : ℕ) :
+    ∑ j : Fin k, foldChalError (FoldingRound.scalar F (Fin (2 ^ n)) c) (acfy24FoldErr D c A j)
+      L = acfy24FoldErrorSum D c A L := by
+  simp [acfy24FoldErr, foldThr, foldChalError, FoldingRound.scalar, acfy24FoldErrorSum,
+    nsmul_eq_mul, mul_add]
 
 /-- **The closed form of the sum of the errors of [ACFY24].** Every word contributes its fold
 errors (`acfy24FoldErrorSum`) and the miss error `(A / 2 ^ n) ^ t` of its positions. Every level
@@ -489,7 +583,23 @@ noncomputable def acfy24ErrorSum : {k c n : ℕ} → ACFY24Params F k c n → �
 /-- **The sum of the errors of the generic protocol** is the closed form `acfy24ErrorSum`. -/
 theorem acfy24_whirErrorSum {k c n : ℕ} (P : ACFY24Params F k c n) :
     whirErrorSum (acfy24WhirSpec P) (acfy24WhirBounds P) = acfy24ErrorSum P := by
-  sorry
+  induction P with
+  | @close k c n D t A L =>
+    change 0 + (_ + acfy24MissErr n t A + 0) = acfy24FoldErrorSum D c A L + _
+    rw [zero_add, add_zero]
+    exact congrArg (· + acfy24MissErr n t A) (sum_fold_errors D c A L)
+  | @level k k' c' n n' D p rest ih =>
+    change (levelErrorSum _ (acfy24LevelBounds (c' := c') D rest.domain p.ood p.queries
+      p.thr p.list rest.thr rest.list) + _) + _ = _
+    rw [add_assoc, acfy24ErrorSum, ← ih]
+    refine congrArg (· + whirErrorSum (acfy24WhirSpec rest) (acfy24WhirBounds rest)) ?_
+    simp only [levelErrorSum, acfy24LevelBounds, acfy24LevelBoundsOf, acfy24LevelSpec,
+      sum_fold_errors, oodStageErrorSum, OutOfDomainSample.collisionProbBound,
+      OutOfDomainSample.block_maxCollisions, OutOfDomainSample.powMultilinear,
+      OutOfDomainSample.ofProductEncoding_maxCollisions, Fintype.card_fun, Fintype.card_fin,
+      batchError, evasionError, BatchSchedule.power_evasionProbBound,
+      Rat.cast_div, Rat.cast_natCast, Rat.cast_pow, Nat.cast_pow, add_assoc,
+      Nat.add_sub_cancel_left]
 
 /-- **The errors along a path of [ACFY24]** sum to at most `acfy24ErrorSum`. -/
 theorem acfy24_rbrError_sum_le {k c n : ℕ} (P : ACFY24Params F k c n)
