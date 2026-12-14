@@ -11,8 +11,8 @@ import ArkLibTest.Interactive.Choreo.Notation
 # Tests for the prover lines of the protocol notation
 
 Tests for the `prover runs` and `prover updates witness` lines and the `, witness w'` clause of
-the `protocol` notation of `ArkLib.Interactive.Choreo.Notation`. Each accepted script equals by
-`rfl` the raw `Choreo` term that the notation documents.
+the `protocol` notation of `ArkLib.Interactive.Choreo.Notation`. The expansion tests use `rfl` to
+compare scripts with their documented `Choreo` terms.
 
 1. A `prover runs` line above a `prover sends` or `prover sends oracle` line, with and without a
    `witness` clause. A rejected script has a `prover runs` line without a line of the right kind
@@ -658,6 +658,16 @@ def stackThenRun : PlainScript ℕ ℕ .done ℕ ℕ :=
     input t, witness w
     prover runs b ← ($ᵗ Bool : ProbComp Bool)
     run k
+
+/-- error: a `prover runs` line must be followed by another `prover runs` line, a `prover sends`
+line, a `prover updates witness` line or an `output` line with a `witness` clause -/
+#guard_msgs (error, drop warning) in
+def stackThenInput : PlainScript ℕ ℕ .done ℕ ℕ :=
+  protocol
+    input t, witness w
+    prover runs b ← (pure w : ProbComp ℕ)
+    input x
+    output x
 
 /-- error: a `prover runs` line must be followed by another `prover runs` line, a `prover sends`
 line, a `prover updates witness` line or an `output` line with a `witness` clause -/

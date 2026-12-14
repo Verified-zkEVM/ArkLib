@@ -55,9 +55,12 @@ witness), and `data` is the data of the oracles in scope.
   `output e, oracles M, witness w'` line, which expands to
   `Choreo.proverUpdate (fun w data => (fun pat => w') <$> e₀) (Choreo.finish M.weaken (pure e))`.
   Several `prover runs pat₁ ← e₁`, …, `prover runs patₖ ← eₖ` lines in a row form a stack. The
-  stack runs the computations in order, `e₁ >>= fun pat₁ => … (fun patₖ => r) <$> eₖ`, where `r`
-  is the result of the line below. A later computation `eᵢ` may use the variables of the earlier
-  patterns, and a pattern may shadow an earlier variable.
+  stack runs the computations in order. If the line below gives a pure result `r`, the earlier
+  runs bind and the chain ends in a map:
+  `e₁ >>= fun pat₁ => … eₖ₋₁ >>= fun patₖ₋₁ => (fun patₖ => r) <$> eₖ`. If the line below is
+  `prover updates witness ← e`, every run binds and the chain ends in `e`:
+  `e₁ >>= fun pat₁ => … eₖ >>= fun patₖ => e`. A later computation `eᵢ` may use the variables of
+  the earlier patterns, and a pattern may shadow an earlier variable.
 * `verifier sends challenge r : C` expands to `Choreo.challenge C fun r => k`.
 * `verifier queries a := h q` expands to
   `Choreo.verifierRun (VerifierComp.query h q) fun a => k`.
@@ -77,9 +80,10 @@ witness), and `data` is the data of the oracles in scope.
   parentheses around a tuple are ignored, and a component may itself be a tuple, read by the same
   rule: `(f, (g, h))` gives the same map as `(f, g, h)`, and `((f, g), h)` a left-nested pair.
 
-In this module, a *move* is a `prover sends`, `verifier sends challenge`, `run` or `repeat` line.
-The final computation is the suffix of the block after its last move, which ends in the `output`
-line. A `run` or `repeat` line counts as a move even when the script it runs sends nothing. The
+In this module, a *move* is a `prover sends`, `prover runs`, `prover updates witness`,
+`verifier sends challenge`, `run` or `repeat` line. The final computation is the suffix of the
+block after its last move, which ends in the `output` line. A `run` or `repeat` line counts as a
+move even when the script it runs sends nothing. The
 verifier's final computation is the second argument of `Choreo.finish`. After the last move,
 queries and checks become its steps:
 `VerifierComp.query h q >>= fun a => …`,
@@ -348,20 +352,26 @@ as stated above.
 * A `prover runs` line has no expansion of its own: the line below its stack (a `prover sends`,
   `prover sends oracle` or `prover updates witness` line, or an `output` line with a `witness`
   clause) expands with the stack into one step, whose function binds the patterns over the
-  computations. This is why a stack must be followed by one of these lines. For one line, the
-  step maps the pattern over the computation, `(fun pat => r) <$> e₀`, which makes a stack with
-  one line equal by `rfl` to the notation that has no stack. For `k ≥ 2` lines the earlier
-  lines bind with `>>=`. A `prover updates witness ← e` line puts `e` at the end of the chain
-  without a `<$>`. The variables of the patterns go to the names that later lines may not mention
-  (the stale names of `run` and `repeat` lines), except the name of the message. A
-  `prover sends` line with a `witness` clause and no `prover runs` line above it uses `pure` in
-  place of the computation. `Choreo.send` types the next state by a family `P' : X → Type`, which
-  the macro sets to `fun _ => _`, a state type that does not depend on the message.
+  computations. This is why a stack must be followed by one of these lines. For a pure result `r`
+  and one line, the step maps the pattern over the computation, `(fun pat => r) <$> e₀`. This is
+  the expansion of the earlier notation with a single draw, so a send above a single run is equal
+  by `rfl` to a send written in that notation. A stack is not equal to the script without it:
+  the pattern binds a variable that shadows an input or a witness of the same name. For `k ≥ 2`
+  lines the earlier lines bind with `>>=`. A `prover updates witness ← e` line puts `e` at the
+  end of the chain with `>>=` and no `<$>`, since `e` is already a computation. The variables of
+  the patterns go to the names that later lines may not mention (the stale names of `run` and
+  `repeat` lines), except the name of the message. A `prover sends` line with a `witness` clause
+  and no `prover runs` line above it uses `pure` in place of the computation. `Choreo.send` types
+  the next state by a family `P' : X → Type`, which the macro sets to `fun _ => _`, a state type
+  that does not depend on the message.
   `Choreo.sendOracle` takes a plain type `P'`. The binders of a pattern are its identifiers outside
   the type of an ascription `(pat : T)`. The macro checks `T` and the computations against the
   stale names before the line.
-* A `prover updates witness` line is a move, so the lines after the last one, up to the `output`
-  line, are the verifier's final computation. The line cannot be the last line of a block.
+* A `prover updates witness` line is a move. The lines after the last move of a block, up to its
+  `output` line, are the verifier's final computation. Queries and checks after an update belong
+  to `Choreo.finish` only when that update is the block's last move and the block ends in
+  `output`. Otherwise they become `Choreo.verifierRun` and `Choreo.check` steps. The update line
+  cannot be the last line of a block.
 * A `run` line as the last line of a block is the script itself, not `Choreo.bind` with a script
   that only outputs. The decision of the script, its final computation, stays the decision of the
   block. A `run` line before other lines becomes `Choreo.bind`, which turns the decision of its
@@ -1286,17 +1296,17 @@ private meta partial def checkBlock (first : Syntax) (rest : List Syntax) : Macr
     Macro.throwErrorAt first "a protocol starts with an `input` line"
   let mut prev := first
   for s in rest do
+    if prev.getKind == ``proverRunLine then
+      unless [``proverRunLine, ``sendLine, ``sendOracleLine, ``proverUpdateDetLine,
+          ``proverUpdateCompLine].contains s.getKind ||
+          (s.getKind == ``outputLine && (optArg s[3] 2).isSome) do
+        Macro.throwErrorAt prev proverRunFollowMsg
     if s.getKind == ``inputLine then
       unless prev.getKind == ``repeatLine || isBareRun prev do
         Macro.throwErrorAt s "an `input` line is the first line of a block, or follows a \
           `repeat` line or a `run` line that names nothing"
     if prev.getKind == ``outputLine then
       Macro.throwErrorAt prev "`output` must be the last line"
-    if prev.getKind == ``proverRunLine then
-      unless [``proverRunLine, ``sendLine, ``sendOracleLine, ``proverUpdateDetLine,
-          ``proverUpdateCompLine].contains s.getKind ||
-          (s.getKind == ``outputLine && (optArg s[3] 2).isSome) do
-        Macro.throwErrorAt prev proverRunFollowMsg
     prev := s
   if prev.getKind == ``proverRunLine then
     Macro.throwErrorAt prev proverRunFollowMsg
