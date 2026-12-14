@@ -353,10 +353,10 @@ as stated above.
   `prover sends oracle` or `prover updates witness` line, or an `output` line with a `witness`
   clause) expands with the stack into one step, whose function binds the patterns over the
   computations. This is why a stack must be followed by one of these lines. For a pure result `r`
-  and one line, the step maps the pattern over the computation, `(fun pat => r) <$> e₀`. This is
-  the expansion of the earlier notation with a single draw, so a send above a single run is equal
-  by `rfl` to a send written in that notation. A stack is not equal to the script without it:
-  the pattern binds a variable that shadows an input or a witness of the same name. For `k ≥ 2`
+  and one line, the step maps the pattern over the computation, `(fun pat => r) <$> e₀`. A send
+  immediately below a single run has the same expansion by `rfl` as in the earlier notation for a
+  single draw. A run pattern may shadow a public input or an earlier run binder. The macro rejects
+  patterns that reuse an oracle or witness name. For `k ≥ 2`
   lines the earlier lines bind with `>>=`. A `prover updates witness ← e` line puts `e` at the
   end of the chain with `>>=` and no `<$>`, since `e` is already a computation. The variables of
   the patterns go to the names that later lines may not mention (the stale names of `run` and
@@ -368,10 +368,10 @@ as stated above.
   the type of an ascription `(pat : T)`. The macro checks `T` and the computations against the
   stale names before the line.
 * A `prover updates witness` line is a move. The lines after the last move of a block, up to its
-  `output` line, are the verifier's final computation. Queries and checks after an update belong
-  to `Choreo.finish` only when that update is the block's last move and the block ends in
-  `output`. Otherwise they become `Choreo.verifierRun` and `Choreo.check` steps. The update line
-  cannot be the last line of a block.
+  `output` line, are the verifier's final computation. In a block ending in `output`, each query or
+  check after the last move runs inside `Choreo.finish`. If a later move follows a query or check,
+  the macro expands that line to `Choreo.verifierRun` or `Choreo.check`, respectively. The update
+  line cannot be the last line of a block.
 * A `run` line as the last line of a block is the script itself, not `Choreo.bind` with a script
   that only outputs. The decision of the script, its final computation, stays the decision of the
   block. A `run` line before other lines becomes `Choreo.bind`, which turns the decision of its
