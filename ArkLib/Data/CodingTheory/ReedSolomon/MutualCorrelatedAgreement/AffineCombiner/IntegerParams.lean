@@ -148,11 +148,7 @@ def integerAffineCount (q n d A m D B : ℕ) : ℚ :=
 theorem card_monomialSupport_integerRootBudget (d A m D : ℕ) :
     #(monomialSupport d (m * A - D) (integerRootBudget d A m D + 1) (D + 1)) =
       interpolationUnknowns d A m D := by
-  rw [card_monomialSupport, interpolationUnknowns]
-  refine sum_congr rfl fun j hj ↦ ?_
-  have hMD : integerRootBudget d A m D ≤ D := min_le_left _ _
-  rw [mem_range] at hj
-  rw [show D + 1 - j = D - j + 1 by omega]
+  exact card_monomialSupport_succ (m * A - D) (min_le_left D ((m * A - D - 1) / d))
 
 /-- At admissible parameters, the interpolation monomials outnumber the constraints of every
 order below `m` on `n` points. This is the condition of

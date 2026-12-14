@@ -8,6 +8,8 @@ import ArkLib.Interactive.Security.RoundByRound.Soundness
 import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 import ArkLib.Interactive.Security.Completeness
 import ArkLib.Interactive.Security.KnowledgeSoundness
+import ArkLib.Interactive.Security.Implications.RoundByRound
+import ArkLib.Interactive.Security.RoundByRound.Extraction
 import ArkLibTest.Interactive.Oracle
 import VCVio.OracleComp.Constructions.SampleableType.Measure
 
@@ -559,12 +561,10 @@ def coinKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Unit
       rcases history with ⟨⟨x, _⟩, ⟨⟩⟩
       exact (validAcceptance_iff (fun _ => Set.mem_univ _) _ _).1 h
 
-/-- Backwards extraction fails exactly when a false statement meets a true challenge. -/
-theorem coin_rbrKnowledgeSoundness :
-    Verifier.rbrKnowledgeSoundnessOfNodes coinVerifier tick
-      (fun b (_ : Unit) => b = true)
-      (fun _ _ (_ : Nat) (_ : Unit) => True) draw (fun _ => 1 / 2) := by
-  refine ⟨coinKnowledge, ?_⟩
+/-- The knowledge state function `coinKnowledge` fails across the challenge with probability at
+most `1 / 2`: backwards extraction fails exactly when a false statement meets a true challenge. -/
+theorem coinKnowledge_locallyBoundedOfNodes :
+    coinKnowledge.LocallyBoundedOfNodes draw (fun _ => 1 / 2) := by
   intro stmt a next pathPrefix h history
   cases pathPrefix with
   | down _ tail => cases tail
@@ -580,6 +580,13 @@ theorem coin_rbrKnowledgeSoundness :
     · rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_bool, Nat.cast_ofNat,
         one_div]
       exact le_rfl
+
+/-- Backwards extraction fails exactly when a false statement meets a true challenge. -/
+theorem coin_rbrKnowledgeSoundness :
+    Verifier.rbrKnowledgeSoundnessOfNodes coinVerifier tick
+      (fun b (_ : Unit) => b = true)
+      (fun _ _ (_ : Nat) (_ : Unit) => True) draw (fun _ => 1 / 2) :=
+  ⟨coinKnowledge, coinKnowledge_locallyBoundedOfNodes⟩
 
 /-- No knowledge state function achieves an error below one half. -/
 theorem coin_not_rbrKnowledgeSoundness (ε : ChallengeNode plainRoles coin → ℝ≥0∞)
@@ -610,6 +617,57 @@ theorem coin_not_rbrKnowledgeSoundness (ε : ChallengeNode plainRoles coin → �
     _ ≤ _ := prEvent_mono _ _ _ fun x hx => by
       rcases hx with rfl
       exact ⟨_, hroot _, hleaf⟩
+
+/-! ### Uniform challenges for the coin protocol
+
+The Fiat–Shamir theorems draw challenges with the uniform sampler of `SampleableType` instances
+(`challengeQueryImpl`). The sampler `draw` is that sampler, and the coin protocol has at most one
+challenge on every path. The tests of salting and grinding apply the Fiat–Shamir theorems to
+`coinVerifier` through these facts.
+-/
+
+/-- The challenge at the challenge node of the coin protocol is a uniform Boolean. -/
+instance coinSampleable (c : ChallengeNode plainRoles coin) :
+    SampleableType (challengeSpec plainRoles coin c) := by
+  obtain ⟨(_ | ⟨_, impossible⟩), _⟩ := c
+  · exact (inferInstance : SampleableType Bool)
+  · nomatch impossible
+
+/-- The sampler `draw` is the uniform challenge sampler of the coin protocol. -/
+theorem draw_eq_challengeQueryImpl : draw = challengeQueryImpl plainRoles coin := by
+  ext ⟨(_ | ⟨_, impossible⟩), _⟩
+  · rfl
+  · nomatch impossible
+
+/-- `coin_rbrSoundness` with the uniform challenge sampler. -/
+theorem coin_rbrSoundness_uniform :
+    coinVerifier.rbrSoundness tick boolRelation.language anyOutput.language
+      (challengeQueryImpl plainRoles coin) (fun _ => 1 / 2) :=
+  draw_eq_challengeQueryImpl ▸ coin_rbrSoundness
+
+/-- `coinKnowledge_locallyBoundedOfNodes` with the uniform challenge sampler. -/
+theorem coinKnowledge_locallyBoundedOfNodes_uniform :
+    coinKnowledge.LocallyBoundedOfNodes (challengeQueryImpl plainRoles coin) (fun _ => 1 / 2) :=
+  draw_eq_challengeQueryImpl ▸ coinKnowledge_locallyBoundedOfNodes
+
+/-- `coin_rbrKnowledgeSoundness` with the uniform challenge sampler. -/
+theorem coin_rbrKnowledgeSoundness_uniform :
+    Verifier.rbrKnowledgeSoundnessOfNodes coinVerifier tick
+      (fun b (_ : Unit) => b = true)
+      (fun _ _ (_ : Nat) (_ : Unit) => True) (challengeQueryImpl plainRoles coin)
+      (fun _ => 1 / 2) :=
+  ⟨coinKnowledge, coinKnowledge_locallyBoundedOfNodes_uniform⟩
+
+/-- Every path of the coin protocol has at most one challenge node. -/
+theorem card_challengeNodesOn_coin_le (path : Path coin) :
+    (challengeNodesOn plainRoles coin path).card ≤ 1 :=
+  Finset.card_le_one.mpr fun a _ b _ => by
+    rcases a with ⟨_ | ⟨_, ⟨⟩⟩, _⟩
+    rcases b with ⟨_ | ⟨_, ⟨⟩⟩, _⟩
+    rfl
+
+/-- The shared counter as a world oracle that starts at zero. -/
+abbrev counterWorld : StatefulOracle unifSpec counter := StatefulOracle.mk _ (pure 0) tick
 
 /-! ### A transcript-dependent output witness
 
