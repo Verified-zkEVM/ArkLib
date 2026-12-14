@@ -330,7 +330,8 @@ the branches that the earlier moves select. `ChallengeNode roles protocol` is th
 challenge nodes. For `plainRoles` and `oracleRoles`, only a public prover message selects a
 branch, so a challenge node is its round together with the earlier public prover messages, and
 earlier challenge values and oracle messages do not select it. Under another role assignment a
-receiver move may also select a branch, and the path then records that challenge. In prose, write
+receiver move may also select a branch, and the path then records the branch that the challenge
+selects, which may depend on only part of the challenge. In prose, write
 "challenge node", not "round", since two branches can reach the same round at different nodes.
 
 Each round-by-round notion has up to three forms. The suffix says how the verifier's challenges

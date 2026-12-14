@@ -45,8 +45,9 @@ the sum of the `ε_i` (`Implications/RoundByRound.lean`).
   node is its round together with the earlier public prover messages, and the error cannot depend
   on earlier challenges or on the contents of oracle messages. A public prover message can choose
   the rest of the protocol, so a round number alone does not name a challenge. Under another role
-  assignment a receiver move may also select a branch, and the path then records that challenge.
-  The error `ε` takes a challenge node where the paper's `ε_i` takes a round.
+  assignment a receiver move may also select a branch, and the path then records the branch that
+  the challenge selects, which may depend on only part of the challenge. The error `ε` takes a
+  challenge node where the paper's `ε_i` takes a round.
 * **The bound.** `rbrSoundnessUsing` asks for one state function that meets condition 2 at every
   receiver cursor and history, for every input outside the language. The paper asks for
   condition 2 on every input. The two definitions are equivalent: on inputs in the language, a
@@ -142,7 +143,7 @@ cites, for a public-coin protocol, with errors indexed by challenge nodes instea
 challenge node is a receiver position of the protocol tree, identified by the branches that lead
 to it (`ChallengeNode`). For `plainRoles` and `oracleRoles` it is the round together with the
 earlier public prover messages. Under a role assignment in which a receiver move selects a branch,
-it also records that earlier challenge. -/
+it also records the branch that the earlier challenge selects. -/
 abbrev rbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     {StmtIn : Type} (protocol : FreeM P Unit)
     [∀ c, SampleableType (challengeSpec roles protocol c)]

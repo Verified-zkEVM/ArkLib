@@ -582,9 +582,9 @@ points `rootsOfUnityPoints ω hω` and `evalNodal z = z ^ N − 1`. Its certific
 
   The proof goes through the explicit-state #1766 bridge
   `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`
-  (`Security/Implications/KnowledgeSoundness.lean:584`), not the existential Choreo wrapper:
+  (`Security/Implications/KnowledgeSoundness.lean`), not the existential Choreo wrapper:
 
-  1. `OracleVerifier.rbrSoundnessUsing_iff` (`Security/RoundByRound/Soundness.lean:276`) turns
+  1. `OracleVerifier.rbrSoundnessUsing_iff` (`Security/RoundByRound/Soundness.lean`) turns
      `zeroTest_rbrSoundness` into a soundness state function `S` with its local bound.
   2. `S.toKnowledgeStateFunction` (`Security/RoundByRound/KnowledgeOfSoundness.lean:66`) installs
      the root extractor `some ()` and the constant step maps, and
@@ -747,7 +747,7 @@ The proof of `plonk_knowledgeSoundnessWith` opens the existential and rewrites:
 
 1. Obtain `K`, its local bound and its extractor equation from `plonk_extractAlong`.
 2. Apply `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`
-   (`Security/Implications/KnowledgeSoundness.lean:584`) to `K`, `plonkDecoder ix` and the decoder
+   (`Security/Implications/KnowledgeSoundness.lean`) to `K`, `plonkDecoder ix` and the decoder
    `plonkDecode := fun _ _ _ => some ()`. Its premise `hrel` holds with `d := ()`. The result has
    the extractor `K.oracleStraightLineExtractor plonkDecode` (`:554`) and the error
    `⨆ path, ∑ c ∈ challengeNodesOn oracleRoles (plonkProtocolSpec ix) path, plonkError ix c`.

@@ -54,8 +54,8 @@ A valid output therefore yields a valid input witness unless some challenge was 
   `plainRoles` and `oracleRoles`, only a public prover message selects a branch, so a challenge
   node is its round together with the earlier public prover messages. A public prover message can
   choose the rest of the protocol, so a round number alone does not name a challenge. Under
-  another role assignment a receiver move may also select a branch, and the path then records
-  that challenge.
+  another role assignment a receiver move may also select a branch, and the path then records the
+  branch that the challenge selects, which may depend on only part of the challenge.
 * **Three forms.** They differ in how the challenge is drawn and what the error reads:
   * `rbrKnowledgeSoundness` is the form to compare with the papers. Each challenge is a fresh
     uniform sample (`challengeQueryImpl`), and the error is one number per challenge node.
@@ -285,13 +285,15 @@ position of the protocol tree, identified by the branches that lead to it (`Chal
 challenge is bad if some witness `wit` makes `F` true after the challenge while `F` is false
 before it at `F.extractStep … wit`.
 
-This is a variant of the round-by-round knowledge soundness of the papers that the module
-docstring cites. The challenge draw and the bad event are the same, and "Differences from the
-papers" in the module docstring lists every difference. In particular, the error takes no
-statement, so one bound holds for every input. For `plainRoles` and `oracleRoles` a challenge
-node is its round together with the earlier public prover messages, so the error cannot depend on
-earlier challenges or on the contents of oracle messages. Under a role assignment in which a
-receiver move selects a branch, the error may depend on that earlier challenge.
+This is a variant of round-by-round knowledge soundness as BCFW25 Definition 4.2 states it: the
+challenge draw and the bad event are those of that definition, and "Differences from the papers"
+in the module docstring lists every difference. The other papers the module docstring cites state
+round-by-round soundness without a witness or with a different bad event. In particular, the
+error takes no statement, so one bound holds for every input. For `plainRoles` and `oracleRoles`
+a challenge node is its round together with the earlier public prover messages, so the error
+cannot depend on earlier challenges or on the contents of oracle messages. Under a role
+assignment in which a receiver move selects a branch, the error may depend on the branch that an
+earlier challenge selects.
 
 `rbrKnowledgeSoundnessUsing` takes any draw per challenge node
 (`rbrKnowledgeSoundness_iff_using`), and `rbrKnowledgeSoundnessPrefixDraw` lets the draw and the
