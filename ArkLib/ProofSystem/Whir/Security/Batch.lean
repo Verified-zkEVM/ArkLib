@@ -30,7 +30,7 @@ code `C' : EvaluableCode F c' ι'`, and threshold `A'`.
 ## Main definitions
 
 * `Whir.batchInRel`: the message is a candidate that satisfies the pending claims, or two distinct
-  messages are candidates.
+  candidates each satisfy every pending claim.
 * `Whir.batchOutRel`: the message is a candidate that satisfies the combined claim.
 * `Whir.batchSeedWordCompat`: the word of the output statement is the word of the input.
 * `Whir.CombinedFails`, `Whir.combinedBad`: a message fails a pending claim and satisfies the

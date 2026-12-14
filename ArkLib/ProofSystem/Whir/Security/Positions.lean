@@ -14,12 +14,12 @@ public import ArkLib.ProofSystem.Whir.Stage.Read
 /-!
 # Round-by-round knowledge of the WHIR position stage
 
-At the boundary between two levels the verifier holds a list of candidates for the new word of the
-next level and a virtual old word, the old word folded by the challenges of the loop. The position
-stage `positions O` draws a challenge of a position sampler and reads the positions of its ordered
-list. The message `m` of the next level is *close* to the old word when its encoding under the old
-code agrees with the virtual old word on at least `A` positions. A position of the sample at which
-the encoding of a far candidate disagrees exposes that candidate.
+At the level boundary, the security proof tracks candidates for the new word and the virtual old
+word obtained by folding the old word with the loop challenges. The verifier draws a challenge `ch`
+and appends `O.order ch` to the statement. The message `m` of the next level is *close* to the old
+word when its encoding under the old code agrees with the virtual old word on at least `A`
+positions. A position of the sample at which the encoding of a far candidate disagrees exposes that
+candidate.
 
 The stage passes the statement through and adds the positions, so the output relation asks, for a
 candidate `m`, that its encoding agrees with the virtual old word on every sampled position. If the

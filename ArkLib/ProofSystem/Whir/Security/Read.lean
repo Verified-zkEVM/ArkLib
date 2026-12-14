@@ -25,7 +25,8 @@ the oracle that the map `M` selects.
 
 The input relation `readInRel` says that the message `m` of the next level is a candidate for the
 new word that satisfies the pending claims, and that the encoding of `m` under `C₀` equals the
-virtual old word on every position of the statement, or that two distinct messages are candidates.
+virtual old word on every position of the statement, or two distinct candidates each satisfy every
+pending claim.
 The virtual old word `vword (st, o)` is the old word folded by the challenges of the statement. The
 output relation `readOutRel` drops the equation at the positions and keeps the candidate relation
 for the pending claims of the output, which include the new claims of the read. A later stage reads
@@ -35,7 +36,7 @@ for the pending claims of the output, which include the new claims of the read. 
 
 * `Whir.readInRel`: the input relation on the statement `ReadStmt R` and the oracle data.
 * `Whir.readOutRel`: the output relation, a candidate for the pending claims of the output
-  statement, or two distinct candidates.
+  statement, or two distinct candidates each satisfy every pending claim of the output statement.
 * `Whir.ReadWordCompat`: the new word does not depend on the claims of the statement.
 * `Whir.readColumnsKnowledgeStateFunction`: the named bad-event state function of `readColumns`,
   with no bad event.
