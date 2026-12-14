@@ -182,8 +182,8 @@ Let `M` be a measured knowledge state function of `V` over the world `world` who
 at each node `c` have probability at most `ε c` under `draw`, and whose stage budgets are at most
 `rootBound`, `stepBound` and `leafBound`. Let `decodeProgram` compute `decode`, and let `decode`
 satisfy the condition `hrel` of
-`Verifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`. Then `V` is classically
-knowledge sound against `world` with challenges drawn by `draw` and the extractor
+`Verifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`. Then `V` is
+non-adaptively knowledge sound against `world` with challenges drawn by `draw` and the extractor
 `M.straightLineExtractor decode`, with error the supremum over paths of the protocol spec
 of the summed node errors. The extractor returns the run of
 `M.straightLineProgram decodeProgram stmt tr`, and every execution path of that program costs at

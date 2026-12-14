@@ -357,8 +357,10 @@ and extraction interfaces always carry a qualifier.
   needs a lawful, injective embedding. These conditions are sufficient, not necessary:
   `Verifier.knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness` gives the
   non-adaptive knowledge notion from the adaptive one stated only for tagged pure choosers, a
-  smaller class than every adaptive prover. Apart from that equivalence, ArkLib proves no
-  implication from a non-adaptive notion to an adaptive one.
+  smaller class than every adaptive prover, and
+  `Verifier.soundness_adaptiveModelOn_ofProverStrategy_iff_nonAdaptiveModel` does the same for
+  soundness at a fixed prover output type. ArkLib proves no implication from a non-adaptive
+  notion to an adaptive one for the full class of adaptive provers.
 - **The textbook definition is non-adaptive.** Chiesa–Yogev Definition 13.1.2 fixes the statement
   before the prover runs, so it corresponds to `Verifier.nonAdaptiveSoundness`.
 - **Oracle verifiers have no adaptive notions yet.** ArkLib has no adaptive model for oracle
@@ -376,7 +378,8 @@ the branches that the earlier moves select. `ChallengeNode roles protocol` is th
 challenge nodes. For `plainRoles` and `oracleRoles`, only a public prover message selects a
 branch, so a challenge node is its round together with the earlier public prover messages, and
 earlier challenge values and oracle messages do not select it. Under another role assignment a
-receiver move may also select a branch, and the path then records that challenge. In prose, write
+receiver move may also select a branch, and the path then records the branch that the challenge
+selects, which may depend on only part of the challenge. In prose, write
 "challenge node", not "round", since two branches can reach the same round at different nodes.
 
 Each round-by-round notion has up to three forms. The suffix says how the verifier's challenges
@@ -410,7 +413,7 @@ state the headline with the uniform sampler `⟨uniformDraw p⟩`.
   assumes a state function locally bounded under any node draw also takes `Using`, as
   `OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` does.
 - **`_uniform` on an implication bounds the errors.** A theorem such as
-  `Verifier.soundness_of_rbrSoundnessUsing_uniform` assumes that every node error is at most one
+  `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` assumes that every node error is at most one
   bound `e` and concludes with error `k • e`. The suffix says nothing about the draw. The Choreo
   implications `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness` and
   `Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded` give the same `k • e` bound
