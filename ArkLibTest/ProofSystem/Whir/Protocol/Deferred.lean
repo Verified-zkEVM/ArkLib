@@ -64,6 +64,14 @@ def falseClaim : LinearClaim F17 1 := ⟨.eq ![1], 8⟩
   (out.1.all (·.holds), cl.value, cl.weight.inner low, decide (cl.Holds low),
     (run .direct).1.all (·.holds))
 
+-- No fold means no solve, even when the caller will reject the residual claim.
+/-- info: ([4, 9], 0) -/
+#guard_msgs in
+#eval
+  let b : CloseBounds (stage .deferred) 6 := ⟨ProductEncoding.monomial dom17 1, 1, fun _ => 1⟩
+  let p := closeExtractProgram (stage .deferred) b (falseClaim, word) (transcript .deferred)
+  (List.ofFn (p.program.run ()), p.budget .inv)
+
 /-- A wider working row with no transmitted excess tests correction on arbitrary buffers. -/
 private abbrev wide : CloseSpec F17 0 C1 where
   p := 2

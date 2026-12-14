@@ -158,6 +158,8 @@ word has at most one candidate. The sampler misses with probability at most `mis
 schedule is zero evading on reachable error vectors. -/
 structure LevelSecurity (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
     (e : StageErrors) : Prop where
+  /-- Enough positions agree after each fold to decode despite the possible losses. -/
+  threshold : ∀ j < k, 2 ^ (k' + c') + L.R.loss ≤ P.thr j
   /-- The encoding is the old code. -/
   encoding : P.E.toEvaluableCode = C₀
   /-- The domain of the encoding has the field values of the level. -/
@@ -255,18 +257,18 @@ def foldLoopBadEvents {c k : ℕ} (R : FoldingRound F ι c) (E : ProductEncoding
 
 /-- **The extractor of a folding loop**, from fold level `j`, for a word in the oracle. With no
 round it casts the folded message. With `j + 1` rounds it extracts the message of level `j` from
-the rest of the loop and then applies `foldRoundExtract` of round `j`. The search goes through the
-messages built from the list `elems`, so the extractor is computable. -/
-def foldLoopExtract {c k : ℕ} (R : FoldingRound F ι c) (E : ProductEncoding F c ι)
-    (thr : ℕ → ℕ) (dom : ι → F) (elems : List F) :
+the rest of the loop and then applies `foldRoundExtract` of round `j`. It decodes rows
+from the positions where the folded columns agree. -/
+def foldLoopExtract [LinearOrder ι] {c k : ℕ} (R : FoldingRound F ι c) (E : ProductEncoding F c ι)
+    (thr : ℕ → ℕ) (dom : ι → F) :
     (j : ℕ) → FoldStmt R (j + c) × (wordSlot F ι k).bundle.Data →
       OracleTranscript (foldLoopSpec R j) → (Fin (2 ^ c) → F) → Fin (2 ^ (j + c)) → F
   | 0, _, _, w => castMsg (Nat.zero_add _).symm w
   | j + 1, x, tr, w =>
     let sp := Generic.Transcript.split (foldRoundSpec R) (fun _ => foldLoopSpec R j) tr
     let x' := (((foldRoundAt (B := (wordSlot F ι k).bundle) R j x.1).eval x.2 sp.1).2.1, x.2)
-    foldRoundExtract R E j (thr j) (foldWord R dom (j + 1)) elems x sp.1
-      (foldLoopExtract R E thr dom elems j x' sp.2 w)
+    foldRoundExtract R E j (thr j) (foldWord R dom (j + 1)) x sp.1
+      (foldLoopExtract R E thr dom j x' sp.2 w)
 
 /-- **The bad events of a level.** The bad events of the folding loop, then the collisions of the
 out-of-domain stage, the miss of the positions and the bad seed of the batching stage, each at the
@@ -302,11 +304,11 @@ def levelBadEvents (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
 /-- **The extractor of a level.** It splits off the transcript of the folding loop and undoes the
 loop with `foldLoopExtract`. The other stages keep the message, so the folded message is the
 output witness. -/
-def levelExtract (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout) (elems : List F)
+def levelExtract [LinearOrder ι] (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
     (x : LinearClaim F (k + (k' + c')) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (levelSpec L)) (w : Fin (2 ^ (k' + c')) → F) :
     Fin (2 ^ (k + (k' + c'))) → F :=
-  foldLoopExtract L.R P.E P.thr L.dom elems k (⟨x.1, []⟩, x.2)
+  foldLoopExtract L.R P.E P.thr L.dom k (⟨x.1, []⟩, x.2)
     (Generic.Transcript.split (foldLoopSpec L.R k) _ tr).1 w
 
 /-- A fold raises the agreement threshold by the loss of the round. -/
@@ -346,13 +348,13 @@ theorem foldTo_zero {n : ℕ} (R : FoldingRound F ι n) (z : F)
 
 omit [DecidableEq ι] in
 /-- Outside the bad events, a close message satisfying the folded claim lifts through the loop. -/
-theorem foldLoop_lift {n A d : ℕ} {mark : ℕ → ℝ≥0∞ → Prop}
+theorem foldLoop_lift [LinearOrder ι] {n A d : ℕ} {mark : ℕ → ℝ≥0∞ → Prop}
     (R : FoldingRound F ι n) (E : ProductEncoding F n ι)
     (dom : ι → F) (hdom : ⇑E.dom = dom) (hd : d + 1 = 2 ^ n) (hc : 2 ^ n ≤ Fintype.card ι)
     (thr : ℕ → ℕ) (ht : thr = foldThr A k R.loss)
     (hr : ∀ j < k, R.RowLiftCompat E j d)
     (hl : ∀ j < k, R.NonExceptionalWitnessLift E.dom j d (thr j))
-    (elems : List F) (he : ∀ a, a ∈ elems) (o : (wordSlot F ι k).bundle.Data)
+    (hA : ∀ j < k, 2 ^ n + R.loss ≤ thr j) (o : (wordSlot F ι k).bundle.Data)
     (j : ℕ) (s : FoldStmt R (j + n)) (hlen : s.history.length + j = k)
     (tr : OracleTranscript (foldLoopSpec R j)) (w : Fin (2 ^ n) → F)
     (hcl : (foldLoopEval R j s tr).claim.Holds w)
@@ -360,7 +362,7 @@ theorem foldLoop_lift {n A d : ℕ} {mark : ℕ → ℝ≥0∞ → Prop}
       (fun y => R.foldList (dom y) (foldLoopEval R j s tr).history (o y)) w)
     (hb : ¬ (foldLoopBadEvents R E d thr dom mark j (s, o)).Occurs tr) :
     foldRel R E j (thr j) (foldWord R dom j) (s, o)
-      (foldLoopExtract R E thr dom elems j (s, o) tr w) := by
+      (foldLoopExtract R E thr dom j (s, o) tr w) := by
   induction j with
   | zero =>
     apply (foldLoopTail_knowledgeTerminal R E (thr 0) (foldWord R dom 0) (s, o) tr w
@@ -401,29 +403,29 @@ theorem foldLoop_lift {n A d : ℕ} {mark : ℕ → ℝ≥0∞ → Prop}
         f, foldWord, hdom]
       exact (foldTo_snoc R _ _ hlen p _).symm
     rw [ht']
-    apply Or.resolve_right (foldRound_knowledgeTerminal R E j d (thr j) _ g elems hd hc
-      (hr j hj) (hl j hj) hg he (s, o) ⟨pre, msg, ch, ⟨⟩⟩ _ ?_)
+    apply Or.resolve_right (foldRound_knowledgeTerminal R E j d (thr j) _ g hd hc
+      (hr j hj) (hl j hj) hg (hA j hj) (s, o) ⟨pre, msg, ch, ⟨⟩⟩ _ ?_)
       (fun h => hb' (.inl (splitRoundBadEvents_occurs _ _ _ _ _ _ _ _ _ h)))
     exact ⟨heq.symm ▸ h.1, h.2⟩
 
 omit [DecidableEq ι] in
 /-- Starting with an empty history recovers the original word and threshold. -/
-theorem foldLoop_word {n A d : ℕ} {mark : ℕ → ℝ≥0∞ → Prop} {C : EvaluableCode F n ι}
+theorem foldLoop_word [LinearOrder ι] {n A d : ℕ} {mark : ℕ → ℝ≥0∞ → Prop} {C : EvaluableCode F n ι}
     (R : FoldingRound F ι n) (E : ProductEncoding F n ι) (hE : E.toEvaluableCode = C)
     (dom : ι → F) (hdom : ⇑E.dom = dom) (hd : d + 1 = 2 ^ n) (hc : 2 ^ n ≤ Fintype.card ι)
     (thr : ℕ → ℕ) (ht : thr = foldThr A k R.loss)
     (hr : ∀ j < k, R.RowLiftCompat E j d)
     (hl : ∀ j < k, R.NonExceptionalWitnessLift E.dom j d (thr j))
-    (elems : List F) (he : ∀ a, a ∈ elems)
+    (hA : ∀ j < k, 2 ^ n + R.loss ≤ thr j)
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (foldLoopSpec R k)) (w : Fin (2 ^ n) → F)
     (hcl : (foldLoopEval R k ⟨x.1, []⟩ tr).claim.Holds w)
     (hw : CloseTo C (thr 0)
       (fun y => R.foldList (dom y) (foldLoopEval R k ⟨x.1, []⟩ tr).history (x.2 y)) w)
     (hb : ¬ (foldLoopBadEvents R E d thr dom mark k (⟨x.1, []⟩, x.2)).Occurs tr) :
-    wordRel C k A x (foldLoopExtract R E thr dom elems k (⟨x.1, []⟩, x.2) tr w) := by
+    wordRel C k A x (foldLoopExtract R E thr dom k (⟨x.1, []⟩, x.2) tr w) := by
   subst C
-  have h := foldLoop_lift R E dom hdom hd hc thr ht hr hl elems he x.2 k ⟨x.1, []⟩
+  have h := foldLoop_lift R E dom hdom hd hc thr ht hr hl hA x.2 k ⟨x.1, []⟩
     (Nat.zero_add k) tr w hcl hw hb
   have heq : foldWord R dom k (⟨x.1, []⟩, x.2) = x.2 := by
     funext y i
@@ -588,15 +590,15 @@ private theorem replyStage_spec (L : LevelSpec F k k' C₀ C') (mode : ReplyMode
 witness is a candidate for the new word that satisfies the batched claim, then the extracted
 message is a candidate for the old word that satisfies the input claim, or a bad event of the level
 occurs. -/
-theorem levelStep_knowledgeTerminal (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
+theorem levelStep_knowledgeTerminal [LinearOrder ι]
+    (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, LevelSecurity L P e)
-    (elems : List F) (helems : ∀ a, a ∈ elems)
     (x : LinearClaim F (k + (k' + c')) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (levelSpec L)) (w : Fin (2 ^ (k' + c')) → F)
     (hchk : ∀ chk ∈ ((levelStep L x.1).eval x.2 tr).1, chk.holds = true)
     (hout : wordRel C' k' Aout (((levelStep L x.1).eval x.2 tr).2.1,
       ((levelStep L x.1).eval x.2 tr).2.2) w) :
-    wordRel C₀ k Ain x (levelExtract L P elems x tr w) ∨
+    wordRel C₀ k Ain x (levelExtract L P x tr w) ∨
       (levelBadEvents L P mark x).Occurs tr := by
   obtain ⟨_, hsec⟩ := hsec
   obtain ⟨tf, u, rfl⟩ := split_stages tr
@@ -643,7 +645,7 @@ theorem levelStep_knowledgeTerminal (L : LevelSpec F k k' C₀ C') (P : LevelBou
   obtain ⟨hw, hc⟩ := h.resolve_right hu
   simp only [levelExtract, Generic.Transcript.split_append]
   apply foldLoop_word L.R P.E hsec.encoding L.dom hsec.dom hsec.degree hsec.card P.thr rfl
-    hsec.rowLift hsec.witnessLift elems helems x tf w (hw.2 _ hm) _ hf
+    hsec.rowLift hsec.witnessLift hsec.threshold x tf w (hw.2 _ hm) _ hf
   unfold levelVirtualWord at hc
   erw [hh] at hc
   exact hc
@@ -651,25 +653,24 @@ theorem levelStep_knowledgeTerminal (L : LevelSpec F k k' C₀ C') (P : LevelBou
 /-- **The state function of a level**, from `wordRel C₀ k Ain` to `wordRel C' k' Aout`: the
 bad-event state function of `levelStep L` with the bad events `levelBadEvents` and the extractor
 `levelExtract`. -/
-def levelStepKnowledgeStateFunction (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
-    (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, LevelSecurity L P e)
-    (elems : List F) (helems : ∀ a, a ∈ elems) :
+def levelStepKnowledgeStateFunction [LinearOrder ι]
+    (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
+    (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, LevelSecurity L P e) :
     (oracleVerifier (levelStep L)).KnowledgeStateFunction
       (W := fun _ _ => Fin (2 ^ (k' + c')) → F) (wordRel C₀ k Ain)
       (fun _ _ => wordRel C' k' Aout) :=
   badEventsKnowledgeStateFunction (levelStep L) (wordRel C₀ k Ain) (wordRel C' k' Aout)
-    (levelBadEvents L P mark) (levelExtract L P elems)
-    fun x tr w hchk hout => levelStep_knowledgeTerminal L P mark hsec elems helems x tr w hchk hout
+    (levelBadEvents L P mark) (levelExtract L P)
+    fun x tr w hchk hout => levelStep_knowledgeTerminal L P mark hsec x tr w hchk hout
 
 /-- **The extractor of the state function of a level is `levelExtract`**, along every
 transcript. -/
-theorem levelStepKnowledgeStateFunction_extractAlong (L : LevelSpec F k k' C₀ C')
+theorem levelStepKnowledgeStateFunction_extractAlong [LinearOrder ι] (L : LevelSpec F k k' C₀ C')
     (P : LevelBounds L Ain Aout) (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, LevelSecurity L P e)
-    (elems : List F)
-    (helems : ∀ a, a ∈ elems) (x : LinearClaim F (k + (k' + c')) × (wordSlot F ι k).bundle.Data)
+    (x : LinearClaim F (k + (k' + c')) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (levelSpec L)) (w : Fin (2 ^ (k' + c')) → F) :
-    (levelStepKnowledgeStateFunction L P mark hsec elems helems).extractAlong x tr w =
-      some (levelExtract L P elems x tr w) :=
+    (levelStepKnowledgeStateFunction L P mark hsec).extractAlong x tr w =
+      some (levelExtract L P x tr w) :=
   badEventsKnowledgeStateFunction_extractAlong (levelStep L) _ _ _ _ _ x tr w
 
 /-! ## Errors -/
@@ -1033,12 +1034,11 @@ private theorem batchStage_bounded (L : LevelSpec F k k' C₀ C') (P : LevelBoun
 
 /-- **The state function of a level is locally bounded**, with the uniform sampler and the errors
 `levelRbrError`. -/
-theorem levelStepKnowledgeStateFunction_locallyBounded (L : LevelSpec F k k' C₀ C')
+theorem levelStepKnowledgeStateFunction_locallyBounded [LinearOrder ι] (L : LevelSpec F k k' C₀ C')
     [HasUniformChallenges (levelSpec L)] (P : LevelBounds L Ain Aout)
-    (e : StageErrors) (hsec : LevelSecurity L P e)
-    (elems : List F) (helems : ∀ a, a ∈ elems) :
+    (e : StageErrors) (hsec : LevelSecurity L P e) :
     KnowledgeStateFunction.LocallyBoundedOfNodes
-      (levelStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩ elems helems)
+      (levelStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩)
       ⟨uniformDraw (levelSpec L)⟩ (levelRbrError L P e) := by
   unfold levelStepKnowledgeStateFunction
   refine locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
@@ -1064,15 +1064,14 @@ theorem levelStepKnowledgeStateFunction_locallyBounded (L : LevelSpec F k k' C�
 `wordRel C₀ k Ain` to `wordRel C' k' Aout`, with the uniform sampler and the errors
 `levelRbrError`. It is derived from the named state function `levelStepKnowledgeStateFunction` and
 its local bound. -/
-theorem levelStep_rbrKnowledgeSoundness (L : LevelSpec F k k' C₀ C')
+theorem levelStep_rbrKnowledgeSoundness [LinearOrder ι] (L : LevelSpec F k k' C₀ C')
     [HasUniformChallenges (levelSpec L)] (P : LevelBounds L Ain Aout)
     (e : StageErrors) (hsec : LevelSecurity L P e) :
     (oracleVerifier (levelStep L)).rbrKnowledgeSoundnessOfNodes (wordRel C₀ k Ain)
       (fun _ _ => wordRel C' k' Aout) ⟨uniformDraw (levelSpec L)⟩ (levelRbrError L P e) := by
-  have helems : ∀ a : F, a ∈ (Finset.univ : Finset F).toList := fun a => by simp
   exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
-    ⟨levelStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩ _ helems,
-      levelStepKnowledgeStateFunction_locallyBounded L P e hsec _ helems⟩
+    ⟨levelStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩,
+      levelStepKnowledgeStateFunction_locallyBounded L P e hsec⟩
 
 end Security
 

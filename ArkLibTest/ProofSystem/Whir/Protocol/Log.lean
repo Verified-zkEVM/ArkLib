@@ -81,12 +81,12 @@ private def run (p : OptionT (OracleComp (unifSpec + Public)) (Fin 2 → F17)) :
 
 private def sr : Option (Option (List F17)) :=
   let e := whirSRExtractor config bounds fractional.mark fractional_secure.terminal
-    elems17 elems17_complete world (Payload := fun _ _ => Unit)
+    world (Payload := fun _ _ => Unit)
   run (e.extract stmt tr.path view () [] [])
 
 private def fs (entries : QueryLog Public) : Option (Option (List F17)) :=
   let e := whirFiatShamirExtractor config bounds fractional.mark fractional_secure.terminal
-    elems17 elems17_complete world (WitOut := fun _ => Unit)
+    world (WitOut := fun _ => Unit)
   run (e stmt ⟨tr.path, ()⟩ () [] entries)
 
 -- Both witnesses agree. Removing the first recorded challenge prevents completion.
@@ -99,7 +99,7 @@ private def fs (entries : QueryLog Public) : Option (Option (List F17)) :=
 #guard_msgs in
 #eval
   let p := whirSRProgram config bounds fractional.mark fractional_secure.terminal
-    elems17 elems17_complete (Payload := fun _ _ => Unit)
+    (Payload := fun _ _ => Unit)
   let q := FiatShamir.extractorProgram (WitOut := fun _ => Unit) (fun _ => 1) p stmt
     ⟨tr.path, ()⟩
   (((p stmt tr.path view).run ((), [], [])).map List.ofFn,

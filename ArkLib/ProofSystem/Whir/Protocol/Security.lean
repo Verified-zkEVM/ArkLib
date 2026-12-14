@@ -159,7 +159,7 @@ theorem Levels.Secure.terminal {D Df : FinDomain} {k kf n nf : ℕ}
 /-- **The extractor of a telescope.** With no level it is the identity. With a level it extracts
 the next message from the suffix. An ordinary level then applies `levelExtract`. A split level
 uses `overflowExtract` to rejoin the high part, undo the folds and trim the working rows. -/
-def whirLevelsExtract (elems : List F) {D Df : FinDomain} {k kf n nf : ℕ}
+def whirLevelsExtract {D Df : FinDomain} {k kf n nf : ℕ}
     {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier} :
     (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → Ls.Bounds Ain →
       LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data →
@@ -169,18 +169,18 @@ def whirLevelsExtract (elems : List F) {D Df : FinDomain} {k kf n nf : ℕ}
     let sp := Generic.Transcript.split (levelSpec L) (fun _ => whirLevelsSpec rest) tr
     let y := (((oracleAccepts (levelStep L)).claim x sp.1).1,
       ((oracleAccepts (levelStep L)).claim x sp.1).2)
-    levelExtract L Ps.2.1 elems x sp.1 (whirLevelsExtract elems rest Ps.1 Ps.2.2 y sp.2 w)
+    levelExtract L Ps.2.1 x sp.1 (whirLevelsExtract rest Ps.1 Ps.2.2 y sp.2 w)
   | .overflow L rest, _, Ps, x, tr, w =>
     let sp := Generic.Transcript.split (overflowSpec L) (fun _ => whirLevelsSpec rest) tr
     let y := (((oracleAccepts (overflowStep L)).claim x sp.1).1,
       ((oracleAccepts (overflowStep L)).claim x sp.1).2)
-    overflowExtract L Ps.2.1 elems x sp.1 (whirLevelsExtract elems rest Ps.1 Ps.2.2 y sp.2 w)
+    overflowExtract L Ps.2.1 x sp.1 (whirLevelsExtract rest Ps.1 Ps.2.2 y sp.2 w)
 
 /-- **The state function of a telescope**, from `wordRel C k Ain` to `wordRel Cf kf (outThr ..)`.
 With no level it is the bad-event state function with no event and the identity extractor. With a
 level it is `bindKnowledgeStateFunction` of the state function of the level and that of the
 rest. -/
-def whirLevelsKnowledgeStateFunction (elems : List F) (helems : ∀ a, a ∈ elems)
+def whirLevelsKnowledgeStateFunction
     {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D.carrier}
     {Cf : EvaluableCode F nf Df.carrier} :
     (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → (Ps : Ls.Bounds Ain) →
@@ -193,24 +193,24 @@ def whirLevelsKnowledgeStateFunction (elems : List F) (helems : ∀ a, a ∈ ele
       (fun _ => .done) (fun _ _ w => w) fun _ _ _ _ hout => Or.inl hout
   | .cons L rest, _, Ps, mark, hs =>
     bindKnowledgeStateFunction (levelStep L) (whirLevels rest)
-      (levelStepKnowledgeStateFunction L Ps.2.1 (mark 0) hs.1 elems helems)
-      (whirLevelsKnowledgeStateFunction elems helems rest Ps.1 Ps.2.2 (mark ∘ Nat.succ) hs.2)
+      (levelStepKnowledgeStateFunction L Ps.2.1 (mark 0) hs.1)
+      (whirLevelsKnowledgeStateFunction rest Ps.1 Ps.2.2 (mark ∘ Nat.succ) hs.2)
   | .overflow L rest, _, Ps, mark, hs =>
     bindKnowledgeStateFunction (overflowStep L) (whirLevels rest)
-      (overflowStepKnowledgeStateFunction L Ps.2.1 (mark 0) hs.1 elems helems)
-      (whirLevelsKnowledgeStateFunction elems helems rest Ps.1 Ps.2.2 (mark ∘ Nat.succ) hs.2)
+      (overflowStepKnowledgeStateFunction L Ps.2.1 (mark 0) hs.1)
+      (whirLevelsKnowledgeStateFunction rest Ps.1 Ps.2.2 (mark ∘ Nat.succ) hs.2)
 
 /-- **The extractor of the state function of a telescope is `whirLevelsExtract`**, along every
 transcript. -/
-theorem whirLevelsKnowledgeStateFunction_extractAlong (elems : List F) (helems : ∀ a, a ∈ elems)
+theorem whirLevelsKnowledgeStateFunction_extractAlong
     {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D.carrier}
     {Cf : EvaluableCode F nf Df.carrier} :
     (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → (Ps : Ls.Bounds Ain) →
     (mark : Marks) → (hs : Ls.Terminal Ain Ps) →
     (x : LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data) →
     (tr : OracleTranscript (whirLevelsSpec Ls)) → (w : Fin (2 ^ (kf + nf)) → F) →
-    (whirLevelsKnowledgeStateFunction elems helems Ls Ain Ps mark hs).extractAlong x tr w =
-      some (whirLevelsExtract elems Ls Ain Ps x tr w)
+    (whirLevelsKnowledgeStateFunction Ls Ain Ps mark hs).extractAlong x tr w =
+      some (whirLevelsExtract Ls Ain Ps x tr w)
   | .nil _, _, _, _, _, x, tr, w =>
      badEventsKnowledgeStateFunction_extractAlong _ _ _ _ _ _ x tr w
   | .cons L rest, _, Ps, mark, hs, x, tr, w => by
@@ -218,8 +218,8 @@ theorem whirLevelsKnowledgeStateFunction_extractAlong (elems : List F) (helems :
         tr = Generic.Transcript.append (levelSpec L) (fun _ => whirLevelsSpec rest) tr₁ tr₂ :=
       ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
     have h := bindKnowledgeStateFunction_extractAlong (levelStep L) (whirLevels rest)
-      (levelStepKnowledgeStateFunction L Ps.2.1 (mark 0) hs.1 elems helems)
-      (whirLevelsKnowledgeStateFunction elems helems rest Ps.1 Ps.2.2 (mark ∘ Nat.succ) hs.2)
+      (levelStepKnowledgeStateFunction L Ps.2.1 (mark 0) hs.1)
+      (whirLevelsKnowledgeStateFunction rest Ps.1 Ps.2.2 (mark ∘ Nat.succ) hs.2)
       x tr₁ tr₂ w
     rw [whirLevelsKnowledgeStateFunction_extractAlong, Option.bind_some,
       levelStepKnowledgeStateFunction_extractAlong] at h
@@ -230,8 +230,8 @@ theorem whirLevelsKnowledgeStateFunction_extractAlong (elems : List F) (helems :
         tr = Generic.Transcript.append (overflowSpec L) (fun _ => whirLevelsSpec rest) tr₁ tr₂ :=
       ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
     have h := bindKnowledgeStateFunction_extractAlong (overflowStep L) (whirLevels rest)
-      (overflowStepKnowledgeStateFunction L Ps.2.1 (mark 0) hs.1 elems helems)
-      (whirLevelsKnowledgeStateFunction elems helems rest Ps.1 Ps.2.2 (mark ∘ Nat.succ) hs.2)
+      (overflowStepKnowledgeStateFunction L Ps.2.1 (mark 0) hs.1)
+      (whirLevelsKnowledgeStateFunction rest Ps.1 Ps.2.2 (mark ∘ Nat.succ) hs.2)
       x tr₁ tr₂ w
     rw [whirLevelsKnowledgeStateFunction_extractAlong, Option.bind_some,
       overflowStepKnowledgeStateFunction_extractAlong] at h
@@ -284,13 +284,12 @@ theorem whirLevelsRbrError_sum_le {D Df : FinDomain} {k kf n nf : ℕ}
 
 /-- **The state function of a telescope is locally bounded**, with the uniform sampler and the
 errors `whirLevelsRbrError`. -/
-theorem whirLevelsKnowledgeStateFunction_locallyBounded (elems : List F)
-    (helems : ∀ a, a ∈ elems) {D Df : FinDomain} {k kf n nf : ℕ}
+theorem whirLevelsKnowledgeStateFunction_locallyBounded {D Df : FinDomain} {k kf n nf : ℕ}
     {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier}
     (Ls : Levels F D k C Df kf Cf) [HasUniformChallenges (whirLevelsSpec Ls)] (Ain : ℕ)
     (Ps : Ls.Bounds Ain) (es : WhirErrors) (hs : Ls.Secure Ain Ps es) :
     KnowledgeStateFunction.LocallyBoundedOfNodes
-      (whirLevelsKnowledgeStateFunction elems helems Ls Ain Ps es.mark hs.terminal)
+      (whirLevelsKnowledgeStateFunction Ls Ain Ps es.mark hs.terminal)
       ⟨uniformDraw (whirLevelsSpec Ls)⟩ (whirLevelsRbrError Ls Ain Ps es) := by
   rename_i u
   revert u Ain es
@@ -301,12 +300,12 @@ theorem whirLevelsKnowledgeStateFunction_locallyBounded (elems : List F)
   | cons L rest ih =>
     intro u Ain Ps es hs
     exact boundedUniform_bind (levelStep L) (whirLevels rest)
-      (fun _ => levelStepKnowledgeStateFunction_locallyBounded L Ps.2.1 (es 0) hs.1 elems helems)
+      (fun _ => levelStepKnowledgeStateFunction_locallyBounded L Ps.2.1 (es 0) hs.1)
       (fun v => @ih v _ Ps.2.2 _ hs.2) u.uniform
   | overflow L rest ih =>
     intro u Ain Ps es hs
     exact boundedUniform_bind (overflowStep L) (whirLevels rest)
-      (fun _ => overflowStepKnowledgeStateFunction_locallyBounded L Ps.2.1 (es 0) hs.1 elems helems)
+      (fun _ => overflowStepKnowledgeStateFunction_locallyBounded L Ps.2.1 (es 0) hs.1)
       (fun v => @ih v _ Ps.2.2 _ hs.2) u.uniform
 
 end Levels
@@ -351,40 +350,40 @@ theorem WhirSecurity.terminal {W : WhirSpec F D k C} {P : WhirBounds W A} {es : 
 
 /-- **The extractor of WHIR.** It extracts the message of the last word with `closeExtract` from
 the transcript of the closing stage, and then the first message with `whirLevelsExtract`. -/
-def whirExtract (W : WhirSpec F D k C) (P : WhirBounds W A) (elems : List F)
+def whirExtract (W : WhirSpec F D k C) (P : WhirBounds W A)
     (x : LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data)
     (tr : OracleTranscript (whirSpec W)) (w : Unit) : Fin (2 ^ (k + n)) → F :=
   let sp := Generic.Transcript.split (whirLevelsSpec W.levels) (fun _ => closeSpec W.close) tr
   let y := (((oracleAccepts (whirLevels W.levels)).claim x sp.1).1,
     ((oracleAccepts (whirLevels W.levels)).claim x sp.1).2)
-  whirLevelsExtract elems W.levels A P.levels x sp.1 (closeExtract W.close P.close elems y sp.2 w)
+  whirLevelsExtract W.levels A P.levels x sp.1 (closeExtract W.close P.close y sp.2 w)
 
 /-- **The state function of WHIR**, from `whirInRel C k A` to `whirOutRel`:
 `bindKnowledgeStateFunction` of the state function of the levels and that of the closing
 stage. -/
 def whirKnowledgeStateFunction (W : WhirSpec F D k C) (P : WhirBounds W A)
-    (mark : Marks) (hsec : WhirTerminal W P) (elems : List F) (helems : ∀ a, a ∈ elems) :
+    (mark : Marks) (hsec : WhirTerminal W P) :
     (oracleVerifier (whir W)).KnowledgeStateFunction (W := fun _ _ => Unit)
       (whirInRel C k A) (fun _ _ => whirOutRel W.close.terminalMode) :=
   bindKnowledgeStateFunction (whirLevels W.levels) (closeStage W.close)
-    (whirLevelsKnowledgeStateFunction elems helems W.levels A P.levels
+    (whirLevelsKnowledgeStateFunction W.levels A P.levels
       (mark ∘ Nat.succ) hsec.levels)
-    (closeStageKnowledgeStateFunction W.close P.close (mark 0) hsec.close elems helems)
+    (closeStageKnowledgeStateFunction W.close P.close (mark 0) hsec.close)
 
 /-- **The extractor of the state function of WHIR is `whirExtract`**, along every transcript. -/
 theorem whirKnowledgeStateFunction_extractAlong (W : WhirSpec F D k C) (P : WhirBounds W A)
-    (mark : Marks) (hsec : WhirTerminal W P) (elems : List F) (helems : ∀ a, a ∈ elems)
+    (mark : Marks) (hsec : WhirTerminal W P)
     (x : LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data)
     (tr : OracleTranscript (whirSpec W)) (w : Unit) :
-    (whirKnowledgeStateFunction W P mark hsec elems helems).extractAlong x tr w =
-      some (whirExtract W P elems x tr w) := by
+    (whirKnowledgeStateFunction W P mark hsec).extractAlong x tr w =
+      some (whirExtract W P x tr w) := by
   obtain ⟨tr₁, tr₂, rfl⟩ : ∃ tr₁ tr₂, tr = Generic.Transcript.append (whirLevelsSpec W.levels)
       (fun _ => closeSpec W.close) tr₁ tr₂ :=
     ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
   have h := bindKnowledgeStateFunction_extractAlong (whirLevels W.levels) (closeStage W.close)
-    (whirLevelsKnowledgeStateFunction elems helems W.levels A P.levels
+    (whirLevelsKnowledgeStateFunction W.levels A P.levels
       (mark ∘ Nat.succ) hsec.levels)
-    (closeStageKnowledgeStateFunction W.close P.close (mark 0) hsec.close elems helems) x tr₁ tr₂ w
+    (closeStageKnowledgeStateFunction W.close P.close (mark 0) hsec.close) x tr₁ tr₂ w
   rw [closeStageKnowledgeStateFunction_extractAlong, Option.bind_some,
     whirLevelsKnowledgeStateFunction_extractAlong] at h
   refine h.trans ?_
@@ -417,16 +416,14 @@ theorem whirRbrError_sum_le (W : WhirSpec F D k C) (P : WhirBounds W A) (es : Wh
 `whirRbrError`. -/
 theorem whirKnowledgeStateFunction_locallyBounded (W : WhirSpec F D k C)
     [HasUniformChallenges (whirSpec W)] (P : WhirBounds W A) (es : WhirErrors)
-    (hsec : WhirSecurity W P es)
-    (elems : List F) (helems : ∀ a, a ∈ elems) :
+    (hsec : WhirSecurity W P es) :
     KnowledgeStateFunction.LocallyBoundedOfNodes
-      (whirKnowledgeStateFunction W P es.mark hsec.terminal elems helems)
+      (whirKnowledgeStateFunction W P es.mark hsec.terminal)
       ⟨uniformDraw (whirSpec W)⟩ (whirRbrError W P es) := by
   exact boundedUniform_bind (whirLevels W.levels) (closeStage W.close)
-    (fun _ => whirLevelsKnowledgeStateFunction_locallyBounded elems helems W.levels A
+    (fun _ => whirLevelsKnowledgeStateFunction_locallyBounded W.levels A
       P.levels (es ∘ Nat.succ) hsec.levels)
-    (fun _ => closeStageKnowledgeStateFunction_locallyBounded W.close P.close (es 0) hsec.close
-      elems helems) _
+    (fun _ => closeStageKnowledgeStateFunction_locallyBounded W.close P.close (es 0) hsec.close) _
 
 /-- **Round-by-round knowledge soundness of WHIR** from
 `whirInRel C k A` to `whirOutRel`, with the uniform sampler and the errors `whirRbrError`. It is
@@ -437,10 +434,9 @@ theorem whir_rbrKnowledgeSoundness (W : WhirSpec F D k C) [HasUniformChallenges 
     (oracleVerifier (whir W)).rbrKnowledgeSoundnessOfNodes (whirInRel C k A)
       (fun _ _ => whirOutRel W.close.terminalMode) ⟨uniformDraw (whirSpec W)⟩
       (whirRbrError W P es) := by
-  have helems : ∀ a : F, a ∈ (Finset.univ : Finset F).toList := fun a => by simp
   exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
-    ⟨whirKnowledgeStateFunction W P es.mark hsec.terminal _ helems,
-      whirKnowledgeStateFunction_locallyBounded W P es hsec _ helems⟩
+    ⟨whirKnowledgeStateFunction W P es.mark hsec.terminal,
+      whirKnowledgeStateFunction_locallyBounded W P es hsec⟩
 
 end Whir
 

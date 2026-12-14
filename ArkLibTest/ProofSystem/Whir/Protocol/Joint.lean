@@ -46,6 +46,13 @@ theorem joint : R.McaEstimate dom 0 1 17 estimates :=
 private def word : Fin (2 ^ (0 + 1)) → K → K :=
   Fin.interleave (fun _ : Fin (2 ^ 0) => fun _ => 0) (fun _ => id)
 
+-- The exceptional pre-challenge still gives enough folded agreements for three trials.
+/-- info: (17, true) -/
+#guard_msgs in
+#eval
+  let s := agreeSet R E 0 (0 : K) (0, 1) (fun x v => word v x) ![0, 1]
+  (s.card, decide (2 ^ 1 + R.loss ≤ s.card))
+
 /-- Every pair is exceptional when the pre-challenge is zero. -/
 private theorem exceptional (ch : R.Chal) :
     R.exceptional dom 1 17 word ((0 : K), ch) := by

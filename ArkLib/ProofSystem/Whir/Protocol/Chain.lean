@@ -23,8 +23,7 @@ the telescope, and `whir` runs the levels and then the closing stage.
 
 ## Main definitions
 
-* `Whir.FinDomain`: a finite domain with decidable equality, bundled, so that the instances of
-  each domain of a telescope are canonical.
+* `Whir.FinDomain`: a finite ordered domain shared by the levels that commit and read a word.
 * `Whir.TailBridge`, `Whir.TailMode`, `Whir.closeEnd`: the optional Sum-check and terminal check.
 * `Whir.CheckMode`, `Whir.CloseSpec`, `Whir.closeCheck`, `Whir.closeSpec`, `Whir.closeStage`: the
   closing stage.
@@ -61,9 +60,8 @@ open scoped Interactive.Choreo.ProtocolNotation
 
 /-! ## Domains -/
 
-/-- **A finite domain with decidable equality.** The telescope of levels is indexed by bundled
-domains, so the `Fintype` and `DecidableEq` instances of a domain are the same at the level that
-commits a word on it and at the level that reads the word. -/
+/-- **A finite ordered domain.** The levels that commit and read a word share the same
+enumeration, equality test and ordering of positions. -/
 structure FinDomain : Type 1 where
   /-- The positions of the domain. -/
   carrier : Type
@@ -71,8 +69,10 @@ structure FinDomain : Type 1 where
   [fintype : Fintype carrier]
   /-- Equality of positions is decidable. -/
   [decEq : DecidableEq carrier]
+  /-- The decoder takes the first agreeing positions in this order. -/
+  [linOrd : LinearOrder carrier]
 
-attribute [instance] FinDomain.fintype FinDomain.decEq
+attribute [instance] FinDomain.fintype FinDomain.decEq FinDomain.linOrd
 
 /-! ## The telescope of levels -/
 
