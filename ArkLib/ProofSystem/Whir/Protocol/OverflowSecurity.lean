@@ -430,7 +430,8 @@ theorem overflowStep_knowledgeTerminal (mark : ℕ → ℝ≥0∞ → Prop)
     ((L.correct_iff _ _ _).mp (hcl _ hm)) hc hsup hf
   exact overflow_trim_word L P hs x.1 r x.2 _ hv.1 hv.2 hpad
 
-/-- The overflow transition's state function uses the corrected claims and full-buffer lift. -/
+/-- The state function lifts corrected claims using the prescribed row support in direct
+mode. In randomized mode it lifts through the full buffer and checks the padding constraints. -/
 def overflowStepKnowledgeStateFunction (mark : ℕ → ℝ≥0∞ → Prop)
     (hsec : ∃ e, OverflowSecurity L P e) (elems : List F) (helems : ∀ a, a ∈ elems) :
     (oracleVerifier (overflowStep L)).KnowledgeStateFunction

@@ -339,7 +339,8 @@ theorem OverflowSpec.claims_iff (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) (
   exact ⟨fun h y hy => by obtain ⟨i, rfl⟩ := List.mem_iff_get.mp hy; exact h i,
     fun h i => h _ (List.get_mem _ _)⟩
 
-/-- The padded input statement and working witness before the first challenge. -/
+/-- Pad the witness and pass the claim and oracle through unchanged. The next stage,
+`prepareFold`, extends the claim or batches it with the padding constraints. -/
 def overflowPad : OracleScript (LinearClaim F (k + n)) (wordSlot F ι k).bundle
     (LinearClaim F (k + n)) (wordSlot F ι k).bundle OracleProtocolSpec.done
     (Fin (2 ^ (k + n)) → F) (Fin (2 ^ (k + L.p)) → F) :=

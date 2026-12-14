@@ -230,15 +230,20 @@ def CloseSpec.pad (m : Fin (2 ^ (k + n)) → F) : Fin (2 ^ (k + S.p)) → F :=
 def CloseSpec.trim (m : Fin (2 ^ (k + S.p)) → F) : Fin (2 ^ (k + n)) → F :=
   m ∘ Fin.castLE (width_le_of_le k S.width)
 
-/-- The folded claim starts with the zero extension of the committed weight. -/
+/-- Preserve the input claim and its evaluator at equal widths. Wider rows require a
+zero extension of the committed weight. -/
 def CloseSpec.initial (cl : LinearClaim F (k + n)) : LinearClaim F (k + S.p) :=
-  ⟨.dense (S.pad cl.weight.table), cl.value⟩
+  if h : n = S.p then cl.cast (congrArg (k + ·) h)
+  else ⟨.dense (S.pad cl.weight.table), cl.value⟩
 
 omit [DecidableEq F] in
 /-- Only the committed coefficients contribute to the initial inner product. -/
 theorem CloseSpec.initial_iff (cl : LinearClaim F (k + n)) (m : Fin (2 ^ (k + S.p)) → F) :
     (S.initial cl).Holds m ↔ cl.Holds (S.trim m) := by
-  simp only [initial, LinearClaim.Holds, EvaluableWeight.inner, EvaluableWeight.dense, pad, trim,
+  unfold initial
+  split
+  · next h => exact LinearClaim.holds_cast (congrArg (k + ·) h) cl (S.trim m)
+  simp only [LinearClaim.Holds, EvaluableWeight.inner, EvaluableWeight.dense, pad, trim,
     Function.comp_apply, mul_comm _ (m _), extendZero_sum]
 
 /-- Support of working rows when `j` folds remain. -/
@@ -252,19 +257,29 @@ def CloseSpec.rejoin (v : Fin (2 ^ n + S.ℓ) → F) : Fin (2 ^ S.p) → F :=
 def CloseSpec.low (v : Fin (2 ^ S.p) → F) : Fin (2 ^ n) → F :=
   v ∘ Fin.castLE (pow_le_of_width S.width)
 
-/-- Restrict the weight and subtract the contribution of the public high coefficients. -/
+/-- Preserve the folded claim at equal widths. Otherwise, subtract only the high
+coefficients' contribution and leave the low weight unevaluated. -/
 def CloseSpec.correct (v : Fin (2 ^ S.p) → F) (cl : LinearClaim F S.p) : LinearClaim F n :=
-  ⟨.dense (S.low cl.weight.table),
-    cl.value - ∑ i, cl.weight.table i *
-      (v i - extendZero (pow_le_of_width S.width) (S.low v) i)⟩
+  if h : n = S.p then cl.cast h.symm
+  else
+    ⟨.dense (S.low cl.weight.table),
+      cl.value - ∑ i : Fin (2 ^ S.p - 2 ^ n),
+        let j := Fin.cast (Nat.add_sub_of_le (pow_le_of_width S.width)) (Fin.natAdd (2 ^ n) i)
+        cl.weight.table j * v j⟩
 
 omit [DecidableEq F] in
 /-- The low claim on the sent message holds precisely when the full claim holds. -/
 theorem CloseSpec.correct_iff (v : Fin (2 ^ S.p) → F) (cl : LinearClaim F S.p) :
     (S.correct v cl).Holds (S.low v) ↔ cl.Holds v := by
-  simp only [correct, LinearClaim.Holds, EvaluableWeight.inner, EvaluableWeight.dense, mul_sub,
-    Finset.sum_sub_distrib, extendZero_sum, low, Function.comp_apply]
-  rw [eq_sub_iff_add_eq, add_sub_cancel]
+  unfold correct
+  split
+  · next h => exact LinearClaim.holds_cast h.symm cl v
+  simp only [LinearClaim.Holds, EvaluableWeight.inner, EvaluableWeight.dense, eq_sub_iff_add_eq]
+  let e := finCongr (Nat.add_sub_of_le (pow_le_of_width S.width))
+  have hs := Fintype.sum_equiv e (fun i => cl.weight.table (e i) * v (e i))
+    (fun j => cl.weight.table j * v j) (fun _ => rfl)
+  rw [← hs, Fin.sum_univ_add]
+  rfl
 
 /-- The prover widens the witness without adding a challenge. -/
 def closePad : OracleScript (LinearClaim F (k + n)) (wordSlot F ι k).bundle
@@ -457,9 +472,9 @@ private theorem closeLow_honest {ι : Type} {k n : ℕ} {C : EvaluableCode F n �
   subst a
   exact ⟨rfl, (S.correct_iff _ _).mpr hm, rfl⟩
 
-/-- **Perfect completeness of the closing stage.** An honest prover whose message satisfies the
-claim and is committed under the code ends with the final claim satisfied by the message it
-sent. -/
+/-- **Perfect completeness of the closing stage.** If the committed message satisfies the
+input claim and each row is supported below `D`, the honest prover passes every check.
+The terminal claim holds on the returned low coefficients. -/
 theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι}
     (S : CloseSpec F k C) {D : ℕ} (h : CloseComplete S D) :
     Choreo.PerfectlyComplete (closeStage S) (honestRel C k D) closeHonestOut := by

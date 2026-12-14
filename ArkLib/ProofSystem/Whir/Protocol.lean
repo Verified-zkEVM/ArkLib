@@ -48,11 +48,15 @@ can run Sum-check on the low coefficients before its terminal check.
 * `Whir.levelStep_rbrKnowledgeSoundness`, `Whir.whir_rbrKnowledgeSoundness`: round-by-round
   knowledge soundness.
 * `Whir.whirRbrError_sum_le`: the errors along a path sum to at most `whirErrorSum`.
-* `Whir.whir_classicalKnowledgeSoundnessWithResources`, `Whir.whir_srKnowledgeSoundnessWith`,
-  `Whir.whir_fiatShamir_knowledgeSoundnessWith`: knowledge soundness with the named extractors.
+* `Whir.whir_classicalKnowledgeSoundnessWithResources`,
+  `Whir.whir_srKnowledgeSoundnessWithResources` and
+  `Whir.whir_fiatShamir_knowledgeSoundnessWithResources` bound the error and cost of the
+  named extractors.
 
 ## References
 
 * [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
     with Super-Fast Verification*][ACFY24]
 -/
+
+@[expose] public section

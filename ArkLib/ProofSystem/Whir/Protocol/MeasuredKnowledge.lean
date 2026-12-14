@@ -8,6 +8,7 @@ module
 public import ArkLib.Interactive.Choreo.Extraction
 public import ArkLib.Interactive.Choreo.FiatShamir
 public import ArkLib.Interactive.Choreo.MeasuredKnowledge
+public import ArkLib.Interactive.FiatShamir.MeasuredKnowledgeSoundness
 public import ArkLib.ProofSystem.Whir.Protocol.Security
 public import ArkLib.ProofSystem.Whir.Protocol.SupportedProgram
 public import ArkLib.ToCompPoly.Univariate.Primitive
@@ -31,7 +32,9 @@ program of the suffix.
 The error is the largest sum of the errors `whirRbrError` along a path of `whirSpec`, and the
 corollary `whir_classicalKnowledgeSoundnessWithResources_le` bounds it by `whirErrorSum`. The
 state-restoration extractor uses the completed view. The Fiat–Shamir extractor obtains that
-view from the verifier log and fails when a required entry is missing.
+view from the verifier log and fails when a required entry is missing. The resource bounds
+use a uniform limit on transcript moves. Fiat–Shamir also charges one log read per challenge
+on the selected path. The declared read price covers one lookup, independent of the log size.
 
 ## Main definitions
 
@@ -42,7 +45,9 @@ view from the verifier log and fails when a required entry is missing.
 * `Whir.whirMeasuredKnowledgeStateFunction`: the measured state function of `whir`.
 * `Whir.whirStraightLineExtractor`, `Whir.whirStraightLineProgram`: the straight-line extractor
   and the program that realizes it.
-* `Whir.whirExtractCostBound`: the bound on the cost of the program.
+* `Whir.whirExtractCostBound` bounds the cost on a transcript.
+* `Whir.whirSRProgram` runs the straight-line program on the completed plain view.
+* `Whir.whirMoveBudget` gives the corresponding bound for a fixed number of moves.
 * `Whir.whirSRExtractor` and `Whir.whirFiatShamirExtractor`: extractors for the plain verifier
   and its Fiat–Shamir transform.
 
@@ -54,6 +59,8 @@ view from the verifier log and fails when a required entry is missing.
   extractor, with the error given by the path sums and by `whirErrorSum`.
 * `Whir.whir_srKnowledgeSoundnessWith`, `Whir.whir_fiatShamir_knowledgeSoundnessWith`:
   state-restoration and Fiat–Shamir knowledge soundness for the named extractors.
+* `Whir.whir_srKnowledgeSoundnessWithResources` and
+  `Whir.whir_fiatShamir_knowledgeSoundnessWithResources` also bound the costs of their programs.
 
 ## Implementation notes
 
@@ -262,11 +269,14 @@ def whirMeasuredStages (W : WhirSpec F D k C) (P : WhirBounds W A)
 
 /-- Each root or step charges at most the sum of all level searches. The leaf charges for
 the closing search. The bound allows every search to examine its entire candidate list. -/
+def whirMoveBudget (W : WhirSpec F D k C) (elems : List F) (moves : ℕ) : ArithmeticCost :=
+  foldExtractCost elems.length (Fintype.card W.Df.carrier) W.close.p W.kf +
+    moves • whirLevelsCost elems.length W.levels + whirLevelsCost elems.length W.levels
+
+/-- Charge the root, each move of the transcript and the closing search. -/
 def whirExtractCostBound (W : WhirSpec F D k C) (elems : List F)
     (tr : OracleTranscript (whirSpec W)) : ArithmeticCost :=
-  foldExtractCost elems.length (Fintype.card W.Df.carrier) W.close.p W.kf +
-    (completeSpine oracleRoles tr).length • whirLevelsCost elems.length W.levels +
-    whirLevelsCost elems.length W.levels
+  whirMoveBudget W elems (completeSpine oracleRoles tr).length
 
 /-- The stage bounds separate the searches of the telescope and the closing search. -/
 theorem budgetAtMost_whirMeasuredStages (W : WhirSpec F D k C) (P : WhirBounds W A)
@@ -334,6 +344,20 @@ theorem run_whirStraightLineProgram (W : WhirSpec F D k C) (P : WhirBounds W A)
     Option.bind_some]
   exact whirKnowledgeStateFunction_extractAlong W P mark hsec elems helems stmt tr ()
 
+/-- Every execution of the straight-line program respects the transcript's search bound. -/
+theorem whirStraightLineProgram_costAtMost (W : WhirSpec F D k C) (P : WhirBounds W A)
+    (mark : Marks) (hsec : WhirTerminal W P) (elems : List F) (helems : ∀ a, a ∈ elems)
+    {WitOut : OracleTranscript (whirSpec W) → Type}
+    (stmt : LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data)
+    (tr : OracleTranscript (whirSpec W)) :
+    (whirStraightLineProgram W P mark hsec elems helems (WitOut := WitOut) stmt tr).CostAtMost
+      (whirExtractCostBound W elems tr) := by
+  let M := whirMeasuredKnowledgeStateFunction W P mark hsec elems helems
+  refine (M.straightLineProgram_costAtMost
+    (decode := fun _ tr (_ : WitOut tr) => some ()) (fun _ _ => BudgetedProgram.ofFun _)
+    (budgetAtMost_whirMeasuredStages W P mark hsec elems helems) stmt tr).mono ?_
+  exact (zero_add _).le
+
 /-! ## Knowledge soundness -/
 
 /-- **Knowledge soundness of WHIR with a measured extractor.** The verifier of `whir`, with every
@@ -370,7 +394,7 @@ theorem whir_classicalKnowledgeSoundnessWithResources (W : WhirSpec F D k C)
     (fun _ tr (_ : WitOut tr) => some ())
     (fun _ _ => BudgetedProgram.ofFun _)
     fun _ _ _ _ _ _ _ hz => ⟨(), rfl, houtRel _ hz⟩).mono
-    fun _ _ => le_of_eq (by simp [BudgetedProgram.ofFun, whirExtractCostBound])
+    fun _ _ => le_of_eq (by simp [BudgetedProgram.ofFun, whirExtractCostBound, whirMoveBudget])
 
 /-- **Knowledge soundness of WHIR with a measured extractor, summed error.** The statement of
 `whir_classicalKnowledgeSoundnessWithResources` holds with the error `whirErrorSum`, the sum of
@@ -582,6 +606,38 @@ theorem run_whirSRExtractor (x : ExtractInput F D k n) (path : FreeM.Path (whirS
   congrArg pure (whirPlainKnowledgeStateFunction_extractAlong W P mark hsec elems helems world x
     view.1 ())
 
+/-- Run the WHIR program on the oracle transcript corresponding to the completed view.
+The program ignores the converted output witness and both logs. -/
+def whirSRProgram (W : WhirSpec F D k C) (P : WhirBounds W A)
+    (mark : Marks) (hsec : WhirTerminal W P) (elems : List F) (helems : ∀ a, a ∈ elems)
+    {Payload : ExtractInput F D k n → FreeM.Path (whirSpec W).toPlain → Type} :
+    SRExtractor.Program whirAmbient (ExtractInput F D k n) (whirSpec W).toPlain
+      (Fin (2 ^ (k + n)) → F) Payload ArithmeticCost :=
+  fun x _ view =>
+    (whirStraightLineProgram W P mark hsec elems helems (WitOut := fun _ => Unit)
+      x ((whirSpec W).ofPlainTranscript view.1)).contramap fun _ => ()
+
+/-- The named state-restoration extractor returns the result of the measured program. -/
+theorem whirSRExtractor_realizedBy :
+    (whirSRExtractor W P mark hsec elems helems world (Payload := Payload)).RealizedBy
+      (whirSRProgram W P mark hsec elems helems) := by
+  intro x path view out proverLog verifyLog
+  rw [run_whirSRExtractor, whirSRProgram, MeasuredProgram.run_contramap,
+    run_whirStraightLineProgram]
+
+/-- A uniform move bound bounds the cost on every completed view, for any log lengths. -/
+theorem whirSRProgram_costAtMost {moves : ℕ}
+    (hmoves : ∀ tr : OracleTranscript (whirSpec W), (completeSpine oracleRoles tr).length ≤ moves)
+    (x : ExtractInput F D k n) (path : FreeM.Path (whirSpec W).toPlain)
+    (view : TranscriptAt plainRoles (whirSpec W).toPlain path) :
+    (whirSRProgram W P mark hsec elems helems (Payload := Payload) x path view).CostAtMost
+      (whirMoveBudget W elems moves) := by
+  let tr := (whirSpec W).ofPlainTranscript view.1
+  have h := whirStraightLineProgram_costAtMost W P mark hsec elems helems
+    (WitOut := fun _ => Unit) x tr
+  refine (h.mono ?_).contramap (fun _ => ())
+  exact add_le_add (add_le_add le_rfl (nsmul_le_nsmul_left zero_le (hmoves tr))) le_rfl
+
 variable {WitOut : Transcript (ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain)) → Type}
 
 /-- The Fiat–Shamir extractor reconstructs the completed view from the verifier log. -/
@@ -777,6 +833,94 @@ theorem whir_fiatShamir_knowledgeSoundness (W : WhirSpec F D k C)
       (fun q => (q + m : ℕ) * e) :=
   ⟨_, whir_fiatShamir_knowledgeSoundnessWith W P es hsec Finset.univ.toList (by simp) houtRel
     world dec hcounts hε hcount⟩
+
+/-- The terminal claim, its low coefficients and the last committed word. -/
+abbrev ExtractOutput (W : WhirSpec F D k C) :=
+  OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
+    (wordSlot F W.Df.carrier W.kf).bundle
+
+/-- At every query budget `Q`, the named SR extractor has error at most `(Q + m) * e`.
+Its measured program costs at most `whirMoveBudget W elems moves` on every completed view. -/
+theorem whir_srKnowledgeSoundnessWithResources (W : WhirSpec F D k C)
+    [HasUniformChallenges (whirSpec W)]
+    [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
+    [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
+    [DecidableEq (ExtractInput F D k n)]
+    (P : WhirBounds W A) (es : WhirErrors)
+    (hsec : WhirSecurity W P es)
+    (elems : List F) (helems : ∀ a, a ∈ elems) {DecodedWit : Type}
+    {outputRelation : Set (ExtractOutput W × DecodedWit)}
+    (houtRel : ∀ z ∈ outputRelation, whirOutRel W.close.terminalMode z.1 ())
+    {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F D k n ×
+      ChallengeNode plainRoles (whirSpec W).toPlain)) → Prop} [DecidablePred counts]
+    {Payload : ExtractInput F D k n → FreeM.Path (whirSpec W).toPlain → Type}
+    {statement : SROutcome whirAmbient (ExtractInput F D k n) (whirSpec W).toPlain
+      Payload (ExtractOutput W) → Option (ExtractOutput W)}
+    {witness : ∀ stmt path, TranscriptAt plainRoles (whirSpec W).toPlain path →
+      ExtractOutput W → Payload stmt path → Option DecodedWit}
+    {WitOut : ExtractInput F D k n → FreeM.Path (whirSpec W).toPlain → Type}
+    {readWitness : ∀ stmt path, ExtractOutput W → DecodedWit → WitOut stmt path}
+    (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
+    {e : ℝ≥0∞} {m : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
+    (hε : ∀ c, whirRbrError W P es c ≤ e)
+    (hcount : ∀ path, (challengeNodesOn oracleRoles (whirSpec W) path).card ≤ m)
+    {moves : ℕ}
+    (hmoves : ∀ tr : OracleTranscript (whirSpec W), (completeSpine oracleRoles tr).length ≤ moves) :
+    (oracleVerifier (whir W)).toPlain.srKnowledgeSoundnessWithResources
+      (Out := Payload) world counts
+      {z | whirInRel C k A z.1 z.2} outputRelation statement witness readWitness
+      (whirSRExtractor W P es.mark hsec.terminal elems helems world)
+      (fun Q => (Q + m : ℕ) * e)
+      (whirSRProgram W P es.mark hsec.terminal elems helems)
+      (fun _ _ => whirMoveBudget W elems moves) := by
+  refine ⟨fun Q => whir_srKnowledgeSoundnessWith W P es hsec elems helems houtRel world Q
+    hcounts hε hcount, whirSRExtractor_realizedBy W P es.mark hsec.terminal elems helems world,
+    fun x path view => ?_⟩
+  exact (whirSRProgram_costAtMost W P es.mark hsec.terminal elems helems (Payload := WitOut)
+    hmoves x path view).costWithin _
+
+/-- The named Fiat–Shamir extractor has the same error as the SR extractor. It charges at
+most `m` verifier log reads in addition to the WHIR search budget for `moves` moves. -/
+theorem whir_fiatShamir_knowledgeSoundnessWithResources (W : WhirSpec F D k C)
+    [HasUniformChallenges (whirSpec W)]
+    [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
+    [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
+    [DecidableEq (ExtractInput F D k n)]
+    (P : WhirBounds W A) (es : WhirErrors)
+    (hsec : WhirSecurity W P es)
+    (elems : List F) (helems : ∀ a, a ∈ elems) {DecodedWit : Type}
+    {outputRelation : Set (ExtractOutput W × DecodedWit)}
+    (houtRel : ∀ z ∈ outputRelation, whirOutRel W.close.terminalMode z.1 ())
+    {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F D k n ×
+      ChallengeNode plainRoles (whirSpec W).toPlain)) → Prop} [DecidablePred counts]
+    {ProverOut WitOut : Transcript (ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain)) → Type}
+    (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
+    (dec : ExtractInput F D k n →
+      Extractor.OutputDecoder (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain))
+        (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+        (ExtractOutput W) DecodedWit)
+    {e : ℝ≥0∞} {m : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
+    (hε : ∀ c, whirRbrError W P es c ≤ e)
+    (hcount : ∀ path, (challengeNodesOn oracleRoles (whirSpec W) path).card ≤ m)
+    {moves : ℕ}
+    (hmoves : ∀ tr : OracleTranscript (whirSpec W), (completeSpine oracleRoles tr).length ≤ moves)
+    (readCost : ArithmeticCost) :
+    NARG.Verifier.knowledgeSoundnessWithResources
+      (oracleVerifier (whir W)).toPlain.fiatShamir
+      (world.prod (.cached _)) counts {z | whirInRel C k A z.1 z.2} outputRelation dec
+      (whirFiatShamirExtractor W P es.mark hsec.terminal elems helems world)
+      (fun Q => (Q + m : ℕ) * e)
+      (FiatShamir.extractorProgram readCost
+        (whirSRProgram W P es.mark hsec.terminal elems helems))
+      (fun _ _ => m • readCost + whirMoveBudget W elems moves) := by
+  exact (oracleVerifier (whir W)).toPlain.fiatShamir_knowledgeSoundnessWithResources_of_sr
+    world counts {z | whirInRel C k A z.1 z.2} dec
+    (whir_srKnowledgeSoundnessWithResources W P es hsec elems helems houtRel
+      (statement := FiatShamir.srClaim dec) (witness := FiatShamir.srWitness dec)
+      (WitOut := fun _ path => WitOut ⟨path, ()⟩) (readWitness := FiatShamir.srReadOut dec)
+      world hcounts hε hcount hmoves)
+    (fun _ => monotone_const) (fun _ => zero_le) zero_le fun path =>
+      (OracleProtocolSpec.card_challengeNodesOn_pathOfPlain (whirSpec W) path).trans_le (hcount _)
 
 end Transfers
 

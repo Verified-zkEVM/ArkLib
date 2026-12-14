@@ -162,8 +162,8 @@ abbrev whirSpec (W : WhirSpec F D k C) : OracleProtocolSpec :=
 
 /-- **The generic WHIR protocol** runs the levels of the telescope, then
 the closing stage. The input is a claim on the message with its committed word as the oracle and
-the message as the prover's state. The output is the final claim and the message that the prover
-sent in the clear, with the last word as the oracle. -/
+the message as the prover's state. The output consists of the terminal claim, the low coefficients
+of the final message and the last word as the oracle. -/
 def whir (W : WhirSpec F D k C) :
     Choreo.OracleScript (LinearClaim F (k + n)) (wordSlot F D.carrier k).bundle
       (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F)) (wordSlot F W.Df.carrier W.kf).bundle
@@ -213,15 +213,15 @@ theorem whirLevels_perfectlyComplete {D Df : FinDomain} {k kf n nf : ℕ}
     obtain ⟨D', hL, hr⟩ := h
     exact PerfectlyComplete.bind (overflowStep_perfectlyComplete L hL) (ih hr)
 
-/-- **The hypotheses of perfect completeness of WHIR**, for a first message with rows below `D`:
-the levels are complete to a bound `Df`, and the closing stage is complete from `Df`. -/
+/-- For input rows supported below `Din`, the levels are complete up to some support bound
+`Dout` and the closing stage is complete from `Dout`. -/
 def WhirComplete {D : FinDomain} {k n : ℕ} {C : EvaluableCode F n D.carrier}
     (W : WhirSpec F D k C) (Din : ℕ) : Prop :=
   ∃ Dout, W.levels.Complete Din Dout ∧ CloseComplete W.close Dout
 
-/-- **Perfect completeness of WHIR.** An honest prover whose message satisfies the claim and is
-committed under the first code ends with the final claim satisfied by the message that it sent in
-the clear. -/
+/-- **Perfect completeness of WHIR.** Suppose the input message satisfies the claim, its rows
+are supported below `Din` and the first word encodes it. The honest execution succeeds and the
+terminal claim holds on the returned low coefficients. -/
 theorem whir_perfectlyComplete {D : FinDomain} {k n : ℕ} {C : EvaluableCode F n D.carrier}
     (W : WhirSpec F D k C) {Din : ℕ} (h : WhirComplete W Din) :
     Choreo.PerfectlyComplete (whir W) (honestRel C k Din) closeHonestOut := by

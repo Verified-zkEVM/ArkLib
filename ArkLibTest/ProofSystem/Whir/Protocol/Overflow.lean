@@ -17,7 +17,12 @@ exercise completeness and rejection. The small domain gives no subunit security 
 
 The direct transition starts with the zero weight and the committed rows `X` and `0`.
 The first challenge pair is `(0, 1)`, giving the polynomial `X²`. The high coefficient is
-essential for recovering the input.
+essential for recovering the input. This example tests honest recovery only. Its direct
+fold cannot meet `SupportedLift` at thresholds eight and nine. An even row zero and an odd
+row `X²` fold to `X²` for every challenge, but a two-coefficient odd row agrees on at most
+two points. The usual affine exceptional predicate allows the quadratic witness. The
+six-point regression in `ArkLibTest.ProofSystem.Whir.Protocol.Close` proves the analogous
+failure at thresholds five and six.
 
 ## References
 

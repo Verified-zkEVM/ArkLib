@@ -631,7 +631,8 @@ theorem batchStage_count_project {Bo Bn : OracleBundle} {n : ℕ} {R : FoldingRo
 
 end Family
 
-/-- The verifier reads both the old word and the new word. -/
+/-- The bundle contains both words. The verifier queries only the old word through
+`OracleMap.fst` and retains the new word for the next stage. -/
 abbrev readOracles (F ι ι' : Type) (k k' : ℕ) : OracleBundle :=
   (wordSlot F ι k).bundle.sum (wordSlot F ι' k').bundle
 
