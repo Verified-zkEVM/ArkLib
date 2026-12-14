@@ -287,8 +287,9 @@ before it at `F.extractStep … wit`.
 
 This is a variant of round-by-round knowledge soundness as BCFW25 Definition 4.2 states it: the
 challenge draw and the bad event are those of that definition, and "Differences from the papers"
-in the module docstring lists every difference. The other papers the module docstring cites state
-round-by-round soundness without a witness or with a different bad event. In particular, the
+in the module docstring lists every difference. [ABF26] has the same existential over the later
+witness. [CCHLRRW19] and [ChiesaYogev2024] state round-by-round soundness without a witness, and
+the knowledge formulation of [ChiesaYogev2024] has a different bad event. In particular, the
 error takes no statement, so one bound holds for every input. For `plainRoles` and `oracleRoles`
 a challenge node is its round together with the earlier public prover messages, so the error
 cannot depend on earlier challenges or on the contents of oracle messages. Under a role

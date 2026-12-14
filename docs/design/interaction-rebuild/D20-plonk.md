@@ -586,9 +586,9 @@ points `rootsOfUnityPoints ω hω` and `evalNodal z = z ^ N − 1`. Its certific
 
   1. `OracleVerifier.rbrSoundnessUsing_iff` (`Security/RoundByRound/Soundness.lean`) turns
      `zeroTest_rbrSoundness` into a soundness state function `S` with its local bound.
-  2. `S.toKnowledgeStateFunction` (`Security/RoundByRound/KnowledgeOfSoundness.lean:66`) installs
+  2. `S.toKnowledgeStateFunction` (`Security/RoundByRound/KnowledgeOfSoundness.lean`) installs
      the root extractor `some ()` and the constant step maps, and
-     `locallyBounded_toKnowledgeStateFunction` (`:87`) transfers the bound.
+     `locallyBounded_toKnowledgeStateFunction` transfers the bound.
   3. The bridge certifies `S.toKnowledgeStateFunction.oracleStraightLineExtractor` with the decoder
      map `fun _ _ _ => some ()` and the decoder premise at `d := ()`. A new public lemma
      `extractAlong_toKnowledgeStateFunction` states `extractAlong = some ()` on every transcript.
@@ -749,7 +749,7 @@ The proof of `plonk_knowledgeSoundnessWith` opens the existential and rewrites:
 2. Apply `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/KnowledgeSoundness.lean`) to `K`, `plonkDecoder ix` and the decoder
    `plonkDecode := fun _ _ _ => some ()`. Its premise `hrel` holds with `d := ()`. The result has
-   the extractor `K.oracleStraightLineExtractor plonkDecode` (`:554`) and the error
+   the extractor `K.oracleStraightLineExtractor plonkDecode` and the error
    `⨆ path, ∑ c ∈ challengeNodesOn oracleRoles (plonkProtocolSpec ix) path, plonkError ix c`.
 3. Rewrite the extractor. `K.oracleStraightLineExtractor plonkDecode stmt tr ()` is
    `OptionT.mk (pure ((some ()).bind (K.extractAlong stmt tr)))`, which is
