@@ -474,7 +474,6 @@ run_cmd do
     ``Interactive.Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing,
     ``Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform,
     ``OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing,
-    ``OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform,
     ``Interactive.Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded,
     ``Choreo.ExtractionTests.commitStages_budgetAtMost,
     ``Choreo.ExtractionTests.commitKnowledge_bounded] do
@@ -483,3 +482,14 @@ run_cmd do
         throwError "unexpected axiom {ax} in {decl}"
 
 end Choreo.ExtractionTests
+
+namespace Interactive.OracleVerifier
+
+-- Checked here because the qualified name alone is longer than the line limit.
+run_cmd do
+  for ax in ← Lean.collectAxioms
+      ``nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform do
+    unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+      throwError "unexpected axiom {ax}"
+
+end Interactive.OracleVerifier
