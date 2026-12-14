@@ -595,8 +595,8 @@ def tailZeroKnowledgeStateFunction (S : Summand R deg) (D : Fin d → R) (C : Co
 
 /-- **The knowledge state function of the Sum-check tail.** It composes the state functions of the
 rounds `tailRoundKnowledgeStateFunction` with the state function of the empty loop
-(`Choreo.repeatDownKnowledgeStateFunction`). A state is true if the input claim is true or the
-bad event of some round has occurred. -/
+(`Choreo.repeatDownKnowledgeStateFunction`). Each suffix requires the preceding rounds to have
+passed their checks. At the leaf, all round checks must pass and the final claim must hold. -/
 def tailKnowledgeStateFunction (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) (n : ℕ) :
     (Choreo.oracleVerifier (tail S D C n)).KnowledgeStateFunction
       (W := fun _ _ => Unit) (fun c (_ : Unit) => c ∈ S.language D n)

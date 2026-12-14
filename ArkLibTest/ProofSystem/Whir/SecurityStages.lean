@@ -156,6 +156,28 @@ example (R : FoldingRound F17 (Fin 6) 1) (dom : Fin 6 → F17) (st : ReadStmt R)
   rw [EvaluableCode.enc_apply]
   exact hi
 
+/-- **The read relations differ on the sampled position.** Let the statement have no history, the
+one position `5`, no announced values and no claims, over the empty oracle bundle. The only
+candidate of `w` is `line 1 2`, which encodes to `1 + 2 * 6 = 13` at position `5`, while the old
+word `vw` is `0` there. So `readOutRel` holds at `line 1 2`, and `readInRel` fails at it: its
+equation at the positions fails, and the candidate is unique, which rules out `MultiCandidate`. -/
+theorem readOutRel_not_readInRel (R : FoldingRound F17 (Fin 6) (0 + 1)) :
+    readOutRel (B := OracleBundle.empty) R E1.toEvaluableCode 4 (fun _ => w)
+      ((⟨[], [5], none, []⟩ : ReadStmt R), ()) (line 1 2) ∧
+    ¬ readInRel (B := OracleBundle.empty) R E1.toEvaluableCode 4 (fun _ => w) E1.toEvaluableCode
+      (fun _ => vw) ((⟨[], [5], none, []⟩ : ReadStmt R), ()) (line 1 2) := by
+  refine ⟨Or.inl ⟨?_, by simp [AllHold]⟩, ?_⟩
+  · simp only [candidates_w]
+    simp
+  · rintro (⟨-, h⟩ | ⟨m₁, m₂, hne, h₁, h₂⟩)
+    · have h5 : E1.toEvaluableCode.enc (line 1 2) 5 = vw 5 := h 5 (by simp)
+      revert h5
+      decide
+    · have e₁ := h₁.1
+      have e₂ := h₂.1
+      simp only [candidates_w, Finset.mem_singleton] at e₁ e₂
+      exact hne (e₁.trans e₂.symm)
+
 /-- The output relation of the read stage is the input relation of the batching stage. -/
 example (R : FoldingRound F17 (Fin 6) (0 + 1)) (A' : ℕ) (B : OracleBundle)
     (gword : ReadStmt R × B.Data → Fin 6 → Fin (2 ^ 0) → F17) :
@@ -219,8 +241,8 @@ example : (BatchSchedule.power F17 2).evasionProbBound = 1 / 17 := by
 
 /-! ## The stage theorems applied -/
 
-/-- The independent sampler on six positions with one query misses every set of fewer than `3`
-positions with fraction at most `2 / 6`. -/
+/-- For any fixed set of fewer than three positions, a uniform draw from the six positions lands in
+that set with probability at most `2 / 6`. -/
 theorem S1_miss_le : ∀ good : Finset (Fin 6), good.card < 3 →
     (S1.missCount good : ENNReal) / Fintype.card (Fin 1 → Fin 6) ≤
       ENNReal.ofReal (((2 / 6 : ℚ)) : ℝ) :=
