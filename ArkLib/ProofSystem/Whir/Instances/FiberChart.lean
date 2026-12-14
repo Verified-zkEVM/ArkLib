@@ -50,10 +50,10 @@ All maps of the chart are computable.
 * `Whir.FiberChart.card_agree_fiberWord`: two interleaved words agree at as many positions as the
   smooth words agree on fibers.
 * `Whir.FiberChart.fiberAgreement_add_blockDistance`: the fiber agreement and the block distance
-  of [ACFY24] add up to `2 ^ n`.
+  of [ACFY24], Definition 4.17, add up to `2 ^ n`.
 * `Whir.FiberChart.whirInRel_fiberWord_iff_constrained`: the input relation of WHIR on the chart
   of `f` holds exactly when the smooth codeword of the message lies in the constrained
-  Reed–Solomon code and agrees with `f` on at least `A` fibers.
+  Reed–Solomon code ([ACFY24], Definition 4.5) and agrees with `f` on at least `A` fibers.
 * `Whir.FiberChart.exists_whirInRel_full_iff`: at threshold `2 ^ n`, the relation has a witness
   exactly when `f` lies in the constrained Reed–Solomon code.
 * `Whir.FiberChart.mem_honestRel_fiberWord`: a word of the constrained Reed–Solomon code gives an
@@ -373,7 +373,7 @@ theorem card_agree_fiberWord (D : SmoothCosetFftDomain (k + n) F)
   congrArg card (filter_congr fun y _ => fiberWord_apply_eq_iff D f g y)
 
 /-- **Fiber agreement and block distance.** The fibers on which two words agree and the blocks on
-which they disagree ([ACFY24], Definition 4.17) partition the folded domain. -/
+which they disagree partition the folded domain. -/
 theorem fiberAgreement_add_blockDistance (D : SmoothCosetFftDomain (k + n) F)
     (f g : Fin (2 ^ (k + n)) → F) :
     fiberAgreement D f g + BlockRelDistance.blockDistance k D f g = 2 ^ n := by
@@ -411,8 +411,7 @@ theorem whirInRel_fiberWord_iff (D : SmoothCosetFftDomain (k + n) F) (A : ℕ)
 
 /-- **Constrained Reed–Solomon read-back of the input relation.** For `c ≤ n`, the input relation
 of WHIR on the chart of `f` holds exactly when the smooth codeword of the message lies in the
-constrained Reed–Solomon code of the claim ([ACFY24], Definition 4.5) and agrees with `f` on at
-least `A` fibers. -/
+constrained Reed–Solomon code of the claim and agrees with `f` on at least `A` fibers. -/
 theorem whirInRel_fiberWord_iff_constrained (D : SmoothCosetFftDomain (k + n) F) (hc : c ≤ n)
     (A : ℕ) (cl : LinearClaim F (k + c)) (f : Fin (2 ^ (k + n)) → F)
     (m : Fin (2 ^ (k + c)) → F) :
