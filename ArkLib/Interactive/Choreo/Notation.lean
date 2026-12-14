@@ -884,11 +884,17 @@ private structure Runs where
 private meta def Runs.empty (stale : Array (Name × String)) : Runs :=
   { outer := stale, cur := stale }
 
-/-- The stale names that an `outer` check of a consuming line sees: those before the stack and the
-variables of the stack. The message type of a send, its interface and the output statement are
-outside the stack, so they cannot mention its variables. -/
-private meta def Runs.outside (runs : Runs) : Array (Name × String) :=
-  runs.outer ++ runs.vars.map (·, proverRunDesc)
+/-- Reject an identifier in `stx` that refers to a variable of the stack `runs`, or to an earlier
+stale name in `runs.outer`. Variables of `runs` get a message naming `allowed` and `field`, since
+the line itself consumes the stack while `field` lies outside it; earlier stale names keep the
+ordinary `checkStale` error. -/
+private meta def checkOutside (runs : Runs) (stx : Syntax) (allowed field : String) :
+    MacroM Unit := do
+  for v in runs.vars do
+    if let some occ := findIdent v stx then
+      Macro.throwErrorAt occ s!"`{v.eraseMacroScopes}` is bound by the `prover runs` stack \
+        above. Only {allowed} can use it, not {field}."
+  checkStale runs.outer stx
 
 /-- The `ProbComp` that computes `result` after the stack `binds`: `pure result` for the empty
 stack, and `(fun pat => result) <$> e` for one line. For `k ≥ 2` lines, the earlier lines bind
@@ -1104,9 +1110,14 @@ private meta partial def expandSend (ctx : Ctx) (stx : Syntax) (runs : Runs)
   let e : Term := ⟨stx[if isOracle then 8 else 6]⟩
   let w' : Option Term := (optArg stx[if isOracle then 9 else 7] 2).map (⟨·⟩)
   checkFresh names a isOracle
-  checkStale runs.outside X
+  let allowed := if isOracle then
+      "the payload and `witness` clause of this `prover sends oracle` line"
+    else
+      "the payload and `witness` clause of this `prover sends` line"
+  checkOutside runs X allowed "its message type"
   if isOracle then
-    if let some I := optArg stx[6] 1 then checkStale runs.outside I
+    if let some I := optArg stx[6] 1 then
+      checkOutside runs I allowed "its `using` interface"
   let wnew : Term := w'.getD wit
   let result : Term ← if isOracle then `(($e, $wnew)) else `(⟨$e, $wnew⟩)
   let comp ← bindPure runs.binds result
@@ -1148,8 +1159,10 @@ private meta partial def expandRunsOutput (ctx : Ctx) (stx : Syntax) (runs : Run
   let e : Term := ⟨stx[1]⟩
   let M : Option Term := (optArg stx[2] 2).map (⟨·⟩)
   let some (w' : Term) := (optArg stx[3] 2).map (⟨·⟩) | Macro.throwErrorAt stx proverRunFollowMsg
-  checkStale runs.outside e
-  if let some M := M then checkStale runs.outside M
+  let allowed := "the `witness` clause of this `output` line"
+  checkOutside runs e allowed "its output statement"
+  if let some M := M then
+    checkOutside runs M allowed "its `oracles` clause"
   checkStale runs.cur w'
   let out ← match M with
     | some M => weakenMap M
@@ -1263,7 +1276,8 @@ private meta partial def expandRepeat (ctx : Ctx) (stx : Syntax) (rest : List Sy
   let W : Option Term := (optArg stx[10] 2).map (⟨·⟩)
   let p : Option Term := (optArg stx[11] 2).map (⟨·⟩)
   let body := stx[stx.getNumArgs - 1].getArgs.toList
-  for part in [some n.raw, optArg stx[5] 1, some T.raw] ++ [B, W, p].map (·.map (·.raw)) do
+  for part in [some i.raw, some n.raw, optArg stx[5] 1, some T.raw] ++
+      [B, W, p].map (·.map (·.raw)) do
     if let some part := part then checkStale ctx.stale part
   if ctx.extended then
     Macro.throwErrorAt stx "a `repeat` line cannot follow an oracle message of the block: end \
@@ -1272,7 +1286,7 @@ private meta partial def expandRepeat (ctx : Ctx) (stx : Syntax) (rest : List Sy
     | some t => `(fun ($i : ℕ) => $t)
     | none => `(Function.const ℕ _)
   let (names, stale) := endScope ctx.names ctx.stale
-  let (bodyTerm, bound) ← expandBody names stale body
+  let (bodyTerm, bound) ← expandBody (addPublic names i.getId) stale body
   if rest.isEmpty then
     Macro.throwErrorAt stx "a protocol ends with an `output` line or a `run` line, not with a \
       `repeat` line"
