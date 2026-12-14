@@ -1356,6 +1356,7 @@ public import ArkLib.ProofSystem.Sumcheck.BindingOrder
 public import ArkLib.ProofSystem.Sumcheck.Checked
 public import ArkLib.ProofSystem.Sumcheck.Codec
 public import ArkLib.ProofSystem.Sumcheck.CodecEvals
+public import ArkLib.ProofSystem.Sumcheck.CodecField
 public import ArkLib.ProofSystem.Sumcheck.CodecLoop
 public import ArkLib.ProofSystem.Sumcheck.CodecRound
 public import ArkLib.ProofSystem.Sumcheck.CodecSubsetLoop
@@ -1423,6 +1424,7 @@ public import ArkLib.Security.PrivateCoins
 public import ArkLib.ToCompPoly.Multilinear.Basic
 public import ArkLib.ToCompPoly.Multilinear.Collision
 public import ArkLib.ToCompPoly.Multilinear.NestedEvaluationTree
+public import ArkLib.ToCompPoly.Multilinear.Restriction
 public import ArkLib.ToCompPoly.Multilinear.Weight
 public import ArkLib.ToCompPoly.Multivariate.Eq
 public import ArkLib.ToCompPoly.Univariate.Arithmetic

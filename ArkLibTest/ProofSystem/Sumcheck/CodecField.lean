@@ -1,0 +1,287 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+import ArkLib.ProofSystem.Sumcheck.CodecField
+import CompPoly.Fields.Binary.Tower.Concrete.Basis
+import Mathlib.Algebra.Field.ZMod
+
+/-!
+# Field codecs: division by an arbitrary weight
+
+These checks exercise `Sumcheck.Codec.divCoeff` from `ArkLib.ProofSystem.Sumcheck.CodecField`,
+the codec that omits one coefficient and recovers it by dividing by the rule's weight on it.
+
+* **A nonzero weight other than `1`.** Over `ZMod 7` the Boolean rule puts weight `2` on `c₀`.
+  The cubic `3 + 5X + X² + 4X³` has claim `g(0) + g(1) = 3 + 13 = 2`, and `divCoeff 0` recovers
+  `c₀ = (2 − 10) / 2 = 3`, where `omitCoeff 0` would produce `6`. Gruen's rule at `α = 3` puts
+  weight `3` on `c₁`, and `divCoeff 1` recovers `c₁ = 5`.
+* **Characteristic two.** In `GF(4)`, Gruen's rule at the generator `α` puts weight `α` on `c₁`,
+  which is neither `0` nor `1`, and `divCoeff 1` recovers `c₁`. Over `ZMod 2` the Boolean rule
+  puts weight `2 = 0` on `c₀`, so `divCoeff 0` is not lawful and does not determine the rule.
+* **A zero weight.** The checked round over `oracleSummand (ZMod 2) 1` rejects a claim that
+  differs from the sent coefficients against their weights, and passes a claim equal to that sum.
+
+## Main definitions
+
+* `gZ7`, `gGF4`, `gZ2`: the round polynomials of the three fields.
+
+## Main results
+
+* The examples check the Boolean and Gruen rules over `ZMod 7`, Gruen's rule over `GF(4)`, and the
+  Boolean rule at zero weight over `ZMod 2`, including `Summand.roundWith` checks and axioms.
+
+## References
+
+* `ArkLib.ProofSystem.Sumcheck.CodecField`: the module under test, with the codec `divCoeff`, the
+  zero-weight cases and the rounds with `divCoeff`.
+-/
+
+namespace Sumcheck.CodecFieldTest
+
+open scoped ENNReal NNReal
+open CPoly Interactive Interaction OracleComp Sumcheck ConcreteBinaryTower
+open Sumcheck.Impl.Representation (Message evaluate)
+
+/-! ### Division by a nonzero weight over `ZMod 7` -/
+
+section ModSeven
+
+/-- `7` is prime, which gives `ZMod 7` its field structure. -/
+instance : Fact (Nat.Prime 7) := ⟨by decide⟩
+
+/-- The round polynomial `3 + 5X + X² + 4X³`. -/
+def gZ7 : Message (ZMod 7) 3 := Message.ofFn ![3, 5, 1, 4]
+
+/-- The Boolean rule over `ZMod 7`. -/
+abbrev bool7 : Rule (ZMod 7) 2 := Rule.grid ![0, 1]
+
+-- The weight of the Boolean rule on `c₀` is `2`, and `divCoeff 0` sends `(5, 1, 4)`.
+/-- info: true -/
+#guard_msgs in
+#eval bool7.coeffWeight (0 : Fin 4) == 2 &&
+  (Codec.divCoeff 0 : Codec (ZMod 7) 3).encode gZ7 0 == 5 &&
+  (Codec.divCoeff 0 : Codec (ZMod 7) 3).encode gZ7 1 == 1 &&
+  (Codec.divCoeff 0 : Codec (ZMod 7) 3).encode gZ7 2 == 4
+
+-- At the claim `2`, the verifier recovers `c₀ = (2 − (5 + 1 + 4)) / 2 = 3`, the round trip. The
+-- codec `omitCoeff 0` divides by `1` instead and gets `2 − 10 = 6`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let h := (Codec.divCoeff 0 : Codec (ZMod 7) 3).decode bool7 2
+    ((Codec.divCoeff 0 : Codec (ZMod 7) 3).encode gZ7)
+  let h' := (Codec.omitCoeff 0 : Codec (ZMod 7) 3).decode bool7 2
+    ((Codec.omitCoeff 0 : Codec (ZMod 7) 3).encode gZ7)
+  (List.range 4).all (fun j => h.val.coeff j == gZ7.val.coeff j) && h'.val.coeff 0 == 6
+
+-- Gruen's rule at `α = 3` has weight `3` on `c₁`. The claim is
+-- `(1 − 3) g(0) + 3 g(1) = −6 + 18 = 5`, and `divCoeff 1` recovers `c₁ = 5`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let ρ : Rule (ZMod 7) 2 := Rule.gruen 3
+  let h := (Codec.divCoeff 1 : Codec (ZMod 7) 3).decode ρ 5
+    ((Codec.divCoeff 1 : Codec (ZMod 7) 3).encode gZ7)
+  ρ.coeffWeight (1 : Fin 4) == 3 && ρ.apply gZ7 == 5 && h.val.coeff 1 == 5 &&
+    (List.range 4).all (fun j => h.val.coeff j == gZ7.val.coeff j)
+
+/-- **`divCoeff 0` is lawful for the Boolean rule over `ZMod 7`**, since `2 ≠ 0`. -/
+example : (Codec.divCoeff 0 : Codec (ZMod 7) 3).Lawful bool7 :=
+  (Codec.divCoeff_lawful_boolean_iff 0).mpr (Or.inr (by decide))
+
+/-- The weight of Gruen's rule at `3` over `ZMod 7` on `c₁` is `3`. -/
+theorem gruen7_weight : (Rule.gruen (3 : ZMod 7)).coeffWeight (1 : Fin 4) = 3 :=
+  Rule.coeffWeight_gruen_of_ne_zero _ (by decide)
+
+/-- **`divCoeff 1` determines Gruen's rule at `3` over `ZMod 7`**, since the weight `3 ≠ 0`. -/
+example : (Codec.divCoeff 1 : Codec (ZMod 7) 3).Determines (Rule.gruen 3) :=
+  (Codec.divCoeff_determines_iff 1 _).mpr (by rw [gruen7_weight]; decide)
+
+end ModSeven
+
+/-! ### Division by `α` in `GF(4)` -/
+
+section Gf4
+
+/-- The field with four elements, as the first level of the binary tower. -/
+abbrev GF4 := ConcreteBTField 1
+
+/-- The generator `α` of `GF(4)`, with `α² = α + 1`. -/
+abbrev α : GF4 := Z 1
+
+/-- The round polynomial `1 + αX + (α + 1)X²` over `GF(4)`. -/
+def gGF4 : Message GF4 2 := Message.ofFn ![1, α, α + 1]
+
+-- The field is of characteristic two, `α² = α + 1`, and `α ≠ 0, 1`.
+/-- info: true -/
+#guard_msgs in
+#eval α * α == α + 1 && (1 : GF4) + 1 == 0 && α ≠ 0 && α ≠ 1
+
+/-- Gruen's rule at `α` over `GF(4)`: weight `1` on `c₀` and `α` on `c₁` and `c₂`. -/
+abbrev gruenα : Rule GF4 2 := Rule.gruen α
+
+-- `divCoeff 1` recovers `c₁ = α` from the claim by dividing by the weight `α`, which is neither
+-- `0` nor `1`: the decoded polynomial is `g`, and `omitCoeff 1` does not recover it.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let C : Codec GF4 2 := Codec.divCoeff 1
+  let h := C.decode gruenα (gruenα.apply gGF4) (C.encode gGF4)
+  let h' := (Codec.omitCoeff 1 : Codec GF4 2).decode gruenα (gruenα.apply gGF4)
+    ((Codec.omitCoeff 1 : Codec GF4 2).encode gGF4)
+  gruenα.coeffWeight (1 : Fin 3) == α &&
+    (List.range 3).all (fun j => h.val.coeff j == gGF4.val.coeff j) && h'.val.coeff 1 != α
+
+/-- **`divCoeff 1` is lawful for Gruen's rule at `α` over `GF(4)`**: the weight is `α ≠ 0`. -/
+example : (Codec.divCoeff 1 : Codec GF4 2).Lawful gruenα :=
+  (Codec.divCoeff_lawful_gruen_iff α 1).mpr (Or.inr (by decide))
+
+/-- The weight of Gruen's rule at `α` over `GF(4)` on `c₁` is `α`. -/
+theorem gruenα_weight : gruenα.coeffWeight (1 : Fin 3) = α :=
+  Rule.coeffWeight_gruen_of_ne_zero _ (by decide)
+
+/-- **`divCoeff 1` determines Gruen's rule at `α` over `GF(4)`**. -/
+example : (Codec.divCoeff 1 : Codec GF4 2).Determines gruenα :=
+  (Codec.divCoeff_determines_iff 1 _).mpr (by rw [gruenα_weight]; decide)
+
+end Gf4
+
+/-! ### A zero weight over `ZMod 2` -/
+
+section ZeroWeight
+
+/-- The round polynomial `X` over `ZMod 2`. -/
+def gZ2 : Message (ZMod 2) 1 := Message.ofFn ![0, 1]
+
+/-- The Boolean rule over `ZMod 2`. -/
+abbrev bool2 : Rule (ZMod 2) 2 := Rule.grid ![0, 1]
+
+-- The weight on `c₀` is `2 = 0`, and `divCoeff 0` sends `c₁ = 1`. It divides by `0`, so it
+-- decodes `c₀ = 0` at every claim, and the decoded polynomial `X` sums to `1` whatever the claim.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let C : Codec (ZMod 2) 1 := Codec.divCoeff 0
+  bool2.coeffWeight (0 : Fin 2) == 0 &&
+    (List.range 2).all fun t =>
+      let h := C.decode bool2 (t : ZMod 2) (C.encode gZ2)
+      h.val.coeff 0 == 0 && h.val.coeff 1 == 1 && bool2.apply h == 1
+
+/-- The weight of the Boolean rule over `ZMod 2` on `c₀` is `2 = 0`. -/
+theorem bool2_weight : bool2.coeffWeight (0 : Fin 2) = 0 := by
+  rw [Rule.coeffWeight_boolean_zero]
+  decide
+
+/-- **`divCoeff 0` is not lawful for the Boolean rule over `ZMod 2`**: the weight on `c₀` is `0`. -/
+example : ¬ (Codec.divCoeff 0 : Codec (ZMod 2) 1).Lawful bool2 :=
+  Codec.divCoeff_not_lawful_of_eq_zero 0 _ bool2_weight
+
+/-- **`divCoeff 0` does not determine the Boolean rule over `ZMod 2`**: a decoder with the check
+removed accepts a polynomial that does not sum to the claim. -/
+example : ¬ (Codec.divCoeff 0 : Codec (ZMod 2) 1).Determines bool2 :=
+  Codec.divCoeff_not_determines_of_eq_zero 0 _ bool2_weight
+
+/-- Over `ZMod 2`, `divCoeff j` for the Boolean rule is lawful exactly when `j ≠ 0`. -/
+example (j : Fin 2) : (Codec.divCoeff j : Codec (ZMod 2) 1).Lawful bool2 ↔ j ≠ 0 := by
+  rw [Codec.divCoeff_lawful_boolean_iff]
+  simp [show (2 : ZMod 2) = 0 by decide]
+
+/-- At weight zero, `Summand.roundWith` with `divCoeff 0` rejects the claim `0` when the sent
+coefficient `c₁ = 1` sums to `1 ≠ 0`. -/
+example (o : ((oracleSummand (ZMod 2) 1).Oracle 1).Data) (r : ZMod 2) :
+    (((oracleSummand (ZMod 2) 1).roundWith ![0, 1] (Codec.divCoeff 0) 0 Unit (0, ())).eval
+      o ⟨![1], r, ⟨⟩⟩).1 = [⟨"sum", false⟩] := by
+  refine Summand.check_roundWith_divCoeff_of_eq_zero _ _ 0 bool2_weight 0 Unit 0 () o ![1] r ?_
+  simp [Rule.coeffWeight_boolean_of_ne_zero]
+
+end ZeroWeight
+
+/-! ### Axioms of the main theorems -/
+
+/--
+info: 'Sumcheck.Codec.divCoeff_decode_encode' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Codec.divCoeff_decode_encode
+
+/--
+info: 'Sumcheck.Codec.divCoeff_lawful_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Codec.divCoeff_lawful_iff
+
+/--
+info: 'Sumcheck.Codec.divCoeff_determines_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Codec.divCoeff_determines_iff
+
+/--
+info: 'Sumcheck.Codec.divCoeff_not_determines_of_eq_zero' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Codec.divCoeff_not_determines_of_eq_zero
+
+/--
+info: 'Sumcheck.Summand.check_roundWith_divCoeff_of_eq_zero' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Summand.check_roundWith_divCoeff_of_eq_zero
+
+/--
+info: 'Sumcheck.Codec.divCoeff_decode_coeff_self' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Codec.divCoeff_decode_coeff_self
+
+/--
+info: 'Sumcheck.Codec.divCoeff_lawful_boolean_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Codec.divCoeff_lawful_boolean_iff
+
+/--
+info: 'Sumcheck.Codec.divCoeff_lawful_gruen_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Codec.divCoeff_lawful_gruen_iff
+
+/--
+info: 'Sumcheck.Summand.roundWith_divCoeff_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Summand.roundWith_divCoeff_perfectlyComplete
+
+/--
+info: 'Sumcheck.Summand.roundWith_divCoeff_rbrSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.Summand.roundWith_divCoeff_rbrSoundness
+
+/--
+info: 'Sumcheck.WeightedSummand.roundWith_divCoeff_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.WeightedSummand.roundWith_divCoeff_perfectlyComplete
+
+/--
+info: 'Sumcheck.WeightedSummand.roundWith_divCoeff_rbrSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.WeightedSummand.roundWith_divCoeff_rbrSoundness
+
+end Sumcheck.CodecFieldTest
