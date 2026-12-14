@@ -853,8 +853,6 @@ public import ArkLib.Interactive.Choreo.AttachWitness
 public import ArkLib.Interactive.Choreo.Basic
 public import ArkLib.Interactive.Choreo.BindLaws
 public import ArkLib.Interactive.Choreo.CheckedSteps
-public import ArkLib.Interactive.Choreo.CheckedSteps
-public import ArkLib.Interactive.Choreo.CheckedSteps
 public import ArkLib.Interactive.Choreo.Completeness
 public import ArkLib.Interactive.Choreo.CompletenessError
 public import ArkLib.Interactive.Choreo.Composition
@@ -867,8 +865,6 @@ public import ArkLib.Interactive.Choreo.Knowledge
 public import ArkLib.Interactive.Choreo.KnowledgeBadEvents
 public import ArkLib.Interactive.Choreo.Lift
 public import ArkLib.Interactive.Choreo.MeasuredKnowledge
-public import ArkLib.Interactive.Choreo.Notation
-public import ArkLib.Interactive.Choreo.Notation
 public import ArkLib.Interactive.Choreo.Notation
 public import ArkLib.Interactive.Choreo.Projection
 public import ArkLib.Interactive.Choreo.Public
