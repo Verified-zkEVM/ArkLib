@@ -55,13 +55,13 @@ through unchanged.
 * `Choreo.sendDecoded M' enc dec msg k`: the prover sends its first message `m : M` encoded as
   `enc s m : M'`. The verifier decodes a wire message `m'` as `dec s m'` and continues with the
   script `k s (dec s m')`. `Choreo.sendFirst M msg k` is the same script without encoding.
-  `sendDecoded` samples the message and next state together, then sends the encoding and installs
+  `sendDecoded` draws the message and next state together, then sends the encoding and installs
   the new state.
 
   ```
   protocol
     input s, oracles o, witness p
-    prover samples (m, p') ← msg s p o
+    prover runs (m, p') ← msg s p o
     prover sends m' : M' := enc s m, witness p'
     run fun s => k s (dec s m')
   ```
@@ -559,12 +559,20 @@ variable {In Out : OracleBundle} {StmtIn StmtOut P P' Q M : Type} {rest : Oracle
 first message `m : M` and its next private state `p'` with the randomized `msg`, and sends the
 encoding `enc s m : M'`. The verifier decodes the wire message `m'` as `dec s m'` and the script
 continues with `k s (dec s m')`. The rest of the protocol `rest` does not depend on the message.
+
+Both parties continue on the decoded branch `k s (dec s m')`. The prover does not keep the
+continuation `k s m` of its original message. This differs from the leanVM script, where the
+decoding changes only the first wire message and the honest prover keeps its original
+continuation. The two agree when `dec s (enc s m) = m`, the left-inverse hypothesis of
+`sendDecoded_perfectlyComplete`. Without it, a continuation that reads the decoded message can
+give the honest run a different transcript. This does not affect the verifier's security.
+
 The script reads
 
 ```
 protocol
   input s, oracles o, witness p
-  prover samples (m, p') ← msg s p o
+  prover runs (m, p') ← msg s p o
   prover sends m' : M' := enc s m, witness p'
   run fun s => k s (dec s m')
 ```
@@ -576,7 +584,7 @@ def sendDecoded (M' : Type) (enc : StmtIn → M → M') (dec : StmtIn → M' →
     OracleScript StmtIn In StmtOut Out (OracleProtocolSpec.message M' fun _ => rest) P Q :=
   protocol
     input s, oracles o, witness p
-    prover samples (m, p') ← msg s p o
+    prover runs (m, p') ← msg s p o
     prover sends m' : M' := enc s m, witness p'
     run fun s => k s (dec s m')
 
@@ -586,7 +594,7 @@ encoding and decoding. The script reads
 ```
 protocol
   input s, oracles o, witness p
-  prover samples (m, p') ← msg s p o
+  prover runs (m, p') ← msg s p o
   prover sends m : M := m, witness p'
   run fun s => k s m
 ```
@@ -596,7 +604,7 @@ abbrev sendFirst (M : Type) (msg : StmtIn → P → In.Data → ProbComp (M × P
     OracleScript StmtIn In StmtOut Out (OracleProtocolSpec.message M fun _ => rest) P Q :=
   protocol
     input s, oracles o, witness p
-    prover samples (m, p') ← msg s p o
+    prover runs (m, p') ← msg s p o
     prover sends m : M := m, witness p'
     run fun s => k s m
 
