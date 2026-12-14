@@ -5,7 +5,8 @@
 **Scope:** The names of the steps of `Choreo` (`ArkLib/Interactive/Choreo/Basic.lean`) and of
 `VerifierComp` (`ArkLib/Interactive/Choreo/Context.lean`), and the `protocol` notation
 (`ArkLib/Interactive/Choreo/Notation.lean`), which writes a `Choreo` script one step per line.
-The tests are in `ArkLibTest/Interactive/Choreo/Notation.lean`. The library writes
+The tests are in `ArkLibTest/Interactive/Choreo/Notation.lean` and
+`ArkLibTest/Interactive/Choreo/NotationProver.lean`. The library writes
 `Sumcheck.Summand.round` (`ArkLib/ProofSystem/Sumcheck/Round.lean`,
 [D14](D14-sumcheck-summands.md)) in the notation. Section 9 lists intended work (not existing).
 
@@ -94,8 +95,11 @@ witness) and `data` is the data of the oracles in scope.
 |---|---|
 | `input pat, oracles F, witness w` | `fun pat => withInputOracles fun F => k` |
 | `input pat, oracles F : B, witness w : W` | `fun pat => withInputOracles (In := B) (P := W) fun F => k` |
-| `prover sends oracle g : X using I := e` | `Choreo.sendOracle X I (fun w data => pure (e, w)) fun g => k` |
-| `prover sends a : X := e` | `Choreo.send X (fun w data => pure ⟨e, w⟩) fun a => k` |
+| `prover sends oracle g : X using I := e, witness w'` | `Choreo.sendOracle X I (fun w data => pure (e, w')) fun g => k` |
+| `prover sends a : X := e, witness w'` | `Choreo.send X (P' := fun _ => _) (fun w data => pure ⟨e, w'⟩) fun a => k` |
+| `prover updates witness := e` | `Choreo.proverUpdate (fun w data => pure e) k` |
+| `prover updates witness ← e` | `Choreo.proverUpdate (fun w data => e) k` |
+| `prover runs pat ← e₀` (above a consuming line) | binds `e₀ : ProbComp _` into the consuming line below (see below) |
 | `verifier sends challenge r : C` | `Choreo.challenge C fun r => k` |
 | `verifier queries a := h q` | `Choreo.verifierRun (VerifierComp.query h q) fun a => k` |
 | `verifier queries a i := h q for i < n` | `Choreo.verifierRun (VerifierComp.ofFn n fun (i : Fin n) => VerifierComp.query h q) fun a => k` |
@@ -103,10 +107,27 @@ witness) and `data` is the data of the oracles in scope.
 | `verifier checks "name" : φ` | `Choreo.check "name" (decide φ) k` |
 | `output e, oracles M, witness e'` | `Choreo.proverUpdate (fun w data => pure e') (Choreo.finish M.weaken (pure e))` |
 
-A *move* is a `prover sends`, `verifier sends challenge`, `run` or `repeat` line. A `run` or
-`repeat` line counts as a move even when the script it runs sends nothing. The final computation
-`decision` is the suffix of the block that ends in the `output` line and contains no move. In that
-suffix, a query or check line becomes a step of `decision`, and the steps end in `pure e`:
+One or more consecutive `prover runs patᵢ ← eᵢ` lines form a stack consumed by the line immediately
+below it: a `prover sends`, `prover sends oracle` or `prover updates witness` line, or an `output`
+line with a `witness` clause. The stack runs the computations in order inside that single step's
+prover function. When the consuming line gives a pure result `r` (`⟨e, w'⟩`, `(e, w')`, the `e` of
+`prover updates witness := e`, or the `w'` of `output ..., witness w'`), earlier runs bind with
+`>>=` and the last maps with `<$>`:
+`e₁ >>= fun pat₁ => … eₖ₋₁ >>= fun patₖ₋₁ => (fun patₖ => r) <$> eₖ`. For
+`prover updates witness ← e`, every run binds with `>>=` and the chain ends in `e`. A
+`prover updates witness` line sends nothing, may change the witness type, and keeps the witness
+name for the lines below. See `ArkLib/Interactive/Choreo/Notation.lean` for the exact rules.
+
+A *move* is a `prover sends`, `prover runs`, `prover updates witness`, `verifier sends challenge`,
+`run` or `repeat` line. A `run` or `repeat` line counts as a move even when the script it runs
+sends nothing. The final computation `decision` is the suffix of the block that ends in the
+`output` line and contains no move. A bare `output e, oracles M, witness e'` line creates no move
+boundary of its own: queries and checks after the previous move stay inside `decision`, and the
+`witness e'` clause wraps `Choreo.finish` in `Choreo.proverUpdate`. By contrast, a
+`prover updates witness` line or a `prover runs` stack immediately above `output` is a move, so
+earlier queries and checks become `Choreo.verifierRun` and `Choreo.check` steps outside `decision`.
+In the final suffix, a query or check line becomes a step of `decision`, and the steps end in
+`pure e`:
 
 - a query line becomes `VerifierComp.query h q >>= fun a => …`;
 - a query line over `i < n` becomes the same with `VerifierComp.ofFn`;
@@ -125,10 +146,15 @@ their answers to follow the script to `finish`, and it reruns the queries of eac
 get them. It skips `decision` and with it the queries after the last move. Scripts should
 therefore put queries after the last move when they can. A block whose last line is a `run` line
 has no `decision` of its own. Therefore the queries of the block before that line are replayed,
-even if the script it runs sends nothing. For example, take a block that
-queries its input oracle at `1` and passes the oracle on. If it ends in `output`, a later query at
-`3` to its output oracle reads `[3]`. If it ends in a `run` line of a script with no messages, the
-same query reads `[1, 3]`.
+even if the script it runs sends nothing. The same holds for queries before a
+`prover updates witness` line (even an identity update `prover updates witness := w`) or before a
+`prover runs` stack immediately above `output`: both create a move boundary and move earlier
+queries out of `Choreo.finish` into `Choreo.verifierRun`. By contrast, a bare
+`output ..., oracles f, witness w` creates no move boundary. For example, take a block that
+queries its input oracle at `1` and passes the oracle on. If it ends in a bare `output` (with or
+without `, witness w`), a later query at `3` to its output oracle reads `[3]`. If a
+`prover updates witness` line, a `prover runs` stack above `output`, or a `run` line of a script
+with no messages follows the query at `1`, the same query at `3` reads `[1, 3]`.
 
 ### Running other scripts
 
@@ -314,6 +340,9 @@ Batched FRI (`Fri.batchedFri`) is two `run` lines, `run batchRound G` and then
 Optional parts:
 
 - `using I` may be left out when `X` has an `OracleInterface` instance.
+- The `witness w'` clause of a `prover sends` or `prover sends oracle` line sets the prover's
+  private state after the move, possibly to a new type, keeping the state's name for later lines.
+  Without it, the state stays unchanged (`w'` is `w`).
 - A query line may give the answer type, `verifier queries a : T := h q`. A query line over `i < n`
   may give the type of each answer, `verifier queries a i : T := h q for i < n`, where `T` may
   depend on `i`. The answers then have type `(i : Fin n) → T`.
@@ -323,8 +352,9 @@ Optional parts:
 - Without `oracles` on the `input` line, the input oracles are not named. Without `oracles` on the
   `output` line, the output oracles are the empty bundle (`OracleMap.toEmpty`).
 - Without `witness` on the `input` line, the prover's private state is not named, and prover
-  expressions cannot refer to it by name. Without `witness` on the `output` line, the prover's
-  private state at the end is its state at the start.
+  expressions cannot refer to it by name. Without `witness` on the `output` line, the prover keeps
+  its current private state, including any updates (and type changes) from earlier `prover sends`
+  or `prover updates witness` lines.
 - The `oracles` and `witness` clauses of an `input` line, of a `run` line and of an `input` line
   after a loop may give types, as binders do in Lean: `input pat, oracles F : B, witness w : W`.
   `B` is the bundle of the oracles and `W` the type of the prover's private state. The types
@@ -350,21 +380,33 @@ ordinary identifiers. `protocol` is a scoped keyword: it parses only where
 
 The names of oracles and of the witness mean different things to the two parties.
 
-- In a prover expression (the `:= e` of a `prover sends` line and the `witness e'` of the `output`
-  line), an oracle name stands for the oracle's contents. The prover function reads them from the
-  data of the oracles in scope, `let f := (OracleMap.weaken f).f data`, for each oracle whose name
-  occurs in the expression.
-- In a verifier line and in the `oracles M` clause, an oracle name stands for query access: an
-  `OracleMap` from the oracles in scope, which the verifier can query but cannot read.
+- In a prover expression (the computation of a `prover runs` line, the expression of a
+  `prover updates witness` line, the `:= e` and `witness w'` of a `prover sends` line, and the
+  `witness e'` of the `output` line), an oracle name stands for the oracle's contents. The prover
+  function reads them from the data of the oracles in scope,
+  `let f := (OracleMap.weaken f).f data`, for each oracle whose name occurs in the expression.
+- In a verifier line, in the `oracles M` clause of `output` and in the `using M` clause of `run`,
+  an oracle name stands for query access: an `OracleMap` from the oracles in scope, which the
+  verifier can query but cannot read.
 - The witness is bound only in prover expressions.
+
+The variables bound by a `prover runs` stack are visible only in later lines of the stack and in
+the payload, `witness` clause and message-name rebinding of the immediately following consuming
+line. The message type `X` and `using I` interface of a send line, and the output statement and
+`oracles M` clause of an `output` line, lie outside the stack and cannot mention its variables. A
+`prover runs` variable cannot reuse an oracle or witness name, and stays stale in later lines
+(unless rebound as the message of a `prover sends` line or in a later `prover runs` stack),
+including after a `repeat` body.
 
 A name that rebinds an oracle or the witness would refer to the private value in prover expressions
 and to a public value in verifier lines. The macro therefore rejects a script in which an oracle or
 the witness has the name of anything else the script introduces (an input variable, a message, a
-challenge, a query answer, the result of a `verifier runs` line, another oracle), whichever comes
-first. The index of a query line is bound in that line only. It cannot have the name of an oracle
-or of the witness already in scope. Public names may be reused. A later message or challenge with
-the name of an earlier one shadows it for both parties, as in ordinary Lean.
+challenge, a query answer, the result of a `verifier runs` line, a `repeat` loop counter in its
+body, another oracle), whichever comes first. The index of a query line is bound in that line only.
+It cannot have the name of an oracle or of the witness already in scope. The counter of a `repeat`
+line is a public name inside its body and is out of scope in the loop's tail. Public names may be
+reused. A later message or challenge with the name of an earlier one shadows it for both parties,
+as in ordinary Lean.
 
 The clauses of the `output` line see different names. The output statement `e` is the result of
 `decision`. It sees the answers of the queries and the results of the `verifier runs` lines after
@@ -489,8 +531,10 @@ clause, and malformed scripts, also when another macro writes the script.
    needs no interface. A named instance for `Message R deg` would remove the clause.
 3. **The leak error names `f.f`**, because the data map of `OracleMap` is a field named `f`.
    Renaming the fields `f`, `impl` and `law` would make the message clearer.
-4. **Uncovered steps.** The notation does not yet cover prover randomness, prover-state updates
-   before the `output` line, or several named input oracles. Each needs one more row of the table.
+4. **Uncovered steps.** The notation does not yet cover several named input oracles, which needs
+   one more row of the table. (Prover randomness and pre-output prover-state updates are covered by
+   `prover runs`, `prover updates witness` and the `witness w'` clause of `prover sends`; see
+   section 4.)
 5. **Query lines and `simp`.** `VerifierComp.eval_ofFn` states the checks and results of a query
    line over `i < n`, and `VerifierComp.eval_ofFn_of_checks_eq_nil` covers queries, which make no
    checks. The side condition `∀ i, … = []` of the second lemma holds by `fun _ => rfl` for a
