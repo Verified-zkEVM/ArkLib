@@ -130,7 +130,6 @@ def highPart {n ℓ : ℕ} (m : Fin (n + ℓ) → F) : Fin ℓ → F :=
 
 omit [Field F] in
 /-- `lowPart` and `highPart` are the two components of `(Fin.appendEquiv n ℓ).symm`. -/
-omit [Field F] in
 theorem appendEquiv_symm_eq_lowPart_highPart {n ℓ : ℕ} (m : Fin (n + ℓ) → F) :
     (Fin.appendEquiv n ℓ).symm m = (lowPart m, highPart m) := rfl
 
