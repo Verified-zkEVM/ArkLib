@@ -788,7 +788,7 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 
 /-- info: 'Whir.binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
+#guard_msgs (whitespace := lax) in
 #print axioms binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources
 
 /-- info: 'Whir.binaryAffine_srKnowledgeSoundnessWithResources'
