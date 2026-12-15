@@ -59,6 +59,10 @@ at zero rows, the virtual old word is `vword`, and its threshold is `A`.
 
 ## Implementation notes
 
+* **The `MultiCandidate` disjunct.** On an input with two candidates the relations of this file
+  hold at every witness, so the theorems here say nothing about such an input. The level proof
+  discharges the disjunct at the out-of-domain sample (see the implementation notes of
+  `Security/Candidates.lean`).
 * **Closeness.** `CloseTo` counts the agreements of `C₀.enc m` with the virtual word directly. The
   candidates of the old code at zero rows live on `Fin (2 ^ (0 + n))`, and `0 + n` is not `n` for
   a variable `n`, so `m ∈ candidates C₀ 0 A _` needs a cast of the message

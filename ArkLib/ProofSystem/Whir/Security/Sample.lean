@@ -728,7 +728,9 @@ theorem oodSeqUniqueKnowledgeStateFunction_extractAlong (s : ℕ) (hidx : Covers
 variable [SampleableType Chal]
 
 /-- **The errors of `oodSeq`**: the error `e` at the challenge of step `0` of the loop, and `0` at
-the challenges of the other steps. -/
+the challenges of the other steps. The error does not improve with `s`: a sequential
+round-by-round proof pays the one-sample bound once, while `oodBlock` draws its `s` points in one
+challenge and gets the `s`-th power, as in [ACFY24], Lemma 4.25. -/
 def oodSeqError (s : ℕ) (e : ℝ≥0∞) :
     ChallengeNode oracleRoles (oodSeqSpec F Chal s idx.length) → ℝ≥0∞ :=
   repeatNodes (M := fun _ => ℝ≥0∞) s OracleProtocolSpec.done
