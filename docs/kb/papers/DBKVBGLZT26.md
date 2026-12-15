@@ -11,6 +11,7 @@ related_modules:
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
+  - ArkLib/ProofSystem/VanishingCheck/DigitRange.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean
@@ -60,6 +61,13 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   (`Verifier.coordinateWiseSpecialSoundWith_toBlock_iff`).
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean)
   reads a tree of a layout as a structured `Rewinding.VecTree`.
+- [Digit range](../../../ArkLib/ProofSystem/VanishingCheck/DigitRange.lean) pairs the
+  roots of the balanced alphabet as in (79). Products are evaluated at Boolean
+  positions before interpolation. For (80), one invalid digit bounds the passing
+  probability by the number of variables divided by the field size. Distinct binary
+  branches at every level suffice to recover the pointwise range statement in
+  Lemma 10.37(i). This assumes the weighted identities on the tree. The individual
+  sum-check stages and their extraction costs remain open.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean)
   relates a block to VCVio's block finder: a family of `1 + ∑ u, (k u - 1)` points is a star
   exactly when its image is a block star (`isBlockSpecialSoundFamily_iff_isBlockSpecialSound`),
