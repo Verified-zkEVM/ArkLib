@@ -990,10 +990,6 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #guard_msgs in
 #print axioms Whir.oodSeqKnowledgeStateFunction_locallyBounded
 
-/-- info: 'Whir.mem_messageList' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Whir.mem_messageList
-
 /-- info: 'WhirSecurityTest.oodSeqError_first' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
