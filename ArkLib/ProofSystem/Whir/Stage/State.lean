@@ -90,6 +90,11 @@ theorem castMsg_rfl (m : Fin (2 ^ n) → F) : castMsg rfl m = m := rfl
 
 variable [Field F]
 
+/-- The cast `Whir.castMessageBits` of the data layer is the case
+`j + c + 1 = (j + 1) + c` of `castMsg`. -/
+theorem castMessageBits_eq_castMsg {c : ℕ} (j : ℕ) (m : Fin (2 ^ (j + c + 1)) → F) :
+    castMessageBits j m = castMsg (Nat.add_right_comm j c 1) m := rfl
+
 /-- The same claim on `n'` bits, for `n = n'`. -/
 def LinearClaim.cast (h : n = n') (cl : LinearClaim F n) : LinearClaim F n' :=
   h ▸ cl
@@ -121,12 +126,11 @@ instance [DecidableEq F] (cls : List (LinearClaim F n)) (m : Fin (2 ^ n) → F) 
     Decidable (AllHold cls m) :=
   inferInstanceAs (Decidable (∀ cl ∈ cls, cl.Holds m))
 
-/-- The claims of two lists hold together exactly when they hold in each list. -/
+/-- The claims of two lists hold together exactly when they hold in each list. This is
+`List.forall_mem_append`, stated for `AllHold`, which does not unfold under `rw`. -/
 theorem allHold_append (cls cls' : List (LinearClaim F n)) (m : Fin (2 ^ n) → F) :
-    AllHold (cls ++ cls') m ↔ AllHold cls m ∧ AllHold cls' m := by
-  simp only [AllHold, List.mem_append]
-  exact ⟨fun h => ⟨fun cl hc => h cl (Or.inl hc), fun cl hc => h cl (Or.inr hc)⟩,
-    fun h cl hc => hc.elim (h.1 cl) (h.2 cl)⟩
+    AllHold (cls ++ cls') m ↔ AllHold cls m ∧ AllHold cls' m :=
+  List.forall_mem_append
 
 /-- The claim of weight zero and value zero, which holds on every message. -/
 def LinearClaim.zero : LinearClaim F n :=

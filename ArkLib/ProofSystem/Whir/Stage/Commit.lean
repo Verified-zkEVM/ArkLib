@@ -128,6 +128,10 @@ def lowPart {n ℓ : ℕ} (m : Fin (n + ℓ) → F) : Fin n → F :=
 def highPart {n ℓ : ℕ} (m : Fin (n + ℓ) → F) : Fin ℓ → F :=
   fun j => m (Fin.natAdd n j)
 
+/-- `lowPart` and `highPart` are the two components of `(Fin.appendEquiv n ℓ).symm`. -/
+theorem appendEquiv_symm_eq_lowPart_highPart {n ℓ : ℕ} (m : Fin (n + ℓ) → F) :
+    (Fin.appendEquiv n ℓ).symm m = (lowPart m, highPart m) := rfl
+
 /-- **The protocol spec of `commitOverflow`**: one oracle message, the interleaved word with `k'`
 row bits, then one clear message of `ℓ` coefficients. -/
 abbrev commitOverflowSpec (F : Type) (ι' : Type) (k' ℓ : ℕ) : OracleProtocolSpec :=
