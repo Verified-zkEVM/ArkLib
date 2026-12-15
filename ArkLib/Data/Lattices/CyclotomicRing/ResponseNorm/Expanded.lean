@@ -97,4 +97,17 @@ theorem expandedEnergy_eq_energy [NeZero q] (b : ℕ) (segment : U → T) (D : U
   intro t a a' h
   exact valMinAbs_planeClaim _ D B a a' _ hdigit (hshort t a a' h) (hclaim t a a' h)
 
+/-- Upper triangle claims on residue digits recover the energy of their centered lifts.
+Only the segment inner products must fit in the centered interval. -/
+theorem expandedEnergy_eq_centered_energy [NeZero q] (b : ℕ) (segment : U → T)
+    (w : U → Fin d → ZMod q) (B : Fin d → ℕ) (p : T → Fin d → Fin d → ZMod q)
+    (hD : ∀ u a, (w u a).valMinAbs.natAbs ≤ B a)
+    (hshort : ∀ t a a', a ≤ a' →
+      2 * ((Finset.univ.filter fun u ↦ segment u = t).card * B a * B a') < q)
+    (hclaim : ∀ t a a', a ≤ a' →
+      p t a a' = ∑ u with segment u = t, w u a * w u a') :
+    expandedEnergy b p = energy b (fun u a ↦ (w u a).valMinAbs) := by
+  refine expandedEnergy_eq_energy b segment _ B p hD hshort ?_
+  simpa only [ZMod.coe_valMinAbs] using hclaim
+
 end ArkLib.Lattices.CyclotomicModulus.ResponseNorm

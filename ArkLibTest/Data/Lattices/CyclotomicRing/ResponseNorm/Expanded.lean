@@ -17,7 +17,7 @@ Parts of this file were produced with OpenAI Codex.
 
 namespace ArkLib.Lattices.CyclotomicModulus.ResponseNorm
 
-private def digits (_ : Unit) (a : Fin 2) : ℤ := if a = 0 then -1 else 1
+private def digits (_ : Unit) : Fin 2 → ZMod 7 := ![6, 1]
 
 private def claims (_ : Unit) (a a' : Fin 2) : ZMod 7 :=
   if a = a' then 1 else if a < a' then -1 else 0
@@ -26,8 +26,8 @@ example : (claims () 0 1).valMinAbs = -1 := by decide
 
 example : expandedEnergy 4 claims = 9 := by decide
 
-example : expandedEnergy 4 claims = energy 4 digits := by
-  exact expandedEnergy_eq_energy 4 (fun _ => ()) digits (fun _ => 1) claims
+example : expandedEnergy 4 claims = energy 4 (fun u a ↦ (digits u a).valMinAbs) :=
+  expandedEnergy_eq_centered_energy 4 (fun _ ↦ ()) digits (fun _ ↦ 1) claims
     (by decide) (by decide) (by decide)
 
 example : (∑ _ : Unit, (2 : ZMod 7) * 2).valMinAbs ≠ ∑ _ : Unit, (2 : ℤ) * 2 := by

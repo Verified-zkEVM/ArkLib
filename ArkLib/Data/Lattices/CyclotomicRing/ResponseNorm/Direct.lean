@@ -15,14 +15,14 @@ first. The caller supplies the digits in coefficient order after checking the wi
 The modular sum runs over those coefficients, omitting any zero padding. The schedule bounds
 both the integer sum and the decoded claim below the modulus, so their residues determine them.
 
-Parts of this file were produced with OpenAI Codex.
-
 ## References
 
 * [Dao, Q., Bodaghi, O., Khajehpour, A., Vitto, G., Badakhshan, M., Georghiades, M.,
     Liu, F., Zhang, J., and Thaler, J., *Akita: A High-Performance Lattice-Based
     Polynomial Commitment Scheme*][DBKVBGLZT26], §6.2, equations (81)–(85), Lemma 6.3,
     and the centered bound in (184).
+
+Parts of this file were produced with OpenAI Codex.
 -/
 
 @[expose] public section
@@ -86,6 +86,18 @@ theorem energy_eq_of_direct
   rw [ZMod.val_natCast_of_lt (hbound.trans_lt hdir),
     ZMod.val_natCast_of_lt (hclaim.trans_lt hmax)] at heq
   exact congrArg Nat.cast heq
+
+/-- A direct check on residue digits determines the integer energy of their centered lifts
+when the digit bounds and the claim limit rule out wraparound. -/
+theorem energy_eq_of_centered_direct (w : U → Fin d → ZMod q)
+    (hD : ∀ u a, (w u a).valMinAbs.natAbs ≤ B a)
+    (hschedule : max (directBound (Fintype.card U) b B) Smax < q)
+    (hclaim : Eresp ≤ Smax)
+    (hcheck : ∑ u, (∑ a : Fin d, (b : ZMod q) ^ a.val * w u a) ^ 2 = (Eresp : ZMod q)) :
+    energy b (fun u a ↦ (w u a).valMinAbs) = (Eresp : ℤ) := by
+  refine energy_eq_of_direct hD hschedule hclaim ?_
+  simpa only [recompose, Int.cast_sum, Int.cast_mul, Int.cast_pow, Int.cast_natCast,
+    ZMod.coe_valMinAbs] using hcheck
 
 variable [Fact (Nat.Prime q)] [BEq (ZMod q)] [LawfulBEq (ZMod q)]
   {Φ : CyclotomicModulus (ZMod q)} {cols : ℕ}

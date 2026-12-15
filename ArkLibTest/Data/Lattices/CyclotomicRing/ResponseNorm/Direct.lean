@@ -22,6 +22,12 @@ example : energy 3 signedDigits = (20 : ℕ) := by
   · decide
   · decide
 
+private def fieldDigits (_ : Unit) : Fin 2 → ZMod 17 := ![16, 1]
+
+example : energy 3 (fun u a ↦ (fieldDigits u a).valMinAbs) = (4 : ℕ) :=
+  energy_eq_of_centered_direct fieldDigits (B := fun _ ↦ 1) (Smax := 16)
+    (by decide) (by decide) (by decide) (by decide)
+
 example :
     (∑ u, (recompose 3 signedDigits u : ZMod 17) ^ 2 = 3) ∧
     3 ≤ (10 : ℕ) ∧ 10 < (17 : ℕ) ∧
