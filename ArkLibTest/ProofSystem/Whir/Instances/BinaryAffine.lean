@@ -707,6 +707,11 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms binaryAffineSecure_whirSecurity
 
+/-- info: 'Whir.binaryAffineWhirErrorSum_eq'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms binaryAffineWhirErrorSum_eq
+
 /-- info: 'Whir.binaryAffineWhirErrorSum_le'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

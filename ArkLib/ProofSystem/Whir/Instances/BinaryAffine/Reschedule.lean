@@ -32,6 +32,8 @@ the spec `levelSpec L` of the canonical script.
 * `Whir.levelStepDeferredRead_eval`: on every transcript of `levelSpec L`, the rescheduled level
   evaluates exactly as `levelStep L`.
 
+## Implementation notes
+
 Fixed schedules check the arity. Count-indexed schedules use the number of claims after the
 read. This equivalence covers ordinary levels. Split commitments use `Whir.overflowStep`,
 which has a different transcript.

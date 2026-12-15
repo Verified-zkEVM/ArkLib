@@ -56,6 +56,10 @@ the read claims directly or batched, and ends in the direct or the deferred term
 
 * **Characteristic two.** The protocol objects are defined over any finite field. The statements
   that use the product rule of the novel basis (`MulX.novelBasis_spec`) assume `CharP F 2`.
+* **The domain is not tied to the basis.** `NovelDomain` asks only that `dom` is injective and
+  that the first `c` elements of `β` are independent. It does not relate `dom` to `β`. The domain
+  of the additive NTT, built from the same basis, is one choice, but this file does not model it,
+  and its results hold for any domain.
 * **Headroom.** The honest relation `honestRel C k D` bounds the support of every row by `D`. A
   level of `k` rounds needs `D + k ≤ 2 ^ (k' + c')`, and the folded message, read with `k'` row
   bits, has rows below `D'` when `D + k ≤ 2 ^ k' * D'` (`BinaryAffineLevels.Complete`).
@@ -190,8 +194,9 @@ def SamplerMode.sampler (mode : SamplerMode) (ι : Type) [Fintype ι] [Decidable
   | .iid => PositionSampler.iid ι s
   | .dedup => PositionSampler.dedup ι s
 
-/-- **The order of the positions**: the entries of the challenge in order, without repeats for
-`dedup`. -/
+/-- **The order of the positions**: the entries of the challenge in order for `iid`. For `dedup`
+the order is `List.dedup`, which keeps the *last* occurrence of each entry (`[1, 2, 1]` becomes
+`[2, 1]`). The order decides which power of the batching seed each claim gets. -/
 def SamplerMode.order (mode : SamplerMode) (ι : Type) [Fintype ι] [DecidableEq ι] (s : ℕ) :
     PositionOrder (mode.sampler ι s) :=
   match mode with

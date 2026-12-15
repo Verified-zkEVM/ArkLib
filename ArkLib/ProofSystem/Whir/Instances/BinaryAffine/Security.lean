@@ -51,7 +51,8 @@ estimates above over the levels and the closing stage.
 ## Main statements
 
 * `Whir.binaryAffineSecure_whirSecurity`: the numerical hypotheses give `WhirSecurity`.
-* `Whir.binaryAffineWhirErrorSum_le`: the generic error sum is at most `binaryAffineErrorSum`.
+* `Whir.binaryAffineWhirErrorSum_eq`, `Whir.binaryAffineWhirErrorSum_le`: the generic error sum
+  equals `binaryAffineErrorSum`.
 * `Whir.binaryAffine_rbrKnowledgeSoundness`: round-by-round knowledge soundness.
 * `Whir.binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources`: knowledge soundness with the
   measured straight-line extractor and the error `binaryAffineErrorSum`.
@@ -548,19 +549,26 @@ private theorem close_error_eq (mode : AffineMode) (k : ℕ) {n : ℕ}
       tailErrorSum, AffineMode.stageErrors,
       evasionError, BatchSchedule.evasionProbBound, BatchSchedule.power, binaryAffineBatchErr]
 
-/-- The generic error sum `whirErrorSum` for `binaryAffineErrors` is at most the closed-form
-bound `binaryAffineErrorSum`. -/
-theorem binaryAffineWhirErrorSum_le (P : BinaryAffineParams F k N) (Ain : ℕ)
+/-- The generic error sum `whirErrorSum` for `binaryAffineErrors` equals the closed-form sum
+`binaryAffineErrorSum`. -/
+theorem binaryAffineWhirErrorSum_eq (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) :
     whirErrorSum (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-        (binaryAffineErrors P Ain cs) ≤
+        (binaryAffineErrors P Ain cs) =
       binaryAffineErrorSum P Ain cs := by
-  apply le_of_eq
   unfold whirErrorSum binaryAffineErrorSum
   refine congrArg₂ (· + ·) (P.levels.error_eq Ain cs.levels) ?_
   exact (close_error_eq P.closeMode P.kf P.Nf P.close _ cs.close).trans
     (congrArg (fun A => binaryAffineCloseErrorSum P.closeMode P.kf P.Nf P.close A cs.close)
       (P.levels.outThr_toBounds Ain cs.levels))
+
+/-- The generic error sum is at most `binaryAffineErrorSum` (`binaryAffineWhirErrorSum_eq`). -/
+theorem binaryAffineWhirErrorSum_le (P : BinaryAffineParams F k N) (Ain : ℕ)
+    (cs : BinaryAffineCerts P) :
+    whirErrorSum (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+        (binaryAffineErrors P Ain cs) ≤
+      binaryAffineErrorSum P Ain cs :=
+  (binaryAffineWhirErrorSum_eq P Ain cs).le
 
 end ErrorSum
 
