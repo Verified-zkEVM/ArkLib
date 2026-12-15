@@ -484,7 +484,7 @@ theorem levelStep_perfectlyComplete (L : LevelSpec F k k' C₀ C') {D D' : ℕ}
   refine complete_after (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
     L.R E hcomp k D h.headroom id (fun _ => True)) (x := ⟨cl, []⟩)
     ⟨hc, hr, rfl, by rw [hE]; exact ho, trivial⟩ ?_
-  rintro fs f w ⟨hcl, hw, -, hf, -⟩
+  rintro fs f w ⟨hcl, hw, hlen₀, hf, -⟩
   rw [hE, hdom] at hf
   refine complete_after (commit_perfectlyComplete (B := (wordSlot F ι k).bundle) C' k'
     (fun x d v => x = fs ∧ d = f ∧ v = w)) ⟨rfl, rfl, rfl⟩ ?_
@@ -506,7 +506,9 @@ theorem levelStep_perfectlyComplete (L : LevelSpec F k k' C₀ C') {D D' : ℕ}
   dsimp only at hd hv heq hpos hh hann
   subst d v
   refine complete_after (readColumns_counted L.R L.dom C₀ k (OracleMap.fst _ _)
-    rs (f', g) w') ⟨rfl, by rw [hh, hhist]; exact hf, by rw [heq]; exact hhold, hann⟩ ?_
+    rs (f', g) w')
+    ⟨rfl, by rw [hh, hhist]; exact hlen₀, by rw [hh, hhist]; exact hf, by rw [heq]; exact hhold,
+      hann⟩ ?_
   rintro ss d v ⟨hcls, hcount, hd, hv⟩
   dsimp only at hcount hcls hd hv
   subst d v

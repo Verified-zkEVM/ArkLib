@@ -378,7 +378,7 @@ theorem whir_nonAdaptiveKnowledgeSoundnessWithResources (W : WhirSpec F D k C)
         ∑ c ∈ challengeNodesOn oracleRoles (whirSpec W) path, whirRbrError W P es c)
       (whirStraightLineProgram W P es.mark hsec.terminal)
       (fun _ tr => whirExtractCostBound W tr) :=
-  (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded
+  (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing
     (V := oracleVerifier (whir W)) (inputRelation := {z | whirInRel C k A z.1 z.2})
     (outputRelation := outputRelation)
     (relOut := fun _ _ t w => whirOutRel W.close.terminalMode t w)
