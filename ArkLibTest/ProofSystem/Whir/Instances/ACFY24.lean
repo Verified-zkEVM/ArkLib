@@ -27,7 +27,9 @@ positions, and the closing stage reads two positions.
   for both stages and compare the state function, straight-line extractor and measured program.
 * A closing stage recovers the message with one corrupted column but fails with two.
 * A level with no out-of-domain points uses unique decoding at the next word.
-* A two-stage example over `ZMod 97` has a certified total error below one.
+* A two-stage example over `ZMod 97` with no scalar folds (`k = 0` at both words) has a
+  certified total error below one. Its fold terms vanish, so it does not bound
+  `ReedSolomon.scalarMcaError`.
 * The main theorems depend only on standard axioms.
 
 ## References

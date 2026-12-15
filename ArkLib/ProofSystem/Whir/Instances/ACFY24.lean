@@ -667,7 +667,9 @@ theorem acfy24WhirSecurity {k c n : ℕ} (P : ACFY24Params F k c n) (h : P.Secur
 
 /-- **The fold errors of a word** with `k` row bits and `c` code bits on the folded domain of `D`,
 with the threshold `A` and the list bound `L`: `k` rounds, each with the scalar mutual correlated
-agreement error and the claim error `2 L / |F|` of the scalar round. -/
+agreement error and the claim error `2 L / |F|` of the scalar round. The mutual correlated
+agreement term is the worst-case error `ReedSolomon.scalarMcaError` itself. No lemma in this file
+bounds it below `1` yet. -/
 noncomputable def acfy24FoldErrorSum {k n : ℕ} (D : SmoothCosetFftDomain (k + n) F)
     (c A L : ℕ) : ℝ≥0∞ :=
   k * (ReedSolomon.scalarMcaError (foldedDomain D : Fin (2 ^ n) ↪ F) (2 ^ c - 1) A 0 +
@@ -680,7 +682,7 @@ private theorem sum_fold_errors {k n : ℕ} (D : SmoothCosetFftDomain (k + n) F)
   simp [splitRoundSum, StageErrors.pre, StageErrors.main, acfy24StageErrors, acfy24FoldErr,
     foldThr, foldChalError, FoldingRound.scalar, acfy24FoldErrorSum, nsmul_eq_mul, mul_add]
 
-/-- **The closed form of the sum of the errors.** Every word contributes its fold
+/-- **The sum of the errors, word by word.** Every word contributes its fold
 errors (`acfy24FoldErrorSum`) and the miss error `(A / 2 ^ n) ^ t` of its positions. Every level
 adds the collision error `C(L', 2) (2 ^ c - 1) ^ s / |F| ^ s` of its `s` out-of-domain points and
 the batching error `L' (s + t) / |F|`, where `L'` is the list bound of the next word. -/
