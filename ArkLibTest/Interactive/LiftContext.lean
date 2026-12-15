@@ -97,9 +97,9 @@ theorem evenReduction_completeness :
     subst hobs
     exact OutputJudgement.ofPair_honest_iff.mpr ⟨n, rfl, rfl, h⟩
 
-theorem evenVerifier_soundness :
-    evenVerifier.soundness zeroOracle evenLanguage evenLanguage 0 := by
-  rw [Verifier.soundness_iff_soundnessUsing]
+theorem evenVerifier_nonAdaptiveSoundness :
+    evenVerifier.nonAdaptiveSoundness zeroOracle evenLanguage evenLanguage 0 := by
+  rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing]
   intro ProverOut n hlang p
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
   rintro ⟨t, ht, -⟩
@@ -138,10 +138,10 @@ theorem taggedReduction_completeness :
     tagLens_isComplete evenReduction_completeness
 
 /-- Soundness with error `0` of the lifted verifier, from the inner one. -/
-theorem taggedVerifier_soundness :
-    taggedReduction.verifier.soundness zeroOracle taggedLanguage taggedLanguage 0 :=
-  Verifier.liftContext_soundness tagLens.stmt evenVerifier zeroOracle tagLens_isSound
-    evenVerifier_soundness
+theorem taggedVerifier_nonAdaptiveSoundness :
+    taggedReduction.verifier.nonAdaptiveSoundness zeroOracle taggedLanguage taggedLanguage 0 :=
+  Verifier.liftContext_nonAdaptiveSoundness tagLens.stmt evenVerifier zeroOracle tagLens_isSound
+    evenVerifier_nonAdaptiveSoundness
 
 /-- The lifted run is the inner run with the tag attached. -/
 example (n : ℕ) (b : Bool) (h : n % 2 = 0) :

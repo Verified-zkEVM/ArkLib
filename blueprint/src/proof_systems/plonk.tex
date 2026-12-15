@@ -56,7 +56,7 @@ assignment.
 
 \begin{theorem}[Plonk knowledge soundness]\label{thm:plonk_knowledge_soundness}
 \lean{Plonk.plonk_rbrKnowledgeSoundness, Plonk.plonkError, Plonk.sum_plonkError_le,
-Plonk.plonkExtractor, Plonk.plonk_knowledgeSoundnessWith}
+Plonk.plonkExtractor, Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith}
 \leanok
 \uses{def:plonk_assembly}
 Under the hypotheses of Theorem~\ref{thm:plonk_completeness}, the verifier is nodewise
@@ -86,7 +86,7 @@ Its verifier is the verifier of that protocol.
 \label{thm:plonk_circuit_knowledge_soundness}
 \lean{Plonk.relation, Plonk.plonkCircuit, Plonk.circuitRelation,
 Plonk.plonk_circuit_rbrKnowledgeSoundness, Plonk.plonk_circuit_extractAlong,
-Plonk.plonk_circuit_knowledgeSoundnessWith}
+Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundnessWith}
 \leanok
 \uses{thm:plonk_knowledge_soundness}
 Under the hypotheses of Theorem~\ref{thm:plonk_completeness}, the verifier of the circuit

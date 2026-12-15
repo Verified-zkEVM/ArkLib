@@ -169,9 +169,8 @@ theorem hasReferenceVector_zero :
 Then the numerator is cast to `ℝ≥0∞`, and the division by `7` takes place in `ℝ≥0∞`. -/
 example :
     (oracleVerifier (Batching.combineByPowers (Stmt := fun _ => Unit) (B := ValuesOracle 0) F 0
-      Bool)).rbrKnowledgeSoundnessOfNodes
+      Bool)).rbrKnowledgeSoundness
       (fun x (w : Bool) => (x, w) ∈ relIn 0) (fun _ _ o (w : Bool) => (o, w) ∈ relNone)
-      ⟨uniformDraw (Batching.combineClaimsProtocolSpec F)⟩
       (fun _ => ((0 - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) :=
   Batching.combineByPowers_rbrKnowledgeSoundness hasReferenceVector_zero
 
@@ -186,9 +185,8 @@ and at every prover state. The subtraction `3 - 1` takes place in `ℕ`, the num
 to `ℝ≥0∞`, and the division by `7` takes place in `ℝ≥0∞`, so it is not natural division. -/
 example :
     (oracleVerifier (Batching.combineByPowers (Stmt := fun _ => Unit) (B := ValuesOracle 3) F 3
-      Bool)).rbrKnowledgeSoundnessOfNodes
+      Bool)).rbrKnowledgeSoundness
       (fun x (w : Bool) => (x, w) ∈ relIn 3) (fun _ _ o w => (o, w) ∈ relOut 3)
-      ⟨uniformDraw (Batching.combineClaimsProtocolSpec F)⟩
       (fun _ => ((3 - 1 : ℕ) : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) :=
   Batching.combineByPowers_rbrKnowledgeSoundness_claimsLanguage (value 3)
 
@@ -249,9 +247,9 @@ example : PerfectlyComplete (Batching.batch (ValuesOracle 0) F 1 valueOne outPai
 /-- No seed can hide a nonzero statement, so the error is zero. -/
 example :
     (oracleVerifier
-      (Batching.batch (ValuesOracle 0) F 1 valueOne outPair Bool)).rbrKnowledgeSoundnessOfNodes
+      (Batching.batch (ValuesOracle 0) F 1 valueOne outPair Bool)).rbrKnowledgeSoundness
       (fun x w => (x, w) ∈ relIn1) (fun _ _ o w => (o, w) ∈ relOut1)
-      ⟨uniformDraw (Batching.combineClaimsProtocolSpec F)⟩ (fun _ => 0) := by
+      (fun _ => 0) := by
   have h : ∀ s o, Batching.HasReferenceVectorAt relIn1 relOut1 valueOne outPair s o := by
     intro s o
     refine ⟨0, ?_⟩

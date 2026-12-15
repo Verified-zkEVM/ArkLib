@@ -222,9 +222,9 @@ probability at most `deg / |R|` (`prob_evaluate_eq_le_of_weighted_sum_ne`). The 
 nothing of the codec. -/
 theorem roundWith_rbrSoundness (k : ℕ) :
     (Choreo.oracleVerifier (S.roundWith C k)).rbrSoundness (S.language (k + 1))
-      (S.language k) ⟨Choreo.uniformDraw C.roundProtocolSpec⟩
+      (S.language k)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
+  refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
   refine .messageKeep fun msg => ?_
   set g := C.decode (S.rule x) t msg
   let good (r : R) : Prop := (∑ i, S.weight x 0 i * evaluate R deg g (S.grid i) = t) ∧

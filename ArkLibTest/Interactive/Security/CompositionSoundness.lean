@@ -706,14 +706,14 @@ theorem append_soundness_of_pure_verify
       (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
-      ((V₂ path).classicalModel (ProverOut := ProverOut)
+      ((V₂ path).nonAdaptiveModel (ProverOut := ProverOut)
         (({ world with init := pure state }).prod
           (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
         middleLanguage outputLanguage (fun obs => obs.2.2) ε₂) :
     Pr{let ⟨_, _, decision⟩ ← ((world.prod (.ofStateless challenges)).experiment
       (liftComp ((V₁.append V₂).run stmt prover) _))}[
       ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤ ε₁ + ε₂ :=
-  Verifier.append_soundness_of_standalone V₁ V₂ world challenges middleLanguage
+  Verifier.append_nonAdaptiveSoundness_of_standalone V₁ V₂ world challenges middleLanguage
     outputLanguage stmt prover
     ε₁ ε₂ (Verifier.boundaryDecidedRun_eq_of_pure V₁ V₂ stmt prover hpure ▸ .refl _) hprefix
     hsuffix
@@ -733,7 +733,7 @@ theorem append_soundness_of_stateless
       (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
-      ((V₂ path).classicalModel (ProverOut := ProverOut)
+      ((V₂ path).nonAdaptiveModel (ProverOut := ProverOut)
         ((StatefulOracle.mk _ (pure state) (g.liftTarget (StateT σ ProbComp))).prod
           (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
         middleLanguage outputLanguage (fun obs => obs.2.2) ε₂) :
@@ -742,7 +742,8 @@ theorem append_soundness_of_stateless
       (liftComp ((V₁.append V₂).run stmt prover) _))}[∃ u, decision = some u ∧
         u ∈ outputLanguage] ≤
         ε₁ + ε₂ :=
-  Verifier.append_soundness_of_standalone V₁ V₂ ⟨_, init, g.liftTarget (StateT σ ProbComp)⟩
+  Verifier.append_nonAdaptiveSoundness_of_standalone V₁ V₂
+    ⟨_, init, g.liftTarget (StateT σ ProbComp)⟩
     challenges middleLanguage outputLanguage stmt prover
     ε₁ ε₂ ((Verifier.boundaryDecidedRun_evalDistEq_of_stateless V₁ V₂ stmt prover init g
       challenges).map _) hprefix hsuffix

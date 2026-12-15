@@ -33,9 +33,9 @@ example (h : Agrees V V')
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ENNReal) :
-    V.rbrSoundness inputLanguage outputLanguage draw ε ↔ V'.rbrSoundness inputLanguage
-      outputLanguage draw ε :=
-  h.rbrSoundness_iff inputLanguage outputLanguage draw ε
+    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε ↔
+      V'.rbrSoundnessUsing inputLanguage outputLanguage draw ε :=
+  h.rbrSoundnessUsing_iff inputLanguage outputLanguage draw ε
 
 example {WitIn : (StmtIn × (∀ i, A i)) → Type}
     {W : (StmtIn × (∀ i, A i)) → OracleTranscript protocol → Type}
@@ -44,19 +44,19 @@ example {WitIn : (StmtIn × (∀ i, A i)) → Type}
     (relOut : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript protocol) →
       OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol) :
-    V.rbrKnowledgeSoundness relIn relOut draw ε ↔
-      V'.rbrKnowledgeSoundness relIn relOut draw ε :=
-  h.rbrKnowledgeSoundness_iff relIn relOut draw ε
+    V.rbrKnowledgeSoundnessPrefixDraw relIn relOut draw ε ↔
+      V'.rbrKnowledgeSoundnessPrefixDraw relIn relOut draw ε :=
+  h.rbrKnowledgeSoundnessPrefixDraw_iff relIn relOut draw ε
 
 -- These applications specialize the Cast APIs before any tree equality is supplied.
-#check OracleVerifier.soundness_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
+#check OracleVerifier.nonAdaptiveSoundness_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
   (inputOracles := .ofIndexed A O) (outputOracles := outputOracles)
 
 section KnowledgeCast
 variable {WitIn : (StmtIn × (∀ i, A i)) → Type}
   {W : (StmtIn × (∀ i, A i)) → OracleTranscript protocol → Type}
 
-#check OracleVerifier.rbrKnowledgeSoundness_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
+#check OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
   (inputOracles := .ofIndexed A O) (outputOracles := outputOracles) (WitIn := WitIn) (W := W)
 end KnowledgeCast
 section LegacyOutputs
@@ -65,7 +65,7 @@ variable {J T : Type} {B : J → Type} {Oₒ : ∀ j, OracleInterface (B j)}
 -- These legacy relation adapters transport completeness and knowledge soundness along a tree
 -- equality.
 #check Legacy.completeness_cast (StmtIn' := StmtIn) (Oᵢ := O) (Oₒ := Oₒ)
-#check Legacy.knowledgeSoundness_cast (StmtIn' := StmtIn) (Oᵢ := O) (Oₒ := Oₒ)
+#check Legacy.nonAdaptiveKnowledgeSoundness_cast (StmtIn' := StmtIn) (Oᵢ := O) (Oₒ := Oₒ)
 end LegacyOutputs
 
 section Bundles

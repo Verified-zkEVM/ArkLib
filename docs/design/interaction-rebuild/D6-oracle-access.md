@@ -174,7 +174,7 @@ same run; `oracleMessageFamily_append` on a composed oracle protocol.
   `OracleBundle.ofFamily`, which consolidation PR 5 deleted). A public message changes the claim
   through a tag (Decision, item 2). An earlier version of this record indexed both types by the
   path of the protocol spec.
-- **Security through the plain verifier, not open.** Classical soundness, classical knowledge
+- **Security through the plain verifier, not open.** Non-adaptive soundness, non-adaptive knowledge
   soundness, round-by-round soundness and round-by-round knowledge soundness of an oracle verifier
   are the plain notions of `OracleVerifier.toPlain` (`ArkLib/Interactive/Oracle/ToPlain.lean`),
   which lives over the empty ambient spec `[]ₒ`. `OracleVerifier.validAcceptance` reads

@@ -64,7 +64,7 @@ has degree `1` and the two roots `0` and `2`.
   type of prover state and every invariant that fixing a variable keeps.
 * `Sumcheck.Summand.round_completeness`: the same for the oracle reduction of the round,
   with error `0` for every challenge oracle.
-* `Sumcheck.Summand.round_rbrSoundness`: one round is round-by-round sound with error
+* `Sumcheck.Summand.round_rbrSoundnessUsing`: one round is round-by-round sound with error
   `deg / |R|`.
 -/
 
@@ -208,11 +208,11 @@ or sums to `t` over `D` while the honest message for `F` does not. In the second
 messages differ. By `S.poly_fix` the output claim is true only if `g` agrees with the honest message
 at `r`, which has probability at most `deg / |R|` (`Probability.prob_agreement_of_sum_ne`). The
 bound holds for every summand. -/
-theorem round_rbrSoundness (k : ℕ) :
-    (Choreo.oracleVerifier (S.round D k)).rbrSoundness (S.language D (k + 1))
+theorem round_rbrSoundnessUsing (k : ℕ) :
+    (Choreo.oracleVerifier (S.round D k)).rbrSoundnessUsing (S.language D (k + 1))
       (S.language D k) ⟨draw R deg⟩
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
+  refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
   refine .messageKeep fun g => ?_
   let good (r : R) : Prop := (∑ i, evaluate R deg g (D i) = t) ∧
     ((evaluate R deg g r, S.fixStmt r x), (S.fixOracle r).f o) ∈ S.language D k
