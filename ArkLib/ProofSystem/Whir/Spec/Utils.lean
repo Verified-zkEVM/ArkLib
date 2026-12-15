@@ -80,6 +80,25 @@ private theorem degreeOf_prod_le_of_unique {σ ι F : Type} [CommRing F] {n : �
   · push Not at h
     simp [Finset.sum_eq_zero h]
 
+theorem degreeOf_eval₂_C_le {σ τ F : Type} [CommRing F] {n : ℕ}
+    (p : MvPolynomial σ F) (φ : σ → MvPolynomial τ F) (v : τ)
+    (hφ : ∀ i, degreeOf v (φ i) ≤ 1)
+    (hn : ∀ i, degreeOf v (φ i) ≠ 0 → degreeOf i p ≤ n)
+    (huniq : ∀ i j, degreeOf v (φ i) ≠ 0 → degreeOf v (φ j) ≠ 0 → i = j) :
+    degreeOf v (eval₂ C φ p) ≤ n := by
+  rw [eval₂_eq]
+  refine (degreeOf_sum_le v _ _).trans (Finset.sup_le fun d hd => ?_)
+  refine (degreeOf_C_mul_le _ v _).trans ?_
+  have hpow : ∀ i, degreeOf v (φ i ^ d i) ≤ d i * degreeOf v (φ i) :=
+    fun i => degreeOf_pow_le v (φ i) (d i)
+  refine degreeOf_prod_le_of_unique v _ _ (fun i _ => ?_) (fun i _ j _ hi hj => ?_)
+  · by_cases h : degreeOf v (φ i) = 0
+    · exact (hpow i).trans (by simp [h])
+    · exact (hpow i).trans (by nlinarith [monomial_le_degreeOf i hd, hn i h, hφ i])
+  · refine huniq i j (fun h => hi ?_) (fun h => hj ?_)
+    · exact Nat.le_zero.mp (by simpa [h] using hpow i)
+    · exact Nat.le_zero.mp (by simpa [h] using hpow j)
+
 /-- Substituting polynomials of degree at most one in each variable, no two of which share a
 variable, into a polynomial of degree at most `n` in each variable gives a polynomial of degree
 at most `n` in each variable. -/
@@ -90,18 +109,8 @@ theorem eval₂_C_mem_restrictDegree {σ τ F : Type} [CommRing F] {n : ℕ}
     (huniq : ∀ v i j, degreeOf v (φ i) ≠ 0 → degreeOf v (φ j) ≠ 0 → i = j) :
     eval₂ C φ p ∈ restrictDegree τ F n := by
   rw [mem_restrictDegree_iff_degreeOf_le]
-  intro v
-  rw [eval₂_eq]
-  refine (degreeOf_sum_le v _ _).trans (Finset.sup_le fun d hd => ?_)
-  refine (degreeOf_C_mul_le _ v _).trans ?_
-  have hd1 : ∀ i, d i ≤ n := (mem_restrictDegree _ _ _).mp hp d hd
-  have hpow : ∀ i, degreeOf v (φ i ^ d i) ≤ d i * degreeOf v (φ i) :=
-    fun i => degreeOf_pow_le v (φ i) (d i)
-  refine degreeOf_prod_le_of_unique v _ _ (fun i _ => ?_) (fun i _ j _ hi hj => ?_)
-  · exact (hpow i).trans (by nlinarith [hd1 i, hφ i v])
-  · refine huniq v i j (fun h => hi ?_) (fun h => hj ?_)
-    · exact Nat.le_zero.mp (by simpa [h] using hpow i)
-    · exact Nat.le_zero.mp (by simpa [h] using hpow j)
+  exact fun v => degreeOf_eval₂_C_le p φ v (fun i => hφ i v)
+    (fun i _ => (mem_restrictDegree_iff_degreeOf_le _ _).mp hp i) (huniq v)
 
 private theorem degreeOf_eqFactor_le {n : ℕ} {F : Type} [Field F]
     (b : F) (a v : Fin n) :
