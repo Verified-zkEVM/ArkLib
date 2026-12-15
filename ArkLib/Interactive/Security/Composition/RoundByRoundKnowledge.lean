@@ -20,22 +20,22 @@ its stage's error. The proofs glue the two knowledge state functions with
 
 * `KnowledgeStateFunction.condition`, `KnowledgeStateFunction.comap`,
   `KnowledgeStateFunction.restrictOutput`, `KnowledgeStateFunction.weakenInput`: restrictions of
-  a state function, each with a `BoundedAt` lemma.
+  a state function, each with a `BoundedAtPrefixDraw` lemma.
 
 ## Main statements
 
-* **Any role assignment.** `rbrKnowledgeSoundness_append_prefix` composes the security
+* **Any role assignment.** `rbrKnowledgeSoundnessPrefixDraw_append_prefix` composes the security
   statements. Its seam relates the suffix input relation to the prefix output relation, for
-  all inputs. `rbrKnowledgeSoundness_append_of_mid_prefix` is the case where the suffix
+  all inputs. `rbrKnowledgeSoundnessPrefixDraw_append_of_mid_prefix` is the case where the suffix
   input statement is a function `mid stmt tr₁` of the input and the prefix transcript. The
-  forms without `_prefix` take node-indexed draws and errors. `rbrKnowledgeSoundness_append_view`
-  takes draws that read only the verifier's view, choosing the suffix draw from the first
-  stage's view.
-* **Plain verifiers.** `Verifier.rbrKnowledgeSoundness_append_prefix` and
-  `Verifier.rbrKnowledgeSoundness_append_of_pure_prefix` take the two verifiers' own theorems
-  and require that every accepted prefix result be `mid stmt tr₁`. The forms without `_prefix`
-  take node-indexed draws. `Verifier.validAcceptance_append` splits acceptance of the composed
-  verifier into acceptance of each stage, with the ambient state at the seam.
+  forms without `_prefix` take node-indexed draws and errors.
+  `rbrKnowledgeSoundnessPrefixDraw_append_view` takes draws that read only the verifier's view,
+  choosing the suffix draw from the first stage's view.
+* **Plain verifiers.** `Verifier.rbrKnowledgeSoundnessPrefixDraw_append_prefix` and
+  `Verifier.rbrKnowledgeSoundnessPrefixDraw_append_of_pure_prefix` take the two verifiers' own
+  theorems and require that every accepted prefix result be `mid stmt tr₁`. The forms without
+  `_prefix` take node-indexed draws. `Verifier.validAcceptance_append` splits acceptance of the
+  composed verifier into acceptance of each stage, with the ambient state at the seam.
 * **Oracle verifiers.** There is no standalone oracle-verifier theorem.
   `OracleVerifier.validAcceptance_append` splits a composed acceptance into accepted prefix and
   suffix decisions on the routed oracle data. A client combines it with the relation-level theorems.
@@ -229,21 +229,22 @@ variable {protocol : FreeM P Unit} {WitIn : StmtIn → Type}
   {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop}
 
 /-- Conjoining a statement predicate does not enlarge the local bad-challenge event. -/
-theorem BoundedAt.condition {F : KnowledgeStateFunction roles protocol StmtIn W WitIn
+theorem BoundedAtPrefixDraw.condition {F : KnowledgeStateFunction roles protocol StmtIn W WitIn
     relIn
     validOutput}
     {gate : StmtIn → Prop}
     {validOutput' : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop}
     {hout : ∀ stmt tr w, validOutput' stmt tr w → gate stmt ∧ validOutput stmt tr w}
     {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} {stmt : StmtIn}
-    (h : F.BoundedAt draw ε stmt) : (F.condition gate hout).BoundedAt draw ε stmt := by
+    (h : F.BoundedAtPrefixDraw draw ε stmt) : (F.condition gate hout).BoundedAtPrefixDraw draw ε
+      stmt := by
   intro a next pathPrefix ho history
   refine le_trans (prEvent_mono _ _ _ ?_) (h a next pathPrefix ho history)
   rintro x ⟨w, hbad, hgood⟩
   exact ⟨w, fun h' => hbad ⟨hgood.1, h'⟩, hgood.2⟩
 
 /-- Pulling back statements and witness maps keeps the original local bound. -/
-theorem BoundedAt.comap {StmtIn' : Type} {WitIn' : StmtIn' → Type}
+theorem BoundedAtPrefixDraw.comap {StmtIn' : Type} {WitIn' : StmtIn' → Type}
     {W' : StmtIn' → Generic.Transcript roles protocol → Type} {f : StmtIn' → StmtIn}
     {F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput}
     {inputMap : ∀ stmt, WitIn (f stmt) → WitIn' stmt}
@@ -252,24 +253,26 @@ theorem BoundedAt.comap {StmtIn' : Type} {WitIn' : StmtIn' → Type}
     {hout : ∀ stmt tr w, validOutput' stmt tr w →
       validOutput (f stmt) tr (outputMap stmt tr w)}
     {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} {stmt : StmtIn'}
-    (h : F.BoundedAt draw ε (f stmt)) :
-    (F.comap f inputMap outputMap hout).BoundedAt draw ε stmt := h
+    (h : F.BoundedAtPrefixDraw draw ε (f stmt)) :
+    (F.comap f inputMap outputMap hout).BoundedAtPrefixDraw draw ε stmt := h
 
 /-- Restricting the valid outputs keeps the local bound. -/
-theorem BoundedAt.restrictOutput
+theorem BoundedAtPrefixDraw.restrictOutput
     {F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput}
     {validOutput' : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop}
     {hout : ∀ stmt tr w, validOutput' stmt tr w → validOutput stmt tr w}
     {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} {stmt : StmtIn}
-    (h : F.BoundedAt draw ε stmt) : (F.restrictOutput hout).BoundedAt draw ε stmt := h
+    (h : F.BoundedAtPrefixDraw draw ε stmt) : (F.restrictOutput hout).BoundedAtPrefixDraw draw ε
+      stmt := h
 
 /-- Weakening the input relation keeps the local bound. -/
-theorem BoundedAt.weakenInput
+theorem BoundedAtPrefixDraw.weakenInput
     {F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput}
     {relIn' : (stmt : StmtIn) → WitIn stmt → Prop}
     {hin : ∀ stmt w, relIn stmt w → relIn' stmt w}
     {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} {stmt : StmtIn}
-    (h : F.BoundedAt draw ε stmt) : (F.weakenInput hin).BoundedAt draw ε stmt := h
+    (h : F.BoundedAtPrefixDraw draw ε stmt) : (F.weakenInput hin).BoundedAtPrefixDraw draw ε stmt :=
+      h
 
 end restrictBounds
 
@@ -287,7 +290,7 @@ variable {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM 
 
 /-- The composite local bound uses prefix errors at prefix challenges and suffix errors at suffix
 challenges. A true suffix root state must extract a valid prefix output witness at the seam. -/
-theorem LocallyBounded.append
+theorem LocallyBoundedPrefixDraw.append
     {F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid}
     {F₂ : (tr₁ : Generic.Transcript roles protocol₁) →
       KnowledgeStateFunction roles (protocol₂ tr₁.path) StmtIn
@@ -302,18 +305,19 @@ theorem LocallyBounded.append
       PrefixDraw roles ProbComp (protocol₂ tr₁.path)}
     {ε₁ : PrefixError roles protocol₁}
     {ε₂ : (tr₁ : Generic.Transcript roles protocol₁) → PrefixError roles (protocol₂ tr₁.path)}
-    (h₁ : F₁.LocallyBounded draw₁ ε₁)
-    (h₂ : ∀ tr₁, (F₂ tr₁).LocallyBounded (draw₂ tr₁)
+    (h₁ : F₁.LocallyBoundedPrefixDraw draw₁ ε₁)
+    (h₂ : ∀ tr₁, (F₂ tr₁).LocallyBoundedPrefixDraw (draw₂ tr₁)
       (ε₂ tr₁)) :
-    (append F₁ F₂ seam).LocallyBounded (combinePrefixDraw roles protocol₁ protocol₂ draw₁ draw₂)
+    (append F₁ F₂ seam).LocallyBoundedPrefixDraw
+      (combinePrefixDraw roles protocol₁ protocol₂ draw₁ draw₂)
       (combinePrefixDraw (m := fun _ => ℝ≥0∞) roles protocol₁ protocol₂ ε₁ ε₂) :=
-  fun stmt => BoundedAt.append F₁ F₂ seam draw₁ draw₂ ε₁ ε₂ stmt (h₁ stmt)
+  fun stmt => BoundedAtPrefixDraw.append F₁ F₂ seam draw₁ draw₂ ε₁ ε₂ stmt (h₁ stmt)
     fun tr₁ => h₂ tr₁ stmt
 
 /-- Local bounds indexed by challenge node compose: the composite is bounded by `combineDraw` of
-the prefix errors `ε₁` and the suffix errors `ε₂`. This is `LocallyBounded.append` for draws and
-errors that depend only on the challenge node. -/
-theorem LocallyBoundedOfNodes.append
+the prefix errors `ε₁` and the suffix errors `ε₂`. This is `LocallyBoundedPrefixDraw.append` for
+draws and errors that depend only on the challenge node. -/
+theorem LocallyBounded.append
     {F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid}
     {F₂ : (tr₁ : Generic.Transcript roles protocol₁) →
       KnowledgeStateFunction roles (protocol₂ tr₁.path) StmtIn
@@ -327,15 +331,15 @@ theorem LocallyBoundedOfNodes.append
     {draw₂ : (path : Path protocol₁) → QueryImpl (challengeSpec roles (protocol₂ path)) ProbComp}
     {ε₁ : ChallengeNode roles protocol₁ → ℝ≥0∞}
     {ε₂ : (path : Path protocol₁) → ChallengeNode roles (protocol₂ path) → ℝ≥0∞}
-    (h₁ : F₁.LocallyBoundedOfNodes draw₁ ε₁)
-    (h₂ : ∀ tr₁, (F₂ tr₁).LocallyBoundedOfNodes (draw₂ tr₁.path)
+    (h₁ : F₁.LocallyBounded draw₁ ε₁)
+    (h₂ : ∀ tr₁, (F₂ tr₁).LocallyBounded (draw₂ tr₁.path)
       (ε₂ tr₁.path)) :
-    (append F₁ F₂ seam).LocallyBoundedOfNodes ⟨combineDraw roles protocol₁ protocol₂ draw₁ fun
+    (append F₁ F₂ seam).LocallyBounded ⟨combineDraw roles protocol₁ protocol₂ draw₁ fun
       path => draw₂ path⟩
       (combineDraw (m := fun _ => ℝ≥0∞) roles protocol₁ protocol₂ ε₁ ε₂) := by
   simpa only [combinePrefixDraw_ofNodes (draw₂ := fun path => draw₂ path),
     combinePrefixError_ofNodes] using
-    (LocallyBounded.append seam h₁ h₂)
+    (LocallyBoundedPrefixDraw.append seam h₁ h₂)
 
 end security
 
@@ -362,15 +366,15 @@ variable {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM 
 every prefix transcript for a transcript-dependent intermediate relation that implies a valid
 prefix output. The composite error is the prefix error at prefix challenges and the suffix error at
 suffix challenges, selecting the suffix family by the full first transcript. -/
-theorem rbrKnowledgeSoundness_append_prefix
+theorem rbrKnowledgeSoundnessPrefixDraw_append_prefix
     {relMid : (tr₁ : Generic.Transcript roles protocol₁) → (stmt : StmtIn) → Wmid stmt tr₁ → Prop}
-    (h₁ : rbrKnowledgeSoundness roles protocol₁ relIn validMid draw₁ ε₁)
-    (h₂ : ∀ tr₁, rbrKnowledgeSoundness roles (protocol₂ tr₁.path)
+    (h₁ : rbrKnowledgeSoundnessPrefixDraw roles protocol₁ relIn validMid draw₁ ε₁)
+    (h₂ : ∀ tr₁, rbrKnowledgeSoundnessPrefixDraw roles (protocol₂ tr₁.path)
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt
         (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) w)
       (draw₂ tr₁) (ε₂ tr₁))
     (glue : ∀ tr₁ stmt w, relMid tr₁ stmt w → validMid stmt tr₁ w) :
-    rbrKnowledgeSoundness roles (protocol₁.append protocol₂) relIn validOutput
+    rbrKnowledgeSoundnessPrefixDraw roles (protocol₁.append protocol₂) relIn validOutput
       (combinePrefixDraw roles protocol₁ protocol₂ draw₁ draw₂) (combinePrefixDraw
       (m := fun _ => ℝ≥0∞) roles protocol₁ protocol₂ ε₁ ε₂) := by
   obtain ⟨F₁, hF₁⟩ := h₁
@@ -379,12 +383,12 @@ theorem rbrKnowledgeSoundness_append_prefix
       (fun tr₁ stmt w h => by
         obtain ⟨wit, he, hrel⟩ := (F₂ tr₁).emptyTranscript stmt w h
         exact ⟨wit, he, glue tr₁ stmt wit hrel⟩),
-    KnowledgeStateFunction.LocallyBounded.append _ hF₁ hF₂⟩
+    KnowledgeStateFunction.LocallyBoundedPrefixDraw.append _ hF₁ hF₂⟩
 
 /-- Sequential composition through a deterministic intermediate statement. The suffix is knowledge
 sound for its own statements; `mid` computes the suffix statement from the input statement and
 the prefix transcript, and composite valid outputs are suffix valid outputs at that statement. -/
-theorem rbrKnowledgeSoundness_append_of_mid_prefix
+theorem rbrKnowledgeSoundnessPrefixDraw_append_of_mid_prefix
     {T : Generic.Transcript roles protocol₁ → Type}
     (mid : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol₁) → T tr)
     {Wmid₂ : (tr₁ : Generic.Transcript roles protocol₁) → T tr₁ → Type}
@@ -393,9 +397,10 @@ theorem rbrKnowledgeSoundness_append_of_mid_prefix
     {relMid : (tr₁ : Generic.Transcript roles protocol₁) → (t : T tr₁) → Wmid₂ tr₁ t → Prop}
     {validOutput₂ : (tr₁ : Generic.Transcript roles protocol₁) → (t : T tr₁) →
       (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path)) → W₂ tr₁ t tr₂ → Prop}
-    (h₁ : rbrKnowledgeSoundness roles protocol₁ relIn
+    (h₁ : rbrKnowledgeSoundnessPrefixDraw roles protocol₁ relIn
       (fun stmt tr w => validMid stmt tr w) draw₁ ε₁)
-    (h₂ : ∀ tr₁, rbrKnowledgeSoundness roles (protocol₂ tr₁.path) (relMid tr₁) (validOutput₂ tr₁)
+    (h₂ : ∀ tr₁, rbrKnowledgeSoundnessPrefixDraw roles (protocol₂ tr₁.path) (relMid tr₁)
+      (validOutput₂ tr₁)
       (draw₂ tr₁) (ε₂ tr₁))
     (midWitness : ∀ stmt tr₁, Wmid₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
     (outWitness : ∀ stmt tr₁ tr₂,
@@ -405,10 +410,10 @@ theorem rbrKnowledgeSoundness_append_of_mid_prefix
     (hout : ∀ stmt tr₁ tr₂ w, validOutput stmt
       (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) w →
       validOutput₂ tr₁ (mid stmt tr₁) tr₂ (outWitness stmt tr₁ tr₂ w)) :
-    rbrKnowledgeSoundness roles (protocol₁.append protocol₂) relIn validOutput
+    rbrKnowledgeSoundnessPrefixDraw roles (protocol₁.append protocol₂) relIn validOutput
       (combinePrefixDraw roles protocol₁ protocol₂ draw₁ draw₂)
       (combinePrefixDraw (m := fun _ => ℝ≥0∞) roles protocol₁ protocol₂ ε₁ ε₂) := by
-  apply rbrKnowledgeSoundness_append_prefix roles
+  apply rbrKnowledgeSoundnessPrefixDraw_append_prefix roles
     (relMid := fun tr stmt w => ∃ v, relMid tr (mid stmt tr) v ∧ midWitness stmt tr v = w) h₁
   · intro tr₁
     obtain ⟨F, hF⟩ := h₂ tr₁
@@ -418,32 +423,33 @@ theorem rbrKnowledgeSoundness_append_of_mid_prefix
   · rintro tr₁ stmt w ⟨v, hv, rfl⟩
     exact glue tr₁ stmt v hv
 
-/-- `rbrKnowledgeSoundness_append_prefix` for draws and errors indexed by challenge node: the
-composite draw and error are `combineDraw` of the stage draws and errors. -/
-theorem rbrKnowledgeSoundness_append {draw₁ : QueryImpl (challengeSpec roles protocol₁) ProbComp}
+/-- `rbrKnowledgeSoundnessPrefixDraw_append_prefix` for draws and errors indexed by challenge node:
+the composite draw and error are `combineDraw` of the stage draws and errors. -/
+theorem rbrKnowledgeSoundnessUsing_append
+    {draw₁ : QueryImpl (challengeSpec roles protocol₁) ProbComp}
     {draw₂ : (path : Path protocol₁) → QueryImpl (challengeSpec roles (protocol₂ path)) ProbComp}
     {ε₁ : ChallengeNode roles protocol₁ → ℝ≥0∞}
     {ε₂ : (path : Path protocol₁) → ChallengeNode roles (protocol₂ path) → ℝ≥0∞}
     {relMid : (tr₁ : Generic.Transcript roles protocol₁) → (stmt : StmtIn) → Wmid stmt tr₁ → Prop}
-    (h₁ : rbrKnowledgeSoundnessOfNodes roles protocol₁ relIn validMid draw₁ ε₁)
-    (h₂ : ∀ tr₁, rbrKnowledgeSoundnessOfNodes roles (protocol₂ tr₁.path)
+    (h₁ : rbrKnowledgeSoundnessUsing roles protocol₁ relIn validMid draw₁ ε₁)
+    (h₂ : ∀ tr₁, rbrKnowledgeSoundnessUsing roles (protocol₂ tr₁.path)
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt
         (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) w)
       (draw₂ tr₁.path) (ε₂ tr₁.path))
     (glue : ∀ tr₁ stmt w, relMid tr₁ stmt w → validMid stmt tr₁ w) :
-    rbrKnowledgeSoundnessOfNodes roles (protocol₁.append protocol₂) relIn validOutput
+    rbrKnowledgeSoundnessUsing roles (protocol₁.append protocol₂) relIn validOutput
       ⟨combineDraw roles protocol₁ protocol₂ draw₁ fun path => draw₂ path⟩
       (combineDraw (m := fun _ => ℝ≥0∞) roles protocol₁ protocol₂ ε₁ ε₂) := by
   simpa only [combinePrefixDraw_ofNodes (draw₂ := fun path => draw₂ path),
     combinePrefixError_ofNodes] using
-    (rbrKnowledgeSoundness_append_prefix roles (draw₁ := PrefixDraw.ofNodes roles draw₁)
+    (rbrKnowledgeSoundnessPrefixDraw_append_prefix roles (draw₁ := PrefixDraw.ofNodes roles draw₁)
       (draw₂ := fun tr => PrefixDraw.ofNodes roles (draw₂ tr.path))
       (ε₁ := PrefixError.ofNodes roles ε₁)
       (ε₂ := fun tr => PrefixError.ofNodes roles (ε₂ tr.path)) h₁ h₂ glue)
 
-/-- `rbrKnowledgeSoundness_append_of_mid_prefix` for draws and errors indexed by challenge node:
-the composite draw and error are `combineDraw` of the stage draws and errors. -/
-theorem rbrKnowledgeSoundness_append_of_mid {draw₁ : QueryImpl (challengeSpec roles protocol₁)
+/-- `rbrKnowledgeSoundnessPrefixDraw_append_of_mid_prefix` for draws and errors indexed by challenge
+node: the composite draw and error are `combineDraw` of the stage draws and errors. -/
+theorem rbrKnowledgeSoundnessUsing_append_of_mid {draw₁ : QueryImpl (challengeSpec roles protocol₁)
     ProbComp}
     {draw₂ : (path : Path protocol₁) → QueryImpl (challengeSpec roles (protocol₂ path)) ProbComp}
     {ε₁ : ChallengeNode roles protocol₁ → ℝ≥0∞}
@@ -456,9 +462,9 @@ theorem rbrKnowledgeSoundness_append_of_mid {draw₁ : QueryImpl (challengeSpec 
     {relMid : (tr₁ : Generic.Transcript roles protocol₁) → (t : T tr₁) → Wmid₂ tr₁ t → Prop}
     {validOutput₂ : (tr₁ : Generic.Transcript roles protocol₁) → (t : T tr₁) →
       (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path)) → W₂ tr₁ t tr₂ → Prop}
-    (h₁ : rbrKnowledgeSoundnessOfNodes roles protocol₁ relIn
+    (h₁ : rbrKnowledgeSoundnessUsing roles protocol₁ relIn
       (fun stmt tr w => validMid stmt tr w) draw₁ ε₁)
-    (h₂ : ∀ tr₁, rbrKnowledgeSoundnessOfNodes roles (protocol₂ tr₁.path) (relMid tr₁)
+    (h₂ : ∀ tr₁, rbrKnowledgeSoundnessUsing roles (protocol₂ tr₁.path) (relMid tr₁)
       (validOutput₂ tr₁) (draw₂ tr₁.path) (ε₂ tr₁.path))
     (midWitness : ∀ stmt tr₁, Wmid₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
     (outWitness : ∀ stmt tr₁ tr₂,
@@ -468,12 +474,13 @@ theorem rbrKnowledgeSoundness_append_of_mid {draw₁ : QueryImpl (challengeSpec 
     (hout : ∀ stmt tr₁ tr₂ w, validOutput stmt
       (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) w →
       validOutput₂ tr₁ (mid stmt tr₁) tr₂ (outWitness stmt tr₁ tr₂ w)) :
-    rbrKnowledgeSoundnessOfNodes roles (protocol₁.append protocol₂) relIn validOutput
+    rbrKnowledgeSoundnessUsing roles (protocol₁.append protocol₂) relIn validOutput
       ⟨combineDraw roles protocol₁ protocol₂ draw₁ fun path => draw₂ path⟩
       (combineDraw (m := fun _ => ℝ≥0∞) roles protocol₁ protocol₂ ε₁ ε₂) := by
   simpa only [combinePrefixDraw_ofNodes (draw₂ := fun path => draw₂ path),
     combinePrefixError_ofNodes] using
-    (rbrKnowledgeSoundness_append_of_mid_prefix roles (draw₁ := PrefixDraw.ofNodes roles draw₁)
+    (rbrKnowledgeSoundnessPrefixDraw_append_of_mid_prefix roles
+      (draw₁ := PrefixDraw.ofNodes roles draw₁)
       (draw₂ := fun tr => PrefixDraw.ofNodes roles (draw₂ tr.path))
       (ε₁ := PrefixError.ofNodes roles ε₁)
       (ε₂ := fun tr => PrefixError.ofNodes roles (ε₂ tr.path)) mid h₁ h₂
@@ -496,25 +503,26 @@ variable {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → 
 the verifier's view. The prefix draw reads the view of each prefix, and the suffix draw is chosen
 from the view transcript of the first stage (`combineViewPrefixDraw`). The errors, the state
 functions and the seam keep the full prefix, oracle messages included. -/
-theorem rbrKnowledgeSoundness_append_view
+theorem rbrKnowledgeSoundnessPrefixDraw_append_view
     {relMid : (tr₁ : OracleTranscript protocol₁) → (stmt : StmtIn) → Wmid stmt tr₁ → Prop}
     {draw₁ : PrefixDraw viewRoles ProbComp protocol₁}
     {draw₂ : (view₁ : ViewTranscript protocol₁) →
       PrefixDraw viewRoles ProbComp (protocol₂ view₁.path)}
     {ε₁ : PrefixError oracleRoles protocol₁}
     {ε₂ : (tr₁ : OracleTranscript protocol₁) → PrefixError oracleRoles (protocol₂ tr₁.path)}
-    (h₁ : rbrKnowledgeSoundness oracleRoles protocol₁ relIn validMid (PrefixDraw.ofView draw₁) ε₁)
-    (h₂ : ∀ tr₁, rbrKnowledgeSoundness oracleRoles (protocol₂ tr₁.path)
+    (h₁ : rbrKnowledgeSoundnessPrefixDraw oracleRoles protocol₁ relIn validMid
+      (PrefixDraw.ofView draw₁) ε₁)
+    (h₂ : ∀ tr₁, rbrKnowledgeSoundnessPrefixDraw oracleRoles (protocol₂ tr₁.path)
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt
         (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) w)
       (PrefixDraw.ofView (atView protocol₁
         (F := fun path => PrefixDraw viewRoles ProbComp (protocol₂ path)) draw₂ tr₁)) (ε₂ tr₁))
     (glue : ∀ tr₁ stmt w, relMid tr₁ stmt w → validMid stmt tr₁ w) :
-    rbrKnowledgeSoundness oracleRoles (protocol₁.append protocol₂) relIn validOutput
+    rbrKnowledgeSoundnessPrefixDraw oracleRoles (protocol₁.append protocol₂) relIn validOutput
       (PrefixDraw.ofView (combineViewPrefixDraw protocol₁ protocol₂ draw₁ draw₂))
       (combinePrefixDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol₁ protocol₂ ε₁ ε₂) := by
   rw [ofView_combineViewPrefixDraw]
-  exact rbrKnowledgeSoundness_append_prefix oracleRoles h₁ h₂ glue
+  exact rbrKnowledgeSoundnessPrefixDraw_append_prefix oracleRoles h₁ h₂ glue
 
 end view
 
@@ -559,7 +567,8 @@ theorem Verifier.validAcceptance_append {ι σ : Type} {StmtIn : Type}
 supported accepted result of `V₁`'s decision is the intermediate statement `mid stmt tr₁`. The
 prefix decision may make ambient queries. The suffix hypothesis concerns only the suffix verifier
 and its own output relation. -/
-theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+theorem Verifier.rbrKnowledgeSoundnessPrefixDraw_append_prefix {ι σ : Type} [Nonempty σ]
+    {StmtIn : Type}
     {ambient : OracleSpec ι}
     {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
@@ -596,8 +605,8 @@ theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} [Nonempty σ
     (midWitness : ∀ stmt tr₁, WitIn₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
     (outWitness : ∀ stmt tr₁ tr₂,
       W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) → W₂ tr₁ (mid stmt tr₁) tr₂)
-    (h₁ : Verifier.rbrKnowledgeSoundness V₁ impl relIn relOut₁ draw₁ ε₁)
-    (h₂ : ∀ tr₁, Verifier.rbrKnowledgeSoundness
+    (h₁ : Verifier.rbrKnowledgeSoundnessPrefixDraw V₁ impl relIn relOut₁ draw₁ ε₁)
+    (h₂ : ∀ tr₁, Verifier.rbrKnowledgeSoundnessPrefixDraw
       (V₂ tr₁.path) impl (relMid tr₁) (relOut₂ tr₁) (draw₂ tr₁)
       (ε₂ tr₁))
     (glue : ∀ stmt tr₁ w, relMid tr₁ (mid stmt tr₁) w →
@@ -605,7 +614,7 @@ theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} [Nonempty σ
     (hout : ∀ stmt tr₁ tr₂ out original w, HEq out original →
       relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) original w →
       relOut₂ tr₁ (mid stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w)) :
-    Verifier.rbrKnowledgeSoundness (V₁.append V₂) impl relIn relOut
+    Verifier.rbrKnowledgeSoundnessPrefixDraw (V₁.append V₂) impl relIn relOut
       (combinePrefixDraw plainRoles protocol₁ protocol₂ draw₁ draw₂)
       (combinePrefixDraw (m := fun _ => ℝ≥0∞) plainRoles protocol₁ protocol₂ ε₁ ε₂) := by
   let valid := fun stmt tr w =>
@@ -623,7 +632,7 @@ theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} [Nonempty σ
     exact ⟨(Verifier.validAcceptance_iff_support ..).mpr ⟨state, _, between, hp, rfl⟩,
       (Verifier.validAcceptance_iff_support ..).mpr
         ⟨between, out, final, hs, hout stmt tr₁ tr₂ out original w he ho⟩⟩
-  apply Interactive.rbrKnowledgeSoundness_append_prefix plainRoles h₁
+  apply Interactive.rbrKnowledgeSoundnessPrefixDraw_append_prefix plainRoles h₁
     (relMid := fun tr₁ stmt w => gate tr₁ stmt ∧
       ∃ v, relMid tr₁ (mid stmt tr₁) v ∧ midWitness stmt tr₁ v = w)
   · intro tr₁
@@ -632,7 +641,7 @@ theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} [Nonempty σ
       (fun stmt tr₂ => outWitness stmt tr₁ tr₂)
       (fun stmt tr₂ w h => (decompose stmt tr₁ tr₂ w h).2)
     exact ⟨G.condition (gate tr₁) (fun stmt tr₂ w h => ⟨(decompose stmt tr₁ tr₂ w h).1, h⟩),
-      fun stmt => KnowledgeStateFunction.BoundedAt.condition (hF (mid stmt tr₁))⟩
+      fun stmt => KnowledgeStateFunction.BoundedAtPrefixDraw.condition (hF (mid stmt tr₁))⟩
   · rintro tr₁ stmt w ⟨hg, v, hv, rfl⟩
     obtain ⟨state, t, final, hp, ht⟩ := (Verifier.validAcceptance_iff_support ..).mp hg
     exact (Verifier.validAcceptance_iff_support ..).mpr
@@ -640,7 +649,7 @@ theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} [Nonempty σ
 
 /-- `V₁.append V₂` is round-by-round knowledge sound when `V₁` and every `V₂` are, and `V₁`'s
 decision returns the intermediate statement `mid stmt tr₁` without effects. -/
-theorem Verifier.rbrKnowledgeSoundness_append_of_pure_prefix {ι σ : Type} [Nonempty σ]
+theorem Verifier.rbrKnowledgeSoundnessPrefixDraw_append_of_pure_prefix {ι σ : Type} [Nonempty σ]
     {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
@@ -674,8 +683,8 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure_prefix {ι σ : Type} [Non
     (midWitness : ∀ stmt tr₁, WitIn₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
     (outWitness : ∀ stmt tr₁ tr₂,
       W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) → W₂ tr₁ (mid stmt tr₁) tr₂)
-    (h₁ : Verifier.rbrKnowledgeSoundness V₁ impl relIn relOut₁ draw₁ ε₁)
-    (h₂ : ∀ tr₁, Verifier.rbrKnowledgeSoundness
+    (h₁ : Verifier.rbrKnowledgeSoundnessPrefixDraw V₁ impl relIn relOut₁ draw₁ ε₁)
+    (h₂ : ∀ tr₁, Verifier.rbrKnowledgeSoundnessPrefixDraw
       (V₂ tr₁.path) impl (relMid tr₁) (relOut₂ tr₁) (draw₂ tr₁)
       (ε₂ tr₁))
     (glue : ∀ stmt tr₁ w, relMid tr₁ (mid stmt tr₁) w →
@@ -683,10 +692,11 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure_prefix {ι σ : Type} [Non
     (hout : ∀ stmt tr₁ tr₂ out original w, HEq out original →
       relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) original w →
       relOut₂ tr₁ (mid stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w)) :
-    Verifier.rbrKnowledgeSoundness (V₁.append V₂) impl relIn relOut
+    Verifier.rbrKnowledgeSoundnessPrefixDraw (V₁.append V₂) impl relIn relOut
       (combinePrefixDraw plainRoles protocol₁ protocol₂ draw₁ draw₂)
       (combinePrefixDraw (m := fun _ => ℝ≥0∞) plainRoles protocol₁ protocol₂ ε₁ ε₂) := by
-  apply Verifier.rbrKnowledgeSoundness_append_prefix V₁ V₂ impl mid _ midWitness outWitness
+  apply Verifier.rbrKnowledgeSoundnessPrefixDraw_append_prefix V₁ V₂ impl mid _ midWitness
+    outWitness
     h₁ h₂ glue hout
   intro stmt tr state t final h
   rw [decision] at h
@@ -695,9 +705,9 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure_prefix {ι σ : Type} [Non
     Prod.mk.injEq, Option.some.injEq] at h
   exact h.1
 
-/-- `Verifier.rbrKnowledgeSoundness_append_prefix` for draws and errors indexed by challenge
-node: the composite draw and error are `combineDraw` of the stage draws and errors. -/
-theorem Verifier.rbrKnowledgeSoundness_append {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+/-- `Verifier.rbrKnowledgeSoundnessPrefixDraw_append_prefix` for draws and errors indexed by
+challenge node: the composite draw and error are `combineDraw` of the stage draws and errors. -/
+theorem Verifier.rbrKnowledgeSoundnessUsing_append {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι}
     {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
@@ -733,9 +743,9 @@ theorem Verifier.rbrKnowledgeSoundness_append {ι σ : Type} [Nonempty σ] {Stmt
     (midWitness : ∀ stmt tr₁, WitIn₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
     (outWitness : ∀ stmt tr₁ tr₂,
       W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) → W₂ tr₁ (mid stmt tr₁) tr₂)
-    (h₁ : Verifier.rbrKnowledgeSoundnessOfNodes V₁
+    (h₁ : Verifier.rbrKnowledgeSoundnessUsing V₁
     impl relIn relOut₁ draw₁ ε₁)
-    (h₂ : ∀ tr₁, Verifier.rbrKnowledgeSoundnessOfNodes
+    (h₂ : ∀ tr₁, Verifier.rbrKnowledgeSoundnessUsing
       (V₂ tr₁.path) impl (relMid tr₁) (relOut₂ tr₁) (draw₂ tr₁.path)
       (ε₂ tr₁.path))
     (glue : ∀ stmt tr₁ w, relMid tr₁ (mid stmt tr₁) w →
@@ -743,21 +753,22 @@ theorem Verifier.rbrKnowledgeSoundness_append {ι σ : Type} [Nonempty σ] {Stmt
     (hout : ∀ stmt tr₁ tr₂ out original w, HEq out original →
       relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) original w →
       relOut₂ tr₁ (mid stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w)) :
-    Verifier.rbrKnowledgeSoundnessOfNodes (V₁.append V₂)
+    Verifier.rbrKnowledgeSoundnessUsing (V₁.append V₂)
     impl relIn relOut
       ⟨combineDraw plainRoles protocol₁ protocol₂ draw₁ fun path => draw₂ path⟩
       (combineDraw (m := fun _ => ℝ≥0∞) plainRoles protocol₁ protocol₂ ε₁ ε₂) := by
   simpa only [combinePrefixDraw_ofNodes (draw₂ := fun path => draw₂ path),
     combinePrefixError_ofNodes] using
-    (Verifier.rbrKnowledgeSoundness_append_prefix (draw₁ := PrefixDraw.ofNodes plainRoles draw₁)
+    (Verifier.rbrKnowledgeSoundnessPrefixDraw_append_prefix
+      (draw₁ := PrefixDraw.ofNodes plainRoles draw₁)
       (draw₂ := fun tr => PrefixDraw.ofNodes plainRoles (draw₂ tr.path))
       (ε₁ := PrefixError.ofNodes plainRoles ε₁)
       (ε₂ := fun tr => PrefixError.ofNodes plainRoles (ε₂ tr.path))
       V₁ V₂ impl mid accepted midWitness outWitness h₁ h₂ glue hout)
 
-/-- `Verifier.rbrKnowledgeSoundness_append_of_pure_prefix` for draws and errors indexed by
+/-- `Verifier.rbrKnowledgeSoundnessPrefixDraw_append_of_pure_prefix` for draws and errors indexed by
 challenge node: the composite draw and error are `combineDraw` of the stage draws and errors. -/
-theorem Verifier.rbrKnowledgeSoundness_append_of_pure {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+theorem Verifier.rbrKnowledgeSoundnessUsing_append_of_pure {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι}
     {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
@@ -790,9 +801,9 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure {ι σ : Type} [Nonempty �
     (midWitness : ∀ stmt tr₁, WitIn₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
     (outWitness : ∀ stmt tr₁ tr₂,
       W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) → W₂ tr₁ (mid stmt tr₁) tr₂)
-    (h₁ : Verifier.rbrKnowledgeSoundnessOfNodes V₁
+    (h₁ : Verifier.rbrKnowledgeSoundnessUsing V₁
     impl relIn relOut₁ draw₁ ε₁)
-    (h₂ : ∀ tr₁, Verifier.rbrKnowledgeSoundnessOfNodes
+    (h₂ : ∀ tr₁, Verifier.rbrKnowledgeSoundnessUsing
       (V₂ tr₁.path) impl (relMid tr₁) (relOut₂ tr₁) (draw₂ tr₁.path)
       (ε₂ tr₁.path))
     (glue : ∀ stmt tr₁ w, relMid tr₁ (mid stmt tr₁) w →
@@ -800,13 +811,13 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure {ι σ : Type} [Nonempty �
     (hout : ∀ stmt tr₁ tr₂ out original w, HEq out original →
       relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) original w →
       relOut₂ tr₁ (mid stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w)) :
-    Verifier.rbrKnowledgeSoundnessOfNodes (V₁.append V₂)
+    Verifier.rbrKnowledgeSoundnessUsing (V₁.append V₂)
     impl relIn relOut
       ⟨combineDraw plainRoles protocol₁ protocol₂ draw₁ fun path => draw₂ path⟩
       (combineDraw (m := fun _ => ℝ≥0∞) plainRoles protocol₁ protocol₂ ε₁ ε₂) := by
   simpa only [combinePrefixDraw_ofNodes (draw₂ := fun path => draw₂ path),
     combinePrefixError_ofNodes] using
-    (Verifier.rbrKnowledgeSoundness_append_of_pure_prefix
+    (Verifier.rbrKnowledgeSoundnessPrefixDraw_append_of_pure_prefix
     (draw₁ := PrefixDraw.ofNodes plainRoles draw₁)
       (draw₂ := fun tr => PrefixDraw.ofNodes plainRoles (draw₂ tr.path))
       (ε₁ := PrefixError.ofNodes plainRoles ε₁)

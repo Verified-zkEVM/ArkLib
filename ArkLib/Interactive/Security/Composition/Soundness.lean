@@ -20,11 +20,11 @@ the input language, `ε₁` bounds the probability that `V₁` accepts an output
 language. For statements outside the middle language, `ε₂` bounds the probability that `V₂`
 accepts an output in the output language from any state left by the prefix.
 
-The classical experiment orders coins, world, then challenges. The verifier queries the world.
+The non-adaptive experiment orders coins, world, then challenges. The verifier queries the world.
 
 ## The main result
 
-`Verifier.append_soundness_of_soundness` bounds `V₁.append V₂` by `ε₁ + ε₂`.
+`Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness` bounds `V₁.append V₂` by `ε₁ + ε₂`.
 
 * **`hreorder`.** The composed verifier takes `V₁`'s decision at the end of the whole run, after
   the suffix interaction, which may change the shared ambient state. The premise says that
@@ -866,8 +866,8 @@ theorem Verifier.boundaryDecidedRun_evalDistEq_of_stateless
     exact (EvalDistEq.bind_bind_swap (Y.run state) A (fun p a => (Z p.1 a).run p.2)).map Prod.fst
   exact hswap _ _ _ _
 
-private theorem append_soundness_of_standalone_run {protocol₁ : ProtocolSpec} {protocol₂ : Path
-    protocol₁ → ProtocolSpec}
+private theorem append_nonAdaptiveSoundness_of_standalone_run {protocol₁ : ProtocolSpec}
+    {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript (protocol₁.append
       protocol₂) → Type} (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -922,13 +922,15 @@ private theorem append_soundness_of_standalone_run {protocol₁ : ProtocolSpec} 
 `ε₁ + ε₂`. The hypothesis `hreorder` states that taking the prefix decision at the boundary leaves
 the distribution of the final verdict unchanged. The transcript and prover output may have a
 different distribution. A full-observation equality implies `hreorder`
-(`Verifier.append_soundness_of_standalone_of_evalDistEq`), and so do a prefix decision without
-ambient queries (`Verifier.append_soundness_of_standalone_of_pure`) and a stateless ambient
-implementation (`Verifier.append_soundness_of_standalone_of_stateless`). `ε₁` bounds the
-probability that the standalone prefix run accepts a statement in the middle language, and every
-suffix verifier is sound with error `ε₂` from every ambient state, even against a prover with
-private coins. The suffix models use the discrete measurable space on intermediate statements. -/
-theorem Verifier.append_soundness_of_standalone {protocol₁ : ProtocolSpec}
+(`Verifier.append_nonAdaptiveSoundness_of_standalone_of_evalDistEq`), and so do a prefix decision
+without ambient queries (`Verifier.append_nonAdaptiveSoundness_of_standalone_of_pure`) and a
+stateless ambient implementation
+(`Verifier.append_nonAdaptiveSoundness_of_standalone_of_stateless`). `ε₁` bounds the probability
+that the standalone prefix run accepts a statement in the middle language, and every suffix verifier
+is sound with error `ε₂` from every ambient state, even against a prover with private coins. The
+suffix models use the discrete measurable space on intermediate statements.
+-/
+theorem Verifier.append_nonAdaptiveSoundness_of_standalone {protocol₁ : ProtocolSpec}
     {protocol₂ : Path protocol₁
     → ProtocolSpec}
     {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript (protocol₁.append
@@ -947,19 +949,19 @@ theorem Verifier.append_soundness_of_standalone {protocol₁ : ProtocolSpec}
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
-      ((V₂ path).classicalModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
+      ((V₂ path).nonAdaptiveModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
             (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
         middleLanguage outputLanguage (fun obs => obs.2.2) ε₂) :
     Pr{let ⟨_, _, decision⟩ ← ((world.prod (.ofStateless challenges)).experiment
           (liftComp ((V₁.append V₂).run stmt prover) _))}[
       ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤ ε₁ + ε₂ := by
-  refine append_soundness_of_standalone_run V₁ V₂ world challenges middleLanguage
+  refine append_nonAdaptiveSoundness_of_standalone_run V₁ V₂ world challenges middleLanguage
     outputLanguage stmt prover
     ε₁ ε₂ hreorder hprefix ?_
   intro path state ProverOut' t hfalse next
   let : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut' U) := ⊤
   have h := hsuffix path state ProverOut'
-  rw [Verifier.classicalModel, AdversaryModel.soundness_ofFamily_iff] at h
+  rw [Verifier.nonAdaptiveModel, AdversaryModel.soundness_ofFamily_iff] at h
   rw [prEvent_eq_evalDist _ _ measurable_from_top]
   have hnext := h t hfalse
     (next.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient))))
@@ -967,7 +969,7 @@ theorem Verifier.append_soundness_of_standalone {protocol₁ : ProtocolSpec}
 
 /-- Composition soundness from standalone suffix soundness, when taking the prefix decision at
 the boundary leaves the distribution of the whole observation unchanged. -/
-theorem Verifier.append_soundness_of_standalone_of_evalDistEq {protocol₁ : ProtocolSpec}
+theorem Verifier.append_nonAdaptiveSoundness_of_standalone_of_evalDistEq {protocol₁ : ProtocolSpec}
     {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
@@ -985,19 +987,19 @@ theorem Verifier.append_soundness_of_standalone_of_evalDistEq {protocol₁ : Pro
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
-      ((V₂ path).classicalModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
+      ((V₂ path).nonAdaptiveModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
             (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
         middleLanguage outputLanguage (fun obs => obs.2.2) ε₂) :
     Pr{let ⟨_, _, decision⟩ ← ((world.prod (.ofStateless challenges)).experiment
           (liftComp ((V₁.append V₂).run stmt prover) _))}[
       ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤ ε₁ + ε₂ :=
-  Verifier.append_soundness_of_standalone V₁ V₂ world challenges middleLanguage
+  Verifier.append_nonAdaptiveSoundness_of_standalone V₁ V₂ world challenges middleLanguage
     outputLanguage stmt prover
     ε₁ ε₂ (hreorder.map _) hprefix hsuffix
 
 /-- A prefix decision without ambient queries composes with a standalone-sound suffix at
 `ε₁ + ε₂`. -/
-theorem Verifier.append_soundness_of_standalone_of_pure {protocol₁ : ProtocolSpec}
+theorem Verifier.append_nonAdaptiveSoundness_of_standalone_of_pure {protocol₁ : ProtocolSpec}
     {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
@@ -1012,20 +1014,20 @@ theorem Verifier.append_soundness_of_standalone_of_pure {protocol₁ : ProtocolS
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
-      ((V₂ path).classicalModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
+      ((V₂ path).nonAdaptiveModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
             (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
         middleLanguage outputLanguage (fun obs => obs.2.2) ε₂) :
     Pr{let ⟨_, _, decision⟩ ← ((world.prod (.ofStateless challenges)).experiment
           (liftComp ((V₁.append V₂).run stmt prover) _))}[
       ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤ ε₁ + ε₂ :=
-  Verifier.append_soundness_of_standalone V₁ V₂ world challenges middleLanguage
+  Verifier.append_nonAdaptiveSoundness_of_standalone V₁ V₂ world challenges middleLanguage
     outputLanguage stmt prover
     ε₁ ε₂ (Verifier.boundaryDecidedRun_eq_of_pure V₁ V₂ stmt prover hpure ▸ .refl _) hprefix
     hsuffix
 
 /-- Under a stateless ambient implementation any prefix verifier composes with a standalone-sound
 suffix at `ε₁ + ε₂`. -/
-theorem Verifier.append_soundness_of_standalone_of_stateless {protocol₁ : ProtocolSpec}
+theorem Verifier.append_nonAdaptiveSoundness_of_standalone_of_stateless {protocol₁ : ProtocolSpec}
     {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
@@ -1039,7 +1041,7 @@ theorem Verifier.append_soundness_of_standalone_of_stateless {protocol₁ : Prot
             (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
-      ((V₂ path).classicalModel (ProverOut := ProverOut)
+      ((V₂ path).nonAdaptiveModel (ProverOut := ProverOut)
         ((StatefulOracle.mk σ (pure state) (g.liftTarget _)).prod
           (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
         middleLanguage outputLanguage (fun obs => obs.2.2) ε₂) :
@@ -1048,7 +1050,7 @@ theorem Verifier.append_soundness_of_standalone_of_stateless {protocol₁ : Prot
           (liftComp ((V₁.append V₂).run stmt prover) _))}[
       ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤
         ε₁ + ε₂ :=
-  Verifier.append_soundness_of_standalone_of_evalDistEq V₁ V₂ ⟨σ, init, g.liftTarget _⟩
+  Verifier.append_nonAdaptiveSoundness_of_standalone_of_evalDistEq V₁ V₂ ⟨σ, init, g.liftTarget _⟩
     challenges middleLanguage outputLanguage
     stmt prover ε₁ ε₂ (Verifier.boundaryDecidedRun_evalDistEq_of_stateless V₁ V₂ stmt prover
       init g challenges) hprefix hsuffix
@@ -1142,8 +1144,8 @@ private theorem reassocRight_suffixQueries {protocol₁ : ProtocolSpec} {protoco
 
 /-! ### Composition in the public soundness predicate
 
-The corollaries below state composition soundness with `Verifier.soundness`. The prefix premise
-is the prefix verifier's soundness into the middle language, under the prefix restriction of
+The corollaries below state composition soundness with `Verifier.nonAdaptiveSoundness`. The prefix
+premise is the prefix verifier's soundness into the middle language, under the prefix restriction of
 the challenge draws. The suffix premise is each suffix verifier's soundness from every ambient
 state. The reordering premise ranges over statements outside the input language
 and all provers. The middle and output languages are constant across paths.
@@ -1155,10 +1157,10 @@ For each statement outside the input language and each prover, `hreorder` states
 prefix decision at the boundary leaves the final verdict distribution unchanged. The premise
 can fail because `V₁.append V₂` takes the prefix decision after the suffix interaction, which
 can change shared ambient state.
-`Verifier.append_soundness_of_soundness_of_pure` and
-`Verifier.append_soundness_of_soundness_of_stateless` discharge it when the prefix decision makes
-no ambient query or the ambient implementation keeps no state. -/
-theorem Verifier.append_soundness_of_soundness {protocol₁ : ProtocolSpec}
+`Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness_of_pure` and
+`Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness_of_stateless` discharge it when the
+prefix decision makes no ambient query or the ambient implementation keeps no state. -/
+theorem Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness {protocol₁ : ProtocolSpec}
     {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -1175,14 +1177,16 @@ theorem Verifier.append_soundness_of_soundness {protocol₁ : ProtocolSpec}
               (simulateQ QueryImpl.reassocRight (Verifier.boundaryDecidedRun
                 (V₁.liftWorld (ambient := unifSpec + ambient) inferInstance)
                 (fun path => (V₂ path).liftWorld inferInstance) stmt prover)))
-    (hprefix : V₁.soundness (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
-      challenges⟩)) inputLanguage middleLanguage ε₁)
-    (hsuffix : ∀ path state, (V₂ path).soundness (({ world with init := pure state }).prod
+    (hprefix : V₁.nonAdaptiveSoundness
+      (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩))
+      inputLanguage middleLanguage ε₁)
+    (hsuffix : ∀ path state, (V₂ path).nonAdaptiveSoundness
+      (({ world with init := pure state }).prod
         (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩)) middleLanguage
           outputLanguage ε₂) :
-    (V₁.append V₂).soundness (world.prod (.ofStateless challenges)) inputLanguage
+    (V₁.append V₂).nonAdaptiveSoundness (world.prod (.ofStateless challenges)) inputLanguage
       outputLanguage (ε₁ + ε₂) := by
-  rw [Verifier.soundness_iff_soundnessUsing] at hprefix ⊢
+  rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing] at hprefix ⊢
   intro ProverOut stmt hfalse prover
   have horder := (hreorder stmt hfalse ProverOut prover).prEvent_eq
     (fun v => ∃ u, v = some u ∧ u ∈ outputLanguage)
@@ -1215,12 +1219,13 @@ theorem Verifier.append_soundness_of_soundness {protocol₁ : ProtocolSpec}
     | some t =>
       rw [Verifier.onAccept_run_some]
       have h := hsuffix tr₁.path state.1
-      rw [Verifier.soundness_iff_soundnessUsing] at h
+      rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing] at h
       exact h _ t (fun hl => hnot ⟨t, rfl, hl⟩) next
 
 /-- With a prefix decision that makes no ambient query, composition soundness for
-`Verifier.soundness` holds at `ε₁ + ε₂` without a reordering premise. -/
-theorem Verifier.append_soundness_of_soundness_of_pure {protocol₁ : ProtocolSpec}
+`Verifier.nonAdaptiveSoundness` holds at `ε₁ + ε₂` without a reordering premise. -/
+theorem Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness_of_pure
+    {protocol₁ : ProtocolSpec}
     {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -1229,15 +1234,17 @@ theorem Verifier.append_soundness_of_soundness_of_pure {protocol₁ : ProtocolSp
     (inputLanguage : Set StmtIn) (middleLanguage : Set StmtOut)
       (outputLanguage : Set U) (ε₁ ε₂ : ℝ≥0∞)
     (hpure : ∀ stmt tr, ∃ r, (V₁.verify stmt tr).run = pure r)
-    (hprefix : V₁.soundness (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
-      challenges⟩)) inputLanguage middleLanguage ε₁)
-    (hsuffix : ∀ path state, (V₂ path).soundness (({ world with init := pure state }).prod
+    (hprefix : V₁.nonAdaptiveSoundness
+      (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩))
+      inputLanguage middleLanguage ε₁)
+    (hsuffix : ∀ path state, (V₂ path).nonAdaptiveSoundness
+      (({ world with init := pure state }).prod
         (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩)) middleLanguage
           outputLanguage ε₂) :
-    (V₁.append V₂).soundness (world.prod (.ofStateless challenges)) inputLanguage
+    (V₁.append V₂).nonAdaptiveSoundness (world.prod (.ofStateless challenges)) inputLanguage
       outputLanguage (ε₁ + ε₂) :=
-  Verifier.append_soundness_of_soundness V₁ V₂ world challenges inputLanguage middleLanguage
-    outputLanguage
+  Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness V₁ V₂ world challenges inputLanguage
+    middleLanguage outputLanguage
     ε₁ ε₂ (fun stmt _ _ prover => by
         rw [(V₁.append V₂).runWithCoins_eq_reassocRight stmt prover (OracleSpec.SubSpec.identity _),
           Verifier.liftWorld_self,
@@ -1251,9 +1258,11 @@ theorem Verifier.append_soundness_of_soundness_of_pure {protocol₁ : ProtocolSp
         rw [Verifier.boundaryDecidedRun_eq_of_pure _ _ stmt prover hpure'])
     hprefix hsuffix
 
-/-- Under a stateless ambient implementation, composition soundness for `Verifier.soundness`
-holds at `ε₁ + ε₂` for any prefix verifier, without a reordering premise. -/
-theorem Verifier.append_soundness_of_soundness_of_stateless {protocol₁ : ProtocolSpec}
+/-- Under a stateless ambient implementation, composition soundness for
+`Verifier.nonAdaptiveSoundness` holds at `ε₁ + ε₂` for any prefix verifier, without a reordering
+premise. -/
+theorem Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness_of_stateless
+    {protocol₁ : ProtocolSpec}
     {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -1261,16 +1270,18 @@ theorem Verifier.append_soundness_of_soundness_of_stateless {protocol₁ : Proto
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (inputLanguage : Set StmtIn) (middleLanguage : Set StmtOut)
       (outputLanguage : Set U) (ε₁ ε₂ : ℝ≥0∞)
-    (hprefix : V₁.soundness ((StatefulOracle.mk σ init (g.liftTarget _)).prod
+    (hprefix : V₁.nonAdaptiveSoundness ((StatefulOracle.mk σ init (g.liftTarget _)).prod
       (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩)) inputLanguage
         middleLanguage ε₁)
-    (hsuffix : ∀ path state, (V₂ path).soundness ((StatefulOracle.mk σ (pure state) (g.liftTarget
-      _)).prod (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))
+    (hsuffix : ∀ path state, (V₂ path).nonAdaptiveSoundness
+      ((StatefulOracle.mk σ (pure state) (g.liftTarget _)).prod
+        (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))
         middleLanguage
-        outputLanguage ε₂) : (V₁.append V₂).soundness
+        outputLanguage ε₂) : (V₁.append V₂).nonAdaptiveSoundness
       ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges)) inputLanguage
       outputLanguage (ε₁ + ε₂) :=
-  Verifier.append_soundness_of_soundness V₁ V₂ ⟨σ, init, g.liftTarget (StateT σ ProbComp)⟩
+  Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness V₁ V₂
+    ⟨σ, init, g.liftTarget (StateT σ ProbComp)⟩
     challenges inputLanguage middleLanguage outputLanguage
     ε₁ ε₂ (fun stmt _ _ prover => by
       rw [(V₁.append V₂).runWithCoins_eq_reassocRight stmt prover (OracleSpec.SubSpec.identity _),

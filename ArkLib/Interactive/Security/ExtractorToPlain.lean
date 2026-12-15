@@ -11,7 +11,7 @@ public import ArkLib.Interactive.Security.Soundness
 /-!
 # Oracle extraction games through `toPlain`
 
-This file relates the classical extraction game of an oracle verifier `V` to the classical
+This file relates the non-adaptive extraction game of an oracle verifier `V` to the non-adaptive
 extraction game of its plain translation `V.toPlain`, which lives over the empty spec `[]ₒ`. The
 plain game draws its challenges from `oracle.route (OracleProtocolSpec.routeChallenges protocol)`,
 which answers each plain challenge with the oracle challenge at the erased node.
@@ -36,8 +36,8 @@ which answers each plain challenge with the oracle challenge at the erased node.
   `protocol.toPlain` over `[]ₒ` whose output witness type is read at the oracle transcript is the
   translation of an oracle extractor.
 
-`OracleVerifier.classicalKnowledgeSoundnessWith_iff` and
-`OracleVerifier.classicalKnowledgeSoundness_iff` in `KnowledgeSoundness.lean` combine these facts.
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff` and
+`OracleVerifier.nonAdaptiveKnowledgeSoundness_iff` in `KnowledgeSoundness.lean` combine these facts.
 -/
 
 @[expose] public section
@@ -291,7 +291,7 @@ private theorem evalDist_extractionGame_toPlain_apply
     evalDist_map _ measurable_from_top, Measure.map_apply measurable_from_top
       (MeasurableSpace.measurableSet_top)]
 
-/-- The classical extraction game of an oracle prover `prover` against `V` gives each set `S` of
+/-- The non-adaptive extraction game of an oracle prover `prover` against `V` gives each set `S` of
 oracle outcomes and extracted witnesses the probability that the plain extraction game of
 `classicalProverToPlain prover` against `V.toPlain` gives the plain outcomes whose oracle reading
 lies in `S`. The plain game draws its challenges from `oracle.route (routeChallenges protocol)`.
@@ -322,7 +322,7 @@ theorem evalDist_extractionGame_classicalProverToPlain
     (V.map_simulateQ_runWithCoins_toPlain stmt.1 stmt.2 prover) S
 
 /-- For every plain prover against `V.toPlain` there is an oracle prover against `V` whose
-classical extraction game gives each set `S` of oracle outcomes and extracted witnesses the
+non-adaptive extraction game gives each set `S` of oracle outcomes and extracted witnesses the
 probability that the plain extraction game gives the plain outcomes whose oracle reading lies in
 `S`. The plain game draws its challenges from `oracle.route (routeChallenges protocol)`. -/
 theorem exists_evalDist_extractionGame_toPlain

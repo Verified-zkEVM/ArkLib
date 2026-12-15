@@ -80,7 +80,6 @@ theorem isGeneratorBatch_batchValues :
 /-- Round-by-round soundness of `batchValues`, with the exact error `1 / 7` of the independent
 generator at the seed. -/
 example : (oracleVerifier batchValues).rbrSoundness valuesLanguage targetLanguage
-    ⟨uniformDraw (OracleProtocolSpec.challenge (Fin 3 → F) OracleProtocolSpec.done)⟩
     (fun _ => 1 / Fintype.card F) :=
   isGeneratorBatch_batchValues.rbrSoundness fun v hv =>
     (prob_dotProduct_independentGenerator_eq_zero v hv).le
@@ -126,13 +125,11 @@ theorem isGeneratorBatch_drawPoint :
 /-- Round-by-round soundness of `drawPoint`, with the error `2 / 7` of the eq generator at the
 seed. -/
 example : (oracleVerifier drawPoint).rbrSoundness vanishingLanguage eqWeightedLanguage
-    ⟨uniformDraw (OracleProtocolSpec.challenge (Fin 2 → F) OracleProtocolSpec.done)⟩
     (fun _ => (2 : ℝ≥0∞) / Fintype.card F) := by
   exact_mod_cast isGeneratorBatch_drawPoint.rbrSoundness prob_dotProduct_eqGenerator_eq_zero_le
 
 /-- The same, with the zero-evasion error of the eq generator, capped at one. -/
 example : (oracleVerifier drawPoint).rbrSoundness vanishingLanguage eqWeightedLanguage
-    ⟨uniformDraw (OracleProtocolSpec.challenge (Fin 2 → F) OracleProtocolSpec.done)⟩
     (fun _ => ENNReal.ofReal (cappedError (2 / Fintype.card F : NNReal))) :=
   isGeneratorBatch_drawPoint.rbrSoundness_of_isZeroEvading (isZeroEvadingGenerator_eqGenerator 2)
 

@@ -31,18 +31,18 @@ the soundness state, and the soundness bound applies.
 
 ## Main statements
 
-* `StateFunction.locallyBoundedOfNodes_toKnowledgeStateFunction`: if a state function `F` has the
+* `StateFunction.locallyBounded_toKnowledgeStateFunction`: if a state function `F` has the
   bound of round-by-round soundness, then `F.toKnowledgeStateFunction` is locally bounded with the
   same draw and errors. A composition that names its knowledge state function uses this form.
 * `StateFunction.extractAlong_toKnowledgeStateFunction`: backward extraction with
   `F.toKnowledgeStateFunction` returns `some ()` along every transcript.
-* `rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`: for any role assignment, round-by-round
+* `rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`: for any role assignment, round-by-round
   soundness gives round-by-round knowledge soundness for the relations with witness `Unit` given
   by the languages.
-* `OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`: the same for an oracle verifier.
+* `OracleVerifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`: the same for an oracle verifier.
   The input relation is `fun stmt _ => stmt ∈ inputLanguage`, and the output relation is
   `fun _ _ out _ => out ∈ outputLanguage`.
-* `Verifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`: the same for a plain verifier.
+* `Verifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`: the same for a plain verifier.
 -/
 
 @[expose] public section
@@ -86,7 +86,7 @@ the bound of round-by-round soundness: for every input outside `language`, every
 false state into a true one with probability at most its error. Then `F.toKnowledgeStateFunction`
 is locally bounded with the same draw and errors, for every input. For an input in `language` the
 knowledge state is always true, and no challenge is bad. -/
-theorem locallyBoundedOfNodes_toKnowledgeStateFunction
+theorem locallyBounded_toKnowledgeStateFunction
     {draw : QueryImpl (challengeSpec roles protocol) ProbComp}
     {ε : ChallengeNode roles protocol → ℝ≥0∞}
     (F : StateFunction roles protocol StmtIn language accepts)
@@ -97,7 +97,7 @@ theorem locallyBoundedOfNodes_toKnowledgeStateFunction
         F.toFun (pathPrefix.comp (.down (roles.toFunB a challenge) (.root _)))
           (PartialTranscriptAt.snoc roles pathPrefix history challenge) stmt] ≤
         ε (spineChallenge roles pathPrefix h)) :
-    F.toKnowledgeStateFunction.LocallyBoundedOfNodes draw ε := by
+    F.toKnowledgeStateFunction.LocallyBounded draw ε := by
   intro stmt a next pathPrefix hr history
   by_cases hL : stmt ∈ language
   · exact le_of_eq_of_le
@@ -132,14 +132,14 @@ the protocol is round-by-round sound from `language` to the leaf event `accepts`
 round-by-round knowledge sound with the same draw and errors. The input relation holds at
 `(stmt, ())` when `stmt ∈ language`, and a valid output is one that `accepts` takes. The extractor
 returns `()`. -/
-theorem rbrKnowledgeSoundnessOfNodes_of_rbrSoundness
+theorem rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
     {draw : QueryImpl (challengeSpec roles protocol) ProbComp}
     {ε : ChallengeNode roles protocol → ℝ≥0∞}
-    (h : rbrSoundness roles protocol language accepts draw ε) :
-    rbrKnowledgeSoundnessOfNodes roles protocol (WitIn := fun _ => Unit) (W := fun _ _ => Unit)
+    (h : rbrSoundnessUsing roles protocol language accepts draw ε) :
+    rbrKnowledgeSoundnessUsing roles protocol (WitIn := fun _ => Unit) (W := fun _ _ => Unit)
       (fun stmt _ => stmt ∈ language) (fun stmt tr _ => accepts stmt tr) draw ε := by
   obtain ⟨F, hF⟩ := h
-  exact ⟨F.toKnowledgeStateFunction, F.locallyBoundedOfNodes_toKnowledgeStateFunction hF⟩
+  exact ⟨F.toKnowledgeStateFunction, F.locallyBounded_toKnowledgeStateFunction hF⟩
 
 end generic
 
@@ -148,33 +148,34 @@ for witness `Unit`.** If `V` is round-by-round sound from `inputLanguage` to `ou
 is round-by-round knowledge sound with the same draw and errors. The input relation holds at
 `(stmt, ())` when `stmt ∈ inputLanguage`. The output relation holds at `(out, ())` when
 `out ∈ outputLanguage`. The extractor returns `()`. -/
-theorem OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness {StmtIn StmtOut : Type}
+theorem OracleVerifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing {StmtIn StmtOut : Type}
     {protocol : OracleProtocolSpec} {inputOracles outputOracles : OracleBundle}
     {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
     {inputLanguage : Set (StmtIn × inputOracles.Data)}
     {outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)}
     {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
     {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (h : V.rbrSoundness inputLanguage outputLanguage draw ε) :
-    V.rbrKnowledgeSoundnessOfNodes (WitIn := fun _ => Unit) (W := fun _ _ => Unit)
+    (h : V.rbrSoundnessUsing inputLanguage outputLanguage draw ε) :
+    V.rbrKnowledgeSoundnessUsing (WitIn := fun _ => Unit) (W := fun _ _ => Unit)
       (fun stmt _ => stmt ∈ inputLanguage) (fun _ _ out _ => out ∈ outputLanguage) draw ε := by
-  rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes]
-  exact Interactive.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness ((V.rbrSoundness_iff ..).mp h)
+  rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff]
+  exact Interactive.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
+    ((V.rbrSoundnessUsing_iff ..).mp h)
 
 /-- **Round-by-round knowledge soundness of a plain verifier from its round-by-round soundness,
 for witness `Unit`.** If `V` is round-by-round sound from `inputLanguage` to `outputLanguage`, it
 is round-by-round knowledge sound with the same draw and errors, for the input relation
 `fun stmt _ => stmt ∈ inputLanguage` and the output relation
 `fun _ _ out _ => out ∈ outputLanguage`. The extractor returns `()`. -/
-theorem Verifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness {ι σ : Type} [Nonempty σ]
+theorem Verifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing {ι σ : Type} [Nonempty σ]
     {StmtIn StmtOut : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {V : Verifier ambient protocol StmtIn StmtOut} {impl : QueryImpl ambient (StateT σ ProbComp)}
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
-    (h : V.rbrSoundness impl inputLanguage outputLanguage draw ε) :
-    V.rbrKnowledgeSoundnessOfNodes impl (WitIn := fun _ => Unit) (W := fun _ _ => Unit)
+    (h : V.rbrSoundnessUsing impl inputLanguage outputLanguage draw ε) :
+    V.rbrKnowledgeSoundnessUsing impl (WitIn := fun _ => Unit) (W := fun _ _ => Unit)
       (fun stmt _ => stmt ∈ inputLanguage) (fun _ _ out _ => out ∈ outputLanguage) draw ε :=
-  Interactive.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness h
+  Interactive.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing h
 
 end Interactive

@@ -274,7 +274,7 @@ outputs a claim with no variables left about virtual oracles over the input orac
 \begin{theorem}[Interaction-layer sum-check security]
     \label{thm:sumcheck_interaction}
     \lean{Sumcheck.Summand.sumcheck_completeness_top,
-      Sumcheck.Summand.sumcheck_soundness}
+      Sumcheck.Summand.sumcheck_nonAdaptiveSoundness}
     \leanok
     Let $R$ be a nontrivial commutative semiring with decidable equality. For every summand and
     every challenge implementation, including one that keeps state, the honest prover takes a true

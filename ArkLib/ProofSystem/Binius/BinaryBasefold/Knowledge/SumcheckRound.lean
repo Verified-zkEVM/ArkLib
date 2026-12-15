@@ -214,11 +214,11 @@ the witness `t`. -/
 theorem sumcheckRound_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) {b j : ℕ} (hb : b ≤ k) (hj : j < ϑ) :
     (oracleVerifier (sumcheckRound r (ϑ * b + j) (B := (historySlot L b).bundle)))
-      |>.rbrKnowledgeSoundnessOfNodes (roundKnowledgeRel 𝔽q β' hrate β r b j)
+      |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r b j)
         (fun _ _ => roundKnowledgeRel 𝔽q β' hrate β r b (j + 1))
-        ⟨uniformDraw (roundProtocolSpec L)⟩ (roundKnowledgeError L (ϑ * (k + 1)) R ϑ b) := by
+        (roundKnowledgeError L (ϑ * (k + 1)) R ϑ b) := by
   have hi : ϑ * b + j < ϑ * (k + 1) := by have := blockEnd_le (ϑ := ϑ) hb; omega
-  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes _ _ _ _ _ fun x => ?_
+  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
   obtain ⟨⟨s, r'⟩, w⟩ := x
   refine .ofTree <| .message (fun _ => Input L 1 (ϑ * (k + 1)))
     (roundStateAfterMessage 𝔽q β' hrate β r b j ((s, r'), w)) (fun _ t => t) ?_ fun h =>

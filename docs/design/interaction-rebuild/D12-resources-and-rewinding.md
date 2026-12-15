@@ -68,7 +68,7 @@ The instances below are models, not new definitions of soundness:
 
 | Model | `Resource` | `cost` | Where the bound comes from on `main` |
 |---|---|---|---|
-| Classical (`Verifier.classicalModel`, `Model.lean:511`) | `Unit` | `fun _ => ()` | today's notions |
+| Classical (`Verifier.nonAdaptiveModel`, `Model.lean:511`) | `Unit` | `fun _ => ()` | today's notions |
 | Query-bounded state restoration | `ℕ` | the adversary's total query bound | `stateRestoration_knowledge_soundness` (`StateRestoration/KnowledgeSoundness.lean:295`), error `(Q + rounds.length) * error` |
 | Concrete runtime | a record of step and query counts | the adversary's declared bounds | needs a cost backend (section 4) |
 | Quantum query count (record D9) | `ℕ` | number of quantum random-oracle queries | D9's quantum track |
@@ -76,10 +76,10 @@ The instances below are models, not new definitions of soundness:
 > **Update, December 12, 2026.** The state-restoration row describes `main` when the record was
 > written. `stateRestoration_knowledge_soundness` and its fixed-round game were removed. The
 > query-bounded model is now `Verifier.srModel`, whose budget counts the queries that a counting
-> predicate selects, and `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform` gives
-> error `(Q + k) * e` when the predicate counts every keyed query
-> (`StateRestoration/OfRoundByRound.lean`).
-> [Current status](../00-current-status.md#interaction-layer-security) describes the game.
+> predicate selects. `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`
+> (`StateRestoration/OfRoundByRound.lean`) requires the predicate to count every keyed prover
+> query. [Current status](../00-current-status.md#interaction-layer-security) describes the game
+> and states the theorem's other hypotheses and its error bound.
 
 **Soundness quantifies over provers with output `Unit`.** Verifier-level soundness on `main`
 quantifies over every prover output family (`∀ ProverOut` in
@@ -428,7 +428,7 @@ belongs to the extractor and is kept apart from the cursors that resumes restore
 ambient policies of section 5.3, `persistent` and `ofRandomOracle`, the cursor is `Unit` and
 this makes no difference. For a policy with a real
 cursor, such as an execution-local counter, it matches today's straight-line game, which
-continues from the full state after the run (`classicalStraightLine`, `Extractor.lean:418`).
+continues from the full state after the run (`nonAdaptiveStraightLine`, `Extractor.lean:418`).
 
 **Failure and timeout.** The experiment is the main run followed by the extractor. An extraction
 fault or timeout is recorded as the returned value `none` on the fixed main-run outcome. The
@@ -460,7 +460,7 @@ RewindingExtractor …`, one of the two costs above, and as `experiment` the dis
 run followed by the extractor with `rewindSpec` answered by the harness. Under the failure
 convention above, the marginal condition holds with `δ = 0`: the extractor acts only after the main
 run, it loses no mass, and the main run has the model's distribution. Without that convention, lost
-mass enters `δ`. `classicalStraightLine_marginal_tagged`
+mass enters `δ`. `nonAdaptiveStraightLine_marginal_tagged`
 (`ArkLib/Interactive/Security/Extractor.lean:554`) proves the same for straight-line extractors. The
 classical interfaces stay nested as in record D9, section 4. A query-log extractor is a rewinding
 extractor that never resumes: it receives the same transcript, output and logs. Straight-line

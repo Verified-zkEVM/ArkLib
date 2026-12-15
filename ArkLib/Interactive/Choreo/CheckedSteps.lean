@@ -55,13 +55,13 @@ through unchanged.
 * `Choreo.sendDecoded M' enc dec msg k`: the prover sends its first message `m : M` encoded as
   `enc s m : M'`. The verifier decodes a wire message `m'` as `dec s m'` and continues with the
   script `k s (dec s m')`. `Choreo.sendFirst M msg k` is the same script without encoding.
-  `sendDecoded` samples the message and next state together, then sends the encoding and installs
+  `sendDecoded` draws the message and next state together, then sends the encoding and installs
   the new state.
 
   ```
   protocol
     input s, oracles o, witness p
-    prover samples (m, p') ← msg s p o
+    prover runs (m, p') ← msg s p o
     prover sends m' : M' := enc s m, witness p'
     run fun s => k s (dec s m')
   ```
@@ -117,12 +117,12 @@ output relation is `fun _ _ out w => (out, w) ∈ relOut`.
   witness.
 * `Choreo.sendCheckedKnowledgeStateFunction_locallyBounded`,
   `Choreo.sendCheckedKnowledgeStateFunction_extractAlong`,
-  `Choreo.sendChecked_rbrKnowledgeSoundness`:
+  `Choreo.sendChecked_rbrKnowledgeSoundnessUsing`:
   when a passing message whose output claim is in the output relation at a witness puts the input
   claim in the input relation at the same witness, the knowledge state function of the checked
   message is locally bounded at every draw and error, its extractor returns the output witness,
   and the checked message is knowledge sound at every error.
-* `Choreo.sendChecked_reflect`, `Choreo.sendChecked_not_rbrKnowledgeSoundness`: if a message
+* `Choreo.sendChecked_reflect`, `Choreo.sendChecked_not_rbrKnowledgeSoundnessUsing`: if a message
   passes the check and its output claim is in the output relation at some witness, every knowledge
   state function of the checked message yields an input witness, possibly a different one. So a
   message that passes the check on a claim with no witness, and whose output claim is in the
@@ -149,7 +149,7 @@ output relation is `fun _ _ out w => (out, w) ∈ relOut`.
   function on the wire message `m'` is the original extractor on the decoded message `dec s m'`.
 * `KnowledgeStateFunction.BoundedAt.decodeFirst`,
   `Choreo.sendDecodedKnowledgeStateFunction_locallyBounded`,
-  `Choreo.sendDecoded_rbrKnowledgeSoundness`: when the draws and errors after the first message
+  `Choreo.sendDecoded_rbrKnowledgeSoundnessUsing`: when the draws and errors after the first message
   match, the decoded state function keeps the local bound of the original, and the decoded script
   keeps the errors of knowledge soundness.
 
@@ -268,7 +268,7 @@ theorem sendCheckedKnowledgeStateFunction_locallyBounded
       (OracleProtocolSpec.message M fun _ => OracleProtocolSpec.done)) ProbComp)
     (ε : ChallengeNode oracleRoles (OracleProtocolSpec.message M fun _ => OracleProtocolSpec.done) →
       ℝ≥0∞) :
-    (sendCheckedKnowledgeStateFunction (honest := honest) h).LocallyBoundedOfNodes draw ε := by
+    (sendCheckedKnowledgeStateFunction (honest := honest) h).LocallyBounded draw ε := by
   intro _ _ _ pathPrefix hr _
   cases pathPrefix with
   | root => cases hr
@@ -292,15 +292,15 @@ puts the claim `(s, d)` in the input relation at the same witness. Then the orac
 checked message is round-by-round knowledge sound for every draw and every error, with the
 knowledge state function `sendCheckedKnowledgeStateFunction`, whose extractor keeps the
 witness. -/
-theorem sendChecked_rbrKnowledgeSoundness
+theorem sendChecked_rbrKnowledgeSoundnessUsing
     (h : ∀ s d w m, check s m = true → ((out s m, d), w) ∈ relOut → ((s, d), w) ∈ relIn)
     (draw : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.message M fun _ => OracleProtocolSpec.done)) ProbComp)
     (ε : ChallengeNode oracleRoles (OracleProtocolSpec.message M fun _ => OracleProtocolSpec.done) →
       ℝ≥0∞) :
-    (oracleVerifier (sendChecked M honest check out)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (sendChecked M honest check out)).rbrKnowledgeSoundnessUsing
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut) draw ε :=
-  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded _ _ _ _ _).mpr
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded _ _ _ _ _).mpr
     ⟨_, sendCheckedKnowledgeStateFunction_locallyBounded h draw ε⟩
 
 /-- **Every knowledge state function of the checked message reflects the output relation.** Let
@@ -324,16 +324,16 @@ claim `(s, d)` has no witness in the input relation, while some message `m` pass
 `s` and its output claim `(out s m, d)` is in the output relation at some witness. Then the oracle
 verifier of the checked message is not round-by-round knowledge sound, for any draw and any
 error. -/
-theorem sendChecked_not_rbrKnowledgeSoundness
+theorem sendChecked_not_rbrKnowledgeSoundnessUsing
     {draw : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.message M fun _ => OracleProtocolSpec.done)) ProbComp}
     {ε : ChallengeNode oracleRoles (OracleProtocolSpec.message M fun _ => OracleProtocolSpec.done) →
       ℝ≥0∞}
     (s : StmtIn) (d : In.Data) (hin : ∀ w, ((s, d), w) ∉ relIn) (m : M) (hc : check s m = true)
     (w : Wit) (hout : ((out s m, d), w) ∈ relOut) :
-    ¬ (oracleVerifier (sendChecked M honest check out)).rbrKnowledgeSoundnessOfNodes
+    ¬ (oracleVerifier (sendChecked M honest check out)).rbrKnowledgeSoundnessUsing
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut) draw ε := by
-  rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded]
+  rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded]
   rintro ⟨F, _⟩
   obtain ⟨w', hw'⟩ := sendChecked_reflect F s d m hc w hout
   exact hin w' hw'
@@ -467,7 +467,7 @@ bounded with the error `N / |C|` at its challenge. -/
 theorem sampleChallengeKnowledgeStateFunction_locallyBounded [SampleableType C] (N : ℕ)
     (hN : ∀ s d, check s = true → Nat.card {c // sampleBadChallenge relIn relOut f s d c} ≤ N) :
     (sampleChallengeKnowledgeStateFunction (C := C) (check := check) (f := f) (relIn := relIn)
-      (relOut := relOut)).LocallyBoundedOfNodes
+      (relOut := relOut)).LocallyBounded
       ⟨uniformDraw (OracleProtocolSpec.challenge C OracleProtocolSpec.done)⟩
       (fun _ => (N : ℝ≥0∞) / (Nat.card C : ℝ≥0∞)) := by
   rintro ⟨s, d⟩ _ _ pathPrefix hr history
@@ -499,11 +499,10 @@ knowledge state function `sampleChallengeKnowledgeStateFunction`, whose extracto
 witness. -/
 theorem sampleChallenge_rbrKnowledgeSoundness [SampleableType C] (N : ℕ)
     (hN : ∀ s d, check s = true → Nat.card {c // sampleBadChallenge relIn relOut f s d c} ≤ N) :
-    (oracleVerifier (sampleChallenge (Wit := Wit) C check f)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (sampleChallenge (Wit := Wit) C check f)).rbrKnowledgeSoundness
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
-      ⟨uniformDraw (OracleProtocolSpec.challenge C OracleProtocolSpec.done)⟩
       (fun _ => (N : ℝ≥0∞) / (Nat.card C : ℝ≥0∞)) :=
-  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded _ _ _ _ _).mpr
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded _ _ _ _ _).mpr
     ⟨_, sampleChallengeKnowledgeStateFunction_locallyBounded N hN⟩
 
 /-- **Every knowledge soundness statement of the checked challenge bounds the escape.** Let the
@@ -516,13 +515,13 @@ theorem sampleChallenge_prEvent_escape_le
       (OracleProtocolSpec.challenge C OracleProtocolSpec.done)) ProbComp}
     {ε : ChallengeNode oracleRoles (OracleProtocolSpec.challenge C OracleProtocolSpec.done) →
       ℝ≥0∞}
-    (hsound : (oracleVerifier (sampleChallenge (Wit := Wit) C check f)).rbrKnowledgeSoundnessOfNodes
+    (hsound : (oracleVerifier (sampleChallenge (Wit := Wit) C check f)).rbrKnowledgeSoundnessUsing
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut) draw ε)
     (s : StmtIn) (d : In.Data) (hin : ∀ w, ((s, d), w) ∉ relIn) (hc : check s = true) :
     Pr{let c ← @id (ProbComp C) (draw ⟨.inl ⟨⟩, rfl⟩)}[∃ w, ((f s c, d), w) ∈ relOut] ≤
       ε ⟨.inl ⟨⟩, rfl⟩ := by
-  rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes] at hsound
-  have hb := prEvent_escape_le_of_rbrKnowledgeSoundnessOfNodes hsound rfl (s, d) hin
+  rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff] at hsound
+  have hb := prEvent_escape_le_of_rbrKnowledgeSoundnessUsing hsound rfl (s, d) hin
   refine le_trans (prEvent_mono _ _ _ ?_) hb
   rintro c ⟨w, hout⟩
   refine ⟨⟨⟩, w, rfl, ?_⟩
@@ -539,7 +538,7 @@ theorem sampleChallenge_one_le
       (OracleProtocolSpec.challenge C OracleProtocolSpec.done)) ProbComp}
     {ε : ChallengeNode oracleRoles (OracleProtocolSpec.challenge C OracleProtocolSpec.done) →
       ℝ≥0∞}
-    (hsound : (oracleVerifier (sampleChallenge (Wit := Wit) C check f)).rbrKnowledgeSoundnessOfNodes
+    (hsound : (oracleVerifier (sampleChallenge (Wit := Wit) C check f)).rbrKnowledgeSoundnessUsing
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut) draw ε)
     (s : StmtIn) (d : In.Data) (hin : ∀ w, ((s, d), w) ∉ relIn) (hc : check s = true)
     (hesc : ∀ c, ∃ w, ((f s c, d), w) ∈ relOut) :
@@ -559,12 +558,20 @@ variable {In Out : OracleBundle} {StmtIn StmtOut P P' Q M : Type} {rest : Oracle
 first message `m : M` and its next private state `p'` with the randomized `msg`, and sends the
 encoding `enc s m : M'`. The verifier decodes the wire message `m'` as `dec s m'` and the script
 continues with `k s (dec s m')`. The rest of the protocol `rest` does not depend on the message.
+
+Both parties continue on the decoded branch `k s (dec s m')`. The prover does not keep the
+continuation `k s m` of its original message. This differs from the leanVM script, where the
+decoding changes only the first wire message and the honest prover keeps its original
+continuation. The two agree when `dec s (enc s m) = m`, the left-inverse hypothesis of
+`sendDecoded_perfectlyComplete`. Without it, a continuation that reads the decoded message can
+give the honest run a different transcript. This does not affect the verifier's security.
+
 The script reads
 
 ```
 protocol
   input s, oracles o, witness p
-  prover samples (m, p') ← msg s p o
+  prover runs (m, p') ← msg s p o
   prover sends m' : M' := enc s m, witness p'
   run fun s => k s (dec s m')
 ```
@@ -576,7 +583,7 @@ def sendDecoded (M' : Type) (enc : StmtIn → M → M') (dec : StmtIn → M' →
     OracleScript StmtIn In StmtOut Out (OracleProtocolSpec.message M' fun _ => rest) P Q :=
   protocol
     input s, oracles o, witness p
-    prover samples (m, p') ← msg s p o
+    prover runs (m, p') ← msg s p o
     prover sends m' : M' := enc s m, witness p'
     run fun s => k s (dec s m')
 
@@ -586,7 +593,7 @@ encoding and decoding. The script reads
 ```
 protocol
   input s, oracles o, witness p
-  prover samples (m, p') ← msg s p o
+  prover runs (m, p') ← msg s p o
   prover sends m : M := m, witness p'
   run fun s => k s m
 ```
@@ -596,7 +603,7 @@ abbrev sendFirst (M : Type) (msg : StmtIn → P → In.Data → ProbComp (M × P
     OracleScript StmtIn In StmtOut Out (OracleProtocolSpec.message M fun _ => rest) P Q :=
   protocol
     input s, oracles o, witness p
-    prover samples (m, p') ← msg s p o
+    prover runs (m, p') ← msg s p o
     prover sends m : M := m, witness p'
     run fun s => k s m
 
@@ -759,9 +766,9 @@ theorem _root_.Interactive.KnowledgeStateFunction.BoundedAt.decodeFirst
       ProbComp}
     {ε' : ChallengeNode oracleRoles (OracleProtocolSpec.message M' fun _ => rest) → ℝ≥0∞}
     {stmt : S}
-    (h : ∀ m', (F.child (dec stmt m')).BoundedAtOfNodes (drawChild oracleRoles draw' m')
+    (h : ∀ m', (F.child (dec stmt m')).BoundedAt (drawChild oracleRoles draw' m')
       (errChild oracleRoles ε' m') stmt) :
-    (F.decodeFirst dec hvalid).BoundedAtOfNodes draw' ε' stmt := by
+    (F.decodeFirst dec hvalid).BoundedAt draw' ε' stmt := by
   intro a next pathPrefix hr history
   cases pathPrefix with
   | root => cases hr
@@ -830,8 +837,8 @@ theorem sendDecodedKnowledgeStateFunction_locallyBounded
     (hdraw : ∀ m' m, drawChild oracleRoles draw' m' = drawChild oracleRoles draw m)
     (herr : ∀ m' m, errChild oracleRoles ε' m' = errChild oracleRoles ε m)
     {F : (oracleVerifier (sendFirst M msg k)).KnowledgeStateFunction relIn (fun _ _ => relOut)}
-    (hF : F.LocallyBoundedOfNodes draw ε) :
-    (sendDecodedKnowledgeStateFunction (enc := enc) (dec := dec) F).LocallyBoundedOfNodes
+    (hF : F.LocallyBounded draw ε) :
+    (sendDecodedKnowledgeStateFunction (enc := enc) (dec := dec) F).LocallyBounded
       draw' ε' := by
   rintro ⟨s, d⟩
   refine KnowledgeStateFunction.BoundedAt.decodeFirst (F := F) (dec := fun stmt => dec stmt.1)
@@ -847,7 +854,7 @@ the draw and errors that `draw` and `ε` have below `m`. Then the decoded script
 knowledge sound with `draw'` and `ε'`, for every decoder `dec`, injective or not. Its knowledge
 state function is `sendDecodedKnowledgeStateFunction` of the original's, whose extractor on the
 wire message `m'` is the original's on `dec s m'`. -/
-theorem sendDecoded_rbrKnowledgeSoundness
+theorem sendDecoded_rbrKnowledgeSoundnessUsing
     {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.message M fun _ => rest))
       ProbComp}
     {ε : ChallengeNode oracleRoles (OracleProtocolSpec.message M fun _ => rest) → ℝ≥0∞}
@@ -856,13 +863,13 @@ theorem sendDecoded_rbrKnowledgeSoundness
     {ε' : ChallengeNode oracleRoles (OracleProtocolSpec.message M' fun _ => rest) → ℝ≥0∞}
     (hdraw : ∀ m' m, drawChild oracleRoles draw' m' = drawChild oracleRoles draw m)
     (herr : ∀ m' m, errChild oracleRoles ε' m' = errChild oracleRoles ε m)
-    (h : (oracleVerifier (sendFirst M msg k)).rbrKnowledgeSoundnessOfNodes relIn
+    (h : (oracleVerifier (sendFirst M msg k)).rbrKnowledgeSoundnessUsing relIn
       (fun _ _ => relOut) draw ε) :
-    (oracleVerifier (sendDecoded M' enc dec msg k)).rbrKnowledgeSoundnessOfNodes relIn
+    (oracleVerifier (sendDecoded M' enc dec msg k)).rbrKnowledgeSoundnessUsing relIn
       (fun _ _ => relOut) draw' ε' := by
   obtain ⟨F, hF⟩ :=
-    (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded _ _ _ _ _).mp h
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded _ _ _ _ _).mpr
+    (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded _ _ _ _ _).mp h
+  exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded _ _ _ _ _).mpr
     ⟨_, sendDecodedKnowledgeStateFunction_locallyBounded hdraw herr hF⟩
 
 end knowledge

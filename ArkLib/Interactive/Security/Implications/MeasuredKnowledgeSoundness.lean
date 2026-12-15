@@ -13,7 +13,7 @@ public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
 # Round-by-round knowledge soundness implies knowledge soundness with a measured extractor
 
 `Implications/KnowledgeSoundness.lean` shows that a locally bounded knowledge state function `F`
-makes a verifier classically knowledge sound with the straight-line extractor
+makes a verifier non-adaptively knowledge sound with the straight-line extractor
 `F.straightLineExtractor decode`. That extractor decodes the prover's output witness with `decode`
 and runs the backward maps of `F` along the transcript. This file adds the cost of that
 extractor. A measured knowledge state function `M` (`RoundByRound/MeasuredExtraction.lean`) has a
@@ -40,10 +40,10 @@ theorem is that file's theorem for `M.toKnowledgeStateFunction`.
 * `MeasuredKnowledgeStateFunction.straightLineProgram_costAtMost`: under stage bounds
   (`MeasuredStages.BudgetAtMost`), every execution path of `straightLineProgram` costs at most the
   decoding budget plus the leaf bound, the step bound once per move, and the root bound.
-* `Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` and
-  `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`: a locally
-  bounded measured knowledge state function makes a plain or oracle verifier knowledge sound with
-  a measured extractor (`Security/MeasuredKnowledgeSoundness.lean`), with the error of
+* `Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing` and
+  `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`: a
+  locally bounded measured knowledge state function makes a plain or oracle verifier knowledge
+  sound with a measured extractor (`Security/MeasuredKnowledgeSoundness.lean`), with the error of
   `Implications/KnowledgeSoundness.lean` and the budget above.
 * The `_uniform` forms bound the error by `k • e` when every node error is at most `e` and every
   path meets at most `k` challenges.
@@ -62,7 +62,7 @@ theorem is that file's theorem for `M.toKnowledgeStateFunction`.
   upper bound on the number of moves, and an upper bound on the decoding budget that does not
   depend on the transcript. A budget independent of the statement as well needs the decoding bound
   to be uniform over statements. With such bounds,
-  `classicalKnowledgeSoundnessWithResources.mono` certifies the same extractor with a budget
+  `nonAdaptiveKnowledgeSoundnessWithResources.mono` certifies the same extractor with a budget
   independent of the transcript.
 * **Programs on optional inputs.** The straight-line program lifts the stage programs to optional
   inputs with `BudgetedProgram.optionBind` from `RoundByRound/MeasuredExtraction.lean`.
@@ -181,15 +181,16 @@ local notation "MeasuredKState" => MeasuredKnowledgeStateFunction Kind plainRole
 Let `M` be a measured knowledge state function of `V` over the world `world` whose bad challenges
 at each node `c` have probability at most `ε c` under `draw`, and whose stage budgets are at most
 `rootBound`, `stepBound` and `leafBound`. Let `decodeProgram` compute `decode`, and let `decode`
-satisfy the condition `hrel` of `Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`.
-Then `V` is classically knowledge sound against `world` with challenges drawn by `draw` and the
-extractor `M.straightLineExtractor decode`, with error the supremum over paths of the protocol spec
+satisfy the condition `hrel` of
+`Verifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`. Then `V` is
+non-adaptively knowledge sound against `world` with challenges drawn by `draw` and the extractor
+`M.straightLineExtractor decode`, with error the supremum over paths of the protocol spec
 of the summed node errors. The extractor returns the run of
 `M.straightLineProgram decodeProgram stmt tr`, and every execution path of that program costs at
 most the decoding budget, plus the leaf bound, the step bound once per move of `tr`, and the root
 bound. -/
-theorem Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
-    (M : MeasuredKState) (bounded : M.LocallyBoundedOfNodes draw ε)
+theorem Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing
+    (M : MeasuredKState) (bounded : M.LocallyBounded draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       StmtOut DecodedWit)
@@ -198,22 +199,22 @@ theorem Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundne
     (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance world.impl stmt tr {t} →
       D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d) :
-    V.classicalKnowledgeSoundnessWithResources (world.prod (.ofStateless draw)) inputRelation
+    V.nonAdaptiveKnowledgeSoundnessWithResources (world.prod (.ofStateless draw)) inputRelation
       outputRelation D (M.straightLineExtractor decode)
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c)
       (fun stmt tr => (M.straightLineProgram decodeProgram stmt tr).program)
       (fun stmt tr => (decodeProgram stmt tr).budget +
         (leafBound + (completeSpine plainRoles tr).length • stepBound + rootBound)) :=
-  ⟨classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness M.toKnowledgeStateFunction bounded D
-      decode hrel,
+  ⟨nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing M.toKnowledgeStateFunction
+      bounded D decode hrel,
     M.straightLineExtractor_realizedBy decodeProgram,
     M.straightLineProgram_costAtMost decodeProgram budget⟩
 
 /-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
-challenge nodes, `Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` holds
-with error `k • e`, the same extractor, program and budget. -/
-theorem Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform
-    {e : ℝ≥0∞} {k : ℕ} (M : MeasuredKState) (bounded : M.LocallyBoundedOfNodes draw ε)
+challenge nodes, `Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`
+holds with error `k • e`, the same extractor, program and budget. -/
+theorem Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform
+    {e : ℝ≥0∞} {k : ℕ} (M : MeasuredKState) (bounded : M.LocallyBounded draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       StmtOut DecodedWit)
@@ -223,13 +224,13 @@ theorem Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundne
       D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d)
     (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
-    V.classicalKnowledgeSoundnessWithResources (world.prod (.ofStateless draw)) inputRelation
+    V.nonAdaptiveKnowledgeSoundnessWithResources (world.prod (.ofStateless draw)) inputRelation
       outputRelation D (M.straightLineExtractor decode) (k • e)
       (fun stmt tr => (M.straightLineProgram decodeProgram stmt tr).program)
       (fun stmt tr => (decodeProgram stmt tr).budget +
         (leafBound + (completeSpine plainRoles tr).length • stepBound + rootBound)) :=
-  have h := classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness M bounded budget D
-    decode decodeProgram hrel
+  have h := nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing M bounded
+    budget D decode decodeProgram hrel
   ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1 (iSup_sum_challengeNodesOn_le_nsmul hε hcount),
     h.2⟩
 
@@ -275,15 +276,15 @@ with a measured extractor.** Let `M` be a measured knowledge state function of t
 `V` whose bad challenges at each node `c` have probability at most `ε c` under `draw`, and whose
 stage budgets are at most `rootBound`, `stepBound` and `leafBound`. Let `decodeProgram` compute
 `decode`, and let `decode` satisfy the condition `hrel` of
-`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`. Then `V` is
-classically knowledge sound with challenges drawn by `draw` and the extractor
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`. Then `V` is
+non-adaptively knowledge sound with challenges drawn by `draw` and the extractor
 `M.oracleStraightLineExtractor decode`, with error the supremum over paths of the protocol spec of
 the summed node errors. The extractor returns the run of
 `M.straightLineProgram decodeProgram stmt tr`, and every execution path of that program costs at
 most the decoding budget, plus the leaf bound, the step bound once per move of the oracle transcript
 `tr`, and the root bound. -/
-theorem OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
-    (M : MeasuredOracleKState) (bounded : M.LocallyBoundedOfNodes draw ε)
+theorem OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing
+    (M : MeasuredOracleKState) (bounded : M.LocallyBounded draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
@@ -292,22 +293,25 @@ theorem OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeS
     (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
       D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d) :
-    V.classicalKnowledgeSoundnessWithResources (.ofStateless draw) inputRelation outputRelation D
+    V.nonAdaptiveKnowledgeSoundnessWithResources (.ofStateless draw) inputRelation outputRelation D
       (M.oracleStraightLineExtractor decode)
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c)
       (fun stmt tr => (M.straightLineProgram decodeProgram stmt tr).program)
       (fun stmt tr => (decodeProgram stmt tr).budget +
         (leafBound + (completeSpine oracleRoles tr).length • stepBound + rootBound)) :=
-  ⟨classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness M.toKnowledgeStateFunction bounded D
-      decode hrel,
+  ⟨nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing M.toKnowledgeStateFunction
+      bounded D decode hrel,
     M.oracleStraightLineExtractor_realizedBy decodeProgram,
     M.straightLineProgram_costAtMost decodeProgram budget⟩
 
+namespace OracleVerifier
+
 /-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
-challenge nodes, `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`
-holds with error `k • e`, the same extractor, program and budget. -/
-theorem OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform
-    {e : ℝ≥0∞} {k : ℕ} (M : MeasuredOracleKState) (bounded : M.LocallyBoundedOfNodes draw ε)
+challenge nodes, then the conclusion of
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing` holds with
+error `k • e`, the same extractor, program and budget. -/
+theorem nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform
+    {e : ℝ≥0∞} {k : ℕ} (M : MeasuredOracleKState) (bounded : M.LocallyBounded draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
@@ -317,15 +321,17 @@ theorem OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeS
       D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d)
     (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k) :
-    V.classicalKnowledgeSoundnessWithResources (.ofStateless draw) inputRelation outputRelation D
+    V.nonAdaptiveKnowledgeSoundnessWithResources (.ofStateless draw) inputRelation outputRelation D
       (M.oracleStraightLineExtractor decode) (k • e)
       (fun stmt tr => (M.straightLineProgram decodeProgram stmt tr).program)
       (fun stmt tr => (decodeProgram stmt tr).budget +
         (leafBound + (completeSpine oracleRoles tr).length • stepBound + rootBound)) :=
-  have h := classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness M bounded budget D
-    decode decodeProgram hrel
+  have h := nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing M bounded
+    budget D decode decodeProgram hrel
   ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1 (iSup_sum_challengeNodesOn_le_nsmul hε hcount),
     h.2⟩
+
+end OracleVerifier
 
 end Oracle
 

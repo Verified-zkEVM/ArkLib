@@ -17,13 +17,13 @@ verifier, and check the axioms of the results.
 
 1. The Sum-check loop `Sumcheck.Summand.sumcheck` with `k` rounds, over any summand and any domain.
    The test proves its round-by-round soundness with error `deg / |R|` at every challenge through
-   `RBRSoundnessTree.oracleVerifier_rbrSoundness`, with one tree per false claim that recurses on
-   the number of rounds. The library proves the same result
+   `RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing`, with one tree per false claim that recurses
+   on the number of rounds. The library proves the same result
    (`Sumcheck.Summand.sumcheck_rbrSoundness` with `sumcheckRbrError_le`) by composing the
    certificates of the rounds instead.
 2. A plain one-round polynomial-claim verifier (`PlainPoly`, `plainRoles`). The test proves its
-   round-by-round soundness through `RBRSoundnessTree.verifier_rbrSoundness` and runs the verifier
-   over `ZMod 5`.
+   round-by-round soundness through `RBRSoundnessTree.verifier_rbrSoundnessUsing` and runs the
+   verifier over `ZMod 5`.
 3. A one-round oracle protocol whose prover sends an oracle `g : C → Bool` that the verifier
    queries at a challenge point. The test proves its round-by-round soundness with the oracle
    message constructor `RBRSoundnessTree.oracleKeep`, and checks that the verifier accepts the
@@ -45,9 +45,9 @@ verifier, and check the axioms of the results.
   round's output claim.
 * `Security.RoundByRoundTreeTests.sumcheck_rbrSoundness_via_RBRSoundnessTree`: round-by-round
   soundness of the loop through `RBRSoundnessTree`.
-* `Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundness`: round-by-round soundness of
-  the plain verifier.
-* `Security.RoundByRoundTreeTests.oracleMessage_rbrSoundness`: round-by-round soundness of the
+* `Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundnessUsing`: round-by-round soundness
+  of the plain verifier.
+* `Security.RoundByRoundTreeTests.oracleMessage_rbrSoundnessUsing`: round-by-round soundness of the
   protocol with an oracle message, with error `(|C| - 1) / |C|`.
 
 ## Implementation notes
@@ -118,7 +118,7 @@ variable [IsDomain R] [Fintype R]
 /-- If the claim `((t, x), o)` with `k + 1` variables left is false, a uniform challenge `r` makes
 the first round's check on the message `g` pass and its output claim true with probability at most
 `deg / |R|`. This is the challenge bound at every round of `loopTree`. The argument is the one in
-`Sumcheck.Summand.round_rbrSoundness`: a message that passes the check differs from the
+`Sumcheck.Summand.round_rbrSoundnessUsing`: a message that passes the check differs from the
 honest message, and the two agree at `r` with probability at most `deg / |R|`. -/
 theorem prob_round_flip (k : ℕ) (t : R) (x : S.Stmt (k + 1)) (o : (S.Oracle (k + 1)).Data)
     (hfalse : ((t, x), o) ∉ S.language D (k + 1)) (g : Message R deg) :
@@ -175,13 +175,13 @@ noncomputable def loopTree : (k : ℕ) → (P : Prop) →
 
 /-- **Round-by-round soundness of the Sum-check loop through `RBRSoundnessTree`**, with error
 `deg / |R|` at every challenge. This re-proves `Sumcheck.Summand.sumcheck_rbrSoundness`
-with the constant bound of `sumcheckRbrError_le`, by `RBRSoundnessTree.oracleVerifier_rbrSoundness`
-on one tree per false claim (`loopTree`) instead of composing the rounds' certificates. -/
+with the constant bound of `sumcheckRbrError_le`, by
+`RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing` on one tree per false claim (`loopTree`) instead
+of composing the rounds' certificates. -/
 theorem sumcheck_rbrSoundness_via_RBRSoundnessTree (k : ℕ) :
     (Choreo.oracleVerifier (S.sumcheck D k)).rbrSoundness (S.language D k) (S.language D 0)
-      ⟨Choreo.uniformDraw (sumcheckProtocolSpec R deg k)⟩
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun q hq =>
+  RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun q hq =>
     (loopTree S D k True q).weaken (fun _ h => hq h.2) fun _ h => ⟨trivial, h⟩
 
 end Soundness
@@ -222,15 +222,15 @@ def plainUniformDraw (R : Type) [Semiring R] [SampleableType R] (deg : ℕ) :
     | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => (SampleableType.selectElem : ProbComp R)
     | ⟨.inr ⟨_, .inr ⟨⟨⟩, n⟩⟩, _⟩ => n.elim⟩
 
-/-- Plain-mode RBR soundness proved via `RBRSoundnessTree.verifier_rbrSoundness` and
+/-- Plain-mode RBR soundness proved via `RBRSoundnessTree.verifier_rbrSoundnessUsing` and
 `RBRSoundnessTree.plain*` smart constructors. -/
-theorem plainSumcheckVerifier_rbrSoundness {R : Type} [Field R] [Fintype R] [DecidableEq R]
+theorem plainSumcheckVerifier_rbrSoundnessUsing {R : Type} [Field R] [Fintype R] [DecidableEq R]
     [SampleableType R] (deg : ℕ) :
-    (plainSumcheckVerifier R deg).rbrSoundness (σ := Unit) QueryImpl.empty
+    (plainSumcheckVerifier R deg).rbrSoundnessUsing (σ := Unit) QueryImpl.empty
       (plainInLang R deg) (plainOutLang R deg)
       (plainUniformDraw R deg)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  refine RBRSoundnessTree.verifier_rbrSoundness
+  refine RBRSoundnessTree.verifier_rbrSoundnessUsing
     (plainSumcheckVerifier R deg) QueryImpl.empty _ _ _ _ ?_
   rintro ⟨f, claim⟩ hnotIn
   refine .plainMessageKeep fun g => ?_
@@ -298,13 +298,13 @@ example (g : (ZMod 5)⦃≤ 1⦄[X]) (r : ZMod 5) (h : g.1.eval 0 + g.1.eval 1 �
   simp [runPlainSumcheckVerifierZMod5, plainSumcheckVerifier, h]
   rfl
 
-/-- Concrete instance of `plainSumcheckVerifier_rbrSoundness` with error bound `1 / 5 < 1`. -/
-theorem plainSumcheckVerifier_rbrSoundness_zmod5 :
-    (plainSumcheckVerifier (ZMod 5) 1).rbrSoundness (σ := Unit) QueryImpl.empty
+/-- Concrete instance of `plainSumcheckVerifier_rbrSoundnessUsing` with error bound `1 / 5 < 1`. -/
+theorem plainSumcheckVerifier_rbrSoundnessUsing_zmod5 :
+    (plainSumcheckVerifier (ZMod 5) 1).rbrSoundnessUsing (σ := Unit) QueryImpl.empty
       (plainInLang (ZMod 5) 1) (plainOutLang (ZMod 5) 1)
       (plainUniformDraw (ZMod 5) 1)
       (fun _ => (((1 : ℝ≥0) / 5 : ℝ≥0) : ℝ≥0∞)) := by
-  simpa using plainSumcheckVerifier_rbrSoundness (R := ZMod 5) 1
+  simpa using plainSumcheckVerifier_rbrSoundnessUsing (R := ZMod 5) 1
 
 example : (((1 : ℝ≥0) / 5 : ℝ≥0) : ℝ≥0∞) < 1 := by norm_num
 
@@ -362,15 +362,15 @@ def oracleMessageDraw [SampleableType C] :
     | ⟨.inr ⟨⟨⟩, .inr ⟨_, n⟩⟩, _⟩ => n.elim⟩
 
 /-- **Round-by-round soundness with an oracle message**, with error `(|C| - 1) / |C|`, through
-`RBRSoundnessTree.oracleVerifier_rbrSoundness`. If `f c₀ = false`, the tree keeps the false state
-across the oracle message `g` (`oracleKeep`), and the challenge makes the state `f z = true` true
-only when `z ≠ c₀`. A transcript is then accepted only if the answer `g z` to the verifier's query
-equals both `f z` and `true`, so a false final state rejects whichever answer `g z` gives. -/
-theorem oracleMessage_rbrSoundness [Fintype C] [SampleableType C] :
-    (Choreo.oracleVerifier (oracleMessageChoreo C)).rbrSoundness (oracleMessageLang C) Set.univ
+`RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing`. If `f c₀ = false`, the tree keeps the false
+state across the oracle message `g` (`oracleKeep`), and the challenge makes the state `f z = true`
+true only when `z ≠ c₀`. A transcript is then accepted only if the answer `g z` to the verifier's
+query equals both `f z` and `true`, so a false final state rejects whichever answer `g z` gives. -/
+theorem oracleMessage_rbrSoundnessUsing [Fintype C] [SampleableType C] :
+    (Choreo.oracleVerifier (oracleMessageChoreo C)).rbrSoundnessUsing (oracleMessageLang C) Set.univ
       (oracleMessageDraw C)
       (fun _ => ((Fintype.card C - 1 : ℕ) : ℝ≥0∞) / Fintype.card C) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ ?_
+  refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ ?_
   classical
   rintro ⟨f, d⟩ hf
   refine .oracleKeep fun g => .oracleChallenge (fun z => f z = true) (fun _ => ?_)
@@ -409,13 +409,13 @@ run_cmd do
   for decl in [``Interactive.RBRSoundnessTree.stateAt_proverMove,
       ``Interactive.RBRSoundnessTree.stateAt_fullTranscript,
       ``Interactive.RBRSoundnessTree.stateAt_challengeBound,
-      ``Interactive.RBRSoundnessTree.toRbrSoundness,
-      ``Interactive.RBRSoundnessTree.verifier_rbrSoundness,
-      ``Interactive.RBRSoundnessTree.oracleVerifier_rbrSoundness,
+      ``Interactive.RBRSoundnessTree.toRbrSoundnessUsing,
+      ``Interactive.RBRSoundnessTree.verifier_rbrSoundnessUsing,
+      ``Interactive.RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing,
       ``Security.RoundByRoundTreeTests.sumcheck_rbrSoundness_via_RBRSoundnessTree,
-      ``Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundness,
-      ``Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundness_zmod5,
-      ``Security.RoundByRoundTreeTests.oracleMessage_rbrSoundness] do
+      ``Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundnessUsing,
+      ``Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundnessUsing_zmod5,
+      ``Security.RoundByRoundTreeTests.oracleMessage_rbrSoundnessUsing] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"
