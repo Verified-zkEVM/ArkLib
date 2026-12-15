@@ -90,6 +90,7 @@ theorem castMsg_rfl (m : Fin (2 ^ n) → F) : castMsg rfl m = m := rfl
 
 variable [Field F]
 
+omit [Field F] in
 /-- The cast `Whir.castMessageBits` of the data layer is the case
 `j + c + 1 = (j + 1) + c` of `castMsg`. -/
 omit [Field F] in
