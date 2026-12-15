@@ -30,6 +30,8 @@ The ordinary transition follows [ACFY24], Construction 5.1. In count mode the po
 draw determines the arity. The transcript contains one common seed. For a family of
 different seed spaces, the verifier projects that seed into the space at the actual count.
 Only the projected seed appears in the corresponding standalone `batchSeedFor` transcript.
+No instance uses count mode yet: the ACFY24 and binary-affine instances batch with `ofList` or
+`exact`.
 
 ## Main definitions
 
