@@ -677,11 +677,6 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms binaryAffineComplete_whirComplete
 
-/-- info: 'Whir.mcaBoundAt_of_mcaBound'
-depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms mcaBoundAt_of_mcaBound
-
 /-- info: 'Whir.AffineMode.round_rowLiftCompat'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

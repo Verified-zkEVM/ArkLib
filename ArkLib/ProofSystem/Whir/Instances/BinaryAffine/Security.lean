@@ -70,7 +70,9 @@ estimates above over the levels and the closing stage.
   `withGrinding` and uses the transfers of `ArkLib.Interactive.FiatShamir.Grind`.
 * **The equal-degree round.** The joint error ε bounds the exceptional fraction of pairs
   of challenges. At cutoff δ = max(1/q, √ε), the pre-challenge costs ε/δ and the main
-  challenge costs δ plus the claim error. Ordinary affine rounds have a trivial pre-challenge.
+  challenge costs δ plus the claim error. The round therefore costs at least 2√ε, half the
+  security bits of ε (see the implementation notes of `ArkLib.ProofSystem.Whir.Protocol.FoldJoint`).
+  Ordinary affine rounds have a trivial pre-challenge.
 * **Decoding.** Both affine modes lose at most one agreement per fold. The free-threshold
   inequality gives at least `2 ^ c + 1` agreeing positions for rows of width `2 ^ c`.
   The extractor takes the first such positions in domain order and tries omitting each in turn.
@@ -573,20 +575,6 @@ theorem binaryAffineWhirErrorSum_le (P : BinaryAffineParams F k N) (Ain : ℕ)
 end ErrorSum
 
 /-! ## The components of the security hypotheses -/
-
-/-- **A joint bound gives a bound at each pre-challenge**, at the cost of the factor
-`|PreChal|`: the exceptional challenges at one pre-challenge are among the exceptional pairs. -/
-theorem mcaBoundAt_of_mcaBound {F : Type} [Field F] {ι : Type} {c : ℕ} {R : FoldingRound F ι c}
-    {dom : ι ↪ F} {j d A : ℕ} {ε : ℝ≥0∞} (h : R.McaBound dom j d A ε) :
-    R.McaBoundAt dom j d A (Fintype.card R.PreChal * ε) := by
-  classical
-  intro pre f
-  refine le_trans ?_ (mul_le_mul_right (h f) (Fintype.card R.PreChal : ℝ≥0∞))
-  rw [Fintype.card_prod, Nat.cast_mul, ← mul_div_assoc,
-    ENNReal.mul_div_mul_left _ _ (by positivity) (by simp)]
-  refine ENNReal.div_le_div_right ?_ _
-  exact_mod_cast Finset.card_le_card_of_injOn (fun ch => (pre, ch))
-    (fun ch hch => by simpa using hch) (fun _ _ _ _ hab => (Prod.mk.inj hab).2)
 
 section Components
 
