@@ -470,7 +470,7 @@ end FullSearch
 #check @acfy24_rbrKnowledgeSoundness
 #check @acfy24_rbrKnowledgeSoundness_smooth
 #check @acfy24_rbrError_sum_le
-#check @acfy24_classicalKnowledgeSoundnessWithResources
+#check @acfy24_nonAdaptiveKnowledgeSoundnessWithResources
 #check @acfy24_srKnowledgeSoundnessWithResources
 #check @acfy24_fiatShamir_knowledgeSoundness
 #check @acfy24_fiatShamir_knowledgeSoundnessWithResources
@@ -711,11 +711,11 @@ info: 'Whir.ACFY24.acfy24_rbrKnowledgeSoundness_smooth' depends on axioms:
 #print axioms Whir.ACFY24.acfy24_rbrKnowledgeSoundness_smooth
 
 /--
-info: 'Whir.ACFY24.acfy24_classicalKnowledgeSoundnessWithResources' depends on axioms:
+info: 'Whir.ACFY24.acfy24_nonAdaptiveKnowledgeSoundnessWithResources' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.ACFY24.acfy24_classicalKnowledgeSoundnessWithResources
+#print axioms Whir.ACFY24.acfy24_nonAdaptiveKnowledgeSoundnessWithResources
 
 /--
 info: 'Whir.ACFY24.acfy24_srKnowledgeSoundnessWithResources' depends on axioms:

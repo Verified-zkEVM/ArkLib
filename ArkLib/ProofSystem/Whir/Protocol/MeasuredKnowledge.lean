@@ -18,7 +18,7 @@ public import ArkLib.ToCompPoly.Univariate.Primitive
 
 This module proves that the verifier of the generic WHIR protocol `whir`
 (`ArkLib.ProofSystem.Whir.Protocol.Chain`) is classically knowledge sound with a straight-line
-extractor (`OracleVerifier.classicalKnowledgeSoundnessWithResources`), with every challenge drawn
+extractor (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`), with every challenge drawn
 uniformly. It follows the pattern of FRI ([BCFW25]): the extractor is the straight-line extractor
 of a measured knowledge state function, and its program runs the stage programs of the state
 function along the transcript.
@@ -30,7 +30,7 @@ and `bindMeasuredStages` composes them. Each seam charges the preceding search a
 program of the suffix.
 
 The error is the largest sum of the errors `whirRbrError` along a path of `whirSpec`, and the
-corollary `whir_classicalKnowledgeSoundnessWithResources_le` bounds it by `whirErrorSum`. The
+corollary `whir_nonAdaptiveKnowledgeSoundnessWithResources_le` bounds it by `whirErrorSum`. The
 state-restoration extractor uses the completed view. The Fiat–Shamir extractor obtains that
 view from the verifier log and fails when a required entry is missing. The resource bounds
 use a uniform limit on transcript moves. Fiat–Shamir also charges one log read per challenge
@@ -54,8 +54,8 @@ on the selected path. The declared read price covers one lookup, independent of 
 ## Main statements
 
 * `Whir.run_whirStraightLineProgram`: the program returns `whirExtract` along the transcript.
-* `Whir.whir_classicalKnowledgeSoundnessWithResources`,
-  `Whir.whir_classicalKnowledgeSoundnessWithResources_le`: knowledge soundness with the measured
+* `Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources`,
+  `Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources_le`: knowledge soundness with the measured
   extractor, with the error given by the path sums and by `whirErrorSum`.
 * `Whir.whir_srKnowledgeSoundnessWith`, `Whir.whir_fiatShamir_knowledgeSoundnessWith`:
   state-restoration and Fiat–Shamir knowledge soundness for the named extractors.
@@ -361,7 +361,7 @@ that implies `whirOutRel`, for every output decoder `dec`, with the straight-lin
 `whirStraightLineExtractor`. The error is the largest sum of the errors `whirRbrError` along a path
 of `whirSpec`. The extractor returns the run of `whirStraightLineProgram`, and every execution path
 of that program costs at most `whirExtractCostBound`. -/
-theorem whir_classicalKnowledgeSoundnessWithResources (W : WhirSpec F D k C)
+theorem whir_nonAdaptiveKnowledgeSoundnessWithResources (W : WhirSpec F D k C)
     [HasUniformChallenges (whirSpec W)] (P : WhirBounds W A) (es : WhirErrors)
     (hsec : WhirSecurity W P es)
     {ProverOut WitOut : OracleTranscript (whirSpec W) → Type} {DecodedWit : Type}
@@ -371,14 +371,14 @@ theorem whir_classicalKnowledgeSoundnessWithResources (W : WhirSpec F D k C)
     (dec : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
         (wordSlot F W.Df.carrier W.kf).bundle) DecodedWit) :
-    (oracleVerifier (whir W)).classicalKnowledgeSoundnessWithResources
+    (oracleVerifier (whir W)).nonAdaptiveKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (whirSpec W)⟩) {z | whirInRel C k A z.1 z.2} outputRelation dec
       (whirStraightLineExtractor W P es.mark hsec.terminal)
       (⨆ path : FreeM.Path (whirSpec W),
         ∑ c ∈ challengeNodesOn oracleRoles (whirSpec W) path, whirRbrError W P es c)
       (whirStraightLineProgram W P es.mark hsec.terminal)
       (fun _ tr => whirExtractCostBound W tr) :=
-  (OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
+  (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded
     (V := oracleVerifier (whir W)) (inputRelation := {z | whirInRel C k A z.1 z.2})
     (outputRelation := outputRelation)
     (relOut := fun _ _ t w => whirOutRel W.close.terminalMode t w)
@@ -391,10 +391,10 @@ theorem whir_classicalKnowledgeSoundnessWithResources (W : WhirSpec F D k C)
     fun _ _ => le_of_eq (by simp [BudgetedProgram.ofFun, whirExtractCostBound, whirMoveBudget])
 
 /-- **Knowledge soundness of WHIR with a measured extractor, summed error.** The statement of
-`whir_classicalKnowledgeSoundnessWithResources` holds with the error `whirErrorSum`, the sum of
+`whir_nonAdaptiveKnowledgeSoundnessWithResources` holds with the error `whirErrorSum`, the sum of
 the errors of the levels and of the closing stage (`whirRbrError_sum_le`), with the same
 extractor, program and budget. -/
-theorem whir_classicalKnowledgeSoundnessWithResources_le (W : WhirSpec F D k C)
+theorem whir_nonAdaptiveKnowledgeSoundnessWithResources_le (W : WhirSpec F D k C)
     [HasUniformChallenges (whirSpec W)] (P : WhirBounds W A) (es : WhirErrors)
     (hsec : WhirSecurity W P es)
     {ProverOut WitOut : OracleTranscript (whirSpec W) → Type} {DecodedWit : Type}
@@ -404,13 +404,13 @@ theorem whir_classicalKnowledgeSoundnessWithResources_le (W : WhirSpec F D k C)
     (dec : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
         (wordSlot F W.Df.carrier W.kf).bundle) DecodedWit) :
-    (oracleVerifier (whir W)).classicalKnowledgeSoundnessWithResources
+    (oracleVerifier (whir W)).nonAdaptiveKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (whirSpec W)⟩) {z | whirInRel C k A z.1 z.2} outputRelation dec
       (whirStraightLineExtractor W P es.mark hsec.terminal)
       (whirErrorSum W P es)
       (whirStraightLineProgram W P es.mark hsec.terminal)
       (fun _ tr => whirExtractCostBound W tr) :=
-  have h := whir_classicalKnowledgeSoundnessWithResources W P es hsec
+  have h := whir_nonAdaptiveKnowledgeSoundnessWithResources W P es hsec
     outputRelation houtRel dec
   ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1 (iSup_le (whirRbrError_sum_le W P es)), h.2⟩
 
@@ -456,7 +456,7 @@ theorem plainBad_occurs (x : X) (tr : Transcript p.toPlain)
 
 /-- The error of a plain bad event is bounded by the error of its oracle challenge node. -/
 theorem plainBad_bounded (x : X) (draw : QueryImpl (challengeSpec oracleRoles p) ProbComp)
-    (ε : ChallengeNode oracleRoles p → ℝ≥0∞) (h : K.BoundedAtOfNodes draw ε x) :
+    (ε : ChallengeNode oracleRoles p → ℝ≥0∞) (h : K.BoundedAt draw ε x) :
     (plainBad K x).Bounded (p.plainDrawImpl draw) (fun c => ε c.erase) := by
   induction p generalizing I with
   | pure => trivial
@@ -550,13 +550,13 @@ theorem whirPlainKnowledgeStateFunction_extractAlong (x : ExtractInput F D k n)
 theorem whirPlainKnowledgeStateFunction_locallyBounded [HasUniformChallenges (whirSpec W)]
     (es : WhirErrors) (hsec : WhirSecurity W P es)
     [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)] :
-    (whirPlainKnowledgeStateFunction W P es.mark hsec.terminal world).LocallyBoundedOfNodes
+    (whirPlainKnowledgeStateFunction W P es.mark hsec.terminal world).LocallyBounded
       (challengeQueryImpl plainRoles (whirSpec W).toPlain)
       (fun c => whirRbrError W P es c.erase) := by
-  have hb : (whirPlainKnowledgeStateFunction W P es.mark hsec.terminal world).LocallyBoundedOfNodes
+  have hb : (whirPlainKnowledgeStateFunction W P es.mark hsec.terminal world).LocallyBounded
       ((whirSpec W).plainDrawImpl ⟨uniformDraw (whirSpec W)⟩)
       (fun c => whirRbrError W P es c.erase) :=
-    KnowledgeStateFunction.locallyBoundedOfNodes_ofBadEvents _ _ _ _
+    KnowledgeStateFunction.locallyBounded_ofBadEvents _ _ _ _
       (fun x => plainBad_bounded _ x _ _
         (whirKnowledgeStateFunction_locallyBounded W P es hsec x))
       (whirPlain_terminal W P es.mark hsec.terminal world)

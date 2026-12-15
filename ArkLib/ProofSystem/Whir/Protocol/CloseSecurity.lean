@@ -118,7 +118,7 @@ private theorem stateEvents_bounded
     (K : Interactive.KnowledgeStateFunction oracleRoles p X (fun _ _ => Unit) Wit rel valid)
     {e : ChallengeNode oracleRoles p → ℝ≥0∞}
     {draw : QueryImpl (challengeSpec oracleRoles p) ProbComp}
-    (x : X) (h : K.BoundedAtOfNodes draw e x) : (stateEvents K x).Bounded draw e := by
+    (x : X) (h : K.BoundedAt draw e x) : (stateEvents K x).Bounded draw e := by
   induction p generalizing Wit with
   | pure => trivial
   | liftBind a next ih =>
@@ -161,7 +161,7 @@ private theorem uniform_draw_dist (u : UniformChallenges p) (c : ChallengeNode o
 private theorem stateEvents_uniform
     (K : Interactive.KnowledgeStateFunction oracleRoles p X (fun _ _ => Unit) Wit rel valid)
     {e : ChallengeNode oracleRoles p → ℝ≥0∞} [u : HasUniformChallenges p]
-    (h : K.LocallyBoundedOfNodes ⟨uniformDraw p⟩ e) (x : X) (v : UniformChallenges p) :
+    (h : K.LocallyBounded ⟨uniformDraw p⟩ e) (x : X) (v : UniformChallenges p) :
     (stateEvents K x).Bounded ⟨v.draw⟩ e := by
   apply stateEvents_bounded
   intro a next spine ho hist
@@ -610,11 +610,11 @@ the errors `closeRbrError`. -/
 theorem closeStageKnowledgeStateFunction_locallyBounded [LinearOrder ι] (S : CloseSpec F k C)
     [HasUniformChallenges (closeSpec S)] (P : CloseBounds S A) (e : StageErrors)
     (hsec : CloseSecurity S P e) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
+    KnowledgeStateFunction.LocallyBounded
       (closeStageKnowledgeStateFunction S P e.mark ⟨e, hsec⟩)
       ⟨uniformDraw (closeSpec S)⟩ (closeRbrError S P e) := by
   unfold closeStageKnowledgeStateFunction
-  refine locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
+  refine locallyBounded_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
   unfold closeBadEvents closeRbrError
   refine boundedUniform_append (fun _ => BadEventTree.bounded_none _) (fun _ => ?_) _
   refine boundedUniform_append

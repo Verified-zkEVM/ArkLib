@@ -134,9 +134,9 @@ omit [Field F] in
 /-- **The state function of `finalMessage` is locally bounded**, with the uniform sampler and error
 `0`. The stage draws no challenge. -/
 theorem finalMessageKnowledgeStateFunction_locallyBounded :
-    KnowledgeStateFunction.LocallyBoundedOfNodes (finalMessageKnowledgeStateFunction rel)
+    KnowledgeStateFunction.LocallyBounded (finalMessageKnowledgeStateFunction rel)
       ⟨uniformDraw (finalMessageSpec F c)⟩ (fun _ => 0) :=
-  locallyBoundedOfNodes_badEventsKnowledgeStateFunction
+  locallyBounded_badEventsKnowledgeStateFunction
     (finalMessage (c := c) (F := F) (B := B) (X := X)) rel _ (fun _ => .message fun _ => .done) _
     (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
 
@@ -145,10 +145,10 @@ omit [Field F] in
 statement and the message to `finalMessageOutRel rel`, with the uniform sampler and error `0`. The
 extractor returns the clear message of the transcript. -/
 theorem finalMessage_rbrKnowledgeSoundness :
-    (oracleVerifier (finalMessage (c := c) (F := F) (B := B) (X := X))).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (finalMessage (c := c) (F := F) (B := B) (X := X))).rbrKnowledgeSoundnessUsing
       rel (fun _ _ => finalMessageOutRel rel) ⟨uniformDraw (finalMessageSpec F c)⟩
       (fun _ => 0) :=
-  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (fun _ => .message fun _ => .done)
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ => .message fun _ => .done)
     (fun _ tr _ => tr.1) (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
 
 end Message
@@ -211,9 +211,9 @@ theorem finalCheckKnowledgeStateFunction_extractAlong
 /-- **The state function of `finalCheck` is locally bounded**, with the uniform sampler and error
 `0`. The stage draws no challenge. -/
 theorem finalCheckKnowledgeStateFunction_locallyBounded :
-    KnowledgeStateFunction.LocallyBoundedOfNodes (finalCheckKnowledgeStateFunction Q)
+    KnowledgeStateFunction.LocallyBounded (finalCheckKnowledgeStateFunction Q)
       ⟨uniformDraw finalCheckSpec⟩ (fun _ => 0) :=
-  locallyBoundedOfNodes_badEventsKnowledgeStateFunction
+  locallyBounded_badEventsKnowledgeStateFunction
     (finalCheck (c := c) (F := F) (B := B) (W := W)) _ _ (fun _ => finalCheckBadEvents) _
     (fun _ => trivial) fun x tr w hchk hout => finalCheck_knowledgeTerminal Q x tr w hchk hout
 
@@ -221,10 +221,10 @@ theorem finalCheckKnowledgeStateFunction_locallyBounded :
 `finalCheckOutRel Q`, with the uniform sampler and error `0`. The check supplies the pending claims
 of the input relation, and the extractor is the identity. -/
 theorem finalCheck_rbrKnowledgeSoundness :
-    (oracleVerifier (finalCheck (c := c) (F := F) (B := B) (W := W))).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (finalCheck (c := c) (F := F) (B := B) (W := W))).rbrKnowledgeSoundnessUsing
       (finalCheckInRel Q) (fun _ _ => finalCheckOutRel Q) ⟨uniformDraw finalCheckSpec⟩
       (fun _ => 0) :=
-  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (fun _ => finalCheckBadEvents)
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ => finalCheckBadEvents)
     (fun _ _ w => w) (fun _ => trivial) fun x tr w hchk hout =>
       finalCheck_knowledgeTerminal Q x tr w hchk hout
 
@@ -307,9 +307,9 @@ the error `evasionError B` at the seed. -/
 theorem finalCheckBatchedKnowledgeStateFunction_locallyBounded (hB : B.IsZeroEvading)
     (hreach : ∀ (cls : Fin t → LinearClaim F c) (msg : Fin (2 ^ c) → F),
       B.Reachable fun i => (cls i).error msg) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes (finalCheckBatchedKnowledgeStateFunction B Q)
+    KnowledgeStateFunction.LocallyBounded (finalCheckBatchedKnowledgeStateFunction B Q)
       ⟨uniformDraw (batchSeedSpec C)⟩ (fun _ => evasionError B) :=
-  locallyBoundedOfNodes_badEventsKnowledgeStateFunction
+  locallyBounded_badEventsKnowledgeStateFunction
     (finalCheckBatched (c := c) (O := O) (W := W) B) _ _ (finalCheckBatchedBadEvents B) _
     (fun x => ⟨prob_finalCheckBatchedBad_le B hB x (hreach _ _), fun _ _ => trivial⟩)
     fun x tr w hchk hout => finalCheckBatched_knowledgeTerminal B Q x tr w hchk hout
@@ -321,10 +321,10 @@ theorem finalCheckBatched_rbrKnowledgeSoundness (hB : B.IsZeroEvading)
     (hreach : ∀ (cls : Fin t → LinearClaim F c) (msg : Fin (2 ^ c) → F),
       B.Reachable fun i => (cls i).error msg) :
     (oracleVerifier
-      (finalCheckBatched (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundnessOfNodes
+      (finalCheckBatched (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundnessUsing
       (finalCheckBatchedInRel Q) (fun _ _ => finalCheckOutRel Q)
       ⟨uniformDraw (batchSeedSpec C)⟩ (fun _ => evasionError B) :=
-  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (finalCheckBatchedBadEvents B)
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (finalCheckBatchedBadEvents B)
     (fun _ _ w => w)
     (fun x => ⟨prob_finalCheckBatchedBad_le B hB x (hreach _ _), fun _ _ => trivial⟩)
     fun x tr w hchk hout => finalCheckBatched_knowledgeTerminal B Q x tr w hchk hout
@@ -409,10 +409,10 @@ and the error `evasionError B` at the seed. -/
 theorem finalCheckBatchedOfListKnowledgeStateFunction_locallyBounded (hB : B.IsZeroEvading)
     (hreach : ∀ (cls : { cls : List (LinearClaim F c) // cls.length ≤ t })
       (msg : Fin (2 ^ c) → F), B.Reachable fun i => (LinearClaim.nth cls.val i).error msg) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
+    KnowledgeStateFunction.LocallyBounded
       (finalCheckBatchedOfListKnowledgeStateFunction B Q)
       ⟨uniformDraw (batchSeedSpec C)⟩ (fun _ => evasionError B) :=
-  locallyBoundedOfNodes_badEventsKnowledgeStateFunction
+  locallyBounded_badEventsKnowledgeStateFunction
     (finalCheckBatchedOfList (c := c) (O := O) (W := W) B) _ _
     (finalCheckBatchedOfListBadEvents B) _
     (fun x => ⟨prob_finalCheckBatchedOfListBad_le B hB x (hreach _ _), fun _ _ => trivial⟩)
@@ -424,10 +424,10 @@ theorem finalCheckBatchedOfList_rbrKnowledgeSoundness (hB : B.IsZeroEvading)
     (hreach : ∀ (cls : { cls : List (LinearClaim F c) // cls.length ≤ t })
       (msg : Fin (2 ^ c) → F), B.Reachable fun i => (LinearClaim.nth cls.val i).error msg) :
     (oracleVerifier
-      (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundnessOfNodes
+      (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundnessUsing
       (finalCheckBatchedOfListInRel Q) (fun _ _ => finalCheckOutRel Q)
       ⟨uniformDraw (batchSeedSpec C)⟩ (fun _ => evasionError B) :=
-  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (finalCheckBatchedOfListBadEvents B) (fun _ _ w => w)
     (fun x => ⟨prob_finalCheckBatchedOfListBad_le B hB x (hreach _ _), fun _ _ => trivial⟩)
     fun x tr w hchk hout => finalCheckBatchedOfList_knowledgeTerminal B Q x tr w hchk hout
@@ -507,10 +507,10 @@ and the error `evasionError (B cls.length)` at the seed. -/
 theorem finalCheckBatchedForKnowledgeStateFunction_locallyBounded
     (hB : (B cls.length).IsZeroEvading)
     (hreach : ∀ msg : Fin (2 ^ c) → F, (B cls.length).Reachable fun i => (cls.get i).error msg) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
+    KnowledgeStateFunction.LocallyBounded
       (finalCheckBatchedForKnowledgeStateFunction B cls Q)
       ⟨uniformDraw (batchSeedSpec (C cls.length))⟩ (fun _ => evasionError (B cls.length)) :=
-  locallyBoundedOfNodes_badEventsKnowledgeStateFunction
+  locallyBounded_badEventsKnowledgeStateFunction
     (finalCheckBatchedFor (c := c) (O := O) (W := W) B cls) _ _
     (finalCheckBatchedForBadEvents B cls) _
     (fun x => ⟨prob_finalCheckBatchedForBad_le B cls hB x (hreach _), fun _ _ => trivial⟩)
@@ -521,10 +521,10 @@ the error `(B cls.length).evasionProbBound` at the seed. -/
 theorem finalCheckBatchedFor_rbrKnowledgeSoundness (hB : (B cls.length).IsZeroEvading)
     (hreach : ∀ msg : Fin (2 ^ c) → F, (B cls.length).Reachable fun i => (cls.get i).error msg) :
     (oracleVerifier
-      (finalCheckBatchedFor (c := c) (O := O) (W := W) B cls)).rbrKnowledgeSoundnessOfNodes
+      (finalCheckBatchedFor (c := c) (O := O) (W := W) B cls)).rbrKnowledgeSoundnessUsing
       (finalCheckBatchedForInRel cls Q) (fun _ _ => finalCheckOutRel Q)
       ⟨uniformDraw (batchSeedSpec (C cls.length))⟩ (fun _ => evasionError (B cls.length)) :=
-  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (finalCheckBatchedForBadEvents B cls) (fun _ _ w => w)
     (fun x => ⟨prob_finalCheckBatchedForBad_le B cls hB x (hreach _), fun _ _ => trivial⟩)
     fun x tr w hchk hout => finalCheckBatchedFor_knowledgeTerminal B cls Q x tr w hchk hout
@@ -547,7 +547,7 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] {deg d : ℕ}
 Sum-check loop `S.sumcheckWith D C n` (`tail_eq_sumcheckWith`), so the knowledge theorem of the loop
 applies with the same relations, the uniform sampler, and the errors `C.sumcheckRbrError n`. -/
 theorem tail_rbrKnowledgeSoundness (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) (n : ℕ) :
-    (Choreo.oracleVerifier (tail S D C n)).rbrKnowledgeSoundnessOfNodes
+    (Choreo.oracleVerifier (tail S D C n)).rbrKnowledgeSoundnessUsing
       (fun c (_ : Unit) => c ∈ S.language D n) (fun _ _ out (_ : Unit) => out ∈ S.language D 0)
       ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) := by
   rw [tail_eq_sumcheckWith]
@@ -631,10 +631,10 @@ the message, both fixed before the challenge, so the argument of
 `Sumcheck.Summand.roundWith_rbrSoundness` applies. -/
 theorem tailRoundKnowledgeStateFunction_locallyBounded (S : Summand R deg) (D : Fin d → R)
     (C : Codec R deg) (k : ℕ) :
-    (tailRoundKnowledgeStateFunction S D C k).LocallyBoundedOfNodes
+    (tailRoundKnowledgeStateFunction S D C k).LocallyBounded
       ⟨Choreo.uniformDraw C.roundProtocolSpec⟩
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  refine Choreo.locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
+  refine Choreo.locallyBounded_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
   obtain ⟨⟨t, y⟩, o⟩ := x
   refine fun msg => ⟨?_, fun _ _ => BadEventTree.bounded_done _ _⟩
   set g := C.decode (Rule.grid D) t msg
@@ -663,14 +663,14 @@ with the uniform sampler of the loop. The rounds are bounded by
 `tailRoundKnowledgeStateFunction_locallyBounded`, and the empty loop has no challenge. -/
 theorem tailKnowledgeStateFunction_locallyBounded (S : Summand R deg) (D : Fin d → R)
     (C : Codec R deg) (n : ℕ) :
-    (tailKnowledgeStateFunction S D C n).LocallyBoundedOfNodes
+    (tailKnowledgeStateFunction S D C n).LocallyBounded
       ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) :=
-  Choreo.locallyBoundedOfNodes_repeatDownKnowledgeStateFunction_uniform
+  Choreo.locallyBounded_repeatDownKnowledgeStateFunction_uniform
     (T := fun k => R × S.Stmt k) (B := S.Oracle) (W := fun _ => Unit)
     (p := fun _ => C.roundProtocolSpec) (Wit := fun _ => Unit) n (fun k => S.roundWith D C k)
     (S.sumcheckWith D C 0) (fun k c _ => c ∈ S.language D k) _
     (fun k => tailRoundKnowledgeStateFunction_locallyBounded S D C k)
-    (Choreo.locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _
+    (Choreo.locallyBounded_badEventsKnowledgeStateFunction _ _ _ _ _
       (fun _ => BadEventTree.bounded_done _ _) _)
 
 end Tail
@@ -737,9 +737,9 @@ theorem terminalKnowledgeStateFunction_extractAlong
 /-- **The state function of `terminal` is locally bounded**, with the uniform sampler and error
 `0`. The stage draws no challenge. -/
 theorem terminalKnowledgeStateFunction_locallyBounded :
-    KnowledgeStateFunction.LocallyBoundedOfNodes (terminalKnowledgeStateFunction mode Q)
+    KnowledgeStateFunction.LocallyBounded (terminalKnowledgeStateFunction mode Q)
       ⟨uniformDraw finalCheckSpec⟩ (fun _ => 0) :=
-  locallyBoundedOfNodes_badEventsKnowledgeStateFunction
+  locallyBounded_badEventsKnowledgeStateFunction
     (terminal (c := c) (F := F) (B := B) (W := W) mode) _ _ (fun _ => finalCheckBadEvents) _
     (fun _ => trivial) fun x tr w hchk hout => terminal_knowledgeTerminal mode Q x tr w hchk hout
 
@@ -748,10 +748,10 @@ theorem terminalKnowledgeStateFunction_locallyBounded :
 `Q ∧ cl.Holds msg` in the deferred mode and `Q` in the direct mode. -/
 theorem terminal_rbrKnowledgeSoundness :
     (oracleVerifier
-      (terminal (c := c) (F := F) (B := B) (W := W) mode)).rbrKnowledgeSoundnessOfNodes
+      (terminal (c := c) (F := F) (B := B) (W := W) mode)).rbrKnowledgeSoundnessUsing
       (terminalInRel Q) (fun _ _ => terminalOutRel mode Q) ⟨uniformDraw finalCheckSpec⟩
       (fun _ => 0) :=
-  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (fun _ => finalCheckBadEvents)
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ => finalCheckBadEvents)
     (fun _ _ w => w) (fun _ => trivial) fun x tr w hchk hout =>
       terminal_knowledgeTerminal mode Q x tr w hchk hout
 

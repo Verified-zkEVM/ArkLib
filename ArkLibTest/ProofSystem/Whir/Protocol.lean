@@ -821,7 +821,7 @@ example : PerfectlyComplete (whir config) (honestRel E.toEvaluableCode 0 2) clos
 
 /-- The composed round-by-round guarantee applies with the two-point input relation. -/
 example :
-    (oracleVerifier (whir config)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (whir config)).rbrKnowledgeSoundnessUsing
       (whirInRel E.toEvaluableCode 0 2) (fun _ _ => whirOutRel config.close.terminalMode)
       ⟨uniformDraw (whirSpec config)⟩ (whirRbrError config bounds zeroErrors) :=
   whir_rbrKnowledgeSoundness config bounds zeroErrors secure
@@ -901,8 +901,8 @@ info: 'Whir.levelStep_knowledgeTerminal' depends on axioms:
 #check @levelStep_rbrKnowledgeSoundness
 #check @whir_rbrKnowledgeSoundness
 #check @whirRbrError_sum_le
-#check @whir_classicalKnowledgeSoundnessWithResources
-#check @whir_classicalKnowledgeSoundnessWithResources_le
+#check @whir_nonAdaptiveKnowledgeSoundnessWithResources
+#check @whir_nonAdaptiveKnowledgeSoundnessWithResources_le
 #check @whir_srKnowledgeSoundness
 #check @whir_fiatShamir_knowledgeSoundness
 
@@ -970,18 +970,18 @@ info: 'Whir.run_whirStraightLineProgram' depends on axioms:
 #print axioms Whir.run_whirStraightLineProgram
 
 /--
-info: 'Whir.whir_classicalKnowledgeSoundnessWithResources' depends on axioms:
+info: 'Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.whir_classicalKnowledgeSoundnessWithResources
+#print axioms Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources
 
 /--
-info: 'Whir.whir_classicalKnowledgeSoundnessWithResources_le' depends on axioms:
+info: 'Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources_le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.whir_classicalKnowledgeSoundnessWithResources_le
+#print axioms Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources_le
 
 /--
 info: 'Whir.whir_srKnowledgeSoundness' depends on axioms:
