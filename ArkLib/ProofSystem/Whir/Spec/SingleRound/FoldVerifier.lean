@@ -112,16 +112,8 @@ noncomputable def foldVerifier
         let γᵢ : F := Challenges.combinationRandomness challenges
         let yᵢ₀ : F ← (Oracle.outOfDomainAnswer : Pythia _)
         let αs : Fin num_sumcheck_rounds → F := sumcheckStatement.challenges
-        let αs_poly : Fin num_sumcheck_rounds → F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
-          fun i => MvPolynomial.C (αs i)
-        let w_hat_vars : Fin (num_vars + 1) → _ := Fin.cases
-          (MvPolynomial.X 0)
-          (fun (x : Fin num_vars) => if h: x.val < num_sumcheck_rounds
-            then αs_poly ⟨x.val, h⟩
-            else  MvPolynomial.X (Fin.mk (x.val - num_sumcheck_rounds + 1) (by grind))
-          )
         let w_hat : F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
-          MvPolynomial.eval₂ MvPolynomial.C w_hat_vars whirStatement.weightPolynomial.val
+          Utils.foldWeight whirStatement.weightPolynomial.val αs
         let z0 := challenges foldPSpec.outOfDomainSample
         let zs : Fin (num_queries + 1) → F :=
           Fin.cases z0 (domain.subdomain num_sumcheck_rounds ∘ shiftPoints)

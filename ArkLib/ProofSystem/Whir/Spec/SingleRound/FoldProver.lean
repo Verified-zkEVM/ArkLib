@@ -311,17 +311,6 @@ where
     let γ : F := state.γ
     let zs := state.zs
     --
-    let αs_poly : Fin num_sumcheck_rounds → F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
-      fun i => MvPolynomial.C (state.α i)
-    -- (Z, ..α, ..X)
-    let w_hat_vars : Fin (num_vars + 1) → F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
-      Fin.cases
-        (MvPolynomial.X 0)
-        (fun (x : Fin num_vars) => if h : x.val < num_sumcheck_rounds
-          then αs_poly ⟨x.val, h⟩
-          else MvPolynomial.X (Fin.mk (x.val - num_sumcheck_rounds + 1) (by grind))
-        )
-    --
     let γ_poly : F[X Fin (num_vars - num_sumcheck_rounds + 1)] := MvPolynomial.C γ
     let eq : Fin (num_queries + 1) → F[X Fin (num_vars - num_sumcheck_rounds + 1)] := fun i =>
       ∏ (j : Fin (num_vars - num_sumcheck_rounds)), (
@@ -332,7 +321,7 @@ where
     --
     let newWeightPolynomial : WeightPolynomial F (num_vars - num_sumcheck_rounds) degZ degX :=
       ⟨
-        state.ω_hat.val.eval₂ MvPolynomial.C w_hat_vars +
+        Utils.foldWeight state.ω_hat.val state.α +
         MvPolynomial.X 0 * ∑ (i : Fin (num_queries + 1)), γ_poly ^ (i.val + 1) * eq i,
         Utils.whirWeightPolynomial_mem_restrictDegree state.ω_hat.2 state.α zs γ
       ⟩
