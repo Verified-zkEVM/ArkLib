@@ -177,7 +177,10 @@ variable {F : Type} [Field F] {ι ι' : Type} {n k k' c' ℓ : ℕ}
 
 /-- Direct folding restricts the backward search. Randomized folding checks padding first. -/
 inductive PaddingMode
-  /-- Start immediately with the zero-extended input claim. -/
+  /-- Start immediately with the zero-extended input claim. The verifier does not check the
+  padding, so `OverflowSecurity.lift` asks for `SupportedLift` at partial width. The affine folds
+  can fail it (see `CloseSpec.ℓ` and `ArkLibTest.ProofSystem.Whir.Protocol.Overflow`); use
+  `randomized` with an affine fold. -/
   | direct
   /-- Batch the input claim with the zero constraints on the padding. -/
   | randomized
