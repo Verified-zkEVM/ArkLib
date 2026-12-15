@@ -1369,11 +1369,7 @@ public import ArkLib.ProofSystem.Sumcheck.Impl.Representation
 public import ArkLib.ProofSystem.Sumcheck.Loop
 public import ArkLib.ProofSystem.Sumcheck.Round
 public import ArkLib.ProofSystem.Sumcheck.Spec.General
-public import ArkLib.ProofSystem.Sumcheck.Spec.General
-public import ArkLib.ProofSystem.Sumcheck.Spec.General
 public import ArkLib.ProofSystem.Sumcheck.Spec.RoundPolynomial
-public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
-public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 public import ArkLib.ProofSystem.Sumcheck.Structured
 public import ArkLib.ProofSystem.Sumcheck.Structured.RoundLemmas
