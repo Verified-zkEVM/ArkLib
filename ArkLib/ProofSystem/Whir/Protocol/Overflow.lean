@@ -16,6 +16,10 @@ randomized mode, a verifier challenge batches the input claim with a zero constr
 every new coordinate. The low commitment and the clear high coefficients cover the supported prefix
 of the folded row. The remaining entries are implicit zeros.
 
+No instance uses overflow levels yet: the ACFY24 and binary-affine instances have no growth. They
+are meant for an affine fold with positive growth, and only the randomized mode has a security
+theorem for such a fold (see `PaddingMode.direct`).
+
 The verifier samples the low part out of domain, then samples positions of the old word.
 It subtracts the contribution of the high part from the folded claim and the column values.
 A singleton position challenge implements fixed reads.
