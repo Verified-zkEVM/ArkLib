@@ -214,7 +214,12 @@ They can share the data layer of section 3.
 | 8 | Affine mutual-correlated-agreement bound with a free threshold | `main` |
 | 9 | Further instances: Plonky3, the reference crate, OpenVM and Pico, Ligerito and Flock | 5 |
 
-In PR 6 the index-based fold of #1669 becomes the query algorithm of the fiber chart. Each
+In PR 6 the index-based fold of #1669 (`foldAtPointRec`, by Julian Sutherland, František Silváši
+and Dom Henderson) becomes the query algorithm of the fiber chart: `ProximityGap.butterfly`, next
+to `ProximityGap.iteratedFoldWord`. The ACFY24 instance also follows the Construction 5.1 schedule
+of #1669. `ProximityGap/Folding.lean` and the three ACFY24 instance files credit the three
+authors on their `Authors:` lines, and the squash commit of the ACFY24 pull request lists them as
+`Co-authored-by:`. Each
 instance in PRs 6 and 9 proves that its rescheduled reads, if any, give the same transcript and
 decision as the specified order (section 4), and keeps its folded query domain separate from its
 next commitment domain.

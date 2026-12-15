@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Quang Dao, Julian Sutherland, František Silváši, Dom Henderson
 -/
 module
 
@@ -371,59 +371,12 @@ theorem fiberWord_apply_eq_iff (D : SmoothCosetFftDomain (k + n) F)
     funext u
     simp only [fiberWord, fiberCoeff, h]
 
-/-! ## The indexed butterfly -/
+/-! ## Folding a column with the indexed butterfly -/
 
 section Butterfly
 
-variable {N : ℕ}
-
-/-- The first of the two roots of the point at index `i`. -/
-def butterflyLeft (i : Fin (2 ^ (N - 1))) : Fin (2 ^ N) :=
-  ⟨i.val, i.isLt.trans_le (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _))⟩
-
-/-- The opposite root lies half a domain away. -/
-def butterflyRight (h : 0 < N) (i : Fin (2 ^ (N - 1))) : Fin (2 ^ N) :=
-  ⟨i.val + 2 ^ (N - 1), by
-    have hn : 2 ^ N = 2 ^ (N - 1) * 2 := by rw [← pow_succ, Nat.sub_add_cancel h]
-    omega⟩
-
-private lemma roots_ne (h : 0 < N) (i : Fin (2 ^ (N - 1))) :
-    butterflyLeft i ≠ butterflyRight h i := by
-  simp [butterflyLeft, butterflyRight]
-
-private lemma roots_sq (D : SmoothCosetFftDomain N F) (h : 0 < N)
-    (i : Fin (2 ^ (N - 1))) :
-    D (butterflyLeft i) ^ 2 = D.subdomain 1 i ∧
-      D (butterflyRight h i) ^ 2 = D.subdomain 1 i := by
-  have he (j : Fin (2 ^ N)) (hj : j.val % 2 ^ (N - 1) = i.val) :
-      D j ^ 2 = D.subdomain 1 i := by
-    have hi : CosetFftDomainClass.sqFoldMapGen (i := 1) j = i := Fin.ext hj
-    simpa only [hi, pow_one] using
-      (CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen (ω := D) (i := 1) j).symm
-  exact ⟨he _ (Nat.mod_eq_of_lt i.isLt), he _ (by simp [butterflyRight, Nat.mod_eq_of_lt i.isLt])⟩
-
-/-- Evaluate a sequence of binary folds by pairing indices from the two halves of each domain. -/
-def butterfly (D : SmoothCosetFftDomain N F) (f : Fin (2 ^ N) → F) :
-    (m : ℕ) → m ≤ N → (Fin m → F) → Fin (2 ^ (N - m)) → F
-  | 0, _, _, i => f i
-  | m + 1, hm, α, i =>
-    let h : 0 < N - m := by omega
-    let prev := butterfly D f m (by omega) (fun j => α j.castSucc)
-    let a := prev (butterflyLeft i)
-    let b := prev (butterflyRight h i)
-    (a + b) / 2 + α (Fin.last m) * ((a - b) / (2 * D.subdomain m (butterflyLeft i)))
-
-private theorem butterfly_eq [DecidableEq F] (D : SmoothCosetFftDomain N F)
-    (f : Fin (2 ^ N) → F) {m : ℕ} (hm : m ≤ N) (α : Fin m → F) :
-    butterfly D f m hm α = ProximityGap.iteratedFoldWord D f m α := by
-  induction m with
-  | zero => rfl
-  | succ m ih =>
-    funext i
-    have h : 0 < N - m := by omega
-    obtain ⟨hl, hr⟩ := roots_sq (D.subdomain m) h i
-    rw [ProximityGap.iteratedFoldWord_succ',
-      ProximityGap.foldWord_k_1_of_sq_roots (roots_ne h i) hl hr, butterfly, ih]
+open ProximityGap (butterfly butterflyLeft butterflyRight butterflyLeft_ne_butterflyRight
+  sq_butterflyLeft_and_butterflyRight butterfly_eq_iteratedFoldWord)
 
 /-- Interpolating at one coordinate leaves all other coordinates fixed. -/
 private theorem tableEval_pair (T : Fin (2 ^ k) → F) (r u v : Fin k → F) (l : Fin k)
@@ -485,10 +438,10 @@ private theorem butterfly_partial (D : SmoothCosetFftDomain (k + n) F)
     congr 1
   | succ m ih =>
     have h : 0 < k + n - m := by omega
-    obtain ⟨hl, hr⟩ := roots_sq (D.subdomain m) h i
+    obtain ⟨hl, hr⟩ := sq_butterflyLeft_and_butterflyRight (D.subdomain m) h i
     have hneg : D.subdomain m (butterflyRight h i) = -D.subdomain m (butterflyLeft i) :=
       (eq_or_eq_neg_of_sq_eq_sq _ _ (hr.trans hl.symm)).resolve_left fun e =>
-        roots_ne h i (CosetFftDomainClass.injective _ e.symm)
+        butterflyLeft_ne_butterflyRight h i (CosetFftDomainClass.injective _ e.symm)
     have hr' : (butterflyRight h i).val % 2 ^ n = y.val := by
       have hd : 2 ^ n ∣ 2 ^ (k + n - m - 1) := pow_dvd_pow _ (by omega)
       rw [butterflyRight, Nat.add_mod, hi, Nat.mod_eq_zero_of_dvd hd, Nat.add_zero,
@@ -521,7 +474,7 @@ theorem foldColumn_fiberWord_eq_iteratedFoldWord [DecidableEq F]
     (α : Fin k → F) :
     foldColumn α (fiberWord D f y) =
       ProximityGap.iteratedFoldWord D f k α (foldedIdx k y) := by
-  rw [← butterfly_fiberWord, butterfly_eq]
+  rw [← butterfly_fiberWord, butterfly_eq_iteratedFoldWord]
 
 /-- Given just the values in one fiber, interpolate each pair of opposite roots successively
 at the bits of the requested row index. The resulting column is in multilinear coordinates. -/
