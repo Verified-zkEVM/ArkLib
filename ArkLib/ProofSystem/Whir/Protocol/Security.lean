@@ -431,8 +431,8 @@ derived from the named state function `whirKnowledgeStateFunction` and its local
 path the errors sum to at most `whirErrorSum` (`whirRbrError_sum_le`). -/
 theorem whir_rbrKnowledgeSoundness (W : WhirSpec F D k C) [HasUniformChallenges (whirSpec W)]
     (P : WhirBounds W A) (es : WhirErrors) (hsec : WhirSecurity W P es) :
-    (oracleVerifier (whir W)).rbrKnowledgeSoundnessUsing (whirInRel C k A)
-      (fun _ _ => whirOutRel W.close.terminalMode) ⟨uniformDraw (whirSpec W)⟩
+    (oracleVerifier (whir W)).rbrKnowledgeSoundness (whirInRel C k A)
+      (fun _ _ => whirOutRel W.close.terminalMode)
       (whirRbrError W P es) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨whirKnowledgeStateFunction W P es.mark hsec.terminal,
