@@ -93,7 +93,6 @@ variable [Field F]
 omit [Field F] in
 /-- The cast `Whir.castMessageBits` of the data layer is the case
 `j + c + 1 = (j + 1) + c` of `castMsg`. -/
-omit [Field F] in
 theorem castMessageBits_eq_castMsg {c : ℕ} (j : ℕ) (m : Fin (2 ^ (j + c + 1)) → F) :
     castMessageBits j m = castMsg (Nat.add_right_comm j c 1) m := rfl
 
