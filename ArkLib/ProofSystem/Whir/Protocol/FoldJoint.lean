@@ -31,12 +31,21 @@ element can be one.
 * `Whir.prob_unmarked_le` bounds the remaining error by the conditional exceptional
   rate bound plus the claim error.
 
+## Implementation notes
+
+* **The cutoff costs half the security bits.** With a joint bound `ε` and a cutoff `δ`, the
+  pre-challenge costs `ε / δ` and the challenge costs `δ` plus the claim error. Since
+  `ε / δ + δ ≥ 2 √ε`, even the best cutoff `δ = √ε` charges `2 √ε` per round: a joint bound
+  `ε = 2 ^ (-100)` costs at least `2 ^ (-49)`. For the equal-degree fold, `main` has a split
+  with no square root:
+  `ReedSolomon.IsInterleavedEqualDegreeExceptional.isInterleavedAffineExceptional_or_exists`
+  and `ReedSolomon.card_badInterleavedEqualDegreeChallenges_mul_le`. Because `StageErrors` fixes
+  the pre-challenge charge at `foldErr j / δ`, it cannot express that split yet.
+
 ## References
 
 * [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
     with Super-Fast Verification*][ACFY24]
-* [Bünz, B., Chiesa, A., Fenzi, G., Wang, W., *Linear-Time Accumulation Schemes*, ePrint
-  2025/753][BCFW25]
 -/
 
 @[expose] public section
