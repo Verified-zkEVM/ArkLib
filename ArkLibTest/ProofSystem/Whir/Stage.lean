@@ -454,6 +454,20 @@ def honestSyms : List F17 := [0, 3].map (E17.toEvaluableCode.enc folded3)
 #eval (readOk (some honestSyms), readOk none, readOk (some (honestSyms.map (· + 1))),
   readOk (some []))
 
+/-- The checks of the read of `word3`, which has one row bit, with the challenges `hist`. -/
+def readChecksWith (hist : List (sc17.PreChal × sc17.Chal)) : List (String × Bool) :=
+  ((readColumnsWord (W := Unit) sc17 E17.dom E17.toEvaluableCode 1
+      ⟨hist, [0, 3], none, []⟩).eval word3 ⟨⟩).1.map fun chk => (chk.name, chk.holds)
+
+-- One challenge per row bit passes. No challenge, or two, fails the history-length check, which
+-- would otherwise accept the junk value of `FoldingRound.foldList`.
+/-- info: ([("history length", true), ("expected symbols", true)],
+ [("history length", false), ("expected symbols", true)],
+ [("history length", false), ("expected symbols", true)]) -/
+#guard_msgs in
+#eval (readChecksWith [(PUnit.unit, 3)], readChecksWith [],
+  readChecksWith [(PUnit.unit, 3), (PUnit.unit, 5)])
+
 /-! ## `readColumns` after `commit` -/
 
 /-- A code for the new word, with no row bits. Its weights do not matter for the evaluation of the
@@ -518,7 +532,7 @@ def repOut (exp : List F17) :=
 `readColumnsWord_perfectlyComplete` applies to it. -/
 example : ReadOk (k := 0) sc0 (fun _ => 0) rep18 (repSt [7, 7]) (fun _ _ => (7 : F17))
     ![(7 : F17)] := by
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨rfl, ?_, ?_, ?_⟩
   · unfold FoldingRound.Consistent
     decide
   · intro cl hcl

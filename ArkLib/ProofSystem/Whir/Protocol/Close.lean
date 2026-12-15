@@ -492,7 +492,7 @@ theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode 
       rfl, ?_, trivial⟩ ?_
   · rw [hE]
     exact ho.trans (extendZero_interleavedWord S.width _ _ S.compatible k m).symm
-  rintro fs f w ⟨hcl, hw, -, hf, -⟩
+  rintro fs f w ⟨hcl, hw, hlen₀, hf, -⟩
   rw [hE, hdom] at hf
   refine complete_after (closeMessage_honest S fs f w
     (fun i hi => support_zero_rows w hw i (h.headroom.trans hi))) rfl ?_
@@ -505,7 +505,7 @@ theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode 
   subst fm d v pos
   refine complete_after (readColumns_counted S.R S.dom S.work k (OracleMap.id _)
     ⟨fs.history, S.order.order ch, none, []⟩ f w)
-    ⟨rfl, hf, by simp [AllHold], by simp⟩ ?_
+    ⟨rfl, hlen₀, hf, by simp [AllHold], by simp⟩ ?_
   rintro rs d v ⟨hcls, hcount, hd, hv⟩
   dsimp only at hd hv hcount
   subst d v
