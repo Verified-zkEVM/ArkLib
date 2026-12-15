@@ -8,6 +8,7 @@ canonical_url: https://eprint.iacr.org/2026/1983
 source_metadata: ../sources/DBKVBGLZT26/metadata.yml
 status: seeded
 related_modules:
+  - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
@@ -32,6 +33,14 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## What ArkLib Uses From This Paper
 
+- **Lemma 10.34 (decoded Euclidean claims).** The two
+  [comparisons](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean)
+  accept exactly the claims satisfying (184) under the digit, address, field identity
+  and schedule hypotheses. The direct comparison uses a residue below the modulus.
+  The expanded comparison uses a signed integer reconstruction, so it can accept totals
+  above the modulus and reject a smaller claim with the same residue. Both require the
+  decoded claim to meet the scheduled limit. The caller supplies canonical decoding
+  and the proofs of the field identities. The error analysis in (185) is separate.
 - **Corollary 10.11 (heterogeneous-coordinate CWSS accounting).** A round samples a tuple over
   sets `X_{i,u}` and needs `k_{i,u}` distinct values at coordinate `u`. ArkLib renders the star
   condition as `CoordinateWise.IsBlockSpecialSoundFamily`, one star with an alphabet and a
