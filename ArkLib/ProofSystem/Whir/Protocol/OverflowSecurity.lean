@@ -75,7 +75,10 @@ def overflowPending (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) (st : ReadStm
   ⟨[], pos, none, st.claims ++ L.claims fs high pos (f ∘ pos.get)⟩
 
 /-- Working candidates lift through the folds. Zero evasion holds on the low claims at every
-prefix, and the samples isolate the low candidate and check agreement with the old word. -/
+prefix, and the samples isolate the low candidate and check agreement with the old word.
+
+In the `direct` padding mode, `lift` asks for `SupportedLift` at partial width, which the affine
+folds can fail (see `PaddingMode.direct`). The `randomized` mode asks for it at full width. -/
 structure OverflowSecurity (P : OverflowBounds L Ain Aout) (e : StageErrors) : Prop where
   /-- Enough positions agree after each fold to decode despite the possible losses. -/
   threshold : ∀ j < k, 2 ^ L.p + L.R.loss ≤ P.thr j

@@ -464,7 +464,7 @@ def readChecksWith (hist : List (sc17.PreChal × sc17.Chal)) : List (String × B
 /-- info: ([("history length", true), ("expected symbols", true)],
  [("history length", false), ("expected symbols", true)],
  [("history length", false), ("expected symbols", true)]) -/
-#guard_msgs in
+#guard_msgs (whitespace := lax) in
 #eval (readChecksWith [(PUnit.unit, (3 : F17))], readChecksWith [],
   readChecksWith [(PUnit.unit, (3 : F17)), (PUnit.unit, (5 : F17))])
 
