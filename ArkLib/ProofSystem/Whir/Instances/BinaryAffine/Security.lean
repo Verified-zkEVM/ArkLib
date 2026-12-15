@@ -64,6 +64,9 @@ estimates above over the levels and the closing stage.
 
 ## Implementation notes
 
+* **Grinding.** The theorems here have no proof-of-work rounds. As D22 decision 8 asks, grinding
+  belongs to the Fiat–Shamir compiler: a caller that grinds wraps the verifier with
+  `withGrinding` and uses the transfers of `ArkLib.Interactive.FiatShamir.Grind`.
 * **The equal-degree round.** The joint error ε bounds the exceptional fraction of pairs
   of challenges. At cutoff δ = max(1/q, √ε), the pre-challenge costs ε/δ and the main
   challenge costs δ plus the claim error. Ordinary affine rounds have a trivial pre-challenge.
