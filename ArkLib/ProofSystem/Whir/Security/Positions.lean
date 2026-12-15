@@ -47,9 +47,9 @@ at zero rows, the virtual old word is `vword`, and its threshold is `A`.
   `oodOutRel` with `keep := CloseTo`.
 * `Whir.positions_knowledgeTerminal`: a valid output witness gives a valid input witness, or a bad
   event.
-* `Whir.prob_positionsBad_le`: the bad event has probability at most `δ` when, for every set of
+* `Whir.prob_positionsBad_le`: the bad event has probability at most `ε` when, for every set of
   fewer than `A` positions, the fraction of challenges whose sampled positions all lie in that set
-  is at most `δ`.
+  is at most `ε`.
 * `Whir.positions_rbrKnowledgeSoundness`: round-by-round knowledge soundness of `positions`.
 * `Whir.reply_rbrKnowledgeSoundness`: round-by-round knowledge soundness of `reply`, with error
   `0`.
@@ -73,8 +73,11 @@ at zero rows, the virtual old word is `vword`, and its threshold is `A`.
   compatibility hypothesis is needed.
 * **The bad event is not a union.** The event asks for a *unique* far candidate, so it names one
   message and bounds one miss probability. The sampler enters through
-  `hmiss : ∀ good, good.card < A → missCount good / |C| ≤ δ`. The candidate has fewer than `A`
+  `hmiss : ∀ good, good.card < A → missCount good / |C| ≤ ε`. The candidate has fewer than `A`
   agreements with the virtual word, so its agreement set is such a `good`.
+* **The miss probability `ε`.** In [ACFY24] `δ` is a distance and the threshold is
+  `A = ⌈(1 - δ) |ι|⌉`. For the sampler `iid t`, `iid_missBound` and `miss_div_le_ofReal` give
+  `ε = ((A - 1) / |ι|) ^ t`, which is at most `(1 - δ) ^ t`.
 * **The extractor is the identity.** The stage keeps the prover's message.
 * **No challenge in `reply`.** Its state function has no bad event, and every error is `0`.
 
@@ -257,14 +260,14 @@ theorem positionsKnowledgeStateFunction_extractAlong (x : X × B.Data)
 variable [DecidableEq ι] [Fintype C] [SampleableType C]
 
 /-- **The bound at the challenge of `positions`.** Suppose that for every set of fewer than `A`
-positions, the fraction of challenges whose sampled positions all lie in that set is at most `δ`
-(`hmiss`). Then for every input, a uniform challenge is bad with probability at most `δ`. A far
+positions, the fraction of challenges whose sampled positions all lie in that set is at most `ε`
+(`hmiss`). Then for every input, a uniform challenge is bad with probability at most `ε`. A far
 candidate agrees with the virtual old word on fewer than `A` positions, and the bad event says that
 every sampled position is among them. -/
-theorem prob_positionsBad_le {δ : ℝ≥0∞}
-    (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ δ)
+theorem prob_positionsBad_le {ε : ℝ≥0∞}
+    (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ ε)
     (x : X × B.Data) :
-    Pr{let ch ← $ᵗ C}[positionsChalBad O C' k' A' gword claims C₀ A vword x ch] ≤ δ := by
+    Pr{let ch ← $ᵗ C}[positionsChalBad O C' k' A' gword claims C₀ A vword x ch] ≤ ε := by
   classical
   by_cases h : ∃ ch, positionsChalBad O C' k' A' gword claims C₀ A vword x ch
   · obtain ⟨_, m, ⟨_, huniq⟩, hfar, _⟩ := h
@@ -283,12 +286,12 @@ theorem prob_positionsBad_le {δ : ℝ≥0∞}
       ((prEvent_false _).le.trans zero_le)
 
 /-- **The state function of `positions` is locally bounded**, with the uniform sampler and the
-error `δ` at the challenge. -/
-theorem positionsKnowledgeStateFunction_locallyBounded {δ : ℝ≥0∞}
-    (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ δ) :
+error `ε` at the challenge. -/
+theorem positionsKnowledgeStateFunction_locallyBounded {ε : ℝ≥0∞}
+    (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ ε) :
     KnowledgeStateFunction.LocallyBounded
       (positionsKnowledgeStateFunction O C' k' A' gword claims C₀ A vword)
-      ⟨uniformDraw (positionsSpec C)⟩ (fun _ => δ) :=
+      ⟨uniformDraw (positionsSpec C)⟩ (fun _ => ε) :=
   locallyBounded_badEventsKnowledgeStateFunction
     (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O) _ _
     (positionsBadEvents O C' k' A' gword claims C₀ A vword) _
@@ -297,16 +300,16 @@ theorem positionsKnowledgeStateFunction_locallyBounded {δ : ℝ≥0∞}
     fun x tr w _ hout => positions_knowledgeTerminal O C' k' A' gword claims C₀ A vword x tr w hout
 
 /-- **Round-by-round knowledge soundness of `positions`**, from `positionsInRel` to
-`positionsOutRel`, with the uniform sampler and the error `δ` at the challenge. The hypothesis
+`positionsOutRel`, with the uniform sampler and the error `ε` at the challenge. The hypothesis
 `hmiss` says that, for every set of fewer than `A` positions, the fraction of challenges whose
-sampled positions all lie in that set is at most `δ`. The extractor is the identity. -/
-theorem positions_rbrKnowledgeSoundness {δ : ℝ≥0∞}
-    (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ δ) :
+sampled positions all lie in that set is at most `ε`. The extractor is the identity. -/
+theorem positions_rbrKnowledgeSoundness {ε : ℝ≥0∞}
+    (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ ε) :
     (oracleVerifier
       (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)).rbrKnowledgeSoundness
       (positionsInRel C' k' A' gword claims C₀ A vword)
       (fun _ _ => positionsOutRel C' k' A' gword claims C₀ vword)
-      (fun _ => δ) :=
+      (fun _ => ε) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (positionsBadEvents O C' k' A' gword claims C₀ A vword) (fun _ _ w => w)
     (fun x => ⟨prob_positionsBad_le O C' k' A' gword claims C₀ A vword hmiss x,
