@@ -377,7 +377,8 @@ has no challenge and no check, and the extractor is the identity. -/
 theorem reply_rbrKnowledgeSoundness :
     (oracleVerifier (reply (B := B) C₀)).rbrKnowledgeSoundness rel
       (fun _ _ out w => rel (out.1.1, out.2) w) (fun _ => 0) :=
-  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ => .message fun _ => .done)
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
+    (fun _ => .message fun _ => .done)
     (fun _ _ w => w) (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
 
 end Reply
