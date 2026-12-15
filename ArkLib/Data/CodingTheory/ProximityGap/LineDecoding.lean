@@ -269,7 +269,9 @@ private theorem decoded_challenge_exists_collision_mismatch
 omit [Nonempty ι] [Fintype ι] [DecidableEq ι] [DecidableEq F] [Fintype A]
     [DecidableEq A] in
 omit [SampleableType F] in
-private theorem exists_codeword_nonzero_on_active
+/-- If every coordinate of `J` is nonzero on some codeword and `|J| < |F|`, one codeword is
+nonzero on all of `J`. -/
+theorem exists_codeword_nonzero_on_active
     (C : ModuleCode ι F A) (J : Finset ι)
     (hactive : ∀ i ∈ J, ∃ c : C, c.1 i ≠ 0)
     (hJcard : J.card < Fintype.card F) :
@@ -309,7 +311,9 @@ private theorem exists_codeword_nonzero_on_active
 omit [Fintype ι] [Nonempty ι] [DecidableEq ι] [DecidableEq F] [Fintype A]
   [DecidableEq A] in
 omit [SampleableType F] in
-private theorem exists_scalar_avoiding_active_coordinates
+/-- If `d` is nonzero on `J` and `|J| < |F|`, some multiple `t • d` differs from `y` on all of
+`J`. -/
+theorem exists_scalar_avoiding_active_coordinates
     (J : Finset ι) (d y : ι → A)
     (hd : ∀ i ∈ J, d i ≠ 0)
     (hJcard : J.card < Fintype.card F) :
@@ -613,7 +617,8 @@ private theorem quadratic_alignment_card_le_two
     smul_left_injective F hd (hcβ.symm.trans hcγ)
   exact hβγ (add_left_cancel hsum)
 
-private theorem card_sub_floor_pos_of_lt_one
+/-- For `δ < 1` and `n > 0`, an agreement set of size `n - ⌊δ n⌋` is nonempty. -/
+theorem card_sub_floor_pos_of_lt_one
     {n : ℕ} (hnpos : 0 < n) (δ : ℝ≥0) (hδlt : δ < 1) :
     0 < n - Nat.floor (δ * (n : ℝ≥0)) := by
   have hmul : δ * (n : ℝ≥0) < (n : ℝ≥0) := by

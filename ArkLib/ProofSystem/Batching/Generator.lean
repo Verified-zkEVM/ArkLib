@@ -71,7 +71,7 @@ protocol
   `$ᵗ S`. A stage whose statement names its own sampler, such as `Spartan.batchDraw`, rewrites it
   to `uniformDraw` first (`Spartan.uniformDraw_batchProtocolSpec`).
 * **Knowledge soundness.** For witness `Unit`, round-by-round knowledge soundness follows by
-  `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`.
+  `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`.
 * **The module's place.** The vanishing checks (`ProofSystem/VanishingCheck`) and Sum-check
   (`ProofSystem/Sumcheck`) can both import this module without importing each other. The framework
   (`ArkLib/Interactive`) does not import the coding-theory library, which defines generators.
@@ -123,8 +123,8 @@ fixed nonzero vector. From a false input claim with error vector `v`, the output
 theorem rbrSoundness (hstage : IsGeneratorBatch G stage inputLanguage outputLanguage)
     {ε : ℝ≥0∞} (hG : ∀ v : ℓ → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (oracleVerifier stage).rbrSoundness inputLanguage outputLanguage
-      ⟨uniformDraw (OracleProtocolSpec.challenge S .done)⟩ (fun _ => ε) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun q hfalse => ?_
+      (fun _ => ε) := by
+  refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun q hfalse => ?_
   refine .oracleChallenge (fun σ => ((stage q.1).eval q.2 ⟨σ, ⟨⟩⟩).2 ∈ outputLanguage)
     (fun _ => ?_) fun σ => .done fun hbad hacc => hbad ?_
   · obtain ⟨v, hv, horthogonal⟩ := hstage q hfalse
@@ -141,7 +141,7 @@ theorem rbrSoundness_of_isZeroEvading {F : Type} [Field F] {G : Generator S ℓ 
     (hstage : IsGeneratorBatch G stage inputLanguage outputLanguage) {ε : unitInterval}
     (hG : IsZeroEvadingGenerator G ε) :
     (oracleVerifier stage).rbrSoundness inputLanguage outputLanguage
-      ⟨uniformDraw (OracleProtocolSpec.challenge S .done)⟩ (fun _ => ENNReal.ofReal ε) :=
+      (fun _ => ENNReal.ofReal ε) :=
   hstage.rbrSoundness hG.prob_le
 
 end IsGeneratorBatch

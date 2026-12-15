@@ -19,19 +19,19 @@ straight-line extractor of that function on concrete outcomes.
 2. The extractor, computed: on the outcome of an accepted run over `ZMod 17` it returns the sent
    message. The extracted witness is a square root of the claim exactly when the output claim is
    in `committedLang`.
-3. Classical knowledge soundness of the first step with this extractor and error `0`
-   (`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`).
+3. Non-adaptive knowledge soundness of the first step with this extractor and error `0`
+   (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`).
 4. Measured extraction for the first step. Stage programs over the instruction kinds `Instr`
    count one `read` at the step, and a decoder program counts one `decode`. When decoding
    succeeds, `straightLineProgram` returns the sent message and charges both kinds within its
    budget. When a charged decoder finds no witness, it returns `none`, charges the decoding and
    runs no stage program. The measured Choreo theorem
-   (`Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`) gives knowledge
+   (`Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded`) gives knowledge
    soundness with error `0`, the program that the extractor runs, and that budget.
-5. Classical knowledge soundness of the toy protocol from its round-by-round statement, for the
-   oracle verifier (`Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`) and for the
-   plain verifier (`Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`).
-6. Classical knowledge soundness of two rounds of Sum-check over `ZMod 17`, with the positive
+5. Non-adaptive knowledge soundness of the toy protocol from its round-by-round statement, for the
+   oracle verifier (`Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`) and for the
+   plain verifier (`Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform`).
+6. Non-adaptive knowledge soundness of two rounds of Sum-check over `ZMod 17`, with the positive
    error `2 / 17`.
 7. The new theorems use only the standard axioms.
 -/
@@ -64,7 +64,7 @@ def commitKnowledge : KnowledgeStateFunction oracleRoles (commitProtocolSpec F)
 
 /-- `commitKnowledge` is locally bounded with error `0`. The first step has no challenges. -/
 theorem commitKnowledge_bounded :
-    (commitKnowledge (F := F)).LocallyBoundedOfNodes ⟨uniformDraw (commitProtocolSpec F)⟩ 0 :=
+    (commitKnowledge (F := F)).LocallyBounded ⟨uniformDraw (commitProtocolSpec F)⟩ 0 :=
   fun stmt _ _ pathPrefix h history =>
     (attachWitnessCert (witInterface F) (L := committedLang) (fun _ _ _ h => h)
       ⟨uniformDraw (commitProtocolSpec F)⟩ 0 stmt).tree.stateAt_challengeBound pathPrefix h history
@@ -137,23 +137,23 @@ example (x w : F) :
 
 /-! ### 3. Knowledge soundness of the first step with the computed extractor -/
 
-/-- **Classical knowledge soundness of the first step with `commitExtractor`.** For every output
-decoder `D` with decoded witness `Unit`, the verifier of the first step is classically knowledge
+/-- **Non-adaptive knowledge soundness of the first step with `commitExtractor`.** For every output
+decoder `D` with decoded witness `Unit`, the verifier of the first step is non-adaptively knowledge
 sound with the straight-line extractor `commitExtractor` and error `0`, from `squareRel` to the
 claims in `committedLang`. -/
-theorem commitStep_classicalKnowledgeSoundnessWith
+theorem commitStep_nonAdaptiveKnowledgeSoundnessWith
     {ProverOut : OracleTranscript (commitProtocolSpec F) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := fun _ => Unit) (OracleVerifier.Output F (Committed F)) Unit) :
-    (oracleVerifier (commitStep (F := F))).classicalKnowledgeSoundnessWith
+    (oracleVerifier (commitStep (F := F))).nonAdaptiveKnowledgeSoundnessWith
       (.ofStateless ⟨uniformDraw (commitProtocolSpec F)⟩) {z | squareRel z.1 z.2}
       {z | z.1 ∈ committedLang} D commitExtractor 0 := by
-  have h := OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+  have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing
     (V := oracleVerifier (commitStep (F := F))) (inputRelation := {z | squareRel z.1 z.2})
     (outputRelation := {z | z.1 ∈ committedLang})
     (relOut := fun _ _ out _ => out ∈ committedLang) commitKnowledge commitKnowledge_bounded D
     (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩
-  rw [OracleVerifier.classicalKnowledgeSoundnessWith_iff] at h ⊢
+  rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff] at h ⊢
   exact AdversaryModel.knowledgeSoundnessWith_mono h
     (iSup_le fun _ => (Finset.sum_eq_zero fun _ _ => rfl).le)
 
@@ -293,18 +293,18 @@ def decodeFails (stmt : F × OracleBundle.empty.Data) (w : F) : Bool :=
     (commitKnowledge (F := ZMod 17)).extractAlong (9, ()) (sent ((i : ℕ) : ZMod 17)) ())
 
 /-- **Knowledge soundness of the first step with a measured extractor.** For every output decoder
-`D` with decoded witness `Unit`, the verifier of the first step is classically knowledge sound
+`D` with decoded witness `Unit`, the verifier of the first step is non-adaptively knowledge sound
 with the extractor `commitExtractor` and error `0`, from `squareRel` to the claims in
 `committedLang`. The extractor returns the run of `commitProgram`, and every execution path of
 that program costs at most `commitBudget`. -/
-theorem commitStep_classicalKnowledgeSoundnessWithResources
+theorem commitStep_nonAdaptiveKnowledgeSoundnessWithResources
     {ProverOut : OracleTranscript (commitProtocolSpec F) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := fun _ => Unit) (OracleVerifier.Output F (Committed F)) Unit) :
-    (oracleVerifier (commitStep (F := F))).classicalKnowledgeSoundnessWithResources
+    (oracleVerifier (commitStep (F := F))).nonAdaptiveKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (commitProtocolSpec F)⟩) {z | squareRel z.1 z.2}
       {z | z.1 ∈ committedLang} D commitExtractor 0 commitProgram commitBudget := by
-  have h := classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness (k := 0) (e := 0)
+  have h := nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded (k := 0) (e := 0)
     (inputRelation := {z | squareRel z.1 z.2}) (outputRelation := {z | z.1 ∈ committedLang})
     (relOut := fun _ _ out _ => out ∈ committedLang) _ D commitMeasured commitKnowledge_bounded
     commitStages_budgetAtMost (fun _ _ _ => some ()) commitDecodeProgram
@@ -318,38 +318,38 @@ theorem commitStep_classicalKnowledgeSoundnessWithResources
 
 variable [SampleableType F]
 
-/-- **Classical knowledge soundness of the toy protocol.** For every output decoder `D` with
-decoded witness `Unit`, the verifier of the toy protocol is classically knowledge sound with every
-challenge drawn uniformly, with error `0`, from `squareRel` to the claims in `outLang`. -/
-theorem toy_classicalKnowledgeSoundness
+/-- **Non-adaptive knowledge soundness of the toy protocol.** For every output decoder `D` with
+decoded witness `Unit`, the verifier of the toy protocol is non-adaptively knowledge sound with
+every challenge drawn uniformly, with error `0`, from `squareRel` to the claims in `outLang`. -/
+theorem toy_nonAdaptiveKnowledgeSoundness
     {ProverOut : OracleTranscript (toyProtocolSpec F) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := fun _ => Unit) (OracleVerifier.Output (F × F) (Committed F)) Unit) :
-    (oracleVerifier (toy (F := F))).classicalKnowledgeSoundness
+    (oracleVerifier (toy (F := F))).nonAdaptiveKnowledgeSoundness
       (.ofStateless ⟨uniformDraw (toyProtocolSpec F)⟩) {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D
       0 :=
   AdversaryModel.knowledgeSoundness_mono
-    (classicalKnowledgeSoundness_of_rbrKnowledgeSoundness (W := fun _ _ => Unit)
+    (nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness (W := fun _ _ => Unit)
       (relOut := fun _ _ out _ => out ∈ outLang) _ D toy_rbrKnowledgeSoundness_uniform
       (fun _ _ _ => some ()) (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩) toy_error_le
       toy_card_challengeNodesOn)
     (by simp)
 
-/-- **Classical knowledge soundness of the plain toy verifier.** For every world `world` for the
+/-- **Non-adaptive knowledge soundness of the plain toy verifier.** For every world `world` for the
 empty spec and every output decoder `D` with decoded witness `Unit`, the plain verifier of the toy
-protocol is classically knowledge sound against `world`, with challenges drawn by
+protocol is non-adaptively knowledge sound against `world`, with challenges drawn by
 `challengeQueryImpl plainRoles (toyProtocolSpec F).toPlain` and error `0`. -/
-theorem toy_toPlain_classicalKnowledgeSoundness
+theorem toy_toPlain_nonAdaptiveKnowledgeSoundness
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     {ProverOut : Transcript (toyProtocolSpec F).toPlain → Type}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := fun _ => Unit) (OracleVerifier.Output (F × F) (Committed F)) Unit) :
-    (oracleVerifier (toy (F := F))).toPlain.classicalKnowledgeSoundness
+    (oracleVerifier (toy (F := F))).toPlain.nonAdaptiveKnowledgeSoundness
       (world.prod (.ofStateless (challengeQueryImpl plainRoles (toyProtocolSpec F).toPlain)))
       {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D 0 :=
   AdversaryModel.knowledgeSoundness_mono
-    (Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform (k := 1) (e := 0)
-      (toPlain_rbrKnowledgeSoundnessOfNodes (W := fun _ _ => Unit)
+    (Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform (k := 1) (e := 0)
+      (toPlain_rbrKnowledgeSoundness (W := fun _ _ => Unit)
         (relOut := fun _ _ out _ => out ∈ outLang) _ world toy_rbrKnowledgeSoundness_uniform)
       D (fun _ _ _ => some ()) (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩)
       (fun c => toy_error_le c.erase)
@@ -373,22 +373,22 @@ local instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 /-- The challenges of `ZMod 17` are drawn uniformly from `Fin 17` and mapped by `ZMod.finEquiv`. -/
 local instance : SampleableType (ZMod 17) := SampleableType.ofEquiv (ZMod.finEquiv 17).toEquiv
 
-/-- **Classical knowledge soundness of two rounds of Sum-check.** For every output decoder `D`
+/-- **Non-adaptive knowledge soundness of two rounds of Sum-check.** For every output decoder `D`
 with decoded witness `Unit`, the verifier of two rounds of plain Sum-check over `ZMod 17` is
-classically knowledge sound with every challenge drawn uniformly, with error `2 / 17`. The input
+non-adaptively knowledge sound with every challenge drawn uniformly, with error `2 / 17`. The input
 relation is the Sum-check language with `2` variables left, and the output relation is the final
 language. -/
-theorem sumcheck_classicalKnowledgeSoundness
+theorem sumcheck_nonAdaptiveKnowledgeSoundness
     {ProverOut : OracleTranscript sumcheckTwo → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := fun _ => Unit)
       (OracleVerifier.Output (ZMod 17 × Unit) ((oracleSummand (ZMod 17) 1).Oracle 0)) Unit) :
-    (oracleVerifier ((oracleSummand (ZMod 17) 1).sumcheck ![0, 1] 2)).classicalKnowledgeSoundness
+    (oracleVerifier ((oracleSummand (ZMod 17) 1).sumcheck ![0, 1] 2)).nonAdaptiveKnowledgeSoundness
       (.ofStateless ⟨uniformDraw sumcheckTwo⟩)
       {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 2}
       {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0} D (2 / 17) := by
   refine AdversaryModel.knowledgeSoundness_mono
-    (classicalKnowledgeSoundness_of_rbrKnowledgeSoundness (p := sumcheckTwo)
+    (nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness (p := sumcheckTwo)
       (W := fun _ _ => Unit)
       (relOut := fun _ _ out _ => out ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0)
       (k := 2) (e := 1 / 17) _ D
@@ -409,77 +409,87 @@ end Sumcheck
 /-! ### 7. Axioms -/
 
 /--
-info: 'Choreo.ExtractionTests.commitStep_classicalKnowledgeSoundnessWith' depends on axioms:
+info: 'Choreo.ExtractionTests.commitStep_nonAdaptiveKnowledgeSoundnessWith' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms commitStep_classicalKnowledgeSoundnessWith
+#print axioms commitStep_nonAdaptiveKnowledgeSoundnessWith
 
 /--
-info: 'Choreo.ExtractionTests.commitStep_classicalKnowledgeSoundnessWithResources' depends on
+info: 'Choreo.ExtractionTests.commitStep_nonAdaptiveKnowledgeSoundnessWithResources' depends on
 axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms commitStep_classicalKnowledgeSoundnessWithResources
+#print axioms commitStep_nonAdaptiveKnowledgeSoundnessWithResources
 
 /--
-info: 'Choreo.ExtractionTests.toy_classicalKnowledgeSoundness' depends on axioms:
+info: 'Choreo.ExtractionTests.toy_nonAdaptiveKnowledgeSoundness' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms toy_classicalKnowledgeSoundness
+#print axioms toy_nonAdaptiveKnowledgeSoundness
 
 /--
-info: 'Choreo.ExtractionTests.toy_toPlain_classicalKnowledgeSoundness' depends on axioms:
+info: 'Choreo.ExtractionTests.toy_toPlain_nonAdaptiveKnowledgeSoundness' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms toy_toPlain_classicalKnowledgeSoundness
+#print axioms toy_toPlain_nonAdaptiveKnowledgeSoundness
 
 /--
-info: 'Choreo.ExtractionTests.sumcheck_classicalKnowledgeSoundness' depends on axioms:
+info: 'Choreo.ExtractionTests.sumcheck_nonAdaptiveKnowledgeSoundness' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms sumcheck_classicalKnowledgeSoundness
+#print axioms sumcheck_nonAdaptiveKnowledgeSoundness
 
 run_cmd do
   for decl in [``Interactive.KnowledgeStateFunction.escapeAlong_of_badChallengeAlong,
-      ``Interactive.KnowledgeStateFunction.prEvent_badSeen_flip_le,
-      ``Interactive.KnowledgeStateFunction.escapeAlong_of_extractOutcome,
-      ``Interactive.AdversaryModel.knowledgeSoundnessWith_mono,
-      ``Interactive.AdversaryModel.knowledgeSoundness_mono,
-      ``Interactive.Verifier.prEvent_experiment_le_of_escape,
-      ``Interactive.Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness,
-      ``Interactive.Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,
-      ``Interactive.Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform,
-      ``Interactive.OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness,
-      ``Interactive.OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,
-      ``Interactive.OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform,
-      ``Interactive.Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,
-      ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundnessWith,
-      ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundness,
-      ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.mono,
-      ``OracleVerifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundnessWith,
-      ``Interactive.OracleVerifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundness,
-      ``Interactive.OracleVerifier.classicalKnowledgeSoundnessWithResources.mono,
-      ``PFunctor.FreeM.MeasuredProgram.run_optionBind,
-      ``PFunctor.FreeM.MeasuredProgram.Realizes.optionBind,
-      ``PFunctor.FreeM.MeasuredProgram.CostAtMost.optionBind,
-      ``Interactive.MeasuredKnowledgeStateFunction.run_straightLineProgram,
-      ``Interactive.MeasuredKnowledgeStateFunction.straightLineProgram_costAtMost,
-      ``Interactive.MeasuredKnowledgeStateFunction.straightLineExtractor_realizedBy,
-      ``Interactive.MeasuredKnowledgeStateFunction.oracleStraightLineExtractor_realizedBy,
-      ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness,
-      ``Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform,
-      ``OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness,
-      ``OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform,
-      ``Interactive.Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness,
-      ``Choreo.ExtractionTests.commitStages_budgetAtMost,
-      ``Choreo.ExtractionTests.commitKnowledge_bounded] do
+    ``Interactive.KnowledgeStateFunction.prEvent_badSeen_flip_le,
+    ``Interactive.KnowledgeStateFunction.escapeAlong_of_extractOutcome,
+    ``Interactive.AdversaryModel.knowledgeSoundnessWith_mono,
+    ``Interactive.AdversaryModel.knowledgeSoundness_mono,
+    ``Interactive.Verifier.prEvent_experiment_le_of_escape,
+    ``Interactive.Verifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing,
+    ``Interactive.Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing,
+    ``Interactive.Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform,
+    ``Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing,
+    ``Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing,
+    ``OracleVerifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform,
+    ``Interactive.Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness,
+    ``Verifier.nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundnessWith,
+    ``Verifier.nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundness,
+    ``Interactive.Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mono,
+    ``OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundnessWith,
+    ``OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundness,
+    ``Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources.mono,
+    ``PFunctor.FreeM.MeasuredProgram.run_optionBind,
+    ``PFunctor.FreeM.MeasuredProgram.Realizes.optionBind,
+    ``PFunctor.FreeM.MeasuredProgram.CostAtMost.optionBind,
+    ``Interactive.MeasuredKnowledgeStateFunction.run_straightLineProgram,
+    ``Interactive.MeasuredKnowledgeStateFunction.straightLineProgram_costAtMost,
+    ``Interactive.MeasuredKnowledgeStateFunction.straightLineExtractor_realizedBy,
+    ``Interactive.MeasuredKnowledgeStateFunction.oracleStraightLineExtractor_realizedBy,
+    ``Interactive.Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing,
+    ``Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform,
+    ``OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing,
+    ``Interactive.Choreo.nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded,
+    ``Choreo.ExtractionTests.commitStages_budgetAtMost,
+    ``Choreo.ExtractionTests.commitKnowledge_bounded] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"
 
 end Choreo.ExtractionTests
+
+namespace Interactive.OracleVerifier
+
+-- Checked here because the qualified name alone is longer than the line limit.
+run_cmd do
+  for ax in ← Lean.collectAxioms
+      ``nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing_uniform do
+    unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+      throwError "unexpected axiom {ax}"
+
+end Interactive.OracleVerifier

@@ -32,8 +32,9 @@ verifiers, so the oracle layer reuses them with its own predicate.
 * `ExtractorLens.IsKnowledgeSound` transfers round-by-round knowledge soundness.
 
 The round-by-round transfers are first proved for the generic predicates
-(`rbrSoundness_liftContext` and `rbrKnowledgeSoundness_liftContext`) from an implication
-between the leaf acceptance predicates. See `docs/design/interaction-layer/lift-context.md`.
+(`rbrSoundnessUsing_liftContext` and `rbrKnowledgeSoundnessPrefixDraw_liftContext`) from an
+implication between the leaf acceptance predicates. See
+`docs/design/interaction-layer/lift-context.md`.
 -/
 
 @[expose] public section
@@ -356,7 +357,7 @@ noncomputable def KnowledgeStateFunction.liftContext
 the outer input language to statements outside the inner input language. On these statements,
 acceptance must imply acceptance of the projected statement. Both verifiers use the same draw
 and error. -/
-theorem rbrSoundness_liftContext {outerLanguage : Set SO} {innerLanguage : Set SI}
+theorem rbrSoundnessUsing_liftContext {outerLanguage : Set SO} {innerLanguage : Set SI}
     {accO : SO → Generic.Transcript roles protocol → Prop}
     {accI : SI → Generic.Transcript roles protocol → Prop}
     {draw : QueryImpl (challengeSpec roles protocol) ProbComp} {ε : ChallengeNode roles protocol →
@@ -364,8 +365,8 @@ theorem rbrSoundness_liftContext {outerLanguage : Set SO} {innerLanguage : Set S
     (proj : SO → SI)
     (hproj : ∀ x ∉ outerLanguage, proj x ∉ innerLanguage)
     (hacc : ∀ x tr, x ∉ outerLanguage → accO x tr → accI (proj x) tr)
-    (h : rbrSoundness roles protocol innerLanguage accI draw ε) :
-    rbrSoundness roles protocol outerLanguage accO draw ε := by
+    (h : rbrSoundnessUsing roles protocol innerLanguage accI draw ε) :
+    rbrSoundnessUsing roles protocol outerLanguage accO draw ε := by
   obtain ⟨F, hF⟩ := h
   refine ⟨F.liftContext proj hproj hacc, fun x hlang a next pathPrefix ho history => ?_⟩
   have hlangI := hproj x hlang
@@ -375,7 +376,8 @@ theorem rbrSoundness_liftContext {outerLanguage : Set SO} {innerLanguage : Set S
 /-- Round-by-round knowledge soundness pulls back along an extractor lens with the same draw
 and error. Each projected statement needs a nonempty inner witness type: knowing that every
 inner witness lifts to a valid outer witness otherwise need not give an outer witness. -/
-theorem rbrKnowledgeSoundness_liftContext {WO : SO → Generic.Transcript roles protocol → Type}
+theorem rbrKnowledgeSoundnessPrefixDraw_liftContext
+    {WO : SO → Generic.Transcript roles protocol → Type}
     {WI : SI → Generic.Transcript roles protocol → Type} {WinO : SO → Type} {WinI : SI → Type}
     {relInO : (x : SO) → WinO x → Prop} {relInI : (y : SI) → WinI y → Prop}
     {validO : (x : SO) → (tr : Generic.Transcript roles protocol) → WO x tr → Prop}
@@ -387,8 +389,8 @@ theorem rbrKnowledgeSoundness_liftContext {WO : SO → Generic.Transcript roles 
     (hlift : ∀ x, ∀ tr wo v, relInI (proj x) v → relInO x (witInLift x tr wo v))
     (hvalid : ∀ x tr wo, validO x tr wo →
       validI (proj x) tr (witOutProj x tr wo) ∨ ∀ v, relInO x (witInLift x tr wo v))
-    (h : rbrKnowledgeSoundness roles protocol relInI validI draw ε) :
-    rbrKnowledgeSoundness roles protocol relInO validO draw ε := by
+    (h : rbrKnowledgeSoundnessPrefixDraw roles protocol relInI validI draw ε) :
+    rbrKnowledgeSoundnessPrefixDraw roles protocol relInO validO draw ε := by
   obtain ⟨F, hF⟩ := h
   refine ⟨F.liftContext proj witOutProj witInLift hlift hvalid,
     fun x a next pathPrefix ho history => ?_⟩
@@ -485,7 +487,7 @@ theorem Verifier.Compatible.of_liftWorld_coins
   exact mem_support_of_mem_support_liftComp _ _ _ hv
 
 /-- Soundness lifts along a sound statement lens, at the same error. -/
-theorem Verifier.liftContext_soundness
+theorem Verifier.liftContext_nonAdaptiveSoundness
     (lens : StatementLens protocol OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient protocol InnerIn InnerOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
@@ -495,9 +497,9 @@ theorem Verifier.liftContext_soundness
     {ε : ℝ≥0∞}
     (hlens : lens.IsSound outerLanguage innerLanguage outerOutputLanguage innerOutputLanguage
       V.Compatible)
-    (h : V.soundness oracle innerLanguage innerOutputLanguage ε) :
-    (V.liftContext lens).soundness oracle outerLanguage outerOutputLanguage ε := by
-  rw [Verifier.soundness_iff_soundnessUsing] at h ⊢
+    (h : V.nonAdaptiveSoundness oracle innerLanguage innerOutputLanguage ε) :
+    (V.liftContext lens).nonAdaptiveSoundness oracle outerLanguage outerOutputLanguage ε := by
+  rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing] at h ⊢
   intro ProverOut stmt hlang p
   have hlangI := hlens.proj_sound stmt hlang
   refine le_trans ?_ (h ProverOut (lens.proj stmt) hlangI p)
@@ -559,7 +561,7 @@ theorem Reduction.liftContext_completeness
 
 /-- Round-by-round soundness lifts along a sound statement lens, with the same draw and
 error. -/
-theorem Verifier.liftContext_rbrSoundness [Nonempty σ]
+theorem Verifier.liftContext_rbrSoundnessUsing [Nonempty σ]
     (lens : StatementLens protocol OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient protocol InnerIn InnerOut) (impl : QueryImpl ambient (StateT σ ProbComp))
     {outerLanguage : Set OuterIn} {innerLanguage : Set InnerIn}
@@ -569,9 +571,9 @@ theorem Verifier.liftContext_rbrSoundness [Nonempty σ]
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
     (hlens : lens.IsSound outerLanguage innerLanguage outerOutputLanguage innerOutputLanguage
       V.Compatible)
-    (h : V.rbrSoundness impl innerLanguage innerOutputLanguage draw ε) :
-    (V.liftContext lens).rbrSoundness impl outerLanguage outerOutputLanguage draw ε := by
-  refine rbrSoundness_liftContext lens.proj hlens.proj_sound (fun x tr hlang hacc => ?_) h
+    (h : V.rbrSoundnessUsing impl innerLanguage innerOutputLanguage draw ε) :
+    (V.liftContext lens).rbrSoundnessUsing impl outerLanguage outerOutputLanguage draw ε := by
+  refine rbrSoundnessUsing_liftContext lens.proj hlens.proj_sound (fun x tr hlang hacc => ?_) h
   rw [Verifier.validAcceptance_liftContext, Verifier.validAcceptance_iff_support] at hacc
   rw [Verifier.validAcceptance_iff_support]
   obtain ⟨state, t, final, hmem, hout⟩ := hacc
@@ -582,7 +584,7 @@ theorem Verifier.liftContext_rbrSoundness [Nonempty σ]
 same draw and error. The inner input witness type at each projected statement is nonempty so that
 the lens's second disjunct, which makes every lifted inner witness valid, supplies an outer
 witness. -/
-theorem Verifier.liftContext_rbrKnowledgeSoundness [Nonempty σ]
+theorem Verifier.liftContext_rbrKnowledgeSoundnessPrefixDraw [Nonempty σ]
     {OuterWitIn : OuterIn → Type} {InnerWitIn : InnerIn → Type}
     {OuterWitOut : OuterIn → Transcript protocol → Type}
     {InnerWitOut : InnerIn → Transcript protocol → Type}
@@ -600,9 +602,9 @@ theorem Verifier.liftContext_rbrKnowledgeSoundness [Nonempty σ]
     {draw : PrefixDraw plainRoles ProbComp protocol} {ε : PrefixError plainRoles protocol}
     (hlens : lens.IsKnowledgeSound relInO relInI relOutO relOutI
       V.Compatible)
-    (h : V.rbrKnowledgeSoundness impl relInI relOutI draw ε) :
-    (V.liftContext lens.stmt).rbrKnowledgeSoundness impl relInO relOutO draw ε := by
-  refine rbrKnowledgeSoundness_liftContext lens.stmt.proj lens.witOutProj lens.witInLift
+    (h : V.rbrKnowledgeSoundnessPrefixDraw impl relInI relOutI draw ε) :
+    (V.liftContext lens.stmt).rbrKnowledgeSoundnessPrefixDraw impl relInO relOutO draw ε := by
+  refine rbrKnowledgeSoundnessPrefixDraw_liftContext lens.stmt.proj lens.witOutProj lens.witInLift
     hlens.lift_knowledgeSound (fun x tr wo hacc => ?_) h
   rw [Verifier.validAcceptance_liftContext, Verifier.validAcceptance_iff_support] at hacc
   obtain ⟨state, t, final, hmem, hout⟩ := hacc

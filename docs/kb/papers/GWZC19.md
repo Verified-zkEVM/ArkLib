@@ -49,8 +49,8 @@ and the departures from the paper (section 12).
   the verifier's decision in terms of the evaluations at `ζ`, and `Plonk.eval_plonk_residuals`
   states it in terms of the residual polynomials.
 - [`ArkLib/ProofSystem/Plonk/Security.lean`](../../../ArkLib/ProofSystem/Plonk/Security.lean)
-  proves `Plonk.plonk_rbrSoundness`, `Plonk.plonk_soundness`,
-  `Plonk.plonk_rbrKnowledgeSoundness` and the straight-line `Plonk.plonk_knowledgeSoundnessWith`
+  proves `Plonk.plonk_rbrSoundness`, `Plonk.plonk_nonAdaptiveSoundness`,
+  `Plonk.plonk_rbrKnowledgeSoundness` and the straight-line `Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith`
   by composing the theorems of the stages. The extractor `Plonk.plonkExtractor` reads the wire
   table from round 1.
 - [`ArkLib/ProofSystem/Plonk/Completeness.lean`](../../../ArkLib/ProofSystem/Plonk/Completeness.lean)

@@ -58,8 +58,8 @@ is round-by-round sound with this error (`Batching.IsGeneratorBatch.rbrSoundness
 * `Spartan.prob_batchedValue_eq`: for two different vectors, the batched values agree with
   probability exactly `1 / |R|`. This sharpens [spartan], Lemma 5.1, which gives `1 / |R|` as an
   upper bound.
-* `Spartan.batch_perfectlyComplete`, `Spartan.batch_rbrSoundness`: `batch` is perfectly complete
-  and round-by-round sound with error `1 / |R|`.
+* `Spartan.batch_perfectlyComplete`, `Spartan.batch_rbrSoundnessUsing`: `batch` is perfectly
+  complete and round-by-round sound with error `1 / |R|`.
 
 ## Implementation notes
 
@@ -238,8 +238,8 @@ false final claim of the first Sum-check, a message `v` that passes the check
 theorem rowValues_rbrSoundness :
     (Choreo.oracleVerifier (rowValues R pp)).rbrSoundness
       ((residualSummand R pp).eqWeighted.language ![0, 1] 0) (rowValuesLanguage R pp)
-      ⟨Choreo.uniformDraw (rowValuesProtocolSpec R)⟩ (fun _ => 0) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _
+      (fun _ => 0) := by
+  refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _
     fun ⟨⟨t, x, c, τ⟩, o⟩ hfalse => ?_
   refine .messageKeep fun v => .done fun _ hacc => hfalse ?_
   rw [Choreo.oracleVerifier_validAcceptance_iff] at hacc
@@ -310,8 +310,8 @@ generator (`isGeneratorBatch_batch`). From a claim `(x, v)` with a wrong row val
 holds only when `ρ` is orthogonal to the nonzero error vector, which has probability exactly
 `1 / |R|` (`CoreDefinitions.prob_dotProduct_independentGenerator_eq_zero`). The shared lemma
 `Batching.IsGeneratorBatch.rbrSoundness` makes this bound the error of the challenge. -/
-theorem batch_rbrSoundness :
-    (Choreo.oracleVerifier (batch R pp)).rbrSoundness (rowValuesLanguage R pp)
+theorem batch_rbrSoundnessUsing :
+    (Choreo.oracleVerifier (batch R pp)).rbrSoundnessUsing (rowValuesLanguage R pp)
       ((batchedSummand R pp).language ![0, 1] pp.ℓ_n) ⟨batchDraw R⟩
       (fun _ => (((1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   rw [← uniformDraw_batchProtocolSpec]

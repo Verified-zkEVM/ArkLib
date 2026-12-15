@@ -44,13 +44,14 @@ composition keeps this extractor (`Choreo.attachWitness_bind_extractAlong`).
 * `Choreo.eval_attachWitness`: the verifier makes no check and outputs the input statement with
   the oracle data `(d, w)`.
 * `Choreo.attachWitness_perfectlyComplete`: perfect completeness from `rel` to `L`.
-* `Choreo.attachWitness_rbrKnowledgeSoundness`: round-by-round knowledge soundness with error `0`
-  from `rel` to `L`, with witness `Unit` at the output.
-* `Choreo.attachWitness_rbrSoundness`: round-by-round soundness with error `0`, from the claims
+* `Choreo.attachWitness_rbrKnowledgeSoundnessUsing`: round-by-round knowledge soundness with error
+  `0` from `rel` to `L`, with witness `Unit` at the output.
+* `Choreo.attachWitness_rbrSoundnessUsing`: round-by-round soundness with error `0`, from the claims
   that have a witness in `rel` to `L`.
 * `Choreo.attachWitness_bind_extractAlong`: `attachWitness` followed by a round-by-round sound
   script has a locally bounded knowledge state function whose extractor returns the sent witness.
-  Unlike `Choreo.rbrKnowledgeSoundness_bind`, it certifies the extractor of that state function.
+  Unlike `Choreo.rbrKnowledgeSoundnessUsing_bind`, it certifies the extractor of that state
+  function.
 
 ## Implementation notes
 
@@ -135,29 +136,29 @@ def attachWitnessCert (I : OracleInterface Wit) {rel : StmtIn × In.Data → Wit
 knowledge sound with error `0`, from `rel` to the relation with witness `Unit` that holds at
 `(out, ())` when `out ∈ L`. The extractor reads the witness from the oracle message
 (`attachWitnessCert`). -/
-theorem attachWitness_rbrKnowledgeSoundness
+theorem attachWitness_rbrKnowledgeSoundnessUsing
     (hL : ∀ x d w, (x, (d, w)) ∈ L → rel (x, d) w)
     (draw : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done))
       ProbComp) :
-    (oracleVerifier (attachWitness (StmtIn := StmtIn) (In := In) I)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (attachWitness (StmtIn := StmtIn) (In := In) I)).rbrKnowledgeSoundnessUsing
       rel (fun _ _ out (_ : Unit) => out ∈ L) draw 0 :=
-  RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes _ _ _ _ _
+  RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _
     (attachWitnessCert I hL draw 0)
 
 /-- **Round-by-round soundness of `attachWitness`.** Suppose that every output claim
 `(x, (d, w))` in `L` gives some witness `w'` with `rel (x, d) w'`. Then the verifier of
 `attachWitness` is round-by-round sound with error `0`, from the input claims that have some
 witness in `rel` to `L`: when no witness exists, no message `w` gives an output claim in `L`. The
-hypothesis of `attachWitness_rbrKnowledgeSoundness`, with `w' = w`, implies this one. -/
-theorem attachWitness_rbrSoundness
+hypothesis of `attachWitness_rbrKnowledgeSoundnessUsing`, with `w' = w`, implies this one. -/
+theorem attachWitness_rbrSoundnessUsing
     (hL : ∀ x d w, (x, (d, w)) ∈ L → ∃ w', rel (x, d) w')
     (draw : QueryImpl (challengeSpec oracleRoles
       (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done))
       ProbComp) :
-    (oracleVerifier (attachWitness (StmtIn := StmtIn) (In := In) I)).rbrSoundness
+    (oracleVerifier (attachWitness (StmtIn := StmtIn) (In := In) I)).rbrSoundnessUsing
       {stmt | ∃ w, rel stmt w} L draw 0 :=
-  RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun stmt hfalse =>
+  RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun stmt hfalse =>
     .oracleKeep fun w => .done fun _ hacc => hfalse
       (hL stmt.1 stmt.2 w ((oracleVerifier_validAcceptance_iff _ stmt.1 stmt.2 _ _).mp hacc).2)
 
@@ -174,7 +175,7 @@ composed verifier has a knowledge state function `F` that is locally bounded wit
 first step and the errors `ε` of `s` after it. Its extractor returns the witness sent in the first
 message: `F.extractAlong stmt tr ()` is `some tr.1` for every transcript `tr`.
 
-`Choreo.rbrKnowledgeSoundness_bind` proves round-by-round knowledge soundness of the same
+`Choreo.rbrKnowledgeSoundnessUsing_bind` proves round-by-round knowledge soundness of the same
 composition and says nothing about the extractor. This theorem also states the state function
 existentially, and adds an equation for the extractor of that same locally bounded state function.
 The proof builds it as `KnowledgeStateFunction.append` of the certificate `attachWitnessCert` and
@@ -189,20 +190,20 @@ theorem attachWitness_bind_extractAlong
       ProbComp)
     {draw : QueryImpl (challengeSpec oracleRoles p) ProbComp}
     {ε : ChallengeNode oracleRoles p → ℝ≥0∞}
-    (h : (oracleVerifier s).rbrSoundness L outputLanguage draw ε) :
+    (h : (oracleVerifier s).rbrSoundnessUsing L outputLanguage draw ε) :
     ∃ F : KnowledgeStateFunction oracleRoles
         (FreeM.append (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done) fun _ => p)
         (StmtIn × In.Data) (fun _ _ => Unit) (fun _ => Wit) rel
         (fun stmt tr _ => (oracleVerifier fun x => (attachWitness I x).bind s).validAcceptance
           stmt tr {out | out ∈ outputLanguage}),
-      F.LocallyBoundedOfNodes
+      F.LocallyBounded
         ⟨combineDraw oracleRoles (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done)
           (fun _ => p)
           draw₀ fun _ => draw⟩
         (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles
           (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done) (fun _ => p) 0 fun _ => ε) ∧
       ∀ stmt tr, F.extractAlong stmt tr () = some tr.1 := by
-  obtain ⟨S, hS⟩ := (OracleVerifier.rbrSoundness_iff _ _ _ _ _).mp h
+  obtain ⟨S, hS⟩ := (OracleVerifier.rbrSoundnessUsing_iff _ _ _ _ _).mp h
   let p₁ := OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done
   let F₁ := RBRKnowledgeCert.toKnowledgeStateFunction rel
     (fun stmt tr (_ : Unit) =>
@@ -236,16 +237,16 @@ theorem attachWitness_bind_extractAlong
     refine ⟨wit, he, ?_⟩
     obtain ⟨w, ⟨⟩⟩ := tr₁
     exact (oracleVerifier_validAcceptance_iff _ _ _ _ _).mpr ⟨fun _ h => (nomatch h), hmem⟩
-  have h₁ : F₁.LocallyBoundedOfNodes draw₀ 0 := fun stmt _ _ pathPrefix hr history =>
+  have h₁ : F₁.LocallyBounded draw₀ 0 := fun stmt _ _ pathPrefix hr history =>
     (attachWitnessCert I hL draw₀ 0 stmt).tree.stateAt_challengeBound pathPrefix hr history
-  have h₂ : ∀ tr₁, (F₂ tr₁).LocallyBoundedOfNodes draw ε := fun tr₁ stmt =>
-    KnowledgeStateFunction.BoundedAt.comap
-      (S.locallyBoundedOfNodes_toKnowledgeStateFunction hS (mid stmt tr₁))
+  have h₂ : ∀ tr₁, (F₂ tr₁).LocallyBounded draw ε := fun tr₁ stmt =>
+    KnowledgeStateFunction.BoundedAtPrefixDraw.comap
+      (S.locallyBounded_toKnowledgeStateFunction hS (mid stmt tr₁))
   let F := KnowledgeStateFunction.append (protocol₂ := fun _ => p) (W := fun _ _ => Unit)
     (validOutput := fun stmt tr _ =>
       (oracleVerifier fun x => (attachWitness I x).bind s).validAcceptance stmt tr
         {out | out ∈ outputLanguage}) F₁ F₂ seam
-  refine ⟨F, KnowledgeStateFunction.LocallyBoundedOfNodes.append seam h₁ h₂, ?_⟩
+  refine ⟨F, KnowledgeStateFunction.LocallyBounded.append seam h₁ h₂, ?_⟩
   rintro stmt ⟨w, tr₂⟩
   change F.extractAlong stmt (Generic.Transcript.append p₁ (fun _ => p) ⟨w, ⟨⟩⟩ tr₂) () = some w
   rw [KnowledgeStateFunction.extractAlong_append]

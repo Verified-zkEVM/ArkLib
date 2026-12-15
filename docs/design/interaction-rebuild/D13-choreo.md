@@ -92,9 +92,9 @@ both `PlainPoly` and `OraclePoly`):
 
 together with smart constructors (`plainMessage`, `plainMessageKeep`, `plainChallenge`, `message`,
 `messageKeep`, `oracle`, `oracleKeep`, `oracleChallenge`, plus `Plain.*` and `Oracle.*` aliases).
-`RBRSoundnessTree.toRbrSoundness`, `RBRSoundnessTree.verifier_rbrSoundness`, and
-`RBRSoundnessTree.oracleVerifier_rbrSoundness` compile an `RBRSoundnessTree` into
-`Interactive.rbrSoundness`, `Verifier.rbrSoundness`, and `OracleVerifier.rbrSoundness` with no
+`RBRSoundnessTree.toRbrSoundnessUsing`, `RBRSoundnessTree.verifier_rbrSoundnessUsing`, and
+`RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing` compile an `RBRSoundnessTree` into
+`Interactive.rbrSoundnessUsing`, `Verifier.rbrSoundnessUsing`, and `OracleVerifier.rbrSoundnessUsing` with no
 manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
 
 ### 4. Sequential composition and mode lifting (`Composition.lean`)
@@ -108,8 +108,8 @@ manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
 - `OracleVerifier.Agrees` (`∀ stmt data tr, V.decisionOn (stmt, data) tr = V'.decisionOn (stmt, data) tr`,
   in `ArkLib/Interactive/Security/Agreement.lean`): two verifiers agree when their decisions are
   equal. Since only decisions are compared, rejecting transcripts need not have identical
-  `outputMap.f`. Agreement transfers
-  `toPlain`, `run`, `validAcceptance`, `soundness`, `knowledgeSoundness`, `rbrSoundness`,
+  `outputMap.f`. Agreement transfers `toPlain`, `run`, `validAcceptance`,
+  `nonAdaptiveSoundness`, `nonAdaptiveKnowledgeSoundness`, `rbrSoundness`,
   `rbrKnowledgeSoundness`, and `completeness` for the same honest prover paired with either
   verifier. PR #1717 added this notion as `OracleVerifier.DecisionAgrees`, next to an `Agrees`
   that also compared raw output maps; PR #1729 merged the two into `Agrees`.
@@ -129,10 +129,10 @@ manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
 - `StateFunction.extendToLanguage` forces a state function to hold on its input language so that its
   local challenge bound holds on every statement (including statements that fall into an
   intermediate language `Lmid tr₁` on a lucky prefix transcript).
-- `StateFunction.append` and `BoundedAt.append` prove `rbrSoundness_append` and
-  `rbrSoundness_append_of_mid` over any `roles : PFunctor.Lens P rolePoly0`.
-- `Verifier.rbrSoundness_append`, `Verifier.rbrSoundness_append_of_pure`,
-  `OracleVerifier.rbrSoundness_append`, and `OracleVerifier.rbrKnowledgeSoundnessOfNodes_append`
+- `StateFunction.append` and `BoundedAt.append` prove `rbrSoundnessUsing_append` and
+  `rbrSoundnessUsing_append_of_mid` over any `roles : PFunctor.Lens P rolePoly0`.
+- `Verifier.rbrSoundnessUsing_append`, `Verifier.rbrSoundnessUsing_append_of_pure`,
+  `OracleVerifier.rbrSoundnessUsing_append`, and `OracleVerifier.rbrKnowledgeSoundnessUsing_append`
   lift composition to plain and `Accepts`-equipped oracle verifiers.
 - `StageChain.RbrSoundnessStages` and `StageChain.RbrKnowledgeStages` provide `composed`,
   `iterate`, and `ofFinThen` for multi-stage chains (`StageChain.Composed`, whose own `iterate`
@@ -171,7 +171,7 @@ count-down iterators and the error and challenge-count lemmas):
 - **One-round security.** `round_completeness` proves perfect completeness for every challenge
   oracle, stateful or stateless (`StatefulOracle`), from the joint run
   (`Choreo.PerfectlyComplete.completeness`).
-  `round_rbrSoundness` proves round-by-round soundness with error `deg / |R|` through
+  `round_rbrSoundnessUsing` proves round-by-round soundness with error `deg / |R|` through
   `RBRSoundnessTree`. From a false claim `t`, a message that passes the check sums to `t` over `D`
   and the honest message does not. The two messages therefore differ. When `R` is a finite integral
   domain and `r` is uniform, they agree at `r` with probability at most `deg / |R|`.
@@ -189,11 +189,11 @@ count-down iterators and the error and challenge-count lemmas):
 - **Loop security.** `Choreo.PerfectlyComplete.repeatDown` composes `round_perfectlyComplete`
   into `sumcheck_perfectlyComplete`, and `sumcheck_completeness` is perfect completeness for every
   challenge oracle, stateful or stateless (`StatefulOracle`), and every type of prover state.
-  Under the uniform sampler `Choreo.uniformDraw`, `Choreo.rbrSoundness_repeatDown_uniform`
-  composes `round_rbrSoundness` into `sumcheck_rbrSoundness` with error `sumcheckRbrError`, at
-  most `deg / |R|` at every challenge, and `sumcheck_soundness` gives soundness with error
-  `k * deg / |R|` through `Choreo.soundness_of_rbrSoundness_le`.
-  `Choreo.rbrKnowledgeSoundness_repeatDown_uniform` gives `sumcheck_rbrKnowledgeSoundness` with
+  Under the uniform sampler `Choreo.uniformDraw`, `Choreo.rbrSoundness_repeatDown`
+  composes `round_rbrSoundnessUsing` into `sumcheck_rbrSoundness` with error `sumcheckRbrError`, at
+  most `deg / |R|` at every challenge, and `sumcheck_nonAdaptiveSoundness` gives soundness with error
+  `k * deg / |R|` through `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`.
+  `Choreo.rbrKnowledgeSoundness_repeatDown` gives `sumcheck_rbrKnowledgeSoundness` with
   the witness type `Unit`. The soundness theorems are stated for prover state `Unit`, and
   `oracleVerifier_sumcheck` states that the verifier is the same for every prover state.
 - **Loop output.** `eval_sumcheck_stmt`, `eval_sumcheck_data` and `eval_sumcheck_target` give the
@@ -244,8 +244,8 @@ line can therefore call it, as `checkedSumcheck` and `zeroCheck` do.
   with `OracleVerifier.liftContext` along the statement lens.
   `oracleReduction_liftContext_runOutcome` states that the lifted oracle reduction runs the lifted
   verifier against `Generic.ProverStrategy.liftContext` of the inner prover.
-- **Security.** `liftContext_soundness`, `liftContext_rbrSoundness`,
-  `liftContext_rbrKnowledgeSoundness` and `liftContext_completeness` transfer through the
+- **Security.** `liftContext_nonAdaptiveSoundness`, `liftContext_rbrSoundnessUsing`,
+  `liftContext_rbrKnowledgeSoundnessPrefixDraw` and `liftContext_completeness` transfer through the
   theorems of `ArkLib/Interactive/Oracle/LiftContext.lean`. `PerfectlyComplete.liftState` and
   `PerfectlyComplete.liftContext` transfer perfect completeness in both modes, with direct
   conditions on the relations. Their output condition quantifies over every related inner output,

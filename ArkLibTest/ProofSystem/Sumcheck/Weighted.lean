@@ -349,12 +349,12 @@ example (oracle : StatefulOracle unifSpec
 /-- **Soundness of the zero-check with `omitCoeff 0`** over `G` with two variables, with error
 `2 / 7 + 2 · 2 / 7`: `2 / 7` for the draw of `τ` and `2 / 7` for each round. -/
 example :
-    (Choreo.oracleVerifier (G.gruenZeroCheck omit0 E 2)).soundness
+    (Choreo.oracleVerifier (G.gruenZeroCheck omit0 E 2)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (omit0.gruenZeroCheckProtocolSpec 2)⟩)
       (G.zeroCheckLanguage 2) Set.univ
       ((((2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) +
         (2 : ℝ≥0∞) * (((2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
-  exact_mod_cast G.gruenZeroCheck_soundness omit0 E 2
+  exact_mod_cast G.gruenZeroCheck_nonAdaptiveSoundness omit0 E 2
 
 /-- **Completeness of a weighted round of the Gruen summand with `omitCoeff 0`**: the codec is
 lawful for the rule of every round (`eqFactored_omitCoeff_zero_lawful`). -/

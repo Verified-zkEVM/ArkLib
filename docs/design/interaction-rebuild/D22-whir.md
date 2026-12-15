@@ -175,7 +175,7 @@ invariant is the candidate list: for the current oracle, the messages whose enco
 it on enough columns, each with the running claim. The list holds messages, not codewords, so the
 stage lemmas assume an injective encoder (section 3), and a list bound on the code then bounds
 the list of messages. Each challenge-bearing stage has one
-round-by-round lemma through `Choreo.oracleVerifier_rbrKnowledgeSoundness_of_badEvents`, generic
+round-by-round lemma through `Choreo.oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents`, generic
 over its parameter's security properties. A system's theorem is the composition, and its error
 function is built
 with `repeatNodes` and `combineDraw` as `friRbrError` is, with read-back lemmas in the system's own
