@@ -122,10 +122,10 @@ type `W` to the relation `fun out w => rel (out.1, out.2.1) w`, with the uniform
 `0`. The stage has no challenge and no check, and the extractor is the identity. -/
 theorem commit_rbrKnowledgeSoundness {X : Type} {B : OracleBundle} {W : Type}
     (C' : EvaluableCode F c' ι') (k' : ℕ) (rel : X × B.Data → W → Prop) :
-    (oracleVerifier (commit (B := B) C' k')).rbrKnowledgeSoundnessOfNodes rel
+    (oracleVerifier (commit (B := B) C' k')).rbrKnowledgeSoundnessUsing rel
       (fun _ _ out w => rel (out.1, out.2.1) w) ⟨uniformDraw (commitSpec F ι' k')⟩
       (fun _ => 0) := by
-  exact oracleVerifier_rbrKnowledgeSoundness_of_badEvents (commit (B := B) C' k') _ _ _ _
+  exact oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents (commit (B := B) C' k') _ _ _ _
     (fun _ => .oracle fun _ => .done) (fun _ _ w => w)
     (fun _ _ => trivial) (fun _ _ _ _ h => Or.inl h)
 
@@ -174,10 +174,10 @@ uniform sampler and error `0`. The stage has no challenge and no check. -/
 theorem commitOverflow_rbrKnowledgeSoundness {X : Type} {B : OracleBundle}
     (C' : EvaluableCode F c' ι') (k' ℓ : ℕ)
     (rel : X × B.Data → (Fin (2 ^ (k' + c') + ℓ) → F) → Prop) :
-    (oracleVerifier (commitOverflow (B := B) C' k' ℓ)).rbrKnowledgeSoundnessOfNodes rel
+    (oracleVerifier (commitOverflow (B := B) C' k' ℓ)).rbrKnowledgeSoundnessUsing rel
       (fun _ _ out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2))
       ⟨uniformDraw (commitOverflowSpec F ι' k' ℓ)⟩ (fun _ => 0) := by
-  exact oracleVerifier_rbrKnowledgeSoundness_of_badEvents (commitOverflow (B := B) C' k' ℓ)
+  exact oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents (commitOverflow (B := B) C' k' ℓ)
     _ _ _ _ (fun _ => .oracle fun _ => .message fun _ => .done)
     (fun _ tr w => Fin.append w tr.2.1) (fun _ _ _ => trivial) (fun _ _ _ _ h => Or.inl h)
 
