@@ -465,8 +465,8 @@ def readChecksWith (hist : List (sc17.PreChal × sc17.Chal)) : List (String × B
  [("history length", false), ("expected symbols", true)],
  [("history length", false), ("expected symbols", true)]) -/
 #guard_msgs in
-#eval (readChecksWith [(PUnit.unit, 3)], readChecksWith [],
-  readChecksWith [(PUnit.unit, 3), (PUnit.unit, 5)])
+#eval (readChecksWith [(PUnit.unit, (3 : F17))], readChecksWith [],
+  readChecksWith [(PUnit.unit, (3 : F17)), (PUnit.unit, (5 : F17))])
 
 /-! ## `readColumns` after `commit` -/
 
@@ -496,9 +496,9 @@ def commitThenRead : List Bool × List F17 × F17 :=
     c.2.1).eval c.2.2 ⟨⟩
   (r.1.map (·.holds), r.2.1.claims.map (·.value), (OracleMap.snd B₀ B₁).f r.2.2 0 0)
 
--- The read passes and its claim has the value `7` of the folded old columns. The new word that the
--- prover committed is still available after the read, with value `11`.
-/-- info: ([true], [7], 11) -/
+-- The read passes both checks and its claim has the value `7` of the folded old columns. The new
+-- word that the prover committed is still available after the read, with value `11`.
+/-- info: ([true, true], [7], 11) -/
 #guard_msgs in
 #eval commitThenRead
 
