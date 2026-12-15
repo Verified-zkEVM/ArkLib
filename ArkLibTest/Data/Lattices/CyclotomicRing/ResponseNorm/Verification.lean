@@ -6,11 +6,14 @@ Authors: Nico Arqueros
 import ArkLib.Data.Lattices.CyclotomicRing.ResponseNorm.Verification
 
 /-!
-# Decoded energy checks for the constant polynomial one
+# Decoded energy checks for constant polynomials
 
 In `(ℤ/23ℤ)[X]/(X² + 1)`, the base-two digits `(-1, 1)` represent one. The base-five
 digits `(-1, 0, 1)` represent 24, which reduces to the same coefficient. The squared norm
 is one in both cases. The expanded check must recover the integer square 576.
+
+In `(ℤ/17ℤ)[X]/(X² + 1)`, the base-four digits `(1, 1)` represent five. The expanded
+check accepts the integer square 25 and rejects its residue 8 modulo 17.
 
 Parts of this file were produced with OpenAI Codex.
 -/
@@ -83,5 +86,43 @@ example : checkExpanded 5 (claims 0) 576 576 = false := by decide
 private def negative (_ : Unit) (_ _ : Fin 1) : ZMod 23 := -1
 
 example : checkExpanded 5 negative 0 576 = false := by decide
+
+namespace BaseFour
+
+local instance : Fact (Nat.Prime 17) := ⟨by decide⟩
+
+private abbrev Φ : CyclotomicModulus (ZMod 17) := powTwoCyclotomic 1
+
+private theorem degree : Φ.φ.natDegree = 2 := powTwoCyclotomic_natDegree 1
+
+private def response : PolyVec (Rq Φ) 1 := fun _ ↦ Rq.constRq Φ 5
+
+private def digits (u : Fin 1 × Fin Φ.φ.natDegree) : Fin 2 → ZMod 17 :=
+  if u.2.val = 0 then ![1, 1] else 0
+
+private def planes (_ : Unit) (a a' : Fin 2) : ZMod 17 := if a ≤ a' then 1 else 9
+
+example : ValidClaim 4 response digits 25 25 := by
+  refine (checkExpanded_iff_validClaim response digits (fun _ ↦ ())
+    (B := fun _ ↦ 2) (p := planes) ?_ ?_ ?_ ?_).mp (by decide)
+  · unfold digits
+    rw [degree]
+    decide
+  · intro i k
+    rw [response, Rq.constRq_val Φ (by rw [degree]; decide)]
+    have h : k.val < 2 := by rw [← degree]; exact k.isLt
+    have hk : k.val = 0 ∨ k.val = 1 := by omega
+    rcases hk with he | he <;> simp only [recompose, digits, he] <;> decide +kernel
+  · rw [degree]
+    decide
+  · unfold digits
+    rw [degree]
+    decide
+
+example : checkExpanded 4 planes 25 25 = true := by decide
+example : checkExpanded 4 planes 8 25 = false := by decide
+example : checkExpanded 4 planes 25 24 = false := by decide
+
+end BaseFour
 
 end ArkLib.Lattices.CyclotomicModulus.ResponseNorm
