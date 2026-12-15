@@ -239,8 +239,8 @@ private theorem terminal_holds (mode : TerminalMode) (cl : LinearClaim F n)
   rw [eval_terminal] at h hout
   have hc : mode = .deferred ∨ cl.Holds m := of_decide_eq_true (h _ List.mem_cons_self)
   rcases hc with hd | hc
-  · unfold whirOutRel terminalOutRel at hout
-    rw [ite_eq_left hd] at hout
+  · subst hd
+    unfold whirOutRel terminalOutRel at hout
     exact hout.2
   · exact hc
 
