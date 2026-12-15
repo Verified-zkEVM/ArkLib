@@ -16,6 +16,7 @@ related_modules:
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean
   - ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean
   - ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean
+  - ArkLib/ProofSystem/RingSwitching/Lift/MixedDegree.lean
 ---
 
 # DBKVBGLZT26
@@ -46,6 +47,14 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   arity per level, and `Rewinding.VecTree.toNested` and `Rewinding.VecTree.eq_zero_of_vanishes`
   read the challenge tree of a VCVio rewinding finder as such a tree and give its zero test.
   `Layout.isTree_iff_vecTree` reads a tree of a layout as a structured `Rewinding.VecTree`.
+- **Lemma 7.1 (mixed-dimension ring switch).** The
+  [mixed-degree lift](../../../ArkLib/ProofSystem/RingSwitching/Lift/MixedDegree.lean)
+  uses a common coefficient ring and one embedding into the evaluation field. Each row has
+  its own presentation, degree and quotient. Honest quotients work at every point for true
+  rows. If a row of degree `d` is false, all rows can pass together at most `2d − 1` points,
+  provided each quotient is fixed before the challenge and has degree below its modulus.
+  This also gives `2D − 1` for an upper bound `D` on all degrees. The argument starts
+  with the ring rows. It leaves the commitment and shared witness addressing to the caller.
 
 ## Main ArkLib Touchpoints
 
