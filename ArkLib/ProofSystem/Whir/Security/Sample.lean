@@ -362,9 +362,8 @@ uniform sampler and the error `ENNReal.ofReal (P.collisionProbBound L)`, that is
 on the candidate lists, and `CoversIdx idx` give the error. The extractor is the identity. -/
 theorem oodStep_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound)
     (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L) (hidx : CoversIdx idx) :
-    (oracleVerifier (oodStep (B := B) P idx)).rbrKnowledgeSoundnessUsing
+    (oracleVerifier (oodStep (B := B) P idx)).rbrKnowledgeSoundness
       (oodInRel keep) (fun _ _ => oodOutRel C k A word keep)
-      ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩
       (fun _ => ENNReal.ofReal (P.collisionProbBound L)) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (oodStepBadEvents P idx C A word)
     (fun _ _ w => w)
@@ -386,9 +385,9 @@ theorem oodStepOutKnowledgeStateFunction_locallyBounded :
 output relation is already the input relation. The step has no bad event, so its error is `0`. The
 extractor is the identity (`oodStepOutKnowledgeStateFunction`). -/
 theorem oodStepOut_rbrKnowledgeSoundness :
-    (oracleVerifier (oodStep (B := B) P idx)).rbrKnowledgeSoundnessUsing
+    (oracleVerifier (oodStep (B := B) P idx)).rbrKnowledgeSoundness
       (oodOutRel C k A word keep) (fun _ _ => oodOutRel C k A word keep)
-      ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩ (fun _ => 0) :=
+      (fun _ => 0) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨oodStepOutKnowledgeStateFunction P idx C A word keep,
       oodStepOutKnowledgeStateFunction_locallyBounded P idx C A word keep⟩
@@ -418,10 +417,9 @@ excludes `MultiCandidate`. -/
 theorem oodStep_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
     (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
     (hidx : CoversIdx idx) :
-    (oracleVerifier (oodStep (B := B) P idx)).rbrKnowledgeSoundnessUsing
+    (oracleVerifier (oodStep (B := B) P idx)).rbrKnowledgeSoundness
       (oodInRel fun o m => m ∈ candidates C k A (word o))
       (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
-      ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩
       (fun _ => ENNReal.ofReal (P.collisionProbBound L)) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨oodStepUniqueKnowledgeStateFunction P idx C A word hidx,
@@ -537,9 +535,8 @@ comes from that of `P` (`OutOfDomainSample.block_collisionBound`). The extractor
 identity. -/
 theorem oodBlock_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound)
     (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L) (hidx : CoversIdx idx) :
-    (oracleVerifier (oodBlock (B := B) P s idx)).rbrKnowledgeSoundnessUsing
+    (oracleVerifier (oodBlock (B := B) P s idx)).rbrKnowledgeSoundness
       (oodInRel keep) (fun _ _ => oodOutRel C k A word keep)
-      ⟨uniformDraw (oodBlockSpec F Chal s idx.length)⟩
       (fun _ => ENNReal.ofReal ((P.block s).collisionProbBound L)) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (oodBlockBadEvents P s idx C A word) (fun _ _ w => w)
@@ -569,10 +566,9 @@ so is the extractor, the identity. It is the existence of the named state functi
 theorem oodBlock_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
     (hP : P.CollisionBound) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
     (hidx : CoversIdx idx) :
-    (oracleVerifier (oodBlock (B := B) P s idx)).rbrKnowledgeSoundnessUsing
+    (oracleVerifier (oodBlock (B := B) P s idx)).rbrKnowledgeSoundness
       (oodInRel fun o m => m ∈ candidates C k A (word o))
       (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
-      ⟨uniformDraw (oodBlockSpec F Chal s idx.length)⟩
       (fun _ => ENNReal.ofReal ((P.block s).collisionProbBound L)) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨oodBlockUniqueKnowledgeStateFunction P s idx C A word hidx,
@@ -782,9 +778,8 @@ error bound covers it. -/
 theorem oodSeq_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound)
     (s : ℕ) (hs : 0 < s) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
     (hidx : CoversIdx idx) :
-    (oracleVerifier (oodSeq (B := B) P s idx)).rbrKnowledgeSoundnessUsing
+    (oracleVerifier (oodSeq (B := B) P s idx)).rbrKnowledgeSoundness
       (oodInRel keep) (fun _ _ => oodOutRel C k A word keep)
-      ⟨uniformDraw (oodSeqSpec F Chal s idx.length)⟩
       (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨oodSeqKnowledgeStateFunction P idx C A word keep s hs hidx,
@@ -829,10 +824,9 @@ projection of the output relation as the terminal proof. -/
 theorem oodSeq_rbrKnowledgeSoundness_unique [Fintype Chal] [Fintype Idx]
     (hP : P.CollisionBound) (s : ℕ) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
     (hidx : CoversIdx idx) :
-    (oracleVerifier (oodSeq (B := B) P s idx)).rbrKnowledgeSoundnessUsing
+    (oracleVerifier (oodSeq (B := B) P s idx)).rbrKnowledgeSoundness
       (oodInRel fun o m => m ∈ candidates C k A (word o))
       (fun _ _ => UniqueCandidateRel C k A (fun y => word y.2) (fun y => y.1))
-      ⟨uniformDraw (oodSeqSpec F Chal s idx.length)⟩
       (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨oodSeqUniqueKnowledgeStateFunction P idx C A word s hidx,
