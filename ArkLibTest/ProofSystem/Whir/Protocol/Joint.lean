@@ -135,6 +135,13 @@ theorem local_bound (x : FoldStmt R (1 + 1) × (wordSlot K K 1).bundle.Data)
 end WhirProtocolTest.Joint
 
 /--
+info: 'Finset.card_filter_fiber_gt_div_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Finset.card_filter_fiber_gt_div_le
+
+/--
 info: 'Whir.prob_marked_le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
