@@ -107,7 +107,7 @@ prover query counts toward `Q`, including a query whose key is already in the ca
 theorem Verifier.fiatShamir_soundness_withGrinding [Nonempty world.State] (Q : ℕ)
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage (challengeQueryImpl plainRoles p) ε)
+    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key)))
     (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
@@ -125,7 +125,7 @@ keyed prover query counts toward `Q`, including a query whose key is already in 
 theorem Verifier.fiatShamir_soundness_withGrinding_of_le_bits [Nonempty world.State] (Q : ℕ)
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k bits : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage (challengeQueryImpl plainRoles p) ε)
+    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hpass : ∀ c, Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤
       ((2 : ℝ≥0∞) ^ bits)⁻¹)
@@ -159,7 +159,7 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding
     (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
       fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
-    (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles p) ε)
+    (bounded : F.LocallyBounded (challengeQueryImpl plainRoles p) ε)
     (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), WitOut ⟨tr.path, ()⟩ →
       Option (W stmt (Transcript.dropGrinding tr)))
     (hrel : ∀ stmt tr t w,
@@ -184,7 +184,7 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding
     (outputRelation := outputRelation) (statement := FiatShamir.srClaim D)
     (witness := FiatShamir.srWitness D) (readWitness := FiatShamir.srReadOut D)
     (WitOut := fun _ path => WitOut ⟨path, ()⟩) _
-    (F.locallyBoundedOfNodes_ofInserted bounded _ _ ProtocolSpec.InsertBound.withGrinding) decode
+    (F.locallyBounded_ofInserted bounded _ _ ProtocolSpec.InsertBound.withGrinding) decode
     hrel hcounts Q
   exact (V.withGrinding g Nonce).srKnowledgeSoundnessWith_mono world counts hs le_rfl
     (srError_le_uniform (fun c => hε c.original)
@@ -208,8 +208,8 @@ theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding [Nonempty world.Stat
     {W : StmtIn → Transcript p → Type}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      relOut (challengeQueryImpl plainRoles p) ε)
+    (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      relOut ε)
     (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), WitOut ⟨tr.path, ()⟩ →
       Option (W stmt (Transcript.dropGrinding tr)))
     (hrel : ∀ stmt tr t w,
@@ -240,8 +240,8 @@ theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding_of_le_bits [Nonempty
     {W : StmtIn → Transcript p → Type}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k bits : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      relOut (challengeQueryImpl plainRoles p) ε)
+    (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      relOut ε)
     (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), WitOut ⟨tr.path, ()⟩ →
       Option (W stmt (Transcript.dropGrinding tr)))
     (hrel : ∀ stmt tr t w,

@@ -58,15 +58,15 @@ parts this record changes are these.
 
   The grid is `D : Fin d → R` (`Round.lean:80`). The theorems of the round are `eval_round`
   (`:112`), `round_perfectlyComplete` (`:172`), `round_completeness` (`:195`) and
-  `round_rbrSoundness` (`:215`, error `deg / |R|`, through
+  `round_rbrSoundnessUsing` (`:215`, error `deg / |R|`, through
   `Probability.prob_agreement_of_sum_ne`).
 - `Summand.sumcheck` (`Loop.lean:264`) runs the round in a `repeat downward` line over
   `sumcheckProtocolSpec R deg n` (`:122`). Its security theorems are `sumcheck_perfectlyComplete`
-  (`:465`), `sumcheck_rbrSoundness` (`:515`, through `Choreo.rbrSoundness_repeatDown_uniform`),
-  `sumcheck_soundness` (`:529`, error `n * deg / |R|`) and `sumcheck_rbrKnowledgeSoundness`
-  (`:541`, witness `Unit`, through `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`). Read-back
+  (`:465`), `sumcheck_rbrSoundness` (`:515`, through `Choreo.rbrSoundness_repeatDown`),
+  `sumcheck_nonAdaptiveSoundness` (`:529`, error `n * deg / |R|`) and `sumcheck_rbrKnowledgeSoundness`
+  (`:541`, witness `Unit`, through `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`). Read-back
   theorems such as `eval_sumcheck_checks` (`:399`) state what the loop checks and outputs.
-- `Choreo.rbrSoundness_repeatDown` (`Interactive/Choreo/Soundness.lean:195`) takes a sampler and
+- `Choreo.rbrSoundnessUsing_repeatDown` (`Interactive/Choreo/Soundness.lean:195`) takes a sampler and
   an error for each level. A loop whose round changes with the level therefore needs no new
   loop theorem.
 
@@ -77,7 +77,7 @@ The consumers inside ArkLib are these.
   `(batchedSummand R pp).sumcheck ![0, 1] pp.ℓ_n`. Its proofs unfold `sumcheckProtocolSpec R (2 + 1)`
   and use the loop's read-back theorems. Its error is `(4ℓ_m + 2ℓ_n + 1) / |R|`.
   `Spartan.sum_spartanError_le` (`Spartan/Security.lean:184-186`) bounds the errors along
-  every path by this value, and `Spartan.spartan_soundness`
+  every path by this value, and `Spartan.spartan_nonAdaptiveSoundness`
   (`Spartan/Security.lean:339-343`) states soundness with it. Both write the bound out.
   `Spartan.totalError` (`ArkLib/ProofSystem/Spartan/Error.lean:21`) defines the same value in
   `ℝ≥0`, and the two agree after coercion: the proof of `sum_spartanError_le` rewrites the bound
@@ -463,10 +463,10 @@ whether or not the check passes, and the verifier evaluates the check on the who
 have different sums over `D`, and they differ at some point `D a`. Two polynomials of degree at
 most `deg` whose sums over a finite set differ agree at a uniform `r` with probability at most
 `deg / |R|` (`Probability.prob_agreement_of_sum_ne`, `ArkLib/Data/Probability/Instances.lean:81`,
-applied to the set `{D a}`, as `round_rbrSoundness` does). The output claim
+applied to the set `{D a}`, as `round_rbrSoundnessUsing` does). The output claim
 `(g(r), S.fixStmt r x)` is true exactly when `g(r) = h(r)`.
 
-The argument uses nothing about `decode`. It is today's proof of `round_rbrSoundness` with `g`
+The argument uses nothing about `decode`. It is today's proof of `round_rbrSoundnessUsing` with `g`
 replaced by `C.decode (Rule.grid D) t msg`. Soundness therefore holds for every codec, lawful or
 not. A codec that decodes badly can only make the honest prover fail, which `Lawful` excludes.
 
@@ -506,10 +506,10 @@ PR 1 proves, for every codec `C`:
   `round_perfectlyComplete`, and `roundWith_completeness`;
 - `roundWith_rbrSoundness`, with error `deg / |R|`, and no hypothesis on `C`;
 - `sumcheckWith_perfectlyComplete (hC : C.Lawful (Rule.grid D))` and `sumcheckWith_completeness`;
-- `sumcheckWith_rbrSoundness`, `sumcheckWith_soundness` (error `n * deg / |R|`) and
+- `sumcheckWith_rbrSoundness`, `sumcheckWith_nonAdaptiveSoundness` (error `n * deg / |R|`) and
   `sumcheckWith_rbrKnowledgeSoundness` (witness `Unit`), with no hypothesis on `C`, composed
-  through `Choreo.rbrSoundness_repeatDown_uniform` and
-  `Choreo.rbrKnowledgeSoundness_repeatDown_uniform` as today.
+  through `Choreo.rbrSoundness_repeatDown` and
+  `Choreo.rbrKnowledgeSoundness_repeatDown` as today.
 
 The loop's error function and its bound (`sumcheckRbrError`, `sumcheckRbrError_le`,
 `sum_challengeNodesOn_sumcheckRbrError_le`) get codec versions over `C.roundProtocolSpec`
@@ -646,7 +646,7 @@ Statements, for every codec `C`:
   `[Fintype Ch] [SampleableType Ch]` and no hypothesis on `C`: `roundWithSubset_rbrSoundness`
   (error `deg / |Ch|`, sampler `Choreo.uniformDraw (C.subsetRoundProtocolSpec Ch)`),
   `sumcheckWithSubset_rbrSoundness` (error `C.subsetSumcheckRbrError Ch n`),
-  `sumcheckWithSubset_soundness` (error `n * deg / |Ch|`) and
+  `sumcheckWithSubset_nonAdaptiveSoundness` (error `n * deg / |Ch|`) and
   `sumcheckWithSubset_rbrKnowledgeSoundness` (witness `Unit`).
 
 The soundness theorems need no `SampleableType R`, because the verifier never samples from `R`.
@@ -763,9 +763,9 @@ then `h(r) = g(r)` with probability at most `deg / |R|`.
 `sumcheckWith_perfectlyComplete n (hC : ∀ (k : Fin n) (x : S.Stmt (k + 1)), C.Lawful (S.rule x))`,
 which asks for a lawful codec only at the rounds the loop runs,
 `sumcheckWith_completeness`, `sumcheckWith_rbrSoundness` (through
-`Choreo.rbrSoundness_repeatDown_uniform`), `sumcheckWith_soundness` (error `n * deg / |R|`) and
+`Choreo.rbrSoundness_repeatDown`), `sumcheckWith_nonAdaptiveSoundness` (error `n * deg / |R|`) and
 `sumcheckWith_rbrKnowledgeSoundness` (witness `Unit`, through
-`Choreo.rbrKnowledgeSoundness_repeatDown_uniform`). The read-back theorems are these.
+`Choreo.rbrKnowledgeSoundness_repeatDown`). The read-back theorems are these.
 
 - `eval_sumcheckWith`: the loop with `C` on a transcript `tr` has the `eval` triple of the loop
   with `Codec.plain` on `S.decodeTranscript C n c tr`. Because the rule of a round depends on its
@@ -939,7 +939,7 @@ errors of the plain loop. Each corollary is the general theorem rewritten with
 - `oracleSummandRev_sumcheck_completeness [Nontrivial R] (n) (oracle)`: completeness with error
   `0` from `{q | q.1 ∈ (oracleSummand R deg).language D n}` to the same set at `0`;
 - `oracleSummandRev_sumcheck_rbrSoundness (n)`: error `sumcheckRbrError R deg n`;
-- `oracleSummandRev_sumcheck_soundness (n)`: error `n * deg / |R|`;
+- `oracleSummandRev_sumcheck_nonAdaptiveSoundness (n)`: error `n * deg / |R|`;
 - `oracleSummandRev_sumcheck_rbrKnowledgeSoundness (n)`: witness `Unit`, errors
   `sumcheckRbrError R deg n`.
 
@@ -1116,7 +1116,7 @@ the level (section 11, answer 10). At level `k`, the codec sends `d_k + 1` coeff
 `d_k` is the largest degree of a member at that round, and decodes by padding with zeros.
 Completeness needs a law that bounds the degree of the summand at each level by `d_k`, which
 follows from the members' degree schedules. Soundness holds with error `deg / |R|` per round
-without the law, and `d_k / |R|` with it. `Choreo.rbrSoundness_repeatDown` already takes a
+without the law, and `d_k / |R|` with it. `Choreo.rbrSoundnessUsing_repeatDown` already takes a
 protocol and an error per level (section 2).
 
 **Segments, for a loop that stops early.** An earlier version of this section ran batches by

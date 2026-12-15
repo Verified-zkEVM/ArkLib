@@ -39,7 +39,7 @@ program that realizes `f` with a proved bound on every execution path
 (`PFunctor.FreeM.MeasuredProgram` in `PolyFun.PFunctor.Free.Cost.Measured`).
 Knowledge soundness with resources
 ([`ArkLib/OracleReduction/Security/Resources.lean`](../../ArkLib/OracleReduction/Security/Resources.lean)
-in the legacy layer, and `classicalKnowledgeSoundnessWithResources` in
+in the legacy layer, and `nonAdaptiveKnowledgeSoundnessWithResources` in
 [`Interactive/Security/MeasuredKnowledgeSoundness.lean`][measured-ks] in the interaction layer)
 takes such a program for the extractor. The interaction layer builds that program from measured
 stages (`KnowledgeStateFunction.MeasuredStages` in

@@ -57,7 +57,7 @@ link.
 
 ## Implementation notes
 
-* **The extractor is analysis.** `rbrKnowledgeSoundnessOfNodes` asserts that a knowledge state
+* **The extractor is analysis.** `rbrKnowledgeSoundnessUsing` asserts that a knowledge state
   function exists. The extractor is part of that function and does not appear in the statement,
   so `decodeCommitment` is noncomputable, by choice. A polynomial commitment scheme built on
   Basefold needs an efficient extractor, which this file does not provide.
@@ -320,9 +320,9 @@ extractor decodes the input word `w 0` (`decodeCommitment`). -/
 theorem finalTail_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) :
     (oracleVerifier (finalTail β (ϑ := ϑ) (k := k)))
-      |>.rbrKnowledgeSoundnessOfNodes (roundKnowledgeRel 𝔽q β' hrate β r k ϑ)
-        (fun _ _ => finalKnowledgeRel 𝔽q β' hrate r) ⟨uniformDraw _⟩ 0 := by
-  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes _ _ _ _ _ fun x => ?_
+      |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r k ϑ)
+        (fun _ _ => finalKnowledgeRel 𝔽q β' hrate r) 0 := by
+  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
   obtain ⟨⟨s, r'⟩, w⟩ := x
   refine .ofTree <| .message (fun _ => Unit)
     (fun c _ => finalKnowledgeRel 𝔽q β' hrate r ((s, r', c), w) ())

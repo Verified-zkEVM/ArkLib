@@ -211,8 +211,9 @@ end Transcript
 end Readable
 
 /-- The nodes of a protocol tree. A node is the root or a node of the subtree after one branch of
-the root. Branches are the directions of the polynomial functor, so a challenge has one branch and a
-node records no challenge value. A finished protocol has no nodes. -/
+the root. Branches are the directions of the polynomial functor. In plain and oracle protocol specs
+a challenge has one branch, so a node records no challenge value; under other role assignments a
+receiver's branches may record its challenge. A finished protocol has no nodes. -/
 def Node {P : PFunctor.{uA, u}} : FreeM P PUnit.{u + 1} → Type u
   | .pure _ => PEmpty
   | .liftBind _ next => PUnit ⊕ ((b : _) × Node (next b))

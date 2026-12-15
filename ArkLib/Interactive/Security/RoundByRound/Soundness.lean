@@ -39,26 +39,39 @@ the sum of the `ε_i` (`Implications/RoundByRound.lean`).
     condition 2, where the prover's message comes before the challenge.
   * The full-transcript condition (`fullTranscript`): at a complete transcript with a false state,
     the verifier does not accept.
-* **The bound.** `rbrSoundness` asks for one state function that meets condition 2 at every receiver
-  cursor and history, for every input outside the language. The paper asks for condition 2 on every
-  input. The two definitions are equivalent: on inputs in the language, a state function can be true
-  everywhere, which meets conditions 1 to 3 there. The challenge `x` is drawn by `sampleAt` from the
-  handler `draw`, and the error is `ε` of that challenge node. The paper assumes a public-coin
-  protocol, whose challenges are independent and uniform (its Section 5.1). The definition here
-  holds relative to any `draw`, and the uniform handler `challengeQueryImpl` is the case to compare
-  with the paper.
-* **Acceptance.** `accepts stmt tr` is the leaf event. `Verifier.rbrSoundness` and
-  `OracleVerifier.rbrSoundness` take it to be `validAcceptance` (`Security/Soundness.lean`) with
-  the output language, so condition 3 says the verifier cannot accept with a true output claim.
-  `Verifier.rbrSoundness` requires a nonempty ambient state type. With an empty state type
-  `validAcceptance` never holds, and condition 3 would hold for every verifier. The oracle
-  verifier's decision queries no oracle, so `OracleVerifier.validAcceptance` has no state.
-* **Oracle verifiers.** `OracleVerifier.rbrSoundness` is `Verifier.rbrSoundness` of the plain
-  verifier `V.toPlain` (`Oracle/ToPlain.lean`). Each plain challenge node draws and has the error
-  of its erased node. `OracleProtocolSpec.rbrSoundness_toPlain_iff` shows that the conditions on the
-  two protocols are the same, through the match of partial transcripts in
-  `RoundByRound/ToPlain.lean`, and `OracleVerifier.rbrSoundness_iff` restates the oracle notion
-  over the partial transcripts of the oracle protocol.
+* **Challenge nodes.** A challenge node (`ChallengeNode`) is a receiver position of the protocol
+  tree, identified by its branch path: the branches that the earlier moves select. For
+  `plainRoles` and `oracleRoles`, only a public prover message selects a branch, so a challenge
+  node is its round together with the earlier public prover messages, and the error cannot depend
+  on earlier challenges or on the contents of oracle messages. A public prover message can choose
+  the rest of the protocol, so a round number alone does not name a challenge. Under another role
+  assignment a receiver move may also select a branch, and the path then records the branch that
+  the challenge selects, which may depend on only part of the challenge. The error `ε` takes a
+  challenge node where the paper's `ε_i` takes a round.
+* **The bound.** `rbrSoundnessUsing` asks for one state function that meets condition 2 at every
+  receiver cursor and history, for every input outside the language. The paper asks for
+  condition 2 on every input. The two definitions are equivalent: on inputs in the language, a
+  state function can be true everywhere, which meets conditions 1 to 3 there. The challenge `x` is
+  drawn by `sampleAt` from the handler `draw`, and the error is `ε` of that challenge node.
+* **Two forms.** The paper assumes a public-coin protocol, whose challenges are independent and
+  uniform (its Section 5.1). `rbrSoundness` is the notion of the paper: each challenge is a fresh
+  uniform sample (`challengeQueryImpl`). `rbrSoundnessUsing` holds relative to any challenge draw
+  `draw` per challenge node, and `rbrSoundness_iff_using` shows that the headline is this form
+  with the uniform draw.
+* **Acceptance.** `accepts stmt tr` is the leaf event. `Verifier.rbrSoundness`,
+  `OracleVerifier.rbrSoundness` and their `Using` forms take it to be `validAcceptance`
+  (`Security/Soundness.lean`) with the output language, so condition 3 says the verifier cannot
+  accept with a true output claim. `Verifier.rbrSoundnessUsing` requires a nonempty ambient state
+  type. With an empty state type `validAcceptance` never holds, and condition 3 would hold for
+  every verifier. The oracle verifier's decision queries no oracle, so
+  `OracleVerifier.validAcceptance` has no state.
+* **Oracle verifiers.** `OracleVerifier.rbrSoundnessUsing` is `Verifier.rbrSoundnessUsing` of the
+  plain verifier `V.toPlain` (`Oracle/ToPlain.lean`). Each plain challenge node draws and has the
+  error of its erased node. `OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff` shows that the
+  conditions on the two protocols are the same, through the match of partial transcripts in
+  `RoundByRound/ToPlain.lean`, and `OracleVerifier.rbrSoundnessUsing_iff` restates the oracle
+  notion over the partial transcripts of the oracle protocol. `OracleVerifier.rbrSoundness` fixes
+  the uniform draw.
 
 The bound holds at every partial transcript, so it holds against every prover without an
 adversary model. `AdversaryModel.soundness` bounds the probability of the bad event over a
@@ -84,7 +97,7 @@ variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 
 /-- A state function: a predicate on the input statement at every partial transcript, with
 the three obligations of round-by-round soundness. The challenge obligation is in
-`rbrSoundness`. -/
+`rbrSoundnessUsing`. -/
 structure StateFunction (protocol : FreeM P Unit) (StmtIn : Type)
     (language : Set StmtIn) (accepts : StmtIn → Generic.Transcript roles protocol →
       Prop) where
@@ -103,11 +116,12 @@ structure StateFunction (protocol : FreeM P Unit) (StmtIn : Type)
     ¬ toFun pathPrefix history stmt → ¬ accepts stmt (PartialTranscriptAt.complete roles pathPrefix
       history)
 
-/-- Round-by-round soundness for any role assignment `roles`. Some state function `F` satisfies the
-challenge bound. Take `stmt ∉ language`, a receiver cursor `pathPrefix` and a history at
-it. Then the challenge drawn from `draw` turns a false `F` true with probability at most
+/-- Round-by-round soundness for any role assignment `roles`, with the challenge draw `draw` and one
+error per challenge node. Some state function `F` satisfies the challenge bound. Take
+`stmt ∉ language`, a receiver cursor `pathPrefix` and a history at it. Then the challenge drawn
+from `draw` turns a false `F` true with probability at most
 `ε (spineChallenge roles pathPrefix h)`. -/
-def rbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
+def rbrSoundnessUsing {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     {StmtIn : Type} (protocol : FreeM P Unit)
     (language : Set StmtIn) (accepts : StmtIn → Generic.Transcript roles protocol → Prop)
     (draw : QueryImpl (challengeSpec roles protocol) ProbComp) (ε : ChallengeNode roles protocol →
@@ -123,35 +137,88 @@ def rbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
           (PartialTranscriptAt.snoc roles pathPrefix history challenge) stmt] ≤
         ε (spineChallenge roles pathPrefix h)
 
-/-- Round-by-round soundness of a plain verifier: `Interactive.rbrSoundness` for `plainRoles`, with
-the input language `inputLanguage`.
+/-- **Round-by-round soundness** with fresh uniform challenges (`challengeQueryImpl`) and one error
+per challenge node. This is the round-by-round soundness of the paper that the module docstring
+cites, for a public-coin protocol, with errors indexed by challenge nodes instead of rounds. A
+challenge node is a receiver position of the protocol tree, identified by the branches that lead
+to it (`ChallengeNode`). For `plainRoles` and `oracleRoles` it is the round together with the
+earlier public prover messages. Under a role assignment in which a receiver move selects a branch,
+it also records the branch that the earlier challenge selects. -/
+abbrev rbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
+    {StmtIn : Type} (protocol : FreeM P Unit)
+    [∀ c, SampleableType (challengeSpec roles protocol c)]
+    (language : Set StmtIn) (accepts : StmtIn → Generic.Transcript roles protocol → Prop)
+    (ε : ChallengeNode roles protocol → ℝ≥0∞) : Prop :=
+  rbrSoundnessUsing roles protocol language accepts (challengeQueryImpl roles protocol) ε
+
+/-- Round-by-round soundness is `rbrSoundnessUsing` with the uniform draw `challengeQueryImpl`. -/
+theorem rbrSoundness_iff_using {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
+    {StmtIn : Type} (protocol : FreeM P Unit)
+    [∀ c, SampleableType (challengeSpec roles protocol c)]
+    (language : Set StmtIn) (accepts : StmtIn → Generic.Transcript roles protocol → Prop)
+    (ε : ChallengeNode roles protocol → ℝ≥0∞) :
+    rbrSoundness roles protocol language accepts ε ↔
+      rbrSoundnessUsing roles protocol language accepts (challengeQueryImpl roles protocol) ε :=
+  Iff.rfl
+
+/-- Round-by-round soundness of a plain verifier with the challenge draw `draw`:
+`Interactive.rbrSoundnessUsing` for `plainRoles`, with the input language `inputLanguage`.
 
 The leaf event is `V.validAcceptance`: from some ambient state, the verifier accepts the
 completed transcript with an output in `outputLanguage`. `draw` draws the
 challenges and `impl` answers the verifier's ambient queries. The state type `σ` is nonempty:
 with no state the verifier could never accept, and every verifier would be round-by-round sound
 with error `0`. -/
-abbrev Verifier.rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type} {ambient : OracleSpec ι}
+abbrev Verifier.rbrSoundnessUsing {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+    {ambient : OracleSpec ι}
     {protocol : ProtocolSpec}
     {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) : Prop :=
-  Interactive.rbrSoundness plainRoles protocol inputLanguage
+  Interactive.rbrSoundnessUsing plainRoles protocol inputLanguage
     (fun stmt transcript => V.validAcceptance impl stmt transcript outputLanguage) draw ε
+
+/-- **Round-by-round soundness of a plain verifier**, with fresh uniform challenges
+(`challengeQueryImpl`) and one error per challenge node. It is `Verifier.rbrSoundnessUsing` with
+the uniform draw (`Verifier.rbrSoundness_iff_using`). -/
+abbrev Verifier.rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type} {ambient : OracleSpec ι}
+    {protocol : ProtocolSpec} {StmtOut : Type}
+    [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
+    (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) : Prop :=
+  Verifier.rbrSoundnessUsing V impl inputLanguage outputLanguage
+    (challengeQueryImpl plainRoles protocol) ε
+
+/-- Round-by-round soundness of a plain verifier is `Verifier.rbrSoundnessUsing` with the uniform
+draw `challengeQueryImpl`. -/
+theorem Verifier.rbrSoundness_iff_using {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
+    [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
+    (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) :
+    V.rbrSoundness impl inputLanguage outputLanguage ε ↔
+      V.rbrSoundnessUsing impl inputLanguage outputLanguage
+        (challengeQueryImpl plainRoles protocol) ε :=
+  Iff.rfl
 
 /-- Round-by-round soundness of an oracle protocol is round-by-round soundness of its plain
 protocol, with the same leaf event and the same per-node errors. The plain draw at a challenge
 node is the oracle draw at its erased node (`plainDrawImpl`), and so is its error. -/
-theorem OracleProtocolSpec.rbrSoundness_toPlain_iff {StmtIn : Type} (protocol : OracleProtocolSpec)
+theorem OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff {StmtIn : Type}
+    (protocol : OracleProtocolSpec)
     (language : Set StmtIn) (accepts : StmtIn → OracleTranscript protocol → Prop)
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    rbrSoundness plainRoles protocol.toPlain language
+    rbrSoundnessUsing plainRoles protocol.toPlain language
         (fun stmt transcript => accepts stmt (protocol.ofPlainTranscript transcript))
         (protocol.plainDrawImpl draw) (fun c => ε c.erase) ↔
-      rbrSoundness oracleRoles protocol language accepts draw ε := by
+      rbrSoundnessUsing oracleRoles protocol language accepts draw ε := by
   open OracleProtocolSpec in
   constructor
   · rintro ⟨F, hF⟩
@@ -256,33 +323,34 @@ variable {StmtIn : Type} {protocol : OracleProtocolSpec}
   {StmtOut : Type} {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
 
-/-- Round-by-round soundness of an oracle verifier: `Verifier.rbrSoundness` of the plain verifier
-`V.toPlain`. The plain verifier queries no oracle, so its empty spec is answered by
-`QueryImpl.empty` with the state type `Unit`. The plain challenge draw at a node is `draw` at its
-erased node (`plainDrawImpl`), and so is its error. `rbrSoundness_iff` states the same property
-over the partial transcripts of `protocol`, with the leaf event `OracleVerifier.validAcceptance`. -/
-abbrev rbrSoundness
+/-- Round-by-round soundness of an oracle verifier with the challenge draw `draw`:
+`Verifier.rbrSoundnessUsing` of the plain verifier `V.toPlain`. The plain verifier queries no
+oracle, so its empty spec is answered by `QueryImpl.empty` with the state type `Unit`. The plain
+challenge draw at a node is `draw` at its erased node (`plainDrawImpl`), and so is its error.
+`rbrSoundnessUsing_iff` states the same property over the partial transcripts of `protocol`, with
+the leaf event `OracleVerifier.validAcceptance`. -/
+abbrev rbrSoundnessUsing
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
-  V.toPlain.rbrSoundness (σ := Unit) QueryImpl.empty inputLanguage outputLanguage
+  V.toPlain.rbrSoundnessUsing (σ := Unit) QueryImpl.empty inputLanguage outputLanguage
     (protocol.plainDrawImpl draw) (fun c => ε c.erase)
 
 /-- Round-by-round soundness of an oracle verifier over the partial transcripts of its own
 protocol. The input is a pair `(x, d)` with the input oracle data, and the leaf event is
 `OracleVerifier.validAcceptance`. -/
-theorem rbrSoundness_iff
+theorem rbrSoundnessUsing_iff
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    V.rbrSoundness inputLanguage outputLanguage draw ε ↔
-      Interactive.rbrSoundness oracleRoles protocol inputLanguage
+    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε ↔
+      Interactive.rbrSoundnessUsing oracleRoles protocol inputLanguage
         (fun stmt transcript => V.validAcceptance stmt transcript outputLanguage) draw ε := by
-  rw [← OracleProtocolSpec.rbrSoundness_toPlain_iff]
+  rw [← OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff]
   have leaf : (fun stmt transcript =>
       V.toPlain.validAcceptance (σ := Unit) QueryImpl.empty stmt transcript outputLanguage) =
       fun stmt transcript =>
@@ -290,7 +358,29 @@ theorem rbrSoundness_iff
     funext stmt transcript
     rw [← toPlain_validAcceptance_iff (σ := Unit) V QueryImpl.empty,
       OracleProtocolSpec.toPlainTranscript_ofPlainTranscript]
-  simp only [rbrSoundness, Verifier.rbrSoundness, leaf]
+  simp only [rbrSoundnessUsing, Verifier.rbrSoundnessUsing, leaf]
+
+/-- **Round-by-round soundness of an oracle verifier**, with fresh uniform challenges
+(`challengeQueryImpl`) and one error per challenge node of the oracle protocol. It is
+`OracleVerifier.rbrSoundnessUsing` with the uniform draw (`rbrSoundness_iff_using`). -/
+abbrev rbrSoundness [∀ c, SampleableType (challengeSpec oracleRoles protocol c)]
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (inputLanguage : Set (StmtIn × inputOracles.Data))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
+    (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
+  V.rbrSoundnessUsing inputLanguage outputLanguage (challengeQueryImpl oracleRoles protocol) ε
+
+/-- Round-by-round soundness of an oracle verifier is `OracleVerifier.rbrSoundnessUsing` with the
+uniform draw `challengeQueryImpl`. -/
+theorem rbrSoundness_iff_using [∀ c, SampleableType (challengeSpec oracleRoles protocol c)]
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (inputLanguage : Set (StmtIn × inputOracles.Data))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
+    (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
+    V.rbrSoundness inputLanguage outputLanguage ε ↔
+      V.rbrSoundnessUsing inputLanguage outputLanguage
+        (challengeQueryImpl oracleRoles protocol) ε :=
+  Iff.rfl
 
 end OracleVerifier
 

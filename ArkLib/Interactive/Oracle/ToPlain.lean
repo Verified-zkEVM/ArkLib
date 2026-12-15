@@ -15,9 +15,9 @@ oracle message. Replacing each oracle message by a public message of the same ty
 an oracle protocol into a plain protocol with the same full transcripts, and an oracle verifier
 into a plain verifier of that protocol. The oracle verifier queries only the input oracles and
 the oracle messages, which the plain verifier answers from its input and the transcript, so the
-plain verifier queries no oracle: it lives over the empty spec `[]ₒ`. Classical soundness, valid
-acceptance, classical knowledge soundness and the round-by-round notions of an oracle verifier are
-defined as the plain notions of its translation (`Security/Soundness.lean`).
+plain verifier queries no oracle: it lives over the empty spec `[]ₒ`. Non-adaptive soundness, valid
+acceptance, non-adaptive knowledge soundness and the round-by-round notions of an oracle verifier
+are defined as the plain notions of its translation (`Security/Soundness.lean`).
 `Security/ExtractorToPlain.lean` relates the extraction games of the two verifiers.
 
 * `OracleProtocolSpec.toPlain` turns each oracle message `oracle X I rest` into the public message

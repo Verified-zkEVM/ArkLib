@@ -383,7 +383,7 @@ it lies in `protocol₁`, and the value `ε₂ path` gives it if it lies in the 
 path `path`. If both families are bounded by `e`, so is the combined family.
 
 The round-by-round error of an appended verifier is such a combination
-(`OracleVerifier.rbrSoundness_append`), so this lemma turns per-stage error bounds into a bound
+(`OracleVerifier.rbrSoundnessUsing_append`), so this lemma turns per-stage error bounds into a bound
 for a composed protocol (`StageChain.RbrSoundnessStages.error_le`). -/
 theorem combineDraw_le {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {α : Type v} [LE α] {e : α} :

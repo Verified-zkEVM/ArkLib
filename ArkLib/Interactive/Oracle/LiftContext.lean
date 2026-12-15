@@ -58,10 +58,11 @@ oracle data. A lifted run is the inner run with its output lifted along it
   and the lifted run are the inner ones on the projected input, with the output lifted.
 * `OracleVerifier.validAcceptance_liftContext`: the lifted decision accepts an output in an
   event exactly when the inner decision accepts an output whose lift is in the event.
-* `OracleVerifier.liftContext_completeness`, `OracleVerifier.liftContext_soundness`,
-  `OracleVerifier.liftContext_rbrSoundness`, `OracleVerifier.liftContext_rbrKnowledgeSoundness`:
-  completeness, soundness, round-by-round soundness and round-by-round knowledge soundness
-  transfer along a lens that satisfies the matching condition, with the same error.
+* `OracleVerifier.liftContext_completeness`, `OracleVerifier.liftContext_nonAdaptiveSoundness`,
+  `OracleVerifier.liftContext_rbrSoundnessUsing`,
+  `OracleVerifier.liftContext_rbrKnowledgeSoundnessPrefixDraw`: completeness, soundness,
+  round-by-round soundness and round-by-round knowledge soundness transfer along a lens that
+  satisfies the matching condition, with the same error.
 -/
 
 @[expose] public section
@@ -359,7 +360,7 @@ theorem validAcceptance_liftContext
 
 /-- If `V` is sound with error `ε` and the statement lens on statements with oracle data is sound
 for `V.Compatible`, the lifted verifier is sound with the same error. -/
-theorem liftContext_soundness
+theorem liftContext_nonAdaptiveSoundness
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
     (V : OracleVerifier protocol InnerIn InnerOut inputsI outputsI)
@@ -371,9 +372,9 @@ theorem liftContext_soundness
       {ε : ℝ≥0∞}
     (hlens : lens.toStatementLens.IsSound outerLanguage innerLanguage outerOutputLanguage
       innerOutputLanguage V.Compatible)
-    (h : V.soundness oracle innerLanguage innerOutputLanguage ε) :
-    (V.liftContext lens).soundness oracle outerLanguage outerOutputLanguage ε := by
-  rw [soundness_iff] at h ⊢
+    (h : V.nonAdaptiveSoundness oracle innerLanguage innerOutputLanguage ε) :
+    (V.liftContext lens).nonAdaptiveSoundness oracle outerLanguage outerOutputLanguage ε := by
+  rw [nonAdaptiveSoundness_iff] at h ⊢
   intro ProverOut stmt hlang p
   let : MeasurableSpace (Outcome oracleRoles protocol ProverOut
     (OracleVerifier.Output OuterOut outputsO)) := ⊤
@@ -423,8 +424,7 @@ theorem liftContext_completeness {OuterWit InnerWit OuterWitOut InnerWitOut : Ty
         (OracleVerifier.Output OuterOut outputsO)) := ⊤
     Interactive.completeness inputO outputO OutputJudgement.ofPair
       (fun x w => 𝒟[oracle.experiment ((V.liftContext lens).run x.1 x.2
-        (Generic.ProverStrategy.liftContext lens.toStatementLens.proj witLens prover x w))])
-      ε := by
+        (Generic.ProverStrategy.liftContext lens.toStatementLens.proj witLens prover x w))]) ε := by
   let : MeasurableSpace (Outcome oracleRoles protocol
     (fun _ => OracleVerifier.Output OuterOut outputsO × OuterWitOut)
     (OracleVerifier.Output OuterOut outputsO)) := ⊤
@@ -450,7 +450,7 @@ theorem liftContext_completeness {OuterWit InnerWit OuterWitOut InnerWitOut : Ty
 /-- If `V` is round-by-round sound with error `ε` and the statement lens on statements with oracle
 data is sound for `V.Compatible`, the lifted verifier is round-by-round sound with the same draw
 and error. -/
-theorem liftContext_rbrSoundness
+theorem liftContext_rbrSoundnessUsing
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
     (V : OracleVerifier protocol InnerIn InnerOut inputsI outputsI)
@@ -462,10 +462,10 @@ theorem liftContext_rbrSoundness
     {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
     (hlens : lens.toStatementLens.IsSound outerLanguage innerLanguage outerOutputLanguage
       innerOutputLanguage V.Compatible)
-    (h : V.rbrSoundness innerLanguage innerOutputLanguage draw ε) :
-    (V.liftContext lens).rbrSoundness outerLanguage outerOutputLanguage draw ε := by
-  rw [rbrSoundness_iff] at h ⊢
-  refine rbrSoundness_liftContext lens.toStatementLens.proj hlens.proj_sound
+    (h : V.rbrSoundnessUsing innerLanguage innerOutputLanguage draw ε) :
+    (V.liftContext lens).rbrSoundnessUsing outerLanguage outerOutputLanguage draw ε := by
+  rw [rbrSoundnessUsing_iff] at h ⊢
+  refine rbrSoundnessUsing_liftContext lens.toStatementLens.proj hlens.proj_sound
     (fun x tr hlang hacc => ?_) h
   rw [validAcceptance_liftContext] at hacc
   obtain ⟨t, hdecision, hout⟩ := hacc
@@ -477,7 +477,7 @@ with oracle data is knowledge sound for `V.Compatible`, the lifted verifier is r
 knowledge sound with the same draw and error. The inner input witness type at each projected
 statement is nonempty so that the lens's second disjunct, which makes every lifted inner witness
 valid, supplies an outer witness. -/
-theorem liftContext_rbrKnowledgeSoundness
+theorem liftContext_rbrKnowledgeSoundnessPrefixDraw
     {OuterWitIn : OuterIn × inputsO.Data → Type} {InnerWitIn : InnerIn × inputsI.Data → Type}
     {OuterWitOut : OuterIn × inputsO.Data → OracleTranscript protocol → Type}
     {InnerWitOut : InnerIn × inputsI.Data → OracleTranscript protocol → Type}
@@ -497,10 +497,10 @@ theorem liftContext_rbrKnowledgeSoundness
     {draw : PrefixDraw viewRoles ProbComp protocol} {ε : PrefixError oracleRoles protocol}
     (hlens : (lens.toExtractorLens witOutProj witInLift).IsKnowledgeSound
       relInO relInI relOutO relOutI V.Compatible)
-    (h : V.rbrKnowledgeSoundness relInI relOutI draw ε) :
-    (V.liftContext lens).rbrKnowledgeSoundness relInO relOutO draw ε := by
-  rw [rbrKnowledgeSoundness_iff] at h ⊢
-  refine rbrKnowledgeSoundness_liftContext lens.toStatementLens.proj witOutProj witInLift
+    (h : V.rbrKnowledgeSoundnessPrefixDraw relInI relOutI draw ε) :
+    (V.liftContext lens).rbrKnowledgeSoundnessPrefixDraw relInO relOutO draw ε := by
+  rw [rbrKnowledgeSoundnessPrefixDraw_iff] at h ⊢
+  refine rbrKnowledgeSoundnessPrefixDraw_liftContext lens.toStatementLens.proj witOutProj witInLift
     hlens.lift_knowledgeSound (fun x tr wo hacc => ?_) h
   rw [validAcceptance_liftContext] at hacc
   obtain ⟨t, hdecision, hout⟩ := hacc

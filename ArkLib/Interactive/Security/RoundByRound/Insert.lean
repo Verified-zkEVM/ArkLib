@@ -49,20 +49,20 @@ challenge through `π`. At an inserted message the state and the witness do not 
 
 ## Main statements
 
-* `rbrKnowledgeSoundnessOfNodes_insertMessages`: round-by-round knowledge soundness of `p` gives
+* `rbrKnowledgeSoundnessUsing_insertMessages`: round-by-round knowledge soundness of `p` gives
   round-by-round knowledge soundness of the new protocol, with the same input relation, output
   witnesses `W stmt (Transcript.original π tr)`, and valid outputs that pass every gate and are
   valid for the original transcript.
-* `KnowledgeStateFunction.locallyBoundedOfNodes_insertMessages`,
-  `KnowledgeStateFunction.locallyBoundedOfNodes_ofInserted`: the new knowledge state function is
+* `KnowledgeStateFunction.locallyBounded_insertMessages`,
+  `KnowledgeStateFunction.locallyBounded_ofInserted`: the new knowledge state function is
   locally bounded by `ε'`.
 * `KnowledgeStateFunction.extractAlong_insertMessages`,
   `KnowledgeStateFunction.extractAlong_ofInserted`: the new extractor on a transcript `tr` is the
   extractor of `F` on `Transcript.original π tr`.
-* `rbrSoundness_insertMessages`: the transfer of round-by-round soundness to the new protocol.
+* `rbrSoundnessUsing_insertMessages`: the transfer of round-by-round soundness to the new protocol.
 * `Verifier.validAcceptance_ofInserted`: the verifier `V.ofInserted π check` accepts a transcript
   exactly when every challenge passes its check and `V` accepts the original transcript.
-* `Verifier.rbrSoundness_ofInserted`, `Verifier.rbrKnowledgeSoundnessOfNodes_ofInserted`: the
+* `Verifier.rbrSoundnessUsing_ofInserted`, `Verifier.rbrKnowledgeSoundnessUsing_ofInserted`: the
   transfers for verifiers.
 -/
 
@@ -315,7 +315,7 @@ inserted messages (`RBRKnowledgeTree.insertMessages`), and its root map is that 
 output in the sense of `validOut'` must pass every gate and be valid for `F` on the original
 transcript (`hout`). -/
 def insertMessagesCert (F : KnowledgeStateFunction plainRoles p StmtIn W WitIn relIn validOutput)
-    (hF : F.LocallyBoundedOfNodes draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
+    (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (gate : ∀ c, Ch c → Prop) (H : ProtocolSpec.InsertBound π gate draw ε draw' ε')
     (stmt : StmtIn)
     {validOut' : (tr : Transcript (p.insertMessages S Ch)) →
@@ -333,7 +333,7 @@ def insertMessagesCert (F : KnowledgeStateFunction plainRoles p StmtIn W WitIn r
 /-- The certificate `F.insertMessagesCert` extracts as `F` does on the original transcript. -/
 theorem extractAlong_insertMessagesCert
     (F : KnowledgeStateFunction plainRoles p StmtIn W WitIn relIn validOutput)
-    (hF : F.LocallyBoundedOfNodes draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
+    (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (gate : ∀ c, Ch c → Prop) (H : ProtocolSpec.InsertBound π gate draw ε draw' ε')
     (stmt : StmtIn)
     {validOut' : (tr : Transcript (p.insertMessages S Ch)) →
@@ -358,10 +358,10 @@ function `F` of `p` and its local bounds `hF`, the knowledge state function of
 on the original transcript. Its state at a node is the state of `F` at the original node together
 with the gates of the challenges so far. It takes the draws and errors as data. Its extractor is
 that of `F` on the original transcript, which runs without them.
-`KnowledgeStateFunction.locallyBoundedOfNodes_insertMessages` gives its local bounds and
+`KnowledgeStateFunction.locallyBounded_insertMessages` gives its local bounds and
 `KnowledgeStateFunction.extractAlong_insertMessages` its extractor. -/
 def insertMessages (F : KnowledgeStateFunction plainRoles p StmtIn W WitIn relIn validOutput)
-    (hF : F.LocallyBoundedOfNodes draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
+    (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (gate : ∀ c, Ch c → Prop) (H : ProtocolSpec.InsertBound π gate draw ε draw' ε') :
     KnowledgeStateFunction plainRoles (p.insertMessages S Ch) StmtIn
       (fun stmt tr => W stmt (Transcript.original π tr)) WitIn relIn
@@ -372,12 +372,12 @@ def insertMessages (F : KnowledgeStateFunction plainRoles p StmtIn W WitIn relIn
 
 /-- **The local bounds after inserting prover messages.** `F.insertMessages hF π gate H` draws a
 bad challenge at each challenge node `c` of the new protocol with probability at most `ε' c`. -/
-theorem locallyBoundedOfNodes_insertMessages
+theorem locallyBounded_insertMessages
     (F : KnowledgeStateFunction plainRoles p StmtIn W WitIn relIn validOutput)
-    (hF : F.LocallyBoundedOfNodes draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
+    (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (gate : ∀ c, Ch c → Prop) (H : ProtocolSpec.InsertBound π gate draw ε draw' ε') :
-    (F.insertMessages hF π gate H).LocallyBoundedOfNodes draw' ε' :=
-  RBRKnowledgeCert.locallyBoundedOfNodes_toKnowledgeStateFunction relIn _ _
+    (F.insertMessages hF π gate H).LocallyBounded draw' ε' :=
+  RBRKnowledgeCert.locallyBounded_toKnowledgeStateFunction relIn _ _
 
 /-- **The extractor after inserting prover messages.** Backward extraction with
 `F.insertMessages hF π gate H` along a transcript `tr` of the new protocol is backward extraction
@@ -385,7 +385,7 @@ with `F` along `Transcript.original π tr`, from the same output witness. -/
 @[simp]
 theorem extractAlong_insertMessages
     (F : KnowledgeStateFunction plainRoles p StmtIn W WitIn relIn validOutput)
-    (hF : F.LocallyBoundedOfNodes draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
+    (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (gate : ∀ c, Ch c → Prop) (H : ProtocolSpec.InsertBound π gate draw ε draw' ε')
     (stmt : StmtIn) (tr : Transcript (p.insertMessages S Ch))
     (w : W stmt (Transcript.original π tr)) :
@@ -403,35 +403,36 @@ round-by-round knowledge sound from `relIn`, with output witnesses
 `Transcript.original π tr`. The draws and errors satisfy `ProtocolSpec.InsertBound`. The
 knowledge state function is `KnowledgeStateFunction.insertMessages`, whose extractor is that of
 `p` on the original transcript (`KnowledgeStateFunction.extractAlong_insertMessages`). -/
-theorem rbrKnowledgeSoundnessOfNodes_insertMessages {StmtIn : Type} {WitIn : StmtIn → Type}
+theorem rbrKnowledgeSoundnessUsing_insertMessages {StmtIn : Type} {WitIn : StmtIn → Type}
     {W : StmtIn → Transcript p → Type} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Transcript p) → W stmt tr → Prop}
-    (h : rbrKnowledgeSoundnessOfNodes plainRoles p relIn validOutput draw ε)
+    (h : rbrKnowledgeSoundnessUsing plainRoles p relIn validOutput draw ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (gate : ∀ c, Ch c → Prop)
     (H : ProtocolSpec.InsertBound π gate draw ε draw' ε') :
-    rbrKnowledgeSoundnessOfNodes plainRoles (p.insertMessages S Ch)
+    rbrKnowledgeSoundnessUsing plainRoles (p.insertMessages S Ch)
       (W := fun stmt tr => W stmt (Transcript.original π tr)) relIn
       (fun stmt tr w => Transcript.Gates gate tr ∧ validOutput stmt (Transcript.original π tr) w)
       draw' ε' := by
-  obtain ⟨F, hF⟩ := (rbrKnowledgeSoundness_iff_exists_locallyBounded plainRoles).mp h
-  exact ⟨F.insertMessages hF π gate H, F.locallyBoundedOfNodes_insertMessages hF π gate H⟩
+  obtain ⟨F, hF⟩ := (rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw
+    plainRoles).mp h
+  exact ⟨F.insertMessages hF π gate H, F.locallyBounded_insertMessages hF π gate H⟩
 
 /-- **Round-by-round soundness after inserting prover messages.** If `p` is round-by-round sound
 from `language` for the accepting condition `accepts`, then `p.insertMessages S Ch` is
 round-by-round sound from `language` for the condition that every challenge passes its gate and
 `accepts` holds on `Transcript.original π tr`. The draws and errors satisfy
 `ProtocolSpec.InsertBound`. -/
-theorem rbrSoundness_insertMessages {StmtIn : Type} {language : Set StmtIn}
+theorem rbrSoundnessUsing_insertMessages {StmtIn : Type} {language : Set StmtIn}
     {accepts : StmtIn → Transcript p → Prop}
-    (h : rbrSoundness plainRoles p language accepts draw ε)
+    (h : rbrSoundnessUsing plainRoles p language accepts draw ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (gate : ∀ c, Ch c → Prop)
     (H : ProtocolSpec.InsertBound π gate draw ε draw' ε') :
-    rbrSoundness plainRoles (p.insertMessages S Ch) language
+    rbrSoundnessUsing plainRoles (p.insertMessages S Ch) language
       (fun stmt tr => Transcript.Gates gate tr ∧ accepts stmt (Transcript.original π tr))
       draw' ε' :=
-  rbrSoundness_of_rbrKnowledgeSoundnessOfNodes_unit
-    (rbrKnowledgeSoundnessOfNodes_insertMessages
-      (rbrKnowledgeSoundnessOfNodes_of_rbrSoundness h) π gate H)
+  rbrSoundnessUsing_of_rbrKnowledgeSoundnessUsing_unit
+    (rbrKnowledgeSoundnessUsing_insertMessages
+      (rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing h) π gate H)
 
 /-! ### Verifiers -/
 
@@ -456,22 +457,23 @@ theorem Verifier.validAcceptance_ofInserted {ι σ : Type} {ambient : OracleSpec
 /-- **Round-by-round soundness of the verifier after inserting prover messages.** If `V` is
 round-by-round sound, then `V.ofInserted π check` is round-by-round sound for the gates
 `check c x = true`, with draws and errors that satisfy `ProtocolSpec.InsertBound`. -/
-theorem Verifier.rbrSoundness_ofInserted {ι σ : Type} [Nonempty σ] {ambient : OracleSpec ι}
+theorem Verifier.rbrSoundnessUsing_ofInserted {ι σ : Type} [Nonempty σ] {ambient : OracleSpec ι}
     {StmtIn StmtOut : Type} {V : Verifier ambient p StmtIn StmtOut}
     {impl : QueryImpl ambient (StateT σ ProbComp)} {inputLanguage : Set StmtIn}
-    {outputLanguage : Set StmtOut} (h : V.rbrSoundness impl inputLanguage outputLanguage draw ε)
+    {outputLanguage : Set StmtOut} (h : V.rbrSoundnessUsing impl inputLanguage outputLanguage draw
+      ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε') :
-    (V.ofInserted π check).rbrSoundness impl inputLanguage outputLanguage draw' ε' := by
+    (V.ofInserted π check).rbrSoundnessUsing impl inputLanguage outputLanguage draw' ε' := by
   have heq : (fun stmt (tr : Transcript (p.insertMessages S Ch)) =>
       (V.ofInserted π check).validAcceptance impl stmt tr outputLanguage) =
       fun stmt tr => Transcript.Gates (fun c x => check c x = true) tr ∧
         V.validAcceptance impl stmt (Transcript.original π tr) outputLanguage := by
     funext stmt tr
     exact propext (V.validAcceptance_ofInserted π check impl stmt tr outputLanguage)
-  change Interactive.rbrSoundness plainRoles _ inputLanguage _ draw' ε'
+  change Interactive.rbrSoundnessUsing plainRoles _ inputLanguage _ draw' ε'
   rw [heq]
-  exact rbrSoundness_insertMessages h π _ H
+  exact rbrSoundnessUsing_insertMessages h π _ H
 
 namespace KnowledgeStateFunction
 
@@ -488,7 +490,7 @@ are the valid acceptances of `V.ofInserted π check` (`Verifier.validAcceptance_
 def ofInserted
     (F : KnowledgeStateFunction plainRoles p StmtIn W WitIn relIn
       fun stmt tr w => V.validAcceptance impl stmt tr {stmtOut | relOut stmt tr stmtOut w})
-    (hF : F.LocallyBoundedOfNodes draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
+    (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (check : ∀ c, Ch c → Bool)
     (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε') :
     KnowledgeStateFunction plainRoles (p.insertMessages S Ch) StmtIn
@@ -501,14 +503,14 @@ def ofInserted
 
 /-- `F.ofInserted hF π check H` draws a bad challenge at each challenge node `c` of the new
 protocol with probability at most `ε' c`. -/
-theorem locallyBoundedOfNodes_ofInserted
+theorem locallyBounded_ofInserted
     (F : KnowledgeStateFunction plainRoles p StmtIn W WitIn relIn
       fun stmt tr w => V.validAcceptance impl stmt tr {stmtOut | relOut stmt tr stmtOut w})
-    (hF : F.LocallyBoundedOfNodes draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
+    (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (check : ∀ c, Ch c → Bool)
     (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε') :
-    (F.ofInserted hF π check H).LocallyBoundedOfNodes draw' ε' :=
-  RBRKnowledgeCert.locallyBoundedOfNodes_toKnowledgeStateFunction relIn _ _
+    (F.ofInserted hF π check H).LocallyBounded draw' ε' :=
+  RBRKnowledgeCert.locallyBounded_toKnowledgeStateFunction relIn _ _
 
 /-- **The extractor of the verifier after inserting prover messages.** Backward extraction with
 `F.ofInserted hF π check H` along a transcript `tr` of the new protocol is backward extraction
@@ -517,7 +519,7 @@ with `F` along `Transcript.original π tr`, from the same output witness. -/
 theorem extractAlong_ofInserted
     (F : KnowledgeStateFunction plainRoles p StmtIn W WitIn relIn
       fun stmt tr w => V.validAcceptance impl stmt tr {stmtOut | relOut stmt tr stmtOut w})
-    (hF : F.LocallyBoundedOfNodes draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
+    (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (check : ∀ c, Ch c → Bool)
     (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε')
     (stmt : StmtIn) (tr : Transcript (p.insertMessages S Ch))
@@ -536,19 +538,19 @@ witnesses at `tr` are those of `V` at `Transcript.original π tr`, and the draws
 `ProtocolSpec.InsertBound`. The knowledge state function is `KnowledgeStateFunction.ofInserted`,
 whose extractor is that of `V` on the original transcript
 (`KnowledgeStateFunction.extractAlong_ofInserted`). -/
-theorem Verifier.rbrKnowledgeSoundnessOfNodes_ofInserted {ι σ : Type} [Nonempty σ]
+theorem Verifier.rbrKnowledgeSoundnessUsing_ofInserted {ι σ : Type} [Nonempty σ]
     {ambient : OracleSpec ι} {StmtIn StmtOut : Type} {WitIn : StmtIn → Type}
     {W : StmtIn → Transcript p → Type} {V : Verifier ambient p StmtIn StmtOut}
     {impl : QueryImpl ambient (StateT σ ProbComp)} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
-    (h : V.rbrKnowledgeSoundnessOfNodes impl relIn relOut draw ε)
+    (h : V.rbrKnowledgeSoundnessUsing impl relIn relOut draw ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε') :
-    (V.ofInserted π check).rbrKnowledgeSoundnessOfNodes impl
+    (V.ofInserted π check).rbrKnowledgeSoundnessUsing impl
       (W := fun stmt tr => W stmt (Transcript.original π tr)) relIn
       (fun stmt tr stmtOut w => relOut stmt (Transcript.original π tr) stmtOut w) draw' ε' := by
   obtain ⟨F, hF⟩ := h
-  exact ⟨F.ofInserted hF π check H, F.locallyBoundedOfNodes_ofInserted hF π check H⟩
+  exact ⟨F.ofInserted hF π check H, F.locallyBounded_ofInserted hF π check H⟩
 
 /-! ### Uniform draws -/
 

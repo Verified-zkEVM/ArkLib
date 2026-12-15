@@ -14,11 +14,11 @@ import Mathlib.Algebra.Field.ZMod
 
 1. A plain one-round fold: the verifier draws `r`, the prover sends `q = p₀ + r • p₁`, and the
    extractor recovers `p₁ = r⁻¹ • (q - p₀)` with error `1 / |F|`. The proof goes through
-   `RBRKnowledgeCert.verifier_rbrKnowledgeSoundnessOfNodes` and `Choreo.verifier`.
+   `RBRKnowledgeCert.verifier_rbrKnowledgeSoundnessUsing` and `Choreo.verifier`.
 2. An oracle FRI-style fold: the verifier draws `α`, the prover sends the folded oracle
    `g = f₀ + α • f₁`, and the verifier checks `g` at one random point `z`. The extractor finds `p₀`
    by finite search and sets `p₁ = α⁻¹ • (q - p₀)`. The proof goes through
-   `RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes` and `Choreo.oracleVerifier`.
+   `RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing` and `Choreo.oracleVerifier`.
 3. A one-move oracle protocol whose payload selects the child witness type (`ℕ` or `Bool`) and
    the extraction maps, with an `#eval` that extracts along both payloads.
 4. Over `ZMod 5`, an `#eval` runs the FRI fold verifier on an honest and a tampered transcript and
@@ -100,11 +100,11 @@ def plainFoldDraw [SampleableType F] (d : ℕ) :
 
 /-- The plain fold is round-by-round knowledge sound with error `1 / |F|`. A bad challenge must be
 `r = 0`, since for `r ≠ 0` the extracted `r⁻¹ • (q - p₀)` takes the values `v₁`. -/
-theorem plainFold_rbrKnowledgeSoundness [Fintype F] [SampleableType F] :
-    (Choreo.verifier (plainFoldChoreo F dom (d := d))).rbrKnowledgeSoundnessOfNodes
+theorem plainFold_rbrKnowledgeSoundnessUsing [Fintype F] [SampleableType F] :
+    (Choreo.verifier (plainFoldChoreo F dom (d := d))).rbrKnowledgeSoundnessUsing
       (σ := Unit) QueryImpl.empty (plainFoldRelIn F dom) (plainFoldRelOut F)
       (plainFoldDraw F d) (fun _ => (Fintype.card F : ℝ≥0∞)⁻¹) := by
-  refine RBRKnowledgeCert.verifier_rbrKnowledgeSoundnessOfNodes _ _ _ _ _ _ ?_
+  refine RBRKnowledgeCert.verifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ _ ?_
   rintro ⟨p₀, v₁⟩
   refine .ofTree <| .plainChallenge (fun _ => Fin (d + 1) → F)
     (fun r q => ∀ i, evalCoeffs q (dom i) = evalCoeffs p₀ (dom i) + r * v₁ i)
@@ -300,11 +300,11 @@ def friFoldCert [Fintype F] [SampleableType F] (d : ℕ) (enumF : List F)
         exact ⟨of_decide_eq_true (hchecks _ (List.mem_cons_self ..)), hrel⟩
 
 /-- The FRI fold is round-by-round knowledge sound with error `friFoldErr`. -/
-theorem friFold_rbrKnowledgeSoundness [Fintype F] [SampleableType F] (d : ℕ) (enumF : List F)
+theorem friFold_rbrKnowledgeSoundnessUsing [Fintype F] [SampleableType F] (d : ℕ) (enumF : List F)
     (hEnum : ∀ x, x ∈ enumF) :
-    (Choreo.oracleVerifier (friFoldChoreo F)).rbrKnowledgeSoundnessOfNodes
+    (Choreo.oracleVerifier (friFoldChoreo F)).rbrKnowledgeSoundnessUsing
       (friRelIn F d) (friRelOut F d) (friFoldDraw F) (friFoldErr F) :=
-  RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes _ _ _ _ _
+  RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _
     (friFoldCert d enumF hEnum (friFoldErr F) le_rfl fun _ _ => le_rfl)
 
 end FriFold
@@ -397,11 +397,11 @@ run_cmd do
       ``Interactive.RBRKnowledgeTree.stateAt_fullTranscript,
       ``Interactive.RBRKnowledgeTree.stateAt_challengeBound,
       ``Interactive.RBRKnowledgeCert.toKnowledgeStateFunction,
-      ``Interactive.RBRKnowledgeCert.toRbrKnowledgeSoundnessOfNodes,
-      ``Interactive.RBRKnowledgeCert.verifier_rbrKnowledgeSoundnessOfNodes,
-      ``Interactive.RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes,
-      ``Security.RoundByRoundKnowledgeTreeTests.plainFold_rbrKnowledgeSoundness,
-      ``Security.RoundByRoundKnowledgeTreeTests.friFold_rbrKnowledgeSoundness] do
+      ``Interactive.RBRKnowledgeCert.toRbrKnowledgeSoundnessUsing,
+      ``Interactive.RBRKnowledgeCert.verifier_rbrKnowledgeSoundnessUsing,
+      ``Interactive.RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing,
+      ``Security.RoundByRoundKnowledgeTreeTests.plainFold_rbrKnowledgeSoundnessUsing,
+      ``Security.RoundByRoundKnowledgeTreeTests.friFold_rbrKnowledgeSoundnessUsing] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

@@ -355,6 +355,7 @@ public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Subfield.Mome
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.SubspaceDesign
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.UniqueDecoding
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.UniqueDecoding.Internal
+public import ArkLib.Data.CodingTheory.ProximityGap.CurveDecoding
 public import ArkLib.Data.CodingTheory.ProximityGap.DG25.Basic
 public import ArkLib.Data.CodingTheory.ProximityGap.DG25.MainResults
 public import ArkLib.Data.CodingTheory.ProximityGap.DG25.ReedSolomon
@@ -1365,7 +1366,6 @@ public import ArkLib.ProofSystem.Sumcheck.EqFactored
 public import ArkLib.ProofSystem.Sumcheck.FinalEval
 public import ArkLib.ProofSystem.Sumcheck.Impl.IndexedProjection
 public import ArkLib.ProofSystem.Sumcheck.Impl.Representation
-public import ArkLib.ProofSystem.Sumcheck.InvariantRound
 public import ArkLib.ProofSystem.Sumcheck.Loop
 public import ArkLib.ProofSystem.Sumcheck.Round
 public import ArkLib.ProofSystem.Sumcheck.Spec.General
@@ -1459,6 +1459,7 @@ public import ArkLib.Security.PrivateCoins
 public import ArkLib.ToCompPoly.Multilinear.Basic
 public import ArkLib.ToCompPoly.Multilinear.Collision
 public import ArkLib.ToCompPoly.Multilinear.NestedEvaluationTree
+public import ArkLib.ToCompPoly.Multilinear.Restriction
 public import ArkLib.ToCompPoly.Multilinear.Weight
 public import ArkLib.ToCompPoly.Multivariate.Eq
 public import ArkLib.ToCompPoly.Univariate.Arithmetic
