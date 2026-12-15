@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Data.Probability.MarkedFraction
 public import ArkLib.ProofSystem.Whir.Protocol.Level
 import VCVio.OracleComp.Constructions.SampleableType.Measure
 
@@ -27,7 +28,8 @@ element can be one.
 ## Main statements
 
 * `Whir.prob_marked_le` bounds the marked fraction by the joint error divided by the
-  cutoff. A fixed-pre-challenge certificate incurs no charge at this node.
+  cutoff (`Finset.card_filter_fiber_gt_div_le`). A fixed-pre-challenge certificate incurs no
+  charge at this node.
 * `Whir.prob_unmarked_le` bounds the remaining error by the conditional exceptional
   rate bound plus the claim error.
 
@@ -97,33 +99,6 @@ noncomputable def FoldingRound.exceptionRate (dom : ι ↪ F) {j : ℕ} (d A : �
   ((univ.filter fun ch => R.exceptional dom d A f (pre, ch)).card : ℝ≥0∞) /
     Fintype.card R.Chal
 
-open Classical in
-/-- A joint bound controls the fraction of first coordinates with a large fiber. -/
-private theorem marked_fraction_le {X Y : Type} [Fintype X] [Fintype Y] [Nonempty X]
-    (P : X × Y → Prop) {δ ε : ℝ≥0∞} (hδ : 0 < δ)
-    (h : ((univ.filter P).card : ℝ≥0∞) / Fintype.card (X × Y) ≤ ε) :
-    ((univ.filter fun x : X => δ <
-      ((univ.filter fun y : Y => P (x, y)).card : ℝ≥0∞) / Fintype.card Y).card : ℝ≥0∞) /
-        Fintype.card X ≤ ε / δ := by
-  by_cases ht : δ = ⊤
-  · simp [ht]
-  let s := univ.filter fun x : X => δ <
-    ((univ.filter fun y : Y => P (x, y)).card : ℝ≥0∞) / Fintype.card Y
-  have hc : (univ.filter P).card =
-      ∑ x : X, (univ.filter fun y : Y => P (x, y)).card := by
-    simp only [card_filter, Fintype.sum_prod_type]
-  rw [ENNReal.le_div_iff_mul_le (.inl hδ.ne') (.inl ht), ← ENNReal.mul_div_right_comm]
-  refine le_trans ?_ h
-  rw [hc, Fintype.card_prod, Nat.cast_mul, div_eq_mul_inv _ (_ * _),
-    ENNReal.mul_inv (by simp) (by simp), mul_comm (Fintype.card X : ℝ≥0∞)⁻¹,
-    ← mul_assoc, ← div_eq_mul_inv, ← div_eq_mul_inv]
-  refine ENNReal.div_le_div_right ?_ _
-  rw [Nat.cast_sum, ENNReal.sum_div]
-  calc
-    (s.card : ℝ≥0∞) * δ = ∑ _ ∈ s, δ := by rw [sum_const, nsmul_eq_mul]
-    _ ≤ _ := sum_le_sum_of_subset_of_nonneg (subset_univ s) (by intros; exact zero_le)
-      |>.trans' (sum_le_sum fun x hx => (mem_filter.mp hx).2.le)
-
 /-- The chance that a pre-challenge is marked is at most `e.pre j`. -/
 theorem prob_marked_le [SampleableType R.PreChal] {dom : ι ↪ F} {j d A : ℕ}
     {e : StageErrors} (hmca : R.McaEstimate dom j d A e)
@@ -137,7 +112,7 @@ theorem prob_marked_le [SampleableType R.PreChal] {dom : ι ↪ F} {j d A : ℕ}
   | some δ =>
     rw [h] at hmca
     rw [SampleableType.prEvent_uniformSample]
-    exact marked_fraction_le (R.exceptional dom d A f) hmca.1 (hmca.2 f)
+    exact Finset.card_filter_fiber_gt_div_le (R.exceptional dom d A f) hmca.1 (hmca.2 f)
 
 end Agreement
 
