@@ -15,6 +15,10 @@ The transpose-convolution identity [DBKVBGLZT26, §7.3, Lemma 7.3, (117)–(120)
 the evaluation of a reduced product as a weighted sum of witness coefficients. Reducing
 before evaluation makes the identity valid at every point of the extension field.
 
+`representative` and `kernel` use `CPolynomial.toPoly`, the noncomputable map to
+Mathlib polynomials. In `Residue.Recurrence`, `kernelTable` computes the same weights
+directly from the coefficients. The theorem `kernelTable_eq_ofFn` proves agreement.
+
 For a matrix row, the reduced residual agrees with the lifted defect when the quotient
 comes from the actual product. This identity holds for every claimed target. An arbitrary
 quotient witness need not give the same evaluation.

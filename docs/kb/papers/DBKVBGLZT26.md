@@ -8,12 +8,12 @@ canonical_url: https://eprint.iacr.org/2026/1983
 source_metadata: ../sources/DBKVBGLZT26/metadata.yml
 status: seeded
 related_modules:
-  - ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean
   - ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean
+  - ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean
   - ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean
@@ -33,13 +33,6 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## What ArkLib Uses From This Paper
 
-- **Lemma C.1 (residue kernel recurrence).**
-  [`kernelTable`](../../../ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean)
-  evaluates the multiplier by Horner's method, then computes each successive weight
-  from the previous weight and one coefficient. For degree `d` the scan produces
-  all `d` weights in order. Equations (262) and (263) require no division, so the
-  table also works at zero and at roots of the modulus. The proofs identify the
-  entries with the reduced shifts in Lemma 7.3. They do not count field operations.
 - **Corollary 10.11 (heterogeneous-coordinate CWSS accounting).** A round samples a tuple over
   sets `X_{i,u}` and needs `k_{i,u}` distinct values at coordinate `u`. ArkLib renders the star
   condition as `CoordinateWise.IsBlockSpecialSoundFamily`, one star with an alphabet and a
@@ -57,11 +50,22 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   reduces each shifted multiplier before evaluation. Equation (118) accounts for
   the wrap sign. With the quotient of the actual matrix product, the lifted defect
   equals the reduced residual at every point, even for a false target. The
-  [soundness bound](../../../ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean)
-  bounds the probability for a uniform VCVio draw from any nonempty finite challenge
-  set using one fixed false row. For the full field it also accounts for multilinear
-  batching as in (122). Field residuals can occupy other slots. These results take
-  the row data and their placement as inputs. They omit the recurrence in Appendix C.1.
+  [soundness theorem](../../../ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean)
+  bounds the probability that all residuals vanish at a shared point. With a nonzero
+  residual and dimensions at most `D`, at most `D - 1` points pass. For a uniform
+  field point and `s` independent batching coordinates, `pr_batch_eq_zero_le_of_mixed`
+  gives `(D - 1 + s) / |F|` as in (122). Here `F` is the challenge field. The caller
+  supplies the reduced rows, a common coefficient embedding and the slot map. Other
+  slots may hold scalar residuals or padding. The executable `batchValue` agrees with
+  the equality weights in `BatchingRule.eqFold`. Constructing the witness layout in
+  (121) and proving the fused sum-check remain open.
+- **Lemma C.1 (residue kernel recurrence).**
+  [`kernelTable`](../../../ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean)
+  evaluates the multiplier by Horner's method, then computes each successive weight
+  from the previous weight and one coefficient. For degree `d = 2^α` the scan produces
+  all `d` weights in order. Equations (262) and (263) require no division, so the
+  table also works at zero and at roots of the modulus. The proofs identify the
+  entries with the reduced shifts in Lemma 7.3. They do not count field operations.
 - **Lemma 10.13 (interpolation on a nested tree).** `MvPolynomial.NestedEvaluationTree` has an
   arity per level, and `Rewinding.VecTree.toNested` and `Rewinding.VecTree.eq_zero_of_vanishes`
   read the challenge tree of a VCVio rewinding finder as such a tree and give its zero test.

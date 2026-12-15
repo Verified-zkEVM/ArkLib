@@ -13,8 +13,12 @@ import Mathlib.FieldTheory.Finite.Basic
 Over $\mathbb F_{17}$, the dimension-two residual is zero and the dimension-four residual
 is $X^3 + X$. The shared check passes at zero and at both roots of the smaller modulus.
 
-The probability examples use the noncomputable enumeration in `SampleableType.ofFintype`
-to sample the whole field and the four points $0, 1, 4, 13$.
+For the shared check, `SampleableType.ofFintype` uses a noncomputable enumeration of
+the challenge sets. The executable batch samples the field directly. When both draws
+give $-1$, the cubic evaluates to $-2$ and its slot has weight $-1$, so the batch gives $2$.
+
+The two-variable table lists $1, 2, 3, 7$ in lexicographic order. Its multilinear
+extension $1 + 2x + y + 3xy$ evaluates to $9$ at $(2, 3)$ modulo $17$.
 
 Parts of this file were produced with OpenAI Codex.
 -/
@@ -102,6 +106,35 @@ example : Pr{let a ← $ᵗ ↥points}[Vanishes (RingHom.id _) rows a] ≤ (3 : 
   have hc : points.card = 4 := by decide
   simpa [hc] using pr_vanishes_le (φ := RingHom.id _) (S := points) dimensions false_row
 
+private def mixedTable (a : ZMod 17) (j : Fin 1 → Fin 2) : ZMod 17 :=
+  if j 0 = 0 then 0 else a ^ 3 + a
+
+example :
+    Pr{let y ← batch mixedTable}[y = 0] ≤ (4 : ℝ≥0∞) / 17 ∧ (4 : ℝ≥0∞) / 17 < 1 := by
+  constructor
+  · have h := pr_batch_eq_zero_le_of_mixed (RingHom.id _) rows dimensions false_row
+      mixedTable (fun i _ ↦ if i then 1 else 0) (by
+        rintro a (_ | _)
+        · simp [mixedTable, rows, toPoly_zero]
+        · simp [mixedTable, eval_cubic])
+    norm_num [ZMod.card] at h ⊢
+    exact h
+  · exact (ENNReal.div_lt_iff (by norm_num) (by simp)).mpr (by norm_num)
+
+private def mixedBatch : ProbComp (ZMod 17) := batch mixedTable
+
+/-- info: 2 -/
+#guard_msgs in
+#eval (simulateQ (r := Id) ⟨fun n ↦ pure (Fin.last n)⟩ mixedBatch).val
+
+/-- info: 7 -/
+#guard_msgs in
+#eval (batchValue (fun _ ↦ (7 : ZMod 8)) ![]).val
+
+/-- info: 9 -/
+#guard_msgs in
+#eval (batchValue (F := ZMod 17) (fun j ↦ ![![1, 2], ![3, 7]] (j 0) (j 1)) ![2, 3]).val
+
 end RingSwitching.Residue.Test
 
 open ArkLib.Lattices.CyclotomicModulus RingSwitching RingSwitching.Residue
@@ -114,7 +147,7 @@ local instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 private abbrev K := ZMod 17
 private abbrev Ring4 := Rq (powTwoCyclotomic (R := K) 2)
 private def multiplier : Ring4 := Xpow _ 3 - Xpow _ 1
-private noncomputable def testRows (a : K) (j : Fin 1 → Fin 2) : K :=
+private def testRows (a : K) (j : Fin 1 → Fin 2) : K :=
   if j 0 = 0 then a ^ 3 - a else 0
 
 example :
