@@ -66,6 +66,10 @@ the same for the folded word at level `j` and the updated claim.
 
 ## Implementation notes
 
+* **Differences from [ACFY24].** The candidate relation counts agreement per whole column with an
+  absolute threshold, which each round lowers by `R.loss`, and the round is proved round-by-round
+  knowledge sound. Theorem 5.2 lists codewords pointwise and proves round-by-round soundness. See
+  the implementation notes of `Security/Candidates.lean`.
 * **The level of a round.** `foldRound R j` starts at `j + c + 1` bits, but the candidate relation
   at row level `j + 1` is on `(j + 1) + c` bits. The theorems use `foldRoundAt R j`, which is
   `foldRoundOf R j (Nat.add_right_comm j 1 c)` and is the body of `foldLoop`. Its input statement
