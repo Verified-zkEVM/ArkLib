@@ -64,6 +64,10 @@ on the selected path. The declared read price covers one lookup, independent of 
 
 ## Implementation notes
 
+* **The Fiat–Shamir model.** The Fiat–Shamir results use the keyed lazy random oracle
+  (`keyedChallengeSpec`), with no salt and no grinding. This is not the duplex sponge of leanVM.
+  A duplex-sponge compiler starts from the state-restoration error of the source verifier, which
+  `whir_srKnowledgeSoundnessWith` provides.
 * **Output witness.** The extractor reads the sent message from the transcript and ignores the
   output witness, so the state function has the output witness `Unit`. Every output witness
   decodes to `()` for free. The output relation of the verifier must imply `whirOutRel`, which in
