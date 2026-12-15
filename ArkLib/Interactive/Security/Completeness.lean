@@ -44,8 +44,8 @@ For a proof with `ε = 0` this is the book's definition. The legacy layer also d
 
 `completeness` takes the distribution of the honest run's outcome for each input statement and
 witness. `Reduction.completeness` and `OracleReduction.completeness` obtain that distribution by
-running the reduction's honest prover in the classical experiment. `completeness_mono` and its two
-specializations relax the error.
+running the reduction's honest prover in the non-adaptive experiment. `completeness_mono` and its
+two specializations relax the error.
 
 ## References
 
@@ -143,7 +143,7 @@ theorem OutputJudgement.ofPair_honest_iff {P : PFunctor.{uA, 0}}
   · rintro ⟨stmtOut, hverdict, hstmt, hrel⟩
     exact ⟨stmtOut, hverdict, congrArg some hstmt, obs.2.1.2, rfl, hrel⟩
 
-/-- Completeness of a reduction `R` in the classical model, with error `ε`.
+/-- Completeness of a reduction `R` in the non-adaptive model, with error `ε`.
 
 Take an input statement `stmt` and a witness `wit` with `(stmt, wit) ∈ inputRelation`, and run the
 honest prover `R.prover stmt wit` against `R.verifier`. With probability at least `1 - ε`, the
@@ -162,7 +162,7 @@ abbrev Reduction.completeness {ι : Type} {ambient : OracleSpec ι} {protocol : 
   Interactive.completeness inputRelation outputRelation OutputJudgement.ofPair
     (fun stmt wit => 𝒟[oracle.experiment (R.runOutcome stmt wit)]) ε
 
-/-- Completeness of an oracle reduction `R` in the classical model, with error `ε`. It is
+/-- Completeness of an oracle reduction `R` in the non-adaptive model, with error `ε`. It is
 `Reduction.completeness` with two changes.
 
 * An input statement is a pair `(x, d)` of a statement `x : StmtIn` and input oracle data

@@ -223,9 +223,9 @@ two agree at `ι c`, which has probability at most `deg / |Ch|`
 (`Probability.prob_agreement_embedding_of_sum_ne`). The theorem assumes nothing of the codec. -/
 theorem roundWithSubset_rbrSoundness (k : ℕ) :
     (Choreo.oracleVerifier (S.roundWithSubset D C ι k)).rbrSoundness (S.language D (k + 1))
-      (S.language D k) ⟨Choreo.uniformDraw (C.subsetRoundProtocolSpec Ch)⟩
+      (S.language D k)
       (fun _ => (((deg : ℝ≥0) / Fintype.card Ch : ℝ≥0) : ℝ≥0∞)) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
+  refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
   refine .messageKeep fun msg => ?_
   set g := C.decode (Rule.grid D) t msg
   let good (c : Ch) : Prop := (∑ i, evaluate R deg g (D i) = t) ∧

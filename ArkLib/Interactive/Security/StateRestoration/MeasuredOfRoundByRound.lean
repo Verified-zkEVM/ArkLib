@@ -181,7 +181,7 @@ query budget `Q`, with the error of `OfRoundByRound`. It returns the run of
 `decodeBound stmt + (leafBound + moves • stepBound + rootBound)`. -/
 theorem Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
     (M : MeasuredKState)
-    (bounded : M.LocallyBoundedOfNodes (challengeQueryImpl plainRoles protocol) ε)
+    (bounded : M.LocallyBounded (challengeQueryImpl plainRoles protocol) ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))
@@ -207,7 +207,7 @@ theorem Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
 `(Q + k) * e` at query budget `Q`, and the same extractor, program and budget. -/
 theorem Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform
     {e : ℝ≥0∞} {k : ℕ} (M : MeasuredKState)
-    (bounded : M.LocallyBoundedOfNodes (challengeQueryImpl plainRoles protocol) ε)
+    (bounded : M.LocallyBounded (challengeQueryImpl plainRoles protocol) ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))

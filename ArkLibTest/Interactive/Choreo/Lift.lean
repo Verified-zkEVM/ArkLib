@@ -28,7 +28,7 @@ unchanged.
    `Choreo.PerfectlyComplete.liftContext`, and completeness of its oracle reduction. The relation
    `carried` requires `b = u`, which pins the hand-through of the carried witness component.
 5. Round-by-round soundness of the outer script, from that of `inner` through
-   `Choreo.liftContext_rbrSoundness` and `Choreo.rbrSoundness_bind`.
+   `Choreo.liftContext_rbrSoundnessUsing` and `Choreo.rbrSoundnessUsing_bind`.
 6. Runs of the honest prover and of the verifier.
 7. The new theorems use only the standard axioms.
 -/
@@ -234,17 +234,17 @@ example {innerLang : Set (ℕ × OracleBundle.empty.Data)}
     {draw : QueryImpl (challengeSpec oracleRoles msgProtocolSpec) ProbComp}
     {ε : ChallengeNode oracleRoles msgProtocolSpec → ℝ≥0∞}
     {ε₂ : ChallengeNode oracleRoles OracleProtocolSpec.done → ℝ≥0∞}
-    (h₁ : (oracleVerifier inner).rbrSoundness innerLang innerOut draw ε)
-    (h₂ : (oracleVerifier tail).rbrSoundness {o | (o.1.1, o.2) ∈ innerOut} outLang draw₂ ε₂) :
-    (oracleVerifier outer).rbrSoundness {z | (z.1.1, z.2) ∈ innerLang} outLang
+    (h₁ : (oracleVerifier inner).rbrSoundnessUsing innerLang innerOut draw ε)
+    (h₂ : (oracleVerifier tail).rbrSoundnessUsing {o | (o.1.1, o.2) ∈ innerOut} outLang draw₂ ε₂) :
+    (oracleVerifier outer).rbrSoundnessUsing {z | (z.1.1, z.2) ∈ innerLang} outLang
       ⟨combineDraw oracleRoles msgProtocolSpec (fun _ => OracleProtocolSpec.done) draw fun _ =>
         draw₂⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles msgProtocolSpec
         (fun _ => OracleProtocolSpec.done) ε
         fun _ => ε₂) := by
   rw [outer_eq]
-  exact rbrSoundness_bind _ _
-    (liftContext_rbrSoundness inner pairLift ⟨fun _ h => h, fun _ _ _ _ _ h => h⟩ h₁) h₂
+  exact rbrSoundnessUsing_bind _ _
+    (liftContext_rbrSoundnessUsing inner pairLift ⟨fun _ h => h, fun _ _ _ _ _ h => h⟩ h₁) h₂
 
 /-! ### 6. Runs -/
 
@@ -291,9 +291,9 @@ run_cmd do
       ``Interactive.Choreo.oracleVerifier_mapStmt_run,
       ``Interactive.Choreo.oracleVerifier_liftContext_agrees,
       ``Interactive.Choreo.oracleReduction_liftContext_runOutcome,
-      ``Interactive.Choreo.liftContext_soundness,
-      ``Interactive.Choreo.liftContext_rbrSoundness,
-      ``Interactive.Choreo.liftContext_rbrKnowledgeSoundness,
+      ``Interactive.Choreo.liftContext_nonAdaptiveSoundness,
+      ``Interactive.Choreo.liftContext_rbrSoundnessUsing,
+      ``Interactive.Choreo.liftContext_rbrKnowledgeSoundnessPrefixDraw,
       ``Interactive.Choreo.liftContext_completeness,
       ``Interactive.Choreo.PerfectlyComplete.liftState,
       ``Interactive.Choreo.PerfectlyComplete.liftContext,

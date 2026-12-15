@@ -38,10 +38,10 @@ verifier projection drops prover updates.
 * **Knowledge.** `Plonk.plonk_circuit_extractAlong` maps the knowledge state function of
   `Plonk.plonk_extractAlong`. `KnowledgeStateFunction.comap` decodes the extracted wire table with
   `circuitWitness`, and `KnowledgeStateFunction.weakenInput` replaces the image relation with the
-  circuit relation. Both keep the local bounds (`BoundedAt.comap`, `BoundedAt.weakenInput`), and
-  the extraction equation follows from `KnowledgeStateFunction.extractAlong_comap` and
-  `KnowledgeStateFunction.extractAlong_weakenInput`. The straight-line theorems follow from
-  `Plonk.classicalKnowledgeSoundnessWith_of_extractAlong`.
+  circuit relation. Both keep the local bounds (`BoundedAtPrefixDraw.comap`,
+  `BoundedAtPrefixDraw.weakenInput`), and the extraction equation follows from
+  `KnowledgeStateFunction.extractAlong_comap` and `KnowledgeStateFunction.extractAlong_weakenInput`.
+  The straight-line theorems follow from `Plonk.nonAdaptiveKnowledgeSoundnessWith_of_extractAlong`.
 
 ## Main definitions
 
@@ -57,13 +57,14 @@ verifier projection drops prover updates.
 * `Plonk.plonk_completeness_circuit`: completeness with error `3N / |F|`.
 * `Plonk.exists_wireRelation_iff`: a public input has a satisfying wire table exactly when it has
   a satisfying circuit witness.
-* `Plonk.plonk_circuit_rbrSoundness`, `Plonk.plonk_circuit_soundness`: round-by-round soundness
-  with the error `plonkError ix`, and soundness with error `(7N - 3) / |F|`.
+* `Plonk.plonk_circuit_rbrSoundness`, `Plonk.plonk_circuit_nonAdaptiveSoundness`: round-by-round
+  soundness with the error `plonkError ix`, and soundness with error `(7N - 3) / |F|`.
 * `Plonk.plonk_circuit_extractAlong`: a locally bounded knowledge state function from the circuit
   relation whose extractor returns `circuitWitness ix x tr.1`.
 * `Plonk.plonk_circuit_rbrKnowledgeSoundness`: round-by-round knowledge soundness.
-* `Plonk.plonk_circuit_knowledgeSoundnessWith`, `Plonk.plonk_circuit_knowledgeSoundness`:
-  knowledge soundness with error `(7N - 3) / |F|`, with the extractor `plonkCircuitExtractor ix`.
+* `Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundnessWith`,
+  `Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundness`: knowledge soundness with error
+  `(7N - 3) / |F|`, with the extractor `plonkCircuitExtractor ix`.
 
 ## References
 
@@ -208,21 +209,21 @@ satisfying private assignment, the verifier accepts only after a bad challenge. 
 `plonk_rbrSoundness` for the same verifier and the same input language. -/
 theorem plonk_circuit_rbrSoundness :
     (oracleVerifier (plonkCircuit ix)).rbrSoundness {q | ∃ z, circuitRelation ix q z} Set.univ
-      ⟨uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) := by
+      (plonkError ix) := by
   rw [oracleVerifier_plonkCircuit, circuitLanguage_eq]
   exact plonk_rbrSoundness ix
 
 /-- **Soundness of PLONK for the circuit relation**, with error `(7N - 3) / |F|`, when `F` is
 finite and the challenges are uniform. On a public input with no satisfying private assignment,
 every prover makes the verifier accept with probability at most `(7N - 3) / |F|`. The theorem is
-`plonk_soundness` for the same verifier and the same input language. -/
-theorem plonk_circuit_soundness :
-    (oracleVerifier (plonkCircuit ix)).soundness
+`plonk_nonAdaptiveSoundness` for the same verifier and the same input language. -/
+theorem plonk_circuit_nonAdaptiveSoundness :
+    (oracleVerifier (plonkCircuit ix)).nonAdaptiveSoundness
       (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       {q | ∃ z, circuitRelation ix q z} Set.univ
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   rw [oracleVerifier_plonkCircuit, circuitLanguage_eq]
-  exact plonk_soundness ix
+  exact plonk_nonAdaptiveSoundness ix
 
 /-- **The certified extractor of PLONK for the circuit relation.** Let `F` be finite and the
 challenges uniform. The verifier of `plonkCircuit ix` has a knowledge state function `K` from the
@@ -240,7 +241,7 @@ theorem plonk_circuit_extractAlong :
         (fun _ => Fin (ix.m - ix.ℓ) → F) (circuitRelation ix)
         (fun stmt tr _ => (oracleVerifier (plonkCircuit ix)).validAcceptance stmt tr
           {out | out ∈ Set.univ}),
-      K.LocallyBoundedOfNodes ⟨uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
+      K.LocallyBounded ⟨uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
       ∀ stmt tr, K.extractAlong stmt tr () = some (circuitWitness ix stmt.1 tr.1) := by
   obtain ⟨K, hK, hext⟩ := plonk_extractAlong ix
   have hin : ∀ stmt z, (∃ a, wireRelation ix (id stmt) a ∧ circuitWitness ix stmt.1 a = z) →
@@ -259,39 +260,39 @@ theorem plonk_circuit_extractAlong :
 `plonkError ix`, when `F` is finite and the challenges are uniform. The theorem forgets the
 extractor equation of `plonk_circuit_extractAlong`. -/
 theorem plonk_circuit_rbrKnowledgeSoundness :
-    (oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundnessOfNodes (circuitRelation ix)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨uniformDraw (plonkProtocolSpec ix)⟩
+    (oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundness (circuitRelation ix)
+      (fun _ _ out (_ : Unit) => out ∈ Set.univ)
       (plonkError ix) := by
   obtain ⟨K, hK, -⟩ := plonk_circuit_extractAlong ix
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _).mpr ⟨K, hK⟩
+  exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff _ _ _ _ _).mpr ⟨K, hK⟩
 
 /-- **Knowledge soundness of PLONK for the circuit relation, with its extractor**, with error
 `(7N - 3) / |F|`, when `F` is finite and the challenges are uniform (D20, section 6.5). For every
 prover and every public input, the probability that the verifier accepts but
 `plonkCircuitExtractor ix` does not return a satisfying private assignment is at most
-`(7N - 3) / |F|`. The proof applies `classicalKnowledgeSoundnessWith_of_extractAlong` to the
+`(7N - 3) / |F|`. The proof applies `nonAdaptiveKnowledgeSoundnessWith_of_extractAlong` to the
 knowledge state function of `plonk_circuit_extractAlong`. -/
-theorem plonk_circuit_knowledgeSoundnessWith :
-    (oracleVerifier (plonkCircuit ix)).classicalKnowledgeSoundnessWith
+theorem plonk_circuit_nonAdaptiveKnowledgeSoundnessWith :
+    (oracleVerifier (plonkCircuit ix)).nonAdaptiveKnowledgeSoundnessWith
       (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       {q | circuitRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
       (plonkCircuitExtractor ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   obtain ⟨K, hK, hext⟩ := plonk_circuit_extractAlong ix
-  exact classicalKnowledgeSoundnessWith_of_extractAlong ix K hK
+  exact nonAdaptiveKnowledgeSoundnessWith_of_extractAlong ix K hK
     (fun stmt tr => circuitWitness ix stmt.1 tr.1) hext
 
 /-- **Knowledge soundness of PLONK for the circuit relation**, with error `(7N - 3) / |F|`, when
 `F` is finite and the challenges are uniform (D20, section 6.5). It forgets the extractor of
-`plonk_circuit_knowledgeSoundnessWith`. -/
-theorem plonk_circuit_knowledgeSoundness :
-    (oracleVerifier (plonkCircuit ix)).classicalKnowledgeSoundness
+`plonk_circuit_nonAdaptiveKnowledgeSoundnessWith`. -/
+theorem plonk_circuit_nonAdaptiveKnowledgeSoundness :
+    (oracleVerifier (plonkCircuit ix)).nonAdaptiveKnowledgeSoundness
       (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       {q | circuitRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
-  (OracleVerifier.classicalKnowledgeSoundness_iff _ _ _ _ _ _).mpr
-    ⟨_, (OracleVerifier.classicalKnowledgeSoundnessWith_iff _ _ _ _ _ _ _).mp
-      (plonk_circuit_knowledgeSoundnessWith ix)⟩
+  (OracleVerifier.nonAdaptiveKnowledgeSoundness_iff _ _ _ _ _ _).mpr
+    ⟨_, (OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_iff _ _ _ _ _ _ _).mp
+      (plonk_circuit_nonAdaptiveKnowledgeSoundnessWith ix)⟩
 
 end Security
 
