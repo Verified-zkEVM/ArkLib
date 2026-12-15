@@ -20,6 +20,15 @@ message, which folds with the challenges.
 `foldLoop R k` runs the rounds `k - 1, …, 0` with `repeat downward` and leaves a claim and a
 message with no row bits.
 
+Every round has the pre-challenge node, also when the folding rule has none. Only the
+equal-degree affine fold draws a real pre-challenge (its `θ`). The scalar fold and the affine
+fold have `PreChal = PUnit`, so their rounds have one more verifier move than Construction 5.1 of
+[ACFY24] or leanVM, which send the message first. The node has error `0`, and it does not change
+any bound. It stays because the round shape comes from `FoldingRound`, merged in #1817, and
+because one `LevelSpec` of the binary-affine instance mixes rounds with `PUnit` and `F`
+pre-challenges. A `FoldingRound` with an optional pre-challenge, which would drop the node, is
+planned as a separate change.
+
 ## Main definitions
 
 * `Whir.foldRoundSpec R`: the protocol spec of one round.
