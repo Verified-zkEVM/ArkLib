@@ -7,17 +7,19 @@ module
 
 public import ArkLib.Data.Lattices.ModuleSIS
 public import VCVio.EvalDist.ProbabilityBounds
+public import VCVio.ProgramLogic.NotationCore
 
 /-!
 # Module-SIS with shared setup
 
 A finder sees one uniform setup and can choose any one matrix view to solve. Each view
 splits the setup into a challenge and a tail. Sampling both independently reconstructs
-the setup law, even when different views overlap. Only the probability of success
-(`advantage`) uses noncomputable measure evaluation.
+the setup law, even when different views overlap. The success probability and expected
+reported time use noncomputable measure evaluation.
 
-This proves the probability reduction of [DBKVBGLZT26], Lemma 10.20(i), equation (168),
-for arbitrary such splits. It does not bound running time.
+For arbitrary such splits, we prove the probability bounds of [DBKVBGLZT26],
+Lemma 10.20(i)–(ii), equations (168) and (169). The timeout filters completed runs by
+their reported time. It neither interrupts execution nor bounds the solver's running time.
 
 ## References
 
@@ -139,5 +141,32 @@ theorem advantage_le_sum (bound : ι → ℝ≥0∞)
     advantage view isShort finder ≤ ∑ i, bound i := by
   rw [advantage_eq_sum]
   exact Finset.sum_le_sum fun i _ ↦ h i
+
+variable (timed : Setup → ProbComp (ℕ × Output R α cols))
+
+/-- Discard the output if the reported time exceeds `t`. Earlier failures remain failures. -/
+def timeout (t : ℕ) (s : Setup) : ProbComp (Output R α cols) := do
+  let (time, out) ← timed s
+  return if time ≤ t then out else none
+
+/-- If the expected reported time over setup and finder randomness is at most `T`, the
+probability of exceeding a positive cutoff contributes at most `T / t` across all tags. -/
+theorem advantage_le_div_add_sum (t : ℕ) (ht : 0 < t) (T : ℝ≥0∞)
+    (hT : ProgramLogic.wp (($ᵗ Setup) >>= timed) (fun run ↦ run.1) ≤ T) :
+    advantage view isShort (fun s ↦ Prod.snd <$> timed s) ≤
+      T / t + ∑ i, ModuleSIS.advantage _ (rows i) (cols i) (isShort i)
+        (solver view (timeout timed t) i) := by
+  have hlate : Pr{let run ← ($ᵗ Setup) >>= timed}[t < run.1] ≤ T / t := by
+    rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by simp)), mul_comm]
+    exact (ProgramLogic.markov_bound _ _ _ _ fun _ h ↦ Nat.cast_le.mpr h.le).trans hT
+  rw [← advantage_eq_sum]
+  refine le_trans ?_ (add_le_add hlate le_rfl)
+  unfold advantage experiment
+  apply prEvent_bind_le_add_of_forall_le
+  intro s
+  simp only [timeout, bind_map_left, prEvent_norm]
+  apply prEvent_le_prEvent_add_prEvent_of_imp
+  rintro ⟨time, out⟩ hwin hloss
+  exact lt_of_not_ge fun h ↦ hloss (by simpa [h] using hwin)
 
 end ArkLib.Lattices.SharedSetup

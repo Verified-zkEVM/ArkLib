@@ -59,7 +59,9 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   [`SharedSetup.advantage_eq_sum`](../../../ArkLib/Data/Lattices/CyclotomicRing/SharedSetup.lean)
   proves the probability claim of Lemma 10.20(i), equation (168), for any family of splits
   into a matrix and a tail. One successful tag per run gives equality for the constructed
-  solvers. The argument uses uniform sampling and omits running times and seed expansion.
+  solvers. With expected reported cost at most `T`, discarding outputs above a positive
+  threshold `t` adds at most `T / t` once across all tags, as in (169). This bounds the
+  probability loss. A strict time limit, embedding cost and seed expansion remain open.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean)
   defines the structure with a layout per round, and maps the homogeneous structure of
   [`FMN24`](FMN24.md) into it with the same tree shape (`CWSSStructure.toBlock_toShape`). The

@@ -6,6 +6,7 @@ Authors: Nico Arqueros
 import ArkLib.Data.Lattices.CyclotomicRing.SharedSetup
 import ArkLib.Data.Lattices.CyclotomicRing.SetupView
 import Mathlib.Algebra.Field.ZMod
+import VCVio.OracleComp.RunIO
 
 /-!
 # Tagged Module-SIS candidates
@@ -108,5 +109,37 @@ example :
   simp only [Setup, F, Fintype.card_pi, ZMod.card, Finset.prod_const, Finset.card_univ,
     Fintype.card_fin, Nat.reducePow, Nat.cast_ofNat, chosen]
   congr! 3
+
+open OracleComp.ProgramLogic
+
+/-- info: [some false, none] -/
+#guard_msgs in
+#eval [1, 2].mapM fun time ↦ OracleComp.runIO do
+  let out ← timeout (fun s : Setup ↦ pure (time, choose s)) 1 0
+  return successTag (α := one) view short 0 out
+
+private def timed (s : Setup) : ProbComp (ℕ × Output F one cols) := do
+  let i ← $[0..3]
+  return if i = 0 then (2, choose s) else (0, none)
+
+example : advantage (α := one) view short (fun s ↦ Prod.snd <$> timed s) ≤ 2 / 4 := by
+  have hT : wp (($ᵗ Setup) >>= timed) (fun run ↦ run.1) ≤ 2 / 4 := by
+    rw [wp_bind]
+    simp only [timed, wp_bind, wp_pure, apply_ite Prod.fst]
+    rw [wp_const]
+    unfold wp
+    rw [wp_uniformFin]
+    simp
+  refine (advantage_le_div_add_sum (α := one) view short timed 1 (by decide) _ hT).trans ?_
+  rw [← advantage_eq_sum]
+  have hzero : advantage (α := one) view short (timeout timed 1) = 0 := by
+    unfold advantage experiment timeout timed
+    simp only [bind_assoc, pure_bind]
+    apply prEvent_bind_eq_of_forall_eq _ (by simp)
+    intro s
+    apply prEvent_bind_eq_of_forall_eq _ (by simp)
+    intro i
+    by_cases h : i = 0 <;> simp [h, successTag]
+  simp [hzero]
 
 end ArkLibTest.PrefixGame
