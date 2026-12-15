@@ -4,10 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Nico Arqueros
 -/
 
+import ArkLib.Commitments.Functional.Hachi.RingSwitch.Reduction
 import ArkLib.ProofSystem.RingSwitching.Residue.Kernel
 
 /-!
 # Residue kernels at zero and at roots of the modulus
+
+For arbitrary matrix rows over $\mathbb F_{17}[X]/(X^4 + 1)$, the coefficient sum
+agrees with the lifted defect at every point under Hachi's cyclotomic presentation.
 
 Parts of this file were produced with OpenAI Codex.
 -/
@@ -51,5 +55,21 @@ example : kernel (RingHom.id K) 3 (X 3 + X 1) 1 = 8 := by
     CPolynomial.coeff_add, Xpow_coeff_of_lt 2 (show 3 < 2 ^ 2 by decide),
     Xpow_coeff_of_lt 2 (show 1 < 2 ^ 2 by decide)]
   decide
+
+open ArkLib.Lattices ArkLib.Lattices.Ajtai.InnerOuter
+
+local notation "Φ" => powTwoCyclotomic (R := K) 2
+local notation "P" => cyclotomicPresentation Φ
+
+example {n μ : ℕ} (M : PolyMatrix (Rq Φ) n μ) (z : PolyVec (Rq Φ) μ)
+    (y : PolyVec (Rq Φ) n) (i : Fin n) (a : K) :
+    (∑ c, ∑ j : Fin (2 ^ 2), kernel (RingHom.id K) a (M i c) j * (z c).1.coeff j) -
+        evalAt (RingHom.id K) a (y i).1.toPoly =
+      evalAt (RingHom.id K) a ((P).rowSum M z i - (y i).1.toPoly -
+        (Φ).φ.toPoly * (P).quotient M z (M *ᵥ z) i) := by
+  let := isPresentation_cyclotomic Φ (by rw [powTwoCyclotomic_natDegree]; decide)
+  have h := evalAt_residual_eq_lift P (RingHom.id K) a M z y i
+  rw [matVecMul_apply, dot_eq_sum] at h
+  exact (evalAt_sum_mul_sub (RingHom.id K) a (M i) z (y i)).symm.trans h
 
 end RingSwitching.Residue.Test

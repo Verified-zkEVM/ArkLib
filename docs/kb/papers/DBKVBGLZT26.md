@@ -47,8 +47,11 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 - **Lemma 7.3 and Theorem 7.4 (quotient-free checking).** The
   [residue kernel](../../../ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean)
   reduces each shifted multiplier before evaluation. Equation (118) accounts for
-  the wrap sign. The [soundness bound](../../../ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean)
-  uses a fixed false ring row to bound common roots, then adds the cost of multilinear
+  the wrap sign. With the quotient of the actual matrix product, the lifted defect
+  equals the reduced residual at every point, even for a false target. The
+  [soundness bound](../../../ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean)
+  bounds the probability for a uniform VCVio draw from any nonempty finite challenge
+  set using one fixed false row. For the full field it also accounts for multilinear
   batching as in (122). Field residuals can occupy other slots. These results take
   the row data and their placement as inputs. They omit the recurrence in Appendix C.1.
 - **Lemma 10.13 (interpolation on a nested tree).** `MvPolynomial.NestedEvaluationTree` has an

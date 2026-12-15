@@ -6,7 +6,7 @@ Authors: Nico Arqueros
 module
 
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Basis
-public import ArkLib.ProofSystem.RingSwitching.Transport.Eval
+public import ArkLib.ProofSystem.RingSwitching.Lift.Presentation
 
 /-!
 # Residue kernels for negacyclic products
@@ -14,6 +14,10 @@ public import ArkLib.ProofSystem.RingSwitching.Transport.Eval
 The transpose-convolution identity [DBKVBGLZT26, §7.3, Lemma 7.3, (117)–(120)] expresses
 the evaluation of a reduced product as a weighted sum of witness coefficients. Reducing
 before evaluation makes the identity valid at every point of the extension field.
+
+For a matrix row, the reduced residual agrees with the lifted defect when the quotient
+comes from the actual product. This identity holds for every claimed target. An arbitrary
+quotient witness need not give the same evaluation.
 
 ## References
 
@@ -29,6 +33,18 @@ Parts of this file were produced with OpenAI Codex.
 open ArkLib.Lattices.CyclotomicModulus CompPoly
 
 namespace RingSwitching.Residue
+
+open ArkLib.Lattices in
+/-- The quotient of the actual product removes the wrapped terms from the lifted row,
+even when the claimed target `y` is wrong. -/
+theorem evalAt_residual_eq_lift {R S F : Type*} [CommRing R] [CommRing S] [CommSemiring F]
+    (P : Lift.Presentation R S) [Lift.IsPresentation P] (φ : R →+* F) (a : F)
+    {n μ : ℕ} (M : PolyMatrix S n μ) (z : PolyVec S μ) (y : PolyVec S n) (i : Fin n) :
+    evalAt φ a (P.rep ((M *ᵥ z) i - y i)).toPoly =
+      evalAt φ a (P.rowSum M z i - (P.rep (y i)).toPoly -
+        P.modulus.toPoly * P.quotient M z (M *ᵥ z) i) := by
+  rw [P.rowSum_eq_of_mulVec_eq (y := M *ᵥ z) rfl, sub_right_comm, add_sub_cancel_right,
+    sub_eq_add_neg, P.rep_add, P.rep_neg, sub_eq_add_neg]
 
 variable {R F : Type*} [Field R] [BEq R] [LawfulBEq R] [DecidableEq R] [Field F]
   {α : ℕ} (φ : R →+* F) (a : F)

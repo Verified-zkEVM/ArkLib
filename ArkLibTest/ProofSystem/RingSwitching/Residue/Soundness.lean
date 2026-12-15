@@ -13,6 +13,9 @@ import Mathlib.FieldTheory.Finite.Basic
 Over $\mathbb F_{17}$, the dimension-two residual is zero and the dimension-four residual
 is $X^3 + X$. The shared check passes at zero and at both roots of the smaller modulus.
 
+The probability examples use the noncomputable enumeration in `SampleableType.ofFintype`
+to sample the whole field and the four points $0, 1, 4, 13$.
+
 Parts of this file were produced with OpenAI Codex.
 -/
 
@@ -76,6 +79,28 @@ example :
   · simpa [ZMod.card] using uniform_error_le (φ := RingHom.id _) dimensions false_row
       Finset.univ_nonempty
   · norm_num
+
+open scoped ENNReal
+
+noncomputable local instance (S : Finset (ZMod 17)) [Nonempty ↥S] : SampleableType ↥S :=
+  SampleableType.ofFintype _
+
+local instance : Nonempty ↥(Finset.univ : Finset (ZMod 17)) :=
+  ⟨⟨0, Finset.mem_univ _⟩⟩
+
+example :
+    Pr{let a ← $ᵗ ↥(Finset.univ : Finset (ZMod 17))}[Vanishes (RingHom.id _) rows a] ≤
+      (3 : ℝ≥0∞) / 17 := by
+  simpa [ZMod.card] using pr_vanishes_le (φ := RingHom.id _) (S := Finset.univ)
+    dimensions false_row
+
+private def points : Finset (ZMod 17) := {0, 1, 4, 13}
+
+local instance : Nonempty ↥points := ⟨⟨0, by decide⟩⟩
+
+example : Pr{let a ← $ᵗ ↥points}[Vanishes (RingHom.id _) rows a] ≤ (3 : ℝ≥0∞) / 4 := by
+  have hc : points.card = 4 := by decide
+  simpa [hc] using pr_vanishes_le (φ := RingHom.id _) (S := points) dimensions false_row
 
 end RingSwitching.Residue.Test
 

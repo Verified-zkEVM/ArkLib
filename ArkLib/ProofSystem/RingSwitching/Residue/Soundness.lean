@@ -85,6 +85,18 @@ theorem uniform_error_le {D : ℕ} (hd : ∀ i, 2 ^ α i ≤ D) (hz : ∃ i, z i
     (fun _ ha => (Finset.mem_filter.mp ha).2)
   exact (div_le_div_iff_of_pos_right (Nat.cast_pos.mpr hS.card_pos)).mpr (Nat.cast_le.mpr hcard)
 
+open scoped ENNReal in
+/-- A uniform draw from a nonempty challenge set passes every row with probability at most
+$(D - 1) / |S|$ if some residual is nonzero and all row dimensions are at most `D`. -/
+theorem pr_vanishes_le {K : Type} [Field K] {φ : R →+* K} {S : Finset K} [SampleableType ↥S]
+    {D : ℕ} (hd : ∀ i, 2 ^ α i ≤ D) (hz : ∃ i, z i ≠ 0) :
+    Pr{let a ← $ᵗ ↥S}[Vanishes φ z a] ≤ ((D - 1 : ℕ) : ℝ≥0∞) / S.card := by
+  classical
+  rw [SampleableType.prEvent_uniformSample, Fintype.card_coe, Finset.univ_eq_attach,
+    Finset.filter_attach (Vanishes φ z), Finset.card_map, Finset.card_attach]
+  exact ENNReal.div_le_div_right (Nat.cast_le.mpr
+    (card_le hd hz (fun _ ha ↦ (Finset.mem_filter.mp ha).2))) _
+
 end RingSwitching.Residue
 
 namespace RingSwitching.Residue
