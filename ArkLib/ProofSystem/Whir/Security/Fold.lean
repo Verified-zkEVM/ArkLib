@@ -644,11 +644,11 @@ theorem foldRoundKnowledgeStateFunction_locallyBounded {ε : ℝ≥0∞}
     (hA : 2 ^ c + R.loss ≤ A) (hmca : R.McaBoundAt E.dom j d A ε)
     (hclaim : R.ClaimSoundness j) {L : ℕ}
     (hL : ∀ y, (candidates E.toEvaluableCode (j + 1) (A - R.loss) (word y)).card ≤ L) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
+    KnowledgeStateFunction.LocallyBounded
       (foldRoundKnowledgeStateFunction R E j d A word word' hd hcard hrow hN hword hA)
       ⟨uniformDraw (foldRoundSpec R)⟩ (foldRoundError R (foldChalError R ε L)) := by
   unfold foldRoundKnowledgeStateFunction
-  refine locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ ?_ _
+  refine locallyBounded_badEventsKnowledgeStateFunction _ _ _ _ _ ?_ _
   exact fun x => ⟨(prEvent_false _).le, fun pre _ msg =>
     ⟨prob_foldRoundBad_le R E j d A word hmca hclaim x (hL x) pre msg, fun _ _ => trivial⟩⟩
 
@@ -664,11 +664,11 @@ theorem foldRound_rbrKnowledgeSoundness {ε' : ℕ → ℕ → ℕ → ℝ≥0�
     (hrow : R.RowLiftCompat E j d) (hmca : R.McaBoundAt E.dom j d A ε)
     (hword : FoldWordCompat R E j word word') (hA : 2 ^ c + R.loss ≤ A) {L : ℕ}
     (hL : ∀ y, (candidates E.toEvaluableCode (j + 1) (A - R.loss) (word y)).card ≤ L) :
-    (oracleVerifier (foldRoundAt (B := B) R j)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (foldRoundAt (B := B) R j)).rbrKnowledgeSoundnessUsing
       (foldRel R E (j + 1) (A - R.loss) word) (fun _ _ => foldRel R E j A word')
       ⟨uniformDraw (foldRoundSpec R)⟩ (foldRoundError R (foldChalError R ε L)) := by
   have hN := hsec.nonExceptionalWitnessLift j d A
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+  exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨foldRoundKnowledgeStateFunction R E j d A word word' hd hcard hrow hN hword hA,
       foldRoundKnowledgeStateFunction_locallyBounded R E j d A word word' hd hcard hrow hN
         hword hA hmca (hsec.claimSoundness j) hL⟩
@@ -745,10 +745,10 @@ theorem foldLoopTailKnowledgeStateFunction_extractAlong (A : ℕ)
 `0`: the tail has no challenge. -/
 theorem foldLoopTailKnowledgeStateFunction_locallyBounded (A : ℕ)
     (word : FoldStmt R (0 + c) × B.Data → ι → Fin (2 ^ 0) → F) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes (foldLoopTailKnowledgeStateFunction R E A word)
+    KnowledgeStateFunction.LocallyBounded (foldLoopTailKnowledgeStateFunction R E A word)
       ⟨uniformDraw OracleProtocolSpec.done⟩ (fun _ => 0) := by
   unfold foldLoopTailKnowledgeStateFunction
-  exact locallyBoundedOfNodes_badEventsKnowledgeStateFunction (foldLoop (B := B) R 0) _ _
+  exact locallyBounded_badEventsKnowledgeStateFunction (foldLoop (B := B) R 0) _ _
     (fun _ => (.done : BadEventTree oracleRoles (foldLoopSpec R 0))) _ (fun _ => trivial) _
 
 variable [LinearOrder ι]
@@ -840,7 +840,7 @@ variable [SampleableType R.PreChal] [SampleableType R.Chal]
 /-- **The state function of the folding loop is locally bounded**, with the uniform sampler, error
 `0` at the pre-challenges and error `ε j + L j * claimDegree / |F|` at the challenge of round `j`
 (`foldLoopError`). The proof is
-`Choreo.locallyBoundedOfNodes_repeatDownKnowledgeStateFunction_uniform` over
+`Choreo.locallyBounded_repeatDownKnowledgeStateFunction_uniform` over
 `foldRoundKnowledgeStateFunction_locallyBounded` and the bound of the tail. -/
 theorem foldLoopKnowledgeStateFunction_locallyBounded (d : ℕ) (hd : d + 1 = 2 ^ c)
     (hcard : 2 ^ c ≤ Fintype.card ι) (k : ℕ) (thr : ℕ → ℕ)
@@ -855,12 +855,12 @@ theorem foldLoopKnowledgeStateFunction_locallyBounded (d : ℕ) (hd : d + 1 = 2 
     (hL : ∀ j : Fin k, ∀ y,
       (candidates E.toEvaluableCode ((j : ℕ) + 1) (thr ((j : ℕ) + 1)) (word ((j : ℕ) + 1) y)).card ≤
         L j) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
+    KnowledgeStateFunction.LocallyBounded
       (foldLoopKnowledgeStateFunction R E d hd hcard k thr hthr word hrow hN hword hA)
       ⟨uniformDraw (foldLoopSpec R k)⟩
       (foldLoopError R k fun j => foldChalError R (ε j) (L j)) := by
   unfold foldLoopKnowledgeStateFunction foldLoopError
-  refine locallyBoundedOfNodes_repeatDownKnowledgeStateFunction_uniform
+  refine locallyBounded_repeatDownKnowledgeStateFunction_uniform
     (T := fun j => FoldStmt R (j + c)) (B := fun _ => B)
     (W := fun j => Fin (2 ^ (j + c)) → F) (Wit := fun j => Fin (2 ^ (j + c)) → F)
     (p := fun _ => foldRoundSpec R) (q := OracleProtocolSpec.done)
@@ -898,12 +898,12 @@ theorem foldLoop_rbrKnowledgeSoundness {ε' : ℕ → ℕ → ℕ → ℝ≥0∞
     (hL : ∀ j : Fin k, ∀ y,
       (candidates E.toEvaluableCode ((j : ℕ) + 1) (thr ((j : ℕ) + 1)) (word ((j : ℕ) + 1) y)).card ≤
         L j) :
-    (oracleVerifier (foldLoop (B := B) R k)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (foldLoop (B := B) R k)).rbrKnowledgeSoundnessUsing
       (foldRel R E k (thr k) (word k)) (fun _ _ => foldLoopOutRel R E (thr 0) (word 0))
       ⟨uniformDraw (foldLoopSpec R k)⟩
       (foldLoopError R k fun j => foldChalError R (ε j) (L j)) := by
   have hN (j : Fin k) := hsec.nonExceptionalWitnessLift j d (thr j)
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+  exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨foldLoopKnowledgeStateFunction R E d hd hcard k thr hthr word hrow hN hword hA,
       foldLoopKnowledgeStateFunction_locallyBounded R E d hd hcard k thr hthr word hrow hN
         hword hA ε L hmca (fun j => hsec.claimSoundness j) hL⟩

@@ -282,10 +282,10 @@ theorem prob_positionsBad_le {δ : ℝ≥0∞}
 error `δ` at the challenge. -/
 theorem positionsKnowledgeStateFunction_locallyBounded {δ : ℝ≥0∞}
     (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ δ) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
+    KnowledgeStateFunction.LocallyBounded
       (positionsKnowledgeStateFunction O C' k' A' gword claims C₀ A vword)
       ⟨uniformDraw (positionsSpec C)⟩ (fun _ => δ) :=
-  locallyBoundedOfNodes_badEventsKnowledgeStateFunction
+  locallyBounded_badEventsKnowledgeStateFunction
     (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O) _ _
     (positionsBadEvents O C' k' A' gword claims C₀ A vword) _
     (fun x => ⟨prob_positionsBad_le O C' k' A' gword claims C₀ A vword hmiss x,
@@ -299,11 +299,11 @@ sampled positions all lie in that set is at most `δ`. The extractor is the iden
 theorem positions_rbrKnowledgeSoundness {δ : ℝ≥0∞}
     (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ δ) :
     (oracleVerifier
-      (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)).rbrKnowledgeSoundnessOfNodes
+      (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)).rbrKnowledgeSoundnessUsing
       (positionsInRel C' k' A' gword claims C₀ A vword)
       (fun _ _ => positionsOutRel C' k' A' gword claims C₀ vword)
       ⟨uniformDraw (positionsSpec C)⟩ (fun _ => δ) :=
-  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (positionsBadEvents O C' k' A' gword claims C₀ A vword) (fun _ _ w => w)
     (fun x => ⟨prob_positionsBad_le O C' k' A' gword claims C₀ A vword hmiss x,
       fun _ _ => trivial⟩)
@@ -366,18 +366,18 @@ theorem replyKnowledgeStateFunction_extractAlong (x : List ι × B.Data)
 /-- **The state function of `reply` is locally bounded**, with the uniform sampler and error `0`.
 The stage has no challenge. -/
 theorem replyKnowledgeStateFunction_locallyBounded :
-    KnowledgeStateFunction.LocallyBoundedOfNodes (replyKnowledgeStateFunction C₀ rel)
+    KnowledgeStateFunction.LocallyBounded (replyKnowledgeStateFunction C₀ rel)
       ⟨uniformDraw (replySpec F)⟩ (fun _ => 0) :=
-  locallyBoundedOfNodes_badEventsKnowledgeStateFunction (reply (B := B) C₀) rel _
+  locallyBounded_badEventsKnowledgeStateFunction (reply (B := B) C₀) rel _
     (fun _ => .message fun _ => .done) _ (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
 
 /-- **Round-by-round knowledge soundness of `reply`**, from any relation `rel` on the positions to
 the relation that forgets the announced symbols, with the uniform sampler and error `0`. The stage
 has no challenge and no check, and the extractor is the identity. -/
 theorem reply_rbrKnowledgeSoundness :
-    (oracleVerifier (reply (B := B) C₀)).rbrKnowledgeSoundnessOfNodes rel
+    (oracleVerifier (reply (B := B) C₀)).rbrKnowledgeSoundnessUsing rel
       (fun _ _ out w => rel (out.1.1, out.2) w) ⟨uniformDraw (replySpec F)⟩ (fun _ => 0) :=
-  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (fun _ => .message fun _ => .done)
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ => .message fun _ => .done)
     (fun _ _ w => w) (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
 
 end Reply

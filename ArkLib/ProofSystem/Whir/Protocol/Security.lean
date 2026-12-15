@@ -88,16 +88,16 @@ private theorem boundedUniform_bind {In Mid Out : OracleBundle} {X Y Z P Q R A B
     {G : (oracleVerifier s).KnowledgeStateFunction (W := fun _ _ => B) r (fun _ _ => m)}
     {H : (oracleVerifier t).KnowledgeStateFunction (W := fun _ _ => C) m (fun _ _ => z)}
     {e : ChallengeNode oracleRoles p → ℝ≥0∞} {f : ChallengeNode oracleRoles q → ℝ≥0∞}
-    (hg : ∀ u : HasUniformChallenges p, KnowledgeStateFunction.LocallyBoundedOfNodes G
+    (hg : ∀ u : HasUniformChallenges p, KnowledgeStateFunction.LocallyBounded G
       ⟨u.uniform.draw⟩ e)
-    (hh : ∀ u : HasUniformChallenges q, KnowledgeStateFunction.LocallyBoundedOfNodes H
+    (hh : ∀ u : HasUniformChallenges q, KnowledgeStateFunction.LocallyBounded H
       ⟨u.uniform.draw⟩ f)
     (u : UniformChallenges (p.append fun _ => q)) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes (bindKnowledgeStateFunction s t G H)
+    KnowledgeStateFunction.LocallyBounded (bindKnowledgeStateFunction s t G H)
       ⟨u.draw⟩ (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p (fun _ => q) e fun _ => f) := by
   obtain ⟨v, w, rfl⟩ := split_uniform p q u
   rw [UniformChallenges.draw_append]
-  exact locallyBoundedOfNodes_bindPathKnowledgeStateFunction (p₂ := fun _ => q)
+  exact locallyBounded_bindPathKnowledgeStateFunction (p₂ := fun _ => q)
     s (fun _ => t) _ _ G (fun _ => H) _ _ (hg ⟨v⟩) fun path => hh ⟨w path⟩
 
 /-- **The bounds of a telescope** from the threshold `Ain` of the first word: for each level, the
@@ -288,7 +288,7 @@ theorem whirLevelsKnowledgeStateFunction_locallyBounded {D Df : FinDomain} {k kf
     {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier}
     (Ls : Levels F D k C Df kf Cf) [HasUniformChallenges (whirLevelsSpec Ls)] (Ain : ℕ)
     (Ps : Ls.Bounds Ain) (es : WhirErrors) (hs : Ls.Secure Ain Ps es) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
+    KnowledgeStateFunction.LocallyBounded
       (whirLevelsKnowledgeStateFunction Ls Ain Ps es.mark hs.terminal)
       ⟨uniformDraw (whirLevelsSpec Ls)⟩ (whirLevelsRbrError Ls Ain Ps es) := by
   rename_i u
@@ -417,7 +417,7 @@ theorem whirRbrError_sum_le (W : WhirSpec F D k C) (P : WhirBounds W A) (es : Wh
 theorem whirKnowledgeStateFunction_locallyBounded (W : WhirSpec F D k C)
     [HasUniformChallenges (whirSpec W)] (P : WhirBounds W A) (es : WhirErrors)
     (hsec : WhirSecurity W P es) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
+    KnowledgeStateFunction.LocallyBounded
       (whirKnowledgeStateFunction W P es.mark hsec.terminal)
       ⟨uniformDraw (whirSpec W)⟩ (whirRbrError W P es) := by
   exact boundedUniform_bind (whirLevels W.levels) (closeStage W.close)
@@ -431,10 +431,10 @@ derived from the named state function `whirKnowledgeStateFunction` and its local
 path the errors sum to at most `whirErrorSum` (`whirRbrError_sum_le`). -/
 theorem whir_rbrKnowledgeSoundness (W : WhirSpec F D k C) [HasUniformChallenges (whirSpec W)]
     (P : WhirBounds W A) (es : WhirErrors) (hsec : WhirSecurity W P es) :
-    (oracleVerifier (whir W)).rbrKnowledgeSoundnessOfNodes (whirInRel C k A)
+    (oracleVerifier (whir W)).rbrKnowledgeSoundnessUsing (whirInRel C k A)
       (fun _ _ => whirOutRel W.close.terminalMode) ⟨uniformDraw (whirSpec W)⟩
       (whirRbrError W P es) := by
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+  exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨whirKnowledgeStateFunction W P es.mark hsec.terminal,
       whirKnowledgeStateFunction_locallyBounded W P es hsec⟩
 

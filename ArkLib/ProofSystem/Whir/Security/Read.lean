@@ -209,10 +209,10 @@ theorem readColumnsKnowledgeStateFunction_locallyBounded
     (hvword : ∀ (y : ReadStmt R × B.Data) (p : ι),
       vword y p = R.foldList (dom p) y.1.history (M.f y.2 p))
     (hgword : ReadWordCompat R gword) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
+    KnowledgeStateFunction.LocallyBounded
       (readColumnsKnowledgeStateFunction R dom C' A' gword C₀ k M vword hvword hgword)
       ⟨uniformDraw readSpec⟩ (fun _ => 0) :=
-  locallyBoundedOfNodes_badEventsKnowledgeStateFunction
+  locallyBounded_badEventsKnowledgeStateFunction
     (readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M) _ _ (fun _ => readBadEvents) _
     (fun _ => trivial) fun x tr w _ hout =>
       readColumns_knowledgeTerminal R dom C' A' gword C₀ k M vword hvword hgword x tr w hout
@@ -227,10 +227,10 @@ theorem readColumns_rbrKnowledgeSoundness
       vword y p = R.foldList (dom p) y.1.history (M.f y.2 p))
     (hgword : ReadWordCompat R gword) :
     (oracleVerifier
-      (readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M)).rbrKnowledgeSoundnessOfNodes
+      (readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M)).rbrKnowledgeSoundnessUsing
       (readInRel R C' A' gword C₀ vword) (fun _ _ => readOutRel R C' A' gword)
       ⟨uniformDraw readSpec⟩ (fun _ => 0) :=
-  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (fun _ => readBadEvents)
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ => readBadEvents)
     (fun _ _ w => w) (fun _ => trivial) fun x tr w _ hout =>
       readColumns_knowledgeTerminal R dom C' A' gword C₀ k M vword hvword hgword x tr w hout
 
