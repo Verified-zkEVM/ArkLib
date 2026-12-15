@@ -145,8 +145,8 @@ omit [Field F] in
 statement and the message to `finalMessageOutRel rel`, with the uniform sampler and error `0`. The
 extractor returns the clear message of the transcript. -/
 theorem finalMessage_rbrKnowledgeSoundness :
-    (oracleVerifier (finalMessage (c := c) (F := F) (B := B) (X := X))).rbrKnowledgeSoundnessUsing
-      rel (fun _ _ => finalMessageOutRel rel) ⟨uniformDraw (finalMessageSpec F c)⟩
+    (oracleVerifier (finalMessage (c := c) (F := F) (B := B) (X := X))).rbrKnowledgeSoundness
+      rel (fun _ _ => finalMessageOutRel rel)
       (fun _ => 0) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ => .message fun _ => .done)
     (fun _ tr _ => tr.1) (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
@@ -221,8 +221,8 @@ theorem finalCheckKnowledgeStateFunction_locallyBounded :
 `finalCheckOutRel Q`, with the uniform sampler and error `0`. The check supplies the pending claims
 of the input relation, and the extractor is the identity. -/
 theorem finalCheck_rbrKnowledgeSoundness :
-    (oracleVerifier (finalCheck (c := c) (F := F) (B := B) (W := W))).rbrKnowledgeSoundnessUsing
-      (finalCheckInRel Q) (fun _ _ => finalCheckOutRel Q) ⟨uniformDraw finalCheckSpec⟩
+    (oracleVerifier (finalCheck (c := c) (F := F) (B := B) (W := W))).rbrKnowledgeSoundness
+      (finalCheckInRel Q) (fun _ _ => finalCheckOutRel Q)
       (fun _ => 0) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ => finalCheckBadEvents)
     (fun _ _ w => w) (fun _ => trivial) fun x tr w hchk hout =>
@@ -321,9 +321,9 @@ theorem finalCheckBatched_rbrKnowledgeSoundness (hB : B.IsZeroEvading)
     (hreach : ∀ (cls : Fin t → LinearClaim F c) (msg : Fin (2 ^ c) → F),
       B.Reachable fun i => (cls i).error msg) :
     (oracleVerifier
-      (finalCheckBatched (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundnessUsing
+      (finalCheckBatched (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundness
       (finalCheckBatchedInRel Q) (fun _ _ => finalCheckOutRel Q)
-      ⟨uniformDraw (batchSeedSpec C)⟩ (fun _ => evasionError B) :=
+      (fun _ => evasionError B) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (finalCheckBatchedBadEvents B)
     (fun _ _ w => w)
     (fun x => ⟨prob_finalCheckBatchedBad_le B hB x (hreach _ _), fun _ _ => trivial⟩)
@@ -424,9 +424,9 @@ theorem finalCheckBatchedOfList_rbrKnowledgeSoundness (hB : B.IsZeroEvading)
     (hreach : ∀ (cls : { cls : List (LinearClaim F c) // cls.length ≤ t })
       (msg : Fin (2 ^ c) → F), B.Reachable fun i => (LinearClaim.nth cls.val i).error msg) :
     (oracleVerifier
-      (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundnessUsing
+      (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundness
       (finalCheckBatchedOfListInRel Q) (fun _ _ => finalCheckOutRel Q)
-      ⟨uniformDraw (batchSeedSpec C)⟩ (fun _ => evasionError B) :=
+      (fun _ => evasionError B) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (finalCheckBatchedOfListBadEvents B) (fun _ _ w => w)
     (fun x => ⟨prob_finalCheckBatchedOfListBad_le B hB x (hreach _ _), fun _ _ => trivial⟩)
@@ -521,9 +521,9 @@ the error `(B cls.length).evasionProbBound` at the seed. -/
 theorem finalCheckBatchedFor_rbrKnowledgeSoundness (hB : (B cls.length).IsZeroEvading)
     (hreach : ∀ msg : Fin (2 ^ c) → F, (B cls.length).Reachable fun i => (cls.get i).error msg) :
     (oracleVerifier
-      (finalCheckBatchedFor (c := c) (O := O) (W := W) B cls)).rbrKnowledgeSoundnessUsing
+      (finalCheckBatchedFor (c := c) (O := O) (W := W) B cls)).rbrKnowledgeSoundness
       (finalCheckBatchedForInRel cls Q) (fun _ _ => finalCheckOutRel Q)
-      ⟨uniformDraw (batchSeedSpec (C cls.length))⟩ (fun _ => evasionError (B cls.length)) :=
+      (fun _ => evasionError (B cls.length)) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (finalCheckBatchedForBadEvents B cls) (fun _ _ w => w)
     (fun x => ⟨prob_finalCheckBatchedForBad_le B cls hB x (hreach _), fun _ _ => trivial⟩)
@@ -547,9 +547,9 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] {deg d : ℕ}
 Sum-check loop `S.sumcheckWith D C n` (`tail_eq_sumcheckWith`), so the knowledge theorem of the loop
 applies with the same relations, the uniform sampler, and the errors `C.sumcheckRbrError n`. -/
 theorem tail_rbrKnowledgeSoundness (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) (n : ℕ) :
-    (Choreo.oracleVerifier (tail S D C n)).rbrKnowledgeSoundnessUsing
+    (Choreo.oracleVerifier (tail S D C n)).rbrKnowledgeSoundness
       (fun c (_ : Unit) => c ∈ S.language D n) (fun _ _ out (_ : Unit) => out ∈ S.language D 0)
-      ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) := by
+      (C.sumcheckRbrError n) := by
   rw [tail_eq_sumcheckWith]
   exact S.sumcheckWith_rbrKnowledgeSoundness D C n
 
@@ -748,8 +748,8 @@ theorem terminalKnowledgeStateFunction_locallyBounded :
 `Q ∧ cl.Holds msg` in the deferred mode and `Q` in the direct mode. -/
 theorem terminal_rbrKnowledgeSoundness :
     (oracleVerifier
-      (terminal (c := c) (F := F) (B := B) (W := W) mode)).rbrKnowledgeSoundnessUsing
-      (terminalInRel Q) (fun _ _ => terminalOutRel mode Q) ⟨uniformDraw finalCheckSpec⟩
+      (terminal (c := c) (F := F) (B := B) (W := W) mode)).rbrKnowledgeSoundness
+      (terminalInRel Q) (fun _ _ => terminalOutRel mode Q)
       (fun _ => 0) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ => finalCheckBadEvents)
     (fun _ _ w => w) (fun _ => trivial) fun x tr w hchk hout =>

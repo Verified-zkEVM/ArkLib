@@ -17,9 +17,9 @@ public import ArkLib.ToCompPoly.Univariate.Primitive
 # Knowledge soundness of the generic WHIR protocol with a measured extractor
 
 This module proves that the verifier of the generic WHIR protocol `whir`
-(`ArkLib.ProofSystem.Whir.Protocol.Chain`) is classically knowledge sound with a straight-line
-extractor (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`), with every challenge drawn
-uniformly. It follows the pattern of FRI ([BCFW25]): the extractor is the straight-line extractor
+(`ArkLib.ProofSystem.Whir.Protocol.Chain`) is non-adaptively knowledge sound with a straight-line
+extractor (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`), with every challenge
+drawn uniformly. It follows the pattern of FRI ([BCFW25]): the extractor is the straight-line extractor
 of a measured knowledge state function, and its program runs the stage programs of the state
 function along the transcript.
 
@@ -76,9 +76,17 @@ on the selected path. The declared read price covers one lookup, independent of 
   For loss `l`, at most `(N + l).choose l` trials read a matrix and all right-hand sides,
   charging one tick per entry before the scalar operations of simultaneous Gaussian elimination.
   The budget also covers the encoding multiply-adds, agreement tests, virtual symbol reads,
-  fold lookups, folded message comparisons and any zero-padding checks. The model counts one
-  lookup per folding output symbol. It excludes the internals of supplied evaluators and virtual
-  reads, index operations, list construction and control flow.
+  fold lookups, folded message comparisons and any zero-padding checks.
+* **What the budget does not charge.** The budget counts the instructions of a declared
+  instruction set. It is not a running time: in the terms of
+  `docs/design/03a-extractor-efficiency.md` it is a selected-operation certificate. The `nodeRead`
+  coordinate counts calls to the folding rule, one per folded symbol in `.fold` and in
+  `.positions`. No other WHIR instruction charges `nodeRead`, and the work inside the rule is not
+  charged. The budget also leaves out the work inside supplied evaluators, the virtual reads
+  (each folds a column through the history again), the computation of the next claim at each
+  seam (free in `Choreo.bindMeasuredStages`), index operations, list construction and control
+  flow. A protocol with no fold round therefore has budget zero. At fixed loss the budget is
+  polynomial in `|ι|`, `2 ^ k` and `2 ^ c`.
 * **Computability.** The extractor `whirExtract` is computable. The state function carries the
   proof `WhirTerminal` and the predicate `Marks`. Lean erases both during compilation. The
   resource theorems use `WhirErrors` for the probability bounds.
@@ -356,8 +364,8 @@ theorem whirStraightLineProgram_costAtMost (W : WhirSpec F D k C) (P : WhirBound
 /-! ## Knowledge soundness -/
 
 /-- **Knowledge soundness of WHIR with a measured extractor.** The verifier of `whir`, with every
-challenge drawn uniformly, is classically knowledge sound from `whirInRel` to every output relation
-that implies `whirOutRel`, for every output decoder `dec`, with the straight-line extractor
+challenge drawn uniformly, is non-adaptively knowledge sound from `whirInRel` to every output
+relation that implies `whirOutRel`, for every output decoder `dec`, with the straight-line extractor
 `whirStraightLineExtractor`. The error is the largest sum of the errors `whirRbrError` along a path
 of `whirSpec`. The extractor returns the run of `whirStraightLineProgram`, and every execution path
 of that program costs at most `whirExtractCostBound`. -/
