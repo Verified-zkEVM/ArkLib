@@ -26,9 +26,19 @@ linear claim on the folded message, committed as the new word. It runs, in order
 The level is the script `levelStep L`, in the `protocol` notation. Its statement is the claim,
 its oracle is the word, and the prover's state is the message.
 
-The ordinary transition follows [ACFY24], Construction 5.1. In count mode the position
-draw determines the arity. The transcript contains one common seed. For a family of
-different seed spaces, the verifier projects that seed into the space at the actual count.
+The ordinary transition reschedules [ACFY24], Construction 5.1, in three ways. Construction 5.1
+draws the positions and the batching seed in one challenge, and the level draws them as two
+challenges. Construction 5.1 reads the old word in the decision phase, after all public moves,
+and the level reads it between the two draws. With `ReplyMode.announce`, the prover's reply also
+comes between the two draws. For the ACFY24 parameters, `ACFY24.deferredWhir_decision`
+(`Instances/ACFY24Reschedule.lean`) proves that the two orders make the same decision and give
+the same outputs. For ordinary binary-affine levels, `levelStepDeferredRead_eval`
+(`Instances/BinaryAffine/Reschedule.lean`) proves the same for the deferred read. No lemma
+covers `overflowStep` or `closeStage` yet.
+
+In count mode the position draw determines the arity. The transcript contains one common seed.
+For a family of different seed spaces, the verifier projects that seed into the space at the
+actual count.
 Only the projected seed appears in the corresponding standalone `batchSeedFor` transcript.
 No instance uses count mode yet: the ACFY24 and binary-affine instances batch with `ofList` or
 `exact`.

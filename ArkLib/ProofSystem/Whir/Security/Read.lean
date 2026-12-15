@@ -50,8 +50,8 @@ for the pending claims of the output, which include the new claims of the read. 
 ## Implementation notes
 
 * **The `MultiCandidate` disjunct.** On an input with two candidates the relations of this file
-  hold at every witness, so the theorems here say nothing about such an input. The level proof
-  discharges the disjunct at the out-of-domain sample (see the implementation notes of
+  hold at every witness. The theorems here therefore say nothing about such an input. The level
+  proof discharges the disjunct at the out-of-domain sample (see the implementation notes of
   `Security/Candidates.lean`).
 * **The bit count of the claims.** The statement `ReadStmt R` carries claims on the `c` message bits
   of the round `R : FoldingRound F ι c`. The relations need claims on `k' + c'` bits, which is the
