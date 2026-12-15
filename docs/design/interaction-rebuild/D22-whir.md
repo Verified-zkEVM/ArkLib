@@ -131,18 +131,25 @@ the old and new oracles.
 
 | Stage | Nodes | Parameter |
 |---|---|---|
-| `foldRound R` | message (codec), challenge | folding round |
+| `foldRound R` | pre-challenge, message (codec), challenge | folding round |
 | `commit` | oracle, overflow message | next evaluable code |
 | `oodBlock P s` | challenge tuple, answer tuple | out-of-domain sample |
 | `oodSeq P s` | `s` × (challenge, answer) | out-of-domain sample |
 | `positions S` | challenge | position sampler |
-| `reply Q` | message | expected symbols or introductory quadratic |
+| `reply Q` | message | expected symbols; introductory quadratic (Flock, PR 9) |
 | `batchSeed B` | challenge | batching schedule |
 | `readColumns` | verifier queries | virtual fold of the read columns |
 | `finalMessage` | message | |
 | `finalCheck` | verifier step, optional challenge | per query or combined |
 | `tail` | `Sumcheck.Summand.sumcheckWith` (`CodecLoop.lean:156`) | codec |
 | `terminal` | verifier step | direct sum or deferred weight |
+
+Every `foldRound` has a pre-challenge node, because `FoldingRound` (#1817) gives every round
+one. Only the equal-degree affine fold draws a real pre-challenge; for the scalar and affine folds
+`PreChal = PUnit`, and each round has one verifier move more than Construction 5.1 and leanVM. The
+node has error zero. A later change makes the pre-challenge optional in `FoldingRound` and drops
+the node where it is `PUnit`. The `reply` stage implements the expected symbols; the introductory
+quadratic of Flock comes with the Flock instance in PR 9.
 
 A system is a list of stages per level, composed with `Choreo` bind and `repeatUp`:
 
@@ -253,10 +260,12 @@ protocol items PRs 3 to 6.
    `OracleMap` of committed oracles, as in batched FRI). Ring switching, BitZ, base-to-extension
    embeddings, stacking and claim batching are reductions before it.
 8. **Exactness.** Each instance models its verifier's transcript as the code runs it: stage
-   order, samplers and coefficients. Where a stage reads columns at a different point than the
-   paper or the code, the instance states it as a rescheduling and proves that the transcript
-   and the decision agree. The folded query domain stays separate from the next commitment
-   domain. Hashing, nonce placement and grinding stay in the Fiat–Shamir compiler.
+   order, samplers and coefficients. One exception is the pre-challenge node of every folding
+   round (section 4): it is a `PUnit` move for the scalar and affine folds, with error zero, until
+   `FoldingRound` makes the pre-challenge optional. Where a stage reads columns at a different
+   point than the paper or the code, the instance states it as a rescheduling and proves that the
+   transcript and the decision agree. The folded query domain stays separate from the next
+   commitment domain. Hashing, nonce placement and grinding stay in the Fiat–Shamir compiler.
 9. **Bit order.** Row bits are the lowest bits and are folded first. A system with another
    row layout (contiguous coefficient blocks, prefix or suffix layouts) is stated through a
    reindexing of the message and the weight table together, with a proved invariance of the
