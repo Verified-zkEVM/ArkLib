@@ -5,7 +5,9 @@ Authors: Nico Arqueros
 -/
 module
 
+public import ArkLib.Data.Lattices.CyclotomicRing.NormBounds.Basic
 public import ArkLib.ProofSystem.RingSwitching.Packing.Batching
+public import ArkLib.ProofSystem.Sumcheck.Basic
 
 /-!
 # Balanced digit range checks
@@ -14,6 +16,10 @@ A product tree pairs each digit $j$ with $-(j+1)$. The weighted sum interpolates
 values after evaluating the entire tree separately at each Boolean point.
 The alphabet is the image of the integer interval in the field, so the result also
 applies when distinct digits coincide in small characteristic.
+
+A degree-bounded polynomial represents the range sum in Sum-check if its Boolean
+evaluations agree with the weighted residuals. Over a prime field, vanishing on a
+distinct evaluation tree bounds the centered integer representative of each entry.
 
 ## References
 
@@ -134,6 +140,15 @@ theorem rangeSum_eq (b : Base) (w : (Fin n → Fin 2) → E) (τ : Fin n → E) 
       ∑ x : Fin n → Fin 2, eqTilde (x : Fin n → E) τ * residual b (w x) := by
   simp only [rangeSum, eqTilde_eq_prod]
 
+/-- Agreement at Boolean points suffices to present the range sum as a Sum-check claim. -/
+theorem mem_sumcheckLang_iff_rangeSum_eq {deg : ℕ} (b : Base) (w : (Fin n → Fin 2) → E)
+    (τ : Fin n → E) (p : Sumcheck.Input E deg n)
+    (hp : ∀ x : Fin n → Fin 2, p.val.eval ((fun i : Fin 2 ↦ (i : E)) ∘ x) =
+      eqTilde (x : Fin n → E) τ * residual b (w x)) (t : E) :
+    (t, p) ∈ Sumcheck.sumcheckLang deg (fun i : Fin 2 ↦ (i : E)) n ↔
+      rangeSum b w τ = t := by
+  simp only [Sumcheck.sumcheckLang, Set.mem_ofPred_eq, hp, rangeSum_eq]
+
 section Field
 
 variable {F : Type} [Field F]
@@ -182,5 +197,24 @@ theorem pr_rangeSum_eq_zero_le [Fintype F] [SampleableType F]
   rfl
 
 end Field
+
+/-- A balanced digit has a centered representative of magnitude at most half the base,
+even if several digits represent the same residue. -/
+theorem Balanced.valMinAbs_natAbs_le {q : ℕ} {b : Base} {x : ZMod q} (h : Balanced b x) :
+    x.valMinAbs.natAbs ≤ b.size / 2 := by
+  rcases h with ⟨j, hj, rfl | rfl⟩
+  · exact (ArkLib.Lattices.CyclotomicModulus.valMinAbs_natAbs_le (j : ℤ) (by simp)).trans
+      (by simpa using hj.le)
+  · exact (ArkLib.Lattices.CyclotomicModulus.valMinAbs_natAbs_le (-↑(j + 1 : ℕ)) (by simp)).trans
+      (by simpa only [Int.natAbs_neg, Int.natAbs_natCast] using Nat.succ_le_of_lt hj)
+
+/-- Vanishing on a distinct tree bounds the centered digits read through any index map.
+Multiple digit positions may read the same entry. -/
+theorem valMinAbs_natAbs_le_of_vanishes {q : ℕ} [Fact (Nat.Prime q)] {U : Type*} {d : ℕ}
+    (b : Base) (table : (Fin n → Fin 2) → ZMod q) (loc : U × Fin d → Fin n → Fin 2)
+    (tree : NestedEvaluationTree (ZMod q) n (fun _ ↦ 2)) (hd : tree.IsDistinct)
+    (hv : tree.Vanishes (rangeSum b table)) :
+    ∀ u a, (table (loc (u, a))).valMinAbs.natAbs ≤ b.size / 2 :=
+  fun u a ↦ (balanced_of_vanishes b table tree hd hv (loc (u, a))).valMinAbs_natAbs_le
 
 end VanishingCheck.DigitRange

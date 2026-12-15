@@ -64,10 +64,14 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 - [Digit range](../../../ArkLib/ProofSystem/VanishingCheck/DigitRange.lean) pairs the
   roots of the balanced alphabet as in (79). Products are evaluated at Boolean
   positions before interpolation. For (80), one invalid digit bounds the passing
-  probability by the number of variables divided by the field size. Distinct binary
-  branches at every level suffice to recover the pointwise range statement in
-  Lemma 10.37(i). This assumes the weighted identities on the tree. The individual
-  sum-check stages and their extraction costs remain open.
+  probability by the number of variables divided by the field size. When (80) holds on
+  every path and the two branches at each node have distinct labels, interpolation
+  gives the pointwise range statement in Lemma 10.37(i). For a sum-check input whose
+  Boolean evaluations are the weighted residuals, membership in `Sumcheck.sumcheckLang`
+  is equivalent to the claimed value of the range sum.
+  Under the same hypotheses over a prime field, each selected centered
+  digit has absolute value at most half the alphabet size. The individual sum-check stages
+  and their extraction costs remain open.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean)
   relates a block to VCVio's block finder: a family of `1 + ∑ u, (k u - 1)` points is a star
   exactly when its image is a block star (`isBlockSpecialSoundFamily_iff_isBlockSpecialSound`),
