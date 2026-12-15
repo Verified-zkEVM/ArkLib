@@ -19,8 +19,8 @@ Sum-check on the remaining variables, and ends with a final claim. This module s
 knowledge soundness of each closing stage of `Stage/Final.lean`.
 
 * `finalMessage` sends the message. The extractor reads it from the transcript.
-* `finalCheck` checks every pending claim on the message. The check is the knowledge of the input
-  relation, so the stage has error `0`.
+* `finalCheck` checks every pending claim on the message. The stage draws no challenge, and a
+  message that passes the check satisfies the input relation, so the stage has error `0`.
 * `finalCheckBatched`, `finalCheckBatchedOfList` and `finalCheckBatchedFor` check the combination of
   the pending claims. The message is fixed before the seed is drawn, so the one bad event is that
   the message fails a pending claim and satisfies the combined claim. The error is
@@ -693,8 +693,9 @@ claim, so the output relation asks `Q` and that the claim holds on the message. 
 the verifier has checked the claim, so the output relation asks `Q` only. -/
 def terminalOutRel : (LinearClaim F c × (Fin (2 ^ c) → F)) × B.Data → W → Prop :=
   fun out w =>
-    if mode = TerminalMode.deferred then Q out.1.1 out.1.2 out.2 w ∧ out.1.1.Holds out.1.2
-    else Q out.1.1 out.1.2 out.2 w
+    match mode with
+    | .direct => Q out.1.1 out.1.2 out.2 w
+    | .deferred => Q out.1.1 out.1.2 out.2 w ∧ out.1.1.Holds out.1.2
 
 /-- **The terminal condition of `terminal`.** If every check holds and the output witness satisfies
 `terminalOutRel`, then it satisfies `terminalInRel`. In the deferred mode the output relation is the
@@ -712,12 +713,12 @@ theorem terminal_knowledgeTerminal (x : (LinearClaim F c × (Fin (2 ^ c) → F))
   rw [eval_terminal] at hchk hout
   left
   unfold terminalOutRel at hout
-  split at hout
-  · exact hout
-  · rename_i hd
-    have h : mode = TerminalMode.deferred ∨ cl.Holds m :=
+  cases mode with
+  | direct =>
+    have h : TerminalMode.direct = TerminalMode.deferred ∨ cl.Holds m :=
       of_decide_eq_true (hchk _ (List.mem_singleton_self _))
-    exact ⟨hout, h.resolve_left hd⟩
+    exact ⟨hout, h.resolve_left nofun⟩
+  | deferred => exact hout
 
 /-- **The state function of `terminal`**, from `terminalInRel Q` to `terminalOutRel mode Q`: the
 bad-event state function with no bad event, whose leaf is the identity. -/
