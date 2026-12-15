@@ -14,6 +14,9 @@ The prover sends the supported coefficients after the last folding round. The ve
 sampled word positions against the whole polynomial and passes the low part to the optional
 Sum-check and terminal check.
 
+No instance uses the Sum-check tail or extra coefficients (`ℓ > 0`) yet: the ACFY24 and
+binary-affine instances close with `TailMode.none` and `ℓ = 0`.
+
 ## Main definitions
 
 * `Whir.CloseSpec` describes the folding rounds, coefficient counts and terminal modes.
