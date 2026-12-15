@@ -148,7 +148,8 @@ theorem finalMessage_rbrKnowledgeSoundness :
     (oracleVerifier (finalMessage (c := c) (F := F) (B := B) (X := X))).rbrKnowledgeSoundness
       rel (fun _ _ => finalMessageOutRel rel)
       (fun _ => 0) :=
-  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ => .message fun _ => .done)
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
+    (fun _ => .message fun _ => .done)
     (fun _ tr _ => tr.1) (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
 
 end Message

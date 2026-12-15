@@ -19,9 +19,9 @@ public import ArkLib.ToCompPoly.Univariate.Primitive
 This module proves that the verifier of the generic WHIR protocol `whir`
 (`ArkLib.ProofSystem.Whir.Protocol.Chain`) is non-adaptively knowledge sound with a straight-line
 extractor (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`), with every challenge
-drawn uniformly. It follows the pattern of FRI ([BCFW25]): the extractor is the straight-line extractor
-of a measured knowledge state function, and its program runs the stage programs of the state
-function along the transcript.
+drawn uniformly. It follows the pattern of FRI ([BCFW25]): the extractor is the straight-line
+extractor of a measured knowledge state function, and its program runs the stage programs of the
+state function along the transcript.
 
 The measured state function `whirMeasuredKnowledgeStateFunction` is `whirKnowledgeStateFunction`
 (`ArkLib.ProofSystem.Whir.Protocol.Security`) with stage programs over the arithmetic instruction
