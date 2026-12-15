@@ -57,6 +57,16 @@ accessors of the same relation.
   `C.interleavedWord k` carries one to the other, and it is injective when `C.enc` is.
 * **Computable list.** `candidates` filters the finite type of messages, so it is computable
   when the field and the domain are finite and equality in the field is decidable.
+* **Differences from [ACFY24].** The candidate lists differ from the state function of Theorem 5.2
+  in three ways. Agreement is counted per whole column on `ι` at every fold level, where Theorem
+  5.2 lists codewords pointwise on `L ^ (2 ^ s)`. The thresholds are absolute counts of agreeing
+  positions, and each fold round lowers them by `R.loss`. The stage theorems prove round-by-round
+  knowledge soundness, which is stronger than the round-by-round soundness of Theorem 5.2.
+* **Where `MultiCandidate` is discharged.** On an input with two candidates, the disjunct
+  `MultiCandidate` makes a stage relation hold at every witness, so a stage theorem alone says
+  nothing about such an input. The disjunct enters at `oodOutRel` (`Security/Sample.lean`). The
+  level proof charges it to the collision event of the out-of-domain sample, or rules it out by a
+  list bound of one, and the relation `wordRel` of a whole level has no such disjunct.
 
 ## References
 
