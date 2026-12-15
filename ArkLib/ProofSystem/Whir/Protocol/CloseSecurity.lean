@@ -321,7 +321,11 @@ the code with the field values of the stage. The folding round has claim soundne
 correlated agreement bound and a supported witness lift at every round. Each fold has a
 bounded candidate list. The sampler misses with probability at most `missErr`. In
 the batched mode the schedule is zero evading and accepts the padded error vectors of the read
-claims on the sent message. -/
+claims on the sent message.
+
+With `S.ℓ > 0`, the field `lift` asks for `SupportedLift` at partial width, which the affine folds
+can fail (see `CloseSpec.ℓ`). For such a stage with an affine fold this structure may have no
+inhabitant, and the security theorems then say nothing. -/
 structure CloseSecurity (S : CloseSpec F k C) (P : CloseBounds S A) (e : StageErrors) : Prop where
   /-- Enough positions agree after each fold to decode despite the possible losses. -/
   threshold : ∀ j < k, 2 ^ S.p + S.R.loss ≤ P.thr j

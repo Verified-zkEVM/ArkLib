@@ -178,7 +178,14 @@ structure CloseSpec (F : Type) [Field F] {ι : Type} (k : ℕ) {n : ℕ} (C : Ev
   p : ℕ := n
   /-- Working rows include the low coefficients of the committed word. -/
   width : n ≤ p := by exact le_rfl
-  /-- Number of extra coefficients transmitted with the low coefficients. -/
+  /-- Number of extra coefficients transmitted with the low coefficients. With `ℓ > 0` the
+  verifier does not check that the folded rows stay within the committed support, and
+  `CloseSecurity.lift` asks for `SupportedLift` at partial width. The affine folds can fail it:
+  `not_supportedLift` in `ArkLibTest.ProofSystem.Whir.Protocol.Close` proves the failure for a
+  six-point stage with `k = 1` and `ℓ = 1`. In that test the word `badWord` agrees with no
+  codeword on three of the six points (`few_agreements`), and the direct check accepts it for
+  every fold challenge and every constant position draw. No security theorem covers such a stage
+  with an affine fold. -/
   ℓ : ℕ := 0
   /-- All transmitted coefficients fit in the working row. -/
   size : 2 ^ n + ℓ ≤ 2 ^ p := by exact le_rfl
