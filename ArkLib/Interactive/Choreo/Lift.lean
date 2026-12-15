@@ -55,9 +55,9 @@ The lift is built from three smaller combinators, each with its own laws.
   `OracleVerifier.liftContext` of the oracle verifier of `s` along `L.toOracleStatementLens`.
 * `Choreo.oracleReduction_liftContext_runOutcome`: the run of the lifted oracle reduction is the
   run of the lifted verifier against `Generic.ProverStrategy.liftContext` of the prover of `s`.
-* `Choreo.liftContext_soundness`, `Choreo.liftContext_rbrSoundness`,
-  `Choreo.liftContext_rbrKnowledgeSoundness`, `Choreo.liftContext_completeness`: security of the
-  lifted oracle reduction from security of the inner one, through the transfer theorems of
+* `Choreo.liftContext_nonAdaptiveSoundness`, `Choreo.liftContext_rbrSoundnessUsing`,
+  `Choreo.liftContext_rbrKnowledgeSoundnessPrefixDraw`, `Choreo.liftContext_completeness`: security
+  of the lifted oracle reduction from security of the inner one, through the transfer theorems of
   `ArkLib.Interactive.Oracle.LiftContext`.
 * `Choreo.PerfectlyComplete.liftState`, `Choreo.PerfectlyComplete.liftContext` and their
   `_induced` forms: perfect completeness of the lifts, in both modes.
@@ -649,7 +649,8 @@ variable {In In' Out : OracleBundle} {OuterIn InnerIn OuterOut InnerOut W P W' Q
 /-- **Soundness of a lifted script.** Let the oracle verifier of `s` be sound with error `ε`. Let
 the statement lens of `L` be sound for the outputs that the verifier of `s` can return. Then the
 oracle verifier of the lifted script is sound with the same error. -/
-theorem liftContext_soundness (s : InnerIn → Choreo .oracle (.base In') Out P Q InnerOut p)
+theorem liftContext_nonAdaptiveSoundness
+    (s : InnerIn → Choreo .oracle (.base In') Out P Q InnerOut p)
     (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles p))
     {outerLanguage : Set (OuterIn × In.Data)} {innerLanguage : Set (InnerIn × In'.Data)}
@@ -657,16 +658,17 @@ theorem liftContext_soundness (s : InnerIn → Choreo .oracle (.base In') Out P 
     {innerOutputLanguage : Set (OracleVerifier.Output InnerOut Out)} {ε : ℝ≥0∞}
     (hlens : (L.toOracleStatementLens p Out).toStatementLens.IsSound outerLanguage innerLanguage
       outerOutputLanguage innerOutputLanguage (oracleVerifier s).Compatible)
-    (h : (oracleVerifier s).soundness oracle innerLanguage innerOutputLanguage ε) :
-    (oracleVerifier (liftContext s L)).soundness oracle outerLanguage outerOutputLanguage ε :=
-  ((oracleVerifier_liftContext_agrees s L).oracleVerifier_soundness_iff oracle _ _ ε).mpr
-    (OracleVerifier.liftContext_soundness _ _ oracle hlens h)
+    (h : (oracleVerifier s).nonAdaptiveSoundness oracle innerLanguage innerOutputLanguage ε) :
+    (oracleVerifier (liftContext s L)).nonAdaptiveSoundness oracle outerLanguage
+      outerOutputLanguage ε :=
+  ((oracleVerifier_liftContext_agrees s L).oracleVerifier_nonAdaptiveSoundness_iff oracle _ _ ε).mpr
+    (OracleVerifier.liftContext_nonAdaptiveSoundness _ _ oracle hlens h)
 
 /-- **Round-by-round soundness of a lifted script.** Let the oracle verifier of `s` be
 round-by-round sound with the draw `draw` and error `ε`. Let the statement lens of `L` be sound for
 the outputs that the verifier of `s` can return. Then the oracle verifier of the lifted script is
 round-by-round sound with the same draw and error. -/
-theorem liftContext_rbrSoundness (s : InnerIn → Choreo .oracle (.base In') Out P Q InnerOut p)
+theorem liftContext_rbrSoundnessUsing (s : InnerIn → Choreo .oracle (.base In') Out P Q InnerOut p)
     (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q)
     {outerLanguage : Set (OuterIn × In.Data)} {innerLanguage : Set (InnerIn × In'.Data)}
     {outerOutputLanguage : Set (OracleVerifier.Output OuterOut Out)}
@@ -675,10 +677,10 @@ theorem liftContext_rbrSoundness (s : InnerIn → Choreo .oracle (.base In') Out
     {ε : ChallengeNode oracleRoles p → ℝ≥0∞}
     (hlens : (L.toOracleStatementLens p Out).toStatementLens.IsSound outerLanguage innerLanguage
       outerOutputLanguage innerOutputLanguage (oracleVerifier s).Compatible)
-    (h : (oracleVerifier s).rbrSoundness innerLanguage innerOutputLanguage draw ε) :
-    (oracleVerifier (liftContext s L)).rbrSoundness outerLanguage outerOutputLanguage draw ε :=
-  ((oracleVerifier_liftContext_agrees s L).rbrSoundness_iff _ _ draw ε).mpr
-    (OracleVerifier.liftContext_rbrSoundness _ _ hlens h)
+    (h : (oracleVerifier s).rbrSoundnessUsing innerLanguage innerOutputLanguage draw ε) :
+    (oracleVerifier (liftContext s L)).rbrSoundnessUsing outerLanguage outerOutputLanguage draw ε :=
+  ((oracleVerifier_liftContext_agrees s L).rbrSoundnessUsing_iff _ _ draw ε).mpr
+    (OracleVerifier.liftContext_rbrSoundnessUsing _ _ hlens h)
 
 /-- **Round-by-round knowledge soundness of a lifted script.** Let the oracle verifier of `s` be
 round-by-round knowledge sound with the draw `draw` and error `ε`. The extractor lens is built from
@@ -692,7 +694,7 @@ the terminal witness into the extracted input witness. Given a valid inner input
 establish outer input validity for every terminal witness. This holds when input validity ignores
 the component, or when inner validity implies the condition on it. Otherwise the carried
 component needs a type that certifies its condition, or a reconstruction from the public input. -/
-theorem liftContext_rbrKnowledgeSoundness
+theorem liftContext_rbrKnowledgeSoundnessPrefixDraw
     {OuterWitIn : OuterIn × In.Data → Type} {InnerWitIn : InnerIn × In'.Data → Type}
     {OuterWitOut : OuterIn × In.Data → OracleTranscript p → Type}
     {InnerWitOut : InnerIn × In'.Data → OracleTranscript p → Type}
@@ -712,10 +714,10 @@ theorem liftContext_rbrKnowledgeSoundness
     {draw : PrefixDraw viewRoles ProbComp p} {ε : PrefixError oracleRoles p}
     (hlens : ((L.toOracleStatementLens p Out).toExtractorLens witOutProj witInLift).IsKnowledgeSound
       relInO relInI relOutO relOutI (oracleVerifier s).Compatible)
-    (h : (oracleVerifier s).rbrKnowledgeSoundness relInI relOutI draw ε) :
-    (oracleVerifier (liftContext s L)).rbrKnowledgeSoundness relInO relOutO draw ε :=
-  ((oracleVerifier_liftContext_agrees s L).rbrKnowledgeSoundness_iff _ _ draw ε).mpr
-    (OracleVerifier.liftContext_rbrKnowledgeSoundness _ witOutProj witInLift _ hlens h)
+    (h : (oracleVerifier s).rbrKnowledgeSoundnessPrefixDraw relInI relOutI draw ε) :
+    (oracleVerifier (liftContext s L)).rbrKnowledgeSoundnessPrefixDraw relInO relOutO draw ε :=
+  ((oracleVerifier_liftContext_agrees s L).rbrKnowledgeSoundnessPrefixDraw_iff _ _ draw ε).mpr
+    (OracleVerifier.liftContext_rbrKnowledgeSoundnessPrefixDraw _ witOutProj witInLift _ hlens h)
 
 /-- **Completeness of a lifted script.** Let the oracle reduction of `s` be complete with error
 `ε`. Let the context lens of `L` (its statement lens with its witness lens) be complete for the

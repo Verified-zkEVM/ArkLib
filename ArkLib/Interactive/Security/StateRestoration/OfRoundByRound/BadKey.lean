@@ -347,7 +347,7 @@ theorem badKey_resample_bound
       q)]
     {F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn relIn validOutput}
     {ε : ChallengeNode plainRoles protocol → ENNReal}
-    (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles protocol) ε)
+    (bounded : F.LocallyBounded (challengeQueryImpl plainRoles protocol) ε)
     (key : StmtIn × ChallengeNode plainRoles protocol) (table : AnswerTable StmtIn protocol) :
     Pr{let u ← $ᵗ keyedChallengeSpec StmtIn protocol key}[
       F.badKey key (Function.update table key u)] ≤ ε key.2 :=

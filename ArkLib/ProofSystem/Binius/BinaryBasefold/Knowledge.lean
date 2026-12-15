@@ -34,12 +34,12 @@ Proposition 4.24, whose proof bounds each repetition by `1/2 + 1/(2 · 2^R)`.
 The proof fixes the evaluation point `r` first. The last block followed by the closing steps is
 round-by-round knowledge sound from the relation before block `k`
 (`finalBlock_rbrKnowledgeSoundness`, `closingSteps_rbrKnowledgeSoundness`,
-`Choreo.rbrKnowledgeSoundness_bind`), and
+`Choreo.rbrKnowledgeSoundnessUsing_bind`), and
 `repeatUp_commitBlock_rbrKnowledgeSoundness` puts the `k` commitment blocks in front. The script
 `basefold` reads `r` from its input `(s, r)` and runs these pieces for that `r`
-(`basefold_eq_repeatUp_closingSteps`). `Choreo.rbrKnowledgeSoundness_comap` and
-`Choreo.rbrKnowledgeSoundness_param` pass round-by-round knowledge soundness from each fixed `r` to
-`basefold`. The relation before block `0` is `knowledgeRel` (`roundKnowledgeRel_zero_iff`).
+(`basefold_eq_repeatUp_closingSteps`). `Choreo.rbrKnowledgeSoundnessUsing_comap` and
+`Choreo.rbrKnowledgeSoundnessUsing_param` pass round-by-round knowledge soundness from each fixed
+`r` to `basefold`. The relation before block `0` is `knowledgeRel` (`roundKnowledgeRel_zero_iff`).
 
 For `ℓ > 0` and a folding factor `ϑ` dividing `ℓ`, the theorem covers the parameters of [DP24]
 except one endpoint. Its basis `β` agrees below `d` with a family `β' : Fin d → L` that is linearly
@@ -103,7 +103,7 @@ variable (L) in
 /-- **The round-by-round knowledge errors of the last block followed by the closing steps**: the
 errors `finalBlockKnowledgeError` of the last block `k` at its `ϑ` challenges, then the error
 `closingError R γ`, that is `(1/2 + 1/(2 · 2^R))^γ`, at the query points. `combineDraw` places
-them as `Choreo.rbrKnowledgeSoundness_bind` composes the two scripts. -/
+them as `Choreo.rbrKnowledgeSoundnessUsing_bind` composes the two scripts. -/
 noncomputable def finalClosingKnowledgeError (ϑ k R γ : ℕ) :
     ChallengeNode oracleRoles
       ((finalProtocolSpec L ϑ).append fun _ => queryProtocolSpec (ϑ * (k + 1) + R) γ) → ℝ≥0∞ :=
@@ -195,33 +195,32 @@ are `basefoldKnowledgeError`: the round error
 (`sum_challengeNodesOn_basefoldKnowledgeError_le`).
 
 For a fixed evaluation point `r`, the last block and the closing steps compose by
-`Choreo.rbrKnowledgeSoundness_bind`, and `repeatUp_commitBlock_rbrKnowledgeSoundness` puts the
-commitment blocks in front. `Choreo.rbrKnowledgeSoundness_comap` and
-`Choreo.rbrKnowledgeSoundness_param` pass this to `basefold`, which reads `r` from its input. -/
+`Choreo.rbrKnowledgeSoundnessUsing_bind`, and `repeatUp_commitBlock_rbrKnowledgeSoundness` puts the
+commitment blocks in front. `Choreo.rbrKnowledgeSoundnessUsing_comap` and
+`Choreo.rbrKnowledgeSoundnessUsing_param` pass this to `basefold`, which reads `r` from its input.
+-/
 theorem basefold_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j) (γ : ℕ) :
-    (oracleVerifier (basefold β (ϑ := ϑ) (k := k) R γ)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (basefold β (ϑ := ϑ) (k := k) R γ)).rbrKnowledgeSoundness
       (knowledgeRel 𝔽q β' hrate β) (fun _ _ _ (_ : Unit) => True)
-      ⟨uniformDraw (basefoldProtocolSpec L ϑ k R γ)⟩ (basefoldKnowledgeError L ϑ k R γ) := by
+      (basefoldKnowledgeError L ϑ k R γ) := by
   -- for a fixed `r`: the last block, then the closing steps
   have htail (r : Fin (ϑ * (k + 1)) → L) :
       (oracleVerifier fun y => (finalBlock β r y).bind (closingSteps β (k := k) r R γ))
-        |>.rbrKnowledgeSoundnessOfNodes (roundKnowledgeRel 𝔽q β' hrate β r k 0)
+        |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r k 0)
           (fun _ _ _ (_ : Unit) => True)
-          ⟨uniformDraw ((finalProtocolSpec L ϑ).append fun _ => queryProtocolSpec
-            (ϑ * (k + 1) + R) γ)⟩
           (finalClosingKnowledgeError L ϑ k R γ) := by
-    rw [uniformDraw_append]
-    exact rbrKnowledgeSoundness_bind (finalBlock β r) (closingSteps β (k := k) r R γ)
+    rw [Choreo.rbrKnowledgeSoundness_iff_uniformDraw, uniformDraw_append]
+    exact rbrKnowledgeSoundnessUsing_bind (finalBlock β r) (closingSteps β (k := k) r R γ)
       (finalBlock_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis r)
       (closingSteps_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis r γ)
   -- for a fixed `r`: the `k` commitment blocks in front
   have hloop (r : Fin (ϑ * (k + 1)) → L) :=
     repeatUp_commitBlock_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis r _ (htail r)
   -- for a fixed `r`: the loop starts at the claim `s` with no challenges
-  have hfix (r : Fin (ϑ * (k + 1)) → L) := Choreo.rbrKnowledgeSoundness_comap _
+  have hfix (r : Fin (ϑ * (k + 1)) → L) := Choreo.rbrKnowledgeSoundnessUsing_comap _
     (fun x : L × (Fin (ϑ * (k + 1)) → L) => ((x.1, ![]) : L × (Fin (ϑ * 0) → L))) (hloop r)
   -- `basefold` reads `r` from its input
-  have h := Choreo.rbrKnowledgeSoundness_param _ Prod.snd hfix
+  have h := Choreo.rbrKnowledgeSoundnessUsing_param _ Prod.snd hfix
   have hin : knowledgeRel 𝔽q β' hrate β = fun x t =>
       roundKnowledgeRel 𝔽q β' hrate β x.1.2 0 0 ((x.1.1, ![]), x.2) t := by
     funext x t

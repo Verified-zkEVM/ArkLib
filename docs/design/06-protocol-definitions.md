@@ -81,7 +81,7 @@ theorem and model definition with `#guard_msgs`, and `AxiomsCheck.lean` restrict
 
 The interaction layer plays the role of leanSphincs's `Model/`: the semantics of a protocol
 description (`Choreo.eval` and its projections to prover and verifier) and the security notions
-(`OracleVerifier.soundness`, `rbrSoundness`, completeness) are what a statement means. The
+(`OracleVerifier.nonAdaptiveSoundness`, `rbrSoundness`, completeness) are what a statement means. The
 interaction layer will get the same split into definitions, statements and proofs after the
 protocols (*intended, not existing*).
 
@@ -260,18 +260,18 @@ modular view handles that bookkeeping once too.
 building block, and compose them with the chain theorems: `StageChain.Provers.completeness` for
 completeness, `StageChain.RbrSoundnessStages.composed` for round-by-round soundness and
 `StageChain.RbrKnowledgeStages.composed` for round-by-round knowledge soundness.
-`OracleVerifier.soundness_of_rbrSoundness_uniform` turns round-by-round soundness with a
+`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` turns round-by-round soundness with a
 stateless sampler `draw` into soundness with error `k • e` in the experiment with the same `draw`
 (`.ofStateless draw`), when every challenge has error at most `e` and every path through the
 protocol meets at most `k` challenges. For a `Choreo` block, `Choreo.PerfectlyComplete.bind` and
-`.repeatDown`, `Choreo.rbrSoundness_bind`, `Choreo.rbrSoundness_repeatDown_uniform` and their
-knowledge versions compose the blocks, and `Choreo.soundness_of_rbrSoundness_le` sums the errors
+`.repeatDown`, `Choreo.rbrSoundnessUsing_bind`, `Choreo.rbrSoundness_repeatDown` and their
+knowledge versions compose the blocks, and `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le` sums the errors
 along a path. A block that is complete only outside bad events at its challenges states
 `Choreo.CompleteOutside`, composes it with `Choreo.CompleteOutside.bind`, and gets its error from
 `Choreo.CompleteOutside.completeness`. That theorem needs the bounds of the bad events
 (`BadEventTree.Bounded`) under the chosen sampler. A client proves them on every prefix with no
 earlier bad event, including prefixes of probability zero. The Sum-check loop (`Sumcheck.Summand.sumcheck_completeness`,
-`sumcheck_rbrSoundness`, `sumcheck_soundness`) and its checked and zero-check forms in
+`sumcheck_rbrSoundness`, `sumcheck_nonAdaptiveSoundness`) and its checked and zero-check forms in
 `Sumcheck/Checked.lean` are proved this way. Prove a main specification the same way: its stages are the blocks, and the
 lemmas for `repeat` and `run` compose them.
 
@@ -506,15 +506,15 @@ about the protocol that the others hide.
 same way on every input statement, input oracle data and full transcript: both reject, or both
 accept with the same output statement and the same output oracle data. Agreeing verifiers satisfy
 the same security notions in the same experiment: `Agrees.completeness_iff`,
-`Agrees.oracleVerifier_soundness_iff` for `OracleVerifier.soundness`,
-`Agrees.knowledgeSoundness_iff` for the classical straight-line interface with a fixed output
-decoder, `Agrees.rbrSoundness_iff` and `Agrees.rbrKnowledgeSoundness_iff`.
-`Agrees.soundness_iff` concerns the classical model with a fixed verdict function. Each theorem
+`Agrees.oracleVerifier_nonAdaptiveSoundness_iff` for `OracleVerifier.nonAdaptiveSoundness`,
+`Agrees.nonAdaptiveKnowledgeSoundness_iff` for the non-adaptive straight-line interface with a fixed output
+decoder, `Agrees.rbrSoundnessUsing_iff` and `Agrees.rbrKnowledgeSoundnessPrefixDraw_iff`.
+`Agrees.nonAdaptiveSoundness_iff` concerns the non-adaptive model with a fixed verdict function. Each theorem
 fixes the experiment on both sides: the languages or relations, the challenge oracle or sampler,
 and the error, and `Agrees.completeness_iff` also fixes the honest prover. `OracleVerifier.cast`
 transports a verifier along an equality of protocol trees and keeps its security
-(`soundness_cast`, `rbrSoundness_cast`, `rbrKnowledgeSoundness_cast`). `soundness_cast` is the
-classical-model theorem with the verifier's own verdict. These theorems transport the challenge
+(`nonAdaptiveSoundness_cast`, `rbrSoundnessUsing_cast`, `rbrKnowledgeSoundnessPrefixDraw_cast`). `nonAdaptiveSoundness_cast` is the
+non-adaptive-model theorem with the verifier's own verdict. These theorems transport the challenge
 oracle or sampler along the tree equality too, and the round-by-round forms also transport the
 errors.
 
@@ -531,7 +531,7 @@ The rules:
   transfers them as the previous section describes. The prototype proves the completeness,
   round-by-round soundness and soundness of the main Sum-check specification by rounds. Its
   knowledge soundness is a planned corollary for the relation with witness `Unit`, by the existing
-  lemma `OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`
+  lemma `OracleVerifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`
   ([D14, section 5](interaction-rebuild/D14-sumcheck-summands.md#5-knowledge-soundness-follows-from-soundness-for-these-relations)).
   The Sum-check already uses that lemma.
   The Sum-check has its own proofs. The theorem that connects the two views is still

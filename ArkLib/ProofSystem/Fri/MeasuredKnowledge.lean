@@ -65,7 +65,7 @@ to the final polynomial and to its length is not charged in `ExtractionCost.lean
 ## Main statements
 
 * `Fri.finalRelation_guardedExtract_iff`: the guard does not change `finalRelation`.
-* `Fri.locallyBoundedOfNodes_friKnowledgeStateFunction`: the state function of `fri` is
+* `Fri.locallyBounded_friKnowledgeStateFunction`: the state function of `fri` is
   locally bounded with the uniform sampler and the errors `friRbrError`.
 * `Fri.run_friMeasuredStages`: the composed program computes the extraction along the
   transcript.
@@ -85,7 +85,7 @@ to the final polynomial and to its length is not charged in `ExtractionCost.lean
   (`KnowledgeStateFunction.weakenInput`), which is the same relation.
 * **End to end.** `MeasuredKnowledgeSoundness.lean` proves straight-line knowledge soundness of
   `fri` with the extractor of this state function and this budget
-  (`fri_classicalKnowledgeSoundnessWithResources`). A state-restoration knowledge theorem with
+  (`fri_nonAdaptiveKnowledgeSoundnessWithResources`). A state-restoration knowledge theorem with
   them is intended, not existing. The Choreo state-restoration theorem has no measured form yet.
 
 ## References
@@ -255,41 +255,41 @@ variable [SampleableType F]
 
 /-- **The state function of `fri` is locally bounded** with the uniform sampler of its protocol and
 the errors `friRbrError` of `fri_rbrKnowledgeSoundness`. -/
-theorem locallyBoundedOfNodes_friKnowledgeStateFunction {WitOut : Type}
+theorem locallyBounded_friKnowledgeStateFunction {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
       Prop) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
+    KnowledgeStateFunction.LocallyBounded
       (friKnowledgeStateFunction ω s hs d l θ δ relOut) ⟨uniformDraw (friProtocolSpec F n k l)⟩
       (friRbrError ω s d l θ δ) := by
-  have hfold : ∀ i : Fin k, KnowledgeStateFunction.LocallyBoundedOfNodes
+  have hfold : ∀ i : Fin k, KnowledgeStateFunction.LocallyBounded
       (foldRoundKnowledgeStateFunction ω s d θ δ i) ⟨uniformDraw (foldProtocolSpec F)⟩
       (fun _ => foldingError (ω := ω) s d θ i.castSucc) := fun i =>
-    locallyBoundedOfNodes_badEventsKnowledgeStateFunction (foldRound s i) _ _
+    locallyBounded_badEventsKnowledgeStateFunction (foldRound s i) _ _
       (foldBadEvents ω s d θ i) _
       (fun _ => ⟨prob_foldBad_le ω s d θ i.castSucc _, fun _ _ _ => trivial⟩)
       (foldRound_knowledgeTerminalNat ω s d θ δ i)
-  have hfinal : KnowledgeStateFunction.LocallyBoundedOfNodes
+  have hfinal : KnowledgeStateFunction.LocallyBounded
       (finalFoldKnowledgeStateFunction ω s d θ δ) ⟨uniformDraw (finalProtocolSpec F)⟩
       (fun _ => foldingError (ω := ω) s d θ (Fin.last k)) :=
-    locallyBoundedOfNodes_badEventsKnowledgeStateFunction (finalFold s d) _ _
+    locallyBounded_badEventsKnowledgeStateFunction (finalFold s d) _ _
       (finalBadEvents ω s d θ) _
       (fun _ => ⟨prob_foldBad_le ω s d θ (Fin.last k) _, fun _ _ _ => trivial⟩)
       (finalFold_knowledgeTerminalNat ω s d θ δ)
-  have hquery : KnowledgeStateFunction.LocallyBoundedOfNodes
+  have hquery : KnowledgeStateFunction.LocallyBounded
       (queryRoundKnowledgeStateFunction ω s hs d l θ δ relOut) ⟨uniformDraw (queryProtocolSpec n l)⟩
       (fun _ => ENNReal.ofReal (1 - min θ δ) ^ l) :=
-    locallyBoundedOfNodes_badEventsKnowledgeStateFunction (queryRound ω s hs l) _ relOut
+    locallyBounded_badEventsKnowledgeStateFunction (queryRound ω s hs l) _ relOut
       (queryKnowledgeBadEvents ω s hs d l θ δ) _
       (fun x => ⟨prob_queryKnowledgeBad_le ω s hs d l θ δ x, fun _ _ => trivial⟩)
       (queryRound_knowledgeTerminalGuarded ω s hs d l θ δ relOut)
-  have htail : KnowledgeStateFunction.LocallyBoundedOfNodes
+  have htail : KnowledgeStateFunction.LocallyBounded
       (finalQueryKnowledgeStateFunction ω s hs d l θ δ relOut)
       ⟨uniformDraw (FreeM.append (finalProtocolSpec F) fun _ => queryProtocolSpec n l)⟩
       (finalQueryError ω s d l θ δ) := by
     rw [uniformDraw_append]
-    exact locallyBoundedOfNodes_bindKnowledgeStateFunction _ _ hfinal hquery
-  exact fun stmt => KnowledgeStateFunction.BoundedAt.weakenInput
-    (locallyBoundedOfNodes_repeatUpKnowledgeStateFunction_uniform (T := fun i => Fin i → F)
+    exact locallyBounded_bindKnowledgeStateFunction _ _ hfinal hquery
+  exact fun stmt => KnowledgeStateFunction.BoundedAtPrefixDraw.weakenInput
+    (locallyBounded_repeatUpKnowledgeStateFunction_uniform (T := fun i => Fin i → F)
       (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
       (p := fun _ => foldProtocolSpec F) (Wit := fun _ => CPolynomial F) (relOut := relOut) k
       (fun i x => foldRound s i x) (fun x => (finalFold s d x).bind (queryRound ω s hs l))

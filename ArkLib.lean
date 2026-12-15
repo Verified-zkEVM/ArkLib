@@ -355,6 +355,7 @@ public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Subfield.Mome
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.SubspaceDesign
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.UniqueDecoding
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.UniqueDecoding.Internal
+public import ArkLib.Data.CodingTheory.ProximityGap.CurveDecoding
 public import ArkLib.Data.CodingTheory.ProximityGap.DG25.Basic
 public import ArkLib.Data.CodingTheory.ProximityGap.DG25.MainResults
 public import ArkLib.Data.CodingTheory.ProximityGap.DG25.ReedSolomon
@@ -466,6 +467,8 @@ public import
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.FoldingSampling
 public import
+  ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.FreeThreshold
+public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.FrobeniusFactor
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.IntegerCount
@@ -499,6 +502,10 @@ public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.Probability
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.RationalPair
+public import
+  ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.RelativeFold
+public import
+  ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.RoundCheck
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.Separation
 public import
@@ -870,8 +877,10 @@ public import ArkLib.Interactive.Execution
 public import ArkLib.Interactive.FiatShamir.Compiler
 public import ArkLib.Interactive.FiatShamir.Completeness
 public import ArkLib.Interactive.FiatShamir.Extractor
+public import ArkLib.Interactive.FiatShamir.Grind
 public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 public import ArkLib.Interactive.FiatShamir.MeasuredKnowledgeSoundness
+public import ArkLib.Interactive.FiatShamir.Salt
 public import ArkLib.Interactive.FiatShamir.Soundness
 public import ArkLib.Interactive.Legacy.Execution
 public import ArkLib.Interactive.Legacy.LiftContext
@@ -921,6 +930,9 @@ public import ArkLib.Interactive.Oracle.SentOracles
 public import ArkLib.Interactive.Oracle.ToPlain
 public import ArkLib.Interactive.Oracle.Verifier
 public import ArkLib.Interactive.ProtocolSpec
+public import ArkLib.Interactive.ProtocolSpec.Grind
+public import ArkLib.Interactive.ProtocolSpec.Insert
+public import ArkLib.Interactive.ProtocolSpec.Salt
 public import ArkLib.Interactive.Prover
 public import ArkLib.Interactive.Reduction
 public import ArkLib.Interactive.Sampler
@@ -954,19 +966,26 @@ public import ArkLib.Interactive.Security.ProgrammableOracle
 public import ArkLib.Interactive.Security.RoundByRound.BadEvents
 public import ArkLib.Interactive.Security.RoundByRound.ChallengeBounds
 public import ArkLib.Interactive.Security.RoundByRound.Extraction
+public import ArkLib.Interactive.Security.RoundByRound.Grind
+public import ArkLib.Interactive.Security.RoundByRound.Insert
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeBadEvents
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeOfSoundness
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTree
 public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
 public import ArkLib.Interactive.Security.RoundByRound.Prefix
+public import ArkLib.Interactive.Security.RoundByRound.Salt
 public import ArkLib.Interactive.Security.RoundByRound.Soundness
+public import ArkLib.Interactive.Security.RoundByRound.SoundnessOfKnowledge
+public import ArkLib.Interactive.Security.RoundByRound.ToKnowledgeTree
 public import ArkLib.Interactive.Security.RoundByRound.ToPlain
 public import ArkLib.Interactive.Security.RoundByRound.Tree
 public import ArkLib.Interactive.Security.Soundness
 public import ArkLib.Interactive.Security.StateRestoration.Completion
 public import ArkLib.Interactive.Security.StateRestoration.Game
+public import ArkLib.Interactive.Security.StateRestoration.Grind
 public import ArkLib.Interactive.Security.StateRestoration.Honest
+public import ArkLib.Interactive.Security.StateRestoration.Insert
 public import ArkLib.Interactive.Security.StateRestoration.Measured
 public import ArkLib.Interactive.Security.StateRestoration.MeasuredOfRoundByRound
 public import ArkLib.Interactive.Security.StateRestoration.Notions
@@ -974,6 +993,7 @@ public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
 public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.BadKey
 public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.Charge
 public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.Trace
+public import ArkLib.Interactive.Security.StateRestoration.Salt
 public import ArkLib.Interactive.Security.ZeroKnowledge
 public import ArkLib.Interactive.Signature
 public import ArkLib.Interactive.StageChain
@@ -1107,6 +1127,7 @@ public import ArkLib.ProofSystem.BatchedFri.Spec.General
 public import ArkLib.ProofSystem.BatchedFri.Spec.SingleRound
 public import ArkLib.ProofSystem.Batching.Claims
 public import ArkLib.ProofSystem.Batching.Generator
+public import ArkLib.ProofSystem.Batching.Knowledge
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Algebra
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Basic
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Basic.IndexAndSumcheck
@@ -1345,7 +1366,6 @@ public import ArkLib.ProofSystem.Sumcheck.EqFactored
 public import ArkLib.ProofSystem.Sumcheck.FinalEval
 public import ArkLib.ProofSystem.Sumcheck.Impl.IndexedProjection
 public import ArkLib.ProofSystem.Sumcheck.Impl.Representation
-public import ArkLib.ProofSystem.Sumcheck.InvariantRound
 public import ArkLib.ProofSystem.Sumcheck.Loop
 public import ArkLib.ProofSystem.Sumcheck.Round
 public import ArkLib.ProofSystem.Sumcheck.Spec.General
@@ -1434,6 +1454,7 @@ public import ArkLib.Security.PrivateCoins
 public import ArkLib.ToCompPoly.Multilinear.Basic
 public import ArkLib.ToCompPoly.Multilinear.Collision
 public import ArkLib.ToCompPoly.Multilinear.NestedEvaluationTree
+public import ArkLib.ToCompPoly.Multilinear.Restriction
 public import ArkLib.ToCompPoly.Multilinear.Weight
 public import ArkLib.ToCompPoly.Multivariate.Eq
 public import ArkLib.ToCompPoly.Univariate.Arithmetic
@@ -1597,6 +1618,7 @@ public import ArkLib.ToMathlib.RingTheory.Polynomial.GenericZeroPattern
 public import ArkLib.ToMathlib.RingTheory.PowerSeries.SimpleRoot
 public import ArkLib.ToMathlib.RingTheory.Radical.Representative
 public import ArkLib.ToMathlib.Set.Finite
+public import ArkLib.ToVCVio.AcceptedScan
 public import ArkLib.ToVCVio.PairingDLog
 public import ArkLib.ToVCVio.QueryBound
 

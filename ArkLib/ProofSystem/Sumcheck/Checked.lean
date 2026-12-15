@@ -49,11 +49,11 @@ vanishes on the cube `{0, 1}ⁿ`: the zero-check reduction draws `τ` and runs S
 the loop or the zero-check reduction and leave the final claim to a later stage.
 
 Every security theorem composes those of the parts with the theorems about `Choreo.bind`:
-`Choreo.PerfectlyComplete.bind`, `Choreo.rbrSoundness_bind` and
-`Choreo.rbrKnowledgeSoundness_bind`. The round-by-round errors are `combineDraw` of the errors of
-the parts (`checkedSumcheckRbrError`, `zeroCheckRbrError`). The final check adds error `0`.
+`Choreo.PerfectlyComplete.bind`, `Choreo.rbrSoundnessUsing_bind` and
+`Choreo.rbrKnowledgeSoundnessUsing_bind`. The round-by-round errors are `combineDraw` of the errors
+of the parts (`checkedSumcheckRbrError`, `zeroCheckRbrError`). The final check adds error `0`.
 Separate lemmas bound the errors at every challenge and sum them along every path, and soundness
-follows from `Choreo.soundness_of_rbrSoundness_le`.
+follows from `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`.
 
 ## Main definitions
 
@@ -71,14 +71,14 @@ follows from `Choreo.soundness_of_rbrSoundness_le`.
   `Sumcheck.Summand.checkedSumcheck_completeness`: `checkedSumcheck` is perfectly
   complete.
 * `Sumcheck.Summand.checkedSumcheck_rbrSoundness`,
-  `Sumcheck.Summand.checkedSumcheck_soundness`,
+  `Sumcheck.Summand.checkedSumcheck_nonAdaptiveSoundness`,
   `Sumcheck.Summand.checkedSumcheck_rbrKnowledgeSoundness`: `checkedSumcheck` is
   round-by-round sound with error at most `deg / |R|` at every challenge, sound with error
   `n * deg / |R|`, and round-by-round knowledge sound with witness `Unit`.
 * `Sumcheck.Summand.zeroCheck_perfectlyComplete`,
   `Sumcheck.Summand.zeroCheck_completeness`: `zeroCheck` is perfectly complete.
 * `Sumcheck.Summand.zeroCheck_rbrSoundness`,
-  `Sumcheck.Summand.zeroCheck_soundness`,
+  `Sumcheck.Summand.zeroCheck_nonAdaptiveSoundness`,
   `Sumcheck.Summand.zeroCheck_rbrKnowledgeSoundness`: `zeroCheck` is round-by-round
   sound with error `n / |R|` at `τ` and `(degG + 1) / |R|` at the challenge of every round, sound
   with error `n / |R| + n * (degG + 1) / |R|`, and round-by-round knowledge sound with witness
@@ -253,15 +253,16 @@ variable [IsDomain R] [Fintype R] [SampleableType R]
 which is at most `deg / |R|` at every challenge (`checkedSumcheckRbrError_le`), when `R` is a finite
 commutative semiring satisfying `IsDomain R` and the challenges are uniform. From a false claim, the
 verifier accepts with an output in `Set.univ`, that is, at all, only after a bad challenge. It
-composes `sumcheck_rbrSoundness` and `FinalEval.finalCheck_rbrSoundness` with
-`Choreo.rbrSoundness_bind`. -/
+composes `sumcheck_rbrSoundness` and `FinalEval.finalCheck_rbrSoundnessUsing` with
+`Choreo.rbrSoundnessUsing_bind`. -/
 theorem checkedSumcheck_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.checkedSumcheck D E n)).rbrSoundness (S.language D n) Set.univ
-      ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec R deg n)⟩
       (checkedSumcheckRbrError R deg n) := by
-  have h := Choreo.rbrSoundness_bind (S.sumcheck D n) E.finalCheck (S.sumcheck_rbrSoundness D n)
-    (E.finalCheck_rbrSoundness D)
-  rw [checkedSumcheck_eq_bind, Choreo.uniformDraw_append, uniformDraw_done]
+  have h := Choreo.rbrSoundnessUsing_bind (S.sumcheck D n) E.finalCheck
+    (S.sumcheck_rbrSoundness D n)
+    (E.finalCheck_rbrSoundnessUsing D)
+  rw [checkedSumcheck_eq_bind, Choreo.rbrSoundness_iff_uniformDraw, Choreo.uniformDraw_append,
+    uniformDraw_done]
   unfold checkedSumcheckRbrError
   exact h
 
@@ -270,27 +271,28 @@ domain and the challenges are uniform: on a false claim with `n` variables left,
 makes the verifier accept with probability at most `n * deg / |R|`. The errors of
 `checkedSumcheck_rbrSoundness` sum to this bound along every path
 (`sum_challengeNodesOn_checkedSumcheckRbrError_le`). -/
-theorem checkedSumcheck_soundness (n : ℕ) :
-    (Choreo.oracleVerifier (S.checkedSumcheck D E n)).soundness
+theorem checkedSumcheck_nonAdaptiveSoundness (n : ℕ) :
+    (Choreo.oracleVerifier (S.checkedSumcheck D E n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec R deg n)⟩) (S.language D n)
       Set.univ ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundness_le (S.checkedSumcheck_rbrSoundness D E n)
+  Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (S.checkedSumcheck_rbrSoundness D E n)
     (sum_challengeNodesOn_checkedSumcheckRbrError_le R deg n)
 
 /-- **Round-by-round knowledge soundness of `checkedSumcheck`**, with witness `Unit` and the errors
 of `checkedSumcheck_rbrSoundness`. The input relation holds at `(c, ())` when `c` is a true claim
 with `n` variables left, and every output is valid. It composes `sumcheck_rbrKnowledgeSoundness`
-and the final check's round-by-round soundness (`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`)
-with `Choreo.rbrKnowledgeSoundness_bind`. -/
+and the final check's round-by-round soundness
+(`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`) with
+`Choreo.rbrKnowledgeSoundnessUsing_bind`. -/
 theorem checkedSumcheck_rbrKnowledgeSoundness (n : ℕ) :
-    (Choreo.oracleVerifier (S.checkedSumcheck D E n)).rbrKnowledgeSoundnessOfNodes
+    (Choreo.oracleVerifier (S.checkedSumcheck D E n)).rbrKnowledgeSoundness
       (fun c (_ : Unit) => c ∈ S.language D n) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec R deg n)⟩
       (checkedSumcheckRbrError R deg n) := by
-  have h := Choreo.rbrKnowledgeSoundness_bind (S.sumcheck D n) E.finalCheck
+  have h := Choreo.rbrKnowledgeSoundnessUsing_bind (S.sumcheck D n) E.finalCheck
     (S.sumcheck_rbrKnowledgeSoundness D n)
-    (Choreo.rbrKnowledgeSoundness_of_rbrSoundness (E.finalCheck_rbrSoundness D))
-  rw [checkedSumcheck_eq_bind, Choreo.uniformDraw_append, uniformDraw_done]
+    (Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing (E.finalCheck_rbrSoundnessUsing D))
+  rw [checkedSumcheck_eq_bind, Choreo.rbrKnowledgeSoundness_iff_uniformDraw,
+    Choreo.uniformDraw_append, uniformDraw_done]
   unfold checkedSumcheckRbrError
   exact h
 
@@ -363,14 +365,15 @@ variable [IsDomain R] [Fintype R] [SampleableType R]
 /-- **Round-by-round soundness of `zeroCheck`**, with the error `zeroCheckRbrError`: `n / |R|` at
 `τ` and `(degG + 1) / |R|` at the challenge of every round (`zeroCheckRbrError_le`), when `R` is a
 finite integral domain and the challenges are uniform. It composes
-`zeroCheckReduction_rbrSoundness` and `FinalEval.finalCheck_rbrSoundness` over `G.eqWeighted`
-with `Choreo.rbrSoundness_bind`. -/
+`zeroCheckReduction_rbrSoundness` and `FinalEval.finalCheck_rbrSoundnessUsing` over `G.eqWeighted`
+with `Choreo.rbrSoundnessUsing_bind`. -/
 theorem zeroCheck_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheck E n)).rbrSoundness (G.zeroCheckLanguage n) Set.univ
-      ⟨Choreo.uniformDraw (zeroCheckProtocolSpec R degG n)⟩ (zeroCheckRbrError R degG n) := by
-  have h := Choreo.rbrSoundness_bind (G.zeroCheckReduction n) E.eqWeighted.finalCheck
-    (G.zeroCheckReduction_rbrSoundness n) (E.eqWeighted.finalCheck_rbrSoundness ![0, 1])
-  rw [zeroCheck_eq_bind, Choreo.uniformDraw_append (zeroCheckReductionProtocolSpec R degG n),
+      (zeroCheckRbrError R degG n) := by
+  have h := Choreo.rbrSoundnessUsing_bind (G.zeroCheckReduction n) E.eqWeighted.finalCheck
+    (G.zeroCheckReduction_rbrSoundness n) (E.eqWeighted.finalCheck_rbrSoundnessUsing ![0, 1])
+  rw [zeroCheck_eq_bind, Choreo.rbrSoundness_iff_uniformDraw, Choreo.uniformDraw_append
+    (zeroCheckReductionProtocolSpec R degG n),
     uniformDraw_done]
   unfold zeroCheckRbrError
   exact h
@@ -380,28 +383,31 @@ finite integral domain and the challenges are uniform: on a claim about a summan
 not vanish on the cube, every prover makes the verifier accept with at most this probability. The
 errors of `zeroCheck_rbrSoundness` sum to this bound along every path
 (`sum_challengeNodesOn_zeroCheckRbrError_le`). -/
-theorem zeroCheck_soundness (n : ℕ) :
-    (Choreo.oracleVerifier (G.zeroCheck E n)).soundness
+theorem zeroCheck_nonAdaptiveSoundness (n : ℕ) :
+    (Choreo.oracleVerifier (G.zeroCheck E n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (zeroCheckProtocolSpec R degG n)⟩)
       (G.zeroCheckLanguage n) Set.univ
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * ((((degG + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundness_le (G.zeroCheck_rbrSoundness E n)
+  Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (G.zeroCheck_rbrSoundness E n)
     (sum_challengeNodesOn_zeroCheckRbrError_le R degG n)
 
 /-- **Round-by-round knowledge soundness of `zeroCheck`**, with witness `Unit` and the errors of
 `zeroCheck_rbrSoundness`. The input relation holds at `(g, ())` when `G` vanishes on the cube for
 the claim `g`, and every output is valid. It composes `zeroCheckReduction_rbrKnowledgeSoundness`
-and the final check's round-by-round soundness (`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`)
-with `Choreo.rbrKnowledgeSoundness_bind`. -/
+and the final check's round-by-round soundness
+(`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`) with
+`Choreo.rbrKnowledgeSoundnessUsing_bind`. -/
 theorem zeroCheck_rbrKnowledgeSoundness (n : ℕ) :
-    (Choreo.oracleVerifier (G.zeroCheck E n)).rbrKnowledgeSoundnessOfNodes
+    (Choreo.oracleVerifier (G.zeroCheck E n)).rbrKnowledgeSoundness
       (fun g (_ : Unit) => g ∈ G.zeroCheckLanguage n) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      ⟨Choreo.uniformDraw (zeroCheckProtocolSpec R degG n)⟩ (zeroCheckRbrError R degG n) := by
-  have h := Choreo.rbrKnowledgeSoundness_bind (G.zeroCheckReduction n) E.eqWeighted.finalCheck
+      (zeroCheckRbrError R degG n) := by
+  have h := Choreo.rbrKnowledgeSoundnessUsing_bind (G.zeroCheckReduction n) E.eqWeighted.finalCheck
     (G.zeroCheckReduction_rbrKnowledgeSoundness n)
-    (Choreo.rbrKnowledgeSoundness_of_rbrSoundness (E.eqWeighted.finalCheck_rbrSoundness ![0, 1]))
-  rw [zeroCheck_eq_bind, Choreo.uniformDraw_append (zeroCheckReductionProtocolSpec R degG n),
+    (Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
+      (E.eqWeighted.finalCheck_rbrSoundnessUsing ![0, 1]))
+  rw [zeroCheck_eq_bind, Choreo.rbrKnowledgeSoundness_iff_uniformDraw, Choreo.uniformDraw_append
+    (zeroCheckReductionProtocolSpec R degG n),
     uniformDraw_done]
   unfold zeroCheckRbrError
   exact h

@@ -68,12 +68,12 @@ def orStep : OracleScript Bool OracleBundle.empty Bool OracleBundle.empty bitSpe
 
 /-- Knowledge soundness of `orStep` at error `1 / |Bool|` gives it at error `1`. -/
 example
-    (h : (oracleVerifier orStep).rbrKnowledgeSoundnessOfNodes (fun x w => (x, w) ∈ trueRel)
-      (fun _ _ o w => (o, w) ∈ trueRel) ⟨uniformDraw bitSpec⟩
+    (h : (oracleVerifier orStep).rbrKnowledgeSoundness (fun x w => (x, w) ∈ trueRel)
+      (fun _ _ o w => (o, w) ∈ trueRel)
       (fun _ => (1 : ℝ≥0∞) / (Nat.card Bool : ℝ≥0∞))) :
-    (oracleVerifier orStep).rbrKnowledgeSoundnessOfNodes (fun x w => (x, w) ∈ trueRel)
-      (fun _ _ o w => (o, w) ∈ trueRel) ⟨uniformDraw bitSpec⟩ (fun _ => 1) :=
-  OracleVerifier.rbrKnowledgeSoundnessOfNodes_mono h fun _ => by
+    (oracleVerifier orStep).rbrKnowledgeSoundness (fun x w => (x, w) ∈ trueRel)
+      (fun _ _ o w => (o, w) ∈ trueRel) (fun _ => 1) :=
+  OracleVerifier.rbrKnowledgeSoundnessUsing_mono h fun _ => by
     rw [one_div, ← SampleableType.prEvent_uniformSample_eq_singleton_natCard true]
     exact prEvent_le_one _
 
@@ -87,10 +87,10 @@ def openStep : OracleScript ℕ OracleBundle.empty ℕ OracleBundle.empty natSpe
 full output relation, on a transcript with no challenge. So it is not knowledge sound. -/
 example (draw : QueryImpl (challengeSpec oracleRoles natSpec) ProbComp)
     (ε : ChallengeNode oracleRoles natSpec → ℝ≥0∞) :
-    ¬ (oracleVerifier openStep).rbrKnowledgeSoundnessOfNodes
+    ¬ (oracleVerifier openStep).rbrKnowledgeSoundnessUsing
       (fun (_ : ℕ × OracleBundle.empty.Data) (_ : Unit) => False)
       (fun _ _ _ (_ : Unit) => True) draw ε :=
-  OracleVerifier.not_rbrKnowledgeSoundnessOfNodes_of_noChallenge (0, ()) (fun _ h => h)
+  OracleVerifier.not_rbrKnowledgeSoundnessUsing_of_noChallenge (0, ()) (fun _ h => h)
     ⟨(7 : ℕ), ⟨⟩⟩ () (by
       rw [openStep, oracleVerifier_validAcceptance_iff, eval_sendChecked]
       exact ⟨by simp, trivial⟩) rfl
@@ -101,21 +101,20 @@ example (draw : QueryImpl (challengeSpec oracleRoles natSpec) ProbComp)
 challenge to be at least `1`, at every draw. -/
 example {draw : QueryImpl (challengeSpec oracleRoles bitSpec) ProbComp}
     {ε : ChallengeNode oracleRoles bitSpec → ℝ≥0∞}
-    (hsound : rbrKnowledgeSoundnessOfNodes oracleRoles bitSpec (StmtIn := Unit)
+    (hsound : rbrKnowledgeSoundnessUsing oracleRoles bitSpec (StmtIn := Unit)
       (WitIn := fun _ => Unit) (W := fun _ _ => Unit) (fun _ _ => False) (fun _ _ _ => True)
       draw ε) :
     1 ≤ ε ⟨.inl ⟨⟩, rfl⟩ :=
-  one_le_of_rbrKnowledgeSoundnessOfNodes_of_escape hsound rfl () (fun _ h => h)
+  one_le_of_rbrKnowledgeSoundnessUsing_of_escape hsound rfl () (fun _ h => h)
     fun _ => ⟨⟨⟩, (), rfl, trivial⟩
 
 /-- The same at the uniform draw, through the escape probability: every challenge escapes, so
 the event has probability `1`. -/
 example {ε : ChallengeNode oracleRoles bitSpec → ℝ≥0∞}
-    (hsound : rbrKnowledgeSoundnessOfNodes oracleRoles bitSpec (StmtIn := Unit)
-      (WitIn := fun _ => Unit) (W := fun _ _ => Unit) (fun _ _ => False) (fun _ _ _ => True)
-      ⟨uniformDraw bitSpec⟩ ε) :
+    (hsound : rbrKnowledgeSoundness oracleRoles bitSpec (StmtIn := Unit)
+      (WitIn := fun _ => Unit) (W := fun _ _ => Unit) (fun _ _ => False) (fun _ _ _ => True) ε) :
     1 ≤ ε ⟨.inl ⟨⟩, rfl⟩ := by
-  have := prEvent_escape_le_of_rbrKnowledgeSoundnessOfNodes hsound rfl () fun _ h => h
+  have := prEvent_escape_le_of_rbrKnowledgeSoundnessUsing hsound rfl () fun _ h => h
   refine le_trans ?_ this
   refine (prEvent_eq_one_of_forall_mem_support _ _ ?_).ge
   exact fun _ _ => ⟨⟨⟩, (), rfl, trivial⟩

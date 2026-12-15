@@ -42,8 +42,8 @@ its gate residual there.
 Let `0 < N`. If the products agree and `den` is nonzero on `H`, the honest accumulator is
 normalized and satisfies the recurrence on `H` (`grandProduct_perfectlyComplete`). The
 completeness theorem fixes `H` to be the `N`-th roots of unity. The stage is round-by-round
-sound with error `0` (`grandProduct_rbrSoundness`). The verifier draws no challenge, and no oracle
-`Z` makes a false claim true. Suppose that `Z(1) = 1` and that the recurrence
+sound with error `0` (`grandProduct_rbrSoundnessUsing`). The verifier draws no challenge, and no
+oracle `Z` makes a false claim true. Suppose that `Z(1) = 1` and that the recurrence
 `Z(ωx) · den(x) = Z(x) · num(x)` holds at every point `x` of `H`. Induction along the rows from
 `Z(1) = 1` gives `Z(ω ^ i) · ∏ j < i, den(ω ^ j) = ∏ j < i, num(ω ^ j)` for every `i ≤ N`. At
 `i = N` the point `ω ^ N` is `1` again, and `Z(1) = 1` gives equal products. Both ends of the
@@ -97,9 +97,9 @@ In these statements, `H` is `rootsOfUnityPoints ω hω`, the `N`-th roots of uni
   output language with any accumulator comes from a claim of the input language.
 * `VanishingCheck.Univariate.grandProduct_perfectlyComplete`: perfect completeness from
   `G.honestInLanguage H` to `G.outLanguage ω N H`, for `0 < N`.
-* `VanishingCheck.Univariate.grandProduct_rbrSoundness`: round-by-round soundness with error `0`
-  from `G.inLanguage H` to `G.outLanguage ω N H`.
-* `VanishingCheck.Univariate.grandProduct_rbrKnowledgeSoundness`: round-by-round knowledge
+* `VanishingCheck.Univariate.grandProduct_rbrSoundnessUsing`: round-by-round soundness with error
+  `0` from `G.inLanguage H` to `G.outLanguage ω N H`.
+* `VanishingCheck.Univariate.grandProduct_rbrKnowledgeSoundnessUsing`: round-by-round knowledge
   soundness with error `0` and witness `Unit`.
 
 ## References
@@ -270,12 +270,12 @@ sampler, from `G.inLanguage H` to `G.outLanguage ω N H`, where `H` is the `N`-t
 The verifier draws no challenge. Let the products differ. After the oracle message `Z`, the
 state stays false: if `Z(1) = 1` and the recurrence held on `H`, the products would agree
 (`GrandProduct.mem_inLanguage_of_mem_outLanguage`). The theorem needs no `0 < N`. -/
-theorem grandProduct_rbrSoundness
+theorem grandProduct_rbrSoundnessUsing
     (draw : QueryImpl (challengeSpec oracleRoles (grandProductProtocolSpec F N)) ProbComp) :
-    (oracleVerifier (G.grandProduct ω hω)).rbrSoundness
+    (oracleVerifier (G.grandProduct ω hω)).rbrSoundnessUsing
       (G.inLanguage (rootsOfUnityPoints ω hω)) (G.outLanguage ω N (rootsOfUnityPoints ω hω))
       draw 0 :=
-  RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨s, o⟩ hfalse =>
+  RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun ⟨s, o⟩ hfalse =>
     .oracleKeep fun Z => .done fun _ hacc => hfalse
       (G.mem_inLanguage_of_mem_outLanguage ω hω (s := s) (o := o) (Z := Z)
         ((oracleVerifier_validAcceptance_iff (G.grandProduct ω hω) s o _ _).mp hacc).2)
@@ -283,12 +283,13 @@ theorem grandProduct_rbrSoundness
 /-- **Round-by-round knowledge soundness of the grand product**, with witness `Unit` and error `0`
 for every challenge sampler, where `H` is the `N`-th roots of unity. The input relation holds at
 `(q, ())` when `q ∈ G.inLanguage H`, and a valid output is a claim of `G.outLanguage ω N H`. The
-extractor returns `()` (`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`). -/
-theorem grandProduct_rbrKnowledgeSoundness
+extractor returns `()` (`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`). -/
+theorem grandProduct_rbrKnowledgeSoundnessUsing
     (draw : QueryImpl (challengeSpec oracleRoles (grandProductProtocolSpec F N)) ProbComp) :
-    (oracleVerifier (G.grandProduct ω hω)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (G.grandProduct ω hω)).rbrKnowledgeSoundnessUsing
       (fun q (_ : Unit) => q ∈ G.inLanguage (rootsOfUnityPoints ω hω))
       (fun _ _ out (_ : Unit) => out ∈ G.outLanguage ω N (rootsOfUnityPoints ω hω)) draw 0 :=
-  rbrKnowledgeSoundness_of_rbrSoundness (grandProduct_rbrSoundness G ω hω draw)
+  Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
+    (grandProduct_rbrSoundnessUsing G ω hω draw)
 
 end VanishingCheck.Univariate

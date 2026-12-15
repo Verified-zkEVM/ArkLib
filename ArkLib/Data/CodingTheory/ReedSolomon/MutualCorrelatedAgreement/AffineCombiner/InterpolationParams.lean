@@ -39,6 +39,7 @@ The [paper page](../../../../../../docs/kb/papers/CWYZ26.md) records the corresp
 ## Main statements
 
 * `ReedSolomon.sub_le_affinePersistenceThreshold`: `(√ρ + η / 2) n - e ≤ B`.
+* `ReedSolomon.card_monomialSupport_succ`: the monomial count as a sum of rows, for `M ≤ D`.
 * `ReedSolomon.mul_card_constraintSupport_lt_card_monomialSupport_iff`: for `M` given by (4.1),
   the full-constraint surplus is equivalent to (4.5) with natural subtraction.
   Theorem 4.10 of [CWYZ26] assumes both (4.1) and `M ≥ 1`. Together these conditions make
@@ -124,6 +125,16 @@ theorem sub_le_affinePersistenceThreshold (d n e : ℕ) (η : ℝ) :
     exact_mod_cast hle
   linarith [Nat.le_ceil ((√((d : ℝ) / n) + η / 2) * n)]
 
+/-- For `M ≤ D`, the monomials `Z^j X^i Y^t` with `j ≤ M`, `i < N - d j` and `t ≤ D - j` number
+`∑_{j ≤ M} (N - d j)(D - j + 1)`, with subtraction in `ℕ`. -/
+theorem card_monomialSupport_succ {d M D : ℕ} (N : ℕ) (hMD : M ≤ D) :
+    (monomialSupport d N (M + 1) (D + 1)).card =
+      ∑ j ∈ Finset.range (M + 1), (N - d * j) * (D - j + 1) := by
+  rw [card_monomialSupport]
+  refine Finset.sum_congr rfl fun j hj ↦ ?_
+  rw [Finset.mem_range] at hj
+  rw [show D + 1 - j = D - j + 1 by omega]
+
 /-- The full-constraint surplus is equivalent to the paper's interpolation inequality
 `n ∑_{s ≤ min(m - 1, M)} (m - s)(D - s + 1) < ∑_{j ≤ M} (m A - D - d j)(D - j + 1)`,
 for `1 ≤ d ≤ n` and `M = min D ((m A - D - 1) / d)`, with subtraction and division in `ℕ`.
@@ -139,12 +150,7 @@ theorem mul_card_constraintSupport_lt_card_monomialSupport_iff {n d A m D M : �
       n * ∑ s ∈ Finset.range (min (m - 1) M + 1), (m - s) * (D - s + 1) <
         ∑ j ∈ Finset.range (M + 1), (m * A - D - d * j) * (D - j + 1) := by
   have hMD : M ≤ D := hM ▸ min_le_left _ _
-  have hmono : (monomialSupport d (m * A - D) (M + 1) (D + 1)).card =
-      ∑ j ∈ Finset.range (M + 1), (m * A - D - d * j) * (D - j + 1) := by
-    rw [card_monomialSupport]
-    refine Finset.sum_congr rfl fun j hj ↦ ?_
-    rw [Finset.mem_range] at hj
-    rw [show D + 1 - j = D - j + 1 by omega]
+  have hmono := card_monomialSupport_succ (d := d) (m * A - D) hMD
   -- The paper's constraint rows are among the full ones.
   have hrow : ∀ s ∈ Finset.range (min (m - 1) M + 1),
       (m - s) * (D - s + 1) = (D + 1 - s) * (m - s) := by
