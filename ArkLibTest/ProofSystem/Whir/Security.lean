@@ -459,7 +459,7 @@ private theorem row_compat (j : ℕ) : R.RowLiftCompat E j 0 :=
 
 /-- One scalar round is knowledge sound at threshold one with a singleton candidate list. -/
 example :
-    (oracleVerifier (foldLoop (B := OracleBundle.empty) R 1)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (foldLoop (B := OracleBundle.empty) R 1)).rbrKnowledgeSoundnessUsing
       (W := fun _ _ => Fin (2 ^ 0) → F3)
       (foldRel R E 1 1 (word 1)) (fun _ _ => foldLoopOutRel R E 1 (word 0))
       ⟨uniformDraw (foldLoopSpec R 1)⟩
@@ -500,7 +500,7 @@ def errorCaller := @Whir.oodSeqError
 open Interactive.Choreo in
 /-- The two-step sequence is knowledge sound for the predicate that fixes the first line. -/
 example :
-    (oracleVerifier (oodSeq (B := OracleBundle.empty) P1 2 [()])).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (oodSeq (B := OracleBundle.empty) P1 2 [()])).rbrKnowledgeSoundnessUsing
       (W := fun _ _ => Fin (2 ^ (0 + 1)) → F17)
       (oodInRel (k := 0) (c := 1) (fun _ m => m = line 1 2))
       (fun _ _ => oodOutRel E1.toEvaluableCode 0 3 (fun _ => w) (fun _ m => m = line 1 2))
@@ -514,7 +514,7 @@ example :
 open Interactive.Choreo in
 /-- The single challenge of a two-sample block has knowledge error `1 / 289`. -/
 example :
-    (oracleVerifier (oodBlock (B := OracleBundle.empty) P1 2 [()])).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (oodBlock (B := OracleBundle.empty) P1 2 [()])).rbrKnowledgeSoundnessUsing
       (W := fun _ _ => Fin (2 ^ (0 + 1)) → F17)
       (oodInRel (k := 0) (c := 1) (fun _ m => m = line 1 2))
       (fun _ _ => oodOutRel E1.toEvaluableCode 0 3 (fun _ => w) (fun _ m => m = line 1 2))
@@ -544,7 +544,7 @@ open Interactive.Choreo in
 /-- A sequence of no steps is knowledge sound for a unique candidate: the stage outputs its input
 claims, and the only candidate at threshold `4` is the first line. -/
 example :
-    (oracleVerifier (oodSeq (B := OracleBundle.empty) P1 0 [()])).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (oodSeq (B := OracleBundle.empty) P1 0 [()])).rbrKnowledgeSoundnessUsing
       (W := fun _ _ => Fin (2 ^ (0 + 1)) → F17)
       (oodInRel (k := 0) (c := 1) fun _ m => m ∈ candidates E1.toEvaluableCode 0 4 w)
       (fun _ _ => UniqueCandidateRel E1.toEvaluableCode 0 4 (fun _ => w) (fun y => y.1))
@@ -612,7 +612,7 @@ theorem oodSeqError_second (e : ENNReal) (ans : Fin 1 → F17) (h) :
 open Interactive.Choreo in
 /-- Plain commit preserves the Boolean statement-witness equality with zero error. -/
 example :
-    OracleVerifier.rbrKnowledgeSoundnessOfNodes (W := fun _ _ => Bool)
+    OracleVerifier.rbrKnowledgeSoundnessUsing (W := fun _ _ => Bool)
       (oracleVerifier (commit (X := Bool) (B := OracleBundle.empty) E1.toEvaluableCode 0))
       (fun x b => b = x.1) (fun _ _ out b => b = out.1)
       ⟨uniformDraw (commitSpec F17 (Fin 6) 0)⟩ (fun _ => 0) :=
