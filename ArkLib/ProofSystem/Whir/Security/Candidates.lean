@@ -63,8 +63,8 @@ accessors of the same relation.
   positions, and each fold round lowers them by `R.loss`. The stage theorems prove round-by-round
   knowledge soundness, which is stronger than the round-by-round soundness of Theorem 5.2.
 * **Where `MultiCandidate` is discharged.** On an input with two candidates, the disjunct
-  `MultiCandidate` makes a stage relation hold at every witness, so a stage theorem alone says
-  nothing about such an input. The disjunct enters at `oodOutRel` (`Security/Sample.lean`). The
+  `MultiCandidate` makes a stage relation hold at every witness. A stage theorem alone therefore
+  says nothing about such an input. The disjunct enters at `oodOutRel` (`Security/Sample.lean`). The
   level proof charges it to the collision event of the out-of-domain sample, or rules it out by a
   list bound of one, and the relation `wordRel` of a whole level has no such disjunct.
 
