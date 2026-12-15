@@ -952,9 +952,8 @@ from `binaryAffineErrors`. Along every path these errors sum to at most
 `binaryAffineErrorSum` (`binaryAffineRbrError_sum_le`). -/
 theorem binaryAffine_rbrKnowledgeSoundness (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs) :
-    (oracleVerifier (binaryAffineWhir P)).rbrKnowledgeSoundnessUsing (whirInRel N.code k Ain)
+    (oracleVerifier (binaryAffineWhir P)).rbrKnowledgeSoundness (whirInRel N.code k Ain)
       (fun _ _ => whirOutRel P.close.terminalMode)
-      ⟨uniformDraw (whirSpec (binaryAffineWhirSpec P))⟩
       (whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs)) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
