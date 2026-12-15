@@ -761,10 +761,9 @@ theorem acfy24KnowledgeStateFunction_locallyBounded {k c n : ℕ} (P : ACFY24Par
 at the first word's threshold to `whirOutRel`. The node errors use the proved scalar agreement
 bound for the affine combiner and sum to at most `acfy24ErrorSum` along every path. -/
 theorem acfy24_rbrKnowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k c n) (h : P.Secure) :
-    (oracleVerifier (acfy24Whir P)).rbrKnowledgeSoundnessUsing
+    (oracleVerifier (acfy24Whir P)).rbrKnowledgeSoundness
       (whirInRel (foldedCode P.domain c) k P.thr)
       (fun _ _ => whirOutRel (acfy24WhirSpec P).close.terminalMode)
-      ⟨uniformDraw (whirSpec (acfy24WhirSpec P))⟩
       (whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P)) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨_, acfy24KnowledgeStateFunction_locallyBounded P h⟩
@@ -775,10 +774,9 @@ codeword of the extracted message lies in the constrained Reed–Solomon code of
 agrees with the smooth word of the oracle on at least `P.thr` fibers. -/
 theorem acfy24_rbrKnowledgeSoundness_smooth {k c n : ℕ} (P : ACFY24Params F k c n)
     (h : P.Secure) :
-    (oracleVerifier (acfy24Whir P)).rbrKnowledgeSoundnessUsing
+    (oracleVerifier (acfy24Whir P)).rbrKnowledgeSoundness
       (fun x m => SmoothRel P.domain c P.thr (x.1, smoothWord P.domain x.2) m)
       (fun _ _ => whirOutRel (acfy24WhirSpec P).close.terminalMode)
-      ⟨uniformDraw (whirSpec (acfy24WhirSpec P))⟩
       (whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P)) := by
   have he : whirInRel (foldedCode P.domain c) k P.thr =
       fun x m => SmoothRel P.domain c P.thr (x.1, smoothWord P.domain x.2) m :=
