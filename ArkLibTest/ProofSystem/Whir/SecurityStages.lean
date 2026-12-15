@@ -253,7 +253,7 @@ theorem S1_miss_le : ∀ good : Finset (Fin 6), good.card < 3 →
 `4` and `3`, no pending claims and the sampler `S1`, with error `2 / 6` at the challenge. -/
 example :
     (Choreo.oracleVerifier (positions (X := Unit) (B := OracleBundle.empty)
-      (W := Fin (2 ^ (0 + 1)) → F17) O1)).rbrKnowledgeSoundnessOfNodes
+      (W := Fin (2 ^ (0 + 1)) → F17) O1)).rbrKnowledgeSoundnessUsing
       (positionsInRel E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => []) E1.toEvaluableCode 3
         (fun _ => vw))
       (fun _ _ => positionsOutRel E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => [])
@@ -276,7 +276,7 @@ theorem batchError_power : batchError (BatchSchedule.power F17 2) 1 =
 `batchError _ 1 = 1 / 17` (`batchError_power`). -/
 example :
     (Choreo.oracleVerifier (batchSeed (n := 0 + 1) (O := OracleBundle.empty)
-      (W := Fin (2 ^ (0 + 1)) → F17) (BatchSchedule.power F17 2))).rbrKnowledgeSoundnessOfNodes
+      (W := Fin (2 ^ (0 + 1)) → F17) (BatchSchedule.power F17 2))).rbrKnowledgeSoundnessUsing
       (batchInRel E1.toEvaluableCode 0 4 (fun _ => w) (fun y => List.ofFn y.1))
       (fun _ _ => batchOutRel E1.toEvaluableCode 0 4 (fun _ => w))
       ⟨Choreo.uniformDraw (batchSeedSpec F17)⟩

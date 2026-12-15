@@ -1037,11 +1037,11 @@ private theorem batchStage_bounded (L : LevelSpec F k k' C₀ C') (P : LevelBoun
 theorem levelStepKnowledgeStateFunction_locallyBounded [LinearOrder ι] (L : LevelSpec F k k' C₀ C')
     [HasUniformChallenges (levelSpec L)] (P : LevelBounds L Ain Aout)
     (e : StageErrors) (hsec : LevelSecurity L P e) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
+    KnowledgeStateFunction.LocallyBounded
       (levelStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩)
       ⟨uniformDraw (levelSpec L)⟩ (levelRbrError L P e) := by
   unfold levelStepKnowledgeStateFunction
-  refine locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
+  refine locallyBounded_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
   unfold levelBadEvents levelRbrError
   refine boundedUniform_append
     (foldLoopBadEvents_bounded L.R P.E P.d Ain L.dom e P.foldList hsec.mca
@@ -1067,9 +1067,9 @@ its local bound. -/
 theorem levelStep_rbrKnowledgeSoundness [LinearOrder ι] (L : LevelSpec F k k' C₀ C')
     [HasUniformChallenges (levelSpec L)] (P : LevelBounds L Ain Aout)
     (e : StageErrors) (hsec : LevelSecurity L P e) :
-    (oracleVerifier (levelStep L)).rbrKnowledgeSoundnessOfNodes (wordRel C₀ k Ain)
+    (oracleVerifier (levelStep L)).rbrKnowledgeSoundnessUsing (wordRel C₀ k Ain)
       (fun _ _ => wordRel C' k' Aout) ⟨uniformDraw (levelSpec L)⟩ (levelRbrError L P e) := by
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+  exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨levelStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩,
       levelStepKnowledgeStateFunction_locallyBounded L P e hsec⟩
 

@@ -463,19 +463,19 @@ theorem overflowStepKnowledgeStateFunction_extractAlong [LinearOrder ι] (mark :
 /-- All challenge nodes obey their local error bounds. -/
 theorem overflowStepKnowledgeStateFunction_locallyBounded [LinearOrder ι]
     [HasUniformChallenges (overflowSpec L)] (e : StageErrors) (hsec : OverflowSecurity L P e) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
+    KnowledgeStateFunction.LocallyBounded
       (overflowStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩)
       ⟨uniformDraw (overflowSpec L)⟩ (overflowRbrError L P e) := by
   unfold overflowStepKnowledgeStateFunction
-  refine locallyBoundedOfNodes_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
+  refine locallyBounded_badEventsKnowledgeStateFunction _ _ _ _ _ (fun x => ?_) _
   exact overflowBadEvents_bounded L P e hsec x HasUniformChallenges.uniform
 
 /-- Round-by-round knowledge soundness for the split commitment and corrected reads. -/
 theorem overflowStep_rbrKnowledgeSoundness [LinearOrder ι] [HasUniformChallenges (overflowSpec L)]
     (e : StageErrors) (hsec : OverflowSecurity L P e) :
-    (oracleVerifier (overflowStep L)).rbrKnowledgeSoundnessOfNodes (wordRel C₀ k Ain)
+    (oracleVerifier (overflowStep L)).rbrKnowledgeSoundnessUsing (wordRel C₀ k Ain)
       (fun _ _ => wordRel C' k' Aout) ⟨uniformDraw (overflowSpec L)⟩ (overflowRbrError L P e) := by
-  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+  exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨overflowStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩,
       overflowStepKnowledgeStateFunction_locallyBounded L P e hsec⟩
 

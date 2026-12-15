@@ -48,7 +48,7 @@ can run Sum-check on the low coefficients before its terminal check.
 * `Whir.levelStep_rbrKnowledgeSoundness`, `Whir.whir_rbrKnowledgeSoundness`: round-by-round
   knowledge soundness.
 * `Whir.whirRbrError_sum_le`: the errors along a path sum to at most `whirErrorSum`.
-* `Whir.whir_classicalKnowledgeSoundnessWithResources`,
+* `Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources`,
   `Whir.whir_srKnowledgeSoundnessWithResources` and
   `Whir.whir_fiatShamir_knowledgeSoundnessWithResources` bound the error and cost of the
   named extractors.

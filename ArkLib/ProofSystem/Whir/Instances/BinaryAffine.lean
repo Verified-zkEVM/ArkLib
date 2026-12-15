@@ -33,7 +33,7 @@ folding rounds of [CWYZ26] and the novel polynomial basis of [LCH14].
 * `Whir.MulX.novelBasis_spec`: the shift matches the novel-basis encoding.
 * `Whir.binaryAffine_perfectlyComplete`: perfect completeness.
 * `Whir.binaryAffine_rbrKnowledgeSoundness`,
-  `Whir.binaryAffine_classicalKnowledgeSoundnessWithResources`,
+  `Whir.binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources`,
   `Whir.binaryAffine_srKnowledgeSoundnessWithResources` and
   `Whir.binaryAffine_fiatShamir_knowledgeSoundnessWithResources` give knowledge soundness
   and resource bounds for the measured extractors.

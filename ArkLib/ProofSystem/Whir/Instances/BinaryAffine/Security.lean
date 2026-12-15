@@ -53,7 +53,7 @@ estimates above over the levels and the closing stage.
 * `Whir.binaryAffineSecure_whirSecurity`: the numerical hypotheses give `WhirSecurity`.
 * `Whir.binaryAffineWhirErrorSum_le`: the generic error sum is at most `binaryAffineErrorSum`.
 * `Whir.binaryAffine_rbrKnowledgeSoundness`: round-by-round knowledge soundness.
-* `Whir.binaryAffine_classicalKnowledgeSoundnessWithResources`: knowledge soundness with the
+* `Whir.binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources`: knowledge soundness with the
   measured straight-line extractor and the error `binaryAffineErrorSum`.
 * `Whir.binaryAffine_srKnowledgeSoundnessWithResources` and
   `Whir.binaryAffine_fiatShamir_knowledgeSoundnessWithResources` bound the error and cost of
@@ -938,7 +938,7 @@ theorem binaryAffineRbrError_sum_le (P : BinaryAffineParams F k N) (Ain : ℕ)
 /-- The named state function satisfies the error bound at each challenge node. -/
 theorem binaryAffineKnowledgeStateFunction_locallyBounded (P : BinaryAffineParams F k N)
     (Ain : ℕ) (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs) :
-    KnowledgeStateFunction.LocallyBoundedOfNodes
+    KnowledgeStateFunction.LocallyBounded
       (binaryAffineKnowledgeStateFunction P Ain cs h)
       ⟨uniformDraw (whirSpec (binaryAffineWhirSpec P))⟩
       (whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
@@ -952,12 +952,12 @@ from `binaryAffineErrors`. Along every path these errors sum to at most
 `binaryAffineErrorSum` (`binaryAffineRbrError_sum_le`). -/
 theorem binaryAffine_rbrKnowledgeSoundness (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs) :
-    (oracleVerifier (binaryAffineWhir P)).rbrKnowledgeSoundnessOfNodes (whirInRel N.code k Ain)
+    (oracleVerifier (binaryAffineWhir P)).rbrKnowledgeSoundnessUsing (whirInRel N.code k Ain)
       (fun _ _ => whirOutRel P.close.terminalMode)
       ⟨uniformDraw (whirSpec (binaryAffineWhirSpec P))⟩
       (whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs)) :=
-  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨_, binaryAffineKnowledgeStateFunction_locallyBounded P Ain cs h⟩
 
 /-- **Knowledge soundness of binary-field affine WHIR with a measured extractor.** In
@@ -966,7 +966,7 @@ classically knowledge sound from `whirInRel N.code k Ain` to every output relati
 `whirOutRel`, with the straight-line extractor `whirStraightLineExtractor` and the closed-form
 error `binaryAffineErrorSum`. Every execution path of the extractor program costs at most
 `whirExtractCostBound`. -/
-theorem binaryAffine_classicalKnowledgeSoundnessWithResources (P : BinaryAffineParams F k N)
+theorem binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources (P : BinaryAffineParams F k N)
     (Ain : ℕ) (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs)
     {ProverOut WitOut : OracleTranscript (whirSpec (binaryAffineWhirSpec P)) → Type}
     {DecodedWit : Type}
@@ -976,7 +976,7 @@ theorem binaryAffine_classicalKnowledgeSoundnessWithResources (P : BinaryAffineP
     (dec : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output (LinearClaim F P.nf × (Fin (2 ^ P.nf) → F))
         (wordSlot F P.Nf.D.carrier P.kf).bundle) DecodedWit) :
-    (oracleVerifier (binaryAffineWhir P)).classicalKnowledgeSoundnessWithResources
+    (oracleVerifier (binaryAffineWhir P)).nonAdaptiveKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (whirSpec (binaryAffineWhirSpec P))⟩)
       {z | whirInRel N.code k Ain z.1 z.2} outputRelation dec
       (whirStraightLineExtractor (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
@@ -985,7 +985,7 @@ theorem binaryAffine_classicalKnowledgeSoundnessWithResources (P : BinaryAffineP
       (whirStraightLineProgram (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
       (fun _ tr => whirExtractCostBound (binaryAffineWhirSpec P) tr) :=
-  have h' := whir_classicalKnowledgeSoundnessWithResources_le (binaryAffineWhirSpec P)
+  have h' := whir_nonAdaptiveKnowledgeSoundnessWithResources_le (binaryAffineWhirSpec P)
     (binaryAffineBounds P Ain cs) (binaryAffineErrors P Ain cs)
     (binaryAffineSecure_whirSecurity P h) outputRelation houtRel dec
   ⟨AdversaryModel.knowledgeSoundnessWith_mono h'.1 (binaryAffineWhirErrorSum_le P Ain cs), h'.2⟩

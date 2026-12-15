@@ -638,7 +638,7 @@ example : FreeThresholdParams 8 1 (foldThr 6 1 1 0) 5 1 1 (integerRootBudget 1 7
 #check @binaryAffineWhirErrorSum_le
 #check @binaryAffineRbrError_sum_le
 #check @binaryAffine_rbrKnowledgeSoundness
-#check @binaryAffine_classicalKnowledgeSoundnessWithResources
+#check @binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources
 #check @binaryAffine_fiatShamir_knowledgeSoundness
 #check @binaryAffineKnowledgeStateFunction_extractAlong
 #check @levelStepDeferredRead_eval
@@ -786,10 +786,10 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms binaryAffine_rbrKnowledgeSoundness
 
-/-- info: 'Whir.binaryAffine_classicalKnowledgeSoundnessWithResources'
+/-- info: 'Whir.binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms binaryAffine_classicalKnowledgeSoundnessWithResources
+#print axioms binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources
 
 /-- info: 'Whir.binaryAffine_srKnowledgeSoundnessWithResources'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
