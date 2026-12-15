@@ -6,10 +6,10 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 module
 
 public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
-public import ArkLib.ProofSystem.Whir.Spec.Data
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldPSpec
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Folding
-public import ArkLib.ProofSystem.Whir.Spec.Utils
+public import ArkLib.ProofSystem.Whir.Spec.Shared.Data
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.FoldPSpec
+public import ArkLib.ProofSystem.Whir.Spec.Shared.Folding
+public import ArkLib.ProofSystem.Whir.Spec.Shared.Utils
 
 /-! # WHIR: verifier of the fold phase -/
 

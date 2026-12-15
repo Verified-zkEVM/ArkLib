@@ -5,8 +5,8 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.Lenses.OracleStatement
-public import ArkLib.ProofSystem.Whir.Spec.Lenses.Witness
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.Lenses.OracleStatement
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.Lenses.Witness
 
 /-! # WHIR: oracle context lens into sumcheck -/
 

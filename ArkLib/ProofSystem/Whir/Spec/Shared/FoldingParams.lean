@@ -5,7 +5,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.General.RoundTypes
+public import ArkLib.ProofSystem.Whir.Spec.Shared.RoundTypes
 
 /-! # WHIR: folding parameters -/
 

@@ -5,9 +5,9 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.General.FoldingParams
-public import ArkLib.ProofSystem.Whir.Spec.General.PSpec
-public import ArkLib.ProofSystem.Whir.Spec.Utils
+public import ArkLib.ProofSystem.Whir.Spec.Shared.FoldingParams
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.PSpec
+public import ArkLib.ProofSystem.Whir.Spec.Shared.Utils
 
 /-! # WHIR: prover of the final step -/
 

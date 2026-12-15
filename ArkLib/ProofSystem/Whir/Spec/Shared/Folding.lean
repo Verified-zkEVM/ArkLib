@@ -20,7 +20,7 @@ section Fold
 
 variable {F : Type} [Field F]
   {log_order : ℕ}
-  {m : Type → Type} [Monad m]
+  {m : Type → Type*} [Monad m]
 
 def foldAtPoint
     (domain : Domain.SmoothCosetFftDomain log_order F)

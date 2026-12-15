@@ -6,8 +6,8 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 module
 
 public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
-public import ArkLib.ProofSystem.Whir.Spec.Data
-public import ArkLib.ProofSystem.Whir.Spec.Lenses.Witness
+public import ArkLib.ProofSystem.Whir.Spec.Shared.Data
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.Lenses.Witness
 
 /-! # WHIR: oracle statement lens into sumcheck -/
 

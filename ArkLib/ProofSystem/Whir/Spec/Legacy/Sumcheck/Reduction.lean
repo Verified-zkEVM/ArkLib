@@ -5,7 +5,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.LiftContextOutput
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.Sumcheck.LiftContextOutput
 
 /-! # WHIR: sumcheck phase of a round -/
 

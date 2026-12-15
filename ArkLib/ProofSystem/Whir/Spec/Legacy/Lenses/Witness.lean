@@ -6,8 +6,8 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 module
 
 public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
-public import ArkLib.ProofSystem.Whir.Spec.Data
-public import ArkLib.ProofSystem.Whir.Spec.Utils
+public import ArkLib.ProofSystem.Whir.Spec.Shared.Data
+public import ArkLib.ProofSystem.Whir.Spec.Shared.Transition
 
 /-! # WHIR: witness lens into sumcheck -/
 
@@ -15,18 +15,6 @@ public import ArkLib.ProofSystem.Whir.Spec.Utils
 public section Public
 
 namespace Whir.Spec.Witness
-
-open MvPolynomial in
-noncomputable def composePolynomials
-  {F : Type} [Field F]
-  {num_vars degZ degX : ℕ}
-  (f : F⦃≤ 1⦄[X Fin num_vars])
-  (w : WeightPolynomial F num_vars degZ degX) :
-  F⦃≤ degZ + degX⦄[X Fin num_vars] :=
-  ⟨
-    w.val.eval₂ MvPolynomial.C (Fin.cases f.val MvPolynomial.X),
-    by exact Utils.composePolynomials_degree f w --defeq times out without the by exact
-  ⟩
 
 noncomputable def sumcheckLens
   {F : Type} [Field F] [DecidableEq F]

@@ -6,8 +6,8 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 module
 
 public import ArkLib.ProofSystem.Sumcheck.Spec.General
-public import ArkLib.ProofSystem.Whir.Spec.General.RoundTypes
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldPSpec
+public import ArkLib.ProofSystem.Whir.Spec.Shared.RoundTypes
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.FoldPSpec
 
 /-! # WHIR: protocol specifications of the rounds and the final step -/
 

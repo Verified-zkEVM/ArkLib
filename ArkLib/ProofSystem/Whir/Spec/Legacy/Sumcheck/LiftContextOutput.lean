@@ -5,8 +5,8 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.Lenses.OracleContext
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Utils
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.Lenses.OracleContext
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.Sumcheck.Utils
 
 /-! # WHIR: output oracles of the lifted sumcheck verifier -/
 

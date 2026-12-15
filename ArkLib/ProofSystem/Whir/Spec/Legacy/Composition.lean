@@ -5,9 +5,9 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Reduction
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldVerifier
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldProver
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.Sumcheck.Reduction
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.FoldVerifier
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.FoldProver
 
 /-! # WHIR: a single round -/
 

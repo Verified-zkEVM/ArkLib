@@ -5,9 +5,9 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.General.ProverFinal
-public import ArkLib.ProofSystem.Whir.Spec.General.VerifierFinal
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Composition
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.ProverFinal
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.VerifierFinal
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.Composition
 
 /-! # WHIR: the full oracle reduction -/
 

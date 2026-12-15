@@ -6,7 +6,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 module
 
 public import ArkLib.Data.Domain.CosetFftDomain.Subdomain
-public import ArkLib.ProofSystem.Whir.Spec.Data
+public import ArkLib.ProofSystem.Whir.Spec.Shared.Data
 
 /-! # WHIR: per-round domains, statements and witnesses -/
 

@@ -6,7 +6,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 module
 
 public import ArkLib.Data.CodingTheory.ProximityGap.Folding
-public import ArkLib.ProofSystem.Whir.Spec.General.Reduction
+public import ArkLib.ProofSystem.Whir.Spec.Legacy.Reduction
 
 
 @[expose]
