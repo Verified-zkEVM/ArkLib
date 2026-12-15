@@ -347,10 +347,10 @@ theorem batchSeed_rbrKnowledgeSoundness (hB : B.IsZeroEvading) {L : ℕ}
       (candidates C' k' A' (gword x)).card ≤ L) :
     (oracleVerifier
       (batchSeed (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F)
-        B)).rbrKnowledgeSoundnessUsing
+        B)).rbrKnowledgeSoundness
       (batchInRel C' k' A' gword (fun y => List.ofFn y.1))
       (fun _ _ => batchOutRel C' k' A' gword')
-      ⟨uniformDraw (batchSeedSpec C)⟩ (fun _ => batchError B L) :=
+      (fun _ => batchError B L) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (batchSeedBadEvents B C' k' A' gword) (fun _ _ w => w)
     (fun x => ⟨prob_batchSeedBad_le B C' k' A' gword hB x (hreach x) (hL x),
@@ -480,10 +480,10 @@ theorem batchSeedOfList_rbrKnowledgeSoundness (hB : B.IsZeroEvading) {L : ℕ}
       (candidates C' k' A' (gword x)).card ≤ L) :
     (oracleVerifier
       (batchSeedOfList (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F)
-        B)).rbrKnowledgeSoundnessUsing
+        B)).rbrKnowledgeSoundness
       (batchInRel C' k' A' gword (fun y => y.1.val))
       (fun _ _ => batchOutRel C' k' A' gword')
-      ⟨uniformDraw (batchSeedSpec C)⟩ (fun _ => batchError B L) :=
+      (fun _ => batchError B L) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (batchSeedOfListBadEvents B C' k' A' gword) (fun _ _ w => w)
     (fun x => ⟨prob_batchSeedOfListBad_le B C' k' A' gword hB x (hreach x) (hL x),
@@ -605,10 +605,10 @@ theorem batchSeedFor_rbrKnowledgeSoundness (hB : (B cls.length).IsZeroEvading) {
     (hL : ∀ x : Unit × O.Data, (candidates C' k' A' (gword x)).card ≤ L) :
     (oracleVerifier
       (batchSeedFor (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F)
-        B cls)).rbrKnowledgeSoundnessUsing
+        B cls)).rbrKnowledgeSoundness
       (batchInRel C' k' A' gword (fun _ => cls))
       (fun _ _ => batchOutRel C' k' A' gword')
-      ⟨uniformDraw (batchSeedSpec (C cls.length))⟩ (fun _ => batchError (B cls.length) L) :=
+      (fun _ => batchError (B cls.length) L) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (batchSeedForBadEvents B C' k' A' cls gword) (fun _ _ w => w)
     (fun x => ⟨prob_batchSeedForBad_le B C' k' A' cls gword hB x (hreach x) (hL x),

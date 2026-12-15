@@ -20,6 +20,10 @@ agreements, reads both input blocks into vectors and solves one linear system fo
 all input rows. The search checks agreement and folding, and checks padding for supported
 rounds. With fixed loss the number of trials is polynomial in the row width.
 
+The budgets count the instructions of `CandidateSearch.Op` and of the arithmetic instruction set.
+They charge each call of the folding rule as one `nodeRead` and do not charge the work inside the
+rule. They are operation counts, not running times.
+
 ## Main definitions
 
 * `Whir.sublistsLenPruned` skips impossible choices and returns forced suffixes immediately.
@@ -138,7 +142,8 @@ def agreeCost (d j : ℕ) : ArithmeticCost
   | .eq | .valueRead => d * 2 ^ (j + 1)
   | _ => 0
 
-/-- One lookup of the fold rule per output symbol. -/
+/-- One call of the folding rule per output symbol, charged to `nodeRead`. The work inside the
+rule is not charged. -/
 def foldCost (j c : ℕ) : ArithmeticCost
   | .nodeRead => 2 ^ (j + c)
   | _ => 0
@@ -148,7 +153,8 @@ def equalCost (j c : ℕ) : ArithmeticCost
   | .eq => 2 ^ (j + c)
   | _ => 0
 
-/-- Read the input columns, look up their folds and compare each folded symbol. -/
+/-- Read the input columns, call the folding rule once per folded symbol (charged to `nodeRead`)
+and compare each folded symbol. -/
 def positionsCost (d j : ℕ) : ArithmeticCost
   | .valueRead => d * 2 ^ (j + 1)
   | .nodeRead | .eq => d * 2 ^ j
@@ -661,7 +667,7 @@ section MeasuredFold
 
 variable {F ι : Type} [Field F] [DecidableEq F] [Fintype ι] [LinearOrder ι] {k c : ℕ}
 
-/-- The total arithmetic budget. At fixed loss each summand is polynomial in the domain
+/-- The total operation-count budget. At fixed loss each summand is polynomial in the domain
 size and input length. It covers weight generation, reads, solves and candidate checks.
 Loss zero gives at most one solve and loss one gives at most `2 ^ c + 1`. -/
 def foldExtractCost (loss d c : ℕ) (supported : Bool) : ℕ → ArithmeticCost

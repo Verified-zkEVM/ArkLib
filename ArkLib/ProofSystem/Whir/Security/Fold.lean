@@ -664,9 +664,9 @@ theorem foldRound_rbrKnowledgeSoundness {ε' : ℕ → ℕ → ℕ → ℝ≥0�
     (hrow : R.RowLiftCompat E j d) (hmca : R.McaBoundAt E.dom j d A ε)
     (hword : FoldWordCompat R E j word word') (hA : 2 ^ c + R.loss ≤ A) {L : ℕ}
     (hL : ∀ y, (candidates E.toEvaluableCode (j + 1) (A - R.loss) (word y)).card ≤ L) :
-    (oracleVerifier (foldRoundAt (B := B) R j)).rbrKnowledgeSoundnessUsing
+    (oracleVerifier (foldRoundAt (B := B) R j)).rbrKnowledgeSoundness
       (foldRel R E (j + 1) (A - R.loss) word) (fun _ _ => foldRel R E j A word')
-      ⟨uniformDraw (foldRoundSpec R)⟩ (foldRoundError R (foldChalError R ε L)) := by
+      (foldRoundError R (foldChalError R ε L)) := by
   have hN := hsec.nonExceptionalWitnessLift j d A
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨foldRoundKnowledgeStateFunction R E j d A word word' hd hcard hrow hN hword hA,
@@ -898,9 +898,8 @@ theorem foldLoop_rbrKnowledgeSoundness {ε' : ℕ → ℕ → ℕ → ℝ≥0∞
     (hL : ∀ j : Fin k, ∀ y,
       (candidates E.toEvaluableCode ((j : ℕ) + 1) (thr ((j : ℕ) + 1)) (word ((j : ℕ) + 1) y)).card ≤
         L j) :
-    (oracleVerifier (foldLoop (B := B) R k)).rbrKnowledgeSoundnessUsing
+    (oracleVerifier (foldLoop (B := B) R k)).rbrKnowledgeSoundness
       (foldRel R E k (thr k) (word k)) (fun _ _ => foldLoopOutRel R E (thr 0) (word 0))
-      ⟨uniformDraw (foldLoopSpec R k)⟩
       (foldLoopError R k fun j => foldChalError R (ε j) (L j)) := by
   have hN (j : Fin k) := hsec.nonExceptionalWitnessLift j d (thr j)
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr

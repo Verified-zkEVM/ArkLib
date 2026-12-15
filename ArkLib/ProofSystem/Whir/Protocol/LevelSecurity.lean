@@ -1067,8 +1067,8 @@ its local bound. -/
 theorem levelStep_rbrKnowledgeSoundness [LinearOrder ι] (L : LevelSpec F k k' C₀ C')
     [HasUniformChallenges (levelSpec L)] (P : LevelBounds L Ain Aout)
     (e : StageErrors) (hsec : LevelSecurity L P e) :
-    (oracleVerifier (levelStep L)).rbrKnowledgeSoundnessUsing (wordRel C₀ k Ain)
-      (fun _ _ => wordRel C' k' Aout) ⟨uniformDraw (levelSpec L)⟩ (levelRbrError L P e) := by
+    (oracleVerifier (levelStep L)).rbrKnowledgeSoundness (wordRel C₀ k Ain)
+      (fun _ _ => wordRel C' k' Aout) (levelRbrError L P e) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨levelStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩,
       levelStepKnowledgeStateFunction_locallyBounded L P e hsec⟩
