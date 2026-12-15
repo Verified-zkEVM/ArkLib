@@ -144,6 +144,46 @@ example : (3 : ℚ) / 17 ≤ 7 / 17 ∧ (7 : ℚ) / 17 < 1 := by
   change ((3 : ℕ) : ℚ) / (17 : ℕ) ≤ ((7 : ℕ) : ℚ) / (17 : ℕ) at h
   exact ⟨by simpa only [Nat.cast_ofNat] using h, by norm_num⟩
 
+open scoped ProbabilityTheory
+
+private instance : SampleableType F := inferInstanceAs (SampleableType (Fin 17))
+
+example : Pr{let a ← $ᵗ F}[Passes rows fixed (RingHom.id F) a] ≤ (7 : ENNReal) / 17 := by
+  have h := prEvent_passes_le_of_exists_not_holds (RingHom.id F).injective bounded
+    ⟨false, small_false⟩ degree_bound
+  rw [ZMod.card] at h
+  norm_num at h
+  exact h
+
+private def stmt : RlinStatement (Φ 1) 1 1 := ⟨small.M, small.y, 1⟩
+
+private def opening : Ajtai.InnerOuter.LiftedWitness (Φ 1) 1 1 where
+  z := small.z
+  ρ := fun _ ↦ -CPolynomial.X
+  hρ := fun _ ↦ by
+    rw [CPolynomial.toPoly_neg, CPolynomial.X_toPoly, natDegree_neg, natDegree_X,
+      Φ, powTwoCyclotomic_natDegree]
+    decide
+
+private theorem hachi_passes (a : F) (ha : a ∈ points) :
+    liftCheckAt (Φ 1) 1 (RingHom.id F) stmt a opening := by
+  refine ⟨fun i ↦ ?_, le_rfl⟩
+  rw [Subsingleton.elim i 0]
+  change _ = _ + _ * evalAt _ _ (-CPolynomial.X : CPolynomial F).toPoly
+  rw [CPolynomial.toPoly_neg, CPolynomial.X_toPoly]
+  exact passing a ha false
+
+example : ¬ liftCheckAt (Φ 1) 2 (RingHom.id F) stmt 0 opening :=
+  fun h ↦ (by decide : ¬ 2 ≤ 1) h.2
+
+example : points.card ≤ 3 := by
+  let := isPresentation_cyclotomic (Φ 1) (by rw [Φ, powTwoCyclotomic_natDegree]; decide)
+  have hne : stmt.M *ᵥ opening.z ≠ stmt.yvec := fun h ↦ small_false (congrFun h 0)
+  have h := card_checkAt_le_of_mulVec_ne (RingHom.id F).injective
+    (cyclotomicPresentation_modulus_natDegree (Φ 1)) hachi_passes hne
+  rw [Φ, powTwoCyclotomic_natDegree] at h
+  exact h
+
 private noncomputable def adaptive (a : F) : Bool → Polynomial F
   | false => C (-(a + a) / (a ^ 2 + 1))
   | true => 1

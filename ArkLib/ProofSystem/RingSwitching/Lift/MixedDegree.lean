@@ -5,7 +5,8 @@ Authors: Nico Arqueros
 -/
 module
 
-public import ArkLib.ProofSystem.RingSwitching.Lift.Presentation
+public import ArkLib.ProofSystem.RingSwitching.Lift.Reduction
+public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
 # A shared evaluation point for quotient lifts of different degrees
@@ -14,6 +15,7 @@ Each row has its own ring presentation and width. All rows use one coefficient r
 one map into the evaluation field. Fixing a quotient for each row before choosing the point
 gives the simultaneous check of [DBKVBGLZT26], §7.3, equation (116). One false row bounds
 the number of common passing points, regardless of how many other rows share the point.
+`card_checkAt_le_of_mulVec_ne` applies this bound to the local check of a fixed lifted witness.
 
 `RingRow.honestQuotient` uses `Presentation.quotient`, whose Mathlib polynomial operations
 are noncomputable. See [the paper page](../../../../docs/kb/papers/DBKVBGLZT26.md)
@@ -123,6 +125,54 @@ theorem ratio_le_of_exists_not_holds [Fintype F] (hφ : Function.Injective φ)
   div_le_div_of_nonneg_right (Nat.cast_le.mpr
     (card_le_of_exists_not_holds hφ hρ hs h hD)) (Nat.cast_nonneg _)
 
+open scoped ProbabilityTheory
+
+/-- For a uniformly sampled point, a false row bounds the probability that every row passes
+by $(2D-1)/|F|$, where $D$ bounds all modulus degrees. -/
+theorem prEvent_passes_le_of_exists_not_holds {F : Type} [Field F] [Fintype F]
+    [SampleableType F] {φ : R →+* F} (hφ : Function.Injective φ)
+    (hρ : ∀ j, (ρ j).natDegree < (rows j).degree) (h : ∃ j, ¬ (rows j).Holds)
+    {D : ℕ} (hD : ∀ j, (rows j).degree ≤ D) :
+    Pr{let a ← $ᵗ F}[Passes rows ρ φ a] ≤ ((2 * D - 1 : ℕ) : ENNReal) / Fintype.card F := by
+  classical
+  rw [SampleableType.prEvent_uniformSample_le_div_iff]
+  exact card_le_of_exists_not_holds hφ hρ (fun _ ha ↦ (Finset.mem_filter.mp ha).2) h hD
+
 end RingRow
+
+variable {R S F Stmt : Type} [CommRing R] [CommRing S] [Field F] {d μ n : ℕ}
+
+/-- Row `i` of the linear claim tested by `checkAt` for the opening `w`. -/
+def LiftedWitness.row (w : LiftedWitness R S d μ n) (P : Presentation R S) [IsPresentation P]
+    (getM : Stmt → PolyMatrix S n μ) (getY : Stmt → PolyVec S n) (s : Stmt) (i : Fin n) :
+    RingRow R where
+  S := S
+  P := P
+  n := n
+  width := μ
+  M := getM s
+  z := w.z
+  y := getY s
+  i := i
+
+/-- If a fixed opening fails the linear equation, at most $2d-1$ distinct challenges
+pass `checkAt`. The opening itself supplies the quotient degree bounds. -/
+theorem card_checkAt_le_of_mulVec_ne {P : Presentation R S} [IsPresentation P]
+    {φ : R →+* F} {getM : Stmt → PolyMatrix S n μ} {getY : Stmt → PolyVec S n}
+    {sideCond : Stmt → Prop} {s : Stmt} {w : LiftedWitness R S d μ n} {t : Finset F}
+    (hφ : Function.Injective φ) (hd : P.modulus.toPoly.natDegree = d)
+    (ht : ∀ a ∈ t, checkAt P φ getM getY sideCond s a w)
+    (hne : getM s *ᵥ w.z ≠ getY s) : t.card ≤ 2 * d - 1 := by
+  classical
+  obtain ⟨i, hi⟩ := Function.ne_iff.mp hne
+  let rows := w.row P getM getY s
+  have hdeg : (rows i).degree = d := (CompPoly.CPolynomial.natDegree_toPoly _).trans hd
+  rw [← hdeg]
+  refine RingRow.card_le_of_not_holds (rows := rows) (ρ := fun j ↦ (w.ρ j).toPoly)
+    (j := i) hφ ?_ (fun a ha ↦ (ht a ha).1) hi
+  rw [hdeg]
+  have := P.natDegree_modulus_pos
+  have := w.hρ i
+  omega
 
 end RingSwitching.Lift

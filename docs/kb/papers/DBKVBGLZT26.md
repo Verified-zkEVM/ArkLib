@@ -17,6 +17,7 @@ related_modules:
   - ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean
   - ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean
   - ArkLib/ProofSystem/RingSwitching/Lift/MixedDegree.lean
+  - ArkLib/ProofSystem/RingSwitching/Lift/PowerLadder.lean
 ---
 
 # DBKVBGLZT26
@@ -53,8 +54,11 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   its own presentation, degree and quotient. Honest quotients work at every point for true
   rows. If a row of degree `d` is false, all rows can pass together at most `2d − 1` points,
   provided each quotient is fixed before the challenge and has degree below its modulus.
-  This also gives `2D − 1` for an upper bound `D` on all degrees. The argument starts
-  with the ring rows. It leaves the commitment and shared witness addressing to the caller.
+  The VCVio event bound is `(2D − 1)/|F|` for a common degree bound `D`. For a fixed
+  `LiftedWitness`, the same argument bounds the points passing `checkAt` for a false equation.
+  The [power ladder](../../../ArkLib/ProofSystem/RingSwitching/Lift/PowerLadder.lean) gives
+  the prefix formula in part (3) for widths that are powers of two. The caller still supplies
+  the commitment, shared witness addresses and batching protocol.
 
 ## Main ArkLib Touchpoints
 
