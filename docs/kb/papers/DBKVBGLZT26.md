@@ -12,6 +12,8 @@ related_modules:
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean
+  - ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean
+  - ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean
   - ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean
@@ -42,6 +44,13 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   below every prefix form a star of that block. `BlockCWSSStructure` gives every challenge round a
   layout, with the tree shape `BlockCWSSStructure.toShape`, the leaf count `treeSize` and the
   error sum `knowledgeError`.
+- **Lemma 7.3 and Theorem 7.4 (quotient-free checking).** The
+  [residue kernel](../../../ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean)
+  reduces each shifted multiplier before evaluation. Equation (118) accounts for
+  the wrap sign. The [soundness bound](../../../ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean)
+  uses a fixed false ring row to bound common roots, then adds the cost of multilinear
+  batching as in (122). Field residuals can occupy other slots. These results take
+  the row data and their placement as inputs. They omit the recurrence in Appendix C.1.
 - **Lemma 10.13 (interpolation on a nested tree).** `MvPolynomial.NestedEvaluationTree` has an
   arity per level, and `Rewinding.VecTree.toNested` and `Rewinding.VecTree.eq_zero_of_vanishes`
   read the challenge tree of a VCVio rewinding finder as such a tree and give its zero test.
