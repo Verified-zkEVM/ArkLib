@@ -187,12 +187,14 @@ theorem Plan.preview_weight (p : Plan F k n c s t) (D : SmoothCosetFftDomain (k 
   apply batch_weight
   simp only [Plan.claims, List.map_append, weights _ h, weights _ (List.length_replicate ..)]
 
-/-- Read the previous word and batch the actual claims in the decision phase. -/
+/-- Check the length of the history, read the previous word and batch the actual claims in the
+decision phase. -/
 def Plan.resolve (p : Plan F k n c s t) (D : SmoothCosetFftDomain (k + n) F)
     (M : OracleMap B (Word F n k)) (pending : VerifierComp (.base B) (LinearClaim F (k + c))) :
     VerifierComp (.base B) (LinearClaim F c) := do
   let cl ← pending
   let st := p.state cl
+  VerifierComp.check "history length" (decide (st.history.length = k))
   let col ← VerifierComp.ofFn st.positions.length fun i =>
     VerifierComp.query (c₀ := .base B) (o := wordSlot F (Fin (2 ^ n)) k) M (st.positions.get i)
   let vals := readValues (fun y => foldedDomain D y) st col
@@ -407,8 +409,9 @@ private def result (p : Plan F k n c s t) (D : SmoothCosetFftDomain (k + n) F)
   let st := p.state cl
   let vals := readValues (fun y => foldedDomain D y) st fun i => o (st.positions.get i)
   let cls := p.claims D cl vals
-  (([⟨"expected symbols", true⟩, ⟨"batch arity", decide (cls.length = 1 + s + t)⟩] :
-    List VerifierCheck), batch s t p.seed cls)
+  (([⟨"history length", decide (st.history.length = k)⟩, ⟨"expected symbols", true⟩,
+      ⟨"batch arity", decide (cls.length = 1 + s + t)⟩] : List VerifierCheck),
+    batch s t p.seed cls)
 
 private theorem eval_resolve (p : Plan F k n c s t) (D : SmoothCosetFftDomain (k + n) F)
     (M : OracleMap B (Word F n k)) (pending : VerifierComp (.base B) (LinearClaim F (k + c)))
