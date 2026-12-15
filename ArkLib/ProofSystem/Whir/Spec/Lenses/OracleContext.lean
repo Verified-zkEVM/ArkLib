@@ -20,19 +20,19 @@ noncomputable def sumcheckLens
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_vars : ℕ)
-  {deg : ℕ}
+  {degZ degX : ℕ}
   (num_sumcheck_rounds : Fin (num_vars + 1)) :
   OracleContext.ExecutableLens
-    (OuterStmtIn := Statement F num_vars deg)
+    (OuterStmtIn := Statement F num_vars degZ degX)
     (InnerStmtIn := (Sumcheck.Spec.StatementRound F num_vars 0))
     (InnerStmtOut := (Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds))
     (OuterStmtOut :=
-      (Statement F num_vars deg) ×
+      (Statement F num_vars degZ degX) ×
       (Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
     )
     (OuterOStmtIn := OracleStatementPre domain)
-    (InnerOStmtIn := Sumcheck.Spec.OracleStatement F num_vars (2 * deg))
-    (InnerOStmtOut := Sumcheck.Spec.OracleStatement F num_vars (2 * deg))
+    (InnerOStmtIn := Sumcheck.Spec.OracleStatement F num_vars (degZ + degX))
+    (InnerOStmtOut := Sumcheck.Spec.OracleStatement F num_vars (degZ + degX))
     (OuterOStmtOut := OracleStatementPre domain)
     (OuterWitIn := WitnessPreSumcheck F num_vars)
     (InnerWitIn := Unit)

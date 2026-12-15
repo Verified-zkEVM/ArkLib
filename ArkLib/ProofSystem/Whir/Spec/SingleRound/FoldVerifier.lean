@@ -71,14 +71,14 @@ noncomputable def foldVerifier
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_vars : ℕ)
-  {deg : ℕ} [NeZero deg]
+  {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (num_queries : ℕ) :
   OracleVerifier
     oSpec
-    (Statement F num_vars deg × Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
+    (Statement F num_vars degZ degX × Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
     (OracleStatementPre domain)
-    (Statement F (num_vars - num_sumcheck_rounds) deg)
+    (Statement F (num_vars - num_sumcheck_rounds) degZ degX)
     (OracleStatementPre (Domain.CosetFftDomain.subdomain domain num_sumcheck_rounds.1))
     (foldPSpec domain num_sumcheck_rounds num_queries) :=
     letI Pythia := Oracle oSpec domain num_sumcheck_rounds num_queries
@@ -149,7 +149,7 @@ noncomputable def foldVerifier
           weightPolynomial :=
             ⟨
               w_hat',
-              Utils.whirWeightPolynomial_mem_restrictDegree _ whirStatement.weightPolynomial.2
+              Utils.whirWeightPolynomial_mem_restrictDegree whirStatement.weightPolynomial.2
                 αs (fun i j => zs i ^ 2 ^ j.val) γᵢ
             ⟩
         }

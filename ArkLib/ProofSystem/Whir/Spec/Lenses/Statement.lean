@@ -18,18 +18,18 @@ namespace Whir.Spec.Statement
 def sumcheckLens
     {F : Type} [Field F]
   (num_vars : ℕ)
-  {deg : ℕ}
+  {degZ degX : ℕ}
   (num_sumcheck_rounds : (Fin (num_vars + 1))) :
   Statement.Lens
-  (OuterStmtIn := Statement F num_vars deg)
+  (OuterStmtIn := Statement F num_vars degZ degX)
   (InnerStmtIn := Sumcheck.Spec.StatementRound F num_vars 0)
   (InnerStmtOut := Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
   (OuterStmtOut :=
-    (Statement F num_vars deg) ×
+    (Statement F num_vars degZ degX) ×
     (Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
   )
 where
-  toFunA (x : Statement F num_vars deg) := {
+  toFunA (x : Statement F num_vars degZ degX) := {
     target := x.target
     challenges := fun x => nomatch x :
     Sumcheck.Spec.StatementRound F num_vars 0

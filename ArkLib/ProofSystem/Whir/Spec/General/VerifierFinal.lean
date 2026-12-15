@@ -23,7 +23,7 @@ noncomputable def verifierFinal
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {OSpecIdx : Type}
   {log_order : ℕ}
-  {num_vars deg : ℕ}
+  {num_vars degZ degX : ℕ}
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (params : FoldingParams num_vars) :
@@ -33,7 +33,7 @@ noncomputable def verifierFinal
     ⟨params.num_sumcheck_rounds params.num_whir_rounds,
       params.num_sumcheck_rounds_lt (round := lastRound)⟩
   letI domainRound := (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
-  letI whirStatement := StatementRound F num_vars deg params.num_sumcheck_rounds lastRound
+  letI whirStatement := StatementRound F num_vars degZ degX params.num_sumcheck_rounds lastRound
   letI sumcheckStatement := Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds
   OracleVerifier
     (oSpec := oSpec)

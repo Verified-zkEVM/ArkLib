@@ -19,32 +19,35 @@ namespace Whir.Spec.Utils
 open MvPolynomial in
 lemma composePolynomials_degree
     {F : Type} [Field F]
-  {num_vars deg : ℕ}
+  {num_vars degZ degX : ℕ}
   (f : F⦃≤ 1⦄[X Fin num_vars])
-  (w : F⦃≤ deg⦄[X Fin (num_vars + 1)]) :
+  (w : {w : MvPolynomial (Fin (num_vars + 1)) F //
+    degreeOf 0 w ≤ degZ ∧ ∀ i : Fin num_vars, degreeOf i.succ w ≤ degX}) :
   MvPolynomial.eval₂
     MvPolynomial.C
     (Fin.cases f.val MvPolynomial.X)
-    w
-  ∈ F⦃≤ 2 * deg⦄[X Fin num_vars] := by
+    w.val
+  ∈ F⦃≤ degZ + degX⦄[X Fin num_vars] := by
   rw [mem_restrictDegree_iff_degreeOf_le]
   intro v
   rw [eval₂_eq']
   refine (degreeOf_sum_le v _ _).trans (Finset.sup_le fun d hd => ?_)
   refine (degreeOf_C_mul_le _ v _).trans ?_
-  have hd : ∀ i, d i ≤ deg := (mem_restrictDegree _ _ _).mp w.2 d hd
+  have hd₀ : d 0 ≤ degZ := (monomial_le_degreeOf 0 hd).trans w.2.1
+  have hdₛ : ∀ i : Fin num_vars, d i.succ ≤ degX :=
+    fun i => (monomial_le_degreeOf i.succ hd).trans (w.2.2 i)
   have hf : degreeOf v f.val ≤ 1 := (mem_restrictDegree_iff_degreeOf_le _ _).mp f.2 v
   refine (degreeOf_prod_le v _ _).trans ?_
   rw [Fin.sum_univ_succ]
   simp only [Fin.cases_zero, Fin.cases_succ]
-  have h₀ : degreeOf v (f.val ^ d 0) ≤ deg :=
-    (degreeOf_pow_le _ _ _).trans (by nlinarith [hd 0])
+  have h₀ : degreeOf v (f.val ^ d 0) ≤ degZ :=
+    (degreeOf_pow_le _ _ _).trans (by nlinarith [hd₀])
   have hₛ :
-      ∑ i : Fin num_vars, degreeOf v (X i ^ d i.succ : MvPolynomial (Fin num_vars) F) ≤ deg :=
+      ∑ i : Fin num_vars, degreeOf v (X i ^ d i.succ : MvPolynomial (Fin num_vars) F) ≤ degX :=
     calc _ ≤ ∑ i : Fin num_vars, d i.succ * (if v = i then 1 else 0) :=
           Finset.sum_le_sum fun i _ => (degreeOf_pow_le _ _ _).trans (by rw [degreeOf_X])
       _ = d v.succ := by simp
-      _ ≤ deg := hd _
+      _ ≤ degX := hdₛ _
   omega
 
 /-- `simulateQ` of a `Vector.mapM` whose every step simulates to a pure value is pure. -/
@@ -127,54 +130,74 @@ private theorem degreeOf_eqFactor_le {n : ℕ} {F : Type} [Field F]
   rw [degreeOf_X]
 
 /-- The weight polynomial produced by the WHIR prover,
-`ŵ(Z, α, X) + Z · ∑ᵢ γ^(i+1) · eq(zᵢ, X)`, has the same individual degree bound as `ŵ`. -/
+`ŵ(Z, α, X) + Z · ∑ᵢ γ^(i+1) · eq(zᵢ, X)`, has the same individual degree bounds as `ŵ`. -/
 theorem whirWeightPolynomial_mem_restrictDegree {F : Type} [Field F]
-    {n k q deg : ℕ} [NeZero deg]
-    (ω : MvPolynomial (Fin (n + 1)) F) (hω : ω ∈ restrictDegree (Fin (n + 1)) F deg)
+    {n k q degZ degX : ℕ} [NeZero degZ] [NeZero degX]
+    {ω : MvPolynomial (Fin (n + 1)) F}
+    (hω : degreeOf 0 ω ≤ degZ ∧ ∀ i : Fin n, degreeOf i.succ ω ≤ degX)
     (α : Fin k → F) (zs : Fin (q + 1) → Fin (n - k) → F) (γ : F) :
-    eval₂ C
+    letI p : MvPolynomial (Fin (n - k + 1)) F :=
+      eval₂ C
         (Fin.cases (X 0) (fun (x : Fin n) => if h : x.val < k
           then C (α ⟨x.val, h⟩)
           else X (Fin.mk (x.val - k + 1) (by omega))) :
           Fin (n + 1) → MvPolynomial (Fin (n - k + 1)) F) ω +
       X 0 * ∑ i : Fin (q + 1), C γ ^ (i.val + 1) *
         ∏ j : Fin (n - k), (C (zs i j) * X j.succ + (1 - C (zs i j)) * (1 - X j.succ))
-      ∈ restrictDegree (Fin (n - k + 1)) F deg := by
-  refine Submodule.add_mem _ ?_ ?_
-  · refine eval₂_C_mem_restrictDegree ω hω _ ?_ ?_
-    · intro i v
-      refine Fin.cases ?_ (fun x => ?_) i
-      · simp only [Fin.cases_zero, degreeOf_X]; split <;> omega
-      · simp only [Fin.cases_succ]
-        split
-        · simp [degreeOf_C]
-        · rw [degreeOf_X]; split <;> omega
-    · -- A variable `v` occurs in the `i`-th substituted polynomial only if `v = i - k`, and
-      -- then `i = 0` or `k < i`; this pins down `i`.
-      have key : ∀ (i : Fin (n + 1)) (v : Fin (n - k + 1)),
-          degreeOf v ((Fin.cases (X 0) (fun (x : Fin n) => if h : x.val < k
-            then C (α ⟨x.val, h⟩)
-            else X (Fin.mk (x.val - k + 1) (by omega))) :
-            Fin (n + 1) → MvPolynomial (Fin (n - k + 1)) F) i) ≠ 0 →
-          v.val = i.val - k ∧ (i.val = 0 ∨ k < i.val) := by
-        intro i v
-        refine Fin.cases ?_ (fun x => ?_) i
-        · simp only [Fin.cases_zero, degreeOf_X]
-          split_ifs with h <;> simp [h]
-        · simp only [Fin.cases_succ]
-          split_ifs with h
-          · simp [degreeOf_C]
-          · rw [degreeOf_X]
-            split_ifs with h''
-            · intro; subst h''; simp; omega
-            · simp
-      intro v i j hi hj
-      obtain ⟨hi1, hi2⟩ := key i v hi
+    degreeOf 0 p ≤ degZ ∧ ∀ i : Fin (n - k), degreeOf i.succ p ≤ degX := by
+  have hφ : ∀ (i : Fin (n + 1)) (v : Fin (n - k + 1)),
+      degreeOf v ((Fin.cases (X 0) (fun (x : Fin n) => if h : x.val < k
+          then C (α ⟨x.val, h⟩)
+          else X (Fin.mk (x.val - k + 1) (by omega))) :
+          Fin (n + 1) → MvPolynomial (Fin (n - k + 1)) F) i) ≤ 1 := by
+    intro i v
+    refine Fin.cases ?_ (fun x => ?_) i
+    · simp only [Fin.cases_zero, degreeOf_X]; split <;> omega
+    · simp only [Fin.cases_succ]
+      split
+      · simp [degreeOf_C]
+      · rw [degreeOf_X]; split <;> omega
+  have key : ∀ (i : Fin (n + 1)) (v : Fin (n - k + 1)),
+      degreeOf v ((Fin.cases (X 0) (fun (x : Fin n) => if h : x.val < k
+          then C (α ⟨x.val, h⟩)
+          else X (Fin.mk (x.val - k + 1) (by omega))) :
+          Fin (n + 1) → MvPolynomial (Fin (n - k + 1)) F) i) ≠ 0 →
+      v.val = i.val - k ∧ (i.val = 0 ∨ k < i.val) := by
+    intro i v
+    refine Fin.cases ?_ (fun x => ?_) i
+    · simp only [Fin.cases_zero, degreeOf_X]
+      split_ifs with h <;> simp [h]
+    · simp only [Fin.cases_succ]
+      split_ifs with h
+      · simp [degreeOf_C]
+      · rw [degreeOf_X]
+        split_ifs with h''
+        · intro; subst h''; simp; omega
+        · simp
+  have hA : ∀ v, degreeOf v (eval₂ C (Fin.cases (X 0) (fun (x : Fin n) => if h : x.val < k
+          then C (α ⟨x.val, h⟩)
+          else X (Fin.mk (x.val - k + 1) (by omega))) :
+          Fin (n + 1) → MvPolynomial (Fin (n - k + 1)) F) ω) ≤
+      if v = 0 then degZ else degX := by
+    intro v
+    refine degreeOf_eval₂_C_le ω _ v (fun i => hφ i v) (fun i hi => ?_) (fun i j hi hj => ?_)
+    · obtain ⟨h1, h2⟩ := key i v hi
+      rcases Fin.eq_zero_or_eq_succ i with rfl | ⟨x, rfl⟩
+      · have hv : v = 0 := Fin.ext (by simpa using h1)
+        simp [hv, hω.1]
+      · have hv : v ≠ 0 := by
+          intro hv
+          subst hv
+          simp at h1 h2
+          omega
+        simp [hv, hω.2 x]
+    · obtain ⟨hi1, hi2⟩ := key i v hi
       obtain ⟨hj1, hj2⟩ := key j v hj
       ext; omega
-  · rw [mem_restrictDegree_iff_degreeOf_le]
+  have hB : ∀ v, degreeOf v (X 0 * ∑ i : Fin (q + 1), C γ ^ (i.val + 1) *
+        ∏ j : Fin (n - k), (C (zs i j) * X j.succ + (1 - C (zs i j)) * (1 - X j.succ)) :
+      MvPolynomial (Fin (n - k + 1)) F) ≤ 1 := by
     intro v
-    -- Each `eq` term has degree at most one in every variable, and does not involve `Z = X 0`.
     have heq : ∀ i, degreeOf v (∏ j : Fin (n - k),
         (C (zs i j) * X j.succ + (1 - C (zs i j)) * (1 - X j.succ) :
           MvPolynomial (Fin (n - k + 1)) F)) ≤ if v = 0 then 0 else 1 := by
@@ -199,8 +222,16 @@ theorem whirWeightPolynomial_mem_restrictDegree {F : Type} [Field F]
       exact (degreeOf_C_mul_le _ v _).trans (heq i)
     refine (degreeOf_mul_le v _ _).trans ?_
     rw [degreeOf_X]
-    have := NeZero.one_le (n := deg)
     split_ifs at hsum ⊢ <;> omega
+  have h : ∀ v, degreeOf v (eval₂ C (Fin.cases (X 0) (fun (x : Fin n) => if h : x.val < k
+          then C (α ⟨x.val, h⟩)
+          else X (Fin.mk (x.val - k + 1) (by omega))) :
+          Fin (n + 1) → MvPolynomial (Fin (n - k + 1)) F) ω +
+      X 0 * ∑ i : Fin (q + 1), C γ ^ (i.val + 1) *
+        ∏ j : Fin (n - k), (C (zs i j) * X j.succ + (1 - C (zs i j)) * (1 - X j.succ))) ≤
+      if v = 0 then degZ else degX := fun v =>
+    (degreeOf_add_le v _ _).trans (max_le (hA v) ((hB v).trans (by split <;> exact NeZero.one_le)))
+  exact ⟨by simpa using h 0, fun i => by simpa [Fin.succ_ne_zero] using h i.succ⟩
 
 end WeightPolynomialDegree
 

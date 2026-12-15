@@ -66,10 +66,10 @@ noncomputable def sumcheckPolynomial
   {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  {num_vars deg : ℕ}
-  (statement : Statement F num_vars deg)
+  {num_vars degZ degX : ℕ}
+  (statement : Statement F num_vars degZ degX)
   (word : Fin (2 ^ log_order) → F) :
-  F⦃≤ 2 * deg⦄[X Fin num_vars] :=
+  F⦃≤ degZ + degX⦄[X Fin num_vars] :=
   Witness.composePolynomials (decodeMle domain num_vars word) statement.weightPolynomial
 
 /-- Evaluate the sumcheck polynomial at `point` by reading the whole codeword. -/
@@ -77,8 +77,8 @@ noncomputable def evalSumcheckPolynomial
   {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  {num_vars deg : ℕ}
-  (statement : Statement F num_vars deg)
+  {num_vars degZ degX : ℕ}
+  (statement : Statement F num_vars degZ degX)
   (point : Fin num_vars → F) :
   OracleComp [OracleStatementPre domain]ₒ F := do
   let word ← (Vector.finRange (2 ^ log_order)).mapM (queryCodeword domain)
@@ -88,8 +88,8 @@ lemma simulateQ_evalSumcheckPolynomial
   {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  {num_vars deg : ℕ}
-  (statement : Statement F num_vars deg)
+  {num_vars degZ degX : ℕ}
+  (statement : Statement F num_vars degZ degX)
   (oStmt : ∀ idx, OracleStatementPre domain idx)
   (point : Fin num_vars → F) :
   simulateQ (OracleInterface.simOracle0 (OracleStatementPre domain) oStmt)
@@ -109,19 +109,19 @@ noncomputable def sumcheckExecutableLens
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_vars : ℕ)
-  {deg : ℕ}
+  {degZ degX : ℕ}
   (num_sumcheck_rounds : (Fin (num_vars + 1))) :
   OracleStatement.ExecutableLens
-  (OuterStmtIn := Statement F num_vars deg)
+  (OuterStmtIn := Statement F num_vars degZ degX)
   (InnerStmtIn := Sumcheck.Spec.StatementRound F num_vars 0)
   (InnerStmtOut := Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
   (OuterStmtOut :=
-    (Statement F num_vars deg) ×
+    (Statement F num_vars degZ degX) ×
     (Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
   )
   (OuterOStmtIn := OracleStatementPre domain)
-  (InnerOStmtIn := Sumcheck.Spec.OracleStatement F num_vars (2 * deg))
-  (InnerOStmtOut := Sumcheck.Spec.OracleStatement F num_vars (2 * deg))
+  (InnerOStmtIn := Sumcheck.Spec.OracleStatement F num_vars (degZ + degX))
+  (InnerOStmtOut := Sumcheck.Spec.OracleStatement F num_vars (degZ + degX))
   (OuterOStmtOut := OracleStatementPre domain)
 where
   -- Create the sumcheck starting statement from the whir statement

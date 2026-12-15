@@ -19,13 +19,20 @@ section Definitions
 
 open MvPolynomial
 
+abbrev WeightPolynomial
+  (F : Type) [Field F]
+  (num_vars degZ degX : ℕ) :
+  Type :=
+  {w : MvPolynomial (Fin (num_vars + 1)) F //
+    degreeOf 0 w ≤ degZ ∧ ∀ i : Fin num_vars, degreeOf i.succ w ≤ degX}
+
 structure Statement
   (F : Type) [Field F]
   (num_vars : ℕ) -- m
-  (deg : ℕ)
+  (degZ degX : ℕ)
 where
   target : F
-  weightPolynomial : F⦃≤ deg⦄[X Fin (num_vars + 1)]
+  weightPolynomial : WeightPolynomial F num_vars degZ degX
 
 
 section Oracles
@@ -83,10 +90,10 @@ section Helpers
 namespace Statement
 
 variable {F : Type} [Field F]
-  {num_vars deg : ℕ}
+  {num_vars degZ degX : ℕ}
 
 abbrev num_weight_poly_vars
-  (_statement : Statement F num_vars deg) :
+  (_statement : Statement F num_vars degZ degX) :
   ℕ :=
   num_vars + 1
 
@@ -101,13 +108,13 @@ def booleanDomain (F : Type) [Field F] : Fin 2 ↪ F :=
 abbrev code {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  {num_vars deg : ℕ}
-  (statement : Statement F num_vars deg) :
+  {num_vars degZ degX : ℕ}
+  (statement : Statement F num_vars degZ degX) :
   Set (Fin (2^log_order) → F) :=
   ReedSolomon.constrainedCode
     domain
     num_vars
-    statement.weightPolynomial
+    statement.weightPolynomial.val
     statement.target
 
 end Helpers

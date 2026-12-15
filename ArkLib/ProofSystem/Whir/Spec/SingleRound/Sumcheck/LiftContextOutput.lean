@@ -25,11 +25,11 @@ def output
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_vars : ℕ)
-  {deg : ℕ}
+  {degZ degX : ℕ}
   (num_sumcheck_rounds : Fin (num_vars + 1)) :
   OracleVerifier.LiftContextOutput
   (OracleContext.sumcheckLens domain num_vars num_sumcheck_rounds).stmt
-  (sumcheckRounds oSpec F (booleanDomain F) num_vars (2 * deg) num_sumcheck_rounds).verifier
+  (sumcheckRounds oSpec F (booleanDomain F) num_vars (degZ + degX) num_sumcheck_rounds).verifier
 where
   outputOracle := Sum.inr {
     materializeOutput _ oracleStatement _ oracleIdx := match oracleIdx with
