@@ -17,6 +17,7 @@ the folding rounds. The optional Sum-check operates on the low coefficients.
 
 ## Main definitions
 
+* `Whir.CloseBounds` groups the search parameters with proof-only `Whir.CloseEstimates`.
 * `Whir.CloseBounds` and `Whir.CloseSecurity` describe the search and its security hypotheses.
 * `Whir.closeEndKnowledgeStateFunction` composes the optional Sum-check with the terminal check.
 * `Whir.ClosePair`, `Whir.closeSentRel`: the public message, its folded claim and closeness.
@@ -222,14 +223,20 @@ section Close
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι : Type} [Fintype ι] [DecidableEq ι]
   {k n : ℕ} {C : EvaluableCode F n ι} {A : ℕ}
 
-/-- Computable extraction parameters for the closing stage with input threshold `A`. -/
-structure CloseBounds (S : CloseSpec F k C) (A : ℕ) : Type where
-  /-- The product encoding on working rows. -/
-  E : ProductEncoding F S.p ι
+/-- Numerical estimates used only in the close security argument. -/
+structure CloseEstimates where
   /-- The degree bound of the folding round. -/
   d : ℕ
   /-- The list size of the input of fold round `j`. -/
   foldList : ℕ → ℕ
+
+/-- The closing extractor uses the working encoding and the input threshold.
+Only the proof of supported lifting and its error bound use the estimates. -/
+structure CloseBounds (S : CloseSpec F k C) (A : ℕ) : Type where
+  /-- The product encoding on working rows. -/
+  E : ProductEncoding F S.p ι
+  /-- The numerical hypotheses for the security proof. -/
+  estimates : CloseEstimates
 
 /-- **The threshold of fold level `j`** of the closing stage: `foldThr A k loss j`. At the folded
 word (`j = 0`) it is the read threshold. -/
@@ -267,13 +274,13 @@ structure CloseSecurity (S : CloseSpec F k C) (P : CloseBounds S A) (e : StageEr
   /-- Claim soundness at every round. -/
   claimSoundness : ∀ j < k, S.R.ClaimSoundness j
   /-- Mutual correlated agreement at every round. -/
-  mca : ∀ j < k, S.R.McaEstimate P.E.dom j P.d (P.thr j) e
+  mca : ∀ j < k, S.R.McaEstimate P.E.dom j P.estimates.d (P.thr j) e
   /-- Each round lifts a supported output to a supported preimage. -/
-  lift : ∀ j < k, S.R.SupportedLift P.E j P.d (P.thr j) (S.support (j + 1)) (S.support j)
+  lift : ∀ j < k, S.R.SupportedLift P.E j P.estimates.d (P.thr j) (S.support (j + 1)) (S.support j)
   /-- The candidate lists of the fold rounds are bounded. -/
   foldList : ∀ j < k, ∀ y : FoldStmt S.R (j + 1 + S.p) × (wordSlot F ι k).bundle.Data,
     (candidates P.E.toEvaluableCode (j + 1) (P.thr (j + 1))
-      (foldWord S.R S.dom (j + 1) y)).card ≤ P.foldList j
+      (foldWord S.R S.dom (j + 1) y)).card ≤ P.estimates.foldList j
   /-- When `good` is below threshold, the probability that every sample lies in `good`,
   equivalently that the sampler misses its complement, is at most `missErr`. -/
   miss : ∀ good : Finset ι, good.card < P.thr 0 →
@@ -302,13 +309,13 @@ def closePositionsBadEvents {Ch : Type} {Sm : PositionSampler ι Ch} (O : Positi
 
 /-- The extractor rejoins the low and high coefficients and searches backwards for supported
 preimages. The input witness consists of just the committed coefficients. -/
-def closeExtract [LinearOrder ι] (S : CloseSpec F k C) (P : CloseBounds S A)
+def closeExtract [LinearOrder ι] (S : CloseSpec F k C) (A : ℕ) (E : ProductEncoding F S.p ι)
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (closeSpec S)) (_w : Unit) : Fin (2 ^ (k + n)) → F :=
   let rest := (Generic.Transcript.split OracleProtocolSpec.done _ tr).2
   let sp := Generic.Transcript.split (foldLoopSpec S.R k) _ rest
   let msg := (Generic.Transcript.split (closeMessageSpec S) _ sp.2).1.1
-  S.trim (supportedLoopExtract S.R P.E P.thr S.dom S.support k
+  S.trim (supportedLoopExtract S.R E (foldThr A k S.R.loss) S.dom S.support k
     (⟨S.initial x.1, []⟩, x.2) sp.1 (S.rejoin msg))
 
 omit [Fintype F] [Fintype ι] [DecidableEq ι] in
@@ -361,7 +368,7 @@ noncomputable def closeRbrError (S : CloseSpec F k C) (P : CloseBounds S A) (e :
     ChallengeNode oracleRoles (closeSpec S) → ℝ≥0∞ :=
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles OracleProtocolSpec.done _ (fun _ => 0) fun _ =>
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (foldLoopSpec S.R k) _
-    (splitLoopError S.R k e P.foldList) fun _ =>
+    (splitLoopError S.R k e P.estimates.foldList) fun _ =>
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (closeMessageSpec S) _ (fun _ => 0) fun _ =>
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (positionsSpec S.PosChal) _
     (fun _ => e.missErr) fun _ =>
@@ -376,7 +383,7 @@ noncomputable def closeRbrError (S : CloseSpec F k C) (P : CloseBounds S A) (e :
 error, the error of the closing check and the errors of the optional tail. -/
 noncomputable def closeErrorSum (S : CloseSpec F k C) (P : CloseBounds S A)
     (e : StageErrors) : ℝ≥0∞ :=
-  ∑ j : Fin k, splitRoundSum S.R e P.foldList j + e.missErr +
+  ∑ j : Fin k, splitRoundSum S.R e P.estimates.foldList j + e.missErr +
     closeCheckErrorSum S.checkBatch S.checkMode + tailErrorSum S.tailMode
 
 omit [DecidableEq F] [Fintype ι] [DecidableEq ι] in
@@ -512,7 +519,7 @@ private def foldState [LinearOrder ι] (mark : ℕ → ℝ≥0∞ → Prop)
   badEventsKnowledgeStateFunction
     (fun cl => foldLoop (B := (wordSlot F ι k).bundle) S.R k ⟨cl, []⟩)
     (paddedRel (A := A) S) (foldedRel S P)
-    (fun x => foldLoopBadEvents S.R P.E P.d P.thr S.dom mark k (⟨x.1, []⟩, x.2))
+    (fun x => foldLoopBadEvents S.R P.E P.estimates.d P.thr S.dom mark k (⟨x.1, []⟩, x.2))
     (fun x => supportedLoopExtract S.R P.E P.thr S.dom S.support k (⟨x.1, []⟩, x.2))
     fun x tr w _ hout => by
       obtain ⟨_, hs⟩ := hsec
@@ -684,7 +691,7 @@ theorem closeStageKnowledgeStateFunction_extractAlong [LinearOrder ι]
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (closeSpec S)) (w : Unit) :
     (closeStageKnowledgeStateFunction S P mark hsec).extractAlong x tr w =
-      some (closeExtract S P x tr w) := by
+      some (closeExtract S A P.E x tr w) := by
   unfold closeStageKnowledgeStateFunction
   erw [bindKnowledgeStateFunction_extractAlong_split, bindKnowledgeStateFunction_extractAlong_split,
     bindKnowledgeStateFunction_extractAlong_split, closeSuffixKnowledgeStateFunction_extractAlong]
@@ -774,7 +781,7 @@ theorem closeStageKnowledgeStateFunction_locallyBounded [LinearOrder ι] (S : Cl
   · intro r
     unfold foldState
     refine boundedAt_badEventsKnowledgeStateFunction _ _ _ _ _ _ _ ?_
-    exact foldLoopBadEvents_bounded S.R P.E P.d A S.dom e P.foldList hsec.mca
+    exact foldLoopBadEvents_bounded S.R P.E P.estimates.d A S.dom e P.estimates.foldList hsec.mca
       hsec.claimSoundness hsec.foldList k le_rfl _ r.uniform
   refine boundedAt_bindKnowledgeStateFunction_uniform _ _ _ ?_ (fun tm z => ?_) v.uniform
   · intro _ _ _ path h _

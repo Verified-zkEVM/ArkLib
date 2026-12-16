@@ -209,11 +209,12 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι ι' : Type} [Finty
   {C₀ : EvaluableCode F (k' + c') ι} {C' : EvaluableCode F c' ι'} {Ain Aout : ℕ}
 
 /-- A level recovers its input by searching for preimages of its folded output. -/
-def levelExtractProgram (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
+def levelExtractProgram (L : LevelSpec F k k' C₀ C') (Ain : ℕ)
+    (E : ProductEncoding F (k' + c') ι)
     (x : LinearClaim F (k + (k' + c')) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (levelSpec L)) :
-    BudgetedProgram (levelExtract L P x tr) ArithmeticCost :=
-  foldLoopExtractProgram L.R P.E P.thr L.dom k (⟨x.1, []⟩, x.2)
+    BudgetedProgram (levelExtract L Ain E x tr) ArithmeticCost :=
+  foldLoopExtractProgram L.R E (foldThr Ain k L.R.loss) L.dom k (⟨x.1, []⟩, x.2)
     (Generic.Transcript.split (foldLoopSpec L.R k) _ tr).1
 
 /-- The stage programs of a level run the search at the leaf. -/
@@ -221,9 +222,9 @@ def levelStepMeasuredStages (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ai
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, LevelSecurity L P e) :
     MeasuredReadback (levelStepKnowledgeStateFunction L P mark hsec) :=
   MeasuredReadback.atLeaf (levelStepKnowledgeStateFunction L P mark hsec)
-    (levelExtract L P)
+    (levelExtract L Ain P.E)
     (levelStepKnowledgeStateFunction_extractAlong L P mark hsec)
-    (levelExtractProgram L P)
+    (levelExtractProgram L Ain P.E)
 
 /-- Only the leaf of a level charges for the folding loop. -/
 theorem budgetAtMost_levelStepMeasuredStages (L : LevelSpec F k k' C₀ C')
@@ -231,9 +232,9 @@ theorem budgetAtMost_levelStepMeasuredStages (L : LevelSpec F k k' C₀ C')
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, LevelSecurity L P e) :
     (levelStepMeasuredStages L P mark hsec).stages.BudgetAtMost 0 0
       (foldExtractCost L.R.loss (Fintype.card ι) (k' + c') false k) :=
-  budgetAtMost_atLeaf (levelStepKnowledgeStateFunction L P mark hsec) (levelExtract L P)
+  budgetAtMost_atLeaf (levelStepKnowledgeStateFunction L P mark hsec) (levelExtract L Ain P.E)
     (levelStepKnowledgeStateFunction_extractAlong L P mark hsec)
-    (levelExtractProgram L P)
+    (levelExtractProgram L Ain P.E)
     fun _ _ => (foldLoopExtractProgram_budget _ _ _ _ _ _ _).le
 
 variable {n : ℕ} {C : EvaluableCode F n ι} {A : ℕ}
@@ -241,14 +242,15 @@ variable {n : ℕ} {C : EvaluableCode F n ι} {A : ℕ}
 variable {ℓ : ℕ}
 
 /-- An overflow level rejoins the excess symbols from the transcript before searching. -/
-def overflowExtractProgram (L : OverflowSpec F k k' ℓ C C') (P : OverflowBounds L Ain Aout)
+def overflowExtractProgram (L : OverflowSpec F k k' ℓ C C') (Ain : ℕ)
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (overflowSpec L)) :
-    BudgetedProgram (overflowExtract L P x tr) ArithmeticCost :=
+    BudgetedProgram (overflowExtract L Ain x tr) ArithmeticCost :=
   let t := Generic.Transcript.split (paddingSpec F L.padding) _ tr
   let sp := Generic.Transcript.split (foldLoopSpec L.R k) _ t.2
   (BudgetedProgram.ofFun L.trim).comp
-    ((supportedLoopExtractProgram L.R L.E P.thr L.E.dom (L.support L.padding) k
+    ((supportedLoopExtractProgram L.R L.E (foldThr Ain k L.R.loss) L.E.dom
+      (L.support L.padding) k
       (⟨L.initial x.1 L.padding t.1, []⟩, x.2) sp.1).contramap fun w => L.rejoin w sp.2.2.1)
 
 /-- The stage programs of an overflow level run the search at the leaf. -/
@@ -256,9 +258,9 @@ def overflowStepMeasuredStages (L : OverflowSpec F k k' ℓ C C') (P : OverflowB
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, OverflowSecurity L P e) :
     MeasuredReadback (overflowStepKnowledgeStateFunction L P mark hsec) :=
   MeasuredReadback.atLeaf (overflowStepKnowledgeStateFunction L P mark hsec)
-    (overflowExtract L P)
+    (overflowExtract L Ain)
     (overflowStepKnowledgeStateFunction_extractAlong L P mark hsec)
-    (overflowExtractProgram L P)
+    (overflowExtractProgram L Ain)
 
 /-- Only the leaf of an overflow level charges for the folding loop. -/
 theorem budgetAtMost_overflowStepMeasuredStages (L : OverflowSpec F k k' ℓ C C')
@@ -266,23 +268,23 @@ theorem budgetAtMost_overflowStepMeasuredStages (L : OverflowSpec F k k' ℓ C C
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, OverflowSecurity L P e) :
     (overflowStepMeasuredStages L P mark hsec).stages.BudgetAtMost 0 0
       (foldExtractCost L.R.loss (Fintype.card ι) L.p true k) :=
-  budgetAtMost_atLeaf (overflowStepKnowledgeStateFunction L P mark hsec) (overflowExtract L P)
+  budgetAtMost_atLeaf (overflowStepKnowledgeStateFunction L P mark hsec) (overflowExtract L Ain)
     (overflowStepKnowledgeStateFunction_extractAlong L P mark hsec)
-    (overflowExtractProgram L P)
+    (overflowExtractProgram L Ain)
     fun _ _ => by
       simp only [overflowExtractProgram, BudgetedProgram.comp, BudgetedProgram.ofFun,
         BudgetedProgram.contramap, supportedLoopExtractProgram_budget, add_zero, le_refl]
 
 /-- The closing search starts from the message sent after the last folding loop. -/
-def closeExtractProgram (S : CloseSpec F k C) (P : CloseBounds S A)
+def closeExtractProgram (S : CloseSpec F k C) (A : ℕ) (E : ProductEncoding F S.p ι)
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (closeSpec S)) :
-    BudgetedProgram (closeExtract S P x tr) ArithmeticCost :=
+    BudgetedProgram (closeExtract S A E x tr) ArithmeticCost :=
   let rest := (Generic.Transcript.split OracleProtocolSpec.done _ tr).2
   let sp := Generic.Transcript.split (foldLoopSpec S.R k) _ rest
   let msg := (Generic.Transcript.split (closeMessageSpec S) _ sp.2).1.1
   (BudgetedProgram.ofFun S.trim).comp
-    ((supportedLoopExtractProgram S.R P.E P.thr S.dom S.support k
+    ((supportedLoopExtractProgram S.R E (foldThr A k S.R.loss) S.dom S.support k
       (⟨S.initial x.1, []⟩, x.2) sp.1).contramap fun _ : Unit => S.rejoin msg)
 
 /-- The stage programs of closing run the final search at the leaf. -/
@@ -290,18 +292,18 @@ def closeStageMeasuredStages (S : CloseSpec F k C) (P : CloseBounds S A)
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, CloseSecurity S P e) :
     MeasuredReadback (closeStageKnowledgeStateFunction S P mark hsec) :=
   MeasuredReadback.atLeaf (closeStageKnowledgeStateFunction S P mark hsec)
-    (closeExtract S P)
+    (closeExtract S A P.E)
     (closeStageKnowledgeStateFunction_extractAlong S P mark hsec)
-    (closeExtractProgram S P)
+    (closeExtractProgram S A P.E)
 
 /-- The closing leaf charges for the final folding loop. -/
 theorem budgetAtMost_closeStageMeasuredStages (S : CloseSpec F k C) (P : CloseBounds S A)
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, CloseSecurity S P e) :
     (closeStageMeasuredStages S P mark hsec).stages.BudgetAtMost 0 0
       (foldExtractCost S.R.loss (Fintype.card ι) S.p true k) :=
-  budgetAtMost_atLeaf (closeStageKnowledgeStateFunction S P mark hsec) (closeExtract S P)
+  budgetAtMost_atLeaf (closeStageKnowledgeStateFunction S P mark hsec) (closeExtract S A P.E)
     (closeStageKnowledgeStateFunction_extractAlong S P mark hsec)
-    (closeExtractProgram S P)
+    (closeExtractProgram S A P.E)
     fun _ _ => by
       simp only [closeExtractProgram, BudgetedProgram.comp, BudgetedProgram.ofFun,
         BudgetedProgram.contramap, supportedLoopExtractProgram_budget, add_zero, le_refl]

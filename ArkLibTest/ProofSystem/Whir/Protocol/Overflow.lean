@@ -299,8 +299,8 @@ def verify (t : OracleTranscript (whirSpec spec)) : Bool :=
 /-- The search compares each candidate with all nine old columns and requires at least eight
 matches. -/
 def bounds : WhirBounds spec 8 where
-  levels := ⟨9, ⟨3, 1, fun _ => 1, 1⟩, ()⟩
-  close := ⟨ProductEncoding.monomial dom 1, 1, fun _ => 1⟩
+  levels := ⟨9, ⟨⟨3, 1, fun _ => 1, 1⟩⟩, ()⟩
+  close := ⟨ProductEncoding.monomial dom 1, ⟨1, fun _ => 1⟩⟩
 
 -- The input and all folded coefficients are bits. Dropping the high entry loses the input.
 /-- info: (true, false) -/

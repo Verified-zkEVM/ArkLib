@@ -17,6 +17,7 @@ count mode the error bound takes the supremum over the possible position draws.
 
 ## Main definitions
 
+* `Whir.LevelBounds` groups the search parameters with proof-only `Whir.LevelEstimates`.
 * `Whir.LevelSecurity`, `Whir.LevelPrefix`: hypotheses and prefixes of the ordinary level.
 * `Whir.FoldingRound.foldToRev`, `Whir.FoldingRound.foldTo` fold columns from a partial history.
 * `Whir.foldedColumn` and `Whir.levelFoldKnowledgeStateFunction` connect the loop to sampling.
@@ -80,19 +81,20 @@ def wordRel {n : ℕ} (C : EvaluableCode F n ι) (k A : ℕ) :
     LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data → (Fin (2 ^ (k + n)) → F) → Prop :=
   CandidateRel C k A (B := (wordSlot F ι k).bundle) (fun x => x.2) (fun x => [x.1])
 
-/-- **The bounds of a level.** The thresholds `Ain` of the old word and `Aout` of the new word are
-indices, so the bounds of consecutive levels agree on the threshold between them. The fields are
-the product encoding `E` of the old code, the degree `d` of the folding round and bounds on
-the candidate list sizes. The probability estimates live in `StageErrors`. -/
-structure LevelBounds (L : LevelSpec F k k' C₀ C') (Ain Aout : ℕ) : Type where
-  /-- The product encoding of the old code. -/
-  E : ProductEncoding F (k' + c') ι
-  /-- The degree bound of the folding round. -/
-  d : ℕ
+/-- Numerical estimates used only in the level security argument. -/
+structure LevelEstimates where
   /-- The list size of the input of fold round `j`. -/
   foldList : ℕ → ℕ
   /-- The list size of the new word. -/
   listSize : ℕ
+
+/-- The extractor uses the encoding and the input threshold. The output threshold
+is the next input threshold. The row width fixes the degree at `2 ^ (k' + c') - 1`. -/
+structure LevelBounds (L : LevelSpec F k k' C₀ C') (Ain Aout : ℕ) : Type where
+  /-- The product encoding of the old code. -/
+  E : ProductEncoding F (k' + c') ι
+  /-- The numerical hypotheses for the security proof. -/
+  estimates : LevelEstimates
 
 variable {Ain Aout : ℕ}
 
@@ -179,25 +181,23 @@ structure LevelSecurity (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Ao
   encoding : P.E.toEvaluableCode = C₀
   /-- The domain of the encoding has the field values of the level. -/
   dom : ⇑P.E.dom = L.dom
-  /-- The degree bound is one less than the message length. -/
-  degree : P.d + 1 = 2 ^ (k' + c')
   /-- The old domain has room for the folded message. -/
   card : 2 ^ (k' + c') ≤ Fintype.card ι
   /-- Claim soundness at every round. -/
   claimSoundness : ∀ j < k, L.R.ClaimSoundness j
   /-- Mutual correlated agreement at every round. -/
-  mca : ∀ j < k, L.R.McaEstimate P.E.dom j P.d (P.thr j) e
+  mca : ∀ j < k, L.R.McaEstimate P.E.dom j (2 ^ (k' + c') - 1) (P.thr j) e
   /-- The witness lift at every round. -/
-  witnessLift : ∀ j < k, L.R.NonExceptionalWitnessLift P.E.dom j P.d (P.thr j)
+  witnessLift : ∀ j < k, L.R.NonExceptionalWitnessLift P.E.dom j (2 ^ (k' + c') - 1) (P.thr j)
   /-- The row lift at every round. -/
-  rowLift : ∀ j < k, L.R.RowLiftCompat P.E j P.d
+  rowLift : ∀ j < k, L.R.RowLiftCompat P.E j (2 ^ (k' + c') - 1)
   /-- The candidate lists of the fold rounds are bounded. -/
   foldList : ∀ j < k, ∀ y, (candidates P.E.toEvaluableCode (j + 1) (P.thr (j + 1))
-    (levelWord L (j + 1) y)).card ≤ P.foldList j
+    (levelWord L (j + 1) y)).card ≤ P.estimates.foldList j
   /-- The candidate lists of the new word are bounded. -/
-  newList : ∀ g : ι' → Fin (2 ^ k') → F, (candidates C' k' Aout g).card ≤ P.listSize
+  newList : ∀ g : ι' → Fin (2 ^ k') → F, (candidates C' k' Aout g).card ≤ P.estimates.listSize
   /-- With no out-of-domain challenge, the new word has at most one candidate. -/
-  unique : L.oodMode.samples = 0 → P.listSize ≤ 1
+  unique : L.oodMode.samples = 0 → P.estimates.listSize ≤ 1
   /-- When sampling, the answer indices cover the answers. -/
   coversIdx : 0 < L.oodMode.samples → CoversIdx L.oodIdx
   /-- The collision bound is needed only for positive sample counts. -/
@@ -247,11 +247,12 @@ def foldLoopExtract [LinearOrder ι] {c k : ℕ} (R : FoldingRound F ι c) (E : 
 
 /-- **The extractor of a level.** It splits off the transcript of the folding loop and undoes the
 loop with `foldLoopExtract`. The other stages preserve the output witness. -/
-def levelExtract [LinearOrder ι] (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
+def levelExtract [LinearOrder ι] (L : LevelSpec F k k' C₀ C') (A : ℕ)
+    (E : ProductEncoding F (k' + c') ι)
     (x : LinearClaim F (k + (k' + c')) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (levelSpec L)) (w : Fin (2 ^ (k' + c')) → F) :
     Fin (2 ^ (k + (k' + c'))) → F :=
-  foldLoopExtract L.R P.E P.thr L.dom k (⟨x.1, []⟩, x.2)
+  foldLoopExtract L.R E (foldThr A k L.R.loss) L.dom k (⟨x.1, []⟩, x.2)
     (Generic.Transcript.split (foldLoopSpec L.R k) _ tr).1 w
 
 /-- A fold raises the agreement threshold by the loss of the round. -/
@@ -378,18 +379,19 @@ noncomputable def levelRbrError (L : LevelSpec F k k' C₀ C') (P : LevelBounds 
     (e : StageErrors) :
     ChallengeNode oracleRoles (levelSpec L) → ℝ≥0∞ :=
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (foldLoopSpec L.R k) _
-    (splitLoopError L.R k e P.foldList) fun _ =>
+    (splitLoopError L.R k e P.estimates.foldList) fun _ =>
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (commitSpec F ι' k') _ (fun _ => 0) fun _ =>
-  readPhaseError L.replyMode L.ood L.oodIdx L.oodMode L.PosChal L.BatchChal P.listSize
-    e.missErr (levelBatchError L P.listSize)
+  readPhaseError L.replyMode L.ood L.oodIdx L.oodMode L.PosChal L.BatchChal P.estimates.listSize
+    e.missErr (levelBatchError L P.estimates.listSize)
 
 /-- **An upper bound on the error of a level**: the fold errors of the `k` rounds, the out-of-domain
 errors, the miss error and the batching error. -/
 noncomputable def levelErrorSum (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
     (e : StageErrors) :
     ℝ≥0∞ :=
-  ∑ j : Fin k, splitRoundSum L.R e P.foldList j +
-    oodStageErrorSum L.ood P.listSize L.oodMode + e.missErr + levelBatchError L P.listSize
+  ∑ j : Fin k, splitRoundSum L.R e P.estimates.foldList j +
+    oodStageErrorSum L.ood P.estimates.listSize L.oodMode + e.missErr +
+    levelBatchError L P.estimates.listSize
 
 omit [DecidableEq F] [Fintype ι] [DecidableEq ι] in
 /-- Every round contributes its pre-challenge and challenge errors to the path sum. -/
@@ -588,7 +590,8 @@ private theorem levelOutput {e : StageErrors} (h : LevelSecurity L P e)
 variable [LinearOrder ι] (mark : ℕ → ℝ≥0∞ → Prop) (hs : ∃ e, LevelSecurity L P e)
 
 private def ordinaryLoop :=
-  foldLoopKnowledgeStateFunction L.R P.E P.d (by obtain ⟨_, h⟩ := hs; exact h.degree)
+  foldLoopKnowledgeStateFunction L.R P.E (2 ^ (k' + c') - 1)
+    (Nat.sub_add_cancel (Nat.two_pow_pos _))
     (by obtain ⟨_, h⟩ := hs; exact h.card) k P.thr
     (fun i => foldThr_succ Ain L.R.loss i.isLt) (levelWord L) mark
     (fun i => by obtain ⟨_, h⟩ := hs; exact h.rowLift _ i.isLt)
@@ -631,7 +634,7 @@ theorem levelFoldKnowledgeStateFunction_extractAlong
     (fun x => (⟨x.1, []⟩, x.2)) x tr w
   refine h.trans ?_
   unfold ordinaryLoop
-  exact foldLoop_extractAlong L.R P.E L.dom P.d _ _ k P.thr _ mark _ _ _ _ _ tr w
+  exact foldLoop_extractAlong L.R P.E L.dom (2 ^ (k' + c') - 1) _ _ k P.thr _ mark _ _ _ _ _ tr w
 
 private def levelRead :=
   readPhaseKnowledgeStateFunction k L.R C₀ C' (P.thr 0) Aout (fun hist o => foldedColumn L hist o.1)
@@ -679,7 +682,7 @@ theorem levelStepKnowledgeStateFunction_extractAlong [LinearOrder ι] (L : Level
     (x : LinearClaim F (k + (k' + c')) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (levelSpec L)) (w : Fin (2 ^ (k' + c')) → F) :
     (levelStepKnowledgeStateFunction L P mark hsec).extractAlong x tr w =
-      some (levelExtract L P x tr w) := by
+      some (levelExtract L Ain P.E x tr w) := by
   unfold levelStepKnowledgeStateFunction
   erw [bindKnowledgeStateFunction_extractAlong_split, bindKnowledgeStateFunction_extractAlong_split,
     levelRead_extract]
@@ -693,7 +696,7 @@ private theorem levelSeed_bound (L : LevelSpec F k k' C₀ C') (P : LevelBounds 
     (u : UniformChallenges (batchStageSpec L.BatchChal)) :
     (batchStageKnowledgeStateFunction k L.R C' Aout L.batch L.batchMode).BoundedAt ⟨u.draw⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchSeedSpec L.BatchChal)
-        (fun _ => OracleProtocolSpec.done) (fun _ => levelBatchError L P.listSize)
+        (fun _ => OracleProtocolSpec.done) (fun _ => levelBatchError L P.estimates.listSize)
         fun _ _ => 0) p.batchInput := by
   have hr := hs.reachable p
   have hz := hs.zeroEvading
@@ -702,14 +705,14 @@ private theorem levelSeed_bound (L : LevelSpec F k k' C₀ C') (P : LevelBounds 
   generalize L.batchMode = mode at hz hr ⊢
   cases mode with
   | ofList | exact =>
-    exact batchStageKnowledgeStateFunction_boundedAt k L.R C' Aout L.batch _ _ P.listSize _
-      hz hr (hs.newList _) le_rfl u
+    exact batchStageKnowledgeStateFunction_boundedAt k L.R C' Aout L.batch _ _
+      P.estimates.listSize _ hz hr (hs.newList _) le_rfl u
   | count B =>
     refine batchStageKnowledgeStateFunction_boundedAt k L.R C' Aout L.batch (.count B) _
-      P.listSize _ (hz p) hr (hs.newList _) ?_ u
+      P.estimates.listSize _ (hz p) hr (hs.newList _) ?_ u
     dsimp only
     rw [p.claims_length]
-    exact le_iSup (fun ch => batchError (B (L.claimCount ch)) P.listSize) p.draw.1
+    exact le_iSup (fun ch => batchError (B (L.claimCount ch)) P.estimates.listSize) p.draw.1
 
 /-- **The state function of a level is locally bounded**, with the uniform sampler and the errors
 `levelRbrError`. -/
@@ -724,10 +727,11 @@ theorem levelStepKnowledgeStateFunction_locallyBounded [LinearOrder ι] (L : Lev
   refine boundedAt_bindKnowledgeStateFunction_uniform _ _ x ?_ (fun tf v => ?_)
     HasUniformChallenges.uniform
   · intro a
-    exact foldLoopKnowledgeStateFunction_locallyBounded_anyUniform L.R P.E P.d hsec.degree
+    exact foldLoopKnowledgeStateFunction_locallyBounded_anyUniform L.R P.E (2 ^ (k' + c') - 1)
+      (Nat.sub_add_cancel (Nat.two_pow_pos _))
       hsec.card k P.thr (fun i => foldThr_succ Ain L.R.loss i.isLt) (levelWord L)
       (fun i => hsec.rowLift _ i.isLt) (fun i => hsec.witnessLift _ i.isLt)
-      (levelCompat L P hsec) (fun i => hsec.threshold _ i.isLt) e P.foldList
+      (levelCompat L P hsec) (fun i => hsec.threshold _ i.isLt) e P.estimates.foldList
       (fun i => hsec.mca _ i.isLt) (fun i => hsec.claimSoundness _ i.isLt)
       (fun i => hsec.foldList _ i.isLt) a.uniform (⟨x.1, []⟩, x.2)
   refine boundedAt_bindKnowledgeStateFunction_uniform _ _ _ ?_ (fun tc a => ?_) v.uniform
@@ -741,7 +745,8 @@ theorem levelStepKnowledgeStateFunction_locallyBounded [LinearOrder ι] (L : Lev
   unfold levelRead
   refine readPhaseKnowledgeStateFunction_boundedAt k L.R C₀ C' (P.thr 0) Aout _
     L.replyMode L.ood L.oodIdx L.oodMode L.order _ L.batch L.batchMode _ _ _
-    P.listSize e.missErr (levelBatchError L P.listSize) hsec.collision hsec.newList hsec.miss
+    P.estimates.listSize e.missErr (levelBatchError L P.estimates.listSize)
+    hsec.collision hsec.newList hsec.miss
     (fun _ _ _ _ p => by cases p) _ ?_ a.uniform
   intro ts ch tr b
   have h := levelSeed_bound L P hsec ⟨x, tf, ⟨g, ⟨⟩⟩, ts, ⟨ch, ⟨⟩⟩, tr, ⟨⟩⟩ b

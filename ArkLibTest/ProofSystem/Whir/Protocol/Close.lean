@@ -82,12 +82,11 @@ def accepts (high : F17) : Bool :=
 /-- Parameters for recovering the committed rows from the transmitted coefficients. -/
 def bounds : CloseBounds stage 5 where
   E := ProductEncoding.monomial dom17 2
-  d := 3
-  foldList _ := 1
+  estimates := ⟨3, fun _ => 1⟩
 
 /-- info: [0, 0, 1, 0] -/
 #guard_msgs in
-#eval List.ofFn (closeExtract stage bounds (.zero, word) (transcript (folded 2)) ())
+#eval List.ofFn (closeExtract stage 5 bounds.E (.zero, word) (transcript (folded 2)) ())
 
 /-! ## The deployed affine fold does not enforce the committed row support -/
 
@@ -204,7 +203,7 @@ private theorem no_preimage (ch : F17 × F17) :
 
 /-- The six-point direct closing fixture cannot provide the required supported lift. -/
 theorem not_supportedLift :
-    ¬ stage.R.SupportedLift bounds.E 0 bounds.d (bounds.thr 0)
+    ¬ stage.R.SupportedLift bounds.E 0 bounds.estimates.d (bounds.thr 0)
       (stage.support 1) (stage.support 0) := by
   intro h
   exact no_preimage (0, 0) (h badWord ⟨⟩ (0, 0) (not_exceptional _))

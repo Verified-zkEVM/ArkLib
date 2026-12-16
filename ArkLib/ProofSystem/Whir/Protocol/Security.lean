@@ -30,13 +30,16 @@ The telescope combines each level with its suffix using `bindKnowledgeStateFunct
 construction joins the telescope to the closing stage. Each `*_extractAlong` theorem identifies
 the resulting extractor.
 
-`WhirBounds` contains the executable search parameters. The node bounds use `WhirErrors`,
-with index zero for closing and successive indices for the levels in transcript order.
+`WhirBounds` groups the search thresholds and encodings with separate proof estimates.
+Only the security proofs use the degree and candidate counts in those estimates.
+`WhirErrors.close` gives the closing errors and `WhirErrors.levels` indexes the levels in
+transcript order from zero.
 The state function takes the proof `WhirTerminal` and the predicate `Marks`. Lean erases both
 when it compiles the extractor.
 
 ## Main definitions
 
+* `Whir.WhirErrors` separates closing errors from the errors at each level.
 * `Whir.whirInRel`, `Whir.whirOutRel`: the input and output relations.
 * `Whir.closeEndKnowledgeStateFunction` and `Whir.tailError` describe the optional tail.
 * `Whir.CloseBounds`, `Whir.CloseSecurity`: the bounds and hypotheses of the closing stage.
@@ -110,25 +113,31 @@ def Levels.outThr {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D.
 Stage zero is the close. Stages one and up are the levels in order. -/
 abbrev Marks := ℕ → ℕ → ℝ≥0∞ → Prop
 
-/-- Numerical bounds indexed by stage, with the same numbering as `Marks`. -/
-abbrev WhirErrors := ℕ → StageErrors
+/-- Probability bounds for the closing stage and for each level in transcript order. -/
+structure WhirErrors where
+  /-- Errors of the closing stage. -/
+  close : StageErrors
+  /-- Errors of level `i`, starting with the first level at zero. -/
+  levels : ℕ → StageErrors
 
-/-- The policy for marking exceptional prefixes at all stages. -/
-def WhirErrors.mark (es : WhirErrors) : Marks := fun i => (es i).mark
+/-- The marking predicate for each stage of the state function. -/
+def WhirErrors.mark (es : WhirErrors) : Marks
+  | 0 => es.close.mark
+  | i + 1 => (es.levels i).mark
 
 /-- **The hypotheses of round-by-round knowledge soundness of a telescope**: every level satisfies
 the ordinary or overflow security hypotheses with its bounds. -/
 def Levels.Secure {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D.carrier}
     {Cf : EvaluableCode F nf Df.carrier} :
-    (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → Ls.Bounds Ain → WhirErrors → Prop
+    (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → Ls.Bounds Ain → (ℕ → StageErrors) → Prop
   | .nil _, _, _, _ => True
   | .cons L rest, _, Ps, es =>
     LevelSecurity L Ps.2.1 (es 0) ∧ rest.Secure Ps.1 Ps.2.2 (es ∘ Nat.succ)
   | .overflow L rest, _, Ps, es =>
     OverflowSecurity L Ps.2.1 (es 0) ∧ rest.Secure Ps.1 Ps.2.2 (es ∘ Nat.succ)
 
-/-- Terminal correctness requires only the existence of certificates. The numerical
-estimates are absent from the executable state function. -/
+/-- Terminal correctness requires a security proof for some probability bounds
+at each level. The state function takes only the marking predicate from those bounds. -/
 def Levels.Terminal {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D.carrier}
     {Cf : EvaluableCode F nf Df.carrier} :
     (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → Ls.Bounds Ain → Prop
@@ -136,10 +145,10 @@ def Levels.Terminal {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n 
   | .cons L rest, _, Ps => (∃ e, LevelSecurity L Ps.2.1 e) ∧ rest.Terminal Ps.1 Ps.2.2
   | .overflow L rest, _, Ps => (∃ e, OverflowSecurity L Ps.2.1 e) ∧ rest.Terminal Ps.1 Ps.2.2
 
-/-- Forget the numerical estimates of the certified telescope. -/
+/-- Forget the probability bounds of the certified telescope. -/
 theorem Levels.Secure.terminal {D Df : FinDomain} {k kf n nf : ℕ}
     {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier}
-    {Ls : Levels F D k C Df kf Cf} {A : ℕ} {Ps : Ls.Bounds A} {es : WhirErrors}
+    {Ls : Levels F D k C Df kf Cf} {A : ℕ} {Ps : Ls.Bounds A} {es : ℕ → StageErrors}
     (hs : Ls.Secure A Ps es) : Ls.Terminal A Ps := by
   induction Ls generalizing A es with
   | nil => trivial
@@ -154,16 +163,16 @@ def whirLevelsExtract {D Df : FinDomain} {k kf n nf : ℕ}
       LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data →
       OracleTranscript (whirLevelsSpec Ls) → (Fin (2 ^ (kf + nf)) → F) → Fin (2 ^ (k + n)) → F
   | .nil _, _, _, _, _, w => w
-  | .cons L rest, _, Ps, x, tr, w =>
+  | .cons L rest, Ain, Ps, x, tr, w =>
     let sp := Generic.Transcript.split (levelSpec L) (fun _ => whirLevelsSpec rest) tr
     let y := (((oracleAccepts (levelStep L)).claim x sp.1).1,
       ((oracleAccepts (levelStep L)).claim x sp.1).2)
-    levelExtract L Ps.2.1 x sp.1 (whirLevelsExtract rest Ps.1 Ps.2.2 y sp.2 w)
-  | .overflow L rest, _, Ps, x, tr, w =>
+    levelExtract L Ain Ps.2.1.E x sp.1 (whirLevelsExtract rest Ps.1 Ps.2.2 y sp.2 w)
+  | .overflow L rest, Ain, Ps, x, tr, w =>
     let sp := Generic.Transcript.split (overflowSpec L) (fun _ => whirLevelsSpec rest) tr
     let y := (((oracleAccepts (overflowStep L)).claim x sp.1).1,
       ((oracleAccepts (overflowStep L)).claim x sp.1).2)
-    overflowExtract L Ps.2.1 x sp.1 (whirLevelsExtract rest Ps.1 Ps.2.2 y sp.2 w)
+    overflowExtract L Ain x sp.1 (whirLevelsExtract rest Ps.1 Ps.2.2 y sp.2 w)
 
 /-- **The state function of a telescope**, from `wordRel C k Ain` to `wordRel Cf kf (outThr ..)`.
 With no level it is the bad-event state function with no event and the identity extractor. With a
@@ -231,7 +240,7 @@ theorem whirLevelsKnowledgeStateFunction_extractAlong
 `levelRbrError`. Split levels use `overflowRbrError`, including any padding check. -/
 noncomputable def whirLevelsRbrError {D Df : FinDomain} {k kf n nf : ℕ}
     {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier} :
-    (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → Ls.Bounds Ain → WhirErrors →
+    (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → Ls.Bounds Ain → (ℕ → StageErrors) →
       ChallengeNode oracleRoles (whirLevelsSpec Ls) → ℝ≥0∞
   | .nil _, _, _, _ => fun _ => 0
   | .cons L rest, _, Ps, es =>
@@ -246,7 +255,7 @@ noncomputable def whirLevelsRbrError {D Df : FinDomain} {k kf n nf : ℕ}
 /-- Sum `levelErrorSum` for ordinary levels and `overflowErrorSum` for split levels. -/
 noncomputable def whirLevelsErrorSum {D Df : FinDomain} {k kf n nf : ℕ}
     {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier} :
-    (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → Ls.Bounds Ain → WhirErrors → ℝ≥0∞
+    (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → Ls.Bounds Ain → (ℕ → StageErrors) → ℝ≥0∞
   | .nil _, _, _, _ => 0
   | .cons L rest, _, Ps, es =>
     levelErrorSum L Ps.2.1 (es 0) + whirLevelsErrorSum rest Ps.1 Ps.2.2 (es ∘ Nat.succ)
@@ -258,7 +267,7 @@ omit [DecidableEq F] in
 theorem whirLevelsRbrError_sum_le {D Df : FinDomain} {k kf n nf : ℕ}
     {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier} :
     (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → (Ps : Ls.Bounds Ain) →
-      (es : WhirErrors) → (path : FreeM.Path (whirLevelsSpec Ls)) →
+      (es : ℕ → StageErrors) → (path : FreeM.Path (whirLevelsSpec Ls)) →
       ∑ c ∈ challengeNodesOn oracleRoles (whirLevelsSpec Ls) path,
         whirLevelsRbrError Ls Ain Ps es c ≤ whirLevelsErrorSum Ls Ain Ps es
   | .nil _, _, _, _, _ => by simp [whirLevelsRbrError, whirLevelsErrorSum]
@@ -276,9 +285,9 @@ errors `whirLevelsRbrError`. -/
 theorem whirLevelsKnowledgeStateFunction_locallyBounded {D Df : FinDomain} {k kf n nf : ℕ}
     {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier}
     (Ls : Levels F D k C Df kf Cf) [HasUniformChallenges (whirLevelsSpec Ls)] (Ain : ℕ)
-    (Ps : Ls.Bounds Ain) (es : WhirErrors) (hs : Ls.Secure Ain Ps es) :
+    (Ps : Ls.Bounds Ain) (es : ℕ → StageErrors) (hs : Ls.Secure Ain Ps es) :
     KnowledgeStateFunction.LocallyBounded
-      (whirLevelsKnowledgeStateFunction Ls Ain Ps es.mark hs.terminal)
+      (whirLevelsKnowledgeStateFunction Ls Ain Ps (fun i => (es i).mark) hs.terminal)
       ⟨uniformDraw (whirLevelsSpec Ls)⟩ (whirLevelsRbrError Ls Ain Ps es) := by
   rename_i u
   revert u Ain es
@@ -307,7 +316,7 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {D : FinDomain} {k n :
   {C : EvaluableCode F n D.carrier}
 
 /-- **The bounds of WHIR** from the threshold `A` of the first word. Each stage
-specifies its encoding, degree bound and list sizes. Probability estimates use `WhirErrors`. -/
+specifies search parameters and separate estimates for the proof. -/
 structure WhirBounds (W : WhirSpec F D k C) (A : ℕ) : Type where
   /-- The bounds of the levels. -/
   levels : W.levels.Bounds A
@@ -319,11 +328,11 @@ the closing stage is secure. -/
 structure WhirSecurity (W : WhirSpec F D k C) {A : ℕ} (P : WhirBounds W A)
     (es : WhirErrors) : Prop where
   /-- The levels are secure. -/
-  levels : W.levels.Secure A P.levels (es ∘ Nat.succ)
+  levels : W.levels.Secure A P.levels es.levels
   /-- The closing stage is secure. -/
-  close : CloseSecurity W.close P.close (es 0)
+  close : CloseSecurity W.close P.close es.close
 
-/-- Proof of terminal correctness for each stage, independent of all numerical estimates. -/
+/-- Terminal correctness requires the existence of probability bounds for each stage. -/
 structure WhirTerminal (W : WhirSpec F D k C) {A : ℕ} (P : WhirBounds W A) : Prop where
   /-- Every level has a certificate. -/
   levels : W.levels.Terminal A P.levels
@@ -335,7 +344,7 @@ variable {A : ℕ}
 /-- A security certificate supplies the proof argument of the executable extractor. -/
 theorem WhirSecurity.terminal {W : WhirSpec F D k C} {P : WhirBounds W A} {es : WhirErrors}
     (h : WhirSecurity W P es) : WhirTerminal W P :=
-  ⟨h.levels.terminal, es 0, h.close⟩
+  ⟨h.levels.terminal, es.close, h.close⟩
 
 /-- **The extractor of WHIR.** It extracts the message of the last word with `closeExtract` from
 the transcript of the closing stage, and then the first message with `whirLevelsExtract`. -/
@@ -345,7 +354,8 @@ def whirExtract (W : WhirSpec F D k C) (P : WhirBounds W A)
   let sp := Generic.Transcript.split (whirLevelsSpec W.levels) (fun _ => closeSpec W.close) tr
   let y := (((oracleAccepts (whirLevels W.levels)).claim x sp.1).1,
     ((oracleAccepts (whirLevels W.levels)).claim x sp.1).2)
-  whirLevelsExtract W.levels A P.levels x sp.1 (closeExtract W.close P.close y sp.2 w)
+  whirLevelsExtract W.levels A P.levels x sp.1
+    (closeExtract W.close (W.levels.outThr A P.levels) P.close.E y sp.2 w)
 
 /-- **The state function of WHIR**, from `whirInRel C k A` to `whirOutRel`:
 `bindKnowledgeStateFunction` of the state function of the levels and that of the closing
@@ -383,13 +393,13 @@ theorem whirKnowledgeStateFunction_extractAlong (W : WhirSpec F D k C) (P : Whir
 noncomputable def whirRbrError (W : WhirSpec F D k C) (P : WhirBounds W A) (es : WhirErrors) :
     ChallengeNode oracleRoles (whirSpec W) → ℝ≥0∞ :=
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (whirLevelsSpec W.levels)
-    (fun _ => closeSpec W.close) (whirLevelsRbrError W.levels A P.levels (es ∘ Nat.succ))
-    fun _ => closeRbrError W.close P.close (es 0)
+    (fun _ => closeSpec W.close) (whirLevelsRbrError W.levels A P.levels es.levels)
+    fun _ => closeRbrError W.close P.close es.close
 
 /-- The level and closing budgets together bound the error along every path. -/
 noncomputable def whirErrorSum (W : WhirSpec F D k C) (P : WhirBounds W A) (es : WhirErrors) :
     ℝ≥0∞ :=
-  whirLevelsErrorSum W.levels A P.levels (es ∘ Nat.succ) + closeErrorSum W.close P.close (es 0)
+  whirLevelsErrorSum W.levels A P.levels es.levels + closeErrorSum W.close P.close es.close
 
 omit [DecidableEq F] in
 /-- The full path bound adds `levelErrorSum` for each ordinary level, `overflowErrorSum` for
@@ -411,8 +421,8 @@ theorem whirKnowledgeStateFunction_locallyBounded (W : WhirSpec F D k C)
       ⟨uniformDraw (whirSpec W)⟩ (whirRbrError W P es) := by
   exact locallyBounded_bindKnowledgeStateFunction_uniform (whirLevels W.levels) (closeStage W.close)
     (fun _ => whirLevelsKnowledgeStateFunction_locallyBounded W.levels A
-      P.levels (es ∘ Nat.succ) hsec.levels)
-    (fun _ => closeStageKnowledgeStateFunction_locallyBounded W.close P.close (es 0) hsec.close) _
+      P.levels es.levels hsec.levels)
+    (fun _ => closeStageKnowledgeStateFunction_locallyBounded W.close P.close es.close hsec.close) _
 
 /-- **Round-by-round knowledge soundness of WHIR** from
 `whirInRel C k A` to `whirOutRel`, with the uniform sampler and the errors `whirRbrError`. It is

@@ -85,15 +85,12 @@ abbrev config : WhirSpec F17 D 0 E.toEvaluableCode where
 /-- The sample is nonempty and agreement at the new word determines both constant rows. -/
 def levelBounds : LevelBounds level 1 1 where
   E := E
-  d := 1
-  foldList _ := 1
-  listSize := 1
+  estimates := ⟨fun _ => 1, 1⟩
 
 /-- The closing fold has the same bounds as the scalar round on one point. -/
 def closeBounds : CloseBounds close 1 where
   E := OnePoint.E
-  d := 0
-  foldList _ := 1
+  estimates := ⟨0, fun _ => 1⟩
 
 /-- Both words use threshold one. -/
 def bounds : WhirBounds config 1 where
@@ -101,11 +98,10 @@ def bounds : WhirBounds config 1 where
   close := closeBounds
 
 /-- The shifted schedule is zero evading for either number of reads. -/
-theorem level_secure : LevelSecurity level levelBounds (zeroErrors 1) where
+theorem level_secure : LevelSecurity level levelBounds (zeroErrors.levels 0) where
   threshold _ h := nomatch h
   encoding := rfl
   dom := rfl
-  degree := rfl
   card := by change 2 ≤ Fintype.card (Fin 2); simp
   claimSoundness _ h := nomatch h
   mca _ h := nomatch h
@@ -127,7 +123,7 @@ theorem level_secure : LevelSecurity level levelBounds (zeroErrors 1) where
   reachable _ _ _ := trivial
 
 /-- The closing fold is secure with no exceptional challenge. -/
-theorem close_secure : CloseSecurity close closeBounds (zeroErrors 0) where
+theorem close_secure : CloseSecurity close closeBounds zeroErrors.close where
   threshold := OnePoint.level_secure.threshold
   encoding := rfl
   dom := rfl
@@ -172,8 +168,8 @@ theorem batch_bound : levelBatchError level 1 ≤ batchError (BatchSchedule.powe
 
 /-- Both batch sizes give a nontrivial composed error bound. -/
 theorem error_lt_one : whirErrorSum config bounds zeroErrors < 1 := by
-  change levelErrorSum level levelBounds (zeroErrors 1) + 0 +
-    closeErrorSum close closeBounds (zeroErrors 0) < 1
+  change levelErrorSum level levelBounds (zeroErrors.levels 0) + 0 +
+    closeErrorSum close closeBounds zeroErrors.close < 1
   simp only [levelErrorSum, closeErrorSum, Finset.sum_fin_eq_sum_range, Finset.sum_range_one,
     Finset.sum_range_zero, splitRoundSum, foldChalError]
   change (0 + 0 + 0 + levelBatchError level 1) + 0 +

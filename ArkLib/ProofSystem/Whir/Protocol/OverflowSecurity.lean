@@ -19,6 +19,7 @@ No instance uses overflow levels yet (see `ArkLib.ProofSystem.Whir.Protocol.Over
 
 ## Main definitions
 
+* `Whir.OverflowBounds` groups the search parameters with proof-only `Whir.OverflowEstimates`.
 * `Whir.OverflowSecurity` gives the hypotheses for each mode.
 * `Whir.workingRel` and `Whir.bufferRel` describe the working message and its supported prefix.
 * `Whir.overflowReadKnowledgeStateFunction` relates corrected columns to the low message.
@@ -53,8 +54,8 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
   {n k k' c' ℓ Ain Aout : ℕ} {C₀ : EvaluableCode F n ι} {C' : EvaluableCode F c' ι'}
   (L : OverflowSpec F k k' ℓ C₀ C')
 
-/-- Thresholds and list sizes for the working code, low commitment and sampled columns. -/
-structure OverflowBounds (L : OverflowSpec F k k' ℓ C₀ C') (Ain Aout : ℕ) where
+/-- Numerical estimates used only in the overflow security argument. -/
+structure OverflowEstimates where
   /-- Maximum working row degree. -/
   d : ℕ
   /-- Maximum candidate count before checking padding. -/
@@ -63,6 +64,12 @@ structure OverflowBounds (L : OverflowSpec F k k' ℓ C₀ C') (Ain Aout : ℕ) 
   foldList : ℕ → ℕ
   /-- Maximum candidate count for the low commitment. -/
   listSize : ℕ
+
+/-- The overflow extractor uses the input threshold and the encoding in `L`.
+The output threshold indexes the next word. Only the security proof uses the estimates. -/
+structure OverflowBounds (L : OverflowSpec F k k' ℓ C₀ C') (Ain Aout : ℕ) where
+  /-- The numerical hypotheses for the security proof. -/
+  estimates : OverflowEstimates
 
 /-- The threshold at each fold of the working buffer. -/
 def OverflowBounds.thr {L : OverflowSpec F k k' ℓ C₀ C'} (_P : OverflowBounds L Ain Aout)
@@ -93,24 +100,24 @@ structure OverflowSecurity (P : OverflowBounds L Ain Aout) (e : StageErrors) : P
   encoding : ∀ u, L.E.toEvaluableCode.enc (extendZero u) = C₀.enc u
   /-- Each old word has at most the declared number of working candidates. -/
   padList : L.padding = .randomized →
-    ∀ f, (candidates L.E.toEvaluableCode k Ain f).card ≤ P.padList
+    ∀ f, (candidates L.E.toEvaluableCode k Ain f).card ≤ P.estimates.padList
   /-- A direct lift reaches the original row support, even for a zero-round transition. -/
   initialSupport : L.padding = .direct → L.support .direct k ≤ 2 ^ n
   /-- Each fold preserves false claims except on its bad challenges. -/
   claimSoundness : ∀ j < k, L.R.ClaimSoundness j
   /-- Each round satisfies its agreement bound. -/
-  mca : ∀ j < k, L.R.McaEstimate L.E.dom j P.d (P.thr j) e
+  mca : ∀ j < k, L.R.McaEstimate L.E.dom j P.estimates.d (P.thr j) e
   /-- Outside the exceptional set a folded witness lifts. -/
-  lift : ∀ j < k, L.R.SupportedLift L.E j P.d (P.thr j)
+  lift : ∀ j < k, L.R.SupportedLift L.E j P.estimates.d (P.thr j)
     (L.support L.padding (j + 1)) (L.support L.padding j)
   /-- Each input candidate list respects its bound. -/
   foldList : ∀ j < k, ∀ y : FoldStmt L.R (j + 1 + L.p) × (wordSlot F ι k).bundle.Data,
     (candidates L.E.toEvaluableCode (j + 1) (P.thr (j + 1))
-      (foldWord L.R L.E.dom (j + 1) y)).card ≤ P.foldList j
+      (foldWord L.R L.E.dom (j + 1) y)).card ≤ P.estimates.foldList j
   /-- Every new word has at most the declared number of candidates. -/
-  newList : ∀ g, (candidates C' k' Aout g).card ≤ P.listSize
+  newList : ∀ g, (candidates C' k' Aout g).card ≤ P.estimates.listSize
   /-- With no sample the low list is already unique. -/
-  unique : L.oodMode.samples = 0 → P.listSize ≤ 1
+  unique : L.oodMode.samples = 0 → P.estimates.listSize ≤ 1
   /-- Every answer index is checked when sampling. -/
   coversIdx : 0 < L.oodMode.samples → CoversIdx L.oodIdx
   /-- Collision bound of the enabled sampler. -/
@@ -145,14 +152,14 @@ def paddingEvents (A : ℕ) (x : LinearClaim F (k + n) × (wordSlot F ι k).bund
       L.E.toEvaluableCode k A (fun y => y.2) (L.padClaims x.1, x.2)
 
 /-- Restore the high coefficients and implicit zeros, undo all folds and drop the padding. -/
-def overflowExtract [LinearOrder ι]
+def overflowExtract [LinearOrder ι] (A : ℕ)
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F) :
     Fin (2 ^ (k + n)) → F :=
   let s := Generic.Transcript.split OracleProtocolSpec.done _ tr
   let t := Generic.Transcript.split (paddingSpec F L.padding) _ s.2
   let sp := Generic.Transcript.split (foldLoopSpec L.R k) _ t.2
-  L.trim (supportedLoopExtract L.R L.E P.thr L.E.dom (L.support L.padding) k
+  L.trim (supportedLoopExtract L.R L.E (foldThr A k L.R.loss) L.E.dom (L.support L.padding) k
     (⟨L.initial x.1 L.padding t.1, []⟩, x.2) sp.1 (L.rejoin w sp.2.2.1))
 
 omit [Fintype F] [DecidableEq ι] [Fintype ι'] in
@@ -170,7 +177,7 @@ theorem overflowExtract_commit [LinearOrder ι]
       (fs, x.2) tc w).map (fun buf =>
         L.trim (supportedLoopExtract L.R L.E P.thr L.E.dom (L.support L.padding) k
           (⟨L.initial x.1 L.padding t.1, []⟩, x.2) sp.1 (extendZero buf))) =
-      some (overflowExtract L P x tr w) := by
+      some (overflowExtract L Ain x tr w) := by
   dsimp only
   rw [commitOverflowKnowledgeStateFunction_extractAlong]
   rfl
@@ -242,21 +249,22 @@ noncomputable def overflowRbrError (e : StageErrors) :
     ChallengeNode oracleRoles (overflowSpec L) → ℝ≥0∞ :=
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles OracleProtocolSpec.done _ (fun _ => 0) fun _ =>
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (paddingSpec F L.padding) _
-    (fun _ => paddingCharge L P.padList L.padding) fun _ =>
+    (fun _ => paddingCharge L P.estimates.padList L.padding) fun _ =>
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (foldLoopSpec L.R k) _
-    (splitLoopError L.R k e P.foldList) fun _ =>
+    (splitLoopError L.R k e P.estimates.foldList) fun _ =>
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles OracleProtocolSpec.done _ (fun _ => 0) fun _ =>
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (commitOverflowSpec F ι' k' ℓ) _
     (fun _ => 0) fun _ =>
-  readPhaseError L.replyMode L.ood L.oodIdx L.oodMode L.PosChal L.BatchChal P.listSize
-    e.missErr (batchError L.batch P.listSize)
+  readPhaseError L.replyMode L.ood L.oodIdx L.oodMode L.PosChal L.BatchChal P.estimates.listSize
+    e.missErr (batchError L.batch P.estimates.listSize)
 
 /-- The total error budget includes both sampling errors even when the low part is smaller
 than the working message. -/
 noncomputable def overflowErrorSum (e : StageErrors) : ℝ≥0∞ :=
-  paddingCharge L P.padList L.padding +
-    ∑ j : Fin k, splitRoundSum L.R e P.foldList j +
-    oodStageErrorSum L.ood P.listSize L.oodMode + e.missErr + batchError L.batch P.listSize
+  paddingCharge L P.estimates.padList L.padding +
+    ∑ j : Fin k, splitRoundSum L.R e P.estimates.foldList j +
+    oodStageErrorSum L.ood P.estimates.listSize L.oodMode + e.missErr +
+    batchError L.batch P.estimates.listSize
 
 omit [DecidableEq F] [Fintype ι] [DecidableEq ι] [Fintype ι'] in
 /-- The sum of the errors on any path of a split commitment is at most its budget. -/
@@ -363,21 +371,22 @@ theorem overflowSuffixKnowledgeStateFunction_boundedAt (e : StageErrors)
     (u : UniformChallenges (readPhaseSpec F L.OodChal L.PosChal L.BatchChal L.oodIdx.length
       L.oodMode L.replyMode)) :
     (overflowSuffixKnowledgeStateFunction L P ⟨e, hs⟩).BoundedAt ⟨u.draw⟩
-      (readPhaseError L.replyMode L.ood L.oodIdx L.oodMode L.PosChal L.BatchChal P.listSize
-        e.missErr (batchError L.batch P.listSize))
+      (readPhaseError L.replyMode L.ood L.oodIdx L.oodMode L.PosChal L.BatchChal
+        P.estimates.listSize e.missErr (batchError L.batch P.estimates.listSize))
       ((foldLoopEval L.R k ⟨L.initial cl L.padding r, []⟩ tf, high), o) := by
   let fs := foldLoopEval L.R k ⟨L.initial cl L.padding r, []⟩ tf
   change (afterSplit L P ⟨e, hs⟩ (fs, high)).BoundedAt _ _ (L.start fs high, o)
   unfold afterSplit
   refine readPhaseKnowledgeStateFunction_boundedAt k L.lowR L.lowCode C' (P.thr 0) Aout _
     L.replyMode L.ood L.oodIdx L.oodMode L.order _ L.batch .ofList _ _ _
-    P.listSize e.missErr (batchError L.batch P.listSize) hs.collision hs.newList hs.miss
+    P.estimates.listSize e.missErr (batchError L.batch P.estimates.listSize)
+    hs.collision hs.newList hs.miss
     (fun _ _ _ _ p => by cases p) _ ?_ u
   intro ts ch tr v
   dsimp only
   rw [eval_overflowRead]
   refine batchStageKnowledgeStateFunction_boundedAt k L.lowR C' Aout L.batch .ofList _
-    P.listSize _ hs.zeroEvading ?_ (hs.newList _) le_rfl v
+    P.estimates.listSize _ hs.zeroEvading ?_ (hs.newList _) le_rfl v
   let st := ((oodStage (B := readOracles F ι ι' k k') L.ood L.oodIdx L.oodMode
     (L.start fs high)).eval o ts).2.1
   obtain ⟨_, hcs, hps⟩ := overflow_reply L L.replyMode st o (L.order.order ch) tr
@@ -408,7 +417,7 @@ private def supportedState [LinearOrder ι] (mark : ℕ → ℝ≥0∞ → Prop)
   badEventsKnowledgeStateFunction
     (fun cl => foldLoop (B := (wordSlot F ι k).bundle) L.R k ⟨cl, []⟩)
     (padInput (Ain := Ain) L) (workingRel L P)
-    (fun x => foldLoopBadEvents L.R L.E P.d P.thr L.E.dom mark k (⟨x.1, []⟩, x.2))
+    (fun x => foldLoopBadEvents L.R L.E P.estimates.d P.thr L.E.dom mark k (⟨x.1, []⟩, x.2))
     (fun x => supportedLoopExtract L.R L.E P.thr L.E.dom (L.support L.padding) k (⟨x.1, []⟩, x.2))
     fun x tr w _ hout => by
       obtain ⟨_, h⟩ := hs
@@ -443,7 +452,7 @@ theorem overflowStepKnowledgeStateFunction_extractAlong [LinearOrder ι] (mark :
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (overflowSpec L)) (w : Fin (2 ^ (k' + c')) → F) :
     (overflowStepKnowledgeStateFunction L P mark hsec).extractAlong x tr w =
-      some (overflowExtract L P x tr w) := by
+      some (overflowExtract L Ain x tr w) := by
   unfold overflowStepKnowledgeStateFunction
   erw [bindKnowledgeStateFunction_extractAlong_split,
     bindKnowledgeStateFunction_extractAlong_split, bindKnowledgeStateFunction_extractAlong_split,
@@ -490,8 +499,8 @@ theorem overflowStepKnowledgeStateFunction_locallyBounded [LinearOrder ι]
   · intro r
     unfold supportedState
     refine boundedAt_badEventsKnowledgeStateFunction _ _ _ _ _ _ _ ?_
-    exact foldLoopBadEvents_bounded L.R L.E P.d Ain L.E.dom e P.foldList hsec.mca
-      hsec.claimSoundness hsec.foldList k le_rfl _ r.uniform
+    exact foldLoopBadEvents_bounded L.R L.E P.estimates.d Ain L.E.dom e P.estimates.foldList
+      hsec.mca hsec.claimSoundness hsec.foldList k le_rfl _ r.uniform
   refine boundedAt_bindKnowledgeStateFunction_uniform _ _ _
     (fun _ _ _ p => by cases p) (fun _ b => ?_) z.uniform
   refine boundedAt_bindKnowledgeStateFunction_uniform _ _ _ ?_ (fun tc u => ?_) b.uniform

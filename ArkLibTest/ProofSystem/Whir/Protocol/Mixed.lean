@@ -122,10 +122,7 @@ example : PerfectlyComplete (whir mixed) (honestRel C2 1 4) closeHonestOut :=
 /-- Every threshold is two: the working code has two points and the scalar fold loses
 nothing. -/
 def splitBounds : OverflowBounds split 2 1 where
-  d := 1
-  padList := 1
-  foldList _ := 1
-  listSize := 1
+  estimates := ⟨1, 1, fun _ => 1, 1⟩
 
 /-- The scalar agreement error at the fold. The fixed read misses nothing. -/
 noncomputable def splitErrors : StageErrors where
