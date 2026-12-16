@@ -77,6 +77,8 @@ decision of the verifier.
 
 ## Main definitions
 
+* `Whir.ACFY24.acfy24WhirSpec.levelSamplers` and `Whir.ACFY24.acfy24WhirSpec.closeSampler`
+  give the local draws.
 * `Whir.ACFY24.acfy24LevelSpec` and `Whir.ACFY24.acfy24CloseSpec`: one level and the closing stage.
 * `Whir.ACFY24.ACFY24Params` specifies the domains, sample counts and query counts.
 * `Whir.ACFY24.ACFY24Cert` specifies a threshold and a list bound for each word of the protocol.
@@ -187,9 +189,7 @@ abbrev acfy24LevelSpec {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + n) F)
   order := iidOrder (Fin (2 ^ n)) t
   replyMode := .none
   BatchChal := F
-  arity := 1 + s + t
-  batch := BatchSchedule.power F (1 + s + t)
-  batchMode := .exact
+  batchMode := .exact (BatchSchedule.power F (1 + s + t))
 
 /-- **The closing stage.** The last word lives on the smooth domain `D` of size
 `2 ^ (k + n)`, with `k` row bits and the code of `c` bits on the folded domain. The stage folds the
@@ -205,9 +205,6 @@ abbrev acfy24CloseSpec {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (t : �
   sampler := PositionSampler.iid (Fin (2 ^ n)) t
   order := iidOrder (Fin (2 ^ n)) t
   checkMode := .direct
-  CheckChal := F
-  checkArity := t
-  checkBatch := BatchSchedule.power F t
   tailMode := .none
   terminalMode := .direct
 
@@ -321,23 +318,20 @@ word on the first smooth domain. -/
 abbrev acfy24Whir {k c n : ℕ} (P : ACFY24Params F k c n) :=
   whir (acfy24WhirSpec P)
 
-/-- The uniform challenges of the levels and of the closing stage of `acfy24WhirSpec P`, by
-recursion on the parameters. -/
-def acfy24Uniform [SampleableType F] : {k c n : ℕ} → (P : ACFY24Params F k c n) →
-    HasUniformChallenges (whirLevelsSpec (acfy24WhirSpec P).levels) ×
-      HasUniformChallenges (closeSpec (acfy24WhirSpec P).close)
-  | _, c, _, .close D t =>
-    (HasUniformChallenges.done, closeSpec.hasUniformChallenges (acfy24CloseSpec (c := c) D t))
+/-- Each smooth domain determines the local draws of the corresponding level. -/
+instance acfy24WhirSpec.levelSamplers [SampleableType F] :
+    {k c n : ℕ} → (P : ACFY24Params F k c n) → Levels.Sampleable (acfy24WhirSpec P).levels.Samplers
+  | _, _, _, .close .. => ⟨PUnit.unit⟩
   | _, _, _, .level D p rest =>
-    (@HasUniformChallenges.append _ _
-        (levelSpec.hasUniformChallenges (acfy24LevelSpec D rest.domain p.ood p.queries))
-        fun _ => (acfy24Uniform rest).1,
-      (acfy24Uniform rest).2)
+    ⟨levelSpec.hasUniformChallenges (acfy24LevelSpec D rest.domain p.ood p.queries),
+      (acfy24WhirSpec.levelSamplers rest).draws⟩
 
-/-- **The challenges are uniform** when the field is sampleable. -/
-instance acfy24WhirSpec.hasUniformChallenges [SampleableType F] {k c n : ℕ}
-    (P : ACFY24Params F k c n) : HasUniformChallenges (whirSpec (acfy24WhirSpec P)) :=
-  @HasUniformChallenges.append _ _ (acfy24Uniform P).1 fun _ => (acfy24Uniform P).2
+/-- The closing draws depend only on the last smooth domain and its query count. -/
+instance acfy24WhirSpec.closeSampler [SampleableType F] :
+    {k c n : ℕ} → (P : ACFY24Params F k c n) →
+      HasUniformChallenges (closeSpec (acfy24WhirSpec P).close)
+  | _, c, _, .close D t => closeSpec.hasUniformChallenges (acfy24CloseSpec (c := c) D t)
+  | _, _, _, .level _ _ rest => acfy24WhirSpec.closeSampler rest
 
 /-! ## Verification through the smooth words -/
 
@@ -446,7 +440,7 @@ theorem acfy24LevelComplete {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + 
 theorem acfy24CloseComplete {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (t : ℕ) :
     CloseComplete (acfy24CloseSpec (c := c) D t) (2 ^ c) := by
   exact ⟨⟨foldedEncoding D c, rfl, rfl, FoldingRound.scalar_complete _⟩, le_rfl,
-    fun h => nomatch h⟩
+    fun _ => trivial⟩
 
 /-- **The hypotheses of completeness** hold for every choice of parameters. -/
 theorem acfy24_whirComplete : {k c n : ℕ} → (P : ACFY24Params F k c n) →
@@ -584,8 +578,8 @@ theorem acfy24CloseSecurity {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (
     foldList := fun j _ _ => ListBoundCert.card_candidates_le (foldedEncoding D c) hcard
       (by rwa [Fintype.card_fin]) (j + 1) _
     miss := ?_
-    zeroEvading := fun h => nomatch h
-    reachable := fun h => nomatch h }
+    zeroEvading := trivial
+    reachable := fun _ _ _ _ _ => trivial }
   · have h := PositionSampler.MissBound.miss_div_le_ofReal
       (PositionSampler.iid (Fin (2 ^ n)) t) (PositionSampler.iid_missBound t) A
       (q := PositionSampler.densityPow (Fin (2 ^ n)) t A) (by

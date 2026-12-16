@@ -230,7 +230,7 @@ def finishClose (D : SmoothCosetFftDomain (k + n) F) (t : ℕ)
   protocol
     input fs
     run rs ← fun fs => readColumnsWord S.R S.dom S.work k ⟨fs.history, List.ofFn pos, none, []⟩
-    run m ← fun rs => closeCheck S.checkBatch S.checkMode (rs.claims, S.rejoin msg)
+    run m ← fun rs => closeCheck S.checkMode (rs.claims, S.rejoin msg)
     run low ← fun m => closeLow S (fs.claim, m)
     run closeEnd S.terminalMode S.tailMode
 
@@ -481,7 +481,7 @@ private theorem eval_eager (D : SmoothCosetFftDomain (k + n) F)
   let plan := record D' u z ans pos seed
   let read := readColumns (W := Msg F (k' + c')) L.R L.dom (foldedCode D (k' + c')) k
     (OracleMap.fst (Word F n k) (Word F n' k')) (plan.state cl)
-  change (read.bind (batchStage (Bo := Word F n k) (Bn := Word F n' k') L.batch .exact)).eval
+  change (read.bind (batchStage (Bo := Word F n k) (Bn := Word F n' k') L.batchMode)).eval
     (o, w) ⟨seed, ⟨⟩⟩ = _
   erw [evalJoin (a := readSpec) (b := batchStageSpec F) _ _ _ ⟨⟩ ⟨seed, ⟨⟩⟩]
   unfold read
@@ -781,7 +781,7 @@ private theorem round_weight (j : ℕ) (pre : (Round F n c).PreChal) (ch : (Roun
       ((Round F n c).updateClaim pre ch msg v).weight := by
   simp only [Round, FoldingRound.scalar, h]
 
-omit [Fintype F] [DecidableEq F] in
+omit [Fintype F] in
 private theorem initial_weight {ι : Type} {C : EvaluableCode F c ι} (S : CloseSpec F k C)
     {u v : LinearClaim F (k + c)} (h : u.weight = v.weight) :
     (S.initial u).weight = (S.initial v).weight := by
