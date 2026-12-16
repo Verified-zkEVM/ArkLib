@@ -55,6 +55,8 @@ two positions, removes duplicates, then checks the resulting claims in a batch.
 * `secure256` is a non-vacuity check with no levels. It proves `BinaryAffineSecure` and
   `binaryAffineErrorSum < 1` for the same equal-degree closing fold over GF(256) with three
   draws and a batched check.
+* `srError256_zero`: for the same parameters, the state-restoration and Fiat–Shamir error
+  `whirSRError` at query budget zero is at most `4291 / 4608`.
 * The main theorems depend only on standard axioms.
 
 ## References
@@ -808,6 +810,19 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms secure256
 
+/-- **The state-restoration error over GF(256) with no queries.** At query budget zero, the error
+`whirSRError` of the state-restoration and Fiat–Shamir theorems
+(`binaryAffine_fiatShamir_knowledgeSoundness`) for these parameters is at most `4291 / 4608`. -/
+theorem srError256_zero :
+    whirSRError (binaryAffineWhirSpec params256) (binaryAffineBounds params256 7 certs256)
+      (binaryAffineErrors params256 7 certs256) 0 ≤ ENNReal.ofReal (4291 / 4608) :=
+  (binaryAffine_whirSRError_zero_le params256 7 certs256).trans total256
+
+/-- info: 'WhirBinaryAffineTest.srError256_zero'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms srError256_zero
+
 /-! ## Hypotheses and certificates -/
 
 /-- The numerical hypotheses of completeness hold for rows below `3`: the level has room for one
@@ -1046,6 +1061,16 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms binaryAffine_fiatShamir_knowledgeSoundness
+
+/-- info: 'Whir.binaryAffine_whirSRError_le'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms binaryAffine_whirSRError_le
+
+/-- info: 'Whir.binaryAffine_whirSRError_zero_le'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms binaryAffine_whirSRError_zero_le
 
 /-- info: 'Whir.binaryAffine_fiatShamir_knowledgeSoundnessWithResources'
 depends on axioms: [propext,

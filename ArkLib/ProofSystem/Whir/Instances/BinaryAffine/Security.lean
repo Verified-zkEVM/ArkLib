@@ -63,6 +63,8 @@ estimates above over the levels and the closing stage.
   `Whir.binaryAffine_fiatShamir_knowledgeSoundnessWithResources` bound the error and cost of
   extraction for state restoration and Fiat–Shamir.
 * `Whir.binaryAffine_fiatShamir_knowledgeSoundness` gives the existential Fiat–Shamir result.
+* `Whir.binaryAffine_whirSRError_le`, `Whir.binaryAffine_whirSRError_zero_le`: the
+  state-restoration error of these theorems in terms of `binaryAffineErrorSum`.
 * `Whir.binaryAffineKnowledgeStateFunction_extractAlong`: the extractor of the state function is
   `binaryAffineExtract`.
 
@@ -973,11 +975,34 @@ theorem binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources (P : BinaryAffin
     (binaryAffineSecure_whirSecurity P h) outputRelation houtRel dec
   ⟨AdversaryModel.knowledgeSoundnessWith_mono h'.1 (binaryAffineWhirErrorSum_le P Ain cs), h'.2⟩
 
+omit [SampleableType F] [CharP F 2] in
+/-- **The state-restoration error of binary-field affine WHIR.** At query budget `Q`, the error
+`whirSRError` is at most `Q` times the largest node error plus the closed form
+`binaryAffineErrorSum`. -/
+theorem binaryAffine_whirSRError_le (P : BinaryAffineParams F k N) (Ain : ℕ)
+    (cs : BinaryAffineCerts P) (Q : ℕ) :
+    whirSRError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+        (binaryAffineErrors P Ain cs) Q ≤
+      Q * (⨆ c, whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+        (binaryAffineErrors P Ain cs) c) + binaryAffineErrorSum P Ain cs :=
+  (whirSRError_le_errorSum _ _ _ Q).trans (add_le_add le_rfl (binaryAffineWhirErrorSum_le P Ain cs))
+
+omit [SampleableType F] [CharP F 2] in
+/-- **The state-restoration error with no queries** is at most `binaryAffineErrorSum`. -/
+theorem binaryAffine_whirSRError_zero_le (P : BinaryAffineParams F k N) (Ain : ℕ)
+    (cs : BinaryAffineCerts P) :
+    whirSRError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+        (binaryAffineErrors P Ain cs) 0 ≤
+      binaryAffineErrorSum P Ain cs :=
+  (whirSRError_zero_le _ _ _).trans (binaryAffineWhirErrorSum_le P Ain cs)
+
 /-- **Fiat–Shamir knowledge soundness of binary-field affine WHIR.** In characteristic two, under
-`BinaryAffineSecure P Ain cs`, if every node error `whirRbrError` is at most `e` and every path
-meets at most `m` challenges, then the Fiat–Shamir transform of the plain verifier has one
-extractor with error `(Q + m) * e` at every budget `Q`, for every output relation that implies
-`whirOutRel`. This is `whir_fiatShamir_knowledgeSoundness` at the bounds `binaryAffineBounds`. -/
+`BinaryAffineSecure P Ain cs`, the Fiat–Shamir transform of the plain verifier has one extractor
+with error `whirSRError` at every query budget `Q`, for every output relation that implies
+`whirOutRel`. The error is `Q` times the largest node error plus the largest sum of node errors
+along a path, at most `binaryAffineErrorSum` more than the first term
+(`binaryAffine_whirSRError_le`). This is `whir_fiatShamir_knowledgeSoundness` at the bounds
+`binaryAffineBounds`. -/
 theorem binaryAffine_fiatShamir_knowledgeSoundness (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs)
     [∀ c, SampleableType (challengeSpec plainRoles (whirSpec (binaryAffineWhirSpec P)).toPlain c)]
@@ -999,17 +1024,14 @@ theorem binaryAffine_fiatShamir_knowledgeSoundness (P : BinaryAffineParams F k N
         (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
         (OracleVerifier.Output (LinearClaim F P.nf × (Fin (2 ^ P.nf) → F))
           (wordSlot F P.Nf.D.carrier P.kf).bundle) DecodedWit)
-    {e : ℝ≥0∞} {m : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
-    (hε : ∀ c, whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-      (binaryAffineErrors P Ain cs) c ≤ e)
-    (hcount : ∀ path,
-      (challengeNodesOn oracleRoles (whirSpec (binaryAffineWhirSpec P)) path).card ≤ m) :
+    (hcounts : ∀ key, counts (.inr (.inr key))) :
     NARG.Verifier.knowledgeSoundness (oracleVerifier (binaryAffineWhir P)).toPlain.fiatShamir
       (world.prod (.cached _)) counts {z | whirInRel N.code k Ain z.1 z.2} outputRelation dec
-      (fun q => (q + m : ℕ) * e) :=
+      (whirSRError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+        (binaryAffineErrors P Ain cs)) :=
   whir_fiatShamir_knowledgeSoundness (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
     (binaryAffineErrors P Ain cs) (binaryAffineSecure_whirSecurity P h) houtRel world dec
-    hcounts hε hcount
+    hcounts
 
 section MeasuredTransfers
 
@@ -1027,18 +1049,13 @@ variable (P : BinaryAffineParams F k N) (Ain : ℕ) (cs : BinaryAffineCerts P)
     ChallengeNode plainRoles (whirSpec (binaryAffineWhirSpec P)).toPlain)) → Prop}
   [DecidablePred counts]
   (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
-  {e : ℝ≥0∞} {m moves : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
-  (hε : ∀ c, whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-    (binaryAffineErrors P Ain cs) c ≤ e)
-  (hcount : ∀ path, (challengeNodesOn oracleRoles (whirSpec (binaryAffineWhirSpec P))
-    path).card ≤ m)
-  (hmoves : ∀ tr : OracleTranscript (whirSpec (binaryAffineWhirSpec P)),
-    (completeSpine oracleRoles tr).length ≤ moves)
+  (hcounts : ∀ key, counts (.inr (.inr key)))
 
-include houtRel hcounts hε hcount hmoves
+include houtRel hcounts
 
-/-- With node error at most `e` and at most `m` challenges, the SR extractor has error
-`(Q + m) * e` at budget `Q`. The extractor costs at most `whirMoveBudget` for `moves` moves. -/
+/-- **Measured state-restoration knowledge soundness of binary-field affine WHIR.** The SR
+extractor has error `whirSRError` at every query budget `Q` (`binaryAffine_whirSRError_le`). Its
+program costs at most `whirMoveBudget` for `whirMoves` moves. -/
 theorem binaryAffine_srKnowledgeSoundnessWithResources
     {Payload : ExtractInput F N.D k n → FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain →
       Type}
@@ -1056,17 +1073,19 @@ theorem binaryAffine_srKnowledgeSoundnessWithResources
       (Out := Payload) world counts
       {z | whirInRel N.code k Ain z.1 z.2} outputRelation statement witness readWitness
       (whirSRExtractor (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal world)
-      (fun Q => (Q + m : ℕ) * e)
+        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
+      (whirSRError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+        (binaryAffineErrors P Ain cs))
       (whirSRProgram (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
-      (fun _ _ => whirMoveBudget (binaryAffineWhirSpec P) moves) :=
+      (fun _ _ => whirMoveBudget (binaryAffineWhirSpec P) (whirMoves (binaryAffineWhirSpec P))) :=
   whir_srKnowledgeSoundnessWithResources (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-    (binaryAffineErrors P Ain cs) (binaryAffineSecure_whirSecurity P h) houtRel
-    world hcounts hε hcount hmoves
+    (binaryAffineErrors P Ain cs) (binaryAffineSecure_whirSecurity P h) houtRel world hcounts
 
-/-- The Fiat–Shamir extractor has error `(Q + m) * e` at budget `Q`. In addition to the
-decoding budget `whirMoveBudget`, it charges for at most `m` reads from the verifier log. -/
+/-- **Measured Fiat–Shamir knowledge soundness of binary-field affine WHIR.** The Fiat–Shamir
+extractor has error `whirSRError` at every query budget `Q`. In addition to the decoding budget
+`whirMoveBudget` for `whirMoves` moves, it charges for at most `whirChallenges` reads from the
+verifier log. -/
 theorem binaryAffine_fiatShamir_knowledgeSoundnessWithResources
     {ProverOut WitOut : Transcript (ProtocolSpec.narg
       (FreeM.Path (whirSpec (binaryAffineWhirSpec P)).toPlain)) → Type}
@@ -1080,16 +1099,17 @@ theorem binaryAffine_fiatShamir_knowledgeSoundnessWithResources
       (oracleVerifier (binaryAffineWhir P)).toPlain.fiatShamir
       (world.prod (.cached _)) counts {z | whirInRel N.code k Ain z.1 z.2} outputRelation dec
       (whirFiatShamirExtractor (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
-        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal world)
-      (fun Q => (Q + m : ℕ) * e)
+        (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
+      (whirSRError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
+        (binaryAffineErrors P Ain cs))
       (FiatShamir.extractorProgram readCost
         (whirSRProgram (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
           (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal))
-      (fun _ _ => m • readCost + whirMoveBudget (binaryAffineWhirSpec P) moves) :=
+      (fun _ _ => whirChallenges (binaryAffineWhirSpec P) • readCost +
+        whirMoveBudget (binaryAffineWhirSpec P) (whirMoves (binaryAffineWhirSpec P))) :=
   whir_fiatShamir_knowledgeSoundnessWithResources (binaryAffineWhirSpec P)
     (binaryAffineBounds P Ain cs) (binaryAffineErrors P Ain cs)
-    (binaryAffineSecure_whirSecurity P h) houtRel world dec hcounts hε hcount
-    hmoves readCost
+    (binaryAffineSecure_whirSecurity P h) houtRel world dec hcounts readCost
 
 end MeasuredTransfers
 
