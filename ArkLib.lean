@@ -1400,10 +1400,13 @@ public import ArkLib.ProofSystem.VanishingCheck.Univariate.ZeroTest
 public import ArkLib.ProofSystem.Whir.BatchSchedule
 public import ArkLib.ProofSystem.Whir.Claim
 public import ArkLib.ProofSystem.Whir.Constrained
+public import ArkLib.ProofSystem.Whir.EntryWeight
 public import ArkLib.ProofSystem.Whir.EvaluableCode
 public import ArkLib.ProofSystem.Whir.FoldingRound
 public import ArkLib.ProofSystem.Whir.FoldingRound.Affine
 public import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
+public import ArkLib.ProofSystem.Whir.Hiding
+public import ArkLib.ProofSystem.Whir.MaskWeight
 public import ArkLib.ProofSystem.Whir.OutOfDomainSample
 public import ArkLib.ProofSystem.Whir.PositionSampler
 public import ArkLib.ProofSystem.Whir.ProductEncoding
