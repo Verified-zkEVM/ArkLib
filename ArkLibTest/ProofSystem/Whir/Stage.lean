@@ -460,13 +460,21 @@ def readChecksWith (hist : List (sc17.PreChal × sc17.Chal)) : List (String × B
       ⟨hist, [0, 3], none, []⟩).eval word3 ⟨⟩).1.map fun chk => (chk.name, chk.holds)
 
 -- One challenge per row bit passes. No challenge, or two, fails the history-length check, which
--- would otherwise accept the junk value of `FoldingRound.foldList`.
-/-- info: ([("history length", true), ("expected symbols", true)],
- [("history length", false), ("expected symbols", true)],
- [("history length", false), ("expected symbols", true)]) -/
+-- would otherwise accept the junk value of `FoldingRound.foldList`. With no announced symbols the
+-- read makes no check of them.
+/-- info: ([("history length", true)], [("history length", false)], [("history length", false)]) -/
 #guard_msgs (whitespace := lax) in
 #eval (readChecksWith [(PUnit.unit, (3 : F17))], readChecksWith [],
   readChecksWith [(PUnit.unit, (3 : F17)), (PUnit.unit, (5 : F17))])
+
+-- With announced symbols the read checks them: the honest symbols pass and a wrong one fails.
+/-- info: ([("history length", true), ("expected symbols", true)],
+ [("history length", true), ("expected symbols", false)]) -/
+#guard_msgs (whitespace := lax) in
+#eval
+  let names := fun (exp : Option (List F17)) =>
+    (readOut exp).1.map fun chk => (chk.name, chk.holds)
+  (names (some honestSyms), names (some (honestSyms.map (· + 1))))
 
 /-! ## `readColumns` after `commit` -/
 
@@ -496,9 +504,9 @@ def commitThenRead : List Bool × List F17 × F17 :=
     c.2.1).eval c.2.2 ⟨⟩
   (r.1.map (·.holds), r.2.1.claims.map (·.value), (OracleMap.snd B₀ B₁).f r.2.2 0 0)
 
--- The read passes both checks and its claim has the value `7` of the folded old columns. The new
+-- The read passes its check and its claim has the value `7` of the folded old columns. The new
 -- word that the prover committed is still available after the read, with value `11`.
-/-- info: ([true, true], [7], 11) -/
+/-- info: ([true], [7], 11) -/
 #guard_msgs in
 #eval commitThenRead
 
@@ -609,8 +617,9 @@ def terminalChecks (mode : TerminalMode) (cl : LinearClaim F17 2) (msg : Fin (2 
     List Bool :=
   ((terminal (B := .empty) (W := Unit) mode (cl, msg)).eval () ⟨⟩).1.map (·.holds)
 
--- The direct mode checks the claim, and the deferred mode leaves it to the caller.
-/-- info: ([true], [false], [true]) -/
+-- The direct mode checks the claim, and the deferred mode makes no check and leaves the claim to
+-- the caller.
+/-- info: ([true], [false], []) -/
 #guard_msgs in
 #eval (terminalChecks .direct cl4 m4, terminalChecks .direct bad4 m4,
   terminalChecks .deferred bad4 m4)
@@ -910,11 +919,26 @@ info: 'Whir.tail_eq_sumcheckWith' depends on axioms:
 #print axioms Whir.tail_eq_sumcheckWith
 
 /--
-info: 'Whir.eval_terminal' depends on axioms:
+info: 'Whir.eval_terminal_direct' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.eval_terminal
+#print axioms Whir.eval_terminal_direct
+
+/--
+info: 'Whir.eval_terminal_deferred' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_terminal_deferred
+
+/-- info: 'Whir.eval_checkAnnounced' does not depend on any axioms -/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_checkAnnounced
+
+/-- info: 'Whir.announcedChecks_all_holds' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.announcedChecks_all_holds
 
 /--
 info: 'Whir.eval_foldLoop' depends on axioms:

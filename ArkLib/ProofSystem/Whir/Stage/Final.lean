@@ -25,8 +25,8 @@ Sum-check, and a final claim on the message is evaluated or handed to the caller
 * `tail S D C n W` is the Sum-check loop `Sumcheck.Summand.sumcheckWith` of the summand `S` with
   the codec `C`.
 * `terminal mode` ends with a final claim on the message. In the direct mode the verifier computes
-  the weighted sum itself. In the deferred mode it skips the evaluation of the weight and records
-  a passing check, and the caller evaluates the weight.
+  the weighted sum itself. In the deferred mode the stage is the identity script: the verifier
+  makes no check, and the caller evaluates the weight of the claim in the output statement.
 
 ## Main definitions
 
@@ -38,6 +38,8 @@ Sum-check, and a final claim on the message is evaluated or handed to the caller
 
 ## Main statements
 
+* `Whir.eval_terminal_direct`, `Whir.eval_terminal_deferred`: the direct mode checks the final
+  claim, and the deferred mode makes no check.
 * `Whir.finalMessage_perfectlyComplete`, `Whir.finalCheck_perfectlyComplete`,
   `Whir.finalCheckBatched_perfectlyComplete`, `Whir.finalCheckBatchedOfList_perfectlyComplete`,
   `Whir.finalCheckBatchedFor_perfectlyComplete`, `Whir.terminal_perfectlyComplete`: honest runs
@@ -315,39 +317,58 @@ inductive TerminalMode : Type
 
 /-- **The terminal stage.** The input is the final claim and the message. In the direct mode the
 verifier checks that the claim holds on the message, by the weighted sum of the table of the
-weight. In the deferred mode it skips the evaluation of the weight and records a passing check. The
-output is the claim and the message in both modes, so a caller of the deferred mode evaluates the
-weight itself. -/
+weight. In the deferred mode the stage is the identity script and makes no check. The output is
+the claim and the message in both modes, so a caller of the deferred mode evaluates the weight
+itself. -/
 def terminal [DecidableEq F] (mode : TerminalMode) {B : OracleBundle} {W : Type} :
     Choreo.OracleScript (LinearClaim F c × (Fin (2 ^ c) → F)) B
       (LinearClaim F c × (Fin (2 ^ c) → F)) B finalCheckSpec W W :=
-  protocol
-    input (cl, msg), oracles o
-    verifier checks "direct sum" : mode = TerminalMode.deferred ∨ cl.Holds msg
-    output (cl, msg), oracles o
+  match mode with
+  | .direct =>
+    protocol
+      input (cl, msg), oracles o
+      verifier checks "direct sum" : cl.Holds msg
+      output (cl, msg), oracles o
+  | .deferred =>
+    protocol
+      input x, oracles o
+      output x, oracles o
 
-/-- `terminal` makes one check, which always passes in the deferred mode, and forwards the claim
-and the message. -/
+/-- In the direct mode, `terminal` makes one check, that the final claim holds on the message, and
+forwards the claim and the message. -/
 @[simp]
-theorem eval_terminal [DecidableEq F] (mode : TerminalMode) {B : OracleBundle} {W : Type}
+theorem eval_terminal_direct [DecidableEq F] {B : OracleBundle} {W : Type}
     (cl : LinearClaim F c) (msg : Fin (2 ^ c) → F) (o : B.Data) :
-    (terminal (B := B) (W := W) mode (cl, msg)).eval o ⟨⟩ =
-      ([⟨"direct sum", decide (mode = TerminalMode.deferred ∨ cl.Holds msg)⟩], (cl, msg), o) :=
+    (terminal (B := B) (W := W) .direct (cl, msg)).eval o ⟨⟩ =
+      ([⟨"direct sum", decide (cl.Holds msg)⟩], (cl, msg), o) :=
   rfl
 
-/-- **Perfect completeness of `terminal`.** If the final claim holds on the message, the check
-passes in both modes. The invariant `inv` on the claim, the message, the oracle data and the
-prover's state is preserved. -/
+/-- In the deferred mode, `terminal` makes no check and forwards the claim and the message. -/
+@[simp]
+theorem eval_terminal_deferred [DecidableEq F] {B : OracleBundle} {W : Type}
+    (cl : LinearClaim F c) (msg : Fin (2 ^ c) → F) (o : B.Data) :
+    (terminal (B := B) (W := W) .deferred (cl, msg)).eval o ⟨⟩ = ([], (cl, msg), o) :=
+  rfl
+
+/-- **Perfect completeness of `terminal`.** If the final claim holds on the message, the check of
+the direct mode passes, and the deferred mode makes no check. The invariant `inv` on the claim, the
+message, the oracle data and the prover's state is preserved. -/
 theorem terminal_perfectlyComplete [DecidableEq F] (mode : TerminalMode) {B : OracleBundle}
     {W : Type} (inv : LinearClaim F c → (Fin (2 ^ c) → F) → B.Data → W → Prop) :
     Choreo.PerfectlyComplete (terminal (c := c) (F := F) (B := B) (W := W) mode)
       {x | x.1.1.1.Holds x.1.1.2 ∧ inv x.1.1.1 x.1.1.2 x.1.2 x.2}
       {x | x.1.1.1.Holds x.1.1.2 ∧ inv x.1.1.1 x.1.1.2 x.1.2 x.2} := by
   rintro ⟨⟨cl, msg⟩, o⟩ w ⟨hcl, hi⟩ obs hobs
-  have hok : mode = TerminalMode.deferred ∨ cl.Holds msg := Or.inr hcl
-  simp only [jointRun, terminal, withInputOracles, jointRunAux_finish,
-    mem_support_pure_iff] at hobs
-  subst obs
-  exact ⟨by rw [decide_eq_true hok]; rfl, hcl, hi⟩
+  cases mode with
+  | direct =>
+    simp only [jointRun, terminal, withInputOracles, jointRunAux_finish,
+      mem_support_pure_iff] at hobs
+    subst obs
+    exact ⟨by rw [decide_eq_true hcl]; rfl, hcl, hi⟩
+  | deferred =>
+    simp only [jointRun, terminal, withInputOracles, jointRunAux_finish,
+      mem_support_pure_iff] at hobs
+    subst obs
+    exact ⟨rfl, hcl, hi⟩
 
 end Whir
