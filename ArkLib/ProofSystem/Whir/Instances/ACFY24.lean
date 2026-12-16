@@ -770,84 +770,40 @@ private theorem scalarMcaError_eq_mcaError {N : ℕ} (domain : Fin N ↪ F) (hN 
 
 /-- **The scalar error under a Johnson certificate.** If the threshold `A` is at least
 `(√ρ₋ + η) N` for some `η > 0`, the scalar error is at most the Johnson bound
-(`ReedSolomon.mcaError_affineLine_johnson_le`). -/
+(`ReedSolomon.mcaError_affineLine_johnson_le_of_agreement`). -/
 private theorem scalarMcaError_le_johnson {N : ℕ} (domain : Fin N ↪ F) {d A : ℕ} {η : ℝ}
     (hη : 0 < η) (hd : 1 ≤ d) (hdN : d ≤ N - 2) (hA : johnsonAgreement N d η * N ≤ A) :
     ReedSolomon.scalarMcaError domain d A 0 ≤
       min 1 (ENNReal.ofReal (johnsonExceptionCount N d ⌈johnsonAgreement N d η * N⌉₊ η /
         (Fintype.card F : ℝ))) := by
-  have hN : 0 < N := by omega
-  have hNR : (0 : ℝ) < N := by exact_mod_cast hN
-  rw [scalarMcaError_eq_mcaError domain hN]
-  refine (CoreDefinitions.mcaError_mono _ _ ?_).trans
-    (ReedSolomon.mcaError_affineLine_johnson_le domain hd hdN hη)
-  have : johnsonAgreement N d η ≤ (A : ℝ) / N := (le_div_iff₀ hNR).mpr hA
-  linarith
+  rw [scalarMcaError_eq_mcaError domain (by omega)]
+  simpa only [Fintype.card_fin] using
+    ReedSolomon.mcaError_affineLine_johnson_le_of_agreement domain (A := A) hη hd
+      (by rwa [Fintype.card_fin]) (by rwa [Fintype.card_fin])
 
 /-- **The scalar error in the unique-decoding range.** If `N + d < 2 A` and `d + 2 ≤ N`, the
 radius `1 - A / N` is at most the relative unique-decoding radius `(N - d - 1) / (2 N)`, and the
-scalar error is at most `N / q` (`ProximityGap.rs_mcaError_le_of_le_relUDR`). -/
+scalar error is at most `N / q` (`ProximityGap.rs_mcaError_le_of_unique_agreement`). -/
 private theorem scalarMcaError_le_unique {N : ℕ} (domain : Fin N ↪ F) {d A : ℕ}
     (hA : N + d < 2 * A) (hdN : d + 2 ≤ N) :
     ReedSolomon.scalarMcaError domain d A 0 ≤ ENNReal.ofReal ((N : ℝ) / Fintype.card F) := by
-  have hN : 0 < N := by omega
-  have hNR : (0 : ℝ) < N := by exact_mod_cast hN
-  rw [scalarMcaError_eq_mcaError domain hN]
-  have hrel := ReedSolomon.relativeUniqueDecodingRadius_RS_eq (α := domain) (n := d + 1)
-    (by rw [Fintype.card_fin]; omega)
-  obtain ⟨δ, hδdef⟩ : ∃ δ, Code.relativeUniqueDecodingRadius (ι := Fin N) (F := F)
-      (C := ReedSolomon.code domain (d + 1)) = δ := ⟨_, rfl⟩
-  rw [hδdef] at hrel
-  have hfrac : ((d + 1 : ℕ) : NNReal) / (Fintype.card (Fin N) : NNReal) ≤ 1 := by
-    rw [Fintype.card_fin]
-    exact div_le_one_of_le₀ (by exact_mod_cast (by omega : d + 1 ≤ N)) (Nat.cast_nonneg _)
-  have hδ : (δ : ℝ) = (1 - ((d : ℝ) + 1) / N) / 2 := by
-    rw [hrel, NNReal.coe_div, NNReal.coe_sub hfrac]
-    simp [Fintype.card_fin]
-  have hlt : ((d : ℝ) + 1) / N < 1 :=
-    (div_lt_one hNR).mpr (by exact_mod_cast (by omega : d + 1 < N))
-  have hpos : 0 < δ := by
-    rw [← NNReal.coe_pos, hδ]
-    exact div_pos (by linarith) two_pos
-  have hAR : (N : ℝ) + d + 1 ≤ 2 * A := by exact_mod_cast (by omega : N + d + 1 ≤ 2 * A)
-  have hle : 1 - (A : ℝ) / N ≤ δ := by
-    rw [hδ]
-    have key : (1 - ((d : ℝ) + 1) / N) / 2 - (1 - (A : ℝ) / N) =
-        (2 * A - N - d - 1) / (2 * N) := by
-      field_simp
-      ring
-    have : 0 ≤ (2 * (A : ℝ) - N - d - 1) / (2 * N) :=
-      div_nonneg (by linarith) (by positivity)
-    linarith
-  refine (CoreDefinitions.mcaError_mono _ _ hle).trans
-    ((ProximityGap.rs_mcaError_le_of_le_relUDR hpos hδdef.ge).trans_eq ?_)
-  rw [Fintype.card_fin, ENNReal.ofReal, Real.toNNReal_div (Nat.cast_nonneg _),
-    Real.toNNReal_natCast, Real.toNNReal_natCast]
+  rw [scalarMcaError_eq_mcaError domain (by omega)]
+  simpa only [Fintype.card_fin] using
+    ProximityGap.rs_mcaError_le_of_unique_agreement domain (d := d) (A := A)
+      (by rwa [Fintype.card_fin]) (by rwa [Fintype.card_fin])
 
 /-- **The scalar error at the largest Johnson slack.** If `1 ≤ d`, `d + 2 ≤ N` and `d N < A ^ 2`,
 the slack `η = A / N - √ρ₋` is positive and puts the Johnson threshold `⌈(√ρ₋ + η) N⌉` at exactly
-`A`, so `scalarMcaError_le_johnson` applies. -/
+`A` (`ReedSolomon.mcaError_affineLine_johnson_le_of_sq`). -/
 private theorem scalarMcaError_le_johnson_slack {N : ℕ} (domain : Fin N ↪ F) {d A : ℕ}
     (hd : 1 ≤ d) (hdN : d + 2 ≤ N) (hsq : d * N < A ^ 2) :
     ReedSolomon.scalarMcaError domain d A 0 ≤
       min 1 (ENNReal.ofReal (johnsonExceptionCount N d A
         ((A : ℝ) / N - √(johnsonRhoMinus N d)) / Fintype.card F)) := by
-  have hN : (0 : ℝ) < N := by exact_mod_cast (by omega : 0 < N)
-  have hApos : 0 < A := by
-    rcases Nat.eq_zero_or_pos A with h | h
-    · simp [h] at hsq
-    · exact h
-  have hAN : (0 : ℝ) < (A : ℝ) / N := div_pos (by exact_mod_cast hApos) hN
-  have hη : 0 < (A : ℝ) / N - √(johnsonRhoMinus N d) := by
-    rw [sub_pos, Real.sqrt_lt' hAN, johnsonRhoMinus, div_pow,
-      div_lt_div_iff₀ hN (by positivity)]
-    have h' : ((d * N : ℕ) : ℝ) < ((A ^ 2 : ℕ) : ℝ) := by exact_mod_cast hsq
-    push_cast at h'
-    nlinarith
-  have hja : johnsonAgreement N d ((A : ℝ) / N - √(johnsonRhoMinus N d)) * N = A := by
-    rw [johnsonAgreement, add_sub_cancel, div_mul_cancel₀ _ hN.ne']
-  have h := scalarMcaError_le_johnson domain hη hd (by omega) hja.le
-  rwa [hja, Nat.ceil_natCast] at h
+  rw [scalarMcaError_eq_mcaError domain (by omega)]
+  simpa only [Fintype.card_fin] using
+    ReedSolomon.mcaError_affineLine_johnson_le_of_sq domain (A := A) hd
+      (by rwa [Fintype.card_fin]) (by rwa [Fintype.card_fin])
 
 /-- **The fold error under a Johnson certificate.** If the threshold `A` is at least
 `(√ρ₋ + η) 2 ^ n` for some `η > 0`, where `ρ₋ = (2 ^ c - 1) / 2 ^ n`, and
