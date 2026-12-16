@@ -427,34 +427,39 @@ private theorem word_compat (j : ℕ) : FoldWordCompat R E j (word (j + 1)) (wor
 private theorem row_compat (j : ℕ) : R.RowLiftCompat E j 0 :=
   FoldingRound.RowLiftCompat.of_growth_zero (FoldingRound.scalar_complete E j) rfl
 
+/-- The scalar agreement errors, with no cutoff. -/
+private noncomputable def errs : StageErrors where
+  foldErr j := interleavedScalarMcaError E.dom (2 ^ j) 0 1 0
+  missErr := 0
+
 /-- One scalar round is knowledge sound at threshold one with a singleton candidate list. -/
 example :
     (oracleVerifier (foldLoop (B := OracleBundle.empty) R 1)).rbrKnowledgeSoundness
       (W := fun _ _ => Fin (2 ^ 0) → F3)
       (foldRel R E 1 1 (word 1)) (fun _ _ => foldLoopOutRel R E 1 (word 0))
-      (foldLoopError R 1 fun j =>
-        foldChalError R (interleavedScalarMcaError E.dom (2 ^ j) 0 1 0) 1) := by
+      (splitLoopError R 1 errs fun _ => 1) := by
   have hsec := FoldingRound.scalar_securityProperties E
   refine foldLoop_rbrKnowledgeSoundness (B := OracleBundle.empty) R E hsec 0 rfl (by decide)
     1 (fun _ => 1) (fun _ => rfl) word (fun j => row_compat j) (fun j => word_compat j)
-    (fun _ => by decide) (fun j => interleavedScalarMcaError E.dom (2 ^ j) 0 1 0) (fun _ => 1)
+    (fun _ => by decide) errs (fun _ => 1)
     (fun j => FoldingRound.McaBoundAt.of_subsingleton R (hsec.mca j 0 1)) ?_
   intro j _
   fin_cases j
   exact (show (candidates E.toEvaluableCode 1 1 0).card = 1 by decide).le
 
-/-- The pre-challenge has zero error even with a positive challenge budget. -/
-example : foldLoopError R 1 (fun _ => 2 / 3) ⟨.inl ⟨⟩, rfl⟩ = 0 := rfl
+/-- Without a cutoff the pre-challenge has zero error. -/
+example : splitLoopError R 1 errs (fun _ => 1) ⟨.inl ⟨⟩, rfl⟩ = 0 := rfl
 
-/-- The challenge after the prover's message carries the entire budget. -/
-example (msg : R.Msg) : foldLoopError R 1 (fun _ => 2 / 3)
-    ⟨.inr ⟨⟨⟩, .inr ⟨msg, .inl ⟨⟩⟩⟩, rfl⟩ = 2 / 3 := rfl
+/-- The challenge after the prover's message carries the agreement and claim errors. -/
+example (msg : R.Msg) : splitLoopError R 1 errs (fun _ => 1)
+    ⟨.inr ⟨⟨⟩, .inr ⟨msg, .inl ⟨⟩⟩⟩, rfl⟩ =
+      foldChalError R (interleavedScalarMcaError E.dom (2 ^ 0) 0 1 0) 1 := rfl
 
 -- On the zero transcript the loop extracts the zero input message from the zero witness.
 /-- info: true -/
 #guard_msgs in
 #eval (foldLoopKnowledgeStateFunction (B := OracleBundle.empty) R E 0 rfl (by decide) 1
-  (fun _ => 1) (fun _ => rfl) word (fun j => row_compat j)
+  (fun _ => 1) (fun _ => rfl) word (fun _ _ => False) (fun j => row_compat j)
   (fun j => (FoldingRound.scalar_securityProperties E).nonExceptionalWitnessLift j 0 1)
   (fun j => word_compat j) (fun _ => by decide)).extractAlong (⟨⟨0, 0⟩, []⟩, ())
     ⟨PUnit.unit, ((0 : F3), (0 : F3)), (0 : F3), ⟨⟩⟩ 0 == some 0
@@ -816,10 +821,10 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #guard_msgs in
 #print axioms Whir.foldRoundKnowledgeStateFunction_extractAlong
 
-/-- info: 'Whir.prob_foldRoundBad_le' depends on axioms:
+/-- info: 'Whir.prob_unmarked_le' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Whir.prob_foldRoundBad_le
+#print axioms Whir.prob_unmarked_le
 
 /-- info: 'Whir.foldRoundKnowledgeStateFunction_locallyBounded' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
@@ -1037,5 +1042,19 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodSeqUniqueKnowledgeStateFunction_locallyBounded
+
+/--
+info: 'Whir.foldRoundKnowledgeStateFunction_locallyBounded_anyUniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.foldRoundKnowledgeStateFunction_locallyBounded_anyUniform
+
+/--
+info: 'Whir.foldLoopKnowledgeStateFunction_locallyBounded_anyUniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.foldLoopKnowledgeStateFunction_locallyBounded_anyUniform
 
 end WhirSecurityTest
