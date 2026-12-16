@@ -8,6 +8,7 @@ module
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import ArkLib.Data.CodingTheory.ListDecodability
 public import ArkLib.Data.CodingTheory.ProximityGap.Errors
+import ArkLib.Data.Finset.PairwiseIntersection
 
 /-!
 # CS25 integer-radius CA-to-list-size bound
@@ -84,6 +85,119 @@ private theorem rs_fold_probability_le_eps_ca_of_not_joint
   rw [ite_eq_right hnot] at hle
   exact hle
 
+omit [Nonempty ι] [DecidableEq ι] [Fintype F] [SampleableType F] in
+/-- For `a` outside the evaluation domain, `-1 / (x - a)` agrees with a word `g` of `RS(k)` in at
+most `k` positions: they are roots of the nonzero polynomial `(X - a) g + 1`. -/
+private theorem agree_rs_reciprocal_stack_one_le {domain : ι ↪ F} {k : ℕ} (hk : 0 < k) {a : F}
+    (hden : ∀ i, domain i - a ≠ 0) (u : ι → F) {d : ι → F} (hd : d ∈ ReedSolomon.code domain k) :
+    Code.agree (rs_reciprocal_stack domain u a 1) d ≤ k := by
+  have : NeZero k := ⟨hk.ne'⟩
+  obtain ⟨g, hgdeg', hgeval⟩ := ReedSolomon.mem_code_iff_eval_of_ne_zero.mp hd
+  let h : Polynomial F := (Polynomial.X - Polynomial.C a) * g + 1
+  have hne : h ≠ 0 := by
+    intro hz
+    have heval := congrArg (fun r : Polynomial F => r.eval a) hz
+    simp [h] at heval
+  have hhdeg : h.natDegree ≤ k := by
+    calc
+      h.natDegree ≤ max ((Polynomial.X - Polynomial.C a) * g).natDegree
+          (1 : Polynomial F).natDegree := Polynomial.natDegree_add_le _ _
+      _ ≤ max ((Polynomial.X - Polynomial.C a).natDegree + g.natDegree) 0 := by
+        apply max_le_max
+        · exact Polynomial.natDegree_mul_le
+        · norm_num
+      _ ≤ k := by
+        rw [Polynomial.natDegree_X_sub_C]
+        omega
+  let S := Finset.univ.filter fun i => rs_reciprocal_stack domain u a 1 i = d i
+  have hsub : (S.map domain).val ⊆ h.roots := by
+    intro x hx
+    obtain ⟨i, hiS, rfl⟩ := Finset.mem_map.mp hx
+    rw [Polynomial.mem_roots hne]
+    have hiagree : -1 / (domain i - a) = d i := (Finset.mem_filter.mp hiS).2
+    have hgi : g.eval (domain i) = d i := hgeval i
+    simp only [Polynomial.IsRoot, h, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_sub,
+      Polynomial.eval_X, Polynomial.eval_C, Polynomial.eval_one]
+    rw [hgi, ← hiagree]
+    field_simp [hden i]
+    ring
+  calc
+    Code.agree (rs_reciprocal_stack domain u a 1) d = (S.map domain).card := by
+      simp [S, Code.agree]
+    _ ≤ h.natDegree := Polynomial.card_le_degree_of_subset_roots hsub
+    _ ≤ k := hhdeg
+
+omit [DecidableEq ι] [Fintype F] [SampleableType F] in
+/-- For `a` outside the evaluation domain and `f + k < n`, the words `u / (x - a)` and
+`-1 / (x - a)` are not jointly `f / n`-close to `RS(k)`: the second one is not close alone. -/
+private theorem not_jointProximity_rs_reciprocal_stack {domain : ι ↪ F} {k f : ℕ}
+    (hk : 0 < k) (hfk : f + k < Fintype.card ι) {a : F} (hden : ∀ i, domain i - a ≠ 0) (u : ι → F) :
+    ¬ jointProximity (C := (ReedSolomon.code domain k : Set (ι → F)))
+      (u := rs_reciprocal_stack domain u a) ((f : ℝ≥0) / Fintype.card ι) := by
+  rw [← jointAgreement_iff_jointProximity]
+  rintro ⟨S, hS, d, hd⟩
+  have hSbound : Fintype.card ι - f ≤ S.card := by
+    have hcomp := (relDist_floor_bound_iff_complement_bound (Fintype.card ι) S.card
+      ((f : ℝ≥0) / Fintype.card ι)).2 (by simpa using hS)
+    simpa [Fintype.card_ne_zero] using hcomp
+  have hsub : S ⊆ Finset.univ.filter fun i => rs_reciprocal_stack domain u a 1 i = d 1 i := by
+    intro i hi
+    have himem := (hd 1).2 hi
+    rw [Finset.mem_filter] at himem ⊢
+    exact ⟨Finset.mem_univ _, himem.2.symm⟩
+  have hcard : S.card ≤ Code.agree (rs_reciprocal_stack domain u a 1) (d 1) :=
+    Finset.card_le_card hsub
+  have hrow := agree_rs_reciprocal_stack_one_le hk hden u (hd 1).1
+  omega
+
+omit [DecidableEq ι] [Fintype F] [SampleableType F] in
+/-- For `a` outside the evaluation domain, if `u` differs from a polynomial `p` of degree at most
+`k` in at most `f` positions, then `(u - p(a)) / (x - a)` is `f / n`-close to `RS(k)`: wherever `u`
+agrees with `p`, it agrees with the polynomial `(p - p(a)) / (X - a)`. -/
+private theorem relDistFromCode_rs_reciprocal_stack_le {domain : ι ↪ F} {k f : ℕ} (hk : 0 < k)
+    {a : F} (hden : ∀ i, domain i - a ≠ 0) {u : ι → F} {p : Polynomial F}
+    (hp : p.natDegree ≤ k) (hdist : Δ₀(u, ReedSolomon.evalOnPoints domain p) ≤ f) :
+    δᵣ(rs_reciprocal_stack domain u a 0 + p.eval a • rs_reciprocal_stack domain u a 1,
+      (ReedSolomon.code domain k : Set (ι → F))) ≤ ((f : ℝ≥0) / Fintype.card ι : ℝ≥0) := by
+  let g := p.divByMonic (Polynomial.X - Polynomial.C a)
+  have hgdeg : g.natDegree < k := by
+    rw [Polynomial.natDegree_divByMonic _ (Polynomial.monic_X_sub_C a),
+      Polynomial.natDegree_X_sub_C]
+    omega
+  have hfold_eval (i : ι) (hui : u i = p.eval (domain i)) :
+      (rs_reciprocal_stack domain u a 0 + p.eval a • rs_reciprocal_stack domain u a 1) i =
+        g.eval (domain i) := by
+    have hfac := Polynomial.X_sub_C_mul_divByMonic_eq_sub_modByMonic p a
+    rw [Polynomial.modByMonic_X_sub_C_eq_C_eval] at hfac
+    have heval := congrArg (fun r : Polynomial F => r.eval (domain i)) hfac
+    simp only [Polynomial.eval_mul, Polynomial.eval_sub, Polynomial.eval_X,
+      Polynomial.eval_C] at heval
+    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, rs_reciprocal_stack_zero_apply,
+      rs_reciprocal_stack_one_apply]
+    rw [hui]
+    calc
+      p.eval (domain i) / (domain i - a) + p.eval a * (-1 / (domain i - a))
+          = (p.eval (domain i) - p.eval a) / (domain i - a) := by
+              field_simp [hden i]
+              ring
+      _ = g.eval (domain i) := by
+            apply (div_eq_iff (hden i)).2
+            rw [← heval]
+            ring
+  have hpair : Δ₀(rs_reciprocal_stack domain u a 0 +
+      p.eval a • rs_reciprocal_stack domain u a 1, ReedSolomon.evalOnPoints domain g) ≤ f := by
+    refine le_trans ?_ hdist
+    rw [Code.hammingDist_eq_disagreementCols_card, Code.hammingDist_eq_disagreementCols_card]
+    apply Finset.card_le_card
+    intro i hi
+    simp only [Code.mem_disagreementCols] at hi ⊢
+    intro hui
+    exact hi (hfold_eval i hui)
+  have habs := (Code.distFromCode_le_dist_to_mem _ _
+    (ReedSolomon.evalOnPoints_mem_code_of_natDegree_lt (α := domain) hgdeg)).trans
+      (Nat.cast_le (α := ℕ∞).mpr hpair)
+  simpa using (Code.distFromCode_le_iff_relDistFromCode_le _ f).mp habs
+
 omit [DecidableEq ι] [Nonempty ι] in
 /-- Bounds the list size of `RS(k + 1)` at radius `f / n` from the CA error of `RS(k)`
 at the same integral radius. -/
@@ -131,8 +245,6 @@ theorem rs_Lambda_extended_le_of_epsCa_int_radius
   change Lambda Ckp ((f : ℝ) / n) ≤ (Nat.ceil B : ℕ∞)
   apply Lambda_le_of_forall_finset_card_le
   intro u T hT
-  have hkpn : k + 1 < n := by omega
-  have : NeZero k := ⟨hkpos.ne'⟩
   have hTcode : ∀ c ∈ T, c ∈ Ckp := by
     intro c hc
     exact (mem_closeCodewordsRel_iff.mp (hT c hc)).1
@@ -180,103 +292,15 @@ theorem rs_Lambda_extended_le_of_epsCa_int_radius
           ≤ (p c - p d).natDegree := Polynomial.card_le_degree_of_subset_roots hsubroots
       _ ≤ max (p c).natDegree (p d).natDegree := Polynomial.natDegree_sub_le _ _
       _ ≤ k := max_le hcdeg hddeg
-  let coll : F → ℕ := fun a =>
-    ∑ c ∈ T, ∑ d ∈ T, if (p c).eval a = (p d).eval a then 1 else 0
-  have hidcoll : ∑ a ∈ A, coll a =
-      ∑ c ∈ T, ∑ d ∈ T, (A.filter fun a => (p c).eval a = (p d).eval a).card := by
-    simp only [coll]
-    calc
-      (∑ a ∈ A, ∑ c ∈ T, ∑ d ∈ T,
-          if (p c).eval a = (p d).eval a then 1 else 0)
-          = ∑ c ∈ T, ∑ a ∈ A, ∑ d ∈ T,
-              if (p c).eval a = (p d).eval a then 1 else 0 := Finset.sum_comm
-      _ = ∑ c ∈ T, ∑ d ∈ T, ∑ a ∈ A,
-              if (p c).eval a = (p d).eval a then 1 else 0 := by
-            apply Finset.sum_congr rfl
-            intro c hc
-            rw [Finset.sum_comm]
-      _ = ∑ c ∈ T, ∑ d ∈ T,
-              (A.filter fun a => (p c).eval a = (p d).eval a).card := by
-            apply Finset.sum_congr rfl
-            intro c hc
-            apply Finset.sum_congr rfl
-            intro d hd
-            exact Finset.sum_boole _ A
-  have hrow (c : ι → F) (hc : c ∈ T) :
-      ∑ d ∈ T, (A.filter fun a => (p c).eval a = (p d).eval a).card
-        ≤ A.card + k * T.card := by
-    rw [← Finset.add_sum_erase T
-      (fun d => (A.filter fun a => (p c).eval a = (p d).eval a).card) hc]
-    have hdiag : (A.filter fun a => (p c).eval a = (p c).eval a).card = A.card := by simp
-    rw [hdiag]
-    gcongr
-    calc
-      ∑ d ∈ T.erase c, (A.filter fun a => (p c).eval a = (p d).eval a).card
-          ≤ ∑ _d ∈ T.erase c, k := by
-            apply Finset.sum_le_sum
-            intro d hd
-            exact hroot c hc d (Finset.mem_of_mem_erase hd) (Finset.ne_of_mem_erase hd).symm
-      _ = k * (T.erase c).card := by simp [Nat.mul_comm]
-      _ ≤ k * T.card := Nat.mul_le_mul_left k Finset.card_erase_le
-  have hsumcoll : ∑ a ∈ A, coll a ≤ T.card * A.card + k * T.card ^ 2 := by
-    rw [hidcoll]
-    calc
-      (∑ c ∈ T, ∑ d ∈ T, (A.filter fun a => (p c).eval a = (p d).eval a).card)
-          ≤ ∑ _c ∈ T, (A.card + k * T.card) := by
-            apply Finset.sum_le_sum
-            intro c hc
-            exact hrow c hc
-      _ = T.card * A.card + k * T.card ^ 2 := by
-            simp [pow_two]
-            ring
-  obtain ⟨a, haA, haavg⟩ : ∃ a ∈ A,
-      coll a * A.card ≤ T.card * A.card + k * T.card ^ 2 := by
-    apply Finset.exists_le_of_sum_le hAne
-    calc
-      ∑ a ∈ A, coll a * A.card = (∑ a ∈ A, coll a) * A.card := by
-        rw [Finset.sum_mul]
-      _ ≤ (T.card * A.card + k * T.card ^ 2) * A.card :=
-        Nat.mul_le_mul_right A.card hsumcoll
-      _ = ∑ _a ∈ A, (T.card * A.card + k * T.card ^ 2) := by
-        simp [Nat.mul_comm]
+  obtain ⟨a, haA, haImage⟩ := Finset.exists_card_mul_card_le_card_image_mul T hAne
+    (fun c a => (p c).eval a) hroot
   have hden (i : ι) : domain i - a ≠ 0 := by
     intro hzero
     have heq : domain i = a := sub_eq_zero.mp hzero
     have haimg : a ∈ Finset.image domain Finset.univ :=
       Finset.mem_image.mpr ⟨i, Finset.mem_univ i, heq⟩
     exact (Finset.mem_sdiff.mp haA).2 haimg
-  let v : WordStack F (Fin 2) ι := fun j =>
-    Fin.cases (fun i => u i / (domain i - a))
-      (fun _ i => -1 / (domain i - a)) j
-  have hgdeg (c : ι → F) (hc : c ∈ T) :
-      ((p c).divByMonic (Polynomial.X - Polynomial.C a)).natDegree < k := by
-    rw [Polynomial.natDegree_divByMonic _ (Polynomial.monic_X_sub_C a),
-      Polynomial.natDegree_X_sub_C]
-    have hpc := hp_deg c hc
-    omega
-  have hfold_eval (c : ι → F) (hc : c ∈ T) (i : ι) (hui : u i = c i) :
-      let lam := (p c).eval a
-      let g := (p c).divByMonic (Polynomial.X - Polynomial.C a)
-      (v 0 + lam • v 1) i = g.eval (domain i) := by
-    dsimp
-    have hfac := Polynomial.X_sub_C_mul_divByMonic_eq_sub_modByMonic (p c) a
-    rw [Polynomial.modByMonic_X_sub_C_eq_C_eval] at hfac
-    have heval := congrArg (fun r : Polynomial F => r.eval (domain i)) hfac
-    simp only [Polynomial.eval_mul, Polynomial.eval_sub, Polynomial.eval_X,
-      Polynomial.eval_C] at heval
-    change u i / (domain i - a) + (p c).eval a * (-1 / (domain i - a)) =
-      ((p c).divByMonic (Polynomial.X - Polynomial.C a)).eval (domain i)
-    rw [hui, ← hp_eval c i]
-    calc
-      (p c).eval (domain i) / (domain i - a) +
-          (p c).eval a * (-1 / (domain i - a))
-          = ((p c).eval (domain i) - (p c).eval a) / (domain i - a) := by
-              field_simp [hden i]
-              ring
-      _ = ((p c).divByMonic (Polynomial.X - Polynomial.C a)).eval (domain i) := by
-            apply (div_eq_iff (hden i)).2
-            rw [← heval]
-            ring
+  let v : WordStack F (Fin 2) ι := rs_reciprocal_stack domain u a
   have hnR : (0 : ℝ) < n := by exact_mod_cast hnpos
   have hdist (c : ι → F) (hc : c ∈ T) : Δ₀(u, c) ≤ f := by
     have hr := (mem_closeCodewordsRel_iff.mp (hT c hc)).2
@@ -285,82 +309,12 @@ theorem rs_Lambda_extended_le_of_epsCa_int_radius
     exact_mod_cast hr
   have hgood (c : ι → F) (hc : c ∈ T) :
       δᵣ(v 0 + (p c).eval a • v 1, Ck) ≤ ((f : ℝ≥0) / n : ℝ≥0) := by
-    let g := (p c).divByMonic (Polynomial.X - Polynomial.C a)
-    let gw : ι → F := ReedSolomon.evalOnPoints domain g
-    have hgw : gw ∈ Ck := by
-      rw [hCk]
-      exact ReedSolomon.evalOnPoints_mem_code_of_natDegree_lt (hgdeg c hc)
-    have hpair : Δ₀(v 0 + (p c).eval a • v 1, gw) ≤ Δ₀(u, c) := by
-      rw [Code.hammingDist_eq_disagreementCols_card,
-        Code.hammingDist_eq_disagreementCols_card]
-      apply Finset.card_le_card
-      intro i hi
-      simp only [Code.mem_disagreementCols] at hi ⊢
-      intro hui
-      apply hi
-      simpa [gw, ReedSolomon.evalOnPoints, g] using hfold_eval c hc i hui
-    have hpairE : (Δ₀(v 0 + (p c).eval a • v 1, gw) : ℕ∞) ≤ (f : ℕ∞) := by
-      exact_mod_cast hpair.trans (hdist c hc)
-    have habs : Δ₀(v 0 + (p c).eval a • v 1, Ck) ≤ f :=
-      (Code.distFromCode_le_dist_to_mem _ gw hgw).trans hpairE
-    simpa [n] using (Code.distFromCode_le_iff_relDistFromCode_le
-      (C := Ck) (v 0 + (p c).eval a • v 1) f).mp habs
-  have hrow1 (d : ι → F) (hd : d ∈ Ck) :
-      (Finset.univ.filter fun i => v 1 i = d i).card ≤ k := by
-    rw [hCk] at hd
-    obtain ⟨g, hgdeg', hgeval⟩ := ReedSolomon.mem_code_iff_eval_of_ne_zero.mp hd
-    let h : Polynomial F := (Polynomial.X - Polynomial.C a) * g + 1
-    have hne : h ≠ 0 := by
-      intro hz
-      have heval := congrArg (fun r : Polynomial F => r.eval a) hz
-      simp [h] at heval
-    have hhdeg : h.natDegree ≤ k := by
-      calc
-        h.natDegree ≤ max ((Polynomial.X - Polynomial.C a) * g).natDegree
-            (1 : Polynomial F).natDegree := Polynomial.natDegree_add_le _ _
-        _ ≤ max ((Polynomial.X - Polynomial.C a).natDegree + g.natDegree) 0 := by
-          apply max_le_max
-          · exact Polynomial.natDegree_mul_le
-          · norm_num
-        _ ≤ k := by
-          rw [Polynomial.natDegree_X_sub_C]
-          omega
-    let S := Finset.univ.filter fun i => v 1 i = d i
-    have hsub : (S.map domain).val ⊆ h.roots := by
-      intro x hx
-      obtain ⟨i, hiS, rfl⟩ := Finset.mem_map.mp hx
-      rw [Polynomial.mem_roots hne]
-      simp only [Polynomial.IsRoot]
-      have hiagree : v 1 i = d i := (Finset.mem_filter.mp hiS).2
-      have hgi : g.eval (domain i) = d i := hgeval i
-      change ((Polynomial.X - Polynomial.C a) * g + 1).eval (domain i) = 0
-      simp only [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_sub,
-        Polynomial.eval_X, Polynomial.eval_C, Polynomial.eval_one]
-      change (domain i - a) * g.eval (domain i) + 1 = 0
-      rw [hgi, ← hiagree]
-      change (domain i - a) * (-1 / (domain i - a)) + 1 = 0
-      field_simp [hden i]
-      ring
-    calc
-      (Finset.univ.filter fun i => v 1 i = d i).card = (S.map domain).card := by
-        simp [S]
-      _ ≤ h.natDegree := Polynomial.card_le_degree_of_subset_roots hsub
-      _ ≤ k := hhdeg
-  have hvnot : ¬ jointProximity (C := Ck) (u := v) ((f : ℝ≥0) / n) := by
-    rw [← jointAgreement_iff_jointProximity]
-    rintro ⟨S, hS, d, hd⟩
-    have hSbound : n - f ≤ S.card := by
-      have hcomp := (relDist_floor_bound_iff_complement_bound n S.card
-        ((f : ℝ≥0) / n)).2 (by simpa [n] using hS)
-      simpa [hnpos.ne'] using hcomp
-    have hsub : S ⊆ Finset.univ.filter fun i => v 1 i = d 1 i := by
-      intro i hi
-      have himem := (hd 1).2 hi
-      rw [Finset.mem_filter] at himem ⊢
-      exact ⟨Finset.mem_univ _, himem.2.symm⟩
-    have hcard := Finset.card_le_card hsub
-    have hrow' := hrow1 (d 1) (hd 1).1
-    omega
+    refine relDistFromCode_rs_reciprocal_stack_le hkpos hden (Nat.le_of_lt_succ (hp_deg c hc)) ?_
+    have hpc : ReedSolomon.evalOnPoints domain (p c) = c := funext (hp_eval c)
+    rw [hpc]
+    exact hdist c hc
+  have hvnot : ¬ jointProximity (C := Ck) (u := v) ((f : ℝ≥0) / n) :=
+    not_jointProximity_rs_reciprocal_stack hkpos (by omega) hden u
   let Good : Finset F := Finset.univ.filter fun x =>
     δᵣ(v 0 + x • v 1, Ck) ≤ ((f : ℝ≥0) / n : ℝ≥0)
   have hmaps : ∀ c ∈ T, (p c).eval a ∈ Good := by
@@ -380,78 +334,18 @@ theorem rs_Lambda_extended_le_of_epsCa_int_radius
       simpa using htr
     have hdiv' : (Good.card : ℝ) / q ≤ ε := hdiv.trans _hε_ca
     exact (div_le_iff₀ (by exact_mod_cast hqpos)).mp hdiv'
-  have hcollfib :
-      ∑ z ∈ Good, (T.filter fun c => (p c).eval a = z).card ^ 2 = coll a := by
-    have hfib := Finset.sum_fiberwise_of_maps_to'
-      (s := T) (t := Good) (g := fun c => (p c).eval a) hmaps
-      (fun z => (T.filter fun d => (p d).eval a = z).card)
-    simp only [Finset.sum_const, nsmul_eq_mul] at hfib
-    calc
-      ∑ z ∈ Good, (T.filter fun c => (p c).eval a = z).card ^ 2 =
-          ∑ z ∈ Good, (T.filter fun c => (p c).eval a = z).card *
-            (T.filter fun c => (p c).eval a = z).card := by simp [pow_two]
-      _ = ∑ c ∈ T, (T.filter fun d => (p d).eval a = (p c).eval a).card := hfib
-      _ = coll a := by
-        simp only [coll]
-        apply Finset.sum_congr rfl
-        intro c hc
-        rw [Finset.card_filter]
-        apply Finset.sum_congr rfl
-        intro d hd
-        simp only [eq_comm]
-  have hcardfib : T.card =
-      ∑ z ∈ Good, (T.filter fun c => (p c).eval a = z).card := by
-    exact Finset.card_eq_sum_card_fiberwise fun c hc => hmaps c hc
-  have hCS : (T.card : ℝ) ^ 2 ≤ (Good.card : ℝ) * (coll a : ℝ) := by
-    have h := sq_sum_le_card_mul_sum_sq
-      (s := Good) (f := fun z => ((T.filter fun c => (p c).eval a = z).card : ℝ))
-    have hcardfibR : (T.card : ℝ) =
-        ∑ z ∈ Good, ((T.filter fun c => (p c).eval a = z).card : ℝ) := by
-      exact_mod_cast hcardfib
-    have hcollfibR :
-        ∑ z ∈ Good, ((T.filter fun c => (p c).eval a = z).card : ℝ) ^ 2 =
-          (coll a : ℝ) := by
-      exact_mod_cast hcollfib
-    rwa [← hcardfibR, hcollfibR] at h
-  have hmaster : (T.card : ℝ) ^ 2 * A.card ≤
-      (Good.card : ℝ) * ((T.card : ℝ) * A.card + k * (T.card : ℝ) ^ 2) := by
-    calc
-      (T.card : ℝ) ^ 2 * A.card ≤ ((Good.card : ℝ) * (coll a : ℝ)) * A.card := by
-        exact mul_le_mul_of_nonneg_right hCS (Nat.cast_nonneg _)
-      _ = (Good.card : ℝ) * ((coll a : ℝ) * A.card) := by ring
-      _ ≤ (Good.card : ℝ) * ((T.card : ℝ) * A.card + k * (T.card : ℝ) ^ 2) := by
-        exact mul_le_mul_of_nonneg_left (by exact_mod_cast haavg) (Nat.cast_nonneg _)
+  have hGoodImage : (T.image fun c => (p c).eval a).card ≤ Good.card :=
+    Finset.card_le_card (Finset.image_subset_iff.mpr hmaps)
+  have hmaster : (T.card : ℝ) * A.card ≤ (Good.card : ℝ) * (A.card + k * T.card) := by
+    exact_mod_cast haImage.trans (Nat.mul_le_mul_right _ hGoodImage)
   have hAcardR : (A.card : ℝ) = (q : ℝ) - n := by
     rw [hAcard, Nat.cast_sub hnq]
-  by_cases hT0 : T.card = 0
-  · simp [hT0]
-  have hLpos : (0 : ℝ) < T.card := by exact_mod_cast Nat.pos_of_ne_zero hT0
-  have hbracket0 : (0 : ℝ) ≤ (T.card : ℝ) * A.card + k * (T.card : ℝ) ^ 2 := by
-    exact add_nonneg
-      (mul_nonneg (Nat.cast_nonneg _) (Nat.cast_nonneg _))
-      (mul_nonneg (Nat.cast_nonneg _) (sq_nonneg _))
-  have hmaster' : (T.card : ℝ) ^ 2 * ((q : ℝ) - n) ≤
-      ε * q * ((T.card : ℝ) * ((q : ℝ) - n) + k * (T.card : ℝ) ^ 2) := by
-    calc
-      (T.card : ℝ) ^ 2 * ((q : ℝ) - n) = (T.card : ℝ) ^ 2 * A.card := by rw [hAcardR]
-      _ ≤ (Good.card : ℝ) * ((T.card : ℝ) * A.card + k * (T.card : ℝ) ^ 2) := hmaster
-      _ ≤ ε * q * ((T.card : ℝ) * A.card + k * (T.card : ℝ) ^ 2) :=
-        mul_le_mul_of_nonneg_right hGoodR hbracket0
-      _ = ε * q * ((T.card : ℝ) * ((q : ℝ) - n) + k * (T.card : ℝ) ^ 2) := by
-        rw [hAcardR]
-  have hLD : (T.card : ℝ) * ((q : ℝ) - n - k * ε * q) ≤
-      ε * q * ((q : ℝ) - n) := by
-    apply (mul_le_mul_iff_of_pos_left hLpos).mp
-    calc
-      (T.card : ℝ) * (T.card * ((q : ℝ) - n - k * ε * q)) =
-          (T.card : ℝ) ^ 2 * ((q : ℝ) - n) -
-            ε * q * (k * (T.card : ℝ) ^ 2) := by ring
-      _ ≤ ε * q * ((T.card : ℝ) * ((q : ℝ) - n) + k * (T.card : ℝ) ^ 2) -
-            ε * q * (k * (T.card : ℝ) ^ 2) := sub_le_sub_right hmaster' _
-      _ = (T.card : ℝ) * (ε * q * ((q : ℝ) - n)) := by ring
   have hLB : (T.card : ℝ) ≤ B := by
-    rw [hB]
-    exact (le_div_iff₀ hDpos).2 hLD
+    rw [hB, le_div_iff₀ hDpos]
+    have hbracket0 : (0 : ℝ) ≤ A.card + k * T.card := by positivity
+    have hmaster' := hmaster.trans (mul_le_mul_of_nonneg_right hGoodR hbracket0)
+    rw [hAcardR] at hmaster'
+    linarith
   have hceilR : (T.card : ℝ) ≤ (Nat.ceil B : ℝ) := hLB.trans (Nat.le_ceil B)
   exact_mod_cast hceilR
 

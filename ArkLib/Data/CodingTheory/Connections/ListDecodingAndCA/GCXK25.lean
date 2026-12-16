@@ -6,6 +6,7 @@ Authors: Alexander Hicks
 module
 
 public import ArkLib.Data.CodingTheory.ListDecodability
+import ArkLib.Data.CodingTheory.ListDecodability.AgreementRadius
 public import ArkLib.Data.CodingTheory.ProximityGap.Errors
 
 /-!
@@ -565,6 +566,61 @@ private theorem linear_mca_relevant_pairs_card_le
     _ ≤ L * L := Nat.mul_le_mul hrow0 hrow1
     _ = L ^ 2 := by ring
 
+omit [DecidableEq ι] [SampleableType F] in
+/-- The relevant pairs are the pairs of codewords that agree with both rows of `u` on a common set
+of at least `(1 - p) n` coordinates. -/
+private theorem mem_linear_mca_relevant_pairs_iff (C : LinearCode ι F) (u : Fin 2 → ι → F)
+    (p : ℝ) (d : (ι → F) × (ι → F)) :
+    d ∈ linear_mca_relevant_pairs C u p ↔ d.1 ∈ C ∧ d.2 ∈ C ∧
+      (Fintype.card ι : ℝ) * (1 - p) ≤ (linear_mca_pair_agreement u ![d.1, d.2]).card := by
+  have hn : 0 < Fintype.card ι := Fintype.card_pos
+  have hradius : p = 1 - (Fintype.card ι : ℝ) * (1 - p) / Fintype.card ι := by
+    field_simp
+    ring
+  have hclose (hd : (Fintype.card ι : ℝ) * (1 - p) ≤
+      (linear_mca_pair_agreement u ![d.1, d.2]).card) (j : Fin 2) :
+      (Code.relHammingDist (u j) (![d.1, d.2] j) : ℝ) ≤ p := by
+    rw [hradius, Code.relHammingDist_le_one_sub_div_iff hn]
+    refine hd.trans (Nat.cast_le.mpr (Finset.card_le_card fun i hi => ?_))
+    exact Finset.mem_filter.mpr
+      ⟨Finset.mem_univ i, ((Finset.mem_filter.mp hi).2 j).symm⟩
+  simp only [linear_mca_relevant_pairs, linear_mca_row_list, Finset.mem_filter,
+    Finset.product_eq_sprod, Finset.mem_product, Set.Finite.mem_toFinset,
+    Code.mem_closeCodewordsRel_iff, SetLike.mem_coe]
+  constructor
+  · rintro ⟨⟨h0, h1⟩, hd⟩
+    exact ⟨h0.1, h1.1, hd⟩
+  · rintro ⟨h0, h1, hd⟩
+    exact ⟨⟨⟨h0, hclose hd 0⟩, ⟨h1, hclose hd 1⟩⟩, hd⟩
+
+omit [Nonempty ι] [Fintype F] [SampleableType F] in
+/-- If `x ≠ y`, codewords `cx` and `cy` determine a pair of codewords that agrees with both rows of
+`u` exactly where `u 0 + x u 1` agrees with `cx` and `u 0 + y u 1` agrees with `cy`. -/
+private theorem linear_mca_exists_pair_agreement_eq_inter (C : LinearCode ι F)
+    (u : Fin 2 → ι → F) {x y : F} (hxy : x ≠ y) {cx cy : ι → F} (hcx : cx ∈ C) (hcy : cy ∈ C) :
+    ∃ d : (ι → F) × (ι → F), d.1 ∈ C ∧ d.2 ∈ C ∧
+      linear_mca_pair_agreement u ![d.1, d.2] =
+        linear_mca_affine_agreement u x cx ∩ linear_mca_affine_agreement u y cy := by
+  have hden : y - x ≠ 0 := sub_ne_zero.mpr hxy.symm
+  let q1 : ι → F := (y - x)⁻¹ • (cy - cx)
+  have hq1 : q1 ∈ C := C.smul_mem _ (C.sub_mem hcy hcx)
+  refine ⟨(cx - x • q1, q1), C.sub_mem hcx (C.smul_mem x hq1), hq1, ?_⟩
+  ext i
+  have hq1i : (y - x) * q1 i = cy i - cx i := by
+    simp [q1, hden]
+  simp only [linear_mca_pair_agreement, linear_mca_affine_agreement, Finset.mem_inter,
+    Finset.mem_filter, Finset.mem_univ, true_and, Fin.forall_fin_two, Matrix.cons_val_zero,
+    Matrix.cons_val_one, Pi.sub_apply, Pi.smul_apply, smul_eq_mul]
+  constructor
+  · rintro ⟨h0, h1⟩
+    rw [h0, h1]
+    exact ⟨by ring, by linear_combination hq1i⟩
+  · rintro ⟨hx, hy⟩
+    have h1 : u 1 i = q1 i := by
+      apply mul_left_cancel₀ hden
+      linear_combination hy - hx - hq1i
+    exact ⟨by rw [← h1]; linear_combination hx, h1⟩
+
 omit [DecidableEq ι] [Fintype F] [SampleableType F] in
 private theorem linear_codeword_eq_of_large_agreement (C : LinearCode ι F) (p : ℝ)
     (hp_dist : p < (Code.minDist ((C : Set (ι → F))) : ℝ) / Fintype.card ι)
@@ -641,38 +697,15 @@ private theorem linear_mca_error_le_of_lambda_le_aux
   have hcproj (γ : B) : LinearCode.projectedWord (w γ.val) (T γ) =
       LinearCode.projectedWord (c γ : ι → F) (T γ) :=
     (Classical.choose_spec (hcode_ex γ)).2
-  let A (γ : B) : Finset ι :=
-    Finset.univ.filter fun i => w γ.val i = (c γ : ι → F) i
+  let A (γ : B) : Finset ι := linear_mca_affine_agreement U γ.val (c γ : ι → F)
   have hTsubA (γ : B) : T γ ⊆ A γ := by
     intro i hi
-    rw [Finset.mem_filter]
-    exact ⟨Finset.mem_univ i, congrFun (hcproj γ) ⟨i, hi⟩⟩
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ i, congrFun (hcproj γ) ⟨i, hi⟩⟩
   have hAcard (γ : B) : ((A γ).card : ℝ) ≥
       (Fintype.card ι : ℝ) * (1 - r) := by
     exact le_trans (hT γ).1 (by exact_mod_cast Finset.card_le_card (hTsubA γ))
   have hnR : (0 : ℝ) < Fintype.card ι := by
     exact_mod_cast Fintype.card_pos (α := ι)
-  have hrel_le {u v : ι → F} {D : Finset ι}
-      (hD : (Fintype.card ι : ℝ) * (1 - δ) ≤ (D.card : ℝ))
-      (hag : ∀ i ∈ D, u i = v i) : (Code.relHammingDist u v : ℝ) ≤ δ := by
-    rw [Code.relHammingDist_coe, div_le_iff₀ hnR]
-    have hsub : Code.disagreementCols u v ⊆ (Finset.univ : Finset ι) \ D := by
-      intro i hi
-      rw [Finset.mem_sdiff]
-      refine ⟨Finset.mem_univ i, ?_⟩
-      intro hiD
-      exact (Code.mem_disagreementCols.mp hi) (hag i hiD)
-    have hnat : Δ₀(u, v) ≤ ((Finset.univ : Finset ι) \ D).card := by
-      rw [Code.hammingDist_eq_disagreementCols_card]
-      exact Finset.card_le_card hsub
-    have hDn : D.card ≤ Fintype.card ι := by
-      simpa using Finset.card_le_univ D
-    have hcomp : ((((Finset.univ : Finset ι) \ D).card : ℕ) : ℝ) ≤
-        δ * (Fintype.card ι : ℝ) := by
-      simp only [Finset.card_sdiff, Finset.inter_univ, Finset.card_univ]
-      rw [Nat.cast_sub hDn]
-      linarith
-    exact le_trans (by exact_mod_cast hnat) hcomp
   have hcard : (B.card : ℝ) ≤ R := by
     by_cases hr : 0 ≤ r
     · let s : ℝ := Real.sqrt (1 - δ + η)
@@ -684,140 +717,38 @@ private theorem linear_mca_error_le_of_lambda_le_aux
         dsimp [r, s]
         rw [Real.sqrt_eq_rpow]
         ring
-      let D (p : C × C) : Finset ι :=
-        Finset.univ.filter fun i =>
-          U 0 i = (p.1 : ι → F) i ∧ U 1 i = (p.2 : ι → F) i
-      let P := Finset.univ.filter fun p : C × C =>
-        (Fintype.card ι : ℝ) * (1 - δ) ≤ ((D p).card : ℝ)
-      have hPcard : P.card ≤ L ^ 2 := by
-        have hlist0 := (Code.Lambda_le_iff_forall_ncard_le.mp _hΛ) (w 0)
-        have hlist1 := (Code.Lambda_le_iff_forall_ncard_le.mp _hΛ) (w 1)
-        let S0 : Finset (ι → F) := hlist0.1.toFinset
-        let S1 : Finset (ι → F) := hlist1.1.toFinset
-        have hS0card : S0.card ≤ L := (Set.ncard_eq_toFinset_card _ hlist0.1).ge.trans hlist0.2
-        have hS1card : S1.card ≤ L := (Set.ncard_eq_toFinset_card _ hlist1.1).ge.trans hlist1.2
-        have hp0close (p : P) : (p.val.1 : ι → F) ∈
-            Code.closeCodewordsRel (C : Set (ι → F)) (w 0) δ := by
-          rw [Code.mem_closeCodewordsRel_iff]
-          refine ⟨p.val.1.property, hrel_le (Finset.mem_filter.mp p.property).2 ?_⟩
-          intro i hi
-          have hi' := (Finset.mem_filter.mp hi).2
-          simpa [w] using hi'.1
-        have hp1close (p : P) : ((p.val.1 + p.val.2 : C) : ι → F) ∈
-            Code.closeCodewordsRel (C : Set (ι → F)) (w 1) δ := by
-          rw [Code.mem_closeCodewordsRel_iff]
-          refine ⟨(p.val.1 + p.val.2 : C).property,
-            hrel_le (Finset.mem_filter.mp p.property).2 ?_⟩
-          intro i hi
-          have hi' := (Finset.mem_filter.mp hi).2
-          simp only [w, one_mul]
-          rw [hi'.1, hi'.2]
-          rfl
-        have hp0S (p : P) : (p.val.1 : ι → F) ∈ S0 := by
-          simpa [S0] using hp0close p
-        have hp1S (p : P) : ((p.val.1 + p.val.2 : C) : ι → F) ∈ S1 := by
-          simpa [S1] using hp1close p
-        let φ (p : P) : S0 × S1 :=
-          (⟨(p.val.1 : ι → F), hp0S p⟩,
-            ⟨((p.val.1 + p.val.2 : C) : ι → F), hp1S p⟩)
-        have hφinj : Function.Injective φ := by
-          intro p q hpq
-          have h0 : (p.val.1 : ι → F) = (q.val.1 : ι → F) :=
-            congrArg (fun z : S0 × S1 => (z.1 : ι → F)) hpq
-          have hsum : (((p.val.1 + p.val.2 : C) : ι → F)) =
-              (((q.val.1 + q.val.2 : C) : ι → F)) :=
-            congrArg (fun z : S0 × S1 => (z.2 : ι → F)) hpq
-          have h0C : p.val.1 = q.val.1 := Subtype.ext h0
-          have hsumC : p.val.1 + p.val.2 = q.val.1 + q.val.2 := Subtype.ext hsum
-          apply Subtype.ext
-          apply Prod.ext
-          · exact h0C
-          · rw [h0C] at hsumC
-            exact add_left_cancel hsumC
-        have hinjcard : Fintype.card P ≤ Fintype.card (S0 × S1) :=
-          Fintype.card_le_of_injective φ hφinj
-        have hprod : P.card ≤ S0.card * S1.card := by
-          rwa [Fintype.card_prod, Fintype.card_coe, Fintype.card_coe, Fintype.card_coe] at hinjcard
-        calc
-          P.card ≤ S0.card * S1.card := hprod
-          _ ≤ L * L := Nat.mul_le_mul hS0card hS1card
-          _ = L ^ 2 := by ring
-      have hpair (x y : B) (hxy : x.val ≠ y.val) :
-          ∃ p : C × C, A x ∩ A y ⊆ D p ∧ D p ⊆ A x ∧ D p ⊆ A y := by
-        let q1 : C := (y.val - x.val)⁻¹ • (c y - c x)
-        let q0 : C := c x - x.val • q1
-        have hden : y.val - x.val ≠ 0 := sub_ne_zero.mpr (Ne.symm hxy)
-        have hqx : q0 + x.val • q1 = c x := by simp [q0]
-        have hqy : q0 + y.val • q1 = c y := by
-          apply Subtype.ext
-          ext i
-          simp only [q0, q1, Submodule.coe_add, Submodule.coe_sub,
-            Submodule.coe_smul, Pi.add_apply, Pi.sub_apply, Pi.smul_apply, smul_eq_mul]
-          field_simp [hden]
-          ring
-        refine ⟨(q0, q1), ?_, ?_, ?_⟩
-        · intro i hi
-          have hix := (Finset.mem_filter.mp (Finset.mem_inter.mp hi).1).2
-          have hiy := (Finset.mem_filter.mp (Finset.mem_inter.mp hi).2).2
-          rw [Finset.mem_filter]
-          refine ⟨Finset.mem_univ i, ?_⟩
-          have hq1i : U 1 i = (q1 : ι → F) i := by
-            dsimp [q1]
-            field_simp [hden]
-            linear_combination hiy - hix
-          have hq0i : U 0 i = (q0 : ι → F) i := by
-            dsimp [q0]
-            change U 0 i = (c x : ι → F) i - x.val * (q1 : ι → F) i
-            rw [← hq1i]
-            linear_combination hix
-          exact ⟨hq0i, hq1i⟩
-        · intro i hi
-          have hi' := (Finset.mem_filter.mp hi).2
-          rw [Finset.mem_filter]
-          refine ⟨Finset.mem_univ i, ?_⟩
-          simpa [w, hi'.1, hi'.2] using congrFun (congrArg Subtype.val hqx) i
-        · intro i hi
-          have hi' := (Finset.mem_filter.mp hi).2
-          rw [Finset.mem_filter]
-          refine ⟨Finset.mem_univ i, ?_⟩
-          simpa [w, hi'.1, hi'.2] using congrFun (congrArg Subtype.val hqy) i
-      have hDlarge (p : P) : (Fintype.card ι : ℝ) * (1 - δ) ≤
-          ((D p.val).card : ℝ) := (Finset.mem_filter.mp p.property).2
+      let D (p : (ι → F) × (ι → F)) : Finset ι := linear_mca_pair_agreement U ![p.1, p.2]
+      let P := linear_mca_relevant_pairs C U δ
+      have hPcard : P.card ≤ L ^ 2 := linear_mca_relevant_pairs_card_le C L δ _hΛ U
+      have hP (p : P) := (mem_linear_mca_relevant_pairs_iff C U δ p.val).mp p.property
       have hstrict (x : B) (p : P) (hsub : D p.val ⊆ A x) : D p.val ≠ A x := by
         intro heq
         obtain ⟨j, hj⟩ := (hT x).2.2
         apply hj
         rw [LinearCode.mem_projectedCodeSubmod_iff]
-        fin_cases j
-        · refine ⟨(p.val.1 : ι → F), p.val.1.property, ?_⟩
-          funext z
+        refine ⟨![p.val.1, p.val.2] j, ?_, ?_⟩
+        · fin_cases j
+          · exact (hP p).1
+          · exact (hP p).2.1
+        · funext z
           have hzA : z.val ∈ A x := hTsubA x z.property
           have hzD : z.val ∈ D p.val := by simpa [heq] using hzA
-          change U 0 z.val = (p.val.1 : ι → F) z.val
-          exact (Finset.mem_filter.mp hzD).2.1
-        · refine ⟨(p.val.2 : ι → F), p.val.2.property, ?_⟩
-          funext z
-          have hzA : z.val ∈ A x := hTsubA x z.property
-          have hzD : z.val ∈ D p.val := by simpa [heq] using hzA
-          change U 1 z.val = (p.val.2 : ι → F) z.val
-          exact (Finset.mem_filter.mp hzD).2.2
+          exact (Finset.mem_filter.mp hzD).2 j
       have hpairP (x y : B) (hxy : x ≠ y)
           (hlarge : (Fintype.card ι : ℝ) * (1 - δ) ≤
             (((A x) ∩ (A y)).card : ℝ)) :
           ∃ p : P, A x ∩ A y ⊆ D p.val ∧ D p.val ⊆ A x ∧ D p.val ⊆ A y := by
-        have hval : x.val ≠ y.val := by
-          intro h
-          exact hxy (Subtype.ext h)
-        obtain ⟨p, hpI, hpx, hpy⟩ := hpair x y hval
-        have hpD : (Fintype.card ι : ℝ) * (1 - δ) ≤ ((D p).card : ℝ) :=
-          le_trans hlarge (by exact_mod_cast Finset.card_le_card hpI)
-        let pp : P := ⟨p, Finset.mem_filter.mpr ⟨Finset.mem_univ p, hpD⟩⟩
-        exact ⟨pp, hpI, hpx, hpy⟩
+        obtain ⟨p, hp0, hp1, hD⟩ := linear_mca_exists_pair_agreement_eq_inter C U
+          (Subtype.coe_injective.ne hxy) (c x).property (c y).property
+        have hpP : p ∈ P := (mem_linear_mca_relevant_pairs_iff C U δ p).mpr
+          ⟨hp0, hp1, by rw [hD]; exact hlarge⟩
+        exact ⟨⟨p, hpP⟩, hD.ge, hD.le.trans Finset.inter_subset_left,
+          hD.le.trans Finset.inter_subset_right⟩
       have hfamily := large_family_card_le_of_domains
         (A := A) (D := fun p : P => D p.val) δ η s hnR
         _hδ_pos _hδ_lt _hη_pos _hη_lt hs_nonneg hs_sq
         (fun x => by simpa [hrs] using hAcard x)
-        hDlarge hstrict hpairP
+        (fun p => (hP p).2.2) hstrict hpairP
       calc
         (B.card : ℝ) ≤ (P.card : ℝ) * δ * (Fintype.card ι : ℝ) + 1 / η := by
           simpa only [Fintype.card_coe] using hfamily

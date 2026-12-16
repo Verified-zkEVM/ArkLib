@@ -42,6 +42,116 @@ namespace ReedSolomon
 
 variable {F E : Type*} [Field F] [Field E] {n r ℓ : ℕ}
 
+/-- Beyond the degree of the reconstructed witness, the joint common Taylor numerators vanish at
+the chart point of a challenge. -/
+private theorem aeval_jointCommonTaylorNumerator_eq_zero_of_chart {K k τ : ℕ} (center z : E)
+    (Q : DifferentialPolynomial E[X] r) (jet : Fin (r + 1) → E) (witness : E[X])
+    (hdeg : witness.degree < k)
+    (hsep : aeval jet (initialJetSeparant center
+      (MvPolynomial.map (Polynomial.evalRingHom z) Q)) ≠ 0)
+    (hrec : rationalTaylorPolynomial center
+      (MvPolynomial.map (Polynomial.evalRingHom z) Q) K jet = witness)
+    (l : Fin K) (hl : k ≤ l.val) :
+    aeval (fun o ↦ Option.elim o z jet) (jointCommonTaylorNumerator center Q τ l) = 0 := by
+  have hφ : (Polynomial.aeval z).toRingHom = Polynomial.evalRingHom z := by
+    ext a <;> simp [Polynomial.evalRingHom]
+  rw [aeval_jointCommonTaylorNumerator]
+  have hcoeff : rationalTaylorCoefficient center
+      (MvPolynomial.map (Polynomial.evalRingHom z) Q) jet l.val = 0 := by
+    have hprefix : (Polynomial.taylor center (rationalTaylorPolynomial center
+        (MvPolynomial.map (Polynomial.evalRingHom z) Q) K jet)).coeff l.val =
+          rationalTaylorCoefficient center
+            (MvPolynomial.map (Polynomial.evalRingHom z) Q) jet l.val := by
+      simp [rationalTaylorPolynomial, Polynomial.coeff_taylor_centeredCoefficientPrefix, l.isLt]
+    rw [← hprefix, hrec]
+    have hkl : (k : WithBot ℕ) ≤ (l.val : WithBot ℕ) := by exact_mod_cast hl
+    exact Polynomial.coeff_eq_zero_of_degree_lt
+      (by simpa only [Polynomial.degree_taylor] using hdeg.trans_le hkl)
+  simpa only [Option.elim_none, Option.elim_some, hφ] using
+    aeval_commonTaylorNumerator_eq_zero center
+      (MvPolynomial.map (Polynomial.evalRingHom z) Q) jet τ hsep hcoeff
+
+open Classical in
+/-- Agreement of the reconstructed witness with the received power-batched word at `A` domain
+points makes the joint Taylor agreement equations vanish at `A` of them. -/
+private theorem card_le_ncard_jointTaylorAgreement_of_chart {K A τ : ℕ}
+    (domain : Fin n ↪ F) (w : Fin (ℓ + 1) → Fin n → F) (iota : F →+* E)
+    (center z : E) (Q : DifferentialPolynomial E[X] r) (jet : Fin (r + 1) → E) (witness : E[X])
+    (hτ : TaylorExponentSufficient r K τ)
+    (hsep : aeval jet (initialJetSeparant center
+      (MvPolynomial.map (Polynomial.evalRingHom z) Q)) ≠ 0)
+    (hrec : rationalTaylorPolynomial center
+      (MvPolynomial.map (Polynomial.evalRingHom z) Q) K jet = witness)
+    (hagree : A ≤ (polynomialAgreementSet (domain.trans ⟨iota, iota.injective⟩)
+      (powerBatchedWord (fun t i ↦ iota (w t i)) z) witness).card) :
+    A ≤ {i | aeval (fun o ↦ Option.elim o z jet) (jointTaylorAgreementEquation center Q K τ
+      (Polynomial.C (iota (domain i)))
+      (powerBatchedCoordinate fun t ↦ iota (w t i))) = 0}.ncard := by
+  let Qz := MvPolynomial.map (Polynomial.evalRingHom z) Q
+  let domainE : Fin n ↪ E := domain.trans ⟨iota, iota.injective⟩
+  let received : Fin n → E := powerBatchedWord (fun t i ↦ iota (w t i)) z
+  have hsubset : (polynomialAgreementSet domainE received witness : Set (Fin n)) ⊆
+      {i | aeval (fun o ↦ Option.elim o z jet) (jointTaylorAgreementEquation center Q K τ
+        (Polynomial.C (iota (domain i)))
+        (powerBatchedCoordinate fun t ↦ iota (w t i))) = 0} := by
+    intro i hi
+    have hi' := (mem_polynomialAgreementSet domainE received witness i).mp hi
+    have hφ : (Polynomial.aeval z).toRingHom = Polynomial.evalRingHom z := by
+      ext a <;> simp [Polynomial.evalRingHom]
+    have hiff := taylorAgreementEquation_eq_zero_iff center Qz hτ jet hsep
+      (iota (domain i)) (received i)
+    rw [Set.mem_ofPred_eq, aeval_jointTaylorAgreementEquation]
+    simpa only [Option.elim_none, Option.elim_some, hφ, Qz, domainE, received,
+      Polynomial.eval_C, powerBatchedCoordinate_eval, powerBatchedWord] using hiff.mpr (by
+        rw [hrec]
+        exact hi')
+  calc
+    A ≤ (polynomialAgreementSet domainE received witness).card := hagree
+    _ = (polynomialAgreementSet domainE received witness : Set (Fin n)).ncard :=
+      (Set.ncard_coe_finset _).symm
+    _ ≤ _ := Set.ncard_le_ncard hsubset
+
+/-- The exact-agreement exceptions of the retained tuples are bounded by the number of tuples
+times the accidental roots one tuple contributes, in explicit ratio form. -/
+private theorem card_exceptional_le_of_tuple_bound {k L v r K tupleCard excCard : ℕ}
+    (hk : 0 < k) (hkL : k ≤ L) (hLn : L ≤ n) (hexc : excCard ≤ tupleCard * (ℓ * (n - L)))
+    (htuple : (tupleCard : ℚ) ≤ (v : ℚ) * ((1 + 2 * K * (v - 1) : ℕ) : ℚ) ^ r *
+      dimensionSensitiveIncidenceProduct n L k 1 r) :
+    (excCard : ℚ) ≤ ((ℓ * (n - L) : ℕ) : ℚ) *
+      ((v : ℚ) * ((((n * (1 + 2 * K * (v - 1)) : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r)) := by
+  set B := 1 + 2 * K * (v - 1) with hB
+  have hratio : (((n - k + 1 : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ≤
+      (n : ℚ) / ((L - k + 1 : ℕ) : ℚ) := by
+    apply div_le_div_of_nonneg_right _ (by positivity)
+    exact_mod_cast (show n - k + 1 ≤ n by omega)
+  have hproduct' : dimensionSensitiveIncidenceProduct n L k 1 r ≤
+      ((n : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r :=
+    (dimensionSensitiveIncidenceProduct_le_first_pow n L k r hkL hLn).trans
+      (pow_le_pow_left₀ (by positivity) hratio r)
+  have hratioPow : (B : ℚ) ^ r * ((n : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r =
+      (((n * B : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r := by
+    rw [← mul_pow]
+    congr 1
+    push_cast
+    ring
+  have htuple' : (tupleCard : ℚ) ≤
+      (v : ℚ) * ((((n * B : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r) := by
+    calc
+      (tupleCard : ℚ) ≤ (v : ℚ) * (B : ℚ) ^ r *
+          dimensionSensitiveIncidenceProduct n L k 1 r := htuple
+      _ = (v : ℚ) * ((B : ℚ) ^ r * dimensionSensitiveIncidenceProduct n L k 1 r) := by ring
+      _ ≤ (v : ℚ) * ((B : ℚ) ^ r * ((n : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r) :=
+        mul_le_mul_of_nonneg_left
+          (mul_le_mul_of_nonneg_left hproduct' (by positivity)) (by positivity)
+      _ = (v : ℚ) * ((((n * B : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r) := by rw [hratioPow]
+  have he : (excCard : ℚ) ≤ (tupleCard : ℚ) * ((ℓ * (n - L) : ℕ) : ℚ) := by exact_mod_cast hexc
+  calc
+    (excCard : ℚ) ≤ (tupleCard : ℚ) * ((ℓ * (n - L) : ℕ) : ℚ) := he
+    _ ≤ ((v : ℚ) * ((((n * B : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r)) *
+        ((ℓ * (n - L) : ℕ) : ℚ) := mul_le_mul_of_nonneg_right htuple' (by positivity)
+    _ = ((ℓ * (n - L) : ℕ) : ℚ) *
+        ((v : ℚ) * ((((n * B : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r)) := by ring
+
 open Classical in
 /-- A finite family of regular power-batched charts has a bad-challenge bound from incidence
 outside admissible tuple graphs and exact-agreement exceptions for the retained tuples. -/
@@ -179,112 +289,21 @@ theorem finite_powerBatchedChart_badChallenges_card_le [IsAlgClosed E]
       · rw [aeval_jointInitialJetSeparant]
         simpa only [point, Option.elim_none, Option.elim_some, hφ] using
           (hchart z hzc).2.2.1
-      · intro l hl
-        rw [aeval_jointCommonTaylorNumerator]
-        have hcoeff : rationalTaylorCoefficient center
-            (MvPolynomial.map (Polynomial.evalRingHom z) Q) (jet z) l.val = 0 := by
-          have hprefix :
-              (Polynomial.taylor center
-                (rationalTaylorPolynomial center
-                  (MvPolynomial.map (Polynomial.evalRingHom z) Q) K (jet z))).coeff l.val =
-                rationalTaylorCoefficient center
-                  (MvPolynomial.map (Polynomial.evalRingHom z) Q) (jet z) l.val := by
-            simp [rationalTaylorPolynomial,
-              Polynomial.coeff_taylor_centeredCoefficientPrefix, l.isLt]
-          rw [← hprefix, (hchart z hzc).2.2.2]
-          have hkl : (k : WithBot ℕ) ≤ (l.val : WithBot ℕ) := by
-            exact_mod_cast hl
-          have hdegree := ((hchart z hzc).1).trans_le hkl
-          have hdegree' :
-              (Polynomial.taylor center (witness z)).degree < (l.val : WithBot ℕ) := by
-            simpa only [Polynomial.degree_taylor] using hdegree
-          exact Polynomial.coeff_eq_zero_of_degree_lt hdegree'
-        simpa only [point, Option.elim_none, Option.elim_some, hφ] using
-          aeval_commonTaylorNumerator_eq_zero center
-            (MvPolynomial.map (Polynomial.evalRingHom z) Q) (jet z) τ
-            (hchart z hzc).2.2.1 hcoeff
+      · exact fun l hl ↦ aeval_jointCommonTaylorNumerator_eq_zero_of_chart center z Q (jet z)
+          (witness z) (hchart z hzc).1 (hchart z hzc).2.2.1 (hchart z hzc).2.2.2 l hl
       · exact hoff z hz
     · intro x hx
       obtain ⟨z, hz, rfl⟩ := Finset.mem_image.mp hx
       have hzc := (Finset.mem_sdiff.mp hz).1
-      let Qz := MvPolynomial.map (Polynomial.evalRingHom z) Q
-      let domainE : Fin n ↪ E := domain.trans ⟨iota, iota.injective⟩
-      let received : Fin n → E := powerBatchedWord (fun t i ↦ iota (w t i)) z
-      have hsubset : (polynomialAgreementSet domainE received (witness z) : Set (Fin n)) ⊆
-          {i | aeval (point z) (jointTaylorAgreementEquation center Q K τ
-            (Polynomial.C (iota (domain i)))
-            (powerBatchedCoordinate fun t ↦ iota (w t i))) = 0} := by
-        intro i hi
-        change aeval (point z) (jointTaylorAgreementEquation center Q K τ
-          (Polynomial.C (iota (domain i)))
-          (powerBatchedCoordinate fun t ↦ iota (w t i))) = 0
-        have hi' := (mem_polynomialAgreementSet domainE received (witness z) i).mp hi
-        have hsepz := (hchart z hzc).2.2.1
-        have hφ : (Polynomial.aeval z).toRingHom = Polynomial.evalRingHom z := by
-          ext a <;> simp [Polynomial.evalRingHom]
-        have hiff := taylorAgreementEquation_eq_zero_iff center Qz hτ (jet z) hsepz
-          (iota (domain i)) (received i)
-        rw [aeval_jointTaylorAgreementEquation]
-        simpa only [point, Option.elim_none, Option.elim_some, hφ, Qz, domainE, received,
-          Polynomial.eval_C,
-          powerBatchedCoordinate_eval, powerBatchedWord] using hiff.mpr (by
-            rw [(hchart z hzc).2.2.2]
-            exact hi')
-      calc
-        A ≤ (polynomialAgreementSet domainE received (witness z)).card := hagree z hzc
-        _ = (polynomialAgreementSet domainE received (witness z) : Set (Fin n)).ncard :=
-          (Set.ncard_coe_finset _).symm
-        _ ≤ _ := Set.ncard_le_ncard hsubset
+      exact card_le_ncard_jointTaylorAgreement_of_chart domain w iota center z Q (jet z)
+        (witness z) hτ (hchart z hzc).2.2.1 (hchart z hzc).2.2.2 (hagree z hzc)
   have htuplebound := admissibleChartTupleFamilyAtExponent_card_le_dimensionSensitive
     domain w iota center Q K k L v τ hτ hK hkK hkL hjet
-  have hproduct := dimensionSensitiveIncidenceProduct_le_first_pow n L k r hkL
-    (hLA.trans hAn)
-  have hratio :
-      (((n - k + 1 : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ≤
-        (n : ℚ) / ((L - k + 1 : ℕ) : ℚ) := by
-    apply div_le_div_of_nonneg_right _ (by positivity)
-    exact_mod_cast (show n - k + 1 ≤ n by omega)
-  have hproduct' : dimensionSensitiveIncidenceProduct n L k 1 r ≤
-      ((n : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r :=
-    hproduct.trans (pow_le_pow_left₀ (by positivity) hratio r)
-  let B := 1 + 2 * K * (v - 1)
-  have hratioPow :
-      (B : ℚ) ^ r * ((n : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r =
-        (((n * B : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r := by
-    rw [← mul_pow]
-    congr 1
-    push_cast
-    ring
-  have htuplebound' : (tuples.card : ℚ) ≤
-      (v : ℚ) * ((((n * B : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r) := by
-    calc
-      (tuples.card : ℚ) ≤ (v : ℚ) * (B : ℚ) ^ r *
-          dimensionSensitiveIncidenceProduct n L k 1 r := by
-        simpa only [tuples, τ, B] using htuplebound
-      _ = (v : ℚ) * ((B : ℚ) ^ r *
-          dimensionSensitiveIncidenceProduct n L k 1 r) := by ring
-      _ ≤ (v : ℚ) * ((B : ℚ) ^ r *
-          ((n : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r) :=
-        mul_le_mul_of_nonneg_left
-          (mul_le_mul_of_nonneg_left hproduct' (by positivity)) (by positivity)
-      _ = (v : ℚ) *
-          ((((n * B : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r) := by rw [hratioPow]
-  have hexcbound : (exceptional.card : ℚ) ≤
-      ((ℓ * (n - L) : ℕ) : ℚ) *
-        ((v : ℚ) * ((((n * B : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r)) := by
-    have he : (exceptional.card : ℚ) ≤
-        (tuples.card : ℚ) * ((ℓ * (n - L) : ℕ) : ℚ) := by
-      have he' : exceptional.card ≤ tuples.card * (ℓ * (n - L)) := by
-        simpa only [Fintype.card_fin] using hexc
-      exact_mod_cast he'
-    calc
-      (exceptional.card : ℚ) ≤
-          (tuples.card : ℚ) * ((ℓ * (n - L) : ℕ) : ℚ) := he
-      _ ≤ ((v : ℚ) * ((((n * B : ℕ) : ℚ) /
-          ((L - k + 1 : ℕ) : ℚ)) ^ r)) * ((ℓ * (n - L) : ℕ) : ℚ) :=
-        mul_le_mul_of_nonneg_right htuplebound' (by positivity)
-      _ = ((ℓ * (n - L) : ℕ) : ℚ) *
-          ((v : ℚ) * ((((n * B : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r)) := by ring
+  have hexcbound : (exceptional.card : ℚ) ≤ ((ℓ * (n - L) : ℕ) : ℚ) *
+      ((v : ℚ) * ((((n * (1 + 2 * K * (v - 1)) : ℕ) : ℚ) / ((L - k + 1 : ℕ) : ℚ)) ^ r)) :=
+    card_exceptional_le_of_tuple_bound hk hkL (hLA.trans hAn)
+      (by simpa only [Fintype.card_fin] using hexc)
+      (by simpa only [tuples, τ] using htuplebound)
   have hcover : challenges.card ≤ remaining.card + exceptional.card := by
     have he := Finset.card_sdiff_add_card_inter challenges exceptional
     have hi := Finset.card_le_card (Finset.inter_subset_right :
@@ -294,7 +313,6 @@ theorem finite_powerBatchedChart_badChallenges_card_le [IsAlgClosed E]
   have hcoverQ : (challenges.card : ℚ) ≤
       (remaining.card : ℚ) + (exceptional.card : ℚ) := by
     exact_mod_cast hcover
-  rw [show B = 1 + 2 * K * (v - 1) by rfl] at hexcbound
   exact hcoverQ.trans (add_le_add hoffbound hexcbound)
 
 end ReedSolomon

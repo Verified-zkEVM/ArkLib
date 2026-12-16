@@ -49,7 +49,10 @@ Section 5.3, Lemma 5.5.
 * The Taylor numerators, including high cuts, and agreement equations fit one common bidegree
   rectangle. The initial equation uses `initialJetEquation_mem_restrictBidegree` in its tighter
   `(h, v)` rectangle.
-* `regularPowerBatchedHighCuts` collects the retained high numerators.
+* `regularPowerBatchedHighCuts` collects the retained high numerators, and
+  `mem_regularPowerBatchedHighCuts_iff` describes its members.
+* The sides of the common rectangle are positive by `regularPowerBatchedCutChallengeDegree_pos`
+  and `regularPowerBatchedCutJetDegree_pos`.
 * `finite_powerBatched_regular_points_off_admissible_graphs_card_le_sharp_of_terminal_recognition`
   accepts terminal graph recognition and only requires `k ≤ A`;
   `finite_powerBatched_regular_points_off_admissible_graphs_card_le_sharp_of_exponent` derives
@@ -135,11 +138,35 @@ def regularPowerBatchedHighCuts {r : ℕ} (center : E)
   ((Finset.univ.filter fun l : Fin K => k ≤ l.val).toList).map
     (fun l ↦ jointCommonTaylorNumerator center Q τ l)
 
+/-- A polynomial is a retained high cut exactly when it is a joint common Taylor numerator whose
+Taylor index is at least `k`. -/
+theorem mem_regularPowerBatchedHighCuts_iff {r : ℕ} (center : E)
+    (Q : DifferentialPolynomial E[X] r) (K k τ : ℕ)
+    (f : MvPolynomial (Option (Fin (r + 1))) E) :
+    f ∈ regularPowerBatchedHighCuts center Q K k τ ↔
+      ∃ l : Fin K, k ≤ l.val ∧ jointCommonTaylorNumerator center Q τ l = f := by
+  simp only [regularPowerBatchedHighCuts, List.mem_map, Finset.mem_toList, Finset.mem_filter,
+    Finset.mem_univ, true_and]
+
 /-- Challenge-degree bound of the common Taylor rectangle at exponent `τ`. -/
 def regularPowerBatchedCutChallengeDegree (ℓ K h : ℕ) (τ : ℕ := 2 * K) : ℕ := ℓ + τ * h
 
 /-- Total-jet-degree bound of the common Taylor rectangle at exponent `τ`. -/
 def regularPowerBatchedCutJetDegree (K v : ℕ) (τ : ℕ := 2 * K) : ℕ := 1 + τ * (v - 1)
+
+/-- The challenge side of the common Taylor cut rectangle is positive. -/
+theorem regularPowerBatchedCutChallengeDegree_pos {ℓ K h τ : ℕ} (hτpos : 0 < τ)
+    (hD : 0 < ℓ + h) : 0 < regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ) := by
+  unfold regularPowerBatchedCutChallengeDegree
+  by_cases hℓ : 0 < ℓ
+  · omega
+  · exact Nat.add_pos_right ℓ (Nat.mul_pos hτpos (by omega))
+
+/-- The jet side of the common Taylor cut rectangle is positive. -/
+theorem regularPowerBatchedCutJetDegree_pos (K v τ : ℕ) :
+    0 < regularPowerBatchedCutJetDegree K v (τ := τ) := by
+  simp only [regularPowerBatchedCutJetDegree]
+  omega
 
 /-- Mixed affine degree of the pulled-back first-order initial hypersurface. -/
 def regularPowerBatchedInitialMixedDegreeTwo (ℓ K v h : ℕ) (τ : ℕ := 2 * K) : ℕ :=
@@ -208,6 +235,60 @@ theorem jointTaylorAgreementEquation_mem_regularPowerBatchedCutBidegree_of_expon
   simpa only [jointTaylorAgreementEquation, regularPowerBatchedCutChallengeDegree,
     regularPowerBatchedCutJetDegree, hmax] using hrect
 
+/-- A joint initial-jet equation fits the common Taylor cut rectangle at a positive exponent. -/
+private theorem jointInitialJetEquation_mem_regularPowerBatchedCutBidegree_of_exponent
+    {r : ℕ} (center : E) (Q : DifferentialPolynomial E[X] r) (ℓ K h v τ : ℕ) (hτpos : 0 < τ)
+    (hv : 0 < v) (hheight : CoeffNatDegreeLE Q h) (hjet : jetTotalDegree Q ≤ v) :
+    jointInitialJetEquation center Q ∈ restrictBidegree (Fin (r + 1)) E
+      (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
+      (regularPowerBatchedCutJetDegree K v (τ := τ)) := by
+  have hrect := initialJetEquation_mem_restrictBidegree center Q h v hheight hjet
+  have hchall : h ≤ regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ) := by
+    unfold regularPowerBatchedCutChallengeDegree
+    exact (Nat.le_mul_of_pos_left h hτpos).trans (Nat.le_add_left _ _)
+  have hjet' : v ≤ regularPowerBatchedCutJetDegree K v (τ := τ) := by
+    unfold regularPowerBatchedCutJetDegree
+    calc
+      v = (v - 1) + 1 := by omega
+      _ ≤ τ * (v - 1) + 1 := Nat.add_le_add_right (Nat.le_mul_of_pos_left _ hτpos) _
+      _ = 1 + τ * (v - 1) := by omega
+  exact mem_restrictBidegree_mono hrect hchall hjet'
+
+/-- A joint initial-jet separant fits the common Taylor cut rectangle at a positive exponent. -/
+private theorem jointInitialJetSeparant_mem_regularPowerBatchedCutBidegree_of_exponent
+    {r : ℕ} (center : E) (Q : DifferentialPolynomial E[X] r) (ℓ K h v τ : ℕ) (hτpos : 0 < τ)
+    (hheight : CoeffNatDegreeLE Q h) (hjet : jetTotalDegree Q ≤ v) :
+    jointInitialJetSeparant center Q ∈ restrictBidegree (Fin (r + 1)) E
+      (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
+      (regularPowerBatchedCutJetDegree K v (τ := τ)) := by
+  have hrect := initialJetSeparant_mem_restrictBidegree center Q h v hheight hjet
+  have hchall : h ≤ regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ) := by
+    unfold regularPowerBatchedCutChallengeDegree
+    exact (Nat.le_mul_of_pos_left h hτpos).trans (Nat.le_add_left _ _)
+  have hjet' : v - 1 ≤ regularPowerBatchedCutJetDegree K v (τ := τ) := by
+    unfold regularPowerBatchedCutJetDegree
+    exact (Nat.le_mul_of_pos_left _ hτpos).trans (Nat.le_add_left _ _)
+  exact mem_restrictBidegree_mono hrect hchall hjet'
+
+/-- The hybrid incidence product at the cut dimension is nonnegative. -/
+private theorem hybridDimensionSensitiveIncidenceProduct_min_succ_nonneg (n A L k r : ℕ)
+    (hkA : k ≤ A) (hAn : A ≤ n) :
+    0 ≤ hybridDimensionSensitiveIncidenceProduct n A L k 1 (min r k + 1) := by
+  rw [hybridDimensionSensitiveIncidenceProduct_eq_factor_mul n A L k 1 (min r k) hkA hAn
+    (by omega)]
+  exact mul_nonneg (div_nonneg (by positivity) (by positivity))
+    (dimensionSensitiveIncidenceProduct_nonneg n A k 1 (min r k))
+
+/-- At the cut dimension the hybrid incidence product is at most the terminal agreement ratio
+times the dimension-sensitive product at derivative order `r`. -/
+private theorem hybridDimensionSensitiveIncidenceProduct_min_succ_le (n A L k r : ℕ)
+    (hkA : k ≤ A) (hAn : A ≤ n) :
+    hybridDimensionSensitiveIncidenceProduct n A L k 1 (min r k + 1) ≤
+      ((n - L + 1 : ℕ) : ℚ) / ((A - L + 1 : ℕ) : ℚ) *
+        dimensionSensitiveIncidenceProduct n A k 1 r := by
+  simpa only [Nat.mul_one, Nat.cast_one, Nat.cast_mul] using
+    hybridDimensionSensitiveIncidenceProduct_min_le n A L k 1 r hkA hAn one_pos
+
 /-- Regular points outside admissible tuple graphs satisfy the sharp bidegree incidence bound at
 arbitrary derivative order and every positive sufficient Taylor exponent, given terminal
 recognition of the retained components. -/
@@ -257,15 +338,10 @@ theorem
   let cuts : Fin n → MvPolynomial (Option (Fin (r + 1))) E := fun i ↦
     jointTaylorAgreementEquation center Q K τ (Polynomial.C (iota (domain i)))
       (powerBatchedCoordinate (fun t ↦ iota (w t i)))
-  have ha : 0 < regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ) := by
-    unfold regularPowerBatchedCutChallengeDegree
-    by_cases hℓ : 0 < ℓ
-    · omega
-    · have hh : 0 < h := by omega
-      exact Nat.add_pos_right ℓ (Nat.mul_pos hτpos hh)
-  have hb : 0 < regularPowerBatchedCutJetDegree K v (τ := τ) := by
-    simp only [regularPowerBatchedCutJetDegree]
-    omega
+  have ha : 0 < regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ) :=
+    regularPowerBatchedCutChallengeDegree_pos hτpos hD
+  have hb : 0 < regularPowerBatchedCutJetDegree K v (τ := τ) :=
+    regularPowerBatchedCutJetDegree_pos K v τ
   have hnotunit : ¬ IsUnit g := by
     intro hg
     have heval : IsUnit (aeval x₀ g) := hg.map (MvPolynomial.aeval x₀)
@@ -278,45 +354,19 @@ theorem
     simpa only [g] using hinit
   have hinitRect : g ∈ restrictBidegree (Fin (r + 1)) E
       (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
-      (regularPowerBatchedCutJetDegree K v (τ := τ)) := by
-    have hrect := initialJetEquation_mem_restrictBidegree center Q h v hheight hjet
-    have hchall : h ≤ regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ) := by
-      unfold regularPowerBatchedCutChallengeDegree
-      exact (Nat.le_mul_of_pos_left h hτpos).trans (Nat.le_add_left _ _)
-    have hjet' : v ≤ regularPowerBatchedCutJetDegree K v (τ := τ) := by
-      unfold regularPowerBatchedCutJetDegree
-      calc
-        v = (v - 1) + 1 := by omega
-        _ ≤ τ * (v - 1) + 1 := Nat.add_le_add_right
-          (Nat.le_mul_of_pos_left _ hτpos) _
-        _ = 1 + τ * (v - 1) := by omega
-    change jointInitialJetEquation center Q ∈ restrictBidegree (Fin (r + 1)) E
-      (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
-      (regularPowerBatchedCutJetDegree K v (τ := τ))
-    exact mem_restrictBidegree_mono hrect hchall hjet'
+      (regularPowerBatchedCutJetDegree K v (τ := τ)) :=
+    jointInitialJetEquation_mem_regularPowerBatchedCutBidegree_of_exponent
+      center Q ℓ K h v τ hτpos hv hheight hjet
   have hsepRect : s ∈ restrictBidegree (Fin (r + 1)) E
       (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
-      (regularPowerBatchedCutJetDegree K v (τ := τ)) := by
-    have hrect := initialJetSeparant_mem_restrictBidegree center Q h v hheight hjet
-    have hchall : h ≤ regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ) := by
-      unfold regularPowerBatchedCutChallengeDegree
-      exact (Nat.le_mul_of_pos_left h hτpos).trans (Nat.le_add_left _ _)
-    change jointInitialJetSeparant center Q ∈ restrictBidegree (Fin (r + 1)) E
-      (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
-      (regularPowerBatchedCutJetDegree K v (τ := τ))
-    have hjet' : v - 1 ≤ regularPowerBatchedCutJetDegree K v (τ := τ) := by
-      unfold regularPowerBatchedCutJetDegree
-      calc
-        v - 1 ≤ τ * (v - 1) := Nat.le_mul_of_pos_left _ hτpos
-        _ ≤ 1 + τ * (v - 1) := Nat.le_add_left _ _
-    exact mem_restrictBidegree_mono hrect hchall hjet'
+      (regularPowerBatchedCutJetDegree K v (τ := τ)) :=
+    jointInitialJetSeparant_mem_regularPowerBatchedCutBidegree_of_exponent
+      center Q ℓ K h v τ hτpos hheight hjet
   have hhighRect : ∀ f ∈ high, f ∈ restrictBidegree (Fin (r + 1)) E
       (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
       (regularPowerBatchedCutJetDegree K v (τ := τ)) := by
     intro f hf
-    simp only [high, regularPowerBatchedHighCuts, List.mem_map, Finset.mem_toList,
-      Finset.mem_filter, Finset.mem_univ, true_and] at hf
-    obtain ⟨l, hl, rfl⟩ := hf
+    obtain ⟨l, hl, rfl⟩ := (mem_regularPowerBatchedHighCuts_iff center Q K k τ f).mp hf
     exact jointCommonTaylorNumerator_mem_regularPowerBatchedCutBidegree_of_exponent
       center Q ℓ K h v τ hτ hheight hjet l
   have hcutsRect : ∀ i, cuts i ∈ restrictBidegree (Fin (r + 1)) E
@@ -334,12 +384,8 @@ theorem
           ({i | cuts i ∈ J}.ncard) ≤ k + 1 - (affineHilbertPolynomial J).natDegree) := by
     intro J hJ hsJ hgJ hhighJ hdJ
     have hhigh' : ∀ l : Fin K, k ≤ l.val →
-        jointCommonTaylorNumerator center Q τ l ∈ J := by
-      intro l hl
-      apply hhighJ
-      simp only [high, regularPowerBatchedHighCuts, List.mem_map, Finset.mem_toList,
-        Finset.mem_filter, Finset.mem_univ, true_and]
-      exact ⟨l, hl, rfl⟩
+        jointCommonTaylorNumerator center Q τ l ∈ J := fun l hl ↦
+      hhighJ _ ((mem_regularPowerBatchedHighCuts_iff center Q K k τ _).mpr ⟨l, hl, rfl⟩)
     have hcomponent := symbolicSourcePolynomial_dimensionSensitive_component_of_exponent
       center Q K k n τ hτ hK hkK J hJ hsJ hhigh' (domain.trans ⟨iota, iota.injective⟩)
       (fun i ↦ powerBatchedCoordinate (fun t ↦ iota (w t i)))
@@ -355,11 +401,8 @@ theorem
     apply hterminal J hJ
     · simpa only [s] using hsJ
     · simpa only [g] using hgJ
-    · intro l hl
-      apply hhighJ
-      simp only [high, regularPowerBatchedHighCuts, List.mem_map, Finset.mem_toList,
-        Finset.mem_filter, Finset.mem_univ, true_and]
-      exact ⟨l, hl, rfl⟩
+    · exact fun l hl ↦
+        hhighJ _ ((mem_regularPowerBatchedHighCuts_iff center Q K k τ _).mpr ⟨l, hl, rfl⟩)
     · exact hdJ
     · simpa only [cuts] using hcutsJ
   have hbound : (S.card : ℚ) ≤
@@ -377,9 +420,7 @@ theorem
     · intro x hx
       refine ⟨(hS x hx).1, (hS x hx).2.1, ?_, (hS x hx).2.2.2⟩
       intro f hf
-      simp only [high, regularPowerBatchedHighCuts, List.mem_map, Finset.mem_toList,
-        Finset.mem_filter, Finset.mem_univ, true_and] at hf
-      obtain ⟨l, hl, rfl⟩ := hf
+      obtain ⟨l, hl, rfl⟩ := (mem_regularPowerBatchedHighCuts_iff center Q K k τ f).mp hf
       exact (hS x hx).2.2.1 l hl
     · simpa only [cuts] using hA
   have hdegree : affineDegree ((Ideal.span {g}).comap
@@ -415,19 +456,13 @@ theorem
         hybridDimensionSensitiveIncidenceProduct n A L k 1 (min r k + 1) := hbound'
     _ ≤ (regularPowerBatchedInitialMixedDegree r ℓ K v h (τ := τ) : ℚ) *
         hybridDimensionSensitiveIncidenceProduct n A L k 1 (min r k + 1) :=
-      mul_le_mul_of_nonneg_right hdegree (by
-        rw [hybridDimensionSensitiveIncidenceProduct_eq_factor_mul n A L k 1
-          (min r k) hkA hAn (by omega)]
-        exact mul_nonneg (div_nonneg (by positivity) (by positivity))
-          (dimensionSensitiveIncidenceProduct_nonneg n A k 1 (min r k)))
+      mul_le_mul_of_nonneg_right hdegree
+        (hybridDimensionSensitiveIncidenceProduct_min_succ_nonneg n A L k r hkA hAn)
     _ ≤ (regularPowerBatchedInitialMixedDegree r ℓ K v h (τ := τ) : ℚ) *
         ((((n - L + 1 : ℕ) : ℚ) / ((A - L + 1 : ℕ) : ℚ)) *
           dimensionSensitiveIncidenceProduct n A k 1 r) :=
       mul_le_mul_of_nonneg_left
-        (by
-          simpa only [Nat.mul_one, Nat.cast_one, Nat.cast_mul] using
-            hybridDimensionSensitiveIncidenceProduct_min_le n A L k 1 r
-              hkA hAn one_pos) (by positivity)
+        (hybridDimensionSensitiveIncidenceProduct_min_succ_le n A L k r hkA hAn) (by positivity)
     _ = _ := by ring
 
 /-- Regular points outside admissible tuple graphs satisfy the sharp bidegree incidence bound at

@@ -534,7 +534,175 @@ private lemma coset_scalar_eq {u₀ : ι → F} {U' : Submodule F (ι → F)}
     rw [smul_smul, inv_mul_cancel₀ (sub_ne_zero.mpr hab), one_smul], h1]
   exact U'.smul_mem _ (U'.sub_mem hd₂ hd₁)
 
+omit [Nonempty ι] [DecidableEq ι] [Fintype F] [SampleableType F] in
+/-- The span of all words but the first is contained in the span of all the words. -/
+private lemma span_image_tail_le_span_range {k : ℕ} (u : Fin (k + 1) → ι → F) :
+    Submodule.span F (Finset.univ.image (Fin.tail u) : Set (ι → F)) ≤
+      Submodule.span F (Set.range u) := by
+  apply Submodule.span_le.mpr
+  intro x hx; rw [Finset.mem_coe, Finset.mem_image] at hx
+  obtain ⟨i, _, rfl⟩ := hx
+  exact Submodule.subset_span ⟨i.succ, rfl⟩
 
+omit [Nonempty ι] [DecidableEq ι] [SampleableType F] in
+/-- If `u 0` is outside the span `U'` of the other words, then the span of all the words has `|F|`
+times as many elements as the coset `u 0 + U'`. -/
+private lemma card_span_range_eq_mul_card_affineFinset {k : ℕ} (u : Fin (k + 1) → ι → F)
+    (hu0 : u 0 ∉ Submodule.span F (Finset.univ.image (Fin.tail u) : Set (ι → F))) :
+    #((Submodule.span F (Set.range u) : Set (ι → F)).toFinset) =
+      Fintype.card F * #(affineFinset (u 0) (Fin.tail u)) := by
+  classical
+  have hle := span_image_tail_le_span_range u
+  set U'_sub := Submodule.span F (Finset.univ.image (Fin.tail u) : Set (ι → F))
+  set spanU := Submodule.span F (Set.range u)
+  have h_aff_card : #(affineFinset (u 0) (Fin.tail u)) =
+      #((U'_sub : Set (ι → F)).toFinset) := by
+    dsimp only [affineFinset]
+    exact Finset.card_image_of_injective _ (add_right_injective (u 0))
+  rw [h_aff_card, show Fintype.card F = #(Finset.univ : Finset F) from
+    Finset.card_univ.symm, ← Finset.card_product]
+  set prod := (Finset.univ : Finset F) ×ˢ (U'_sub : Set (ι → F)).toFinset
+  suffices h : prod.image (fun p : F × (ι → F) => p.1 • u 0 + p.2) =
+      (spanU : Set (ι → F)).toFinset by
+    rw [← h]; apply Finset.card_image_of_injOn
+    intro ⟨c₁, d₁⟩ h₁ ⟨c₂, d₂⟩ h₂ heq
+    dsimp at heq
+    have hd₁ : d₁ ∈ U'_sub := by
+      rw [Finset.mem_coe, Finset.mem_product] at h₁
+      exact Set.mem_toFinset.mp h₁.2
+    have hd₂ : d₂ ∈ U'_sub := by
+      rw [Finset.mem_coe, Finset.mem_product] at h₂
+      exact Set.mem_toFinset.mp h₂.2
+    have hc := coset_scalar_eq hu0 hd₁ hd₂ heq
+    have hd : d₁ = d₂ := by rw [hc] at heq; exact add_left_cancel heq
+    exact Prod.ext hc hd
+  ext x; simp only [Finset.mem_image, prod, Finset.mem_product, Finset.mem_univ,
+    true_and, Set.mem_toFinset]
+  constructor
+  · rintro ⟨⟨c, d⟩, hd, rfl⟩
+    dsimp
+    exact spanU.add_mem (spanU.smul_mem c (Submodule.subset_span ⟨0, rfl⟩))
+      (hle hd)
+  · intro hx
+    obtain ⟨c, d, hd, rfl⟩ := mem_spanU_decomp u U'_sub rfl hle hx
+    exact ⟨⟨c, d⟩, hd, rfl⟩
+
+omit [Nonempty ι] [DecidableEq ι] [SampleableType F] in
+/-- If `u 0` is outside the span `U'` of the other words and all of `U'` is `δ`-close to `V`, then
+the span of all the words has at least `|F|` times as many `δ`-close elements as `u 0 + U'`. -/
+private lemma mul_card_close_affineFinset_le {k : ℕ} (u : Fin (k + 1) → ι → F)
+    (V : Submodule F (ι → F)) {δ : ℝ≥0}
+    (hu0 : u 0 ∉ Submodule.span F (Finset.univ.image (Fin.tail u) : Set (ι → F)))
+    (hdirs : ∀ d ∈ Submodule.span F (Finset.univ.image (Fin.tail u) : Set (ι → F)),
+      δᵣ(d, (V : Set (ι → F))) ≤ δ) :
+    Fintype.card F *
+        #{x ∈ affineFinset (u 0) (Fin.tail u) | δᵣ(x, (V : Set (ι → F))) ≤ δ} ≤
+      #{x ∈ (Submodule.span F (Set.range u) : Set (ι → F)).toFinset |
+        δᵣ(x, (V : Set (ι → F))) ≤ δ} := by
+  classical
+  have hle := span_image_tail_le_span_range u
+  set U'_sub := Submodule.span F (Finset.univ.image (Fin.tail u) : Set (ι → F))
+  set spanU := Submodule.span F (Set.range u)
+  have haff_decomp : ∀ x ∈ affineFinset (u 0) (Fin.tail u), ∃ d ∈ U'_sub, x = u 0 + d := by
+    intro x hx
+    simp only [affineFinset, Finset.mem_image, Set.mem_toFinset] at hx
+    obtain ⟨d, hd, rfl⟩ := hx; exact ⟨d, hd, rfl⟩
+  rw [show Fintype.card F = #(Finset.univ : Finset F) from Finset.card_univ.symm,
+    ← Finset.card_product]
+  refine Finset.card_le_card_of_injOn
+    (fun p : F × (ι → F) => if p.1 = 0 then p.2 - u 0 else p.1 • p.2) ?_ ?_
+  · rintro ⟨c, x⟩ hp
+    obtain ⟨hx_mem, hx_close⟩ := Finset.mem_filter.mp (Finset.mem_product.mp hp).2
+    obtain ⟨d, hd, rfl⟩ := haff_decomp x hx_mem
+    by_cases hc : c = 0
+    · simpa [hc] using And.intro (hle hd) (hdirs d hd)
+    · have hmem : c • (u 0 + d) ∈ spanU :=
+        spanU.smul_mem c (spanU.add_mem (Submodule.subset_span ⟨0, rfl⟩) (hle hd))
+      simpa only [hc, ite_false, Finset.mem_coe, Finset.mem_filter, Set.mem_toFinset,
+        SetLike.mem_coe, relDistFromCode_smul_eq V hc] using And.intro hmem hx_close
+  · rintro ⟨c₁, x₁⟩ hp₁ ⟨c₂, x₂⟩ hp₂ heq
+    obtain ⟨d₁, hd₁, rfl⟩ :=
+      haff_decomp x₁ (Finset.mem_filter.mp (Finset.mem_product.mp hp₁).2).1
+    obtain ⟨d₂, hd₂, rfl⟩ :=
+      haff_decomp x₂ (Finset.mem_filter.mp (Finset.mem_product.mp hp₂).2).1
+    by_cases hc₁ : c₁ = 0 <;> by_cases hc₂ : c₂ = 0
+    · simp only [hc₁, hc₂, ite_true, add_sub_cancel_left] at heq
+      rw [hc₁, hc₂, heq]
+    · exfalso; apply hu0
+      simp only [hc₁, hc₂, ite_true, ite_false, add_sub_cancel_left, smul_add] at heq
+      have hc₂u₀ : c₂ • u 0 = d₁ - c₂ • d₂ := eq_sub_of_add_eq heq.symm
+      rw [show u 0 = c₂⁻¹ • (c₂ • u 0) from by
+        rw [smul_smul, inv_mul_cancel₀ hc₂, one_smul], hc₂u₀]
+      exact U'_sub.smul_mem c₂⁻¹ (U'_sub.sub_mem hd₁ (U'_sub.smul_mem _ hd₂))
+    · exfalso; apply hu0
+      simp only [hc₁, hc₂, ite_true, ite_false, add_sub_cancel_left, smul_add] at heq
+      have hc₁u₀ : c₁ • u 0 = d₂ - c₁ • d₁ := eq_sub_of_add_eq heq
+      rw [show u 0 = c₁⁻¹ • (c₁ • u 0) from by
+        rw [smul_smul, inv_mul_cancel₀ hc₁, one_smul], hc₁u₀]
+      exact U'_sub.smul_mem c₁⁻¹ (U'_sub.sub_mem hd₂ (U'_sub.smul_mem _ hd₁))
+    · simp only [hc₁, hc₂, ite_false, smul_add] at heq
+      have hc_eq := coset_scalar_eq hu0
+        (U'_sub.smul_mem c₁ hd₁) (U'_sub.smul_mem c₂ hd₂) heq
+      have hd_eq : d₁ = d₂ := by
+        rw [← hc_eq] at heq
+        exact smul_right_injective _ hc₁ (add_left_cancel heq)
+      rw [hc_eq, hd_eq]
+
+omit [Nonempty ι] [DecidableEq ι] [SampleableType F] in
+/-- If `u 0` is outside the span `U'` of the other words and all of `U'` is `δ`-close to `V`, then a
+uniform element of the full span is at least as likely to be `δ`-close as one of `u 0 + U'`. -/
+private lemma prob_affineFinset_le_prob_span {k : ℕ} (u : Fin (k + 1) → ι → F)
+    (V : Submodule F (ι → F)) {δ : ℝ≥0}
+    (hu0 : u 0 ∉ Submodule.span F (Finset.univ.image (Fin.tail u) : Set (ι → F)))
+    (hdirs : ∀ d ∈ Submodule.span F (Finset.univ.image (Fin.tail u) : Set (ι → F)),
+      δᵣ(d, (V : Set (ι → F))) ≤ δ)
+    [Nonempty (affineFinset (u 0) (Fin.tail u))]
+    [Nonempty ((Submodule.span F (Set.range u) : Set (ι → F)).toFinset.image
+      (fun y => (0 : ι → F) + y))] :
+    Pr{let y ← $ᵗ (affineFinset (u 0) (Fin.tail u))}[δᵣ(↑y, (V : Set (ι → F))) ≤ δ] ≤
+      Pr{let y ← $ᵗ ((Submodule.span F (Set.range u) : Set (ι → F)).toFinset.image
+        (fun y => (0 : ι → F) + y))}[δᵣ(↑y, (V : Set (ι → F))) ≤ δ] := by
+  classical
+  have hfilter (S : Finset (ι → F)) :
+      #{y : S | δᵣ(y.val, (V : Set (ι → F))) ≤ δ} = #{y ∈ S | δᵣ(y, (V : Set (ι → F))) ≤ δ} := by
+    rw [Finset.univ_eq_attach, Finset.filter_attach (fun y => δᵣ(y, (V : Set (ι → F))) ≤ δ),
+      Finset.card_map, Finset.card_attach]
+  simp only [SampleableType.prEvent_uniformSample]
+  simp only [← ENNReal.coe_natCast]
+  rw [← ENNReal.coe_div', ← ENNReal.coe_div', ENNReal.coe_le_coe,
+    div_le_div_iff₀ (Nat.cast_pos.mpr Fintype.card_pos) (Nat.cast_pos.mpr Fintype.card_pos)]
+  norm_cast
+  simp only [Fintype.card_coe, hfilter, zero_add, Finset.image_id']
+  rw [card_span_range_eq_mul_card_affineFinset u hu0, ← mul_assoc]
+  apply mul_le_mul_left
+  rw [mul_comm]
+  exact mul_card_close_affineFinset_le u V hu0 hdirs
+
+omit [DecidableEq ι] in
+/-- If a uniform element of `u0 + W` is `δ`-close to the Reed-Solomon code with probability greater
+than `errorBound δ deg domain`, then every element of `W` is `δ`-close to the code. -/
+private lemma relDistFromCode_le_of_mem_of_prob_coset_gt {W : Submodule F (ι → F)} {u0 : ι → F}
+    {deg : ℕ} {domain : ι ↪ F} {δ : ℝ≥0}
+    (hdeg : 0 < deg)
+    (hδ : δ < 1 - ReedSolomon.sqrtRate deg domain)
+    [Nonempty ((W : Set (ι → F)).toFinset.image (fun d => u0 + d))]
+    (hPr : Pr{let y ← $ᵗ ((W : Set (ι → F)).toFinset.image (fun d => u0 + d))}[δᵣ(↑y,
+        (ReedSolomon.code domain deg : Set (ι → F))) ≤ δ] >
+      ProximityGap.errorBound δ deg domain)
+    {dir : ι → F} (hdir : dir ∈ W) :
+    δᵣ(dir, (ReedSolomon.code domain deg : Set (ι → F))) ≤ δ := by
+  classical
+  rcases exists_basepoint_with_large_line_prob
+    (U'_sub := W) (u0 := u0) (dir := dir) (hdir := hdir)
+    (V := (ReedSolomon.code domain deg : Set (ι → F))) (δ := δ)
+    (ε := ProximityGap.errorBound δ deg domain) hPr with ⟨a, hline⟩
+  have hJA : Code.jointAgreement (C := (ReedSolomon.code domain deg : Set (ι → F))) (δ := δ)
+      (W := Code.finMapTwoWords a.val dir) := by
+    apply RS_correlatedAgreement_affineLines hdeg hδ
+    change Pr{let z ← $ᵗ F}[
+      δᵣ(a.val + z • dir, (ReedSolomon.code domain deg : Set (ι → F))) ≤ δ] > _
+    exact hline
+  exact hJA.relDistFromCode_le 1
 
 /-- Every element of an affine subspace U is δ-close to a RS code V,
 given Pr{x∈U}[δᵣ(x,V) ≤ δ] > ε (BCIKS20 §6.3, Step 1).
@@ -573,24 +741,10 @@ theorem all_affine_elements_close {k : ℕ}
   have h_dirs_close : ∀ dir, dir ∈ U'_sub →
     δᵣ(dir, (V : Set (ι → F))) ≤ δ := by
     intro dir hdir
-    rcases exists_basepoint_with_large_line_prob
-      (U'_sub := U'_sub) (u0 := u 0) (dir := dir) (hdir := hdir)
-      (V := (V : Set (ι → F))) (δ := δ)
-      (ε := ProximityGap.errorBound δ deg domain)
-      hPr_fin with ⟨a, hline⟩
-    have hJA : Code.jointAgreement (C := (V : Set (ι → F))) (δ := δ)
-        (W := Code.finMapTwoWords a.val dir) := by
-      apply RS_correlatedAgreement_affineLines hdeg hδ
-      change Pr{let z ← $ᵗ F}[δᵣ(a.val + z • dir, (V : Set (ι → F))) ≤ δ] > _
-      exact hline
-    exact hJA.relDistFromCode_le 1
+    exact relDistFromCode_le_of_mem_of_prob_coset_gt hdeg hδ hPr_fin hdir
   -- Steps 2-4: span(U) argument
   set spanU := Submodule.span F (Set.range u)
-  have hU'_le_spanU : U'_sub ≤ spanU := by
-    apply Submodule.span_le.mpr
-    intro x hx; rw [Finset.mem_coe, Finset.mem_image] at hx
-    obtain ⟨i, _, rfl⟩ := hx
-    exact Submodule.subset_span ⟨i.succ, rfl⟩
+  have hU'_le_spanU : U'_sub ≤ spanU := span_image_tail_le_span_range u
   have h_spanU_close : ∀ x ∈ spanU, δᵣ(x, (V : Set (ι → F))) ≤ δ := by
     set spanU_fin := (spanU : Set (ι → F)).toFinset
     set spanU_aff := spanU_fin.image (fun y => (0 : ι → F) + y)
@@ -619,173 +773,13 @@ theorem all_affine_elements_close {k : ℕ}
                 exact (SampleableType.prEvent_uniformSample_eq_one_iff _).2 hall
             _ > _ := by exact_mod_cast hε_lt
         · -- u₀ ∉ U': Pr_spanU > ε via coset counting.
-          -- Pr = Pr_U + (1-Pr_U)/|F| > ε, using:
-          --   0-coset (U'): all |U'| elements close (h_dirs_close)
-          --   z-cosets (z≠0): #{close} = #{close in U} by scaling invariance
-          --   |spanU| = |F|·|U'| (disjoint cosets, u₀∉U')
-          have hU'_sub_span : ∀ d ∈ U'_sub, d ∈ spanU := fun d hd =>
-            hU'_le_spanU hd
-          -- affineFinset ⊆ spanU_aff: every u₀+d (d∈U') is 0+(u₀+d) ∈ spanU_aff
-          have haff_sub_span : affineFinset (u 0) (Fin.tail u) ⊆ spanU_aff := by
-            intro x hx
-            simp only [affineFinset, spanU_aff, spanU_fin, Finset.mem_image,
-              Set.mem_toFinset] at hx ⊢
-            obtain ⟨d, hd, rfl⟩ := hx
-            exact ⟨u 0 + d, ⟨Submodule.add_mem _
-              (Submodule.subset_span ⟨0, rfl⟩) (hU'_le_spanU hd), by simp⟩⟩
-          -- U'_sub elements embed into spanU_aff (0-coset)
-          have hU'_sub_aff : (U'_sub : Set (ι → F)).toFinset ⊆ spanU_aff := by
-            intro x hx
-            simp only [spanU_aff, spanU_fin, Finset.mem_image, Set.mem_toFinset] at hx ⊢
-            exact ⟨x, ⟨hU'_le_spanU hx, by simp⟩⟩
-          -- All U' elements are close
-          have hU'_all_close : ∀ x ∈ (U'_sub : Set (ι → F)).toFinset,
-              δᵣ(x, (V : Set (ι → F))) ≤ δ := by
-            intro x hx; exact h_dirs_close x (Set.mem_toFinset.mp hx)
-          -- For c ≠ 0: c • w ∈ spanU for w ∈ affineFinset, and δᵣ(c•w,V) = δᵣ(w,V)
-          have hscale_in_span : ∀ (c : F) (_ : c ≠ 0) (w : ι → F),
-              w ∈ affineFinset (u 0) (Fin.tail u) → c • w ∈ (spanU : Set (ι → F)) := by
-            intro c _ w hw
-            simp only [affineFinset, Finset.mem_image, Set.mem_toFinset] at hw
-            obtain ⟨d, hd, rfl⟩ := hw
-            exact spanU.smul_mem c (Submodule.add_mem _
-              (Submodule.subset_span ⟨0, rfl⟩) (hU'_le_spanU hd))
-          -- Coset counting: Pr_aff ≤ Pr_span via cross-multiply
-          apply lt_of_lt_of_le hPr_fin
-          simp only [SampleableType.prEvent_uniformSample]
-          simp only [← ENNReal.coe_natCast]
-          rw [← ENNReal.coe_div', ← ENNReal.coe_div', ENNReal.coe_le_coe]
-          have : Nonempty ↥(affineFinset (u 0) (Fin.tail u)) :=
-            Finset.Nonempty.to_subtype ⟨u 0, Finset.mem_image.2
-              ⟨0, Set.mem_toFinset.mpr (Submodule.zero_mem _), add_zero _⟩⟩
-          rw [div_le_div_iff₀ (Nat.cast_pos.mpr Fintype.card_pos)
-            (Nat.cast_pos.mpr (Fintype.card_pos (α := ↥spanU_aff)))]
-          -- Goal in NNReal: ↑ca * ↑|span| ≤ ↑cs * ↑|aff|
-          -- Coset counting: build injection F × {close in aff} → {close in spanU_aff}
-          -- via (c, x) ↦ c • x. Since u₀ ∉ U', each element of aff is nonzero,
-          -- so different (c₁,x₁),(c₂,x₂) give different c•x by coset_scalar_eq.
-          -- Then |F| * ca ≤ cs, and |span| = |F| * |aff| gives the result.
-          norm_cast
-          simp only [Fintype.card_coe]
-          -- Goal: #{r : aff | close} * #spanU_aff ≤ #{r : spanU_aff | close} * #aff
-          -- Build the coset equiv to get |spanU_aff| = |F| * |aff|
-          have hspan_card : #spanU_aff = Fintype.card F * #(affineFinset (u 0) (Fin.tail u)) := by
-            have hbij_0 : Function.Injective (fun y : ι → F => (0 : ι → F) + y) :=
-              fun a b h => by simpa using h
-            rw [Finset.card_image_of_injective _ hbij_0]
-            have h_aff_card : #(affineFinset (u 0) (Fin.tail u)) =
-                #((U'_sub : Set (ι → F)).toFinset) := by
-              dsimp only [affineFinset]
-              exact Finset.card_image_of_injective _ (add_right_injective (u 0))
-            rw [h_aff_card, show Fintype.card F = #(Finset.univ : Finset F) from
-              Finset.card_univ.symm, ← Finset.card_product]
-            set prod := (Finset.univ : Finset F) ×ˢ (U'_sub : Set (ι → F)).toFinset
-            suffices h : prod.image (fun p : F × (ι → F) => p.1 • u 0 + p.2) = spanU_fin by
-              rw [← h]; apply Finset.card_image_of_injOn
-              intro ⟨c₁, d₁⟩ h₁ ⟨c₂, d₂⟩ h₂ heq
-              dsimp at heq
-              have hd₁ : d₁ ∈ U'_sub := by
-                rw [Finset.mem_coe, Finset.mem_product] at h₁
-                exact Set.mem_toFinset.mp h₁.2
-              have hd₂ : d₂ ∈ U'_sub := by
-                rw [Finset.mem_coe, Finset.mem_product] at h₂
-                exact Set.mem_toFinset.mp h₂.2
-              have hc := coset_scalar_eq hu0_in hd₁ hd₂ heq
-              have hd : d₁ = d₂ := by rw [hc] at heq; exact add_left_cancel heq
-              exact Prod.ext hc hd
-            ext x; simp only [Finset.mem_image, prod, Finset.mem_product, Finset.mem_univ,
-              true_and, Set.mem_toFinset, spanU_fin]
-            constructor
-            · rintro ⟨⟨c, d⟩, hd, rfl⟩
-              dsimp
-              exact spanU.add_mem (spanU.smul_mem c (Submodule.subset_span ⟨0, rfl⟩))
-                (hU'_le_spanU hd)
-            · intro hx
-              obtain ⟨c, d, hd, rfl⟩ := mem_spanU_decomp u U'_sub rfl hU'_le_spanU hx
-              exact ⟨⟨c, d⟩, hd, rfl⟩
-          have haff_decomp : ∀ x ∈ affineFinset (u 0) (Fin.tail u),
-              ∃ d ∈ U'_sub, x = u 0 + d := by
-            intro x hx
-            simp only [affineFinset, Finset.mem_image, Set.mem_toFinset] at hx
-            obtain ⟨d, hd, rfl⟩ := hx; exact ⟨d, hd, rfl⟩
-          have hd_mem : ∀ x ∈ affineFinset (u 0) (Fin.tail u),
-              x - u 0 ∈ U'_sub := by
-            intro x hx; obtain ⟨d, hd, rfl⟩ := haff_decomp x hx
-            simp only [add_sub_cancel_left]; exact hd
-          have hspan_mem' : ∀ y ∈ (spanU : Set (ι → F)),
-              y ∈ spanU_aff := by
-            intro y hy
-            exact Finset.mem_image.mpr ⟨y, Set.mem_toFinset.mpr hy, zero_add y⟩
-          rw [hspan_card, ← mul_assoc]
-          apply mul_le_mul_left
-          rw [mul_comm]
-          simp only [← Fintype.card_subtype]
-          rw [← Fintype.card_prod]
-          apply Fintype.card_le_of_injective
-            (fun ⟨c, ⟨⟨x, hx_mem⟩, hx_close⟩⟩ =>
-              if hc : c = 0 then
-                ⟨⟨x - u 0, hspan_mem' _ (hU'_le_spanU (hd_mem x hx_mem))⟩,
-                 h_dirs_close _ (hd_mem x hx_mem)⟩
-              else
-                ⟨⟨c • x, hspan_mem' _ (hscale_in_span c hc x hx_mem)⟩,
-                 by rw [relDistFromCode_smul_eq V hc]; exact hx_close⟩)
-          intro ⟨c₁, ⟨⟨x₁, hx₁_mem⟩, hx₁_close⟩⟩ ⟨c₂, ⟨⟨x₂, hx₂_mem⟩, hx₂_close⟩⟩ heq
-          obtain ⟨d₁, hd₁, hx₁_eq⟩ := haff_decomp x₁ hx₁_mem
-          obtain ⟨d₂, hd₂, hx₂_eq⟩ := haff_decomp x₂ hx₂_mem
-          by_cases hc₁ : c₁ = 0 <;> by_cases hc₂ : c₂ = 0
-          · -- c₁ = 0, c₂ = 0
-            simp only [dite_eq_left hc₁, dite_eq_left hc₂] at heq
-            have heq' : x₁ - u 0 = x₂ - u 0 :=
-              congrArg Subtype.val (congrArg Subtype.val heq)
-            have hx_eq : x₁ = x₂ := sub_left_injective heq'
-            exact Prod.ext (by rw [hc₁, hc₂])
-              (Subtype.ext (Subtype.ext hx_eq))
-          · -- c₁ = 0, c₂ ≠ 0
-            exfalso; apply hu0_in
-            simp only [dite_eq_left hc₁, dite_eq_right hc₂] at heq
-            have heq' : x₁ - u 0 = c₂ • x₂ :=
-              congrArg Subtype.val (congrArg Subtype.val heq)
-            rw [hx₁_eq, add_sub_cancel_left, hx₂_eq, smul_add] at heq'
-            have hc₂u₀ : c₂ • u 0 = d₁ - c₂ • d₂ := eq_sub_of_add_eq heq'.symm
-            rw [show u 0 = c₂⁻¹ • (c₂ • u 0) from by
-              rw [smul_smul, inv_mul_cancel₀ hc₂, one_smul], hc₂u₀]
-            exact U'_sub.smul_mem c₂⁻¹ (U'_sub.sub_mem hd₁ (U'_sub.smul_mem _ hd₂))
-          · -- c₁ ≠ 0, c₂ = 0
-            exfalso; apply hu0_in
-            simp only [dite_eq_right hc₁, dite_eq_left hc₂] at heq
-            have heq' : c₁ • x₁ = x₂ - u 0 :=
-              congrArg Subtype.val (congrArg Subtype.val heq)
-            rw [hx₂_eq, add_sub_cancel_left, hx₁_eq, smul_add] at heq'
-            have hc₁u₀ : c₁ • u 0 = d₂ - c₁ • d₁ := eq_sub_of_add_eq heq'
-            rw [show u 0 = c₁⁻¹ • (c₁ • u 0) from by
-              rw [smul_smul, inv_mul_cancel₀ hc₁, one_smul], hc₁u₀]
-            exact U'_sub.smul_mem c₁⁻¹ (U'_sub.sub_mem hd₂ (U'_sub.smul_mem _ hd₁))
-          · -- c₁ ≠ 0, c₂ ≠ 0
-            simp only [dite_eq_right hc₁, dite_eq_right hc₂] at heq
-            have heq' : c₁ • x₁ = c₂ • x₂ :=
-              congrArg Subtype.val (congrArg Subtype.val heq)
-            rw [hx₁_eq, hx₂_eq, smul_add, smul_add] at heq'
-            have hc_eq := coset_scalar_eq hu0_in
-              (U'_sub.smul_mem c₁ hd₁) (U'_sub.smul_mem c₂ hd₂) heq'
-            have hd_eq : d₁ = d₂ := by
-              rw [← hc_eq] at heq'
-              have h1 : c₁ • d₁ = c₁ • d₂ := add_left_cancel heq'
-              ext i; exact mul_left_cancel₀ hc₁ (congr_fun h1 i)
-            have hx_eq : x₁ = x₂ := by rw [hx₁_eq, hx₂_eq, hd_eq]
-            exact Prod.ext hc_eq (Subtype.ext (Subtype.ext hx_eq))
+          exact lt_of_lt_of_le hPr_fin
+            (prob_affineFinset_le_prob_span u V hu0_in h_dirs_close)
       · push Not at hε_lt
         exact absurd hPr_fin (not_lt.mpr (le_trans
           (prEvent_le_one _) (by exact_mod_cast hε_lt)))
     intro x hx
-    rcases exists_basepoint_with_large_line_prob (U'_sub := spanU) (u0 := 0)
-      (dir := x) (hdir := hx) (V := (V : Set (ι → F))) (δ := δ)
-      (ε := ProximityGap.errorBound δ deg domain) hPr_span with ⟨a, hline⟩
-    have hJA : Code.jointAgreement (C := (V : Set (ι → F))) (δ := δ)
-        (W := Code.finMapTwoWords a.val x) := by
-      apply RS_correlatedAgreement_affineLines hdeg hδ
-      change Pr{let z ← $ᵗ F}[δᵣ(a.val + z • x, (V : Set (ι → F))) ≤ δ] > _
-      exact hline
-    exact hJA.relDistFromCode_le 1
+    exact relDistFromCode_le_of_mem_of_prob_coset_gt hdeg hδ hPr_span hx
   intro x hx
   apply h_spanU_close
   change x ∈ Affine.affineSubspaceAtOrigin (F := F) (u 0) (Fin.tail u) at hx

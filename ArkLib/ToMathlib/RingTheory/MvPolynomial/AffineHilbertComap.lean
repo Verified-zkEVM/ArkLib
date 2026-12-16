@@ -36,6 +36,8 @@ equidimensional, so the affine degrees of its minimal primes sum to at most its 
 * `MvPolynomial.natDegree_affineHilbertPolynomial_ker_of_surjective`,
   `MvPolynomial.natDegree_affineHilbertPolynomial_comap_span_singleton_add_one_of_surjective`: the
   natural degrees of the kernel and of a pulled-back hypersurface.
+* Every minimal prime over a pulled-back hypersurface has natural degree `Nat.card σ - 1`:
+  `MvPolynomial.natDegree_affineHilbertPolynomial_add_one_of_mem_minimalPrimes_comap_span_singleton`
 * `MvPolynomial.sum_affineDegree_minimalPrimes_comap_span_singleton_le_of_surjective`: the minimal
   primes of a pulled-back hypersurface have total affine degree at most its affine degree.
 -/
@@ -142,6 +144,24 @@ theorem natDegree_affineHilbertPolynomial_comap_span_singleton_add_one_of_surjec
       Nat.card σ := by
   rw [natDegree_affineHilbertPolynomial_comap_of_surjective φ hφ]
   exact natDegree_affineHilbertPolynomial_span_singleton_add_one hg0 hproper
+
+/-- For a surjective `φ : MvPolynomial τ k →ₐ[k] MvPolynomial σ k` and `g ≠ 0`, every minimal prime
+over the pullback of the hypersurface `span {g}` has affine Hilbert polynomial of natural degree
+`Nat.card σ - 1`, stated as `natDegree + 1 = Nat.card σ`.
+
+The pullback is the principal cut of the prime `RingHom.ker φ` by a preimage of `g`, which avoids
+the kernel because `g ≠ 0`, so the components of the cut have codimension one in the kernel. -/
+theorem natDegree_affineHilbertPolynomial_add_one_of_mem_minimalPrimes_comap_span_singleton
+    (φ : MvPolynomial τ k →ₐ[k] MvPolynomial σ k) (hφ : Function.Surjective φ)
+    {g : MvPolynomial σ k} (hg0 : g ≠ 0) {P : Ideal (MvPolynomial τ k)}
+    (hP : P ∈ ((Ideal.span {g}).comap (RingHomClass.toRingHom φ)).minimalPrimes) :
+    (affineHilbertPolynomial P).natDegree + 1 = Nat.card σ := by
+  obtain ⟨f, rfl⟩ := hφ g
+  rw [Ideal.comap_span_singleton_of_surjective φ hφ] at hP
+  have := RingHom.ker_isPrime (RingHomClass.toRingHom φ)
+  have hPd := principalCut_natDegree_affineHilbertPolynomial_add_one
+    (fun h ↦ hg0 (RingHom.mem_ker (f := RingHomClass.toRingHom φ).mp h)) hP
+  rwa [natDegree_affineHilbertPolynomial_ker_of_surjective φ hφ] at hPd
 
 /-- For a surjective `φ : MvPolynomial τ k →ₐ[k] MvPolynomial σ k`, the affine degrees of the
 minimal primes of the pullback of a hypersurface `span {g}` sum to at most its affine degree.

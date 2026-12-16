@@ -5,7 +5,6 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.ToMathlib.RingTheory.Ideal.SurjectiveMap
 public import ArkLib.ToMathlib.RingTheory.MvPolynomial.AffineHilbertCappedDegree
 public import ArkLib.ToMathlib.RingTheory.MvPolynomial.MonomialMap
 public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
@@ -44,6 +43,75 @@ private theorem aeval_monomialLift_iff
     (p : MvPolynomial (Fin 2) F) (hp : p ∈ restrictSupport F E) :
     aeval (monomialPoint E x) (monomialLift p hp) = 0 ↔ aeval x p = 0 := by
   rw [aeval_monomialPoint, monomialMap_monomialLift]
+
+/-- A component `Q` of the monomial presentation carries at most `affineDegree Q` times the
+`natDegree H(Q)`-th power of the agreement ratio of the counted presentation points. -/
+private theorem ncard_inter_zeroLocus_le_of_unique
+    [IsAlgClosed F] {E : Set ((Fin 2) →₀ ℕ)} [Finite E] {n A k : ℕ}
+    (hE : ∀ i : Fin 2, Finsupp.single i 1 ∈ E) (hkA : k ≤ A)
+    {g s : MvPolynomial (Fin 2) F} (hg : g ∈ restrictSupport F E)
+    (hs : s ∈ restrictSupport F E)
+    (highCuts : List (MvPolynomial (Fin 2) F))
+    (hhigh : ∀ f ∈ highCuts, f ∈ restrictSupport F E)
+    (cuts : Fin n → MvPolynomial (Fin 2) F) (hcuts : ∀ i, cuts i ∈ restrictSupport F E)
+    (hunique : ∀ J : Ideal (MvPolynomial (Fin 2) F),
+      J.IsPrime → s ∉ J → g ∈ J → (∀ f ∈ highCuts, f ∈ J) →
+      ∀ U : Finset (Fin n), U.card = k →
+      ∀ x y : Fin 2 → F,
+        x ∈ zeroLocus F J → aeval x s ≠ 0 →
+        y ∈ zeroLocus F J → aeval y s ≠ 0 →
+        (∀ i ∈ U, aeval x (cuts i) = 0 ∧ aeval y (cuts i) = 0) → x = y)
+    {Q : Ideal (MvPolynomial E F)} (hQ : Q.IsPrime)
+    (hJQ : (Ideal.span {g}).comap (RingHomClass.toRingHom (monomialMap F E)) ≤ Q)
+    (hsQ : monomialLift s hs ∉ Q)
+    (hhighQ : ∀ f (hf : f ∈ highCuts), monomialLift f (hhigh f hf) ∈ Q)
+    (T : Finset (E → F)) (hTs : ∀ z ∈ T, aeval z (monomialLift s hs) ≠ 0)
+    (hTA : ∀ z ∈ T, A ≤ {i | aeval z (monomialLift (cuts i) (hcuts i)) = 0}.ncard) :
+    (((T : Set (E → F)) ∩ zeroLocus F Q).ncard : ℚ) ≤
+      affineDegree Q * (((n - k + 1 : ℕ) : ℚ) / ((A - k + 1 : ℕ) : ℚ)) ^
+        (affineHilbertPolynomial Q).natDegree := by
+  classical
+  obtain ⟨hK, -, hsK, hgK, hhighK⟩ := map_monomialMap_prime_principalOpenData hE hg hs
+    highCuts hhigh hQ hJQ hsQ hhighQ
+  have hker : RingHom.ker (RingHomClass.toRingHom (monomialMap F E)) ≤ Q := by
+    rw [RingHom.ker_eq_comap_bot]
+    exact (Ideal.comap_mono bot_le).trans hJQ
+  let points := T.filter fun z ↦ z ∈ zeroLocus F Q
+  have hinc : (#points : ℚ) ≤ affineDegree Q *
+      ((((Fintype.card (Fin n) - k + 1) * 1 : ℕ) : ℚ) /
+        ((A - k + 1 : ℕ) : ℚ)) ^ (affineHilbertPolynomial Q).natDegree := by
+    apply card_le_of_agreement_of_subsingleton_sharp (P := Q) (monomialLift s hs)
+      (fun i ↦ monomialLift (cuts i) (hcuts i)) (b := 1) (A := A) (m := k)
+    · intro i
+      exact totalDegree_monomialLift_le_one (cuts i) (hcuts i)
+    · exact hkA
+    · intro U hU z hz z' hz'
+      rcases hz with ⟨hzQ, hzs, hcut⟩
+      rcases hz' with ⟨hz'Q, hzs', hcut'⟩
+      obtain ⟨x, rfl⟩ := exists_monomialPoint_eq_of_mem_zeroLocus_ker hE
+        (zeroLocus_anti_mono hker hzQ)
+      obtain ⟨y, rfl⟩ := exists_monomialPoint_eq_of_mem_zeroLocus_ker hE
+        (zeroLocus_anti_mono hker hz'Q)
+      refine congrArg (monomialPoint E) (hunique (Q.map (RingHomClass.toRingHom (monomialMap F E)))
+        hK hsK hgK hhighK U hU x y (mem_zeroLocus_map_monomialMap_of_monomialPoint_mem hE Q hzQ)
+        ((not_congr (aeval_monomialLift_iff E x s hs)).mp hzs)
+        (mem_zeroLocus_map_monomialMap_of_monomialPoint_mem hE Q hz'Q)
+        ((not_congr (aeval_monomialLift_iff E y s hs)).mp hzs') fun i hi ↦ ?_)
+      exact ⟨(aeval_monomialLift_iff E x (cuts i) (hcuts i)).mp (hcut i hi),
+        (aeval_monomialLift_iff E y (cuts i) (hcuts i)).mp (hcut' i hi)⟩
+    · intro z hz
+      rw [Finset.mem_filter] at hz
+      exact ⟨hz.2, hTs z hz.1⟩
+    · intro z hz
+      rw [Finset.mem_filter] at hz
+      exact hTA z hz.1
+  have hcard : ((T : Set (E → F)) ∩ zeroLocus F Q).ncard = #points := by
+    rw [show (T : Set (E → F)) ∩ zeroLocus F Q =
+      (T : Set (E → F)) ∩ {z | z ∈ zeroLocus F Q} from rfl,
+      ← Set.ncard_coe_finset, Finset.coe_filter]
+    rfl
+  rw [hcard]
+  simpa only [Fintype.card_fin, Nat.mul_one] using hinc
 
 /-- Let `g` have capped-degree bounds `(j, r)` and let `highCuts` have bounds `(b, c)`. If every
 set of `k` agreement cuts determines at most one point on each relevant component away from `s`,
@@ -92,12 +160,7 @@ theorem cappedDegreeHypersurface_incidence_sharp
     intro i
     simpa [restrictCappedDegree, E] using hcuts i
   let J := (Ideal.span {g}).comap (RingHomClass.toRingHom φ)
-  let gl := monomialLift g hg'
   let sl := monomialLift s hs'
-  have hJ_eq : J = RingHom.ker (RingHomClass.toRingHom φ) ⊔ Ideal.span {gl} := by
-    dsimp only [J]
-    rw [← monomialMap_monomialLift g hg']
-    exact Ideal.comap_span_singleton_of_surjective φ hφ gl
   let highCuts' : List (MvPolynomial E F) :=
     highCuts.attach.map fun f ↦ monomialLift f.val (hhigh' f.val f.property)
   let cuts' : Fin n → MvPolynomial E F := fun i ↦ monomialLift (cuts i) (hcuts' i)
@@ -119,63 +182,15 @@ theorem cappedDegreeHypersurface_incidence_sharp
       exact affineDegree_nonneg P
   have hdim : ∀ P ∈ T₀, (affineHilbertPolynomial P).natDegree = 1 := by
     intro P hP
-    have hmin := ((Ideal.mem_retainedMinimalPrimes).mp hP).1
-    have hbase := natDegree_affineHilbertPolynomial_ker_of_surjective φ hφ
-    have hgl : gl ∉ RingHom.ker (RingHomClass.toRingHom φ) := by
-      intro hmem
-      change φ gl = 0 at hmem
-      dsimp only [φ, gl] at hmem
-      rw [monomialMap_monomialLift] at hmem
-      exact hg0 hmem
-    have hkerprime : (RingHom.ker (RingHomClass.toRingHom φ)).IsPrime :=
-      RingHom.ker_isPrime (RingHomClass.toRingHom φ)
-    rw [hJ_eq] at hmin
-    have hp := @principalCut_natDegree_affineHilbertPolynomial_add_one
-      F E inferInstance inferInstance (RingHom.ker (RingHomClass.toRingHom φ)) P hkerprime
-        gl hgl hmin
-    have hbase' : (affineHilbertPolynomial
-        (RingHom.ker (RingHomClass.toRingHom φ))).natDegree = 2 := by
-      simpa only [Nat.card_eq_fintype_card, Fintype.card_fin] using hbase
-    rw [hbase'] at hp
+    have hp := natDegree_affineHilbertPolynomial_add_one_of_mem_minimalPrimes_comap_span_singleton
+      φ hφ hg0 ((Ideal.mem_retainedMinimalPrimes).mp hP).1
+    simp only [Nat.card_eq_fintype_card, Fintype.card_fin] at hp
     omega
   have hhighDegree : ∀ f ∈ highCuts', f.totalDegree ≤ 1 := by
     intro f hf
     simp only [highCuts', List.mem_map, List.mem_attach] at hf
     obtain ⟨q, _, rfl⟩ := hf
     exact totalDegree_monomialLift_le_one q.val (hhigh q.val q.property)
-  have hprincipalData (P : Ideal (MvPolynomial E F)) (hP : P ∈ T₀)
-      (Q : Ideal (MvPolynomial E F)) (hPQ : P ≤ Q) (hQ : Q.IsPrime)
-      (hsQ : sl ∉ Q) (hhighQ : ∀ f ∈ highCuts', f ∈ Q) :
-      let K : Ideal (MvPolynomial (Fin 2) F) := Q.map (RingHomClass.toRingHom φ)
-      K.IsPrime ∧ s ∉ K ∧ g ∈ K ∧ (∀ f ∈ highCuts, f ∈ K) := by
-    dsimp only
-    have hPJ : J ≤ P := ((Ideal.mem_retainedMinimalPrimes).mp hP).1.le
-    have htransport := Ideal.map_prime_principalOpenData_of_surjective
-      (φ := (RingHomClass.toRingHom φ)) hφ Q hQ (g := g) (s := s) (gl := gl) (sl := sl)
-      (hprincipal := by
-        calc
-          RingHom.ker (RingHomClass.toRingHom φ) ⊔ Ideal.span {gl} = J := hJ_eq.symm
-          _ ≤ P := hPJ
-          _ ≤ Q := hPQ)
-      (hgl := by
-        change monomialMap F E (monomialLift g hg') = g
-        exact monomialMap_monomialLift g hg')
-      (hsl := by
-        change monomialMap F E (monomialLift s hs') = s
-        exact monomialMap_monomialLift s hs')
-      hsQ (highCuts := highCuts)
-      (highCutsLift := fun f hf ↦ monomialLift f (hhigh' f hf))
-      (hhighMap := by
-        intro f hf
-        change monomialMap F E (monomialLift f (hhigh' f hf)) = f
-        exact monomialMap_monomialLift f (hhigh' f hf))
-      (hhighLift := by
-        intro f hf
-        apply hhighQ
-        simp only [highCuts', List.mem_map, List.mem_attach]
-        exact ⟨⟨f, hf⟩, trivial, rfl⟩)
-    rcases htransport with ⟨hK, _, hsK, hgK, hhighK⟩
-    exact ⟨hK, hsK, hgK, hhighK⟩
   have hpoint : Function.Injective (monomialPoint (E := F) E) :=
     monomialPoint_injective hE
   have hcardS : S'.card = S.card := Finset.card_image_of_injective _ hpoint
@@ -193,6 +208,16 @@ theorem cappedDegreeHypersurface_incidence_sharp
     rw [Finset.mem_image] at hz
     obtain ⟨x, hx, rfl⟩ := hz
     exact (not_congr (aeval_monomialLift_iff E x s hs')).mpr (hS x hx).2.1
+  have hA' : ∀ z ∈ S', A ≤ {i | aeval z (cuts' i) = 0}.ncard := by
+    intro z hz
+    rw [Finset.mem_image] at hz
+    obtain ⟨x, hx, rfl⟩ := hz
+    have heq : {i | aeval (monomialPoint E x) (cuts' i) = 0} =
+        {i | aeval x (cuts i) = 0} := by
+      ext i
+      exact aeval_monomialLift_iff E x (cuts i) (hcuts' i)
+    rw [heq]
+    exact hA x hx
   have hbound := card_le_mul_pow_of_iteratedRetainedCutFamily hT₀prime
     (d := 1) (fun P hP ↦ (hdim P hP).le) sl (show 1 ≤ 1 by omega)
     hhighDegree hsumPotential ht S'
@@ -218,89 +243,15 @@ theorem cappedDegreeHypersurface_incidence_sharp
       exact ⟨Q, hQ, hxQ⟩)
     (by
       intro Q hQ
-      have hQprime :=
-        Ideal.isPrime_of_mem_iteratedRetainedCutFamily hT₀prime sl highCuts' hQ
-      have hsQ :=
-        Ideal.notMem_of_mem_iteratedRetainedCutFamily hT₀open highCuts' hQ
       obtain ⟨P, hP, hPQ, hhighQ⟩ := Ideal.exists_le_of_mem_iteratedRetainedCutFamily hQ
-      have hprincipal := hprincipalData P hP Q hPQ hQprime hsQ hhighQ
-      let points := S'.filter fun z ↦ z ∈ zeroLocus F Q
-      have hinc₀ : (#points : ℚ) ≤ affineDegree Q *
-          ((((Fintype.card (Fin n) - k + 1) * 1 : ℕ) : ℚ) /
-            ((A - k + 1 : ℕ) : ℚ)) ^ (affineHilbertPolynomial Q).natDegree := by
-        apply card_le_of_agreement_of_subsingleton_sharp (P := Q) sl cuts'
-          (b := 1) (A := A) (m := k)
-        · intro i
-          exact totalDegree_monomialLift_le_one (cuts i) (hcuts' i)
-        · exact hkA
-        · intro U hU z hz z' hz'
-          rcases hz with ⟨hzQ, hzs, hcut⟩
-          rcases hz' with ⟨hz'Q, hzs', hcut'⟩
-          have hbaseQ : RingHom.ker (RingHomClass.toRingHom φ) ≤ Q := by
-            have hPJ : J ≤ P := ((Ideal.mem_retainedMinimalPrimes).mp hP).1.le
-            calc
-              RingHom.ker (RingHomClass.toRingHom φ) ≤ RingHom.ker (RingHomClass.toRingHom φ) ⊔
-                Ideal.span {gl} := le_sup_left
-              _ = J := hJ_eq.symm
-              _ ≤ Q := hPJ.trans hPQ
-          have hzbase : z ∈ zeroLocus F (RingHom.ker (RingHomClass.toRingHom φ)) :=
-            zeroLocus_anti_mono hbaseQ hzQ
-          have hz'base : z' ∈ zeroLocus F (RingHom.ker (RingHomClass.toRingHom φ)) :=
-            zeroLocus_anti_mono hbaseQ hz'Q
-          obtain ⟨x, rfl⟩ := exists_monomialPoint_eq_of_mem_zeroLocus_ker hE hzbase
-          obtain ⟨y, rfl⟩ := exists_monomialPoint_eq_of_mem_zeroLocus_ker hE hz'base
-          have hK := hprincipal.1
-          have hsK := hprincipal.2.1
-          have hgK := hprincipal.2.2.1
-          have hhighK := hprincipal.2.2.2
-          apply congrArg (monomialPoint E)
-          apply hunique (Q.map (RingHomClass.toRingHom φ)) hK hsK hgK hhighK U hU x y
-          · intro f hf
-            obtain ⟨q, hq, rfl⟩ :=
-              (Ideal.mem_map_iff_of_surjective (RingHomClass.toRingHom φ) hφ).mp hf
-            have hzq := hzQ q hq
-            rw [aeval_monomialPoint] at hzq
-            exact hzq
-          · rw [← monomialMap_monomialLift s hs', ← aeval_monomialPoint]
-            exact hzs
-          · intro f hf
-            obtain ⟨q, hq, rfl⟩ :=
-              (Ideal.mem_map_iff_of_surjective (RingHomClass.toRingHom φ) hφ).mp hf
-            have hzq := hz'Q q hq
-            rw [aeval_monomialPoint] at hzq
-            exact hzq
-          · rw [← monomialMap_monomialLift s hs', ← aeval_monomialPoint]
-            exact hzs'
-          · intro i hi
-            exact ⟨(aeval_monomialLift_iff E x (cuts i) (hcuts' i)).mp
-                (by simpa [cuts'] using (hcut i hi)),
-              (aeval_monomialLift_iff E y (cuts i) (hcuts' i)).mp
-                (by simpa [cuts'] using (hcut' i hi))⟩
-        · intro z hz
-          rw [Finset.mem_filter] at hz
-          exact ⟨hz.2, hS' z hz.1⟩
-        · intro z hz
-          rw [Finset.mem_filter] at hz
-          obtain ⟨hzS, hzQ⟩ := hz
-          rw [Finset.mem_image] at hzS
-          obtain ⟨x, hx, rfl⟩ := hzS
-          have heq : {i | aeval (monomialPoint E x) (cuts' i) = 0} =
-              {i | aeval x (cuts i) = 0} := by
-            ext i
-            exact aeval_monomialLift_iff E x (cuts i) (hcuts' i)
-          rw [heq]
-          exact hA x hx
-      have hinc : (#points : ℚ) ≤ affineDegree Q *
-          t ^ (affineHilbertPolynomial Q).natDegree := by
-        simpa only [Fintype.card_fin, Nat.mul_one, t] using hinc₀
-      have hcard :
-          ((S' : Set (E → F)) ∩ zeroLocus F Q).ncard = points.card := by
-        rw [show (S' : Set (E → F)) ∩ zeroLocus F Q =
-          (S' : Set (E → F)) ∩ {z | z ∈ zeroLocus F Q} from rfl,
-          ← Set.ncard_coe_finset, Finset.coe_filter]
-        rfl
-      rw [← hcard] at hinc
-      exact hinc)
+      exact ncard_inter_zeroLocus_le_of_unique hE hkA hg' hs' highCuts hhigh' cuts hcuts'
+        hunique (Ideal.isPrime_of_mem_iteratedRetainedCutFamily hT₀prime sl highCuts' hQ)
+        ((((Ideal.mem_retainedMinimalPrimes).mp hP).1.le).trans hPQ)
+        (Ideal.notMem_of_mem_iteratedRetainedCutFamily hT₀open highCuts' hQ)
+        (fun f hf ↦ hhighQ _ (by
+          simp only [highCuts', List.mem_map, List.mem_attach]
+          exact ⟨⟨f, hf⟩, trivial, rfl⟩))
+        S' hS' hA')
   rw [hcardS] at hbound
   simpa only [pow_one, t] using hbound
 

@@ -50,6 +50,38 @@ namespace ReedSolomon
 
 variable {F E : Type*} [Field F] [Field E] {n ℓ : ℕ}
 
+/-- The box cut out by the coefficient height, jet degree and derivative degree of the equation
+sits inside the common Taylor cut box at a positive exponent. -/
+private theorem mem_restrictCappedBidegree_regularPowerBatchedCut_of_mem
+    {K ℓ h v u τ : ℕ} (hτpos : 0 < τ) (hK : 1 < K) (hu : 0 < u) (hv : 0 < v) (huv : u ≤ v)
+    {f : MvPolynomial (Option (Fin 2)) E}
+    (hf : f ∈ restrictCappedBidegree (Fin 2) E (Fin.last 1) h v u) :
+    f ∈ restrictCappedBidegree (Fin 2) E (Fin.last 1)
+      (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
+      (regularPowerBatchedCutJetDegree K v (τ := τ))
+      (firstOrderTaylorDerivativeCap K v u τ) := by
+  have hha : h ≤ regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ) := by
+    dsimp [regularPowerBatchedCutChallengeDegree]
+    exact (Nat.le_mul_of_pos_left h hτpos).trans (Nat.le_add_left _ _)
+  have hvb : v ≤ regularPowerBatchedCutJetDegree K v (τ := τ) := by
+    dsimp [regularPowerBatchedCutJetDegree]
+    calc
+      v = (v - 1) + 1 := by omega
+      _ ≤ τ * (v - 1) + 1 := Nat.add_le_add_right (Nat.le_mul_of_pos_left _ hτpos) _
+      _ = 1 + τ * (v - 1) := by omega
+  have huc : u ≤ firstOrderTaylorDerivativeCap K v u τ := by
+    dsimp [firstOrderTaylorDerivativeCap, firstOrderTaylorTotalCap,
+      regularPowerBatchedCutJetDegree]
+    refine le_min (huv.trans hvb) ?_
+    calc
+      u = (u - 1) + 1 := by omega
+      _ ≤ τ * (u - 1) + (K - 1) :=
+        Nat.add_le_add (Nat.le_mul_of_pos_left _ hτpos) (by omega)
+  rw [mem_restrictCappedBidegree] at hf ⊢
+  intro m hm
+  have hm' := hf m hm
+  exact ⟨hm'.1.trans hha, hm'.2.1.trans hvb, hm'.2.2.trans huc⟩
+
 /-- Exact dimension-sensitive incidence outside admissible tuple graphs at a sufficient Taylor
 exponent, with the derivative degree of the defining equation kept separate from its total jet
 degree. -/
@@ -77,11 +109,6 @@ theorem
       (((n - L + 1 : ℕ) : ℚ) / ((A - L + 1 : ℕ) : ℚ)) *
         (((n - k + 1 : ℕ) : ℚ) / ((A - k + 1 : ℕ) : ℚ)) := by
   classical
-  by_cases hempty : S = ∅
-  · subst S
-    simp only [Finset.card_empty, Nat.cast_zero]
-    positivity
-  obtain ⟨x₀, hx₀⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   let g := jointInitialJetEquation center Q
   let s := jointInitialJetSeparant center Q
   let high := regularPowerBatchedHighCuts center Q K k τ
@@ -91,23 +118,10 @@ theorem
   let a := regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ)
   let b := regularPowerBatchedCutJetDegree K v (τ := τ)
   let c := firstOrderTaylorDerivativeCap K v u τ
-  have ha : 0 < a := by
-    dsimp [a, regularPowerBatchedCutChallengeDegree]
-    by_cases hℓ : 0 < ℓ
-    · omega
-    · have hh : 0 < h := by omega
-      exact Nat.add_pos_right ℓ (Nat.mul_pos hτpos hh)
-  have hb : 0 < b := by
-    dsimp [b, regularPowerBatchedCutJetDegree]
-    omega
+  have ha : 0 < a := regularPowerBatchedCutChallengeDegree_pos hτpos hD
+  have hb : 0 < b := regularPowerBatchedCutJetDegree_pos K v τ
   have hc : 0 < c := firstOrderTaylorDerivativeCap_pos (by omega)
   have hcb : c ≤ b := firstOrderTaylorDerivativeCap_le_totalCap K v u τ
-  have hproper : Ideal.span ({g} : Set (MvPolynomial (Option (Fin 2)) E)) ≠ ⊤ := by
-    apply Ideal.span_singleton_ne_top
-    intro hg
-    have heval : IsUnit (aeval x₀ g) := hg.map (MvPolynomial.aeval x₀)
-    rw [(hS x₀ hx₀).1] at heval
-    exact not_isUnit_zero heval
   have hgBase : g ∈ restrictCappedBidegree (Fin 2) E (Fin.last 1) h v u := by
     have hmem := initialJetEquation_mem_restrictCappedBidegree center Q h v u
       hheight hjet hderiv
@@ -126,64 +140,13 @@ theorem
     have hm' := hmem' m hm
     exact ⟨hm'.1, hm'.2.1.trans (by omega),
       hm'.2.2.trans ((Nat.min_le_right _ _).trans (Nat.sub_le _ _))⟩
-  have hgAB : g ∈ restrictCappedBidegree (Fin 2) E (Fin.last 1) a b c := by
-    rw [mem_restrictCappedBidegree] at hgBase ⊢
-    intro m hm
-    have hm' := hgBase m hm
-    have hha : h ≤ a := by
-      dsimp [a, regularPowerBatchedCutChallengeDegree]
-      exact (Nat.le_mul_of_pos_left h hτpos).trans (Nat.le_add_left _ _)
-    have hvb : v ≤ b := by
-      dsimp [b, regularPowerBatchedCutJetDegree]
-      calc
-        v = (v - 1) + 1 := by omega
-        _ ≤ τ * (v - 1) + 1 := Nat.add_le_add_right
-          (Nat.le_mul_of_pos_left _ hτpos) _
-        _ = 1 + τ * (v - 1) := by omega
-    have huTaylor : u - 1 ≤ τ * (u - 1) := Nat.le_mul_of_pos_left _ hτpos
-    have hKoffset : 1 ≤ K - 1 := by omega
-    have hux : u ≤ τ * (u - 1) + (K - 1) := by
-      calc
-        u = (u - 1) + 1 := by omega
-        _ ≤ τ * (u - 1) + (K - 1) := Nat.add_le_add huTaylor hKoffset
-    have huc : u ≤ c := by
-      dsimp [c, firstOrderTaylorDerivativeCap, firstOrderTaylorTotalCap,
-        regularPowerBatchedCutJetDegree]
-      exact le_min (huv.trans hvb) hux
-    refine ⟨?_, ?_, ?_⟩
-    · exact hm'.1.trans hha
-    · exact hm'.2.1.trans hvb
-    · exact hm'.2.2.trans huc
-  have hsAB : s ∈ restrictCappedBidegree (Fin 2) E (Fin.last 1) a b c := by
-    rw [mem_restrictCappedBidegree] at hsBase ⊢
-    intro m hm
-    have hm' := hsBase m hm
-    have hha : h ≤ a := by
-      dsimp [a, regularPowerBatchedCutChallengeDegree]
-      exact (Nat.le_mul_of_pos_left h hτpos).trans (Nat.le_add_left _ _)
-    have hvb : v ≤ b := by
-      dsimp [b, regularPowerBatchedCutJetDegree]
-      calc
-        v = (v - 1) + 1 := by omega
-        _ ≤ τ * (v - 1) + 1 := Nat.add_le_add_right
-          (Nat.le_mul_of_pos_left _ hτpos) _
-        _ = 1 + τ * (v - 1) := by omega
-    have huTaylor : u - 1 ≤ τ * (u - 1) := Nat.le_mul_of_pos_left _ hτpos
-    have hKoffset : 1 ≤ K - 1 := by omega
-    have hux : u ≤ τ * (u - 1) + (K - 1) := by
-      calc
-        u = (u - 1) + 1 := by omega
-        _ ≤ τ * (u - 1) + (K - 1) := Nat.add_le_add huTaylor hKoffset
-    have huc : u ≤ c := by
-      dsimp [c, firstOrderTaylorDerivativeCap, firstOrderTaylorTotalCap,
-        regularPowerBatchedCutJetDegree]
-      exact le_min (huv.trans hvb) hux
-    refine ⟨hm'.1.trans hha, hm'.2.1.trans hvb, hm'.2.2.trans huc⟩
+  have hgAB : g ∈ restrictCappedBidegree (Fin 2) E (Fin.last 1) a b c :=
+    mem_restrictCappedBidegree_regularPowerBatchedCut_of_mem (ℓ := ℓ) hτpos hK hu hv huv hgBase
+  have hsAB : s ∈ restrictCappedBidegree (Fin 2) E (Fin.last 1) a b c :=
+    mem_restrictCappedBidegree_regularPowerBatchedCut_of_mem (ℓ := ℓ) hτpos hK hu hv huv hsBase
   have hhigh : ∀ f ∈ high, f ∈ restrictCappedBidegree (Fin 2) E (Fin.last 1) a b c := by
     intro f hf
-    simp only [high, regularPowerBatchedHighCuts, List.mem_map, Finset.mem_toList,
-      Finset.mem_filter, Finset.mem_univ, true_and] at hf
-    obtain ⟨l, _, rfl⟩ := hf
+    obtain ⟨l, _, rfl⟩ := (mem_regularPowerBatchedHighCuts_iff center Q K k τ f).mp hf
     have hmem := commonTaylorNumeratorOver_mem_restrictCappedBidegree center Q h v u K τ
       hτ hheight hjet hderiv l
     have hcap : min (1 + τ * (v - 1)) (τ * (u - 1) + l.val) ≤ c := by
@@ -226,12 +189,8 @@ theorem
       ({i | cuts i ∈ J}.ncard) ≤ k + 1 - (affineHilbertPolynomial J).natDegree) := by
     intro J hJ hsJ hgJ hhighJ hdJ
     have hhigh' : ∀ l : Fin K, k ≤ l.val →
-        jointCommonTaylorNumerator center Q τ l ∈ J := by
-      intro l hl
-      apply hhighJ
-      simp only [high, regularPowerBatchedHighCuts, List.mem_map, Finset.mem_toList,
-        Finset.mem_filter, Finset.mem_univ, true_and]
-      exact ⟨l, hl, rfl⟩
+        jointCommonTaylorNumerator center Q τ l ∈ J := fun l hl ↦
+      hhighJ _ ((mem_regularPowerBatchedHighCuts_iff center Q K k τ _).mpr ⟨l, hl, rfl⟩)
     have hcomponent := symbolicSourcePolynomial_dimensionSensitive_component_of_exponent
       center Q K k n τ hτ hK hkK J hJ hsJ hhigh' (domain.trans ⟨iota, iota.injective⟩)
       (fun i ↦ powerBatchedCoordinate (fun t ↦ iota (w t i)))
@@ -249,25 +208,20 @@ theorem
     · simpa only [s] using hsJ
     · exact hdJ
     · simpa only [g] using hgJ
-    · intro l hl
-      apply hhighJ
-      simp only [high, regularPowerBatchedHighCuts, List.mem_map, Finset.mem_toList,
-        Finset.mem_filter, Finset.mem_univ, true_and]
-      exact ⟨l, hl, rfl⟩
+    · exact fun l hl ↦
+        hhighJ _ ((mem_regularPowerBatchedHighCuts_iff center Q K k τ _).mpr ⟨l, hl, rfl⟩)
     · simpa only [cuts] using hcutsJ
   have hA' : ∀ x ∈ S, A ≤ {i | aeval x (cuts i) = 0}.ncard := by
     intro x hx
     simpa only [cuts] using hA x hx
   have hbound := MvPolynomial.cappedBidegreeHypersurface_incidence_off_excluded_hybrid_two
-    ha hb hc hLA (hkL.trans hLA) g s hinit hproper hgBase hgAB hsAB high hhigh cuts hcuts
+    ha hb hc hLA (hkL.trans hLA) g s hinit hgBase hgAB hsAB high hhigh cuts hcuts
       (admissibleChartTupleGraphLocus domain w iota center Q K k L τ) hdim hterminal S
       (by
         intro x hx
         refine ⟨(hS x hx).1, (hS x hx).2.1, ?_, (hS x hx).2.2.2⟩
         intro f hf
-        simp only [high, regularPowerBatchedHighCuts, List.mem_map, Finset.mem_toList,
-          Finset.mem_filter, Finset.mem_univ, true_and] at hf
-        obtain ⟨l, hl, rfl⟩ := hf
+        obtain ⟨l, hl, rfl⟩ := (mem_regularPowerBatchedHighCuts_iff center Q K k τ f).mp hf
         exact (hS x hx).2.2.1 l hl) hA'
   have hdegree : firstOrderCurveJointStageOne K ℓ h v u τ =
       MvPolynomial.cappedBidegreeMixedVolume h v u a b c := by
