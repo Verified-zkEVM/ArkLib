@@ -49,8 +49,6 @@ planned as a separate change.
   room for `k` rounds of growth.
 * `Whir.foldLoop_consistent_perfectlyComplete`: after the loop, the old interleaved word is
   consistent with the folded message.
-* `Whir.FoldingRound.consistent_interleavedWord`: folding the columns of the interleaved word
-  gives the encoding of the folded message.
 
 ## References
 
@@ -183,55 +181,6 @@ theorem eval_foldLoop {B : OracleBundle} (R : FoldingRound F ι c) (k : ℕ)
       (foldLoop R k) o ⟨pre, msg, ch, ⟨⟩⟩ rest).trans ?_
     exact ih ⟨R.updateClaim pre ch msg (s.claim.cast (Nat.add_right_comm k 1 c)),
       s.history ++ [(pre, ch)]⟩ rest
-
-/-- The folding rounds of a list of challenges applied to a message with `k` row bits, oldest
-round first. The result is the message with no row bits. A list that is longer or shorter than
-`k` gives junk. An honest transcript has `k` challenges. -/
-def FoldingRound.foldMsgs (R : FoldingRound F ι c) :
-    List (R.PreChal × R.Chal) → {k : ℕ} → (Fin (2 ^ (k + c)) → F) → Fin (2 ^ c) → F
-  | [], k, m => fun w =>
-      m ⟨w.val, w.2.trans_le (Nat.pow_le_pow_right two_pos (Nat.le_add_left c k))⟩
-  | _ :: _, 0, m => fun w =>
-      m ⟨w.val, w.2.trans_le (Nat.pow_le_pow_right two_pos (Nat.le_add_left c 0))⟩
-  | p :: hs, k + 1, m =>
-      FoldingRound.foldMsgs R hs
-        (R.foldMessage p.1 p.2 (castMsg (Nat.add_right_comm k 1 c) m))
-
-/-- **The folded word reads as the encoding of the folded message.** Take `k` row bits, a message
-`m` whose rows are below `D`, and the row bound with room for `k` rounds of growth. Folding the
-columns of the honest level word by `k` challenges gives the encoding of the message folded by the
-same challenges, at every position. This is the relation that the read phase assumes between the
-old word and the output of the folding loop (`foldLoop`). -/
-theorem FoldingRound.consistent_interleavedWord (R : FoldingRound F ι c) (E : ProductEncoding F c ι)
-    (hC : ∀ j, R.Complete E j) (hist : List (R.PreChal × R.Chal)) (k D : ℕ)
-    (hlen : hist.length = k) (hD : D + k * R.growth ≤ 2 ^ c) (m : Fin (2 ^ (k + c)) → F)
-    (hm : RowsSupportLT k D m) :
-    R.Consistent E.dom E.toEvaluableCode hist (E.toEvaluableCode.interleavedWord k m)
-      (R.foldMsgs hist m) := by
-  induction hist generalizing k D with
-  | nil =>
-    subst k
-    intro x
-    rw [FoldingRound.foldList, EvaluableCode.interleavedWord]
-    have hrow : rows 0 m ⟨0, Nat.two_pow_pos 0⟩ = R.foldMsgs [] m := by
-      funext w
-      simp [rows, FoldingRound.foldMsgs]
-    exact congrArg (fun v => E.toEvaluableCode.enc v x) hrow
-  | cons p hist ih =>
-    cases k with
-    | zero => simp at hlen
-    | succ j =>
-      have hrest : D + R.growth + j * R.growth ≤ 2 ^ c := by
-        rw [Nat.succ_mul] at hD
-        omega
-      have hstep : D + R.growth ≤ 2 ^ c := by omega
-      let m' := castMsg (Nat.add_right_comm j 1 c) m
-      have hcol := (hC j).column p.1 p.2 m' D hstep hm
-      have hrows := (hC j).headroom p.1 p.2 m' D hstep hm
-      intro x
-      rw [FoldingRound.foldList, FoldingRound.foldMsgs]
-      exact (congrArg (R.foldList (E.dom x) hist) (hcol x)).trans
-        (ih j _ (by simpa using hlen) hrest _ hrows x)
 
 /-! ### Completeness -/
 

@@ -709,13 +709,6 @@ info: 'Whir.allHold_append' depends on axioms:
 #print axioms Whir.allHold_append
 
 /--
-info: 'Whir.FoldingRound.consistent_interleavedWord' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.FoldingRound.consistent_interleavedWord
-
-/--
 info: 'Whir.foldRound_perfectlyComplete' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/

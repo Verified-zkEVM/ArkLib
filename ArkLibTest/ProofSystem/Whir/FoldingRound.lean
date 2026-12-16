@@ -18,6 +18,8 @@ concrete inputs. They test the completeness identity with headroom and on an hon
 they test that a false claim or a dishonest round message is rejected for most challenges. Two
 affine rounds on row polynomials are compared with the polynomial fold computed by hand. Two
 small examples over `ZMod 17` distinguish the exceptional challenges of the three folding rounds.
+For the scalar fold, the checks also fold a column and a message by a history of challenges and
+confirm the bit order: the oldest challenge folds the lowest bit.
 
 ## Main checks
 
@@ -140,6 +142,30 @@ abbrev sc17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.scalar F17 (Fin 6) 2
 /-- info: true -/
 #guard_msgs in
 #eval columnOk sc17 E17 1 PUnit.unit (3 : F17) m17 4
+
+/-- The history of two scalar rounds with the challenges `a` and then `b`. -/
+def hist17 (a b : F17) : List (sc17.PreChal × sc17.Chal) := [(PUnit.unit, a), (PUnit.unit, b)]
+
+-- The bit order: the oldest challenge folds the lowest bit. With Boolean challenges, oldest
+-- first, the fold of a column reads the entry whose bit `i` is challenge `i`: the history
+-- `1, 0` reads entry `1`, and the history `0, 1` reads entry `2`.
+/-- info: (11, 12) -/
+#guard_msgs in
+#eval (sc17.foldList 0 (hist17 1 0) (n := 2) ![10, 11, 12, 13],
+  sc17.foldList 0 (hist17 0 1) (n := 2) ![10, 11, 12, 13])
+
+-- On messages, the same histories give rows `1` and `2`, and the history `3, 11` gives the rows
+-- combined by the multilinear weights at `(3, 11)`.
+/-- info: (true, true, true) -/
+#guard_msgs in
+#eval (decide (sc17.foldMsgs (hist17 1 0) (k := 2) m17 = rows 2 m17 1),
+  decide (sc17.foldMsgs (hist17 0 1) (k := 2) m17 = rows 2 m17 2),
+  decide (sc17.foldMsgs (hist17 3 11) (k := 2) m17 = foldRows ![3, 11] m17))
+
+-- The history `0, 1` reads row `2`, not row `1`, so the check above can fail.
+/-- info: false -/
+#guard_msgs in
+#eval decide (sc17.foldMsgs (hist17 0 1) (k := 2) m17 = rows 2 m17 1)
 
 /-- info: true -/
 #guard_msgs in
@@ -582,6 +608,48 @@ info: 'Whir.interleavedScalarMcaError_one' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.interleavedScalarMcaError_one
+
+/--
+info: 'Whir.FoldingRound.consistent_interleavedWord' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FoldingRound.consistent_interleavedWord
+
+/--
+info: 'Whir.FoldingRound.scalar_foldList' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FoldingRound.scalar_foldList
+
+/--
+info: 'Whir.FoldingRound.scalar_foldMsgs' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FoldingRound.scalar_foldMsgs
+
+/--
+info: 'Whir.FoldingRound.scalar_consistent_interleavedWord' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FoldingRound.scalar_consistent_interleavedWord
+
+/--
+info: 'Whir.FoldingRound.scalar_foldList_bitsOf' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FoldingRound.scalar_foldList_bitsOf
+
+/--
+info: 'Whir.FoldingRound.scalar_foldMsgs_bitsOf' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FoldingRound.scalar_foldMsgs_bitsOf
 
 /--
 info: 'Whir.FoldingRound.scalar_complete' depends on axioms:

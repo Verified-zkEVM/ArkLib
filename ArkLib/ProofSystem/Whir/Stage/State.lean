@@ -37,9 +37,7 @@ announced and the pending claims.
 * `Whir.AllHold`: every claim of a list holds on a message.
 * `Whir.FoldStmt R n`: the statement of a folding round and loop, a claim on `n` bits with the
   challenges drawn so far.
-* `Whir.FoldingRound.foldList`: a column folded by a list of challenges.
 * `Whir.ReadStmt R`: the statement of the read phase of a level.
-* `Whir.FoldingRound.Consistent`: a word whose columns fold to the encoding of a message.
 
 ## Main statements
 
@@ -167,29 +165,6 @@ structure FoldStmt (R : FoldingRound F ι c) (n : ℕ) where
 def FoldStmt.cast {R : FoldingRound F ι c} {n n' : ℕ} (h : n = n') (s : FoldStmt R n) :
     FoldStmt R n' :=
   ⟨s.claim.cast h, s.history⟩
-
-namespace FoldingRound
-
-variable (R : FoldingRound F ι c)
-
-/-- A column of row values folded by the challenges of a list, oldest first, at the position with
-field value `z`. Each challenge folds one row bit, and the result is the value of the one row
-left. If the list is longer or shorter than the row bits, the result is junk. An honest transcript
-has as many challenges as row bits. -/
-def foldList (z : F) : List (R.PreChal × R.Chal) → {n : ℕ} → (Fin (2 ^ n) → F) → F
-  | [], n, col => col ⟨0, Nat.two_pow_pos n⟩
-  | _ :: _, 0, col => col ⟨0, Nat.two_pow_pos 0⟩
-  | p :: hs, _ + 1, col => foldList z hs (R.foldColumn p.1 p.2 z col)
-
-/-- The word `f` is consistent with the message `m` under the challenges `hist`: folding the column
-of `f` at every position `x` by `hist`, with `dom x` as the field value of `x`, gives the encoding
-of `m` under the evaluable code `C` at `x`. This is the relation between the old word and the
-folded message after a folding loop. The code need not be a product encoding. -/
-def Consistent (dom : ι → F) (C : EvaluableCode F c ι) (hist : List (R.PreChal × R.Chal))
-    {k : ℕ} (f : ι → Fin (2 ^ k) → F) (m : Fin (2 ^ c) → F) : Prop :=
-  ∀ x, R.foldList (dom x) hist (f x) = C.enc m x
-
-end FoldingRound
 
 end Fold
 
