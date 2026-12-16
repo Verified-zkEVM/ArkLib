@@ -51,6 +51,8 @@ The oracle statement is, by definition, round-by-round knowledge soundness of th
   two samplers that give every event at every node the same probability.
 * `OracleProtocolSpec.card_challengeNodesOn_pathOfPlain`: a path of `p.toPlain` meets as many
   challenges as the path of `p` it comes from.
+* `OracleProtocolSpec.sum_challengeNodesOn_pathOfPlain`: the errors of the erased nodes along a
+  path of `p.toPlain` sum to the errors along the path of `p` it comes from.
 * `Choreo.challengeQueryImpl_toPlain`: with the instances that `HasUniformChallenges p` gives, the
   plain sampler of `p.toPlain` is `p.plainDrawImpl ⟨uniformDraw p⟩`.
 * `Choreo.prEvent_challengeQueryImpl_toPlain`: with any instances, the two samplers give every
@@ -164,6 +166,40 @@ theorem card_challengeNodesOn_pathOfPlain : (protocol : OracleProtocolSpec) →
       ((card_challengeNodesOn_pathOfPlain (next ⟨⟩) path).trans
         (card_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.oracle _ _)
           (next := next) rfl ⟨⟩ _).symm)
+
+/-- The errors of the erased nodes along a path of `protocol.toPlain` sum to the errors along the
+path of `protocol` it comes from. -/
+theorem sum_challengeNodesOn_pathOfPlain {M : Type*} [AddCommMonoid M] :
+    (protocol : OracleProtocolSpec) → (path : Path protocol.toPlain) →
+    (ε : ChallengeNode oracleRoles protocol → M) →
+    ∑ c ∈ challengeNodesOn plainRoles protocol.toPlain path, ε c.erase =
+      ∑ c ∈ challengeNodesOn oracleRoles protocol (pathOfPlain protocol path), ε c
+  | .pure _, _, _ => rfl
+  | .liftBind (.message X) next, ⟨x, path⟩, ε =>
+    (sum_challengeNodesOn_sender (roles := plainRoles) (a := PlainPos.message _)
+      (next := fun x => toPlain (next x)) rfl
+      (fun c => ε (ChallengeNode.erase (protocol := .liftBind (.message X) next) c)) x path).trans
+      ((sum_challengeNodesOn_pathOfPlain (next x) path
+        (fun c => ε ⟨.inr ⟨x, c.val⟩, c.property⟩)).trans
+        (sum_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.message _)
+          (next := next) rfl ε x _).symm)
+  | .liftBind (.challenge C) next, ⟨_, path⟩, ε =>
+    (sum_challengeNodesOn_receiver (roles := plainRoles) (a := PlainPos.challenge _)
+      (next := fun _ => toPlain (next ⟨⟩)) rfl
+      (fun c => ε (ChallengeNode.erase (protocol := .liftBind (.challenge C) next) c)) ⟨⟩
+      path).trans
+      ((congrArg (ε ⟨.inl ⟨⟩, rfl⟩ + ·) (sum_challengeNodesOn_pathOfPlain (next ⟨⟩) path
+        (fun c => ε ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩))).trans
+        (sum_challengeNodesOn_receiver (roles := oracleRoles) (a := OraclePos.challenge _)
+          (next := next) rfl ε ⟨⟩ _).symm)
+  | .liftBind (.oracle X I) next, ⟨x, path⟩, ε =>
+    (sum_challengeNodesOn_sender (roles := plainRoles) (a := PlainPos.message _)
+      (next := fun _ => toPlain (next ⟨⟩)) rfl
+      (fun c => ε (ChallengeNode.erase (protocol := .liftBind (.oracle X I) next) c)) x path).trans
+      ((sum_challengeNodesOn_pathOfPlain (next ⟨⟩) path
+        (fun c => ε ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩)).trans
+        (sum_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.oracle _ _)
+          (next := next) rfl ε ⟨⟩ _).symm)
 
 end OracleProtocolSpec
 
