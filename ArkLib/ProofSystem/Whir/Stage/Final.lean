@@ -19,8 +19,8 @@ Sum-check, and a final claim on the message is evaluated or handed to the caller
 * `finalMessage` sends the message of `c` bits in the clear.
 * `finalCheck` checks every pending claim on the message, one by one. `finalCheckBatched B` draws
   a batching seed and checks the combination of exactly `t` claims, one for each coefficient of the
-  schedule `B`. `finalCheckBatchedOfList B` takes a list of at most `t` claims and pads it with
-  zero claims. `finalCheckBatchedFor B cls` takes the schedule `B cls.length` for the length of
+  schedule `B`. `finalCheckBatchedOfList B` rejects lists longer than `t` and pads shorter lists
+  with zero claims. `finalCheckBatchedFor B cls` takes the schedule `B cls.length` for the length of
   `cls`, so no claim is dropped or padded.
 * `tail S D C n W` is the Sum-check loop `Sumcheck.Summand.sumcheckWith` of the summand `S` with
   the codec `C`, under another name. The codecs are those of D21
@@ -204,44 +204,43 @@ theorem finalCheckBatched_perfectlyComplete [DecidableEq F] {O : OracleBundle} {
   obtain ⟨ρ, -, rfl⟩ := hobs
   exact ⟨by rw [decide_evalHolds, decide_eq_true (LinearClaim.holds_combine _ _ _ hcls)]; rfl, hi⟩
 
-/-- **The batched final check on a list of claims.** The input is a list of at most `t` claims and
-the message. The claims at indices from `cls.val.length` to `t - 1` are zero claims
-(`LinearClaim.nth`), so the combination uses every claim of the list and adds only claims that
-hold on every message. -/
+/-- **The batched final check on a list of claims.** The verifier first checks that the list
+fits the schedule. It then runs `finalCheckBatched` with zero claims past the end of the list.
+An oversized list fails the arity check at every seed. -/
 def finalCheckBatchedOfList [DecidableEq F] {O : OracleBundle} {W : Type} {C : Type} {t : ℕ}
     (B : BatchSchedule F C t) :
-    Choreo.OracleScript ({ cls : List (LinearClaim F c) // cls.length ≤ t } × (Fin (2 ^ c) → F))
-      O (Fin (2 ^ c) → F) O (batchSeedSpec C) W W :=
+    Choreo.OracleScript (List (LinearClaim F c) × (Fin (2 ^ c) → F)) O (Fin (2 ^ c) → F) O
+      (batchSeedSpec C) W W :=
   protocol
     input (cls, msg)
-    run fun _ => finalCheckBatched B ((fun i => LinearClaim.nth cls.val i), msg)
+    verifier checks "final arity" : cls.length ≤ t
+    run fun _ => finalCheckBatched B ((fun i => LinearClaim.nth cls i), msg)
 
-/-- On the seed `ρ`, `finalCheckBatchedOfList` makes one check, that the combined claim of the list
-padded with zero claims holds on the message, and outputs the message. -/
+/-- The verifier logs the arity check before the combined claim check and outputs the message. -/
 @[simp]
 theorem eval_finalCheckBatchedOfList [DecidableEq F] {O : OracleBundle} {W : Type} {C : Type}
-    {t : ℕ} (B : BatchSchedule F C t) (cls : { cls : List (LinearClaim F c) // cls.length ≤ t })
+    {t : ℕ} (B : BatchSchedule F C t) (cls : List (LinearClaim F c))
     (msg : Fin (2 ^ c) → F) (o : O.Data) (ρ : C) :
     (finalCheckBatchedOfList (O := O) (W := W) B (cls, msg)).eval o ⟨ρ, ⟨⟩⟩ =
-      ([⟨"combined claim", decide ((LinearClaim.combine (B.coeffs ρ)
-        (fun i => LinearClaim.nth cls.val i)).Holds msg)⟩], msg, o) := by
+      ([⟨"final arity", decide (cls.length ≤ t)⟩,
+        ⟨"combined claim", decide ((LinearClaim.combine (B.coeffs ρ)
+          (fun i => LinearClaim.nth cls i)).Holds msg)⟩], msg, o) := by
   rw [← decide_evalHolds]
   rfl
 
-/-- **Perfect completeness of `finalCheckBatchedOfList`.** If every claim of the list holds on the
-message, the combined check passes at every seed. The invariant `inv` on the message, the oracle
-data and the prover's state passes through. -/
+/-- **Perfect completeness of `finalCheckBatchedOfList`.** If the claims fit the schedule and
+all hold on the message, both checks pass at every seed. The invariant `inv` on the message,
+the oracle data and the prover's state passes through. -/
 theorem finalCheckBatchedOfList_perfectlyComplete [DecidableEq F] {O : OracleBundle} {W : Type}
     {C : Type} {t : ℕ} (B : BatchSchedule F C t)
     (inv : (Fin (2 ^ c) → F) → O.Data → W → Prop) :
     Choreo.PerfectlyComplete (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)
-      {x | AllHold x.1.1.1.val x.1.1.2 ∧ inv x.1.1.2 x.1.2 x.2}
+      {x | x.1.1.1.length ≤ t ∧ AllHold x.1.1.1 x.1.1.2 ∧ inv x.1.1.2 x.1.2 x.2}
       {x | inv x.1.1 x.1.2 x.2} := by
-  rintro ⟨⟨cls, msg⟩, o⟩ w ⟨hcls, hi⟩ obs hobs
-  simp only [jointRun, finalCheckBatchedOfList, finalCheckBatched, withInputOracles,
-    jointRunAux_challenge,
-    jointRunAux_finish, simulateQ_pure, pure_bind, mem_support_bind_iff,
-    mem_support_pure_iff] at hobs
+  rintro ⟨⟨cls, msg⟩, o⟩ w ⟨hlen, hcls, hi⟩ obs hobs
+  simp only [jointRun, finalCheckBatchedOfList, jointRunAux_check, decide_eq_true hlen,
+    Bool.and_true, finalCheckBatched, withInputOracles, jointRunAux_challenge, jointRunAux_finish,
+    simulateQ_pure, pure_bind, mem_support_bind_iff, mem_support_pure_iff] at hobs
   obtain ⟨ρ, -, rfl⟩ := hobs
   exact ⟨by rw [decide_evalHolds, decide_eq_true (AllHold.combine_nth hcls (B.coeffs ρ))]; rfl, hi⟩
 

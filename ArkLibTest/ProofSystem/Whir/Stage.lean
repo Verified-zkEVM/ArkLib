@@ -21,8 +21,10 @@ verifier (`Choreo.oracleReduction`) with fixed challenges.
   runs through `Choreo.oracleReduction`.
 * `commit` and `commitOverflow`: the committed word is the level word of the message, or of its low
   part, and the overflow is sent in the clear. Both run through `Choreo.oracleReduction`.
-* `oodBlock`, `oodStep`, `oodSeq`, `positions` and the three batching stages `batchSeed`,
-  `batchSeedOfList` and `batchSeedFor`.
+* `oodBlock`, `oodStep`, `oodSeq`, `positions` and the batching stage `batchSeed` with its
+  statement maps `batchSeedOfList` and `batchSeedFor`.
+* `batchSeedOfList` and `finalCheckBatchedOfList` reject oversized lists at every seed,
+  even when the indexed claims hold.
 * `reply`, `readColumns` (also through `Choreo.oracleReduction` after the equal-degree loop, and
   with a repetition code that is not a product encoding) and
   `finalMessage`, `finalCheck`, the three `finalCheckBatched` stages, and `terminal`.
@@ -425,6 +427,16 @@ def cl17' : LinearClaim F17 4 :=
 /-- The power schedule, for every number of claims. -/
 abbrev sched17 (t : ℕ) : BatchSchedule F17 F17 t := BatchSchedule.power F17 t
 
+-- List mode checks the length before running the indexed stage. Count mode needs no check.
+example {t : ℕ} (xs : List (LinearClaim F17 4)) :
+    batchSeedOfList (O := .empty) (W := Unit) (sched17 t) xs =
+      Choreo.check "batch arity" (decide (xs.length ≤ t))
+        (batchSeed (sched17 t) (fun i => LinearClaim.nth xs i)) := rfl
+
+example (xs : List (LinearClaim F17 4)) :
+    batchSeedFor (O := .empty) (W := Unit) (C := fun _ => F17) sched17 xs () =
+      batchSeed (sched17 xs.length) xs.get := rfl
+
 /-- Whether the combined claim of `batchSeedFor` holds on `m17` at seed `ρ`. A zero coefficient
 can mask an error, and errors from different claims can cancel. -/
 def batchOk (cls : List (LinearClaim F17 4)) (ρ : F17) : Bool :=
@@ -458,17 +470,32 @@ def batchFinOk (cls : Fin 2 → LinearClaim F17 4) (ρ : F17) : Bool :=
 #guard_msgs in
 #eval (batchFinOk ![cl17, cl17'] 3, batchFinOk ![cl17, bad17] 3, batchFinOk ![bad17, cl17'] 3)
 
-/-- Whether the combined claim of `batchSeedOfList` on a list of at most `t` claims holds on `m17`
-at the seed `ρ`. -/
-def batchListOk (t : ℕ) (cls : List (LinearClaim F17 4)) (h : cls.length ≤ t) (ρ : F17) : Bool :=
-  let out := (batchSeedOfList (O := .empty) (W := Unit) (sched17 t) ⟨cls, h⟩).eval () ⟨ρ, ⟨⟩⟩
-  out.1.isEmpty && holds out.2.1 m17
+/-- Check the arity and evaluate the combined claim on `m17` at seed `ρ`. -/
+def batchListOk (t : ℕ) (cls : List (LinearClaim F17 4)) (ρ : F17) : Bool :=
+  let out := (batchSeedOfList (O := .empty) (W := Unit) (sched17 t) cls).eval () ⟨ρ, ⟨⟩⟩
+  out.1.map (·.holds) == [true] && holds out.2.1 m17
 
 -- A missing claim is the zero claim, which holds on every message.
 /-- info: (true, true, false) -/
 #guard_msgs in
-#eval (batchListOk 2 [cl17] (by decide) 3, batchListOk 3 [cl17, cl17'] (by decide) 3,
-  batchListOk 3 [cl17, bad17] (by decide) 3)
+#eval (batchListOk 2 [cl17] 3, batchListOk 3 [cl17, cl17'] 3, batchListOk 3 [cl17, bad17] 3)
+
+-- The first two claims hold, but a third claim exceeds the schedule's arity.
+/-- info: [("batch arity", false)] -/
+#guard_msgs in
+#eval
+  let stage := batchSeedOfList (O := .empty) (W := Unit) (sched17 2) [cl17, cl17', bad17]
+  (stage.eval () ⟨(3 : F17), ⟨⟩⟩).1.map fun chk => (chk.name, chk.holds)
+
+-- No transcript of the standalone stage accepts an oversized list.
+example {F C W : Type} [Field F] {t n : ℕ} {O : OracleBundle} (B : BatchSchedule F C t)
+    (xs : List (LinearClaim F n)) (hlen : t < xs.length) (o : O.Data)
+    (tr : OracleTranscript (batchSeedSpec C)) :
+    (oracleVerifier (batchSeedOfList (O := O) (W := W) B)).decisionOn (xs, o) tr = none := by
+  obtain ⟨ρ, ⟨⟩⟩ := tr
+  rw [oracleVerifier_decisionOn_eq, eval_batchSeedOfList,
+    decide_eq_false (Nat.not_le_of_lt hlen)]
+  rfl
 
 /-! ## `reply` and `readColumns` -/
 
@@ -692,18 +719,34 @@ def finalBatched {t : ℕ} (cls : Fin t → LinearClaim F17 2) (msg : Fin (2 ^ 2
 #eval (finalBatched ![cl4, cl4] m4 3, finalBatched ![cl4, cl4] (m4 + fun _ => 1) 3,
   finalBatched ![cl4, bad4] m4 3)
 
-/-- The check of `finalCheckBatchedOfList` on a list of at most `t` claims, at the seed `ρ`. -/
-def finalBatchedList (t : ℕ) (cls : List (LinearClaim F17 2)) (h : cls.length ≤ t)
+/-- The arity and combined claim checks of `finalCheckBatchedOfList`, in order. -/
+def finalBatchedList (t : ℕ) (cls : List (LinearClaim F17 2))
     (msg : Fin (2 ^ 2) → F17) (ρ : F17) : List Bool :=
-  ((finalCheckBatchedOfList (O := .empty) (W := Unit) (sched17 t) (⟨cls, h⟩, msg)).eval ()
+  ((finalCheckBatchedOfList (O := .empty) (W := Unit) (sched17 t) (cls, msg)).eval ()
     ⟨ρ, ⟨⟩⟩).1.map (·.holds)
 
 -- The list is padded with zero claims, which hold on every message.
-/-- info: ([true], [false], [false]) -/
+/-- info: ([true, true], [true, false], [true, false]) -/
 #guard_msgs in
-#eval (finalBatchedList 3 pend4 (by decide) m4 3,
-  finalBatchedList 3 pend4 (by decide) (m4 + fun _ => 1) 3,
-  finalBatchedList 3 [cl4, bad4] (by decide) m4 3)
+#eval (finalBatchedList 3 pend4 m4 3, finalBatchedList 3 pend4 (m4 + fun _ => 1) 3,
+  finalBatchedList 3 [cl4, bad4] m4 3)
+
+-- The arity check fails even when the combined claim passes.
+/-- info: [("final arity", false), ("combined claim", true)] -/
+#guard_msgs in
+#eval
+  let stage := finalCheckBatchedOfList (O := .empty) (W := Unit) (sched17 1) ([cl4, bad4], m4)
+  (stage.eval () ⟨(3 : F17), ⟨⟩⟩).1.map fun chk => (chk.name, chk.holds)
+
+example {F C W : Type} [Field F] [DecidableEq F] {t n : ℕ} {O : OracleBundle}
+    (B : BatchSchedule F C t) (xs : List (LinearClaim F n)) (hlen : t < xs.length)
+    (msg : Fin (2 ^ n) → F) (o : O.Data) (tr : OracleTranscript (batchSeedSpec C)) :
+    (oracleVerifier (finalCheckBatchedOfList (O := O) (W := W) B)).decisionOn
+      ((xs, msg), o) tr = none := by
+  obtain ⟨ρ, ⟨⟩⟩ := tr
+  rw [oracleVerifier_decisionOn_eq, eval_finalCheckBatchedOfList,
+    decide_eq_false (Nat.not_le_of_lt hlen)]
+  rfl
 
 /-- The check of `finalCheckBatchedFor` on the list `cls`, at the seed `ρ`. -/
 def finalBatchedFor (cls : List (LinearClaim F17 2)) (msg : Fin (2 ^ 2) → F17) (ρ : F17) :
@@ -737,7 +780,7 @@ example := foldRound_perfectlyComplete (B := .empty) sc17 E17 1 4
   (FoldingRound.scalar_complete E17 1) (by decide) (fun st _ m => st.claim = cl17 ∧ m = m17)
 
 example := batchSeedOfList_perfectlyComplete (O := .empty) (n := 2) (sched17 3)
-  (fun xs _ m => xs.val = pend4 ∧ m = m4)
+  (fun xs _ m => xs = pend4 ∧ m = m4)
 
 example := batchSeedFor_perfectlyComplete (O := .empty) (C := fun _ => F17) sched17 pend4
   (fun u _ m => u = () ∧ m = m4)

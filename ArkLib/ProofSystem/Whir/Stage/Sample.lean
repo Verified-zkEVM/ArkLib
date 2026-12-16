@@ -23,8 +23,9 @@ positions.
 * `positions O` draws a challenge of a position sampler and outputs the positions of its
   ordered list.
 * `batchSeed B` draws the seed of a batching schedule and combines its `t` pending claims into
-  one claim. `batchSeedOfList B` takes a list of at most `t` claims, and `batchSeedFor B cls`
-  picks the schedule for the length of the list.
+  one claim. Two statement maps supply the indexed family to `batchSeed`. `batchSeedOfList B`
+  checks that the list has at most `t` claims and pads shorter lists with zero claims.
+  `batchSeedFor B cls` uses `cls.get` at the actual length.
 
 The pending claims are a `List (LinearClaim F n)` on the message of `n` bits. An out-of-domain
 sample adds claims at its answers, and the batching stage combines them.
@@ -38,7 +39,7 @@ sample adds claims at its answers, and the batching stage combines them.
 * `Whir.positions`: the position stage.
 * `Whir.oodSeqClaims`: the claims that a transcript of `oodSeq` appends.
 * `Whir.batchSeed`, `Whir.batchSeedOfList`, `Whir.batchSeedFor`: the batching stage on `t`
-  claims, on a list of at most `t` claims, and on a list with the schedule of its length.
+  claims, on a list with an arity check, and on a list with the schedule of its length.
 
 ## Main statements
 
@@ -386,56 +387,54 @@ theorem batchSeed_perfectlyComplete {O : OracleBundle} {C : Type} {t : ℕ}
   obtain ⟨ρ, -, rfl⟩ := hobs
   exact ⟨rfl, LinearClaim.holds_combine _ _ _ hcls, cls, hi⟩
 
-/-- **The batching stage on a list of claims.** The input is a list of at most `t` claims. The
-claims at indices from `cls.val.length` to `t - 1` are zero claims (`LinearClaim.nth`), so the
-combination uses every claim of the list and adds only claims that hold on every message. -/
+/-- **Batch a list of claims.** The verifier rejects lists longer than the schedule's arity.
+For shorter lists, `LinearClaim.nth` supplies zero claims at the unused indices. -/
 def batchSeedOfList {O : OracleBundle} {W : Type} {C : Type} {t : ℕ} (B : BatchSchedule F C t) :
-    Choreo.OracleScript { cls : List (LinearClaim F n) // cls.length ≤ t } O (LinearClaim F n) O
-      (batchSeedSpec C) W W :=
+    Choreo.OracleScript (List (LinearClaim F n)) O (LinearClaim F n) O (batchSeedSpec C) W W :=
   protocol
-    input cls, oracles o
-    verifier sends challenge ρ : C
-    output LinearClaim.combine (B.coeffs ρ) (fun i => LinearClaim.nth cls.val i), oracles o
+    input cls
+    verifier checks "batch arity" : cls.length ≤ t
+    run fun _ => batchSeed B fun i => LinearClaim.nth cls i
 
-/-- On the seed `ρ`, `batchSeedOfList` makes no check and combines the claims of the list, padded
-with zero claims. -/
+/-- The verifier logs the arity check before combining the indexed claims at seed `ρ`. -/
 @[simp]
 theorem eval_batchSeedOfList {O : OracleBundle} {W : Type} {C : Type} {t : ℕ}
-    (B : BatchSchedule F C t) (cls : { cls : List (LinearClaim F n) // cls.length ≤ t })
-    (o : O.Data) (ρ : C) :
+    (B : BatchSchedule F C t) (cls : List (LinearClaim F n)) (o : O.Data) (ρ : C) :
     (batchSeedOfList (n := n) (O := O) (W := W) B cls).eval o ⟨ρ, ⟨⟩⟩ =
-      ([], LinearClaim.combine (B.coeffs ρ) (fun i => LinearClaim.nth cls.val i), o) :=
-  rfl
+      ([⟨"batch arity", decide (cls.length ≤ t)⟩],
+        LinearClaim.combine (B.coeffs ρ) (fun i => LinearClaim.nth cls i), o) := by
+  rw [batchSeedOfList, eval_check, eval_batchSeed]
 
-/-- Combining true claims preserves truth even when the list needs zero padding. -/
-theorem AllHold.combine_nth {cls : List (LinearClaim F n)} {m : Fin (2 ^ n) → F}
-    (h : AllHold cls m) {t : ℕ} (γ : Fin t → F) :
-    (LinearClaim.combine γ (fun i => LinearClaim.nth cls i)).Holds m := by
-  apply LinearClaim.holds_combine
-  intro i
+private theorem AllHold.nth {cls : List (LinearClaim F n)} {m : Fin (2 ^ n) → F}
+    (h : AllHold cls m) (i : ℕ) : (LinearClaim.nth cls i).Holds m := by
   unfold LinearClaim.nth
-  by_cases hi : i.val < cls.length
+  by_cases hi : i < cls.length
   · rw [List.getD_eq_getElem _ _ hi]
     exact h _ (List.getElem_mem hi)
   · rw [List.getD_eq_default _ _ (Nat.le_of_not_lt hi)]
     exact LinearClaim.zero_holds m
 
-/-- **Perfect completeness of `batchSeedOfList`.** If every claim of the list holds on the message,
-the combined claim holds on it, at every seed. The output retains the invariant
-on the initial statement, oracle data and message. -/
+/-- Combining true claims preserves truth even when the list needs zero padding. -/
+theorem AllHold.combine_nth {cls : List (LinearClaim F n)} {m : Fin (2 ^ n) → F}
+    (h : AllHold cls m) {t : ℕ} (γ : Fin t → F) :
+    (LinearClaim.combine γ (fun i => LinearClaim.nth cls i)).Holds m := by
+  exact LinearClaim.holds_combine _ _ _ fun i => h.nth i
+
+/-- **Perfect completeness of `batchSeedOfList`.** If the list fits and every claim holds, the
+verifier accepts and the combined claim holds at every seed. The output retains the invariant
+on the original list, oracle data and message. -/
 theorem batchSeedOfList_perfectlyComplete {O : OracleBundle} {C : Type} {t : ℕ}
     (B : BatchSchedule F C t)
-    (inv : { cls : List (LinearClaim F n) // cls.length ≤ t } →
-      O.Data → (Fin (2 ^ n) → F) → Prop) :
+    (inv : List (LinearClaim F n) → O.Data → (Fin (2 ^ n) → F) → Prop) :
     Choreo.PerfectlyComplete (batchSeedOfList (n := n) (O := O) (W := Fin (2 ^ n) → F) B)
-      {x | AllHold x.1.1.val x.2 ∧ inv x.1.1 x.1.2 x.2}
+      {x | x.1.1.length ≤ t ∧ AllHold x.1.1 x.2 ∧ inv x.1.1 x.1.2 x.2}
       {x | x.1.1.Holds x.2 ∧ ∃ cls, inv cls x.1.2 x.2} := by
-  rintro ⟨cls, o⟩ m ⟨hcls, hi⟩ obs hobs
-  simp only [jointRun, batchSeedOfList, withInputOracles, jointRunAux_challenge,
-    jointRunAux_finish, simulateQ_pure, pure_bind, mem_support_bind_iff,
-    mem_support_pure_iff] at hobs
-  obtain ⟨ρ, -, rfl⟩ := hobs
-  exact ⟨rfl, AllHold.combine_nth hcls (B.coeffs ρ), cls, hi⟩
+  rintro ⟨cls, o⟩ m ⟨hlen, hcls, hi⟩ obs hobs
+  simp only [jointRun, batchSeedOfList, jointRunAux_check, decide_eq_true hlen] at hobs
+  obtain ⟨hacc, hcomb, _, hinv⟩ :=
+    batchSeed_perfectlyComplete (O := O) B (fun _ => inv cls)
+      ((fun i => LinearClaim.nth cls i), o) m ⟨fun i => hcls.nth i, hi⟩ obs hobs
+  exact ⟨hacc, hcomb, cls, hinv⟩
 
 /-- **The batching stage for a given list of claims.** The statement is `Unit`. The stage selects
 the schedule `B cls.length` for the length of `cls` before it builds the script, so the protocol
@@ -444,9 +443,8 @@ def batchSeedFor {O : OracleBundle} {W : Type} {C : ℕ → Type}
     (B : ∀ t, BatchSchedule F (C t) t) (cls : List (LinearClaim F n)) :
     Choreo.OracleScript Unit O (LinearClaim F n) O (batchSeedSpec (C cls.length)) W W :=
   protocol
-    input _u, oracles o
-    verifier sends challenge ρ : C cls.length
-    output LinearClaim.combine ((B cls.length).coeffs ρ) cls.get, oracles o
+    input _u
+    run fun _ => batchSeed (B cls.length) cls.get
 
 /-- On the seed `ρ`, `batchSeedFor` makes no check and combines all claims of the list. -/
 @[simp]
@@ -455,7 +453,7 @@ theorem eval_batchSeedFor {O : OracleBundle} {W : Type} {C : ℕ → Type}
     (ρ : C cls.length) :
     (batchSeedFor (O := O) (W := W) B cls ()).eval o ⟨ρ, ⟨⟩⟩ =
       ([], LinearClaim.combine ((B cls.length).coeffs ρ) cls.get, o) :=
-  rfl
+  eval_batchSeed (O := O) (W := W) (B cls.length) cls.get o ρ
 
 /-- **Perfect completeness of `batchSeedFor`.** If every claim of the list holds on the message,
 the combined claim holds on it, at every seed. The output retains the invariant
@@ -466,10 +464,9 @@ theorem batchSeedFor_perfectlyComplete {O : OracleBundle} {C : ℕ → Type}
     Choreo.PerfectlyComplete (batchSeedFor (O := O) (W := Fin (2 ^ n) → F) B cls)
       {x | AllHold cls x.2 ∧ inv x.1.1 x.1.2 x.2} {x | x.1.1.Holds x.2 ∧ inv () x.1.2 x.2} := by
   rintro ⟨u, o⟩ m ⟨hcls, hi⟩ obs hobs
-  simp only [jointRun, batchSeedFor, withInputOracles, jointRunAux_challenge,
-    jointRunAux_finish, simulateQ_pure, pure_bind, mem_support_bind_iff,
-    mem_support_pure_iff] at hobs
-  obtain ⟨ρ, -, rfl⟩ := hobs
-  exact ⟨rfl, LinearClaim.holds_combine _ _ _ fun i => hcls _ (List.get_mem _ i), hi⟩
+  obtain ⟨hacc, hcomb, _, hinv⟩ :=
+    batchSeed_perfectlyComplete (O := O) (B cls.length) (fun _ => inv ())
+      (cls.get, o) m ⟨fun i => hcls _ (List.get_mem _ i), hi⟩ obs hobs
+  exact ⟨hacc, hcomb, hinv⟩
 
 end Whir
