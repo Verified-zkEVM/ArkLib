@@ -53,6 +53,14 @@ part of the folded rows. For `k > 0`, a witness with a row of the full degree `2
 is outside the completeness hypotheses, and the verifier can reject the honest prover on it. The
 test of this instance shows such a rejection on GF(16) for some coins.
 
+## Examples
+
+`ArkLibTest.ProofSystem.Whir.Instances.BinaryAffine` runs the protocol over GF(16) and proves
+error bounds over GF(256). With one ordinary level that folds once, eight draws at the level
+and four at closing give `Whir.binaryAffineErrorSum = 6897 / 32768`. The test applies
+`Whir.binaryAffine_rbrKnowledgeSoundness` to these parameters and proves that the
+state-restoration error is below one at query budget three.
+
 ## Main definitions
 
 * `Whir.MulX.novelBasis` (`BinaryAffine.MulX`): multiplication by `X` in the novel basis.

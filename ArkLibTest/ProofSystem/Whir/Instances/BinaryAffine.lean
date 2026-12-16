@@ -10,16 +10,18 @@ import VCVio.OracleComp.Constructions.SampleableType.Basic
 /-!
 # Tests of binary-field affine WHIR
 
-These tests run `ArkLib.ProofSystem.Whir.Instances.BinaryAffine` over GF(16) and prove a
-total error bound over GF(256). The main GF(16) protocol has one level and a closing stage.
+These tests run `ArkLib.ProofSystem.Whir.Instances.BinaryAffine` over GF(16) and prove
+error bounds over GF(256) with and without a level. The main protocol over each field has one
+level and a closing stage.
 
 ## Main examples
 
-The level folds one row bit of a message of `2 ^ 3` entries committed over the whole field.
-It commits the folded message over a subspace of eight points with a different basis and rate.
+Over GF(16), the level folds one row bit of a message of `2 ^ 3` entries committed over the
+whole field. It commits the folded message over a subspace of eight points with a different
+basis and rate.
 It draws one out-of-domain sample and three positions with replacement, then batches the claims
-with the power schedule. The closing stage draws
-two positions, removes duplicates, then checks the resulting claims in a batch.
+with the power schedule. The closing stage draws two positions, removes duplicates, then checks
+the resulting claims in a batch.
 
 * The bases `1, 2, 4, 8` and `1, 4, 2, 8` are independent. They give different polynomials
   at index two.
@@ -57,6 +59,11 @@ two positions, removes duplicates, then checks the resulting claims in a batch.
   draws and a batched check.
 * `srError256_zero`: for the same parameters, the state-restoration and Fiat–Shamir error
   `whirSRError` at query budget zero is at most `4291 / 4608`.
+* `secureLevel256` certifies a GF(256) code of rate `1/4` with one affine fold at an ordinary
+  level. The level draws eight positions and the closing stage draws four. The error bound
+  `binaryAffineErrorSum` is `6897 / 32768`. `rbrLevel256` gives round-by-round knowledge
+  soundness for this protocol.
+* `srErrorLevel256` bounds the state-restoration error below one at query budget three.
 * The main theorems depend only on standard axioms.
 
 ## References
@@ -811,7 +818,9 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 
 /-- **The state-restoration error over GF(256) with no queries.** At query budget zero, the error
 `whirSRError` of the state-restoration and Fiat–Shamir theorems
-(`binaryAffine_fiatShamir_knowledgeSoundness`) for these parameters is at most `4291 / 4608`. -/
+(`binaryAffine_fiatShamir_knowledgeSoundness`) for these parameters is at most `4291 / 4608`.
+The position node contributes `(7 / 8) ^ 3 = 343 / 512` to both the maximum node error and a
+path sum. Thus `whirSRError` exceeds one for every query budget `Q ≥ 1`. -/
 theorem srError256_zero :
     whirSRError (binaryAffineWhirSpec params256) (binaryAffineBounds params256 7 certs256)
       (binaryAffineErrors params256 7 certs256) 0 ≤ ENNReal.ofReal (4291 / 4608) :=
@@ -821,6 +830,204 @@ theorem srError256_zero :
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms srError256_zero
+
+/-! ## A level with error below one over GF(256) -/
+
+/-- One affine fold followed by eight independent draws. The level batches the folded claim
+and the eight position claims. At closing, the verifier draws four positions, removes
+duplicates and checks the remaining positions directly. -/
+def levelParams256 : BinaryAffineParams (ConcreteBTField 3) 1 domain256 where
+  kf := 0
+  nf := 1
+  Nf := domain256
+  levels := .cons (N₀ := domain256) (N₁ := domain256) .affine
+    { cfgNoOod with queries := 8, arity := 9 } (.nil domain256)
+  closeMode := .affine
+  close := { cfgClose with queries := 4, checkMode := .direct }
+
+/-- The input word needs six agreements and the folded word needs seven. The new commitment
+needs five. The input and the new commitment each have at most one candidate. -/
+def levelCert256 : BinaryAffineLevelCert := ⟨5, [⟨5, 1, 1, 1⟩], [1], 1⟩
+
+/-- The ordinary level performs the only fold. -/
+def levelCerts256 : BinaryAffineCerts levelParams256 where
+  levels := (levelCert256, ())
+  close := ⟨[], []⟩
+
+-- Constant rows leave room for the affine shift to degree one.
+example : BinaryAffineComplete levelParams256 1 :=
+  ⟨2, ⟨2, by decide, by decide, by decide, rfl⟩, by decide, trivial⟩
+
+private theorem levelSecure256 : BinaryAffineSecure levelParams256 6 levelCerts256 := by
+  have hn : Fintype.card domain256.D.carrier = 8 := Fintype.card_fin 8
+  refine ⟨⟨⟨?_, ?_, ?_, ?_, ?_, fun _ => le_rfl⟩, trivial⟩, ⟨?_, ?_, ?_⟩⟩
+  · rw [hn]
+    decide
+  · rw [hn]
+    decide
+  · intro j hj
+    rw [hn]
+    exact BinaryAffineLevelCert.freeThresholdParams_of_checkRounds (cert := levelCert256)
+      (by decide +kernel) j hj
+  · intro j hj
+    rw [hn, Nat.lt_one_iff.mp hj]
+    exact ListBoundCert.unique (by decide) (by decide) (by decide)
+  · rw [hn]
+    exact ListBoundCert.unique (by decide) (by decide) (by decide)
+  · change 2 ^ 1 ≤ Fintype.card domain256.D.carrier
+    rw [hn]
+    decide
+  · intro j hj
+    exact absurd hj (Nat.not_lt_zero j)
+  · intro j hj
+    exact absurd hj (Nat.not_lt_zero j)
+
+/-- The fold costs `577 / 256²` and the claim and batch cost `2 / 256` and `8 / 256`.
+The two miss bounds are `(6 / 8) ^ 8` and `(4 / 8) ^ 4`. -/
+private theorem levelTotal256 :
+    binaryAffineErrorSum levelParams256 6 levelCerts256 = ENNReal.ofReal (6897 / 32768) := by
+  have hq : Fintype.card (ConcreteBTField 3) = 256 := (getBTFResult 3).fieldFintypeCard
+  have hn : Fintype.card domain256.D.carrier = 8 := Fintype.card_fin 8
+  change binaryAffineLevelErrorSum (k' := 0) (c' := 1) .affine 1 domain256
+    { cfgNoOod with queries := 8, arity := 9 } 6 levelCert256 + 0 +
+    binaryAffineCloseErrorSum .affine 0 domain256 levelParams256.close 5 levelCerts256.close = _
+  simp only [binaryAffineLevelErrorSum, binaryAffineCloseErrorSum, hn, hq, Fin.sum_univ_one,
+    Finset.univ_eq_empty, Finset.sum_empty, Fin.val_zero, Nat.cast_ofNat, _root_.add_zero,
+    _root_.zero_add]
+  change 0 + (affineCountError 256 8 1 7 ⟨5, 1, 1, 1⟩ + (1 : ℝ≥0∞) * 2 / 256) + 0 +
+    binaryAffineMissErr 8 8 6 + binaryAffineBatchErr 256 9 1 + (binaryAffineMissErr 8 4 4 + 0) = _
+  have count : freeAffineCount 256 8 1 7 1 1 5 = 577 := by decide +kernel
+  have claim : (1 : ℝ≥0∞) * 2 / 256 = ENNReal.ofReal (2 / 256) := by
+    rw [ENNReal.ofReal_div_of_pos (by norm_num)]
+    norm_num
+  rw [claim]
+  norm_num [affineCountError, count, binaryAffineMissErr, binaryAffineBatchErr,
+    ← ENNReal.ofReal_add]
+
+/-- The ordinary level and closing stage meet the security hypotheses with total error
+below one. Unique decoding at five agreements lets the level omit out-of-domain sampling. -/
+theorem secureLevel256 :
+    BinaryAffineSecure levelParams256 6 levelCerts256 ∧
+      binaryAffineErrorSum levelParams256 6 levelCerts256 < 1 :=
+  ⟨levelSecure256, levelTotal256.trans_lt (ENNReal.ofReal_lt_one.mpr (by norm_num))⟩
+
+/-- info: 'WhirBinaryAffineTest.secureLevel256'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms secureLevel256
+
+/-- Uniformly sample GF(256) by drawing its eight bits. -/
+local instance g256Sampleable : SampleableType (ConcreteBTField 3) :=
+  SampleableType.ofEquiv (α := Fin 256)
+    ⟨fun i => ConcreteBTField.ofBitVec (BitVec.ofFin i), fun x => x.toBitVec.toFin,
+      fun _ => rfl, fun _ => rfl⟩
+
+/-- Round-by-round knowledge soundness for the ordinary level and its closing stage.
+The node errors sum to less than one on every path. -/
+theorem rbrLevel256 :
+    (oracleVerifier (binaryAffineWhir levelParams256)).rbrKnowledgeSoundness
+      (whirInRel domain256.code 1 6) (fun _ _ => whirOutRel .direct)
+      (whirRbrError (binaryAffineWhirSpec levelParams256)
+        (binaryAffineBounds levelParams256 6 levelCerts256)
+        (binaryAffineErrors levelParams256 6 levelCerts256)) ∧
+    ∀ p, ∑ c ∈ challengeNodesOn oracleRoles (whirSpec (binaryAffineWhirSpec levelParams256)) p,
+      whirRbrError (binaryAffineWhirSpec levelParams256)
+        (binaryAffineBounds levelParams256 6 levelCerts256)
+        (binaryAffineErrors levelParams256 6 levelCerts256) c < 1 :=
+  ⟨binaryAffine_rbrKnowledgeSoundness _ _ _ secureLevel256.1,
+    fun path => (binaryAffineRbrError_sum_le _ _ _ path).trans_lt secureLevel256.2⟩
+
+/-- info: 'WhirBinaryAffineTest.rbrLevel256'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms rbrLevel256
+
+/-! ## State restoration with a positive query budget -/
+
+open PFunctor Interaction.TwoParty.Lens
+
+/-- At every node there is at least one branch, even after an arbitrary public message. -/
+private def HasBranches : OracleProtocolSpec → Prop
+  | .pure _ => True
+  | .liftBind a next => Nonempty (OraclePoly.B a) ∧ ∀ b, HasBranches (next b)
+
+/-- When every prefix extends to a path, some path sum bounds each challenge charge. -/
+private theorem node_le_pathSum (p : OracleProtocolSpec) (h : HasBranches p)
+    (ε : ChallengeNode oracleRoles p → ℝ≥0∞) :
+    Nonempty (FreeM.Path p) ∧ ∀ c, ∃ path : FreeM.Path p,
+      ε c ≤ ∑ d ∈ challengeNodesOn oracleRoles p path, ε d := by
+  induction p using FreeM.rec with
+  | pure _ => exact ⟨⟨⟨⟩⟩, fun c => c.val.elim⟩
+  | liftBind a next ih =>
+    rw [HasBranches] at h
+    have sub := fun b => ih b (h.2 b) (fun c => ε ⟨.inr ⟨b, c.val⟩, c.property⟩)
+    obtain ⟨b⟩ := h.1
+    obtain ⟨t⟩ := (sub b).1
+    refine ⟨⟨⟨b, t⟩⟩, ?_⟩
+    rintro ⟨(_ | ⟨x, n⟩), hc⟩
+    · change owner oracleRoles a = .receiver at hc
+      refine ⟨⟨b, t⟩, ?_⟩
+      rw [sum_challengeNodesOn_receiver hc]
+      exact le_add_of_nonneg_right (by positivity)
+    · obtain ⟨u, hu⟩ := (sub x).2 ⟨n, hc⟩
+      refine ⟨⟨x, u⟩, ?_⟩
+      cases ha : owner oracleRoles a with
+      | sender => rw [sum_challengeNodesOn_sender ha]; exact hu
+      | receiver =>
+        rw [sum_challengeNodesOn_receiver ha]
+        exact hu.trans (le_add_of_nonneg_left (by positivity))
+
+/-- The only public messages that select a branch are the four fold scalars and the
+closing coefficients. The prover can send zeros at either node. -/
+private theorem levelBranches256 :
+    HasBranches (whirSpec (binaryAffineWhirSpec levelParams256)) := by
+  refine ⟨⟨()⟩, fun _ => ⟨⟨⟨0, 0, 0, 0⟩⟩, fun _ => ⟨⟨()⟩, fun _ => ?_⟩⟩⟩
+  refine ⟨⟨()⟩, fun _ => ⟨⟨()⟩, fun _ => ⟨⟨()⟩, fun _ => ?_⟩⟩⟩
+  exact ⟨⟨fun _ => 0⟩, fun _ => ⟨⟨()⟩, fun _ => trivial⟩⟩
+
+/-- With three state-restoration queries, the largest node error counts three times
+and the largest path sum once. Each is at most `6897 / 32768`. -/
+theorem srErrorLevel256 :
+    whirSRError (binaryAffineWhirSpec levelParams256)
+      (binaryAffineBounds levelParams256 6 levelCerts256)
+      (binaryAffineErrors levelParams256 6 levelCerts256) 3 < 1 := by
+  have nodes := node_le_pathSum _ levelBranches256
+    (whirRbrError (binaryAffineWhirSpec levelParams256)
+      (binaryAffineBounds levelParams256 6 levelCerts256)
+      (binaryAffineErrors levelParams256 6 levelCerts256))
+  have bound := binaryAffine_whirSRError_le levelParams256 6 levelCerts256 3
+  refine bound.trans_lt (lt_of_le_of_lt (b := (3 : ℝ≥0∞) *
+    binaryAffineErrorSum levelParams256 6 levelCerts256 +
+    binaryAffineErrorSum levelParams256 6 levelCerts256) ?_ ?_)
+  · refine add_le_add (mul_le_mul' le_rfl (iSup_le fun c => ?_)) le_rfl
+    obtain ⟨p, hp⟩ := nodes.2 c
+    exact hp.trans (binaryAffineRbrError_sum_le levelParams256 6 levelCerts256 p)
+  · rw [levelTotal256, show (3 : ℝ≥0∞) = 2 + 1 by norm_num, add_mul, two_mul, one_mul]
+    norm_num [← ENNReal.ofReal_add, ENNReal.ofReal_lt_one]
+
+/-- info: 'WhirBinaryAffineTest.srErrorLevel256'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms srErrorLevel256
+
+/-- info: 'WhirBinaryAffineTest.levelParams256'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms levelParams256
+
+/-- info: 'WhirBinaryAffineTest.levelCert256' does not depend on any axioms -/
+#guard_msgs in
+#print axioms levelCert256
+
+/-- info: 'WhirBinaryAffineTest.levelCerts256'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms levelCerts256
+
+/-- info: 'WhirBinaryAffineTest.g256Sampleable'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms g256Sampleable
 
 /-! ## Hypotheses and certificates -/
 
