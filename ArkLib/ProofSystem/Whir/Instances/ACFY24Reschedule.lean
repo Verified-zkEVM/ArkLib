@@ -879,14 +879,10 @@ private theorem oodBlock_counted {b : ℕ} {Chal Idx : Type} (P : OutOfDomainSam
   rintro ⟨cls, o⟩ w ⟨hcls, hi⟩ obs hobs
   dsimp only at hcls hi
   subst hcls
-  obtain ⟨hok, hhold, -⟩ := oodBlock_perfectlyComplete (B := B) P s idx (fun _ _ => True)
-    ([], o) w ⟨by simp [AllHold], trivial⟩ obs hobs
-  simp only [jointRun, oodBlock, withInputOracles, jointRunAux_challenge, jointRunAux_send,
-    liftUnif_pure, pure_bind, jointRunAux_finish, simulateQ_pure, mem_support_bind_iff,
-    mem_support_pure_iff] at hobs
-  obtain ⟨z, -, rfl⟩ := hobs
-  refine ⟨hok, hhold, ?_, hi⟩
-  simp [oodBlockClaims, oodClaims, List.sum_replicate]
+  obtain ⟨hok, hhold, _, ⟨rfl, hinv⟩, -, hlen⟩ :=
+    oodBlock_perfectlyComplete (B := B) P s idx (fun xs d m => xs = [] ∧ inv d m)
+      ([], o) w ⟨by simp [AllHold], rfl, hi⟩ obs hobs
+  exact ⟨hok, hhold, by simpa using hlen, hinv⟩
 
 /-- An honest level of the paired schedule records the folds, the samples and the draw. The
 actual claim `a` holds on the folded message, and the folds give the preview claim `cl` the
@@ -1030,10 +1026,11 @@ private theorem finishClose_complete (D : SmoothCosetFftDomain (k + n) F) (t : �
   have hre : (acfy24CloseSpec (c := c) D t).rejoin m = m := by
     funext i
     exact dite_eq_left i.isLt
-  refine PerfectlyComplete.bind_at (readColumns_counted (Round F n c) (fun y => foldedDomain D y)
-    (foldedCode D c) k (OracleMap.id _) ⟨fs.history, List.ofFn pos, none, []⟩ w m)
-    ⟨rfl, hlen, hcons, by simp [AllHold], by simp⟩ ?_
-  rintro rs d v ⟨hcls, -, hd, hv⟩
+  refine PerfectlyComplete.bind_at (readColumnsWord_perfectlyComplete (Round F n c)
+    (fun y => foldedDomain D y) (foldedCode D c) k (fun _ d v => d = w ∧ v = m))
+    (x := ⟨fs.history, List.ofFn pos, none, []⟩)
+    ⟨⟨hlen, hcons, by simp [AllHold], by simp⟩, rfl, rfl⟩ ?_
+  rintro rs d v ⟨hcls, _, ⟨hd, hv⟩, -⟩
   dsimp only at hd hv
   subst d v
   refine PerfectlyComplete.bind_at (finalCheck_perfectlyComplete (B := Word F n k) (W := Msg F c)
