@@ -162,7 +162,7 @@ private theorem map_scaleEquiv_volume {w : ι → ℝ} (hw : ∀ i, 0 < w i) :
     exact Finset.prod_ne_zero_iff.mpr fun i _ ↦ (hw i).ne'
   have hfun : ⇑(scaleEquiv hw) = ⇑(Matrix.diagonal w).mulVecLin := by
     funext u i
-    simp [scaleEquiv, Matrix.mulVecLin_apply, Matrix.mulVec_diagonal]
+    simp [scaleEquiv, Matrix.mulVec_diagonal]
   rw [hfun, Real.map_matrix_volume_pi_eq_smul_volume_pi hdet, Matrix.det_diagonal,
     abs_of_pos (inv_pos.mpr (Finset.prod_pos fun i _ ↦ hw i))]
 
@@ -263,7 +263,7 @@ theorem volume_real_weightedSimplex_add_le_mul_exp {w : ι → ℝ} (hw : ∀ i,
       W ^ Fintype.card ι * Real.exp (Fintype.card ι * r / W) := by
     calc (W + r) ^ Fintype.card ι ≤ (W * Real.exp (r / W)) ^ Fintype.card ι :=
           pow_le_pow_left₀ hr hbase _
-      _ = _ := by rw [mul_pow, ← Real.exp_nat_mul, mul_div_assoc]
+      _ = _ := by rw [mul_pow, ← Real.exp_natCast_mul, mul_div_assoc]
   have hden : 0 < (Fintype.card ι).factorial * ∏ i, w i := by
     have := Finset.prod_pos fun i (_ : i ∈ Finset.univ) ↦ hw i
     positivity

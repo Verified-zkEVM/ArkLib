@@ -85,8 +85,8 @@ abbrev IntersectionRow (H : ι → Finset (Fin (s + 1))) : Type _ :=
 noncomputable def intersectionMatrix (R : Type*) [CommRing R] (H : ι → Finset (Fin (s + 1)))
     (k : ℕ) : Matrix (IntersectionRow H) (Fin s × Fin k) (MvPolynomial ι R) :=
   Matrix.of fun r c ↦
-    (if (H r.1.1).min = c.1.castSucc then MvPolynomial.X r.1.1 ^ (c.2 : ℕ) else 0) -
-      if r.1.2 = c.1.castSucc then MvPolynomial.X r.1.1 ^ (c.2 : ℕ) else 0
+    (if (H r.val.1).min = c.1.castSucc then MvPolynomial.X r.val.1 ^ (c.2 : ℕ) else 0) -
+      if r.val.2 = c.1.castSucc then MvPolynomial.X r.val.1 ^ (c.2 : ℕ) else 0
 
 /-- `H` is rigid for degree `k` at `α` if the intersection matrix of `H` for degree `k` has full
 column rank at `α`, the term [AGL24] uses. We state it in polynomial form: every tuple of
@@ -100,16 +100,16 @@ variable {R K : Type*} [CommRing R] {H : ι → Finset (Fin (s + 1))}
 
 theorem intersectionMatrix_apply (r : IntersectionRow H) (c : Fin s × Fin k) :
     intersectionMatrix R H k r c =
-      (if (H r.1.1).min = c.1.castSucc then MvPolynomial.X r.1.1 ^ (c.2 : ℕ) else 0) -
-        if r.1.2 = c.1.castSucc then MvPolynomial.X r.1.1 ^ (c.2 : ℕ) else 0 :=
+      (if (H r.val.1).min = c.1.castSucc then MvPolynomial.X r.val.1 ^ (c.2 : ℕ) else 0) -
+        if r.val.2 = c.1.castSucc then MvPolynomial.X r.val.1 ^ (c.2 : ℕ) else 0 :=
   rfl
 
 /-- A row of the intersection matrix depends only on its edge: a row of `H'` whose edge is also an
 edge of `H` is a row of `H` with the same entries. With `H'` equal to `H` off a set of emptied
 edges, the intersection matrix of `H'` is that of `H` with the rows of those edges deleted. -/
 theorem intersectionMatrix_apply_of_eq {H' : ι → Finset (Fin (s + 1))} (r : IntersectionRow H')
-    (h : H' r.1.1 = H r.1.1) (c : Fin s × Fin k) :
-    intersectionMatrix R H' k r c = intersectionMatrix R H k ⟨r.1, h ▸ r.2⟩ c := by
+    (h : H' r.val.1 = H r.val.1) (c : Fin s × Fin k) :
+    intersectionMatrix R H' k r c = intersectionMatrix R H k ⟨r.val, h ▸ r.property⟩ c := by
   simp only [intersectionMatrix_apply, h]
 
 /-- Relabelling the variables along `e` maps the row `(i, u)` of the intersection matrix of
@@ -117,7 +117,7 @@ theorem intersectionMatrix_apply_of_eq {H' : ι → Finset (Fin (s + 1))} (r : I
 theorem rename_intersectionMatrix_apply {ι' : Type*} (e : ι → ι') (H : ι' → Finset (Fin (s + 1)))
     (r : IntersectionRow (H ∘ e)) (c : Fin s × Fin k) :
     MvPolynomial.rename e (intersectionMatrix R (H ∘ e) k r c) =
-      intersectionMatrix R H k ⟨(e r.1.1, r.1.2), r.2⟩ c := by
+      intersectionMatrix R H k ⟨(e r.val.1, r.val.2), r.property⟩ c := by
   simp only [intersectionMatrix_apply, Function.comp_apply]
   split_ifs <;> simp
 
@@ -125,7 +125,7 @@ theorem rename_intersectionMatrix_apply {ι' : Type*} (e : ι → ι') (H : ι' 
 edges with `H (e i) = H i` for all `i`. -/
 def IntersectionRow.relabel (e : Equiv.Perm ι) (he : ∀ i, H (e i) = H i)
     (x : IntersectionRow H) : IntersectionRow H :=
-  ⟨(e x.1.1, x.1.2), by simpa only [he] using x.2⟩
+  ⟨(e x.val.1, x.val.2), by simpa only [he] using x.property⟩
 
 /-- Relabelling the rows of a square submatrix of the intersection matrix along a permutation `e`
 of the edges with `H (e i) = H i` renames its determinant along `e`. -/
@@ -175,8 +175,8 @@ the values at `α i` of the polynomials of `v` at the least vertex of `H i` and 
 private theorem mulVec_map_aeval_apply [Algebra R K] (α : ι → K) (v : Fin s × Fin k → K)
     (r : IntersectionRow H) :
     ((intersectionMatrix R H k).map (MvPolynomial.aeval α) *ᵥ v) r =
-      (tupleOfVec v ((H r.1.1).min' ⟨_, r.2.1⟩)).eval (α r.1.1) -
-        (tupleOfVec v r.1.2).eval (α r.1.1) := by
+      (tupleOfVec v ((H r.val.1).min' ⟨_, r.property.1⟩)).eval (α r.val.1) -
+        (tupleOfVec v r.val.2).eval (α r.val.1) := by
   obtain ⟨⟨i, u⟩, hu, -⟩ := r
   rw [← sum_ite_eq_eval_tupleOfVec, ← sum_ite_eq_eval_tupleOfVec, ← Finset.sum_sub_distrib]
   refine Finset.sum_congr rfl fun c _ ↦ ?_
@@ -222,7 +222,7 @@ theorem isRigid_iff_mulVec_injective [Algebra R K] {α : ι → K} :
         rw [LinearEquiv.symm_apply_apply]
     have hv := h v (funext fun r ↦ by
       rw [Pi.zero_apply, mulVec_map_aeval_apply, hfv]
-      exact sub_eq_zero.2 (hagree _ _ (Finset.min'_mem _ _) _ r.2.1))
+      exact sub_eq_zero.2 (hagree _ _ (Finset.min'_mem _ _) _ r.property.1))
     funext j
     rw [← hfv, hv]
     cases j using Fin.lastCases with
@@ -270,9 +270,9 @@ theorem degreeOf_det_submatrix_le (ρ : Fin s × Fin k → IntersectionRow H) (i
     rw [Matrix.det_zero_of_row_eq hne (funext fun c ↦ by simp [hab])]
     simp
   have hentry (r : IntersectionRow H) (c : Fin s × Fin k) :
-      (intersectionMatrix R H k r c).degreeOf i ≤ if r.1.1 = i then k - 1 else 0 := by
-    have hX : ((MvPolynomial.X r.1.1 : MvPolynomial ι R) ^ (c.2 : ℕ)).degreeOf i ≤
-        if r.1.1 = i then k - 1 else 0 := by
+      (intersectionMatrix R H k r c).degreeOf i ≤ if r.val.1 = i then k - 1 else 0 := by
+    have hX : ((MvPolynomial.X r.val.1 : MvPolynomial ι R) ^ (c.2 : ℕ)).degreeOf i ≤
+        if r.val.1 = i then k - 1 else 0 := by
       split_ifs with hri
       · rw [MvPolynomial.X_pow_eq_monomial, MvPolynomial.degreeOf_le_iff]
         intro d hd
@@ -283,16 +283,16 @@ theorem degreeOf_det_submatrix_le (ρ : Fin s × Fin k → IntersectionRow H) (i
     rw [intersectionMatrix_apply]
     refine (MvPolynomial.degreeOf_sub_le _ _ _).trans (max_le ?_ ?_) <;>
       split_ifs <;> simp_all
-  have hcard (σ : Equiv.Perm (Fin s × Fin k)) : #{c | (ρ (σ c)).1.1 = i} ≤ s := by
-    rcases Finset.eq_empty_or_nonempty {c | (ρ (σ c)).1.1 = i} with h0 | ⟨c₀, hc₀⟩
+  have hcard (σ : Equiv.Perm (Fin s × Fin k)) : #{c | (ρ (σ c)).val.1 = i} ≤ s := by
+    rcases Finset.eq_empty_or_nonempty {c | (ρ (σ c)).val.1 = i} with h0 | ⟨c₀, hc₀⟩
     · simp [h0]
-    have hne : (H i).Nonempty := ⟨_, (Finset.mem_filter.1 hc₀).2 ▸ (ρ (σ c₀)).2.1⟩
-    calc #{c | (ρ (σ c)).1.1 = i}
+    have hne : (H i).Nonempty := ⟨_, (Finset.mem_filter.1 hc₀).2 ▸ (ρ (σ c₀)).property.1⟩
+    calc #{c | (ρ (σ c)).val.1 = i}
         ≤ #(univ.erase ((H i).min' hne)) := by
-          refine Finset.card_le_card_of_injOn (fun c ↦ (ρ (σ c)).1.2) (fun c hc ↦ ?_)
+          refine Finset.card_le_card_of_injOn (fun c ↦ (ρ (σ c)).val.2) (fun c hc ↦ ?_)
             fun c hc c' hc' hcc' ↦ ?_
           · have hci := (Finset.mem_filter.1 hc).2
-            have hr := (ρ (σ c)).2.2
+            have hr := (ρ (σ c)).property.2
             rw [hci, ← Finset.coe_min' hne] at hr
             exact Finset.mem_erase.2 ⟨fun h ↦ hr (congrArg _ h.symm), mem_univ _⟩
           · have hci := (Finset.mem_filter.1 (Finset.mem_coe.1 hc)).2

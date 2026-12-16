@@ -155,7 +155,8 @@ example : degreeOf 0 (X 0 ^ 2 : MvPolynomial (Fin 2) ℚ) ≤ 2 ∧
   exact ⟨degreeOf_le_div_of_mem_restrictWeightAtMost hmem (by norm_num), hmem⟩
 
 example :
-    (aeval ![(X 0 * X 1 : MvPolynomial (Fin 2) ℚ), X 0 ^ 2] (X 0 * X 1)).IsWeightedHomogeneous
+    (aeval ![(X 0 * X 1 : MvPolynomial (Fin 2) ℚ), X 0 ^ 2]
+      (X 0 * X 1 : MvPolynomial (Fin 2) ℚ)).IsWeightedHomogeneous
       (fun _ ↦ (1 : ℕ)) 4 := by
   have hφ : (X 0 * X 1 : MvPolynomial (Fin 2) ℚ).IsWeightedHomogeneous (fun _ ↦ (2 : ℕ)) 4 :=
     (isWeightedHomogeneous_X ℚ _ 0).mul (isWeightedHomogeneous_X ℚ _ 1)
@@ -171,10 +172,10 @@ example : (filterSupport (fun e : Fin 2 →₀ ℕ => 0 < e 0)
   exact ((((hX 0).pow 2).add ((hX 0).mul (hX 1))).add ((hX 1).pow 2)).filterSupport _
 
 example : weightedTruncation (fun _ : Unit ↦ 1) 3
-    (aeval (fun _ : Unit ↦ X () ^ 2)
+    (aeval (fun _ : Unit ↦ (X () ^ 2 : MvPolynomial Unit ℚ))
       (weightedTruncation (fun _ : Unit ↦ 2) 3 (X () : MvPolynomial Unit ℚ))) =
     weightedTruncation (fun _ : Unit ↦ 1) 3
-      (aeval (fun _ : Unit ↦ X () ^ 2) (X () : MvPolynomial Unit ℚ)) := by
+      (aeval (fun _ : Unit ↦ (X () ^ 2 : MvPolynomial Unit ℚ)) (X () : MvPolynomial Unit ℚ)) := by
   exact weightedTruncation_aeval_weightedTruncation
     (fun _ ↦ pow_mem_restrictWeightedOrder
       (X_mem_restrictWeightedOrder (R := ℚ) (fun _ : Unit ↦ 1) () le_rfl) 2) 3 (X ())
@@ -187,7 +188,7 @@ example : weightedTruncation (fun _ : Fin 1 => 1) 3
         (1 + X 0 + X 0 ^ 2 : MvPolynomial (Fin 1) ℚ)) := by
   apply weightedTruncation_mapExponents
   intro e
-  simp [Finsupp.weight_eq_sum, smul_eq_mul]
+  simp [Finsupp.weight_eq_sum]
   omega
 
 /-! ### Separate-variable degree bound -/

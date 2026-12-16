@@ -456,22 +456,22 @@ theorem firstOrderOriginGradedSliceMatrix_mulVec_coeff
     (e : Fin (min (m - s) (t + 1))) (Q : firstOrderSpace R D A m M μ) :
     (firstOrderOriginGradedSliceMatrixOver R D A m M s t *ᵥ
         (fun q ↦ mvCoeff
-          (firstOrderGradedSourceColumn D A m M s t q).exponent Q.1)) e =
+          (firstOrderGradedSourceColumn D A m M s t q).exponent Q.val)) e =
       mvCoeff (firstOrderGradedTargetExponent s t e)
-        (localConstraintAt m 0 0 Q.1) := by
+        (localConstraintAt m 0 0 Q.val) := by
   classical
   let V := firstOrderSpace R D A m M μ
   let target := firstOrderGradedTargetExponent s t e
   let lhs : V →ₗ[R] R := {
     toFun := fun P ↦ ∑ q, firstOrderOriginGradedSliceMatrixOver R D A m M s t e q *
-      mvCoeff (firstOrderGradedSourceColumn D A m M s t q).exponent P.1
+      mvCoeff (firstOrderGradedSourceColumn D A m M s t q).exponent P.val
     map_add' := by
       intro P R
-      simp [Submodule.coe_add, AddMonoidAlgebra.coeff_add, Finsupp.add_apply,
-        mul_add, Finset.sum_add_distrib]
+      simp [Submodule.coe_add, AddMonoidAlgebra.coeff_add, mul_add,
+        Finset.sum_add_distrib]
     map_smul' := by
       intro a P
-      simp only [Submodule.coe_smul_of_tower, MvPolynomial.coeff_smul,
+      simp only [Submodule.coe_smul_of_tower, AddMonoidAlgebra.coeff_smul, smul_apply,
         RingHom.id_apply, smul_eq_mul, Finset.mul_sum]
       apply Finset.sum_congr rfl
       intro q _
@@ -482,17 +482,17 @@ theorem firstOrderOriginGradedSliceMatrix_mulVec_coeff
     let b := firstOrderSpaceBasis R D A m M μ
     apply b.ext
     intro u
-    let c := SourceColumn.ofExponent u.1
-    have hcExp : c.exponent = u.1 := SourceColumn.exponent_ofExponent u.1
+    let c := SourceColumn.ofExponent u.val
+    have hcExp : c.exponent = u.val := SourceColumn.exponent_ofExponent u.val
     have hc : c.exponent ∈ firstOrderExponents D A m M μ := by
       rw [hcExp]
-      exact u.2
-    have hb : (b u).1 = c.polynomial := by
+      exact u.property
+    have hb : (b u).val = c.polynomial := by
       change (MvPolynomial.basisRestrictSupport R
         (↑(firstOrderExponents D A m M μ) : Set (JetVariable 1 →₀ ℕ)) u :
           DifferentialPolynomial R 1) = c.polynomial
       rw [MvPolynomial.coe_basisRestrictSupport_apply]
-      change MvPolynomial.monomial u.1 (1 : R) =
+      change MvPolynomial.monomial u.val (1 : R) =
         MvPolynomial.monomial c.exponent (1 : R)
       rw [hcExp]
     by_cases hslice : c.x + c.y₀ = s ∧ totalJetDegree c.exponent = t
@@ -506,12 +506,12 @@ theorem firstOrderOriginGradedSliceMatrix_mulVec_coeff
       change lhs (b u) = rhs (b u)
       rw [show lhs (b u) = ∑ q', mvCoeff
             (firstOrderGradedSourceColumn D A m M
-              (c.x + c.y₀) (totalJetDegree c.exponent) q').exponent (b u).1 *
+              (c.x + c.y₀) (totalJetDegree c.exponent) q').exponent (b u).val *
             firstOrderOriginGradedSliceMatrixOver R D A m M
               (c.x + c.y₀) (totalJetDegree c.exponent) e q' by
           simp [lhs, mul_comm],
         show rhs (b u) = mvCoeff target
-            (localConstraintAt m 0 0 (b u).1) by rfl]
+            (localConstraintAt m 0 0 (b u).val) by rfl]
       rw [Finset.sum_eq_single q]
       · rw [hb]
         have hexponent := congrArg SourceColumn.exponent hq
@@ -525,7 +525,7 @@ theorem firstOrderOriginGradedSliceMatrix_mulVec_coeff
         simp [target, SourceColumn.polynomial, hexponent]
       · intro q' _ hq'
         have hne : (firstOrderGradedSourceColumn D A m M
-            (c.x + c.y₀) (totalJetDegree c.exponent) q').exponent ≠ u.1 := by
+            (c.x + c.y₀) (totalJetDegree c.exponent) q').exponent ≠ u.val := by
           intro heq
           have hcol : firstOrderGradedSourceColumn D A m M
               (c.x + c.y₀) (totalJetDegree c.exponent) q' = c := by
@@ -535,7 +535,7 @@ theorem firstOrderOriginGradedSliceMatrix_mulVec_coeff
             (c.x + c.y₀) (totalJetDegree c.exponent)) (hcol.trans hq.symm))
         have hcoeff : mvCoeff
             (firstOrderGradedSourceColumn D A m M
-              (c.x + c.y₀) (totalJetDegree c.exponent) q').exponent (b u).1 = 0 := by
+              (c.x + c.y₀) (totalJetDegree c.exponent) q').exponent (b u).val = 0 := by
           have hne' : (firstOrderGradedSourceColumn D A m M
               (c.x + c.y₀) (totalJetDegree c.exponent) q').exponent ≠ c.exponent := by
             intro heq
@@ -550,18 +550,18 @@ theorem firstOrderOriginGradedSliceMatrix_mulVec_coeff
         exact (hqmem (Finset.mem_univ q)).elim
     · change lhs (b u) = rhs (b u)
       rw [show lhs (b u) = ∑ q, mvCoeff
-            (firstOrderGradedSourceColumn D A m M s t q).exponent (b u).1 *
+            (firstOrderGradedSourceColumn D A m M s t q).exponent (b u).val *
             firstOrderOriginGradedSliceMatrixOver R D A m M s t e q by
           simp [lhs, mul_comm],
         show rhs (b u) = mvCoeff target
-            (localConstraintAt m 0 0 (b u).1) by rfl]
+            (localConstraintAt m 0 0 (b u).val) by rfl]
       have hlhs : (∑ q,
           mvCoeff
-              (firstOrderGradedSourceColumn D A m M s t q).exponent (b u).1 *
+              (firstOrderGradedSourceColumn D A m M s t q).exponent (b u).val *
             firstOrderOriginGradedSliceMatrixOver R D A m M s t e q) = 0 := by
         apply Finset.sum_eq_zero
         intro q _
-        have hne : (firstOrderGradedSourceColumn D A m M s t q).exponent ≠ u.1 := by
+        have hne : (firstOrderGradedSourceColumn D A m M s t q).exponent ≠ u.val := by
           intro heq
           have hcol : firstOrderGradedSourceColumn D A m M s t q = c := by
             apply SourceColumn.exponent_injective
@@ -571,7 +571,7 @@ theorem firstOrderOriginGradedSliceMatrix_mulVec_coeff
           exact ⟨firstOrderGradedSourceColumn_x_add_y₀ D A m M s t q,
             firstOrderGradedSourceColumn_totalJetDegree D A m M s t q⟩
         have hcoeff : mvCoeff
-            (firstOrderGradedSourceColumn D A m M s t q).exponent (b u).1 = 0 := by
+            (firstOrderGradedSourceColumn D A m M s t q).exponent (b u).val = 0 := by
           have hne' : (firstOrderGradedSourceColumn D A m M s t q).exponent ≠
               c.exponent := by
             intro heq
@@ -736,15 +736,15 @@ theorem firstOrderOriginGradedBaseSelectedMatrix_mulVec_coeff
     (Q : firstOrderSpace R D A m M μ) :
     firstOrderOriginGradedBaseSelectedMatrix F R D A m M s t *ᵥ
         (fun q ↦ mvCoeff
-          (firstOrderGradedSourceColumn D A m M s t q).exponent Q.1) =
+          (firstOrderGradedSourceColumn D A m M s t q).exponent Q.val) =
       fun i ↦ mvCoeff
         (firstOrderGradedTargetExponent s t
           (firstOrderOriginGradedSelectedRow F D A m M s t i))
-        (localConstraintAt m 0 0 Q.1) := by
+        (localConstraintAt m 0 0 Q.val) := by
   funext i
   change (firstOrderOriginGradedSliceMatrixOver R D A m M s t *ᵥ
       (fun q ↦ mvCoeff
-        (firstOrderGradedSourceColumn D A m M s t q).exponent Q.1))
+        (firstOrderGradedSourceColumn D A m M s t q).exponent Q.val))
       (firstOrderOriginGradedSelectedRow F D A m M s t i) = _
   exact firstOrderOriginGradedSliceMatrix_mulVec_coeff D A m M μ s t hD _ Q
 
@@ -760,8 +760,8 @@ theorem firstOrderOriginGradedSelectedCoefficients_eq_zero_iff
       mvCoeff
         (firstOrderGradedTargetExponent s.val t.val
           (firstOrderOriginGradedSelectedRow F D A m M s.val t.val i))
-        (localConstraintAt m 0 0 Q.1) = 0) ↔
-      localConstraintAt m 0 0 Q.1 = 0 := by
+        (localConstraintAt m 0 0 Q.val) = 0) ↔
+      localConstraintAt m 0 0 Q.val = 0 := by
   classical
   constructor
   · intro hselected
@@ -786,7 +786,7 @@ theorem firstOrderOriginGradedSelectedCoefficients_eq_zero_iff
         simpa [s, t, eIndex] using firstOrderGradedTargetExponent_of_local e
       let v : Fin (firstOrderGradedSourceCount D A m M s.val t) → R :=
         fun q ↦ mvCoeff
-          (firstOrderGradedSourceColumn D A m M s.val t q).exponent Q.1
+          (firstOrderGradedSourceColumn D A m M s.val t q).exponent Q.val
       by_cases ht : t ≤ μ
       · let tIndex : Fin (μ + 1) := ⟨t, by omega⟩
         have hcompressed : firstOrderOriginGradedBaseSelectedMatrix
@@ -808,9 +808,9 @@ theorem firstOrderOriginGradedSelectedCoefficients_eq_zero_iff
           apply Classical.byContradiction
           intro hcoeff
           have hmem :
-              (firstOrderGradedSourceColumn D A m M s.val t q).exponent ∈ Q.1.support :=
+              (firstOrderGradedSourceColumn D A m M s.val t q).exponent ∈ Q.val.support :=
             MvPolynomial.mem_support_iff.mpr hcoeff
-          have hbound := (mem_firstOrderSpace_iff.mp Q.2 _ hmem).2.1
+          have hbound := (mem_firstOrderSpace_iff.mp Q.property _ hmem).2.1
           rw [firstOrderGradedSourceColumn_totalJetDegree] at hbound
           exact ht hbound
         have hcoeff := firstOrderOriginGradedSliceMatrix_mulVec_coeff
@@ -820,7 +820,7 @@ theorem firstOrderOriginGradedSelectedCoefficients_eq_zero_iff
         rw [hv, Matrix.mulVec_zero, Pi.zero_apply, htarget] at hcoeff
         simpa using hcoeff.symm
     · change (projectLowContact m
-        (unscaledLocalSubstitution 1 0 0 Q.1)).coeff e = 0
+        (unscaledLocalSubstitution 1 0 0 Q.val)).coeff e = 0
       simp [coeff_projectLowContact, hcontact]
   · intro hzero t s i
     simp [hzero]
@@ -866,7 +866,7 @@ theorem firstOrderCurveGradedConstraintMatrix_mulVec_eq_coeff
     (row : FirstOrderCurveGradedRowIndex F D A m M μ n) :
     (firstOrderCurveGradedConstraintMatrix D A m M μ n centers w *ᵥ v) row =
       mvCoeff
-        (firstOrderCurveGradedRowLocalIndex F D A m M μ n row).1
+        (firstOrderCurveGradedRowLocalIndex F D A m M μ n row).val
         (localConstraintAt m (Polynomial.C (centers row.1)) (w row.1)
           (SourceColumn.interpolant
             (firstOrderColumns (D := D) (A := A) (m := m) (M := M) (μ := μ)) v)) := by
@@ -876,19 +876,19 @@ theorem firstOrderCurveGradedConstraintMatrix_mulVec_eq_coeff
   change ((localConstraintMatrix m (fun i ↦ Polynomial.C (centers i)) w columns) *ᵥ v)
       (row.1, localRow) = _
   rw [localConstraintMatrix_mulVec_apply]
-  change mvCoeff localRow.1
+  change mvCoeff localRow.val
       (unscaledLocalSubstitution 1 (Polynomial.C (centers row.1)) (w row.1)
         (SourceColumn.interpolant columns v)) =
-    mvCoeff localRow.1
+    mvCoeff localRow.val
       (projectLowContact m
         (unscaledLocalSubstitution 1 (Polynomial.C (centers row.1)) (w row.1)
           (SourceColumn.interpolant columns v)))
   change (unscaledLocalSubstitution 1 (Polynomial.C (centers row.1)) (w row.1)
-      (SourceColumn.interpolant columns v)).coeff localRow.1 =
+      (SourceColumn.interpolant columns v)).coeff localRow.val =
     (projectLowContact m
       (unscaledLocalSubstitution 1 (Polynomial.C (centers row.1)) (w row.1)
-        (SourceColumn.interpolant columns v))).coeff localRow.1
-  simp [coeff_projectLowContact, localRow.2]
+        (SourceColumn.interpolant columns v))).coeff localRow.val
+  simp [coeff_projectLowContact, localRow.property]
 
 /-- The fixed compressed translated matrix has exactly the same kernel as the complete local
 constraint system on the finite first-order support. The proof translates each point to the
@@ -914,7 +914,7 @@ theorem firstOrderCurveGradedConstraintMatrix_kernel_iff
       ⟨globalPointTranslation (Polynomial.C (centers i)) (w i) Q,
         globalPointTranslation_mem_firstOrderSpace D A m M μ
           (Polynomial.C (centers i)) (w i) hQ⟩
-    change localConstraintAt m 0 0 translated.1 = 0
+    change localConstraintAt m 0 0 translated.val = 0
     apply (firstOrderOriginGradedSelectedCoefficients_eq_zero_iff
       (F := F) D A m M μ hD translated).mp
     intro t s j
@@ -982,7 +982,7 @@ theorem firstOrderCurveGradedConstraintMatrix_degree_le
   have h := natDegree_localConstraintMatrix_le_sub m ℓ centers w hw
     (firstOrderColumns (D := D) (A := A) (m := m) (M := M) (μ := μ))
     (row.1, firstOrderCurveGradedRowLocalIndex F D A m M μ n row) j
-  have hrow : (firstOrderCurveGradedRowLocalIndex F D A m M μ n row).1.weight
+  have hrow : (firstOrderCurveGradedRowLocalIndex F D A m M μ n row).val.weight
       (localJetDegreeWeight 1) = row.2.1.val := by
     simp only [firstOrderCurveGradedRowLocalIndex, firstOrderGradedTargetLowContactIndex]
     apply weight_localJetDegreeWeight_one_firstOrderGradedTargetExponent
@@ -1009,7 +1009,7 @@ theorem firstOrderCurveGradedConstraintMatrix_eq_zero_of_grade_lt
     (row.1, lowRow) j = 0
   apply localConstraintMatrix_eq_zero_of_lt m (fun i ↦ Polynomial.C (centers i)) w
     columns (row.1, lowRow) j
-  have hrow : lowRow.1.weight (localJetDegreeWeight 1) = row.2.1.val := by
+  have hrow : lowRow.val.weight (localJetDegreeWeight 1) = row.2.1.val := by
     simp only [lowRow, firstOrderCurveGradedRowLocalIndex,
       firstOrderGradedTargetLowContactIndex]
     apply weight_localJetDegreeWeight_one_firstOrderGradedTargetExponent

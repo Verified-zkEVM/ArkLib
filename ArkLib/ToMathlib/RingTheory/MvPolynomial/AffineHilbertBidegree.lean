@@ -99,7 +99,7 @@ theorem finrank_quotientBidegreeLE_span_singleton_add_le [Finite σ]
     (restrictBidegree σ k A B)
   let μ : restrictBidegree σ k (A - h) (B - v) →ₗ[k] restrictBidegree σ k A B :=
     ((LinearMap.mulLeft k g).domRestrict _).codRestrict _ fun p ↦ by
-      have hp := mul_mem_restrictBidegree hg p.2
+      have hp := mul_mem_restrictBidegree hg p.property
       rw [Nat.add_sub_cancel' hhA, Nat.add_sub_cancel' hvB] at hp
       exact hp
   have hμ : Function.Injective μ := fun p q hpq ↦
@@ -140,7 +140,7 @@ theorem affineHilbertFunction_comap_bidegreeMap_le [Finite σ]
   let L : quotientDegreeLE (I.comap (RingHomClass.toRingHom (bidegreeMap σ k a b))) N →ₗ[k]
       quotientBidegreeLE I (a * N) (b * N) :=
     (g.toLinearMap.domRestrict _).codRestrict _ fun x ↦ by
-      obtain ⟨p, hp, hpx⟩ := mem_quotientDegreeLE.mp x.2
+      obtain ⟨p, hp, hpx⟩ := mem_quotientDegreeLE.mp x.property
       rw [LinearMap.domRestrict_apply, AlgHom.toLinearMap_apply, ← hpx]
       exact ⟨_, bidegreeMap_mem_restrictBidegree hp, rfl⟩
   exact LinearMap.finrank_le_finrank_of_injective (f := L) fun x y hxy ↦
@@ -158,7 +158,8 @@ theorem natDegree_affineHilbertPolynomial_comap_bidegreeMap [Finite σ] {a b : �
 natural degree `Nat.card (Option σ)`. -/
 theorem natDegree_affineHilbertPolynomial_ker_bidegreeMap [Finite σ] {a b : ℕ} (ha : 0 < a)
     (hb : 0 < b) :
-    (affineHilbertPolynomial (RingHom.ker (RingHomClass.toRingHom (bidegreeMap σ k a b)))).natDegree =
+    (affineHilbertPolynomial (RingHom.ker
+      (RingHomClass.toRingHom (bidegreeMap σ k a b)))).natDegree =
       Nat.card (Option σ) := by
   rw [RingHom.ker_eq_comap_bot, natDegree_affineHilbertPolynomial_comap_bidegreeMap ha hb,
     natDegree_affineHilbertPolynomial_bot]
@@ -178,7 +179,8 @@ theorem comap_bidegreeMap_span_singleton {a b : ℕ} (ha : 0 < a) (hb : 0 < b)
 theorem natDegree_affineHilbertPolynomial_comap_bidegreeMap_span_singleton [Finite σ] {a b : ℕ}
     (ha : 0 < a) (hb : 0 < b) {g : MvPolynomial (Option σ) k} (hg0 : g ≠ 0)
     (hproper : Ideal.span {g} ≠ ⊤) :
-    (affineHilbertPolynomial ((Ideal.span {g}).comap (RingHomClass.toRingHom (bidegreeMap σ k a b)))).natDegree =
+    (affineHilbertPolynomial ((Ideal.span {g}).comap
+      (RingHomClass.toRingHom (bidegreeMap σ k a b)))).natDegree =
       Nat.card σ := by
   have hs := natDegree_affineHilbertPolynomial_span_singleton_add_one hg0 hproper
   rw [Finite.card_option] at hs
@@ -224,13 +226,15 @@ dimension of the pullback, and `sum_affineDegree_minimalPrimes_le` applies. For 
 is prime, and for `span {g} = ⊤` it has no minimal primes. -/
 theorem sum_affineDegree_minimalPrimes_comap_bidegreeMap_span_singleton_le [Finite σ] {a b : ℕ}
     (ha : 0 < a) (hb : 0 < b) (g : MvPolynomial (Option σ) k) :
-    ∑ Q ∈ ((Ideal.span {g}).comap (RingHomClass.toRingHom (bidegreeMap σ k a b))).minimalPrimesFinset, affineDegree Q ≤
+    ∑ Q ∈ ((Ideal.span {g}).comap (RingHomClass.toRingHom
+      (bidegreeMap σ k a b))).minimalPrimesFinset, affineDegree Q ≤
       affineDegree ((Ideal.span {g}).comap (RingHomClass.toRingHom (bidegreeMap σ k a b))) := by
   obtain ⟨f, rfl⟩ := bidegreeMap_surjective (R := k) ha hb g
   refine sum_affineDegree_minimalPrimes_le fun Q hQ ↦ ?_
   have hQ' := Ideal.mem_minimalPrimesFinset.mp hQ
   by_cases hf : bidegreeMap σ k a b f = 0
-  · have : ((Ideal.span {bidegreeMap σ k a b f}).comap (RingHomClass.toRingHom (bidegreeMap σ k a b))).IsPrime := by
+  · have : ((Ideal.span {bidegreeMap σ k a b f}).comap
+      (RingHomClass.toRingHom (bidegreeMap σ k a b))).IsPrime := by
       rw [hf, Ideal.span_singleton_eq_bot.mpr rfl, ← RingHom.ker_eq_comap_bot]
       exact RingHom.ker_isPrime _
     rw [Ideal.minimalPrimes_eq_subsingleton_self] at hQ'

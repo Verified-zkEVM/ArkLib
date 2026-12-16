@@ -153,7 +153,7 @@ theorem relationRound_last_iff (stmt : StatementRound R n (Fin.last n))
     (oStmt : ∀ i, OracleStatement R n deg i) :
     ((stmt, oStmt), ()) ∈ relationRound R n deg D (Fin.last n) ↔
       MvPolynomial.eval stmt.challenges (oStmt ()).val = stmt.target := by
-  have : IsEmpty (Fin (n - (Fin.last n : ℕ))) := ⟨fun i => by have := i.2; simp at this⟩
+  have : IsEmpty (Fin (n - (Fin.last n : ℕ))) := ⟨fun i => by have := i.isLt; simp at this⟩
   have hch : ∀ x : Fin (n - (Fin.last n : ℕ)) → R,
       (Fin.append stmt.challenges x ∘ Fin.cast (by simp)) = stmt.challenges := fun x => by
     funext i
@@ -219,10 +219,10 @@ def OStmtIn : Unit → Type := fun _ => R⦃≤ deg⦄[X]
 def OStmtOut : Unit → Type := fun _ => R⦃≤ deg⦄[X]
 
 def inputRelation : Set ((StmtIn R × (∀ i, OStmtIn R deg i)) × Unit) :=
-  { ⟨⟨target, oStmt⟩, _⟩ | ∑ x ∈ (univ.map D), (oStmt ()).1.eval x = target }
+  { ⟨⟨target, oStmt⟩, _⟩ | ∑ x ∈ (univ.map D), (oStmt ()).val.eval x = target }
 
 def outputRelation : Set ((StmtOut R × (∀ i, OStmtOut R deg i)) × Unit) :=
-  { ⟨⟨⟨newTarget, chal⟩, oStmt⟩, _⟩ | (oStmt ()).1.eval chal = newTarget }
+  { ⟨⟨⟨newTarget, chal⟩, oStmt⟩, _⟩ | (oStmt ()).val.eval chal = newTarget }
 
 variable {ι : Type} (oSpec : OracleSpec ι)
 
@@ -425,7 +425,7 @@ theorem oracleVerifier_eq_verifier :
         (OracleComp.lift <|
           OracleSpec.query (show [(pSpec R deg).Message]ₒ.Domain from ⟨default, D i⟩))
         _ : OracleComp _ R) : OracleComp _ (Option R)))
-    (fun i => (transcript.messages default).1.eval (D i))
+    (fun i => (transcript.messages default).val.eval (D i))
     (Vector.finRange m)
     (by
       intro i; simp only [impl, OracleComp.liftComp_query,
@@ -441,9 +441,9 @@ theorem oracleVerifier_eq_verifier :
   simp only [guard, Alternative.failure, OptionT.fail, OptionT.mk]
   erw [simulateQ_ite, simulateQ_pure, simulateQ_pure]
   -- Bridge: Vector.sum to Finset.sum
-  have hsum : (Vector.map (fun i => (transcript.messages default).1.eval (D i))
+  have hsum : (Vector.map (fun i => (transcript.messages default).val.eval (D i))
       (Vector.finRange _)).sum = ∑ x ∈ Finset.map D Finset.univ,
-      Polynomial.eval x ↑(transcript.messages default).1 := by
+      Polynomial.eval x ↑(transcript.messages default).val := by
     simp only [Vector.sum]
     rw [← Array.sum_toList, Vector.toList_toArray, Vector.toList_map,
         Vector.finRange, Vector.toList_ofFn, List.map_ofFn, List.sum_ofFn, Finset.sum_map]
@@ -631,7 +631,7 @@ theorem projected_sum_of_relationRound (i : Fin n)
   cases n with
   | zero => exact Fin.elim0 i
   | succ n =>
-    have hlist := Multiset.sum_map_toList (univ.map D).1
+    have hlist := Multiset.sum_map_toList (univ.map D).val
       (fun a => (projectedRoundPolynomial R (n + 1) deg D i stmt.challenges p).val.eval a)
     change _ = ∑ a ∈ univ.map D, _ at hlist
     apply hlist.trans
@@ -776,7 +776,7 @@ theorem simulateProjectedRoundPolynomial_eq (i : Fin n)
               (Fin.insertNth i r
                 (roundSuffix R (n + 1) i stmt.challenges x)) := by
             exact Multiset.sum_map_toList
-              (((univ.map D) ^ᶠ (n - i)).1) _
+              (((univ.map D) ^ᶠ (n - i)).val) _
         _ = _ := by
           symm
           simp only [projectedRoundPolynomial, Polynomial.eval_finsetSum,

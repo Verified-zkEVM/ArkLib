@@ -144,7 +144,7 @@ theorem exists_relation {L : ℕ} (M M' : ι → Fin L → F) (hM : LinearIndepe
       (Fin L → F) × (Fin L → F)).1 i,
     Matrix.of fun k i => g (b (Fin.castLE hs k)) i, hli, fun j => ?_⟩
   funext k
-  have hx := (b (Fin.castLE hs k)).2
+  have hx := (b (Fin.castLE hs k)).property
   rw [LinearMap.mem_ker, hφ] at hx
   have := congrFun hx j
   simp only [Pi.add_apply, Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Pi.zero_apply] at this

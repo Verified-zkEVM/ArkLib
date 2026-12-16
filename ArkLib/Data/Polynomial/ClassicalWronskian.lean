@@ -254,7 +254,7 @@ private theorem exists_basis_natDegree_injective_aux
           apply lt_of_le_of_ne hle
           intro heq
           have hcoeff : (e x).coeff k = 0 := by
-            have hxker : f (x : M) = 0 := LinearMap.mem_ker.mp x.2
+            have hxker : f (x : M) = 0 := LinearMap.mem_ker.mp x.property
             change (lcoeff F k) (e x) = 0 at hxker
             change (e x).coeff k = 0
             simpa only [lcoeff_apply] using hxker

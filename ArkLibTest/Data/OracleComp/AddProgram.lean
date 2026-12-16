@@ -24,7 +24,7 @@ def addProgram {Input : Type} (view : Input → ℕ × ℕ) : MeasuredProgram In
   spec := addSpec
   program v := do
     let r ← liftM (OracleSpec.query (spec := addSpec v) ())
-    return r.1
+    return r.val
   answer v := fun _ => ⟨v.1 + v.2, rfl⟩
   cost := fun _ => 1
 
@@ -36,7 +36,7 @@ theorem addProgram_realizes {Input : Type} (view : Input → ℕ × ℕ) :
 /-- The program costs at most one addition on every input. -/
 theorem addProgram_costAtMost_one {Input : Type} (view : Input → ℕ × ℕ) :
     (addProgram view).CostAtMost 1 :=
-  MeasuredProgram.costAtMost_of_runAdd_le _ 1 (fun _ _ u => Subtype.ext u.2)
+  MeasuredProgram.costAtMost_of_runAdd_le _ 1 (fun _ _ u => Subtype.ext u.property)
     (fun _ => le_rfl)
 
 /-- The same addition instruction program and answers, charged in a single count coordinate. -/
@@ -52,7 +52,7 @@ theorem addCountProgram_realizes {Input : Type} (view : Input → ℕ × ℕ) :
 /-- The unchanged instruction program records at most one addition in its count coordinate. -/
 theorem addCountProgram_costAtMost_one {Input : Type} (view : Input → ℕ × ℕ) :
     (addCountProgram view).CostAtMost 1 :=
-  MeasuredProgram.costAtMost_of_runAdd_le _ 1 (fun _ _ u => Subtype.ext u.2)
+  MeasuredProgram.costAtMost_of_runAdd_le _ 1 (fun _ _ u => Subtype.ext u.property)
     (fun _ _ => le_rfl)
 
 end AddProgramTest

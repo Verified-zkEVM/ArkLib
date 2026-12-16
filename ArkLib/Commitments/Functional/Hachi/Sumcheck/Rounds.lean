@@ -82,7 +82,7 @@ equation-compiled `roundsSpec`). -/
 instance roundsSpecSampleable [SampleableType F] :
     ∀ (count : ℕ) (i : (roundsSpec F b count).ChallengeIdx),
       SampleableType ((roundsSpec F b count).Challenge i)
-  | 0, i => Fin.elim0 i.1
+  | 0, i => Fin.elim0 i.val
   | count + 1, i =>
     letI := roundsSpecSampleable count
     ProtocolSpec.instSampleableTypeChallengeAppend
@@ -104,8 +104,8 @@ passed check unpacks with `beq_iff_eq`. -/
 def roundCheck {TCom : Type} {i : ℕ}
     (stmt : NestedRoundStatement Φ TCom F n μ m₀ m₁ i)
     (g : RoundMsg F b) : Bool :=
-  (g.1.1.eval 0 + g.1.1.eval 1 == stmt.target₀) &&
-    (g.2.1.eval 0 + g.2.1.eval 1 == stmt.targetα)
+  (g.1.val.eval 0 + g.1.val.eval 1 == stmt.target₀) &&
+    (g.2.val.eval 0 + g.2.val.eval 1 == stmt.targetα)
 
 /-- The `i`-th round's output map: extend the challenge prefix by `a_i` and replace the two
 targets by the round polynomials' values there. Named once so that the verifier, its guard
@@ -113,7 +113,7 @@ witness, the escape event and the extractor all refer to the same map. -/
 def roundOut {TCom : Type} {i : ℕ}
     (stmt : NestedRoundStatement Φ TCom F n μ m₀ m₁ i) (g : RoundMsg F b) (a : F) :
     NestedRoundStatement Φ TCom F n μ m₀ m₁ (i + 1) :=
-  ⟨stmt.zc, Fin.snoc stmt.challenges a, g.1.1.eval a, g.2.1.eval a⟩
+  ⟨stmt.zc, Fin.snoc stmt.challenges a, g.1.val.eval a, g.2.val.eval a⟩
 
 /-- The `i`-th round's verifier: on a passing `roundCheck`, apply `roundOut`; otherwise
 `failure`. -/
@@ -176,7 +176,7 @@ def roundProver {TCom Wit : Type} (i : ℕ)
     | ⟨1, _⟩ => fun st => pure fun c => (st, c)
   output := fun ⟨⟨stmt, wit⟩, c⟩ =>
     pure (⟨stmt.zc, Fin.snoc stmt.challenges c,
-      (computeG stmt wit).1.1.eval c, (computeG stmt wit).2.1.eval c⟩, wit)
+      (computeG stmt wit).1.val.eval c, (computeG stmt wit).2.val.eval c⟩, wit)
 
 variable [SampleableType F]
 
@@ -273,7 +273,7 @@ theorem round_coordinateWiseSpecialSoundWithEscape
   simp only [roundCheck, Bool.and_eq_true, beq_iff_eq] at hguard
   refine Or.inr ⟨(hresp z).1, (hresp z).2.1, ?_, ?_, (hresp z).2.2.2.2⟩
   · have hdefect : roundPoly (sumcheckPolyZero Φ (M + 1) φF b s.zc.τ₀ (resp z))
-        ⟨i, hi⟩ s.challenges = (g.1.1).toPoly := by
+        ⟨i, hi⟩ s.challenges = (g.1.val).toPoly := by
       refine Polynomial.eq_of_natDegree_lt_card_of_eval_eq _ _ hinj (fun j => ?_) ?_
       · rw [roundPoly_eval, ← CPolynomial.eval_toPoly]
         have h := (hresp j).2.2.1
@@ -300,7 +300,7 @@ theorem round_coordinateWiseSpecialSoundWithEscape
               simp only [roundDegZero, roundDegAlpha]; omega)
         have h₁ := Polynomial.natDegree_le_iff_degree_le.mpr hdegree
         have h₂ := Polynomial.natDegree_le_iff_degree_le.mpr
-          (Polynomial.mem_degreeLE.mp (CPolynomial.degreeLE_toPoly.mp g.1.2))
+          (Polynomial.mem_degreeLE.mp (CPolynomial.degreeLE_toPoly.mp g.1.property))
         rw [Fintype.card_fin]
         omega
     have key : hypercubeSum (M + 1) (sumcheckPolyZero Φ (M + 1) φF b s.zc.τ₀ (resp z))
@@ -311,7 +311,7 @@ theorem round_coordinateWiseSpecialSoundWithEscape
     exact key
   · have hdefect : roundPoly
         (sumcheckPolyAlpha Φ (M + 1) m₁ φF b s.zc.rlin s.zc.α s.zc.τα (resp z))
-        ⟨i, hi⟩ s.challenges = (g.2.1).toPoly := by
+        ⟨i, hi⟩ s.challenges = (g.2.val).toPoly := by
       refine Polynomial.eq_of_natDegree_lt_card_of_eval_eq _ _ hinj (fun j => ?_) ?_
       · rw [roundPoly_eval, ← CPolynomial.eval_toPoly]
         have h := (hresp j).2.2.2.1
@@ -321,7 +321,7 @@ theorem round_coordinateWiseSpecialSoundWithEscape
           (roundPoly_degree_le_sumcheckPolyAlpha Φ φF b s.zc.rlin s.zc.α m₁ s.zc.τα
             (resp z) ⟨i, hi⟩ s.challenges)
         have h₂ := Polynomial.natDegree_le_iff_degree_le.mpr
-          (Polynomial.mem_degreeLE.mp (CPolynomial.degreeLE_toPoly.mp g.2.2))
+          (Polynomial.mem_degreeLE.mp (CPolynomial.degreeLE_toPoly.mp g.2.property))
         rw [Fintype.card_fin]
         omega
     have key : hypercubeSum (M + 1)
@@ -354,7 +354,7 @@ def roundPackage (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbCom
     round_coordinateWiseSpecialSoundWithEscape Φ m₀ m₁ bound bDig b init impl K φF i hi
 
 /-- The empty round loop has no challenges. -/
-instance : IsEmpty (roundsSpec F b 0).ChallengeIdx := ⟨fun i => Fin.elim0 i.1⟩
+instance : IsEmpty (roundsSpec F b 0).ChallengeIdx := ⟨fun i => Fin.elim0 i.val⟩
 
 /-- The computable purity data of the round loop's base case (`Verifier.GuardedForm`'s pure
 sibling): the zero-round identity package at the head of `roundsChainAux` is a `ReduceClaim`
@@ -405,9 +405,9 @@ def roundsChainAux (init : ProbComp σ)
      rfl, rfl⟩
   | count + 1, hcount =>
     let prev := roundsChainAux init impl K φF count (by omega)
-    ⟨prev.1.append
-      (roundPackage Φ m₀ m₁ bound bDig b init impl K φF count (by omega)) prev.2.2,
-     prev.2.1, rfl⟩
+    ⟨prev.val.append
+      (roundPackage Φ m₀ m₁ bound bDig b init impl K φF count (by omega)) prev.property.2,
+     prev.property.1, rfl⟩
 
 /-- The composed sumcheck loop, from the round-`0` relation (installed by the sumcheck
 bridge) to the round-`count` relation (consumed by the final-evaluation step). Instantiated
@@ -426,10 +426,10 @@ def roundsChain (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp
       (NestedRoundStatement Φ K.TCom F n μ m₀ m₁ count) (LiftedWitness Φ μ n)
       (roundsSpec F b count) :=
   let aux := roundsChainAux Φ m₀ m₁ bound bDig b init impl K φF count hcount
-  { aux.1 with
+  { aux.val with
     relIn := nestedRoundRel Φ m₀ m₁ bound bDig K φF b 0
     relOut := nestedRoundRel Φ m₀ m₁ bound bDig K φF b count
-    isCWSS := by have h := aux.1.isCWSS; rw [aux.2.1, aux.2.2] at h; exact h }
+    isCWSS := by have h := aux.val.isCWSS; rw [aux.property.1, aux.property.2] at h; exact h }
 
 omit [NeZero q] [IsCyclotomic Φ] [DecidableEq F] [SampleableType F] in
 /-- The loop's input relation is the round-`0` relation (used when composing after the

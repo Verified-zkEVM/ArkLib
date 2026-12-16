@@ -253,7 +253,7 @@ theorem caError_affineSpace_eq (C : Set (ι → A)) (k : ℕ) (δ_fld δ_int : �
       ⨆ u : WordStack A (Fin (k + 1)) ι,
         if jointProximity C (u := u) δ_int then (0 : ENNReal)
         else Pr{let y ← $ᵗ ↥(Affine.affineSubspaceAtOrigin (F := F) (u 0) (Fin.tail u))}[
-          δᵣ(y.1, C) ≤ δ_fld] := by
+          δᵣ(y.val, C) ≤ δ_fld] := by
   unfold caError
   congr 1
   funext u
@@ -874,10 +874,10 @@ theorem mcaError_le_epsCa_of_two_mul_lt_dist
         rw [Fintype.card_coe, Fintype.card_coe, hKcard]
         exact hBcard.trans (Nat.le_succ e)
       let emb : B ↪ K := (Function.Embedding.nonempty_of_card_le hEmbCard).some
-      let assigned (i : ι) : Prop := ∃ γ : B, (emb γ).1 = i
-      let slope (i : ι) : F := if h : assigned i then (Classical.choose h).1 - β else 0
-      have hembK (γ : B) : (emb γ).1 ∈ K := (emb γ).2
-      have hslope (γ : B) : slope (emb γ).1 = γ.1 - β := by
+      let assigned (i : ι) : Prop := ∃ γ : B, (emb γ).val = i
+      let slope (i : ι) : F := if h : assigned i then (Classical.choose h).val - β else 0
+      have hembK (γ : B) : (emb γ).val ∈ K := (emb γ).property
+      have hslope (γ : B) : slope (emb γ).val = γ.val - β := by
         simp only [slope]
         split
         next h =>
@@ -899,7 +899,7 @@ theorem mcaError_le_epsCa_of_two_mul_lt_dist
         · simp [pairErrors, v, hiK]
       have hrow1 : Δ₀(v 1, c 1) ≤ e := by
         rw [hammingDist_eq_disagreementCols_card]
-        let R := Finset.univ.image fun γ : B => (emb γ).1
+        let R := Finset.univ.image fun γ : B => (emb γ).val
         apply le_trans (Finset.card_le_card (t := R) ?_) ?_
         · intro i hi
           simp only [mem_disagreementCols] at hi
@@ -915,12 +915,12 @@ theorem mcaError_le_epsCa_of_two_mul_lt_dist
             R.card ≤ B.card := by
               dsimp only [R]
               simpa using (Finset.card_image_le :
-                ((Finset.univ : Finset B).image fun γ : B => (emb γ).1).card ≤
+                ((Finset.univ : Finset B).image fun γ : B => (emb γ).val).card ≤
                   (Finset.univ : Finset B).card)
             _ ≤ e := hBcard
       have hrow0 : Δ₀(v 0, c 0) ≤ e := by
         rw [hammingDist_eq_disagreementCols_card]
-        apply le_trans (Finset.card_le_card (t := K.erase (emb βB).1) ?_) ?_
+        apply le_trans (Finset.card_le_card (t := K.erase (emb βB).val) ?_) ?_
         · intro i hi
           simp only [mem_disagreementCols] at hi
           have hiK : i ∈ K := by
@@ -930,8 +930,8 @@ theorem mcaError_le_epsCa_of_two_mul_lt_dist
           refine ⟨?_, hiK⟩
           intro hiβ
           subst i
-          have hiA : assigned (emb βB).1 := ⟨βB, rfl⟩
-          have hs : slope (emb βB).1 = 0 := by simpa [βB] using hslope βB
+          have hiA : assigned (emb βB).val := ⟨βB, rfl⟩
+          have hs : slope (emb βB).val = 0 := by simpa [βB] using hslope βB
           simp [v, hembK βB, hiA, hs] at hi
         · rw [Finset.card_erase_of_mem (hembK βB), hKcard]
           omega
@@ -965,9 +965,9 @@ theorem mcaError_le_epsCa_of_two_mul_lt_dist
         rw [hpairV] at hdE
         omega
       have hcloseV (γ : B) :
-          δᵣ(v 0 + (γ.1 - β) • v 1, (C : Set (ι → F))) ≤ (δ : ENNReal) := by
-        let x := γ.1 - β
-        let iγ := (emb γ).1
+          δᵣ(v 0 + (γ.val - β) • v 1, (C : Set (ι → F))) ≤ (δ : ENNReal) := by
+        let x := γ.val - β
+        let iγ := (emb γ).val
         have hiγK : iγ ∈ K := hembK γ
         have hiγA : assigned iγ := ⟨γ, rfl⟩
         have hdist : Δ₀(v 0 + x • v 1, c 0 + x • c 1) ≤ e := by

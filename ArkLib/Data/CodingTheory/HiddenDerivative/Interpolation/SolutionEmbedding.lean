@@ -58,11 +58,11 @@ variable {ι : Type*} [Fintype ι] [DecidableEq R]
 theorem agreeingPolynomial_boundedSolution_polynomial (Q : DifferentialPolynomial R d)
     (hdegree : k ≤ D + 1)
     (hroot : ∀ p : agreeingPolynomials domain k A received,
-      differentialSpecialization Q (p.1 : R[X]) = 0)
+      differentialSpecialization Q (p.val : R[X]) = 0)
     (p : agreeingPolynomials domain k A received) :
     BoundedSolution.polynomial
-      (⟨⟨(p.1 : R[X]), Polynomial.degreeLT_mono hdegree p.1.property⟩, hroot p⟩ :
-        BoundedSolution Q D) = (p.1 : R[X]) := by
+      (⟨⟨(p.val : R[X]), Polynomial.degreeLT_mono hdegree p.val.property⟩, hroot p⟩ :
+        BoundedSolution Q D) = (p.val : R[X]) := by
   unfold BoundedSolution.polynomial
   rfl
 
@@ -71,15 +71,15 @@ The degree hypothesis places every message polynomial in the ambient degree boun
 hypothesis says that each member of the agreement list solves `Q = 0`. -/
 def solutionEmbeddingOf (Q : DifferentialPolynomial R d) (hdegree : k ≤ D + 1)
     (hroot : ∀ p : agreeingPolynomials domain k A received,
-      differentialSpecialization Q (p.1 : R[X]) = 0) :
+      differentialSpecialization Q (p.val : R[X]) = 0) :
     agreeingPolynomials domain k A received ↪ BoundedSolution Q D where
-  toFun p := ⟨⟨(p.1 : R[X]), Polynomial.degreeLT_mono hdegree p.1.property⟩, hroot p⟩
+  toFun p := ⟨⟨(p.val : R[X]), Polynomial.degreeLT_mono hdegree p.val.property⟩, hroot p⟩
   inj' p q hpq := by
     have h := congrArg BoundedSolution.polynomial hpq
     change BoundedSolution.polynomial
-      (⟨⟨(p.1 : R[X]), Polynomial.degreeLT_mono hdegree p.1.property⟩, hroot p⟩ :
+      (⟨⟨(p.val : R[X]), Polynomial.degreeLT_mono hdegree p.val.property⟩, hroot p⟩ :
         BoundedSolution Q D) = BoundedSolution.polynomial
-      (⟨⟨(q.1 : R[X]), Polynomial.degreeLT_mono hdegree q.1.property⟩, hroot q⟩ :
+      (⟨⟨(q.val : R[X]), Polynomial.degreeLT_mono hdegree q.val.property⟩, hroot q⟩ :
         BoundedSolution Q D) at h
     rw [agreeingPolynomial_boundedSolution_polynomial Q hdegree hroot p,
       agreeingPolynomial_boundedSolution_polynomial Q hdegree hroot q] at h
@@ -89,9 +89,9 @@ def solutionEmbeddingOf (Q : DifferentialPolynomial R d) (hdegree : k ≤ D + 1)
 @[simp]
 theorem solutionEmbeddingOf_polynomial (Q : DifferentialPolynomial R d) (hdegree : k ≤ D + 1)
     (hroot : ∀ p : agreeingPolynomials domain k A received,
-      differentialSpecialization Q (p.1 : R[X]) = 0)
+      differentialSpecialization Q (p.val : R[X]) = 0)
     (p : agreeingPolynomials domain k A received) :
-    ((solutionEmbeddingOf Q hdegree hroot p).polynomial : R[X]) = (p.1 : R[X]) := by
+    ((solutionEmbeddingOf Q hdegree hroot p).polynomial : R[X]) = (p.val : R[X]) := by
   unfold solutionEmbeddingOf BoundedSolution.polynomial
   rfl
 
@@ -113,23 +113,23 @@ def solutionEmbedding (c : InterpolationCertificate k A d m domain received) :
     agreeingPolynomials domain k A received ↪ BoundedSolution c.interpolant (c.ambientDim - 1) :=
   ReedSolomon.solutionEmbeddingOf c.interpolant
     (by have := c.messageDim_le; have := c.one_le_ambientDim; omega)
-    (fun p ↦ c.specializes_to_zero p.1 p.2)
+    (fun p ↦ c.specializes_to_zero p.val p.property)
 
 /-- The embedding keeps the polynomial. -/
 @[simp]
 theorem solutionEmbedding_polynomial (c : InterpolationCertificate k A d m domain received)
     (p : agreeingPolynomials domain k A received) :
-    (c.solutionEmbedding p).polynomial = (p.1 : R[X]) :=
+    (c.solutionEmbedding p).polynomial = (p.val : R[X]) :=
   ReedSolomon.solutionEmbeddingOf_polynomial c.interpolant
     (by have := c.messageDim_le; have := c.one_le_ambientDim; omega)
-    (fun p ↦ c.specializes_to_zero p.1 p.2) p
+    (fun p ↦ c.specializes_to_zero p.val p.property) p
 
 /-- Every agreeing message polynomial has a bounded-solution representative with the same
 polynomial. -/
 theorem exists_solution (c : InterpolationCertificate k A d m domain received)
     (p : agreeingPolynomials domain k A received) :
     ∃ solution : BoundedSolution c.interpolant (c.ambientDim - 1),
-      solution.polynomial = (p.1 : R[X]) :=
+      solution.polynomial = (p.val : R[X]) :=
   ⟨c.solutionEmbedding p, c.solutionEmbedding_polynomial p⟩
 
 /-- The agreement list has at most as many elements as the bounded solutions of the interpolant.

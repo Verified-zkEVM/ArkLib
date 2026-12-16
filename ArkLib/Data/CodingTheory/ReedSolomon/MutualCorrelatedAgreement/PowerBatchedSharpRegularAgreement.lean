@@ -250,7 +250,7 @@ theorem
     exact mul_nonneg
       (mul_nonneg (by positivity) (by positivity))
       (dimensionSensitiveIncidenceProduct_nonneg n A k 1 r)
-  obtain ⟨x₀, hx₀⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+  obtain ⟨x₀, hx₀⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   let g := jointInitialJetEquation center Q
   let s := jointInitialJetSeparant center Q
   let high := regularPowerBatchedHighCuts center Q K k τ
@@ -460,7 +460,7 @@ theorem finite_powerBatched_regular_points_off_admissible_graphs_card_le_sharp_o
     simp only [Finset.card_empty, Nat.cast_zero]
     exact mul_nonneg (mul_nonneg (by positivity) (by positivity))
       (dimensionSensitiveIncidenceProduct_nonneg n A k 1 r)
-  obtain ⟨x, hx⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+  obtain ⟨x, hx⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   have hAn : A ≤ n := (hA x hx).trans (by simpa using Set.ncard_le_card (s :=
     {i : Fin n | aeval x (jointTaylorAgreementEquation center Q K τ
       (Polynomial.C (iota (domain i)))
@@ -517,7 +517,7 @@ theorem finite_powerBatched_regular_points_off_admissible_graphs_card_le_firstOr
   · subst S
     simp only [Finset.card_empty, Nat.cast_zero]
     positivity
-  obtain ⟨x₀, hx₀⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+  obtain ⟨x₀, hx₀⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   let g := jointInitialJetEquation center Q
   let s := jointInitialJetSeparant center Q
   let high := regularPowerBatchedHighCuts center Q K k τ
@@ -836,7 +836,7 @@ theorem finite_powerBatchedBadChallenges_card_le_sharp_of_exponent
         (dimensionSensitiveIncidenceProduct_nonneg n A k 1 r))
       (mul_nonneg (mul_nonneg (mul_nonneg (by positivity) (by positivity)) (by positivity))
         (dimensionSensitiveIncidenceProduct_nonneg n L k 1 r))
-  obtain ⟨z₀, hz₀⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+  obtain ⟨z₀, hz₀⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   have hℓ : 0 < ℓ := by
     by_contra hzero
     have hℓzero : ℓ = 0 := by omega
@@ -908,7 +908,7 @@ theorem finite_powerBatchedBadChallenges_card_le_firstOrder_of_exponent
     simp only [Finset.card_empty, Nat.cast_zero]
     unfold regularPowerBatchedAgreementSharpBoundTwo
     positivity
-  obtain ⟨z₀, hz₀⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+  obtain ⟨z₀, hz₀⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   have hℓ : 0 < ℓ := by
     by_contra hzero
     have hℓzero : ℓ = 0 := by omega

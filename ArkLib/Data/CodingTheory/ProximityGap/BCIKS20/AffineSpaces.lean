@@ -313,7 +313,7 @@ theorem bucket_exists_common_codeword
           Submodule.span F (Finset.univ.image dirs : Set (ι → F)) := by
       intro h_ne
       let π : (ι → F) →ₗ[F] (↑D' → F) := {
-        toFun := fun f i => f i.1
+        toFun := fun f i => f i.val
         map_add' := fun _ _ => funext fun _ => rfl
         map_smul' := fun _ _ => funext fun _ => rfl
       }
@@ -329,7 +329,7 @@ theorem bucket_exists_common_codeword
         · apply Submodule.span_le.mpr
           intro x hx
           obtain ⟨i, _, rfl⟩ := Finset.mem_image.mp hx
-          exact (bW i).2
+          exact (bW i).property
         · intro x hx
           have h := bW.sum_repr ⟨x, hx⟩
           apply_fun Subtype.val at h
@@ -795,7 +795,7 @@ theorem rs_listDecoding_card_lt_field {deg : ℕ} {domain : ι ↪ F} {δ : ℝ�
   -- Injectivity: if choosePoly v₁ = choosePoly v₂, then
   -- v₁ = evalOnPoints(choosePoly v₁) = evalOnPoints(choosePoly v₂) = v₂.
   have hinj : ∀ (a₁ a₂ : closeWords),
-      choosePoly a₁.1 a₁.2 = choosePoly a₂.1 a₂.2 → a₁ = a₂ := by
+      choosePoly a₁.val a₁.property = choosePoly a₂.val a₂.property → a₁ = a₂ := by
     intro ⟨v₁, hv₁⟩ ⟨v₂, hv₂⟩ h
     apply Subtype.ext; change v₁ = v₂
     calc v₁ = ReedSolomon.evalOnPoints domain (choosePoly v₁ hv₁) := (heval v₁ hv₁).symm
@@ -929,7 +929,7 @@ theorem rs_listDecoding_card_lt_field {deg : ℕ} {domain : ι ↪ F} {δ : ℝ�
                 simp [hrange_full, hn_eq]
               rwa [← Finset.coe_univ, ← Finset.card_image_iff]
             exfalso
-            obtain ⟨v, hv⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+            obtain ⟨v, hv⟩ := Finset.ne_empty_iff_nonempty.mp hempty
             -- v is constant, c ∈ range(w). w injective gives exactly 1 agreement.
             have hc_range := hc_in_range v hv
             simp only [Finset.mem_image, Finset.mem_univ, true_and] at hc_range

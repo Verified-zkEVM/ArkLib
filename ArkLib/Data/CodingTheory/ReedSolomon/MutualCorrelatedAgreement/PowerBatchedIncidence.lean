@@ -124,7 +124,7 @@ private theorem coeffNatDegreeLE_taylorAgreementEquationOver
       simpa only [Polynomial.algebraMap_eq, zero_add, add_mul, one_mul] using
         (hy'.mul (hsep.pow τ))
     intro m
-    simpa only [MvPolynomial.coeff_neg, Polynomial.natDegree_neg] using hsecond m
+    simpa only [AddMonoidAlgebra.coeff_neg, neg_apply, Polynomial.natDegree_neg] using hsecond m
 
 private theorem totalDegree_of_restrictBidegree {P : MvPolynomial (Fin (r + 1)) E[X]}
     {h v : ℕ} (hP : (optionEquivRight E (Fin (r + 1))).symm P ∈

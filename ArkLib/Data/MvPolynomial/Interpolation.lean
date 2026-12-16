@@ -147,7 +147,7 @@ theorem eq_zero_of_degreeOf_lt_card_of_eval_eq_zero_of_fin {n : ℕ} {p : R[X Fi
       Subtype.val_injective.comp (S i).equivFin.symm.injective) ?_
   refine (NestedEvaluationTree.vanishes_grid label _).2 fun path => hEval _ ?_
   rw [Fintype.mem_piFinset]
-  exact fun i => ((S i).equivFin.symm (path i)).2
+  exact fun i => ((S i).equivFin.symm (path i)).property
 
 theorem eq_zero_of_degreeOf_lt_card_of_eval_eq_zero {p : R[X σ]} (S : σ → Finset R)
     (hDegree : ∀ i, p.degreeOf i < #(S i))

@@ -36,8 +36,8 @@ variable {L : Type*} [CommSemiring L] (ℓ : ℕ)
 /-- The original index of a variable that survives after fixing the first `v` variables. -/
 def fixFirstVariablesOfMQP_survivingIndex (v : Fin (ℓ + 1)) : Fin (ℓ - v) → Fin ℓ :=
   fun i => ⟨v + i, by
-    have hi := i.2
-    have hv := v.2
+    have hi := i.isLt
+    have hv := v.isLt
     omega⟩
 
 /-- Fixes the **first** `v` variables of a `ℓ`-variate multivariate polynomial, leaving variables
@@ -120,7 +120,7 @@ theorem fixFirstVariablesOfMQP_eq_aeval (v : Fin (ℓ + 1)) (H : MvPolynomial (F
   induction H using MvPolynomial.induction_on with
   | C a =>
     unfold fixFirstVariablesOfMQP
-    simp only [rename_C, sumAlgEquiv_C_inl, map_C, eval_C, algHom_C, algebraMap_eq]
+    simp only [sumAlgEquiv_C_inl, map_C, eval_C, algHom_C, algebraMap_eq]
   | add p q hp hq =>
     have h_add : fixFirstVariablesOfMQP ℓ v (p + q) challenges =
         fixFirstVariablesOfMQP ℓ v p challenges + fixFirstVariablesOfMQP ℓ v q challenges := by
@@ -192,7 +192,7 @@ theorem fixFirstVariablesOfMQP_succ (i : Fin ℓ) (H : MvPolynomial (Fin ℓ) L)
     rename (Fin.cast h) (fixFirstVariablesOfMQP (ℓ - i) ⟨1, by omega⟩
         (fixFirstVariablesOfMQP ℓ ⟨i, by omega⟩ H challenges) (fun _ => c)) =
       fixFirstVariablesOfMQP ℓ ⟨i + 1, by omega⟩ H (Fin.snoc challenges c) := by
-  simp only [fixFirstVariablesOfMQP_eq_aeval, comp_aeval_apply, rename_aeval]
+  simp only [fixFirstVariablesOfMQP_eq_aeval, comp_aeval_apply]
   refine congrArg (fun f => aeval f H) (funext fun j => ?_)
   unfold fixFirstVariablesSubst
   by_cases hj : j.val < i.val

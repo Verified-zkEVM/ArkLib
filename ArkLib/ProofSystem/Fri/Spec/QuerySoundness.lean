@@ -103,7 +103,7 @@ theorem query_checks_soundness
       ∀ j, zs j ∈ acceptingQueries s hs o α] ≤
       ENNReal.ofReal (1 - min θ δ) ^ t := by
   rw [Probability.prob_uniform_pi_mem_finset_eq]
-  apply pow_le_pow_left' _ t
+  apply pow_le_pow_left _ t
   have h := ENNReal.ofReal_le_ofReal
     (acceptingQueries_density_le s d hs o α θ δ hsafe hdegree hdist)
   simpa [ENNReal.ofReal_div_of_pos, show (0 : ℝ) < 2 ^ n by positivity] using h

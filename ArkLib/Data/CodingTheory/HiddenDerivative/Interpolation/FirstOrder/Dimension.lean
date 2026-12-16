@@ -115,16 +115,16 @@ def firstOrderCoordinatesEquiv (hD : 0 < D) :
     (↑(firstOrderExponents D A m M μ)) ≃ (↑(firstOrderDimensionCoordinates D A m M μ)) := by
   refine
     { toFun := fun u =>
-        ⟨⟨⟨u.1 (some 0) + u.1 (some 1), u.1 (some 1)⟩, u.1 none⟩, ?_⟩
+        ⟨⟨⟨u.val (some 0) + u.val (some 1), u.val (some 1)⟩, u.val none⟩, ?_⟩
       invFun := fun q =>
-        ⟨firstOrderMonomialExponent q.1.2 (q.1.1.1 - q.1.1.2) q.1.1.2, ?_⟩
+        ⟨firstOrderMonomialExponent q.val.2 (q.val.1.1 - q.val.1.2) q.val.1.2, ?_⟩
       left_inv := ?_
       right_inv := ?_ }
-  · have hu := (mem_firstOrderExponents_iff_coordinates.mp u.2)
+  · have hu := (mem_firstOrderExponents_iff_coordinates.mp u.property)
     rw [firstOrderWeight_lt_iff_lt_residual hD] at hu
     simp only [firstOrderDimensionCoordinates, Finset.mem_sigma, Finset.mem_range]
     omega
-  · have hq := q.2
+  · have hq := q.property
     simp only [firstOrderDimensionCoordinates, Finset.mem_sigma, Finset.mem_range] at hq
     rcases hq with ⟨⟨ht, hb⟩, hx⟩
     rw [mem_firstOrderExponents_iff_coordinates, firstOrderMonomialExponent_none,
@@ -134,11 +134,11 @@ def firstOrderCoordinatesEquiv (hD : 0 < D) :
   · intro u
     apply Subtype.ext
     exact (congrArg (fun a =>
-      firstOrderMonomialExponent (u.1 none) a (u.1 (some 1))) (Nat.add_sub_cancel _ _)).trans
-      (firstOrderMonomialExponent_eta u.1)
+      firstOrderMonomialExponent (u.val none) a (u.val (some 1))) (Nat.add_sub_cancel _ _)).trans
+      (firstOrderMonomialExponent_eta u.val)
   · intro q
-    have hbt : q.1.1.2 ≤ q.1.1.1 := by
-      have hq := q.2
+    have hbt : q.val.1.2 ≤ q.val.1.1 := by
+      have hq := q.property
       simp only [firstOrderDimensionCoordinates, Finset.mem_sigma, Finset.mem_range] at hq
       omega
     apply Subtype.ext
@@ -148,9 +148,9 @@ def firstOrderCoordinatesEquiv (hD : 0 < D) :
 equivalence. -/
 theorem firstOrderCoordinatesEquiv_y₀ (hD : 0 < D)
     (u : ↑(firstOrderExponents D A m M μ)) :
-    u.1 (some 0) =
-      (firstOrderCoordinatesEquiv hD u).1.1.1 -
-        (firstOrderCoordinatesEquiv hD u).1.1.2 := by
+    u.val (some 0) =
+      (firstOrderCoordinatesEquiv hD u).val.1.1 -
+        (firstOrderCoordinatesEquiv hD u).val.1.2 := by
   simp [firstOrderCoordinatesEquiv]
 
 /-- For `0 < D` the first-order space has `firstOrderDimensionCount D A m M μ` eligible

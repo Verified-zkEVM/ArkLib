@@ -46,11 +46,13 @@ theorem submatrix_mulVec_eq_zero_iff_of_ne_zero_mem_range [NonUnitalNonAssocSemi
     funext i'
     simpa [mulVec, dotProduct] using congrFun h (r i')
 
+omit [Fintype n] in
 /-- Over a field, if every row of `M` with a nonzero entry is in the range of `r`, then
 `M.submatrix r id` and `M` have the same rank. -/
-theorem rank_submatrix_eq_of_ne_zero_mem_range {K : Type*} [Field K] (M : Matrix m n K)
+theorem rank_submatrix_eq_of_ne_zero_mem_range [Finite n] {K : Type*} [Field K] (M : Matrix m n K)
     (r : m' → m) (hr : ∀ i j, M i j ≠ 0 → i ∈ Set.range r) :
     (M.submatrix r id).rank = M.rank := by
+  have := Fintype.ofFinite n
   have hker : LinearMap.ker (M.submatrix r id).mulVecLin = LinearMap.ker M.mulVecLin := by
     ext v
     simp only [LinearMap.mem_ker, mulVecLin_apply]

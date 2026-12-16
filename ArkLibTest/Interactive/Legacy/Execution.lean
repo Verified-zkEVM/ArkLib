@@ -108,8 +108,8 @@ abbrev counterSpec : OracleSpec Unit := Unit →ₒ Nat
 def terminalProver : _root_.Prover counterSpec Nat Nat Nat Nat (n := 0) !p[] where
   PrvState _ := Nat
   input sw := sw.1 + sw.2
-  sendMessage i := i.1.elim0
-  receiveChallenge i := i.1.elim0
+  sendMessage i := i.val.elim0
+  receiveChallenge i := i.val.elim0
   output st := do
     let x ← query (spec := counterSpec) ()
     pure (st + x, x)
@@ -139,7 +139,7 @@ example : terminalOutputs (simulateQ ((⟨fun _ => 0⟩ : QueryImpl unifSpec Id)
     (finalize <$> (embedReduction terminalReduction).runOutcome 2 3)) = none := by
   decide
 
-theorem terminal_pure : PureChallengeSlots terminalProver := fun i => i.1.elim0
+theorem terminal_pure : PureChallengeSlots terminalProver := fun i => i.val.elim0
 
 example (stmt wit : Nat) :=
   show simulateQ (QueryImpl.add (spec₁ := unifSpec) _

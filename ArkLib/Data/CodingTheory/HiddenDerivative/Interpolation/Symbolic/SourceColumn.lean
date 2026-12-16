@@ -127,7 +127,7 @@ theorem exponent_ofExponent (u : JetVariable d →₀ ℕ) :
   · induction j using Fin.cases with
     | zero => simp [SourceColumn.ofExponent, SourceColumn.exponent]
     | succ j =>
-      simp only [SourceColumn.ofExponent, SourceColumn.exponent, Finsupp.add_apply,
+      simp only [SourceColumn.ofExponent, SourceColumn.exponent, add_apply,
         Finsupp.single_apply, Option.some.injEq, reduceCtorEq,
         ite_false, zero_add]
       rw [ite_eq_right (by
@@ -150,13 +150,13 @@ theorem exponent_ofExponent (u : JetVariable d →₀ ℕ) :
 /-- Enumerate a finite set of exponent vectors as source columns. -/
 def enumerate (s : Finset (JetVariable d →₀ ℕ)) :
     Fin (Fintype.card (↑s)) → SourceColumn d :=
-  fun i => SourceColumn.ofExponent ((Fintype.equivFin (↑s)).symm i).1
+  fun i => SourceColumn.ofExponent ((Fintype.equivFin (↑s)).symm i).val
 
 /-- The exponent of an enumerated source column is its indexed exponent vector. -/
 @[simp]
 theorem exponent_enumerate (s : Finset (JetVariable d →₀ ℕ))
     (i : Fin (Fintype.card (↑s))) :
-    (enumerate s i).exponent = ((Fintype.equivFin (↑s)).symm i).1 := by
+    (enumerate s i).exponent = ((Fintype.equivFin (↑s)).symm i).val := by
   simp [enumerate]
 
 /-- Distinct indices enumerate distinct source columns. -/
@@ -173,7 +173,7 @@ theorem exponent_enumerate_mem (s : Finset (JetVariable d →₀ ℕ))
     (i : Fin (Fintype.card (↑s))) :
     (enumerate s i).exponent ∈ s := by
   rw [exponent_enumerate]
-  exact ((Fintype.equivFin (↑s)).symm i).2
+  exact ((Fintype.equivFin (↑s)).symm i).property
 
 variable {R : Type*} [CommSemiring R]
 

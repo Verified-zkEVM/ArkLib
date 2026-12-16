@@ -735,7 +735,7 @@ theorem rs_random_domain_lambda_le
     let e : Fin n ≃ ↥(univ.map f) :=
       Equiv.ofBijective (fun i ↦ ⟨f i, mem_map_of_mem f (mem_univ i)⟩)
         ⟨fun i j h ↦ f.injective (congrArg Subtype.val h), fun x ↦ by
-          obtain ⟨i, -, hi⟩ := mem_map.1 x.2
+          obtain ⟨i, -, hi⟩ := mem_map.1 x.property
           exact ⟨i, Subtype.ext hi⟩⟩
     have hf : e.toEmbedding.trans (Function.Embedding.subtype (· ∈ univ.map f)) = f :=
       Function.Embedding.ext fun _ ↦ rfl

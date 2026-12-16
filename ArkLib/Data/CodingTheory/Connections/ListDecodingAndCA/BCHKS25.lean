@@ -71,31 +71,31 @@ theorem rs_Lambda_le_card_of_epsCa_lt
   let S := closeCodewordsRel (ReedSolomon.code domain k : Set (ι → F)) c δ
   have hSfin : S.Finite := Set.toFinite S
   let L : Finset (ReedSolomon.code domain k) :=
-    Finset.univ.filter fun H => H.1 ∈ S
+    Finset.univ.filter fun H => H.val ∈ S
   have hLcard : Fintype.card F < L.card := by
     have henc : (Fintype.card F : ℕ∞) < S.encard := by
       simpa only [S, hcmax] using hΛlt
     have hScard : Fintype.card F < S.ncard := by
       rw [← hSfin.cast_ncard_eq] at henc
       exact_mod_cast henc
-    let e : {H : ReedSolomon.code domain k // H.1 ∈ S} ≃ S :=
-      { toFun := fun H => ⟨H.1.1, H.2⟩
-        invFun := fun x => ⟨⟨x.1, x.2.1⟩, x.2⟩
+    let e : {H : ReedSolomon.code domain k // H.val ∈ S} ≃ S :=
+      { toFun := fun H => ⟨H.val.val, H.property⟩
+        invFun := fun x => ⟨⟨x.val, x.property.1⟩, x.property⟩
         left_inv := fun _ => rfl
         right_inv := fun _ => rfl }
     have heq : L.card = S.ncard := by
       calc
-        L.card = Fintype.card {H : ReedSolomon.code domain k // H.1 ∈ S} := by
+        L.card = Fintype.card {H : ReedSolomon.code domain k // H.val ∈ S} := by
           rw [Fintype.card_subtype]
         _ = Fintype.card S := Fintype.card_congr e
         _ = S.ncard := by
           rw [Set.ncard_eq_toFinset_card S hSfin]
           exact Fintype.card_of_finset' hSfin.toFinset (fun x => hSfin.mem_toFinset)
     omega
-  have hLclose : ∀ H ∈ L, H.1 ∈
+  have hLclose : ∀ H ∈ L, H.val ∈
       closeCodewordsRel (ReedSolomon.code domain k : Set (ι → F)) c δ := by
     intro H hH
-    change H.1 ∈ S
+    change H.val ∈ S
     exact (Finset.mem_filter.mp hH).2
   let n := Fintype.card ι
   let q := Fintype.card F
@@ -275,7 +275,7 @@ theorem rs_Lambda_le_card_of_epsCa_lt
     let v : ι → F := ReedSolomon.evalOnPoints domain Q
     have hv : v ∈ ReedSolomon.code domain k :=
       ReedSolomon.evalOnPoints_mem_code_of_degree_lt hQdeg
-    have hpoint (x : ι) (hxα : domain x ≠ α) (hxc : H.1 x = c x) :
+    have hpoint (x : ι) (hxα : domain x ≠ α) (hxc : H.val x = c x) :
         v x = (f + z • g) x := by
       have hev := congrArg (fun R : Polynomial F => R.eval (domain x)) hfac
       simp only [Polynomial.eval_mul, Polynomial.eval_sub, Polynomial.eval_X,
@@ -298,13 +298,13 @@ theorem rs_Lambda_le_card_of_epsCa_lt
       apply domain.injective
       exact ((Finset.mem_filter.mp hx).2).trans ((Finset.mem_filter.mp hy).2).symm
     have hDsub : Code.disagreementCols (f + z • g) v ⊆
-        Code.disagreementCols c H.1 ∪ E := by
+        Code.disagreementCols c H.val ∪ E := by
       intro x hx
       by_contra hnot
-      have hxc : H.1 x = c x := by
-        have hxnot : x ∉ Code.disagreementCols c H.1 := fun hx' =>
+      have hxc : H.val x = c x := by
+        have hxnot : x ∉ Code.disagreementCols c H.val := fun hx' =>
           hnot (Finset.mem_union_left E hx')
-        have hcH : c x = H.1 x := by
+        have hcH : c x = H.val x := by
           simpa only [Code.mem_disagreementCols, not_not] using hxnot
         exact hcH.symm
       have hxα : domain x ≠ α := by
@@ -313,18 +313,18 @@ theorem rs_Lambda_le_card_of_epsCa_lt
         exact Finset.mem_union_right _
           (Finset.mem_filter.mpr ⟨Finset.mem_univ x, heq⟩)
       exact (Code.mem_disagreementCols.mp hx) (hpoint x hxα hxc).symm
-    have hdist : Δ₀(f + z • g, v) ≤ Δ₀(c, H.1) + 1 := by
+    have hdist : Δ₀(f + z • g, v) ≤ Δ₀(c, H.val) + 1 := by
       rw [Code.hammingDist_eq_disagreementCols_card,
         Code.hammingDist_eq_disagreementCols_card]
       exact (Finset.card_le_card hDsub).trans
         ((Finset.card_union_le _ _).trans (Nat.add_le_add_left hEcard _))
-    have hrel : (δᵣ(c, H.1) : ℝ) ≤ δ :=
+    have hrel : (δᵣ(c, H.val) : ℝ) ≤ δ :=
       (Code.mem_closeCodewordsRel_iff.mp hcloseH).2
     rw [Code.relCloseToCode_iff_relCloseToCodeword_of_minDist]
     refine ⟨v, hv, ?_⟩
     have hnR : (0 : ℝ) < Fintype.card ι := by
       exact_mod_cast Fintype.card_pos (α := ι)
-    have hdistR : (Δ₀(f + z • g, v) : ℝ) ≤ (Δ₀(c, H.1) : ℝ) + 1 := by
+    have hdistR : (Δ₀(f + z • g, v) : ℝ) ≤ (Δ₀(c, H.val) : ℝ) + 1 := by
       exact_mod_cast hdist
     have hreal : (δᵣ(f + z • g, v) : ℝ) ≤
         ((δ + 2 / Fintype.card ι).toNNReal : ℝ) := by

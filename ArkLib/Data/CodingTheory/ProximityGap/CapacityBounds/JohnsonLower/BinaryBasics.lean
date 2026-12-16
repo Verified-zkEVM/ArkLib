@@ -87,11 +87,11 @@ private theorem binary_functional_fiber_card {b : ℕ}
         Nat.card (LinearMap.ker h) := by
       apply Nat.card_congr
       exact
-        { toFun := fun x => ⟨x.1 - a, by
-              change h (x.1 - a) = 0
-              rw [LinearMap.map_sub, x.2, ha, sub_self]⟩
-          invFun := fun x => ⟨x.1 + a, by
-              rw [LinearMap.map_add, x.2, ha, zero_add]⟩
+        { toFun := fun x => ⟨x.val - a, by
+              change h (x.val - a) = 0
+              rw [LinearMap.map_sub, x.property, ha, sub_self]⟩
+          invFun := fun x => ⟨x.val + a, by
+              rw [LinearMap.map_add, x.property, ha, zero_add]⟩
           left_inv := by
             intro x
             apply Subtype.ext

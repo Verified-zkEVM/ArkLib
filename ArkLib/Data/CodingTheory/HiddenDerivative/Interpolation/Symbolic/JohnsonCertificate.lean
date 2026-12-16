@@ -106,7 +106,7 @@ def johnsonLocalRow (m : ℕ) (row : JohnsonLocalRowIndex m) : LowContactIndex 0
 
 /-- A triangular row's local jet degree is its first coordinate. -/
 @[simp] theorem johnsonLocalRow_localJetDegree (m : ℕ) (row : JohnsonLocalRowIndex m) :
-    (johnsonLocalRow m row).1.weight (localJetDegreeWeight 0) = row.1.val := by
+    (johnsonLocalRow m row).val.weight (localJetDegreeWeight 0) = row.1.val := by
   change Finsupp.weight (localJetDegreeWeight (d := 0))
     (zeroOrderLocalExponent (row.1.val + row.2.val) row.1.val) = row.1.val
   simp [zeroOrderLocalExponent, Finsupp.weight_single, localJetDegreeWeight, localT, localE,
@@ -185,24 +185,24 @@ theorem sum_johnsonFinRowWeight_slots {n : ℕ} (m h : ℕ) :
       rw [johnsonRowSlotCount, ← Fin.sum_univ_eq_sum_range]
 
 private theorem exists_johnsonLocalRow_of_triangular {m : ℕ} (row : LowContactIndex 0 m)
-    (htri : row.1 (localE 0) ≤ row.1 (localT 0)) :
+    (htri : row.val (localE 0) ≤ row.val (localT 0)) :
     ∃ q : JohnsonLocalRowIndex m, johnsonLocalRow m q = row := by
-  have hT : row.1 (localT 0) < m := by
-    have hcontact := row.2
+  have hT : row.val (localT 0) < m := by
+    have hcontact := row.property
     rw [localContactOrder_eq] at hcontact
     simpa [Nat.zero_mul, Nat.add_zero] using hcontact
-  have hE : row.1 (localE 0) < m := htri.trans_lt hT
-  have hrem : row.1 (localT 0) - row.1 (localE 0) <
-      m - row.1 (localE 0) := by
+  have hE : row.val (localE 0) < m := htri.trans_lt hT
+  have hrem : row.val (localT 0) - row.val (localE 0) <
+      m - row.val (localE 0) := by
     apply Nat.lt_sub_iff_add_lt.mpr
     omega
   let q : JohnsonLocalRowIndex m :=
-    ⟨⟨row.1 (localE 0), hE⟩,
-      ⟨row.1 (localT 0) - row.1 (localE 0), hrem⟩⟩
+    ⟨⟨row.val (localE 0), hE⟩,
+      ⟨row.val (localT 0) - row.val (localE 0), hrem⟩⟩
   refine ⟨q, Subtype.ext ?_⟩
   change zeroOrderLocalExponent
-      (row.1 (localE 0) + (row.1 (localT 0) - row.1 (localE 0)))
-      (row.1 (localE 0)) = row.1
+      (row.val (localE 0) + (row.val (localT 0) - row.val (localE 0)))
+      (row.val (localE 0)) = row.val
   rw [Nat.add_sub_of_le htri, zeroOrderLocalExponent_reconstruct]
 
 /-- The triangular rows detect exactly the complete order-zero local constraint system. -/
@@ -218,7 +218,7 @@ theorem johnsonConstraintMatrix_kernel_iff {F : Type*} [Field F] {n : ℕ}
   constructor
   · intro hselected
     funext row
-    by_cases htri : row.2.1 (localE 0) ≤ row.2.1 (localT 0)
+    by_cases htri : row.2.val (localE 0) ≤ row.2.val (localT 0)
     · obtain ⟨q, hq⟩ := exists_johnsonLocalRow_of_triangular row.2 htri
       have hrow := congrFun hselected (row.1, q)
       simpa [johnsonConstraintMatrix, Matrix.mulVec, dotProduct, hq] using hrow
@@ -230,10 +230,10 @@ theorem johnsonConstraintMatrix_kernel_iff {F : Type*} [Field F] {n : ℕ}
         by_contra hne
         have hcoeff :
             (localConstraintAt m (Polynomial.C (centers row.1)) (w row.1)
-              (johnsonColumns X D μ j).polynomial).coeff row.2.1 ≠ 0 := by
+              (johnsonColumns X D μ j).polynomial).coeff row.2.val ≠ 0 := by
           simpa only [localConstraintMatrix_apply_eq_localConstraintAt_coeff] using hne
         exact htri ((localConstraintAt_zeroOrder_support m (Polynomial.C (centers row.1))
-          (w row.1) (johnsonColumns X D μ j).polynomial row.2.1
+          (w row.1) (johnsonColumns X D μ j).polynomial row.2.val
           (MvPolynomial.mem_support_iff.mpr hcoeff)).1)
       change localConstraintMatrix m (fun i ↦ Polynomial.C (centers i)) w
         (johnsonColumns X D μ) row j * v j = 0

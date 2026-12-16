@@ -86,7 +86,7 @@ def rows : List F := (List.finRange 4).map fun i => (5 : F) ^ i.val
 /-- The rows at which the polynomial `Z` satisfies the recurrence
 `Z(5x) · den(x) = Z(x) · num(x)` of the claim with denominator `den`. -/
 def recurrenceRows (den : CPolynomial.DegreeLT F 2) (Z : CPolynomial.DegreeLT F 4) : List F :=
-  rows.filter fun x => Z.1.eval (5 * x) * den.1.eval x == Z.1.eval x * num.1.eval x
+  rows.filter fun x => Z.val.eval (5 * x) * den.val.eval x == Z.val.eval x * num.val.eval x
 
 /-! ### The claims -/
 
@@ -102,19 +102,19 @@ def recurrenceRows (den : CPolynomial.DegreeLT F 2) (Z : CPolynomial.DegreeLT F 
 -- The values of the numerator and of the two denominators on the rows.
 /-- info: true -/
 #guard_msgs in
-#eval rows.map num.1.eval == [3, 7, 1, 10] && rows.map denEqual.1.eval == [7, 1, 10, 3] &&
-  rows.map denOther.1.eval == [5, 9, 3, 12]
+#eval rows.map num.val.eval == [3, 7, 1, 10] && rows.map denEqual.val.eval == [7, 1, 10, 3] &&
+  rows.map denOther.val.eval == [5, 9, 3, 12]
 
 -- The products over `H`: `2` for `num` and `denEqual`, `8` for `denOther`.
 /-- info: true -/
 #guard_msgs in
-#eval (∏ x ∈ H, num.1.eval x) == 2 && (∏ x ∈ H, denEqual.1.eval x) == 2 &&
-  (∏ x ∈ H, denOther.1.eval x) == 8
+#eval (∏ x ∈ H, num.val.eval x) == 2 && (∏ x ∈ H, denEqual.val.eval x) == 2 &&
+  (∏ x ∈ H, denOther.val.eval x) == 8
 
 -- Both denominators are nonzero on `H`: both claims are honest inputs apart from the products.
 /-- info: true -/
 #guard_msgs in
-#eval decide (∀ x ∈ H, denEqual.1.eval x ≠ 0) && decide (∀ x ∈ H, denOther.1.eval x ≠ 0)
+#eval decide (∀ x ∈ H, denEqual.val.eval x ≠ 0) && decide (∀ x ∈ H, denOther.val.eval x ≠ 0)
 
 /-! ### The honest accumulator -/
 
@@ -126,18 +126,18 @@ def honestZ (den : CPolynomial.DegreeLT F 2) : CPolynomial.DegreeLT F 4 :=
 -- rows, that is `1, 6, 3, 12` in `ZMod 13`.
 /-- info: true -/
 #guard_msgs in
-#eval rows.map (honestZ denEqual).1.eval == [1, 6, 3, 12]
+#eval rows.map (honestZ denEqual).val.eval == [1, 6, 3, 12]
 
 -- On equal products, the accumulator is normalized and satisfies the recurrence on all of `H`.
 /-- info: true -/
 #guard_msgs in
-#eval (honestZ denEqual).1.eval 1 == 1 && recurrenceRows denEqual (honestZ denEqual) == rows
+#eval (honestZ denEqual).val.eval 1 == 1 && recurrenceRows denEqual (honestZ denEqual) == rows
 
 -- On different products, the accumulator is normalized, and the recurrence fails at the
 -- wrap-around row `8` only.
 /-- info: true -/
 #guard_msgs in
-#eval (honestZ denOther).1.eval 1 == 1
+#eval (honestZ denOther).val.eval 1 == 1
 /-- info: true -/
 #guard_msgs in
 #eval recurrenceRows denOther (honestZ denOther) == [1, 5, 12]
@@ -146,7 +146,7 @@ def honestZ (den : CPolynomial.DegreeLT F 2) : CPolynomial.DegreeLT F 4 :=
 -- but it is not normalized.
 /-- info: true -/
 #guard_msgs in
-#eval recurrenceRows denOther 0 == rows && (0 : CPolynomial.DegreeLT F 4).1.eval 1 != 1
+#eval recurrenceRows denOther 0 == rows && (0 : CPolynomial.DegreeLT F 4).val.eval 1 != 1
 
 /-! ### Honest runs -/
 
@@ -171,8 +171,8 @@ def run (den : CPolynomial.DegreeLT F 2) :=
 -- `1, 3/5, 3/5 · 7/9, 3/5 · 7/9 · 1/3` on the rows, that is `1, 11, 10, 12` in `ZMod 13`.
 /-- info: true -/
 #guard_msgs in
-#eval ((run denEqual).2.2.map fun out => rows.map out.2.2.1.eval) == some [1, 6, 3, 12] &&
-  ((run denOther).2.2.map fun out => rows.map out.2.2.1.eval) == some [1, 11, 10, 12]
+#eval ((run denEqual).2.2.map fun out => rows.map out.2.2.val.eval) == some [1, 6, 3, 12] &&
+  ((run denOther).2.2.map fun out => rows.map out.2.2.val.eval) == some [1, 11, 10, 12]
 
 -- The verifier accepts and outputs the input statement and the input oracle data.
 /-- info: true -/

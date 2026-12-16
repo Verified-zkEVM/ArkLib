@@ -81,7 +81,7 @@ theorem
   · subst S
     simp only [Finset.card_empty, Nat.cast_zero]
     positivity
-  obtain ⟨x₀, hx₀⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+  obtain ⟨x₀, hx₀⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   let g := jointInitialJetEquation center Q
   let s := jointInitialJetSeparant center Q
   let high := regularPowerBatchedHighCuts center Q K k τ
@@ -370,7 +370,7 @@ theorem finite_powerBatchedBadChallenges_card_le_derivativeCapped_of_exponent
     simp only [Finset.card_empty, Nat.cast_zero]
     unfold regularPowerBatchedDerivativeCappedBoundTwo
     positivity
-  obtain ⟨z₀, hz₀⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+  obtain ⟨z₀, hz₀⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   have hinit := jointInitialJetEquation_ne_zero_of_regular center z₀ Q (jet z₀)
     (hchart z₀ hz₀).2.2.1
   have hw : (fun i : Option (Fin 2) ↦ i.elim 0 (fun _ ↦ 1)) =
@@ -490,7 +490,7 @@ theorem finite_powerBatchedBadChallenges_card_le_identityPair
     simp only [Finset.card_empty, Nat.cast_zero]
     unfold regularPowerBatchedDerivativeCappedBoundTwo
     positivity
-  obtain ⟨z₀, hz₀⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+  obtain ⟨z₀, hz₀⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   have hinit := jointInitialJetEquation_ne_zero_of_regular center z₀ Q (jet z₀)
     (hchart z₀ hz₀).2.2.1
   have hτ : TaylorExponentSufficient 1 2 0 := by

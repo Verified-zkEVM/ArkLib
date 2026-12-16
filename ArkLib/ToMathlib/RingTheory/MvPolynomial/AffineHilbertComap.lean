@@ -56,7 +56,8 @@ theorem finrank_map_mkₐ_span_singleton_add_le {g : A} (hg0 : g ≠ 0) {M M' : 
     Module.finrank k (M.map (Ideal.Quotient.mkₐ k (Ideal.span {g})).toLinearMap) +
         Module.finrank k M' ≤ Module.finrank k M := by
   let π := (Ideal.Quotient.mkₐ k (Ideal.span {g})).toLinearMap.domRestrict M
-  let μ : M' →ₗ[k] M := ((LinearMap.mulLeft k g).domRestrict M').codRestrict M fun p ↦ hM' _ p.2
+  let μ : M' →ₗ[k] M := ((LinearMap.mulLeft k g).domRestrict M').codRestrict M fun p ↦
+    hM' _ p.property
   have hμ : Function.Injective μ := fun p q hpq ↦
     Subtype.ext (mul_left_cancel₀ hg0 (congrArg Subtype.val hpq))
   have hμπ : LinearMap.range μ ≤ LinearMap.ker π := by
@@ -99,9 +100,10 @@ theorem affineHilbertFunction_comap_le_finrank_map (φ : MvPolynomial τ k →�
     affineHilbertFunction (I.comap (RingHomClass.toRingHom φ)) N ≤
       Module.finrank k (M.map (Ideal.Quotient.mkₐ k I).toLinearMap) := by
   let g := Ideal.quotientMapₐ I φ le_rfl
-  let L : quotientDegreeLE (I.comap (RingHomClass.toRingHom φ)) N →ₗ[k] M.map (Ideal.Quotient.mkₐ k I).toLinearMap :=
+  let L : quotientDegreeLE (I.comap (RingHomClass.toRingHom φ)) N →ₗ[k]
+      M.map (Ideal.Quotient.mkₐ k I).toLinearMap :=
     (g.toLinearMap.domRestrict _).codRestrict _ fun x ↦ by
-      obtain ⟨p, hp, hpx⟩ := mem_quotientDegreeLE.mp x.2
+      obtain ⟨p, hp, hpx⟩ := mem_quotientDegreeLE.mp x.property
       rw [LinearMap.domRestrict_apply, AlgHom.toLinearMap_apply, ← hpx]
       exact ⟨_, hM p hp, rfl⟩
   exact LinearMap.finrank_le_finrank_of_injective (f := L) fun x y hxy ↦
@@ -114,7 +116,8 @@ theorem affineHilbertFunction_comap_span_singleton_add_finrank_le
     (φ : MvPolynomial τ k →ₐ[k] MvPolynomial σ k) {g : MvPolynomial σ k} (hg0 : g ≠ 0) {N : ℕ}
     {M M' : Submodule k (MvPolynomial σ k)} [Module.Finite k M]
     (hM : ∀ P : MvPolynomial τ k, P.totalDegree ≤ N → φ P ∈ M) (hM' : ∀ p ∈ M', g * p ∈ M) :
-    affineHilbertFunction ((Ideal.span {g}).comap (RingHomClass.toRingHom φ)) N + Module.finrank k M' ≤
+    affineHilbertFunction ((Ideal.span {g}).comap (RingHomClass.toRingHom φ)) N +
+      Module.finrank k M' ≤
       Module.finrank k M :=
   (Nat.add_le_add_right (affineHilbertFunction_comap_le_finrank_map φ _ M hM) _).trans
     (Submodule.finrank_map_mkₐ_span_singleton_add_le hg0 hM')
@@ -135,7 +138,8 @@ hypersurface `span {g}`, `g ≠ 0`, has affine Hilbert polynomial of natural deg
 theorem natDegree_affineHilbertPolynomial_comap_span_singleton_add_one_of_surjective
     (φ : MvPolynomial τ k →ₐ[k] MvPolynomial σ k) (hφ : Function.Surjective φ)
     {g : MvPolynomial σ k} (hg0 : g ≠ 0) (hproper : Ideal.span {g} ≠ ⊤) :
-    (affineHilbertPolynomial ((Ideal.span {g}).comap (RingHomClass.toRingHom φ))).natDegree + 1 = Nat.card σ := by
+    (affineHilbertPolynomial ((Ideal.span {g}).comap (RingHomClass.toRingHom φ))).natDegree + 1 =
+      Nat.card σ := by
   rw [natDegree_affineHilbertPolynomial_comap_of_surjective φ hφ]
   exact natDegree_affineHilbertPolynomial_span_singleton_add_one hg0 hproper
 

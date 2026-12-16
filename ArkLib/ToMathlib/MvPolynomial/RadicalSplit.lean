@@ -193,15 +193,15 @@ theorem exists_exceptional_of_factor_exceptional {W V K Fn α : Type*} [CommMono
   obtain ⟨contentEx, hcCard, hc⟩ := hcontent
   set S := positiveDegreeFactorClasses i Q
   choose factorEx hfCard hf using hfactors
-  refine ⟨contentEx ∪ S.attach.biUnion fun c ↦ factorEx c.1 c.2, ?_, ?_⟩
-  · have hcard : (contentEx ∪ S.attach.biUnion fun c ↦ factorEx c.1 c.2).card ≤
-        contentEx.card + ∑ c ∈ S.attach, (factorEx c.1 c.2).card :=
+  refine ⟨contentEx ∪ S.attach.biUnion fun c ↦ factorEx c.val c.property, ?_, ?_⟩
+  · have hcard : (contentEx ∪ S.attach.biUnion fun c ↦ factorEx c.val c.property).card ≤
+        contentEx.card + ∑ c ∈ S.attach, (factorEx c.val c.property).card :=
       (Finset.card_union_le _ _).trans (Nat.add_le_add_left Finset.card_biUnion_le _)
-    calc ((contentEx ∪ S.attach.biUnion fun c ↦ factorEx c.1 c.2).card : α)
-        ≤ contentEx.card + ∑ c ∈ S.attach, ((factorEx c.1 c.2).card : α) := by
+    calc ((contentEx ∪ S.attach.biUnion fun c ↦ factorEx c.val c.property).card : α)
+        ≤ contentEx.card + ∑ c ∈ S.attach, ((factorEx c.val c.property).card : α) := by
           exact_mod_cast Nat.mono_cast (α := α) hcard
-      _ ≤ contentBound + ∑ c ∈ S.attach, bound c.1 :=
-          add_le_add hcCard (Finset.sum_le_sum fun c _ ↦ hfCard c.1 c.2)
+      _ ≤ contentBound + ∑ c ∈ S.attach, bound c.val :=
+          add_le_add hcCard (Finset.sum_le_sum fun c _ ↦ hfCard c.val c.property)
       _ = contentBound + ∑ c ∈ S, bound c := by rw [Finset.sum_attach S bound]
   · intro w hw v hzero
     have hwc : w ∉ contentEx := fun hm ↦ hw (Finset.mem_union_left _ hm)

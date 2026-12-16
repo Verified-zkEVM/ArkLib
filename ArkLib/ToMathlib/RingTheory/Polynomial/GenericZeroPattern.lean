@@ -145,7 +145,7 @@ private theorem tight_merge (hs : IsGenericMultiplicityPattern k s) {d : ι}
         obtain ⟨o, ho⟩ := hI'
         cases o with
         | none => exact absurd ho hn
-        | some i => exact ⟨i.1, (hmemK i.1).2 ⟨i.2, ho⟩⟩
+        | some i => exact ⟨i.val, (hmemK i.val).2 ⟨i.property, ho⟩⟩
       have hsum : ∑ o ∈ I', (k - Multiset.card (o.elim (I.inf' hI s) fun i => s i)) =
           ∑ i ∈ K, (k - Multiset.card (s i)) := by
         rw [hI'eq, Finset.sum_map, Finset.sum_map]
@@ -469,7 +469,7 @@ private theorem linearIndependent_vanishingFamily_of_tight_field {K : Type*} [Fi
       Submodule.span K (Set.range w) := by
     rw [Submodule.span_le]
     rintro _ ⟨⟨i, e⟩, rfl⟩
-    have hvi : v ≤ s i := Finset.inf'_le s i.2
+    have hvi : v ≤ s i := Finset.inf'_le s i.property
     have hsplit : P (s i) = P v * P (s i - v) := by
       conv_lhs => rw [← add_tsub_cancel_of_le hvi]
       simp [P, Multiset.map_add, Multiset.prod_add]
@@ -501,7 +501,7 @@ private theorem linearIndependent_vanishingFamily_of_tight_field {K : Type*} [Fi
   have hsub : Set.range (vanishingFamily b k fun i : I => s i) ⊆
       Set.range (vanishingFamily b k s) := by
     rintro _ ⟨⟨i, e⟩, rfl⟩
-    exact ⟨⟨i.1, e⟩, rfl⟩
+    exact ⟨⟨i.val, e⟩, rfl⟩
   refine linearIndependent_of_span_le_of_card_le h₁ ?_ ?_
   · rw [Submodule.span_le]
     rintro _ ⟨⟨o, e⟩, rfl⟩
@@ -510,7 +510,7 @@ private theorem linearIndependent_vanishingFamily_of_tight_field {K : Type*} [Fi
       have hmem : w e ∈ Submodule.span K (Set.range w) := Submodule.subset_span ⟨e, rfl⟩
       rw [← heqW] at hmem
       exact Submodule.span_mono hsub hmem
-    | some i => exact Submodule.subset_span ⟨⟨i.1, e⟩, rfl⟩
+    | some i => exact Submodule.subset_span ⟨⟨i.val, e⟩, rfl⟩
   · have hc1 : Fintype.card (Σ i : α, Fin (k - Multiset.card (s i))) =
         ∑ i, (k - Multiset.card (s i)) := by simp
     have hc2 : Fintype.card (Σ o : Option {i // i ∉ I},
@@ -609,7 +609,8 @@ private theorem linearIndependent_vanishingFamily_of_ne {a : ι → R} (ha : Fun
   classical
   have hdvd : ∀ p, X - C (a d) ∣ vanishingFamily a k (fun i : {i // i ≠ i₀} => s i) p := by
     rintro ⟨i, e⟩
-    exact dvd_mul_of_dvd_right (Multiset.dvd_prod (Multiset.mem_map.2 ⟨d, hmem i i.2, rfl⟩)) _
+    exact dvd_mul_of_dvd_right
+      (Multiset.dvd_prod (Multiset.mem_map.2 ⟨d, hmem i i.property, rfl⟩)) _
   have h' := linearIndependent_option_of_dvd h hdvd (eval_vanishingProd_ne_zero ha hdi₀)
   let e : (Σ i : α, Fin (k - Multiset.card (s i))) →
       Option (Σ i : {i // i ≠ i₀}, Fin (k - Multiset.card (s i))) :=
@@ -830,7 +831,7 @@ private theorem linearIndependent_vanishingFamily_of_forall_size_lt {α : Type u
   · obtain ⟨I, hI, h1, hne, ht⟩ := htight
     obtain ⟨hs', hd'⟩ := hs.tight_merge hd I hI ht
     have hns : ¬ Function.Surjective (Subtype.val : I → α) := fun h =>
-      hne (eq_univ_of_forall fun a => by obtain ⟨x, rfl⟩ := h a; exact x.2)
+      hne (eq_univ_of_forall fun a => by obtain ⟨x, rfl⟩ := h a; exact x.property)
     exact linearIndependent_vanishingFamily_of_tight _ I hI ht
       (ih _ _ _ d hs' hd' (multiplicityPatternSize_tight_merge_lt I hI h1 ht))
       (ih I _ _ d (hs.comp _ Subtype.val_injective) (hd.comp _)
@@ -851,7 +852,7 @@ private theorem linearIndependent_vanishingFamily_of_forall_size_lt {α : Type u
   · have heq : Multiset.card (s i₀) + 1 = k := le_antisymm (hs.card_lt i₀) hge
     have hns : ¬ Function.Surjective (Subtype.val : {i // i ≠ i₀} → α) := fun h => by
       obtain ⟨x, hx⟩ := h i₀
-      exact x.2 hx
+      exact x.property hx
     exact linearIndependent_vanishingFamily_of_ne MvPolynomial.X_injective hi₀ hmem heq
       (ih _ _ _ d (hs.comp _ Subtype.val_injective) (hd.comp _)
         (multiplicityPatternSize_comp_lt _ Subtype.val_injective hns))

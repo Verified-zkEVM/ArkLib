@@ -188,7 +188,7 @@ noncomputable def badIndexedFamilies
   classical
   exact Finset.univ.filter fun A =>
     ∃ J : Finset (Fin T), J.card = W ∧
-      (J.biUnion fun j => (A j).1).card < b
+      (J.biUnion fun j => (A j).val).card < b
 
 /-- Every bad family admits a witness: `W` indices and a set of size `b−1` containing all of their
 sets. -/
@@ -363,14 +363,14 @@ theorem choose_distinct_images
   classical
   obtain ⟨t, htsub, htcard⟩ := Finset.exists_subset_card_eq hcard
   let e : Fin k ≃ t := (Finset.equivFinOfCardEq htcard).symm
-  have hpre : ∀ y : t, ∃ x ∈ s, f x = y.1 := by
+  have hpre : ∀ y : t, ∃ x ∈ s, f x = y.val := by
     intro y
-    exact Finset.mem_image.mp (htsub y.2)
+    exact Finset.mem_image.mp (htsub y.property)
   let pre : t → X := fun y => Classical.choose (hpre y)
   have hpre_mem : ∀ y : t, pre y ∈ s := by
     intro y
     exact (Classical.choose_spec (hpre y)).1
-  have hpre_eq : ∀ y : t, f (pre y) = y.1 := by
+  have hpre_eq : ∀ y : t, f (pre y) = y.val := by
     intro y
     exact (Classical.choose_spec (hpre y)).2
   let sel : Fin k → X := fun j => pre (e j)
@@ -391,7 +391,7 @@ noncomputable def constrainedIndexedFamilies
     (m a T : ℕ) (J : Finset (Fin T)) (U : Finset (Fin m)) :
     Finset (Fin T → {S : Finset (Fin m) // S.card = a}) := by
   classical
-  exact Finset.univ.filter fun A => ∀ j ∈ J, (A j).1 ⊆ U
+  exact Finset.univ.filter fun A => ∀ j ∈ J, (A j).val ⊆ U
 
 /-- Every bad family lies in one of the constrained classes, indexed by its witness `(J, U)`. -/
 theorem bad_indexed_families_subset_cover :
@@ -849,7 +849,7 @@ theorem good_indexed_family_to_large_union_family :
           T ≤ W * family.sets.card := by
   classical
   intro m a T W b hab A hgood
-  let f : Fin T → Finset (Fin m) := fun j => (A j).1
+  let f : Fin T → Finset (Fin m) := fun j => (A j).val
   have hlarge : ∀ Q : Finset (Finset (Fin m)),
       Q ⊆ Finset.univ.image f → Q.card = W →
         b ≤ (Q.biUnion id).card := by

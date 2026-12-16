@@ -210,17 +210,17 @@ def natWeightedSimplexOneEquivExact
     ↑(natWeightedSimplex (fun _ : σ ↦ 1) W) ≃
       {c : Option σ → ℕ // ∑ i, c i = W} :=
   {
-    toFun := fun c ↦ ⟨fun i ↦ i.elim (W - ∑ j, c.1 j) c.1, by
+    toFun := fun c ↦ ⟨fun i ↦ i.elim (W - ∑ j, c.val j) c.val, by
       rw [Fintype.sum_option]
       simp only [Option.elim_none, Option.elim_some]
       exact Nat.sub_add_cancel <| by
-        simpa only [one_mul] using weightedSum_le_of_mem_natWeightedSimplex c.2⟩
-    invFun := fun c ↦ ⟨fun i ↦ c.1 (some i), by
+        simpa only [one_mul] using weightedSum_le_of_mem_natWeightedSimplex c.property⟩
+    invFun := fun c ↦ ⟨fun i ↦ c.val (some i), by
       apply (mem_natWeightedSimplex (fun _ ↦ one_ne_zero)).mpr
-      simpa only [one_mul] using show (∑ i, c.1 (some i)) ≤ W by
-        have hc := c.2
+      simpa only [one_mul] using show (∑ i, c.val (some i)) ≤ W by
+        have hc := c.property
         rw [Fintype.sum_option] at hc
-        change c.1 none + (∑ i, c.1 (some i)) = W at hc
+        change c.val none + (∑ i, c.val (some i)) = W at hc
         omega⟩
     left_inv := fun c ↦ by
       apply Subtype.ext
@@ -231,9 +231,9 @@ def natWeightedSimplexOneEquivExact
       funext i
       cases i with
       | none =>
-          have hc := c.2
+          have hc := c.property
           rw [Fintype.sum_option] at hc
-          change W - (∑ j, c.1 (some j)) = c.1 none
+          change W - (∑ j, c.val (some j)) = c.val none
           omega
       | some i => rfl
   }
@@ -241,10 +241,10 @@ def natWeightedSimplexOneEquivExact
 /-- The unit-weight executable simplex is the subtype of tuples of total at most `W`. -/
 private def natWeightedSimplexOneEquivOrdinary {σ : Type*} [Fintype σ] [DecidableEq σ]
     (W : ℕ) : ↑(natWeightedSimplex (fun _ : σ ↦ 1) W) ≃ ordinarySimplex σ W where
-  toFun c := ⟨c.1, by
-    simpa only [one_mul] using weightedSum_le_of_mem_natWeightedSimplex c.2⟩
-  invFun c := ⟨c.1, (mem_natWeightedSimplex (fun _ ↦ one_ne_zero)).mpr
-    (by simpa only [one_mul] using c.2)⟩
+  toFun c := ⟨c.val, by
+    simpa only [one_mul] using weightedSum_le_of_mem_natWeightedSimplex c.property⟩
+  invFun c := ⟨c.val, (mem_natWeightedSimplex (fun _ ↦ one_ne_zero)).mpr
+    (by simpa only [one_mul] using c.property)⟩
   left_inv _ := rfl
   right_inv _ := rfl
 
@@ -300,12 +300,12 @@ private theorem card_weightedResidue {σ : Type*} [Fintype σ] [DecidableEq σ] 
 private def ordinaryToWeightedWithResidue {σ : Type*} [Fintype σ] [DecidableEq σ]
     (w : σ → ℕ) (hw : ∀ i, w i ≠ 0) (W : ℕ) (a : ordinarySimplex σ W) :
     ↥(natWeightedSimplex w W) × weightedResidue w :=
-  ⟨⟨fun i ↦ a.1 i / w i, (mem_natWeightedSimplex hw).mpr <| by
+  ⟨⟨fun i ↦ a.val i / w i, (mem_natWeightedSimplex hw).mpr <| by
       calc
-        (∑ i, w i * (a.1 i / w i)) ≤ ∑ i, a.1 i :=
-          sum_le_sum fun i _ ↦ by simpa [Nat.mul_comm] using Nat.mul_div_le (a.1 i) (w i)
-        _ ≤ W := a.2⟩,
-    fun i ↦ ⟨a.1 i % w i, Nat.mod_lt _ (Nat.pos_of_ne_zero (hw i))⟩⟩
+        (∑ i, w i * (a.val i / w i)) ≤ ∑ i, a.val i :=
+          sum_le_sum fun i _ ↦ by simpa [Nat.mul_comm] using Nat.mul_div_le (a.val i) (w i)
+        _ ≤ W := a.property⟩,
+    fun i ↦ ⟨a.val i % w i, Nat.mod_lt _ (Nat.pos_of_ne_zero (hw i))⟩⟩
 
 private theorem ordinaryToWeightedWithResidue_injective {σ : Type*} [Fintype σ]
     [DecidableEq σ] (w : σ → ℕ) (hw : ∀ i, w i ≠ 0) (W : ℕ) :
@@ -313,43 +313,43 @@ private theorem ordinaryToWeightedWithResidue_injective {σ : Type*} [Fintype σ
   intro a b hab
   apply Subtype.ext
   funext i
-  have hdiv : a.1 i / w i = b.1 i / w i :=
-    congrArg (fun p ↦ p.1.1 i) hab
-  have hmod : a.1 i % w i = b.1 i % w i :=
+  have hdiv : a.val i / w i = b.val i / w i :=
+    congrArg (fun p ↦ p.1.val i) hab
+  have hmod : a.val i % w i = b.val i % w i :=
     congrArg (fun p ↦ (p.2 i).val) hab
   calc
-    a.1 i = a.1 i % w i + w i * (a.1 i / w i) := (Nat.mod_add_div _ _).symm
-    _ = b.1 i % w i + w i * (b.1 i / w i) := by rw [hdiv, hmod]
-    _ = b.1 i := Nat.mod_add_div _ _
+    a.val i = a.val i % w i + w i * (a.val i / w i) := (Nat.mod_add_div _ _).symm
+    _ = b.val i % w i + w i * (b.val i / w i) := by rw [hdiv, hmod]
+    _ = b.val i := Nat.mod_add_div _ _
 
 private def weightedWithResidueToOrdinary {σ : Type*} [Fintype σ] [DecidableEq σ]
     (w : σ → ℕ) (W : ℕ) (p : ↥(natWeightedSimplex w W) × weightedResidue w) :
     ordinarySimplex σ (W + ∑ i, (w i - 1)) :=
-  ⟨fun i ↦ w i * p.1.1 i + (p.2 i).val, by
-    change (∑ i, (w i * p.1.1 i + (p.2 i).val)) ≤ _
+  ⟨fun i ↦ w i * p.1.val i + (p.2 i).val, by
+    change (∑ i, (w i * p.1.val i + (p.2 i).val)) ≤ _
     rw [sum_add_distrib]
     apply Nat.add_le_add
-    · exact weightedSum_le_of_mem_natWeightedSimplex p.1.2
-    · exact sum_le_sum fun i _ ↦ Nat.le_sub_one_of_lt (p.2 i).2⟩
+    · exact weightedSum_le_of_mem_natWeightedSimplex p.1.property
+    · exact sum_le_sum fun i _ ↦ Nat.le_sub_one_of_lt (p.2 i).isLt⟩
 
 private theorem weightedWithResidueToOrdinary_injective {σ : Type*} [Fintype σ]
     [DecidableEq σ] (w : σ → ℕ) (hw : ∀ i, w i ≠ 0) (W : ℕ) :
     Function.Injective (weightedWithResidueToOrdinary w W) := by
   rintro ⟨c, r⟩ ⟨c', r'⟩ h
-  have hfun : (weightedWithResidueToOrdinary w W (c, r)).1 =
-      (weightedWithResidueToOrdinary w W (c', r')).1 := congrArg Subtype.val h
+  have hfun : (weightedWithResidueToOrdinary w W (c, r)).val =
+      (weightedWithResidueToOrdinary w W (c', r')).val := congrArg Subtype.val h
   apply Prod.ext
   · apply Subtype.ext
     funext i
     have hi := congrFun hfun i
-    have hp : (c.1 i, r i) = (c'.1 i, r' i) := by
+    have hp : (c.val i, r i) = (c'.val i, r' i) := by
       apply (@Nat.divModEquiv (w i) ⟨hw i⟩).symm.injective
       simpa [weightedWithResidueToOrdinary, Nat.divModEquiv_symm_apply, Nat.mul_comm]
         using hi
     exact congrArg Prod.fst hp
   · funext i
     have hi := congrFun hfun i
-    have hp : (c.1 i, r i) = (c'.1 i, r' i) := by
+    have hp : (c.val i, r i) = (c'.val i, r' i) := by
       apply (@Nat.divModEquiv (w i) ⟨hw i⟩).symm.injective
       simpa [weightedWithResidueToOrdinary, Nat.divModEquiv_symm_apply, Nat.mul_comm]
         using hi

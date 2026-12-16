@@ -1353,7 +1353,7 @@ lemma spotcheck_round_game_bound
     exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hacc.2 j).symm⟩
   · refine le_trans (prob_uniform_pi_mem_finset_le S₀ t) ?_
     rw [ENNReal.coe_pow]
-    refine pow_le_pow_left' ?_ t
+    refine pow_le_pow_left ?_ t
     rw [show ((S₀.card : ENNReal)) = ((S₀.card : ℝ≥0) : ENNReal) from
         (ENNReal.coe_natCast _).symm,
       show ((Fintype.card ι : ENNReal)) =
@@ -1382,7 +1382,7 @@ theorem oracleVerifier_rbrKnowledgeSoundness
       init impl (outputRelationFor k (encode : (Fin k → F) → (ι → A)) δ)
       (Set.univ : Set ((OutputStatement × ∀ i, OutputOracleStatement i) ×
         OutputWitness))
-      (fun i ↦ if i.1 = 0 then certifiedGammaError C δ else (1 - δ) ^ t) := by
+      (fun i ↦ if i.val = 0 then certifiedGammaError C δ else (1 - δ) ^ t) := by
   let _ := Fintype.ofFinite A
   unfold Verifier.rbrKnowledgeSoundness
   refine ⟨rbrWitMid (F := F) k,

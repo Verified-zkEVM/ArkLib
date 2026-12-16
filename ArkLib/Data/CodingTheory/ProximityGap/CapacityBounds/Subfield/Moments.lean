@@ -45,17 +45,17 @@ private theorem subfield_ca_pair_witness_to_parameters_injective
       (subfield_ca_pair_witness_to_parameters B domainB k a ha S T) := by
   classical
   intro w₁ w₂ h
-  have hq : w₁.q.1 = w₂.q.1 :=
-    congrArg (fun z => z.1.1) h
-  have hr : w₁.p.1 - w₁.q.1 = w₂.p.1 - w₂.q.1 :=
-    congrArg (fun z => z.2.1.1.1) h
-  have hp : w₁.p.1 = w₂.p.1 := by
-    rw [← sub_add_cancel w₁.p.1 w₁.q.1,
-      ← sub_add_cancel w₂.p.1 w₂.q.1, hr, hq]
+  have hq : w₁.q.val = w₂.q.val :=
+    congrArg (fun z => z.1.val) h
+  have hr : w₁.p.val - w₁.q.val = w₂.p.val - w₂.q.val :=
+    congrArg (fun z => z.2.1.val.val) h
+  have hp : w₁.p.val = w₂.p.val := by
+    rw [← sub_add_cancel w₁.p.val w₁.q.val,
+      ← sub_add_cancel w₂.p.val w₂.q.val, hr, hq]
   have hα : w₁.α = w₂.α := by
     calc
-      w₁.α = Polynomial.aeval a w₁.q.1 := w₁.q_value.symm
-      _ = Polynomial.aeval a w₂.q.1 := congrArg (Polynomial.aeval a) hq
+      w₁.α = Polynomial.aeval a w₁.q.val := w₁.q_value.symm
+      _ = Polynomial.aeval a w₂.q.val := congrArg (Polynomial.aeval a) hq
       _ = w₂.α := w₂.q_value
   have hy : w₁.y = w₂.y := by
     funext i
@@ -64,14 +64,14 @@ private theorem subfield_ca_pair_witness_to_parameters_injective
       · have hc := congrArg (fun z => z.2.2) h
         exact congrFun hc ⟨i, Finset.mem_inter.mpr ⟨hiS, hiT⟩⟩
       · calc
-          w₁.y i = w₁.q.1.eval (domainB i) :=
+          w₁.y i = w₁.q.val.eval (domainB i) :=
             (w₁.q_agree i hiT).symm
-          _ = w₂.q.1.eval (domainB i) := congrArg (fun q => q.eval (domainB i)) hq
+          _ = w₂.q.val.eval (domainB i) := congrArg (fun q => q.eval (domainB i)) hq
           _ = w₂.y i := w₂.q_agree i hiT
     · calc
-        w₁.y i = w₁.p.1.eval (domainB i) :=
+        w₁.y i = w₁.p.val.eval (domainB i) :=
           (w₁.p_agree i hiS).symm
-        _ = w₂.p.1.eval (domainB i) := congrArg (fun p => p.eval (domainB i)) hp
+        _ = w₂.p.val.eval (domainB i) := congrArg (fun p => p.eval (domainB i)) hp
         _ = w₂.y i := w₂.p_agree i hiS
   have hp' : w₁.p = w₂.p := Subtype.ext hp
   have hq' : w₁.q = w₂.q := Subtype.ext hq
@@ -675,7 +675,7 @@ private theorem subfield_ca_pow_ratio_le_exp_sub
         (Real.exp (Real.log (t / (r : ℝ)))) ^ r := by
       rw [Real.exp_log hu]
     _ = Real.exp ((r : ℝ) * Real.log (t / (r : ℝ))) := by
-      rw [Real.exp_nat_mul]
+      rw [Real.exp_natCast_mul]
     _ ≤ Real.exp (t - r) := hexp
 
 private theorem subfield_ca_floor_mode_le_stirling
@@ -721,7 +721,7 @@ private theorem subfield_ca_floor_mode_le_stirling
         exact mul_le_mul hst hratio' (by positivity) hfac.le
   have hexp :
       Real.exp (t - r) * (Real.exp 1) ^ r = Real.exp t := by
-    rw [← Real.exp_nat_mul, ← Real.exp_add]
+    rw [← Real.exp_natCast_mul, ← Real.exp_add]
     congr 1
     ring
   have hcross :

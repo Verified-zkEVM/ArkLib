@@ -200,7 +200,7 @@ theorem finite_regular_agreement_solutions_card_le_derivativeCapped_of_exponent
     positivity
   obtain ⟨P, hP⟩ := Finset.card_pos.mp (by
     rw [← hcard]
-    exact Finset.card_pos.mpr (Finset.nonempty_iff_ne_empty.mpr hJempty))
+    exact Finset.card_pos.mpr (Finset.ne_empty_iff_nonempty.mp hJempty))
   have hAn : A ≤ n := (hagree P hP).trans (by
     simpa using Finset.card_filter_le (s := (Finset.univ : Finset (Fin n)))
       (p := fun i ↦ P.eval (domain i) = received i))
@@ -267,12 +267,12 @@ theorem finite_regular_agreement_solutions_card_le_identityPair
     positivity
   obtain ⟨P, hP⟩ := Finset.card_pos.mp (by
     rw [← hcard]
-    exact Finset.card_pos.mpr (Finset.nonempty_iff_ne_empty.mpr hempty))
+    exact Finset.card_pos.mpr (Finset.ne_empty_iff_nonempty.mp hempty))
   have hAn : A ≤ n := (hagree P hP).trans (by
     simpa using Finset.card_filter_le (s := (Finset.univ : Finset (Fin n)))
       (p := fun i ↦ P.eval (domain i) = received i))
   have hsepE : initialJetSeparant center QE ≠ 0 := by
-    obtain ⟨jet, hjetmem⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+    obtain ⟨jet, hjetmem⟩ := Finset.ne_empty_iff_nonempty.mp hempty
     intro hz
     exact (hjets jet hjetmem).2.1 (by rw [hz, map_zero])
   have hdegreeE : jetTotalDegree QE ≤ j := by
@@ -391,9 +391,9 @@ theorem finite_firstOrder_agreement_solutions_card_le_tight_of_exponent
     P.degree < k ∧
       A ≤ ({i : Fin n | P.eval (domain i) = received i}).ncard
   let toRoot : {P // P ∈ S} → BoundedSolution Q (k - 1) := fun P ↦
-    ⟨⟨P.1, by
+    ⟨⟨P.val, by
       rw [Polynomial.mem_degreeLT]
-      simpa [Nat.sub_add_cancel hk] using (haccept P.1 P.2).1⟩, hsol P.1 P.2⟩
+      simpa [Nat.sub_add_cancel hk] using (haccept P.val P.property).1⟩, hsol P.val P.property⟩
   let roots : Finset (BoundedSolution Q (k - 1)) := S.attach.image toRoot
   have htoRoot : Function.Injective toRoot := by
     intro left right heq
@@ -406,7 +406,7 @@ theorem finite_firstOrder_agreement_solutions_card_le_tight_of_exponent
     intro solution hsolution
     change solution ∈ S.attach.image toRoot at hsolution
     rcases Finset.mem_image.mp hsolution with ⟨source, _hsource, rfl⟩
-    exact haccept source.1 source.2
+    exact haccept source.val source.property
   let ratio : ℚ := ((n - k + 1 : ℕ) : ℚ) / ((A - k + 1 : ℕ) : ℚ)
   let c₀ : ℕ → ℚ := fun j ↦ j
   let c₁ : ℕ → ℕ → ℚ := fun j r ↦

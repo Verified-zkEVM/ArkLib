@@ -212,13 +212,13 @@ lemma agreement_on_z_of_u0_u1_polynomials [NeZero n]
     let x : ω := CosetFftDomain.twoNthRoot (i := 1)
         ⟨ω.subdomain 1 i, by simp⟩
     let j := ω.log x
-    let j' := ω.log ⟨-x.1, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
+    let j' := ω.log ⟨-x.val, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
     (f j + f j') / 2 = u₀.eval (ω.subdomain 1 i))
   (hu₁ : ∀ i ∈ z,
     let x : ω := CosetFftDomain.twoNthRoot (i := 1)
         ⟨ω.subdomain 1 i, by simp⟩
     let j := ω.log x
-    let j' := ω.log ⟨-x.1, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
+    let j' := ω.log ⟨-x.val, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
     (f j - f j') / (2 * ω j) = u₁.eval (ω.subdomain 1 i))
   {j : Fin (2 ^ n)}
   (hj : ω j ^ 2 ∈ (ω.subdomain 1) '' z) :
@@ -473,7 +473,7 @@ private lemma folding_reflects_balls_aux [SampleableType F] [FoldingContext k d 
       refine ⟨v, hvC, ?_⟩
       funext t
       simp only [LinearCode.projectedWord, Set.domRestrict_apply]
-      exact hcomb t.1 t.2
+      exact hcomb t.val t.property
     · by_contra hcon
       push Not at hcon
       have h0 := hcon 0

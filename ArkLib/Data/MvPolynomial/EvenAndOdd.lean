@@ -71,12 +71,14 @@ private lemma substMinus_mem_restrictDegree
   have h_subst :
     ∀ i : Fin n,
       (MvPolynomial.degreeOf i
-        (MvPolynomial.aeval (fun i ↦ if i = 0 then -1 else X i : Fin n → MvPolynomial (Fin n) R) p)) ≤ 1 := by
+        (MvPolynomial.aeval
+          (fun i ↦ if i = 0 then -1 else X i : Fin n → MvPolynomial (Fin n) R) p)) ≤ 1 := by
     intro i
     have h_subst : ∀ m ∈ p.support,
       (MvPolynomial.degreeOf i
         (MvPolynomial.aeval
-          (fun i ↦ if i = 0 then -1 else X i : Fin n → MvPolynomial (Fin n) R) (MvPolynomial.monomial m (p.coeff m)))) ≤ 1 := by
+          (fun i ↦ if i = 0 then -1 else X i : Fin n → MvPolynomial (Fin n) R)
+            (MvPolynomial.monomial m (p.coeff m)))) ≤ 1 := by
       intro m hm
       have h_deg : ∀ i, m i ≤ 1 := by aesop
       simp_all only [mem_support_iff, ne_eq, aeval_monomial, algebraMap_eq, Finsupp.prod, ite_pow,
@@ -121,22 +123,22 @@ private lemma mul_C_mem_restrictDegree
   rw [mul_comm, MvPolynomial.C_mul']
 
 lemma even_mem (p : R⦃≤ 1⦄[X (Fin n)]) :
-    (substPlus p.1 + substMinus p.1) * C (2⁻¹) ∈ restrictDegree (Fin n) R 1 :=
+    (substPlus p.val + substMinus p.val) * C (2⁻¹) ∈ restrictDegree (Fin n) R 1 :=
   mul_C_mem_restrictDegree ((restrictDegree (Fin n) R 1).add_mem
-    (substPlus_mem_restrictDegree p.2) (substMinus_mem_restrictDegree p.2)) _
+    (substPlus_mem_restrictDegree p.property) (substMinus_mem_restrictDegree p.property)) _
 
 lemma odd_mem (p : R⦃≤ 1⦄[X (Fin n)]) :
-    (substPlus p.1 - substMinus p.1) * C (2⁻¹) ∈ restrictDegree (Fin n) R 1 :=
+    (substPlus p.val - substMinus p.val) * C (2⁻¹) ∈ restrictDegree (Fin n) R 1 :=
   mul_C_mem_restrictDegree ((restrictDegree (Fin n) R 1).sub_mem
-    (substPlus_mem_restrictDegree p.2) (substMinus_mem_restrictDegree p.2)) _
+    (substPlus_mem_restrictDegree p.property) (substMinus_mem_restrictDegree p.property)) _
 
 noncomputable def even (p : R⦃≤ 1⦄[X (Fin n)]) :
   R⦃≤ 1⦄[X (Fin n)] :=
-    ⟨(substPlus p.1 + substMinus p.1) * C (2⁻¹), even_mem p⟩
+    ⟨(substPlus p.val + substMinus p.val) * C (2⁻¹), even_mem p⟩
 
 noncomputable def odd (p : R⦃≤ 1⦄[X (Fin n)]) :
   R⦃≤ 1⦄[X (Fin n)] :=
-    ⟨(substPlus p.1 - substMinus p.1) * C (2⁻¹), odd_mem p⟩
+    ⟨(substPlus p.val - substMinus p.val) * C (2⁻¹), odd_mem p⟩
 
 private lemma formula_for_monomial
   (h2ne0 : (2 : R) ≠ 0)
@@ -148,7 +150,8 @@ private lemma formula_for_monomial
       substPlus (MvPolynomial.monomial m c) =
         MvPolynomial.monomial m c ∧
           substMinus (MvPolynomial.monomial m c) = MvPolynomial.monomial m c := by
-      simp [substPlus, substMinus, MvPolynomial.aeval_monomial, MvPolynomial.algebraMap_eq, Finsupp.prod]
+      simp [substPlus, substMinus, MvPolynomial.aeval_monomial, MvPolynomial.algebraMap_eq,
+        Finsupp.prod]
       simp [MvPolynomial.monomial_eq, Finset.prod_ite, Finset.filter_ne', Finset.filter_eq', h0]
     simp only [h_subst, sub_self, zero_mul, mul_zero, add_zero]
     rw [←two_smul R, smul_mul_assoc, ←MvPolynomial.C_mul']
@@ -195,8 +198,8 @@ private lemma formula_generic
 lemma even_and_odd_formula
     (hchar : ¬CharP R 2)
   {p : R⦃≤ 1⦄[X (Fin n)]} :
-  (even p).1 + (MvPolynomial.X 0) * (odd p).1 = p.1 := formula_generic
-    (by aesop (add simp [CharP.charP_iff_prime_eq_zero, Nat.prime_two])) p.1 p.2
+  (even p).val + (MvPolynomial.X 0) * (odd p).val = p.val := formula_generic
+    (by aesop (add simp [CharP.charP_iff_prime_eq_zero, Nat.prime_two])) p.val p.property
 
 private noncomputable def shiftDown (q : MvPolynomial (Fin n) R) : MvPolynomial (Fin (n - 1)) R :=
   q.aeval (fun i ↦ if h : i = (0 : Fin n) then 0 else X ⟨i.val - 1, by omega⟩)
@@ -251,9 +254,9 @@ private lemma substNoX0_eq_self_of_substMinus (q : MvPolynomial (Fin n) R) :
 
 private lemma substNoX0_eq_self_of_even
   (p : restrictDegree (Fin n) R 1) :
-  (even p).1.aeval
+  (even p).val.aeval
     (fun i : Fin n ↦
-      if _ : i = (0 : Fin n) then (0 : MvPolynomial (Fin n) R) else X i) = (even p).1 := by
+      if _ : i = (0 : Fin n) then (0 : MvPolynomial (Fin n) R) else X i) = (even p).val := by
   unfold even
   simp only [map_mul, map_add, algHom_C, algebraMap_eq]
   exact congrArg (fun q : MvPolynomial (Fin n) R ↦ q * C (2⁻¹))
@@ -263,9 +266,9 @@ private lemma substNoX0_eq_self_of_even
 
 private lemma substNoX0_eq_self_of_odd
   (p : restrictDegree (Fin n) R 1) :
-  (odd p).1.aeval
+  (odd p).val.aeval
     (fun i : Fin n ↦
-      if _ : i = (0 : Fin n) then (0 : MvPolynomial (Fin n) R) else X i) = (odd p).1 := by
+      if _ : i = (0 : Fin n) then (0 : MvPolynomial (Fin n) R) else X i) = (odd p).val := by
   unfold odd
   simp only [map_mul, map_sub, algHom_C, algebraMap_eq]
   exact congrArg (fun q : MvPolynomial (Fin n) R ↦ q * C (2⁻¹))
@@ -314,25 +317,25 @@ lemma aeval_shift_monomial_mem {n : ℕ} [NeZero n]
   exact Or.inl hm
 
 noncomputable def even_pred (p : R⦃≤ 1⦄[X (Fin n)]) : R⦃≤ 1⦄[X (Fin (n - 1))] :=
-  ⟨(even p).1.aeval
+  ⟨(even p).val.aeval
     (fun i ↦ if h : i = 0 then 0 else X (σ := Fin (n - 1)) ⟨i.val - 1, by omega⟩),
-      by exact aeval_shift_mem_restrictDegree (even p).1 (even p).2
+      by exact aeval_shift_mem_restrictDegree (even p).val (even p).property
   ⟩
 
 noncomputable def odd_pred (p : R⦃≤ 1⦄[X (Fin n)]) : R⦃≤ 1⦄[X (Fin (n - 1))] :=
-  ⟨(odd p).1.aeval
+  ⟨(odd p).val.aeval
     (fun i ↦ if h : i = 0 then 0 else X (σ := Fin (n - 1)) ⟨i.val - 1, by omega⟩),
-      by exact aeval_shift_mem_restrictDegree (odd p).1 (odd p).2⟩
+      by exact aeval_shift_mem_restrictDegree (odd p).val (odd p).property⟩
 
 lemma even_and_odd_formula'
     (hchar : ¬CharP R 2)
   {p : R⦃≤ 1⦄[X (Fin n)]} :
-  (even_pred p).1.aeval
+  (even_pred p).val.aeval
     (fun i ↦ X (⟨i.val + 1, by omega⟩ : Fin n)) +
-      (MvPolynomial.X 0) * (odd_pred p).1.aeval
-        (fun i ↦ X (⟨i.val + 1, by omega⟩ : Fin n)) = p.1 := by
+      (MvPolynomial.X 0) * (odd_pred p).val.aeval
+        (fun i ↦ X (⟨i.val + 1, by omega⟩ : Fin n)) = p.val := by
   change
-    (shiftDown (even p).1).aeval _ + X 0 * (shiftDown (odd p).1).aeval _ = p.1
+    (shiftDown (even p).val).aeval _ + X 0 * (shiftDown (odd p).val).aeval _ = p.val
   rw [shiftDown_shiftUp_eq, shiftDown_shiftUp_eq]
   rw [substNoX0_eq_self_of_even, substNoX0_eq_self_of_odd]
   exact even_and_odd_formula hchar
@@ -341,9 +344,9 @@ lemma even_and_odd_eval
     (hchar : ¬CharP R 2)
   {p : R⦃≤ 1⦄[X (Fin n)]}
   {α : R} :
-  p.1.aeval
+  p.val.aeval
     (fun i ↦ if h : i = 0 then C α else (X ⟨i.val - 1, by omega⟩ :  R[X (Fin (n - 1))])) =
-    (even_pred p).1 + C α * (odd_pred p).1 := by
+    (even_pred p).val + C α * (odd_pred p).val := by
   let evalAt : Fin n → R[X (Fin (n - 1))] := fun i ↦
     if h : i = 0 then C α else X ⟨i.val - 1, by omega⟩
   let shiftUp : Fin (n - 1) → R[X (Fin n)] := fun i ↦ X ⟨i.val + 1, by omega⟩
@@ -353,7 +356,7 @@ lemma even_and_odd_eval
       funext i
       simp [evalAt, shiftUp]
     rw [hvars, aeval_X_left_apply]
-  change p.1.aeval evalAt = _
+  change p.val.aeval evalAt = _
   rw [← even_and_odd_formula' hchar, map_add, map_mul, hcomp, hcomp]
   simp [evalAt]
 
@@ -384,9 +387,9 @@ open LinearMvExtension in
 lemma powAlgHom_eq_even_add_odd
     (hchar : ¬CharP R 2)
   {p : R⦃≤ 1⦄[X (Fin n)]} :
-  powAlgHom p.1 =
-    shiftedPowAlgHom (even_pred p).1 +
-    Polynomial.X * shiftedPowAlgHom (odd_pred p).1 := by
+  powAlgHom p.val =
+    shiftedPowAlgHom (even_pred p).val +
+    Polynomial.X * shiftedPowAlgHom (odd_pred p).val := by
   conv_lhs => rw [←even_and_odd_formula' hchar]
   aesop
     (add simp [powAlgHom_aeval_shift, powAlgHom_aeval_shift])
@@ -396,9 +399,9 @@ open LinearMvExtension in
 lemma powAlgHom_eq_even_add_odd_powAlgHom
     (hchar : ¬CharP R 2)
   {p : R⦃≤ 1⦄[X (Fin n)]} :
-  powAlgHom p.1 =
-    (powAlgHom (even_pred p).1).comp (Polynomial.X ^ 2) +
-    Polynomial.X * (powAlgHom (odd_pred p).1).comp (Polynomial.X ^ 2) := by
+  powAlgHom p.val =
+    (powAlgHom (even_pred p).val).comp (Polynomial.X ^ 2) +
+    Polynomial.X * (powAlgHom (odd_pred p).val).comp (Polynomial.X ^ 2) := by
   conv_lhs => rw [powAlgHom_eq_even_add_odd hchar]
   simp [shiftedPowAlgHom_eq_powAlgHom_comp_sq_x]
 

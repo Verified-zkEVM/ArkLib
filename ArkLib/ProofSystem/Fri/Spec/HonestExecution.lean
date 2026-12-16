@@ -30,8 +30,8 @@ variable (s : Fin (k + 1) → ℕ+) (d : ℕ+)
 def honestPolynomial (p₀ : Witness F s d 0) (α : Fin (k + 1) → F)
     (i : Fin (k + 2)) : Witness F s d i :=
   Fin.induction p₀ (fun j p ↦
-    ⟨CompPoly.CPolynomial.FoldingPolynomial.cpolyFold p.1 (2 ^ (s j).val) (α j),
-      witness_lift p.2⟩) i
+    ⟨CompPoly.CPolynomial.FoldingPolynomial.cpolyFold p.val (2 ^ (s j).val) (α j),
+      witness_lift p.property⟩) i
 
 @[simp]
 theorem honestPolynomial_zero (p₀ : Witness F s d 0) (α : Fin (k + 1) → F) :

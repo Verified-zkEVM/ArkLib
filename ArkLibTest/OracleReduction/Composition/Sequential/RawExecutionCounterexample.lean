@@ -36,8 +36,8 @@ def rightSpec : ProtocolSpec 1 := ⟨![.V_to_P], ![Bool]⟩
 def leftProver : Prover oracleSpec Unit Unit Unit Unit leftSpec where
   PrvState := fun _ => Unit
   input := fun _ => ()
-  sendMessage := fun i => absurd i.1.isLt (by simp)
-  receiveChallenge := fun i => absurd i.1.isLt (by simp)
+  sendMessage := fun i => absurd i.val.isLt (by simp)
+  receiveChallenge := fun i => absurd i.val.isLt (by simp)
   output := fun _ => do
     let _ ← (query (spec := oracleSpec) () : OracleComp oracleSpec Bool)
     pure ((), ())
@@ -46,7 +46,7 @@ def leftProver : Prover oracleSpec Unit Unit Unit Unit leftSpec where
 def rightProver : Prover oracleSpec Unit Unit Unit Unit rightSpec where
   PrvState := fun _ => Unit
   input := fun _ => ()
-  sendMessage := fun i _ => absurd i.2 (by fin_cases i)
+  sendMessage := fun i _ => absurd i.property (by fin_cases i)
   receiveChallenge := fun _ _ => pure (fun _ => ())
   output := fun _ => pure ((), ())
 

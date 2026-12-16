@@ -779,7 +779,7 @@ theorem Verifier.id_knowledgeSoundness {rel : Set (StmtIn × WitIn)} :
   -- `(stmtIn, witOut) ∉ rel` (extracted witness invalid) and `(stmtIn, witOut) ∈ rel`
   -- (output pair valid): a contradiction.
   refine ⟨Extractor.Straightline.id, fun Aux stmtIn aux prover => ?_⟩
-  simp only [ENNReal.coe_zero, le_zero_iff]
+  simp only [ENNReal.coe_zero, nonpos_iff_eq_zero]
   rw [OptionT.prEvent_mk_eq_zero_iff]
   intro x hx
   simp only [support_bind, Set.mem_iUnion] at hx

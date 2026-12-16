@@ -184,10 +184,10 @@ theorem restrictSupport_finite {s : Set (σ →₀ ℕ)} (hs : s.Finite) :
 `monomial e 1`. -/
 @[simp]
 theorem coe_basisRestrictSupport_apply (s : Set (σ →₀ ℕ)) (e : s) :
-    (basisRestrictSupport R s e : MvPolynomial σ R) = monomial e.1 1 := by
+    (basisRestrictSupport R s e : MvPolynomial σ R) = monomial e.val 1 := by
   change AddMonoidAlgebra.ofCoeff (R := R) (M := σ →₀ ℕ)
       (↑((Finsupp.supportedEquivFinsupp (M := R) (R := R) s).symm (Finsupp.single e 1))) =
-    monomial e.1 1
+    monomial e.val 1
   rw [Finsupp.supportedEquivFinsupp_symm_single]
   rfl
 

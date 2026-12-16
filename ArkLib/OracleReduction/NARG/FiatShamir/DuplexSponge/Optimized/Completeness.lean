@@ -48,7 +48,7 @@ ambient state unchanged for every private prover state. -/
 def ProverRound.PreservesTerminalState
     {n : ℕ} {pSpec : ProtocolSpec n} {ι σ : Type} {oSpec : OracleSpec ι}
     (P : ProverRound oSpec pSpec) (impl : QueryImpl oSpec (StateT σ ProbComp)) : Prop :=
-  ∀ (i : pSpec.ChallengeIdx), (proverMessageEnd pSpec).val ≤ i.1.val →
+  ∀ (i : pSpec.ChallengeIdx), (proverMessageEnd pSpec).val ≤ i.val.val →
     ∀ prvState, StateT.StatePreserving (simulateQ impl (P.receiveChallenge i prvState))
 
 /-- A final prover message leaves no omitted verifier messages. -/
@@ -59,7 +59,7 @@ theorem ProverRound.PreservesTerminalState.of_lastIsProverMessage
   intro i hi
   have hEnd : n < (proverMessageEnd pSpec).val :=
     message_lt_proverMessageEnd pSpec ⟨Fin.last n, h⟩
-  have hiBound := i.1.isLt
+  have hiBound := i.val.isLt
   exfalso
   omega
 
@@ -125,8 +125,8 @@ private theorem remainingProverMessages_zero (P : Prover oSpec StmtIn WitIn Bool
     runToRound_then_remainingProverMessages P sponge initialPrvState 0
 
 private theorem proverMessageEnd_le (i : Fin (n + 1))
-    (h : ∀ k : pSpec.MessageIdx, k.1.val < i.val) : proverMessageEnd pSpec ≤ i := by
-  change Finset.univ.sup (fun j : pSpec.MessageIdx => j.1.val + 1) ≤ i.val
+    (h : ∀ k : pSpec.MessageIdx, k.val.val < i.val) : proverMessageEnd pSpec ≤ i := by
+  change Finset.univ.sup (fun j : pSpec.MessageIdx => j.val.val + 1) ≤ i.val
   exact Finset.sup_le fun k _ => h k
 
 private theorem run_bind_congr {α β : Type} {mx my : StateT σ ProbComp α}
@@ -181,7 +181,7 @@ private theorem remaining_done (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
     (f : QueryImpl (duplexSpongeOracle StmtIn U) Id)
     (i : Fin (n + 1)) (messages : pSpec.MessagesUpTo i)
     (sponge : CanonicalDuplexSponge U) (prvState : P.PrvState i)
-    (h : ∀ k : pSpec.MessageIdx, k.1.val < i.val) (s : σ) :
+    (h : ∀ k : pSpec.MessageIdx, k.val.val < i.val) (s : σ) :
     (simulateQ (ScheduledExecution.interp impl f)
       (remainingProverMessages P i messages sponge prvState)).run s =ᵈ
       (pure (MessagesUpTo.completeMessages i messages h, s) : ProbComp _) := by
@@ -194,7 +194,7 @@ private theorem remaining_done (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
       cases he : pSpec.dir j with
       | V_to_P => rfl
       | P_to_V => have := h ⟨j, he⟩; simp at this
-    have hnext : ∀ k : pSpec.MessageIdx, k.1.val < j.succ.val := fun k => by
+    have hnext : ∀ k : pSpec.MessageIdx, k.val.val < j.succ.val := fun k => by
       have := h k
       simp only [Fin.val_castSucc, Fin.val_succ] at *
       omega
@@ -214,7 +214,7 @@ private theorem remaining_sponge_irrel (P : Prover oSpec StmtIn WitIn Bool Unit 
     (i : Fin (n + 1)) (messages : pSpec.MessagesUpTo i)
     (sponge₁ sponge₂ : CanonicalDuplexSponge U) (prvState : P.PrvState i)
     (h : ∀ k : Fin n, i.val ≤ k.val → pSpec.dir k = .V_to_P →
-      ∀ l : pSpec.MessageIdx, ¬ k < l.1) (s : σ) :
+      ∀ l : pSpec.MessageIdx, ¬ k < l.val) (s : σ) :
     (simulateQ (ScheduledExecution.interp impl f)
       (remainingProverMessages P i messages sponge₁ prvState)).run s =ᵈ
     (simulateQ (ScheduledExecution.interp impl f)
@@ -225,16 +225,16 @@ private theorem remaining_sponge_irrel (P : Prover oSpec StmtIn WitIn Bool Unit 
     exact EvalDistEq.rfl
   | cast j ih =>
     have hnext : ∀ k : Fin n, j.succ.val ≤ k.val → pSpec.dir k = .V_to_P →
-        ∀ l : pSpec.MessageIdx, ¬ k < l.1 := by
+        ∀ l : pSpec.MessageIdx, ¬ k < l.val := by
       intro k hk hd l
       apply h k (by simp only [Fin.val_succ, Fin.val_castSucc] at *; omega) hd l
     cases hd : pSpec.dir j with
     | V_to_P =>
-      have hdone : ∀ l : pSpec.MessageIdx, l.1.val < j.castSucc.val := by
+      have hdone : ∀ l : pSpec.MessageIdx, l.val.val < j.castSucc.val := by
         intro l
         have hn := h j (by rfl) hd l
-        have hne : j ≠ l.1 := by intro he; have := l.2; rw [← he, hd] at this; cases this
-        have hnv : j.val ≠ l.1.val := fun he => hne (Fin.ext he)
+        have hne : j ≠ l.val := by intro he; have := l.property; rw [← he, hd] at this; cases this
+        have hnv : j.val ≠ l.val.val := fun he => hne (Fin.ext he)
         simp only [Fin.lt_def, Fin.val_castSucc] at *
         omega
       exact (remaining_done P impl ht f _ _ _ _ hdone s).trans
@@ -269,7 +269,7 @@ private theorem process_then_remaining (P : Prover oSpec StmtIn WitIn Bool Unit 
       simp only [ha, hb, ↓reduceIte, bind_assoc, pure_bind]
       exact EvalDistEq.rfl
     · have hnone : ∀ k : Fin n, j.succ.val ≤ k.val → pSpec.dir k = .V_to_P →
-          ∀ l : pSpec.MessageIdx, ¬ k < l.1 := by
+          ∀ l : pSpec.MessageIdx, ¬ k < l.val := by
         intro k hk hd l hl
         apply ha
         exact ⟨k, by simp only [Fin.lt_def, Fin.val_succ] at *; omega, hd, l, hl⟩

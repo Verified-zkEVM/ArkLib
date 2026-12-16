@@ -34,8 +34,8 @@ inductive OrderedChallenges {α : Type} :
       OrderedChallenges lo hi (liftM ((oSpec + [pSpec.Challenge]ₒ).query (.inl t)) >>= k)
   | challenge {lo hi} (i : pSpec.ChallengeIdx)
       (k : pSpec.Challenge i → OracleComp (oSpec + [pSpec.Challenge]ₒ) α)
-      (hlo : lo ≤ i.1.val) (hhi : i.1.val < hi)
-      (h : ∀ c, OrderedChallenges (i.1.val + 1) hi (k c)) :
+      (hlo : lo ≤ i.val.val) (hhi : i.val.val < hi)
+      (h : ∀ c, OrderedChallenges (i.val.val + 1) hi (k c)) :
       OrderedChallenges lo hi
         ((liftM (pSpec.getChallenge i) : OracleComp (oSpec + [pSpec.Challenge]ₒ) _) >>= k)
 
@@ -97,7 +97,7 @@ theorem simulateQ_fixed_challenge (c : ∀ i, pSpec.Challenge i) (i : pSpec.Chal
 theorem OrderedChallenges.fixed_congr {α : Type} {lo hi : ℕ}
     {oa : OracleComp (oSpec + [pSpec.Challenge]ₒ) α}
     (h : OrderedChallenges lo hi oa) (c d : ∀ i, pSpec.Challenge i)
-    (hcd : ∀ i, lo ≤ i.1.val → i.1.val < hi → c i = d i) :
+    (hcd : ∀ i, lo ≤ i.val.val → i.val.val < hi → c i = d i) :
     simulateQ (fixedChallengeImpl c) oa = simulateQ (fixedChallengeImpl d) oa := by
   induction h with
   | pure a _ => simp only [simulateQ_pure]

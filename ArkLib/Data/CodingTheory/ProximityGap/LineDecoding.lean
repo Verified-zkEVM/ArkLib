@@ -89,7 +89,7 @@ private structure AffineMCABadWitness (C : ModuleCode ι F A) (δ : ℝ≥0)
   cols : Finset ι
   card_bound : Fintype.card ι - Nat.floor (δ * Fintype.card ι) ≤ cols.card
   codeword : C
-  fold_agree : ∀ i ∈ cols, u 0 i + γ • u 1 i = codeword.1 i
+  fold_agree : ∀ i ∈ cols, u 0 i + γ • u 1 i = codeword.val i
   row_not_projected : ∃ j : Fin 2,
     LinearCode.projectedWord (u j) cols ∉ LinearCode.projectedCodeSubmod C cols
 
@@ -102,16 +102,16 @@ private theorem affine_bad_witness_exists_collision_mismatch
     (w : AffineMCABadWitness C δ γ u) (c₀ c₁ : C)
     (halign : w.codeword = c₀ + γ • c₁) :
     ∃ i ∈ w.cols,
-      u 0 i + γ • u 1 i = c₀.1 i + γ • c₁.1 i ∧
-      (u 0 i ≠ c₀.1 i ∨ u 1 i ≠ c₁.1 i) := by
+      u 0 i + γ • u 1 i = c₀.val i + γ • c₁.val i ∧
+      (u 0 i ≠ c₀.val i ∨ u 1 i ≠ c₁.val i) := by
   classical
   have hmismatch : ∃ i ∈ w.cols,
-      u 0 i ≠ c₀.1 i ∨ u 1 i ≠ c₁.1 i := by
+      u 0 i ≠ c₀.val i ∨ u 1 i ≠ c₁.val i := by
     by_contra hnone
     have hall : ∀ i ∈ w.cols,
-        u 0 i = c₀.1 i ∧ u 1 i = c₁.1 i := by
+        u 0 i = c₀.val i ∧ u 1 i = c₁.val i := by
       intro i hi
-      have hn : ¬ (u 0 i ≠ c₀.1 i ∨ u 1 i ≠ c₁.1 i) := by
+      have hn : ¬ (u 0 i ≠ c₀.val i ∨ u 1 i ≠ c₁.val i) := by
         intro hm
         exact hnone ⟨i, hi, hm⟩
       exact ⟨not_ne_iff.mp (not_or.mp hn).1, not_ne_iff.mp (not_or.mp hn).2⟩
@@ -119,22 +119,22 @@ private theorem affine_bad_witness_exists_collision_mismatch
     fin_cases j
     · apply hj
       rw [LinearCode.mem_projectedCodeSubmod_iff]
-      refine ⟨c₀.1, c₀.2, ?_⟩
+      refine ⟨c₀.val, c₀.property, ?_⟩
       funext i
       simp only [LinearCode.projectedWord, Set.domRestrict_apply]
       exact (hall i i.property).1
     · apply hj
       rw [LinearCode.mem_projectedCodeSubmod_iff]
-      refine ⟨c₁.1, c₁.2, ?_⟩
+      refine ⟨c₁.val, c₁.property, ?_⟩
       funext i
       simp only [LinearCode.projectedWord, Set.domRestrict_apply]
       exact (hall i i.property).2
   obtain ⟨i, hi, hm⟩ := hmismatch
   refine ⟨i, hi, ?_, hm⟩
   calc
-    u 0 i + γ • u 1 i = w.codeword.1 i := w.fold_agree i hi
-    _ = (c₀ + γ • c₁).1 i := congrArg (fun c : C => c.1 i) halign
-    _ = c₀.1 i + γ • c₁.1 i := rfl
+    u 0 i + γ • u 1 i = w.codeword.val i := w.fold_agree i hi
+    _ = (c₀ + γ • c₁).val i := congrArg (fun c : C => c.val i) halign
+    _ = c₀.val i + γ • c₁.val i := rfl
 
 omit [Fintype ι] [Nonempty ι] [DecidableEq ι] [Fintype F] [DecidableEq F]
   [Fintype A] [DecidableEq A] in
@@ -142,15 +142,15 @@ omit [SampleableType F] in
 private theorem affine_collision_injective
     (E : Finset F) (u₀ u₁ c₀ c₁ : ι → A)
     (pick : {γ : F // γ ∈ E} → ι)
-    (hroot : ∀ γ, u₀ (pick γ) + γ.1 • u₁ (pick γ) =
-      c₀ (pick γ) + γ.1 • c₁ (pick γ))
+    (hroot : ∀ γ, u₀ (pick γ) + γ.val • u₁ (pick γ) =
+      c₀ (pick γ) + γ.val • c₁ (pick γ))
     (hmismatch : ∀ γ, u₀ (pick γ) ≠ c₀ (pick γ) ∨
       u₁ (pick γ) ≠ c₁ (pick γ)) :
     Function.Injective pick := by
   classical
   intro γ β hpick
   apply Subtype.ext
-  by_cases hval : γ.1 = β.1
+  by_cases hval : γ.val = β.val
   · exact hval
   · exfalso
     have hrγ := hroot γ
@@ -158,26 +158,26 @@ private theorem affine_collision_injective
     rw [← hpick] at hrβ
     let x₀ : A := u₀ (pick γ) - c₀ (pick γ)
     let x₁ : A := u₁ (pick γ) - c₁ (pick γ)
-    have hrγ' : x₀ + γ.1 • x₁ = 0 := by
+    have hrγ' : x₀ + γ.val • x₁ = 0 := by
       calc
-        x₀ + γ.1 • x₁ =
-            (u₀ (pick γ) + γ.1 • u₁ (pick γ)) -
-              (c₀ (pick γ) + γ.1 • c₁ (pick γ)) := by
+        x₀ + γ.val • x₁ =
+            (u₀ (pick γ) + γ.val • u₁ (pick γ)) -
+              (c₀ (pick γ) + γ.val • c₁ (pick γ)) := by
                 dsimp only [x₀, x₁]
                 module
         _ = 0 := sub_eq_zero.mpr hrγ
-    have hrβ' : x₀ + β.1 • x₁ = 0 := by
+    have hrβ' : x₀ + β.val • x₁ = 0 := by
       calc
-        x₀ + β.1 • x₁ =
-            (u₀ (pick γ) + β.1 • u₁ (pick γ)) -
-              (c₀ (pick γ) + β.1 • c₁ (pick γ)) := by
+        x₀ + β.val • x₁ =
+            (u₀ (pick γ) + β.val • u₁ (pick γ)) -
+              (c₀ (pick γ) + β.val • c₁ (pick γ)) := by
                 dsimp only [x₀, x₁]
                 module
         _ = 0 := sub_eq_zero.mpr hrβ
-    have hs : (γ.1 - β.1) • x₁ = 0 := by
+    have hs : (γ.val - β.val) • x₁ = 0 := by
       calc
-        (γ.1 - β.1) • x₁ =
-            (x₀ + γ.1 • x₁) - (x₀ + β.1 • x₁) := by module
+        (γ.val - β.val) • x₁ =
+            (x₀ + γ.val • x₁) - (x₀ + β.val • x₁) := by module
         _ = 0 := by rw [hrγ', hrβ']; simp only [sub_self]
     have hx₁ : x₁ = 0 := (smul_eq_zero.mp hs).resolve_left (sub_ne_zero.mpr hval)
     have hx₀ : x₀ = 0 := by
@@ -195,17 +195,17 @@ omit [SampleableType F] in
 private theorem curated_outside_exists_collision_mismatch
     (C : ModuleCode ι F A) (δ : ℝ≥0) (γ : F) (u : Fin 2 → ι → A)
     (J : Finset ι)
-    (hvanish : ∀ i, i ∉ J → ∀ c : C, c.1 i = 0)
+    (hvanish : ∀ i, i ∉ J → ∀ c : C, c.val i = 0)
     (hZcard : (Finset.univ.filter fun i : ι =>
       i ∉ J ∧ u 0 i = 0 ∧ u 1 i = 0).card <
         Fintype.card ι - Nat.floor (δ * Fintype.card ι))
     (selected c₀ c₁ : C)
-    (hclose : δᵣ(u 0 + γ • u 1, selected.1) ≤ δ)
+    (hclose : δᵣ(u 0 + γ • u 1, selected.val) ≤ δ)
     (halign : selected = c₀ + γ • c₁)
-    (havoid : ∀ i ∈ J, u 0 i + γ • u 1 i ≠ selected.1 i) :
+    (havoid : ∀ i ∈ J, u 0 i + γ • u 1 i ≠ selected.val i) :
     ∃ i,
-      u 0 i + γ • u 1 i = c₀.1 i + γ • c₁.1 i ∧
-      (u 0 i ≠ c₀.1 i ∨ u 1 i ≠ c₁.1 i) := by
+      u 0 i + γ • u 1 i = c₀.val i + γ • c₁.val i ∧
+      (u 0 i ≠ c₀.val i ∨ u 1 i ≠ c₁.val i) := by
   classical
   rw [Code.relCloseToWord_iff_exists_agreementCols] at hclose
   obtain ⟨S, hScard, hSagree⟩ := hclose
@@ -214,22 +214,22 @@ private theorem curated_outside_exists_collision_mismatch
   have hZS : Z.card < S.card := lt_of_lt_of_le hZcard hScard
   obtain ⟨i, hiS, hiZ⟩ := Finset.exists_mem_notMem_of_card_lt_card
     (s := Z) (t := S) hZS
-  have hagree : u 0 i + γ • u 1 i = selected.1 i := (hSagree i).1 hiS
-  have hcollision : u 0 i + γ • u 1 i = c₀.1 i + γ • c₁.1 i := by
+  have hagree : u 0 i + γ • u 1 i = selected.val i := (hSagree i).1 hiS
+  have hcollision : u 0 i + γ • u 1 i = c₀.val i + γ • c₁.val i := by
     calc
-      u 0 i + γ • u 1 i = selected.1 i := hagree
-      _ = (c₀ + γ • c₁).1 i := congrArg (fun c : C => c.1 i) halign
-      _ = c₀.1 i + γ • c₁.1 i := rfl
+      u 0 i + γ • u 1 i = selected.val i := hagree
+      _ = (c₀ + γ • c₁).val i := congrArg (fun c : C => c.val i) halign
+      _ = c₀.val i + γ • c₁.val i := rfl
   refine ⟨i, hcollision, ?_⟩
   by_contra hmismatch
-  have heq : u 0 i = c₀.1 i ∧ u 1 i = c₁.1 i := by
+  have heq : u 0 i = c₀.val i ∧ u 1 i = c₁.val i := by
     exact ⟨not_ne_iff.mp (not_or.mp hmismatch).1,
       not_ne_iff.mp (not_or.mp hmismatch).2⟩
   have hiJ : i ∉ J := by
     intro hi
     exact (havoid i hi) hagree
-  have hc₀ : c₀.1 i = 0 := hvanish i hiJ c₀
-  have hc₁ : c₁.1 i = 0 := hvanish i hiJ c₁
+  have hc₀ : c₀.val i = 0 := hvanish i hiJ c₀
+  have hc₁ : c₁.val i = 0 := hvanish i hiJ c₁
   apply hiZ
   simp only [Z, Finset.mem_filter, Finset.mem_univ, true_and]
   exact ⟨hiJ, heq.1.trans hc₀, heq.2.trans hc₁⟩
@@ -240,22 +240,22 @@ omit [SampleableType F] in
 private theorem decoded_challenge_exists_collision_mismatch
     (C : ModuleCode ι F A) (δ : ℝ≥0) (u : Fin 2 → ι → A)
     (B : Finset F)
-    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.1 u)
+    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.val u)
     (J : Finset ι)
-    (hvanish : ∀ i, i ∉ J → ∀ c : C, c.1 i = 0)
+    (hvanish : ∀ i, i ∉ J → ∀ c : C, c.val i = 0)
     (hZcard : (Finset.univ.filter fun i : ι =>
       i ∉ J ∧ u 0 i = 0 ∧ u 1 i = 0).card <
         Fintype.card ι - Nat.floor (δ * Fintype.card ι))
     (U : F → C)
     (hUbad : ∀ γ (hγ : γ ∈ B), U γ = (w ⟨γ, hγ⟩).codeword)
-    (hUavoid : ∀ γ, γ ∉ B → δᵣ(u 0 + γ • u 1, (U γ).1) ≤ δ →
-      ∀ i ∈ J, u 0 i + γ • u 1 i ≠ (U γ).1 i)
+    (hUavoid : ∀ γ, γ ∉ B → δᵣ(u 0 + γ • u 1, (U γ).val) ≤ δ →
+      ∀ i ∈ J, u 0 i + γ • u 1 i ≠ (U γ).val i)
     (c₀ c₁ : C) (γ : F)
-    (hclose : δᵣ(u 0 + γ • u 1, (U γ).1) ≤ δ)
+    (hclose : δᵣ(u 0 + γ • u 1, (U γ).val) ≤ δ)
     (halign : U γ = c₀ + γ • c₁) :
     ∃ i,
-      u 0 i + γ • u 1 i = c₀.1 i + γ • c₁.1 i ∧
-      (u 0 i ≠ c₀.1 i ∨ u 1 i ≠ c₁.1 i) := by
+      u 0 i + γ • u 1 i = c₀.val i + γ • c₁.val i ∧
+      (u 0 i ≠ c₀.val i ∨ u 1 i ≠ c₁.val i) := by
   classical
   by_cases hγ : γ ∈ B
   · have hwAlign : (w ⟨γ, hγ⟩).codeword = c₀ + γ • c₁ :=
@@ -273,12 +273,12 @@ omit [SampleableType F] in
 nonzero on all of `J`. -/
 theorem exists_codeword_nonzero_on_active
     (C : ModuleCode ι F A) (J : Finset ι)
-    (hactive : ∀ i ∈ J, ∃ c : C, c.1 i ≠ 0)
+    (hactive : ∀ i ∈ J, ∃ c : C, c.val i ≠ 0)
     (hJcard : J.card < Fintype.card F) :
-    ∃ d : C, ∀ i ∈ J, d.1 i ≠ 0 := by
+    ∃ d : C, ∀ i ∈ J, d.val i ≠ 0 := by
   classical
   let p (j : {i : ι // i ∈ J}) : Submodule F C :=
-    { carrier := {c | c.1 j.1 = 0}
+    { carrier := {c | c.val j.val = 0}
       zero_mem' := by simp
       add_mem' := by
         intro x y hx hy
@@ -290,7 +290,7 @@ theorem exists_codeword_nonzero_on_active
         simp [hx] }
   have hp (j : {i : ι // i ∈ J}) (hj : j ∈ (Finset.univ : Finset {i : ι // i ∈ J})) :
       p j ≠ ⊤ := by
-    obtain ⟨c, hc⟩ := hactive j.1 j.2
+    obtain ⟨c, hc⟩ := hactive j.val j.property
     intro htop
     have hcTop : c ∈ p j := by
       rw [htop]
@@ -305,7 +305,7 @@ theorem exists_codeword_nonzero_on_active
   intro i hi hdi
   let j : {i : ι // i ∈ J} := ⟨i, hi⟩
   apply hd j (Finset.mem_univ j)
-  change d.1 j.1 = 0
+  change d.val j.val = 0
   exact hdi
 
 omit [Fintype ι] [Nonempty ι] [DecidableEq ι] [DecidableEq F] [Fintype A]
@@ -341,23 +341,23 @@ omit [SampleableType F] in
 private theorem exists_curated_affine_codeword_family
     (C : ModuleCode ι F A) (δ : ℝ≥0) (u : Fin 2 → ι → A)
     (B : Finset F)
-    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.1 u)
+    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.val u)
     (J : Finset ι) (d : C)
-    (hd : ∀ i ∈ J, d.1 i ≠ 0)
+    (hd : ∀ i ∈ J, d.val i ≠ 0)
     (hJcard : J.card < Fintype.card F) :
     ∃ U : F → C,
       (∀ γ (hγ : γ ∈ B), U γ = (w ⟨γ, hγ⟩).codeword) ∧
-      (∀ γ (_hγ : γ ∈ B), δᵣ(u 0 + γ • u 1, (U γ).1) ≤ δ) ∧
-      (∀ γ, γ ∉ B → δᵣ(u 0 + γ • u 1, (U γ).1) ≤ δ →
-        ∀ i ∈ J, u 0 i + γ • u 1 i ≠ (U γ).1 i) := by
+      (∀ γ (_hγ : γ ∈ B), δᵣ(u 0 + γ • u 1, (U γ).val) ≤ δ) ∧
+      (∀ γ, γ ∉ B → δᵣ(u 0 + γ • u 1, (U γ).val) ≤ δ →
+        ∀ i ∈ J, u 0 i + γ • u 1 i ≠ (U γ).val i) := by
   classical
   let y : F → ι → A := fun γ => u 0 + γ • u 1
-  let AllClose : F → Prop := fun γ => ∀ c : C, δᵣ(y γ, c.1) ≤ δ
+  let AllClose : F → Prop := fun γ => ∀ c : C, δᵣ(y γ, c.val) ≤ δ
   let U : F → C := fun γ =>
     if hγ : γ ∈ B then (w ⟨γ, hγ⟩).codeword
     else if hAll : AllClose γ then
       (Classical.choose
-        (exists_scalar_avoiding_active_coordinates J d.1 (y γ) hd hJcard)) • d
+        (exists_scalar_avoiding_active_coordinates J d.val (y γ) hd hJcard)) • d
     else Classical.choose (not_forall.mp hAll)
   refine ⟨U, ?_, ?_, ?_⟩
   · intro γ hγ
@@ -377,11 +377,11 @@ private theorem exists_curated_affine_codeword_family
     by_cases hAll : AllClose γ
     · have hU : U γ =
           (Classical.choose
-            (exists_scalar_avoiding_active_coordinates J d.1 (y γ) hd hJcard)) • d := by
+            (exists_scalar_avoiding_active_coordinates J d.val (y γ) hd hJcard)) • d := by
         simp only [U, hγnot, ↓reduceDIte, hAll]
       rw [hU]
       have hav := Classical.choose_spec
-        (exists_scalar_avoiding_active_coordinates J d.1 (y γ) hd hJcard)
+        (exists_scalar_avoiding_active_coordinates J d.val (y γ) hd hJcard)
       simpa only [y, Pi.add_apply, Pi.smul_apply, Submodule.coe_smul] using hav i hi
     · have hU : U γ = Classical.choose (not_forall.mp hAll) := by
         simp only [U, hγnot, ↓reduceDIte, hAll]
@@ -403,8 +403,8 @@ private theorem exists_synthetic_affine_zero_set
   obtain ⟨P, hPZ, hPcard⟩ := Finset.exists_subset_card_eq
     (show k - 1 ≤ Z.card by omega)
   let assigned : ι → Prop := fun i => ∃ γ : {γ : F // γ ∈ B}, pick γ = i
-  let root : ι → F := fun i => if h : assigned i then (Classical.choose h).1 else 0
-  have hrootPick (γ : {γ : F // γ ∈ B}) : root (pick γ) = γ.1 := by
+  let root : ι → F := fun i => if h : assigned i then (Classical.choose h).val else 0
+  have hrootPick (γ : {γ : F // γ ∈ B}) : root (pick γ) = γ.val := by
     dsimp only [root]
     split
     next h =>
@@ -430,7 +430,7 @@ private theorem exists_synthetic_affine_zero_set
     by_cases hiAssigned : assigned i
     · let g : {γ : F // γ ∈ B} := Classical.choose hiAssigned
       have hpickg : pick g = i := Classical.choose_spec hiAssigned
-      have hrootg : root i = g.1 := by
+      have hrootg : root i = g.val := by
         dsimp only [root]
         split
         next h =>
@@ -446,9 +446,9 @@ private theorem exists_synthetic_affine_zero_set
           _ = 0 := hiEq'
       have hcoef : β - root i = 0 := (smul_eq_zero.mp hs).resolve_right hx
       have hβroot : β = root i := sub_eq_zero.mp hcoef
-      have hβg : β = g.1 := hβroot.trans hrootg
+      have hβg : β = g.val := hβroot.trans hrootg
       rw [hβg]
-      exact g.2
+      exact g.property
     · have hx0 : x = 0 := by
         simpa only [v₀, v₁, hiP, ↓reduceIte, hiAssigned, smul_zero, add_zero] using hiEq
       exact (hx hx0).elim
@@ -524,25 +524,25 @@ private theorem line_decodable_cardinality_form
     (hld : IsLineDecodable (F := F) ((C : Set (ι → A))) δ a b)
     (f₀ f₁ : ι → A) (U : F → C)
     (B : Finset F)
-    (hBclose : ∀ γ ∈ B, δᵣ(f₀ + γ • f₁, (U γ).1) ≤ δ)
+    (hBclose : ∀ γ ∈ B, δᵣ(f₀ + γ • f₁, (U γ).val) ≤ δ)
     (haB : a ≤ B.card) :
     ∃ c₀ c₁ : C, ∃ E : Finset F,
       b ≤ E.card ∧
       ∀ γ ∈ E,
-        δᵣ(f₀ + γ • f₁, (U γ).1) ≤ δ ∧
-          (U γ).1 = c₀.1 + γ • c₁.1 := by
+        δᵣ(f₀ + γ • f₁, (U γ).val) ≤ δ ∧
+          (U γ).val = c₀.val + γ • c₁.val := by
   classical
   have hprem : (a : ENNReal) / (Fintype.card F : ENNReal) ≤
-      Pr{let γ ← $ᵗ F}[δᵣ(f₀ + γ • f₁, (U γ).1) ≤ δ] := by
+      Pr{let γ ← $ᵗ F}[δᵣ(f₀ + γ • f₁, (U γ).val) ≤ δ] := by
     rw [SampleableType.prEvent_uniformSample]
     apply ENNReal.div_le_div_right
     exact_mod_cast (haB.trans (Finset.card_le_card (fun γ hγ =>
       Finset.mem_filter.mpr ⟨Finset.mem_univ _, hBclose γ hγ⟩)))
   obtain ⟨c₀, hc₀, c₁, hc₁, hout⟩ :=
-    hld f₀ f₁ (fun γ => (U γ).1) (fun γ => (U γ).2) hprem
+    hld f₀ f₁ (fun γ => (U γ).val) (fun γ => (U γ).property) hprem
   let E := Finset.univ.filter fun γ : F =>
-    δᵣ(f₀ + γ • f₁, (U γ).1) ≤ δ ∧
-      (U γ).1 = c₀ + γ • c₁
+    δᵣ(f₀ + γ • f₁, (U γ).val) ≤ δ ∧
+      (U γ).val = c₀ + γ • c₁
   have hout' : (b : ENNReal) / (Fintype.card F : ENNReal) ≤
       (E.card : ENNReal) / (Fintype.card F : ENNReal) := by
     rw [SampleableType.prEvent_uniformSample] at hout
@@ -735,19 +735,19 @@ private theorem active_outside_common_zero_card_lt
     (hbe : Nat.floor (δ * Fintype.card ι) + 2 ≤ b)
     (hld : IsLineDecodable (F := F) ((C : Set (ι → A))) δ a b)
     (u : Fin 2 → ι → A) (B : Finset F) (haB : a < B.card) :
-    let J := Finset.univ.filter fun i : ι => ∃ c : C, c.1 i ≠ 0
+    let J := Finset.univ.filter fun i : ι => ∃ c : C, c.val i ≠ 0
     let Z := Finset.univ.filter fun i : ι =>
       i ∉ J ∧ u 0 i = 0 ∧ u 1 i = 0
     Z.card < Fintype.card ι - Nat.floor (δ * Fintype.card ι) := by
   by_cases he0 : Nat.floor (δ * Fintype.card ι) = 0
   · -- With no admissible error, `Z` misses an active coordinate of a nonzero codeword.
-    let J := Finset.univ.filter fun i : ι => ∃ c : C, c.1 i ≠ 0
+    let J := Finset.univ.filter fun i : ι => ∃ c : C, c.val i ≠ 0
     let Z := Finset.univ.filter fun i : ι =>
       i ∉ J ∧ u 0 i = 0 ∧ u 1 i = 0
     change Z.card < Fintype.card ι - Nat.floor (δ * Fintype.card ι)
     rw [he0, Nat.sub_zero]
     obtain ⟨d₀, hd₀⟩ := exists_ne (0 : C)
-    have hd₀coe : d₀.1 ≠ (0 : ι → A) := fun hz ↦ hd₀ (Subtype.ext hz)
+    have hd₀coe : d₀.val ≠ (0 : ι → A) := fun hz ↦ hd₀ (Subtype.ext hz)
     obtain ⟨iJ, hiJnz⟩ := Function.ne_iff.mp hd₀coe
     have hiJ : iJ ∈ J := by
       apply Finset.mem_filter.mpr
@@ -762,7 +762,7 @@ private theorem active_outside_common_zero_card_lt
   let n := Fintype.card ι
   let q := Fintype.card F
   let k := n - Nat.floor (δ * n)
-  let J := Finset.univ.filter fun i : ι => ∃ c : C, c.1 i ≠ 0
+  let J := Finset.univ.filter fun i : ι => ∃ c : C, c.val i ≠ 0
   let Z := Finset.univ.filter fun i : ι =>
     i ∉ J ∧ u 0 i = 0 ∧ u 1 i = 0
   change Z.card < k
@@ -783,7 +783,7 @@ private theorem active_outside_common_zero_card_lt
         constructor
         · intro hiZ
           have hi := (Finset.mem_filter.mp hiZ).2
-          have hd₀i : d₀.1 i = 0 := by
+          have hd₀i : d₀.val i = 0 := by
             by_contra hne
             exact hi.1 (Finset.mem_filter.mpr
               ⟨Finset.mem_univ _, ⟨d₀, hne⟩⟩)
@@ -791,7 +791,7 @@ private theorem active_outside_common_zero_card_lt
             hd₀i, smul_zero, add_zero, Submodule.coe_smul]
         · intro hne hiZ
           have hi := (Finset.mem_filter.mp hiZ).2
-          have hd₀i : d₀.1 i = 0 := by
+          have hd₀i : d₀.val i = 0 := by
             by_contra hdi
             exact hi.1 (Finset.mem_filter.mpr
               ⟨Finset.mem_univ _, ⟨d₀, hdi⟩⟩)
@@ -820,13 +820,13 @@ private theorem nontrivial_bad_set_card_le_a
     (hnq : Fintype.card ι < Fintype.card F ∨ Fintype.card ι + 1 ≤ b)
     (hld : IsLineDecodable (F := F) ((C : Set (ι → A))) δ a b)
     (u : Fin 2 → ι → A) (B : Finset F)
-    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.1 u) :
+    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.val u) :
     B.card ≤ a := by
   classical
   let _ := Fintype.ofFinite A
   by_contra hle
   have haB : a < B.card := Nat.lt_of_not_ge hle
-  let J := Finset.univ.filter fun i : ι => ∃ c : C, c.1 i ≠ 0
+  let J := Finset.univ.filter fun i : ι => ∃ c : C, c.val i ≠ 0
   have hJle : J.card ≤ Fintype.card ι := by
     simpa only [J] using Finset.card_le_univ J
   have haq : a ≤ Fintype.card F := haB.le.trans (Finset.card_le_univ B)
@@ -836,10 +836,10 @@ private theorem nontrivial_bad_set_card_le_a
     · have := line_decodable_output_card_le_field_card C δ a b hld haq
       omega
   have hJcard : J.card < Fintype.card F := by omega
-  have hactive : ∀ i ∈ J, ∃ c : C, c.1 i ≠ 0 := by
+  have hactive : ∀ i ∈ J, ∃ c : C, c.val i ≠ 0 := by
     intro i hi
     exact (Finset.mem_filter.mp hi).2
-  have hvanish : ∀ i, i ∉ J → ∀ c : C, c.1 i = 0 := by
+  have hvanish : ∀ i, i ∉ J → ∀ c : C, c.val i = 0 := by
     intro i hi c
     by_contra hci
     apply hi
@@ -855,7 +855,7 @@ private theorem nontrivial_bad_set_card_le_a
   obtain ⟨c₀, c₁, E, hEcard, hE⟩ :=
     line_decodable_cardinality_form C δ a b hld (u 0) (u 1) U B hUclose haB.le
   let G : F → Finset ι := fun γ ↦ Finset.univ.filter fun i : ι ↦
-    u 0 i + γ • u 1 i = c₀.1 i + γ • c₁.1 i
+    u 0 i + γ • u 1 i = c₀.val i + γ • c₁.val i
   have hG : ∀ γ ∈ E, Fintype.card ι - Nat.floor (δ * Fintype.card ι) ≤ (G γ).card := by
     intro γ hγ
     have hdata := hE γ hγ
@@ -867,7 +867,7 @@ private theorem nontrivial_bad_set_card_le_a
     have hi := (hSagree i).1 hiS
     rw [hdata.2] at hi
     simpa only [Pi.add_apply, Pi.smul_apply] using hi
-  have hmis : ∀ γ ∈ E, ∃ i ∈ G γ, u 0 i ≠ c₀.1 i ∨ u 1 i ≠ c₁.1 i := by
+  have hmis : ∀ γ ∈ E, ∃ i ∈ G γ, u 0 i ≠ c₀.val i ∨ u 1 i ≠ c₁.val i := by
     intro γ hγ
     have hdata := hE γ hγ
     have halign : U γ = c₀ + γ • c₁ := by
@@ -877,7 +877,7 @@ private theorem nontrivial_bad_set_card_le_a
       decoded_challenge_exists_collision_mismatch C δ u B w J hvanish hZcard
         U hUbad hUavoid c₀ c₁ γ hdata.1 halign
     exact ⟨i, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hroot⟩, hm⟩
-  have hcount := card_le_add_one_of_pencil_mismatch E (u 0) (u 1) c₀.1 c₁.1
+  have hcount := card_le_add_one_of_pencil_mismatch E (u 0) (u 1) c₀.val c₁.val
     (Nat.floor (δ * Fintype.card ι)) G hG
     (fun γ _ i hi ↦ (Finset.mem_filter.mp hi).2) hmis
   omega
@@ -889,19 +889,19 @@ omit [SampleableType F] in
 private theorem subsingleton_bad_set_pick
     (C : ModuleCode ι F A) [Subsingleton C] (δ : ℝ≥0)
     (u : Fin 2 → ι → A) (B : Finset F)
-    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.1 u) :
+    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.val u) :
     ∃ pick : {γ : F // γ ∈ B} → ι,
       Function.Injective pick ∧
-      (∀ γ, u 0 (pick γ) + γ.1 • u 1 (pick γ) = 0) ∧
+      (∀ γ, u 0 (pick γ) + γ.val • u 1 (pick γ) = 0) ∧
       (∀ γ, u 0 (pick γ) ≠ 0 ∨ u 1 (pick γ) ≠ 0) := by
   classical
   have hex : ∀ γ : {γ : F // γ ∈ B}, ∃ i : ι,
-      u 0 i + γ.1 • u 1 i = 0 ∧ (u 0 i ≠ 0 ∨ u 1 i ≠ 0) := by
+      u 0 i + γ.val • u 1 i = 0 ∧ (u 0 i ≠ 0 ∨ u 1 i ≠ 0) := by
     intro γ
-    have halign : (w γ).codeword = (0 : C) + γ.1 • (0 : C) :=
+    have halign : (w γ).codeword = (0 : C) + γ.val • (0 : C) :=
       Subsingleton.elim _ _
     obtain ⟨i, _hi, hroot, hmismatch⟩ :=
-      affine_bad_witness_exists_collision_mismatch C δ γ.1 u (w γ)
+      affine_bad_witness_exists_collision_mismatch C δ γ.val u (w γ)
         (0 : C) (0 : C) halign
     refine ⟨i, ?_, ?_⟩
     · simpa using hroot
@@ -922,7 +922,7 @@ private theorem subsingleton_original_line_exact
     (u : Fin 2 → ι → A) (B : Finset F)
     (hBmem : ∀ β : F, β ∈ B ↔
       IsMCA (AffineLineGenerator F) C β u (δ : ℝ))
-    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.1 u)
+    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.val u)
     (hZcard : (Finset.univ.filter fun i : ι =>
       u 0 i = 0 ∧ u 1 i = 0).card <
         Fintype.card ι - Nat.floor (δ * Fintype.card ι)) :
@@ -956,9 +956,9 @@ private theorem subsingleton_original_line_exact
     have hmca : IsMCA (AffineLineGenerator F) C β u (δ : ℝ) := by
       refine ⟨S, hScardR, ?_, ?_⟩
       · rw [LinearCode.mem_projectedCodeSubmod_iff]
-        refine ⟨(0 : ι → A), (0 : C).2, ?_⟩
+        refine ⟨(0 : ι → A), (0 : C).property, ?_⟩
         funext j
-        have hj := (hSagree j.1).1 j.2
+        have hj := (hSagree j.val).1 j.property
         simpa [LinearCode.projectedWord, AffineLineGenerator, Fin.sum_univ_two] using hj
       · rcases hnonzero with h0 | h1
         · refine ⟨0, ?_⟩
@@ -1004,7 +1004,7 @@ omit [SampleableType F] in
 private theorem subsingleton_synthetic_line_exact
     (C : ModuleCode ι F A) [Subsingleton C] (δ : ℝ≥0) (hδlt : δ < 1)
     (u : Fin 2 → ι → A) (B : Finset F) (hBne : B.Nonempty)
-    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.1 u)
+    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.val u)
     (hZcard : Fintype.card ι - Nat.floor (δ * Fintype.card ι) ≤
       (Finset.univ.filter fun i : ι => u 0 i = 0 ∧ u 1 i = 0).card) :
     ∃ v₀ v₁ : ι → A, ∀ β : F,
@@ -1069,7 +1069,7 @@ private theorem subsingleton_bad_set_exact_close
     (u : Fin 2 → ι → A) (B : Finset F) (hBne : B.Nonempty)
     (hBmem : ∀ β : F, β ∈ B ↔
       IsMCA (AffineLineGenerator F) C β u (δ : ℝ))
-    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.1 u) :
+    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.val u) :
     ∃ v₀ v₁ : ι → A, ∀ β : F,
       δᵣ(v₀ + β • v₁, (0 : ι → A)) ≤ δ ↔ β ∈ B := by
   classical
@@ -1093,7 +1093,7 @@ private theorem subsingleton_bad_set_card_le_a
     (u : Fin 2 → ι → A) (B : Finset F)
     (hBmem : ∀ β : F, β ∈ B ↔
       IsMCA (AffineLineGenerator F) C β u (δ : ℝ))
-    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.1 u) :
+    (w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.val u) :
     B.card ≤ a := by
   classical
   by_contra hle
@@ -1155,10 +1155,10 @@ private theorem fixed_stack_bad_set_card_le_a
       IsMCA (AffineLineGenerator F) C γ u (δ : ℝ) := by
     intro γ
     simp only [B, Finset.mem_filter, Finset.mem_univ, true_and]
-  let w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.1 u :=
+  let w : ∀ γ : {γ : F // γ ∈ B}, AffineMCABadWitness C δ γ.val u :=
     fun γ => Classical.choice
-      (is_mca_affine_line_bad_witness_nonempty C δ hδlt.le γ.1 u
-        ((hBmem γ.1).1 γ.2))
+      (is_mca_affine_line_bad_witness_nonempty C δ hδlt.le γ.val u
+        ((hBmem γ.val).1 γ.property))
   change B.card ≤ a
   cases subsingleton_or_nontrivial C with
   | inl hsub =>

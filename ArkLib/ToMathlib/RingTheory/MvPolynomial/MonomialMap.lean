@@ -58,11 +58,11 @@ variable (R) in
 /-- The algebra map from the polynomial ring with one variable for each exponent of `S` that sends
 the variable of `m` to the monomial of exponent `m`. -/
 def monomialMap (S : Set (τ →₀ ℕ)) : MvPolynomial S R →ₐ[R] MvPolynomial τ R :=
-  aeval fun m ↦ monomial m.1 1
+  aeval fun m ↦ monomial m.val 1
 
 /-- `monomialMap R S` sends the variable of `m` to the monomial of exponent `m`. -/
 @[simp]
-theorem monomialMap_X {S : Set (τ →₀ ℕ)} (m : S) : monomialMap R S (X m) = monomial m.1 1 :=
+theorem monomialMap_X {S : Set (τ →₀ ℕ)} (m : S) : monomialMap R S (X m) = monomial m.val 1 :=
   aeval_X _ _
 
 /-- `monomialMap R S` sends the variable of `Finsupp.single i 1` to `X i`. -/
@@ -90,20 +90,20 @@ whose exponents are sums of `N` elements of `S`. -/
 theorem monomialMap_mem_restrictSupport_nsmul {S : Set (τ →₀ ℕ)} (h0 : 0 ∈ S)
     {P : MvPolynomial S R} {N : ℕ} (hP : P.totalDegree ≤ N) :
     monomialMap R S P ∈ restrictSupport R (N • S) := by
-  have h := aeval_mem_of_forall_mul_mem (fun m : S ↦ (monomial m.1 1 : MvPolynomial τ R))
+  have h := aeval_mem_of_forall_mul_mem (fun m : S ↦ (monomial m.val 1 : MvPolynomial τ R))
     (T := fun M ↦ restrictSupport R (M • S))
     (fun _ _ hMM' ↦ restrictSupport_mono R (Set.nsmul_right_monotone h0 hMM'))
     (by rw [zero_smul, restrictSupport_zero]; exact Submodule.one_le.mp le_rfl)
     (c := 1) (fun m M t ht ↦ by
       rw [succ_nsmul', restrictSupport_add]
-      exact Submodule.mul_mem_mul ((monomial_mem_restrictSupport R).mpr (Or.inl m.2)) ht) hP
+      exact Submodule.mul_mem_mul ((monomial_mem_restrictSupport R).mpr (Or.inl m.property)) ht) hP
   rwa [one_mul] at h
 
 /-- The preimage under `monomialMap R S` of a polynomial supported on `S` that replaces each
 monomial by the variable of its exponent. -/
 def monomialLift {S : Set (τ →₀ ℕ)} (P : MvPolynomial τ R) (hP : P ∈ restrictSupport R S) :
     MvPolynomial S R :=
-  ∑ m : P.support, C (P.coeff m) * X ⟨m, hP m.2⟩
+  ∑ m : P.support, C (P.coeff m) * X ⟨m, hP m.property⟩
 
 /-- `monomialLift` is a preimage under `monomialMap`. -/
 theorem monomialMap_monomialLift {S : Set (τ →₀ ℕ)} (P : MvPolynomial τ R)
@@ -132,11 +132,11 @@ variable {E : Type*}
 
 /-- The point with coordinate `x ^ m = ∏ i, x i ^ m i` at each exponent `m` of `S`. -/
 def monomialPoint [CommMonoid E] (S : Set (τ →₀ ℕ)) (x : τ → E) : S → E :=
-  fun m ↦ m.1.prod fun i e ↦ x i ^ e
+  fun m ↦ m.val.prod fun i e ↦ x i ^ e
 
 /-- The coordinate of `monomialPoint S x` at `m` is the product of the powers `x i ^ m i`. -/
 theorem monomialPoint_apply [CommMonoid E] (S : Set (τ →₀ ℕ)) (x : τ → E) (m : S) :
-    monomialPoint S x m = m.1.prod fun i e ↦ x i ^ e :=
+    monomialPoint S x m = m.val.prod fun i e ↦ x i ^ e :=
   rfl
 
 /-- The coordinate of `monomialPoint S x` at `Finsupp.single i 1` is `x i`. -/
@@ -165,7 +165,8 @@ variable {k : Type*} [Field k] [Field E] [Algebra k E]
 zero locus of `I.comap (monomialMap k S)` exactly when `x` lies on the zero locus of `I`. -/
 theorem monomialPoint_mem_zeroLocus_comap_iff {S : Set (τ →₀ ℕ)}
     (hS : ∀ i, Finsupp.single i 1 ∈ S) (I : Ideal (MvPolynomial τ k)) (x : τ → E) :
-    monomialPoint S x ∈ zeroLocus E (I.comap (RingHomClass.toRingHom (monomialMap k S))) ↔ x ∈ zeroLocus E I := by
+    monomialPoint S x ∈ zeroLocus E (I.comap (RingHomClass.toRingHom (monomialMap k S))) ↔
+      x ∈ zeroLocus E I := by
   simp only [mem_zeroLocus_iff, Ideal.mem_comap, aeval_monomialPoint]
   refine ⟨fun h p hp ↦ ?_, fun h P hP ↦ h _ hP⟩
   obtain ⟨P, rfl⟩ := monomialMap_surjective hS p
@@ -179,8 +180,8 @@ theorem exists_monomialPoint_eq_of_mem_zeroLocus_ker {S : Set (τ →₀ ℕ)}
     (hz : z ∈ zeroLocus E (RingHom.ker (RingHomClass.toRingHom (monomialMap k S)))) :
     ∃ x : τ → E, monomialPoint S x = z := by
   refine ⟨fun i ↦ z ⟨_, hS i⟩, funext fun m ↦ ?_⟩
-  let P : MvPolynomial S k := m.1.prod fun i e ↦ X ⟨_, hS i⟩ ^ e
-  have hP : monomialMap k S P = monomial m.1 1 := by
+  let P : MvPolynomial S k := m.val.prod fun i e ↦ X ⟨_, hS i⟩ ^ e
+  have hP : monomialMap k S P = monomial m.val 1 := by
     simp only [P, Finsupp.prod, map_prod, map_pow, monomialMap_X_single, monomial_eq, C_1,
       one_mul]
   have hker : X m - P ∈ RingHom.ker (RingHomClass.toRingHom (monomialMap k S)) := by

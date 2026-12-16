@@ -100,7 +100,7 @@ theorem subspacePolynomial_range_eq_prod {G : Type*} [AddCommGroup G] [Fintype G
   rw [← Finset.prod_image (f := fun x => X - C x) (s := Finset.univ) fun x _ y _ h => hL h]
   congr 1
   ext x
-  simp [AddMonoidHom.mem_range]
+  simp
 
 /-- Adjoining `b ∉ V` in characteristic `2` multiplies the subspace polynomial by its translate:
 `P_{V ⊔ ⟨b⟩} = P_V * P_V (X - b)`. -/
@@ -265,7 +265,7 @@ theorem subspaceTopPoly_sub_mem_degreeLT {P : F[X]} (hP : IsTwoLinearized P) (hm
       have : ∀ j : Fin (i - a), (2 ^ i = 2 ^ (a + (j : ℕ))) = False := fun j => by
         apply eq_false; intro h
         have := Nat.pow_right_injective (le_refl 2) h
-        have := j.2; omega
+        have := j.isLt; omega
       simp [this]
     · have hne : ¬ (2 ^ i = 2 ^ v) := (Nat.pow_right_injective (le_refl 2)).ne hlt.ne
       simp only [hne, ite_false]

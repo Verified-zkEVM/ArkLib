@@ -184,7 +184,7 @@ private noncomputable def linear_bgks_closest_codeword
     (C : LinearCode ι F) (u : Code.WordStack F (Fin 2) ι) (x : F) : ι → F := by
   letI : Nonempty (C : Set (ι → F)) := ⟨⟨0, C.zero_mem⟩⟩
   exact (Code.pickRelClosestCodeword_of_Nonempty_Code
-    (C : Set (ι → F)) (u 0 + x • u 1)).1
+    (C : Set (ι → F)) (u 0 + x • u 1)).val
 
 private noncomputable def linear_bgks_agreement_set
     (C : LinearCode ι F) (u : Code.WordStack F (Fin 2) ι) (x : F) : Finset ι :=

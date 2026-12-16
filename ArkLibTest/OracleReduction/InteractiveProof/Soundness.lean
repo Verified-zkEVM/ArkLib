@@ -82,7 +82,7 @@ theorem nonadaptive_bound :
     rcases q with _ | ⟨i, _⟩
     · intro σ₀ hσ z hz
       simp_all [pImpl, bitImpl]
-    · exact i.1.elim0
+    · exact i.val.elim0
   have key : ∀ {T : Type} (Y : Bool → ProbComp (T × Bool)),
       (∀ a, ∀ p ∈ support (Y a), p.2 = a) →
       Pr{let a ← (liftM ($ᵗ Bool : ProbComp Bool) : OptionT ProbComp Bool)

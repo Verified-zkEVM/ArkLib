@@ -446,7 +446,7 @@ lemma hasLeftPseudoInverse_coeffMatrix {s : ℕ} {ℓ : Type} [Finite ℓ] [Deci
       intro e
       have hve := congrFun hv e
       simpa [hA, coeffMatrix, Matrix.mulVecLin, Matrix.mulVec, dotProduct, hQ,
-        MvPolynomial.coeff_sum, MvPolynomial.coeff_smul, mul_comm] using hve
+        MvPolynomial.coeff_sum, AddMonoidAlgebra.coeff_smul, mul_comm] using hve
     have hQ0 : Q = 0 := by
       ext mo
       rw [AddMonoidAlgebra.coeff_zero]
@@ -467,7 +467,7 @@ lemma hasLeftPseudoInverse_coeffMatrix {s : ℕ} {ℓ : Type} [Finite ℓ] [Deci
   have hcomp : LinearMap.toMatrix' (g.comp A.mulVecLin) = LinearMap.toMatrix' g * A := by
     rw [LinearMap.toMatrix'_comp]
     congr 1
-    rw [← Matrix.toLin'_apply', LinearMap.toMatrix'_toLin']
+    exact A.toMatrix'_mulVecLin
   rw [hg, LinearMap.toMatrix'_id] at hcomp
   exact hcomp.symm
 

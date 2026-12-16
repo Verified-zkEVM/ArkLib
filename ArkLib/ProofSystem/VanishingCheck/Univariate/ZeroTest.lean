@@ -151,11 +151,12 @@ variable (P : Residual F Stmt In d) (D : Domain F)
 theorem eval_zeroTest (s : Stmt) (o : In.Data) (t : CPolynomial.DegreeLT F (d - D.points.card + 1))
     (ζ : F) :
     (zeroTest P D s).eval o ⟨t, ζ, ⟨⟩⟩ =
-      ([⟨"quotient", decide ((P.poly s o).1.eval ζ = t.1.eval ζ * D.evalNodal ζ)⟩], (), ()) := by
+      ([⟨"quotient", decide ((P.poly s o).val.eval ζ = t.val.eval ζ * D.evalNodal ζ)⟩],
+        (), ()) := by
   simp only [zeroTest, Choreo.eval, VerifierComp.eval_monadBind, VerifierComp.eval_mapBundle,
     VerifierComp.eval_check, VerifierComp.eval_query, VerifierComp.eval_monadPure, OracleMap.fst,
     P.eval_evalAt]
-  rw [← CPolynomial.eval_horner_eq_eval ζ t.1]
+  rw [← CPolynomial.eval_horner_eq_eval ζ t.val]
   rfl
 
 /-- **The decision of the zero test.** On the claim `(s, o)`, the oracle `t` and the point `ζ`,
@@ -164,9 +165,9 @@ acceptance it outputs `()` with no oracle data. -/
 theorem decisionOn_zeroTest (s : Stmt) (o : In.Data)
     (t : CPolynomial.DegreeLT F (d - D.points.card + 1)) (ζ : F) :
     (oracleVerifier (zeroTest P D)).decisionOn (s, o) ⟨t, ζ, ⟨⟩⟩ =
-      if (P.poly s o).1.eval ζ = t.1.eval ζ * D.evalNodal ζ then some ((), ()) else none := by
+      if (P.poly s o).val.eval ζ = t.val.eval ζ * D.evalNodal ζ then some ((), ()) else none := by
   rw [oracleVerifier_decisionOn_eq, eval_zeroTest]
-  by_cases h : (P.poly s o).1.eval ζ = t.1.eval ζ * D.evalNodal ζ <;> simp [h]
+  by_cases h : (P.poly s o).val.eval ζ = t.val.eval ζ * D.evalNodal ζ <;> simp [h]
 
 /-- **Perfect completeness of the zero test.** From a claim `(s, o)` whose polynomial vanishes on
 `D.points`, every honest run accepts. The honest oracle is the quotient `t` of `f = P.poly s o` by
@@ -183,7 +184,7 @@ theorem zeroTest_perfectlyComplete :
     Set.mem_singleton_iff, exists_prop] at hobs
   obtain ⟨_, ⟨ζ, -, rfl⟩, rfl⟩ := hobs
   dsimp only [OracleMap.weaken, PrefixOf.map, OracleMap.comp, OracleMap.id, Function.comp_apply]
-  have hq : (P.poly s o).1.eval ζ = (P.quotient D s o).1.eval ζ * D.evalNodal ζ := by
+  have hq : (P.poly s o).val.eval ζ = (P.quotient D s o).val.eval ζ * D.evalNodal ζ := by
     rw [CPolynomial.eval_toPoly, CPolynomial.eval_toPoly, D.evalNodal_eq, Residual.quotient,
       ← Polynomial.eval_mul, ← quotient_identity D.points (P.poly s o) hrel]
   have hd := eval_zeroTest P D s o (P.quotient D s o) ζ
@@ -209,8 +210,8 @@ theorem zeroTest_rbrSoundness (hcard : D.points.card ≤ d) :
       (fun _ => (d : ℝ≥0∞) / Fintype.card F) := by
   refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun ⟨s, o⟩ hfalse => ?_
   refine .oracleKeep fun t => ?_
-  let good (ζ : F) : Prop := (P.poly s o).1.toPoly.eval ζ =
-    t.1.toPoly.eval ζ * (Lagrange.nodal D.points id).eval ζ
+  let good (ζ : F) : Prop := (P.poly s o).val.toPoly.eval ζ =
+    t.val.toPoly.eval ζ * (Lagrange.nodal D.points id).eval ζ
   refine .oracleChallenge good (fun _ => ?_) fun ζ => .done fun hbad hacc => hbad ?_
   · change Pr{let ζ ← $ᵗ F}[good ζ] ≤ (d : ℝ≥0∞) / Fintype.card F
     exact prob_eval_eq_mul_nodal_le hcard hfalse (natDegree_toPoly_le _) (natDegree_toPoly_le t)

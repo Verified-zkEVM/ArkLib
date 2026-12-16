@@ -193,10 +193,10 @@ theorem eval_batchedFinalEval_finalCheck (W : Type) (e : R) (x : R1CS.Statement 
     (ρ : R1CS.MatrixIdx → R) (cols : {pre : List R // pre.length + 0 = pp.ℓ_n})
     (P : MatrixTables R pp 0) (w : R1CS.Witness R pp.toSizeR1CS) :
     ((batchedFinalEval R pp).finalCheck W (e, (x, ρ, cols))).eval (P, w) ⟨⟩ =
-      ([⟨"final", decide (terminalValue pp x ρ (columnPoint cols.1 Fin.elim0)
-          (fun i => (matrixOracle R pp 0).answer P (i, Fin.elim0, columnPoint cols.1 Fin.elim0))
+      ([⟨"final", decide (terminalValue pp x ρ (columnPoint cols.val Fin.elim0)
+          (fun i => (matrixOracle R pp 0).answer P (i, Fin.elim0, columnPoint cols.val Fin.elim0))
           ((witnessOracle R pp).answer w
-            (Realization.witnessPoint pp (columnPoint cols.1 Fin.elim0))) = e)⟩], (), ()) :=
+            (Realization.witnessPoint pp (columnPoint cols.val Fin.elim0))) = e)⟩], (), ()) :=
   rfl
 
 /-- `Choreo.eval_bind` for oracle protocols, with projections in place of the pattern matches.
@@ -270,7 +270,7 @@ theorem eval_spartan (x : R1CS.Statement R pp.toSizeR1CS) (M : (matrixOracle R p
         (0, (x, 1, τ))).eval (M, w) tr₁
       let second := ((batchedSummand R pp).sumcheck ![0, 1] pp.ℓ_n Unit
         (batchedValue ρ v, (first.2.1.2.1, ρ, ⟨[], Nat.zero_add _⟩))).eval first.2.2 tr₂
-      let r_y := columnPoint second.2.1.2.2.2.1 Fin.elim0
+      let r_y := columnPoint second.2.1.2.2.2.val Fin.elim0
       (first.1 ++ [⟨"row values",
           decide (first.2.1.2.2.1 * (v .A * v .B - v .C) = first.2.1.1)⟩] ++ second.1 ++
         [⟨"final", decide (terminalValue pp second.2.1.2.1 second.2.1.2.2.1 r_y

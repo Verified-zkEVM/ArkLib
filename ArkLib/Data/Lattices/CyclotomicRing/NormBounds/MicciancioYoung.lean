@@ -149,27 +149,27 @@ omit [NeZero q] in
 /-- **Two-block product-coefficient identity in `Rq`.** Specialization of
 `coeff_modByMonic_X_pow_add_one` to the cyclotomic ring product `d * w`. -/
 private lemma coeff_mul_rq_two_block (d w : Rq Φ) {k : ℕ} (hk : k < 2 ^ α) :
-    (d * w).1.coeff k
-      = (d.1.toPoly * w.1.toPoly).coeff k
-        - (d.1.toPoly * w.1.toPoly).coeff (2 ^ α + k) := by
-  have hmul : (d * w).1 = (Φ).reduce (d.1 * w.1) := rfl
+    (d * w).val.coeff k
+      = (d.val.toPoly * w.val.toPoly).coeff k
+        - (d.val.toPoly * w.val.toPoly).coeff (2 ^ α + k) := by
+  have hmul : (d * w).val = (Φ).reduce (d.val * w.val) := rfl
   rw [hmul, CompPoly.CPolynomial.coeff_toPoly, (Φ).reduce_toPoly,
       CompPoly.CPolynomial.toPoly_mul, hachi_toPoly]
-  have hdnd : d.1.toPoly.natDegree < 2 ^ α := by
-    by_cases h : d.1.toPoly = 0
+  have hdnd : d.val.toPoly.natDegree < 2 ^ α := by
+    by_cases h : d.val.toPoly = 0
     · rw [h, Polynomial.natDegree_zero]; positivity
     · rw [Polynomial.natDegree_lt_iff_degree_lt h]
-      calc d.1.toPoly.degree < (Φ).φ.toPoly.degree := (Φ).degree_toPoly_lt_of_reduced d.2
+      calc d.val.toPoly.degree < (Φ).φ.toPoly.degree := (Φ).degree_toPoly_lt_of_reduced d.property
         _ = ((2 ^ α : ℕ) : WithBot ℕ) := by rw [hachi_degree, hachi_natDegree]
-  have hwnd : w.1.toPoly.natDegree < 2 ^ α := by
-    by_cases h : w.1.toPoly = 0
+  have hwnd : w.val.toPoly.natDegree < 2 ^ α := by
+    by_cases h : w.val.toPoly = 0
     · rw [h, Polynomial.natDegree_zero]; positivity
     · rw [Polynomial.natDegree_lt_iff_degree_lt h]
-      calc w.1.toPoly.degree < (Φ).φ.toPoly.degree := (Φ).degree_toPoly_lt_of_reduced w.2
+      calc w.val.toPoly.degree < (Φ).φ.toPoly.degree := (Φ).degree_toPoly_lt_of_reduced w.property
         _ = ((2 ^ α : ℕ) : WithBot ℕ) := by rw [hachi_degree, hachi_natDegree]
   refine coeff_modByMonic_X_pow_add_one (by positivity) _ ?_ hk
-  calc (d.1.toPoly * w.1.toPoly).natDegree
-      ≤ d.1.toPoly.natDegree + w.1.toPoly.natDegree := Polynomial.natDegree_mul_le
+  calc (d.val.toPoly * w.val.toPoly).natDegree
+      ≤ d.val.toPoly.natDegree + w.val.toPoly.natDegree := Polynomial.natDegree_mul_le
     _ < 2 * 2 ^ α := by omega
 
 omit [NeZero q] in
@@ -177,8 +177,8 @@ omit [NeZero q] in
 coefficient in `ZMod q`. -/
 private lemma cast_conv (d w : Rq Φ) (m : ℕ) :
     ((∑ p ∈ Finset.antidiagonal m,
-        (d.1.coeff p.1).valMinAbs * (w.1.coeff p.2).valMinAbs : ℤ) : ZMod q)
-      = (d.1.toPoly * w.1.toPoly).coeff m := by
+        (d.val.coeff p.1).valMinAbs * (w.val.coeff p.2).valMinAbs : ℤ) : ZMod q)
+      = (d.val.toPoly * w.val.toPoly).coeff m := by
   rw [Polynomial.coeff_mul]
   push_cast [ZMod.coe_valMinAbs]
   apply Finset.sum_congr rfl
@@ -264,11 +264,11 @@ omit [NeZero q] in
 /-- Coefficients at or above the modulus' degree vanish, hence so do their centered
 representatives — the padding fact both convolution bounds need. -/
 private lemma valMinAbs_coeff_eq_zero_of_le (v : Rq Φ) {i : ℕ} (hi : 2 ^ α ≤ i) :
-    (v.1.coeff i).valMinAbs = 0 := by
-  have hc : v.1.coeff i = 0 := by
+    (v.val.coeff i).valMinAbs = 0 := by
+  have hc : v.val.coeff i = 0 := by
     rw [CompPoly.CPolynomial.coeff_toPoly]
     refine Polynomial.coeff_eq_zero_of_degree_lt
-      (lt_of_lt_of_le ((Φ).degree_toPoly_lt_of_reduced v.2) ?_)
+      (lt_of_lt_of_le ((Φ).degree_toPoly_lt_of_reduced v.property) ?_)
     rw [hachi_degree, hachi_natDegree]; exact_mod_cast hi
   rw [hc, ZMod.valMinAbs_zero]
 
@@ -278,16 +278,16 @@ a product coefficient is at most the cyclic convolution of the factors' centered
 The shared analytic core of the `ℓ₂` bound (`Rq.l2NormSq_mul_le`) and the `ℓ∞` bound
 (`Rq.lInftyNorm_mul_le`). -/
 private lemma natAbs_coeff_mul_le_conv (d w : Rq Φ) {k : ℕ} (hk : k < 2 ^ α) :
-    ((d * w).1.coeff k).valMinAbs.natAbs
+    ((d * w).val.coeff k).valMinAbs.natAbs
       ≤ ∑ i ∈ Finset.range (2 ^ α),
-          ((d.1.coeff i).valMinAbs).natAbs
-            * ((w.1.coeff ((k + 2 ^ α - i) % (2 ^ α))).valMinAbs).natAbs := by
+          ((d.val.coeff i).valMinAbs).natAbs
+            * ((w.val.coeff ((k + 2 ^ α - i) % (2 ^ α))).valMinAbs).natAbs := by
   refine le_trans (valMinAbs_natAbs_le
-      ((∑ p ∈ Finset.antidiagonal k, (d.1.coeff p.1).valMinAbs * (w.1.coeff p.2).valMinAbs)
+      ((∑ p ∈ Finset.antidiagonal k, (d.val.coeff p.1).valMinAbs * (w.val.coeff p.2).valMinAbs)
         - ∑ p ∈ Finset.antidiagonal (2 ^ α + k),
-            (d.1.coeff p.1).valMinAbs * (w.1.coeff p.2).valMinAbs) ?_)
+            (d.val.coeff p.1).valMinAbs * (w.val.coeff p.2).valMinAbs) ?_)
     (natAbs_conv_le (by positivity) k hk
-      (fun i => (d.1.coeff i).valMinAbs) (fun j => (w.1.coeff j).valMinAbs)
+      (fun i => (d.val.coeff i).valMinAbs) (fun j => (w.val.coeff j).valMinAbs)
       (fun i hi => valMinAbs_coeff_eq_zero_of_le α d hi)
       (fun j hj => valMinAbs_coeff_eq_zero_of_le α w hj))
   rw [Int.cast_sub, cast_conv (α := α) d w k, cast_conv (α := α) d w (2 ^ α + k),
@@ -299,25 +299,25 @@ Over the negacyclic ring `X^{2^α}+1`, `‖d·w‖₂² ≤ ‖d‖₁²·‖w�
 theorem Rq.l2NormSq_mul_le (d w : Rq Φ) :
     Rq.l2NormSq Φ (d * w) ≤ (Rq.l1Norm Φ d) ^ 2 * Rq.l2NormSq Φ w := by
   have hc : ∀ k ∈ Finset.range (2 ^ α),
-      (((d * w).1.coeff k).valMinAbs.natAbs : ℤ)
+      (((d * w).val.coeff k).valMinAbs.natAbs : ℤ)
         ≤ ∑ i ∈ Finset.range (2 ^ α),
-            ((d.1.coeff i).valMinAbs.natAbs : ℤ)
-              * ((w.1.coeff ((k + 2 ^ α - i) % (2 ^ α))).valMinAbs.natAbs : ℤ) := by
+            ((d.val.coeff i).valMinAbs.natAbs : ℤ)
+              * ((w.val.coeff ((k + 2 ^ α - i) % (2 ^ α))).valMinAbs.natAbs : ℤ) := by
     intro k hk
     exact_mod_cast natAbs_coeff_mul_le_conv α d w (Finset.mem_range.mp hk)
   have key := sum_conv_sq_le (n := 2 ^ α)
-      (fun i => ((d.1.coeff i).valMinAbs.natAbs : ℤ))
-      (fun j => ((w.1.coeff j).valMinAbs.natAbs : ℤ))
-      (fun k => (((d * w).1.coeff k).valMinAbs.natAbs : ℤ))
+      (fun i => ((d.val.coeff i).valMinAbs.natAbs : ℤ))
+      (fun j => ((w.val.coeff j).valMinAbs.natAbs : ℤ))
+      (fun k => (((d * w).val.coeff k).valMinAbs.natAbs : ℤ))
       (fun i => by positivity) (fun j => by positivity) (fun k => by positivity) hc
   have e1 : (Rq.l2NormSq Φ (d * w) : ℤ)
-      = ∑ k ∈ Finset.range (2 ^ α), (((d * w).1.coeff k).valMinAbs.natAbs : ℤ) ^ 2 := by
+      = ∑ k ∈ Finset.range (2 ^ α), (((d * w).val.coeff k).valMinAbs.natAbs : ℤ) ^ 2 := by
     simp only [Rq.l2NormSq]; rw [hachi_natDegree]; push_cast; rfl
   have e2 : (Rq.l1Norm Φ d : ℤ)
-      = ∑ i ∈ Finset.range (2 ^ α), ((d.1.coeff i).valMinAbs.natAbs : ℤ) := by
+      = ∑ i ∈ Finset.range (2 ^ α), ((d.val.coeff i).valMinAbs.natAbs : ℤ) := by
     simp only [Rq.l1Norm]; rw [hachi_natDegree]; push_cast; rfl
   have e3 : (Rq.l2NormSq Φ w : ℤ)
-      = ∑ j ∈ Finset.range (2 ^ α), ((w.1.coeff j).valMinAbs.natAbs : ℤ) ^ 2 := by
+      = ∑ j ∈ Finset.range (2 ^ α), ((w.val.coeff j).valMinAbs.natAbs : ℤ) ^ 2 := by
     simp only [Rq.l2NormSq]; rw [hachi_natDegree]; push_cast; rfl
   have hgoal : (Rq.l2NormSq Φ (d * w) : ℤ) ≤ ((Rq.l1Norm Φ d : ℤ)) ^ 2 * (Rq.l2NormSq Φ w : ℤ) := by
     rw [e1, e2, e3]; exact key
@@ -339,18 +339,18 @@ theorem Rq.lInftyNorm_mul_le (d w : Rq Φ) :
   rw [hdeg]
   refine Finset.sup_le fun k hk => ?_
   have hkn : k < 2 ^ α := Finset.mem_range.mp hk
-  calc ((d * w).1.coeff k).valMinAbs.natAbs
+  calc ((d * w).val.coeff k).valMinAbs.natAbs
       ≤ ∑ i ∈ Finset.range (2 ^ α),
-          ((d.1.coeff i).valMinAbs).natAbs
-            * ((w.1.coeff ((k + 2 ^ α - i) % (2 ^ α))).valMinAbs).natAbs :=
+          ((d.val.coeff i).valMinAbs).natAbs
+            * ((w.val.coeff ((k + 2 ^ α - i) % (2 ^ α))).valMinAbs).natAbs :=
         natAbs_coeff_mul_le_conv α d w hkn
-    _ ≤ ∑ i ∈ Finset.range (2 ^ α), ((d.1.coeff i).valMinAbs).natAbs
-          * (Finset.range (2 ^ α)).sup (fun j => (w.1.coeff j).valMinAbs.natAbs) :=
+    _ ≤ ∑ i ∈ Finset.range (2 ^ α), ((d.val.coeff i).valMinAbs).natAbs
+          * (Finset.range (2 ^ α)).sup (fun j => (w.val.coeff j).valMinAbs.natAbs) :=
         Finset.sum_le_sum fun i _ => Nat.mul_le_mul_left _
-          (Finset.le_sup (f := fun j => (w.1.coeff j).valMinAbs.natAbs)
+          (Finset.le_sup (f := fun j => (w.val.coeff j).valMinAbs.natAbs)
             (Finset.mem_range.mpr (Nat.mod_lt _ (by positivity))))
-    _ = (∑ i ∈ Finset.range (2 ^ α), ((d.1.coeff i).valMinAbs).natAbs)
-          * (Finset.range (2 ^ α)).sup (fun j => (w.1.coeff j).valMinAbs.natAbs) := by
+    _ = (∑ i ∈ Finset.range (2 ^ α), ((d.val.coeff i).valMinAbs).natAbs)
+          * (Finset.range (2 ^ α)).sup (fun j => (w.val.coeff j).valMinAbs.natAbs) := by
         rw [Finset.sum_mul]
 
 omit [NeZero q] in

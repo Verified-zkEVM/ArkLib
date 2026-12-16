@@ -495,11 +495,11 @@ has at most `e` coefficients, the measured program of `extractProgram` realizes
 `extractCostBound n s d e`. -/
 def extractBudgetedProgram (e : ℕ) :
     BudgetedProgram
-      (fun x : ExtractorInput F k e => extractPolynomial ω s hs d x.1.1 x.1.2.1 x.1.2.2)
+      (fun x : ExtractorInput F k e => extractPolynomial ω s hs d x.val.1 x.val.2.1 x.val.2.2)
       ArithmeticCost :=
-  arithmeticBudgetedProgram _ (fun x => extractProgram ω s hs d x.1.1 x.1.2.1 x.1.2.2)
+  arithmeticBudgetedProgram _ (fun x => extractProgram ω s hs d x.val.1 x.val.2.1 x.val.2.2)
     (extractCostBound n s d e)
-    fun x => profileArithmetic_extractProgram_le ω s hs d x.1.1 x.1.2.1 x.1.2.2 x.2
+    fun x => profileArithmetic_extractProgram_le ω s hs d x.val.1 x.val.2.1 x.val.2.2 x.property
 
 /-- The budget of `extractBudgetedProgram` is `extractCostBound n s d e`. -/
 @[simp]

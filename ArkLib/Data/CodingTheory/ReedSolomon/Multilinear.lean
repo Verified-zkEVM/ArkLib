@@ -32,7 +32,7 @@ variable {F : Type*} [Field F] {ι : Type*} (domain : ι ↪ F)
 lemma mem_rs_code_iff_exists_mle
     {f : ι → F} {deg : ℕ} :
   f ∈ code domain (2 ^ deg) ↔
-    ∃ g : F⦃≤ 1⦄[X (Fin deg)], f = evalOnPoints domain (powAlgHom g.1) := by
+    ∃ g : F⦃≤ 1⦄[X (Fin deg)], f = evalOnPoints domain (powAlgHom g.val) := by
   constructor <;> intro h
   · rw [mem_code_iff_exists_polynomial] at h
     obtain ⟨g, hdeg, h⟩ := h
@@ -44,7 +44,7 @@ lemma mem_rs_code_iff_exists_mle
     aesop (add simp powAlgHom_linearMvExtension)
   · obtain ⟨g, h⟩ := h
     exact mem_code_of_polynomial_of_natDegree_lt_of_eval
-      (powAlgHom g.1)
+      (powAlgHom g.val)
       (lt_of_le_of_lt powAlgHom_of_restrict_degree_natDegree (by grind))
       (by aesop)
 
@@ -53,7 +53,7 @@ lemma mem_rs_code_iff_exists_mle
   with the word `f` on the evaluation domain. -/
 lemma mem_rs_code_of_mle_of_eval
     {f : ι → F} {deg : ℕ} (g : F⦃≤ 1⦄[X (Fin deg)])
-  (heval : ∀ i, f i = (powAlgHom g.1).eval (domain i)) :
+  (heval : ∀ i, f i = (powAlgHom g.val).eval (domain i)) :
   f ∈ code domain (2 ^ deg) := by
   aesop (add simp [mem_rs_code_iff_exists_mle])
 

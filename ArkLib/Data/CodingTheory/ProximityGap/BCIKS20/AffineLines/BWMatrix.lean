@@ -32,20 +32,20 @@ def BW_homMatrix {R : Type*} [CommRing R] {ι : Type*}
     (e k : ℕ) (ωs : ι → R) (f : ι → R) :
     Matrix ι (Fin ((e + 1) + (e + k))) R :=
   Matrix.of fun i j =>
-    if j.1 < e + 1 then
-      f i * (ωs i) ^ j.1
+    if j.val < e + 1 then
+      f i * (ωs i) ^ j.val
     else
-      - (ωs i) ^ (j.1 - (e + 1))
+      - (ωs i) ^ (j.val - (e + 1))
 
 open Polynomial in
 theorem BW_homMatrix_entry_natDegree_eq_zero_of_ge {F : Type u} [Field F] {ι : Type*}
     (e k : ℕ) (ωs : ι → F) (f0 f1 : ι → F) (i : ι)
-    (j : Fin ((e + 1) + (e + k))) (hj : e + 1 ≤ j.1) :
+    (j : Fin ((e + 1) + (e + k))) (hj : e + 1 ≤ j.val) :
     (BW_homMatrix (ι := ι) e k (fun i => (Polynomial.C (ωs i) : F[X]))
         (fun i => Polynomial.C (f0 i) + Polynomial.X * Polynomial.C (f1 i)) i j).natDegree = 0 := by
   classical
-  have hle : ¬ (j.1 ≤ e) := by
-    have hgt : e < j.1 := by
+  have hle : ¬ (j.val ≤ e) := by
+    have hgt : e < j.val := by
       exact lt_of_lt_of_le (Nat.lt_succ_self e) hj
     exact not_le_of_gt hgt
   -- reduce to the second branch
@@ -57,7 +57,7 @@ theorem BW_homMatrix_entry_natDegree_le_one {F : Type u} [Field F] {ι : Type*} 
     (j : Fin ((e + 1) + (e + k))) :
     (BW_homMatrix (ι := ι) e k (fun i => (Polynomial.C (ωs i) : F[X]))
         (fun i => Polynomial.C (f0 i) + Polynomial.X * Polynomial.C (f1 i)) i j).natDegree ≤ 1 := by
-  by_cases hj : j.1 < e + 1
+  by_cases hj : j.val < e + 1
   · simp only [BW_homMatrix, Matrix.of_apply, hj, ↓reduceIte, ← C_pow]
     refine (natDegree_mul_C_le _ _).trans <| (natDegree_add_le _ _).trans <|
       max_le ((natDegree_C _).trans_le zero_le_one) (natDegree_mul_le.trans ?_)
@@ -74,7 +74,7 @@ theorem BW_homMatrix_map_evalRingHom {F : Type u} [Field F] {ι : Type*}
       =
       BW_homMatrix (ι := ι) e k ωs (fun i => f0 i + z * f1 i) := by
   ext i j
-  by_cases hje : (j.1 ≤ e)
+  by_cases hje : (j.val ≤ e)
   · have hcomm : f1 i * z = z * f1 i := mul_comm (f1 i) z
     have : f1 i * z = z * f1 i ∨ ωs i = 0 ∧ ¬j = 0 := Or.inl hcomm
     simpa [BW_homMatrix, Nat.lt_succ_iff, hje, mul_add, add_mul] using this
@@ -86,17 +86,17 @@ theorem BW_homMatrix_mulVec_eq_zero_iff {R : Type*} [CommRing R] {ι : Type*} (e
     (a : Fin (e + 1) → R) (b : Fin (e + k) → R) :
     Matrix.mulVec (BW_homMatrix (ι := ι) e k ωs f) (Fin.append a b) = 0 ↔
       (∀ i : ι,
-        (∑ t : Fin (e + 1), a t * (ωs i) ^ t.1) * (f i)
-          = ∑ s : Fin (e + k), b s * (ωs i) ^ s.1) := by
+        (∑ t : Fin (e + 1), a t * (ωs i) ^ t.val) * (f i)
+          = ∑ s : Fin (e + k), b s * (ωs i) ^ s.val) := by
   classical
   -- helper facts to simplify the `if` guards coming from `BW_homMatrix`
-  have hx : ∀ x : Fin (e + 1), (x.1 ≤ e) := fun x => Nat.le_of_lt_succ x.isLt
-  have hy : ∀ x : Fin (e + k), ¬ (e + 1 + x.1 ≤ e) := by
+  have hx : ∀ x : Fin (e + 1), (x.val ≤ e) := fun x => Nat.le_of_lt_succ x.isLt
+  have hy : ∀ x : Fin (e + k), ¬ (e + 1 + x.val ≤ e) := by
     intro x hle
-    have : e + 1 ≤ e := le_trans (Nat.le_add_right (e + 1) x.1) hle
+    have : e + 1 ≤ e := le_trans (Nat.le_add_right (e + 1) x.val) hle
     exact Nat.not_succ_le_self e this
   have hrow : ∀ i, Matrix.mulVec (BW_homMatrix (ι := ι) e k ωs f) (Fin.append a b) i =
-      (∑ t : Fin (e + 1), a t * ωs i ^ t.1) * f i - ∑ s : Fin (e + k), b s * ωs i ^ s.1 := by
+      (∑ t : Fin (e + 1), a t * ωs i ^ t.val) * f i - ∑ s : Fin (e + k), b s * ωs i ^ s.val := by
     intro i
     simp only [Matrix.mulVec, dotProduct]
     rw [Fin.sum_univ_add]
@@ -132,14 +132,14 @@ private theorem BW_homMatrix_entry_natDegree_le_ite {F : Type u} [Field F] {ι :
     (e k : ℕ) (ωs f0 f1 : ι → F) (i : ι) (j : Fin ((e + 1) + (e + k))) :
     (BW_homMatrix (ι := ι) e k (fun i => (Polynomial.C (ωs i) : F[X]))
         (fun i => Polynomial.C (f0 i) + Polynomial.X * Polynomial.C (f1 i)) i j).natDegree ≤
-      if j.1 ≤ e then 1 else 0 := by
+      if j.val ≤ e then 1 else 0 := by
   split_ifs with hj
   · exact BW_homMatrix_entry_natDegree_le_one e k ωs f0 f1 i j
   · exact (BW_homMatrix_entry_natDegree_eq_zero_of_ge e k ωs f0 f1 i j (Nat.lt_of_not_ge hj)).le
 
 open scoped BigOperators in
 theorem Fin_sum_ite_lt_e_add_one (e k : ℕ) :
-    #{i : Fin ((e + 1) + (e + k)) | i.1 ≤ e} = e + 1 := by
+    #{i : Fin ((e + 1) + (e + k)) | i.val ≤ e} = e + 1 := by
   rw [Finset.filter_congr fun i _ ↦ Nat.le_iff_lt_add_one, Fin.card_filter_val_lt]
   exact min_eq_right (Nat.le_add_right _ _)
 
@@ -155,7 +155,7 @@ theorem BW_homMatrix_det_submatrix_natDegree_le_e_add_one {F : Type u} [Field F]
             (fun i => (Polynomial.C (ωs i) : F[X]))
             (fun i => Polynomial.C (f0 i) + Polynomial.X * Polynomial.C (f1 i)))
           r id)).natDegree ≤ e + 1 := by
-  refine (natDegree_det_le_sum_of_natDegree_le _ (fun j ↦ if j.1 ≤ e then 1 else 0)
+  refine (natDegree_det_le_sum_of_natDegree_le _ (fun j ↦ if j.val ≤ e then 1 else 0)
     fun i j ↦ BW_homMatrix_entry_natDegree_le_ite e k ωs f0 f1 (r i) j).trans_eq ?_
   rw [sum_boole, Nat.cast_id, Fin_sum_ite_lt_e_add_one]
 
@@ -177,7 +177,7 @@ theorem BW_homMatrix_det_updateCol_natDegree_le_e_add_one
               (fun i => Polynomial.C (f0 i) + Polynomial.X * Polynomial.C (f1 i)))
             r id)
           j (Pi.single i0 (1 : F[X])))).natDegree ≤ e + 1 := by
-  refine (natDegree_det_le_sum_of_natDegree_le _ (fun x ↦ if x.1 ≤ e then 1 else 0)
+  refine (natDegree_det_le_sum_of_natDegree_le _ (fun x ↦ if x.val ≤ e then 1 else 0)
     fun i x ↦ ?_).trans_eq ?_
   · rw [Matrix.updateCol_apply]
     by_cases hx : x = j
@@ -189,14 +189,14 @@ theorem BW_homMatrix_det_updateCol_natDegree_le_e_add_one
   · rw [sum_boole, Nat.cast_id, Fin_sum_ite_lt_e_add_one]
 
 open scoped BigOperators in
-theorem Fin_sum_ite_lt_and_ne_eq_e (e k : ℕ) (j : Fin ((e + 1) + (e + k))) (hj : j.1 ≤ e) :
-    #{i : Fin ((e + 1) + (e + k)) | i.1 ≤ e ∧ i ≠ j} = e := by
-  have hEq : ({i : Fin ((e + 1) + (e + k)) | i.1 ≤ e ∧ i ≠ j} : Finset _) =
-      ({i : Fin ((e + 1) + (e + k)) | i.1 ≤ e} : Finset _).erase j := by
+theorem Fin_sum_ite_lt_and_ne_eq_e (e k : ℕ) (j : Fin ((e + 1) + (e + k))) (hj : j.val ≤ e) :
+    #{i : Fin ((e + 1) + (e + k)) | i.val ≤ e ∧ i ≠ j} = e := by
+  have hEq : ({i : Fin ((e + 1) + (e + k)) | i.val ≤ e ∧ i ≠ j} : Finset _) =
+      ({i : Fin ((e + 1) + (e + k)) | i.val ≤ e} : Finset _).erase j := by
     ext i
     simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_erase]
     exact and_comm
-  have hjS : j ∈ ({i : Fin ((e + 1) + (e + k)) | i.1 ≤ e} : Finset _) :=
+  have hjS : j ∈ ({i : Fin ((e + 1) + (e + k)) | i.val ≤ e} : Finset _) :=
     Finset.mem_filter.2 ⟨Finset.mem_univ _, hj⟩
   rw [hEq, Finset.card_erase_of_mem hjS, Fin_sum_ite_lt_e_add_one, Nat.add_sub_cancel]
 
@@ -207,7 +207,7 @@ theorem BW_homMatrix_det_updateCol_natDegree_le_of_lt {F : Type u} [Field F] {ι
     (e k : ℕ) (ωs : ι → F) (f0 f1 : ι → F)
     (r : Fin ((e + 1) + (e + k)) → ι)
     (i0 : Fin ((e + 1) + (e + k)))
-    (j : Fin ((e + 1) + (e + k))) (hj : j.1 < e + 1) :
+    (j : Fin ((e + 1) + (e + k))) (hj : j.val < e + 1) :
     (Matrix.det
         (Matrix.updateCol
           (Matrix.submatrix
@@ -216,7 +216,7 @@ theorem BW_homMatrix_det_updateCol_natDegree_le_of_lt {F : Type u} [Field F] {ι
               (fun i => Polynomial.C (f0 i) + Polynomial.X * Polynomial.C (f1 i)))
             r id)
           j (Pi.single i0 (1 : F[X])))).natDegree ≤ e := by
-  refine (natDegree_det_le_sum_of_natDegree_le _ (fun x ↦ if x.1 ≤ e ∧ x ≠ j then 1 else 0)
+  refine (natDegree_det_le_sum_of_natDegree_le _ (fun x ↦ if x.val ≤ e ∧ x ≠ j then 1 else 0)
     fun i x ↦ ?_).trans_eq ?_
   · rw [Matrix.updateCol_apply]
     by_cases hx : x = j
@@ -454,7 +454,7 @@ omit [Nonempty ι] [DecidableEq ι] [DecidableEq F] in
 theorem RS_vandermonde_coeffs_eq_zero (m : ℕ) {domain : ι ↪ F} (hm : m ≤ Fintype.card ι)
     (b : Fin m → F[X]) :
     (∀ i : ι,
-      (∑ s : Fin m, b s * (Polynomial.C (domain i) : F[X]) ^ s.1) = 0) →
+      (∑ s : Fin m, b s * (Polynomial.C (domain i) : F[X]) ^ s.val) = 0) →
     b = 0 := by
   classical
   intro h
@@ -494,9 +494,9 @@ theorem RS_a_ne_zero_of_BW_homMatrix_mulVec_eq_zero {deg : ℕ} {domain : ι ↪
   -- Pointwise equality derived from the mulVec hypothesis
   have hEq :
       ∀ i : ι,
-        (∑ t : Fin (e + 1), a t * (Polynomial.C (domain i) : F[X]) ^ t.1) *
+        (∑ t : Fin (e + 1), a t * (Polynomial.C (domain i) : F[X]) ^ t.val) *
             (Polynomial.C (u 0 i) + Polynomial.X * Polynomial.C (u 1 i)) =
-          ∑ s : Fin (e + deg), b s * (Polynomial.C (domain i) : F[X]) ^ s.1 :=
+          ∑ s : Fin (e + deg), b s * (Polynomial.C (domain i) : F[X]) ^ s.val :=
     (BW_homMatrix_mulVec_eq_zero_iff (ι := ι) (R := F[X]) e deg
           (fun i => (Polynomial.C (domain i) : F[X]))
           (fun i =>
@@ -504,7 +504,7 @@ theorem RS_a_ne_zero_of_BW_homMatrix_mulVec_eq_zero {deg : ℕ} {domain : ι ↪
           a b).1 hMul
   have hVand :
       ∀ i : ι,
-        (∑ s : Fin (e + deg), b s * (Polynomial.C (domain i) : F[X]) ^ s.1) = 0 := by
+        (∑ s : Fin (e + deg), b s * (Polynomial.C (domain i) : F[X]) ^ s.val) = 0 := by
     intro i
     -- With a = 0, the left sum is 0, so the RHS must be 0.
     rw [← hEq i, ha0]

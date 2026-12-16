@@ -116,7 +116,7 @@ abbrev LowContactIndex (d m : ℕ) :=
 /-- All coefficients of contact order below `m`, as a vector indexed by `LowContactIndex d m`. -/
 def lowContactCoefficients (m : ℕ) :
     LocalPolynomial R d →ₗ[R] (LowContactIndex d m → R) :=
-  LinearMap.pi fun e : LowContactIndex d m => lcoeff R e.1
+  LinearMap.pi fun e : LowContactIndex d m => lcoeff R e.val
 
 /-- The low-contact part vanishes exactly when every coefficient of contact order below `m`
 vanishes. -/
@@ -135,7 +135,7 @@ theorem lowContactCoefficients_eq_zero_iff (m : ℕ) (F : LocalPolynomial R d) :
     simpa [lowContactCoefficients] using congrFun h ⟨e, he⟩
   · intro h
     ext e
-    simpa [lowContactCoefficients] using h e.1 e.2
+    simpa [lowContactCoefficients] using h e.val e.property
 
 /-- The polynomial and coordinate forms of the low-contact projection have the same kernel. -/
 theorem projectLowContact_eq_zero_iff_lowContactCoefficients_eq_zero
@@ -287,7 +287,7 @@ theorem exactCoefficientLocalConstraintAt_single {m : ℕ} (hdD : d < D)
     (u : ExactInterpolationIndex D A d m M W hdD) (a center received : R) :
     exactCoefficientLocalConstraintAt (M := M) (W := W) hdD m center received
         (Finsupp.single u a) =
-      localConstraintAt m center received (monomial u.1 a) := by
+      localConstraintAt m center received (monomial u.val a) := by
   simp [exactCoefficientLocalConstraintAt]
 
 /-- The local constraints at every received point `(centers i, received i)`, as one linear map

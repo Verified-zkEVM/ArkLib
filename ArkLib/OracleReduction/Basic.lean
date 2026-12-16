@@ -157,10 +157,10 @@ structure ProverRound {ι : Type} (oSpec : OracleSpec ι) {n : ℕ} (pSpec : Pro
     extends ProverState n where
   /-- Send a message and update the prover's state -/
   sendMessage (i : MessageIdx pSpec) :
-    PrvState i.1.castSucc → OracleComp oSpec (pSpec.Message i × PrvState i.1.succ)
+    PrvState i.val.castSucc → OracleComp oSpec (pSpec.Message i × PrvState i.val.succ)
   /-- Receive a challenge and update the prover's state -/
   receiveChallenge (i : ChallengeIdx pSpec) :
-    PrvState i.1.castSucc → OracleComp oSpec (pSpec.Challenge i → PrvState i.1.succ)
+    PrvState i.val.castSucc → OracleComp oSpec (pSpec.Challenge i → PrvState i.val.succ)
 
 /-- Route the oracle queries made by the round algorithms. -/
 def ProverRound.mapOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}

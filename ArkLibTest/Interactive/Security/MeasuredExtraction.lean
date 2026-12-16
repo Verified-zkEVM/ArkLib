@@ -34,7 +34,7 @@ def addState : KnowledgeStateFunction plainRoles oneRound Unit (fun _ => OutWitn
     (fun _ _ => True) (fun _ _ _ => True) where
   Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Nat
-    | .down _ _, history => Fin (history.1.1.val + 1)
+    | .down _ _, history => Fin (history.1.val.val + 1)
   toFun _ {_} _ _ _ := True
   extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ x w := by

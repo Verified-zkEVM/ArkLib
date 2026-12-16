@@ -53,7 +53,7 @@ theorem agree_mul_card_le_card (μ : ι → Set.Icc (0 : ℚ) 1) (u v : ι → F
   by_cases hzero : Fintype.card ι = 0
   · simp [hzero]
   have hn : (Fintype.card ι : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr hzero
-  have hs : (∑ i ∈ ({i | u i = v i} : Finset ι), ((μ i).1 : ℝ)) ≤
+  have hs : (∑ i ∈ ({i | u i = v i} : Finset ι), ((μ i).val : ℝ)) ≤
       ({i | u i = v i} : Finset ι).card := by
     calc
       _ ≤ ∑ _i ∈ ({i | u i = v i} : Finset ι), (1 : ℝ) := by

@@ -113,9 +113,7 @@ theorem coeff_zero_affineMultiplier (α : Fin (k + 1) → F) :
 @[simp]
 theorem coeff_single_affineMultiplier (α : Fin (k + 1) → F) (i : Fin k) :
     (affineMultiplier α).coeff (Finsupp.single i 1) = α i.succ := by
-  have h0 : (0 : Fin k →₀ ℕ) ≠ Finsupp.single i 1 :=
-    (Finsupp.single_ne_zero.mpr one_ne_zero).symm
-  simp [h0, affineMultiplier, coeff_C, coeff_C_mul, coeff_X, Finsupp.single_eq_single_iff]
+  simp [affineMultiplier, coeff_C, coeff_C_mul, coeff_X, Finsupp.single_eq_single_iff]
 
 /-- Distinct coefficient vectors give distinct multipliers. -/
 theorem affineMultiplier_injective :
@@ -160,7 +158,7 @@ theorem map_affineMultiplier {F' : Type*} [Field F'] (φ : F →+* F')
 theorem succ_eq_zero_of_totalDegree_affineMultiplier_eq_zero {α : Fin (k + 1) → F}
     (h : (affineMultiplier α).totalDegree = 0) (i : Fin k) : α i.succ = 0 := by
   rw [← coeff_single_affineMultiplier α i, totalDegree_eq_zero_iff_eq_C.mp h, coeff_C]
-  simp [eq_comm (a := (0 : Fin k →₀ ℕ))]
+  simp
 
 /-- The word `z ↦ f z + L(z) g z` on the grid `K₀ᵏ`. -/
 noncomputable def combinedWord (f g : (Fin k → K₀) → F) (L : MvPolynomial (Fin k) F) :

@@ -211,17 +211,17 @@ private theorem exists_affineShift_support_le (domain : ι ↪ F) (f g : ι → 
   let S := monomialSupport d (m * A - e * D) (M + 1) (D + 1)
   let T := constraintSupport m (D + 1)
   let embed : (S → F) →ₗ[F] MvPolynomial AffineVar F :=
-    Fintype.linearCombination F fun k : S ↦ MvPolynomial.monomial (affineExponent k.1) 1
+    Fintype.linearCombination F fun k : S ↦ MvPolynomial.monomial (affineExponent k.val) 1
   -- One constraint per point and per low coefficient of the shifted polynomial.
   let cons : (S → F) →ₗ[F] (ι × T → F) := LinearMap.pi fun p : ι × T ↦
-    MvPolynomial.lcoeff F (affineExponent p.2.1) ∘ₗ
+    MvPolynomial.lcoeff F (affineExponent p.2.val) ∘ₗ
       (affineShift (domain p.1) (f p.1) (g p.1)).toLinearMap ∘ₗ embed
   have hker : LinearMap.ker cons ≠ ⊥ := by
     refine LinearMap.ker_ne_bot_of_finrank_lt ?_
     simpa [Module.finrank_fintype_fun_eq_card, S, T] using hsurplus
   obtain ⟨c, hc, hc0⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hker
   set Q := embed c with hQ
-  have hcoeff : ∀ e, Q.coeff e = ∑ k : S, c k * if affineExponent k.1 = e then 1 else 0 := by
+  have hcoeff : ∀ e, Q.coeff e = ∑ k : S, c k * if affineExponent k.val = e then 1 else 0 := by
     intro e
     simp [Q, embed, Fintype.linearCombination_apply, MvPolynomial.coeff_monomial,
       eq_comm (a := e)]
@@ -230,13 +230,13 @@ private theorem exists_affineShift_support_le (domain : ι ↪ F) (f g : ι → 
     intro e he
     rw [MvPolynomial.mem_support_iff, hcoeff] at he
     obtain ⟨k, -, hk⟩ := Finset.exists_ne_zero_of_sum_ne_zero he
-    by_cases hke : affineExponent k.1 = e
-    · exact ⟨k.1, k.2, hke⟩
+    by_cases hke : affineExponent k.val = e
+    · exact ⟨k.val, k.property, hke⟩
     · simp [hke] at hk
   have hQ0 : Q ≠ 0 := by
     obtain ⟨k, hk⟩ := Function.ne_iff.mp hc0
     intro h0
-    have := hcoeff (affineExponent k.1)
+    have := hcoeff (affineExponent k.val)
     simp only [h0, affineExponent_injective.eq_iff, ← Subtype.ext_iff, mul_ite, mul_one,
       mul_zero, Finset.sum_ite_eq', Finset.mem_univ, ite_true] at this
     exact hk (by simpa using this.symm)
@@ -259,7 +259,7 @@ private theorem exists_affineShift_support_le (domain : ι ↪ F) (f g : ι → 
     rw [mul_comm j d]
     omega
   have hlt : Q.weightedTotalDegree (multiplierWeight e d) < m * A := by
-    obtain ⟨e, he⟩ : Q.support.Nonempty := Finset.nonempty_iff_ne_empty.mpr
+    obtain ⟨e, he⟩ : Q.support.Nonempty := Finset.ne_empty_iff_nonempty.mp
       (by rwa [Ne, MvPolynomial.support_eq_empty])
     rw [MvPolynomial.weightedTotalDegree, Finset.sup_lt_iff (by
       exact (Nat.zero_le _).trans_lt (hline e he))]

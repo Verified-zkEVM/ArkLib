@@ -1327,7 +1327,7 @@ example :
     have hminus : MvPolynomial.CoeffNatDegreeLE
         (-(X (some 0) ^ 2 : DifferentialPolynomial (Polynomial (ZMod 2)) 0)) 0 := by
       intro m
-      simpa only [MvPolynomial.coeff_neg, Polynomial.natDegree_neg] using hpower m
+      simpa only [AddMonoidAlgebra.coeff_neg, neg_apply, Polynomial.natDegree_neg] using hpower m
     exact MvPolynomial.CoeffNatDegreeLE.add
       (MvPolynomial.coeffNatDegreeLE_X (R := ZMod 2) none) hminus
 

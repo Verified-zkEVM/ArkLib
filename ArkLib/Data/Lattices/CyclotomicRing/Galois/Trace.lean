@@ -61,7 +61,7 @@ theorem traceOver_add (S : Finset ℕ) (a b : Rq Φ) :
 reduced once at the end. Equal to `traceOver` (`traceOverComp_eq`). -/
 def traceOverComp (S : Finset ℕ) (a : Rq Φ) : Rq Φ :=
   Rq.mk Φ (∑ i ∈ S, ∑ k ∈ Finset.range Φ.φ.natDegree,
-    CompPoly.CPolynomial.monomial (k * i) (a.1.coeff k))
+    CompPoly.CPolynomial.monomial (k * i) (a.val.coeff k))
 
 /-- The computable trace agrees with `traceOver`. -/
 theorem traceOverComp_eq (S : Finset ℕ) (a : Rq Φ) : traceOverComp Φ S a = traceOver Φ S a := by

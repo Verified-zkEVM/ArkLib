@@ -87,7 +87,7 @@ structure Residual (F : Type) [Field F] [DecidableEq F] (Stmt : Type) (In : Orac
   evalAt : Stmt → F → VerifierComp (.base In) F
   /-- On the oracle data `o`, the evaluator makes no checks and returns the value of
   `poly s o` at `z`. -/
-  eval_evalAt : ∀ s o z, (evalAt s z).eval o = ([], (poly s o).1.eval z)
+  eval_evalAt : ∀ s o z, (evalAt s z).eval o = ([], (poly s o).val.eval z)
 
 namespace Residual
 
@@ -96,12 +96,12 @@ variable {F : Type} [Field F] [DecidableEq F] {Stmt : Type} {In : OracleBundle} 
 /-- **The claims whose polynomial vanishes on `H`.** A claim is a statement `s` with oracle data
 `o`. It lies in the language when `P.poly s o` is zero at every point of the finite set `H`. -/
 def language (P : Residual F Stmt In d) (H : Finset F) : Set (Stmt × In.Data) :=
-  {q | ZeroOn H (P.poly q.1 q.2).1.toPoly}
+  {q | ZeroOn H (P.poly q.1 q.2).val.toPoly}
 
 /-- A claim lies in `P.language H` exactly when the polynomial of `P` is zero at every point of
 `H`. -/
 theorem mem_language (P : Residual F Stmt In d) (H : Finset F) (s : Stmt) (o : In.Data) :
-    (s, o) ∈ P.language H ↔ ∀ x ∈ H, (P.poly s o).1.eval x = 0 := by
+    (s, o) ∈ P.language H ↔ ∀ x ∈ H, (P.poly s o).val.eval x = 0 := by
   simp only [language, Set.mem_ofPred_eq, ZeroOn, ← CPolynomial.eval_toPoly]
 
 /-- **One polynomial oracle as a residual.** The oracle holds a polynomial of degree at most `d`,
@@ -116,7 +116,7 @@ def ofOracle (d : ℕ) :
   evalAt _ z := VerifierComp.query (c₀ := .base _)
     (o := ⟨CPolynomial.DegreeLT F (d + 1), CPolynomial.DegreeLT.instOracleInterface⟩)
     (OracleMap.id _) z
-  eval_evalAt _ o z := congrArg (Prod.mk []) (CPolynomial.eval_horner_eq_eval z o.1)
+  eval_evalAt _ o z := congrArg (Prod.mk []) (CPolynomial.eval_horner_eq_eval z o.val)
 
 /-- The polynomial of `ofOracle d` is the oracle data. -/
 @[simp]
@@ -148,7 +148,7 @@ def ofBatch (G : CoreDefinitions.Generator S (Fin k) F) (R : Fin k → Residual 
 It is the hypothesis `hB` of `VanishingCheck.Univariate.generatorBatch` for `ofBatch G R`. -/
 theorem ofBatch_poly_toPoly (G : CoreDefinitions.Generator S (Fin k) F)
     (R : Fin k → Residual F Stmt In d) (s : Stmt) (σ : S) (o : In.Data) :
-    ((ofBatch G R).poly (s, σ) o).1.toPoly = ∑ i, G σ i • ((R i).poly s o).1.toPoly :=
+    ((ofBatch G R).poly (s, σ) o).val.toPoly = ∑ i, G σ i • ((R i).poly s o).val.toPoly :=
   GeneratorBatch.batchLT_toPoly _ _
 
 end Residual

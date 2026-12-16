@@ -41,7 +41,7 @@ namespace Matrix
 
 open Module Submodule
 
-variable {m n : Type*} [Fintype n]
+variable {m n : Type*}
 
 /-- The matrix whose column `j` is `f (b j)` has rank `finrank R (LinearMap.range f)`. The row
 type `m` may be infinite. The range of `f` is spanned by the images of the basis vectors, which
@@ -56,7 +56,8 @@ theorem rank_of_basis {R M : Type*} [CommSemiring R] [AddCommMonoid M] [Module R
 /-- Applying a ring homomorphism from a field to every entry does not increase the rank. The
 target `S` needs the strong rank condition, so that a span of `k` vectors has `finrank` at most
 `k`. The row type `m` may be infinite. -/
-theorem rank_map_le {K S : Type*} [Field K] [CommRing S] [StrongRankCondition S] (f : K →+* S)
+theorem rank_map_le [Finite n] {K S : Type*} [Field K] [CommRing S] [StrongRankCondition S]
+    (f : K →+* S)
     (A : Matrix m n K) : (A.map f).rank ≤ A.rank := by
   classical
   set p := span K (Set.range A.col)
@@ -86,18 +87,19 @@ theorem rank_map_le {K S : Type*} [Field K] [CommRing S] [StrongRankCondition S]
 
 /-- A matrix with product row indices has rank at most the sum of the ranks of its row blocks.
 The block at `i` has entries `A (i, row) column`. -/
-theorem rank_prod_rows_le_sum {K ι ρ κ : Type*} [Field K] [Fintype ι] [Fintype κ]
+theorem rank_prod_rows_le_sum {K ι ρ κ : Type*} [Field K] [Fintype ι] [Finite κ]
     (A : Matrix (ι × ρ) κ K) :
     A.rank ≤ ∑ i, Matrix.rank (fun row column => A (i, row) column) := by
+  have := Fintype.ofFinite κ
   let Φ := A.mulVecLin
   let block : ι → Matrix ρ κ K := fun i row column => A (i, row) column
   let φ := fun i => (block i).mulVecLin
   let includeRange : Φ.range →ₗ[K] ∀ i, (φ i).range := {
-    toFun y i := ⟨(fun row => y.1 (i, row)), by
-      rcases y.2 with ⟨v, hv⟩
+    toFun y i := ⟨(fun row => y.val (i, row)), by
+      rcases y.property with ⟨v, hv⟩
       refine ⟨v, ?_⟩
       ext row
-      change (block i).mulVecLin v row = y.1 (i, row)
+      change (block i).mulVecLin v row = y.val (i, row)
       have hblock : (block i).mulVecLin v row = A.mulVecLin v (i, row) := by
         change (block i *ᵥ v) row = (A *ᵥ v) (i, row)
         simp [block, Matrix.mulVec]

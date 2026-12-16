@@ -39,8 +39,8 @@ theorem transpose_observe (a : Y → data.E) (v : Y → data.P) :
   rw [LinearEquiv.symm_apply_apply]
   funext i
   rw [data.transpose_symm_apply]
-  simp only [observe, coordinateSlices, map_sum, Finsupp.finsetSum_apply,
-    map_smul, Finsupp.smul_apply, smul_eq_mul, Finset.sum_smul]
+  simp only [observe, coordinateSlices, map_sum, sum_apply,
+    map_smul, smul_apply, smul_eq_mul, Finset.sum_smul]
   rw [Finset.sum_comm]
   apply Finset.sum_congr rfl
   intro y _

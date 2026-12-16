@@ -178,7 +178,7 @@ minor. -/
 noncomputable def Certificate.rowsAvoiding (hH : IsWeaklyPartitionConnected H k)
     (D : Finset (Fin n)) :
     Fin s × Fin k → IntersectionRow H :=
-  if h : ∃ ρ : Fin s × Fin k → IntersectionRow H, (∀ c, (ρ c).1.1 ∉ D) ∧
+  if h : ∃ ρ : Fin s × Fin k → IntersectionRow H, (∀ c, (ρ c).val.1 ∉ D) ∧
       ((intersectionMatrix F H k).submatrix ρ id).det ≠ 0 then h.choose
   else (exists_det_submatrix_ne_zero_of_isWeaklyPartitionConnected F hH).choose
 
@@ -195,9 +195,9 @@ private theorem Certificate.det_submatrix_rowsAvoiding_ne_zero (hH : IsWeaklyPar
 `D`. -/
 private theorem Certificate.rowsAvoiding_notMem (hH : IsWeaklyPartitionConnected H k)
     {D : Finset (Fin n)}
-    (h : ∃ ρ : Fin s × Fin k → IntersectionRow H, (∀ c, (ρ c).1.1 ∉ D) ∧
+    (h : ∃ ρ : Fin s × Fin k → IntersectionRow H, (∀ c, (ρ c).val.1 ∉ D) ∧
       ((intersectionMatrix F H k).submatrix ρ id).det ≠ 0) (c : Fin s × Fin k) :
-    (Certificate.rowsAvoiding F hH D c).1.1 ∉ D := by
+    (Certificate.rowsAvoiding F hH D c).val.1 ∉ D := by
   unfold Certificate.rowsAvoiding
   rw [dite_eq_left h]
   exact h.choose_spec.1 c
@@ -259,12 +259,12 @@ and the bank holds at least `r / 2 ^ (s + 1)` minus the age edges of the type of
 rows. -/
 private structure Certificate.State.Inv (st : Certificate.State H k) (used : List (Fin n)) :
     Prop where
-  rows_notMem_used : ∀ c, (st.rows c).1.1 ∉ used
-  rows_notMem_bank : ∀ c, (st.rows c).1.1 ∉ st.bank
+  rows_notMem_used : ∀ c, (st.rows c).val.1 ∉ used
+  rows_notMem_bank : ∀ c, (st.rows c).val.1 ∉ st.bank
   bank_notMem_used : ∀ b ∈ st.bank, b ∉ used
-  rows_lt_of_mem_bank : ∀ c, ∀ b ∈ st.bank, H b = H (st.rows c).1.1 → (st.rows c).1.1 < b
+  rows_lt_of_mem_bank : ∀ c, ∀ b ∈ st.bank, H b = H (st.rows c).val.1 → (st.rows c).val.1 < b
   le_card_bank_add_age :
-    ∀ c, r / 2 ^ (s + 1) ≤ #{b ∈ st.bank | H b = H (st.rows c).1.1} + st.age
+    ∀ c, r / 2 ^ (s + 1) ≤ #{b ∈ st.bank | H b = H (st.rows c).val.1} + st.age
 
 variable {F hH}
 
@@ -324,9 +324,9 @@ private theorem Certificate.State.inv_refresh {used : List (Fin n)} (hlen : used
     exact_mod_cast this.trans (by omega)
   have hrows := Certificate.rowsAvoiding_notMem F (hH.mono (le_add_of_nonneg_right (by positivity)))
     (exists_det_submatrix_ne_zero_of_card_le F hH hD)
-  have hu (c) : ((Certificate.State.refresh F hH used).rows c).1.1 ∉ used := fun h ↦
+  have hu (c) : ((Certificate.State.refresh F hH used).rows c).val.1 ∉ used := fun h ↦
     hrows c (mem_union_right _ (List.mem_toFinset.2 h))
-  have hb (c) : ((Certificate.State.refresh F hH used).rows c).1.1 ∉ Certificate.bank H r used :=
+  have hb (c) : ((Certificate.State.refresh F hH used).rows c).val.1 ∉ Certificate.bank H r used :=
     fun h ↦ hrows c (mem_union_left _ h)
   refine ⟨hu, hb, fun b hb ↦ ?_,
     fun c b hb' hbc ↦ Certificate.lt_of_mem_bank (hu c) (hb c) hb' hbc,
@@ -337,7 +337,7 @@ private theorem Certificate.State.inv_refresh {used : List (Fin n)} (hlen : used
 /-- A step on an edge of the rows preserves the invariant, as long as at most `r` edges are
 used. -/
 private theorem Certificate.State.Inv.step {st : Certificate.State H k} {used : List (Fin n)}
-    {i : Fin n} (hst : st.Inv r used) (hi : ∃ c, (st.rows c).1.1 = i)
+    {i : Fin n} (hst : st.Inv r used) (hi : ∃ c, (st.rows c).val.1 = i)
     (hlen : used.length + 1 ≤ r) : (st.step F hH used i).Inv r (used ++ [i]) := by
   unfold Certificate.State.step
   split_ifs with h
@@ -347,12 +347,12 @@ private theorem Certificate.State.Inv.step {st : Certificate.State H k} {used : 
       min'_le _ _ (mem_filter.2 ⟨hb, hbH⟩)
     obtain ⟨c₀, rfl⟩ := hi
     have hiB := hst.rows_notMem_bank c₀
-    have hii' : (st.rows c₀).1.1 ≠ i' := fun h ↦ hiB (h ▸ hi'B)
-    have hσ (c) : Equiv.swap (st.rows c₀).1.1 i' (st.rows c).1.1 =
-        if (st.rows c).1.1 = (st.rows c₀).1.1 then i' else (st.rows c).1.1 := by
-      rw [Equiv.swap_apply_def, ite_eq_right (show ¬(st.rows c).1.1 = i' from
+    have hii' : (st.rows c₀).val.1 ≠ i' := fun h ↦ hiB (h ▸ hi'B)
+    have hσ (c) : Equiv.swap (st.rows c₀).val.1 i' (st.rows c).val.1 =
+        if (st.rows c).val.1 = (st.rows c₀).val.1 then i' else (st.rows c).val.1 := by
+      rw [Equiv.swap_apply_def, ite_eq_right (show ¬(st.rows c).val.1 = i' from
         fun h ↦ hst.rows_notMem_bank c (h ▸ hi'B))]
-    have hHσ (c) : H (Equiv.swap (st.rows c₀).1.1 i' (st.rows c).1.1) = H (st.rows c).1.1 :=
+    have hHσ (c) : H (Equiv.swap (st.rows c₀).val.1 i' (st.rows c).val.1) = H (st.rows c).val.1 :=
       Equiv.apply_swap_eq_self hi'H.symm _
     refine ⟨fun c ↦ ?_, fun c ↦ ?_, fun b hb ↦ ?_, fun c b hb hbc ↦ ?_, fun c ↦ ?_⟩
     · simp only [IntersectionRow.relabel, List.mem_append, List.mem_singleton, not_or]
@@ -377,14 +377,14 @@ private theorem Certificate.State.Inv.step {st : Certificate.State H k} {used : 
         exact lt_of_le_of_ne (hi'min b hb hbc) (Ne.symm hbi')
       · exact hst.rows_lt_of_mem_bank c b hb hbc
     · have hcard : #{b ∈ st.bank.erase i' |
-            H b = H (Equiv.swap (st.rows c₀).1.1 i' (st.rows c).1.1)} =
-          #{b ∈ st.bank.erase i' | H b = H (st.rows c).1.1} :=
+            H b = H (Equiv.swap (st.rows c₀).val.1 i' (st.rows c).val.1)} =
+          #{b ∈ st.bank.erase i' | H b = H (st.rows c).val.1} :=
         congrArg card (filter_congr fun b _ ↦ by rw [hHσ c])
       change r / 2 ^ (s + 1) ≤ #{b ∈ st.bank.erase i' |
-        H b = H (Equiv.swap (st.rows c₀).1.1 i' (st.rows c).1.1)} + (st.age + 1)
+        H b = H (Equiv.swap (st.rows c₀).val.1 i' (st.rows c).val.1)} + (st.age + 1)
       rw [hcard, filter_erase]
       have := hst.le_card_bank_add_age c
-      have := pred_card_le_card_erase (s := {b ∈ st.bank | H b = H (st.rows c).1.1}) (a := i')
+      have := pred_card_le_card_erase (s := {b ∈ st.bank | H b = H (st.rows c).val.1}) (a := i')
       omega
   · exact Certificate.State.inv_refresh (by simpa using hlen)
 
@@ -397,7 +397,7 @@ private theorem exists_rows_eq_of_aeval {ρ : Fin s × Fin k → IntersectionRow
       ((intersectionMatrix F H k).submatrix ρ id).det ≠ 0)
     (hle : aeval (fun j ↦ if j ≤ i then C (α j) else X j)
       ((intersectionMatrix F H k).submatrix ρ id).det = 0) :
-    ∃ c, (ρ c).1.1 = i := by
+    ∃ c, (ρ c).val.1 = i := by
   by_contra hne
   simp only [not_exists] at hne
   refine hlt ?_
@@ -405,9 +405,9 @@ private theorem exists_rows_eq_of_aeval {ρ : Fin s × Fin k → IntersectionRow
   congr 1
   ext c c'
   have hX (e : ℕ) : aeval (fun j ↦ if j < i then C (α j) else X j)
-      (X (ρ c).1.1 ^ e : MvPolynomial (Fin n) F) =
+      (X (ρ c).val.1 ^ e : MvPolynomial (Fin n) F) =
       aeval (fun j ↦ if j ≤ i then C (α j) else X j)
-        (X (ρ c).1.1 ^ e : MvPolynomial (Fin n) F) := by
+        (X (ρ c).val.1 ^ e : MvPolynomial (Fin n) F) := by
     simp [le_iff_lt_or_eq, hne c]
   simp only [AlgHom.mapMatrix_apply, Matrix.map_apply, Matrix.submatrix_apply, id,
     intersectionMatrix_apply, map_sub]
@@ -423,14 +423,14 @@ private theorem take_ofFn_succ {m : ℕ} (c : Fin m → Fin n) (j : ℕ) (hj : j
 /-- The entry `a` of a tuple lies in its prefix of every length `b > a`. -/
 private theorem mem_take_ofFn {m : ℕ} (c : Fin m → Fin n) {a : Fin m} {b : ℕ} (hab : a < b) :
     c a ∈ (List.ofFn c).take b :=
-  List.mem_iff_getElem.2 ⟨a, by simp [hab, a.2], by simp⟩
+  List.mem_iff_getElem.2 ⟨a, by simp [hab, a.isLt], by simp⟩
 
 variable {m : ℕ} {c : Fin m → Fin n}
 
 /-- The entry `j` of a certificate is the edge of a row of the minor after its first `j`
 entries. -/
 private theorem IsCertificate.exists_rows_eq (hc : IsCertificate F hH α c) (j : Fin m) :
-    ∃ c', ((Certificate.state F hH ((List.ofFn c).take j)).rows c').1.1 = c j :=
+    ∃ c', ((Certificate.state F hH ((List.ofFn c).take j)).rows c').val.1 = c j :=
   exists_rows_eq_of_aeval (hc j).1 (hc j).2
 
 /-- The states along a certificate of length at most `r` satisfy the invariant. -/
@@ -447,7 +447,7 @@ private theorem IsCertificate.inv (hc : IsCertificate F hH α c) (hm : m ≤ r) 
 private theorem IsCertificate.notMem_take (hc : IsCertificate F hH α c) (hm : m ≤ r)
     (j : Fin m) : c j ∉ (List.ofFn c).take j := by
   obtain ⟨c', hc'⟩ := hc.exists_rows_eq j
-  exact hc' ▸ (hc.inv hm j j.2).rows_notMem_used c'
+  exact hc' ▸ (hc.inv hm j j.isLt).rows_notMem_used c'
 
 /-- **Distinct edges.** A certificate of length at most `r` is injective. -/
 theorem IsCertificate.injective (hc : IsCertificate F hH α c) (hm : m ≤ r) :
@@ -563,7 +563,7 @@ theorem exists_isCertificate_of_not_isRigid (hα : ¬IsRigid H k α) (m : ℕ) :
     | last => simpa using hi
     | cast j =>
       rw [Fin.snoc_castSucc, Fin.val_castSucc,
-        List.take_append_of_le_length (by simp [j.2.le])]
+        List.take_append_of_le_length (by simp [j.isLt.le])]
       exact hc j
 
 /-- **Certificates of rank loss.** If `H` is `(k + 2 * r)`-weakly partition-connected and not

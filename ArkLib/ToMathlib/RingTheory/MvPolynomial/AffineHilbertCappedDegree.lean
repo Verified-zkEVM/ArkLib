@@ -57,7 +57,8 @@ theorem affineHilbertFunction_comap_cappedDegree_span_singleton_add_le [Finite �
     {b c j r N : ℕ} {g : MvPolynomial σ k} (hg0 : g ≠ 0)
     (hg : g ∈ restrictCappedDegree σ k i j r) (hj : j ≤ b * N) (hr : r ≤ c * N) :
     affineHilbertFunction
-        ((Ideal.span {g}).comap (RingHomClass.toRingHom (monomialMap k (cappedDegreeExponents σ i b c)))) N +
+        ((Ideal.span {g}).comap (RingHomClass.toRingHom
+          (monomialMap k (cappedDegreeExponents σ i b c)))) N +
         (cappedDegreeExponents σ i (b * N - j) (c * N - r)).ncard ≤
       (cappedDegreeExponents σ i (b * N) (c * N)).ncard := by
   have hH := affineHilbertFunction_comap_span_singleton_add_finrank_le
@@ -84,13 +85,15 @@ private theorem affineDegree_comap_cappedDegree_span_singleton_le_of_le {b c j r
     (hb : 0 < b) (hc : 0 < c) (hcb : c ≤ b) (hcase : c < b ∨ r = j)
     {g : MvPolynomial (Fin 2) k} (hg0 : g ≠ 0) (hg : g ∈ restrictCappedDegree (Fin 2) k 1 j r) :
     affineDegree
-        ((Ideal.span {g}).comap (RingHomClass.toRingHom (monomialMap k (cappedDegreeExponents (Fin 2) 1 b c)))) ≤
+        ((Ideal.span {g}).comap (RingHomClass.toRingHom
+          (monomialMap k (cappedDegreeExponents (Fin 2) 1 b c)))) ≤
       (j * c + r * (b - c) : ℕ) := by
   by_cases hproper : Ideal.span {g} = ⊤
   · rw [hproper, Ideal.comap_top, affineDegree_top]
     exact Nat.cast_nonneg _
   have hdim : (affineHilbertPolynomial
-      ((Ideal.span {g}).comap (RingHomClass.toRingHom (monomialMap k (cappedDegreeExponents (Fin 2) 1 b c))))).natDegree
+      ((Ideal.span {g}).comap (RingHomClass.toRingHom
+        (monomialMap k (cappedDegreeExponents (Fin 2) 1 b c))))).natDegree
       = 1 := by
     have h := natDegree_affineHilbertPolynomial_comap_span_singleton_add_one_of_surjective
       (monomialMap k (cappedDegreeExponents (Fin 2) 1 b c))
@@ -149,12 +152,14 @@ theorem affineDegree_comap_cappedDegree_span_singleton_le {b c j r : ℕ} (hb : 
     (hc : 0 < c) {g : MvPolynomial (Fin 2) k} (hg0 : g ≠ 0)
     (hg : g ∈ restrictCappedDegree (Fin 2) k 1 j r) :
     affineDegree
-        ((Ideal.span {g}).comap (RingHomClass.toRingHom (monomialMap k (cappedDegreeExponents (Fin 2) 1 b c)))) ≤
+        ((Ideal.span {g}).comap (RingHomClass.toRingHom
+          (monomialMap k (cappedDegreeExponents (Fin 2) 1 b c)))) ≤
       (cappedDegreeMixedVolume j r b c : ℕ) := by
   rw [cappedDegreeMixedVolume]
   -- With `c = b`, the bounds `(j, j)` of `g` give the bound `j * b`.
   have hdiag : affineDegree
-      ((Ideal.span {g}).comap (RingHomClass.toRingHom (monomialMap k (cappedDegreeExponents (Fin 2) 1 b b)))) ≤
+      ((Ideal.span {g}).comap (RingHomClass.toRingHom
+        (monomialMap k (cappedDegreeExponents (Fin 2) 1 b b)))) ≤
         (j * b : ℕ) := by
     have hgj : g ∈ restrictCappedDegree (Fin 2) k 1 j j := fun e he ↦
       ⟨(hg he).1, (Finsupp.le_degree 1 e).trans (hg he).1⟩
@@ -166,7 +171,8 @@ theorem affineDegree_comap_cappedDegree_span_singleton_le {b c j r : ℕ} (hb : 
   · simpa using hdiag
   · -- For `b < c` the capped exponents are those with bounds `(b, b)`.
     have key : ∀ (S : Set (Fin 2 →₀ ℕ)) [Finite S], S = cappedDegreeExponents (Fin 2) 1 b b →
-        affineDegree ((Ideal.span {g}).comap (RingHomClass.toRingHom (monomialMap k S))) ≤ (j * c + r * (b - c) : ℕ) := by
+        affineDegree ((Ideal.span {g}).comap (RingHomClass.toRingHom (monomialMap k S))) ≤
+          (j * c + r * (b - c) : ℕ) := by
       rintro S _ rfl
       refine hdiag.trans ?_
       rw [Nat.sub_eq_zero_of_le hbc.le, mul_zero, add_zero, Nat.cast_le]

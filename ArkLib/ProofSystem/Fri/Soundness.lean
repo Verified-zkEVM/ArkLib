@@ -224,7 +224,7 @@ theorem prob_queryChecksPass_le (w : Fin (k + 1) → F → F) (α : Fin (k + 1) 
     rw [prEvent_congr _ _ (fun zs => ∀ m, zs m ∈ S) fun zs => by
       simp only [QueryChecksPass, hq, true_and, S, Finset.mem_filter, Finset.mem_univ]]
     rw [Probability.prob_uniform_pi_mem_finset_eq]
-    refine pow_le_pow_left' ?_ l
+    refine pow_le_pow_left ?_ l
     have h := ENNReal.ofReal_le_ofReal
       (card_filter_foldConsistent_div_le ω s hs d θ δ w α q hsafe hq hdist)
     simpa [ENNReal.ofReal_div_of_pos, show (0 : ℝ) < 2 ^ n by positivity] using h

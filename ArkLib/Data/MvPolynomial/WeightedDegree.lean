@@ -479,7 +479,7 @@ theorem finrank_restrictWeightedDegree {K : Type*} [Field K]
 theorem pderiv_eq_zero_of_weightedTotalDegree_lt {σ : Type*} (w : σ → ℕ) (i : σ)
     (p : MvPolynomial σ R) (h : p.weightedTotalDegree w < w i) : pderiv i p = 0 := by
   ext m
-  rw [coeff_pderiv, AddMonoidAlgebra.coeff_zero, Finsupp.coe_zero, Pi.zero_apply]
+  rw [coeff_pderiv, AddMonoidAlgebra.coeff_zero, FunLike.coe_zero, Pi.zero_apply]
   by_cases hm : p.coeff (m + Finsupp.single i 1) = 0
   · rw [hm, zero_mul]
   · have hle := le_weightedTotalDegree w (mem_support_iff.mpr hm)

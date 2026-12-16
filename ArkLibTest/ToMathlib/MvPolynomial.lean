@@ -704,8 +704,7 @@ example : #{x ∈ Fintype.piFinset fun _ : Fin 2 ↦ (univ : Finset (ZMod 3)) |
     refine le_of_eq_of_le ?_ (le_totalDegree (s := Finsupp.single 0 1) ?_)
     · simp
     · rw [mem_support_iff]
-      simp [coeff_X, coeff_one, Finsupp.single_eq_single_iff,
-        (Finsupp.single_ne_zero.mpr one_ne_zero).symm]
+      simp [coeff_X, coeff_one, Finsupp.single_eq_single_iff]
   rw [hcount, le_antisymm hle hge, card_univ, ZMod.card]
   rfl
 
@@ -753,9 +752,11 @@ example :
 
 /-- `X 0 ^ 3 * X 1` has allowance `2`, and no smaller allowance. -/
 example :
-    SupportWeightOffset (FunLike.evalAddMonoidHom (ℕ →₀ ℕ) 0) (FunLike.evalAddMonoidHom (ℕ →₀ ℕ) 1) 2
+    SupportWeightOffset (FunLike.evalAddMonoidHom (ℕ →₀ ℕ) 0)
+      (FunLike.evalAddMonoidHom (ℕ →₀ ℕ) 1) 2
         (monomial (Finsupp.single 0 3 + Finsupp.single 1 1) (1 : ℚ)) ∧
-      ¬ SupportWeightOffset (FunLike.evalAddMonoidHom (ℕ →₀ ℕ) 0) (FunLike.evalAddMonoidHom (ℕ →₀ ℕ) 1) 1
+      ¬ SupportWeightOffset (FunLike.evalAddMonoidHom (ℕ →₀ ℕ) 0)
+        (FunLike.evalAddMonoidHom (ℕ →₀ ℕ) 1) 1
         (monomial (Finsupp.single 0 3 + Finsupp.single 1 1) (1 : ℚ)) := by
   refine ⟨SupportWeightOffset.monomial _ _ (by simp), fun h ↦ ?_⟩
   have := h (Finsupp.single 0 3 + Finsupp.single 1 1) (by simp)

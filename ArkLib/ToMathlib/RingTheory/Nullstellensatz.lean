@@ -88,7 +88,8 @@ theorem exists_retainedMinimalPrime_of_mem_zeroLocus
     ∃ P ∈ I.retainedMinimalPrimes s, x ∈ zeroLocus K P := by
   have : (RingHom.ker (RingHomClass.toRingHom (aeval (R := k) x))).IsPrime := RingHom.ker_isPrime _
   obtain ⟨P, hP, hPx⟩ :=
-    Ideal.exists_mem_retainedMinimalPrimes_le (Q := RingHom.ker (RingHomClass.toRingHom (aeval (R := k) x)))
+    Ideal.exists_mem_retainedMinimalPrimes_le
+      (Q := RingHom.ker (RingHomClass.toRingHom (aeval (R := k) x)))
       (mem_zeroLocus_iff_le_ker_aeval.mp hx) hs
   exact ⟨P, hP, mem_zeroLocus_iff_le_ker_aeval.mpr hPx⟩
 

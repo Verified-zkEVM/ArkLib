@@ -66,7 +66,7 @@ lemma sum_K_eq_card : ∑ α : F, K B i α = B.card := by
 /-- `K B i α` expressed as a sum of indicators over `B`. -/
 @[simp]
 lemma K_eq_sum {α : F} :
-    K B i α = ∑ x : B, if x.1 i = α then 1 else 0 := by
+    K B i α = ∑ x : B, if x.val i = α then 1 else 0 := by
   rw [sum_coe_sort B (fun x ↦ if x i = α then 1 else 0), sum_boole, Nat.cast_id, K, Fi]
   congr 1
   ext x

@@ -53,13 +53,13 @@ def BerlekampWelchMatrix
   (ωs f : Fin n → F) : Matrix (Fin n) (Fin (2 * e + k)) F :=
   Matrix.of fun i j =>
     let αᵢ := ωs i
-    if ↑j < e then -Rhs j.1 ωs f i else -αᵢ^(j - e)
+    if ↑j < e then -Rhs j.val ωs f i else -αᵢ^(j - e)
 
-lemma bwm_of_pos (h : j.1 < e) :
-    BerlekampWelchMatrix e k ωs f i j = -Rhs j.1 ωs f i := by
+lemma bwm_of_pos (h : j.val < e) :
+    BerlekampWelchMatrix e k ωs f i j = -Rhs j.val ωs f i := by
   simp [BerlekampWelchMatrix, h]
 
-lemma bwm_of_neg (h : e ≤ j.1) :
+lemma bwm_of_neg (h : e ≤ j.val) :
     BerlekampWelchMatrix e k ωs f i j = -(ωs i)^(j - e) := by
   simp [BerlekampWelchMatrix, h]
 
@@ -127,7 +127,7 @@ lemma natDegree_truncate [φ : NeZero n] : (truncate p n).natDegree < n := by
 
 lemma mulVec_BerlekampWelchMatrix_eq :
     (BerlekampWelchMatrix e k ωs f).mulVec v i =
-  ∑ x : Fin (2 * e + k), v x * if x < e then f i * ωs i ^ x.1 else -ωs i ^ (x - e) := by
+  ∑ x : Fin (2 * e + k), v x * if x < e then f i * ωs i ^ x.val else -ωs i ^ (x - e) := by
   simp [BerlekampWelchMatrix, Matrix.mulVec, dotProduct, Rhs]
   ring_nf
 
@@ -145,7 +145,7 @@ private lemma BerlekampWelchCondition_to_Solution
   generalize eq : BerlekampWelchMatrix _ _ _ f = M₁
   let leftσ : Finset _ := {j : Fin bound | j < e}
   let rightσ : Finset _ := univ (α := Fin bound) \ leftσ
-  generalize eq₁ : ∑ j ∈ leftσ, E.coeff j * (ωs i)^j.1 = σ₁
+  generalize eq₁ : ∑ j ∈ leftσ, E.coeff j * (ωs i)^j.val = σ₁
   generalize eq₂ : ∑ j ∈ rightσ, Q.coeff (j - e) * -(ωs i)^(j - e) = σ₂
   calc _ = ∑ j : Fin bound, if ↑j < e
                             then E.coeff ↑j * M₁ i j
@@ -172,7 +172,7 @@ private lemma BerlekampWelchCondition_to_Solution
                 _ = σ₁ := by
                   rw [← eq₁]
                   refine Finset.sum_bij' (fun l hl ↦ (⟨l, by
-                      simp only [mem_range] at hl; omega⟩ : Fin bound)) (fun j _ ↦ j.1)
+                      simp only [mem_range] at hl; omega⟩ : Fin bound)) (fun j _ ↦ j.val)
                     ?_ ?_ ?_ ?_ ?_
                   · intro l hl
                     simpa only [leftσ, mem_filter, mem_univ, true_and, mem_range] using hl
@@ -185,7 +185,7 @@ private lemma BerlekampWelchCondition_to_Solution
     have hQ : Q.natDegree < e + k := by omega
     rw [← eq₂, eval_eq_sum_range' hQ, ← Finset.sum_neg_distrib]
     refine Finset.sum_bij' (fun l hl ↦ (⟨l + e, by simp only [mem_range] at hl; omega⟩ : Fin bound))
-      (fun j _ ↦ j.1 - e) ?_ ?_ ?_ ?_ ?_
+      (fun j _ ↦ j.val - e) ?_ ?_ ?_ ?_ ?_
     · intro l _; simp only [rightσ, leftσ, mem_sdiff, mem_univ, mem_filter, true_and, not_lt]; omega
     · intro j hj
       simp only [rightσ, leftσ, mem_sdiff, mem_univ, mem_filter, true_and, not_lt] at hj
@@ -217,7 +217,7 @@ lemma solutionToE_eq_polynomialOfCoeffs
 
 @[simp]
 lemma eval_solutionToE {x : F} :
-    eval x (solutionToE e k v) = x ^ e + ∑ y : Fin e, v ⟨y, by omega⟩ * x ^ y.1 := by
+    eval x (solutionToE e k v) = x ^ e + ∑ y : Fin e, v ⟨y, by omega⟩ * x ^ y.val := by
   suffices ∑ y ∈ Finset.range e, liftF v y * x ^ y = _ by
     simp only [solutionToE, ne_eq, eval_eq_sum, sum_def, support_ofCoeff,
       Finsupp.coe_mk, ite_mul, one_mul, zero_mul, Finset.mem_filter, Finset.mem_range,
@@ -226,7 +226,7 @@ lemma eval_solutionToE {x : F} :
     rw [Finset.sum_ite_of_false, Finset.sum_ite_of_true, Finset.sum_filter_of_ne]
     all_goals aesop
   rw [Finset.sum_bij (i := fun x h ↦ ⟨x, Finset.mem_range.1 h⟩)
-                     (g := fun y : Fin e ↦ v ⟨y.1, by omega⟩ * x ^ y.1)] <;>
+                     (g := fun y : Fin e ↦ v ⟨y.val, by omega⟩ * x ^ y.val)] <;>
     aesop (add simp liftF) (add safe (by omega))
 
 @[simp]
@@ -311,12 +311,12 @@ lemma eval_solutionToQ_zero {x : F} {v} : eval x (solutionToQ 0 k v) =
 lemma solutionToE_and_Q_E_and_Q_to_a_solution :
     E_and_Q_to_a_solution e (solutionToE e k v) (solutionToQ e k v) = v := by
   ext i
-  by_cases hi : i.1 < e
-  · have hne : i.1 ≠ e := Nat.ne_of_lt hi
+  by_cases hi : i.val < e
+  · have hne : i.val ≠ e := Nat.ne_of_lt hi
     simp [E_and_Q_to_a_solution, liftF, hi, hne]
-  · have hei : e ≤ i.1 := Nat.le_of_not_gt hi
-    have hsub : i.1 - e < e + k := by omega
-    have hadd : e + (i.1 - e) = i.1 := Nat.add_sub_of_le hei
+  · have hei : e ≤ i.val := Nat.le_of_not_gt hi
+    have hsub : i.val - e < e + k := by omega
+    have hadd : e + (i.val - e) = i.val := Nat.add_sub_of_le hei
     simp [E_and_Q_to_a_solution, liftF, hi, hsub, hadd]
 
 @[simp]
@@ -362,22 +362,22 @@ private lemma solution_to_BerlekampWelch_condition {e k : ℕ}
       Finset.sum_dite_of_true (by simp; omega), Finset.sum_ite
     ]
     generalize_proofs p₁ p₂
-    set sum₁ := -∑ x, v ⟨e + x.1, p₁ x⟩ * ωs i ^ x.1 with eq₁
-    set sum₂ := ∑ x with x.1 < e, v x * (f i * ωs i ^ x.1) with eq₂
-    set sum₃ := ∑ x with ¬x.1 < e, -(v x * ωs i ^ (x - e)) with eq₃
-    set sum₄ := -f i * ∑ y, v ⟨y.1, p₂ y⟩ * ωs i ^ y.1 with eq₄
+    set sum₁ := -∑ x, v ⟨e + x.val, p₁ x⟩ * ωs i ^ x.val with eq₁
+    set sum₂ := ∑ x with x.val < e, v x * (f i * ωs i ^ x.val) with eq₂
+    set sum₃ := ∑ x with ¬x.val < e, -(v x * ωs i ^ (x - e)) with eq₃
+    set sum₄ := -f i * ∑ y, v ⟨y.val, p₂ y⟩ * ωs i ^ y.val with eq₄
     suffices sum₂ = -sum₄ ∧ sum₁ = sum₃ by rw [this.1, this.2]; ring
     refine ⟨?p₃, ?p₄⟩
     · simp only [eq₂, eq₄, neg_mul, neg_neg]
       rw [Finset.mul_sum]
       refine Finset.sum_bij'
-        (i := fun a ha ↦ ⟨a.1, by simp at ha; omega⟩)
-        (j := fun a _ ↦ ⟨a.1, by omega⟩) ?_ ?_ ?_ ?_ ?_
+        (i := fun a ha ↦ ⟨a.val, by simp at ha; omega⟩)
+        (j := fun a _ ↦ ⟨a.val, by omega⟩) ?_ ?_ ?_ ?_ ?_
       · intro a ha
         simp only [Finset.mem_univ]
       · intro a ha
         simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-        exact a.2
+        exact a.isLt
       · intro a ha
         apply Fin.ext
         rfl

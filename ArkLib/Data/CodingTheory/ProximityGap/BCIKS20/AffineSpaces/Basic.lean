@@ -98,13 +98,13 @@ theorem prob_uniform_shift_invariant {ι : Type} [Fintype ι]
     (hshift : ∀ a ∈ (U : Finset (ι → F)), ∀ z : F, a + z • dir ∈ (U : Finset (ι → F)))
     {V : Set (ι → F)} {δ : ℝ≥0} :
     ∀ z : F,
-      Pr{let a ←$ᵗ U}[δᵣ(a.1 + z • dir, V) ≤ δ] =
-        Pr{let a ←$ᵗ U}[δᵣ(a.1, V) ≤ δ] := by
+      Pr{let a ←$ᵗ U}[δᵣ(a.val + z • dir, V) ≤ δ] =
+        Pr{let a ←$ᵗ U}[δᵣ(a.val, V) ≤ δ] := by
   intro z
   classical
   let shiftEquiv : (U : Type) ≃ (U : Type) :=
-    { toFun := fun a => ⟨a.1 + z • dir, hshift a.1 a.2 z⟩
-      invFun := fun a => ⟨a.1 + (-z) • dir, hshift a.1 a.2 (-z)⟩
+    { toFun := fun a => ⟨a.val + z • dir, hshift a.val a.property z⟩
+      invFun := fun a => ⟨a.val + (-z) • dir, hshift a.val a.property (-z)⟩
       left_inv := by
         intro a
         apply Subtype.ext
@@ -118,7 +118,7 @@ theorem prob_uniform_shift_invariant {ι : Type} [Fintype ι]
   simpa [shiftEquiv] using
     (SampleableType.prEvent_uniformSample_equiv
       (α := (U : Type)) (β := (U : Type)) (e := shiftEquiv)
-      (p := fun a : (U : Type) => δᵣ(a.1, V) ≤ δ))
+      (p := fun a : (U : Type) => δᵣ(a.val, V) ≤ δ))
 
 open OracleComp.ProgramLogic in
 theorem exists_basepoint_with_large_line_prob_aux {ι : Type} [Fintype ι]
@@ -127,14 +127,14 @@ theorem exists_basepoint_with_large_line_prob_aux {ι : Type} [Fintype ι]
     (dir : ι → F)
     (hshift : ∀ a ∈ (U : Finset (ι → F)), ∀ z : F, a + z • dir ∈ (U : Finset (ι → F)))
     {V : Set (ι → F)} {δ ε : ℝ≥0} :
-    Pr{let u ←$ᵗ U}[δᵣ(u.1, V) ≤ δ] > ε →
-      ∃ a : U, Pr{let z ←$ᵗ F}[δᵣ(a.1 + z • dir, V) ≤ δ] > ε  := by
+    Pr{let u ←$ᵗ U}[δᵣ(u.val, V) ≤ δ] > ε →
+      ∃ a : U, Pr{let z ←$ᵗ F}[δᵣ(a.val + z • dir, V) ≤ δ] > ε  := by
   intro hprob
   classical
   by_contra! hno
   have hshiftProb := prob_uniform_shift_invariant (dir := dir) (hshift := hshift) (V := V) (δ := δ)
   have exchanged := OracleComp.prEvent_bind_map_swap ($ᵗ U) ($ᵗ F) fun a z =>
-    δᵣ(a.1 + z • dir, V) ≤ δ
+    δᵣ(a.val + z • dir, V) ≤ δ
   simp only [prEvent_eq_wp, wp_bind, wp_map, Function.comp_def] at exchanged hshiftProb hprob hno
   simp_rw [hshiftProb, wp_const] at exchanged
   exact hprob.not_ge (exchanged ▸ wp_le_const_of_support _ fun a _ => hno a)
@@ -154,8 +154,8 @@ theorem exists_basepoint_with_large_line_prob {ι : Type} [Fintype ι]
       change (0 : ι → F) ∈ ((U'_sub : Set (ι → F)).toFinset)
       rw [Set.mem_toFinset]
       exact U'_sub.zero_mem
-    Pr{let u ←$ᵗ U}[δᵣ(u.1, V) ≤ δ] > ε →
-      ∃ a : U, Pr{let z ←$ᵗ F}[δᵣ(a.1 + z • dir, V) ≤ δ] > ε := by
+    Pr{let u ←$ᵗ U}[δᵣ(u.val, V) ≤ δ] > ε →
+      ∃ a : U, Pr{let z ←$ᵗ F}[δᵣ(a.val + z • dir, V) ≤ δ] > ε := by
   classical
   let U' : Finset (ι → F) := (U'_sub : Set (ι → F)).toFinset
   let U : Finset (ι → F) := U'.image (fun x => u0 + x)
@@ -204,7 +204,7 @@ theorem average_proximity_implies_proximity_of_linear_subspace
       exact U'_submodule.zero_mem
     letI ε : ℝ≥0 := ProximityGap.errorBound δ (k + 1) domain
     letI V := ReedSolomon.code domain (k + 1)
-    Pr{let u ←$ᵗ U}[δᵣ(u.1, V) ≤ δ] > ε → ∀ u' ∈ U', δᵣ(u', V) ≤ δ := by
+    Pr{let u ←$ᵗ U}[δᵣ(u.val, V) ≤ δ] > ε → ∀ u' ∈ U', δᵣ(u', V) ≤ δ := by
   classical
   intro hprob u' hu'
   have hu'_sub :
@@ -230,10 +230,10 @@ theorem average_proximity_implies_proximity_of_linear_subspace
       (δ := δ) (by omega) hδ.2
   have hJA :
       jointAgreement (C := ReedSolomon.code domain (k + 1)) (δ := δ)
-        (W := Code.finMapTwoWords a.1 u') := by
+        (W := Code.finMapTwoWords a.val u') := by
     apply hCA
     change Pr{let z ← $ᵗ F}[
-      δᵣ(a.1 + z • u', ReedSolomon.code domain (k + 1)) ≤ δ] > _
+      δᵣ(a.val + z • u', ReedSolomon.code domain (k + 1)) ≤ δ] > _
     exact hline
   exact hJA.relDistFromCode_le 1
 
@@ -579,9 +579,9 @@ theorem all_affine_elements_close {k : ℕ}
       (ε := ProximityGap.errorBound δ deg domain)
       hPr_fin with ⟨a, hline⟩
     have hJA : Code.jointAgreement (C := (V : Set (ι → F))) (δ := δ)
-        (W := Code.finMapTwoWords a.1 dir) := by
+        (W := Code.finMapTwoWords a.val dir) := by
       apply RS_correlatedAgreement_affineLines hdeg hδ
-      change Pr{let z ← $ᵗ F}[δᵣ(a.1 + z • dir, (V : Set (ι → F))) ≤ δ] > _
+      change Pr{let z ← $ᵗ F}[δᵣ(a.val + z • dir, (V : Set (ι → F))) ≤ δ] > _
       exact hline
     exact hJA.relDistFromCode_le 1
   -- Steps 2-4: span(U) argument
@@ -781,9 +781,9 @@ theorem all_affine_elements_close {k : ℕ}
       (dir := x) (hdir := hx) (V := (V : Set (ι → F))) (δ := δ)
       (ε := ProximityGap.errorBound δ deg domain) hPr_span with ⟨a, hline⟩
     have hJA : Code.jointAgreement (C := (V : Set (ι → F))) (δ := δ)
-        (W := Code.finMapTwoWords a.1 x) := by
+        (W := Code.finMapTwoWords a.val x) := by
       apply RS_correlatedAgreement_affineLines hdeg hδ
-      change Pr{let z ← $ᵗ F}[δᵣ(a.1 + z • x, (V : Set (ι → F))) ≤ δ] > _
+      change Pr{let z ← $ᵗ F}[δᵣ(a.val + z • x, (V : Set (ι → F))) ≤ δ] > _
       exact hline
     exact hJA.relDistFromCode_le 1
   intro x hx

@@ -91,7 +91,6 @@ lemma Jqℓ_eq_mul_one_sub_sqrt {q : ℚ} (ℓ δ : ℚ) :
   have hcast : ((1 - 1 / q : ℚ) : ℝ) = 1 / ((q / (q - 1) : ℚ) : ℝ) := by
     rw [← h1]; push_cast; ring
   rw [Jqℓ_eq_J, J, hcast]
-  congr 2
   push_cast
   ring_nf
 

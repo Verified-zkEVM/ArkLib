@@ -141,20 +141,20 @@ def BoundedSolution [CommSemiring F] (Q : DifferentialPolynomial F d) (D : ℕ) 
 /-- The polynomial underlying a bounded solution. -/
 def BoundedSolution.polynomial [CommSemiring F] {Q : DifferentialPolynomial F d} {D : ℕ}
     (P : BoundedSolution Q D) : F[X] :=
-  P.1
+  P.val
 
 /-- A bounded solution solves `Q = 0`. -/
 @[simp]
 theorem BoundedSolution.equation [CommSemiring F] {Q : DifferentialPolynomial F d} {D : ℕ}
     (P : BoundedSolution Q D) : differentialSpecialization Q P.polynomial = 0 :=
-  P.2
+  P.property
 
 /-- A bounded solution has degree at most `D`. -/
 theorem BoundedSolution.degree_le [CommSemiring F] {Q : DifferentialPolynomial F d} {D : ℕ}
     (P : BoundedSolution Q D) : P.polynomial.degree ≤ D := by
   have hmem : P.polynomial ∈ Polynomial.degreeLE F D := by
     rw [← Polynomial.degreeLT_succ_eq_degreeLE]
-    exact P.1.2
+    exact P.val.property
   exact Polynomial.mem_degreeLE.mp hmem
 
 /-! ### The prefix of jet variables through `Y_s` -/

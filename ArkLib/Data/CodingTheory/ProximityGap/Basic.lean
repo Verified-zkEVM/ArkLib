@@ -248,7 +248,7 @@ noncomputable def δ_ε_correlatedAgreementAffineSpaces
     (C : Set (ι → A)) (δ ε : ℝ≥0) : Prop :=
     ∀ (u : WordStack (A := A) (κ := Fin (k + 1)) (ι := ι)),
     Pr{let y ← $ᵗ ↥(Affine.affineSubspaceAtOrigin (F := F) (u 0) (Fin.tail u))}[
-      δᵣ(y.1, C) ≤ δ] > ε →
+      δᵣ(y.val, C) ≤ δ] > ε →
     jointAgreement (F := A) (κ := Fin (k + 1)) (ι := ι) (C := C) (W := u) (δ := δ)
 
 end CoreSecurityDefinitions
@@ -266,7 +266,7 @@ variable (μ : ι → Set.Icc (0 : ℚ) 1)
 
 /-- Relative `μ`-agreement between words `u` and `v`. -/
 noncomputable def agree (u v : ι → F) : ℝ :=
-  1 / (Fintype.card ι) * ∑ i ∈ { i | u i = v i }, (μ i).1
+  1 / (Fintype.card ι) * ∑ i ∈ { i | u i = v i }, (μ i).val
 
 /-- `μ`-agreement between a word and a finite set `V`. -/
 noncomputable def agree_set (u : ι → F) (V : Finset (ι → F)) [Nonempty V] : ℝ :=
@@ -276,7 +276,7 @@ noncomputable def agree_set (u : ι → F) (V : Finset (ι → F)) [Nonempty V] 
 
 /-- Weighted size of a subdomain. -/
 noncomputable def mu_set (ι' : Finset ι) : ℝ :=
-  1 / (Fintype.card ι) * ∑ i ∈ ι', (μ i).1
+  1 / (Fintype.card ι) * ∑ i ∈ ι', (μ i).val
 
 /-- `μ`-weighted correlated agreement. -/
 noncomputable def weightedCorrelatedAgreement

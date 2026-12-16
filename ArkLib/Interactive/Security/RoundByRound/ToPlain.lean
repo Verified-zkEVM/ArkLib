@@ -53,9 +53,9 @@ def prefixStepToPlain {t : OracleProtocolSpec} : (a : OraclePos) →
       PartialTranscriptAt plainRoles pathPrefix) →
     Σ pathPrefix : Cursor.Spine (toPlain (.liftBind a next)) t.toPlain,
       PartialTranscriptAt plainRoles pathPrefix
-  | .message _, _, b, x, rest => ⟨.down b rest.1, ⟨⟨x.1, x.2⟩, rest.2⟩⟩
-  | .challenge _, _, _, x, rest => ⟨.down ⟨⟩ rest.1, ⟨⟨x.1, rfl⟩, rest.2⟩⟩
-  | .oracle _ _, _, _, x, rest => ⟨.down x.1 rest.1, ⟨⟨x.1, rfl⟩, rest.2⟩⟩
+  | .message _, _, b, x, rest => ⟨.down b rest.1, ⟨⟨x.val, x.property⟩, rest.2⟩⟩
+  | .challenge _, _, _, x, rest => ⟨.down ⟨⟩ rest.1, ⟨⟨x.val, rfl⟩, rest.2⟩⟩
+  | .oracle _ _, _, _, x, rest => ⟨.down x.val rest.1, ⟨⟨x.val, rfl⟩, rest.2⟩⟩
 
 /-- The cursor of `protocol.toPlain` and its history with the same moves as the cursor
 `pathPrefix` of `protocol` and its history. -/
@@ -77,15 +77,15 @@ def prefixOfPlain : (protocol : OracleProtocolSpec) → {t : ProtocolSpec} →
   | .liftBind (.message _) _, _, .root _, _ => ⟨_, .root _, ⟨⟩⟩
   | .liftBind (.message _) next, _, .down b tail, history =>
     let rest := prefixOfPlain (next b) tail history.2
-    ⟨rest.1, .down b rest.2.1, ⟨⟨history.1.1, history.1.2⟩, rest.2.2⟩⟩
+    ⟨rest.1, .down b rest.2.1, ⟨⟨history.1.val, history.1.property⟩, rest.2.2⟩⟩
   | .liftBind (.challenge _) _, _, .root _, _ => ⟨_, .root _, ⟨⟩⟩
   | .liftBind (.challenge _) next, _, .down _ tail, history =>
     let rest := prefixOfPlain (next ⟨⟩) tail history.2
-    ⟨rest.1, .down ⟨⟩ rest.2.1, ⟨⟨history.1.1, rfl⟩, rest.2.2⟩⟩
+    ⟨rest.1, .down ⟨⟩ rest.2.1, ⟨⟨history.1.val, rfl⟩, rest.2.2⟩⟩
   | .liftBind (.oracle _ _) _, _, .root _, _ => ⟨_, .root _, ⟨⟩⟩
   | .liftBind (.oracle _ _) next, _, .down _ tail, history =>
     let rest := prefixOfPlain (next ⟨⟩) tail history.2
-    ⟨rest.1, .down ⟨⟩ rest.2.1, ⟨⟨history.1.1, rfl⟩, rest.2.2⟩⟩
+    ⟨rest.1, .down ⟨⟩ rest.2.1, ⟨⟨history.1.val, rfl⟩, rest.2.2⟩⟩
 
 /-- Prepend one oracle move to a cursor paired with its end and its history. This is what
 `prefixOfPlain` does at each node. -/
@@ -289,9 +289,9 @@ theorem ofPlainTranscript_complete_prefixToPlain : {protocol : OracleProtocolSpe
     obtain rfl : x = b := hx
     exact congrArg (Sigma.mk x) (ofPlainTranscript_complete_prefixToPlain tail rest)
   | .liftBind (.challenge _) next, .down ⟨⟩ tail, history =>
-    congrArg (Sigma.mk history.1.1) (ofPlainTranscript_complete_prefixToPlain tail history.2)
+    congrArg (Sigma.mk history.1.val) (ofPlainTranscript_complete_prefixToPlain tail history.2)
   | .liftBind (.oracle _ _) next, .down ⟨⟩ tail, history =>
-    congrArg (Sigma.mk history.1.1) (ofPlainTranscript_complete_prefixToPlain tail history.2)
+    congrArg (Sigma.mk history.1.val) (ofPlainTranscript_complete_prefixToPlain tail history.2)
 
 /-- At a challenge, the node of the plain cursor erases to the node of the oracle cursor. -/
 theorem eraseNode_spineNode_prefixToPlain {C : Type} {next : Unit → OracleProtocolSpec} :
@@ -335,11 +335,14 @@ theorem sampleAt_prefixToPlain {C : Type} {next : Unit → OracleProtocolSpec} :
         hPlain = sampleAt oracleRoles draw pathPrefix hOracle
   | _, _, .root _, _, _, _ => rfl
   | .liftBind (.message _) _, draw, .down b tail, history, hPlain, hOracle =>
-    sampleAt_prefixToPlain ⟨fun c => draw ⟨.inr ⟨b, c.1⟩, c.2⟩⟩ tail history.2 hPlain hOracle
+    sampleAt_prefixToPlain ⟨fun c => draw ⟨.inr ⟨b, c.val⟩, c.property⟩⟩ tail history.2
+      hPlain hOracle
   | .liftBind (.challenge _) _, draw, .down ⟨⟩ tail, history, hPlain, hOracle =>
-    sampleAt_prefixToPlain ⟨fun c => draw ⟨.inr ⟨⟨⟩, c.1⟩, c.2⟩⟩ tail history.2 hPlain hOracle
+    sampleAt_prefixToPlain ⟨fun c => draw ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩⟩ tail history.2
+      hPlain hOracle
   | .liftBind (.oracle _ _) _, draw, .down ⟨⟩ tail, history, hPlain, hOracle =>
-    sampleAt_prefixToPlain ⟨fun c => draw ⟨.inr ⟨⟨⟩, c.1⟩, c.2⟩⟩ tail history.2 hPlain hOracle
+    sampleAt_prefixToPlain ⟨fun c => draw ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩⟩ tail history.2
+      hPlain hOracle
 
 /-- A prefix draw of `protocol` as a prefix draw of `protocol.toPlain`: at a plain challenge cursor
 it draws what `draw` draws at the oracle cursor with the same moves
@@ -351,19 +354,19 @@ def prefixDrawToPlain {m : Type → Type vDraw} : (protocol : OracleProtocolSpec
   | .liftBind (.message _) next, draw, _, _, .down b tail, h, history =>
     prefixDrawToPlain (next b)
       (fun pathPrefix h' history' =>
-        draw (.down b pathPrefix) h' ⟨⟨history.1.1, history.1.2⟩, history'⟩)
+        draw (.down b pathPrefix) h' ⟨⟨history.1.val, history.1.property⟩, history'⟩)
       tail h history.2
   | .liftBind (.challenge _) _, draw, _, _, .root _, _, _ => draw (.root _) rfl ⟨⟩
   | .liftBind (.challenge _) next, draw, _, _, .down _ tail, h, history =>
     prefixDrawToPlain (next ⟨⟩)
       (fun pathPrefix h' history' =>
-        draw (.down ⟨⟩ pathPrefix) h' ⟨⟨history.1.1, rfl⟩, history'⟩)
+        draw (.down ⟨⟩ pathPrefix) h' ⟨⟨history.1.val, rfl⟩, history'⟩)
       tail h history.2
   | .liftBind (.oracle _ _) _, _, _, _, .root _, h, _ => nomatch h
   | .liftBind (.oracle _ _) next, draw, _, _, .down _ tail, h, history =>
     prefixDrawToPlain (next ⟨⟩)
       (fun pathPrefix h' history' =>
-        draw (.down ⟨⟩ pathPrefix) h' ⟨⟨history.1.1, rfl⟩, history'⟩)
+        draw (.down ⟨⟩ pathPrefix) h' ⟨⟨history.1.val, rfl⟩, history'⟩)
       tail h history.2
 
 /-- At a challenge, `prefixDrawToPlain draw` draws at the plain cursor what `draw` draws at the

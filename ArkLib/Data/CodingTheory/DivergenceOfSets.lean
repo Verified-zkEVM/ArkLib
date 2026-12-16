@@ -97,8 +97,8 @@ theorem divergence_attains {ι : Type} [Fintype ι]
   classical
   have hDeltas : (possibleDeltas U V).Nonempty := by
     rcases (show Nonempty U from inferInstance) with ⟨u⟩
-    refine ⟨δᵣ'(u.1, V), ?_⟩
-    exact ⟨u.1, u.2, rfl⟩
+    refine ⟨δᵣ'(u.val, V), ?_⟩
+    exact ⟨u.val, u.property, rfl⟩
   have hmem : divergence U V ∈ possibleDeltas U V := by
     -- rewrite `divergence` using nonemptiness of `possibleDeltas`
     simp only [divergence, hDeltas, ↓reduceDIte]
@@ -244,7 +244,7 @@ theorem proximity_gap_affineSubspace {ι : Type} [Fintype ι] [DecidableEq ι]
 
 theorem real_sqrt_div_10_pow_two {r : ℝ≥0} :
     (Real.sqrt (r : ℝ) / 10) ^ 2 = (r : ℝ) / 100 := by
-  have hr : (0 : ℝ) ≤ (r : ℝ) := r.2
+  have hr : (0 : ℝ) ≤ (r : ℝ) := r.val_nonneg
   calc
     (Real.sqrt (r : ℝ) / 10) ^ 2 = (Real.sqrt (r : ℝ)) ^ 2 / (10 : ℝ) ^ 2 := by
       simp [div_pow]

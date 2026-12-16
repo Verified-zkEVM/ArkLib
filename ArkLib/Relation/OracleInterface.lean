@@ -252,14 +252,14 @@ instance instPolynomial : OracleInterface (Polynomial R) where
 instance instPolynomialDegreeLE : OracleInterface (R⦃≤ d⦄[X]) where
   Query := R
   spec := R →ₒ R
-  answer p point := p.1.eval point
+  answer p point := p.val.eval point
 
 /-- Univariate polynomials with degree less than `d` can be accessed via evaluation queries. -/
 @[reducible, inline]
 instance instPolynomialDegreeLT : OracleInterface (R⦃< d⦄[X]) where
   Query := R
   spec := R →ₒ R
-  answer p point := p.1.eval point
+  answer p point := p.val.eval point
 
 /-- Multivariate polynomials can be accessed via evaluation queries. -/
 noncomputable instance instMvPolynomial : OracleInterface (R[X σ]) where
@@ -272,7 +272,7 @@ queries. -/
 noncomputable instance instMvPolynomialDegreeLE : OracleInterface (R⦃≤ d⦄[X σ]) where
   Query := (σ → R)
   spec := (σ → R) →ₒ R
-  answer p points := p.1.eval points
+  answer p points := p.val.eval points
 
 instance [Fintype σ] [DecidableEq σ] [Fintype R] :
     Fintype (OracleInterface.Query (R⦃≤ d⦄[X σ])) :=
@@ -359,7 +359,7 @@ theorem distanceLE_mvPolynomial_degreeLE {σ : Type} [Fintype σ] [DecidableEq �
     exact fun h => hab (Subtype.ext h)
   have hdeg : ((a : MvPolynomial σ R) - (b : MvPolynomial σ R)).totalDegree
       ≤ Fintype.card σ * d :=
-    MvPolynomial.totalDegree_le_card_mul_of_mem_restrictDegree _ d (sub_mem a.2 b.2)
+    MvPolynomial.totalDegree_le_card_mul_of_mem_restrictDegree _ d (sub_mem a.property b.property)
   have hcount := MvPolynomial.card_zeros_le_of_totalDegree_le _ hne hdeg
   refine le_trans (le_of_eq ?_) hcount
   simp only [instMvPolynomialDegreeLE, map_sub, sub_eq_zero]

@@ -66,7 +66,7 @@ theorem coeff_coeff_sumAlgEquiv (p : MvPolynomial (S₁ ⊕ S₂) R) (k : S₁ �
       rw [ite_eq_right_iff.mpr fun h' ↦ absurd h' h]
       split_ifs with h1 <;> simp_all
   | add p q hp hq =>
-    simp only [map_add, AddMonoidAlgebra.coeff_add, Finsupp.add_apply, hp, hq]
+    simp only [map_add, AddMonoidAlgebra.coeff_add, add_apply, hp, hq]
 
 /-- For a monomial `m` of `P`, its `w`-weight plus its coefficient degree is bounded by `P` flat.
 

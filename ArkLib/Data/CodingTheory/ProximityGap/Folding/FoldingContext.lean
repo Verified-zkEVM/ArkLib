@@ -138,7 +138,7 @@ lemma k_sub_one_le_n_sub_one {k n : ℕ} [FoldingContextMiddle k n] :
 lemma two_pow_k_le_two_pow_n
     {A : Type*} [Monoid A] [LinearOrder A] [MulLeftMono A] [OfNat A 2]
   {k d n : ℕ} [FoldingContext k d n] (h_two : (1 : A) ≤ 2) :
-  (2 : A) ^ k ≤ (2 : A) ^ n := pow_le_pow_right' h_two (by grind)
+  (2 : A) ^ k ≤ (2 : A) ^ n := pow_le_pow_right h_two (by grind)
 
 /-- `2 ^ k ≤ 2 ^ d` in any ordered monoid where `1 ≤ 2`: the block size never exceeds
   the degree bound. -/
@@ -146,14 +146,14 @@ lemma two_pow_k_le_two_pow_n
 lemma two_pow_k_le_two_pow_d
     {A : Type*} [Monoid A] [LinearOrder A] [MulLeftMono A] [OfNat A 2]
   {k d n : ℕ} [FoldingContext k d n] (h_two : (1 : A) ≤ 2) :
-  (2 : A) ^ k ≤ (2 : A) ^ d := pow_le_pow_right' h_two (by grind)
+  (2 : A) ^ k ≤ (2 : A) ^ d := pow_le_pow_right h_two (by grind)
 
 /-- `2 ^ d ≤ 2 ^ n` in any ordered monoid where `1 ≤ 2`: the code has rate at most one. -/
 @[grind! →]
 lemma two_pow_d_le_two_pow_n
     {A : Type*} [Monoid A] [LinearOrder A] [MulLeftMono A] [OfNat A 2]
   {d n : ℕ} [FoldingContextRight d n] (h_two : (1 : A) ≤ 2) :
-  (2 : A) ^ d ≤ (2 : A) ^ n := pow_le_pow_right' h_two (by grind)
+  (2 : A) ^ d ≤ (2 : A) ^ n := pow_le_pow_right h_two (by grind)
 
 /-- The folded code still has rate at most one: `2 ^ (d - k) ≤ 2 ^ (n - k)`. -/
 @[grind! →]
@@ -161,7 +161,7 @@ lemma two_pow_d_sub_k_le_two_pow_n_sub_k
     {A : Type*} [Monoid A] [LinearOrder A] [MulLeftMono A] [OfNat A 2]
   {k d n : ℕ} [FoldingContext k d n] (h_two : (1 : A) ≤ 2) :
   (2 : A) ^ (d - k) ≤ (2 : A) ^ (n - k) :=
-  pow_le_pow_right' h_two (by grind)
+  pow_le_pow_right h_two (by grind)
 
 /-- Truncated subtraction cancels on the left of `k`, since `1 ≤ k`. -/
 @[grind =]

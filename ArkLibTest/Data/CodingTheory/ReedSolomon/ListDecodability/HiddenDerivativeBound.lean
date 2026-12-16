@@ -65,13 +65,13 @@ example (r : ZMod 5) (p : agreeingPolynomials CertificatesTest.zmodDomain 2 2 (f
       CertificatesTest.zmodDomain (fun _ ↦ r) (Y_zero_sub_mem_exact r)
       (fun i ↦ CertificatesTest.satisfiesLocalConstraintsOneYZeroSub
         (CertificatesTest.zmodDomain i) r) p).polynomial) =
-      (p.1 : Polynomial (ZMod 5)) := by
+      (p.val : Polynomial (ZMod 5)) := by
   simp
 
 /-- The selected representative has an existential witness with the prescribed polynomial. -/
 example (r : ZMod 5) (p : agreeingPolynomials CertificatesTest.zmodDomain 2 2 (fun _ ↦ r)) :
     ∃ solution : BoundedSolution (X (some 0) - C r : DifferentialPolynomial (ZMod 5) 0) 1,
-      solution.polynomial = (p.1 : Polynomial (ZMod 5)) :=
+      solution.polynomial = (p.val : Polynomial (ZMod 5)) :=
   exists_boundedSolution_polynomial_eq (by decide) (by decide) CertificatesTest.zmodDomain
     (fun _ ↦ r) (Y_zero_sub_mem_exact r)
     (fun i ↦ CertificatesTest.satisfiesLocalConstraintsOneYZeroSub

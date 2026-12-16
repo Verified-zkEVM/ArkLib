@@ -172,8 +172,8 @@ private theorem det_suffixSumMatrix (n : ℕ) : (suffixSumMatrix n).det = 1 := b
 
 /-- The suffix-sum map as a measurable equivalence. -/
 private noncomputable def suffixSumEquiv (n : ℕ) : (Fin n → ℝ) ≃ᵐ (Fin n → ℝ) :=
-  let e := LinearMap.equivOfDetNeZero (Matrix.toLin' (suffixSumMatrix n))
-    (by rw [LinearMap.det_toLin', det_suffixSumMatrix]; exact one_ne_zero)
+  let e := LinearMap.equivOfDetNeZero (suffixSumMatrix n).mulVecLin
+    (by rw [Matrix.det_mulVecLin, det_suffixSumMatrix]; exact one_ne_zero)
   { toEquiv := e.toEquiv
     measurable_toFun := (LinearMap.continuous_on_pi e.toLinearMap).measurable
     measurable_invFun := (LinearMap.continuous_on_pi e.symm.toLinearMap).measurable }

@@ -64,7 +64,7 @@ normalized `g` is `1`, so `s·a ≡ 1 (mod φ)` and `s` is the inverse (`inv_mul
 units the value is unconstrained junk. Total and executable — no `IsUnit` test at the
 definition, matching the totality of `Ring.inverse`, which it agrees with on units
 (`inv_eq_ringInverse`). -/
-def Rq.inv (a : Rq Φ) : Rq Φ := Rq.mk Φ (CPolynomial.normXgcd a.1 Φ.φ).2.1
+def Rq.inv (a : Rq Φ) : Rq Φ := Rq.mk Φ (CPolynomial.normXgcd a.val Φ.φ).2.1
 
 /-! ## Correctness on units -/
 
@@ -72,21 +72,21 @@ def Rq.inv (a : Rq Φ) : Rq Φ := Rq.mk Φ (CPolynomial.normXgcd a.1 Φ.φ).2.1
 `a·b − 1 ∈ (φ)`, which is a Bézout witness. This is the input to the gcd computation being
 trivial, hence to `normXgcd` returning `1`. -/
 theorem Rq.isCoprime_of_isUnit {a : Rq Φ} (ha : IsUnit a) :
-    IsCoprime a.1.toPoly Φ.φ.toPoly := by
+    IsCoprime a.val.toPoly Φ.φ.toPoly := by
   obtain ⟨b, hb⟩ := isUnit_iff_exists_inv.mp ha
-  have hq : Φ.quotientHom a.1 * Φ.quotientHom b.1 = 1 := by
+  have hq : Φ.quotientHom a.val * Φ.quotientHom b.val = 1 := by
     have := congrArg (Rq.toQuotientHom Φ) hb
     rwa [map_mul, map_one] at this
-  have hmem : a.1.toPoly * b.1.toPoly - 1 ∈ Φ.modIdeal := by
+  have hmem : a.val.toPoly * b.val.toPoly - 1 ∈ Φ.modIdeal := by
     rw [← Ideal.Quotient.eq_zero_iff_mem]
     simpa [Φ.quotientHom_apply] using sub_eq_zero.mpr hq
   obtain ⟨k, hk⟩ := Ideal.mem_span_singleton.mp hmem
-  exact ⟨b.1.toPoly, -k, by linear_combination hk⟩
+  exact ⟨b.val.toPoly, -k, by linear_combination hk⟩
 
 /-- On a unit, the monic-normalized gcd of `a` and `φ` is `1` — the fact that makes the
 Bézout cofactor an honest inverse. -/
 theorem Rq.normXgcd_fst_eq_one {a : Rq Φ} (ha : IsUnit a) :
-    (CPolynomial.normXgcd a.1 Φ.φ).1 = 1 := by
+    (CPolynomial.normXgcd a.val Φ.φ).1 = 1 := by
   classical
   apply toPoly_injective
   rw [CPolynomial.normXgcd_fst_toPoly, toPoly_one]
@@ -96,20 +96,20 @@ theorem Rq.normXgcd_fst_eq_one {a : Rq Φ} (ha : IsUnit a) :
 /-- **`Rq.inv` inverts units.** Reduce the normalized Bézout identity `1 = s·a + t·φ` modulo
 `φ`: the `t·φ` term dies (`quotientHom_phi`) and `s·a ≡ 1`. -/
 theorem Rq.inv_mul_cancel {a : Rq Φ} (ha : IsUnit a) : Rq.inv Φ a * a = 1 := by
-  set s := (CPolynomial.normXgcd a.1 Φ.φ).2.1 with hs
-  set t := (CPolynomial.normXgcd a.1 Φ.φ).2.2 with ht
-  have hbez : (1 : CPolynomial R) = s * a.1 + t * Φ.φ := by
-    have := CPolynomial.normXgcd_bezout a.1 Φ.φ 0
+  set s := (CPolynomial.normXgcd a.val Φ.φ).2.1 with hs
+  set t := (CPolynomial.normXgcd a.val Φ.φ).2.2 with ht
+  have hbez : (1 : CPolynomial R) = s * a.val + t * Φ.φ := by
+    have := CPolynomial.normXgcd_bezout a.val Φ.φ 0
     rwa [CPolynomial.Bezout, Rq.normXgcd_fst_eq_one Φ ha] at this
-  have hsa : Φ.quotientHom (s * a.1) = 1 := by
-    rw [show s * a.1 = 1 - t * Φ.φ by rw [hbez]; ring, map_sub, map_mul, quotientHom_phi,
+  have hsa : Φ.quotientHom (s * a.val) = 1 := by
+    rw [show s * a.val = 1 - t * Φ.φ by rw [hbez]; ring, map_sub, map_mul, quotientHom_phi,
       MulZeroClass.mul_zero, sub_zero, map_one]
   apply Rq.toQuotient_injective Φ
   change Rq.toQuotientHom Φ (Rq.inv Φ a * a) = Rq.toQuotientHom Φ 1
   rw [map_mul, map_one]
   change Rq.toQuotient Φ (Rq.mk Φ s) * Rq.toQuotient Φ a = 1
   rw [Rq.toQuotient_mk]
-  change Φ.quotientHom s * Φ.quotientHom a.1 = 1
+  change Φ.quotientHom s * Φ.quotientHom a.val = 1
   rw [← map_mul]; exact hsa
 
 /-- `Rq.inv` inverts units on the right as well. -/

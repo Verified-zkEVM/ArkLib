@@ -110,7 +110,7 @@ Hachi's instance of the generic `Lift.Presentation` data.  Proof-free, like
 Two projections, hence a plain (computable) `def` — `CPolynomial` data all the way down. -/
 def cyclotomicPresentation : Lift.Presentation (ZMod q) (Rq Φ) where
   modulus := Φ.φ
-  rep a := a.1
+  rep a := a.val
 
 omit [NeZero q] in
 /-- The presentation degree is the ring dimension: `modulus` is `Φ.φ`, read through `toPoly`. -/
@@ -304,7 +304,7 @@ theorem lInftyNorm_rhoAsRq_le {bound : ℕ} (p : CPolynomial (ZMod q))
     (h : ∀ k, (p.coeff k).valMinAbs.natAbs ≤ bound) :
     Rq.lInftyNorm Φ (rhoAsRq Φ p) ≤ bound := by
   refine Finset.sup_le fun k hk => ?_
-  rw [show (rhoAsRq Φ p).1.coeff k = _ from
+  rw [show (rhoAsRq Φ p).val.coeff k = _ from
     Rq.ofFinCoeff_coeff Φ _ (Rq.phi_natDegree_le_degree Φ) k, ite_eq_left (Finset.mem_range.mp hk)]
   exact h k
 
@@ -386,7 +386,7 @@ theorem liftMessage_injective {bDig : ℕ} (hb : 1 < bDig) (hd : 0 < Φ.φ.natDe
         intro u
         have hj := congrFun h (Fin.natAdd μ (finProdFinEquiv (i, u)))
         simp only [liftMessage, Fin.append_right, rhoDigitAsRq, Equiv.symm_apply_apply] at hj
-        have hc := congrArg (fun a : Rq Φ => a.1.coeff k) hj
+        have hc := congrArg (fun a : Rq Φ => a.val.coeff k) hj
         simpa only [rhoAsRq, Rq.ofFinCoeff_coeff Φ _ (Rq.phi_natDegree_le_degree Φ) k,
           ite_eq_left hk, rhoDigits_coeff] using hc
       have hrec := balancedDigit_reconstruct (q := q) (Nat.le_pow_clog hb q)
@@ -442,7 +442,7 @@ def liftCheckAt (φF : ZMod q →+* F) (s : RlinStatement Φ n μ) (a : F)
 `∑ⱼ Mᵢⱼ(X)·zⱼ(X) ∈ Zq[X]`, formed from the canonical `CPolynomial` representatives. -/
 def cRowSum (s : RlinStatement Φ n μ) (z : PolyVec (Rq Φ) μ) (i : Fin n) :
     CPolynomial (ZMod q) :=
-  ∑ j, (s.M i j).1 * (z j).1
+  ∑ j, (s.M i j).val * (z j).val
 
 /-- Computable evaluation of a `Zq[X]` polynomial at `a ∈ F` through the base-field embedding. -/
 def cEvalAt (φF : ZMod q →+* F) (a : F) (p : CPolynomial (ZMod q)) : F :=
@@ -456,7 +456,7 @@ noncomputable def rowSum (s : RlinStatement Φ n μ) (z : PolyVec (Rq Φ) μ) (i
 omit [NeZero q] [IsCyclotomic Φ] in
 /-- `rowSum` is the expected Mathlib sum of products of canonical representatives. -/
 theorem rowSum_eq_sum_toPoly (s : RlinStatement Φ n μ) (z : PolyVec (Rq Φ) μ) (i : Fin n) :
-    rowSum Φ s z i = ∑ j, (s.M i j).1.toPoly * (z j).1.toPoly := by
+    rowSum Φ s z i = ∑ j, (s.M i j).val.toPoly * (z j).val.toPoly := by
   unfold rowSum cRowSum
   rw [CPolynomial.toPoly_sum]
   exact Finset.sum_congr rfl fun j _ => CPolynomial.toPoly_mul _ _

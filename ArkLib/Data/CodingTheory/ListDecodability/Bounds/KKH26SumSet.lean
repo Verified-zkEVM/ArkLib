@@ -39,18 +39,18 @@ def sumSet {F : Type*} [CommRing F] [DecidableEq F] (𝒮 : Finset (Finset F)) :
   𝒮.image fun S => ∑ α ∈ S, α
 
 private def KKHSignedChoice (n k : ℕ) :=
-  Σ I : {I : Finset (Fin n) // I.card = k}, I.1 → Bool
+  Σ I : {I : Finset (Fin n) // I.card = k}, I.val → Bool
 
 private theorem kkh_card_signedChoice (n k : ℕ) :
     Nat.card (KKHSignedChoice n k) = 2 ^ k * n.choose k := by
   classical
   rw [KKHSignedChoice, Nat.card_eq_fintype_card, Fintype.card_sigma]
   simp_rw [Fintype.card_fun, Fintype.card_bool, Fintype.card_coe]
-  have hsum : (∑ I : {I : Finset (Fin n) // I.card = k}, 2 ^ I.1.card)
+  have hsum : (∑ I : {I : Finset (Fin n) // I.card = k}, 2 ^ I.val.card)
       = ∑ _I : {I : Finset (Fin n) // I.card = k}, 2 ^ k := by
     apply Finset.sum_congr rfl
     intro I _
-    rw [I.2]
+    rw [I.property]
   rw [hsum, Finset.sum_const, Finset.card_univ, Fintype.card_finset_len,
     Fintype.card_fin]
   simp only [nsmul_eq_mul]
@@ -162,47 +162,47 @@ theorem two_pow_mul_choose_le_card_sumSet {q : ℕ} [Fact q.Prime] {h khat : ℕ
         rw [ghalf]
         simp only [mul_neg, mul_one, Units.val_neg, Units.val_pow_eq_pow_val, gv]
   let pick : KKHSignedChoice (h / 2) khat → Finset (ZMod q) := fun ⟨I, eps⟩ =>
-    I.1.attach.image fun i =>
-      (((g ^ (i.1.val + if eps i then h / 2 else 0) : H) : (ZMod q)ˣ) : ZMod q)
+    I.val.attach.image fun i =>
+      (((g ^ (i.val.val + if eps i then h / 2 else 0) : H) : (ZMod q)ˣ) : ZMod q)
   have hpickinj (x : KKHSignedChoice (h / 2) khat) :
-      Set.InjOn (fun i : {j // j ∈ x.1.1} =>
-        (((g ^ (i.1.val + if x.2 i then h / 2 else 0) : H) : (ZMod q)ˣ) : ZMod q))
-        ↑x.1.1.attach := by
+      Set.InjOn (fun i : {j // j ∈ x.1.val} =>
+        (((g ^ (i.val.val + if x.2 i then h / 2 else 0) : H) : (ZMod q)ˣ) : ZMod q))
+        ↑x.1.val.attach := by
     intro i hi j hj hij
-    have hpows : g ^ (i.1.val + if x.2 i then h / 2 else 0) =
-        g ^ (j.1.val + if x.2 j then h / 2 else 0) := by
+    have hpows : g ^ (i.val.val + if x.2 i then h / 2 else 0) =
+        g ^ (j.val.val + if x.2 j then h / 2 else 0) := by
       apply Subtype.ext
       apply Units.ext
       exact hij
-    have hei : i.1.val + (if x.2 i then h / 2 else 0) < orderOf g := by
+    have hei : i.val.val + (if x.2 i then h / 2 else 0) < orderOf g := by
       rw [hg]
-      have hi' := i.1.isLt
+      have hi' := i.val.isLt
       split <;> omega
-    have hej : j.1.val + (if x.2 j then h / 2 else 0) < orderOf g := by
+    have hej : j.val.val + (if x.2 j then h / 2 else 0) < orderOf g := by
       rw [hg]
-      have hj' := j.1.isLt
+      have hj' := j.val.isLt
       split <;> omega
     have heq := pow_injOn_Iio_orderOf hei hej hpows
     apply Subtype.ext
     apply Fin.ext
     by_cases bi : x.2 i <;> by_cases bj : x.2 j <;>
       simp only [bi, bj, Bool.false_eq_true, ↓reduceIte] at heq <;>
-      have hi' := i.1.isLt <;> have hj' := j.1.isLt <;> omega
+      have hi' := i.val.isLt <;> have hj' := j.val.isLt <;> omega
   have hpickcard (x : KKHSignedChoice (h / 2) khat) : (pick x).card = khat := by
-    change (x.1.1.attach.image fun i =>
-      (((g ^ (i.1.val + if x.2 i then h / 2 else 0) : H) : (ZMod q)ˣ) : ZMod q)).card = khat
-    rw [Finset.card_image_of_injOn (hpickinj x), Finset.card_attach, x.1.2]
+    change (x.1.val.attach.image fun i =>
+      (((g ^ (i.val.val + if x.2 i then h / 2 else 0) : H) : (ZMod q)ˣ) : ZMod q)).card = khat
+    rw [Finset.card_image_of_injOn (hpickinj x), Finset.card_attach, x.1.property]
   let base : Finset (ZMod q) := (Set.toFinite
     ((fun u : (ZMod q)ˣ => (u : ZMod q)) '' (H : Set (ZMod q)ˣ))).toFinset
   have hpicksub (x : KKHSignedChoice (h / 2) khat) : pick x ⊆ base := by
     intro y hy
-    change y ∈ (x.1.1.attach.image fun i =>
-      (((g ^ (i.1.val + if x.2 i then h / 2 else 0) : H) : (ZMod q)ˣ) : ZMod q)) at hy
+    change y ∈ (x.1.val.attach.image fun i =>
+      (((g ^ (i.val.val + if x.2 i then h / 2 else 0) : H) : (ZMod q)ˣ) : ZMod q)) at hy
     rw [Finset.mem_image] at hy
     obtain ⟨i, -, rfl⟩ := hy
     simp only [base, Set.Finite.mem_toFinset, Set.mem_image]
-    exact ⟨((g ^ (i.1.val + if x.2 i then h / 2 else 0) : H) : (ZMod q)ˣ),
-      (g ^ (i.1.val + if x.2 i then h / 2 else 0)).2, rfl⟩
+    exact ⟨((g ^ (i.val.val + if x.2 i then h / 2 else 0) : H) : (ZMod q)ˣ),
+      (g ^ (i.val.val + if x.2 i then h / 2 else 0)).property, rfl⟩
   have hpickmem (x : KKHSignedChoice (h / 2) khat) : pick x ∈ base.powersetCard khat := by
     rw [Finset.mem_powersetCard]
     exact ⟨hpicksub x, hpickcard x⟩
@@ -212,38 +212,38 @@ theorem two_pow_mul_choose_le_card_sumSet {q : ℕ} [Fact q.Prime] {h khat : ℕ
     rw [sumSet, Finset.mem_image]
     exact ⟨pick x, hpickmem x, rfl⟩
   have hsigned (x : KKHSignedChoice (h / 2) khat) : sigma x =
-      ∑ i ∈ x.1.1.attach, if x.2 i then -(gv ^ i.1.val) else gv ^ i.1.val := by
-    change (∑ y ∈ (x.1.1.attach.image fun i =>
-      (((g ^ (i.1.val + if x.2 i then h / 2 else 0) : H) : (ZMod q)ˣ) : ZMod q)), y) = _
+      ∑ i ∈ x.1.val.attach, if x.2 i then -(gv ^ i.val.val) else gv ^ i.val.val := by
+    change (∑ y ∈ (x.1.val.attach.image fun i =>
+      (((g ^ (i.val.val + if x.2 i then h / 2 else 0) : H) : (ZMod q)ˣ) : ZMod q)), y) = _
     rw [Finset.sum_image (hpickinj x)]
     apply Finset.sum_congr rfl
     intro i hi
-    exact hpowsign i.1.val (x.2 i)
+    exact hpowsign i.val.val (x.2 i)
   let P : KKHSignedChoice (h / 2) khat → ℤ[X] := fun x =>
-    ∑ i ∈ x.1.1.attach, C (if x.2 i then (-1 : ℤ) else 1) * X ^ i.1.val
+    ∑ i ∈ x.1.val.attach, C (if x.2 i then (-1 : ℤ) else 1) * X ^ i.val.val
   have hPeval (x : KKHSignedChoice (h / 2) khat) :
       ((P x).map (Int.castRingHom (ZMod q))).eval gv =
-        ∑ i ∈ x.1.1.attach, if x.2 i then -(gv ^ i.1.val) else gv ^ i.1.val := by
+        ∑ i ∈ x.1.val.attach, if x.2 i then -(gv ^ i.val.val) else gv ^ i.val.val := by
     rcases x with ⟨⟨I, hI⟩, eps⟩
     change (Polynomial.map (Int.castRingHom (ZMod q))
-      (∑ i ∈ I.attach, C (if eps i then (-1 : ℤ) else 1) * X ^ i.1.val)).eval gv = _
+      (∑ i ∈ I.attach, C (if eps i then (-1 : ℤ) else 1) * X ^ i.val.val)).eval gv = _
     rw [Polynomial.map_sum, Polynomial.eval_finsetSum]
     apply Finset.sum_congr rfl
     intro i hi
     split <;> simp
   have hPdeg (x : KKHSignedChoice (h / 2) khat) : (P x).natDegree < h / 2 := by
     rcases x with ⟨⟨I, hI⟩, eps⟩
-    change (∑ i ∈ I.attach, C (if eps i then (-1 : ℤ) else 1) * X ^ i.1.val).natDegree < h / 2
+    change (∑ i ∈ I.attach, C (if eps i then (-1 : ℤ) else 1) * X ^ i.val.val).natDegree < h / 2
     have hle : (∑ i ∈ I.attach,
-        C (if eps i then (-1 : ℤ) else 1) * X ^ i.1.val).natDegree ≤ h / 2 - 1 := by
+        C (if eps i then (-1 : ℤ) else 1) * X ^ i.val.val).natDegree ≤ h / 2 - 1 := by
       apply Polynomial.natDegree_sum_le_of_forall_le
       intro i hi
-      have hi' := i.1.isLt
+      have hi' := i.val.isLt
       cases hb : eps i <;> simp <;> omega
     omega
   have hcoeff_mem (I : Finset (Fin (h / 2))) (eps : I → Bool)
       (a : Fin (h / 2)) (ha : a ∈ I) :
-      (∑ i ∈ I.attach, C (if eps i then (-1 : ℤ) else 1) * X ^ i.1.val).coeff a.val =
+      (∑ i ∈ I.attach, C (if eps i then (-1 : ℤ) else 1) * X ^ i.val.val).coeff a.val =
         (if eps ⟨a, ha⟩ then (-1 : ℤ) else 1) := by
     rw [Polynomial.finsetSum_coeff]
     rw [Finset.sum_eq_single ⟨a, ha⟩]
@@ -251,7 +251,7 @@ theorem two_pow_mul_choose_le_card_sumSet {q : ℕ} [Fact q.Prime] {h khat : ℕ
       simp
     · intro b hb hba
       rw [Polynomial.coeff_C_mul_X_pow]
-      have hne : a.val ≠ b.1.val := by
+      have hne : a.val ≠ b.val.val := by
         intro hab
         apply hba
         apply Subtype.ext
@@ -261,16 +261,16 @@ theorem two_pow_mul_choose_le_card_sumSet {q : ℕ} [Fact q.Prime] {h khat : ℕ
     · simp
   have hcoeff_not_mem (I : Finset (Fin (h / 2))) (eps : I → Bool)
       (a : Fin (h / 2)) (ha : a ∉ I) :
-      (∑ i ∈ I.attach, C (if eps i then (-1 : ℤ) else 1) * X ^ i.1.val).coeff a.val = 0 := by
+      (∑ i ∈ I.attach, C (if eps i then (-1 : ℤ) else 1) * X ^ i.val.val).coeff a.val = 0 := by
     rw [Polynomial.finsetSum_coeff]
     apply Finset.sum_eq_zero
     intro b hb
     rw [Polynomial.coeff_C_mul_X_pow]
-    have hne : a.val ≠ b.1.val := by
+    have hne : a.val ≠ b.val.val := by
       intro hab
       apply ha
-      have heq : a = b.1 := Fin.ext hab
-      exact heq ▸ b.2
+      have heq : a = b.val := Fin.ext hab
+      exact heq ▸ b.property
     simp [hne]
   have hPinj : Function.Injective P := by
     intro x y hxy
@@ -296,16 +296,16 @@ theorem two_pow_mul_choose_le_card_sumSet {q : ℕ} [Fact q.Prime] {h khat : ℕ
     subst hJ
     congr 2
     funext i
-    have hc := congrArg (fun p : ℤ[X] => p.coeff i.1.val) hxy
+    have hc := congrArg (fun p : ℤ[X] => p.coeff i.val.val) hxy
     simp only [P] at hc
-    rw [hcoeff_mem I eps i.1 i.2, hcoeff_mem I eta i.1 i.2] at hc
+    rw [hcoeff_mem I eps i.val i.property, hcoeff_mem I eta i.val i.property] at hc
     cases he : eps i <;> cases hf : eta i <;> simp [he, hf] at hc ⊢
   have hPevalC (x : KKHSignedChoice (h / 2) khat) (z : ℂ) :
       ((P x).map (Int.castRingHom ℂ)).eval z =
-        ∑ i ∈ x.1.1.attach, if x.2 i then -(z ^ i.1.val) else z ^ i.1.val := by
+        ∑ i ∈ x.1.val.attach, if x.2 i then -(z ^ i.val.val) else z ^ i.val.val := by
     rcases x with ⟨⟨I, hI⟩, eps⟩
     change (Polynomial.map (Int.castRingHom ℂ)
-      (∑ i ∈ I.attach, C (if eps i then (-1 : ℤ) else 1) * X ^ i.1.val)).eval z = _
+      (∑ i ∈ I.attach, C (if eps i then (-1 : ℤ) else 1) * X ^ i.val.val)).eval z = _
     rw [Polynomial.map_sum, Polynomial.eval_finsetSum]
     apply Finset.sum_congr rfl
     intro i hi
@@ -314,15 +314,15 @@ theorem two_pow_mul_choose_le_card_sumSet {q : ℕ} [Fact q.Prime] {h khat : ℕ
       ‖((P x).map (Int.castRingHom ℂ)).eval z‖ ≤ (khat : ℝ) := by
     rw [hPevalC x z]
     calc
-      ‖∑ i ∈ x.1.1.attach, if x.2 i then -(z ^ i.1.val) else z ^ i.1.val‖
-          ≤ ∑ i ∈ x.1.1.attach,
-              ‖if x.2 i then -(z ^ i.1.val) else z ^ i.1.val‖ := norm_sum_le _ _
-      _ = ∑ _i ∈ x.1.1.attach, (1 : ℝ) := by
+      ‖∑ i ∈ x.1.val.attach, if x.2 i then -(z ^ i.val.val) else z ^ i.val.val‖
+          ≤ ∑ i ∈ x.1.val.attach,
+              ‖if x.2 i then -(z ^ i.val.val) else z ^ i.val.val‖ := norm_sum_le _ _
+      _ = ∑ _i ∈ x.1.val.attach, (1 : ℝ) := by
         apply Finset.sum_congr rfl
         intro i hi
         split <;> simp [norm_pow, hz]
       _ = (khat : ℝ) := by
-        rw [Finset.sum_const, nsmul_eq_mul, Finset.card_attach, x.1.2]
+        rw [Finset.sum_const, nsmul_eq_mul, Finset.card_attach, x.1.property]
         norm_num
   let PhiC : ℂ[X] := (cyclotomic h ℤ).map (Int.castRingHom ℂ)
   have hPhiCne : PhiC ≠ 0 := by

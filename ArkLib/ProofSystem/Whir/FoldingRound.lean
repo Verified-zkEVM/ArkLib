@@ -85,7 +85,7 @@ def ofRows (k : ℕ) (L : Fin (2 ^ k) → Fin (2 ^ c) → F) : Fin (2 ^ (k + c))
   fun i => L ⟨i.val % 2 ^ k, Nat.mod_lt _ (Nat.two_pow_pos k)⟩
     ⟨i.val / 2 ^ k, by
       rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos k)]
-      exact i.2.trans_eq (by rw [pow_add, mul_comm])⟩
+      exact i.isLt.trans_eq (by rw [pow_add, mul_comm])⟩
 
 /-- Splitting a message into its rows and putting the rows back gives the message. -/
 theorem ofRows_rows (k : ℕ) (m : Fin (2 ^ (k + c)) → F) : ofRows k (rows k m) = m := by

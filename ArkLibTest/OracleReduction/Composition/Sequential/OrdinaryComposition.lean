@@ -106,7 +106,7 @@ theorem stage_knowledgeSoundness (expected : Bool) :
       (Extractor.Straightline.ofTranscriptAndOutput outputExtractor) 0 := by
   rw [(guarded expected).knowledgeSoundnessWith_iff]
   intro Aux stmt aux P
-  rw [ENNReal.coe_zero, le_zero_iff]
+  rw [ENNReal.coe_zero, nonpos_iff_eq_zero]
   apply prEvent_eq_zero_of_forall_not
   rintro z ⟨_, hf, hr⟩
   exact hf z.1.2.2 rfl hr

@@ -80,7 +80,7 @@ theorem univariateSpecialization_update [CommSemiring R] [DecidableEq σ]
   unfold univariateSpecialization
   congr 2
   funext j
-  exact Function.update_of_ne j.2 _ _
+  exact Function.update_of_ne j.property _ _
 
 /-- Evaluating the other variables does not raise the degree in `X_i`. -/
 theorem natDegree_univariateSpecialization_le [CommSemiring R] (p : MvPolynomial σ R) (i : σ)

@@ -42,7 +42,7 @@ variable {K : Type*} [Field K]
 
 The selector is indexed by `Fin A.rank`, so its domain records the exact size of the basis. The
 selected rows are linearly independent and their span equals the span of every row of `A`. -/
-theorem exists_rows_linearIndependent_span_eq {m n : Type*} [Finite m] [Fintype n]
+theorem exists_rows_linearIndependent_span_eq {m n : Type*} [Finite m] [Finite n]
     (A : Matrix m n K) :
     ∃ rows : Fin A.rank → m,
       LinearIndependent K (fun i ↦ A.row (rows i)) ∧
@@ -65,7 +65,7 @@ theorem exists_rows_linearIndependent_span_eq {m n : Type*} [Finite m] [Fintype 
   let pickRow (x) : m := Classical.choose (hb_mem x)
   have hpick (x) : rowW (pickRow x) = basisW x := Classical.choose_spec (hb_mem x)
   have hfinrankW : Module.finrank K W = A.rank := by
-    rw [A.rank_eq_finrank_span_row]
+    rw [A.finrank_span_range_row]
   have hcard : Fintype.card (Set.range basisW0) = A.rank := by
     rw [← Module.finrank_eq_card_basis basisW, hfinrankW]
   let e : Fin A.rank ≃ Set.range basisW0 := (Fintype.equivFinOfCardEq hcard).symm

@@ -99,7 +99,7 @@ theorem cappedDegreeHypersurface_incidence_sharp
     rw [← monomialMap_monomialLift g hg']
     exact Ideal.comap_span_singleton_of_surjective φ hφ gl
   let highCuts' : List (MvPolynomial E F) :=
-    highCuts.attach.map fun f ↦ monomialLift f.1 (hhigh' f.1 f.2)
+    highCuts.attach.map fun f ↦ monomialLift f.val (hhigh' f.val f.property)
   let cuts' : Fin n → MvPolynomial E F := fun i ↦ monomialLift (cuts i) (hcuts' i)
   let T₀ := J.retainedMinimalPrimes sl
   let S' := S.image (monomialPoint E)
@@ -127,11 +127,14 @@ theorem cappedDegreeHypersurface_incidence_sharp
       dsimp only [φ, gl] at hmem
       rw [monomialMap_monomialLift] at hmem
       exact hg0 hmem
-    have hkerprime : (RingHom.ker (RingHomClass.toRingHom φ)).IsPrime := RingHom.ker_isPrime (RingHomClass.toRingHom φ)
+    have hkerprime : (RingHom.ker (RingHomClass.toRingHom φ)).IsPrime :=
+      RingHom.ker_isPrime (RingHomClass.toRingHom φ)
     rw [hJ_eq] at hmin
     have hp := @principalCut_natDegree_affineHilbertPolynomial_add_one
-      F E inferInstance inferInstance (RingHom.ker (RingHomClass.toRingHom φ)) P hkerprime gl hgl hmin
-    have hbase' : (affineHilbertPolynomial (RingHom.ker (RingHomClass.toRingHom φ))).natDegree = 2 := by
+      F E inferInstance inferInstance (RingHom.ker (RingHomClass.toRingHom φ)) P hkerprime
+        gl hgl hmin
+    have hbase' : (affineHilbertPolynomial
+        (RingHom.ker (RingHomClass.toRingHom φ))).natDegree = 2 := by
       simpa only [Nat.card_eq_fintype_card, Fintype.card_fin] using hbase
     rw [hbase'] at hp
     omega
@@ -139,7 +142,7 @@ theorem cappedDegreeHypersurface_incidence_sharp
     intro f hf
     simp only [highCuts', List.mem_map, List.mem_attach] at hf
     obtain ⟨q, _, rfl⟩ := hf
-    exact totalDegree_monomialLift_le_one q.1 (hhigh q.1 q.2)
+    exact totalDegree_monomialLift_le_one q.val (hhigh q.val q.property)
   have hprincipalData (P : Ideal (MvPolynomial E F)) (hP : P ∈ T₀)
       (Q : Ideal (MvPolynomial E F)) (hPQ : P ≤ Q) (hQ : Q.IsPrime)
       (hsQ : sl ∉ Q) (hhighQ : ∀ f ∈ highCuts', f ∈ Q) :
@@ -206,8 +209,8 @@ theorem cappedDegreeHypersurface_incidence_sharp
         intro f hf
         simp only [highCuts', List.mem_map, List.mem_attach] at hf
         obtain ⟨q, _, rfl⟩ := hf
-        exact (aeval_monomialLift_iff E x q.1 (hhigh' q.1 q.2)).2
-          ((hS x hx).2.2 q.1 q.2)
+        exact (aeval_monomialLift_iff E x q.val (hhigh' q.val q.property)).2
+          ((hS x hx).2.2 q.val q.property)
       obtain ⟨P, hP, hxP⟩ := exists_retainedMinimalPrime_of_mem_zeroLocus J sl
         (monomialPoint E x) hxJ hxsl
       obtain ⟨Q, hQ, -, hxQ⟩ :=
@@ -236,7 +239,8 @@ theorem cappedDegreeHypersurface_incidence_sharp
           have hbaseQ : RingHom.ker (RingHomClass.toRingHom φ) ≤ Q := by
             have hPJ : J ≤ P := ((Ideal.mem_retainedMinimalPrimes).mp hP).1.le
             calc
-              RingHom.ker (RingHomClass.toRingHom φ) ≤ RingHom.ker (RingHomClass.toRingHom φ) ⊔ Ideal.span {gl} := le_sup_left
+              RingHom.ker (RingHomClass.toRingHom φ) ≤ RingHom.ker (RingHomClass.toRingHom φ) ⊔
+                Ideal.span {gl} := le_sup_left
               _ = J := hJ_eq.symm
               _ ≤ Q := hPJ.trans hPQ
           have hzbase : z ∈ zeroLocus F (RingHom.ker (RingHomClass.toRingHom φ)) :=

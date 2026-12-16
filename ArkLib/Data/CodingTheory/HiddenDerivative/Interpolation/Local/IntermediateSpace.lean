@@ -370,7 +370,7 @@ def boundedExhibitedKernelMap (m r M W h : ℕ) :
     kernelSliceSourceSpace R d r M W h →ₗ[R] localIntermediateSpace R d m M W :=
   ((truncateLocalT m).comp ((exhibitedKernelMultiplier d r h).domRestrict
     (kernelSliceSourceSpace R d r M W h))).codRestrict (localIntermediateSpace R d m M W)
-      fun G => truncateLocalT_exhibitedKernelMultiplier_mem_localIntermediateSpace G.2
+      fun G => truncateLocalT_exhibitedKernelMultiplier_mem_localIntermediateSpace G.property
 
 /-- `boundedExhibitedKernelMap m r M W h G` is the reduction modulo `T^m` of
 `exhibitedKernelFactor d r h * G`. -/
@@ -391,8 +391,8 @@ of the intermediate constraint map. The hypothesis `0 < d` is inherited from
 theorem intermediateConstraintMap_boundedExhibitedKernelMap_eq_zero (hd : 0 < d) (m r M W : ℕ)
     (G : kernelSliceSourceSpace R d r M W (contactThreshold d m r)) :
     intermediateConstraintMap m M W (boundedExhibitedKernelMap m r M W _ G) = 0 := by
-  change enlargedLocalConstraintMap m (truncateLocalT m (exhibitedKernelMultiplier d r _ G.1)) = 0
+  change enlargedLocalConstraintMap m (truncateLocalT m (exhibitedKernelMultiplier d r _ G.val)) = 0
   rw [enlargedLocalConstraintMap_truncateLocalT]
-  exact exhibitedKernelMultiplier_mem_ker_contactThreshold hd m r G.1
+  exact exhibitedKernelMultiplier_mem_ker_contactThreshold hd m r G.val
 
 end ReedSolomon.HiddenDerivative

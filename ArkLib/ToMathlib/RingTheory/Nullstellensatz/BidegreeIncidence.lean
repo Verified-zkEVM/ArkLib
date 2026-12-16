@@ -64,7 +64,8 @@ private theorem bidegreeHypersurfaceIdeal_eq_sup_of_map_eq (a b : ℕ)
 private theorem bidegreeHypersurface_affineDegree_le_one {a b h v : ℕ} (ha : 0 < a)
     (hb : 0 < b) {g : MvPolynomial (Option (Fin 1)) F} (hg0 : g ≠ 0)
     (_hproper : Ideal.span {g} ≠ ⊤) (hg : g ∈ restrictBidegree (Fin 1) F h v) :
-    affineDegree ((Ideal.span {g}).comap (RingHomClass.toRingHom (bidegreeMap (Fin 1) F a b))) ≤ h * b + v * a := by
+    affineDegree ((Ideal.span {g}).comap
+      (RingHomClass.toRingHom (bidegreeMap (Fin 1) F a b))) ≤ h * b + v * a := by
   have hbound := affineDegree_comap_bidegreeMap_span_singleton_le ha hb hg0 hg
   simpa [Nat.card_eq_fintype_card, Fintype.card_fin] using hbound
 
@@ -111,7 +112,8 @@ private theorem exists_bidegreePoint_of_mem_zeroLocus_bidegreeIdeal (a b : ℕ)
     (ha : 0 < a) (hb : 0 < b) {z : bidegreeExponents σ a b → F}
     (hz : z ∈ zeroLocus F (bidegreeIdeal (F := F) (σ := σ) a b)) :
     ∃ x : Option σ → F, bidegreePoint a b x = z := by
-  change z ∈ zeroLocus F (RingHom.ker (RingHomClass.toRingHom (monomialMap F (bidegreeExponents σ a b)))) at hz
+  change z ∈ zeroLocus F (RingHom.ker (RingHomClass.toRingHom
+    (monomialMap F (bidegreeExponents σ a b)))) at hz
   exact exists_monomialPoint_eq_of_mem_zeroLocus_ker
     (fun i ↦ single_mem_bidegreeExponents ha hb i) hz
 
@@ -150,16 +152,19 @@ private theorem bidegreeHypersurface_transportPrime
   dsimp only
   have hPJ : bidegreeHypersurfaceIdeal a b g ≤ P :=
     ((Ideal.mem_retainedMinimalPrimes).mp hPT₀).1.le
-  have hbaseJ : RingHom.ker (RingHomClass.toRingHom (bidegreeMap σ F a b)) ≤ bidegreeHypersurfaceIdeal a b g := by
+  have hbaseJ : RingHom.ker (RingHomClass.toRingHom (bidegreeMap σ F a b)) ≤
+      bidegreeHypersurfaceIdeal a b g := by
     rw [bidegreeHypersurfaceIdeal_eq_sup_of_map_eq a b g gl hgl_map ha hb]
     exact le_sup_left
-  have hbaseQ : RingHom.ker (RingHomClass.toRingHom (bidegreeMap σ F a b)) ≤ Q := hbaseJ.trans (hPJ.trans hPQ)
+  have hbaseQ : RingHom.ker (RingHomClass.toRingHom (bidegreeMap σ F a b)) ≤ Q :=
+    hbaseJ.trans (hPJ.trans hPQ)
   let K : Ideal (MvPolynomial (Option σ) F) := Q.map (RingHomClass.toRingHom (bidegreeMap σ F a b))
   have hK : K.IsPrime := Ideal.map_isPrime_of_surjective
     (f := (RingHomClass.toRingHom (bidegreeMap σ F a b)))
     (bidegreeMap_surjective (a := a) (b := b) ha hb) hbaseQ
   have hcomap : K.comap (RingHomClass.toRingHom (bidegreeMap σ F a b)) = Q := by
-    change (Q.map (RingHomClass.toRingHom (bidegreeMap σ F a b))).comap (RingHomClass.toRingHom (bidegreeMap σ F a b)) = Q
+    change (Q.map (RingHomClass.toRingHom (bidegreeMap σ F a b))).comap
+      (RingHomClass.toRingHom (bidegreeMap σ F a b)) = Q
     rw [Ideal.comap_map_of_surjective (RingHomClass.toRingHom (bidegreeMap σ F a b))
       (bidegreeMap_surjective (a := a) (b := b) ha hb) Q]
     apply sup_eq_left.mpr
@@ -260,7 +265,8 @@ theorem bidegreeHypersurface_incidence_off_excluded_sharp
     (hS : ∀ x ∈ S, aeval x g = 0 ∧ aeval x s ≠ 0 ∧
       (∀ f ∈ highCuts, aeval x f = 0) ∧ x ∉ excluded)
     (hA : ∀ x ∈ S, A ≤ ({i | aeval x (cuts i) = 0}.ncard)) :
-    (S.card : ℚ) ≤ affineDegree ((Ideal.span {g}).comap (RingHomClass.toRingHom (bidegreeMap σ F a b))) *
+    (S.card : ℚ) ≤ affineDegree ((Ideal.span {g}).comap
+      (RingHomClass.toRingHom (bidegreeMap σ F a b))) *
       (((n - L + 1 : ℕ) : ℚ) / ((A - L + 1 : ℕ) : ℚ)) ^
         (affineHilbertPolynomial (Ideal.span {g})).natDegree := by
   classical
@@ -274,7 +280,7 @@ theorem bidegreeHypersurface_incidence_off_excluded_sharp
     dsimp only [sl]
     exact bidegreeMap_bidegreeLift (a := a) (b := b) s hs
   let highCuts' : List (MvPolynomial (bidegreeExponents σ a b) F) :=
-    highCuts.attach.map fun f ↦ bidegreeLift (a := a) (b := b) f.1 (hhigh f.1 f.2)
+    highCuts.attach.map fun f ↦ bidegreeLift (a := a) (b := b) f.val (hhigh f.val f.property)
   let cuts' : Fin n → MvPolynomial (bidegreeExponents σ a b) F :=
     fun i ↦ bidegreeLift (a := a) (b := b) (cuts i) (hcuts i)
   let T₀ := J.retainedMinimalPrimes sl
@@ -317,7 +323,7 @@ theorem bidegreeHypersurface_incidence_off_excluded_sharp
     intro f hf
     simp only [highCuts', List.mem_map, List.mem_attach] at hf
     obtain ⟨q, _, rfl⟩ := hf
-    exact totalDegree_bidegreeLift_le_one (a := a) (b := b) q.1 (hhigh q.1 q.2)
+    exact totalDegree_bidegreeLift_le_one (a := a) (b := b) q.val (hhigh q.val q.property)
   have hliftHighCuts : ∀ f ∈ highCuts,
       ∃ f' ∈ highCuts', bidegreeMap σ F a b f' = f := by
     intro f hf
@@ -341,7 +347,8 @@ theorem bidegreeHypersurface_incidence_off_excluded_sharp
   · rw [hcardS] at hbound
     simpa only [Nat.mul_one, J, d, Fintype.card_fin] using hbound
   · intro P hPT₀ Q hPQ hQ hsQ hhighQ hdQ hcutsQ
-    let K : Ideal (MvPolynomial (Option σ) F) := Q.map (RingHomClass.toRingHom (bidegreeMap σ F a b))
+    let K : Ideal (MvPolynomial (Option σ) F) :=
+      Q.map (RingHomClass.toRingHom (bidegreeMap σ F a b))
     obtain ⟨hbaseQ, hK, hsK, hgK, hhighK, hdeg, hcutsEq⟩ :=
       bidegreeHypersurface_transportPrime ha hb g s gl hgl_map sl hsl_map
         highCuts highCuts' hliftHighCuts cuts cuts' hliftCuts P hPT₀ Q hPQ hQ hsQ hhighQ
@@ -382,8 +389,8 @@ theorem bidegreeHypersurface_incidence_off_excluded_sharp
     · intro f hf
       simp only [highCuts', List.mem_map, List.mem_attach] at hf
       obtain ⟨q, _, rfl⟩ := hf
-      exact (aeval_bidegreeLift_iff a b x q.1 (hhigh q.1 q.2)).2
-        ((hS x hx).2.2.1 q.1 q.2)
+      exact (aeval_bidegreeLift_iff a b x q.val (hhigh q.val q.property)).2
+        ((hS x hx).2.2.1 q.val q.property)
     · rintro ⟨y, hy, hxy⟩
       have heq := bidegreePoint_injective a b ha hb hxy
       exact (hS x hx).2.2.2 (heq ▸ hy)
@@ -428,13 +435,14 @@ private theorem bidegreeHypersurface_incidence_off_excluded_hybrid_core
     (hS : ∀ x ∈ S, aeval x g = 0 ∧ aeval x s ≠ 0 ∧
       (∀ f ∈ highCuts, aeval x f = 0) ∧ x ∉ excluded)
     (hA : ∀ x ∈ S, A ≤ ({i | aeval x (cuts i) = 0}.ncard)) :
-    (S.card : ℚ) ≤ affineDegree ((Ideal.span {g}).comap (RingHomClass.toRingHom (bidegreeMap σ F a b))) *
+    (S.card : ℚ) ≤ affineDegree ((Ideal.span {g}).comap
+      (RingHomClass.toRingHom (bidegreeMap σ F a b))) *
       hybridDimensionSensitiveIncidenceProduct n A L k 1
         (min ((affineHilbertPolynomial (Ideal.span {g})).natDegree - 1) k + 1) := by
   classical
   let J := (Ideal.span {g}).comap (RingHomClass.toRingHom (bidegreeMap σ F a b))
   let highCuts' : List (MvPolynomial (bidegreeExponents σ a b) F) :=
-    highCuts.attach.map fun f ↦ bidegreeLift (a := a) (b := b) f.1 (hhigh f.1 f.2)
+    highCuts.attach.map fun f ↦ bidegreeLift (a := a) (b := b) f.val (hhigh f.val f.property)
   let cuts' : Fin n → MvPolynomial (bidegreeExponents σ a b) F :=
     fun i ↦ bidegreeLift (a := a) (b := b) (cuts i) (hcuts i)
   let T₀ := J.retainedMinimalPrimes sl
@@ -476,7 +484,7 @@ private theorem bidegreeHypersurface_incidence_off_excluded_hybrid_core
     intro f hf
     simp only [highCuts', List.mem_map, List.mem_attach] at hf
     obtain ⟨q, _, rfl⟩ := hf
-    exact totalDegree_bidegreeLift_le_one (a := a) (b := b) q.1 (hhigh q.1 q.2)
+    exact totalDegree_bidegreeLift_le_one (a := a) (b := b) q.val (hhigh q.val q.property)
   have hliftHighCuts : ∀ f ∈ highCuts,
       ∃ f' ∈ highCuts', bidegreeMap σ F a b f' = f := by
     intro f hf
@@ -588,8 +596,8 @@ private theorem bidegreeHypersurface_incidence_off_excluded_hybrid_core
     · intro f hf
       simp only [highCuts', List.mem_map, List.mem_attach] at hf
       obtain ⟨q, _, rfl⟩ := hf
-      exact (aeval_bidegreeLift_iff a b x q.1 (hhigh q.1 q.2)).2
-        ((hS x hx).2.2.1 q.1 q.2)
+      exact (aeval_bidegreeLift_iff a b x q.val (hhigh q.val q.property)).2
+        ((hS x hx).2.2.1 q.val q.property)
     · rintro ⟨y, hy, hxy⟩
       have heq := bidegreePoint_injective a b ha hb hxy
       exact (hS x hx).2.2.2 (heq ▸ hy)
@@ -635,7 +643,8 @@ theorem bidegreeHypersurface_incidence_off_excluded_hybrid
     (hS : ∀ x ∈ S, aeval x g = 0 ∧ aeval x s ≠ 0 ∧
       (∀ f ∈ highCuts, aeval x f = 0) ∧ x ∉ excluded)
     (hA : ∀ x ∈ S, A ≤ ({i | aeval x (cuts i) = 0}.ncard)) :
-    (S.card : ℚ) ≤ affineDegree ((Ideal.span {g}).comap (RingHomClass.toRingHom (bidegreeMap σ F a b))) *
+    (S.card : ℚ) ≤ affineDegree ((Ideal.span {g}).comap
+      (RingHomClass.toRingHom (bidegreeMap σ F a b))) *
       hybridDimensionSensitiveIncidenceProduct n A L k 1
         (min ((affineHilbertPolynomial (Ideal.span {g})).natDegree - 1) k + 1) := by
   exact bidegreeHypersurface_incidence_off_excluded_hybrid_core ha hb hLA hkA hAn g s hg0
@@ -714,7 +723,7 @@ theorem bidegreeHypersurface_incidence_off_excluded_hybrid_two
   · subst S
     simp only [Finset.card_empty, Nat.cast_zero]
     positivity
-  · obtain ⟨x, hx⟩ := Finset.nonempty_iff_ne_empty.mpr hS0
+  · obtain ⟨x, hx⟩ := Finset.ne_empty_iff_nonempty.mp hS0
     have hAn : A ≤ n := by
       have h := (hA x hx).trans (Set.ncard_le_ncard (Set.subset_univ _))
       simpa only [Set.ncard_univ, Nat.card_eq_fintype_card, Fintype.card_fin] using h
@@ -764,7 +773,8 @@ theorem bidegreeHypersurface_incidence_off_excluded_sharp_one
   simp only [Nat.card_eq_fintype_card, Fintype.card_option, Fintype.card_fin] at hd
   have hd' : (affineHilbertPolynomial (Ideal.span {g})).natDegree = 1 := by omega
   rw [hd', pow_one] at hc
-  have hdegree : affineDegree ((Ideal.span {g}).comap (RingHomClass.toRingHom (bidegreeMap (Fin 1) F a b))) ≤
+  have hdegree : affineDegree ((Ideal.span {g}).comap
+    (RingHomClass.toRingHom (bidegreeMap (Fin 1) F a b))) ≤
       (h * b + v * a : ℕ) := by
     simpa only [Nat.cast_add, Nat.cast_mul] using
       bidegreeHypersurface_affineDegree_le_one ha hb hg0 hproper hg
@@ -801,7 +811,8 @@ theorem bidegreeHypersurface_incidence_off_excluded_sharp_two
   simp only [Nat.card_eq_fintype_card, Fintype.card_option, Fintype.card_fin] at hd
   have hd' : (affineHilbertPolynomial (Ideal.span {g})).natDegree = 2 := by omega
   rw [hd'] at hc
-  have hdegree : affineDegree ((Ideal.span {g}).comap (RingHomClass.toRingHom (bidegreeMap (Fin 2) F a b))) ≤
+  have hdegree : affineDegree ((Ideal.span {g}).comap
+    (RingHomClass.toRingHom (bidegreeMap (Fin 2) F a b))) ≤
       (h * b ^ 2 + 2 * v * a * b : ℕ) := by
     simpa only [Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat] using
       bidegreeHypersurface_affineDegree_le_two ha hb hg0 hproper hg

@@ -56,7 +56,8 @@ variable {F : Type*} [CommSemiring F]
 /-- Every monomial `c_l ξ ^ (l - j)` of the `j`-th universal jet has index weight `l`, which is its
 displacement exponent plus `j`. -/
 theorem universalTaylorJet_supportWeightOffset (K j : ℕ) :
-    SupportWeightOffset (Finsupp.weight (indexWeight K)) (FunLike.evalAddMonoidHom (Option (Fin K) →₀ ℕ) none) j
+    SupportWeightOffset (Finsupp.weight (indexWeight K))
+      (FunLike.evalAddMonoidHom (Option (Fin K) →₀ ℕ) none) j
       (universalTaylorJet (F := F) K j) := by
   classical
   apply SupportWeightOffset.sum
@@ -65,14 +66,15 @@ theorem universalTaylorJet_supportWeightOffset (K j : ℕ) :
   have hj := (Finset.mem_filter.mp hl).2
   simp only [map_add, Finsupp.weight_single, one_smul, Option.elim_some,
     Option.elim_none, smul_zero, add_zero, FunLike.evalAddMonoidHom_apply,
-    Finsupp.single_apply, Option.some_ne_none, ↓reduceIte, zero_add]
+    Finsupp.single_apply, ↓reduceIte]
   omega
 
 /-- Every monomial of the universal residual has index weight at most its displacement exponent
 plus the weighted degree of `Q` in which `Y_j` has weight `j`. -/
 theorem universalTaylorResidual_supportWeightOffset {r : ℕ} (K : ℕ) (center : F)
     (Q : DifferentialPolynomial F r) :
-    SupportWeightOffset (Finsupp.weight (indexWeight K)) (FunLike.evalAddMonoidHom (Option (Fin K) →₀ ℕ) none)
+    SupportWeightOffset (Finsupp.weight (indexWeight K))
+      (FunLike.evalAddMonoidHom (Option (Fin K) →₀ ℕ) none)
       (Q.weightedTotalDegree (indexWeight (r + 1)))
       (universalTaylorResidual K center Q) := by
   apply supportWeightOffset_aeval

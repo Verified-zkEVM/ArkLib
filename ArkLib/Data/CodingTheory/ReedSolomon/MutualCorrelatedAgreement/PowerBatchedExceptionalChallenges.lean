@@ -135,7 +135,7 @@ theorem finite_powerBatchedChart_badChallenges_card_le [IsAlgClosed E]
     by_cases hempty : remaining = ∅
     · rw [hempty, Finset.card_empty, Nat.cast_zero]
       positivity
-    obtain ⟨z₀, hz₀⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+    obtain ⟨z₀, hz₀⟩ := Finset.ne_empty_iff_nonempty.mp hempty
     have hzc := (Finset.mem_sdiff.mp hz₀).1
     have hφ : (Polynomial.aeval z₀).toRingHom = Polynomial.evalRingHom z₀ := by
       ext a <;> simp [Polynomial.evalRingHom]

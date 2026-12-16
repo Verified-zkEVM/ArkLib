@@ -308,8 +308,8 @@ variable [DecidableEq (srVerifierMessageOracle ChallengeContext pSpec).Domain]
 /-- The random-oracle key used at a challenge round in a transcript. -/
 abbrev ProtocolSpec.Transcript.challengeKey {k : Fin (n + 1)}
     (tr : pSpec.Transcript k) (context : ChallengeContext) (j : pSpec.ChallengeIdx)
-    (h : j.1.val ≤ k.val) : (srVerifierMessageOracle ChallengeContext pSpec).Domain :=
-  ⟨j, context, tr.messagesBefore j.1 h⟩
+    (h : j.val.val ≤ k.val) : (srVerifierMessageOracle ChallengeContext pSpec).Domain :=
+  ⟨j, context, tr.messagesBefore j.val h⟩
 
 /-- The shared cache containing exactly the challenge queries recorded in a transcript.
 The decidable equality premise is needed for comparing context and message-prefix keys. -/
@@ -317,25 +317,25 @@ def ProtocolSpec.Transcript.challengeCache {k : Fin (n + 1)}
     (tr : pSpec.Transcript k) (context : ChallengeContext) :
     (srVerifierMessageOracle ChallengeContext pSpec).QueryCache :=
   QueryCache.ofFn fun q =>
-    if h : q.1.1.val < k.val then
+    if h : q.1.val.val < k.val then
       if q = tr.challengeKey context q.1 (Nat.le_of_lt h) then
-        some (tr ⟨q.1.1.val, h⟩)
+        some (tr ⟨q.1.val.val, h⟩)
       else none
     else none
 
 /-- No future round has an entry in the transcript's cache. -/
 lemma ProtocolSpec.Transcript.challengeCache_future {k : Fin (n + 1)}
     (tr : pSpec.Transcript k) (context : ChallengeContext)
-    (q : (srVerifierMessageOracle ChallengeContext pSpec).Domain) (h : k.val ≤ q.1.1.val) :
+    (q : (srVerifierMessageOracle ChallengeContext pSpec).Domain) (h : k.val ≤ q.1.val.val) :
     tr.challengeCache context q = none := by
   simp [challengeCache, Nat.not_lt_of_ge h]
 
 /-- Recorded challenge keys return their original answers. -/
 lemma ProtocolSpec.Transcript.challengeCache_hit {k : Fin (n + 1)}
     (tr : pSpec.Transcript k) (context : ChallengeContext) (j : pSpec.ChallengeIdx)
-    (h : j.1.val < k.val) :
+    (h : j.val.val < k.val) :
     tr.challengeCache context (tr.challengeKey context j (Nat.le_of_lt h)) =
-      some (tr ⟨j.1.val, h⟩) := by
+      some (tr ⟨j.val.val, h⟩) := by
   simp [challengeCache, challengeKey, h]
   rfl
 
@@ -349,28 +349,28 @@ lemma ProtocolSpec.Transcript.challengeCache_zero (tr : pSpec.Transcript 0)
 /-- Adding a round leaves entries at every other round unchanged. -/
 lemma ProtocolSpec.Transcript.challengeCache_concat_of_ne {j : Fin n}
     (tr : pSpec.Transcript j.castSucc) (x : pSpec.Type j) (context : ChallengeContext)
-    (q : (srVerifierMessageOracle ChallengeContext pSpec).Domain) (hne : q.1.1 ≠ j) :
+    (q : (srVerifierMessageOracle ChallengeContext pSpec).Domain) (hne : q.1.val ≠ j) :
     (tr.concat x).challengeCache context q = tr.challengeCache context q := by
-  by_cases hlt : q.1.1.val < j.val
-  · have hs : q.1.1.val < j.succ.val := Nat.lt_trans hlt (Nat.lt_succ_self _)
+  by_cases hlt : q.1.val.val < j.val
+  · have hs : q.1.val.val < j.succ.val := Nat.lt_trans hlt (Nat.lt_succ_self _)
     have hk : (tr.concat x).challengeKey context q.1 (Nat.le_of_lt hs) =
         tr.challengeKey context q.1 (Nat.le_of_lt hlt) := by
       unfold challengeKey
       congr 2
-      exact tr.messagesBefore_concat x q.1.1 (Nat.le_of_lt hlt)
+      exact tr.messagesBefore_concat x q.1.val (Nat.le_of_lt hlt)
     simp only [challengeCache, QueryCache.ofFn_apply, Fin.val_castSucc,
       dite_eq_left hlt, dite_eq_left hs, hk]
     split
     · congr 1
-      change tr.concat x (Fin.castSucc (⟨q.1.1.val, hlt⟩ : Fin j)) = _
+      change tr.concat x (Fin.castSucc (⟨q.1.val.val, hlt⟩ : Fin j)) = _
       rw [Transcript.concat_castSucc]
     · rfl
-  · have hval : q.1.1.val ≠ j.val := fun h => hne (Fin.ext h)
-    have hs : j.succ.val ≤ q.1.1.val := by
-      change j.val + 1 ≤ q.1.1.val
+  · have hval : q.1.val.val ≠ j.val := fun h => hne (Fin.ext h)
+    have hs : j.succ.val ≤ q.1.val.val := by
+      change j.val + 1 ≤ q.1.val.val
       omega
     rw [challengeCache_future _ _ _ hs, challengeCache_future _ _ _ (by
-      change j.val ≤ q.1.1.val
+      change j.val ≤ q.1.val.val
       omega)]
 
 /-- Appending a prover message leaves the challenge cache unchanged. -/
@@ -382,7 +382,7 @@ lemma ProtocolSpec.Transcript.challengeCache_concat_message {j : Fin n}
   intro q
   apply tr.challengeCache_concat_of_ne x context q
   intro heq
-  have hq := q.1.2
+  have hq := q.1.property
   rw [heq, h] at hq
   cases hq
 
@@ -411,8 +411,8 @@ lemma ProtocolSpec.Transcript.challengeCache_concat_challenge {j : Fin n}
     erw [QueryCache.cacheQuery_self, challengeCache_concat_self]
     rfl
   · erw [QueryCache.cacheQuery_of_ne _ _ hq]
-    by_cases hi : q.1.1 = j
-    · have hiv : q.1.1.val = j.val := congrArg Fin.val hi
+    by_cases hi : q.1.val = j
+    · have hiv : q.1.val.val = j.val := congrArg Fin.val hi
       have hk : (tr.concat x).challengeKey context q.1 (by simp [hiv]) =
           tr.challengeKey context ⟨j, h⟩ (Nat.le_refl _) := by
         have hi' : q.1 = ⟨j, h⟩ := Subtype.ext hi
@@ -425,7 +425,7 @@ lemma ProtocolSpec.Transcript.challengeCache_concat_challenge {j : Fin n}
       rw [tr.challengeCache_future context q (by
         simpa only [Fin.val_castSucc, hiv] using Nat.le_refl j.val)]
       simp only [challengeCache, QueryCache.ofFn_apply]
-      rw [dite_eq_left (show q.1.1.val < j.succ.val by
+      rw [dite_eq_left (show q.1.val.val < j.succ.val by
         simpa only [Fin.val_succ, hiv] using Nat.lt_succ_self j.val), hk, ite_eq_right hq]
     · exact tr.challengeCache_concat_of_ne x context q hi
 
@@ -574,11 +574,12 @@ lemma Prover.runToRoundFS_randomOracle
 
 /-- A previously recorded challenge is replayed without sampling or changing either state. -/
 lemma simulateQ_fsRandom_hit {k : Fin (n + 1)} (tr : pSpec.Transcript k)
-    (context : ChallengeContext) (j : pSpec.ChallengeIdx) (h : j.1.val < k.val) (s : σ) :
+    (context : ChallengeContext) (j : pSpec.ChallengeIdx) (h : j.val.val < k.val) (s : σ) :
     (simulateQ (fsRandomOracleImpl impl)
       (liftM ((oSpec + srVerifierMessageOracle ChallengeContext pSpec).query
         (.inr (tr.challengeKey context j (Nat.le_of_lt h)))))).run
-        (s, tr.challengeCache context) = pure (tr ⟨j.1.val, h⟩, s, tr.challengeCache context) := by
+        (s, tr.challengeCache context) =
+          pure (tr ⟨j.val.val, h⟩, s, tr.challengeCache context) := by
   rw [simulateQ_fsRandom_query, randomOracle.run_eq,
     Transcript.challengeCache_hit _ _ _ h, pure_bind]
   rfl

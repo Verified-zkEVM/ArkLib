@@ -138,7 +138,7 @@ def genericAnswer [DecidableEq G₁] (ck : Fin (n + 1) → G₁) (cm : G₁) (os
     Finset F × G₁ × G₁ :=
   let D := distinctOpenings os
   if hD : n + 1 ≤ D.length then
-    let node : Fin (n + 1) → Opening F G₁ := fun i => D[i.1]'(lt_of_lt_of_le i.isLt hD)
+    let node : Fin (n + 1) → Opening F G₁ := fun i => D[i.val]'(lt_of_lt_of_le i.isLt hD)
     match os.find? (fun o => (interpolant node).eval o.1 != o.2.1) with
     | none => losingAnswer
     | some x =>

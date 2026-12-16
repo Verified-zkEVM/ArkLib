@@ -60,7 +60,7 @@ private def matrixRowZero : Fin 1 × LowContactIndex 0 1 :=
 example : localConstraintMatrix 1 (fun _ : Fin 1 => (0 : ℚ)) (fun _ => 1)
     matrixColumnY matrixRowZero 0 = 1 := by
   rw [localConstraintMatrix_apply]
-  rw [show matrixRowZero.2.1 = (0 : LocalVariable 0 →₀ ℕ) by rfl]
+  rw [show matrixRowZero.2.val = (0 : LocalVariable 0 →₀ ℕ) by rfl]
   have hcolumn : (matrixColumnY 0).polynomial =
       (X (some 0) : DifferentialPolynomial ℚ 0) := by
     simpa [matrixColumnY, sourceMonomial] using
@@ -542,10 +542,10 @@ private theorem johnsonKernelLocalConstraints :
     rw [map_add, map_one, unscaledLocalSubstitution_X]
     simp [localT]
   rw [hsub]
-  have hsingle : Finsupp.single (localT 0) 1 ≠ e := by
+  have hsingle : e ≠ Finsupp.single (localT 0) 1 := by
     intro h
     have h' : 1 = e (localT 0) := by
-      simpa [localT] using congrArg (fun u => u (localT 0)) h
+      simpa [localT] using congrArg (fun u => u (localT 0)) h.symm
     rw [hT] at h'
     norm_num at h'
   simp [MvPolynomial.coeff_X, hsingle]
@@ -598,10 +598,10 @@ private theorem agreementSoundnessLocalConstraints : ∀ i : Fin 2,
     norm_num
   rw [agreementSoundnessInterpolant_eq, unscaledLocalSubstitution_Y_zero]
   simp only [localCorrection, map_zero, zero_add, hmon]
-  have hnot : Finsupp.single (localT 0) 1 + Finsupp.single (localE 0) 1 ≠ e := by
+  have hnot : e ≠ Finsupp.single (localT 0) 1 + Finsupp.single (localE 0) 1 := by
     intro h
     have h' : 1 = e (localT 0) := by
-      simpa [localT, localE, localAux] using congrArg (fun u => u none) h
+      simpa [localT, localE, localAux] using congrArg (fun u => u none) h.symm
     rw [hT] at h'
     norm_num at h'
   simp [MvPolynomial.coeff_monomial, hnot]
@@ -744,7 +744,7 @@ example :
       omega
     simp only [map_pow, unscaledLocalSubstitution_X, map_zero, zero_add]
     rw [MvPolynomial.X_pow_eq_monomial, MvPolynomial.coeff_monomial]
-    simp [Ne.symm hne]
+    simp [hne]
   refine ⟨by norm_num, ?_, hconstraints⟩
   exact (weightedJohnsonFinMatrix_kernel_iff 3 1 0 2
     (fun _ : Fin 1 ↦ (0 : ℚ)) (fun _ ↦ (0 : ℚ[X])) truncationTestCoefficients).2

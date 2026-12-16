@@ -162,8 +162,8 @@ def adaptiveNARGZKViewExp
       publicSpec StmtIn WitIn Proof Output admissible) :
     ProbComp Output := do
   let ⟨realization, xw, state⟩ ← adaptiveNARGZKPrefix sampleOracle oracleImpl adversary
-  let stmt := xw.1.1
-  let wit := xw.1.2
+  let stmt := xw.val.1
+  let wit := xw.val.2
   let sampledView ← view stmt wit
   adaptiveNARGZKViewPostprocess oracleImpl programImpl compiler adversary
     realization state stmt sampledView
@@ -189,7 +189,7 @@ theorem discreteTVDist_adaptiveNARGZKViewExp_le
       (adaptiveNARGZKViewExp sampleOracle oracleImpl programImpl view₂ compiler
         adversary) ≤ ε := by
   refine discreteTVDist.bind_bind_le_of_forall_le _ _ _ hε fun ⟨realization, xw, state⟩ => ?_
-  exact (discreteTVDist.bind_le _ _ _).trans (hView xw.1.1 xw.1.2 xw.property)
+  exact (discreteTVDist.bind_le _ _ _).trans (hView xw.val.1 xw.val.2 xw.property)
 
 /-- If the view distributions agree for every admissible instance–witness pair, the adaptive
 experiments have the same output distribution, including the programmed second adversarial stage.
@@ -215,7 +215,7 @@ theorem evalDist_adaptiveNARGZKViewExp_congr
   refine prEvent_bind_congr _ _ _ p p fun ⟨realization, xw, state⟩ => ?_
   let : MeasurableSpace View := ⊤
   rw [prEvent_bind_eq_lintegral_of_discrete, prEvent_bind_eq_lintegral_of_discrete,
-    hView xw.1.1 xw.1.2 xw.property]
+    hView xw.val.1 xw.val.2 xw.property]
 
 /-- **[CO25, Definition 7.4]** The real experiment. One sampled public-oracle realization is
 shared by both adversarial stages and the honest prover. -/
@@ -230,7 +230,7 @@ def adaptiveNARGZKRealExp
   let impl : QueryImpl (unifSpec + publicSpec) ProbComp :=
     QueryImpl.id' unifSpec + oracleImpl realization
   let ⟨xw, state⟩ ← simulateQ impl adversary.choose
-  let proof ← simulateQ impl (prover xw.1.1 xw.1.2)
+  let proof ← simulateQ impl (prover xw.val.1 xw.val.2)
   simulateQ impl (adversary.distinguish state proof)
 
 /-- **[CO25, Definition 7.4]** The simulated experiment. The first adversarial stage and
@@ -248,7 +248,7 @@ def adaptiveNARGZKSimExp
   let baseImpl : QueryImpl (unifSpec + publicSpec) ProbComp :=
     QueryImpl.id' unifSpec + oracleImpl realization
   let ⟨xw, state⟩ ← simulateQ baseImpl adversary.choose
-  let ⟨proof, program⟩ ← simulateQ baseImpl (simulator xw.1.1)
+  let ⟨proof, program⟩ ← simulateQ baseImpl (simulator xw.val.1)
   simulateQ (QueryImpl.id' unifSpec + programImpl realization program)
     (adversary.distinguish state proof)
 
@@ -333,8 +333,8 @@ theorem adaptiveNARGZeroKnowledge_of_uniqueWitness [Inhabited Witness]
           (simulator l n) adversary := by
     unfold adaptiveNARGZKRealExp adaptiveNARGZKSimExp
     refine bind_congr fun realization => bind_congr fun ⟨xw, state⟩ => ?_
-    have h : ∃ wit, (xw.1.1, wit) ∈ relation := ⟨xw.1.2, xw.property.1⟩
-    have hWitness : witness xw.1.1 = xw.1.2 := by
+    have h : ∃ wit, (xw.val.1, wit) ∈ relation := ⟨xw.val.2, xw.property.1⟩
+    have hWitness : witness xw.val.1 = xw.val.2 := by
       simpa only [witness, dite_eq_left h] using hUnique _ _ _ h.choose_spec xw.property.1
     simp [simulator, hWitness, simulateQ_map, hNoop]
   rw [hExp, discreteTVDist.self, ENNReal.ofReal_zero]

@@ -24,7 +24,7 @@ open Finset
 
 namespace Fin
 
-def addCast {n : ℕ} (m : ℕ) (i : Fin n) : Fin (m + n) := ⟨i, Nat.lt_add_left m i.2⟩
+def addCast {n : ℕ} (m : ℕ) (i : Fin n) : Fin (m + n) := ⟨i, Nat.lt_add_left m i.isLt⟩
 
 section BigOperators
 

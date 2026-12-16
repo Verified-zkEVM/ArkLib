@@ -74,7 +74,7 @@ example :
       decide
   · have hchoose : Nat.choose 3 (i + 2) = 0 := Nat.choose_eq_zero_of_lt (by omega)
     have hi0 : i ≠ 0 := by omega
-    have hi1 : 1 ≠ i := by omega
+    have hi1 : i ≠ 1 := by omega
     simp [hasseCoeffAt_apply, hasseDeriv_monomial, hchoose, coeff_one, coeff_X,
       hi0, hi1]
 
@@ -120,7 +120,7 @@ example :
     · norm_num [hasseCoeffAt_apply, hasseDeriv_monomial, coeff_add, coeff_X]
   · have hchoose : Nat.choose 4 (i + 3) = 0 := Nat.choose_eq_zero_of_lt (by omega)
     have hi0 : i ≠ 0 := by omega
-    have hi1 : 1 ≠ i := by omega
+    have hi1 : i ≠ 1 := by omega
     simp [hasseCoeffAt_apply, hasseDeriv_monomial, hchoose, coeff_C, coeff_X,
       hi0, hi1]
 
@@ -147,7 +147,7 @@ example :
         norm_num [hasseCoeffAt_apply, hasseDeriv_monomial, coeff_add, coeff_X]
     · have hchoose : Nat.choose 4 (i + 3) = 0 := Nat.choose_eq_zero_of_lt (by omega)
       have hi0 : i ≠ 0 := by omega
-      have hi1 : 1 ≠ i := by omega
+      have hi1 : i ≠ 1 := by omega
       simp [hasseCoeffAt_apply, hasseDeriv_monomial, hchoose, coeff_C,
         coeff_X, hi0, hi1]
   rw [htail, smul_eq_C_mul, mul_add]

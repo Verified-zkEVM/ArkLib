@@ -72,8 +72,8 @@ theorem RS_exists_bivariate_AB_of_goodCoeffs_card_gt
       (RS_exists_kernelVec_BW_homMatrix_of_goodCoeffs_card_gt (deg := deg) (domain := domain)
         (δ := δ) u hdeg hδ S hgood hS)
   rcases hker with ⟨a, b, ha_ne, ha_deg, hb_deg, hMul⟩
-  let A0 : F[X][Y] := ∑ t : Fin (e + 1), Polynomial.monomial t.1 (a t)
-  let B0 : F[X][Y] := ∑ s : Fin (e + deg), Polynomial.monomial s.1 (b s)
+  let A0 : F[X][Y] := ∑ t : Fin (e + 1), Polynomial.monomial t.val (a t)
+  let B0 : F[X][Y] := ∑ s : Fin (e + deg), Polynomial.monomial s.val (b s)
   let A : F[X][Y] := (Polynomial.Bivariate.swap (R := F)) A0
   let B : F[X][Y] := (Polynomial.Bivariate.swap (R := F)) B0
   have hcoeffA0 : ∀ n : ℕ, ∀ hn : n < e + 1, A0.coeff n = a ⟨n, hn⟩ := by
@@ -98,7 +98,7 @@ theorem RS_exists_bivariate_AB_of_goodCoeffs_card_gt
     have hN' : e + 1 ≤ N := Nat.succ_le_of_lt hN
     have hne : ∀ t : Fin (e + 1), (t : ℕ) ≠ N := by
       intro t
-      have ht : (t : ℕ) < N := lt_of_lt_of_le t.2 hN'
+      have ht : (t : ℕ) < N := lt_of_lt_of_le t.isLt hN'
       exact Nat.ne_of_lt ht
     simp [A0, hne]
   have hcoeffB0_big : ∀ N : ℕ, e + deg - 1 < N → B0.coeff N = 0 := by
@@ -112,7 +112,7 @@ theorem RS_exists_bivariate_AB_of_goodCoeffs_card_gt
       simpa [Nat.sub_add_cancel hpos, Nat.add_assoc] using this
     have hne : ∀ t : Fin (e + deg), (t : ℕ) ≠ N := by
       intro t
-      have ht : (t : ℕ) < N := lt_of_lt_of_le t.2 hN'
+      have ht : (t : ℕ) < N := lt_of_lt_of_le t.isLt hN'
       exact Nat.ne_of_lt ht
     simp [B0, hne]
   refine ⟨A, B, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -126,12 +126,12 @@ theorem RS_exists_bivariate_AB_of_goodCoeffs_card_gt
         exact h ⟨t, ht⟩
       simpa using this
     rcases hex with ⟨t0, ht0⟩
-    have hcoeff : A0.coeff t0.1 = a t0 := by
-      simpa using (hcoeffA0 t0.1 t0.2)
+    have hcoeff : A0.coeff t0.val = a t0 := by
+      simpa using (hcoeffA0 t0.val t0.isLt)
     have hA0 : A0 ≠ 0 := by
       intro hzero
       apply ht0
-      have : A0.coeff t0.1 = 0 := by simp [hzero]
+      have : A0.coeff t0.val = 0 := by simp [hzero]
       simpa [hcoeff] using this
     intro hzero
     apply hA0
@@ -204,21 +204,21 @@ theorem RS_exists_bivariate_AB_of_goodCoeffs_card_gt
     rw [hEvalX_B, hEvalX_A]
     have hEq_all :
         ∀ i : ι,
-          (∑ t : Fin (e + 1), a t * (Polynomial.C (domain i) : F[X]) ^ t.1) *
+          (∑ t : Fin (e + 1), a t * (Polynomial.C (domain i) : F[X]) ^ t.val) *
               (Polynomial.C (u 0 i) + Polynomial.X * Polynomial.C (u 1 i))
-            = ∑ s : Fin (e + deg), b s * (Polynomial.C (domain i) : F[X]) ^ s.1 :=
+            = ∑ s : Fin (e + deg), b s * (Polynomial.C (domain i) : F[X]) ^ s.val :=
       (BW_homMatrix_mulVec_eq_zero_iff (ι := ι) (R := F[X]) e deg
           (fun i => (Polynomial.C (domain i) : F[X]))
           (fun i => Polynomial.C (u 0 i) + Polynomial.X * Polynomial.C (u 1 i))
           a b).1 hMul
     have hEvalA :
         Polynomial.Bivariate.evalY (domain i) A0 =
-          ∑ t : Fin (e + 1), a t * (Polynomial.C (domain i) : F[X]) ^ t.1 := by
+          ∑ t : Fin (e + 1), a t * (Polynomial.C (domain i) : F[X]) ^ t.val := by
       classical
       simp [Polynomial.Bivariate.evalY, A0, Polynomial.eval_finsetSum]
     have hEvalB :
         Polynomial.Bivariate.evalY (domain i) B0 =
-          ∑ s : Fin (e + deg), b s * (Polynomial.C (domain i) : F[X]) ^ s.1 := by
+          ∑ s : Fin (e + deg), b s * (Polynomial.C (domain i) : F[X]) ^ s.val := by
       classical
       simp [Polynomial.Bivariate.evalY, B0, Polynomial.eval_finsetSum]
     have hEq_eval :

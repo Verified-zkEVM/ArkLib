@@ -241,11 +241,11 @@ theorem affineHilbertFunction_awayPresentationIdeal_le [Finite σ] (I : Ideal (M
   let L : quotientDegreeLE (awayPresentationIdeal I s) N →ₗ[k]
       (quotientDegreeLE I ((d + 1) * N)).map ι :=
     (((LinearMap.mulLeft k (u ^ N)).comp (awayPresentationEquiv I s).toLinearMap).domRestrict
-      _).codRestrict _ fun x ↦ hmem x.1 x.2
+      _).codRestrict _ fun x ↦ hmem x.val x.property
   have hL : Function.Injective L := by
     intro x y hxy
     have h := congrArg Subtype.val hxy
-    change u ^ N * awayPresentationEquiv I s x.1 = u ^ N * awayPresentationEquiv I s y.1 at h
+    change u ^ N * awayPresentationEquiv I s x.val = u ^ N * awayPresentationEquiv I s y.val at h
     have hu : IsUnit (u ^ N) :=
       (IsLocalization.Away.algebraMap_isUnit (Ideal.Quotient.mk I s)).pow N
     exact Subtype.ext ((awayPresentationEquiv I s).injective (hu.mul_left_cancel h))

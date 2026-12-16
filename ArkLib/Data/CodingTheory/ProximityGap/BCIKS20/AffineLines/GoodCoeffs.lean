@@ -108,8 +108,8 @@ theorem RS_exists_kernelVec_BW_homMatrix_eval_of_relDist_le
   set E : F[X] := ∏ i ∈ D, (Polynomial.X - Polynomial.C (domain i)) with hE
   set Q : F[X] := E * Pz with hQ
   -- Coefficient vectors (truncated to the required degrees)
-  let a : Fin (e + 1) → F := fun t => E.coeff t.1
-  let b : Fin (e + deg) → F := fun s => Q.coeff s.1
+  let a : Fin (e + 1) → F := fun t => E.coeff t.val
+  let b : Fin (e + deg) → F := fun s => Q.coeff s.val
   have hE_monic : E.Monic := by
     -- `E` is a product of monic linear factors
     simpa [hE] using (Polynomial.monic_prod_X_sub_C (b := fun i : ι => domain i) (s := D))
@@ -168,16 +168,16 @@ theorem RS_exists_kernelVec_BW_homMatrix_eval_of_relDist_le
       (a := a) (b := b)).2
   intro i
   -- Convert the coefficient sums into polynomial evaluations
-  have hsum_a : (∑ t : Fin (e + 1), a t * (domain i) ^ t.1) = E.eval (domain i) := by
-    have hfin : (∑ t : Fin (e + 1), a t * (domain i) ^ t.1)
+  have hsum_a : (∑ t : Fin (e + 1), a t * (domain i) ^ t.val) = E.eval (domain i) := by
+    have hfin : (∑ t : Fin (e + 1), a t * (domain i) ^ t.val)
         = ∑ n ∈ Finset.range (e + 1), E.coeff n * (domain i) ^ n := by
       simpa [a] using
         (Fin.sum_univ_eq_sum_range (f := fun n : ℕ => E.coeff n * (domain i) ^ n) (n := e + 1))
     have heval : E.eval (domain i) = ∑ n ∈ Finset.range (e + 1), E.coeff n * (domain i) ^ n :=
       Polynomial.eval_eq_sum_range' (p := E) (n := e + 1) hE_deg_lt (domain i)
     simpa [hfin] using heval.symm
-  have hsum_b : (∑ s : Fin (e + deg), b s * (domain i) ^ s.1) = Q.eval (domain i) := by
-    have hfin : (∑ s : Fin (e + deg), b s * (domain i) ^ s.1)
+  have hsum_b : (∑ s : Fin (e + deg), b s * (domain i) ^ s.val) = Q.eval (domain i) := by
+    have hfin : (∑ s : Fin (e + deg), b s * (domain i) ^ s.val)
         = ∑ n ∈ Finset.range (e + deg), Q.coeff n * (domain i) ^ n := by
       simpa [b] using
         (Fin.sum_univ_eq_sum_range (f := fun n : ℕ => Q.coeff n * (domain i) ^ n) (n := e + deg))
@@ -199,25 +199,25 @@ theorem RS_exists_kernelVec_BW_homMatrix_eval_of_relDist_le
       refine Finset.prod_eq_zero hiD ?_
       simp
     calc
-      (∑ t : Fin (e + 1), a t * (domain i) ^ t.1) * (u 0 i + z * u 1 i)
+      (∑ t : Fin (e + 1), a t * (domain i) ^ t.val) * (u 0 i + z * u 1 i)
           = (E.eval (domain i)) * (u 0 i + z * u 1 i) := by rw [hsum_a]
       _ = 0 := by simp [hE0]
       _ = Q.eval (domain i) := by
             have hmul_eval : Q.eval (domain i) = (E.eval (domain i)) * (Pz.eval (domain i)) := by
               rw [hQ, Polynomial.eval_mul]
             simp [hmul_eval, hE0]
-      _ = ∑ s : Fin (e + deg), b s * (domain i) ^ s.1 := by rw [hsum_b]
+      _ = ∑ s : Fin (e + deg), b s * (domain i) ^ s.val := by rw [hsum_b]
   · -- On agreement positions, `f_i = Pz(ω_i)`
     have hf_eq : (u 0 i + z * u 1 i) = Pz.eval (domain i) := by
       have := hAgree i hiD
       simpa [Pi.add_apply, Pi.smul_apply, smul_eq_mul] using this
     calc
-      (∑ t : Fin (e + 1), a t * (domain i) ^ t.1) * (u 0 i + z * u 1 i)
+      (∑ t : Fin (e + 1), a t * (domain i) ^ t.val) * (u 0 i + z * u 1 i)
           = (E.eval (domain i)) * (u 0 i + z * u 1 i) := by rw [hsum_a]
       _ = (E.eval (domain i)) * (Pz.eval (domain i)) := by simp [hf_eq]
       _ = Q.eval (domain i) := by
             rw [hQ, Polynomial.eval_mul]
-      _ = ∑ s : Fin (e + deg), b s * (domain i) ^ s.1 := by rw [hsum_b]
+      _ = ∑ s : Fin (e + deg), b s * (domain i) ^ s.val := by rw [hsum_b]
 
 
 open scoped BigOperators in
@@ -563,7 +563,7 @@ theorem RS_exists_nonzero_kernelVec_BW_homMatrix_of_goodCoeffs_card_gt
         (ωs := fun i => domain i) (f0 := fun i => u 0 i) (f1 := fun i => u 1 i) (rB i) (cL j))
   have hdegR0 : ∀ i j, (R i j).natDegree = 0 := by
     intro i j
-    have hj : e + 1 ≤ (cR j).1 := by
+    have hj : e + 1 ≤ (cR j).val := by
       simp [cR, m]
     simpa [R, cR, M] using
       (BW_homMatrix_entry_natDegree_eq_zero_of_ge (F := F) (ι := ι) e deg
