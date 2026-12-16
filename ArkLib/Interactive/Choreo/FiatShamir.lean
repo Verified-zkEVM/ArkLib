@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Choreo.Draw
+public import ArkLib.Interactive.Choreo.KnowledgeToPlain
 public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 
 /-!
@@ -119,16 +119,8 @@ theorem rbrKnowledgeSoundnessUsing_of_prEvent_eq {P : PFunctor.{uA, 0}}
       Pr{let x ← draw c}[event x] = Pr{let x ← draw' c}[event x])
     (h : rbrKnowledgeSoundnessUsing roles protocol relIn validOutput draw ε) :
     rbrKnowledgeSoundnessUsing roles protocol relIn validOutput draw' ε := by
-  have hmap : ∀ c {β : Type} (f : challengeSpec roles protocol c → β) (event : β → Prop),
-      Pr{let x ← f <$> draw c}[event x] = Pr{let x ← f <$> draw' c}[event x] := by
-    intro c β f event
-    rw [prEvent_map, prEvent_map]
-    exact hdraw c (fun x => event (f x))
   obtain ⟨F, hF⟩ := h
-  refine ⟨F, fun stmt a next pathPrefix h history => ?_⟩
-  refine le_of_eq_of_le ?_ (hF stmt a next pathPrefix h history)
-  simp only [prefixSampleAt_ofNodes, sampleAt]
-  exact (hmap (spineChallenge roles pathPrefix h) _ _).symm
+  exact ⟨F, F.locallyBounded_of_prEvent_eq hdraw hF⟩
 
 namespace OracleProtocolSpec
 
