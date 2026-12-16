@@ -42,6 +42,8 @@ round computes a polynomial from the committed words at the end of the transcrip
 
 * `KnowledgeStateFunction.locallyBounded_ofBadEvents`: the bad-event state function is
   locally bounded by the errors of bounded bad events.
+* `KnowledgeStateFunction.extractAlong_ofBadEvents`: backward extraction returns the result of
+  the leaf map at the completed transcript.
 * `rbrKnowledgeSoundnessUsing_of_badEvents`: bounded bad events and a leaf map give
   `Interactive.rbrKnowledgeSoundnessUsing`, with the state function `ofBadEvents`.
 * `Verifier.rbrKnowledgeSoundnessUsing_of_badEvents`,
@@ -311,6 +313,38 @@ theorem locallyBounded_ofBadEvents (relIn : StmtIn → Wit → Prop)
     rcases hw with hrel | hsnoc
     · exact absurd (.inl hrel) hnot
     · exact (((bad stmt).occursAt_snoc pathPrefix history ch).mp hsnoc).resolve_left hocc
+
+/-- **The bad-event state function extracts with its leaf map.** Along every transcript, the
+backward extraction of `ofBadEvents relIn validOutput bad leaf hterminal` returns `some` of the
+leaf map at the output witness. -/
+theorem extractAlong_ofBadEvents (relIn : StmtIn → Wit → Prop)
+    (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
+    (bad : StmtIn → BadEventTree roles protocol)
+    (leaf : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Wit)
+    (hterminal : ∀ stmt tr w, validOutput stmt tr w →
+      relIn stmt (leaf stmt tr w) ∨ (bad stmt).Occurs tr)
+    (stmt : StmtIn) (tr : Generic.Transcript roles protocol) (w : W stmt tr) :
+    (ofBadEvents relIn validOutput bad leaf hterminal).extractAlong stmt tr w =
+      some (leaf stmt tr w) := by
+  let K := ofBadEvents relIn validOutput bad leaf hterminal
+  have aux (t : FreeM P Unit) (path : Cursor.Spine protocol t)
+      (hist : PartialTranscriptAt roles path) (rest : Generic.Transcript roles t)
+      (w : W stmt (PartialTranscriptAt.completeWith roles path hist rest)) :
+      K.extractFrom stmt path hist rest w =
+        leaf stmt (PartialTranscriptAt.completeWith roles path hist rest) w := by
+    induction t with
+    | pure => rfl
+    | lift_bind a next ih =>
+      obtain ⟨y, rest⟩ := rest
+      exact ih _ _ (PartialTranscriptAt.snoc roles path hist y) rest w
+  have key : ∀ (tr' : Generic.Transcript roles protocol) (_ : tr' = tr) (w' : W stmt tr'),
+      HEq w' w → leaf stmt tr' w' = leaf stmt tr w := by
+    rintro _ rfl w' hw
+    rw [eq_of_heq hw]
+  have e := PartialTranscriptAt.completeWith_root roles tr
+  exact congrArg some
+    ((aux protocol (.root protocol) ⟨⟩ tr (cast (congrArg (W stmt) e.symm) w)).trans
+      (key _ e _ (cast_heq _ _)))
 
 end KnowledgeStateFunction
 
