@@ -125,71 +125,95 @@ fold. For `k = 0` the chart is the identity.
 General weights with a degree in the claimed value (ACFY24's `ŵ`) and masked claims for zero
 knowledge are later extensions.
 
-## 4. Transcript layer: stage scripts
+## 4. Transcript layer
 
-Each stage is an `OracleScript` in the `protocol` notation of D15, with `eval_*` lemmas, over a
-common round state: the level, the challenges so far, the running claim, the pending reads, and
-the old and new oracles.
+Each stage is an `OracleScript` in D15's `protocol` notation. Its statement type records the
+public data needed at that point. The oracle bundle and prover witness are separate arguments.
+A completeness invariant can depend on the input statement, the oracle data and the witness.
 
-| Stage | Nodes | Parameter |
+| Stage | Moves | Statement change |
 |---|---|---|
-| `foldRound R` | pre-challenge, message (codec), challenge | folding round |
-| `commit` | oracle, overflow message | next evaluable code |
-| `oodBlock P s` | challenge tuple, answer tuple | out-of-domain sample |
-| `oodSeq P s` | `s` × (challenge, answer) | out-of-domain sample |
-| `positions S` | challenge | position sampler |
-| `reply Q` | message | expected symbols; introductory quadratic (Flock, PR 9) |
-| `batchSeed B` | challenge | batching schedule |
-| `readColumns` | verifier queries | virtual fold of the read columns |
-| `finalMessage` | message | |
-| `finalCheck` | verifier step, optional challenge | per query or combined |
-| `tail` | `Sumcheck.Summand.sumcheckWith` (`CodecLoop.lean:156`) | codec |
-| `terminal` | verifier step | direct sum or deferred weight |
+| `foldRound` | Pre-challenge, message, challenge | Update the claim and history in `FoldStmt`. |
+| `foldLoop` | Repeat with `repeatDown` | Remove one row bit per round. |
+| `commit` | Oracle message | Keep the statement and add the word to the oracles. |
+| `commitOverflow` | Oracle and clear messages | Commit the low part and publish the high part. |
+| `oodStep`, `oodBlock`, `oodSeq` | One draw, a block or a loop | Append the answer claims. |
+| `positions` | Challenge | Pair the input with the ordered list of positions. |
+| `reply` | Message | Pair the positions with the announced symbols. |
+| `readColumns` | Queries and checks | Append one claim per position to `ReadStmt.claims`. |
+| `batchSeed`, `batchSeedOfList`, `batchSeedFor` | Challenge | Combine the claims into one. |
+| `finalMessage` | Message | Pair the input statement with the public message. |
+| `finalCheck`, `finalCheckBatched*` | Check, optionally with a seed | Return the checked message. |
+| `tail` | Sum-check rounds | Reduce the target and summand to the zero-variable case. |
+| `terminal` | Local check in direct mode | Return the claim and message. |
 
-Every `foldRound` has a pre-challenge node, because `FoldingRound` (#1817) gives every round
-one. Only the equal-degree affine fold draws a real pre-challenge; for the scalar and affine folds
-`PreChal = PUnit`, and each round has one verifier move more than Construction 5.1 and leanVM. The
-node has error zero. A later change makes the pre-challenge optional in `FoldingRound` and drops
-the node where it is `PUnit`. The `reply` stage implements the expected symbols; the introductory
-quadratic of Flock comes with the Flock instance in PR 9.
+Every `foldRound` has a pre-challenge node because `FoldingRound` (#1817) gives every round
+one. Only the equal-degree affine fold draws a nontrivial pre-challenge. For the scalar and
+affine folds `PreChal = PUnit`. This adds one verifier move per round to Construction 5.1 and
+leanVM, with zero error under the fixed-pre-challenge bound. Making the node optional requires
+a change to `FoldingRound`. The reply stage covers expected symbols. The introductory quadratic
+belongs to the planned Flock instance in PR 9.
 
-A system is a list of stages per level, composed with `Choreo` bind and `repeatUp`:
+In an ordinary level, `levelStep` folds, commits, samples out of domain, draws positions,
+optionally receives a reply, reads columns and finally draws the batching seed. Three adapters
+connect the different statements.
 
-```text
-ACFY24 level   = repeat k (foldRound scalar) ; commit ; oodBlock 1 ; positions+seed ; readColumns
-Ligerito level = repeat k (foldRound scalar) ; commit ; positions subset ; reply symbols ;
-                 readColumns ; batchSeed independent
-leanVM level   = repeat k (foldRound affine) ; commit ; oodBlock 1 ; positions+seed ; readColumns
-```
+* `oodStage` starts a `ReadStmt` with the fold history and the folded claim. Each sample adds
+  one claim per answer index. The sequential variant uses `repeatUp`.
+* `replyStage` keeps the history and pending claims and sets the positions and optional expected
+  symbols. The read checks the history length and any announced symbols.
+  `readColumns_perfectlyComplete` preserves all three fields and gives the exact new claim count.
+* `batchStage` checks the fixed arity or chooses a schedule at the actual count. It returns the
+  combined claim with the new word as the sole oracle.
 
-Stages read columns where the specification reads them. The ACFY24 and leanVM sketches above read
-the old word before the decision phase of Construction 5.1, so they are reschedulings in the sense
-of the next sentences. The Ligerito sketch checks the expected symbols against the old rows
-before it draws the batching seed, as its verifier does. In Construction 5.1 the verifier reads
-the old word in the decision phase, and Ligerito's verifier checks the expected symbols before
-batching. Where an instance reads columns at a different point than the paper or the code, it
-states the change as a rescheduling and proves that the transcript and the decision agree with
-the specified order. The positions are sampled on the folded query domain of the old word, which
-stays separate from the domain of the next commitment: Construction 5.1 allows the two to differ.
+Construction 5.1 draws positions and the seed together and reads columns in the decision phase.
+The ordinary level separates the draws and reads between them. `levelStepDeferredRead_decision`
+compares the two orders for an ordinary level, and `ACFY24.deferredWhir_decision` covers the
+ACFY24 instance. Neither theorem covers the generic split or closing transition. The position
+draw uses the folded domain of the old word, which can differ from the next commitment domain.
 
 ## 5. Security layer
 
-Each parameter carries its security properties: a folding round its completeness identity,
-`ClaimSoundness`, `RowDegreeBound`, `NonExceptionalWitnessLift` and mutual-correlated-agreement
-bound; an out-of-domain sample its collision bound (at most `maxCollisions` challenges make a
-pair `AgreeOnWeights`, and `collisionProbBound` for a candidate list); a sampler its miss bound
-for a fixed bad set; a batching schedule its `evasionBound` over the `Reachable` error vectors a
-prover can reach, with `evasionProbBound` as the fraction of the seed space. The
-invariant is the candidate list: for the current oracle, the messages whose encodings agree with
-it on enough columns, each with the running claim. The list holds messages, not codewords, so the
-stage lemmas assume an injective encoder (section 3), and a list bound on the code then bounds
-the list of messages. Each challenge-bearing stage has one
-round-by-round lemma through `Choreo.oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents`, generic
-over its parameter's security properties. A system's theorem is the composition, and its error
-function is built
-with `repeatNodes` and `combineDraw` as `friRbrError` is, with read-back lemmas in the system's own
-terms. Proximity-gap thresholds are hypotheses or per-instance certificates; no instance assumes
-the general capacity conjecture.
+At a level boundary, `wordRel` requires the extracted message to satisfy the running claim and
+to agree with the committed word on enough whole columns. The candidate list contains messages.
+For a product encoding, `ListBoundCert.card_candidates_le` bounds its size by unique decoding
+or by the Johnson bound. Each backward fold can lose `R.loss` agreeing columns.
+
+The stage interface includes the input and output relations, a knowledge state function with
+an executable extractor, a read-back lemma and a local error bound. A bad-event tree specifies
+which challenges can invalidate a backward step. The standalone round-by-round theorems expose
+the resulting bounds. The level proofs compose the state functions with
+`bindKnowledgeStateFunction`, retaining the extractors.
+
+* `levelStepKnowledgeStateFunction` joins `levelFoldKnowledgeStateFunction`,
+  `commitKnowledgeStateFunction` and the ordinary read phase. The fold uses
+  `foldLoopKnowledgeStateFunction`. Each round bounds exceptional challenges and the chance
+  that a false claim passes for any candidate.
+* `readPhaseKnowledgeStateFunction` joins `oodStageKnowledgeStateFunction`,
+  `positionsKnowledgeStateFunction`, `replyStageKnowledgeStateFunction`, the column proof
+  and `batchStageKnowledgeStateFunction`. Only the sample output and position input allow
+  `MultiCandidate`. Two candidates satisfying all sample claims imply a collision. With no
+  samples the list bound must be at most one. The position output requires an actual candidate
+  agreeing at the sampled positions. A unique far candidate incurs the sampler's miss bound.
+  The ordinary column proof uses `readColumnsKnowledgeStateFunction`. By
+  `readOutRel_eq_batchInRel`, the candidate must satisfy all pending claims before batching.
+  The batching bound sums the zero-evasion error over candidates with reachable error vectors.
+* `overflowStepKnowledgeStateFunction` composes padding, supported folds and the buffer
+  restriction with `commitOverflowKnowledgeStateFunction` and
+  `overflowSuffixKnowledgeStateFunction`. The suffix uses the same read phase with
+  `overflowReadKnowledgeStateFunction` to subtract the public high part from each column.
+* `closeStageKnowledgeStateFunction` composes padding, supported folds, publication of the
+  supported coefficients and `closeSuffixKnowledgeStateFunction`. The suffix checks sampled
+  columns against the public message. `closeEndKnowledgeStateFunction` handles the optional
+  Sum-check tail and the direct or deferred terminal claim.
+
+`whirLevelsKnowledgeStateFunction` joins the ordinary and split transitions.
+`whirKnowledgeStateFunction` attaches the close. The local bounds combine with `combineDraw`
+and the loop error functions in `whir_rbrKnowledgeSoundness`. The extractor works backwards
+from the published coefficients through the folds.
+`whirKnowledgeStateFunction_extractAlong` identifies it with `whirExtract`. The proximity-gap
+bounds are hypotheses or per-instance certificates. No instance assumes the general capacity
+conjecture.
 
 ## 6. Outside the opening
 
@@ -276,6 +300,13 @@ description in #1753 predates the switch of leanVM to plain WHIR.
    bound). Instances: the scalar fold and two affine folds with overflow. A fold with overflow
    drops no coefficient while the rows satisfy `RowsSupportLT`; the monomial basis uses the shift
    `MulX.monomial`.
+
+   **Overflow padding.** `OverflowSpec.padding` defaults to `.randomized`. The affine folds
+   can fail the partial-width `SupportedLift` premise of `.direct`. Only `.randomized` asks
+   for the full-width lift that these folds satisfy. Before folding, the verifier draws a seed
+   to batch the input claim with one zero constraint for each of the `N` padding coordinates.
+   The powers schedule gives error `N / |F|` per candidate. The level charges
+   `batchError L.padBatch P.padList` once. No current instance uses an overflow transition.
 3. **Claims.** Claims are linear, with executable weights, and a final weight can be returned to
    the caller instead of evaluated. For linear weights, ACFY24's constrained code is read back
    exactly on smooth domains of size `2 ^ n` with `c ≤ n` (section 3). No surveyed system uses a weight that is nonlinear in the claimed value,

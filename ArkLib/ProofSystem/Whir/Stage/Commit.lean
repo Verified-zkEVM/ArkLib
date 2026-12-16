@@ -56,6 +56,8 @@ to commit such a message.
 
 ## Main statements
 
+* `Whir.appendEquiv_symm_eq_lowPart_highPart`: `lowPart` and `highPart` are the two components of
+  `(Fin.appendEquiv n ℓ).symm`.
 * `Whir.commit_perfectlyComplete`: the oracle that the prover sends is the interleaved word of its
   message.
 * `Whir.eval_commitOverflow`: the stage makes no check and outputs the statement with the high
