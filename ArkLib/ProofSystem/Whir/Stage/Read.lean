@@ -41,6 +41,8 @@ own domain, which these stages never mention.
   reads and folds the columns of the old word, with all input oracles kept.
 * `Whir.readValues`, `Whir.readClaims`: the folded values and their claims.
 * `Whir.AnnouncedOk`: the announced symbols, if any, are the folded values.
+* `Whir.ReadOk`: the honest read relation. The old word is consistent with the message, the
+  pending claims hold, and the announced symbols, if any, are the encodings of the message.
 * `Whir.checkAnnounced`, `Whir.announcedChecks`: the check of the announced symbols, which the
   verifier makes only if the prover announced symbols.
 
@@ -222,8 +224,8 @@ theorem eval_readColumns [DecidableEq F] {B : OracleBundle} {W : Type} (R : Fold
 
 /-- **The honest read relation.** The statement has one challenge for each of the `k` row bits, the
 old word `f` has the columns that fold to the encoding of the message `m` under these challenges
-(`FoldingRound.Consistent`), the pending claims
-hold on `m`, and the announced symbols, if any, are the encodings of `m` at the positions. -/
+(`FoldingRound.Consistent`), the pending claims hold on `m`, and the announced symbols, if any,
+are the encodings of `m` at the positions. -/
 def ReadOk (R : FoldingRound F ι c) (dom : ι → F) (C : EvaluableCode F c ι) {k : ℕ}
     (st : ReadStmt R) (f : ι → Fin (2 ^ k) → F) (m : Fin (2 ^ c) → F) : Prop :=
   st.history.length = k ∧ R.Consistent dom C st.history f m ∧ AllHold st.claims m ∧

@@ -23,7 +23,8 @@ Sum-check, and a final claim on the message is evaluated or handed to the caller
   zero claims. `finalCheckBatchedFor B cls` takes the schedule `B cls.length` for the length of
   `cls`, so no claim is dropped or padded.
 * `tail S D C n W` is the Sum-check loop `Sumcheck.Summand.sumcheckWith` of the summand `S` with
-  the codec `C`.
+  the codec `C`, under another name. The codecs are those of D21
+  (`docs/design/interaction-rebuild/D21-sumcheck-codecs.md`).
 * `terminal mode` ends with a final claim on the message. In the direct mode the verifier computes
   the weighted sum itself. In the deferred mode the stage is the identity script: the verifier
   makes no check, and the caller evaluates the weight of the claim in the output statement.
@@ -45,7 +46,6 @@ Sum-check, and a final claim on the message is evaluated or handed to the caller
   `Whir.finalCheckBatchedFor_perfectlyComplete`, `Whir.terminal_perfectlyComplete`: honest runs
   accept.
 * `Whir.tail_eq_sumcheckWith`: the tail is the Sum-check loop, by definition.
-* `Whir.eval_tail`: the tail evaluates as the Sum-check loop on the decoded transcript.
 * `Whir.tail_perfectlyComplete`: the tail is perfectly complete when the codec is lawful.
 
 ## References
@@ -271,9 +271,10 @@ open Sumcheck
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] [Nontrivial R] {deg d : ℕ}
 
-/-- **The Sum-check tail.** The remaining `n` variables of the claim are handled by the Sum-check
-loop of the summand `S` over the grid `D`, with every round polynomial sent through the codec `C`
-(D21). The prover's private state has type `W`. -/
+/-- **The Sum-check tail.** It is the Sum-check loop `Summand.sumcheckWith` under another name:
+the loop of the summand `S` over the grid `D`, with every round polynomial sent through the codec
+`C`, handles the remaining `n` variables of the claim. The prover's private state has type `W`.
+The lemmas of the tail are those of `Summand.sumcheckWith`, through `tail_eq_sumcheckWith`. -/
 def tail (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) (n : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt n) (S.Oracle n) (R × S.Stmt 0) (S.Oracle 0)
       (C.sumcheckProtocolSpec n) W W :=
@@ -285,13 +286,6 @@ def tail (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) (n : ℕ) (W : 
 theorem tail_eq_sumcheckWith (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) (n : ℕ)
     (W : Type) : tail S D C n W = S.sumcheckWith D C n W :=
   rfl
-
-/-- **The tail on a transcript.** It evaluates as the Sum-check loop on the transcript that the
-codec decodes. It is `Summand.eval_sumcheckWith`. -/
-theorem eval_tail (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) (n : ℕ) {W : Type}
-    (c : R × S.Stmt n) (o : (S.Oracle n).Data) (tr : OracleTranscript (C.sumcheckProtocolSpec n)) :
-    (tail S D C n W c).eval o tr = (S.sumcheck D n W c).eval o (C.decodeTranscript D n c.1 tr) := by
-  rw [tail_eq_sumcheckWith, S.eval_sumcheckWith]
 
 /-- **Perfect completeness of the tail**, when the codec is lawful for the grid rule, for every
 invariant that fixing a variable keeps. It is `Summand.sumcheckWith_perfectlyComplete`. -/

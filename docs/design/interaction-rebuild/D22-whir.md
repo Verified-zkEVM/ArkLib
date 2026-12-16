@@ -1,8 +1,10 @@
 # D22. The WHIR family: evaluable codes, stages and compositions
 
-**Status:** Decided: the design choices of section 9 are settled. PR 1 of section 8 (#1802) is
-open and implements only the data layer of section 3. The stage scripts, the security layer and
-the instances (sections 4, 5 and 8) are later work.
+**Status:** Decided: the design choices of section 9 are settled. PRs 1, 2, 4 and 8 of section 8
+are merged (#1802, #1817, #1816 and #1818). A stack of open pull requests adds the stage library of
+section 4 (#1824), the candidate-list invariant and the stage lemmas of section 5 (#1826 and
+#1828), the generic level protocol and its security (#1831), and the ACFY24 and binary-affine
+instances (#1832 and #1833).
 **Implemented by:** PR 1 of section 8 for section 3; PRs 2 to 9 of section 8 for the rest.
 **Scope:** One formalization of WHIR (ACFY24, Construction 5.1) on the interaction layer that also
 states the variants deployed in practice: prime-field WHIR over a plain monomial basis, binary-field

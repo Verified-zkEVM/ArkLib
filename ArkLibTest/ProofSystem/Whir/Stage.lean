@@ -1054,13 +1054,6 @@ info: 'Whir.eval_oodSeq' depends on axioms:
 #print axioms Whir.eval_oodSeq
 
 /--
-info: 'Whir.eval_tail' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.eval_tail
-
-/--
 info: 'Whir.eval_commitOverflow' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/

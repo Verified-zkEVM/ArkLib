@@ -21,7 +21,7 @@ position.
 
 A folding round pairs the claim with the challenges drawn so far, since reading a column of the
 old word later needs them. Folding the column of the honest word by the same challenges gives the
-value of the folded message at that position when the folding round is complete at every level
+encoding of the folded message at that position when the folding round is complete at every level
 (`FoldingRound.Complete`), the history has `k` challenges, the rows of the message are supported
 below `D`, and the headroom `D + k * growth ≤ 2 ^ c` holds
 (`FoldingRound.consistent_interleavedWord`). Without these conditions the column fold and the
@@ -35,14 +35,17 @@ announced and the pending claims.
   bits, queried one column at a time.
 * `Whir.LinearClaim.cast`, `Whir.castMsg`: the same claim and message with another count of bits.
 * `Whir.AllHold`: every claim of a list holds on a message.
+* `Whir.LinearClaim.zero`: the claim of weight zero and value zero, which holds on every message.
+* `Whir.LinearClaim.nth`: the claim at a position of a list, or the zero claim past its end.
 * `Whir.FoldStmt R n`: the statement of a folding round and loop, a claim on `n` bits with the
-  challenges drawn so far.
+  challenges drawn so far. `Whir.FoldStmt.cast` is the same statement on another count of bits.
 * `Whir.ReadStmt R`: the statement of the read phase of a level.
 
 ## Main statements
 
 * `Whir.LinearClaim.holds_cast`: casting a claim and a message together keeps the claim.
 * `Whir.allHold_append`: the claims of two lists that hold together hold as one list.
+* `Whir.LinearClaim.zero_holds`: the zero claim holds on every message.
 
 ## References
 
