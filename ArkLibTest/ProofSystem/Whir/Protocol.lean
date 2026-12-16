@@ -592,6 +592,12 @@ def transcript : OracleTranscript (whirSpec config) :=
     decide (Id.run (simulateQ coins17 (extract x transcript ()).run) = some message),
     decide ((prog x transcript).run () = some message))
 
+-- The transcript has `whirMoves config` moves, and every path meets `whirChallenges config`
+-- challenges.
+/-- info: (8, 8, 5) -/
+#guard_msgs in
+#eval ((completeSpine oracleRoles transcript).length, whirMoves config, whirChallenges config)
+
 /-- The scalar joint estimate uses a positive cutoff and a fractional miss bound. -/
 noncomputable def fractional : WhirErrors
   | 0 => zeroErrors 0
@@ -904,7 +910,9 @@ info: 'Whir.levelStep_knowledgeTerminal' depends on axioms:
 #check @whir_nonAdaptiveKnowledgeSoundnessWithResources
 #check @whir_nonAdaptiveKnowledgeSoundnessWithResources_le
 #check @whir_srKnowledgeSoundness
+#check @whir_srKnowledgeSoundness_uniform
 #check @whir_fiatShamir_knowledgeSoundness
+#check @whir_fiatShamir_knowledgeSoundness_uniform
 
 /--
 info: 'Whir.levelStep_perfectlyComplete' depends on axioms:
@@ -1222,41 +1230,6 @@ info: 'Whir.budgetAtMost_whirMeasuredStages' depends on axioms:
 #print axioms Whir.budgetAtMost_whirMeasuredStages
 
 /--
-info: 'Whir.plainBad_occurs' depends on axioms:
-[propext]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.plainBad_occurs
-
-/--
-info: 'Whir.plainBad_bounded' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.plainBad_bounded
-
-/--
-info: 'Whir.whirPlain_terminal' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.whirPlain_terminal
-
-/--
-info: 'Whir.whirPlainKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.whirPlainKnowledgeStateFunction_extractAlong
-
-/--
-info: 'Whir.whirPlainKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.whirPlainKnowledgeStateFunction_locallyBounded
-
-/--
 info: 'Whir.run_whirSRExtractor' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
@@ -1290,6 +1263,55 @@ info: 'Whir.whir_fiatShamir_knowledgeSoundnessWith' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.whir_fiatShamir_knowledgeSoundnessWith
+
+/--
+info: 'Whir.length_completeSpine_le_whirMoves' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.length_completeSpine_le_whirMoves
+
+/--
+info: 'Whir.card_challengeNodesOn_le_whirChallenges' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.card_challengeNodesOn_le_whirChallenges
+
+/--
+info: 'Whir.whirSRError_le_uniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whirSRError_le_uniform
+
+/--
+info: 'Whir.whirSRError_le_errorSum' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whirSRError_le_errorSum
+
+/--
+info: 'Whir.whirSRError_zero_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whirSRError_zero_le
+
+/--
+info: 'Whir.whir_srKnowledgeSoundness_uniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whir_srKnowledgeSoundness_uniform
+
+/--
+info: 'Whir.whir_fiatShamir_knowledgeSoundness_uniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whir_fiatShamir_knowledgeSoundness_uniform
 
 /-! ## Padded read claims and a one-round Sum-check tail -/
 

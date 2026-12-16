@@ -41,6 +41,9 @@ can run Sum-check on the low coefficients before its terminal check.
   `Whir.whirStraightLineProgram` (`Protocol/MeasuredKnowledge.lean`): the measured extractor.
 * `Whir.whirSRExtractor`, `Whir.whirFiatShamirExtractor` (`Protocol/MeasuredKnowledge.lean`):
   extraction from a completed view or a verifier log.
+* `Whir.whirMoves`, `Whir.whirChallenges` (`Protocol/Security.lean`): the number of moves of every
+  transcript and of challenges on every path.
+* `Whir.whirSRError` (`Protocol/MeasuredKnowledge.lean`): the state-restoration error.
 
 ## Main statements
 
@@ -51,7 +54,8 @@ can run Sum-check on the low coefficients before its terminal check.
 * `Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources`,
   `Whir.whir_srKnowledgeSoundnessWithResources` and
   `Whir.whir_fiatShamir_knowledgeSoundnessWithResources` bound the error and cost of the
-  named extractors.
+  named extractors. The state-restoration and Fiat–Shamir error at query budget `Q` is `Q` times
+  the largest node error plus the largest sum of node errors along a path.
 
 ## References
 
