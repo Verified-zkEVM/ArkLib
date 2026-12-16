@@ -38,16 +38,16 @@ when it compiles the extractor.
 ## Main definitions
 
 * `Whir.whirInRel`, `Whir.whirOutRel`: the input and output relations.
-* `Whir.closeEndEvents`, `Whir.tailError`: bad transitions and errors of the optional tail.
+* `Whir.closeEndKnowledgeStateFunction` and `Whir.tailError` describe the optional tail.
 * `Whir.CloseBounds`, `Whir.CloseSecurity`: the bounds and hypotheses of the closing stage.
-* `Whir.closeBadEvents`, `Whir.closeExtract`, `Whir.closeStageKnowledgeStateFunction`: the state
-  function of the closing stage.
+* `Whir.closeStageKnowledgeStateFunction` composes the closing checks and extracts with
+  `Whir.closeExtract`.
 * `Whir.Levels.Bounds`, `Whir.Levels.outThr`, `Whir.Levels.Secure`: the bounds and hypotheses of a
   telescope.
 * `Whir.whirLevelsKnowledgeStateFunction`, `Whir.whirKnowledgeStateFunction`: the composed state
   functions.
 * `Whir.closeRbrError`, `Whir.whirLevelsRbrError`, `Whir.whirRbrError`: the errors, node by node.
-* `Whir.closeErrorSum`, `Whir.whirLevelsErrorSum`, `Whir.whirErrorSum`: their sums along a path.
+* `Whir.closeErrorSum`, `Whir.whirLevelsErrorSum`, `Whir.whirErrorSum`: bounds on their path sums.
 * `Whir.levelMoves`, `Whir.overflowMoves`, `Whir.closeMoves`, `Whir.whirLevelsMoves`,
   `Whir.whirMoves`: the number of moves of every transcript, by stage.
 * `Whir.levelChallenges`, `Whir.overflowChallenges`, `Whir.closeChallenges`,
@@ -88,26 +88,6 @@ open scoped ENNReal NNReal
 section Levels
 
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
-
-/-- Uniform local bounds compose when the suffix sampler can vary with the prefix path. -/
-private theorem boundedUniform_bind {In Mid Out : OracleBundle} {X Y Z P Q R A B C : Type}
-    {p q : OracleProtocolSpec} (s : Choreo.OracleScript X In Y Mid p P Q)
-    (t : Choreo.OracleScript Y Mid Z Out q Q R) {r : X × In.Data → A → Prop}
-    {m : Y × Mid.Data → B → Prop} {z : Z × Out.Data → C → Prop}
-    {G : (oracleVerifier s).KnowledgeStateFunction (W := fun _ _ => B) r (fun _ _ => m)}
-    {H : (oracleVerifier t).KnowledgeStateFunction (W := fun _ _ => C) m (fun _ _ => z)}
-    {e : ChallengeNode oracleRoles p → ℝ≥0∞} {f : ChallengeNode oracleRoles q → ℝ≥0∞}
-    (hg : ∀ u : HasUniformChallenges p, KnowledgeStateFunction.LocallyBounded G
-      ⟨u.uniform.draw⟩ e)
-    (hh : ∀ u : HasUniformChallenges q, KnowledgeStateFunction.LocallyBounded H
-      ⟨u.uniform.draw⟩ f)
-    (u : UniformChallenges (p.append fun _ => q)) :
-    KnowledgeStateFunction.LocallyBounded (bindKnowledgeStateFunction s t G H)
-      ⟨u.draw⟩ (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p (fun _ => q) e fun _ => f) := by
-  obtain ⟨v, w, rfl⟩ := split_uniform p q u
-  rw [UniformChallenges.draw_append]
-  exact locallyBounded_bindPathKnowledgeStateFunction (p₂ := fun _ => q)
-    s (fun _ => t) _ _ G (fun _ => H) _ _ (hg ⟨v⟩) fun path => hh ⟨w path⟩
 
 /-- **The bounds of a telescope** from the threshold `Ain` of the first word: for each level, the
 threshold of its new word and its bounds. -/
@@ -308,12 +288,12 @@ theorem whirLevelsKnowledgeStateFunction_locallyBounded {D Df : FinDomain} {k kf
     cases spine
   | cons L rest ih =>
     intro u Ain Ps es hs
-    exact boundedUniform_bind (levelStep L) (whirLevels rest)
+    exact locallyBounded_bindKnowledgeStateFunction_uniform (levelStep L) (whirLevels rest)
       (fun _ => levelStepKnowledgeStateFunction_locallyBounded L Ps.2.1 (es 0) hs.1)
       (fun v => @ih v _ Ps.2.2 _ hs.2) u.uniform
   | overflow L rest ih =>
     intro u Ain Ps es hs
-    exact boundedUniform_bind (overflowStep L) (whirLevels rest)
+    exact locallyBounded_bindKnowledgeStateFunction_uniform (overflowStep L) (whirLevels rest)
       (fun _ => overflowStepKnowledgeStateFunction_locallyBounded L Ps.2.1 (es 0) hs.1)
       (fun v => @ih v _ Ps.2.2 _ hs.2) u.uniform
 
@@ -406,7 +386,7 @@ noncomputable def whirRbrError (W : WhirSpec F D k C) (P : WhirBounds W A) (es :
     (fun _ => closeSpec W.close) (whirLevelsRbrError W.levels A P.levels (es ∘ Nat.succ))
     fun _ => closeRbrError W.close P.close (es 0)
 
-/-- **The sum of the errors of WHIR**: the errors of the levels and of the closing stage. -/
+/-- The level and closing budgets together bound the error along every path. -/
 noncomputable def whirErrorSum (W : WhirSpec F D k C) (P : WhirBounds W A) (es : WhirErrors) :
     ℝ≥0∞ :=
   whirLevelsErrorSum W.levels A P.levels (es ∘ Nat.succ) + closeErrorSum W.close P.close (es 0)
@@ -429,7 +409,7 @@ theorem whirKnowledgeStateFunction_locallyBounded (W : WhirSpec F D k C)
     KnowledgeStateFunction.LocallyBounded
       (whirKnowledgeStateFunction W P es.mark hsec.terminal)
       ⟨uniformDraw (whirSpec W)⟩ (whirRbrError W P es) := by
-  exact boundedUniform_bind (whirLevels W.levels) (closeStage W.close)
+  exact locallyBounded_bindKnowledgeStateFunction_uniform (whirLevels W.levels) (closeStage W.close)
     (fun _ => whirLevelsKnowledgeStateFunction_locallyBounded W.levels A
       P.levels (es ∘ Nat.succ) hsec.levels)
     (fun _ => closeStageKnowledgeStateFunction_locallyBounded W.close P.close (es 0) hsec.close) _

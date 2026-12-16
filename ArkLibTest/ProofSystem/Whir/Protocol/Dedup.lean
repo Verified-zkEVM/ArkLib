@@ -256,6 +256,41 @@ info: 'WhirProtocolTest.Dedup.error_lt_one' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms error_lt_one
 
+/--
+info: 'Whir.oodStage_oracles' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.oodStage_oracles
+
+/--
+info: 'Whir.replyStageKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.replyStageKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Whir.seedClaims_eq' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.seedClaims_eq
+
+/--
+info: 'Whir.batchStageKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.batchStageKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Whir.batchStageKnowledgeStateFunction_boundedAt' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.batchStageKnowledgeStateFunction_boundedAt
+
 end WhirProtocolTest.Dedup
 
 /-! ## Count-dependent sampling and batching guarantees -/
@@ -275,18 +310,18 @@ info: 'Whir.replyStage_honest' depends on axioms:
 #print axioms Whir.replyStage_honest
 
 /--
-info: 'Whir.oodStage_spec' depends on axioms:
+info: 'Whir.oodStageKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.oodStage_spec
+#print axioms Whir.oodStageKnowledgeStateFunction_extractAlong
 
 /--
-info: 'Whir.oodStage_bounded' depends on axioms:
+info: 'Whir.oodStageKnowledgeStateFunction_locallyBounded' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.oodStage_bounded
+#print axioms Whir.oodStageKnowledgeStateFunction_locallyBounded
 
 /--
 info: 'Whir.oodStageError_sum_le' depends on axioms:
@@ -296,11 +331,18 @@ info: 'Whir.oodStageError_sum_le' depends on axioms:
 #print axioms Whir.oodStageError_sum_le
 
 /--
-info: 'Whir.boundedUniform_repeat' depends on axioms:
+info: 'Whir.readPhaseError_sum_le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.boundedUniform_repeat
+#print axioms Whir.readPhaseError_sum_le
+
+/--
+info: 'Whir.readPhaseKnowledgeStateFunction_boundedAt' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.readPhaseKnowledgeStateFunction_boundedAt
 
 /--
 info: 'Whir.LevelPrefix.claims_length' depends on axioms:

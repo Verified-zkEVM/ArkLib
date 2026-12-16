@@ -10,7 +10,7 @@ import Mathlib.Algebra.Field.ZMod
 /-!
 # Joint agreement certificates for WHIR
 
-These tests of `ArkLib.ProofSystem.Whir.Protocol.FoldJoint` and
+These tests of the cutoff split of `ArkLib.ProofSystem.Whir.Security.Fold` and
 `ArkLib.ProofSystem.Whir.Protocol.LevelSecurity` use the equal-degree affine round over
 `ZMod 17` with full agreement on all 17 points. The even row is zero and the odd row is
 the identity. Every pair of challenges is exceptional after a zero pre-challenge.
@@ -131,6 +131,132 @@ theorem local_bound (x : FoldStmt R (1 + 1) × (wordSlot K K 1).bundle.Data)
   · intro j hj y
     obtain rfl : j = 0 := by omega
     exact unique _ _
+
+/--
+info: 'Whir.foldTo_cons' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.foldTo_cons
+
+/--
+info: 'Whir.split_stages' depends on axioms:
+[propext]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.split_stages
+
+/--
+info: 'Whir.boundedUniform_append' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.boundedUniform_append
+
+/--
+info: 'Interactive.Choreo.Public.oracleAccepts_claim' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.Public.oracleAccepts_claim
+
+/--
+info: 'Interactive.Choreo.oracleAccepts_claim' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.oracleAccepts_claim
+
+/--
+info: 'Interactive.Choreo.uniform_next' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.uniform_next
+
+/--
+info: 'Interactive.Choreo.split_uniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.split_uniform
+
+/--
+info: 'Interactive.Choreo.boundedAt_bindPathKnowledgeStateFunction' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.boundedAt_bindPathKnowledgeStateFunction
+
+/--
+info: 'Interactive.Choreo.bindPathKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.bindPathKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Interactive.Choreo.bindKnowledgeStateFunction_extractAlong_split' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.bindKnowledgeStateFunction_extractAlong_split
+
+/--
+info: 'Interactive.Choreo.boundedAt_bindKnowledgeStateFunction_uniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.boundedAt_bindKnowledgeStateFunction_uniform
+
+/--
+info: 'Interactive.Choreo.locallyBounded_bindKnowledgeStateFunction_uniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.locallyBounded_bindKnowledgeStateFunction_uniform
+
+/--
+info: 'Interactive.Choreo.locallyBounded_repeatDownKnowledgeStateFunction_anyUniform'
+depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.locallyBounded_repeatDownKnowledgeStateFunction_anyUniform
+
+/--
+info: 'Interactive.Choreo.boundedAt_badEventsKnowledgeStateFunction' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.boundedAt_badEventsKnowledgeStateFunction
+
+/--
+info: 'Interactive.KnowledgeStateFunction.extractAlong_comapFamily' does not depend on any axioms
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.KnowledgeStateFunction.extractAlong_comapFamily
+
+/--
+info: 'Interactive.KnowledgeStateFunction.BoundedAt.append' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.KnowledgeStateFunction.BoundedAt.append
+
+/--
+info: 'Interactive.OracleVerifier.boundedAt_appendKnowledgeStateFunction' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.OracleVerifier.boundedAt_appendKnowledgeStateFunction
+
+/--
+info: 'Interactive.KnowledgeStateFunction.boundedAt_ofBadEvents' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.KnowledgeStateFunction.boundedAt_ofBadEvents
 
 end WhirProtocolTest.Joint
 

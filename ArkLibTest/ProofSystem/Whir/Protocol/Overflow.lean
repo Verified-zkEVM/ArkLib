@@ -393,8 +393,8 @@ info: 'Whir.overflow_trim_word' depends on axioms:
 #print axioms Whir.overflow_trim_word
 
 /--
-info: 'Whir.overflowBadEvents_bounded' depends on axioms:
+info: 'Whir.overflowSuffixKnowledgeStateFunction_boundedAt' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.overflowBadEvents_bounded
+#print axioms Whir.overflowSuffixKnowledgeStateFunction_boundedAt

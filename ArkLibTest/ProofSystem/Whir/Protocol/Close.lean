@@ -245,11 +245,11 @@ info: 'Whir.close_trim_word' depends on axioms:
 #print axioms Whir.close_trim_word
 
 /--
-info: 'Whir.closeStage_knowledgeTerminal' depends on axioms:
+info: 'Whir.closeSuffixKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.closeStage_knowledgeTerminal
+#print axioms Whir.closeSuffixKnowledgeStateFunction_extractAlong
 
 /--
 info: 'WhirProtocolTest.AffineClose.complete' depends on axioms:

@@ -916,25 +916,25 @@ info: 'Whir.WhirSecurity.terminal' depends on axioms:
 #print axioms Whir.WhirSecurity.terminal
 
 /--
-info: 'Whir.foldLoop_lift' depends on axioms:
+info: 'Whir.foldLoop_extractAlong' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.foldLoop_lift
+#print axioms Whir.foldLoop_extractAlong
 
 /--
-info: 'Whir.foldLoop_word' depends on axioms:
+info: 'Whir.levelFoldKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.foldLoop_word
+#print axioms Whir.levelFoldKnowledgeStateFunction_extractAlong
 
 /--
-info: 'Whir.levelStep_knowledgeTerminal' depends on axioms:
+info: 'Whir.readPhaseKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.levelStep_knowledgeTerminal
+#print axioms Whir.readPhaseKnowledgeStateFunction_extractAlong
 
 #check @levelStep_perfectlyComplete
 #check @whir_perfectlyComplete
@@ -1159,11 +1159,11 @@ info: 'Whir.overflowStep_perfectlyComplete' depends on axioms:
 #print axioms Whir.overflowStep_perfectlyComplete
 
 /--
-info: 'Whir.overflowStep_knowledgeTerminal' depends on axioms:
+info: 'Whir.overflowSuffixKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.overflowStep_knowledgeTerminal
+#print axioms Whir.overflowSuffixKnowledgeStateFunction_extractAlong
 
 /--
 info: 'Whir.overflowExtract_commit' depends on axioms:
@@ -1208,18 +1208,18 @@ info: 'Whir.closeEnd_perfectlyComplete' depends on axioms:
 #print axioms Whir.closeEnd_perfectlyComplete
 
 /--
-info: 'Whir.closeEndEvents_bounded' depends on axioms:
+info: 'Whir.closeEndKnowledgeStateFunction_locallyBounded' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.closeEndEvents_bounded
+#print axioms Whir.closeEndKnowledgeStateFunction_locallyBounded
 
 /--
-info: 'Whir.closeEnd_knowledgeTerminal' depends on axioms:
+info: 'Whir.closeEndKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.closeEnd_knowledgeTerminal
+#print axioms Whir.closeEndKnowledgeStateFunction_extractAlong
 
 /--
 info: 'Whir.tailError_sum_le' depends on axioms:
