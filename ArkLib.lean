@@ -1411,7 +1411,6 @@ public import ArkLib.ProofSystem.Whir.Security
 public import ArkLib.ProofSystem.Whir.Security.Candidates
 public import ArkLib.ProofSystem.Whir.Security.Commit
 public import ArkLib.ProofSystem.Whir.Security.Fold
-public import ArkLib.ProofSystem.Whir.Security.LinearSolve
 public import ArkLib.ProofSystem.Whir.Security.Sample
 public import ArkLib.ProofSystem.Whir.Stage
 public import ArkLib.ProofSystem.Whir.Stage.Commit
@@ -1434,6 +1433,7 @@ public import ArkLib.Security.PermutationProgramming.Oracle
 public import ArkLib.Security.PermutationProgramming.Subdistribution
 public import ArkLib.Security.PermutationProgramming.UniformRestriction
 public import ArkLib.Security.PrivateCoins
+public import ArkLib.ToCompPoly.LinearAlgebra.GaussJordan
 public import ArkLib.ToCompPoly.Multilinear.Basic
 public import ArkLib.ToCompPoly.Multilinear.Collision
 public import ArkLib.ToCompPoly.Multilinear.NestedEvaluationTree

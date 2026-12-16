@@ -28,8 +28,6 @@ Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17` and `ZMod 3`.
   `oodCollision_of_multiCandidate` gives the collision.
 * **The row lift.** The scalar fold has `growth = 0`, so it satisfies `RowLiftCompat` at every
   level (`RowLiftCompat.of_growth_zero`).
-* **Simultaneous elimination.** A row swap, two right-hand sides, a singular system and the
-  measured program test the solver and its arithmetic cost.
 * **The executable fold extractor.** `foldRoundExtract` runs over `ZMod 3`. It returns the unique
   candidate that folds to the target, returns `0` when no candidate does, and takes the threshold
   `A - R.loss` of a fold with positive loss. `foldRoundKnowledgeStateFunction` compiles without
@@ -236,49 +234,6 @@ example : (FoldingRound.scalar F17 (Fin 6) 1).growth = 0 := rfl
 its completeness and `growth = 0`. -/
 theorem scalar_rowLiftCompat (j d : ℕ) : (FoldingRound.scalar F17 (Fin 6) 1).RowLiftCompat E1 j d :=
   FoldingRound.RowLiftCompat.of_growth_zero (FoldingRound.scalar_complete E1 j) rfl
-
-/-! ## Simultaneous elimination -/
-
-namespace Solve
-
-private def A : Fin 2 → Fin 2 → F17 := ![![0, 2], ![3, 1]]
-private def B : Fin 2 → Fin 2 → F17 := ![![4, 5], ![8, 13]]
-private def X : Fin 2 → Fin 2 → F17 := ![![1, 2], ![3, 4]]
-private def singular : Fin 2 → Fin 2 → F17 := ![![1, 2], ![2, 4]]
-
--- The first pivot requires a row swap.
-/-- info: true -/
-#guard_msgs in
-#eval solveLinearMulti A B == some X
-
--- The second pivot is missing, even for a consistent system.
-/-- info: true -/
-#guard_msgs in
-#eval solveLinearMulti singular (0 : Fin 2 → Fin 2 → F17) == none
-
--- The budget covers every coordinate. Both right-hand sides share two inversions.
-/-- info: true -/
-#guard_msgs in
-#eval
-  let P := solveLinearMultiBudgetedProgram F17 2 2
-  let cost := (CompPoly.profileArithmetic (solveLinearMultiProgram A B)).2
-  P.program.run (A, B) == solveLinearMulti A B &&
-    P.program.run (singular, B) == none && cost .inv == 2 &&
-    decide (∀ q, cost q ≤ P.budget q ∧ P.budget q = solveLinearMultiCost 2 2 q)
-
-/-- info: true -/
-#guard_msgs in
-#eval solveLinearMulti (0 : Fin 0 → Fin 0 → F17) (0 : Fin 2 → Fin 0 → F17) == some 0
-
--- A larger triangular system exercises reuse of the materialized columns across pivots.
-/-- info: true -/
-#guard_msgs in
-#eval
-  let L := fun i j : Fin 32 => if j ≤ i then (1 : F17) else 0
-  let sums := fun (_ : Fin 3) (i : Fin 32) => (i.val : F17) + 1
-  solveLinearMulti L sums == some (fun _ _ => 1)
-
-end Solve
 
 /-! ## The executable extractor of a folding round -/
 
@@ -850,31 +805,6 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.ProductEncoding.eq_of_enc_eqOn
-
-/-- info: 'Whir.solveLinearMultiBudgetedProgram' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Whir.solveLinearMultiBudgetedProgram
-
-/-- info: 'Whir.profileArithmetic_solveLinearMultiProgram_le' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Whir.profileArithmetic_solveLinearMultiProgram_le
-
-/-- info: 'Whir.solveLinearMulti_of_singular' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Whir.solveLinearMulti_of_singular
-
-/-- info: 'Whir.solveLinearMultiBudgetedProgram_budget' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Whir.solveLinearMultiBudgetedProgram_budget
-
-/-- info: 'Whir.solveLinearMulti_spec' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Whir.solveLinearMulti_spec
 
 /-- info: 'Whir.foldRound_knowledgeTerminal' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
