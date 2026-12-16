@@ -253,14 +253,14 @@ def deferredClose (D : SmoothCosetFftDomain (k + n) F) (t : ℕ)
 
 /-- The interaction groups the position vector and seed into one challenge at every level. -/
 def deferredSpec : {k c n : ℕ} → ACFY24Params F k c n → OracleProtocolSpec
-  | _, c, _, .close D t _ _ => closeSpec (acfy24CloseSpec (c := c) D t)
+  | _, c, _, .close D t => closeSpec (acfy24CloseSpec (c := c) D t)
   | k, _, n, @ACFY24Params.level _ _ _ k' c' _ n' _ p rest =>
     FreeM.append (pairedSpec F k n k' c' n' p.ood p.queries) fun _ => deferredSpec rest
 
 /-- The paired challenge samples the position vector and the field element independently. -/
 instance deferredSpec.hasUniformChallenges [SampleableType F] :
     {k c n : ℕ} → (P : ACFY24Params F k c n) → HasUniformChallenges (deferredSpec P)
-  | _, c, _, .close D t _ _ => closeSpec.hasUniformChallenges (acfy24CloseSpec (c := c) D t)
+  | _, c, _, .close D t => closeSpec.hasUniformChallenges (acfy24CloseSpec (c := c) D t)
   | k, _, n, @ACFY24Params.level _ _ _ k' c' _ n' _ p rest =>
     @HasUniformChallenges.append (pairedSpec F k n k' c' n' p.ood p.queries)
       (fun _ => deferredSpec rest) inferInstance fun _ => deferredSpec.hasUniformChallenges rest
@@ -273,7 +273,7 @@ def deferredFrom : {k c n : ℕ} → (P : ACFY24Params F k c n) →
       (LinearClaim F (acfy24WhirSpec P).nf × Msg F (acfy24WhirSpec P).nf)
       (wordSlot F (acfy24WhirSpec P).Df.carrier (acfy24WhirSpec P).kf).bundle
       (deferredSpec P) (Msg F (k + c)) (Msg F (acfy24WhirSpec P).nf)
-  | _, _, _, .close D t _ _, _, M, pending => deferredClose D t M pending
+  | _, _, _, .close D t, _, M, pending => deferredClose D t M pending
   | k, _, n, @ACFY24Params.level _ _ _ k' c' _ n' D p rest, B, M, pending =>
     protocol
       input cl
@@ -345,7 +345,7 @@ abbrev Parts (P : ACFY24Params F k c n) :=
 /-- Pair the two draws at each level and keep the entire closing transcript. -/
 def partsEquiv : {k c n : ℕ} → (P : ACFY24Params F k c n) →
     Parts P ≃ OracleTranscript (deferredSpec P)
-  | _, _, _, .close _ _ _ _ =>
+  | _, _, _, .close _ _ =>
     { toFun := fun z => z.2
       invFun := fun z => (⟨⟩, z)
       left_inv := fun _ => rfl
@@ -559,7 +559,7 @@ private theorem eval_from (P : ACFY24Params F k c n)
     (deferredFrom P M pending preview).eval o (partsEquiv P tr) =
       logBefore old.1 (logBefore mid.1 ((closeStage W.close mid.2.1).eval mid.2.2 tr.2)) := by
   induction P generalizing B with
-  | close D t _ _ => exact eval_close D t M pending preview o tr.2
+  | close D t => exact eval_close D t M pending preview o tr.2
   | @level k k' c' n n' D p rest ih =>
     let L := acfy24LevelSpec (c' := c') D rest.domain p.ood p.queries
     let R := whirLevelsSpec (acfy24WhirSpec rest).levels
@@ -673,7 +673,7 @@ abbrev ViewParts (P : ACFY24Params F k c n) :=
 (`pairViews_bijective`). -/
 def pairViews : {k c n : ℕ} → (P : ACFY24Params F k c n) →
     ViewParts P → ViewTranscript (deferredSpec P)
-  | _, _, _, .close _ _ _ _, v => v.2
+  | _, _, _, .close _ _, v => v.2
   | k, _, n, @ACFY24Params.level _ _ _ k' c' _ n' D p rest, v =>
     let L := acfy24LevelSpec (c' := c') D rest.domain p.ood p.queries
     let sp := splitView (levelSpec L) (whirLevelsSpec (acfy24WhirSpec rest).levels) v.1
@@ -730,7 +730,7 @@ def viewLevelEquiv (D : SmoothCosetFftDomain (k + n) F)
 /-- `pairViews` with its inverse, which splits every paired draw again. -/
 def pairViewsEquiv : {k c n : ℕ} → (P : ACFY24Params F k c n) →
     ViewParts P ≃ ViewTranscript (deferredSpec P)
-  | _, _, _, .close _ _ _ _ =>
+  | _, _, _, .close _ _ =>
     { toFun := fun v => v.2
       invFun := fun v => (⟨⟩, v)
       left_inv := fun _ => rfl
@@ -1091,7 +1091,7 @@ private theorem deferredFrom_complete (P : ACFY24Params F k c n) {B : OracleBund
     PerfectlyComplete (deferredFrom P M pending) (PendingRel P.domain M pending)
       closeHonestOut := by
   induction P generalizing B with
-  | close D t _ _ => exact deferredClose_complete D t M pending
+  | close D t => exact deferredClose_complete D t M pending
   | @level k k' c' n n' D p rest ih =>
     rw [deferredFrom]
     rintro ⟨cl, o⟩ m ⟨hchk, hwt, hhold, hword⟩

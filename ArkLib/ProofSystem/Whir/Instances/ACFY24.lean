@@ -72,26 +72,26 @@ decision of the verifier.
   `ArkLib/ProofSystem/Whir/FoldingRound/Scalar.lean` relates the two encodings.
 * **Pre-challenge nodes.** Every scalar round starts with a pre-challenge node of type `PUnit`
   (`scalar_sampleablePreChal`), which [ACFY24] does not have. The node has error zero.
-* **Logged checks.** Two logged checks always pass in this instance. The read stage checks
-  "expected symbols", and the prover of ACFY24 announces none (`AnnouncedOk none`). The batching
-  stage checks "batch arity", and every level batches exactly `1 + s + t` claims.
+* **Logged checks.** The "batch arity" check always passes because every level batches
+  exactly `1 + s + t` claims.
 
 ## Main definitions
 
 * `Whir.ACFY24.acfy24LevelSpec` and `Whir.ACFY24.acfy24CloseSpec`: one level and the closing stage.
-* `Whir.ACFY24.ACFY24Params`: the telescope of smooth domains with the out-of-domain samples, the
-  positions, the thresholds and the list bounds of every word.
+* `Whir.ACFY24.ACFY24Params` specifies the domains, sample counts and query counts.
+* `Whir.ACFY24.ACFY24Cert` specifies a threshold and a list bound for each word of the protocol.
+  The protocol and its completeness theorems take only `ACFY24Params`.
 * `Whir.ACFY24.acfy24WhirSpec` and `Whir.ACFY24.acfy24Whir`: the parameters of the generic
   protocol and the protocol itself.
 * `Whir.ACFY24.acfy24LevelBounds`, `Whir.ACFY24.acfy24CloseBounds` and
-  `Whir.ACFY24.acfy24WhirBounds` give the computable parameters of the extractor.
+  `Whir.ACFY24.acfy24WhirBounds` group the search data and the proof estimates.
 * `Whir.ACFY24.acfy24WhirErrors` gives the scalar agreement and sampling errors for each stage.
 * `Whir.ACFY24.acfy24KnowledgeStateFunction` decodes the rows from agreeing columns.
 * `Whir.ACFY24.acfy24ErrorSum`: the sum of the round-by-round errors, word by word. Its fold
   terms are the worst-case scalar errors `ReedSolomon.scalarMcaError`.
 * `Whir.ACFY24.acfy24FoldBound` and `Whir.ACFY24.acfy24ErrorBound`: the proved bound on one fold
   error, and `acfy24ErrorSum` with every fold error replaced by it.
-* `Whir.ACFY24.ACFY24Params.Secure` requires a list-size certificate (`Whir.ListBoundCert`) for
+* `Whir.ACFY24.ACFY24Cert.Secure` requires a list-size certificate (`Whir.ListBoundCert`) for
   each word and a list bound of at most one after each level without out-of-domain samples.
 * `Whir.ACFY24.smoothPathMap` routes queries to the smooth word for each commitment.
 * `Whir.ACFY24.smoothVerify` runs the verifier over these smooth words.
@@ -103,7 +103,7 @@ decision of the verifier.
 * `Whir.ACFY24.acfy24_perfectlyComplete_constrained`: perfect completeness on the chart of a word
   of the constrained Reed–Solomon code ([ACFY24], Definition 4.5).
 * `Whir.ACFY24.acfy24WhirSecurity`: the hypotheses of the generic security theorem hold under
-  `ACFY24Params.Secure`.
+  `ACFY24Cert.Secure`.
 * `Whir.ACFY24.acfy24FoldErr_le_johnson` and `Whir.ACFY24.acfy24FoldErr_le_unique` bound the fold
   error under a Johnson and a unique-decoding certificate. `Whir.ACFY24.acfy24ErrorSum_le` bounds
   `acfy24ErrorSum` by the closed form `acfy24ErrorBound`.
@@ -225,19 +225,15 @@ structure ACFY24LevelParams : Type where
   ood : ℕ
   /-- The number `t` of positions read. -/
   queries : ℕ
-  /-- The agreement threshold `A` of the old word, in positions of the folded domain. -/
-  thr : ℕ
-  /-- The bound `L` on the candidate lists of the old word at the threshold `A`. -/
-  list : ℕ
 
 /-- WHIR starts from a word with `k` row bits and `c` code bits on a smooth domain of size
-`2 ^ (k + n)`. The constructor `close D t A L` ends with the closing stage on the
-domain `D`, with `t` positions, the threshold `A` and the list bound `L`. The constructor
+`2 ^ (k + n)`. The constructor `close D t` ends with the closing stage on the
+domain `D` with `t` positions. The constructor
 `level D p rest` runs one level from the domain `D` with the parameters `p`, and then `rest` from
 the next smooth domain. -/
 inductive ACFY24Params (F : Type) [Field F] : (k c n : ℕ) → Type
   /-- The closing stage on the smooth domain `D`. -/
-  | close {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (queries thr list : ℕ) :
+  | close {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (queries : ℕ) :
       ACFY24Params F k c n
   /-- One level from the smooth domain `D`, then the parameters `rest` of the next word. -/
   | level {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + n) F) (p : ACFY24LevelParams)
@@ -247,38 +243,49 @@ namespace ACFY24Params
 
 /-- The smooth domain of the first word. -/
 def domain : {k c n : ℕ} → ACFY24Params F k c n → SmoothCosetFftDomain (k + n) F
-  | _, _, _, .close D _ _ _ => D
+  | _, _, _, .close D _ => D
   | _, _, _, .level D _ _ => D
-
-/-- The agreement threshold of the first word. -/
-def thr : {k c n : ℕ} → ACFY24Params F k c n → ℕ
-  | _, _, _, .close _ _ A _ => A
-  | _, _, _, .level _ p _ => p.thr
-
-/-- The list bound of the first word. -/
-def list : {k c n : ℕ} → ACFY24Params F k c n → ℕ
-  | _, _, _, .close _ _ _ L => L
-  | _, _, _, .level _ p _ => p.list
 
 end ACFY24Params
 
-/-- **Each word has a list-size certificate.** Each code fits its folded domain, and each word
-has a certificate (`Whir.ListBoundCert`) for its threshold and list bound at the degree
-`2 ^ c - 1` on the `2 ^ n` points of the folded domain. A level with no out-of-domain points
-requires a list bound of at most one for the next word. -/
-def ACFY24Params.Secure : {k c n : ℕ} → ACFY24Params F k c n → Prop
-  | _, c, n, .close _ _ A L => c ≤ n ∧ ListBoundCert (2 ^ n) (2 ^ c - 1) A L
-  | _, _, _, @ACFY24Params.level _ _ _ k' c' n _ _ p rest =>
-    k' + c' ≤ n ∧ ListBoundCert (2 ^ n) (2 ^ (k' + c') - 1) p.thr p.list ∧
-      (p.ood = 0 → rest.list ≤ 1) ∧ rest.Secure
+/-- A threshold and candidate bound for every word, in the order of the protocol `P`.
+The extractor uses the thresholds. The soundness proof also uses the list bounds. -/
+inductive ACFY24Cert : {k c n : ℕ} → ACFY24Params F k c n → Type
+  /-- The threshold and list bound for the last word. -/
+  | close {k c n : ℕ} {D : SmoothCosetFftDomain (k + n) F} {t : ℕ} (A L : ℕ) :
+      ACFY24Cert (.close (k := k) (c := c) (n := n) D t)
+  /-- The threshold and list bound for the current word, followed by the remaining bounds. -/
+  | level {k k' c' n n' : ℕ} {D : SmoothCosetFftDomain (k + n) F} {p : ACFY24LevelParams}
+      {rest : ACFY24Params F k' c' n'} (A L : ℕ) (cs : ACFY24Cert rest) :
+      ACFY24Cert (.level (k := k) (n := n) D p rest)
 
-/-- Under the hypotheses of soundness, the first word has at most as many code bits as the folded
-domain has bits. -/
-theorem ACFY24Params.Secure.le {k c n : ℕ} {P : ACFY24Params F k c n} (h : P.Secure) :
-    c ≤ n := by
-  cases P with
+namespace ACFY24Cert
+
+variable {k c n : ℕ} {P : ACFY24Params F k c n}
+
+/-- The agreement threshold of the first word, in positions of the folded domain. -/
+def thr : ACFY24Cert P → ℕ
+  | .close A _ | .level A _ _ => A
+
+/-- The list bound of the first word at its agreement threshold. -/
+def list : ACFY24Cert P → ℕ
+  | .close _ L | .level _ L _ => L
+
+/-- Each code fits its folded domain and has a list-size certificate at degree `2 ^ c - 1`.
+After a level without out-of-domain samples the next word has list bound at most one. -/
+def Secure : {k c n : ℕ} → {P : ACFY24Params F k c n} → ACFY24Cert P → Prop
+  | _, c, n, _, .close A L => c ≤ n ∧ ListBoundCert (2 ^ n) (2 ^ c - 1) A L
+  | _, _, _, _, @ACFY24Cert.level _ _ _ k' c' n _ _ p _ A L cs =>
+    k' + c' ≤ n ∧ ListBoundCert (2 ^ n) (2 ^ (k' + c') - 1) A L ∧
+      (p.ood = 0 → cs.list ≤ 1) ∧ cs.Secure
+
+/-- The first word has at most as many code bits as the folded domain has bits. -/
+theorem Secure.le {cs : ACFY24Cert P} (h : cs.Secure) : c ≤ n := by
+  cases cs with
   | close => exact h.1
   | level => exact h.1
+
+end ACFY24Cert
 
 end Params
 
@@ -292,7 +299,7 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
 and a closing stage on the last domain. -/
 def acfy24WhirSpec : {k c n : ℕ} → (P : ACFY24Params F k c n) →
     WhirSpec F ⟨Fin (2 ^ n)⟩ k (foldedCode P.domain c)
-  | k, c, n, .close D t _ _ =>
+  | k, c, n, .close D t =>
     { Df := ⟨Fin (2 ^ n)⟩
       kf := k
       nf := c
@@ -319,7 +326,7 @@ recursion on the parameters. -/
 def acfy24Uniform [SampleableType F] : {k c n : ℕ} → (P : ACFY24Params F k c n) →
     HasUniformChallenges (whirLevelsSpec (acfy24WhirSpec P).levels) ×
       HasUniformChallenges (closeSpec (acfy24WhirSpec P).close)
-  | _, c, _, .close D t _ _ =>
+  | _, c, _, .close D t =>
     (HasUniformChallenges.done, closeSpec.hasUniformChallenges (acfy24CloseSpec (c := c) D t))
   | _, _, _, .level D p rest =>
     (@HasUniformChallenges.append _ _
@@ -357,7 +364,7 @@ def afterFolds {B : OracleBundle} {ι : Type} {c : ℕ} (R : FoldingRound F ι c
 
 /-- The smooth words sent after the input, in commitment order. -/
 def smoothCommitments : {k c n : ℕ} → ACFY24Params F k c n → OracleBundle
-  | _, _, _, .close _ _ _ _ => .empty
+  | _, _, _, .close _ _ => .empty
   | _, _, _, @ACFY24Params.level _ _ _ k' _ _ n' _ _ rest =>
     (smoothBundle F (k' + n')).sum (smoothCommitments rest)
 
@@ -365,7 +372,7 @@ def smoothCommitments : {k c n : ℕ} → ACFY24Params F k c n → OracleBundle
 fiber chart, independently of all earlier or later commitments. -/
 def smoothLevelMaps : {k c n : ℕ} → (P : ACFY24Params F k c n) →
     MessageRoute (smoothCommitments P) (whirLevelsSpec (acfy24WhirSpec P).levels)
-  | _, _, _, .close _ _ _ _ => fun _ => OracleMap.toEmpty _
+  | _, _, _, .close _ _ => fun _ => OracleMap.toEmpty _
   | k, _, n, @ACFY24Params.level _ _ _ k' c' _ n' D p rest =>
     let L := acfy24LevelSpec (c' := c') D rest.domain p.ood p.queries
     let tail := FreeM.append (commitSpec F (Fin (2 ^ n')) k') fun _ =>
@@ -381,7 +388,7 @@ def smoothLevelMaps : {k c n : ℕ} → (P : ACFY24Params F k c n) →
 /-- The closing stage sends a plain message and introduces no new oracle. -/
 def smoothCloseMap {B : OracleBundle} : {k c n : ℕ} → (P : ACFY24Params F k c n) →
     MessageRoute B (closeSpec (acfy24WhirSpec P).close)
-  | k, c, n, .close D t _ _ =>
+  | k, c, n, .close D t =>
     let S := acfy24CloseSpec (c := c) D t
     afterFolds S.R (OracleProtocolSpec.message (Fin (2 ^ c) → F) fun _ =>
       positionsSpec (Fin t → Fin (2 ^ n))) (fun _ => OracleMap.toEmpty B) k
@@ -444,7 +451,7 @@ theorem acfy24CloseComplete {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (
 /-- **The hypotheses of completeness** hold for every choice of parameters. -/
 theorem acfy24_whirComplete : {k c n : ℕ} → (P : ACFY24Params F k c n) →
     WhirComplete (acfy24WhirSpec P) (2 ^ c)
-  | _, c, _, .close D t _ _ => ⟨2 ^ c, rfl, acfy24CloseComplete (c := c) D t⟩
+  | _, c, _, .close D t => ⟨2 ^ c, rfl, acfy24CloseComplete (c := c) D t⟩
   | _, _, _, .level D p rest =>
     have ⟨Dout, hl, hc⟩ := acfy24_whirComplete rest
     ⟨Dout, ⟨_, acfy24LevelComplete D rest.domain p.ood p.queries, hl⟩, hc⟩
@@ -496,27 +503,24 @@ def acfy24LevelBounds {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + n) F)
     (D' : SmoothCosetFftDomain (k' + n') F) (s t A L A' L' : ℕ) :
     LevelBounds (acfy24LevelSpec (c' := c') D D' s t) A A' where
   E := foldedEncoding D (k' + c')
-  d := 2 ^ (k' + c') - 1
-  foldList _ := L
-  listSize := L'
+  estimates := ⟨fun _ => L, L'⟩
 
-/-- The closing extractor uses the full row width and a list bound of `L` at each fold. -/
+/-- The closing extractor uses the full row width. Each fold has list bound `L`. -/
 def acfy24CloseBounds {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (t A L : ℕ) :
     CloseBounds (acfy24CloseSpec (c := c) D t) A where
   E := foldedEncoding D c
-  d := 2 ^ c - 1
-  foldList _ := L
+  estimates := ⟨2 ^ c - 1, fun _ => L⟩
 
-/-- The computable encodings, degrees and list bounds for all WHIR decoding trials. -/
+/-- The encodings and thresholds for extraction, with the estimates for the security proof. -/
 def acfy24WhirBounds : {k c n : ℕ} → (P : ACFY24Params F k c n) →
-    WhirBounds (acfy24WhirSpec P) P.thr
-  | _, c, _, .close D t A L =>
+    (cs : ACFY24Cert P) → WhirBounds (acfy24WhirSpec P) cs.thr
+  | _, _, _, _, @ACFY24Cert.close _ _ _ c _ D t A L =>
     { levels := ()
       close := acfy24CloseBounds (c := c) D t A L }
-  | _, _, _, @ACFY24Params.level _ _ _ _ c' _ _ D p rest =>
-    { levels := ⟨rest.thr, acfy24LevelBounds (c' := c') D rest.domain p.ood p.queries p.thr
-        p.list rest.thr rest.list, (acfy24WhirBounds rest).levels⟩
-      close := (acfy24WhirBounds rest).close }
+  | _, _, _, _, @ACFY24Cert.level _ _ _ _ c' _ _ D p rest A L tail =>
+    { levels := ⟨tail.thr, acfy24LevelBounds (c' := c') D rest.domain p.ood p.queries A
+        L tail.thr tail.list, (acfy24WhirBounds rest tail).levels⟩
+      close := (acfy24WhirBounds rest tail).close }
 
 /-- **The fold error of round `j`** of a word with `c` code bits on the folded domain of `D`,
 with the threshold `A` before `k` folds. It is the scalar mutual correlated agreement error of
@@ -538,13 +542,17 @@ noncomputable def acfy24StageErrors {k n : ℕ} (D : SmoothCosetFftDomain (k + n
   foldErr := acfy24FoldErr D c A
   missErr := acfy24MissErr n t A
 
-/-- Stage zero is the closing stage. The levels occupy indices one and up in protocol order. -/
-noncomputable def acfy24WhirErrors : {k c n : ℕ} → ACFY24Params F k c n → WhirErrors
-  | _, c, _, .close D t A _ => fun _ => acfy24StageErrors D c t A
-  | _, _, _, @ACFY24Params.level _ _ _ k' c' _ _ D p rest => fun
-    | 0 => acfy24WhirErrors rest 0
-    | 1 => acfy24StageErrors D (k' + c') p.queries p.thr
-    | i + 2 => acfy24WhirErrors rest (i + 1)
+/-- The closing stage has its own errors. The levels start at index zero in protocol order. -/
+noncomputable def acfy24WhirErrors : {k c n : ℕ} → (P : ACFY24Params F k c n) →
+    ACFY24Cert P → WhirErrors
+  | _, _, _, _, @ACFY24Cert.close _ _ _ c _ D t A _ =>
+    { close := acfy24StageErrors D c t A
+      levels := fun _ => { foldErr := fun _ => 0, missErr := 0 } }
+  | _, _, _, _, @ACFY24Cert.level _ _ _ k' c' _ _ D p rest A _ tail =>
+    { close := (acfy24WhirErrors rest tail).close
+      levels := fun
+        | 0 => acfy24StageErrors D (k' + c') p.queries A
+        | i + 1 => (acfy24WhirErrors rest tail).levels i }
 
 /-- When the code fits the folded domain and has a certified list bound, the scalar folds
 and independent position queries meet the closing stage's error and list bounds. -/
@@ -605,7 +613,6 @@ theorem acfy24LevelSecurity {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + 
     threshold := h.threshold
     encoding := h.encoding
     dom := h.dom
-    degree := Nat.sub_add_cancel (Nat.two_pow_pos _)
     card := by rw [Fintype.card_fin]; exact Nat.pow_le_pow_right (by decide) hc
     claimSoundness := h.claimSoundness
     mca := h.mca
@@ -622,19 +629,19 @@ theorem acfy24LevelSecurity {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + 
     zeroEvading := BatchSchedule.power_isZeroEvading _
     reachable := fun _ _ _ => trivial }
 
-/-- **The hypotheses of the generic security theorem hold** for parameters that satisfy
-`ACFY24Params.Secure`. -/
-theorem acfy24WhirSecurity {k c n : ℕ} (P : ACFY24Params F k c n) (h : P.Secure) :
-    WhirSecurity (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P) := by
-  induction P with
-  | close D t A L => exact ⟨trivial, acfy24CloseSecurity D t A L h.1 h.2⟩
-  | @level _ _ c' _ n' D p rest ih =>
+/-- A secure certificate establishes the hypotheses of the generic security theorem. -/
+theorem acfy24WhirSecurity {k c n : ℕ} (P : ACFY24Params F k c n)
+    (cs : ACFY24Cert P) (h : cs.Secure) :
+    WhirSecurity (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs) := by
+  induction cs with
+  | @close _ _ _ D t A L => exact ⟨trivial, acfy24CloseSecurity D t A L h.1 h.2⟩
+  | @level _ _ c' _ n' D p rest A L tail ih =>
     have hr := h.2.2.2
-    have hcert : ListBoundCert (2 ^ n') (2 ^ c' - 1) rest.thr rest.list := by
-      cases rest with
+    have hcert : ListBoundCert (2 ^ n') (2 ^ c' - 1) tail.thr tail.list := by
+      cases tail with
       | close => exact hr.2
       | level => exact hr.2.1
-    exact ⟨⟨acfy24LevelSecurity D rest.domain p.ood p.queries p.thr p.list rest.thr rest.list
+    exact ⟨⟨acfy24LevelSecurity D rest.domain p.ood p.queries A L tail.thr tail.list
       h.1 hr.le h.2.1 hcert h.2.2.1, (ih hr).levels⟩, (ih hr).close⟩
 
 /-! ## The errors -/
@@ -660,32 +667,34 @@ private theorem sum_fold_errors {k n : ℕ} (D : SmoothCosetFftDomain (k + n) F)
 errors (`acfy24FoldErrorSum`) and the miss error `(A / 2 ^ n) ^ t` of its positions. Every level
 adds the collision error `C(L', 2) (2 ^ c - 1) ^ s / |F| ^ s` of its `s` out-of-domain points and
 the batching error `L' (s + t) / |F|`, where `L'` is the list bound of the next word. -/
-noncomputable def acfy24ErrorSum : {k c n : ℕ} → ACFY24Params F k c n → ℝ≥0∞
-  | _, c, n, .close D t A L => acfy24FoldErrorSum D c A L + acfy24MissErr n t A
-  | _, _, _, @ACFY24Params.level _ _ _ k' c' n _ D p rest =>
-    acfy24FoldErrorSum D (k' + c') p.thr p.list +
-      ENNReal.ofReal (((rest.list.choose 2 * (2 ^ (k' + c') - 1) ^ p.ood : ℕ) : ℝ) /
+noncomputable def acfy24ErrorSum : {k c n : ℕ} → (P : ACFY24Params F k c n) →
+    ACFY24Cert P → ℝ≥0∞
+  | _, _, _, _, @ACFY24Cert.close _ _ _ c n D t A L =>
+    acfy24FoldErrorSum D c A L + acfy24MissErr n t A
+  | _, _, _, _, @ACFY24Cert.level _ _ _ k' c' n _ D p rest A L tail =>
+    acfy24FoldErrorSum D (k' + c') A L +
+      ENNReal.ofReal (((tail.list.choose 2 * (2 ^ (k' + c') - 1) ^ p.ood : ℕ) : ℝ) /
         (Fintype.card F : ℝ) ^ p.ood) +
-      acfy24MissErr n p.queries p.thr +
-      rest.list * ENNReal.ofReal (((p.ood + p.queries : ℕ) : ℝ) / Fintype.card F) +
-      acfy24ErrorSum rest
+      acfy24MissErr n p.queries A +
+      tail.list * ENNReal.ofReal (((p.ood + p.queries : ℕ) : ℝ) / Fintype.card F) +
+      acfy24ErrorSum rest tail
 
 /-- **The sum of the errors of the generic protocol** is `acfy24ErrorSum`, the sum word by word.
 Its fold terms are worst-case scalar errors. `acfy24ErrorSum_le` bounds them in closed form. -/
-theorem acfy24_whirErrorSum {k c n : ℕ} (P : ACFY24Params F k c n) :
-    whirErrorSum (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P) =
-      acfy24ErrorSum P := by
-  induction P with
+theorem acfy24_whirErrorSum {k c n : ℕ} (P : ACFY24Params F k c n) (cs : ACFY24Cert P) :
+    whirErrorSum (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs) =
+      acfy24ErrorSum P cs := by
+  induction cs with
   | @close k c n D t A L =>
     change 0 + (_ + acfy24MissErr n t A + 0 + 0) = acfy24FoldErrorSum D c A L + _
     rw [zero_add, add_zero, add_zero]
     exact congrArg (· + acfy24MissErr n t A) (sum_fold_errors D c t A L)
-  | @level k k' c' n n' D p rest ih =>
+  | @level k k' c' n n' D p rest A L tail ih =>
     change (levelErrorSum _ (acfy24LevelBounds (c' := c') D rest.domain p.ood p.queries
-      p.thr p.list rest.thr rest.list) (acfy24StageErrors D (k' + c') p.queries p.thr) + _) + _ = _
+      A L tail.thr tail.list) (acfy24StageErrors D (k' + c') p.queries A) + _) + _ = _
     rw [add_assoc, acfy24ErrorSum, ← ih]
-    refine congrArg (· + whirErrorSum (acfy24WhirSpec rest) (acfy24WhirBounds rest)
-      (acfy24WhirErrors rest)) ?_
+    refine congrArg (· + whirErrorSum (acfy24WhirSpec rest) (acfy24WhirBounds rest tail)
+      (acfy24WhirErrors rest tail)) ?_
     simp only [levelErrorSum, acfy24LevelBounds, levelBatchError, acfy24LevelSpec,
       sum_fold_errors, oodStageErrorSum, OutOfDomainSample.collisionProbBound,
       OutOfDomainSample.block_maxCollisions, OutOfDomainSample.powMultilinear,
@@ -696,12 +705,12 @@ theorem acfy24_whirErrorSum {k c n : ℕ} (P : ACFY24Params F k c n) :
     rfl
 
 /-- **The errors along a path** sum to at most `acfy24ErrorSum`. -/
-theorem acfy24_rbrError_sum_le {k c n : ℕ} (P : ACFY24Params F k c n)
+theorem acfy24_rbrError_sum_le {k c n : ℕ} (P : ACFY24Params F k c n) (cs : ACFY24Cert P)
     (path : FreeM.Path (whirSpec (acfy24WhirSpec P))) :
     ∑ c ∈ challengeNodesOn oracleRoles (whirSpec (acfy24WhirSpec P)) path,
-        whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P) c ≤
-      acfy24ErrorSum P :=
-  (whirRbrError_sum_le _ _ _ path).trans_eq (acfy24_whirErrorSum P)
+        whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs) c ≤
+      acfy24ErrorSum P cs :=
+  (whirRbrError_sum_le _ _ _ path).trans_eq (acfy24_whirErrorSum P cs)
 
 /-! ## Bounds on the errors -/
 
@@ -725,18 +734,19 @@ noncomputable def acfy24FoldBoundSum (q k c n A L : ℕ) : ℝ≥0∞ :=
   k * (acfy24FoldBound q (2 ^ n) (2 ^ c - 1) A + L * 2 / q)
 
 /-- **A closed-form bound on the sum of the errors**: `acfy24ErrorSum` with the fold errors of
-each word replaced by `acfy24FoldBoundSum`. Every term is an explicit function of the parameters
+each word replaced by `acfy24FoldBoundSum`. Each term depends on the protocol, the certificate
 and the field size (`acfy24ErrorSum_le`). -/
-noncomputable def acfy24ErrorBound : {k c n : ℕ} → ACFY24Params F k c n → ℝ≥0∞
-  | k, c, n, .close _ t A L =>
+noncomputable def acfy24ErrorBound : {k c n : ℕ} → (P : ACFY24Params F k c n) →
+    ACFY24Cert P → ℝ≥0∞
+  | _, _, _, _, @ACFY24Cert.close _ _ k c n _ t A L =>
     acfy24FoldBoundSum (Fintype.card F) k c n A L + acfy24MissErr n t A
-  | _, _, _, @ACFY24Params.level _ _ k k' c' n _ _ p rest =>
-    acfy24FoldBoundSum (Fintype.card F) k (k' + c') n p.thr p.list +
-      ENNReal.ofReal (((rest.list.choose 2 * (2 ^ (k' + c') - 1) ^ p.ood : ℕ) : ℝ) /
+  | _, _, _, _, @ACFY24Cert.level _ _ k k' c' n _ _ p rest A L tail =>
+    acfy24FoldBoundSum (Fintype.card F) k (k' + c') n A L +
+      ENNReal.ofReal (((tail.list.choose 2 * (2 ^ (k' + c') - 1) ^ p.ood : ℕ) : ℝ) /
         (Fintype.card F : ℝ) ^ p.ood) +
-      acfy24MissErr n p.queries p.thr +
-      rest.list * ENNReal.ofReal (((p.ood + p.queries : ℕ) : ℝ) / Fintype.card F) +
-      acfy24ErrorBound rest
+      acfy24MissErr n p.queries A +
+      tail.list * ENNReal.ofReal (((p.ood + p.queries : ℕ) : ℝ) / Fintype.card F) +
+      acfy24ErrorBound rest tail
 
 /-- The fold error of round `j` is the scalar error at the threshold `A`, since the scalar round
 loses no agreement. -/
@@ -888,14 +898,14 @@ theorem acfy24FoldErrorSum_le {k n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (
 
 /-- **The closed-form bound on the sum of the errors.** `acfy24ErrorSum` is at most
 `acfy24ErrorBound`, whose fold terms are the proved bounds `acfy24FoldBound`. -/
-theorem acfy24ErrorSum_le {k c n : ℕ} (P : ACFY24Params F k c n) :
-    acfy24ErrorSum P ≤ acfy24ErrorBound P := by
-  induction P with
-  | close D t A L =>
+theorem acfy24ErrorSum_le {k c n : ℕ} (P : ACFY24Params F k c n) (cs : ACFY24Cert P) :
+    acfy24ErrorSum P cs ≤ acfy24ErrorBound P cs := by
+  induction cs with
+  | @close _ _ _ D t A L =>
     simp only [acfy24ErrorSum, acfy24ErrorBound]
     gcongr
     exact acfy24FoldErrorSum_le D _ _ _
-  | level D p rest ih =>
+  | @level _ _ _ _ _ D p rest A L tail ih =>
     simp only [acfy24ErrorSum, acfy24ErrorBound]
     gcongr
     exact acfy24FoldErrorSum_le D _ _ _
@@ -906,32 +916,34 @@ end ErrorBounds
 
 /-- At each scalar fold, the state function decodes all rows from the first `2 ^ c` agreeing
 columns, where `c` is the number of code bits at that stage. -/
-def acfy24KnowledgeStateFunction {k c n : ℕ} (P : ACFY24Params F k c n) (h : P.Secure) :
+def acfy24KnowledgeStateFunction {k c n : ℕ} (P : ACFY24Params F k c n)
+    (cs : ACFY24Cert P) (h : cs.Secure) :
     (oracleVerifier (acfy24Whir P)).KnowledgeStateFunction (W := fun _ _ => Unit)
-      (whirInRel (foldedCode P.domain c) k P.thr)
+      (whirInRel (foldedCode P.domain c) k cs.thr)
       (fun _ _ => whirOutRel (acfy24WhirSpec P).close.terminalMode) :=
-  whirKnowledgeStateFunction (acfy24WhirSpec P) (acfy24WhirBounds P)
-    (acfy24WhirErrors P).mark (acfy24WhirSecurity P h).terminal
+  whirKnowledgeStateFunction (acfy24WhirSpec P) (acfy24WhirBounds P cs)
+    (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal
 
 /-- On every transcript, the state function returns the result of the computable WHIR decoder. -/
-theorem acfy24_whirExtract_eq {k c n : ℕ} (P : ACFY24Params F k c n) (h : P.Secure)
+theorem acfy24_whirExtract_eq {k c n : ℕ} (P : ACFY24Params F k c n)
+    (cs : ACFY24Cert P) (h : cs.Secure)
     (x : ExtractInput F ⟨Fin (2 ^ n)⟩ k c) (tr : OracleTranscript (whirSpec (acfy24WhirSpec P)))
     (w : Unit) :
-    (acfy24KnowledgeStateFunction P h).extractAlong x tr w =
-      some (whirExtract (acfy24WhirSpec P) (acfy24WhirBounds P) x tr w) :=
-  whirKnowledgeStateFunction_extractAlong _ _ (acfy24WhirErrors P).mark
-    (acfy24WhirSecurity P h).terminal x tr w
+    (acfy24KnowledgeStateFunction P cs h).extractAlong x tr w =
+      some (whirExtract (acfy24WhirSpec P) (acfy24WhirBounds P cs) x tr w) :=
+  whirKnowledgeStateFunction_extractAlong _ _ (acfy24WhirErrors P cs).mark
+    (acfy24WhirSecurity P cs h).terminal x tr w
 
 variable [SampleableType F]
 
 /-- The state function meets the error bound at each challenge. -/
 theorem acfy24KnowledgeStateFunction_locallyBounded {k c n : ℕ} (P : ACFY24Params F k c n)
-    (h : P.Secure) :
+    (cs : ACFY24Cert P) (h : cs.Secure) :
     KnowledgeStateFunction.LocallyBounded
-      (acfy24KnowledgeStateFunction P h)
+      (acfy24KnowledgeStateFunction P cs h)
       ⟨uniformDraw (whirSpec (acfy24WhirSpec P))⟩
-      (whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P)) :=
-  whirKnowledgeStateFunction_locallyBounded _ _ _ (acfy24WhirSecurity P h)
+      (whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs)) :=
+  whirKnowledgeStateFunction_locallyBounded _ _ _ (acfy24WhirSecurity P cs h)
 
 /-- **Round-by-round knowledge soundness for the linear-weight specialization of
 Construction 5.1** (compare [ACFY24], Theorem 5.2). With uniform challenges, the protocol is
@@ -941,36 +953,37 @@ The claims have weights linear in the claimed value (`ŵ = Z · Ŵ`). Weights of
 errors use the proved scalar agreement bound for the affine combiner and sum to at most
 `acfy24ErrorSum` along every path. The paper's node `ε_shift` appears as two nodes, the
 position draw and the seed draw, whose errors sum to `ε_shift`. -/
-theorem acfy24_rbrKnowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k c n) (h : P.Secure) :
+theorem acfy24_rbrKnowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k c n)
+    (cs : ACFY24Cert P) (h : cs.Secure) :
     (oracleVerifier (acfy24Whir P)).rbrKnowledgeSoundness
-      (whirInRel (foldedCode P.domain c) k P.thr)
+      (whirInRel (foldedCode P.domain c) k cs.thr)
       (fun _ _ => whirOutRel (acfy24WhirSpec P).close.terminalMode)
-      (whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P)) :=
+      (whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs)) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
-    ⟨_, acfy24KnowledgeStateFunction_locallyBounded P h⟩
+    ⟨_, acfy24KnowledgeStateFunction_locallyBounded P cs h⟩
 
 /-- **Round-by-round knowledge soundness on the smooth domain.** The statement of
 `acfy24_rbrKnowledgeSoundness` holds with the input relation read through the chart
 (`SmoothRel`). The smooth codeword of the extracted message lies in the constrained Reed–Solomon
 code of the claim. Its block distance from the smooth word of the oracle is at most
-`2 ^ n - P.thr`. -/
+`2 ^ n - cs.thr`. -/
 theorem acfy24_rbrKnowledgeSoundness_smooth {k c n : ℕ} (P : ACFY24Params F k c n)
-    (h : P.Secure) :
+    (cs : ACFY24Cert P) (h : cs.Secure) :
     (oracleVerifier (acfy24Whir P)).rbrKnowledgeSoundness
-      (fun x m => SmoothRel P.domain c P.thr (x.1, smoothWord P.domain x.2) m)
+      (fun x m => SmoothRel P.domain c cs.thr (x.1, smoothWord P.domain x.2) m)
       (fun _ _ => whirOutRel (acfy24WhirSpec P).close.terminalMode)
-      (whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P)) := by
-  have he : whirInRel (foldedCode P.domain c) k P.thr =
-      fun x m => SmoothRel P.domain c P.thr (x.1, smoothWord P.domain x.2) m :=
-    funext fun x => funext fun m => propext (whirInRel_iff_smoothRel P.domain h.le P.thr x m)
-  exact he ▸ acfy24_rbrKnowledgeSoundness P h
+      (whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs)) := by
+  have he : whirInRel (foldedCode P.domain c) k cs.thr =
+      fun x m => SmoothRel P.domain c cs.thr (x.1, smoothWord P.domain x.2) m :=
+    funext fun x => funext fun m => propext (whirInRel_iff_smoothRel P.domain h.le cs.thr x m)
+  exact he ▸ acfy24_rbrKnowledgeSoundness P cs h
 
 /-- With uniform challenges, the straight-line extractor achieves classical knowledge
 soundness with error at most `acfy24ErrorSum` for every output relation that implies `whirOutRel`.
 On transcript `tr`, each execution costs at most
 `whirExtractCostBound (acfy24WhirSpec P) tr` in the WHIR arithmetic cost model. -/
 theorem acfy24_nonAdaptiveKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACFY24Params F k c n)
-    (h : P.Secure)
+    (cs : ACFY24Cert P) (h : cs.Secure)
     {ProverOut WitOut : OracleTranscript (whirSpec (acfy24WhirSpec P)) → Type}
     {DecodedWit : Type}
     (outputRelation : Set (ExtractOutput (acfy24WhirSpec P) × DecodedWit))
@@ -979,25 +992,27 @@ theorem acfy24_nonAdaptiveKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACF
       (WitOut := WitOut) (ExtractOutput (acfy24WhirSpec P)) DecodedWit) :
     (oracleVerifier (acfy24Whir P)).nonAdaptiveKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (whirSpec (acfy24WhirSpec P))⟩)
-      {z | whirInRel (foldedCode P.domain c) k P.thr z.1 z.2} outputRelation dec
-      (whirStraightLineExtractor (acfy24WhirSpec P) (acfy24WhirBounds P)
-        (acfy24WhirErrors P).mark (acfy24WhirSecurity P h).terminal)
-      (acfy24ErrorSum P)
-      (whirStraightLineProgram (acfy24WhirSpec P) (acfy24WhirBounds P)
-        (acfy24WhirErrors P).mark (acfy24WhirSecurity P h).terminal)
+      {z | whirInRel (foldedCode P.domain c) k cs.thr z.1 z.2} outputRelation dec
+      (whirStraightLineExtractor (acfy24WhirSpec P) (acfy24WhirBounds P cs)
+        (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal)
+      (acfy24ErrorSum P cs)
+      (whirStraightLineProgram (acfy24WhirSpec P) (acfy24WhirBounds P cs)
+        (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal)
       (fun _ tr => whirExtractCostBound (acfy24WhirSpec P) tr) := by
   rw [← acfy24_whirErrorSum]
   exact whir_nonAdaptiveKnowledgeSoundnessWithResources_le _ _ _
-    (acfy24WhirSecurity P h) outputRelation houtRel dec
+    (acfy24WhirSecurity P cs h) outputRelation houtRel dec
 
 omit [SampleableType F] in
 /-- **The state-restoration error of ACFY24.** At query budget `Q`, the error `whirSRError` of the
-instance is at most `Q` times the largest node error plus `acfy24ErrorSum P`, which
-`acfy24ErrorSum_le` bounds by the closed form `acfy24ErrorBound P`. -/
-theorem acfy24_whirSRError_le {k c n : ℕ} (P : ACFY24Params F k c n) (Q : ℕ) :
-    whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P) Q ≤
-      Q * (⨆ ch, whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P) ch) +
-        acfy24ErrorSum P :=
+instance is at most `Q` times the largest node error plus `acfy24ErrorSum P cs`, which
+`acfy24ErrorSum_le` bounds by the closed form `acfy24ErrorBound P cs`. -/
+theorem acfy24_whirSRError_le {k c n : ℕ} (P : ACFY24Params F k c n) (cs : ACFY24Cert P)
+    (Q : ℕ) :
+    whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs) Q ≤
+      Q * (⨆ ch, whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P cs)
+        (acfy24WhirErrors P cs) ch) +
+        acfy24ErrorSum P cs :=
   (whirSRError_le_errorSum _ _ _ Q).trans_eq (by rw [acfy24_whirErrorSum])
 
 /-- **Measured state-restoration knowledge soundness.** In the state-restoration game, the
@@ -1006,7 +1021,7 @@ the largest sum of node errors along a path, which `acfy24_whirSRError_le` bound
 costs at most `whirMoveBudget (acfy24WhirSpec P) (whirMoves (acfy24WhirSpec P))` on each completed
 view. -/
 theorem acfy24_srKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACFY24Params F k c n)
-    (h : P.Secure)
+    (cs : ACFY24Cert P) (h : cs.Secure)
     [∀ ch, SampleableType (challengeSpec plainRoles (whirSpec (acfy24WhirSpec P)).toPlain ch)]
     [DecidableEq (ChallengeNode plainRoles (whirSpec (acfy24WhirSpec P)).toPlain)]
     [DecidableEq (ExtractInput F ⟨Fin (2 ^ n)⟩ k c)]
@@ -1028,21 +1043,21 @@ theorem acfy24_srKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACFY24Params
     (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     (oracleVerifier (acfy24Whir P)).toPlain.srKnowledgeSoundnessWithResources
-      (Out := Payload) world counts {z | whirInRel (foldedCode P.domain c) k P.thr z.1 z.2}
+      (Out := Payload) world counts {z | whirInRel (foldedCode P.domain c) k cs.thr z.1 z.2}
       outputRelation statement witness readWitness
-      (whirSRExtractor (acfy24WhirSpec P) (acfy24WhirBounds P)
-        (acfy24WhirErrors P).mark (acfy24WhirSecurity P h).terminal)
-      (whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P))
-      (whirSRProgram (acfy24WhirSpec P) (acfy24WhirBounds P)
-        (acfy24WhirErrors P).mark (acfy24WhirSecurity P h).terminal)
+      (whirSRExtractor (acfy24WhirSpec P) (acfy24WhirBounds P cs)
+        (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal)
+      (whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs))
+      (whirSRProgram (acfy24WhirSpec P) (acfy24WhirBounds P cs)
+        (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal)
       (fun _ _ => whirMoveBudget (acfy24WhirSpec P) (whirMoves (acfy24WhirSpec P))) :=
-  whir_srKnowledgeSoundnessWithResources _ _ _ (acfy24WhirSecurity P h) houtRel world hcounts
+  whir_srKnowledgeSoundnessWithResources _ _ _ (acfy24WhirSecurity P cs h) houtRel world hcounts
 
 /-- **Fiat–Shamir knowledge soundness.** The Fiat–Shamir transform of the plain verifier of
 `acfy24Whir` has one extractor with error `whirSRError` at every query budget `Q`, for every
 output relation that implies `whirOutRel`. `acfy24_whirSRError_le` bounds the error. -/
 theorem acfy24_fiatShamir_knowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k c n)
-    (h : P.Secure)
+    (cs : ACFY24Cert P) (h : cs.Secure)
     [∀ ch, SampleableType (challengeSpec plainRoles (whirSpec (acfy24WhirSpec P)).toPlain ch)]
     [DecidableEq (ChallengeNode plainRoles (whirSpec (acfy24WhirSpec P)).toPlain)]
     [DecidableEq (ExtractInput F ⟨Fin (2 ^ n)⟩ k c)]
@@ -1061,10 +1076,10 @@ theorem acfy24_fiatShamir_knowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k
         (ExtractOutput (acfy24WhirSpec P)) DecodedWit)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     NARG.Verifier.knowledgeSoundness (oracleVerifier (acfy24Whir P)).toPlain.fiatShamir
-      (world.prod (.cached _)) counts {z | whirInRel (foldedCode P.domain c) k P.thr z.1 z.2}
+      (world.prod (.cached _)) counts {z | whirInRel (foldedCode P.domain c) k cs.thr z.1 z.2}
       outputRelation dec
-      (whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P)) :=
-  whir_fiatShamir_knowledgeSoundness _ _ _ (acfy24WhirSecurity P h) houtRel world dec hcounts
+      (whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs)) :=
+  whir_fiatShamir_knowledgeSoundness _ _ _ (acfy24WhirSecurity P cs h) houtRel world dec hcounts
 
 /-- **Measured Fiat–Shamir knowledge soundness.** The Fiat–Shamir extractor has error
 `whirSRError` at every query budget `Q`. Its program charges at most
@@ -1072,7 +1087,7 @@ theorem acfy24_fiatShamir_knowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k
 `whirMoves (acfy24WhirSpec P)` moves. -/
 theorem acfy24_fiatShamir_knowledgeSoundnessWithResources
     {k c n : ℕ} (P : ACFY24Params F k c n)
-    (h : P.Secure)
+    (cs : ACFY24Cert P) (h : cs.Secure)
     [∀ ch, SampleableType (challengeSpec plainRoles (whirSpec (acfy24WhirSpec P)).toPlain ch)]
     [DecidableEq (ChallengeNode plainRoles (whirSpec (acfy24WhirSpec P)).toPlain)]
     [DecidableEq (ExtractInput F ⟨Fin (2 ^ n)⟩ k c)]
@@ -1091,17 +1106,17 @@ theorem acfy24_fiatShamir_knowledgeSoundnessWithResources
         (ExtractOutput (acfy24WhirSpec P)) DecodedWit)
     (hcounts : ∀ key, counts (.inr (.inr key))) (readCost : ArithmeticCost) :
     NARG.Verifier.knowledgeSoundnessWithResources (oracleVerifier (acfy24Whir P)).toPlain.fiatShamir
-      (world.prod (.cached _)) counts {z | whirInRel (foldedCode P.domain c) k P.thr z.1 z.2}
+      (world.prod (.cached _)) counts {z | whirInRel (foldedCode P.domain c) k cs.thr z.1 z.2}
       outputRelation dec
-      (whirFiatShamirExtractor (acfy24WhirSpec P) (acfy24WhirBounds P)
-        (acfy24WhirErrors P).mark (acfy24WhirSecurity P h).terminal)
-      (whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P))
+      (whirFiatShamirExtractor (acfy24WhirSpec P) (acfy24WhirBounds P cs)
+        (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal)
+      (whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs))
       (FiatShamir.extractorProgram readCost
-        (whirSRProgram (acfy24WhirSpec P) (acfy24WhirBounds P)
-          (acfy24WhirErrors P).mark (acfy24WhirSecurity P h).terminal))
+        (whirSRProgram (acfy24WhirSpec P) (acfy24WhirBounds P cs)
+          (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal))
       (fun _ _ => whirChallenges (acfy24WhirSpec P) • readCost +
         whirMoveBudget (acfy24WhirSpec P) (whirMoves (acfy24WhirSpec P))) :=
-  whir_fiatShamir_knowledgeSoundnessWithResources _ _ _ (acfy24WhirSecurity P h)
+  whir_fiatShamir_knowledgeSoundnessWithResources _ _ _ (acfy24WhirSecurity P cs h)
     houtRel world dec hcounts readCost
 
 end Security

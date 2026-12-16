@@ -64,6 +64,7 @@ Interpolating instead at the verifier's field challenges gives the folded value.
 * `Whir.FiberChart.fiberOracleMap_runLog` gives the exact query log for a column.
 * `Whir.FiberChart.simulate_fiberOracleMap` proves that routing a computation through the
   oracle map gives the same result as running it against the interleaved word.
+* `Whir.FiberChart.scalar_foldList_eq_foldColumn` identifies scalar folds with column evaluation.
 * `Whir.FiberChart.scalar_foldList_readFiber_eq_iteratedFoldWord` identifies the scalar
   verifier's folded query answer with iterated folding on an arbitrary smooth word.
 * `Whir.FiberChart.card_agree_fiberWord`: two interleaved words agree at as many positions as the
@@ -761,14 +762,8 @@ Their singleton pre-challenges leave the column unchanged. -/
 theorem scalar_foldList_eq_foldColumn (ι : Type) [Fintype ι] (c : ℕ) (z : F) (α : Fin k → F)
     (col : Fin (2 ^ k) → F) :
     (FoldingRound.scalar F ι c).foldList z (List.ofFn fun i => (PUnit.unit, α i)) col =
-      foldColumn α col := by
-  induction k with
-  | zero => simp [FoldingRound.foldList, foldColumn, tableEval, eqKernel]
-  | succ k ih =>
-    rw [List.ofFn_succ, FoldingRound.foldList]
-    refine (ih (Fin.tail α) (partialEvalLow (α 0) col)).trans ?_
-    exact (tableEval_partialEvalLow (α 0) col (Fin.tail α)).trans
-      (congrArg (tableEval col) (Fin.cons_self_tail α))
+      foldColumn α col :=
+  FoldingRound.scalar_foldList (ι := ι) (c := c) z α col
 
 /-- The scalar verifier's folded value from a smooth oracle agrees with iterated binary folding
 for every challenge vector, even when the committed word is arbitrary. -/

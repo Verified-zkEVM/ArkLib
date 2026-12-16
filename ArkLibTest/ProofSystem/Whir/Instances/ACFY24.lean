@@ -26,6 +26,7 @@ positions, and the closing stage reads two positions.
 * `whirExtract` recovers the message from an honest transcript. We check the arithmetic budget
   for both stages and compare the state function, straight-line extractor and measured program.
 * A closing stage recovers the message with one corrupted column but fails with two.
+  On the same transcript, a certificate requiring full agreement rules out even one error.
 * A level with no out-of-domain points uses unique decoding at the next word.
 * A two-stage example over `ZMod 97` with no scalar folds (`k = 0` at both words) has a
   certified total error below one. Its fold terms vanish, so it does not bound
@@ -151,14 +152,15 @@ def changed8 : Fin (2 ^ (1 + 2)) → F17 := fun i => if i.val = 5 then smooth8 i
 
 /-! ## The protocol -/
 
-/-- The parameters: one level from `domain8` with one out-of-domain point, two positions, the
-threshold `4` and the list bound `1`, then the closing stage on `domain4` with two positions, the
-threshold `2` and the list bound `1`. -/
+/-- The level on `domain8` draws one out-of-domain point. Both stages read two positions. -/
 def P17 : ACFY24Params F17 1 (1 + 1) 2 :=
-  .level domain8 ⟨1, 2, 4, 1⟩ (.close domain4 2 2 1)
+  .level domain8 ⟨1, 2⟩ (.close domain4 2)
+
+/-- Full agreement gives one candidate at each word. -/
+def cert17 : ACFY24Cert P17 := .level 4 1 (.close 2 1)
 
 /-- At full agreement each of the two words determines its message. -/
-theorem P17_secure : P17.Secure :=
+theorem P17_secure : cert17.Secure :=
   ⟨by decide, .unique (by decide) (by decide) le_rfl, fun _ => le_rfl, by decide,
     .unique (by decide) (by decide) le_rfl⟩
 
@@ -303,7 +305,7 @@ def moves17 (tr : OracleTranscript (deferredSpec P17)) :
 -- The decoder recovers the original message across both stages.
 /-- info: true -/
 #guard_msgs in
-#eval decide (whirExtract W17 (acfy24WhirBounds P17) (cl8, word8) (run17 cl8).1 () = m8)
+#eval decide (whirExtract W17 (acfy24WhirBounds P17 cert17) (cl8, word8) (run17 cl8).1 () = m8)
 
 -- The root and 13 moves each budget a width-four solve. The closing solve has width two.
 -- Each solve inverts at most once per pivot, so the inversion bound is 14 * 4 + 2.
@@ -323,10 +325,10 @@ def moves17 (tr : OracleTranscript (deferredSpec P17)) :
   let word := fiberWord domain8 ((smoothCode domain8 (1 + (1 + 1))).enc m8')
   let tr := (simulateQ (coins17 + chal17)
     ((Choreo.oracleReduction (acfy24Whir P17)).runOutcome cl word m8')).1
-  let program := whirStraightLineProgram W17 (acfy24WhirBounds P17)
-    (acfy24WhirErrors P17).mark (acfy24WhirSecurity P17 P17_secure).terminal
+  let program := whirStraightLineProgram W17 (acfy24WhirBounds P17 cert17)
+    (acfy24WhirErrors P17 cert17).mark (acfy24WhirSecurity P17 cert17 P17_secure).terminal
     (WitOut := fun _ => Unit)
-  (decide (whirExtract W17 (acfy24WhirBounds P17) (cl, word) tr () = m8'),
+  (decide (whirExtract W17 (acfy24WhirBounds P17 cert17) (cl, word) tr () = m8'),
     decide ((program (cl, word) tr).run () = some m8'))
 
 /-! ## List bounds and total error -/
@@ -344,15 +346,18 @@ private theorem johnson : ListBoundCert (2 ^ 2) (2 ^ 1 - 1) 3 4 := by
 
 /-- A scalar fold reduces to a linear message on four points, with no out-of-domain sample. -/
 def zeroSample : ACFY24Params F17 1 (0 + 1) 2 :=
-  .level domain8 ⟨0, 2, 3, 4⟩ (.close (k := 0) (n := 2) domain4 2 3 1)
+  .level domain8 ⟨0, 2⟩ (.close (k := 0) (n := 2) domain4 2)
+
+/-- Both thresholds are three. The second word has at most one candidate. -/
+def zeroSampleCert : ACFY24Cert zeroSample := .level 3 4 (.close 3 1)
 
 /-- The next word has at most one candidate agreeing on three of the four points. -/
-theorem zeroSample_secure : zeroSample.Secure :=
+theorem zeroSample_secure : zeroSampleCert.Secure :=
   ⟨by decide, johnson, fun _ => le_rfl, by decide, .unique (by decide) (by decide) le_rfl⟩
 
-example : WhirSecurity (acfy24WhirSpec zeroSample) (acfy24WhirBounds zeroSample)
-    (acfy24WhirErrors zeroSample) :=
-  acfy24WhirSecurity zeroSample zeroSample_secure
+example : WhirSecurity (acfy24WhirSpec zeroSample) (acfy24WhirBounds zeroSample zeroSampleCert)
+    (acfy24WhirErrors zeroSample zeroSampleCert) :=
+  acfy24WhirSecurity zeroSample zeroSampleCert zeroSample_secure
 
 namespace SmallError
 
@@ -372,16 +377,19 @@ def domain : SmoothCosetFftDomain (0 + 2) (ZMod 97) where
 
 /-- One out-of-domain point and four queries at each word, with no scalar folds. -/
 def params : ACFY24Params (ZMod 97) 0 (0 + 1) 2 :=
-  .level domain ⟨1, 4, 3, 4⟩ (.close (k := 0) (n := 2) domain 4 3 4)
+  .level domain ⟨1, 4⟩ (.close (k := 0) (n := 2) domain 4)
+
+/-- Each word has threshold three and list bound four. -/
+def cert : ACFY24Cert params := .level 3 4 (.close 3 4)
 
 /-- Both words meet the Johnson bound with margin `1 / 4`. -/
-theorem secure : params.Secure :=
+theorem secure : cert.Secure :=
   ⟨by decide, johnson, by decide, by decide, johnson⟩
 
 /-- The two miss terms, the collision term and the batching term sum to
 `2 (3 / 4) ^ 4 + 26 / 97 < 1`. -/
-theorem error_lt_one : acfy24ErrorSum params < 1 := by
-  simp only [params, acfy24ErrorSum, acfy24FoldErrorSum, acfy24MissErr, ACFY24Params.list,
+theorem error_lt_one : acfy24ErrorSum params cert < 1 := by
+  simp only [params, cert, acfy24ErrorSum, acfy24FoldErrorSum, acfy24MissErr, ACFY24Cert.list,
     Nat.cast_zero, zero_mul, zero_add, ZMod.card, show Nat.choose 4 2 = 6 by decide]
   rw [← ENNReal.ofReal_natCast 4, ← ENNReal.ofReal_mul (by positivity),
     ← ENNReal.ofReal_add (by positivity) (by positivity),
@@ -419,14 +427,15 @@ def domain8 : SmoothCosetFftDomain (1 + 2) (ZMod 97) where
   subgroupDomain_inj := by decide
   cosetGenerator := 1
 
-/-- One scalar fold at each word. The level reads eight positions of the eight-point folded
-domain at threshold `6` and draws one out-of-domain point. The closing stage reads eight positions
-of the four-point folded domain at threshold `3`. Both list bounds are one. -/
+/-- Each word has one scalar fold and eight reads. The level draws one out-of-domain point. -/
 def params : ACFY24Params (ZMod 97) 1 (1 + 1) 3 :=
-  .level domain16 ⟨1, 8, 6, 1⟩ (.close (k := 1) (c := 1) (n := 2) domain8 8 3 1)
+  .level domain16 ⟨1, 8⟩ (.close (k := 1) (c := 1) (n := 2) domain8 8)
+
+/-- The unique-decoding thresholds are six and three. -/
+def cert : ACFY24Cert params := .level 6 1 (.close 3 1)
 
 /-- Both words are in the unique-decoding range: `8 + 3 < 2 * 6` and `4 + 1 < 2 * 3`. -/
-theorem secure : params.Secure :=
+theorem secure : cert.Secure :=
   ⟨by decide, .unique (by decide) (by decide) le_rfl, fun _ => le_rfl, by decide,
     .unique (by decide) (by decide) le_rfl⟩
 
@@ -434,7 +443,7 @@ theorem secure : params.Secure :=
 (`acfy24FoldErr_le_unique`). With the claim errors `2 / 97`, the batching term `9 / 97` and the
 miss terms `(3 / 4) ^ 8`, the bound is `25 / 97 + 2 (3 / 4) ^ 8 < 1`. The collision term vanishes
 since the list bound of the next word is one. -/
-theorem errorBound_lt_one : acfy24ErrorBound params < 1 := by
+theorem errorBound_lt_one : acfy24ErrorBound params cert < 1 := by
   have hq : (2 : ℝ≥0∞) / 97 = ENNReal.ofReal (2 / 97) := by
     rw [ENNReal.ofReal_div_of_pos (by norm_num)]
     norm_num
@@ -442,14 +451,14 @@ theorem errorBound_lt_one : acfy24ErrorBound params < 1 := by
     norm_num [acfy24FoldBound]
   have h4 : acfy24FoldBound 97 4 1 3 = ENNReal.ofReal (4 / 97) := by
     norm_num [acfy24FoldBound]
-  simp only [params, acfy24ErrorBound, acfy24FoldBoundSum, acfy24MissErr, ACFY24Params.list,
+  simp only [params, cert, acfy24ErrorBound, acfy24FoldBoundSum, acfy24MissErr, ACFY24Cert.list,
     ZMod.card]
   norm_num [h8, h4, hq, show Nat.choose 1 2 = 0 by decide, ← ENNReal.ofReal_add,
     ENNReal.ofReal_lt_one]
 
 /-- The sum of the round-by-round errors, with two scalar folds, is below one. -/
-theorem error_lt_one : acfy24ErrorSum params < 1 :=
-  (acfy24ErrorSum_le params).trans_lt errorBound_lt_one
+theorem error_lt_one : acfy24ErrorSum params cert < 1 :=
+  (acfy24ErrorSum_le params cert).trans_lt errorBound_lt_one
 
 end FoldError
 
@@ -458,10 +467,13 @@ end FoldError
 namespace FullSearch
 
 /-- The closing stage folds two linear rows and samples twice from four positions. -/
-def params : ACFY24Params F17 1 1 2 := .close domain8 2 3 4
+def params : ACFY24Params F17 1 1 2 := .close domain8 2
+
+/-- The list bound at threshold three is four. -/
+def cert : ACFY24Cert params := .close 3 4
 
 /-- The closing stage has a Johnson certificate at threshold three. -/
-theorem secure : params.Secure := ⟨by decide, johnson⟩
+theorem secure : cert.Secure := ⟨by decide, johnson⟩
 
 /-- For every message and scalar challenge, the trial on the honest word recovers the message. -/
 theorem complete (m : Fin (2 ^ (1 + 1)) → F17) (r : F17) :
@@ -503,9 +515,9 @@ def transcript : OracleTranscript (whirSpec (acfy24WhirSpec params)) :=
 #guard_msgs in
 #eval
   let x := (claim, word)
-  let state := acfy24KnowledgeStateFunction params secure
+  let state := acfy24KnowledgeStateFunction params cert secure
   (((acfy24Whir params claim).eval word transcript).1.all (·.holds),
-    decide (whirExtract (acfy24WhirSpec params) (acfy24WhirBounds params) x transcript () =
+    decide (whirExtract (acfy24WhirSpec params) (acfy24WhirBounds params cert) x transcript () =
       message),
     decide (state.extractAlong x transcript () = some message))
 
@@ -517,26 +529,38 @@ def transcript : OracleTranscript (whirSpec (acfy24WhirSpec params)) :=
   let recovers (errors : ℕ) :=
     let damaged : Fin 4 → Fin 2 → F17 := fun y i =>
       if y.val < errors then word y i + 1 else word y i
-    decide (whirExtract (acfy24WhirSpec params) (acfy24WhirBounds params)
+    decide (whirExtract (acfy24WhirSpec params) (acfy24WhirBounds params cert)
       (claim, damaged) transcript () = message)
   (recovers 1, recovers 2)
+
+-- Change the certificate while keeping the protocol, transcript and damaged word fixed.
+/-- info: (true, false) -/
+#guard_msgs in
+#eval
+  let full : ACFY24Cert params := .close 4 1
+  have h : full.Secure := ⟨by decide, .unique (by decide) (by decide) le_rfl⟩
+  let damaged : Fin 4 → Fin 2 → F17 := fun y i => if y = 0 then word y i + 1 else word y i
+  let recovers (cs : ACFY24Cert params) (hs : cs.Secure) :=
+    decide ((acfy24KnowledgeStateFunction params cs hs).extractAlong (claim, damaged)
+      transcript () = some message)
+  (recovers cert secure, recovers full h)
 
 -- The straight-line extractor and its measured program both recover the nonbinary message.
 /-- info: (true, true) -/
 #guard_msgs in
 #eval
   let x := (claim, word)
-  let extract := whirStraightLineExtractor (acfy24WhirSpec params) (acfy24WhirBounds params)
-    (acfy24WhirErrors params).mark (acfy24WhirSecurity params secure).terminal
+  let extract := whirStraightLineExtractor (acfy24WhirSpec params) (acfy24WhirBounds params cert)
+    (acfy24WhirErrors params cert).mark (acfy24WhirSecurity params cert secure).terminal
     (WitOut := fun _ => Unit)
-  let program := whirStraightLineProgram (acfy24WhirSpec params) (acfy24WhirBounds params)
-    (acfy24WhirErrors params).mark (acfy24WhirSecurity params secure).terminal
+  let program := whirStraightLineProgram (acfy24WhirSpec params) (acfy24WhirBounds params cert)
+    (acfy24WhirErrors params cert).mark (acfy24WhirSecurity params cert secure).terminal
     (WitOut := fun _ => Unit)
   (decide (Id.run (simulateQ coins17 (extract x transcript ()).run) = some message),
     decide ((program x transcript).run () = some message))
 
 -- The error certificate used above has a genuinely fractional miss bound.
-example : (acfy24WhirErrors params 0).missErr = ENNReal.ofReal (9 / 16) := by
+example : (acfy24WhirErrors params cert).close.missErr = ENNReal.ofReal (9 / 16) := by
   change ENNReal.ofReal (((3 : ℝ) / 2 ^ 2) ^ 2) = _
   norm_num
 
@@ -690,11 +714,11 @@ info: 'Whir.FiberChart.whirInRel_iff_smoothRel' depends on axioms:
 #print axioms Whir.FiberChart.whirInRel_iff_smoothRel
 
 /--
-info: 'Whir.ACFY24.ACFY24Params.Secure.le' depends on axioms:
+info: 'Whir.ACFY24.ACFY24Cert.Secure.le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.ACFY24.ACFY24Params.Secure.le
+#print axioms Whir.ACFY24.ACFY24Cert.Secure.le
 
 /--
 info: 'Whir.ACFY24.acfy24LevelComplete' depends on axioms:
