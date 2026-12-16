@@ -129,14 +129,13 @@ theorem Verifier.srSoundness_of_rbrSoundness [Nonempty world.State]
   rw [← StatefulOracle.experiment_map] at hprob
   exact hprob
 
-omit [DecidableEq (ChallengeNode plainRoles protocol)] [∀ q, SampleableType (challengeSpec
-    plainRoles protocol
-    q)] in
-/-- If each node error is at most `e` and at most `k` challenge nodes lie on each path,
-the state-restoration tree bound is at most `(Q + k) * e`. -/
-theorem srError_le_uniform (hε : ∀ c, ε c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
-    bound ≤ (Q + k : ℕ) * e := by
+/-- For any assignment of roles, if each node error is at most `e` and at most `k` challenge
+nodes lie on each path, the state-restoration tree bound is at most `(Q + k) * e`. -/
+theorem srError_le_uniform.{uA} {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
+    {protocol : FreeM P Unit} {ε : ChallengeNode roles protocol → ℝ≥0∞}
+    (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn roles protocol path).card ≤ k) :
+    Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c ≤
+      (Q + k : ℕ) * e := by
   rw [Nat.cast_add, add_mul]
   exact add_le_add (mul_le_mul_right (iSup_le hε) _) (by
     simpa only [nsmul_eq_mul] using iSup_sum_challengeNodesOn_le_nsmul hε hcount)
