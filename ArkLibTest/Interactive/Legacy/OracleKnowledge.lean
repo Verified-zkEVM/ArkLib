@@ -13,12 +13,12 @@ extractor adds `1000` times the length of both shared-oracle logs to the output 
 witness records that both logs are empty. -/
 
 open PFunctor PFunctor.FreeM OracleComp OracleSpec Interactive Interaction Interaction.TwoParty.Lens
-  ProtocolSpec Interactive.TestFixtures
+  _root_.ProtocolSpec Interactive.TestFixtures
 
 namespace Interactive.Legacy.OracleKnowledgeTests
 
 /-- A message, a challenge, then a second message. -/
-def twoWay : ProtocolSpec 3 := ⟨!v[.P_to_V, .V_to_P, .P_to_V], !v[Nat, Bool, Nat]⟩
+def twoWay : _root_.ProtocolSpec 3 := ⟨!v[.P_to_V, .V_to_P, .P_to_V], !v[Nat, Bool, Nat]⟩
 
 instance twoWayOracles : ∀ i, OracleInterface (twoWay.Message i) :=
   fun _ => OracleInterface.instDefault
@@ -85,22 +85,23 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
     let oracle : StatefulOracle unifSpec _ :=
-      .ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := twoWay)))
-    (embedOracleVerifier copyVerifier).classicalKnowledgeSoundnessWith oracle relIn
+      .ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := twoWay)))
+    (embedOracleVerifier copyVerifier).nonAdaptiveKnowledgeSoundnessWith oracle relIn
       relOut (knowledgeOutputDecoderOn (oracleProtocol twoWay))
       (liftOracleExtractor logExtractor.withCoins) ε ↔
       (copyVerifier.toVerifier.liftOracles
         (targetSpec := unifSpec + emptySpec0)).knowledgeSoundnessWith
         world.init world.withImports.impl
         relIn relOut (combinedExtractor logExtractor.withCoins) ε :=
-  oracleKnowledgeSoundnessWith_iff world copyVerifier relIn relOut logExtractor.withCoins ε
+  oracleNonAdaptiveKnowledgeSoundnessWith_iff world copyVerifier relIn relOut
+    logExtractor.withCoins ε
 
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec emptySpec0)
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
     let oracle : StatefulOracle unifSpec _ :=
-      .ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := twoWay)))
-    (embedOracleVerifier copyVerifier).classicalKnowledgeSoundness oracle relIn
+      .ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := twoWay)))
+    (embedOracleVerifier copyVerifier).nonAdaptiveKnowledgeSoundness oracle relIn
       relOut (knowledgeOutputDecoderOn (oracleProtocol twoWay)) ε ↔
       ∃ E : _root_.Extractor.StraightlineWithCoins emptySpec0 (Nat × ∀ i, InStmt i) Nat Nat
           twoWay,
@@ -108,7 +109,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
           (targetSpec := unifSpec + emptySpec0)).knowledgeSoundnessWith
           world.init world.withImports.impl
           relIn relOut (combinedExtractor E) ε :=
-  oracleKnowledgeSoundness_iff world copyVerifier relIn relOut ε
+  oracleNonAdaptiveKnowledgeSoundness_iff world copyVerifier relIn relOut ε
 
 /-- The lifted extractor reads the decoded transcript: lowering it gives back the legacy
 extractor's results. -/

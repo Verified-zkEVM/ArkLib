@@ -1,13 +1,12 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: ArkLib Contributors
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
 public import ArkLib.Interactive.NonInteractive.Basic
-public import ArkLib.Interactive.Security.StateRestoration.Adaptive
-public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
+public import ArkLib.Interactive.Security.Adaptive
 
 /-!
 # Adaptive security of non-interactive reductions
@@ -30,7 +29,9 @@ expresses soundness against the query-bounded adversary.
 [ChiesaYogev2024, Definition 7.1.5] bounds randomized extraction time and gives the extractor
 both public logs. [CO25, Definition 3.6] requires a deterministic polynomial-time extractor given
 the statement, proof and prover's public log. Claims with those resources require the corresponding
-restrictions on the same extractor across budgets.
+restrictions on the same extractor across budgets. `NonInteractive/MeasuredSecurity.lean` adds
+one such restriction, `NARG.Verifier.knowledgeSoundnessWithResources`: the extractor is the run of
+a measured program whose cost is bounded in the number of counted prover queries.
 -/
 
 @[expose] public section
@@ -41,11 +42,11 @@ open PFunctor FreeM OracleComp OracleSpec
 open scoped ENNReal
 
 variable {ι StmtIn ProofType : Type} {ambient : OracleSpec ι}
-  {ProverOut : Transcript (Protocol.narg ProofType) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg ProofType) → Type}
 
 /-- Run the chooser and both prover steps in one program. A bound on this program counts queries
 across statement choice, proof generation and production of the output payload. -/
-def AdaptiveProver.nargProgram (adv : AdaptiveProver ambient StmtIn (Protocol.narg ProofType)
+def AdaptiveProver.nargProgram (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType)
     ProverOut) : OracleComp (unifSpec + ambient) (StmtIn × (proof : ProofType) × ProverOut ⟨proof,
       ()⟩) := do
   let (stmt, state) ← adv.choose
@@ -58,9 +59,9 @@ namespace NARG
 /-- An adaptive prover of the one-message protocol satisfying the given query bound.
 The selector `counts` determines which queries count toward the budget. -/
 abbrev BoundedProver (ambient : OracleSpec ι) (StmtIn ProofType : Type)
-    (ProverOut : Transcript (Protocol.narg ProofType) → Type)
+    (ProverOut : Transcript (ProtocolSpec.narg ProofType) → Type)
     (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (queryBound : ℕ) :=
-  {adv : AdaptiveProver ambient StmtIn (Protocol.narg ProofType) ProverOut //
+  {adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut //
     IsQueryBoundP adv.nargProgram counts queryBound}
 
 namespace Verifier
@@ -76,13 +77,13 @@ a statement `stmt ∉ inputLanguage` and the verifier accepts it with an output 
 `outputLanguage` is at most `ε`. -/
 def soundness (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut) (queryBound : ℕ)
     (ε : ℝ≥0∞) : Prop :=
-  ∀ ProverOut : Transcript (Protocol.narg ProofType) → Type,
+  ∀ ProverOut : Transcript (ProtocolSpec.narg ProofType) → Type,
     AdversaryModel.soundness
       (V.adaptiveModelOn world (fun adv : BoundedProver ambient StmtIn ProofType
         ProverOut counts queryBound => adv.val))
       inputLanguage outputLanguage (fun obs => obs.2.2) ε
 
-variable {WitOut : Transcript (Protocol.narg ProofType) → Type}
+variable {WitOut : Transcript (ProtocolSpec.narg ProofType) → Type}
 
 /-- For each adaptive prover within the query budget, `E` preserves the joint distribution of the
 statement and outcome. The probability of a valid output witness decoded for
@@ -92,9 +93,9 @@ def knowledgeSoundnessWith
     (decoder : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := WitOut)
       StmtOut DecodedWit)
-    (E : Extractor.StraightLine ambient (Protocol.narg ProofType) StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
     (ε : ℝ≥0∞) : Prop :=
-  V.adaptiveKnowledgeSoundnessWith world
+  Interactive.Verifier.knowledgeSoundnessWith V world
     (fun adv : BoundedProver ambient StmtIn ProofType ProverOut counts queryBound => adv.val)
     inputRelation outputRelation decoder E ε
 
@@ -122,7 +123,7 @@ def proofKnowledgeSoundnessWith
     (V : NARG.Verifier ambient StmtIn ProofType Unit)
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
     {WitIn : Type} (inputRelation : Set (StmtIn × WitIn)) (queryBound : ℕ)
-    (E : Extractor.StraightLine ambient (Protocol.narg ProofType) StmtIn WitIn (fun _ => Unit))
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn (fun _ => Unit))
     (ε : ℝ≥0∞) : Prop :=
   knowledgeSoundnessWith (ProverOut := fun _ => Unit) V world counts inputRelation
     proofOutput

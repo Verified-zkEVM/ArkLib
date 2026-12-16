@@ -1,4 +1,7 @@
 bibkey: DP24
-source_kind: bibliography-only
+source_kind: official-pdf
+canonical_url: https://eprint.iacr.org/archive/2024/504/20260514:234205
+revision_date: "2026-05-14"
+sha256: e0c9dd03a2e9b4a9c6b88dd3df077db6400668a6e8234b877d046bc60c9949d9
 committed_artifacts: []
 notes: "Binary-tower multilinear-proof reference used by the Binius subtree."

@@ -14,15 +14,24 @@ related_modules:
   - ArkLib/Data/CodingTheory/ListDecodability.lean
   - ArkLib/Data/CodingTheory/ProximityGap/Folding.lean
   - ArkLib/Data/CodingTheory/ProximityGap/Errors.lean
+  - ArkLib/ProofSystem/Whir/Weight.lean
+  - ArkLib/ProofSystem/Whir/EvaluableCode.lean
+  - ArkLib/ProofSystem/Whir/ProductEncoding.lean
+  - ArkLib/ProofSystem/Whir/Claim.lean
+  - ArkLib/ProofSystem/Whir/Constrained.lean
 ---
 
 # ACFY24
 
 ## At A Glance
 
-`ACFY24` is the ePrint reference for WHIR. What the paper drives in ArkLib sits entirely in the
-coding-theory layer — Reed-Solomon definitions, list-decodability notions, and the
-folding/proximity-gap development; there is no WHIR protocol folder under `ArkLib/ProofSystem/`.
+`ACFY24` is the ePrint reference for WHIR. ArkLib uses it in two places. The coding-theory layer
+holds the Reed-Solomon definitions, the list-decodability notions and the folding and
+proximity-gap development. `ArkLib/ProofSystem/Whir/` holds the data layer of the WHIR protocol,
+specialized to linear claims: evaluable codes, Reed-Solomon product encodings, executable weights
+and linear claims, with the read-back of the paper's constrained Reed-Solomon code. The design record
+[D22](../../design/interaction-rebuild/D22-whir.md) plans the stages, the security proofs and the
+instances.
 
 ## What ArkLib Uses From This Paper
 
@@ -32,6 +41,16 @@ folding/proximity-gap development; there is no WHIR protocol folder under `ArkLi
   [`ListDecodability.lean`](../../../ArkLib/Data/CodingTheory/ListDecodability.lean).
 - Folding and mutual-correlated-agreement material under
   [`ArkLib/Data/CodingTheory/ProximityGap/`](../../../ArkLib/Data/CodingTheory/ProximityGap/).
+- The data layer of WHIR for linear claims in `ArkLib/ProofSystem/Whir/`:
+  [`Weight.lean`](../../../ArkLib/ProofSystem/Whir/Weight.lean) (executable multilinear weights),
+  [`EvaluableCode.lean`](../../../ArkLib/ProofSystem/Whir/EvaluableCode.lean) (evaluable codes,
+  interleaved words and folding),
+  [`ProductEncoding.lean`](../../../ArkLib/ProofSystem/Whir/ProductEncoding.lean) (Reed-Solomon
+  product encodings, including the paper's encoding `powMultilinear`),
+  [`Claim.lean`](../../../ArkLib/ProofSystem/Whir/Claim.lean) (linear claims and their
+  combination) and
+  [`Constrained.lean`](../../../ArkLib/ProofSystem/Whir/Constrained.lean) (Definition 4.5's
+  constrained code for a weight linear in the claimed value).
 - The ePrint lineage for the published version's unique-decoding MCA consequence. The Lean
   declaration uses the `ACFY25` key and is described on that paper's KB page.
 
@@ -53,11 +72,14 @@ folding/proximity-gap development; there is no WHIR protocol folder under `ArkLi
 
 - ArkLib frequently lifts paper notions into more reusable abstractions than the paper's original
   presentation.
-- ArkLib carries the WHIR-related interfaces as general coding-theory abstractions under
-  `ArkLib/Data/CodingTheory/`, not as a dedicated protocol layer.
+- ArkLib carries the coding-theory side of WHIR as general abstractions under
+  `ArkLib/Data/CodingTheory/`. The protocol layer in `ArkLib/ProofSystem/Whir/` states only
+  linear claims, `w(Z, b) = Z * Ŵ(b)`; the paper's general weights are not formalized.
 
 ## Open Formalization Gaps
 
+- The WHIR stages, their round-by-round soundness and the instances are planned in D22 and not
+  yet formalized.
 - Clarify when the repo should cite `ACFY24`, `ACFY25`, or `WHIR` for new files.
 - Record paper-version choices in audit pages if a PR depends on exact numbering or wording.
 

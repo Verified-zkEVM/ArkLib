@@ -1,14 +1,14 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
 public import ArkLib.Interactive.Security.ChallengeRun
 
 /-!
-# Cached challenges in classical experiments
+# Cached challenges in non-adaptive experiments
 
 A plain verifier makes its decision after the interaction, and its decision queries access only
 the world. With a challenge cache that starts empty, the coin-aware run therefore has the same
@@ -28,7 +28,7 @@ variable {ι : Type} {ambient : OracleSpec ι}
 /-- The plain verifier's coin-aware run queries each challenge node at most once. -/
 theorem Verifier.freshChallengeQueries_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
+    {protocol : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (stmt : StmtIn)
     (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
@@ -47,7 +47,7 @@ theorem Verifier.freshChallengeQueries_runWithCoins {ν : Type}
 outcome distribution as fresh uniform draws in the same world. -/
 theorem Verifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type}
+    {protocol : ProtocolSpec} {StmtIn : Type} {StmtOut : Type}
     {ProverOut : Transcript protocol → Type}
     [DecidableEq (ChallengeNode plainRoles protocol)] [∀ c, SampleableType (challengeSpec
       plainRoles protocol c)]
@@ -62,11 +62,11 @@ theorem Verifier.evalDist_experiment_cached_eq_fresh {ν : Type}
   rw [StatefulOracle.experiment_cached_eq_fresh world _ (V.freshChallengeQueries_runWithCoins
     stmt p embedding)]
 
-/-- A plain verifier has the same classical model with an initially empty challenge cache
+/-- A plain verifier has the same non-adaptive model with an initially empty challenge cache
 as with fresh uniform challenge draws in the same world. -/
-theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
+theorem Verifier.nonAdaptiveModel_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type}
+    {protocol : ProtocolSpec} {StmtIn : Type} {StmtOut : Type}
     {ProverOut : Transcript protocol → Type}
     [DecidableEq (ChallengeNode plainRoles protocol)] [∀ c, SampleableType (challengeSpec
       plainRoles protocol c)]
@@ -77,9 +77,9 @@ theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
       first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
     (inj : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    V.classicalModel (ProverOut := ProverOut) (world.prod (.cached _)) embedding lawful inj =
-      V.classicalModel (world.prod (.fresh _)) embedding lawful inj := by
-  unfold Verifier.classicalModel
+    V.nonAdaptiveModel (ProverOut := ProverOut) (world.prod (.cached _)) embedding lawful inj =
+      V.nonAdaptiveModel (world.prod (.fresh _)) embedding lawful inj := by
+  unfold Verifier.nonAdaptiveModel
   congr 1
   funext stmt adv
   let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤

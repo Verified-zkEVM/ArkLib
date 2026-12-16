@@ -91,7 +91,7 @@ over indexed domains, including lists with repetitions.
 Entry [21](../interaction-rebuild/IMPLEMENTATION-NOTES.md#21-round-by-round-soundness-implies-soundness-for-lawful-distribution-monads)
 records the generic soundness implication. The
 [soundness disposition record](soundness-implication-disposition.md) compares every ported frozen
-statement and test, explains prefix-indexed freshness, and links the classical specialization laws.
+statement and test, explains prefix-indexed freshness, and links the non-adaptive specialization laws.
 The implication applies to lawful distribution monads, including optional computations.
 
 The interval implementation retains arbitrary `start` and `count` rather than replacing them
@@ -112,6 +112,10 @@ This entry is in
 | Entry | Departure |
 | --- | --- |
 | [24](../interaction-rebuild/IMPLEMENTATION-NOTES.md#24-computable-sumcheck-runtime) | Computable Sumcheck runtime: the run correspondence renames challenge queries, inputs are CompPoly polynomials, and runtime rows 3, 4 and 6 require P1/P2; row 7 checks the zero-round interval verifier, and the new row 8 checks one CompPoly interval round after a challenge prefix. |
+
+Entries 23 and 24 describe Sumcheck modules that a PR of 2026-12-10 removed. The Sumcheck
+in `ArkLib/ProofSystem/Sumcheck/` replaces them, and `scripts/SumcheckRuntime.lean` now
+runs its chain ([sumcheck.md](sumcheck.md#current-status)).
 
 ## Interaction-layer migration: entry 20
 
@@ -140,12 +144,12 @@ path data and output maps rather than a run.
   specification. `simulateQ_oracleFinalize_run` gives the default-schedule form for provers with
   pure challenge slots, and `evalDist_experiment_oracleFinalize_run` the distributional form for
   every prover.
-- `oracleCompleteness_iff` and `oracleSoundness_iff` transfer completeness and soundness.
+- `oracleCompleteness_iff` and `oracleNonAdaptiveSoundness_iff` transfer completeness and soundness.
   `oracleAcceptanceAgrees` instantiates the generic round-by-round transfers of `Layout`, which
-  give `embedOracleVerifier_rbrSoundness`, `rbrSoundness_of_embedOracleVerifier`,
-  `embedOracleVerifier_rbrKnowledgeSoundness` and
+  give `embedOracleVerifier_rbrSoundnessUsing`, `rbrSoundness_of_embedOracleVerifier`,
+  `embedOracleVerifier_rbrKnowledgeSoundnessUsing` and
   `rbrKnowledgeSoundness_of_embedOracleVerifier`.
-- `oracleKnowledgeSoundnessWith_iff` and `oracleKnowledgeSoundness_iff` transfer straight-line
+- `oracleNonAdaptiveKnowledgeSoundnessWith_iff` and `oracleNonAdaptiveKnowledgeSoundness_iff` transfer straight-line
   knowledge soundness, with the same relations, error, rejection semantics and explicit
   extraction failure. They rest on the logged form of the oracle correspondence
   (`runEq_ambientLogged_oracleProver`, `oracleExtractionGame_embed`): specialized to legacy spec

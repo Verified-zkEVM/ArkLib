@@ -68,10 +68,18 @@ The instances below are models, not new definitions of soundness:
 
 | Model | `Resource` | `cost` | Where the bound comes from on `main` |
 |---|---|---|---|
-| Classical (`Verifier.classicalModel`, `Model.lean:511`) | `Unit` | `fun _ => ()` | today's notions |
+| Classical (`Verifier.nonAdaptiveModel`, `Model.lean:511`) | `Unit` | `fun _ => ()` | today's notions |
 | Query-bounded state restoration | `ℕ` | the adversary's total query bound | `stateRestoration_knowledge_soundness` (`StateRestoration/KnowledgeSoundness.lean:295`), error `(Q + rounds.length) * error` |
 | Concrete runtime | a record of step and query counts | the adversary's declared bounds | needs a cost backend (section 4) |
 | Quantum query count (record D9) | `ℕ` | number of quantum random-oracle queries | D9's quantum track |
+
+> **Update, December 12, 2026.** The state-restoration row describes `main` when the record was
+> written. `stateRestoration_knowledge_soundness` and its fixed-round game were removed. The
+> query-bounded model is now `Verifier.srModel`, whose budget counts the queries that a counting
+> predicate selects. `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`
+> (`StateRestoration/OfRoundByRound.lean`) requires the predicate to count every keyed prover
+> query. [Current status](../00-current-status.md#interaction-layer-security) describes the game
+> and states the theorem's other hypotheses and its error bound.
 
 **Soundness quantifies over provers with output `Unit`.** Verifier-level soundness on `main`
 quantifies over every prover output family (`∀ ProverOut` in
@@ -126,6 +134,11 @@ def AdversaryModel.knowledgeSoundnessWith (M : AdversaryModel StmtIn Outcome)
   `stateRestoration_knowledge_soundness` reads the input statement
   (`ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean:295`). `valid` therefore
   takes the tagged statement and the outcome.
+
+  > **Update, December 12, 2026.** That theorem and its file were removed. In the current
+  > `Verifier.srKnowledgeSoundness`, the output relation is a set of pairs of an output statement
+  > and a decoded witness. Validity can still depend on the input: the payload reader takes the
+  > input statement, which `SROutcome` records.
 
 - **Plain types.** With plain witnesses (record D10) the experiment returns a product, not
   `Σ stmt, Outcome × Option (WitIn stmt)`.
@@ -229,7 +242,7 @@ it through `toPlain` (record D11). It is one more extraction interface in the se
 
 - **A strategy at a challenge node is a continuation.** On `main`,
   `ProverStrategy.challenge_eq` (`ArkLib/Interactive/Prover.lean:106`) unfolds the strategy at
-  `Protocol.challenge C rest` to `OracleComp ambient ((c : C) → ProverStrategy ambient rest …)`.
+  `ProtocolSpec.challenge C rest` to `OracleComp ambient ((c : C) → ProverStrategy ambient rest …)`.
   The slot runs before the challenge is known and returns a function of the challenge. Record D9,
   section 4, observes that applying this function to a second challenge is rewinding to that
   node, and that quantum provers do not allow it.
@@ -274,19 +287,19 @@ oracle, `rewindSpec`.
 -- intended, not existing (ArkLib/Interactive/Security/Rewinding/Spec.lean)
 /-- A recorded visit to a challenge node. `id` tells apart visits to the same node, which
 differ in the challenges before it. -/
-structure Handle (protocol : Protocol) where
+structure Handle (protocol : ProtocolSpec) where
   node : ChallengeNode plainRoles protocol
   id : ℕ
 
 /-- A challenge for every challenge node. A resume reads it at the handle's node and at every
 later challenge node of the new run. -/
-abbrev ChallengeScript (protocol : Protocol) :=
+abbrev ChallengeScript (protocol : ProtocolSpec) :=
   (n : ChallengeNode plainRoles protocol) → challengeSpec plainRoles protocol n
 
 /-- What a resume returns: the completed transcript, the prover's output, the verdict, the
 ambient queries of the prover and of the verifier during the resume, and the handles recorded at
 the challenge nodes after the resumed one. -/
-structure Resumed (ambient : OracleSpec ι) (protocol : Protocol) (Out StmtOut : Type) where
+structure Resumed (ambient : OracleSpec ι) (protocol : ProtocolSpec) (Out StmtOut : Type) where
   transcript : Transcript protocol
   out : Out
   verdict : Option StmtOut
@@ -296,15 +309,15 @@ structure Resumed (ambient : OracleSpec ι) (protocol : Protocol) (Out StmtOut :
 
 /-- One query, `(h, script)`: resume handle `h` under `script`. The answer is `none` when `h`
 names no recorded visit, or when the resumed run fails. -/
-def rewindSpec (ambient : OracleSpec ι) (protocol : Protocol) (Out StmtOut : Type) :
+def rewindSpec (ambient : OracleSpec ι) (protocol : ProtocolSpec) (Out StmtOut : Type) :
     OracleSpec (Handle protocol × ChallengeScript protocol) :=
   fun _ => Option (Resumed ambient protocol Out StmtOut)
 ```
 
-`ChallengeNode` (`ArkLib/Interactive/Protocol.lean:233`) and `challengeSpec` (`:260`) exist on
+`ChallengeNode` and `challengeSpec` (both in `ArkLib/Interactive/ProtocolSpec.lean`) exist on
 `main`. A challenge node records the prover messages before it but not the challenges, because a
-challenge never branches the tree (`Protocol.challenge`, `Protocol.lean:101`). Two visits to one
-node with different earlier challenges are different visits, hence the `id`.
+challenge never branches the tree (`ProtocolSpec.challenge`). Two visits to one node with different
+earlier challenges are different visits, hence the `id`.
 
 **The main run supplies the first handles.** The extraction experiment runs the adversary once,
 with challenges from the experiment's challenge oracle. The harness records a handle at every
@@ -399,7 +412,7 @@ honest distribution of the run, which is the model's outcome.
 
 ```lean
 -- intended, not existing
-abbrev RewindingExtractor (ambient : OracleSpec ι) (protocol : Protocol)
+abbrev RewindingExtractor (ambient : OracleSpec ι) (protocol : ProtocolSpec)
     (StmtIn Out StmtOut WitIn : Type) :=
   StmtIn → (Transcript protocol × Out × Option StmtOut) →
     (proverLog verifierLog : QueryLog ambient) → List (Handle protocol) →
@@ -415,7 +428,7 @@ belongs to the extractor and is kept apart from the cursors that resumes restore
 ambient policies of section 5.3, `persistent` and `ofRandomOracle`, the cursor is `Unit` and
 this makes no difference. For a policy with a real
 cursor, such as an execution-local counter, it matches today's straight-line game, which
-continues from the full state after the run (`classicalStraightLine`, `Extractor.lean:418`).
+continues from the full state after the run (`nonAdaptiveStraightLine`, `Extractor.lean:418`).
 
 **Failure and timeout.** The experiment is the main run followed by the extractor. An extraction
 fault or timeout is recorded as the returned value `none` on the fixed main-run outcome. The
@@ -447,7 +460,7 @@ RewindingExtractor …`, one of the two costs above, and as `experiment` the dis
 run followed by the extractor with `rewindSpec` answered by the harness. Under the failure
 convention above, the marginal condition holds with `δ = 0`: the extractor acts only after the main
 run, it loses no mass, and the main run has the model's distribution. Without that convention, lost
-mass enters `δ`. `classicalStraightLine_marginal_tagged`
+mass enters `δ`. `nonAdaptiveStraightLine_marginal_tagged`
 (`ArkLib/Interactive/Security/Extractor.lean:554`) proves the same for straight-line extractors. The
 classical interfaces stay nested as in record D9, section 4. A query-log extractor is a rewinding
 extractor that never resumes: it receives the same transcript, output and logs. Straight-line
@@ -467,7 +480,8 @@ docstrings state them only once proved.
 
 Targets 2 to 4 assume the following hypotheses, and fail without them:
 
-- the protocol has fixed shape, with challenge rounds indexed by `Fin μ` and challenge sets `Cᵢ`;
+- the protocol has a fixed protocol spec, with challenge rounds indexed by `Fin μ` and challenge
+  sets `Cᵢ`;
 - in the main run, the challenges are independent and uniform on each `Cᵢ`, and independent of
   the frozen prover world. The finder's challenges are not of this form: the finder draws them
   with independent private coins that drive an adaptive query schedule. VCVio's threshold
@@ -585,10 +599,11 @@ needs no well-formedness side condition on extractors.
 
 Questions for the maintainer, mostly about rewinding:
 
-1. **Variable shape.** VCVio's threshold finder indexes rounds by `Fin n` with a fixed challenge
-   set per round. In the interaction layer a message can change the rest of the protocol, and the
-   challenge nodes and their types then depend on the path. Either the tree extractor is stated for
-   fixed-shape protocols first, or the finder is generalized to `ChallengeNode`-indexed trees.
+1. **Variable protocol spec.** VCVio's threshold finder indexes rounds by `Fin n` with a fixed
+   challenge set per round. In the interaction layer a message can change the rest of the protocol,
+   and the challenge nodes and their types then depend on the path. Either the tree extractor is
+   stated for protocols with a fixed spec first, or the finder is generalized to
+   `ChallengeNode`-indexed trees.
 2. **Root restart.** Whether a root restart operation is wanted for worlds that are not frozen,
    and which worlds those would be.
 3. **A computable harness.** The harness compares nodes with classical decidable equality.

@@ -64,6 +64,8 @@ the two parts: the provers, the samplers and the verifiers.
   part `Focal.splitPrefix`.
 * `plainSampler_append_eq`, `sampler_append_eq`: the sampler of an appended protocol is
   `appendSampler` of the restricted draws.
+* `combineDraw_le`: a family combined from two families bounded by `e` is bounded by `e`. Read
+  at error functions, this bounds the error of an appended verifier.
 * `splitOracleMessages_eq_oracleMessageBundle_split`: on every view of the appended protocol,
   `splitOracleMessages` is the canonical split `oracleMessageBundle_split` at the paths of the two
   parts of the view.
@@ -78,8 +80,9 @@ the two parts: the provers, the samplers and the verifiers.
 ## Implementation notes
 
 The composed decisions split the transcript or view itself with `Generic.Transcript.split`, and
-`splitOracleMessages` splits the oracle messages by recursion on the view. Neither splits the shape
-path with `Path.split`, which agrees with the split transcripts only by a proof (`project_split`).
+`splitOracleMessages` splits the oracle messages by recursion on the view. Neither splits the
+path of the protocol spec with `Path.split`, which agrees with the split transcripts only by a proof
+(`project_split`).
 
 The suffix protocol and the suffix verifier depend on the prefix path, but the intermediate and
 output statement types and the output oracles do not. A composed decision therefore returns the
@@ -137,7 +140,7 @@ composed verifier rejects without running `V₂`.
 The suffix protocol `protocol₂ path₁` and its verifier `V₂ path₁` depend on the prefix path
 `path₁`. The intermediate statement type `StmtOut` and the output statement type `U` do not. -/
 def Verifier.append {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol} {StmtIn StmtOut U : Type}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn StmtOut U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) StmtOut U) :
     Verifier ambient (protocol₁.append protocol₂) StmtIn U where
@@ -149,7 +152,7 @@ def Verifier.append {ι : Type} {ambient : OracleSpec.{0, 0} ι}
 /-- The decision of `Verifier.append`: the prefix decision on the prefix transcript, then, on
 acceptance, the suffix decision on the suffix transcript. -/
 theorem Verifier.append_verify {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol} {StmtIn StmtOut U : Type}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn StmtOut U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) StmtOut U)
     (stmt : StmtIn) (tr : Transcript (protocol₁.append protocol₂)) :
@@ -162,7 +165,7 @@ theorem Verifier.append_verify {ι : Type} {ambient : OracleSpec.{0, 0} ι}
 of `Verifier.append` runs `V₁` on `tr₁` and `V₂` on `tr₂`. -/
 theorem Verifier.append_verify_transcript {ι : Type}
     {ambient : OracleSpec.{0, 0} ι}
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type}
     {StmtOut U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) StmtOut U)
@@ -178,7 +181,7 @@ the prefix decision and then, on acceptance, the suffix decision from the state 
 decision ended. -/
 theorem Verifier.simulateQ_append_run {ι : Type} {σ : Type} {ambient : OracleSpec ι}
     {m : Type → Type v} [Monad m] [LawfulMonad m]
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type}
     {StmtOut U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) StmtOut U)
@@ -201,7 +204,7 @@ the prefix decision can accept with some `mid` and end in some state `between`, 
 decision from `mid`, started in `between`, can accept with `out` and end in `final`. -/
 theorem Verifier.support_append {ι : Type} {σ : Type} {ambient : OracleSpec ι}
     {m : Type → Type v} [Monad m] [LawfulMonad m] [MonadAttach m] [LawfulMonadAttach m]
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type}
     {StmtOut U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) StmtOut U)
@@ -374,10 +377,32 @@ theorem combineDraw_prefixDraw_suffixDraw {P : PFunctor.{uA, 0}}
       (suffixDraw_combineDraw roles (next b) (fun path => protocol₂ ⟨b, path⟩)
         (fun c => draw₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path => draw₂ ⟨b, path⟩)) path) c
 
+/-- **A common bound on combined values.** Read `combineDraw` at a constant codomain `α`: it
+assigns to each challenge node of `protocol₁.append protocol₂` the value `ε₁` gives the node if
+it lies in `protocol₁`, and the value `ε₂ path` gives it if it lies in the suffix after the prefix
+path `path`. If both families are bounded by `e`, so is the combined family.
+
+The round-by-round error of an appended verifier is such a combination
+(`OracleVerifier.rbrSoundnessUsing_append`), so this lemma turns per-stage error bounds into a bound
+for a composed protocol (`StageChain.RbrSoundnessStages.error_le`). -/
+theorem combineDraw_le {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
+    {α : Type v} [LE α] {e : α} :
+    (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
+    (ε₁ : ChallengeNode roles protocol₁ → α) →
+    (ε₂ : (path : Path protocol₁) → ChallengeNode roles (protocol₂ path) → α) →
+    (∀ c, ε₁ c ≤ e) → (∀ path c, ε₂ path c ≤ e) →
+    ∀ c, combineDraw (m := fun _ => α) roles protocol₁ protocol₂ ε₁ ε₂ c ≤ e
+  | .pure _, _, _, _, _, h₂, c => h₂ ⟨⟩ c
+  | .liftBind _ _, _, _, _, h₁, _, ⟨.inl x, h⟩ => h₁ ⟨.inl x, h⟩
+  | .liftBind _ next, protocol₂, ε₁, ε₂, h₁, h₂, ⟨.inr ⟨b, c⟩, h⟩ =>
+    combineDraw_le roles (next b) (fun path => protocol₂ ⟨b, path⟩)
+      (fun c => ε₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path => ε₂ ⟨b, path⟩)
+      (fun c => h₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path => h₂ ⟨b, path⟩) ⟨c, h⟩
+
 /-- For a plain protocol, `appendSampler` is the sampler of the appended protocol with the combined
 challenge draws. -/
 theorem appendSampler_eq {m : Type → Type} [Monad m] [LawfulMonad m]
-    (protocol₁ : Protocol) (protocol₂ : Path protocol₁ → Protocol)
+    (protocol₁ : ProtocolSpec) (protocol₂ : Path protocol₁ → ProtocolSpec)
     (draw₁ : (c : ChallengeNode plainRoles protocol₁) → m (challengeSpec plainRoles protocol₁ c))
     (draw₂ : (path : Path protocol₁) → (c : ChallengeNode plainRoles (protocol₂ path)) →
       m (challengeSpec plainRoles (protocol₂ path) c)) :
@@ -408,7 +433,7 @@ theorem appendSampler_eq {m : Type → Type} [Monad m] [LawfulMonad m]
 /-- For an oracle protocol, `appendSampler` is the sampler of the appended protocol with the
 combined challenge draws. -/
 theorem appendOracleSampler_eq {m : Type → Type} [Monad m] [LawfulMonad m]
-    (protocol₁ : OracleProtocol) (protocol₂ : Path protocol₁ → OracleProtocol)
+    (protocol₁ : OracleProtocolSpec) (protocol₂ : Path protocol₁ → OracleProtocolSpec)
     (draw₁ : (c : ChallengeNode oracleRoles protocol₁) → m (challengeSpec oracleRoles protocol₁ c))
     (draw₂ : (path : Path protocol₁) → (c : ChallengeNode oracleRoles (protocol₂ path)) →
       m (challengeSpec oracleRoles (protocol₂ path) c)) :
@@ -444,7 +469,7 @@ theorem appendOracleSampler_eq {m : Type → Type} [Monad m] [LawfulMonad m]
 /-- The sampler of an appended oracle protocol is `appendSampler` of its prefix and suffix
 restrictions. -/
 theorem sampler_append_eq {m : Type → Type} [Monad m] [LawfulMonad m]
-    (protocol₁ : OracleProtocol) (protocol₂ : Path protocol₁ → OracleProtocol)
+    (protocol₁ : OracleProtocolSpec) (protocol₂ : Path protocol₁ → OracleProtocolSpec)
     (draw : (c : ChallengeNode oracleRoles (protocol₁.append protocol₂)) →
       m (challengeSpec oracleRoles (protocol₁.append protocol₂) c)) :
     sampler oracleRoles (protocol₁.append protocol₂) draw = appendSampler protocol₁ protocol₂
@@ -455,7 +480,7 @@ theorem sampler_append_eq {m : Type → Type} [Monad m] [LawfulMonad m]
 /-- The sampler of an appended plain protocol is `appendSampler` of its prefix and suffix
 restrictions. -/
 theorem plainSampler_append_eq {m : Type → Type} [Monad m] [LawfulMonad m]
-    (protocol₁ : Protocol) (protocol₂ : Path protocol₁ → Protocol)
+    (protocol₁ : ProtocolSpec) (protocol₂ : Path protocol₁ → ProtocolSpec)
     (draw : (c : ChallengeNode plainRoles (protocol₁.append protocol₂)) →
       m (challengeSpec plainRoles (protocol₁.append protocol₂) c)) :
     sampler plainRoles (protocol₁.append protocol₂) draw = appendSampler protocol₁ protocol₂
@@ -515,8 +540,8 @@ theorem run_splitSampler {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePol
 /-- Split the oracle messages along the path of a view of `protocol₁.append protocol₂` into those
 along the path of the prefix view and those along the path of the suffix view
 (`Generic.Transcript.split`). -/
-def splitOracleMessages : (protocol₁ : OracleProtocol) → (protocol₂ : Path protocol₁ →
-    OracleProtocol) →
+def splitOracleMessages : (protocol₁ : OracleProtocolSpec) → (protocol₂ : Path protocol₁ →
+    OracleProtocolSpec) →
     (v : ViewTranscript (protocol₁.append protocol₂)) →
     OracleMap (oracleMessageBundle (protocol₁.append protocol₂) v.path)
       ((oracleMessageBundle protocol₁ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).sum
@@ -539,7 +564,8 @@ def splitOracleMessages : (protocol₁ : OracleProtocol) → (protocol₂ : Path
 /-- A path of the appended protocol `protocol₁.append protocol₂`, paired with an oracle map from
 the oracle-message bundle at that path to the bundles at the paths of the two parts of the view
 `v`. -/
-abbrev SplitOracleMap (protocol₁ : OracleProtocol) (protocol₂ : Path protocol₁ → OracleProtocol)
+abbrev SplitOracleMap (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec)
     (v : ViewTranscript (protocol₁.append protocol₂)) :=
   (path : Path (protocol₁.append protocol₂)) ×
     OracleMap (oracleMessageBundle (protocol₁.append protocol₂) path)
@@ -553,8 +579,8 @@ bundle and answers every query as the canonical split does. The source bundles o
 lie at `v.path` and at the append of the two part paths, which agree only propositionally, so each
 map is paired with its source path. A caller with paths but no view uses the path-indexed
 `oracleMessageBundle_split` directly. -/
-theorem splitOracleMessages_eq_oracleMessageBundle_split : (protocol₁ : OracleProtocol) →
-    (protocol₂ : Path protocol₁ → OracleProtocol) →
+theorem splitOracleMessages_eq_oracleMessageBundle_split : (protocol₁ : OracleProtocolSpec) →
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) →
     (v : ViewTranscript (protocol₁.append protocol₂)) →
     (⟨v.path, splitOracleMessages protocol₁ protocol₂ v⟩ : SplitOracleMap protocol₁ protocol₂ v) =
       ⟨Path.append protocol₁ protocol₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path
@@ -587,7 +613,7 @@ theorem splitOracleMessages_eq_oracleMessageBundle_split : (protocol₁ : Oracle
 
 namespace OracleVerifier
 variable {inputOracles : OracleBundle}
-  {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
+  {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec} {StmtIn : Type}
   {StmtOut U : Type} {middle outputOracles : OracleBundle}
 
 /-- Split the oracles along the path of a view of `protocol₁.append protocol₂`, which are the input
@@ -661,24 +687,6 @@ def OutputCompatibility.ofStatement (V₁ : OracleVerifier protocol₁ StmtIn St
       (Generic.Transcript.split protocol₁ protocol₂ v).2).comp (suffixRoute V₁ stmt v)
   agrees stmt v data t h := by
     rw [accepted stmt v data t h]
-    rfl
-
-/-- An `OutputCompatibility` for the case where `V₂`'s output map ignores the intermediate
-statement `mid`. Answering an output query still runs `m₂` through `OracleVerifier.suffixRoute`,
-so this needs no intermediate statement while keeping the suffix's output data. -/
-def OutputCompatibility.ofSuffixStatementFree
-    (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
-    (V₂ : (path' : Path protocol₁) → OracleVerifier (protocol₂ path') StmtOut U middle
-      outputOracles)
-    (m₂ : (path' : Path protocol₁) → (v₂ : ViewTranscript (protocol₂ path')) →
-      OracleMap (pathBundle middle (protocol₂ path') v₂.path) outputOracles)
-    (hfree : ∀ path' mid v₂ d, ((V₂ path').outputMap mid v₂).f d = (m₂ path' v₂).f d) :
-    OutputCompatibility V₁ V₂ where
-  outputMap stmt v :=
-    (m₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path
-      (Generic.Transcript.split protocol₁ protocol₂ v).2).comp (suffixRoute V₁ stmt v)
-  agrees stmt v _ mid _ := by
-    rw [hfree]
     rfl
 
 /-- The oracle verifier of `protocol₁.append protocol₂`. Its decision splits the view with

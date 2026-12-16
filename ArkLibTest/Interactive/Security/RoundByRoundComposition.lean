@@ -5,16 +5,23 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.Security.Composition.RoundByRoundSoundness
+import ArkLib.Interactive.Security.Implications.RoundByRound
 
 /-!
 # Acceptance tests for `RoundByRoundSoundness` (Slice 4)
 
-1. Plain-mode 2-stage composition via `Verifier.rbrSoundness_append_of_pure`.
+1. Plain-mode 2-stage composition via `Verifier.rbrSoundnessUsing_append_of_pure`.
 2. Symbolic `n`-stage iterated `StageChain.Composed.ofFinThen` RBR soundness via
    `StageChain.RbrSoundnessStages.ofFinThen` and `StageChain.RbrSoundnessStages.composed`.
 3. Symbolic `n`-stage iterated `StageChain.Composed.ofFinThen` RBR knowledge soundness via
    `StageChain.RbrKnowledgeStages.ofFinThen` and `StageChain.RbrKnowledgeStages.composed`.
-4. Axiom-cleanliness guards (`Lean.collectAxioms`).
+4. Count-down chains from `StageChain.Composed.iterateDownFree`: their stages from
+   `StageChain.RbrSoundnessStages.iterateDown`, error bounds below one from
+   `StageChain.RbrSoundnessStages.iterateDown_errorsLE` and `error_le`, challenge counts from
+   `card_challengeNodesOn_countdown_le`, and soundness from
+   `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`, checked against concrete
+   values.
+5. Axiom-cleanliness guards (`Lean.collectAxioms`).
 -/
 
 open scoped ENNReal NNReal
@@ -23,26 +30,26 @@ open PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 namespace Security.RoundByRoundCompositionTests
 
-/-! ### 1. Plain-mode `Verifier.rbrSoundness_append_of_pure` test -/
+/-! ### 1. Plain-mode `Verifier.rbrSoundnessUsing_append_of_pure` test -/
 
 section PlainAppend
 
-abbrev plainGuessProto (R : Type) : Protocol :=
-  Protocol.message R fun _ => Protocol.challenge R Protocol.done
+abbrev plainGuessProtocolSpec (R : Type) : ProtocolSpec :=
+  ProtocolSpec.message R fun _ => ProtocolSpec.challenge R ProtocolSpec.done
 
 def plainGuessVerifier (R : Type) [DecidableEq R] :
-    Verifier ([]ₒ : OracleSpec PEmpty.{1}) (plainGuessProto R) Bool Bool where
+    Verifier ([]ₒ : OracleSpec PEmpty.{1}) (plainGuessProtocolSpec R) Bool Bool where
   verify stmt tr := pure (stmt || decide (tr.1 = tr.2.1))
 
 def plainGuessDraw (R : Type) [SampleableType R] :
-    QueryImpl (challengeSpec plainRoles (plainGuessProto R)) ProbComp :=
+    QueryImpl (challengeSpec plainRoles (plainGuessProtocolSpec R)) ProbComp :=
   ⟨fun
     | ⟨.inl ⟨⟩, h⟩ => nomatch h
     | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => (SampleableType.selectElem : ProbComp R)
     | ⟨.inr ⟨_, .inr ⟨⟨⟩, n⟩⟩, _⟩ => n.elim⟩
 
 def plainGuessState (R : Type) [DecidableEq R] :
-    StateFunction plainRoles (plainGuessProto R) Bool {b | b = true}
+    StateFunction plainRoles (plainGuessProtocolSpec R) Bool {b | b = true}
       (fun stmt tr => (plainGuessVerifier R).validAcceptance (σ := Unit) QueryImpl.empty
         stmt tr {b | b = true}) where
   toFun {_} pathPrefix history stmt := match pathPrefix with
@@ -76,8 +83,9 @@ def plainGuessState (R : Type) [DecidableEq R] :
                 rw [hsup.1] at hout'
                 exact hfalse hout'
 
-theorem plainGuess_rbrSoundness {R : Type} [Fintype R] [DecidableEq R] [SampleableType R] :
-    (plainGuessVerifier R).rbrSoundness (σ := Unit) QueryImpl.empty {b | b = true} {b | b = true}
+theorem plainGuess_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R] [SampleableType R] :
+    (plainGuessVerifier R).rbrSoundnessUsing (σ := Unit) QueryImpl.empty {b | b = true}
+      {b | b = true}
       (plainGuessDraw R) (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞)) := by
   refine ⟨plainGuessState R, ?_⟩
   intro stmt hnot a next pathPrefix hr history
@@ -103,29 +111,29 @@ theorem plainGuess_rbrSoundness {R : Type} [Fintype R] [DecidableEq R] [Sampleab
             simp [one_div]
       | down _ tail' => cases tail'
 
-theorem plainTwoStage_rbrSoundness {R : Type} [Fintype R] [DecidableEq R] [SampleableType R] :
-    ((plainGuessVerifier R).append (fun _ => plainGuessVerifier R)).rbrSoundness
+theorem plainTwoStage_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R] [SampleableType R] :
+    ((plainGuessVerifier R).append (fun _ => plainGuessVerifier R)).rbrSoundnessUsing
       (σ := Unit) QueryImpl.empty {b | b = true} {b | b = true}
-      ⟨combineDraw plainRoles (plainGuessProto R) (fun _ => plainGuessProto R)
+      ⟨combineDraw plainRoles (plainGuessProtocolSpec R) (fun _ => plainGuessProtocolSpec R)
         (plainGuessDraw R) (fun _ => plainGuessDraw R)⟩
-      (combineDraw (m := fun _ => ℝ≥0∞) plainRoles (plainGuessProto R)
-        (fun _ => plainGuessProto R)
+      (combineDraw (m := fun _ => ℝ≥0∞) plainRoles (plainGuessProtocolSpec R)
+        (fun _ => plainGuessProtocolSpec R)
         (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞))
         (fun _ _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞))) :=
-  Verifier.rbrSoundness_append_of_pure (plainGuessVerifier R) (fun _ => plainGuessVerifier R)
+  Verifier.rbrSoundnessUsing_append_of_pure (plainGuessVerifier R) (fun _ => plainGuessVerifier R)
     QueryImpl.empty (fun stmt tr => stmt || decide (tr.1 = tr.2.1))
-    (fun _ _ => rfl) plainGuess_rbrSoundness (fun _ => plainGuess_rbrSoundness)
+    (fun _ _ => rfl) plainGuess_rbrSoundnessUsing (fun _ => plainGuess_rbrSoundnessUsing)
     (fun _ _ h => h)
 
 /-- Prefix verifier that rejects (`failure`) when `stmt || decide (x = r)` is false, and accepts
 with `true` otherwise. Its designated claim `mid _ _ := true` lies in `{b | b = true}` even on
 rejected transcripts. -/
 def rejectingPlainVerifier (R : Type) [DecidableEq R] :
-    Verifier ([]ₒ : OracleSpec PEmpty.{1}) (plainGuessProto R) Bool Bool where
+    Verifier ([]ₒ : OracleSpec PEmpty.{1}) (plainGuessProtocolSpec R) Bool Bool where
   verify stmt tr := if stmt || decide (tr.1 = tr.2.1) then pure true else failure
 
 def rejectingPlainState (R : Type) [DecidableEq R] :
-    StateFunction plainRoles (plainGuessProto R) Bool {b | b = true}
+    StateFunction plainRoles (plainGuessProtocolSpec R) Bool {b | b = true}
       (fun stmt tr => (rejectingPlainVerifier R).validAcceptance (σ := Unit) QueryImpl.empty
         stmt tr {b | b = true}) where
   toFun {_} pathPrefix history stmt := match pathPrefix with
@@ -158,8 +166,8 @@ def rejectingPlainState (R : Type) [DecidableEq R] :
                 · simp only [OptionT.run_failure, simulateQ_pure, StateT.run_pure, support_pure,
                     Set.mem_singleton_iff, Prod.mk.injEq, reduceCtorEq, false_and] at hsup
 
-theorem rejectingPlain_rbrSoundness {R : Type} [Fintype R] [DecidableEq R] [SampleableType R] :
-    (rejectingPlainVerifier R).rbrSoundness (σ := Unit) QueryImpl.empty {b | b = true}
+theorem rejectingPlain_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R] [SampleableType R] :
+    (rejectingPlainVerifier R).rbrSoundnessUsing (σ := Unit) QueryImpl.empty {b | b = true}
       {b | b = true} (plainGuessDraw R) (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞)) := by
   refine ⟨rejectingPlainState R, ?_⟩
   intro stmt hnot a next pathPrefix hr history
@@ -185,20 +193,21 @@ theorem rejectingPlain_rbrSoundness {R : Type} [Fintype R] [DecidableEq R] [Samp
             simp [one_div]
       | down _ tail' => cases tail'
 
-/-- General `Verifier.rbrSoundness_append` on a prefix verifier that can reject (`failure`), even
-though its designated intermediate claim `mid _ _ := true` always lies in `{b | b = true}`. -/
-theorem rejectingTwoStage_rbrSoundness {R : Type} [Fintype R] [DecidableEq R] [SampleableType R] :
-    ((rejectingPlainVerifier R).append (fun _ => rejectingPlainVerifier R)).rbrSoundness
+/-- General `Verifier.rbrSoundnessUsing_append` on a prefix verifier that can reject (`failure`),
+even though its designated intermediate claim `mid _ _ := true` always lies in `{b | b = true}`. -/
+theorem rejectingTwoStage_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R]
+    [SampleableType R] :
+    ((rejectingPlainVerifier R).append (fun _ => rejectingPlainVerifier R)).rbrSoundnessUsing
       (σ := Unit) QueryImpl.empty {b | b = true} {b | b = true}
-      ⟨combineDraw plainRoles (plainGuessProto R) (fun _ => plainGuessProto R)
+      ⟨combineDraw plainRoles (plainGuessProtocolSpec R) (fun _ => plainGuessProtocolSpec R)
         (plainGuessDraw R) (fun _ => plainGuessDraw R)⟩
-      (combineDraw (m := fun _ => ℝ≥0∞) plainRoles (plainGuessProto R)
-        (fun _ => plainGuessProto R)
+      (combineDraw (m := fun _ => ℝ≥0∞) plainRoles (plainGuessProtocolSpec R)
+        (fun _ => plainGuessProtocolSpec R)
         (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞))
         (fun _ _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞))) := by
-  refine Verifier.rbrSoundness_append (rejectingPlainVerifier R)
+  refine Verifier.rbrSoundnessUsing_append (rejectingPlainVerifier R)
     (fun _ => rejectingPlainVerifier R) QueryImpl.empty (fun _ _ => true) ?_
-    rejectingPlain_rbrSoundness (fun _ => rejectingPlain_rbrSoundness) (fun _ _ h => h)
+    rejectingPlain_rbrSoundnessUsing (fun _ => rejectingPlain_rbrSoundnessUsing) (fun _ _ h => h)
   intro stmt tr state t final h
   simp only [rejectingPlainVerifier] at h
   split_ifs at h
@@ -210,11 +219,12 @@ theorem rejectingTwoStage_rbrSoundness {R : Type} [Fintype R] [DecidableEq R] [S
 
 /-- When the prefix accepts `(true, true)` on `false`, the composite verifier accepts. -/
 example :
-    let tr₁ : Transcript (plainGuessProto Bool) := ⟨true, ⟨true, ()⟩⟩
-    let tr₂ : Transcript (plainGuessProto Bool) := ⟨true, ⟨true, ()⟩⟩
+    let tr₁ : Transcript (plainGuessProtocolSpec Bool) := ⟨true, ⟨true, ()⟩⟩
+    let tr₂ : Transcript (plainGuessProtocolSpec Bool) := ⟨true, ⟨true, ()⟩⟩
     ((rejectingPlainVerifier Bool).append (fun _ => rejectingPlainVerifier Bool)).validAcceptance
       (σ := Unit) QueryImpl.empty false
-      (Generic.Transcript.append (plainGuessProto Bool) (fun _ => plainGuessProto Bool) tr₁ tr₂)
+      (Generic.Transcript.append (plainGuessProtocolSpec Bool)
+        (fun _ => plainGuessProtocolSpec Bool) tr₁ tr₂)
       {b | b = true} := by
   dsimp only
   rw [Verifier.validAcceptance_iff_support]
@@ -225,12 +235,13 @@ example :
 /-- When the prefix rejects `(true, false)` on `false`, the composite verifier rejects even though
 the suffix accepts on `mid = true` and `tr₂ = (true, true)`. -/
 example :
-    let tr₁ : Transcript (plainGuessProto Bool) := ⟨true, ⟨false, ()⟩⟩
-    let tr₂ : Transcript (plainGuessProto Bool) := ⟨true, ⟨true, ()⟩⟩
+    let tr₁ : Transcript (plainGuessProtocolSpec Bool) := ⟨true, ⟨false, ()⟩⟩
+    let tr₂ : Transcript (plainGuessProtocolSpec Bool) := ⟨true, ⟨true, ()⟩⟩
     ¬ ((rejectingPlainVerifier Bool).append
         (fun _ => rejectingPlainVerifier Bool)).validAcceptance
       (σ := Unit) QueryImpl.empty false
-      (Generic.Transcript.append (plainGuessProto Bool) (fun _ => plainGuessProto Bool) tr₁ tr₂)
+      (Generic.Transcript.append (plainGuessProtocolSpec Bool)
+        (fun _ => plainGuessProtocolSpec Bool) tr₁ tr₂)
       {b | b = true} := by
   dsimp only
   intro h
@@ -245,11 +256,11 @@ end PlainAppend
 
 section StageChainIterated
 
-abbrev oracleGuessProto (R : Type) : OracleProtocol :=
-  OracleProtocol.message R fun _ => OracleProtocol.challenge R OracleProtocol.done
+abbrev oracleGuessProtocolSpec (R : Type) : OracleProtocolSpec :=
+  OracleProtocolSpec.message R fun _ => OracleProtocolSpec.challenge R OracleProtocolSpec.done
 
 def oracleGuessVerifier (R : Type) [DecidableEq R] :
-    OracleVerifier (oracleGuessProto R) Bool Bool OracleBundle.empty OracleBundle.empty where
+    OracleVerifier (oracleGuessProtocolSpec R) Bool Bool OracleBundle.empty OracleBundle.empty where
   verify stmt v := pure (stmt || decide (v.1 = v.2.1))
   outputMap _ _ := OracleMap.fst OracleBundle.empty _
 
@@ -261,14 +272,14 @@ def oracleGuessAccepts (R : Type) [DecidableEq R] :
   accepted _ _ _ _ h := (Option.some.inj h).symm
 
 def oracleGuessDraw (R : Type) [SampleableType R] :
-    (c : ChallengeNode oracleRoles (oracleGuessProto R)) →
-    ProbComp (challengeSpec oracleRoles (oracleGuessProto R) c)
+    (c : ChallengeNode oracleRoles (oracleGuessProtocolSpec R)) →
+    ProbComp (challengeSpec oracleRoles (oracleGuessProtocolSpec R) c)
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => (SampleableType.selectElem : ProbComp R)
   | ⟨.inr ⟨_, .inr ⟨⟨⟩, n⟩⟩, _⟩ => n.elim
 
 def oracleGuessState (R : Type) [DecidableEq R] :
-    StateFunction oracleRoles (oracleGuessProto R) (Bool × OracleBundle.empty.Data)
+    StateFunction oracleRoles (oracleGuessProtocolSpec R) (Bool × OracleBundle.empty.Data)
       {p | p.1 = true}
       (fun stmt tr => (oracleGuessVerifier R).validAcceptance stmt tr {p | p.1 = true}) where
   toFun {_} pathPrefix history stmt := match pathPrefix with
@@ -302,11 +313,11 @@ def oracleGuessState (R : Type) [DecidableEq R] :
                 rw [← Option.some.inj hsome] at hout'
                 exact hfalse hout'
 
-theorem oracleGuess_rbrSoundness {R : Type} [Fintype R] [DecidableEq R] [SampleableType R] :
-    (oracleGuessVerifier R).rbrSoundness {p : Bool × OracleBundle.empty.Data | p.1 = true}
+theorem oracleGuess_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R] [SampleableType R] :
+    (oracleGuessVerifier R).rbrSoundnessUsing {p : Bool × OracleBundle.empty.Data | p.1 = true}
       {p : Bool × OracleBundle.empty.Data | p.1 = true} ⟨oracleGuessDraw R⟩
       (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞)) := by
-  rw [OracleVerifier.rbrSoundness_iff]
+  rw [OracleVerifier.rbrSoundnessUsing_iff]
   refine ⟨oracleGuessState R, ?_⟩
   intro stmt hnot a next pathPrefix hr history
   have hstmt : stmt.1 = false := by
@@ -335,7 +346,7 @@ theorem oracleGuess_rbrSoundness {R : Type} [Fintype R] [DecidableEq R] [Samplea
 
 def guessUniformStage (R : Type) [DecidableEq R] [SampleableType R] (n : ℕ) (i : Fin n) :
     StageChain.UniformStage (fun _ : Fin (n + 1) => Bool) (fun _ => OracleBundle.empty) i where
-  protocol := oracleGuessProto R
+  protocol := oracleGuessProtocolSpec R
   verifier := oracleGuessVerifier R
   draw := oracleGuessDraw R
   accepts := oracleGuessAccepts R
@@ -375,7 +386,7 @@ private theorem rbrSoundnessStages_ofFinThen_error_const {StmtOut : Type}
       (st : (i : Fin n) → StageChain.UniformStage S B i)
       (L : (i : Fin (n + 1)) → Set (S i × (B i).Data))
       (hsound : ∀ i : Fin n,
-        (st i).verifier.rbrSoundness (L i.castSucc) (L i.succ) ⟨(st i).draw⟩ (fun _ => c))
+        (st i).verifier.rbrSoundnessUsing (L i.castSucc) (L i.succ) ⟨(st i).draw⟩ (fun _ => c))
       (tail : StageChain.Composed (S (Fin.last n)) (B (Fin.last n)) StmtOut outputOracles)
       (tailS : StageChain.RbrSoundnessStages finalLang tail.chain (L (Fin.last n))),
       tailS.error = (fun _ => c) →
@@ -392,9 +403,10 @@ private theorem rbrSoundnessStages_ofFinThen_error_const {StmtOut : Type}
 
 /-- RBR soundness of `guessIteratedChain R n` for every symbolic `n : ℕ`, with per-node upper
 bound `1 / Fintype.card R`. -/
-theorem guessIteratedChain_rbrSoundness {R : Type} [Fintype R] [DecidableEq R] [SampleableType R]
+theorem guessIteratedChain_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R]
+    [SampleableType R]
     (n : ℕ) :
-    (guessIteratedChain R n).verifier.rbrSoundness
+    (guessIteratedChain R n).verifier.rbrSoundnessUsing
       {p : Bool × OracleBundle.empty.Data | p.1 = true}
       {p : Bool × OracleBundle.empty.Data | p.1 = true}
       ⟨(guessIteratedChain R n).chain.draw⟩
@@ -404,18 +416,18 @@ theorem guessIteratedChain_rbrSoundness {R : Type} [Fintype R] [DecidableEq R] [
     StageChain.RbrSoundnessStages.ofFinThen n (guessUniformStage R n)
       (fun _ => {p | p.1 = true})
       (fun _ _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞))
-      (fun _ => oracleGuess_rbrSoundness)
+      (fun _ => oracleGuess_rbrSoundnessUsing)
       (.nil OracleBundle.empty) .nil
   have herror : S.error = fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞) :=
     rbrSoundnessStages_ofFinThen_error_const ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞) n
-      (guessUniformStage R n) (fun _ => {p | p.1 = true}) (fun _ => oracleGuess_rbrSoundness)
+      (guessUniformStage R n) (fun _ => {p | p.1 = true}) (fun _ => oracleGuess_rbrSoundnessUsing)
       (.nil OracleBundle.empty) .nil (by ext ch; exact ch.val.elim)
   have h := S.composed (guessIteratedChain R n)
   rw [herror] at h
   exact h
 
 def oracleGuessKS (R : Type) [DecidableEq R] :
-    KnowledgeStateFunction oracleRoles (oracleGuessProto R) (Bool × OracleBundle.empty.Data)
+    KnowledgeStateFunction oracleRoles (oracleGuessProtocolSpec R) (Bool × OracleBundle.empty.Data)
       (fun _ _ => Bool) (fun _ => Bool) (fun stmt w => stmt.1 = true ∧ w = true)
       (fun stmt tr w =>
         (oracleGuessVerifier R).validAcceptance stmt tr {out | out.1 = true ∧ w = true}) where
@@ -455,13 +467,13 @@ def oracleGuessKS (R : Type) [DecidableEq R] :
                 rw [← Option.some.inj hsome] at hout'
                 exact ⟨hout', hout.2⟩
 
-theorem oracleGuess_rbrKnowledgeSoundness {R : Type} [Fintype R] [DecidableEq R]
+theorem oracleGuess_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [DecidableEq R]
     [SampleableType R] :
-    (oracleGuessVerifier R).rbrKnowledgeSoundnessOfNodes
+    (oracleGuessVerifier R).rbrKnowledgeSoundnessUsing
       (WitIn := fun _ => Bool) (W := fun _ _ => Bool)
       (fun stmt w => stmt.1 = true ∧ w = true) (fun _ _ out w => out.1 = true ∧ w = true)
       ⟨oracleGuessDraw R⟩ (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞)) := by
-  rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes]
+  rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff]
   refine ⟨oracleGuessKS R, ?_⟩
   intro stmt a next pathPrefix hr history
   cases pathPrefix with
@@ -500,7 +512,7 @@ private theorem rbrKnowledgeStages_ofFinThen_error_const {StmtOut : Type}
       (W : Fin (n + 1) → Type)
       (R : (i : Fin (n + 1)) → OracleVerifier.Output (S i) (B i) → W i → Prop)
       (hks : ∀ i : Fin n,
-        (st i).verifier.rbrKnowledgeSoundnessOfNodes
+        (st i).verifier.rbrKnowledgeSoundnessUsing
           (WitIn := fun _ => W i.castSucc) (W := fun _ _ => W i.succ)
           (fun stmt w => R i.castSucc stmt w) (fun _ _ out w => R i.succ out w)
           ⟨(st i).draw⟩ (fun _ => c))
@@ -520,9 +532,9 @@ private theorem rbrKnowledgeStages_ofFinThen_error_const {StmtOut : Type}
 
 /-- RBR knowledge soundness of `guessIteratedChain R n` for every symbolic `n : ℕ`, with non-trivial
 `Bool` witness transport and per-node upper bound `1 / Fintype.card R`. -/
-theorem guessIteratedChain_rbrKnowledgeSoundness {R : Type} [Fintype R] [DecidableEq R]
+theorem guessIteratedChain_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [DecidableEq R]
     [SampleableType R] (n : ℕ) :
-    (guessIteratedChain R n).verifier.rbrKnowledgeSoundnessOfNodes
+    (guessIteratedChain R n).verifier.rbrKnowledgeSoundnessUsing
       (WitIn := fun _ => Bool) (W := fun _ _ => Bool)
       (fun stmt w => stmt.1 = true ∧ w = true) (fun _ _ out w => out.1 = true ∧ w = true)
       ⟨(guessIteratedChain R n).chain.draw⟩
@@ -532,19 +544,19 @@ theorem guessIteratedChain_rbrKnowledgeSoundness {R : Type} [Fintype R] [Decidab
     StageChain.RbrKnowledgeStages.ofFinThen n (guessUniformStage R n)
       (fun _ => Bool) (fun _ out w => out.1 = true ∧ w = true)
       (fun _ _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞))
-      (fun _ => oracleGuess_rbrKnowledgeSoundness)
+      (fun _ => oracleGuess_rbrKnowledgeSoundnessUsing)
       (.nil OracleBundle.empty) .nil
   have herror : K.error = fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞) :=
     rbrKnowledgeStages_ofFinThen_error_const ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞) n
       (guessUniformStage R n) (fun _ => Bool) (fun _ out w => out.1 = true ∧ w = true)
-      (fun _ => oracleGuess_rbrKnowledgeSoundness) (.nil OracleBundle.empty) .nil
+      (fun _ => oracleGuess_rbrKnowledgeSoundnessUsing) (.nil OracleBundle.empty) .nil
       (by ext ch; exact ch.val.elim)
   have h := K.composed (guessIteratedChain R n)
   rw [herror] at h
   exact h
 
 def taggedGuessVerifier (R : Type) [DecidableEq R] :
-    OracleVerifier (oracleGuessProto R) (Bool × Bool) (Bool × Bool)
+    OracleVerifier (oracleGuessProtocolSpec R) (Bool × Bool) (Bool × Bool)
       OracleBundle.empty OracleBundle.empty where
   verify stmt v := pure (stmt.1 || decide (v.1 = v.2.1), stmt.2)
   outputMap _ _ := OracleMap.fst OracleBundle.empty _
@@ -561,7 +573,7 @@ def taggedGuessKS (R : Type) [DecidableEq R] {WitIn W : Type}
     (hmkIn : ∀ b, relIn b (mkIn b))
     (relOut : Bool → W → Prop) (outTag : W → Bool)
     (houtTag : ∀ b w, relOut b w → outTag w = b) :
-    KnowledgeStateFunction oracleRoles (oracleGuessProto R)
+    KnowledgeStateFunction oracleRoles (oracleGuessProtocolSpec R)
       ((Bool × Bool) × OracleBundle.empty.Data)
       (fun _ _ => W) (fun _ => WitIn)
       (fun stmt w => stmt.1.1 = true ∧ relIn stmt.1.2 w)
@@ -606,18 +618,18 @@ def taggedGuessKS (R : Type) [DecidableEq R] {WitIn W : Type}
                 rw [← congrArg Prod.fst hpair] at hout1
                 exact ⟨hout1, houtTag _ w (hout2 ▸ hout.2)⟩
 
-theorem taggedGuess_rbrKnowledgeSoundness {R : Type} [Fintype R] [DecidableEq R]
+theorem taggedGuess_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [DecidableEq R]
     [SampleableType R] {WitIn W : Type}
     (mkIn : Bool → WitIn) (relIn : Bool → WitIn → Prop)
     (hmkIn : ∀ b, relIn b (mkIn b))
     (relOut : Bool → W → Prop) (outTag : W → Bool)
     (houtTag : ∀ b w, relOut b w → outTag w = b) :
-    (taggedGuessVerifier R).rbrKnowledgeSoundnessOfNodes
+    (taggedGuessVerifier R).rbrKnowledgeSoundnessUsing
       (WitIn := fun _ => WitIn) (W := fun _ _ => W)
       (fun stmt w => stmt.1.1 = true ∧ relIn stmt.1.2 w)
       (fun _ _ out w => out.1.1 = true ∧ relOut out.1.2 w)
       ⟨oracleGuessDraw R⟩ (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞)) := by
-  rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes]
+  rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff]
   refine ⟨taggedGuessKS R mkIn relIn hmkIn relOut outTag houtTag, ?_⟩
   intro stmt a next pathPrefix hr history
   cases pathPrefix with
@@ -648,11 +660,11 @@ theorem taggedGuess_rbrKnowledgeSoundness {R : Type} [Fintype R] [DecidableEq R]
               simp [PrefixError.ofNodes, one_div]
       | down _ tail' => cases tail'
 
-/-- Two-stage heterogeneous `OracleVerifier.rbrKnowledgeSoundnessOfNodes_append` test with distinct
+/-- Two-stage heterogeneous `OracleVerifier.rbrKnowledgeSoundnessUsing_append` test with distinct
 challenge types, four distinct witness types (`Bool × ℕ`, `ℕ × Bool`, `Option Bool`,
 `Bool × ℕ × Unit`), statement-dependent non-constant witness relations, and non-identity witness
 maps. -/
-theorem twoStageDistinct_rbrKnowledgeSoundness {R₁ R₂ : Type} [Fintype R₁] [Fintype R₂]
+theorem twoStageDistinct_rbrKnowledgeSoundnessUsing {R₁ R₂ : Type} [Fintype R₁] [Fintype R₂]
     [DecidableEq R₁] [DecidableEq R₂] [SampleableType R₁] [SampleableType R₂] :
     ((taggedGuessVerifier R₁).append (fun _ => taggedGuessVerifier R₂)
         (OracleVerifier.OutputCompatibility.ofQueried _ _
@@ -660,17 +672,17 @@ theorem twoStageDistinct_rbrKnowledgeSoundness {R₁ R₂ : Type} [Fintype R₁]
           (fun stmt v => (taggedGuessAccepts R₁).out stmt (Generic.Transcript.split _ _ v).1)
           (fun _ _ _ => (taggedGuessAccepts R₁).simulateQ_outQ _ _ _)
           (fun _ _ _ _ h =>
-            (taggedGuessAccepts R₁).accepted _ _ _ _ h))).rbrKnowledgeSoundnessOfNodes
+            (taggedGuessAccepts R₁).accepted _ _ _ _ h))).rbrKnowledgeSoundnessUsing
       (WitIn := fun _ => Bool × ℕ) (W := fun _ _ => Bool × ℕ × Unit)
       (fun stmt w => stmt.1.1 = true ∧ w = (stmt.1.2, 1))
       (fun _ _ out w => out.1.1 = true ∧ w = (out.1.2, 1, ()))
-      ⟨combineDraw oracleRoles (oracleGuessProto R₁) (fun _ => oracleGuessProto R₂)
+      ⟨combineDraw oracleRoles (oracleGuessProtocolSpec R₁) (fun _ => oracleGuessProtocolSpec R₂)
         (oracleGuessDraw R₁) (fun _ => oracleGuessDraw R₂)⟩
-      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (oracleGuessProto R₁)
-        (fun _ => oracleGuessProto R₂)
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (oracleGuessProtocolSpec R₁)
+        (fun _ => oracleGuessProtocolSpec R₂)
         (fun _ => ((1 : ℝ≥0) / Fintype.card R₁ : ℝ≥0∞))
         (fun _ _ => ((1 : ℝ≥0) / Fintype.card R₂ : ℝ≥0∞))) :=
-  OracleVerifier.rbrKnowledgeSoundnessOfNodes_append
+  OracleVerifier.rbrKnowledgeSoundnessUsing_append
     (Wmid := fun _ _ => ℕ × Bool) (WitIn₂ := fun _ => Option Bool)
     (W₂ := fun _ _ _ => Bool × Unit)
     (taggedGuessVerifier R₁) (fun _ => taggedGuessVerifier R₂) _ (taggedGuessAccepts R₁)
@@ -678,24 +690,24 @@ theorem twoStageDistinct_rbrKnowledgeSoundness {R₁ R₂ : Type} [Fintype R₁]
     (relMid := fun out w => out.1.1 = true ∧ w = some out.1.2)
     (relOut₂ := fun _ _ _ out w => out.1.1 = true ∧ w = (out.1.2, ()))
     (fun _ _ w => (1, w.getD false)) (fun _ _ _ w => (w.1, w.2.2))
-    (taggedGuess_rbrKnowledgeSoundness (fun b => (b, 1)) (fun b w => w = (b, 1))
+    (taggedGuess_rbrKnowledgeSoundnessUsing (fun b => (b, 1)) (fun b w => w = (b, 1))
       (fun _ => rfl) (fun b w => w = (1, b)) Prod.snd (fun _ _ h => congrArg Prod.snd h))
-    (fun _ => taggedGuess_rbrKnowledgeSoundness some (fun b w => w = some b)
+    (fun _ => taggedGuess_rbrKnowledgeSoundnessUsing some (fun b w => w = some b)
       (fun _ => rfl) (fun b w => w = (b, ())) Prod.fst (fun _ _ h => congrArg Prod.fst h))
     (fun _ _ w h => ⟨h.1, by simp [h.2]⟩)
     (fun _ _ _ _ w h => ⟨h.1, by simp [h.2]⟩)
 
-/-- Concrete `Fin 2` then `Fin 3` instantiation of `twoStageDistinct_rbrKnowledgeSoundness`,
+/-- Concrete `Fin 2` then `Fin 3` instantiation of `twoStageDistinct_rbrKnowledgeSoundnessUsing`,
 checking the distinct error bounds `1 / 2 < 1` and `1 / 3 < 1` at the two challenge nodes. -/
 noncomputable def twoStageFin2Fin3Error :
-    ChallengeNode oracleRoles ((oracleGuessProto (Fin 2)).append
-      (fun _ => oracleGuessProto (Fin 3))) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (oracleGuessProto (Fin 2))
-    (fun _ => oracleGuessProto (Fin 3))
+    ChallengeNode oracleRoles ((oracleGuessProtocolSpec (Fin 2)).append
+      (fun _ => oracleGuessProtocolSpec (Fin 3))) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (oracleGuessProtocolSpec (Fin 2))
+    (fun _ => oracleGuessProtocolSpec (Fin 3))
     (fun _ => ((1 : ℝ≥0) / Fintype.card (Fin 2) : ℝ≥0∞))
     (fun _ _ => ((1 : ℝ≥0) / Fintype.card (Fin 3) : ℝ≥0∞))
 
-theorem twoStageFin2Fin3_rbrKnowledgeSoundness :
+theorem twoStageFin2Fin3_rbrKnowledgeSoundnessUsing :
     ((taggedGuessVerifier (Fin 2)).append (fun _ => taggedGuessVerifier (Fin 3))
         (OracleVerifier.OutputCompatibility.ofQueried _ _
           (fun stmt v =>
@@ -704,14 +716,15 @@ theorem twoStageFin2Fin3_rbrKnowledgeSoundness :
             (taggedGuessAccepts (Fin 2)).out stmt (Generic.Transcript.split _ _ v).1)
           (fun _ _ _ => (taggedGuessAccepts (Fin 2)).simulateQ_outQ _ _ _)
           (fun _ _ _ _ h =>
-            (taggedGuessAccepts (Fin 2)).accepted _ _ _ _ h))).rbrKnowledgeSoundnessOfNodes
+            (taggedGuessAccepts (Fin 2)).accepted _ _ _ _ h))).rbrKnowledgeSoundnessUsing
       (WitIn := fun _ => Bool × ℕ) (W := fun _ _ => Bool × ℕ × Unit)
       (fun stmt w => stmt.1.1 = true ∧ w = (stmt.1.2, 1))
       (fun _ _ out w => out.1.1 = true ∧ w = (out.1.2, 1, ()))
-      ⟨combineDraw oracleRoles (oracleGuessProto (Fin 2)) (fun _ => oracleGuessProto (Fin 3))
+      ⟨combineDraw oracleRoles (oracleGuessProtocolSpec (Fin 2))
+        (fun _ => oracleGuessProtocolSpec (Fin 3))
         (oracleGuessDraw (Fin 2)) (fun _ => oracleGuessDraw (Fin 3))⟩
       twoStageFin2Fin3Error :=
-  twoStageDistinct_rbrKnowledgeSoundness (R₁ := Fin 2) (R₂ := Fin 3)
+  twoStageDistinct_rbrKnowledgeSoundnessUsing (R₁ := Fin 2) (R₂ := Fin 3)
 
 example (x₁ : Fin 2) :
     twoStageFin2Fin3Error ⟨.inr ⟨x₁, .inl ⟨⟩⟩, rfl⟩ = ((1 : ℝ≥0) / 2 : ℝ≥0∞) := by
@@ -727,33 +740,206 @@ example : ((1 : ℝ≥0) / 2 : ℝ≥0∞) < 1 ∧ ((1 : ℝ≥0) / 3 : ℝ≥0�
 
 end StageChainIterated
 
+/-! ### 4. Count-down iteration with errors below one
+
+The chain `guessDownChain R k` runs `k` guessing stages. Segment `i` guesses in `R i`, and the
+segment added last runs first.
+Over `Fin 4` every challenge has error `1 / 4`, every path meets exactly `2` challenges when
+`k = 2`, and the soundness error is `2 • (1 / 4) = 1 / 2`. Over `R k = Fin (k + 2)` the two
+stages of the `k = 2` chain have different errors, so the node-by-node values check that the
+chain's error takes each challenge's error from the stage that draws it. -/
+
+section CountDown
+
+variable (R : ℕ → Type) [∀ k, DecidableEq (R k)] [∀ k, SampleableType (R k)]
+
+/-- Segment `k` of the count-down guessing chain: the guessing stage over `R k`, put in front of
+the chain `t` by `StageChain.Composed.consFreeSeg`. -/
+def guessDownSeg (k : ℕ)
+    (t : StageChain.Composed Bool OracleBundle.empty Bool OracleBundle.empty) (ht : t.Free) :
+    (c : StageChain.Composed Bool OracleBundle.empty Bool OracleBundle.empty) × c.Free :=
+  StageChain.Composed.consFreeSeg (oracleGuessProtocolSpec (R k)) (oracleGuessVerifier (R k))
+    (oracleGuessDraw (R k)) (oracleGuessAccepts (R k))
+    (fun _ => OracleMap.fst OracleBundle.empty _) (fun _ => rfl) t ht
+
+/-- The count-down guessing chain with `k` segments in front of the empty chain, built by
+`StageChain.Composed.iterateDownFree`. It runs the guess over `R (k - 1)` first and the guess over
+`R 0` last. -/
+def guessDownChain (k : ℕ) :
+    StageChain.Composed Bool OracleBundle.empty Bool OracleBundle.empty :=
+  (StageChain.Composed.iterateDownFree (StmtIn := fun _ => Bool)
+    (B := fun _ => OracleBundle.empty) (guessDownSeg R) (.nil OracleBundle.empty)
+    (StageChain.Composed.nil_free OracleBundle.empty) k).1
+
+/-- The language of every boundary of the guessing chains: the statement is `true`. -/
+abbrev guessLang : Set (Bool × OracleBundle.empty.Data) := {p | p.1 = true}
+
+/-- Every path of one guessing stage meets exactly one challenge, by
+`card_challengeNodesOn_sender`, `card_challengeNodesOn_receiver` and `challengeNodesOn_pure`. -/
+theorem card_challengeNodesOn_oracleGuessProtocolSpec (X : Type)
+    (path : Path (oracleGuessProtocolSpec X)) :
+    (challengeNodesOn oracleRoles (oracleGuessProtocolSpec X) path).card = 1 := by
+  rcases path with ⟨x, ⟨u, ⟨⟩⟩⟩
+  rw [card_challengeNodesOn_sender rfl, card_challengeNodesOn_receiver rfl,
+    challengeNodesOn_pure]
+  rfl
+
+/-- Every path of `guessDownChain R k` meets at most `k` challenges:
+`card_challengeNodesOn_countdown_le` with one challenge per stage and none after the last. -/
+theorem guessDownChain_card_le (k : ℕ) (path : Path (guessDownChain R k).chain.protocolSpec) :
+    (challengeNodesOn oracleRoles (guessDownChain R k).chain.protocolSpec path).card ≤ k := by
+  have h := card_challengeNodesOn_countdown_le (roles := oracleRoles)
+    (fun k => (guessDownChain R k).chain.protocolSpec) (fun k => oracleGuessProtocolSpec (R k))
+    (fun _ => rfl) (fun _ => 1) 0
+    (fun k path => (card_challengeNodesOn_oracleGuessProtocolSpec (R k) path).le)
+    (fun _ => Nat.le_of_eq rfl) k path
+  simpa using h
+
+variable [∀ k, Fintype (R k)]
+
+/-- The RBR stage builder of the count-down guessing chain: the guessing stage over `R k`, with
+error `1 / |R k|` from `oracleGuess_rbrSoundnessUsing`, in front of the stages `T`. -/
+noncomputable def guessDownStep (k : ℕ)
+    (T : StageChain.RbrSoundnessStages guessLang (guessDownChain R k).chain guessLang) :
+    StageChain.RbrSoundnessStages guessLang (guessDownChain R (k + 1)).chain guessLang :=
+  .cons guessLang (oracleGuessAccepts (R k))
+    (fun _ => ((1 : ℝ≥0) / Fintype.card (R k) : ℝ≥0∞)) oracleGuess_rbrSoundnessUsing fun _ => T
+
+/-- The RBR stages of `guessDownChain R k`, built by `StageChain.RbrSoundnessStages.iterateDown`
+from `guessDownStep`. -/
+noncomputable def guessDownStages : (k : ℕ) →
+    StageChain.RbrSoundnessStages guessLang (guessDownChain R k).chain guessLang :=
+  StageChain.RbrSoundnessStages.iterateDown (guessDownStep R) .nil
+
+/-- If every stage error `1 / |R k|` is at most `e`, every stage of `guessDownStages R k` has
+error at most `e`, by `StageChain.RbrSoundnessStages.iterateDown_errorsLE`. -/
+theorem guessDownStages_errorsLE {e : ℝ≥0∞}
+    (he : ∀ k, ((1 : ℝ≥0) / Fintype.card (R k) : ℝ≥0∞) ≤ e) (k : ℕ) :
+    (guessDownStages R k).StageErrorsLE e :=
+  StageChain.RbrSoundnessStages.iterateDown_errorsLE (guessDownStep R) .nil
+    (fun k _ hT => ⟨fun _ => he k, fun _ => hT⟩) trivial k
+
+end CountDown
+
+/-- Over `Fin 4`, every stage of the count-down guessing chain has error at most `1 / 4`, for
+every number of segments `k`. -/
+theorem guessDownFin4_errorsLE (k : ℕ) :
+    (guessDownStages (fun _ => Fin 4) k).StageErrorsLE (1 / 4) :=
+  guessDownStages_errorsLE _ (fun _ => by simp) k
+
+/-- Over `Fin 4`, the count-down guessing chain's error is at most `1 / 4` at every challenge, by
+`StageChain.RbrSoundnessStages.error_le`. -/
+theorem guessDownFin4_error_le (k : ℕ)
+    (ch : ChallengeNode oracleRoles (guessDownChain (fun _ => Fin 4) k).chain.protocolSpec) :
+    (guessDownStages (fun _ => Fin 4) k).error ch ≤ 1 / 4 :=
+  (guessDownStages (fun _ => Fin 4) k).error_le (guessDownFin4_errorsLE k) ch
+
+/-- The `1 / 4` bound of `guessDownFin4_error_le` is attained: at the first challenge of the
+two-segment chain over `Fin 4`, after the message `x₁`, the error is exactly `1 / 4`. -/
+theorem guessDownFin4_error_first (x₁ : Fin 4) :
+    (guessDownStages (fun _ => Fin 4) 2).error ⟨.inr ⟨x₁, .inl ⟨⟩⟩, rfl⟩ = 1 / 4 := by
+  change ((1 : ℝ≥0) / Fintype.card (Fin 4) : ℝ≥0∞) = 1 / 4
+  simp
+
+/-- The `k` bound of `guessDownChain_card_le` is attained: every path of the two-segment chain
+over `Fin 4` meets exactly `2` challenges. -/
+theorem guessDownFin4_card_two
+    (path : Path (guessDownChain (fun _ => Fin 4) 2).chain.protocolSpec) :
+    (challengeNodesOn oracleRoles (guessDownChain (fun _ => Fin 4) 2).chain.protocolSpec
+      path).card = 2 := by
+  rcases path with ⟨x₁, u₁, x₂, u₂, p⟩
+  rfl
+
+/-- Soundness of the `k`-segment guessing chain over `Fin 4` with error `k • (1 / 4)`, from the
+composed RBR soundness of `guessDownStages`, the bound `guessDownFin4_error_le`, and the count
+`guessDownChain_card_le`, through
+`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`. -/
+theorem guessDownFin4_nonAdaptiveSoundness (k : ℕ) :
+    (guessDownChain (fun _ => Fin 4) k).verifier.nonAdaptiveSoundness
+      (.ofStateless ⟨(guessDownChain (fun _ => Fin 4) k).chain.draw⟩) guessLang guessLang
+      (k • (1 / 4)) :=
+  OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform
+    ((guessDownStages (fun _ => Fin 4) k).composed (guessDownChain (fun _ => Fin 4) k))
+    (guessDownFin4_error_le k) (guessDownChain_card_le _ k)
+
+/-- Soundness of the two-segment guessing chain over `Fin 4` with error
+`2 • (1 / 4) = 1 / 2`, which is below one. -/
+theorem guessDownFin4_nonAdaptiveSoundness_two :
+    (guessDownChain (fun _ => Fin 4) 2).verifier.nonAdaptiveSoundness
+      (.ofStateless ⟨(guessDownChain (fun _ => Fin 4) 2).chain.draw⟩) guessLang guessLang
+      (1 / 2) := by
+  have h4 : (4 : ℝ≥0∞) = 2 * 2 := by norm_num
+  have h2 : (2 • (1 / 4 : ℝ≥0∞)) = 1 / 2 := by
+    rw [nsmul_eq_mul, Nat.cast_ofNat, h4, one_div, one_div, ENNReal.mul_inv (by simp) (by simp),
+      ← mul_assoc, ENNReal.mul_inv_cancel (by simp) (by simp), one_mul]
+  simpa only [h2] using guessDownFin4_nonAdaptiveSoundness 2
+
+/-- Routing check, first challenge: in the two-segment chain over `R k = Fin (k + 2)`, the first
+stage guesses in `Fin 3`, so the error at its challenge is `1 / 3`, not the second stage's
+`1 / 2`. -/
+theorem guessDownFinSucc_error_first (x₁ : Fin 3) :
+    (guessDownStages (fun k => Fin (k + 2)) 2).error ⟨.inr ⟨x₁, .inl ⟨⟩⟩, rfl⟩ = 1 / 3 := by
+  change ((1 : ℝ≥0) / Fintype.card (Fin 3) : ℝ≥0∞) = 1 / 3
+  simp
+
+/-- Routing check, second challenge: in the two-segment chain over `R k = Fin (k + 2)`, the second
+stage guesses in `Fin 2`, so the error at its challenge is `1 / 2`, not the first stage's
+`1 / 3`. -/
+theorem guessDownFinSucc_error_second (x₁ : Fin 3) (x₂ : Fin 2) :
+    (guessDownStages (fun k => Fin (k + 2)) 2).error
+      ⟨.inr ⟨x₁, .inr ⟨(), .inr ⟨x₂, .inl ⟨⟩⟩⟩⟩, rfl⟩ = 1 / 2 := by
+  change ((1 : ℝ≥0) / Fintype.card (Fin 2) : ℝ≥0∞) = 1 / 2
+  simp
+
+/-- The two routed errors differ, so `guessDownFinSucc_error_first` and
+`guessDownFinSucc_error_second` cannot both hold if the stages' errors are swapped. -/
+example : (1 / 3 : ℝ≥0∞) ≠ 1 / 2 := by
+  intro h
+  have h' := congrArg (·⁻¹) h
+  simp only [one_div, inv_inv] at h'
+  norm_num at h'
+
 end Security.RoundByRoundCompositionTests
 
-/-! ### 4. Axiom checks -/
+/-! ### 5. Axiom checks -/
 
 run_cmd do
   for decl in [``Interactive.StateFunction.append,
       ``Interactive.StateFunction.BoundedAt.append,
-      ``Interactive.rbrSoundness_append,
-      ``Interactive.rbrSoundness_append_of_mid,
-      ``Interactive.Verifier.rbrSoundness_append,
-      ``Interactive.Verifier.rbrSoundness_append_of_pure,
-      ``Interactive.OracleVerifier.rbrSoundness_append,
-      ``Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes_append,
-      ``Interactive.StageChain.RbrSoundnessStages.rbrSoundness,
+      ``Interactive.rbrSoundnessUsing_append,
+      ``Interactive.rbrSoundnessUsing_append_of_mid,
+      ``Interactive.Verifier.rbrSoundnessUsing_append,
+      ``Interactive.Verifier.rbrSoundnessUsing_append_of_pure,
+      ``Interactive.OracleVerifier.rbrSoundnessUsing_append,
+      ``Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing_append,
+      ``Interactive.StageChain.RbrSoundnessStages.rbrSoundnessUsing,
       ``Interactive.StageChain.RbrSoundnessStages.composed,
       ``Interactive.StageChain.RbrSoundnessStages.iterate,
       ``Interactive.StageChain.RbrSoundnessStages.ofFinThen,
-      ``Interactive.StageChain.RbrKnowledgeStages.rbrKnowledgeSoundness,
+      ``Interactive.StageChain.RbrKnowledgeStages.rbrKnowledgeSoundnessUsing,
       ``Interactive.StageChain.RbrKnowledgeStages.composed,
       ``Interactive.StageChain.RbrKnowledgeStages.iterate,
       ``Interactive.StageChain.RbrKnowledgeStages.ofFinThen,
-      ``Security.RoundByRoundCompositionTests.plainTwoStage_rbrSoundness,
-      ``Security.RoundByRoundCompositionTests.rejectingTwoStage_rbrSoundness,
-      ``Security.RoundByRoundCompositionTests.guessIteratedChain_rbrSoundness,
-      ``Security.RoundByRoundCompositionTests.guessIteratedChain_rbrKnowledgeSoundness,
-      ``Security.RoundByRoundCompositionTests.twoStageDistinct_rbrKnowledgeSoundness,
-      ``Security.RoundByRoundCompositionTests.twoStageFin2Fin3_rbrKnowledgeSoundness] do
+      ``Security.RoundByRoundCompositionTests.plainTwoStage_rbrSoundnessUsing,
+      ``Security.RoundByRoundCompositionTests.rejectingTwoStage_rbrSoundnessUsing,
+      ``Security.RoundByRoundCompositionTests.guessIteratedChain_rbrSoundnessUsing,
+      ``Security.RoundByRoundCompositionTests.guessIteratedChain_rbrKnowledgeSoundnessUsing,
+      ``Security.RoundByRoundCompositionTests.twoStageDistinct_rbrKnowledgeSoundnessUsing,
+      ``Security.RoundByRoundCompositionTests.twoStageFin2Fin3_rbrKnowledgeSoundnessUsing,
+      ``Interactive.StageChain.RbrSoundnessStages.iterateDown,
+      ``Interactive.StageChain.RbrSoundnessStages.iterateDown_errorsLE,
+      ``Interactive.StageChain.RbrSoundnessStages.error_le,
+      ``Interactive.card_challengeNodesOn_countdown_le,
+      ``Interactive.OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform,
+      ``Security.RoundByRoundCompositionTests.guessDownChain_card_le,
+      ``Security.RoundByRoundCompositionTests.guessDownStages_errorsLE,
+      ``Security.RoundByRoundCompositionTests.guessDownFin4_error_le,
+      ``Security.RoundByRoundCompositionTests.guessDownFin4_error_first,
+      ``Security.RoundByRoundCompositionTests.guessDownFin4_card_two,
+      ``Security.RoundByRoundCompositionTests.guessDownFin4_nonAdaptiveSoundness,
+      ``Security.RoundByRoundCompositionTests.guessDownFin4_nonAdaptiveSoundness_two,
+      ``Security.RoundByRoundCompositionTests.guessDownFinSucc_error_first,
+      ``Security.RoundByRoundCompositionTests.guessDownFinSucc_error_second] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

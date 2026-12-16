@@ -21,7 +21,7 @@ open scoped ENNReal
 namespace Interactive.PrivateCoinTests
 
 /-- The protocol that sends one Boolean message and terminates. -/
-abbrev tree : Protocol := .liftBind (.message Bool) fun _ => .pure ⟨⟩
+abbrev tree : ProtocolSpec := .liftBind (.message Bool) fun _ => .pure ⟨⟩
 /-- The verifier's service, with one query and a Boolean response. -/
 abbrev service : OracleSpec Unit := Unit →ₒ Bool
 /-- The world bundles the Boolean service with a natural-number oracle. -/
@@ -69,9 +69,9 @@ local instance : MeasurableSpace (Outcome plainRoles tree (fun _ => Unit) Unit) 
 
 /-- The tagged outcome distribution gives acceptance probability one half when the verifier uses
 the left inclusion of the Boolean service into the world. -/
-example : (verifier.classicalModel oracle (inferInstance : service ⊂ₒ world)).outcome ⟨(), prover⟩
+example : (verifier.nonAdaptiveModel oracle (inferInstance : service ⊂ₒ world)).outcome ⟨(), prover⟩
     {z | z.2.2.2.isSome} = 1 / 2 := by
-  unfold Verifier.classicalModel
+  unfold Verifier.nonAdaptiveModel
   rw [AdversaryModel.ofFamily_outcome_apply]
   exact (prEvent_eq_evalDist _ _ measurable_from_top).symm.trans accept_half
 

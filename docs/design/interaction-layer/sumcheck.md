@@ -1,5 +1,49 @@
 # Sumcheck in the interaction layer
 
+## Current status
+
+A PR of 2026-12-10 removed the interaction-layer Sum-check that the rest of this page describes:
+38 modules under `ArkLib/ProofSystem/Sumcheck/` (among them `Indexed`, `Interval*`, `Computable*`,
+`Execution`, `Legacy*`, `Soundness` and `RoundByRound`) and the 18 test files under
+`ArkLibTest/ProofSystem/Sumcheck/` that tested them. The Sum-check in
+[`ArkLib/ProofSystem/Sumcheck/`](../../../ArkLib/ProofSystem/Sumcheck) replaces
+them. Design record [D14](../interaction-rebuild/D14-sumcheck-summands.md) describes it:
+`Sumcheck.Summand.round` is one round over a summand presented by public statements and
+oracles, the loop `Sumcheck.Summand.sumcheck` runs `k` rounds, and
+`sumcheck_completeness`, `sumcheck_rbrSoundness` and `sumcheck_nonAdaptiveSoundness` give its security.
+
+These modules under `ArkLib/ProofSystem/Sumcheck/` stay, because the legacy Binius and
+ring-switching developments or the Sum-check import them, because the blueprint cites
+them (`Spec/General`, which no module except the generated umbrella `ArkLib.lean` imports, and
+`Spec/SingleRound`), or because they prove
+facts about the legacy specification: `Domain`, `Impl/IndexedProjection`, `Impl/Representation`,
+`Spec/General`, `Spec/RoundPolynomial`, `Spec/SingleRound`, `Structured`, `Structured/RoundLemmas`
+and `Structured/SingleRound`. `Impl/OracleProver`, `Impl/Projection` and
+`Spec/PolynomialInterface` stayed at first. The deletion of the legacy Spartan, their only client,
+removed them. The tests `CompositionCertificates`, `LegacyVerifier`,
+`PolynomialOwners`, `Relative` and `Spec/RoundPolynomial` stay, and `Runtime` is new.
+`LegacyVerifier` now builds the legacy two-message transcript locally, since its former source
+`LegacyEquivalence` is removed.
+
+Two clients of the removed modules moved to the Sum-check:
+
+- `scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) runs the honest prover of the
+  two-round loop over `ZMod 17` against its verifier, with challenge handlers that answer
+  fixed values and log them. It checks Horner evaluation, the grid sum and final value of the
+  quadratic `x² + 3xy + 2y² + 5` over `{0, 1, 2}`, the honest first message, an accepting honest
+  run, a run with the distinct challenges `4` and `5` that ends at `q(4, 5) = 12` and logs
+  `[4, 5]`, a rejected false claim, and the rejection of a cheating first message and of a changed
+  second message. `ArkLibTest/ProofSystem/Sumcheck/Runtime.lean` proves that the runtime's initial
+  claim is true and its false claim is false, and states the loop's soundness at that instance.
+- `ArkLibTest/Interactive/Security/RoundByRoundTree.lean` proves the round-by-round soundness of
+  the loop through `RBRSoundnessTree`, where it used the removed `indexedVerifier`
+  before.
+
+The rest of this page records the design of the removed modules and their migration from the old
+interaction layer. It no longer describes code on `main`.
+
+## The removed design
+
 The Sumcheck core has two verifiers. `indexedVerifier` in `Indexed` is the interaction-layer
 verifier over an arbitrary finite indexed domain `D : Fin d → R`. The compatibility `verifier` in
 `Execution` runs the legacy decision fold with routed message queries over an injective domain
@@ -22,7 +66,7 @@ size of the uniformly sampled challenge type `R`.
 The proof first bounds a false-to-true transition of the remaining-sum relation at each fresh
 challenge. `indexedVerifier_rbrSoundness` packages these bounds as a core state function.
 `indexedVerifier_soundness` then applies the parent stack's
-`OracleVerifier.soundness_of_rbrSoundness_uniform`, using exactly one challenge per round.
+`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`, using exactly one challenge per round.
 For every classical prover (over `unifSpec`) and every output family, the probability that the run
 returns a claim satisfying the final evaluation relation, from a false input claim, is at most
 `n * (deg / |R|)`. The ring assumptions are a finite
@@ -79,7 +123,7 @@ relation.
 | `IntervalSoundness`, `IntervalRoundSoundness` | Interaction-layer suffix RBR soundness, implication bounds, list/injective forms, full-run identity and actual one-round bounds at every variable position. |
 | `FoldComposition`, `BehaviorComposition` | Append equations for generic folds and public intervals, preserving every prover effect, private output and arbitrary original behavior. |
 | `Projection`, `Behavior` | Derived projected handlers, closed execution and the unit-query bound `projectedQuery_isChargeBound`; retained arbitrary original behavior and its final evaluation relation. The polynomial soundness theorems require polynomial input data and do not apply to arbitrary behavior. |
-| `InterpretedPath`, `Interpreted`, `InterpretedExecution` | Shape paths, transcript heads and tails, head queries, tail lifts and views for generic message trees, shared with `Tree`, `Indexed` and the legacy route; passive verification for generic message representations, the carrier transport of provers and challenge implementations (`transportFocal`, its constant-output instance `transportProver`, `transportDraw`), and effect-preserving execution interpretation. The polynomial fold in `Fold` abbreviates this verification at polynomial evaluation. |
+| `InterpretedPath`, `Interpreted`, `InterpretedExecution` | Paths of the protocol spec, transcript heads and tails, head queries, tail lifts and views for generic message trees, shared with `Tree`, `Indexed` and the legacy route; passive verification for generic message representations, the carrier transport of provers and challenge implementations (`transportFocal`, its constant-output instance `transportProver`, `transportDraw`), and effect-preserving execution interpretation. The polynomial fold in `Fold` abbreviates this verification at polynomial evaluation. |
 | `ComputableProjection`, `ComputableInterval`, `ComputableSoundness` | The connection from the CompPoly enumeration of `Impl/IndexedProjection` to the indexed projection, concrete honest interval folds, execution interpretation, completeness and interaction-layer suffix soundness. |
 | `LegacyProtocol`, `Execution`, `Completeness` | Compatibility honest prover, decision, closed-form runs and direct completeness. |
 | `LegacyProjection`, `Composition` | Separate legacy projection and decision-fold comparisons. |
@@ -222,8 +266,10 @@ The main results are:
   challenge step.
 
 `OracleVerifier.Agrees` in `ArkLib/Interactive/Security/Agreement.lean` collects what
-decision agreement gives: equal runs and logged runs, and equal completeness, soundness, knowledge
-soundness and round-by-round forms. The `*_cast` lemmas there and in
+decision agreement gives: equal runs, and equal completeness, soundness, knowledge soundness and
+round-by-round forms. Equal logged runs need more than decision agreement:
+`runWithLog_eq_of_verify_eq` assumes equal decision programs and equal output data, and the legacy
+equivalence supplies both. The `*_cast` lemmas there and in
 `Interactive/Legacy/OracleKnowledge.lean` carry each notion along `protocol_eq`. The chain and routing
 lemmas for appended legacy oracle specifications are in `Interactive/Legacy/OracleAppend.lean`, and the
 purity of challenge slots under appending is in `Interactive/Legacy/PureSlots.lean`.
@@ -236,7 +282,7 @@ output statements and witnesses. `verifier_rbrKnowledgeSoundness` is a local cer
 `Unit` input and output witnesses: it quantifies over statements, receiver prefixes, histories
 and challenges, not over provers. The claim about every prover belongs to the run soundness
 theorems `verifier_soundness_of_legacy` and `indexedVerifier_soundness`.
-`verifier_rbrSoundness` is the separate compatibility round-by-round transfer, also a local
+`verifier_rbrSoundnessUsing` is the separate compatibility round-by-round transfer, also a local
 certificate. The interaction-layer round-by-round theorem is `indexedVerifier_rbrSoundness`.
 `verifier_soundness_of_legacy` in `LegacySoundness` and its rounds form
 `verifier_soundness_rounds_of_legacy` preserve the old transfer for the compatibility `verifier`
@@ -288,7 +334,10 @@ the individual degree bound. `toOracleStatement` reads an input as the mathemati
 
 ### Runtime checks
 
-`scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) compiles and runs the computable
+This subsection describes the runtime before the removal. [Current status](#current-status) lists
+the checks that the runtime makes now.
+
+`scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) compiled and ran the computable
 instance over `ZMod 17`. The challenge handler answers a fixed value and logs each draw; the
 prover-event handler answers prover events from a fixed table and logs each event. The log holds prover
 events `.inl i` and challenge draws `.inr j` in execution order.
@@ -555,8 +604,8 @@ The exact parent dispositions, including freshness and failure scope, are in
 
 | Exact source | Exact target in `ArkLib/Interactive/Security/Implications/RoundByRound.lean` | Status |
 |---|---|---|
-| #3, L57 `executeStrategies_soundness` | `OracleVerifier.soundness_of_rbrSoundness` | premise-required (P1/P2), row T3 of the parent disposition |
-| #4, L58 `executeStrategies_soundness_uniform` | `OracleVerifier.soundness_of_rbrSoundness_uniform` | premise-required (P1/P2), row T4 of the parent disposition |
+| #3, L57 `executeStrategies_soundness` | `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` | premise-required (P1/P2), row T3 of the parent disposition |
+| #4, L58 `executeStrategies_soundness_uniform` | `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` | premise-required (P1/P2), row T4 of the parent disposition |
 | #5, L60 `OrdinaryState.exists_verifier_escape` | `StateFunction.escapeAlong` | premise-required (P1/P2), row T5 of the parent disposition |
 | #6, L61 `LocalSoundness.random_prefix` | `flip_random_prefix_le` | equivalent |
 
@@ -661,13 +710,13 @@ queries and data lie in `Type`. Indexed inputs specialize this API through
 `W stmt tr`, and relations `relOut stmt tr output witness`, with witnesses in `Type`. They also preserve the
 parent's challenge draws, which read the verifier's view of each prefix (`PrefixDraw viewRoles`),
 and its full-prefix local errors. Sumcheck's compatibility theorem uses
-`rbrKnowledgeSoundnessOfNodes`, the parent specialization that ignores prefix history, and
-rewrites it to the view form with `rbrKnowledgeSoundnessOfNodes_iff`.
+`rbrKnowledgeSoundnessUsing`, the parent specialization that ignores prefix history, and
+rewrites it to the view form with `rbrKnowledgeSoundnessUsing_iff_prefixDraw`.
 
 | Reviewed contract | Status | Evidence |
 |---|---|---|
 | F7: path-dependent outputs throughout Agreement | superseded by plain outputs | Verifier output types are plain (record D6): `Agrees`, its consequences and the laws that transport a verifier use the verifier's fixed output statement type `T` and output bundle `outputs`. A claim that should follow a public message carries a tag in its statement. Transporting a verifier along a tree equality is equality substitution (`cast_eq_eqRec`). |
-| 3A: statement-dependent knowledge witnesses and relations | equivalent | `Agrees.rbrKnowledgeSoundness_iff` and `rbrKnowledgeSoundness_cast` use the unchanged owner's argument shapes. Sumcheck passes `fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n)`. |
+| 3A: statement-dependent knowledge witnesses and relations | equivalent | `Agrees.rbrKnowledgeSoundnessPrefixDraw_iff` and `rbrKnowledgeSoundnessPrefixDraw_cast` use the unchanged owner's argument shapes. Sumcheck passes `fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n)`. |
 
 `ArkLibTest/Interactive/AgreementUniverses.lean` imports the public API. Its verifiers have a
 plain output statement type `StmtOut` and output bundle `outputOracles`. Its knowledge client
@@ -682,7 +731,7 @@ The parent interfaces add no restriction beyond the policy's data in `Type`:
 |---|---|---|
 | `OracleVerifier.runWithLog_eq_of_verify_eq` | `OracleVerifier.runWithLog` in `Security/Extractor.lean` | Bundle-query indices and oracle-node queries lie in `Type`. The full log is therefore a run output in `Type`. |
 | `Agrees.run_eq` and `run_cast` | `OracleVerifier.run` in `Interactive/Oracle/Verifier.lean` | Prover-spec and output indices, output statements, oracle data and queries lie in `Type`. |
-| Extraction and classical security laws | `classicalModel`, `extractionGame`, `classicalStraightLine`, `validAcceptance` and the RBR wrappers | Probability computations return values in `Type`, including output statements, output indices and extracted witnesses. Adversaries keep the model's universe. |
+| Extraction and classical security laws | `nonAdaptiveModel`, `extractionGame`, `nonAdaptiveStraightLine`, `validAcceptance` and the RBR wrappers | Probability computations return values in `Type`, including output statements, output indices and extracted witnesses. Adversaries keep the model's universe. |
 
 ## Production declaration inventory
 

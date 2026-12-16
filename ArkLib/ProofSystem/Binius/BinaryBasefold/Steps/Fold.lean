@@ -7,6 +7,8 @@ module
 
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.Fold.Protocol
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.Incremental
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.FoldBadEvent
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Extraction
 public import ArkLib.OracleReduction.Security.GuardedRoundByRound
 
 /-!
@@ -18,6 +20,11 @@ checks of the sent round polynomial; after the challenge it is the fold-step out
 extraction failure at the challenge is a fresh incremental folding bad event of the last oracle
 block, or a bad sum-check event: the sent round polynomial differs from the honest one of the
 unique witness consistent with the first oracle, but agrees with it at the challenge.
+
+The fresh bad event `FoldStepFreshBadEvent` and its lemma
+`hasIncrementalBadEvent_of_not_foldStepFreshBadEvent` are in `Soundness/FoldBadEvent.lean`, and
+the uniqueness of the witness, `firstOracleWitnessConsistency_unique`, is in `Extraction.lean`.
+Both modules are free of the legacy layer.
 
 ## Main statements
 
@@ -68,20 +75,6 @@ variable {Context : Type} {multpoly : Context → MultilinearPoly L ℓ}
 section FoldStep
 
 variable {σ : Type} {init : ProbComp σ} {impl : QueryImpl []ₒ (StateT σ ProbComp)}
-
-/-- The domain level of the oracle committed at the start of round `i`'s block. -/
-@[reducible]
-def foldStepBlockStart (i : Fin ℓ) : Fin r :=
-  ⟨(getLastOracleDomainIndex ℓ ϑ i.castSucc).val,
-    lt_r_of_lt_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-      (getLastOracleDomainIndex ℓ ϑ i.castSucc).isLt⟩
-
-/-- The domain level at the end of round `i`'s folding block. -/
-@[reducible]
-def foldStepBlockEnd (i : Fin ℓ) : Fin r :=
-  ⟨(foldStepBlockStart (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (ϑ := ϑ) i).val + ϑ,
-    lt_r_of_le_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-      (getLastOracleDomainIndex_add_ϑ_le ℓ ϑ i.castSucc)⟩
 
 open Classical in
 /-- The round-by-round knowledge error of the `i`-th fold step at its challenge: the
@@ -255,32 +248,6 @@ def foldKnowledgeStateFunction (i : Fin ℓ) :
     · exact Or.inl hbad
     · exact Or.inr ⟨⟨of_decide_eq_true hcheck, hsc⟩, hrest⟩
 
-omit [SampleableType L] [DecidableEq 𝔽q] in
-/-- The multilinear polynomial whose codeword is unique-decoding close to the first oracle is
-unique. -/
-lemma firstOracleWitnessConsistency_unique (i : Fin ℓ)
-    (oStmt : ∀ j, OracleStatement 𝔽q β (ϑ := ϑ)
-      (h_ℓ_add_R_rate := h_ℓ_add_R_rate) i.castSucc j)
-    {t₁ t₂ : MultilinearPoly L ℓ}
-    (h₁ : FirstOracleWitnessConsistent 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-      t₁ (getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt))
-    (h₂ : FirstOracleWitnessConsistent 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-      t₂ (getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt)) :
-    t₁ = t₂ := by
-  classical
-  have h₁_some :
-      extractMlp 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) 0
-        (getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt) = some t₁ :=
-    (extractMlp_eq_some_iff_pairUniqueDecodingClose 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-      (f := getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt) (tpoly := t₁)).2 h₁
-  have h₂_some :
-      extractMlp 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) 0
-        (getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt) = some t₂ :=
-    (extractMlp_eq_some_iff_pairUniqueDecodingClose 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-      (f := getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt) (tpoly := t₂)).2 h₂
-  rw [h₁_some] at h₂_some
-  injection h₂_some with h_t
-
 /-- The honest round polynomial of the witness extracted from a round-`(i + 1)` witness. -/
 @[reducible]
 def foldStepHStarFromWitMid (i : Fin ℓ)
@@ -290,85 +257,6 @@ def foldStepHStarFromWitMid (i : Fin ℓ)
   let witBefore := foldStepWitBeforeFromWitMid
     (multpoly := multpoly) 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) i stmtIn witMid
   getSumcheckRoundPoly ℓ (SumcheckDomain.uniform 𝓑 ℓ) (i := i) (h := witBefore.H)
-
-/-- The number of challenges already received in the current folding block. -/
-def foldStepPrefixLen (i : Fin ℓ) : ℕ :=
-  min ϑ (i.val - (getLastOracleDomainIndex ℓ ϑ i.castSucc).val)
-
-omit [SampleableType L] [DecidableEq 𝔽q] in
-/-- The current block prefix is shorter than a full block. -/
-lemma foldStepPrefixLen_lt (i : Fin ℓ) : foldStepPrefixLen (ϑ := ϑ) i < ϑ := by
-  unfold foldStepPrefixLen
-  rw [sub_getLastOracleDomainIndex_castSucc_val]
-  exact lt_of_le_of_lt (Nat.min_le_right _ _) (Nat.mod_lt _ (NeZero.pos ϑ))
-
-/-- The challenges received since the last committed oracle. -/
-def foldStepPrefix (i : Fin ℓ) (challenges : Fin i.val → L) :
-    Fin (foldStepPrefixLen (ϑ := ϑ) i) → L := fun j =>
-  challenges ⟨(getLastOracleDomainIndex ℓ ϑ i.castSucc).val + j.val, by
-    clear h_ℓ_add_R_rate
-    have hprefix := Nat.min_le_right ϑ (i.val -
-      (getLastOracleDomainIndex ℓ ϑ i.castSucc).val)
-    have hlast : (getLastOracleDomainIndex ℓ ϑ i.castSucc).val ≤ i.val := by
-      rw [getLastOracleDomainIndex_castSucc_val]
-      exact Nat.div_mul_le_self _ _
-    have hj := j.isLt
-    change j.val < min ϑ (i.val - (getLastOracleDomainIndex ℓ ϑ i.castSucc).val) at hj
-    omega⟩
-
-/-- The fresh incremental folding bad event of the fold step's challenge: the incremental bad event
-of the last oracle block does not hold for the challenges received before and holds once the
-challenge is appended. -/
-@[reducible]
-def FoldStepFreshBadEvent (i : Fin ℓ)
-    (stmtOStmtIn : (Statement (L := L) Context i.castSucc) × (∀ j,
-      OracleStatement 𝔽q β (ϑ := ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) i.castSucc j))
-    (r_i' : L) : Prop :=
-  let stmtIdxBefore : Fin (ℓ + 1) := i.castSucc
-  let challengesBefore : Fin stmtIdxBefore → L := stmtOStmtIn.1.challenges
-  let j := getLastOraclePositionIndex ℓ ϑ i.castSucc
-  let curOracleDomainIdx := foldStepBlockStart (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-    (ϑ := ϑ) i
-  let kBefore : ℕ := foldStepPrefixLen (ϑ := ϑ) i
-  -- `kBefore < ϑ`, so `kBefore + 1 ≤ ϑ`
-  have h_kBefore_lt : kBefore < ϑ := foldStepPrefixLen_lt i
-  let destIdx := foldStepBlockEnd (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (ϑ := ϑ) i
-  let r_prefix : Fin kBefore → L := foldStepPrefix i challengesBefore
-  let E_before :=
-    Binius.BinaryBasefold.IncrementalFoldingBadEvent 𝔽q β
-      (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-      (block_start_idx := curOracleDomainIdx)
-      (midIdx := ⟨curOracleDomainIdx.val + kBefore, by
-        apply lt_r_of_le_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-        have h_add_le : curOracleDomainIdx.val + ϑ ≤ ℓ :=
-          oracle_index_add_steps_le_ℓ ℓ ϑ (i := i.castSucc) (j := j)
-        omega
-      ⟩)
-      (destIdx := destIdx) (k := kBefore)
-      (h_k_le := Nat.min_le_left ϑ (stmtIdxBefore.val - curOracleDomainIdx.val))
-      (h_midIdx := by simp only)
-      (h_destIdx := rfl)
-      (h_destIdx_le := getLastOracleDomainIndex_add_ϑ_le ℓ ϑ i.castSucc)
-      (f_block_start := stmtOStmtIn.2 j)
-      (r_challenges := r_prefix)
-  let E_after :=
-    Binius.BinaryBasefold.IncrementalFoldingBadEvent 𝔽q β
-    (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-    (block_start_idx := curOracleDomainIdx)
-    (midIdx := ⟨curOracleDomainIdx.val + (kBefore + 1), by
-      apply lt_r_of_le_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-      have h_add_le : curOracleDomainIdx.val + ϑ ≤ ℓ :=
-        oracle_index_add_steps_le_ℓ ℓ ϑ (i := i.castSucc) (j := j)
-      omega
-    ⟩)
-    (destIdx := destIdx) (k := kBefore + 1)
-    (h_k_le := Nat.succ_le_of_lt h_kBefore_lt)
-    (h_midIdx := by simp only)
-    (h_destIdx := rfl)
-    (h_destIdx_le := getLastOracleDomainIndex_add_ϑ_le ℓ ϑ i.castSucc)
-    (f_block_start := stmtOStmtIn.2 j)
-    (r_challenges := Fin.snoc r_prefix r_i')
-  ¬ E_before ∧ E_after
 
 /-- A candidate round-`(i + 1)` witness is structured for the folded statement and consistent with
 the first oracle. -/
@@ -387,223 +275,6 @@ def FoldStepWitnessConsistency (i : Fin ℓ)
     (h_ℓ_add_R_rate := h_ℓ_add_R_rate) stmt witMid
   let initial := FirstOracleWitnessConsistent 𝔽q β witMid.t (getFirstOracle 𝔽q β stmtOStmtIn.2)
   structural ∧ initial
-
-omit [Field L] [Fintype L] [DecidableEq L] [SampleableType L] in
-private theorem fin_fun_heq_of_cast {m n : ℕ} (h : m = n)
-    (f : Fin m → L) (g : Fin n → L)
-    (hfg : ∀ i : Fin m, f i = g (Fin.cast h i)) :
-    HEq f g := by
-  subst h
-  apply heq_of_eq
-  funext i
-  simpa using hfg i
-
-omit [SampleableType L] in
-omit [DecidableEq 𝔽q] in
-/-- If the incremental bad event exists after the fold step's challenge but the challenge did not
-cause a fresh bad event, it already existed before the challenge. -/
-lemma hasIncrementalBadEvent_of_not_foldStepFreshBadEvent (i : Fin ℓ)
-    (stmtOStmtIn : (Statement (L := L) Context i.castSucc) × (∀ j,
-      OracleStatement 𝔽q β (ϑ := ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) i.castSucc j))
-    (r_i' : L)
-    (h_bad_after : HasIncrementalBadEvent 𝔽q β i.succ
-      (OracleFrontierIndex.mkFromStmtIdxCastSuccOfSucc i) stmtOStmtIn.2
-      (Fin.snoc stmtOStmtIn.1.challenges r_i'))
-    (h_not_fresh : ¬ FoldStepFreshBadEvent 𝔽q β (ϑ := ϑ)
-      (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (ℓ := ℓ) i stmtOStmtIn r_i') :
-  HasIncrementalBadEvent 𝔽q β i.castSucc
-      (OracleFrontierIndex.mkFromStmtIdx i.castSucc) stmtOStmtIn.2
-      stmtOStmtIn.1.challenges := by
-  classical
-  unfold HasIncrementalBadEvent at h_bad_after ⊢
-  rcases h_bad_after with ⟨j, hj⟩
-  by_cases h_old : j.val + 1 < toOutCodewordsCount ℓ ϑ i.castSucc
-  · refine ⟨j, ?_⟩
-    have hj_copy := hj
-    dsimp at hj_copy ⊢
-    have h_k_full : j.val * ϑ + ϑ ≤ i.val := by
-      exact oracle_block_k_next_le_i (ℓ := ℓ) (ϑ := ϑ) (i := i.castSucc) (j := j) (hj := h_old)
-    have hk_after : min ϑ (i.val + 1 - j.val * ϑ) = ϑ := by
-      omega
-    have hk_before : min ϑ (i.val - j.val * ϑ) = ϑ := by
-      omega
-    let afterSlice : Fin ϑ → L := fun cId =>
-      Fin.snoc (α := fun _ => L) stmtOStmtIn.1.challenges r_i'
-        ⟨j.val * ϑ + cId.val, by
-          have h_idx_lt : j.val * ϑ + cId.val < i.val := by
-            exact lt_of_lt_of_le (Nat.add_lt_add_left cId.isLt (j.val * ϑ)) h_k_full
-          exact lt_trans h_idx_lt (Nat.lt_succ_self i.val)⟩
-    let beforeSlice : Fin ϑ → L := fun cId =>
-      stmtOStmtIn.1.challenges
-        ⟨j.val * ϑ + cId.val, by
-          exact lt_of_lt_of_le (Nat.add_lt_add_left cId.isLt (j.val * ϑ)) h_k_full⟩
-    have h_challenges : afterSlice = beforeSlice := by
-      have h_slice :=
-        getFoldingChallenges_init_succ_eq (r := r) (L := L) (𝓡 := 𝓡) (ϑ := ϑ)
-          (i := i) (j := j) (challenges := Fin.snoc stmtOStmtIn.1.challenges r_i')
-          (h := h_k_full)
-      simp at h_slice
-      exact h_slice.symm
-    let blockStart : Fin r := ⟨j.val * ϑ, by
-      exact lt_r_of_lt_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-        (oraclePositionToDomainIndex (ℓ := ℓ) (ϑ := ϑ) j).isLt⟩
-    let blockDest : Fin r := ⟨j.val * ϑ + ϑ, by
-      exact lt_r_of_le_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-        (oracle_index_add_steps_le_ℓ ℓ ϑ (i := i.castSucc) (j := j))⟩
-    have hj_after_full :
-        IncrementalFoldingBadEvent 𝔽q β
-          (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-          (block_start_idx := blockStart)
-          (k := ϑ)
-          (h_k_le := le_rfl)
-          (midIdx := blockDest)
-          (destIdx := blockDest)
-          (h_midIdx := rfl)
-          (h_destIdx := rfl)
-          (h_destIdx_le := oracle_index_add_steps_le_ℓ ℓ ϑ (i := i.castSucc) (j := j))
-          (f_block_start := stmtOStmtIn.2 j)
-          (r_challenges := afterSlice) := by
-      refine (incrementalFoldingBadEvent_congr 𝔽q β blockStart
-        (hmid := by apply Fin.ext; dsimp [blockDest]; omega) (hk := hk_after)
-        (h_k_le := Nat.min_le_left _ _) (h_k_le' := le_rfl)
-        (h_midIdx := _) (h_midIdx' := _)
-        (h_destIdx := _) (h_destIdx_le := _) (f := _) (rs := _) (rs' := _)
-        (hrs := ?_)).mp hj_copy
-      apply fin_fun_heq_of_cast hk_after
-      intro cId
-      dsimp [afterSlice]
-    have hj_before_full := hj_after_full
-    rw [h_challenges] at hj_before_full
-    refine (incrementalFoldingBadEvent_congr 𝔽q β blockStart
-      (hmid := by apply Fin.ext; dsimp [blockDest]; omega) (hk := hk_before)
-      (h_k_le := Nat.min_le_left _ _) (h_k_le' := le_rfl)
-        (h_midIdx := _) (h_midIdx' := _)
-      (h_destIdx := _) (h_destIdx_le := _) (f := _) (rs := _) (rs' := _)
-      (hrs := ?_)).mpr hj_before_full
-    apply fin_fun_heq_of_cast hk_before
-    intro cId
-    dsimp [beforeSlice]
-  · refine ⟨j, ?_⟩
-    have hj_copy := hj
-    dsimp at hj_copy ⊢
-    have h_j_last : j = getLastOraclePositionIndex ℓ ϑ i.castSucc := by
-      apply Fin.eq_of_val_eq
-      have hj_lt : j.val < toOutCodewordsCount ℓ ϑ i.castSucc := by
-        have hj_lt' := j.isLt
-        simp only [OracleFrontierIndex.val_mkFromStmtIdxCastSuccOfSucc] at hj_lt'
-        exact hj_lt'
-      have h_val : j.val = toOutCodewordsCount ℓ ϑ i.castSucc - 1 := by
-        omega
-      dsimp [getLastOraclePositionIndex]
-      exact h_val
-    subst j
-    dsimp [FoldStepFreshBadEvent] at h_not_fresh
-    have h_j_val : (getLastOraclePositionIndex ℓ ϑ i.castSucc).val = i.val / ϑ :=
-      getLastOraclePositionIndex_castSucc_val ℓ ϑ i
-    have h_diff_lt :
-        i.val - (getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ < ϑ := by
-      rw [h_j_val, Nat.mul_comm, ← Nat.mod_eq_sub_mul_div]
-      exact Nat.mod_lt i.val (Nat.pos_of_neZero ϑ)
-    have h_diff_eq :
-        i.val - (getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ = i.val % ϑ := by
-      rw [h_j_val, Nat.mul_comm, ← Nat.mod_eq_sub_mul_div]
-    have h_last_le :
-        (getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ ≤ i.val := by
-      rw [h_j_val, Nat.mul_comm]
-      have h_div := Nat.div_mul_le_self i.val ϑ
-      rw [Nat.mul_comm] at h_div
-      exact h_div
-    have hk_after_last :
-        min ϑ (i.val + 1 - (getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ) =
-          min ϑ (i.val - (getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ) + 1 := by
-      rw [show i.val + 1 - (getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ =
-          (i.val - (getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ) + 1 by
-            omega]
-      rw [h_diff_eq]
-      omega
-    let kBefore : ℕ := min ϑ (i.val - (getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ)
-    let prefixSlice : Fin kBefore → L := fun cId =>
-      stmtOStmtIn.1.challenges
-        ⟨(getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ + cId.val, by
-          have h_idx_lt :
-              (getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ + cId.val < i.val := by
-            omega
-          exact h_idx_lt⟩
-    let afterSlice : Fin (kBefore + 1) → L := fun cId =>
-      Fin.snoc (α := fun _ => L) stmtOStmtIn.1.challenges r_i'
-        ⟨(getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ + cId.val, by
-          have h_cId_le : cId.val ≤ kBefore := by
-            exact Nat.lt_succ_iff.mp cId.isLt
-          have h_idx_le :
-              (getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ + cId.val ≤ i.val := by
-            dsimp [kBefore] at h_cId_le
-            omega
-          exact lt_of_le_of_lt h_idx_le (Nat.lt_succ_self i.val)⟩
-    let freshSlice : Fin (kBefore + 1) → L := Fin.snoc (α := fun _ => L) prefixSlice r_i'
-    have h_after_challenges : afterSlice = freshSlice := by
-      funext cId
-      by_cases h_lt : cId.val < kBefore
-      · have h_idx_lt :
-            (getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ + cId.val < i.val := by
-          dsimp [kBefore] at h_lt
-          omega
-        exact (Fin.snoc_castSucc (α := fun _ => L) (p := stmtOStmtIn.1.challenges)
-          (x := r_i') ⟨_, h_idx_lt⟩).trans
-          (Fin.snoc_castSucc (α := fun _ => L) (p := prefixSlice) (x := r_i') ⟨cId.val, h_lt⟩).symm
-      · have h_eq_last :
-            cId.val = kBefore := by
-          omega
-        have h_idx_eq :
-            (getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ + cId.val = i.val := by
-          rw [h_eq_last]
-          dsimp [kBefore]
-          omega
-        obtain rfl : cId = Fin.last kBefore := Fin.ext h_eq_last
-        exact ((congrArg (Fin.snoc (α := fun _ => L) stmtOStmtIn.1.challenges r_i')
-          (Fin.ext h_idx_eq : (_ : Fin (↑i.castSucc + 1)) = Fin.last _)).trans
-          (Fin.snoc_last (α := fun _ => L) _ _)).trans
-          (Fin.snoc_last (α := fun _ => L) (p := prefixSlice) r_i').symm
-    let blockStart : Fin r := ⟨(getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ, by
-      exact lt_r_of_le_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-        (Nat.le_of_lt (lt_of_le_of_lt h_last_le i.isLt))⟩
-    let blockMidAfter : Fin r :=
-      ⟨(getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ + (kBefore + 1), by
-        apply lt_r_of_le_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-        dsimp [kBefore]
-        omega⟩
-    let blockDest : Fin r := ⟨(getLastOraclePositionIndex ℓ ϑ i.castSucc).val * ϑ + ϑ, by
-      exact lt_r_of_le_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-        (oracle_index_add_steps_le_ℓ ℓ ϑ (i := i.castSucc)
-          (j := getLastOraclePositionIndex ℓ ϑ i.castSucc))⟩
-    have h_after_last_afterSlice :
-        IncrementalFoldingBadEvent 𝔽q β
-          (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-          (block_start_idx := blockStart)
-          (k := kBefore + 1)
-          (h_k_le := by
-            dsimp [kBefore]
-            omega)
-          (midIdx := blockMidAfter)
-          (destIdx := blockDest)
-          (h_midIdx := rfl)
-          (h_destIdx := rfl)
-          (h_destIdx_le := oracle_index_add_steps_le_ℓ ℓ ϑ (i := i.castSucc)
-            (j := getLastOraclePositionIndex ℓ ϑ i.castSucc))
-          (f_block_start := stmtOStmtIn.2 (getLastOraclePositionIndex ℓ ϑ i.castSucc))
-          (r_challenges := afterSlice) := by
-      refine (incrementalFoldingBadEvent_congr 𝔽q β blockStart
-        (hmid := by apply Fin.ext; dsimp [blockStart, blockMidAfter, kBefore]; omega)
-        (hk := hk_after_last) (h_k_le := Nat.min_le_left _ _)
-        (h_k_le' := by omega) (h_midIdx := _)
-        (h_midIdx' := _) (h_destIdx := _) (h_destIdx_le := _) (f := _)
-        (rs := _) (rs' := _) (hrs := ?_)).mp hj_copy
-      apply fin_fun_heq_of_cast hk_after_last
-      intro cId
-      dsimp [afterSlice]
-    have h_after_last' := h_after_last_afterSlice
-    rw [h_after_challenges] at h_after_last'
-    by_contra h_before_false
-    exact h_not_fresh ⟨h_before_false, h_after_last'⟩
 
 omit [SampleableType L] in
 omit [DecidableEq 𝔽q] in

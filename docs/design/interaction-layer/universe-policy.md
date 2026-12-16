@@ -59,9 +59,9 @@ such a parameter.
 
 | Cause | Declarations |
 |---|---|
-| Constants without arguments | `Protocol`, `PlainPos`, `PlainPoly`, `OraclePos`, `OraclePoly`, `OracleProtocol` (in `q`), `plainRoles`, `oracleRoles`, `viewRoles`, `eraseOracle` |
+| Constants without arguments | `ProtocolSpec`, `PlainPos`, `PlainPoly`, `OraclePos`, `OraclePoly`, `OracleProtocolSpec` (in `q`), `plainRoles`, `oracleRoles`, `viewRoles`, `eraseOracle` |
 | Universe of a structure field | `OracleInterface`, `OracleFamily`, `OracleBundle`, `ClaimFamily`, `Problem`, `Relation`, `KnowledgeStateFunction` |
-| Universe that only a `Prop` mentions | `rbrKnowledgeSoundness`, `rbrKnowledgeSoundnessOfNodes` and their plain, oracle, `_iff` and `_cast` forms (9, all in `uK`) |
+| Universe that only a `Prop` mentions | `rbrKnowledgeSoundnessPrefixDraw`, `rbrKnowledgeSoundnessUsing` and their plain, oracle, `_iff` and `_cast` forms (9, all in `uK`) |
 | Adapters whose only job is to change a universe | `liftQueries` (2), `lowerQueries`, `liftResponse` (5), `liftInputs` (3), `liftOutputs` (2), `KnowledgeStateFunction.lift`, `rbrKnowledgeSoundness.lift` |
 | The adversary universe | `AdversaryModel`, `ExtractionInterface` (kept by the policy) |
 

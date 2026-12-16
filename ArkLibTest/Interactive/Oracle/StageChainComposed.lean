@@ -23,6 +23,9 @@ The last tests prove completeness at symbolic length. An even stage has no messa
 an even statement `n` with the output `n + 2`. `StageChain.Provers.iterate` gives provers for `n`
 even stages, `StageChain.Provers.iterate_induction` proves them complete with error `0`, and
 `StageChain.Provers.completeness` gives completeness of the whole chain.
+
+The count-down tests build chains with `StageChain.Composed.iterateDownFree` from segments that
+each append one digit to the statement, and check that the segment added last runs first.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
@@ -36,19 +39,19 @@ namespace Interactive.ComposedChainTests
   OracleBundle.ofIndexed (fun i : PEmpty => PEmpty.elim i) fun i => i.elim
 
 /-- A challenge, then a message. -/
-def stepProtocol : OracleProtocol :=
+def stepProtocolSpec : OracleProtocolSpec :=
   .liftBind (.challenge ℕ) fun _ => .liftBind (.message ℕ) fun _ => .pure ⟨⟩
 
 /-- The step stage's challenge is a uniform number below 10. -/
-def stepDraw : (c : ChallengeNode oracleRoles stepProtocol) →
-    ProbComp (challengeSpec oracleRoles stepProtocol c)
+def stepDraw : (c : ChallengeNode oracleRoles stepProtocolSpec) →
+    ProbComp (challengeSpec oracleRoles stepProtocolSpec c)
   | ⟨.inl _, _⟩ => Fin.val <$> (liftM (unifSpec.query 9) : ProbComp (Fin 10))
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim
 
 /-- Accept the message `m` when it is the statement plus the challenge, and forward the inputs. -/
 def stepVerifier (B : OracleBundle) :
-    OracleVerifier stepProtocol ℕ ℕ B B where
+    OracleVerifier stepProtocolSpec ℕ ℕ B B where
   verify stmt v := OptionT.mk do
     let c : ℕ := v.1
     let m : ℕ := v.2.1
@@ -56,7 +59,7 @@ def stepVerifier (B : OracleBundle) :
   outputMap _ _ := OracleMap.fst _ _
 
 /-- The message of a step view. -/
-def stepMessage (v : ViewTranscript stepProtocol) : ℕ := v.2.1
+def stepMessage (v : ViewTranscript stepProtocolSpec) : ℕ := v.2.1
 
 /-- The step decision accepts only its message. -/
 def stepAccepts (B : OracleBundle) : OracleVerifier.Accepts (stepVerifier B) where
@@ -73,7 +76,7 @@ def stepAccepts (B : OracleBundle) : OracleVerifier.Accepts (stepVerifier B) whe
 
 /-- The step stage at every boundary of a chain with natural-number statements and no oracles. -/
 def step {n : ℕ} (i : Fin n) : StageChain.UniformStage (fun _ => ℕ) (fun _ => noOracles) i :=
-  ⟨stepProtocol, stepVerifier noOracles, stepDraw, stepAccepts noOracles⟩
+  ⟨stepProtocolSpec, stepVerifier noOracles, stepDraw, stepAccepts noOracles⟩
 
 /-- `n` step stages. -/
 def steps (n : ℕ) : StageChain.Composed ℕ noOracles ℕ noOracles :=
@@ -83,8 +86,8 @@ def steps (n : ℕ) : StageChain.Composed ℕ noOracles ℕ noOracles :=
 /-- Two step stages, then `t`. -/
 def block (t : StageChain.Composed ℕ noOracles ℕ noOracles) :
     StageChain.Composed ℕ noOracles ℕ noOracles :=
-  .cons stepProtocol (stepVerifier noOracles) stepDraw (stepAccepts noOracles) fun _ =>
-    .cons stepProtocol (stepVerifier noOracles) stepDraw (stepAccepts noOracles) fun _ => t
+  .cons stepProtocolSpec (stepVerifier noOracles) stepDraw (stepAccepts noOracles) fun _ =>
+    .cons stepProtocolSpec (stepVerifier noOracles) stepDraw (stepAccepts noOracles) fun _ => t
 
 /-- `n` blocks of two step stages. -/
 def blocks (n : ℕ) : StageChain.Composed ℕ noOracles ℕ noOracles :=
@@ -92,19 +95,20 @@ def blocks (n : ℕ) : StageChain.Composed ℕ noOracles ℕ noOracles :=
     (.nil noOracles)
 
 /-- Two step stages are two blocks of one stage each. -/
-example : (steps 2).chain.protocol =
-    stepProtocol.append fun _ => stepProtocol.append fun _ => (.pure ⟨⟩ : OracleProtocol) := rfl
+example : (steps 2).chain.protocolSpec =
+    stepProtocolSpec.append fun _ => stepProtocolSpec.append fun _ =>
+      (.pure ⟨⟩ : OracleProtocolSpec) := rfl
 
 /-- One block is two step stages. -/
-example : (blocks 1).chain.protocol = (steps 2).chain.protocol := rfl
+example : (blocks 1).chain.protocolSpec = (steps 2).chain.protocolSpec := rfl
 
 /-- The composed decision of `steps n` on a transcript, from the statement `stmt`. -/
-def runSteps (n : ℕ) (stmt : ℕ) (tr : OracleTranscript (steps n).chain.protocol) :
+def runSteps (n : ℕ) (stmt : ℕ) (tr : OracleTranscript (steps n).chain.protocolSpec) :
     Option ℕ :=
   (steps n).verifier.verifyOn stmt (fun i => i.elim) tr
 
 /-- The composed decision of `blocks n` on a transcript. -/
-def runBlocks (n : ℕ) (stmt : ℕ) (tr : OracleTranscript (blocks n).chain.protocol) : Bool :=
+def runBlocks (n : ℕ) (stmt : ℕ) (tr : OracleTranscript (blocks n).chain.protocolSpec) : Bool :=
   ((blocks n).verifier.verifyOn stmt (fun i => i.elim) tr).isSome
 
 -- From 10, challenges 3 and 4 and messages 13 and 17: both checks pass.
@@ -140,24 +144,24 @@ abbrev cellSlot (_ : PUnit) : OracleBundle :=
 @[instance_reducible] def cells : OracleBundle := OracleBundle.indexed cellSlot
 
 /-- The prover sends an index. -/
-def lookupProtocol : OracleProtocol := .liftBind (.message ℕ) fun _ => .pure ⟨⟩
+def lookupProtocolSpec : OracleProtocolSpec := .liftBind (.message ℕ) fun _ => .pure ⟨⟩
 
 /-- The index of a lookup view. -/
-def lookupIndex (v : ViewTranscript lookupProtocol) : ℕ := v.1
+def lookupIndex (v : ViewTranscript lookupProtocolSpec) : ℕ := v.1
 
 /-- Read the input oracle at the index the prover sent, accept the answer, and forward the
 inputs. -/
 def lookupVerifier (StmtIn : Type) :
-    OracleVerifier lookupProtocol StmtIn ℕ cells cells where
+    OracleVerifier lookupProtocolSpec StmtIn ℕ cells cells where
   verify _ v := OptionT.mk do
-    let y : ℕ ← liftM ((pathBundle cells lookupProtocol v.path).spec.query
+    let y : ℕ ← liftM ((pathBundle cells lookupProtocolSpec v.path).spec.query
       (.inl ⟨⟨⟩, lookupIndex v⟩))
     pure (some y)
   outputMap _ _ := OracleMap.fst _ _
 
 /-- The lookup protocol has no challenges. -/
-def lookupDraw : (c : ChallengeNode oracleRoles lookupProtocol) →
-    ProbComp (challengeSpec oracleRoles lookupProtocol c)
+def lookupDraw : (c : ChallengeNode oracleRoles lookupProtocolSpec) →
+    ProbComp (challengeSpec oracleRoles lookupProtocolSpec c)
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
 
@@ -165,7 +169,7 @@ def lookupDraw : (c : ChallengeNode oracleRoles lookupProtocol) →
 compute. -/
 def lookupAccepts (StmtIn : Type) : OracleVerifier.Accepts (lookupVerifier StmtIn) where
   out _ v data := data.1 ⟨⟩ (lookupIndex v)
-  outQ _ v := liftM ((pathBundle cells lookupProtocol v.path).spec.query (.inl ⟨⟨⟩,
+  outQ _ v := liftM ((pathBundle cells lookupProtocolSpec v.path).spec.query (.inl ⟨⟨⟩,
     lookupIndex v⟩))
   simulateQ_outQ _ _ _ := rfl
   accepted _ _ _ t h := by
@@ -174,14 +178,14 @@ def lookupAccepts (StmtIn : Type) : OracleVerifier.Accepts (lookupVerifier StmtI
 
 /-- Two lookups composed with `StageChain.Composed.cons`. -/
 def queriedLookups : StageChain.Composed ℕ cells ℕ cells :=
-  .cons lookupProtocol (lookupVerifier ℕ) lookupDraw (lookupAccepts ℕ) fun _ =>
-    .cons lookupProtocol (lookupVerifier ℕ) lookupDraw (lookupAccepts ℕ) fun _ => .nil cells
+  .cons lookupProtocolSpec (lookupVerifier ℕ) lookupDraw (lookupAccepts ℕ) fun _ =>
+    .cons lookupProtocolSpec (lookupVerifier ℕ) lookupDraw (lookupAccepts ℕ) fun _ => .nil cells
 
 /-- The same two lookups composed with `StageChain.Composed.consFree`. -/
 def freeLookups : StageChain.Composed ℕ cells ℕ cells :=
-  .consFree lookupProtocol (lookupVerifier ℕ) lookupDraw (lookupAccepts ℕ)
+  .consFree lookupProtocolSpec (lookupVerifier ℕ) lookupDraw (lookupAccepts ℕ)
     (fun _ => OracleMap.fst _ _) (fun _ => rfl)
-    (fun _ => .consFree lookupProtocol (lookupVerifier ℕ) lookupDraw (lookupAccepts ℕ)
+    (fun _ => .consFree lookupProtocolSpec (lookupVerifier ℕ) lookupDraw (lookupAccepts ℕ)
       (fun _ => OracleMap.fst _ _) (fun _ => rfl) (fun _ => .nil cells)
       fun _ => StageChain.Composed.nil_free _)
     fun _ => StageChain.Composed.consFree_free _ _ _ _ _ _ _ _
@@ -196,12 +200,12 @@ def queryCount {B : OracleBundle} (data : B.Data) (m : OracleMap B cells)
   ((simulateQ count (m.impl q)).run 0).2
 
 /-- The transcript with indices 2 and 3. -/
-def lookupTranscript : OracleTranscript queriedLookups.chain.protocol :=
+def lookupTranscript : OracleTranscript queriedLookups.chain.protocolSpec :=
   ⟨(2 : ℕ), (3 : ℕ), ⟨⟩⟩
 
 /-- The input oracle answers `n + 100`. -/
 def lookupData :
-    (pathBundle cells queriedLookups.chain.protocol (toView _ lookupTranscript).path).Data :=
+    (pathBundle cells queriedLookups.chain.protocolSpec (toView _ lookupTranscript).path).Data :=
   (fun _ n => n + 100, viewMessages _ lookupTranscript)
 
 -- Through `cons`, each boundary first recomputes the earlier stage's accepted statement, so one
@@ -225,18 +229,18 @@ example : (freeLookups.verifier.verifyOn 0 (fun _ n => n + 100)
 
 /-- One step stage over the function oracle, as a chain. -/
 def innerStep : StageChain.Composed ℕ cells ℕ cells :=
-  .cons stepProtocol (stepVerifier cells) stepDraw (stepAccepts cells) fun _ => .nil cells
+  .cons stepProtocolSpec (stepVerifier cells) stepDraw (stepAccepts cells) fun _ => .nil cells
 
 /-- The lens answers the inner inputs with the outer ones, keeps the outer inputs as the outputs,
 and pairs the outer statement with the inner output statement. -/
-def keepLens : OracleStatementLens innerStep.chain.protocol ℕ ℕ (ℕ × ℕ) ℕ cells cells cells
+def keepLens : OracleStatementLens innerStep.chain.protocolSpec ℕ ℕ (ℕ × ℕ) ℕ cells cells cells
     cells :=
   OracleStatementLens.virtual id fun _ => OracleMap.id cells
 
 /-- The lifted step, then a lookup into the kept oracle. -/
 def lifted : StageChain.Composed ℕ cells ℕ cells :=
   innerStep.lift keepLens fun _ =>
-    .cons lookupProtocol (lookupVerifier (ℕ × ℕ)) lookupDraw
+    .cons lookupProtocolSpec (lookupVerifier (ℕ × ℕ)) lookupDraw
       (lookupAccepts _) fun _ => .nil cells
 
 -- From 10 with challenge 3, the lifted step accepts the message 13, and the lookup at index 4
@@ -251,7 +255,7 @@ example : (!(lifted.verifier.verifyOn 10 (fun _ n => n + 100)
 /-! ## Completeness at symbolic length -/
 
 /-- The empty protocol. -/
-abbrev zero : OracleProtocol := .pure ⟨⟩
+abbrev zero : OracleProtocolSpec := .pure ⟨⟩
 
 /-- The empty protocol has no challenges. -/
 def zeroDraw : (c : ChallengeNode oracleRoles zero) →
@@ -327,33 +331,60 @@ boundary. -/
 def evensProvers (n : ℕ) : StageChain.Provers isEven (evens n).chain Unit isEven :=
   StageChain.Provers.iterate n (S := fun _ => ℕ) (B := fun _ => noOracles) (W := fun _ => Unit)
     (R := fun _ => isEven) (fun i => (even i).seg)
-    (fun _ _ Pt => .cons isEven evenProver 0 fun _ => Pt) (.nil noOracles) .nil
+    (fun _ _ Pt => .cons isEven evenProver fun _ => Pt) (.nil noOracles) .nil
 
-/-- The provers of `evens n` are complete, start from `isEven` and have error `0`, at symbolic
+/-- The provers of `evens n` are complete with error `0` and start from `isEven`, at symbolic
 `n`. -/
 theorem evensProvers_spec (n : ℕ) :
-    (evensProvers n).Complete ∧ (evensProvers n).relIn = isEven ∧
-      (evensProvers n).error = 0 :=
+    (evensProvers n).Complete 0 ∧ (evensProvers n).relIn = isEven :=
   StageChain.Provers.iterate_induction n (S := fun _ => ℕ) (B := fun _ => noOracles)
     (W := fun _ => Unit) (R := fun _ => isEven) (fun i => (even i).seg)
-    (fun _ _ Pt => .cons isEven evenProver 0 fun _ => Pt)
-    (fun _ _ Pt => Pt.Complete ∧ Pt.relIn = isEven ∧ Pt.error = 0)
-    (fun _ _ Pt ⟨hc, _, herr⟩ => by
-      refine ⟨StageChain.Provers.complete_cons _ _ _ _ (fun _ => even_completeness _)
-        fun _ => hc, rfl, ?_⟩
-      refine (StageChain.Provers.error_cons _ _ _ _).trans ?_
-      simp [herr])
-    (.nil noOracles) .nil ⟨trivial, rfl, rfl⟩
+    (fun _ _ Pt => .cons isEven evenProver fun _ => Pt)
+    (fun _ _ Pt => Pt.Complete 0 ∧ Pt.relIn = isEven)
+    (fun _ _ _ ⟨hc, _⟩ =>
+      ⟨(StageChain.Provers.complete_cons _ _ _ (fun _ => even_completeness _) fun _ => hc).mono
+        (add_zero 0).le, rfl⟩)
+    (.nil noOracles) .nil ⟨trivial, rfl⟩
 
 /-- Perfect completeness of `n` even stages, at symbolic `n`, for every challenge sampler. -/
 example (n : ℕ)
-    (challenges : QueryImpl (challengeSpec oracleRoles (evens n).chain.protocol) ProbComp) :
+    (challenges : QueryImpl (challengeSpec oracleRoles (evens n).chain.protocolSpec) ProbComp) :
     ((evensProvers n).reduction (evens n).compatibility).completeness
-      (.ofStateless challenges) isEven (evensProvers n).output 0 := by
-  obtain ⟨hc, -, herr⟩ := evensProvers_spec n
-  have h := StageChain.Provers.completeness (evensProvers n)
-    (evens n).compatibility hc challenges
-  rw [herr] at h
-  exact h
+      (.ofStateless challenges) isEven (evensProvers n).output 0 :=
+  StageChain.Provers.completeness (evensProvers n) (evens n).compatibility
+    (evensProvers_spec n).1 challenges
+
+/-! ## Count-down iteration -/
+
+/-- Accept every statement `n` with the output `10 * n + t`, and forward the inputs. -/
+def tagVerifier (t : ℕ) : OracleVerifier zero ℕ ℕ noOracles noOracles where
+  verify stmt _ := OptionT.mk (pure (some (10 * stmt + t)))
+  outputMap _ _ := OracleMap.fst _ _
+
+/-- The tag decision accepts the statement with the digit `t` appended. -/
+def tagAccepts (t : ℕ) : OracleVerifier.Accepts (tagVerifier t) where
+  out stmt _ _ := 10 * stmt + t
+  outQ stmt _ := pure (10 * stmt + t)
+  simulateQ_outQ _ _ _ := rfl
+  accepted stmt v data t' h := by
+    simp only [OracleVerifier.verifyWith, tagVerifier, OptionT.run_mk, simulateQ_pure] at h
+    exact (Option.some.inj h).symm
+
+/-- Segment `k` puts the stage that appends the digit `k + 1` in front of the chain. -/
+def tagSeg (k : ℕ) (t : StageChain.Composed ℕ noOracles ℕ noOracles) (ht : t.Free) :
+    (c : StageChain.Composed ℕ noOracles ℕ noOracles) × c.Free :=
+  StageChain.Composed.consFreeSeg zero (tagVerifier (k + 1)) zeroDraw (tagAccepts (k + 1))
+    (fun _ => OracleMap.fst _ _) (fun _ => rfl) t ht
+
+/-- The chain after `k` tag segments in front of the empty chain. -/
+def tags (k : ℕ) : StageChain.Composed ℕ noOracles ℕ noOracles :=
+  (StageChain.Composed.iterateDownFree (StmtIn := fun _ => ℕ) (B := fun _ => noOracles) tagSeg
+    (.nil noOracles) (StageChain.Composed.nil_free noOracles) k).1
+
+-- The segment added last runs first: from 0, the three-segment chain appends 3, then 2, then 1.
+example : ((tags 3).verifier.verifyOn 0 (fun i => i.elim) ⟨⟩ == some 321) = true := by decide
+
+-- With no segments, the chain is the empty chain and accepts its input statement.
+example : ((tags 0).verifier.verifyOn 7 (fun i => i.elim) ⟨⟩ == some 7) = true := by decide
 
 end Interactive.ComposedChainTests

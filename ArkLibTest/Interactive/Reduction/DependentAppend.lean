@@ -23,15 +23,15 @@ namespace Interactive.DependentAppendTests
 abbrev ambient : OracleSpec PEmpty := []ₒ
 
 /-- The first interaction sends one Boolean. -/
-def prefixTree : Protocol := .liftBind (.message Bool) (fun _ => .pure ⟨⟩)
+def prefixTree : ProtocolSpec := .liftBind (.message Bool) (fun _ => .pure ⟨⟩)
 
 /-- The continuation changes its message type according to the complete prefix path. -/
-def suffixTree : Path prefixTree → Protocol
+def suffixTree : Path prefixTree → ProtocolSpec
   | ⟨false, ⟨⟩⟩ => .liftBind (.message Bool) (fun _ => .pure ⟨⟩)
   | ⟨true, ⟨⟩⟩ => .liftBind (.message (Fin 3)) (fun _ => .pure ⟨⟩)
 
 /-- The prefix followed by the path-dependent suffix. -/
-abbrev composedTree : Protocol := prefixTree.append suffixTree
+abbrev composedTree : ProtocolSpec := prefixTree.append suffixTree
 
 /-- The prefix prover sends its witness bit and keeps it as statement, with no private witness. -/
 def prefixProver (bit : Bool) :
@@ -123,7 +123,7 @@ def observingVerifier : Verifier ambient (.pure ⟨⟩) Bool Bool where
   verify stmt _ := pure stmt
 
 /-- The prefix followed by a terminal suffix. -/
-abbrev observedTree : Protocol := prefixTree.append (fun _ => .pure ⟨⟩)
+abbrev observedTree : ProtocolSpec := prefixTree.append (fun _ => .pure ⟨⟩)
 
 /-- The suffix prover is built from the prefix prover's output; the suffix verifier receives the
 prefix verifier's decided statement. -/

@@ -8,42 +8,81 @@ module
 public import ArkLib.Interactive.Security.RoundByRound.Soundness
 
 /-!
-# Step-by-step round-by-round soundness trees (`RBRSoundnessTree`)
+# Round-by-round soundness, one move at a time (`RBRSoundnessTree`)
 
-`RBRSoundnessTree` is an inductive round-by-round soundness certificate for
-`Interactive.rbrSoundness` over any move polynomial `P : PFunctor.{uA, 0}` and role assignment
-`roles : PFunctor.Lens P rolePoly0` (covering both `PlainPoly`/`plainRoles` and
-`OraclePoly`/`oracleRoles`).
+A protocol is *round-by-round sound* [CCHLRRW19] when there is a *state function*: a predicate on
+partial transcripts with four properties. It is false at the start for every statement outside
+the language. No prover message turns a false state true. A challenge turns a false state true
+only with small probability. A full transcript whose state is false is not accepted, so every
+accepted transcript ends in a true state. `Interactive.rbrSoundnessUsing` states this with a state
+function indexed by a cursor into the protocol and a partial transcript at that cursor. For a
+verifier with an output language, "accepted" means *valid acceptance*: the verifier accepts and
+its output lies in the output language.
 
-Unlike `Interactive.StateFunction`, which requires a state predicate indexed by `Cursor.Spine`
-and `PartialTranscriptAt`, `RBRSoundnessTree` walks the protocol one message or challenge at a
-time. Each step names the prover message (including concrete oracle messages) or verifier
-challenge directly instead of indexing into a partial transcript. Each round predicate refers
-directly to the moves in scope. Both Markovian protocols (such as Sumcheck) and history-carrying
-protocols (such as FRI) avoid cursor and partial-transcript plumbing.
+`RBRSoundnessTree` is a certificate of round-by-round soundness that follows the protocol one
+move at a time. At each node it gives the current state `curState`, a proposition that may mention
+the moves made so far as ordinary bound variables. The tree's three obligations are the last
+three properties above:
+
+* `done` (at the end): `hfull : ¬ curState → ¬ accepts ⟨⟩`, a false final state does not accept;
+* `proverMove`: `hmove : ¬ curState → ∀ x, ¬ nextState x`, no prover message turns a false state
+  true;
+* `challenge`: `hbound : ¬ curState → Pr[nextState ch] ≤ ε node`, a challenge drawn by `draw`
+  turns a false state true with probability at most the error `ε` at this node.
+
+Together they say that a prover who starts from a false state reaches an accepted transcript only
+if some challenge turns the state true.
+
+`RBRSoundnessTree.toRbrSoundnessUsing` turns a tree for each statement outside the language into a
+state function (`RBRSoundnessTree.stateAt`) and proves `Interactive.rbrSoundnessUsing`. Writing a
+tree is easier than writing a state function: each state is stated where its moves are in scope,
+with no cursor or partial-transcript indexing. This suits both protocols whose state depends only on
+the last round, such as Sum-check, and protocols whose state depends on the whole history, such as
+FRI.
+
+The tree is generic over the move polynomial `P` and the role assignment `roles`, so it covers
+plain protocols (`PlainPoly`, `plainRoles`) and oracle protocols (`OraclePoly`, `oracleRoles`).
 
 ## Main definitions
 
-* `RBRSoundnessTree`: step-by-step round-by-round soundness tree over
-  `roles : PFunctor.Lens P rolePoly0`.
+* `RBRSoundnessTree roles p curState accepts draw ε`: a round-by-round soundness certificate for
+  the protocol `p` from the state `curState`, with acceptance predicate `accepts`, challenge draw
+  `draw` and per-challenge errors `ε`.
 * `RBRSoundnessTree.plainMessage`, `RBRSoundnessTree.plainMessageKeep`,
-  `RBRSoundnessTree.plainChallenge`: smart constructors for plain protocols
-  (`PlainPoly`, `plainRoles`).
+  `RBRSoundnessTree.plainChallenge`: constructors for plain protocols.
 * `RBRSoundnessTree.message`, `RBRSoundnessTree.messageKeep`, `RBRSoundnessTree.oracle`,
-  `RBRSoundnessTree.oracleKeep`, `RBRSoundnessTree.oracleChallenge`: smart constructors for oracle
-  protocols (`OraclePoly`, `oracleRoles`).
-* `RBRSoundnessTree.weaken`: weaken the root state or strengthen the leaf acceptance predicate.
-* `RBRSoundnessTree.stateAt`: evaluate an `RBRSoundnessTree` at a cursor and partial transcript.
+  `RBRSoundnessTree.oracleKeep`, `RBRSoundnessTree.oracleChallenge`: constructors for oracle
+  protocols.
+* `RBRSoundnessTree.weaken`: weaken the root state or strengthen the acceptance predicate.
+* `RBRSoundnessTree.stateAt`: the state function of a tree, at a cursor and partial transcript.
 
 ## Main statements
 
-* `RBRSoundnessTree.toRbrSoundness`: compile an `RBRSoundnessTree` family directly to
-  `Interactive.rbrSoundness`.
-* `RBRSoundnessTree.verifier_rbrSoundness`: compile directly to `Verifier.rbrSoundness`.
-* `RBRSoundnessTree.oracleVerifier_rbrSoundness`: compile directly to
-  `OracleVerifier.rbrSoundness`.
--/
+* `RBRSoundnessTree.toRbrSoundnessUsing`: a tree for each statement outside the language gives
+  `Interactive.rbrSoundnessUsing`.
+* `RBRSoundnessTree.verifier_rbrSoundnessUsing`,
+  `RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing`: the same for `Verifier.rbrSoundnessUsing` and
+  `OracleVerifier.rbrSoundnessUsing`.
 
+## Implementation notes
+
+* The constructors for plain and oracle protocols fix `P` and `roles` and discharge the role
+  hypothesis (`hsender`, `hrec`) by `rfl`, so that elaboration does not have to solve for the move
+  polynomial. The `Keep` variants keep the state unchanged across a prover message, which
+  discharges `hmove`.
+* In `plainChallenge` and `oracleChallenge`, `@id (ProbComp C)` ascribes the type `ProbComp C` to
+  the root draw. As written, the draw returns the response type of `challengeSpec` at the root
+  node, which equals `C` only by unfolding; the ascription gives `ch` the type `C`, so that
+  `nextState ch` elaborates directly.
+* `drawChild` and `errChild` restrict the draw and the errors to the subtree after a move; they
+  appear in the types of the move constructors `proverMove` and `challenge`, and of their plain
+  and oracle versions. The terminal constructor `done` has no subtree.
+
+## References
+
+* [Canetti, R., Chen, Y., Holmgren, J., Lombardi, A., Rothblum, G. N., Rothblum, R. D., and
+    Wichs, D., *Fiat-Shamir: from practice to theory*][CCHLRRW19]
+-/
 @[expose] public section
 
 namespace Interactive
@@ -56,7 +95,8 @@ universe uA
 
 /-! ### Child draws and child error bounds -/
 
-/-- Restrict a challenge draw into the child subtree after move `x : Move roles a`. -/
+/-- The challenge draw of the subtree after the move `x` at the root: the restriction of `draw` to
+the challenge nodes below `x` (`childDraw`). -/
 def drawChild {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {a : P.A} {next : P.B a → FreeM P Unit}
     (draw : QueryImpl (challengeSpec roles (.liftBind a next)) ProbComp)
@@ -64,7 +104,8 @@ def drawChild {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     QueryImpl (challengeSpec roles (next (roles.toFunB a x))) ProbComp :=
   ⟨childDraw roles a next draw (roles.toFunB a x)⟩
 
-/-- Restrict a per-node error bound into the child subtree after move `x : Move roles a`. -/
+/-- The per-challenge errors of the subtree after the move `x` at the root: the restriction of `ε`
+to the challenge nodes below `x` (`ChallengeNode.child`). -/
 def errChild {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {a : P.A} {next : P.B a → FreeM P Unit}
     (ε : ChallengeNode roles (.liftBind a next) → ℝ≥0∞)
@@ -74,21 +115,28 @@ def errChild {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 
 /-! ### Generic `RBRSoundnessTree` -/
 
-/-- An inductive round-by-round soundness tree for `p : FreeM P Unit` under role assignment
-`roles : PFunctor.Lens P rolePoly0`. It walks the protocol one message or challenge at a time. Each
-step names the prover move (public or oracle) or verifier challenge directly instead of indexing
-into a partial transcript. -/
+/-- **A round-by-round soundness certificate, one move at a time.** A tree
+`RBRSoundnessTree roles p curState accepts draw ε` gives a state at each node of the protocol `p`,
+starting from `curState`, with three obligations: a false final state does not satisfy `accepts`
+(`done`), no prover move turns a false state true (`proverMove`), and the challenge at node `c`,
+drawn by `draw`, turns a false state true with probability at most `ε c` (`challenge`). So if
+`curState` is false, a prover reaches a transcript that satisfies `accepts` only if some
+challenge turns the state true. Each node states the next state as a function of the move. -/
 inductive RBRSoundnessTree {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0) :
     (p : FreeM P Unit) →
     (curState : Prop) →
     (accepts : Generic.Transcript roles p → Prop) →
     (draw : QueryImpl (challengeSpec roles p) ProbComp) →
     (ε : ChallengeNode roles p → ℝ≥0∞) → Type uA
+  /-- The end of the protocol: a false state does not accept the (empty) remaining
+  transcript. -/
   | done {curState : Prop} {accepts : Generic.Transcript roles (.pure ()) → Prop}
       {draw : QueryImpl (challengeSpec roles (.pure ())) ProbComp}
       {ε : ChallengeNode roles (.pure ()) → ℝ≥0∞}
       (hfull : ¬ curState → ¬ accepts ⟨⟩) :
       RBRSoundnessTree roles (.pure ()) curState accepts draw ε
+  /-- A prover move (a message, public or oracle): the next state after the move `x` is
+  `nextState x`, and no move makes a false state true (`hmove`). -/
   | proverMove {a : P.A} {next : P.B a → FreeM P Unit}
       (hsender : owner roles a = .sender)
       {curState : Prop}
@@ -101,6 +149,9 @@ inductive RBRSoundnessTree {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P roleP
         RBRSoundnessTree roles (next (roles.toFunB a x)) (nextState x)
           (fun tr => accepts ⟨x, tr⟩) (drawChild roles draw x) (errChild roles ε x)) :
       RBRSoundnessTree roles (.liftBind a next) curState accepts draw ε
+  /-- A verifier challenge: the next state after the challenge `ch` is `nextState ch`, and from a
+  false state, a challenge drawn by the root draw `rootDraw roles a next draw hrec` makes the next
+  state true with probability at most the error `ε` at the root (`hbound`). -/
   | challenge {a : P.A} {next : P.B a → FreeM P Unit}
       (hrec : owner roles a = .receiver)
       {curState : Prop}
@@ -120,34 +171,34 @@ namespace RBRSoundnessTree
 /-! ### Smart constructors for `PlainPoly` and `OraclePoly` -/
 
 /-- Prover message node for a plain protocol (`PlainPoly`, `plainRoles`). -/
-abbrev plainMessage {X : Type} {next : X → Protocol} {curState : Prop}
-    {accepts : Transcript (Protocol.message X next) → Prop}
-    {draw : QueryImpl (challengeSpec plainRoles (Protocol.message X next)) ProbComp}
-    {ε : ChallengeNode plainRoles (Protocol.message X next) → ℝ≥0∞}
+abbrev plainMessage {X : Type} {next : X → ProtocolSpec} {curState : Prop}
+    {accepts : Transcript (ProtocolSpec.message X next) → Prop}
+    {draw : QueryImpl (challengeSpec plainRoles (ProtocolSpec.message X next)) ProbComp}
+    {ε : ChallengeNode plainRoles (ProtocolSpec.message X next) → ℝ≥0∞}
     (nextState : X → Prop)
     (hmove : ¬ curState → ∀ x, ¬ nextState x)
     (k : ∀ x : X,
       RBRSoundnessTree plainRoles (next x) (nextState x) (fun tr => accepts ⟨x, tr⟩)
         (drawChild plainRoles draw x) (errChild plainRoles ε x)) :
-    RBRSoundnessTree plainRoles (Protocol.message X next) curState accepts draw ε :=
+    RBRSoundnessTree plainRoles (ProtocolSpec.message X next) curState accepts draw ε :=
   .proverMove rfl nextState hmove k
 
 /-- Prover message node for a plain protocol that preserves `curState`. -/
-abbrev plainMessageKeep {X : Type} {next : X → Protocol} {curState : Prop}
-    {accepts : Transcript (Protocol.message X next) → Prop}
-    {draw : QueryImpl (challengeSpec plainRoles (Protocol.message X next)) ProbComp}
-    {ε : ChallengeNode plainRoles (Protocol.message X next) → ℝ≥0∞}
+abbrev plainMessageKeep {X : Type} {next : X → ProtocolSpec} {curState : Prop}
+    {accepts : Transcript (ProtocolSpec.message X next) → Prop}
+    {draw : QueryImpl (challengeSpec plainRoles (ProtocolSpec.message X next)) ProbComp}
+    {ε : ChallengeNode plainRoles (ProtocolSpec.message X next) → ℝ≥0∞}
     (k : ∀ x : X,
       RBRSoundnessTree plainRoles (next x) curState (fun tr => accepts ⟨x, tr⟩)
         (drawChild plainRoles draw x) (errChild plainRoles ε x)) :
-    RBRSoundnessTree plainRoles (Protocol.message X next) curState accepts draw ε :=
+    RBRSoundnessTree plainRoles (ProtocolSpec.message X next) curState accepts draw ε :=
   .proverMove rfl (fun _ => curState) (fun h _ => h) k
 
 /-- Challenge node for a plain protocol (`PlainPoly`, `plainRoles`). -/
-abbrev plainChallenge {C : Type} {rest : Protocol} {curState : Prop}
-    {accepts : Transcript (Protocol.challenge C rest) → Prop}
-    {draw : QueryImpl (challengeSpec plainRoles (Protocol.challenge C rest)) ProbComp}
-    {ε : ChallengeNode plainRoles (Protocol.challenge C rest) → ℝ≥0∞}
+abbrev plainChallenge {C : Type} {rest : ProtocolSpec} {curState : Prop}
+    {accepts : Transcript (ProtocolSpec.challenge C rest) → Prop}
+    {draw : QueryImpl (challengeSpec plainRoles (ProtocolSpec.challenge C rest)) ProbComp}
+    {ε : ChallengeNode plainRoles (ProtocolSpec.challenge C rest) → ℝ≥0∞}
     (nextState : C → Prop)
     (hbound : ¬ curState →
       Pr{let ch ← @id (ProbComp C) (draw ⟨.inl ⟨⟩, rfl⟩)}[nextState ch] ≤
@@ -155,62 +206,62 @@ abbrev plainChallenge {C : Type} {rest : Protocol} {curState : Prop}
     (k : ∀ ch : C,
       RBRSoundnessTree plainRoles rest (nextState ch) (fun tr => accepts ⟨ch, tr⟩)
         (drawChild plainRoles draw ch) (errChild plainRoles ε ch)) :
-    RBRSoundnessTree plainRoles (Protocol.challenge C rest) curState accepts draw ε :=
+    RBRSoundnessTree plainRoles (ProtocolSpec.challenge C rest) curState accepts draw ε :=
   .challenge rfl nextState hbound k
 
 /-- Public prover message node for an oracle protocol (`OraclePoly`, `oracleRoles`). -/
-abbrev message {X : Type} {next : X → OracleProtocol} {curState : Prop}
-    {accepts : OracleTranscript (OracleProtocol.message X next) → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.message X next)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.message X next) → ℝ≥0∞}
+abbrev message {X : Type} {next : X → OracleProtocolSpec} {curState : Prop}
+    {accepts : OracleTranscript (OracleProtocolSpec.message X next) → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.message X next)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.message X next) → ℝ≥0∞}
     (nextState : X → Prop)
     (hmove : ¬ curState → ∀ x, ¬ nextState x)
     (k : ∀ x : X,
       RBRSoundnessTree oracleRoles (next x) (nextState x) (fun tr => accepts ⟨x, tr⟩)
         (drawChild oracleRoles draw x) (errChild oracleRoles ε x)) :
-    RBRSoundnessTree oracleRoles (OracleProtocol.message X next) curState accepts draw ε :=
+    RBRSoundnessTree oracleRoles (OracleProtocolSpec.message X next) curState accepts draw ε :=
   .proverMove rfl nextState hmove k
 
 /-- Public prover message node for an oracle protocol that preserves `curState`. -/
-abbrev messageKeep {X : Type} {next : X → OracleProtocol} {curState : Prop}
-    {accepts : OracleTranscript (OracleProtocol.message X next) → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.message X next)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.message X next) → ℝ≥0∞}
+abbrev messageKeep {X : Type} {next : X → OracleProtocolSpec} {curState : Prop}
+    {accepts : OracleTranscript (OracleProtocolSpec.message X next) → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.message X next)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.message X next) → ℝ≥0∞}
     (k : ∀ x : X,
       RBRSoundnessTree oracleRoles (next x) curState (fun tr => accepts ⟨x, tr⟩)
         (drawChild oracleRoles draw x) (errChild oracleRoles ε x)) :
-    RBRSoundnessTree oracleRoles (OracleProtocol.message X next) curState accepts draw ε :=
+    RBRSoundnessTree oracleRoles (OracleProtocolSpec.message X next) curState accepts draw ε :=
   .proverMove rfl (fun _ => curState) (fun h _ => h) k
 
 /-- Oracle message node for an oracle protocol (`OraclePoly`, `oracleRoles`). -/
-abbrev oracle {X : Type} {I : OracleInterface X} {rest : OracleProtocol} {curState : Prop}
-    {accepts : OracleTranscript (OracleProtocol.oracle X I rest) → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.oracle X I rest)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.oracle X I rest) → ℝ≥0∞}
+abbrev oracle {X : Type} {I : OracleInterface X} {rest : OracleProtocolSpec} {curState : Prop}
+    {accepts : OracleTranscript (OracleProtocolSpec.oracle X I rest) → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.oracle X I rest)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.oracle X I rest) → ℝ≥0∞}
     (nextState : X → Prop)
     (hmove : ¬ curState → ∀ x, ¬ nextState x)
     (k : ∀ x : X,
       RBRSoundnessTree oracleRoles rest (nextState x) (fun tr => accepts ⟨x, tr⟩)
         (drawChild oracleRoles draw x) (errChild oracleRoles ε x)) :
-    RBRSoundnessTree oracleRoles (OracleProtocol.oracle X I rest) curState accepts draw ε :=
+    RBRSoundnessTree oracleRoles (OracleProtocolSpec.oracle X I rest) curState accepts draw ε :=
   .proverMove rfl nextState hmove k
 
 /-- Oracle message node for an oracle protocol that preserves `curState`. -/
-abbrev oracleKeep {X : Type} {I : OracleInterface X} {rest : OracleProtocol} {curState : Prop}
-    {accepts : OracleTranscript (OracleProtocol.oracle X I rest) → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.oracle X I rest)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.oracle X I rest) → ℝ≥0∞}
+abbrev oracleKeep {X : Type} {I : OracleInterface X} {rest : OracleProtocolSpec} {curState : Prop}
+    {accepts : OracleTranscript (OracleProtocolSpec.oracle X I rest) → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.oracle X I rest)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.oracle X I rest) → ℝ≥0∞}
     (k : ∀ x : X,
       RBRSoundnessTree oracleRoles rest curState (fun tr => accepts ⟨x, tr⟩)
         (drawChild oracleRoles draw x) (errChild oracleRoles ε x)) :
-    RBRSoundnessTree oracleRoles (OracleProtocol.oracle X I rest) curState accepts draw ε :=
+    RBRSoundnessTree oracleRoles (OracleProtocolSpec.oracle X I rest) curState accepts draw ε :=
   .proverMove rfl (fun _ => curState) (fun h _ => h) k
 
 /-- Challenge node for an oracle protocol (`OraclePoly`, `oracleRoles`). -/
-abbrev oracleChallenge {C : Type} {rest : OracleProtocol} {curState : Prop}
-    {accepts : OracleTranscript (OracleProtocol.challenge C rest) → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.challenge C rest)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.challenge C rest) → ℝ≥0∞}
+abbrev oracleChallenge {C : Type} {rest : OracleProtocolSpec} {curState : Prop}
+    {accepts : OracleTranscript (OracleProtocolSpec.challenge C rest) → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.challenge C rest)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.challenge C rest) → ℝ≥0∞}
     (nextState : C → Prop)
     (hbound : ¬ curState →
       Pr{let ch ← @id (ProbComp C) (draw ⟨.inl ⟨⟩, rfl⟩)}[nextState ch] ≤
@@ -218,40 +269,8 @@ abbrev oracleChallenge {C : Type} {rest : OracleProtocol} {curState : Prop}
     (k : ∀ ch : C,
       RBRSoundnessTree oracleRoles rest (nextState ch) (fun tr => accepts ⟨ch, tr⟩)
         (drawChild oracleRoles draw ch) (errChild oracleRoles ε ch)) :
-    RBRSoundnessTree oracleRoles (OracleProtocol.challenge C rest) curState accepts draw ε :=
+    RBRSoundnessTree oracleRoles (OracleProtocolSpec.challenge C rest) curState accepts draw ε :=
   .challenge rfl nextState hbound k
-
-namespace Plain
-
-/-- Alias for `RBRSoundnessTree.plainMessage`. -/
-abbrev message := @RBRSoundnessTree.plainMessage
-
-/-- Alias for `RBRSoundnessTree.plainMessageKeep`. -/
-abbrev messageKeep := @RBRSoundnessTree.plainMessageKeep
-
-/-- Alias for `RBRSoundnessTree.plainChallenge`. -/
-abbrev challenge := @RBRSoundnessTree.plainChallenge
-
-end Plain
-
-namespace Oracle
-
-/-- Alias for `RBRSoundnessTree.message`. -/
-abbrev message := @RBRSoundnessTree.message
-
-/-- Alias for `RBRSoundnessTree.messageKeep`. -/
-abbrev messageKeep := @RBRSoundnessTree.messageKeep
-
-/-- Alias for `RBRSoundnessTree.oracle`. -/
-abbrev oracle := @RBRSoundnessTree.oracle
-
-/-- Alias for `RBRSoundnessTree.oracleKeep`. -/
-abbrev oracleKeep := @RBRSoundnessTree.oracleKeep
-
-/-- Alias for `RBRSoundnessTree.oracleChallenge`. -/
-abbrev challenge := @RBRSoundnessTree.oracleChallenge
-
-end Oracle
 
 /-! ### Structural transformations and cursor evaluation -/
 
@@ -275,8 +294,10 @@ def weaken {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0} :
       .challenge hrec nextState (fun h' => hbound (hcur h')) fun ch =>
         (k ch).weaken (fun h => h) (fun tr ha => hacc ⟨ch, tr⟩ ha)
 
-/-- Evaluate an `RBRSoundnessTree` at any cursor `pathPrefix` and partial transcript `history`.
-Use `stateAt_root` to rewrite `T.stateAt (.root _) _` to `curState`. -/
+/-- **The state function of a tree.** `T.stateAt pathPrefix history` is the state of `T` after the
+moves in `history`, the partial transcript up to the cursor `pathPrefix`: it follows the moves of
+`history` down the tree and returns the state at the node it reaches. `stateAt_root`,
+`stateAt_proverMove_down` and `stateAt_challenge_down` compute it one step at a time. -/
 def stateAt {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {p t : FreeM P Unit} {curState : Prop}
     {accepts : Generic.Transcript roles p → Prop}
@@ -294,6 +315,7 @@ def stateAt {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
           let ⟨⟨ch, hch⟩, rest⟩ := history
           (k ch).stateAt (hch ▸ tail) (by cases hch; exact rest)
 
+/-- At the root cursor, the state of a tree is its root state `curState`. -/
 @[simp] theorem stateAt_root {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {p : FreeM P Unit} {curState : Prop}
     {accepts : Generic.Transcript roles p → Prop}
@@ -305,6 +327,8 @@ def stateAt {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
   unfold stateAt
   rfl
 
+/-- Below a prover move `x`, the state of a `proverMove` node is the state of its subtree `k x` on
+the rest of the partial transcript. -/
 @[simp] theorem stateAt_proverMove_down {P : PFunctor.{uA, 0}}
     {roles : PFunctor.Lens P rolePoly0}
     {a : P.A} {next : P.B a → FreeM P Unit} {t : FreeM P Unit}
@@ -324,6 +348,8 @@ def stateAt {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
   conv_lhs => unfold stateAt
   rfl
 
+/-- Below a challenge `ch`, the state of a `challenge` node is the state of its subtree `k ch` on
+the rest of the partial transcript. -/
 @[simp] theorem stateAt_challenge_down {P : PFunctor.{uA, 0}}
     {roles : PFunctor.Lens P rolePoly0}
     {a : P.A} {next : P.B a → FreeM P Unit} {t : FreeM P Unit}
@@ -470,9 +496,11 @@ theorem stateAt_challengeBound {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P r
 
 /-! ### Compilation to `Interactive` RBR soundness -/
 
-/-- Compile an `RBRSoundnessTree` family into `Interactive.rbrSoundness` for any role
-assignment `roles`. -/
-theorem toRbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
+/-- **Trees give round-by-round soundness.** If every statement outside `language` has a tree from
+the false state, then the protocol is round-by-round sound for `language` with errors `ε`. The
+state function is `stateAt` of the tree of each statement outside the language, and `True` on the
+language. -/
+theorem toRbrSoundnessUsing {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {StmtIn : Type} {protocol : FreeM P Unit}
     (language : Set StmtIn)
     (accepts : StmtIn → Generic.Transcript roles protocol → Prop)
@@ -480,7 +508,7 @@ theorem toRbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0
     (ε : ChallengeNode roles protocol → ℝ≥0∞)
     (build : ∀ stmt ∉ language,
       RBRSoundnessTree roles protocol False (accepts stmt) draw ε) :
-    Interactive.rbrSoundness roles protocol language accepts draw ε := by
+    Interactive.rbrSoundnessUsing roles protocol language accepts draw ε := by
   classical
   refine ⟨{
     toFun := fun pathPrefix history stmt =>
@@ -504,9 +532,10 @@ theorem toRbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0
   simp only [hstmt, ↓reduceDIte]
   exact (build stmt hstmt).stateAt_challengeBound pathPrefix hrec history
 
-/-- Compile a plain-protocol `RBRSoundnessTree` family directly into `Verifier.rbrSoundness`. -/
-theorem verifier_rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+/-- A plain verifier is round-by-round sound when every statement outside `inputLanguage` has a
+tree from the false state for the predicate "the verifier accepts validly". -/
+theorem verifier_rbrSoundnessUsing {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
@@ -515,12 +544,12 @@ theorem verifier_rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     (build : ∀ stmt ∉ inputLanguage,
       RBRSoundnessTree plainRoles protocol False
         (fun tr => V.validAcceptance impl stmt tr outputLanguage) draw ε) :
-    V.rbrSoundness impl inputLanguage outputLanguage draw ε :=
-  toRbrSoundness plainRoles inputLanguage _ draw ε build
+    V.rbrSoundnessUsing impl inputLanguage outputLanguage draw ε :=
+  toRbrSoundnessUsing plainRoles inputLanguage _ draw ε build
 
-/-- Compile an oracle-protocol `RBRSoundnessTree` family directly into
-`OracleVerifier.rbrSoundness`. -/
-theorem oracleVerifier_rbrSoundness {protocol : OracleProtocol} {StmtIn StmtOut : Type}
+/-- An oracle verifier is round-by-round sound when every statement outside `inputLanguage` has a
+tree from the false state for the predicate "the verifier accepts validly". -/
+theorem oracleVerifier_rbrSoundnessUsing {protocol : OracleProtocolSpec} {StmtIn StmtOut : Type}
     {In Out : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
     (inputLanguage : Set (StmtIn × In.Data))
@@ -530,9 +559,9 @@ theorem oracleVerifier_rbrSoundness {protocol : OracleProtocol} {StmtIn StmtOut 
     (build : ∀ x ∉ inputLanguage,
       RBRSoundnessTree oracleRoles protocol False
         (fun tr => V.validAcceptance x tr outputLanguage) draw ε) :
-    V.rbrSoundness inputLanguage outputLanguage draw ε := by
-  rw [OracleVerifier.rbrSoundness_iff]
-  exact toRbrSoundness oracleRoles inputLanguage _ draw ε build
+    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε := by
+  rw [OracleVerifier.rbrSoundnessUsing_iff]
+  exact toRbrSoundnessUsing oracleRoles inputLanguage _ draw ε build
 
 end RBRSoundnessTree
 

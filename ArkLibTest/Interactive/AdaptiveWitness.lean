@@ -3,7 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: ArkLib Contributors
 -/
-import ArkLib.Interactive.Security.StateRestoration.Adaptive
+import ArkLib.Interactive.Security.Adaptive
 
 /-!
 # Shared witness decoding in fresh knowledge soundness
@@ -17,7 +17,7 @@ namespace Interactive.AdaptiveWitnessTests
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec MeasureTheory
 
 local notation "empty" => ([]ₒ : OracleSpec PEmpty)
-local notation "zero" => Protocol.done
+local notation "zero" => ProtocolSpec.done
 local notation "RunOutcome" => Outcome plainRoles zero (fun _ => Bool) Unit
 
 local instance : MeasurableSpace Unit := ⊤
@@ -79,7 +79,7 @@ private theorem adaptive_bad_mass :
 
 /-- The fixed extractor fails zero-error adaptive knowledge soundness on the valid payload. -/
 example :
-    ¬ verifier.adaptiveKnowledgeSoundnessWith world id input output (fun _ => decoder)
+    ¬ verifier.knowledgeSoundnessWith world id input output (fun _ => decoder)
       extractor 0 := by
   intro h
   have hbad := (h (AdaptiveProver.ofProverStrategy tagged)).2.2
@@ -90,10 +90,10 @@ example :
     bad ≤ 0 at hbad
   simp only [adaptive_bad_mass, nonpos_iff_eq_zero, one_ne_zero] at hbad
 
-/-- The fixed extractor also fails zero-error classical knowledge soundness on the valid
+/-- The fixed extractor also fails zero-error non-adaptive knowledge soundness on the valid
 payload of the tagged prover. -/
 example :
-    ¬ verifier.classicalKnowledgeSoundnessWith oracle input output decoder extractor 0 := by
+    ¬ verifier.nonAdaptiveKnowledgeSoundnessWith oracle input output decoder extractor 0 := by
   intro h
   have hbad := (h tagged).2.2
   let : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤

@@ -13,10 +13,12 @@ import Mathlib.Data.ZMod.Basic
 1. Plain-mode `Choreo.bind` and `Choreo.bindPath`: `#guard_msgs` evaluation and
    `Choreo.bind_verifier_eq_append` / `Choreo.bindPath_verifier_eq_append`.
 2. Oracle-mode multi-round Sumcheck (`sumcheckNScript`) via `Choreo.bind`, `#guard_msgs` over
-   `ZMod 17`, and `Choreo.bind_oracleVerifier_agrees_append` for all `k`.
-3. Statement-dependent `OutputCompatibility`, `Choreo.bind_oracleVerifier_decisionAgrees_append`,
-   `Choreo.bindPath_oracleVerifier_decisionAgrees_append`, and `OracleVerifier.DecisionAgrees`
-   security transfer (`oracleVerifier_soundness_iff`, `rbrSoundness_iff`).
+   `ZMod 17`, and `Choreo.bind_oracleVerifier_agrees_append` for all `k`, with the
+   `OutputCompatibility` that `Choreo.oracleAccepts` gives (`OutputCompatibility.ofAccepts`).
+3. Statement-dependent `OutputCompatibility`, `Choreo.bind_oracleVerifier_agrees_append`,
+   `Choreo.bindPath_oracleVerifier_agrees_append`, and `OracleVerifier.Agrees` security transfer
+   (`oracleVerifier_nonAdaptiveSoundness_iff`, `rbrSoundnessUsing_iff`). An `#eval` shows that
+   agreeing verifiers may have different output oracles on a rejecting transcript.
 4. Mixed plain-then-oracle and oracle-then-plain composition via `Choreo.toOracleMode` and
    `Choreo.bind`, with `#guard_msgs` over `ZMod 17`.
 5. Axiom-cleanliness guards (`Lean.collectAxioms`).
@@ -35,7 +37,8 @@ section PlainBindTest
 `(x, c)`. -/
 def plainStage1 (claim : ZMod 17) :
     PlainChoreo Unit Unit (ZMod 17 × ZMod 17)
-      (Protocol.message (ZMod 17) fun _ => Protocol.challenge (ZMod 17) Protocol.done) :=
+      (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge (ZMod 17)
+        ProtocolSpec.done) :=
   .plainSendDet (ZMod 17) (fun () => ⟨claim, ()⟩) fun x =>
   .challenge (ZMod 17) fun c =>
   .finish (OracleMap.id .empty) do
@@ -45,7 +48,7 @@ def plainStage1 (claim : ZMod 17) :
 /-- Stage 2: prover sends `y : ZMod 17`, verifier checks `y = mid.1 + mid.2`, outputs `y`. -/
 def plainStage2 (mid : ZMod 17 × ZMod 17) :
     PlainChoreo Unit Unit (ZMod 17)
-      (Protocol.message (ZMod 17) fun _ => Protocol.done) :=
+      (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.done) :=
   .plainSendDet (ZMod 17) (fun () => ⟨mid.1 + mid.2, ()⟩) fun y =>
   .finish (OracleMap.id .empty) do
     VerifierComp.check "sum_ok" (decide (y = mid.1 + mid.2))
@@ -54,8 +57,8 @@ def plainStage2 (mid : ZMod 17 × ZMod 17) :
 def plainComposed (claim : ZMod 17) :
     PlainChoreo Unit Unit (ZMod 17)
       (FreeM.append
-        (Protocol.message (ZMod 17) fun _ => Protocol.challenge (ZMod 17) Protocol.done)
-        fun _ => Protocol.message (ZMod 17) fun _ => Protocol.done) :=
+        (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge (ZMod 17) ProtocolSpec.done)
+        fun _ => ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.done) :=
   (plainStage1 claim).bind plainStage2
 
 /-- info: true -/
@@ -86,39 +89,40 @@ theorem plainComposed_verifier_eq_append :
 
 /-- Path-dependent prefix choreography sending a boolean flag `b`. -/
 def branchPrefix : PlainChoreo Unit Unit Bool
-    (Protocol.message Bool fun _ => Protocol.done) :=
+    (ProtocolSpec.message Bool fun _ => ProtocolSpec.done) :=
   .plainSendDet Bool (fun () => ⟨true, ()⟩) fun b => .plainDone b
 
 /-- Path-indexed suffix protocol: finishes on `true`, sends one `ZMod 17` value on `false`. -/
-def branchProto : Path (Protocol.message Bool fun _ => Protocol.done) → Protocol
-  | ⟨true, _⟩ => Protocol.done
-  | ⟨false, _⟩ => Protocol.message (ZMod 17) fun _ => Protocol.done
+def branchProtocolSpec : Path (ProtocolSpec.message Bool fun _ => ProtocolSpec.done) → ProtocolSpec
+  | ⟨true, _⟩ => ProtocolSpec.done
+  | ⟨false, _⟩ => ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.done
 
 /-- Path-dependent suffix choreography exercising `Choreo.bindPath` branching. -/
 def branchSuffix :
-    (path : Path (Protocol.message Bool fun _ => Protocol.done)) →
-    Bool → PlainChoreo Unit Unit (ZMod 17) (branchProto path)
+    (path : Path (ProtocolSpec.message Bool fun _ => ProtocolSpec.done)) →
+    Bool → PlainChoreo Unit Unit (ZMod 17) (branchProtocolSpec path)
   | ⟨true, _⟩, _ => .plainDone 6
   | ⟨false, _⟩, _ =>
       .plainSendDet (ZMod 17) (fun () => ⟨15, ()⟩) fun z => .plainDone (z + 1)
 
 def branchComposed :
     PlainChoreo Unit Unit (ZMod 17)
-      (FreeM.append (Protocol.message Bool fun _ => Protocol.done) branchProto) :=
+      (FreeM.append (ProtocolSpec.message Bool fun _ => ProtocolSpec.done) branchProtocolSpec) :=
   branchPrefix.bindPath branchSuffix
 
 /-- info: true -/
 #guard_msgs in
 #eval
-  let p1 := Protocol.message Bool fun _ => Protocol.done
+  let p1 := ProtocolSpec.message Bool fun _ => ProtocolSpec.done
   let trT : Transcript p1 := ⟨true, ⟨⟩⟩
   let trF : Transcript p1 := ⟨false, ⟨⟩⟩
-  let evT := branchComposed.eval () (Generic.Transcript.append p1 branchProto trT ⟨⟩)
+  let evT := branchComposed.eval () (Generic.Transcript.append p1 branchProtocolSpec trT ⟨⟩)
   let evF := branchComposed.eval ()
-    (Generic.Transcript.append p1 branchProto trF ⟨(15 : ZMod 17), ⟨⟩⟩)
+    (Generic.Transcript.append p1 branchProtocolSpec trF ⟨(15 : ZMod 17), ⟨⟩⟩)
   evT.1.isEmpty && (evT.2.1 == (6 : ZMod 17)) && evF.1.isEmpty && (evF.2.1 == (16 : ZMod 17))
 
-/-- Compiled plain verifier of `branchComposed` equals `Verifier.append` along `branchProto`. -/
+/-- Compiled plain verifier of `branchComposed` equals `Verifier.append` along
+`branchProtocolSpec`. -/
 theorem branchComposed_verifier_eq_append :
     Choreo.verifier (fun _ : Unit => branchComposed) =
       (Choreo.verifier (fun _ : Unit => branchPrefix)).append
@@ -182,23 +186,25 @@ def sumcheckRoundScript {R : Type} [CommRing R] [DecidableEq R]
     (stmt : R × List R) :
     Interactive.Choreo .oracle (.base (mvSlot R n).bundle) (mvSlot R n).bundle Unit Unit
       (R × List R)
-      (OracleProtocol.oracle C.U C.toInterface (OracleProtocol.challenge R OracleProtocol.done)) :=
-  .sendOracleInterface C.U C.toInterface (fun () f => pure (roundFn f stmt.2, ())) fun h_g =>
+      (OracleProtocolSpec.oracle C.U C.toInterface
+        (OracleProtocolSpec.challenge R OracleProtocolSpec.done)) :=
+  .sendOracle C.U C.toInterface (fun () f => pure (roundFn f stmt.2, ())) fun h_g =>
   .challenge R fun r =>
   .finish h_f.weaken do
-    let v0 ← VerifierComp.ask h_g 0
-    let v1 ← VerifierComp.ask h_g 1
+    let v0 ← VerifierComp.query h_g 0
+    let v1 ← VerifierComp.query h_g 1
     VerifierComp.check "sum_eq_claim" (decide (v0 + v1 = stmt.1))
-    let vr ← VerifierComp.ask h_g r
+    let vr ← VerifierComp.query h_g r
     pure (vr, stmt.2 ++ [r])
 
-/-- Protocol shape for `k` Sumcheck rounds over carrier `C`. -/
-def sumcheckNProto (R : Type) (C : UnivCarrier R) : ℕ → OracleProtocol
-  | 0 => OracleProtocol.done
+/-- Protocol spec for `k` Sum-check rounds over carrier `C`. -/
+def sumcheckNProtocolSpec (R : Type) (C : UnivCarrier R) : ℕ → OracleProtocolSpec
+  | 0 => OracleProtocolSpec.done
   | k + 1 =>
       FreeM.append
-        (OracleProtocol.oracle C.U C.toInterface (OracleProtocol.challenge R OracleProtocol.done))
-        (fun _ => sumcheckNProto R C k)
+        (OracleProtocolSpec.oracle C.U C.toInterface
+          (OracleProtocolSpec.challenge R OracleProtocolSpec.done))
+        (fun _ => sumcheckNProtocolSpec R C k)
 
 /-- `k`-round Sumcheck built by recursive `Choreo.bind`. -/
 def sumcheckNScript {R : Type} [CommRing R] [DecidableEq R]
@@ -206,122 +212,31 @@ def sumcheckNScript {R : Type} [CommRing R] [DecidableEq R]
     (k : ℕ) → R × List R →
     Interactive.Choreo .oracle (.base (mvSlot R n).bundle) (mvSlot R n).bundle Unit Unit
       (R × List R)
-      (sumcheckNProto R C k)
+      (sumcheckNProtocolSpec R C k)
   | 0, stmt => .done stmt (OracleMap.id _)
   | k + 1, stmt =>
       (sumcheckRoundScript C n roundFn (OracleMap.id _) stmt).bind
         (sumcheckNScript C n roundFn k)
 
-@[reducible]
-private def OutputMapAuxMapBundleProp (FullB Out : OracleBundle) (P Q StmtOut : Type) :
-    {m : Choreo.Mode} → {c : OracleScope} → {p : m.Tree} →
-    Choreo m c Out P Q StmtOut p → Prop
-  | .plain, _, _, _ => True
-  | .oracle, c, _, s =>
-      ∀ (c' : OracleScope) (fwd : OracleMap c'.bundle c.bundle) (v : ViewTranscript _)
-        (route₁ : OracleMap FullB c'.bundle) (route₂ : OracleMap FullB c.bundle)
-        (msgs : OracleMap FullB (oracleMessageBundle _ v.path)) (d : FullB.Data),
-        (∀ x, fwd.f (route₁.f x) = route₂.f x) →
-        ((s.mapBundle fwd).outputMapAux v route₁ msgs).f d =
-          (s.outputMapAux v route₂ msgs).f d
-
-private theorem outputMapAux_mapBundle_f_aux {FullB Out : OracleBundle} {P Q StmtOut : Type} :
-    {m : Choreo.Mode} → {c : OracleScope} → {p : m.Tree} →
-    (s : Choreo m c Out P Q StmtOut p) → OutputMapAuxMapBundleProp FullB Out P Q StmtOut s
-  | .plain, _, _, _ => trivial
-  | .oracle, _, _, .finish fwdMap _ => fun _ fwd _ route₁ route₂ _ d hroute => by
-      simp only [Choreo.mapBundle, Choreo.outputMapAux, Choreo.outputMapAuxMode, OracleMap.comp]
-      exact congrArg fwdMap.f (hroute d)
-  | .oracle, _, _, .send _ _ k => fun c' fwd ⟨x, v⟩ route₁ route₂ msgs d hroute =>
-      outputMapAux_mapBundle_f_aux (k x) c' fwd v route₁ route₂ msgs d hroute
-  | .oracle, c, _, .sendOracleInterface X I _ k =>
-      fun c' fwd ⟨⟨⟩, v⟩ route₁ route₂ msgs d hroute => by
-        refine outputMapAux_mapBundle_f_aux
-          (k (OracleMap.snd c.bundle (OracleBundle.of X I)))
-          (.extend c' (OracleBundle.of X I))
-          (fwd.par (OracleMap.id (OracleBundle.of X I))) v
-          (route₁.pair ((OracleMap.fst _ _).comp msgs))
-          (route₂.pair ((OracleMap.fst _ _).comp msgs))
-          ((OracleMap.snd (OracleBundle.of X I) _).comp msgs) d ?_
-        intro x
-        simp only [OracleMap.par, OracleMap.pair, OracleMap.id]
-        exact congrArg (·, _) (hroute x)
-  | .oracle, _, _, .challenge _ k => fun c' fwd ⟨ch, v⟩ route₁ route₂ msgs d hroute =>
-      outputMapAux_mapBundle_f_aux (k ch) c' fwd v route₁ route₂ msgs d hroute
-  | .oracle, _, _, .proverStep _ k => fun c' fwd v route₁ route₂ msgs d hroute =>
-      outputMapAux_mapBundle_f_aux k c' fwd v route₁ route₂ msgs d hroute
-  | .oracle, _, _, .guard _ _ k => fun c' fwd v route₁ route₂ msgs d hroute =>
-      outputMapAux_mapBundle_f_aux k c' fwd v route₁ route₂ msgs d hroute
-  | .oracle, _, _, .verifierStep prog k => fun c' fwd v route₁ route₂ msgs d hroute => by
-      have ih := outputMapAux_mapBundle_f_aux (k (prog.eval (route₂.f d)).2)
-        c' fwd v route₁ route₂ msgs d hroute
-      simp only [Choreo.mapBundle, Choreo.outputMapAux, Choreo.outputMapAuxMode, OracleMap.bind]
-      rw [VerifierComp.eval_mapBundle, hroute d]
-      exact ih
-
-private theorem outputMapAux_mapBundle_f {FullB Out : OracleBundle} {P Q StmtOut : Type}
-    {c c' : OracleScope} {p : OracleProtocol}
-    (s : Choreo .oracle c Out P Q StmtOut p) (fwd : OracleMap c'.bundle c.bundle)
-    (v : ViewTranscript p) (route₁ : OracleMap FullB c'.bundle)
-    (route₂ : OracleMap FullB c.bundle) (msgs : OracleMap FullB (oracleMessageBundle p v.path))
-    (d : FullB.Data) (hroute : ∀ x, fwd.f (route₁.f x) = route₂.f x) :
-    ((s.mapBundle fwd).outputMapAux v route₁ msgs).f d =
-      (s.outputMapAux v route₂ msgs).f d :=
-  outputMapAux_mapBundle_f_aux s c' fwd v route₁ route₂ msgs d hroute
-
-/-- `sumcheckNScript k`'s `outputMapAux.f` evaluates to `route.f d`, independent of `stmt`, for
-every `k : ℕ`. -/
-theorem sumcheckN_outputMapAux_f {R : Type} [CommRing R] [DecidableEq R]
-    (C : UnivCarrier R) (n : ℕ) (roundFn : EvalFn R n → List R → C.U) :
-    ∀ (k : ℕ) (stmt : R × List R) {FullB : OracleBundle}
-      (v : ViewTranscript (sumcheckNProto R C k))
-      (route : OracleMap FullB (mvSlot R n).bundle)
-      (msgs : OracleMap FullB (oracleMessageBundle (sumcheckNProto R C k) v.path))
-      (d : FullB.Data),
-      ((sumcheckNScript C n roundFn k stmt).outputMapAux v route msgs).f d = route.f d
-  | 0, _, _, ⟨⟩, _, _, _ => rfl
-  | k + 1, stmt, FullB, ⟨⟨⟩, r, v₂⟩, route, msgs, d => by
-      simp only [sumcheckNScript, Choreo.bind, Choreo.bindPath, sumcheckRoundScript,
-        Choreo.outputMapAux, Choreo.outputMapAuxMode, OracleMap.bind]
-      exact (outputMapAux_mapBundle_f _ _ v₂ _ route _ d (fun _ => rfl)).trans
-        (sumcheckN_outputMapAux_f C n roundFn k _ v₂ route _ d)
-
-/-- `sumcheckNScript k`'s projected `outputMap.f` ignores the input statement for every `k`. -/
-theorem sumcheckN_outputMap_f_statementFree {R : Type} [CommRing R] [DecidableEq R]
-    (C : UnivCarrier R) (n : ℕ) (roundFn : EvalFn R n → List R → C.U) (k : ℕ)
-    (stmt₁ stmt₂ : R × List R) (v : ViewTranscript (sumcheckNProto R C k))
-    (d : (pathBundle (mvSlot R n).bundle (sumcheckNProto R C k) v.path).Data) :
-    ((Interactive.Choreo.oracleVerifier (sumcheckNScript C n roundFn k)).outputMap stmt₁ v).f d =
-      ((Interactive.Choreo.oracleVerifier (sumcheckNScript C n roundFn k)).outputMap stmt₂ v).f
-        d := by
-  simp only [Interactive.Choreo.oracleVerifier]
-  rw [sumcheckN_outputMapAux_f, sumcheckN_outputMapAux_f]
-
-/-- Assumption-free `(k + 1)`-round `sumcheckNScript (k + 1)` satisfies full `OracleVerifier.Agrees`
-with `OracleVerifier.append` for every `k : ℕ`. -/
+/-- The verifier of `sumcheckNScript (k + 1)` agrees with `OracleVerifier.append` of the one-round
+verifier and the verifier of `sumcheckNScript k`, for every `OutputCompatibility`. -/
 theorem sumcheckSucc_agrees_append {R : Type} [CommRing R] [DecidableEq R]
-    (C : UnivCarrier R) (n : ℕ) (roundFn : EvalFn R n → List R → C.U) (k : ℕ) :
+    (C : UnivCarrier R) (n : ℕ) (roundFn : EvalFn R n → List R → C.U) (k : ℕ)
+    (compat : OracleVerifier.OutputCompatibility
+      (Interactive.Choreo.oracleVerifier (sumcheckRoundScript C n roundFn (OracleMap.id _)))
+      (fun _ => Interactive.Choreo.oracleVerifier (sumcheckNScript C n roundFn k))) :
     OracleVerifier.Agrees
       (Interactive.Choreo.oracleVerifier (sumcheckNScript C n roundFn (k + 1)))
       ((Interactive.Choreo.oracleVerifier
           (sumcheckRoundScript C n roundFn (OracleMap.id _))).append
-        (fun _ => Interactive.Choreo.oracleVerifier (sumcheckNScript C n roundFn k))
-        (OracleVerifier.OutputCompatibility.ofSuffixStatementFree
-          (Interactive.Choreo.oracleVerifier (sumcheckRoundScript C n roundFn (OracleMap.id _)))
-          (fun _ => Interactive.Choreo.oracleVerifier (sumcheckNScript C n roundFn k))
-          (fun _ v =>
-            (Interactive.Choreo.oracleVerifier
-              (sumcheckNScript C n roundFn k)).outputMap (0, []) v)
-          (fun _ mid v d => sumcheckN_outputMap_f_statementFree C n roundFn k mid (0, []) v d))) :=
+        (fun _ => Interactive.Choreo.oracleVerifier (sumcheckNScript C n roundFn k)) compat) :=
   Interactive.Choreo.bind_oracleVerifier_agrees_append
     (sumcheckRoundScript C n roundFn (OracleMap.id _))
-    (sumcheckNScript C n roundFn k)
-    (fun v =>
-      (Interactive.Choreo.oracleVerifier (sumcheckNScript C n roundFn k)).outputMap (0, []) v)
-    (fun mid v d => sumcheckN_outputMap_f_statementFree C n roundFn k mid (0, []) v d)
+    (sumcheckNScript C n roundFn k) compat
 
-/-- Assumption-free 2-round `sumcheckNScript 2` satisfies full `OracleVerifier.Agrees` with
-`OracleVerifier.append`. -/
+/-- The verifier of the 2-round `sumcheckNScript 2` agrees with `OracleVerifier.append`, with the
+compatibility certificate that the first round's `Choreo.oracleAccepts` gives
+(`OutputCompatibility.ofAccepts`). -/
 theorem sumcheck2_agrees_append {R : Type} [CommRing R] [DecidableEq R]
     (C : UnivCarrier R) (n : ℕ) (roundFn : EvalFn R n → List R → C.U) :
     OracleVerifier.Agrees
@@ -329,19 +244,10 @@ theorem sumcheck2_agrees_append {R : Type} [CommRing R] [DecidableEq R]
       ((Interactive.Choreo.oracleVerifier
           (sumcheckRoundScript C n roundFn (OracleMap.id _))).append
         (fun _ => Interactive.Choreo.oracleVerifier (sumcheckNScript C n roundFn 1))
-        (OracleVerifier.OutputCompatibility.ofSuffixStatementFree
-          (Interactive.Choreo.oracleVerifier (sumcheckRoundScript C n roundFn (OracleMap.id _)))
-          (fun _ => Interactive.Choreo.oracleVerifier (sumcheckNScript C n roundFn 1))
-          (fun _ v =>
-            (Interactive.Choreo.oracleVerifier
-              (sumcheckNScript C n roundFn 1)).outputMap (0, []) v)
-          (fun _ _ _ _ => rfl))) :=
-  Interactive.Choreo.bind_oracleVerifier_agrees_append
-    (sumcheckRoundScript C n roundFn (OracleMap.id _))
-    (sumcheckNScript C n roundFn 1)
-    (fun v =>
-      (Interactive.Choreo.oracleVerifier (sumcheckNScript C n roundFn 1)).outputMap (0, []) v)
-    (fun _ _ _ => rfl)
+        (OracleVerifier.OutputCompatibility.ofAccepts _ _
+          (Interactive.Choreo.oracleAccepts
+            (sumcheckRoundScript C n roundFn (OracleMap.id _))))) :=
+  sumcheckSucc_agrees_append C n roundFn 1 _
 
 private def poly2 : EvalFn (ZMod 17) 2 := ⟨fun x => 1 + 2 * x 0 + 3 * x 1⟩
 
@@ -383,25 +289,25 @@ private def roundFn2 (f : EvalFn (ZMod 17) 2) (rs : List (ZMod 17)) : PolyVec (Z
 
 end OracleBindTest
 
-/-! ### 3. Statement-dependent `OutputCompatibility` and `DecisionAgrees` -/
+/-! ### 3. Statement-dependent `OutputCompatibility` and `Agrees` -/
 
-section DecisionAgreesTest
+section AgreesTest
 
 /-- Prefix oracle stage: prover publicly sends a boolean bit `b`; output statement records `b`. -/
 def tagPrefix (stmt : Bool) :
     Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
-      Unit Unit Bool (OracleProtocol.message Bool fun _ => OracleProtocol.done) :=
+      Unit Unit Bool (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done) :=
   .send Bool (fun () _ => pure ⟨stmt, ()⟩) fun b =>
   .finish (OracleMap.id _) do
     VerifierComp.check "tag_match" (decide (b = stmt))
     pure b
 
 /-- Suffix oracle stage whose output bundle forwarding depends on the intermediate boolean `b`
-(negating the oracle outputs when `b = false`). Hence `OutputCompatibility.ofSuffixStatementFree`
-does not apply, but `OutputCompatibility.ofStatement` and `DecisionAgrees` do. -/
+(negating the oracle outputs when `b = false`). Hence `OutputCompatibility.ofStatementFree` does
+not apply, but `OutputCompatibility.ofStatement` and `Agrees` do. -/
 def tagSuffix (b : Bool) :
     Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
-      Unit Unit (ZMod 17) (OracleProtocol.challenge (ZMod 17) OracleProtocol.done) :=
+      Unit Unit (ZMod 17) (OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done) :=
   .challenge (ZMod 17) fun r =>
   .finish
     (if b then OracleMap.id _
@@ -410,7 +316,7 @@ def tagSuffix (b : Bool) :
          impl.toFun := fun q =>
            (fun r : ZMod 17 => -r) <$> liftM ((mvSlot (ZMod 17) 1).bundle.spec.query q)
          law := fun _ _ => rfl })
-    (VerifierComp.ask (c₀ := .base (mvSlot (ZMod 17) 1).bundle) (o := mvSlot (ZMod 17) 1)
+    (VerifierComp.query (c₀ := .base (mvSlot (ZMod 17) 1).bundle) (o := mvSlot (ZMod 17) 1)
       (OracleMap.id _) ![r])
 
 /-- Unique intermediate statement predicted from `(stmt, v)`. -/
@@ -424,114 +330,92 @@ def tagCompat :
     (fun stmt _ => stmt)
     (fun stmt v data t ht => by
       let v₁ := (Generic.Transcript.split
-        (OracleProtocol.message Bool fun _ => OracleProtocol.done)
-        (fun _ => OracleProtocol.challenge (ZMod 17) OracleProtocol.done) v).1
+        (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)
+        (fun _ => OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done) v).1
       have hv₁ : ∃ b : Bool, v₁ = ⟨b, ⟨⟩⟩ := ⟨v₁.1, by rcases v₁ with ⟨b, ⟨⟩⟩; rfl⟩
       rcases hv₁ with ⟨b, hb⟩
       change (Interactive.Choreo.oracleVerifier tagPrefix).verifyWith stmt v₁
         ((OracleVerifier.prefixRoute _).f data) = some t at ht
       rw [hb] at ht
-      simp only [OracleVerifier.verifyWith, Interactive.Choreo.oracleVerifier,
-        Interactive.Choreo.verifyAux, Interactive.Choreo.verifyAuxMode, tagPrefix,
-        VerifierComp.run, Bind.bind, VerifierComp.bind, VerifierComp.check, Pure.pure,
-        OptionT.run_mk] at ht
-      cases hdec : decide (b = stmt)
-      · simp only [hdec, Bool.false_eq_true, ↓reduceIte] at ht
-        change none = some t at ht
-        cases ht
-      · simp only [hdec, ↓reduceIte] at ht
-        change some b = some t at ht
-        cases ht
-        exact of_decide_eq_true hdec)
+      obtain ⟨hall, hout⟩ := (Interactive.Choreo.oracleVerifier_verifyWith_eq_some_iff tagPrefix
+        stmt ((OracleVerifier.prefixRoute _).f data).1 ⟨b, ⟨⟩⟩ t).1 ht
+      have hcheck := hall ⟨"tag_match", decide (b = stmt)⟩ (List.mem_singleton_self _)
+      change b = t at hout
+      exact hout ▸ of_decide_eq_true hcheck)
 
-/-- Even when `outputMap` depends on the intermediate statement, `Choreo.bind` satisfies
-`DecisionAgrees` with `OracleVerifier.append` and transfers both `OracleVerifier.soundness` and
-`rbrSoundness`. -/
-theorem tagBind_soundness_iff
+/-- Even when `outputMap` depends on the intermediate statement, the verifier of `Choreo.bind`
+agrees with `OracleVerifier.append`, so `OracleVerifier.nonAdaptiveSoundness` transfers. -/
+theorem tagBind_nonAdaptiveSoundness_iff
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles
-        (FreeM.append (OracleProtocol.message Bool fun _ => OracleProtocol.done)
-          fun _ => OracleProtocol.challenge (ZMod 17) OracleProtocol.done)))
+        (FreeM.append (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)
+          fun _ => OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)))
     (inLang : Set (Bool × (mvSlot (ZMod 17) 1).bundle.Data))
     (outLang : Set (OracleVerifier.Output (ZMod 17) (mvSlot (ZMod 17) 1).bundle))
     (ε : ℝ≥0∞) :
-    (Interactive.Choreo.oracleVerifier (fun st => (tagPrefix st).bind tagSuffix)).soundness
+    (Interactive.Choreo.oracleVerifier
+        (fun st => (tagPrefix st).bind tagSuffix)).nonAdaptiveSoundness
         oracle inLang outLang ε ↔
       ((Interactive.Choreo.oracleVerifier tagPrefix).append
-          (fun _ => Interactive.Choreo.oracleVerifier tagSuffix) tagCompat).soundness
+          (fun _ => Interactive.Choreo.oracleVerifier tagSuffix) tagCompat).nonAdaptiveSoundness
         oracle inLang outLang ε :=
-  (Interactive.Choreo.bind_oracleVerifier_decisionAgrees_append
-    tagPrefix tagSuffix tagCompat).oracleVerifier_soundness_iff oracle inLang outLang ε
+  (Interactive.Choreo.bind_oracleVerifier_agrees_append
+    tagPrefix tagSuffix tagCompat).oracleVerifier_nonAdaptiveSoundness_iff oracle inLang outLang ε
 
-/-- `tagPrefix.bind tagSuffix` also transfers `rbrSoundness` to `OracleVerifier.append`. -/
-theorem tagBind_rbrSoundness_iff
+/-- `tagPrefix.bind tagSuffix` also transfers `rbrSoundnessUsing` to `OracleVerifier.append`. -/
+theorem tagBind_rbrSoundnessUsing_iff
     (inLang : Set (Bool × (mvSlot (ZMod 17) 1).bundle.Data))
     (outLang : Set (OracleVerifier.Output (ZMod 17) (mvSlot (ZMod 17) 1).bundle))
     (draw : QueryImpl (challengeSpec oracleRoles
-      (FreeM.append (OracleProtocol.message Bool fun _ => OracleProtocol.done)
-        fun _ => OracleProtocol.challenge (ZMod 17) OracleProtocol.done)) ProbComp)
+      (FreeM.append (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)
+        fun _ => OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)) ProbComp)
     (ε : ChallengeNode oracleRoles
-      (FreeM.append (OracleProtocol.message Bool fun _ => OracleProtocol.done)
-        fun _ => OracleProtocol.challenge (ZMod 17) OracleProtocol.done) → ℝ≥0∞) :
-    (Interactive.Choreo.oracleVerifier (fun st => (tagPrefix st).bind tagSuffix)).rbrSoundness
+      (FreeM.append (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)
+        fun _ => OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done) → ℝ≥0∞) :
+    (Interactive.Choreo.oracleVerifier (fun st => (tagPrefix st).bind tagSuffix)).rbrSoundnessUsing
         inLang outLang draw ε ↔
       ((Interactive.Choreo.oracleVerifier tagPrefix).append
-          (fun _ => Interactive.Choreo.oracleVerifier tagSuffix) tagCompat).rbrSoundness
+          (fun _ => Interactive.Choreo.oracleVerifier tagSuffix) tagCompat).rbrSoundnessUsing
         inLang outLang draw ε :=
-  (Interactive.Choreo.bind_oracleVerifier_decisionAgrees_append
-    tagPrefix tagSuffix tagCompat).rbrSoundness_iff inLang outLang draw ε
+  (Interactive.Choreo.bind_oracleVerifier_agrees_append
+    tagPrefix tagSuffix tagCompat).rbrSoundnessUsing_iff inLang outLang draw ε
 
 /-- Path-indexed oracle suffix protocol: finishes on `true`, samples `ZMod 17` on `false`. -/
-def tagBranchProto :
-    Path (OracleProtocol.message Bool fun _ => OracleProtocol.done) → OracleProtocol
-  | ⟨true, _⟩ => OracleProtocol.done
-  | ⟨false, _⟩ => OracleProtocol.challenge (ZMod 17) OracleProtocol.done
+def tagBranchProtocolSpec :
+    Path (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done) → OracleProtocolSpec
+  | ⟨true, _⟩ => OracleProtocolSpec.done
+  | ⟨false, _⟩ => OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done
 
 /-- Path-dependent oracle suffix choreography exercising `Choreo.bindPath` in `.oracle` mode. -/
 def tagBranchSuffix :
-    (path : Path (OracleProtocol.message Bool fun _ => OracleProtocol.done)) →
+    (path : Path (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)) →
     Bool →
     Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
-      Unit Unit (ZMod 17) (tagBranchProto path)
+      Unit Unit (ZMod 17) (tagBranchProtocolSpec path)
   | ⟨true, _⟩, b => .finish (OracleMap.id _) (pure (if b then 1 else 0))
   | ⟨false, _⟩, b =>
       .challenge (ZMod 17) fun r => .finish (OracleMap.id _) (pure (if b then r else 0))
 
-/-- Statement-free `OutputCompatibility` for `tagPrefix.bindPath tagBranchSuffix`. -/
-def tagBranchCompat :
-    OracleVerifier.OutputCompatibility
-      (Interactive.Choreo.oracleVerifier tagPrefix)
-      (fun path => Interactive.Choreo.oracleVerifier (tagBranchSuffix path)) :=
-  OracleVerifier.OutputCompatibility.ofSuffixStatementFree
-    (Interactive.Choreo.oracleVerifier tagPrefix)
-    (fun path => Interactive.Choreo.oracleVerifier (tagBranchSuffix path))
-    (fun path v => (Interactive.Choreo.oracleVerifier (tagBranchSuffix path)).outputMap true v)
-    (fun path _ v d => by
-      rcases path with ⟨b, ⟨⟩⟩
-      cases b <;> rfl)
-
-/-- Path-dependent oracle `Choreo.bindPath` satisfies full `OracleVerifier.Agrees` with
-`OracleVerifier.append`. -/
+/-- Path-dependent oracle `Choreo.bindPath` agrees with `OracleVerifier.append`, with the
+compatibility certificate that `Choreo.oracleAccepts tagPrefix` gives
+(`OutputCompatibility.ofAccepts`). -/
 theorem tagBranch_agrees_append :
     OracleVerifier.Agrees
       (Interactive.Choreo.oracleVerifier (fun st => (tagPrefix st).bindPath tagBranchSuffix))
       ((Interactive.Choreo.oracleVerifier tagPrefix).append
-        (fun path => Interactive.Choreo.oracleVerifier (tagBranchSuffix path)) tagBranchCompat) :=
-  Interactive.Choreo.bindPath_oracleVerifier_agrees_append
-    tagPrefix tagBranchSuffix
-    (fun path v => (Interactive.Choreo.oracleVerifier (tagBranchSuffix path)).outputMap true v)
-    (fun path _ v d => by
-      rcases path with ⟨b, ⟨⟩⟩
-      cases b <;> rfl)
+        (fun path => Interactive.Choreo.oracleVerifier (tagBranchSuffix path))
+        (OracleVerifier.OutputCompatibility.ofAccepts _ _
+          (Interactive.Choreo.oracleAccepts tagPrefix))) :=
+  Interactive.Choreo.bindPath_oracleVerifier_agrees_append tagPrefix tagBranchSuffix _
 
 -- Rejecting tag (`b = false` for `stmt = true`): both verifiers reject (`decisionOn = none`),
--- while their raw `outputMap.f` differs (`16` vs `1` in `ZMod 17`), separating `DecisionAgrees`
--- from full `Agrees`.
+-- while their raw `outputMap.f` differs (`16` vs `1` in `ZMod 17`). Agreement does not constrain
+-- the output oracles on a rejecting transcript.
 /-- info: true -/
 #guard_msgs in
 #eval
-  let p1 := OracleProtocol.message Bool fun _ => OracleProtocol.done
-  let p2 := OracleProtocol.challenge (ZMod 17) OracleProtocol.done
+  let p1 := OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done
+  let p2 := OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done
   let Vbind := Interactive.Choreo.oracleVerifier (fun st => (tagPrefix st).bind tagSuffix)
   let Vapp := (Interactive.Choreo.oracleVerifier tagPrefix).append
     (fun _ => Interactive.Choreo.oracleVerifier tagSuffix) tagCompat
@@ -547,7 +431,7 @@ theorem tagBranch_agrees_append :
     outBind.eval ![0] == (16 : ZMod 17) &&
     outApp.eval ![0] == (1 : ZMod 17)
 
-end DecisionAgreesTest
+end AgreesTest
 
 /-! ### 4. Mixed plain-then-oracle composition via `Choreo.toOracleMode` -/
 
@@ -559,7 +443,8 @@ value `u : ZMod 17`, verifier samples `shift : ZMod 17`, checks `u = 0`, and pas
 def plainPreStage (stmt : ZMod 17 × List (ZMod 17)) :
     Interactive.Choreo .plain (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
       Unit Unit (ZMod 17 × List (ZMod 17))
-      (Protocol.message (ZMod 17) fun _ => Protocol.challenge (ZMod 17) Protocol.done) :=
+      (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge (ZMod 17)
+        ProtocolSpec.done) :=
   .send (ZMod 17) (fun () _ => pure ⟨0, ()⟩) fun u =>
   .challenge (ZMod 17) fun shift =>
   .finish (OracleMap.id _) do
@@ -573,11 +458,12 @@ def mixedScript (stmt : ZMod 17 × List (ZMod 17)) :
     Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
       Unit Unit (ZMod 17 × List (ZMod 17))
       (FreeM.append
-        (Protocol.toOracle
-          (Protocol.message (ZMod 17) fun _ => Protocol.challenge (ZMod 17) Protocol.done))
+        (ProtocolSpec.toOracle
+          (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge (ZMod 17)
+            ProtocolSpec.done))
         fun _ =>
-          OracleProtocol.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
-            (OracleProtocol.challenge (ZMod 17) OracleProtocol.done)) :=
+          OracleProtocolSpec.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
+            (OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)) :=
   (plainPreStage stmt).toOracleMode.bind (sumcheckRoundScript (polyVecCarrier (ZMod 17) 1) 1
     roundFn1 (OracleMap.id _))
 
@@ -586,23 +472,23 @@ private def poly1 : EvalFn (ZMod 17) 1 := ⟨fun x => 3 + 5 * x 0⟩
 /-- info: true -/
 #guard_msgs in
 #eval
-  let p1 : Protocol :=
-    Protocol.message (ZMod 17) fun _ => Protocol.challenge (ZMod 17) Protocol.done
-  let p2 : OracleProtocol :=
-    OracleProtocol.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
-      (OracleProtocol.challenge (ZMod 17) OracleProtocol.done)
-  let tr1 : OracleTranscript (Protocol.toOracle p1) := Protocol.toOracleTranscript p1
+  let p1 : ProtocolSpec :=
+    ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge (ZMod 17) ProtocolSpec.done
+  let p2 : OracleProtocolSpec :=
+    OracleProtocolSpec.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
+      (OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)
+  let tr1 : OracleTranscript (ProtocolSpec.toOracle p1) := ProtocolSpec.toOracleTranscript p1
     (⟨(0 : ZMod 17), ⟨(7 : ZMod 17), ⟨⟩⟩⟩)
   let tr2 : OracleTranscript p2 := ⟨roundFn1 poly1 [], ⟨(4 : ZMod 17), ⟨⟩⟩⟩
   let ev := (mixedScript (11, [])).eval poly1
-    (Generic.Transcript.append (Protocol.toOracle p1) (fun _ => p2) tr1 tr2)
+    (Generic.Transcript.append (ProtocolSpec.toOracle p1) (fun _ => p2) tr1 tr2)
   ev.1.all VerifierCheck.holds && (ev.2.1.1 == (6 : ZMod 17)) && (ev.2.1.2 == [4])
 
 /-- A `.plain` postprocessing stage lifted into `.oracle` mode for oracle-then-plain
 composition. -/
 def plainPostStage (mid : ZMod 17 × List (ZMod 17)) :
     Interactive.Choreo .plain (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
-      Unit Unit (ZMod 17) (Protocol.message (ZMod 17) fun _ => Protocol.done) :=
+      Unit Unit (ZMod 17) (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.done) :=
   .send (ZMod 17) (fun () _ => pure ⟨mid.1 + 1, ()⟩) fun z =>
   .finish (OracleMap.id _) do
     VerifierComp.check "z_eq_succ" (decide (z = mid.1 + 1))
@@ -612,24 +498,25 @@ def mixedOracleThenPlain (stmt : ZMod 17 × List (ZMod 17)) :
     Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
       Unit Unit (ZMod 17)
       (FreeM.append
-        (OracleProtocol.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
-          (OracleProtocol.challenge (ZMod 17) OracleProtocol.done))
-        fun _ => Protocol.toOracle (Protocol.message (ZMod 17) fun _ => Protocol.done)) :=
+        (OracleProtocolSpec.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
+          (OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done))
+        fun _ => ProtocolSpec.toOracle (ProtocolSpec.message (ZMod 17) fun _ =>
+          ProtocolSpec.done)) :=
   (sumcheckRoundScript (polyVecCarrier (ZMod 17) 1) 1 roundFn1 (OracleMap.id _) stmt).bind
     fun mid => (plainPostStage mid).toOracleMode
 
 /-- info: true -/
 #guard_msgs in
 #eval
-  let p1 : OracleProtocol :=
-    OracleProtocol.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
-      (OracleProtocol.challenge (ZMod 17) OracleProtocol.done)
-  let p2 : Protocol := Protocol.message (ZMod 17) fun _ => Protocol.done
+  let p1 : OracleProtocolSpec :=
+    OracleProtocolSpec.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
+      (OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)
+  let p2 : ProtocolSpec := ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.done
   let tr1 : OracleTranscript p1 := ⟨roundFn1 poly1 [], ⟨(4 : ZMod 17), ⟨⟩⟩⟩
-  let tr2 : OracleTranscript (Protocol.toOracle p2) :=
-    Protocol.toOracleTranscript p2 ⟨(7 : ZMod 17), ⟨⟩⟩
+  let tr2 : OracleTranscript (ProtocolSpec.toOracle p2) :=
+    ProtocolSpec.toOracleTranscript p2 ⟨(7 : ZMod 17), ⟨⟩⟩
   let ev := (mixedOracleThenPlain (11, [])).eval poly1
-    (Generic.Transcript.append p1 (fun _ => Protocol.toOracle p2) tr1 tr2)
+    (Generic.Transcript.append p1 (fun _ => ProtocolSpec.toOracle p2) tr1 tr2)
   ev.1.all VerifierCheck.holds && (ev.2.1 == (7 : ZMod 17))
 
 end MixedPlainOracleTest
@@ -645,34 +532,31 @@ run_cmd do
       ``Interactive.Choreo.bindPath_verifier_eq_append,
       ``Interactive.Choreo.bind_verifier_verify_eq,
       ``Interactive.Choreo.bind_verifier_eq_append,
-      ``Interactive.OracleVerifier.DecisionAgrees.of_verifyWith,
-      ``Interactive.OracleVerifier.DecisionAgrees.toPlain_eq,
-      ``Interactive.OracleVerifier.DecisionAgrees.run_eq,
-      ``Interactive.OracleVerifier.DecisionAgrees.oracleVerifier_soundness_iff,
-      ``Interactive.OracleVerifier.DecisionAgrees.soundness_iff,
-      ``Interactive.OracleVerifier.DecisionAgrees.completeness_iff,
-      ``Interactive.OracleVerifier.DecisionAgrees.oracleReduction_completeness_iff,
-      ``Interactive.OracleVerifier.DecisionAgrees.knowledgeSoundness_iff,
-      ``Interactive.OracleVerifier.DecisionAgrees.rbrSoundness_iff,
-      ``Interactive.OracleVerifier.DecisionAgrees.rbrKnowledgeSoundness_iff,
+      ``Interactive.OracleVerifier.Agrees.of_verifyWith,
+      ``Interactive.OracleVerifier.Agrees.toPlain_eq,
+      ``Interactive.OracleVerifier.Agrees.iff_toPlain_eq,
+      ``Interactive.OracleVerifier.Agrees.run_eq,
+      ``Interactive.OracleVerifier.Agrees.oracleVerifier_nonAdaptiveSoundness_iff,
+      ``Interactive.OracleVerifier.Agrees.nonAdaptiveSoundness_iff,
+      ``Interactive.OracleVerifier.Agrees.completeness_iff,
+      ``Interactive.OracleVerifier.Agrees.oracleReduction_completeness_iff,
+      ``Interactive.OracleVerifier.Agrees.nonAdaptiveKnowledgeSoundness_iff,
+      ``Interactive.OracleVerifier.Agrees.rbrSoundnessUsing_iff,
+      ``Interactive.OracleVerifier.Agrees.rbrKnowledgeSoundnessPrefixDraw_iff,
       ``Interactive.OracleVerifier.suffixRoute_viewMessages,
-      ``Interactive.OracleVerifier.OutputCompatibility.ofSuffixStatementFree,
-      ``Interactive.Protocol.toOracle,
-      ``Interactive.Protocol.toPlain_toOracle,
-      ``Interactive.Choreo.bindPath_oracleVerifier_decisionAgrees_append,
-      ``Interactive.Choreo.bind_oracleVerifier_decisionAgrees_append,
+      ``Interactive.ProtocolSpec.toOracle,
+      ``Interactive.ProtocolSpec.toPlain_toOracle,
       ``Interactive.Choreo.bindPath_oracleVerifier_agrees_append,
       ``Interactive.Choreo.bind_oracleVerifier_agrees_append,
       ``Interactive.Choreo.eval_toOracleMode,
       ``Interactive.Choreo.toOracleMode_oracleVerifier_verifyWith,
       ``Interactive.Choreo.toOracleMode_oracleVerifier_decisionOn,
-      ``Interactive.Choreo.toOracleMode_oracleVerifier_decisionOn_map_fst,
       ``Choreo.CompositionTests.plainComposed_verifier_eq_append,
       ``Choreo.CompositionTests.branchComposed_verifier_eq_append,
       ``Choreo.CompositionTests.sumcheckSucc_agrees_append,
       ``Choreo.CompositionTests.sumcheck2_agrees_append,
-      ``Choreo.CompositionTests.tagBind_soundness_iff,
-      ``Choreo.CompositionTests.tagBind_rbrSoundness_iff,
+      ``Choreo.CompositionTests.tagBind_nonAdaptiveSoundness_iff,
+      ``Choreo.CompositionTests.tagBind_rbrSoundnessUsing_iff,
       ``Choreo.CompositionTests.tagBranch_agrees_append] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

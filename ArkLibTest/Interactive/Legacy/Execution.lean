@@ -11,14 +11,14 @@ rounds and consecutive rounds of one owner; with an accepting and a rejecting ru
 shared-oracle queries at the terminal boundary of the empty protocol. -/
 
 open PFunctor PFunctor.FreeM OracleComp OracleSpec Interactive Interaction Interaction.TwoParty.Lens
-  ProtocolSpec
+  _root_.ProtocolSpec
 
 namespace Interactive.Legacy.ExecutionTests
 
 /-! ### A message, a challenge and a message -/
 
 /-- A message, a challenge, then a second message. -/
-def twoWay : ProtocolSpec 3 := ⟨!v[.P_to_V, .V_to_P, .P_to_V], !v[Nat, Bool, Nat]⟩
+def twoWay : _root_.ProtocolSpec 3 := ⟨!v[.P_to_V, .V_to_P, .P_to_V], !v[Nat, Bool, Nat]⟩
 
 /-- A legacy prover with a counter state. Its outputs differ from the verifier's. -/
 def counterProver : _root_.Prover []ₒ Nat Nat Nat Nat twoWay where
@@ -151,7 +151,7 @@ example (stmt wit : Nat) :=
 /-! ### Every direction, with consecutive rounds of one owner -/
 
 /-- Two prover messages, two challenges, then one more message. -/
-def mixed : ProtocolSpec 5 := ⟨!v[.P_to_V, .P_to_V, .V_to_P, .V_to_P, .P_to_V],
+def mixed : _root_.ProtocolSpec 5 := ⟨!v[.P_to_V, .P_to_V, .V_to_P, .V_to_P, .P_to_V],
   !v[Nat, Bool, Bool, Nat, Nat]⟩
 
 /-- A prover whose challenge slots query the shared oracle before the challenge arrives, so

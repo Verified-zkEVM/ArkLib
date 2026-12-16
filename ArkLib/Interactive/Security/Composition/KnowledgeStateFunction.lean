@@ -34,8 +34,8 @@ map extracts.
   by prefix extraction.
 * `toFun_leafWitness_append`: the composed state at the leaf is the suffix state at its leaf.
 * `combinePrefixDraw` combines the draws and the errors, choosing the suffix draw from the full
-  prefix transcript. `LocallyBounded.append` in `Composition/RoundByRoundKnowledge.lean` shows
-  that the composed function is locally bounded by these combined errors.
+  prefix transcript. `LocallyBoundedPrefixDraw.append` in `Composition/RoundByRoundKnowledge.lean`
+  shows that the composed function is locally bounded by these combined errors.
 
 An oracle verifier's draws read only its view. `combineViewPrefixDraw` combines draws over
 `viewRoles` and chooses the suffix draw from the view transcript of the first stage.
@@ -171,16 +171,16 @@ section View
 
 /-- Combine view draws for an oracle verifier. The suffix draw is chosen from the verifier's view
 transcript of the first stage, so oracle messages of the first stage cannot select it. -/
-def combineViewPrefixDraw {m : Type → Type v} (protocol₁ : OracleProtocol)
-    (protocol₂ : Path protocol₁ → OracleProtocol) (draw₁ : PrefixDraw viewRoles m protocol₁)
+def combineViewPrefixDraw {m : Type → Type v} (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) (draw₁ : PrefixDraw viewRoles m protocol₁)
     (draw₂ : (view₁ : ViewTranscript protocol₁) → PrefixDraw viewRoles m (protocol₂ view₁.path)) :
     PrefixDraw viewRoles m (protocol₁.append protocol₂) :=
   combinePrefixDraw viewRoles protocol₁ protocol₂ draw₁ draw₂
 
 /-- Reading a combined view draw through the view is the full-prefix combination of the view
 draws, with the suffix draw chosen from the view of the first stage (`atView`). -/
-theorem ofView_combineViewPrefixDraw {m : Type → Type v} (protocol₁ : OracleProtocol)
-    (protocol₂ : Path protocol₁ → OracleProtocol) (draw₁ : PrefixDraw viewRoles m protocol₁)
+theorem ofView_combineViewPrefixDraw {m : Type → Type v} (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) (draw₁ : PrefixDraw viewRoles m protocol₁)
     (draw₂ : (view₁ : ViewTranscript protocol₁) → PrefixDraw viewRoles m (protocol₂ view₁.path)) :
     (PrefixDraw.ofView (combineViewPrefixDraw protocol₁ protocol₂ draw₁ draw₂) :
       PrefixDraw oracleRoles m (protocol₁.append protocol₂)) =
@@ -215,8 +215,8 @@ theorem ofView_combineViewPrefixDraw {m : Type → Type v} (protocol₁ : Oracle
 
 /-- Append oracle-verifier samplers. Each stage draws from the verifier's view, and the suffix
 sampler is chosen from the view of the first stage. -/
-def appendViewPrefixSampler {m : Type → Type} [Monad m] (protocol₁ : OracleProtocol)
-    (protocol₂ : Path protocol₁ → OracleProtocol) (draw₁ : PrefixDraw viewRoles m protocol₁)
+def appendViewPrefixSampler {m : Type → Type} [Monad m] (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) (draw₁ : PrefixDraw viewRoles m protocol₁)
     (draw₂ : (view₁ : ViewTranscript protocol₁) → PrefixDraw viewRoles m (protocol₂ view₁.path)) :
     Counterpart oracleRoles m (protocol₁.append protocol₂) (fun _ => Unit) :=
   appendPrefixSampler oracleRoles protocol₁ protocol₂ (PrefixDraw.ofView draw₁)
@@ -225,7 +225,8 @@ def appendViewPrefixSampler {m : Type → Type} [Monad m] (protocol₁ : OracleP
 
 /-- Appending view samplers is sampling with the combined view draw read through the view. -/
 theorem appendViewPrefixSampler_eq_combineViewPrefixDraw {m : Type → Type} [Monad m]
-    [LawfulMonad m] (protocol₁ : OracleProtocol) (protocol₂ : Path protocol₁ → OracleProtocol)
+    [LawfulMonad m] (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec)
     (draw₁ : PrefixDraw viewRoles m protocol₁)
     (draw₂ : (view₁ : ViewTranscript protocol₁) → PrefixDraw viewRoles m (protocol₂ view₁.path)) :
     appendViewPrefixSampler protocol₁ protocol₂ draw₁ draw₂ =
@@ -888,7 +889,7 @@ variable {roles} {StmtIn : Type}
 /-- If true suffix root states extract valid prefix output witnesses, prefix challenges keep
 their prefix bounds and suffix challenges keep their bounds at the corresponding prefix
 transcript. -/
-theorem BoundedAt.append :
+theorem BoundedAtPrefixDraw.append :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
     {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} →
       {W : StmtIn → Generic.Transcript roles (protocol₁.append protocol₂) → Type} →
@@ -912,10 +913,11 @@ theorem BoundedAt.append :
         PrefixDraw roles ProbComp (protocol₂ tr₁.path))
       (ε₁ : PrefixError roles protocol₁)
       (ε₂ : (tr₁ : Generic.Transcript roles protocol₁) → PrefixError roles (protocol₂ tr₁.path))
-      (stmt : StmtIn), F₁.BoundedAt draw₁ ε₁ stmt →
-      (∀ tr₁, (F₂ tr₁).BoundedAt (draw₂ tr₁)
+      (stmt : StmtIn), F₁.BoundedAtPrefixDraw draw₁ ε₁ stmt →
+      (∀ tr₁, (F₂ tr₁).BoundedAtPrefixDraw (draw₂ tr₁)
         (ε₂ tr₁) stmt) →
-      (append (protocol₂ := protocol₂) F₁ F₂ seam).BoundedAt (combinePrefixDraw roles protocol₁
+      (append (protocol₂ := protocol₂) F₁ F₂ seam).BoundedAtPrefixDraw
+        (combinePrefixDraw roles protocol₁
         protocol₂ draw₁ draw₂)
         (combinePrefixDraw (m := fun _ => ℝ≥0∞) roles protocol₁ protocol₂ ε₁ ε₂) stmt
   | .pure _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h₂ => h₂ ⟨⟩
@@ -938,7 +940,7 @@ theorem BoundedAt.append :
         hbad ⟨_, congrArg (Option.map (F₁.extractStep stmt (.root _) ⟨⟩ y)) he, good⟩, hw₁⟩
     | down _ tail =>
       rcases history with ⟨⟨x, rfl⟩, history⟩
-      exact BoundedAt.append (protocol₂ := fun path => protocol₂ ⟨roles.toFunB a x, path⟩)
+      exact BoundedAtPrefixDraw.append (protocol₂ := fun path => protocol₂ ⟨roles.toFunB a x, path⟩)
           (Wmid := fun stmt tr => Wmid stmt ⟨x, tr⟩) (W := fun stmt tr => W stmt ⟨x, tr⟩)
           (validMid := fun stmt tr w => validMid stmt ⟨x, tr⟩ w)
           (relMid := fun tr => relMid ⟨x, tr⟩)

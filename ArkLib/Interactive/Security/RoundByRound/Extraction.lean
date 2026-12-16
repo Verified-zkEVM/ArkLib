@@ -12,7 +12,8 @@ public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 
 A knowledge state function (`RoundByRound/KnowledgeSoundness.lean`) has one backward map per
 move. This file runs those maps along a transcript, names the challenges where the state flips,
-and states the local error bound that `rbrKnowledgeSoundness` asks of the chosen state function.
+and states the local error bound that round-by-round knowledge soundness asks of the chosen state
+function.
 Measured extraction, state restoration and composition build on these operations.
 
 ## Extraction along a transcript
@@ -37,20 +38,28 @@ Measured extraction, state restoration and composition build on these operations
   challenge must be false at the earlier witness that `extractStep` computes from it.
 * The second event is larger. A challenge that is bad along an actual transcript lies in it, but
   another witness may also put a challenge in it. The local bounds control this larger event, so
-  they cover every completion of the prefix. `BadChallengeOnCompletion.mem_badChallenge` in
-  `StateRestoration/KnowledgeSoundness.lean` uses this step.
+  they cover every completion of the prefix.
 * Both are the knowledge version of an escape and a flip in `Implications/RoundByRound.lean`.
 * `KnowledgeStateFunction.child` is the state function below a first move. The `_child` lemmas
   relate extraction and bad challenges below that move to those of the original function.
 
 ## Local bounds
 
-* `BoundedAt` bounds the probability of a bad challenge at every receiver prefix, for one
-  statement. `LocallyBounded` asks this for every statement. It is the contract that
-  a chosen state function must meet. The `OfNodes` forms take node-indexed draws and errors.
-* `rbrKnowledgeSoundness_iff_exists_locallyBounded` shows that `rbrKnowledgeSoundness` is
-  exactly the existence of a locally bounded state function.
-* `BoundedAt.child` keeps the bound below a first move.
+* `BoundedAtPrefixDraw` bounds the probability of a bad challenge at every receiver prefix, for
+  one statement, with a draw and an error that may read the history. `LocallyBoundedPrefixDraw`
+  asks this for every statement. It is the contract that a chosen state function must meet.
+  `BoundedAt` and `LocallyBounded` take a draw and an error per challenge node.
+* `rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw` shows that
+  `rbrKnowledgeSoundnessPrefixDraw` is exactly the existence of a locally bounded state function.
+* `BoundedAtPrefixDraw.child` keeps the bound below a first move.
+* `OracleVerifier.KnowledgeStateFunction` names the state functions of an oracle verifier, and
+  `OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded` states round-by-round
+  knowledge soundness of an oracle verifier through them.
+
+## References
+
+* [Bünz, B., Chiesa, A., Fenzi, G., Wang, W., *Linear-Time Accumulation Schemes*, ePrint
+  2025/753][BCFW25]
 -/
 
 @[expose] public section
@@ -474,7 +483,7 @@ variable {protocol : FreeM P Unit} {WitIn : StmtIn → Type}
 
 /-- For one statement, every receiver prefix draws a bad challenge with probability at most the
 error at that same full prefix. -/
-def BoundedAt (draw : PrefixDraw roles ProbComp protocol) (ε : PrefixError roles protocol)
+def BoundedAtPrefixDraw (draw : PrefixDraw roles ProbComp protocol) (ε : PrefixError roles protocol)
     (stmt : StmtIn) : Prop :=
   ∀ (a : P.A) (next : P.B a → FreeM P Unit) (pathPrefix : Cursor.Spine protocol (.liftBind a next))
     (h : owner roles a = .receiver) (history : PartialTranscriptAt roles pathPrefix),
@@ -483,19 +492,21 @@ def BoundedAt (draw : PrefixDraw roles ProbComp protocol) (ε : PrefixError role
       ε pathPrefix h history
 
 /-- Every statement has the local error bound at every receiver prefix. -/
-def LocallyBounded (draw : PrefixDraw roles ProbComp protocol)
+def LocallyBoundedPrefixDraw (draw : PrefixDraw roles ProbComp protocol)
     (ε : PrefixError roles protocol) : Prop :=
-  ∀ stmt, F.BoundedAt draw ε stmt
+  ∀ stmt, F.BoundedAtPrefixDraw draw ε stmt
 
-/-- `BoundedAt` for a node-indexed draw and error, which ignore the history. -/
-abbrev BoundedAtOfNodes (draw : QueryImpl (challengeSpec roles protocol) ProbComp)
+/-- `BoundedAtPrefixDraw` for a draw and an error per challenge node, which ignore the
+history. -/
+abbrev BoundedAt (draw : QueryImpl (challengeSpec roles protocol) ProbComp)
     (ε : ChallengeNode roles protocol → ℝ≥0∞) (stmt : StmtIn) : Prop :=
-  F.BoundedAt (PrefixDraw.ofNodes roles draw) (PrefixError.ofNodes roles ε) stmt
+  F.BoundedAtPrefixDraw (PrefixDraw.ofNodes roles draw) (PrefixError.ofNodes roles ε) stmt
 
-/-- `LocallyBounded` for a node-indexed draw and error, which ignore the history. -/
-abbrev LocallyBoundedOfNodes (draw : QueryImpl (challengeSpec roles protocol) ProbComp)
+/-- `LocallyBoundedPrefixDraw` for a draw and an error per challenge node, which ignore the
+history. -/
+abbrev LocallyBounded (draw : QueryImpl (challengeSpec roles protocol) ProbComp)
     (ε : ChallengeNode roles protocol → ℝ≥0∞) : Prop :=
-  F.LocallyBounded (PrefixDraw.ofNodes roles draw) (PrefixError.ofNodes roles ε)
+  F.LocallyBoundedPrefixDraw (PrefixDraw.ofNodes roles draw) (PrefixError.ofNodes roles ε)
 
 end KnowledgeStateFunction
 
@@ -503,15 +514,16 @@ variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
 
 /-- Round-by-round knowledge soundness is the existence of a locally bounded knowledge state
 function. -/
-theorem rbrKnowledgeSoundness_iff_exists_locallyBounded {protocol : FreeM P Unit} {StmtIn : Type}
+theorem rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw
+    {protocol : FreeM P Unit} {StmtIn : Type}
     {WitIn : StmtIn → Type}
     {W : StmtIn → Generic.Transcript roles protocol → Type}
       {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop}
     {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} :
-    rbrKnowledgeSoundness roles protocol relIn validOutput draw ε ↔
+    rbrKnowledgeSoundnessPrefixDraw roles protocol relIn validOutput draw ε ↔
       ∃ F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput,
-        F.LocallyBounded draw ε := Iff.rfl
+        F.LocallyBoundedPrefixDraw draw ε := Iff.rfl
 
 namespace KnowledgeStateFunction
 
@@ -519,7 +531,7 @@ variable {roles} {StmtIn : Type}
 
 /-- The restricted state function `F.child x` keeps the bound of `F`, with the move `x`
 prepended to the histories that the draw and the error read. -/
-theorem BoundedAt.child {a : P.A} {next : P.B a → FreeM P Unit} {WitIn : StmtIn → Type}
+theorem BoundedAtPrefixDraw.child {a : P.A} {next : P.B a → FreeM P Unit} {WitIn : StmtIn → Type}
     {W : StmtIn → Generic.Transcript roles (.liftBind a next) → Type}
       {relIn : (stmt : StmtIn) →
       WitIn stmt → Prop}
@@ -527,13 +539,50 @@ theorem BoundedAt.child {a : P.A} {next : P.B a → FreeM P Unit} {WitIn : StmtI
       W stmt tr → Prop}
     {F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn relIn validOutput}
     {draw : PrefixDraw roles ProbComp (.liftBind a next)}
-    {ε : PrefixError roles (.liftBind a next)} {stmt : StmtIn} (h : F.BoundedAt draw ε stmt)
-    (x : Move roles a) :
-    (F.child x).BoundedAt (fun pathPrefix ho history => draw (.down _ pathPrefix) ho ⟨⟨x, rfl⟩,
-      history⟩)
+    {ε : PrefixError roles (.liftBind a next)} {stmt : StmtIn}
+    (h : F.BoundedAtPrefixDraw draw ε stmt) (x : Move roles a) :
+    (F.child x).BoundedAtPrefixDraw
+      (fun pathPrefix ho history => draw (.down _ pathPrefix) ho ⟨⟨x, rfl⟩, history⟩)
       (fun pathPrefix ho history => ε (.down _ pathPrefix) ho ⟨⟨x, rfl⟩, history⟩) stmt :=
   fun a' next' pathPrefix ho history => h a' next' (.down _ pathPrefix) ho ⟨⟨x, rfl⟩, history⟩
 
 end KnowledgeStateFunction
+
+/-! ### Knowledge state functions of oracle verifiers -/
+
+namespace OracleVerifier
+
+variable {StmtIn StmtOut : Type} {protocol : OracleProtocolSpec}
+  {inputOracles outputOracles : OracleBundle}
+
+/-- A knowledge state function for the oracle verifier `V` on the oracle protocol: its valid
+output witnesses at a transcript `tr` are those `w` for which `V` may accept `tr` with an output
+`out` satisfying `relOut stmt tr out w`. This is the state function that
+`rbrKnowledgeSoundnessUsing_iff` asks for. -/
+abbrev KnowledgeStateFunction {WitIn : (StmtIn × inputOracles.Data) → Type}
+    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
+    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop) : Type 1 :=
+  Interactive.KnowledgeStateFunction oracleRoles protocol (StmtIn × inputOracles.Data) W WitIn
+    relIn (fun stmt tr w => V.validAcceptance stmt tr {out | relOut stmt tr out w})
+
+/-- Round-by-round knowledge soundness of an oracle verifier, with a node draw and a node error,
+is the existence of a locally bounded knowledge state function for it. -/
+theorem rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded
+    {WitIn : (StmtIn × inputOracles.Data) → Type}
+    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
+    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
+    (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
+    V.rbrKnowledgeSoundnessUsing relIn relOut draw ε ↔
+      ∃ F : V.KnowledgeStateFunction relIn relOut, F.LocallyBounded draw ε :=
+  V.rbrKnowledgeSoundnessUsing_iff relIn relOut draw ε
+
+end OracleVerifier
 
 end Interactive

@@ -15,7 +15,7 @@ open Interactive
 namespace Interactive.Tests.Readable
 
 /-- The prover sends a number, then the verifier replies with a bit. -/
-def round : Protocol := .message ℕ fun _ => .challenge Bool .done
+def round : ProtocolSpec := .message ℕ fun _ => .challenge Bool .done
 
 /-- The constructors are the library's protocol tree. -/
 example : round = .liftBind (.message ℕ) (fun _ => .liftBind (.challenge Bool) fun _ => .pure ()) :=
@@ -53,7 +53,7 @@ example : (sendThree' : ProverStrategy []ₒ round (fun _ => Bool)) = sendThree 
 example : cast (Readable.prover_eq []ₒ round (fun _ => Bool)) sendThree' = sendThree := rfl
 
 /-- Matching on the readable constructors. -/
-def firstMove : Protocol → String
+def firstMove : ProtocolSpec → String
   | .done => "done"
   | .message _ _ => "message"
   | .liftBind (.challenge _) _ => "challenge"
@@ -83,7 +83,7 @@ example : Readable.Reduction.equiv.symm roundProof' = roundProof :=
 /-! ### Oracle protocols -/
 
 /-- The prover sends a function `ℕ → ℕ` as an oracle message, then the verifier sends a bit. -/
-def oracleRound : OracleProtocol :=
+def oracleRound : OracleProtocolSpec :=
   .oracle (ℕ → ℕ) OracleInterface.instFunction (.challenge Bool .done)
 
 /-- The full transcript records the function and the bit. -/

@@ -24,19 +24,19 @@ def inputs : OracleBundle :=
 def seven : ∀ _ : Unit, Nat := fun _ => 7
 
 /-- The part of `accessTree` before its oracle send: the public bit. -/
-def before : OracleProtocol :=
+def before : OracleProtocolSpec :=
   .liftBind (.message Bool) (fun _ => .pure ⟨⟩)
 
 /-- The part of `accessTree` after the public bit: a branch-dependent oracle send, then a public
 message. -/
-def after : Path before → OracleProtocol
+def after : Path before → OracleProtocolSpec
   | ⟨false, ⟨⟩⟩ => .liftBind (.oracle Bool OracleInterface.instDefault)
       (fun _ => .liftBind (.message (Fin 2)) (fun _ => .pure ⟨⟩))
   | ⟨true, ⟨⟩⟩ => .liftBind (.oracle (Fin 3) OracleInterface.instDefault)
       (fun _ => .liftBind (.message Bool) (fun _ => .pure ⟨⟩))
 
 /-- A public bit selects the type of the next oracle message. -/
-abbrev accessTree : OracleProtocol := before.append after
+abbrev accessTree : OracleProtocolSpec := before.append after
 
 /-- The `false` branch, with oracle message `false`. -/
 def leftPath : OracleTranscript accessTree := ⟨false, false, (0 : Fin 2), ⟨⟩⟩
@@ -88,14 +88,15 @@ example : (Unit ⊕ OracleMessageIndex accessTree leftPath.path) =
     (Unit ⊕ (PUnit ⊕ PEmpty)) := rfl
 
 -- AccessExample 8, restated: decoration restriction is removed. A cursor whose oracle edge
--- carries only a unit marker selects the future after the oracle send. The projected shape of that
--- future is independent of the oracle message (`oracle_payload_shape`).
+-- carries only a unit marker selects the future after the oracle send. Transcripts of that future
+-- have the same path through the protocol spec, whatever the oracle message
+-- (`oracle_payload_shape`).
 /-- The public future after the `false`-branch send, selected without an oracle message. -/
 def afterSend : Cursor.Spine accessTree (.liftBind (.message (Fin 2)) (fun _ => .pure ⟨⟩)) :=
   .down false (.down ⟨⟩ (.root _))
 
 example (x y : Bool) (tr : OracleTranscript (.liftBind (.message (Fin 2))
-    (fun _ => .pure ⟨⟩) : OracleProtocol)) :
+    (fun _ => .pure ⟨⟩) : OracleProtocolSpec)) :
     Generic.Transcript.path (roles := oracleRoles) (s := (after ⟨false, ⟨⟩⟩)) ⟨x, tr⟩ =
       Generic.Transcript.path (roles := oracleRoles) (s := (after ⟨false, ⟨⟩⟩)) ⟨y, tr⟩ :=
   oracle_payload_shape Bool OracleInterface.instDefault _ x y tr
@@ -120,7 +121,7 @@ example : oracleMessageSpec accessTree leftPath.path =
   answer m _ := m.1
 
 /-- One pair send followed by the leaf. -/
-def terminalTree : OracleProtocol :=
+def terminalTree : OracleProtocolSpec :=
   .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ => .pure ⟨⟩)
 
 /-- The only path of `terminalTree`. -/
@@ -174,7 +175,7 @@ example : True := by
   trivial
 
 /-- Two pair sends. -/
-def twoSends : OracleProtocol :=
+def twoSends : OracleProtocolSpec :=
   .liftBind (.oracle (Nat × Nat) firstInterface)
     (fun _ => .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ => .pure ⟨⟩))
 

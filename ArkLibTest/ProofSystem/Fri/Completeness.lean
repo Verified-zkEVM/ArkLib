@@ -33,11 +33,11 @@ info: 'Fri.Spec.perfect_completeness' depends on axioms:
 #print axioms Fri.Spec.perfect_completeness
 
 /--
-info: 'Fri.Spec.card_cleanFirstQueries_add' depends on axioms:
+info: 'Fri.card_cleanFirstQueries_add' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fri.Spec.card_cleanFirstQueries_add
+#print axioms Fri.card_cleanFirstQueries_add
 
 /--
 info: 'Fri.Spec.reduction_completeness_blocks' depends on axioms:
@@ -64,7 +64,7 @@ variable {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ Pro
 example (l : ℕ) (δ : ℝ≥0) :
     (Fri.Spec.reduction (ω := ω) k s d hdom l).completeness init impl
       (Fri.Spec.inputRelation k s d δ) (Fri.Spec.outputRelation k s d 0)
-      (Fri.Spec.completenessError s δ l) :=
+      (Fri.completenessError s δ l) :=
   Fri.Spec.reduction_completeness s d hdom l δ init impl
 
 example (l : ℕ) :
@@ -77,7 +77,7 @@ example (l : ℕ) (f : Fri.Spec.OracleStatement s ω (0 : Fin (k + 1)) 0)
     (p₀ : Fri.Spec.Witness F s d 0) :
     (Fri.Spec.reduction (ω := ω) k s d hdom l).completeness init impl
       (Fri.Spec.honestFoldRelation s d f p₀ 0) (Fri.Spec.outputRelation k s d 0)
-      (1 - (((Fri.Spec.cleanFirstQueries ω (s 0).val
+      (1 - (((Fri.cleanFirstQueries ω (s 0).val
         (fun z ↦ f (Fri.Spec.initialQuery z))
         (fun z ↦ p₀.val.eval (ω z))).card : ℝ≥0) / 2 ^ n) ^ l) :=
   Fri.Spec.reduction_completeness_blocks s d hdom l f p₀ init impl
@@ -102,7 +102,7 @@ variable {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ Pro
 example (l : ℕ) (δ : ℝ≥0) :
     (Fri.Spec.reduction (ω := ω) 0 s d hdom l).completeness init impl
       (Fri.Spec.inputRelation 0 s d δ) (Fri.Spec.outputRelation 0 s d 0)
-      (Fri.Spec.completenessError s δ l) :=
+      (Fri.completenessError s δ l) :=
   Fri.Spec.reduction_completeness s d hdom l δ init impl
 
 -- Full-rate folding with d = 1 and a singleton final domain is allowed.
@@ -118,7 +118,7 @@ example (hs : ∑ i, (s i).val = n) (l : ℕ) :
 -- The zero polynomial passes the natural-degree guard, including at d = 1.
 example :
     (0 : CompPoly.CPolynomial F).natDegree <
-      Fri.Spec.foldingDegree s 1 (Fin.last 1) := by
+      Fri.foldingDegree s 1 (Fin.last 1) := by
   exact Fri.Spec.witness_natDegree_lt s 1 _ ⟨0, CompPoly.CPolynomial.zero_mem_degreeLT _⟩
 
 end SingleFold
@@ -126,30 +126,30 @@ end SingleFold
 section Clipping
 
 -- A binary first fold amplifies radius 1/8 to 1/4 before the two-query repetition.
-example : Fri.Spec.completenessError (fun _ : Fin 1 ↦ 1) (1 / 8) 2 = 7 / 16 := by
+example : Fri.completenessError (fun _ : Fin 1 ↦ 1) (1 / 8) 2 = 7 / 16 := by
   apply NNReal.coe_injective
-  simp only [Fri.Spec.completenessError, NNReal.coe_sub_def, NNReal.coe_pow, NNReal.coe_min,
+  simp only [Fri.completenessError, NNReal.coe_sub_def, NNReal.coe_pow, NNReal.coe_min,
     NNReal.coe_one, NNReal.coe_mul, NNReal.coe_div, NNReal.coe_ofNat]
   norm_num [min_def, max_def]
 
-example : Fri.Spec.completenessError (fun _ : Fin 1 ↦ 1) (1 / 2) 3 = 1 := by
+example : Fri.completenessError (fun _ : Fin 1 ↦ 1) (1 / 2) 3 = 1 := by
   apply NNReal.coe_injective
-  simp only [Fri.Spec.completenessError, NNReal.coe_sub_def, NNReal.coe_pow, NNReal.coe_min,
+  simp only [Fri.completenessError, NNReal.coe_sub_def, NNReal.coe_pow, NNReal.coe_min,
     NNReal.coe_one, NNReal.coe_mul, NNReal.coe_div, NNReal.coe_ofNat]
   norm_num [min_def, max_def]
 
-example : Fri.Spec.completenessError (fun _ : Fin 1 ↦ 1) (3 / 4) 3 = 1 := by
+example : Fri.completenessError (fun _ : Fin 1 ↦ 1) (3 / 4) 3 = 1 := by
   apply NNReal.coe_injective
-  simp only [Fri.Spec.completenessError, NNReal.coe_sub_def, NNReal.coe_pow, NNReal.coe_min,
+  simp only [Fri.completenessError, NNReal.coe_sub_def, NNReal.coe_pow, NNReal.coe_min,
     NNReal.coe_one, NNReal.coe_mul, NNReal.coe_div, NNReal.coe_ofNat]
   norm_num [min_def, max_def]
 
 -- Empty repetition has zero error even when clipping makes the success base zero.
-example : Fri.Spec.completenessError (fun _ : Fin 1 ↦ 1) 2 0 = 0 := by
+example : Fri.completenessError (fun _ : Fin 1 ↦ 1) 2 0 = 0 := by
   simp
 
 example {k : ℕ} (s : Fin (k + 1) → ℕ+) (l : ℕ) :
-    Fri.Spec.completenessError s 0 l = 0 := by
+    Fri.completenessError s 0 l = 0 := by
   simp
 
 end Clipping

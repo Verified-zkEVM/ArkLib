@@ -12,7 +12,7 @@ not departures.
 Records D1 and D4 left open where an oracle payload's query interface lives and how challenges are
 named. The code carries the interface in the oracle position (`OraclePos.oracle X interface` in
 `Signature.lean`) and indexes challenges by structural node occurrences (`Node`, `ChallengeNode`
-in `Protocol.lean`). This resolves the open choice without a separate decoration, and node
+in `ProtocolSpec.lean`). This resolves the open choice without a separate decoration, and node
 occurrences name each challenge independently of any transcript. Positions lie in `Type 1`,
 and moves, oracle payloads and oracle queries lie in `Type` (entry 18).
 
@@ -21,7 +21,7 @@ and moves, oracle payloads and oracle queries lie in `Type` (entry 18).
 Records D4 and D7 describe a run that either outputs a statement or rejects. The code's
 `Outcome` keeps the full transcript and prover output together with an optional verdict
 (`Execution.lean`), and `Reduction.run` gives the accepting `OptionT` presentation. Rejection is
-therefore a returned observation, distinct from missing probability mass. In the classical
+therefore a returned observation, distinct from missing probability mass. In the non-adaptive
 experiment every program is an `OracleComp`, which cannot fail, so rejection is the only way a run
 can fail to accept; the security tests check that half the mass of a one-challenge run is a returned
 rejection and that the total mass is one.
@@ -47,7 +47,7 @@ security and knowledge assemble the generic predicate explicitly.
 ## 5. Errors in `ℝ≥0∞` with measurable observations
 
 The legacy layer uses `ℝ≥0` errors. The code uses `ℝ≥0∞` and discrete measurable spaces on
-statements, outcomes and witnesses, for general models and the classical wrappers alike. Each
+statements, outcomes and witnesses, for general models and the non-adaptive wrappers alike. Each
 security event is measurable in the product space, so its measure is its probability
 ([core design §6](../02-oracle-reduction-core.md)). The bounds are uninformative at error one or more, as usual.
 
@@ -59,9 +59,9 @@ budget counting adversary re-entry, and returns an optional witness, with an exp
 counted as bad (`Knowledge.lean`). This prevents an extractor from deleting accepted mass. For a
 general interface whose extractor can lose mass it is stronger than legacy `knowledgeSoundnessWith`,
 whose bad event simply drops the missing mass, so a transfer from the legacy layer needs a
-non-loss premise or a chosen failure-completion semantics. For the classical straight-line and
-transcript-only interfaces the qualification is moot: `classicalStraightLine_marginal` and
-`classicalTranscriptOnly_marginal` prove that marginal preservation always holds, since the
+non-loss premise or a chosen failure-completion semantics. For the non-adaptive straight-line and
+transcript-only interfaces the qualification is moot: `nonAdaptiveStraightLine_marginal` and
+`nonAdaptiveTranscriptOnly_marginal` prove that marginal preservation always holds, since the
 extractor runs after the observation is fixed and `OracleComp` cannot lose mass.
 
 ## 7. Round-by-round terminal obligations cover every ambient state
@@ -132,7 +132,7 @@ separately. The split and append operations are in `Interactive/Transcript.lean`
 remains in ArkLib, marked as a candidate for PolyFun; it is derived from `Generic.Transcript.path_append`, `Generic.Transcript.append_split` and
 `Generic.Transcript.split_append`,
 which restate PolyFun's laws of the same names. The same holds for
-`Node.appendEquiv` and `ChallengeNode.appendEquiv` in `Protocol.lean`, which split the node
+`Node.appendEquiv` and `ChallengeNode.appendEquiv` in `ProtocolSpec.lean`, which split the node
 occurrences and challenge nodes of an appended protocol into prefix and suffix-fibre parts. They
 stay local to avoid a further PolyFun API change and repin beyond the merged lens work this slice
 pins to; moving them to PolyFun is a follow-up.
@@ -173,7 +173,7 @@ records the reasons.
 
 **Retained runner contract.** Run outputs lie in `Type`: the output statement `StmtOut`, the
 output oracle data `outputs.Data` returned by a run, prover outputs, extracted
-witnesses and the state `σ` of a security experiment. `Protocol` and `OracleProtocol` have no
+witnesses and the state `σ` of a security experiment. `ProtocolSpec` and `OracleProtocolSpec` have no
 universe parameters, and positions lie in `Type 1`. Moves and returned
 values lie in `Type`. The prover's monad is `OracleComp ambient : Type → Type`, with the ambient
 index and responses in `Type`. A generic runner keeps its result universe, `m : Type → Type v`.
@@ -181,7 +181,7 @@ index and responses in `Type`. A generic runner keeps its result universe, `m : 
 the value universe to equal the response universe. A run output in another universe would need a
 `ULift` adapter or a monad on a larger universe, which record D2 rejects.
 
-`OracleProtocol` takes the tree's actual leaf type as a parameter, defaulting to `Unit`.
+`OracleProtocolSpec` takes the tree's actual leaf type as a parameter, defaulting to `Unit`.
 All execution, path-bundle and security APIs use those default trivial leaves, preserving their
 previous carriers by definitional equality. An explicit leaf type describes return values in the
 authored `FreeM` tree. The parameter is used by the tree representation and is not a phantom:
@@ -195,7 +195,7 @@ indexed family of oracles is the bundle `OracleBundle.ofIndexed A O`, and `Oracl
 renames its indices. Record D6 describes outputs that form an indexed family of oracles as the
 bundle `OracleBundle.ofIndexed A O`. The oracle
 messages on a path form the bundle `oracleMessageBundle s p`, built from `OracleBundle.empty`,
-`OracleBundle.sum` and `OracleBundle.of`. It and `splitOracleMessages` take an `OracleProtocol`,
+`OracleBundle.sum` and `OracleBundle.of`. It and `splitOracleMessages` take an `OracleProtocolSpec`,
 as the verifier APIs do. The R26/R27 client `ArkLibTest/Interactive/Oracle/BundleFamilies.lean`
 still checks the named and visible query carriers, the whole-context data, the verifiers and the
 shared run, now in `Type`. Its assertions of independent universes are retired under the policy
@@ -216,7 +216,7 @@ migration, agreement and every agreement and cast law take their data in `Type`.
 The output relation receives
 the input statement, completed transcript, output and witness in that order. The owner definition
 in `Security/RoundByRound.lean` is unchanged. Prefix-dependent draws and local errors remain
-available; Sumcheck specializes them through `rbrKnowledgeSoundnessOfNodes`. The
+available; Sumcheck specializes them through `rbrKnowledgeSoundnessUsing`. The
 [Agreement inventory](../interaction-layer/sumcheck.md#agreement-universes-and-parent-limits)
 marks F7 superseded and 3A equivalent and records the ordinary-import clients. Neither P1 nor
 P2 retires an Agreement output or witness contract; the change to plain outputs replaces F7.
@@ -229,7 +229,7 @@ large-query logging interface from VCVio is needed. Extraction does not use the 
 bundle handler, so its result holds only two ambient logs. `map_runWithLog_eq_runWithAmbientLog`
 proves that it is the full-log run with the decision log restricted to its ambient entries, and
 `map_fst_runWithAmbientLog` proves that forgetting both logs gives `OracleVerifier.run`. The
-oracle extraction game, the classical oracle extraction models and their marginal lemmas run on
+oracle extraction game, the non-adaptive oracle extraction models and their marginal lemmas run on
 it.
 
 **Execution and composition.** Step 3 of the
@@ -250,7 +250,7 @@ claim families and bundles have no universe parameters.
 `AdversaryModel` keeps one universe `w` for its adversaries, and an `ExtractionInterface` over a
 model takes its extractors in the same universe. The generic round-by-round definitions keep
 the position universe `uA` of `P : PFunctor.{uA, 0}`. Generic monads keep their result
-universe, which the monad argument determines: `soundnessWith`, `validAcceptanceWith` and the
+universe, which the monad argument determines: `nonAdaptiveSoundnessWith`, `validAcceptanceWith` and the
 implication lemmas take `m : Type → Type v`, and `PrefixDraw` takes `m : Type → Type vDraw`.
 Step 2 deleted `KnowledgeStateFunction.lift`, `rbrKnowledgeSoundness.lift`, the explicit witness
 universe that `rbrKnowledgeSoundness` and its verifier and oracle-verifier forms passed to the
@@ -288,7 +288,7 @@ languages `Set T` and output relations `Set (T × W)`. A run whose claim should 
 message tags the claim with that message, and one oracle holding tagged data covers the
 interfaces of every branch. `ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the
 frozen layer's dependent routing example this way. An earlier version indexed these types by the
-shape path (`StmtOut : Path s → Type`, `outputs : Path s → OracleBundle`). The library passed
+path of the protocol spec (`StmtOut : Path s → Type`, `outputs : Path s → OracleBundle`). The library passed
 constant families, and the few tests whose output types followed the path now use tags.
 
 ### Relations are sets
@@ -350,15 +350,17 @@ through the passive append `OracleVerifier.append` (record D5).
   `OracleVerifier.comapInputs` and `OracleVerifier.mapOutputs` remain. `comapInputs_run` gives
   the same run after the bundle queries are answered from the supplied data. It does not bound
   the source queries that the routing issues, which needs a separate statement.
-- `StageChain.protocol`, `StageChain.draw` and `StageChain.run` are the composed protocol, the combined draws
-  and the core run `OracleVerifier.run` of the composed verifier with the challenges answered by
-  the draws. `StageChain.verifier_cons` and `StageChain.draw_cons` state that a chain with a first stage
-  composes by `OracleVerifier.append` and `combineDraw`. `StageChain.run_cons` states that its run is
-  the run of the binary append of the first stage and the composed rest.
-  `OracleVerifier.run_append` splits that run into both interactions and both decisions.
+- `StageChain.protocolSpec`, `StageChain.draw` and `StageChain.run` are the composed protocol spec,
+  the combined draws and the core run `OracleVerifier.run` of the composed verifier with the
+  challenges answered by the draws. `StageChain.verifier_cons` and `StageChain.draw_cons` state that
+  a chain with a first stage composes by `OracleVerifier.append` and `combineDraw`.
+  `StageChain.run_cons` states that its run is the run of the binary append of the first stage and
+  the composed rest. `OracleVerifier.run_append` splits that run into both interactions and both
+  decisions.
 - The decision laws are `StageChain.verifyWith_nil` (no stages accept the input statement, and
-  `StageChain.outputData_nil` forwards the input data), `StageChain.verifyWith_one` (one stage decides as
-  that stage) and `StageChain.verifyWith_cons_of_reject` (a rejecting first decision rejects).
+  `StageChain.outputData_nil` forwards the input data), `StageChain.verifyWith_one` (one stage
+  decides as that stage) and `StageChain.verifyWith_cons_of_reject` (a rejecting first decision
+  rejects).
 - The chain laws derive a property of the composed decision from one hypothesis per stage
   boundary. The predicates may differ in type at every boundary and may depend on the paths up to
   it (`StageChain.Boundaries`). There are three chain laws:
@@ -438,7 +440,7 @@ or `Wout : OracleTranscript s → Type`. Their arguments are ordered
 `(stmt : S) → (tr : Generic.Transcript _ s) → Wout tr → …`, so the witness is typed at the transcript passed
 with it. The extraction games read the prover output through `readOut : ∀ tr, Out tr → Wout tr`;
 the identity is a valid `readOut` when `Wout = Out`. The `withLogs` adapters, both extraction
-games, `mem_support_extractionGame`, the classical interfaces and their marginal lemmas carry the
+games, `mem_support_extractionGame`, the non-adaptive interfaces and their marginal lemmas carry the
 family. `ProverStrategy`, the generic `knowledgeSoundnessWith` and `knowledgeSoundness`, and the
 input witness types are unchanged.
 
@@ -519,7 +521,7 @@ at independent message and query universes. Oracle positions carry their interfa
 `UniverseOracleDecoration` reads the decoration of an arbitrary `OracleProtocol.{uProtocol, uQuery}`
 tree off the tree, as its path family. `universeNode` additionally attaches an arbitrary
 `OracleInterface.{0, 1} Nat` to an actual small protocol node, and the path-family assertion keeps
-its query type. Since step 5 of the D2 migration, `OracleProtocol` and `OracleInterface` have no
+its query type. Since step 5 of the D2 migration, `OracleProtocolSpec` and `OracleInterface` have no
 universe parameters, so `universeNode` and the universe sections of `PositionsAndOwners.lean` and
 `MixedTranscripts.lean` check these constructions in `Type`.
 
@@ -561,18 +563,18 @@ plain verifier composition theorems.
 | `condition`, `comap` and their local bounds | Conjoin a statement predicate, or pull back statements and map dependent input/output witnesses. |
 | `BadChallengeFrom`, `BadChallengeAlong` | Follow the actual suffix extraction of the supplied output witness. `extraction_failure_implies_badChallengeAlong` identifies a receiver transition without choosing a different witness. |
 | `rbrKnowledgeSoundness` and both verifier wrappers | Pass the output family through to the certificate. Legacy wrappers specialize to their original output families. |
-| `rbrKnowledgeSoundness_append`, `_of_mid` | Compose local errors and dependent middle relations on every prefix transcript, including false middle claims. `_of_mid` accepts explicit input and output witness maps. |
+| `rbrKnowledgeSoundnessUsing_append`, `_of_mid` | Compose local errors and dependent middle relations on every prefix transcript, including false middle claims. `_of_mid` accepts explicit input and output witness maps. |
 | Plain/oracle `simulateQ_append_run`, `support_append`, `validAcceptance_append` | Decompose the two decisions with the same intermediate ambient state and, for oracle verifiers, actual routed suffix data. The support laws work in any lawful monad with lawful support. The oracle law takes an `OracleBundle` input. |
-| `PrefixDraw.ofView`, `combineViewPrefixDraw`, `rbrKnowledgeSoundness_append_view` | Oracle verifiers draw challenges from the verifier view (`viewRoles`), and the suffix draw is chosen from the first stage's view. Errors, states, carriers and backward maps keep the full prefix. |
-| `Verifier.rbrKnowledgeSoundness_append`, `_of_pure` | Compose standalone plain verifier hypotheses. The supported prefix result must equal the named middle statement; `_of_pure` derives that law for a pure prefix decision. |
+| `PrefixDraw.ofView`, `combineViewPrefixDraw`, `rbrKnowledgeSoundnessPrefixDraw_append_view` | Oracle verifiers draw challenges from the verifier view (`viewRoles`), and the suffix draw is chosen from the first stage's view. Errors, states, carriers and backward maps keep the full prefix. |
+| `Verifier.rbrKnowledgeSoundnessUsing_append`, `_of_pure` | Compose standalone plain verifier hypotheses. The supported prefix result must equal the named middle statement; `_of_pure` derives that law for a pure prefix decision. |
 
 The plain verifier proof conditions suffix states on possible prefix acceptance. The suffix has
 its own output relation. No theorem identifies two independently existential acceptance events
 with composite acceptance. `Verifier.append_verify_transcript` exposes the split in the decision
 fold; heterogeneous equality identifies outputs at equal paths.
 
-The oracle fixture instead uses `rbrKnowledgeSoundness_append`, `_of_mid` and
-`rbrKnowledgeSoundness_append_view` with `composed_validAcceptance_iff` as an explicit
+The oracle fixture instead uses `rbrKnowledgeSoundnessUsing_append`, `_of_mid` and
+`rbrKnowledgeSoundnessPrefixDraw_append_view` with `composed_validAcceptance_iff` as an explicit
 relation-level bridge. It does not instantiate a generic standalone oracle verifier composition
 theorem. The plain `indexed_composed` client (two empty protocols) and `challenge_composed` (one
 uniform challenge that selects the middle claim) do instantiate the standalone plain verifier
@@ -581,15 +583,16 @@ theorem. The disposition record keeps these claims separate.
 ### Full-prefix distributions and local errors
 
 The shared `PrefixDraw` and `PrefixError` interfaces index draws and errors by the same receiver
-cursor and full history. The public `rbrKnowledgeSoundness` predicate and the plain verifier form
-use these interfaces. The oracle verifier form takes a `PrefixDraw viewRoles` and applies it to the
+cursor and full history. The `rbrKnowledgeSoundnessPrefixDraw` predicate and its plain verifier
+form use these interfaces. The oracle verifier form takes a `PrefixDraw viewRoles` and applies it to the
 prefix with oracle messages erased (`PrefixDraw.ofView`); its error keeps the full prefix. `combinePrefixDraw` retains the first error before the seam. After the seam,
 it selects the second error family by the complete first transcript and evaluates it at the
 second prefix history. `appendPrefixSampler_eq_combinePrefixDraw` proves the matching sampler law.
 
-The `_prefix` composition theorems accept these families. The node-indexed predicates end in
-`OfNodes`; the established node composition theorems follow from the general laws by ignoring
-history. There is one local-bound and composition proof development. P1 removes only challenge
+The `_prefix` composition theorems accept these families. The history-indexed predicates end in
+`PrefixDraw`. The node-indexed predicates with any draw end in `Using`, and the plain names fix the
+uniform draw. The established node
+composition theorems follow from the general laws by ignoring history. There is one local-bound and composition proof development. P1 removes only challenge
 selection that depends on oracle messages and effectful receiver actions. Earlier public challenges
 and prover messages may select later distributions and local errors. Fresh uniform draws are a
 separate premise of the public-coin specialization. Regressions in `PrefixKnowledge.lean` send
@@ -654,9 +657,9 @@ names is therefore what the policy requires, not a remaining limitation. `challe
 
 The composition fixture sends a public prover selector after the Boolean challenge. That selector
 chooses a public unit-message suffix or an oracle-message suffix under P2. Both challenge values
-remain available on each selected shape. `Fin (n + 1)` carriers that depend on the oracle message,
+remain available on each selected protocol spec. `Fin (n + 1)` carriers that depend on the oracle message,
 extraction composition, leaf relations and the exported oracle from the same execution are checked on
-both shapes. The selector change is premise-required under P2, not missing parent support.
+both protocol specs. The selector change is premise-required under P2, not missing parent support.
 
 Until step 6 of the D2 migration, the ordinary-import universe canary `UniverseCanary.lean`
 composed with `Type` itself as the output and seam carrier. It also tested both verifier wrappers
@@ -669,7 +672,7 @@ The axiom collectors check the new laws against `propext`, `Classical.choice` an
 ### Restoration under P2
 
 The frozen restoration fixture's `Out` chooses `Fin 8` or `Fin 9` from a Boolean challenge.
-Its replacement is **premise-required under P2**: challenges cannot select output shape.
+Its replacement is **premise-required under P2**: challenges cannot select output protocol spec.
 The child restoration branch (#1483) selects `Fin 8` versus `Fin 9` by a public prover message.
 It must retain the plain replay's payload return on both challenge values and keep oracle
 rejection separate. This branch corrects the disposition; the child owns the restoration fixture.
@@ -689,7 +692,7 @@ separate error traversal is added.
 
 ## 20. State restoration under P2: authored output selection
 
-Approved premise P2 says that challenges and oracle messages never select protocol shape.
+Approved premise P2 says that challenges and oracle messages never select the continuation.
 `Path s` therefore retains public prover messages and erases challenges. The frozen fixtures'
 challenge-selected `Fin 8`/`Fin 9` statement carriers are **premise-required and retired under P2**.
 They are not a missing parent dependency, as entry 26 also records.
@@ -833,10 +836,10 @@ passive oracle verifier reaches only through bundle queries in its final decisio
 All forms allow missing probability mass in any lawful distribution monad. The oracle soundness
 and acceptance predicates take an `OracleBundle` input, as `OracleVerifier.run` does.
 
-`soundnessUsing` interprets the whole computation. Exact specialization laws retain the
+`nonAdaptiveSoundnessUsing` interprets the whole computation. Exact specialization laws retain the
 classical initial state distribution and the existential ambient state of `validAcceptance` at the
 end of the run.
-The generic and classical implications share their run-to-decision and acceptance proof.
+The generic and non-adaptive implications share their run-to-decision and acceptance proof.
 The path supremum is bounded by arbitrary finite rank-indexed sums, as well as the existing
 all-node sum and uniform-error corollaries.
 
@@ -846,13 +849,21 @@ Inherited universe constraints remain in [entry 18](#18-run-outputs-are-tied-to-
 
 ## Sumcheck migration
 
+Entries 22–24 describe the interaction-layer Sumcheck core as it was when it was written. A PR of
+2026-12-10 removed that core (among others `Indexed`, `Interval*`, `Fold`, `Execution`,
+`Computable*`, `Legacy*` and `Soundness` under `ArkLib/ProofSystem/Sumcheck/`). The
+Sumcheck in `ArkLib/ProofSystem/Sumcheck/` replaces it, and
+`scripts/SumcheckRuntime.lean` now runs the Sum-check chain. The module names in these entries
+refer to the removed code; [sumcheck.md](../interaction-layer/sumcheck.md#current-status) lists
+what stays.
+
 ### 22. Sumcheck domain multiplicity and routing laws
 
 
 `Sumcheck.Soundness` now proves full-run soundness in the interaction layer for every map
 `D : Fin d → R`, with indexed sums that retain repeated points. `Indexed` proves the local
 false-to-true bound and constructs the round-by-round state function. It applies #1486's
-`OracleVerifier.soundness_of_rbrSoundness_uniform` and counts one challenge per round to obtain
+`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform` and counts one challenge per round to obtain
 `n * (deg / |R|)` for the actual core run of every prover. `Soundness` derives arbitrary-list
 and injective corollaries, plus committed and possibly failing randomized one-round bounds in
 probability and measure form. These interaction layer security theorems do not use the legacy
@@ -869,7 +880,7 @@ interaction layer final decision with repeated points and target two. The intera
 #1488 implements interval endpoints with `intervalVerifier`, built from the interaction-layer
 `foldVerifier`.
 The exact-row Sumcheck disposition gives interval execution, projection and append targets;
-their full-run corollaries preserve the parent statements. P1 and P2 explain changed abort and shape assertions.
+their full-run corollaries preserve the parent statements. P1 and P2 explain changed abort and protocol spec assertions.
 The generic `OracleModel.satisfies_guarantee` interface has no Core counterpart. The Sumcheck
 rows that used it, `degreeModel` and `degreeGuarantee`, are retired: their only client,
 `message_degree`, reads the bound from the message type.
@@ -936,10 +947,10 @@ frozen early-abort trace `[3]` and output `hidden + 50`. Suffix rejection also r
 trace. Interval tests cover nonzero starts, zero counts, repeated domains and rejection.
 
 **Premises.** P1 moves all bundle queries to the final decision and makes the verifier passive: a
-sampler draws its moves. P2 prevents challenges and oracle messages from selecting shape. The [exact
-disposition table](../interaction-layer/sumcheck.md#migration-disposition) names these premises on
-changed abort and shape rows. It records the full endpoint ranges and exact targets; a full-run
-theorem does not replace an arbitrary interval theorem.
+sampler draws its moves. P2 prevents challenges and oracle messages from selecting the continuation.
+The [exact disposition table](../interaction-layer/sumcheck.md#migration-disposition) names these
+premises on changed abort and protocol spec rows. It records the full endpoint ranges and exact
+targets; a full-run theorem does not replace an arbitrary interval theorem.
 
 The merged parent supplies generic routing and soundness implications. Constructor, projection
 and transport equations replace this branch's added transparency commands. Existing parent
@@ -999,7 +1010,7 @@ path reads, the independent-query-universe verifier, and state-restoration oracl
 and selected output maps. A further search also delegates both projections in the routing test's
 `closingMap` and the ambient injection in the budget test's `finishSelected`. Proof-local
 handlers in `map_fst_runWithProverSetup`, `sentOracleMessageMap_query` and
-`OracleVerifier.soundnessUsing_of_localSoundness` also delegate to the existing owners.
+`Verifier.nonAdaptiveSoundnessUsing_of_localSoundness` also delegate to the existing owners.
 Theorem-statement handlers, direct input reads in decisions, legacy transcript queries and
 primitive owner implementations retain their explicit query forms. Legacy index
 elimination, equality transport, challenge-node transport, setup logging, path elimination,
@@ -1031,9 +1042,9 @@ explicitly when constructing `challengeQueryImpl`. `OracleMap.fst` is `macro_inl
 carrier-generic verifier can project its inputs without computing the mathematical input
 family's interpreter. No attribute command changes another declaration's transparency.
 
-**Disposition.** No ledger row changes status. P1 still permits challenge distributions that
-depend on earlier public moves and confines bundle queries to the final decision. P2 still
-prevents challenges and oracle messages from selecting shape. No statement or premise changes.
+**Disposition.** No ledger row changes status. P1 still permits challenge distributions that depend
+on earlier public moves and confines bundle queries to the final decision. P2 still prevents
+challenges and oracle messages from selecting the continuation. No statement or premise changes.
 
 ## 27. Reduction composition and its completeness
 
@@ -1087,8 +1098,8 @@ by challenge node, are pulled back along `ChallengeNode.erase`.
 **Translation.** [`Oracle/ToPlain.lean`](../../../ArkLib/Interactive/Oracle/ToPlain.lean)
 defines the translation.
 
-- `OracleProtocol.toPlain` turns each oracle message `oracle X I rest` into the public message
-  `message X fun _ => rest`, keeping shape independent of the message value.
+- `OracleProtocolSpec.toPlain` turns each oracle message `oracle X I rest` into the public message
+  `message X fun _ => rest`, keeping protocol spec independent of the message value.
   `transcriptEquiv : OracleTranscript protocol ≃ Transcript protocol.toPlain` identifies the full
   transcripts, with `toPlainTranscript` and `ofPlainTranscript` as its two directions.
 - `OracleVerifier.toPlain V : Verifier []ₒ protocol.toPlain (StmtIn × inputOracles.Data)
@@ -1117,7 +1128,7 @@ oracle node (`erase_spineChallenge_prefixToPlain`), and therefore draws and errs
 does (`sampleAt_prefixToPlain`). `prefixDrawToPlain` moves a draw or an error on oracle prefixes to
 plain prefixes (`prefixDrawToPlain_prefixToPlain`).
 
-**Security notions.** Classical soundness, classical knowledge soundness and the round-by-round
+**Security notions.** Non-adaptive soundness, non-adaptive knowledge soundness and the round-by-round
 notions of an oracle verifier are defined through `V.toPlain`. They keep their names, and an
 unconditional `_iff` lemma states the direct oracle form for each. `OracleVerifier.validAcceptance`
 reads `V.decisionOn` directly as a value without an ambient handler, and
@@ -1127,16 +1138,16 @@ output relation read the oracle transcript through `ofPlainTranscript`.
 
 | Notion | Definition | Direct oracle form |
 | --- | --- | --- |
-| `OracleVerifier.soundness V oracle` | `V.toPlain.soundness (oracle.route (routeChallenges protocol))` | `soundness_iff_classicalModel`; also `soundness_iff` |
+| `OracleVerifier.nonAdaptiveSoundness V oracle` | `V.toPlain.nonAdaptiveSoundness (oracle.route (routeChallenges protocol))` | `nonAdaptiveSoundness_iff_nonAdaptiveModel`; also `nonAdaptiveSoundness_iff` |
 | `OracleVerifier.validAcceptance` | `∃ stmtOut, V.decisionOn stmt tr = some stmtOut ∧ stmtOut ∈ outputLanguage` | `validAcceptance_iff_verifyWith`, `toPlain_validAcceptance_iff` |
-| `OracleVerifier.rbrSoundness` | `V.toPlain.rbrSoundness` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrSoundness_iff` |
-| `OracleVerifier.rbrKnowledgeSoundness` | `V.toPlain.rbrKnowledgeSoundness` with the draw and error moved by `prefixDrawToPlain` | `rbrKnowledgeSoundness_iff` |
-| `OracleVerifier.rbrKnowledgeSoundnessOfNodes` | `V.toPlain.rbrKnowledgeSoundnessOfNodes` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrKnowledgeSoundnessOfNodes_iff_nodes` |
-| `OracleVerifier.classicalKnowledgeSoundnessWith V oracle L L' D E` | `V.toPlain.classicalKnowledgeSoundnessWith (oracle.route (routeChallenges protocol)) L L' D.toPlain E.toPlain` | `classicalKnowledgeSoundnessWith_iff` |
-| `OracleVerifier.classicalKnowledgeSoundness V oracle L L' D` | `V.toPlain.classicalKnowledgeSoundness (oracle.route (routeChallenges protocol)) L L' D.toPlain` | `classicalKnowledgeSoundness_iff` |
+| `OracleVerifier.rbrSoundnessUsing` | `V.toPlain.rbrSoundnessUsing` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrSoundnessUsing_iff` |
+| `OracleVerifier.rbrKnowledgeSoundnessPrefixDraw` | `V.toPlain.rbrKnowledgeSoundnessPrefixDraw` with the draw and error moved by `prefixDrawToPlain` | `rbrKnowledgeSoundnessPrefixDraw_iff` |
+| `OracleVerifier.rbrKnowledgeSoundnessUsing` | `V.toPlain.rbrKnowledgeSoundnessUsing` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrKnowledgeSoundnessUsing_iff` |
+| `OracleVerifier.nonAdaptiveKnowledgeSoundnessWith V oracle L L' D E` | `V.toPlain.nonAdaptiveKnowledgeSoundnessWith (oracle.route (routeChallenges protocol)) L L' D.toPlain E.toPlain` | `nonAdaptiveKnowledgeSoundnessWith_iff` |
+| `OracleVerifier.nonAdaptiveKnowledgeSoundness V oracle L L' D` | `V.toPlain.nonAdaptiveKnowledgeSoundness (oracle.route (routeChallenges protocol)) L L' D.toPlain` | `nonAdaptiveKnowledgeSoundness_iff` |
 
-**Round-by-round pullback.** `OracleProtocol.rbrSoundness_toPlain_iff` and
-`OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` prove that the per-node conditions on an oracle
+**Round-by-round pullback.** `OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff` and
+`OracleProtocolSpec.rbrKnowledgeSoundnessPrefixDraw_toPlain_iff` prove that the per-node conditions on an oracle
 protocol and on its plain protocol are the same. A plain prefix is matched with an oracle prefix,
 its challenge is drawn with the oracle draw at the erased node, and its error is the oracle error
 there. The proofs move state functions, and for knowledge also witnesses and extractors, along the
@@ -1150,11 +1161,11 @@ game (`keyedChallengeSpec`, `StateRestoration/Keyed.lean`) and the fixed-round g
 (`Key`, `StateRestoration/Game.lean`) are unchanged, and each result is stated for its own game.
 Oracle completeness already takes inputs as pairs `(x, d)`, and no duplicate became removable.
 
-**Classical knowledge soundness.** The two classical knowledge forms of an oracle verifier take a
+**Non-adaptive knowledge soundness.** The two non-adaptive knowledge forms of an oracle verifier take a
 decoder `D` and, in the fixed-extractor form, a straight-line oracle extractor `E`. The plain
 forms read each plain transcript as an oracle transcript: `Extractor.OutputDecoder.toPlain` and
 `Extractor.OracleStraightLine.toPlain` compose with `ofPlainTranscript`, and
-`OracleProtocol.ofPlainOutcome` reads a plain outcome as an oracle outcome.
+`OracleProtocolSpec.ofPlainOutcome` reads a plain outcome as an oracle outcome.
 [`Security/ExtractorToPlain.lean`](../../../ArkLib/Interactive/Security/ExtractorToPlain.lean)
 relates the two extraction games. For an oracle prover `P`, the extraction game of `P` against `V`
 gives each set of outcomes and extracted witnesses the probability that the plain game of

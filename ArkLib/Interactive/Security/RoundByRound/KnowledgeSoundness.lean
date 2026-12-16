@@ -46,34 +46,62 @@ A valid output therefore yields a valid input witness unless some challenge was 
   * `fullTranscript` is the "if" half of condition 3, through `extractLeaf`: a valid output witness
     `w` makes the leaf state true at `extractLeaf w`. The output witness and the leaf witness may
     have different types. The state is applied to `extractLeaf w`, not to `w`.
-* **`rbrKnowledgeSoundness`** asks for one such function with the bound of Definition 4.2 at
-  every receiver cursor, for every input. As in Definition 4.2, the existential over
-  the later witness is inside the event on the challenge.
-* **Draws.** The challenge at a cursor is drawn by `draw : PrefixDraw`, which may read the
-  history before it, and the error `ε pathPrefix h history` may depend on the history too. The
-  `OfNodes` forms are the special case where both depend only on the challenge node. The papers
-  draw uniform challenges. The definition here holds relative to the given `draw`, and the
-  uniform case is the one to compare with the papers.
-* **Acceptance.** `Verifier.rbrKnowledgeSoundness` takes the valid-output event of condition 3
-  to be `validAcceptance` (`Security/Soundness.lean`) with the output relation `relOut`.
+* **The bound.** Each form asks for one such function with the bound of Definition 4.2 at every
+  receiver cursor, for every input. As in Definition 4.2, the existential over the later witness
+  is inside the event on the challenge.
+* **Challenge nodes.** A challenge node (`ChallengeNode`) is a receiver position of the protocol
+  tree, identified by its branch path: the branches that the earlier moves select. For
+  `plainRoles` and `oracleRoles`, only a public prover message selects a branch, so a challenge
+  node is its round together with the earlier public prover messages. A public prover message can
+  choose the rest of the protocol, so a round number alone does not name a challenge. Under
+  another role assignment a receiver move may also select a branch, and the path then records the
+  branch that the challenge selects, which may depend on only part of the challenge.
+* **Three forms.** They differ in how the challenge is drawn and what the error reads:
+  * `rbrKnowledgeSoundness` is the form to compare with the papers. Each challenge is a fresh
+    uniform sample (`challengeQueryImpl`), and the error is one number per challenge node.
+  * `rbrKnowledgeSoundnessUsing` takes any challenge draw per challenge node, with one error per
+    challenge node. The headline is this form with the uniform draw
+    (`rbrKnowledgeSoundness_iff_using`).
+  * `rbrKnowledgeSoundnessPrefixDraw` takes a draw `draw : PrefixDraw` that may read the history
+    before the challenge, and an error `ε pathPrefix h history` that may read it too. The other
+    two forms are the special case where the draw and the error depend only on the challenge
+    node.
+* **Acceptance.** `Verifier.rbrKnowledgeSoundness` and its two general forms take the
+  valid-output event of condition 3 to be `validAcceptance` (`Security/Soundness.lean`) with the
+  output relation `relOut`.
 
 `RoundByRound/Extraction.lean` runs the backward maps along a transcript (`extractAlong`) and
-names the bad challenges. Its `LocallyBounded` is the bound of Definition 4.2 for one chosen
-state function, and `rbrKnowledgeSoundness_iff_exists_locallyBounded` shows that
-`rbrKnowledgeSoundness` is the existence of a locally bounded one.
+names the bad challenges. Its `LocallyBounded` and `LocallyBoundedPrefixDraw` are the bound of
+Definition 4.2 for one chosen state function. The lemmas
+`OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded` and
+`rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw` show that the notion is the
+existence of a locally bounded one.
+
+## Statement maps
+
+The witness types, the state and the extraction maps all take the input statement. The state
+function may therefore differ from one statement to the next, and
+`KnowledgeStateFunction.comapFamily` uses this. It takes a state function `F r` for each parameter
+`r` and builds one for statements `x` of another type. At `x`, it is `F (param x)` read at the
+statement `f x`. `rbrKnowledgeSoundnessPrefixDraw_comap` transfers round-by-round knowledge
+soundness along it. The draw and the error take no statement, and they must be the same for every
+`r`. A protocol whose later steps depend on a value of its input is a case of this: the value is
+the parameter, read from the statement.
 
 ## Oracle verifiers
 
-`OracleVerifier.rbrKnowledgeSoundness` is round-by-round knowledge soundness of the plain verifier
-`V.toPlain` (`Oracle/ToPlain.lean`). It lets the challenge draw read only the verifier's view of
-the history (`PrefixDraw.ofView`), in which each oracle message is a marker. The state function,
-its witnesses and maps, and the error still read the full history. A public-coin reading also
-needs every draw to be a fresh uniform sample. No definition here assumes that.
+`OracleVerifier.rbrKnowledgeSoundnessPrefixDraw` is round-by-round knowledge soundness of the
+plain verifier `V.toPlain` (`Oracle/ToPlain.lean`). It lets the challenge draw read only the
+verifier's view of the history (`PrefixDraw.ofView`), in which each oracle message is a marker.
+The state function, its witnesses and maps, and the error still read the full history.
+`OracleVerifier.rbrKnowledgeSoundnessUsing` takes a draw and an error per challenge node of the
+oracle protocol, and `OracleVerifier.rbrKnowledgeSoundness` fixes the uniform draw.
 
-`OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` shows that the conditions on an oracle protocol
-and on its plain protocol are the same when the plain draw and error agree with the oracle ones at
-matching partial transcripts. `OracleVerifier.rbrKnowledgeSoundness_iff` and
-`OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes` restate the oracle notions over the partial
+`OracleProtocolSpec.rbrKnowledgeSoundnessPrefixDraw_toPlain_iff` shows that the conditions on an
+oracle protocol and on its plain protocol are the same when the plain draw and error agree with
+the oracle ones at matching partial transcripts.
+`OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_iff` and
+`OracleVerifier.rbrKnowledgeSoundnessUsing_iff` restate the oracle notions over the partial
 transcripts of the oracle protocol.
 
 ## Differences from the papers
@@ -85,10 +113,19 @@ transcripts of the oracle protocol.
   one instance per `δ`, and each instance chooses its own state function. This gives a family
   `F_δ`, not the single state function and extractor for every `δ` that Definition 4.2 asks
   for. Putting `δ` into the statement instead gives one function, but then its maps may read
-  `δ`. No theorem here relates either encoding to Definition 4.2.
-* **The error.** In Definition 4.2 the error `ε_i(x, δ)` may depend on the input. Here the error
-  `ε pathPrefix h history` depends on the partial transcript but takes no statement
-  (`PrefixError`). One bound must therefore hold for every statement.
+  `δ`. `rbrKnowledgeSoundnessPrefixDraw_comap` derives the second encoding from the first, when
+  every `δ` has the same draw and error. No theorem here relates either encoding to
+  Definition 4.2.
+* **The error index.** The papers give one error `ε_i` per round `i`. Here the error is indexed
+  by the challenge node, so it may depend on the branches that lead to the challenge. For
+  `plainRoles` and `oracleRoles` these are the earlier public prover messages, and the error
+  cannot depend on earlier challenges or on the contents of oracle messages. Under a role
+  assignment in which a receiver move selects a branch, the error may depend on that earlier
+  challenge. For a protocol of fixed shape, one error per round is the special case. The prefix
+  form `rbrKnowledgeSoundnessPrefixDraw` lets the error read the whole history.
+* **The error takes no statement.** In Definition 4.2 the error `ε_i(x, δ)` may depend on the
+  input. Here the error takes no statement, so one bound must hold for every statement. The
+  proximity parameter `δ` lives in the relation, as a family (see the proximity bound above).
 * **Prover moves.** The step map may change the witness across prover moves as well as across
   challenges. In condition 2 the witness stays the same.
 * **Candidate witnesses.** The step and leaf maps are total, so the intermediate witness types
@@ -100,12 +137,17 @@ transcripts of the oracle protocol.
   time bound; `MeasuredExtraction.lean` attaches stage programs and budgets. [ACFY24]
   (Section 3.1) calls its own variant without a time bound round-by-round soundness.
 * **Other sources.** [ABF26] (Appendix A.1) also puts the existential over the later witness
-  inside the event on the challenge.
+  inside the event on the challenge. [CCHLRRW19] (Definition 5.3) and [ChiesaYogev2024]
+  (Definition 31.1.2) define round-by-round soundness, the analogue without witnesses
+  (`rbrSoundness`), with fresh uniform challenges and one error per round.
 
 ## References
 
 * [Bünz, B., Chiesa, A., Fenzi, G., and Wang, W., *Linear time accumulation
     schemes*][BCFW25]
+* [Canetti, R., Chen, Y., Holmgren, J., Lombardi, A., Rothblum, G. N., Rothblum, R. D., and
+    Wichs, D., *Fiat-Shamir: from practice to theory*][CCHLRRW19]
+* [Chiesa, A. and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
 * [Arnon, G., Boneh, D., and Fenzi, G., *Open Problems in List Decoding and Correlated
     Agreement*][ABF26]
 * [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
@@ -169,12 +211,43 @@ structure KnowledgeStateFunction (protocol : FreeM P Unit) (StmtIn : Type)
     validOutput stmt (PartialTranscriptAt.complete roles pathPrefix history) wit →
       toFun stmt pathPrefix history (extractLeaf stmt pathPrefix history wit)
 
-/-- Round-by-round knowledge soundness for any role assignment `l`. Some knowledge state function
-`F` satisfies: for every input, every receiver cursor `pathPrefix` and every history at
-it, the challenge is bad with probability at most `ε pathPrefix h history`. A challenge is bad
-if some witness `wit` makes `F` true after the challenge while `F` is false before it at
-`F.extractStep … wit`. -/
-def rbrKnowledgeSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
+variable {roles} in
+/-- **A knowledge state function along statement maps, from a family.** Let `F r` be a knowledge
+state function for each parameter `r`. This is the knowledge state function for statements
+`x : StmtIn'` whose witness types, state and maps at `x` are those of `F (param x)` at the
+statement `f x`. Its input relation and valid outputs at `x` are those of the parameter `param x`
+at `f x`. For one function and no family, `KnowledgeStateFunction.comap`
+(`Composition/RoundByRoundKnowledge.lean`) also maps the witnesses. -/
+def KnowledgeStateFunction.comapFamily {protocol : FreeM P Unit} {ρ : Type*}
+    {StmtIn StmtIn' : Type} {W : ρ → StmtIn → Generic.Transcript roles protocol → Type}
+    {WitIn : ρ → StmtIn → Type} {relIn : (r : ρ) → (stmt : StmtIn) → WitIn r stmt → Prop}
+    {validOutput : (r : ρ) → (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) →
+      W r stmt tr → Prop}
+    (F : (r : ρ) →
+      KnowledgeStateFunction roles protocol StmtIn (W r) (WitIn r) (relIn r) (validOutput r))
+    (param : StmtIn' → ρ) (f : StmtIn' → StmtIn) :
+    KnowledgeStateFunction roles protocol StmtIn' (fun x => W (param x) (f x))
+      (fun x => WitIn (param x) (f x)) (fun x => relIn (param x) (f x))
+      (fun x => validOutput (param x) (f x)) where
+  Witness x := (F (param x)).Witness (f x)
+  toFun x := (F (param x)).toFun (f x)
+  extractRoot x := (F (param x)).extractRoot (f x)
+  extractStep x := (F (param x)).extractStep (f x)
+  extractLeaf x := (F (param x)).extractLeaf (f x)
+  emptyTranscript x := (F (param x)).emptyTranscript (f x)
+  proverMove pathPrefix history x := (F (param x)).proverMove pathPrefix history (f x)
+  fullTranscript pathPrefix history x := (F (param x)).fullTranscript pathPrefix history (f x)
+
+/-- Round-by-round knowledge soundness with a draw and an error that may read the history, for
+any role assignment `roles`. Some knowledge state function `F` satisfies: for every input, every
+receiver cursor `pathPrefix` and every history at it, the challenge drawn by `draw` from that
+history is bad with probability at most `ε pathPrefix h history`. A challenge is bad if some
+witness `wit` makes `F` true after the challenge while `F` is false before it at
+`F.extractStep … wit`.
+
+`rbrKnowledgeSoundnessUsing` is the special case of a draw and an error per challenge node, and
+`rbrKnowledgeSoundness` fixes the uniform draw. -/
+def rbrKnowledgeSoundnessPrefixDraw {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     {StmtIn : Type} {WitIn : StmtIn → Type} (protocol : FreeM P Unit)
     {W : StmtIn → Generic.Transcript roles protocol → Type}
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
@@ -190,27 +263,100 @@ def rbrKnowledgeSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePo
           (PartialTranscriptAt.snoc roles pathPrefix history challenge) wit] ≤
         ε pathPrefix h history
 
-/-- `rbrKnowledgeSoundness` with a draw and an error that depend only on the challenge node,
-not on the history. -/
-abbrev rbrKnowledgeSoundnessOfNodes {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
+/-- Round-by-round knowledge soundness with the challenge draw `draw`: the challenge at each
+challenge node is drawn by `draw`, and the error `ε` is one number per challenge node. It is
+`rbrKnowledgeSoundnessPrefixDraw` with a draw and an error that depend only on the challenge node,
+not on the rest of the history. -/
+abbrev rbrKnowledgeSoundnessUsing {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     {StmtIn : Type} {WitIn : StmtIn → Type} (protocol : FreeM P Unit)
     {W : StmtIn → Generic.Transcript roles protocol → Type}
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
     (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
     (draw : QueryImpl (challengeSpec roles protocol) ProbComp) (ε : ChallengeNode roles protocol →
       ℝ≥0∞) : Prop :=
-  rbrKnowledgeSoundness roles protocol relIn validOutput
+  rbrKnowledgeSoundnessPrefixDraw roles protocol relIn validOutput
     (PrefixDraw.ofNodes roles draw) (PrefixError.ofNodes roles ε)
 
-/-- Round-by-round knowledge soundness of a plain verifier: `Interactive.rbrKnowledgeSoundness`
-for `plainRoles`.
+/-- **Round-by-round knowledge soundness** with fresh uniform challenges and one error per
+challenge node. Some knowledge state function `F` satisfies: for every input, every receiver
+cursor and every history at it, a fresh uniform challenge (`challengeQueryImpl`) is bad with
+probability at most the error `ε c` of its challenge node `c`. A challenge node is a receiver
+position of the protocol tree, identified by the branches that lead to it (`ChallengeNode`). A
+challenge is bad if some witness `wit` makes `F` true after the challenge while `F` is false
+before it at `F.extractStep … wit`.
+
+This is a variant of round-by-round knowledge soundness as BCFW25 Definition 4.2 states it: the
+challenge draw and the bad event are those of that definition, and "Differences from the papers"
+in the module docstring lists every difference. [ABF26] has the same existential over the later
+witness. [CCHLRRW19] and [ChiesaYogev2024] state round-by-round soundness without a witness, and
+the knowledge formulation of [ChiesaYogev2024] has a different bad event. In particular, the
+error takes no statement, so one bound holds for every input. For `plainRoles` and `oracleRoles`
+a challenge node is its round together with the earlier public prover messages, so the error
+cannot depend on earlier challenges or on the contents of oracle messages. Under a role
+assignment in which a receiver move selects a branch, the error may depend on the branch that an
+earlier challenge selects.
+
+`rbrKnowledgeSoundnessUsing` takes any draw per challenge node
+(`rbrKnowledgeSoundness_iff_using`), and `rbrKnowledgeSoundnessPrefixDraw` lets the draw and the
+error read the whole history. -/
+abbrev rbrKnowledgeSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
+    {StmtIn : Type} {WitIn : StmtIn → Type} (protocol : FreeM P Unit)
+    [∀ c, SampleableType (challengeSpec roles protocol c)]
+    {W : StmtIn → Generic.Transcript roles protocol → Type}
+    (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
+    (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
+    (ε : ChallengeNode roles protocol → ℝ≥0∞) : Prop :=
+  rbrKnowledgeSoundnessUsing roles protocol relIn validOutput (challengeQueryImpl roles protocol) ε
+
+/-- Round-by-round knowledge soundness is `rbrKnowledgeSoundnessUsing` with the uniform draw
+`challengeQueryImpl`. -/
+theorem rbrKnowledgeSoundness_iff_using {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
+    {StmtIn : Type} {WitIn : StmtIn → Type} (protocol : FreeM P Unit)
+    [∀ c, SampleableType (challengeSpec roles protocol c)]
+    {W : StmtIn → Generic.Transcript roles protocol → Type}
+    (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
+    (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
+    (ε : ChallengeNode roles protocol → ℝ≥0∞) :
+    rbrKnowledgeSoundness roles protocol relIn validOutput ε ↔
+      rbrKnowledgeSoundnessUsing roles protocol relIn validOutput
+        (challengeQueryImpl roles protocol) ε :=
+  Iff.rfl
+
+/-- **Round-by-round knowledge soundness along statement maps, from a family.** For every
+parameter `r`, let the protocol be round-by-round knowledge sound from `relIn r` to
+`validOutput r`, with one draw and one error for all `r`. Then it is round-by-round knowledge sound
+for statements `x : StmtIn'`, from `relIn (param x) (f x)` to `validOutput (param x) (f x)`, with
+the same draw and error. At `x`, the knowledge state function is the one for the parameter
+`param x`, read at the statement `f x` (`KnowledgeStateFunction.comapFamily`).
+
+Two cases are common. For a constant family, this is precomposition with the statement map `f`.
+For `f := id`, the parameter `param x` is part of the statement: the later steps of a protocol may
+depend on a value of its input. -/
+theorem rbrKnowledgeSoundnessPrefixDraw_comap {P : PFunctor.{uA, 0}}
+    {roles : PFunctor.Lens P rolePoly}
+    {protocol : FreeM P Unit} {ρ : Type*} {StmtIn StmtIn' : Type} {WitIn : ρ → StmtIn → Type}
+    {W : ρ → StmtIn → Generic.Transcript roles protocol → Type}
+    {relIn : (r : ρ) → (stmt : StmtIn) → WitIn r stmt → Prop}
+    {validOutput : (r : ρ) → (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) →
+      W r stmt tr → Prop}
+    {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol}
+    (param : StmtIn' → ρ) (f : StmtIn' → StmtIn)
+    (h : ∀ r, rbrKnowledgeSoundnessPrefixDraw roles protocol (relIn r) (validOutput r) draw ε) :
+    rbrKnowledgeSoundnessPrefixDraw roles protocol (WitIn := fun x => WitIn (param x) (f x))
+      (W := fun x => W (param x) (f x)) (fun x => relIn (param x) (f x))
+      (fun x => validOutput (param x) (f x)) draw ε := by
+  choose F hF using h
+  exact ⟨.comapFamily F param f, fun x => hF (param x) (f x)⟩
+
+/-- Round-by-round knowledge soundness of a plain verifier, with a draw and an error that may read
+the history: `Interactive.rbrKnowledgeSoundnessPrefixDraw` for `plainRoles`.
 
 A valid output at a complete transcript `tr` is an output witness `wit : W stmt tr` such that
 the verifier may accept `tr` (`V.validAcceptance`) with an output statement `t` satisfying
 `relOut stmt tr t wit`. The state type `σ` is nonempty, as for `Verifier.rbrSoundness`. -/
-abbrev Verifier.rbrKnowledgeSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+abbrev Verifier.rbrKnowledgeSoundnessPrefixDraw {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {WitIn : StmtIn → Type}
-    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     {W : StmtIn → Transcript protocol → Type} (V : Verifier ambient protocol StmtIn
       StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -219,15 +365,16 @@ abbrev Verifier.rbrKnowledgeSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Typ
     stmt tr → Prop)
     (draw : PrefixDraw plainRoles ProbComp protocol)
     (ε : PrefixError plainRoles protocol) : Prop :=
-  Interactive.rbrKnowledgeSoundness plainRoles protocol relIn
+  Interactive.rbrKnowledgeSoundnessPrefixDraw plainRoles protocol relIn
     (fun stmt transcript wit => V.validAcceptance impl stmt transcript
       {stmtOut | relOut stmt transcript stmtOut wit}) draw ε
 
-/-- `Verifier.rbrKnowledgeSoundness` with a draw and an error that depend only on the
+/-- Round-by-round knowledge soundness of a plain verifier with the challenge draw `draw`:
+`Verifier.rbrKnowledgeSoundnessPrefixDraw` with a draw and an error that depend only on the
 challenge node. -/
-abbrev Verifier.rbrKnowledgeSoundnessOfNodes {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+abbrev Verifier.rbrKnowledgeSoundnessUsing {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {WitIn : StmtIn → Type}
-    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     {W : StmtIn → Transcript protocol → Type} (V : Verifier ambient protocol StmtIn
       StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -236,10 +383,43 @@ abbrev Verifier.rbrKnowledgeSoundnessOfNodes {ι σ : Type} [Nonempty σ] {StmtI
     stmt tr → Prop)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) : Prop :=
-  Verifier.rbrKnowledgeSoundness V impl relIn relOut
+  Verifier.rbrKnowledgeSoundnessPrefixDraw V impl relIn relOut
     (PrefixDraw.ofNodes plainRoles draw) (PrefixError.ofNodes plainRoles ε)
 
-namespace OracleProtocol
+/-- **Round-by-round knowledge soundness of a plain verifier**, with fresh uniform challenges
+(`challengeQueryImpl`) and one error per challenge node: `Interactive.rbrKnowledgeSoundness` for
+`plainRoles`, with the valid output of `Verifier.rbrKnowledgeSoundnessPrefixDraw`. -/
+abbrev Verifier.rbrKnowledgeSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+    {WitIn : StmtIn → Type}
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
+    [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
+    {W : StmtIn → Transcript protocol → Type} (V : Verifier ambient protocol StmtIn
+      StmtOut)
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
+    (relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W
+    stmt tr → Prop)
+    (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) : Prop :=
+  Verifier.rbrKnowledgeSoundnessUsing V impl relIn relOut (challengeQueryImpl plainRoles protocol) ε
+
+/-- Round-by-round knowledge soundness of a plain verifier is
+`Verifier.rbrKnowledgeSoundnessUsing` with the uniform draw `challengeQueryImpl`. -/
+theorem Verifier.rbrKnowledgeSoundness_iff_using {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+    {WitIn : StmtIn → Type}
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
+    [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
+    {W : StmtIn → Transcript protocol → Type} (V : Verifier ambient protocol StmtIn
+      StmtOut)
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
+    (relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W
+    stmt tr → Prop)
+    (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) :
+    V.rbrKnowledgeSoundness impl relIn relOut ε ↔
+      V.rbrKnowledgeSoundnessUsing impl relIn relOut (challengeQueryImpl plainRoles protocol) ε :=
+  Iff.rfl
+
+namespace OracleProtocolSpec
 
 /-- A value of a family moved along an equation of indices satisfies a predicate exactly when the
 original value does. -/
@@ -250,14 +430,14 @@ private theorem cast_congrArg_iff {α : Sort _} {G : α → Type} (T : (s : α) 
 
 /-- The step map of a family over plain prefixes, read at the plain prefixes of oracle prefixes:
 from a value after the oracle move `x` to a value before it. -/
-private def stepToPlain {protocol : OracleProtocol}
-    (G : (t : Protocol) → (Σ pathPrefix : Cursor.Spine protocol.toPlain t,
+private def stepToPlain {protocol : OracleProtocolSpec}
+    (G : (t : ProtocolSpec) → (Σ pathPrefix : Cursor.Spine protocol.toPlain t,
       PartialTranscriptAt plainRoles pathPrefix) → Type)
     (step : ∀ {a next} (pathPrefix : Cursor.Spine protocol.toPlain (.liftBind a next))
       (history : PartialTranscriptAt plainRoles pathPrefix) (x : Move plainRoles a),
       G _ ⟨pathPrefix.comp (.down (plainRoles.toFunB a x) (.root _)),
         PartialTranscriptAt.snoc plainRoles pathPrefix history x⟩ → G _ ⟨pathPrefix, history⟩) :
-    {a : OraclePos} → {next : OraclePoly.B a → OracleProtocol} →
+    {a : OraclePos} → {next : OraclePoly.B a → OracleProtocolSpec} →
     (pathPrefix : Cursor.Spine protocol (.liftBind a next)) →
     (history : PartialTranscriptAt oracleRoles pathPrefix) → (x : Move oracleRoles a) →
     G _ (prefixToPlain (pathPrefix.comp (.down (oracleRoles.toFunB a x) (.root _)))
@@ -277,20 +457,20 @@ private def stepToPlain {protocol : OracleProtocol}
 /-- The step map of a family over oracle prefixes, read at plain prefixes: at the plain prefix of
 the oracle prefix `o` (the equation `e`), from a value after the plain move `x` to a value at
 `o`. -/
-private def stepOfPlain {protocol : OracleProtocol}
-    (G : (Σ t : OracleProtocol, Σ pathPrefix : Cursor.Spine protocol t,
+private def stepOfPlain {protocol : OracleProtocolSpec}
+    (G : (Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) → Type)
     (step : ∀ {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next))
       (history : PartialTranscriptAt oracleRoles pathPrefix) (x : Move oracleRoles a),
       G ⟨_, pathPrefix.comp (.down (oracleRoles.toFunB a x) (.root _)),
         PartialTranscriptAt.snoc oracleRoles pathPrefix history x⟩ → G ⟨_, pathPrefix, history⟩) :
-    (o : Σ t : OracleProtocol, Σ pathPrefix : Cursor.Spine protocol t,
+    (o : Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) →
-    {a : PlainPos} → {next : PlainPoly.B a → Protocol} →
+    {a : PlainPos} → {next : PlainPoly.B a → ProtocolSpec} →
     {pathPrefix : Cursor.Spine protocol.toPlain (.liftBind a next)} →
     {history : PartialTranscriptAt plainRoles pathPrefix} →
     (⟨o.1.toPlain, (prefixToPlain o.2.1 o.2.2).1, (prefixToPlain o.2.1 o.2.2).2⟩ :
-      Σ t : Protocol, Σ pathPrefix : Cursor.Spine protocol.toPlain t,
+      Σ t : ProtocolSpec, Σ pathPrefix : Cursor.Spine protocol.toPlain t,
         PartialTranscriptAt plainRoles pathPrefix) = ⟨_, pathPrefix, history⟩ →
     (x : Move plainRoles a) →
     G (prefixOfPlain protocol (pathPrefix.comp (.down (plainRoles.toFunB a x) (.root _)))
@@ -308,19 +488,19 @@ private def stepOfPlain {protocol : OracleProtocol}
 
 /-- The leaf map of a family over oracle prefixes, read at plain prefixes: at the plain prefix of
 the oracle prefix `o` (the equation `e`), from an output witness to a value at `o`. -/
-private def leafOfPlain {protocol : OracleProtocol} {W : OracleTranscript protocol → Type}
-    (G : (Σ t : OracleProtocol, Σ pathPrefix : Cursor.Spine protocol t,
+private def leafOfPlain {protocol : OracleProtocolSpec} {W : OracleTranscript protocol → Type}
+    (G : (Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) → Type)
     (leaf : ∀ (pathPrefix : Cursor.Spine protocol (.pure ⟨⟩))
       (history : PartialTranscriptAt oracleRoles pathPrefix),
       W (PartialTranscriptAt.complete oracleRoles pathPrefix history) →
         G ⟨_, pathPrefix, history⟩) :
-    (o : Σ t : OracleProtocol, Σ pathPrefix : Cursor.Spine protocol t,
+    (o : Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) →
     {pathPrefix : Cursor.Spine protocol.toPlain (.pure ⟨⟩)} →
     {history : PartialTranscriptAt plainRoles pathPrefix} →
     (⟨o.1.toPlain, (prefixToPlain o.2.1 o.2.2).1, (prefixToPlain o.2.1 o.2.2).2⟩ :
-      Σ t : Protocol, Σ pathPrefix : Cursor.Spine protocol.toPlain t,
+      Σ t : ProtocolSpec, Σ pathPrefix : Cursor.Spine protocol.toPlain t,
         PartialTranscriptAt plainRoles pathPrefix) = ⟨_, pathPrefix, history⟩ →
     W (protocol.ofPlainTranscript (PartialTranscriptAt.complete plainRoles pathPrefix history)) →
       G o
@@ -333,20 +513,20 @@ private def leafOfPlain {protocol : OracleProtocol} {W : OracleTranscript protoc
 
 /-- At the oracle prefix `o = ⟨_, pathPrefix, history⟩`, `stepOfPlain` after a prover message is the
 oracle step map. -/
-private theorem stepOfPlain_message {protocol : OracleProtocol}
-    (G : (Σ t : OracleProtocol, Σ pathPrefix : Cursor.Spine protocol t,
+private theorem stepOfPlain_message {protocol : OracleProtocolSpec}
+    (G : (Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) → Type)
     (step : ∀ {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next))
       (history : PartialTranscriptAt oracleRoles pathPrefix) (x : Move oracleRoles a),
       G ⟨_, pathPrefix.comp (.down (oracleRoles.toFunB a x) (.root _)),
         PartialTranscriptAt.snoc oracleRoles pathPrefix history x⟩ → G ⟨_, pathPrefix, history⟩)
-    (T : (o : Σ t : OracleProtocol, Σ pathPrefix : Cursor.Spine protocol t,
+    (T : (o : Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) → G o → Prop)
-    {X : Type} {next : X → OracleProtocol}
+    {X : Type} {next : X → OracleProtocolSpec}
     {pathPrefix : Cursor.Spine protocol (.liftBind (.message X) next)}
     {history : PartialTranscriptAt oracleRoles pathPrefix} {o} (ho : o = ⟨_, pathPrefix, history⟩)
     (e : (⟨o.1.toPlain, (prefixToPlain o.2.1 o.2.2).1, (prefixToPlain o.2.1 o.2.2).2⟩ :
-      Σ t : Protocol, Σ pathPrefix : Cursor.Spine protocol.toPlain t,
+      Σ t : ProtocolSpec, Σ pathPrefix : Cursor.Spine protocol.toPlain t,
         PartialTranscriptAt plainRoles pathPrefix) =
       ⟨_, (prefixToPlain pathPrefix history).1, (prefixToPlain pathPrefix history).2⟩)
     (x : X) (wit) :
@@ -358,20 +538,20 @@ private theorem stepOfPlain_message {protocol : OracleProtocol}
 
 /-- At the oracle prefix `o = ⟨_, pathPrefix, history⟩`, `stepOfPlain` after an oracle message is
 the oracle step map. -/
-private theorem stepOfPlain_oracle {protocol : OracleProtocol}
-    (G : (Σ t : OracleProtocol, Σ pathPrefix : Cursor.Spine protocol t,
+private theorem stepOfPlain_oracle {protocol : OracleProtocolSpec}
+    (G : (Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) → Type)
     (step : ∀ {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next))
       (history : PartialTranscriptAt oracleRoles pathPrefix) (x : Move oracleRoles a),
       G ⟨_, pathPrefix.comp (.down (oracleRoles.toFunB a x) (.root _)),
         PartialTranscriptAt.snoc oracleRoles pathPrefix history x⟩ → G ⟨_, pathPrefix, history⟩)
-    (T : (o : Σ t : OracleProtocol, Σ pathPrefix : Cursor.Spine protocol t,
+    (T : (o : Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) → G o → Prop)
-    {X : Type} {I : OracleInterface X} {next : Unit → OracleProtocol}
+    {X : Type} {I : OracleInterface X} {next : Unit → OracleProtocolSpec}
     {pathPrefix : Cursor.Spine protocol (.liftBind (.oracle X I) next)}
     {history : PartialTranscriptAt oracleRoles pathPrefix} {o} (ho : o = ⟨_, pathPrefix, history⟩)
     (e : (⟨o.1.toPlain, (prefixToPlain o.2.1 o.2.2).1, (prefixToPlain o.2.1 o.2.2).2⟩ :
-      Σ t : Protocol, Σ pathPrefix : Cursor.Spine protocol.toPlain t,
+      Σ t : ProtocolSpec, Σ pathPrefix : Cursor.Spine protocol.toPlain t,
         PartialTranscriptAt plainRoles pathPrefix) =
       ⟨_, (prefixToPlain pathPrefix history).1, (prefixToPlain pathPrefix history).2⟩)
     (x : X) (wit) :
@@ -383,20 +563,20 @@ private theorem stepOfPlain_oracle {protocol : OracleProtocol}
 
 /-- At the oracle prefix `o = ⟨_, pathPrefix, history⟩`, `stepOfPlain` after a challenge is the
 oracle step map. -/
-private theorem stepOfPlain_challenge {protocol : OracleProtocol}
-    (G : (Σ t : OracleProtocol, Σ pathPrefix : Cursor.Spine protocol t,
+private theorem stepOfPlain_challenge {protocol : OracleProtocolSpec}
+    (G : (Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) → Type)
     (step : ∀ {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next))
       (history : PartialTranscriptAt oracleRoles pathPrefix) (x : Move oracleRoles a),
       G ⟨_, pathPrefix.comp (.down (oracleRoles.toFunB a x) (.root _)),
         PartialTranscriptAt.snoc oracleRoles pathPrefix history x⟩ → G ⟨_, pathPrefix, history⟩)
-    (T : (o : Σ t : OracleProtocol, Σ pathPrefix : Cursor.Spine protocol t,
+    (T : (o : Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) → G o → Prop)
-    {C : Type} {next : Unit → OracleProtocol}
+    {C : Type} {next : Unit → OracleProtocolSpec}
     {pathPrefix : Cursor.Spine protocol (.liftBind (.challenge C) next)}
     {history : PartialTranscriptAt oracleRoles pathPrefix} {o} (ho : o = ⟨_, pathPrefix, history⟩)
     (e : (⟨o.1.toPlain, (prefixToPlain o.2.1 o.2.2).1, (prefixToPlain o.2.1 o.2.2).2⟩ :
-      Σ t : Protocol, Σ pathPrefix : Cursor.Spine protocol.toPlain t,
+      Σ t : ProtocolSpec, Σ pathPrefix : Cursor.Spine protocol.toPlain t,
         PartialTranscriptAt plainRoles pathPrefix) =
       ⟨_, (prefixToPlain pathPrefix history).1, (prefixToPlain pathPrefix history).2⟩)
     (c : C) (wit) :
@@ -407,19 +587,20 @@ private theorem stepOfPlain_challenge {protocol : OracleProtocol}
   rfl
 
 /-- At the oracle prefix `o = ⟨_, pathPrefix, history⟩`, `leafOfPlain` is the oracle leaf map. -/
-private theorem leafOfPlain_spec {protocol : OracleProtocol} {W : OracleTranscript protocol → Type}
-    (G : (Σ t : OracleProtocol, Σ pathPrefix : Cursor.Spine protocol t,
+private theorem leafOfPlain_spec {protocol : OracleProtocolSpec}
+    {W : OracleTranscript protocol → Type}
+    (G : (Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) → Type)
     (leaf : ∀ (pathPrefix : Cursor.Spine protocol (.pure ⟨⟩))
       (history : PartialTranscriptAt oracleRoles pathPrefix),
       W (PartialTranscriptAt.complete oracleRoles pathPrefix history) →
         G ⟨_, pathPrefix, history⟩)
-    (T : (o : Σ t : OracleProtocol, Σ pathPrefix : Cursor.Spine protocol t,
+    (T : (o : Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) → G o → Prop)
     {pathPrefix : Cursor.Spine protocol (.pure ⟨⟩)}
     {history : PartialTranscriptAt oracleRoles pathPrefix} {o} (ho : o = ⟨_, pathPrefix, history⟩)
     (e : (⟨o.1.toPlain, (prefixToPlain o.2.1 o.2.2).1, (prefixToPlain o.2.1 o.2.2).2⟩ :
-      Σ t : Protocol, Σ pathPrefix : Cursor.Spine protocol.toPlain t,
+      Σ t : ProtocolSpec, Σ pathPrefix : Cursor.Spine protocol.toPlain t,
         PartialTranscriptAt plainRoles pathPrefix) =
       ⟨_, (prefixToPlain pathPrefix history).1, (prefixToPlain pathPrefix history).2⟩)
     (wit) :
@@ -435,28 +616,28 @@ of its plain protocol, with the same output witnesses and valid outputs read thr
 plain prefix of every oracle challenge prefix (`hDraw`, `hError`); `prefixDrawToPlain` gives such
 a draw and error. The witness types of the two state functions differ, so the proof moves
 witnesses along the match of partial transcripts in `RoundByRound/ToPlain.lean`. -/
-theorem rbrKnowledgeSoundness_toPlain_iff {StmtIn : Type} {WitIn : StmtIn → Type}
-    (protocol : OracleProtocol) {W : StmtIn → OracleTranscript protocol → Type}
+theorem rbrKnowledgeSoundnessPrefixDraw_toPlain_iff {StmtIn : Type} {WitIn : StmtIn → Type}
+    (protocol : OracleProtocolSpec) {W : StmtIn → OracleTranscript protocol → Type}
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
     (validOutput : (stmt : StmtIn) → (tr : OracleTranscript protocol) → W stmt tr → Prop)
     (draw : PrefixDraw oracleRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol)
     (plainDraw : PrefixDraw plainRoles ProbComp protocol.toPlain)
     (plainError : PrefixError plainRoles protocol.toPlain)
-    (hDraw : ∀ {C : Type} {next : Unit → OracleProtocol}
+    (hDraw : ∀ {C : Type} {next : Unit → OracleProtocolSpec}
       (pathPrefix : Cursor.Spine protocol (.liftBind (.challenge C) next))
       (history : PartialTranscriptAt oracleRoles pathPrefix),
       plainDraw (prefixToPlain pathPrefix history).1 rfl (prefixToPlain pathPrefix history).2 =
         draw pathPrefix rfl history)
-    (hError : ∀ {C : Type} {next : Unit → OracleProtocol}
+    (hError : ∀ {C : Type} {next : Unit → OracleProtocolSpec}
       (pathPrefix : Cursor.Spine protocol (.liftBind (.challenge C) next))
       (history : PartialTranscriptAt oracleRoles pathPrefix),
       plainError (prefixToPlain pathPrefix history).1 rfl (prefixToPlain pathPrefix history).2 =
         ε pathPrefix rfl history) :
-    rbrKnowledgeSoundness plainRoles protocol.toPlain
+    rbrKnowledgeSoundnessPrefixDraw plainRoles protocol.toPlain
         (W := fun stmt transcript => W stmt (protocol.ofPlainTranscript transcript)) relIn
         (fun stmt transcript wit => validOutput stmt (protocol.ofPlainTranscript transcript) wit)
         plainDraw plainError ↔
-      rbrKnowledgeSoundness oracleRoles protocol relIn validOutput draw ε := by
+      rbrKnowledgeSoundnessPrefixDraw oracleRoles protocol relIn validOutput draw ε := by
   constructor
   · rintro ⟨F, hF⟩
     refine ⟨{
@@ -596,10 +777,10 @@ theorem rbrKnowledgeSoundness_toPlain_iff {StmtIn : Type} {WitIn : StmtIn → Ty
         cases e
         cases hreceiver
 
-end OracleProtocol
+end OracleProtocolSpec
 
 namespace OracleVerifier
-variable {StmtIn : Type} {protocol : OracleProtocol}
+variable {StmtIn : Type} {protocol : OracleProtocolSpec}
   {StmtOut : Type} {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
 
@@ -612,17 +793,18 @@ private theorem toPlain_validAcceptance_ofPlainTranscript
     V.toPlain.validAcceptance (σ := Unit) QueryImpl.empty stmt transcript outputLanguage ↔
       V.validAcceptance stmt (protocol.ofPlainTranscript transcript) outputLanguage := by
   rw [← toPlain_validAcceptance_iff (σ := Unit) V QueryImpl.empty,
-    OracleProtocol.toPlainTranscript_ofPlainTranscript]
+    OracleProtocolSpec.toPlainTranscript_ofPlainTranscript]
 
-/-- Round-by-round knowledge soundness of an oracle verifier: round-by-round knowledge soundness
-of its plain verifier `V.toPlain`, whose decision queries the empty spec. The input is a pair
-`(x, d)` with the input oracle data. Output witnesses and the output relation read the oracle
-transcript (`ofPlainTranscript`). The challenge draw reads only the verifier's view of the history
-(`PrefixDraw.ofView`), where each oracle message is a marker. The state function, its maps and the
-error read the full history.
+/-- Round-by-round knowledge soundness of an oracle verifier, with a draw and an error that may
+read the history: round-by-round knowledge soundness of its plain verifier `V.toPlain`, whose
+decision queries the empty spec. The input is a pair `(x, d)` with the input oracle data. Output
+witnesses and the output relation read the oracle transcript (`ofPlainTranscript`). The challenge
+draw reads only the verifier's view of the history (`PrefixDraw.ofView`), where each oracle message
+is a marker. The state function, its maps and the error read the full history.
 
-`rbrKnowledgeSoundness_iff` states it over the partial transcripts of the oracle protocol. -/
-abbrev rbrKnowledgeSoundness {WitIn : (StmtIn × inputOracles.Data) → Type}
+`rbrKnowledgeSoundnessPrefixDraw_iff` states it over the partial transcripts of the oracle
+protocol. -/
+abbrev rbrKnowledgeSoundnessPrefixDraw {WitIn : (StmtIn × inputOracles.Data) → Type}
     {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
@@ -630,17 +812,17 @@ abbrev rbrKnowledgeSoundness {WitIn : (StmtIn × inputOracles.Data) → Type}
       OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol)
     (ε : PrefixError oracleRoles protocol) : Prop :=
-  V.toPlain.rbrKnowledgeSoundness (σ := Unit) QueryImpl.empty relIn
+  V.toPlain.rbrKnowledgeSoundnessPrefixDraw (σ := Unit) QueryImpl.empty relIn
     (W := fun stmt transcript => W stmt (protocol.ofPlainTranscript transcript))
     (fun stmt transcript stmtOut wit =>
       relOut stmt (protocol.ofPlainTranscript transcript) stmtOut wit)
     (protocol.prefixDrawToPlain (PrefixDraw.ofView draw))
     (protocol.prefixDrawToPlain (m := fun _ => ℝ≥0∞) ε)
 
-/-- `OracleVerifier.rbrKnowledgeSoundness` over the partial transcripts of the oracle protocol:
-some knowledge state function on oracle prefixes bounds every challenge, with the valid output
-`V.validAcceptance`. -/
-theorem rbrKnowledgeSoundness_iff {WitIn : (StmtIn × inputOracles.Data) → Type}
+/-- `OracleVerifier.rbrKnowledgeSoundnessPrefixDraw` over the partial transcripts of the oracle
+protocol: some knowledge state function on oracle prefixes bounds every challenge, with the valid
+output `V.validAcceptance`. -/
+theorem rbrKnowledgeSoundnessPrefixDraw_iff {WitIn : (StmtIn × inputOracles.Data) → Type}
     {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
@@ -648,24 +830,28 @@ theorem rbrKnowledgeSoundness_iff {WitIn : (StmtIn × inputOracles.Data) → Typ
       OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol)
     (ε : PrefixError oracleRoles protocol) :
-    V.rbrKnowledgeSoundness relIn relOut draw ε ↔
-      Interactive.rbrKnowledgeSoundness oracleRoles protocol relIn
+    V.rbrKnowledgeSoundnessPrefixDraw relIn relOut draw ε ↔
+      Interactive.rbrKnowledgeSoundnessPrefixDraw oracleRoles protocol relIn
         (fun stmt transcript wit => V.validAcceptance stmt transcript
           {stmtOut | relOut stmt transcript stmtOut wit})
         (PrefixDraw.ofView draw) ε := by
-  refine Iff.trans ?_ (OracleProtocol.rbrKnowledgeSoundness_toPlain_iff protocol _ _ _ _ _ _
-    (fun pathPrefix history => OracleProtocol.prefixDrawToPlain_prefixToPlain _ pathPrefix history
+  refine Iff.trans ?_
+    (OracleProtocolSpec.rbrKnowledgeSoundnessPrefixDraw_toPlain_iff protocol _ _ _ _ _ _
+    (fun pathPrefix history => OracleProtocolSpec.prefixDrawToPlain_prefixToPlain _ pathPrefix
+      history
       rfl rfl)
-    (fun pathPrefix history => OracleProtocol.prefixDrawToPlain_prefixToPlain _ pathPrefix history
+    (fun pathPrefix history => OracleProtocolSpec.prefixDrawToPlain_prefixToPlain _ pathPrefix
+      history
       rfl rfl))
-  simp only [rbrKnowledgeSoundness, Verifier.rbrKnowledgeSoundness,
+  simp only [rbrKnowledgeSoundnessPrefixDraw, Verifier.rbrKnowledgeSoundnessPrefixDraw,
     toPlain_validAcceptance_ofPlainTranscript]
 
-/-- `OracleVerifier.rbrKnowledgeSoundness` with a draw and an error that depend only on the
-challenge node: round-by-round knowledge soundness of `V.toPlain` with the draw `plainDrawImpl`
-and the error of the erased node. A node draw reads nothing of the history, so it is also a view
-draw (`rbrKnowledgeSoundnessOfNodes_iff`). -/
-abbrev rbrKnowledgeSoundnessOfNodes {WitIn : (StmtIn × inputOracles.Data) → Type}
+/-- Round-by-round knowledge soundness of an oracle verifier with the challenge draw `draw`, which
+draws the challenge at each challenge node of the oracle protocol, and one error per challenge
+node. It is round-by-round knowledge soundness of `V.toPlain` with the draw `plainDrawImpl` and the
+error of the erased node. A node draw reads nothing of the history, so it is also a view draw
+(`rbrKnowledgeSoundnessUsing_iff_prefixDraw`). -/
+abbrev rbrKnowledgeSoundnessUsing {WitIn : (StmtIn × inputOracles.Data) → Type}
     {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
@@ -673,15 +859,45 @@ abbrev rbrKnowledgeSoundnessOfNodes {WitIn : (StmtIn × inputOracles.Data) → T
       OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
-  V.toPlain.rbrKnowledgeSoundnessOfNodes (σ := Unit) QueryImpl.empty relIn
+  V.toPlain.rbrKnowledgeSoundnessUsing (σ := Unit) QueryImpl.empty relIn
     (W := fun stmt transcript => W stmt (protocol.ofPlainTranscript transcript))
     (fun stmt transcript stmtOut wit =>
       relOut stmt (protocol.ofPlainTranscript transcript) stmtOut wit)
     (protocol.plainDrawImpl draw) (fun c => ε c.erase)
 
-/-- `OracleVerifier.rbrKnowledgeSoundnessOfNodes` over the partial transcripts of the oracle
+/-- **Round-by-round knowledge soundness of an oracle verifier**, with fresh uniform challenges
+(`challengeQueryImpl`) and one error per challenge node of the oracle protocol. It is
+`OracleVerifier.rbrKnowledgeSoundnessUsing` with the uniform draw
+(`rbrKnowledgeSoundness_iff_using`). `Interactive.rbrKnowledgeSoundness` compares the notion with
+the literature. -/
+abbrev rbrKnowledgeSoundness [∀ c, SampleableType (challengeSpec oracleRoles protocol c)]
+    {WitIn : (StmtIn × inputOracles.Data) → Type}
+    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
+    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
+    (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
+  V.rbrKnowledgeSoundnessUsing relIn relOut (challengeQueryImpl oracleRoles protocol) ε
+
+/-- Round-by-round knowledge soundness of an oracle verifier is
+`OracleVerifier.rbrKnowledgeSoundnessUsing` with the uniform draw `challengeQueryImpl`. -/
+theorem rbrKnowledgeSoundness_iff_using
+    [∀ c, SampleableType (challengeSpec oracleRoles protocol c)]
+    {WitIn : (StmtIn × inputOracles.Data) → Type}
+    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
+    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
+    (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
+    V.rbrKnowledgeSoundness relIn relOut ε ↔
+      V.rbrKnowledgeSoundnessUsing relIn relOut (challengeQueryImpl oracleRoles protocol) ε :=
+  Iff.rfl
+
+/-- `OracleVerifier.rbrKnowledgeSoundnessUsing` over the partial transcripts of the oracle
 protocol, with the node draw and the node error. -/
-theorem rbrKnowledgeSoundnessOfNodes_iff_nodes
+theorem rbrKnowledgeSoundnessUsing_iff
     {WitIn : (StmtIn × inputOracles.Data) → Type}
     {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
@@ -690,24 +906,26 @@ theorem rbrKnowledgeSoundnessOfNodes_iff_nodes
       OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    V.rbrKnowledgeSoundnessOfNodes relIn relOut draw ε ↔
-      Interactive.rbrKnowledgeSoundnessOfNodes oracleRoles protocol relIn
+    V.rbrKnowledgeSoundnessUsing relIn relOut draw ε ↔
+      Interactive.rbrKnowledgeSoundnessUsing oracleRoles protocol relIn
         (fun stmt transcript wit => V.validAcceptance stmt transcript
           {stmtOut | relOut stmt transcript stmtOut wit}) draw ε := by
-  refine Iff.trans ?_ (OracleProtocol.rbrKnowledgeSoundness_toPlain_iff protocol _ _
+  refine Iff.trans ?_
+    (OracleProtocolSpec.rbrKnowledgeSoundnessPrefixDraw_toPlain_iff protocol _ _
     (PrefixDraw.ofNodes oracleRoles draw) (PrefixError.ofNodes oracleRoles ε)
     (PrefixDraw.ofNodes plainRoles (protocol.plainDrawImpl draw))
     (PrefixError.ofNodes plainRoles fun c => ε c.erase)
-    (fun pathPrefix history => OracleProtocol.sampleAt_prefixToPlain draw pathPrefix history
+    (fun pathPrefix history => OracleProtocolSpec.sampleAt_prefixToPlain draw pathPrefix history
       rfl rfl)
     (fun pathPrefix history => congrArg ε
-      (OracleProtocol.erase_spineChallenge_prefixToPlain pathPrefix history rfl rfl)))
-  simp only [rbrKnowledgeSoundnessOfNodes, Verifier.rbrKnowledgeSoundnessOfNodes,
-    Verifier.rbrKnowledgeSoundness, toPlain_validAcceptance_ofPlainTranscript]
+      (OracleProtocolSpec.erase_spineChallenge_prefixToPlain pathPrefix history rfl rfl)))
+  simp only [rbrKnowledgeSoundnessUsing, Verifier.rbrKnowledgeSoundnessUsing,
+    Verifier.rbrKnowledgeSoundnessPrefixDraw, toPlain_validAcceptance_ofPlainTranscript]
 
-/-- `OracleVerifier.rbrKnowledgeSoundnessOfNodes` is `OracleVerifier.rbrKnowledgeSoundness` with
-the node draw read as a view draw (`PrefixDraw.ofNodesView`). -/
-theorem rbrKnowledgeSoundnessOfNodes_iff {WitIn : (StmtIn × inputOracles.Data) → Type}
+/-- `OracleVerifier.rbrKnowledgeSoundnessUsing` is
+`OracleVerifier.rbrKnowledgeSoundnessPrefixDraw` with the node draw read as a view draw
+(`PrefixDraw.ofNodesView`). -/
+theorem rbrKnowledgeSoundnessUsing_iff_prefixDraw {WitIn : (StmtIn × inputOracles.Data) → Type}
     {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
@@ -715,10 +933,10 @@ theorem rbrKnowledgeSoundnessOfNodes_iff {WitIn : (StmtIn × inputOracles.Data) 
       OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    rbrKnowledgeSoundnessOfNodes V relIn relOut draw ε ↔
-      rbrKnowledgeSoundness V relIn relOut
+    rbrKnowledgeSoundnessUsing V relIn relOut draw ε ↔
+      rbrKnowledgeSoundnessPrefixDraw V relIn relOut
         (PrefixDraw.ofNodesView draw) (PrefixError.ofNodes oracleRoles ε) := by
-  rw [rbrKnowledgeSoundnessOfNodes_iff_nodes, rbrKnowledgeSoundness_iff,
+  rw [rbrKnowledgeSoundnessUsing_iff, rbrKnowledgeSoundnessPrefixDraw_iff,
     PrefixDraw.ofView_ofNodesView]
 
 end OracleVerifier

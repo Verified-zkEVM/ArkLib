@@ -10,11 +10,11 @@ import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 namespace Interactive.Legacy.ReplayTests
 
-open OracleComp OracleSpec ProtocolSpec PFunctor.FreeM
+open OracleComp OracleSpec _root_.ProtocolSpec PFunctor.FreeM
 open scoped ENNReal
 
 /-- The verifier sends a Boolean challenge, and the prover responds with a Boolean. -/
-abbrev replaySpec : ProtocolSpec 2 := ⟨!v[.V_to_P, .P_to_V], !v[Bool, Bool]⟩
+abbrev replaySpec : _root_.ProtocolSpec 2 := ⟨!v[.V_to_P, .P_to_V], !v[Bool, Bool]⟩
 
 /-- The only challenge node in the salted tree. -/
 def replayChallenge : ChallengeNode plainRoles (saltedProtocol Unit replaySpec) :=
