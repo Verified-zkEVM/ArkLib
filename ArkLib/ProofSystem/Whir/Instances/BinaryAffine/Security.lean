@@ -76,7 +76,7 @@ estimates above over the levels and the closing stage.
 * **The equal-degree round.** The joint error ε bounds the exceptional fraction of pairs
   of challenges. At cutoff δ = max(1/q, √ε), the pre-challenge costs ε/δ and the main
   challenge costs δ plus the claim error. The round therefore costs at least 2√ε, half the
-  security bits of ε (see the implementation notes of `ArkLib.ProofSystem.Whir.Protocol.FoldJoint`).
+  security bits of ε (see the implementation notes of `ArkLib.ProofSystem.Whir.Security.Fold`).
   Ordinary affine rounds have a trivial pre-challenge.
 * **Decoding.** Both affine modes lose at most one agreement per fold. The free-threshold
   inequality gives at least `2 ^ c + 1` agreeing positions for rows of width `2 ^ c`.
