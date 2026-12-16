@@ -17,7 +17,8 @@ Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17` and `ZMod 3`.
   encoding of lines `m 0 + m 1 * x`, a word that follows one line on three points and another line
   on the other three has the two lines as candidates at threshold `3`, only the first line at
   threshold `4`, and none at threshold `6`. The Johnson bound at threshold `4` gives at most
-  six candidates.
+  six candidates, using that two distinct lines agree on at most one point. The unique-decoding
+  certificate at threshold `4` gives at most one candidate.
 * **An out-of-domain sample that separates.** The two lines meet at one point of the field. At any
   other challenge the answers differ, and no two candidates collide (`oodCollision`). The answers
   of the first line leave only that line among the candidates, so `MultiCandidate` fails.
@@ -90,20 +91,34 @@ example : candidates E1.toEvaluableCode 0 6 w = ∅ := by decide
 /-- The sequence and the block start with two candidates. -/
 private theorem card_at_three : (candidates E1.toEvaluableCode 0 3 w).card = 2 := by decide
 
-/-- At threshold four the Johnson bound applies with equality in the threshold hypothesis. -/
+/-- At threshold four the Johnson bound applies with equality in the threshold hypothesis. The
+product encoding discharges the bound `1` on the agreement of two distinct lines. -/
 example : (candidates E1.toEvaluableCode 0 4 w).card ≤ 6 := by
-  have hpair : ∀ u ∈ Set.range E1.toEvaluableCode.enc,
-      ∀ v ∈ Set.range E1.toEvaluableCode.enc, u ≠ v → Code.agree u v ≤ 1 := by
-    rw [← LinearMap.coe_range, E1.range_enc]
-    intro u hu v hv hne
-    exact Nat.le_of_lt_succ (ReedSolomon.agree_lt_of_mem_code hu hv hne)
   have hsqrt : Real.sqrt ((1 / 2 : ℝ) ^ 2) = 1 / 2 := Real.sqrt_sq (by norm_num)
-  have h := card_candidates_le_johnson_productEncoding E1 (by decide) 0 4 1
-    (r := (1 / 2) ^ 2) (η := 1 / 6) (by decide) (by norm_num) (by norm_num)
-    (by norm_num) hpair (by rw [hsqrt]; norm_num) w
+  have h := E1.card_candidates_le_johnson (by decide) 0 4 (r := (1 / 2) ^ 2) (η := 1 / 6)
+    (by norm_num) (by norm_num) (by norm_num) (by rw [hsqrt]; norm_num) w
   rw [hsqrt] at h
   norm_num at h
   exact_mod_cast h
+
+/-- Two distinct lines agree on at most one point. -/
+example : Code.agree (E1.toEvaluableCode.enc (line 1 2)) (E1.toEvaluableCode.enc (line 3 5)) ≤ 1 :=
+  E1.agree_le ⟨_, rfl⟩ ⟨_, rfl⟩ (by decide)
+
+/-- At threshold four on six points, the unique-decoding certificate for lines holds, since
+`6 + 1 < 2 * 4`, and it bounds the list by one. -/
+example : (candidates E1.toEvaluableCode 0 4 w).card ≤ 1 :=
+  ListBoundCert.card_candidates_le E1 (by decide) (.unique (by decide) (by decide) le_rfl) 0 w
+
+/-- At threshold three the unique-decoding condition `6 + 1 < 2 * 3` fails, and the list has two
+candidates. -/
+example : ¬ (6 + 1 < 2 * 3) ∧ (candidates E1.toEvaluableCode 0 3 w).card = 2 :=
+  ⟨by decide, card_at_three⟩
+
+/-- A certificate places its threshold above the degree and at most the domain size. -/
+example : 1 < 4 ∧ 4 ≤ 6 :=
+  have h : ListBoundCert 6 1 4 1 := .unique (by decide) (by decide) le_rfl
+  ⟨h.lt (by decide), h.le⟩
 
 /-! ## Out-of-domain samples -/
 
@@ -704,6 +719,34 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.card_candidates_le_johnson_productEncoding
+
+/-- info: 'Whir.ProductEncoding.card_candidates_le_johnson' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.ProductEncoding.card_candidates_le_johnson
+
+/-- info: 'Whir.ProductEncoding.card_candidates_le_one' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.ProductEncoding.card_candidates_le_one
+
+/-- info: 'Whir.ProductEncoding.agree_le' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.ProductEncoding.agree_le
+
+/-- info: 'Whir.ListBoundCert.le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.ListBoundCert.le
+
+/-- info: 'Whir.ListBoundCert.lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.ListBoundCert.lt
+
+/-- info: 'Whir.ListBoundCert.card_candidates_le' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.ListBoundCert.card_candidates_le
 
 /-- info: 'Whir.MultiCandidate.mono' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

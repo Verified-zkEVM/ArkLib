@@ -46,7 +46,6 @@ the same for the folded word at level `j` and the updated claim.
   `RowLiftCompat`.
 * `Whir.FoldingRound.McaBoundAt.of_subsingleton`: for a trivial pre-challenge, `McaBound` gives
   `McaBoundAt`.
-* `Whir.ProductEncoding.eq_of_enc_eqOn`: any `2 ^ c` positions determine a row.
 * `Whir.exists_fold_candidate`, `Whir.mem_decodeTrials`: a nonexceptional lift disagrees at
   most `R.loss` times on the folded agreements, so the trials include it when `2 ^ c + R.loss ≤ A`.
 * `Whir.decodeTrials_length_le`: at most `(2 ^ c + R.loss).choose R.loss` messages are tried.
@@ -258,16 +257,6 @@ def FoldWordCompat (j : ℕ) (word : FoldStmt R (j + 1 + c) × B.Data → ι →
 end Relations
 
 /-! ## Decoding trials -/
-
-/-- Agreement on any `2 ^ c` positions determines the row in the encoding's own basis. -/
-theorem ProductEncoding.eq_of_enc_eqOn {F ι : Type*} [Field F] {c : ℕ}
-    (E : ProductEncoding F c ι) {U : Finset ι} (hU : 2 ^ c ≤ U.card)
-    {m₁ m₂ : Fin (2 ^ c) → F}
-    (h : ∀ x ∈ U, E.toEvaluableCode.enc m₁ x = E.toEvaluableCode.enc m₂ x) : m₁ = m₂ := by
-  let E' : ProductEncoding F c U :=
-    ⟨⟨fun x => E.dom x, E.dom.injective.comp Subtype.val_injective⟩,
-      E.factor, E.coeff, E.factor_poly, E.coeff_det⟩
-  exact E'.enc_injective (by rwa [Fintype.card_coe]) (funext fun x => h x x.property)
 
 section Trials
 
