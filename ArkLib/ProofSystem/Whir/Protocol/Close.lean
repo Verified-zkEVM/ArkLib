@@ -12,7 +12,8 @@ public import ArkLib.ProofSystem.Whir.Protocol.Overflow
 
 The prover sends the supported coefficients after the last folding round. The verifier checks
 sampled word positions against the whole polynomial and passes the low part to the optional
-Sum-check and terminal check.
+Sum-check and terminal check. In batched mode, `finalCheckBatchedOfList` checks the number of
+read claims before checking their combination.
 
 No instance uses the Sum-check tail or extra coefficients (`ℓ > 0`) yet: the ACFY24 and
 binary-affine instances close with `TailMode.none` and `ℓ = 0`.
@@ -83,20 +84,16 @@ instance closeCheckSpec.hasUniformChallenges (mode : CheckMode F)
     exact inferInstanceAs (HasUniformChallenges (batchSeedSpec Ch))
 
 /-- **The closing check.** In the mode `direct`, the verifier checks every read claim on the
-message. In the mode `batched`, it checks that the claims are at most the arity `t` of the
-schedule `B`, and checks the combined claim of a seed. The output is the message. -/
+message. In the mode `batched`, `finalCheckBatchedOfList` checks the arity and the combined
+claim on the same list. The output is the message. -/
 def closeCheck {O : OracleBundle} : (mode : CheckMode F) →
-      Choreo.OracleScript (List (LinearClaim F c) × (Fin (2 ^ c) → F)) O (Fin (2 ^ c) → F) O
-        (closeCheckSpec mode) (Fin (2 ^ c) → F) (Fin (2 ^ c) → F)
+    Choreo.OracleScript (List (LinearClaim F c) × (Fin (2 ^ c) → F)) O (Fin (2 ^ c) → F) O
+      (closeCheckSpec mode) (Fin (2 ^ c) → F) (Fin (2 ^ c) → F)
   | .direct =>
     protocol
       input _x
       run finalCheck
-  | @CheckMode.batched _ _ _ t _ B =>
-    protocol
-      input (cls, msg)
-      verifier checks "final arity" : cls.length ≤ t
-      run fun _ => finalCheckBatchedOfList B (⟨cls.take t, List.length_take_le _ _⟩, msg)
+  | @CheckMode.batched _ _ _ _ _ B => finalCheckBatchedOfList B
 
 open Sumcheck
 
@@ -431,13 +428,9 @@ private theorem closeCheck_honest {O : OracleBundle} {n : ℕ}
   | direct =>
     exact finalCheck_perfectlyComplete (B := O) (fun y _ v => y = m ∧ v = m)
       ((cls, msg), o) w ⟨hcls, hm, hw⟩
-  | @batched Ch t inst B =>
-    have h : cls.length ≤ t := hlen
-    simp only [closeCheckSpec, closeCheck, jointRun, jointRunAux_check, decide_eq_true h,
-      Bool.and_true]
+  | batched B =>
     exact finalCheckBatchedOfList_perfectlyComplete (O := O) B (fun y _ v => y = m ∧ v = m)
-      ((⟨cls.take t, List.length_take_le _ _⟩, msg), o) w
-      ⟨by dsimp only; rw [List.take_of_length_le h]; exact hcls, hm, hw⟩
+      ((cls, msg), o) w ⟨hlen, hcls, hm, hw⟩
 
 /-- A true folded claim reduces to a true terminal claim on the same message. -/
 theorem closeEnd_perfectlyComplete {O : OracleBundle} {n : ℕ} (mode : TerminalMode)

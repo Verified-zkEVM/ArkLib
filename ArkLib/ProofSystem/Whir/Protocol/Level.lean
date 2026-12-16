@@ -35,10 +35,12 @@ the same outputs. For every ordinary level, `levelStepDeferredRead_eval` and
 `levelStepDeferredRead_decision` (`Protocol/Reschedule.lean`) prove the same for the level with
 the batching seed drawn before the reads. No lemma covers `overflowStep` or `closeStage` yet.
 
-In count mode the position draw determines the arity. The transcript contains one common seed.
+In list mode the level passes the full list to `batchSeedOfList`, which checks its length before
+drawing the seed. In count mode the position draw determines the arity. The transcript contains
+one common seed.
 For a family of different seed spaces, the verifier projects that seed into the space at the
-actual count.
-Only the projected seed appears in the corresponding standalone `batchSeedFor` transcript.
+actual count. The standalone `batchSeedFor` maps the list to `batchSeed` at that count.
+Its transcript contains only the projected seed.
 No instance uses count mode yet: the ACFY24 and binary-affine instances batch with `ofList` or
 `exact`.
 
@@ -99,7 +101,7 @@ inductive ReplyMode : Type
 
 /-- How a level combines its pending claims into one claim. -/
 inductive BatchMode (F : Type) [Field F] (C : Type) : Type
-  /-- Pad a list of at most `t` claims with zero claims. -/
+  /-- Reject lists longer than `t` and pad shorter lists with zero claims. -/
   | ofList {t : ℕ} (B : BatchSchedule F C t)
   /-- Require exactly `t` claims. -/
   | exact {t : ℕ} (B : BatchSchedule F C t)
@@ -236,18 +238,17 @@ abbrev batchStageSpec (C : Type) : OracleProtocolSpec :=
   FreeM.append (batchSeedSpec C) fun _ => OracleProtocolSpec.done
 
 /-- **The batching stage.** The input is the statement of the read phase, with the old word and
-the new word as oracles. The verifier checks the arity in fixed modes or selects a schedule at
-the actual count. Both fixed modes index the list with `LinearClaim.nth`, which gives a zero
-claim beyond the list. Count mode indexes the list directly. In all three modes `batchSeed`
-combines the resulting family and the output keeps only the new word. -/
+the new word as oracles. List mode passes all claims to `batchSeedOfList` for the arity check
+and zero padding. Exact mode checks equality with the schedule's arity. Count mode selects a
+schedule at the actual count. In all three modes `batchSeed` combines the resulting family and
+the output keeps only the new word. -/
 def batchStage {Bo Bn : OracleBundle} {R : FoldingRound F ι c} {C : Type} :
     BatchMode F C → Choreo.OracleScript (ReadStmt R) (Bo.sum Bn) (LinearClaim F c) Bn
       (batchStageSpec C) (Fin (2 ^ c) → F) (Fin (2 ^ c) → F)
-  | .ofList (t := t) B =>
+  | .ofList B =>
     protocol
       input rs
-      verifier checks "batch arity" : rs.claims.length ≤ t
-      run cl, oracles o ← fun rs => batchSeed B fun i => LinearClaim.nth rs.claims i
+      run cl, oracles o ← fun rs => batchSeedOfList B rs.claims
       output cl, oracles (OracleMap.snd Bo Bn).comp o
   | .exact (t := t) B =>
     protocol
@@ -431,15 +432,28 @@ theorem batchStage_perfectlyComplete {Bo : OracleBundle} {Ch : Type}
       {x | AllHold x.1.1.claims x.2 ∧ mode.Fits x.1.1.claims.length ∧
         RowsSupportLT k' D' x.2 ∧ x.1.2.2 = C'.interleavedWord k' x.2}
       (honestRel C' k' D') := by
-  rintro ⟨ss, o⟩ w ⟨hcls, ha, hw, hg⟩ a ha'
+  rintro ⟨ss, o⟩ w ⟨hcls, ha, hw, hg⟩
   cases mode with
   | count schedules =>
+    intro a ha'
     simp only [jointRun, batchStage, batchSeed, Choreo.bind, bindPath, jointRunAux_challenge,
       jointRunAux_verifierRun, jointRunAux_mapBundle, jointRunAux_finish, withInputOracles,
       pure_bind, simulateQ_pure, mem_support_bind_iff, mem_support_pure_iff] at ha'
     obtain ⟨ρ, -, rfl⟩ := ha'
     exact ⟨rfl, LinearClaim.holds_combine _ _ _ (fun i => hcls _ (List.get_mem _ i)), hw, hg⟩
-  | ofList B | exact B =>
+  | ofList B =>
+    simp only [batchStage, jointRun]
+    refine PerfectlyComplete.bind_at (p₂ := OracleProtocolSpec.done) (relOut := honestRel C' k' D')
+      (batchSeedOfList_perfectlyComplete (n := k' + c')
+        (O := Bo.sum (wordSlot F ι' k').bundle) B
+        (fun _ d v => RowsSupportLT k' D' v ∧ d.2 = C'.interleavedWord k' v))
+      (x := ss.claims) ⟨ha, hcls, hw, hg⟩ ?_
+    rintro cl d v ⟨hc, _, hs, he⟩ obs hobs
+    simp only [jointRun, withInputOracles, jointRunAux_finish, mem_support_pure_iff] at hobs
+    subst obs
+    exact ⟨rfl, hc, hs, he⟩
+  | exact B =>
+    intro a ha'
     simp only [BatchMode.Fits] at ha
     simp only [jointRun, batchStage, jointRunAux_check, decide_eq_true ha, batchSeed,
       Choreo.bind, bindPath, jointRunAux_challenge, jointRunAux_verifierRun,
@@ -521,12 +535,12 @@ theorem batchStage_exact_family {Bo Bn : OracleBundle} {n : ℕ} {R : FoldingRou
       ⟨h ▸ seed, ⟨⟩⟩) = ([⟨"batch arity", true⟩],
         ((batchSeedFor (O := Bn) (W := Unit) B st.claims ()).eval o.2 ⟨seed, ⟨⟩⟩).2) := by
   subst t
+  rw [eval_batchSeedFor]
   have hn : (fun i : Fin st.claims.length => LinearClaim.nth st.claims i) = st.claims.get :=
     funext fun i => List.getD_eq_getElem _ _ i.isLt
   change ([VerifierCheck.mk "batch arity" (decide (st.claims.length = st.claims.length))],
     LinearClaim.combine ((B _).coeffs seed) (fun i => LinearClaim.nth st.claims i), o.2) = _
   rw [decide_eq_true rfl, hn]
-  rfl
 
 namespace BatchSchedule
 
@@ -588,7 +602,9 @@ theorem batchStage_count_project {Bo Bn : OracleBundle} {n : ℕ} {R : FoldingRo
     ((batchStage (Bo := Bo) (Bn := Bn)
       (.count fun t => (B t).project (π t) (d t)) st).eval o ⟨ρ, ⟨⟩⟩) =
       ((batchSeedFor (O := Bn) (W := Unit) B st.claims ()).eval o.2
-        ⟨π st.claims.length ρ, ⟨⟩⟩) := rfl
+        ⟨π st.claims.length ρ, ⟨⟩⟩) := by
+  rw [eval_batchSeedFor]
+  rfl
 
 end Family
 

@@ -10,8 +10,8 @@ import ArkLibTest.ProofSystem.Whir.Protocol
 
 Tests of `ArkLib.ProofSystem.Whir.Protocol` over `ZMod 17`. The two draws `[0, 0]` and `[0, 1]`
 leave one and two distinct reads. The schedule shifts the seed by the actual number of claims,
-including the input claim. We compare the batched value against the unpadded `batchSeedFor`
-and recover the message through the scalar closing fold.
+including the input claim. We compare the batched value against `batchSeed` on the unpadded
+family `cls.get` and recover the message through the scalar closing fold.
 
 ## References
 
@@ -199,9 +199,9 @@ def word : (wordSlot F17 D.carrier 0).bundle.Data :=
 def reference (ch : Fin 2 → Fin 2) : F17 :=
   let cls := OnePoint.claim :: (order.order ch).map fun i =>
     (⟨E.toEvaluableCode.colWeight i, word i 0⟩ : LinearClaim F17 1)
-  let stage := batchSeedFor (O := OracleBundle.empty) (W := Unit) (C := fun _ => F17)
-    (BatchSchedule.power F17) cls
-  ((stage ()).eval () ⟨1 + (cls.length : F17), ⟨⟩⟩).2.1.value
+  let stage := batchSeed (O := OracleBundle.empty) (W := Unit)
+    (BatchSchedule.power F17 cls.length) cls.get
+  (stage.eval () ⟨1 + (cls.length : F17), ⟨⟩⟩).2.1.value
 
 /-- Check acceptance, agreement with the unpadded stage, and extraction on the honest run. -/
 def run (ch : Fin 2 → Fin 2) : ℕ × F17 × Bool × Bool × Bool :=

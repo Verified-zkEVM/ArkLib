@@ -37,11 +37,12 @@ every instance built from ordinary levels can use them.
 
 ## Implementation notes
 
-Fixed schedules check the arity. Count-indexed schedules use the number of claims after the
-read. This equivalence covers ordinary levels. Split commitments use `Whir.overflowStep`,
-which has a different transcript, and no lemma here covers them. The equivalence is stated for
-one level, and no theorem lifts it to a whole protocol. No instance runs the rescheduled level
-yet.
+The deferred script already has the seed when the read finishes. In list mode it makes the
+arity check of `batchSeedOfList` at that point without drawing a second seed. Count-indexed
+schedules use the number of claims after the read. This equivalence covers ordinary levels.
+Split commitments use `Whir.overflowStep`, which has a different transcript. No lemma here
+covers them. The equivalence is stated for one level, and no theorem lifts it to a whole
+protocol. No instance runs the rescheduled level yet.
 
 ## References
 

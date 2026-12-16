@@ -13,7 +13,8 @@ public import ArkLib.ProofSystem.Whir.Protocol.SupportedFold
 # Knowledge soundness of the closing stage of WHIR
 
 The extractor recovers the final polynomial from the transcript and works backwards through
-the folding rounds. The optional Sum-check operates on the low coefficients.
+the folding rounds. The batched final check uses the full list of read claims and rejects
+lists that exceed the schedule's arity. The optional Sum-check operates on the low coefficients.
 
 ## Main definitions
 
@@ -262,8 +263,7 @@ def CheckMode.Reachable (mode : CheckMode F) (cls : List (LinearClaim F n))
     (m : Fin (2 ^ n) → F) : Prop :=
   match mode with
   | .direct => True
-  | @CheckMode.batched _ _ _ t _ B =>
-    B.Reachable fun i => (LinearClaim.nth (cls.take t) i).error m
+  | @CheckMode.batched _ _ _ _ _ B => B.Reachable fun i => (LinearClaim.nth cls i).error m
 
 /-- **The hypotheses of round-by-round knowledge soundness of the closing stage.** The encoding is
 the code with the field values of the stage. The folding round has claim soundness, the mutual
@@ -432,34 +432,15 @@ section Checks
 variable {F : Type} [Field F] [DecidableEq F] {n : ℕ} {O : OracleBundle}
   (cl : LinearClaim F n)
 
-/-- The batched check uses the list stage on a prefix. The arity check guarantees that
-the prefix contains every pending claim. -/
+/-- Both closing checks use the original list of pending claims in the input relation. -/
 private def checkState : (mode : CheckMode F) →
     (oracleVerifier (closeCheck (O := O) (c := n) mode)).KnowledgeStateFunction
       (W := fun _ _ => Fin (2 ^ n) → F)
       (finalCheckInRel fun m _ (_ : Fin (2 ^ n) → F) => cl.Holds m)
       (fun _ _ => finalCheckOutRel fun m _ _ => cl.Holds m)
   | .direct => finalCheckKnowledgeStateFunction (fun m _ _ => cl.Holds m)
-  | @CheckMode.batched _ _ _ t inst B => by
-    letI := inst
-    let K := KnowledgeStateFunction.comapFamily (fun _ : Unit =>
-      finalCheckBatchedOfListKnowledgeStateFunction (O := O) (W := Fin (2 ^ n) → F) B
-        (fun m _ _ => cl.Holds m)) (fun _ => ())
-      (fun x : (List (LinearClaim F n) × (Fin (2 ^ n) → F)) × O.Data =>
-        ((⟨x.1.1.take t, List.length_take_le _ _⟩, x.1.2), x.2))
-    refine (K.condition (fun x => x.1.1.length ≤ t) ?_).weakenInput ?_
-    · rintro ⟨⟨cls, m⟩, o⟩ ⟨r, ⟨⟩⟩ w h
-      have ha := (oracleVerifier_validAcceptance_iff
-        (closeCheck (O := O) (c := n) (.batched B)) (cls, m) o ⟨r, ⟨⟩⟩ _).mp h
-      refine ⟨of_decide_eq_true (ha.1 _ List.mem_cons_self), ?_⟩
-      apply (oracleVerifier_validAcceptance_iff
-        (finalCheckBatchedOfList (O := O) (W := Fin (2 ^ n) → F) B)
-        (⟨cls.take t, List.length_take_le _ _⟩, m) o ⟨r, ⟨⟩⟩ _).mpr
-      exact ⟨fun c hc => ha.1 c (List.mem_cons_of_mem _ hc), ha.2⟩
-    · rintro x _ ⟨hlen, ha, hcl⟩
-      refine ⟨?_, hcl⟩
-      change AllHold (x.1.1.take t) x.1.2 at ha
-      rwa [List.take_of_length_le hlen] at ha
+  | @CheckMode.batched _ _ _ _ _ B =>
+    finalCheckBatchedOfListKnowledgeStateFunction B (fun m _ _ => cl.Holds m)
 
 private theorem checkState_extractAlong (mode : CheckMode F)
     (x : (List (LinearClaim F n) × (Fin (2 ^ n) → F)) × O.Data)
@@ -467,11 +448,9 @@ private theorem checkState_extractAlong (mode : CheckMode F)
     (checkState (O := O) cl mode).extractAlong x tr w = some w := by
   cases mode with
   | direct => exact finalCheckKnowledgeStateFunction_extractAlong _ x tr w
-  | @batched Ch t inst B =>
-    obtain ⟨r, ⟨⟩⟩ := tr
+  | batched B =>
     exact finalCheckBatchedOfListKnowledgeStateFunction_extractAlong (O := O) B
-      (fun m _ _ => cl.Holds m) ((⟨x.1.1.take t, List.length_take_le _ _⟩, x.1.2), x.2)
-        ⟨r, ⟨⟩⟩ w
+      (fun m _ _ => cl.Holds m) x tr w
 
 private theorem checkState_bounded (mode : CheckMode F)
     (x : (List (LinearClaim F n) × (Fin (2 ^ n) → F)) × O.Data)
@@ -484,15 +463,12 @@ private theorem checkState_bounded (mode : CheckMode F)
   | @batched Ch t inst B =>
     obtain ⟨sample, _, rfl⟩ := uniform_next u
     rw [checkState, closeCheckError]
-    apply KnowledgeStateFunction.BoundedAtPrefixDraw.weakenInput
-    apply KnowledgeStateFunction.BoundedAtPrefixDraw.condition
     let Q := fun m (_ : O.Data) (_ : Fin (2 ^ n) → F) => cl.Holds m
     exact boundedAt_badEventsKnowledgeStateFunction
       (finalCheckBatchedOfList (O := O) (W := Fin (2 ^ n) → F) B)
       (finalCheckBatchedOfListInRel Q) (finalCheckOutRel Q)
       (finalCheckBatchedOfListBadEvents B) (fun _ _ w => w)
-      (finalCheckBatchedOfList_knowledgeTerminal B Q) ((⟨x.1.1.take t, List.length_take_le _ _⟩,
-        x.1.2), x.2)
+      (finalCheckBatchedOfList_knowledgeTerminal B Q) x
       ⟨prob_finalCheckBatchedOfListBad_le (O := O) B hz _ hr, fun _ _ => trivial⟩
 
 end Checks

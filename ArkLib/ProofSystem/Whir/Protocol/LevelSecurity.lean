@@ -293,12 +293,6 @@ theorem foldTo_zero {c n : ℕ} (R : FoldingRound F ι c) (z : F)
       rw [foldTo_cons R z p hs col (by simp at h; omega)]
       exact ih _ (by simpa using h)
 
-/-- A transcript splits into the runs of the two successive stages. -/
-theorem split_stages {p q : OracleProtocolSpec}
-    (tr : OracleTranscript (FreeM.append p fun _ => q)) :
-    ∃ a b, tr = Generic.Transcript.append p (fun _ => q) a b :=
-  ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
-
 /-! ## Errors -/
 
 /-- An upper bound on the sampling error along any path. For a sequence this allows one
@@ -332,8 +326,10 @@ theorem oodStage_length {Ch Id : Type} {O : OracleBundle} {n : ℕ}
       | succ j ih =>
         simp only [oodSeqRun, List.length_append, oodClaims, List.length_ofFn, Nat.succ_mul]
         rw [ih (FreeM.append (oodStepSpec F Ch idx.length) fun _ => q) t]
-    obtain ⟨t, u, rfl⟩ := split_stages (p := oodSeqSpec F Ch s idx.length)
-      (q := OracleProtocolSpec.done) tr
+    obtain ⟨t, u, rfl⟩ : ∃ t u,
+        tr = Generic.Transcript.append (oodSeqSpec F Ch s idx.length)
+          (fun _ => OracleProtocolSpec.done) t u :=
+      ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
     simp only [oodStageSpec, oodStage]
     rw [Choreo.eval_bind, eval_oodSeq]
     change ([fs.claim] ++ oodSeqClaims P idx s t).length = _
@@ -462,20 +458,6 @@ theorem levelRbrError_sum_le (L : LevelSpec F k k' C₀ C') (P : LevelBounds L A
 
 /-! ## Round-by-round knowledge soundness -/
 
-/-- Bounds for any uniform draws compose, even when the suffix draw depends on the path. -/
-theorem boundedUniform_append {p q : OracleProtocolSpec}
-    {b : BadEventTree oracleRoles p} {c : OracleTranscript p → BadEventTree oracleRoles q}
-    {e : ChallengeNode oracleRoles p → ℝ≥0∞} {f : ChallengeNode oracleRoles q → ℝ≥0∞}
-    (hb : ∀ u : UniformChallenges p, b.Bounded ⟨u.draw⟩ e)
-    (hc : ∀ tr (u : UniformChallenges q), (c tr).Bounded ⟨u.draw⟩ f)
-    (u : UniformChallenges (p.append fun _ => q)) :
-    (b.append (p₂ := fun _ => q) c).Bounded ⟨u.draw⟩
-      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p (fun _ => q) e fun _ => f) := by
-  obtain ⟨v, w, rfl⟩ := split_uniform p q u
-  rw [UniformChallenges.draw_append]
-  exact BadEventTree.bounded_append b c ⟨v.draw⟩ (fun t => ⟨(w t).draw⟩) e (fun _ => f)
-    (hb v) fun t _ => hc t _
-
 omit [DecidableEq ι] in
 /-- The local error at every fold challenge bounds its bad event on every transcript prefix. -/
 theorem foldLoopBadEvents_bounded {n : ℕ} (R : FoldingRound F ι n)
@@ -493,7 +475,7 @@ theorem foldLoopBadEvents_bounded {n : ℕ} (R : FoldingRound F ι n)
   | zero => trivial
   | succ i ih =>
     rw [foldLoopBadEvents, splitLoopError, repeatDownNodes]
-    refine boundedUniform_append ?_ (fun _ => ih (Nat.le_of_succ_le hi) _) u
+    refine bounded_append_uniform ?_ (fun _ => ih (Nat.le_of_succ_le hi) _) u
     intro v
     obtain ⟨instPre, r, rfl⟩ := uniform_next v
     cases r with
@@ -532,7 +514,9 @@ theorem foldLoop_extractAlong [LinearOrder ι] {n : ℕ} (R : FoldingRound F ι 
     exact foldLoopKnowledgeStateFunction_extractAlong_zero R E d hd hc thr ht
       (foldWord R dom) mark hr hn hw ha x tr w
   | succ j ih =>
-    obtain ⟨t, u, rfl⟩ := split_stages (p := foldRoundSpec R) (q := foldLoopSpec R j) tr
+    obtain ⟨t, u, rfl⟩ : ∃ t u,
+        tr = Generic.Transcript.append (foldRoundSpec R) (fun _ => foldLoopSpec R j) t u :=
+      ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
     rw [foldLoopKnowledgeStateFunction_extractAlong_succ, ih, oracleAccepts_claim]
     obtain ⟨_, _, _, ⟨⟩⟩ := t
     rfl
