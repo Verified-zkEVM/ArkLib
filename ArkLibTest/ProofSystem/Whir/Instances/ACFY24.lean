@@ -296,8 +296,8 @@ def moves17 (tr : OracleTranscript (deferredSpec P17)) :
 #eval decide (whirExtract W17 (acfy24WhirBounds P17) (cl8, word8) (run17 cl8).1 () = m8)
 
 -- The root and 13 moves each budget a width-four solve. The closing solve has width two.
--- For example, the inversion bound is 14 * 388 + 82.
-/-- info: (13, 6878, 5750, 5514, 6426, 5972, 5746, 5630) -/
+-- Each solve inverts at most once per pivot, so the inversion bound is 14 * 4 + 2.
+/-- info: (13, 2496, 464, 58, 912, 2622, 232, 116) -/
 #guard_msgs in
 #eval
   let tr := (run17 cl8).1
