@@ -976,8 +976,7 @@ private theorem result_honest (p : Plan F k n c s t) (D : SmoothCosetFftDomain (
   dsimp only [result]
   rw [hvals]
   refine ⟨?_, hweight, hclaims.combine_nth _⟩
-  simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.true_and, Bool.and_eq_true,
-    decide_eq_true_eq]
+  simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq]
   exact ⟨hlen, harity⟩
 
 /-- The delayed checks of an honest level pass. The batched claim holds on the folded message and
