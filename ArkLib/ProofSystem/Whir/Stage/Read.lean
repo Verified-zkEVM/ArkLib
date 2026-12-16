@@ -233,16 +233,18 @@ def ReadOk (R : FoldingRound F ι c) (dom : ι → F) (C : EvaluableCode F c ι)
 
 /-- **Perfect completeness of `readColumns`.** If the old word that `M` selects is consistent with
 the message and the pending claims and announced symbols are the honest ones, then every check
-passes and the new claims hold on the message. The invariant `inv` on the oracle data and the
-message passes through, so the stage composes with the others, and the other oracles of `B` stay
-available. -/
+passes and the extended list of claims holds on the message. The history, positions and
+announced symbols stay fixed. Each position contributes one claim. -/
 theorem readColumns_perfectlyComplete [DecidableEq F] {B : OracleBundle} (R : FoldingRound F ι c)
     (dom : ι → F) (C : EvaluableCode F c ι) (k : ℕ) (M : OracleMap B (wordSlot F ι k).bundle)
-    (inv : B.Data → (Fin (2 ^ c) → F) → Prop) :
+    (inv : ReadStmt R → B.Data → (Fin (2 ^ c) → F) → Prop) :
     Choreo.PerfectlyComplete
       (readColumns (W := Fin (2 ^ c) → F) R dom C k M)
-      {x | ReadOk R dom C x.1.1 (M.f x.1.2) x.2 ∧ inv x.1.2 x.2}
-      {x | AllHold x.1.1.claims x.2 ∧ inv x.1.2 x.2} := by
+      {x | ReadOk R dom C x.1.1 (M.f x.1.2) x.2 ∧ inv x.1.1 x.1.2 x.2}
+      {x | AllHold x.1.1.claims x.2 ∧ ∃ st, inv st x.1.2 x.2 ∧
+        x.1.1.claims.length = st.claims.length + st.positions.length ∧
+        x.1.1.history = st.history ∧ x.1.1.positions = st.positions ∧
+        x.1.1.expected = st.expected} := by
   rintro ⟨st, o⟩ m ⟨⟨hlen, hfold, hcls, hann⟩, hi⟩ obs hobs
   have hvals : readValues dom st (fun i => M.f o (st.positions.get i)) =
       st.positions.map (C.enc m) := by
@@ -265,24 +267,28 @@ theorem readColumns_perfectlyComplete [DecidableEq F] {B : OracleBundle} (R : Fo
     mem_support_pure_iff] at hobs
   subst obs
   rw [hchecks, hout]
-  refine ⟨?_, (allHold_append _ _ _).mpr ⟨hcls, ?_⟩, hi⟩
+  refine ⟨?_, (allHold_append _ _ _).mpr ⟨hcls, ?_⟩, st, hi, ?_, rfl, rfl, rfl⟩
   · rw [List.all_cons, hall]
     rfl
-  unfold readClaims
-  rw [← List.map_prod_left_eq_zip, List.map_map]
-  intro cl hcl
-  obtain ⟨x, -, rfl⟩ := List.mem_map.mp hcl
-  rfl
+  · unfold readClaims
+    rw [← List.map_prod_left_eq_zip, List.map_map]
+    intro cl hcl
+    obtain ⟨x, -, rfl⟩ := List.mem_map.mp hcl
+    rfl
+  · simp [readClaims]
 
 /-- **Perfect completeness of `readColumnsWord`**: `readColumns_perfectlyComplete` with the identity
-map, for an invariant `inv` on the old word and the message. -/
+map, for an invariant `inv` on the input statement, old word and message. -/
 theorem readColumnsWord_perfectlyComplete [DecidableEq F] (R : FoldingRound F ι c)
     (dom : ι → F) (C : EvaluableCode F c ι) (k : ℕ)
-    (inv : (ι → Fin (2 ^ k) → F) → (Fin (2 ^ c) → F) → Prop) :
+    (inv : ReadStmt R → (ι → Fin (2 ^ k) → F) → (Fin (2 ^ c) → F) → Prop) :
     Choreo.PerfectlyComplete
       (readColumnsWord (W := Fin (2 ^ c) → F) R dom C k)
-      {x | ReadOk R dom C x.1.1 x.1.2 x.2 ∧ inv x.1.2 x.2}
-      {x | AllHold x.1.1.claims x.2 ∧ inv x.1.2 x.2} :=
+      {x | ReadOk R dom C x.1.1 x.1.2 x.2 ∧ inv x.1.1 x.1.2 x.2}
+      {x | AllHold x.1.1.claims x.2 ∧ ∃ st, inv st x.1.2 x.2 ∧
+        x.1.1.claims.length = st.claims.length + st.positions.length ∧
+        x.1.1.history = st.history ∧ x.1.1.positions = st.positions ∧
+        x.1.1.expected = st.expected} :=
   readColumns_perfectlyComplete R dom C k (OracleMap.id _) inv
 
 end Whir

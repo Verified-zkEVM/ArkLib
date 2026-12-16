@@ -20,14 +20,14 @@ public import ArkLib.ToCompPoly.Univariate.Primitive
 This module proves that the verifier of the generic WHIR protocol `whir`
 (`ArkLib.ProofSystem.Whir.Protocol.Chain`) is non-adaptively knowledge sound with a straight-line
 extractor (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`), with every challenge
-drawn uniformly. The extractor is the straight-line extractor of a measured knowledge state
-function, and its program runs the stage programs of the state function along the transcript.
+drawn uniformly. The extractor runs the composed state function `whirKnowledgeStateFunction`
+from `ArkLib.ProofSystem.Whir.Protocol.Security`.
 
-The measured state function `whirMeasuredKnowledgeStateFunction` is `whirKnowledgeStateFunction`
-(`ArkLib.ProofSystem.Whir.Protocol.Security`) with stage programs over the arithmetic instruction
-set. The stages of each level and of the closing stage are the bad-event stages of their scripts,
-and `bindMeasuredStages` composes them. Each seam charges the preceding search and the root
-program of the suffix.
+The measured program shares one weight table across all rounds of a level. To do this, it
+runs the level search at the leaf. `MeasuredReadback.atLeaf` uses the composed state function's
+bad events and its read-back theorem to certify that program. `MeasuredReadback.bind` composes
+programs and proves that extraction still agrees with the composed state function on every
+transcript. Each seam charges the preceding search and the root program of the suffix.
 
 The error is the largest sum of the errors `whirRbrError` along a path of `whirSpec`, and the
 corollary `whir_nonAdaptiveKnowledgeSoundnessWithResources_le` bounds it by `whirErrorSum`.
@@ -44,6 +44,8 @@ declared read price covers one lookup, independent of the log size.
 
 ## Main definitions
 
+* `Whir.MeasuredReadback`, `Whir.MeasuredReadback.atLeaf`, `Whir.MeasuredReadback.bind`:
+  measured programs that agree with the extractors of the stage proofs.
 * `Whir.foldLoopExtractProgram` and `Whir.supportedLoopExtractProgram` measure the searches.
 * `Whir.levelStepMeasuredStages`, `Whir.overflowStepMeasuredStages`,
   `Whir.closeStageMeasuredStages`, `Whir.whirLevelsMeasuredStages`, `Whir.whirMeasuredStages`:
@@ -122,6 +124,82 @@ open Interactive Interactive.Choreo Interaction OracleComp PFunctor FreeM CompPo
 open KnowledgeStateFunction (MeasuredStages)
 open scoped ENNReal
 
+/-! ## Measuring the extractor of a composed state function -/
+
+section Readback
+
+variable {p : OracleProtocolSpec} {X Wit : Type} {W : X → OracleTranscript p → Type}
+  {rel : X → Wit → Prop} {valid : (x : X) → (tr : OracleTranscript p) → W x tr → Prop}
+
+/-- A measured implementation of the extractor of `K`. The implementation may group the
+searches differently, but it must return the same result on every transcript. -/
+structure MeasuredReadback
+    (K : KnowledgeStateFunction oracleRoles p X W (fun _ => Wit) rel valid) where
+  /-- The state function whose transitions the program implements. -/
+  state : KnowledgeStateFunction oracleRoles p X W (fun _ => Wit) rel valid
+  /-- The arithmetic programs for those transitions. -/
+  stages : MeasuredStages state ArithmeticCost
+  /-- The implementation agrees with the original extractor, including on rejected transcripts. -/
+  extract_eq : state.extractAlong = K.extractAlong
+
+/-- Run the program for a total extractor once at the leaf. Failed extraction on an accepted
+transcript implies a bad challenge of the original state function. -/
+def MeasuredReadback.atLeaf
+    (K : KnowledgeStateFunction oracleRoles p X W (fun _ => Wit) rel valid)
+    (leaf : (x : X) → (tr : OracleTranscript p) → W x tr → Wit)
+    (hleaf : ∀ x tr w, K.extractAlong x tr w = some (leaf x tr w))
+    (program : ∀ x tr, BudgetedProgram (leaf x tr) ArithmeticCost) :
+    MeasuredReadback K :=
+  have ht : ∀ x tr w, valid x tr w → rel x (leaf x tr w) ∨ (K.badEvents x).Occurs tr :=
+    fun x tr w hv => or_iff_not_imp_left.mpr fun hf =>
+      K.badEvents_occurs x tr w (K.extraction_failure_implies_badChallengeAlong x tr w hv
+        fun y hy => by
+          rw [hleaf] at hy
+          cases hy
+          exact hf)
+  ⟨KnowledgeStateFunction.ofBadEvents rel valid K.badEvents leaf ht,
+    MeasuredStages.ofBadEvents rel valid K.badEvents leaf ht program,
+    funext fun x => funext fun tr => funext fun w =>
+      (KnowledgeStateFunction.extractAlong_ofBadEvents rel valid K.badEvents leaf ht x tr w).trans
+        (hleaf x tr w).symm⟩
+
+private theorem budgetAtMost_atLeaf
+    (K : KnowledgeStateFunction oracleRoles p X W (fun _ => Wit) rel valid)
+    (leaf : (x : X) → (tr : OracleTranscript p) → W x tr → Wit)
+    (hleaf : ∀ x tr w, K.extractAlong x tr w = some (leaf x tr w))
+    (program : ∀ x tr, BudgetedProgram (leaf x tr) ArithmeticCost)
+    {cost : ArithmeticCost} (h : ∀ x tr, (program x tr).budget ≤ cost) :
+    (MeasuredReadback.atLeaf K leaf hleaf program).stages.BudgetAtMost 0 0 cost :=
+  ⟨fun _ => le_rfl, fun _ _ _ _ _ => le_rfl, fun x _ _ => h x _⟩
+
+variable {In Mid Out : OracleBundle} {X₁ X₂ X₃ P Q R Wit₁ Wit₂ Wit₃ : Type}
+  {rel₁ : X₁ × In.Data → Wit₁ → Prop}
+  {rel₂ : OracleVerifier.Output X₂ Mid → Wit₂ → Prop}
+  {rel₃ : OracleVerifier.Output X₃ Out → Wit₃ → Prop}
+
+/-- Compose two implementations. Both extractors run the suffix first and then recover the
+input witness from the resulting intermediate witness. -/
+def MeasuredReadback.bind {p₁ p₂ : OracleProtocolSpec}
+    (s₁ : X₁ → Choreo .oracle (.base In) Mid P Q X₂ p₁)
+    (s₂ : X₂ → Choreo .oracle (.base Mid) Out Q R X₃ p₂)
+    {F₁ : (oracleVerifier s₁).KnowledgeStateFunction (W := fun _ _ => Wit₂) rel₁
+      (fun _ _ => rel₂)}
+    {F₂ : (oracleVerifier s₂).KnowledgeStateFunction (W := fun _ _ => Wit₃) rel₂
+      (fun _ _ => rel₃)}
+    (M₁ : MeasuredReadback F₁) (M₂ : MeasuredReadback F₂) (cost : ArithmeticCost)
+    (h : OracleVerifier.AppendSeamAtMost (oracleAccepts s₁) M₁.stages (fun _ => M₂.stages) cost) :
+    MeasuredReadback (bindKnowledgeStateFunction s₁ s₂ F₁ F₂) where
+  state := bindKnowledgeStateFunction s₁ s₂ M₁.state M₂.state
+  stages := bindMeasuredStages s₁ s₂ M₁.stages M₂.stages cost h
+  extract_eq := by
+    funext x tr w
+    obtain ⟨t, u, rfl⟩ : ∃ t u, tr = Generic.Transcript.append p₁ (fun _ => p₂) t u :=
+      ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
+    rw [bindKnowledgeStateFunction_extractAlong, bindKnowledgeStateFunction_extractAlong,
+      M₁.extract_eq, M₂.extract_eq]
+
+end Readback
+
 /-! ## The stage programs of a level and of the closing stage -/
 
 section Stages
@@ -131,28 +209,32 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι ι' : Type} [Finty
   {C₀ : EvaluableCode F (k' + c') ι} {C' : EvaluableCode F c' ι'} {Ain Aout : ℕ}
 
 /-- A level recovers its input by searching for preimages of its folded output. -/
-def levelExtractProgram (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
+def levelExtractProgram (L : LevelSpec F k k' C₀ C') (Ain : ℕ)
+    (E : ProductEncoding F (k' + c') ι)
     (x : LinearClaim F (k + (k' + c')) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (levelSpec L)) :
-    BudgetedProgram (levelExtract L P x tr) ArithmeticCost :=
-  foldLoopExtractProgram L.R P.E P.thr L.dom k (⟨x.1, []⟩, x.2)
+    BudgetedProgram (levelExtract L Ain E x tr) ArithmeticCost :=
+  foldLoopExtractProgram L.R E (foldThr Ain k L.R.loss) L.dom k (⟨x.1, []⟩, x.2)
     (Generic.Transcript.split (foldLoopSpec L.R k) _ tr).1
 
 /-- The stage programs of a level run the search at the leaf. -/
 def levelStepMeasuredStages (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, LevelSecurity L P e) :
-    MeasuredStages (levelStepKnowledgeStateFunction L P mark hsec) ArithmeticCost :=
-  badEventsMeasuredStages (levelStep L) _ _ (levelBadEvents L P mark) (levelExtract L P)
-    (levelStep_knowledgeTerminal L P mark hsec)
-    (levelExtractProgram L P)
+    MeasuredReadback (levelStepKnowledgeStateFunction L P mark hsec) :=
+  MeasuredReadback.atLeaf (levelStepKnowledgeStateFunction L P mark hsec)
+    (levelExtract L Ain P.E)
+    (levelStepKnowledgeStateFunction_extractAlong L P mark hsec)
+    (levelExtractProgram L Ain P.E)
 
 /-- Only the leaf of a level charges for the folding loop. -/
 theorem budgetAtMost_levelStepMeasuredStages (L : LevelSpec F k k' C₀ C')
     (P : LevelBounds L Ain Aout)
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, LevelSecurity L P e) :
-    (levelStepMeasuredStages L P mark hsec).BudgetAtMost 0 0
+    (levelStepMeasuredStages L P mark hsec).stages.BudgetAtMost 0 0
       (foldExtractCost L.R.loss (Fintype.card ι) (k' + c') false k) :=
-  budgetAtMost_badEventsMeasuredStages (levelStep L) _ _ _ _ _ (levelExtractProgram L P)
+  budgetAtMost_atLeaf (levelStepKnowledgeStateFunction L P mark hsec) (levelExtract L Ain P.E)
+    (levelStepKnowledgeStateFunction_extractAlong L P mark hsec)
+    (levelExtractProgram L Ain P.E)
     fun _ _ => (foldLoopExtractProgram_budget _ _ _ _ _ _ _).le
 
 variable {n : ℕ} {C : EvaluableCode F n ι} {A : ℕ}
@@ -160,61 +242,68 @@ variable {n : ℕ} {C : EvaluableCode F n ι} {A : ℕ}
 variable {ℓ : ℕ}
 
 /-- An overflow level rejoins the excess symbols from the transcript before searching. -/
-def overflowExtractProgram (L : OverflowSpec F k k' ℓ C C') (P : OverflowBounds L Ain Aout)
+def overflowExtractProgram (L : OverflowSpec F k k' ℓ C C') (Ain : ℕ)
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (overflowSpec L)) :
-    BudgetedProgram (overflowExtract L P x tr) ArithmeticCost :=
+    BudgetedProgram (overflowExtract L Ain x tr) ArithmeticCost :=
   let t := Generic.Transcript.split (paddingSpec F L.padding) _ tr
   let sp := Generic.Transcript.split (foldLoopSpec L.R k) _ t.2
   (BudgetedProgram.ofFun L.trim).comp
-    ((supportedLoopExtractProgram L.R L.E P.thr L.E.dom (L.support L.padding) k
+    ((supportedLoopExtractProgram L.R L.E (foldThr Ain k L.R.loss) L.E.dom
+      (L.support L.padding) k
       (⟨L.initial x.1 L.padding t.1, []⟩, x.2) sp.1).contramap fun w => L.rejoin w sp.2.2.1)
 
 /-- The stage programs of an overflow level run the search at the leaf. -/
 def overflowStepMeasuredStages (L : OverflowSpec F k k' ℓ C C') (P : OverflowBounds L Ain Aout)
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, OverflowSecurity L P e) :
-    MeasuredStages (overflowStepKnowledgeStateFunction L P mark hsec) ArithmeticCost :=
-  badEventsMeasuredStages (overflowStep L) _ _ (overflowBadEvents L P mark)
-    (overflowExtract L P) (overflowStep_knowledgeTerminal L P mark hsec)
-    (overflowExtractProgram L P)
+    MeasuredReadback (overflowStepKnowledgeStateFunction L P mark hsec) :=
+  MeasuredReadback.atLeaf (overflowStepKnowledgeStateFunction L P mark hsec)
+    (overflowExtract L Ain)
+    (overflowStepKnowledgeStateFunction_extractAlong L P mark hsec)
+    (overflowExtractProgram L Ain)
 
 /-- Only the leaf of an overflow level charges for the folding loop. -/
 theorem budgetAtMost_overflowStepMeasuredStages (L : OverflowSpec F k k' ℓ C C')
     (P : OverflowBounds L Ain Aout)
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, OverflowSecurity L P e) :
-    (overflowStepMeasuredStages L P mark hsec).BudgetAtMost 0 0
+    (overflowStepMeasuredStages L P mark hsec).stages.BudgetAtMost 0 0
       (foldExtractCost L.R.loss (Fintype.card ι) L.p true k) :=
-  budgetAtMost_badEventsMeasuredStages (overflowStep L) _ _ _ _ _ (overflowExtractProgram L P)
+  budgetAtMost_atLeaf (overflowStepKnowledgeStateFunction L P mark hsec) (overflowExtract L Ain)
+    (overflowStepKnowledgeStateFunction_extractAlong L P mark hsec)
+    (overflowExtractProgram L Ain)
     fun _ _ => by
       simp only [overflowExtractProgram, BudgetedProgram.comp, BudgetedProgram.ofFun,
         BudgetedProgram.contramap, supportedLoopExtractProgram_budget, add_zero, le_refl]
 
 /-- The closing search starts from the message sent after the last folding loop. -/
-def closeExtractProgram (S : CloseSpec F k C) (P : CloseBounds S A)
+def closeExtractProgram (S : CloseSpec F k C) (A : ℕ) (E : ProductEncoding F S.p ι)
     (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (closeSpec S)) :
-    BudgetedProgram (closeExtract S P x tr) ArithmeticCost :=
+    BudgetedProgram (closeExtract S A E x tr) ArithmeticCost :=
   let rest := (Generic.Transcript.split OracleProtocolSpec.done _ tr).2
   let sp := Generic.Transcript.split (foldLoopSpec S.R k) _ rest
   let msg := (Generic.Transcript.split (closeMessageSpec S) _ sp.2).1.1
   (BudgetedProgram.ofFun S.trim).comp
-    ((supportedLoopExtractProgram S.R P.E P.thr S.dom S.support k
+    ((supportedLoopExtractProgram S.R E (foldThr A k S.R.loss) S.dom S.support k
       (⟨S.initial x.1, []⟩, x.2) sp.1).contramap fun _ : Unit => S.rejoin msg)
 
 /-- The stage programs of closing run the final search at the leaf. -/
 def closeStageMeasuredStages (S : CloseSpec F k C) (P : CloseBounds S A)
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, CloseSecurity S P e) :
-    MeasuredStages (closeStageKnowledgeStateFunction S P mark hsec) ArithmeticCost :=
-  badEventsMeasuredStages (closeStage S) _ _ (closeBadEvents S P mark) (closeExtract S P)
-    (closeStage_knowledgeTerminal S P mark hsec)
-    (closeExtractProgram S P)
+    MeasuredReadback (closeStageKnowledgeStateFunction S P mark hsec) :=
+  MeasuredReadback.atLeaf (closeStageKnowledgeStateFunction S P mark hsec)
+    (closeExtract S A P.E)
+    (closeStageKnowledgeStateFunction_extractAlong S P mark hsec)
+    (closeExtractProgram S A P.E)
 
 /-- The closing leaf charges for the final folding loop. -/
 theorem budgetAtMost_closeStageMeasuredStages (S : CloseSpec F k C) (P : CloseBounds S A)
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, CloseSecurity S P e) :
-    (closeStageMeasuredStages S P mark hsec).BudgetAtMost 0 0
+    (closeStageMeasuredStages S P mark hsec).stages.BudgetAtMost 0 0
       (foldExtractCost S.R.loss (Fintype.card ι) S.p true k) :=
-  budgetAtMost_badEventsMeasuredStages (closeStage S) _ _ _ _ _ (closeExtractProgram S P)
+  budgetAtMost_atLeaf (closeStageKnowledgeStateFunction S P mark hsec) (closeExtract S A P.E)
+    (closeStageKnowledgeStateFunction_extractAlong S P mark hsec)
+    (closeExtractProgram S A P.E)
     fun _ _ => by
       simp only [closeExtractProgram, BudgetedProgram.comp, BudgetedProgram.ofFun,
         BudgetedProgram.contramap, supportedLoopExtractProgram_budget, add_zero, le_refl]
@@ -244,21 +333,17 @@ def whirLevelsMeasuredStages {D Df : FinDomain}
     {k kf n nf : ℕ} {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier} :
     (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → (Ps : Ls.Bounds Ain) →
     (mark : Marks) → (hs : Ls.Terminal Ain Ps) →
-      { S : MeasuredStages (whirLevelsKnowledgeStateFunction Ls Ain Ps mark hs)
-          ArithmeticCost // S.BudgetAtMost (whirLevelsCost Ls)
-          (whirLevelsCost Ls) 0 }
-  | .nil C, Ain, _, _, _ =>
-    ⟨badEventsMeasuredStages (whirLevels (.nil C)) (wordRel C k Ain) (wordRel C k Ain)
-        (fun _ => .done) (fun _ _ w => w) (fun _ _ _ _ hout => Or.inl hout)
-        fun _ _ => BudgetedProgram.ofFun _,
-      budgetAtMost_badEventsMeasuredStages _ _ _ _ _ _ (fun _ _ => BudgetedProgram.ofFun _)
-        fun _ _ => le_rfl⟩
+      { S : MeasuredReadback (whirLevelsKnowledgeStateFunction Ls Ain Ps mark hs) //
+        S.stages.BudgetAtMost (whirLevelsCost Ls) (whirLevelsCost Ls) 0 }
+  | .nil C, Ain, Ps, mark, hs =>
+    let K := whirLevelsKnowledgeStateFunction (k := k) (.nil C) Ain Ps mark hs
+    ⟨⟨K, MeasuredStages.zero K, rfl⟩, MeasuredStages.zero_budgetAtMost K⟩
   | .cons L rest, _, Ps, mark, hs =>
     let S₂ := whirLevelsMeasuredStages rest Ps.1 Ps.2.2 (mark ∘ Nat.succ) hs.2
     let h₁ := budgetAtMost_levelStepMeasuredStages L Ps.2.1 (mark 0) hs.1
     let hs' := OracleVerifier.AppendSeamAtMost.of_budgetAtMost (oracleAccepts (levelStep L))
       h₁ (fun _ => S₂.2)
-    ⟨bindMeasuredStages (levelStep L) (whirLevels rest)
+    ⟨MeasuredReadback.bind (levelStep L) (whirLevels rest)
         (levelStepMeasuredStages L Ps.2.1 (mark 0) hs.1) S₂.1 _ hs',
       (budgetAtMost_bindMeasuredStages (levelStep L) (whirLevels rest) (hseam := hs') h₁ S₂.2
         (add_zero _).le le_self_add).mono (add_zero _).le le_rfl le_rfl⟩
@@ -267,7 +352,7 @@ def whirLevelsMeasuredStages {D Df : FinDomain}
     let h₁ := budgetAtMost_overflowStepMeasuredStages L Ps.2.1 (mark 0) hs.1
     let hs' := OracleVerifier.AppendSeamAtMost.of_budgetAtMost (oracleAccepts (overflowStep L))
       h₁ (fun _ => S₂.2)
-    ⟨bindMeasuredStages (overflowStep L) (whirLevels rest)
+    ⟨MeasuredReadback.bind (overflowStep L) (whirLevels rest)
         (overflowStepMeasuredStages L Ps.2.1 (mark 0) hs.1) S₂.1 _ hs',
       (budgetAtMost_bindMeasuredStages (overflowStep L) (whirLevels rest) (hseam := hs') h₁ S₂.2
         (add_zero _).le le_self_add).mono (add_zero _).le le_rfl le_rfl⟩
@@ -278,8 +363,8 @@ variable {D : FinDomain} {k n : ℕ} {C : EvaluableCode F n D.carrier} {A : ℕ}
 with `bindMeasuredStages` at the free seam. -/
 def whirMeasuredStages (W : WhirSpec F D k C) (P : WhirBounds W A)
     (mark : Marks) (hsec : WhirTerminal W P) :
-    MeasuredStages (whirKnowledgeStateFunction W P mark hsec) ArithmeticCost :=
-  bindMeasuredStages (whirLevels W.levels) (closeStage W.close)
+    MeasuredReadback (whirKnowledgeStateFunction W P mark hsec) :=
+  MeasuredReadback.bind (whirLevels W.levels) (closeStage W.close)
     (whirLevelsMeasuredStages W.levels A P.levels (mark ∘ Nat.succ) hsec.levels).1
     (closeStageMeasuredStages W.close P.close (mark 0) hsec.close) _
     (OracleVerifier.AppendSeamAtMost.of_budgetAtMost (oracleAccepts (whirLevels W.levels))
@@ -301,7 +386,7 @@ def whirExtractCostBound (W : WhirSpec F D k C)
 /-- The stage bounds separate the searches of the telescope and the closing search. -/
 theorem budgetAtMost_whirMeasuredStages (W : WhirSpec F D k C) (P : WhirBounds W A)
     (mark : Marks) (hsec : WhirTerminal W P) :
-    (whirMeasuredStages W P mark hsec).BudgetAtMost
+    (whirMeasuredStages W P mark hsec).stages.BudgetAtMost
       (whirLevelsCost W.levels) (whirLevelsCost W.levels)
       (foldExtractCost W.close.R.loss (Fintype.card W.Df.carrier) W.close.p true W.kf) :=
   (budgetAtMost_bindMeasuredStages (whirLevels W.levels) (closeStage W.close)
@@ -312,8 +397,7 @@ theorem budgetAtMost_whirMeasuredStages (W : WhirSpec F D k C) (P : WhirBounds W
     (budgetAtMost_closeStageMeasuredStages W.close P.close (mark 0) hsec.close)
     (by simp) zero_le).mono (by simp) le_rfl le_rfl
 
-/-- **The measured state function of WHIR**: `whirKnowledgeStateFunction` with the stage programs
-`whirMeasuredStages`. -/
+/-- The measured state function of WHIR groups the searches by level. -/
 def whirMeasuredKnowledgeStateFunction (W : WhirSpec F D k C) (P : WhirBounds W A)
     (mark : Marks) (hsec : WhirTerminal W P) :
     MeasuredKnowledgeStateFunction ArithmeticCostKind oracleRoles (whirSpec W)
@@ -321,20 +405,26 @@ def whirMeasuredKnowledgeStateFunction (W : WhirSpec F D k C) (P : WhirBounds W 
       (fun _ => Fin (2 ^ (k + n)) → F) (whirInRel C k A)
       (fun stmt tr w => (oracleVerifier (whir W)).validAcceptance stmt tr
         {out | whirOutRel W.close.terminalMode out w}) where
-  toKnowledgeStateFunction := whirKnowledgeStateFunction W P mark hsec
-  stages := whirMeasuredStages W P mark hsec
+  toKnowledgeStateFunction := (whirMeasuredStages W P mark hsec).state
+  stages := (whirMeasuredStages W P mark hsec).stages
+
+private theorem whirMeasured_extractAlong (W : WhirSpec F D k C) (P : WhirBounds W A)
+    (mark : Marks) (hsec : WhirTerminal W P) :
+    (whirMeasuredKnowledgeStateFunction W P mark hsec).extractAlong =
+      (whirKnowledgeStateFunction W P mark hsec).extractAlong :=
+  (whirMeasuredStages W P mark hsec).extract_eq
 
 /-! ## The extractor and its program -/
 
 /-- **The straight-line extractor of WHIR.** It decodes every output witness to `()` and runs the
-backward extraction of `whirMeasuredKnowledgeStateFunction` along the oracle transcript. -/
+backward extraction of `whirKnowledgeStateFunction` along the oracle transcript. -/
 def whirStraightLineExtractor (W : WhirSpec F D k C) (P : WhirBounds W A)
     (mark : Marks) (hsec : WhirTerminal W P)
     {WitOut : OracleTranscript (whirSpec W) → Type} :
     Extractor.OracleStraightLine (whirSpec W)
       (LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data) (Fin (2 ^ (k + n)) → F)
       WitOut :=
-  (whirMeasuredKnowledgeStateFunction W P mark hsec).oracleStraightLineExtractor
+  (whirKnowledgeStateFunction W P mark hsec).oracleStraightLineExtractor
     fun _ tr (_ : WitOut tr) => some ()
 
 /-- **The program of the straight-line extractor of WHIR** at an input and an oracle transcript.
@@ -360,7 +450,7 @@ theorem run_whirStraightLineProgram (W : WhirSpec F D k C) (P : WhirBounds W A)
     (whirStraightLineProgram W P mark hsec (WitOut := WitOut) stmt tr).run out =
       some (whirExtract W P stmt tr ()) := by
   rw [whirStraightLineProgram, MeasuredKnowledgeStateFunction.run_straightLineProgram,
-    Option.bind_some]
+    Option.bind_some, whirMeasured_extractAlong]
   exact whirKnowledgeStateFunction_extractAlong W P mark hsec stmt tr ()
 
 /-- Every execution of the straight-line program respects the transcript's search bound. -/
@@ -402,17 +492,18 @@ theorem whir_nonAdaptiveKnowledgeSoundnessWithResources (W : WhirSpec F D k C)
         ∑ c ∈ challengeNodesOn oracleRoles (whirSpec W) path, whirRbrError W P es c)
       (whirStraightLineProgram W P es.mark hsec.terminal)
       (fun _ tr => whirExtractCostBound W tr) :=
-  (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing
+  ⟨OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing
     (V := oracleVerifier (whir W)) (inputRelation := {z | whirInRel C k A z.1 z.2})
     (outputRelation := outputRelation)
     (relOut := fun _ _ t w => whirOutRel W.close.terminalMode t w)
-    (whirMeasuredKnowledgeStateFunction W P es.mark hsec.terminal)
-    (whirKnowledgeStateFunction_locallyBounded W P es hsec)
-    (budgetAtMost_whirMeasuredStages W P es.mark hsec.terminal) dec
+    (whirKnowledgeStateFunction W P es.mark hsec.terminal)
+    (whirKnowledgeStateFunction_locallyBounded W P es hsec) dec
     (fun _ tr (_ : WitOut tr) => some ())
-    (fun _ _ => BudgetedProgram.ofFun _)
-    fun _ _ _ _ _ _ _ hz => ⟨(), rfl, houtRel _ hz⟩).mono
-    fun _ _ => le_of_eq (by simp [BudgetedProgram.ofFun, whirExtractCostBound, whirMoveBudget])
+    (fun _ _ _ _ _ _ _ hz => ⟨(), rfl, houtRel _ hz⟩),
+    fun x tr out => congrArg pure
+      ((whirKnowledgeStateFunction_extractAlong W P es.mark hsec.terminal x tr ()).trans
+        (run_whirStraightLineProgram W P es.mark hsec.terminal (WitOut := WitOut) x tr out).symm),
+    whirStraightLineProgram_costAtMost W P es.mark hsec.terminal⟩
 
 /-- **Knowledge soundness of WHIR with a measured extractor, summed error.** The statement of
 `whir_nonAdaptiveKnowledgeSoundnessWithResources` holds with the error `whirErrorSum`, the sum of
@@ -452,7 +543,6 @@ noncomputable def whirSRError (W : WhirSpec F D k C) (P : WhirBounds W A) (es : 
   Q * (⨆ c, whirRbrError W P es c) +
     ⨆ path, ∑ c ∈ challengeNodesOn oracleRoles (whirSpec W) path, whirRbrError W P es c
 
-omit [DecidableEq F] in
 /-- **The uniform bound of the state-restoration error.** If every node error is at most `e`, the
 error at query budget `Q` is at most `(Q + whirChallenges W) * e`. -/
 theorem whirSRError_le_uniform (W : WhirSpec F D k C) (P : WhirBounds W A) (es : WhirErrors)
@@ -461,7 +551,6 @@ theorem whirSRError_le_uniform (W : WhirSpec F D k C) (P : WhirBounds W A) (es :
   OracleProtocolSpec.srError_le_uniform (whirSpec W) hε
     (card_challengeNodesOn_le_whirChallenges W) Q
 
-omit [DecidableEq F] in
 /-- **The summed bound of the state-restoration error.** The error at query budget `Q` is at most
 `Q` times the largest node error plus `whirErrorSum`, the sum of the errors of the levels and of
 the closing stage (`whirRbrError_sum_le`). -/
@@ -470,7 +559,6 @@ theorem whirSRError_le_errorSum (W : WhirSpec F D k C) (P : WhirBounds W A) (es 
     whirSRError W P es Q ≤ Q * (⨆ c, whirRbrError W P es c) + whirErrorSum W P es :=
   add_le_add le_rfl (iSup_le (whirRbrError_sum_le W P es))
 
-omit [DecidableEq F] in
 /-- **The state-restoration error with no queries** is at most `whirErrorSum`. -/
 theorem whirSRError_zero_le (W : WhirSpec F D k C) (P : WhirBounds W A) (es : WhirErrors) :
     whirSRError W P es 0 ≤ whirErrorSum W P es :=
@@ -535,8 +623,14 @@ def whirSRProgram : SRExtractor.Program whirAmbient (ExtractInput F D k n) (whir
 /-- The state-restoration extractor returns the result of its program. -/
 theorem whirSRExtractor_realizedBy :
     (whirSRExtractor W P mark hsec (WitOut := WitOut)).RealizedBy
-      (whirSRProgram W P mark hsec) :=
-  (whirMeasuredKnowledgeStateFunction W P mark hsec).plainSRExtractor_realizedBy _
+      (whirSRProgram W P mark hsec) := by
+  have h : whirSRExtractor W P mark hsec (WitOut := WitOut) =
+      (whirMeasuredKnowledgeStateFunction W P mark hsec).plainSRExtractor
+        (fun _ _ _ => some ()) := by
+    unfold whirSRExtractor KnowledgeStateFunction.plainSRExtractor
+    rw [whirMeasured_extractAlong]
+  rw [h]
+  exact (whirMeasuredKnowledgeStateFunction W P mark hsec).plainSRExtractor_realizedBy _
 
 /-- On every completed view, every execution path of the program costs at most
 `whirMoveBudget W (whirMoves W)`: every transcript has at most `whirMoves W` moves

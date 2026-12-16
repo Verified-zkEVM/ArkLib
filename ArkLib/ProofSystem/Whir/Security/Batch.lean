@@ -29,13 +29,11 @@ code `C' : EvaluableCode F c' ι'`, and threshold `A'`.
 
 ## Main definitions
 
-* `Whir.batchInRel`: the message is a candidate that satisfies the pending claims, or two distinct
-  candidates each satisfy every pending claim.
+* `Whir.batchInRel` requires a candidate that satisfies the pending claims.
 * `Whir.batchOutRel`: the message is a candidate that satisfies the combined claim.
 * `Whir.batchSeedWordCompat`: the word of the output statement is the word of the input.
-* `Whir.CombinedFails`, `Whir.combinedBad`: a message fails a pending claim and satisfies the
-  combined claim, and some candidate of a list does.
-* `Whir.evasionError`, `Whir.batchError`: the error of one message and of `L` candidates.
+* `Whir.combinedBad` means that the combination hides a candidate that fails a pending claim.
+* `Whir.batchError` bounds the probability of this event for at most `L` candidates.
 * `Whir.batchSeedBadEvents`, `Whir.batchSeedKnowledgeStateFunction`: the bad event and the named
   state function of `batchSeed`. `batchSeedOfList` and `batchSeedFor` have the same names with
   `OfList` and `For`.
@@ -54,10 +52,6 @@ code `C' : EvaluableCode F c' ι'`, and threshold `A'`.
 
 ## Implementation notes
 
-* **The output has no `MultiCandidate` disjunct.** If the combined claim holds and no bad event
-  occurs, every pending claim holds. The output relation is the candidate relation of the next
-  level with one claim, and the input relation keeps the second disjunct of the earlier stages so
-  that those stages compose with this one. The terminal condition never uses it.
 * **The extractor is the identity**, since the stage keeps the prover's message.
 * **Three entry points.** `batchSeed` takes exactly `t` pending claims. `batchSeedOfList` takes a
   list of at most `t` claims and pads it with zero claims (`LinearClaim.nth`). `batchSeedFor` takes
@@ -104,15 +98,11 @@ section Relations
 variable {S : Type} (C' : EvaluableCode F c' ι') (k' A' : ℕ)
   (gword : S × O.Data → ι' → Fin (2 ^ k') → F)
 
-/-- **The input relation of a batching stage.** Either the message is a candidate for the new word
-and satisfies every pending claim in `pending x`, or two distinct candidates for the new word each
-satisfy every pending claim in `pending x` (`MultiCandidate`). The pending claims are read from the
-statement and the oracle data, so one relation serves the stage on `t` claims, on a list and on a
-fixed list. -/
+/-- The candidate satisfies every pending claim. The accessor reads the claims from a vector,
+a bounded list or a fixed list. -/
 def batchInRel (pending : S × O.Data → List (LinearClaim F (k' + c'))) :
     S × O.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
-  fun x m =>
-    CandidateRel C' k' A' gword pending x m ∨ MultiCandidate C' k' A' gword pending x
+  CandidateRel C' k' A' gword pending
 
 /-- **The output relation of a batching stage.** The message is a candidate for the new word that
 satisfies the combined claim, the statement of the output. It has no `MultiCandidate` disjunct. The
@@ -123,7 +113,7 @@ def batchOutRel (gword' : LinearClaim F (k' + c') × O.Data → ι' → Fin (2 ^
 
 /-- **The output relation of the read stage is the input relation of the batching stage.** With the
 pending claims `fun y => y.1.claims` of the read statement, the two relations unfold to the same
-disjunction. -/
+candidate relation. -/
 theorem readOutRel_eq_batchInRel {ι : Type} {k' : ℕ} (R : FoldingRound F ι (k' + c'))
     (C' : EvaluableCode F c' ι') (A' : ℕ) (gword : ReadStmt R × O.Data → ι' → Fin (2 ^ k') → F) :
     readOutRel R C' A' gword = batchInRel C' k' A' gword (fun y => y.1.claims) :=
@@ -136,12 +126,6 @@ end Relations
 section Combined
 
 variable {n : ℕ}
-
-/-- **A message that the combination hides.** The message `m` fails some claim of the list
-`pending`, and yet it satisfies the combined claim `cb`. -/
-def CombinedFails (pending : List (LinearClaim F n)) (cb : LinearClaim F n)
-    (m : Fin (2 ^ n) → F) : Prop :=
-  ¬ AllHold pending m ∧ cb.Holds m
 
 /-- **The combination hides a candidate.** Some message of the list `cands` fails a pending claim
 and satisfies the combined claim. -/
@@ -159,63 +143,13 @@ theorem allHold_or_combinedBad {cands : Finset (Fin (2 ^ n) → F)} {pending : L
   · exact Or.inl h
   · exact Or.inr ⟨m, hm, h, hcb⟩
 
-/-- **The error of one message.** The zero-evasion error of the schedule `B` as an extended
-nonnegative real. Let `B` be zero-evading, and let the message be fixed before the seed is drawn,
-with a reachable error vector. Then the probability that the message fails a pending claim and
-passes the combination is at most this error (`prob_combinedFails_le`). -/
-def evasionError {C : Type} [Fintype C] {t : ℕ} (B : BatchSchedule F C t) : ℝ≥0∞ :=
-  ENNReal.ofReal (B.evasionProbBound : ℝ)
-
 /-- **The error of `L` candidates.** The union bound over a list of at most `L` messages, each with
 the error `evasionError B`. -/
 noncomputable def batchError {C : Type} [Fintype C] {t : ℕ} (B : BatchSchedule F C t) (L : ℕ) :
     ℝ≥0∞ :=
   L * evasionError B
 
-omit [Fintype F] [DecidableEq F] in
-/-- Padding a list to length `t` keeps every claim of the list. -/
-theorem LinearClaim.exists_nth_eq_of_mem {t : ℕ} {pending : List (LinearClaim F n)}
-    (hlen : pending.length ≤ t) (cl : LinearClaim F n) (hcl : cl ∈ pending) :
-    ∃ i : Fin t, LinearClaim.nth pending i = cl := by
-  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hcl
-  refine ⟨⟨j, hj.trans_le hlen⟩, ?_⟩
-  exact List.getD_eq_getElem _ _ hj
-
 variable {C : Type} [Fintype C] [SampleableType C] {t : ℕ} {B : BatchSchedule F C t}
-
-omit [Fintype F] in
-/-- **One fixed message fails a claim and passes the combination with probability at most
-`evasionError B`.** Let the schedule be zero-evading, let the indexed claims cover the pending
-list, and let the error vector of the message `m` be reachable. Then a uniform seed is such that
-`m` fails a pending claim and satisfies the combined claim with probability at most
-`evasionError B`. -/
-theorem prob_combinedFails_le (hB : B.IsZeroEvading) {pending : List (LinearClaim F n)}
-    {cls : Fin t → LinearClaim F n} (hcover : ∀ cl ∈ pending, ∃ i, cls i = cl)
-    {m : Fin (2 ^ n) → F} (hreach : B.Reachable fun i => (cls i).error m) :
-    Pr{let ρ ← $ᵗ C}[CombinedFails pending (LinearClaim.combine (B.coeffs ρ) cls) m] ≤
-      evasionError B := by
-  by_cases h : AllHold pending m
-  · exact (prEvent_mono _ _ (fun _ => False) fun _ hb => hb.1 h).trans
-      ((prEvent_false _).le.trans zero_le)
-  let v := fun i => (cls i).error m
-  have hne : v ≠ 0 := by
-    intro hz
-    apply h
-    intro cl hcl
-    obtain ⟨i, rfl⟩ := hcover cl hcl
-    exact (LinearClaim.holds_iff_error_eq_zero _ _).mpr (congrFun hz i)
-  refine (prEvent_mono _ _ (fun ρ => B.combine ρ v = 0) ?_).trans ?_
-  · intro ρ hb
-    have he := (LinearClaim.holds_iff_error_eq_zero _ _).mp hb.2
-    rw [LinearClaim.error_combine] at he
-    exact he
-  · rw [SampleableType.prEvent_uniformSample]
-    have bound := hB.evasion_prob_le v hreach hne
-    have hr := ENNReal.ofReal_le_ofReal (Rat.cast_le (K := ℝ) |>.mpr bound)
-    rw [Rat.cast_div, Rat.cast_natCast, Rat.cast_natCast,
-      ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_natCast,
-      ENNReal.ofReal_natCast] at hr
-    exact hr
 
 omit [Fintype F] in
 /-- A union bound over the candidate list gives the batching error for at most `L` messages. -/
@@ -274,7 +208,7 @@ theorem batchSeed_knowledgeTerminal
   simp only [batchOutRel, CandidateRel, hgword x.1 x.2 ρ] at hout
   have hcb := hout.2 _ (List.mem_singleton_self _)
   rcases allHold_or_combinedBad (pending := List.ofFn x.1) hout.1 hcb with hall | hbad
-  · exact Or.inl (Or.inl ⟨hout.1, hall⟩)
+  · exact Or.inl ⟨hout.1, hall⟩
   · exact Or.inr (Or.inl hbad)
 
 /-- **The state function of `batchSeed`**, from `batchInRel` to `batchOutRel`: the bad-event state
@@ -351,11 +285,9 @@ theorem batchSeed_rbrKnowledgeSoundness (hB : B.IsZeroEvading) {L : ℕ}
       (batchInRel C' k' A' gword (fun y => List.ofFn y.1))
       (fun _ _ => batchOutRel C' k' A' gword')
       (fun _ => batchError B L) :=
-  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
-    (batchSeedBadEvents B C' k' A' gword) (fun _ _ w => w)
-    (fun x => ⟨prob_batchSeedBad_le B C' k' A' gword hB x (hreach x) (hL x),
-      fun _ _ => trivial⟩)
-    fun x tr w _ hout => batchSeed_knowledgeTerminal B C' k' A' gword gword' hgword x tr w hout
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨batchSeedKnowledgeStateFunction B C' k' A' gword gword' hgword,
+      batchSeedKnowledgeStateFunction_locallyBounded B C' k' A' gword gword' hB hgword hreach hL⟩
 
 end Seed
 
@@ -404,7 +336,7 @@ theorem batchSeedOfList_knowledgeTerminal
   simp only [batchOutRel, CandidateRel, hgword x.1 x.2 ρ] at hout
   have hcb := hout.2 _ (List.mem_singleton_self _)
   rcases allHold_or_combinedBad (pending := x.1.val) hout.1 hcb with hall | hbad
-  · exact Or.inl (Or.inl ⟨hout.1, hall⟩)
+  · exact Or.inl ⟨hout.1, hall⟩
   · exact Or.inr (Or.inl hbad)
 
 /-- **The state function of `batchSeedOfList`**, from `batchInRel` to `batchOutRel`, with the
@@ -484,12 +416,10 @@ theorem batchSeedOfList_rbrKnowledgeSoundness (hB : B.IsZeroEvading) {L : ℕ}
       (batchInRel C' k' A' gword (fun y => y.1.val))
       (fun _ _ => batchOutRel C' k' A' gword')
       (fun _ => batchError B L) :=
-  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
-    (batchSeedOfListBadEvents B C' k' A' gword) (fun _ _ w => w)
-    (fun x => ⟨prob_batchSeedOfListBad_le B C' k' A' gword hB x (hreach x) (hL x),
-      fun _ _ => trivial⟩)
-    fun x tr w _ hout =>
-      batchSeedOfList_knowledgeTerminal B C' k' A' gword gword' hgword x tr w hout
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨batchSeedOfListKnowledgeStateFunction B C' k' A' gword gword' hgword,
+      batchSeedOfListKnowledgeStateFunction_locallyBounded B C' k' A' gword gword'
+        hB hgword hreach hL⟩
 
 end OfList
 
@@ -536,7 +466,7 @@ theorem batchSeedFor_knowledgeTerminal
   simp only [batchOutRel, CandidateRel, hgword o ρ] at hout
   have hcb := hout.2 _ (List.mem_singleton_self _)
   rcases allHold_or_combinedBad (pending := cls) hout.1 hcb with hall | hbad
-  · exact Or.inl (Or.inl ⟨hout.1, hall⟩)
+  · exact Or.inl ⟨hout.1, hall⟩
   · exact Or.inr (Or.inl hbad)
 
 /-- **The state function of `batchSeedFor`**, from `batchInRel` to `batchOutRel`, with the identity
@@ -609,12 +539,10 @@ theorem batchSeedFor_rbrKnowledgeSoundness (hB : (B cls.length).IsZeroEvading) {
       (batchInRel C' k' A' gword (fun _ => cls))
       (fun _ _ => batchOutRel C' k' A' gword')
       (fun _ => batchError (B cls.length) L) :=
-  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
-    (batchSeedForBadEvents B C' k' A' cls gword) (fun _ _ w => w)
-    (fun x => ⟨prob_batchSeedForBad_le B C' k' A' cls gword hB x (hreach x) (hL x),
-      fun _ _ => trivial⟩)
-    fun x tr w _ hout =>
-      batchSeedFor_knowledgeTerminal B C' k' A' cls gword gword' hgword x tr w hout
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨batchSeedForKnowledgeStateFunction B C' k' A' cls gword gword' hgword,
+      batchSeedForKnowledgeStateFunction_locallyBounded B C' k' A' cls gword gword'
+        hB hgword hreach hL⟩
 
 end For
 

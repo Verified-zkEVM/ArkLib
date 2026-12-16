@@ -20,6 +20,7 @@ binary-affine instances close with `TailMode.none` and `ℓ = 0`.
 ## Main definitions
 
 * `Whir.CheckMode`, `Whir.closeCheck`: the direct or batched check of the read claims.
+* `Whir.CheckMode.Seed` and `Whir.CheckMode.Fits` specify the sampler and the arity condition.
 * `Whir.TailBridge`, `Whir.TailMode`, `Whir.closeEnd`: the optional Sum-check and terminal check.
 * `Whir.CloseSpec` describes the folding rounds, coefficient counts and terminal modes.
 * `Whir.closeSpec`, `Whir.closeStage` run these rounds, the reads and the closing checks.
@@ -27,6 +28,7 @@ binary-affine instances close with `TailMode.none` and `ℓ = 0`.
 
 ## Main statements
 
+* `Whir.CloseSpec.correct_rejoin` relates full-width correction to the transmitted high entries.
 * `Whir.closeEnd_perfectlyComplete`, `Whir.closeStage_perfectlyComplete` prove that honest
   messages pass every check.
 
@@ -46,41 +48,51 @@ open scoped Interactive.Choreo.ProtocolNotation
 /-! ## The closing stage -/
 
 /-- How the closing stage checks the read claims on the message. -/
-inductive CheckMode : Type
-  /-- Every claim on its own (`finalCheck`). -/
+inductive CheckMode (F : Type) [Field F] : Type 1
+  /-- Check each claim separately, without drawing a seed. -/
   | direct
-  /-- One combined claim with a seed of a schedule (`finalCheckBatchedOfList`). The verifier
-  checks that the claims are at most the arity of the schedule. -/
-  | batched
-  deriving DecidableEq
+  /-- Combine the claims with a seed of the schedule after checking its arity. -/
+  | batched {Ch : Type} {t : ℕ} [Fintype Ch] (B : BatchSchedule F Ch t)
 
 section Close
 
 variable {F : Type} [Field F] [DecidableEq F] {c : ℕ}
 
-/-- **The protocol spec of the closing check** in the mode `mode`, with seeds of type `C`. -/
-def closeCheckSpec (C : Type) : CheckMode → OracleProtocolSpec
-  | .direct => finalCheckSpec
-  | .batched => batchSeedSpec C
+/-- The seed type for the batched check. Direct checks require no randomness. -/
+abbrev CheckMode.Seed : CheckMode F → Type
+  | .direct => PUnit
+  | @CheckMode.batched _ _ Ch _ _ _ => Ch
 
-/-- The closing check has uniform challenges in every mode, if its seeds are sampleable. -/
-instance closeCheckSpec.hasUniformChallenges (C : Type) [SampleableType C] :
-    (mode : CheckMode) → HasUniformChallenges (closeCheckSpec C mode)
-  | .direct => HasUniformChallenges.done
-  | .batched => inferInstanceAs (HasUniformChallenges (batchSeedSpec C))
+/-- A direct check accepts any number of claims. A batch must fit its schedule. -/
+def CheckMode.Fits : CheckMode F → ℕ → Prop
+  | .direct, _ => True
+  | @CheckMode.batched _ _ _ t _ _, len => len ≤ t
+
+/-- The verifier draws a seed only in batched mode. -/
+def closeCheckSpec : CheckMode F → OracleProtocolSpec
+  | .direct => finalCheckSpec
+  | @CheckMode.batched _ _ Ch _ _ _ => batchSeedSpec Ch
+
+/-- The closing check has uniform challenges when the seed type is sampleable. -/
+instance closeCheckSpec.hasUniformChallenges (mode : CheckMode F)
+    [sample : SampleableType mode.Seed] : HasUniformChallenges (closeCheckSpec mode) := by
+  cases mode with
+  | direct => exact HasUniformChallenges.done
+  | @batched Ch t inst B =>
+    letI : SampleableType Ch := sample
+    exact inferInstanceAs (HasUniformChallenges (batchSeedSpec Ch))
 
 /-- **The closing check.** In the mode `direct`, the verifier checks every read claim on the
 message. In the mode `batched`, it checks that the claims are at most the arity `t` of the
 schedule `B`, and checks the combined claim of a seed. The output is the message. -/
-def closeCheck {O : OracleBundle} {C : Type} {t : ℕ} (B : BatchSchedule F C t) :
-    (mode : CheckMode) →
+def closeCheck {O : OracleBundle} : (mode : CheckMode F) →
       Choreo.OracleScript (List (LinearClaim F c) × (Fin (2 ^ c) → F)) O (Fin (2 ^ c) → F) O
-        (closeCheckSpec C mode) (Fin (2 ^ c) → F) (Fin (2 ^ c) → F)
+        (closeCheckSpec mode) (Fin (2 ^ c) → F) (Fin (2 ^ c) → F)
   | .direct =>
     protocol
       input _x
       run finalCheck
-  | .batched =>
+  | @CheckMode.batched _ _ _ t _ B =>
     protocol
       input (cls, msg)
       verifier checks "final arity" : cls.length ≤ t
@@ -90,8 +102,6 @@ open Sumcheck
 
 /-- A bridge between the folded claim on a public message and a Sum-check instance. -/
 structure TailBridge (F : Type) [Field F] [DecidableEq F] (n : ℕ) : Type 1 where
-  /-- A uniform sampler for field challenges. -/
-  sample : SampleableType F
   /-- Number of variables in the sum. -/
   rounds : ℕ
   /-- Individual degree bound. -/
@@ -132,23 +142,24 @@ def TailBridge.input (T : TailBridge F c) (O : OracleBundle) (cl : LinearClaim F
   (x.1.1, x.1.2, x.2)
 
 /-- The optional reduction between the read checks and the terminal stage. -/
-inductive TailMode (F : Type) [Field F] (n : ℕ) : Type 1
+inductive TailMode (F : Type) [Field F] [DecidableEq F] (n : ℕ) : Type 1
   /-- Pass the folded claim directly to the terminal stage. -/
   | none
   /-- Reduce the folded claim by Sum-check before the terminal stage. -/
-  | sumcheck {dec : DecidableEq F} (bridge : TailBridge F n)
+  | sumcheck [SampleableType F] (bridge : TailBridge F n)
 
 /-- The optional Sum-check rounds followed by the terminal stage. -/
 def tailSpec : TailMode F c → OracleProtocolSpec
   | .none => finalCheckSpec
-  | .sumcheck T => FreeM.append (T.codec.sumcheckProtocolSpec T.rounds) fun _ => finalCheckSpec
+  | @TailMode.sumcheck _ _ _ _ _ T =>
+    FreeM.append (T.codec.sumcheckProtocolSpec T.rounds) fun _ => finalCheckSpec
 
 /-- Each tail challenge is sampled uniformly from the field. -/
 instance tailSpec.hasUniformChallenges :
     (mode : TailMode F c) → HasUniformChallenges (tailSpec mode)
   | .none => HasUniformChallenges.done
-  | .sumcheck T =>
-    letI := T.sample
+  | @TailMode.sumcheck _ _ _ _ sample _ =>
+    letI := sample
     inferInstanceAs (HasUniformChallenges (FreeM.append _ _))
 
 /-- With a tail, the terminal check receives the claim represented by the final Sum-check target.
@@ -160,7 +171,7 @@ def closeEnd {O : OracleBundle} (mode : TerminalMode) : (t : TailMode F c) →
     protocol
       input _x
       run terminal mode
-  | .sumcheck T =>
+  | @TailMode.sumcheck _ _ _ _ _ T =>
     protocol
       input (cl, m)
       run out ← fun _ => tail (T.publicSummand O) T.grid T.codec T.rounds
@@ -179,8 +190,8 @@ theorem encoding_extend_self {ι : Type} (C : EvaluableCode F c ι) (u : Fin (2 
 `n` bits over the domain `ι`. The stage folds the `k` row bits with the folding round `R`, sends
 the folded message, reads the last word at the positions of the sampler, checks the read claims in
 the mode `checkMode`, runs the optional tail and ends in the terminal mode `terminalMode`. -/
-structure CloseSpec (F : Type) [Field F] {ι : Type} (k : ℕ) {n : ℕ} (C : EvaluableCode F n ι) :
-    Type 1 where
+structure CloseSpec (F : Type) [Field F] [DecidableEq F] {ι : Type} (k : ℕ) {n : ℕ}
+    (C : EvaluableCode F n ι) : Type 1 where
   /-- Number of bits indexing the coefficients of a working row. -/
   p : ℕ := n
   /-- Working rows include the low coefficients of the committed word. -/
@@ -214,23 +225,15 @@ structure CloseSpec (F : Type) [Field F] {ι : Type} (k : ℕ) {n : ℕ} (C : Ev
   /-- The order in which the verifier reads the positions. -/
   order : PositionOrder sampler
   /-- How the read claims are checked. -/
-  checkMode : CheckMode
-  /-- The seed type of the batched check. -/
-  CheckChal : Type
-  /-- The arity of the schedule of the batched check. -/
-  checkArity : ℕ
-  /-- The schedule of the batched check. -/
-  checkBatch : BatchSchedule F CheckChal checkArity
+  checkMode : CheckMode F
   /-- Optional Sum-check reduction of the folded claim on the public message. -/
   tailMode : TailMode F n := .none
   /-- The terminal mode. -/
   terminalMode : TerminalMode
   /-- The position challenges form a finite type. -/
   [fintypePosChal : Fintype PosChal]
-  /-- The seeds of the batched check form a finite type. -/
-  [fintypeCheckChal : Fintype CheckChal]
 
-attribute [instance] CloseSpec.fintypePosChal CloseSpec.fintypeCheckChal
+attribute [instance] CloseSpec.fintypePosChal
 
 variable {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι}
 
@@ -248,16 +251,15 @@ def CloseSpec.trim (m : Fin (2 ^ (k + S.p)) → F) : Fin (2 ^ (k + n)) → F :=
 zero extension of the committed weight. -/
 def CloseSpec.initial (cl : LinearClaim F (k + n)) : LinearClaim F (k + S.p) :=
   if h : n = S.p then cl.cast (congrArg (k + ·) h)
-  else ⟨.dense (S.pad cl.weight.table), cl.value⟩
+  else ⟨cl.weight.zeroExtend (Nat.add_le_add_left S.width k), cl.value⟩
 
-omit [DecidableEq F] in
 /-- Only the committed coefficients contribute to the initial inner product. -/
 theorem CloseSpec.initial_iff (cl : LinearClaim F (k + n)) (m : Fin (2 ^ (k + S.p)) → F) :
     (S.initial cl).Holds m ↔ cl.Holds (S.trim m) := by
   unfold initial
   split
   · next h => exact LinearClaim.holds_cast (congrArg (k + ·) h) cl (S.trim m)
-  simp only [LinearClaim.Holds, EvaluableWeight.inner, EvaluableWeight.dense, pad, trim,
+  simp only [LinearClaim.Holds, EvaluableWeight.inner, EvaluableWeight.zeroExtend, trim,
     Function.comp_apply, mul_comm _ (m _), extendZero_sum (width_le_of_le k S.width)]
 
 /-- Support of working rows when `j` folds remain. -/
@@ -276,20 +278,35 @@ coefficients' contribution and leave the low weight unevaluated. -/
 def CloseSpec.correct (v : Fin (2 ^ S.p) → F) (cl : LinearClaim F S.p) : LinearClaim F n :=
   if h : n = S.p then cl.cast h.symm
   else
-    ⟨.dense (S.low cl.weight.table),
-      cl.value - ∑ i : Fin (2 ^ S.p - 2 ^ n),
-        let j := Fin.cast (Nat.add_sub_of_le (Nat.pow_le_pow_right Nat.zero_lt_two S.width))
-          (Fin.natAdd (2 ^ n) i)
-        cl.weight.table j * v j⟩
+    let h := Nat.add_sub_of_le (Nat.pow_le_pow_right Nat.zero_lt_two S.width)
+    cl.correct h.le (fun i => v (Fin.cast h (Fin.natAdd (2 ^ n) i)))
 
-omit [DecidableEq F] in
+/-- On a transcript, correcting the restored row subtracts only the sent high entries. -/
+theorem CloseSpec.correct_rejoin (v : Fin (2 ^ n + S.ℓ) → F) (cl : LinearClaim F S.p) :
+    S.correct (S.rejoin v) cl = cl.correct S.size (highPart v) := by
+  have h := Nat.add_sub_of_le (Nat.pow_le_pow_right Nat.zero_lt_two S.width)
+  have hl : S.ℓ ≤ 2 ^ S.p - 2 ^ n := by have := S.size; omega
+  by_cases hne : n = S.p
+  · rw [correct, dite_eq_left hne]
+    suffices ∀ p (e : n = p) (sz : 2 ^ n + S.ℓ ≤ 2 ^ p) (c : LinearClaim F p),
+        c.cast e.symm = c.correct sz (highPart v) from this _ hne _ cl
+    rintro _ rfl sz c
+    exact (c.correct_self sz _).symm
+  rw [correct, dite_eq_right hne, ← LinearClaim.correct_extend h.le hl]
+  apply congrArg (fun high => cl.correct h.le high)
+  funext i
+  simp only [rejoin, extendZero, Fin.val_cast, Fin.val_natAdd, Nat.add_lt_add_iff_left]
+  split <;> rfl
+
 /-- The low claim on the sent message holds precisely when the full claim holds. -/
 theorem CloseSpec.correct_iff (v : Fin (2 ^ S.p) → F) (cl : LinearClaim F S.p) :
     (S.correct v cl).Holds (S.low v) ↔ cl.Holds v := by
   unfold correct
   split
   · next h => exact LinearClaim.holds_cast h.symm cl v
-  simp only [LinearClaim.Holds, EvaluableWeight.inner, EvaluableWeight.dense, eq_sub_iff_add_eq]
+  simp only [LinearClaim.correct, LinearClaim.Holds, EvaluableWeight.inner,
+    EvaluableWeight.restrictLow, Function.comp_apply, cl.weight.eval_eq, tableEval_bitsOf,
+    eq_sub_iff_add_eq]
   let e := finCongr (Nat.add_sub_of_le (Nat.pow_le_pow_right Nat.zero_lt_two S.width))
   have hs := Fintype.sum_equiv e (fun i => cl.weight.table (e i) * v (e i))
     (fun j => cl.weight.table j * v j) (fun _ => rfl)
@@ -333,7 +350,7 @@ abbrev closeSpec (S : CloseSpec F k C) : OracleProtocolSpec :=
   FreeM.append (closeMessageSpec S) fun _ =>
   FreeM.append (positionsSpec S.PosChal) fun _ =>
   FreeM.append readSpec fun _ =>
-  FreeM.append (closeCheckSpec S.CheckChal S.checkMode) fun _ =>
+  FreeM.append (closeCheckSpec S.checkMode) fun _ =>
   FreeM.append OracleProtocolSpec.done fun _ =>
   tailSpec S.tailMode
 
@@ -342,7 +359,7 @@ positions and its check seeds are sampleable. The instance appends the stages on
 that each search stays small. -/
 instance closeSpec.hasUniformChallenges (S : CloseSpec F k C)
     [SampleableType S.R.PreChal] [SampleableType S.R.Chal] [SampleableType S.PosChal]
-    [SampleableType S.CheckChal] : HasUniformChallenges (closeSpec S) :=
+    [SampleableType S.checkMode.Seed] : HasUniformChallenges (closeSpec S) :=
   @HasUniformChallenges.append _ _ inferInstance fun _ =>
   @HasUniformChallenges.append _ _ inferInstance fun _ =>
   @HasUniformChallenges.append _ _ inferInstance fun _ =>
@@ -368,7 +385,7 @@ def closeStage (S : CloseSpec F k C) :
     run fm ← closeMessage S
     run sp ← positions S.order
     run rs ← fun sp => readColumnsWord S.R S.dom S.work k ⟨sp.1.1.history, sp.2, none, []⟩
-    run msg ← fun rs => closeCheck S.checkBatch S.checkMode (rs.claims, fm.2)
+    run msg ← fun rs => closeCheck S.checkMode (rs.claims, fm.2)
     run low ← fun msg => closeLow S (fm.1.claim, msg)
     run closeEnd S.terminalMode S.tailMode
 
@@ -400,22 +417,22 @@ structure CloseComplete {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι} (S : 
   /-- The rows leave room for `k` rounds of growth. -/
   headroom : D + k * S.R.growth ≤ 2 ^ n + S.ℓ
   /-- In the batched mode, the read claims are at most the arity of the schedule. -/
-  arity : S.checkMode = .batched → ∀ ch, (S.order.order ch).length ≤ S.checkArity
+  arity : ∀ ch, S.checkMode.Fits (S.order.order ch).length
 
 /-- The closing check accepts true claims when the batch has room for all of them. -/
-private theorem closeCheck_honest {O : OracleBundle} {n t : ℕ} {Ch : Type}
-    (B : BatchSchedule F Ch t) (mode : CheckMode) (m : Fin (2 ^ n) → F) :
-    PerfectlyComplete (closeCheck (O := O) (c := n) B mode)
+private theorem closeCheck_honest {O : OracleBundle} {n : ℕ}
+    (mode : CheckMode F) (m : Fin (2 ^ n) → F) :
+    PerfectlyComplete (closeCheck (O := O) (c := n) mode)
       {x | AllHold x.1.1.1 x.1.1.2 ∧ x.1.1.2 = m ∧ x.2 = m ∧
-        (mode = .batched → x.1.1.1.length ≤ t)}
+        mode.Fits x.1.1.1.length}
       {x | x.1.1 = m ∧ x.2 = m} := by
   rintro ⟨⟨cls, msg⟩, o⟩ w ⟨hcls, hm, hw, hlen⟩
   cases mode with
   | direct =>
     exact finalCheck_perfectlyComplete (B := O) (fun y _ v => y = m ∧ v = m)
       ((cls, msg), o) w ⟨hcls, hm, hw⟩
-  | batched =>
-    have h : cls.length ≤ t := hlen rfl
+  | @batched Ch t inst B =>
+    have h : cls.length ≤ t := hlen
     simp only [closeCheckSpec, closeCheck, jointRun, jointRunAux_check, decide_eq_true h,
       Bool.and_true]
     exact finalCheckBatchedOfList_perfectlyComplete (O := O) B (fun y _ v => y = m ∧ v = m)
@@ -435,7 +452,7 @@ theorem closeEnd_perfectlyComplete {O : OracleBundle} {n : ℕ} (mode : Terminal
   | none =>
     exact terminal_perfectlyComplete (B := O) mode (fun _ y _ v => y = v)
       ((cl, m), o) m ⟨hc, rfl⟩
-  | sumcheck T =>
+  | @sumcheck _ T =>
     refine PerfectlyComplete.bind_at
         (tail_perfectlyComplete (T.publicSummand O) T.grid T.codec T.lawful
       T.rounds (W := Fin (2 ^ n) → F) (fun _ _ _ w => w = m) (fun _ _ _ _ h => h))
@@ -446,7 +463,6 @@ theorem closeEnd_perfectlyComplete {O : OracleBundle} {n : ℕ} (mode : Terminal
     exact terminal_perfectlyComplete (B := O) mode (fun _ y _ w => y = w)
       ((T.finish m ((t, s), a), m), d) m ⟨(T.finish_iff m _).mpr h, rfl⟩
 
-omit [DecidableEq F] in
 /-- An honest prover pads all the committed rows before folding. -/
 private theorem closePad_honest {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι}
     (S : CloseSpec F k C) (cl : LinearClaim F (k + n)) (f : (wordSlot F ι k).bundle.Data)
@@ -460,7 +476,6 @@ private theorem closePad_honest {ι : Type} {k n : ℕ} {C : EvaluableCode F n �
   subst a
   exact ⟨rfl, rfl⟩
 
-omit [DecidableEq F] in
 /-- The sent prefix determines the honest working message. -/
 private theorem closeMessage_honest {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι}
     (S : CloseSpec F k C) (fs : FoldStmt S.R S.p) (f : (wordSlot F ι k).bundle.Data)
@@ -474,7 +489,6 @@ private theorem closeMessage_honest {ι : Type} {k n : ℕ} {C : EvaluableCode F
   subst a
   exact ⟨rfl, by rw [CloseSpec.rejoin, extendZero_restrict _ _ hm]; rfl⟩
 
-omit [DecidableEq F] in
 /-- The corrected claim holds on the prover's low coefficients. -/
 private theorem closeLow_honest {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι}
     (S : CloseSpec F k C) (cl : LinearClaim F S.p) (f : (wordSlot F ι k).bundle.Data)
@@ -504,7 +518,7 @@ theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode 
     exact extendZero_castLE _ _ _
   refine PerfectlyComplete.bind_at
       (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
-    S.R E hcomp k D (h.headroom.trans S.size) id (fun _ => True)) (x := ⟨S.initial cl, []⟩)
+    S.R E hcomp k D (h.headroom.trans S.size) id (fun _ _ _ => True)) (x := ⟨S.initial cl, []⟩)
     ⟨(S.initial_iff cl (S.pad m)).mpr (by rw [htrim]; exact hc), extendZero_support m hr,
       rfl, ?_, trivial⟩ ?_
   · rw [hE]
@@ -521,16 +535,17 @@ theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode 
   rintro ⟨fm, pos⟩ d v ⟨⟨hs, hd, hv⟩, ch, hpos⟩
   dsimp only at hs hd hv hpos
   subst fm d v pos
-  refine PerfectlyComplete.bind_at (readColumns_counted S.R S.dom S.work k (OracleMap.id _)
-    ⟨fs.history, S.order.order ch, none, []⟩ f w)
-    ⟨rfl, hlen₀, hf, by simp [AllHold], by simp⟩ ?_
-  rintro rs d v ⟨hcls, hcount, hd, hv⟩
+  refine PerfectlyComplete.bind_at (readColumnsWord_perfectlyComplete S.R S.dom S.work k
+    (fun st d v => st.claims = [] ∧ st.positions = S.order.order ch ∧ d = f ∧ v = w))
+    (x := ⟨fs.history, S.order.order ch, none, []⟩)
+    ⟨⟨hlen₀, hf, by simp [AllHold], by simp⟩, rfl, rfl, rfl, rfl⟩ ?_
+  rintro rs d v ⟨hcls, st, ⟨hc₀, hp, hd, hv⟩, hcount, -⟩
   dsimp only at hd hv hcount
   subst d v
+  rw [hc₀, hp] at hcount
   refine PerfectlyComplete.bind_at (closeCheck_honest (O := (wordSlot F ι k).bundle)
-    S.checkBatch S.checkMode w) (x := (rs.claims, w)) ⟨hcls, rfl, rfl, ?_⟩ ?_
-  · intro hb
-    simpa only [hcount, List.length_nil, Nat.zero_add] using h.arity hb ch
+    S.checkMode w) (x := (rs.claims, w)) ⟨hcls, rfl, rfl, ?_⟩ ?_
+  · simpa only [hcount, List.length_nil, Nat.zero_add] using h.arity ch
   rintro msg d v ⟨hm, hv⟩
   dsimp only at hm hv
   subst msg v

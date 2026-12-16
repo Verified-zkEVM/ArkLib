@@ -37,37 +37,16 @@ abbrev familyLevel : LevelSpec F17 1 0 code code :=
 /-- The same level with arity three. Its two claims do not fit. -/
 abbrev wrongLevel : LevelSpec F17 1 0 code code :=
   { familyLevel with
-    BatchChal := Fin 3 → F17, arity := 3, batch := BatchSchedule.independent F17 3,
-    batchMode := .exact, fintypeBatchChal := inferInstance }
+    BatchChal := Fin 3 → F17,
+    batchMode := .exact (BatchSchedule.independent F17 3), fintypeBatchChal := inferInstance }
 
 /-- The one-point instance with the level `L`. -/
 abbrev withLevel (L : LevelSpec F17 1 0 code code) : WhirSpec F17 D 1 code :=
   { config with levels := .cons L (.nil code) }
 
-/-- The draws of the fixed-count level. Instance search does not unfold `withFamily`. This
-instance names the challenge types by hand. -/
-instance : HasUniformChallenges (whirLevelsSpec (withLevel familyLevel).levels) := by
-  let : SampleableType familyLevel.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
-  let : SampleableType familyLevel.R.Chal := inferInstanceAs (SampleableType F17)
-  let : SampleableType familyLevel.OodChal := inferInstanceAs (SampleableType F17)
-  let : SampleableType familyLevel.PosChal := inferInstanceAs (SampleableType Unit)
-  let : SampleableType familyLevel.BatchChal := inferInstanceAs (SampleableType (Fin 2 → F17))
-  exact inferInstanceAs (HasUniformChallenges
-    (PFunctor.FreeM.append (levelSpec familyLevel) fun _ => OracleProtocolSpec.done))
-
-/-- The draws of the level with arity three. -/
-instance : HasUniformChallenges (whirLevelsSpec (withLevel wrongLevel).levels) := by
-  let : SampleableType wrongLevel.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
-  let : SampleableType wrongLevel.R.Chal := inferInstanceAs (SampleableType F17)
-  let : SampleableType wrongLevel.OodChal := inferInstanceAs (SampleableType F17)
-  let : SampleableType wrongLevel.PosChal := inferInstanceAs (SampleableType Unit)
-  let : SampleableType wrongLevel.BatchChal := inferInstanceAs (SampleableType (Fin 3 → F17))
-  exact inferInstanceAs (HasUniformChallenges
-    (PFunctor.FreeM.append (levelSpec wrongLevel) fun _ => OracleProtocolSpec.done))
-
 /-- The honest run of the one-point instance with the level `L` on the claim `cl`. -/
 def run (L : LevelSpec F17 1 0 code code)
-    [HasUniformChallenges (whirLevelsSpec (withLevel L).levels)] (cl : LinearClaim F17 (1 + 0)) :=
+    [HasUniformChallenges (levelSpec L)] (cl : LinearClaim F17 (1 + 0)) :=
   let draw : QueryImpl (challengeSpec oracleRoles (whirSpec (withLevel L))) Id :=
     ⟨fun c => simulateQ verifierCoins17 (uniformDraw (whirSpec (withLevel L)) c)⟩
   simulateQ (coins17 + draw)
@@ -75,7 +54,7 @@ def run (L : LevelSpec F17 1 0 code code)
 
 /-- The names of the checks that fail when the verifier replays the honest run on `cl`. -/
 def failed (L : LevelSpec F17 1 0 code code)
-    [HasUniformChallenges (whirLevelsSpec (withLevel L).levels)] (cl : LinearClaim F17 (1 + 0)) :
+    [HasUniformChallenges (levelSpec L)] (cl : LinearClaim F17 (1 + 0)) :
     List String :=
   (((whir (withLevel L) cl).eval word (run L cl).1).1.filter (!·.holds)).map (·.name)
 
@@ -88,7 +67,10 @@ def bad : LinearClaim F17 (1 + 0) := ⟨claim.weight, claim.value + 1⟩
 #guard_msgs in
 #eval
   let seed : Fin 2 → F17 := (run familyLevel claim).1.2.2.2.2.2.1
-  (familyLevel.arity, List.ofFn seed, failed familyLevel claim,
+  let arity := match familyLevel.batchMode with
+    | .exact (t := t) _ => t
+    | _ => 0
+  (arity, List.ofFn seed, failed familyLevel claim,
     (run familyLevel claim).2.2.isSome, failed familyLevel bad, (run familyLevel bad).2.2.isSome)
 
 -- With arity three, the two claims fail the exact arity check and the verifier rejects.

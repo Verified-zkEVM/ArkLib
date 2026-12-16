@@ -41,8 +41,7 @@ abbrev second : LevelSpec F17 1 0 C1 C1 :=
     ood := OutOfDomainSample.monomial dom17 1
     oodMode := .seq 2
     replyMode := .announce
-    arity := 6
-    batch := BatchSchedule.power F17 6 }
+    batchMode := .ofList (BatchSchedule.power F17 6) }
 
 /-- The levels `level17` and `second`, closed by `Deferred.stage mode`. -/
 abbrev spec (mode : TerminalMode) : WhirSpec F17 D6 1 C2 :=
@@ -55,13 +54,6 @@ abbrev spec (mode : TerminalMode) : WhirSpec F17 D6 1 C2 :=
 instance : SampleableType second.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
 /-- The scalar round of the second level draws a field element. -/
 instance : SampleableType second.R.Chal := inferInstanceAs (SampleableType F17)
-
-/-- The levels of `spec mode` have uniform challenges. This instance unfolds the recursion of
-`whirLevelsSpec`, which instance search does not unfold. -/
-instance (mode : TerminalMode) : HasUniformChallenges (whirLevelsSpec (spec mode).levels) :=
-  inferInstanceAs (HasUniformChallenges
-    (PFunctor.FreeM.append (levelSpec level17) fun _ =>
-      PFunctor.FreeM.append (levelSpec second) fun _ => OracleProtocolSpec.done))
 
 /-- Coins that count the draws: draw `i` from `Fin (n + 1)` is `(i + 2) % (n + 1)`. Field draws
 with `i < 15` are distinct and nonzero, which covers every field draw of the runs below. -/
@@ -163,7 +155,7 @@ private theorem second_complete : LevelComplete second 2 2 where
 /-- The closing stage is complete on rows of two coefficients in both modes. -/
 private theorem close_complete (mode : TerminalMode) : CloseComplete (Deferred.stage mode) 2 :=
   ⟨⟨ProductEncoding.monomial dom17 1, rfl, rfl, FoldingRound.scalar_complete _⟩, le_rfl,
-    by intro h; cases h⟩
+    fun _ => trivial⟩
 
 /-- The two-level telescope is complete on every message in both modes. -/
 theorem complete (mode : TerminalMode) : WhirComplete (spec mode) 4 :=

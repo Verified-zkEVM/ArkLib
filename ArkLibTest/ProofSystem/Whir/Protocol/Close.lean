@@ -44,9 +44,6 @@ abbrev stage : CloseSpec F17 1 C1 where
   sampler := pos17
   order := order17
   checkMode := .direct
-  CheckChal := F17
-  checkArity := 3
-  checkBatch := BatchSchedule.power F17 3
   terminalMode := .direct
 
 /-- Working rows have room for the affine shift even with full committed rows. -/
@@ -54,7 +51,7 @@ theorem complete : CloseComplete stage 2 where
   encoding := ⟨ProductEncoding.monomial dom17 2, rfl, rfl,
     FoldingRound.affine_complete _ _ (MulX.monomial_spec dom17)⟩
   headroom := by decide
-  arity h := by cases h
+  arity _ := trivial
 
 /-- The committed rows are the polynomials `X` and `0`. -/
 def message : Fin (2 ^ (1 + 1)) → F17 := ![0, 0, 1, 0]
@@ -82,12 +79,11 @@ def accepts (high : F17) : Bool :=
 /-- Parameters for recovering the committed rows from the transmitted coefficients. -/
 def bounds : CloseBounds stage 5 where
   E := ProductEncoding.monomial dom17 2
-  d := 3
-  foldList _ := 1
+  estimates := ⟨3, fun _ => 1⟩
 
 /-- info: [0, 0, 1, 0] -/
 #guard_msgs in
-#eval List.ofFn (closeExtract stage bounds (.zero, word) (transcript (folded 2)) ())
+#eval List.ofFn (closeExtract stage 5 bounds.E (.zero, word) (transcript (folded 2)) ())
 
 /-! ## The deployed affine fold does not enforce the committed row support -/
 
@@ -204,7 +200,7 @@ private theorem no_preimage (ch : F17 × F17) :
 
 /-- The six-point direct closing fixture cannot provide the required supported lift. -/
 theorem not_supportedLift :
-    ¬ stage.R.SupportedLift bounds.E 0 bounds.d (bounds.thr 0)
+    ¬ stage.R.SupportedLift bounds.E 0 bounds.estimates.d (bounds.thr 0)
       (stage.support 1) (stage.support 0) := by
   intro h
   exact no_preimage (0, 0) (h badWord ⟨⟩ (0, 0) (not_exceptional _))
@@ -245,11 +241,11 @@ info: 'Whir.close_trim_word' depends on axioms:
 #print axioms Whir.close_trim_word
 
 /--
-info: 'Whir.closeStage_knowledgeTerminal' depends on axioms:
+info: 'Whir.closeSuffixKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.closeStage_knowledgeTerminal
+#print axioms Whir.closeSuffixKnowledgeStateFunction_extractAlong
 
 /--
 info: 'WhirProtocolTest.AffineClose.complete' depends on axioms:
