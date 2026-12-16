@@ -900,9 +900,9 @@ theorem acfy24KnowledgeStateFunction_locallyBounded {k c n : ℕ} (P : ACFY24Par
   whirKnowledgeStateFunction_locallyBounded _ _ _ (acfy24WhirSecurity P cs h)
 
 /-- **Round-by-round knowledge soundness for the linear-weight specialization of
-Construction 5.1** (compare [ACFY24], Theorem 5.2).
-With uniform challenges, the eager interleaved verifier
-is round-by-round knowledge sound from `whirInRel` at the first word's threshold to `whirOutRel`.
+Construction 5.1** (compare [ACFY24], Theorem 5.2). With uniform challenges, the eager
+interleaved verifier is round-by-round knowledge sound from `whirInRel` at the first word's
+threshold to `whirOutRel`.
 The claims have weights linear in the claimed value (`ŵ = Z · Ŵ`). Weights of higher degree in
 `Z` are not covered, and the claim error `2 L / |F|` of each fold relies on linearity. The node
 errors use the proved scalar agreement bound for the affine combiner and sum to at most
