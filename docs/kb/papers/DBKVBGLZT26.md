@@ -8,7 +8,6 @@ canonical_url: https://eprint.iacr.org/2026/1983
 source_metadata: ../sources/DBKVBGLZT26/metadata.yml
 status: seeded
 related_modules:
-  - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
@@ -16,6 +15,7 @@ related_modules:
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean
   - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Direct.lean
   - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Expanded.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean
   - ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean
   - ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean
@@ -33,6 +33,11 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## What ArkLib Uses From This Paper
 
+- **Corollary 10.11 (heterogeneous-coordinate CWSS accounting).** A round samples a tuple over
+  sets `X_{i,u}` and needs `k_{i,u}` distinct values at coordinate `u`. ArkLib renders the star
+  condition as `CoordinateWise.IsBlockSpecialSoundFamily`, one star with an alphabet and a
+  threshold per coordinate as `CoordinateWise.Block`, and the two quantities of the corollary as
+  `Block.arity` (`1 + ∑ u, (k u - 1)`) and `Block.error` (`∑ u, (k u - 1) / |X u|`).
 - **Lemma 10.34 (decoded Euclidean claims).** The two
   [comparisons](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean)
   accept exactly the claims satisfying (184) under the digit, address, field identity
@@ -44,11 +49,6 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   can accept totals above the modulus and reject smaller congruent claims. Both checks
   enforce the cap on the decoded claim. The caller supplies canonical decoding
   and the proofs of the field identities. The error analysis in (185) is separate.
-- **Corollary 10.11 (heterogeneous-coordinate CWSS accounting).** A round samples a tuple over
-  sets `X_{i,u}` and needs `k_{i,u}` distinct values at coordinate `u`. ArkLib renders the star
-  condition as `CoordinateWise.IsBlockSpecialSoundFamily`, one star with an alphabet and a
-  threshold per coordinate as `CoordinateWise.Block`, and the two quantities of the corollary as
-  `Block.arity` (`1 + ∑ u, (k u - 1)`) and `Block.error` (`∑ u, (k u - 1) / |X u|`).
 - **Definition 10.12 and Lemma 10.14 (nested and mixed stages).** A round has a
   `CoordinateWise.Layout`, a sequence of blocks: a flat round is one block, a nested round is one
   coordinate per block (`Layout.nested`), and plain `k`-special soundness is one block with one
