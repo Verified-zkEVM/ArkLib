@@ -527,7 +527,7 @@ def certs (mode : AffineMode) : BinaryAffineCerts (params mode) where
 
 -- The bound charges the root and eleven moves. Each allows five trials with a
 -- four-by-four matrix and two right-hand sides.
-/-- info: (34032, 25632, 23280, 32496, 25104, 25584, 23712) -/
+/-- info: (15744, 3312, 240, 9216, 10944, 2304, 432) -/
 #guard_msgs in
 #eval
   let cost := whirExtractCostBound (binaryAffineWhirSpec (params .affine)) (run .affine cl8).1
