@@ -35,12 +35,46 @@ Each level of the protocol
 The closing stage folds the last `k` row bits, receives the final message, reads `t` positions
 and checks every read claim directly.
 
+## Linear weights
+
+The instance covers the weights of [ACFY24] that are linear in the claimed value,
+`ŵ(Z, X) = Z · Ŵ(X)` (D22, design decision 3). Every claim is a `LinearClaim`: a weight `Ŵ` on
+the hypercube and a value `σ`, which holds on a message `m` when `⟨Ŵ, m⟩ = σ`. The instance does
+not cover weights of higher degree in `Z`. The soundness theorem is therefore round-by-round
+knowledge soundness for the linear-weight specialization of Construction 5.1. Its fold error
+relies on linearity. For a linear weight the round polynomial of each scalar round is quadratic,
+and its claim error is `2 L / |F|` for the list bound `L`. [ACFY24], Theorem 5.2, charges
+`d⋆ ℓ / |F|`, which is `3 ℓ / |F|` for these weights.
+
 ## Rescheduling
 
 In [ACFY24], Construction 5.1, interaction step 2(d), the verifier draws the positions and
 batching seed together. It reads the old word in decision step 2(b), after the final randomness.
 The generic `levelStep` reads the old word between the position draw and the seed draw.
 `ArkLib.ProofSystem.Whir.Instances.ACFY24Reschedule` relates the two schedules.
+
+The eager script therefore splits the paper's single node of error `ε_shift` into two nodes.
+The position draw has the miss error `(A / 2 ^ n) ^ t` of its `t` positions. The seed draw has
+the batching error `L' (s + t) / |F|` of the `1 + s + t` claims under the list bound `L'` of the
+next word. The two errors sum to `ε_shift`: Theorem 5.2 has one out-of-domain point (`s = 1`)
+and `ε_shift = (1 - δ) ^ t + ℓ (t + 1) / |F|`, with `1 - δ = A / 2 ^ n`.
+
+## Encoding differences
+
+The transcript differs from [ACFY24] in three places of encoding. None of them changes a
+decision of the verifier.
+
+* **Sum-check messages.** For the round polynomial `c₀ + c₁ X + c₂ X²` of a scalar round with
+  claimed sum `σ`, the prover sends `(c₀, c₁ + 2 c₀)` (`FoldingRound.scalar`). The verifier
+  recovers `c₂ = σ - (c₁ + 2 c₀)` (`scalarFoldValue`), which builds the Σ-check
+  `h(0) + h(1) = σ` into the encoding. Production verifiers send `(c₀, c₂)` with the codec
+  `Sumcheck.Codec.omitCoeff 1`, and `scalarFoldValue_eq_omitCoeff_one` in
+  `ArkLib/ProofSystem/Whir/FoldingRound/Scalar.lean` relates the two encodings.
+* **Pre-challenge nodes.** Every scalar round starts with a pre-challenge node of type `PUnit`
+  (`scalar_sampleablePreChal`), which [ACFY24] does not have. The node has error zero.
+* **Logged checks.** Two logged checks always pass in this instance. The read stage checks
+  "expected symbols", and the prover of ACFY24 announces none (`AnnouncedOk none`). The batching
+  stage checks "batch arity", and every level batches exactly `1 + s + t` claims.
 
 ## Main definitions
 
@@ -73,9 +107,10 @@ The generic `levelStep` reads the old word between the position draw and the see
 * `Whir.ACFY24.acfy24FoldErr_le_johnson` and `Whir.ACFY24.acfy24FoldErr_le_unique` bound the fold
   error under a Johnson and a unique-decoding certificate. `Whir.ACFY24.acfy24ErrorSum_le` bounds
   `acfy24ErrorSum` by the closed form `acfy24ErrorBound`.
-* `Whir.ACFY24.acfy24_rbrKnowledgeSoundness`: round-by-round knowledge soundness
-  ([ACFY24], Theorem 5.2). The errors sum to at most `acfy24ErrorSum` along every path
-  (`Whir.ACFY24.acfy24_rbrError_sum_le`).
+* `Whir.ACFY24.acfy24_rbrKnowledgeSoundness`: round-by-round knowledge soundness for the
+  linear-weight specialization of Construction 5.1 (compare [ACFY24], Theorem 5.2). It covers
+  weights linear in the claimed value and not weights of higher degree in `Z`. The errors sum to
+  at most `acfy24ErrorSum` along every path (`Whir.ACFY24.acfy24_rbrError_sum_le`).
 * `Whir.ACFY24.acfy24_rbrKnowledgeSoundness_smooth`: the same statement with the input relation
   read through the chart as membership in the constrained Reed–Solomon code.
 * `Whir.ACFY24.acfy24_whirExtract_eq` identifies the state function's output with `whirExtract`.
@@ -131,9 +166,10 @@ def iidOrder (ι : Type) [Fintype ι] (t : ℕ) : PositionOrder (PositionSampler
 
 /-- **One level.** The old word lives on the smooth domain `D` of size `2 ^ (k + n)`,
 with `k` row bits and the code of `k' + c'` bits on the folded domain. The level folds the `k` row
-bits with the scalar round, commits to the folded message on the smooth domain `D'`, draws `s`
-out-of-domain points of the `powMultilinear` code on `D'` together, draws `t` independent
-positions, and batches the `1 + s + t` claims with the powers of one field element. -/
+bits with the scalar round and commits to the folded message on the smooth domain `D'`. It then
+draws `s` out-of-domain points of the `powMultilinear` code on `D'` together, draws `t`
+independent positions, and batches the `1 + s + t` claims with the powers of one field
+element. -/
 abbrev acfy24LevelSpec {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + n) F)
     (D' : SmoothCosetFftDomain (k' + n') F) (s t : ℕ) :
     LevelSpec F k k' (foldedCode D (k' + c')) (foldedCode D' c') where
@@ -480,9 +516,10 @@ def acfy24WhirBounds : {k c n : ℕ} → (P : ACFY24Params F k c n) →
         p.list rest.thr rest.list, (acfy24WhirBounds rest).levels⟩
       close := (acfy24WhirBounds rest).close }
 
-/-- **The fold error of round `j`** of a word with `c` code bits on the folded domain of `D` and
-the threshold `A` before `k` folds: the scalar mutual correlated agreement error of the affine
-combiner (`ReedSolomon.scalarMcaError`) at degree `2 ^ c - 1` and the threshold of round `j`. -/
+/-- **The fold error of round `j`** of a word with `c` code bits on the folded domain of `D`,
+with the threshold `A` before `k` folds. It is the scalar mutual correlated agreement error of
+the affine combiner (`ReedSolomon.scalarMcaError`) at degree `2 ^ c - 1` and the threshold of
+round `j`. -/
 noncomputable def acfy24FoldErr {k n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (c A j : ℕ) :
     ℝ≥0∞ :=
   ReedSolomon.scalarMcaError (foldedDomain D : Fin (2 ^ n) ↪ F) (2 ^ c - 1) (foldThr A k 0 j) 0
@@ -894,9 +931,14 @@ theorem acfy24KnowledgeStateFunction_locallyBounded {k c n : ℕ} (P : ACFY24Par
       (whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P)) :=
   whirKnowledgeStateFunction_locallyBounded _ _ _ (acfy24WhirSecurity P h)
 
-/-- With uniform challenges, the protocol is round-by-round knowledge sound from `whirInRel`
-at the first word's threshold to `whirOutRel`. The node errors use the proved scalar agreement
-bound for the affine combiner and sum to at most `acfy24ErrorSum` along every path. -/
+/-- **Round-by-round knowledge soundness for the linear-weight specialization of
+Construction 5.1** (compare [ACFY24], Theorem 5.2). With uniform challenges, the protocol is
+round-by-round knowledge sound from `whirInRel` at the first word's threshold to `whirOutRel`.
+The claims have weights linear in the claimed value (`ŵ = Z · Ŵ`). Weights of higher degree in
+`Z` are not covered, and the claim error `2 L / |F|` of each fold relies on linearity. The node
+errors use the proved scalar agreement bound for the affine combiner and sum to at most
+`acfy24ErrorSum` along every path. The paper's node `ε_shift` appears as two nodes, the
+position draw and the seed draw, whose errors sum to `ε_shift`. -/
 theorem acfy24_rbrKnowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k c n) (h : P.Secure) :
     (oracleVerifier (acfy24Whir P)).rbrKnowledgeSoundness
       (whirInRel (foldedCode P.domain c) k P.thr)
@@ -906,9 +948,10 @@ theorem acfy24_rbrKnowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k c n) (h
     ⟨_, acfy24KnowledgeStateFunction_locallyBounded P h⟩
 
 /-- **Round-by-round knowledge soundness on the smooth domain.** The statement of
-`acfy24_rbrKnowledgeSoundness` holds with the input relation read through the chart: the smooth
-codeword of the extracted message lies in the constrained Reed–Solomon code of the claim and
-agrees with the smooth word of the oracle on at least `P.thr` fibers. -/
+`acfy24_rbrKnowledgeSoundness` holds with the input relation read through the chart
+(`SmoothRel`). The smooth codeword of the extracted message lies in the constrained Reed–Solomon
+code of the claim. Its block distance from the smooth word of the oracle is at most
+`2 ^ n - P.thr`. -/
 theorem acfy24_rbrKnowledgeSoundness_smooth {k c n : ℕ} (P : ACFY24Params F k c n)
     (h : P.Secure) :
     (oracleVerifier (acfy24Whir P)).rbrKnowledgeSoundness
@@ -987,10 +1030,10 @@ theorem acfy24_srKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACFY24Params
   whir_srKnowledgeSoundnessWithResources _ _ _ (acfy24WhirSecurity P h)
     houtRel world hcounts hε hcount hmoves
 
-/-- **Fiat–Shamir knowledge soundness.** If every node error `whirRbrError` is at
-most `e` and every path meets at most `m` challenges, then the Fiat–Shamir transform of the plain
-verifier of `acfy24Whir` has one extractor with error `(Q + m) * e` at every budget `Q`, for every
-output relation that implies `whirOutRel`. -/
+/-- **Fiat–Shamir knowledge soundness.** Suppose every node error `whirRbrError` is at most `e`
+and every path meets at most `m` challenges. Then the Fiat–Shamir transform of the plain verifier
+of `acfy24Whir` has one extractor with error `(Q + m) * e` at every budget `Q`. This holds for
+every output relation that implies `whirOutRel`. -/
 theorem acfy24_fiatShamir_knowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k c n)
     (h : P.Secure)
     [∀ ch, SampleableType (challengeSpec plainRoles (whirSpec (acfy24WhirSpec P)).toPlain ch)]

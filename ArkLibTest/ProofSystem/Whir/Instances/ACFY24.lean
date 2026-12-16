@@ -125,9 +125,19 @@ def changed8 : Fin (2 ^ (1 + 2)) → F17 := fun i => if i.val = 5 then smooth8 i
 -- with the interleaved codeword at three of the four positions.
 /-- info: (3, 3) -/
 #guard_msgs in
-#eval (fiberAgreement domain8 smooth8 changed8,
+#eval (fiberAgreement (k := 1) (n := 2) smooth8 changed8,
   (Finset.univ.filter fun y =>
     fiberWord domain8 smooth8 y = fiberWord domain8 changed8 y).card)
+
+-- The layered column equals the butterfly specification at every position, for fibers of size
+-- 2, 4 and 8 on the same eight-point domain.
+/-- info: (true, true, true) -/
+#guard_msgs in
+#eval
+  let vals (k : ℕ) : Fin (2 ^ k) → F17 := fun j => ((j.val ^ 2 + 3 * j.val + 5 : ℕ) : F17)
+  let agree (k n : ℕ) (D : SmoothCosetFftDomain (k + n) F17) :=
+    decide (∀ y : Fin (2 ^ n), fiberColumn D y (vals k) = fiberButterfly D y (vals k))
+  (agree 1 2 domain8, agree 2 1 domain8, agree 3 0 domain8)
 
 -- The query touches each index of the perturbed fiber once and detects the change.
 /-- info: ([1, 5], true, true) -/
@@ -637,6 +647,13 @@ info: 'Whir.FiberChart.fiberAgreement_add_blockDistance' depends on axioms:
 #print axioms Whir.FiberChart.fiberAgreement_add_blockDistance
 
 /--
+info: 'Whir.FiberChart.le_fiberAgreement_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.le_fiberAgreement_iff
+
+/--
 info: 'Whir.FiberChart.whirInRel_fiberWord_iff' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
@@ -910,6 +927,40 @@ info: 'Whir.FiberChart.fiberButterfly_eq' depends on axioms:
 #print axioms Whir.FiberChart.fiberButterfly_eq
 
 /--
+info: 'Whir.FiberChart.columnPair_lt' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.columnPair_lt
+
+/--
+info: 'Whir.FiberChart.columnLow_lt' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.columnLow_lt
+
+/--
+info: 'Whir.FiberChart.columnPairIdx_lt' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.columnPairIdx_lt
+
+/--
+info: 'Whir.FiberChart.columnPoint_lt' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.columnPoint_lt
+
+/--
+info: 'Whir.FiberChart.fiberColumn_eq_fiberButterfly' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FiberChart.fiberColumn_eq_fiberButterfly
+
+/--
 info: 'Whir.FiberChart.fiberOracleMap_law' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
@@ -999,3 +1050,24 @@ info: 'Whir.ACFY24.deferredWhir_toView' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.ACFY24.deferredWhir_toView
+
+/--
+info: 'Whir.ACFY24.pairViewsEquiv_apply' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.pairViewsEquiv_apply
+
+/--
+info: 'Whir.ACFY24.pairViews_bijective' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.pairViews_bijective
+
+/--
+info: 'Whir.ACFY24.deferredWhir_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.deferredWhir_perfectlyComplete

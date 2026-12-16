@@ -30,7 +30,8 @@ message under the `powMultilinear` encoding of the folded domain with `c` bits.
 
 All maps of the chart are computable. The oracle implementation queries each index in the
 fiber once. It pairs opposite roots at each round and interpolates at a bit of the requested
-row index. Interpolating instead at the verifier's field challenges gives the folded value.
+row index. It computes the whole column in `k` layers of `2 ^ k` entries (`fiberColumn`).
+Interpolating instead at the verifier's field challenges gives the folded value.
 
 ## Main definitions
 
@@ -42,11 +43,16 @@ row index. Interpolating instead at the verifier's field challenges gives the fo
   codes on the smooth and the folded domain.
 * `Whir.FiberChart.fiberWord D f`: the interleaved word of a word `f` on the smooth domain.
 * `Whir.FiberChart.fiberOracleMap D` implements each column query by smooth-word queries.
-* `Whir.FiberChart.fiberButterfly D y` computes a column from the ordered fiber at `y`.
+* `Whir.FiberChart.fiberButterfly D y` specifies a column from the ordered fiber at `y`, with one
+  butterfly for each entry.
+* `Whir.FiberChart.fiberColumn D y` computes the same column in `k` layers, with `O(k 2 ^ k)`
+  field operations. It is the query algorithm of `fiberOracleMap`.
+* `Whir.FiberChart.columnStep D y m` computes layer `m + 1` of `fiberColumn` from layer `m`, and
+  `Whir.FiberChart.fiberLayers D y` lists the layers.
 * `Whir.FiberChart.smoothWord D o`: the word on the smooth domain of an interleaved word `o`.
-* `Whir.FiberChart.fiberAgreement D f g`: the number of fibers on which `f` and `g` agree.
+* `Whir.FiberChart.fiberAgreement f g`: the number of fibers on which `f` and `g` agree.
 * `Whir.FiberChart.SmoothRel D c A`: the input relation of WHIR on the smooth domain, stated with
-  the constrained Reed–Solomon code.
+  the constrained Reed–Solomon code and the block distance of [ACFY24], Definition 4.17.
 
 ## Main statements
 
@@ -54,6 +60,7 @@ row index. Interpolating instead at the verifier's field challenges gives the fo
   interleaved word of the message on the folded domain.
 * `Whir.FiberChart.fiberWord_smoothWord` and `Whir.FiberChart.smoothWord_fiberWord`: the two maps
   of the chart are inverse to each other.
+* `Whir.FiberChart.fiberColumn_eq_fiberButterfly`: the layered column is the specification.
 * `Whir.FiberChart.fiberOracleMap_runLog` gives the exact query log for a column.
 * `Whir.FiberChart.simulate_fiberOracleMap` proves that routing a computation through the
   oracle map gives the same result as running it against the interleaved word.
@@ -63,6 +70,8 @@ row index. Interpolating instead at the verifier's field challenges gives the fo
   smooth words agree on fibers.
 * `Whir.FiberChart.fiberAgreement_add_blockDistance`: the fiber agreement and the block distance
   of [ACFY24], Definition 4.17, add up to `2 ^ n`.
+* `Whir.FiberChart.le_fiberAgreement_iff`: at least `A` fibers agree exactly when `A` plus the
+  block distance is at most `2 ^ n`.
 * `Whir.FiberChart.whirInRel_fiberWord_iff_constrained`: the input relation of WHIR on the chart
   of `f` holds exactly when the smooth codeword of the message lies in the constrained
   Reed–Solomon code ([ACFY24], Definition 4.5) and agrees with `f` on at least `A` fibers.
@@ -343,9 +352,9 @@ theorem fiberWord_enc (D : SmoothCosetFftDomain (k + n) F) {c : ℕ}
   rw [← smoothWord_interleavedWord, fiberWord_smoothWord]
 
 /-- **Honest inputs from the constrained Reed–Solomon code.** For `c ≤ n`, a word `f` of the
-constrained Reed–Solomon code of a claim is the smooth codeword of a message whose chart is an
-honest input of WHIR: the claim holds, the rows have degree below `2 ^ c`, and the chart of `f`
-is the interleaved word of the message. -/
+constrained Reed–Solomon code of a claim is the smooth codeword of a message `m`. The chart of
+`f` with `m` is an honest input of WHIR: the claim holds on `m`, the rows of `m` have degree
+below `2 ^ c`, and the chart of `f` is the interleaved word of `m`. -/
 theorem mem_honestRel_fiberWord (D : SmoothCosetFftDomain (k + n) F) {c : ℕ} (hc : c ≤ n)
     (cl : LinearClaim F (k + c)) {f : Fin (2 ^ (k + n)) → F}
     (hf : f ∈ ReedSolomon.constrainedCode D (k + c) (linearWeightPoly cl.weight) cl.value) :
@@ -476,8 +485,10 @@ theorem foldColumn_fiberWord_eq_iteratedFoldWord [DecidableEq F]
       ProximityGap.iteratedFoldWord D f k α (foldedIdx k y) := by
   rw [← butterfly_fiberWord, butterfly_eq_iteratedFoldWord]
 
-/-- Given just the values in one fiber, interpolate each pair of opposite roots successively
-at the bits of the requested row index. The resulting column is in multilinear coordinates. -/
+/-- **The column specification.** Given just the values in one fiber, interpolate each pair of
+opposite roots successively at the bits of the requested row index. The resulting column is in
+multilinear coordinates. Each entry runs its own butterfly of depth `k`, and the column costs
+`O(4 ^ k)` field operations in total. `fiberColumn` computes the same column with `O(k 2 ^ k)`. -/
 def fiberButterfly (D : SmoothCosetFftDomain (k + n) F) (y : Fin (2 ^ n))
     (values : Fin (2 ^ k) → F) : Fin (2 ^ k) → F :=
   fun u => butterfly D (fun i => values (fiberPos i)) k (by omega) (bitsOf u) (foldedIdx k y)
@@ -492,6 +503,188 @@ theorem fiberButterfly_eq (D : SmoothCosetFftDomain (k + n) F) (f : Fin (2 ^ (k 
   exact congrFun ((fiberWord_apply_eq_iff D _ f y).mpr (fun j => by
     rw [fiberPos_fiberIdx])) u
 
+/-! ### The whole column in `k` layers
+
+`fiberButterfly` runs one butterfly of depth `k` for each of the `2 ^ k` entries of the column,
+with `O(2 ^ k)` field operations each. `fiberColumn` shares the work. Layer `m` holds, at entry
+`b + 2 ^ m * j` for `b < 2 ^ m`, the butterfly of depth `m` at the bits of `b` on the pair `j`
+of the fiber. Each layer computes `2 ^ k` entries from the previous one. The `k` layers together
+cost `O(k 2 ^ k)` field operations. -/
+
+/-- Both entries of layer `m` that entry `e` of layer `m + 1` of `fiberColumn` reads lie below
+`2 ^ k`: the higher one is `e % 2 ^ m + 2 ^ m * (e / 2 ^ m / 2) + 2 ^ (k - 1)`. -/
+theorem columnPair_lt {m : ℕ} (hm : m < k) {e : ℕ} (he : e < 2 ^ k) :
+    e % 2 ^ m + 2 ^ m * (e / 2 ^ m / 2) + 2 ^ (k - 1) < 2 ^ k := by
+  obtain ⟨r, rfl⟩ : ∃ r, k = m + 1 + r := ⟨k - (m + 1), by omega⟩
+  have hk : 2 ^ (m + 1 + r - 1) = 2 ^ m * 2 ^ r := by
+    rw [show m + 1 + r - 1 = m + r by omega, pow_add]
+  have h2k : 2 ^ (m + 1 + r) = 2 ^ m * (2 * 2 ^ r) := by ring
+  rw [h2k] at he
+  rw [hk, h2k]
+  have hq : e / 2 ^ m < 2 * 2 ^ r := Nat.div_lt_of_lt_mul he
+  have hb : e % 2 ^ m < 2 ^ m := Nat.mod_lt _ (Nat.two_pow_pos m)
+  have hmul : 2 ^ m * (e / 2 ^ m / 2 + 1) ≤ 2 ^ m * 2 ^ r :=
+    Nat.mul_le_mul_left _ (by omega)
+  have h2 : 2 ^ m * (2 * 2 ^ r) = 2 ^ m * 2 ^ r + 2 ^ m * 2 ^ r := by ring
+  rw [Nat.mul_add, Nat.mul_one] at hmul
+  omega
+
+/-- Point `y + 2 ^ n * j` of the domain of `D.subdomain m` exists for every pair `j < 2 ^ (k - m)`
+of the fiber over `y`. -/
+theorem columnPoint_lt (y : Fin (2 ^ n)) {m j : ℕ} (hm : m ≤ k) (hj : j < 2 ^ (k - m)) :
+    y.val + 2 ^ n * j < 2 ^ (k + n - m) := by
+  have h := row_index_lt y ⟨j, hj⟩
+  rwa [show n + (k - m) = k + n - m by omega] at h
+
+/-- The lower entry `e % 2 ^ m + 2 ^ m * (e / 2 ^ m / 2)` of layer `m` that entry `e` of layer
+`m + 1` of `fiberColumn` reads lies below `2 ^ k`. -/
+theorem columnLow_lt {m : ℕ} (hm : m < k) {e : ℕ} (he : e < 2 ^ k) :
+    e % 2 ^ m + 2 ^ m * (e / 2 ^ m / 2) < 2 ^ k :=
+  lt_of_le_of_lt (Nat.le_add_right _ _) (columnPair_lt hm he)
+
+/-- Entry `e < 2 ^ k` of a layer lies in pair `e / 2 ^ m < 2 ^ (k - m)` of the fiber. -/
+theorem columnPairIdx_lt {m e : ℕ} (hm : m ≤ k) (he : e < 2 ^ k) : e / 2 ^ m < 2 ^ (k - m) :=
+  Nat.div_lt_of_lt_mul (by rwa [← pow_add, Nat.add_sub_of_le hm])
+
+/-- **One layer of `fiberColumn`.** Entry `e` of layer `m + 1` combines entries
+`e % 2 ^ m + 2 ^ m * j` and `e % 2 ^ m + 2 ^ m * j + 2 ^ (k - 1)` of layer `m`, for the pair
+`j = e / 2 ^ (m + 1)`. It interpolates them as `ProximityGap.butterfly` interpolates two opposite
+roots, at bit `m` of `e`. -/
+def columnStep (D : SmoothCosetFftDomain (k + n) F) (y : Fin (2 ^ n)) (m : ℕ) (hm : m < k)
+    (prev : Fin (2 ^ k) → F) : Fin (2 ^ k) → F :=
+  fun e =>
+    let a := prev ⟨e.val % 2 ^ m + 2 ^ m * (e.val / 2 ^ m / 2), columnLow_lt hm e.isLt⟩
+    let c := prev ⟨e.val % 2 ^ m + 2 ^ m * (e.val / 2 ^ m / 2) + 2 ^ (k - 1),
+      columnPair_lt hm e.isLt⟩
+    let x := D.subdomain m ⟨y.val + 2 ^ n * (e.val / 2 ^ m / 2), columnPoint_lt y hm.le
+      (lt_of_le_of_lt (Nat.div_le_self _ _) (columnPairIdx_lt hm.le e.isLt))⟩
+    (a + c) / 2 + ((e.val / 2 ^ m % 2 : ℕ) : F) * ((a - c) / (2 * x))
+
+/-- **The layers of `fiberColumn`.** Layer `0` is the ordered fiber, and layer `m + 1` is
+`columnStep` of layer `m`. Each layer is a vector: the next layer reads stored entries and does
+not recompute them. -/
+def fiberLayers (D : SmoothCosetFftDomain (k + n) F) (y : Fin (2 ^ n))
+    (values : Fin (2 ^ k) → F) : (m : ℕ) → m ≤ k → Vector F (2 ^ k)
+  | 0, _ => Vector.ofFn values
+  | m + 1, hm =>
+    let prev := fiberLayers D y values m (Nat.le_of_succ_le hm)
+    Vector.ofFn (columnStep D y m hm fun i => prev[i.val]'i.isLt)
+
+/-- **The column at `y` from the ordered fiber, in `k` layers.** This is the query algorithm of
+the chart. It computes the column of `fiberButterfly` with `O(k 2 ^ k)` field operations, where
+`fiberButterfly` uses `O(4 ^ k)`. -/
+def fiberColumn (D : SmoothCosetFftDomain (k + n) F) (y : Fin (2 ^ n))
+    (values : Fin (2 ^ k) → F) : Fin (2 ^ k) → F :=
+  let v := fiberLayers D y values k le_rfl
+  fun u => v[u.val]'u.isLt
+
+/-- Entry `e` of layer `m` of `fiberColumn`: the butterfly of depth `m` at the low `m` bits of
+`e`, on pair `e / 2 ^ m` of the fiber over `y`. -/
+private def layerSpec (D : SmoothCosetFftDomain (k + n) F) (y : Fin (2 ^ n))
+    (values : Fin (2 ^ k) → F) (m : ℕ) (hm : m ≤ k) (e : ℕ) (he : e < 2 ^ k) : F :=
+  butterfly D (fun i => values (fiberPos i)) m (by omega)
+    (fun i : Fin m => ((e / 2 ^ i.val % 2 : ℕ) : F))
+    ⟨y.val + 2 ^ n * (e / 2 ^ m), columnPoint_lt y hm (columnPairIdx_lt hm he)⟩
+
+/-- Bit `i` of `x % 2 ^ M` is bit `i` of `x`, for `i < M`. -/
+private theorem bit_mod_two_pow {x M i : ℕ} (hi : i < M) :
+    x % 2 ^ M / 2 ^ i % 2 = x / 2 ^ i % 2 := by
+  obtain ⟨r, rfl⟩ : ∃ r, M = i + (r + 1) := ⟨M - i - 1, by omega⟩
+  rw [pow_add, Nat.mod_mul_right_div_self, pow_succ, Nat.mod_mul_left_mod]
+
+/-- Two numbers with the same remainder modulo `2 ^ M` have the same bits below `M`. -/
+private theorem bit_congr {x x' M i : ℕ} (hi : i < M) (h : x % 2 ^ M = x' % 2 ^ M) :
+    x / 2 ^ i % 2 = x' / 2 ^ i % 2 := by
+  rw [← bit_mod_two_pow (x := x) hi, h, bit_mod_two_pow hi]
+
+/-- The butterfly depends on its challenges and on the value of its index. -/
+private theorem butterfly_congr {N : ℕ} (D : SmoothCosetFftDomain N F) (f : Fin (2 ^ N) → F)
+    {m : ℕ} (hm : m ≤ N) {α α' : Fin m → F} {i i' : Fin (2 ^ (N - m))} (hα : α = α')
+    (hi : i.val = i'.val) : butterfly D f m hm α i = butterfly D f m hm α' i' := by
+  rw [hα, Fin.ext hi]
+
+/-- Equal inputs give equal interpolations. -/
+private theorem interpolate_congr {a c x a' c' x' β : F} (ha : a = a') (hc : c = c')
+    (hx : x = x') :
+    (a + c) / 2 + β * ((a - c) / (2 * x)) = (a' + c') / 2 + β * ((a' - c') / (2 * x')) := by
+  rw [ha, hc, hx]
+
+/-- One layer of `fiberColumn` is one level of `ProximityGap.butterfly` on every pair. -/
+private theorem columnStep_eq (D : SmoothCosetFftDomain (k + n) F) (y : Fin (2 ^ n))
+    (values : Fin (2 ^ k) → F) {m : ℕ} (hm : m < k) (prev : Fin (2 ^ k) → F)
+    (hprev : ∀ (e : ℕ) (he : e < 2 ^ k), prev ⟨e, he⟩ = layerSpec D y values m hm.le e he)
+    (e : ℕ) (he : e < 2 ^ k) :
+    columnStep D y m hm prev ⟨e, he⟩ = layerSpec D y values (m + 1) hm e he := by
+  have hP : 0 < 2 ^ m := Nat.two_pow_pos m
+  have hJ : e / 2 ^ m / 2 = e / 2 ^ (m + 1) := by rw [Nat.div_div_eq_div_mul, pow_succ]
+  have hhalf : 2 ^ (k - 1) = 2 ^ m * 2 ^ (k - 1 - m) := by
+    rw [← pow_add, show m + (k - 1 - m) = k - 1 by omega]
+  have hlow : (e % 2 ^ m + 2 ^ m * (e / 2 ^ m / 2)) % 2 ^ m = e % 2 ^ m := by
+    rw [Nat.add_mul_mod_self_left, Nat.mod_mod]
+  have hlowDiv : (e % 2 ^ m + 2 ^ m * (e / 2 ^ m / 2)) / 2 ^ m = e / 2 ^ (m + 1) := by
+    rw [Nat.add_mul_div_left _ _ hP, Nat.div_eq_of_lt (Nat.mod_lt _ hP), Nat.zero_add, hJ]
+  have hhigh : e % 2 ^ m + 2 ^ m * (e / 2 ^ m / 2) + 2 ^ (k - 1) =
+      e % 2 ^ m + 2 ^ m * (e / 2 ^ (m + 1) + 2 ^ (k - 1 - m)) := by
+    rw [hhalf, hJ, Nat.mul_add, Nat.add_assoc]
+  have hhighMod : (e % 2 ^ m + 2 ^ m * (e / 2 ^ m / 2) + 2 ^ (k - 1)) % 2 ^ m = e % 2 ^ m := by
+    rw [hhigh, Nat.add_mul_mod_self_left, Nat.mod_mod]
+  have hhighDiv : (e % 2 ^ m + 2 ^ m * (e / 2 ^ m / 2) + 2 ^ (k - 1)) / 2 ^ m =
+      e / 2 ^ (m + 1) + 2 ^ (k - 1 - m) := by
+    rw [hhigh, Nat.add_mul_div_left _ _ hP, Nat.div_eq_of_lt (Nat.mod_lt _ hP), Nat.zero_add]
+  have hshift : 2 ^ n * 2 ^ (k - 1 - m) = 2 ^ (k + n - m - 1) := by
+    rw [← pow_add, show n + (k - 1 - m) = k + n - m - 1 by omega]
+  dsimp only [columnStep]
+  rw [hprev, hprev]
+  unfold layerSpec
+  rw [butterfly]
+  refine interpolate_congr ?_ ?_ ?_
+  · refine butterfly_congr D _ _ (funext fun i => ?_) ?_
+    · exact congrArg (fun x : ℕ => (x : F)) (bit_congr (M := m) i.isLt hlow)
+    · dsimp only [butterflyLeft]
+      rw [hlowDiv]
+  · refine butterfly_congr D _ _ (funext fun i => ?_) ?_
+    · exact congrArg (fun x : ℕ => (x : F)) (bit_congr (M := m) i.isLt hhighMod)
+    · dsimp only [butterflyRight]
+      rw [hhighDiv, Nat.mul_add, hshift]
+      omega
+  · congr 1
+    apply Fin.ext
+    dsimp only [butterflyLeft]
+    rw [hJ]
+
+/-- Every layer of `fiberColumn` holds the butterflies of `layerSpec`. -/
+private theorem fiberLayers_getElem (D : SmoothCosetFftDomain (k + n) F) (y : Fin (2 ^ n))
+    (values : Fin (2 ^ k) → F) (m : ℕ) :
+    ∀ (hm : m ≤ k) (e : ℕ) (he : e < 2 ^ k),
+      (fiberLayers D y values m hm)[e]'he = layerSpec D y values m hm e he := by
+  induction m with
+  | zero =>
+    intro hm e he
+    simp only [fiberLayers, Vector.getElem_ofFn, layerSpec, butterfly]
+    congr 1
+    apply Fin.ext
+    change e = (y.val + 2 ^ n * (e / 2 ^ 0)) / 2 ^ n
+    rw [pow_zero, Nat.div_one, Nat.add_mul_div_left _ _ (Nat.two_pow_pos n),
+      Nat.div_eq_of_lt y.isLt, Nat.zero_add]
+  | succ m ih =>
+    intro hm e he
+    simp only [fiberLayers, Vector.getElem_ofFn]
+    refine columnStep_eq D y values hm _ ?_ e he
+    intro e' he'
+    exact ih (Nat.le_of_succ_le hm) e' he'
+
+/-- **The layered column is the specification.** `fiberColumn` computes the column of
+`fiberButterfly`. -/
+theorem fiberColumn_eq_fiberButterfly (D : SmoothCosetFftDomain (k + n) F) (y : Fin (2 ^ n))
+    (values : Fin (2 ^ k) → F) : fiberColumn D y values = fiberButterfly D y values := by
+  funext u
+  change (fiberLayers D y values k le_rfl)[u.val]'u.isLt = _
+  rw [fiberLayers_getElem, layerSpec, fiberButterfly]
+  refine butterfly_congr D _ _ (funext fun i => ?_) ?_
+  · simp only [bitsOf, finFunctionFinEquiv_symm_apply_val]
+  · change y.val + 2 ^ n * (u.val / 2 ^ k) = y.val
+    rw [Nat.div_eq_of_lt u.isLt, Nat.mul_zero, Nat.add_zero]
+
 end Butterfly
 
 /-! ## Smooth-word queries -/
@@ -502,10 +695,11 @@ open Interactive OracleComp
 abbrev smoothBundle (F : Type) (m : ℕ) : OracleBundle :=
   OracleBundle.of (Fin (2 ^ m) → F) OracleInterface.instFunction
 
-/-- Collect the values in increasing fiber order, then apply the indexed butterfly. -/
+/-- Collect the values in increasing fiber order, then compute the column in `k` layers
+(`fiberColumn`). -/
 def readFiber (D : SmoothCosetFftDomain (k + n) F) (y : Fin (2 ^ n)) :
     OracleComp (smoothBundle F (k + n)).spec (Fin (2 ^ k) → F) :=
-  fiberButterfly D y <$> Fin.mOfFn (2 ^ k) fun j =>
+  fiberColumn D y <$> Fin.mOfFn (2 ^ k) fun j =>
     liftM ((smoothBundle F (k + n)).spec.query (fiberIdx y j))
 
 /-- Every smooth word gives the chart's answer at the requested column. -/
@@ -514,7 +708,7 @@ theorem fiberOracleMap_law (D : SmoothCosetFftDomain (k + n) F)
     simulateQ ((smoothBundle F (k + n)).answer f) (readFiber D y) = fiberWord D f y := by
   rw [readFiber, simulateQ_map, simulateQ_fin_mOfFn_pure _ _ (fun j => f (fiberIdx y j))
     (fun _ => rfl)]
-  exact fiberButterfly_eq D f y
+  exact (fiberColumn_eq_fiberButterfly D y _).trans (fiberButterfly_eq D f y)
 
 /-- The oracle map from a smooth word to its interleaved chart. -/
 def fiberOracleMap (D : SmoothCosetFftDomain (k + n) F) :
@@ -594,20 +788,20 @@ variable [DecidableEq F]
 
 /-- **The fiber agreement** of two smooth words: the number of positions of the folded domain on
 whose whole fiber the two words agree. -/
-def fiberAgreement (_D : SmoothCosetFftDomain (k + n) F) (f g : Fin (2 ^ (k + n)) → F) : ℕ :=
+def fiberAgreement (f g : Fin (2 ^ (k + n)) → F) : ℕ :=
   (univ.filter fun y : Fin (2 ^ n) => ∀ j : Fin (2 ^ k), f (fiberIdx y j) = g (fiberIdx y j)).card
 
 /-- **Position agreement of the charts is fiber agreement.** -/
 theorem card_agree_fiberWord (D : SmoothCosetFftDomain (k + n) F)
     (f g : Fin (2 ^ (k + n)) → F) :
-    (univ.filter fun y => fiberWord D f y = fiberWord D g y).card = fiberAgreement D f g :=
+    (univ.filter fun y => fiberWord D f y = fiberWord D g y).card = fiberAgreement f g :=
   congrArg card (filter_congr fun y _ => fiberWord_apply_eq_iff D f g y)
 
 /-- **Fiber agreement and block distance.** The fibers on which two words agree and the blocks on
 which they disagree partition the folded domain. -/
 theorem fiberAgreement_add_blockDistance (D : SmoothCosetFftDomain (k + n) F)
     (f g : Fin (2 ^ (k + n)) → F) :
-    fiberAgreement D f g + BlockRelDistance.blockDistance k D f g = 2 ^ n := by
+    fiberAgreement f g + BlockRelDistance.blockDistance k D f g = 2 ^ n := by
   let agree := fun y : Fin (2 ^ n) => ∀ j : Fin (2 ^ k), f (fiberIdx y j) = g (fiberIdx y j)
   have hcard : (univ.filter fun y => ¬agree y).card = BlockRelDistance.blockDistance k D f g := by
     unfold BlockRelDistance.blockDistance BlockRelDistance.disagreementSet
@@ -626,6 +820,14 @@ theorem fiberAgreement_add_blockDistance (D : SmoothCosetFftDomain (k + n) F)
       simpa only [fiberIdx_fiberBase_fiberPos] using h (fiberPos i)
   rw [← hcard, fiberAgreement, card_filter_add_card_filter_not agree, card_univ, Fintype.card_fin]
 
+/-- **Agreement thresholds as block distances.** At least `A` fibers agree exactly when `A` plus
+the block distance of [ACFY24], Definition 4.17, is at most `2 ^ n`. -/
+theorem le_fiberAgreement_iff (D : SmoothCosetFftDomain (k + n) F) (A : ℕ)
+    (f g : Fin (2 ^ (k + n)) → F) :
+    A ≤ fiberAgreement f g ↔ A + BlockRelDistance.blockDistance k D f g ≤ 2 ^ n := by
+  have h := fiberAgreement_add_blockDistance D f g
+  omega
+
 /-! ## The input relation of WHIR on the chart -/
 
 variable [Fintype F] {c : ℕ}
@@ -636,7 +838,7 @@ message agrees with `f` on at least `A` fibers. -/
 theorem whirInRel_fiberWord_iff (D : SmoothCosetFftDomain (k + n) F) (A : ℕ)
     (cl : LinearClaim F (k + c)) (f : Fin (2 ^ (k + n)) → F) (m : Fin (2 ^ (k + c)) → F) :
     whirInRel (foldedCode D c) k A (cl, fiberWord D f) m ↔
-      cl.Holds m ∧ A ≤ fiberAgreement D ((smoothCode D (k + c)).enc m) f := by
+      cl.Holds m ∧ A ≤ fiberAgreement ((smoothCode D (k + c)).enc m) f := by
   rw [whirInRel_iff, ← fiberWord_enc D]
   exact and_congr_right fun _ => by rw [← card_agree_fiberWord]
 
@@ -649,7 +851,7 @@ theorem whirInRel_fiberWord_iff_constrained (D : SmoothCosetFftDomain (k + n) F)
     whirInRel (foldedCode D c) k A (cl, fiberWord D f) m ↔
       (smoothCode D (k + c)).enc m ∈
           ReedSolomon.constrainedCode D (k + c) (linearWeightPoly cl.weight) cl.value ∧
-        A ≤ fiberAgreement D ((smoothCode D (k + c)).enc m) f := by
+        A ≤ fiberAgreement ((smoothCode D (k + c)).enc m) f := by
   rw [whirInRel_fiberWord_iff, mem_constrainedCode_iff D (by omega)]
   refine and_congr_left fun _ => ⟨fun h => ⟨m, rfl, h⟩, fun ⟨m', he, h⟩ => ?_⟩
   have hcard : 2 ^ (k + c) ≤ Fintype.card (Fin (2 ^ (k + n))) := by
@@ -665,7 +867,7 @@ theorem exists_whirInRel_iff (D : SmoothCosetFftDomain (k + n) F) (hc : c ≤ n)
     (cl : LinearClaim F (k + c)) (f : Fin (2 ^ (k + n)) → F) :
     (∃ m, whirInRel (foldedCode D c) k A (cl, fiberWord D f) m) ↔
       ∃ g ∈ ReedSolomon.constrainedCode D (k + c) (linearWeightPoly cl.weight) cl.value,
-        A ≤ fiberAgreement D g f := by
+        A ≤ fiberAgreement g f := by
   constructor
   · rintro ⟨m, hm⟩
     exact ⟨_, ((whirInRel_fiberWord_iff_constrained D hc A cl f m).1 hm)⟩
@@ -694,13 +896,14 @@ theorem exists_whirInRel_full_iff (D : SmoothCosetFftDomain (k + n) F) (hc : c �
     exact ⟨f, hf, by simp [fiberAgreement]⟩
 
 /-- **The input relation of WHIR on the smooth domain.** The smooth codeword of the message lies
-in the constrained Reed–Solomon code of the claim and agrees with the smooth word `x.2` on at
-least `A` fibers. -/
+in the constrained Reed–Solomon code of the claim. Its block distance `Δ_b` from the smooth word
+`x.2` ([ACFY24], Definition 4.17, with `k` row bits) is at most `2 ^ n - A`, written as
+`A + Δ_b ≤ 2 ^ n`. -/
 def SmoothRel (D : SmoothCosetFftDomain (k + n) F) (c A : ℕ) :
     LinearClaim F (k + c) × (Fin (2 ^ (k + n)) → F) → (Fin (2 ^ (k + c)) → F) → Prop :=
   fun x m => (smoothCode D (k + c)).enc m ∈
       ReedSolomon.constrainedCode D (k + c) (linearWeightPoly x.1.weight) x.1.value ∧
-    A ≤ fiberAgreement D ((smoothCode D (k + c)).enc m) x.2
+    A + BlockRelDistance.blockDistance k D ((smoothCode D (k + c)).enc m) x.2 ≤ 2 ^ n
 
 /-- **The input relation of WHIR is the smooth relation** read through the chart: for `c ≤ n`,
 `whirInRel` holds on an interleaved word exactly when `SmoothRel` holds on its smooth word. -/
@@ -710,7 +913,8 @@ theorem whirInRel_iff_smoothRel (D : SmoothCosetFftDomain (k + n) F) (hc : c ≤
     whirInRel (foldedCode D c) k A x m ↔ SmoothRel D c A (x.1, smoothWord D x.2) m := by
   obtain ⟨cl, o⟩ := x
   have h := whirInRel_fiberWord_iff_constrained D hc A cl (smoothWord D o) m
-  rwa [fiberWord_smoothWord] at h
+  rw [fiberWord_smoothWord] at h
+  exact h.trans (and_congr_right fun _ => le_fiberAgreement_iff D A _ _)
 
 end FiberChart
 

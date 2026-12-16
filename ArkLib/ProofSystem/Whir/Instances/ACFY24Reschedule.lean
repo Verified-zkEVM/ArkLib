@@ -20,17 +20,35 @@ The correspondence holds for arbitrary committed words and prover messages. It k
 indexed by `Fin 1` at each out-of-domain point. The public view retains only a marker for
 each commitment. Pairing changes neither the order of public messages nor their contents.
 
+## Scope
+
+The file covers the weights of [ACFY24] that are linear in the claimed value,
+`ŵ(Z, X) = Z · Ŵ(X)` (D22, design decision 3). It does not cover weights of higher degree in
+`Z`. The soundness theorem of the eager script, `Whir.ACFY24.acfy24_rbrKnowledgeSoundness`, is
+round-by-round knowledge soundness for the linear-weight specialization of Construction 5.1.
+Its fold error `2 L / |F|` relies on this linearity.
+
+The eager script `Whir.ACFY24.acfy24Whir` draws the positions and the seed as two challenges.
+It therefore splits the paper's single node of error `ε_shift` into two nodes whose errors sum
+to `ε_shift`. The script `Whir.ACFY24.deferredWhir` draws them as one challenge, as the paper
+does. This file proves perfect completeness of `deferredWhir` and relates its checks and public
+views to those of `acfy24Whir`. It does not prove soundness of `deferredWhir`.
+
 ## Main definitions
 
 * `Whir.ACFY24.deferredWhir` runs the interaction and then checks the committed words.
 * `Whir.ACFY24.transcriptEquiv` pairs each position vector with its seed.
+* `Whir.ACFY24.pairViews` pairs the draws of a public view, and `Whir.ACFY24.pairViewsEquiv`
+  adds the inverse map.
 
 ## Main statements
 
 * `Whir.ACFY24.Plan.preview_weight` shows that the prover needs no read values for the weight.
 * `Whir.ACFY24.deferredWhir_toView` preserves public moves up to pairing the two draws.
+* `Whir.ACFY24.pairViews_bijective` shows that pairing the draws of public views is a bijection.
 * `Whir.ACFY24.deferredWhir_eval` preserves checks, the terminal claim and the output word.
 * `Whir.ACFY24.deferredWhir_decision` preserves rejection and every accepting output.
+* `Whir.ACFY24.deferredWhir_perfectlyComplete`: perfect completeness of `deferredWhir`.
 
 ## References
 
@@ -651,7 +669,8 @@ abbrev ViewParts (P : ACFY24Params F k c n) :=
   ViewTranscript (whirLevelsSpec (acfy24WhirSpec P).levels) ×
     ViewTranscript (closeSpec (acfy24WhirSpec P).close)
 
-/-- Regroup public draws in order, keeping the closing moves unchanged. -/
+/-- Regroup public draws in order, keeping the closing moves unchanged. The map is a bijection
+(`pairViews_bijective`). -/
 def pairViews : {k c n : ℕ} → (P : ACFY24Params F k c n) →
     ViewParts P → ViewTranscript (deferredSpec P)
   | _, _, _, .close _ _ _ _, v => v.2
@@ -686,5 +705,422 @@ theorem deferredWhir_toView (P : ACFY24Params F k c n)
         (toView _ tr)) := by
   erw [view_split]
   exact view_parts P _
+
+/-! ## The view correspondence is a bijection -/
+
+/-- Group the position and seed draws of a public view. The commitment marker and the
+out-of-domain moves stay. -/
+def pairDrawView (F : Type) (k' n' n s t : ℕ) :
+    ViewTranscript (eagerTail F k' n' n s t) ≃ ViewTranscript (pairedTail F k' n' n s t) where
+  toFun r := ⟨r.1, r.2.1, r.2.2.1, (r.2.2.2.1, r.2.2.2.2.1), ⟨⟩⟩
+  invFun r := ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1.1, r.2.2.2.1.2, ⟨⟩⟩
+  left_inv _ := rfl
+  right_inv _ := rfl
+
+/-- `viewLevel` with its inverse, which splits the paired draw again. -/
+def viewLevelEquiv (D : SmoothCosetFftDomain (k + n) F)
+    (D' : SmoothCosetFftDomain (k' + n') F) (c' s t : ℕ) :
+    ViewTranscript (levelSpec (acfy24LevelSpec (c' := c') D D' s t)) ≃
+      ViewTranscript (pairedSpec F k n k' c' n' s t) :=
+  let a := foldLoopSpec (Round F n (k' + c')) k
+  (splitView a (eagerTail F k' n' n s t)).trans <|
+    (Equiv.prodCongr (Equiv.refl _) (pairDrawView F k' n' n s t)).trans
+      (splitView a (pairedTail F k' n' n s t)).symm
+
+/-- `pairViews` with its inverse, which splits every paired draw again. -/
+def pairViewsEquiv : {k c n : ℕ} → (P : ACFY24Params F k c n) →
+    ViewParts P ≃ ViewTranscript (deferredSpec P)
+  | _, _, _, .close _ _ _ _ =>
+    { toFun := fun v => v.2
+      invFun := fun v => (⟨⟩, v)
+      left_inv := fun _ => rfl
+      right_inv := fun _ => rfl }
+  | _, _, _, @ACFY24Params.level _ _ _ _ c' _ _ D p rest =>
+    let L := acfy24LevelSpec (c' := c') D rest.domain p.ood p.queries
+    let head := splitView (levelSpec L) (whirLevelsSpec (acfy24WhirSpec rest).levels)
+    (Equiv.prodCongr head (Equiv.refl _)).trans <|
+      (Equiv.prodAssoc _ _ _).trans <|
+      (Equiv.prodCongr (viewLevelEquiv D rest.domain c' p.ood p.queries)
+        (pairViewsEquiv rest)).trans (splitView _ (deferredSpec rest)).symm
+
+/-- The equivalence `pairViewsEquiv` acts as `pairViews`. -/
+theorem pairViewsEquiv_apply (P : ACFY24Params F k c n) :
+    ∀ v, pairViewsEquiv P v = pairViews P v := by
+  induction P with
+  | close => intro _; rfl
+  | @level k k' c' n n' D p rest ih =>
+    intro v
+    let L := acfy24LevelSpec (c' := c') D rest.domain p.ood p.queries
+    let sp := splitView (levelSpec L) (whirLevelsSpec (acfy24WhirSpec rest).levels) v.1
+    exact congrArg (fun z => (splitView (pairedSpec F k n k' c' n' p.ood p.queries)
+      (deferredSpec rest)).symm (viewLevel D rest.domain c' p.ood p.queries sp.1, z))
+      (ih (sp.2, v.2))
+
+/-- **Pairing the draws of public views is a bijection.** Every public view of the paired
+schedule comes from exactly one public view of the eager schedule. -/
+theorem pairViews_bijective (P : ACFY24Params F k c n) : Function.Bijective (pairViews P) := by
+  have h : ⇑(pairViewsEquiv P) = pairViews P := funext (pairViewsEquiv_apply P)
+  rw [← h]
+  exact (pairViewsEquiv P).bijective
+
+/-! ## Perfect completeness of the paired schedule -/
+
+section Completeness
+
+open OracleComp
+
+omit [Fintype F] [DecidableEq F] in
+private theorem cast_weight {p q : ℕ} (h : p = q) (u v : LinearClaim F p)
+    (hw : u.weight = v.weight) : (u.cast h).weight = (v.cast h).weight := by
+  subst h
+  exact hw
+
+private theorem round_weight (j : ℕ) (pre : (Round F n c).PreChal) (ch : (Round F n c).Chal)
+    (msg : (Round F n c).Msg) (u v : LinearClaim F (j + c + 1)) (h : u.weight = v.weight) :
+    ((Round F n c).updateClaim pre ch msg u).weight =
+      ((Round F n c).updateClaim pre ch msg v).weight := by
+  simp only [Round, FoldingRound.scalar, h]
+
+omit [Fintype F] [DecidableEq F] in
+private theorem initial_weight {ι : Type} {C : EvaluableCode F c ι} (S : CloseSpec F k C)
+    {u v : LinearClaim F (k + c)} (h : u.weight = v.weight) :
+    (S.initial u).weight = (S.initial v).weight := by
+  unfold CloseSpec.initial
+  split
+  · exact cast_weight _ u v h
+  · simp only [h]
+
+omit [Fintype F] [DecidableEq F] in
+/-- An honest round of the pending folds accepts. It updates every claim with the message of the
+claim at `x`. -/
+private theorem pendingRound_outcome {Input ι : Type} (R : FoldingRound F ι c) (x : Input)
+    (i : ℕ) (f : Input → FoldStmt R (i + 1 + c)) (o : B.Data) (m : Msg F (i + 1 + c)) :
+    ∀ obs ∈ support (jointRun (pendingRound (B := B) R x i) f o m),
+      obs.2.2 = some obs.2.1.1 ∧ ∃ pre ch, obs.2.1 =
+        ((fun a => ⟨R.updateClaim pre ch (R.honestMsg pre
+            ((f x).claim.cast (Nat.add_right_comm i 1 c)).weight
+            (castMsg (Nat.add_right_comm i 1 c) m))
+            ((f a).claim.cast (Nat.add_right_comm i 1 c)), (f a).history ++ [(pre, ch)]⟩, o),
+          R.foldMessage pre ch (castMsg (Nat.add_right_comm i 1 c) m)) := by
+  intro obs hobs
+  simp only [jointRun, pendingRound, withInputOracles, jointRunAux_challenge, jointRunAux_send,
+    jointRunAux_proverUpdate, liftUnif_pure, pure_bind, jointRunAux_finish, simulateQ_pure,
+    mem_support_bind_iff, support_simulateQ_liftChalChallenge,
+    support_simulateQ_liftChalMessage, mem_support_pure_iff] at hobs
+  obtain ⟨pre, -, _, ⟨_, ⟨ch, -, rfl⟩, rfl⟩, rfl⟩ := hobs
+  exact ⟨rfl, pre, ch, rfl⟩
+
+/-- The invariant of the pending folds with `i` rounds left. The claim at `a` holds and has the
+weight of the claim at `x`, and the remaining rounds fold the message as the full history folds an
+original message `m₀`. -/
+private def PendingInv {Input ι : Type} (R : FoldingRound F ι c) (x a : Input) (K : ℕ)
+    (inv : B.Data → Msg F (K + c) → Prop) (i : ℕ) :
+    Set (((Input → FoldStmt R (i + c)) × B.Data) × Msg F (i + c)) :=
+  {y | (y.1.1 a).claim.Holds y.2 ∧ (y.1.1 x).claim.weight = (y.1.1 a).claim.weight ∧
+    (y.1.1 a).history.length + i = K ∧ ∃ m₀, inv y.1.2 m₀ ∧
+      ∀ rest, R.foldMsgs ((y.1.1 a).history ++ rest) m₀ = R.foldMsgs rest y.2}
+
+omit [Fintype F] [DecidableEq F] in
+/-- The pending folds keep a true claim at `a` when the prover forms its messages from the claim
+at `x` of the same weight. The round updates must preserve equal weights. -/
+private theorem pendingFolds_complete {Input ι : Type} (R : FoldingRound F ι c)
+    (hC : ∀ (j : ℕ) (pre : R.PreChal) (ch : R.Chal) (cl : LinearClaim F (j + c + 1))
+      (m : Msg F (j + c + 1)), cl.Holds m →
+        (R.updateClaim pre ch (R.honestMsg pre cl.weight m) cl).Holds (R.foldMessage pre ch m))
+    (hW : ∀ (j : ℕ) (pre : R.PreChal) (ch : R.Chal) (msg : R.Msg)
+      (u v : LinearClaim F (j + c + 1)), u.weight = v.weight →
+        (R.updateClaim pre ch msg u).weight = (R.updateClaim pre ch msg v).weight)
+    (x a : Input) (K : ℕ) (inv : B.Data → Msg F (K + c) → Prop) (i : ℕ) :
+    PerfectlyComplete (pendingFolds (B := B) R x i) (PendingInv R x a K inv i)
+      {y | (y.1.1 a).claim.Holds y.2 ∧ (y.1.1 x).claim.weight = (y.1.1 a).claim.weight ∧
+        (y.1.1 a).history.length = K ∧
+        ∃ m₀, inv y.1.2 m₀ ∧ y.2 = R.foldMsgs (y.1.1 a).history m₀} := by
+  induction i with
+  | zero =>
+    rintro ⟨f, o⟩ m ⟨hcl, hw, hlen, m₀, hi, hfold⟩ obs hobs
+    -- The spec `foldLoopSpec R 0` unfolds to `.done` only at default transparency.
+    simp only [jointRun, pendingFolds, withInputOracles] at hobs
+    erw [jointRunAux_proverUpdate] at hobs
+    simp only [liftUnif_pure, pure_bind] at hobs
+    erw [jointRunAux_finish, mem_support_pure_iff] at hobs
+    subst obs
+    refine ⟨rfl, (LinearClaim.holds_cast (Nat.zero_add c) _ m).mpr hcl,
+      cast_weight _ _ _ hw, hlen, m₀, hi, ?_⟩
+    have heq := hfold []
+    rw [List.append_nil, FoldingRound.foldMsgs] at heq
+    exact heq.symm
+  | succ i ih =>
+    refine PerfectlyComplete.bind (s₁ := pendingRound R x i) (s₂ := pendingFolds R x i) ?_ ih
+    rintro ⟨f, o⟩ m ⟨hcl, hw, hlen, m₀, hi, hfold⟩ obs hobs
+    obtain ⟨hok, pre, ch, hout⟩ := pendingRound_outcome (B := B) R x i f o m obs hobs
+    have hwc := cast_weight (Nat.add_right_comm i 1 c) _ _ hw
+    refine ⟨hok, ?_⟩
+    rw [hout]
+    refine ⟨?_, hW i pre ch _ _ _ hwc, ?_, m₀, hi, ?_⟩
+    · have h := hC i pre ch _ _
+        ((LinearClaim.holds_cast (Nat.add_right_comm i 1 c) _ m).mpr hcl)
+      rw [← hwc] at h
+      exact h
+    · change ((f a).history ++ [(pre, ch)]).length + i = K
+      change (f a).history.length + (i + 1) = K at hlen
+      rw [List.length_append, List.length_singleton]
+      omega
+    · intro rest
+      change R.foldMsgs (((f a).history ++ [(pre, ch)]) ++ rest) m₀ = _
+      rw [List.append_assoc, hfold]
+      rfl
+
+omit [Fintype F] [DecidableEq F] in
+/-- An out-of-domain block on no pending claims adds `s` true claims per answer index. -/
+private theorem oodBlock_counted {b : ℕ} {Chal Idx : Type} (P : OutOfDomainSample F b Chal Idx)
+    (s : ℕ) (idx : List Idx) (inv : B.Data → Msg F b → Prop) :
+    PerfectlyComplete (oodBlock (B := B) P s idx) {x | x.1.1 = [] ∧ inv x.1.2 x.2}
+      {x | AllHold x.1.1 x.2 ∧ x.1.1.length = s * idx.length ∧ inv x.1.2 x.2} := by
+  rintro ⟨cls, o⟩ w ⟨hcls, hi⟩ obs hobs
+  dsimp only at hcls hi
+  subst hcls
+  obtain ⟨hok, hhold, -⟩ := oodBlock_perfectlyComplete (B := B) P s idx (fun _ _ => True)
+    ([], o) w ⟨by simp [AllHold], trivial⟩ obs hobs
+  simp only [jointRun, oodBlock, withInputOracles, jointRunAux_challenge, jointRunAux_send,
+    liftUnif_pure, pure_bind, jointRunAux_finish, simulateQ_pure, mem_support_bind_iff,
+    mem_support_pure_iff] at hobs
+  obtain ⟨z, -, rfl⟩ := hobs
+  refine ⟨hok, hhold, ?_, hi⟩
+  simp [oodBlockClaims, oodClaims, List.sum_replicate]
+
+/-- An honest level of the paired schedule records the folds, the samples and the draw. The
+actual claim `a` holds on the folded message, and the folds give the preview claim `cl` the
+weight of the folded actual claim. -/
+private theorem pairedLevel_complete (D : SmoothCosetFftDomain (k + n) F)
+    (D' : SmoothCosetFftDomain (k' + n') F) (s t : ℕ) (cl a : LinearClaim F (k + (k' + c')))
+    (o : B.Data) (m : Msg F (k + (k' + c'))) (hw : cl.weight = a.weight) (ha : a.Holds m) :
+    PerfectlyComplete (pairedLevel (B := B) (k := k) (n := n) (c' := c') D' s t)
+      {x | x = ((cl, o), m)}
+      {y | y.1.2.1 = o ∧ (y.1.1.folds a).claim.Holds y.2 ∧
+        (y.1.1.folds cl).claim.weight = (y.1.1.folds a).claim.weight ∧
+        (y.1.1.folds a).history.length = k ∧
+        y.2 = (Round F n (k' + c')).foldMsgs (y.1.1.folds a).history m ∧
+        AllHold y.1.1.samples y.2 ∧ y.1.1.samples.length = s ∧
+        y.1.2.2 = (foldedCode D' c').interleavedWord k' y.2} := by
+  rintro ⟨cl', o'⟩ m' h
+  cases h
+  refine complete_after (pendingFolds_complete (B := B) (Round F n (k' + c'))
+    (fun j => (FoldingRound.scalar_complete (foldedEncoding D (k' + c')) j).claim) round_weight
+    cl a k (fun d m₀ => d = o ∧ m₀ = m) k) (x := fun b => ⟨b, []⟩)
+    ⟨ha, hw, Nat.zero_add k, m, ⟨rfl, rfl⟩, fun _ => rfl⟩ ?_
+  rintro fs d v ⟨hfa, hfw, hlen, m₀, ⟨hd, hm₀⟩, hv⟩
+  dsimp only at hd hm₀
+  subst d m₀
+  refine complete_after (commit_perfectlyComplete (B := B) (foldedCode D' c') k'
+    (fun y d w => y = fs ∧ d = o ∧ w = v)) ⟨rfl, rfl, rfl⟩ ?_
+  rintro y ⟨d, wd⟩ w ⟨⟨hy, hd, hw'⟩, hwd⟩
+  dsimp only at hy hd hw' hwd
+  subst y d w
+  refine complete_after (oodBlock_counted (B := B.sum (Word F n' k'))
+    (OutOfDomainSample.powMultilinear (D' : Fin (2 ^ (k' + n')) ↪ F) (k' + c')) s [()]
+    (fun d w => d = (o, wd) ∧ w = v)) (x := []) ⟨rfl, rfl, rfl⟩ ?_
+  rintro samples d w ⟨hsh, hsl, hd, hw'⟩
+  dsimp only at hd hw'
+  subst d w
+  intro obs hobs
+  simp only [jointRun, withInputOracles, jointRunAux_challenge, jointRunAux_finish,
+    simulateQ_pure, pure_bind, mem_support_bind_iff, mem_support_pure_iff] at hobs
+  obtain ⟨draw, -, rfl⟩ := hobs
+  exact ⟨rfl, rfl, hfa, hfw, hlen, hv, hsh, hsl.trans (Nat.mul_one s), hwd⟩
+
+/-- The checks, weight and truth of the batched claim of a level, given the read word. -/
+private theorem result_honest (p : Plan F k n c s t) (D : SmoothCosetFftDomain (k + n) F)
+    (cl a : LinearClaim F (k + c)) (w : (Word F n k).Data) (m' : Msg F c)
+    (hcons : (Round F n c).Consistent (fun y => foldedDomain D y) (foldedCode D c)
+      (p.folds a).history w m')
+    (hfa : (p.folds a).claim.Holds m')
+    (hfw : (p.folds cl).claim.weight = (p.folds a).claim.weight)
+    (hlen : (p.folds a).history.length = k) (hsh : AllHold p.samples m')
+    (hsl : p.samples.length = s) :
+    (result p D a w).1.all VerifierCheck.holds = true ∧
+      (result p D a w).2.weight = (p.preview D cl).weight ∧ (result p D a w).2.Holds m' := by
+  obtain ⟨vals, hv⟩ : ∃ vals, vals = (p.state a).positions.map ((foldedCode D c).enc m') :=
+    ⟨_, rfl⟩
+  have hvals : readValues (fun y => foldedDomain D y) (p.state a)
+      (fun i => w ((p.state a).positions.get i)) = vals := by
+    rw [hv, ← List.ofFn_getElem_eq_map]
+    unfold readValues
+    congr 1
+    funext i
+    exact hcons _
+  have hvl : vals.length = t := by
+    rw [hv, List.length_map]
+    exact List.length_ofFn
+  have hclaims : AllHold (p.claims D a vals) m' := by
+    change AllHold (([(p.folds a).claim] ++ p.samples) ++
+      readClaims (foldedCode D c) (p.state a) vals) m'
+    refine (allHold_append _ _ _).mpr ⟨(allHold_append _ _ _).mpr ⟨?_, hsh⟩, ?_⟩
+    · simpa [AllHold] using hfa
+    · rw [hv]
+      unfold readClaims
+      rw [← List.map_prod_left_eq_zip, List.map_map]
+      intro x hx
+      obtain ⟨y, -, rfl⟩ := List.mem_map.mp hx
+      rfl
+  have harity : (p.claims D a vals).length = 1 + s + t := by
+    simp only [Plan.claims, Plan.state, readClaims, List.length_append, List.length_map,
+      List.length_zip, List.length_ofFn, List.length_singleton, hsl, hvl, min_self]
+  have hweight : (batch s t p.seed (p.claims D a vals)).weight = (p.preview D cl).weight := by
+    rw [p.preview_weight D cl vals (by rw [hvl]; exact List.length_ofFn.symm)]
+    apply batch_weight
+    change (((p.folds a).claim :: p.samples) ++
+        readClaims (foldedCode D c) (p.state cl) vals).map LinearClaim.weight =
+      (((p.folds cl).claim :: p.samples) ++
+        readClaims (foldedCode D c) (p.state cl) vals).map LinearClaim.weight
+    rw [List.map_append, List.map_append, List.map_cons, List.map_cons, hfw]
+  dsimp only [result]
+  rw [hvals]
+  refine ⟨?_, hweight, hclaims.combine_nth _⟩
+  simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.true_and, Bool.and_eq_true,
+    decide_eq_true_eq]
+  exact ⟨hlen, harity⟩
+
+/-- The delayed checks of an honest level pass. The batched claim holds on the folded message and
+has the weight of the prover's preview. -/
+private theorem resolve_honest (p : Plan F k n c s t) (D : SmoothCosetFftDomain (k + n) F)
+    (M : OracleMap B (Word F n k)) (pending : VerifierComp (.base B) (LinearClaim F (k + c)))
+    (cl : LinearClaim F (k + c)) (o : B.Data) (m : Msg F (k + c)) (m' : Msg F c)
+    (hchk : (VerifierComp.eval (c := .base B) o pending).1.all VerifierCheck.holds = true)
+    (hword : M.f o = (foldedCode D c).interleavedWord k m)
+    (hfa : (p.folds (VerifierComp.eval (c := .base B) o pending).2).claim.Holds m')
+    (hfw : (p.folds cl).claim.weight =
+      (p.folds (VerifierComp.eval (c := .base B) o pending).2).claim.weight)
+    (hlen : (p.folds (VerifierComp.eval (c := .base B) o pending).2).history.length = k)
+    (hm' : m' = (Round F n c).foldMsgs
+      (p.folds (VerifierComp.eval (c := .base B) o pending).2).history m)
+    (hsh : AllHold p.samples m') (hsl : p.samples.length = s) :
+    (VerifierComp.eval (c := .base B) o (p.resolve D M pending)).1.all
+        VerifierCheck.holds = true ∧
+      (VerifierComp.eval (c := .base B) o (p.resolve D M pending)).2.weight =
+        (p.preview D cl).weight ∧
+      (VerifierComp.eval (c := .base B) o (p.resolve D M pending)).2.Holds m' := by
+  have hcons : (Round F n c).Consistent (fun y => foldedDomain D y) (foldedCode D c)
+      (p.folds (VerifierComp.eval (c := .base B) o pending).2).history (M.f o) m' := by
+    rw [hword, hm']
+    exact FoldingRound.consistent_interleavedWord (Round F n c) (foldedEncoding D c)
+      (FoldingRound.scalar_complete _) _ k (2 ^ c) hlen le_rfl m (rowsSupportLT_two_pow k m)
+  obtain ⟨h1, h2, h3⟩ := result_honest p D cl _ (M.f o) m' hcons hfa hfw hlen hsh hsl
+  rw [eval_resolve]
+  exact ⟨by simp only [logBefore, List.all_append, hchk, h1, Bool.and_self], h2, h3⟩
+
+private theorem closeLow_complete (D : SmoothCosetFftDomain (k + n) F) (t : ℕ)
+    (cl : LinearClaim F c) (f : (Word F n k).Data) (m : Msg F c) (hm : cl.Holds m) :
+    PerfectlyComplete (closeLow (acfy24CloseSpec (c := c) D t)) {x | x = (((cl, m), f), m)}
+      {x | x.1.1.1.Holds x.1.1.2 ∧ x.1.1.2 = x.2} := by
+  rintro ⟨s, o⟩ w h obs hobs
+  cases h
+  simp only [jointRun, closeLow, withInputOracles, jointRunAux_proverUpdate,
+    liftUnif_pure, pure_bind, jointRunAux_finish, mem_support_pure_iff] at hobs
+  subst obs
+  exact ⟨rfl, ((acfy24CloseSpec (c := c) D t).correct_iff _ _).mpr hm, rfl⟩
+
+/-- The reads and checks of the closing stage accept a consistent word and a true folded claim. -/
+private theorem finishClose_complete (D : SmoothCosetFftDomain (k + n) F) (t : ℕ)
+    (pos : Fin t → Fin (2 ^ n)) (fs : FoldStmt (Round F n c) c) (w : (Word F n k).Data)
+    (m : Msg F c) (hcl : fs.claim.Holds m) (hlen : fs.history.length = k)
+    (hcons : (Round F n c).Consistent (fun y => foldedDomain D y) (foldedCode D c)
+      fs.history w m) :
+    ∀ obs ∈ support ((finishClose D t m pos fs).jointRunAux m w true),
+      obs.2.2 = some obs.2.1.1 ∧
+        obs.2.1 ∈ (closeHonestOut (ι := Fin (2 ^ n)) (k := k) (n := c)) := by
+  have hre : (acfy24CloseSpec (c := c) D t).rejoin m = m := by
+    funext i
+    exact dite_eq_left i.isLt
+  refine complete_after (readColumns_counted (Round F n c) (fun y => foldedDomain D y)
+    (foldedCode D c) k (OracleMap.id _) ⟨fs.history, List.ofFn pos, none, []⟩ w m)
+    ⟨rfl, hlen, hcons, by simp [AllHold], by simp⟩ ?_
+  rintro rs d v ⟨hcls, -, hd, hv⟩
+  dsimp only at hd hv
+  subst d v
+  refine complete_after (finalCheck_perfectlyComplete (B := Word F n k) (W := Msg F c)
+    (fun y _ v => y = m ∧ v = m)) (x := (rs.claims, (acfy24CloseSpec (c := c) D t).rejoin m))
+    ⟨by rw [hre]; exact hcls, hre, rfl⟩ ?_
+  rintro msg d v ⟨hm, hv⟩
+  dsimp only at hm hv
+  subst msg v
+  refine complete_after (closeLow_complete D t fs.claim d m hcl) rfl ?_
+  exact fun y d' v hy => closeEnd_perfectlyComplete (O := Word F n k)
+    (acfy24CloseSpec (c := c) D t).terminalMode (acfy24CloseSpec (c := c) D t).tailMode
+    (y, d') v hy
+
+/-- The input of the remaining stages: the delayed checks pass, the actual claim has the weight
+of the preview and holds on the message, and the selected word is the honest word. -/
+private def PendingRel (D : SmoothCosetFftDomain (k + n) F) (M : OracleMap B (Word F n k))
+    (pending : VerifierComp (.base B) (LinearClaim F (k + c))) :
+    Set ((LinearClaim F (k + c) × B.Data) × Msg F (k + c)) :=
+  {x | (VerifierComp.eval (c := .base B) x.1.2 pending).1.all VerifierCheck.holds = true ∧
+    (VerifierComp.eval (c := .base B) x.1.2 pending).2.weight = x.1.1.weight ∧
+    (VerifierComp.eval (c := .base B) x.1.2 pending).2.Holds x.2 ∧
+    M.f x.1.2 = (foldedCode D c).interleavedWord k x.2}
+
+private theorem deferredClose_complete (D : SmoothCosetFftDomain (k + n) F) (t : ℕ)
+    (M : OracleMap B (Word F n k)) (pending : VerifierComp (.base B) (LinearClaim F (k + c))) :
+    PerfectlyComplete (deferredClose D t M pending) (PendingRel D M pending) closeHonestOut := by
+  rintro ⟨cl, o⟩ m ⟨hchk, hwt, hhold, hword⟩
+  dsimp only at hchk hwt hhold hword
+  refine complete_after (pendingFolds_complete (B := B) (Round F n c)
+    (fun j => (FoldingRound.scalar_complete (foldedEncoding D c) j).claim) round_weight cl
+    (VerifierComp.eval (c := .base B) o pending).2 k (fun d m₀ => d = o ∧ m₀ = m) k)
+    (x := fun b => ⟨(acfy24CloseSpec (c := c) D t).initial b, []⟩)
+    ⟨((acfy24CloseSpec (c := c) D t).initial_iff _ m).mpr hhold,
+      initial_weight (acfy24CloseSpec (c := c) D t) hwt.symm, Nat.zero_add k, m, ⟨rfl, rfl⟩,
+      fun _ => rfl⟩ ?_
+  rintro fs d v ⟨hfa, hfw, hlen, m₀, ⟨hd, hm₀⟩, hv⟩
+  dsimp only at hfa hfw hlen hd hm₀ hv
+  subst d m₀ v
+  have hcons : (Round F n c).Consistent (fun y => foldedDomain D y) (foldedCode D c)
+      (fs (VerifierComp.eval (c := .base B) o pending).2).history (M.f o)
+      ((Round F n c).foldMsgs (fs (VerifierComp.eval (c := .base B) o pending).2).history m) := by
+    rw [hword]
+    exact FoldingRound.consistent_interleavedWord (Round F n c) (foldedEncoding D c)
+      (FoldingRound.scalar_complete _) _ k (2 ^ c) hlen le_rfl m (rowsSupportLT_two_pow k m)
+  intro obs hobs
+  simp only [jointRun, jointRunAux_send, jointRunAux_challenge, jointRunAux_verifierRun,
+    jointRunAux_mapBundle, hchk, Bool.and_self, liftUnif_pure, pure_bind, mem_support_bind_iff,
+    support_simulateQ_liftChalMessage, support_simulateQ_liftChalChallenge,
+    mem_support_pure_iff] at hobs
+  obtain ⟨res, ⟨pos, -, res', hres', rfl⟩, rfl⟩ := hobs
+  exact finishClose_complete D t pos _ (M.f o) _ hfa hlen hcons res' hres'
+
+private theorem deferredFrom_complete (P : ACFY24Params F k c n) {B : OracleBundle}
+    (M : OracleMap B (Word F n k)) (pending : VerifierComp (.base B) (LinearClaim F (k + c))) :
+    PerfectlyComplete (deferredFrom P M pending) (PendingRel P.domain M pending)
+      closeHonestOut := by
+  induction P generalizing B with
+  | close D t _ _ => exact deferredClose_complete D t M pending
+  | @level k k' c' n n' D p rest ih =>
+    rw [deferredFrom]
+    rintro ⟨cl, o⟩ m ⟨hchk, hwt, hhold, hword⟩
+    dsimp only at hchk hwt hhold hword
+    refine complete_after (pairedLevel_complete (B := B) (c' := c') D rest.domain p.ood p.queries
+      cl _ o m hwt.symm hhold) rfl ?_
+    rintro plan ⟨o', w⟩ m' ⟨ho', hfa, hfw, hlen, hm', hsh, hsl, hw'⟩
+    dsimp only at ho' hw'
+    subst o' w
+    have hr := resolve_honest plan D M pending cl o m m' hchk hword hfa hfw hlen hm' hsh hsl
+    exact ih (OracleMap.snd B (Word F n' k'))
+      ((plan.resolve D M pending).mapBundle (OracleMap.fst B (Word F n' k')))
+      (plan.preview D cl, (o, _)) m'
+      ⟨by rw [VerifierComp.eval_mapBundle]; exact hr.1,
+        by rw [VerifierComp.eval_mapBundle]; exact hr.2.1,
+        by rw [VerifierComp.eval_mapBundle]; exact hr.2.2, rfl⟩
+
+/-- **Perfect completeness of the paired schedule.** An honest prover whose message satisfies the
+claim and whose oracle is the interleaved word of the message passes every check of
+`deferredWhir`, including the reads after the last draw. The terminal claim holds on the final
+message. The prover forms each batched claim from the weights alone (`Plan.preview_weight`). -/
+theorem deferredWhir_perfectlyComplete (P : ACFY24Params F k c n) :
+    Choreo.PerfectlyComplete (deferredWhir P) (honestRel (foldedCode P.domain c) k (2 ^ c))
+      closeHonestOut := by
+  rintro ⟨cl, o⟩ m ⟨hcl, -, hword⟩
+  exact deferredFrom_complete P (B := Word F n k) (OracleMap.id _) (pure cl) (cl, o) m
+    ⟨rfl, rfl, hcl, hword⟩
+
+end Completeness
 
 end Whir.ACFY24
