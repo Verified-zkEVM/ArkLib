@@ -47,6 +47,9 @@ which is what the candidate-list invariant of a stage lemma uses.
   fix a list of `n` messages before the draw. For a uniform challenge from a nonempty challenge
   space, `P.collisionProbBound n` bounds the probability that two distinct messages of the list
   collide.
+* `Whir.oodAnswer P idx z m`: the honest answer to the challenge `z`, the inner products of the
+  message `m` with the weights of the indices `idx`.
+* `Whir.CoversIdx idx`: every answer index occurs in the list `idx`.
 * `Whir.OutOfDomainSample.ofProductEncoding E`: the univariate sample at a point `y : F`. The
   weight is `E.pointWeight y`, so the answer is `E.evalAt m y`. For the product encodings
   `monomial`, `powMultilinear` and `novelBasis` the samples have the same names in this namespace.
@@ -59,6 +62,8 @@ which is what the candidate-list invariant of a stage lemma uses.
 * `Whir.OutOfDomainSample.CollisionBound.collision_le`: at most
   `choose |L| 2 * maxCollisions` challenges make two distinct members of a finite list `L`
   collide.
+* `Whir.agreeOnWeights_iff_oodAnswer`: if `idx` covers every answer index, two messages agree on
+  the weights of a challenge exactly when their answers at `idx` are equal.
 * `Whir.OutOfDomainSample.block_collisionBound`: a block of `s` samples obeys the collision bound
   with the bound `maxCollisions ^ s`.
 * `Whir.OutOfDomainSample.ofProductEncoding_collisionBound`: the univariate sample obeys the
@@ -163,6 +168,37 @@ theorem CollisionBound.collision_prob_le [DecidableEq F] [Fintype Chal] [Fintype
     (Nat.cast_nonneg _)
 
 end OutOfDomainSample
+
+/-! ### Answers -/
+
+section Answers
+
+variable {F : Type*} [Field F] {c : ℕ} {Chal : Type*} {Idx : Type*}
+
+/-- The honest answer to the challenge `z` at the answer indices `idx`: the inner product of the
+message `m` with the weight of each index of `idx`. -/
+def oodAnswer (P : OutOfDomainSample F c Chal Idx) (idx : List Idx) (z : Chal)
+    (m : Fin (2 ^ c) → F) : Fin idx.length → F :=
+  fun a => (P.weights z (idx.get a)).inner m
+
+/-- Every answer index occurs in the list `idx`. The weights of a sample at the indices of `idx`
+are then all its weights. -/
+def CoversIdx (idx : List Idx) : Prop :=
+  ∀ j, j ∈ idx
+
+/-- **Agreement on the answers is agreement on the weights.** If the list `idx` covers all answer
+indices, two messages have the same inner product with every weight of the challenge `z` exactly
+when they have the same answers at `idx`. -/
+theorem agreeOnWeights_iff_oodAnswer (P : OutOfDomainSample F c Chal Idx) (idx : List Idx)
+    (hidx : CoversIdx idx) (z : Chal) (m m' : Fin (2 ^ c) → F) :
+    AgreeOnWeights (P.weights z) m m' ↔ oodAnswer P idx z m = oodAnswer P idx z m' := by
+  constructor
+  · exact fun h => funext fun i => h (idx.get i)
+  · intro h j
+    obtain ⟨i, rfl⟩ := List.mem_iff_get.mp (hidx j)
+    exact congrFun h i
+
+end Answers
 
 namespace ProductEncoding
 

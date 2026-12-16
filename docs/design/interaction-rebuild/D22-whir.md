@@ -1,9 +1,11 @@
 # D22. The WHIR family: evaluable codes, stages and compositions
 
-**Status:** Decided: the design choices of section 9 are settled. PR 1 of section 8 (#1802) is
-open and implements only the data layer of section 3. The stage scripts, the security layer and
-the instances (sections 4, 5 and 8) are later work.
-**Implemented by:** PR 1 of section 8 for section 3; PRs 2 to 9 of section 8 for the rest.
+**Status:** Decided: the design choices of section 9 are settled. PRs 1, 2, 4 and 8 of section 8
+are merged (#1802, #1817, #1816 and #1818). A stack of open pull requests adds the stage library of
+section 4 (#1824), the candidate-list invariant and the stage lemmas of section 5 (#1826 and
+#1828), the generic level protocol and its security (#1831), and the ACFY24 and binary-affine
+instances (#1832 and #1833).
+**Implemented by:** PR 1 of section 8 for section 3; PRs 2 to 11 of section 8 for the rest.
 **Scope:** One formalization of WHIR (ACFY24, Construction 5.1) on the interaction layer that also
 states the variants deployed in practice: prime-field WHIR over a plain monomial basis, binary-field
 WHIR over the novel basis, affine folds with overflow, and Ligerito. The record fixes the data
@@ -216,19 +218,53 @@ They can share the data layer of section 3.
 | 3 | Stage library of section 4 with `eval_*` lemmas and completeness | 2 |
 | 4 | Out-of-domain collision bounds, sampler miss bounds, batching zero evasion | 1 |
 | 5 | Candidate-list invariant and stage lemmas | 3, 4 |
-| 6 | Instances: ACFY24 with the fiber chart, leanVM, a second binary-field consumer | 5 |
+| 6 | Instances: ACFY24 with the fiber chart, and a generic binary-affine instance | 5 |
 | 7 | Ring switching on the interaction layer | 1 |
 | 8 | Affine mutual-correlated-agreement bound with a free threshold | `main` |
 | 9 | Further instances: Plonky3, the reference crate, OpenVM and Pico, Ligerito and Flock | 5 |
+| 10 | Current leanVM: plain WHIR over the novel basis, at leanVM `c2ca69cb` | 5 |
+| 11 | Plonky3's Boolean `p3-whir`, at Plonky3 `2aa7885e` | 5 |
+
+The binary-affine instance of PR 6 (#1833) is WHIR over a binary field with the affine folds of
+CWYZ26 and the novel basis of LCH14. It is not a model of a deployed system. The closest
+deployed system is the earlier affine leanVM at commit `c2212e53be`. The instance matches it in
+the fold (four scalars, then `(α, β)`), the interleaved lanes, the rate per level, the absence
+of an initial Sum-check and the batching powers. It differs from it in seven points:
+
+- the instance commits the whole folded message, while leanVM sends its high part in the clear;
+- the instance samples out of domain at one field point in the novel basis by default, while
+  leanVM samples the multilinear extension at a point of `E ^ μ` (a level of the instance can
+  choose that multilinear sample);
+- the instance has no Sum-check tail;
+- the instance draws the positions and the batching seed `λ` as two moves and reads the
+  columns between them, while leanVM draws both before the reads;
+- the instance uses one field, while leanVM uses a base field `K` and an extension `E`;
+- the instance does not reindex the bit order (section 9, decision 9);
+- every affine round of the instance has the extra `PUnit` pre-challenge node (section 4).
+
+The two binary-field deliverables that model deployed systems are separate items, each pinned to
+the commit it targets:
+
+- **Current leanVM (PR 10).** leanVM #1160 (commit
+  `c2ca69cbaea2166008c0d869fe8e6061153d3adb`, 13 December 2026) replaced the affine fold by plain
+  WHIR: each fold is a degree-two Sum-check round, the field is a cubic extension with
+  `|E| = 2 ^ 192`, no high part is sent, and only the query grind remains. Its instance is the
+  scalar fold over the novel basis.
+- **Plonky3's Boolean `p3-whir` (PR 11).** The second binary-field system of #1753 is the
+  Boolean variant of `p3-whir` at Plonky3 commit `2aa7885e496e43658acfec9f448113e923a7c394`
+  (26 October 2026), the latest commit that changes `whir/` as of 15 December 2026.
+
+A claim about a deployed system names the commit it targets.
 
 In PR 6 the index-based fold of #1669 becomes the query algorithm of the fiber chart. Each
-instance in PRs 6 and 9 proves that its rescheduled reads, if any, give the same transcript and
-decision as the specified order (section 4), and keeps its folded query domain separate from its
-next commitment domain.
+instance in PRs 6, 9, 10 and 11 proves that its rescheduled reads, if any, give the same
+transcript and decision as the specified order (section 4), and keeps its folded query domain
+separate from its next commitment domain.
 
 Issue #1753 maps onto this plan: its foldable-code items become evaluable codes and folding
-rounds, its linear constraint items PR 1, its out-of-domain and batching items PR 4, and its
-protocol items PRs 3 to 6.
+rounds, its linear constraint items PR 1, its out-of-domain and batching items PR 4, its
+protocol items PRs 3 to 6, and its binary-field deployments PRs 10 and 11. The deployment
+description in #1753 predates the switch of leanVM to plain WHIR.
 
 ## 9. Design decisions
 
