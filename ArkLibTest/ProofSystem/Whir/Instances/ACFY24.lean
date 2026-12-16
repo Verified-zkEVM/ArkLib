@@ -557,6 +557,7 @@ end FullSearch
 #check @acfy24_srKnowledgeSoundnessWithResources
 #check @acfy24_fiatShamir_knowledgeSoundness
 #check @acfy24_fiatShamir_knowledgeSoundnessWithResources
+#check @acfy24_whirSRError_le
 
 end WhirACFY24Test
 
@@ -820,6 +821,13 @@ info: 'Whir.ACFY24.acfy24_fiatShamir_knowledgeSoundnessWithResources' depends on
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.ACFY24.acfy24_fiatShamir_knowledgeSoundnessWithResources
+
+/--
+info: 'Whir.ACFY24.acfy24_whirSRError_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24_whirSRError_le
 
 /--
 info: 'WhirACFY24Test.FullSearch.secure' depends on axioms:

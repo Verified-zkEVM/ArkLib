@@ -114,7 +114,9 @@ decision of the verifier.
 * `Whir.ACFY24.acfy24_rbrKnowledgeSoundness_smooth`: the same statement with the input relation
   read through the chart as membership in the constrained Reed–Solomon code.
 * `Whir.ACFY24.acfy24_whirExtract_eq` identifies the state function's output with `whirExtract`.
-* `Whir.ACFY24.acfy24_fiatShamir_knowledgeSoundness` bounds the error after Fiat–Shamir.
+* `Whir.ACFY24.acfy24_fiatShamir_knowledgeSoundness` bounds the error after Fiat–Shamir by the
+  state-restoration error `whirSRError`, which `Whir.ACFY24.acfy24_whirSRError_le` bounds by `Q`
+  times the largest node error plus `acfy24ErrorSum`.
 * `Whir.ACFY24.acfy24_nonAdaptiveKnowledgeSoundnessWithResources`,
   `Whir.ACFY24.acfy24_srKnowledgeSoundnessWithResources` and
   `Whir.ACFY24.acfy24_fiatShamir_knowledgeSoundnessWithResources` give polynomial bounds on
@@ -988,9 +990,21 @@ theorem acfy24_nonAdaptiveKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACF
   exact whir_nonAdaptiveKnowledgeSoundnessWithResources_le _ _ _
     (acfy24WhirSecurity P h) outputRelation houtRel dec
 
-/-- In the state-restoration game, the extractor has error at most `(Q + m) * e` for every
-query budget `Q` when each node error is at most `e` and each path has at most `m` challenges.
-Its program costs at most `whirMoveBudget (acfy24WhirSpec P) moves` on each completed view. -/
+omit [SampleableType F] in
+/-- **The state-restoration error of ACFY24.** At query budget `Q`, the error `whirSRError` of the
+instance is at most `Q` times the largest node error plus `acfy24ErrorSum P`, which
+`acfy24ErrorSum_le` bounds by the closed form `acfy24ErrorBound P`. -/
+theorem acfy24_whirSRError_le {k c n : ℕ} (P : ACFY24Params F k c n) (Q : ℕ) :
+    whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P) Q ≤
+      Q * (⨆ ch, whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P) ch) +
+        acfy24ErrorSum P :=
+  (whirSRError_le_errorSum _ _ _ Q).trans_eq (by rw [acfy24_whirErrorSum])
+
+/-- **Measured state-restoration knowledge soundness.** In the state-restoration game, the
+extractor has error `whirSRError` at every query budget `Q`: `Q` times the largest node error plus
+the largest sum of node errors along a path, which `acfy24_whirSRError_le` bounds. Its program
+costs at most `whirMoveBudget (acfy24WhirSpec P) (whirMoves (acfy24WhirSpec P))` on each completed
+view. -/
 theorem acfy24_srKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACFY24Params F k c n)
     (h : P.Secure)
     [∀ ch, SampleableType (challengeSpec plainRoles (whirSpec (acfy24WhirSpec P)).toPlain ch)]
@@ -1012,28 +1026,21 @@ theorem acfy24_srKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACFY24Params
       Type}
     {readWitness : ∀ stmt path, ExtractOutput (acfy24WhirSpec P) → DecodedWit → WitOut stmt path}
     (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
-    {e : ℝ≥0∞} {m : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
-    (hε : ∀ ch, whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P) ch ≤ e)
-    (hcount : ∀ path,
-      (challengeNodesOn oracleRoles (whirSpec (acfy24WhirSpec P)) path).card ≤ m)
-    {moves : ℕ} (hmoves : ∀ tr : OracleTranscript (whirSpec (acfy24WhirSpec P)),
-      (completeSpine oracleRoles tr).length ≤ moves) :
+    (hcounts : ∀ key, counts (.inr (.inr key))) :
     (oracleVerifier (acfy24Whir P)).toPlain.srKnowledgeSoundnessWithResources
       (Out := Payload) world counts {z | whirInRel (foldedCode P.domain c) k P.thr z.1 z.2}
       outputRelation statement witness readWitness
       (whirSRExtractor (acfy24WhirSpec P) (acfy24WhirBounds P)
-        (acfy24WhirErrors P).mark (acfy24WhirSecurity P h).terminal world)
-      (fun q => (q + m : ℕ) * e)
+        (acfy24WhirErrors P).mark (acfy24WhirSecurity P h).terminal)
+      (whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P))
       (whirSRProgram (acfy24WhirSpec P) (acfy24WhirBounds P)
         (acfy24WhirErrors P).mark (acfy24WhirSecurity P h).terminal)
-      (fun _ _ => whirMoveBudget (acfy24WhirSpec P) moves) :=
-  whir_srKnowledgeSoundnessWithResources _ _ _ (acfy24WhirSecurity P h)
-    houtRel world hcounts hε hcount hmoves
+      (fun _ _ => whirMoveBudget (acfy24WhirSpec P) (whirMoves (acfy24WhirSpec P))) :=
+  whir_srKnowledgeSoundnessWithResources _ _ _ (acfy24WhirSecurity P h) houtRel world hcounts
 
-/-- **Fiat–Shamir knowledge soundness.** Suppose every node error `whirRbrError` is at most `e`
-and every path meets at most `m` challenges. Then the Fiat–Shamir transform of the plain verifier
-of `acfy24Whir` has one extractor with error `(Q + m) * e` at every budget `Q`. This holds for
-every output relation that implies `whirOutRel`. -/
+/-- **Fiat–Shamir knowledge soundness.** The Fiat–Shamir transform of the plain verifier of
+`acfy24Whir` has one extractor with error `whirSRError` at every query budget `Q`, for every
+output relation that implies `whirOutRel`. `acfy24_whirSRError_le` bounds the error. -/
 theorem acfy24_fiatShamir_knowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k c n)
     (h : P.Secure)
     [∀ ch, SampleableType (challengeSpec plainRoles (whirSpec (acfy24WhirSpec P)).toPlain ch)]
@@ -1052,20 +1059,17 @@ theorem acfy24_fiatShamir_knowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k
         (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec (acfy24WhirSpec P)).toPlain))
         (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
         (ExtractOutput (acfy24WhirSpec P)) DecodedWit)
-    {e : ℝ≥0∞} {m : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
-    (hε : ∀ ch, whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P) ch ≤ e)
-    (hcount : ∀ path,
-      (challengeNodesOn oracleRoles (whirSpec (acfy24WhirSpec P)) path).card ≤ m) :
+    (hcounts : ∀ key, counts (.inr (.inr key))) :
     NARG.Verifier.knowledgeSoundness (oracleVerifier (acfy24Whir P)).toPlain.fiatShamir
       (world.prod (.cached _)) counts {z | whirInRel (foldedCode P.domain c) k P.thr z.1 z.2}
-      outputRelation dec (fun q => (q + m : ℕ) * e) :=
-  whir_fiatShamir_knowledgeSoundness _ _ _ (acfy24WhirSecurity P h) houtRel world dec
-    hcounts hε hcount
+      outputRelation dec
+      (whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P)) :=
+  whir_fiatShamir_knowledgeSoundness _ _ _ (acfy24WhirSecurity P h) houtRel world dec hcounts
 
-/-- If each node error is at most `e` and each path has at most `m` challenges, the Fiat–Shamir
-extractor has error at most `(Q + m) * e` for every query budget `Q`. Given a bound `moves` on
-transcript length, its program charges at most `m` log reads in addition to the WHIR decoding
-budget for `moves` moves. -/
+/-- **Measured Fiat–Shamir knowledge soundness.** The Fiat–Shamir extractor has error
+`whirSRError` at every query budget `Q`. Its program charges at most
+`whirChallenges (acfy24WhirSpec P)` log reads in addition to the WHIR decoding budget for
+`whirMoves (acfy24WhirSpec P)` moves. -/
 theorem acfy24_fiatShamir_knowledgeSoundnessWithResources
     {k c n : ℕ} (P : ACFY24Params F k c n)
     (h : P.Secure)
@@ -1085,24 +1089,20 @@ theorem acfy24_fiatShamir_knowledgeSoundnessWithResources
         (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec (acfy24WhirSpec P)).toPlain))
         (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
         (ExtractOutput (acfy24WhirSpec P)) DecodedWit)
-    {e : ℝ≥0∞} {m : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
-    (hε : ∀ ch, whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P) ch ≤ e)
-    (hcount : ∀ path,
-      (challengeNodesOn oracleRoles (whirSpec (acfy24WhirSpec P)) path).card ≤ m)
-    {moves : ℕ} (hmoves : ∀ tr : OracleTranscript (whirSpec (acfy24WhirSpec P)),
-      (completeSpine oracleRoles tr).length ≤ moves) (readCost : ArithmeticCost) :
+    (hcounts : ∀ key, counts (.inr (.inr key))) (readCost : ArithmeticCost) :
     NARG.Verifier.knowledgeSoundnessWithResources (oracleVerifier (acfy24Whir P)).toPlain.fiatShamir
       (world.prod (.cached _)) counts {z | whirInRel (foldedCode P.domain c) k P.thr z.1 z.2}
       outputRelation dec
       (whirFiatShamirExtractor (acfy24WhirSpec P) (acfy24WhirBounds P)
-        (acfy24WhirErrors P).mark (acfy24WhirSecurity P h).terminal world)
-      (fun q => (q + m : ℕ) * e)
+        (acfy24WhirErrors P).mark (acfy24WhirSecurity P h).terminal)
+      (whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P))
       (FiatShamir.extractorProgram readCost
         (whirSRProgram (acfy24WhirSpec P) (acfy24WhirBounds P)
           (acfy24WhirErrors P).mark (acfy24WhirSecurity P h).terminal))
-      (fun _ _ => m • readCost + whirMoveBudget (acfy24WhirSpec P) moves) :=
+      (fun _ _ => whirChallenges (acfy24WhirSpec P) • readCost +
+        whirMoveBudget (acfy24WhirSpec P) (whirMoves (acfy24WhirSpec P))) :=
   whir_fiatShamir_knowledgeSoundnessWithResources _ _ _ (acfy24WhirSecurity P h)
-    houtRel world dec hcounts hε hcount hmoves readCost
+    houtRel world dec hcounts readCost
 
 end Security
 
