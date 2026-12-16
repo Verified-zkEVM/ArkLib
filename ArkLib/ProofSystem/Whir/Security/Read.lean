@@ -15,8 +15,8 @@ public import ArkLib.ProofSystem.Whir.Stage.Read
 
 After the folding loop and the position stage, the read stage `readColumns R dom C₀ k M` queries
 the old word at the sampled positions, folds each column by the challenges of the loop, and adds
-one claim for each position to the pending claims. The verifier draws no challenge and makes one
-check, that the announced symbols are the folded values.
+one claim for each position to the pending claims. The verifier draws no challenge. It checks the
+length of the history and, if the prover announced symbols, that they are the folded values.
 
 Write `n = k' + c'` for the message bits of the next level. The new word has `k'` row bits and the
 code `C' : EvaluableCode F c' ι'`, with threshold `A'`. The folding round `R` has `n` message bits,

@@ -32,6 +32,7 @@ sample adds claims at its answers, and the batching stage combines them.
 ## Main definitions
 
 * `Whir.oodClaims`, `Whir.oodBlockClaims`: the claims of one answer, and of a block of answers.
+  The honest answer `Whir.oodAnswer` is in `ArkLib/ProofSystem/Whir/OutOfDomainSample.lean`.
 * `Whir.oodBlock`, `Whir.oodStep`, `Whir.oodSeq`: the out-of-domain stages.
 * `Whir.PositionOrder S`: an ordering of the multiset of positions of a sampler.
 * `Whir.positions`: the position stage.
@@ -74,33 +75,10 @@ def oodClaims (P : OutOfDomainSample F n Chal Idx) (idx : List Idx) (z : Chal)
     (ans : Fin idx.length → F) : List (LinearClaim F n) :=
   List.ofFn fun a => ⟨P.weights z (idx.get a), ans a⟩
 
-/-- The honest answer to the challenge `z`: the inner product of every weight of the answer
-indices with the message. -/
-def oodAnswer (P : OutOfDomainSample F n Chal Idx) (idx : List Idx) (z : Chal)
-    (m : Fin (2 ^ n) → F) : Fin idx.length → F :=
-  fun a => (P.weights z (idx.get a)).inner m
-
 /-- The claims of a block of `s` answers, in the order of the challenges. -/
 def oodBlockClaims (P : OutOfDomainSample F n Chal Idx) (s : ℕ) (idx : List Idx)
     (z : Fin s → Chal) (ans : Fin s → Fin idx.length → F) : List (LinearClaim F n) :=
   (List.finRange s).flatMap fun i => oodClaims P idx (z i) (ans i)
-
-/-- Every answer index occurs in the list `idx`. The weights of `P` at the indices of `idx` are
-then all its weights, and agreement on the claims of an answer is agreement of the sample. -/
-def CoversIdx (idx : List Idx) : Prop :=
-  ∀ j, j ∈ idx
-
-/-- **Agreement on the claims of an answer is agreement of the sample.** If the list `idx` covers
-all answer indices, two messages have the same inner product with every weight of the challenge
-`z` exactly when they have the same inner product with the weights of the claims of `idx`. -/
-theorem agreeOnWeights_iff_oodAnswer (P : OutOfDomainSample F n Chal Idx) (idx : List Idx)
-    (hidx : CoversIdx idx) (z : Chal) (m m' : Fin (2 ^ n) → F) :
-    AgreeOnWeights (P.weights z) m m' ↔ oodAnswer P idx z m = oodAnswer P idx z m' := by
-  constructor
-  · exact fun h => funext fun i => h (idx.get i)
-  · intro h j
-    obtain ⟨i, rfl⟩ := List.mem_iff_get.mp (hidx j)
-    exact congrFun h i
 
 /-- **The protocol spec of `oodBlock`**: the verifier draws `s` challenges together, and the prover
 sends one answer for each. -/
@@ -334,18 +312,18 @@ theorem eval_positions {X : Type} {B : OracleBundle} {W : Type} {ι C : Type}
   rfl
 
 /-- **Perfect completeness of `positions`**, for every invariant `inv` of the statement, the oracle
-data and the prover's state. The output positions are the ordered sample of some challenge. -/
+data and the prover's state. The output positions are the ordered sample `O.order ch` of some
+challenge `ch`. As a multiset they are then `S.sample ch`, by `O.sample_eq`. -/
 theorem positions_perfectlyComplete {X : Type} {B : OracleBundle} {W : Type} {ι C : Type}
     {S : PositionSampler ι C} (O : PositionOrder S) (inv : X → B.Data → W → Prop) :
     Choreo.PerfectlyComplete (positions (B := B) (W := W) O)
       {x | inv x.1.1 x.1.2 x.2}
-      {x | inv x.1.1.1 x.1.2 x.2 ∧ ∃ ch, x.1.1.2 = O.order ch ∧
-        (x.1.1.2 : Multiset ι) = S.sample ch} := by
+      {x | inv x.1.1.1 x.1.2 x.2 ∧ ∃ ch, x.1.1.2 = O.order ch} := by
   rintro ⟨x, o⟩ w hi obs hobs
   simp only [jointRun, positions, withInputOracles, jointRunAux_challenge, jointRunAux_finish,
     simulateQ_pure, pure_bind, mem_support_bind_iff, mem_support_pure_iff] at hobs
   obtain ⟨ch, -, rfl⟩ := hobs
-  exact ⟨rfl, hi, ch, rfl, O.sample_eq ch⟩
+  exact ⟨rfl, hi, ch, rfl⟩
 
 /-! ## Batching -/
 

@@ -192,7 +192,7 @@ private theorem no_preimage (ch : F17 × F17) :
     rw [candidate_iff]
     exact ⟨univ, by decide, fun i _ => hfold i⟩) hw
   have hm' : stage.pad (stage.trim m) = m := extendZero_rows_restrict stage.width 1 m hs
-  have he := extendZero_interleavedWord stage.width C1 C2 stage.compatible 1 (stage.trim m)
+  have he := extendZero_interleavedWord C1 C2 stage.compatible 1 (stage.trim m)
   change C2.interleavedWord 1 (stage.pad (stage.trim m)) = _ at he
   rw [hm'] at he
   erw [candidate_iff] at hm

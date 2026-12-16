@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Whir.Protocol.Level
+public import ArkLib.ProofSystem.Whir.Security.Commit
 
 /-!
 # WHIR levels with overflow
@@ -57,28 +58,25 @@ section Width
 
 variable {F : Type} [Field F] {ι : Type} {a b n p D : ℕ}
 
-/-- Increasing the row width in bits makes room for all committed coefficients. -/
-theorem pow_le_of_width (h : n ≤ p) : 2 ^ n ≤ 2 ^ p :=
-  Nat.pow_le_pow_right (by decide) h
-
 /-- Increasing the row width preserves space for the same number of interleaved rows. -/
 theorem width_le_of_le (k : ℕ) (h : n ≤ p) : 2 ^ (k + n) ≤ 2 ^ (k + p) :=
-  pow_le_of_width (Nat.add_le_add_left h k)
+  Nat.pow_le_pow_right Nat.zero_lt_two (Nat.add_le_add_left h k)
 
-/-- Copy the coefficients to a working buffer and fill the remaining entries with zero. -/
-def extendZero (_h : a ≤ b) (v : Fin a → F) (i : Fin b) : F :=
+/-- Copy the coefficients to a working buffer and fill the remaining entries with zero. The
+definition needs no bound: when `b < a` it keeps the first `b` coefficients. -/
+def extendZero (v : Fin a → F) (i : Fin b) : F :=
   if hi : i.val < a then v ⟨i.val, hi⟩ else 0
 
 /-- The committed entries are unchanged by zero extension. -/
 @[simp]
 theorem extendZero_castLE (h : a ≤ b) (v : Fin a → F) (i : Fin a) :
-    extendZero h v (Fin.castLE h i) = v i := by
+    extendZero v (Fin.castLE h i) = v i := by
   exact dite_eq_left i.isLt
 
 /-- Restriction and zero extension recover any vector supported on the first `a` entries. -/
 theorem extendZero_restrict (h : a ≤ b) (v : Fin b → F)
     (hv : ∀ i : Fin b, a ≤ i.val → v i = 0) :
-    extendZero h (v ∘ Fin.castLE h) = v := by
+    extendZero (v ∘ Fin.castLE h) = v := by
   funext i
   unfold extendZero
   split
@@ -87,7 +85,7 @@ theorem extendZero_restrict (h : a ≤ b) (v : Fin b → F)
 
 /-- Only the unpadded entries contribute to the inner product. -/
 theorem extendZero_sum (h : a ≤ b) (v : Fin a → F) (w : Fin b → F) :
-    ∑ i, w i * extendZero h v i = ∑ i, w (Fin.castLE h i) * v i := by
+    ∑ i, w i * extendZero v i = ∑ i, w (Fin.castLE h i) * v i := by
   symm
   refine Fintype.sum_of_injective _ (Fin.castLE_injective h) _ _ ?_ ?_
   · intro i hi
@@ -97,9 +95,8 @@ theorem extendZero_sum (h : a ≤ b) (v : Fin a → F) (w : Fin b → F) :
     rw [extendZero_castLE]
 
 /-- Extending the interleaved table by zeros extends each row by zeros. -/
-theorem rows_extendZero (h : n ≤ p) (k : ℕ) (m : Fin (2 ^ (k + n)) → F)
-    (u : Fin (2 ^ k)) :
-    rows k (extendZero (width_le_of_le k h) m) u = extendZero (pow_le_of_width h) (rows k m u) := by
+theorem rows_extendZero (k : ℕ) (m : Fin (2 ^ (k + n)) → F) (u : Fin (2 ^ k)) :
+    rows k (extendZero (b := 2 ^ (k + p)) m) u = extendZero (rows k m u) := by
   funext w
   by_cases hw : w.val < 2 ^ n
   · have ht := row_index_lt u (⟨w.val, hw⟩ : Fin (2 ^ n))
@@ -110,33 +107,31 @@ theorem rows_extendZero (h : n ≤ p) (k : ℕ) (m : Fin (2 ^ (k + n)) → F)
     simp only [rows, extendZero, dite_eq_right hw, dite_eq_right ht]
 
 /-- A row support bound on a committed message also holds in the working buffer. -/
-theorem extendZero_support {k : ℕ} (h : n ≤ p) (m : Fin (2 ^ (k + n)) → F)
-    (hm : RowsSupportLT k D m) :
-    RowsSupportLT k D (extendZero (width_le_of_le k h) m) := by
+theorem extendZero_support {k : ℕ} (m : Fin (2 ^ (k + n)) → F) (hm : RowsSupportLT k D m) :
+    RowsSupportLT k D (extendZero (b := 2 ^ (k + p)) m) := by
   intro u w hw
-  rw [rows_extendZero h]
+  rw [rows_extendZero]
   unfold extendZero
   split
   · exact hm u _ hw
   · rfl
 
 /-- Row encodings compatible with zero extension give the same interleaved oracle. -/
-theorem extendZero_interleavedWord (h : n ≤ p) (C : EvaluableCode F n ι)
-    (W : EvaluableCode F p ι) (hc : ∀ u, W.enc (extendZero (pow_le_of_width h) u) = C.enc u)
-    (k : ℕ) (m : Fin (2 ^ (k + n)) → F) :
-    W.interleavedWord k (extendZero (width_le_of_le k h) m) = C.interleavedWord k m := by
+theorem extendZero_interleavedWord (C : EvaluableCode F n ι) (W : EvaluableCode F p ι)
+    (hc : ∀ u, W.enc (extendZero u) = C.enc u) (k : ℕ) (m : Fin (2 ^ (k + n)) → F) :
+    W.interleavedWord k (extendZero m) = C.interleavedWord k m := by
   funext x u
   unfold EvaluableCode.interleavedWord
-  rw [rows_extendZero h, hc]
+  rw [rows_extendZero, hc]
 
 /-- The monomial encoding is unchanged when its coefficient table gains trailing zeros. -/
 theorem extendZero_monomial (h : n ≤ p) (dom : ι ↪ F) (m : Fin (2 ^ n) → F) :
-    (ProductEncoding.monomial dom p).toEvaluableCode.enc (extendZero (pow_le_of_width h) m) =
+    (ProductEncoding.monomial dom p).toEvaluableCode.enc (extendZero m) =
       (ProductEncoding.monomial dom n).toEvaluableCode.enc m := by
   funext x
   rw [ProductEncoding.monomial_enc_apply, ProductEncoding.monomial_enc_apply]
   simp_rw [mul_comm _ (dom x ^ _)]
-  exact extendZero_sum (pow_le_of_width h) m fun i => dom x ^ i.val
+  exact extendZero_sum (Nat.pow_le_pow_right Nat.zero_lt_two h) m fun i => dom x ^ i.val
 
 /-- After the last fold, the single row's support is the support of the coefficient table. -/
 theorem support_zero_rows (m : Fin (2 ^ p) → F)
@@ -150,7 +145,7 @@ theorem support_zero_rows (m : Fin (2 ^ p) → F)
 /-- Trimming supported interleaved rows and padding again preserves the message. -/
 theorem extendZero_rows_restrict (h : n ≤ p) (k : ℕ) (v : Fin (2 ^ (k + p)) → F)
     (hv : RowsSupportLT k (2 ^ n) v) :
-    extendZero (width_le_of_le k h) (v ∘ Fin.castLE (width_le_of_le k h)) = v := by
+    extendZero (v ∘ Fin.castLE (width_le_of_le k h)) = v := by
   apply extendZero_restrict
   intro i hi
   have hp : 0 < 2 ^ k := by positivity
@@ -165,8 +160,8 @@ theorem extendZero_rows_restrict (h : n ≤ p) (k : ℕ) (v : Fin (2 ^ (k + p)) 
   exact he ▸ (show v ⟨_, row_index_lt u w⟩ = 0 from hv u w hw)
 
 /-- Padding the supported prefix of the last row gives a supported working message. -/
-theorem extendZero_last (h : a ≤ 2 ^ p) (v : Fin a → F) :
-    RowsSupportLT 0 a (castMsg (Nat.zero_add _).symm (extendZero h v)) := by
+theorem extendZero_last (v : Fin a → F) :
+    RowsSupportLT 0 a (castMsg (Nat.zero_add _).symm (extendZero (b := 2 ^ p) v)) := by
   intro u i hi
   simp [rows, castMsg, extendZero, not_lt.mpr hi]
 
@@ -188,6 +183,7 @@ inductive PaddingMode
   | direct
   /-- Batch the input claim with the zero constraints on the padding. -/
   | randomized
+  deriving DecidableEq
 
 /-- An overflow level works in rows of size `2 ^ p` and transmits exactly `ℓ` coefficients
 beyond the new message. The old commitment only uses the first `2 ^ n` entries per row. -/
@@ -247,7 +243,7 @@ variable (L : OverflowSpec F k k' ℓ C₀ C')
 
 /-- Pad the committed message before folding. The row bits are the low bits of each index. -/
 def OverflowSpec.pad (m : Fin (2 ^ (k + n)) → F) : Fin (2 ^ (k + L.p)) → F :=
-  extendZero (width_le_of_le k L.width) m
+  extendZero m
 
 /-- Restrict an extracted message to the committed width. -/
 def OverflowSpec.trim (v : Fin (2 ^ (k + L.p)) → F) : Fin (2 ^ (k + n)) → F :=
@@ -293,7 +289,7 @@ def OverflowSpec.buffer (m : Fin (2 ^ L.p) → F) : Fin (2 ^ (k' + c') + ℓ) �
 
 /-- Restore the working message from the low witness, clear coefficients and implicit zeros. -/
 def OverflowSpec.rejoin (w : Fin (2 ^ (k' + c')) → F) (high : Fin ℓ → F) : Fin (2 ^ L.p) → F :=
-  extendZero L.size (Fin.append w high)
+  extendZero (Fin.append w high)
 
 /-- The split commitment recovers any folded message supported on the transmitted prefix. -/
 theorem OverflowSpec.rejoin_buffer (m : Fin (2 ^ L.p) → F)
@@ -312,7 +308,7 @@ theorem OverflowSpec.correct_iff (high : Fin ℓ → F) (cl : LinearClaim F L.p)
     (w : Fin (2 ^ (k' + c')) → F) :
     (L.correct high cl).Holds w ↔ cl.Holds (L.rejoin w high) := by
   unfold LinearClaim.Holds EvaluableWeight.inner rejoin
-  rw [extendZero_sum, Fin.sum_univ_add]
+  rw [extendZero_sum L.size, Fin.sum_univ_add]
   simp only [correct, EvaluableWeight.dense, buffer, lowPart, highPart, Function.comp_apply,
     Fin.append_left, Fin.append_right, eq_sub_iff_add_eq]
 
@@ -377,7 +373,7 @@ def overflowRead (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) :
     input st, oracles o
     verifier runs cols := VerifierComp.ofFn st.positions.length fun i =>
       VerifierComp.query ((OracleMap.fst (wordSlot F ι k).bundle _).comp o) (st.positions.get i)
-    verifier checks "expected symbols" : AnnouncedOk st.expected
+    verifier runs _ := checkAnnounced st.expected
       (List.ofFn fun i => L.value fs high (st.positions.get i) (cols i))
     output ⟨st.history, st.positions, st.expected,
       st.claims ++ L.claims fs high st.positions cols⟩, oracles o
@@ -386,13 +382,13 @@ def overflowRead (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) :
 theorem eval_overflowRead (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) (st : ReadStmt L.lowR)
     (o : (readOracles F ι ι' k k').Data) :
     (overflowRead L fs high st).eval o ⟨⟩ =
-      ([⟨"expected symbols", decide (AnnouncedOk st.expected (List.ofFn fun i =>
-        L.value fs high (st.positions.get i) (o.1 (st.positions.get i))))⟩],
+      (announcedChecks st.expected (List.ofFn fun i =>
+        L.value fs high (st.positions.get i) (o.1 (st.positions.get i))),
         ⟨st.history, st.positions, st.expected,
           st.claims ++ L.claims fs high st.positions (o.1 ∘ st.positions.get)⟩, o) := by
   simp only [overflowRead, withInputOracles, Choreo.eval, VerifierComp.eval_monadBind]
   rw [VerifierComp.eval_ofFn_of_checks_eq_nil _ _ _ fun _ => rfl]
-  simp only [VerifierComp.eval_check, VerifierComp.eval_query, VerifierComp.eval_monadPure,
+  simp only [VerifierComp.eval_query, VerifierComp.eval_monadPure, eval_checkAnnounced,
     List.nil_append, List.append_nil]
   rfl
 
@@ -511,7 +507,7 @@ def overflowStep : OracleScript (LinearClaim F (k + n)) (wordSlot F ι k).bundle
 next level and batching schedule have room for all low coefficients and claims. -/
 structure OverflowComplete (D D' : ℕ) : Prop where
   /-- The working encoding agrees with the committed encoding on padded rows. -/
-  encoding : ∀ u, L.E.toEvaluableCode.enc (extendZero (pow_le_of_width L.width) u) = C₀.enc u
+  encoding : ∀ u, L.E.toEvaluableCode.enc (extendZero u) = C₀.enc u
   /-- Completeness of each working fold. -/
   complete : ∀ j, L.R.Complete L.E j
   /-- The prover transmits every possibly nonzero coefficient. -/
@@ -569,13 +565,18 @@ private theorem overflowRead_honest (fs : FoldStmt L.R L.p) (high : Fin ℓ → 
     cases h : st.expected with
     | none => trivial
     | some syms => exact ha _ h
-  rw [heq, decide_eq_true hok] at he
+  have hall : (announcedChecks st.expected (st.positions.map (L.lowCode.enc w))).all
+      VerifierCheck.holds = true := by
+    rw [announcedChecks_all_holds, decide_eq_true hok]
+  rw [heq] at he
   simp only [overflowRead, withInputOracles, Choreo.eval, Prod.mk.injEq] at he
   simp only [jointRun, overflowRead, withInputOracles, jointRunAux_finish, mem_support_pure_iff]
     at ho
   subst obs
   rw [he.1, he.2.1]
-  refine ⟨rfl, (allHold_append _ _ _).mpr ⟨hv, ?_⟩, ?_, rfl, rfl⟩
+  refine ⟨?_, (allHold_append _ _ _).mpr ⟨hv, ?_⟩, ?_, rfl, rfl⟩
+  · rw [hall]
+    rfl
   · exact (L.claims_iff _ _ _ _ _).mpr fun y _ => hc y
   · simp [OverflowSpec.claims]
 
@@ -584,48 +585,51 @@ certifies the corresponding low claim on the next committed word. -/
 theorem overflowStep_perfectlyComplete {D D' : ℕ} (h : OverflowComplete L D D') :
     PerfectlyComplete (overflowStep L) (honestRel C₀ k D) (honestRel C' k' D') := by
   rintro ⟨cl, o⟩ m ⟨hc, hr, ho⟩
-  refine complete_after (overflowPad_honest L cl o m) rfl ?_
+  refine PerfectlyComplete.bind_at (overflowPad_honest L cl o m) rfl ?_
   rintro s a v he
   cases he
   have htrim : L.trim (L.pad m) = m := by
     funext i
     exact extendZero_castLE _ _ _
-  refine complete_after (prepareFold_honest L L.padding cl o (L.pad m))
+  refine PerfectlyComplete.bind_at (prepareFold_honest L L.padding cl o (L.pad m))
     ⟨rfl, (L.padClaims_iff cl (L.pad m)).mpr (by rw [htrim]; exact ⟨hc, rfl⟩)⟩ ?_
   rintro cb a v ⟨hcb, rfl, rfl⟩
-  refine complete_after (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
+  refine PerfectlyComplete.bind_at
+      (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
     L.R L.E h.complete k D (h.headroom.trans L.size) id (fun _ => True)) (x := ⟨cb, []⟩)
-    ⟨hcb, extendZero_support L.width m hr, rfl, ?_, trivial⟩ ?_
-  · exact ho.trans (extendZero_interleavedWord L.width _ _ h.encoding k m).symm
+    ⟨hcb, extendZero_support m hr, rfl, ?_, trivial⟩ ?_
+  · exact ho.trans (extendZero_interleavedWord _ _ h.encoding k m).symm
   rintro fs f w ⟨hcl, hw, -, hf, -⟩
   have hre := L.rejoin_buffer w (fun i hi => support_zero_rows w hw i (h.headroom.trans hi))
-  refine complete_after (overflowBuffer_honest L fs f w) rfl ?_
+  refine PerfectlyComplete.bind_at (overflowBuffer_honest L fs f w) rfl ?_
   rintro s a v he
   cases he
-  refine complete_after (commitOverflow_perfectlyComplete (B := (wordSlot F ι k).bundle)
+  refine PerfectlyComplete.bind_at (commitOverflow_perfectlyComplete (B := (wordSlot F ι k).bundle)
     C' k' ℓ (fun x d v => x = fs ∧ d = f ∧ v = L.buffer w)) ⟨rfl, rfl, rfl⟩ ?_
   rintro ⟨s, high⟩ ⟨a, g⟩ v ⟨buf, ⟨hs, ha, hb⟩, hg, hh, hv⟩
   dsimp only at hs ha hb hg hh hv
   subst s a buf high v
   let low := lowPart (L.buffer w)
   let hi := highPart (L.buffer w)
-  refine complete_after (oodStage_counted (B := readOracles F ι ι' k k') L.ood L.oodIdx
+  refine PerfectlyComplete.bind_at (oodStage_counted (B := readOracles F ι ι' k k') L.ood L.oodIdx
     L.oodMode (L.start fs hi) (f, g) low) ⟨rfl, (L.correct_iff _ _ _).mpr ?_⟩ ?_
   · exact hre.symm ▸ hcl
   rintro st d v ⟨hhold, hlen, -, hd, hv⟩
   dsimp only at hd hv hhold hlen
   subst d v
-  refine complete_after (positions_perfectlyComplete (B := readOracles F ι ι' k k') L.order
+  refine PerfectlyComplete.bind_at
+      (positions_perfectlyComplete (B := readOracles F ι ι' k k') L.order
     (fun x d v => x = st ∧ d = (f, g) ∧ v = low)) ⟨rfl, rfl, rfl⟩ ?_
-  rintro ⟨st', pos⟩ d v ⟨⟨hs, hd, hv⟩, ch, hpos, -⟩
+  rintro ⟨st', pos⟩ d v ⟨⟨hs, hd, hv⟩, ch, hpos⟩
   dsimp only at hs hd hv hpos
   subst st' d v pos
-  refine complete_after (replyStage_honest (B := readOracles F ι ι' k k') L.lowCode L.replyMode
+  refine PerfectlyComplete.bind_at
+      (replyStage_honest (B := readOracles F ι ι' k k') L.lowCode L.replyMode
     st (L.order.order ch) (f, g) low) rfl ?_
   rintro rs d v ⟨heq, hpos, -, hann, hd, hv⟩
   dsimp only at hd hv heq hpos hann
   subst d v
-  refine complete_after (overflowRead_honest L fs hi rs (f, g) low ?_ hann)
+  refine PerfectlyComplete.bind_at (overflowRead_honest L fs hi rs (f, g) low ?_ hann)
     ⟨rfl, by rw [heq]; exact hhold⟩ ?_
   · intro y
     apply (L.value_iff _ _ _ _ _).mpr

@@ -26,13 +26,9 @@ open Whir Interactive Interactive.Choreo OracleComp
 
 private instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 
--- With one position retained, each recursive branch can stop at the forced suffix.
-/-- info: 20 -/
-#guard_msgs in
-#eval (sublistsLenPruned 19 (List.range 20)).length
-
--- Three points each require two factor lookups, four additions and twelve multiplications.
-/-- info: ([3, 11, 13, 8], 6, 12, 36) -/
+-- Three points each require two factor lookups, four additions and eight multiplications: four
+-- for the bit factors and one for each of the four products of two factors.
+/-- info: ([3, 11, 13, 8], 6, 12, 24) -/
 #guard_msgs in
 #eval
   let dom : Fin 3 ↪ ZMod 17 := ⟨fun i => i.val, by decide⟩
@@ -67,8 +63,11 @@ def recover (D : ℕ) : List (ZMod 17) :=
 
 -- Corrupt one of the first five columns while preserving its fold. All five trials run
 -- four pivots each. Only the trial discarding the corruption recovers the supported rows.
--- The 914 ticks cover 34 factor lookups, 5 * 24 input reads and 20 * 38 solver steps.
-/-- info: ([0, 0, 1, 0, 0, 0, 0, 0], 20, 1940, 914, 2094) -/
+-- The level builds the weight table before the round, so the round charges no factor lookup.
+-- The 880 ticks cover 5 * 24 input reads and 20 * 38 solver steps.
+-- The solver budget charges one inversion and 38 ticks per pivot, so the inversion and metadata
+-- budgets are exact here.
+/-- info: ([0, 0, 1, 0, 0, 0, 0, 0], 20, 20, 880, 880) -/
 #guard_msgs in
 #eval
   let dom : Fin 17 ↪ ZMod 17 := ⟨fun i => i.val, by decide⟩
@@ -76,10 +75,17 @@ def recover (D : ℕ) : List (ZMod 17) :=
   let R := FoldingRound.affine (ZMod 17) (Fin 17) 2 (MulX.monomial _ _)
   let f := fun i => if i = 2 then ![dom i + 1, -dom i] else ![dom i, 0]
   let p := CandidateSearch.supportedProgram (j := 0) f 17 R E ⟨⟩ (0, 1) 2
-  let v := p.program.view ![0, 0, 1, 0]
+  let W : CandidateSearch.Weights E := ⟨_, rfl⟩
+  let v := p.program.view (W, ![0, 0, 1, 0])
   let result := (simulateQ ((p.program.queryImpl v).withAddCost p.program.cost)
     (p.program.program v)).runAdd
-  (List.ofFn result.1, result.2 .inv, p.budget .inv, result.2 .metadata, p.budget .metadata)
+  (List.ofFn result.1.2, result.2 .inv, p.budget .inv, result.2 .metadata, p.budget .metadata)
+
+/-- Two rounds of a level share one weight table. -/
+example (loss d c : ℕ) (b : Bool) :
+    foldExtractCost loss d c b 2 = d • CandidateSearch.weightRowCost c +
+      (CandidateSearch.roundCost loss d 0 c b + CandidateSearch.roundCost loss d 1 c b) := by
+  simp [foldExtractCost, foldSearchCost]
 
 end WhirProtocolTest.Supported
 
@@ -147,11 +153,18 @@ info: 'Whir.CandidateSearch.roundCost_le' depends on axioms:
 #print axioms Whir.CandidateSearch.roundCost_le
 
 /--
-info: 'Whir.sublistsLenPruned_eq_sublistsLen' depends on axioms:
+info: 'Whir.supportedLoopTableProgram_budget' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.sublistsLenPruned_eq_sublistsLen
+#print axioms Whir.supportedLoopTableProgram_budget
+
+/--
+info: 'Whir.foldLoopTableProgram_budget' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.foldLoopTableProgram_budget
 
 /--
 info: 'Whir.CandidateSearch.weightTableProgram_cost' depends on axioms:

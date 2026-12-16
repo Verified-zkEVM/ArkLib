@@ -18,6 +18,7 @@ positions of the last word and checks the claims directly.
 
 * The honest prover runs against the verifier (`Choreo.oracleReduction`) and the verifier accepts.
 * A false input claim is rejected, and so is a transcript whose final message is changed.
+* `whir17_complete` proves the completeness hypotheses `WhirComplete` of this protocol.
 * The six-point run exercises `levelExtract` and `whirExtract` by decoding all eight entries.
 * A second instance proves `WhirSecurity` and `whirErrorSum < 1` on a one-point domain. The
   state function, straight-line extractor and program recover a two-entry message there.
@@ -209,6 +210,45 @@ def honestFinal : Fin (2 ^ 1) → F17 :=
     ((whir whir17 cl8).eval word8 (withFinalMessage msg)).1.all (·.holds)
   (chk honestFinal, chk (honestFinal + fun _ => 1))
 
+/-! ## Completeness -/
+
+/-- The level of `whir17` maps rows of four coefficients to rows of two, and its four claims fit
+the arity. -/
+theorem level17_complete : LevelComplete level17 4 2 where
+  encoding := ⟨ProductEncoding.monomial dom17 2, rfl, rfl, FoldingRound.scalar_complete _⟩
+  headroom := le_rfl
+  rows _ _ := rowsSupportLT_two_pow (c := 1) 1 _
+  arity ch := by
+    change 1 + 0 * 1 + (List.ofFn ch).length ≤ 4
+    simp
+
+/-- The closing stage of `whir17` is complete on rows of two coefficients. -/
+private theorem close17_complete : CloseComplete close17 2 :=
+  ⟨⟨ProductEncoding.monomial dom17 1, rfl, rfl, FoldingRound.scalar_complete _⟩, le_rfl,
+    by intro h; cases h⟩
+
+/-- `whir17` is complete on every message, since every row has four coefficients. -/
+theorem whir17_complete : WhirComplete whir17 4 :=
+  ⟨2, ⟨2, level17_complete, rfl⟩, close17_complete⟩
+
+/-- The composed completeness theorem applies to `whir17`. -/
+example : PerfectlyComplete (whir whir17) (honestRel C2 1 4) closeHonestOut :=
+  whir_perfectlyComplete whir17 whir17_complete
+
+/--
+info: 'WhirProtocolTest.whir17_complete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms whir17_complete
+
+/--
+info: 'WhirProtocolTest.level17_complete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms level17_complete
+
 /-! ## Extraction -/
 
 /-- The six-point search uses threshold `6` on both words. -/
@@ -346,7 +386,7 @@ info: 'WhirProtocolTest.terminal17' depends on axioms:
   decide ((p (cl8, word8) (run17 cl8).1).run () = some m8)
 
 -- Each round solves one system. The level has width four and the closing stage has width two.
-/-- info: (6526, 5026, 4738, 5938, 5184) -/
+/-- info: (2656, 484, 50, 1200, 2306) -/
 #guard_msgs in
 #eval
   let cost := whirExtractCostBound whir17 (run17 cl8).1
@@ -558,12 +598,6 @@ def word : (wordSlot F17 D.carrier 1).bundle.Data := code.interleavedWord 1 mess
 def claim : LinearClaim F17 (1 + 0) :=
   ⟨EvaluableWeight.eq ![3], (EvaluableWeight.eq ![3]).inner message⟩
 
-/-- The fixed-count constructor selects exactly two independent coefficients. -/
-example : (level.withFamily (Ch := fun t => Fin t → F17) (BatchSchedule.independent F17)
-    2 (fun _ => rfl)).val.ArityFits :=
-  (level.withFamily (Ch := fun t => Fin t → F17) (BatchSchedule.independent F17)
-    2 (fun _ => rfl)).property
-
 /-- The honest prover and verifier use the same deterministic coins as the six-point run. -/
 def transcript : OracleTranscript (whirSpec config) :=
   let draw : QueryImpl (challengeSpec oracleRoles (whirSpec config)) Id :=
@@ -591,6 +625,12 @@ def transcript : OracleTranscript (whirSpec config) :=
   (decide (state.extractAlong x transcript () = some message),
     decide (Id.run (simulateQ coins17 (extract x transcript ()).run) = some message),
     decide ((prog x transcript).run () = some message))
+
+-- The transcript has `whirMoves config` moves, and every path meets `whirChallenges config`
+-- challenges.
+/-- info: (8, 8, 5) -/
+#guard_msgs in
+#eval ((completeSpine oracleRoles transcript).length, whirMoves config, whirChallenges config)
 
 /-- The scalar joint estimate uses a positive cutoff and a fractional miss bound. -/
 noncomputable def fractional : WhirErrors
@@ -904,7 +944,9 @@ info: 'Whir.levelStep_knowledgeTerminal' depends on axioms:
 #check @whir_nonAdaptiveKnowledgeSoundnessWithResources
 #check @whir_nonAdaptiveKnowledgeSoundnessWithResources_le
 #check @whir_srKnowledgeSoundness
+#check @whir_srKnowledgeSoundness_uniform
 #check @whir_fiatShamir_knowledgeSoundness
+#check @whir_fiatShamir_knowledgeSoundness_uniform
 
 /--
 info: 'Whir.levelStep_perfectlyComplete' depends on axioms:
@@ -1222,41 +1264,6 @@ info: 'Whir.budgetAtMost_whirMeasuredStages' depends on axioms:
 #print axioms Whir.budgetAtMost_whirMeasuredStages
 
 /--
-info: 'Whir.plainBad_occurs' depends on axioms:
-[propext]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.plainBad_occurs
-
-/--
-info: 'Whir.plainBad_bounded' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.plainBad_bounded
-
-/--
-info: 'Whir.whirPlain_terminal' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.whirPlain_terminal
-
-/--
-info: 'Whir.whirPlainKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.whirPlainKnowledgeStateFunction_extractAlong
-
-/--
-info: 'Whir.whirPlainKnowledgeStateFunction_locallyBounded' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.whirPlainKnowledgeStateFunction_locallyBounded
-
-/--
 info: 'Whir.run_whirSRExtractor' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
@@ -1290,6 +1297,55 @@ info: 'Whir.whir_fiatShamir_knowledgeSoundnessWith' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.whir_fiatShamir_knowledgeSoundnessWith
+
+/--
+info: 'Whir.length_completeSpine_le_whirMoves' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.length_completeSpine_le_whirMoves
+
+/--
+info: 'Whir.card_challengeNodesOn_le_whirChallenges' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.card_challengeNodesOn_le_whirChallenges
+
+/--
+info: 'Whir.whirSRError_le_uniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whirSRError_le_uniform
+
+/--
+info: 'Whir.whirSRError_le_errorSum' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whirSRError_le_errorSum
+
+/--
+info: 'Whir.whirSRError_zero_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whirSRError_zero_le
+
+/--
+info: 'Whir.whir_srKnowledgeSoundness_uniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whir_srKnowledgeSoundness_uniform
+
+/--
+info: 'Whir.whir_fiatShamir_knowledgeSoundness_uniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.whir_fiatShamir_knowledgeSoundness_uniform
 
 /-! ## Padded read claims and a one-round Sum-check tail -/
 
