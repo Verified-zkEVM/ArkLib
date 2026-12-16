@@ -140,18 +140,18 @@ info: 'Whir.foldTo_cons' depends on axioms:
 #print axioms Whir.foldTo_cons
 
 /--
-info: 'Whir.split_stages' depends on axioms:
+info: 'Interactive.Generic.Transcript.append_split' depends on axioms:
 [propext]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.split_stages
+#print axioms Interactive.Generic.Transcript.append_split
 
 /--
-info: 'Whir.boundedUniform_append' depends on axioms:
+info: 'Interactive.Choreo.bounded_append_uniform' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.boundedUniform_append
+#print axioms Interactive.Choreo.bounded_append_uniform
 
 /--
 info: 'Interactive.Choreo.Public.oracleAccepts_claim' depends on axioms:
