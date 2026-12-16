@@ -617,6 +617,13 @@ info: 'Whir.FoldingRound.consistent_interleavedWord' depends on axioms:
 #print axioms Whir.FoldingRound.consistent_interleavedWord
 
 /--
+info: 'Whir.scalarFoldValue_eq_omitCoeff_one' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.scalarFoldValue_eq_omitCoeff_one
+
+/--
 info: 'Whir.FoldingRound.scalar_foldList' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/

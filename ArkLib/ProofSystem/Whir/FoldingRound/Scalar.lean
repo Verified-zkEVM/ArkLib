@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Whir.FoldingRound
+public import ArkLib.ProofSystem.Sumcheck.Codec
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.Interleaved
 import ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.FullAgreement
@@ -26,7 +27,10 @@ It is a quadratic in `r` with coefficients `a = ⟨W₀, m₀⟩`, `b = ⟨W₀,
 `σ - a = ⟨W₁, m₁⟩`:
 `(1 - r)² a + r (1 - r) b + r² (σ - a)`.
 The round message is the pair `(a, b)`, the two free coefficients of a Sum-check round
-polynomial of degree two.
+polynomial of degree two. The round polynomial is `a + (b - 2a) X + (σ - b) X²`, and the pair
+`(a, σ - b)` is its message under the codec `Codec.omitCoeff 1` of the Boolean rule
+(`scalarFoldValue_eq_omitCoeff_one`). The codecs are designed in
+`docs/design/interaction-rebuild/D21-sumcheck-codecs.md` (D21).
 
 Folding by a history of challenges `α`, oldest first, is folding by `α` in the data layer:
 `foldList` is `Whir.foldColumn α` and `foldMsgs` is `Whir.foldRows α`. The consistency of the
@@ -51,6 +55,8 @@ on those positions. At an exceptional challenge the implication can fail. For on
 
 ## Main statements
 
+* `Whir.scalarFoldValue_eq_omitCoeff_one`: the round message `(a, b)` is the `omitCoeff 1`
+  message `(a, σ - b)` of the Boolean rule.
 * `Whir.FoldingRound.scalar_complete`: the completeness identity, with headroom and claims.
 * `Whir.FoldingRound.scalar_claimSoundness`: the claim-root bound at degree two.
 * `Whir.FoldingRound.scalar_mcaBound`: the mutual-correlated-agreement bound with the interleaved
@@ -94,6 +100,30 @@ variable {F : Type u} [Field F] {ι : Type*} {c : ℕ}
 `(a, b)`: `(1 - r)² a + r (1 - r) b + r² (σ - a)`. -/
 def scalarFoldValue (σ r a b : F) : F :=
   (1 - r) ^ 2 * a + r * (1 - r) * b + r ^ 2 * (σ - a)
+
+section OmitCoeff
+
+open Sumcheck Sumcheck.Impl.Representation
+
+/-- **The scalar round message in the Sum-check codec `omitCoeff 1` of D21.** The round message
+`(a, b)` maps to the `omitCoeff 1` message `(a, σ - b)` of the Boolean rule: the coefficients of
+`X ^ 0` and `X ^ 2` of the round polynomial `a + (b - 2a) X + (σ - b) X²`. From the claim `σ`, the
+verifier of that codec recovers the coefficient `b - 2a` of `X`, and the decoded polynomial takes
+the value `scalarFoldValue σ r a b` at `r`. For each `σ` the map `(a, b) ↦ (a, σ - b)` is a
+bijection. The rounds of this file keep the pair `(a, b)` on the wire. -/
+theorem scalarFoldValue_eq_omitCoeff_one {F : Type} [Field F] [DecidableEq F] (σ r a b : F) :
+    evaluate F 2
+        ((Codec.omitCoeff (1 : Fin 3)).decode (Rule.grid ![(0 : F), 1]) σ ![a, σ - b]) r =
+      scalarFoldValue σ r a b := by
+  have e0 (x : F) : Fin.insertNth (α := fun _ : Fin 3 => F) 1 x ![a, σ - b] 0 = a := rfl
+  have e1 (x : F) : Fin.insertNth (α := fun _ : Fin 3 => F) 1 x ![a, σ - b] 1 = x := by
+    simp
+  have e2 (x : F) : Fin.insertNth (α := fun _ : Fin 3 => F) 1 x ![a, σ - b] 2 = σ - b := rfl
+  rw [Codec.omitCoeff_decode, evaluate_ofFn, Fin.sum_univ_three, e0, e1, e2]
+  simp [Rule.coeffWeight_grid, Fin.sum_univ_two, scalarFoldValue, Fin.succAbove]
+  ring
+
+end OmitCoeff
 
 /-- The challenge `α` is exceptional for the interleaved scalar combiner at loss `s` because of
 `P`.
