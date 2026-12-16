@@ -510,7 +510,7 @@ theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode 
   cases he
   refine complete_after (positions_perfectlyComplete (B := (wordSlot F ι k).bundle) S.order
     (fun x d v => x = (fs, w) ∧ d = f ∧ v = w)) ⟨rfl, rfl, rfl⟩ ?_
-  rintro ⟨fm, pos⟩ d v ⟨⟨hs, hd, hv⟩, ch, hpos, -⟩
+  rintro ⟨fm, pos⟩ d v ⟨⟨hs, hd, hv⟩, ch, hpos⟩
   dsimp only at hs hd hv hpos
   subst fm d v pos
   refine complete_after (readColumns_counted S.R S.dom S.work k (OracleMap.id _)

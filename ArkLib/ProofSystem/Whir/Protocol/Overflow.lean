@@ -622,7 +622,7 @@ theorem overflowStep_perfectlyComplete {D D' : ℕ} (h : OverflowComplete L D D'
   subst d v
   refine complete_after (positions_perfectlyComplete (B := readOracles F ι ι' k k') L.order
     (fun x d v => x = st ∧ d = (f, g) ∧ v = low)) ⟨rfl, rfl, rfl⟩ ?_
-  rintro ⟨st', pos⟩ d v ⟨⟨hs, hd, hv⟩, ch, hpos, -⟩
+  rintro ⟨st', pos⟩ d v ⟨⟨hs, hd, hv⟩, ch, hpos⟩
   dsimp only at hs hd hv hpos
   subst st' d v pos
   refine complete_after (replyStage_honest (B := readOracles F ι ι' k k') L.lowCode L.replyMode

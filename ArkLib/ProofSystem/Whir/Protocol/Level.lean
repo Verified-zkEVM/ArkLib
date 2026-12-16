@@ -509,7 +509,7 @@ theorem levelStep_perfectlyComplete (L : LevelSpec F k k' C₀ C') {D D' : ℕ}
   refine complete_after (positions_perfectlyComplete (B := (wordSlot F ι k).bundle.sum
     (wordSlot F ι' k').bundle) L.order (fun x d v => x = st ∧ d = (f', g) ∧ v = w'))
     ⟨rfl, rfl, rfl⟩ ?_
-  rintro ⟨st', pos⟩ d v ⟨⟨hst, hd, hv⟩, ch, hpos, -⟩
+  rintro ⟨st', pos⟩ d v ⟨⟨hst, hd, hv⟩, ch, hpos⟩
   dsimp only at hst hd hv hpos
   subst st' d v pos
   refine complete_after (replyStage_honest (B := (wordSlot F ι k).bundle.sum
