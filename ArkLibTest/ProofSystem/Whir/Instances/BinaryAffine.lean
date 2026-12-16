@@ -27,10 +27,15 @@ two positions, removes duplicates, then checks the resulting claims in a batch.
   drops the top term otherwise.
 * For both affine modes, the honest prover runs against the verifier and the verifier accepts. A
   false input claim is rejected, and so is a transcript whose final message is changed.
+* The levels need headroom: on a message with a row of the full degree `3`, the verifier rejects
+  the honest prover in both modes for some coins, and the completeness hypotheses fail.
+* With the multilinear out-of-domain sample at the level, the honest run is accepted and a false
+  claim is rejected.
 * With distinct queries, changing either entry of a sampled column or the out-of-domain
   answer makes the affine verifier reject.
 * The rescheduled level `levelStepDeferredRead` makes the same checks and outputs the same claim as
-  `levelStep` on the honest transcript of the level.
+  `levelStep` on the honest transcript of the level. `levelStepDeferredRead_decision` proves that
+  it makes the same decision on every transcript.
 * Both `binaryAffineExtract` and `whirExtract` recover the message from an honest transcript.
   The affine decoder tolerates one corrupted column among the first five folded agreements.
 * `whirExtractCostBound` counts the arithmetic operations and reads for the level.
@@ -42,6 +47,7 @@ two positions, removes duplicates, then checks the resulting claims in a batch.
 ## Main statements
 
 * `shortSecure` certifies the closing fold used in the state function test.
+* `params_not_complete`: the completeness hypotheses fail for rows of full degree.
 * `secure256` proves `BinaryAffineSecure` and `binaryAffineErrorSum < 1` for the same
   equal-degree closing fold over GF(256) with three draws and a batched check.
 * The main theorems depend only on standard axioms.
@@ -273,17 +279,84 @@ def honestFinal : Fin (2 ^ 2) → G16 :=
     ((binaryAffineWhir (params .affine) cl8).eval word8 (withFinalMessage m)).1.all (·.holds)
   (chk honestFinal, chk (honestFinal + fun _ => 1))
 
+/-! ## The multilinear out-of-domain sample -/
+
+/-- The protocol of `params mode` with the multilinear out-of-domain sample at its level. -/
+def paramsEq (mode : AffineMode) : BinaryAffineParams G16 1 N16 where
+  kf := 0
+  nf := 2
+  Nf := N8
+  levels := .cons (N₀ := N16) (N₁ := N8) mode { cfgLevel with oodKind := .multilinear } (.nil N8)
+  closeMode := .affine
+  close := cfgClose
+
+/-- The challenges of `paramsEq mode`, drawn from the coins `verifierCoins` as in `chal`. -/
+def chalEq (mode : AffineMode) :
+    QueryImpl (challengeSpec oracleRoles (whirSpec (binaryAffineWhirSpec (paramsEq mode)))) Id
+    where
+  toFun c :=
+    simulateQ verifierCoins (uniformDraw (whirSpec (binaryAffineWhirSpec (paramsEq mode))) c)
+
+/-- The honest run of `paramsEq mode` on the claim `cl`, the word `word8` and the message `m8`. -/
+def runEq (mode : AffineMode) (cl : LinearClaim G16 (1 + (0 + 2))) :=
+  simulateQ (coins + chalEq mode)
+    ((Choreo.oracleReduction (binaryAffineWhir (paramsEq mode))).runOutcome cl word8 m8)
+
+-- With the multilinear sample, the verifier accepts the honest run and the folded claim holds,
+-- and the verifier rejects the honest run on a false claim.
+/-- info: [(true, true), (true, true)] -/
+#guard_msgs in
+#eval [AffineMode.affine, .equalDegree].map fun mode =>
+  (match (runEq mode cl8).2.2 with
+    | some ((cl, m), _) => holds cl m
+    | none => false,
+    (runEq mode bad8).2.2.isNone)
+
+/-- The completeness hypotheses hold with the multilinear sample, as with the univariate one. -/
+theorem paramsEq_complete (mode : AffineMode) : BinaryAffineComplete (paramsEq mode) 3 := by
+  cases mode <;>
+    exact ⟨4, ⟨4, by decide, by decide, by decide, rfl⟩, by decide, fun _ => by decide⟩
+
+/-- Perfect completeness with the multilinear sample. -/
+example (mode : AffineMode) :
+    Choreo.PerfectlyComplete (binaryAffineWhir (paramsEq mode)) (honestRel N16.code 1 3)
+      closeHonestOut :=
+  binaryAffine_perfectlyComplete (paramsEq mode) (paramsEq_complete mode)
+
+/-- Over GF(16) with `c = 2`, two distinct messages agree at no more than `3` of the `16`
+univariate challenges, and at no more than `32` of the `256` multilinear challenges. -/
+example : OodSampleKind.univariate.maxCollisions 16 2 = 3 ∧
+    OodSampleKind.univariate.chalCount 16 2 = 16 ∧
+    OodSampleKind.multilinear.maxCollisions 16 2 = 32 ∧
+    OodSampleKind.multilinear.chalCount 16 2 = 256 :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
 /-! ## The rescheduled level -/
 
 /-- The level of the affine mode. -/
 abbrev levelA : LevelSpec G16 1 0 N16.code N8.code :=
   binaryAffineLevelSpec .affine 1 N16 N8 cfgLevel
 
-/-- The honest transcript of the level of the affine mode. -/
-def levelTranscript : OracleTranscript (levelSpec levelA) :=
+/-- The level part of a transcript of the affine mode. -/
+def levelPart (tr : OracleTranscript (whirSpec (binaryAffineWhirSpec (params .affine)))) :
+    OracleTranscript (levelSpec levelA) :=
   (Generic.Transcript.split (levelSpec levelA) (fun _ => OracleProtocolSpec.done)
     (Generic.Transcript.split (whirLevelsSpec (params .affine).levels.toLevels)
-      (fun _ => closeSpec closeA) (run .affine cl8).1).1).1
+      (fun _ => closeSpec closeA) tr).1).1
+
+/-- The transcript `tr` of the affine mode with its level part replaced by `lv`. -/
+def withLevel (tr : OracleTranscript (whirSpec (binaryAffineWhirSpec (params .affine))))
+    (lv : OracleTranscript (levelSpec levelA)) :
+    OracleTranscript (whirSpec (binaryAffineWhirSpec (params .affine))) :=
+  let sp := Generic.Transcript.split (whirLevelsSpec (params .affine).levels.toLevels)
+    (fun _ => closeSpec closeA) tr
+  let sl := Generic.Transcript.split (levelSpec levelA) (fun _ => OracleProtocolSpec.done) sp.1
+  Generic.Transcript.append _ (fun _ => closeSpec closeA)
+    (Generic.Transcript.append (levelSpec levelA) (fun _ => OracleProtocolSpec.done) lv sl.2) sp.2
+
+/-- The honest transcript of the level of the affine mode. -/
+def levelTranscript : OracleTranscript (levelSpec levelA) :=
+  levelPart (run .affine cl8).1
 
 -- On the honest transcript, the level with the seed before the reads makes the same checks and
 -- outputs a claim with the same value as `levelStep`.
@@ -297,15 +370,20 @@ def levelTranscript : OracleTranscript (levelSpec levelA) :=
 
 /-! ## Distinct queries and tampered data -/
 
-/-- Run the affine prover and verifier with successive coin indices starting at one. -/
-def distinctRun :=
-  let W := binaryAffineWhirSpec (params .affine)
+/-- Run the prover and verifier of `params mode` on the claim `cl`, the word `word` and the
+message `m`, with successive coin indices starting at one. -/
+def distinctRunOn (mode : AffineMode) (cl : LinearClaim G16 (1 + (0 + 2)))
+    (word : (wordSlot G16 N16.D.carrier 1).bundle.Data) (m : Fin (2 ^ (1 + (0 + 2))) → G16) :=
+  let W := binaryAffineWhirSpec (params mode)
   let next : QueryImpl unifSpec (StateM ℕ) :=
     ⟨fun n => modifyGet fun i => (⟨i % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩, i + 1)⟩
   let draw : QueryImpl (challengeSpec oracleRoles (whirSpec W)) (StateM ℕ) :=
     ⟨fun c => simulateQ next (uniformDraw (whirSpec W) c)⟩
   (simulateQ (next + draw)
-    ((Choreo.oracleReduction (binaryAffineWhir (params .affine))).runOutcome cl8 word8 m8)).run' 1
+    ((Choreo.oracleReduction (binaryAffineWhir (params mode))).runOutcome cl word m)).run' 1
+
+/-- Run the affine prover and verifier on `cl8` with successive coin indices starting at one. -/
+def distinctRun := distinctRunOn .affine cl8 word8 m8
 
 /-- Check every step on a fixed transcript and a supplied input word. -/
 def verify (word : (wordSlot G16 N16.D.carrier 1).bundle.Data)
@@ -313,11 +391,13 @@ def verify (word : (wordSlot G16 N16.D.carrier 1).bundle.Data)
   ((binaryAffineWhir (params .affine) cl8).eval word tr).1.all (·.holds)
 
 -- The three queries differ from each other and the out-of-domain point. The even row
--- contributes at every query, and the four added claims change the folded value.
+-- contributes at every query, and the four added claims change the folded value. The
+-- components come from the level part `levelPart`, whose type elaborates much faster than the
+-- full transcript.
 /-- info: (true, true, true) -/
 #guard_msgs in
 #eval
-  let ⟨pre, msg, (α, β), _, z, _, pos, ρ, _⟩ := distinctRun.1
+  let ⟨pre, msg, (α, β), _, z, _, pos, ρ, _⟩ := levelPart distinctRun.1
   let points : List (Fin 16) := List.ofFn pos
   let draws := g 4 == z 0 && points == [5, 6, 7] && g 8 == ρ
   let multipliers := points.all fun p => (α : G16) + β * dom16 p != 0
@@ -333,12 +413,48 @@ def verify (word : (wordSlot G16 N16.D.carrier 1).bundle.Data)
 #guard_msgs in
 #eval
   let tr := distinctRun.1
-  let ⟨pre, msg, r, newWord, z, ans, pos, ρ, rest⟩ := tr
+  let ⟨pre, msg, r, newWord, z, ans, pos, ρ, rest⟩ := levelPart tr
   let tamper (row : Fin 2) := verify
     (fun p i => if p = pos (0 : Fin 3) ∧ i = row then word8 p i + 1 else word8 p i) tr
   let changed := verify word8
-    ⟨pre, msg, r, newWord, z, (fun i j => ans i j + 1), pos, ρ, rest⟩
+    (withLevel tr ⟨pre, msg, r, newWord, z, (fun i j => ans i j + 1), pos, ρ, rest⟩)
   (verify word8 tr, tamper 0, tamper 1, changed)
+
+/-! ## Headroom -/
+
+/-- A message whose row `f₀ = [1, 0, 0, 1]` has the full degree `3` of the code of the level, and
+whose row `f₁` is zero. Both affine rounds multiply `f₀ + θ f₁ = f₀` by `X`. -/
+def mFull : Fin (2 ^ (1 + (0 + 2))) → G16 := ![1, 0, 0, 0, 0, 0, 1, 0]
+
+/-- The committed word of `mFull`. -/
+def wordFull : (wordSlot G16 N16.D.carrier 1).bundle.Data := N16.code.interleavedWord 1 mFull
+
+/-- A claim that holds on `mFull`. -/
+def clFull : LinearClaim G16 (1 + (0 + 2)) := ⟨cl8.weight, cl8.weight.inner mFull⟩
+
+-- The level has no room for rows of full degree. With the coins of `distinctRun`, the verifier
+-- rejects the honest run on `mFull` in both modes, although the input claim holds, and it
+-- accepts the honest run on `m8`, whose rows have headroom.
+/-- info: [(true, true), (true, true)] -/
+#guard_msgs in
+#eval [AffineMode.affine, .equalDegree].map fun mode =>
+  ((distinctRunOn mode clFull wordFull mFull).2.2.isNone,
+    (distinctRunOn mode cl8 word8 m8).2.2.isSome)
+
+-- The rejection depends on the coins. With the coins of `run`, the out-of-domain point and every
+-- position are `1`, and the verifier accepts the honest run on `mFull` in both modes.
+/-- info: [true, true] -/
+#guard_msgs in
+#eval [AffineMode.affine, .equalDegree].map fun mode =>
+  (simulateQ (coins + chal mode)
+    ((Choreo.oracleReduction (binaryAffineWhir (params mode))).runOutcome clFull wordFull
+      mFull)).2.2.isSome
+
+/-- The completeness hypotheses fail for rows below `4`: the round of the level needs
+`4 + 1 ≤ 2 ^ 2`. -/
+theorem params_not_complete (mode : AffineMode) : ¬ BinaryAffineComplete (params mode) 4 := by
+  rintro ⟨_, ⟨_, hroom, -⟩, -⟩
+  exact absurd hroom (by decide)
 
 /-! ## Extraction -/
 
@@ -642,6 +758,7 @@ example : FreeThresholdParams 8 1 (foldThr 6 1 1 0) 5 1 1 (integerRootBudget 1 7
 #check @binaryAffine_fiatShamir_knowledgeSoundness
 #check @binaryAffineKnowledgeStateFunction_extractAlong
 #check @levelStepDeferredRead_eval
+#check @levelStepDeferredRead_decision
 
 /-! ## Axioms of the main theorems and extractors -/
 
@@ -671,6 +788,26 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms levelStepDeferredRead_eval
+
+/-- info: 'Whir.levelStepDeferredRead_decision'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms levelStepDeferredRead_decision
+
+/-- info: 'Whir.OodSampleKind.sample_collisionBound'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms OodSampleKind.sample_collisionBound
+
+/-- info: 'Whir.OodSampleKind.card_chal'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms OodSampleKind.card_chal
+
+/-- info: 'Whir.OodSampleKind.maxCollisions_sample'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms OodSampleKind.maxCollisions_sample
 
 /-- info: 'Whir.binaryAffineComplete_whirComplete'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/

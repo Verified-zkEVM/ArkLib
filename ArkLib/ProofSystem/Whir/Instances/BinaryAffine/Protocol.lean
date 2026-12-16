@@ -12,7 +12,10 @@ public import ArkLib.ProofSystem.Whir.Instances.BinaryAffine.MulX
 # Binary-field affine WHIR: the protocol
 
 This module instantiates the generic WHIR protocol (`ArkLib.ProofSystem.Whir.Protocol`) with the
-affine folding rounds of [CWYZ26] over the novel polynomial basis of [LCH14].
+affine folding rounds of [CWYZ26] over the novel polynomial basis of [LCH14]. It is a generic
+binary-affine instance and models no deployed system. The root module
+`ArkLib.ProofSystem.Whir.Instances.BinaryAffine` names the closest deployed system and lists how
+this instance differs from it.
 
 Every word is committed under a novel-basis Reed–Solomon code: the product encoding
 `ProductEncoding.novelBasis dom c β hβ` on a domain `dom`, for a basis `β` whose first `c`
@@ -23,12 +26,22 @@ level to level. The folding rounds multiply by `X` with `MulX.novelBasis`.
 A level folds with the affine round (`FoldingRound.affine`) or with the equal-degree
 affine round (`FoldingRound.equalDegreeAffine`), chosen by `Whir.AffineMode`. Both raise the
 degree of a row by one per round, so `k` rounds take rows below `D` to rows below `D + k`, and the
-message width must leave room for them. The out-of-domain sample is the novel-basis sample
-(`OutOfDomainSample.novelBasis`) in any `OodMode`. The positions are independent, with or without
-repeats (`Whir.SamplerMode`), read in the order of the challenge. The batching schedule is the
-power schedule (`BatchSchedule.power`) at a fixed arity. The closing stage uses the committed
-width, with no overflow coefficients or Sum-check tail. It folds with the same rounds, checks
-the read claims directly or batched, and ends in the direct or the deferred terminal mode.
+message width must leave room for them.
+
+Each level draws its out-of-domain samples in its `OodMode`, with the sample of its
+`Whir.OodSampleKind`. The default univariate sample evaluates the message polynomial, written in
+the novel basis, at a uniform field element (`NovelDomain.ood`). Two distinct messages of `2 ^ c`
+coefficients agree at no more than `2 ^ c - 1` of the `q` field elements. Each sample therefore
+costs `(2 ^ c - 1) / q` per pair of candidates. The multilinear sample (`OutOfDomainSample.eq`)
+evaluates the multilinear extension of the message at a uniform point of `Fin c → F`. Two distinct
+messages agree at no more than `c q ^ (c - 1)` of the `q ^ c` points. Each sample therefore costs
+`c / q` per pair of candidates.
+
+The positions are independent, with or without repeats (`Whir.SamplerMode`), read in the order of
+the challenge. The batching schedule is the power schedule (`BatchSchedule.power`) at a fixed
+arity. The closing stage uses the committed width, with no overflow coefficients or Sum-check
+tail. It folds with the same rounds, checks the read claims directly or batched, and ends in the
+direct or the deferred terminal mode.
 
 ## Main definitions
 
@@ -37,6 +50,9 @@ the read claims directly or batched, and ends in the direct or the deferred term
 * `Whir.AffineMode`, `Whir.AffineMode.round`: the choice of affine folding round.
 * `Whir.SamplerMode`, `Whir.SamplerMode.sampler`, `Whir.SamplerMode.order`: the position sampler
   and its order.
+* `Whir.OodSampleKind`, `Whir.OodSampleKind.Chal`, `Whir.OodSampleKind.sample`: the univariate or
+  multilinear out-of-domain sample of a level, with its challenge count
+  `Whir.OodSampleKind.chalCount` and collision count `Whir.OodSampleKind.maxCollisions`.
 * `Whir.BinaryAffineLevelConfig`, `Whir.binaryAffineLevelSpec`: the configuration and the
   parameters of one level.
 * `Whir.BinaryAffineCloseConfig`, `Whir.binaryAffineCloseSpec`: the closing stage.
@@ -49,6 +65,8 @@ the read claims directly or batched, and ends in the direct or the deferred term
 
 * `Whir.AffineMode.round_complete`, `Whir.AffineMode.round_securityProperties`: the folding rounds
   over the novel basis satisfy the round laws, from `MulX.novelBasis_spec`.
+* `Whir.OodSampleKind.sample_collisionBound`: the sample of each kind satisfies its collision
+  bound.
 * `Whir.binaryAffineComplete_whirComplete`: the numerical hypotheses give `WhirComplete`.
 * `Whir.binaryAffine_perfectlyComplete`: perfect completeness of binary-field affine WHIR.
 
@@ -62,7 +80,41 @@ the read claims directly or batched, and ends in the direct or the deferred term
   and its results hold for any domain.
 * **Headroom.** The honest relation `honestRel C k D` bounds the support of every row by `D`. A
   level of `k` rounds needs `D + k ≤ 2 ^ (k' + c')`, and the folded message, read with `k'` row
-  bits, has rows below `D'` when `D + k ≤ 2 ^ k' * D'` (`BinaryAffineLevels.Complete`).
+  bits, has rows below `D'` when `D + k ≤ 2 ^ k' * D'` (`BinaryAffineLevels.Complete`). Every
+  level is an ordinary level (`Levels.cons`): no level sends the high part of the folded rows, as
+  a split level (`Levels.overflow`) would. So for `k > 0` a witness whose rows have the full
+  degree `2 ^ (k' + c') - 1` is outside the completeness hypotheses, and the verifier can reject
+  the honest prover on it.
+* **The modes and the systems they serve.** The configuration of a level and of the closing stage
+  picks one option of each mode type. The options serve these systems and papers.
+  - `AffineMode`: `affine` is the affine combiner of [CWYZ26] and the fold of the earlier affine
+    leanVM (`c2212e53be`). `equalDegree` is the equal-degree affine combiner of [CWYZ26]. No
+    deployed system is pinned for it. D22 decision 2 lists both affine folds.
+  - `SamplerMode`: `iid` draws positions with repeats, as the ACFY24 instance of this library,
+    the earlier affine leanVM (`sampleQueries`) and Plonky3's `p3-whir` at `2aa7885e`
+    (`get_challenge_stir_queries`) do. `dedup` reads each drawn position once, as the option
+    `deduplicate_in_domain` of the reference crate `worldfnd/whir` does (it is off by default).
+    That crate sorts the positions, while this instance keeps the order of `List.dedup`.
+  - `OodSampleKind`: `univariate` is the sample of this instance. `multilinear` is the sample of
+    the earlier affine leanVM, which draws one point `z` and reads `eq(z, ·)`.
+  - `OodMode`: `none` serves Ligerito, which has no out-of-domain samples (unique decoding,
+    D22 §2). `block s` draws `s` points and then receives the answers, as the ACFY24 instance
+    does, and as the earlier affine leanVM does with one point. `seq s` alternates points and
+    answers. D22 §2 lists this order from its survey without naming a system, and no system is
+    pinned for it here.
+  - `ReplyMode`: `none` serves the ACFY24 instance and the earlier affine leanVM. `announce`
+    sends the expected symbols before the batching, as Ligerito does (D22 §2).
+  - `BinaryAffineBatchMode`: `exact` batches a fixed number of claims with the powers of one
+    seed, as the ACFY24 instance and the earlier affine leanVM do with positions drawn with
+    repeats. `ofList` pads a list of varying length to the arity, which deduplicated positions
+    need.
+  - `CheckMode` (closing stage): `direct` checks every final query, as the ACFY24 instance and
+    the earlier affine leanVM do. `batched` checks one random combination of them. D22 §2 lists
+    it from its survey without naming a system, and no system is pinned for it here.
+  - `TerminalMode` (closing stage): `direct` evaluates the final weight, as the ACFY24 instance
+    does.
+    `deferred` returns the weight to the caller (D22 decision 3). D22 §2 lists it without naming
+    a system, and no system is pinned for it here.
 
 ## References
 
@@ -127,17 +179,21 @@ end NovelDomain
 
 /-- **The affine folding round of a level.** -/
 inductive AffineMode : Type
-  /-- The affine round `FoldingRound.affine`: no pre-challenge. -/
+  /-- The affine round `FoldingRound.affine`: no pre-challenge. It is the affine combiner of
+  [CWYZ26] and the fold of the earlier affine leanVM (`c2212e53be`). -/
   | affine
-  /-- The equal-degree affine round `FoldingRound.equalDegreeAffine`: a pre-challenge `θ`. -/
+  /-- The equal-degree affine round `FoldingRound.equalDegreeAffine`: a pre-challenge `θ`. It is
+  the equal-degree affine combiner of [CWYZ26]; no deployed system is pinned for it. -/
   | equalDegree
   deriving DecidableEq
 
 /-- **How the positions are drawn**: independent uniform positions, with or without repeats. -/
 inductive SamplerMode : Type
-  /-- `PositionSampler.iid`: repeats are read again. -/
+  /-- `PositionSampler.iid`: repeats are read again, as in the ACFY24 instance, the earlier affine
+  leanVM and Plonky3's `p3-whir`. -/
   | iid
-  /-- `PositionSampler.dedup`: repeats are read once. -/
+  /-- `PositionSampler.dedup`: repeats are read once, as with the option `deduplicate_in_domain`
+  of the reference crate `worldfnd/whir`. -/
   | dedup
   deriving DecidableEq
 
@@ -205,6 +261,92 @@ def SamplerMode.order (mode : SamplerMode) (ι : Type) [Fintype ι] [DecidableEq
 
 end Modes
 
+/-! ## The out-of-domain sample -/
+
+/-- **The out-of-domain sample of a level**: univariate in the novel basis, or multilinear. -/
+inductive OodSampleKind : Type
+  /-- The univariate sample `NovelDomain.ood`: the message polynomial, written in the novel basis,
+  at a uniform field element. -/
+  | univariate
+  /-- The multilinear sample `OutOfDomainSample.eq`: the multilinear extension of the message at a
+  uniform point, as in the earlier affine leanVM. -/
+  | multilinear
+  deriving DecidableEq
+
+namespace OodSampleKind
+
+/-- **The challenge of a sample kind** for messages of `2 ^ c` coefficients over `F`: a field
+element for the univariate sample and a point of `Fin c → F` for the multilinear sample. -/
+def Chal (F : Type) (kind : OodSampleKind) (c : ℕ) : Type :=
+  match kind with
+  | .univariate => F
+  | .multilinear => Fin c → F
+
+/-- The challenges of every kind form a finite type if the field is finite. -/
+instance instFintypeChal (F : Type) [Fintype F] (kind : OodSampleKind) (c : ℕ) :
+    Fintype (kind.Chal F c) :=
+  match kind with
+  | .univariate => inferInstanceAs (Fintype F)
+  | .multilinear => inferInstanceAs (Fintype (Fin c → F))
+
+/-- The challenges of every kind are sampleable if the field is. -/
+instance instSampleableTypeChal (F : Type) [SampleableType F] (kind : OodSampleKind) (c : ℕ) :
+    SampleableType (kind.Chal F c) :=
+  match kind with
+  | .univariate => inferInstanceAs (SampleableType F)
+  | .multilinear => inferInstanceAs (SampleableType (Fin c → F))
+
+/-- **The number of challenges of a kind** over a field of `q` elements: `q` for the univariate
+sample and `q ^ c` for the multilinear sample. -/
+def chalCount (kind : OodSampleKind) (q c : ℕ) : ℕ :=
+  match kind with
+  | .univariate => q
+  | .multilinear => q ^ c
+
+/-- **The collision count of a kind** over a field of `q` elements: two distinct messages of
+`2 ^ c` coefficients agree at no more than `2 ^ c - 1` univariate challenges, and at no more than
+`c q ^ (c - 1)` multilinear challenges. -/
+def maxCollisions (kind : OodSampleKind) (q c : ℕ) : ℕ :=
+  match kind with
+  | .univariate => 2 ^ c - 1
+  | .multilinear => c * q ^ (c - 1)
+
+/-- The challenge count of a kind is the number of its challenges. -/
+@[simp]
+theorem card_chal {F : Type} [Fintype F] (kind : OodSampleKind) (c : ℕ) :
+    Fintype.card (kind.Chal F c) = kind.chalCount (Fintype.card F) c := by
+  cases kind
+  · rfl
+  · change Fintype.card (Fin c → F) = Fintype.card F ^ c
+    simp
+
+variable {F : Type} [Field F] [Fintype F]
+
+/-- **The out-of-domain sample of a kind** on the domain `N`: the novel-basis sample `N.ood`, or
+the multilinear sample `OutOfDomainSample.eq F c`. -/
+def sample {c : ℕ} (kind : OodSampleKind) (N : NovelDomain F c) :
+    OutOfDomainSample F c (kind.Chal F c) Unit :=
+  match kind with
+  | .univariate => N.ood
+  | .multilinear => OutOfDomainSample.eq F c
+
+/-- The pair bound of the sample of a kind is the collision count of the kind. -/
+@[simp]
+theorem maxCollisions_sample {c : ℕ} (kind : OodSampleKind) (N : NovelDomain F c) :
+    (kind.sample N).maxCollisions = kind.maxCollisions (Fintype.card F) c := by
+  cases kind <;> rfl
+
+/-- **The sample of every kind satisfies its collision bound**: the novel-basis bound
+`OutOfDomainSample.novelBasis_collisionBound` or the multilinear bound
+`OutOfDomainSample.eq_collisionBound`. -/
+theorem sample_collisionBound [DecidableEq F] {c : ℕ} (kind : OodSampleKind)
+    (N : NovelDomain F c) : (kind.sample N).CollisionBound := by
+  cases kind
+  · exact OutOfDomainSample.novelBasis_collisionBound _ _ _ _
+  · exact OutOfDomainSample.eq_collisionBound _
+
+end OodSampleKind
+
 /-! ## The rounds over the novel basis -/
 
 section Rounds
@@ -258,11 +400,13 @@ def BinaryAffineBatchMode.toBatchMode {F : Type} [Field F] : BinaryAffineBatchMo
   | .ofList => .ofList
   | .exact => .exact
 
-/-- **The configuration of a level**: the out-of-domain mode, the number of positions and how they
-are drawn, the reply mode, and the arity and mode of the batching. -/
+/-- **The configuration of a level**: the out-of-domain mode and sample, the number of positions
+and how they are drawn, the reply mode, and the arity and mode of the batching. -/
 structure BinaryAffineLevelConfig : Type where
   /-- The mode of the out-of-domain stage. -/
   oodMode : OodMode
+  /-- The out-of-domain sample, univariate by default. -/
+  oodKind : OodSampleKind := .univariate
   /-- The number of positions drawn. -/
   queries : ℕ
   /-- How the positions are drawn. -/
@@ -282,16 +426,21 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
 /-- **One level of binary-field affine WHIR.** The old word has `k` row bits and the novel-basis
 code of `N₀` on `k' + c'` bits. The level folds the `k` row bits with the round of `mode` and the
 shift of `N₀`, commits the folded message under the novel-basis code of `N₁` with `k'` row bits,
-draws the novel-basis out-of-domain sample, reads the positions of the configuration and batches
-the claims with the power schedule. -/
+draws the out-of-domain samples, reads the positions of the configuration and batches the claims
+with the power schedule.
+
+The out-of-domain sample is `cfg.oodKind.sample N₀`. By default it is univariate in the novel
+basis (`NovelDomain.ood`): the message polynomial at a uniform field element, with the error
+`(2 ^ (k' + c') - 1) / q` per sample and pair of candidates, where `q = |F|`. The multilinear
+sample `OutOfDomainSample.eq` has the error `(k' + c') / q` instead. -/
 def binaryAffineLevelSpec (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
     (N₀ : NovelDomain F (k' + c')) (N₁ : NovelDomain F c') (cfg : BinaryAffineLevelConfig) :
     LevelSpec F k k' N₀.code N₁.code where
   R := mode.round F N₀.D.carrier (k' + c') N₀.mulX
   dom := N₀.dom
-  OodChal := F
+  OodChal := cfg.oodKind.Chal F (k' + c')
   OodIdx := Unit
-  ood := N₀.ood
+  ood := cfg.oodKind.sample N₀
   oodIdx := [()]
   oodMode := cfg.oodMode
   PosChal := Fin cfg.queries → N₀.D.carrier
@@ -313,7 +462,7 @@ instance binaryAffineLevelSpec.hasUniformChallenges [SampleableType F] (mode : A
   letI : SampleableType (binaryAffineLevelSpec mode k N₀ N₁ cfg).R.Chal :=
     mode.sampleableChal F N₀.D.carrier (k' + c') N₀.mulX
   letI : SampleableType (binaryAffineLevelSpec mode k N₀ N₁ cfg).OodChal :=
-    inferInstanceAs (SampleableType F)
+    inferInstanceAs (SampleableType (cfg.oodKind.Chal F (k' + c')))
   letI : SampleableType (binaryAffineLevelSpec mode k N₀ N₁ cfg).PosChal :=
     inferInstanceAs (SampleableType (Fin cfg.queries → N₀.D.carrier))
   letI : SampleableType (binaryAffineLevelSpec mode k N₀ N₁ cfg).BatchChal :=
@@ -498,7 +647,12 @@ variable {k n : ℕ} {N : NovelDomain F n}
 
 /-- **The numerical hypotheses of perfect completeness of binary-field affine WHIR**, for a first
 message with rows below `Din`: the levels are complete to a bound `Dout`, the closing stage has
-room for its `kf` rounds, and in the batched check the positions are at most the arity. -/
+room for its `kf` rounds, and in the batched check the positions are at most the arity.
+
+The levels need headroom: a level of `k` rounds on `k' + c'` message bits needs
+`Din + k ≤ 2 ^ (k' + c')`, because no level sends the high part of the folded rows. For `k > 0`, a
+witness with a row of the full degree `2 ^ (k' + c') - 1` is not covered, and the verifier can
+reject the honest prover on it. -/
 def BinaryAffineComplete (P : BinaryAffineParams F k N) (Din : ℕ) : Prop :=
   ∃ Dout, P.levels.Complete Din Dout ∧ Dout + P.kf ≤ 2 ^ P.nf ∧
     (P.close.checkMode = .batched → P.close.queries ≤ P.close.checkArity)

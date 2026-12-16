@@ -16,17 +16,21 @@ public import ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.InterleavedJ
 # Binary-field affine WHIR: knowledge soundness
 
 This module proves the knowledge soundness of binary-field affine WHIR
-(`Whir.binaryAffineWhir`) from numerical certificates. It instantiates the bounds and the
-hypotheses of the generic theorems (`Whir.whir_rbrKnowledgeSoundness` and its corollaries) with
-the binary-field components:
+(`Whir.binaryAffineWhir`), a generic binary-affine instance that models no deployed system (see
+`ArkLib.ProofSystem.Whir.Instances.BinaryAffine` for its scope), from numerical certificates. It
+instantiates the bounds and the hypotheses of the generic theorems
+(`Whir.whir_rbrKnowledgeSoundness` and its corollaries) with the binary-field components:
 
 * Each fold uses the free-threshold count of [CWYZ26] (`ReedSolomon.freeAffineCount`)
   with the persistence threshold, multiplicity and degree budgets of `Whir.RoundCert`.
   The equal-degree round also includes a Johnson term.
 * The Johnson bound for interleaved Reed–Solomon codes bounds the candidate list sizes
   (`ReedSolomon.card_interleavedAgreementList_code_le_johnson`).
-* The out-of-domain sample has the collision bound of the novel basis
-  (`OutOfDomainSample.novelBasis_collisionBound`).
+* The out-of-domain sample of each level has the collision bound of its kind
+  (`Whir.OodSampleKind.sample_collisionBound`). For messages of `2 ^ c` coefficients over a field
+  of `q` elements, the univariate novel-basis sample costs `(2 ^ c - 1) / q` per sample and pair
+  of candidates, and the multilinear sample `OutOfDomainSample.eq` costs `c q ^ (c - 1) / q ^ c`,
+  that is `c / q` (`Whir.binaryAffineOodErr`).
 * The miss probability satisfies the density bound of `PositionSampler.iid` and
   `PositionSampler.dedup`.
 * The power schedule is zero evading (`BatchSchedule.power_isZeroEvading`).
@@ -87,7 +91,12 @@ estimates above over the levels and the closing stage.
   and the degree budgets `D` and `M` of the interpolation of [CWYZ26]. `RoundCert.check` tests a
   certificate in closed form with `ReedSolomon.checkIntegerAffineParams`, so a concrete
   certificate is checked by `decide`. `RoundCert.freeThresholdParams_of_checkAffineFoldRound`
-  connects the per-round check `ReedSolomon.checkAffineFoldRound` of concrete parameter sets.
+  turns the per-round check `ReedSolomon.checkAffineFoldRound` into free-threshold parameters at
+  the degree bound `2 ^ κ - 1 + k`, which the rows of the deployed table (the `DeployedTable`
+  test of `AffineCombiner`) use. The certificates of this instance use the degree bound
+  `2 ^ (k' + c') - 1` of the committed code instead. For `0 < k < 2 ^ κ` the two bounds never
+  agree. The rows of the deployed table therefore do not discharge the certificates of this
+  instance.
 
 ## References
 
@@ -255,14 +264,19 @@ of at most `g` points with probability at most `(g / n) ^ s`. -/
 noncomputable def binaryAffineMissErr (n s g : ℕ) : ℝ≥0∞ :=
   ENNReal.ofReal (((g : ℝ) / n) ^ s)
 
-/-- **The out-of-domain error** of the novel-basis sample of messages of `2 ^ c` coefficients
-over a field of `q` elements, for a list of `L` candidates: no error with no sample, the collision
-bound `choose L 2 * (2 ^ c - 1) ^ s / q ^ s` of a block of `s` samples, and `s` times the bound
-`choose L 2 * (2 ^ c - 1) / q` of one sample for a sequence. -/
-noncomputable def binaryAffineOodErr (q c L : ℕ) : OodMode → ℝ≥0∞
+/-- **The out-of-domain error** of the sample of `kind` on messages of `2 ^ c` coefficients over a
+field of `q` elements, for a list of `L` candidates. Write `M` for the collision count
+`kind.maxCollisions q c` and `Q` for the challenge count `kind.chalCount q c`. There is no error
+with no sample. A block of `s` samples has the collision bound `choose L 2 * M ^ s / Q ^ s`, and a
+sequence of `s` samples has `s` times the bound `choose L 2 * M / Q` of one sample. One univariate
+sample gives `M / Q = (2 ^ c - 1) / q`, and one multilinear sample gives
+`M / Q = c q ^ (c - 1) / q ^ c = c / q`. -/
+noncomputable def binaryAffineOodErr (kind : OodSampleKind) (q c L : ℕ) : OodMode → ℝ≥0∞
   | .none => 0
-  | .block s => ENNReal.ofReal (((L.choose 2 * (2 ^ c - 1) ^ s : ℕ) : ℝ) / (q : ℝ) ^ s)
-  | .seq s => s * ENNReal.ofReal (((L.choose 2 * (2 ^ c - 1) : ℕ) : ℝ) / q)
+  | .block s => ENNReal.ofReal
+      (((L.choose 2 * kind.maxCollisions q c ^ s : ℕ) : ℝ) / (kind.chalCount q c : ℝ) ^ s)
+  | .seq s => s * ENNReal.ofReal
+      (((L.choose 2 * kind.maxCollisions q c : ℕ) : ℝ) / kind.chalCount q c)
 
 /-- **The error of the power schedule** of arity `t` over a field of `q` elements, for a list of
 `L` candidates: `L (t - 1) / q`. -/
@@ -466,7 +480,7 @@ noncomputable def binaryAffineLevelErrorSum (mode : AffineMode) (k : ℕ) {k' c'
   let e := mode.stageErrors (Fintype.card F) (Fintype.card N₀.D.carrier) (2 ^ (k' + c') - 1)
     Ain k cfg.queries cert.round
   ∑ j : Fin k, (e.pre j + (e.main j + (cert.foldListAt j : ℝ≥0∞) * 2 / Fintype.card F)) +
-    binaryAffineOodErr (Fintype.card F) (k' + c') cert.listSize cfg.oodMode +
+    binaryAffineOodErr cfg.oodKind (Fintype.card F) (k' + c') cert.listSize cfg.oodMode +
     binaryAffineMissErr (Fintype.card N₀.D.carrier) cfg.queries (Ain + k - 1) +
     binaryAffineBatchErr (Fintype.card F) cfg.arity cert.listSize
 
@@ -497,7 +511,7 @@ variable {k n : ℕ} {N : NovelDomain F n}
 /-- **The closed-form error bound for binary-field affine WHIR** from the threshold `Ain`.
 The sum includes the level bounds and the closing bound at the last threshold. Every term is
 explicit: the free-threshold counts `freeAffineCount` of the fold rounds, the claim errors of the
-fold lists, the novel-basis collision errors, the density miss errors and the power-schedule
+fold lists, the out-of-domain collision errors, the density miss errors and the power-schedule
 errors. -/
 noncomputable def binaryAffineErrorSum (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) : ℝ≥0∞ :=
@@ -506,13 +520,14 @@ noncomputable def binaryAffineErrorSum (P : BinaryAffineParams F k N) (Ain : ℕ
       cs.close
 
 omit [DecidableEq F] in
-/-- The novel-basis collision count gives the stated error in each sampling mode. -/
-private theorem NovelDomain.ood_error {c : ℕ} (N : NovelDomain F c) (L : ℕ) (mode : OodMode) :
-    oodStageErrorSum N.ood L mode = binaryAffineOodErr (Fintype.card F) c L mode := by
+/-- The collision count of each sample kind gives the stated error in each sampling mode. -/
+private theorem OodSampleKind.ood_error (kind : OodSampleKind) {c : ℕ} (N : NovelDomain F c)
+    (L : ℕ) (mode : OodMode) :
+    oodStageErrorSum (kind.sample N) L mode =
+      binaryAffineOodErr kind (Fintype.card F) c L mode := by
   cases mode <;>
     simp [oodStageErrorSum, binaryAffineOodErr, OutOfDomainSample.collisionProbBound,
-      OutOfDomainSample.block, NovelDomain.ood, OutOfDomainSample.novelBasis,
-      OutOfDomainSample.ofProductEncoding]
+      OutOfDomainSample.block]
 
 /-- The generic level error counts the same folds, samples and batch as the explicit sum. -/
 private theorem level_error_eq (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
@@ -525,8 +540,8 @@ private theorem level_error_eq (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
   cases hb : cfg.batchMode <;>
     simp [levelErrorSum, binaryAffineLevelErrorSum, binaryAffineLevelBounds, splitRoundSum,
       levelBatchError, hb, BinaryAffineBatchMode.toBatchMode, binaryAffineLevelSpec,
-      foldChalError, ← N₀.ood_error, batchError, evasionError, BatchSchedule.evasionProbBound,
-      BatchSchedule.power, binaryAffineBatchErr] <;> rfl
+      foldChalError, ← OodSampleKind.ood_error cfg.oodKind N₀, batchError, evasionError,
+      BatchSchedule.evasionProbBound, BatchSchedule.power, binaryAffineBatchErr] <;> rfl
 
 /-- The generic and explicit error sums agree along the telescope. -/
 private theorem BinaryAffineLevels.error_eq {k kf n nf : ℕ} {N : NovelDomain F n}
@@ -801,7 +816,7 @@ theorem binaryAffineLevelSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {k' 
   newList g := N₁.card_candidates_le_of_johnson h.newCard h.newList g
   unique := h.unique
   coversIdx := fun _ _ => List.mem_singleton_self _
-  collision := fun _ => OutOfDomainSample.novelBasis_collisionBound _ _ _ _
+  collision := fun _ => cfg.oodKind.sample_collisionBound N₀
   miss good hg := by
     rw [binaryAffineLevelBounds_thr, foldThr] at hg
     exact cfg.sampler.missCount_le N₀.D.carrier cfg.queries (Ain + k - 1) good (by omega)

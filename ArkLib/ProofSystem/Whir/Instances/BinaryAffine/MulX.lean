@@ -36,6 +36,12 @@ ones of `w`: with `t` trailing ones,
 the matrix of the shift on `2 ^ c` coefficients. The top term `X_{w + 1}` falls outside the
 message for `w = 2 ^ c - 1` and is dropped, as `MulX.Spec` allows.
 
+[LCH14] defines the basis but does not state this product rule. Annex D of the leanVM
+specification at commit `c2212e53be` (`doc/leanvm/body/d-novel-basis.tex`, Lemma `lem:mulx`)
+states the product as a row formula: coefficient `0` of `X H` is zero, and coefficient `c ≥ 1`,
+where `c` has `s` trailing zeros, is `(∏ r < s, a_r) (h_{c-1} + h_{c+2^s-1})`, with `h_i = 0` past
+the message. Reading the sum above by coefficient gives the same formula times `β 0`.
+
 ## Main definitions
 
 * `Whir.MulX.novelBasisRatio`: the ratio `a_l = w_{l+1} / w_l²` of the product rule.
