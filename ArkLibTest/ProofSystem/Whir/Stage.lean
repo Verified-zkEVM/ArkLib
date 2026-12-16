@@ -15,13 +15,16 @@ Checks of `ArkLib.ProofSystem.Whir.Stage` over `ZMod 17`. Each check runs a stag
 inputs, either through `Choreo.eval` on a transcript or through the honest prover and the
 verifier (`Choreo.oracleReduction`) with fixed challenges.
 
-* `foldRound` and `foldLoop`, with the scalar and the deployed affine folding rounds. The affine
-  loop is consistent with the old word: its folded columns are the encoding of the folded message.
+* `foldRound` and `foldLoop`, with the scalar, the deployed affine and the equal-degree affine
+  folding rounds. The affine loops are consistent with the old word: their folded columns are the
+  encoding of the folded message. The equal-degree loop, the only one with a real pre-challenge,
+  runs through `Choreo.oracleReduction`.
 * `commit` and `commitOverflow`: the committed word is the level word of the message, or of its low
   part, and the overflow is sent in the clear. Both run through `Choreo.oracleReduction`.
 * `oodBlock`, `oodStep`, `oodSeq`, `positions` and the three batching stages `batchSeed`,
   `batchSeedOfList` and `batchSeedFor`.
-* `reply`, `readColumns` (also with a repetition code that is not a product encoding) and
+* `reply`, `readColumns` (also through `Choreo.oracleReduction` after the equal-degree loop, and
+  with a repetition code that is not a product encoding) and
   `finalMessage`, `finalCheck`, the three `finalCheckBatched` stages, and `terminal`.
 * `tail`, the Sum-check loop, over `ZMod 17` with its own codec, grid and oracle.
 
@@ -199,23 +202,80 @@ def affConsistent (c₁ c₀ : F17 × F17) (hist : List (aff17.PreChal × aff17.
   (out.1.isEmpty, out.2.1.claim.value == s.claim.value, decide (out.2.1.history = s.history),
     decide (out.2.2 = w))
 
+/-! ### The equal-degree affine loop through `Choreo.oracleReduction` -/
+
+/-- The equal-degree affine folding round. It is the only folding round with a real
+pre-challenge, the scalar `θ`. -/
+abbrev eqd17 : FoldingRound F17 (Fin 6) 2 :=
+  FoldingRound.equalDegreeAffine F17 (Fin 6) 2 (MulX.monomial F17 2)
+
+/-- Equality of the pre-challenges of `eqd17`, which are field elements. -/
+local instance instDecEqEqdPreChal : DecidableEq eqd17.PreChal := inferInstanceAs (DecidableEq F17)
+
+/-- Equality of the challenges of `eqd17`, which compares two field elements componentwise. -/
+local instance instDecEqEqdChal : DecidableEq eqd17.Chal :=
+  inferInstanceAs (DecidableEq (F17 × F17))
+
+/-- The challenge handler of one folding round, which answers the pre-challenge `pre` and the
+challenge `ch`. -/
+def foldRoundChallenge (R : FoldingRound F17 (Fin 6) 2) (pre : R.PreChal) (ch : R.Chal)
+    (c : ChallengeNode oracleRoles (foldRoundSpec R)) :
+    Id (challengeSpec oracleRoles (foldRoundSpec R) c) :=
+  match c with
+  | ⟨.inl ⟨⟩, _⟩ => pure pre
+  | ⟨.inr ⟨⟨⟩, .inl ⟨⟩⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨⟨⟩, .inr ⟨_, .inl ⟨⟩⟩⟩, _⟩ => pure ch
+  | ⟨.inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩, _⟩ => n.elim
+
+/-- The challenge handler of two folding rounds, which answers `pre₁` and `ch₁` in the first round
+and `pre₀` and `ch₀` in the second round. -/
+def foldLoopChallenges (R : FoldingRound F17 (Fin 6) 2) (pre₁ : R.PreChal) (ch₁ : R.Chal)
+    (pre₀ : R.PreChal) (ch₀ : R.Chal) :
+    QueryImpl (challengeSpec oracleRoles (foldLoopSpec R 2)) Id where
+  toFun := combineDraw oracleRoles (foldRoundSpec R) _ (foldRoundChallenge R pre₁ ch₁) fun _ =>
+    combineDraw oracleRoles (foldRoundSpec R) _ (foldRoundChallenge R pre₀ ch₀) fun _ c =>
+      nomatch c.val
+
+/-- The history of the equal-degree runs: the pre-challenge `7` and the challenge `(3, 5)` in the
+first round, then `4` and `(2, 6)`. -/
+def eqdHist : List (eqd17.PreChal × eqd17.Chal) :=
+  [((7 : F17), ((3, 5) : F17 × F17)), ((4 : F17), ((2, 6) : F17 × F17))]
+
+/-- The honest run of two equal-degree affine rounds against the verifier, on the claim `cl` and
+the message `m`, with the level word of `m` as the oracle and the challenges of `eqdHist`. -/
+def eqdRun (cl : LinearClaim F17 (2 + 2)) (m : Fin (2 ^ (2 + 2)) → F17) :=
+  simulateQ (coins17 + foldLoopChallenges eqd17 (7 : F17) ((3, 5) : F17 × F17) (4 : F17)
+      ((2, 6) : F17 × F17))
+    ((Choreo.oracleReduction (foldLoop (B := (wordSlot F17 (Fin 6) 2).bundle) eqd17 2)).runOutcome
+      ⟨cl, []⟩ (E17.toEvaluableCode.interleavedWord 2 m) m)
+
+/-- The result of the equal-degree run on `cl` and `m`, from the output statement of the verifier
+and the folded message of the prover: whether the verifier accepts with the history `eqdHist`,
+whether the output claim holds on the folded message, whether the folded message is `foldMsgs` of
+the history, and whether the old word is consistent with the folded message. -/
+def eqdOk (cl : LinearClaim F17 (2 + 2)) (m : Fin (2 ^ (2 + 2)) → F17) :
+    Bool × Bool × Bool × Bool :=
+  let run := eqdRun cl m
+  match run.2.2 with
+  | some (s, _) =>
+    (decide (s.history = eqdHist), holds s.claim run.2.1.2,
+      decide (run.2.1.2 = eqd17.foldMsgs s.history m),
+      decide (∀ x, eqd17.foldList (E17.dom x) s.history
+        (E17.toEvaluableCode.interleavedWord 2 m x) = E17.toEvaluableCode.enc run.2.1.2 x))
+  | none => (false, false, false, false)
+
+/-- A false claim on `m17'`. -/
+def badAff17 : LinearClaim F17 4 := ⟨clAff17.weight, clAff17.value + 1⟩
+
+-- The honest prover of the loop runs against the verifier with both pre-challenges. On `m17'`,
+-- whose rows leave room for two folds, every part holds. A false claim gives a false output
+-- claim. On `m17`, whose rows exceed the bound, the old word is not consistent with the folded
+-- message.
+/-- info: ((true, true, true, true), (true, false, true, true), true, true, true, false) -/
+#guard_msgs in
+#eval (eqdOk clAff17 m17', eqdOk badAff17 m17', eqdOk cl17 m17)
+
 /-! ## `commit` -/
-
-/-- The word that `commit` adds as an oracle is the level word of the message. -/
-def commitOk : Bool :=
-  let w := E17.toEvaluableCode.interleavedWord 2 m17
-  let out := (commit (X := Unit) (B := .empty) E17.toEvaluableCode 2 ()).eval () ⟨w, ⟨⟩⟩
-  out.1.isEmpty && decide (out.2.2.2 = w)
-
-/-- info: true -/
-#guard_msgs in
-#eval commitOk
-
--- The committed word has the claimed shape: six positions, four rows each.
-/-- info: (6, 4) -/
-#guard_msgs in
-#eval (List.length (List.finRange 6),
-  List.length (List.ofFn (E17.toEvaluableCode.interleavedWord 2 m17 0)))
 
 /-- The challenge handler of `commit`, which has no challenge. -/
 def commitChallenge : QueryImpl (challengeSpec oracleRoles (commitSpec F17 (Fin 6) 2)) Id where
@@ -223,19 +283,25 @@ def commitChallenge : QueryImpl (challengeSpec oracleRoles (commitSpec F17 (Fin 
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
 
-/-- The honest run of `commit` against its verifier on the message `m17`. -/
-def commitRun :=
+/-- The honest run of `commit` against its verifier on the message `m`. -/
+def commitRun (m : Fin (2 ^ (2 + 2)) → F17) :=
   simulateQ (coins17 + commitChallenge)
     ((Choreo.oracleReduction (commit (X := Unit) (B := .empty) E17.toEvaluableCode 2)).runOutcome
-      () () m17)
+      () () m)
 
--- The verifier accepts, and the oracle that it receives is the level word of the message.
-/-- info: true -/
-#guard_msgs in
-#eval
-  match (commitRun).2.2 with
-  | some (_, (_, w)) => decide (w = E17.toEvaluableCode.interleavedWord 2 m17)
+/-- Whether the verifier accepts the honest run of `commit` on the message `m`, and the oracle that
+it receives is the level word of the message `m'`. -/
+def commitWordIs (m m' : Fin (2 ^ (2 + 2)) → F17) : Bool :=
+  match (commitRun m).2.2 with
+  | some (_, (_, w)) => decide (w = E17.toEvaluableCode.interleavedWord 2 m')
   | none => false
+
+-- The verifier accepts, and the oracle that it receives is the level word of the message of the
+-- prover. It is not the word of another message.
+/-- info: (true, true, false, false) -/
+#guard_msgs in
+#eval (commitWordIs m17 m17, commitWordIs m17' m17', commitWordIs m17 m17',
+  commitWordIs m17' m17)
 
 /-- A message of `2 ^ 2 + 1` entries, with the last entry in the overflow. -/
 def mOv (v : F17) : Fin (2 ^ (0 + 2) + 1) → F17 := ![1, 2, 3, 4, v]
@@ -460,13 +526,61 @@ def readChecksWith (hist : List (sc17.PreChal × sc17.Chal)) : List (String × B
       ⟨hist, [0, 3], none, []⟩).eval word3 ⟨⟩).1.map fun chk => (chk.name, chk.holds)
 
 -- One challenge per row bit passes. No challenge, or two, fails the history-length check, which
--- would otherwise accept the junk value of `FoldingRound.foldList`.
-/-- info: ([("history length", true), ("expected symbols", true)],
- [("history length", false), ("expected symbols", true)],
- [("history length", false), ("expected symbols", true)]) -/
+-- would otherwise accept the junk value of `FoldingRound.foldList`. With no announced symbols the
+-- read makes no check of them.
+/-- info: ([("history length", true)], [("history length", false)], [("history length", false)]) -/
 #guard_msgs (whitespace := lax) in
 #eval (readChecksWith [(PUnit.unit, (3 : F17))], readChecksWith [],
   readChecksWith [(PUnit.unit, (3 : F17)), (PUnit.unit, (5 : F17))])
+
+-- With announced symbols the read checks them: the honest symbols pass and a wrong one fails.
+/-- info: ([("history length", true), ("expected symbols", true)],
+ [("history length", true), ("expected symbols", false)]) -/
+#guard_msgs (whitespace := lax) in
+#eval
+  let names := fun (exp : Option (List F17)) =>
+    (readOut exp).1.map fun chk => (chk.name, chk.holds)
+  (names (some honestSyms), names (some (honestSyms.map (· + 1))))
+
+/-! ### `readColumns` through `Choreo.oracleReduction` -/
+
+/-- The challenge handler of `readColumns`, which has no challenge. -/
+def readChallenge : QueryImpl (challengeSpec oracleRoles readSpec) Id where
+  toFun c := nomatch c.val
+
+/-- The message `m17'` folded by the two equal-degree rounds of `eqdHist`. -/
+def eqdFolded : Fin (2 ^ 2) → F17 := eqd17.foldMsgs eqdHist (k := 2) m17'
+
+/-- The honest announced symbols of the equal-degree read: the encodings of the folded message at
+the positions `0` and `3`. -/
+def eqdSyms : List F17 := [0, 3].map (E17.toEvaluableCode.enc eqdFolded)
+
+/-- The honest run of `readColumnsWord` against its verifier, on the level word of `m17'` with two
+row bits, after the equal-degree rounds of `eqdHist`, at the positions `0` and `3` and with the
+announced symbols `exp`. -/
+def eqdReadRun (exp : Option (List F17)) :=
+  simulateQ (coins17 + readChallenge)
+    ((Choreo.oracleReduction
+        (readColumnsWord (W := Unit) eqd17 E17.dom E17.toEvaluableCode 2)).runOutcome
+      ⟨eqdHist, [0, 3], exp, []⟩ (E17.toEvaluableCode.interleavedWord 2 m17') ())
+
+/-- Whether the verifier of the read accepts with the announced symbols `exp`, and whether all
+claims of its output statement hold on the folded message. -/
+def eqdReadOk (exp : Option (List F17)) : Bool × Bool :=
+  match (eqdReadRun exp).2.2 with
+  | some (st, _) => (true, decide (AllHold st.claims eqdFolded))
+  | none => (false, false)
+
+-- The verifier accepts the honest symbols and no symbols, and the two claims of the read hold on
+-- the folded message. It rejects a wrong symbol, and a history of one round for the two row bits.
+/-- info: ((true, true), (true, true), (false, false), false) -/
+#guard_msgs in
+#eval (eqdReadOk (some eqdSyms), eqdReadOk none, eqdReadOk (some (eqdSyms.map (· + 1))),
+  (simulateQ (coins17 + readChallenge)
+    ((Choreo.oracleReduction
+        (readColumnsWord (W := Unit) eqd17 E17.dom E17.toEvaluableCode 2)).runOutcome
+      ⟨eqdHist.take 1, [0, 3], none, []⟩ (E17.toEvaluableCode.interleavedWord 2 m17')
+        ())).2.2.isSome)
 
 /-! ## `readColumns` after `commit` -/
 
@@ -496,9 +610,9 @@ def commitThenRead : List Bool × List F17 × F17 :=
     c.2.1).eval c.2.2 ⟨⟩
   (r.1.map (·.holds), r.2.1.claims.map (·.value), (OracleMap.snd B₀ B₁).f r.2.2 0 0)
 
--- The read passes both checks and its claim has the value `7` of the folded old columns. The new
+-- The read passes its check and its claim has the value `7` of the folded old columns. The new
 -- word that the prover committed is still available after the read, with value `11`.
-/-- info: ([true, true], [7], 11) -/
+/-- info: ([true], [7], 11) -/
 #guard_msgs in
 #eval commitThenRead
 
@@ -609,8 +723,9 @@ def terminalChecks (mode : TerminalMode) (cl : LinearClaim F17 2) (msg : Fin (2 
     List Bool :=
   ((terminal (B := .empty) (W := Unit) mode (cl, msg)).eval () ⟨⟩).1.map (·.holds)
 
--- The direct mode checks the claim, and the deferred mode leaves it to the caller.
-/-- info: ([true], [false], [true]) -/
+-- The direct mode checks the claim, and the deferred mode makes no check and leaves the claim to
+-- the caller.
+/-- info: ([true], [false], []) -/
 #guard_msgs in
 #eval (terminalChecks .direct cl4 m4, terminalChecks .direct bad4 m4,
   terminalChecks .deferred bad4 m4)
@@ -698,13 +813,6 @@ info: 'Whir.allHold_append' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.allHold_append
-
-/--
-info: 'Whir.FoldingRound.consistent_interleavedWord' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.FoldingRound.consistent_interleavedWord
 
 /--
 info: 'Whir.foldRound_perfectlyComplete' depends on axioms:
@@ -910,11 +1018,26 @@ info: 'Whir.tail_eq_sumcheckWith' depends on axioms:
 #print axioms Whir.tail_eq_sumcheckWith
 
 /--
-info: 'Whir.eval_terminal' depends on axioms:
+info: 'Whir.eval_terminal_direct' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.eval_terminal
+#print axioms Whir.eval_terminal_direct
+
+/--
+info: 'Whir.eval_terminal_deferred' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_terminal_deferred
+
+/-- info: 'Whir.eval_checkAnnounced' does not depend on any axioms -/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_checkAnnounced
+
+/-- info: 'Whir.announcedChecks_all_holds' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.announcedChecks_all_holds
 
 /--
 info: 'Whir.eval_foldLoop' depends on axioms:
@@ -929,13 +1052,6 @@ info: 'Whir.eval_oodSeq' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.eval_oodSeq
-
-/--
-info: 'Whir.eval_tail' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.eval_tail
 
 /--
 info: 'Whir.eval_commitOverflow' depends on axioms:

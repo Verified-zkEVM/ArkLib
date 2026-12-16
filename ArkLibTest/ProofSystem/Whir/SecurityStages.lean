@@ -25,8 +25,8 @@ Checks of `ArkLib.ProofSystem.Whir.Security.Positions`, `.Read`, `.Batch` and `.
   One claim fails with error `1` and the other with error `-1`, so the seed `ρ = 1` is the one seed
   at which the combined claim holds (`CombinedFails`). Every other seed catches the failure.
 * **Both modes of `terminal`.** For a claim that fails on the message, the direct mode records a
-  failing check and its output relation asks only `Q`. The deferred mode records a passing check
-  and its output relation also asks the claim, which fails.
+  failing check and its output relation asks only `Q`. The deferred mode records no check, and its
+  output relation also asks the claim, which fails.
 * **The statements.** `#print axioms` of every public theorem in the four modules is guarded.
   The guards allow only `propext`, `Classical.choice` and `Quot.sound`.
 
@@ -306,20 +306,15 @@ theorem terminal_direct_check :
     ∀ chk ∈ ((terminal (B := OracleBundle.empty) (W := Unit) TerminalMode.direct
       (cl1, line 1 2)).eval () ⟨⟩).1, chk.holds = false := by
   intro chk hchk
-  have h : chk ∈ [Choreo.VerifierCheck.mk "direct sum"
-      (decide (TerminalMode.direct = TerminalMode.deferred ∨ cl1.Holds (line 1 2)))] := hchk
-  simp [not_holds_cl1] at h
-  simp [h]
+  simp only [eval_terminal_direct, List.mem_singleton] at hchk
+  subst hchk
+  simp [not_holds_cl1]
 
-/-- In the deferred mode, the check of `terminal` passes on the failing claim. -/
+/-- In the deferred mode, `terminal` makes no check, even on the failing claim. -/
 theorem terminal_deferred_check :
-    ∀ chk ∈ ((terminal (B := OracleBundle.empty) (W := Unit) TerminalMode.deferred
-      (cl1, line 1 2)).eval () ⟨⟩).1, chk.holds = true := by
-  intro chk hchk
-  have h : chk ∈ [Choreo.VerifierCheck.mk "direct sum"
-      (decide (TerminalMode.deferred = TerminalMode.deferred ∨ cl1.Holds (line 1 2)))] := hchk
-  simp at h
-  simp [h]
+    ((terminal (B := OracleBundle.empty) (W := Unit) TerminalMode.deferred
+      (cl1, line 1 2)).eval () ⟨⟩).1 = [] :=
+  rfl
 
 /-- The output relation of the direct mode asks only `Q`. -/
 theorem terminalOutRel_direct :

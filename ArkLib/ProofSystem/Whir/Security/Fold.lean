@@ -8,8 +8,8 @@ module
 public import ArkLib.Interactive.Choreo.Knowledge
 public import ArkLib.Interactive.Choreo.KnowledgeBadEvents
 public import ArkLib.ProofSystem.Whir.Security.Candidates
-public import ArkLib.ProofSystem.Whir.Security.LinearSolve
 public import ArkLib.ProofSystem.Whir.Stage.Fold
+public import ArkLib.ToCompPoly.LinearAlgebra.GaussJordan
 public import Mathlib.Data.Finset.Sort
 public import Mathlib.Data.List.Sublists
 import VCVio.OracleComp.Constructions.SampleableType.Measure
@@ -46,7 +46,6 @@ the same for the folded word at level `j` and the updated claim.
   `RowLiftCompat`.
 * `Whir.FoldingRound.McaBoundAt.of_subsingleton`: for a trivial pre-challenge, `McaBound` gives
   `McaBoundAt`.
-* `Whir.ProductEncoding.eq_of_enc_eqOn`: any `2 ^ c` positions determine a row.
 * `Whir.exists_fold_candidate`, `Whir.mem_decodeTrials`: a nonexceptional lift disagrees at
   most `R.loss` times on the folded agreements, so the trials include it when `2 ^ c + R.loss ≤ A`.
 * `Whir.decodeTrials_length_le`: at most `(2 ^ c + R.loss).choose R.loss` messages are tried.
@@ -105,9 +104,10 @@ the same for the folded word at level `j` and the updated claim.
   `claimDegree / |F|`.
 * **The extractor.** Take the first `2 ^ c + R.loss` folded agreements in domain order.
   Discarding the errors leaves at least `2 ^ c` correct positions. For each choice of positions
-  to discard, `solveLinearMulti` recovers all rows with one reduction of the point-weight matrix.
-  The number of trials is polynomial in the row size for fixed loss. The extractor checks the
-  input agreement and fold of each decoded message and returns the first match, or zero.
+  to discard, `CompPoly.solveLinearMulti` recovers all rows with one reduction of the
+  point-weight matrix. The number of trials is polynomial in the row size for fixed loss. The
+  extractor checks the input agreement and fold of each decoded message and returns the first
+  match, or zero.
 * **The error term.** `foldChalError` is `noncomputable`: it states the probability bound with
   arithmetic on `ℝ≥0∞`. The extractor and the state functions never evaluate it.
 * **The read-back.** The equation `K.extractAlong x tr w = some (leaf x tr w)` for a bad-event
@@ -259,16 +259,6 @@ end Relations
 
 /-! ## Decoding trials -/
 
-/-- Agreement on any `2 ^ c` positions determines the row in the encoding's own basis. -/
-theorem ProductEncoding.eq_of_enc_eqOn {F ι : Type*} [Field F] {c : ℕ}
-    (E : ProductEncoding F c ι) {U : Finset ι} (hU : 2 ^ c ≤ U.card)
-    {m₁ m₂ : Fin (2 ^ c) → F}
-    (h : ∀ x ∈ U, E.toEvaluableCode.enc m₁ x = E.toEvaluableCode.enc m₂ x) : m₁ = m₂ := by
-  let E' : ProductEncoding F c U :=
-    ⟨⟨fun x => E.dom x, E.dom.injective.comp Subtype.val_injective⟩,
-      E.factor, E.coeff, E.factor_poly, E.coeff_det⟩
-  exact E'.enc_injective (by rwa [Fintype.card_coe]) (funext fun x => h x x.property)
-
 section Trials
 
 variable {F ι : Type} [Field F] [DecidableEq F] [Fintype ι] {c : ℕ}
@@ -289,7 +279,7 @@ def decodeAt (U : Finset ι) : Option (Fin (2 ^ (j + 1 + c)) → F) :=
     let pts := U.orderEmbOfFin h
     let A := fun i => (E.pointWeight (E.dom (pts i))).table
     let B := fun v i => f (pts i) v
-    (solveLinearMulti A B).map (ofRows (j + 1))
+    (CompPoly.solveLinearMulti A B).map (ofRows (j + 1))
   else none
 
 omit [Fintype ι] in
@@ -300,7 +290,7 @@ private theorem decodeAt_eq {U : Finset ι} (hU : U.card = 2 ^ c)
   unfold decodeAt
   rw [dite_eq_left hU]
   dsimp only
-  rw [solveLinearMulti_spec _ _ (rows (j + 1) m) ?_ ?_, Option.map_some, ofRows_rows]
+  rw [CompPoly.solveLinearMulti_spec _ _ (rows (j + 1) m) ?_ ?_, Option.map_some, ofRows_rows]
   · intro x y he
     apply E.eq_of_enc_eqOn hU.ge
     intro z hz
