@@ -577,6 +577,13 @@ example (hJ : Fintype.card (Fin 6) * 3 < (6 - 1) ^ 2) :
               Fintype.card F17)) :=
   FoldingRound.equalDegreeAffine_mcaBound_of_affine X17 dom17 1 3 6 hJ
 
+-- The decoder accepts the converted wire pair over a field in any universe.
+example {K : Type*} [Field K] [DecidableEq K] (σ r a b : K) :
+    Sumcheck.Impl.Representation.evaluate K 2
+        ((Sumcheck.Codec.omitCoeff (1 : Fin 3)).decode (Sumcheck.Rule.grid ![(0 : K), 1]) σ
+          (scalarMsgEquivOmitCoeffOne σ (a, b))) r = scalarFoldValue σ r a b :=
+  scalarFoldValue_eq_omitCoeff_one σ r a b
+
 end WhirFoldingRoundTest
 
 /-! ## Axiom checks -/
@@ -615,6 +622,13 @@ info: 'Whir.FoldingRound.consistent_interleavedWord' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.FoldingRound.consistent_interleavedWord
+
+/--
+info: 'Whir.scalarMsgEquivOmitCoeffOne' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.scalarMsgEquivOmitCoeffOne
 
 /--
 info: 'Whir.scalarFoldValue_eq_omitCoeff_one' depends on axioms:

@@ -36,6 +36,8 @@ bad-event state function of these events with the leaf map of `K`.
 
 ## Main statements
 
+* `prEvent_map_le_of_prEvent_eq`: draws with equal event probabilities satisfy the same bounds
+  after any deterministic map.
 * `KnowledgeStateFunction.locallyBounded_of_prEvent_eq`: a local bound moves between two samplers
   that give every event at every node the same probability.
 * `KnowledgeStateFunction.badEvents_bounded_uniform`: a local bound of `K` with the uniform sampler
@@ -44,6 +46,11 @@ bad-event state function of these events with the leaf map of `K`.
   the oracle transcript.
 * `KnowledgeStateFunction.locallyBounded_toPlain`: the plain state function is locally bounded with
   the transported sampler and the errors of the erased nodes.
+
+## References
+
+* `ArkLib.Interactive.Security.RoundByRound.KnowledgeBadEvents` constructs the state function
+  from a tree of bad events.
 -/
 
 @[expose] public section
@@ -56,9 +63,18 @@ open scoped ENNReal
 
 universe uA
 
-namespace KnowledgeStateFunction
-
 /-! ### Changing the sampler -/
+
+/-- If two draws agree on every event, the same probability bound holds after applying any
+function to their outcomes. -/
+theorem prEvent_map_le_of_prEvent_eq {α β : Type} {d d' : ProbComp α} {e : ℝ≥0∞}
+    (heq : ∀ event : α → Prop, Pr{let x ← d}[event x] = Pr{let x ← d'}[event x])
+    (f : α → β) (event : β → Prop) (h : Pr{let y ← f <$> d}[event y] ≤ e) :
+    Pr{let y ← f <$> d'}[event y] ≤ e := by
+  rw [prEvent_map] at h ⊢
+  exact (heq (fun x => event (f x))).symm.le.trans h
+
+namespace KnowledgeStateFunction
 
 section Sampler
 
@@ -78,15 +94,10 @@ theorem boundedAt_of_prEvent_eq
     (hdraw : ∀ c (event : challengeSpec roles protocol c → Prop),
       Pr{let x ← draw c}[event x] = Pr{let x ← draw' c}[event x])
     {stmt : StmtIn} (h : F.BoundedAt draw ε stmt) : F.BoundedAt draw' ε stmt := by
-  have hmap : ∀ c {β : Type} (f : challengeSpec roles protocol c → β) (event : β → Prop),
-      Pr{let x ← f <$> draw c}[event x] = Pr{let x ← f <$> draw' c}[event x] := by
-    intro c β f event
-    rw [prEvent_map, prEvent_map]
-    exact hdraw c (fun x => event (f x))
   intro a next pathPrefix hr history
-  refine le_of_eq_of_le ?_ (h a next pathPrefix hr history)
   simp only [prefixSampleAt_ofNodes, sampleAt]
-  exact (hmap (spineChallenge roles pathPrefix hr) _ _).symm
+  exact prEvent_map_le_of_prEvent_eq (hdraw (spineChallenge roles pathPrefix hr))
+    _ _ (h a next pathPrefix hr history)
 
 /-- **A local bound moves between samplers with the same event probabilities**, at every
 statement (`boundedAt_of_prEvent_eq`). -/
@@ -263,40 +274,6 @@ theorem plainBadEvents_bounded (K : KnowledgeStateFunction oracleRoles p X W Wit
 end Oracle
 
 /-! ### The plain knowledge state function -/
-
-/-- **The bad-event state function extracts with its leaf map.** Along every transcript, the
-backward extraction of `ofBadEvents relIn validOutput bad leaf hterminal` returns `some` of the
-leaf map at the output witness. -/
-theorem extractAlong_ofBadEvents {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
-    {StmtIn Wit : Type} {protocol : FreeM P Unit}
-    {W : StmtIn → Generic.Transcript roles protocol → Type} (relIn : StmtIn → Wit → Prop)
-    (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
-    (bad : StmtIn → BadEventTree roles protocol)
-    (leaf : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Wit)
-    (hterminal : ∀ stmt tr w, validOutput stmt tr w →
-      relIn stmt (leaf stmt tr w) ∨ (bad stmt).Occurs tr)
-    (stmt : StmtIn) (tr : Generic.Transcript roles protocol) (w : W stmt tr) :
-    (ofBadEvents relIn validOutput bad leaf hterminal).extractAlong stmt tr w =
-      some (leaf stmt tr w) := by
-  let K := ofBadEvents relIn validOutput bad leaf hterminal
-  have aux (t : FreeM P Unit) (path : Cursor.Spine protocol t)
-      (hist : PartialTranscriptAt roles path) (rest : Generic.Transcript roles t)
-      (w : W stmt (PartialTranscriptAt.completeWith roles path hist rest)) :
-      K.extractFrom stmt path hist rest w =
-        leaf stmt (PartialTranscriptAt.completeWith roles path hist rest) w := by
-    induction t with
-    | pure => rfl
-    | lift_bind a next ih =>
-      obtain ⟨y, rest⟩ := rest
-      exact ih _ _ (PartialTranscriptAt.snoc roles path hist y) rest w
-  have key : ∀ (tr' : Generic.Transcript roles protocol) (_ : tr' = tr) (w' : W stmt tr'),
-      HEq w' w → leaf stmt tr' w' = leaf stmt tr w := by
-    rintro _ rfl w' hw
-    rw [eq_of_heq hw]
-  have e := PartialTranscriptAt.completeWith_root roles tr
-  exact congrArg some
-    ((aux protocol (.root protocol) ⟨⟩ tr (cast (congrArg (W stmt) e.symm) w)).trans
-      (key _ e _ (cast_heq _ _)))
 
 section ToPlain
 
