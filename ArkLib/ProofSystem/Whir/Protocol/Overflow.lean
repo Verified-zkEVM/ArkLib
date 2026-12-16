@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Whir.Protocol.Level
+public import ArkLib.ProofSystem.Whir.Security.Commit
 
 /-!
 # WHIR levels with overflow
@@ -65,20 +66,21 @@ theorem pow_le_of_width (h : n ≤ p) : 2 ^ n ≤ 2 ^ p :=
 theorem width_le_of_le (k : ℕ) (h : n ≤ p) : 2 ^ (k + n) ≤ 2 ^ (k + p) :=
   pow_le_of_width (Nat.add_le_add_left h k)
 
-/-- Copy the coefficients to a working buffer and fill the remaining entries with zero. -/
-def extendZero (_h : a ≤ b) (v : Fin a → F) (i : Fin b) : F :=
+/-- Copy the coefficients to a working buffer and fill the remaining entries with zero. The
+definition needs no bound: when `b < a` it keeps the first `b` coefficients. -/
+def extendZero (v : Fin a → F) (i : Fin b) : F :=
   if hi : i.val < a then v ⟨i.val, hi⟩ else 0
 
 /-- The committed entries are unchanged by zero extension. -/
 @[simp]
 theorem extendZero_castLE (h : a ≤ b) (v : Fin a → F) (i : Fin a) :
-    extendZero h v (Fin.castLE h i) = v i := by
+    extendZero v (Fin.castLE h i) = v i := by
   exact dite_eq_left i.isLt
 
 /-- Restriction and zero extension recover any vector supported on the first `a` entries. -/
 theorem extendZero_restrict (h : a ≤ b) (v : Fin b → F)
     (hv : ∀ i : Fin b, a ≤ i.val → v i = 0) :
-    extendZero h (v ∘ Fin.castLE h) = v := by
+    extendZero (v ∘ Fin.castLE h) = v := by
   funext i
   unfold extendZero
   split
@@ -87,7 +89,7 @@ theorem extendZero_restrict (h : a ≤ b) (v : Fin b → F)
 
 /-- Only the unpadded entries contribute to the inner product. -/
 theorem extendZero_sum (h : a ≤ b) (v : Fin a → F) (w : Fin b → F) :
-    ∑ i, w i * extendZero h v i = ∑ i, w (Fin.castLE h i) * v i := by
+    ∑ i, w i * extendZero v i = ∑ i, w (Fin.castLE h i) * v i := by
   symm
   refine Fintype.sum_of_injective _ (Fin.castLE_injective h) _ _ ?_ ?_
   · intro i hi
@@ -97,9 +99,8 @@ theorem extendZero_sum (h : a ≤ b) (v : Fin a → F) (w : Fin b → F) :
     rw [extendZero_castLE]
 
 /-- Extending the interleaved table by zeros extends each row by zeros. -/
-theorem rows_extendZero (h : n ≤ p) (k : ℕ) (m : Fin (2 ^ (k + n)) → F)
-    (u : Fin (2 ^ k)) :
-    rows k (extendZero (width_le_of_le k h) m) u = extendZero (pow_le_of_width h) (rows k m u) := by
+theorem rows_extendZero (k : ℕ) (m : Fin (2 ^ (k + n)) → F) (u : Fin (2 ^ k)) :
+    rows k (extendZero (b := 2 ^ (k + p)) m) u = extendZero (rows k m u) := by
   funext w
   by_cases hw : w.val < 2 ^ n
   · have ht := row_index_lt u (⟨w.val, hw⟩ : Fin (2 ^ n))
@@ -110,28 +111,26 @@ theorem rows_extendZero (h : n ≤ p) (k : ℕ) (m : Fin (2 ^ (k + n)) → F)
     simp only [rows, extendZero, dite_eq_right hw, dite_eq_right ht]
 
 /-- A row support bound on a committed message also holds in the working buffer. -/
-theorem extendZero_support {k : ℕ} (h : n ≤ p) (m : Fin (2 ^ (k + n)) → F)
-    (hm : RowsSupportLT k D m) :
-    RowsSupportLT k D (extendZero (width_le_of_le k h) m) := by
+theorem extendZero_support {k : ℕ} (m : Fin (2 ^ (k + n)) → F) (hm : RowsSupportLT k D m) :
+    RowsSupportLT k D (extendZero (b := 2 ^ (k + p)) m) := by
   intro u w hw
-  rw [rows_extendZero h]
+  rw [rows_extendZero]
   unfold extendZero
   split
   · exact hm u _ hw
   · rfl
 
 /-- Row encodings compatible with zero extension give the same interleaved oracle. -/
-theorem extendZero_interleavedWord (h : n ≤ p) (C : EvaluableCode F n ι)
-    (W : EvaluableCode F p ι) (hc : ∀ u, W.enc (extendZero (pow_le_of_width h) u) = C.enc u)
-    (k : ℕ) (m : Fin (2 ^ (k + n)) → F) :
-    W.interleavedWord k (extendZero (width_le_of_le k h) m) = C.interleavedWord k m := by
+theorem extendZero_interleavedWord (C : EvaluableCode F n ι) (W : EvaluableCode F p ι)
+    (hc : ∀ u, W.enc (extendZero u) = C.enc u) (k : ℕ) (m : Fin (2 ^ (k + n)) → F) :
+    W.interleavedWord k (extendZero m) = C.interleavedWord k m := by
   funext x u
   unfold EvaluableCode.interleavedWord
-  rw [rows_extendZero h, hc]
+  rw [rows_extendZero, hc]
 
 /-- The monomial encoding is unchanged when its coefficient table gains trailing zeros. -/
 theorem extendZero_monomial (h : n ≤ p) (dom : ι ↪ F) (m : Fin (2 ^ n) → F) :
-    (ProductEncoding.monomial dom p).toEvaluableCode.enc (extendZero (pow_le_of_width h) m) =
+    (ProductEncoding.monomial dom p).toEvaluableCode.enc (extendZero m) =
       (ProductEncoding.monomial dom n).toEvaluableCode.enc m := by
   funext x
   rw [ProductEncoding.monomial_enc_apply, ProductEncoding.monomial_enc_apply]
@@ -150,7 +149,7 @@ theorem support_zero_rows (m : Fin (2 ^ p) → F)
 /-- Trimming supported interleaved rows and padding again preserves the message. -/
 theorem extendZero_rows_restrict (h : n ≤ p) (k : ℕ) (v : Fin (2 ^ (k + p)) → F)
     (hv : RowsSupportLT k (2 ^ n) v) :
-    extendZero (width_le_of_le k h) (v ∘ Fin.castLE (width_le_of_le k h)) = v := by
+    extendZero (v ∘ Fin.castLE (width_le_of_le k h)) = v := by
   apply extendZero_restrict
   intro i hi
   have hp : 0 < 2 ^ k := by positivity
@@ -165,8 +164,8 @@ theorem extendZero_rows_restrict (h : n ≤ p) (k : ℕ) (v : Fin (2 ^ (k + p)) 
   exact he ▸ (show v ⟨_, row_index_lt u w⟩ = 0 from hv u w hw)
 
 /-- Padding the supported prefix of the last row gives a supported working message. -/
-theorem extendZero_last (h : a ≤ 2 ^ p) (v : Fin a → F) :
-    RowsSupportLT 0 a (castMsg (Nat.zero_add _).symm (extendZero h v)) := by
+theorem extendZero_last (v : Fin a → F) :
+    RowsSupportLT 0 a (castMsg (Nat.zero_add _).symm (extendZero (b := 2 ^ p) v)) := by
   intro u i hi
   simp [rows, castMsg, extendZero, not_lt.mpr hi]
 
@@ -188,6 +187,7 @@ inductive PaddingMode
   | direct
   /-- Batch the input claim with the zero constraints on the padding. -/
   | randomized
+  deriving DecidableEq
 
 /-- An overflow level works in rows of size `2 ^ p` and transmits exactly `ℓ` coefficients
 beyond the new message. The old commitment only uses the first `2 ^ n` entries per row. -/
@@ -247,7 +247,7 @@ variable (L : OverflowSpec F k k' ℓ C₀ C')
 
 /-- Pad the committed message before folding. The row bits are the low bits of each index. -/
 def OverflowSpec.pad (m : Fin (2 ^ (k + n)) → F) : Fin (2 ^ (k + L.p)) → F :=
-  extendZero (width_le_of_le k L.width) m
+  extendZero m
 
 /-- Restrict an extracted message to the committed width. -/
 def OverflowSpec.trim (v : Fin (2 ^ (k + L.p)) → F) : Fin (2 ^ (k + n)) → F :=
@@ -293,7 +293,7 @@ def OverflowSpec.buffer (m : Fin (2 ^ L.p) → F) : Fin (2 ^ (k' + c') + ℓ) �
 
 /-- Restore the working message from the low witness, clear coefficients and implicit zeros. -/
 def OverflowSpec.rejoin (w : Fin (2 ^ (k' + c')) → F) (high : Fin ℓ → F) : Fin (2 ^ L.p) → F :=
-  extendZero L.size (Fin.append w high)
+  extendZero (Fin.append w high)
 
 /-- The split commitment recovers any folded message supported on the transmitted prefix. -/
 theorem OverflowSpec.rejoin_buffer (m : Fin (2 ^ L.p) → F)
@@ -312,7 +312,7 @@ theorem OverflowSpec.correct_iff (high : Fin ℓ → F) (cl : LinearClaim F L.p)
     (w : Fin (2 ^ (k' + c')) → F) :
     (L.correct high cl).Holds w ↔ cl.Holds (L.rejoin w high) := by
   unfold LinearClaim.Holds EvaluableWeight.inner rejoin
-  rw [extendZero_sum, Fin.sum_univ_add]
+  rw [extendZero_sum L.size, Fin.sum_univ_add]
   simp only [correct, EvaluableWeight.dense, buffer, lowPart, highPart, Function.comp_apply,
     Fin.append_left, Fin.append_right, eq_sub_iff_add_eq]
 
@@ -511,7 +511,7 @@ def overflowStep : OracleScript (LinearClaim F (k + n)) (wordSlot F ι k).bundle
 next level and batching schedule have room for all low coefficients and claims. -/
 structure OverflowComplete (D D' : ℕ) : Prop where
   /-- The working encoding agrees with the committed encoding on padded rows. -/
-  encoding : ∀ u, L.E.toEvaluableCode.enc (extendZero (pow_le_of_width L.width) u) = C₀.enc u
+  encoding : ∀ u, L.E.toEvaluableCode.enc (extendZero u) = C₀.enc u
   /-- Completeness of each working fold. -/
   complete : ∀ j, L.R.Complete L.E j
   /-- The prover transmits every possibly nonzero coefficient. -/
@@ -600,8 +600,8 @@ theorem overflowStep_perfectlyComplete {D D' : ℕ} (h : OverflowComplete L D D'
   rintro cb a v ⟨hcb, rfl, rfl⟩
   refine complete_after (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
     L.R L.E h.complete k D (h.headroom.trans L.size) id (fun _ => True)) (x := ⟨cb, []⟩)
-    ⟨hcb, extendZero_support L.width m hr, rfl, ?_, trivial⟩ ?_
-  · exact ho.trans (extendZero_interleavedWord L.width _ _ h.encoding k m).symm
+    ⟨hcb, extendZero_support m hr, rfl, ?_, trivial⟩ ?_
+  · exact ho.trans (extendZero_interleavedWord _ _ h.encoding k m).symm
   rintro fs f w ⟨hcl, hw, -, hf, -⟩
   have hre := L.rejoin_buffer w (fun i hi => support_zero_rows w hw i (h.headroom.trans hi))
   refine complete_after (overflowBuffer_honest L fs f w) rfl ?_

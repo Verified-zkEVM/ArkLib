@@ -6,7 +6,6 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Whir.Stage
-public import ArkLib.ProofSystem.Whir.Security
 
 /-!
 # One level of WHIR

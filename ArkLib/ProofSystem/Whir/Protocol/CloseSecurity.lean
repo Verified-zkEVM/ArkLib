@@ -458,7 +458,7 @@ theorem close_trim_word (S : CloseSpec F k C) (cl : LinearClaim F (k + n))
   refine ⟨?_, by simpa [AllHold] using hc⟩
   have hm := h.1
   rw [mem_candidates] at hm ⊢
-  rw [← extendZero_interleavedWord S.width _ _ S.compatible]
+  rw [← extendZero_interleavedWord _ _ S.compatible]
   simp only [CloseSpec.support, Nat.sub_eq_zero_of_le S.excess, Nat.add_zero] at hs
   rw [CloseSpec.trim, extendZero_rows_restrict S.width k _ hs]
   exact hm
@@ -521,7 +521,7 @@ theorem closeStage_knowledgeTerminal [LinearOrder ι] (S : CloseSpec F k C) (P :
     exact hp (.inl ⟨hn, close_agree S fs.history x.2 (S.order.order ch) m hall⟩)
   have hs : RowsSupportLT 0 (S.support 0) (castMsg (Nat.zero_add _).symm m) := by
     simp only [CloseSpec.support, zero_mul, Nat.sub_zero]
-    exact extendZero_last S.size msg
+    exact extendZero_last msg
   have h := supportedLoop_word S.R P.E hsec.encoding S.dom hsec.dom P.thr rfl S.support
     hsec.lift hsec.threshold (S.initial x.1, x.2) tf m ((S.correct_iff _ _).mp hcl) hw hs hf
   exact close_trim_word S x.1 x.2 _ h.1 h.2

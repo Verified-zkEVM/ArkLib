@@ -1412,6 +1412,7 @@ public import ArkLib.ProofSystem.Whir.Protocol
 public import ArkLib.ProofSystem.Whir.Protocol.Chain
 public import ArkLib.ProofSystem.Whir.Protocol.Close
 public import ArkLib.ProofSystem.Whir.Protocol.CloseSecurity
+public import ArkLib.ProofSystem.Whir.Protocol.Domain
 public import ArkLib.ProofSystem.Whir.Protocol.FoldJoint
 public import ArkLib.ProofSystem.Whir.Protocol.Level
 public import ArkLib.ProofSystem.Whir.Protocol.LevelSecurity

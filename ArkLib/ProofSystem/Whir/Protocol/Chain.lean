@@ -6,37 +6,30 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Whir.Protocol.Close
+public import ArkLib.ProofSystem.Whir.Protocol.Domain
 
 /-!
 # The generic multi-level WHIR protocol
 
-This module chains levels (`ArkLib.ProofSystem.Whir.Protocol.Level`) into the generic WHIR
-protocol. A protocol is a telescope of `M` levels, each with its own domain, codes and folding
-round, followed by the closing stage. The telescope `Levels` allows `M = 0`.
-
-The closing stage folds the last word, sends the folded message in the clear, reads the last word
-at sampled positions, checks the read claims on the message directly or batched, and ends with the
-terminal stage in the direct or the deferred mode.
+This module chains levels (`ArkLib.ProofSystem.Whir.Protocol.Level` and
+`ArkLib.ProofSystem.Whir.Protocol.Overflow`) into the generic WHIR protocol. A protocol is a
+telescope of `M` levels, each with its own domain (`Whir.FinDomain`), codes and folding round,
+followed by the closing stage of `ArkLib.ProofSystem.Whir.Protocol.Close`. The telescope `Levels`
+allows `M = 0`.
 
 All scripts are in the `protocol` notation. The script of `M` levels is defined by recursion on
 the telescope, and `whir` runs the levels and then the closing stage.
 
 ## Main definitions
 
-* `Whir.FinDomain`: a finite ordered domain shared by the levels that commit and read a word.
-* `Whir.TailBridge`, `Whir.TailMode`, `Whir.closeEnd`: the optional Sum-check and terminal check.
-* `Whir.CheckMode`, `Whir.CloseSpec`, `Whir.closeCheck`, `Whir.closeSpec`, `Whir.closeStage`: the
-  closing stage.
 * `Whir.Levels`, `Whir.whirLevelsSpec`, `Whir.whirLevels`: the telescope of levels and its script.
 * `Whir.WhirSpec`, `Whir.whirSpec`, `Whir.whir`: the full protocol.
-* `Whir.CloseComplete`, `Whir.Levels.Complete`, `Whir.WhirComplete`: the hypotheses of perfect
-  completeness.
+* `Whir.Levels.Complete`, `Whir.WhirComplete`: the hypotheses of perfect completeness.
 
 ## Main statements
 
-* `Whir.closeStage_perfectlyComplete`, `Whir.whirLevels_perfectlyComplete`,
-  `Whir.whir_perfectlyComplete`: perfect completeness of the closing stage, of the levels and of
-  the full protocol.
+* `Whir.whirLevels_perfectlyComplete`, `Whir.whir_perfectlyComplete`: perfect completeness of the
+  levels and of the full protocol.
 
 ## Implementation notes
 
@@ -60,22 +53,6 @@ namespace Whir
 
 open Interactive Interactive.Choreo OracleComp PFunctor
 open scoped Interactive.Choreo.ProtocolNotation
-
-/-! ## Domains -/
-
-/-- **A finite ordered domain.** The levels that commit and read a word share the same
-enumeration, equality test and ordering of positions. -/
-structure FinDomain : Type 1 where
-  /-- The positions of the domain. -/
-  carrier : Type
-  /-- The positions form a finite type. -/
-  [fintype : Fintype carrier]
-  /-- Equality of positions is decidable. -/
-  [decEq : DecidableEq carrier]
-  /-- The decoder takes the first agreeing positions in this order. -/
-  [linOrd : LinearOrder carrier]
-
-attribute [instance] FinDomain.fintype FinDomain.decEq FinDomain.linOrd
 
 /-! ## The telescope of levels -/
 

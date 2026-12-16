@@ -346,7 +346,7 @@ info: 'WhirProtocolTest.terminal17' depends on axioms:
   decide ((p (cl8, word8) (run17 cl8).1).run () = some m8)
 
 -- Each round solves one system. The level has width four and the closing stage has width two.
-/-- info: (6526, 5026, 4738, 5938, 5184) -/
+/-- info: (2656, 484, 50, 1200, 2306) -/
 #guard_msgs in
 #eval
   let cost := whirExtractCostBound whir17 (run17 cl8).1

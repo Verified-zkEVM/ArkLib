@@ -19,12 +19,16 @@ binary-affine instances close with `TailMode.none` and `ℓ = 0`.
 
 ## Main definitions
 
+* `Whir.CheckMode`, `Whir.closeCheck`: the direct or batched check of the read claims.
+* `Whir.TailBridge`, `Whir.TailMode`, `Whir.closeEnd`: the optional Sum-check and terminal check.
 * `Whir.CloseSpec` describes the folding rounds, coefficient counts and terminal modes.
-* `Whir.closeStage` runs these rounds, the reads and the closing checks.
+* `Whir.closeSpec`, `Whir.closeStage` run these rounds, the reads and the closing checks.
+* `Whir.CloseComplete`: the hypotheses of perfect completeness of the closing stage.
 
 ## Main statements
 
-* `Whir.closeStage_perfectlyComplete` proves that honest messages pass every check.
+* `Whir.closeEnd_perfectlyComplete`, `Whir.closeStage_perfectlyComplete` prove that honest
+  messages pass every check.
 
 ## References
 
@@ -166,7 +170,7 @@ def closeEnd {O : OracleBundle} (mode : TerminalMode) : (t : TailMode F c) →
 omit [DecidableEq F] in
 /-- Zero extension to the original width leaves the encoding unchanged. -/
 theorem encoding_extend_self {ι : Type} (C : EvaluableCode F c ι) (u : Fin (2 ^ c) → F) :
-    C.enc (extendZero (pow_le_of_width (le_refl c)) u) = C.enc u := by
+    C.enc (extendZero u) = C.enc u := by
   congr 1
   funext i
   exact extendZero_castLE (le_refl _) _ _
@@ -199,7 +203,7 @@ structure CloseSpec (F : Type) [Field F] {ι : Type} (k : ℕ) {n : ℕ} (C : Ev
   /-- The working code used to check column reads on the full polynomial. -/
   work : EvaluableCode F p ι
   /-- Adding trailing zeros preserves the commitment. -/
-  compatible : ∀ u, work.enc (extendZero (pow_le_of_width width) u) = C.enc u :=
+  compatible : ∀ u, work.enc (extendZero u) = C.enc u :=
     by exact encoding_extend_self _
   /-- The field value of each position, used to fold columns. -/
   dom : ι → F
@@ -234,7 +238,7 @@ variable (S : CloseSpec F k C)
 
 /-- The input table with trailing zeros in each row. -/
 def CloseSpec.pad (m : Fin (2 ^ (k + n)) → F) : Fin (2 ^ (k + S.p)) → F :=
-  extendZero (width_le_of_le k S.width) m
+  extendZero m
 
 /-- Restriction of an extracted working message to the committed coefficients. -/
 def CloseSpec.trim (m : Fin (2 ^ (k + S.p)) → F) : Fin (2 ^ (k + n)) → F :=
@@ -254,14 +258,14 @@ theorem CloseSpec.initial_iff (cl : LinearClaim F (k + n)) (m : Fin (2 ^ (k + S.
   split
   · next h => exact LinearClaim.holds_cast (congrArg (k + ·) h) cl (S.trim m)
   simp only [LinearClaim.Holds, EvaluableWeight.inner, EvaluableWeight.dense, pad, trim,
-    Function.comp_apply, mul_comm _ (m _), extendZero_sum]
+    Function.comp_apply, mul_comm _ (m _), extendZero_sum (width_le_of_le k S.width)]
 
 /-- Support of working rows when `j` folds remain. -/
 def CloseSpec.support (j : ℕ) : ℕ := 2 ^ n + (S.ℓ - j * S.R.growth)
 
 /-- Restore untransmitted zero coefficients at the end of the working polynomial. -/
 def CloseSpec.rejoin (v : Fin (2 ^ n + S.ℓ) → F) : Fin (2 ^ S.p) → F :=
-  extendZero S.size v
+  extendZero v
 
 /-- The low coefficients passed to the optional Sum-check and terminal check. -/
 def CloseSpec.low (v : Fin (2 ^ S.p) → F) : Fin (2 ^ n) → F :=
@@ -498,10 +502,10 @@ theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode 
     exact extendZero_castLE _ _ _
   refine complete_after (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
     S.R E hcomp k D (h.headroom.trans S.size) id (fun _ => True)) (x := ⟨S.initial cl, []⟩)
-    ⟨(S.initial_iff cl (S.pad m)).mpr (by rw [htrim]; exact hc), extendZero_support S.width m hr,
+    ⟨(S.initial_iff cl (S.pad m)).mpr (by rw [htrim]; exact hc), extendZero_support m hr,
       rfl, ?_, trivial⟩ ?_
   · rw [hE]
-    exact ho.trans (extendZero_interleavedWord S.width _ _ S.compatible k m).symm
+    exact ho.trans (extendZero_interleavedWord _ _ S.compatible k m).symm
   rintro fs f w ⟨hcl, hw, hlen₀, hf, -⟩
   rw [hE, hdom] at hf
   refine complete_after (closeMessage_honest S fs f w

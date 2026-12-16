@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Data.Probability.MarkedFraction
 public import ArkLib.ProofSystem.Whir.Protocol.Level
+public import ArkLib.ProofSystem.Whir.Security
 import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
