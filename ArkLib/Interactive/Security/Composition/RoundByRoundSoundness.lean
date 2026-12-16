@@ -68,7 +68,9 @@ stage's input language `midInLang` may depend on the first transcript. In oracle
 * `OracleVerifier.rbrKnowledgeSoundnessUsing_append`: oracle verifier RBR knowledge-soundness
   composition using `OracleVerifier.Accepts`, proved with the state function
   `OracleVerifier.appendKnowledgeStateFunction` and its local bound
-  `OracleVerifier.locallyBounded_appendKnowledgeStateFunction`.
+  `OracleVerifier.locallyBounded_appendKnowledgeStateFunction`. The bound at one statement,
+  `OracleVerifier.boundedAt_appendKnowledgeStateFunction`, needs the suffix bound only at the
+  accepted claims of that statement.
 * `OracleVerifier.validAcceptance_append_split`: a valid output of the composed oracle verifier
   splits into an accepted prefix with the certified claim and a valid suffix output.
 * `StageChain.RbrSoundnessStages.rbrSoundnessUsing`,
@@ -867,6 +869,35 @@ def appendKnowledgeStateFunction
     (appendSuffixKnowledgeStateFunction_seam V₁ V₂ compatible acc₁ midWitness outWitness F₂ glue
       hout)
 
+/-- **The composed state function is bounded at a statement** with the combined draws and errors,
+if `F₁` is bounded at `stmt` and, after every first transcript `tr₁`, the state function
+`F₂ tr₁.path` is bounded at the accepted claim `acc₁.claim stmt tr₁`. -/
+theorem boundedAt_appendKnowledgeStateFunction
+    (F₁ : V₁.KnowledgeStateFunction relIn relOut₁)
+    (F₂ : ∀ path, (V₂ path).KnowledgeStateFunction relMid (relOut₂ path))
+    (glue : ∀ stmt tr₁ w, relMid (acc₁.claim stmt tr₁) w →
+      relOut₁ stmt tr₁ (acc₁.claim stmt tr₁) (midWitness stmt tr₁ w))
+    (hout : ∀ stmt tr₁ tr₂ out w,
+      relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) out w →
+      relOut₂ tr₁.path (acc₁.claim stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w))
+    {draw₁ : QueryImpl (challengeSpec oracleRoles protocol₁) ProbComp}
+    {draw₂ : (path : Path protocol₁) →
+      QueryImpl (challengeSpec oracleRoles (protocol₂ path)) ProbComp}
+    {ε₁ : ChallengeNode oracleRoles protocol₁ → ℝ≥0∞}
+    {ε₂ : (path : Path protocol₁) → ChallengeNode oracleRoles (protocol₂ path) → ℝ≥0∞}
+    (stmt : StmtIn × inputOracles.Data)
+    (h₁ : Interactive.KnowledgeStateFunction.BoundedAt F₁ draw₁ ε₁ stmt)
+    (h₂ : ∀ tr₁ : OracleTranscript protocol₁, Interactive.KnowledgeStateFunction.BoundedAt
+      (F₂ tr₁.path) (draw₂ tr₁.path) (ε₂ tr₁.path) (acc₁.claim stmt tr₁)) :
+    Interactive.KnowledgeStateFunction.BoundedAt
+      (appendKnowledgeStateFunction V₁ V₂ compatible acc₁ midWitness outWitness F₁ F₂ glue hout)
+      ⟨combineDraw oracleRoles protocol₁ protocol₂ draw₁ (fun path => draw₂ path)⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol₁ protocol₂ ε₁ ε₂) stmt :=
+  Interactive.KnowledgeStateFunction.BoundedAt.append _ stmt h₁ fun tr₁ => by
+    unfold appendSuffixKnowledgeStateFunction
+    exact Interactive.KnowledgeStateFunction.BoundedAtPrefixDraw.condition
+      (Interactive.KnowledgeStateFunction.BoundedAtPrefixDraw.comap (h₂ tr₁))
+
 /-- **The composed state function is locally bounded** with the combined draws and errors, if `F₁`
 and every `F₂ path` are locally bounded. -/
 theorem locallyBounded_appendKnowledgeStateFunction
@@ -888,12 +919,9 @@ theorem locallyBounded_appendKnowledgeStateFunction
     Interactive.KnowledgeStateFunction.LocallyBounded
       (appendKnowledgeStateFunction V₁ V₂ compatible acc₁ midWitness outWitness F₁ F₂ glue hout)
       ⟨combineDraw oracleRoles protocol₁ protocol₂ draw₁ (fun path => draw₂ path)⟩
-      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol₁ protocol₂ ε₁ ε₂) :=
-  Interactive.KnowledgeStateFunction.LocallyBounded.append _ h₁ fun tr₁ stmt => by
-    unfold appendSuffixKnowledgeStateFunction
-    exact Interactive.KnowledgeStateFunction.BoundedAtPrefixDraw.condition
-      (Interactive.KnowledgeStateFunction.BoundedAtPrefixDraw.comap
-        (h₂ tr₁.path (acc₁.claim stmt tr₁)))
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol₁ protocol₂ ε₁ ε₂) := fun stmt =>
+  boundedAt_appendKnowledgeStateFunction V₁ V₂ compatible acc₁ midWitness outWitness F₁ F₂ glue
+    hout stmt (h₁ stmt) fun tr₁ => h₂ tr₁.path _
 
 end appendKnowledge
 

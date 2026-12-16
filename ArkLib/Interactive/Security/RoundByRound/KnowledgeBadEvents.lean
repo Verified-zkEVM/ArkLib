@@ -40,8 +40,10 @@ round computes a polynomial from the committed words at the end of the transcrip
 
 ## Main statements
 
-* `KnowledgeStateFunction.locallyBounded_ofBadEvents`: the bad-event state function is
-  locally bounded by the errors of bounded bad events.
+* `KnowledgeStateFunction.boundedAt_ofBadEvents`,
+  `KnowledgeStateFunction.locallyBounded_ofBadEvents`: the bad-event state function is bounded
+  at every statement whose bad events are bounded, and locally bounded by the errors of bounded
+  bad events.
 * `rbrKnowledgeSoundnessUsing_of_badEvents`: bounded bad events and a leaf map give
   `Interactive.rbrKnowledgeSoundnessUsing`, with the state function `ofBadEvents`.
 * `Verifier.rbrKnowledgeSoundnessUsing_of_badEvents`,
@@ -289,9 +291,31 @@ def ofBadEvents (relIn : StmtIn → Wit → Prop)
   fullTranscript pathPrefix history stmt w h := (hterminal stmt _ w h).imp_right
     ((bad stmt).occursAt_complete pathPrefix history).mpr
 
-/-- **The bad-event state function is locally bounded** by the errors `ε` of bounded bad events.
-At a challenge, a witness can become true only if the challenge is bad at its node and no bad
+/-- **The bad-event state function is bounded at a statement** whose bad events are bounded by
+`ε`. At a challenge, a witness can become true only if the challenge is bad at its node and no bad
 event had occurred before, and `BadEventTree.prob_badAt_le` bounds that event. -/
+theorem boundedAt_ofBadEvents (relIn : StmtIn → Wit → Prop)
+    (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
+    {draw : QueryImpl (challengeSpec roles protocol) ProbComp}
+    {ε : ChallengeNode roles protocol → ℝ≥0∞}
+    (bad : StmtIn → BadEventTree roles protocol)
+    (leaf : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Wit)
+    (hterminal : ∀ stmt tr w, validOutput stmt tr w →
+      relIn stmt (leaf stmt tr w) ∨ (bad stmt).Occurs tr)
+    (stmt : StmtIn) (hbound : (bad stmt).Bounded draw ε) :
+    (ofBadEvents relIn validOutput bad leaf hterminal).BoundedAt draw ε stmt := by
+  intro a next pathPrefix h history
+  by_cases hocc : (bad stmt).OccursAt pathPrefix history
+  · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨_, hnot, _⟩ =>
+      hnot (.inr hocc)) zero_le
+  · refine le_trans (prEvent_mono _ _ _ fun ch ⟨w, hnot, hw⟩ => ?_)
+      ((bad stmt).prob_badAt_le hbound pathPrefix h history hocc)
+    rcases hw with hrel | hsnoc
+    · exact absurd (.inl hrel) hnot
+    · exact (((bad stmt).occursAt_snoc pathPrefix history ch).mp hsnoc).resolve_left hocc
+
+/-- **The bad-event state function is locally bounded** by the errors `ε` of bounded bad events
+(`boundedAt_ofBadEvents` at every statement). -/
 theorem locallyBounded_ofBadEvents (relIn : StmtIn → Wit → Prop)
     (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
     {draw : QueryImpl (challengeSpec roles protocol) ProbComp}
@@ -301,16 +325,8 @@ theorem locallyBounded_ofBadEvents (relIn : StmtIn → Wit → Prop)
     (hbound : ∀ stmt, (bad stmt).Bounded draw ε)
     (hterminal : ∀ stmt tr w, validOutput stmt tr w →
       relIn stmt (leaf stmt tr w) ∨ (bad stmt).Occurs tr) :
-    (ofBadEvents relIn validOutput bad leaf hterminal).LocallyBounded draw ε := by
-  intro stmt a next pathPrefix h history
-  by_cases hocc : (bad stmt).OccursAt pathPrefix history
-  · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨_, hnot, _⟩ =>
-      hnot (.inr hocc)) zero_le
-  · refine le_trans (prEvent_mono _ _ _ fun ch ⟨w, hnot, hw⟩ => ?_)
-      ((bad stmt).prob_badAt_le (hbound stmt) pathPrefix h history hocc)
-    rcases hw with hrel | hsnoc
-    · exact absurd (.inl hrel) hnot
-    · exact (((bad stmt).occursAt_snoc pathPrefix history ch).mp hsnoc).resolve_left hocc
+    (ofBadEvents relIn validOutput bad leaf hterminal).LocallyBounded draw ε := fun stmt =>
+  boundedAt_ofBadEvents relIn validOutput bad leaf hterminal stmt (hbound stmt)
 
 end KnowledgeStateFunction
 
