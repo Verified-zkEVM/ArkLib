@@ -18,6 +18,11 @@ number of counted queries, which meets the budget `n` at `n` counted queries. On
 an outcome of the adversary, `NARG.Verifier.knowledgeSoundnessWithResources.charge_le` bounds its
 cost by `1`. The path that the program's answers pick on that log costs exactly `1`.
 
+Doubling every price (`NARG.Verifier.knowledgeSoundnessWithResources.mapCost` along
+`AddMonoidHom.mulLeft 2`) gives the measured form with the budget `2 * n`. On the same log,
+`charge_le` bounds the cost of the doubled program by `2`, and the path that its answers pick
+costs exactly `2`.
+
 Parts of this file were produced with Claude (Anthropic). -/
 
 namespace Interactive.Tests.NARGMeasured
@@ -234,6 +239,35 @@ example (verifyLog : QueryLog worldSpec) :
     Path.charge M.cost (M.program v) (Path.ofHandler (M.answer v) _) = 1 :=
   rfl
 
+/-! ### A change of cost model -/
+
+/-- Doubling every price of the program gives the measured form with the budget `2 * n` at `n`
+counted queries, for the same extractor. -/
+private theorem knowledgeSoundnessWithResources_mapCost_mulLeft :
+    verifier.knowledgeSoundnessWithResources world counts input output decoder extract
+      (fun _ => 0) (fun stmt tr => (program stmt tr).mapCost (AddMonoidHom.mulLeft 2))
+      (fun n _ => 2 * n) :=
+  NARG.Verifier.knowledgeSoundnessWithResources.mapCost knowledgeSoundnessWithResources
+    (AddMonoidHom.mulLeft 2) fun _ _ h => Nat.mul_le_mul_left 2 h
+
+/-- Take the public log of the adversary's outcome. Every completed path of the doubled program
+costs at most `2` there, the mapped budget at the adversary's query budget `1`. -/
+example (verifyLog : QueryLog worldSpec) :
+    let M := (program true ⟨true, ()⟩).mapCost (AddMonoidHom.mulLeft (2 : ℕ))
+    ∀ p : Path (M.program (M.view ((), outcomeLog.publicQueries, verifyLog))),
+      Path.charge M.cost _ p ≤ 2 :=
+  NARG.Verifier.knowledgeSoundnessWithResources.charge_le
+    knowledgeSoundnessWithResources_mapCost_mulLeft
+    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) adversary_bound outcome_mem_support () verifyLog
+
+/-- On the same input, the path that the doubled program's answers pick costs exactly `2`, so the
+mapped budget `2 * n` is attained at `n = 1`. -/
+example (verifyLog : QueryLog worldSpec) :
+    let M := (program true ⟨true, ()⟩).mapCost (AddMonoidHom.mulLeft (2 : ℕ))
+    let v := M.view ((), outcomeLog.publicQueries, verifyLog)
+    Path.charge M.cost (M.program v) (Path.ofHandler (M.answer v) _) = 2 :=
+  rfl
+
 /-- info: 'Interactive.NARG.nargProgram_countedQueries_le' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
@@ -243,5 +277,10 @@ example (verifyLog : QueryLog worldSpec) :
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NARG.Verifier.knowledgeSoundnessWithResources.charge_le
+
+/-- info: 'Interactive.NARG.Verifier.knowledgeSoundnessWithResources.mapCost' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NARG.Verifier.knowledgeSoundnessWithResources.mapCost
 
 end Interactive.Tests.NARGMeasured

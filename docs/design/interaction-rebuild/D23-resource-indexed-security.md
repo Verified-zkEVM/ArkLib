@@ -104,8 +104,8 @@ size of an input is the number of counted queries in the prover's log.
 `srGame_countedQueries_le` shows that this number is at most `Q` on every supported outcome of a
 `Q`-bounded prover. For a budget monotone in the number of counted queries, `charge_le` turns
 the size bound into the bound `budget Q stmt` on those outcomes. The forget lemmas are
-`knowledgeSoundnessWith`, `knowledgeSoundness` and `exists_forall_knowledgeSoundnessWith`;
-`mono` weakens the error and the budget.
+`knowledgeSoundnessWith`, `knowledgeSoundness` and `exists_forall_knowledgeSoundnessWith`.
+`mono` weakens the error and the budget, and `mapCost` changes the cost model (section 5).
 
 **Transfer from round-by-round knowledge.** `StateRestoration/MeasuredOfRoundByRound.lean`
 starts from a measured knowledge state function `M`, a terminal decoder `decode` and a budgeted
@@ -178,8 +178,9 @@ composition and compare them.
   `CostWithin.mapCost` pushes a size contract forward along a monotone additive map
   `φ : ω →+ ω'`, and `costWithin_pi_iff` and `costWithin_finsetSum` move between per-kind and
   total counts. A measured form at `Kind → ℕ` therefore gives one at `ℕ` (total instructions) or
-  at any weighting of the kinds, with the budget mapped by `φ`. A lemma that maps a whole
-  `srKnowledgeSoundnessWithResources` along `φ` is follow-up 7.
+  at any weighting of the kinds, with the budget mapped by `φ`.
+  `Verifier.srKnowledgeSoundnessWithResources.mapCost` and
+  `NARG.Verifier.knowledgeSoundnessWithResources.mapCost` map a whole measured form along `φ`.
 - **PolyFun's cost language.** PolyFun's worst-case cost (`PFunctor.FreeM.cost`, in
   `Cost/Value.lean`) and its polynomial envelopes (`PolyCost`, `FamilyPolyCost`, in
   `Cost/Sized/Growth.lean`) use the same `MeasuredProgram` and `CostWithin`. A
@@ -290,8 +291,10 @@ These go on issue #1769.
    oracles, with programs whose operations include those draws.
 6. **Log-length charges.** A variant whose size measure also counts the verifier's log, so that a
    per-entry scan of the log can be charged.
-7. **Change of cost model.** Map `srKnowledgeSoundnessWithResources` and the NARG form along a
-   monotone additive map, from `CostWithin.mapCost`.
+7. **Change of cost model** (done). `Verifier.srKnowledgeSoundnessWithResources.mapCost` and
+   `NARG.Verifier.knowledgeSoundnessWithResources.mapCost` map each measured form along a
+   monotone additive map `φ`, from `CostWithin.mapCost`. They keep the extractor and the error,
+   map every price of the program with `MeasuredProgram.mapCost φ` and map the budget by `φ`.
 8. **Adversary cost classes.** Implement section 6 and restate functional-commitment binding over
    a cost class, after D12's rework 7.
 9. **Per-kind move counts and path-dependent budgets.** Let the budget depend on the path, or on
