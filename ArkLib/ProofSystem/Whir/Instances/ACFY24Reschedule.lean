@@ -199,7 +199,7 @@ def Plan.resolve (p : Plan F k n c s t) (D : SmoothCosetFftDomain (k + n) F)
     VerifierComp.query (c₀ := .base B) (o := wordSlot F (Fin (2 ^ n)) k) M (st.positions.get i)
   let vals := readValues (fun y => foldedDomain D y) st col
   let cls := p.claims D cl vals
-  VerifierComp.check "expected symbols" (decide (AnnouncedOk st.expected vals))
+  checkAnnounced st.expected vals
   VerifierComp.check "batch arity" (decide (cls.length = 1 + s + t))
   return batch s t p.seed cls
 
@@ -409,7 +409,7 @@ private def result (p : Plan F k n c s t) (D : SmoothCosetFftDomain (k + n) F)
   let st := p.state cl
   let vals := readValues (fun y => foldedDomain D y) st fun i => o (st.positions.get i)
   let cls := p.claims D cl vals
-  (([⟨"history length", decide (st.history.length = k)⟩, ⟨"expected symbols", true⟩,
+  (([⟨"history length", decide (st.history.length = k)⟩,
       ⟨"batch arity", decide (cls.length = 1 + s + t)⟩] : List VerifierCheck),
     batch s t p.seed cls)
 
