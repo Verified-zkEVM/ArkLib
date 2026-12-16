@@ -34,7 +34,6 @@ announced and the pending claims.
 * `Whir.wordInterface`, `Whir.wordSlot`: the oracle interface and slot of a word with `k` row
   bits, queried one column at a time.
 * `Whir.LinearClaim.cast`, `Whir.castMsg`: the same claim and message with another count of bits.
-* `Whir.AllHold`: every claim of a list holds on a message.
 * `Whir.LinearClaim.zero`: the claim of weight zero and value zero, which holds on every message.
 * `Whir.LinearClaim.nth`: the claim at a position of a list, or the zero claim past its end.
 * `Whir.FoldStmt R n`: the statement of a folding round and loop, a claim on `n` bits with the
@@ -44,8 +43,12 @@ announced and the pending claims.
 ## Main statements
 
 * `Whir.LinearClaim.holds_cast`: casting a claim and a message together keeps the claim.
+* `Whir.castMessageBits_eq_castMsg`: the cast `castMessageBits` of the data layer is a case of
+  `castMsg`.
 * `Whir.allHold_append`: the claims of two lists that hold together hold as one list.
 * `Whir.LinearClaim.zero_holds`: the zero claim holds on every message.
+* `Whir.LinearClaim.exists_nth_eq_of_mem`: after padding, `LinearClaim.nth` finds each original
+  claim at some position.
 
 ## References
 
@@ -85,10 +88,6 @@ variable {F : Type} {n n' : ℕ}
 def castMsg (h : n = n') (m : Fin (2 ^ n) → F) : Fin (2 ^ n') → F :=
   fun i => m (Fin.cast (by rw [h]) i)
 
-/-- Casting along `rfl` changes nothing. -/
-@[simp]
-theorem castMsg_rfl (m : Fin (2 ^ n) → F) : castMsg rfl m = m := rfl
-
 variable [Field F]
 
 omit [Field F] in
@@ -100,10 +99,6 @@ theorem castMessageBits_eq_castMsg {c : ℕ} (j : ℕ) (m : Fin (2 ^ (j + c + 1)
 /-- The same claim on `n'` bits, for `n = n'`. -/
 def LinearClaim.cast (h : n = n') (cl : LinearClaim F n) : LinearClaim F n' :=
   h ▸ cl
-
-/-- Casting along `rfl` changes nothing. -/
-@[simp]
-theorem LinearClaim.cast_rfl (cl : LinearClaim F n) : cl.cast rfl = cl := rfl
 
 /-- A claim holds on a message exactly when its cast holds on the cast message. -/
 theorem LinearClaim.holds_cast (h : n = n') (cl : LinearClaim F n) (m : Fin (2 ^ n) → F) :
@@ -118,15 +113,6 @@ end Cast
 section Claims
 
 variable {F : Type} [Field F] {n : ℕ}
-
-/-- Every claim of the list holds on the message `m`. -/
-def AllHold (cls : List (LinearClaim F n)) (m : Fin (2 ^ n) → F) : Prop :=
-  ∀ cl ∈ cls, cl.Holds m
-
-/-- A list of claims that all hold is decidable when equality in `F` is. -/
-instance [DecidableEq F] (cls : List (LinearClaim F n)) (m : Fin (2 ^ n) → F) :
-    Decidable (AllHold cls m) :=
-  inferInstanceAs (Decidable (∀ cl ∈ cls, cl.Holds m))
 
 /-- The claims of two lists hold together exactly when they hold in each list. This is
 `List.forall_mem_append`, stated for `AllHold`, which does not unfold under `rw`. -/
@@ -146,6 +132,14 @@ theorem LinearClaim.zero_holds (m : Fin (2 ^ n) → F) :
 /-- The claim at position `i` of a list, or the zero claim past its end. -/
 def LinearClaim.nth (cls : List (LinearClaim F n)) (i : ℕ) : LinearClaim F n :=
   cls.getD i LinearClaim.zero
+
+/-- Padding a list to length `t` keeps every claim of the list. -/
+theorem LinearClaim.exists_nth_eq_of_mem {t : ℕ} {pending : List (LinearClaim F n)}
+    (hlen : pending.length ≤ t) (cl : LinearClaim F n) (hcl : cl ∈ pending) :
+    ∃ i : Fin t, LinearClaim.nth pending i = cl := by
+  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hcl
+  refine ⟨⟨j, hj.trans_le hlen⟩, ?_⟩
+  simp [LinearClaim.nth, List.getD, hj]
 
 end Claims
 

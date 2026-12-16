@@ -118,18 +118,22 @@ private lemma allHold_oodClaims (P : OutOfDomainSample F n Chal Idx) (idx : List
   rfl
 
 /-- **Perfect completeness of `oodBlock`.** If the pending claims hold on the message, then they
-still hold after the honest answers are added. The invariant `inv` on the oracle data and the
-message passes through. -/
+still hold after the honest answers are added. The output retains the invariant
+on the initial statement, oracle data and message. -/
 theorem oodBlock_perfectlyComplete {B : OracleBundle} (P : OutOfDomainSample F n Chal Idx)
-    (s : ℕ) (idx : List Idx) (inv : B.Data → (Fin (2 ^ n) → F) → Prop) :
+    (s : ℕ) (idx : List Idx)
+    (inv : List (LinearClaim F n) → B.Data → (Fin (2 ^ n) → F) → Prop) :
     Choreo.PerfectlyComplete (oodBlock (B := B) P s idx)
-      {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2} {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2} := by
+      {x | AllHold x.1.1 x.2 ∧ inv x.1.1 x.1.2 x.2}
+      {x | AllHold x.1.1 x.2 ∧ ∃ cls, inv cls x.1.2 x.2 ∧ cls <+: x.1.1 ∧
+        x.1.1.length = cls.length + s * idx.length} := by
   rintro ⟨cls, o⟩ m ⟨hcls, hi⟩ obs hobs
   simp only [jointRun, oodBlock, withInputOracles, jointRunAux_challenge, jointRunAux_send,
     liftUnif_pure, pure_bind, jointRunAux_finish, simulateQ_pure, mem_support_bind_iff,
     mem_support_pure_iff] at hobs
   obtain ⟨z, -, rfl⟩ := hobs
-  refine ⟨rfl, (allHold_append _ _ _).mpr ⟨hcls, ?_⟩, hi⟩
+  refine ⟨rfl, (allHold_append _ _ _).mpr ⟨hcls, ?_⟩, cls, hi, ⟨_, rfl⟩, ?_⟩
+  case refine_2 => simp [oodBlockClaims, oodClaims, List.map_const']
   intro cl hcl
   obtain ⟨i, -, hmem⟩ := List.mem_flatMap.mp hcl
   exact allHold_oodClaims P idx (z i) m cl hmem
@@ -249,31 +253,46 @@ theorem eval_oodSeq {B : OracleBundle} (P : OutOfDomainSample F n Chal Idx) (s :
 still hold after the honest answer of the step is added. The invariant `inv` on the oracle data
 and the message passes through. -/
 theorem oodStep_perfectlyComplete {B : OracleBundle} (P : OutOfDomainSample F n Chal Idx)
-    (idx : List Idx) (inv : B.Data → (Fin (2 ^ n) → F) → Prop) :
+    (idx : List Idx)
+    (inv : List (LinearClaim F n) → B.Data → (Fin (2 ^ n) → F) → Prop) :
     Choreo.PerfectlyComplete (oodStep (B := B) P idx)
-      {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2} {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2} := by
+      {x | AllHold x.1.1 x.2 ∧ inv x.1.1 x.1.2 x.2}
+      {x | AllHold x.1.1 x.2 ∧ ∃ cls, inv cls x.1.2 x.2 ∧ cls <+: x.1.1 ∧
+        x.1.1.length = cls.length + idx.length} := by
   rintro ⟨cls, o⟩ m ⟨hcls, hi⟩ obs hobs
   simp only [jointRun, oodStep, withInputOracles, jointRunAux_challenge, jointRunAux_send,
     liftUnif_pure, pure_bind, jointRunAux_finish, simulateQ_pure, mem_support_bind_iff,
     mem_support_pure_iff] at hobs
   obtain ⟨z, -, rfl⟩ := hobs
-  exact ⟨rfl, (allHold_append _ _ _).mpr ⟨hcls, allHold_oodClaims P idx z m⟩, hi⟩
+  refine ⟨rfl, (allHold_append _ _ _).mpr ⟨hcls, allHold_oodClaims P idx z m⟩,
+    cls, hi, ⟨_, rfl⟩, ?_⟩
+  simp [oodClaims]
 
 /-- **Perfect completeness of `oodSeq`.** If the pending claims hold on the message, then they
-still hold after the honest answers of every step are added. The invariant `inv` on the oracle
-data and the message passes through. -/
+still hold after the honest answers of every step are added. The output retains the invariant
+on the initial statement, oracle data and message. -/
 theorem oodSeq_perfectlyComplete {B : OracleBundle} (P : OutOfDomainSample F n Chal Idx)
-    (s : ℕ) (idx : List Idx) (inv : B.Data → (Fin (2 ^ n) → F) → Prop) :
+    (s : ℕ) (idx : List Idx)
+    (inv : List (LinearClaim F n) → B.Data → (Fin (2 ^ n) → F) → Prop) :
     Choreo.PerfectlyComplete (oodSeq (B := B) P s idx)
-      {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2} {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2} := by
+      {x | AllHold x.1.1 x.2 ∧ inv x.1.1 x.1.2 x.2}
+      {x | AllHold x.1.1 x.2 ∧ ∃ cls, inv cls x.1.2 x.2 ∧ cls <+: x.1.1 ∧
+        x.1.1.length = cls.length + s * idx.length} := by
+  let prior (i : ℕ) (ys : List (LinearClaim F n)) (o : B.Data) (m : Fin (2 ^ n) → F) :=
+    ∃ cls, inv cls o m ∧ cls <+: ys ∧ ys.length = cls.length + i * idx.length
+  rintro ⟨cls, o⟩ m ⟨hcls, hi⟩
   unfold oodSeq
   refine PerfectlyComplete.repeatUp (m := .oracle) (T := fun _ => List (LinearClaim F n))
     (B := fun _ => B) (W := fun _ => Fin (2 ^ n) → F)
     (p := fun _ => oodStepSpec F Chal idx.length) s
-    (fun _ => {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2}) ?_ ?_
-  · intro _
-    exact oodStep_perfectlyComplete P idx inv
-  · intro stmt m hin obs hobs
+    (fun i => {x | AllHold x.1.1 x.2 ∧ prior i x.1.1 x.1.2 x.2}) ?_ ?_
+    (cls, o) m ⟨hcls, cls, hi, List.prefix_refl _, by simp⟩
+  · intro i x w hin obs hobs
+    obtain ⟨hok, hall, ys, ⟨zs, hz, hp, hl⟩, hp', hl'⟩ :=
+      oodStep_perfectlyComplete (B := B) P idx (prior i) x w hin obs hobs
+    refine ⟨hok, hall, zs, hz, hp.trans hp', ?_⟩
+    rw [hl', hl, Nat.succ_mul, Nat.add_assoc]
+  · intro stmt w hin obs hobs
     simp only [jointRun, withInputOracles, jointRunAux_finish, mem_support_pure_iff] at hobs
     subst obs
     exact ⟨rfl, hin⟩
@@ -353,18 +372,19 @@ theorem eval_batchSeed {O : OracleBundle} {W : Type} {C : Type} {t : ℕ} (B : B
   rfl
 
 /-- **Perfect completeness of `batchSeed`.** If every pending claim holds on the message, then the
-combined claim holds on it, at every seed. The invariant `inv` on the oracle data and the message
-passes through. -/
+combined claim holds on it, at every seed. The output retains the invariant
+on the initial statement, oracle data and message. -/
 theorem batchSeed_perfectlyComplete {O : OracleBundle} {C : Type} {t : ℕ}
-    (B : BatchSchedule F C t) (inv : O.Data → (Fin (2 ^ n) → F) → Prop) :
+    (B : BatchSchedule F C t)
+    (inv : (Fin t → LinearClaim F n) → O.Data → (Fin (2 ^ n) → F) → Prop) :
     Choreo.PerfectlyComplete (batchSeed (n := n) (O := O) (W := Fin (2 ^ n) → F) B)
-      {x | (∀ i, (x.1.1 i).Holds x.2) ∧ inv x.1.2 x.2}
-      {x | x.1.1.Holds x.2 ∧ inv x.1.2 x.2} := by
+      {x | (∀ i, (x.1.1 i).Holds x.2) ∧ inv x.1.1 x.1.2 x.2}
+      {x | x.1.1.Holds x.2 ∧ ∃ cls, inv cls x.1.2 x.2} := by
   rintro ⟨cls, o⟩ m ⟨hcls, hi⟩ obs hobs
   simp only [jointRun, batchSeed, withInputOracles, jointRunAux_challenge, jointRunAux_finish,
     simulateQ_pure, pure_bind, mem_support_bind_iff, mem_support_pure_iff] at hobs
   obtain ⟨ρ, -, rfl⟩ := hobs
-  exact ⟨rfl, LinearClaim.holds_combine _ _ _ hcls, hi⟩
+  exact ⟨rfl, LinearClaim.holds_combine _ _ _ hcls, cls, hi⟩
 
 /-- **The batching stage on a list of claims.** The input is a list of at most `t` claims. The
 claims at indices from `cls.val.length` to `t - 1` are zero claims (`LinearClaim.nth`), so the
@@ -401,19 +421,21 @@ theorem AllHold.combine_nth {cls : List (LinearClaim F n)} {m : Fin (2 ^ n) → 
     exact LinearClaim.zero_holds m
 
 /-- **Perfect completeness of `batchSeedOfList`.** If every claim of the list holds on the message,
-the combined claim holds on it, at every seed. The invariant `inv` on the oracle data and the
-message passes through. -/
+the combined claim holds on it, at every seed. The output retains the invariant
+on the initial statement, oracle data and message. -/
 theorem batchSeedOfList_perfectlyComplete {O : OracleBundle} {C : Type} {t : ℕ}
-    (B : BatchSchedule F C t) (inv : O.Data → (Fin (2 ^ n) → F) → Prop) :
+    (B : BatchSchedule F C t)
+    (inv : { cls : List (LinearClaim F n) // cls.length ≤ t } →
+      O.Data → (Fin (2 ^ n) → F) → Prop) :
     Choreo.PerfectlyComplete (batchSeedOfList (n := n) (O := O) (W := Fin (2 ^ n) → F) B)
-      {x | AllHold x.1.1.val x.2 ∧ inv x.1.2 x.2}
-      {x | x.1.1.Holds x.2 ∧ inv x.1.2 x.2} := by
+      {x | AllHold x.1.1.val x.2 ∧ inv x.1.1 x.1.2 x.2}
+      {x | x.1.1.Holds x.2 ∧ ∃ cls, inv cls x.1.2 x.2} := by
   rintro ⟨cls, o⟩ m ⟨hcls, hi⟩ obs hobs
   simp only [jointRun, batchSeedOfList, withInputOracles, jointRunAux_challenge,
     jointRunAux_finish, simulateQ_pure, pure_bind, mem_support_bind_iff,
     mem_support_pure_iff] at hobs
   obtain ⟨ρ, -, rfl⟩ := hobs
-  exact ⟨rfl, AllHold.combine_nth hcls (B.coeffs ρ), hi⟩
+  exact ⟨rfl, AllHold.combine_nth hcls (B.coeffs ρ), cls, hi⟩
 
 /-- **The batching stage for a given list of claims.** The statement is `Unit`. The stage selects
 the schedule `B cls.length` for the length of `cls` before it builds the script, so the protocol
@@ -436,13 +458,13 @@ theorem eval_batchSeedFor {O : OracleBundle} {W : Type} {C : ℕ → Type}
   rfl
 
 /-- **Perfect completeness of `batchSeedFor`.** If every claim of the list holds on the message,
-the combined claim holds on it, at every seed. The invariant `inv` on the oracle data and the
-message passes through. -/
+the combined claim holds on it, at every seed. The output retains the invariant
+on the initial statement, oracle data and message. -/
 theorem batchSeedFor_perfectlyComplete {O : OracleBundle} {C : ℕ → Type}
     (B : ∀ t, BatchSchedule F (C t) t) (cls : List (LinearClaim F n))
-    (inv : O.Data → (Fin (2 ^ n) → F) → Prop) :
+    (inv : Unit → O.Data → (Fin (2 ^ n) → F) → Prop) :
     Choreo.PerfectlyComplete (batchSeedFor (O := O) (W := Fin (2 ^ n) → F) B cls)
-      {x | AllHold cls x.2 ∧ inv x.1.2 x.2} {x | x.1.1.Holds x.2 ∧ inv x.1.2 x.2} := by
+      {x | AllHold cls x.2 ∧ inv x.1.1 x.1.2 x.2} {x | x.1.1.Holds x.2 ∧ inv () x.1.2 x.2} := by
   rintro ⟨u, o⟩ m ⟨hcls, hi⟩ obs hobs
   simp only [jointRun, batchSeedFor, withInputOracles, jointRunAux_challenge,
     jointRunAux_finish, simulateQ_pure, pure_bind, mem_support_bind_iff,
