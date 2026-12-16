@@ -53,16 +53,12 @@ at zero rows, the virtual old word is `vword`, and its threshold is `A`.
 * `Whir.positions_rbrKnowledgeSoundness`: round-by-round knowledge soundness of `positions`.
 * `Whir.reply_rbrKnowledgeSoundness`: round-by-round knowledge soundness of `reply`, with error
   `0`.
-* `Whir.PositionSampler.MissBound.miss_div_le_ofReal`: a rational miss bound gives the form of
-  `hmiss` that `positions_rbrKnowledgeSoundness` asks for. The samplers `iid`, `dedup`, `subset`
-  and `full` obey `MissBound`.
 
 ## Implementation notes
 
-* **The `MultiCandidate` disjunct.** On an input with two candidates the relations of this file
-  hold at every witness. The theorems here therefore say nothing about such an input. The level
-  proof discharges the disjunct at the out-of-domain sample (see the implementation notes of
-  `Security/Candidates.lean`).
+* **Ambiguity before the draw.** Only `positionsInRel` admits `MultiCandidate`. The preceding
+  sample rules out two candidates except on a collision. With no samples, the level requires
+  a list bound of one. The output witness must itself be a candidate in either case.
 * **Closeness.** `CloseTo` counts the agreements of `C₀.enc m` with the virtual word directly. The
   candidates of the old code at zero rows live on `Fin (2 ^ (0 + n))`, and `0 + n` is not `n` for
   a variable `n`, so `m ∈ candidates C₀ 0 A _` needs a cast of the message
@@ -109,7 +105,7 @@ least `A` positions. At the boundary between two levels `v` is the virtual old w
 message of the next level is close to it when it is a candidate for the old word at zero rows. -/
 def CloseTo {n : ℕ} (C₀ : EvaluableCode F n ι) (A : ℕ) (v : ι → F) (m : Fin (2 ^ n) → F) :
     Prop :=
-  A ≤ #(univ.filter fun p => C₀.enc m p = v p)
+  A ≤ Code.agree (C₀.enc m) v
 
 /-- **Closeness is membership in the candidates at zero rows.** The word `v` has one row, so it is
 `fun p _ => v p`. The candidates of `C₀` at zero rows are messages on `0 + n` bits, and the message
@@ -124,7 +120,7 @@ theorem closeTo_iff_mem_candidates [Fintype F] {n : ℕ} (C₀ : EvaluableCode F
     apply congrArg m
     apply Fin.ext
     simp
-  rw [mem_candidates, CloseTo]
+  rw [mem_candidates, CloseTo, Code.agree]
   have heq (p : ι) : C₀.interleavedWord 0 (castMsg (Nat.zero_add n).symm m) p =
       (fun _ => v p) ↔ C₀.enc m p = v p := by
     simp only [EvaluableCode.interleavedWord, hrow, funext_iff]
@@ -152,15 +148,12 @@ def positionsInRel : X × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
     (CandidateRel C' k' A' gword claims x m ∧ CloseTo C₀ A (vword x) m) ∨
       MultiCandidate C' k' A' gword claims x
 
-/-- **The output relation of `positions`.** The statement is the input statement with the sampled
-positions `out.1.2`. Either the message is a candidate for the new word, satisfies every pending
-claim, and agrees under `C₀` with the virtual old word at every sampled position, or two distinct
-candidates for the new word each satisfy every pending claim. -/
+/-- **The output relation of `positions`.** The message satisfies the pending claims, belongs
+to the candidate list and agrees with the virtual word at every sampled position. -/
 def positionsOutRel : (X × List ι) × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
   fun out m =>
-    (CandidateRel C' k' A' gword claims (out.1.1, out.2) m ∧
-        ∀ p ∈ out.1.2, C₀.enc m p = vword (out.1.1, out.2) p) ∨
-      MultiCandidate C' k' A' gword claims (out.1.1, out.2)
+    CandidateRel C' k' A' gword claims (out.1.1, out.2) m ∧
+      ∀ p ∈ out.1.2, C₀.enc m p = vword (out.1.1, out.2) p
 
 /-- **The input relation of `positions` is `oodOutRel` with `keep := CloseTo`.** When the statement
 is the list of pending claims and the words are read from the oracle data, the input relation of the
@@ -209,12 +202,8 @@ variable [Fintype F] [DecidableEq F] [Fintype ι] [Fintype ι'] {C : Type}
   (claims : X × B.Data → List (LinearClaim F (k' + c'))) (C₀ : EvaluableCode F (k' + c') ι)
   (A : ℕ) (vword : X × B.Data → ι → F)
 
-/-- **The terminal condition of `positions`.** If the output witness `w` satisfies the output
-relation, then it satisfies the input relation, or the challenge of the transcript is bad. If the
-output has two candidates, so has the input. Otherwise `w` is a candidate that agrees with the
-virtual word on the sampled positions. If `w` is close, it satisfies the input relation. If another
-candidate exists, the input has two. Otherwise `w` is the only candidate, and it is far, so the
-challenge is bad. -/
+/-- **The terminal condition of `positions`.** A candidate that agrees on the sample is close,
+has a second candidate satisfying the pending claims, or witnesses a miss. -/
 theorem positions_knowledgeTerminal (x : X × B.Data)
     (tr : OracleTranscript (positionsSpec C)) (w : Fin (2 ^ (k' + c')) → F)
     (hout : positionsOutRel C' k' A' gword claims C₀ vword
@@ -224,14 +213,13 @@ theorem positions_knowledgeTerminal (x : X × B.Data)
       (positionsBadEvents O C' k' A' gword claims C₀ A vword x).Occurs tr := by
   obtain ⟨ch, ⟨⟩⟩ := tr
   rw [eval_positions] at hout
-  rcases hout with ⟨hw, hagree⟩ | hmulti
-  · by_cases hclose : CloseTo C₀ A (vword x) w
-    · exact Or.inl (Or.inl ⟨hw, hclose⟩)
-    by_cases hmulti : MultiCandidate C' k' A' gword claims x
-    · exact Or.inl (Or.inr hmulti)
-    refine Or.inr (Or.inl ⟨w, ⟨hw, ?_⟩, hclose, hagree⟩)
-    exact fun m hm => by_contra fun hne => hmulti ⟨m, w, hne, hm, hw⟩
+  obtain ⟨hw, hagree⟩ := hout
+  by_cases hclose : CloseTo C₀ A (vword x) w
+  · exact Or.inl (Or.inl ⟨hw, hclose⟩)
+  by_cases hmulti : MultiCandidate C' k' A' gword claims x
   · exact Or.inl (Or.inr hmulti)
+  refine Or.inr (Or.inl ⟨w, ⟨hw, ?_⟩, hclose, hagree⟩)
+  exact fun m hm => by_contra fun hne => hmulti ⟨m, w, hne, hm, hw⟩
 
 /-- **The state function of `positions`**, from `positionsInRel` to `positionsOutRel`: the
 bad-event state function of `positionsBadEvents`, whose leaf is the identity. -/
@@ -318,34 +306,6 @@ theorem positions_rbrKnowledgeSoundness {ε : ℝ≥0∞}
 
 end StateFunction
 
-/-! ## The miss bound of a sampler -/
-
-namespace PositionSampler
-
-variable {C : Type} [Fintype C] [DecidableEq ι] (S : PositionSampler ι C)
-
-/-- **A rational miss bound gives the hypothesis of the position stage.** Let `S` obey its miss
-bound, and let `S.miss g ≤ q` for every `g < A`. Then for every set of fewer than `A` positions,
-the fraction of challenges whose sampled positions all lie in that set is at most
-`ENNReal.ofReal (q : ℝ)`. The samplers `iid`, `dedup`, `subset` and `full`
-obey `MissBound` (`iid_missBound`, `dedup_missBound`, `subset_missBound`, `full_missBound`). -/
-theorem MissBound.miss_div_le_ofReal (hS : S.MissBound) (A : ℕ) {q : ℚ}
-    (hq : ∀ g, g < A → S.miss g ≤ q) :
-    ∀ good : Finset ι, good.card < A →
-      (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ ENNReal.ofReal (q : ℝ) := by
-  intro good hg
-  cases isEmpty_or_nonempty C with
-  | inl h => simp [missCount]
-  | inr h =>
-    have bound := (hS.miss_le good).trans (hq _ hg)
-    have hr := ENNReal.ofReal_le_ofReal (Rat.cast_le (K := ℝ) |>.mpr bound)
-    rw [Rat.cast_div, Rat.cast_natCast, Rat.cast_natCast,
-      ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_natCast,
-      ENNReal.ofReal_natCast] at hr
-    exact hr
-
-end PositionSampler
-
 /-! ## The reply stage -/
 
 section Reply
@@ -384,9 +344,9 @@ has no challenge and no check, and the extractor is the identity. -/
 theorem reply_rbrKnowledgeSoundness :
     (oracleVerifier (reply (B := B) C₀)).rbrKnowledgeSoundness rel
       (fun _ _ out w => rel (out.1.1, out.2) w) (fun _ => 0) :=
-  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
-    (fun _ => .message fun _ => .done)
-    (fun _ _ w => w) (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨replyKnowledgeStateFunction C₀ rel,
+      replyKnowledgeStateFunction_locallyBounded C₀ rel⟩
 
 end Reply
 
