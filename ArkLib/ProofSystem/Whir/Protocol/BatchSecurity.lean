@@ -128,7 +128,7 @@ def batchStageKnowledgeStateFunction (mode : BatchMode F Ch) :
       h⟩
   · rintro x w ⟨heq, h⟩
     rw [readOutRel_eq_batchInRel]
-    simp only [batchInRel, MultiCandidate, CandidateRel, heq] at h ⊢
+    simp only [batchInRel, CandidateRel, heq] at h ⊢
     exact h
 
 /-- The verifier projects its oracle data, while the extractor keeps the message. -/

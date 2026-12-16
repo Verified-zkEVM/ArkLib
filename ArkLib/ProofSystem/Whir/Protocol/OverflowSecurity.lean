@@ -298,11 +298,9 @@ def overflowReadKnowledgeStateFunction (fs : FoldStmt L.R L.p) (high : Fin ℓ �
       obtain ⟨⟩ := tr
       rw [eval_overflowRead] at hout
       left
-      rcases hout with ⟨hc, ha⟩ | ⟨m, n, hne, ⟨hm, ha⟩, ⟨hn, hb⟩⟩
-      · obtain ⟨h, h'⟩ := (allHold_append _ _ _).mp ha
-        exact .inl ⟨⟨hc, h⟩, (L.claims_iff fs high _ _ _).mp h'⟩
-      · exact .inr ⟨m, n, hne, ⟨hm, ((allHold_append _ _ _).mp ha).1⟩,
-          ⟨hn, ((allHold_append _ _ _).mp hb).1⟩⟩
+      obtain ⟨hc, ha⟩ := hout
+      obtain ⟨h, h'⟩ := (allHold_append _ _ _).mp ha
+      exact ⟨⟨hc, h⟩, (L.claims_iff fs high _ _ _).mp h'⟩
 
 /-- The folded working message satisfies its claim, agreement and row support bounds. -/
 def workingRel (x : FoldStmt L.R L.p × (wordSlot F ι k).bundle.Data)

@@ -292,18 +292,18 @@ end WhirProtocolTest.Dedup
 /-! ## Count-dependent sampling and batching guarantees -/
 
 /--
-info: 'Whir.oodStage_counted' depends on axioms:
+info: 'Whir.oodStage_perfectlyComplete' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.oodStage_counted
+#print axioms Whir.oodStage_perfectlyComplete
 
 /--
-info: 'Whir.replyStage_honest' depends on axioms:
+info: 'Whir.replyStage_perfectlyComplete' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.replyStage_honest
+#print axioms Whir.replyStage_perfectlyComplete
 
 /--
 info: 'Whir.oodStageKnowledgeStateFunction_extractAlong' depends on axioms:

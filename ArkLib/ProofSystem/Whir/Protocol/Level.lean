@@ -54,6 +54,8 @@ No instance uses count mode yet: the ACFY24 and binary-affine instances batch wi
 
 ## Main statements
 
+* `Whir.oodStage_perfectlyComplete` and `Whir.replyStage_perfectlyComplete` transport the
+  sample and reply guarantees to the read statement.
 * `Whir.levelStep_perfectlyComplete`: perfect completeness of a level.
 * `Whir.batchStage_exact_family`: agreement with the unpadded family.
 * `Whir.batchStage_count_project`: agreement with `batchSeedFor` on the projected seed.
@@ -363,62 +365,9 @@ structure LevelComplete (L : LevelSpec F k k' C₀ C') (D D' : ℕ) : Prop where
   /-- The arity of the schedule fits the claims. -/
   arity : L.ArityFits
 
-/-- A read adds exactly one true claim per position and preserves the oracle and witness. -/
-theorem readColumns_counted {B : OracleBundle} {n : ℕ} (R : FoldingRound F ι n)
-    (dom : ι → F) (C : EvaluableCode F n ι) (k : ℕ) (M : OracleMap B (wordSlot F ι k).bundle)
-    (st : ReadStmt R) (o : B.Data) (m : Fin (2 ^ n) → F) :
-    PerfectlyComplete (readColumns (W := Fin (2 ^ n) → F) R dom C k M)
-      {x | x = ((st, o), m) ∧ ReadOk R dom C st (M.f o) m}
-      {x | AllHold x.1.1.claims m ∧ x.1.1.claims.length = st.claims.length + st.positions.length ∧
-        x.1.2 = o ∧ x.2 = m} := by
-  rintro ⟨st', o'⟩ m' ⟨he, hin⟩ obs hobs
-  cases he
-  obtain ⟨hok, hcls, -⟩ := readColumns_perfectlyComplete R dom C k M (fun _ _ => True)
-    (st, o) m ⟨hin, trivial⟩ obs hobs
-  have heval := eval_readColumns (W := Fin (2 ^ n) → F) R dom C k M st o
-  simp only [readColumns, withInputOracles, Choreo.eval, Prod.mk.injEq] at heval
-  simp only [jointRun, readColumns, withInputOracles, jointRunAux_finish,
-    mem_support_pure_iff] at hobs
-  subst obs
-  refine ⟨hok, hcls, ?_, rfl, rfl⟩
-  rw [heval.2.1]
-  simp [readClaims, readValues]
-
-omit [DecidableEq F] in
-/-- The sequence keeps the oracle and witness and adds one claim per answer index per step. -/
-private theorem oodSeq_counted {B : OracleBundle} {n : ℕ} {Ch Idx : Type}
-    (P : OutOfDomainSample F n Ch Idx) (s : ℕ) (idx : List Idx)
-    (o : B.Data) (m : Fin (2 ^ n) → F) :
-    PerfectlyComplete (oodSeq (B := B) P s idx)
-      {x | AllHold x.1.1 m ∧ x.1.1.length = 1 ∧ x.1.2 = o ∧ x.2 = m}
-      {x | AllHold x.1.1 m ∧ x.1.1.length = 1 + s * idx.length ∧ x.1.2 = o ∧ x.2 = m} := by
-  unfold oodSeq
-  refine PerfectlyComplete.repeatUp (m := .oracle) (T := fun _ => List (LinearClaim F n))
-    (B := fun _ => B) (W := fun _ => Fin (2 ^ n) → F)
-    (p := fun _ => oodStepSpec F Ch idx.length) s
-    (fun i => {x | AllHold x.1.1 m ∧ x.1.1.length = 1 + idx.length * i ∧
-      x.1.2 = o ∧ x.2 = m}) ?_ ?_
-  · rintro i ⟨cls, d⟩ w ⟨hcls, hlen, hd, hw⟩ a ha
-    dsimp only at hd hw hlen
-    subst d w
-    obtain ⟨hok, hhold, -⟩ := oodStep_perfectlyComplete (B := B) P idx (fun _ _ => True)
-      (cls, o) m ⟨hcls, trivial⟩ a ha
-    simp only [jointRun, oodStep, withInputOracles, jointRunAux_challenge, jointRunAux_send,
-      liftUnif_pure, pure_bind, jointRunAux_finish, simulateQ_pure, mem_support_bind_iff,
-      mem_support_pure_iff] at ha
-    obtain ⟨z, -, rfl⟩ := ha
-    refine ⟨hok, hhold, ?_, rfl, rfl⟩
-    change (cls ++ oodClaims P idx z (oodAnswer P idx z m)).length = _
-    simp [oodClaims, hlen, Nat.mul_succ, Nat.add_assoc]
-  · intro stmt w hin a ha
-    simp only [jointRun, withInputOracles, jointRunAux_finish, mem_support_pure_iff] at ha
-    subst a
-    rw [Nat.mul_comm idx.length s] at hin
-    exact ⟨rfl, hin⟩
-
 omit [DecidableEq F] in
 /-- The initial read statement contains the folded claim and all the true sample claims. -/
-theorem oodStage_counted {B : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
+theorem oodStage_perfectlyComplete {B : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
     {Ch Idx : Type} (P : OutOfDomainSample F n Ch Idx) (idx : List Idx) (mode : OodMode)
     (fs : FoldStmt R n) (o : B.Data) (m : Fin (2 ^ n) → F) :
     PerfectlyComplete (oodStage (B := B) (R := R) P idx mode)
@@ -433,30 +382,23 @@ theorem oodStage_counted {B : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
     simp only [jointRun, withInputOracles, jointRunAux_finish] at ha
     obtain rfl := (mem_support_pure_iff _ _).mp ha
     exact ⟨rfl, hcls, by simp [OodMode.samples], rfl, rfl, rfl⟩
-  case block s =>
-    intro a ha
-    simp only [jointRun, oodBlock, Choreo.bind, bindPath, withInputOracles,
-      jointRunAux_challenge, jointRunAux_send, jointRunAux_verifierRun, jointRunAux_mapBundle,
-      liftUnif_pure, pure_bind, jointRunAux_finish, simulateQ_pure] at ha
-    obtain ⟨z, -, hz⟩ := (mem_support_bind_iff _ _ _).mp ha
-    obtain rfl := (mem_support_pure_iff _ _).mp hz
-    refine ⟨rfl, (allHold_append _ _ _).mpr ⟨hcls, ?_⟩, ?_, rfl, rfl, rfl⟩
-    · intro cl hcl
-      obtain ⟨i, -, hm⟩ := List.mem_flatMap.mp hcl
-      obtain ⟨j, rfl⟩ := List.mem_ofFn.mp hm
-      rfl
-    · simp [oodBlockClaims, oodClaims, OodMode.samples, List.map_const', Nat.add_comm]
-  case seq s =>
-    refine PerfectlyComplete.bind_at (oodSeq_counted (B := B) P s idx o m) (x := [fs.claim])
+  case' block s =>
+    refine PerfectlyComplete.bind_at (oodBlock_perfectlyComplete (B := B) P s idx
+      (fun cls d v => cls = [fs.claim] ∧ d = o ∧ v = m)) (x := [fs.claim])
       ⟨hcls, rfl, rfl, rfl⟩ ?_
-    rintro cls d w ⟨hhold, hlen, hd, hw⟩ a ha
+  case' seq s =>
+    refine PerfectlyComplete.bind_at (oodSeq_perfectlyComplete (B := B) P s idx
+      (fun cls d v => cls = [fs.claim] ∧ d = o ∧ v = m)) (x := [fs.claim])
+      ⟨hcls, rfl, rfl, rfl⟩ ?_
+  all_goals
+    rintro cls d v ⟨hhold, _, ⟨rfl, rfl, rfl⟩, -, hlen⟩ a ha
     simp only [jointRun, withInputOracles, jointRunAux_finish, mem_support_pure_iff] at ha
     subst a
-    exact ⟨rfl, hhold, hlen, rfl, hd, hw⟩
+    exact ⟨rfl, hhold, hlen, rfl, rfl, rfl⟩
 
 omit [DecidableEq F] in
 /-- Replies preserve the pending claims and describe the encoded symbols at the positions. -/
-theorem replyStage_honest {B : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
+theorem replyStage_perfectlyComplete {B : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
     (C : EvaluableCode F n ι) (mode : ReplyMode) (st : ReadStmt R) (pos : List ι)
     (o : B.Data) (m : Fin (2 ^ n) → F) :
     PerfectlyComplete (replyStage (B := B) (R := R) C mode) {x | x = (((st, pos), o), m)}
@@ -464,12 +406,19 @@ theorem replyStage_honest {B : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
         (∀ syms, x.1.1.expected = some syms → syms = x.1.1.positions.map (C.enc m)) ∧
         x.1.2 = o ∧ x.2 = m} := by
   cases mode <;> simp only [replyStageSpec, replyStage] <;>
-    rintro ⟨⟨st', p⟩, d⟩ w he a ha <;> cases he <;>
-    simp only [jointRun, reply, Choreo.bind, bindPath, withInputOracles,
-      jointRunAux_send, jointRunAux_verifierRun, jointRunAux_mapBundle, liftUnif_pure, pure_bind,
-      jointRunAux_finish, simulateQ_pure] at ha <;>
-    obtain rfl := (mem_support_pure_iff _ _).mp ha <;>
-    exact ⟨rfl, rfl, rfl, rfl, by simp [VerifierComp.eval_monadPure], rfl, rfl⟩
+    rintro ⟨⟨st', p⟩, d⟩ w he <;> cases he
+  case none =>
+    intro a ha
+    simp only [jointRun, withInputOracles, jointRunAux_finish, mem_support_pure_iff] at ha
+    subst a
+    exact ⟨rfl, rfl, rfl, rfl, by simp, rfl, rfl⟩
+  case announce =>
+    refine PerfectlyComplete.bind_at (reply_perfectlyComplete (B := B) C
+      (fun ps d v => ps = pos ∧ d = o ∧ v = m)) (x := pos) ⟨rfl, rfl, rfl⟩ ?_
+    rintro ⟨ps, syms⟩ d v ⟨⟨rfl, rfl, rfl⟩, hsyms⟩ a ha
+    simp only [jointRun, withInputOracles, jointRunAux_finish, mem_support_pure_iff] at ha
+    subst a
+    exact ⟨rfl, rfl, rfl, rfl, fun _ h => (Option.some.inj h).symm.trans hsyms, rfl, rfl⟩
 
 /-- **Perfect completeness of a level.** Under `LevelComplete`, an honest prover whose message
 satisfies the claim and is committed under the old code ends with a message that satisfies the
@@ -481,14 +430,14 @@ theorem levelStep_perfectlyComplete (L : LevelSpec F k k' C₀ C') {D D' : ℕ}
   rintro ⟨cl, o⟩ m ⟨hc, hr, ho⟩
   refine PerfectlyComplete.bind_at
       (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
-    L.R E hcomp k D h.headroom id (fun _ => True)) (x := ⟨cl, []⟩)
+    L.R E hcomp k D h.headroom id (fun _ _ _ => True)) (x := ⟨cl, []⟩)
     ⟨hc, hr, rfl, by rw [hE]; exact ho, trivial⟩ ?_
   rintro fs f w ⟨hcl, hw, hlen₀, hf, -⟩
   rw [hE, hdom] at hf
   refine PerfectlyComplete.bind_at (commit_perfectlyComplete (B := (wordSlot F ι k).bundle) C' k'
     (fun x d v => x = fs ∧ d = f ∧ v = w)) ⟨rfl, rfl, rfl⟩ ?_
   rintro fs' ⟨f', g⟩ w' ⟨⟨rfl, rfl, rfl⟩, hg⟩
-  refine PerfectlyComplete.bind_at (oodStage_counted (B := (wordSlot F ι k).bundle.sum
+  refine PerfectlyComplete.bind_at (oodStage_perfectlyComplete (B := (wordSlot F ι k).bundle.sum
     (wordSlot F ι' k').bundle) L.ood L.oodIdx L.oodMode fs' (f', g) w') ⟨rfl, hcl⟩ ?_
   rintro st d v ⟨hhold, hlen, hhist, hd, hv⟩
   dsimp only at hd hv hhold hlen hhist hg
@@ -499,16 +448,16 @@ theorem levelStep_perfectlyComplete (L : LevelSpec F k k' C₀ C') {D D' : ℕ}
   rintro ⟨st', pos⟩ d v ⟨⟨hst, hd, hv⟩, ch, hpos⟩
   dsimp only at hst hd hv hpos
   subst st' d v pos
-  refine PerfectlyComplete.bind_at (replyStage_honest (B := (wordSlot F ι k).bundle.sum
+  refine PerfectlyComplete.bind_at (replyStage_perfectlyComplete (B := (wordSlot F ι k).bundle.sum
     (wordSlot F ι' k').bundle) C₀ L.replyMode st (L.order.order ch) (f', g) w') rfl ?_
   rintro rs d v ⟨heq, hpos, hh, hann, hd, hv⟩
   dsimp only at hd hv heq hpos hh hann
   subst d v
-  refine PerfectlyComplete.bind_at (readColumns_counted L.R L.dom C₀ k (OracleMap.fst _ _)
-    rs (f', g) w')
-    ⟨rfl, by rw [hh, hhist]; exact hlen₀, by rw [hh, hhist]; exact hf, by rw [heq]; exact hhold,
-      hann⟩ ?_
-  rintro ss d v ⟨hcls, hcount, hd, hv⟩
+  refine PerfectlyComplete.bind_at (readColumns_perfectlyComplete L.R L.dom C₀ k
+    (OracleMap.fst _ _) (fun st d v => st = rs ∧ d = (f', g) ∧ v = w'))
+    ⟨⟨by rw [hh, hhist]; exact hlen₀, by rw [hh, hhist]; exact hf, by rw [heq]; exact hhold,
+      hann⟩, rfl, rfl, rfl⟩ ?_
+  rintro ss d v ⟨hcls, _, ⟨rfl, hd, hv⟩, hcount, -⟩
   dsimp only at hcount hcls hd hv
   subst d v
   rw [heq, hpos, hlen] at hcount

@@ -504,7 +504,7 @@ theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode 
     exact extendZero_castLE _ _ _
   refine PerfectlyComplete.bind_at
       (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
-    S.R E hcomp k D (h.headroom.trans S.size) id (fun _ => True)) (x := ⟨S.initial cl, []⟩)
+    S.R E hcomp k D (h.headroom.trans S.size) id (fun _ _ _ => True)) (x := ⟨S.initial cl, []⟩)
     ⟨(S.initial_iff cl (S.pad m)).mpr (by rw [htrim]; exact hc), extendZero_support m hr,
       rfl, ?_, trivial⟩ ?_
   · rw [hE]
@@ -521,12 +521,14 @@ theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode 
   rintro ⟨fm, pos⟩ d v ⟨⟨hs, hd, hv⟩, ch, hpos⟩
   dsimp only at hs hd hv hpos
   subst fm d v pos
-  refine PerfectlyComplete.bind_at (readColumns_counted S.R S.dom S.work k (OracleMap.id _)
-    ⟨fs.history, S.order.order ch, none, []⟩ f w)
-    ⟨rfl, hlen₀, hf, by simp [AllHold], by simp⟩ ?_
-  rintro rs d v ⟨hcls, hcount, hd, hv⟩
+  refine PerfectlyComplete.bind_at (readColumnsWord_perfectlyComplete S.R S.dom S.work k
+    (fun st d v => st.claims = [] ∧ st.positions = S.order.order ch ∧ d = f ∧ v = w))
+    (x := ⟨fs.history, S.order.order ch, none, []⟩)
+    ⟨⟨hlen₀, hf, by simp [AllHold], by simp⟩, rfl, rfl, rfl, rfl⟩ ?_
+  rintro rs d v ⟨hcls, st, ⟨hc₀, hp, hd, hv⟩, hcount, -⟩
   dsimp only at hd hv hcount
   subst d v
+  rw [hc₀, hp] at hcount
   refine PerfectlyComplete.bind_at (closeCheck_honest (O := (wordSlot F ι k).bundle)
     S.checkBatch S.checkMode w) (x := (rs.claims, w)) ⟨hcls, rfl, rfl, ?_⟩ ?_
   · intro hb

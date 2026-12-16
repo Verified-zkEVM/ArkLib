@@ -454,8 +454,10 @@ private theorem prepareFold_honest (mode : PaddingMode) (cl : LinearClaim F (k +
   cases h
   cases mode with
   | randomized =>
-    exact batchSeed_perfectlyComplete (O := (wordSlot F ι k).bundle)
-      L.padBatch (fun f v => f = o ∧ v = m) (L.padClaims cl, o) m ⟨ha, rfl, rfl⟩
+    intro a ha'
+    obtain ⟨hok, hh, _, hi⟩ := batchSeed_perfectlyComplete (O := (wordSlot F ι k).bundle)
+      L.padBatch (fun _ f v => f = o ∧ v = m) (L.padClaims cl, o) m ⟨ha, rfl, rfl⟩ a ha'
+    exact ⟨hok, hh, hi⟩
   | direct =>
     exact prepareDirect_honest L cl o m (ha 0)
 
@@ -596,7 +598,7 @@ theorem overflowStep_perfectlyComplete {D D' : ℕ} (h : OverflowComplete L D D'
   rintro cb a v ⟨hcb, rfl, rfl⟩
   refine PerfectlyComplete.bind_at
       (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
-    L.R L.E h.complete k D (h.headroom.trans L.size) id (fun _ => True)) (x := ⟨cb, []⟩)
+    L.R L.E h.complete k D (h.headroom.trans L.size) id (fun _ _ _ => True)) (x := ⟨cb, []⟩)
     ⟨hcb, extendZero_support m hr, rfl, ?_, trivial⟩ ?_
   · exact ho.trans (extendZero_interleavedWord _ _ h.encoding k m).symm
   rintro fs f w ⟨hcl, hw, -, hf, -⟩
@@ -611,7 +613,8 @@ theorem overflowStep_perfectlyComplete {D D' : ℕ} (h : OverflowComplete L D D'
   subst s a buf high v
   let low := lowPart (L.buffer w)
   let hi := highPart (L.buffer w)
-  refine PerfectlyComplete.bind_at (oodStage_counted (B := readOracles F ι ι' k k') L.ood L.oodIdx
+  refine PerfectlyComplete.bind_at
+      (oodStage_perfectlyComplete (B := readOracles F ι ι' k k') L.ood L.oodIdx
     L.oodMode (L.start fs hi) (f, g) low) ⟨rfl, (L.correct_iff _ _ _).mpr ?_⟩ ?_
   · exact hre.symm ▸ hcl
   rintro st d v ⟨hhold, hlen, -, hd, hv⟩
@@ -624,7 +627,7 @@ theorem overflowStep_perfectlyComplete {D D' : ℕ} (h : OverflowComplete L D D'
   dsimp only at hs hd hv hpos
   subst st' d v pos
   refine PerfectlyComplete.bind_at
-      (replyStage_honest (B := readOracles F ι ι' k k') L.lowCode L.replyMode
+      (replyStage_perfectlyComplete (B := readOracles F ι ι' k k') L.lowCode L.replyMode
     st (L.order.order ch) (f, g) low) rfl ?_
   rintro rs d v ⟨heq, hpos, -, hann, hd, hv⟩
   dsimp only at hd hv heq hpos hann
