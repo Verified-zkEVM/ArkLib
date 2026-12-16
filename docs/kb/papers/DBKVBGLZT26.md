@@ -36,10 +36,13 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 - **Lemma 10.34 (decoded Euclidean claims).** The two
   [comparisons](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean)
   accept exactly the claims satisfying (184) under the digit, address, field identity
-  and schedule hypotheses. The direct comparison uses a residue below the modulus.
-  The expanded comparison uses a signed integer reconstruction, so it can accept totals
-  above the modulus and reject a smaller claim with the same residue. Both require the
-  decoded claim to meet the scheduled limit. The caller supplies canonical decoding
+  and schedule hypotheses. Both checks take the decoded claim and cap. `checkDirect`
+  compares the claim with a field sum. Lemma 6.3 places the cap and the bound (84)
+  below the modulus. The direct equivalence only needs (84) below the modulus because
+  `checkDirect` tests the claim itself against the modulus. `checkExpanded` takes
+  the base and the segment inner products. It reconstructs a signed integer, so it
+  can accept totals above the modulus and reject smaller congruent claims. Both checks
+  enforce the cap on the decoded claim. The caller supplies canonical decoding
   and the proofs of the field identities. The error analysis in (185) is separate.
 - **Corollary 10.11 (heterogeneous-coordinate CWSS accounting).** A round samples a tuple over
   sets `X_{i,u}` and needs `k_{i,u}` distinct values at coordinate `u`. ArkLib renders the star
@@ -84,13 +87,13 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 - [Direct response norms](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Direct.lean)
   use the digit bound in (84) to recover the integer square sum from (85).
   [Digit-plane reconstruction](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Expanded.lean)
-  instead lifts the inner products on each segment using (87). Each pair of distinct
-  planes contributes twice. This yields the same square sum even when the total
-  exceeds the modulus. The results cover Lemmas 6.3 and 6.4 and Proposition 6.5
-  given the digit layout, range bounds and field identities. Both checks accept
-  field digits with a bound on each centered representative. They recover the
-  energy of those representatives even if more than one encoding maps to the
-  same residue.
+  lifts the inner products on each segment using (87). The paper uses consecutive
+  segments. The Lean proofs allow any partition given by a segment map. Each pair of
+  distinct planes contributes twice. This yields the same square sum even when the
+  total exceeds the modulus. The results cover Lemmas 6.3 and 6.4 and Proposition 6.5
+  given the digit layout, range bounds and field identities. The correctness theorems
+  take field digits and bounds on their centered representatives. They recover the
+  energy of those representatives even if several encodings give the same residue.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean)
   runs VCVio's multi-round block finder `OracleComp.blockTreeFinder` on the blocks of a layout
   (`Layout.treeFinder`). Its contract has the stars of the blocks as node predicate, `Layout.error`

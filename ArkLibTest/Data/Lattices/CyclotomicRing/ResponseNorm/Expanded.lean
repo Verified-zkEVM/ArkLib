@@ -35,7 +35,7 @@ example : (∑ _ : Unit, (2 : ZMod 7) * 2).valMinAbs ≠ ∑ _ : Unit, (2 : ℤ)
 
 private def rows (_ : Fin 3) (a : Fin 2) : ℤ := if a = 0 then 1 else -2
 
-private def segment (u : Fin 3) : Fin 2 := if u < 2 then 0 else 1
+private def segment (u : Fin 3) : Fin 2 := if u ≠ 1 then 0 else 1
 
 private def segmentClaims (t : Fin 2) (a a' : Fin 2) : ZMod 17 :=
   (if t = 0 then 2 else 1) * (if a = 0 then 1 else -2) * (if a' = 0 then 1 else -2)

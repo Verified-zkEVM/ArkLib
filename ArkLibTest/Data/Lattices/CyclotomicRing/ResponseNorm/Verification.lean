@@ -31,7 +31,7 @@ private def response : PolyVec (Rq Φ) 1 := fun _ ↦ 1
 private def directDigits (u : Fin 1 × Fin Φ.φ.natDegree) : Fin 2 → ZMod 23 :=
   if u.2.val = 0 then ![-1, 1] else 0
 
-example : ValidClaim 2 response directDigits 1 1 := by
+example : ValidClaim 2 response directDigits 1 24 := by
   refine (checkDirect_iff_validClaim response directDigits (B := fun _ ↦ 1)
     (s := 1) ?_ ?_ ?_ ?_).mp (by decide)
   · unfold directDigits
@@ -54,6 +54,7 @@ example : checkDirect (directSum (-1)) 1 1 = true := by decide
 example : checkDirect (directSum 0) 1 1 = false := by decide
 example : checkDirect (directSum (-1)) 0 1 = false := by decide
 example : checkDirect (directSum (-1)) 1 0 = false := by decide
+example : checkDirect (directSum (-1)) 1 24 = true := by decide
 example : checkDirect (directSum (-1)) 24 24 = false := by decide
 
 private def expandedDigits (u : Fin 1 × Fin Φ.φ.natDegree) : Fin 3 → ZMod 23 :=

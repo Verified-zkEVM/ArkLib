@@ -15,7 +15,9 @@ The verifier lifts the upper triangle to the integers before weighting the entri
 powers of the base. Only the individual inner products need to fit in the centered
 interval. The squared norm can exceed the modulus.
 
-This implements the digit-plane checks of [DBKVBGLZT26, §6.2, Lemma 6.4 and Proposition 6.5].
+Akita uses consecutive segments [DBKVBGLZT26, §6.2, Lemma 6.4 and Proposition 6.5].
+The reconstruction here works for any partition of the rows that satisfies the
+same segment length bounds.
 
 ## References
 
@@ -34,7 +36,7 @@ variable {U T : Type} {d q : ℕ}
 
 /-- A segment short enough for the two digit bounds lets the verifier recover the
 signed integer inner product from its residue. -/
-theorem valMinAbs_planeClaim [NeZero q] (s : Finset U) (D : U → Fin d → ℤ) (B : Fin d → ℕ)
+theorem valMinAbs_planeClaim (s : Finset U) (D : U → Fin d → ℤ) (B : Fin d → ℕ)
     (a a' : Fin d) (p : ZMod q)
     (hdigit : ∀ u a, (D u a).natAbs ≤ B a)
     (hshort : 2 * (s.card * B a * B a') < q)
@@ -46,6 +48,7 @@ theorem valMinAbs_planeClaim [NeZero q] (s : Finset U) (D : U → Fin d → ℤ)
     refine Finset.sum_le_sum fun u _ => ?_
     rw [Int.natAbs_mul]
     exact Nat.mul_le_mul (hdigit u a) (hdigit u a')
+  have : NeZero q := ⟨((Nat.zero_le _).trans_lt hshort).ne'⟩
   refine (ZMod.valMinAbs_spec _ _).mpr ⟨?_, ?_⟩
   · simpa only [Int.cast_sum, Int.cast_mul] using hclaim
   · rw [Set.mem_Ioc]
@@ -85,7 +88,7 @@ theorem expandedEnergy_eq_energy_of_lifts (b : ℕ) (segment : U → T) (D : U �
 
 /-- True residue claims on sufficiently short segments recover the full integer
 squared norm, with no upper bound on the sum. -/
-theorem expandedEnergy_eq_energy [NeZero q] (b : ℕ) (segment : U → T) (D : U → Fin d → ℤ)
+theorem expandedEnergy_eq_energy (b : ℕ) (segment : U → T) (D : U → Fin d → ℤ)
     (B : Fin d → ℕ) (p : T → Fin d → Fin d → ZMod q)
     (hdigit : ∀ u a, (D u a).natAbs ≤ B a)
     (hshort : ∀ t a a', a ≤ a' →
@@ -99,7 +102,7 @@ theorem expandedEnergy_eq_energy [NeZero q] (b : ℕ) (segment : U → T) (D : U
 
 /-- Upper triangle claims on residue digits recover the energy of their centered lifts.
 Only the segment inner products must fit in the centered interval. -/
-theorem expandedEnergy_eq_centered_energy [NeZero q] (b : ℕ) (segment : U → T)
+theorem expandedEnergy_eq_centered_energy (b : ℕ) (segment : U → T)
     (w : U → Fin d → ZMod q) (B : Fin d → ℕ) (p : T → Fin d → Fin d → ZMod q)
     (hD : ∀ u a, (w u a).valMinAbs.natAbs ≤ B a)
     (hshort : ∀ t a a', a ≤ a' →

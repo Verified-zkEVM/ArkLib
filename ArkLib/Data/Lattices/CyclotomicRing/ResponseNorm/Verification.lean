@@ -14,6 +14,10 @@ Both checks take an unsigned energy claim after canonical decoding. The direct c
 it with a residue. The expanded check compares it with the signed integer reconstruction,
 which can exceed the modulus. Both use the same cap.
 
+Lemma 6.3 requires both the direct energy bound and the cap `Smax` to be below `q`.
+Here `checkDirect` tests both `Eresp ≤ Smax` and `Eresp < q`, so the schedule
+only needs to keep the direct energy bound below `q`.
+
 The caller proves the digit ranges, the schedule bounds, the field identities, and the
 correspondence between the digit table and the response coefficients. Under these hypotheses,
 each check is equivalent to the arithmetic conclusion of (184). Verification of the sum-check
@@ -75,16 +79,19 @@ theorem checkDirect_iff_validClaim {s : ZMod q}
     (hD : ∀ u a, (w u a).valMinAbs.natAbs ≤ B a)
     (hcoeff : ∀ i k, (recompose b (fun u a ↦ (w u a).valMinAbs) (i, k) : ZMod q) =
       (z i).1.coeff k.val)
-    (hschedule : max (directBound (Fintype.card (Fin cols × Fin Φ.φ.natDegree)) b B) Smax < q)
+    (hschedule : directBound (Fintype.card (Fin cols × Fin Φ.φ.natDegree)) b B < q)
     (hsum : s = ∑ u, (∑ a : Fin d, (b : ZMod q) ^ a.val * w u a) ^ 2) :
     checkDirect s Eresp Smax = true ↔ ValidClaim b z w Eresp Smax := by
   rw [checkDirect_iff]
   constructor
-  · rintro ⟨hcap, _, heq⟩
-    have h := energy_eq_of_centered_direct w hD hschedule hcap (hsum.symm.trans heq)
+  · rintro ⟨hcap, hlt, heq⟩
+    have h := energy_eq_of_centered_direct (Smax := Eresp) w hD (max_lt hschedule hlt)
+      le_rfl (hsum.symm.trans heq)
     exact ⟨h, hcap, vecL2NormSq_le_of_energy_eq z _ hcoeff h⟩
   · rintro ⟨heq, hcap, _⟩
-    refine ⟨hcap, hcap.trans_lt (max_lt_iff.mp hschedule).2, ?_⟩
+    have hbound := energy_le_directBound (b := b) hD
+    rw [heq, Int.ofNat_le] at hbound
+    refine ⟨hcap, hbound.trans_lt hschedule, ?_⟩
     rw [hsum]
     simpa only [energy, recompose, Int.cast_sum, Int.cast_pow, Int.cast_mul,
       Int.cast_natCast, ZMod.coe_valMinAbs] using congrArg (fun x : ℤ ↦ (x : ZMod q)) heq
