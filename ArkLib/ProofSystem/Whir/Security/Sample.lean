@@ -336,11 +336,7 @@ theorem prob_oodStepBad_le [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound) 
       P.collisionProbBound L :=
     div_le_div_of_nonneg_right
       (Nat.cast_le.mpr (Nat.mul_le_mul_right _ (Nat.choose_le_choose 2 hL))) (Nat.cast_nonneg _)
-  have hr := ENNReal.ofReal_le_ofReal (Rat.cast_le (K := ℝ) |>.mpr (h.trans hmono))
-  rw [Rat.cast_div, Rat.cast_natCast, Rat.cast_natCast,
-    ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_natCast,
-    ENNReal.ofReal_natCast] at hr
-  exact hr
+  exact nat_div_le_of_rat_div_le (by positivity) (h.trans hmono)
 
 /-- **The state function of `oodStep` is locally bounded**, with the uniform sampler and the error
 `ENNReal.ofReal (P.collisionProbBound L)` at the challenge. -/

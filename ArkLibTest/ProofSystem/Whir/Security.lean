@@ -3,6 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
+import ArkLib.Data.CodingTheory.ProximityGap.BCIKS20.EpsCa
 import ArkLib.ProofSystem.Whir.FoldingRound.Affine
 import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
 import ArkLib.ProofSystem.Whir.Security
@@ -35,6 +36,8 @@ Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17` and `ZMod 3`.
   and the scalar test recovers eight coefficients in a nonmonomial basis.
 * **The folding loop.** A single scalar round on a one-point domain tests knowledge soundness,
   the error at each challenge node, and extraction along the zero transcript.
+* **Six-point folds.** The scalar round has total error `8 / 17 < 1`. An affine round
+  lifts a threshold of five to four. Both use the same unique-decoding certificate.
 * **Sequences and blocks of samples.** The error of a two-step sequence is the sample error at the
   first challenge and `0` at the second. A block of two samples has the error `1 / 289`.
   The block collides only when both challenges are `5`.
@@ -346,6 +349,14 @@ def foldRoundKnowledgeStateFunction_computable := @Whir.foldRoundKnowledgeStateF
   R3loss.foldMessage pre3loss r3loss (castMsg (Nat.add_right_comm 0 1 1)
     (ext3 R3loss pre3loss msg3loss r3loss 3 f3' w3)) = w3)
 
+-- An empty candidate list forces the fallback for every target, even a genuine fold.
+example : ext3 R3 pre3 msg3 r3 3 f3' w3 = 0 := by
+  apply foldRoundExtract_eq_zero
+  have he : candidates E3.toEvaluableCode 1 3 f3' = ∅ := by decide
+  change ¬ ∃ m ∈ candidates E3.toEvaluableCode 1 3 f3', _
+  rw [he]
+  simp
+
 /-! ## Decoding over a larger field -/
 
 namespace Decode
@@ -427,39 +438,168 @@ private theorem word_compat (j : ℕ) : FoldWordCompat R E j (word (j + 1)) (wor
 private theorem row_compat (j : ℕ) : R.RowLiftCompat E j 0 :=
   FoldingRound.RowLiftCompat.of_growth_zero (FoldingRound.scalar_complete E j) rfl
 
+/-- The scalar agreement errors, with no cutoff. -/
+private noncomputable def errs : StageErrors where
+  foldErr j := interleavedScalarMcaError E.dom (2 ^ j) 0 1 0
+  missErr := 0
+
 /-- One scalar round is knowledge sound at threshold one with a singleton candidate list. -/
 example :
     (oracleVerifier (foldLoop (B := OracleBundle.empty) R 1)).rbrKnowledgeSoundness
       (W := fun _ _ => Fin (2 ^ 0) → F3)
       (foldRel R E 1 1 (word 1)) (fun _ _ => foldLoopOutRel R E 1 (word 0))
-      (foldLoopError R 1 fun j =>
-        foldChalError R (interleavedScalarMcaError E.dom (2 ^ j) 0 1 0) 1) := by
+      (splitLoopError R 1 errs fun _ => 1) := by
   have hsec := FoldingRound.scalar_securityProperties E
   refine foldLoop_rbrKnowledgeSoundness (B := OracleBundle.empty) R E hsec 0 rfl (by decide)
     1 (fun _ => 1) (fun _ => rfl) word (fun j => row_compat j) (fun j => word_compat j)
-    (fun _ => by decide) (fun j => interleavedScalarMcaError E.dom (2 ^ j) 0 1 0) (fun _ => 1)
+    (fun _ => by decide) errs (fun _ => 1)
     (fun j => FoldingRound.McaBoundAt.of_subsingleton R (hsec.mca j 0 1)) ?_
   intro j _
   fin_cases j
   exact (show (candidates E.toEvaluableCode 1 1 0).card = 1 by decide).le
 
-/-- The pre-challenge has zero error even with a positive challenge budget. -/
-example : foldLoopError R 1 (fun _ => 2 / 3) ⟨.inl ⟨⟩, rfl⟩ = 0 := rfl
+/-- Without a cutoff the pre-challenge has zero error. -/
+example : splitLoopError R 1 errs (fun _ => 1) ⟨.inl ⟨⟩, rfl⟩ = 0 := rfl
 
-/-- The challenge after the prover's message carries the entire budget. -/
-example (msg : R.Msg) : foldLoopError R 1 (fun _ => 2 / 3)
-    ⟨.inr ⟨⟨⟩, .inr ⟨msg, .inl ⟨⟩⟩⟩, rfl⟩ = 2 / 3 := rfl
+/-- The challenge after the prover's message carries the agreement and claim errors. -/
+example (msg : R.Msg) : splitLoopError R 1 errs (fun _ => 1)
+    ⟨.inr ⟨⟨⟩, .inr ⟨msg, .inl ⟨⟩⟩⟩, rfl⟩ =
+      foldChalError R (interleavedScalarMcaError E.dom (2 ^ 0) 0 1 0) 1 := rfl
 
 -- On the zero transcript the loop extracts the zero input message from the zero witness.
 /-- info: true -/
 #guard_msgs in
 #eval (foldLoopKnowledgeStateFunction (B := OracleBundle.empty) R E 0 rfl (by decide) 1
-  (fun _ => 1) (fun _ => rfl) word (fun j => row_compat j)
+  (fun _ => 1) (fun _ => rfl) word (fun _ _ => False) (fun j => row_compat j)
   (fun j => (FoldingRound.scalar_securityProperties E).nonExceptionalWitnessLift j 0 1)
   (fun j => word_compat j) (fun _ => by decide)).extractAlong (⟨⟨0, 0⟩, []⟩, ())
     ⟨PUnit.unit, ((0 : F3), (0 : F3)), (0 : F3), ⟨⟩⟩ 0 == some 0
 
 end OnePoint
+
+/-! ## Scalar and affine rounds on the six-point domain -/
+
+namespace SixPoint
+
+open scoped ENNReal NNReal
+
+private theorem cert : ListBoundCert (Fintype.card (Fin 6)) (2 ^ 1 - 1) 4 1 :=
+  .unique (by decide) (by decide) le_rfl
+
+private abbrev S := FoldingRound.scalar F17 (Fin 6) 1
+private abbrev A := FoldingRound.affine F17 (Fin 6) 1 (MulX.monomial F17 1)
+
+local instance : SampleableType S.PreChal := inferInstanceAs (SampleableType PUnit.{1})
+local instance : SampleableType S.Chal := inferInstanceAs (SampleableType F17)
+local instance : Subsingleton S.PreChal := inferInstanceAs (Subsingleton PUnit.{1})
+local instance : SampleableType A.PreChal := inferInstanceAs (SampleableType PUnit.{1})
+local instance : SampleableType A.Chal := inferInstanceAs (SampleableType (F17 × F17))
+local instance : Subsingleton A.PreChal := inferInstanceAs (Subsingleton PUnit.{1})
+
+private noncomputable def errs : StageErrors where
+  foldErr _ := 6 / 17
+  missErr := 0
+
+-- The unique-decoding radius is one third. The corresponding threshold is four columns.
+private theorem scalar_bound : S.McaEstimate E1.dom 0 1 4 errs := by
+  refine FoldingRound.McaBoundAt.of_subsingleton S
+    ((FoldingRound.scalar_mcaBound_scalarMcaError E1.dom 0 1 4).mono _ ?_)
+  let δ : ℝ≥0 := 1 / 3
+  have hδ : δ ≤ Code.relativeUniqueDecodingRadius (ι := Fin 6) (F := F17)
+      (C := ReedSolomon.code E1.dom 2) := by
+    rw [ReedSolomon.relativeUniqueDecodingRadius_RS_eq (by decide)]
+    norm_num [δ]
+    rw [← NNReal.coe_le_coe, NNReal.coe_div, NNReal.coe_div,
+      NNReal.coe_sub (div_le_one_of_le₀ (by norm_num : (1 : ℝ≥0) ≤ 3) (by norm_num))]
+    norm_num
+  rw [ReedSolomon.scalarMcaError_zero_eq_mcaError E1.dom 1 4 (δ : ℝ) (by norm_num [δ])]
+  refine (ProximityGap.rs_mcaError_le_of_le_relUDR (by norm_num [δ]) hδ).trans_eq ?_
+  simp [errs, F17, ZMod.card]
+
+private theorem scalar_word : FoldWordCompat (B := OracleBundle.empty) S E1 0
+    (fun _ => 0) (fun _ => 0) := by
+  intro _ _ _ _ ch _
+  change F17 at ch
+  change (0 : Fin (2 ^ 0) → F17) = partialEvalLow ch 0
+  funext u
+  simp [partialEvalLow]
+
+example := foldRound_rbrKnowledgeSoundness (B := OracleBundle.empty) S E1 0 1 4
+  (fun _ => 0) (fun _ => 0) (e := errs) (FoldingRound.scalar_securityProperties E1)
+  rfl (by decide) (scalar_rowLiftCompat 0 1) scalar_bound scalar_word (by decide) (fun _ => 1)
+  (fun _ => cert.card_candidates_le E1 (by decide) 1 0)
+
+-- The pre-challenge costs zero and the claim check adds two more field elements to the bound.
+example : splitRoundSum S errs (fun _ => 1) 0 = 8 / 17 ∧ (8 / 17 : ℝ≥0∞) < 1 := by
+  change (0 : ℝ≥0∞) + (6 / 17 + 1 * ↑(2 : ℕ) / Fintype.card F17) = 8 / 17 ∧ _
+  rw [ZMod.card]
+  norm_num [← ENNReal.add_div]
+  rw [ENNReal.div_lt_iff (by norm_num) (by norm_num)]
+  norm_num
+
+example (x : FoldStmt S (0 + 1 + 1) × OracleBundle.empty.Data)
+    (tr : OracleTranscript (foldRoundSpec S)) :=
+  foldRoundKnowledgeStateFunction_extractAlong (B := OracleBundle.empty) S E1 0 1 4
+    (fun _ => 0) (fun _ => 0) errs.mark rfl (by decide) (scalar_rowLiftCompat 0 1)
+    (FoldingRound.scalar_nonExceptionalWitnessLift E1.dom 0 1 4) scalar_word (by decide)
+    x tr (line 1 2)
+
+private theorem enc (m : Fin (2 ^ 1) → F17) (y : Fin 6) :
+    E1.toEvaluableCode.enc m y = m 0 + m 1 * dom17 y := by
+  unfold E1
+  erw [ProductEncoding.monomial_enc_apply]
+  simp [Fin.sum_univ_two]
+
+-- The even row is constant by the strict degree bound. Its top coefficient must vanish.
+private theorem affine_row : A.RowLiftCompat E1 0 1 := by
+  intro pre ch Q m hd he x
+  have hdeg : (Q 0).degree < ↑(1 : ℕ) := hd 0
+  have hc : Q 0 = Polynomial.C ((Q 0).coeff 0) := by
+    by_cases hq : Q 0 = 0
+    · simp [hq]
+    exact Polynomial.eq_C_of_natDegree_eq_zero
+      (Nat.lt_one_iff.mp ((Polynomial.natDegree_lt_iff_degree_lt hq).mpr hdeg))
+  have hrow : rows 1 (castMessageBits 0 m) 0 = line ((Q 0).coeff 0) 0 := by
+    apply E1.enc_injective (by decide)
+    funext y
+    rw [he, hc, Polynomial.eval_C]
+    rw [enc]
+    simp [line]
+  have h2 : m 2 = 0 := congrFun hrow 1
+  funext u
+  fin_cases u
+  change affineFoldColumn 0 ch.1 ch.2 (dom17 x)
+      (E1.toEvaluableCode.interleavedWord 1 (castMessageBits 0 m) x) 0 =
+    E1.toEvaluableCode.interleavedWord 0
+      (affineFoldMessage (MulX.monomial F17 1) 0 ch.1 ch.2 m) x 0
+  simp only [EvaluableCode.interleavedWord, affineFoldColumn, Fin.odds, Fin.evens]
+  rw [enc, enc, enc]
+  simp [affineFoldMessage, mixedEven, MulX.mapRows, MulX.monomial, rows, ofRows,
+    castMessageBits, partialEvalLow, h2]
+  ring
+
+private theorem affine_word : FoldWordCompat (B := OracleBundle.empty) A E1 0
+    (fun _ => 0) (fun _ => 0) := by
+  intro _ _ _ _ ch _
+  funext u
+  simp [A, FoldingRound.affine, affineFoldColumn, Fin.odds, Fin.evens]
+
+private noncomputable def affineErrs : StageErrors where
+  foldErr j := ReedSolomon.interleavedAffineMcaError E1.dom (2 ^ j) 1 5 1
+  missErr := 0
+
+-- Loss one changes the input threshold to four. The output still requires five agreements.
+example : (Choreo.oracleVerifier (foldRoundAt (B := OracleBundle.empty) A 0)).rbrKnowledgeSoundness
+    (foldRel A E1 1 4 (fun _ => 0)) (fun _ _ => foldRel A E1 0 5 (fun _ => 0))
+    (splitRoundError A affineErrs (fun _ => 1) 0) := by
+  have hs := FoldingRound.affine_securityProperties (MulX.monomial F17 1) E1
+    (MulX.monomial_spec dom17)
+  exact foldRound_rbrKnowledgeSoundness (B := OracleBundle.empty) A E1 0 1 5
+    (fun _ => 0) (fun _ => 0) (e := affineErrs) hs rfl (by decide) affine_row
+    (FoldingRound.McaBoundAt.of_subsingleton A (hs.mca 0 1 5)) affine_word (by decide)
+    (fun _ => 1) (fun _ => cert.card_candidates_le E1 (by decide) 1 0)
+
+end SixPoint
 
 /-! ## Sequences and blocks of out-of-domain samples -/
 
@@ -520,6 +660,38 @@ example :
     E1.toEvaluableCode 4 (fun _ => w) (OutOfDomainSample.monomial_collisionBound dom17 1) 0 1
     (fun _ => by rw [candidates_four]; simp) covers_unit
 
+-- The first draw bounds collisions. A later draw only extends the pending list.
+example := oodStep_rbrKnowledgeSoundness (k := 0) (B := OracleBundle.empty) P1 [()]
+  E1.toEvaluableCode 3 (fun _ => w) (fun _ m => m = line 1 2)
+  (OutOfDomainSample.monomial_collisionBound dom17 1) 2 (fun _ => card_at_three.le) covers_unit
+
+example := oodStepOut_rbrKnowledgeSoundness (k := 0) (B := OracleBundle.empty) P1 [()]
+  E1.toEvaluableCode 3 (fun _ => w) (fun _ m => m = line 1 2)
+
+-- Requiring a unique output candidate also works at the two-line input threshold.
+example := oodStep_rbrKnowledgeSoundness_unique (k := 0) (B := OracleBundle.empty) P1 [()]
+  E1.toEvaluableCode 3 (fun _ => w) (OutOfDomainSample.monomial_collisionBound dom17 1)
+  2 (fun _ => card_at_three.le) covers_unit
+
+example := oodBlock_rbrKnowledgeSoundness_unique (k := 0) (B := OracleBundle.empty) P1 2 [()]
+  E1.toEvaluableCode 3 (fun _ => w) (OutOfDomainSample.monomial_collisionBound dom17 1)
+  2 (fun _ => card_at_three.le) covers_unit
+
+-- At four the sample separates the lines. The extractors return the surviving line.
+example := oodStepUniqueKnowledgeStateFunction_extractAlong (k := 0) (B := OracleBundle.empty)
+  P1 [()] E1.toEvaluableCode 3 (fun _ => w) covers_unit ([], ())
+  ⟨(4 : F17), oodAnswer P1 [()] 4 (line 1 2), ⟨⟩⟩ (line 1 2)
+
+example := oodBlockUniqueKnowledgeStateFunction_extractAlong (k := 0) (B := OracleBundle.empty)
+  P1 2 [()] E1.toEvaluableCode 3 (fun _ => w) covers_unit ([], ())
+  ⟨(![5, 4] : Fin 2 → F17), (fun i : Fin 2 => oodAnswer P1 [()] (![5, 4] i) (line 1 2)), ⟨⟩⟩
+  (line 1 2)
+
+example := oodSeqUniqueKnowledgeStateFunction_extractAlong (k := 0) (B := OracleBundle.empty)
+  P1 [()] E1.toEvaluableCode 3 (fun _ => w) 2 covers_unit ([], ())
+  ⟨(5 : F17), oodAnswer P1 [()] 5 (line 1 2), (4 : F17), oodAnswer P1 [()] 4 (line 1 2), ⟨⟩⟩
+  (line 1 2)
+
 /-- The unique-candidate state function of a step compiles without `noncomputable`. -/
 def testStepUnique := @Whir.oodStepUniqueKnowledgeStateFunction
 
@@ -579,24 +751,39 @@ open Interactive.Choreo in
 /-- Plain commit preserves the Boolean statement-witness equality with zero error. -/
 example :
     OracleVerifier.rbrKnowledgeSoundness (W := fun _ _ => Bool)
-      (oracleVerifier (commit (X := Bool) (B := OracleBundle.empty) E1.toEvaluableCode 0))
+      (oracleVerifier (commit («X» := Bool) (B := OracleBundle.empty) E1.toEvaluableCode 0))
       (fun x b => b = x.1) (fun _ _ out b => b = out.1)
       (fun _ => 0) :=
-  commit_rbrKnowledgeSoundness (X := Bool) (W := Bool) (B := OracleBundle.empty)
+  commit_rbrKnowledgeSoundness («X» := Bool) (W := Bool) (B := OracleBundle.empty)
     E1.toEvaluableCode 0 (fun x b => b = x.1)
 
 /-- The extractor returns `true` even when the prover commits to the zero word. -/
 example :
-    (commitKnowledgeStateFunction (X := Bool) (W := Bool) (B := OracleBundle.empty)
+    (commitKnowledgeStateFunction («X» := Bool) (W := Bool) (B := OracleBundle.empty)
       E1.toEvaluableCode 0 (fun x b => b = x.1)).extractAlong (true, ())
       ⟨fun _ _ => 0, ⟨⟩⟩ true = some true := by
   rw [commitKnowledgeStateFunction_extractAlong]
+
+-- The clear coefficients constrain the recovered message even when the oracle is dishonest.
+example := commitOverflow_rbrKnowledgeSoundness (B := OracleBundle.empty) («X» := F17)
+  E1.toEvaluableCode 0 2 (fun x m => m 3 = x.1)
+
+example := commitOverflowKnowledgeStateFunction_extractAlong_honest (B := OracleBundle.empty)
+  E1.toEvaluableCode 0 2 (fun x m => m 3 = x.1) ((4 : F17), ()) ![1, 2, 3, 4]
+
+-- Both projections of the extracted witness recover their respective sources.
+example (lo hi : Fin 2 → F17) :
+    ((commitOverflowKnowledgeStateFunction (B := OracleBundle.empty) («X» := Unit)
+      E1.toEvaluableCode 0 2 (fun _ _ => True)).extractAlong ((), ())
+      ⟨fun _ _ => 0, ⟨hi, ⟨⟩⟩⟩ lo).map (fun m => (lowPart m, highPart m)) = some (lo, hi) := by
+  rw [commitOverflowKnowledgeStateFunction_extractAlong, Option.map_some, lowPart_append,
+    highPart_append]
 
 /-- The extractor of the overflow stage appends the clear high part to the output witness, with the
 low entries first. The oracle word of all zeros disagrees with the witness, and the read-back
 does not look at it. -/
 theorem overflow_readBack :
-    (commitOverflowKnowledgeStateFunction (B := OracleBundle.empty) (X := Unit)
+    (commitOverflowKnowledgeStateFunction (B := OracleBundle.empty) («X» := Unit)
       E1.toEvaluableCode 0 2 (fun _ _ => True)).extractAlong ((), ())
       ⟨fun _ _ => 0, ⟨![3, 4], ⟨⟩⟩⟩ ![1, 2] = some ![1, 2, 3, 4] := by
   rw [commitOverflowKnowledgeStateFunction_extractAlong]
@@ -816,10 +1003,10 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #guard_msgs in
 #print axioms Whir.foldRoundKnowledgeStateFunction_extractAlong
 
-/-- info: 'Whir.prob_foldRoundBad_le' depends on axioms:
+/-- info: 'Whir.prob_unmarked_le' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Whir.prob_foldRoundBad_le
+#print axioms Whir.prob_unmarked_le
 
 /-- info: 'Whir.foldRoundKnowledgeStateFunction_locallyBounded' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
@@ -1037,5 +1224,19 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.oodSeqUniqueKnowledgeStateFunction_locallyBounded
+
+/--
+info: 'Whir.foldRoundKnowledgeStateFunction_locallyBounded_anyUniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.foldRoundKnowledgeStateFunction_locallyBounded_anyUniform
+
+/--
+info: 'Whir.foldLoopKnowledgeStateFunction_locallyBounded_anyUniform' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.foldLoopKnowledgeStateFunction_locallyBounded_anyUniform
 
 end WhirSecurityTest

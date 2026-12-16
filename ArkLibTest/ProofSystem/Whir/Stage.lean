@@ -730,6 +730,45 @@ def terminalChecks (mode : TerminalMode) (cl : LinearClaim F17 2) (msg : Fin (2 
 #eval (terminalChecks .direct cl4 m4, terminalChecks .direct bad4 m4,
   terminalChecks .deferred bad4 m4)
 
+/-! ## Statement invariants and boundary cases -/
+
+-- Test the statement argument of each invariant on the honest fixtures above.
+example := foldRound_perfectlyComplete (B := .empty) sc17 E17 1 4
+  (FoldingRound.scalar_complete E17 1) (by decide) (fun st _ m => st.claim = cl17 ∧ m = m17)
+
+example := batchSeedOfList_perfectlyComplete (O := .empty) (n := 2) (sched17 3)
+  (fun xs _ m => xs.val = pend4 ∧ m = m4)
+
+example := batchSeedFor_perfectlyComplete (O := .empty) (C := fun _ => F17) sched17 pend4
+  (fun u _ m => u = () ∧ m = m4)
+
+example := finalMessage_perfectlyComplete (B := .empty) (c := 2) (F := F17)
+  (fun cl _ m => cl = cl4 ∧ m = m4)
+
+example := finalCheckBatched_perfectlyComplete (O := .empty) (c := 2) (W := Unit)
+  (sched17 2) (fun m _ _ => m = m4)
+
+example := finalCheckBatchedFor_perfectlyComplete (O := .empty) (C := fun _ => F17) (W := Unit)
+  sched17 pend4 (fun m _ _ => m = m4)
+
+-- The evaluator exposes the full statement even for a dishonest transcript.
+example := eval_foldRound (B := .empty) sc17 1 ⟨bad17, []⟩ () PUnit.unit
+  (sc17.honestMsg PUnit.unit cl17.weight m17) (3 : F17)
+example := eval_commitOverflow (B := .empty) E17.toEvaluableCode 0 1 () ()
+  (fun _ _ => 0) ![7]
+example := eval_reply (B := .empty) E17.toEvaluableCode [0, 3] () syms17.reverse
+example := eval_finalMessage (B := .empty) (c := 2) bad4 () m4
+
+-- Empty loops keep the statement. A single sample adds exactly one answer.
+example : (foldLoopEval sc17 0 ⟨cl4, []⟩ ⟨⟩).claim = cl4 := by
+  exact congrArg FoldStmt.claim (foldLoopEval_zero sc17 ⟨cl4, []⟩ ⟨⟩)
+
+example : oodSeqClaims ood17 [()] 0 ⟨⟩ = [] := oodSeqClaims_zero _ _ _
+
+example : oodSeqClaims ood17 [()] 1 ⟨(5 : F17), oodAnswer ood17 [()] 5 m4, ⟨⟩⟩ =
+    oodClaims ood17 [()] 5 (oodAnswer ood17 [()] 5 m4) := by
+  exact oodSeqClaims_succ ood17 [()] 0 ⟨(5 : F17), oodAnswer ood17 [()] 5 m4, ⟨⟩⟩
+
 /-! ## `tail` -/
 
 section Tail
