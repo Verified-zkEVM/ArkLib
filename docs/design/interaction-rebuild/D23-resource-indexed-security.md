@@ -67,8 +67,8 @@ def KnowledgeWithResources (E : Ext) (error : ℕ → ℝ≥0∞)
 `Key` is what selects the program: the statement, path and completed view for state
 restoration, the statement and proof for a NARG. Selecting the program is free, as in every
 measured contract of [the extractor-efficiency chapter](../03a-extractor-efficiency.md). The
-target API gives each form three lemmas. Section 4 proves all three for state restoration and
-the first two for the NARG form, whose charge bound is follow-up 1:
+target API gives each form three lemmas. Section 4 proves all three for state restoration and for
+the NARG form:
 
 - **forget**: the probability statement at each `Q`, and the existential notion;
 - **mono**: a larger error and a larger budget;
@@ -127,6 +127,8 @@ does not grow with `Q`, because the program reads no log. The `_uniform` form ha
 **Fiat–Shamir.** `NonInteractive/MeasuredSecurity.lean` defines the NARG form
 `NARG.Verifier.knowledgeSoundnessWithResources` for a straight-line extractor and an
 `Extractor.StraightLine.LogProgram`, with the same three parts.
+`NARG.nargProgram_countedQueries_le` and `NARG.Verifier.knowledgeSoundnessWithResources.charge_le`
+are the NARG counterparts of `srGame_countedQueries_le` and the state-restoration `charge_le`.
 `FiatShamir/MeasuredKnowledgeSoundness.lean` then proves:
 
 - `FiatShamir.viewProgram readCost stmt path` reads the completed view from the verifier's log
@@ -273,10 +275,11 @@ running-time claim needs the [execution contract](../03b-extractor-execution.md)
 
 These go on issue #1769.
 
-1. **Game-side query count for NARG.** Prove for the adaptive NARG game what
-   `srGame_countedQueries_le` proves for `srGame`: the prover log of every supported outcome of a
-   `Q`-bounded prover has at most `Q` counted queries. Then add the `charge_le` lemma for
-   `NARG.Verifier.knowledgeSoundnessWithResources`.
+1. **Game-side query count for NARG** (done). `NARG.nargProgram_countedQueries_le` bounds by `Q`
+   the counted entries of the public log of every outcome of a `Q`-bounded prover's program, as
+   `srGame_countedQueries_le` does for `srGame`.
+   `NARG.Verifier.knowledgeSoundnessWithResources.charge_le` bounds the program's cost by
+   `budget Q stmt` on those logs.
 2. **Measured transfers for #1807.** Once #1807 merges, add the measured forms of section 7.
 3. **Measured FRI.** Apply the theorems of section 4 to `Fri.friMeasuredKnowledgeStateFunction`
    for state-restoration and Fiat–Shamir knowledge of FRI.
