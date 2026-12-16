@@ -181,8 +181,7 @@ the direct terminal mode. -/
 def cfgClose : BinaryAffineCloseConfig where
   queries := 2
   sampler := .dedup
-  checkMode := .batched
-  checkArity := 2
+  checkMode := .batched 2
   terminalMode := .direct
 
 /-- The protocol with one level that folds with the round of `mode`. -/
@@ -323,7 +322,7 @@ def runEq (mode : AffineMode) (cl : LinearClaim G16 (1 + (0 + 2))) :=
 /-- The completeness hypotheses hold with the multilinear sample, as with the univariate one. -/
 theorem paramsEq_complete (mode : AffineMode) : BinaryAffineComplete (paramsEq mode) 3 := by
   cases mode <;>
-    exact ⟨4, ⟨4, by decide, by decide, by decide, rfl⟩, by decide, fun _ => by decide⟩
+    exact ⟨4, ⟨4, by decide, by decide, by decide, rfl⟩, by decide, Nat.le_refl 2⟩
 
 /-- Perfect completeness with the multilinear sample. -/
 example (mode : AffineMode) :
@@ -739,7 +738,7 @@ def params256 : BinaryAffineParams (ConcreteBTField 3) 1 domain256 where
   Nf := domain256
   levels := .nil domain256
   closeMode := .equalDegree
-  close := { cfgClose with queries := 3, checkArity := 3 }
+  close := { cfgClose with queries := 3, checkMode := .batched 3 }
 
 /-- The same numerical certificate as the small closing example. -/
 def certs256 : BinaryAffineCerts params256 where
@@ -830,7 +829,7 @@ round, the folded rows are below `4`, five claims fit the arity, and two positio
 arity of the closing check. -/
 theorem params_complete (mode : AffineMode) : BinaryAffineComplete (params mode) 3 := by
   cases mode <;>
-    exact ⟨4, ⟨4, by decide, by decide, by decide, rfl⟩, by decide, fun _ => by decide⟩
+    exact ⟨4, ⟨4, by decide, by decide, by decide, rfl⟩, by decide, Nat.le_refl 2⟩
 
 /-- Perfect completeness of the test protocol. -/
 example (mode : AffineMode) :

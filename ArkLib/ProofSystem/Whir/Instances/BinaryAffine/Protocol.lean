@@ -55,7 +55,9 @@ direct or the deferred terminal mode.
   `Whir.OodSampleKind.chalCount` and collision count `Whir.OodSampleKind.maxCollisions`.
 * `Whir.BinaryAffineLevelConfig`, `Whir.binaryAffineLevelSpec`: the configuration and the
   parameters of one level.
+* `Whir.BinaryAffineCheckMode` selects a direct check or a power schedule of a given arity.
 * `Whir.BinaryAffineCloseConfig`, `Whir.binaryAffineCloseSpec`: the closing stage.
+* `Whir.BinaryAffineLevels.sampleable` gives the draws for each configured level.
 * `Whir.BinaryAffineLevels`, `Whir.BinaryAffineLevels.toLevels`: the telescope of levels.
 * `Whir.BinaryAffineParams`, `Whir.binaryAffineWhirSpec`, `Whir.binaryAffineWhir`: the protocol.
 * `Whir.BinaryAffineLevels.Complete`, `Whir.BinaryAffineComplete`: numerical hypotheses of perfect
@@ -108,7 +110,7 @@ direct or the deferred terminal mode.
     seed, as the ACFY24 instance and the earlier affine leanVM do with positions drawn with
     repeats. `ofList` pads a list of varying length to the arity, which deduplicated positions
     need.
-  - `CheckMode` (closing stage): `direct` checks every final query, as the ACFY24 instance and
+  - `BinaryAffineCheckMode`: `direct` checks every final query, as the ACFY24 instance and
     the earlier affine leanVM do. `batched` checks one random combination of them. D22 §2 lists
     it from its survey without naming a system, and no system is pinned for it here.
   - `TerminalMode` (closing stage): `direct` evaluates the final weight, as the ACFY24 instance
@@ -396,9 +398,11 @@ inductive BinaryAffineBatchMode
   deriving DecidableEq
 
 /-- Use the field as the seed type for either fixed-arity schedule. -/
-def BinaryAffineBatchMode.toBatchMode {F : Type} [Field F] : BinaryAffineBatchMode → BatchMode F F
-  | .ofList => .ofList
-  | .exact => .exact
+def BinaryAffineBatchMode.toBatchMode {F : Type} [Field F] (mode : BinaryAffineBatchMode)
+    (arity : ℕ) : BatchMode F F :=
+  match mode with
+  | .ofList => .ofList (BatchSchedule.power F arity)
+  | .exact => .exact (BatchSchedule.power F arity)
 
 /-- **The configuration of a level**: the out-of-domain mode and sample, the number of positions
 and how they are drawn, the reply mode, and the arity and mode of the batching. -/
@@ -448,9 +452,7 @@ def binaryAffineLevelSpec (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
   order := cfg.sampler.order N₀.D.carrier cfg.queries
   replyMode := cfg.replyMode
   BatchChal := F
-  arity := cfg.arity
-  batch := BatchSchedule.power F cfg.arity
-  batchMode := cfg.batchMode.toBatchMode
+  batchMode := cfg.batchMode.toBatchMode cfg.arity
 
 /-- **A level has uniform challenges** if the field is sampleable. -/
 instance binaryAffineLevelSpec.hasUniformChallenges [SampleableType F] (mode : AffineMode)
@@ -473,6 +475,14 @@ end Level
 
 /-! ## The closing stage -/
 
+/-- The binary-affine verifier checks the read claims separately or batches them. -/
+inductive BinaryAffineCheckMode
+  /-- Check every claim on the sent message. -/
+  | direct
+  /-- Check a power combination of the claims, padded to the given arity. -/
+  | batched (arity : ℕ)
+  deriving DecidableEq
+
 /-- **The configuration of the closing stage**: the number of positions and how they are drawn,
 the check mode and the arity of its power schedule, and the terminal mode. -/
 structure BinaryAffineCloseConfig : Type where
@@ -481,9 +491,7 @@ structure BinaryAffineCloseConfig : Type where
   /-- How the positions are drawn. -/
   sampler : SamplerMode
   /-- How the read claims are checked. -/
-  checkMode : CheckMode
-  /-- The arity of the power schedule of the batched check. -/
-  checkArity : ℕ
+  checkMode : BinaryAffineCheckMode
   /-- The terminal mode. -/
   terminalMode : TerminalMode
   deriving DecidableEq
@@ -504,10 +512,9 @@ def binaryAffineCloseSpec (mode : AffineMode) (k : ℕ) {n : ℕ} (N : NovelDoma
   PosChal := Fin cfg.queries → N.D.carrier
   sampler := cfg.sampler.sampler N.D.carrier cfg.queries
   order := cfg.sampler.order N.D.carrier cfg.queries
-  checkMode := cfg.checkMode
-  CheckChal := F
-  checkArity := cfg.checkArity
-  checkBatch := BatchSchedule.power F cfg.checkArity
+  checkMode := match cfg.checkMode with
+    | .direct => .direct
+    | .batched t => .batched (BatchSchedule.power F t)
   terminalMode := cfg.terminalMode
 
 /-- **The closing stage has uniform challenges** if the field is sampleable. -/
@@ -520,8 +527,9 @@ instance binaryAffineCloseSpec.hasUniformChallenges [SampleableType F] (mode : A
     mode.sampleableChal F N.D.carrier n N.mulX
   letI : SampleableType (binaryAffineCloseSpec mode k N cfg).PosChal :=
     inferInstanceAs (SampleableType (Fin cfg.queries → N.D.carrier))
-  letI : SampleableType (binaryAffineCloseSpec mode k N cfg).CheckChal :=
-    inferInstanceAs (SampleableType F)
+  letI : SampleableType (binaryAffineCloseSpec mode k N cfg).checkMode.Seed := by
+    cases h : cfg.checkMode <;>
+      simp only [binaryAffineCloseSpec, h, CheckMode.Seed] <;> infer_instance
   closeSpec.hasUniformChallenges _
 
 end Close
@@ -574,7 +582,7 @@ variable {k n : ℕ} {N : NovelDomain F n}
 
 /-- **The WHIR parameters of binary-field affine WHIR**: the generic telescope of the levels and
 `binaryAffineCloseSpec` on the last domain. -/
-def binaryAffineWhirSpec (P : BinaryAffineParams F k N) : WhirSpec F N.D k N.code where
+abbrev binaryAffineWhirSpec (P : BinaryAffineParams F k N) : WhirSpec F N.D k N.code where
   Df := P.Nf.D
   kf := P.kf
   nf := P.nf
@@ -592,23 +600,13 @@ def binaryAffineWhir (P : BinaryAffineParams F k N) :
       (whirSpec (binaryAffineWhirSpec P)) (Fin (2 ^ (k + n)) → F) (Fin (2 ^ P.nf) → F) :=
   whir (binaryAffineWhirSpec P)
 
-/-- **The levels have uniform challenges** if the field is sampleable: every level has them
-(`binaryAffineLevelSpec.hasUniformChallenges`), and so does their concatenation. -/
-@[instance_reducible]
-def BinaryAffineLevels.hasUniformChallenges [SampleableType F] {k kf n nf : ℕ}
+/-- The configuration at each level determines its local samplers. -/
+instance BinaryAffineLevels.sampleable [SampleableType F] {k kf n nf : ℕ}
     {N : NovelDomain F n} {Nf : NovelDomain F nf} :
-    (Ls : BinaryAffineLevels F k N kf Nf) → HasUniformChallenges (whirLevelsSpec Ls.toLevels)
-  | .nil _ => HasUniformChallenges.done
+    (Ls : BinaryAffineLevels F k N kf Nf) → Levels.Sampleable Ls.toLevels.Samplers
+  | .nil _ => ⟨PUnit.unit⟩
   | @BinaryAffineLevels.cons _ _ k _ _ _ _ N₀ N₁ _ mode cfg rest =>
-    @HasUniformChallenges.append _ _
-      (binaryAffineLevelSpec.hasUniformChallenges mode k N₀ N₁ cfg)
-      fun _ => rest.hasUniformChallenges
-
-/-- **Binary-field affine WHIR has uniform challenges** if the field is sampleable. -/
-instance binaryAffineWhirSpec.hasUniformChallenges [SampleableType F]
-    (P : BinaryAffineParams F k N) : HasUniformChallenges (whirSpec (binaryAffineWhirSpec P)) :=
-  @HasUniformChallenges.append _ _ P.levels.hasUniformChallenges
-    fun _ => binaryAffineCloseSpec.hasUniformChallenges P.closeMode P.kf P.Nf P.close
+    ⟨binaryAffineLevelSpec.hasUniformChallenges mode k N₀ N₁ cfg, rest.sampleable.draws⟩
 
 end Protocol
 
@@ -655,7 +653,9 @@ witness with a row of the full degree `2 ^ (k' + c') - 1` is not covered, and th
 reject the honest prover on it. -/
 def BinaryAffineComplete (P : BinaryAffineParams F k N) (Din : ℕ) : Prop :=
   ∃ Dout, P.levels.Complete Din Dout ∧ Dout + P.kf ≤ 2 ^ P.nf ∧
-    (P.close.checkMode = .batched → P.close.queries ≤ P.close.checkArity)
+    match P.close.checkMode with
+    | .direct => True
+    | .batched t => P.close.queries ≤ t
 
 /-- Deduplicating positions can only shorten the list of queries. -/
 private theorem SamplerMode.length_order_le (mode : SamplerMode) {ι : Type}
@@ -679,7 +679,8 @@ private theorem BinaryAffineLevelConfig.arityFits (mode : AffineMode) (k : ℕ) 
     exact (Nat.add_le_add_left (cfg.sampler.length_order_le ch) _).trans h
   | exact =>
     cases hs : cfg.sampler
-    · simpa [hb, hs, SamplerMode.order, BinaryAffineBatchMode.toBatchMode] using h
+    · simpa [hb, hs, SamplerMode.order, BinaryAffineBatchMode.toBatchMode,
+        BatchMode.Fits] using h
     · simp [hb, hs] at h
 
 omit [Fintype F] [DecidableEq F] in
@@ -718,8 +719,13 @@ theorem binaryAffineComplete_whirComplete [CharP F 2] (P : BinaryAffineParams F 
   refine ⟨Dout, P.levels.complete_toLevels _ _ hlevels,
     ⟨⟨P.Nf.encoding, rfl, rfl, P.closeMode.round_complete P.Nf⟩, ?_, ?_⟩⟩
   · simpa [binaryAffineWhirSpec, binaryAffineCloseSpec] using hroom
-  · intro hb ch
-    exact (P.close.sampler.length_order_le ch).trans (harity hb)
+  · intro ch
+    cases hb : P.close.checkMode with
+    | direct => simp [binaryAffineWhirSpec, binaryAffineCloseSpec, hb, CheckMode.Fits]
+    | batched t =>
+      simp only [hb] at harity
+      simp only [binaryAffineWhirSpec, binaryAffineCloseSpec, hb, CheckMode.Fits]
+      exact (P.close.sampler.length_order_le ch).trans harity
 
 /-- **Perfect completeness of binary-field affine WHIR.** In characteristic two, under the
 numerical hypotheses `BinaryAffineComplete P Din`, an honest prover whose message satisfies the

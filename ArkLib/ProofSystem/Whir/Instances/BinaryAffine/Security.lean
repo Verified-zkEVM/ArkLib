@@ -485,7 +485,7 @@ noncomputable def binaryAffineCloseErrorSum (mode : AffineMode) (k : ℕ) {n : �
     binaryAffineMissErr (Fintype.card N.D.carrier) cfg.queries (A + k - 1) +
     match cfg.checkMode with
     | .direct => 0
-    | .batched => binaryAffineBatchErr (Fintype.card F) cfg.checkArity 1
+    | .batched t => binaryAffineBatchErr (Fintype.card F) t 1
 
 /-- **The closed-form error of a telescope**: the sum of `binaryAffineLevelErrorSum` over its
 levels. -/
@@ -811,7 +811,7 @@ theorem binaryAffineCloseSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {n :
   have hthr (j : ℕ) : (binaryAffineCloseBounds mode k N cfg A cert).thr j =
       foldThr A k 1 j := by simp [CloseBounds.thr, binaryAffineCloseSpec]
   refine ⟨?_, rfl, rfl, fun j _ => (mode.round_securityProperties N).claimSoundness j,
-    ?_, ?_, ?_, ?_, fun _ => BatchSchedule.power_isZeroEvading _, fun _ _ _ _ _ _ => trivial⟩
+    ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro j hj
     rw [hthr]
     simpa only [binaryAffineCloseSpec, AffineMode.round_loss] using
@@ -831,6 +831,15 @@ theorem binaryAffineCloseSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {n :
   · intro good hg
     rw [hthr, foldThr] at hg
     exact cfg.sampler.missCount_le N.D.carrier cfg.queries (A + k - 1) good (by omega)
+  · cases hb : cfg.checkMode with
+    | direct => simp [binaryAffineCloseSpec, hb, CheckMode.IsZeroEvading]
+    | batched t =>
+      simp only [binaryAffineCloseSpec, hb, CheckMode.IsZeroEvading]
+      exact BatchSchedule.power_isZeroEvading _
+  · intro x tf msg ch tr
+    cases hb : cfg.checkMode <;>
+      simp only [binaryAffineCloseSpec, hb, CheckMode.Reachable]
+    trivial
 
 /-- **The numerical hypotheses of a telescope give `Levels.Secure`.** -/
 theorem BinaryAffineLevels.secure_toBounds [CharP F 2] {k kf n nf : ℕ} {N : NovelDomain F n}
