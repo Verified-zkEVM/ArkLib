@@ -18,6 +18,7 @@ positions of the last word and checks the claims directly.
 
 * The honest prover runs against the verifier (`Choreo.oracleReduction`) and the verifier accepts.
 * A false input claim is rejected, and so is a transcript whose final message is changed.
+* `whir17_complete` proves the completeness hypotheses `WhirComplete` of this protocol.
 * The six-point run exercises `levelExtract` and `whirExtract` by decoding all eight entries.
 * A second instance proves `WhirSecurity` and `whirErrorSum < 1` on a one-point domain. The
   state function, straight-line extractor and program recover a two-entry message there.
@@ -208,6 +209,45 @@ def honestFinal : Fin (2 ^ 1) → F17 :=
   let chk (msg : Fin (2 ^ 1) → F17) :=
     ((whir whir17 cl8).eval word8 (withFinalMessage msg)).1.all (·.holds)
   (chk honestFinal, chk (honestFinal + fun _ => 1))
+
+/-! ## Completeness -/
+
+/-- The level of `whir17` maps rows of four coefficients to rows of two, and its four claims fit
+the arity. -/
+theorem level17_complete : LevelComplete level17 4 2 where
+  encoding := ⟨ProductEncoding.monomial dom17 2, rfl, rfl, FoldingRound.scalar_complete _⟩
+  headroom := le_rfl
+  rows _ _ := rowsSupportLT_two_pow (c := 1) 1 _
+  arity ch := by
+    change 1 + 0 * 1 + (List.ofFn ch).length ≤ 4
+    simp
+
+/-- The closing stage of `whir17` is complete on rows of two coefficients. -/
+private theorem close17_complete : CloseComplete close17 2 :=
+  ⟨⟨ProductEncoding.monomial dom17 1, rfl, rfl, FoldingRound.scalar_complete _⟩, le_rfl,
+    by intro h; cases h⟩
+
+/-- `whir17` is complete on every message, since every row has four coefficients. -/
+theorem whir17_complete : WhirComplete whir17 4 :=
+  ⟨2, ⟨2, level17_complete, rfl⟩, close17_complete⟩
+
+/-- The composed completeness theorem applies to `whir17`. -/
+example : PerfectlyComplete (whir whir17) (honestRel C2 1 4) closeHonestOut :=
+  whir_perfectlyComplete whir17 whir17_complete
+
+/--
+info: 'WhirProtocolTest.whir17_complete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms whir17_complete
+
+/--
+info: 'WhirProtocolTest.level17_complete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms level17_complete
 
 /-! ## Extraction -/
 
@@ -557,12 +597,6 @@ def word : (wordSlot F17 D.carrier 1).bundle.Data := code.interleavedWord 1 mess
 /-- The input claim is evaluation at 3. -/
 def claim : LinearClaim F17 (1 + 0) :=
   ⟨EvaluableWeight.eq ![3], (EvaluableWeight.eq ![3]).inner message⟩
-
-/-- The fixed-count constructor selects exactly two independent coefficients. -/
-example : (level.withFamily (Ch := fun t => Fin t → F17) (BatchSchedule.independent F17)
-    2 (fun _ => rfl)).val.ArityFits :=
-  (level.withFamily (Ch := fun t => Fin t → F17) (BatchSchedule.independent F17)
-    2 (fun _ => rfl)).property
 
 /-- The honest prover and verifier use the same deterministic coins as the six-point run. -/
 def transcript : OracleTranscript (whirSpec config) :=
