@@ -848,6 +848,7 @@ public import ArkLib.Data.Probability.FiniteEntropy
 public import ArkLib.Data.Probability.Instances
 public import ArkLib.Data.Probability.KoalaBear
 public import ArkLib.Data.Probability.MaxEventProbability
+public import ArkLib.Data.Probability.SharedPool
 public import ArkLib.Data.Probability.SubsetAgreement
 public import ArkLib.Data.Probability.Uniform
 public import ArkLib.Interactive.Choreo.AttachWitness

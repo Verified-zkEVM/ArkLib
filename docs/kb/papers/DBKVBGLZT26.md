@@ -8,6 +8,7 @@ canonical_url: https://eprint.iacr.org/2026/1983
 source_metadata: ../sources/DBKVBGLZT26/metadata.yml
 status: seeded
 related_modules:
+  - ArkLib/Data/Probability/SharedPool.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
@@ -49,6 +50,8 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## Main ArkLib Touchpoints
 
+- [`ArkLib/Data/Probability/SharedPool.lean`](../../../ArkLib/Data/Probability/SharedPool.lean)
+  counts failing tapes, reads and ordered output tuples for a scan of independent uniform blocks.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean)
   defines blocks and layouts, with the special layouts and their arities.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean)
@@ -90,6 +93,7 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean`,
+  `ArkLibTest/Data/Probability/SharedPool.lean`,
   `ArkLibTest/Data/MvPolynomial/VecTreeInterpolation.lean`.
 
 ## Version Notes
@@ -106,6 +110,12 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## Known Divergences From ArkLib
 
+- Lemma 10.1 gives each coordinate its own draw limit. The implementation's
+  [sparse challenge stream](https://github.com/LayerZero-Labs/akita/blob/b5cd0fb1736bcbfc7ce39d4f96d4a19095471f96/specs/sparse-challenge-stream.md#L181-L251)
+  uses one pool per fold group when filtering by operator norm. `Probability.SharedPool`
+  assumes independent uniform blocks and also bounds the mean number of reads.
+  If success within the pool has positive probability, equal multiplicities imply conditional
+  uniformity over ordered tuples. Unfiltered families do not use a pool.
 - `BlockCWSSStructure` is a temporary name. It coexists with `CWSSStructure` while the consumers
   of the latter move over. Then it takes the name `CWSSStructure`, and today's structure becomes
   `HomogeneousCWSSStructure`. The star family carries the temporary name
