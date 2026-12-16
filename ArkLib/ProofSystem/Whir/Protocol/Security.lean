@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Interactive.Choreo.Moves
 public import ArkLib.ProofSystem.Whir.Protocol.CloseSecurity
 public import ArkLib.ProofSystem.Whir.Protocol.OverflowSecurity
 
@@ -47,6 +48,11 @@ when it compiles the extractor.
   functions.
 * `Whir.closeRbrError`, `Whir.whirLevelsRbrError`, `Whir.whirRbrError`: the errors, node by node.
 * `Whir.closeErrorSum`, `Whir.whirLevelsErrorSum`, `Whir.whirErrorSum`: their sums along a path.
+* `Whir.levelMoves`, `Whir.overflowMoves`, `Whir.closeMoves`, `Whir.whirLevelsMoves`,
+  `Whir.whirMoves`: the number of moves of every transcript, by stage.
+* `Whir.levelChallenges`, `Whir.overflowChallenges`, `Whir.closeChallenges`,
+  `Whir.whirLevelsChallenges`, `Whir.whirChallenges`: the number of challenges on every path, by
+  stage.
 
 ## Main statements
 
@@ -60,6 +66,9 @@ when it compiles the extractor.
 * `Whir.whir_rbrKnowledgeSoundness`: round-by-round knowledge soundness of WHIR.
 * `Whir.whirRbrError_sum_le`: the errors along a path sum to at most the sum of the level errors
   and the closing error.
+* `Whir.length_completeSpine_le_whirMoves`: every transcript has at most `whirMoves W` moves.
+* `Whir.card_challengeNodesOn_le_whirChallenges`: every path meets at most `whirChallenges W`
+  challenges.
 
 ## References
 
@@ -439,5 +448,380 @@ theorem whir_rbrKnowledgeSoundness (W : WhirSpec F D k C) [HasUniformChallenges 
       whirKnowledgeStateFunction_locallyBounded W P es hsec⟩
 
 end Whir
+
+/-! ## Moves and challenges -/
+
+section Counts
+
+open FreeM
+
+section Modes
+
+variable {F : Type}
+
+/-- The moves of the out-of-domain stage in the mode `mode`: none, a block of challenges and its
+answers, or `s` steps of one challenge and its answers. -/
+def oodStageMoves : OodMode → ℕ
+  | .none => 0
+  | .block _ => 2
+  | .seq s => 2 * s
+
+/-- The challenges of the out-of-domain stage in the mode `mode`. -/
+def oodStageChallenges : OodMode → ℕ
+  | .none => 0
+  | .block _ => 1
+  | .seq s => s
+
+/-- The moves of the reply stage in the mode `mode`: one message if the prover announces. -/
+def replyStageMoves : ReplyMode → ℕ
+  | .none => 0
+  | .announce => 1
+
+/-- The moves of the padding stage in the mode `mode`: one seed if it is randomized. The seed is a
+challenge, so this is also the number of challenges. -/
+def paddingMoves : PaddingMode → ℕ
+  | .direct => 0
+  | .randomized => 1
+
+/-- The moves of the closing check in the mode `mode`: one seed if it is batched. The seed is a
+challenge, so this is also the number of challenges. -/
+def closeCheckMoves : CheckMode → ℕ
+  | .direct => 0
+  | .batched => 1
+
+private theorem pathLength_oodSeqSpec_le (Chal : Type) (s len : ℕ) :
+    ∀ path, Path.length (oodSeqSpec F Chal s len) path ≤ 2 * s := fun path =>
+  (pathLength_repeatProtocolSpec_le (p := fun _ => oodStepSpec F Chal len) s _ (fun _ => 2) 0
+    (fun _ => pathLength_liftBind_le fun _ => pathLength_liftBind_le fun _ =>
+      pathLength_pure_le ()) (pathLength_pure_le ()) path).trans_eq (by simp [mul_comm])
+
+private theorem card_oodSeqSpec_le (Chal : Type) (s len : ℕ) :
+    ∀ path, (challengeNodesOn oracleRoles (oodSeqSpec F Chal s len) path).card ≤ s := fun path =>
+  (card_challengeNodesOn_repeatProtocolSpec_le (p := fun _ => oodStepSpec F Chal len) s _
+    (fun _ => 1) 0
+    (fun _ => card_challengeNodesOn_receiver_le (by rfl) fun _ =>
+      card_challengeNodesOn_sender_le (by rfl) fun _ => card_challengeNodesOn_pure_le ())
+    (card_challengeNodesOn_pure_le ()) path).trans_eq (by simp)
+
+private theorem pathLength_oodStageSpec_le (Chal : Type) (len : ℕ) :
+    (mode : OodMode) →
+      ∀ path, Path.length (oodStageSpec F Chal len mode) path ≤ oodStageMoves mode
+  | .none => pathLength_pure_le ()
+  | .block _ => pathLength_append_le
+      (pathLength_liftBind_le fun _ => pathLength_liftBind_le fun _ => pathLength_pure_le ())
+      (fun _ => pathLength_pure_le ()) (by simp [oodStageMoves])
+  | .seq s => pathLength_append_le (pathLength_oodSeqSpec_le Chal s len)
+      (fun _ => pathLength_pure_le ()) (by simp [oodStageMoves])
+
+private theorem card_oodStageSpec_le (Chal : Type) (len : ℕ) :
+    (mode : OodMode) → ∀ path,
+      (challengeNodesOn oracleRoles (oodStageSpec F Chal len mode) path).card ≤
+        oodStageChallenges mode
+  | .none => card_challengeNodesOn_pure_le ()
+  | .block _ => card_challengeNodesOn_append_le
+      (card_challengeNodesOn_receiver_le (by rfl) fun _ =>
+        card_challengeNodesOn_sender_le (by rfl) fun _ => card_challengeNodesOn_pure_le ())
+      (fun _ => card_challengeNodesOn_pure_le ()) (by simp [oodStageChallenges])
+  | .seq s => card_challengeNodesOn_append_le (card_oodSeqSpec_le Chal s len)
+      (fun _ => card_challengeNodesOn_pure_le ()) (by simp [oodStageChallenges])
+
+private theorem pathLength_replyStageSpec_le :
+    (mode : ReplyMode) → ∀ path, Path.length (replyStageSpec F mode) path ≤ replyStageMoves mode
+  | .none => pathLength_pure_le ()
+  | .announce => pathLength_append_le (pathLength_liftBind_le fun _ => pathLength_pure_le ())
+      (fun _ => pathLength_pure_le ()) (by simp [replyStageMoves])
+
+private theorem card_replyStageSpec_le :
+    (mode : ReplyMode) → ∀ path,
+      (challengeNodesOn oracleRoles (replyStageSpec F mode) path).card ≤ 0
+  | .none => card_challengeNodesOn_pure_le ()
+  | .announce => card_challengeNodesOn_append_le
+      (card_challengeNodesOn_sender_le (by rfl) fun _ => card_challengeNodesOn_pure_le ())
+      (fun _ => card_challengeNodesOn_pure_le ()) le_rfl
+
+private theorem pathLength_paddingSpec_le :
+    (mode : PaddingMode) → ∀ path, Path.length (paddingSpec F mode) path ≤ paddingMoves mode
+  | .direct => pathLength_pure_le ()
+  | .randomized => pathLength_liftBind_le fun _ => pathLength_pure_le ()
+
+private theorem card_paddingSpec_le :
+    (mode : PaddingMode) → ∀ path,
+      (challengeNodesOn oracleRoles (paddingSpec F mode) path).card ≤ paddingMoves mode
+  | .direct => card_challengeNodesOn_pure_le ()
+  | .randomized =>
+    card_challengeNodesOn_receiver_le (by rfl) fun _ => card_challengeNodesOn_pure_le ()
+
+private theorem pathLength_closeCheckSpec_le (Chal : Type) :
+    (mode : CheckMode) → ∀ path, Path.length (closeCheckSpec Chal mode) path ≤ closeCheckMoves mode
+  | .direct => pathLength_pure_le ()
+  | .batched => pathLength_liftBind_le fun _ => pathLength_pure_le ()
+
+private theorem card_closeCheckSpec_le (Chal : Type) :
+    (mode : CheckMode) → ∀ path,
+      (challengeNodesOn oracleRoles (closeCheckSpec Chal mode) path).card ≤ closeCheckMoves mode
+  | .direct => card_challengeNodesOn_pure_le ()
+  | .batched =>
+    card_challengeNodesOn_receiver_le (by rfl) fun _ => card_challengeNodesOn_pure_le ()
+
+private theorem pathLength_batchStageSpec_le (Chal : Type) :
+    ∀ path, Path.length (batchStageSpec Chal) path ≤ 1 :=
+  pathLength_append_le (pathLength_liftBind_le fun _ => pathLength_pure_le ())
+    (fun _ => pathLength_pure_le ()) le_rfl
+
+private theorem card_batchStageSpec_le (Chal : Type) :
+    ∀ path, (challengeNodesOn oracleRoles (batchStageSpec Chal) path).card ≤ 1 :=
+  card_challengeNodesOn_append_le
+    (card_challengeNodesOn_receiver_le (by rfl) fun _ => card_challengeNodesOn_pure_le ())
+    (fun _ => card_challengeNodesOn_pure_le ()) le_rfl
+
+end Modes
+
+variable {F : Type} [Field F] {ι ι' : Type} {k k' c' ℓ n : ℕ}
+
+/-- The moves of the tail: a message and a challenge in each Sum-check round. -/
+def tailMoves {c : ℕ} : TailMode F c → ℕ
+  | .none => 0
+  | .sumcheck T => 2 * T.rounds
+
+/-- The challenges of the tail: one in each Sum-check round. -/
+def tailChallenges {c : ℕ} : TailMode F c → ℕ
+  | .none => 0
+  | .sumcheck T => T.rounds
+
+/-- **The moves of a level**: three per folding round, the commitment, those of the out-of-domain
+stage, the positions, those of the reply stage and the batching seed. -/
+def levelMoves {C₀ : EvaluableCode F (k' + c') ι} {C' : EvaluableCode F c' ι'}
+    (L : LevelSpec F k k' C₀ C') : ℕ :=
+  3 * k + oodStageMoves L.oodMode + replyStageMoves L.replyMode + 3
+
+/-- **The challenges of a level**: two per folding round, those of the out-of-domain stage, the
+positions and the batching seed. -/
+def levelChallenges {C₀ : EvaluableCode F (k' + c') ι} {C' : EvaluableCode F c' ι'}
+    (L : LevelSpec F k k' C₀ C') : ℕ :=
+  2 * k + oodStageChallenges L.oodMode + 2
+
+/-- **The moves of an overflow level**: those of the padding stage, three per folding round, the
+commitment and the excess coefficients, those of the out-of-domain stage, the positions, those of
+the reply stage and the batching seed. -/
+def overflowMoves {C₀ : EvaluableCode F n ι} {C' : EvaluableCode F c' ι'}
+    (L : OverflowSpec F k k' ℓ C₀ C') : ℕ :=
+  paddingMoves L.padding + 3 * k + oodStageMoves L.oodMode + replyStageMoves L.replyMode + 4
+
+/-- **The challenges of an overflow level**: those of the padding stage, two per folding round,
+those of the out-of-domain stage, the positions and the batching seed. -/
+def overflowChallenges {C₀ : EvaluableCode F n ι} {C' : EvaluableCode F c' ι'}
+    (L : OverflowSpec F k k' ℓ C₀ C') : ℕ :=
+  paddingMoves L.padding + 2 * k + oodStageChallenges L.oodMode + 2
+
+/-- **The moves of the closing stage**: three per folding round, the message, the positions, those
+of the closing check and those of the tail. -/
+def closeMoves {C : EvaluableCode F n ι} (S : CloseSpec F k C) : ℕ :=
+  3 * k + closeCheckMoves S.checkMode + tailMoves S.tailMode + 2
+
+/-- **The challenges of the closing stage**: two per folding round, the positions, those of the
+closing check and those of the tail. -/
+def closeChallenges {C : EvaluableCode F n ι} (S : CloseSpec F k C) : ℕ :=
+  2 * k + closeCheckMoves S.checkMode + tailChallenges S.tailMode + 1
+
+/-- The moves of a telescope: those of its levels. -/
+def whirLevelsMoves {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D.carrier}
+    {Cf : EvaluableCode F nf Df.carrier} : Levels F D k C Df kf Cf → ℕ
+  | .nil _ => 0
+  | .cons L rest => levelMoves L + whirLevelsMoves rest
+  | .overflow L rest => overflowMoves L + whirLevelsMoves rest
+
+/-- The challenges of a telescope: those of its levels. -/
+def whirLevelsChallenges {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D.carrier}
+    {Cf : EvaluableCode F nf Df.carrier} : Levels F D k C Df kf Cf → ℕ
+  | .nil _ => 0
+  | .cons L rest => levelChallenges L + whirLevelsChallenges rest
+  | .overflow L rest => overflowChallenges L + whirLevelsChallenges rest
+
+/-- **The moves of WHIR**: those of the levels and of the closing stage. Every transcript of
+`whirSpec W` has at most this many moves (`length_completeSpine_le_whirMoves`). -/
+def whirMoves {D : FinDomain} {k n : ℕ} {C : EvaluableCode F n D.carrier}
+    (W : WhirSpec F D k C) : ℕ :=
+  whirLevelsMoves W.levels + closeMoves W.close
+
+/-- **The challenges of WHIR**: those of the levels and of the closing stage. Every path of
+`whirSpec W` meets at most this many challenges (`card_challengeNodesOn_le_whirChallenges`). -/
+def whirChallenges {D : FinDomain} {k n : ℕ} {C : EvaluableCode F n D.carrier}
+    (W : WhirSpec F D k C) : ℕ :=
+  whirLevelsChallenges W.levels + closeChallenges W.close
+
+private theorem pathLength_foldLoopSpec_le {c : ℕ} (R : FoldingRound F ι c) (k : ℕ) :
+    ∀ path, Path.length (foldLoopSpec R k) path ≤ 3 * k := fun path =>
+  (pathLength_repeatDownProtocolSpec_le (p := fun _ => foldRoundSpec R) k _ (fun _ => 3) 0
+    (fun _ => pathLength_liftBind_le fun _ => pathLength_liftBind_le fun _ =>
+      pathLength_liftBind_le fun _ => pathLength_pure_le ())
+    (pathLength_pure_le ()) path).trans_eq (by simp [mul_comm])
+
+private theorem card_foldLoopSpec_le {c : ℕ} (R : FoldingRound F ι c) (k : ℕ) :
+    ∀ path, (challengeNodesOn oracleRoles (foldLoopSpec R k) path).card ≤ 2 * k := fun path =>
+  (card_challengeNodesOn_repeatDownProtocolSpec_le (p := fun _ => foldRoundSpec R) k _
+    (fun _ => 2) 0
+    (fun _ => card_challengeNodesOn_receiver_le (by rfl) fun _ =>
+      card_challengeNodesOn_sender_le (by rfl) fun _ =>
+        card_challengeNodesOn_receiver_le (by rfl) fun _ => card_challengeNodesOn_pure_le ())
+    (card_challengeNodesOn_pure_le ()) path).trans_eq (by simp [mul_comm])
+
+private theorem pathLength_tailSpec_le {c : ℕ} :
+    (t : TailMode F c) → ∀ path, Path.length (tailSpec t) path ≤ tailMoves t
+  | .none => pathLength_pure_le ()
+  | .sumcheck T => pathLength_append_le (fun path =>
+      ((pathLength_repeatDownProtocolSpec_le (p := fun _ => T.codec.roundProtocolSpec) T.rounds _
+        (fun _ => 2) 0
+        (fun _ => pathLength_liftBind_le fun _ => pathLength_liftBind_le fun _ =>
+          pathLength_pure_le ())
+        (pathLength_pure_le ()) path).trans_eq (by simp [mul_comm]) :
+          Path.length (T.codec.sumcheckProtocolSpec T.rounds) path ≤ 2 * T.rounds))
+      (fun _ => pathLength_pure_le ()) (by simp [tailMoves])
+
+private theorem card_tailSpec_le {c : ℕ} :
+    (t : TailMode F c) → ∀ path,
+      (challengeNodesOn oracleRoles (tailSpec t) path).card ≤ tailChallenges t
+  | .none => card_challengeNodesOn_pure_le ()
+  | .sumcheck T => card_challengeNodesOn_append_le (fun path =>
+      ((card_challengeNodesOn_repeatDownProtocolSpec_le
+        (p := fun _ => T.codec.roundProtocolSpec) T.rounds _ (fun _ => 1) 0
+        (fun _ => card_challengeNodesOn_sender_le (by rfl) fun _ =>
+          card_challengeNodesOn_receiver_le (by rfl) fun _ => card_challengeNodesOn_pure_le ())
+        (card_challengeNodesOn_pure_le ()) path).trans_eq (by simp) :
+          (challengeNodesOn oracleRoles (T.codec.sumcheckProtocolSpec T.rounds) path).card ≤
+            T.rounds))
+      (fun _ => card_challengeNodesOn_pure_le ()) (by simp [tailChallenges])
+
+private theorem pathLength_levelSpec_le {C₀ : EvaluableCode F (k' + c') ι}
+    {C' : EvaluableCode F c' ι'} (L : LevelSpec F k k' C₀ C') :
+    ∀ path, Path.length (levelSpec L) path ≤ levelMoves L :=
+  pathLength_append_le (pathLength_foldLoopSpec_le L.R k) (fun _ =>
+    pathLength_append_le (pathLength_liftBind_le fun _ => pathLength_pure_le ()) (fun _ =>
+    pathLength_append_le (pathLength_oodStageSpec_le _ _ L.oodMode) (fun _ =>
+    pathLength_append_le (pathLength_liftBind_le fun _ => pathLength_pure_le ()) (fun _ =>
+    pathLength_append_le (pathLength_replyStageSpec_le L.replyMode) (fun _ =>
+    pathLength_append_le (pathLength_pure_le ()) (fun _ =>
+      pathLength_batchStageSpec_le _) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl)
+    (by unfold levelMoves; omega)
+
+private theorem card_levelSpec_le {C₀ : EvaluableCode F (k' + c') ι}
+    {C' : EvaluableCode F c' ι'} (L : LevelSpec F k k' C₀ C') :
+    ∀ path, (challengeNodesOn oracleRoles (levelSpec L) path).card ≤ levelChallenges L :=
+  card_challengeNodesOn_append_le (card_foldLoopSpec_le L.R k) (fun _ =>
+    card_challengeNodesOn_append_le
+      (card_challengeNodesOn_sender_le (by rfl) fun _ => card_challengeNodesOn_pure_le ()) (fun _ =>
+    card_challengeNodesOn_append_le (card_oodStageSpec_le _ _ L.oodMode) (fun _ =>
+    card_challengeNodesOn_append_le
+      (card_challengeNodesOn_receiver_le (by rfl) fun _ => card_challengeNodesOn_pure_le ())
+      (fun _ =>
+    card_challengeNodesOn_append_le (card_replyStageSpec_le L.replyMode) (fun _ =>
+    card_challengeNodesOn_append_le (card_challengeNodesOn_pure_le ()) (fun _ =>
+      card_batchStageSpec_le _) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl)
+    (by unfold levelChallenges; omega)
+
+private theorem pathLength_overflowSpec_le {C₀ : EvaluableCode F n ι}
+    {C' : EvaluableCode F c' ι'} (L : OverflowSpec F k k' ℓ C₀ C') :
+    ∀ path, Path.length (overflowSpec L) path ≤ overflowMoves L :=
+  pathLength_append_le (pathLength_pure_le ()) (fun _ =>
+    pathLength_append_le (pathLength_paddingSpec_le L.padding) (fun _ =>
+    pathLength_append_le (pathLength_foldLoopSpec_le L.R k) (fun _ =>
+    pathLength_append_le (pathLength_pure_le ()) (fun _ =>
+    pathLength_append_le
+      (pathLength_liftBind_le fun _ => pathLength_liftBind_le fun _ => pathLength_pure_le ())
+      (fun _ =>
+    pathLength_append_le (pathLength_oodStageSpec_le _ _ L.oodMode) (fun _ =>
+    pathLength_append_le (pathLength_liftBind_le fun _ => pathLength_pure_le ()) (fun _ =>
+    pathLength_append_le (pathLength_replyStageSpec_le L.replyMode) (fun _ =>
+    pathLength_append_le (pathLength_pure_le ()) (fun _ =>
+      pathLength_batchStageSpec_le _) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl)
+      le_rfl)
+    (by unfold overflowMoves; omega)
+
+private theorem card_overflowSpec_le {C₀ : EvaluableCode F n ι}
+    {C' : EvaluableCode F c' ι'} (L : OverflowSpec F k k' ℓ C₀ C') :
+    ∀ path, (challengeNodesOn oracleRoles (overflowSpec L) path).card ≤ overflowChallenges L :=
+  card_challengeNodesOn_append_le (card_challengeNodesOn_pure_le ()) (fun _ =>
+    card_challengeNodesOn_append_le (card_paddingSpec_le L.padding) (fun _ =>
+    card_challengeNodesOn_append_le (card_foldLoopSpec_le L.R k) (fun _ =>
+    card_challengeNodesOn_append_le (card_challengeNodesOn_pure_le ()) (fun _ =>
+    card_challengeNodesOn_append_le
+      (card_challengeNodesOn_sender_le (by rfl) fun _ =>
+        card_challengeNodesOn_sender_le (by rfl) fun _ => card_challengeNodesOn_pure_le ())
+      (fun _ =>
+    card_challengeNodesOn_append_le (card_oodStageSpec_le _ _ L.oodMode) (fun _ =>
+    card_challengeNodesOn_append_le
+      (card_challengeNodesOn_receiver_le (by rfl) fun _ => card_challengeNodesOn_pure_le ())
+      (fun _ =>
+    card_challengeNodesOn_append_le (card_replyStageSpec_le L.replyMode) (fun _ =>
+    card_challengeNodesOn_append_le (card_challengeNodesOn_pure_le ()) (fun _ =>
+      card_batchStageSpec_le _) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl)
+      le_rfl)
+    (by unfold overflowChallenges; omega)
+
+private theorem pathLength_closeSpec_le {C : EvaluableCode F n ι} (S : CloseSpec F k C) :
+    ∀ path, Path.length (closeSpec S) path ≤ closeMoves S :=
+  pathLength_append_le (pathLength_pure_le ()) (fun _ =>
+    pathLength_append_le (pathLength_foldLoopSpec_le S.R k) (fun _ =>
+    pathLength_append_le (pathLength_liftBind_le fun _ => pathLength_pure_le ()) (fun _ =>
+    pathLength_append_le (pathLength_liftBind_le fun _ => pathLength_pure_le ()) (fun _ =>
+    pathLength_append_le (pathLength_pure_le ()) (fun _ =>
+    pathLength_append_le (pathLength_closeCheckSpec_le _ S.checkMode) (fun _ =>
+    pathLength_append_le (pathLength_pure_le ()) (fun _ =>
+      pathLength_tailSpec_le S.tailMode) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl)
+    (by unfold closeMoves; omega)
+
+private theorem card_closeSpec_le {C : EvaluableCode F n ι} (S : CloseSpec F k C) :
+    ∀ path, (challengeNodesOn oracleRoles (closeSpec S) path).card ≤ closeChallenges S :=
+  card_challengeNodesOn_append_le (card_challengeNodesOn_pure_le ()) (fun _ =>
+    card_challengeNodesOn_append_le (card_foldLoopSpec_le S.R k) (fun _ =>
+    card_challengeNodesOn_append_le
+      (card_challengeNodesOn_sender_le (by rfl) fun _ => card_challengeNodesOn_pure_le ())
+      (fun _ =>
+    card_challengeNodesOn_append_le
+      (card_challengeNodesOn_receiver_le (by rfl) fun _ => card_challengeNodesOn_pure_le ())
+      (fun _ =>
+    card_challengeNodesOn_append_le (card_challengeNodesOn_pure_le ()) (fun _ =>
+    card_challengeNodesOn_append_le (card_closeCheckSpec_le _ S.checkMode) (fun _ =>
+    card_challengeNodesOn_append_le (card_challengeNodesOn_pure_le ()) (fun _ =>
+      card_tailSpec_le S.tailMode) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl)
+    (by unfold closeChallenges; omega)
+
+private theorem pathLength_whirLevelsSpec_le {D Df : FinDomain} {k kf n nf : ℕ}
+    {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier} :
+    (Ls : Levels F D k C Df kf Cf) →
+      ∀ path, Path.length (whirLevelsSpec Ls) path ≤ whirLevelsMoves Ls
+  | .nil _ => pathLength_pure_le ()
+  | .cons L rest => pathLength_append_le (pathLength_levelSpec_le L)
+      (fun _ => pathLength_whirLevelsSpec_le rest) le_rfl
+  | .overflow L rest => pathLength_append_le (pathLength_overflowSpec_le L)
+      (fun _ => pathLength_whirLevelsSpec_le rest) le_rfl
+
+private theorem card_whirLevelsSpec_le {D Df : FinDomain} {k kf n nf : ℕ}
+    {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier} :
+    (Ls : Levels F D k C Df kf Cf) → ∀ path,
+      (challengeNodesOn oracleRoles (whirLevelsSpec Ls) path).card ≤ whirLevelsChallenges Ls
+  | .nil _ => card_challengeNodesOn_pure_le ()
+  | .cons L rest => card_challengeNodesOn_append_le (card_levelSpec_le L)
+      (fun _ => card_whirLevelsSpec_le rest) le_rfl
+  | .overflow L rest => card_challengeNodesOn_append_le (card_overflowSpec_le L)
+      (fun _ => card_whirLevelsSpec_le rest) le_rfl
+
+/-- **Every transcript of WHIR has at most `whirMoves W` moves.** This is the move bound of the
+measured state-restoration and Fiat–Shamir theorems. -/
+theorem length_completeSpine_le_whirMoves {D : FinDomain} {k n : ℕ}
+    {C : EvaluableCode F n D.carrier} (W : WhirSpec F D k C)
+    (tr : OracleTranscript (whirSpec W)) :
+    (completeSpine oracleRoles tr).length ≤ whirMoves W :=
+  (length_completeSpine tr).trans_le (pathLength_append_le (pathLength_whirLevelsSpec_le W.levels)
+    (fun _ => pathLength_closeSpec_le W.close) le_rfl _)
+
+/-- **Every path of WHIR meets at most `whirChallenges W` challenges.** This is the challenge
+bound of the measured Fiat–Shamir theorem and of the uniform form of the error. -/
+theorem card_challengeNodesOn_le_whirChallenges {D : FinDomain} {k n : ℕ}
+    {C : EvaluableCode F n D.carrier} (W : WhirSpec F D k C) (path : FreeM.Path (whirSpec W)) :
+    (challengeNodesOn oracleRoles (whirSpec W) path).card ≤ whirChallenges W :=
+  card_challengeNodesOn_append_le (card_whirLevelsSpec_le W.levels)
+    (fun _ => card_closeSpec_le W.close) le_rfl path
+
+end Counts
 
 end Whir

@@ -40,6 +40,8 @@ running verdict is the verdict of `s₁`.
   `s₁.bindPath s₂`.
 * `Choreo.PerfectlyComplete.bindPath`, `Choreo.PerfectlyComplete.bind`: perfect completeness of a
   composition from that of its parts, through an intermediate relation.
+* `Choreo.PerfectlyComplete.bind_at`: the same at one input, with the second part checked on each
+  intermediate input.
 * `Choreo.PerfectlyComplete.repeatUp`: perfect completeness of a loop from that of each round,
   through a relation `rels i` at each boundary.
 * `Choreo.PerfectlyComplete.repeatDown`: the same for a loop that counts down.
@@ -298,6 +300,22 @@ theorem bind {p₁ p₂ : m.Tree}
     (h₁ : PerfectlyComplete s₁ relIn relMid) (h₂ : PerfectlyComplete s₂ relMid relOut) :
     PerfectlyComplete (fun stmt => (s₁ stmt).bind s₂) relIn relOut :=
   bindPath (p₂ := fun _ => p₂) h₁ fun _ => h₂
+
+/-- **Perfect completeness of `bind` at one input.** Suppose `s₁` is perfectly complete from
+`relIn` to `relMid` and the input `((x, o), u)` lies in `relIn`. If every joint run of `s₂` on an
+input in `relMid` accepts and lands in `relOut`, then so does every joint run of `s₁ x` followed by
+`s₂` on the oracle data `o` and the witness `u`. This is `bind` with the second hypothesis stated
+for each input in turn, which suits proofs that follow one honest run stage by stage. -/
+theorem bind_at {p₁ p₂ : m.Tree} {s₁ : StmtIn → Choreo m (.base In) Mid P Q StmtMid p₁}
+    {relIn : Set ((StmtIn × In.Data) × P)} {relMid : Set ((StmtMid × Mid.Data) × Q)}
+    (h₁ : PerfectlyComplete s₁ relIn relMid) {x : StmtIn} {o : In.Data} {u : P}
+    (hx : ((x, o), u) ∈ relIn) {s₂ : StmtMid → Choreo m (.base Mid) Out Q R StmtOut p₂}
+    {relOut : Set ((StmtOut × Out.Data) × R)}
+    (h₂ : ∀ y d v, ((y, d), v) ∈ relMid → ∀ obs ∈ support (jointRun s₂ y d v),
+      obs.2.2 = some obs.2.1.1 ∧ obs.2.1 ∈ relOut) :
+    ∀ obs ∈ support (((s₁ x).bind s₂).jointRunAux u o true),
+      obs.2.2 = some obs.2.1.1 ∧ obs.2.1 ∈ relOut :=
+  bind h₁ (fun z => h₂ z.1 z.2) (x, o) u hx
 
 /-- **Perfect completeness of `repeatUp`.** Let round `i` be perfectly complete from the relation
 `rels i` to `rels (i + 1)`, for every `i < n`, and the tail from `rels n` to `relOut`. Then the

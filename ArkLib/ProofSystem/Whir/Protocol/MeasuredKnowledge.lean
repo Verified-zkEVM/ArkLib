@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Interactive.Choreo.Extraction
 public import ArkLib.Interactive.Choreo.FiatShamir
+public import ArkLib.Interactive.Choreo.MeasuredFiatShamir
 public import ArkLib.Interactive.Choreo.MeasuredKnowledge
 public import ArkLib.Interactive.FiatShamir.MeasuredKnowledgeSoundness
 public import ArkLib.ProofSystem.Whir.Protocol.Security
@@ -19,9 +20,8 @@ public import ArkLib.ToCompPoly.Univariate.Primitive
 This module proves that the verifier of the generic WHIR protocol `whir`
 (`ArkLib.ProofSystem.Whir.Protocol.Chain`) is non-adaptively knowledge sound with a straight-line
 extractor (`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`), with every challenge
-drawn uniformly. It follows the pattern of FRI ([BCFW25]): the extractor is the straight-line
-extractor of a measured knowledge state function, and its program runs the stage programs of the
-state function along the transcript.
+drawn uniformly. The extractor is the straight-line extractor of a measured knowledge state
+function, and its program runs the stage programs of the state function along the transcript.
 
 The measured state function `whirMeasuredKnowledgeStateFunction` is `whirKnowledgeStateFunction`
 (`ArkLib.ProofSystem.Whir.Protocol.Security`) with stage programs over the arithmetic instruction
@@ -30,11 +30,17 @@ and `bindMeasuredStages` composes them. Each seam charges the preceding search a
 program of the suffix.
 
 The error is the largest sum of the errors `whirRbrError` along a path of `whirSpec`, and the
-corollary `whir_nonAdaptiveKnowledgeSoundnessWithResources_le` bounds it by `whirErrorSum`. The
-state-restoration extractor uses the completed view. The Fiat–Shamir extractor obtains that
-view from the verifier log and fails when a required entry is missing. The resource bounds
-use a uniform limit on transcript moves. Fiat–Shamir also charges one log read per challenge
-on the selected path. The declared read price covers one lookup, independent of the log size.
+corollary `whir_nonAdaptiveKnowledgeSoundnessWithResources_le` bounds it by `whirErrorSum`.
+
+The state-restoration and Fiat–Shamir theorems are instances of the transfer from oracle to plain
+verifiers (`ArkLib.Interactive.Choreo.MeasuredFiatShamir`). The state-restoration extractor runs
+`whirExtract` on the completed view. The Fiat–Shamir extractor obtains that view from the verifier
+log and fails when a required entry is missing. At query budget `Q` their error `whirSRError` is
+`Q` times the largest node error plus the largest sum of node errors along a path. It is at most
+`(Q + whirChallenges W) * e` when every node error is at most `e` (`whirSRError_le_uniform`). The
+resource bounds use the number of moves `whirMoves W` of every transcript. Fiat–Shamir also
+charges one log read for each of the `whirChallenges W` challenges on the selected path. The
+declared read price covers one lookup, independent of the log size.
 
 ## Main definitions
 
@@ -46,10 +52,11 @@ on the selected path. The declared read price covers one lookup, independent of 
 * `Whir.whirStraightLineExtractor`, `Whir.whirStraightLineProgram`: the straight-line extractor
   and the program that realizes it.
 * `Whir.whirExtractCostBound` bounds the cost on a transcript.
-* `Whir.whirSRProgram` runs the straight-line program on the completed plain view.
 * `Whir.whirMoveBudget` gives the corresponding bound for a fixed number of moves.
+* `Whir.whirSRError`: the state-restoration error at a query budget.
 * `Whir.whirSRExtractor` and `Whir.whirFiatShamirExtractor`: extractors for the plain verifier
   and its Fiat–Shamir transform.
+* `Whir.whirSRProgram` runs the stage programs on the completed plain view.
 
 ## Main statements
 
@@ -57,8 +64,13 @@ on the selected path. The declared read price covers one lookup, independent of 
 * `Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources`,
   `Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources_le`: knowledge soundness with the measured
   extractor, with the error given by the path sums and by `whirErrorSum`.
+* `Whir.whirSRError_le_uniform`, `Whir.whirSRError_le_errorSum`, `Whir.whirSRError_zero_le`:
+  bounds on the state-restoration error.
 * `Whir.whir_srKnowledgeSoundnessWith`, `Whir.whir_fiatShamir_knowledgeSoundnessWith`:
-  state-restoration and Fiat–Shamir knowledge soundness for the named extractors.
+  state-restoration and Fiat–Shamir knowledge soundness for the named extractors, with error
+  `whirSRError`.
+* `Whir.whir_srKnowledgeSoundness_uniform`, `Whir.whir_fiatShamir_knowledgeSoundness_uniform`: the
+  same with error `(Q + whirChallenges W) * e`.
 * `Whir.whir_srKnowledgeSoundnessWithResources` and
   `Whir.whir_fiatShamir_knowledgeSoundnessWithResources` also bound the costs of their programs.
 
@@ -72,11 +84,12 @@ on the selected path. The declared read price covers one lookup, independent of 
   output witness, so the state function has the output witness `Unit`. Every output witness
   decodes to `()` for free. The output relation of the verifier must imply `whirOutRel`, which in
   the deferred terminal mode asks that the final claim holds on the low coefficients.
-* **What the budget charges.** Each round builds one weight table. At each domain point the
+* **What the budget charges.** Each level with at least one fold round builds one weight table,
+  and all fold rounds of the level share it. At each domain point the
   encoding supplies `c` opaque evaluations `E.factor l (E.dom y)`. Each costs one lookup tick.
   The program charges two multiplications and two additions per bit for the two bit factors,
-  then `c` multiplications for each of the `N = 2 ^ c` tensor products in the row. The witness
-  encoding, trial matrices and candidate encodings share this table.
+  then `c - 1` multiplications for each of the `N = 2 ^ c` tensor products in the row. The
+  witness encodings, trial matrices and candidate encodings share this table.
   For loss `l`, at most `(N + l).choose l` trials read a matrix and all right-hand sides,
   charging one tick per entry before the scalar operations of simultaneous Gaussian elimination.
   The budget also covers the encoding multiply-adds, agreement tests, virtual symbol reads,
@@ -99,8 +112,6 @@ on the selected path. The declared read price covers one lookup, independent of 
 
 * [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
     with Super-Fast Verification*][ACFY24]
-* [Bünz, B., Chiesa, A., Fenzi, G., Wang, W., *Linear-Time Accumulation Schemes*, ePrint
-  2025/753][BCFW25]
 -/
 
 @[expose] public section
@@ -276,7 +287,8 @@ def whirMeasuredStages (W : WhirSpec F D k C) (P : WhirBounds W A)
       (fun _ => budgetAtMost_closeStageMeasuredStages W.close P.close (mark 0) hsec.close))
 
 /-- Each root or step charges at most the sum of all level searches. The leaf charges for
-the closing search. Each round includes one weight table and all trial reads and solves. -/
+the closing search. Each level includes one weight table, and each round includes all trial
+reads and solves. -/
 def whirMoveBudget (W : WhirSpec F D k C) (moves : ℕ) : ArithmeticCost :=
   foldExtractCost W.close.R.loss (Fintype.card W.Df.carrier) W.close.p true W.kf +
     moves • whirLevelsCost W.levels + whirLevelsCost W.levels
@@ -426,72 +438,47 @@ theorem whir_nonAdaptiveKnowledgeSoundnessWithResources_le (W : WhirSpec F D k C
     outputRelation houtRel dec
   ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1 (iSup_le (whirRbrError_sum_le W P es)), h.2⟩
 
-/-! ## The plain protocol -/
+/-! ## The state-restoration error -/
 
-section Plain
+section Error
 
-open OracleSpec
+/-- **The state-restoration error of WHIR** at query budget `Q`: `Q` times the largest node error
+`whirRbrError`, plus the largest sum of node errors along a path of `whirSpec W`. It is the error
+of `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` for the node errors
+`whirRbrError`, read on the oracle protocol (`Choreo.toPlain_srKnowledgeSoundnessWith`).
+`whirSRError_le_uniform` and `whirSRError_le_errorSum` bound it. -/
+noncomputable def whirSRError (W : WhirSpec F D k C) (P : WhirBounds W A) (es : WhirErrors)
+    (Q : ℕ) : ℝ≥0∞ :=
+  Q * (⨆ c, whirRbrError W P es c) +
+    ⨆ path, ∑ c ∈ challengeNodesOn oracleRoles (whirSpec W) path, whirRbrError W P es c
 
-variable {X : Type}
+omit [DecidableEq F] in
+/-- **The uniform bound of the state-restoration error.** If every node error is at most `e`, the
+error at query budget `Q` is at most `(Q + whirChallenges W) * e`. -/
+theorem whirSRError_le_uniform (W : WhirSpec F D k C) (P : WhirBounds W A) (es : WhirErrors)
+    {e : ℝ≥0∞} (hε : ∀ c, whirRbrError W P es c ≤ e) (Q : ℕ) :
+    whirSRError W P es Q ≤ (Q + whirChallenges W : ℕ) * e :=
+  OracleProtocolSpec.srError_le_uniform (whirSpec W) hε
+    (card_challengeNodesOn_le_whirChallenges W) Q
 
-/-- For a plain transcript use the bad challenges of the corresponding oracle prefixes.
-In particular, each oracle message contributes its actual value to the prefix. -/
-def plainBad : {p : OracleProtocolSpec} → {I : X → Type} → {r : ∀ x, I x → Prop} →
-    {v : X → OracleTranscript p → Unit → Prop} →
-    KnowledgeStateFunction oracleRoles p X (fun _ _ => Unit) I r v → X →
-    BadEventTree plainRoles p.toPlain
-  | .pure (), _, _, _, _, _ => .done
-  | .liftBind (.message _) _, _, _, _, K, x => .proverMove rfl fun a => plainBad (K.child a) x
-  | .liftBind (.oracle _ _) _, _, _, _, K, x => .proverMove rfl fun a => plainBad (K.child a) x
-  | .liftBind (.challenge _) _, _, _, _, K, x =>
-    .challenge rfl (fun a => a ∈ K.badChallenge (.root _) ⟨⟩ x) fun a => plainBad (K.child a) x
+omit [DecidableEq F] in
+/-- **The summed bound of the state-restoration error.** The error at query budget `Q` is at most
+`Q` times the largest node error plus `whirErrorSum`, the sum of the errors of the levels and of
+the closing stage (`whirRbrError_sum_le`). -/
+theorem whirSRError_le_errorSum (W : WhirSpec F D k C) (P : WhirBounds W A) (es : WhirErrors)
+    (Q : ℕ) :
+    whirSRError W P es Q ≤ Q * (⨆ c, whirRbrError W P es c) + whirErrorSum W P es :=
+  add_le_add le_rfl (iSup_le (whirRbrError_sum_le W P es))
 
-variable {p : OracleProtocolSpec} {I : X → Type} {r : ∀ x, I x → Prop}
-  {v : X → OracleTranscript p → Unit → Prop}
-  (K : KnowledgeStateFunction oracleRoles p X (fun _ _ => Unit) I r v)
+omit [DecidableEq F] in
+/-- **The state-restoration error with no queries** is at most `whirErrorSum`. -/
+theorem whirSRError_zero_le (W : WhirSpec F D k C) (P : WhirBounds W A) (es : WhirErrors) :
+    whirSRError W P es 0 ≤ whirErrorSum W P es :=
+  (whirSRError_le_errorSum W P es 0).trans_eq (by simp)
 
-/-- A failed backward step of the oracle extractor also counts as a plain bad event. -/
-theorem plainBad_occurs (x : X) (tr : Transcript p.toPlain)
-    (h : K.BadChallengeAlong x (p.ofPlainTranscript tr) ()) : (plainBad K x).Occurs tr := by
-  induction p generalizing I with
-  | pure => exact False.elim h
-  | liftBind a next ih =>
-    cases a <;> obtain ⟨a, tr⟩ := tr <;>
-      rw [OracleProtocolSpec.ofPlainTranscript, KnowledgeStateFunction.badChallengeAlong_liftBind]
-        at h
-    case message => exact ih _ (K.child a) tr (h.resolve_left fun h => by cases h.1)
-    case oracle => exact ih _ (K.child a) tr (h.resolve_left fun h => by cases h.1)
-    case challenge =>
-      rcases h with ⟨_, hn, hy⟩ | h
-      · exact Or.inl ⟨_, hn, hy⟩
-      · exact Or.inr (ih _ (K.child a) tr h)
+end Error
 
-/-- The error of a plain bad event is bounded by the error of its oracle challenge node. -/
-theorem plainBad_bounded (x : X) (draw : QueryImpl (challengeSpec oracleRoles p) ProbComp)
-    (ε : ChallengeNode oracleRoles p → ℝ≥0∞) (h : K.BoundedAt draw ε x) :
-    (plainBad K x).Bounded (p.plainDrawImpl draw) (fun c => ε c.erase) := by
-  induction p generalizing I with
-  | pure => trivial
-  | liftBind a next ih =>
-    cases a
-    case message =>
-      exact fun a => ih _ (K.child a) (drawChild oracleRoles draw a) (errChild oracleRoles ε a)
-        (h.child a)
-    case oracle =>
-      exact fun a => ih _ (K.child a) (drawChild oracleRoles draw a) (errChild oracleRoles ε a)
-        (h.child a)
-    case challenge =>
-      refine ⟨?_, fun a _ =>
-        ih _ (K.child a) (drawChild oracleRoles draw a) (errChild oracleRoles ε a) (h.child a)⟩
-      have h₀ := h _ _ (.root _) rfl ⟨⟩
-      simp only [prefixSampleAt, PrefixDraw.ofNodes] at h₀
-      have hid {T : Type} (d : ProbComp T) (p : T → Prop) :
-          Pr{let y ← (fun x => x) <$> d}[p y] = Pr{let y ← d}[p y] := by
-        rw [prEvent_map]
-      refine le_of_eq_of_le ?_ h₀
-      exact (hid _ _).symm
-
-end Plain
+/-! ## The extractors of the plain verifier -/
 
 section Corollaries
 
@@ -501,190 +488,113 @@ open OracleSpec
 abbrev ExtractInput (F : Type) [Field F] (D : FinDomain) (k n : ℕ) :=
   LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data
 
+/-- The terminal claim, its low coefficients and the last committed word. -/
+abbrev ExtractOutput (W : WhirSpec F D k C) :=
+  OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
+    (wordSlot F W.Df.carrier W.kf).bundle
+
 /-- The plain WHIR verifier has no external oracles. -/
 abbrev whirAmbient := ([]ₒ : OracleSpec PEmpty.{1})
 
-variable (W : WhirSpec F D k C) (P : WhirBounds W A)
-    (mark : Marks) (hsec : WhirTerminal W P) (world : StatefulOracle unifSpec whirAmbient)
-  [Nonempty world.State]
+variable (W : WhirSpec F D k C) (P : WhirBounds W A) (mark : Marks) (hsec : WhirTerminal W P)
 
-/-- Plain acceptance either gives a correct WHIR preimage or encounters a bad challenge. -/
-theorem whirPlain_terminal (x : ExtractInput F D k n)
-    (tr : Transcript (whirSpec W).toPlain) (w : Unit)
-    (h : (oracleVerifier (whir W)).toPlain.validAcceptance world.impl x tr
-      {out | whirOutRel W.close.terminalMode out w}) :
-    whirInRel C k A x (whirExtract W P x ((whirSpec W).ofPlainTranscript tr) w) ∨
-      (plainBad (whirKnowledgeStateFunction W P mark hsec) x).Occurs tr := by
-  apply or_iff_not_imp_left.mpr
-  intro hf
-  apply plainBad_occurs
-  apply KnowledgeStateFunction.extraction_failure_implies_badChallengeAlong
-  · exact (OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript _ _ x tr _).mp h
-  · rw [whirKnowledgeStateFunction_extractAlong]
-    intro y hy
-    cases hy
-    exact hf
+section StateRestoration
 
-/-- The plain knowledge state function keeps the oracle extractor's leaf map. -/
-def whirPlainKnowledgeStateFunction (W : WhirSpec F D k C) (P : WhirBounds W A)
-    (mark : Marks) (hsec : WhirTerminal W P)
-    (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State] :
-    KnowledgeStateFunction plainRoles (whirSpec W).toPlain (ExtractInput F D k n) (fun _ _ => Unit)
-      (fun _ => Fin (2 ^ (k + n)) → F) (whirInRel C k A)
-      (fun x tr w => (oracleVerifier (whir W)).toPlain.validAcceptance world.impl x tr
-        {out | whirOutRel W.close.terminalMode out w}) :=
-  KnowledgeStateFunction.ofBadEvents (whirInRel C k A) _
-    (plainBad (whirKnowledgeStateFunction W P mark hsec))
-    (fun x tr => whirExtract W P x ((whirSpec W).ofPlainTranscript tr))
-    (whirPlain_terminal W P mark hsec world)
+variable {WitOut : ExtractInput F D k n → FreeM.Path (whirSpec W).toPlain → Type}
 
-/-- The plain knowledge state function returns the WHIR extractor on the oracle transcript. -/
-theorem whirPlainKnowledgeStateFunction_extractAlong (x : ExtractInput F D k n)
-    (tr : Transcript (whirSpec W).toPlain) (w : Unit) :
-    (whirPlainKnowledgeStateFunction W P mark hsec world).extractAlong x tr w =
-      some (whirExtract W P x ((whirSpec W).ofPlainTranscript tr) w) := by
-  let K := whirPlainKnowledgeStateFunction W P mark hsec world
-  have aux (t : ProtocolSpec) (path : Cursor.Spine (whirSpec W).toPlain t)
-      (hist : PartialTranscriptAt plainRoles path) (rest : Transcript t) :
-      K.extractFrom x path hist rest w =
-        whirExtract W P x ((whirSpec W).ofPlainTranscript
-          (PartialTranscriptAt.completeWith plainRoles path hist rest)) w := by
-    induction t with
-    | pure => rfl
-    | liftBind a next ih =>
-      obtain ⟨y, rest⟩ := rest
-      exact ih _ _ (PartialTranscriptAt.snoc plainRoles path hist y) rest
-  have h := aux (whirSpec W).toPlain (.root _) ⟨⟩ tr
-  rw [PartialTranscriptAt.completeWith_root] at h
-  exact congrArg some h
-
-/-- The plain knowledge state function uses the original WHIR node bounds. -/
-theorem whirPlainKnowledgeStateFunction_locallyBounded [HasUniformChallenges (whirSpec W)]
-    (es : WhirErrors) (hsec : WhirSecurity W P es)
-    [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)] :
-    (whirPlainKnowledgeStateFunction W P es.mark hsec.terminal world).LocallyBounded
-      (challengeQueryImpl plainRoles (whirSpec W).toPlain)
-      (fun c => whirRbrError W P es c.erase) := by
-  have hb : (whirPlainKnowledgeStateFunction W P es.mark hsec.terminal world).LocallyBounded
-      ((whirSpec W).plainDrawImpl ⟨uniformDraw (whirSpec W)⟩)
-      (fun c => whirRbrError W P es c.erase) :=
-    KnowledgeStateFunction.locallyBounded_ofBadEvents _ _ _ _
-      (fun x => plainBad_bounded _ x _ _
-        (whirKnowledgeStateFunction_locallyBounded W P es hsec x))
-      (whirPlain_terminal W P es.mark hsec.terminal world)
-  intro stmt a next path h hist
-  refine le_of_eq_of_le ?_ (hb stmt a next path h hist)
-  have hmap (c : ChallengeNode plainRoles (whirSpec W).toPlain) {T : Type}
-      (f : challengeSpec plainRoles (whirSpec W).toPlain c → T) (event : T → Prop) :
-      Pr{let x ← f <$> challengeQueryImpl plainRoles (whirSpec W).toPlain c}[event x] =
-        Pr{let x ← f <$> (whirSpec W).plainDrawImpl ⟨uniformDraw (whirSpec W)⟩ c}[event x] := by
-    rw [prEvent_map, prEvent_map]
-    exact prEvent_challengeQueryImpl_toPlain (whirSpec W) c (fun x => event (f x))
-  simp only [prefixSampleAt_ofNodes, sampleAt]
-  exact hmap (spineChallenge plainRoles path h) _ _
-
-variable {Payload : ExtractInput F D k n → FreeM.Path (whirSpec W).toPlain → Type}
-
-/-- The state-restoration extractor runs the WHIR leaf map on the completed view. -/
-def whirSRExtractor (W : WhirSpec F D k C) (P : WhirBounds W A)
-    (mark : Marks) (hsec : WhirTerminal W P) (world : StatefulOracle unifSpec whirAmbient)
-    [Nonempty world.State]
-    {Payload : ExtractInput F D k n → FreeM.Path (whirSpec W).toPlain → Type} :
-    SRExtractor whirAmbient (ExtractInput F D k n) (whirSpec W).toPlain
-      (Fin (2 ^ (k + n)) → F) Payload :=
-  (whirPlainKnowledgeStateFunction W P mark hsec world).srExtractor
-    fun _ _ _ => some ()
+/-- **The state-restoration extractor of WHIR**: the completed-view extractor of
+`whirKnowledgeStateFunction` on the plain protocol (`KnowledgeStateFunction.plainSRExtractor`). It
+decodes every output witness to `()` and returns `whirExtract` on the oracle transcript of the
+completed view. It uses neither the world nor either query log. -/
+def whirSRExtractor : SRExtractor whirAmbient (ExtractInput F D k n) (whirSpec W).toPlain
+    (Fin (2 ^ (k + n)) → F) WitOut :=
+  (whirKnowledgeStateFunction W P mark hsec).plainSRExtractor fun _ _ _ => some ()
 
 /-- For any logs, the state-restoration extractor returns `some` of the `whirExtract` result on
-the completed view. Under acceptance, see `whirPlain_terminal`. -/
+the oracle transcript of the completed view. -/
 theorem run_whirSRExtractor (x : ExtractInput F D k n) (path : FreeM.Path (whirSpec W).toPlain)
-    (view : TranscriptAt plainRoles (whirSpec W).toPlain path) (out : Payload x path)
+    (view : TranscriptAt plainRoles (whirSpec W).toPlain path) (out : WitOut x path)
     (proverLog : QueryLog (whirAmbient +
       keyedChallengeSpec (ExtractInput F D k n) (whirSpec W).toPlain))
     (verifyLog : QueryLog whirAmbient) :
-    ((whirSRExtractor W P mark hsec world (Payload := Payload)).extract
+    ((whirSRExtractor W P mark hsec (WitOut := WitOut)).extract
       x path view out proverLog verifyLog).run =
       pure (some (whirExtract W P x ((whirSpec W).ofPlainTranscript view.1) ())) :=
-  congrArg pure (whirPlainKnowledgeStateFunction_extractAlong W P mark hsec world x
-    view.1 ())
+  congrArg pure (whirKnowledgeStateFunction_extractAlong W P mark hsec x
+    ((whirSpec W).ofPlainTranscript view.1) ())
 
-/-- Run the WHIR program on the oracle transcript corresponding to the completed view.
-The program ignores the converted output witness and both logs. -/
-def whirSRProgram (W : WhirSpec F D k C) (P : WhirBounds W A)
-    (mark : Marks) (hsec : WhirTerminal W P)
-    {Payload : ExtractInput F D k n → FreeM.Path (whirSpec W).toPlain → Type} :
-    SRExtractor.Program whirAmbient (ExtractInput F D k n) (whirSpec W).toPlain
-      (Fin (2 ^ (k + n)) → F) Payload ArithmeticCost :=
-  fun x _ view =>
-    (whirStraightLineProgram W P mark hsec (WitOut := fun _ => Unit)
-      x ((whirSpec W).ofPlainTranscript view.1)).contramap fun _ => ()
+/-- **The program of the state-restoration extractor of WHIR**: the program of the completed-view
+extractor of `whirMeasuredKnowledgeStateFunction` (`MeasuredKnowledgeStateFunction.plainSRProgram`)
+with a free decoding step. It runs the stage programs `whirMeasuredStages` along the oracle
+transcript of the completed view and ignores the output witness and both logs. -/
+def whirSRProgram : SRExtractor.Program whirAmbient (ExtractInput F D k n) (whirSpec W).toPlain
+    (Fin (2 ^ (k + n)) → F) WitOut ArithmeticCost :=
+  (whirMeasuredKnowledgeStateFunction W P mark hsec).plainSRProgram
+    (decode := fun _ _ _ => some ()) fun _ _ => BudgetedProgram.ofFun _
 
-/-- The named state-restoration extractor returns the result of the measured program. -/
+/-- The state-restoration extractor returns the result of its program. -/
 theorem whirSRExtractor_realizedBy :
-    (whirSRExtractor W P mark hsec world (Payload := Payload)).RealizedBy
-      (whirSRProgram W P mark hsec) := by
-  intro x path view out proverLog verifyLog
-  rw [run_whirSRExtractor, whirSRProgram, MeasuredProgram.run_contramap,
-    run_whirStraightLineProgram]
+    (whirSRExtractor W P mark hsec (WitOut := WitOut)).RealizedBy
+      (whirSRProgram W P mark hsec) :=
+  (whirMeasuredKnowledgeStateFunction W P mark hsec).plainSRExtractor_realizedBy _
 
-/-- A uniform move bound bounds the cost on every completed view, for any log lengths. -/
-theorem whirSRProgram_costAtMost {moves : ℕ}
-    (hmoves : ∀ tr : OracleTranscript (whirSpec W), (completeSpine oracleRoles tr).length ≤ moves)
-    (x : ExtractInput F D k n) (path : FreeM.Path (whirSpec W).toPlain)
+/-- On every completed view, every execution path of the program costs at most
+`whirMoveBudget W (whirMoves W)`: every transcript has at most `whirMoves W` moves
+(`length_completeSpine_le_whirMoves`). -/
+theorem whirSRProgram_costAtMost (x : ExtractInput F D k n)
+    (path : FreeM.Path (whirSpec W).toPlain)
     (view : TranscriptAt plainRoles (whirSpec W).toPlain path) :
-    (whirSRProgram W P mark hsec (Payload := Payload) x path view).CostAtMost
-      (whirMoveBudget W moves) := by
-  let tr := (whirSpec W).ofPlainTranscript view.1
-  have h := whirStraightLineProgram_costAtMost W P mark hsec
-    (WitOut := fun _ => Unit) x tr
-  refine (h.mono ?_).contramap (fun _ => ())
-  exact add_le_add (add_le_add le_rfl (nsmul_le_nsmul_left zero_le (hmoves tr))) le_rfl
+    (whirSRProgram W P mark hsec (WitOut := WitOut) x path view).CostAtMost
+      (whirMoveBudget W (whirMoves W)) := by
+  refine ((whirMeasuredKnowledgeStateFunction W P mark hsec).plainSRProgram_costAtMost
+    (ambient := whirAmbient) (WitOut := WitOut) (decode := fun _ _ _ => some ())
+    (fun _ _ => BudgetedProgram.ofFun _) (budgetAtMost_whirMeasuredStages W P mark hsec)
+    (decodeBound := fun _ => 0) (fun _ _ => le_rfl) (length_completeSpine_le_whirMoves W)
+    x path view).mono ?_
+  exact (zero_add _).le
+
+end StateRestoration
+
+section FiatShamir
 
 variable {WitOut : Transcript (ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain)) → Type}
+  [DecidableEq (ExtractInput F D k n)] [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
 
-/-- The Fiat–Shamir extractor reconstructs the completed view from the verifier log. -/
-def whirFiatShamirExtractor (W : WhirSpec F D k C) (P : WhirBounds W A)
-    (mark : Marks) (hsec : WhirTerminal W P)
-    (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
-    [DecidableEq (ExtractInput F D k n)]
-    [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
-    {WitOut : Transcript (ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain)) → Type} :
+/-- **The Fiat–Shamir extractor of WHIR**: `whirSRExtractor` on the view that it reconstructs from
+the verifier log (`SRExtractor.toNARG`). It fails when a required entry is missing. -/
+def whirFiatShamirExtractor :
     Extractor.StraightLine (whirAmbient +
       keyedChallengeSpec (ExtractInput F D k n) (whirSpec W).toPlain)
       (ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain)) (ExtractInput F D k n)
       (Fin (2 ^ (k + n)) → F) WitOut :=
-  (whirSRExtractor W P mark hsec world
-    (Payload := fun _ path => WitOut ⟨path, ()⟩)).toNARG
+  (whirSRExtractor W P mark hsec (WitOut := fun _ path => WitOut ⟨path, ()⟩)).toNARG
 
 /-- If the verifier log reconstructs the view, the Fiat–Shamir extractor returns `some` of the
-`whirExtract` result on that view. Under acceptance, see `whirPlain_terminal`. -/
-theorem run_whirFiatShamirExtractor
-    [DecidableEq (ExtractInput F D k n)]
-    [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
-    (x : ExtractInput F D k n) (path : FreeM.Path (whirSpec W).toPlain)
+`whirExtract` result on the oracle transcript of that view. -/
+theorem run_whirFiatShamirExtractor (x : ExtractInput F D k n)
+    (path : FreeM.Path (whirSpec W).toPlain)
     (view : TranscriptAt plainRoles (whirSpec W).toPlain path) (out : WitOut ⟨path, ()⟩)
     (proverLog verifyLog : QueryLog (whirAmbient +
       keyedChallengeSpec (ExtractInput F D k n) (whirSpec W).toPlain))
     (h : completeFromLog x path verifyLog = some view) :
-    (whirFiatShamirExtractor W P mark hsec world (WitOut := WitOut)
+    (whirFiatShamirExtractor W P mark hsec (WitOut := WitOut)
       x ⟨path, ()⟩ out proverLog verifyLog).run =
       pure (some (whirExtract W P x ((whirSpec W).ofPlainTranscript view.1) ())) := by
   simp only [whirFiatShamirExtractor, SRExtractor.toNARG, h]
-  exact run_whirSRExtractor W P mark hsec world
-    (Payload := fun _ path => WitOut ⟨path, ()⟩) x path view out proverLog verifyLog.fst
+  exact run_whirSRExtractor W P mark hsec (WitOut := fun _ path => WitOut ⟨path, ()⟩)
+    x path view out proverLog verifyLog.fst
 
 /-- If the verifier log lacks a required entry, the Fiat–Shamir extractor fails. -/
-theorem whirFiatShamirExtractor_missing
-    [DecidableEq (ExtractInput F D k n)]
-    [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
-    (x : ExtractInput F D k n) (path : FreeM.Path (whirSpec W).toPlain)
-    (out : WitOut ⟨path, ()⟩)
+theorem whirFiatShamirExtractor_missing (x : ExtractInput F D k n)
+    (path : FreeM.Path (whirSpec W).toPlain) (out : WitOut ⟨path, ()⟩)
     (proverLog verifyLog : QueryLog (whirAmbient +
       keyedChallengeSpec (ExtractInput F D k n) (whirSpec W).toPlain))
     (h : completeFromLog x path verifyLog = none) :
-    whirFiatShamirExtractor W P mark hsec world (WitOut := WitOut)
+    whirFiatShamirExtractor W P mark hsec (WitOut := WitOut)
       x ⟨path, ()⟩ out proverLog verifyLog = failure := by
   simp only [whirFiatShamirExtractor, SRExtractor.toNARG, h]
+
+end FiatShamir
 
 end Corollaries
 
@@ -692,202 +602,105 @@ end Corollaries
 
 section Transfers
 
-/-- The named state-restoration extractor has error at most `(Q + m) * e` when every node error
-is at most `e` and every path meets at most `m` challenges. -/
+open OracleSpec
+
+/-- **State-restoration knowledge soundness of WHIR with the named extractor.** With uniform
+challenges, the extractor `whirSRExtractor` makes the plain verifier of `whir W` state-restoration
+knowledge sound from `whirInRel` to every output relation that implies `whirOutRel`, at every
+query budget `Q`, with error `whirSRError W P es Q`. All keyed challenge queries must count toward
+the budget. This is `Choreo.toPlain_srKnowledgeSoundnessWith` for `whirKnowledgeStateFunction`. -/
 theorem whir_srKnowledgeSoundnessWith (W : WhirSpec F D k C) [HasUniformChallenges (whirSpec W)]
     [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
     [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
-    [DecidableEq (LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data)]
-    (P : WhirBounds W A) (es : WhirErrors)
-    (hsec : WhirSecurity W P es) {DecodedWit : Type}
-    {outputRelation : Set (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-      (wordSlot F W.Df.carrier W.kf).bundle × DecodedWit)}
+    [DecidableEq (ExtractInput F D k n)]
+    (P : WhirBounds W A) (es : WhirErrors) (hsec : WhirSecurity W P es) {DecodedWit : Type}
+    {outputRelation : Set (ExtractOutput W × DecodedWit)}
     (houtRel : ∀ z ∈ outputRelation, whirOutRel W.close.terminalMode z.1 ())
-    {counts : ℕ ⊕ (PEmpty.{1} ⊕ ((LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data) ×
+    {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F D k n ×
       ChallengeNode plainRoles (whirSpec W).toPlain)) → Prop} [DecidablePred counts]
-    {Payload : (LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data) →
-      FreeM.Path (whirSpec W).toPlain → Type}
-    {statement : SROutcome ([]ₒ : OracleSpec PEmpty.{1})
-      (LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data) (whirSpec W).toPlain Payload
-      (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-        (wordSlot F W.Df.carrier W.kf).bundle) →
-      Option (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-        (wordSlot F W.Df.carrier W.kf).bundle)}
+    {Payload WitOut : ExtractInput F D k n → FreeM.Path (whirSpec W).toPlain → Type}
+    {statement : SROutcome whirAmbient (ExtractInput F D k n) (whirSpec W).toPlain Payload
+      (ExtractOutput W) → Option (ExtractOutput W)}
     {witness : ∀ stmt path, TranscriptAt plainRoles (whirSpec W).toPlain path →
-      OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-        (wordSlot F W.Df.carrier W.kf).bundle → Payload stmt path → Option DecodedWit}
-    {WitOut : (LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data) →
-      FreeM.Path (whirSpec W).toPlain → Type}
-    {readWitness : ∀ stmt path, OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-      (wordSlot F W.Df.carrier W.kf).bundle → DecodedWit → WitOut stmt path}
-    (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
-    (Q : ℕ) {e : ℝ≥0∞} {m : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
-    (hε : ∀ c, whirRbrError W P es c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn oracleRoles (whirSpec W) path).card ≤ m) :
+      ExtractOutput W → Payload stmt path → Option DecodedWit}
+    {readWitness : ∀ stmt path, ExtractOutput W → DecodedWit → WitOut stmt path}
+    (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
+    (Q : ℕ) (hcounts : ∀ key, counts (.inr (.inr key))) :
     (oracleVerifier (whir W)).toPlain.srKnowledgeSoundnessWith (Out := Payload) world counts
       {z | whirInRel C k A z.1 z.2} outputRelation statement witness readWitness
-      (whirSRExtractor W P es.mark hsec.terminal world) Q
-      ((Q + m : ℕ) * e) := by
-  have hs := Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
-    (V := (oracleVerifier (whir W)).toPlain) (world := world)
+      (whirSRExtractor W P es.mark hsec.terminal) Q (whirSRError W P es Q) := by
+  have hs := Choreo.toPlain_srKnowledgeSoundnessWith (W := fun _ _ => Unit)
     (inputRelation := {z | whirInRel C k A z.1 z.2}) (outputRelation := outputRelation)
     (relOut := fun _ _ t w => whirOutRel W.close.terminalMode t w)
+    (errorAt := whirRbrError W P es) (counts := counts) (Payload := Payload) (WitOut := WitOut)
     (statement := statement) (witness := witness) (readWitness := readWitness)
-    (whirPlainKnowledgeStateFunction W P es.mark hsec.terminal world)
-    (whirPlainKnowledgeStateFunction_locallyBounded W P world es hsec)
-    (fun _ _ _ => some ()) (fun _ _ t w _ hz => ⟨(), rfl, houtRel (t, w) hz⟩) hcounts Q
-  exact (oracleVerifier (whir W)).toPlain.srKnowledgeSoundnessWith_mono world counts hs le_rfl
-    (srError_le_uniform (fun c => hε c.erase) fun path =>
-      (OracleProtocolSpec.card_challengeNodesOn_pathOfPlain (whirSpec W) path).trans_le (hcount _))
+    (oracleVerifier (whir W)) world (whirKnowledgeStateFunction W P es.mark hsec.terminal)
+    (whirKnowledgeStateFunction_locallyBounded W P es hsec) (whirExtract W P)
+    (whirKnowledgeStateFunction_extractAlong W P es.mark hsec.terminal) (fun _ _ _ => some ())
+    (fun _ _ t w _ hz => ⟨(), rfl, houtRel (t, w) hz⟩) hcounts Q
+  exact hs
 
-/-- State-restoration knowledge soundness of WHIR with a uniform node bound. -/
+/-- **State-restoration knowledge soundness of WHIR** at query budget `Q` with error
+`whirSRError W P es Q`, for the trivial read of output witnesses. -/
 theorem whir_srKnowledgeSoundness (W : WhirSpec F D k C) [HasUniformChallenges (whirSpec W)]
     [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
     [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
-    [DecidableEq (LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data)]
-    (P : WhirBounds W A) (es : WhirErrors)
-    (hsec : WhirSecurity W P es) {DecodedWit : Type}
-    {outputRelation : Set (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-      (wordSlot F W.Df.carrier W.kf).bundle × DecodedWit)}
-    (houtRel : ∀ z ∈ outputRelation, whirOutRel W.close.terminalMode z.1 ())
-    {counts : ℕ ⊕ (PEmpty.{1} ⊕ ((LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data) ×
-      ChallengeNode plainRoles (whirSpec W).toPlain)) → Prop} [DecidablePred counts]
-    {Payload : (LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data) →
-      FreeM.Path (whirSpec W).toPlain → Type}
-    {statement : SROutcome ([]ₒ : OracleSpec PEmpty.{1})
-      (LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data) (whirSpec W).toPlain Payload
-      (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-        (wordSlot F W.Df.carrier W.kf).bundle) →
-      Option (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-        (wordSlot F W.Df.carrier W.kf).bundle)}
-    {witness : ∀ stmt path, TranscriptAt plainRoles (whirSpec W).toPlain path →
-      OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-        (wordSlot F W.Df.carrier W.kf).bundle → Payload stmt path → Option DecodedWit}
-    (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
-    (Q : ℕ) {e : ℝ≥0∞} {m : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
-    (hε : ∀ c, whirRbrError W P es c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn oracleRoles (whirSpec W) path).card ≤ m) :
-    (oracleVerifier (whir W)).toPlain.srKnowledgeSoundness (Out := Payload) world counts
-      {z | whirInRel C k A z.1 z.2} outputRelation statement witness (fun _ _ _ _ => ()) Q
-      ((Q + m : ℕ) * e) :=
-  ⟨_, whir_srKnowledgeSoundnessWith W P es hsec houtRel world Q
-    hcounts hε hcount⟩
-
-/-- The same Fiat–Shamir extractor works at every query budget `Q`. -/
-theorem whir_fiatShamir_knowledgeSoundnessWith (W : WhirSpec F D k C)
-    [HasUniformChallenges (whirSpec W)]
-    [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
-    [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
-    [DecidableEq (LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data)]
-    (P : WhirBounds W A) (es : WhirErrors)
-    (hsec : WhirSecurity W P es) {DecodedWit : Type}
-    {outputRelation : Set (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-      (wordSlot F W.Df.carrier W.kf).bundle × DecodedWit)}
-    (houtRel : ∀ z ∈ outputRelation, whirOutRel W.close.terminalMode z.1 ())
-    {counts : ℕ ⊕ (PEmpty.{1} ⊕ ((LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data) ×
-      ChallengeNode plainRoles (whirSpec W).toPlain)) → Prop} [DecidablePred counts]
-    {ProverOut WitOut : Transcript (ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain)) → Type}
-    (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
-    (dec : LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data →
-      Extractor.OutputDecoder (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain))
-        (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
-        (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-          (wordSlot F W.Df.carrier W.kf).bundle) DecodedWit)
-    {e : ℝ≥0∞} {m : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
-    (hε : ∀ c, whirRbrError W P es c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn oracleRoles (whirSpec W) path).card ≤ m) :
-    ∀ Q, NARG.Verifier.knowledgeSoundnessWith
-      (oracleVerifier (whir W)).toPlain.fiatShamir
-      (world.prod (.cached _)) counts {z | whirInRel C k A z.1 z.2} outputRelation Q dec
-      (whirFiatShamirExtractor W P es.mark hsec.terminal world) ((Q + m : ℕ) * e) := by
-  intro Q
-  apply ((oracleVerifier (whir W)).toPlain.fiatShamir_knowledgeSoundness_iff_sr world counts Q
-    {z | whirInRel C k A z.1 z.2} dec _ _).mpr
-  rw [whirFiatShamirExtractor, SRExtractor.toSR_toNARG]
-  exact whir_srKnowledgeSoundnessWith W P es hsec houtRel world Q hcounts hε hcount
-
-/-- Fiat–Shamir knowledge soundness of WHIR with a uniform node bound. -/
-theorem whir_fiatShamir_knowledgeSoundness (W : WhirSpec F D k C)
-    [HasUniformChallenges (whirSpec W)]
-    [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
-    [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
-    [DecidableEq (LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data)]
-    (P : WhirBounds W A) (es : WhirErrors)
-    (hsec : WhirSecurity W P es) {DecodedWit : Type}
-    {outputRelation : Set (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-      (wordSlot F W.Df.carrier W.kf).bundle × DecodedWit)}
-    (houtRel : ∀ z ∈ outputRelation, whirOutRel W.close.terminalMode z.1 ())
-    {counts : ℕ ⊕ (PEmpty.{1} ⊕ ((LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data) ×
-      ChallengeNode plainRoles (whirSpec W).toPlain)) → Prop} [DecidablePred counts]
-    {ProverOut WitOut : Transcript (ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain)) → Type}
-    (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
-    (dec : LinearClaim F (k + n) × (wordSlot F D.carrier k).bundle.Data →
-      Extractor.OutputDecoder (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain))
-        (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
-        (OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-          (wordSlot F W.Df.carrier W.kf).bundle) DecodedWit)
-    {e : ℝ≥0∞} {m : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
-    (hε : ∀ c, whirRbrError W P es c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn oracleRoles (whirSpec W) path).card ≤ m) :
-    NARG.Verifier.knowledgeSoundness (oracleVerifier (whir W)).toPlain.fiatShamir
-      (world.prod (.cached _)) counts {z | whirInRel C k A z.1 z.2} outputRelation dec
-      (fun q => (q + m : ℕ) * e) :=
-  ⟨_, whir_fiatShamir_knowledgeSoundnessWith W P es hsec houtRel
-    world dec hcounts hε hcount⟩
-
-/-- The terminal claim, its low coefficients and the last committed word. -/
-abbrev ExtractOutput (W : WhirSpec F D k C) :=
-  OracleVerifier.Output (LinearClaim F W.nf × (Fin (2 ^ W.nf) → F))
-    (wordSlot F W.Df.carrier W.kf).bundle
-
-/-- At every query budget `Q`, the named SR extractor has error at most `(Q + m) * e`.
-Its measured program costs at most `whirMoveBudget W moves` on every completed view. -/
-theorem whir_srKnowledgeSoundnessWithResources (W : WhirSpec F D k C)
-    [HasUniformChallenges (whirSpec W)]
-    [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
-    [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
     [DecidableEq (ExtractInput F D k n)]
-    (P : WhirBounds W A) (es : WhirErrors)
-    (hsec : WhirSecurity W P es) {DecodedWit : Type}
+    (P : WhirBounds W A) (es : WhirErrors) (hsec : WhirSecurity W P es) {DecodedWit : Type}
     {outputRelation : Set (ExtractOutput W × DecodedWit)}
     (houtRel : ∀ z ∈ outputRelation, whirOutRel W.close.terminalMode z.1 ())
     {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F D k n ×
       ChallengeNode plainRoles (whirSpec W).toPlain)) → Prop} [DecidablePred counts]
     {Payload : ExtractInput F D k n → FreeM.Path (whirSpec W).toPlain → Type}
-    {statement : SROutcome whirAmbient (ExtractInput F D k n) (whirSpec W).toPlain
-      Payload (ExtractOutput W) → Option (ExtractOutput W)}
+    {statement : SROutcome whirAmbient (ExtractInput F D k n) (whirSpec W).toPlain Payload
+      (ExtractOutput W) → Option (ExtractOutput W)}
     {witness : ∀ stmt path, TranscriptAt plainRoles (whirSpec W).toPlain path →
       ExtractOutput W → Payload stmt path → Option DecodedWit}
-    {WitOut : ExtractInput F D k n → FreeM.Path (whirSpec W).toPlain → Type}
-    {readWitness : ∀ stmt path, ExtractOutput W → DecodedWit → WitOut stmt path}
     (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
-    {e : ℝ≥0∞} {m : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
-    (hε : ∀ c, whirRbrError W P es c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn oracleRoles (whirSpec W) path).card ≤ m)
-    {moves : ℕ}
-    (hmoves : ∀ tr : OracleTranscript (whirSpec W), (completeSpine oracleRoles tr).length ≤ moves) :
-    (oracleVerifier (whir W)).toPlain.srKnowledgeSoundnessWithResources
-      (Out := Payload) world counts
-      {z | whirInRel C k A z.1 z.2} outputRelation statement witness readWitness
-      (whirSRExtractor W P es.mark hsec.terminal world)
-      (fun Q => (Q + m : ℕ) * e)
-      (whirSRProgram W P es.mark hsec.terminal)
-      (fun _ _ => whirMoveBudget W moves) := by
-  refine ⟨fun Q => whir_srKnowledgeSoundnessWith W P es hsec houtRel world Q
-    hcounts hε hcount, whirSRExtractor_realizedBy W P es.mark hsec.terminal world,
-    fun x path view => ?_⟩
-  exact (whirSRProgram_costAtMost W P es.mark hsec.terminal (Payload := WitOut)
-    hmoves x path view).costWithin _
+    (Q : ℕ) (hcounts : ∀ key, counts (.inr (.inr key))) :
+    (oracleVerifier (whir W)).toPlain.srKnowledgeSoundness (Out := Payload) world counts
+      {z | whirInRel C k A z.1 z.2} outputRelation statement witness (fun _ _ _ _ => ()) Q
+      (whirSRError W P es Q) :=
+  ⟨_, whir_srKnowledgeSoundnessWith W P es hsec houtRel world Q hcounts⟩
 
-/-- The named Fiat–Shamir extractor has the same error as the SR extractor. It charges at
-most `m` verifier log reads in addition to the WHIR search budget for `moves` moves. -/
-theorem whir_fiatShamir_knowledgeSoundnessWithResources (W : WhirSpec F D k C)
+/-- **State-restoration knowledge soundness of WHIR with a uniform node bound.** If every node
+error is at most `e`, the statement of `whir_srKnowledgeSoundness` holds with error
+`(Q + whirChallenges W) * e` (`whirSRError_le_uniform`). -/
+theorem whir_srKnowledgeSoundness_uniform (W : WhirSpec F D k C)
     [HasUniformChallenges (whirSpec W)]
     [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
     [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
     [DecidableEq (ExtractInput F D k n)]
-    (P : WhirBounds W A) (es : WhirErrors)
-    (hsec : WhirSecurity W P es) {DecodedWit : Type}
+    (P : WhirBounds W A) (es : WhirErrors) (hsec : WhirSecurity W P es) {DecodedWit : Type}
+    {outputRelation : Set (ExtractOutput W × DecodedWit)}
+    (houtRel : ∀ z ∈ outputRelation, whirOutRel W.close.terminalMode z.1 ())
+    {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F D k n ×
+      ChallengeNode plainRoles (whirSpec W).toPlain)) → Prop} [DecidablePred counts]
+    {Payload : ExtractInput F D k n → FreeM.Path (whirSpec W).toPlain → Type}
+    {statement : SROutcome whirAmbient (ExtractInput F D k n) (whirSpec W).toPlain Payload
+      (ExtractOutput W) → Option (ExtractOutput W)}
+    {witness : ∀ stmt path, TranscriptAt plainRoles (whirSpec W).toPlain path →
+      ExtractOutput W → Payload stmt path → Option DecodedWit}
+    (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
+    (Q : ℕ) (hcounts : ∀ key, counts (.inr (.inr key))) {e : ℝ≥0∞}
+    (hε : ∀ c, whirRbrError W P es c ≤ e) :
+    (oracleVerifier (whir W)).toPlain.srKnowledgeSoundness (Out := Payload) world counts
+      {z | whirInRel C k A z.1 z.2} outputRelation statement witness (fun _ _ _ _ => ()) Q
+      ((Q + whirChallenges W : ℕ) * e) :=
+  (oracleVerifier (whir W)).toPlain.srKnowledgeSoundness_mono world counts
+    (whir_srKnowledgeSoundness W P es hsec houtRel world Q hcounts) le_rfl
+    (whirSRError_le_uniform W P es hε Q)
+
+/-- **Fiat–Shamir knowledge soundness of WHIR with the named extractor.** The extractor
+`whirFiatShamirExtractor` makes the Fiat–Shamir transform of the plain verifier knowledge sound at
+every query budget `Q`, with error `whirSRError W P es Q`. This is
+`Choreo.toPlain_fiatShamir_knowledgeSoundnessWith` for `whirKnowledgeStateFunction`. -/
+theorem whir_fiatShamir_knowledgeSoundnessWith (W : WhirSpec F D k C)
+    [HasUniformChallenges (whirSpec W)]
+    [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
+    [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
+    [DecidableEq (ExtractInput F D k n)]
+    (P : WhirBounds W A) (es : WhirErrors) (hsec : WhirSecurity W P es) {DecodedWit : Type}
     {outputRelation : Set (ExtractOutput W × DecodedWit)}
     (houtRel : ∀ z ∈ outputRelation, whirOutRel W.close.terminalMode z.1 ())
     {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F D k n ×
@@ -898,28 +711,141 @@ theorem whir_fiatShamir_knowledgeSoundnessWithResources (W : WhirSpec F D k C)
       Extractor.OutputDecoder (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain))
         (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
         (ExtractOutput W) DecodedWit)
-    {e : ℝ≥0∞} {m : ℕ} (hcounts : ∀ key, counts (.inr (.inr key)))
-    (hε : ∀ c, whirRbrError W P es c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn oracleRoles (whirSpec W) path).card ≤ m)
-    {moves : ℕ}
-    (hmoves : ∀ tr : OracleTranscript (whirSpec W), (completeSpine oracleRoles tr).length ≤ moves)
-    (readCost : ArithmeticCost) :
+    (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
+    NARG.Verifier.knowledgeSoundnessWith (oracleVerifier (whir W)).toPlain.fiatShamir
+      (world.prod (.cached _)) counts {z | whirInRel C k A z.1 z.2} outputRelation Q dec
+      (whirFiatShamirExtractor W P es.mark hsec.terminal) (whirSRError W P es Q) := by
+  have hs := Choreo.toPlain_fiatShamir_knowledgeSoundnessWith (W := fun _ _ => Unit)
+    (inputRelation := {z | whirInRel C k A z.1 z.2}) (outputRelation := outputRelation)
+    (relOut := fun _ _ t w => whirOutRel W.close.terminalMode t w)
+    (errorAt := whirRbrError W P es) (counts := counts) (ProverOut := ProverOut)
+    (WitOut := WitOut) (oracleVerifier (whir W)) world dec
+    (whirKnowledgeStateFunction W P es.mark hsec.terminal)
+    (whirKnowledgeStateFunction_locallyBounded W P es hsec) (whirExtract W P)
+    (whirKnowledgeStateFunction_extractAlong W P es.mark hsec.terminal) (fun _ _ _ => some ())
+    (fun _ _ t w _ hz => ⟨(), rfl, houtRel (t, w) hz⟩) hcounts Q
+  exact hs
+
+/-- **Fiat–Shamir knowledge soundness of WHIR**: one extractor has error `whirSRError W P es Q` at
+every query budget `Q`. -/
+theorem whir_fiatShamir_knowledgeSoundness (W : WhirSpec F D k C)
+    [HasUniformChallenges (whirSpec W)]
+    [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
+    [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
+    [DecidableEq (ExtractInput F D k n)]
+    (P : WhirBounds W A) (es : WhirErrors) (hsec : WhirSecurity W P es) {DecodedWit : Type}
+    {outputRelation : Set (ExtractOutput W × DecodedWit)}
+    (houtRel : ∀ z ∈ outputRelation, whirOutRel W.close.terminalMode z.1 ())
+    {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F D k n ×
+      ChallengeNode plainRoles (whirSpec W).toPlain)) → Prop} [DecidablePred counts]
+    {ProverOut WitOut : Transcript (ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain)) → Type}
+    (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
+    (dec : ExtractInput F D k n →
+      Extractor.OutputDecoder (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain))
+        (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+        (ExtractOutput W) DecodedWit)
+    (hcounts : ∀ key, counts (.inr (.inr key))) :
+    NARG.Verifier.knowledgeSoundness (oracleVerifier (whir W)).toPlain.fiatShamir
+      (world.prod (.cached _)) counts {z | whirInRel C k A z.1 z.2} outputRelation dec
+      (whirSRError W P es) :=
+  ⟨_, whir_fiatShamir_knowledgeSoundnessWith W P es hsec houtRel world dec hcounts⟩
+
+/-- **Fiat–Shamir knowledge soundness of WHIR with a uniform node bound.** If every node error is
+at most `e`, the statement of `whir_fiatShamir_knowledgeSoundness` holds with error
+`(Q + whirChallenges W) * e` at every query budget `Q` (`whirSRError_le_uniform`). -/
+theorem whir_fiatShamir_knowledgeSoundness_uniform (W : WhirSpec F D k C)
+    [HasUniformChallenges (whirSpec W)]
+    [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
+    [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
+    [DecidableEq (ExtractInput F D k n)]
+    (P : WhirBounds W A) (es : WhirErrors) (hsec : WhirSecurity W P es) {DecodedWit : Type}
+    {outputRelation : Set (ExtractOutput W × DecodedWit)}
+    (houtRel : ∀ z ∈ outputRelation, whirOutRel W.close.terminalMode z.1 ())
+    {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F D k n ×
+      ChallengeNode plainRoles (whirSpec W).toPlain)) → Prop} [DecidablePred counts]
+    {ProverOut WitOut : Transcript (ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain)) → Type}
+    (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
+    (dec : ExtractInput F D k n →
+      Extractor.OutputDecoder (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain))
+        (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+        (ExtractOutput W) DecodedWit)
+    (hcounts : ∀ key, counts (.inr (.inr key))) {e : ℝ≥0∞}
+    (hε : ∀ c, whirRbrError W P es c ≤ e) :
+    NARG.Verifier.knowledgeSoundness (oracleVerifier (whir W)).toPlain.fiatShamir
+      (world.prod (.cached _)) counts {z | whirInRel C k A z.1 z.2} outputRelation dec
+      (fun Q => (Q + whirChallenges W : ℕ) * e) :=
+  ⟨_, fun Q adv =>
+    have h := whir_fiatShamir_knowledgeSoundnessWith W P es hsec houtRel world dec hcounts Q adv
+    ⟨h.1, h.2.1, h.2.2.trans (whirSRError_le_uniform W P es hε Q)⟩⟩
+
+/-- **Measured state-restoration knowledge soundness of WHIR.** The extractor `whirSRExtractor` has
+error `whirSRError W P es Q` at every query budget `Q`. It returns the run of `whirSRProgram`,
+and every completed path of that program costs at most `whirMoveBudget W (whirMoves W)`. -/
+theorem whir_srKnowledgeSoundnessWithResources (W : WhirSpec F D k C)
+    [HasUniformChallenges (whirSpec W)]
+    [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
+    [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
+    [DecidableEq (ExtractInput F D k n)]
+    (P : WhirBounds W A) (es : WhirErrors) (hsec : WhirSecurity W P es) {DecodedWit : Type}
+    {outputRelation : Set (ExtractOutput W × DecodedWit)}
+    (houtRel : ∀ z ∈ outputRelation, whirOutRel W.close.terminalMode z.1 ())
+    {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F D k n ×
+      ChallengeNode plainRoles (whirSpec W).toPlain)) → Prop} [DecidablePred counts]
+    {Payload WitOut : ExtractInput F D k n → FreeM.Path (whirSpec W).toPlain → Type}
+    {statement : SROutcome whirAmbient (ExtractInput F D k n) (whirSpec W).toPlain
+      Payload (ExtractOutput W) → Option (ExtractOutput W)}
+    {witness : ∀ stmt path, TranscriptAt plainRoles (whirSpec W).toPlain path →
+      ExtractOutput W → Payload stmt path → Option DecodedWit}
+    {readWitness : ∀ stmt path, ExtractOutput W → DecodedWit → WitOut stmt path}
+    (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
+    (hcounts : ∀ key, counts (.inr (.inr key))) :
+    (oracleVerifier (whir W)).toPlain.srKnowledgeSoundnessWithResources
+      (Out := Payload) world counts
+      {z | whirInRel C k A z.1 z.2} outputRelation statement witness readWitness
+      (whirSRExtractor W P es.mark hsec.terminal) (whirSRError W P es)
+      (whirSRProgram W P es.mark hsec.terminal)
+      (fun _ _ => whirMoveBudget W (whirMoves W)) :=
+  ⟨fun Q => whir_srKnowledgeSoundnessWith W P es hsec houtRel world Q hcounts,
+    whirSRExtractor_realizedBy W P es.mark hsec.terminal,
+    fun x path view =>
+      (whirSRProgram_costAtMost W P es.mark hsec.terminal x path view).costWithin _⟩
+
+/-- **Measured Fiat–Shamir knowledge soundness of WHIR.** The extractor `whirFiatShamirExtractor`
+has error `whirSRError W P es Q` at every query budget `Q`. It returns the run of
+`FiatShamir.extractorProgram readCost (whirSRProgram …)`, which charges at most
+`whirChallenges W` reads from the verifier log in addition to `whirMoveBudget W (whirMoves W)`. -/
+theorem whir_fiatShamir_knowledgeSoundnessWithResources (W : WhirSpec F D k C)
+    [HasUniformChallenges (whirSpec W)]
+    [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
+    [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
+    [DecidableEq (ExtractInput F D k n)]
+    (P : WhirBounds W A) (es : WhirErrors) (hsec : WhirSecurity W P es) {DecodedWit : Type}
+    {outputRelation : Set (ExtractOutput W × DecodedWit)}
+    (houtRel : ∀ z ∈ outputRelation, whirOutRel W.close.terminalMode z.1 ())
+    {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F D k n ×
+      ChallengeNode plainRoles (whirSpec W).toPlain)) → Prop} [DecidablePred counts]
+    {ProverOut WitOut : Transcript (ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain)) → Type}
+    (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
+    (dec : ExtractInput F D k n →
+      Extractor.OutputDecoder (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec W).toPlain))
+        (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+        (ExtractOutput W) DecodedWit)
+    (hcounts : ∀ key, counts (.inr (.inr key))) (readCost : ArithmeticCost) :
     NARG.Verifier.knowledgeSoundnessWithResources
       (oracleVerifier (whir W)).toPlain.fiatShamir
       (world.prod (.cached _)) counts {z | whirInRel C k A z.1 z.2} outputRelation dec
-      (whirFiatShamirExtractor W P es.mark hsec.terminal world)
-      (fun Q => (Q + m : ℕ) * e)
-      (FiatShamir.extractorProgram readCost
-        (whirSRProgram W P es.mark hsec.terminal))
-      (fun _ _ => m • readCost + whirMoveBudget W moves) := by
-  exact (oracleVerifier (whir W)).toPlain.fiatShamir_knowledgeSoundnessWithResources_of_sr
+      (whirFiatShamirExtractor W P es.mark hsec.terminal) (whirSRError W P es)
+      (FiatShamir.extractorProgram readCost (whirSRProgram W P es.mark hsec.terminal))
+      (fun _ _ => whirChallenges W • readCost + whirMoveBudget W (whirMoves W)) :=
+  (oracleVerifier (whir W)).toPlain.fiatShamir_knowledgeSoundnessWithResources_of_sr
     world counts {z | whirInRel C k A z.1 z.2} dec
     (whir_srKnowledgeSoundnessWithResources W P es hsec houtRel
       (statement := FiatShamir.srClaim dec) (witness := FiatShamir.srWitness dec)
       (WitOut := fun _ path => WitOut ⟨path, ()⟩) (readWitness := FiatShamir.srReadOut dec)
-      world hcounts hε hcount hmoves)
+      world hcounts)
     (fun _ => monotone_const) (fun _ => zero_le) zero_le fun path =>
-      (OracleProtocolSpec.card_challengeNodesOn_pathOfPlain (whirSpec W) path).trans_le (hcount _)
+      (OracleProtocolSpec.card_challengeNodesOn_pathOfPlain (whirSpec W) path).trans_le
+        (card_challengeNodesOn_le_whirChallenges W _)
 
 end Transfers
 

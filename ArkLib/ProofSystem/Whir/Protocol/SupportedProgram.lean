@@ -8,17 +8,18 @@ module
 public import ArkLib.Interactive.Choreo.Extraction
 public import ArkLib.Interactive.Choreo.MeasuredKnowledge
 public import ArkLib.ProofSystem.Whir.Protocol.SupportedFold
-public import ArkLib.ProofSystem.Whir.Security.LinearSolve
+public import ArkLib.ToCompPoly.LinearAlgebra.GaussJordan
 import Mathlib.Data.Nat.Choose.Bounds
 
 /-!
 # Measured WHIR fold searches
 
-The measured extractor builds the encoding weights once, encodes the folded witness and finds
-the positions where it agrees with the folded word. Each trial drops a subset of the first
-agreements, reads both input blocks into vectors and solves one linear system for
-all input rows. The search checks agreement and folding, and checks padding for supported
-rounds. With fixed loss the number of trials is polynomial in the row width.
+The measured extractor builds the table of encoding weights once per level and shares it among
+the fold rounds of the level. Each round encodes the folded witness and finds the positions where
+it agrees with the folded word. Each trial drops a subset of the first agreements, reads both
+input blocks into vectors and solves one linear system for all input rows. The search checks
+agreement and folding, and checks padding for supported rounds. With fixed loss the number of
+trials is polynomial in the row width.
 
 The budgets count the instructions of `CandidateSearch.Op` and of the arithmetic instruction set.
 They charge each call of the folding rule as one `nodeRead` and do not charge the work inside the
@@ -26,18 +27,24 @@ rule. They are operation counts, not running times.
 
 ## Main definitions
 
-* `Whir.sublistsLenPruned` skips impossible choices and returns forced suffixes immediately.
-* `Whir.CandidateSearch.weightTableProgram` builds the shared table of tensor products.
-* `Whir.CandidateSearch.program` and `Whir.CandidateSearch.supportedProgram` measure one search.
-* `Whir.foldLoopExtractProgram` and `Whir.supportedLoopExtractProgram` compose the searches.
+* `Whir.CandidateSearch.weightTableProgram` builds the shared table of tensor products, and
+  `Whir.CandidateSearch.withWeights` pairs it with the input of a level.
+* `Whir.CandidateSearch.program` and `Whir.CandidateSearch.supportedProgram` measure one search
+  over a prepared table.
+* `Whir.foldLoopTableProgram` and `Whir.supportedLoopTableProgram` compose the searches of a level
+  over one table.
+* `Whir.foldLoopExtractProgram` and `Whir.supportedLoopExtractProgram` build the table and run
+  the searches.
+* `Whir.foldSearchCost` and `Whir.foldExtractCost` are their budgets.
 
 ## Main statements
 
-* `Whir.sublistsLenPruned_eq_sublistsLen` preserves the decoder's trial order.
 * `Whir.CandidateSearch.weightTableProgram_cost` gives the exact table cost.
 * `Whir.CandidateSearch.roundCost_le` bounds one round by a polynomial at fixed loss.
-* `Whir.foldLoopExtractProgram_budget` and `Whir.supportedLoopExtractProgram_budget` give
-  the cost of searching all rounds.
+* `Whir.foldLoopTableProgram_budget` and `Whir.supportedLoopTableProgram_budget` give the cost of
+  searching all rounds over one table.
+* `Whir.foldLoopExtractProgram_budget` and `Whir.supportedLoopExtractProgram_budget` add the cost
+  of the table.
 
 ## References
 
@@ -52,41 +59,6 @@ namespace Whir
 open Interactive Interactive.Choreo Interaction OracleComp PFunctor FreeM CompPoly
 open KnowledgeStateFunction (MeasuredStages)
 open scoped ENNReal
-
-/-! ## Ordered subset enumeration -/
-
-/-- Enumerate sublists of length `n`, carrying the remaining length to prune both
-impossible branches and branches where the entire suffix is required. -/
-def sublistsLenPrunedAux {α : Type*} : ℕ → ℕ → List α → List (List α)
-  | 0, _, _ => [[]]
-  | _ + 1, _, [] => []
-  | n + 1, len + 1, a :: l =>
-    if len < n then []
-    else if len = n then [a :: l]
-    else sublistsLenPrunedAux (n + 1) len l ++ (sublistsLenPrunedAux n len l).map (a :: ·)
-  | _ + 1, 0, _ :: _ => []
-
-/-- The length-`n` sublists, with the branch omitting the head visited first. -/
-def sublistsLenPruned {α : Type*} (n : ℕ) (l : List α) : List (List α) :=
-  sublistsLenPrunedAux n l.length l
-
-/-- Pruning preserves the order of trials, including repetitions. -/
-theorem sublistsLenPruned_eq_sublistsLen {α : Type*} (n : ℕ) (l : List α) :
-    sublistsLenPruned n l = l.sublistsLen n := by
-  unfold sublistsLenPruned
-  induction l generalizing n with
-  | nil => cases n <;> rfl
-  | cons a l ih =>
-    cases n with
-    | zero => rfl
-    | succ n =>
-      rw [List.length_cons, sublistsLenPrunedAux]
-      split
-      · exact (List.sublistsLen_of_length_lt (by simp; omega)).symm
-      split
-      · subst n
-        exact (List.sublistsLen_length (a :: l)).symm
-      rw [ih, ih, List.sublistsLen_succ_cons]
 
 /-! ## Candidate search -/
 
@@ -244,23 +216,27 @@ theorem readMatrix_cost (a : Fin m → Fin n → F) :
   simp only [profileArithmetic_bind, profileArithmetic_tick, profileArithmetic_pure, add_zero]
   rfl
 
-/-- The product of `n` factors, with one scalar multiplication per factor. -/
+/-- The product of `n` factors, with `n - 1` scalar multiplications. The empty product is `1`
+and a single factor is returned as it is. -/
 def productProgram : {n : ℕ} → (a : Fin n → F) →
     OracleComp (ArithmeticSpec F) {x // x = ∏ i, a i}
   | 0, _ => pure ⟨1, by simp⟩
-  | n + 1, a => do
-    let x ← productProgram (fun i : Fin n => a i.castSucc)
-    let y ← Arithmetic.mul x.val (a (Fin.last n))
-    pure ⟨y.val, by rw [y.property, x.property, Fin.prod_univ_castSucc]⟩
+  | 1, a => pure ⟨a 0, by simp⟩
+  | n + 2, a => do
+    let x ← productProgram (fun i : Fin (n + 1) => a i.castSucc)
+    let y ← Arithmetic.mul x.val (a (Fin.last (n + 1)))
+    pure ⟨y.val, by rw [y.property, x.property]; exact (Fin.prod_univ_castSucc a).symm⟩
 
 omit [Fintype ι] in
-private theorem productProgram_cost (a : Fin n → F) :
-    (profileArithmetic (productProgram a)).2 = n • unitCost .mul := by
-  induction n with
-  | zero => simp [productProgram]
-  | succ n ih =>
+private theorem productProgram_cost : {n : ℕ} → (a : Fin n → F) →
+    (profileArithmetic (productProgram a)).2 = (n - 1) • unitCost .mul
+  | 0, _ => by simp [productProgram]
+  | 1, _ => by simp [productProgram]
+  | n + 2, a => by
+    have ih := productProgram_cost (fun i : Fin (n + 1) => a i.castSucc)
     simp only [productProgram, profileArithmetic_bind_certified, profileArithmetic_pure, add_zero,
-      profileArithmetic_mul, ih, succ_nsmul]
+      profileArithmetic_mul, ih]
+    rw [show n + 2 - 1 = n + 1 - 1 + 1 by omega, succ_nsmul]
     rfl
 
 /-- Compute both bit factors from a single lookup of the factor polynomial. -/
@@ -297,9 +273,10 @@ def weightRowProgram (E : ProductEncoding F c ι) (y : ι) :
     productProgram (fun l => b.val l (finFunctionFinEquiv.symm w l))
   pure ⟨row.val, by rw [row.property, b.property]; rfl⟩
 
-/-- A row requires `c` bit pairs and `2 ^ c` products of `c` factors. -/
+/-- A row requires `c` bit pairs and `2 ^ c` products of `c` factors, each with `c - 1`
+multiplications. -/
 def weightRowCost (c : ℕ) : ArithmeticCost :=
-  c • bitPairCost + (2 ^ c : ℕ) • (c • unitCost .mul)
+  c • bitPairCost + (2 ^ c : ℕ) • ((c - 1) • unitCost .mul)
 
 omit [Fintype ι] in
 private theorem weightRowProgram_cost (E : ProductEncoding F c ι) (y : ι) :
@@ -350,17 +327,18 @@ def encode {r : ℕ} {Y : Type} : (n : ℕ) → (Fin n → ι → F) → (Fin n 
   | n + 1, a, b, k => encode n (a ∘ Fin.castSucc) (b ∘ Fin.castSucc) fun t =>
     .liftBind (.madd r (a (Fin.last n)) (b (Fin.last n)) t) k
 
-/-- Try the candidates in order, stopping at the first one that passes all checks. -/
-def search (width : Option ℕ) (W : Table F ι c) :
-    List (Msg F j c) → FreeM (sig F ι j c) (Msg F j c)
-  | [] => .pure 0
+/-- Try the candidates in order, stopping at the first one that passes all checks. The search
+returns `ret` of the first such candidate, or `ret 0` if none passes. -/
+def search {Y : Type} (width : Option ℕ) (W : Table F ι c) (ret : Msg F j c → Y) :
+    List (Msg F j c) → FreeM (sig F ι j c) Y
+  | [] => .pure (ret 0)
   | m :: ms =>
     encode (2 ^ c) (fun r y => W y r) (fun r u => rows (j + 1) m u r) fun t =>
       .liftBind (.agree t) fun ok =>
       .liftBind (.support width m) fun valid =>
       .liftBind (.fold m) fun y =>
       .liftBind (.equal y) fun hit =>
-      if ok && (valid && hit) then .pure m else search width W ms
+      if ok && (valid && hit) then .pure (ret m) else search width W ret ms
 
 variable (word : Table F ι (j + 1)) (A : ℕ) (fold : Msg F j c → Folded F j c) (w : Folded F j c)
 
@@ -384,12 +362,12 @@ private theorem run_encode {r : ℕ} {Y : Type} (n : ℕ) (a : Fin n → ι → 
     rfl
 
 /-- The search returns the same first candidate as the extraction function. -/
-private theorem run_search (width : Option ℕ) (E : ProductEncoding F c ι) (W : Weights E)
-    (ms : List (Msg F j c)) :
-    run word A fold w (search width W.val ms) =
-      (ms.find? fun m => decide (A ≤ (Finset.univ.filter fun p =>
+private theorem run_search {Y : Type} (width : Option ℕ) (E : ProductEncoding F c ι)
+    (W : Weights E) (ret : Msg F j c → Y) (ms : List (Msg F j c)) :
+    run word A fold w (search width W.val ret ms) =
+      ret ((ms.find? fun m => decide (A ≤ (Finset.univ.filter fun p =>
         E.toEvaluableCode.interleavedWord (j + 1) m p = word p).card) &&
-        (supported width m && decide (fold m = w))).getD 0 := by
+        (supported width m && decide (fold m = w))).getD 0) := by
   obtain ⟨W, hW⟩ := W
   subst W
   induction ms with
@@ -399,7 +377,7 @@ private theorem run_search (width : Option ℕ) (E : ProductEncoding F c ι) (W 
     change run word A fold w (if decide (A ≤ (Finset.univ.filter fun p =>
       E.toEvaluableCode.interleavedWord (j + 1) m p = word p).card) &&
         (supported width m && decide (fold m = w)) then
-        .pure m else search width (fun y => (E.pointWeight (E.dom y)).table) ms) = _
+        .pure (ret m) else search width (fun y => (E.pointWeight (E.dom y)).table) ret ms) = _
     cases (decide (A ≤ (Finset.univ.filter fun p =>
       E.toEvaluableCode.interleavedWord (j + 1) m p = word p).card) &&
         (supported width m && decide (fold m = w)))
@@ -423,9 +401,9 @@ private theorem charge_encode {r : ℕ} {Y : Type} (d n : ℕ) (a : Fin n → ι
 
 omit [DecidableEq F] [Fintype ι] in
 /-- The search checks at most the whole list on every execution path. -/
-private theorem charge_search (width : Option ℕ) (d : ℕ) (W : Table F ι c)
-    (ms : List (Msg F j c))
-    (p : FreeM.Path (search width W ms)) :
+private theorem charge_search {Y : Type} (width : Option ℕ) (d : ℕ) (W : Table F ι c)
+    (ret : Msg F j c → Y) (ms : List (Msg F j c))
+    (p : FreeM.Path (search width W ret ms)) :
     p.charge (price d) _ ≤ ms.length • checkCost d j c width.isSome := by
   induction ms with
   | nil => exact zero_le
@@ -438,25 +416,26 @@ private theorem charge_search (width : Option ℕ) (d : ℕ) (W : Table F ι c)
     change Bool at ok valid hit
     cases ok <;> cases valid <;> cases hit <;> first | exact ih tail | exact zero_le
 
-/-- Limit the search to the maximum number of successful decodes. -/
+/-- Limit the search to the maximum number of successful decodes. The table stays beside the
+result for the next round. -/
 def checkProgram (width : Option ℕ) (E : ProductEncoding F c ι) (limit : ℕ) :
     BudgetedProgram (fun x : Weights E × Folded F j c × List (Msg F j c) =>
-      ((x.2.2.take limit).find? fun m => decide (A ≤ (Finset.univ.filter fun p =>
+      (x.1, ((x.2.2.take limit).find? fun m => decide (A ≤ (Finset.univ.filter fun p =>
         E.toEvaluableCode.interleavedWord (j + 1) m p = word p).card) &&
-        (supported width m && decide (fold m = x.2.1))).getD 0) ArithmeticCost where
+        (supported width m && decide (fold m = x.2.1))).getD 0)) ArithmeticCost where
   program := {
     View := Weights E × Folded F j c × List (Msg F j c)
     view := id
     Op := Op F ι j c
     spec := fun _ => result
-    program := fun x => search width x.1.val (x.2.2.take limit)
+    program := fun x => search width x.1.val (Prod.mk x.1) (x.2.2.take limit)
     answer := fun x => answer word A fold x.2.1
     cost := price (Fintype.card ι) }
   budget := limit • checkCost (Fintype.card ι) j c width.isSome
-  realizes := by exact fun x => (run_search word A fold x.2.1 width E x.1 _).symm
+  realizes := by exact fun x => (run_search word A fold x.2.1 width E x.1 (Prod.mk x.1) _).symm
   costAtMost := by
     intro v p
-    refine (charge_search width (Fintype.card ι) _ _ p).trans (nsmul_le_nsmul_left zero_le ?_)
+    refine (charge_search width (Fintype.card ι) _ _ _ p).trans (nsmul_le_nsmul_left zero_le ?_)
     rw [List.length_take]
     exact min_le_left _ _
 
@@ -494,12 +473,18 @@ def agreementProgram :
 
 variable [LinearOrder ι]
 
-/-- Preparing a round keeps the witness beside the measured table for all subsequent steps. -/
-def prepareProgram (w : Folded F j c) :
-    OracleComp (ArithmeticSpec F) {x : Weights E × Folded F j c //
-      x = (⟨_, rfl⟩, w)} := do
+/-- Build the weight table and keep the input beside it for all rounds of the level. -/
+def prepareProgram {α : Type} (w : α) :
+    OracleComp (ArithmeticSpec F) {x : Weights E × α // x = (⟨_, rfl⟩, w)} := do
   let W ← weightTableProgram E
   pure ⟨(W, w), by exact Prod.ext (Subtype.ext W.property) rfl⟩
+
+/-- The table preparation of a level, with the cost of `Fintype.card ι` weight rows. -/
+def withWeights (α : Type) :
+    BudgetedProgram (fun w : α => ((⟨_, rfl⟩ : Weights E), w)) ArithmeticCost :=
+  arithmeticBudgetedProgram _ (prepareProgram E) (Fintype.card ι • weightRowCost c) fun w => by
+    simp only [prepareProgram, profileArithmetic_bind_certified, profileArithmetic_pure,
+      add_zero, weightTableProgram_cost, le_refl]
 
 /-- The two input blocks cost one tick per entry before elimination. -/
 def trialCost (N M : ℕ) : ArithmeticCost :=
@@ -559,7 +544,7 @@ def decode (loss : ℕ) (x : Folded F j c × Finset ι) :
     Folded F j c × List (Msg F j c) :=
   let T := (x.2.sort (· ≤ ·)).take (2 ^ c + loss)
   (x.1, if 2 ^ c ≤ T.length then
-    (sublistsLenPruned (T.length - 2 ^ c) T).filterMap fun drop =>
+    (T.sublistsLen (T.length - 2 ^ c)).filterMap fun drop =>
       decodeAt E j word (T.toFinset \ drop.toFinset)
     else [])
 
@@ -568,7 +553,7 @@ def decodeProgram (loss : ℕ) (x : Weights E × Folded F j c × Finset ι) :
     OracleComp (ArithmeticSpec F) {y // y = (x.1, decode word E loss x.2)} := do
   let T := (x.2.2.sort (· ≤ ·)).take (2 ^ c + loss)
   if h : 2 ^ c ≤ T.length then
-    let xs ← solveAll word E x.1 T (sublistsLenPruned (T.length - 2 ^ c) T)
+    let xs ← solveAll word E x.1 T (T.sublistsLen (T.length - 2 ^ c))
     pure ⟨(x.1, x.2.1, xs.val), by simp only [decode, T, xs.property, ite_eq_left h]⟩
   else
     pure ⟨(x.1, x.2.1, []), by simp only [decode, T, ite_eq_right h]⟩
@@ -584,66 +569,62 @@ theorem decode_bound (loss : ℕ) (x : Weights E × Folded F j c × Finset ι) :
   · rename_i h
     simp only [profileArithmetic_bind_certified, profileArithmetic_pure, add_zero]
     refine (solveAll_bound word E _ _ _).trans (nsmul_le_nsmul_left zero_le ?_)
-    rw [sublistsLenPruned_eq_sublistsLen, List.length_sublistsLen, Nat.choose_symm h,
+    rw [List.length_sublistsLen, Nat.choose_symm h,
       ← Nat.choose_symm_add]
     exact Nat.choose_le_choose _ (by rw [List.length_take]; exact min_le_left _ _)
   · simp only [profileArithmetic_pure]
     exact zero_le
 
-/-- Measure agreement, simultaneous elimination and the checks on the decoded messages. -/
+/-- Measure agreement, simultaneous elimination and the checks on the decoded messages. The
+round reads the weight table of its level and passes it on unchanged. -/
 def roundProgram (width : Option ℕ) :
-    BudgetedProgram (fun w : Folded F j c =>
-      ((decodeTrials R E j pre ch word w).find? fun m =>
+    BudgetedProgram (fun x : Weights E × Folded F j c =>
+      (x.1, ((decodeTrials R E j pre ch word x.2).find? fun m =>
         decide (A - R.loss ≤ (Finset.univ.filter fun p =>
           E.toEvaluableCode.interleavedWord (j + 1) m p = word p).card) &&
         (supported width m && decide
-          (R.foldMessage pre ch (castMsg (Nat.add_right_comm j 1 c) m) = w))).getD 0)
+          (R.foldMessage pre ch (castMsg (Nat.add_right_comm j 1 c) m) = x.2))).getD 0))
         ArithmeticCost :=
-  let prepare := arithmeticBudgetedProgram _ (prepareProgram (j := j) E)
-    (Fintype.card ι • weightRowCost c) (fun w => by
-      simp only [prepareProgram, profileArithmetic_bind_certified, profileArithmetic_pure,
-        add_zero, weightTableProgram_cost, le_refl])
   let solve := arithmeticBudgetedProgram _ (decodeProgram word E R.loss) _
     (decode_bound word E R.loss)
   let check := checkProgram word (A - R.loss)
     (fun m => R.foldMessage pre ch (castMsg (Nat.add_right_comm j 1 c) m))
     width E ((2 ^ c + R.loss).choose R.loss)
-  let agree := (agreementProgram word R E pre ch).comp prepare
-  (check.comp (solve.comp agree)).congr fun w => by
+  (check.comp (solve.comp (agreementProgram word R E pre ch))).congr fun x => by
     dsimp only [Function.comp_apply]
-    have hd : decode word E R.loss (w, agreeSet R E j pre ch word w) =
-        (w, decodeTrials R E j pre ch word w) := by
-      simp only [decode, decodeTrials, sublistsLenPruned_eq_sublistsLen]
-    simp only [hd, List.take_of_length_le (decodeTrials_length_le R E j pre ch word w)]
+    have hd : decode word E R.loss (x.2, agreeSet R E j pre ch word x.2) =
+        (x.2, decodeTrials R E j pre ch word x.2) := rfl
+    simp only [hd, List.take_of_length_le (decodeTrials_length_le R E j pre ch word x.2)]
 
-/-- The first decoded message passing agreement and folding, or zero on failure. -/
+/-- The first decoded message passing agreement and folding, or zero on failure, beside the
+weight table. -/
 def program :
-    BudgetedProgram (fun w : Folded F j c =>
-      ((decodeTrials R E j pre ch word w).find? fun m =>
+    BudgetedProgram (fun x : Weights E × Folded F j c =>
+      (x.1, ((decodeTrials R E j pre ch word x.2).find? fun m =>
         decide (A - R.loss ≤ (Finset.univ.filter fun p =>
           E.toEvaluableCode.interleavedWord (j + 1) m p = word p).card ∧
-          R.foldMessage pre ch (castMsg (Nat.add_right_comm j 1 c) m) = w)).getD 0)
+          R.foldMessage pre ch (castMsg (Nat.add_right_comm j 1 c) m) = x.2)).getD 0))
         ArithmeticCost :=
   (roundProgram word A R E pre ch none).congr fun _ => by
     simp only [supported, Bool.true_and, Bool.decide_and]
 
 /-- The same search with the prescribed support checked on each decoded message. -/
 def supportedProgram (D : ℕ) :
-    BudgetedProgram (fun w : Folded F j c =>
-      ((decodeTrials R E j pre ch word w).find? fun m =>
+    BudgetedProgram (fun x : Weights E × Folded F j c =>
+      (x.1, ((decodeTrials R E j pre ch word x.2).find? fun m =>
         decide (A - R.loss ≤ (Finset.univ.filter fun p =>
           E.toEvaluableCode.interleavedWord (j + 1) m p = word p).card ∧
           RowsSupportLT (j + 1) D m ∧
-          R.foldMessage pre ch (castMsg (Nat.add_right_comm j 1 c) m) = w)).getD 0)
+          R.foldMessage pre ch (castMsg (Nat.add_right_comm j 1 c) m) = x.2)).getD 0))
         ArithmeticCost :=
   (roundProgram word A R E pre ch (some D)).congr fun _ => by
     simp only [supported, Bool.decide_and]
 
-/-- Each round builds one weight table and encodes the witness once. Each discarded subset
+/-- Each round encodes the witness once over the weight table of its level. Each discarded subset
 costs at most one matrix and right-hand side read, one simultaneous solve and one check. -/
 def roundCost (loss d j c : ℕ) (supported : Bool) : ArithmeticCost :=
   let count := (2 ^ c + loss).choose loss
-  d • weightRowCost c + ((2 ^ c : ℕ) • maddCost d j + positionsCost d j) +
+  ((2 ^ c : ℕ) • maddCost d j + positionsCost d j) +
     count • trialCost (2 ^ c) (2 ^ (j + 1)) +
     count • checkCost d j c supported
 
@@ -651,7 +632,7 @@ def roundCost (loss d j c : ℕ) (supported : Bool) : ArithmeticCost :=
 raised to that loss. Each solve processes all rows with the same sequence of pivots. -/
 theorem roundCost_le (loss d j c : ℕ) (supported : Bool) :
     roundCost loss d j c supported ≤
-      d • weightRowCost c + ((2 ^ c : ℕ) • maddCost d j + positionsCost d j) +
+      ((2 ^ c : ℕ) • maddCost d j + positionsCost d j) +
       ((2 ^ c + 1) ^ loss : ℕ) •
         (trialCost (2 ^ c) (2 ^ (j + 1)) + checkCost d j c supported) := by
   simp only [roundCost]
@@ -667,15 +648,52 @@ section MeasuredFold
 
 variable {F ι : Type} [Field F] [DecidableEq F] [Fintype ι] [LinearOrder ι] {k c : ℕ}
 
-/-- The total operation-count budget. At fixed loss each summand is polynomial in the domain
-size and input length. It covers weight generation, reads, solves and candidate checks.
-Loss zero gives at most one solve and loss one gives at most `2 ^ c + 1`. -/
-def foldExtractCost (loss d c : ℕ) (supported : Bool) : ℕ → ArithmeticCost
+/-- The budget of the searches of `j` rounds over one weight table. At fixed loss each summand is
+polynomial in the domain size and input length. It covers reads, solves and candidate checks.
+Loss zero gives at most one solve per round and loss one gives at most `2 ^ c + 1`. -/
+def foldSearchCost (loss d c : ℕ) (supported : Bool) : ℕ → ArithmeticCost
   | 0 => 0
-  | j + 1 => foldExtractCost loss d c supported j +
+  | j + 1 => foldSearchCost loss d c supported j +
     CandidateSearch.roundCost loss d j c supported
 
-/-- Undo the folds in reverse order by decoding and checking each preimage. -/
+/-- The total operation-count budget of `j` rounds. A level with at least one round builds its
+weight table once, at the cost of `d` weight rows, and then runs the searches. -/
+def foldExtractCost (loss d c : ℕ) (supported : Bool) : ℕ → ArithmeticCost
+  | 0 => 0
+  | j + 1 => d • CandidateSearch.weightRowCost c + foldSearchCost loss d c supported (j + 1)
+
+/-- Undo the folds in reverse order by decoding and checking each preimage over one weight
+table, which every round passes on. -/
+def foldLoopTableProgram (R : FoldingRound F ι c) (E : ProductEncoding F c ι)
+    (thr : ℕ → ℕ) (dom : ι → F) :
+    (j : ℕ) → (x : FoldStmt R (j + c) × (wordSlot F ι k).bundle.Data) →
+      (tr : OracleTranscript (foldLoopSpec R j)) →
+      BudgetedProgram (fun y : CandidateSearch.Weights E × (Fin (2 ^ c) → F) =>
+        (y.1, foldLoopExtract R E thr dom j x tr y.2)) ArithmeticCost
+  | 0, _, _ => BudgetedProgram.ofFun _
+  | j + 1, x, tr =>
+    let sp := Generic.Transcript.split (foldRoundSpec R) (fun _ => foldLoopSpec R j) tr
+    let x' := (((foldRoundAt (B := (wordSlot F ι k).bundle) R j x.1).eval x.2 sp.1).2.1, x.2)
+    let search := CandidateSearch.program (foldWord R dom (j + 1) x) (thr j)
+      R E sp.1.1 sp.1.2.2.1
+    search.comp (foldLoopTableProgram R E thr dom j x' sp.2)
+
+/-- Each search in the folding loop contributes its decoding and checking budget. -/
+theorem foldLoopTableProgram_budget (R : FoldingRound F ι c) (E : ProductEncoding F c ι)
+    (thr : ℕ → ℕ) (dom : ι → F) (j : ℕ)
+    (x : FoldStmt R (j + c) × (wordSlot F ι k).bundle.Data)
+    (tr : OracleTranscript (foldLoopSpec R j)) :
+    (foldLoopTableProgram R E thr dom j x tr).budget =
+      foldSearchCost R.loss (Fintype.card ι) c false j := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    rw [foldLoopTableProgram, foldSearchCost]
+    simp only [BudgetedProgram.comp, ih]
+    rfl
+
+/-- Build the weight table of the level once, then undo the folds over it. A loop with no round
+builds no table. -/
 def foldLoopExtractProgram (R : FoldingRound F ι c) (E : ProductEncoding F c ι)
     (thr : ℕ → ℕ) (dom : ι → F) :
     (j : ℕ) → (x : FoldStmt R (j + c) × (wordSlot F ι k).bundle.Data) →
@@ -683,27 +701,54 @@ def foldLoopExtractProgram (R : FoldingRound F ι c) (E : ProductEncoding F c ι
       BudgetedProgram (foldLoopExtract R E thr dom j x tr) ArithmeticCost
   | 0, _, _ => BudgetedProgram.ofFun _
   | j + 1, x, tr =>
-    let sp := Generic.Transcript.split (foldRoundSpec R) (fun _ => foldLoopSpec R j) tr
-    let x' := (((foldRoundAt (B := (wordSlot F ι k).bundle) R j x.1).eval x.2 sp.1).2.1, x.2)
-    let search := CandidateSearch.program (foldWord R dom (j + 1) x) (thr j)
-      R E sp.1.1 sp.1.2.2.1
-    search.comp (foldLoopExtractProgram R E thr dom j x' sp.2)
+    ((foldLoopTableProgram R E thr dom (j + 1) x tr).comp
+      (CandidateSearch.withWeights E _)).map Prod.snd
 
-/-- Each search in the folding loop contributes its decoding and checking budget. -/
+/-- The folding loop costs one weight table and the searches of all rounds. -/
 theorem foldLoopExtractProgram_budget (R : FoldingRound F ι c) (E : ProductEncoding F c ι)
     (thr : ℕ → ℕ) (dom : ι → F) (j : ℕ)
     (x : FoldStmt R (j + c) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (foldLoopSpec R j)) :
     (foldLoopExtractProgram R E thr dom j x tr).budget =
       foldExtractCost R.loss (Fintype.card ι) c false j := by
+  cases j with
+  | zero => rfl
+  | succ j =>
+    rw [foldLoopExtractProgram, foldExtractCost, ← foldLoopTableProgram_budget R E thr dom _ x tr]
+    rfl
+
+/-- The supported searches of a level over one weight table check each trial for zero
+padding. -/
+def supportedLoopTableProgram (R : FoldingRound F ι c) (E : ProductEncoding F c ι)
+    (thr : ℕ → ℕ) (dom : ι → F) (width : ℕ → ℕ) :
+    (j : ℕ) → (x : FoldStmt R (j + c) × (wordSlot F ι k).bundle.Data) →
+      (tr : OracleTranscript (foldLoopSpec R j)) →
+      BudgetedProgram (fun y : CandidateSearch.Weights E × (Fin (2 ^ c) → F) =>
+        (y.1, supportedLoopExtract R E thr dom width j x tr y.2)) ArithmeticCost
+  | 0, _, _ => BudgetedProgram.ofFun _
+  | j + 1, x, tr =>
+    let sp := Generic.Transcript.split (foldRoundSpec R) (fun _ => foldLoopSpec R j) tr
+    let x' := (((foldRoundAt (B := (wordSlot F ι k).bundle) R j x.1).eval x.2 sp.1).2.1, x.2)
+    let search := CandidateSearch.supportedProgram (foldWord R dom (j + 1) x) (thr j)
+      R E sp.1.1 sp.1.2.2.1 (width (j + 1))
+    search.comp (supportedLoopTableProgram R E thr dom width j x' sp.2)
+
+/-- The supported searches cover every path through the support-restricted rounds. -/
+theorem supportedLoopTableProgram_budget (R : FoldingRound F ι c) (E : ProductEncoding F c ι)
+    (thr : ℕ → ℕ) (dom : ι → F) (width : ℕ → ℕ) (j : ℕ)
+    (x : FoldStmt R (j + c) × (wordSlot F ι k).bundle.Data)
+    (tr : OracleTranscript (foldLoopSpec R j)) :
+    (supportedLoopTableProgram R E thr dom width j x tr).budget =
+      foldSearchCost R.loss (Fintype.card ι) c true j := by
   induction j with
   | zero => rfl
   | succ j ih =>
-    rw [foldLoopExtractProgram, foldExtractCost]
+    rw [supportedLoopTableProgram, foldSearchCost]
     simp only [BudgetedProgram.comp, ih]
     rfl
 
-/-- The measured program for supported extraction checks each trial for zero padding. -/
+/-- The measured program for supported extraction builds the weight table once and checks each
+trial for zero padding. -/
 def supportedLoopExtractProgram (R : FoldingRound F ι c) (E : ProductEncoding F c ι)
     (thr : ℕ → ℕ) (dom : ι → F) (width : ℕ → ℕ) :
     (j : ℕ) → (x : FoldStmt R (j + c) × (wordSlot F ι k).bundle.Data) →
@@ -711,24 +756,22 @@ def supportedLoopExtractProgram (R : FoldingRound F ι c) (E : ProductEncoding F
       BudgetedProgram (supportedLoopExtract R E thr dom width j x tr) ArithmeticCost
   | 0, _, _ => BudgetedProgram.ofFun _
   | j + 1, x, tr =>
-    let sp := Generic.Transcript.split (foldRoundSpec R) (fun _ => foldLoopSpec R j) tr
-    let x' := (((foldRoundAt (B := (wordSlot F ι k).bundle) R j x.1).eval x.2 sp.1).2.1, x.2)
-    let search := CandidateSearch.supportedProgram (foldWord R dom (j + 1) x) (thr j)
-      R E sp.1.1 sp.1.2.2.1 (width (j + 1))
-    search.comp (supportedLoopExtractProgram R E thr dom width j x' sp.2)
+    ((supportedLoopTableProgram R E thr dom width (j + 1) x tr).comp
+      (CandidateSearch.withWeights E _)).map Prod.snd
 
-/-- The full search budget covers every path through the support-restricted program. -/
+/-- The full search budget covers one weight table and every path through the
+support-restricted program. -/
 theorem supportedLoopExtractProgram_budget (R : FoldingRound F ι c) (E : ProductEncoding F c ι)
     (thr : ℕ → ℕ) (dom : ι → F) (width : ℕ → ℕ) (j : ℕ)
     (x : FoldStmt R (j + c) × (wordSlot F ι k).bundle.Data)
     (tr : OracleTranscript (foldLoopSpec R j)) :
     (supportedLoopExtractProgram R E thr dom width j x tr).budget =
       foldExtractCost R.loss (Fintype.card ι) c true j := by
-  induction j with
+  cases j with
   | zero => rfl
-  | succ j ih =>
-    rw [supportedLoopExtractProgram, foldExtractCost]
-    simp only [BudgetedProgram.comp, ih]
+  | succ j =>
+    rw [supportedLoopExtractProgram, foldExtractCost,
+      ← supportedLoopTableProgram_budget R E thr dom width _ x tr]
     rfl
 
 end MeasuredFold

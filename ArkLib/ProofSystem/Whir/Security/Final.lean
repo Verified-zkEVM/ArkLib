@@ -710,15 +710,14 @@ theorem terminal_knowledgeTerminal (x : (LinearClaim F c × (Fin (2 ^ c) → F))
     terminalInRel Q x w ∨ finalCheckBadEvents.Occurs tr := by
   obtain ⟨⟩ := tr
   obtain ⟨⟨cl, m⟩, o⟩ := x
-  rw [eval_terminal] at hchk hout
   left
-  unfold terminalOutRel at hout
   cases mode with
   | direct =>
-    have h : TerminalMode.direct = TerminalMode.deferred ∨ cl.Holds m :=
-      of_decide_eq_true (hchk _ (List.mem_singleton_self _))
-    exact ⟨hout, h.resolve_left nofun⟩
-  | deferred => exact hout
+    rw [eval_terminal_direct] at hchk hout
+    exact ⟨hout, of_decide_eq_true (hchk _ (List.mem_singleton_self _))⟩
+  | deferred =>
+    rw [eval_terminal_deferred] at hout
+    exact hout
 
 /-- **The state function of `terminal`**, from `terminalInRel Q` to `terminalOutRel mode Q`: the
 bad-event state function with no bad event, whose leaf is the identity. -/

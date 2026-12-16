@@ -85,7 +85,7 @@ structure OverflowSecurity (P : OverflowBounds L Ain Aout) (e : StageErrors) : P
   /-- Enough positions agree after each fold to decode despite the possible losses. -/
   threshold : ∀ j < k, 2 ^ L.p + L.R.loss ≤ P.thr j
   /-- A zero-extended input row has its committed encoding. -/
-  encoding : ∀ u, L.E.toEvaluableCode.enc (extendZero (pow_le_of_width L.width) u) = C₀.enc u
+  encoding : ∀ u, L.E.toEvaluableCode.enc (extendZero u) = C₀.enc u
   /-- Each old word has at most the declared number of working candidates. -/
   padList : L.padding = .randomized →
     ∀ f, (candidates L.E.toEvaluableCode k Ain f).card ≤ P.padList
@@ -189,7 +189,7 @@ theorem overflowExtract_commit [LinearOrder ι]
     ((commitOverflowKnowledgeStateFunction (B := (wordSlot F ι k).bundle) C' k' ℓ rel).extractAlong
       (fs, x.2) tc w).map (fun buf =>
         L.trim (supportedLoopExtract L.R L.E P.thr L.E.dom (L.support L.padding) k
-          (⟨L.initial x.1 L.padding t.1, []⟩, x.2) sp.1 (extendZero L.size buf))) =
+          (⟨L.initial x.1 L.padding t.1, []⟩, x.2) sp.1 (extendZero buf))) =
       some (overflowExtract L P x tr w) := by
   dsimp only
   rw [commitOverflowKnowledgeStateFunction_extractAlong]
@@ -213,7 +213,7 @@ private theorem padding_valid (mode : PaddingMode) (cl : LinearClaim F (k + n))
     simp only [OverflowSpec.padClaims, Fin.cons_zero, LinearClaim.Holds, EvaluableWeight.inner,
       EvaluableWeight.dense, OverflowSpec.pad, OverflowSpec.trim, Function.comp_apply] at hc ⊢
     simp_rw [mul_comm _ (v _)] at hc ⊢
-    rwa [extendZero_sum] at hc
+    rwa [extendZero_sum (width_le_of_le k L.width)] at hc
   | randomized =>
     obtain ⟨r, ⟨⟩⟩ := t
     have hall := (allHold_or_combinedBad (pending := List.ofFn (L.padClaims cl)) hv.1
@@ -232,7 +232,7 @@ theorem overflow_trim_word {e : StageErrors} (hs : OverflowSecurity L P e)
   refine ⟨?_, by simpa [AllHold] using hc⟩
   have hm := hv.1
   rw [mem_candidates] at hm ⊢
-  rw [← extendZero_interleavedWord L.width _ _ hs.encoding]
+  rw [← extendZero_interleavedWord _ _ hs.encoding]
   change Ain ≤ (Finset.univ.filter fun i =>
     L.E.toEvaluableCode.interleavedWord k (L.pad (L.trim v)) i = f i).card
   rw [he]
@@ -438,7 +438,7 @@ theorem overflowStep_knowledgeTerminal [LinearOrder ι] (mark : ℕ → ℝ≥0�
   have hsup : RowsSupportLT 0 (L.support L.padding 0)
       (castMsg (Nat.zero_add _).symm (L.rejoin w high)) := by
     cases L.padding with
-    | direct => exact extendZero_last L.size _
+    | direct => exact extendZero_last _
     | randomized => exact fun _ i hi => (Nat.not_le_of_lt i.isLt hi).elim
   have hv := supportedLoop_word L.R L.E rfl L.E.dom rfl P.thr rfl (L.support L.padding)
     hs.lift hs.threshold (L.initial x.1 L.padding r, x.2) tf (L.rejoin w high)

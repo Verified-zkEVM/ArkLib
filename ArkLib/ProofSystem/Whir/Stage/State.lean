@@ -21,7 +21,7 @@ position.
 
 A folding round pairs the claim with the challenges drawn so far, since reading a column of the
 old word later needs them. Folding the column of the honest word by the same challenges gives the
-value of the folded message at that position when the folding round is complete at every level
+encoding of the folded message at that position when the folding round is complete at every level
 (`FoldingRound.Complete`), the history has `k` challenges, the rows of the message are supported
 below `D`, and the headroom `D + k * growth ≤ 2 ^ c` holds
 (`FoldingRound.consistent_interleavedWord`). Without these conditions the column fold and the
@@ -35,16 +35,17 @@ announced and the pending claims.
   bits, queried one column at a time.
 * `Whir.LinearClaim.cast`, `Whir.castMsg`: the same claim and message with another count of bits.
 * `Whir.AllHold`: every claim of a list holds on a message.
+* `Whir.LinearClaim.zero`: the claim of weight zero and value zero, which holds on every message.
+* `Whir.LinearClaim.nth`: the claim at a position of a list, or the zero claim past its end.
 * `Whir.FoldStmt R n`: the statement of a folding round and loop, a claim on `n` bits with the
-  challenges drawn so far.
-* `Whir.FoldingRound.foldList`: a column folded by a list of challenges.
+  challenges drawn so far. `Whir.FoldStmt.cast` is the same statement on another count of bits.
 * `Whir.ReadStmt R`: the statement of the read phase of a level.
-* `Whir.FoldingRound.Consistent`: a word whose columns fold to the encoding of a message.
 
 ## Main statements
 
 * `Whir.LinearClaim.holds_cast`: casting a claim and a message together keeps the claim.
 * `Whir.allHold_append`: the claims of two lists that hold together hold as one list.
+* `Whir.LinearClaim.zero_holds`: the zero claim holds on every message.
 
 ## References
 
@@ -167,29 +168,6 @@ structure FoldStmt (R : FoldingRound F ι c) (n : ℕ) where
 def FoldStmt.cast {R : FoldingRound F ι c} {n n' : ℕ} (h : n = n') (s : FoldStmt R n) :
     FoldStmt R n' :=
   ⟨s.claim.cast h, s.history⟩
-
-namespace FoldingRound
-
-variable (R : FoldingRound F ι c)
-
-/-- A column of row values folded by the challenges of a list, oldest first, at the position with
-field value `z`. Each challenge folds one row bit, and the result is the value of the one row
-left. If the list is longer or shorter than the row bits, the result is junk. An honest transcript
-has as many challenges as row bits. -/
-def foldList (z : F) : List (R.PreChal × R.Chal) → {n : ℕ} → (Fin (2 ^ n) → F) → F
-  | [], n, col => col ⟨0, Nat.two_pow_pos n⟩
-  | _ :: _, 0, col => col ⟨0, Nat.two_pow_pos 0⟩
-  | p :: hs, _ + 1, col => foldList z hs (R.foldColumn p.1 p.2 z col)
-
-/-- The word `f` is consistent with the message `m` under the challenges `hist`: folding the column
-of `f` at every position `x` by `hist`, with `dom x` as the field value of `x`, gives the encoding
-of `m` under the evaluable code `C` at `x`. This is the relation between the old word and the
-folded message after a folding loop. The code need not be a product encoding. -/
-def Consistent (dom : ι → F) (C : EvaluableCode F c ι) (hist : List (R.PreChal × R.Chal))
-    {k : ℕ} (f : ι → Fin (2 ^ k) → F) (m : Fin (2 ^ c) → F) : Prop :=
-  ∀ x, R.foldList (dom x) hist (f x) = C.enc m x
-
-end FoldingRound
 
 end Fold
 

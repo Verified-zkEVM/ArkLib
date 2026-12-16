@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Interactive.Choreo.KnowledgeToPlain
 public import ArkLib.ProofSystem.Whir.Protocol.Chain
 public import ArkLib.ProofSystem.Whir.Protocol.SupportedFold
 
@@ -71,112 +72,6 @@ def whirOutRel {B : OracleBundle} (mode : TerminalMode) :
 
 end Relations
 
-/-! ## Bad events of the Sum-check tail -/
-
-section StateEvents
-
-open Interaction.TwoParty.Lens
-
-variable {X : Type} {p : OracleProtocolSpec} {Wit : X → Type}
-  {rel : (x : X) → Wit x → Prop} {valid : X → OracleTranscript p → Unit → Prop}
-
-/-- The bad challenges of a state function with a unit output witness, at every prefix. -/
-def stateEvents : {p : OracleProtocolSpec} → {Wit : X → Type} →
-    {rel : (x : X) → Wit x → Prop} → {valid : X → OracleTranscript p → Unit → Prop} →
-    Interactive.KnowledgeStateFunction oracleRoles p X (fun _ _ => Unit) Wit rel valid →
-    X → BadEventTree oracleRoles p
-  | .pure _, _, _, _, _, _ => .done
-  | .liftBind (.message _) _, _, _, _, K, x =>
-    .proverMove rfl fun m => stateEvents (K.child m) x
-  | .liftBind (.oracle _ _) _, _, _, _, K, x =>
-    .proverMove rfl fun o => stateEvents (K.child o) x
-  | .liftBind (.challenge _) _, _, _, _, K, x =>
-    .challenge rfl (fun r => r ∈ K.badChallenge (.root _) ⟨⟩ x) fun r =>
-      stateEvents (K.child r) x
-
-/-- Every failed backward extraction on an accepted run crosses a bad transition. -/
-private theorem stateEvents_of_failure
-    (K : Interactive.KnowledgeStateFunction oracleRoles p X (fun _ _ => Unit) Wit rel valid)
-    (x : X) (tr : OracleTranscript p) (h : K.BadChallengeAlong x tr ()) :
-    (stateEvents K x).Occurs tr := by
-  induction p generalizing Wit with
-  | pure => exact False.elim h
-  | liftBind a next ih =>
-    obtain ⟨m, tr⟩ := tr
-    rw [KnowledgeStateFunction.badChallengeAlong_liftBind] at h
-    rcases h with ⟨ho, hb, ha⟩ | ht
-    · cases a with
-      | challenge => exact Or.inl ⟨_, hb, ha⟩
-      | _ => cases ho
-    · have h := ih _ (K.child m) tr ht
-      cases a with
-      | challenge => exact Or.inr h
-      | _ => exact h
-
-/-- A local bound controls the bad events of the same state function. -/
-private theorem stateEvents_bounded
-    (K : Interactive.KnowledgeStateFunction oracleRoles p X (fun _ _ => Unit) Wit rel valid)
-    {e : ChallengeNode oracleRoles p → ℝ≥0∞}
-    {draw : QueryImpl (challengeSpec oracleRoles p) ProbComp}
-    (x : X) (h : K.BoundedAt draw e x) : (stateEvents K x).Bounded draw e := by
-  induction p generalizing Wit with
-  | pure => trivial
-  | liftBind a next ih =>
-    have child (m : Move oracleRoles a) :
-        (stateEvents (K.child m) x).Bounded (drawChild oracleRoles draw m)
-          (errChild oracleRoles e m) :=
-      ih _ (K.child m) (h.child m)
-    cases a with
-    | message => exact child
-    | oracle => exact child
-    | challenge C =>
-      refine ⟨?_, fun r _ => child r⟩
-      have hr := h _ _ (.root _) rfl ⟨⟩
-      have he : prefixSampleAt oracleRoles (PrefixDraw.ofNodes oracleRoles draw)
-          (.root _) rfl ⟨⟩ = rootDraw oracleRoles _ _ draw rfl := LawfulFunctor.id_map _
-      rw [he] at hr
-      exact hr
-
-/-- Every node of an oracle protocol with uniform challenges has uniform law. -/
-private theorem uniform_draw_dist (u : UniformChallenges p) (c : ChallengeNode oracleRoles p)
-    [MeasurableSpace (challengeSpec oracleRoles p c)]
-    [MeasurableSingletonClass (challengeSpec oracleRoles p c)] :
-    𝒟[u.draw c] = ProbabilityTheory.uniformOn Set.univ := by
-  induction u with
-  | done => exact c.1.elim
-  | message X next ih =>
-    rcases c with ⟨_ | ⟨x, n⟩, h⟩
-    · exact nomatch h
-    · exact @ih x ⟨n, h⟩ ‹_› ‹_›
-  | oracle X I next ih =>
-    rcases c with ⟨_ | ⟨_, n⟩, h⟩
-    · exact nomatch h
-    · exact @ih ⟨n, h⟩ ‹_› ‹_›
-  | challenge C next ih =>
-    rcases c with ⟨_ | ⟨_, n⟩, h⟩
-    · exact @SampleableType.evalDist_uniformSample C _ ‹_› ‹_›
-    · exact @ih ⟨n, h⟩ ‹_› ‹_›
-
-/-- Replacing the uniform sampler preserves the local bound at every prefix. -/
-private theorem stateEvents_uniform
-    (K : Interactive.KnowledgeStateFunction oracleRoles p X (fun _ _ => Unit) Wit rel valid)
-    {e : ChallengeNode oracleRoles p → ℝ≥0∞} [u : HasUniformChallenges p]
-    (h : K.LocallyBounded ⟨uniformDraw p⟩ e) (x : X) (v : UniformChallenges p) :
-    (stateEvents K x).Bounded ⟨v.draw⟩ e := by
-  apply stateEvents_bounded
-  intro a next spine ho hist
-  refine le_of_eq_of_le ?_ (h x a next spine ho hist)
-  have he (c : ChallengeNode oracleRoles p) (event : challengeSpec oracleRoles p c → Prop) :
-      Pr{let y ← v.draw c}[event y] = Pr{let y ← u.uniform.draw c}[event y] := by
-    let : MeasurableSpace (challengeSpec oracleRoles p c) := ⊤
-    rw [prEvent_eq_evalDist_of_discrete, prEvent_eq_evalDist_of_discrete,
-      uniform_draw_dist, uniform_draw_dist]
-  simp only [prefixSampleAt, PrefixDraw.ofNodes]
-  refine (prEvent_map _ _ _).trans (Eq.trans ?_ (prEvent_map _ _ _).symm)
-  exact he (spineChallenge oracleRoles spine ho) _
-
-end StateEvents
-
 section Tail
 
 variable {F : Type} [Field F] [DecidableEq F] {n : ℕ} {O : OracleBundle}
@@ -186,7 +81,7 @@ def closeEndEvents : (t : TailMode F n) →
     (LinearClaim F n × (Fin (2 ^ n) → F)) × O.Data → BadEventTree oracleRoles (tailSpec t)
   | .none, _ => .done
   | .sumcheck T, x =>
-    (stateEvents (tailKnowledgeStateFunction (T.publicSummand O) T.grid T.codec T.rounds)
+    ((tailKnowledgeStateFunction (T.publicSummand O) T.grid T.codec T.rounds).badEvents
       (T.input O x.1.1 x.1.2, x.2)).append fun _ => .done
 
 /-- The error at a tail challenge is the degree divided by the size of the field. -/
@@ -225,8 +120,8 @@ theorem closeEndEvents_bounded [Fintype F] (t : TailMode F n)
     rw [closeEndEvents, tailError]
     refine boundedUniform_append (q := finalCheckSpec) (c := fun _ => .done)
       (f := fun _ => 0) ?_ (fun _ _ => trivial) u
-    exact stateEvents_uniform _ (tailKnowledgeStateFunction_locallyBounded (T.publicSummand O)
-      T.grid T.codec T.rounds) _
+    exact KnowledgeStateFunction.badEvents_bounded_uniform _
+      (tailKnowledgeStateFunction_locallyBounded (T.publicSummand O) T.grid T.codec T.rounds) _
 
 /-- The terminal check or the deferred output relation certifies the final claim. -/
 private theorem terminal_holds (mode : TerminalMode) (cl : LinearClaim F n)
@@ -236,13 +131,14 @@ private theorem terminal_holds (mode : TerminalMode) (cl : LinearClaim F n)
     (hout : whirOutRel (B := O) mode
       ((terminal (B := O) (W := Fin (2 ^ n) → F) mode (cl, m)).eval o ⟨⟩).2 w) :
     cl.Holds m := by
-  rw [eval_terminal] at h hout
-  have hc : mode = .deferred ∨ cl.Holds m := of_decide_eq_true (h _ List.mem_cons_self)
-  rcases hc with hd | hc
-  · subst hd
+  cases mode with
+  | direct =>
+    rw [eval_terminal_direct] at h
+    exact of_decide_eq_true (h _ List.mem_cons_self)
+  | deferred =>
+    rw [eval_terminal_deferred] at hout
     unfold whirOutRel terminalOutRel at hout
     exact hout.2
-  · exact hc
 
 /-- If no tail transition is bad, an accepted terminal claim certifies the folded claim. -/
 theorem closeEnd_knowledgeTerminal (mode : TerminalMode) (t : TailMode F n)
@@ -277,7 +173,7 @@ theorem closeEnd_knowledgeTerminal (mode : TerminalMode) (t : TailMode F n)
     by_contra hn
     apply hb
     left
-    apply stateEvents_of_failure
+    refine KnowledgeStateFunction.badEvents_occurs _ _ _ () ?_
     let K := tailKnowledgeStateFunction S T.grid T.codec T.rounds
     exact K.extraction_failure_implies_badChallengeAlong
       (x, o) t () hv (fun _ _ => hn)
@@ -457,7 +353,7 @@ theorem close_trim_word (S : CloseSpec F k C) (cl : LinearClaim F (k + n))
   refine ⟨?_, by simpa [AllHold] using hc⟩
   have hm := h.1
   rw [mem_candidates] at hm ⊢
-  rw [← extendZero_interleavedWord S.width _ _ S.compatible]
+  rw [← extendZero_interleavedWord _ _ S.compatible]
   simp only [CloseSpec.support, Nat.sub_eq_zero_of_le S.excess, Nat.add_zero] at hs
   rw [CloseSpec.trim, extendZero_rows_restrict S.width k _ hs]
   exact hm
@@ -520,7 +416,7 @@ theorem closeStage_knowledgeTerminal [LinearOrder ι] (S : CloseSpec F k C) (P :
     exact hp (.inl ⟨hn, close_agree S fs.history x.2 (S.order.order ch) m hall⟩)
   have hs : RowsSupportLT 0 (S.support 0) (castMsg (Nat.zero_add _).symm m) := by
     simp only [CloseSpec.support, zero_mul, Nat.sub_zero]
-    exact extendZero_last S.size msg
+    exact extendZero_last msg
   have h := supportedLoop_word S.R P.E hsec.encoding S.dom hsec.dom P.thr rfl S.support
     hsec.lift hsec.threshold (S.initial x.1, x.2) tf m ((S.correct_iff _ _).mp hcl) hw hs hf
   exact close_trim_word S x.1 x.2 _ h.1 h.2
