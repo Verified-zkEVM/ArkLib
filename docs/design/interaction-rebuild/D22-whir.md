@@ -40,7 +40,7 @@ They differ in these parameters.
 | Evaluable code | multilinear on the power curve; monomial; novel basis; other linear codes |
 | Out-of-domain sample basis | the basis of the column reads, or a different one |
 | First word | one table; base-to-extension embedding; stacked, jagged or concatenated |
-| Round message | the Sum-check codecs of D21 |
+| Round message | the scalar WHIR pair `(a, b)` or a D21 Sum-check codec (section 9, decision 10) |
 | Fold | scalar; affine with a degree overflow; levels with `k = 0` |
 | Out-of-domain samples | none; one block of samples, then the answers; alternating |
 | Query positions | i.i.d. with repeats; deduplicated; uniform subset; stratified; all |
@@ -364,5 +364,8 @@ description in #1753 predates the switch of leanVM to plain WHIR.
    row layout (contiguous coefficient blocks, prefix or suffix layouts) is stated through a
    reindexing of the message and the weight table together, with a proved invariance of the
    inner product, applied per level outside the core definitions (section 3).
-10. **Sum-check rounds.** Round messages use the codecs of D21; each instance picks the codec its
-    verifier uses, and the tail stage is `Sumcheck.Summand.sumcheckWith`.
+10. **Sum-check rounds.** The scalar WHIR round keeps its own wire pair `(a, b)`. For each claim
+    `σ`, `Whir.scalarMsgEquivOmitCoeffOne` maps these pairs bijectively to D21's `omitCoeff 1`
+    messages `(a, σ - b)`. `Whir.scalarFoldValue_eq_omitCoeff_one` proves that the Boolean
+    decoder's polynomial evaluates to the WHIR fold value at every challenge. The tail
+    stage uses `Sumcheck.Summand.sumcheckWith` with the D21 codec chosen by each instance.
