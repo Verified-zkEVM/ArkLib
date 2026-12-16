@@ -85,14 +85,15 @@ theorem card_le {D : ℕ} (hd : ∀ i, 2 ^ α i ≤ D) (hz : ∃ i, z i ≠ 0)
   obtain ⟨i, hi⟩ := hz
   exact (card_le_of_ne_zero i hi hS).trans (Nat.sub_le_sub_right (hd i) 1)
 
-/-- With a false row and dimensions bounded by `D`, a uniform point from a nonempty set `S`
-passes with probability at most $(D - 1) / |S|$. -/
+/-- If some row is false and all row dimensions are at most `D`, a uniform point from a
+nonempty set `S` passes every row with probability at most $(D - 1) / |S|$. For empty `S`,
+both sides are zero because division by zero in `ℝ≥0` gives zero. -/
 theorem uniform_error_le {D : ℕ} (hd : ∀ i, 2 ^ α i ≤ D) (hz : ∃ i, z i ≠ 0)
-    (hS : S.Nonempty) [DecidablePred (Vanishes φ z)] :
+    [DecidablePred (Vanishes φ z)] :
     ((S.filter (Vanishes φ z)).card : ℝ≥0) / S.card ≤ ((D - 1 : ℕ) : ℝ≥0) / S.card := by
   have hcard := card_le hd hz (S := S.filter (Vanishes φ z))
     (fun _ ha => (Finset.mem_filter.mp ha).2)
-  exact (div_le_div_iff_of_pos_right (Nat.cast_pos.mpr hS.card_pos)).mpr (Nat.cast_le.mpr hcard)
+  exact div_le_div_of_nonneg_right (Nat.cast_le.mpr hcard) (by positivity)
 
 open scoped ENNReal in
 /-- A uniform draw from a nonempty challenge set passes every row with probability at most

@@ -48,17 +48,21 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 - **Lemma 7.3 and Theorem 7.4 (quotient-free checking).** The
   [residue kernel](../../../ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean)
   reduces each shifted multiplier before evaluation. Equation (118) accounts for
-  the wrap sign. With the quotient of the actual matrix product, the lifted defect
+  the wrap sign. The Lean proofs use dimensions `d = 2^α`. The kernel identity and
+  recurrence hold in any commutative ring with a ring homomorphism from the coefficient
+  field. With the quotient of the actual matrix product, the lifted defect
   equals the reduced residual at every point, even for a false target. The
   [soundness theorem](../../../ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean)
   bounds the probability that all residuals vanish at a shared point. With a nonzero
-  residual and dimensions at most `D`, at most `D - 1` points pass. For a uniform
-  field point and `s` independent batching coordinates, `pr_batch_eq_zero_le_of_mixed`
-  gives `(D - 1 + s) / |F|` as in (122). Here `F` is the challenge field. The caller
-  supplies the reduced rows, a common coefficient embedding and the slot map. Other
-  slots may hold scalar residuals or padding. The executable `batchValue` agrees with
-  the equality weights in `BatchingRule.eqFold`. Constructing the witness layout in
-  (121) and proving the fused sum-check remain open.
+  residual and dimensions at most `D`, at most `D - 1` points pass. For nonempty `S`,
+  `uniform_error_le` bounds the passing fraction by `(D - 1) / |S|`. For empty `S`,
+  both sides are zero in Lean. The sampling theorem `pr_vanishes_le` requires a
+  sampleable set. For a uniform field point and `s` independent batching coordinates,
+  `pr_batch_eq_zero_le_of_mixed` gives `(D - 1 + s) / |F|` as in (122). Here `F` is
+  the challenge field. The caller supplies the reduced rows, a common coefficient
+  embedding and the slot map. Other slots may hold scalar residuals or padding.
+  The executable `batchValue` agrees with the equality weights in `BatchingRule.eqFold`.
+  Constructing the witness layout in (121) and proving the fused sum-check remain open.
 - **Lemma C.1 (residue kernel recurrence).**
   [`kernelTable`](../../../ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean)
   evaluates the multiplier by Horner's method, then computes each successive weight

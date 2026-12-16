@@ -61,4 +61,8 @@ example : (2 : K) ^ 4 + 1 = 0 := by decide
 #guard_msgs in
 #eval kernelTable (RingHom.id K) 3 (Rq.constRq (powTwoCyclotomic 0) 11)
 
+/-- info: [(1, 15), (10, 13), (12, 9), (14, 1)] -/
+#guard_msgs in
+#eval kernelTable ((RingHom.id K).prod (RingHom.id K)) ((0, 2) : K × K) multiplier
+
 end RingSwitching.Residue.Test

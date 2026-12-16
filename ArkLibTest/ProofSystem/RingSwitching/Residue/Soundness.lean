@@ -80,8 +80,8 @@ example :
     ((Finset.univ.filter (Vanishes (RingHom.id _) rows)).card : ℝ≥0) / 17 ≤ 3 / 17 ∧
       (3 : ℝ≥0) / 17 < 1 := by
   constructor
-  · simpa [ZMod.card] using uniform_error_le (φ := RingHom.id _) dimensions false_row
-      Finset.univ_nonempty
+  · simpa [ZMod.card] using
+      uniform_error_le (φ := RingHom.id _) (S := Finset.univ) dimensions false_row
   · norm_num
 
 open scoped ENNReal

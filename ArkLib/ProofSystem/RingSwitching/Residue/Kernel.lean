@@ -12,8 +12,9 @@ public import ArkLib.ProofSystem.RingSwitching.Lift.Presentation
 # Residue kernels for negacyclic products
 
 The transpose-convolution identity [DBKVBGLZT26, §7.3, Lemma 7.3, (117)–(120)] expresses
-the evaluation of a reduced product as a weighted sum of witness coefficients. Reducing
-before evaluation makes the identity valid at every point of the extension field.
+the evaluation of a reduced product as a weighted sum of witness coefficients. The evaluation
+target can be any commutative ring `F` with a coefficient map `φ : R →+* F`. Reducing before
+evaluation makes the identity valid at every point of `F`.
 
 `representative` and `kernel` use `CPolynomial.toPoly`, the noncomputable map to
 Mathlib polynomials. In `Residue.Recurrence`, `kernelTable` computes the same weights
@@ -50,7 +51,7 @@ theorem evalAt_residual_eq_lift {R S F : Type*} [CommRing R] [CommRing S] [CommS
   rw [P.rowSum_eq_of_mulVec_eq (y := M *ᵥ z) rfl, sub_right_comm, add_sub_cancel_right,
     sub_eq_add_neg, P.rep_add, P.rep_neg, sub_eq_add_neg]
 
-variable {R F : Type*} [Field R] [BEq R] [LawfulBEq R] [DecidableEq R] [Field F]
+variable {R F : Type*} [Field R] [BEq R] [LawfulBEq R] [DecidableEq R] [CommRing F]
   {α : ℕ} (φ : R →+* F) (a : F)
 
 local notation "Φ" => powTwoCyclotomic (R := R) α
@@ -112,7 +113,7 @@ theorem evalAt_sum_mul_sub {ι : Type*} [Fintype ι] (A W : ι → Rq Φ) (Y : R
   refine Finset.sum_congr rfl fun c _ => ?_
   exact (evalAt_mul φ a (A c) (W c)).trans (Finset.sum_congr rfl fun _ _ => mul_comm _ _)
 
-/-- Evaluating a monomial below the modulus degree gives the ordinary field power. -/
+/-- Evaluating a monomial below the modulus degree gives the ordinary power. -/
 theorem evalAt_Xpow {i : ℕ} (hi : i < 2 ^ α) :
     evalAt φ a (Xpow Φ i).1.toPoly = a ^ i := by
   have h : (Xpow Φ i).1.toPoly = Polynomial.X ^ i := by

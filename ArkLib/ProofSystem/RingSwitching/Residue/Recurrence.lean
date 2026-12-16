@@ -31,7 +31,7 @@ open ArkLib.Lattices.CyclotomicModulus CompPoly
 
 namespace RingSwitching.Residue
 
-variable {R F : Type*} [Field R] [BEq R] [LawfulBEq R] [DecidableEq R] [Field F]
+variable {R F : Type*} [Field R] [BEq R] [LawfulBEq R] [DecidableEq R] [CommRing F]
   {α : ℕ} (φ : R →+* F) (a : F)
 
 local notation "Φ" => powTwoCyclotomic (R := R) α
