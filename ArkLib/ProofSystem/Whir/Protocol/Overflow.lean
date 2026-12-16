@@ -377,7 +377,7 @@ def overflowRead (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) :
     input st, oracles o
     verifier runs cols := VerifierComp.ofFn st.positions.length fun i =>
       VerifierComp.query ((OracleMap.fst (wordSlot F ι k).bundle _).comp o) (st.positions.get i)
-    verifier checks "expected symbols" : AnnouncedOk st.expected
+    verifier runs _ := checkAnnounced st.expected
       (List.ofFn fun i => L.value fs high (st.positions.get i) (cols i))
     output ⟨st.history, st.positions, st.expected,
       st.claims ++ L.claims fs high st.positions cols⟩, oracles o
@@ -386,13 +386,13 @@ def overflowRead (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) :
 theorem eval_overflowRead (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) (st : ReadStmt L.lowR)
     (o : (readOracles F ι ι' k k').Data) :
     (overflowRead L fs high st).eval o ⟨⟩ =
-      ([⟨"expected symbols", decide (AnnouncedOk st.expected (List.ofFn fun i =>
-        L.value fs high (st.positions.get i) (o.1 (st.positions.get i))))⟩],
+      (announcedChecks st.expected (List.ofFn fun i =>
+        L.value fs high (st.positions.get i) (o.1 (st.positions.get i))),
         ⟨st.history, st.positions, st.expected,
           st.claims ++ L.claims fs high st.positions (o.1 ∘ st.positions.get)⟩, o) := by
   simp only [overflowRead, withInputOracles, Choreo.eval, VerifierComp.eval_monadBind]
   rw [VerifierComp.eval_ofFn_of_checks_eq_nil _ _ _ fun _ => rfl]
-  simp only [VerifierComp.eval_check, VerifierComp.eval_query, VerifierComp.eval_monadPure,
+  simp only [VerifierComp.eval_query, VerifierComp.eval_monadPure, eval_checkAnnounced,
     List.nil_append, List.append_nil]
   rfl
 
@@ -569,13 +569,18 @@ private theorem overflowRead_honest (fs : FoldStmt L.R L.p) (high : Fin ℓ → 
     cases h : st.expected with
     | none => trivial
     | some syms => exact ha _ h
-  rw [heq, decide_eq_true hok] at he
+  have hall : (announcedChecks st.expected (st.positions.map (L.lowCode.enc w))).all
+      VerifierCheck.holds = true := by
+    rw [announcedChecks_all_holds, decide_eq_true hok]
+  rw [heq] at he
   simp only [overflowRead, withInputOracles, Choreo.eval, Prod.mk.injEq] at he
   simp only [jointRun, overflowRead, withInputOracles, jointRunAux_finish, mem_support_pure_iff]
     at ho
   subst obs
   rw [he.1, he.2.1]
-  refine ⟨rfl, (allHold_append _ _ _).mpr ⟨hv, ?_⟩, ?_, rfl, rfl⟩
+  refine ⟨?_, (allHold_append _ _ _).mpr ⟨hv, ?_⟩, ?_, rfl, rfl⟩
+  · rw [hall]
+    rfl
   · exact (L.claims_iff _ _ _ _ _).mpr fun y _ => hc y
   · simp [OverflowSpec.claims]
 

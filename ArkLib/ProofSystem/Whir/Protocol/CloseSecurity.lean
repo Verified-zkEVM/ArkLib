@@ -236,13 +236,14 @@ private theorem terminal_holds (mode : TerminalMode) (cl : LinearClaim F n)
     (hout : whirOutRel (B := O) mode
       ((terminal (B := O) (W := Fin (2 ^ n) → F) mode (cl, m)).eval o ⟨⟩).2 w) :
     cl.Holds m := by
-  rw [eval_terminal] at h hout
-  have hc : mode = .deferred ∨ cl.Holds m := of_decide_eq_true (h _ List.mem_cons_self)
-  rcases hc with hd | hc
-  · subst hd
+  cases mode with
+  | direct =>
+    rw [eval_terminal_direct] at h
+    exact of_decide_eq_true (h _ List.mem_cons_self)
+  | deferred =>
+    rw [eval_terminal_deferred] at hout
     unfold whirOutRel terminalOutRel at hout
     exact hout.2
-  · exact hc
 
 /-- If no tail transition is bad, an accepted terminal claim certifies the folded claim. -/
 theorem closeEnd_knowledgeTerminal (mode : TerminalMode) (t : TailMode F n)
