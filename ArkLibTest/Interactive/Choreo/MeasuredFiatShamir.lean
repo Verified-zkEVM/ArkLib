@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 import ArkLib.Interactive.Choreo.Completeness
+import ArkLib.Interactive.Choreo.Knowledge
 import ArkLib.Interactive.Choreo.KnowledgeBadEvents
 import ArkLib.Interactive.Choreo.KnowledgeToPlain
 import ArkLib.Interactive.Choreo.MeasuredFiatShamir
@@ -17,6 +18,50 @@ This file checks the axioms of the state-restoration and Fiat–Shamir theorems 
 checks the conversion in `KnowledgeToPlain`, the bounds in `Moves`, the bad-event extractor and
 perfect completeness at one input (`Choreo.PerfectlyComplete.bind_at`).
 -/
+
+/-! ### The leaf map of a composition
+
+The transfer requires total extraction on every transcript. For two scripts with total
+extractors, the second extractor receives the output of the first script's `eval`, even when
+a check fails. -/
+
+open Interactive Interactive.Choreo Interaction in
+example {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q R : Type}
+    {WitIn WitMid WitOut : Type} {relIn : StmtIn × In.Data → WitIn → Prop}
+    {relMid : OracleVerifier.Output StmtMid Mid → WitMid → Prop}
+    {relOut : OracleVerifier.Output StmtOut Out → WitOut → Prop}
+    {p₁ p₂ : OracleProtocolSpec}
+    (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
+    (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
+    (F₁ : (oracleVerifier s₁).KnowledgeStateFunction (W := fun _ _ => WitMid) relIn
+      (fun _ _ => relMid))
+    (F₂ : (oracleVerifier s₂).KnowledgeStateFunction (W := fun _ _ => WitOut) relMid
+      (fun _ _ => relOut))
+    (leaf₁ : StmtIn × In.Data → OracleTranscript p₁ → WitMid → WitIn)
+    (leaf₂ : StmtMid × Mid.Data → OracleTranscript p₂ → WitOut → WitMid)
+    (h₁ : ∀ x tr w, F₁.extractAlong x tr w = some (leaf₁ x tr w))
+    (h₂ : ∀ x tr w, F₂.extractAlong x tr w = some (leaf₂ x tr w))
+    (x : StmtIn × In.Data) (tr₁ : OracleTranscript p₁) (tr₂ : OracleTranscript p₂) (w : WitOut) :
+    (bindKnowledgeStateFunction s₁ s₂ F₁ F₂).extractAlong x
+      (Generic.Transcript.append p₁ (fun _ => p₂) tr₁ tr₂) w =
+      some (leaf₁ x tr₁ (leaf₂ ((s₁ x.1).eval x.2 tr₁).2 tr₂ w)) := by
+  rw [bindKnowledgeStateFunction_extractAlong, oracleAccepts_claim, h₂, Option.bind_some, h₁]
+
+/-! ### Axioms -/
+
+/--
+info: 'Interactive.Choreo.Public.oracleAccepts_claim' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.Public.oracleAccepts_claim
+
+/--
+info: 'Interactive.Choreo.oracleAccepts_claim' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Interactive.Choreo.oracleAccepts_claim
 
 /--
 info: 'Interactive.Choreo.length_completeSpine' does not depend on any axioms
