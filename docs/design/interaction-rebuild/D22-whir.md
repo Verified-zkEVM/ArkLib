@@ -80,6 +80,12 @@ bit, contiguous blocks give the rows `[a, b]` and `[c, d]`, while `rows` gives `
 - **`EvaluableWeight F n`**: a table with an executable evaluator equal to its multilinear
   extension. Constructors: equality weights `eq z`, power-point weights `powEq ζ`, dense tables,
   sums, scalar multiples and partial evaluation of the lowest variable (`partialEvalLow`).
+  When a level widens a row, `zeroExtend` multiplies the original evaluator by the equality
+  kernel at zero on the added bits. To recover the low part, `restrictLow` sets the higher
+  bits to zero. Each operation calls the original evaluator once per point.
+  The verifier computes `evalInner` by calling `eval` at the Boolean points of the remaining
+  message. `LinearClaim.evalHolds_iff` proves that this check agrees with the table sum in
+  `LinearClaim.Holds`. The cost of each call depends on the weight constructor.
 - **`EvaluableCode F c ι`**: a column weight per position. Its encoder is
   `enc m x = ⟪colWeight x, m⟫`, so the verifier evaluates every column functional it needs.
 - **`ProductEncoding`**: `enc m x = ∑ w, m w ∏ l, b (w_l) l (dom x)` with
@@ -165,6 +171,22 @@ connect the different statements.
   `readColumns_perfectlyComplete` preserves all three fields and gives the exact new claim count.
 * `batchStage` checks the fixed arity or chooses a schedule at the actual count. It returns the
   combined claim with the new word as the sole oracle.
+
+Ordinary and overflow levels select a `BatchMode`. In `.exact B` the verifier checks that the
+number of claims equals the arity of `B`. In `.ofList B` it checks the upper bound and pads
+with zero claims. In `.count schedules` it selects the schedule at the actual count. All three
+modes map the claims into the indexed input of `batchSeed`. The old folding history stays with
+the working row when an overflow level commits its low part.
+
+Both the overflow and closing stages use `LinearClaim.correct` to subtract the high coefficients'
+contribution. The overflow stage uses the transmitted high entries. The closing stage restores
+the implicit zeros before correction. `CloseSpec.correct_rejoin` proves that the two calculations
+agree for every transmitted row.
+
+A direct closing check evaluates each claim through `eval`. A batched check carries its own seed
+type, arity and schedule and evaluates one combined claim. The optional Sum-check uses the field's
+equality decision and requires a field sampler only in the Sum-check branch. In deferred terminal
+mode the verifier returns the remaining claim and message for the caller to check.
 
 Construction 5.1 draws positions and the seed together and reads columns in the decision phase.
 The ordinary level separates the draws and reads between them. `levelStepDeferredRead_decision`
