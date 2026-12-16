@@ -281,6 +281,16 @@ They can share the data layer of section 3.
 | 10 | Current leanVM: plain WHIR over the novel basis, at leanVM `c2ca69cb` | 5 |
 | 11 | Plonky3's Boolean `p3-whir`, at Plonky3 `2aa7885e` | 5 |
 
+**ACFY24 follow-up to PR 6 (#1832).** The current round-by-round knowledge soundness theorem
+covers the eager interleaved verifier. Two extensions remain.
+
+- Prove round-by-round knowledge soundness for `ACFY24.deferredWhir`, the script in paper order.
+  At each level the verifier draws the positions and batching seed in one challenge. Bound
+  its error by the sum of the miss and batching errors.
+- Define a public oracle verifier that takes smooth input and commitment words and runs the
+  paper-order script. Route its queries through the fiber chart, prove perfect completeness
+  and transfer knowledge soundness through the chart bijection.
+
 The binary-affine instance of PR 6 (#1833) is WHIR over a binary field with the affine folds of
 CWYZ26 and the novel basis of LCH14. It is not a model of a deployed system. The closest
 deployed system is the earlier affine leanVM at commit `c2212e53be`. The instance matches it in

@@ -16,11 +16,14 @@ public import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
 # The WHIR protocol of [ACFY24]
 
 This file instantiates the generic WHIR protocol (`Whir.whir`) with the parameters of [ACFY24],
-Construction 5.1. The generic verifier queries interleaved columns. The implementation
-`smoothVerify` answers these queries from the smooth input and subsequent smooth commitments
-through the fiber chart. On a smooth domain `D` of size `2 ^ (k + n)`,
-the chart sends a Reed–Solomon codeword with `k` row bits and `c` code bits to the interleaved
-word of the `powMultilinear` code on the folded domain `D ^ (2 ^ k)`.
+Construction 5.1. We prove knowledge soundness for the eager interleaved verifier. The query
+program `smoothVerify` answers its column queries from the smooth input and subsequent smooth
+commitments through the fiber chart. For every view, `simulate_smoothVerify` identifies the
+program's decision with the verifier's decision on the corresponding interleaved words.
+
+On a smooth domain `D` of size `2 ^ (k + n)`, the chart sends a Reed–Solomon codeword with `k`
+row bits and `c` code bits to the interleaved word of the `powMultilinear` code on the folded
+domain `D ^ (2 ^ k)`.
 
 Each level of the protocol
 
@@ -96,7 +99,7 @@ decision of the verifier.
 * `Whir.ACFY24.ACFY24Cert.Secure` requires a list-size certificate (`Whir.ListBoundCert`) for
   each word and a list bound of at most one after each level without out-of-domain samples.
 * `Whir.ACFY24.smoothPathMap` routes queries to the smooth word for each commitment.
-* `Whir.ACFY24.smoothVerify` runs the verifier over these smooth words.
+* `Whir.ACFY24.smoothVerify` is the query program on these smooth words.
 
 ## Main statements
 
@@ -401,7 +404,8 @@ def smoothPathMap {k c n : ℕ} (P : ACFY24Params F k c n)
     (appendRoute (whirLevelsSpec (acfy24WhirSpec P).levels) (closeSpec (acfy24WhirSpec P).close)
       (smoothLevelMaps P) (smoothCloseMap P) path)
 
-/-- The verifier's decision as a query program on the smooth input and smooth commitments. -/
+/-- The query program that answers the eager interleaved verifier's column queries from the
+smooth input and smooth commitments. `simulate_smoothVerify` identifies the two decisions. -/
 def smoothVerify {k c n : ℕ} (P : ACFY24Params F k c n) (cl : LinearClaim F (k + c))
     (v : ViewTranscript (whirSpec (acfy24WhirSpec P))) :=
   simulateQ (smoothPathMap P v.path).impl ((oracleVerifier (acfy24Whir P)).verify cl v).run
@@ -940,8 +944,9 @@ theorem acfy24KnowledgeStateFunction_locallyBounded {k c n : ℕ} (P : ACFY24Par
   whirKnowledgeStateFunction_locallyBounded _ _ _ (acfy24WhirSecurity P cs h)
 
 /-- **Round-by-round knowledge soundness for the linear-weight specialization of
-Construction 5.1** (compare [ACFY24], Theorem 5.2). With uniform challenges, the protocol is
-round-by-round knowledge sound from `whirInRel` at the first word's threshold to `whirOutRel`.
+Construction 5.1** (compare [ACFY24], Theorem 5.2).
+With uniform challenges, the eager interleaved verifier
+is round-by-round knowledge sound from `whirInRel` at the first word's threshold to `whirOutRel`.
 The claims have weights linear in the claimed value (`ŵ = Z · Ŵ`). Weights of higher degree in
 `Z` are not covered, and the claim error `2 L / |F|` of each fold relies on linearity. The node
 errors use the proved scalar agreement bound for the affine combiner and sum to at most
@@ -956,11 +961,11 @@ theorem acfy24_rbrKnowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k c n)
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨_, acfy24KnowledgeStateFunction_locallyBounded P cs h⟩
 
-/-- **Round-by-round knowledge soundness on the smooth domain.** The statement of
-`acfy24_rbrKnowledgeSoundness` holds with the input relation read through the chart
-(`SmoothRel`). The smooth codeword of the extracted message lies in the constrained Reed–Solomon
-code of the claim. Its block distance from the smooth word of the oracle is at most
-`2 ^ n - cs.thr`. -/
+/-- **Round-by-round knowledge soundness with the smooth input relation.** This theorem uses
+the same eager interleaved verifier as `acfy24_rbrKnowledgeSoundness`, with the input relation
+transported through the chart (`SmoothRel`). The smooth codeword of the extracted message lies
+in the constrained Reed–Solomon code of the claim. Its block distance from the smooth word of
+the oracle is at most `2 ^ n - cs.thr`. -/
 theorem acfy24_rbrKnowledgeSoundness_smooth {k c n : ℕ} (P : ACFY24Params F k c n)
     (cs : ACFY24Cert P) (h : cs.Secure) :
     (oracleVerifier (acfy24Whir P)).rbrKnowledgeSoundness
