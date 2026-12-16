@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Choreo.Repeat
+public import ArkLib.Interactive.Security.RoundByRound.BadEvents
 
 /-!
 # Challenge samplers of scripts (`Choreo.uniformDraw`)
@@ -54,6 +55,8 @@ that of `repeatDownProtocolSpec p n q` is `repeatDownNodes` of them. These are t
 * `Choreo.uniform_next`, `Choreo.split_uniform`: uniform evidence at a challenge or an oracle
   message is that constructor applied to evidence for the rest, and evidence for an appended
   protocol is `UniformChallenges.append` of evidence for the parts.
+* `Choreo.bounded_append_uniform` combines bad-event bounds for two successive protocols
+  under any uniform draw.
 
 ## Implementation notes
 
@@ -379,6 +382,21 @@ theorem split_uniform (p q : OracleProtocolSpec)
       obtain ⟨inst, k, rfl⟩ := uniform_next u
       obtain ⟨v, w, rfl⟩ := ih ⟨⟩ k
       exact ⟨@UniformChallenges.challenge C inst _ v, fun y => w y.2, rfl⟩
+
+open scoped ENNReal in
+/-- Bounds for any uniform draws compose, even when the suffix draw depends on the path. -/
+theorem bounded_append_uniform {p q : OracleProtocolSpec}
+    {b : BadEventTree oracleRoles p} {c : OracleTranscript p → BadEventTree oracleRoles q}
+    {e : ChallengeNode oracleRoles p → ℝ≥0∞} {f : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (hb : ∀ u : UniformChallenges p, b.Bounded ⟨u.draw⟩ e)
+    (hc : ∀ tr (u : UniformChallenges q), (c tr).Bounded ⟨u.draw⟩ f)
+    (u : UniformChallenges (p.append fun _ => q)) :
+    (b.append (p₂ := fun _ => q) c).Bounded ⟨u.draw⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p (fun _ => q) e fun _ => f) := by
+  obtain ⟨v, w, rfl⟩ := split_uniform p q u
+  rw [UniformChallenges.draw_append]
+  exact BadEventTree.bounded_append b c ⟨v.draw⟩ (fun t => ⟨(w t).draw⟩) e (fun _ => f)
+    (hb v) fun t _ => hc t _
 
 end Choreo
 
