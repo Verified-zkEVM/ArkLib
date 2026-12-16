@@ -81,7 +81,7 @@ theorem RS_exists_bivariate_AB_of_goodCoeffs_card_gt
     classical
     simp [A0, Finsupp.single_apply]
     have hsum :
-        (∑ t : Fin (e + 1), (if t = ⟨n, hn⟩ then a t else (0 : F[X]))) = a ⟨n, hn⟩ := by
+        (∑ t : Fin (e + 1), (if ⟨n, hn⟩ = t then a t else (0 : F[X]))) = a ⟨n, hn⟩ := by
       simp
     simpa [Fin.ext_iff] using hsum
   have hcoeffB0 : ∀ n : ℕ, ∀ hn : n < e + deg, B0.coeff n = b ⟨n, hn⟩ := by
@@ -89,7 +89,7 @@ theorem RS_exists_bivariate_AB_of_goodCoeffs_card_gt
     classical
     simp [B0, Finsupp.single_apply]
     have hsum :
-        (∑ t : Fin (e + deg), (if t = ⟨n, hn⟩ then b t else (0 : F[X]))) = b ⟨n, hn⟩ := by
+        (∑ t : Fin (e + deg), (if ⟨n, hn⟩ = t then b t else (0 : F[X]))) = b ⟨n, hn⟩ := by
       simp
     simpa [Fin.ext_iff] using hsum
   have hcoeffA0_big : ∀ N : ℕ, e < N → A0.coeff N = 0 := by

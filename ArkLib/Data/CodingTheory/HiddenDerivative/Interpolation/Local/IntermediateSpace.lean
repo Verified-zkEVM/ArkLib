@@ -28,7 +28,7 @@ and reducing modulo `T^m` lands in the intermediate space.
 Both memberships are weight bounds. With the integer weights `T ↦ -1, U ↦ 1` (for `a ≤ t`),
 `Y₁ ↦ 1` (for `b ≤ M`), and `T ↦ -1, Y_(j+1) ↦ j` (for the higher-jet bound), the translation
 generators and the factors of the exhibited product have bounded weight, and
-`MvPolynomial.bind₁_mem_restrictWeightAtMost` and `MvPolynomial.mul_mem_restrictWeightAtMost`
+`MvPolynomial.aeval_mem_restrictWeightAtMost` and `MvPolynomial.mul_mem_restrictWeightAtMost`
 carry the bounds through.
 
 Both spaces are defined by their support conditions for every `d`; only the dimension formulas
@@ -320,11 +320,11 @@ theorem translatedLocalTruncation_mem_localIntermediateSpace {D A m M W : ℕ} (
     translatedLocalTruncation m center received Q ∈ localIntermediateSpace R d m M W := by
   have hQ' := mem_exactInterpolationSpace_iff.mp hQ
   refine truncateLocalT_mem_localIntermediateSpace
-    (bind₁_mem_restrictWeightAtMost (w := fun _ => (0 : ℤ))
+    (aeval_mem_restrictWeightAtMost (w := fun _ => (0 : ℤ))
       (fun v => (translateToUImage_mem center received v).1) fun e _ => ?_)
-    (bind₁_mem_restrictWeightAtMost (fun v => (translateToUImage_mem center received v).2.1)
+    (aeval_mem_restrictWeightAtMost (fun v => (translateToUImage_mem center received v).2.1)
       (mem_restrictWeightAtMost_natCast_iff.mpr fun u hu => (hQ' u hu).1))
-    (bind₁_mem_restrictWeightAtMost (fun v => (translateToUImage_mem center received v).2.2)
+    (aeval_mem_restrictWeightAtMost (fun v => (translateToUImage_mem center received v).2.2)
       (mem_restrictWeightAtMost_natCast_iff.mpr fun u hu => (hQ' u hu).2.1))
   simp [Finsupp.weight_eq_sum]
 

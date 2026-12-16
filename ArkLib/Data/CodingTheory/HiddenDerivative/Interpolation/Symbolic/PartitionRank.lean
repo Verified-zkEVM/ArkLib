@@ -76,7 +76,7 @@ theorem localConstraintCoordinates_rank_le_of_derivative_weight {F : Type*} [Fie
   have hdim : Module.finrank F V = s.card := by
     rw [← Fintype.card_coe]
     exact Module.finrank_eq_card_basis b
-  rw [Matrix.rank_eq_finrank_span_cols]
+  rw [← Matrix.finrank_span_range_col]
   have hspan : Submodule.span F (Set.range M.col) ≤ V.map f := by
     apply Submodule.span_le.mpr
     rintro _ ⟨j, rfl⟩

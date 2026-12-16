@@ -543,7 +543,7 @@ theorem firstOrderOriginGradedSliceMatrix_mulVec_coeff
             exact heq.trans hcExp
           rw [hb]
           simp only [SourceColumn.polynomial, MvPolynomial.coeff_monomial]
-          simp [Ne.symm hne']
+          simp [hne']
         rw [hcoeff]
         simp
       · intro hqmem
@@ -579,7 +579,7 @@ theorem firstOrderOriginGradedSliceMatrix_mulVec_coeff
             exact heq.trans hcExp
           rw [hb]
           simp only [SourceColumn.polynomial, MvPolynomial.coeff_monomial]
-          simp [Ne.symm hne']
+          simp [hne']
         rw [hcoeff]
         simp
       rw [hlhs]

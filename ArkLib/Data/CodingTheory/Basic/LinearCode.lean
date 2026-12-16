@@ -528,18 +528,14 @@ lemma eq_fromRowGenMat_matrixFromBasis [Field F] (LC : LinearCode ι F) :
 /-- The rank of the generator matrix equals the dimension of the linear code. -/
 lemma rank_genMatrix_eq_dim [Field F] (LC : LinearCode ι F) :
     dim LC = (matrixFromBasis LC).rank := by
-  unfold dim
-  have h := Matrix.rank_eq_finrank_span_row (matrixFromBasis LC)
-  symm
-  erw [h]
-  have := congrArg (fun K : Submodule F (ι → F) => Module.finrank F ↥K) (eq_span_rows LC)
-  exact this.symm
+  rw [← Matrix.finrank_span_range_row]
+  exact congrArg (fun K : Submodule F (ι → F) => Module.finrank F ↥K) (eq_span_rows LC)
 
 /-- The dimension of the linear code given by a generator matrix is the rank of the matrix. -/
 lemma dim_fromRowGenMat {k n : ℕ} [Field F] {G : Matrix (Fin k) (Fin n) F} :
     dim (fromRowGenMat G) = G.rank := by
   unfold dim fromRowGenMat
-  rw [range_vecMulLinear, Matrix.rank_eq_finrank_span_row]
+  rw [range_vecMulLinear, Matrix.finrank_span_range_row]
 
 /-- Given a linear code of length `ι` and dimension `dim` over a field `F`, we define its `ι × dim`
 generator matrix as a matrix whose columns are an `F`-basis of the code. -/
@@ -550,7 +546,8 @@ omit [Fintype κ] in
 /-- The dimension of a linear code equals the rank of its associated generator matrix.
 -/
 lemma rank_eq_dim_fromColGenMat [CommRing F] {G : Matrix κ ι F} :
-    G.rank = dim (fromColGenMat G) := rfl
+    G.rank = dim (fromColGenMat G) :=
+  (Matrix.finrank_range_mulVecLin G).symm
 
 end
 

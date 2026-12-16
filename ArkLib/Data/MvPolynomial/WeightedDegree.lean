@@ -32,9 +32,9 @@ count.
 ## Main declarations
 
 * `restrictWeightedDegree`: the bounded-support submodule.
-* `weightedTotalDegree_bind₁_le` and `weightedTotalDegree_aeval_le`: substitution bounds with
+* `weightedTotalDegree_aeval_le` and `weightedTotalDegree_aeval_le_of_le`: substitution bounds with
   induced source weights.
-* `bind₁_mem_restrictWeightedDegree`: preservation under prescribed-weight substitution.
+* `aeval_mem_restrictWeightedDegree`: preservation under prescribed-weight substitution.
 * `polynomial_aeval_mem_restrictWeightedDegree_zero`: the weight-zero piece is closed under
   evaluating univariate polynomials.
 * `weightedTotalDegree_pderiv_le_sub`: a partial derivative in `X i` lowers the weighted total
@@ -226,11 +226,11 @@ theorem weightedTotalDegree_pow_le (w : σ → ℕ) (p : MvPolynomial σ R) (n :
           Nat.add_le_add_right ih _
         _ = (n + 1) * weightedTotalDegree w p := by rw [add_mul, one_mul]
 
-private theorem weightedTotalDegree_bind₁_monomial_le {τ : Type*} (v : τ → ℕ)
+private theorem weightedTotalDegree_aeval_monomial_le {τ : Type*} (v : τ → ℕ)
     (f : σ → MvPolynomial τ R) (m : σ →₀ ℕ) (r : R) :
-    weightedTotalDegree v (bind₁ f (monomial m r)) ≤
+    weightedTotalDegree v (aeval f (monomial m r)) ≤
       weight (fun i => weightedTotalDegree v (f i)) m := by
-  rw [bind₁_monomial]
+  rw [aeval_monomial, algebraMap_eq, Finsupp.prod]
   calc
     weightedTotalDegree v (C r * ∏ i ∈ m.support, f i ^ m i) ≤
         weightedTotalDegree v (C r) +
@@ -251,79 +251,53 @@ private theorem weightedTotalDegree_bind₁_monomial_le {τ : Type*} (v : τ →
 /-- Substitution cannot exceed the outer polynomial's weighted degree when each source variable is
 assigned the weighted total degree of its substituted polynomial. This induced-weight form has no
 positivity or nonzero hypotheses and includes zero polynomials and zero substitutions. -/
-theorem weightedTotalDegree_bind₁_le {τ : Type*} (v : τ → ℕ)
-    (f : σ → MvPolynomial τ R) (p : MvPolynomial σ R) :
-    weightedTotalDegree v (bind₁ f p) ≤
-      weightedTotalDegree (fun i => weightedTotalDegree v (f i)) p := by
-  conv_lhs => rw [p.as_sum, map_sum]
-  calc
-    weightedTotalDegree v (∑ m ∈ p.support, bind₁ f (monomial m (p.coeff m))) ≤
-        p.support.sup fun m => weightedTotalDegree v (bind₁ f (monomial m (p.coeff m))) :=
-      AddMonoidAlgebra.supDegree_sum_le
-    _ ≤ p.support.sup fun m => weight (fun i => weightedTotalDegree v (f i)) m :=
-      Finset.sup_mono_fun fun m _ =>
-        weightedTotalDegree_bind₁_monomial_le v f m (p.coeff m)
-    _ = weightedTotalDegree (fun i => weightedTotalDegree v (f i)) p := rfl
-
-/-- Prescribed-weight substitution bound: if the image of source variable `i` has target weighted
-degree at most `w i`, substitution does not increase the outer `w`-weighted total degree. -/
-theorem weightedTotalDegree_bind₁_le_of_le {τ : Type*} (w : σ → ℕ) (v : τ → ℕ)
-    (f : σ → MvPolynomial τ R) (p : MvPolynomial σ R)
-    (hf : ∀ i, weightedTotalDegree v (f i) ≤ w i) :
-    weightedTotalDegree v (bind₁ f p) ≤ weightedTotalDegree w p := by
-  refine (weightedTotalDegree_bind₁_le v f p).trans ?_
-  unfold weightedTotalDegree
-  exact Finset.sup_mono_fun fun m _ => Finsupp.sum_le_sum fun i _ =>
-    Nat.mul_le_mul_left (m i) (hf i)
-
-/-- The induced-weight substitution bound through the standard `MvPolynomial.aeval` spelling. -/
 theorem weightedTotalDegree_aeval_le {τ : Type*} (v : τ → ℕ)
     (f : σ → MvPolynomial τ R) (p : MvPolynomial σ R) :
     weightedTotalDegree v (aeval f p) ≤
       weightedTotalDegree (fun i => weightedTotalDegree v (f i)) p := by
-  rw [aeval_eq_bind₁]
-  exact weightedTotalDegree_bind₁_le v f p
+  conv_lhs => rw [p.as_sum, map_sum]
+  calc
+    weightedTotalDegree v (∑ m ∈ p.support, aeval f (monomial m (p.coeff m))) ≤
+        p.support.sup fun m => weightedTotalDegree v (aeval f (monomial m (p.coeff m))) :=
+      AddMonoidAlgebra.supDegree_sum_le
+    _ ≤ p.support.sup fun m => weight (fun i => weightedTotalDegree v (f i)) m :=
+      Finset.sup_mono_fun fun m _ =>
+        weightedTotalDegree_aeval_monomial_le v f m (p.coeff m)
+    _ = weightedTotalDegree (fun i => weightedTotalDegree v (f i)) p := rfl
 
-/-- The prescribed-weight substitution bound through the standard `MvPolynomial.aeval`
-spelling. -/
+/-- Prescribed-weight substitution bound: if the image of source variable `i` has target weighted
+degree at most `w i`, substitution does not increase the outer `w`-weighted total degree. -/
 theorem weightedTotalDegree_aeval_le_of_le {τ : Type*} (w : σ → ℕ) (v : τ → ℕ)
     (f : σ → MvPolynomial τ R) (p : MvPolynomial σ R)
     (hf : ∀ i, weightedTotalDegree v (f i) ≤ w i) :
     weightedTotalDegree v (aeval f p) ≤ weightedTotalDegree w p := by
-  rw [aeval_eq_bind₁]
-  exact weightedTotalDegree_bind₁_le_of_le w v f p hf
+  refine (weightedTotalDegree_aeval_le v f p).trans ?_
+  unfold weightedTotalDegree
+  exact Finset.sup_mono_fun fun m _ => Finsupp.sum_le_sum fun i _ =>
+    Nat.mul_le_mul_left (m i) (hf i)
 
 /-- The prescribed-weight substitution bound, phrased as preservation of bounded-support
 submodules. -/
-theorem bind₁_mem_restrictWeightedDegree {τ : Type*} {w : σ → ℕ} {v : τ → ℕ} {d : ℕ}
-    {f : σ → MvPolynomial τ R} {p : MvPolynomial σ R}
-    (hf : ∀ i, f i ∈ restrictWeightedDegree (R := R) v (w i))
-    (hp : p ∈ restrictWeightedDegree (R := R) w d) :
-    bind₁ f p ∈ restrictWeightedDegree (R := R) v d := by
-  rw [mem_restrictWeightedDegree_iff_weightedTotalDegree_le] at hp ⊢
-  exact (weightedTotalDegree_bind₁_le_of_le w v f p fun i =>
-    mem_restrictWeightedDegree_iff_weightedTotalDegree_le.mp (hf i)).trans hp
-
-/-- The same substitution bound through the standard `MvPolynomial.aeval` spelling. -/
 theorem aeval_mem_restrictWeightedDegree {τ : Type*} {w : σ → ℕ} {v : τ → ℕ} {d : ℕ}
     {f : σ → MvPolynomial τ R} {p : MvPolynomial σ R}
     (hf : ∀ i, f i ∈ restrictWeightedDegree (R := R) v (w i))
     (hp : p ∈ restrictWeightedDegree (R := R) w d) :
     aeval f p ∈ restrictWeightedDegree (R := R) v d := by
-  rw [aeval_eq_bind₁]
-  exact bind₁_mem_restrictWeightedDegree hf hp
+  rw [mem_restrictWeightedDegree_iff_weightedTotalDegree_le] at hp ⊢
+  exact (weightedTotalDegree_aeval_le_of_le w v f p fun i =>
+    mem_restrictWeightedDegree_iff_weightedTotalDegree_le.mp (hf i)).trans hp
 
 /-- Bounded substitutions compose: applying a `w`-to-`v` substitution followed by a
 `v`-to-`u` substitution preserves the original bound. -/
-theorem bind₁_comp_mem_restrictWeightedDegree {τ υ : Type*}
+theorem aeval_comp_mem_restrictWeightedDegree {τ υ : Type*}
     {w : σ → ℕ} {v : τ → ℕ} {u : υ → ℕ} {d : ℕ}
     {f : σ → MvPolynomial τ R} {g : τ → MvPolynomial υ R} {p : MvPolynomial σ R}
     (hf : ∀ i, f i ∈ restrictWeightedDegree (R := R) v (w i))
     (hg : ∀ j, g j ∈ restrictWeightedDegree (R := R) u (v j))
     (hp : p ∈ restrictWeightedDegree (R := R) w d) :
-    bind₁ (fun i => bind₁ g (f i)) p ∈ restrictWeightedDegree (R := R) u d := by
-  rw [← bind₁_bind₁]
-  exact bind₁_mem_restrictWeightedDegree hg (bind₁_mem_restrictWeightedDegree hf hp)
+    aeval (fun i => aeval g (f i)) p ∈ restrictWeightedDegree (R := R) u d := by
+  rw [← comp_aeval_apply]
+  exact aeval_mem_restrictWeightedDegree hg (aeval_mem_restrictWeightedDegree hf hp)
 
 /-! ### Partial derivatives -/
 

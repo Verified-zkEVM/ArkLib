@@ -107,7 +107,7 @@ theorem eval_affineMultiplier (α : Fin (k + 1) → F) (x : Fin k → F) :
 @[simp]
 theorem coeff_zero_affineMultiplier (α : Fin (k + 1) → F) :
     (affineMultiplier α).coeff 0 = α 0 := by
-  simp [affineMultiplier, coeff_C, coeff_X]
+  simp [affineMultiplier, coeff_C, coeff_X, eq_comm (a := (0 : Fin k →₀ ℕ))]
 
 /-- The coefficient of `Xᵢ` in the multiplier is `αᵢ₊₁`. -/
 @[simp]

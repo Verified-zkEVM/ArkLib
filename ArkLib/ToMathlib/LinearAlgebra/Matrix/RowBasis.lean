@@ -142,7 +142,7 @@ theorem mulVec_injective_iff_exists_det_submatrix_ne_zero {m n : Type*} [Finite 
   constructor
   · intro h
     have hrank : A.rank = Fintype.card n := by
-      rw [Matrix.rank, LinearMap.finrank_range_of_inj (by rwa [coe_mulVecLin]),
+      rw [← finrank_range_mulVecLin, LinearMap.finrank_range_of_inj (by rwa [coe_mulVecLin]),
         Module.finrank_fintype_fun_eq_card]
     obtain ⟨rows, hli, -⟩ := A.exists_rows_linearIndependent_span_eq
     let e : n ≃ Fin A.rank := Fintype.equivFinOfCardEq hrank.symm

@@ -58,7 +58,7 @@ theorem rank_submatrix_eq_of_ne_zero_mem_range {K : Type*} [Field K] (M : Matrix
   have h₁ := LinearMap.finrank_range_add_finrank_ker (M.submatrix r id).mulVecLin
   have h₂ := LinearMap.finrank_range_add_finrank_ker M.mulVecLin
   rw [hker] at h₁
-  rw [rank, rank]
+  rw [← finrank_range_mulVecLin, ← finrank_range_mulVecLin]
   omega
 
 end Matrix

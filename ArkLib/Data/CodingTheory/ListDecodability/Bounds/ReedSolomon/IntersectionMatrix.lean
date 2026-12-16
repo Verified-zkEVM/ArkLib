@@ -278,8 +278,7 @@ theorem degreeOf_det_submatrix_le (ρ : Fin s × Fin k → IntersectionRow H) (i
         intro d hd
         rw [Finset.mem_singleton.1 (MvPolynomial.support_monomial_subset hd),
           Finsupp.single_apply]
-        split_ifs
-        omega
+        split_ifs <;> omega
       · rw [MvPolynomial.degreeOf_X_pow_of_ne _ (Ne.symm hri)]
     rw [intersectionMatrix_apply]
     refine (MvPolynomial.degreeOf_sub_le _ _ _).trans (max_le ?_ ?_) <;>

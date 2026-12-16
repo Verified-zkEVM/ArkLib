@@ -24,7 +24,7 @@ translate `X = center + T`, `Y₀ = received + T U` and reduce modulo `T^m`
 part (`enlargedLocalConstraintMap`). The reduction modulo `T^m` before the rewrite does not
 change the result, because the rewrite sends every generator of `T`-weight `t` to a polynomial
 of contact order at least `t`. This is an instance of
-`MvPolynomial.weightedTruncation_bind₁_weightedTruncation`. The factorization is what the local
+`MvPolynomial.weightedTruncation_aeval_weightedTruncation`. The factorization is what the local
 rank bounds in `Interpolation/Local/Rank.lean` use: every local constraint map on the exact
 interpolation space factors through one fixed linear map.
 
@@ -238,7 +238,7 @@ theorem rewriteUToEImage_mem_restrictWeightedOrder (v : LocalVariable d) :
 @[simp]
 theorem enlargedLocalConstraintMap_truncateLocalT (m : ℕ) (F : LocalPolynomial R d) :
     enlargedLocalConstraintMap m (truncateLocalT m F) = enlargedLocalConstraintMap (R := R) m F :=
-  weightedTruncation_bind₁_weightedTruncation rewriteUToEImage_mem_restrictWeightedOrder m F
+  weightedTruncation_aeval_weightedTruncation rewriteUToEImage_mem_restrictWeightedOrder m F
 
 /-- The point-dependent local constraint map factors through the point-independent enlarged
 map. -/

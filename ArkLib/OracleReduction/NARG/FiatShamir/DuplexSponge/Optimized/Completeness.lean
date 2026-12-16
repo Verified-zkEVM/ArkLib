@@ -126,7 +126,8 @@ private theorem remainingProverMessages_zero (P : Prover oSpec StmtIn WitIn Bool
 
 private theorem proverMessageEnd_le (i : Fin (n + 1))
     (h : ∀ k : pSpec.MessageIdx, k.1.val < i.val) : proverMessageEnd pSpec ≤ i := by
-  exact Finset.sup_le fun k _ => Nat.succ_le_of_lt (h k)
+  change Finset.univ.sup (fun j : pSpec.MessageIdx => j.1.val + 1) ≤ i.val
+  exact Finset.sup_le fun k _ => h k
 
 private theorem run_bind_congr {α β : Type} {mx my : StateT σ ProbComp α}
     {f g : α → StateT σ ProbComp β}

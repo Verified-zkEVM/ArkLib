@@ -634,7 +634,7 @@ private theorem iterated_folding_reflects_balls_aux [SampleableType F] (k : ℕ)
               (Set.image (fun u ↦ iteratedFoldWord ω u k y)
                 (Λ𞁒(code (ω : Fin (2 ^ n) ↪ F) (2 ^ d), b + 1 + k, ω, f, δ))) := by
           rw [← Set.image_comp, show b + (k + 1) = b + 1 + k by omega]
-          exact Set.image_congr' (fun u => hfold u)
+          exact Set.image_congr' rfl hfold
         intro hcon
         apply hx
         rw [himg, ← hy, ← hcon, hfold f, hsub]

@@ -115,8 +115,12 @@ private lemma aeval_substFun_mem {gg : F⦃≤ 1⦄[X (Fin n)]}
   induction m with
   | zero =>
     intro hm β
-    have : (substFun (n := n) 0 β) = MvPolynomial.X := by aesop
-    aesop
+    have hsubst : substFun (n := n) 0 β = MvPolynomial.X := by aesop
+    have hself : MvPolynomial.aeval (substFun (n := n) 0 β) gg.1 = gg.1 := by
+      rw [hsubst]
+      exact MvPolynomial.aeval_X_left_apply _
+    rw [hself]
+    exact gg.2
   | succ m ih =>
     intro hm β
     have : NeZero (n - m) := ⟨by omega⟩
@@ -152,7 +156,11 @@ theorem iteratedFoldWord_eq_evalOnPoints_powAlgHom [FoldingContext k d n]
   induction k with
   | zero =>
     intro _ α
-    have : substFun (n := d) 0 α = MvPolynomial.X := by aesop
+    have hsubst : substFun (n := d) 0 α = MvPolynomial.X := by aesop
+    have hself : MvPolynomial.aeval (substFun (n := d) 0 α) g.1 = g.1 := by
+      rw [hsubst]
+      exact MvPolynomial.aeval_X_left_apply _
+    rw [hself]
     aesop
   | succ k ih =>
     intro hk' α

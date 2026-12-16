@@ -12,6 +12,7 @@ public import ArkLib.Data.Polynomial.SymbolicInterpolationSupport
 public import ArkLib.ToMathlib.Polynomial.RootMultiplicity
 public import Mathlib.LinearAlgebra.Dimension.Finrank
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
+public import Mathlib.RingTheory.MvPolynomial.Tower
 
 /-!
 # Trivariate interpolation along multiplier curves
@@ -222,7 +223,8 @@ private theorem exists_affineShift_support_le (domain : ι ↪ F) (f g : ι → 
   set Q := embed c with hQ
   have hcoeff : ∀ e, Q.coeff e = ∑ k : S, c k * if affineExponent k.1 = e then 1 else 0 := by
     intro e
-    simp [Q, embed, Fintype.linearCombination_apply, MvPolynomial.coeff_monomial]
+    simp [Q, embed, Fintype.linearCombination_apply, MvPolynomial.coeff_monomial,
+      eq_comm (a := e)]
   -- Every monomial of `Q` comes from the support.
   have hsupp : ∀ e ∈ Q.support, ∃ k ∈ S, affineExponent k = e := by
     intro e he

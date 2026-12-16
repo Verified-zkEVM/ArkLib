@@ -187,9 +187,9 @@ private theorem measurePreserving_suffixSumEquiv (n : ℕ) :
     MeasurePreserving (suffixSumEquiv n) volume volume := by
   refine ⟨(suffixSumEquiv n).measurable, ?_⟩
   have hdet : (suffixSumMatrix n).det ≠ 0 := by rw [det_suffixSumMatrix]; exact one_ne_zero
-  have hfun : ⇑(suffixSumEquiv n) = ⇑(Matrix.toLin' (suffixSumMatrix n)) := by
+  have hfun : ⇑(suffixSumEquiv n) = ⇑(suffixSumMatrix n).mulVecLin := by
     funext u
-    rw [suffixSumEquiv_apply, Matrix.toLin'_apply]
+    rw [suffixSumEquiv_apply, Matrix.mulVecLin_apply]
     funext i
     rw [suffixSumMatrix_mulVec]
   rw [hfun, Real.map_matrix_volume_pi_eq_smul_volume_pi hdet, det_suffixSumMatrix]

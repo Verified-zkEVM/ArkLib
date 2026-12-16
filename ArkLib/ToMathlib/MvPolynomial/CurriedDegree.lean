@@ -54,13 +54,13 @@ theorem coeff_coeff_sumAlgEquiv (p : MvPolynomial (S₁ ⊕ S₂) R) (k : S₁ �
   induction p using MvPolynomial.induction_on' with
   | monomial j a =>
     rw [sumAlgEquiv_monomial, coeff_monomial, coeff_monomial]
-    by_cases h : j = k
+    by_cases h : k = j
     · subst h
       simp
-    · have hne : ¬((Finsupp.sumFinsuppAddEquivProdFinsupp j).1 =
-          (Finsupp.sumFinsuppAddEquivProdFinsupp k).1 ∧
-          (Finsupp.sumFinsuppAddEquivProdFinsupp j).2 =
-            (Finsupp.sumFinsuppAddEquivProdFinsupp k).2) := by
+    · have hne : ¬((Finsupp.sumFinsuppAddEquivProdFinsupp k).1 =
+          (Finsupp.sumFinsuppAddEquivProdFinsupp j).1 ∧
+          (Finsupp.sumFinsuppAddEquivProdFinsupp k).2 =
+            (Finsupp.sumFinsuppAddEquivProdFinsupp j).2) := by
         rintro ⟨h1, h2⟩
         exact h (Finsupp.sumFinsuppAddEquivProdFinsupp.injective (Prod.ext h1 h2))
       rw [ite_eq_right_iff.mpr fun h' ↦ absurd h' h]

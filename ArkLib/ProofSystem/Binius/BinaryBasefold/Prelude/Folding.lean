@@ -78,7 +78,8 @@ lemma butterflyMatrix_zero_apply (z₀ z₁ : L) :
 lemma butterflyMatrix_det_ne_zero [NoZeroDivisors L] (n : ℕ) (z₀ z₁ : L) (h_ne : z₀ ≠ z₁) :
     (butterflyMatrix (n := n) z₀ z₁).det ≠ 0 := by
   have : Nontrivial L := ⟨⟨z₀, z₁, h_ne⟩⟩
-  rw [butterflyMatrix, reindexSquareMatrix, Matrix.det_reindex_self,
+  simp only [butterflyMatrix, reindexSquareMatrix]
+  rw [Matrix.det_reindex_self,
     from4Blocks_eq_fromBlocks, Matrix.det_reindex_self, one_smul, Matrix.det_fromBlocks_one₂₂]
   simp [Matrix.smul_one_eq_diagonal, Matrix.det_diagonal, sub_ne_zero_of_ne h_ne.symm]
 

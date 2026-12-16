@@ -165,7 +165,7 @@ variable {k : Type*} [Field k] [Field E] [Algebra k E]
 zero locus of `I.comap (monomialMap k S)` exactly when `x` lies on the zero locus of `I`. -/
 theorem monomialPoint_mem_zeroLocus_comap_iff {S : Set (τ →₀ ℕ)}
     (hS : ∀ i, Finsupp.single i 1 ∈ S) (I : Ideal (MvPolynomial τ k)) (x : τ → E) :
-    monomialPoint S x ∈ zeroLocus E (I.comap (monomialMap k S)) ↔ x ∈ zeroLocus E I := by
+    monomialPoint S x ∈ zeroLocus E (I.comap (RingHomClass.toRingHom (monomialMap k S))) ↔ x ∈ zeroLocus E I := by
   simp only [mem_zeroLocus_iff, Ideal.mem_comap, aeval_monomialPoint]
   refine ⟨fun h p hp ↦ ?_, fun h P hP ↦ h _ hP⟩
   obtain ⟨P, rfl⟩ := monomialMap_surjective hS p
@@ -176,15 +176,16 @@ of `monomialMap k S` is `monomialPoint S x` for the point `x` of its coordinates
 `Finsupp.single i 1`. -/
 theorem exists_monomialPoint_eq_of_mem_zeroLocus_ker {S : Set (τ →₀ ℕ)}
     (hS : ∀ i, Finsupp.single i 1 ∈ S) {z : S → E}
-    (hz : z ∈ zeroLocus E (RingHom.ker (monomialMap k S))) :
+    (hz : z ∈ zeroLocus E (RingHom.ker (RingHomClass.toRingHom (monomialMap k S)))) :
     ∃ x : τ → E, monomialPoint S x = z := by
   refine ⟨fun i ↦ z ⟨_, hS i⟩, funext fun m ↦ ?_⟩
   let P : MvPolynomial S k := m.1.prod fun i e ↦ X ⟨_, hS i⟩ ^ e
   have hP : monomialMap k S P = monomial m.1 1 := by
     simp only [P, Finsupp.prod, map_prod, map_pow, monomialMap_X_single, monomial_eq, C_1,
       one_mul]
-  have hker : X m - P ∈ RingHom.ker (monomialMap k S) := by
-    rw [RingHom.mem_ker, map_sub, monomialMap_X, hP, sub_self]
+  have hker : X m - P ∈ RingHom.ker (RingHomClass.toRingHom (monomialMap k S)) := by
+    change monomialMap k S (X m - P) = 0
+    rw [map_sub, monomialMap_X, hP, sub_self]
   have hzm := hz _ hker
   rw [map_sub, aeval_X, sub_eq_zero] at hzm
   rw [hzm, monomialPoint_apply]

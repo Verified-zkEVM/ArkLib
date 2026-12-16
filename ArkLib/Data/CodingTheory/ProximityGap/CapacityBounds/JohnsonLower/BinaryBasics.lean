@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Data.CodingTheory.ListDecodability.Bounds.KKH26
 public import Mathlib.Algebra.Algebra.ZMod
+public import Mathlib.Algebra.Module.LinearMap.DivisionRing
 public import Mathlib.FieldTheory.Finite.Basic
 
 /-!

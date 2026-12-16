@@ -91,7 +91,7 @@ theorem optionEquivLeft_universalTaylorJet (K j : ℕ) :
   intro l _
   by_cases hj : j ≤ l.val
   · simp only [hj, ↓reduceIte, Finsupp.add_apply, Finsupp.single_apply,
-      Option.some_ne_none, zero_add, Finsupp.some_add,
+      reduceCtorEq, zero_add, Finsupp.some_add,
       Finsupp.some_single_some, Finsupp.some_single_none, add_zero]
     congr 1
     rw [← C_mul_X_eq_monomial, map_natCast]
@@ -106,13 +106,13 @@ abbrev taylorWeight (K r : ℕ) : Option (Fin K) → ℕ :=
 exponent. The monomial `c_l ξ ^ (l - j)` has weight `l - r ≤ l - j`. -/
 theorem universalTaylorJet_mem_supportWeightLE (K j r : ℕ) (hj : j ≤ r) :
     universalTaylorJet (F := F) K j ∈ supportWeightLE
-      (Finsupp.weight (taylorWeight K r)) (Finsupp.applyAddHom none) := by
+      (Finsupp.weight (taylorWeight K r)) (FunLike.evalAddMonoidHom (Option (Fin K) →₀ ℕ) none) := by
   classical
   apply Subalgebra.sum_mem
   intro l _
   apply monomial_mem_supportWeightLE
   simp only [map_add, Finsupp.weight_single, one_smul, Option.elim_some,
-    Option.elim_none, smul_zero, add_zero, Finsupp.applyAddHom_apply,
+    Option.elim_none, smul_zero, add_zero, FunLike.evalAddMonoidHom_apply,
     Finsupp.single_apply, Option.some_ne_none, ↓reduceIte, zero_add]
   omega
 
@@ -129,7 +129,7 @@ generator satisfies the inequality and it is preserved by products and sums. -/
 theorem universalTaylorResidual_mem_supportWeightLE {r : ℕ} (K : ℕ) (center : F)
     (Q : DifferentialPolynomial F r) :
     universalTaylorResidual K center Q ∈ supportWeightLE
-      (Finsupp.weight (taylorWeight K r)) (Finsupp.applyAddHom none) := by
+      (Finsupp.weight (taylorWeight K r)) (FunLike.evalAddMonoidHom (Option (Fin K) →₀ ℕ) none) := by
   apply aeval_mem_supportWeightLE
   intro i
   cases i with

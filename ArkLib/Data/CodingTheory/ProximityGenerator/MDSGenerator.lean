@@ -161,7 +161,8 @@ lemma card_filter_dotProduct_eq_zero_le_of_isMDSGenerator {S : Type} [Fintype S]
     (Finset.univ.filter fun x => G x ⬝ᵥ v = 0).card ≤ Fintype.card ℓ - 1 := by
   have hinj : Function.Injective (M_G G).mulVec :=
     Matrix.mulVec_injective_iff.mpr <| linearIndependent_iff_card_eq_finrank_span.mpr <| by
-      rw [Set.finrank, ← Matrix.rank_eq_finrank_span_cols]; exact hdim.symm
+      rw [Set.finrank, Matrix.finrank_span_range_col, rank_eq_dim_fromColGenMat]
+      exact hdim.symm
   have hne : (M_G G).mulVec v ≠ 0 := fun h => hv (hinj (h.trans (Matrix.mulVec_zero _).symm))
   have hdist : Code.dist (LinearCode.fromColGenMat (M_G G)).carrier
       = Fintype.card S - Fintype.card ℓ + 1 := by rw [← hdim]; exact hG

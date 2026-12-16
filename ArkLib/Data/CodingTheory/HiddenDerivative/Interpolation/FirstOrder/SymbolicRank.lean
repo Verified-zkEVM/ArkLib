@@ -81,7 +81,8 @@ theorem rank_firstOrderLocalConstraintMatrix_le {F : Type*} [Field F]
       map_localConstraintAt]
     simp [monomial, SourceColumn.polynomial, mul_comm]
   let _ : Module.Finite K V := Module.Finite.of_basis (firstOrderSpaceBasis K D A m M μ)
-  change Module.finrank K mat.mulVecLin.range ≤ _
+  change mat.rank ≤ _
+  rw [← Matrix.finrank_range_mulVecLin]
   rw [hfactor]
   apply (LinearMap.finrank_range_comp_le_left (coefficients ∘ₗ constraint) assemble).trans
   rw [LinearMap.range_comp]

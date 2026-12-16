@@ -125,7 +125,7 @@ theorem awayPresentation_surjective : Function.Surjective (awayPresentation I s)
 /-- The kernel of the presentation: `MvPolynomial (Option σ) R` modulo this ideal is the
 localization (`awayPresentationEquiv`). -/
 def awayPresentationIdeal : Ideal (MvPolynomial (Option σ) R) :=
-  RingHom.ker (awayPresentation I s)
+  RingHom.ker (RingHomClass.toRingHom (awayPresentation I s))
 
 /-- Membership in the presentation ideal is vanishing under the presentation. -/
 theorem mem_awayPresentationIdeal {p : MvPolynomial (Option σ) R} :
@@ -352,10 +352,10 @@ theorem natDegree_affineHilbertPolynomial_le_of_away_range
       algebraMap (MvPolynomial σ k ⧸ P) (Localization.Away (Ideal.Quotient.mk P u))
         (Ideal.Quotient.mk P p) ∈ Set.range Φ)
     {d : ℕ}
-    (hbound : (affineHilbertPolynomial (RingHom.ker Φ.toRingHom)).natDegree ≤ d) :
+    (hbound : (affineHilbertPolynomial (RingHom.ker (RingHomClass.toRingHom Φ))).natDegree ≤ d) :
     (affineHilbertPolynomial P).natDegree ≤ d := by
   classical
-  let J := RingHom.ker Φ.toRingHom
+  let J := RingHom.ker (RingHomClass.toRingHom Φ)
   let L := Localization.Away (Ideal.Quotient.mk P u)
   obtain ⟨t, ht⟩ := hrange u
   let qΦ : (MvPolynomial κ k ⧸ J) →ₐ[k] L :=

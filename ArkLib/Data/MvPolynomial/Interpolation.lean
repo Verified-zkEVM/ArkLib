@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import Mathlib.LinearAlgebra.Lagrange
+public import Mathlib.Algebra.MvPolynomial.CommRing
 public import Mathlib.Algebra.MvPolynomial.SchwartzZippel
 public import ArkLib.Data.MvPolynomial.Degrees
 public import ArkLib.Data.MvPolynomial.NestedEvaluationTree

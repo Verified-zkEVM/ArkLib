@@ -335,7 +335,7 @@ example : (affineHilbertPolynomial (⊥ : Ideal R₁)).natDegree ≤ 1 := by
     obtain ⟨q, hq⟩ := awayPresentation_surjective P s
       (algebraMap (R₁ ⧸ P) L (Ideal.Quotient.mk P p))
     exact ⟨q, hq⟩
-  have hbound : (affineHilbertPolynomial (RingHom.ker Φ.toRingHom)).natDegree ≤ 1 := by
+  have hbound : (affineHilbertPolynomial (RingHom.ker (RingHomClass.toRingHom Φ))).natDegree ≤ 1 := by
     change (affineHilbertPolynomial (awayPresentationIdeal P s)).natDegree ≤ 1
     calc
       _ ≤ (affineHilbertPolynomial P).natDegree :=

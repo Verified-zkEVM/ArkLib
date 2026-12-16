@@ -139,7 +139,7 @@ theorem exhibitedKernelFactor_ne_zero [Nontrivial R] (d r h : ℕ) :
 /-- Multiplication by `T^r (U - localJetSum d)^h` is injective. -/
 theorem exhibitedKernelMultiplier_injective (d r h : ℕ) :
     Function.Injective (exhibitedKernelMultiplier (R := R) d r h) := by
-  let ψ : LocalPolynomial R d →ₐ[R] LocalPolynomial R d := bind₁ fun v ↦
+  let ψ : LocalPolynomial R d →ₐ[R] LocalPolynomial R d := aeval fun v ↦
     match v with
     | none => X (localT d)
     | some none => X (localU d) - localJetSum d

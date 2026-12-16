@@ -314,7 +314,7 @@ degree. -/
 theorem natDegree_affineHilbertPolynomial_comap_of_surjective [Finite σ] [Finite τ]
     (f : MvPolynomial τ k →ₐ[k] MvPolynomial σ k) (hf : Function.Surjective f)
     (I : Ideal (MvPolynomial σ k)) :
-    (affineHilbertPolynomial (I.comap f)).natDegree = (affineHilbertPolynomial I).natDegree :=
+    (affineHilbertPolynomial (I.comap (RingHomClass.toRingHom f))).natDegree = (affineHilbertPolynomial I).natDegree :=
   (natDegree_affineHilbertPolynomial_eq_of_finite_of_injective (Ideal.quotientMapₐ I f le_rfl)
     (AlgHom.Finite.of_surjective _ (Ideal.quotientMap_surjective (H := le_rfl) hf))
     Ideal.quotientMap_injective).symm

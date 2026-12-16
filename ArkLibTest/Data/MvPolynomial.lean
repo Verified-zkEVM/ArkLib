@@ -120,10 +120,10 @@ example : (X 0 * X 1 : MvPolynomial (Fin 2) ℚ) ∈ restrictWeightAtMost ![(-1 
     (X_mem_restrictWeightAtMost (R := ℚ) ![(-1 : ℤ), 1] (a := -1) 0 le_rfl)
     (X_mem_restrictWeightAtMost (R := ℚ) ![(-1 : ℤ), 1] (a := 1) 1 le_rfl)
 
-example : bind₁ (fun _ : Unit => (X () : MvPolynomial Unit ℚ))
+example : aeval (fun _ : Unit => (X () : MvPolynomial Unit ℚ))
     (X () ^ 2 : MvPolynomial Unit ℚ) ∈
       restrictWeightedOrder (R := ℚ) (fun _ : Unit => 1) 2 := by
-  apply bind₁_mem_restrictWeightedOrder
+  apply aeval_mem_restrictWeightedOrder
   · intro i
     exact X_mem_restrictWeightedOrder (R := ℚ) (fun _ : Unit => 1) i le_rfl
   · exact pow_mem_restrictWeightedOrder
@@ -155,11 +155,11 @@ example : degreeOf 0 (X 0 ^ 2 : MvPolynomial (Fin 2) ℚ) ≤ 2 ∧
   exact ⟨degreeOf_le_div_of_mem_restrictWeightAtMost hmem (by norm_num), hmem⟩
 
 example :
-    (bind₁ ![(X 0 * X 1 : MvPolynomial (Fin 2) ℚ), X 0 ^ 2] (X 0 * X 1)).IsWeightedHomogeneous
+    (aeval ![(X 0 * X 1 : MvPolynomial (Fin 2) ℚ), X 0 ^ 2] (X 0 * X 1)).IsWeightedHomogeneous
       (fun _ ↦ (1 : ℕ)) 4 := by
   have hφ : (X 0 * X 1 : MvPolynomial (Fin 2) ℚ).IsWeightedHomogeneous (fun _ ↦ (2 : ℕ)) 4 :=
     (isWeightedHomogeneous_X ℚ _ 0).mul (isWeightedHomogeneous_X ℚ _ 1)
-  refine hφ.bind₁ fun i => ?_
+  refine hφ.aeval fun i => ?_
   fin_cases i
   · exact (isWeightedHomogeneous_X ℚ _ 0).mul (isWeightedHomogeneous_X ℚ _ 1)
   · exact (isWeightedHomogeneous_X ℚ _ 0).pow 2
@@ -171,11 +171,11 @@ example : (filterSupport (fun e : Fin 2 →₀ ℕ => 0 < e 0)
   exact ((((hX 0).pow 2).add ((hX 0).mul (hX 1))).add ((hX 1).pow 2)).filterSupport _
 
 example : weightedTruncation (fun _ : Unit ↦ 1) 3
-    (bind₁ (fun _ : Unit ↦ X () ^ 2)
+    (aeval (fun _ : Unit ↦ X () ^ 2)
       (weightedTruncation (fun _ : Unit ↦ 2) 3 (X () : MvPolynomial Unit ℚ))) =
     weightedTruncation (fun _ : Unit ↦ 1) 3
-      (bind₁ (fun _ : Unit ↦ X () ^ 2) (X () : MvPolynomial Unit ℚ)) := by
-  exact weightedTruncation_bind₁_weightedTruncation
+      (aeval (fun _ : Unit ↦ X () ^ 2) (X () : MvPolynomial Unit ℚ)) := by
+  exact weightedTruncation_aeval_weightedTruncation
     (fun _ ↦ pow_mem_restrictWeightedOrder
       (X_mem_restrictWeightedOrder (R := ℚ) (fun _ : Unit ↦ 1) () le_rfl) 2) 3 (X ())
 

@@ -134,13 +134,13 @@ theorem exponent_ofExponent (u : JetVariable d →₀ ℕ) :
         intro h
         have := congrArg Fin.val h
         simp at this), zero_add]
-      change Finsupp.applyAddHom (some j.succ)
+      change FunLike.evalAddMonoidHom (Option (Fin (d + 1)) →₀ ℕ) (some j.succ)
         (∑ k : Fin d, Finsupp.single (some k.succ) (u (some k.succ))) = _
       rw [map_sum]
       calc
-        ∑ k : Fin d, Finsupp.applyAddHom (some j.succ)
+        ∑ k : Fin d, FunLike.evalAddMonoidHom (Option (Fin (d + 1)) →₀ ℕ) (some j.succ)
             (Finsupp.single (some k.succ) (u (some k.succ))) =
-            Finsupp.applyAddHom (some j.succ)
+            FunLike.evalAddMonoidHom (Option (Fin (d + 1)) →₀ ℕ) (some j.succ)
               (Finsupp.single (some j.succ) (u (some j.succ))) := by
           apply Fintype.sum_eq_single j
           intro k hkj
@@ -211,7 +211,7 @@ theorem coeff_interpolant {columns : κ → SourceColumn d} (hcolumns : Function
   · simp
   · intro k _ hkj
     rw [coeff_monomial, ite_eq_right_iff]
-    exact fun h => absurd (hcolumns (exponent_injective h)) hkj
+    exact fun h => absurd (hcolumns (exponent_injective h)).symm hkj
   · simp
 
 /-- Source columns preserve coefficient height at every derivative order. -/

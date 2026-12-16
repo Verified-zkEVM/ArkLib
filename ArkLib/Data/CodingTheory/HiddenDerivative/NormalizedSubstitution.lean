@@ -55,7 +55,7 @@ def normalizeErrorImage (d : ℕ) : LocalVariable d → LocalPolynomial R d
 
 /-- Rescale the error variable by `E ↦ T^d E`, fixing `T` and every visible jet. -/
 def normalizeError (d : ℕ) : LocalPolynomial R d →ₐ[R] LocalPolynomial R d :=
-  bind₁ (normalizeErrorImage d)
+  aeval (normalizeErrorImage d)
 
 /-- `normalizeError` fixes `T`. -/
 @[simp]
@@ -91,7 +91,7 @@ def normalizedLocalImage (d : ℕ) (center received : R) : JetVariable d → Loc
 `T^(d+1) E`. -/
 def normalizedLocalSubstitution (d : ℕ) (center received : R) :
     DifferentialPolynomial R d →ₐ[R] LocalPolynomial R d :=
-  bind₁ (normalizedLocalImage d center received)
+  aeval (normalizedLocalImage d center received)
 
 /-- The normalized substitution sends `X` to `center + T`. -/
 @[simp]

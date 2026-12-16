@@ -70,19 +70,19 @@ variable {R τ : Type*} [CommSemiring R]
 
 /-- Substitute `X i ^ q i` for each variable `X i`. -/
 def variablePowerSubstitution (q : τ → ℕ) : MvPolynomial τ R →ₐ[R] MvPolynomial τ R :=
-  bind₁ fun i ↦ X i ^ q i
+  aeval fun i ↦ X i ^ q i
 
 /-- `variablePowerSubstitution q` sends `X i` to `X i ^ q i`. -/
 @[simp]
 theorem variablePowerSubstitution_X (q : τ → ℕ) (i : τ) :
     variablePowerSubstitution q (X i : MvPolynomial τ R) = X i ^ q i :=
-  bind₁_X_right _ i
+  aeval_X _ i
 
 /-- Variable power substitutions compose by multiplying their exponents pointwise. -/
 theorem variablePowerSubstitution_comp (q r : τ → ℕ) (G : MvPolynomial τ R) :
     variablePowerSubstitution q (variablePowerSubstitution r G) =
       variablePowerSubstitution (fun i ↦ q i * r i) G := by
-  simp only [variablePowerSubstitution, bind₁_bind₁, map_pow, bind₁_X_right, pow_mul]
+  simp only [variablePowerSubstitution, comp_aeval_apply, map_pow, aeval_X, pow_mul]
 
 /-- Substituting the same power `X i ^ s` into every variable is `MvPolynomial.expand s`. -/
 theorem variablePowerSubstitution_const (s : ℕ) (G : MvPolynomial τ R) :

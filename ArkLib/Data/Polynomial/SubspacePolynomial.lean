@@ -165,7 +165,7 @@ theorem isTwoLinearized_X : IsTwoLinearized (X : F[X]) := by
   intro j hj
   rw [coeff_X] at hj
   split_ifs at hj with h
-  · exact ⟨0, by rw [← h, pow_zero]⟩
+  · exact ⟨0, by rw [h, pow_zero]⟩
   · exact absurd rfl hj
 
 /-- A `2`-linearized polynomial is additive in characteristic `2`: `P (X - b) = P - P b`. -/

@@ -386,7 +386,9 @@ def extractProgram (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F) (q : C
   let zs ← scanProgram ω s hs d w α q
   let p ← Arithmetic.interpolateNodal (zs.val.map fun z => ω z).toArray
     (zs.val.map fun z => w 0 (ω z)).toArray zs.val.length
-  pure ⟨p.val, by rw [p.property, extractPolynomial, profileArithmetic_certified_fst, zs.property]⟩
+  pure ⟨p.val, by
+    rw [p.property, zs.property]
+    exact (profileArithmetic_certified_val _).symm⟩
 
 /-- The extractor program returns `extractPolynomial ω s hs d w α q`. -/
 theorem profileArithmetic_extractProgram_fst (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F)

@@ -294,7 +294,8 @@ lemma map_monicize_eq_monicizeRatFunc (H : F[X][Y]) : (monicize H).map univPolyH
             (RingHom.comp Polynomial.C univPolyHom) ((fun i => H.coeff i) H.natDegree)))
     simp only [monicize, hdeg, ↓reduceIte, coeff_natDegree, map_mul, map_pow,
       Polynomial.map_add, Polynomial.map_pow, map_X]
-    rw [monicizeRatFunc, hEval, Finset.sum_range_succ, mul_add, Finset.mul_sum, Polynomial.map_sum]
+    simp only [monicizeRatFunc]
+    rw [hEval, Finset.sum_range_succ, mul_add, Finset.mul_sum, Polynomial.map_sum]
     have hsum :
         ∑ i ∈ Finset.range H.natDegree,
           ((RingHom.comp Polynomial.C univPolyHom) ((fun i => H.coeff i) H.natDegree) ^

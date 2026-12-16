@@ -495,7 +495,7 @@ theorem errorBound_johnson_mono {ι : Type} [Fintype ι] [Nonempty ι]
       simpa [ReedSolomon.sqrtRate] using lt_of_le_of_lt hδ hδ₂
     have hbound : errorBound δ₁ deg domain = 0 := by
       rw [errorBound_eq_johnson ⟨hδ₁, hδ₁'⟩]
-      apply Subtype.ext
+      apply NNReal.eq
       simp [hzero]
     rw [hbound]
     exact zero_le

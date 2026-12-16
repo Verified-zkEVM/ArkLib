@@ -49,7 +49,7 @@ are the columns. -/
 theorem rank_of_basis {R M : Type*} [CommSemiring R] [AddCommMonoid M] [Module R M]
     (b : Basis n R M) (f : M →ₗ[R] (m → R)) :
     (Matrix.of fun i j => f (b j) i).rank = finrank R (LinearMap.range f) := by
-  rw [rank_eq_finrank_span_cols, LinearMap.range_eq_map, ← b.span_eq, Submodule.map_span,
+  rw [← finrank_span_range_col, LinearMap.range_eq_map, ← b.span_eq, Submodule.map_span,
     ← Set.range_comp]
   rfl
 
@@ -65,7 +65,7 @@ theorem rank_map_le {K S : Type*} [Field K] [CommRing S] [StrongRankCondition S]
   let v : Fin (finrank K p) → m → S := fun q i => f ((b q : m → K) i)
   have : Module.Finite S (span S (Set.range v)) :=
     Module.Finite.span_of_finite S (Set.finite_range v)
-  rw [rank_eq_finrank_span_cols, rank_eq_finrank_span_cols]
+  rw [← finrank_span_range_col, ← finrank_span_range_col]
   calc finrank S (span S (Set.range (A.map f).col))
       ≤ finrank S (span S (Set.range v)) := by
         refine Submodule.finrank_mono (span_le.mpr ?_)
@@ -115,15 +115,12 @@ theorem rank_prod_rows_le_sum {K ι ρ κ : Type*} [Field K] [Fintype ι] [Finty
     funext row
     have hi := congrArg Subtype.val (congrFun hxy row.1)
     exact congrFun hi row.2
-  change Module.finrank K A.mulVecLin.range ≤ _
+  rw [← finrank_range_mulVecLin]
   calc
     Module.finrank K Φ.range ≤ Module.finrank K (∀ i, (φ i).range) :=
       LinearMap.finrank_le_finrank_of_injective hinjective
     _ = ∑ i, Module.finrank K (φ i).range := Module.finrank_pi_fintype K
-    _ = ∑ i, Matrix.rank (block i) := by
-      apply Finset.sum_congr rfl
-      intro i _
-      rw [show φ i = (block i).mulVecLin by rfl]
-      rfl
+    _ = ∑ i, Matrix.rank (block i) :=
+      Finset.sum_congr rfl fun i _ => finrank_range_mulVecLin (block i)
 
 end Matrix

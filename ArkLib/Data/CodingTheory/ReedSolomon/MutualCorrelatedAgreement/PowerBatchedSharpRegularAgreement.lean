@@ -364,9 +364,10 @@ theorem
     · simpa only [cuts] using hcutsJ
   have hbound : (S.card : ℚ) ≤
       affineDegree ((Ideal.span {g}).comap
-        (bidegreeMap (Fin (r + 1)) E
-          (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
-          (regularPowerBatchedCutJetDegree K v (τ := τ)))) *
+        (RingHomClass.toRingHom
+          (bidegreeMap (Fin (r + 1)) E
+            (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
+            (regularPowerBatchedCutJetDegree K v (τ := τ))))) *
         hybridDimensionSensitiveIncidenceProduct n A L k 1
           (min ((affineHilbertPolynomial (Ideal.span {g})).natDegree - 1) k + 1) := by
     apply bidegreeHypersurface_incidence_off_excluded_hybrid
@@ -382,9 +383,10 @@ theorem
       exact (hS x hx).2.2.1 l hl
     · simpa only [cuts] using hA
   have hdegree : affineDegree ((Ideal.span {g}).comap
-      (bidegreeMap (Fin (r + 1)) E
-        (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
-        (regularPowerBatchedCutJetDegree K v (τ := τ)))) ≤
+      (RingHomClass.toRingHom
+        (bidegreeMap (Fin (r + 1)) E
+          (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
+          (regularPowerBatchedCutJetDegree K v (τ := τ))))) ≤
       regularPowerBatchedInitialMixedDegree r ℓ K v h (τ := τ) := by
     have hrect := initialJetEquation_mem_restrictBidegree center Q h v hheight hjet
     have hdegree := affineDegree_comap_bidegreeMap_span_singleton_le ha hb hinit' hrect
@@ -398,16 +400,18 @@ theorem
     omega
   rw [hd] at hbound
   have hbound' : (S.card : ℚ) ≤ affineDegree ((Ideal.span {g}).comap
-      (bidegreeMap (Fin (r + 1)) E
-        (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
-        (regularPowerBatchedCutJetDegree K v (τ := τ)))) *
+      (RingHomClass.toRingHom
+        (bidegreeMap (Fin (r + 1)) E
+          (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
+          (regularPowerBatchedCutJetDegree K v (τ := τ))))) *
         hybridDimensionSensitiveIncidenceProduct n A L k 1 (min r k + 1) := by
     simpa only [Nat.add_sub_cancel] using hbound
   calc
     (S.card : ℚ) ≤ affineDegree ((Ideal.span {g}).comap
-        (bidegreeMap (Fin (r + 1)) E
-          (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
-          (regularPowerBatchedCutJetDegree K v (τ := τ)))) *
+        (RingHomClass.toRingHom
+          (bidegreeMap (Fin (r + 1)) E
+            (regularPowerBatchedCutChallengeDegree ℓ K h (τ := τ))
+            (regularPowerBatchedCutJetDegree K v (τ := τ))))) *
         hybridDimensionSensitiveIncidenceProduct n A L k 1 (min r k + 1) := hbound'
     _ ≤ (regularPowerBatchedInitialMixedDegree r ℓ K v h (τ := τ) : ℚ) *
         hybridDimensionSensitiveIncidenceProduct n A L k 1 (min r k + 1) :=

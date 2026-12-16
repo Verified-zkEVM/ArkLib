@@ -10,7 +10,7 @@ and verifier-sum helpers) and PR #1719 (Sumcheck and this design record).
 modules and in `StageChain` and the RBR implications (#1727), and
 `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, with this design record).
 
-Every `ArkLib/Interactive/` module keeps Lean 4.36 module structure (`module`, `public import`,
+Every `ArkLib/Interactive/` module keeps Lean 4.37 module structure (`module`, `public import`,
 `@[expose] public section`), satisfies the universe rule (`lake exe universe-rule`), and introduces
 zero new protocol trees or ad-hoc executors: `Choreo` indexes directly over PolyFun's
 `FreeM PlainPoly Unit` (`ProtocolSpec`) and `FreeM OraclePoly Unit` (`OracleProtocolSpec`).

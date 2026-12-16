@@ -80,7 +80,7 @@ theorem unpack_coeff {m : ℕ} (p : data.P⦃≤ 1⦄[X Fin m]) (i : data.ιP) (
     (data.unpack p i).val.coeff d = data.packBasis.repr (p.val.coeff d) i := by
   classical
   simp only [unpack, MvPolynomial.coeff_sum, MvPolynomial.coeff_monomial]
-  rw [Finset.sum_ite_eq' p.val.support d]
+  rw [Finset.sum_ite_eq p.val.support d]
   split_ifs with hd
   · rfl
   · rw [MvPolynomial.notMem_support_iff.mp hd]

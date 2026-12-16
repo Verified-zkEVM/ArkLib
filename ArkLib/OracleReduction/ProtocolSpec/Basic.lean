@@ -348,13 +348,13 @@ variable {pSpec : ProtocolSpec n}
 
 /-- The prefix ending immediately after the last prover message; zero when there are none. -/
 def proverMessageEnd (pSpec : ProtocolSpec n) : Fin (n + 1) :=
-  Finset.univ.sup (fun j : pSpec.MessageIdx => j.1.succ)
+  ⟨Finset.univ.sup fun j : pSpec.MessageIdx => j.1.val + 1,
+    (Finset.sup_lt_iff n.succ_pos).2 fun j _ => Nat.succ_lt_succ j.1.isLt⟩
 
 /-- Every prover message belongs to the prefix ending at `proverMessageEnd`. -/
 theorem message_lt_proverMessageEnd (pSpec : ProtocolSpec n) (j : pSpec.MessageIdx) :
-    j.1.val < (proverMessageEnd pSpec).val := by
-  have h := Finset.le_sup (f := fun j : pSpec.MessageIdx => j.1.succ) (Finset.mem_univ j)
-  exact Nat.lt_of_succ_le h
+    j.1.val < (proverMessageEnd pSpec).val :=
+  Finset.le_sup (f := fun j : pSpec.MessageIdx => j.1.val + 1) (Finset.mem_univ j)
 
 namespace MessagesUpTo
 

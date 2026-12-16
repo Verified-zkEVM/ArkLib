@@ -87,6 +87,16 @@ def prefixOfPlain : (protocol : OracleProtocolSpec) → {t : ProtocolSpec} →
     let rest := prefixOfPlain (next ⟨⟩) tail history.2
     ⟨rest.1, .down ⟨⟩ rest.2.1, ⟨⟨history.1.1, rfl⟩, rest.2.2⟩⟩
 
+/-- Prepend one oracle move to a cursor paired with its end and its history. This is what
+`prefixOfPlain` does at each node. -/
+private def consPrefix {a : OraclePos} (next : OraclePoly.B a → OracleProtocolSpec)
+    (b : OraclePoly.B a) (x : {x : Move oracleRoles a // oracleRoles.toFunB a x = b})
+    (rest : Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine (next b) t,
+      PartialTranscriptAt oracleRoles pathPrefix) :
+    Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine (.liftBind a next) t,
+      PartialTranscriptAt oracleRoles pathPrefix :=
+  ⟨rest.1, .down b rest.2.1, ⟨x, rest.2.2⟩⟩
+
 /-- `prefixOfPlain` undoes `prefixToPlain`. -/
 theorem prefixOfPlain_prefixToPlain : {protocol t : OracleProtocolSpec} →
     (pathPrefix : Cursor.Spine protocol t) →
@@ -98,20 +108,11 @@ theorem prefixOfPlain_prefixToPlain : {protocol t : OracleProtocolSpec} →
   | .liftBind (.challenge _) _, _, .root _, _ => rfl
   | .liftBind (.oracle _ _) _, _, .root _, _ => rfl
   | .liftBind (.message _) next, _, .down b tail, history => by
-    have ih := prefixOfPlain_prefixToPlain tail history.2
-    simp only [prefixToPlain, prefixStepToPlain, prefixOfPlain]
-    rw [ih]
-    rfl
+    exact congrArg (consPrefix next b history.1) (prefixOfPlain_prefixToPlain tail history.2)
   | .liftBind (.challenge _) next, _, .down ⟨⟩ tail, history => by
-    have ih := prefixOfPlain_prefixToPlain tail history.2
-    simp only [prefixToPlain, prefixStepToPlain, prefixOfPlain]
-    rw [ih]
-    rfl
+    exact congrArg (consPrefix next ⟨⟩ history.1) (prefixOfPlain_prefixToPlain tail history.2)
   | .liftBind (.oracle _ _) next, _, .down ⟨⟩ tail, history => by
-    have ih := prefixOfPlain_prefixToPlain tail history.2
-    simp only [prefixToPlain, prefixStepToPlain, prefixOfPlain]
-    rw [ih]
-    rfl
+    exact congrArg (consPrefix next ⟨⟩ history.1) (prefixOfPlain_prefixToPlain tail history.2)
 
 /-- `prefixToPlain` undoes `prefixOfPlain`. The end of the plain cursor is part of the pair, since
 it is the plain protocol of the end of the oracle cursor. -/

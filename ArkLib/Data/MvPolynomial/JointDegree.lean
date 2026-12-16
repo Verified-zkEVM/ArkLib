@@ -28,7 +28,7 @@ coefficients of small degree, and that monomials of weight above `B` do not occu
 * `mem_restrictJointDegree`: membership is the coefficientwise joint bound.
 * `mul_mem_restrictJointDegree`, `pow_mem_restrictJointDegree`, `prod_mem_restrictJointDegree`:
   joint bounds add under products.
-* `bind₁_mem_restrictJointDegree`: substitution preserves joint bounds when the image of each
+* `aeval_mem_restrictJointDegree`: substitution preserves joint bounds when the image of each
   variable is bounded by the weight of that variable.
 * `natDegree_coeff_le_of_mem_restrictJointDegree` and
   `coeff_eq_zero_of_mem_restrictJointDegree`: the coefficient-degree and vanishing consequences.
@@ -185,16 +185,16 @@ theorem prod_mem_restrictJointDegree {ι : Type*} {w : σ → ℕ} (s : Finset �
 /-- Substitution preserves joint bounds: if the image of each variable `i` has joint bound `w i`
 for the weight `v`, then a polynomial with joint bound `B` for `w` is sent to a polynomial with
 joint bound `B` for `v`. -/
-theorem bind₁_mem_restrictJointDegree {w : σ → ℕ} {v : τ → ℕ} {B : ℕ}
+theorem aeval_mem_restrictJointDegree {w : σ → ℕ} {v : τ → ℕ} {B : ℕ}
     {f : σ → MvPolynomial τ R[X]} {P : MvPolynomial σ R[X]}
     (hf : ∀ i, f i ∈ restrictJointDegree (R := R) v (w i))
     (hP : P ∈ restrictJointDegree (R := R) w B) :
-    bind₁ f P ∈ restrictJointDegree (R := R) v B := by
+    aeval f P ∈ restrictJointDegree (R := R) v B := by
   classical
   rw [P.as_sum, map_sum]
   refine Submodule.sum_mem _ fun e he => ?_
   have he' : P.coeff e ≠ 0 := mem_support_iff.mp he
-  rw [bind₁_monomial]
+  rw [aeval_monomial, algebraMap_eq, Finsupp.prod]
   have hprod := prod_mem_restrictJointDegree (R := R) (w := v) e.support
     (B := fun i => e i * w i) (P := fun i => f i ^ e i)
     fun i _ => pow_mem_restrictJointDegree (hf i) (e i)

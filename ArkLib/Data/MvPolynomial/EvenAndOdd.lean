@@ -71,15 +71,15 @@ private lemma substMinus_mem_restrictDegree
   have h_subst :
     ∀ i : Fin n,
       (MvPolynomial.degreeOf i
-        (MvPolynomial.bind₁ (fun i ↦ if i = 0 then -1 else X i) p)) ≤ 1 := by
+        (MvPolynomial.aeval (fun i ↦ if i = 0 then -1 else X i : Fin n → MvPolynomial (Fin n) R) p)) ≤ 1 := by
     intro i
     have h_subst : ∀ m ∈ p.support,
       (MvPolynomial.degreeOf i
-        (MvPolynomial.bind₁
-          (fun i ↦ if i = 0 then -1 else X i) (MvPolynomial.monomial m (p.coeff m)))) ≤ 1 := by
+        (MvPolynomial.aeval
+          (fun i ↦ if i = 0 then -1 else X i : Fin n → MvPolynomial (Fin n) R) (MvPolynomial.monomial m (p.coeff m)))) ≤ 1 := by
       intro m hm
       have h_deg : ∀ i, m i ≤ 1 := by aesop
-      simp_all only [aeval_eq_bind₁, mem_support_iff, ne_eq, bind₁_monomial, ite_pow,
+      simp_all only [mem_support_iff, ne_eq, aeval_monomial, algebraMap_eq, Finsupp.prod, ite_pow,
         ge_iff_le]
       apply le_trans (MvPolynomial.degreeOf_mul_le _ _ _) _
       simp_all only [degreeOf_C, zero_add]
@@ -148,7 +148,7 @@ private lemma formula_for_monomial
       substPlus (MvPolynomial.monomial m c) =
         MvPolynomial.monomial m c ∧
           substMinus (MvPolynomial.monomial m c) = MvPolynomial.monomial m c := by
-      simp [substPlus, substMinus, MvPolynomial.bind₁_monomial]
+      simp [substPlus, substMinus, MvPolynomial.aeval_monomial, MvPolynomial.algebraMap_eq, Finsupp.prod]
       simp [MvPolynomial.monomial_eq, Finset.prod_ite, Finset.filter_ne', Finset.filter_eq', h0]
     simp only [h_subst, sub_self, zero_mul, mul_zero, add_zero]
     rw [←two_smul R, smul_mul_assoc, ←MvPolynomial.C_mul']
@@ -186,7 +186,7 @@ private lemma formula_generic
         (fun i ↦ (mem_restrictDegree _ p 1).mp hp m hm i)
   rw [MvPolynomial.as_sum p]
   convert Finset.sum_congr rfl h_expand using 1
-  simp only [substPlus, aeval_eq_bind₁, support_sum_monomial_coeff, substMinus, mul_comm, mul_add,
+  simp only [substPlus, support_sum_monomial_coeff, substMinus, mul_comm, mul_add,
     sum_add_distrib]
   conv_lhs => rw [MvPolynomial.as_sum p]
   simp only [map_sum]
@@ -348,7 +348,7 @@ lemma even_and_odd_eval
     if h : i = 0 then C α else X ⟨i.val - 1, by omega⟩
   let shiftUp : Fin (n - 1) → R[X (Fin n)] := fun i ↦ X ⟨i.val + 1, by omega⟩
   have hcomp (q : R[X (Fin (n - 1))]) : (q.aeval shiftUp).aeval evalAt = q := by
-    erw [MvPolynomial.aeval_bind₁]
+    rw [MvPolynomial.comp_aeval_apply]
     have hvars : (fun i ↦ (shiftUp i).aeval evalAt) = fun i ↦ X i := by
       funext i
       simp [evalAt, shiftUp]
@@ -389,7 +389,6 @@ lemma powAlgHom_eq_even_add_odd
     Polynomial.X * shiftedPowAlgHom (odd_pred p).1 := by
   conv_lhs => rw [←even_and_odd_formula' hchar]
   aesop
-    (erase aeval_eq_bind₁)
     (add simp [powAlgHom_aeval_shift, powAlgHom_aeval_shift])
     (add unsafe (by rw [powAlgHom]))
 
