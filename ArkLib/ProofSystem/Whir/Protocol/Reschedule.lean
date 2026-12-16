@@ -67,17 +67,17 @@ the old word and the new word as oracles. The verifier checks the arity of a fix
 schedule or selects a schedule by claim count. It combines the claims using the seed `ρ`
 drawn before the read. The output keeps only the new word. The checks and the combination
 are those of `batchStage`. -/
-def deferredCombine {Bo Bn : OracleBundle} {R : FoldingRound F ι c} {C : Type} {t : ℕ}
-    (B : BatchSchedule F C t) (ρ : C) :
+def deferredCombine {Bo Bn : OracleBundle} {R : FoldingRound F ι c} {C : Type}
+    (ρ : C) :
     BatchMode F C → Choreo.OracleScript (ReadStmt R) (Bo.sum Bn) (LinearClaim F c) Bn
       OracleProtocolSpec.done (Fin (2 ^ c) → F) (Fin (2 ^ c) → F)
-  | .ofList =>
+  | .ofList (t := t) B =>
     protocol
       input rs, oracles o
       verifier checks "batch arity" : rs.claims.length ≤ t
-      output LinearClaim.combine (B.coeffs ρ) (fun i => LinearClaim.nth (rs.claims.take t) i),
+      output LinearClaim.combine (B.coeffs ρ) (fun i => LinearClaim.nth rs.claims i),
         oracles (OracleMap.snd Bo Bn).comp o
-  | .exact =>
+  | .exact (t := t) B =>
     protocol
       input rs, oracles o
       verifier checks "batch arity" : rs.claims.length = t
@@ -115,7 +115,7 @@ def levelStepDeferredRead (L : LevelSpec F k k' C₀ C') :
     run st ← replyStage C₀ L.replyMode
     verifier sends challenge ρ : L.BatchChal
     run st ← readColumns L.R L.dom C₀ k (OracleMap.fst _ _)
-    run deferredCombine L.batch ρ L.batchMode
+    run deferredCombine ρ L.batchMode
 
 /-- A common prefix preserves equality of the checks and outputs of two continuations. -/
 private theorem eval_bind_congr {A B D : OracleBundle} {X Y P Q R : Type}

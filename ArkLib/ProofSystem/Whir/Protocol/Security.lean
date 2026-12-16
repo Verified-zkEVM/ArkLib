@@ -401,7 +401,6 @@ noncomputable def whirErrorSum (W : WhirSpec F D k C) (P : WhirBounds W A) (es :
     ℝ≥0∞ :=
   whirLevelsErrorSum W.levels A P.levels es.levels + closeErrorSum W.close P.close es.close
 
-omit [DecidableEq F] in
 /-- The full path bound adds `levelErrorSum` for each ordinary level, `overflowErrorSum` for
 each split level and `closeErrorSum` for the closing stage. -/
 theorem whirRbrError_sum_le (W : WhirSpec F D k C) (P : WhirBounds W A) (es : WhirErrors)
@@ -475,9 +474,9 @@ def paddingMoves : PaddingMode → ℕ
 
 /-- The moves of the closing check in the mode `mode`: one seed if it is batched. The seed is a
 challenge, so this is also the number of challenges. -/
-def closeCheckMoves : CheckMode → ℕ
+def closeCheckMoves [Field F] : CheckMode F → ℕ
   | .direct => 0
-  | .batched => 1
+  | @CheckMode.batched _ _ _ _ _ _ => 1
 
 private theorem pathLength_oodSeqSpec_le (Chal : Type) (s len : ℕ) :
     ∀ path, Path.length (oodSeqSpec F Chal s len) path ≤ 2 * s := fun path =>
@@ -541,16 +540,16 @@ private theorem card_paddingSpec_le :
   | .randomized =>
     card_challengeNodesOn_receiver_le (by rfl) fun _ => card_challengeNodesOn_pure_le ()
 
-private theorem pathLength_closeCheckSpec_le (Chal : Type) :
-    (mode : CheckMode) → ∀ path, Path.length (closeCheckSpec Chal mode) path ≤ closeCheckMoves mode
+private theorem pathLength_closeCheckSpec_le [Field F] :
+    (mode : CheckMode F) → ∀ path, Path.length (closeCheckSpec mode) path ≤ closeCheckMoves mode
   | .direct => pathLength_pure_le ()
-  | .batched => pathLength_liftBind_le fun _ => pathLength_pure_le ()
+  | @CheckMode.batched _ _ _ _ _ _ => pathLength_liftBind_le fun _ => pathLength_pure_le ()
 
-private theorem card_closeCheckSpec_le (Chal : Type) :
-    (mode : CheckMode) → ∀ path,
-      (challengeNodesOn oracleRoles (closeCheckSpec Chal mode) path).card ≤ closeCheckMoves mode
+private theorem card_closeCheckSpec_le [Field F] :
+    (mode : CheckMode F) → ∀ path,
+      (challengeNodesOn oracleRoles (closeCheckSpec mode) path).card ≤ closeCheckMoves mode
   | .direct => card_challengeNodesOn_pure_le ()
-  | .batched =>
+  | @CheckMode.batched _ _ _ _ _ _ =>
     card_challengeNodesOn_receiver_le (by rfl) fun _ => card_challengeNodesOn_pure_le ()
 
 private theorem pathLength_batchStageSpec_le (Chal : Type) :
@@ -569,14 +568,14 @@ end Modes
 variable {F : Type} [Field F] {ι ι' : Type} {k k' c' ℓ n : ℕ}
 
 /-- The moves of the tail: a message and a challenge in each Sum-check round. -/
-def tailMoves {c : ℕ} : TailMode F c → ℕ
+def tailMoves [DecidableEq F] {c : ℕ} : TailMode F c → ℕ
   | .none => 0
-  | .sumcheck T => 2 * T.rounds
+  | @TailMode.sumcheck _ _ _ _ _ T => 2 * T.rounds
 
 /-- The challenges of the tail: one in each Sum-check round. -/
-def tailChallenges {c : ℕ} : TailMode F c → ℕ
+def tailChallenges [DecidableEq F] {c : ℕ} : TailMode F c → ℕ
   | .none => 0
-  | .sumcheck T => T.rounds
+  | @TailMode.sumcheck _ _ _ _ _ T => T.rounds
 
 /-- **The moves of a level**: three per folding round, the commitment, those of the out-of-domain
 stage, the positions, those of the reply stage and the batching seed. -/
@@ -605,12 +604,12 @@ def overflowChallenges {C₀ : EvaluableCode F n ι} {C' : EvaluableCode F c' ι
 
 /-- **The moves of the closing stage**: three per folding round, the message, the positions, those
 of the closing check and those of the tail. -/
-def closeMoves {C : EvaluableCode F n ι} (S : CloseSpec F k C) : ℕ :=
+def closeMoves [DecidableEq F] {C : EvaluableCode F n ι} (S : CloseSpec F k C) : ℕ :=
   3 * k + closeCheckMoves S.checkMode + tailMoves S.tailMode + 2
 
 /-- **The challenges of the closing stage**: two per folding round, the positions, those of the
 closing check and those of the tail. -/
-def closeChallenges {C : EvaluableCode F n ι} (S : CloseSpec F k C) : ℕ :=
+def closeChallenges [DecidableEq F] {C : EvaluableCode F n ι} (S : CloseSpec F k C) : ℕ :=
   2 * k + closeCheckMoves S.checkMode + tailChallenges S.tailMode + 1
 
 /-- The moves of a telescope: those of its levels. -/
@@ -629,13 +628,13 @@ def whirLevelsChallenges {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode
 
 /-- **The moves of WHIR**: those of the levels and of the closing stage. Every transcript of
 `whirSpec W` has at most this many moves (`length_completeSpine_le_whirMoves`). -/
-def whirMoves {D : FinDomain} {k n : ℕ} {C : EvaluableCode F n D.carrier}
+def whirMoves [DecidableEq F] {D : FinDomain} {k n : ℕ} {C : EvaluableCode F n D.carrier}
     (W : WhirSpec F D k C) : ℕ :=
   whirLevelsMoves W.levels + closeMoves W.close
 
 /-- **The challenges of WHIR**: those of the levels and of the closing stage. Every path of
 `whirSpec W` meets at most this many challenges (`card_challengeNodesOn_le_whirChallenges`). -/
-def whirChallenges {D : FinDomain} {k n : ℕ} {C : EvaluableCode F n D.carrier}
+def whirChallenges [DecidableEq F] {D : FinDomain} {k n : ℕ} {C : EvaluableCode F n D.carrier}
     (W : WhirSpec F D k C) : ℕ :=
   whirLevelsChallenges W.levels + closeChallenges W.close
 
@@ -655,10 +654,10 @@ private theorem card_foldLoopSpec_le {c : ℕ} (R : FoldingRound F ι c) (k : �
         card_challengeNodesOn_receiver_le (by rfl) fun _ => card_challengeNodesOn_pure_le ())
     (card_challengeNodesOn_pure_le ()) path).trans_eq (by simp [mul_comm])
 
-private theorem pathLength_tailSpec_le {c : ℕ} :
+private theorem pathLength_tailSpec_le [DecidableEq F] {c : ℕ} :
     (t : TailMode F c) → ∀ path, Path.length (tailSpec t) path ≤ tailMoves t
   | .none => pathLength_pure_le ()
-  | .sumcheck T => pathLength_append_le (fun path =>
+  | @TailMode.sumcheck _ _ _ _ _ T => pathLength_append_le (fun path =>
       ((pathLength_repeatDownProtocolSpec_le (p := fun _ => T.codec.roundProtocolSpec) T.rounds _
         (fun _ => 2) 0
         (fun _ => pathLength_liftBind_le fun _ => pathLength_liftBind_le fun _ =>
@@ -667,11 +666,11 @@ private theorem pathLength_tailSpec_le {c : ℕ} :
           Path.length (T.codec.sumcheckProtocolSpec T.rounds) path ≤ 2 * T.rounds))
       (fun _ => pathLength_pure_le ()) (by simp [tailMoves])
 
-private theorem card_tailSpec_le {c : ℕ} :
+private theorem card_tailSpec_le [DecidableEq F] {c : ℕ} :
     (t : TailMode F c) → ∀ path,
       (challengeNodesOn oracleRoles (tailSpec t) path).card ≤ tailChallenges t
   | .none => card_challengeNodesOn_pure_le ()
-  | .sumcheck T => card_challengeNodesOn_append_le (fun path =>
+  | @TailMode.sumcheck _ _ _ _ _ T => card_challengeNodesOn_append_le (fun path =>
       ((card_challengeNodesOn_repeatDownProtocolSpec_le
         (p := fun _ => T.codec.roundProtocolSpec) T.rounds _ (fun _ => 1) 0
         (fun _ => card_challengeNodesOn_sender_le (by rfl) fun _ =>
@@ -747,19 +746,20 @@ private theorem card_overflowSpec_le {C₀ : EvaluableCode F n ι}
       le_rfl)
     (by unfold overflowChallenges; omega)
 
-private theorem pathLength_closeSpec_le {C : EvaluableCode F n ι} (S : CloseSpec F k C) :
+private theorem pathLength_closeSpec_le [DecidableEq F] {C : EvaluableCode F n ι}
+    (S : CloseSpec F k C) :
     ∀ path, Path.length (closeSpec S) path ≤ closeMoves S :=
   pathLength_append_le (pathLength_pure_le ()) (fun _ =>
     pathLength_append_le (pathLength_foldLoopSpec_le S.R k) (fun _ =>
     pathLength_append_le (pathLength_liftBind_le fun _ => pathLength_pure_le ()) (fun _ =>
     pathLength_append_le (pathLength_liftBind_le fun _ => pathLength_pure_le ()) (fun _ =>
     pathLength_append_le (pathLength_pure_le ()) (fun _ =>
-    pathLength_append_le (pathLength_closeCheckSpec_le _ S.checkMode) (fun _ =>
+    pathLength_append_le (pathLength_closeCheckSpec_le S.checkMode) (fun _ =>
     pathLength_append_le (pathLength_pure_le ()) (fun _ =>
       pathLength_tailSpec_le S.tailMode) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl)
     (by unfold closeMoves; omega)
 
-private theorem card_closeSpec_le {C : EvaluableCode F n ι} (S : CloseSpec F k C) :
+private theorem card_closeSpec_le [DecidableEq F] {C : EvaluableCode F n ι} (S : CloseSpec F k C) :
     ∀ path, (challengeNodesOn oracleRoles (closeSpec S) path).card ≤ closeChallenges S :=
   card_challengeNodesOn_append_le (card_challengeNodesOn_pure_le ()) (fun _ =>
     card_challengeNodesOn_append_le (card_foldLoopSpec_le S.R k) (fun _ =>
@@ -770,7 +770,7 @@ private theorem card_closeSpec_le {C : EvaluableCode F n ι} (S : CloseSpec F k 
       (card_challengeNodesOn_receiver_le (by rfl) fun _ => card_challengeNodesOn_pure_le ())
       (fun _ =>
     card_challengeNodesOn_append_le (card_challengeNodesOn_pure_le ()) (fun _ =>
-    card_challengeNodesOn_append_le (card_closeCheckSpec_le _ S.checkMode) (fun _ =>
+    card_challengeNodesOn_append_le (card_closeCheckSpec_le S.checkMode) (fun _ =>
     card_challengeNodesOn_append_le (card_challengeNodesOn_pure_le ()) (fun _ =>
       card_tailSpec_le S.tailMode) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl) le_rfl)
     (by unfold closeChallenges; omega)
@@ -797,7 +797,7 @@ private theorem card_whirLevelsSpec_le {D Df : FinDomain} {k kf n nf : ℕ}
 
 /-- **Every transcript of WHIR has at most `whirMoves W` moves.** This is the move bound of the
 measured state-restoration and Fiat–Shamir theorems. -/
-theorem length_completeSpine_le_whirMoves {D : FinDomain} {k n : ℕ}
+theorem length_completeSpine_le_whirMoves [DecidableEq F] {D : FinDomain} {k n : ℕ}
     {C : EvaluableCode F n D.carrier} (W : WhirSpec F D k C)
     (tr : OracleTranscript (whirSpec W)) :
     (completeSpine oracleRoles tr).length ≤ whirMoves W :=
@@ -806,7 +806,7 @@ theorem length_completeSpine_le_whirMoves {D : FinDomain} {k n : ℕ}
 
 /-- **Every path of WHIR meets at most `whirChallenges W` challenges.** This is the challenge
 bound of the measured Fiat–Shamir theorem and of the uniform form of the error. -/
-theorem card_challengeNodesOn_le_whirChallenges {D : FinDomain} {k n : ℕ}
+theorem card_challengeNodesOn_le_whirChallenges [DecidableEq F] {D : FinDomain} {k n : ℕ}
     {C : EvaluableCode F n D.carrier} (W : WhirSpec F D k C) (path : FreeM.Path (whirSpec W)) :
     (challengeNodesOn oracleRoles (whirSpec W) path).card ≤ whirChallenges W :=
   card_challengeNodesOn_append_le (card_whirLevelsSpec_le W.levels)

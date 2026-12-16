@@ -55,8 +55,6 @@ abbrev level : LevelSpec F17 0 1 E.toEvaluableCode OnePoint.code where
   order := order
   replyMode := .none
   BatchChal := F17
-  arity := 3
-  batch := BatchSchedule.power F17 3
   batchMode := .count schedule
 
 /-- Close the two constant rows by one scalar fold and a full read. -/
@@ -68,9 +66,6 @@ abbrev close : CloseSpec F17 1 OnePoint.code where
   sampler := PositionSampler.full Unit
   order := OnePoint.order
   checkMode := .direct
-  CheckChal := F17
-  checkArity := 1
-  checkBatch := BatchSchedule.power F17 1
   terminalMode := .direct
 
 /-- The complete protocol includes the variable-count level and the scalar closing fold. -/
@@ -134,8 +129,8 @@ theorem close_secure : CloseSecurity close closeBounds zeroErrors.close where
     (OnePoint.level_secure.witnessLift j hj)
   foldList := OnePoint.level_secure.foldList
   miss := OnePoint.level_secure.miss
-  zeroEvading h := by cases h
-  reachable h := by cases h
+  zeroEvading := trivial
+  reachable _ _ _ _ _ := trivial
 
 /-- The variable-count level and closing fold satisfy the composed security hypotheses. -/
 theorem secure : WhirSecurity config bounds zeroErrors :=
@@ -144,7 +139,7 @@ theorem secure : WhirSecurity config bounds zeroErrors :=
 /-- Every draw fits the selected schedule, including the draw with a repeated position. -/
 theorem complete : WhirComplete config 2 := by
   refine ⟨1, ⟨1, ?_, rfl⟩, ⟨⟨OnePoint.E, rfl, rfl, FoldingRound.scalar_complete OnePoint.E⟩,
-    le_rfl, by intro h; cases h⟩⟩
+    le_rfl, fun _ => trivial⟩⟩
   exact ⟨⟨E, rfl, rfl, FoldingRound.scalar_complete E⟩, le_rfl,
     fun _ _ _ w h => (Nat.not_le.mpr w.isLt h).elim, fun _ => trivial⟩
 

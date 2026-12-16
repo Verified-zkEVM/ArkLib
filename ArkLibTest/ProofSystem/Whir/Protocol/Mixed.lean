@@ -51,13 +51,6 @@ instance : SampleableType split.R.PreChal := inferInstanceAs (SampleableType PUn
 /-- The scalar round of the overflow level draws a field element. -/
 instance : SampleableType split.R.Chal := inferInstanceAs (SampleableType F17)
 
-/-- The levels of `mixed` have uniform challenges. This instance unfolds the recursion of
-`whirLevelsSpec`, which instance search does not unfold. -/
-instance : HasUniformChallenges (whirLevelsSpec mixed.levels) :=
-  inferInstanceAs (HasUniformChallenges
-    (PFunctor.FreeM.append (levelSpec first) fun _ =>
-      PFunctor.FreeM.append (overflowSpec split) fun _ => OracleProtocolSpec.done))
-
 /-- The honest run of `whir mixed` on the claim `cl`, the word `word8` and the message `m8`, with
 the coins of `run17`. -/
 def run (cl : LinearClaim F17 (1 + (1 + 1))) :=
@@ -111,7 +104,7 @@ private theorem split_complete : OverflowComplete split 2 1 where
 theorem complete : WhirComplete mixed 4 :=
   ⟨1, ⟨2, first_complete, ⟨1, split_complete, rfl⟩⟩,
     ⟨⟨OnePoint.E, rfl, rfl, FoldingRound.scalar_complete OnePoint.E⟩, le_rfl,
-      by intro h; cases h⟩⟩
+      fun _ => trivial⟩⟩
 
 /-- The composed completeness theorem applies to the mixed telescope. -/
 example : PerfectlyComplete (whir mixed) (honestRel C2 1 4) closeHonestOut :=
@@ -173,7 +166,7 @@ theorem split_secure : OverflowSecurity split splitBounds splitErrors where
     change ((PositionSampler.full (Fin 2)).missCount good : ℝ≥0∞) / Fintype.card Unit ≤ 0
     rw [PositionSampler.full_miss_eq_zero good (good.card_lt_iff_ne_univ.mp hlt)]
     simp
-  zeroEvading := BatchSchedule.power_isZeroEvading 3
+  zeroEvading _ := BatchSchedule.power_isZeroEvading 3
   reachable := by intros; trivial
 
 /-- Round-by-round knowledge soundness of the overflow level with one fold, from the two-point

@@ -23,6 +23,8 @@ the telescope, and `whir` runs the levels and then the closing stage.
 ## Main definitions
 
 * `Whir.Levels`, `Whir.whirLevelsSpec`, `Whir.whirLevels`: the telescope of levels and its script.
+* `Whir.Levels.Sampleable` supplies the individual draws in `Whir.Levels.Samplers`. The instances
+  `Whir.whirLevelsSpec.hasUniformChallenges` and `Whir.whirSpec.hasUniformChallenges` combine them.
 * `Whir.WhirSpec`, `Whir.whirSpec`, `Whir.whir`: the full protocol.
 * `Whir.Levels.Complete`, `Whir.WhirComplete`: the hypotheses of perfect completeness.
 
@@ -86,6 +88,39 @@ def whirLevelsSpec {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D
   | .cons L rest => FreeM.append (levelSpec L) fun _ => whirLevelsSpec rest
   | .overflow L rest => FreeM.append (overflowSpec L) fun _ => whirLevelsSpec rest
 
+/-- One uniform sampler per level. The suffix may have different challenge types. -/
+abbrev Levels.Samplers {D Df : FinDomain} {k kf n nf : ℕ} {C : EvaluableCode F n D.carrier}
+    {Cf : EvaluableCode F nf Df.carrier} : Levels F D k C Df kf Cf → Type 1
+  | .nil _ => PUnit
+  | .cons L rest => HasUniformChallenges (levelSpec L) × rest.Samplers
+  | .overflow L rest => HasUniformChallenges (overflowSpec L) × rest.Samplers
+
+/-- The tuple of samplers for a telescope. Instance search follows this tuple without
+having to infer a decomposition of the input width into row and column bits. -/
+class Levels.Sampleable (samplers : Type 1) where
+  /-- The draws of each level in order. -/
+  draws : samplers
+
+/-- The empty telescope needs no draws. -/
+instance Levels.sampleableNil : Levels.Sampleable PUnit := ⟨PUnit.unit⟩
+
+/-- Prepend one ordinary or split level to the sequence of samplers. -/
+instance Levels.sampleableCons {p : OracleProtocolSpec} {rest : Type 1}
+    [h : HasUniformChallenges p] [t : Levels.Sampleable rest] :
+    Levels.Sampleable (HasUniformChallenges p × rest) :=
+  ⟨h, t.draws⟩
+
+/-- Compose the leaf samplers in transcript order, including the empty telescope. -/
+instance whirLevelsSpec.hasUniformChallenges {D Df : FinDomain} {k kf n nf : ℕ}
+    {C : EvaluableCode F n D.carrier} {Cf : EvaluableCode F nf Df.carrier} :
+    (Ls : Levels F D k C Df kf Cf) →
+      [Levels.Sampleable Ls.Samplers] → HasUniformChallenges (whirLevelsSpec Ls)
+  | .nil _, _ => HasUniformChallenges.done
+  | .cons _ rest, h | .overflow _ rest, h =>
+    @HasUniformChallenges.append _ _ h.draws.1 fun _ =>
+      letI : Levels.Sampleable rest.Samplers := ⟨h.draws.2⟩
+      whirLevelsSpec.hasUniformChallenges rest
+
 /-- **The levels of WHIR**: the levels of the telescope, one after the other. The input is a claim
 on the first message with the first word as the oracle, and the output is the claim on the last
 message with the last word as the oracle. -/
@@ -116,7 +151,7 @@ end Levels
 
 /-- **The parameters of WHIR**, from a word with `k` row bits and the code `C` over the domain
 `D`: the telescope of levels to the last word and the closing stage on it. -/
-structure WhirSpec (F : Type) [Field F] (D : FinDomain) (k : ℕ) {n : ℕ}
+structure WhirSpec (F : Type) [Field F] [DecidableEq F] (D : FinDomain) (k : ℕ) {n : ℕ}
     (C : EvaluableCode F n D.carrier) : Type 1 where
   /-- The domain of the last word. -/
   Df : FinDomain
@@ -139,6 +174,13 @@ variable {F : Type} [Field F] [DecidableEq F] {D : FinDomain} {k n : ℕ}
 /-- **The protocol spec of WHIR**: the specs of the levels, then the spec of the closing stage. -/
 abbrev whirSpec (W : WhirSpec F D k C) : OracleProtocolSpec :=
   FreeM.append (whirLevelsSpec W.levels) fun _ => closeSpec W.close
+
+/-- After the levels the verifier uses the closing sampler on every path. -/
+instance whirSpec.hasUniformChallenges (W : WhirSpec F D k C)
+    [h : HasUniformChallenges (whirLevelsSpec W.levels)]
+    [t : HasUniformChallenges (closeSpec W.close)] :
+    HasUniformChallenges (whirSpec W) :=
+  @HasUniformChallenges.append _ _ h fun _ => t
 
 /-- **The generic WHIR protocol** runs the levels of the telescope, then
 the closing stage. The input is a claim on the message with its committed word as the oracle and

@@ -20,6 +20,7 @@ No instance uses overflow levels yet (see `ArkLib.ProofSystem.Whir.Protocol.Over
 ## Main definitions
 
 * `Whir.OverflowBounds` groups the search parameters with proof-only `Whir.OverflowEstimates`.
+* `Whir.OverflowSpec.claimCount` and `Whir.overflowBatchError` describe the selected batch.
 * `Whir.OverflowSecurity` gives the hypotheses for each mode.
 * `Whir.workingRel` and `Whir.bufferRel` describe the working message and its supported prefix.
 * `Whir.overflowReadKnowledgeStateFunction` relates corrected columns to the low message.
@@ -83,10 +84,21 @@ def OverflowSpec.support : PaddingMode → ℕ → ℕ
   | .randomized, _ => 2 ^ L.p
 
 /-- The low claim list before batching, including all the sampled and corrected columns. -/
-def overflowPending (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) (st : ReadStmt L.lowR)
-    (f : (wordSlot F ι k).bundle.Data) (ch : L.PosChal) : ReadStmt L.lowR :=
+def overflowPending (fs : FoldStmt L.R L.p) (high : Fin ℓ → F)
+    (st : ReadStmt (readOnlyRound F ι (k' + c')))
+    (f : (wordSlot F ι k).bundle.Data) (ch : L.PosChal) : ReadStmt (readOnlyRound F ι (k' + c')) :=
   let pos := L.order.order ch
   ⟨[], pos, none, st.claims ++ L.claims fs high pos (f ∘ pos.get)⟩
+
+/-- The corrected folded claim, the sample answers and one claim per position. -/
+def OverflowSpec.claimCount (ch : L.PosChal) : ℕ :=
+  1 + L.oodMode.samples * L.oodIdx.length + (L.order.order ch).length
+
+/-- Count mode charges the largest error over the possible position draws. -/
+noncomputable def overflowBatchError (size : ℕ) : ℝ≥0∞ :=
+  match L.batchMode with
+  | .ofList B | .exact B => batchError B size
+  | .count B => ⨆ ch, batchError (B (L.claimCount ch)) size
 
 /-- Working candidates lift through the folds. Zero evasion holds on the low claims at every
 prefix, and the samples isolate the low candidate and check agreement with the old word.
@@ -127,21 +139,20 @@ structure OverflowSecurity (P : OverflowBounds L Ain Aout) (e : StageErrors) : P
   miss : ∀ good : Finset ι, good.card < P.thr 0 →
     (L.sampler.missCount good : ℝ≥0∞) / Fintype.card L.PosChal ≤ e.missErr
   /-- A nonzero reachable vector evades the schedule only with its declared error. -/
-  zeroEvading : L.batch.IsZeroEvading
+  zeroEvading : ∀ ch, L.batchMode.ZeroEvadingAt (L.claimCount ch)
   /-- Reachability concerns only candidates of the committed word on the actual prefix. -/
   reachable : ∀ (cl : LinearClaim F (k + n)) r tf high (o : (readOracles F ι ι' k k').Data)
       ts ch, ∀ m ∈ candidates C' k' Aout o.2,
     let fs := foldLoopEval L.R k ⟨L.initial cl L.padding r, []⟩ tf
     let st := ((oodStage (B := readOracles F ι ι' k k') L.ood L.oodIdx L.oodMode
       (L.start fs high)).eval o ts).2.1
-    L.batch.Reachable fun i =>
-      (LinearClaim.nth ((overflowPending L fs high st o.1 ch).claims.take L.arity) i).error m
+    L.batchMode.ReachableAt (overflowPending L fs high st o.1 ch).claims m
 
 variable (P : OverflowBounds L Ain Aout)
 
 /-- The virtual old word, folded and corrected for the high coefficients. -/
 def overflowVirtual (fs : FoldStmt L.R L.p) (high : Fin ℓ → F)
-    (x : ReadStmt L.lowR × (readOracles F ι ι' k k').Data) (y : ι) : F :=
+    (x : ReadStmt (readOnlyRound F ι (k' + c')) × (readOracles F ι ι' k k').Data) (y : ι) : F :=
   L.value fs high y (x.2.1 y)
 
 /-- Direct preparation has no bad event. Randomized preparation can hide a padding error. -/
@@ -198,7 +209,7 @@ private theorem padding_valid (mode : PaddingMode) (cl : LinearClaim F (k + n))
     refine ⟨?_, extendZero_rows_restrict L.width k v (fun i j hj => hs i j ((hw rfl).trans hj))⟩
     have hc : (L.padClaims cl 0).Holds v := hv.2 _ (List.mem_singleton_self _)
     simp only [OverflowSpec.padClaims, Fin.cons_zero, LinearClaim.Holds, EvaluableWeight.inner,
-      EvaluableWeight.dense, OverflowSpec.pad, OverflowSpec.trim, Function.comp_apply] at hc ⊢
+      EvaluableWeight.zeroExtend, OverflowSpec.trim, Function.comp_apply] at hc ⊢
     simp_rw [mul_comm _ (v _)] at hc ⊢
     rwa [extendZero_sum (width_le_of_le k L.width)] at hc
   | randomized =>
@@ -256,7 +267,7 @@ noncomputable def overflowRbrError (e : StageErrors) :
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (commitOverflowSpec F ι' k' ℓ) _
     (fun _ => 0) fun _ =>
   readPhaseError L.replyMode L.ood L.oodIdx L.oodMode L.PosChal L.BatchChal P.estimates.listSize
-    e.missErr (batchError L.batch P.estimates.listSize)
+    e.missErr (overflowBatchError L P.estimates.listSize)
 
 /-- The total error budget includes both sampling errors even when the low part is smaller
 than the working message. -/
@@ -264,7 +275,7 @@ noncomputable def overflowErrorSum (e : StageErrors) : ℝ≥0∞ :=
   paddingCharge L P.estimates.padList L.padding +
     ∑ j : Fin k, splitRoundSum L.R e P.estimates.foldList j +
     oodStageErrorSum L.ood P.estimates.listSize L.oodMode + e.missErr +
-    batchError L.batch P.estimates.listSize
+    overflowBatchError L P.estimates.listSize
 
 omit [DecidableEq F] [Fintype ι] [DecidableEq ι] [Fintype ι'] in
 /-- The sum of the errors on any path of a split commitment is at most its budget. -/
@@ -278,7 +289,8 @@ theorem overflowRbrError_sum_le (e : StageErrors) (path : FreeM.Path (overflowSp
 
 omit [Fintype F] [DecidableEq F] [Fintype ι] [DecidableEq ι] [Fintype ι'] in
 /-- Optional replies leave the sampled positions and pending claims unchanged. -/
-private theorem overflow_reply (mode : ReplyMode) (st : ReadStmt L.lowR)
+private theorem overflow_reply (mode : ReplyMode)
+    (st : ReadStmt (readOnlyRound F ι (k' + c')))
     (o : (readOracles F ι ι' k k').Data) (pos : List ι)
     (tr : OracleTranscript (replyStageSpec F mode)) :
     let y := (replyStage (B := readOracles F ι ι' k k') L.lowCode mode (st, pos)).eval o tr
@@ -291,9 +303,10 @@ private theorem overflow_reply (mode : ReplyMode) (st : ReadStmt L.lowR)
 values is exactly the position relation for the virtual word. -/
 def overflowReadKnowledgeStateFunction (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) (A' : ℕ) :=
   badEventsKnowledgeStateFunction (overflowRead L fs high)
-    (readInRel (B := readOracles F ι ι' k k') L.lowR C' A' (fun y => y.2.2)
+    (readInRel (B := readOracles F ι ι' k k') (readOnlyRound F ι (k' + c')) C' A' (fun y => y.2.2)
       L.lowCode (overflowVirtual L fs high))
-    (readOutRel L.lowR C' A' (fun y => y.2.2)) (fun _ => .done) (fun _ _ w => w)
+    (readOutRel (readOnlyRound F ι (k' + c')) C' A' (fun y => y.2.2))
+    (fun _ => .done) (fun _ _ w => w)
     fun x tr w _ hout => by
       obtain ⟨⟩ := tr
       rw [eval_overflowRead] at hout
@@ -316,9 +329,9 @@ def bufferRel (x : FoldStmt L.R L.p × (wordSlot F ι k).bundle.Data)
 
 private def afterSplit (hs : ∃ e, OverflowSecurity L P e)
     (r : FoldStmt L.R L.p × (Fin ℓ → F)) :=
-  readPhaseKnowledgeStateFunction k L.lowR L.lowCode C' (P.thr 0) Aout
+  readPhaseKnowledgeStateFunction k (readOnlyRound F ι (k' + c')) L.lowCode C' (P.thr 0) Aout
     (fun _ o y => L.value r.1 r.2 y (o.1 y)) L.replyMode L.ood L.oodIdx L.oodMode L.order
-    (overflowRead L r.1 r.2) L.batch .ofList (by obtain ⟨_, h⟩ := hs; exact h.coversIdx)
+    (overflowRead L r.1 r.2) L.batchMode (by obtain ⟨_, h⟩ := hs; exact h.coversIdx)
     (by obtain ⟨_, h⟩ := hs; exact fun hz g => (h.newList g).trans (h.unique hz))
     (overflowReadKnowledgeStateFunction L r.1 r.2 Aout)
 
@@ -327,8 +340,9 @@ the read phase. The low witness satisfies the corrected claim exactly when its e
 satisfies the original folded claim. -/
 @[no_expose] def overflowSuffixKnowledgeStateFunction (hs : ∃ e, OverflowSecurity L P e) :
     (oracleVerifier fun r : FoldStmt L.R L.p × (Fin ℓ → F) =>
-      readPhase k L.lowR L.lowCode L.replyMode L.ood L.oodIdx L.oodMode L.order
-        (overflowRead L r.1 r.2) L.batch .ofList (L.start r.1 r.2)).KnowledgeStateFunction
+      readPhase k (readOnlyRound F ι (k' + c')) L.lowCode L.replyMode
+        L.ood L.oodIdx L.oodMode L.order
+        (overflowRead L r.1 r.2) L.batchMode (L.start r.1 r.2)).KnowledgeStateFunction
       (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
       (fun x w => bufferRel L P (x.1.1, x.2.1) (Fin.append w x.1.2))
       (fun _ _ => wordRel C' k' Aout) := by
@@ -354,8 +368,9 @@ theorem overflowSuffixKnowledgeStateFunction_extractAlong (hs : ∃ e, OverflowS
   erw [KnowledgeStateFunction.extractAlong_weakenInput,
     KnowledgeStateFunction.extractAlong_comapFamily]
   unfold afterSplit
-  refine readPhaseKnowledgeStateFunction_extractAlong k L.lowR L.lowCode C' (P.thr 0) Aout _
-    L.replyMode L.ood L.oodIdx L.oodMode L.order _ L.batch .ofList _ _ _
+  refine readPhaseKnowledgeStateFunction_extractAlong k (readOnlyRound F ι (k' + c'))
+    L.lowCode C' (P.thr 0) Aout _
+    L.replyMode L.ood L.oodIdx L.oodMode L.order _ L.batchMode _ _ _
     ?_ _ tr w
   intro y t m
   unfold overflowReadKnowledgeStateFunction
@@ -370,27 +385,39 @@ theorem overflowSuffixKnowledgeStateFunction_boundedAt (e : StageErrors)
       L.oodMode L.replyMode)) :
     (overflowSuffixKnowledgeStateFunction L P ⟨e, hs⟩).BoundedAt ⟨u.draw⟩
       (readPhaseError L.replyMode L.ood L.oodIdx L.oodMode L.PosChal L.BatchChal
-        P.estimates.listSize e.missErr (batchError L.batch P.estimates.listSize))
+        P.estimates.listSize e.missErr (overflowBatchError L P.estimates.listSize))
       ((foldLoopEval L.R k ⟨L.initial cl L.padding r, []⟩ tf, high), o) := by
   let fs := foldLoopEval L.R k ⟨L.initial cl L.padding r, []⟩ tf
   change (afterSplit L P ⟨e, hs⟩ (fs, high)).BoundedAt _ _ (L.start fs high, o)
   unfold afterSplit
-  refine readPhaseKnowledgeStateFunction_boundedAt k L.lowR L.lowCode C' (P.thr 0) Aout _
-    L.replyMode L.ood L.oodIdx L.oodMode L.order _ L.batch .ofList _ _ _
-    P.estimates.listSize e.missErr (batchError L.batch P.estimates.listSize)
+  refine readPhaseKnowledgeStateFunction_boundedAt k (readOnlyRound F ι (k' + c'))
+    L.lowCode C' (P.thr 0) Aout _
+    L.replyMode L.ood L.oodIdx L.oodMode L.order _ L.batchMode _ _ _
+    P.estimates.listSize e.missErr (overflowBatchError L P.estimates.listSize)
     hs.collision hs.newList hs.miss
     (fun _ _ _ _ p => by cases p) _ ?_ u
   intro ts ch tr v
   dsimp only
   rw [eval_overflowRead]
-  refine batchStageKnowledgeStateFunction_boundedAt k L.lowR C' Aout L.batch .ofList _
-    P.estimates.listSize _ hs.zeroEvading ?_ (hs.newList _) le_rfl v
   let st := ((oodStage (B := readOracles F ι ι' k k') L.ood L.oodIdx L.oodMode
     (L.start fs high)).eval o ts).2.1
   obtain ⟨_, hcs, hps⟩ := overflow_reply L L.replyMode st o (L.order.order ch) tr
-  dsimp only
-  erw [hcs, hps]
-  exact hs.reachable cl r tf high o ts ch
+  refine batchStageKnowledgeStateFunction_boundedAt k _ C' Aout L.batchMode _
+    P.estimates.listSize _ ?_ ?_ (hs.newList _) ?_ v
+  · dsimp only
+    erw [hcs, hps]
+    simp only [List.length_append, OverflowSpec.claims, List.length_ofFn, st, oodStage_length]
+    exact hs.zeroEvading ch
+  · dsimp only
+    erw [hcs, hps]
+    exact hs.reachable cl r tf high o ts ch
+  · dsimp only
+    erw [hcs, hps]
+    simp only [List.length_append, OverflowSpec.claims, List.length_ofFn, st, oodStage_length]
+    unfold overflowBatchError
+    cases L.batchMode with
+    | count B => exact le_iSup (fun c => batchError (B (L.claimCount c)) P.estimates.listSize) ch
+    | _ => exact le_rfl
 
 /-! ## Preparing and folding the working message -/
 

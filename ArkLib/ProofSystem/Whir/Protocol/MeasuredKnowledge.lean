@@ -543,7 +543,6 @@ noncomputable def whirSRError (W : WhirSpec F D k C) (P : WhirBounds W A) (es : 
   Q * (⨆ c, whirRbrError W P es c) +
     ⨆ path, ∑ c ∈ challengeNodesOn oracleRoles (whirSpec W) path, whirRbrError W P es c
 
-omit [DecidableEq F] in
 /-- **The uniform bound of the state-restoration error.** If every node error is at most `e`, the
 error at query budget `Q` is at most `(Q + whirChallenges W) * e`. -/
 theorem whirSRError_le_uniform (W : WhirSpec F D k C) (P : WhirBounds W A) (es : WhirErrors)
@@ -552,7 +551,6 @@ theorem whirSRError_le_uniform (W : WhirSpec F D k C) (P : WhirBounds W A) (es :
   OracleProtocolSpec.srError_le_uniform (whirSpec W) hε
     (card_challengeNodesOn_le_whirChallenges W) Q
 
-omit [DecidableEq F] in
 /-- **The summed bound of the state-restoration error.** The error at query budget `Q` is at most
 `Q` times the largest node error plus `whirErrorSum`, the sum of the errors of the levels and of
 the closing stage (`whirRbrError_sum_le`). -/
@@ -561,7 +559,6 @@ theorem whirSRError_le_errorSum (W : WhirSpec F D k C) (P : WhirBounds W A) (es 
     whirSRError W P es Q ≤ Q * (⨆ c, whirRbrError W P es c) + whirErrorSum W P es :=
   add_le_add le_rfl (iSup_le (whirRbrError_sum_le W P es))
 
-omit [DecidableEq F] in
 /-- **The state-restoration error with no queries** is at most `whirErrorSum`. -/
 theorem whirSRError_zero_le (W : WhirSpec F D k C) (P : WhirBounds W A) (es : WhirErrors) :
     whirSRError W P es 0 ≤ whirErrorSum W P es :=

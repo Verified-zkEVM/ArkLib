@@ -19,6 +19,7 @@ the folding rounds. The optional Sum-check operates on the low coefficients.
 
 * `Whir.CloseBounds` groups the search parameters with proof-only `Whir.CloseEstimates`.
 * `Whir.CloseBounds` and `Whir.CloseSecurity` describe the search and its security hypotheses.
+* `Whir.CheckMode.IsZeroEvading` and `Whir.CheckMode.Reachable` apply to batched checks.
 * `Whir.closeEndKnowledgeStateFunction` composes the optional Sum-check with the terminal check.
 * `Whir.ClosePair`, `Whir.closeSentRel`: the public message, its folded claim and closeness.
 * `Whir.closeSuffixWith`, `Whir.closeSuffix`, `Whir.closeSuffixSpec`: the verifier checks after
@@ -83,29 +84,28 @@ end Relations
 
 section Tail
 
-variable {F : Type} [Field F] [dF : DecidableEq F] {n : ℕ} {O : OracleBundle}
+variable {F : Type} [Field F] [DecidableEq F] {n : ℕ} {O : OracleBundle}
 
 /-- The error at a tail challenge is the degree divided by the size of the field. -/
 noncomputable def tailError [Fintype F] : (t : TailMode F n) →
     ChallengeNode oracleRoles (tailSpec t) → ℝ≥0∞
   | .none => fun _ => 0
-  | .sumcheck T =>
+  | @TailMode.sumcheck _ _ _ _ _ T =>
     combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (T.codec.sumcheckProtocolSpec T.rounds)
       (fun _ => finalCheckSpec) (T.codec.sumcheckRbrError T.rounds) fun _ _ => 0
 
 /-- The optional tail contributes one degree bound per round. -/
 noncomputable def tailErrorSum [Fintype F] : TailMode F n → ℝ≥0∞
   | .none => 0
-  | .sumcheck T =>
+  | @TailMode.sumcheck _ _ _ _ _ T =>
     T.rounds * (((T.degree : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 
-omit [DecidableEq F] in
 /-- The error along every path is bounded by the sum of the per-round bounds. -/
 theorem tailError_sum_le [Fintype F] (t : TailMode F n) (path : FreeM.Path (tailSpec t)) :
     ∑ c ∈ challengeNodesOn oracleRoles (tailSpec t) path, tailError t c ≤ tailErrorSum t := by
   cases t with
   | none => simp [tailError, tailErrorSum]
-  | sumcheck T =>
+  | @sumcheck _ T =>
     erw [tailError, sum_challengeNodesOn_combineDraw, Finset.sum_const_zero, add_zero]
     exact T.codec.sum_challengeNodesOn_sumcheckRbrError_le T.rounds _
 
@@ -122,7 +122,7 @@ private def closeTerminal (mode : TerminalMode) :
 
 section Sumcheck
 
-variable {dec : DecidableEq F} (T : @TailBridge F _ dec n)
+variable (T : TailBridge F n)
 
 /-- The Sum-check verifier is independent of the private message. -/
 private def closeTail :
@@ -158,7 +158,7 @@ end Sumcheck
     (oracleVerifier (closeEnd (O := O) mode t)).KnowledgeStateFunction
       (W := fun _ _ => Unit) (fun x (_ : Unit) => x.1.1.Holds x.1.2) (fun _ _ => whirOutRel mode)
   | .none => closeTerminal mode
-  | .sumcheck T =>
+  | @TailMode.sumcheck _ _ _ _ _ T =>
     (KnowledgeStateFunction.comapFamily (fun m : Fin (2 ^ n) → F =>
       bindKnowledgeStateFunction
         (tail (T.publicSummand O) T.grid T.codec T.rounds (Fin (2 ^ n) → F))
@@ -175,9 +175,7 @@ theorem closeEndKnowledgeStateFunction_extractAlong (mode : TerminalMode) (t : T
     (closeEndKnowledgeStateFunction (O := O) mode t).extractAlong x tr w = some () := by
   cases t with
   | none => rfl
-  | @sumcheck dec T =>
-    have h : dec = dF := Subsingleton.elim ..
-    subst dec
+  | @sumcheck _ T =>
     erw [closeEndKnowledgeStateFunction, KnowledgeStateFunction.extractAlong_weakenInput,
       KnowledgeStateFunction.extractAlong_comapFamily,
       bindKnowledgeStateFunction_extractAlong_split]
@@ -195,10 +193,8 @@ theorem closeEndKnowledgeStateFunction_locallyBounded [Fintype F] (mode : Termin
   intro x
   cases t with
   | none => intro _ _ p; cases p
-  | @sumcheck dec T =>
-    have h : dec = dF := Subsingleton.elim ..
-    subst dec
-    let := T.sample
+  | @sumcheck sample T =>
+    let := sample
     erw [closeEndKnowledgeStateFunction, tailError]
     refine boundedAt_bindKnowledgeStateFunction_uniform
       (tail (T.publicSummand O) T.grid T.codec T.rounds (Fin (2 ^ n) → F))
@@ -252,7 +248,22 @@ def closePrefixClaims (S : CloseSpec F k C)
     ⟨S.initial x.1, []⟩).eval x.2 tf).2.1
   let rs := ((readColumnsWord (W := Fin (2 ^ S.p) → F) S.R S.dom S.work k
     ⟨fs.history, S.order.order ch, none, []⟩).eval x.2 tr).2.1
-  rs.claims.take S.checkArity
+  rs.claims
+
+/-- Only a batched check needs a zero-evading schedule. -/
+def CheckMode.IsZeroEvading : CheckMode F → Prop
+  | .direct => True
+  | @CheckMode.batched _ _ _ _ inst B =>
+    letI := inst
+    B.IsZeroEvading
+
+/-- The padded vector of claim errors lies in the domain of the schedule's evasion bound. -/
+def CheckMode.Reachable (mode : CheckMode F) (cls : List (LinearClaim F n))
+    (m : Fin (2 ^ n) → F) : Prop :=
+  match mode with
+  | .direct => True
+  | @CheckMode.batched _ _ _ t _ B =>
+    B.Reachable fun i => (LinearClaim.nth (cls.take t) i).error m
 
 /-- **The hypotheses of round-by-round knowledge soundness of the closing stage.** The encoding is
 the code with the field values of the stage. The folding round has claim soundness, the mutual
@@ -286,11 +297,10 @@ structure CloseSecurity (S : CloseSpec F k C) (P : CloseBounds S A) (e : StageEr
   miss : ∀ good : Finset ι, good.card < P.thr 0 →
     (S.sampler.missCount good : ℝ≥0∞) / Fintype.card S.PosChal ≤ e.missErr
   /-- In the batched mode, the schedule is zero evading. -/
-  zeroEvading : S.checkMode = .batched → S.checkBatch.IsZeroEvading
+  zeroEvading : S.checkMode.IsZeroEvading
   /-- The padded error vector on the sent message is reachable at every closing prefix. -/
-  reachable : S.checkMode = .batched → ∀ x tf (msg : Fin (2 ^ n + S.ℓ) → F) ch tr,
-    S.checkBatch.Reachable fun i =>
-      (LinearClaim.nth (closePrefixClaims S x tf ch tr) i).error (S.rejoin msg)
+  reachable : ∀ x tf (msg : Fin (2 ^ n + S.ℓ) → F) ch tr,
+    S.checkMode.Reachable (closePrefixClaims S x tf ch tr) (S.rejoin msg)
 
 /-- **The virtual folded word** of the closing stage: the last word with every column folded by
 the history `hist` to one value. -/
@@ -350,16 +360,19 @@ theorem close_trim_word (S : CloseSpec F k C) (cl : LinearClaim F (k + n))
 
 /-- **The errors of the closing check** in the mode `mode`: none in the direct mode, and the
 evasion error of the schedule at the seed in the batched mode. -/
-noncomputable def closeCheckError {Ch : Type} [Fintype Ch] {t : ℕ} (B : BatchSchedule F Ch t) :
-    (mode : CheckMode) → ChallengeNode oracleRoles (closeCheckSpec Ch mode) → ℝ≥0∞
+noncomputable def closeCheckError :
+    (mode : CheckMode F) → ChallengeNode oracleRoles (closeCheckSpec mode) → ℝ≥0∞
   | .direct => fun _ => 0
-  | .batched => fun _ => evasionError B
+  | @CheckMode.batched _ _ _ _ inst B =>
+    letI := inst
+    fun _ => evasionError B
 
-/-- The sum of the errors of the closing check along every path, in the mode `mode`. -/
-noncomputable def closeCheckErrorSum {Ch : Type} [Fintype Ch] {t : ℕ}
-    (B : BatchSchedule F Ch t) : CheckMode → ℝ≥0∞
+/-- The batched check contributes one evasion bound and a direct check contributes zero. -/
+noncomputable def closeCheckErrorSum : CheckMode F → ℝ≥0∞
   | .direct => 0
-  | .batched => evasionError B
+  | @CheckMode.batched _ _ _ _ inst B =>
+    letI := inst
+    evasionError B
 
 /-- **The round-by-round error of the closing stage**, node by node: the fold error at the
 challenge of each fold round, the miss error at the positions, the error of the closing check
@@ -373,8 +386,8 @@ noncomputable def closeRbrError (S : CloseSpec F k C) (P : CloseBounds S A) (e :
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (positionsSpec S.PosChal) _
     (fun _ => e.missErr) fun _ =>
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles readSpec _ (fun _ => 0) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (closeCheckSpec S.CheckChal S.checkMode)
-    _ (closeCheckError S.checkBatch S.checkMode) fun _ =>
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (closeCheckSpec S.checkMode)
+    _ (closeCheckError S.checkMode) fun _ =>
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles OracleProtocolSpec.done
     (fun _ => tailSpec S.tailMode) (fun _ => 0) fun _ =>
     tailError S.tailMode
@@ -384,9 +397,9 @@ error, the error of the closing check and the errors of the optional tail. -/
 noncomputable def closeErrorSum (S : CloseSpec F k C) (P : CloseBounds S A)
     (e : StageErrors) : ℝ≥0∞ :=
   ∑ j : Fin k, splitRoundSum S.R e P.estimates.foldList j + e.missErr +
-    closeCheckErrorSum S.checkBatch S.checkMode + tailErrorSum S.tailMode
+    closeCheckErrorSum S.checkMode + tailErrorSum S.tailMode
 
-omit [DecidableEq F] [Fintype ι] [DecidableEq ι] in
+omit [Fintype ι] [DecidableEq ι] in
 /-- **The errors along a path of the closing stage** sum to at most `closeErrorSum`. -/
 theorem closeRbrError_sum_le (S : CloseSpec F k C) (P : CloseBounds S A) (e : StageErrors)
     (path : FreeM.Path (closeSpec S)) :
@@ -402,10 +415,11 @@ theorem closeRbrError_sum_le (S : CloseSpec F k C) (P : CloseBounds S A) (e : St
         add_zero])
   refine add_le_add (foldLoopError_sum_le _ _ _ _ _) (add_le_add (single _ _) ?_)
   refine add_le_add ?_ (tailError_sum_le S.tailMode _)
-  suffices ∀ (mode : CheckMode) (p : FreeM.Path (closeCheckSpec S.CheckChal mode)),
-      ∑ c ∈ challengeNodesOn oracleRoles (closeCheckSpec S.CheckChal mode) p,
-        closeCheckError S.checkBatch mode c ≤ closeCheckErrorSum S.checkBatch mode from this _ _
-  rintro (_ | _) p
+  suffices ∀ (mode : CheckMode F) (p : FreeM.Path (closeCheckSpec mode)),
+      ∑ c ∈ challengeNodesOn oracleRoles (closeCheckSpec mode) p,
+        closeCheckError mode c ≤ closeCheckErrorSum mode from this _ _
+  intro mode
+  cases mode <;> intro p
   · simp [closeCheckError, closeCheckErrorSum]
   · exact single _ p
 
@@ -415,18 +429,19 @@ end Close
 
 section Checks
 
-variable {F : Type} [Field F] [DecidableEq F] {n t : ℕ} {Ch : Type} {O : OracleBundle}
-  (B : BatchSchedule F Ch t) (cl : LinearClaim F n)
+variable {F : Type} [Field F] [DecidableEq F] {n : ℕ} {O : OracleBundle}
+  (cl : LinearClaim F n)
 
 /-- The batched check uses the list stage on a prefix. The arity check guarantees that
 the prefix contains every pending claim. -/
-private def checkState : (mode : CheckMode) →
-    (oracleVerifier (closeCheck (O := O) (c := n) B mode)).KnowledgeStateFunction
+private def checkState : (mode : CheckMode F) →
+    (oracleVerifier (closeCheck (O := O) (c := n) mode)).KnowledgeStateFunction
       (W := fun _ _ => Fin (2 ^ n) → F)
       (finalCheckInRel fun m _ (_ : Fin (2 ^ n) → F) => cl.Holds m)
       (fun _ _ => finalCheckOutRel fun m _ _ => cl.Holds m)
   | .direct => finalCheckKnowledgeStateFunction (fun m _ _ => cl.Holds m)
-  | .batched => by
+  | @CheckMode.batched _ _ _ t inst B => by
+    letI := inst
     let K := KnowledgeStateFunction.comapFamily (fun _ : Unit =>
       finalCheckBatchedOfListKnowledgeStateFunction (O := O) (W := Fin (2 ^ n) → F) B
         (fun m _ _ => cl.Holds m)) (fun _ => ())
@@ -435,7 +450,7 @@ private def checkState : (mode : CheckMode) →
     refine (K.condition (fun x => x.1.1.length ≤ t) ?_).weakenInput ?_
     · rintro ⟨⟨cls, m⟩, o⟩ ⟨r, ⟨⟩⟩ w h
       have ha := (oracleVerifier_validAcceptance_iff
-        (closeCheck (O := O) (c := n) B .batched) (cls, m) o ⟨r, ⟨⟩⟩ _).mp h
+        (closeCheck (O := O) (c := n) (.batched B)) (cls, m) o ⟨r, ⟨⟩⟩ _).mp h
       refine ⟨of_decide_eq_true (ha.1 _ List.mem_cons_self), ?_⟩
       apply (oracleVerifier_validAcceptance_iff
         (finalCheckBatchedOfList (O := O) (W := Fin (2 ^ n) → F) B)
@@ -446,28 +461,28 @@ private def checkState : (mode : CheckMode) →
       change AllHold (x.1.1.take t) x.1.2 at ha
       rwa [List.take_of_length_le hlen] at ha
 
-private theorem checkState_extractAlong (mode : CheckMode)
+private theorem checkState_extractAlong (mode : CheckMode F)
     (x : (List (LinearClaim F n) × (Fin (2 ^ n) → F)) × O.Data)
-    (tr : OracleTranscript (closeCheckSpec Ch mode)) (w : Fin (2 ^ n) → F) :
-    (checkState (O := O) B cl mode).extractAlong x tr w = some w := by
+    (tr : OracleTranscript (closeCheckSpec mode)) (w : Fin (2 ^ n) → F) :
+    (checkState (O := O) cl mode).extractAlong x tr w = some w := by
   cases mode with
   | direct => exact finalCheckKnowledgeStateFunction_extractAlong _ x tr w
-  | batched =>
+  | @batched Ch t inst B =>
     obtain ⟨r, ⟨⟩⟩ := tr
     exact finalCheckBatchedOfListKnowledgeStateFunction_extractAlong (O := O) B
       (fun m _ _ => cl.Holds m) ((⟨x.1.1.take t, List.length_take_le _ _⟩, x.1.2), x.2)
         ⟨r, ⟨⟩⟩ w
 
-private theorem checkState_bounded [Fintype Ch] (mode : CheckMode)
+private theorem checkState_bounded (mode : CheckMode F)
     (x : (List (LinearClaim F n) × (Fin (2 ^ n) → F)) × O.Data)
-    (hz : mode = .batched → B.IsZeroEvading)
-    (hr : mode = .batched → B.Reachable fun i => (LinearClaim.nth (x.1.1.take t) i).error x.1.2)
-    (u : UniformChallenges (closeCheckSpec Ch mode)) :
-    (checkState (O := O) B cl mode).BoundedAt ⟨u.draw⟩ (closeCheckError B mode) x := by
+    (hz : mode.IsZeroEvading)
+    (hr : mode.Reachable x.1.1 x.1.2)
+    (u : UniformChallenges (closeCheckSpec mode)) :
+    (checkState (O := O) cl mode).BoundedAt ⟨u.draw⟩ (closeCheckError mode) x := by
   cases mode with
   | direct => intro _ _ p; cases p
-  | batched =>
-    obtain ⟨inst, _, rfl⟩ := uniform_next u
+  | @batched Ch t inst B =>
+    obtain ⟨sample, _, rfl⟩ := uniform_next u
     rw [checkState, closeCheckError]
     apply KnowledgeStateFunction.BoundedAtPrefixDraw.weakenInput
     apply KnowledgeStateFunction.BoundedAtPrefixDraw.condition
@@ -478,7 +493,7 @@ private theorem checkState_bounded [Fintype Ch] (mode : CheckMode)
       (finalCheckBatchedOfListBadEvents B) (fun _ _ w => w)
       (finalCheckBatchedOfList_knowledgeTerminal B Q) ((⟨x.1.1.take t, List.length_take_le _ _⟩,
         x.1.2), x.2)
-      ⟨prob_finalCheckBatchedOfListBad_le (O := O) B (hz rfl) _ (hr rfl), fun _ _ => trivial⟩
+      ⟨prob_finalCheckBatchedOfListBad_le (O := O) B hz _ hr, fun _ _ => trivial⟩
 
 end Checks
 
@@ -575,13 +590,13 @@ private def readState :=
 
 private def readCheckState :
     (oracleVerifier fun rs : ReadStmt S.R =>
-      closeCheck (O := (wordSlot F ι k).bundle) S.checkBatch S.checkMode
+      closeCheck (O := (wordSlot F ι k).bundle) S.checkMode
         (rs.claims, fm.2)).KnowledgeStateFunction
       (W := fun _ _ => Fin (2 ^ S.p) → F)
       (fun y (_ : Fin (2 ^ S.p) → F) => AllHold y.1.claims fm.2 ∧ fm.1.claim.Holds fm.2)
       (fun _ _ x _ => fm.1.claim.Holds x.1) :=
   KnowledgeStateFunction.comapFamily
-    (fun _ : Unit => checkState (O := (wordSlot F ι k).bundle) S.checkBatch fm.1.claim
+    (fun _ : Unit => checkState (O := (wordSlot F ι k).bundle) fm.1.claim
       S.checkMode) (fun _ => ())
     (fun x : ReadStmt S.R × (wordSlot F ι k).bundle.Data => ((x.1.claims, fm.2), x.2))
 
@@ -596,7 +611,7 @@ private def lowState :=
 abbrev closeSuffixSpec : OracleProtocolSpec :=
   FreeM.append (positionsSpec S.PosChal) fun _ =>
   FreeM.append readSpec fun _ =>
-  FreeM.append (closeCheckSpec S.CheckChal S.checkMode) fun _ =>
+  FreeM.append (closeCheckSpec S.checkMode) fun _ =>
   FreeM.append OracleProtocolSpec.done fun _ => tailSpec S.tailMode
 
 /-- The input history determines the reads. The parameter `fm` supplies the message and
@@ -609,7 +624,7 @@ def closeSuffixWith (fm : ClosePair S) :
     input _x
     run sp ← positions S.order
     run rs ← fun sp => readColumnsWord S.R S.dom S.work k ⟨sp.1.1.history, sp.2, none, []⟩
-    run msg ← fun rs => closeCheck S.checkBatch S.checkMode (rs.claims, fm.2)
+    run msg ← fun rs => closeCheck S.checkMode (rs.claims, fm.2)
     run low ← fun msg => closeLow S (fm.1.claim, msg)
     run closeEnd S.terminalMode S.tailMode
 
@@ -623,7 +638,7 @@ private def fixedSuffixState :
       (fun sp : ClosePair S × List ι => readColumnsWord S.R S.dom S.work k
         ⟨sp.1.1.history, sp.2, none, []⟩) _ (readState S fm) <|
     bindKnowledgeStateFunction
-      (fun rs : ReadStmt S.R => closeCheck S.checkBatch S.checkMode (rs.claims, fm.2)) _
+      (fun rs : ReadStmt S.R => closeCheck S.checkMode (rs.claims, fm.2)) _
       (readCheckState S fm) <|
     bindKnowledgeStateFunction (fun msg => closeLow S (fm.1.claim, msg))
       (closeEnd S.terminalMode S.tailMode) (lowState S fm)
@@ -740,8 +755,8 @@ private theorem suffix_bounded (S : CloseSpec F k C) (P : CloseBounds S A)
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (positionsSpec S.PosChal) _
         (fun _ => e.missErr) fun _ =>
       combineDraw (m := fun _ => ℝ≥0∞) oracleRoles readSpec _ (fun _ => 0) fun _ =>
-      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (closeCheckSpec S.CheckChal S.checkMode)
-        _ (closeCheckError S.checkBatch S.checkMode) fun _ =>
+      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (closeCheckSpec S.checkMode)
+        _ (closeCheckError S.checkMode) fun _ =>
       combineDraw (m := fun _ => ℝ≥0∞) oracleRoles OracleProtocolSpec.done
         (fun _ => tailSpec S.tailMode) (fun _ => 0) fun _ => tailError S.tailMode)
       ((foldLoopEval S.R k ⟨S.initial x.1, []⟩ tf, S.rejoin msg), x.2) := by
@@ -759,9 +774,9 @@ private theorem suffix_bounded (S : CloseSpec F k C) (P : CloseBounds S A)
     dsimp only
     erw [eval_positions]
     unfold readCheckState
-    refine checkState_bounded (O := (wordSlot F ι k).bundle) S.checkBatch fm.1.claim
-      S.checkMode _ hs.zeroEvading (fun hb => ?_) z.uniform
-    simpa only [fm, closePrefixClaims, eval_foldLoop] using hs.reachable hb x tf msg ch tr
+    refine checkState_bounded (O := (wordSlot F ι k).bundle) fm.1.claim
+      S.checkMode _ hs.zeroEvading ?_ z.uniform
+    simpa only [fm, closePrefixClaims, eval_foldLoop] using hs.reachable x tf msg ch tr
   · exact boundedAt_bindKnowledgeStateFunction_uniform _ _ _ (fun _ _ _ p => by cases p)
       (fun _ t => closeEndKnowledgeStateFunction_locallyBounded
         S.terminalMode S.tailMode t.uniform _) q.uniform

@@ -33,6 +33,7 @@ count mode the error bound takes the supremum over the possible position draws.
 * `Whir.foldLoop_extractAlong` identifies the stage extractor with the executable loop.
 * `Whir.levelFoldKnowledgeStateFunction_extractAlong` initializes the loop with an empty history.
 * `Whir.levelStep_rbrKnowledgeSoundness`: round-by-round knowledge soundness of the level.
+* `Whir.oodStage_length` counts the pending claims after sampling.
 * `Whir.LevelPrefix.claims_length`: the draw fixes the count even for dishonest replies.
 
 ## References
@@ -159,13 +160,6 @@ def LevelPrefix.batchInput {L : LevelSpec F k k' C₀ C'} (p : LevelPrefix L) :
     st).eval o p.read).2.1
   (st, o)
 
-/-- The list used by the batch stage before the implicit zero padding. -/
-def LevelPrefix.pending {L : LevelSpec F k k' C₀ C'} (p : LevelPrefix L) :
-    List (LinearClaim F (k' + c')) :=
-  match L.batchMode with
-  | .ofList => p.batchInput.1.claims.take L.arity
-  | .exact | .count _ => p.batchInput.1.claims
-
 /-- **The hypotheses of round-by-round knowledge soundness of a level.** The encoding `E` is the old
 code with the field values of the level. The folding round has claim soundness, the mutual
 correlated agreement bound, the witness lift and the row lift at every round, and the candidate
@@ -209,13 +203,10 @@ structure LevelSecurity (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Ao
   /-- The schedule is zero evading at every count used by the script. -/
   zeroEvading : match L.batchMode with
     | .count B => ∀ p : LevelPrefix L, (B p.batchInput.1.claims.length).IsZeroEvading
-    | _ => L.batch.IsZeroEvading
+    | .ofList B | .exact B => B.IsZeroEvading
   /-- Every candidate of the new word has a reachable error vector on the prefix claims. -/
   reachable : ∀ p : LevelPrefix L, ∀ m ∈ candidates C' k' Aout p.batchInput.2.2,
-    match L.batchMode with
-    | .count B => (B p.batchInput.1.claims.length).Reachable
-        fun i => (p.batchInput.1.claims.get i).error m
-    | _ => L.batch.Reachable fun i => (LinearClaim.nth p.pending i).error m
+    L.batchMode.ReachableAt p.batchInput.1.claims m
 
 /-- **The bad events of a folding loop**, from fold level `j`, for a word in the oracle: the bad
 events `splitRoundBadEvents` of each round at the threshold `thr` of its level, at the statement
@@ -320,7 +311,7 @@ noncomputable def oodStageErrorSum {n : ℕ} {Chal Idx : Type} [Fintype Chal]
 
 omit [Fintype F] [DecidableEq F] [Fintype ι] [DecidableEq ι] in
 /-- Each OOD step adds one claim per answer index, regardless of the answers. -/
-private theorem oodStage_length {Ch Id : Type} {O : OracleBundle} {n : ℕ}
+theorem oodStage_length {Ch Id : Type} {O : OracleBundle} {n : ℕ}
     {R : FoldingRound F ι n} (P : OutOfDomainSample F n Ch Id) (idx : List Id)
     (mode : OodMode) (fs : FoldStmt R n) (o : O.Data)
     (tr : OracleTranscript (oodStageSpec F Ch idx.length mode)) :
@@ -371,7 +362,7 @@ The verifier records a common seed at the same node in every case. -/
 noncomputable def levelBatchError (L : LevelSpec F k k' C₀ C') (size : ℕ) : ℝ≥0∞ :=
   match L.batchMode with
   | .count B => ⨆ ch : L.PosChal, batchError (B (L.claimCount ch)) size
-  | _ => batchError L.batch size
+  | .ofList B | .exact B => batchError B size
 
 /-- Each fold contributes its pre-challenge and challenge errors. After the commitment
 the read phase charges for collisions, missed positions and evasion at the batching seed. -/
@@ -639,7 +630,7 @@ theorem levelFoldKnowledgeStateFunction_extractAlong
 private def levelRead :=
   readPhaseKnowledgeStateFunction k L.R C₀ C' (P.thr 0) Aout (fun hist o => foldedColumn L hist o.1)
     L.replyMode L.ood L.oodIdx L.oodMode L.order
-    (readColumns L.R L.dom C₀ k (OracleMap.fst _ _)) L.batch L.batchMode
+    (readColumns L.R L.dom C₀ k (OracleMap.fst _ _)) L.batchMode
     (by obtain ⟨_, h⟩ := hs; exact h.coversIdx)
     (by obtain ⟨_, h⟩ := hs; exact fun hz g => (h.newList g).trans (h.unique hz))
     (readColumnsKnowledgeStateFunction (B := readOracles F ι ι' k k') L.R L.dom C' Aout
@@ -654,7 +645,7 @@ private theorem levelRead_extract
     (levelRead L P hs).extractAlong x tr w = some w := by
   unfold levelRead
   refine readPhaseKnowledgeStateFunction_extractAlong k L.R C₀ C' (P.thr 0) Aout _
-    L.replyMode L.ood L.oodIdx L.oodMode L.order _ L.batch L.batchMode _ _ _
+    L.replyMode L.ood L.oodIdx L.oodMode L.order _ L.batchMode _ _ _
     ?_ x tr w
   exact readColumnsKnowledgeStateFunction_extractAlong L.R L.dom C' Aout _ C₀ k _
     (levelVirtualWord L) _ _
@@ -694,23 +685,25 @@ theorem levelStepKnowledgeStateFunction_extractAlong [LinearOrder ι] (L : Level
 private theorem levelSeed_bound (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
     {e : StageErrors} (hs : LevelSecurity L P e) (p : LevelPrefix L)
     (u : UniformChallenges (batchStageSpec L.BatchChal)) :
-    (batchStageKnowledgeStateFunction k L.R C' Aout L.batch L.batchMode).BoundedAt ⟨u.draw⟩
+    (batchStageKnowledgeStateFunction k L.R C' Aout L.batchMode).BoundedAt ⟨u.draw⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchSeedSpec L.BatchChal)
         (fun _ => OracleProtocolSpec.done) (fun _ => levelBatchError L P.estimates.listSize)
         fun _ _ => 0) p.batchInput := by
   have hr := hs.reachable p
   have hz := hs.zeroEvading
-  unfold LevelPrefix.pending at hr
   unfold levelBatchError
   generalize L.batchMode = mode at hz hr ⊢
   cases mode with
-  | ofList | exact =>
-    exact batchStageKnowledgeStateFunction_boundedAt k L.R C' Aout L.batch _ _
+  | ofList B =>
+    exact batchStageKnowledgeStateFunction_boundedAt k L.R C' Aout (.ofList B) _
+      P.estimates.listSize _ hz hr (hs.newList _) le_rfl u
+  | exact B =>
+    exact batchStageKnowledgeStateFunction_boundedAt k L.R C' Aout (.exact B) _
       P.estimates.listSize _ hz hr (hs.newList _) le_rfl u
   | count B =>
-    refine batchStageKnowledgeStateFunction_boundedAt k L.R C' Aout L.batch (.count B) _
+    refine batchStageKnowledgeStateFunction_boundedAt k L.R C' Aout (.count B) _
       P.estimates.listSize _ (hz p) hr (hs.newList _) ?_ u
-    dsimp only
+    dsimp only [BatchMode.errorAt]
     rw [p.claims_length]
     exact le_iSup (fun ch => batchError (B (L.claimCount ch)) P.estimates.listSize) p.draw.1
 
@@ -744,7 +737,7 @@ theorem levelStepKnowledgeStateFunction_locallyBounded [LinearOrder ι] (L : Lev
   erw [eval_commit]
   unfold levelRead
   refine readPhaseKnowledgeStateFunction_boundedAt k L.R C₀ C' (P.thr 0) Aout _
-    L.replyMode L.ood L.oodIdx L.oodMode L.order _ L.batch L.batchMode _ _ _
+    L.replyMode L.ood L.oodIdx L.oodMode L.order _ L.batchMode _ _ _
     P.estimates.listSize e.missErr (levelBatchError L P.estimates.listSize)
     hsec.collision hsec.newList hsec.miss
     (fun _ _ _ _ p => by cases p) _ ?_ a.uniform

@@ -112,13 +112,13 @@ private theorem replyBound (x : (ReadStmt R × List ι) × (readOracles F ι ι'
           D k' A' (fun y => y.2.2) (fun y => y.1.claims) C (fun y => V y.1.history y.2)
           ((x.1.1, z.1), z.2) w) (x.1.2, x.2))
 
-variable {Ch Idx Pos Seed : Type} {t : ℕ} {sampler : PositionSampler ι Pos}
+variable {Ch Idx Pos Seed : Type} {sampler : PositionSampler ι Pos}
   (S : OutOfDomainSample F (k' + c') Ch Idx) (idx : List Idx) (mode : OodMode)
   (order : PositionOrder sampler)
   (read : OracleScript (ReadStmt R) (readOracles F ι ι' k k') (ReadStmt R)
     (readOracles F ι ι' k k') readSpec
       (Fin (2 ^ (k' + c')) → F) (Fin (2 ^ (k' + c')) → F))
-  (B : BatchSchedule F Seed t) (batchMode : BatchMode F Seed)
+  (batchMode : BatchMode F Seed)
 
 /-- Transcript of the five stages from a folded claim to a batched claim. -/
 abbrev readPhaseSpec (F Ch Pos Seed : Type) (len : ℕ) (mode : OodMode) (rm : ReplyMode) :=
@@ -139,7 +139,7 @@ def readPhase :
     run sp ← positions order
     run rs ← replyStage C replyMode
     run ss ← read
-    run batchStage B batchMode
+    run batchStage batchMode
 
 variable (hi : 0 < mode.samples → CoversIdx idx)
   (hu : mode.samples = 0 → ∀ g, (candidates D k' A' g).card ≤ 1)
@@ -151,7 +151,7 @@ variable (hi : 0 < mode.samples → CoversIdx idx)
 /-- The sample stage establishes the position relation. The reply adapter retains the claims,
 and the column proof establishes the input relation of the selected batch schedule. -/
 def readPhaseKnowledgeStateFunction :
-    (oracleVerifier (readPhase k R C replyMode S idx mode order read B batchMode)
+    (oracleVerifier (readPhase k R C replyMode S idx mode order read batchMode)
       ).KnowledgeStateFunction (W := fun _ _ => (Fin (2 ^ (k' + c')) → F))
       (sampleInput R C A V)
       (fun _ _ => batchOutRel (O := (wordSlot F ι' k').bundle) D k' A' (fun y => y.2)) :=
@@ -163,8 +163,8 @@ def readPhaseKnowledgeStateFunction :
       order D k' A' (fun y => y.2.2) (fun y => y.1.claims) C A (fun y => V y.1.history y.2)) <|
   bindKnowledgeStateFunction (replyStage C replyMode) _
     (replyStageKnowledgeStateFunction k R C D A' V replyMode) <|
-  bindKnowledgeStateFunction read (batchStage B batchMode) K
-    (batchStageKnowledgeStateFunction k R D A' B batchMode)
+  bindKnowledgeStateFunction read (batchStage batchMode) K
+    (batchStageKnowledgeStateFunction k R D A' batchMode)
 
 /-- A column proof that preserves the message gives the same extractor for the read phase. -/
 theorem readPhaseKnowledgeStateFunction_extractAlong
@@ -172,7 +172,7 @@ theorem readPhaseKnowledgeStateFunction_extractAlong
     (x : FoldStmt R (k' + c') × (readOracles F ι ι' k k').Data)
     (tr : OracleTranscript (readPhaseSpec F Ch Pos Seed idx.length mode replyMode))
     (w : (Fin (2 ^ (k' + c')) → F)) :
-    (readPhaseKnowledgeStateFunction k R C D A A' V replyMode S idx mode order read B batchMode
+    (readPhaseKnowledgeStateFunction k R C D A A' V replyMode S idx mode order read batchMode
       hi hu K).extractAlong x tr w = some w := by
   unfold readPhaseKnowledgeStateFunction
   erw [bindKnowledgeStateFunction_extractAlong_split, bindKnowledgeStateFunction_extractAlong_split,
@@ -213,12 +213,12 @@ theorem readPhaseKnowledgeStateFunction_boundedAt [DecidableEq ι]
       let st := ((oodStage (B := readOracles F ι ι' k k') S idx mode x.1).eval x.2 ts).2.1
       let rs := ((replyStage (B := readOracles F ι ι' k k') C replyMode
         (st, order.order ch)).eval x.2 tr).2.1
-      (batchStageKnowledgeStateFunction k R D A' B batchMode).BoundedAt ⟨v.draw⟩
+      (batchStageKnowledgeStateFunction k R D A' batchMode).BoundedAt ⟨v.draw⟩
         (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchSeedSpec Seed)
           (fun _ => OracleProtocolSpec.done) (fun _ => b) fun _ _ => 0)
         ((read rs).eval x.2 ⟨⟩).2)
     (u : UniformChallenges (readPhaseSpec F Ch Pos Seed idx.length mode replyMode)) :
-    (readPhaseKnowledgeStateFunction k R C D A A' V replyMode S idx mode order read B batchMode
+    (readPhaseKnowledgeStateFunction k R C D A A' V replyMode S idx mode order read batchMode
       hi hu K).BoundedAt ⟨u.draw⟩ (readPhaseError replyMode S idx mode Pos Seed size miss b) x := by
   unfold readPhaseKnowledgeStateFunction readPhaseError
   refine boundedAt_bindKnowledgeStateFunction_uniform _ _ x

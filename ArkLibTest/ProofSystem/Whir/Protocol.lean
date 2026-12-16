@@ -78,9 +78,7 @@ abbrev level17 : LevelSpec F17 1 1 C2 C1 where
   order := order17
   replyMode := .none
   BatchChal := F17
-  arity := 4
-  batch := BatchSchedule.power F17 4
-  batchMode := .ofList
+  batchMode := .ofList (BatchSchedule.power F17 4)
 
 /-- The closing stage: one scalar fold, three positions, the direct check and the direct terminal
 mode. -/
@@ -92,9 +90,6 @@ abbrev close17 : CloseSpec F17 1 C1 where
   sampler := pos17
   order := order17
   checkMode := .direct
-  CheckChal := F17
-  checkArity := 4
-  checkBatch := BatchSchedule.power F17 4
   terminalMode := .direct
 
 /-- The WHIR protocol with one level. -/
@@ -131,12 +126,6 @@ instance : SampleableType level17.R.Chal := inferInstanceAs (SampleableType F17)
 instance : SampleableType close17.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
 /-- The scalar round of the closing stage draws a field element. -/
 instance : SampleableType close17.R.Chal := inferInstanceAs (SampleableType F17)
-
-/-- The levels of `whir17` have uniform challenges. Instance search does not unfold the recursion
-of `whirLevelsSpec`, so this instance unfolds it once. -/
-instance : HasUniformChallenges (whirLevelsSpec whir17.levels) :=
-  inferInstanceAs (HasUniformChallenges
-    (PFunctor.FreeM.append (levelSpec level17) fun _ => OracleProtocolSpec.done))
 
 /-- The coins of the verifier: index `1` of every range with two or more values. A fold challenge
 `0` would erase the input claim value of the scalar round, so the coins avoid it. -/
@@ -225,7 +214,7 @@ theorem level17_complete : LevelComplete level17 4 2 where
 /-- The closing stage of `whir17` is complete on rows of two coefficients. -/
 private theorem close17_complete : CloseComplete close17 2 :=
   ⟨⟨ProductEncoding.monomial dom17 1, rfl, rfl, FoldingRound.scalar_complete _⟩, le_rfl,
-    by intro h; cases h⟩
+    fun _ => trivial⟩
 
 /-- `whir17` is complete on every message, since every row has four coefficients. -/
 theorem whir17_complete : WhirComplete whir17 4 :=
@@ -359,8 +348,8 @@ private theorem close17_secure : CloseSecurity close17 closeBounds17 (errors17 1
     (FoldingRound.scalar_nonExceptionalWitnessLift dom17 j 1 6)
   foldList j _ _ := unique17 closeBounds17.E (by decide) (j + 1) _
   miss g _ := miss17 g
-  zeroEvading h := by cases h
-  reachable h := by cases h
+  zeroEvading := trivial
+  reachable _ _ _ _ _ := trivial
 
 /-- Both stages support terminal extraction with exact agreement on the six positions. -/
 theorem terminal17 : WhirTerminal whir17 whirBounds17 :=
@@ -446,9 +435,7 @@ abbrev level : LevelSpec F17 1 0 code code where
   order := order
   replyMode := .none
   BatchChal := F17
-  arity := 2
-  batch := BatchSchedule.power F17 2
-  batchMode := .exact
+  batchMode := .exact (BatchSchedule.power F17 2)
 
 /-- The final stage checks the constant message directly. -/
 abbrev close : CloseSpec F17 0 code where
@@ -459,9 +446,6 @@ abbrev close : CloseSpec F17 0 code where
   sampler := PositionSampler.full Unit
   order := order
   checkMode := .direct
-  CheckChal := F17
-  checkArity := 1
-  checkBatch := BatchSchedule.power F17 1
   terminalMode := .direct
 
 /-- The complete one-level instance has a two-entry message. -/
@@ -552,8 +536,8 @@ theorem close_secure : CloseSecurity close closeBounds zeroErrors.close where
   lift _ h := (Nat.not_lt_zero _ h).elim
   foldList _ h := (Nat.not_lt_zero _ h).elim
   miss := no_miss
-  zeroEvading := by intro h; cases h
-  reachable := by intro h; cases h
+  zeroEvading := trivial
+  reachable _ _ _ _ _ := trivial
 
 /-- The security certificate uses the established bounds at both stages. -/
 theorem secure : WhirSecurity config bounds zeroErrors :=
@@ -577,10 +561,9 @@ theorem error_lt_one : whirErrorSum config bounds zeroErrors < 1 := by
 instance : SampleableType level.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
 /-- The scalar challenge is a field element. -/
 instance : SampleableType level.R.Chal := inferInstanceAs (SampleableType F17)
-/-- Each challenge of the one-level telescope has a uniform draw. -/
-instance : HasUniformChallenges (whirLevelsSpec config.levels) :=
-  inferInstanceAs (HasUniformChallenges
-    (PFunctor.FreeM.append (levelSpec level) fun _ => OracleProtocolSpec.done))
+
+example : HasUniformChallenges (whirLevelsSpec config.levels) := inferInstance
+example : HasUniformChallenges (closeSpec config.close) := inferInstance
 
 /-- The message has two distinct, nonzero coefficients. -/
 def message : Fin (2 ^ (1 + 0)) → F17 := ![4, 9]
@@ -727,7 +710,6 @@ abbrev level : OverflowSpec F17 0 0 1 E.toEvaluableCode OnePoint.code where
   size := le_rfl
   R := FoldingRound.scalar F17 (Fin 2) 1
   E := E
-  lowR := FoldingRound.scalar F17 (Fin 2) 0
   OodChal := F17
   OodIdx := Unit
   ood := OutOfDomainSample.monomial dom 0
@@ -737,9 +719,8 @@ abbrev level : OverflowSpec F17 0 0 1 E.toEvaluableCode OnePoint.code where
   sampler := PositionSampler.full (Fin 2)
   order := ⟨fun _ => [0, 1], by decide⟩
   replyMode := .none
-  arity := 3
   BatchChal := F17
-  batch := BatchSchedule.power F17 3
+  batchMode := .ofList (BatchSchedule.power F17 3)
 
 /-- The low commitment is the input word of the one-point closing stage. -/
 abbrev config : WhirSpec F17 D 0 E.toEvaluableCode where
@@ -762,14 +743,12 @@ theorem level_complete : OverflowComplete level 2 1 where
 theorem complete : WhirComplete config 2 :=
   ⟨1, ⟨1, level_complete, rfl⟩,
     ⟨⟨OnePoint.E, rfl, rfl, FoldingRound.scalar_complete OnePoint.E⟩,
-      le_rfl, by intro h; cases h⟩⟩
+      le_rfl, fun _ => trivial⟩⟩
 
-/-- The fixed read uses a singleton challenge space between the two batching seeds. -/
-instance : HasUniformChallenges (whirLevelsSpec config.levels) := by
-  let : SampleableType level.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
-  let : SampleableType level.R.Chal := inferInstanceAs (SampleableType F17)
-  exact inferInstanceAs (HasUniformChallenges
-    (PFunctor.FreeM.append (overflowSpec level) fun _ => OracleProtocolSpec.done))
+/-- Uniform draws for `level.R.PreChal`. -/
+local instance : SampleableType level.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
+/-- Uniform draws for `level.R.Chal`. -/
+local instance : SampleableType level.R.Chal := inferInstanceAs (SampleableType F17)
 
 /-- The original linear polynomial has the two coefficients of the one-point test message. -/
 def word : (wordSlot F17 D.carrier 0).bundle.Data :=
@@ -794,6 +773,20 @@ def tampered : OracleTranscript (whirSpec config) :=
     ((whir config OnePoint.claim).eval word t).1.all (·.holds)
   (decide (transcript.2.1 () 0 = (4 : F17)), decide (transcript.2.2.1 0 = (9 : F17)),
     check transcript, check tampered)
+
+-- The same transcript has three claims. A fourth slot permits padding but fails an exact
+-- count check. Count mode chooses the three-claim schedule directly.
+/-- info: (true, false, true) -/
+#guard_msgs in
+#eval
+  let check (mode : BatchMode F17 F17) :=
+    let L : OverflowSpec F17 0 0 1 E.toEvaluableCode OnePoint.code :=
+      { level with batchMode := mode }
+    let W : WhirSpec F17 D 0 E.toEvaluableCode :=
+      { config with levels := .overflow L (.nil OnePoint.code) }
+    ((whir W OnePoint.claim).eval word transcript).1.all (·.holds)
+  let B := BatchSchedule.power F17 4
+  (check (.ofList B), check (.exact B), check (.count (BatchSchedule.power F17)))
 
 /-- Both points of the original word and the sole low column must agree. -/
 def levelBounds : OverflowBounds level 2 1 where
@@ -834,7 +827,7 @@ theorem level_secure : OverflowSecurity level levelBounds (zeroErrors.levels 0) 
     change ((PositionSampler.full (Fin 2)).missCount good : ENNReal) / Fintype.card Unit ≤ 0
     rw [PositionSampler.full_miss_eq_zero good (good.card_lt_iff_ne_univ.mp hlt)]
     simp
-  zeroEvading := BatchSchedule.power_isZeroEvading 3
+  zeroEvading _ := BatchSchedule.power_isZeroEvading 3
   reachable := by intros; trivial
 
 /-- The low commitment uses the same threshold as the closing stage. -/
@@ -1353,7 +1346,6 @@ def summand (a : F17) : Input F17 1 1 :=
 /-- The sum over the singleton grid is the inner product. The terminal claim checks the
 evaluation of the polynomial at the verifier's challenge. -/
 def bridge : TailBridge F17 1 where
-  sample := inferInstance
   rounds := 1
   degree := 1
   width := 1
@@ -1398,10 +1390,7 @@ abbrev stage : CloseSpec F17 0 C1 where
   PosChal := Fin 1 → Fin 6
   sampler := PositionSampler.iid (Fin 6) 1
   order := ⟨fun ch => List.ofFn ch, fun _ => rfl⟩
-  checkMode := .batched
-  CheckChal := F17
-  checkArity := 2
-  checkBatch := padded
+  checkMode := .batched padded
   tailMode := .sumcheck bridge
   terminalMode := .direct
 
@@ -1409,9 +1398,8 @@ abbrev stage : CloseSpec F17 0 C1 where
 theorem padded_reachable (x : LinearClaim F17 (0 + 1) × (wordSlot F17 D6.carrier 0).bundle.Data)
     (tf : OracleTranscript (foldLoopSpec stage.R 0)) (msg : Fin (2 ^ 1) → F17)
     (ch : stage.PosChal) (tr : OracleTranscript readSpec) :
-    stage.checkBatch.Reachable fun i => (LinearClaim.nth (closePrefixClaims stage x tf ch tr)
-      i).error msg := by
-  change (LinearClaim.nth (closePrefixClaims stage x tf ch tr) 1).error msg = 0
+    stage.checkMode.Reachable (closePrefixClaims stage x tf ch tr) msg := by
+  change (LinearClaim.nth ((closePrefixClaims stage x tf ch tr).take 2) 1).error msg = 0
   cases tr
   rw [closePrefixClaims, readColumnsWord, eval_readColumns]
   change (LinearClaim.zero : LinearClaim F17 1).error msg = 0
@@ -1437,8 +1425,8 @@ theorem secure : CloseSecurity stage bounds zeroErrors.close where
     have hm : stage.sampler.missCount ∅ = 0 := by decide
     rw [he, hm]
     simp [zeroErrors]
-  zeroEvading _ := padded_zeroEvading
-  reachable _ x tf msg ch tr := padded_reachable x tf (stage.rejoin msg) ch tr
+  zeroEvading := padded_zeroEvading
+  reachable x tf msg ch tr := padded_reachable x tf (stage.rejoin msg) ch tr
 
 /-- The sent message is nonzero at both entries. -/
 def msg : Fin (2 ^ 1) → F17 := ![3, 7]

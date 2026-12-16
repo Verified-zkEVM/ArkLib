@@ -23,21 +23,24 @@ theorem for such a fold (see `PaddingMode.direct`).
 
 The verifier samples the low part out of domain, then samples positions of the old word.
 It subtracts the contribution of the high part from the folded claim and the column values.
-A singleton position challenge implements fixed reads.
+A singleton position challenge implements fixed reads. As in an ordinary level, the batch
+mode specifies a padded schedule, an exact schedule or a family indexed by the claim count.
 
 ## Main definitions
 
+* `Whir.EvaluableWeight.zeroExtend` and `Whir.EvaluableWeight.restrictLow` preserve fast evaluation.
+* `Whir.EvaluableWeight.coordinate` selects one padding entry.
+* `Whir.LinearClaim.correct` subtracts the contribution of the high coefficients.
+* `Whir.readOnlyRound` fixes the history type after splitting the commitment.
 * `Whir.OverflowSpec`, `Whir.overflowStep`: a split commitment.
-
-
 
 ## Main statements
 
 * `Whir.overflowStep_perfectlyComplete`: completeness of the transition.
-
+* `Whir.LinearClaim.correct_iff` relates correction to restoring the high coefficients.
+* `Whir.LinearClaim.correct_extend` shows that implicit zeros do not affect correction.
+* `Whir.LinearClaim.correct_self` recovers the original claim at equal widths.
 * `Whir.extendZero_interleavedWord`: padding preserves the encoded columns.
-
-
 
 ## References
 
@@ -93,6 +96,105 @@ theorem extendZero_sum (h : a ≤ b) (v : Fin a → F) (w : Fin b → F) :
     simp [extendZero, hn]
   · intro i
     rw [extendZero_castLE]
+
+/-- Zero extension multiplies the weight by the indicator that every new bit is zero. -/
+def EvaluableWeight.zeroExtend (h : n ≤ p) (W : EvaluableWeight F n) : EvaluableWeight F p where
+  table := extendZero W.table
+  eval r :=
+    let x := r ∘ Fin.cast (Nat.add_sub_of_le h)
+    eqKernel (bitsOf 0) (fun i : Fin (p - n) => x (Fin.natAdd n i)) *
+      W.eval (fun i => x (Fin.castAdd (p - n) i))
+  eval_eq := by
+    intro r
+    suffices ∀ d (e : n + d = p),
+        eqKernel (bitsOf 0) (fun i : Fin d => r (Fin.cast e (Fin.natAdd n i))) *
+          W.eval (fun i => r (Fin.cast e (Fin.castAdd d i))) =
+            tableEval (extendZero W.table) r from this _ (Nat.add_sub_of_le h)
+    intro d e
+    subst p
+    simp only [Fin.cast_refl, W.eval_eq]
+    let a := fun i : Fin n => r (Fin.castAdd d i)
+    let b := fun i : Fin d => r (Fin.natAdd n i)
+    have hr : Fin.append a b = r := by
+      funext i
+      refine Fin.addCases ?_ ?_ i
+      · intro j; exact Fin.append_left ..
+      · intro j; exact Fin.append_right ..
+    conv => rhs; rw [← hr, ← tableEval_foldRows]
+    have hf : foldRows a (extendZero (b := 2 ^ (n + d)) W.table) =
+        fun i : Fin (2 ^ d) => if i = 0 then tableEval W.table a else 0 := by
+      funext i
+      by_cases hi : i = 0
+      · subst i
+        simp [foldRows, rows, extendZero]
+      · have hpos : 1 ≤ i.val := Nat.one_le_iff_ne_zero.mpr (fun e => hi (Fin.ext e))
+        have hn (j : Fin (2 ^ n)) : ¬ j.val + 2 ^ n * i.val < 2 ^ n := by
+          have := Nat.mul_le_mul_left (2 ^ n) hpos
+          omega
+        simp [foldRows, rows, extendZero, hn, hi, tableEval]
+    rw [hf]
+    simp [tableEval, a, b]
+
+/-- Restrict to the low entries by setting every higher input bit to zero. -/
+def EvaluableWeight.restrictLow (h : n ≤ p) (W : EvaluableWeight F p) : EvaluableWeight F n where
+  table := W.table ∘ Fin.castLE (Nat.pow_le_pow_right Nat.zero_lt_two h)
+  eval r := W.eval (Fin.append r (bitsOf (n := p - n) 0) ∘ Fin.cast (Nat.add_sub_of_le h).symm)
+  eval_eq := by
+    intro r
+    suffices ∀ d (e : n + d = p),
+        W.eval (Fin.append r (bitsOf (n := d) 0) ∘ Fin.cast e.symm) =
+          tableEval (W.table ∘ Fin.castLE (Nat.pow_le_pow_right Nat.zero_lt_two h)) r from
+      this _ (Nat.add_sub_of_le h)
+    intro d e
+    subst p
+    simp only [Fin.cast_refl, Function.comp_id, W.eval_eq, ← tableEval_foldRows,
+      tableEval_bitsOf, foldRows, rows, Fin.val_zero, mul_zero, add_zero]
+    rfl
+
+/-- An individual padding constraint uses a single equality kernel. -/
+def EvaluableWeight.coordinate (i : Fin (2 ^ n)) : EvaluableWeight F n where
+  table j := if j = i then 1 else 0
+  eval r := eqKernel (bitsOf i) r
+  eval_eq r := by simp [tableEval]
+
+/-- Remove the high coefficients from a claim and keep the evaluator for the low part. -/
+def LinearClaim.correct (size : 2 ^ n + a ≤ 2 ^ p) (high : Fin a → F)
+    (cl : LinearClaim F p) : LinearClaim F n :=
+  ⟨cl.weight.restrictLow ((Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp
+      ((Nat.le_add_right _ _).trans size)),
+    cl.value - ∑ i, cl.weight.eval (bitsOf (Fin.castLE size (Fin.natAdd (2 ^ n) i))) * high i⟩
+
+/-- The corrected claim holds precisely when the restored message satisfies the original. -/
+theorem LinearClaim.correct_iff (size : 2 ^ n + a ≤ 2 ^ p) (high : Fin a → F)
+    (cl : LinearClaim F p) (w : Fin (2 ^ n) → F) :
+    (cl.correct size high).Holds w ↔ cl.Holds (extendZero (Fin.append w high)) := by
+  unfold Holds EvaluableWeight.inner
+  rw [extendZero_sum size, Fin.sum_univ_add]
+  simp only [correct, EvaluableWeight.restrictLow, Function.comp_apply, cl.weight.eval_eq,
+    tableEval_bitsOf, Fin.append_left, Fin.append_right, eq_sub_iff_add_eq]
+  rfl
+
+/-- Summing over a zero-extended high part gives the same claim as summing over sent entries. -/
+theorem LinearClaim.correct_extend (size : 2 ^ n + b ≤ 2 ^ p) (h : a ≤ b) (high : Fin a → F)
+    (cl : LinearClaim F p) :
+    cl.correct size (extendZero high) =
+      cl.correct ((Nat.add_le_add_left h _).trans size) high := by
+  unfold correct
+  rw [extendZero_sum h]
+  rfl
+
+/-- At equal widths there is no high entry and correction leaves the claim unchanged. -/
+theorem LinearClaim.correct_self (size : 2 ^ n + a ≤ 2 ^ n) (high : Fin a → F)
+    (cl : LinearClaim F n) : cl.correct size high = cl := by
+  have ha : a = 0 := by omega
+  subst a
+  have hw : cl.weight.restrictLow (le_refl n) = cl.weight := by
+    apply EvaluableWeight.ext
+    · rfl
+    · funext r
+      rw [EvaluableWeight.eval_eq, cl.weight.eval_eq]
+      rfl
+  simp [correct, hw]
 
 /-- Extending the interleaved table by zeros extends each row by zeros. -/
 theorem rows_extendZero (k : ℕ) (m : Fin (2 ^ (k + n)) → F) (u : Fin (2 ^ k)) :
@@ -201,8 +303,6 @@ structure OverflowSpec (F : Type) [Field F] {ι ι' : Type} (k k' ℓ : ℕ) {n 
   R : FoldingRound F ι p
   /-- The encoding of working rows. -/
   E : ProductEncoding F p ι
-  /-- The low read statement uses this round's history type with an empty history. -/
-  lowR : FoldingRound F ι (k' + c')
   /-- Challenge type for sampling the low message. -/
   OodChal : Type
   /-- Index type for the answers. -/
@@ -221,12 +321,10 @@ structure OverflowSpec (F : Type) [Field F] {ι ι' : Type} (k k' ℓ : ℕ) {n 
   order : PositionOrder sampler
   /-- Whether the prover announces the corrected symbols. -/
   replyMode : ReplyMode
-  /-- Upper bound on the number of combined claims. -/
-  arity : ℕ
   /-- The batching seed type. -/
   BatchChal : Type
   /-- Schedule for the folded claim, sample answers and corrected columns. -/
-  batch : BatchSchedule F BatchChal arity
+  batchMode : BatchMode F BatchChal
   /-- Finite out-of-domain challenge space. -/
   [finiteOod : Fintype OodChal]
   /-- Finite set of answer indices. -/
@@ -257,8 +355,8 @@ def OverflowSpec.extra (i : Fin (2 ^ (k + L.p) - 2 ^ (k + n))) : Fin (2 ^ (k + L
 input weight. The remaining claims each check one coordinate of the working message. -/
 def OverflowSpec.padClaims (cl : LinearClaim F (k + n)) :
     Fin (2 ^ (k + L.p) - 2 ^ (k + n) + 1) → LinearClaim F (k + L.p) :=
-  Fin.cons ⟨.dense (L.pad cl.weight.table), cl.value⟩ fun i =>
-    ⟨.dense (fun j => if j = L.extra i then 1 else 0), 0⟩
+  Fin.cons ⟨cl.weight.zeroExtend (Nat.add_le_add_left L.width k), cl.value⟩ fun i =>
+    ⟨.coordinate (L.extra i), 0⟩
 
 /-- Batch the original claim and the padding constraints before any fold challenge. -/
 def OverflowSpec.padBatch :=
@@ -269,10 +367,11 @@ theorem OverflowSpec.padClaims_iff (cl : LinearClaim F (k + n))
     (v : Fin (2 ^ (k + L.p)) → F) :
     (∀ i, (L.padClaims cl i).Holds v) ↔ cl.Holds (L.trim v) ∧ L.pad (L.trim v) = v := by
   simp only [Fin.forall_fin_succ, padClaims, Fin.cons_zero, Fin.cons_succ,
-    LinearClaim.Holds, EvaluableWeight.inner, EvaluableWeight.dense]
-  have he : ∑ i, L.pad cl.weight.table i * v i =
+    LinearClaim.Holds, EvaluableWeight.inner, EvaluableWeight.zeroExtend,
+    EvaluableWeight.coordinate]
+  have he : ∑ i, extendZero cl.weight.table i * v i =
       ∑ i, cl.weight.table i * L.trim v i := by
-    simp only [mul_comm _ (v _), pad, trim, Function.comp_apply]
+    simp only [mul_comm _ (v _), trim, Function.comp_apply]
     rw [extendZero_sum]
   rw [he]
   simp only [ite_mul, one_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
@@ -300,21 +399,18 @@ theorem OverflowSpec.rejoin_buffer (m : Fin (2 ^ L.p) → F)
 
 /-- Subtract the clear coefficients' contribution and restrict the weight to the low indices. -/
 def OverflowSpec.correct (high : Fin ℓ → F) (cl : LinearClaim F L.p) : LinearClaim F (k' + c') :=
-  ⟨.dense (lowPart (L.buffer cl.weight.table)),
-    cl.value - ∑ i, highPart (L.buffer cl.weight.table) i * high i⟩
+  cl.correct L.size high
 
 /-- A corrected claim holds on the low witness exactly when the original holds on the buffer. -/
 theorem OverflowSpec.correct_iff (high : Fin ℓ → F) (cl : LinearClaim F L.p)
     (w : Fin (2 ^ (k' + c')) → F) :
-    (L.correct high cl).Holds w ↔ cl.Holds (L.rejoin w high) := by
-  unfold LinearClaim.Holds EvaluableWeight.inner rejoin
-  rw [extendZero_sum L.size, Fin.sum_univ_add]
-  simp only [correct, EvaluableWeight.dense, buffer, lowPart, highPart, Function.comp_apply,
-    Fin.append_left, Fin.append_right, eq_sub_iff_add_eq]
+    (L.correct high cl).Holds w ↔ cl.Holds (L.rejoin w high) :=
+  cl.correct_iff L.size high w
 
 /-- The restriction of the working code to the low part. -/
 def OverflowSpec.lowCode : EvaluableCode F (k' + c') ι :=
-  ⟨fun y => .dense (lowPart (L.buffer (L.E.toEvaluableCode.colWeight y).table))⟩
+  ⟨fun y => (L.E.toEvaluableCode.colWeight y).restrictLow
+    ((Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp ((Nat.le_add_right _ _).trans L.size))⟩
 
 /-- The corrected value at one position of the old word. -/
 def OverflowSpec.value (fs : FoldStmt L.R L.p) (high : Fin ℓ → F)
@@ -359,15 +455,33 @@ def overflowBuffer : OracleScript (FoldStmt L.R L.p) (wordSlot F ι k).bundle (F
     input fs, oracles o, witness w
     output fs, oracles o, witness L.buffer w
 
+/-- The low read phase has no folding challenges. Its history stays empty. This fixed
+round gives the shared read statement a unit challenge type at any low width. -/
+def readOnlyRound (F ι : Type) [Field F] (c : ℕ) : FoldingRound F ι c where
+  PreChal := Unit
+  Chal := Unit
+  Msg := Unit
+  foldColumn _ _ _ := partialEvalLow 0
+  foldMessage _ _ := partialEvalLow 0
+  honestMsg _ _ _ := ()
+  updateClaim _ _ _ cl := ⟨cl.weight.partialEvalLow 0, cl.value⟩
+  claimDegree := 0
+  growth := 0
+  loss := 0
+  rowDegreeStrict _ := false
+  exceptional _ _ _ _ _ := False
+
 /-- The sample claims start with the folded claim corrected for the transmitted high part. -/
-def OverflowSpec.start (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) : FoldStmt L.lowR (k' + c') :=
+def OverflowSpec.start (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) :
+    FoldStmt (readOnlyRound F ι (k' + c')) (k' + c') :=
   ⟨L.correct high fs.claim, []⟩
 
 variable [DecidableEq F]
 
 /-- Read the sampled old columns and compare optional replies with the corrected symbols. -/
 def overflowRead (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) :
-    OracleScript (ReadStmt L.lowR) (readOracles F ι ι' k k') (ReadStmt L.lowR)
+    OracleScript (ReadStmt (readOnlyRound F ι (k' + c'))) (readOracles F ι ι' k k')
+      (ReadStmt (readOnlyRound F ι (k' + c')))
       (readOracles F ι ι' k k') readSpec (Fin (2 ^ (k' + c')) → F) (Fin (2 ^ (k' + c')) → F) :=
   protocol
     input st, oracles o
@@ -379,8 +493,8 @@ def overflowRead (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) :
       st.claims ++ L.claims fs high st.positions cols⟩, oracles o
 
 /-- The read stage appends exactly the corrected claims and keeps both oracles. -/
-theorem eval_overflowRead (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) (st : ReadStmt L.lowR)
-    (o : (readOracles F ι ι' k k').Data) :
+theorem eval_overflowRead (fs : FoldStmt L.R L.p) (high : Fin ℓ → F)
+    (st : ReadStmt (readOnlyRound F ι (k' + c'))) (o : (readOracles F ι ι' k k').Data) :
     (overflowRead L fs high st).eval o ⟨⟩ =
       (announcedChecks st.expected (List.ofFn fun i =>
         L.value fs high (st.positions.get i) (o.1 (st.positions.get i))),
@@ -503,7 +617,7 @@ def overflowStep : OracleScript (LinearClaim F (k + n)) (wordSlot F ι k).bundle
     run sp ← positions L.order
     run rs ← replyStage L.lowCode L.replyMode
     run ss ← overflowRead L pair.1 pair.2
-    run batchStage L.batch .ofList
+    run batchStage L.batchMode
 
 /-- Honest extension preserves the old encoding, growth fits in the sent prefix, and the
 next level and batching schedule have room for all low coefficients and claims. -/
@@ -519,7 +633,8 @@ structure OverflowComplete (D D' : ℕ) : Prop where
     RowsSupportLT 0 (D + k * L.R.growth) (castMsg (Nat.zero_add _).symm m) →
       RowsSupportLT k' D' (lowPart (L.buffer m))
   /-- The schedule has room for every possible draw. -/
-  arity : ∀ ch, 1 + L.oodMode.samples * L.oodIdx.length + (L.order.order ch).length ≤ L.arity
+  arity : ∀ ch, L.batchMode.Fits
+    (1 + L.oodMode.samples * L.oodIdx.length + (L.order.order ch).length)
 
 omit [DecidableEq F] in
 /-- Reindexing the prover's buffer preserves the statement and the oracle. -/
@@ -549,7 +664,7 @@ private theorem overflowPad_honest (cl : LinearClaim F (k + n)) (f : (wordSlot F
 
 /-- Honest replies match the corrected symbols, and every queried column adds a true claim. -/
 private theorem overflowRead_honest (fs : FoldStmt L.R L.p) (high : Fin ℓ → F)
-    (st : ReadStmt L.lowR) (o : (readOracles F ι ι' k k').Data)
+    (st : ReadStmt (readOnlyRound F ι (k' + c'))) (o : (readOracles F ι ι' k k').Data)
     (w : Fin (2 ^ (k' + c')) → F)
     (hc : ∀ y, L.lowCode.enc w y = L.value fs high y (o.1 y))
     (ha : ∀ syms, st.expected = some syms → syms = st.positions.map (L.lowCode.enc w)) :
@@ -641,16 +756,12 @@ theorem overflowStep_perfectlyComplete {D D' : ℕ} (h : OverflowComplete L D D'
   rintro ss d v ⟨hcls, hcount, hd, hv⟩
   dsimp only at hcount hcls hd hv
   subst d v
-  have ha : ss.claims.length ≤ L.arity := by rw [hcount, heq, hpos, hlen]; exact h.arity ch
-  intro obs ha'
-  simp only [jointRun, batchStage, jointRunAux_check, decide_eq_true ha, batchSeedOfList,
-    Choreo.bind, bindPath, jointRunAux_challenge, jointRunAux_verifierRun,
-    jointRunAux_mapBundle, jointRunAux_finish, withInputOracles, pure_bind, simulateQ_pure,
-    mem_support_bind_iff, mem_support_pure_iff] at ha'
-  obtain ⟨ρ, -, rfl⟩ := ha'
-  refine ⟨rfl, ?_, h.rows w hw, hg⟩
-  exact AllHold.combine_nth (cls := ss.claims.take L.arity)
-    (by rw [List.take_of_length_le ha]; exact hcls) (L.batch.coeffs ρ)
+  have ha : L.batchMode.Fits ss.claims.length := by
+    rw [hcount, heq, hpos, hlen]
+    exact h.arity ch
+  exact batchStage_perfectlyComplete (Bo := (wordSlot F ι k).bundle)
+    (R := readOnlyRound F ι (k' + c')) (k' := k') C' D' L.batchMode (ss, (f, g)) low
+    ⟨hcls, ha, h.rows w hw, hg⟩
 
 end Overflow
 
