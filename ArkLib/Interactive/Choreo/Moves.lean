@@ -12,12 +12,11 @@ public import PolyFun.PFunctor.Free.Path.Execution
 /-!
 # Moves and challenges along the paths of composed protocols
 
-The program of a measured extractor runs one stage program per move of the transcript, so its
-cost bound needs a bound on the number of moves of every transcript
-(`MeasuredKnowledgeStateFunction.plainSRProgram_costAtMost`). The Fiat–Shamir extractor reads one
-log entry per challenge, so its cost bound also needs a bound on the number of challenges along
-every path (`Choreo.toPlain_fiatShamir_knowledgeSoundnessWithResources`). This module bounds both
-for a single node, for an appended protocol and for loops, from bounds for their parts.
+A measured extractor runs one stage program per move. Its cost bound therefore requires a bound
+on the number of moves per transcript (`MeasuredKnowledgeStateFunction.plainSRProgram_costAtMost`).
+The Fiat–Shamir extractor also reads one log entry per challenge
+(`Choreo.toPlain_fiatShamir_knowledgeSoundnessWithResources`). This module bounds path lengths
+for single nodes, appended protocols and loops, and counts challenges at nodes and in compositions.
 
 The number of moves of a transcript is the length of its leaf cursor (`completeSpine`). It is the
 length `FreeM.Path.length` of the path of the protocol spec that the transcript follows
@@ -33,6 +32,10 @@ length `FreeM.Path.length` of the path of the protocol spec that the transcript 
   on the lengths of the paths of a node, an appended protocol and the two kinds of loop.
 * `Choreo.card_challengeNodesOn_sender_le`, `Choreo.card_challengeNodesOn_receiver_le`,
   `Choreo.card_challengeNodesOn_append_le`: the same for the number of challenges along a path.
+
+## References
+
+* `PolyFun.PFunctor.Free.Path.Execution` defines the length of a path.
 -/
 
 @[expose] public section

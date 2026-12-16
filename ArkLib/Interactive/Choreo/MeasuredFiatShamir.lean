@@ -44,6 +44,10 @@ For a measured state function `M`, the program `M.plainSRProgram decodeProgram` 
 `StateRestoration/MeasuredOfRoundByRound` and `FiatShamir/MeasuredKnowledgeSoundness` do for plain
 verifiers. The number of moves and the number of challenges are counted on `p`.
 
+FRI can use the transfer with `Fri.friMeasuredKnowledgeStateFunction`. An application must
+identify its leaf map on every transcript, supply a compatible decoder and prove the resource
+bounds for the measured conclusions.
+
 ## Main definitions
 
 * `KnowledgeStateFunction.plainSRExtractor`: the completed-view extractor of a knowledge state
@@ -74,6 +78,10 @@ verifiers. The number of moves and the number of challenges are counted on `p`.
   along every oracle transcript (`hleaf`).
 * **No `world` in the extractor.** The extractor and its program depend on `K` and `decode` only.
   The world enters the proof through the valid outputs of the plain state function.
+
+## References
+
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
 -/
 
 @[expose] public section
@@ -109,10 +117,8 @@ theorem srError_le_uniform (p : OracleProtocolSpec) {ε : ChallengeNode oracleRo
     {e : ℝ≥0∞} {k : ℕ} (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) (Q : ℕ) :
     Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn oracleRoles p path, ε c ≤
-      (Q + k : ℕ) * e := by
-  rw [Nat.cast_add, add_mul]
-  exact add_le_add (mul_le_mul_right (iSup_le hε) _) (by
-    simpa only [nsmul_eq_mul] using iSup_sum_challengeNodesOn_le_nsmul hε hcount)
+      (Q + k : ℕ) * e :=
+  Interactive.srError_le_uniform (Q := Q) hε hcount
 
 end OracleProtocolSpec
 
@@ -153,8 +159,8 @@ theorem run_plainSRExtractor
   rfl
 
 /-- **The completed-view extractor of the plain state function is `K.plainSRExtractor`.** The plain
-state function `K.toPlain` extracts as `K` does on the oracle transcript (`extractAlong_toPlain`),
-so its completed-view extractor (`KnowledgeStateFunction.srExtractor`) is the completed-view
+state function `K.toPlain` extracts as `K` does on the oracle transcript (`extractAlong_toPlain`).
+Thus its completed-view extractor (`KnowledgeStateFunction.srExtractor`) is the completed-view
 extractor of `K` on the plain protocol. -/
 theorem toPlain_srExtractor
     (K : KnowledgeStateFunction oracleRoles p X W (fun _ => Wit) relIn validOutput)
