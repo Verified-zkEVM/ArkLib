@@ -58,13 +58,9 @@ section Width
 
 variable {F : Type} [Field F] {ι : Type} {a b n p D : ℕ}
 
-/-- Increasing the row width in bits makes room for all committed coefficients. -/
-theorem pow_le_of_width (h : n ≤ p) : 2 ^ n ≤ 2 ^ p :=
-  Nat.pow_le_pow_right (by decide) h
-
 /-- Increasing the row width preserves space for the same number of interleaved rows. -/
 theorem width_le_of_le (k : ℕ) (h : n ≤ p) : 2 ^ (k + n) ≤ 2 ^ (k + p) :=
-  pow_le_of_width (Nat.add_le_add_left h k)
+  Nat.pow_le_pow_right Nat.zero_lt_two (Nat.add_le_add_left h k)
 
 /-- Copy the coefficients to a working buffer and fill the remaining entries with zero. The
 definition needs no bound: when `b < a` it keeps the first `b` coefficients. -/
@@ -135,7 +131,7 @@ theorem extendZero_monomial (h : n ≤ p) (dom : ι ↪ F) (m : Fin (2 ^ n) → 
   funext x
   rw [ProductEncoding.monomial_enc_apply, ProductEncoding.monomial_enc_apply]
   simp_rw [mul_comm _ (dom x ^ _)]
-  exact extendZero_sum (pow_le_of_width h) m fun i => dom x ^ i.val
+  exact extendZero_sum (Nat.pow_le_pow_right Nat.zero_lt_two h) m fun i => dom x ^ i.val
 
 /-- After the last fold, the single row's support is the support of the coefficient table. -/
 theorem support_zero_rows (m : Fin (2 ^ p) → F)
@@ -589,48 +585,51 @@ certifies the corresponding low claim on the next committed word. -/
 theorem overflowStep_perfectlyComplete {D D' : ℕ} (h : OverflowComplete L D D') :
     PerfectlyComplete (overflowStep L) (honestRel C₀ k D) (honestRel C' k' D') := by
   rintro ⟨cl, o⟩ m ⟨hc, hr, ho⟩
-  refine complete_after (overflowPad_honest L cl o m) rfl ?_
+  refine PerfectlyComplete.bind_at (overflowPad_honest L cl o m) rfl ?_
   rintro s a v he
   cases he
   have htrim : L.trim (L.pad m) = m := by
     funext i
     exact extendZero_castLE _ _ _
-  refine complete_after (prepareFold_honest L L.padding cl o (L.pad m))
+  refine PerfectlyComplete.bind_at (prepareFold_honest L L.padding cl o (L.pad m))
     ⟨rfl, (L.padClaims_iff cl (L.pad m)).mpr (by rw [htrim]; exact ⟨hc, rfl⟩)⟩ ?_
   rintro cb a v ⟨hcb, rfl, rfl⟩
-  refine complete_after (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
+  refine PerfectlyComplete.bind_at
+      (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
     L.R L.E h.complete k D (h.headroom.trans L.size) id (fun _ => True)) (x := ⟨cb, []⟩)
     ⟨hcb, extendZero_support m hr, rfl, ?_, trivial⟩ ?_
   · exact ho.trans (extendZero_interleavedWord _ _ h.encoding k m).symm
   rintro fs f w ⟨hcl, hw, -, hf, -⟩
   have hre := L.rejoin_buffer w (fun i hi => support_zero_rows w hw i (h.headroom.trans hi))
-  refine complete_after (overflowBuffer_honest L fs f w) rfl ?_
+  refine PerfectlyComplete.bind_at (overflowBuffer_honest L fs f w) rfl ?_
   rintro s a v he
   cases he
-  refine complete_after (commitOverflow_perfectlyComplete (B := (wordSlot F ι k).bundle)
+  refine PerfectlyComplete.bind_at (commitOverflow_perfectlyComplete (B := (wordSlot F ι k).bundle)
     C' k' ℓ (fun x d v => x = fs ∧ d = f ∧ v = L.buffer w)) ⟨rfl, rfl, rfl⟩ ?_
   rintro ⟨s, high⟩ ⟨a, g⟩ v ⟨buf, ⟨hs, ha, hb⟩, hg, hh, hv⟩
   dsimp only at hs ha hb hg hh hv
   subst s a buf high v
   let low := lowPart (L.buffer w)
   let hi := highPart (L.buffer w)
-  refine complete_after (oodStage_counted (B := readOracles F ι ι' k k') L.ood L.oodIdx
+  refine PerfectlyComplete.bind_at (oodStage_counted (B := readOracles F ι ι' k k') L.ood L.oodIdx
     L.oodMode (L.start fs hi) (f, g) low) ⟨rfl, (L.correct_iff _ _ _).mpr ?_⟩ ?_
   · exact hre.symm ▸ hcl
   rintro st d v ⟨hhold, hlen, -, hd, hv⟩
   dsimp only at hd hv hhold hlen
   subst d v
-  refine complete_after (positions_perfectlyComplete (B := readOracles F ι ι' k k') L.order
+  refine PerfectlyComplete.bind_at
+      (positions_perfectlyComplete (B := readOracles F ι ι' k k') L.order
     (fun x d v => x = st ∧ d = (f, g) ∧ v = low)) ⟨rfl, rfl, rfl⟩ ?_
   rintro ⟨st', pos⟩ d v ⟨⟨hs, hd, hv⟩, ch, hpos⟩
   dsimp only at hs hd hv hpos
   subst st' d v pos
-  refine complete_after (replyStage_honest (B := readOracles F ι ι' k k') L.lowCode L.replyMode
+  refine PerfectlyComplete.bind_at
+      (replyStage_honest (B := readOracles F ι ι' k k') L.lowCode L.replyMode
     st (L.order.order ch) (f, g) low) rfl ?_
   rintro rs d v ⟨heq, hpos, -, hann, hd, hv⟩
   dsimp only at hd hv heq hpos hann
   subst d v
-  refine complete_after (overflowRead_honest L fs hi rs (f, g) low ?_ hann)
+  refine PerfectlyComplete.bind_at (overflowRead_honest L fs hi rs (f, g) low ?_ hann)
     ⟨rfl, by rw [heq]; exact hhold⟩ ?_
   · intro y
     apply (L.value_iff _ _ _ _ _).mpr

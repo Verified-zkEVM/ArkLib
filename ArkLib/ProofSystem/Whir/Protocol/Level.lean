@@ -363,19 +363,6 @@ structure LevelComplete (L : LevelSpec F k k' C₀ C') (D D' : ℕ) : Prop where
   /-- The arity of the schedule fits the claims. -/
   arity : L.ArityFits
 
-/-- When a stage accepts and satisfies its output relation, it suffices to prove completeness
-of the remaining stages on each such output. -/
-theorem complete_after {In Mid Out : OracleBundle} {X Y Z U V W : Type}
-    {p q : OracleProtocolSpec} {s : OracleScript X In Y Mid p U V}
-    {r : Set ((X × In.Data) × U)} {t : Set ((Y × Mid.Data) × V)}
-    (hs : PerfectlyComplete s r t) {x : X} {o : In.Data} {u : U} (hx : ((x, o), u) ∈ r)
-    {k : OracleScript Y Mid Z Out q V W} {out : Set ((Z × Out.Data) × W)}
-    (hk : ∀ y d v, ((y, d), v) ∈ t → ∀ a ∈ support (jointRun k y d v),
-      a.2.2 = some a.2.1.1 ∧ a.2.1 ∈ out) :
-    ∀ a ∈ support (((s x).bind k).jointRunAux u o true),
-      a.2.2 = some a.2.1.1 ∧ a.2.1 ∈ out :=
-  PerfectlyComplete.bind hs (fun z => hk z.1 z.2) (x, o) u hx
-
 /-- A read adds exactly one true claim per position and preserves the oracle and witness. -/
 theorem readColumns_counted {B : OracleBundle} {n : ℕ} (R : FoldingRound F ι n)
     (dom : ι → F) (C : EvaluableCode F n ι) (k : ℕ) (M : OracleMap B (wordSlot F ι k).bundle)
@@ -460,7 +447,7 @@ theorem oodStage_counted {B : OracleBundle} {n : ℕ} {R : FoldingRound F ι n}
       rfl
     · simp [oodBlockClaims, oodClaims, OodMode.samples, List.map_const', Nat.add_comm]
   case seq s =>
-    refine complete_after (oodSeq_counted (B := B) P s idx o m) (x := [fs.claim])
+    refine PerfectlyComplete.bind_at (oodSeq_counted (B := B) P s idx o m) (x := [fs.claim])
       ⟨hcls, rfl, rfl, rfl⟩ ?_
     rintro cls d w ⟨hhold, hlen, hd, hw⟩ a ha
     simp only [jointRun, withInputOracles, jointRunAux_finish, mem_support_pure_iff] at ha
@@ -492,31 +479,32 @@ theorem levelStep_perfectlyComplete (L : LevelSpec F k k' C₀ C') {D D' : ℕ}
     Choreo.PerfectlyComplete (levelStep L) (honestRel C₀ k D) (honestRel C' k' D') := by
   obtain ⟨E, hE, hdom, hcomp⟩ := h.encoding
   rintro ⟨cl, o⟩ m ⟨hc, hr, ho⟩
-  refine complete_after (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
+  refine PerfectlyComplete.bind_at
+      (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
     L.R E hcomp k D h.headroom id (fun _ => True)) (x := ⟨cl, []⟩)
     ⟨hc, hr, rfl, by rw [hE]; exact ho, trivial⟩ ?_
   rintro fs f w ⟨hcl, hw, hlen₀, hf, -⟩
   rw [hE, hdom] at hf
-  refine complete_after (commit_perfectlyComplete (B := (wordSlot F ι k).bundle) C' k'
+  refine PerfectlyComplete.bind_at (commit_perfectlyComplete (B := (wordSlot F ι k).bundle) C' k'
     (fun x d v => x = fs ∧ d = f ∧ v = w)) ⟨rfl, rfl, rfl⟩ ?_
   rintro fs' ⟨f', g⟩ w' ⟨⟨rfl, rfl, rfl⟩, hg⟩
-  refine complete_after (oodStage_counted (B := (wordSlot F ι k).bundle.sum
+  refine PerfectlyComplete.bind_at (oodStage_counted (B := (wordSlot F ι k).bundle.sum
     (wordSlot F ι' k').bundle) L.ood L.oodIdx L.oodMode fs' (f', g) w') ⟨rfl, hcl⟩ ?_
   rintro st d v ⟨hhold, hlen, hhist, hd, hv⟩
   dsimp only at hd hv hhold hlen hhist hg
   subst d v
-  refine complete_after (positions_perfectlyComplete (B := (wordSlot F ι k).bundle.sum
+  refine PerfectlyComplete.bind_at (positions_perfectlyComplete (B := (wordSlot F ι k).bundle.sum
     (wordSlot F ι' k').bundle) L.order (fun x d v => x = st ∧ d = (f', g) ∧ v = w'))
     ⟨rfl, rfl, rfl⟩ ?_
   rintro ⟨st', pos⟩ d v ⟨⟨hst, hd, hv⟩, ch, hpos⟩
   dsimp only at hst hd hv hpos
   subst st' d v pos
-  refine complete_after (replyStage_honest (B := (wordSlot F ι k).bundle.sum
+  refine PerfectlyComplete.bind_at (replyStage_honest (B := (wordSlot F ι k).bundle.sum
     (wordSlot F ι' k').bundle) C₀ L.replyMode st (L.order.order ch) (f', g) w') rfl ?_
   rintro rs d v ⟨heq, hpos, hh, hann, hd, hv⟩
   dsimp only at hd hv heq hpos hh hann
   subst d v
-  refine complete_after (readColumns_counted L.R L.dom C₀ k (OracleMap.fst _ _)
+  refine PerfectlyComplete.bind_at (readColumns_counted L.R L.dom C₀ k (OracleMap.fst _ _)
     rs (f', g) w')
     ⟨rfl, by rw [hh, hhist]; exact hlen₀, by rw [hh, hhist]; exact hf, by rw [heq]; exact hhold,
       hann⟩ ?_

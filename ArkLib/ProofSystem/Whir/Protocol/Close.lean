@@ -269,7 +269,7 @@ def CloseSpec.rejoin (v : Fin (2 ^ n + S.ℓ) → F) : Fin (2 ^ S.p) → F :=
 
 /-- The low coefficients passed to the optional Sum-check and terminal check. -/
 def CloseSpec.low (v : Fin (2 ^ S.p) → F) : Fin (2 ^ n) → F :=
-  v ∘ Fin.castLE (pow_le_of_width S.width)
+  v ∘ Fin.castLE (Nat.pow_le_pow_right Nat.zero_lt_two S.width)
 
 /-- Preserve the folded claim at equal widths. Otherwise, subtract only the high
 coefficients' contribution and leave the low weight unevaluated. -/
@@ -278,7 +278,8 @@ def CloseSpec.correct (v : Fin (2 ^ S.p) → F) (cl : LinearClaim F S.p) : Linea
   else
     ⟨.dense (S.low cl.weight.table),
       cl.value - ∑ i : Fin (2 ^ S.p - 2 ^ n),
-        let j := Fin.cast (Nat.add_sub_of_le (pow_le_of_width S.width)) (Fin.natAdd (2 ^ n) i)
+        let j := Fin.cast (Nat.add_sub_of_le (Nat.pow_le_pow_right Nat.zero_lt_two S.width))
+          (Fin.natAdd (2 ^ n) i)
         cl.weight.table j * v j⟩
 
 omit [DecidableEq F] in
@@ -289,7 +290,7 @@ theorem CloseSpec.correct_iff (v : Fin (2 ^ S.p) → F) (cl : LinearClaim F S.p)
   split
   · next h => exact LinearClaim.holds_cast h.symm cl v
   simp only [LinearClaim.Holds, EvaluableWeight.inner, EvaluableWeight.dense, eq_sub_iff_add_eq]
-  let e := finCongr (Nat.add_sub_of_le (pow_le_of_width S.width))
+  let e := finCongr (Nat.add_sub_of_le (Nat.pow_le_pow_right Nat.zero_lt_two S.width))
   have hs := Fintype.sum_equiv e (fun i => cl.weight.table (e i) * v (e i))
     (fun j => cl.weight.table j * v j) (fun _ => rfl)
   rw [← hs, Fin.sum_univ_add]
@@ -435,7 +436,8 @@ theorem closeEnd_perfectlyComplete {O : OracleBundle} {n : ℕ} (mode : Terminal
     exact terminal_perfectlyComplete (B := O) mode (fun _ y _ v => y = v)
       ((cl, m), o) m ⟨hc, rfl⟩
   | sumcheck T =>
-    refine complete_after (tail_perfectlyComplete (T.publicSummand O) T.grid T.codec T.lawful
+    refine PerfectlyComplete.bind_at
+        (tail_perfectlyComplete (T.publicSummand O) T.grid T.codec T.lawful
       T.rounds (W := Fin (2 ^ n) → F) (fun _ _ _ w => w = m) (fun _ _ _ _ h => h))
       (x := T.input O cl m) ⟨(T.start_iff cl m).mpr hc, rfl⟩ ?_
     rintro ⟨t, s, a⟩ d v ⟨h, hv⟩
@@ -494,13 +496,14 @@ theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode 
     Choreo.PerfectlyComplete (closeStage S) (honestRel C k D) closeHonestOut := by
   obtain ⟨E, hE, hdom, hcomp⟩ := h.encoding
   rintro ⟨cl, o⟩ m ⟨hc, hr, ho⟩
-  refine complete_after (closePad_honest S cl o m) rfl ?_
+  refine PerfectlyComplete.bind_at (closePad_honest S cl o m) rfl ?_
   rintro s a u he
   cases he
   have htrim : S.trim (S.pad m) = m := by
     funext i
     exact extendZero_castLE _ _ _
-  refine complete_after (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
+  refine PerfectlyComplete.bind_at
+      (foldLoop_consistent_perfectlyComplete (B := (wordSlot F ι k).bundle)
     S.R E hcomp k D (h.headroom.trans S.size) id (fun _ => True)) (x := ⟨S.initial cl, []⟩)
     ⟨(S.initial_iff cl (S.pad m)).mpr (by rw [htrim]; exact hc), extendZero_support m hr,
       rfl, ?_, trivial⟩ ?_
@@ -508,29 +511,30 @@ theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode 
     exact ho.trans (extendZero_interleavedWord _ _ S.compatible k m).symm
   rintro fs f w ⟨hcl, hw, hlen₀, hf, -⟩
   rw [hE, hdom] at hf
-  refine complete_after (closeMessage_honest S fs f w
+  refine PerfectlyComplete.bind_at (closeMessage_honest S fs f w
     (fun i hi => support_zero_rows w hw i (h.headroom.trans hi))) rfl ?_
   rintro s a v he
   cases he
-  refine complete_after (positions_perfectlyComplete (B := (wordSlot F ι k).bundle) S.order
+  refine PerfectlyComplete.bind_at
+      (positions_perfectlyComplete (B := (wordSlot F ι k).bundle) S.order
     (fun x d v => x = (fs, w) ∧ d = f ∧ v = w)) ⟨rfl, rfl, rfl⟩ ?_
   rintro ⟨fm, pos⟩ d v ⟨⟨hs, hd, hv⟩, ch, hpos⟩
   dsimp only at hs hd hv hpos
   subst fm d v pos
-  refine complete_after (readColumns_counted S.R S.dom S.work k (OracleMap.id _)
+  refine PerfectlyComplete.bind_at (readColumns_counted S.R S.dom S.work k (OracleMap.id _)
     ⟨fs.history, S.order.order ch, none, []⟩ f w)
     ⟨rfl, hlen₀, hf, by simp [AllHold], by simp⟩ ?_
   rintro rs d v ⟨hcls, hcount, hd, hv⟩
   dsimp only at hd hv hcount
   subst d v
-  refine complete_after (closeCheck_honest (O := (wordSlot F ι k).bundle)
+  refine PerfectlyComplete.bind_at (closeCheck_honest (O := (wordSlot F ι k).bundle)
     S.checkBatch S.checkMode w) (x := (rs.claims, w)) ⟨hcls, rfl, rfl, ?_⟩ ?_
   · intro hb
     simpa only [hcount, List.length_nil, Nat.zero_add] using h.arity hb ch
   rintro msg d v ⟨hm, hv⟩
   dsimp only at hm hv
   subst msg v
-  refine complete_after (closeLow_honest S fs.claim d w hcl) rfl ?_
+  refine PerfectlyComplete.bind_at (closeLow_honest S fs.claim d w hcl) rfl ?_
   exact fun a b c ha => closeEnd_perfectlyComplete (O := (wordSlot F ι k).bundle)
     S.terminalMode S.tailMode (a, b) c ha
 
