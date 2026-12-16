@@ -904,19 +904,19 @@ private theorem pairedLevel_complete (D : SmoothCosetFftDomain (k + n) F)
         y.1.2.2 = (foldedCode D' c').interleavedWord k' y.2} := by
   rintro ⟨cl', o'⟩ m' h
   cases h
-  refine complete_after (pendingFolds_complete (B := B) (Round F n (k' + c'))
+  refine PerfectlyComplete.bind_at (pendingFolds_complete (B := B) (Round F n (k' + c'))
     (fun j => (FoldingRound.scalar_complete (foldedEncoding D (k' + c')) j).claim) round_weight
     cl a k (fun d m₀ => d = o ∧ m₀ = m) k) (x := fun b => ⟨b, []⟩)
     ⟨ha, hw, Nat.zero_add k, m, ⟨rfl, rfl⟩, fun _ => rfl⟩ ?_
   rintro fs d v ⟨hfa, hfw, hlen, m₀, ⟨hd, hm₀⟩, hv⟩
   dsimp only at hd hm₀
   subst d m₀
-  refine complete_after (commit_perfectlyComplete (B := B) (foldedCode D' c') k'
+  refine PerfectlyComplete.bind_at (commit_perfectlyComplete (B := B) (foldedCode D' c') k'
     (fun y d w => y = fs ∧ d = o ∧ w = v)) ⟨rfl, rfl, rfl⟩ ?_
   rintro y ⟨d, wd⟩ w ⟨⟨hy, hd, hw'⟩, hwd⟩
   dsimp only at hy hd hw' hwd
   subst y d w
-  refine complete_after (oodBlock_counted (B := B.sum (Word F n' k'))
+  refine PerfectlyComplete.bind_at (oodBlock_counted (B := B.sum (Word F n' k'))
     (OutOfDomainSample.powMultilinear (D' : Fin (2 ^ (k' + n')) ↪ F) (k' + c')) s [()]
     (fun d w => d = (o, wd) ∧ w = v)) (x := []) ⟨rfl, rfl, rfl⟩ ?_
   rintro samples d w ⟨hsh, hsl, hd, hw'⟩
@@ -1030,19 +1030,19 @@ private theorem finishClose_complete (D : SmoothCosetFftDomain (k + n) F) (t : �
   have hre : (acfy24CloseSpec (c := c) D t).rejoin m = m := by
     funext i
     exact dite_eq_left i.isLt
-  refine complete_after (readColumns_counted (Round F n c) (fun y => foldedDomain D y)
+  refine PerfectlyComplete.bind_at (readColumns_counted (Round F n c) (fun y => foldedDomain D y)
     (foldedCode D c) k (OracleMap.id _) ⟨fs.history, List.ofFn pos, none, []⟩ w m)
     ⟨rfl, hlen, hcons, by simp [AllHold], by simp⟩ ?_
   rintro rs d v ⟨hcls, -, hd, hv⟩
   dsimp only at hd hv
   subst d v
-  refine complete_after (finalCheck_perfectlyComplete (B := Word F n k) (W := Msg F c)
+  refine PerfectlyComplete.bind_at (finalCheck_perfectlyComplete (B := Word F n k) (W := Msg F c)
     (fun y _ v => y = m ∧ v = m)) (x := (rs.claims, (acfy24CloseSpec (c := c) D t).rejoin m))
     ⟨by rw [hre]; exact hcls, hre, rfl⟩ ?_
   rintro msg d v ⟨hm, hv⟩
   dsimp only at hm hv
   subst msg v
-  refine complete_after (closeLow_complete D t fs.claim d m hcl) rfl ?_
+  refine PerfectlyComplete.bind_at (closeLow_complete D t fs.claim d m hcl) rfl ?_
   exact fun y d' v hy => closeEnd_perfectlyComplete (O := Word F n k)
     (acfy24CloseSpec (c := c) D t).terminalMode (acfy24CloseSpec (c := c) D t).tailMode
     (y, d') v hy
@@ -1062,7 +1062,7 @@ private theorem deferredClose_complete (D : SmoothCosetFftDomain (k + n) F) (t :
     PerfectlyComplete (deferredClose D t M pending) (PendingRel D M pending) closeHonestOut := by
   rintro ⟨cl, o⟩ m ⟨hchk, hwt, hhold, hword⟩
   dsimp only at hchk hwt hhold hword
-  refine complete_after (pendingFolds_complete (B := B) (Round F n c)
+  refine PerfectlyComplete.bind_at (pendingFolds_complete (B := B) (Round F n c)
     (fun j => (FoldingRound.scalar_complete (foldedEncoding D c) j).claim) round_weight cl
     (VerifierComp.eval (c := .base B) o pending).2 k (fun d m₀ => d = o ∧ m₀ = m) k)
     (x := fun b => ⟨(acfy24CloseSpec (c := c) D t).initial b, []⟩)
@@ -1096,8 +1096,9 @@ private theorem deferredFrom_complete (P : ACFY24Params F k c n) {B : OracleBund
     rw [deferredFrom]
     rintro ⟨cl, o⟩ m ⟨hchk, hwt, hhold, hword⟩
     dsimp only at hchk hwt hhold hword
-    refine complete_after (pairedLevel_complete (B := B) (c' := c') D rest.domain p.ood p.queries
-      cl _ o m hwt.symm hhold) rfl ?_
+    refine PerfectlyComplete.bind_at
+      (pairedLevel_complete (B := B) (c' := c') D rest.domain p.ood p.queries
+        cl _ o m hwt.symm hhold) rfl ?_
     rintro plan ⟨o', w⟩ m' ⟨ho', hfa, hfw, hlen, hm', hsh, hsl, hw'⟩
     dsimp only at ho' hw'
     subst o' w
