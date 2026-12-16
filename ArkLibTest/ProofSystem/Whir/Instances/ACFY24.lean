@@ -30,6 +30,9 @@ positions, and the closing stage reads two positions.
 * A two-stage example over `ZMod 97` with no scalar folds (`k = 0` at both words) has a
   certified total error below one. Its fold terms vanish, so it does not bound
   `ReedSolomon.scalarMcaError`.
+* A two-stage example over `ZMod 97` with one scalar fold at each word has a certified total
+  error below one. Both words are in the unique-decoding range, so `acfy24ErrorSum_le` bounds
+  each fold error by `2 ^ n / 97` on the `2 ^ n` points of the folded domain.
 * The main theorems depend only on standard axioms.
 
 ## References
@@ -42,6 +45,8 @@ positions, and the closing stage reads two positions.
 namespace WhirACFY24Test
 
 open Whir Whir.FiberChart Whir.ACFY24 Domain Interactive Interactive.Choreo Interaction OracleComp
+open ReedSolomon.HiddenDerivative (johnsonAgreement johnsonRhoMinus)
+open scoped ENNReal
 open scoped Interactive.Choreo.ProtocolNotation
 
 private instance : Fact (Nat.Prime 17) := ⟨by decide⟩
@@ -144,8 +149,8 @@ def P17 : ACFY24Params F17 1 (1 + 1) 2 :=
 
 /-- At full agreement each of the two words determines its message. -/
 theorem P17_secure : P17.Secure :=
-  ⟨by decide, .unique (by decide) le_rfl, fun _ => le_rfl, by decide,
-    .unique (by decide) le_rfl⟩
+  ⟨by decide, .unique (by decide) (by decide) le_rfl, fun _ => le_rfl, by decide,
+    .unique (by decide) (by decide) le_rfl⟩
 
 /-- The parameters of the generic protocol. -/
 abbrev W17 := acfy24WhirSpec P17
@@ -316,12 +321,16 @@ def moves17 (tr : OracleTranscript (deferredSpec P17)) :
 
 /-! ## List bounds and total error -/
 
-/-- At reduced rate `1/4`, the Johnson margin `1/4` gives threshold `3` and list bound `4`. -/
-private theorem johnson : JohnsonFits 2 1 3 4 := by
-  have hs : √(((2 ^ 1 - 1 : ℕ) : ℝ) / 2 ^ 2) = 1 / 2 := by
-    rw [show ((2 ^ 1 - 1 : ℕ) : ℝ) / 2 ^ 2 = (1 / 2) ^ 2 by norm_num]
+/-- At reduced rate `ρ₋ = 1/4`, the Johnson margin `1/4` gives threshold `3` and list bound `4`. -/
+private theorem johnson : ListBoundCert (2 ^ 2) (2 ^ 1 - 1) 3 4 := by
+  have hs : √(johnsonRhoMinus (2 ^ 2) (2 ^ 1 - 1)) = 1 / 2 := by
+    rw [show johnsonRhoMinus (2 ^ 2) (2 ^ 1 - 1) = (1 / 2) ^ 2 by norm_num [johnsonRhoMinus]]
     exact Real.sqrt_sq (by norm_num)
-  refine ⟨by decide, 1 / 4, by norm_num, ?_, ?_⟩ <;> rw [hs] <;> norm_num
+  refine .johnson (by decide) (by decide) (1 / 4) (by norm_num) ?_ ?_
+  · rw [johnsonAgreement, hs]
+    norm_num
+  · rw [hs]
+    norm_num
 
 /-- A scalar fold reduces to a linear message on four points, with no out-of-domain sample. -/
 def zeroSample : ACFY24Params F17 1 (0 + 1) 2 :=
@@ -329,7 +338,7 @@ def zeroSample : ACFY24Params F17 1 (0 + 1) 2 :=
 
 /-- The next word has at most one candidate agreeing on three of the four points. -/
 theorem zeroSample_secure : zeroSample.Secure :=
-  ⟨by decide, .johnson johnson, fun _ => le_rfl, by decide, .unique (by decide) le_rfl⟩
+  ⟨by decide, johnson, fun _ => le_rfl, by decide, .unique (by decide) (by decide) le_rfl⟩
 
 example : WhirSecurity (acfy24WhirSpec zeroSample) (acfy24WhirBounds zeroSample)
     (acfy24WhirErrors zeroSample) :=
@@ -357,7 +366,7 @@ def params : ACFY24Params (ZMod 97) 0 (0 + 1) 2 :=
 
 /-- Both words meet the Johnson bound with margin `1 / 4`. -/
 theorem secure : params.Secure :=
-  ⟨by decide, .johnson johnson, by decide, by decide, .johnson johnson⟩
+  ⟨by decide, johnson, by decide, by decide, johnson⟩
 
 /-- The two miss terms, the collision term and the batching term sum to
 `2 (3 / 4) ^ 4 + 26 / 97 < 1`. -/
@@ -372,6 +381,68 @@ theorem error_lt_one : acfy24ErrorSum params < 1 := by
 
 end SmallError
 
+namespace FoldError
+
+private instance : Fact (Nat.Prime 97) := ⟨by decide⟩
+
+/-- A generator of the subgroup of order sixteen of `(ZMod 97)ˣ`. -/
+def root16 : (ZMod 97)ˣ := ⟨8, 85, by decide, by decide⟩
+
+/-- A generator of the subgroup of order eight of `(ZMod 97)ˣ`. -/
+def root8 : (ZMod 97)ˣ := ⟨64, 47, by decide, by decide⟩
+
+/-- The subgroup of order sixteen, with one row bit and three bits of the folded domain. -/
+def domain16 : SmoothCosetFftDomain (1 + 3) (ZMod 97) where
+  subgroupDomain :=
+    { toFun := fun i ↦ root16 ^ i.toAdd.val
+      map_one' := by decide
+      map_mul' := by decide }
+  subgroupDomain_inj := by decide
+  cosetGenerator := 1
+
+/-- The subgroup of order eight, with one row bit and two bits of the folded domain. -/
+def domain8 : SmoothCosetFftDomain (1 + 2) (ZMod 97) where
+  subgroupDomain :=
+    { toFun := fun i ↦ root8 ^ i.toAdd.val
+      map_one' := by decide
+      map_mul' := by decide }
+  subgroupDomain_inj := by decide
+  cosetGenerator := 1
+
+/-- One scalar fold at each word. The level reads eight positions of the eight-point folded
+domain at threshold `6` and draws one out-of-domain point. The closing stage reads eight positions
+of the four-point folded domain at threshold `3`. Both list bounds are one. -/
+def params : ACFY24Params (ZMod 97) 1 (1 + 1) 3 :=
+  .level domain16 ⟨1, 8, 6, 1⟩ (.close (k := 1) (c := 1) (n := 2) domain8 8 3 1)
+
+/-- Both words are in the unique-decoding range: `8 + 3 < 2 * 6` and `4 + 1 < 2 * 3`. -/
+theorem secure : params.Secure :=
+  ⟨by decide, .unique (by decide) (by decide) le_rfl, fun _ => le_rfl, by decide,
+    .unique (by decide) (by decide) le_rfl⟩
+
+/-- **The total error with two scalar folds is below one.** Each fold error is at most `2 ^ n / 97`
+(`acfy24FoldErr_le_unique`). With the claim errors `2 / 97`, the batching term `9 / 97` and the
+miss terms `(3 / 4) ^ 8`, the bound is `25 / 97 + 2 (3 / 4) ^ 8 < 1`. The collision term vanishes
+since the list bound of the next word is one. -/
+theorem errorBound_lt_one : acfy24ErrorBound params < 1 := by
+  have hq : (2 : ℝ≥0∞) / 97 = ENNReal.ofReal (2 / 97) := by
+    rw [ENNReal.ofReal_div_of_pos (by norm_num)]
+    norm_num
+  have h8 : acfy24FoldBound 97 8 3 6 = ENNReal.ofReal (8 / 97) := by
+    norm_num [acfy24FoldBound]
+  have h4 : acfy24FoldBound 97 4 1 3 = ENNReal.ofReal (4 / 97) := by
+    norm_num [acfy24FoldBound]
+  simp only [params, acfy24ErrorBound, acfy24FoldBoundSum, acfy24MissErr, ACFY24Params.list,
+    ZMod.card]
+  norm_num [h8, h4, hq, show Nat.choose 1 2 = 0 by decide, ← ENNReal.ofReal_add,
+    ENNReal.ofReal_lt_one]
+
+/-- The sum of the round-by-round errors, with two scalar folds, is below one. -/
+theorem error_lt_one : acfy24ErrorSum params < 1 :=
+  (acfy24ErrorSum_le params).trans_lt errorBound_lt_one
+
+end FoldError
+
 /-! ## Certified extraction at threshold three -/
 
 namespace FullSearch
@@ -380,7 +451,7 @@ namespace FullSearch
 def params : ACFY24Params F17 1 1 2 := .close domain8 2 3 4
 
 /-- The closing stage has a Johnson certificate at threshold three. -/
-theorem secure : params.Secure := ⟨by decide, .johnson johnson⟩
+theorem secure : params.Secure := ⟨by decide, johnson⟩
 
 /-- For every message and scalar challenge, the trial on the honest word recovers the message. -/
 theorem complete (m : Fin (2 ^ (1 + 1)) → F17) (r : F17) :
@@ -601,13 +672,6 @@ info: 'Whir.FiberChart.whirInRel_iff_smoothRel' depends on axioms:
 #print axioms Whir.FiberChart.whirInRel_iff_smoothRel
 
 /--
-info: 'Whir.ACFY24.ListBoundCert.threshold' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.ACFY24.ListBoundCert.threshold
-
-/--
 info: 'Whir.ACFY24.ACFY24Params.Secure.le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
@@ -755,11 +819,53 @@ info: 'WhirACFY24Test.FullSearch.complete' depends on axioms:
 #print axioms WhirACFY24Test.FullSearch.complete
 
 /--
-info: 'Whir.ACFY24.candidates_le_one' depends on axioms:
+info: 'Whir.ACFY24.acfy24FoldErr_le_johnson' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.ACFY24.candidates_le_one
+#print axioms Whir.ACFY24.acfy24FoldErr_le_johnson
+
+/--
+info: 'Whir.ACFY24.acfy24FoldErr_le_unique' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24FoldErr_le_unique
+
+/--
+info: 'Whir.ACFY24.acfy24FoldErr_le_foldBound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24FoldErr_le_foldBound
+
+/--
+info: 'Whir.ACFY24.acfy24FoldErrorSum_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24FoldErrorSum_le
+
+/--
+info: 'Whir.ACFY24.acfy24ErrorSum_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ACFY24.acfy24ErrorSum_le
+
+/--
+info: 'WhirACFY24Test.FoldError.secure' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms WhirACFY24Test.FoldError.secure
+
+/--
+info: 'WhirACFY24Test.FoldError.error_lt_one' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms WhirACFY24Test.FoldError.error_lt_one
 
 /--
 info: 'WhirACFY24Test.P17_secure' depends on axioms:

@@ -5,7 +5,9 @@ Authors: Quang Dao, Julian Sutherland, František Silváši, Dom Henderson
 -/
 module
 
+public import ArkLib.Data.CodingTheory.ProximityGap.BCIKS20.EpsCa
 public import ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.InterleavedJohnson
+public import ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.Johnson.Probability
 public import ArkLib.ProofSystem.Whir.Instances.FiberChart
 public import ArkLib.ProofSystem.Whir.Protocol
 public import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
@@ -51,10 +53,12 @@ The generic `levelStep` reads the old word between the position draw and the see
   `Whir.ACFY24.acfy24WhirBounds` give the computable parameters of the extractor.
 * `Whir.ACFY24.acfy24WhirErrors` gives the scalar agreement and sampling errors for each stage.
 * `Whir.ACFY24.acfy24KnowledgeStateFunction` decodes the rows from agreeing columns.
-* `Whir.ACFY24.acfy24ErrorSum`: the closed form of the sum of the round-by-round errors.
-* `Whir.ACFY24.ListBoundCert` certifies a list bound by Johnson or unique decoding.
-* `Whir.ACFY24.ACFY24Params.Secure` requires a certificate for each word and a list bound of at
-  most one after each level without out-of-domain samples.
+* `Whir.ACFY24.acfy24ErrorSum`: the sum of the round-by-round errors, word by word. Its fold
+  terms are the worst-case scalar errors `ReedSolomon.scalarMcaError`.
+* `Whir.ACFY24.acfy24FoldBound` and `Whir.ACFY24.acfy24ErrorBound`: the proved bound on one fold
+  error, and `acfy24ErrorSum` with every fold error replaced by it.
+* `Whir.ACFY24.ACFY24Params.Secure` requires a list-size certificate (`Whir.ListBoundCert`) for
+  each word and a list bound of at most one after each level without out-of-domain samples.
 * `Whir.ACFY24.smoothPathMap` routes queries to the smooth word for each commitment.
 * `Whir.ACFY24.smoothVerify` runs the verifier over these smooth words.
 
@@ -64,9 +68,11 @@ The generic `levelStep` reads the old word between the position draw and the see
 * `Whir.ACFY24.acfy24_perfectlyComplete`: perfect completeness.
 * `Whir.ACFY24.acfy24_perfectlyComplete_constrained`: perfect completeness on the chart of a word
   of the constrained Reed–Solomon code ([ACFY24], Definition 4.5).
-* `Whir.ACFY24.candidates_le_one` bounds the number of candidates in the unique decoding range.
 * `Whir.ACFY24.acfy24WhirSecurity`: the hypotheses of the generic security theorem hold under
   `ACFY24Params.Secure`.
+* `Whir.ACFY24.acfy24FoldErr_le_johnson` and `Whir.ACFY24.acfy24FoldErr_le_unique` bound the fold
+  error under a Johnson and a unique-decoding certificate. `Whir.ACFY24.acfy24ErrorSum_le` bounds
+  `acfy24ErrorSum` by the closed form `acfy24ErrorBound`.
 * `Whir.ACFY24.acfy24_rbrKnowledgeSoundness`: round-by-round knowledge soundness
   ([ACFY24], Theorem 5.2). The errors sum to at most `acfy24ErrorSum` along every path
   (`Whir.ACFY24.acfy24_rbrError_sum_le`).
@@ -92,6 +98,7 @@ namespace Whir
 namespace ACFY24
 
 open Domain FiberChart Interactive Interactive.Choreo Interaction OracleComp PFunctor CompPoly
+open ReedSolomon.HiddenDerivative (johnsonAgreement johnsonExceptionCount johnsonRhoMinus)
 open scoped ENNReal
 
 /-! ## Challenge types of the scalar folding round -/
@@ -217,50 +224,15 @@ def list : {k c n : ℕ} → ACFY24Params F k c n → ℕ
 
 end ACFY24Params
 
-/-- **The Johnson certificate of a word** with `c` code bits on a folded domain of size `2 ^ n`:
-`c` is positive, and some `η > 0` puts the threshold `A` at least `(√ρ + η) 2 ^ n` and the list
-bound `L` at least `1 / (2 η √ρ)`, where `ρ = (2 ^ c - 1) / 2 ^ n`. The Johnson bound then bounds
-every candidate list at the threshold `A` by `L`
-(`ReedSolomon.card_interleavedAgreementList_code_le_johnson`). -/
-def JohnsonFits (n c A L : ℕ) : Prop :=
-  0 < c ∧ ∃ η : ℝ, 0 < η ∧
-    (√(((2 ^ c - 1 : ℕ) : ℝ) / 2 ^ n) + η) * 2 ^ n ≤ A ∧
-    1 / (2 * η * √(((2 ^ c - 1 : ℕ) : ℝ) / 2 ^ n)) ≤ L
-
-/-- A certificate that every word has at most `L` candidates at agreement threshold `A` when
-the code has `c` bits and the folded domain has `2 ^ n` points, with `c ≤ n`. -/
-inductive ListBoundCert (n c A L : ℕ) : Prop where
-  /-- The threshold and list bound meet the Johnson bound. -/
-  | johnson (h : JohnsonFits n c A L)
-  /-- Any two candidates agree on more points than the degree bound. -/
-  | unique (h : 2 ^ n + (2 ^ c - 1) < 2 * A) (hL : 1 ≤ L)
-
-/-- When the code fits the folded domain, either certificate sets the agreement threshold
-at or above the number of columns needed to recover every row in a scalar fold. -/
-theorem ListBoundCert.threshold {n c A L : ℕ} (h : ListBoundCert n c A L) (hc : c ≤ n) :
-    2 ^ c ≤ A := by
-  have hsize : 2 ^ c ≤ 2 ^ n := Nat.pow_le_pow_right (by decide) hc
-  rcases h with hJ | ⟨hA, _⟩
-  · obtain ⟨_, η, hη, hA, _⟩ := hJ
-    have hN : (0 : ℝ) < 2 ^ n := by positivity
-    have hρ : ((2 ^ c - 1 : ℕ) : ℝ) / 2 ^ n ≤ 1 := by
-      rw [div_le_iff₀ hN, one_mul]
-      exact_mod_cast (Nat.sub_le (2 ^ c) 1).trans hsize
-    have hd : 2 ^ c - 1 < A := by
-      apply Nat.cast_lt (α := ℝ) |>.mp
-      apply lt_of_lt_of_le _ hA
-      rw [← div_lt_iff₀ hN]
-      exact (Real.le_sqrt_self_iff.mpr hρ).trans_lt (lt_add_of_pos_right _ hη)
-    omega
-  · omega
-
-/-- Each code fits its folded domain and has a certified list bound. A level with no
-out-of-domain points requires a list bound of at most one for the next word. -/
+/-- **Each word has a list-size certificate.** Each code fits its folded domain, and each word
+has a certificate (`Whir.ListBoundCert`) for its threshold and list bound at the degree
+`2 ^ c - 1` on the `2 ^ n` points of the folded domain. A level with no out-of-domain points
+requires a list bound of at most one for the next word. -/
 def ACFY24Params.Secure : {k c n : ℕ} → ACFY24Params F k c n → Prop
-  | _, c, n, .close _ _ A L => c ≤ n ∧ ListBoundCert n c A L
+  | _, c, n, .close _ _ A L => c ≤ n ∧ ListBoundCert (2 ^ n) (2 ^ c - 1) A L
   | _, _, _, @ACFY24Params.level _ _ _ k' c' n _ _ p rest =>
-    k' + c' ≤ n ∧ ListBoundCert n (k' + c') p.thr p.list ∧ (p.ood = 0 → rest.list ≤ 1) ∧
-      rest.Secure
+    k' + c' ≤ n ∧ ListBoundCert (2 ^ n) (2 ^ (k' + c') - 1) p.thr p.list ∧
+      (p.ood = 0 → rest.list ≤ 1) ∧ rest.Secure
 
 /-- Under the hypotheses of soundness, the first word has at most as many code bits as the folded
 domain has bits. -/
@@ -535,54 +507,10 @@ noncomputable def acfy24WhirErrors : {k c n : ℕ} → ACFY24Params F k c n → 
     | 1 => acfy24StageErrors D (k' + c') p.queries p.thr
     | i + 2 => acfy24WhirErrors rest (i + 1)
 
-/-- In the unique decoding range, two candidates agree on at least `2 ^ c` common columns.
-These columns determine every row and hence the entire message. -/
-theorem candidates_le_one {k n c A : ℕ} (D : SmoothCosetFftDomain (k + n) F) (hc : c ≤ n)
-    (hA : 2 ^ n + (2 ^ c - 1) < 2 * A) (j : ℕ) (g : Fin (2 ^ n) → Fin (2 ^ j) → F) :
-    (candidates (foldedCode D c) j A g).card ≤ 1 := by
-  have hcard : 2 ^ c ≤ Fintype.card (Fin (2 ^ n)) := by
-    rw [Fintype.card_fin]
-    exact Nat.pow_le_pow_right (by decide) hc
-  rw [card_candidates_eq _ ((foldedEncoding D c).enc_injective hcard)]
-  change (Code.interleavedAgreementList
-    (LinearMap.range (foldedEncoding D c).toEvaluableCode.enc : Set _) A (Matrix.of g)).card ≤ 1
-  rw [ProductEncoding.range_enc]
-  apply Finset.card_le_one.mpr
-  intro U hU V hV
-  obtain ⟨hu, S, hS, hs⟩ := (Code.mem_interleavedAgreementList_iff_exists ..).mp hU
-  obtain ⟨hv, T, hT, ht⟩ := (Code.mem_interleavedAgreementList_iff_exists ..).mp hV
-  refine ReedSolomon.eq_of_mem_interleavedCodeSet_of_agree _ hu hv (S ∩ T) ?_ ?_
-  · have hsum := Finset.card_union_add_card_inter S T
-    have hunion := Finset.card_le_univ (S ∪ T)
-    rw [Fintype.card_fin] at hunion
-    omega
-  · intro i hi r
-    obtain ⟨hiS, hiT⟩ := Finset.mem_inter.mp hi
-    exact (hs i hiS r).trans (ht i hiT r).symm
-
-/-- Either certificate bounds the candidate list for every number of rows. -/
-private theorem candidates_le {k n c A L : ℕ} (D : SmoothCosetFftDomain (k + n) F)
-    (hc : c ≤ n) (hcert : ListBoundCert n c A L) (j : ℕ) (g : Fin (2 ^ n) → Fin (2 ^ j) → F) :
-    (candidates (foldedCode D c) j A g).card ≤ L := by
-  rcases hcert with hJ | ⟨hA, hL⟩
-  · obtain ⟨hpos, η, hη, hA, hL⟩ := hJ
-    have hD : 0 < 2 ^ c - 1 := Nat.sub_pos_of_lt (one_lt_pow₀ (by decide) hpos.ne')
-    have hcard : 2 ^ c ≤ Fintype.card (Fin (2 ^ n)) := by
-      rw [Fintype.card_fin]
-      exact Nat.pow_le_pow_right (by decide) hc
-    rw [card_candidates_eq _ ((foldedEncoding D c).enc_injective hcard)]
-    have h := ReedSolomon.card_interleavedAgreementList_code_le_johnson
-      (foldedEncoding D c).dom hD Fintype.card_pos hη (a := A)
-      (by simpa using hA) (Matrix.of g)
-    rw [Nat.sub_add_cancel (Nat.two_pow_pos c), ← ProductEncoding.range_enc] at h
-    simp only [Fintype.card_fin, Nat.cast_pow, Nat.cast_ofNat] at h
-    exact Nat.cast_le (α := ℝ) |>.mp (h.trans hL)
-  · exact (candidates_le_one D hc hA j g).trans hL
-
 /-- When the code fits the folded domain and has a certified list bound, the scalar folds
 and independent position queries meet the closing stage's error and list bounds. -/
 theorem acfy24CloseSecurity {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (t A L : ℕ)
-    (hc : c ≤ n) (hcert : ListBoundCert n c A L) :
+    (hc : c ≤ n) (hcert : ListBoundCert (2 ^ n) (2 ^ c - 1) A L) :
     CloseSecurity (acfy24CloseSpec (c := c) D t) (acfy24CloseBounds (c := c) D t A L)
       (acfy24StageErrors D c t A) := by
   have hR := FoldingRound.scalar_securityProperties (foldedEncoding D c)
@@ -591,8 +519,12 @@ theorem acfy24CloseSecurity {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (
   have hcard : 2 ^ c ≤ Fintype.card (Fin (2 ^ n)) := by
     rw [Fintype.card_fin]
     exact Nat.pow_le_pow_right (by decide) hc
+  have hthr : 2 ^ c ≤ A := by
+    have := hcert.lt (Nat.two_pow_pos n)
+    have := Nat.two_pow_pos c
+    omega
   refine {
-    threshold := fun _ _ => hcert.threshold hc
+    threshold := fun _ _ => hthr
     encoding := rfl
     dom := rfl
     claimSoundness := fun j _ => hR.claimSoundness j
@@ -602,7 +534,8 @@ theorem acfy24CloseSecurity {k c n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (
       (Nat.sub_add_cancel (Nat.two_pow_pos c)) hcard
       (FoldingRound.RowLiftCompat.of_growth_zero (hR.complete j) rfl)
       (hR.nonExceptionalWitnessLift j _ _)
-    foldList := fun j _ _ => candidates_le D hc hcert (j + 1) _
+    foldList := fun j _ _ => ListBoundCert.card_candidates_le (foldedEncoding D c) hcard
+      (by rwa [Fintype.card_fin]) (j + 1) _
     miss := ?_
     zeroEvading := fun h => nomatch h
     reachable := fun h => nomatch h }
@@ -622,8 +555,8 @@ folded domains and have certified list bounds. If the level samples no out-of-do
 the next word must have list bound at most one. -/
 theorem acfy24LevelSecurity {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + n) F)
     (D' : SmoothCosetFftDomain (k' + n') F) (s t A L A' L' : ℕ) (hc : k' + c' ≤ n)
-    (hc' : c' ≤ n') (hcert : ListBoundCert n (k' + c') A L) (hcert' : ListBoundCert n' c' A' L')
-    (hs : s = 0 → L' ≤ 1) :
+    (hc' : c' ≤ n') (hcert : ListBoundCert (2 ^ n) (2 ^ (k' + c') - 1) A L)
+    (hcert' : ListBoundCert (2 ^ n') (2 ^ c' - 1) A' L') (hs : s = 0 → L' ≤ 1) :
     LevelSecurity (acfy24LevelSpec (c' := c') D D' s t)
       (acfy24LevelBounds (c' := c') D D' s t A L A' L')
       (acfy24StageErrors D (k' + c') t A) := by
@@ -640,7 +573,9 @@ theorem acfy24LevelSecurity {k k' c' n n' : ℕ} (D : SmoothCosetFftDomain (k + 
     witnessLift := fun j _ => hR.nonExceptionalWitnessLift j _ _
     rowLift := fun j _ => FoldingRound.RowLiftCompat.of_growth_zero (hR.complete j) rfl
     foldList := h.foldList
-    newList := candidates_le D' hc' hcert' k'
+    newList := ListBoundCert.card_candidates_le (foldedEncoding D' c')
+      (by rw [Fintype.card_fin]; exact Nat.pow_le_pow_right (by decide) hc')
+      (by rwa [Fintype.card_fin]) k'
     unique := hs
     coversIdx := fun _ _ => List.mem_singleton.mpr rfl
     collision := fun _ => OutOfDomainSample.powMultilinear_collisionBound _ _
@@ -656,7 +591,7 @@ theorem acfy24WhirSecurity {k c n : ℕ} (P : ACFY24Params F k c n) (h : P.Secur
   | close D t A L => exact ⟨trivial, acfy24CloseSecurity D t A L h.1 h.2⟩
   | @level _ _ c' _ n' D p rest ih =>
     have hr := h.2.2.2
-    have hcert : ListBoundCert n' c' rest.thr rest.list := by
+    have hcert : ListBoundCert (2 ^ n') (2 ^ c' - 1) rest.thr rest.list := by
       cases rest with
       | close => exact hr.2
       | level => exact hr.2.1
@@ -668,8 +603,8 @@ theorem acfy24WhirSecurity {k c n : ℕ} (P : ACFY24Params F k c n) (h : P.Secur
 /-- **The fold errors of a word** with `k` row bits and `c` code bits on the folded domain of `D`,
 with the threshold `A` and the list bound `L`: `k` rounds, each with the scalar mutual correlated
 agreement error and the claim error `2 L / |F|` of the scalar round. The mutual correlated
-agreement term is the worst-case error `ReedSolomon.scalarMcaError` itself. No lemma in this file
-bounds it below `1` yet. -/
+agreement term is the worst-case error `ReedSolomon.scalarMcaError` itself.
+`acfy24FoldErrorSum_le` bounds the sum by the closed form `acfy24FoldBoundSum`. -/
 noncomputable def acfy24FoldErrorSum {k n : ℕ} (D : SmoothCosetFftDomain (k + n) F)
     (c A L : ℕ) : ℝ≥0∞ :=
   k * (ReedSolomon.scalarMcaError (foldedDomain D : Fin (2 ^ n) ↪ F) (2 ^ c - 1) A 0 +
@@ -696,7 +631,8 @@ noncomputable def acfy24ErrorSum : {k c n : ℕ} → ACFY24Params F k c n → �
       rest.list * ENNReal.ofReal (((p.ood + p.queries : ℕ) : ℝ) / Fintype.card F) +
       acfy24ErrorSum rest
 
-/-- **The sum of the errors of the generic protocol** is the closed form `acfy24ErrorSum`. -/
+/-- **The sum of the errors of the generic protocol** is `acfy24ErrorSum`, the sum word by word.
+Its fold terms are worst-case scalar errors. `acfy24ErrorSum_le` bounds them in closed form. -/
 theorem acfy24_whirErrorSum {k c n : ℕ} (P : ACFY24Params F k c n) :
     whirErrorSum (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P) =
       acfy24ErrorSum P := by
@@ -727,6 +663,205 @@ theorem acfy24_rbrError_sum_le {k c n : ℕ} (P : ACFY24Params F k c n)
         whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P) (acfy24WhirErrors P) c ≤
       acfy24ErrorSum P :=
   (whirRbrError_sum_le _ _ _ path).trans_eq (acfy24_whirErrorSum P)
+
+/-! ## Bounds on the errors -/
+
+/-- **The proved bound on one fold error** of a word of degree `d` on a folded domain of `N`
+points at the threshold `A`, over a field of `q` elements. In the unique-decoding range
+`N + d < 2 A` with `d + 2 ≤ N`, it is `N / q` (`acfy24FoldErr_le_unique`). Otherwise, if
+`1 ≤ d`, `d + 2 ≤ N` and `d N < A ^ 2`, it is the Johnson bound `min 1 (E / q)` with the largest
+slack `η = A / N - √ρ₋` that the threshold admits (`acfy24FoldErr_le_johnson`). In all other cases
+it is `1`. -/
+noncomputable def acfy24FoldBound (q N d A : ℕ) : ℝ≥0∞ :=
+  if N + d < 2 * A ∧ d + 2 ≤ N then ENNReal.ofReal ((N : ℝ) / q)
+  else if 1 ≤ d ∧ d + 2 ≤ N ∧ d * N < A ^ 2 then
+    min 1 (ENNReal.ofReal (johnsonExceptionCount N d A
+      ((A : ℝ) / N - √(johnsonRhoMinus N d)) / q))
+  else 1
+
+/-- **The bound on the fold errors of a word** with `k` row bits and `c` code bits on a folded
+domain of `2 ^ n` points, with the threshold `A` and the list bound `L`: `acfy24FoldErrorSum` with
+the scalar mutual correlated agreement error replaced by `acfy24FoldBound`. -/
+noncomputable def acfy24FoldBoundSum (q k c n A L : ℕ) : ℝ≥0∞ :=
+  k * (acfy24FoldBound q (2 ^ n) (2 ^ c - 1) A + L * 2 / q)
+
+/-- **A closed-form bound on the sum of the errors**: `acfy24ErrorSum` with the fold errors of
+each word replaced by `acfy24FoldBoundSum`. Every term is an explicit function of the parameters
+and the field size (`acfy24ErrorSum_le`). -/
+noncomputable def acfy24ErrorBound : {k c n : ℕ} → ACFY24Params F k c n → ℝ≥0∞
+  | k, c, n, .close _ t A L =>
+    acfy24FoldBoundSum (Fintype.card F) k c n A L + acfy24MissErr n t A
+  | _, _, _, @ACFY24Params.level _ _ k k' c' n _ _ p rest =>
+    acfy24FoldBoundSum (Fintype.card F) k (k' + c') n p.thr p.list +
+      ENNReal.ofReal (((rest.list.choose 2 * (2 ^ (k' + c') - 1) ^ p.ood : ℕ) : ℝ) /
+        (Fintype.card F : ℝ) ^ p.ood) +
+      acfy24MissErr n p.queries p.thr +
+      rest.list * ENNReal.ofReal (((p.ood + p.queries : ℕ) : ℝ) / Fintype.card F) +
+      acfy24ErrorBound rest
+
+/-- The fold error of round `j` is the scalar error at the threshold `A`, since the scalar round
+loses no agreement. -/
+private theorem acfy24FoldErr_eq {k n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (c A j : ℕ) :
+    acfy24FoldErr D c A j =
+      ReedSolomon.scalarMcaError (foldedDomain D : Fin (2 ^ n) ↪ F) (2 ^ c - 1) A 0 := by
+  simp [acfy24FoldErr, foldThr]
+
+section ErrorBounds
+
+variable [SampleableType F]
+
+/-- The scalar error at threshold `A` is the affine-line MCA error at radius `1 - A / N`. -/
+private theorem scalarMcaError_eq_mcaError {N : ℕ} (domain : Fin N ↪ F) (hN : 0 < N)
+    (d A : ℕ) :
+    ReedSolomon.scalarMcaError domain d A 0 =
+      CoreDefinitions.mcaError (CoreDefinitions.AffineLineGenerator F)
+        (ReedSolomon.code domain (d + 1))
+        (1 - (A : ℝ) / N) := by
+  have hNR : (N : ℝ) ≠ 0 := by exact_mod_cast hN.ne'
+  refine ReedSolomon.scalarMcaError_zero_eq_mcaError domain d A _ ?_
+  rw [Fintype.card_fin, sub_sub_cancel, mul_div_cancel₀ _ hNR, Nat.ceil_natCast]
+
+/-- **The scalar error under a Johnson certificate.** If the threshold `A` is at least
+`(√ρ₋ + η) N` for some `η > 0`, the scalar error is at most the Johnson bound
+(`ReedSolomon.mcaError_affineLine_johnson_le`). -/
+private theorem scalarMcaError_le_johnson {N : ℕ} (domain : Fin N ↪ F) {d A : ℕ} {η : ℝ}
+    (hη : 0 < η) (hd : 1 ≤ d) (hdN : d ≤ N - 2) (hA : johnsonAgreement N d η * N ≤ A) :
+    ReedSolomon.scalarMcaError domain d A 0 ≤
+      min 1 (ENNReal.ofReal (johnsonExceptionCount N d ⌈johnsonAgreement N d η * N⌉₊ η /
+        (Fintype.card F : ℝ))) := by
+  have hN : 0 < N := by omega
+  have hNR : (0 : ℝ) < N := by exact_mod_cast hN
+  rw [scalarMcaError_eq_mcaError domain hN]
+  refine (CoreDefinitions.mcaError_mono _ _ ?_).trans
+    (ReedSolomon.mcaError_affineLine_johnson_le domain hd hdN hη)
+  have : johnsonAgreement N d η ≤ (A : ℝ) / N := (le_div_iff₀ hNR).mpr hA
+  linarith
+
+/-- **The scalar error in the unique-decoding range.** If `N + d < 2 A` and `d + 2 ≤ N`, the
+radius `1 - A / N` is at most the relative unique-decoding radius `(N - d - 1) / (2 N)`, and the
+scalar error is at most `N / q` (`ProximityGap.rs_mcaError_le_of_le_relUDR`). -/
+private theorem scalarMcaError_le_unique {N : ℕ} (domain : Fin N ↪ F) {d A : ℕ}
+    (hA : N + d < 2 * A) (hdN : d + 2 ≤ N) :
+    ReedSolomon.scalarMcaError domain d A 0 ≤ ENNReal.ofReal ((N : ℝ) / Fintype.card F) := by
+  have hN : 0 < N := by omega
+  have hNR : (0 : ℝ) < N := by exact_mod_cast hN
+  rw [scalarMcaError_eq_mcaError domain hN]
+  have hrel := ReedSolomon.relativeUniqueDecodingRadius_RS_eq (α := domain) (n := d + 1)
+    (by rw [Fintype.card_fin]; omega)
+  obtain ⟨δ, hδdef⟩ : ∃ δ, Code.relativeUniqueDecodingRadius (ι := Fin N) (F := F)
+      (C := ReedSolomon.code domain (d + 1)) = δ := ⟨_, rfl⟩
+  rw [hδdef] at hrel
+  have hfrac : ((d + 1 : ℕ) : NNReal) / (Fintype.card (Fin N) : NNReal) ≤ 1 := by
+    rw [Fintype.card_fin]
+    exact div_le_one_of_le₀ (by exact_mod_cast (by omega : d + 1 ≤ N)) (Nat.cast_nonneg _)
+  have hδ : (δ : ℝ) = (1 - ((d : ℝ) + 1) / N) / 2 := by
+    rw [hrel, NNReal.coe_div, NNReal.coe_sub hfrac]
+    simp [Fintype.card_fin]
+  have hlt : ((d : ℝ) + 1) / N < 1 :=
+    (div_lt_one hNR).mpr (by exact_mod_cast (by omega : d + 1 < N))
+  have hpos : 0 < δ := by
+    rw [← NNReal.coe_pos, hδ]
+    exact div_pos (by linarith) two_pos
+  have hAR : (N : ℝ) + d + 1 ≤ 2 * A := by exact_mod_cast (by omega : N + d + 1 ≤ 2 * A)
+  have hle : 1 - (A : ℝ) / N ≤ δ := by
+    rw [hδ]
+    have key : (1 - ((d : ℝ) + 1) / N) / 2 - (1 - (A : ℝ) / N) =
+        (2 * A - N - d - 1) / (2 * N) := by
+      field_simp
+      ring
+    have : 0 ≤ (2 * (A : ℝ) - N - d - 1) / (2 * N) :=
+      div_nonneg (by linarith) (by positivity)
+    linarith
+  refine (CoreDefinitions.mcaError_mono _ _ hle).trans
+    ((ProximityGap.rs_mcaError_le_of_le_relUDR hpos hδdef.ge).trans_eq ?_)
+  rw [Fintype.card_fin, ENNReal.ofReal, Real.toNNReal_div (Nat.cast_nonneg _),
+    Real.toNNReal_natCast, Real.toNNReal_natCast]
+
+/-- **The scalar error at the largest Johnson slack.** If `1 ≤ d`, `d + 2 ≤ N` and `d N < A ^ 2`,
+the slack `η = A / N - √ρ₋` is positive and puts the Johnson threshold `⌈(√ρ₋ + η) N⌉` at exactly
+`A`, so `scalarMcaError_le_johnson` applies. -/
+private theorem scalarMcaError_le_johnson_slack {N : ℕ} (domain : Fin N ↪ F) {d A : ℕ}
+    (hd : 1 ≤ d) (hdN : d + 2 ≤ N) (hsq : d * N < A ^ 2) :
+    ReedSolomon.scalarMcaError domain d A 0 ≤
+      min 1 (ENNReal.ofReal (johnsonExceptionCount N d A
+        ((A : ℝ) / N - √(johnsonRhoMinus N d)) / Fintype.card F)) := by
+  have hN : (0 : ℝ) < N := by exact_mod_cast (by omega : 0 < N)
+  have hApos : 0 < A := by
+    rcases Nat.eq_zero_or_pos A with h | h
+    · simp [h] at hsq
+    · exact h
+  have hAN : (0 : ℝ) < (A : ℝ) / N := div_pos (by exact_mod_cast hApos) hN
+  have hη : 0 < (A : ℝ) / N - √(johnsonRhoMinus N d) := by
+    rw [sub_pos, Real.sqrt_lt' hAN, johnsonRhoMinus, div_pow,
+      div_lt_div_iff₀ hN (by positivity)]
+    have h' : ((d * N : ℕ) : ℝ) < ((A ^ 2 : ℕ) : ℝ) := by exact_mod_cast hsq
+    push_cast at h'
+    nlinarith
+  have hja : johnsonAgreement N d ((A : ℝ) / N - √(johnsonRhoMinus N d)) * N = A := by
+    rw [johnsonAgreement, add_sub_cancel, div_mul_cancel₀ _ hN.ne']
+  have h := scalarMcaError_le_johnson domain hη hd (by omega) hja.le
+  rwa [hja, Nat.ceil_natCast] at h
+
+/-- **The fold error under a Johnson certificate.** If the threshold `A` is at least
+`(√ρ₋ + η) 2 ^ n` for some `η > 0`, where `ρ₋ = (2 ^ c - 1) / 2 ^ n`, and
+`1 ≤ 2 ^ c - 1 ≤ 2 ^ n - 2`, then the fold error of every round is at most
+`min 1 (E / |F|)`, where `E` is `johnsonExceptionCount` at the threshold `⌈(√ρ₋ + η) 2 ^ n⌉`. -/
+theorem acfy24FoldErr_le_johnson {k n c : ℕ} (D : SmoothCosetFftDomain (k + n) F) {A : ℕ}
+    (j : ℕ) {η : ℝ} (hη : 0 < η) (hc : 1 ≤ 2 ^ c - 1) (hcn : 2 ^ c - 1 ≤ 2 ^ n - 2)
+    (hA : johnsonAgreement (2 ^ n) (2 ^ c - 1) η * (2 ^ n : ℕ) ≤ A) :
+    acfy24FoldErr D c A j ≤
+      min 1 (ENNReal.ofReal
+        (johnsonExceptionCount (2 ^ n) (2 ^ c - 1)
+          ⌈johnsonAgreement (2 ^ n) (2 ^ c - 1) η * (2 ^ n : ℕ)⌉₊ η /
+            (Fintype.card F : ℝ))) := by
+  rw [acfy24FoldErr_eq]
+  exact scalarMcaError_le_johnson _ hη hc hcn hA
+
+/-- **The fold error under a unique-decoding certificate.** If `2 ^ n + (2 ^ c - 1) < 2 A` and
+`c < n`, the fold error of every round is at most `2 ^ n / |F|`. -/
+theorem acfy24FoldErr_le_unique {k n c : ℕ} (D : SmoothCosetFftDomain (k + n) F) {A : ℕ}
+    (j : ℕ) (hA : 2 ^ n + (2 ^ c - 1) < 2 * A) (hc : c < n) :
+    acfy24FoldErr D c A j ≤ ENNReal.ofReal (((2 ^ n : ℕ) : ℝ) / Fintype.card F) := by
+  rw [acfy24FoldErr_eq]
+  have := Nat.pow_lt_pow_right (by decide : 1 < 2) hc
+  have := Nat.two_pow_pos c
+  exact scalarMcaError_le_unique _ hA (by omega)
+
+/-- **Every fold error is at most `acfy24FoldBound`.** The unique-decoding case is
+`acfy24FoldErr_le_unique`. The Johnson case is `acfy24FoldErr_le_johnson` with
+`η = A / 2 ^ n - √ρ₋`, which is positive when `(2 ^ c - 1) 2 ^ n < A ^ 2` and puts the threshold
+`⌈(√ρ₋ + η) 2 ^ n⌉` at exactly `A`. -/
+theorem acfy24FoldErr_le_foldBound {k n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (c A j : ℕ) :
+    acfy24FoldErr D c A j ≤ acfy24FoldBound (Fintype.card F) (2 ^ n) (2 ^ c - 1) A := by
+  rw [acfy24FoldErr_eq]
+  unfold acfy24FoldBound
+  split_ifs with hU hJ
+  · exact scalarMcaError_le_unique _ hU.1 hU.2
+  · exact scalarMcaError_le_johnson_slack _ hJ.1 hJ.2.1 hJ.2.2
+  · exact ReedSolomon.scalarMcaError_le_one _ _ _ _
+
+/-- **The fold errors of a word are at most `acfy24FoldBoundSum`.** -/
+theorem acfy24FoldErrorSum_le {k n : ℕ} (D : SmoothCosetFftDomain (k + n) F) (c A L : ℕ) :
+    acfy24FoldErrorSum D c A L ≤ acfy24FoldBoundSum (Fintype.card F) k c n A L := by
+  unfold acfy24FoldErrorSum acfy24FoldBoundSum
+  gcongr
+  simpa [acfy24FoldErr_eq] using acfy24FoldErr_le_foldBound D c A 0
+
+/-- **The closed-form bound on the sum of the errors.** `acfy24ErrorSum` is at most
+`acfy24ErrorBound`, whose fold terms are the proved bounds `acfy24FoldBound`. -/
+theorem acfy24ErrorSum_le {k c n : ℕ} (P : ACFY24Params F k c n) :
+    acfy24ErrorSum P ≤ acfy24ErrorBound P := by
+  induction P with
+  | close D t A L =>
+    simp only [acfy24ErrorSum, acfy24ErrorBound]
+    gcongr
+    exact acfy24FoldErrorSum_le D _ _ _
+  | level D p rest ih =>
+    simp only [acfy24ErrorSum, acfy24ErrorBound]
+    gcongr
+    exact acfy24FoldErrorSum_le D _ _ _
+
+end ErrorBounds
 
 /-! ## Knowledge soundness -/
 
