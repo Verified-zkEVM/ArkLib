@@ -26,11 +26,10 @@ folded claim is `⟨W_r, m_r⟩`, where `W_r = (1 - r) W₀ + r W₁` and `m_r =
 It is a quadratic in `r` with coefficients `a = ⟨W₀, m₀⟩`, `b = ⟨W₀, m₁⟩ + ⟨W₁, m₀⟩` and
 `σ - a = ⟨W₁, m₁⟩`:
 `(1 - r)² a + r (1 - r) b + r² (σ - a)`.
-The round message is the pair `(a, b)`, the two free coefficients of a Sum-check round
-polynomial of degree two. The round polynomial is `a + (b - 2a) X + (σ - b) X²`, and the pair
-`(a, σ - b)` is its message under the codec `Codec.omitCoeff 1` of the Boolean rule
-(`scalarFoldValue_eq_omitCoeff_one`). The codecs are designed in
-`docs/design/interaction-rebuild/D21-sumcheck-codecs.md` (D21).
+WHIR sends the pair `(a, b)`. In the monomial basis the round polynomial is
+`a + (b - 2a) X + (σ - b) X²`. The Boolean Sum-check codec `Codec.omitCoeff 1` of D21 sends
+the constant and quadratic coefficients `(a, σ - b)`. For the codec design, see
+`docs/design/interaction-rebuild/D21-sumcheck-codecs.md`.
 
 Folding by a history of challenges `α`, oldest first, is folding by `α` in the data layer:
 `foldList` is `Whir.foldColumn α` and `foldMsgs` is `Whir.foldRows α`. The consistency of the
@@ -48,6 +47,8 @@ on those positions. At an exceptional challenge the implication can fail. For on
 ## Main definitions
 
 * `Whir.scalarFoldValue`: the claim value after a scalar fold.
+* `Whir.scalarMsgEquivOmitCoeffOne` maps WHIR wire pairs `(a, b)` bijectively to
+  `omitCoeff 1` messages `(a, σ - b)` for each claim `σ`.
 * `Whir.IsInterleavedScalarExceptional`: an exceptional challenge of the interleaved scalar
   combiner, in the style of the affine combiner's exceptional predicate.
 * `Whir.interleavedScalarMcaError`: the worst-case probability of an exceptional scalar challenge.
@@ -55,8 +56,8 @@ on those positions. At an exceptional challenge the implication can fail. For on
 
 ## Main statements
 
-* `Whir.scalarFoldValue_eq_omitCoeff_one`: the round message `(a, b)` is the `omitCoeff 1`
-  message `(a, σ - b)` of the Boolean rule.
+* `Whir.scalarFoldValue_eq_omitCoeff_one` shows that evaluating the polynomial decoded from
+  `(a, σ - b)` at the challenge gives the scalar fold value for `(a, b)`.
 * `Whir.FoldingRound.scalar_complete`: the completeness identity, with headroom and claims.
 * `Whir.FoldingRound.scalar_claimSoundness`: the claim-root bound at degree two.
 * `Whir.FoldingRound.scalar_mcaBound`: the mutual-correlated-agreement bound with the interleaved
@@ -105,13 +106,15 @@ section OmitCoeff
 
 open Sumcheck Sumcheck.Impl.Representation
 
-/-- **The scalar round message in the Sum-check codec `omitCoeff 1` of D21.** The round message
-`(a, b)` maps to the `omitCoeff 1` message `(a, σ - b)` of the Boolean rule: the coefficients of
-`X ^ 0` and `X ^ 2` of the round polynomial `a + (b - 2a) X + (σ - b) X²`. From the claim `σ`, the
-verifier of that codec recovers the coefficient `b - 2a` of `X`, and the decoded polynomial takes
-the value `scalarFoldValue σ r a b` at `r`. For each `σ` the map `(a, b) ↦ (a, σ - b)` is a
-bijection. The rounds of this file keep the pair `(a, b)` on the wire. -/
-theorem scalarFoldValue_eq_omitCoeff_one {F : Type} [Field F] [DecidableEq F] (σ r a b : F) :
+/-- For a fixed claim `σ`, the WHIR wire pair `(a, b)` corresponds bijectively to the
+`omitCoeff 1` message `![a, σ - b]`. The inverse sends `![a, c]` to `(a, σ - c)`. -/
+def scalarMsgEquivOmitCoeffOne (σ : F) : F × F ≃ (Fin 2 → F) :=
+  (Equiv.prodCongr (Equiv.refl F) (Equiv.subLeft σ)).trans (finTwoArrowEquiv F).symm
+
+/-- At every challenge `r`, the polynomial that D21's Boolean `omitCoeff 1` decoder reads from
+`![a, σ - b]` evaluates to the scalar fold value for the WHIR wire pair `(a, b)`.
+`scalarMsgEquivOmitCoeffOne` gives the bijection between these message formats. -/
+theorem scalarFoldValue_eq_omitCoeff_one [DecidableEq F] (σ r a b : F) :
     evaluate F 2
         ((Codec.omitCoeff (1 : Fin 3)).decode (Rule.grid ![(0 : F), 1]) σ ![a, σ - b]) r =
       scalarFoldValue σ r a b := by
