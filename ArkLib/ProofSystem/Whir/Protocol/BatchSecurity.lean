@@ -11,17 +11,17 @@ public import ArkLib.ProofSystem.Whir.Security
 /-!
 # Batching the claims of a WHIR read statement
 
-The verifier checks the arity in both fixed modes. When the check passes, the claims of the
-seed stage are exactly the pending claims. In count mode the pending list itself selects the
-schedule. All three modes keep only the new oracle.
+List mode passes the full list to `batchSeedOfList`, which checks the upper bound. Exact mode
+checks equality with the arity. In count mode the pending list selects the schedule.
+All three modes map the claims to the indexed input of `batchSeed` and keep only the new oracle.
 
 ## Main definitions
 
 * `Whir.BatchMode.ZeroEvadingAt`, `Whir.BatchMode.ReachableAt` and `Whir.BatchMode.errorAt`
   specify the security conditions and error of the schedule at the actual claim count.
-* `Whir.seedClaims` lists the claims that the selected seed stage combines.
+* `Whir.seedClaims` gives the pending claims in the input relation of the selected seed stage.
 * `Whir.seedOnRead` applies the seed state function to those claims and the new oracle.
-* `Whir.batchStageKnowledgeStateFunction` also enforces the arity check.
+* `Whir.batchStageKnowledgeStateFunction` relates these claims to the full list after the read.
 
 ## Main statements
 
@@ -70,7 +70,7 @@ noncomputable def BatchMode.errorAt [Fintype Ch] (mode : BatchMode F Ch) (count 
 def seedClaims {n : ℕ} (mode : BatchMode F Ch)
     (cls : List (LinearClaim F n)) : List (LinearClaim F n) :=
   match mode with
-  | .ofList (t := t) _ => cls.take t
+  | .ofList _ => cls
   | .exact (t := t) _ => List.ofFn fun i : Fin t => LinearClaim.nth cls i
   | .count _ => cls
 
@@ -83,9 +83,7 @@ theorem seedClaims_eq (mode : BatchMode F Ch)
     seedClaims mode x.1.claims = x.1.claims := by
   obtain ⟨_, ⟨⟩⟩ := tr
   cases mode with
-  | @ofList t _ =>
-    have hl : x.1.claims.length ≤ t := of_decide_eq_true (h _ List.mem_cons_self)
-    exact List.take_of_length_le hl
+  | ofList _ => rfl
   | @exact t _ =>
     have hl : x.1.claims.length = t := of_decide_eq_true (h _ List.mem_cons_self)
     unfold seedClaims
@@ -106,20 +104,15 @@ def seedOnRead (mode : BatchMode F Ch) :
         (fun y => seedClaims mode y.1.claims))
       (fun _ _ => batchOutRel (O := (wordSlot F ι' k').bundle) C' k' Aout (fun y => y.2)) := by
   cases mode with
-  | @ofList t B =>
+  | ofList B =>
     let K := batchSeedOfListKnowledgeStateFunction (O := (wordSlot F ι' k').bundle)
       B C' k' Aout (fun y => y.2) (fun y => y.2) (fun _ _ _ => rfl)
     refine (KnowledgeStateFunction.comapFamily (fun _ : Unit => K)
       (fun _ : ReadStmt R × (readOracles F ι ι' k k').Data => ())
-      (fun x => (⟨x.1.claims.take t, List.length_take_le _ _⟩, x.2.2))).restrictOutput ?_
+      (fun x => (x.1.claims, x.2.2))).restrictOutput ?_
     rintro x ⟨ρ, ⟨⟩⟩ w h
     have hout := (oracleVerifier_validAcceptance_iff _ _ _ _ _).mp h
-    have hl : x.1.claims.length ≤ t := of_decide_eq_true (hout.1 _ List.mem_cons_self)
-    refine (oracleVerifier_validAcceptance_iff _ _ _ _ _).mpr ⟨fun _ hmem => (nomatch hmem), ?_⟩
-    change batchOutRel (O := (wordSlot F ι' k').bundle) C' k' Aout (fun y => y.2)
-      (LinearClaim.combine (B.coeffs ρ) (fun i => LinearClaim.nth (x.1.claims.take t) i), x.2.2) w
-    rw [List.take_of_length_le hl]
-    exact hout.2
+    exact (oracleVerifier_validAcceptance_iff _ _ _ _ _).mpr ⟨hout.1, hout.2⟩
   | exact B =>
     let K := batchSeedKnowledgeStateFunction (O := (wordSlot F ι' k').bundle)
       B C' k' Aout (fun y => y.2) (fun y => y.2) (fun _ _ _ => rfl)
@@ -141,7 +134,7 @@ def seedOnRead (mode : BatchMode F Ch) :
       ⟨fun _ hmem => (nomatch hmem), ((oracleVerifier_validAcceptance_iff _ _ _ _ _).mp h).2⟩
 
 /-- The batching stage maps the read relation to the candidate relation for the new word
-and its combined claim. The verifier's arity check justifies the change of claim list. -/
+and its combined claim. In exact mode the arity check justifies the change of claim list. -/
 def batchStageKnowledgeStateFunction (mode : BatchMode F Ch) :
     (oracleVerifier (batchStage (Bo := (wordSlot F ι k).bundle)
       (Bn := (wordSlot F ι' k').bundle) (R := R) mode)).KnowledgeStateFunction
@@ -164,10 +157,10 @@ theorem batchStageKnowledgeStateFunction_extractAlong (mode : BatchMode F Ch)
     (batchStageKnowledgeStateFunction k R C' Aout mode).extractAlong x tr w = some w := by
   obtain ⟨ρ, ⟨⟩⟩ := tr
   cases mode with
-  | @ofList t B =>
+  | ofList B =>
     exact batchSeedOfListKnowledgeStateFunction_extractAlong (O := (wordSlot F ι' k').bundle)
       B C' k' Aout (fun y => y.2) (fun y => y.2) (fun _ _ _ => rfl)
-      (⟨x.1.claims.take t, List.length_take_le _ _⟩, x.2.2) ⟨ρ, ⟨⟩⟩ w
+      (x.1.claims, x.2.2) ⟨ρ, ⟨⟩⟩ w
   | exact B =>
     exact batchSeedKnowledgeStateFunction_extractAlong (O := (wordSlot F ι' k').bundle)
       B C' k' Aout (fun y => y.2) (fun y => y.2) (fun _ _ _ => rfl)
@@ -176,19 +169,6 @@ theorem batchStageKnowledgeStateFunction_extractAlong (mode : BatchMode F Ch)
     exact batchSeedForKnowledgeStateFunction_extractAlong (C := fun _ => Ch)
       (O := (wordSlot F ι' k').bundle) S C' k' Aout x.1.claims (fun y => y.2) (fun y => y.2)
       (fun _ _ => rfl) ((), x.2.2) ⟨ρ, ⟨⟩⟩ w
-
-omit [Fintype F] [DecidableEq F] in
-private theorem nth_take {n t : ℕ} (cls : List (LinearClaim F n)) (i : Fin t) :
-    LinearClaim.nth (cls.take t) i = LinearClaim.nth cls i := by
-  unfold LinearClaim.nth
-  by_cases h : i.val < cls.length
-  · have ht : i.val < (cls.take t).length := by
-      rw [List.length_take, Nat.lt_min]
-      exact ⟨i.isLt, h⟩
-    rw [List.getD_eq_getElem _ _ ht, List.getD_eq_getElem _ _ h, List.getElem_take]
-  · have ht : (cls.take t).length ≤ i.val :=
-      (List.take_sublist _ _).length_le.trans (Nat.le_of_not_lt h)
-    rw [List.getD_eq_default _ _ ht, List.getD_eq_default _ _ (Nat.le_of_not_lt h)]
 
 /-- A uniform seed costs at most `b` when that bound covers the schedule at this input.
 The schedule need only cover the error vectors of candidates for the actual new word. -/
@@ -208,28 +188,23 @@ theorem batchStageKnowledgeStateFunction_boundedAt [Fintype Ch] (mode : BatchMod
   refine KnowledgeStateFunction.BoundedAtPrefixDraw.weakenInput
     (KnowledgeStateFunction.BoundedAtPrefixDraw.condition ?_)
   cases mode with
-  | @ofList t B =>
-    let y : { cls : List (LinearClaim F (k' + c')) // cls.length ≤ t } ×
-        (wordSlot F ι' k').bundle.Data := (⟨x.1.claims.take t, List.length_take_le _ _⟩, x.2.2)
+  | ofList B =>
+    let y := (x.1.claims, x.2.2)
     change KnowledgeStateFunction.BoundedAt
       (batchSeedOfListKnowledgeStateFunction (O := (wordSlot F ι' k').bundle)
         B C' k' Aout (fun y => y.2) (fun y => y.2) (fun _ _ _ => rfl)) ⟨u.draw⟩ ε y
     obtain ⟨inst, _, rfl⟩ := uniform_next u
     unfold batchSeedOfListKnowledgeStateFunction
     refine boundedAt_badEventsKnowledgeStateFunction _ _ _ _ _ _ _ ?_
-    refine ⟨(prob_batchSeedOfListBad_le (O := (wordSlot F ι' k').bundle)
-      B C' k' Aout (fun y => y.2) hz y ?_ hl).trans hb, fun _ _ => trivial⟩
-    intro m hm
-    change B.Reachable fun i => (LinearClaim.nth (x.1.claims.take t) i).error m
-    simp only [nth_take]
-    exact hr m hm
+    exact ⟨(prob_batchSeedOfListBad_le (O := (wordSlot F ι' k').bundle)
+      B C' k' Aout (fun y => y.2) hz y hr hl).trans hb, fun _ _ => trivial⟩
   | @exact t B =>
     let y := (fun i : Fin t => LinearClaim.nth x.1.claims i, x.2.2)
     change KnowledgeStateFunction.BoundedAt
       (batchSeedKnowledgeStateFunction (O := (wordSlot F ι' k').bundle)
         B C' k' Aout (fun y => y.2) (fun y => y.2) (fun _ _ _ => rfl)) ⟨u.draw⟩ ε y
     obtain ⟨inst, _, rfl⟩ := uniform_next u
-    unfold batchSeedKnowledgeStateFunction
+    unfold batchSeedKnowledgeStateFunction mappedBatchSeedKnowledgeStateFunction
     refine boundedAt_badEventsKnowledgeStateFunction _ _ _ _ _ _ _ ?_
     exact ⟨(prob_batchSeedBad_le (O := (wordSlot F ι' k').bundle)
       B C' k' Aout (fun y => y.2) hz y hr hl).trans hb, fun _ _ => trivial⟩
@@ -239,7 +214,7 @@ theorem batchStageKnowledgeStateFunction_boundedAt [Fintype Ch] (mode : BatchMod
         S C' k' Aout x.1.claims (fun y => y.2) (fun y => y.2) (fun _ _ => rfl))
       ⟨u.draw⟩ ε ((), x.2.2)
     obtain ⟨inst, _, rfl⟩ := uniform_next u
-    unfold batchSeedForKnowledgeStateFunction
+    unfold batchSeedForKnowledgeStateFunction mappedBatchSeedKnowledgeStateFunction
     refine boundedAt_badEventsKnowledgeStateFunction _ _ _ _ _ _ _ ?_
     exact ⟨(prob_batchSeedForBad_le (C := fun _ => Ch) (O := (wordSlot F ι' k').bundle)
       S C' k' Aout x.1.claims (fun y => y.2) hz ((), x.2.2) hr hl).trans hb,

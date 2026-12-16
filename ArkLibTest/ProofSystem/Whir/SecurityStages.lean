@@ -30,8 +30,8 @@ Checks of `ArkLib.ProofSystem.Whir.Security.Positions`, `.Read`, `.Batch` and `.
   failing check and its output relation asks only `Q`. The deferred mode records no check, and its
   output relation also asks the claim, which fails. On a true claim both modes recover the
   input relation through `terminal_knowledgeTerminal`.
-* The examples apply all thirteen stage soundness theorems, including the three batching
-  interfaces and their closing checks.
+* The examples apply all thirteen stage soundness theorems, including the batching stage,
+  its two statement maps and their closing checks.
 * **The statements.** `#print axioms` of every public theorem in the four modules is guarded.
   The guards allow only `propext`, `Classical.choice` and `Quot.sound`.
 
@@ -338,6 +338,20 @@ example := batchSeedFor_rbrKnowledgeSoundness (O := OracleBundle.empty) (C := fu
   (BatchSchedule.power_isZeroEvading 2) (L := 1) (fun _ _ => rfl)
   (fun _ _ _ => trivial) (fun _ => by simp only [candidates_w]; simp)
 
+-- Both statement maps preserve the witness even when the two errors cancel at seed one.
+/-- info: (some [1, 2], some [1, 2]) -/
+#guard_msgs in
+#eval
+  let padded := batchSeedOfListKnowledgeStateFunction (O := OracleBundle.empty)
+    (BatchSchedule.power F17 3) E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => w)
+    (fun _ _ _ => rfl)
+  let counted := batchSeedForKnowledgeStateFunction (O := OracleBundle.empty) (C := fun _ => F17)
+    (BatchSchedule.power F17) E1.toEvaluableCode 0 4 [cl0, cl1] (fun _ => w) (fun _ => w)
+    (fun _ _ => rfl)
+  let tr : OracleTranscript (batchSeedSpec F17) := ⟨(1 : F17), ⟨⟩⟩
+  ((padded.extractAlong ([cl0, cl1], ()) tr (line 1 2)).map List.ofFn,
+    (counted.extractAlong ((), ()) tr (line 1 2)).map List.ofFn)
+
 -- Publishing a message recovers the sent line even with a different output witness.
 example := finalMessage_rbrKnowledgeSoundness (B := OracleBundle.empty) finalRel
 example := finalMessageKnowledgeStateFunction_extractAlong (B := OracleBundle.empty)
@@ -532,6 +546,21 @@ theorem not_terminalOutRel_deferred :
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.prob_combinedFails_le
+
+/-- info: 'Whir.mappedBatchSeedBadEvents' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.mappedBatchSeedBadEvents
+
+/-- info: 'Whir.mappedBatchSeed_knowledgeTerminal' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.mappedBatchSeed_knowledgeTerminal
+
+/-- info: 'Whir.mappedBatchSeedKnowledgeStateFunction' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.mappedBatchSeedKnowledgeStateFunction
 
 /-- info: 'Whir.batchSeed_knowledgeTerminal' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

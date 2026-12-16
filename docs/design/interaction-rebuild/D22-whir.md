@@ -147,11 +147,21 @@ A completeness invariant can depend on the input statement, the oracle data and 
 | `positions` | Challenge | Pair the input with the ordered list of positions. |
 | `reply` | Message | Pair the positions with the announced symbols. |
 | `readColumns` | Queries and checks | Append one claim per position to `ReadStmt.claims`. |
-| `batchSeed`, `batchSeedOfList`, `batchSeedFor` | Challenge | Combine the claims into one. |
+| `batchSeed` | Challenge | Combine the indexed claims into one. |
 | `finalMessage` | Message | Pair the input statement with the public message. |
 | `finalCheck`, `finalCheckBatched*` | Check, optionally with a seed | Return the checked message. |
 | `tail` | Sum-check rounds | Reduce the target and summand to the zero-variable case. |
 | `terminal` | Local check in direct mode | Return the claim and message. |
+
+Two statement maps let callers pass a list to `batchSeed`. For a schedule of arity `t`,
+`batchSeedOfList B` logs `"batch arity"` before running `batchSeed B`. The verifier rejects
+lists longer than `t`. For shorter lists, `LinearClaim.nth` supplies zero claims at the unused
+indices. For a fixed list `cls`, `batchSeedFor B cls` passes `cls.get` to `batchSeed (B cls.length)`
+without padding. Neither map adds a transcript move.
+
+The batched closing stage passes the full list to `finalCheckBatchedOfList B`, which logs
+`"final arity"` before `"combined claim"`. Both list stages use the original list in the input
+relation. A bad seed requires a passing arity check, since an oversized list cannot be accepted.
 
 Every `foldRound` has a pre-challenge node because `FoldingRound` (#1817) gives every round
 one. Only the equal-degree affine fold draws a nontrivial pre-challenge. For the scalar and
@@ -173,8 +183,8 @@ connect the different statements.
   combined claim with the new word as the sole oracle.
 
 Ordinary and overflow levels select a `BatchMode`. In `.exact B` the verifier checks that the
-number of claims equals the arity of `B`. In `.ofList B` it checks the upper bound and pads
-with zero claims. In `.count schedules` it selects the schedule at the actual count. All three
+number of claims equals the arity of `B`. In `.ofList B` the level passes the full list to
+`batchSeedOfList B`. In `.count schedules` it selects the schedule at the actual count. All three
 modes map the claims into the indexed input of `batchSeed`. The old folding history stays with
 the working row when an overflow level commits its low part.
 
