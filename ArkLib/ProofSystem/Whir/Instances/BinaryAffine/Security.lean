@@ -24,8 +24,8 @@ instantiates the bounds and the hypotheses of the generic theorems
 * Each fold uses the free-threshold count of [CWYZ26] (`ReedSolomon.freeAffineCount`)
   with the persistence threshold, multiplicity and degree budgets of `Whir.RoundCert`.
   The equal-degree round also includes a Johnson term.
-* The Johnson bound for interleaved Reed–Solomon codes bounds the candidate list sizes
-  (`ReedSolomon.card_interleavedAgreementList_code_le_johnson`).
+* A list-size certificate (`Whir.ListBoundCert`), by the Johnson bound or by unique decoding,
+  bounds the candidate list sizes (`Whir.ListBoundCert.card_candidates_le`).
 * The out-of-domain sample of each level has the collision bound of its kind
   (`Whir.OodSampleKind.sample_collisionBound`). For messages of `2 ^ c` coefficients over a field
   of `q` elements, the univariate novel-basis sample costs `(2 ^ c - 1) / q` per sample and pair
@@ -43,7 +43,6 @@ estimates above over the levels and the closing stage.
 * `Whir.RoundCert`, `Whir.BinaryAffineLevelCert`, `Whir.BinaryAffineCloseCert`,
   `Whir.BinaryAffineCerts`: the numerical certificates.
 * `Whir.AffineMode.foldErr`: the error of a fold round from the free-threshold count.
-* `Whir.JohnsonListBound`: the Johnson condition on a list size.
 * `Whir.BinaryAffineSecure`: the numerical hypotheses of knowledge soundness.
 * `Whir.binaryAffineBounds` gives the computable parameters for extraction.
 * `Whir.binaryAffineErrors` gives the fractional estimates for each stage.
@@ -82,11 +81,10 @@ estimates above over the levels and the closing stage.
   The extractor takes the first such positions in domain order and tries omitting each in turn.
 * **Computability.** `binaryAffineBounds` contains the encodings, thresholds and list sizes
   for extraction. Only the security proofs use the fractional estimates in `binaryAffineErrors`.
-* **Zero out-of-domain samples.** The certificate then requires a list size at most one.
-  For a threshold at most the domain size, the Johnson estimate here gives a list bound
-  of at least two. Indeed, writing `x = √(d/n)`, we have `2ηx ≤ 2(1 - x)x ≤ 1/2`.
-  A higher threshold makes the next stage's miss bound at least one. Use a positive sample
-  count for a nontrivial total bound with these certificates.
+* **Zero out-of-domain samples.** The certificate then requires a list size at most one. The
+  Johnson case of `Whir.ListBoundCert` never gives it: writing `x = √(d/n)`, the threshold
+  condition `A ≤ n` gives `2ηx ≤ 2(1 - x)x ≤ 1/2`, so the Johnson list bound is at least two. The
+  unique-decoding case gives a list size of one whenever `n + d < 2 A ≤ 2 n`.
 * **Certificates.** A round certificate fixes the persistence threshold `B`, the multiplicity `m`
   and the degree budgets `D` and `M` of the interpolation of [CWYZ26]. `RoundCert.check` tests a
   certificate in closed form with `ReedSolomon.checkIntegerAffineParams`, so a concrete
@@ -285,20 +283,11 @@ noncomputable def binaryAffineBatchErr (q t L : ℕ) : ℝ≥0∞ :=
 
 /-! ## Numerical hypotheses -/
 
-/-- **The Johnson condition on a list size.** On a domain of `n > 0` points with the degree bound
-`d > 0`, some `η > 0` puts the threshold `A` at least `(√(d / n) + η) n` and the list size `L` at
-least `1 / (2 η √(d / n))`. Then every word has at most `L` codewords of the Reed–Solomon code of
-degree at most `d` that agree with it on `A` positions
-(`ReedSolomon.card_interleavedAgreementList_code_le_johnson`). -/
-def JohnsonListBound (n d A L : ℕ) : Prop :=
-  0 < d ∧ 0 < n ∧ ∃ η : ℝ, 0 < η ∧ (√((d : ℝ) / n) + η) * n ≤ A ∧
-    1 / (2 * η * √((d : ℝ) / n)) ≤ L
-
 /-- **The numerical hypotheses of a level** of `k` rounds from the threshold `Ain`, on the old
 domain `N₀` and the new domain `N₁`. Both domains have room for their messages. Every fold round
 has free-threshold parameters at its threshold. The lists of the fold rounds and of the new word
-satisfy the Johnson condition. With no out-of-domain sample, the new word has at most one
-candidate. -/
+have list-size certificates (`Whir.ListBoundCert`). With no out-of-domain sample, the new word has
+at most one candidate. -/
 structure BinaryAffineLevelCert.Secure {F : Type} [Field F] (k : ℕ) {k' c' : ℕ}
     (N₀ : NovelDomain F (k' + c')) (N₁ : NovelDomain F c') (cfg : BinaryAffineLevelConfig)
     (Ain : ℕ) (cert : BinaryAffineLevelCert) : Prop where
@@ -310,18 +299,18 @@ structure BinaryAffineLevelCert.Secure {F : Type} [Field F] (k : ℕ) {k' c' : �
   which is `Ain + k` for the last fold (`j = 0`). -/
   rounds : ∀ j < k, FreeThresholdParams (Fintype.card N₀.D.carrier) (2 ^ (k' + c') - 1)
     (foldThr Ain k 1 j) (cert.round j).B (cert.round j).m (cert.round j).D (cert.round j).M
-  /-- The list bound at index `j` satisfies the Johnson condition at the input threshold
-  of fold `j`, which is `Ain + k - 1` for the last fold. -/
-  foldList : ∀ j < k, JohnsonListBound (Fintype.card N₀.D.carrier) (2 ^ (k' + c') - 1)
+  /-- The list bound at index `j` has a certificate at the input threshold of fold `j`, which
+  is `Ain + k - 1` for the last fold. -/
+  foldList : ∀ j < k, ListBoundCert (Fintype.card N₀.D.carrier) (2 ^ (k' + c') - 1)
     (foldThr Ain k 1 (j + 1)) (cert.foldListAt j)
-  /-- The list of the new word satisfies the Johnson condition. -/
-  newList : JohnsonListBound (Fintype.card N₁.D.carrier) (2 ^ c' - 1) cert.Aout cert.listSize
+  /-- The list size of the new word has a certificate. -/
+  newList : ListBoundCert (Fintype.card N₁.D.carrier) (2 ^ c' - 1) cert.Aout cert.listSize
   /-- With no out-of-domain sample, the new word has at most one candidate. -/
   unique : cfg.oodMode.samples = 0 → cert.listSize ≤ 1
 
 /-- **The numerical hypotheses of the closing stage** of `k` rounds from the threshold `A` on
 the domain `N`. The domain has room for the folded message, every fold round has free-threshold
-parameters, and the lists of the fold rounds satisfy the Johnson condition. -/
+parameters, and the lists of the fold rounds have list-size certificates (`Whir.ListBoundCert`). -/
 structure BinaryAffineCloseCert.Secure {F : Type} [Field F] (k : ℕ) {n : ℕ}
     (N : NovelDomain F n) (A : ℕ) (cert : BinaryAffineCloseCert) : Prop where
   /-- The domain has room for the folded message. -/
@@ -330,9 +319,9 @@ structure BinaryAffineCloseCert.Secure {F : Type} [Field F] (k : ℕ) {n : ℕ}
   which is `A + k` for the last fold (`j = 0`). -/
   rounds : ∀ j < k, FreeThresholdParams (Fintype.card N.D.carrier) (2 ^ n - 1)
     (foldThr A k 1 j) (cert.round j).B (cert.round j).m (cert.round j).D (cert.round j).M
-  /-- The list bound at index `j` satisfies the Johnson condition at the input threshold
-  of fold `j`, which is `A + k - 1` for the last fold. -/
-  foldList : ∀ j < k, JohnsonListBound (Fintype.card N.D.carrier) (2 ^ n - 1)
+  /-- The list bound at index `j` has a certificate at the input threshold of fold `j`, which
+  is `A + k - 1` for the last fold. -/
+  foldList : ∀ j < k, ListBoundCert (Fintype.card N.D.carrier) (2 ^ n - 1)
     (foldThr A k 1 (j + 1)) (cert.foldListAt j)
 
 section Telescope
@@ -714,25 +703,6 @@ theorem AffineMode.round_rowLiftCompat [CharP F 2] (mode : AffineMode) {c : ℕ}
       (Nat.sub_add_cancel Nat.one_le_two_pow).le fun v => ?_
     exact N.support_of_degree hcard _ _ (hd v) (he v)
 
-/-- **The Johnson bound on the candidates of a novel-basis code.** If the domain has room for the
-message and the Johnson condition holds at the threshold `A` and the list size `L`, then every
-word has at most `L` candidates. The candidates are interleaved codewords of the Reed–Solomon code
-of degree at most `2 ^ c - 1`, so this is
-`ReedSolomon.card_interleavedAgreementList_code_le_johnson`. -/
-theorem NovelDomain.card_candidates_le_of_johnson {c : ℕ} (N : NovelDomain F c)
-    (hcard : 2 ^ c ≤ Fintype.card N.D.carrier) {k A L : ℕ}
-    (h : JohnsonListBound (Fintype.card N.D.carrier) (2 ^ c - 1) A L)
-    (f : N.D.carrier → Fin (2 ^ k) → F) : (candidates N.code k A f).card ≤ L := by
-  obtain ⟨hd, hn, η, hη, hA, hL⟩ := h
-  rw [card_candidates_eq _ (N.encoding.enc_injective hcard)]
-  have he : Set.range N.code.enc =
-      (ReedSolomon.code N.dom (2 ^ c) : Set (N.D.carrier → F)) :=
-    congrArg SetLike.coe N.encoding.range_enc
-  have hj := card_interleavedAgreementList_code_le_johnson N.dom hd hn hη hA (Matrix.of f)
-  rw [Nat.sub_add_cancel Nat.one_le_two_pow] at hj
-  rw [he]
-  exact_mod_cast hj.trans hL
-
 /-- The position sampler of every mode has the miss bound `densityPow`. -/
 theorem SamplerMode.missBound (mode : SamplerMode) (ι : Type) [Fintype ι] [DecidableEq ι]
     (s : ℕ) : (mode.sampler ι s).MissBound := by
@@ -812,8 +782,8 @@ theorem binaryAffineLevelSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {k' 
   rowLift j _ := mode.round_rowLiftCompat N₀ h.card j
   foldList j hj y := by
     rw [binaryAffineLevelBounds_thr]
-    exact N₀.card_candidates_le_of_johnson h.card (h.foldList j hj) _
-  newList g := N₁.card_candidates_le_of_johnson h.newCard h.newList g
+    exact (h.foldList j hj).card_candidates_le N₀.encoding h.card _ _
+  newList g := h.newList.card_candidates_le N₁.encoding h.newCard _ g
   unique := h.unique
   coversIdx := fun _ _ => List.mem_singleton_self _
   collision := fun _ => cfg.oodKind.sample_collisionBound N₀
@@ -858,7 +828,7 @@ theorem binaryAffineCloseSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {n :
       ((mode.round_securityProperties N).nonExceptionalWitnessLift j _ _)
   · intro j hj y
     rw [hthr]
-    exact N.card_candidates_le_of_johnson h.card (h.foldList j hj) _
+    exact (h.foldList j hj).card_candidates_le N.encoding h.card _ _
   · intro good hg
     rw [hthr, foldThr] at hg
     exact cfg.sampler.missCount_le N.D.carrier cfg.queries (A + k - 1) good (by omega)

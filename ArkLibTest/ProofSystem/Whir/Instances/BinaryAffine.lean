@@ -46,10 +46,15 @@ two positions, removes duplicates, then checks the resulting claims in a batch.
 
 ## Main statements
 
+* `secure16` proves `BinaryAffineSecure` for the GF(16) protocol in both affine modes. The fold
+  input has a Johnson certificate, and the new word is in the unique-decoding range.
+* `secureNoOod` proves `BinaryAffineSecure` for the same protocol with no out-of-domain sample:
+  the unique-decoding certificate gives the new word a list size of one.
 * `shortSecure` certifies the closing fold used in the state function test.
 * `params_not_complete`: the completeness hypotheses fail for rows of full degree.
-* `secure256` proves `BinaryAffineSecure` and `binaryAffineErrorSum < 1` for the same
-  equal-degree closing fold over GF(256) with three draws and a batched check.
+* `secure256` is a non-vacuity check with no levels. It proves `BinaryAffineSecure` and
+  `binaryAffineErrorSum < 1` for the same equal-degree closing fold over GF(256) with three
+  draws and a batched check.
 * The main theorems depend only on standard axioms.
 
 ## References
@@ -60,6 +65,7 @@ two positions, removes duplicates, then checks the resulting claims in a batch.
 namespace WhirBinaryAffineTest
 
 open Whir Interactive Interactive.Choreo Interaction OracleComp ConcreteBinaryTower ReedSolomon
+open ReedSolomon.HiddenDerivative (johnsonAgreement johnsonRhoMinus)
 open scoped Interactive.Choreo.ProtocolNotation
 
 /-! ## The field and the domains -/
@@ -527,13 +533,108 @@ def certs (mode : AffineMode) : BinaryAffineCerts (params mode) where
   let cost := whirExtractCostBound (binaryAffineWhirSpec (params .affine)) (run .affine cl8).1
   (cost .mul, cost .eq, cost .inv, cost .add, cost .metadata, cost .valueRead, cost .nodeRead)
 
+/-- At threshold fifteen on the sixteen points of the first domain, at the reduced rate
+`ρ₋ = 3 / 16`, the Johnson bound with `η = 1 / 2` allows a list of four candidates. -/
+private theorem foldList16 : ListBoundCert 16 3 15 4 := by
+  have hρ : johnsonRhoMinus 16 3 = 3 / 16 := by norm_num [johnsonRhoMinus]
+  have hu : √((3 : ℝ) / 16) ≤ 7 / 16 := Real.sqrt_le_iff.mpr (by norm_num)
+  have hl : 1 / 4 ≤ √((3 : ℝ) / 16) :=
+    (Real.le_sqrt (by norm_num) (by norm_num)).mpr (by norm_num)
+  refine .johnson (by decide) (by decide) (1 / 2) (by norm_num) ?_ ?_
+  · rw [johnsonAgreement, hρ]
+    push_cast
+    linarith
+  · rw [hρ, div_le_iff₀ (by positivity)]
+    push_cast
+    linarith
+
+/-- **The GF(16) certificates meet the numerical hypotheses of knowledge soundness.** The fold
+round passes its check, the fold input has the Johnson certificate `foldList16`, and the new word
+on eight points at threshold `8` and degree `3` is in the unique-decoding range. -/
+theorem secure16 (mode : AffineMode) : BinaryAffineSecure (params mode) 15 (certs mode) := by
+  have hc16 : Fintype.card N16.D.carrier = 16 := Fintype.card_fin 16
+  have hc8 : Fintype.card N8.D.carrier = 8 := Fintype.card_fin 8
+  refine ⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, trivial⟩, ⟨?_, ?_, ?_⟩⟩
+  · rw [hc16]
+    decide
+  · rw [hc8]
+    decide
+  · intro j hj
+    rw [hc16]
+    exact BinaryAffineLevelCert.freeThresholdParams_of_checkRounds (cert := levelCert)
+      (by decide +kernel) j hj
+  · intro j hj
+    rw [hc16, Nat.lt_one_iff.mp hj]
+    exact foldList16
+  · change ListBoundCert (Fintype.card N8.D.carrier) (2 ^ 2 - 1) 8 4
+    rw [hc8]
+    exact .unique (by decide) (by decide) (by decide)
+  · intro h
+    exact absurd h (by decide)
+  · change 2 ^ 2 ≤ Fintype.card N8.D.carrier
+    rw [hc8]
+    decide
+  · intro j hj
+    exact absurd hj (Nat.not_lt_zero j)
+  · intro j hj
+    exact absurd hj (Nat.not_lt_zero j)
+
 /-- The extractor of the state function is `binaryAffineExtract`. -/
-example (mode : AffineMode) (h : BinaryAffineSecure (params mode) 15 (certs mode))
+example (mode : AffineMode)
     (x : LinearClaim G16 (1 + (0 + 2)) × (wordSlot G16 N16.D.carrier 1).bundle.Data)
     (tr : OracleTranscript (whirSpec (binaryAffineWhirSpec (params mode)))) :
-    (binaryAffineKnowledgeStateFunction (params mode) 15 (certs mode) h).extractAlong
+    (binaryAffineKnowledgeStateFunction (params mode) 15 (certs mode) (secure16 mode)).extractAlong
       x tr () = some (binaryAffineExtract (params mode) 15 (certs mode) x tr ()) :=
-  binaryAffineKnowledgeStateFunction_extractAlong _ _ _ h x tr ()
+  binaryAffineKnowledgeStateFunction_extractAlong _ _ _ (secure16 mode) x tr ()
+
+/-! ## A level with no out-of-domain sample -/
+
+/-- The level of `cfgLevel` with no out-of-domain sample, so the power schedule has arity `4`. -/
+def cfgNoOod : BinaryAffineLevelConfig := { cfgLevel with oodMode := .none, arity := 4 }
+
+/-- The protocol of `params` with the level of `cfgNoOod`. -/
+def paramsNoOod (mode : AffineMode) : BinaryAffineParams G16 1 N16 where
+  kf := 0
+  nf := 2
+  Nf := N8
+  levels := .cons (N₀ := N16) (N₁ := N8) mode cfgNoOod (.nil N8)
+  closeMode := .affine
+  close := cfgClose
+
+/-- The certificates of `certs` with the threshold `6` and the list size one for the new word. -/
+def certsNoOod (mode : AffineMode) : BinaryAffineCerts (paramsNoOod mode) where
+  levels := ({ levelCert with Aout := 6, listSize := 1 }, ())
+  close := ⟨[], []⟩
+
+/-- **With no out-of-domain sample, the certificates are satisfiable.** The new word on eight points
+at threshold `6` and degree `3` is in the unique-decoding range, since `8 + 3 < 2 * 6`, so the list
+size one has a certificate. -/
+theorem secureNoOod (mode : AffineMode) :
+    BinaryAffineSecure (paramsNoOod mode) 15 (certsNoOod mode) := by
+  have hc16 : Fintype.card N16.D.carrier = 16 := Fintype.card_fin 16
+  have hc8 : Fintype.card N8.D.carrier = 8 := Fintype.card_fin 8
+  refine ⟨⟨⟨?_, ?_, ?_, ?_, ?_, fun _ => le_rfl⟩, trivial⟩, ⟨?_, ?_, ?_⟩⟩
+  · rw [hc16]
+    decide
+  · rw [hc8]
+    decide
+  · intro j hj
+    rw [hc16]
+    exact BinaryAffineLevelCert.freeThresholdParams_of_checkRounds (cert := levelCert)
+      (by decide +kernel) j hj
+  · intro j hj
+    rw [hc16, Nat.lt_one_iff.mp hj]
+    exact foldList16
+  · change ListBoundCert (Fintype.card N8.D.carrier) (2 ^ 2 - 1) 6 1
+    rw [hc8]
+    exact .unique (by decide) (by decide) le_rfl
+  · change 2 ^ 2 ≤ Fintype.card N8.D.carrier
+    rw [hc8]
+    decide
+  · intro j hj
+    exact absurd hj (Nat.not_lt_zero j)
+  · intro j hj
+    exact absurd hj (Nat.not_lt_zero j)
 
 /-! ## Extraction through a certified closing fold -/
 
@@ -562,15 +663,17 @@ def shortCerts : BinaryAffineCerts shortParams where
   levels := ()
   close := closingCert
 
-/-- At threshold seven, the Johnson condition allows a list of four candidates. -/
-private theorem shortList : JohnsonListBound 8 1 7 4 := by
+/-- At threshold seven, the Johnson bound allows a list of four candidates. -/
+private theorem shortList : ListBoundCert 8 1 7 4 := by
+  have hρ : johnsonRhoMinus 8 1 = 1 / 8 := by norm_num [johnsonRhoMinus]
   have hu : √((1 : ℝ) / 8) ≤ 3 / 8 := Real.sqrt_le_iff.mpr (by norm_num)
   have hl : 1 / 4 ≤ √((1 : ℝ) / 8) :=
     (Real.le_sqrt (by norm_num) (by norm_num)).mpr (by norm_num)
-  refine ⟨by decide, by decide, 1 / 2, by norm_num, ?_, ?_⟩
-  · push_cast
+  refine .johnson (by decide) (by decide) (1 / 2) (by norm_num) ?_ ?_
+  · rw [johnsonAgreement, hρ]
+    push_cast
     linarith
-  · rw [div_le_iff₀ (by positivity)]
+  · rw [hρ, div_le_iff₀ (by positivity)]
     push_cast
     linarith
 
@@ -693,7 +796,8 @@ private theorem total256 :
   norm_num [binaryAffineMissErr, binaryAffineBatchErr, ← ENNReal.ofReal_add,
     ENNReal.ofReal_le_ofReal_iff]
 
-/-- The same GF(256) parameters meet the security hypotheses and give total error below one. -/
+/-- **A non-vacuity check over GF(256).** The parameters meet the security hypotheses and give
+total error below one. They have no levels: the protocol is the closing stage with one fold. -/
 theorem secure256 :
     BinaryAffineSecure params256 7 certs256 ∧ binaryAffineErrorSum params256 7 certs256 < 1 :=
   ⟨⟨True.intro, closingSecure domain256 (Fintype.card_fin 8)⟩,
@@ -819,10 +923,15 @@ depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms AffineMode.round_rowLiftCompat
 
-/-- info: 'Whir.NovelDomain.card_candidates_le_of_johnson'
+/-- info: 'WhirBinaryAffineTest.secure16'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms NovelDomain.card_candidates_le_of_johnson
+#print axioms secure16
+
+/-- info: 'WhirBinaryAffineTest.secureNoOod'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms secureNoOod
 
 /-- info: 'Whir.SamplerMode.missCount_le'
 depends on axioms: [propext, Classical.choice, Quot.sound] -/
