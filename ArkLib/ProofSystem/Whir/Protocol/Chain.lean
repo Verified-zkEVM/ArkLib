@@ -41,10 +41,12 @@ the telescope, and `whir` runs the levels and then the closing stage.
 ## Implementation notes
 
 The generic script reschedules [ACFY24], Construction 5.1 (`ArkLib.ProofSystem.Whir.Protocol.Level`
-lists the differences). Ordinary levels can sample out of
-domain, request replies and choose fixed or count-indexed batching. A split level sends the
-supported high coefficients, samples the low message and checks corrected columns. The
-closing stage supports direct and batched checks and an optional Sum-check tail.
+lists the differences). `ArkLib.ProofSystem.Whir.Protocol.Reschedule` proves that an ordinary
+level with the batching seed drawn before the reads makes the same decision as `levelStep`.
+Ordinary levels can sample out of domain, request replies and choose fixed or count-indexed
+batching. A split level sends the supported high coefficients, samples the low message and checks
+corrected columns. The closing stage supports direct and batched checks and an optional Sum-check
+tail.
 
 ## References
 

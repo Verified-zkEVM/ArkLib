@@ -32,9 +32,9 @@ challenges. Construction 5.1 reads the old word in the decision phase, after all
 and the level reads it between the two draws. With `ReplyMode.announce`, the prover's reply also
 comes between the two draws. For the ACFY24 parameters, `ACFY24.deferredWhir_decision`
 (`Instances/ACFY24Reschedule.lean`) proves that the two orders make the same decision and give
-the same outputs. For ordinary binary-affine levels, `levelStepDeferredRead_eval`
-(`Instances/BinaryAffine/Reschedule.lean`) proves the same for the deferred read. No lemma
-covers `overflowStep` or `closeStage` yet.
+the same outputs. For every ordinary level, `levelStepDeferredRead_eval` and
+`levelStepDeferredRead_decision` (`Protocol/Reschedule.lean`) prove the same for the level with
+the batching seed drawn before the reads. No lemma covers `overflowStep` or `closeStage` yet.
 
 In count mode the position draw determines the arity. The transcript contains one common seed.
 For a family of different seed spaces, the verifier projects that seed into the space at the

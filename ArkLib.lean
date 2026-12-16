@@ -1418,6 +1418,7 @@ public import ArkLib.ProofSystem.Whir.Protocol.LevelSecurity
 public import ArkLib.ProofSystem.Whir.Protocol.MeasuredKnowledge
 public import ArkLib.ProofSystem.Whir.Protocol.Overflow
 public import ArkLib.ProofSystem.Whir.Protocol.OverflowSecurity
+public import ArkLib.ProofSystem.Whir.Protocol.Reschedule
 public import ArkLib.ProofSystem.Whir.Protocol.Security
 public import ArkLib.ProofSystem.Whir.Protocol.SupportedFold
 public import ArkLib.ProofSystem.Whir.Protocol.SupportedProgram
