@@ -41,10 +41,16 @@ own domain, which these stages never mention.
   reads and folds the columns of the old word, with all input oracles kept.
 * `Whir.readValues`, `Whir.readClaims`: the folded values and their claims.
 * `Whir.AnnouncedOk`: the announced symbols, if any, are the folded values.
+* `Whir.ReadOk`: the honest read relation. The old word is consistent with the message, the
+  pending claims hold, and the announced symbols, if any, are the encodings of the message.
+* `Whir.checkAnnounced`, `Whir.announcedChecks`: the check of the announced symbols, which the
+  verifier makes only if the prover announced symbols.
 
 ## Main statements
 
 * `Whir.eval_reply`, `Whir.eval_readColumns`: the checks and outputs of the stages.
+* `Whir.eval_checkAnnounced`, `Whir.announcedChecks_all_holds`: the check of the announced symbols
+  logs `announcedChecks`, which pass exactly when `AnnouncedOk` holds.
 * `Whir.reply_perfectlyComplete`: the announced symbols are the encodings of the message.
 * `Whir.readColumns_perfectlyComplete`: if the old word folds to the encoding of the message, the
   read checks pass and the new claims hold on the message. The position map and the evaluable code
@@ -131,6 +137,38 @@ instance {F : Type} [DecidableEq F] (expected : Option (List F)) (vals : List F)
   unfold AnnouncedOk
   split <;> infer_instance
 
+/-- **The check of the announced symbols.** If the prover announced nothing (`none`), the verifier
+makes no check. If it announced `syms`, the verifier checks that they are the folded values
+`vals`. -/
+def checkAnnounced {F : Type} [DecidableEq F] {s : OracleScope} (expected : Option (List F))
+    (vals : List F) : VerifierComp s Unit :=
+  match expected with
+  | none => pure ()
+  | some syms => VerifierComp.check "expected symbols" (decide (syms = vals))
+
+/-- The checks that `checkAnnounced` logs: none if the prover announced nothing, and otherwise the
+check "expected symbols" that the announced symbols are the folded values `vals`. -/
+def announcedChecks {F : Type} [DecidableEq F] (expected : Option (List F)) (vals : List F) :
+    List VerifierCheck :=
+  match expected with
+  | none => []
+  | some syms => [⟨"expected symbols", decide (syms = vals)⟩]
+
+/-- `checkAnnounced` logs the checks `announcedChecks` and returns `()`. -/
+@[simp]
+theorem eval_checkAnnounced {F : Type} [DecidableEq F] {s : OracleScope} (d : s.bundle.Data)
+    (expected : Option (List F)) (vals : List F) :
+    (checkAnnounced (s := s) expected vals).eval d = (announcedChecks expected vals, ()) := by
+  cases expected <;> rfl
+
+/-- **The checks of the announced symbols pass exactly when the symbols match the folded
+values.** -/
+theorem announcedChecks_all_holds {F : Type} [DecidableEq F] (expected : Option (List F))
+    (vals : List F) :
+    (announcedChecks expected vals).all VerifierCheck.holds =
+      decide (AnnouncedOk expected vals) := by
+  cases expected <;> simp [announcedChecks, AnnouncedOk]
+
 /-- **The protocol spec of `readColumns`**: the verifier only queries, so nothing is sent. -/
 abbrev readSpec : OracleProtocolSpec :=
   OracleProtocolSpec.done
@@ -140,7 +178,8 @@ each of the `k` row bits of the old word: with another number, folding a column 
 (`FoldingRound.foldList`). It then queries the old word at every position of the statement, in
 order. The old word is the oracle that the map `M` selects from the input
 oracles `B`. It folds each column by the challenges of the folding loop, with `dom x` as the field
-value of the position `x`. If the prover announced symbols, they must equal the folded values. The
+value of the position `x`. If the prover announced symbols, the verifier checks that they equal the
+folded values (`checkAnnounced`). If it announced none, there is no such check. The
 folded values give one claim each, with the column weight of the code at the position, and the
 claims join the pending claims. All input oracles pass through, so a later stage can query the
 other oracles of `B`, such as the word that the previous stage committed. -/
@@ -153,7 +192,7 @@ def readColumns [DecidableEq F] {B : OracleBundle} {W : Type} (R : FoldingRound 
     verifier checks "history length" : st.history.length = k
     verifier runs col := VerifierComp.ofFn st.positions.length fun i =>
       VerifierComp.query (M.comp f) (st.positions.get i)
-    verifier checks "expected symbols" : AnnouncedOk st.expected (readValues dom st col)
+    verifier runs _ := checkAnnounced st.expected (readValues dom st col)
     output ⟨st.history, st.positions, st.expected,
       st.claims ++ readClaims C st (readValues dom st col)⟩, oracles f
 
@@ -166,28 +205,27 @@ abbrev readColumnsWord [DecidableEq F] {W : Type} (R : FoldingRound F ι c) (dom
   readColumns R dom C k (OracleMap.id _)
 
 /-- On the answers of the old word that `M` selects from the oracle data `o`, `readColumns` makes
-the check of the history length and the check of the announced symbols, and outputs the statement
-with the claims of the folded columns. It forwards the oracle data. -/
+the check of the history length and the checks `announcedChecks` of the announced symbols, and
+outputs the statement with the claims of the folded columns. It forwards the oracle data. -/
 @[simp]
 theorem eval_readColumns [DecidableEq F] {B : OracleBundle} {W : Type} (R : FoldingRound F ι c)
     (dom : ι → F) (C : EvaluableCode F c ι) (k : ℕ) (M : OracleMap B (wordSlot F ι k).bundle)
     (st : ReadStmt R) (o : B.Data) :
     (readColumns (W := W) R dom C k M st).eval o ⟨⟩ =
-      ([⟨"history length", decide (st.history.length = k)⟩,
-        ⟨"expected symbols", decide (AnnouncedOk st.expected
-          (readValues dom st fun i => M.f o (st.positions.get i)))⟩],
+      (⟨"history length", decide (st.history.length = k)⟩ ::
+        announcedChecks st.expected (readValues dom st fun i => M.f o (st.positions.get i)),
         ⟨st.history, st.positions, st.expected, st.claims ++
           readClaims C st (readValues dom st fun i => M.f o (st.positions.get i))⟩, o) := by
   simp only [readColumns, withInputOracles, Choreo.eval, VerifierComp.eval_monadBind]
   rw [VerifierComp.eval_ofFn_of_checks_eq_nil _ _ _ fun _ => rfl]
   simp only [VerifierComp.eval_check, VerifierComp.eval_query, VerifierComp.eval_monadPure,
-    List.nil_append, List.append_nil]
+    eval_checkAnnounced, List.nil_append, List.append_nil]
   rfl
 
 /-- **The honest read relation.** The statement has one challenge for each of the `k` row bits, the
 old word `f` has the columns that fold to the encoding of the message `m` under these challenges
-(`FoldingRound.Consistent`), the pending claims
-hold on `m`, and the announced symbols, if any, are the encodings of `m` at the positions. -/
+(`FoldingRound.Consistent`), the pending claims hold on `m`, and the announced symbols, if any,
+are the encodings of `m` at the positions. -/
 def ReadOk (R : FoldingRound F ι c) (dom : ι → F) (C : EvaluableCode F c ι) {k : ℕ}
     (st : ReadStmt R) (f : ι → Fin (2 ^ k) → F) (m : Fin (2 ^ c) → F) : Prop :=
   st.history.length = k ∧ R.Consistent dom C st.history f m ∧ AllHold st.claims m ∧
@@ -216,15 +254,20 @@ theorem readColumns_perfectlyComplete [DecidableEq F] {B : OracleBundle} (R : Fo
     cases he : st.expected with
     | none => trivial
     | some syms => exact hann syms he
+  have hall : (announcedChecks st.expected (st.positions.map (C.enc m))).all
+      VerifierCheck.holds = true := by
+    rw [announcedChecks_all_holds, decide_eq_true hok]
   have heval := eval_readColumns (W := Fin (2 ^ c) → F) R dom C k M st o
-  rw [hvals, decide_eq_true hok, decide_eq_true hlen] at heval
+  rw [hvals, decide_eq_true hlen] at heval
   simp only [readColumns, withInputOracles, Choreo.eval, Prod.mk.injEq] at heval
   obtain ⟨hchecks, hout, -⟩ := heval
   simp only [jointRun, readColumns, withInputOracles, jointRunAux_finish,
     mem_support_pure_iff] at hobs
   subst obs
   rw [hchecks, hout]
-  refine ⟨rfl, (allHold_append _ _ _).mpr ⟨hcls, ?_⟩, hi⟩
+  refine ⟨?_, (allHold_append _ _ _).mpr ⟨hcls, ?_⟩, hi⟩
+  · rw [List.all_cons, hall]
+    rfl
   unfold readClaims
   rw [← List.map_prod_left_eq_zip, List.map_map]
   intro cl hcl
