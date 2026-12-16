@@ -61,7 +61,6 @@ abbrev first : OverflowSpec F17 1 1 1 (code 2) (code 1) where
   size := by decide
   R := FoldingRound.affine F17 (Fin 9) 3 (MulX.monomial F17 3)
   E := ProductEncoding.monomial dom 3
-  lowR := FoldingRound.scalar F17 (Fin 9) 2
   OodChal := Fin 7
   OodIdx := Unit
   ood := sample 2
@@ -71,9 +70,8 @@ abbrev first : OverflowSpec F17 1 1 1 (code 2) (code 1) where
   sampler := PositionSampler.iid (Fin 9) 1
   order := order
   replyMode := .announce
-  arity := 3
   BatchChal := F17
-  batch := BatchSchedule.power F17 3
+  batchMode := .ofList (BatchSchedule.power F17 3)
 
 /-- Fold the new rows of length two in a four-entry buffer, then commit two coefficients. -/
 abbrev second : OverflowSpec F17 1 0 1 (code 1) (code 1) where
@@ -82,7 +80,6 @@ abbrev second : OverflowSpec F17 1 0 1 (code 1) (code 1) where
   size := by decide
   R := FoldingRound.affine F17 (Fin 9) 2 (MulX.monomial F17 2)
   E := ProductEncoding.monomial dom 2
-  lowR := FoldingRound.scalar F17 (Fin 9) 1
   OodChal := Fin 7
   OodIdx := Unit
   ood := sample 1
@@ -92,9 +89,8 @@ abbrev second : OverflowSpec F17 1 0 1 (code 1) (code 1) where
   sampler := PositionSampler.iid (Fin 9) 1
   order := order
   replyMode := .announce
-  arity := 3
   BatchChal := F17
-  batch := BatchSchedule.power F17 3
+  batchMode := .ofList (BatchSchedule.power F17 3)
 
 /-- The last word has one row. Its two coefficients are sent directly. -/
 abbrev close : CloseSpec F17 0 (code 1) where
@@ -105,9 +101,6 @@ abbrev close : CloseSpec F17 0 (code 1) where
   sampler := PositionSampler.iid (Fin 9) 1
   order := order
   checkMode := .direct
-  CheckChal := F17
-  checkArity := 1
-  checkBatch := BatchSchedule.power F17 1
   terminalMode := .direct
 
 /-- Both transitions increase the support bound by one and send the excess coefficient. -/
@@ -139,16 +132,16 @@ theorem second_complete : OverflowComplete second 2 2 where
 theorem complete : WhirComplete config 4 :=
   ⟨2, ⟨2, first_complete, 2, second_complete, rfl⟩,
     ⟨⟨ProductEncoding.monomial dom 1, rfl, rfl, FoldingRound.scalar_complete _⟩,
-      le_rfl, by intro h; cases h⟩⟩
+      le_rfl, fun _ => trivial⟩⟩
 
-/-- Both affine rounds have uniform challenge pairs. -/
-instance : HasUniformChallenges (whirLevelsSpec config.levels) := by
-  let : SampleableType first.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
-  let : SampleableType first.R.Chal := inferInstanceAs (SampleableType (F17 × F17))
-  let : SampleableType second.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
-  let : SampleableType second.R.Chal := inferInstanceAs (SampleableType (F17 × F17))
-  exact inferInstanceAs (HasUniformChallenges (PFunctor.FreeM.append (overflowSpec first)
-    fun _ => PFunctor.FreeM.append (overflowSpec second) fun _ => OracleProtocolSpec.done))
+/-- Uniform draws for `first.R.PreChal`. -/
+local instance : SampleableType first.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
+/-- Uniform draws for `first.R.Chal`. -/
+local instance : SampleableType first.R.Chal := inferInstanceAs (SampleableType (F17 × F17))
+/-- Uniform draws for `second.R.PreChal`. -/
+local instance : SampleableType second.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
+/-- Uniform draws for `second.R.Chal`. -/
+local instance : SampleableType second.R.Chal := inferInstanceAs (SampleableType (F17 × F17))
 
 /-- The two interleaved rows both have nonzero top coefficients. -/
 def message : Fin (2 ^ (1 + 2)) → F17 := ![1, 2, 3, 4, 5, 6, 7, 8]
@@ -248,14 +241,12 @@ theorem complete : WhirComplete spec 2 :=
   ⟨2, ⟨2, ⟨second_complete.encoding, second_complete.complete, second_complete.headroom,
       second_complete.rows, second_complete.arity⟩, rfl⟩,
     ⟨⟨ProductEncoding.monomial dom 1, rfl, rfl, FoldingRound.scalar_complete _⟩,
-      le_rfl, by intro h; cases h⟩⟩
+      le_rfl, fun _ => trivial⟩⟩
 
-/-- The first draw of the direct level is the fold's singleton pre-challenge. -/
-instance : HasUniformChallenges (whirLevelsSpec spec.levels) := by
-  let : SampleableType level.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
-  let : SampleableType level.R.Chal := inferInstanceAs (SampleableType (F17 × F17))
-  exact inferInstanceAs (HasUniformChallenges (PFunctor.FreeM.append (overflowSpec level)
-    fun _ => OracleProtocolSpec.done))
+/-- Uniform draws for `level.R.PreChal`. -/
+local instance : SampleableType level.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
+/-- Uniform draws for `level.R.Chal`. -/
+local instance : SampleableType level.R.Chal := inferInstanceAs (SampleableType (F17 × F17))
 
 /-- The even row is `X`, the odd row is zero. -/
 def m : Fin (2 ^ (1 + 1)) → F17 := ![0, 0, 1, 0]
@@ -299,8 +290,8 @@ def verify (t : OracleTranscript (whirSpec spec)) : Bool :=
 /-- The search compares each candidate with all nine old columns and requires at least eight
 matches. -/
 def bounds : WhirBounds spec 8 where
-  levels := ⟨9, ⟨3, 1, fun _ => 1, 1⟩, ()⟩
-  close := ⟨ProductEncoding.monomial dom 1, 1, fun _ => 1⟩
+  levels := ⟨9, ⟨⟨3, 1, fun _ => 1, 1⟩⟩, ()⟩
+  close := ⟨ProductEncoding.monomial dom 1, ⟨1, fun _ => 1⟩⟩
 
 -- The input and all folded coefficients are bits. Dropping the high entry loses the input.
 /-- info: (true, false) -/
@@ -393,8 +384,8 @@ info: 'Whir.overflow_trim_word' depends on axioms:
 #print axioms Whir.overflow_trim_word
 
 /--
-info: 'Whir.overflowBadEvents_bounded' depends on axioms:
+info: 'Whir.overflowSuffixKnowledgeStateFunction_boundedAt' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.overflowBadEvents_bounded
+#print axioms Whir.overflowSuffixKnowledgeStateFunction_boundedAt

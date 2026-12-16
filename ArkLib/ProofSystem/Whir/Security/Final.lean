@@ -148,9 +148,9 @@ theorem finalMessage_rbrKnowledgeSoundness :
     (oracleVerifier (finalMessage (c := c) (F := F) (B := B) (X := X))).rbrKnowledgeSoundness
       rel (fun _ _ => finalMessageOutRel rel)
       (fun _ => 0) :=
-  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
-    (fun _ => .message fun _ => .done)
-    (fun _ tr _ => tr.1) (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨finalMessageKnowledgeStateFunction rel,
+      finalMessageKnowledgeStateFunction_locallyBounded rel⟩
 
 end Message
 
@@ -225,9 +225,9 @@ theorem finalCheck_rbrKnowledgeSoundness :
     (oracleVerifier (finalCheck (c := c) (F := F) (B := B) (W := W))).rbrKnowledgeSoundness
       (finalCheckInRel Q) (fun _ _ => finalCheckOutRel Q)
       (fun _ => 0) :=
-  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ => finalCheckBadEvents)
-    (fun _ _ w => w) (fun _ => trivial) fun x tr w hchk hout =>
-      finalCheck_knowledgeTerminal Q x tr w hchk hout
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨finalCheckKnowledgeStateFunction Q,
+      finalCheckKnowledgeStateFunction_locallyBounded Q⟩
 
 end Check
 
@@ -325,10 +325,9 @@ theorem finalCheckBatched_rbrKnowledgeSoundness (hB : B.IsZeroEvading)
       (finalCheckBatched (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundness
       (finalCheckBatchedInRel Q) (fun _ _ => finalCheckOutRel Q)
       (fun _ => evasionError B) :=
-  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (finalCheckBatchedBadEvents B)
-    (fun _ _ w => w)
-    (fun x => ⟨prob_finalCheckBatchedBad_le B hB x (hreach _ _), fun _ _ => trivial⟩)
-    fun x tr w hchk hout => finalCheckBatched_knowledgeTerminal B Q x tr w hchk hout
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨finalCheckBatchedKnowledgeStateFunction B Q,
+      finalCheckBatchedKnowledgeStateFunction_locallyBounded B Q hB hreach⟩
 
 end Batched
 
@@ -428,10 +427,9 @@ theorem finalCheckBatchedOfList_rbrKnowledgeSoundness (hB : B.IsZeroEvading)
       (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundness
       (finalCheckBatchedOfListInRel Q) (fun _ _ => finalCheckOutRel Q)
       (fun _ => evasionError B) :=
-  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
-    (finalCheckBatchedOfListBadEvents B) (fun _ _ w => w)
-    (fun x => ⟨prob_finalCheckBatchedOfListBad_le B hB x (hreach _ _), fun _ _ => trivial⟩)
-    fun x tr w hchk hout => finalCheckBatchedOfList_knowledgeTerminal B Q x tr w hchk hout
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨finalCheckBatchedOfListKnowledgeStateFunction B Q,
+      finalCheckBatchedOfListKnowledgeStateFunction_locallyBounded B Q hB hreach⟩
 
 end BatchedOfList
 
@@ -525,10 +523,9 @@ theorem finalCheckBatchedFor_rbrKnowledgeSoundness (hB : (B cls.length).IsZeroEv
       (finalCheckBatchedFor (c := c) (O := O) (W := W) B cls)).rbrKnowledgeSoundness
       (finalCheckBatchedForInRel cls Q) (fun _ _ => finalCheckOutRel Q)
       (fun _ => evasionError (B cls.length)) :=
-  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
-    (finalCheckBatchedForBadEvents B cls) (fun _ _ w => w)
-    (fun x => ⟨prob_finalCheckBatchedForBad_le B cls hB x (hreach _), fun _ _ => trivial⟩)
-    fun x tr w hchk hout => finalCheckBatchedFor_knowledgeTerminal B cls Q x tr w hchk hout
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨finalCheckBatchedForKnowledgeStateFunction B cls Q,
+      finalCheckBatchedForKnowledgeStateFunction_locallyBounded B cls Q hB hreach⟩
 
 end BatchedFor
 
@@ -752,9 +749,9 @@ theorem terminal_rbrKnowledgeSoundness :
       (terminal (c := c) (F := F) (B := B) (W := W) mode)).rbrKnowledgeSoundness
       (terminalInRel Q) (fun _ _ => terminalOutRel mode Q)
       (fun _ => 0) :=
-  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ => finalCheckBadEvents)
-    (fun _ _ w => w) (fun _ => trivial) fun x tr w hchk hout =>
-      terminal_knowledgeTerminal mode Q x tr w hchk hout
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨terminalKnowledgeStateFunction mode Q,
+      terminalKnowledgeStateFunction_locallyBounded mode Q⟩
 
 end Terminal
 

@@ -31,7 +31,7 @@ can run Sum-check on the low coefficients before its terminal check.
   for degree growth, low commitments, clear high coefficients and sampled reads.
 * `Whir.CloseSpec`, `Whir.TailMode`, `Whir.closeStage` (`Protocol/Close.lean`) describe closing.
 * `Whir.Levels`, `Whir.WhirSpec`, `Whir.whir` (`Protocol/Chain.lean`) compose all stages.
-* `Whir.StageErrors` (`Protocol/FoldJoint.lean`) describes fixed and joint agreement bounds.
+* `Whir.StageErrors` (`Security/Fold.lean`) describes fixed and joint agreement bounds.
 * `Whir.levelStepKnowledgeStateFunction`, `Whir.overflowStepKnowledgeStateFunction`,
   `Whir.closeStageKnowledgeStateFunction`, `Whir.whirLevelsKnowledgeStateFunction`,
   `Whir.whirKnowledgeStateFunction` in `Protocol/LevelSecurity.lean`,

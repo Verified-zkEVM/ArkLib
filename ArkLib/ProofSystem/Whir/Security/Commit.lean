@@ -125,9 +125,11 @@ theorem commit_rbrKnowledgeSoundness {X : Type} {B : OracleBundle} {W : Type}
     (oracleVerifier (commit (B := B) C' k')).rbrKnowledgeSoundness rel
       (fun _ _ out w => rel (out.1, out.2.1) w)
       (fun _ => 0) := by
-  exact oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents (commit (B := B) C' k') _ _ _ _
-    (fun _ => .oracle fun _ => .done) (fun _ _ w => w)
-    (fun _ _ => trivial) (fun _ _ _ _ h => Or.inl h)
+  refine (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨commitKnowledgeStateFunction C' k' rel, ?_⟩
+  unfold commitKnowledgeStateFunction
+  refine locallyBounded_badEventsKnowledgeStateFunction _ _ _ _ _ ?_ _
+  exact fun _ _ => trivial
 
 /-! ## The commit stage with overflow -/
 
@@ -177,8 +179,10 @@ theorem commitOverflow_rbrKnowledgeSoundness {X : Type} {B : OracleBundle}
     (oracleVerifier (commitOverflow (B := B) C' k' ℓ)).rbrKnowledgeSoundness rel
       (fun _ _ out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2))
       (fun _ => 0) := by
-  exact oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents (commitOverflow (B := B) C' k' ℓ)
-    _ _ _ _ (fun _ => .oracle fun _ => .message fun _ => .done)
-    (fun _ tr w => Fin.append w tr.2.1) (fun _ _ _ => trivial) (fun _ _ _ _ h => Or.inl h)
+  refine (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
+    ⟨commitOverflowKnowledgeStateFunction C' k' ℓ rel, ?_⟩
+  unfold commitOverflowKnowledgeStateFunction
+  refine locallyBounded_badEventsKnowledgeStateFunction _ _ _ _ _ ?_ _
+  exact fun _ _ _ => trivial
 
 end Whir

@@ -17,6 +17,8 @@ Checks of `ArkLib.ProofSystem.Whir.Security.Positions`, `.Read`, `.Batch` and `.
   at two positions is not close at threshold `3`. A position sample that falls inside the agreement
   set is a bad challenge of `positions` (`positionsChalBad`). A sample at a position outside the
   agreement set is not bad. `PositionSampler.missCount` of the agreement set is `2`.
+* At threshold three the two candidates satisfy the input disjunct, while the position output
+  still rejects the zero witness.
 * **The read relations.** The new claims of the read columns say that a message encodes to the
   folded old word at the positions of the statement, which is why `readInRel` has the equation at
   the positions and `readOutRel` does not. `readOutRel` is `batchInRel` for the claims of the
@@ -26,7 +28,10 @@ Checks of `ArkLib.ProofSystem.Whir.Security.Positions`, `.Read`, `.Batch` and `.
   at which the combined claim holds (`CombinedFails`). Every other seed catches the failure.
 * **Both modes of `terminal`.** For a claim that fails on the message, the direct mode records a
   failing check and its output relation asks only `Q`. The deferred mode records no check, and its
-  output relation also asks the claim, which fails.
+  output relation also asks the claim, which fails. On a true claim both modes recover the
+  input relation through `terminal_knowledgeTerminal`.
+* The examples apply all thirteen stage soundness theorems, including the three batching
+  interfaces and their closing checks.
 * **The statements.** `#print axioms` of every public theorem in the four modules is guarded.
   The guards allow only `propext`, `Classical.choice` and `Quot.sound`.
 
@@ -122,12 +127,33 @@ theorem not_positionsInRel :
     simp only [candidates_w, Finset.mem_singleton] at e₁ e₂
     exact hne (e₁.trans e₂.symm)
 
+/-- At threshold three the two lines satisfy the empty list. The zero message qualifies
+only through the ambiguity at the input of the position draw. -/
+example :
+    positionsInRel (X := Unit) (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w)
+      (fun _ => []) E1.toEvaluableCode 3 (fun _ => vw) ((), ()) (line 0 0) ∧
+    ¬ positionsOutRel (X := Unit) (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w)
+      (fun _ => []) E1.toEvaluableCode (fun _ => vw) (((), []), ()) (line 0 0) := by
+  have hc : candidates E1.toEvaluableCode 0 3 w = {line 1 2, line 3 5} := by decide
+  constructor
+  · right
+    refine ⟨line 1 2, line 3 5, by decide, ?_, ?_⟩ <;> simp [CandidateRel, hc, AllHold]
+  · intro hout
+    have hm : line 0 0 ∈ candidates E1.toEvaluableCode 0 3 w := hout.1.1
+    rw [hc] at hm
+    revert hm
+    decide
+
+-- With claims as the statement the output of sampling is exactly the position input.
+example := positionsInRel_eq_oodOutRel (B := OracleBundle.empty) E1.toEvaluableCode 0 3
+  E1.toEvaluableCode 3 (fun _ => w) (fun _ => vw)
+
 /-- The batching relation reads the new word at the whole input `(cls, o)`: here the accessor
 ignores the input and returns `w`, and `line 1 2` is a candidate with no pending claims. -/
 example :
     batchInRel (O := OracleBundle.empty) E1.toEvaluableCode 0 4
       (fun _ : Unit × Unit => w) (fun _ => []) ((), ()) (line 1 2) := by
-  refine Or.inl ⟨?_, by simp [AllHold]⟩
+  refine ⟨?_, by simp [AllHold]⟩
   simp only [candidates_w]
   simp
 
@@ -160,23 +186,19 @@ example (R : FoldingRound F17 (Fin 6) 1) (dom : Fin 6 → F17) (st : ReadStmt R)
 one position `5`, no announced values and no claims, over the empty oracle bundle. The only
 candidate of `w` is `line 1 2`, which encodes to `1 + 2 * 6 = 13` at position `5`, while the old
 word `vw` is `0` there. So `readOutRel` holds at `line 1 2`, and `readInRel` fails at it: its
-equation at the positions fails, and the candidate is unique, which rules out `MultiCandidate`. -/
+equation at position `5` fails. -/
 theorem readOutRel_not_readInRel (R : FoldingRound F17 (Fin 6) (0 + 1)) :
     readOutRel (B := OracleBundle.empty) R E1.toEvaluableCode 4 (fun _ => w)
       ((⟨[], [5], none, []⟩ : ReadStmt R), ()) (line 1 2) ∧
     ¬ readInRel (B := OracleBundle.empty) R E1.toEvaluableCode 4 (fun _ => w) E1.toEvaluableCode
       (fun _ => vw) ((⟨[], [5], none, []⟩ : ReadStmt R), ()) (line 1 2) := by
-  refine ⟨Or.inl ⟨?_, by simp [AllHold]⟩, ?_⟩
+  refine ⟨⟨?_, by simp [AllHold]⟩, ?_⟩
   · simp only [candidates_w]
     simp
-  · rintro (⟨-, h⟩ | ⟨m₁, m₂, hne, h₁, h₂⟩)
-    · have h5 : E1.toEvaluableCode.enc (line 1 2) 5 = vw 5 := h 5 (by simp)
-      revert h5
-      decide
-    · have e₁ := h₁.1
-      have e₂ := h₂.1
-      simp only [candidates_w, Finset.mem_singleton] at e₁ e₂
-      exact hne (e₁.trans e₂.symm)
+  · rintro ⟨-, h⟩
+    have h5 : E1.toEvaluableCode.enc (line 1 2) 5 = vw 5 := h 5 (by simp)
+    revert h5
+    decide
 
 /-- The output relation of the read stage is the input relation of the batching stage. -/
 example (R : FoldingRound F17 (Fin 6) (0 + 1)) (A' : ℕ) (B : OracleBundle)
@@ -294,7 +316,88 @@ def finalRel : Unit × OracleBundle.empty.Data → (Fin (2 ^ 1) → F17) → Pro
 #eval ((finalMessageKnowledgeStateFunction (c := 1) (B := OracleBundle.empty) finalRel).extractAlong
   ((), ()) ⟨line 1 2, ⟨⟩⟩ (line 3 5)).map List.ofFn
 
+-- Announcing symbols preserves the condition that the witness encodes to zero on the sample.
+example := reply_rbrKnowledgeSoundness (B := OracleBundle.empty) E1.toEvaluableCode
+  (fun x m => ∀ p ∈ x.1, E1.toEvaluableCode.enc m p = 0)
+
+-- The read accesses the only oracle and folds its columns by the history in the statement.
+example (R : FoldingRound F17 (Fin 6) (0 + 1)) :=
+  readColumns_rbrKnowledgeSoundness (B := (wordSlot F17 (Fin 6) 1).bundle)
+    R dom17 E1.toEvaluableCode 4 (fun _ => w) E1.toEvaluableCode 1 (OracleMap.id _)
+    (fun x p => R.foldList (dom17 p) x.1.history (x.2 p))
+    (fun _ _ => rfl) (fun _ _ _ => rfl)
+
+-- Pad to three claims, then use the actual count on the two-claim cancellation fixture.
+example := batchSeedOfList_rbrKnowledgeSoundness (O := OracleBundle.empty)
+  (BatchSchedule.power F17 3) E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => w)
+  (BatchSchedule.power_isZeroEvading 3) (L := 1) (fun _ _ _ => rfl)
+  (fun _ _ _ => trivial) (fun _ => by simp only [candidates_w]; simp)
+
+example := batchSeedFor_rbrKnowledgeSoundness (O := OracleBundle.empty) (C := fun _ => F17)
+  (BatchSchedule.power F17) E1.toEvaluableCode 0 4 [cl0, cl1] (fun _ => w) (fun _ => w)
+  (BatchSchedule.power_isZeroEvading 2) (L := 1) (fun _ _ => rfl)
+  (fun _ _ _ => trivial) (fun _ => by simp only [candidates_w]; simp)
+
+-- Publishing a message recovers the sent line even with a different output witness.
+example := finalMessage_rbrKnowledgeSoundness (B := OracleBundle.empty) finalRel
+example := finalMessageKnowledgeStateFunction_extractAlong (B := OracleBundle.empty)
+  finalRel ((), ()) ⟨line 1 2, ⟨⟩⟩ (line 3 5)
+
+private def keepLine (m : Fin (2 ^ 1) → F17) (_ : OracleBundle.empty.Data) (_ : Unit) :=
+  m = line 1 2
+
+example := finalCheck_rbrKnowledgeSoundness (B := OracleBundle.empty) keepLine
+example := finalCheckBatched_rbrKnowledgeSoundness (O := OracleBundle.empty)
+  (BatchSchedule.power F17 2) keepLine (BatchSchedule.power_isZeroEvading 2) (fun _ _ => trivial)
+example := finalCheckBatchedOfList_rbrKnowledgeSoundness (O := OracleBundle.empty)
+  (BatchSchedule.power F17 3) keepLine (BatchSchedule.power_isZeroEvading 3) (fun _ _ => trivial)
+example := finalCheckBatchedFor_rbrKnowledgeSoundness (O := OracleBundle.empty)
+  (C := fun _ => F17) (BatchSchedule.power F17) [cl0, cl1] keepLine
+  (BatchSchedule.power_isZeroEvading 2) (fun _ => trivial)
+
+-- Even at a cancelling seed the extractor preserves the output witness.
+example := finalCheckBatchedKnowledgeStateFunction_extractAlong (O := OracleBundle.empty)
+  (BatchSchedule.power F17 2) keepLine ((cls, line 1 2), ()) ⟨(1 : F17), ⟨⟩⟩ ()
+example := finalCheckBatchedForKnowledgeStateFunction_extractAlong (O := OracleBundle.empty)
+  (C := fun _ => F17) (BatchSchedule.power F17) [cl0, cl1] keepLine
+  (line 1 2, ()) ⟨(1 : F17), ⟨⟩⟩ ()
+
+open Sumcheck in
+example := tail_rbrKnowledgeSoundness (oracleSummand F17 1) (![0, 1] : Fin 2 → F17)
+  (Codec.omitCoeff 1) 2
+
 /-! ## Both modes of `terminal` -/
+
+private def keepClaim (_ : LinearClaim F17 1) := keepLine
+
+example (mode : TerminalMode) :=
+  terminal_rbrKnowledgeSoundness (B := OracleBundle.empty) mode keepClaim
+
+example (mode : TerminalMode) := terminalKnowledgeStateFunction_extractAlong
+  (B := OracleBundle.empty) mode keepClaim ((cl1, line 1 2), ()) ⟨⟩ ()
+
+-- Direct verification establishes the claim from the check. Deferred verification takes
+-- the same fact from the output relation.
+example (cl : LinearClaim F17 1) (h : cl.Holds (line 1 2)) :
+    terminalInRel (B := OracleBundle.empty) keepClaim ((cl, line 1 2), ()) () := by
+  refine (terminal_knowledgeTerminal (B := OracleBundle.empty) .direct keepClaim
+    ((cl, line 1 2), ()) ⟨⟩ () ?_ ?_).resolve_right (fun h => h)
+  all_goals
+    dsimp only
+    erw [eval_terminal_direct (B := OracleBundle.empty) (W := Unit) cl (line 1 2) ()]
+  · simp [h]
+  · simp [terminalOutRel, keepClaim, keepLine]
+
+example (cl : LinearClaim F17 1) (h : cl.Holds (line 1 2)) :
+    terminalInRel (B := OracleBundle.empty) keepClaim ((cl, line 1 2), ()) () := by
+  refine (terminal_knowledgeTerminal (B := OracleBundle.empty) .deferred keepClaim
+    ((cl, line 1 2), ()) ⟨⟩ () ?_ ?_).resolve_right (fun h => h)
+  all_goals
+    dsimp only
+    erw [eval_terminal_deferred (B := OracleBundle.empty) (W := Unit) cl (line 1 2) ()]
+  · simp
+  · simp [terminalOutRel, keepClaim, keepLine, h]
+
 
 /-- The claim `cl1` fails on `line 1 2`. -/
 theorem not_holds_cl1 : ¬ cl1.Holds (line 1 2) := by
@@ -329,6 +432,11 @@ theorem not_terminalOutRel_deferred :
   simp [terminalOutRel, not_holds_cl1]
 
 /-! ## Axioms of the statements -/
+
+/-- info: 'Whir.nat_div_le_of_rat_div_le' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.nat_div_le_of_rat_div_le
 
 /-- info: 'Whir.closeTo_iff_mem_candidates' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

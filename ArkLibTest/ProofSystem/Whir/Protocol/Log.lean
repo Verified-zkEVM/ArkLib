@@ -105,15 +105,6 @@ private def fs (entries : QueryLog Public) : Option (Option (List F17)) :=
   (((p stmt tr.path view).run ((), [], [])).map List.ofFn,
     (q.run ((), [], log)).map List.ofFn, (q.run ((), [], log.tail)).map List.ofFn)
 
-/-- The closing stage draws a trivial pre-challenge, a field challenge, the only position and a
-check seed. With the level draws, every challenge of the protocol has a uniform draw. -/
-private instance : HasUniformChallenges (whirSpec config) :=
-  let : SampleableType close.R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
-  let : SampleableType close.R.Chal := inferInstanceAs (SampleableType F17)
-  let : SampleableType close.PosChal := inferInstanceAs (SampleableType PUnit.{1})
-  let : SampleableType close.CheckChal := inferInstanceAs (SampleableType F17)
-  @HasUniformChallenges.append _ _ inferInstance fun _ => closeSpec.hasUniformChallenges close
-
 /-- **Measured state restoration at the one-point instance.** The extractor has the error
 `whirSRError` at every query budget, with no hypothesis on node errors, challenge counts or
 transcript lengths. Its program costs at most the budget for `whirMoves config` moves. -/

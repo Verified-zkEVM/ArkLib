@@ -205,7 +205,8 @@ theorem supportedLoop_lift {n A d : ℕ} (R : FoldingRound F ι n) (E : ProductE
     refine ⟨?_, ?_⟩
     · change castMsg _ w ∈ candidates _ _ _ (fun y => R.foldTo (dom y) 0 s.history (o y))
       simp_rw [show ∀ y, R.foldTo (dom y) 0 s.history (o y) =
-        fun _ => R.foldList (dom y) s.history (o y) from fun y => funext (foldTo_zero R _ _ _)]
+          fun _ => R.foldList (dom y) s.history (o y) from
+        fun y => funext (foldTo_zero R _ _ _ (by omega))]
       exact (closeTo_iff_mem_candidates ..).mp hw
     · simp only [AllHold, List.mem_singleton, forall_eq]
       exact (LinearClaim.holds_cast (Nat.zero_add n).symm _ _).mpr hcl
@@ -229,7 +230,7 @@ theorem supportedLoop_lift {n A d : ℕ} (R : FoldingRound F ι n) (E : ProductE
     have heq : (fun y => R.foldColumn pre ch (E.dom y) (f y)) = foldWord R dom j (s', o) := by
       funext y
       simp only [f, foldWord, hdom]
-      exact (foldTo_snoc R _ _ hlen p _).symm
+      exact (foldTo_snoc R _ _ p _).symm
     let w' := supportedLoopExtract R E thr dom width j (s', o) tail w
     rw [ht']
     apply Or.resolve_right (supportedRound_knowledgeTerminal R E j d (thr j) (width (j + 1))
@@ -261,7 +262,7 @@ theorem supportedLoop_word {n A d : ℕ} {C : EvaluableCode F n ι}
     (Nat.zero_add k) tr w hcl hw hsupp hb
   have heq : foldWord R dom k (⟨x.1, []⟩, x.2) = x.2 := by
     funext y i
-    simp [foldWord, FoldingRound.foldTo]
+    simp [foldWord, FoldingRound.foldTo, FoldingRound.foldToRev]
   unfold foldRel CandidateRel at h
   rw [heq, show thr k = A by simp [ht, foldThr]] at h
   exact h

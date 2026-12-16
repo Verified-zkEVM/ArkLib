@@ -55,8 +55,6 @@ abbrev level : LevelSpec F17 0 1 E.toEvaluableCode OnePoint.code where
   order := order
   replyMode := .none
   BatchChal := F17
-  arity := 3
-  batch := BatchSchedule.power F17 3
   batchMode := .count schedule
 
 /-- Close the two constant rows by one scalar fold and a full read. -/
@@ -68,9 +66,6 @@ abbrev close : CloseSpec F17 1 OnePoint.code where
   sampler := PositionSampler.full Unit
   order := OnePoint.order
   checkMode := .direct
-  CheckChal := F17
-  checkArity := 1
-  checkBatch := BatchSchedule.power F17 1
   terminalMode := .direct
 
 /-- The complete protocol includes the variable-count level and the scalar closing fold. -/
@@ -85,15 +80,12 @@ abbrev config : WhirSpec F17 D 0 E.toEvaluableCode where
 /-- The sample is nonempty and agreement at the new word determines both constant rows. -/
 def levelBounds : LevelBounds level 1 1 where
   E := E
-  d := 1
-  foldList _ := 1
-  listSize := 1
+  estimates := ⟨fun _ => 1, 1⟩
 
 /-- The closing fold has the same bounds as the scalar round on one point. -/
 def closeBounds : CloseBounds close 1 where
   E := OnePoint.E
-  d := 0
-  foldList _ := 1
+  estimates := ⟨0, fun _ => 1⟩
 
 /-- Both words use threshold one. -/
 def bounds : WhirBounds config 1 where
@@ -101,11 +93,10 @@ def bounds : WhirBounds config 1 where
   close := closeBounds
 
 /-- The shifted schedule is zero evading for either number of reads. -/
-theorem level_secure : LevelSecurity level levelBounds (zeroErrors 1) where
+theorem level_secure : LevelSecurity level levelBounds (zeroErrors.levels 0) where
   threshold _ h := nomatch h
   encoding := rfl
   dom := rfl
-  degree := rfl
   card := by change 2 ≤ Fintype.card (Fin 2); simp
   claimSoundness _ h := nomatch h
   mca _ h := nomatch h
@@ -127,7 +118,7 @@ theorem level_secure : LevelSecurity level levelBounds (zeroErrors 1) where
   reachable _ _ _ := trivial
 
 /-- The closing fold is secure with no exceptional challenge. -/
-theorem close_secure : CloseSecurity close closeBounds (zeroErrors 0) where
+theorem close_secure : CloseSecurity close closeBounds zeroErrors.close where
   threshold := OnePoint.level_secure.threshold
   encoding := rfl
   dom := rfl
@@ -138,8 +129,8 @@ theorem close_secure : CloseSecurity close closeBounds (zeroErrors 0) where
     (OnePoint.level_secure.witnessLift j hj)
   foldList := OnePoint.level_secure.foldList
   miss := OnePoint.level_secure.miss
-  zeroEvading h := by cases h
-  reachable h := by cases h
+  zeroEvading := trivial
+  reachable _ _ _ _ _ := trivial
 
 /-- The variable-count level and closing fold satisfy the composed security hypotheses. -/
 theorem secure : WhirSecurity config bounds zeroErrors :=
@@ -148,7 +139,7 @@ theorem secure : WhirSecurity config bounds zeroErrors :=
 /-- Every draw fits the selected schedule, including the draw with a repeated position. -/
 theorem complete : WhirComplete config 2 := by
   refine ⟨1, ⟨1, ?_, rfl⟩, ⟨⟨OnePoint.E, rfl, rfl, FoldingRound.scalar_complete OnePoint.E⟩,
-    le_rfl, by intro h; cases h⟩⟩
+    le_rfl, fun _ => trivial⟩⟩
   exact ⟨⟨E, rfl, rfl, FoldingRound.scalar_complete E⟩, le_rfl,
     fun _ _ _ w h => (Nat.not_le.mpr w.isLt h).elim, fun _ => trivial⟩
 
@@ -172,8 +163,8 @@ theorem batch_bound : levelBatchError level 1 ≤ batchError (BatchSchedule.powe
 
 /-- Both batch sizes give a nontrivial composed error bound. -/
 theorem error_lt_one : whirErrorSum config bounds zeroErrors < 1 := by
-  change levelErrorSum level levelBounds (zeroErrors 1) + 0 +
-    closeErrorSum close closeBounds (zeroErrors 0) < 1
+  change levelErrorSum level levelBounds (zeroErrors.levels 0) + 0 +
+    closeErrorSum close closeBounds zeroErrors.close < 1
   simp only [levelErrorSum, closeErrorSum, Finset.sum_fin_eq_sum_range, Finset.sum_range_one,
     Finset.sum_range_zero, splitRoundSum, foldChalError]
   change (0 + 0 + 0 + levelBatchError level 1) + 0 +
@@ -256,37 +247,72 @@ info: 'WhirProtocolTest.Dedup.error_lt_one' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms error_lt_one
 
+/--
+info: 'Whir.oodStage_oracles' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.oodStage_oracles
+
+/--
+info: 'Whir.replyStageKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.replyStageKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Whir.seedClaims_eq' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.seedClaims_eq
+
+/--
+info: 'Whir.batchStageKnowledgeStateFunction_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.batchStageKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Whir.batchStageKnowledgeStateFunction_boundedAt' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.batchStageKnowledgeStateFunction_boundedAt
+
 end WhirProtocolTest.Dedup
 
 /-! ## Count-dependent sampling and batching guarantees -/
 
 /--
-info: 'Whir.oodStage_counted' depends on axioms:
+info: 'Whir.oodStage_perfectlyComplete' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.oodStage_counted
+#print axioms Whir.oodStage_perfectlyComplete
 
 /--
-info: 'Whir.replyStage_honest' depends on axioms:
+info: 'Whir.replyStage_perfectlyComplete' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.replyStage_honest
+#print axioms Whir.replyStage_perfectlyComplete
 
 /--
-info: 'Whir.oodStage_spec' depends on axioms:
+info: 'Whir.oodStageKnowledgeStateFunction_extractAlong' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.oodStage_spec
+#print axioms Whir.oodStageKnowledgeStateFunction_extractAlong
 
 /--
-info: 'Whir.oodStage_bounded' depends on axioms:
+info: 'Whir.oodStageKnowledgeStateFunction_locallyBounded' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.oodStage_bounded
+#print axioms Whir.oodStageKnowledgeStateFunction_locallyBounded
 
 /--
 info: 'Whir.oodStageError_sum_le' depends on axioms:
@@ -296,11 +322,18 @@ info: 'Whir.oodStageError_sum_le' depends on axioms:
 #print axioms Whir.oodStageError_sum_le
 
 /--
-info: 'Whir.boundedUniform_repeat' depends on axioms:
+info: 'Whir.readPhaseError_sum_le' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Whir.boundedUniform_repeat
+#print axioms Whir.readPhaseError_sum_le
+
+/--
+info: 'Whir.readPhaseKnowledgeStateFunction_boundedAt' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.readPhaseKnowledgeStateFunction_boundedAt
 
 /--
 info: 'Whir.LevelPrefix.claims_length' depends on axioms:
