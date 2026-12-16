@@ -23,8 +23,9 @@ knowledge soundness of each closing stage of `Stage/Final.lean`.
   message that passes the check satisfies the input relation, so the stage has error `0`.
 * `finalCheckBatched`, `finalCheckBatchedOfList` and `finalCheckBatchedFor` check the combination of
   the pending claims. The message is fixed before the seed is drawn, so the one bad event is that
-  the message fails a pending claim and satisfies the combined claim. The error is
-  `B.evasionProbBound`, with no union over candidates.
+  the message fails a pending claim and satisfies the combined claim. For the list form this
+  event requires the arity check to pass. The error is `B.evasionProbBound`, with no union over
+  candidates.
 * `tail` is the Sum-check loop, and its knowledge soundness is the theorem for that loop.
 * `terminal` ends with a final claim that it checks in the direct mode and returns in the deferred
   mode.
@@ -341,25 +342,23 @@ variable [DecidableEq F] {O : OracleBundle} {W : Type} {C : Type} {t : ℕ}
 /-- **The input relation of `finalCheckBatchedOfList`.** Every claim of the list holds on the
 message, and `Q` holds on the message, the oracle data and the prover's state. -/
 def finalCheckBatchedOfListInRel :
-    ({ cls : List (LinearClaim F c) // cls.length ≤ t } × (Fin (2 ^ c) → F)) × O.Data → W →
-      Prop :=
-  fun x w => AllHold x.1.1.val x.1.2 ∧ Q x.1.2 x.2 w
+    (List (LinearClaim F c) × (Fin (2 ^ c) → F)) × O.Data → W → Prop :=
+  finalCheckInRel Q
 
-/-- **The bad events of `finalCheckBatchedOfList`**, at the input `x`. The seed `ρ` is bad when the
-message fails a claim of the list and satisfies the combined claim of the list padded with zero
-claims. -/
+/-- A seed is bad if the list fits the schedule and the message fails a claim of the list
+but satisfies the combined claim. Oversized lists fail the arity check at every seed. -/
 def finalCheckBatchedOfListBadEvents
-    (x : ({ cls : List (LinearClaim F c) // cls.length ≤ t } × (Fin (2 ^ c) → F)) × O.Data) :
+    (x : (List (LinearClaim F c) × (Fin (2 ^ c) → F)) × O.Data) :
     BadEventTree oracleRoles (batchSeedSpec C) :=
   .oracleChallenge
-    (fun ρ => CombinedFails x.1.1.val
-      (LinearClaim.combine (B.coeffs ρ) fun i => LinearClaim.nth x.1.1.val i) x.1.2)
+    (fun ρ => x.1.1.length ≤ t ∧ CombinedFails x.1.1
+      (LinearClaim.combine (B.coeffs ρ) fun i => LinearClaim.nth x.1.1 i) x.1.2)
     fun _ => .done
 
 /-- **The terminal condition of `finalCheckBatchedOfList`**, the list analogue of
 `finalCheckBatched_knowledgeTerminal`. -/
 theorem finalCheckBatchedOfList_knowledgeTerminal
-    (x : ({ cls : List (LinearClaim F c) // cls.length ≤ t } × (Fin (2 ^ c) → F)) × O.Data)
+    (x : (List (LinearClaim F c) × (Fin (2 ^ c) → F)) × O.Data)
     (tr : OracleTranscript (batchSeedSpec C)) (w : W)
     (hchk : ∀ chk ∈ ((finalCheckBatchedOfList (c := c) (O := O) (W := W) B x.1).eval x.2 tr).1,
       chk.holds = true)
@@ -370,9 +369,10 @@ theorem finalCheckBatchedOfList_knowledgeTerminal
   obtain ⟨ρ, ⟨⟩⟩ := tr
   obtain ⟨⟨cls, m⟩, o⟩ := x
   rw [eval_finalCheckBatchedOfList] at hchk hout
-  by_cases h : AllHold cls.val m
+  by_cases h : AllHold cls m
   · exact Or.inl ⟨h, hout⟩
-  · exact Or.inr (Or.inl ⟨h, of_decide_eq_true (hchk _ (List.mem_singleton_self _))⟩)
+  · exact Or.inr (Or.inl ⟨of_decide_eq_true (hchk _ List.mem_cons_self), h,
+      of_decide_eq_true (hchk _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩)
 
 /-- **The state function of `finalCheckBatchedOfList`**, from `finalCheckBatchedOfListInRel Q` to
 `finalCheckOutRel Q`, with the identity leaf. -/
@@ -386,29 +386,31 @@ def finalCheckBatchedOfListKnowledgeStateFunction :
 
 /-- **The extractor of `finalCheckBatchedOfList` is the identity.** -/
 theorem finalCheckBatchedOfListKnowledgeStateFunction_extractAlong
-    (x : ({ cls : List (LinearClaim F c) // cls.length ≤ t } × (Fin (2 ^ c) → F)) × O.Data)
+    (x : (List (LinearClaim F c) × (Fin (2 ^ c) → F)) × O.Data)
     (tr : OracleTranscript (batchSeedSpec C)) (w : W) :
     (finalCheckBatchedOfListKnowledgeStateFunction B Q).extractAlong x tr w = some w :=
   Choreo.badEventsKnowledgeStateFunction_extractAlong _ _ _ _ _ _ x tr w
 
 variable [Fintype C] [SampleableType C]
 
-/-- **The bound at the seed of `finalCheckBatchedOfList`**, the list analogue of
-`prob_finalCheckBatchedBad_le`, with the error vector `i ↦ (LinearClaim.nth cls i).error msg` of the
-padded list. -/
+/-- When the list fits the schedule, every pending claim occurs in the padded family.
+Otherwise the bad event is empty. In both cases the evasion bound applies. -/
 theorem prob_finalCheckBatchedOfListBad_le (hB : B.IsZeroEvading)
-    (x : ({ cls : List (LinearClaim F c) // cls.length ≤ t } × (Fin (2 ^ c) → F)) × O.Data)
-    (hreach : B.Reachable fun i => (LinearClaim.nth x.1.1.val i).error x.1.2) :
-    Pr{let ρ ← $ᵗ C}[CombinedFails x.1.1.val
-      (LinearClaim.combine (B.coeffs ρ) fun i => LinearClaim.nth x.1.1.val i) x.1.2] ≤
+    (x : (List (LinearClaim F c) × (Fin (2 ^ c) → F)) × O.Data)
+    (hreach : B.Reachable fun i => (LinearClaim.nth x.1.1 i).error x.1.2) :
+    Pr{let ρ ← $ᵗ C}[x.1.1.length ≤ t ∧ CombinedFails x.1.1
+      (LinearClaim.combine (B.coeffs ρ) fun i => LinearClaim.nth x.1.1 i) x.1.2] ≤
         evasionError B := by
-  exact prob_combinedFails_le hB (LinearClaim.exists_nth_eq_of_mem x.1.1.property) hreach
+  by_cases hlen : x.1.1.length ≤ t
+  · simp only [hlen, true_and]
+    exact prob_combinedFails_le hB (LinearClaim.exists_nth_eq_of_mem hlen) hreach
+  · exact (prEvent_eq_zero_of_forall_not _ _ fun _ h => hlen h.1).trans_le bot_le
 
 /-- **The state function of `finalCheckBatchedOfList` is locally bounded**, with the uniform sampler
 and the error `evasionError B` at the seed. -/
 theorem finalCheckBatchedOfListKnowledgeStateFunction_locallyBounded (hB : B.IsZeroEvading)
-    (hreach : ∀ (cls : { cls : List (LinearClaim F c) // cls.length ≤ t })
-      (msg : Fin (2 ^ c) → F), B.Reachable fun i => (LinearClaim.nth cls.val i).error msg) :
+    (hreach : ∀ (cls : List (LinearClaim F c))
+      (msg : Fin (2 ^ c) → F), B.Reachable fun i => (LinearClaim.nth cls i).error msg) :
     KnowledgeStateFunction.LocallyBounded
       (finalCheckBatchedOfListKnowledgeStateFunction B Q)
       ⟨uniformDraw (batchSeedSpec C)⟩ (fun _ => evasionError B) :=
@@ -421,8 +423,8 @@ theorem finalCheckBatchedOfListKnowledgeStateFunction_locallyBounded (hB : B.IsZ
 /-- **Round-by-round knowledge soundness of `finalCheckBatchedOfList`**, with the uniform sampler
 and the error `B.evasionProbBound` at the seed. -/
 theorem finalCheckBatchedOfList_rbrKnowledgeSoundness (hB : B.IsZeroEvading)
-    (hreach : ∀ (cls : { cls : List (LinearClaim F c) // cls.length ≤ t })
-      (msg : Fin (2 ^ c) → F), B.Reachable fun i => (LinearClaim.nth cls.val i).error msg) :
+    (hreach : ∀ (cls : List (LinearClaim F c))
+      (msg : Fin (2 ^ c) → F), B.Reachable fun i => (LinearClaim.nth cls i).error msg) :
     (oracleVerifier
       (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundness
       (finalCheckBatchedOfListInRel Q) (fun _ _ => finalCheckOutRel Q)
