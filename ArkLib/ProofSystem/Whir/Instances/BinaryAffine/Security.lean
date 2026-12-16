@@ -44,7 +44,7 @@ estimates above over the levels and the closing stage.
   `Whir.BinaryAffineCerts`: the numerical certificates.
 * `Whir.AffineMode.foldErr`: the error of a fold round from the free-threshold count.
 * `Whir.BinaryAffineSecure`: the numerical hypotheses of knowledge soundness.
-* `Whir.binaryAffineBounds` gives the computable parameters for extraction.
+* `Whir.binaryAffineBounds` groups the search data and the proof estimates.
 * `Whir.binaryAffineErrors` gives the fractional estimates for each stage.
 * `Whir.binaryAffineErrorSum` gives the closed-form upper bound on the protocol error.
 * `Whir.binaryAffineExtract`, `Whir.binaryAffineKnowledgeStateFunction`: the extractor and the
@@ -81,8 +81,9 @@ estimates above over the levels and the closing stage.
 * **Decoding.** Both affine modes lose at most one agreement per fold. The free-threshold
   inequality gives at least `2 ^ c + 1` agreeing positions for rows of width `2 ^ c`.
   The extractor takes the first such positions in domain order and tries omitting each in turn.
-* **Computability.** `binaryAffineBounds` contains the encodings, thresholds and list sizes
-  for extraction. Only the security proofs use the fractional estimates in `binaryAffineErrors`.
+* **Computability.** `binaryAffineBounds` groups the encodings and thresholds for extraction
+  with the list sizes and closing degree for the proof. The probability estimates are in
+  `binaryAffineErrors`.
 * **Zero out-of-domain samples.** The certificate then requires a list size at most one. The
   Johnson case of `Whir.ListBoundCert` never gives it: writing `x = √(d/n)`, the threshold
   condition `A ≤ n` gives `2ηx ≤ 2(1 - x)x ≤ 1/2`, so the Johnson list bound is at least two. The
@@ -379,23 +380,20 @@ section Bounds
 
 variable {F : Type} [Field F] [Fintype F] [DecidableEq F]
 
-/-- The old encoding, degree and list sizes used by the level extractor. -/
+/-- The level extractor uses the old encoding. The security proof uses the list bounds. -/
 def binaryAffineLevelBounds (mode : AffineMode) (k : ℕ) {k' c' : ℕ}
     (N₀ : NovelDomain F (k' + c')) (N₁ : NovelDomain F c') (cfg : BinaryAffineLevelConfig)
     (Ain : ℕ) (cert : BinaryAffineLevelCert) :
     LevelBounds (binaryAffineLevelSpec mode k N₀ N₁ cfg) Ain cert.Aout where
   E := N₀.encoding
-  d := 2 ^ (k' + c') - 1
-  foldList := cert.foldListAt
-  listSize := cert.listSize
+  estimates := ⟨cert.foldListAt, cert.listSize⟩
 
-/-- The working encoding, degree and list sizes used by the closing extractor. -/
+/-- The closing extractor uses the working encoding. The proof uses the degree and list bounds. -/
 def binaryAffineCloseBounds (mode : AffineMode) (k : ℕ) {n : ℕ}
     (N : NovelDomain F n) (cfg : BinaryAffineCloseConfig) (A : ℕ) (cert : BinaryAffineCloseCert) :
     CloseBounds (binaryAffineCloseSpec mode k N cfg) A where
   E := N.encoding
-  d := 2 ^ n - 1
-  foldList := cert.foldListAt
+  estimates := ⟨2 ^ n - 1, cert.foldListAt⟩
 
 /-- **The bounds of a telescope** from the threshold `Ain`: `binaryAffineLevelBounds` at every
 level. -/
@@ -438,7 +436,7 @@ noncomputable def AffineMode.stageErrors (mode : AffineMode) (q n d A k queries 
 /-- Level errors in execution order. Entries beyond the last level are unused. -/
 noncomputable def BinaryAffineLevels.errors {k kf n nf : ℕ} {N : NovelDomain F n}
     {Nf : NovelDomain F nf} :
-    (Ls : BinaryAffineLevels F k N kf Nf) → ℕ → Ls.Certs → WhirErrors
+    (Ls : BinaryAffineLevels F k N kf Nf) → ℕ → Ls.Certs → ℕ → StageErrors
   | .nil _, _, _ => fun _ => { foldErr := fun _ => 0, missErr := 0 }
   | @BinaryAffineLevels.cons _ _ k k' c' _ _ N₀ _ _ mode cfg rest, Ain, cs =>
     fun
@@ -446,13 +444,13 @@ noncomputable def BinaryAffineLevels.errors {k kf n nf : ℕ} {N : NovelDomain F
         (2 ^ (k' + c') - 1) Ain k cfg.queries cs.1.round
     | i + 1 => rest.errors cs.1.Aout cs.2 i
 
-/-- The closing estimates occupy index zero. Index `i + 1` gives the estimates of level `i`. -/
+/-- The closing estimates use the last threshold. Level estimates start at the first word. -/
 noncomputable def binaryAffineErrors (P : BinaryAffineParams F k N) (Ain : ℕ)
-    (cs : BinaryAffineCerts P) : WhirErrors
-  | 0 => P.closeMode.stageErrors (Fintype.card F) (Fintype.card P.Nf.D.carrier)
+    (cs : BinaryAffineCerts P) : WhirErrors where
+  close := P.closeMode.stageErrors (Fintype.card F) (Fintype.card P.Nf.D.carrier)
       (2 ^ P.nf - 1) (P.levels.toLevels.outThr Ain (P.levels.toBounds Ain cs.levels))
       P.kf P.close.queries cs.close.round
-  | i + 1 => P.levels.errors Ain cs.levels i
+  levels := P.levels.errors Ain cs.levels
 
 end Bounds
 
@@ -771,7 +769,6 @@ theorem binaryAffineLevelSecurity [CharP F 2] (mode : AffineMode) (k : ℕ) {k' 
       affine_decode_threshold (h.rounds j hj)
   encoding := rfl
   dom := rfl
-  degree := Nat.sub_add_cancel Nat.one_le_two_pow
   card := h.card
   claimSoundness j _ := (mode.round_securityProperties N₀).claimSoundness j
   mca j hj := by
