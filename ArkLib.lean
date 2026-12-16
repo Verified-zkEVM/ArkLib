@@ -864,8 +864,11 @@ public import ArkLib.Interactive.Choreo.Extraction
 public import ArkLib.Interactive.Choreo.FiatShamir
 public import ArkLib.Interactive.Choreo.Knowledge
 public import ArkLib.Interactive.Choreo.KnowledgeBadEvents
+public import ArkLib.Interactive.Choreo.KnowledgeToPlain
 public import ArkLib.Interactive.Choreo.Lift
+public import ArkLib.Interactive.Choreo.MeasuredFiatShamir
 public import ArkLib.Interactive.Choreo.MeasuredKnowledge
+public import ArkLib.Interactive.Choreo.Moves
 public import ArkLib.Interactive.Choreo.Notation
 public import ArkLib.Interactive.Choreo.Projection
 public import ArkLib.Interactive.Choreo.Public
