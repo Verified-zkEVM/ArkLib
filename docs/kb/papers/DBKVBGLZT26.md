@@ -13,6 +13,9 @@ related_modules:
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Direct.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Expanded.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean
   - ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean
   - ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean
@@ -35,6 +38,17 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   condition as `CoordinateWise.IsBlockSpecialSoundFamily`, one star with an alphabet and a
   threshold per coordinate as `CoordinateWise.Block`, and the two quantities of the corollary as
   `Block.arity` (`1 + ∑ u, (k u - 1)`) and `Block.error` (`∑ u, (k u - 1) / |X u|`).
+- **Lemma 10.34 (decoded Euclidean claims).** The two
+  [comparisons](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Verification.lean)
+  accept exactly the claims satisfying (184) under the digit, address, field identity
+  and schedule hypotheses. Both checks take the decoded claim and cap. `checkDirect`
+  compares the claim with a field sum. Lemma 6.3 places the cap and the bound (84)
+  below the modulus. The direct equivalence only needs (84) below the modulus because
+  `checkDirect` tests the claim itself against the modulus. `checkExpanded` takes
+  the base and the segment inner products. It reconstructs a signed integer, so it
+  can accept totals above the modulus and reject smaller congruent claims. Both checks
+  enforce the cap on the decoded claim. The caller supplies canonical decoding
+  and the proofs of the field identities. The error analysis in (185) is separate.
 - **Definition 10.12 and Lemma 10.14 (nested and mixed stages).** A round has a
   `CoordinateWise.Layout`, a sequence of blocks: a flat round is one block, a nested round is one
   coordinate per block (`Layout.nested`), and plain `k`-special soundness is one block with one
@@ -70,6 +84,16 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   `LayoutVecTree.lean` and `LayoutTreeFinder.lean` it is one of the three files of the
   coordinate-wise special-soundness layer that import the VCVio rewinding finder. `CoordEq` is
   VCVio's `Function.DiffersOnlyAt`.
+- [Direct response norms](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Direct.lean)
+  use the digit bound in (84) to recover the integer square sum from (85).
+  [Digit-plane reconstruction](../../../ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Expanded.lean)
+  lifts the inner products on each segment using (87). The paper uses consecutive
+  segments. The Lean proofs allow any partition given by a segment map. Each pair of
+  distinct planes contributes twice. This yields the same square sum even when the
+  total exceeds the modulus. The results cover Lemmas 6.3 and 6.4 and Proposition 6.5
+  given the digit layout, range bounds and field identities. The correctness theorems
+  take field digits and bounds on their centered representatives. They recover the
+  energy of those representatives even if several encodings give the same residue.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean)
   runs VCVio's multi-round block finder `OracleComp.blockTreeFinder` on the blocks of a layout
   (`Layout.treeFinder`). Its contract has the stars of the blocks as node predicate, `Layout.error`
