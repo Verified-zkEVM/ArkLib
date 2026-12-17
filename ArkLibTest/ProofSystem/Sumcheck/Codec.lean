@@ -249,10 +249,10 @@ example (n : ℕ)
 /-- **Soundness of the loop with `omitCoeff 1`**, with error `n * 1 / 7`, which needs nothing of
 the codec. -/
 example (n : ℕ) :
-    (Choreo.oracleVerifier (S.sumcheckWith D C n)).soundness
+    (Choreo.oracleVerifier (S.sumcheckWith D C n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩) (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
-  exact_mod_cast S.sumcheckWith_soundness D C n
+  exact_mod_cast S.sumcheckWith_nonAdaptiveSoundness D C n
 
 /-- The check of every round with `omitCoeff 1` passes on every transcript. -/
 example (t r : F) (o : (S.Oracle 2).Data) (msg : C.Msg) :

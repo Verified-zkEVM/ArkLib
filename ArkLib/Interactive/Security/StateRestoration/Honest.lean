@@ -17,7 +17,7 @@ challenges, and with the initially empty cache, keying preserves the distributio
 
 `SRProver.ofProverStrategy` runs the strategy against the keyed sampler and returns its path. The
 game then reads the same challenges from the cache before the verifier decides.
-`Verifier.experiment_srGame_ofProverStrategy` shows that the game gives the classical cached
+`Verifier.experiment_srGame_ofProverStrategy` shows that the game gives the non-adaptive cached
 experiment at the fixed input.
 
 The Fiat–Shamir compiler uses these results for completeness. This file is not part of the proof

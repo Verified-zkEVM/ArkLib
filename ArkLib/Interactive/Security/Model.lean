@@ -11,7 +11,7 @@ public import Mathlib.MeasureTheory.MeasurableSpace.Prod
 public import VCVio.OracleComp.StatefulOracle.Stages
 
 /-!
-# Adversary models and the classical experiment
+# Adversary models and the non-adaptive experiment
 
 The security notions of the interaction layer share one interface. An adversary model
 (`AdversaryModel`) supplies a class of adversaries and the joint subprobability distribution of the
@@ -19,11 +19,14 @@ input statement and the completed outcome. An output judgement (`OutputJudgement
 verifier's verdict, the prover's claimed statement and an optional output witness from an outcome.
 A rejected run has verdict `none`. A failed run contributes no mass.
 
-The classical model (`Verifier.classicalModel`, `OracleVerifier.classicalModel`) contains every
-prover with private coins. For a plain verifier the slots are coins, world, and challenges in that
-order, and the verifier embeds its queries into the world. An oracle verifier queries only the
-input oracles and the oracle messages, so its run has only coin and challenge slots. The stateful
-oracle answers world and challenge queries, while private draws preserve its state.
+The non-adaptive model (`Verifier.nonAdaptiveModel`, `OracleVerifier.nonAdaptiveModel`) contains
+every prover with private coins, each run on a statement fixed in advance. For a plain verifier the
+slots are coins, world, and challenges in that order, and the verifier embeds its queries into the
+world. An oracle verifier queries only the input oracles and the oracle messages, so its run has
+only coin and challenge slots. The stateful oracle answers world and challenge queries, while
+private draws preserve its state. In the adaptive model (`Verifier.adaptiveModel`,
+`Security/Adaptive.lean`) the prover chooses the statement. The unqualified notions
+`Verifier.soundness` and `Verifier.knowledgeSoundness` use the adaptive model.
 
 ## How the pieces fit
 
@@ -40,7 +43,7 @@ holds of the result. Here each part has its own definition.
   distribution of the result is `𝒟[...]`.
 * In an adaptive `AdversaryModel`, the adversary chooses the input statement. Soundness and
   knowledge soundness bound events in its joint distribution with the outcome.
-  `AdversaryModel.ofFamily` gives the fixed-statement case. The classical models tag each prover
+  `AdversaryModel.ofFamily` gives the fixed-statement case. The non-adaptive models tag each prover
   with its input and run `StatefulOracle.experiment` on that input.
 * `OutputJudgement` names the event. It reads the verdict, the prover's output statement and the
   output witness from an outcome. `OutputJudgement.honest` is the completeness event, and
@@ -302,14 +305,14 @@ theorem Verifier.experiment_runWithCoins_liftProver {ι : Type} {ambient : Oracl
       oracle.runGame (simulateQ oracle.impl (V.run stmt p)) := by
   rw [V.runWithCoins_liftProver, StatefulOracle.experiment_liftComp]
 
-/-- The classical model of a verifier `V`: every prover of the protocol with uniform private
+/-- The non-adaptive model of a verifier `V`: every prover of the protocol with uniform private
 coins and world queries is an adversary for a fixed input statement. The model tags each prover
 with that statement and takes its outcome distribution from `V.runWithCoins` in
 `StatefulOracle.experiment`.
 
 The verifier reaches the world through a lawful inclusion that sends distinct queries to
 distinct world queries. -/
-noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
+noncomputable def Verifier.nonAdaptiveModel {ι : Type} {ambient : OracleSpec ι}
     {κ : Type} {verifierSpec : OracleSpec κ}
     {protocol' : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} {ProverOut :
       Transcript protocol' → Type}
@@ -328,13 +331,13 @@ noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
     (fun _ _ => letI : MeasurableSpace (Outcome plainRoles protocol' ProverOut StmtOut) := ⊤
       evalDist_apply_univ_le_one _)
 
-/-- The classical model of an oracle verifier `V`: every prover of the protocol with uniform private
-coins is an adversary for a fixed input, a statement paired with the input oracle data. The model
-tags each prover with that input and takes its outcome distribution from `V.run` in
+/-- The non-adaptive model of an oracle verifier `V`: every prover of the protocol with uniform
+private coins is an adversary for a fixed input, a statement paired with the input oracle data. The
+model tags each prover with that input and takes its outcome distribution from `V.run` in
 `StatefulOracle.experiment`, where `oracle` answers the challenge queries. The verifier queries
 only the input oracles and the oracle messages, which the run answers from the input data and
 the transcript. -/
-noncomputable def OracleVerifier.classicalModel
+noncomputable def OracleVerifier.nonAdaptiveModel
     {protocol : OracleProtocolSpec} {StmtIn : Type} {StmtOut : Type}
     {inputOracles : OracleBundle}
     {outputOracles : OracleBundle}

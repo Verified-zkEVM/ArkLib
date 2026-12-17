@@ -263,8 +263,11 @@ At a fixed salt and sponge oracle realization,
 error of the source experiment when the source uses the same sponge-derived verifier messages.
 `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed` also transfers perfect
 completeness from fresh uniform verifier messages. Both experiments use the same stateful ambient
-handler. The quantitative bound for a source with nonzero error under fresh uniform verifier
-messages is available in the legacy layer.
+handler. `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness` transfers
+perfect completeness to the compiled reduction against `Interactive.DuplexSponge.randomSpongeOracle`,
+which draws the hash and permutation once and answers every sponge query from that draw. The salt
+comes from a private-coin sampler. The quantitative bound for a source with nonzero error under
+fresh uniform verifier messages is available only in the legacy layer.
 
 ### Zero-knowledge simulator and first hybrid
 
@@ -272,9 +275,12 @@ messages is available in the legacy layer.
 [CO25, Construction 7.5]. It takes an honest-verifier simulator, a salt sampler, and a
 `ChallengeSampler` for decoder fibers. From a successful view, it replays the actual protocol
 branch, absorbs the encoded prover messages, and samples a decoder preimage for each verifier
-message. It returns the proof and the forward permutation program, including the edges for
-terminal verifier messages. It propagates a failed source simulation as `none`.
-`programmedRealization` installs the edges in order and overwrites conflicting entries.
+message. It requires each positive-length verifier squeeze to begin at an exhausted squeeze
+cursor (`squeezePos = Fin.last R`) and returns `none` if a misaligned squeeze occurs (for
+example, consecutive short challenges at `R ≥ 2`). Otherwise it returns the proof and the
+forward permutation program, including the edges for terminal verifier messages, and propagates
+a failed source simulation as `none`. `programmedRealization` installs the edges in order by
+swapping outputs so the installed map stays a permutation.
 
 The programmable world is used by `Interactive.NARG.zkSimExp`. The corresponding real
 experiment runs the honest prover's terminal computation before the distinguisher's second
@@ -293,19 +299,26 @@ along every protocol branch. `HonestBudget.runProverFromStartTagged_bound` adds
 ### Adaptive zero knowledge
 
 `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith` in
-`ZeroKnowledge.lean` adapts [CO25, Theorem 7.1] to a single-proof adaptive game. The theorem
-uses a stateless ambient handler (`StatefulOracle.ofStateless ambImpl`, which excludes stateful or
-programmable random-oracle IOPs such as BCS/WHIR/leanVM and multi-proof adaptive signing queries),
-an honest-verifier simulator, a uniform salt, and uniform decoder preimages. The codec must
-satisfy `NondegenerateRounds` along every branch and give a `Codec.PathBias` allowance for
-each verifier-message position reached on that branch. The total error adds the honest-verifier
-error and the total decoder bias to the first-hybrid bound capped at one.
+`ZeroKnowledge.lean` adapts [CO25, Theorem 7.1] to a single-proof adaptive game;
+`duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound` exposes the chooser-only query bound
+without constraining the distinguisher's second stage, and `duplexSpongeFiatShamir_zeroKnowledge`
+packages the single `Q`-independent simulator as `NARG.zeroKnowledge` (matching
+[CO25, Definition 7.4]). The theorem uses a stateless ambient handler
+(`StatefulOracle.ofStateless ambImpl`, which excludes stateful or programmable random-oracle IOPs
+such as BCS/WHIR/leanVM and multi-proof adaptive signing queries), an honest-verifier simulator, a
+uniform salt, and uniform decoder preimages. The codec must satisfy `NondegenerateRounds` along
+every branch and give a `Codec.PathBias` allowance for each verifier-message position reached on
+that branch (which `Codec.PathBias.ofCloseToUniform` constructs from nodewise
+`Deserialize.CloseToUniform` L1 bounds by halving to total variation). The total error adds the
+honest-verifier error and the total decoder bias to the first-hybrid bound capped at one.
 
 The first hybrid also admits a full-salt estimate
 `min 1 (Q / |U|^δ + (Q + H)² / |U|^C)`.
-`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt` takes its minimum with the
+`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt` (and its existential form
+`duplexSpongeFiatShamir_zeroKnowledge_fullSalt`) takes its minimum with the
 first-block estimate. For a protocol starting with a prover message and an empty salt,
-`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound` uses
+`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound` (and
+`duplexSpongeFiatShamir_zeroKnowledge_firstMessageBound`) uses
 `min 1 (Q * μ + (Q + H)² / |U|^C)` when every first-message value has probability at most
 `μ` on each related input. Both estimates use the full encoded prefix, including across
 rate-block boundaries.

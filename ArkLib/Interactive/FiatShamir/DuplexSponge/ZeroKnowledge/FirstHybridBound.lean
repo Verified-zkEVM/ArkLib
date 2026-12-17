@@ -22,14 +22,17 @@ edge. For an empty salt, a point-probability bound on the first prover message c
 replays of its first block. With salt, the corresponding bound uses first-block salt guessing,
 yielding `Q / |U|^(min δ R) + H (2Q + H) / |U|^C`.
 
-This bound corrects two gaps in [CO25, Claim 7.6]:
-* The printed collision term `(t_p + t_p⁻¹) · L_V / |Σ|^{r+c}` vanishes when the adversary makes
-  `Q = 0` permutation queries, which is false: with `R = C = 1` over bits there are only two
-  states with rate bit `0`, so three consecutive `0` rate bits force the permutation orbit into a
-  cycle on those two states and the fourth rate bit cannot be `1` (probability `0` vs `1/16` under
-  independent programmed blocks). The term `H (2Q + H) / |U|^C` remains positive for `H > 0`.
-* The printed salt entropy exponent `min{δ, c}` is corrected to `min δ R`, since the salt is
-  absorbed into the rate of the first permutation call while `h(x)` is public.
+This bound addresses two gaps in [CO25, Claims 7.6–7.7]:
+* The printed collision term `(t_p + t_p⁻¹) · L_V / |Σ|^{r+c}` in Claim 7.6 vanishes when the
+  adversary makes `Q = 0` permutation queries, which is false: with `R = C = 1` over bits there
+  are only two states with rate bit `0`, so three consecutive `0` rate bits force the permutation
+  orbit into a cycle on those two states and the fourth rate bit cannot be `1` (probability `0` vs
+  `1/16` under independent programmed blocks). The term `H (2Q + H) / |U|^C` remains positive for
+  `H > 0`.
+* In Claim 7.7, Case 2, the paper bounds multi-block salt guessing as if each chooser query had to
+  match the entire salt and omits capacity collisions (under which one query can complete several
+  salt chains). Bounding only the first rate block avoids that chooser collision term and yields
+  the first-block salt term `Q / |U|^(min δ R)`.
 
 ## References
 
@@ -41,9 +44,9 @@ This bound corrects two gaps in [CO25, Claim 7.6]:
 /-!
 ## First-block salt entropy
 
-An adaptive public prefix has at most one first-block salt guess per permutation call.
-The remaining salt symbols are unrestricted, so this gives the sharp exponent
-`min δ (SpongeSize.R U)` for every salt length.
+An adaptive public prefix makes at most one first-block salt guess per permutation call.
+Bounding only the salt symbols absorbed into the first rate block yields the exponent
+`min δ (SpongeSize.R U)`.
 -/
 
 namespace Interactive.DuplexSponge.FirstHybridBound

@@ -19,7 +19,7 @@ import ArkLib.Interactive.Choreo.Soundness
    written as its own script. A loop with `from` and every clause expands to `Choreo.repeatUp`
    with each clause as a family over the index.
 4. A small loop whose perfect completeness and round-by-round soundness follow from those of its
-   rounds through `Choreo.PerfectlyComplete.repeatUp` and `Choreo.rbrSoundness_repeatUp_uniform`.
+   rounds through `Choreo.PerfectlyComplete.repeatUp` and `Choreo.rbrSoundness_repeatUp`.
    The rounds' soundness bound is the trivial one from the language of all inputs. The test checks
    how the loop theorem assembles the rounds' samplers and errors, not a protocol's security.
    Section 4c does the same for loops that count down (`repeat downward`, `Choreo.repeatDown`).
@@ -35,7 +35,7 @@ Section 4b builds the uniform sampler of a loop from evidence for its rounds onl
 the uniform sampler of a loop of zero rounds over any family from the tail's evidence. Section 4c
 checks that `repeat downward` lines expand to `Choreo.repeatDown`, and runs a loop that counts
 down. It unfolds the loop by `rfl` and applies `Choreo.PerfectlyComplete.repeatDown`,
-`Choreo.rbrSoundness_repeatDown_uniform` and `Choreo.soundness_repeatDown` to it. Section 4d
+`Choreo.rbrSoundness_repeatDown` and `Choreo.nonAdaptiveSoundness_repeatDown` to it. Section 4d
 checks that the `protocol` clause of a `repeat` line accepts a family of `OracleProtocolSpec`s or of
 `ProtocolSpec`s as it is, and still accepts a family of `Mode.oracle.Tree`s or of
 `Mode.plain.Tree`s.
@@ -382,13 +382,14 @@ variable [SampleableType F]
 
 /-- Every verifier is round-by-round sound from the language of all inputs, with any errors. The
 test below uses it for the rounds, to check how the loop theorem assembles their bounds. -/
-theorem rbrSoundness_univ {p : OracleProtocolSpec} {StmtIn StmtOut : Type} {In Out : OracleBundle}
+theorem rbrSoundnessUsing_univ {p : OracleProtocolSpec} {StmtIn StmtOut : Type}
+    {In Out : OracleBundle}
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (outputLanguage : Set (OracleVerifier.Output StmtOut Out))
     (draw : QueryImpl (challengeSpec oracleRoles p) ProbComp)
     (ε : ChallengeNode oracleRoles p → ℝ≥0∞) :
-    V.rbrSoundness Set.univ outputLanguage draw ε := by
-  rw [OracleVerifier.rbrSoundness_iff]
+    V.rbrSoundnessUsing Set.univ outputLanguage draw ε := by
+  rw [OracleVerifier.rbrSoundnessUsing_iff]
   exact ⟨⟨fun _ _ _ => True, fun _ _ => Set.mem_univ _, fun _ _ _ _ hn _ => absurd trivial hn,
     fun _ _ _ hn => absurd trivial hn⟩, fun stmt h => absurd (Set.mem_univ stmt) h⟩
 
@@ -396,13 +397,12 @@ theorem rbrSoundness_univ {p : OracleProtocolSpec} {StmtIn StmtOut : Type} {In O
 that of its rounds. -/
 example (n : ℕ) :
     (oracleVerifier (echoLoop (F := F) n)).rbrSoundness Set.univ Set.univ
-      ⟨uniformDraw (repeatProtocolSpec (fun _ => roundProtocolSpec F) n OracleProtocolSpec.done)⟩
       (repeatNodes (M := fun _ => ℝ≥0∞) n OracleProtocolSpec.done (fun _ _ => 0) fun _ => 0) := by
   rw [echoLoop_eq]
-  exact rbrSoundness_repeatUp_uniform (T := fun _ => F) (B := fun _ => (wordSlot F).bundle)
+  exact rbrSoundness_repeatUp (T := fun _ => F) (B := fun _ => (wordSlot F).bundle)
     (W := fun _ => Unit) (p := fun _ => roundProtocolSpec F) n (fun i x => echoRound (F := F) i x)
     (fun x => echoTail x)
-    (fun _ => Set.univ) _ (fun _ => rbrSoundness_univ _ _ _ _) (rbrSoundness_univ _ _ _ _)
+    (fun _ => Set.univ) _ (fun _ => rbrSoundnessUsing_univ _ _ _ _) (rbrSoundnessUsing_univ _ _ _ _)
 
 /-- The uniform sampler draws the root challenge of a round by `$ᵗ F`. -/
 example (h) : uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done)
@@ -415,7 +415,7 @@ end security
 
 Two rounds and a tail, each with one challenge, a digit `r : Fin 8`. Each appends its digit to the
 claim, `c ↦ 10 * c + r`, an update whose result depends on the order of the digits. The test
-checks the value of a run. It also checks the error that `Choreo.rbrSoundness_repeatUp_uniform`
+checks the value of a run. It also checks the error that `Choreo.rbrSoundness_repeatUp`
 puts at each of the three challenges: `10` and `11` at the rounds and `20` at the tail. -/
 
 section digits
@@ -481,13 +481,12 @@ theorem repeatNodes_digitError :
 all inputs: the test checks where the errors go, not a protocol's security. -/
 example :
     (oracleVerifier digitLoop).rbrSoundness Set.univ Set.univ
-      ⟨uniformDraw (repeatProtocolSpec (fun _ => digitProtocolSpec) 2 digitProtocolSpec)⟩
       digitError := by
   rw [← repeatNodes_digitError]
-  exact rbrSoundness_repeatUp_uniform (T := fun _ => ℕ) (B := fun _ => .empty)
+  exact rbrSoundness_repeatUp (T := fun _ => ℕ) (B := fun _ => .empty)
     (W := fun _ => Unit) (p := fun _ => digitProtocolSpec) 2 (fun i x => digitRound i x)
     (digitRound 2)
-    (fun _ => Set.univ) _ (fun _ => rbrSoundness_univ _ _ _ _) (rbrSoundness_univ _ _ _ _)
+    (fun _ => Set.univ) _ (fun _ => rbrSoundnessUsing_univ _ _ _ _) (rbrSoundnessUsing_univ _ _ _ _)
 
 /-- The uniform sampler draws each digit uniformly from `Fin 8`. -/
 example (h) : uniformDraw threeDigits ⟨.inr ⟨⟨⟩, .inl ⟨⟩⟩, h⟩ = ($ᵗ Fin 8) :=
@@ -675,32 +674,31 @@ theorem evalLoop_perfectlyComplete (n : ℕ) :
     (fun _ => Set.univ) (fun k => evalRound_perfectlyComplete k) evalTail_perfectlyComplete
 
 /-- **Round-by-round soundness of the evaluation loop**, with the uniform sampler of its protocol,
-from that of its rounds, by `Choreo.rbrSoundness_repeatDown_uniform`. The languages are all
+from that of its rounds, by `Choreo.rbrSoundness_repeatDown`. The languages are all
 inputs: the test checks how the theorem assembles the rounds, not a protocol's security. -/
 example (n : ℕ) :
     (oracleVerifier (evalLoop n)).rbrSoundness Set.univ Set.univ
-      ⟨uniformDraw (repeatDownProtocolSpec (fun _ => digitProtocolSpec) n OracleProtocolSpec.done)⟩
       (repeatDownNodes (M := fun _ => ℝ≥0∞) n OracleProtocolSpec.done (fun _ _ => 0)
         fun _ => 0) := by
   rw [evalLoop_eq]
-  exact rbrSoundness_repeatDown_uniform (T := fun k => (Fin k → ℕ) → ℕ) (B := fun _ => .empty)
+  exact rbrSoundness_repeatDown (T := fun k => (Fin k → ℕ) → ℕ) (B := fun _ => .empty)
     (W := fun _ => Unit) (p := fun _ => digitProtocolSpec) n (fun k x => evalRound k x)
-    (fun x => evalTail x) (fun _ => Set.univ) _ (fun _ => rbrSoundness_univ _ _ _ _)
-    (rbrSoundness_univ _ _ _ _)
+    (fun x => evalTail x) (fun _ => Set.univ) _ (fun _ => rbrSoundnessUsing_univ _ _ _ _)
+    (rbrSoundnessUsing_univ _ _ _ _)
 
-/-- **Soundness of the evaluation loop with summed errors**, by `Choreo.soundness_repeatDown`.
-The errors are `0`, and so is their sum. -/
+/-- **Soundness of the evaluation loop with summed errors**, by
+`Choreo.nonAdaptiveSoundness_repeatDown`. The errors are `0`, and so is their sum. -/
 example (n : ℕ) :
-    (oracleVerifier (evalLoop n)).soundness
+    (oracleVerifier (evalLoop n)).nonAdaptiveSoundness
       (.ofStateless ⟨repeatDownNodes n OracleProtocolSpec.done
         (fun _ => uniformDraw digitProtocolSpec) (uniformDraw OracleProtocolSpec.done)⟩)
       Set.univ Set.univ ((∑ _ : Fin n, 0) + 0) := by
   rw [evalLoop_eq]
-  exact soundness_repeatDown (T := fun k => (Fin k → ℕ) → ℕ) (B := fun _ => .empty)
+  exact nonAdaptiveSoundness_repeatDown (T := fun k => (Fin k → ℕ) → ℕ) (B := fun _ => .empty)
     (W := fun _ => Unit) (p := fun _ => digitProtocolSpec) n (fun k x => evalRound k x)
     (fun x => evalTail x) (fun _ => Set.univ) (fun _ => ⟨uniformDraw digitProtocolSpec⟩)
     (drawTail := ⟨uniformDraw OracleProtocolSpec.done⟩) (fun _ _ => 0) (fun _ => 0) 0
-    (fun _ => rbrSoundness_univ _ _ _ _) (rbrSoundness_univ _ _ _ (fun _ => 0))
+    (fun _ => rbrSoundnessUsing_univ _ _ _ _) (rbrSoundnessUsing_univ _ _ _ (fun _ => 0))
     (fun _ _ => by simp) fun _ => by simp
 
 /-- A loop of zero rounds that counts down, over any family, has the tail's uniform sampler. -/
@@ -867,24 +865,24 @@ run_cmd do
       ``Interactive.Choreo.PerfectlyComplete.bindPath,
       ``Interactive.Choreo.PerfectlyComplete.bind,
       ``Interactive.Choreo.PerfectlyComplete.repeatUp,
-      ``Interactive.Choreo.rbrSoundness_bindPath,
-      ``Interactive.Choreo.rbrSoundness_bind,
+      ``Interactive.Choreo.rbrSoundnessUsing_bindPath,
+      ``Interactive.Choreo.rbrSoundnessUsing_bind,
+      ``Interactive.Choreo.rbrSoundnessUsing_repeatUp,
       ``Interactive.Choreo.rbrSoundness_repeatUp,
-      ``Interactive.Choreo.rbrSoundness_repeatUp_uniform,
       ``Interactive.Choreo.sum_challengeNodesOn_repeatNodes_le,
       ``Interactive.Choreo.card_challengeNodesOn_repeatProtocolSpec_le,
-      ``Interactive.Choreo.soundness_of_rbrSoundness_le,
-      ``Interactive.Choreo.soundness_repeatUp,
+      ``Interactive.Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le,
+      ``Interactive.Choreo.nonAdaptiveSoundness_repeatUp,
       ``Interactive.Choreo.repeatDown_succ,
       ``Interactive.Choreo.repeatDownNodes_le,
       ``Interactive.Choreo.UniformChallenges.draw_repeatDown,
       ``Interactive.Choreo.uniformDraw_repeatDownProtocolSpec,
       ``Interactive.Choreo.PerfectlyComplete.repeatDown,
+      ``Interactive.Choreo.rbrSoundnessUsing_repeatDown,
       ``Interactive.Choreo.rbrSoundness_repeatDown,
-      ``Interactive.Choreo.rbrSoundness_repeatDown_uniform,
       ``Interactive.Choreo.sum_challengeNodesOn_repeatDownNodes_le,
       ``Interactive.Choreo.card_challengeNodesOn_repeatDownProtocolSpec_le,
-      ``Interactive.Choreo.soundness_repeatDown,
+      ``Interactive.Choreo.nonAdaptiveSoundness_repeatDown,
       ``Choreo.RunRepeatTests.evalLoop_eq,
       ``Choreo.RunRepeatTests.evalLoop_succ,
       ``Choreo.RunRepeatTests.evalLoop_perfectlyComplete,

@@ -114,12 +114,13 @@ example (oracle : StatefulOracle unifSpec
 /-- Soundness of the batched block with the powers generator: the zero-evasion error
 `(2 - 1) / 17` of the powers at the seed, capped at one, and `1 / 17` at each of the two rounds. -/
 example :
-    (Choreo.oracleVerifier (batchedSumcheck members D (powerBatchGenerator F 2) 2)).soundness
+    (Choreo.oracleVerifier
+      (batchedSumcheck members D (powerBatchGenerator F 2) 2)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (batchedSumcheckProtocolSpec F 1 F 2)⟩)
       (Batching.claimsLanguage (gridSum members D 2)) ((sumOf members).language D 0)
       (ENNReal.ofReal (cappedError ((2 - 1 : ℕ) / Fintype.card F : ℝ≥0)) +
         (2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
-  exact_mod_cast batchedSumcheck_soundness members D _ 2
+  exact_mod_cast batchedSumcheck_nonAdaptiveSoundness members D _ 2
     (isZeroEvadingGenerator_powerBatchGenerator 2).prob_le
 
 -- The theorems of the block rest on the standard axioms only.
@@ -127,7 +128,7 @@ run_cmd do
   for decl in [``Sumcheck.Summand.combinedLanguage_gridSum,
       ``Sumcheck.Summand.batchedSumcheck_perfectlyComplete,
       ``Sumcheck.Summand.batchedSumcheck_rbrSoundness,
-      ``Sumcheck.Summand.batchedSumcheck_soundness,
+      ``Sumcheck.Summand.batchedSumcheck_nonAdaptiveSoundness,
       ``Sumcheck.Summand.batchedSumcheck_rbrKnowledgeSoundness,
       ``Sumcheck.Summand.eval_sumOf_fixStmts_fixOracles] do
     for ax in ← Lean.collectAxioms decl do

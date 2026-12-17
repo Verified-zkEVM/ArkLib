@@ -389,19 +389,20 @@ example : plonkError ix ζNode = 4 / 17 := by
 run_cmd do
   for decl in [``Plonk.copyFingerprint_rbrSoundness, ``Plonk.grandProduct_outLanguage_eq,
       ``Plonk.sum_plonkError_le, ``Plonk.plonkAfterWitness_rbrSoundness,
-      ``Plonk.plonk_rbrSoundness, ``Plonk.plonk_soundness, ``Plonk.plonk_extractAlong,
+      ``Plonk.plonk_rbrSoundness, ``Plonk.plonk_nonAdaptiveSoundness, ``Plonk.plonk_extractAlong,
       ``Plonk.plonk_rbrKnowledgeSoundness, ``Plonk.copyFingerprint_completeOutside,
       ``Plonk.fingerprintBadEvents_bounded, ``Plonk.plonkAfterWitness_completeOutside,
       ``Plonk.plonk_completeOutside, ``Plonk.plonkBadEvents_bounded,
       ``Plonk.sum_plonkCompletenessError_le, ``Plonk.plonk_completeness,
-      ``Plonk.classicalKnowledgeSoundnessWith_of_extractAlong,
+      ``Plonk.nonAdaptiveKnowledgeSoundnessWith_of_extractAlong,
       ``Plonk.plonkDecoder_judgement_valid_iff,
-      ``Plonk.plonk_knowledgeSoundnessWith, ``Plonk.plonk_knowledgeSoundness,
+      ``Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith, ``Plonk.plonk_nonAdaptiveKnowledgeSoundness,
       ``Plonk.exists_wireRelation_iff, ``Plonk.oracleVerifier_plonkCircuit,
       ``Plonk.plonk_completeness_circuit, ``Plonk.plonk_circuit_rbrSoundness,
-      ``Plonk.plonk_circuit_soundness, ``Plonk.plonk_circuit_extractAlong,
-      ``Plonk.plonk_circuit_rbrKnowledgeSoundness, ``Plonk.plonk_circuit_knowledgeSoundnessWith,
-      ``Plonk.plonk_circuit_knowledgeSoundness] do
+      ``Plonk.plonk_circuit_nonAdaptiveSoundness, ``Plonk.plonk_circuit_extractAlong,
+      ``Plonk.plonk_circuit_rbrKnowledgeSoundness,
+      ``Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundnessWith,
+      ``Plonk.plonk_circuit_nonAdaptiveKnowledgeSoundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

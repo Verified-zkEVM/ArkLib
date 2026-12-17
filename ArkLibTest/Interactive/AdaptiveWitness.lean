@@ -79,7 +79,7 @@ private theorem adaptive_bad_mass :
 
 /-- The fixed extractor fails zero-error adaptive knowledge soundness on the valid payload. -/
 example :
-    ¬ verifier.adaptiveKnowledgeSoundnessWith world id input output (fun _ => decoder)
+    ¬ verifier.knowledgeSoundnessWith world id input output (fun _ => decoder)
       extractor 0 := by
   intro h
   have hbad := (h (AdaptiveProver.ofProverStrategy tagged)).2.2
@@ -90,10 +90,10 @@ example :
     bad ≤ 0 at hbad
   simp only [adaptive_bad_mass, nonpos_iff_eq_zero, one_ne_zero] at hbad
 
-/-- The fixed extractor also fails zero-error classical knowledge soundness on the valid
+/-- The fixed extractor also fails zero-error non-adaptive knowledge soundness on the valid
 payload of the tagged prover. -/
 example :
-    ¬ verifier.classicalKnowledgeSoundnessWith oracle input output decoder extractor 0 := by
+    ¬ verifier.nonAdaptiveKnowledgeSoundnessWith oracle input output decoder extractor 0 := by
   intro h
   have hbad := (h tagged).2.2
   let : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤

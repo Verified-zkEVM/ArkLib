@@ -12,21 +12,22 @@ public import ArkLib.ProofSystem.Fri.Soundness
 /-!
 # Knowledge soundness of FRI with a measured extractor
 
-This module proves that the verifier of `fri` is classically knowledge sound with a straight-line
+This module proves that the verifier of `fri` is non-adaptively knowledge sound with a straight-line
 extractor whose cost is bounded
-(`OracleVerifier.classicalKnowledgeSoundnessWithResources`). Every challenge is drawn uniformly.
+(`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`). Every challenge is drawn uniformly.
 The extractor is the straight-line extractor of the measured knowledge state function
 `friMeasuredKnowledgeStateFunction` (`MeasuredKnowledge.lean`). On every input and transcript it
 returns the run of a named program over the arithmetic instruction set, and every execution path
 of that program costs at most `extractCostBound n s d d`, for each kind of instruction.
 
 The error is the largest sum of the errors `friRbrError` along a path of `friProtocolSpec`, and
-the corollary `fri_classicalKnowledgeSoundnessWithResources_le` bounds it in closed form by
-`∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`, the error of `fri_soundness`.
+the corollary `fri_nonAdaptiveKnowledgeSoundnessWithResources_le` bounds it in closed form by
+`∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`, the error of `fri_nonAdaptiveSoundness`.
 
-The proof applies `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`
-to the measured state function, its local bound `locallyBoundedOfNodes_friKnowledgeStateFunction`
-and its stage bounds `budgetAtMost_friMeasuredStages`.
+The proof applies
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing` to the
+measured state function, its local bound `locallyBounded_friKnowledgeStateFunction` and its stage
+bounds `budgetAtMost_friMeasuredStages`.
 
 ## Main definitions
 
@@ -40,11 +41,11 @@ and its stage bounds `budgetAtMost_friMeasuredStages`.
 
 * `Fri.run_friStraightLineProgram`: the program returns the extraction of
   `friKnowledgeStateFunction` along the transcript.
-* `Fri.fri_classicalKnowledgeSoundnessWithResources`: the verifier of `fri` is classically
+* `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`: the verifier of `fri` is non-adaptively
   knowledge sound with the extractor `friStraightLineExtractor`, the error given by the sums of
   `friRbrError` along the paths, the program `friStraightLineProgram` and the budget
   `extractCostBound n s d d`.
-* `Fri.fri_classicalKnowledgeSoundnessWithResources_le`: the same with the closed-form error
+* `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources_le`: the same with the closed-form error
   `∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`.
 
 ## Implementation notes
@@ -135,7 +136,7 @@ theorem run_friStraightLineProgram {WitOut : OracleTranscript (friProtocolSpec F
 variable [SampleableType F]
 
 /-- **Knowledge soundness of FRI with a measured extractor.** The verifier of `fri`, with every
-challenge drawn uniformly, is classically knowledge sound from `proximityRelation` to any output
+challenge drawn uniformly, is non-adaptively knowledge sound from `proximityRelation` to any output
 relation, for every output decoder `D`, with the straight-line extractor
 `friStraightLineExtractor`. The error is the largest sum of the errors `friRbrError` along a path
 of `friProtocolSpec`. The extractor returns the run of `friStraightLineProgram`, and every
@@ -143,18 +144,18 @@ execution path of that program costs at most `extractCostBound n s d d`, for eac
 arithmetic instruction. No hypothesis on `θ` or `δ` is needed.
 
 The proof applies
-`OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` to
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing` to
 `friStraightLineMeasured`, which is locally bounded with the errors `friRbrError`
-(`locallyBoundedOfNodes_friKnowledgeStateFunction`) and has stage bounds `0`, `0` and
+(`locallyBounded_friKnowledgeStateFunction`) and has stage bounds `0`, `0` and
 `extractCostBound n s d d` (`budgetAtMost_friMeasuredStages`). -/
-theorem fri_classicalKnowledgeSoundnessWithResources
+theorem fri_nonAdaptiveKnowledgeSoundnessWithResources
     {ProverOut WitOut : OracleTranscript (friProtocolSpec F n k l) → Type} {DecodedWit : Type}
     (outputRelation :
       Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle × DecodedWit))
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle)
       DecodedWit) :
-    (oracleVerifier (fri ω s hs d l)).classicalKnowledgeSoundnessWithResources
+    (oracleVerifier (fri ω s hs d l)).nonAdaptiveKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
       {z | proximityRelation ω s d δ z.1 z.2} outputRelation D
       (friStraightLineExtractor ω s hs d l θ δ)
@@ -162,33 +163,33 @@ theorem fri_classicalKnowledgeSoundnessWithResources
         ∑ c ∈ challengeNodesOn oracleRoles (friProtocolSpec F n k l) path,
           friRbrError ω s d l θ δ c)
       (friStraightLineProgram ω s hs d l θ δ) (fun _ _ => extractCostBound n s d d) :=
-  (OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
+  (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing
     (V := oracleVerifier (fri ω s hs d l))
     (inputRelation := {z | proximityRelation ω s d δ z.1 z.2}) (outputRelation := outputRelation)
     (relOut := fun _ _ _ _ => True) (friStraightLineMeasured ω s hs d l θ δ)
-    (locallyBoundedOfNodes_friKnowledgeStateFunction ω s hs d l θ δ _)
+    (locallyBounded_friKnowledgeStateFunction ω s hs d l θ δ _)
     (budgetAtMost_friMeasuredStages ω s hs d l θ δ _) D (fun _ tr (_ : WitOut tr) => some ())
     (fun _ _ => BudgetedProgram.ofFun _) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩).mono
     fun _ _ => le_of_eq (by simp [BudgetedProgram.ofFun])
 
 /-- **Knowledge soundness of FRI with a measured extractor, closed-form error.** The statement of
-`fri_classicalKnowledgeSoundnessWithResources` holds with the error
-`∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`, the error of `fri_soundness`, with the
-same extractor, program and budget. The bound is `sum_challengeNodesOn_friRbrError_le`. -/
-theorem fri_classicalKnowledgeSoundnessWithResources_le
+`fri_nonAdaptiveKnowledgeSoundnessWithResources` holds with the error
+`∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`, the error of `fri_nonAdaptiveSoundness`,
+with the same extractor, program and budget. The bound is `sum_challengeNodesOn_friRbrError_le`. -/
+theorem fri_nonAdaptiveKnowledgeSoundnessWithResources_le
     {ProverOut WitOut : OracleTranscript (friProtocolSpec F n k l) → Type} {DecodedWit : Type}
     (outputRelation :
       Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle × DecodedWit))
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle)
       DecodedWit) :
-    (oracleVerifier (fri ω s hs d l)).classicalKnowledgeSoundnessWithResources
+    (oracleVerifier (fri ω s hs d l)).nonAdaptiveKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
       {z | proximityRelation ω s d δ z.1 z.2} outputRelation D
       (friStraightLineExtractor ω s hs d l θ δ)
       (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l)
       (friStraightLineProgram ω s hs d l θ δ) (fun _ _ => extractCostBound n s d d) :=
-  have h := fri_classicalKnowledgeSoundnessWithResources ω s hs d l θ δ outputRelation D
+  have h := fri_nonAdaptiveKnowledgeSoundnessWithResources ω s hs d l θ δ outputRelation D
   ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1
       (iSup_le (sum_challengeNodesOn_friRbrError_le ω s d l θ δ)),
     h.2⟩

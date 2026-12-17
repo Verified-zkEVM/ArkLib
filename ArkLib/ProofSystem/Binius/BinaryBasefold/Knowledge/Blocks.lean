@@ -31,7 +31,7 @@ stage theorems connect the relations of
 * the final value goes from `roundKnowledgeRel β r k ϑ` to `finalKnowledgeRel r` with no challenge
   (`finalTail_rbrKnowledgeSoundness`).
 
-`Choreo.rbrKnowledgeSoundness_repeatUp_uniform` composes the rounds of a block with its tail, along
+`Choreo.rbrKnowledgeSoundness_repeatUp` composes the rounds of a block with its tail, along
 `commitBlock_eq_repeatUp` and `finalBlock_eq_repeatUp_finalTail`. Block `b` therefore takes the
 relation before its first round to the relation before the first round of block `b + 1`. The last
 block takes the relation before its first round to `finalKnowledgeRel r`. The same theorem
@@ -69,16 +69,16 @@ which `SumcheckRound.lean` charges to the rounds one fresh bad event at a time.
 ## Implementation notes
 
 * **The loop's type families are explicit.** The proofs pass `T`, `B`, `W` and `p` of
-  `Choreo.repeatUp` to `Choreo.rbrKnowledgeSoundness_repeatUp_uniform`, as
+  `Choreo.repeatUp` to `Choreo.rbrKnowledgeSoundness_repeatUp`, as
   `commitBlock_rbrSoundness` does. Lean then elaborates the composition within the default budget.
-* **No relation wrapper.** `Choreo.rbrKnowledgeSoundness_repeatUp_uniform` indexes the relations of
+* **No relation wrapper.** `Choreo.rbrKnowledgeSoundness_repeatUp` indexes the relations of
   a loop by `ℕ`. The relations `roundKnowledgeRel β r b j` are total in `b` and `j`, and serve as
   this family directly. FRI needs the wrapper `boundaryLanguageNat` for the same purpose.
 * **The whole protocol.** `basefold` reads the evaluation point `r` from its input, and its blocks
   depend on `r`. `repeatUp_commitBlock_rbrKnowledgeSoundness` fixes `r`. The theorem for
   `basefold`, `basefold_rbrKnowledgeSoundness` in `Knowledge.lean`, puts the closing steps
-  after the last block (`Knowledge/Query.lean`). `Choreo.rbrKnowledgeSoundness_comap` and
-  `Choreo.rbrKnowledgeSoundness_param` then pass round-by-round knowledge soundness from each
+  after the last block (`Knowledge/Query.lean`). `Choreo.rbrKnowledgeSoundnessUsing_comap` and
+  `Choreo.rbrKnowledgeSoundnessUsing_param` then pass round-by-round knowledge soundness from each
   fixed `r` to `basefold`.
 
 ## References
@@ -182,15 +182,15 @@ at each of its `ϑ` challenges (`blockKnowledgeError`, `blockKnowledgeError_le`)
 Round `j` goes from `roundKnowledgeRel β r b j` to `roundKnowledgeRel β r b (j + 1)`
 (`sumcheckRound_rbrKnowledgeSoundness`), the commitment from `roundKnowledgeRel β r b ϑ` to
 `roundKnowledgeRel β r (b + 1) 0` (`commitTail_rbrKnowledgeSoundness`), and
-`Choreo.rbrKnowledgeSoundness_repeatUp_uniform` composes them along `commitBlock_eq_repeatUp`. -/
+`Choreo.rbrKnowledgeSoundness_repeatUp` composes them along `commitBlock_eq_repeatUp`. -/
 theorem commitBlock_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) {b : ℕ} (hb : b ≤ k) :
     (oracleVerifier (commitBlock β r b))
-      |>.rbrKnowledgeSoundnessOfNodes (roundKnowledgeRel 𝔽q β' hrate β r b 0)
+      |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r b 0)
         (fun _ _ => roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0)
-        ⟨uniformDraw (blockProtocolSpec L ϑ)⟩ (blockKnowledgeError L (ϑ * (k + 1)) R ϑ b) := by
+        (blockKnowledgeError L (ϑ * (k + 1)) R ϑ b) := by
   rw [commitBlock_eq_repeatUp]
-  exact rbrKnowledgeSoundness_repeatUp_uniform (T := fun j => L × (Fin (ϑ * b + j) → L))
+  exact rbrKnowledgeSoundness_repeatUp (T := fun j => L × (Fin (ϑ * b + j) → L))
     (B := fun _ => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
     (p := fun _ => roundProtocolSpec L) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) ϑ
     (fun j y => sumcheckRound r (ϑ * b + j) y) (commitTail β b)
@@ -208,16 +208,16 @@ each of its `ϑ` challenges (`finalBlockKnowledgeError`, `finalBlockKnowledgeErr
 Round `j` goes from `roundKnowledgeRel β r k j` to `roundKnowledgeRel β r k (j + 1)`
 (`sumcheckRound_rbrKnowledgeSoundness`), the final value from `roundKnowledgeRel β r k ϑ` to
 `finalKnowledgeRel r` (`finalTail_rbrKnowledgeSoundness`), and
-`Choreo.rbrKnowledgeSoundness_repeatUp_uniform` composes them along
+`Choreo.rbrKnowledgeSoundness_repeatUp` composes them along
 `finalBlock_eq_repeatUp_finalTail`. The extractor of the final value decodes the input word. -/
 theorem finalBlock_rbrKnowledgeSoundness [NeZero ϑ] (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) :
     (oracleVerifier (finalBlock β r))
-      |>.rbrKnowledgeSoundnessOfNodes (roundKnowledgeRel 𝔽q β' hrate β r k 0)
+      |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r k 0)
         (fun _ _ => finalKnowledgeRel 𝔽q β' hrate r)
-        ⟨uniformDraw (finalProtocolSpec L ϑ)⟩ (finalBlockKnowledgeError L (ϑ * (k + 1)) R ϑ k) := by
+        (finalBlockKnowledgeError L (ϑ * (k + 1)) R ϑ k) := by
   rw [finalBlock_eq_repeatUp_finalTail]
-  exact rbrKnowledgeSoundness_repeatUp_uniform (T := fun j => L × (Fin (ϑ * k + j) → L))
+  exact rbrKnowledgeSoundness_repeatUp (T := fun j => L × (Fin (ϑ * k + j) → L))
     (B := fun _ => (historySlot L k).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
     (p := fun _ => roundProtocolSpec L) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) ϑ
     (fun j y => sumcheckRound r (ϑ * k + j) y) (finalTail β)
@@ -244,16 +244,15 @@ theorem repeatUp_commitBlock_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j
     (tail : L × (Fin (ϑ * k) → L) →
       Choreo .oracle (.base (historySlot L k).bundle) Out (Input L 1 (ϑ * (k + 1))) Q StmtOut q)
     {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
-    (htail : (oracleVerifier tail).rbrKnowledgeSoundnessOfNodes
-      (roundKnowledgeRel 𝔽q β' hrate β r k 0) (fun _ _ => relOut) ⟨uniformDraw q⟩ εTail) :
+    (htail : (oracleVerifier tail).rbrKnowledgeSoundness
+      (roundKnowledgeRel 𝔽q β' hrate β r k 0) (fun _ _ => relOut) εTail) :
     (oracleVerifier (Choreo.repeatUp (m := .oracle) (T := fun b => L × (Fin (ϑ * b) → L))
         (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
         (p := fun _ => blockProtocolSpec L ϑ) k (fun b y => commitBlock β r b y) tail))
-      |>.rbrKnowledgeSoundnessOfNodes (roundKnowledgeRel 𝔽q β' hrate β r 0 0) (fun _ _ => relOut)
-        ⟨uniformDraw (repeatProtocolSpec (fun _ => blockProtocolSpec L ϑ) k q)⟩
+      |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r 0 0) (fun _ _ => relOut)
         (repeatNodes (M := fun _ => ℝ≥0∞) k q
           (fun b => blockKnowledgeError L (ϑ * (k + 1)) R ϑ b) εTail) :=
-  rbrKnowledgeSoundness_repeatUp_uniform (T := fun b => L × (Fin (ϑ * b) → L))
+  rbrKnowledgeSoundness_repeatUp (T := fun b => L × (Fin (ϑ * b) → L))
     (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
     (p := fun _ => blockProtocolSpec L ϑ) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) k
     (fun b y => commitBlock β r b y) tail (fun b => roundKnowledgeRel 𝔽q β' hrate β r b 0)

@@ -5,6 +5,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
+public import ArkLib.Data.Classes.CloseToUniform
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Codec
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.EvalDist.DiscreteTVDistFintype
@@ -22,6 +23,8 @@ prefix of that sequence.
 
 * `Codec.PositionBudget`: a shared sequence of allowances covering every protocol branch.
 * `Codec.PathBias`: nodewise decoder-bias bounds with one budget for the whole protocol.
+* `Codec.PathBias.ofCloseToUniform`: converts nodewise `Deserialize.CloseToUniform` L1 bounds
+  into total-variation bounds (`ε / 2`).
 
 ## References
 
@@ -89,5 +92,44 @@ def PathBias.withUnitSampler {protocol : ProtocolSpec} {codec : Codec protocol U
       (@PathBias.decode_isBiased U protocol codec sampleUnit sampleChallenge bias node)
     refine discreteTVDist.congr_evalDistEq EvalDistEq.rfl (EvalDistEq.map_congr _ ?_)
     exact EvalDistEq.of_evalDist_eq (SampleableType.evalDist_uniformSample_inst_irrel _ _)
+
+/-- A `Deserialize.CloseToUniform` decoder is `ε / 2`-close to uniform in total variation.
+The class bounds the L1 distance of the point masses, which is twice the total variation. -/
+theorem discreteTVDist_uniform_deserialize_le {α β : Type} [Fintype α] [Fintype β]
+    [SampleableType α] [SampleableType β] [Deserialize α β]
+    [h : Deserialize.CloseToUniform α β] :
+    discreteTVDist ($ᵗ α) (Deserialize.deserialize <$> ($ᵗ β)) ≤ (h.ε : ℝ) / 2 := by
+  unfold discreteTVDist measureTVDist
+  refine (Measure.statDist_eq_half_sum_abs _ _).le.trans
+    (div_le_div_of_nonneg_right (le_of_eq_of_le ?_ h.ε_close) zero_le_two)
+  rw [evalDist_map_of_discrete, SampleableType.evalDist_uniformSample,
+    SampleableType.evalDist_uniformSample]
+
+/-- Construct a `PathBias` from nodewise `Deserialize.CloseToUniform` bounds, halving each L1
+bound into a total-variation bound. -/
+noncomputable def PathBias.ofCloseToUniform {protocol : ProtocolSpec}
+    (codec : Codec protocol U) [SampleableType U]
+    [∀ node, Fintype (Vector U (codec.challengeSize node))]
+    [∀ node, Fintype (challengeSpec plainRoles protocol node)]
+    [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
+    [∀ node, Deserialize (challengeSpec plainRoles protocol node)
+      (Vector U (codec.challengeSize node))]
+    (uniformity : ∀ node, Deserialize.CloseToUniform
+      (challengeSpec plainRoles protocol node) (Vector U (codec.challengeSize node)))
+    (hdecode : ∀ node, codec.decode node =
+      Deserialize.deserialize (α := challengeSpec plainRoles protocol node))
+    (allowances : List ℝ≥0)
+    (covers : PositionBudget protocol (fun node => (uniformity node).ε / 2) allowances) :
+    PathBias protocol codec where
+  bound := fun node => (uniformity node).ε / 2
+  allowances := allowances
+  covers := covers
+  decode_isBiased := fun node => by
+    rw [hdecode node]
+    refine (discreteTVDist_uniform_deserialize_le
+      (α := challengeSpec plainRoles protocol node)
+      (β := Vector U (codec.challengeSize node))
+      (h := uniformity node)).trans (le_of_eq ?_)
+    simp
 
 end Interactive.DuplexSponge.Codec

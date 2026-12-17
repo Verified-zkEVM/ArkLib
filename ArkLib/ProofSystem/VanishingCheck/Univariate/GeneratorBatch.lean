@@ -176,7 +176,7 @@ values at `x` (`isGeneratorBatch_generatorBatch`), which has probability at most
 theorem generatorBatch_rbrSoundness [SampleableType S] (H : Finset F) {ε : ℝ≥0∞}
     (hG : ∀ v : Fin k → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (oracleVerifier (generatorBatch G polys B hB)).rbrSoundness (familyLanguage polys H)
-      (B.language H) ⟨uniformDraw (OracleProtocolSpec.challenge S .done)⟩ (fun _ => ε) :=
+      (B.language H) (fun _ => ε) :=
   (isGeneratorBatch_generatorBatch G polys B hB H).rbrSoundness hG
 
 /-- **Round-by-round soundness of generator batching with a zero-evading generator**: the error
@@ -185,21 +185,22 @@ at the seed is the zero-evasion error `ε` of `G`
 theorem generatorBatch_rbrSoundness_of_isZeroEvading [SampleableType S] (H : Finset F)
     {ε : unitInterval} (hG : CoreDefinitions.IsZeroEvadingGenerator G ε) :
     (oracleVerifier (generatorBatch G polys B hB)).rbrSoundness (familyLanguage polys H)
-      (B.language H) ⟨uniformDraw (OracleProtocolSpec.challenge S .done)⟩
+      (B.language H)
       (fun _ => ENNReal.ofReal ε) :=
   (isGeneratorBatch_generatorBatch G polys B hB H).rbrSoundness_of_isZeroEvading hG
 
 /-- **Round-by-round knowledge soundness of generator batching**, with witness `Unit` and the
 error `ε` of `generatorBatch_rbrSoundness` at the seed. The input relation holds at `(q, ())` when
 `q ∈ familyLanguage polys H`, and a valid output is a claim in `B.language H`. The extractor
-returns `()` (`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`). -/
+returns `()` (`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`). -/
 theorem generatorBatch_rbrKnowledgeSoundness [SampleableType S] (H : Finset F) {ε : ℝ≥0∞}
     (hG : ∀ v : Fin k → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
-    (oracleVerifier (generatorBatch G polys B hB)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (generatorBatch G polys B hB)).rbrKnowledgeSoundness
       (fun q (_ : Unit) => q ∈ familyLanguage polys H)
       (fun _ _ out (_ : Unit) => out ∈ B.language H)
-      ⟨uniformDraw (OracleProtocolSpec.challenge S .done)⟩ (fun _ => ε) :=
-  rbrKnowledgeSoundness_of_rbrSoundness (generatorBatch_rbrSoundness G polys B hB H hG)
+      (fun _ => ε) :=
+  Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
+    (generatorBatch_rbrSoundness G polys B hB H hG)
 
 end Stage
 
@@ -214,7 +215,7 @@ theorem powerBatch_rbrSoundness [Fintype F] [SampleableType F]
       ∑ i, CoreDefinitions.powerBatchGenerator F k α i • (polys i s o).1.toPoly)
     (H : Finset F) :
     (oracleVerifier (powerBatch polys B hB)).rbrSoundness (familyLanguage polys H)
-      (B.language H) ⟨uniformDraw (OracleProtocolSpec.challenge F .done)⟩
+      (B.language H)
       (fun _ => ((k - 1 : ℕ) : ℝ≥0∞) / Fintype.card F) :=
   generatorBatch_rbrSoundness _ polys B hB H
     CoreDefinitions.prob_dotProduct_powerBatchGenerator_eq_zero_le
