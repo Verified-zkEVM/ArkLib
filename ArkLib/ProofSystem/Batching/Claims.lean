@@ -206,7 +206,7 @@ theorem combineClaims_rbrSoundness [Ring F] (G : Generator S ℓ F) {ε : ℝ≥
     (hG : ∀ v : ℓ → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (Choreo.oracleVerifier (combineClaims (Stmt := Stmt) (B := B) G)).rbrSoundness
       (claimsLanguage value) (combinedLanguage value)
-      ⟨Choreo.uniformDraw (combineClaimsProtocolSpec S)⟩ (fun _ => ε) :=
+      (fun _ => ε) :=
   (isGeneratorBatch_combineClaims value G).rbrSoundness hG
 
 /-- **Round-by-round soundness of `combineClaims` with a zero-evading generator**, over a field:
@@ -216,7 +216,7 @@ theorem combineClaims_rbrSoundness_of_isZeroEvading [Field F] (G : Generator S �
     {ε : unitInterval} (hG : IsZeroEvadingGenerator G ε) :
     (Choreo.oracleVerifier (combineClaims (Stmt := Stmt) (B := B) G)).rbrSoundness
       (claimsLanguage value) (combinedLanguage value)
-      ⟨Choreo.uniformDraw (combineClaimsProtocolSpec S)⟩ (fun _ => ENNReal.ofReal ε) :=
+      (fun _ => ENNReal.ofReal ε) :=
   (isGeneratorBatch_combineClaims value G).rbrSoundness_of_isZeroEvading hG
 
 end Soundness

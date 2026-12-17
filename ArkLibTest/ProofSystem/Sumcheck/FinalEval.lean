@@ -284,8 +284,9 @@ example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles OracleProto
 
 /-- Soundness of the final check of plain Sum-check, with error `0`. -/
 example :
-    (Choreo.oracleVerifier E.finalCheck).soundness (.ofStateless ⟨FinalEval.finalCheckDraw⟩)
+    (Choreo.oracleVerifier E.finalCheck).nonAdaptiveSoundness
+      (.ofStateless ⟨FinalEval.finalCheckDraw⟩)
       (S.language D 0) Set.univ 0 :=
-  E.finalCheck_soundness D
+  E.finalCheck_nonAdaptiveSoundness D
 
 end Sumcheck.FinalEvalTest

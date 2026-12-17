@@ -95,6 +95,32 @@ example (hn : Fintype.card ι = 2 ^ 20) (domain : ι ↪ F) (f g : ι → F) :
   exact exists_finset_card_le_forall_isAffinePersistent_of_integerAffineParams domain f g
     (workedExample hn)
 
+/-- The prime modulus makes ZMod 29 a field for the mapped count. -/
+local instance : Fact (Nat.Prime 29) := ⟨by decide⟩
+
+/-- The domain of eight points `0, …, 7` of `ZMod 29`. -/
+def smallDomain : Fin 8 ↪ ZMod 29 := Fin.castLEEmb (by norm_num : 8 ≤ 29)
+
+/-- The `13` challenges embed into `ZMod 29` as its first `13` elements. -/
+def smallChallenges : Fin 13 ↪ ZMod 29 := Fin.castLEEmb (by norm_num : 13 ≤ 29)
+
+/-- The small tuple `(n, d, A, m, D, B) = (8, 1, 7, 1, 1, 5)` is admissible. -/
+theorem smallExample : IntegerAffineParams (Fintype.card (Fin 8)) 1 7 1 1 5 := by decide
+
+/-- **One word, challenges from a proper subset.** The count at admissible parameters, with `13`
+challenges embedded into `ZMod 29`. The challenge count `q = 13` enters the bound `121`. Using the
+field size `29` would give `123`. -/
+example (f g : Fin 8 → ZMod 29) :
+    ∃ Ex : Finset (Fin 13 × Fin 13),
+      (#Ex : ℚ) ≤ 121 ∧
+        ∀ c ∉ Ex, ∀ P, ¬ IsAffineExceptional smallDomain f g 1 7 1
+          (smallChallenges c.1) (smallChallenges c.2) P := by
+  obtain ⟨Ex, hEx, hgood⟩ := exists_affineExceptional_finset_card_map_le_of_integerAffineParams
+    smallDomain f g smallChallenges smallExample
+  refine ⟨Ex, hEx.trans ?_, hgood⟩
+  norm_num [integerAffineCount, integerPersistentCount, integerNonpersistentCount,
+    Code.pairwiseJohnsonListBound, integerRootBudget, Nat.choose_two_right]
+
 /-- **One word, challenges from a subset.** The count at admissible parameters, with challenges
 from `F` itself through the identity embedding. -/
 example (hn : Fintype.card ι = 2 ^ 20) (domain : ι ↪ F) (f g : ι → F) :
@@ -119,3 +145,8 @@ example (hn : Fintype.card ι = 2 ^ 20) (domain : ι ↪ F) (f g : ι → F) :
     (M := 6) (by decide) (by decide) (by rw [hn]; decide) h (by rw [hn]; decide)
 
 end IntegerCountTest
+
+/-- info: 'ReedSolomon.card_monomialSupport_succ' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.card_monomialSupport_succ

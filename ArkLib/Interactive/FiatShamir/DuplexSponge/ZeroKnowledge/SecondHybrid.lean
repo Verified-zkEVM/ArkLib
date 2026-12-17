@@ -44,8 +44,8 @@ private theorem zkSimulator_eq {δ : Nat} (protocol : ProtocolSpec) (codec : Cod
   cases view with
   | none => simp
   | some =>
-    simp only [map_eq_bind_pure_comp, bind_assoc]
-    exact bind_congr fun ⟨_, _⟩ => rfl
+    refine bind_congr fun r => ?_
+    cases r <;> rfl
 
 omit [VCVCompatible StmtIn] [DecidableEq U] in
 /-- Apply any proof-and-program continuation after the fixed-oracle second hop. -/

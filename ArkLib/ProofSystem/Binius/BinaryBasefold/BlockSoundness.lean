@@ -28,7 +28,7 @@ A round is sound by the Sum-check argument. Let `t` be the one witness of `w`, a
 polynomial `hᵢ` of `t`, at `0` or at `1` (`evaluate_honestMessage_zero_add_one`). The output claim
 `h(r'ᵢ)` is true only if `h(r'ᵢ) = hᵢ(r'ᵢ)` (`evaluate_honestMessage`). Both have degree at most
 `2`, and a uniform `r'ᵢ` makes them agree with probability at most `2 / |L|`. The commitment has
-no challenge and keeps the first word. `Choreo.rbrSoundness_repeatUp_uniform` puts the rounds and
+no challenge and keeps the first word. `Choreo.rbrSoundness_repeatUp` puts the rounds and
 the commitment together.
 
 The languages say nothing about the committed words after the first. The consistency of the folds
@@ -139,8 +139,8 @@ theorem sumcheckRound_rbrSoundness {B : OracleBundle} (r : Fin ℓ → L)
     (G : B.Data → Input L 1 ℓ → Prop) (hG : ∀ w t t', G w t → G w t' → t = t') {i : ℕ}
     (hi : i < ℓ) :
     (oracleVerifier (sumcheckRound r i (B := B))).rbrSoundness (claimLanguage r G i)
-      (claimLanguage r G (i + 1)) ⟨uniformDraw (roundProtocolSpec L)⟩ (roundError L) := by
-  refine oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _ (roundBadEvents r G)
+      (claimLanguage r G (i + 1)) (roundError L) := by
+  refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _ (roundBadEvents r G)
     (fun x hx h => ⟨?_, fun _ _ => trivial⟩) fun x hx tr hchecks hout => ?_
   · obtain ⟨⟨s, r'⟩, w⟩ := x
     change Pr{let y ← $ᵗ L}[evaluate L 2 h 0 + evaluate L 2 h 1 = s ∧
@@ -186,9 +186,8 @@ theorem commitTail_rbrSoundness (r : Fin (ϑ * (k + 1)) → L)
       (OracleProtocolSpec.oracle (L → L) OracleInterface.instFunction OracleProtocolSpec.done) →
       ℝ≥0∞) :
     (oracleVerifier (commitTail β (k := k) b)).rbrSoundness
-      (blockLanguage r G (ϑ * b + ϑ) b) (blockLanguage r G (ϑ * (b + 1)) (b + 1))
-      ⟨uniformDraw _⟩ ε := by
-  refine oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _ (fun _ => .oracle fun _ => .done)
+      (blockLanguage r G (ϑ * b + ϑ) b) (blockLanguage r G (ϑ * (b + 1)) (b + 1)) ε := by
+  refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _ (fun _ => .oracle fun _ => .done)
     (fun _ _ _ => trivial) fun x hx tr _ hout => hx ?_
   obtain ⟨⟨s, r'⟩, w⟩ := x
   obtain ⟨g, ⟨⟩⟩ := tr
@@ -202,16 +201,16 @@ multilinear `t` (`hG`). For `b ≤ k`, the block `commitBlock β r b` is round-b
 `blockLanguage r G (ϑ * b) b` to `blockLanguage r G (ϑ * (b + 1)) (b + 1)`, with the uniform
 sampler and the error `2 / |L|` at each of its `ϑ` challenges (`blockError`). Each round is sound
 by `sumcheckRound_rbrSoundness`, the commitment by `commitTail_rbrSoundness`, and
-`Choreo.rbrSoundness_repeatUp_uniform` composes them along `commitBlock_eq_repeatUp`. -/
+`Choreo.rbrSoundness_repeatUp` composes them along `commitBlock_eq_repeatUp`. -/
 theorem commitBlock_rbrSoundness (r : Fin (ϑ * (k + 1)) → L)
     (G : (L → L) → Input L 1 (ϑ * (k + 1)) → Prop) (hG : ∀ f t t', G f t → G f t' → t = t')
     {b : ℕ} (hb : b ≤ k) :
     (oracleVerifier (commitBlock β r b)).rbrSoundness (blockLanguage r G (ϑ * b) b)
-      (blockLanguage r G (ϑ * (b + 1)) (b + 1)) ⟨uniformDraw (blockProtocolSpec L ϑ)⟩
+      (blockLanguage r G (ϑ * (b + 1)) (b + 1))
       (blockError L ϑ) := by
   have hle : ϑ * (b + 1) ≤ ϑ * (k + 1) := Nat.mul_le_mul_left ϑ (by omega)
   rw [commitBlock_eq_repeatUp]
-  exact rbrSoundness_repeatUp_uniform (T := fun j => L × (Fin (ϑ * b + j) → L))
+  exact rbrSoundness_repeatUp (T := fun j => L × (Fin (ϑ * b + j) → L))
     (B := fun _ => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
     (p := fun _ => roundProtocolSpec L) ϑ (fun j y => sumcheckRound r (ϑ * b + j) y) _
     (fun j => blockLanguage r G (ϑ * b + j) b) (fun _ => roundError L)

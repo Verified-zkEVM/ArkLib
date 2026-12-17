@@ -29,8 +29,8 @@ for the plain round with `g` in place of the plain message.
   the law is not necessary: a decoder that keeps the values of `h` at `D` and at every challenge
   also gives a perfectly complete round.
 * **Soundness** needs nothing of the codec. The polynomial `g` depends only on the claim and the
-  message, both fixed before `r` is drawn, and the argument of `round_rbrSoundness` applies to it
-  (`roundWith_rbrSoundness`).
+  message, both fixed before `r` is drawn, and the argument of `round_rbrSoundnessUsing` applies to
+  it (`roundWith_rbrSoundness`).
 
 When the codec determines the grid rule, the check always passes (`check_roundWith_of_determines`).
 A compressed verifier that skips the check, as production verifiers with `Codec.omitCoeff` do,
@@ -214,16 +214,16 @@ variable [IsDomain R] [Fintype R] [SampleableType R]
 challenge, for every codec `C`, when `R` is a finite commutative semiring satisfying `IsDomain R`
 and the challenge is uniform.
 The decoded polynomial `g = C.decode (Rule.grid D) t msg` depends only on the claim and the
-message, both fixed before `r` is drawn. The argument of `round_rbrSoundness` applies to `g`. On a
-false claim, either the check fails or `g` and the honest round polynomial have different sums
+message, both fixed before `r` is drawn. The argument of `round_rbrSoundnessUsing` applies to `g`.
+On a false claim, either the check fails or `g` and the honest round polynomial have different sums
 over `D`. In the second case the output claim is true only if the two agree at `r`, which has
 probability at most `deg / |R|` (`Probability.prob_agreement_of_sum_ne`). The theorem assumes
 nothing of the codec. A codec that decodes badly can only make the honest prover fail. -/
 theorem roundWith_rbrSoundness (k : ℕ) :
     (Choreo.oracleVerifier (S.roundWith D C k)).rbrSoundness (S.language D (k + 1))
-      (S.language D k) ⟨Choreo.uniformDraw C.roundProtocolSpec⟩
+      (S.language D k)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
+  refine RBRSoundnessTree.oracleVerifier_rbrSoundnessUsing _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
   refine .messageKeep fun msg => ?_
   set g := C.decode (Rule.grid D) t msg
   let good (r : R) : Prop := (∑ i, evaluate R deg g (D i) = t) ∧

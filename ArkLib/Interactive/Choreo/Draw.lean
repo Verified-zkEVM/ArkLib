@@ -10,15 +10,21 @@ public import ArkLib.Interactive.Choreo.Repeat
 /-!
 # Challenge samplers of scripts (`Choreo.uniformDraw`)
 
-A round-by-round soundness statement about a script names a challenge sampler: a program that
-draws the challenge at each challenge node of the script's protocol. The sampler is a parameter of
-the security statement and never of the script. This module defines the uniform sampler, which
-draws every challenge of type `C` by `$ᵗ C`, and shows that it composes. The uniform sampler of
-`p₁.append p₂` is `combineDraw` of the uniform samplers of the parts. The uniform sampler of a
+A challenge node of a script's protocol is the position of one challenge in the protocol tree. It is
+fixed by the moves before the challenge and by the values of the earlier prover messages, which
+select the branch. Earlier challenge values and oracle messages do not select it. A challenge
+sampler is a program that draws the challenge at each challenge node. The sampler is a parameter of
+the security statement and never of the script. The headline round-by-round statements
+(`rbrSoundness`, `rbrKnowledgeSoundness`) do not name it: they draw with the uniform handler
+`challengeQueryImpl`, which instance search builds from the `SampleableType` instances of the
+challenge types, and which is `⟨uniformDraw p⟩` (`challengeQueryImpl_eq_uniformDraw`). The `Using`
+forms of these statements take the sampler as an argument. This module defines the uniform sampler,
+which draws every challenge of type `C` by `$ᵗ C`, and shows that it composes. The uniform sampler
+of `p₁.append p₂` is `combineDraw` of the uniform samplers of the parts. The uniform sampler of a
 loop's protocol `repeatProtocolSpec p n q` is `repeatNodes` of those of the rounds and the tail, and
 that of `repeatDownProtocolSpec p n q` is `repeatDownNodes` of them. These are the samplers that
-`Choreo.rbrSoundness_bindPath`, `Choreo.rbrSoundness_repeatUp` and `Choreo.rbrSoundness_repeatDown`
-produce from the samplers of the parts.
+`Choreo.rbrSoundnessUsing_bindPath`, `Choreo.rbrSoundnessUsing_repeatUp` and
+`Choreo.rbrSoundnessUsing_repeatDown` produce from the samplers of the parts.
 
 ## Main definitions
 
@@ -27,6 +33,10 @@ produce from the samplers of the parts.
   has a `SampleableType` instance. `UniformChallenges.draw` draws every challenge with it.
 * `Choreo.HasUniformChallenges p`: the class that instance search fills with that evidence.
 * `Choreo.uniformDraw p`: the uniform sampler of `p`.
+* `Choreo.UniformChallenges.oracleSampleable`: the `SampleableType` instances of the challenge
+  types of `p` that the evidence gives. The instance `Choreo.HasUniformChallenges.sampleableOracle`
+  lets instance search find them, so the uniform handler `challengeQueryImpl oracleRoles p` of the
+  round-by-round security notions is `⟨uniformDraw p⟩`.
 
 ## Main statements
 
@@ -39,6 +49,8 @@ produce from the samplers of the parts.
 * `Choreo.UniformChallenges.draw_repeatDown`, `Choreo.uniformDraw_repeatDownProtocolSpec`: the
   uniform sampler of the protocol of a loop that counts down is `repeatDownNodes` of the uniform
   samplers.
+* `Choreo.challengeQueryImpl_eq_uniformDraw`: the uniform handler `challengeQueryImpl oracleRoles p`
+  is `⟨uniformDraw p⟩`, by definition.
 
 ## Implementation notes
 
@@ -175,6 +187,38 @@ theorem draw_repeatDown {p : ℕ → OracleProtocolSpec} :
       rw [draw_append, draw_repeatDown n (fun k => u k.castSucc)]
       rfl
 
+open OracleSpec MeasureTheory in
+/-- **The uniform sampler draws uniformly.** At each challenge node `c` of `p`, the draw of
+`u.draw` at `c` has the uniform distribution on the challenge type. -/
+theorem evalDist_draw {p : OracleProtocolSpec} (u : UniformChallenges p)
+    (c : ChallengeNode oracleRoles p)
+    [MeasurableSpace (challengeSpec oracleRoles p c)]
+    [MeasurableSingletonClass (challengeSpec oracleRoles p c)] :
+    𝒟[u.draw c] = ProbabilityTheory.uniformOn Set.univ := by
+  induction u with
+  | done => exact c.1.elim
+  | message X next ih =>
+    rcases c with ⟨_ | ⟨x, n⟩, h⟩
+    · exact nomatch h
+    · exact @ih x ⟨n, h⟩ ‹_› ‹_›
+  | oracle X I next ih =>
+    rcases c with ⟨_ | ⟨_, n⟩, h⟩
+    · exact nomatch h
+    · exact @ih ⟨n, h⟩ ‹_› ‹_›
+  | challenge C next ih =>
+    rcases c with ⟨_ | ⟨_, n⟩, h⟩
+    · exact @SampleableType.evalDist_uniformSample C _ ‹_› ‹_›
+    · exact @ih ⟨n, h⟩ ‹_› ‹_›
+
+/-- **The `SampleableType` instances of the challenge types of `p`** given by evidence that the
+challenges of `p` are uniform. At each challenge node `c`, the sampler is `u.draw c`, which is
+`$ᵗ C` with the instance recorded for `c`. -/
+@[instance_reducible]
+def oracleSampleable {p : OracleProtocolSpec} (u : UniformChallenges p)
+    (c : ChallengeNode oracleRoles p) : SampleableType (challengeSpec oracleRoles p c) where
+  selectElem := u.draw c
+  evalDist_selectElem_eq_uniform := u.evalDist_draw c
+
 end UniformChallenges
 
 /-- Instance search finds `UniformChallenges p` from the protocol spec `p` and the `SampleableType`
@@ -245,6 +289,19 @@ instance HasUniformChallenges.repeatDownProtocolSpecZero (p : ℕ → OracleProt
 /-- **The uniform sampler of `p`**: every challenge of type `C` is drawn by `$ᵗ C`. -/
 abbrev uniformDraw (p : OracleProtocolSpec) [h : HasUniformChallenges p] : Draw p :=
   h.uniform.draw
+
+/-- Instance search finds a `SampleableType` instance for each challenge type of `p` from the
+evidence `HasUniformChallenges p`. Its sampler at a challenge node is `uniformDraw p` there, so the
+uniform handler `challengeQueryImpl oracleRoles p` is `⟨uniformDraw p⟩` by definition. -/
+instance HasUniformChallenges.sampleableOracle (p : OracleProtocolSpec)
+    [h : HasUniformChallenges p] (c : ChallengeNode oracleRoles p) :
+    SampleableType (challengeSpec oracleRoles p c) :=
+  h.uniform.oracleSampleable c
+
+/-- The uniform handler `challengeQueryImpl oracleRoles p` is the uniform sampler of `p`. -/
+theorem challengeQueryImpl_eq_uniformDraw (p : OracleProtocolSpec) [HasUniformChallenges p] :
+    challengeQueryImpl oracleRoles p = ⟨uniformDraw p⟩ :=
+  rfl
 
 /-- The uniform sampler draws the root challenge of `challenge C rest` by `$ᵗ C`. -/
 @[simp]

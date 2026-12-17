@@ -578,17 +578,17 @@ example (n : Move oracleRoles (.oracle Nat OracleInterface.instDefault))
 
 -- Disposition KC-068.
 /-- The prefix verifier is round-by-round knowledge sound with error one. -/
-theorem first_rbrKnowledgeSoundness :
-    OracleVerifier.rbrKnowledgeSoundnessOfNodes firstVerifier
+theorem first_rbrKnowledgeSoundnessUsing :
+    OracleVerifier.rbrKnowledgeSoundnessUsing firstVerifier
     (fun _ (_ : Nat) => False)
       (fun _ tr z (_ : MidWitness tr) => z.1 = true) firstDraw (fun _ => 1) :=
-  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).2
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff ..).2
     ⟨firstState, fun _ _ _ _ _ _ => prEvent_le_one _⟩
 
 -- Disposition KC-120, KC-131.
 /-- Every suffix state function is locally bounded with error one. -/
-theorem second_rbrKnowledgeSoundness (tr₁ : OracleTranscript firstProtocolSpec) :
-    rbrKnowledgeSoundnessOfNodes oracleRoles (suffix
+theorem second_rbrKnowledgeSoundnessUsing (tr₁ : OracleTranscript firstProtocolSpec) :
+    rbrKnowledgeSoundnessUsing oracleRoles (suffix
     (Generic.Transcript.path
     tr₁)) (relMid tr₁)
       (fun stmt tr₂ w => validOutput stmt
@@ -599,50 +599,52 @@ theorem second_rbrKnowledgeSoundness (tr₁ : OracleTranscript firstProtocolSpec
 
 -- Disposition KC-135.
 /-- The composite state function is locally bounded by the combined errors. -/
-example : compositeState.LocallyBoundedOfNodes
+example : compositeState.LocallyBounded
     ⟨combineDraw oracleRoles firstProtocolSpec suffix firstDraw fun path => secondDraw path⟩
     (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocolSpec suffix (fun _ => 1)
       (fun _ _ => 1)) :=
-  KnowledgeStateFunction.LocallyBoundedOfNodes.append suffixRoot_extract_validMid
+  KnowledgeStateFunction.LocallyBounded.append suffixRoot_extract_validMid
     (fun _ _ _ _ _ _ => prEvent_le_one _)
     (fun _ _ _ _ _ _ _ => prEvent_le_one _)
 
 -- Disposition KC-135, KC-303.
 /-- The appended verifier is round-by-round knowledge sound with the combined errors. -/
-theorem composed_rbrKnowledgeSoundness :
-    OracleVerifier.rbrKnowledgeSoundnessOfNodes composed (fun
+theorem composed_rbrKnowledgeSoundnessUsing :
+    OracleVerifier.rbrKnowledgeSoundnessUsing composed (fun
     _ (_ : Nat) => False)
       (fun _ tr z (_ : OutWitness tr) => z.1 = true)
       ⟨combineDraw oracleRoles firstProtocolSpec suffix firstDraw fun path' => secondDraw path'⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocolSpec suffix (fun _ => 1)
         (fun _ _ => 1)) :=
-  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).2
-    (rbrKnowledgeSoundness_append oracleRoles
-      ((OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).1 first_rbrKnowledgeSoundness)
-      second_rbrKnowledgeSoundness
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff ..).2
+    (rbrKnowledgeSoundnessUsing_append oracleRoles
+      ((OracleVerifier.rbrKnowledgeSoundnessUsing_iff ..).1 first_rbrKnowledgeSoundnessUsing)
+      second_rbrKnowledgeSoundnessUsing
       (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h))
 
 /-- The appended verifier is round-by-round knowledge sound when its challenges read only the
 verifier view. The prefix draw reads the first-stage view, and the suffix draw is chosen from the
 first-stage view. -/
-theorem composed_rbrKnowledgeSoundness_view :
-    OracleVerifier.rbrKnowledgeSoundness composed (fun _ (_ : Nat) => False)
+theorem composed_rbrKnowledgeSoundnessPrefixDraw_view :
+    OracleVerifier.rbrKnowledgeSoundnessPrefixDraw composed (fun _ (_ : Nat) => False)
       (fun _ tr z (_ : OutWitness tr) => z.1 = true)
       (combineViewPrefixDraw firstProtocolSpec suffix (PrefixDraw.ofNodesView firstDraw)
         (fun v => PrefixDraw.ofNodesView (secondDraw v.path)))
       (combinePrefixDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocolSpec suffix
         (PrefixError.ofNodes oracleRoles fun _ => 1)
         (fun _ => PrefixError.ofNodes oracleRoles fun _ => 1)) :=
-  (OracleVerifier.rbrKnowledgeSoundness_iff ..).2 <| rbrKnowledgeSoundness_append_view
-    ((OracleVerifier.rbrKnowledgeSoundness_iff ..).1
-      ((OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff ..).1 first_rbrKnowledgeSoundness))
+  (OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_iff ..).2 <|
+    rbrKnowledgeSoundnessPrefixDraw_append_view
+    ((OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_iff ..).1
+      ((OracleVerifier.rbrKnowledgeSoundnessUsing_iff_prefixDraw ..).1
+        first_rbrKnowledgeSoundnessUsing))
     (fun tr₁ => by
       rcases tr₁ with ⟨n, b, choice, ⟨⟩⟩
-      refine (?_ : rbrKnowledgeSoundness oracleRoles _ _ _
+      refine (?_ : rbrKnowledgeSoundnessPrefixDraw oracleRoles _ _ _
         (PrefixDraw.ofView (PrefixDraw.ofNodesView (secondDraw
           (Generic.Transcript.path (⟨n, b, choice, ⟨⟩⟩ : OracleTranscript firstProtocolSpec))))) _)
       rw [PrefixDraw.ofView_ofNodesView]
-      exact second_rbrKnowledgeSoundness _)
+      exact second_rbrKnowledgeSoundnessUsing _)
     (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h)
 
 /-- The suffix state function over the suffix statement, a Boolean claim, after the prefix
@@ -695,16 +697,16 @@ def suffixState (tr₁ : OracleTranscript firstProtocolSpec) :
 -- Disposition KC-135.
 /-- The appended verifier is knowledge sound from a suffix stated over its own statement. -/
 example :
-    OracleVerifier.rbrKnowledgeSoundnessOfNodes composed (fun
+    OracleVerifier.rbrKnowledgeSoundnessUsing composed (fun
     _ (_ : Nat) => False)
       (fun _ tr z (_ : OutWitness tr) => z.1 = true)
       ⟨combineDraw oracleRoles firstProtocolSpec suffix firstDraw fun path => secondDraw path⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocolSpec suffix (fun _ => 1)
         (fun _ _ => 1)) :=
-  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).2 <|
-  rbrKnowledgeSoundness_append_of_mid oracleRoles (T := fun _ => Bool)
+  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff ..).2 <|
+  rbrKnowledgeSoundnessUsing_append_of_mid oracleRoles (T := fun _ => Bool)
     (fun _ tr₁ => bit tr₁.2.1)
-    ((OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).1 first_rbrKnowledgeSoundness)
+    ((OracleVerifier.rbrKnowledgeSoundnessUsing_iff ..).1 first_rbrKnowledgeSoundnessUsing)
     (fun tr₁ => ⟨suffixState tr₁, fun _ _ _ _ _ _ => prEvent_le_one _⟩)
     (fun _ _ w => w) (fun _ _ _ w => w)
     (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h)
@@ -736,7 +738,7 @@ def indexedCertificate : KnowledgeStateFunction plainRoles indexedProtocolSpec N
   fullTranscript _ _ _ _ _ := trivial
 
 /-- The standalone verifier theorem quantifies statement-indexed input and output witnesses. -/
-theorem indexed_standalone : Verifier.rbrKnowledgeSoundnessOfNodes indexedVerifier impl
+theorem indexed_standalone : Verifier.rbrKnowledgeSoundnessUsing indexedVerifier impl
     (fun n (_ : Fin (n + 1)) => True) (fun n _ _ (w : Fin (n + 1)) => w.val ≤ n)
     indexedDraw (fun _ => 0) :=
   ⟨indexedCertificate, fun _ _ _ pathPrefix => nomatch pathPrefix⟩
@@ -744,14 +746,15 @@ theorem indexed_standalone : Verifier.rbrKnowledgeSoundnessOfNodes indexedVerifi
 /-- Verifier composition uses the suffix's standalone theorem at its own statement and witness
 family. Both witness maps are identities in the carrier selected by the statement. -/
 theorem indexed_composed :
-    Verifier.rbrKnowledgeSoundnessOfNodes
+    Verifier.rbrKnowledgeSoundnessUsing
       (indexedVerifier.append (fun _ => indexedVerifier)) impl (fun n (_ : Fin (n + 1)) => True)
     (fun n _ _ (w : Fin (n + 1)) => w.val ≤ n)
     ⟨combineDraw plainRoles indexedProtocolSpec (fun _ => indexedProtocolSpec) indexedDraw
       (fun _ => indexedDraw)⟩
     (combineDraw (m := fun _ => ℝ≥0∞) plainRoles indexedProtocolSpec (fun _ => indexedProtocolSpec)
       (fun _ => 0) (fun _ _ => 0)) := by
-  apply Verifier.rbrKnowledgeSoundness_append_of_pure indexedVerifier (fun _ => indexedVerifier)
+  apply Verifier.rbrKnowledgeSoundnessUsing_append_of_pure indexedVerifier
+    (fun _ => indexedVerifier)
     impl (fun n _ => n) (fun _ _ => rfl) (fun _ _ w => w) (fun _ _ _ w => w)
     indexed_standalone (fun _ => indexed_standalone)
   · intro n tr w _
@@ -801,7 +804,7 @@ def challengeCertificate : KnowledgeStateFunction plainRoles challengeProtocolSp
 
 /-- The challenge verifier is round-by-round knowledge sound with error zero. -/
 theorem challenge_standalone :
-    Verifier.rbrKnowledgeSoundnessOfNodes challengeVerifier impl
+    Verifier.rbrKnowledgeSoundnessUsing challengeVerifier impl
       (fun _ (_ : Unit) => True)
       (fun _ tr t (_ : Fin (bitClaim tr.1 + 1)) => t = bitClaim tr.1)
       challengeDraw (fun _ => 0) :=
@@ -810,14 +813,14 @@ theorem challenge_standalone :
 /-- Verifier composition with an actual challenge. The challenge selects the middle claim, and
 the suffix witness carrier `Fin (n + 1)` at that claim is the prefix output witness carrier. -/
 theorem challenge_composed :
-    Verifier.rbrKnowledgeSoundnessOfNodes
+    Verifier.rbrKnowledgeSoundnessUsing
       (challengeVerifier.append (fun _ => indexedVerifier)) impl (fun _ (_ : Unit) => True)
       (fun _ tr _ (w : Fin (bitClaim tr.1 + 1)) => w.val ≤ bitClaim tr.1)
       ⟨combineDraw plainRoles challengeProtocolSpec (fun _ => indexedProtocolSpec) challengeDraw
         (fun _ => indexedDraw)⟩
       (combineDraw (m := fun _ => ℝ≥0∞) plainRoles challengeProtocolSpec
         (fun _ => indexedProtocolSpec) (fun _ => 0) (fun _ _ => 0)) := by
-  apply Verifier.rbrKnowledgeSoundness_append_of_pure challengeVerifier
+  apply Verifier.rbrKnowledgeSoundnessUsing_append_of_pure challengeVerifier
     (fun _ => indexedVerifier) impl (fun _ tr => bitClaim tr.1) (fun _ _ => rfl)
     (fun _ _ w => w) (fun _ _ _ w => w) challenge_standalone (fun _ => indexed_standalone)
   · exact fun _ _ _ _ => rfl
@@ -909,14 +912,14 @@ end Interactive.KnowledgeCompositionTests
 run_cmd do
   for decl in [``Interactive.KnowledgeStateFunction.extractAlong_append,
       ``Interactive.KnowledgeStateFunction.toFun_leafWitness_append,
-      ``Interactive.KnowledgeStateFunction.LocallyBounded.append,
-      ``Interactive.rbrKnowledgeSoundness_append,
-      ``Interactive.rbrKnowledgeSoundness_append_of_mid,
+      ``Interactive.KnowledgeStateFunction.LocallyBoundedPrefixDraw.append,
+      ``Interactive.rbrKnowledgeSoundnessUsing_append,
+      ``Interactive.rbrKnowledgeSoundnessUsing_append_of_mid,
       ``Interactive.KnowledgeStateFunction.extraction_failure_implies_badChallengeAlong,
       ``Interactive.Verifier.validAcceptance_append,
       ``Interactive.OracleVerifier.validAcceptance_append,
-      ``Interactive.Verifier.rbrKnowledgeSoundness_append,
-      ``Interactive.Verifier.rbrKnowledgeSoundness_append_of_pure,
+      ``Interactive.Verifier.rbrKnowledgeSoundnessUsing_append,
+      ``Interactive.Verifier.rbrKnowledgeSoundnessUsing_append_of_pure,
       ``Interactive.KnowledgeCompositionTests.indexed_standalone,
       ``Interactive.KnowledgeCompositionTests.indexed_composed,
       ``Interactive.KnowledgeCompositionTests.observed_eq,
@@ -924,10 +927,10 @@ run_cmd do
       ``Interactive.KnowledgeCompositionTests.composite_leafWitness,
       ``Interactive.KnowledgeCompositionTests.composite_leaf_iff,
       ``Interactive.KnowledgeCompositionTests.compositeState_extractAlong,
-      ``Interactive.KnowledgeCompositionTests.composed_rbrKnowledgeSoundness,
-      ``Interactive.rbrKnowledgeSoundness_append_view,
-      ``Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff,
-      ``Interactive.KnowledgeCompositionTests.composed_rbrKnowledgeSoundness_view,
+      ``Interactive.KnowledgeCompositionTests.composed_rbrKnowledgeSoundnessUsing,
+      ``Interactive.rbrKnowledgeSoundnessPrefixDraw_append_view,
+      ``Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing_iff_prefixDraw,
+      ``Interactive.KnowledgeCompositionTests.composed_rbrKnowledgeSoundnessPrefixDraw_view,
       ``Interactive.KnowledgeCompositionTests.challenge_standalone,
       ``Interactive.KnowledgeCompositionTests.challenge_composed,
       ``Interactive.KnowledgeStateFunction.extractFrom_comap,

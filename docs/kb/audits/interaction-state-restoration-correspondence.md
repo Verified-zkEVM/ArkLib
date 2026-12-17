@@ -116,8 +116,8 @@ The results now live in these modules under `ArkLib/Interactive/Security/`, whic
 pull requests that landed them:
 
 - ordinary soundness from round-by-round soundness: `Implications`
-  (`OracleVerifier.soundness_of_rbrSoundness_uniform`, and `Choreo.soundness_of_rbrSoundness_le`
-  for Choreo blocks, which `Sumcheck.Summand.sumcheck_soundness` applies);
+  (`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform`, and `Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`
+  for Choreo blocks, which `Sumcheck.Summand.sumcheck_nonAdaptiveSoundness` applies);
 - backward extraction and knowledge composition: `RoundByRound` (`KnowledgeStateFunction`),
   `RoundByRound/Extraction`, `Composition/RoundByRoundKnowledge` and
   `Composition/KnowledgeStateFunction`;
@@ -158,7 +158,7 @@ assert the challenge-erased ARC contract or an equivalence between those notions
 | Actual deterministic verifier applied to that transcript | The verifier is passive and its decision has no ambient oracle, so `verdict` and `closedVerdict` compute its output from the input data and the transcript's oracle messages. `verificationGame_eq` and `closedVerificationGame_eq` identify the games with these values. `run_scriptedProver`, `run_scriptedProver_of_mem_support` and `closedVerificationGame_eval_run` show that `OracleVerifier.run` on the completed transcript returns the same transcript and verdict. Rejection remains unsuccessful. |
 | Supplied output witness and backwards extraction | `KnowledgeStateFunction.extractAlong` runs the backward maps (`extractLeaf`, `extractStep`, `extractRoot`) after `readOut` converts the adversary's witness at the completed transcript. It does not choose valid intermediate witnesses. |
 | Input/output proximity relations | The theorems take arbitrary `relIn` and `relOut` and an `outputLaw` implication from a valid closed output to the leaf state. A proximity parameter can index these data pointwise. |
-| Theorem B.4 probability coefficient | `stateRestoration_oracle_knowledge_soundness` bounds the joint event of valid closed output and failed extraction by `(Q + rounds.length) * error`, under `F.LocallyBoundedOfNodes (uniformDraw rounds) (uniformEps rounds error)`. The error is uniform over all inputs and prefixes. |
+| Theorem B.4 probability coefficient | `stateRestoration_oracle_knowledge_soundness` bounds the joint event of valid closed output and failed extraction by `(Q + rounds.length) * error`, under `F.LocallyBounded (uniformDraw rounds) (uniformEps rounds error)`. The error is uniform over all inputs and prefixes. |
 | Sum of local extraction times | Not proved. `MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform` and its `_withReadOut` form bound declared stage instructions, not running time. |
 
 The first implementation, at `5baa170967`, stated the endpoints differently. Its

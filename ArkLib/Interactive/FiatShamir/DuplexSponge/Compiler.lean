@@ -26,6 +26,7 @@ are visible to the verifier.
 * `Reduction.duplexSpongeFiatShamir` compiles the prover and verifier together.
 * `Verifier.duplexSpongeFiatShamirForward` reconstructs the transcript with hash and forward
   permutation queries, then runs the source verifier.
+* `randomSpongeOracle` answers the public sponge queries from one random hash and permutation.
 
 ## References
 
@@ -93,7 +94,7 @@ def runProverFromStart {δ : Nat} {Out : Type}
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) :
     OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U))
       (Proof U δ protocol × Out) := do
-  let sponge0 ← liftM (DuplexSponge.start stmt)
+  let sponge0 ← liftM (_root_.DuplexSponge.start stmt)
   let salt ← liftAmbient sampleSalt
   let sponge ← liftForwardPermutation (sponge0.absorb salt.toList)
   let (path, out) ← runProverSponge protocol codec prover sponge
@@ -136,5 +137,19 @@ def Reduction.duplexSpongeFiatShamir {WitIn : Type}
     let (proof, out) ← runProverFromStart codec sampleSalt stmt (R.prover stmt wit)
     pure ⟨proof, pure out⟩
   verifier := Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir R.verifier codec δ
+
+/-- **[CO25, Definition 4.2]** The public hash and permutation oracle with a random realization.
+The initial state draws a uniform hash function `h` and a uniform permutation `p` once. Every
+query is answered from that draw: hash queries use `h`, forward queries use `p`, and inverse
+queries use `p.symm`. A compiled reduction runs against `world.prod (randomSpongeOracle StmtIn U)`
+for an ambient world `world`. Noncomputable, because no executable sampler draws a uniform
+permutation of the sponge state. Reducible, like the other `StatefulOracle` constructors, so
+that its state type unfolds to `DuplexSpongeOracleFamily StmtIn U` in instance arguments. -/
+@[reducible] noncomputable def randomSpongeOracle (StmtIn U : Type) [SpongeSize U]
+    [VCVCompatible StmtIn] [VCVCompatible U] :
+    StatefulOracle unifSpec (duplexSpongeOracle StmtIn U) where
+  State := DuplexSpongeOracleFamily StmtIn U
+  init := DuplexSpongeOracleFamily.sample StmtIn U
+  impl := DuplexSpongeOracleFamily.answer
 
 end Interactive.DuplexSponge

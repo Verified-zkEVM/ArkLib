@@ -17,8 +17,8 @@ import Mathlib.Data.ZMod.Basic
    `OutputCompatibility` that `Choreo.oracleAccepts` gives (`OutputCompatibility.ofAccepts`).
 3. Statement-dependent `OutputCompatibility`, `Choreo.bind_oracleVerifier_agrees_append`,
    `Choreo.bindPath_oracleVerifier_agrees_append`, and `OracleVerifier.Agrees` security transfer
-   (`oracleVerifier_soundness_iff`, `rbrSoundness_iff`). An `#eval` shows that agreeing verifiers
-   may have different output oracles on a rejecting transcript.
+   (`oracleVerifier_nonAdaptiveSoundness_iff`, `rbrSoundnessUsing_iff`). An `#eval` shows that
+   agreeing verifiers may have different output oracles on a rejecting transcript.
 4. Mixed plain-then-oracle and oracle-then-plain composition via `Choreo.toOracleMode` and
    `Choreo.bind`, with `#guard_msgs` over `ZMod 17`.
 5. Axiom-cleanliness guards (`Lean.collectAxioms`).
@@ -344,8 +344,8 @@ def tagCompat :
       exact hout ▸ of_decide_eq_true hcheck)
 
 /-- Even when `outputMap` depends on the intermediate statement, the verifier of `Choreo.bind`
-agrees with `OracleVerifier.append`, so `OracleVerifier.soundness` transfers. -/
-theorem tagBind_soundness_iff
+agrees with `OracleVerifier.append`, so `OracleVerifier.nonAdaptiveSoundness` transfers. -/
+theorem tagBind_nonAdaptiveSoundness_iff
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles
         (FreeM.append (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)
@@ -353,16 +353,17 @@ theorem tagBind_soundness_iff
     (inLang : Set (Bool × (mvSlot (ZMod 17) 1).bundle.Data))
     (outLang : Set (OracleVerifier.Output (ZMod 17) (mvSlot (ZMod 17) 1).bundle))
     (ε : ℝ≥0∞) :
-    (Interactive.Choreo.oracleVerifier (fun st => (tagPrefix st).bind tagSuffix)).soundness
+    (Interactive.Choreo.oracleVerifier
+        (fun st => (tagPrefix st).bind tagSuffix)).nonAdaptiveSoundness
         oracle inLang outLang ε ↔
       ((Interactive.Choreo.oracleVerifier tagPrefix).append
-          (fun _ => Interactive.Choreo.oracleVerifier tagSuffix) tagCompat).soundness
+          (fun _ => Interactive.Choreo.oracleVerifier tagSuffix) tagCompat).nonAdaptiveSoundness
         oracle inLang outLang ε :=
   (Interactive.Choreo.bind_oracleVerifier_agrees_append
-    tagPrefix tagSuffix tagCompat).oracleVerifier_soundness_iff oracle inLang outLang ε
+    tagPrefix tagSuffix tagCompat).oracleVerifier_nonAdaptiveSoundness_iff oracle inLang outLang ε
 
-/-- `tagPrefix.bind tagSuffix` also transfers `rbrSoundness` to `OracleVerifier.append`. -/
-theorem tagBind_rbrSoundness_iff
+/-- `tagPrefix.bind tagSuffix` also transfers `rbrSoundnessUsing` to `OracleVerifier.append`. -/
+theorem tagBind_rbrSoundnessUsing_iff
     (inLang : Set (Bool × (mvSlot (ZMod 17) 1).bundle.Data))
     (outLang : Set (OracleVerifier.Output (ZMod 17) (mvSlot (ZMod 17) 1).bundle))
     (draw : QueryImpl (challengeSpec oracleRoles
@@ -371,13 +372,13 @@ theorem tagBind_rbrSoundness_iff
     (ε : ChallengeNode oracleRoles
       (FreeM.append (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)
         fun _ => OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done) → ℝ≥0∞) :
-    (Interactive.Choreo.oracleVerifier (fun st => (tagPrefix st).bind tagSuffix)).rbrSoundness
+    (Interactive.Choreo.oracleVerifier (fun st => (tagPrefix st).bind tagSuffix)).rbrSoundnessUsing
         inLang outLang draw ε ↔
       ((Interactive.Choreo.oracleVerifier tagPrefix).append
-          (fun _ => Interactive.Choreo.oracleVerifier tagSuffix) tagCompat).rbrSoundness
+          (fun _ => Interactive.Choreo.oracleVerifier tagSuffix) tagCompat).rbrSoundnessUsing
         inLang outLang draw ε :=
   (Interactive.Choreo.bind_oracleVerifier_agrees_append
-    tagPrefix tagSuffix tagCompat).rbrSoundness_iff inLang outLang draw ε
+    tagPrefix tagSuffix tagCompat).rbrSoundnessUsing_iff inLang outLang draw ε
 
 /-- Path-indexed oracle suffix protocol: finishes on `true`, samples `ZMod 17` on `false`. -/
 def tagBranchProtocolSpec :
@@ -535,13 +536,13 @@ run_cmd do
       ``Interactive.OracleVerifier.Agrees.toPlain_eq,
       ``Interactive.OracleVerifier.Agrees.iff_toPlain_eq,
       ``Interactive.OracleVerifier.Agrees.run_eq,
-      ``Interactive.OracleVerifier.Agrees.oracleVerifier_soundness_iff,
-      ``Interactive.OracleVerifier.Agrees.soundness_iff,
+      ``Interactive.OracleVerifier.Agrees.oracleVerifier_nonAdaptiveSoundness_iff,
+      ``Interactive.OracleVerifier.Agrees.nonAdaptiveSoundness_iff,
       ``Interactive.OracleVerifier.Agrees.completeness_iff,
       ``Interactive.OracleVerifier.Agrees.oracleReduction_completeness_iff,
-      ``Interactive.OracleVerifier.Agrees.knowledgeSoundness_iff,
-      ``Interactive.OracleVerifier.Agrees.rbrSoundness_iff,
-      ``Interactive.OracleVerifier.Agrees.rbrKnowledgeSoundness_iff,
+      ``Interactive.OracleVerifier.Agrees.nonAdaptiveKnowledgeSoundness_iff,
+      ``Interactive.OracleVerifier.Agrees.rbrSoundnessUsing_iff,
+      ``Interactive.OracleVerifier.Agrees.rbrKnowledgeSoundnessPrefixDraw_iff,
       ``Interactive.OracleVerifier.suffixRoute_viewMessages,
       ``Interactive.ProtocolSpec.toOracle,
       ``Interactive.ProtocolSpec.toPlain_toOracle,
@@ -554,8 +555,8 @@ run_cmd do
       ``Choreo.CompositionTests.branchComposed_verifier_eq_append,
       ``Choreo.CompositionTests.sumcheckSucc_agrees_append,
       ``Choreo.CompositionTests.sumcheck2_agrees_append,
-      ``Choreo.CompositionTests.tagBind_soundness_iff,
-      ``Choreo.CompositionTests.tagBind_rbrSoundness_iff,
+      ``Choreo.CompositionTests.tagBind_nonAdaptiveSoundness_iff,
+      ``Choreo.CompositionTests.tagBind_rbrSoundnessUsing_iff,
       ``Choreo.CompositionTests.tagBranch_agrees_append] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

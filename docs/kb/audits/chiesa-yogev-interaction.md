@@ -48,7 +48,7 @@ their composition, state-restoration knowledge soundness, and measured extractio
 The relative Sum-check (`Sumcheck.Relative.Summand.sumcheck`) has a soundness theorem for every
 prover, with error `k * deg / |R|`. It starts from a false claim with `k` variables left about a
 summand that the verifier sees through public statements and oracles, and it bounds the
-probability that the verifier outputs a true final claim (`sumcheck_soundness`). The final claim
+probability that the verifier outputs a true final claim (`sumcheck_nonAdaptiveSoundness`). The final claim
 is an output claim about virtual oracles, not an extra verifier query performed at the end;
 `checkedSumcheck` adds that query. `sumcheck_rbrSoundness` gives round-by-round error `deg / |R|`
 at every challenge, and `sumcheck_completeness` gives perfect completeness for every challenge

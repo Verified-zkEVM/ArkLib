@@ -63,7 +63,7 @@ def certificate : KnowledgeStateFunction plainRoles twoBits Unit
         exact h
 
 /-- The full-prefix knowledge predicate certifies zero error at both receiver nodes. -/
-theorem zero_error : rbrKnowledgeSoundness plainRoles twoBits
+theorem zero_error : rbrKnowledgeSoundnessPrefixDraw plainRoles twoBits
     (fun (_ _ : Unit) => False) (fun _ tr (_ : Unit) => tr.2.1 = tr.1)
     draw (fun _ _ _ => 0) := by
   refine ⟨certificate, ?_⟩
@@ -169,10 +169,10 @@ run_cmd do
       ``Interactive.appendPrefixSampler_eq_combinePrefixDraw,
       ``Interactive.combinePrefixDraw_ofNodes,
       ``Interactive.combinePrefixError_ofNodes,
-      ``Interactive.rbrKnowledgeSoundness_append_prefix,
-      ``Interactive.rbrKnowledgeSoundness_append_of_mid_prefix,
-      ``Interactive.Verifier.rbrKnowledgeSoundness_append_prefix,
-      ``Interactive.Verifier.rbrKnowledgeSoundness_append_of_pure_prefix,
+      ``Interactive.rbrKnowledgeSoundnessPrefixDraw_append_prefix,
+      ``Interactive.rbrKnowledgeSoundnessPrefixDraw_append_of_mid_prefix,
+      ``Interactive.Verifier.rbrKnowledgeSoundnessPrefixDraw_append_prefix,
+      ``Interactive.Verifier.rbrKnowledgeSoundnessPrefixDraw_append_of_pure_prefix,
       ``Interactive.PrefixDraw.ofView_ofNodesView,
       ``Interactive.ofView_combineViewPrefixDraw,
       ``Interactive.appendViewPrefixSampler_eq_combineViewPrefixDraw,

@@ -17,7 +17,7 @@ The outer verifier has a tag `b : Bool` and two input oracles `F : Bool → Bool
 answers the inner input oracle by `x ↦ F b (!x)`, lifts the output statement to `xor b r`, and
 exports `x ↦ F (!b) x && g x`. The tests check the lifted decision, the lifted output data and
 one routed output query on a concrete path, and obtain soundness of the lifted verifier with
-error `0` from `OracleVerifier.liftContext_soundness`.
+error `0` from `OracleVerifier.liftContext_nonAdaptiveSoundness`.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction OracleComp OracleSpec
@@ -160,11 +160,11 @@ abbrev Output : Type := OracleVerifier.Output Bool fn
 def outputRelation : Set (Output × Unit) := {x | x.1.2 ⟨⟩ true = true}
 
 /-- The inner verifier never accepts an input whose oracle answers `false` at `true`. -/
-theorem innerVerifier_soundness
+theorem innerVerifier_nonAdaptiveSoundness
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocolSpec)) :
-    innerVerifier.soundness oracle innerInput.language
+    innerVerifier.nonAdaptiveSoundness oracle innerInput.language
       outputRelation.language 0 := by
-  rw [OracleVerifier.soundness_iff]
+  rw [OracleVerifier.nonAdaptiveSoundness_iff]
   intro ProverOut stmt hlang prover
   let : MeasurableSpace (Outcome oracleRoles protocolSpec ProverOut Output) := ⊤
   rw [← prEvent_eq_evalDist_of_discrete]
@@ -196,11 +196,11 @@ theorem lens_isSound :
     exact (Set.mem_language_iff _ _).mpr ⟨w, (Bool.and_eq_true _ _).mp hw |>.2⟩
 
 /-- Soundness with error `0` of the lifted verifier, from the inner one. -/
-theorem outerVerifier_soundness
+theorem outerVerifier_nonAdaptiveSoundness
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocolSpec)) :
-    outerVerifier.soundness oracle outerInput.language
+    outerVerifier.nonAdaptiveSoundness oracle outerInput.language
       outputRelation.language 0 :=
-  OracleVerifier.liftContext_soundness lens innerVerifier oracle lens_isSound
-    (innerVerifier_soundness oracle)
+  OracleVerifier.liftContext_nonAdaptiveSoundness lens innerVerifier oracle lens_isSound
+    (innerVerifier_nonAdaptiveSoundness oracle)
 
 end Interactive.OracleLiftContextTests
