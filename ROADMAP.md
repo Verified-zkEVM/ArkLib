@@ -182,8 +182,11 @@ entry says so, the specification is not claimed to be executable.
   a witness-sending stage (`SendWitness.lean`) and batched quotient zero tests.
 - **Fiat-Shamir**: the canonical transform, its completeness and security theorems, and the
   duplex-sponge construction with perfect completeness and a completeness-error bound for
-  protocols with nonzero completeness error
-  ([`OracleReduction/NARG/FiatShamir/`](ArkLib/OracleReduction/NARG/FiatShamir/)).
+  protocols with nonzero completeness error in the
+  [legacy layer](ArkLib/OracleReduction/NARG/FiatShamir/). The
+  [interaction-layer duplex-sponge compiler](ArkLib/Interactive/FiatShamir/DuplexSponge/)
+  runs over general protocol trees and preserves perfect completeness at fixed salt and sponge
+  oracles.
 - **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
   soundness, round-by-round soundness, knowledge state functions and their composition, and
   state-restoration soundness and knowledge soundness on any protocol tree, with per-node errors
