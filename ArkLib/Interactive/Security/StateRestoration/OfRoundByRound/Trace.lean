@@ -52,9 +52,9 @@ private theorem supported_verdict (V : Verifier ambient protocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient)
     (stmt : StmtIn) (path : Path protocol) (view : TranscriptAt plainRoles protocol path)
     (state : world.State) (z : (Option StmtOut × QueryLog ambient) × world.State)
-    (hz : z ∈ support ((simulateQ world.impl (V.verify stmt view.1).run.withQueryLog).run state))
+    (hz : z ∈ support ((simulateQ world.impl (V.verify stmt view.val).run.withQueryLog).run state))
     (t : StmtOut) (ht : z.1.1 = some t) :
-    V.validAcceptance world.impl stmt view.1
+    V.validAcceptance world.impl stmt view.val
       {out | out = t} := by
   obtain ⟨tr, rfl⟩ := view
   apply (V.validAcceptance_iff_support ..).mpr
@@ -85,8 +85,8 @@ theorem srGame_cache_hits_and_verdict [DecidableEq StmtIn] [DecidableEq (Challen
       (⟨(keyedChallengeSpec StmtIn protocol).QueryCache, pure ∅, so.withCaching⟩ :
         StatefulOracle unifSpec (keyedChallengeSpec StmtIn protocol))).withImports.impl
       (srGame V adv)).run state)) :
-    (∀ e ∈ z.1.view.1.challengeEntries, z.2.2 (z.1.stmt, e.1) = some e.2) ∧
-    ∀ t, z.1.verdict = some t → V.validAcceptance world.impl z.1.stmt z.1.view.1
+    (∀ e ∈ z.1.view.val.challengeEntries, z.2.2 (z.1.stmt, e.1) = some e.2) ∧
+    ∀ t, z.1.verdict = some t → V.validAcceptance world.impl z.1.stmt z.1.view.val
       {out | out = t} := by
   erw [srGame, Verifier.liftWorld_self, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
   obtain ⟨⟨⟨⟨stmt, path, out⟩, log⟩, st⟩, _, hz⟩ := hz

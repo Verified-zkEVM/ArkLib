@@ -49,7 +49,7 @@ namespace SubfieldInternal
 
 def subfield_ca_divisible_degree_lt
     (B : Subfield F) (k : ℕ) (H : Polynomial B) :=
-  {r : Polynomial.degreeLT B k // H ∣ (r.1 : Polynomial B)}
+  {r : Polynomial.degreeLT B k // H ∣ (r.val : Polynomial B)}
 
 structure SubfieldCaPairWitness
     (B : Subfield F) (domainB : ι ↪ B) (k : ℕ) (a : F)
@@ -58,10 +58,10 @@ structure SubfieldCaPairWitness
   α : F
   p : Polynomial.degreeLT B k
   q : Polynomial.degreeLT B k
-  p_agree : ∀ i, i ∉ S → p.1.eval (domainB i) = y i
-  q_agree : ∀ i, i ∉ T → q.1.eval (domainB i) = y i
-  p_value : Polynomial.aeval a p.1 = α
-  q_value : Polynomial.aeval a q.1 = α
+  p_agree : ∀ i, i ∉ S → p.val.eval (domainB i) = y i
+  q_agree : ∀ i, i ∉ T → q.val.eval (domainB i) = y i
+  p_value : Polynomial.aeval a p.val = α
+  q_value : Polynomial.aeval a q.val = α
 
 structure SubfieldCaWitnessData
     (domain : ι ↪ F) (k : ℕ) (δ : NNReal) (B : Subfield F)
@@ -85,7 +85,7 @@ structure SubfieldCaWitnessData
 omit [Fintype F] [DecidableEq F] in
 private theorem exists_not_mem_proper_subfield (B : Subfield F) (hB : B < ⊤) :
     ∃ a : F, a ∉ B := by
-  obtain ⟨a, _ha_top, ha_not⟩ := IsConcreteLE.exists_of_lt hB
+  obtain ⟨a, _ha_top, ha_not⟩ := exists_mem_notMem_of_lt hB
   exact ⟨a, ha_not⟩
 
 omit [Fintype F] [DecidableEq F] in
@@ -251,17 +251,17 @@ noncomputable def subfield_ca_pair_fiber_to_witness
   letI := Fintype.ofFinite B
   intro z
   have hz :
-      subfield_ca_event B domainB k a S z.1.1 z.1.2 ∧
-        subfield_ca_event B domainB k a T z.1.1 z.1.2 := by
+      subfield_ca_event B domainB k a S z.val.1 z.val.2 ∧
+        subfield_ca_event B domainB k a T z.val.1 z.val.2 := by
     simpa only [subfield_ca_pair_event_fiber, Finset.mem_filter,
-      Finset.mem_univ, true_and] using z.2
+      Finset.mem_univ, true_and] using z.property
   let p : Polynomial B := Classical.choose hz.1
   let q : Polynomial B := Classical.choose hz.2
   have hp := Classical.choose_spec hz.1
   have hq := Classical.choose_spec hz.2
   exact
-    { y := z.1.1
-      α := z.1.2
+    { y := z.val.1
+      α := z.val.2
       p := ⟨p, Polynomial.mem_degreeLT.mpr hp.1⟩
       q := ⟨q, Polynomial.mem_degreeLT.mpr hq.1⟩
       p_agree := hp.2.1
@@ -280,7 +280,7 @@ theorem subfield_ca_pair_fiber_to_witness_injective
   intro z w hzw
   have hcoords := congrArg
     (fun u : SubfieldCaPairWitness B domainB k a S T => (u.y, u.α)) hzw
-  change (z.1.1, z.1.2) = (w.1.1, w.1.2) at hcoords
+  change (z.val.1, z.val.2) = (w.val.1, w.val.2) at hcoords
   apply Subtype.ext
   exact hcoords
 
@@ -686,15 +686,15 @@ omit [Fintype F] [DecidableEq F] in
 private theorem subfield_ca_divisible_degree_lt_mul_mem
     (B : Subfield F) (H : Polynomial B) (hH : H.Monic) (k : ℕ)
     (q : Polynomial.degreeLT B (k - H.natDegree)) :
-    H * q.1 ∈ Polynomial.degreeLT B k := by
+    H * q.val ∈ Polynomial.degreeLT B k := by
   rw [Polynomial.mem_degreeLT]
-  by_cases hq0 : (q.1 : Polynomial B) = 0
+  by_cases hq0 : (q.val : Polynomial B) = 0
   · simp only [hq0, mul_zero, Polynomial.degree_zero]
     exact WithBot.bot_lt_coe _
-  · have hqnat : (q.1 : Polynomial B).natDegree < k - H.natDegree :=
+  · have hqnat : (q.val : Polynomial B).natDegree < k - H.natDegree :=
       (Polynomial.natDegree_lt_iff_degree_lt hq0).2
-        (Polynomial.mem_degreeLT.mp q.2)
-    have hprod0 : H * q.1 ≠ 0 := mul_ne_zero hH.ne_zero hq0
+        (Polynomial.mem_degreeLT.mp q.property)
+    have hprod0 : H * q.val ≠ 0 := mul_ne_zero hH.ne_zero hq0
     apply (Polynomial.natDegree_lt_iff_degree_lt hprod0).1
     rw [hH.natDegree_mul' hq0]
     omega
@@ -702,11 +702,11 @@ private theorem subfield_ca_divisible_degree_lt_mul_mem
 omit [Fintype F] [DecidableEq F] in
 private theorem subfield_ca_divisible_degree_lt_quotient_mem
     (B : Subfield F) (H : Polynomial B) (hH : H.Monic) (k : ℕ)
-    (r : Polynomial.degreeLT B k) (hr : H ∣ (r.1 : Polynomial B)) :
-    Polynomial.divByMonic r.1 H ∈
+    (r : Polynomial.degreeLT B k) (hr : H ∣ (r.val : Polynomial B)) :
+    Polynomial.divByMonic r.val H ∈
       Polynomial.degreeLT B (k - H.natDegree) := by
   rw [Polynomial.mem_degreeLT]
-  by_cases hr0 : (r.1 : Polynomial B) = 0
+  by_cases hr0 : (r.val : Polynomial B) = 0
   · simp only [hr0, Polynomial.zero_divByMonic, Polynomial.degree_zero]
     exact WithBot.bot_lt_coe _
   · obtain ⟨q, hq⟩ := hr
@@ -714,14 +714,14 @@ private theorem subfield_ca_divisible_degree_lt_quotient_mem
       intro hzero
       apply hr0
       rw [hq, hzero, mul_zero]
-    have hrnat : (r.1 : Polynomial B).natDegree < k :=
+    have hrnat : (r.val : Polynomial B).natDegree < k :=
       (Polynomial.natDegree_lt_iff_degree_lt hr0).2
-        (Polynomial.mem_degreeLT.mp r.2)
+        (Polynomial.mem_degreeLT.mp r.property)
     have hqnat : q.natDegree < k - H.natDegree := by
       have hprod := hH.natDegree_mul' hq0
       rw [← hq] at hprod
       omega
-    have hdiv : Polynomial.divByMonic r.1 H = q := by
+    have hdiv : Polynomial.divByMonic r.val H = q := by
       rw [hq]
       exact Polynomial.mul_divByMonic_cancel_left q hH
     rw [hdiv]
@@ -731,8 +731,8 @@ private noncomputable def subfield_ca_divisible_degree_lt_quotient
     (B : Subfield F) (H : Polynomial B) (hH : H.Monic) (k : ℕ) :
     subfield_ca_divisible_degree_lt B k H →
       Polynomial.degreeLT B (k - H.natDegree) :=
-  fun r => ⟨Polynomial.divByMonic r.1.1 H,
-    subfield_ca_divisible_degree_lt_quotient_mem B H hH k r.1 r.2⟩
+  fun r => ⟨Polynomial.divByMonic r.val.val H,
+    subfield_ca_divisible_degree_lt_quotient_mem B H hH k r.val r.property⟩
 
 omit [Fintype F] [DecidableEq F] in
 private theorem subfield_ca_divisible_degree_lt_quotient_injective
@@ -740,11 +740,11 @@ private theorem subfield_ca_divisible_degree_lt_quotient_injective
     Function.Injective
       (subfield_ca_divisible_degree_lt_quotient B H hH k) := by
   intro r s hrs
-  have hdiv : Polynomial.divByMonic r.1.1 H =
-      Polynomial.divByMonic s.1.1 H :=
-    congrArg (fun z => (z.1 : Polynomial B)) hrs
-  obtain ⟨qr, hqr⟩ := r.2
-  obtain ⟨qs, hqs⟩ := s.2
+  have hdiv : Polynomial.divByMonic r.val.val H =
+      Polynomial.divByMonic s.val.val H :=
+    congrArg (fun z => (z.val : Polynomial B)) hrs
+  obtain ⟨qr, hqr⟩ := r.property
+  obtain ⟨qs, hqs⟩ := s.property
   rw [hqr, hqs, Polynomial.mul_divByMonic_cancel_left qr hH,
     Polynomial.mul_divByMonic_cancel_left qs hH] at hdiv
   apply Subtype.ext
@@ -760,10 +760,10 @@ theorem subfield_ca_divisible_degree_lt_card_le
   have hsurj : Function.Surjective
       (subfield_ca_divisible_degree_lt_quotient B H hH k) := by
     intro q
-    refine ⟨⟨⟨H * q.1, subfield_ca_divisible_degree_lt_mul_mem B H hH k q⟩,
-      dvd_mul_right H q.1⟩, ?_⟩
+    refine ⟨⟨⟨H * q.val, subfield_ca_divisible_degree_lt_mul_mem B H hH k q⟩,
+      dvd_mul_right H q.val⟩, ?_⟩
     apply Subtype.ext
-    exact Polynomial.mul_divByMonic_cancel_left q.1 hH
+    exact Polynomial.mul_divByMonic_cancel_left q.val hH
   rw [Nat.card_congr (Equiv.ofBijective _
     ⟨subfield_ca_divisible_degree_lt_quotient_injective B H hH k, hsurj⟩)]
   exact (subfield_ca_degree_lt_card B (k - H.natDegree)).le
@@ -948,8 +948,8 @@ private theorem subfield_ca_event_fiber_card
   let φ : Polynomial.degreeLT B k × (S → B) → (ι → B) × F :=
     fun z =>
       (fun i => if hi : i ∈ S then z.2 ⟨i, hi⟩
-        else z.1.1.eval (domainB i),
-       Polynomial.aeval a z.1.1)
+        else z.1.val.eval (domainB i),
+       Polynomial.aeval a z.1.val)
   have hcard :
       (Finset.univ : Finset (Polynomial.degreeLT B k × (S → B))).card =
         (subfield_ca_event_fiber B domainB k a S).card := by
@@ -957,16 +957,16 @@ private theorem subfield_ca_event_fiber_card
     · intro z _hz
       rw [subfield_ca_event_fiber, Finset.mem_filter]
       refine ⟨Finset.mem_univ _, ?_⟩
-      refine ⟨z.1.1, Polynomial.mem_degreeLT.mp z.1.2, ?_, rfl⟩
+      refine ⟨z.1.val, Polynomial.mem_degreeLT.mp z.1.property, ?_, rfl⟩
       intro i hi
       simp only [φ, hi, ↓reduceDIte]
     · intro z₁ _hz₁ z₂ _hz₂ heq
       have hy : (φ z₁).1 = (φ z₂).1 := congrArg Prod.fst heq
-      have hp : z₁.1.1 = z₂.1.1 := by
+      have hp : z₁.1.val = z₂.1.val := by
         apply subfield_ca_interpolant_unique B domainB k f hkf S hS (φ z₁).1
-          z₁.1.1 z₂.1.1
-          (Polynomial.mem_degreeLT.mp z₁.1.2)
-          (Polynomial.mem_degreeLT.mp z₂.1.2)
+          z₁.1.val z₂.1.val
+          (Polynomial.mem_degreeLT.mp z₁.1.property)
+          (Polynomial.mem_degreeLT.mp z₂.1.property)
         · intro i hi
           simp only [φ, hi, ↓reduceDIte]
         · intro i hi
@@ -1117,14 +1117,14 @@ noncomputable def subfield_ca_pair_witness_to_parameters
   classical
   intro w
   let r : Polynomial.degreeLT B k :=
-    ⟨w.p.1 - w.q.1, by
+    ⟨w.p.val - w.q.val, by
       rw [Polynomial.mem_degreeLT]
-      exact lt_of_le_of_lt (Polynomial.degree_sub_le w.p.1 w.q.1)
-        (max_lt (Polynomial.mem_degreeLT.mp w.p.2)
-          (Polynomial.mem_degreeLT.mp w.q.2))⟩
+      exact lt_of_le_of_lt (Polynomial.degree_sub_le w.p.val w.q.val)
+        (max_lt (Polynomial.mem_degreeLT.mp w.p.property)
+          (Polynomial.mem_degreeLT.mp w.q.property))⟩
   refine ⟨w.q, ⟨r, ?_⟩, fun i => w.y i⟩
   exact subfield_ca_collision_divisor_dvd_sub B domainB a ha S T
-    w.y w.α w.p.1 w.q.1 w.p_agree w.q_agree w.p_value w.q_value
+    w.y w.α w.p.val w.q.val w.p_agree w.q_agree w.p_value w.q_value
 
 omit [Fintype F] [DecidableEq F] in
 noncomputable def subfield_ca_pair_fiber_to_parameters

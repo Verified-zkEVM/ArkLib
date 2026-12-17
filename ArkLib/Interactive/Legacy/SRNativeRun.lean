@@ -63,7 +63,7 @@ private theorem simulate_nativeVerify (V : _root_.Verifier emptySpec.{0, 0} Stmt
     (table : QueryImpl LegacySpec Id) (stmt : StmtIn) (path : Path Tree) :
     simulateQ (nativeFixed table)
       (simulateQ QueryImpl.verifierWithCoins ((embedSaltedVerifier Salt V).verify stmt
-        (fixedView table stmt path).1).run.withQueryLog) =
+        (fixedView table stmt path).val).run.withQueryLog) =
       pure ((V.verify stmt ((srPathMessages pSpec path.2).transcriptOfTable (stmt, path.1)
         table)).run.runEmpty, []) := by
   change simulateQ (nativeFixed table) (simulateQ QueryImpl.verifierWithCoins

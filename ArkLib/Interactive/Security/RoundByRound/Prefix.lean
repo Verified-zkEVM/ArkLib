@@ -102,7 +102,7 @@ def PartialTranscriptAt.mapMoves {roles' : PFunctor.Lens P rolePoly0}
     PartialTranscriptAt roles pathPrefix → PartialTranscriptAt roles' pathPrefix
   | _, _, .root _, _ => ⟨⟩
   | _, _, .down (a := a) _ tail, history =>
-    (⟨⟨g.map a history.1.1, (g.branch a history.1.1).trans history.1.2⟩,
+    (⟨⟨g.map a history.1.val, (g.branch a history.1.val).trans history.1.property⟩,
       PartialTranscriptAt.mapMoves g tail history.2⟩ :
       {y : Move roles' a // roles'.toFunB a y = _} × PartialTranscriptAt roles' tail)
 

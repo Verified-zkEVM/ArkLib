@@ -90,6 +90,6 @@ theorem zeroKnowledge_emptyProofType :
   have (q : ℕ ⊕ Bool) : Nonempty ((unifSpec + worldSpec).Range q) := by
     cases q <;> infer_instance
   obtain ⟨chosen, _⟩ := OracleComp.support_nonempty adv.choose
-  exact chosen.1.1.2.elim
+  exact chosen.1.val.2.elim
 
 end Interactive.Tests.NARGZeroKnowledge

@@ -21,7 +21,7 @@ counterpart of the upper bounds in `ArkLib.Data.MvPolynomial.WeightedDegree`.
 * `filterSupport p` keeps exactly the monomials whose exponents satisfy `p`, and
   `weightedTruncation w m` is the special case keeping the monomials of weight below `m`.
 
-The main result, `weightedTruncation_bind₁_weightedTruncation`, says that truncation commutes
+The main result, `weightedTruncation_aeval_weightedTruncation`, says that truncation commutes
 with a substitution that does not lower weights: if every generator image `f i` has all of its
 monomials of `v`-weight at least `w i`, then truncating the input below `w`-weight `m` does not
 change the output truncated below `v`-weight `m`. No hypothesis on the coefficient ring is
@@ -29,12 +29,12 @@ needed.
 
 ## Main statements
 
-* `bind₁_mem_restrictWeightedOrder`: substitution preserves weighted-order lower bounds.
+* `aeval_mem_restrictWeightedOrder`: substitution preserves weighted-order lower bounds.
 * `pow_dvd_eval₂Hom_of_mem_restrictWeightedOrder`: evaluating a polynomial of weighted order at
   least `m` at values `g i` divisible by `t ^ (w i)` gives a value divisible by `t ^ m`.
 * `weightedTruncation_eq_zero_iff`: a truncation vanishes exactly on the corresponding
   weighted-order submodule.
-* `weightedTruncation_bind₁_weightedTruncation`: truncation commutes with weight-nondecreasing
+* `weightedTruncation_aeval_weightedTruncation`: truncation commutes with weight-nondecreasing
   substitution.
 
 Parts of this file are adapted, with permission, from Kai Zhe Zheng's `kz99/rs-ld-mca`
@@ -129,14 +129,14 @@ theorem prod_mem_restrictWeightedOrder {ι : Type*} {w : σ → ℕ} (s : Finset
 /-- Substitution preserves weighted-order lower bounds: if the image of each source variable `i`
 has all of its monomials of `v`-weight at least `w i`, then a polynomial of `w`-order at least
 `m` is sent to a polynomial of `v`-order at least `m`. -/
-theorem bind₁_mem_restrictWeightedOrder {w : σ → ℕ} {v : τ → ℕ} {m : ℕ}
+theorem aeval_mem_restrictWeightedOrder {w : σ → ℕ} {v : τ → ℕ} {m : ℕ}
     {f : σ → MvPolynomial τ R} {p : MvPolynomial σ R}
     (hf : ∀ i, f i ∈ restrictWeightedOrder (R := R) v (w i))
     (hp : p ∈ restrictWeightedOrder (R := R) w m) :
-    bind₁ f p ∈ restrictWeightedOrder (R := R) v m := by
+    aeval f p ∈ restrictWeightedOrder (R := R) v m := by
   rw [p.as_sum, map_sum]
   refine Submodule.sum_mem _ fun e he => ?_
-  rw [bind₁_monomial, ← smul_eq_C_mul]
+  rw [aeval_monomial, algebraMap_eq, Finsupp.prod, ← smul_eq_C_mul]
   refine Submodule.smul_mem _ _
     (restrictWeightedOrder_anti v (mem_restrictWeightedOrder.mp hp e he) ?_)
   have hprod := prod_mem_restrictWeightedOrder (R := R) (w := v) e.support
@@ -239,12 +239,12 @@ theorem weightedTruncation_eq_zero_iff (w : σ → ℕ) (m : ℕ) (F : MvPolynom
 variable `i` has `v`-order at least `w i`, then the monomials of `w`-weight at least `m` in the
 input contribute only monomials of `v`-weight at least `m` to the output, so they may be
 discarded before substituting. -/
-theorem weightedTruncation_bind₁_weightedTruncation {w : σ → ℕ} {v : τ → ℕ}
+theorem weightedTruncation_aeval_weightedTruncation {w : σ → ℕ} {v : τ → ℕ}
     {f : σ → MvPolynomial τ R}
     (hf : ∀ i, f i ∈ restrictWeightedOrder (R := R) v (w i)) (m : ℕ)
     (F : MvPolynomial σ R) :
-    weightedTruncation (R := R) v m (bind₁ f (weightedTruncation (R := R) w m F)) =
-      weightedTruncation (R := R) v m (bind₁ f F) := by
+    weightedTruncation (R := R) v m (aeval f (weightedTruncation (R := R) w m F)) =
+      weightedTruncation (R := R) v m (aeval f F) := by
   obtain ⟨H, hH, hsplit⟩ : ∃ H ∈ restrictWeightedOrder (R := R) w m,
       weightedTruncation (R := R) w m F + H = F := by
     refine ⟨_, mem_restrictWeightedOrder.mpr fun e he => ?_,
@@ -254,6 +254,6 @@ theorem weightedTruncation_bind₁_weightedTruncation {w : σ → ℕ} {v : τ �
     exact he (by simp [Nat.lt_of_not_le hlt])
   conv_rhs => rw [← hsplit]
   rw [map_add, map_add, (weightedTruncation_eq_zero_iff v m _).mpr
-    (bind₁_mem_restrictWeightedOrder hf hH), add_zero]
+    (aeval_mem_restrictWeightedOrder hf hH), add_zero]
 
 end MvPolynomial

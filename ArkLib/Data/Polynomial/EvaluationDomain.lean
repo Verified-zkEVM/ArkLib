@@ -292,7 +292,7 @@ def interpolateLT (D : EvaluationDomain F n) (v : Fin n → F) : CPolynomial.Deg
 /-- The polynomial of `interpolateLT D v` is the executable interpolant `interpolate D v`. -/
 @[simp]
 theorem val_interpolateLT (D : EvaluationDomain F n) (v : Fin n → F) :
-    (interpolateLT D v).1 = interpolate D v :=
+    (interpolateLT D v).val = interpolate D v :=
   (CPolynomial.DegreeLT.val_castLE _ _).trans (CPolynomial.DegreeLT.val_interpolate _ _ _ _)
 
 end EvaluationDomain.Computable

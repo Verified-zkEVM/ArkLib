@@ -254,13 +254,13 @@ variable {N N' : ℕ} {P : _root_.ProtocolSpec N} {P' : _root_.ProtocolSpec N'}
 when the rounds and the messages correspond and so do the queries of the rest of the chains. -/
 theorem queryMsgNode_heq (j : Fin N) (j' : Fin N') {rest rest' : OracleProtocolSpec}
     (hrest : rest = rest')
-    (recur : (path : Path rest) → (i : P.MessageIdx) → j.val < i.1.val →
+    (recur : (path : Path rest) → (i : P.MessageIdx) → j.val < i.val.val →
       (q : (O i).Query) → OracleComp (oracleMessageSpec rest path) ((O i).Response q))
-    (recur' : (path : Path rest') → (i : P'.MessageIdx) → j'.val < i.1.val →
+    (recur' : (path : Path rest') → (i : P'.MessageIdx) → j'.val < i.val.val →
       (q : (O' i).Query) → OracleComp (oracleMessageSpec rest' path) ((O' i).Response q))
     (hT : P.«Type» j = P'.«Type» j') (hO : ∀ h h', HEq (O ⟨j, h⟩) (O' ⟨j', h'⟩))
-    (i : P.MessageIdx) (i' : P'.MessageIdx) (hii : i.1.val = j.val ↔ i'.1.val = j'.val)
-    (hTi : P.«Type» i.1 = P'.«Type» i'.1) (hOi : HEq (O i) (O' i'))
+    (i : P.MessageIdx) (i' : P'.MessageIdx) (hii : i.val.val = j.val ↔ i'.val.val = j'.val)
+    (hTi : P.«Type» i.val = P'.«Type» i'.val) (hOi : HEq (O i) (O' i'))
     (hrec : ∀ path path', HEq path path' → ∀ hi hi' q q', HEq q q' →
       HEq (recur path i hi q) (recur' path' i' hi' q')) :
     ∀ (d d' : Direction) (hd : P.dir j = d) (hd' : P'.dir j' = d'), d = d' →
@@ -273,7 +273,7 @@ theorem queryMsgNode_heq (j : Fin N) (j' : Fin N') {rest rest' : OracleProtocolS
     have hpos : oraclePos P j .P_to_V hd = oraclePos P' j' .P_to_V hd' :=
       oracle_congr hT (hO hd hd')
     have hr := heq_path_liftBind hpos hrest hp
-    by_cases hij : i.1.val = j.val
+    by_cases hij : i.val.val = j.val
     · have hij' := hii.mp hij
       obtain ⟨⟨iv, hiv⟩, i2⟩ := i
       obtain ⟨⟨iv', hiv'⟩, i2'⟩ := i'
@@ -283,18 +283,18 @@ theorem queryMsgNode_heq (j : Fin N) (j' : Fin N') {rest rest' : OracleProtocolS
       subst hij hij'
       simp only [queryMsgNode, ↓reduceDIte]
       exact heq_query_root hT (hO hd hd') hrest hr hq
-    · have hij' : ¬ i'.1.val = j'.val := fun h => hij (hii.mpr h)
+    · have hij' : ¬ i'.val.val = j'.val := fun h => hij (hii.mpr h)
       simp only [queryMsgNode, hij, hij', ↓reduceDIte]
       exact heq_simulateQ_liftRight hT (hO hd hd') hrest hr (response_eq hTi hOi hq)
         (hrec path path' hr _ _ q q' hq)
 
 /-- Routing a message query at the node of its own round is the query to that node's message. -/
 theorem queryMsgNode_heq_root (j : Fin N) (rest : OracleProtocolSpec)
-    (recur : (path : Path rest) → (i : P.MessageIdx) → j.val < i.1.val →
+    (recur : (path : Path rest) → (i : P.MessageIdx) → j.val < i.val.val →
       (q : (O i).Query) → OracleComp (oracleMessageSpec rest path) ((O i).Response q))
     (d : Direction) (hd : P.dir j = d) (hdP : d = .P_to_V)
     (path : Path (FreeM.liftBind (oraclePos P j d hd) fun _ => rest)) (i : P.MessageIdx)
-    (hij : i.1 = j) (hi : j.val ≤ i.1.val) (q : (O i).Query) {X : Type} {I : OracleInterface X}
+    (hij : i.val = j) (hi : j.val ≤ i.val.val) (q : (O i).Query) {X : Type} {I : OracleInterface X}
     {t : OracleProtocolSpec} {r : Path t} {q' : I.Query} (hX : P.«Type» j = X)
     (hI : ∀ h, HEq (O ⟨j, h⟩) I) (ht : rest = t) (hr : HEq path.2 r) (hq : HEq q q') :
     HEq (queryMsgNode j rest recur d hd path i hi q)
@@ -312,11 +312,11 @@ theorem queryMsgNode_heq_root (j : Fin N) (rest : OracleProtocolSpec)
 /-- Routing a message query at the node of an earlier message round routes it in the rest of the
 chain, lifted past the node's message. -/
 theorem queryMsgNode_heq_liftRight (j : Fin N) (rest : OracleProtocolSpec)
-    (recur : (path : Path rest) → (i : P.MessageIdx) → j.val < i.1.val →
+    (recur : (path : Path rest) → (i : P.MessageIdx) → j.val < i.val.val →
       (q : (O i).Query) → OracleComp (oracleMessageSpec rest path) ((O i).Response q))
     (d : Direction) (hd : P.dir j = d) (hdP : d = .P_to_V)
     (path : Path (FreeM.liftBind (oraclePos P j d hd) fun _ => rest)) (i : P.MessageIdx)
-    (hij : i.1.val ≠ j.val) (hi : j.val ≤ i.1.val) (q : (O i).Query) {X : Type}
+    (hij : i.val.val ≠ j.val) (hi : j.val ≤ i.val.val) (q : (O i).Query) {X : Type}
     {I : OracleInterface X} {t : OracleProtocolSpec} {r : Path t} {α : Type}
     {x : OracleComp (oracleMessageSpec t r) α} (hX : P.«Type» j = X)
     (hI : ∀ h, HEq (O ⟨j, h⟩) I) (ht : rest = t) (hr : HEq path.2 r) (hα : (O i).Response q = α)
@@ -332,11 +332,11 @@ theorem queryMsgNode_heq_liftRight (j : Fin N) (rest : OracleProtocolSpec)
 
 /-- Routing a message query at a challenge node routes it in the rest of the chain. -/
 theorem queryMsgNode_heq_challenge (j : Fin N) (rest : OracleProtocolSpec)
-    (recur : (path : Path rest) → (i : P.MessageIdx) → j.val < i.1.val →
+    (recur : (path : Path rest) → (i : P.MessageIdx) → j.val < i.val.val →
       (q : (O i).Query) → OracleComp (oracleMessageSpec rest path) ((O i).Response q))
     (d : Direction) (hd : P.dir j = d) (hdV : d = .V_to_P)
     (path : Path (FreeM.liftBind (oraclePos P j d hd) fun _ => rest)) (i : P.MessageIdx)
-    (hi : j.val ≤ i.1.val) (q : (O i).Query) (hlt : j.val < i.1.val) :
+    (hi : j.val ≤ i.val.val) (q : (O i).Query) (hlt : j.val < i.val.val) :
     HEq (queryMsgNode j rest recur d hd path i hi q) (recur path.2 i hlt q) := by
   subst hdV
   rfl
@@ -345,7 +345,7 @@ theorem queryMsgNode_heq_challenge (j : Fin N) (rest : OracleProtocolSpec)
 theorem queryMsg_congr_len (k : ℕ) {m m' : ℕ} (hm : m = m') (h : k + m = N) (h' : k + m' = N)
     (path : Path (oracleSuffix P k m h)) (path' : Path (oracleSuffix P k m' h')) (hp : HEq path
       path')
-    (i : P.MessageIdx) (hi : k ≤ i.1.val) (q : (O i).Query) :
+    (i : P.MessageIdx) (hi : k ≤ i.val.val) (q : (O i).Query) :
     HEq (queryMsg k m h path i hi q) (queryMsg k m' h' path' i hi q) := by
   subst hm; cases eq_of_heq hp; rfl
 
@@ -360,19 +360,19 @@ routing within the chain of `B` selects. -/
 theorem queryMsg_append_natAdd : ∀ (k m : ℕ) (h : a + k + m = a + b) (h' : k + m = b)
     (path : Path (oracleSuffix (A ++ₚ B) (a + k) m h))
     (path' : Path (oracleSuffix B k m h')) (_ : HEq path path') (i : B.MessageIdx)
-    (hi : a + k ≤ (MessageIdx.inr (pSpec₁ := A) i).1.val) (hi' : k ≤ i.1.val)
+    (hi : a + k ≤ (MessageIdx.inr (pSpec₁ := A) i).val.val) (hi' : k ≤ i.val.val)
     (q : OracleInterface.Query ((A ++ₚ B).Message (MessageIdx.inr i))) (q' : (OB i).Query)
     (_ : HEq q q'),
     HEq (queryMsg (pSpec := A ++ₚ B) (a + k) m h path (MessageIdx.inr i) hi q)
       (queryMsg (pSpec := B) k m h' path' i hi' q')
-  | k, 0, _, h', _, _, _, i, _, hi', _, _, _ => absurd i.1.isLt (by omega)
+  | k, 0, _, h', _, _, _, i, _, hi', _, _, _ => absurd i.val.isLt (by omega)
   | k, m + 1, h, h', path, path', hp, i, hi, hi', q, q', hq =>
     queryMsgNode_heq (P := A ++ₚ B) (P' := B) ⟨a + k, by omega⟩ ⟨k, by omega⟩
       (chain_natAdd _ _ (oracleRound_append_natAdd A B) (k + 1) m (by omega) (by omega)) _ _
       (Fin.vappend_right _ _ ⟨k, by omega⟩)
       (fun _ h' => (message_interface_inr (pSpec₁ := A) ⟨⟨k, by omega⟩, h'⟩).symm)
       (MessageIdx.inr i) i (by simp [MessageIdx.inr])
-      (Fin.vappend_right _ _ i.1) (message_interface_inr i).symm
+      (Fin.vappend_right _ _ i.val) (message_interface_inr i).symm
       (fun path path' hp hi hi' q q' hq =>
         queryMsg_append_natAdd (k + 1) m (by omega) (by omega) path path' hp i hi hi' q q' hq)
       _ _ rfl rfl (Fin.vappend_right _ _ ⟨k, by omega⟩) path path' hp hi hi' q q' hq

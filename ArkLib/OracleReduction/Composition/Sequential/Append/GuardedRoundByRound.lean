@@ -509,19 +509,19 @@ to the first component's, so its probability is bounded by the first component's
 theorem KnowledgeStateFunction.appendGuarded_extractionFailure_inl {ε₁ : pSpec₁.ChallengeIdx → ℝ≥0}
     (h₁ : V₁.rbrKnowledgeSoundnessWith init impl rel₁ rel₂ WitMid₁ E₁ K₁ ε₁)
     (i : pSpec₁.ChallengeIdx) (stmt : Stmt₁)
-    (tr : (pSpec₁ ++ₚ pSpec₂).Transcript (ChallengeIdx.inl i).1.castSucc) :
+    (tr : (pSpec₁ ++ₚ pSpec₂).Transcript (ChallengeIdx.inl i).val.castSucc) :
     Pr{let c ← $ᵗ ((pSpec₁ ++ₚ pSpec₂).Challenge (ChallengeIdx.inl i))}[
       rbrExtractionFailureEvent (K₁.appendGuarded G₁ K₂).toFun (E₁.append E₂ G₁.out)
         (ChallengeIdx.inl i) stmt tr c] ≤ ε₁ i := by
   calc
     _ ≤ Pr{let c ← $ᵗ ((pSpec₁ ++ₚ pSpec₂).Challenge (ChallengeIdx.inl i))}[
-          rbrExtractionFailureEvent K₁.toFun E₁ i stmt (tr.fstUpTo i.1.castSucc le_rfl)
+          rbrExtractionFailureEvent K₁.toFun E₁ i stmt (tr.fstUpTo i.val.castSucc le_rfl)
             (_root_.cast (challenge_append_inl i) c)] := by
       refine prEvent_mono _ _ _ fun c ⟨w, hnot, hsucc⟩ => ⟨_, fun h => hnot ?_,
-        (appendGuardedToFun_succ_castAdd G₁ K₁ K₂ i.1 stmt tr c w).mp hsucc⟩
-      exact appendGuardedToFun_castSucc_castAdd G₁ K₁ K₂ i.1 stmt tr c w h
+        (appendGuardedToFun_succ_castAdd G₁ K₁ K₂ i.val stmt tr c w).mp hsucc⟩
+      exact appendGuardedToFun_castSucc_castAdd G₁ K₁ K₂ i.val stmt tr c w h
     _ = Pr{let c ← $ᵗ (pSpec₁.Challenge i)}[
-          rbrExtractionFailureEvent K₁.toFun E₁ i stmt (tr.fstUpTo i.1.castSucc le_rfl) c] := by
+          rbrExtractionFailureEvent K₁.toFun E₁ i stmt (tr.fstUpTo i.val.castSucc le_rfl) c] := by
       rw [← uniformSample_challenge_append_inl (pSpec₂ := pSpec₂) i, prEvent_map]
     _ ≤ ε₁ i := h₁ stmt i _
 
@@ -532,7 +532,7 @@ seam challenge the implication goes through `appendGuarded_seam`. -/
 theorem KnowledgeStateFunction.appendGuarded_extractionFailure_inr {ε₂ : pSpec₂.ChallengeIdx → ℝ≥0}
     (h₂ : V₂.rbrKnowledgeSoundnessWith init impl rel₂ rel₃ WitMid₂ E₂ K₂ ε₂)
     (i : pSpec₂.ChallengeIdx) (stmt : Stmt₁)
-    (tr : (pSpec₁ ++ₚ pSpec₂).Transcript (ChallengeIdx.inr i).1.castSucc) :
+    (tr : (pSpec₁ ++ₚ pSpec₂).Transcript (ChallengeIdx.inr i).val.castSucc) :
     Pr{let c ← $ᵗ ((pSpec₁ ++ₚ pSpec₂).Challenge (ChallengeIdx.inr i))}[
       rbrExtractionFailureEvent (K₁.appendGuarded G₁ K₂).toFun (E₁.append E₂ G₁.out)
         (ChallengeIdx.inr i) stmt tr c] ≤ ε₂ i := by
@@ -540,15 +540,15 @@ theorem KnowledgeStateFunction.appendGuarded_extractionFailure_inr {ε₂ : pSpe
     _ ≤ Pr{let c ← $ᵗ ((pSpec₁ ++ₚ pSpec₂).Challenge (ChallengeIdx.inr i))}[
           rbrExtractionFailureEvent K₂.toFun E₂ i
             (G₁.out stmt (tr.fstUpTo (Fin.last m) (Nat.le_add_right _ _)))
-            (tr.sndUpTo i.1.castSucc le_rfl) (_root_.cast (challenge_append_inr i) c)] := by
+            (tr.sndUpTo i.val.castSucc le_rfl) (_root_.cast (challenge_append_inr i) c)] := by
       refine prEvent_mono _ _ _ fun c ⟨w, hnot, hsucc⟩ => ?_
-      obtain ⟨hc, hsucc⟩ := (appendGuardedToFun_succ_natAdd G₁ K₁ K₂ i.1 stmt tr c w).mp hsucc
-      exact ⟨_, fun h => hnot (appendGuardedToFun_castSucc_natAdd G₁ K₁ K₂ i.1 stmt tr c w hc h),
+      obtain ⟨hc, hsucc⟩ := (appendGuardedToFun_succ_natAdd G₁ K₁ K₂ i.val stmt tr c w).mp hsucc
+      exact ⟨_, fun h => hnot (appendGuardedToFun_castSucc_natAdd G₁ K₁ K₂ i.val stmt tr c w hc h),
         hsucc⟩
     _ = Pr{let c ← $ᵗ (pSpec₂.Challenge i)}[
           rbrExtractionFailureEvent K₂.toFun E₂ i
             (G₁.out stmt (tr.fstUpTo (Fin.last m) (Nat.le_add_right _ _)))
-            (tr.sndUpTo i.1.castSucc le_rfl) c] := by
+            (tr.sndUpTo i.val.castSucc le_rfl) c] := by
       rw [← uniformSample_challenge_append_inr (pSpec₁ := pSpec₁) i, prEvent_map]
     _ ≤ ε₂ i := h₂ _ i _
 

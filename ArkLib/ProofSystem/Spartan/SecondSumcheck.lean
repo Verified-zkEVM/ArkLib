@@ -444,12 +444,12 @@ def batchedSummand : Summand R 2 where
   Stmt k := R1CS.Statement R pp.toSizeR1CS × (R1CS.MatrixIdx → R) ×
     {pre : List R // pre.length + k = pp.ℓ_n}
   Oracle _ := (matrixOracle R pp 0).sum (witnessOracle R pp)
-  poly s o := ⟨batchedPoly s.2.1 s.2.2.1 o.1 (R1CS.𝕫 s.1 o.2) _ s.2.2.2,
+  poly s o := ⟨batchedPoly s.2.1 s.2.2.val o.1 (R1CS.𝕫 s.1 o.2) _ s.2.2.property,
     degreeOf_batchedPoly_le _ _ _ _ _ _⟩
-  fixStmt r s := (s.1, s.2.1, ⟨s.2.2.1 ++ [r], length_append_singleton_add _ r s.2.2.2⟩)
+  fixStmt r s := (s.1, s.2.1, ⟨s.2.2.val ++ [r], length_append_singleton_add _ r s.2.2.property⟩)
   fixOracle _ := OracleMap.id _
   poly_fix r s o :=
-    (partialEvalFirst_batchedPoly s.2.1 s.2.2.1 o.1 (R1CS.𝕫 s.1 o.2) _ r s.2.2.2).symm
+    (partialEvalFirst_batchedPoly s.2.1 s.2.2.val o.1 (R1CS.𝕫 s.1 o.2) _ r s.2.2.property).symm
 
 /-- **The handoff of the oracles.** At every arity, the oracles of the second summand are the final
 oracles of Spartan's first stage: the matrix tables restricted to the row point and the witness
@@ -466,7 +466,7 @@ public input and the coefficients. -/
 theorem batchedSummand_fixStmt {k : ℕ} (r : R) (x : R1CS.Statement R pp.toSizeR1CS)
     (ρ : R1CS.MatrixIdx → R) (pre : {pre : List R // pre.length + (k + 1) = pp.ℓ_n}) :
     (batchedSummand R pp).fixStmt r (x, ρ, pre) =
-      (x, ρ, ⟨pre.1 ++ [r], length_append_singleton_add _ r pre.2⟩) :=
+      (x, ρ, ⟨pre.val ++ [r], length_append_singleton_add _ r pre.property⟩) :=
   rfl
 
 /-- **The statement after every column variable is fixed**, to `r 0`, …, `r (k - 1)` in this
@@ -475,14 +475,15 @@ coefficients stay. -/
 theorem fixStmts_batchedSummand {k : ℕ} (r : Fin k → R) (x : R1CS.Statement R pp.toSizeR1CS)
     (ρ : R1CS.MatrixIdx → R) (pre : {pre : List R // pre.length + k = pp.ℓ_n}) :
     (batchedSummand R pp).fixStmts r (x, ρ, pre) =
-      (x, ρ, ⟨pre.1 ++ List.ofFn r, by rw [List.length_append, List.length_ofFn]; omega⟩) := by
+      (x, ρ, ⟨pre.val ++ List.ofFn r, by rw [List.length_append, List.length_ofFn]; omega⟩) := by
   induction k with
   | zero =>
     obtain ⟨pre, h⟩ := pre
     simp only [List.ofFn_zero, List.append_nil]
     rfl
   | succ k ih =>
-    refine (ih (Fin.tail r) (pre := ⟨pre.1 ++ [r 0], length_append_singleton_add _ _ pre.2⟩)).trans
+    refine (ih (Fin.tail r) (pre := ⟨pre.val ++ [r 0],
+      length_append_singleton_add _ _ pre.property⟩)).trans
       ?_
     simp only [List.ofFn_succ, List.append_assoc, List.singleton_append]
     rfl
@@ -616,13 +617,13 @@ theorem mem_language_zero_batchedSummand_iff (t : R) (x : R1CS.Statement R pp.to
     (ρ : R1CS.MatrixIdx → R) (pre : {pre : List R // pre.length + 0 = pp.ℓ_n})
     (P : MatrixTables R pp 0) (w : R1CS.Witness R pp.toSizeR1CS) :
     ((t, (x, ρ, pre)), (P, w)) ∈ (batchedSummand R pp).language ![0, 1] 0 ↔
-      terminalValue pp x ρ (columnPoint pre.1 Fin.elim0)
-        (fun i => (matrixOracle R pp 0).answer P (i, Fin.elim0, columnPoint pre.1 Fin.elim0))
+      terminalValue pp x ρ (columnPoint pre.val Fin.elim0)
+        (fun i => (matrixOracle R pp 0).answer P (i, Fin.elim0, columnPoint pre.val Fin.elim0))
         ((witnessOracle R pp).answer w
-          (Realization.witnessPoint pp (columnPoint pre.1 Fin.elim0))) = t := by
+          (Realization.witnessPoint pp (columnPoint pre.val Fin.elim0))) = t := by
   refine ((batchedSummand R pp).mem_language_zero ![0, 1] t (x, ρ, pre) (P, w)).trans ?_
   rw [terminalValue, assignmentEval_witnessOracle_answer]
-  exact Eq.congr_left (eval_batchedPoly_zero ρ pre.1 P (R1CS.𝕫 x w) pre.2 _)
+  exact Eq.congr_left (eval_batchedPoly_zero ρ pre.val P (R1CS.𝕫 x w) pre.property _)
 
 /-- **The final claim for the tables of an index.** Let the matrix tables be those of `M`
 restricted to the row point `r_x`, and let `r_y = columnPoint pre.1 Fin.elim0`. With no column
@@ -636,15 +637,15 @@ theorem mem_language_zero_batchedSummand_encodeMatrices_iff (t : R)
     (r_x : Fin pp.ℓ_m → R) :
     ((t, (x, ρ, pre)), (restrictOracle R pp r_x).f (encodeMatrices M, w)) ∈
         (batchedSummand R pp).language ![0, 1] 0 ↔
-      (batchedValue ρ fun i => MvPolynomial.eval (columnPoint pre.1 Fin.elim0)
+      (batchedValue ρ fun i => MvPolynomial.eval (columnPoint pre.val Fin.elim0)
         (MvPolynomial.eval (MvPolynomial.C ∘ r_x) (M i).toMLE)) *
-        MvPolynomial.eval (columnPoint pre.1 Fin.elim0) (MvPolynomial.MLE' (R1CS.𝕫 x w)) = t := by
+        MvPolynomial.eval (columnPoint pre.val Fin.elim0) (MvPolynomial.MLE' (R1CS.𝕫 x w)) = t := by
   have ho : (restrictOracle R pp r_x).f (encodeMatrices M, w) =
       (((restrictOracle R pp r_x).f (encodeMatrices M, w)).1, w) :=
     Prod.ext rfl (restrictOracle_snd _ _)
   rw [ho]
   refine ((batchedSummand R pp).mem_language_zero ![0, 1] t (x, ρ, pre) (_, w)).trans
-    (Eq.congr_left ((eval_batchedPoly_zero ρ pre.1 _ (R1CS.𝕫 x w) pre.2 _).trans ?_))
+    (Eq.congr_left ((eval_batchedPoly_zero ρ pre.val _ (R1CS.𝕫 x w) pre.property _).trans ?_))
   exact congrArg (· * _) (congrArg (batchedValue ρ) (funext fun i =>
     matrixOracle_answer_restrictOracle_encodeMatrices M w r_x i _ _))
 
@@ -738,7 +739,7 @@ queries. It returns `terminalValue` of the answers, which is the constant summan
 against the target. -/
 def batchedFinalEval : (batchedSummand R pp).FinalEval where
   eval s :=
-    let r_y : Fin pp.ℓ_n → R := columnPoint s.2.2.1 Fin.elim0
+    let r_y : Fin pp.ℓ_n → R := columnPoint s.2.2.val Fin.elim0
     show Choreo.VerifierComp (.base ((matrixOracle R pp 0).sum (witnessOracle R pp))) R from do
     let a ← Choreo.VerifierComp.query
       (c₀ := .base ((matrixOracle R pp 0).sum (witnessOracle R pp)))
@@ -758,12 +759,12 @@ def batchedFinalEval : (batchedSummand R pp).FinalEval where
     obtain ⟨x, ρ, pre⟩ := s
     obtain ⟨P, w⟩ := o
     refine Prod.ext rfl ?_
-    change terminalValue pp x ρ (columnPoint pre.1 Fin.elim0)
-        (fun i => (matrixOracle R pp 0).answer P (i, Fin.elim0, columnPoint pre.1 Fin.elim0))
+    change terminalValue pp x ρ (columnPoint pre.val Fin.elim0)
+        (fun i => (matrixOracle R pp 0).answer P (i, Fin.elim0, columnPoint pre.val Fin.elim0))
         ((witnessOracle R pp).answer w
-          (Realization.witnessPoint pp (columnPoint pre.1 Fin.elim0))) =
-      (batchedPoly ρ pre.1 P (R1CS.𝕫 x w) 0 pre.2).eval Fin.elim0
+          (Realization.witnessPoint pp (columnPoint pre.val Fin.elim0))) =
+      (batchedPoly ρ pre.val P (R1CS.𝕫 x w) 0 pre.property).eval Fin.elim0
     rw [terminalValue, assignmentEval_witnessOracle_answer]
-    exact (eval_batchedPoly_zero ρ pre.1 P (R1CS.𝕫 x w) pre.2 _).symm
+    exact (eval_batchedPoly_zero ρ pre.val P (R1CS.𝕫 x w) pre.property _).symm
 
 end Spartan

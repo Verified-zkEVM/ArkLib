@@ -146,7 +146,7 @@ than `N` whose value at `ω ^ i`, for `i < N`, is the ratio prefix product
 `∏ j < i, num(ω ^ j) / den(ω ^ j)` (`CyclicAccumulator.Computable.honestAccumulator`). -/
 def honestAccumulator (G : GrandProduct F Stmt In dN dQ) (ω : F) (hω : IsPrimitiveRoot ω N)
     (s : Stmt) (o : In.Data) : CPolynomial.DegreeLT F N :=
-  ⟨Computable.honestAccumulator ω hω (G.num s o).1 (G.den s o).1,
+  ⟨Computable.honestAccumulator ω hω (G.num s o).val (G.den s o).val,
     Computable.honestAccumulator_mem_degreeLT ω hω _ _⟩
 
 /-- The Mathlib view of the executable honest accumulator is the mathematical honest
@@ -154,8 +154,9 @@ accumulator `CyclicAccumulator.honestAccumulator` of the Mathlib views of `num` 
 @[simp]
 theorem honestAccumulator_toPoly (G : GrandProduct F Stmt In dN dQ) (ω : F)
     (hω : IsPrimitiveRoot ω N) (s : Stmt) (o : In.Data) :
-    (G.honestAccumulator ω hω s o).1.toPoly =
-      (CyclicAccumulator.honestAccumulator ω hω (G.num s o).1.toPoly (G.den s o).1.toPoly).val :=
+    (G.honestAccumulator ω hω s o).val.toPoly =
+      (CyclicAccumulator.honestAccumulator ω hω (G.num s o).val.toPoly
+        (G.den s o).val.toPoly).val :=
   Computable.honestAccumulator_toPoly ω hω _ _
 
 variable (G : GrandProduct F Stmt In dN dQ)
@@ -165,13 +166,13 @@ variable (G : GrandProduct F Stmt In dN dQ)
 the same product over the finite set `H`: `∏ x ∈ H, num(x) = ∏ x ∈ H, den(x)`. -/
 def inLanguage (H : Finset F) : Set (Stmt × In.Data) :=
   {q | q ∈ G.frame ∧
-    ∏ x ∈ H, (G.num q.1 q.2).1.toPoly.eval x = ∏ x ∈ H, (G.den q.1 q.2).1.toPoly.eval x}
+    ∏ x ∈ H, (G.num q.1 q.2).val.toPoly.eval x = ∏ x ∈ H, (G.den q.1 q.2).val.toPoly.eval x}
 
 /-- A claim lies in `G.inLanguage H` exactly when it lies in the frame and the executable
 numerator and denominator have the same product over `H`. -/
 theorem mem_inLanguage (H : Finset F) (s : Stmt) (o : In.Data) :
     (s, o) ∈ G.inLanguage H ↔
-      (s, o) ∈ G.frame ∧ ∏ x ∈ H, (G.num s o).1.eval x = ∏ x ∈ H, (G.den s o).1.eval x := by
+      (s, o) ∈ G.frame ∧ ∏ x ∈ H, (G.num s o).val.eval x = ∏ x ∈ H, (G.den s o).val.eval x := by
   simp only [inLanguage, Set.mem_ofPred_eq, CPolynomial.eval_toPoly]
 
 /-- **The honest input claims of the grand product on `H`**: the claims of `G.inLanguage H` whose
@@ -180,7 +181,7 @@ denominator is nonzero at every point of `H`. When `0 < N` and `H` is the `N`-th
 stage is perfectly complete (`grandProduct_perfectlyComplete`). In a protocol, the stage
 before the grand product makes the denominators nonzero outside a bad event at its challenge. -/
 def honestInLanguage (H : Finset F) : Set (Stmt × In.Data) :=
-  {q | q ∈ G.inLanguage H ∧ ∀ x ∈ H, (G.den q.1 q.2).1.toPoly.eval x ≠ 0}
+  {q | q ∈ G.inLanguage H ∧ ∀ x ∈ H, (G.den q.1 q.2).val.toPoly.eval x ≠ 0}
 
 /-- **The output claims of the grand product on `H`.** A claim is a statement `s` with oracle data
 `(o, Z)`, where `Z` is the accumulator, an oracle of degree less than `N`. It lies in the language
@@ -190,17 +191,18 @@ normalization `Z(1) = 1` is part of the claim: the recurrence alone holds for `Z
 def outLanguage (ω : F) (N : ℕ) (H : Finset F) :
     Set (Stmt × (In.sum (OracleBundle.of (CPolynomial.DegreeLT F N)
       CPolynomial.DegreeLT.instOracleInterface)).Data) :=
-  {q | (q.1, q.2.1) ∈ G.frame ∧ q.2.2.1.toPoly.eval 1 = 1 ∧
-    ZeroOn H (recurrenceResidual ω (G.num q.1 q.2.1).1.toPoly (G.den q.1 q.2.1).1.toPoly
-      q.2.2.1.toPoly)}
+  {q | (q.1, q.2.1) ∈ G.frame ∧ q.2.2.val.toPoly.eval 1 = 1 ∧
+    ZeroOn H (recurrenceResidual ω (G.num q.1 q.2.1).val.toPoly (G.den q.1 q.2.1).val.toPoly
+      q.2.2.val.toPoly)}
 
 /-- A claim `(s, (o, Z))` lies in `G.outLanguage ω N H` exactly when `(s, o)` lies in the frame,
 `Z(1) = 1`, and the recurrence residual `Z(ωX) · den - Z · num` vanishes on `H`. -/
 theorem mem_outLanguage (ω : F) (H : Finset F) (s : Stmt) (o : In.Data)
     (Z : CPolynomial.DegreeLT F N) :
     (s, (o, Z)) ∈ G.outLanguage ω N H ↔
-      (s, o) ∈ G.frame ∧ Z.1.toPoly.eval 1 = 1 ∧
-        ZeroOn H (recurrenceResidual ω (G.num s o).1.toPoly (G.den s o).1.toPoly Z.1.toPoly) :=
+      (s, o) ∈ G.frame ∧ Z.val.toPoly.eval 1 = 1 ∧
+        ZeroOn H (recurrenceResidual ω (G.num s o).val.toPoly (G.den s o).val.toPoly
+          Z.val.toPoly) :=
   Iff.rfl
 
 /-- **The honest accumulator gives an output claim.** Let `0 < N`. On a claim of

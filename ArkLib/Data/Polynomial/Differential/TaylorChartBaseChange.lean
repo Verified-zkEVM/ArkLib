@@ -340,10 +340,10 @@ theorem finite_solutions_card_le_sq_totalJetDegree_of_agreement
     simpa only [Finset.card_univ, Fintype.card_fin] using
       (((hagreement P).mp (haccepts P hP)).2.trans (Finset.card_filter_le _ _))
   let toRoot : {P // P ∈ S} → BoundedSolution Q (k - 1) := fun P ↦
-    ⟨⟨P.1, by
+    ⟨⟨P.val, by
       rw [Polynomial.mem_degreeLT]
       simpa [Nat.sub_add_cancel hk] using
-        ((hagreement P.1).mp (haccepts P.1 P.2)).1⟩, hsol P.1 P.2⟩
+        ((hagreement P.val).mp (haccepts P.val P.property)).1⟩, hsol P.val P.property⟩
   let roots : Finset (BoundedSolution Q (k - 1)) := S.attach.image toRoot
   have htoRoot : Function.Injective toRoot := by
     intro left right heq
@@ -356,7 +356,7 @@ theorem finite_solutions_card_le_sq_totalJetDegree_of_agreement
     intro solution hsolution
     change solution ∈ S.attach.image toRoot at hsolution
     rcases Finset.mem_image.mp hsolution with ⟨source, _hsource, rfl⟩
-    exact haccepts source.1 source.2
+    exact haccepts source.val source.property
   let R : ℚ :=
     ((n * (1 + 2 * K * (ν - 1)) : ℕ) : ℚ) / ((A - k + 1 : ℕ) : ℚ)
   have hR : 0 ≤ R := by unfold R; positivity

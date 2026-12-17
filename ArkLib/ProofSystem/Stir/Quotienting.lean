@@ -150,7 +150,7 @@ noncomputable def unquotient (S : Finset F) (Ans : S → F) (g : F[X]) : F[X] :=
 /-- On `S` the unquotiented polynomial takes the answer values, whatever `g` is. -/
 lemma eval_unquotient_of_mem (S : Finset F) (Ans : S → F) (g : F[X]) (s : S) :
     (unquotient S Ans g).eval (s : F) = Ans s := by
-  have hzero : (nodal S id).eval (s : F) = 0 := Lagrange.eval_nodal_at_node (v := id) s.2
+  have hzero : (nodal S id).eval (s : F) = 0 := Lagrange.eval_nodal_at_node (v := id) s.property
   simp [unquotient, hzero, eval_ansPoly_of_mem]
 
 /-- The unquotiented polynomial of a polynomial of degree less than `d - |S|` has degree less than

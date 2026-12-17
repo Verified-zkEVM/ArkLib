@@ -179,15 +179,15 @@ example : rejecting.soundness (pure false) impl ∅ Set.univ 0 := by
     · intro stmt tr _ _
       exact rejectingState.toFun_full stmt tr id
     · intro _ _ i
-      exact Fin.elim0 i.1
+      exact Fin.elim0 i.val
   simpa using rejectingGuard.soundness_of_rbrSoundness h
 
 /-- A concrete zero-round prover has Unit auxiliary data and an actual output witness. -/
 def zeroProver : Prover oracle Unit Unit Unit Unit zero where
   PrvState := fun _ => Unit
   input := fun _ => ()
-  sendMessage := fun i => Fin.elim0 i.1
-  receiveChallenge := fun i => Fin.elim0 i.1
+  sendMessage := fun i => Fin.elim0 i.val
+  receiveChallenge := fun i => Fin.elim0 i.val
   output := fun _ => do
     let _ ← (query (spec := oracle) true : OracleComp oracle Bool)
     pure ((), ())
@@ -225,7 +225,7 @@ example : rejecting.knowledgeSoundnessWith (pure false) impl
     (∅ : Set (Unit × Empty)) (∅ : Set (Unit × Empty)) emptyExtractor.foldExtractor 0 := by
   have h : rejecting.rbrKnowledgeSoundnessWith (pure false) impl
       (∅ : Set (Unit × Empty)) (∅ : Set (Unit × Empty)) (fun _ => Empty)
-      emptyExtractor emptyKnowledgeState (fun _ => 0) := fun _ i => Fin.elim0 i.1
+      emptyExtractor emptyKnowledgeState (fun _ => 0) := fun _ i => Fin.elim0 i.val
   simpa using rejectingGuard.knowledgeSoundnessWith_of_rbrKnowledgeSoundnessWith
     emptyKnowledgeState h
 

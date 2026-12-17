@@ -69,9 +69,9 @@ def ChallengeIdx (pSpec : ProtocolSpec n) :=
   {i : Fin n // pSpec.dir i = Direction.V_to_P}
 
 instance {pSpec : ProtocolSpec n} : CoeHead (MessageIdx pSpec) (Fin n) where
-  coe := fun i => i.1
+  coe := fun i => i.val
 instance {pSpec : ProtocolSpec n} : CoeHead (ChallengeIdx pSpec) (Fin n) where
-  coe := fun i => i.1
+  coe := fun i => i.val
 
 /-- The type of the `i`-th message in a protocol specification.
 
@@ -348,13 +348,13 @@ variable {pSpec : ProtocolSpec n}
 
 /-- The prefix ending immediately after the last prover message; zero when there are none. -/
 def proverMessageEnd (pSpec : ProtocolSpec n) : Fin (n + 1) :=
-  Finset.univ.sup (fun j : pSpec.MessageIdx => j.1.succ)
+  ⟨Finset.univ.sup fun j : pSpec.MessageIdx => j.val.val + 1,
+    (Finset.sup_lt_iff n.succ_pos).2 fun j _ => Nat.succ_lt_succ j.val.isLt⟩
 
 /-- Every prover message belongs to the prefix ending at `proverMessageEnd`. -/
 theorem message_lt_proverMessageEnd (pSpec : ProtocolSpec n) (j : pSpec.MessageIdx) :
-    j.1.val < (proverMessageEnd pSpec).val := by
-  have h := Finset.le_sup (f := fun j : pSpec.MessageIdx => j.1.succ) (Finset.mem_univ j)
-  exact Nat.lt_of_succ_le h
+    j.val.val < (proverMessageEnd pSpec).val :=
+  Finset.le_sup (f := fun j : pSpec.MessageIdx => j.val.val + 1) (Finset.mem_univ j)
 
 namespace MessagesUpTo
 
@@ -367,8 +367,8 @@ def take (j : Fin (k + 1)) (messages : MessagesUpTo k pSpec) :
 
 /-- View a prefix containing every prover message as the full message tuple. -/
 def completeMessages (i : Fin (n + 1)) (messages : pSpec.MessagesUpTo i)
-    (h : ∀ j : pSpec.MessageIdx, j.1.val < i.val) : pSpec.Messages :=
-  fun j => messages ⟨⟨j.1.val, h j⟩, j.2⟩
+    (h : ∀ j : pSpec.MessageIdx, j.val.val < i.val) : pSpec.Messages :=
+  fun j => messages ⟨⟨j.val.val, h j⟩, j.property⟩
 
 end MessagesUpTo
 
@@ -464,7 +464,7 @@ def extend {k : Fin n} (messages : MessagesUpTo k.castSucc pSpec)
 
 instance [inst : ∀ i, DecidableEq (pSpec.Message i)] {k : Fin (n + 1)} :
     DecidableEq (MessagesUpTo k pSpec) :=
-  @Fintype.decidablePiFintype _ _ (fun i => inst ⟨i.1.castLE (by omega), i.property⟩) _
+  @Fintype.decidablePiFintype _ _ (fun i => inst ⟨i.val.castLE (by omega), i.property⟩) _
 
 end MessagesUpTo
 
@@ -522,18 +522,18 @@ def extend {k : Fin n} (challenges : ChallengesUpTo k.castSucc pSpec)
 /-- Read the challenge at the final round of a nonempty challenge prefix. -/
 def last {k : Fin n} (cs : ChallengesUpTo k.succ pSpec) (h : pSpec.dir k = .V_to_P) :
     pSpec.Challenge ⟨k, h⟩ :=
-  cs ⟨Fin.last k.1, by
-    have hlast : (Fin.last k.1).castLE (by omega) = k := by ext; rfl
-    change pSpec.dir ((Fin.last k.1).castLE (by omega)) = .V_to_P
+  cs ⟨Fin.last k.val, by
+    have hlast : (Fin.last k.val).castLE (by omega) = k := by ext; rfl
+    change pSpec.dir ((Fin.last k.val).castLE (by omega)) = .V_to_P
     rw [hlast]
     exact h⟩
 
 /-- Read a globally indexed challenge from a prefix known to contain its round. -/
 def getAt {k : Fin (n + 1)} (cs : ChallengesUpTo k pSpec) (i : pSpec.ChallengeIdx)
-    (hi : i.1.1 < k.1) : pSpec.Challenge i :=
-  cs ⟨⟨i.1.1, hi⟩, by
-    change pSpec.dir i.1 = .V_to_P
-    exact i.2⟩
+    (hi : i.val.val < k.val) : pSpec.Challenge i :=
+  cs ⟨⟨i.val.val, hi⟩, by
+    change pSpec.dir i.val = .V_to_P
+    exact i.property⟩
 
 end ChallengesUpTo
 
@@ -724,7 +724,7 @@ def OracleMessageIdx := {i : pSpec.MessageIdx // (inst.oracleInterfaces i).isSom
 
 /-- The oracle interface instances for messages that are received as oracles -/
 instance {i : OracleMessageIdx pSpec} : OracleInterface (pSpec.Message i) :=
-  (inst.oracleInterfaces i).get i.2
+  (inst.oracleInterfaces i).get i.property
 
 /-- Subtype of `pSpec.MessageIdx` for messages that are received in full -/
 @[reducible, inline, specialize]
@@ -732,11 +732,11 @@ def PlainMessageIdx := {i : pSpec.MessageIdx // (inst.oracleInterfaces i).isNone
 
 /-- The type of messages that are received in full -/
 @[reducible, inline, specialize]
-def PlainMessage (i : pSpec.PlainMessageIdx) := pSpec.Message i.1
+def PlainMessage (i : pSpec.PlainMessageIdx) := pSpec.Message i.val
 
 /-- The type of messages that are received as oracles -/
 @[reducible, inline, specialize]
-def OracleMessage (i : pSpec.OracleMessageIdx) := pSpec.Message i.1
+def OracleMessage (i : pSpec.OracleMessageIdx) := pSpec.Message i.val
 
 def PlainMessages (pSpec : ProtocolSpec n) [OracleInterfaces pSpec] : Type :=
   ∀ i, pSpec.PlainMessage i
@@ -889,7 +889,7 @@ the point of deriving a new challenge. To be precise:
 @[reducible, inline, specialize]
 def challengeOracleInterfaceSR (StmtIn : Type) (pSpec : ProtocolSpec n) :
     ∀ i, OracleInterface (pSpec.Challenge i) := fun i =>
-  { Query := StmtIn × pSpec.MessagesUpTo i.1.castSucc
+  { Query := StmtIn × pSpec.MessagesUpTo i.val.castSucc
     spec := fun _ => pSpec.Challenge i
     answer := fun c _ => c }
 
@@ -918,7 +918,7 @@ instance instDecidableEqSRChallengeDomain {pSpec : ProtocolSpec n} {Statement : 
     [DecidableEq Statement] [∀ i, DecidableEq (pSpec.Message i)] :
     DecidableEq ((i : pSpec.ChallengeIdx) × (challengeOracleInterfaceSR Statement pSpec i).Query) :=
   inferInstanceAs (DecidableEq ((i : pSpec.ChallengeIdx) ×
-    (Statement × pSpec.MessagesUpTo i.1.castSucc)))
+    (Statement × pSpec.MessagesUpTo i.val.castSucc)))
 
 /-- Define the query implementation for the state-restoration / (slow) Fiat-Shamir oracle (returns a
     challenge given messages up to that point) in terms of `ProbComp`.
@@ -955,7 +955,7 @@ alias fsChallengeQueryImpl' := srChallengeQueryImpl'
 /-- Query one state-restoration / Fiat-Shamir challenge, with the dependent response type kept
 behind a named wrapper so clients need not unfold the oracle-interface encoding. -/
 def getChallengeSR {ι : Type} {oSpec : OracleSpec ι} {Statement : Type}
-    (i : pSpec.ChallengeIdx) (input : Statement × pSpec.MessagesUpTo i.1.castSucc) :
+    (i : pSpec.ChallengeIdx) (input : Statement × pSpec.MessagesUpTo i.val.castSucc) :
     OracleComp (oSpec + srVerifierMessageOracle Statement pSpec) (pSpec.Challenge i) :=
   query (spec := srVerifierMessageOracle Statement pSpec) ⟨i, input⟩
 
@@ -1048,7 +1048,7 @@ lemma Transcript.messagesBefore_concat {j : Fin n}
   funext q
   unfold messagesBefore
   change tr.concat x (Fin.castSucc
-    (⟨q.1.val, Nat.lt_of_lt_of_le q.1.isLt h⟩ : Fin j)) = _
+    (⟨q.val.val, Nat.lt_of_lt_of_le q.val.isLt h⟩ : Fin j)) = _
   rw [Transcript.concat_castSucc]
   rfl
 
@@ -1116,7 +1116,7 @@ lemma MessagesUpTo.transcriptOfTable_challenge {k : Fin (n + 1)}
     (h : pSpec.dir (i.castLE (by omega)) = .V_to_P) :
     messages.transcriptOfTable stmt f i =
       f ⟨⟨i.castLE (by omega), h⟩, stmt,
-        fun q => messages ⟨q.1.castLE (by simp), q.2⟩⟩ := by
+        fun q => messages ⟨q.val.castLE (by simp), q.property⟩⟩ := by
   unfold transcriptOfTable Transcript.ofMessagesChallenges
   split <;> rename_i hd
   · exact absurd (h.symm.trans hd) (by decide)
@@ -1151,7 +1151,7 @@ lemma MessagesUpTo.transcriptOfTable_concat {j : Fin n}
       unfold MessagesUpTo.concat MessagesUpTo.concat'
       dsimp only
       erw [Fin.dconcat_castSucc (i :=
-        (⟨q.1.val, Nat.lt_trans (show q.1.val < i.val from q.1.isLt) i.isLt⟩ : Fin j))]
+        (⟨q.val.val, Nat.lt_trans (show q.val.val < i.val from q.val.isLt) i.isLt⟩ : Fin j))]
       rfl
 
 /-- A challenge round appends precisely the answer stored at its current prefix. -/
@@ -1185,7 +1185,7 @@ lemma MessagesUpTo.transcriptOfTable_extend {j : Fin n}
       unfold MessagesUpTo.extend MessagesUpTo.concat'
       dsimp only
       erw [Fin.dconcat_castSucc (i :=
-        (⟨q.1.val, Nat.lt_trans (show q.1.val < i.val from q.1.isLt) i.isLt⟩ : Fin j))]
+        (⟨q.val.val, Nat.lt_trans (show q.val.val < i.val from q.val.isLt) i.isLt⟩ : Fin j))]
       rfl
 
 /-- Regard a complete message prefix as the full message function. -/

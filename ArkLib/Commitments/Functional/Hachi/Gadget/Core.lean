@@ -480,13 +480,13 @@ This is the shared computational core of the two decompositions the reduction us
 def gadgetDecomposeFun {rows digits : Nat} (digit : R → Fin digits → R)
     (x : PolyVec (Rq Φ) rows) : PolyVec (Rq Φ) (rows * digits) :=
   fun j => Rq.ofFinCoeff Φ Φ.φ.natDegree
-    (fun k => digit ((x (finProdFinEquiv.symm j).1).1.coeff k) (finProdFinEquiv.symm j).2)
+    (fun k => digit ((x (finProdFinEquiv.symm j).1).val.coeff k) (finProdFinEquiv.symm j).2)
 
 /-- Value of `gadgetDecomposeFun` at the flattened index `finProdFinEquiv (i, e)`. -/
 theorem gadgetDecomposeFun_apply {rows digits : Nat} (digit : R → Fin digits → R)
     (x : PolyVec (Rq Φ) rows) (i : Fin rows) (e : Fin digits) :
     gadgetDecomposeFun Φ digit x (finProdFinEquiv (i, e))
-      = Rq.ofFinCoeff Φ Φ.φ.natDegree (fun k => digit ((x i).1.coeff k) e) := by
+      = Rq.ofFinCoeff Φ Φ.φ.natDegree (fun k => digit ((x i).val.coeff k) e) := by
   unfold gadgetDecomposeFun
   simp only [Equiv.symm_apply_apply]
 
@@ -498,7 +498,7 @@ conditional on shortness for a `BoundedDigitDecomposition`
 theorem gadgetDecomposeFun_gadgetMul_eq {rows digits : Nat}
     (digit : R → Fin digits → R) (x : PolyVec (Rq Φ) rows)
     (hrec : ∀ (i : Fin rows) (k : ℕ), k < Φ.φ.natDegree →
-      ∑ e : Fin digits, base ^ (e : ℕ) * digit ((x i).1.coeff k) e = (x i).1.coeff k) :
+      ∑ e : Fin digits, base ^ (e : ℕ) * digit ((x i).val.coeff k) e = (x i).val.coeff k) :
     gadgetMul Φ base (gadgetDecomposeFun Φ digit x) = x := by
   funext i
   rw [gadgetMul_apply Φ base]
@@ -512,16 +512,16 @@ theorem gadgetDecomposeFun_gadgetMul_eq {rows digits : Nat}
       Rq.coeff_eq_zero_of_natDegree_le Φ _ (not_lt.mp hk)]
   have hsum : (∑ e : Fin digits,
         Rq.constRq Φ (base ^ (e : ℕ)) * Rq.ofFinCoeff Φ Φ.φ.natDegree
-          (fun k' => digit ((x i).1.coeff k') e)).1.coeff k
+          (fun k' => digit ((x i).val.coeff k') e)).val.coeff k
       = ∑ e : Fin digits,
         (Rq.constRq Φ (base ^ (e : ℕ)) * Rq.ofFinCoeff Φ Φ.φ.natDegree
-          (fun k' => digit ((x i).1.coeff k') e)).1.coeff k := by
+          (fun k' => digit ((x i).val.coeff k') e)).val.coeff k := by
     rw [← Rq.coeffHom_apply Φ k, map_sum]
     simp only [Rq.coeffHom_apply]
   have hterm : ∀ e : Fin digits,
       (Rq.constRq Φ (base ^ (e : ℕ)) * Rq.ofFinCoeff Φ Φ.φ.natDegree
-          (fun k' => digit ((x i).1.coeff k') e)).1.coeff k
-        = base ^ (e : ℕ) * (if k < Φ.φ.natDegree then digit ((x i).1.coeff k) e else 0) := by
+          (fun k' => digit ((x i).val.coeff k') e)).val.coeff k
+        = base ^ (e : ℕ) * (if k < Φ.φ.natDegree then digit ((x i).val.coeff k) e else 0) := by
     intro e
     rw [Rq.constRq_mul_coeff Φ (Nat.one_le_of_lt hk),
       Rq.ofFinCoeff_coeff Φ _ (Rq.phi_natDegree_le_degree Φ)]
@@ -540,7 +540,7 @@ theorem gadgetDecompose_lawful {rows digits : Nat}
     (dd : DigitDecomposition base digits) :
     IsLawfulGadgetDecomposition Φ base (gadgetDecompose Φ dd (rows := rows)) := fun x =>
   gadgetDecomposeFun_gadgetMul_eq Φ dd.digit x
-    (fun i k _ => dd.reconstruct ((x i).1.coeff k))
+    (fun i k _ => dd.reconstruct ((x i).val.coeff k))
 
 /-! ## The bounded gadget decomposition `J⁻¹` on short inputs
 
@@ -571,10 +571,10 @@ theorem boundedGadgetDecompose_gadgetMul_eq
     (bdd : BoundedDigitDecomposition base digits bound) {rows : Nat}
     (x : PolyVec (Rq Φ) rows)
     (hx : ∀ (i : Fin rows) (k : ℕ), k < Φ.φ.natDegree →
-      ((x i).1.coeff k).valMinAbs.natAbs ≤ bound) :
+      ((x i).val.coeff k).valMinAbs.natAbs ≤ bound) :
     gadgetMul Φ base (bdd.gadgetDecompose Φ x) = x :=
   gadgetDecomposeFun_gadgetMul_eq Φ bdd.digit x
-    (fun i k hk => bdd.reconstruct_of_bound ((x i).1.coeff k) (hx i k hk))
+    (fun i k hk => bdd.reconstruct_of_bound ((x i).val.coeff k) (hx i k hk))
 
 end BoundedGadget
 

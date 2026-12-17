@@ -82,7 +82,7 @@ theorem exists_nonzero_weightedSupport_interpolant (hd : 0 < d) (hD : 0 < D)
   obtain ⟨v, hv0, hv⟩ := LinearMap.exists_ne_zero_map_eq_zero_of_finrank_range_lt
     ((finrank_weightedSupportGlobalConstraint_le (m := m) hd hD centers received).trans_lt
       (by simpa [finrank_weightedSupportSpace_eq_card hD] using hdim))
-  exact ⟨v.1, fun h => hv0 (Subtype.ext h), v.2, fun i => congrFun hv i⟩
+  exact ⟨v.val, fun h => hv0 (Subtype.ext h), v.property, fun i => congrFun hv i⟩
 
 /-- Under the hypotheses of `exists_nonzero_weightedSupport_interpolant`, and `d < D`,
 `L ≤ m A` and `L ≤ D M`, the nonzero interpolant lies in `exactInterpolationSpace F D A d m M W`.

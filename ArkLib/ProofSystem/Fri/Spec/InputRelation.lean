@@ -47,25 +47,25 @@ theorem mem_inputRelation_of_relHammingDist_le
     (stmt : Statement F (0 : Fin (k + 1)) × ∀ j, OracleStatement s ω 0 j)
     (p : Witness F s d (0 : Fin (k + 2)))
     (hclose : (Code.relHammingDist (fun z ↦ initialOracle s stmt (initialQuery z))
-      (fun z ↦ p.1.eval (ω z)) : ℝ) ≤ δ) :
+      (fun z ↦ p.val.eval (ω z)) : ℝ) ≤ δ) :
     (stmt, p) ∈ inputRelation k s d δ := by
   let e := (ω.subdomain 0).equivToFinset
   have he (z : Fin (2 ^ n)) : e z = initialQuery z := by
     apply Subtype.ext
     simp [e, initialQuery, CosetFftDomain.subdomain_zero_eq_self]
   have hdist : Code.relHammingDist ((initialOracle s stmt) ∘ e)
-      ((fun x : (ω.subdomain 0).toFinset ↦ p.1.eval x.val) ∘ e) =
-      Code.relHammingDist (initialOracle s stmt) (fun x ↦ p.1.eval x.val) :=
+      ((fun x : (ω.subdomain 0).toFinset ↦ p.val.eval x.val) ∘ e) =
+      Code.relHammingDist (initialOracle s stmt) (fun x ↦ p.val.eval x.val) :=
     Code.relHammingDist_comp_equiv e _ _
   have hf : initialOracle s stmt ∘ e = (fun z ↦ initialOracle s stmt (initialQuery z)) :=
     funext (fun z ↦ congrArg (initialOracle s stmt) (he z))
-  have hp : (fun x : (ω.subdomain 0).toFinset ↦ p.1.eval x.val) ∘ e =
-      (fun z ↦ p.1.eval (ω z)) := by
+  have hp : (fun x : (ω.subdomain 0).toFinset ↦ p.val.eval x.val) ∘ e =
+      (fun z ↦ p.val.eval (ω z)) := by
     funext z
     rw [Function.comp_apply, he]
     rfl
-  have hprox : Code.relHammingDist (initialOracle s stmt) (fun x ↦ p.1.eval x.val) ≤ δ := by
-    have h : (Code.relHammingDist (initialOracle s stmt) (fun x ↦ p.1.eval x.val) : ℝ) ≤ δ := by
+  have hprox : Code.relHammingDist (initialOracle s stmt) (fun x ↦ p.val.eval x.val) ≤ δ := by
+    have h : (Code.relHammingDist (initialOracle s stmt) (fun x ↦ p.val.eval x.val) : ℝ) ≤ δ := by
       rw [← hdist, hf, hp]
       exact hclose
     exact_mod_cast h
@@ -79,23 +79,23 @@ theorem relHammingDist_le_of_mem_inputRelation
     (p : Witness F s d (0 : Fin (k + 2)))
     (hmem : (stmt, p) ∈ inputRelation k s d δ) :
     (Code.relHammingDist (fun z ↦ initialOracle s stmt (initialQuery z))
-      (fun z ↦ p.1.eval (ω z)) : ℝ) ≤ δ := by
+      (fun z ↦ p.val.eval (ω z)) : ℝ) ≤ δ := by
   let e := (ω.subdomain 0).equivToFinset
   have he (z : Fin (2 ^ n)) : e z = initialQuery z := by
     apply Subtype.ext
     simp [e, initialQuery, CosetFftDomain.subdomain_zero_eq_self]
   have hdist : Code.relHammingDist ((initialOracle s stmt) ∘ e)
-      ((fun x : (ω.subdomain 0).toFinset ↦ p.1.eval x.val) ∘ e) =
-      Code.relHammingDist (initialOracle s stmt) (fun x ↦ p.1.eval x.val) :=
+      ((fun x : (ω.subdomain 0).toFinset ↦ p.val.eval x.val) ∘ e) =
+      Code.relHammingDist (initialOracle s stmt) (fun x ↦ p.val.eval x.val) :=
     Code.relHammingDist_comp_equiv e _ _
   have hf : initialOracle s stmt ∘ e = (fun z ↦ initialOracle s stmt (initialQuery z)) :=
     funext (fun z ↦ congrArg (initialOracle s stmt) (he z))
-  have hp : (fun x : (ω.subdomain 0).toFinset ↦ p.1.eval x.val) ∘ e =
-      (fun z ↦ p.1.eval (ω z)) := by
+  have hp : (fun x : (ω.subdomain 0).toFinset ↦ p.val.eval x.val) ∘ e =
+      (fun z ↦ p.val.eval (ω z)) := by
     funext z
     rw [Function.comp_apply, he]
     rfl
-  have hprox : Code.relHammingDist (initialOracle s stmt) (fun x ↦ p.1.eval x.val) ≤ δ := by
+  have hprox : Code.relHammingDist (initialOracle s stmt) (fun x ↦ p.val.eval x.val) ≤ δ := by
     cases k <;> exact hmem
   rw [← hdist, hf, hp] at hprox
   exact_mod_cast hprox

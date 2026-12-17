@@ -823,8 +823,8 @@ private theorem rsAgreementSpace_filter_card_small_proof
   let e :
       {w : ι → F // w ∈ rsAgreementSpace domain k E} ≃
         ↥(rsAgreementSpace domain k E) :=
-    { toFun := fun w => ⟨w.1, w.2⟩
-      invFun := fun w => ⟨w.1, w.2⟩
+    { toFun := fun w => ⟨w.val, w.property⟩
+      invFun := fun w => ⟨w.val, w.property⟩
       left_inv := by intro w; rfl
       right_inv := by intro w; rfl }
   calc

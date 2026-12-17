@@ -90,12 +90,12 @@ def srBudgetedProgram
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ)) (stmt : StmtIn)
     (path : Path protocol) (view : TranscriptAt plainRoles protocol path) :
     BudgetedProgram (fun x : SRExtractor.ProgramInput ambient StmtIn protocol WitOut stmt path =>
-      (decode stmt view.1 (cast (congrArg (WitOut stmt) view.2.symm) x.1)).bind
-        (M.extractAlong stmt view.1)) (Kind → ℕ) :=
-  (((M.stages.programAlong stmt view.1).optionBind fun _ => Nat.zero_le _).comp
-    (decodeProgram stmt view.1)).contramap
+      (decode stmt view.val (cast (congrArg (WitOut stmt) view.property.symm) x.1)).bind
+        (M.extractAlong stmt view.val)) (Kind → ℕ) :=
+  (((M.stages.programAlong stmt view.val).optionBind fun _ => Nat.zero_le _).comp
+    (decodeProgram stmt view.val)).contramap
     fun x : SRExtractor.ProgramInput ambient StmtIn protocol WitOut stmt path =>
-      cast (congrArg (WitOut stmt) view.2.symm) x.1
+      cast (congrArg (WitOut stmt) view.property.symm) x.1
 
 /-- The program of the completed-view extractor of `M` (`srBudgetedProgram`). -/
 def srProgram
@@ -113,7 +113,7 @@ theorem srBudgetedProgram_budget
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ)) (stmt : StmtIn)
     (path : Path protocol) (view : TranscriptAt plainRoles protocol path) :
     (M.srBudgetedProgram (ambient := ambient) decodeProgram stmt path view).budget =
-      (decodeProgram stmt view.1).budget + (M.stages.programAlong stmt view.1).budget :=
+      (decodeProgram stmt view.val).budget + (M.stages.programAlong stmt view.val).budget :=
   rfl
 
 /-- The completed-view extractor of `M` returns the run of its program
@@ -143,10 +143,10 @@ theorem srProgram_costAtMost
     (M.srProgram (ambient := ambient) decodeProgram stmt path view).CostAtMost
       (decodeBound stmt + (leafBound + moves • stepBound + rootBound)) :=
   (M.srBudgetedProgram decodeProgram stmt path view).costAtMost.mono
-    (add_le_add (hdecode stmt view.1)
-      ((M.stages.programAlong_budget_le budget stmt view.1).trans
+    (add_le_add (hdecode stmt view.val)
+      ((M.stages.programAlong_budget_le budget stmt view.val).trans
         (add_le_add
-          (add_le_add le_rfl (nsmul_le_nsmul_left (fun _ => Nat.zero_le _) (hmoves view.1)))
+          (add_le_add le_rfl (nsmul_le_nsmul_left (fun _ => Nat.zero_le _) (hmoves view.val)))
           le_rfl)))
 
 end MeasuredKnowledgeStateFunction

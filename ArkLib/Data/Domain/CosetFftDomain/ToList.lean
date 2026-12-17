@@ -41,7 +41,7 @@ noncomputable def toList (ω : D) : List (toFinset ω) :=
 
 omit [AddCommGroup ι] [Field F] [CosetFftDomainClass D ι F] in
 lemma toList_eq_finset_toList {ω : D} :
-    (toList ω).map (fun x ↦ x.1) = (toFinset ω).toList := by
+    (toList ω).map (fun x ↦ x.val) = (toFinset ω).toList := by
   exact Finset.toListWithProof_eq_toList
 
 end CosetFftDomainClass

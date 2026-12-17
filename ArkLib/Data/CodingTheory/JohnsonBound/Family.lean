@@ -91,7 +91,6 @@ lemma Jqℓ_eq_mul_one_sub_sqrt {q : ℚ} (ℓ δ : ℚ) :
   have hcast : ((1 - 1 / q : ℚ) : ℝ) = 1 / ((q / (q - 1) : ℚ) : ℝ) := by
     rw [← h1]; push_cast; ring
   rw [Jqℓ_eq_J, J, hcast]
-  congr 2
   push_cast
   ring_nf
 
@@ -400,6 +399,49 @@ private lemma johnson_lambda_le_ell_of_radicand
         e_fact d_fact hrad
     rw [← hBcard]; exact_mod_cast hcard_le
 
+/-- If the relative minimum distance of a code `C` exceeds the Plotkin radius `1 - 1/q` by more than
+the list factor `ℓ/(ℓ-1)`, so that the `Jqℓ` radicand is negative at `ℓ`, then `C` has at most `ℓ`
+codewords. This is `plotkin_card_le_ell` for a whole code over an arbitrary index type. -/
+private lemma ncard_le_of_one_lt_radicand
+    {ι : Type*} [Fintype ι]
+    {α : Type*} [Fintype α] [DecidableEq α]
+    (C : Set (ι → α)) (ℓ : ℕ)
+    (hguard : 1 < ((Fintype.card α : ℚ) / ((Fintype.card α : ℚ) - 1))
+        * (((ℓ : ℚ) - 1) / (ℓ : ℚ)) * ((Code.minDist C : ℚ) / Fintype.card ι)) :
+    C.ncard ≤ ℓ := by
+  have hCfin : C.Finite := Set.toFinite _
+  -- Reindex `ι ≃ Fin n` and view the whole code as a `Finset (Fin n → α)`.
+  set eqv : ι ≃ Fin (Fintype.card ι) := Fintype.equivFin ι with heqv
+  set reIdx : (ι → α) → (Fin (Fintype.card ι) → α) := fun x => x ∘ eqv.symm with hreIdx
+  have hreIdx_inj : Function.Injective reIdx := by
+    intro x y h; funext i; simpa [hreIdx] using congrFun h (eqv i)
+  set B : Finset (Fin (Fintype.card ι) → α) := hCfin.toFinset.image reIdx with hB
+  have hBcard : B.card = C.ncard := by
+    rw [hB, Finset.card_image_of_injective _ hreIdx_inj, Set.ncard_eq_toFinset_card _ hCfin]
+  rcases le_or_gt C.ncard 1 with hle1 | hgt1
+  · have hℓ : ℓ ≠ 0 := by rintro rfl; norm_num at hguard
+    omega
+  · have hB2 : 2 ≤ B.card := by omega
+    -- The code's minimum distance lower-bounds the average pairwise distance of `B`.
+    have hminDist_lb : Code.minDist C ≤
+        sInf { d | ∃ u ∈ B, ∃ w ∈ B, u ≠ w ∧ hammingDist u w = d } := by
+      apply le_csInf
+      · obtain ⟨u, hu, w, hw, huw⟩ := Finset.one_lt_card.mp hB2
+        exact ⟨hammingDist u w, u, hu, w, hw, huw, rfl⟩
+      · rintro m ⟨u, hu, w, hw, huw, rfl⟩
+        rw [hB, Finset.mem_image] at hu hw
+        obtain ⟨c1, hc1, rfl⟩ := hu
+        obtain ⟨c2, hc2, rfl⟩ := hw
+        have hc12 : c1 ≠ c2 := fun h => huw (by rw [h])
+        rw [show hammingDist (reIdx c1) (reIdx c2) = hammingDist c1 c2 from
+          hammingDist_comp_equiv eqv.symm c1 c2]
+        exact Nat.sInf_le ⟨c1, hCfin.mem_toFinset.mp hc1, c2, hCfin.mem_toFinset.mp hc2,
+          hc12, rfl⟩
+    have d_fact : (Code.minDist C : ℚ) ≤ JohnsonBound.d B :=
+      (by exact_mod_cast hminDist_lb : (Code.minDist C : ℚ) ≤
+        ((sInf { d | ∃ u ∈ B, ∃ w ∈ B, u ≠ w ∧ hammingDist u w = d } : ℕ) : ℚ)).trans min_dist_le_d
+    exact hBcard ▸ plotkin_card_le_ell B ℓ (Code.minDist C) d_fact hguard
+
 /-- The Johnson bound on list size: for any code `C ⊆ α^n` over a finite alphabet of size
 `q` and any `ℓ ≥ 1`,
 
@@ -464,47 +506,8 @@ theorem johnson_bound_lambda_le_ell
   rcases le_or_gt ((q / (q - 1)) * (((ℓ:ℚ) - 1) / ℓ) * δ_min) 1 with hrad | hguard
   · exact johnson_lambda_le_ell_of_radicand C ℓ hℓ2 hrad
   · -- Plotkin corner: the *whole code* has at most `ℓ` words, so any radius is covered.
-    have hCfin : C.Finite := Set.toFinite _
-    refine le_trans (Lambda_le_ncard _ hCfin) ?_
-    rcases le_or_gt C.ncard 1 with hle1 | hgt1
-    · exact_mod_cast le_trans hle1 (by omega : 1 ≤ ℓ)
-    · set eqv : ι ≃ Fin n := Fintype.equivFin ι with heqv
-      set reIdx : (ι → α) → (Fin n → α) := fun x => x ∘ eqv.symm with hreIdx
-      have hreIdx_inj : Function.Injective reIdx := by
-        intro x y h; funext i; simpa [hreIdx] using congrFun h (eqv i)
-      set B : Finset (Fin n → α) := hCfin.toFinset.image reIdx with hB
-      have hBcard : B.card = C.ncard := by
-        rw [hB, Finset.card_image_of_injective _ hreIdx_inj, Set.ncard_eq_toFinset_card _ hCfin]
-      have hB2 : 2 ≤ B.card := by omega
-      have hα2 : 2 ≤ Fintype.card α := by
-        obtain ⟨u, hu, w, hw, huw⟩ := Finset.one_lt_card.mp hB2
-        obtain ⟨i, hi⟩ := Function.ne_iff.mp huw
-        exact Fintype.one_lt_card_iff.mpr ⟨u i, w i, hi⟩
-      have d_fact : (Code.minDist C : ℚ) ≤ JohnsonBound.d B := by
-        have hmin_le : sInf { d | ∃ u ∈ B, ∃ w ∈ B, u ≠ w ∧ hammingDist u w = d }
-            ≤ JohnsonBound.d B := min_dist_le_d
-        have hminDist_lb : Code.minDist C ≤
-            sInf { d | ∃ u ∈ B, ∃ w ∈ B, u ≠ w ∧ hammingDist u w = d } := by
-          apply le_csInf
-          · obtain ⟨u, hu, w, hw, huw⟩ := Finset.one_lt_card.mp hB2
-            exact ⟨hammingDist u w, u, hu, w, hw, huw, rfl⟩
-          · rintro m ⟨u, hu, w, hw, huw, rfl⟩
-            rw [hB, Finset.mem_image] at hu hw
-            obtain ⟨c1, hc1, rfl⟩ := hu
-            obtain ⟨c2, hc2, rfl⟩ := hw
-            have hc12 : c1 ≠ c2 := fun h => huw (by rw [h])
-            rw [show hammingDist (reIdx c1) (reIdx c2) = hammingDist c1 c2 from
-              hammingDist_comp_equiv eqv.symm c1 c2]
-            exact Nat.sInf_le ⟨c1, hCfin.mem_toFinset.mp hc1, c2, hCfin.mem_toFinset.mp hc2,
-              hc12, rfl⟩
-        calc (Code.minDist C : ℚ)
-            ≤ ((sInf { d | ∃ u ∈ B, ∃ w ∈ B, u ≠ w ∧ hammingDist u w = d } : ℕ) : ℚ) := by
-              exact_mod_cast hminDist_lb
-          _ ≤ JohnsonBound.d B := hmin_le
-      have hcard_le : B.card ≤ ℓ :=
-        plotkin_card_le_ell B ℓ (Code.minDist C) d_fact (by
-          simpa [q, δ_min, hn_def] using hguard)
-      rw [← hBcard]; exact_mod_cast hcard_le
+    exact (Lambda_le_ncard _ (Set.toFinite C)).trans
+      (by exact_mod_cast ncard_le_of_one_lt_radicand C ℓ hguard)
 
 private lemma domination_core (s η : ℝ) (ℓ : ℕ) (n : ℕ)
     (hs0 : 0 < s) (hη : 0 < η)
@@ -734,62 +737,15 @@ theorem mds_johnson_lambda_le_of_rate_distance
         _ ≤ ENNReal.ofReal (1 / (2 * η * ρ)) := hstep3
     · -- Plotkin corner: the radicand `frac·((ℓ-1)/ℓ)·δ_min ≤ 1` fails at this `ℓ`, i.e.
       -- `δ_min` exceeds the Plotkin radius `1 - 1/q` by the list factor `ℓ/(ℓ-1)`. There
-      -- the whole code has fewer than `ℓ` words by `plotkin_card_le_ell`, so
+      -- the whole code has at most `ℓ` words by `ncard_le_of_one_lt_radicand`, so
       -- `Lambda ≤ |C| ≤ ℓ ≤ 1/(2ηρ)` needs no radius analysis at all.
-      classical
-      -- The MDS rate-distance equation plus `ρ ≤ 1` already forced `C.Nontrivial`.
-      obtain ⟨u0, hu0C, v0, hv0C, huv0⟩ := hC_nontrivial
-      -- Reindex `ι ≃ Fin n` and view the whole code as a `Finset (Fin n → α)`.
-      set eqv : ι ≃ Fin n := Fintype.equivFin ι with heqv
-      set reIdx : (ι → α) → (Fin n → α) := fun x => x ∘ eqv.symm with hreIdx
-      have hreIdx_inj : Function.Injective reIdx := by
-        intro x y h
-        funext i
-        simpa [hreIdx] using congrFun h (eqv i)
-      have hCfin : C.Finite := Set.toFinite _
-      set B : Finset (Fin n → α) := hCfin.toFinset.image reIdx with hB
-      have hBcard : B.card = C.ncard := by
-        rw [hB, Finset.card_image_of_injective _ hreIdx_inj,
-          Set.ncard_eq_toFinset_card _ hCfin]
-      have hB2 : 2 ≤ B.card := by
-        refine Finset.one_lt_card.mpr
-          ⟨reIdx u0, ?_, reIdx v0, ?_, fun h => huv0 (hreIdx_inj h)⟩
-        · exact Finset.mem_image_of_mem _ (hCfin.mem_toFinset.mpr hu0C)
-        · exact Finset.mem_image_of_mem _ (hCfin.mem_toFinset.mpr hv0C)
-      -- The code's minimum distance lower-bounds the average pairwise distance of `B`.
-      have d_fact : (Code.minDist C : ℚ) ≤ JohnsonBound.d B := by
-        have hmin_le : sInf { d | ∃ u ∈ B, ∃ w ∈ B, u ≠ w ∧ hammingDist u w = d }
-            ≤ JohnsonBound.d B := min_dist_le_d
-        have hminDist_lb : Code.minDist C ≤
-            sInf { d | ∃ u ∈ B, ∃ w ∈ B, u ≠ w ∧ hammingDist u w = d } := by
-          apply le_csInf
-          · obtain ⟨u, hu, w, hw, huw⟩ := Finset.one_lt_card.mp hB2
-            exact ⟨hammingDist u w, u, hu, w, hw, huw, rfl⟩
-          · rintro m ⟨u, hu, w, hw, huw, rfl⟩
-            rw [hB, Finset.mem_image] at hu hw
-            obtain ⟨c1, hc1, rfl⟩ := hu
-            obtain ⟨c2, hc2, rfl⟩ := hw
-            have hc12 : c1 ≠ c2 := fun h => huw (by rw [h])
-            rw [show hammingDist (reIdx c1) (reIdx c2) = hammingDist c1 c2 from
-              hammingDist_comp_equiv eqv.symm c1 c2]
-            apply Nat.sInf_le
-            exact ⟨c1, hCfin.mem_toFinset.mp hc1, c2, hCfin.mem_toFinset.mp hc2, hc12, rfl⟩
-        calc (Code.minDist C : ℚ)
-            ≤ ((sInf { d | ∃ u ∈ B, ∃ w ∈ B, u ≠ w ∧ hammingDist u w = d } : ℕ) : ℚ) := by
-              exact_mod_cast hminDist_lb
-          _ ≤ JohnsonBound.d B := hmin_le
-      -- Plotkin bound: the whole code has at most `ℓ` words.
-      have hcard_le : B.card ≤ ℓ := by
-        refine plotkin_card_le_ell B ℓ (Code.minDist C)
-          d_fact ?_
+      have hcard_le : C.ncard ≤ ℓ := by
         rw [hq_def, hδ_def] at hguard
-        exact hguard
+        exact ncard_le_of_one_lt_radicand C ℓ hguard
       calc (Lambda C (1 - √ρ - η) : ENNReal)
           ≤ ((C.ncard : ℕ∞) : ENNReal) := by
-            exact_mod_cast Lambda_le_ncard _ hCfin
-        _ ≤ (ℓ : ENNReal) := by
-            rw [← hBcard]
-            exact_mod_cast hcard_le
+            exact_mod_cast Lambda_le_ncard _ (Set.toFinite C)
+        _ ≤ (ℓ : ENNReal) := by exact_mod_cast hcard_le
         _ ≤ ENNReal.ofReal (1 / (2 * η * ρ)) := hstep3
 
 /-- `mds_johnson_lambda_le_of_rate_distance` for a field-linear MDS code, at the rate

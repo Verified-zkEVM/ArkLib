@@ -50,7 +50,7 @@ open OracleSpec OracleComp ProtocolSpec NNReal BatchingRound Domain
 variable {F : Type} [NonBinaryField F] [DecidableEq F]
 variable {n : ℕ}
 variable (k : ℕ) (s : Fin (k + 1) → ℕ+) (d : ℕ+)
-variable (dom_size_cond : (2 ^ (∑ i, (s i).1)) * d ≤ 2 ^ n)
+variable (dom_size_cond : (2 ^ (∑ i, (s i).val)) * d ≤ 2 ^ n)
 variable (l m : ℕ)
 variable {S : Type} [Fintype S] [Nonempty S]
 variable (G : CoreDefinitions.Generator S (Fin (m + 1)) F)

@@ -557,14 +557,14 @@ end WhirFoldingRoundTest
 
 /--
 info: 'Whir.ofRows_rows' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.ofRows_rows
 
 /--
 info: 'Whir.rows_ofRows' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.rows_ofRows

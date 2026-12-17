@@ -62,7 +62,7 @@ def oracleResidual : Residual F Stmt In 4 where
 /-- The `j`-th polynomial of the statement, as a residual. The evaluator makes no query. -/
 def publicResidual (j : Fin 2) : Residual F Stmt In 4 where
   poly s _ := ![s.1, s.2] j
-  evalAt s z := pure ((![s.1, s.2] j).1.eval z)
+  evalAt s z := pure ((![s.1, s.2] j).val.eval z)
   eval_evalAt _ _ _ := rfl
 
 /-- The three residuals: the oracle, then the two statement polynomials. -/
@@ -111,7 +111,7 @@ def seeds : List (Fin 2 → F) :=
 
 /-- The seeds at which the batch of the claim `(s, o)` vanishes on `H`. -/
 def vanishingSeeds (s : Stmt) : List (Fin 2 → F) :=
-  seeds.filter fun σ => decide (∀ x ∈ H.points, (B.poly (s, σ) oraclePoly).1.eval x = 0)
+  seeds.filter fun σ => decide (∀ x ∈ H.points, (B.poly (s, σ) oraclePoly).val.eval x = 0)
 
 -- The batch of the honest family vanishes on `H` at all `169` seeds.
 /-- info: 169 -/
@@ -130,8 +130,8 @@ def vanishingSeeds (s : Stmt) : List (Fin 2 → F) :=
 #eval
   let q : Stmt × (Fin 2 → F) := (badStmt, ![1, 3])
   let (checks, v) := Choreo.VerifierComp.eval (c := .base In) oraclePoly (B.evalAt q 7)
-  checks.isEmpty && v == (B.poly q oraclePoly).1.eval 7 &&
-    v == oraclePoly.1.eval 7 + 1 + 3 * badStmt.2.1.eval 7
+  checks.isEmpty && v == (B.poly q oraclePoly).val.eval 7 &&
+    v == oraclePoly.val.eval 7 + 1 + 3 * badStmt.2.val.eval 7
 
 /-! ### Batching, then the zero test -/
 

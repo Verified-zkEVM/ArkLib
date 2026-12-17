@@ -312,7 +312,7 @@ theorem isWeaklyPartitionConnected_restrict_edges_iff {p : ι → Prop} [Decidab
       ∑ i : Subtype p, (#{A ∈ P.parts | (H i ∩ A).Nonempty} - 1) := by
     rw [← Fintype.sum_subtype_add_sum_subtype p, Fintype.sum_eq_zero
       (fun i : {i // ¬p i} ↦ #{A ∈ P.parts | (H i ∩ A).Nonempty} - 1) fun i ↦ ?_, add_zero]
-    have := (P.card_filter_inter_nonempty_le (H i)).trans (hp i i.2)
+    have := (P.card_filter_inter_nonempty_le (H i)).trans (hp i i.property)
     omega
   rw [hsum]
 
@@ -472,10 +472,10 @@ theorem exists_isWeaklyPartitionConnected_subtype (hV : 2 ≤ Fintype.card V)
   set U' := U.map (Function.Embedding.subtype (· ∈ S))
   have hsub : U' ⊆ S := fun v hv ↦ by
     obtain ⟨u, -, rfl⟩ := mem_map.1 hv
-    exact u.2
+    exact u.property
   have hU'S : U' ⊂ S := by
     obtain ⟨u, -, hu⟩ := (ssubset_iff_of_subset (subset_univ U)).1 hU
-    refine (ssubset_iff_of_subset hsub).2 ⟨u, u.2, fun h ↦ hu ?_⟩
+    refine (ssubset_iff_of_subset hsub).2 ⟨u, u.property, fun h ↦ hu ?_⟩
     obtain ⟨x, hx, hxu⟩ := mem_map.1 h
     rwa [← Subtype.ext hxu]
   have hcardU : #U' = #U := card_map _

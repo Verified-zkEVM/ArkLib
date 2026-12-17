@@ -125,7 +125,7 @@ theorem awayPresentation_surjective : Function.Surjective (awayPresentation I s)
 /-- The kernel of the presentation: `MvPolynomial (Option σ) R` modulo this ideal is the
 localization (`awayPresentationEquiv`). -/
 def awayPresentationIdeal : Ideal (MvPolynomial (Option σ) R) :=
-  RingHom.ker (awayPresentation I s)
+  RingHom.ker (RingHomClass.toRingHom (awayPresentation I s))
 
 /-- Membership in the presentation ideal is vanishing under the presentation. -/
 theorem mem_awayPresentationIdeal {p : MvPolynomial (Option σ) R} :
@@ -241,11 +241,11 @@ theorem affineHilbertFunction_awayPresentationIdeal_le [Finite σ] (I : Ideal (M
   let L : quotientDegreeLE (awayPresentationIdeal I s) N →ₗ[k]
       (quotientDegreeLE I ((d + 1) * N)).map ι :=
     (((LinearMap.mulLeft k (u ^ N)).comp (awayPresentationEquiv I s).toLinearMap).domRestrict
-      _).codRestrict _ fun x ↦ hmem x.1 x.2
+      _).codRestrict _ fun x ↦ hmem x.val x.property
   have hL : Function.Injective L := by
     intro x y hxy
     have h := congrArg Subtype.val hxy
-    change u ^ N * awayPresentationEquiv I s x.1 = u ^ N * awayPresentationEquiv I s y.1 at h
+    change u ^ N * awayPresentationEquiv I s x.val = u ^ N * awayPresentationEquiv I s y.val at h
     have hu : IsUnit (u ^ N) :=
       (IsLocalization.Away.algebraMap_isUnit (Ideal.Quotient.mk I s)).pow N
     exact Subtype.ext ((awayPresentationEquiv I s).injective (hu.mul_left_cancel h))
@@ -352,10 +352,10 @@ theorem natDegree_affineHilbertPolynomial_le_of_away_range
       algebraMap (MvPolynomial σ k ⧸ P) (Localization.Away (Ideal.Quotient.mk P u))
         (Ideal.Quotient.mk P p) ∈ Set.range Φ)
     {d : ℕ}
-    (hbound : (affineHilbertPolynomial (RingHom.ker Φ.toRingHom)).natDegree ≤ d) :
+    (hbound : (affineHilbertPolynomial (RingHom.ker (RingHomClass.toRingHom Φ))).natDegree ≤ d) :
     (affineHilbertPolynomial P).natDegree ≤ d := by
   classical
-  let J := RingHom.ker Φ.toRingHom
+  let J := RingHom.ker (RingHomClass.toRingHom Φ)
   let L := Localization.Away (Ideal.Quotient.mk P u)
   obtain ⟨t, ht⟩ := hrange u
   let qΦ : (MvPolynomial κ k ⧸ J) →ₐ[k] L :=

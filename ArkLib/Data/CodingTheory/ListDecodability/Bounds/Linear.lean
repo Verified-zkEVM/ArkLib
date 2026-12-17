@@ -856,10 +856,10 @@ theorem linear_card_le_generalized_singleton
     have hm_le_ker : ℓ + 1 ≤ Fintype.card p.ker := by omega
     let cemb : Fin (ℓ + 1) ↪ p.ker := Classical.choice
       (Function.Embedding.nonempty_of_card_le (by simpa using hm_le_ker))
-    let c : Fin (ℓ + 1) → C := fun i => (cemb i).1
+    let c : Fin (ℓ + 1) → C := fun i => (cemb i).val
     have hc_zero : ∀ (i : Fin (ℓ + 1)) (x : ↥T), (c i : ι → F) x = 0 := by
       intro i x
-      have hz := (cemb i).2
+      have hz := (cemb i).property
       change (fun z : ↥T => (c i : ι → F) z) = 0 at hz
       exact congrFun hz x
     have hc_inj : Function.Injective c := by
@@ -907,7 +907,7 @@ theorem linear_card_le_generalized_singleton
       intro i x hx
       simp only [B, Finset.mem_image, Finset.mem_univ, true_and] at hx
       obtain ⟨j, rfl⟩ := hx
-      exact (g (i, j)).2
+      exact (g (i, j)).property
     have hdist : ∀ i, hammingDist (c i : ι → F) y ≤ a - d := by
       intro i
       rw [Code.hammingDist_eq_disagreementCols_card]
@@ -945,7 +945,7 @@ theorem linear_card_le_generalized_singleton
     have hclose : ∀ i, (c i : ι → F) ∈ closeCodewordsRel ((C : Set (ι → F))) y δ := by
       intro i
       rw [closeCodewordsRel_eq_setOf C δ hδnonneg y]
-      exact ⟨(c i).2, by rw [hfloor_e]; exact hdist_e i⟩
+      exact ⟨(c i).property, by rw [hfloor_e]; exact hdist_e i⟩
     have hlist := Lambda_le_iff_forall_ncard_le.mp _hΛ y
     have hlower : ℓ + 1 ≤ (closeCodewordsRel ((C : Set (ι → F))) y δ).ncard := by
       apply Set.le_ncard_of_inj_on_range

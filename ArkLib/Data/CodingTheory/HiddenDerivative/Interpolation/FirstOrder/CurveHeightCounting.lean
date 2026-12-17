@@ -52,7 +52,7 @@ variable {D A m M μ ℓ h : ℕ}
 /-- Under the support equivalence, the source total jet degree is the outer index `t`. -/
 theorem firstOrderCoordinatesEquiv_totalJetDegree (hD : 0 < D)
     (u : ↑(firstOrderExponents D A m M μ)) :
-    totalJetDegree u.1 = (firstOrderCoordinatesEquiv hD u).1.1.1 := by
+    totalJetDegree u.val = (firstOrderCoordinatesEquiv hD u).val.1.1 := by
   simp [firstOrderCoordinatesEquiv, totalJetDegree_eq_sum, Fin.sum_univ_two]
 
 /-- Truncated source slots when a degree-`t` column receives challenge weight `ℓ*t`. -/
@@ -75,9 +75,9 @@ theorem firstOrderCurveShiftedColumnSlotCount_eq_heightSlotCount (hD : 0 < D) :
     (D := D) (A := A) (m := m) (M := M) (μ := μ) hD
   calc
     Finset.univ.sum (fun u : ↑(firstOrderExponents D A m M μ) ↦
-        h + 1 - ℓ * totalJetDegree u.1) =
+        h + 1 - ℓ * totalJetDegree u.val) =
         Finset.univ.sum (fun q : ↑(firstOrderDimensionCoordinates D A m M μ) ↦
-          h + 1 - ℓ * q.1.1.1) := by
+          h + 1 - ℓ * q.val.1.1) := by
       rw [← e.sum_comp]
       apply Finset.sum_congr rfl
       intro u _
@@ -87,7 +87,7 @@ theorem firstOrderCurveShiftedColumnSlotCount_eq_heightSlotCount (hD : 0 < D) :
       let f : (Σ _ : (Σ _ : ℕ, ℕ), ℕ) → ℕ := fun q ↦ h + 1 - ℓ * q.1.1
       have hsum : (Finset.univ.sum fun q :
           ↑(firstOrderDimensionCoordinates D A m M μ) ↦
-          f q.1) = (firstOrderDimensionCoordinates D A m M μ).sum f := by
+          f q.val) = (firstOrderDimensionCoordinates D A m M μ).sum f := by
         rw [Finset.sum_coe_sort_eq_attach, Finset.sum_attach]
       rw [hsum, firstOrderDimensionCoordinates, Finset.sum_sigma, Finset.sum_sigma]
       simp [firstOrderCurveShiftedHeightSlotCount, Finset.sum_const,
@@ -183,7 +183,7 @@ theorem sum_firstOrderColumns_shifted_slots (D A m M μ ℓ h : ℕ) :
         h + 1 - ℓ * totalJetDegree
           (firstOrderColumns (D := D) (A := A) (m := m) (M := M) (μ := μ) j).exponent) =
         Finset.univ.sum fun u : ↑(firstOrderExponents D A m M μ) ↦
-          h + 1 - ℓ * totalJetDegree u.1 := by
+          h + 1 - ℓ * totalJetDegree u.val := by
       rw [← e.sum_comp]
       apply Finset.sum_congr rfl
       intro u _

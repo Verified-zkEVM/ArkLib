@@ -41,7 +41,7 @@ private theorem coeff_sum_range_monomial (d : ℕ) (f : ℕ → R) (n : ℕ) :
   rw [finsetSum_coeff]
   by_cases hn : n < d
   · rw [ite_eq_left hn, Finset.sum_eq_single n (fun b _ hb => by
-      rw [coeff_monomial_apply, ite_eq_right hb])
+      rw [coeff_monomial_apply, ite_eq_right hb.symm])
       (fun h => absurd (Finset.mem_range.mpr hn) h), coeff_monomial_apply, ite_eq_left rfl]
   · rw [ite_eq_right hn]
     exact Finset.sum_eq_zero fun k hk => by

@@ -141,9 +141,9 @@ lemma neg_one_mem_domain [nz : NeZero n] :
 private lemma val_eq_nsmul_one {n : ℕ} (i : Fin (2 ^ n)) :
   i = i.val • (1 : Fin (2 ^ n)) := by
   simp only [Fin.ext_iff]
-  convert Nat.mod_eq_of_lt i.2 using 1
-  · rw [Nat.mod_eq_of_lt i.2]
-  · convert Nat.mod_eq_of_lt i.2 using 1
+  convert Nat.mod_eq_of_lt i.isLt using 1
+  · rw [Nat.mod_eq_of_lt i.isLt]
+  · convert Nat.mod_eq_of_lt i.isLt using 1
     erw [Fin.val_mk]
     induction i.val <;> simp_all +decide [nsmulRec]
     simp_all +decide [Fin.val_add]

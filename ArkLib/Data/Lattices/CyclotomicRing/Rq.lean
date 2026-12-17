@@ -95,7 +95,7 @@ def Rq.mk (p : CPolynomial R) : Rq Φ := ⟨Φ.reduce p, Φ.reduce_reduce p⟩
 /-- The transport map into the semantic quotient (a ring map, injective on
 reduced representatives). Noncomputable (it factors through `quotientHom`); the
 executable arithmetic on `Rq Φ` lives on the primitive `Add`/`Mul`/… instances. -/
-noncomputable def Rq.toQuotient (a : Rq Φ) : Φ.CyclotomicRing := Φ.quotientHom a.1
+noncomputable def Rq.toQuotient (a : Rq Φ) : Φ.CyclotomicRing := Φ.quotientHom a.val
 
 namespace Rq
 
@@ -103,13 +103,13 @@ instance [DecidableEq R] : DecidableEq (Rq Φ) := Subtype.instDecidableEq
 
 instance : Zero (Rq Φ) := ⟨Rq.mk Φ 0⟩
 instance : One (Rq Φ) := ⟨Rq.mk Φ 1⟩
-instance : Add (Rq Φ) := ⟨fun a b => Rq.mk Φ (a.1 + b.1)⟩
-instance : Mul (Rq Φ) := ⟨fun a b => Rq.mk Φ (a.1 * b.1)⟩
-instance : Neg (Rq Φ) := ⟨fun a => Rq.mk Φ (-a.1)⟩
-instance : Sub (Rq Φ) := ⟨fun a b => Rq.mk Φ (a.1 - b.1)⟩
-instance : SMul ℕ (Rq Φ) := ⟨fun n a => Rq.mk Φ (n • a.1)⟩
-instance : SMul ℤ (Rq Φ) := ⟨fun n a => Rq.mk Φ (n • a.1)⟩
-instance : Pow (Rq Φ) ℕ := ⟨fun a n => Rq.mk Φ (a.1 ^ n)⟩
+instance : Add (Rq Φ) := ⟨fun a b => Rq.mk Φ (a.val + b.val)⟩
+instance : Mul (Rq Φ) := ⟨fun a b => Rq.mk Φ (a.val * b.val)⟩
+instance : Neg (Rq Φ) := ⟨fun a => Rq.mk Φ (-a.val)⟩
+instance : Sub (Rq Φ) := ⟨fun a b => Rq.mk Φ (a.val - b.val)⟩
+instance : SMul ℕ (Rq Φ) := ⟨fun n a => Rq.mk Φ (n • a.val)⟩
+instance : SMul ℤ (Rq Φ) := ⟨fun n a => Rq.mk Φ (n • a.val)⟩
+instance : Pow (Rq Φ) ℕ := ⟨fun a n => Rq.mk Φ (a.val ^ n)⟩
 instance : NatCast (Rq Φ) := ⟨fun n => Rq.mk Φ (n : CPolynomial R)⟩
 instance : IntCast (Rq Φ) := ⟨fun n => Rq.mk Φ (n : CPolynomial R)⟩
 
@@ -123,12 +123,12 @@ theorem toQuotient_injective : Function.Injective (Rq.toQuotient Φ) := by
   apply toPoly_injective
   rw [Rq.toQuotient, Rq.toQuotient, quotientHom_apply, quotientHom_apply,
     Ideal.Quotient.eq] at h
-  have hdvd : Φ.φ.toPoly ∣ (a.1.toPoly - b.1.toPoly) := by
+  have hdvd : Φ.φ.toPoly ∣ (a.val.toPoly - b.val.toPoly) := by
     rw [modIdeal, Ideal.mem_span_singleton] at h; exact h
-  have hsmall : (a.1.toPoly - b.1.toPoly).degree < Φ.φ.toPoly.degree :=
+  have hsmall : (a.val.toPoly - b.val.toPoly).degree < Φ.φ.toPoly.degree :=
     lt_of_le_of_lt (Polynomial.degree_sub_le _ _)
-      (max_lt (Φ.degree_toPoly_lt_of_reduced a.2) (Φ.degree_toPoly_lt_of_reduced b.2))
-  have hzero : a.1.toPoly - b.1.toPoly = 0 := by
+      (max_lt (Φ.degree_toPoly_lt_of_reduced a.property) (Φ.degree_toPoly_lt_of_reduced b.property))
+  have hzero : a.val.toPoly - b.val.toPoly = 0 := by
     by_contra hne
     exact absurd (lt_of_le_of_lt (Polynomial.degree_le_of_dvd hdvd hne) hsmall) (lt_irrefl _)
   exact sub_eq_zero.mp hzero
@@ -142,13 +142,13 @@ injection `toQuotient` into the semantic quotient. This is the *proof carrier* o
   Function.Injective.commRing (Rq.toQuotient Φ) (toQuotient_injective Φ)
     (by rw [show (0 : Rq Φ) = Rq.mk Φ 0 from rfl, toQuotient_mk, map_zero])
     (by rw [show (1 : Rq Φ) = Rq.mk Φ 1 from rfl, toQuotient_mk, map_one])
-    (fun a b => by rw [show a + b = Rq.mk Φ (a.1 + b.1) from rfl, toQuotient_mk, map_add]; rfl)
-    (fun a b => by rw [show a * b = Rq.mk Φ (a.1 * b.1) from rfl, toQuotient_mk, map_mul]; rfl)
-    (fun a => by rw [show -a = Rq.mk Φ (-a.1) from rfl, toQuotient_mk, map_neg]; rfl)
-    (fun a b => by rw [show a - b = Rq.mk Φ (a.1 - b.1) from rfl, toQuotient_mk, map_sub]; rfl)
-    (fun n a => by rw [show n • a = Rq.mk Φ (n • a.1) from rfl, toQuotient_mk, map_nsmul]; rfl)
-    (fun n a => by rw [show n • a = Rq.mk Φ (n • a.1) from rfl, toQuotient_mk, map_zsmul]; rfl)
-    (fun a n => by rw [show a ^ n = Rq.mk Φ (a.1 ^ n) from rfl, toQuotient_mk, map_pow]; rfl)
+    (fun a b => by rw [show a + b = Rq.mk Φ (a.val + b.val) from rfl, toQuotient_mk, map_add]; rfl)
+    (fun a b => by rw [show a * b = Rq.mk Φ (a.val * b.val) from rfl, toQuotient_mk, map_mul]; rfl)
+    (fun a => by rw [show -a = Rq.mk Φ (-a.val) from rfl, toQuotient_mk, map_neg]; rfl)
+    (fun a b => by rw [show a - b = Rq.mk Φ (a.val - b.val) from rfl, toQuotient_mk, map_sub]; rfl)
+    (fun n a => by rw [show n • a = Rq.mk Φ (n • a.val) from rfl, toQuotient_mk, map_nsmul]; rfl)
+    (fun n a => by rw [show n • a = Rq.mk Φ (n • a.val) from rfl, toQuotient_mk, map_zsmul]; rfl)
+    (fun a n => by rw [show a ^ n = Rq.mk Φ (a.val ^ n) from rfl, toQuotient_mk, map_pow]; rfl)
     (fun n => by rw [show (n : Rq Φ) = Rq.mk Φ (n : CPolynomial R) from rfl, toQuotient_mk,
       map_natCast])
     (fun n => by rw [show (n : Rq Φ) = Rq.mk Φ (n : CPolynomial R) from rfl, toQuotient_mk,
@@ -201,9 +201,9 @@ instance commRing : CommRing (Rq Φ) where
 noncomputable def toQuotientHom : Rq Φ →+* Φ.CyclotomicRing where
   toFun := Rq.toQuotient Φ
   map_one' := by rw [show (1 : Rq Φ) = Rq.mk Φ 1 from rfl, toQuotient_mk, map_one]
-  map_mul' a b := by rw [show a * b = Rq.mk Φ (a.1 * b.1) from rfl, toQuotient_mk, map_mul]; rfl
+  map_mul' a b := by rw [show a * b = Rq.mk Φ (a.val * b.val) from rfl, toQuotient_mk, map_mul]; rfl
   map_zero' := by rw [show (0 : Rq Φ) = Rq.mk Φ 0 from rfl, toQuotient_mk, map_zero]
-  map_add' a b := by rw [show a + b = Rq.mk Φ (a.1 + b.1) from rfl, toQuotient_mk, map_add]; rfl
+  map_add' a b := by rw [show a + b = Rq.mk Φ (a.val + b.val) from rfl, toQuotient_mk, map_add]; rfl
 
 /-- `toQuotient` is surjective: `quotientHom` is `(Ideal.Quotient.mk) ∘ ringEquiv`, a composite
 of surjections, and every class has a (reduced) representative. -/
@@ -225,29 +225,29 @@ noncomputable def equivQuotient : Rq Φ ≃+* Φ.CyclotomicRing :=
 /-- Subtraction of canonical reduced representatives is coefficientwise: the
 underlying `CPolynomial` of `a - b` is `a.1 - b.1` (no further reduction occurs, as both
 operands already have degree below `deg φ`). -/
-theorem sub_val (a b : Rq Φ) : (a - b).1 = a.1 - b.1 := by
-  change Φ.reduce (a.1 - b.1) = a.1 - b.1
+theorem sub_val (a b : Rq Φ) : (a - b).val = a.val - b.val := by
+  change Φ.reduce (a.val - b.val) = a.val - b.val
   apply Φ.reduce_eq_self_of_degree_lt
   rw [CPolynomial.toPoly_sub]
   exact lt_of_le_of_lt (Polynomial.degree_sub_le _ _)
-    (max_lt (Φ.degree_toPoly_lt_of_reduced a.2) (Φ.degree_toPoly_lt_of_reduced b.2))
+    (max_lt (Φ.degree_toPoly_lt_of_reduced a.property) (Φ.degree_toPoly_lt_of_reduced b.property))
 
 /-- Negation of canonical reduced representatives is coefficientwise. -/
-theorem neg_val (a : Rq Φ) : (-a).1 = -a.1 := by
-  change Φ.reduce (-a.1) = -a.1
+theorem neg_val (a : Rq Φ) : (-a).val = -a.val := by
+  change Φ.reduce (-a.val) = -a.val
   apply Φ.reduce_eq_self_of_degree_lt
   rw [CPolynomial.toPoly_neg, Polynomial.degree_neg]
-  exact Φ.degree_toPoly_lt_of_reduced a.2
+  exact Φ.degree_toPoly_lt_of_reduced a.property
 
 /-- Addition of canonical reduced representatives is coefficientwise. -/
-theorem add_val (a b : Rq Φ) : (a + b).1 = a.1 + b.1 := by
-  change Φ.reduce (a.1 + b.1) = a.1 + b.1
+theorem add_val (a b : Rq Φ) : (a + b).val = a.val + b.val := by
+  change Φ.reduce (a.val + b.val) = a.val + b.val
   apply Φ.reduce_eq_self_of_degree_lt
   rw [CompPoly.CPolynomial.toPoly_add]
   exact lt_of_le_of_lt (Polynomial.degree_add_le _ _)
-    (max_lt (Φ.degree_toPoly_lt_of_reduced a.2) (Φ.degree_toPoly_lt_of_reduced b.2))
+    (max_lt (Φ.degree_toPoly_lt_of_reduced a.property) (Φ.degree_toPoly_lt_of_reduced b.property))
 
-@[simp] theorem zero_val : (0 : Rq Φ).1 = 0 := by
+@[simp] theorem zero_val : (0 : Rq Φ).val = 0 := by
   change Φ.reduce 0 = 0
   apply toPoly_injective
   rw [reduce_toPoly, CompPoly.CPolynomial.toPoly_zero, Polynomial.zero_modByMonic]
@@ -255,11 +255,11 @@ theorem add_val (a b : Rq Φ) : (a + b).1 = a.1 + b.1 := by
 /-- Reading off the `k`-th coefficient of the underlying polynomial, as an additive
 homomorphism `Rq Φ →+ R`. -/
 def coeffHom (k : ℕ) : Rq Φ →+ R where
-  toFun a := a.1.coeff k
+  toFun a := a.val.coeff k
   map_zero' := by rw [zero_val]; exact CompPoly.CPolynomial.coeff_zero k
   map_add' a b := by rw [add_val, CompPoly.CPolynomial.coeff_add]
 
-@[simp] theorem coeffHom_apply (k : ℕ) (a : Rq Φ) : coeffHom Φ k a = a.1.coeff k := rfl
+@[simp] theorem coeffHom_apply (k : ℕ) (a : Rq Φ) : coeffHom Φ k a = a.val.coeff k := rfl
 
 /-- The reduced representative with prescribed finite coefficients `Σ_{k<N} cₖ Xᵏ`, valid
 when `N` does not exceed the degree of the modulus. -/
@@ -268,7 +268,7 @@ def ofFinCoeff [DecidableEq R] (N : ℕ) (c : ℕ → R) : Rq Φ :=
 
 theorem ofFinCoeff_coeff [DecidableEq R] {N : ℕ} (c : ℕ → R)
     (hN : (N : WithBot ℕ) ≤ Φ.φ.toPoly.degree) (k : ℕ) :
-    (Rq.ofFinCoeff Φ N c).1.coeff k = if k < N then c k else 0 := by
+    (Rq.ofFinCoeff Φ N c).val.coeff k = if k < N then c k else 0 := by
   have hred : Φ.reduce (CompPoly.CPolynomial.ofFinCoeff N c)
       = CompPoly.CPolynomial.ofFinCoeff N c :=
     Φ.reduce_eq_self_of_degree_lt
@@ -291,11 +291,11 @@ theorem mk_mul (p q : CPolynomial R) : mk Φ (p * q) = mk Φ p * mk Φ q := by
       toQuotient_mk, map_mul]
 
 /-- A reduced representative equals `mk` of itself. -/
-theorem mk_self (a : Rq Φ) : mk Φ a.1 = a := Subtype.ext a.2
+theorem mk_self (a : Rq Φ) : mk Φ a.val = a := Subtype.ext a.property
 
 /-- The underlying `CPolynomial` of `mk Φ p` is `reduce p` (a syntactic-rewrite handle that avoids
 unfolding `reduce` definitionally). -/
-theorem mk_val (p : CPolynomial R) : (mk Φ p).1 = Φ.reduce p := rfl
+theorem mk_val (p : CPolynomial R) : (mk Φ p).val = Φ.reduce p := rfl
 
 /-- `Rq.mk` commutes with finite sums. -/
 theorem mk_sum {ι : Type*} (s : Finset ι) (f : ι → CPolynomial R) :
@@ -310,16 +310,16 @@ theorem mk_sum {ι : Type*} (s : Finset ι) (f : ι → CPolynomial R) :
 degree (the dimension positivity `0 < d` is an explicit hypothesis). The `powTwoCyclotomic`-pinned
 `Rq.natDegree_val_toPoly_lt` below is derived from this general version. -/
 theorem natDegree_val_toPoly_lt' (hd : 0 < Φ.φ.natDegree) (a : Rq Φ) :
-    a.1.toPoly.natDegree < Φ.φ.natDegree := by
-  rcases eq_or_ne a.1.toPoly 0 with h0 | hne
+    a.val.toPoly.natDegree < Φ.φ.natDegree := by
+  rcases eq_or_ne a.val.toPoly 0 with h0 | hne
   · rw [h0, Polynomial.natDegree_zero]; exact hd
   · rw [CompPoly.CPolynomial.natDegree_toPoly]
-    exact Polynomial.natDegree_lt_natDegree hne (Φ.degree_toPoly_lt_of_reduced a.2)
+    exact Polynomial.natDegree_lt_natDegree hne (Φ.degree_toPoly_lt_of_reduced a.property)
 
 /-- A reduced representative of the power-of-two cyclotomic ring has `natDegree` below the ring
 dimension `2^α` — the special case of `Rq.natDegree_val_toPoly_lt'` for `φ = X^{2^α} + 1`. -/
 theorem natDegree_val_toPoly_lt (α : ℕ) (a : Rq (powTwoCyclotomic (R := R) α)) :
-    a.1.toPoly.natDegree < (powTwoCyclotomic (R := R) α).φ.natDegree :=
+    a.val.toPoly.natDegree < (powTwoCyclotomic (R := R) α).φ.natDegree :=
   natDegree_val_toPoly_lt' (powTwoCyclotomic (R := R) α)
     (by rw [powTwoCyclotomic_natDegree]; exact pow_pos (by norm_num) α) a
 
@@ -336,18 +336,18 @@ theorem phi_natDegree_le_degree : (Φ.φ.natDegree : WithBot ℕ) ≤ Φ.φ.toPo
 
 /-- A reduced representative has zero coefficients at and beyond `deg φ`. -/
 theorem coeff_eq_zero_of_natDegree_le (a : Rq Φ) {k : ℕ} (hk : Φ.φ.natDegree ≤ k) :
-    a.1.coeff k = 0 := by
+    a.val.coeff k = 0 := by
   rw [CompPoly.CPolynomial.coeff_toPoly]
   apply Polynomial.coeff_eq_zero_of_degree_lt
-  calc a.1.toPoly.degree
-      < Φ.φ.toPoly.degree := Φ.degree_toPoly_lt_of_reduced a.2
+  calc a.val.toPoly.degree
+      < Φ.φ.toPoly.degree := Φ.degree_toPoly_lt_of_reduced a.property
     _ = (Φ.φ.natDegree : WithBot ℕ) := by
         rw [CompPoly.CPolynomial.natDegree_toPoly]
         exact Polynomial.degree_eq_natDegree (IsCyclotomic.monic (Φ := Φ)).ne_zero
     _ ≤ (k : WithBot ℕ) := by exact_mod_cast hk
 
 /-- Over a constant modulus every reduced representative is zero. -/
-theorem val_eq_zero_of_natDegree_eq_zero (hd : Φ.φ.natDegree = 0) (a : Rq Φ) : a.1 = 0 := by
+theorem val_eq_zero_of_natDegree_eq_zero (hd : Φ.φ.natDegree = 0) (a : Rq Φ) : a.val = 0 := by
   rw [CompPoly.CPolynomial.eq_iff_coeff]
   intro k
   rw [coeff_eq_zero_of_natDegree_le Φ a (by omega), CompPoly.CPolynomial.coeff_zero]
@@ -358,7 +358,7 @@ def constRq (c : R) : Rq Φ := Rq.mk Φ (CompPoly.CPolynomial.C c)
 /-- The constant `constRq Φ c` has underlying polynomial `C c` (no reduction occurs, as
 `deg (C c) = 0 < deg φ`). -/
 theorem constRq_val (h1 : 1 ≤ Φ.φ.natDegree) (c : R) :
-    (constRq Φ c).1 = CompPoly.CPolynomial.C c := by
+    (constRq Φ c).val = CompPoly.CPolynomial.C c := by
   change Φ.reduce (CompPoly.CPolynomial.C c) = CompPoly.CPolynomial.C c
   apply Φ.reduce_eq_self_of_degree_lt
   rw [CompPoly.CPolynomial.C_toPoly]
@@ -370,17 +370,17 @@ theorem constRq_val (h1 : 1 ≤ Φ.φ.natDegree) (c : R) :
 
 /-- Multiplying by the constant `constRq Φ c` scales coefficients by `c`. -/
 theorem constRq_mul_coeff (h1 : 1 ≤ Φ.φ.natDegree) (c : R) (x : Rq Φ) (k : ℕ) :
-    (constRq Φ c * x).1.coeff k = c * x.1.coeff k := by
-  have hmul : (constRq Φ c * x).1 = Φ.reduce ((constRq Φ c).1 * x.1) := rfl
-  have hred : Φ.reduce (CompPoly.CPolynomial.C c * x.1) = CompPoly.CPolynomial.C c * x.1 := by
+    (constRq Φ c * x).val.coeff k = c * x.val.coeff k := by
+  have hmul : (constRq Φ c * x).val = Φ.reduce ((constRq Φ c).val * x.val) := rfl
+  have hred : Φ.reduce (CompPoly.CPolynomial.C c * x.val) = CompPoly.CPolynomial.C c * x.val := by
     apply Φ.reduce_eq_self_of_degree_lt
     rw [CompPoly.CPolynomial.toPoly_mul, CompPoly.CPolynomial.C_toPoly]
-    have hx : x.1.toPoly.degree < Φ.φ.toPoly.degree := Φ.degree_toPoly_lt_of_reduced x.2
+    have hx : x.val.toPoly.degree < Φ.φ.toPoly.degree := Φ.degree_toPoly_lt_of_reduced x.property
     rcases eq_or_ne c 0 with hc | hc
     · simpa [hc] using lt_of_le_of_lt bot_le hx
     · rwa [Polynomial.degree_C_mul hc]
   rw [hmul, constRq_val Φ h1, hred]
-  exact CompPoly.CPolynomial.coeff_C_mul x.1 c k
+  exact CompPoly.CPolynomial.coeff_C_mul x.val c k
 
 end Rq
 

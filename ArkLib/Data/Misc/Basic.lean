@@ -20,11 +20,11 @@ public import Mathlib.Logic.Equiv.Defs
 def subtypeSumComplEquiv {α : Type*} {p : α → Prop} [DecidablePred p] :
     {a // p a} ⊕ {a // ¬ p a} ≃ α where
   toFun := fun x => match x with
-    | Sum.inl a => a.1
-    | Sum.inr a => a.1
+    | Sum.inl a => a.val
+    | Sum.inr a => a.val
   invFun := fun x =>
     if h : p x then Sum.inl ⟨x, h⟩ else Sum.inr ⟨x, h⟩
   left_inv := fun x => match x with
-    | Sum.inl a => by simp [a.2]
-    | Sum.inr a => by simp [a.2]
+    | Sum.inl a => by simp [a.property]
+    | Sum.inr a => by simp [a.property]
   right_inv := fun x => by simp; split_ifs <;> simp

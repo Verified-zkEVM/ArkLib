@@ -108,8 +108,8 @@ theorem RS_exists_kernelVec_BW_homMatrix_eval_of_relDist_le
   set E : F[X] := ∏ i ∈ D, (Polynomial.X - Polynomial.C (domain i)) with hE
   set Q : F[X] := E * Pz with hQ
   -- Coefficient vectors (truncated to the required degrees)
-  let a : Fin (e + 1) → F := fun t => E.coeff t.1
-  let b : Fin (e + deg) → F := fun s => Q.coeff s.1
+  let a : Fin (e + 1) → F := fun t => E.coeff t.val
+  let b : Fin (e + deg) → F := fun s => Q.coeff s.val
   have hE_monic : E.Monic := by
     -- `E` is a product of monic linear factors
     simpa [hE] using (Polynomial.monic_prod_X_sub_C (b := fun i : ι => domain i) (s := D))
@@ -168,16 +168,16 @@ theorem RS_exists_kernelVec_BW_homMatrix_eval_of_relDist_le
       (a := a) (b := b)).2
   intro i
   -- Convert the coefficient sums into polynomial evaluations
-  have hsum_a : (∑ t : Fin (e + 1), a t * (domain i) ^ t.1) = E.eval (domain i) := by
-    have hfin : (∑ t : Fin (e + 1), a t * (domain i) ^ t.1)
+  have hsum_a : (∑ t : Fin (e + 1), a t * (domain i) ^ t.val) = E.eval (domain i) := by
+    have hfin : (∑ t : Fin (e + 1), a t * (domain i) ^ t.val)
         = ∑ n ∈ Finset.range (e + 1), E.coeff n * (domain i) ^ n := by
       simpa [a] using
         (Fin.sum_univ_eq_sum_range (f := fun n : ℕ => E.coeff n * (domain i) ^ n) (n := e + 1))
     have heval : E.eval (domain i) = ∑ n ∈ Finset.range (e + 1), E.coeff n * (domain i) ^ n :=
       Polynomial.eval_eq_sum_range' (p := E) (n := e + 1) hE_deg_lt (domain i)
     simpa [hfin] using heval.symm
-  have hsum_b : (∑ s : Fin (e + deg), b s * (domain i) ^ s.1) = Q.eval (domain i) := by
-    have hfin : (∑ s : Fin (e + deg), b s * (domain i) ^ s.1)
+  have hsum_b : (∑ s : Fin (e + deg), b s * (domain i) ^ s.val) = Q.eval (domain i) := by
+    have hfin : (∑ s : Fin (e + deg), b s * (domain i) ^ s.val)
         = ∑ n ∈ Finset.range (e + deg), Q.coeff n * (domain i) ^ n := by
       simpa [b] using
         (Fin.sum_univ_eq_sum_range (f := fun n : ℕ => Q.coeff n * (domain i) ^ n) (n := e + deg))
@@ -199,25 +199,25 @@ theorem RS_exists_kernelVec_BW_homMatrix_eval_of_relDist_le
       refine Finset.prod_eq_zero hiD ?_
       simp
     calc
-      (∑ t : Fin (e + 1), a t * (domain i) ^ t.1) * (u 0 i + z * u 1 i)
+      (∑ t : Fin (e + 1), a t * (domain i) ^ t.val) * (u 0 i + z * u 1 i)
           = (E.eval (domain i)) * (u 0 i + z * u 1 i) := by rw [hsum_a]
       _ = 0 := by simp [hE0]
       _ = Q.eval (domain i) := by
             have hmul_eval : Q.eval (domain i) = (E.eval (domain i)) * (Pz.eval (domain i)) := by
               rw [hQ, Polynomial.eval_mul]
             simp [hmul_eval, hE0]
-      _ = ∑ s : Fin (e + deg), b s * (domain i) ^ s.1 := by rw [hsum_b]
+      _ = ∑ s : Fin (e + deg), b s * (domain i) ^ s.val := by rw [hsum_b]
   · -- On agreement positions, `f_i = Pz(ω_i)`
     have hf_eq : (u 0 i + z * u 1 i) = Pz.eval (domain i) := by
       have := hAgree i hiD
       simpa [Pi.add_apply, Pi.smul_apply, smul_eq_mul] using this
     calc
-      (∑ t : Fin (e + 1), a t * (domain i) ^ t.1) * (u 0 i + z * u 1 i)
+      (∑ t : Fin (e + 1), a t * (domain i) ^ t.val) * (u 0 i + z * u 1 i)
           = (E.eval (domain i)) * (u 0 i + z * u 1 i) := by rw [hsum_a]
       _ = (E.eval (domain i)) * (Pz.eval (domain i)) := by simp [hf_eq]
       _ = Q.eval (domain i) := by
             rw [hQ, Polynomial.eval_mul]
-      _ = ∑ s : Fin (e + deg), b s * (domain i) ^ s.1 := by rw [hsum_b]
+      _ = ∑ s : Fin (e + deg), b s * (domain i) ^ s.val := by rw [hsum_b]
 
 
 open scoped BigOperators in
@@ -437,6 +437,55 @@ theorem card_RS_goodCoeffs_gt_of_prob_gt_n_div_q {F : Type} [Field F] [Decidable
   -- identify the filtered finset with `RS_goodCoeffs`
   simpa [RS_goodCoeffs, P, gt_iff_lt] using hcard_nat
 
+open Polynomial in
+/-- If the entries of `A` have degree at most `p` and the entries of `B` degree at most `q`, then
+the entries of `A * B` have degree at most `p + q`. -/
+private theorem natDegree_mul_apply_le {R l m n : Type*} [Semiring R] [Fintype m] {p q : ℕ}
+    {A : Matrix l m R[X]} {B : Matrix m n R[X]} (hA : ∀ i j, (A i j).natDegree ≤ p)
+    (hB : ∀ i j, (B i j).natDegree ≤ q) (i : l) (j : n) :
+    ((A * B) i j).natDegree ≤ p + q := by
+  rw [Matrix.mul_apply]
+  exact Polynomial.natDegree_sum_le_of_forall_le _ _ fun k _ =>
+    Polynomial.natDegree_mul_le_of_le (hA i k) (hB k j)
+
+open Polynomial in
+/-- If the entries of `A` have degree at most `p` and the entries of `v` degree at most `q`, then
+the entries of `A.mulVec v` have degree at most `p + q`. -/
+private theorem natDegree_mulVec_apply_le {R l m : Type*} [Semiring R] [Fintype m] {p q : ℕ}
+    {A : Matrix l m R[X]} {v : m → R[X]} (hA : ∀ i j, (A i j).natDegree ≤ p)
+    (hv : ∀ j, (v j).natDegree ≤ q) (i : l) :
+    (A.mulVec v i).natDegree ≤ p + q :=
+  Polynomial.natDegree_sum_le_of_forall_le _ _ fun k _ =>
+    Polynomial.natDegree_mul_le_of_le (hA i k) (hv k)
+
+/-- If the rows `rA` followed by `rB` give a singular square submatrix of `M`, then the Schur
+complement of its invertible lower right block is singular too. -/
+private theorem det_schurComplement_submatrix_eq_zero {R κ : Type*} [CommRing R] {m n : ℕ}
+    (M : Matrix κ (Fin (m + n)) R) (rA : Fin m → κ) (rB : Fin n → κ)
+    [Invertible (M.submatrix rB (Fin.natAdd m))]
+    (hdet : (M.submatrix (Fin.append rA rB) id).det = 0) :
+    ((M.submatrix id (Fin.castAdd n) - M.submatrix id (Fin.natAdd m) *
+      (⅟(M.submatrix rB (Fin.natAdd m)) * M.submatrix rB (Fin.castAdd n))).submatrix
+        rA id).det = 0 := by
+  have hblocks :
+      (M.submatrix (Fin.append rA rB) id).submatrix finSumFinEquiv finSumFinEquiv =
+        Matrix.fromBlocks (M.submatrix rA (Fin.castAdd n)) (M.submatrix rA (Fin.natAdd m))
+          (M.submatrix rB (Fin.castAdd n)) (M.submatrix rB (Fin.natAdd m)) := by
+    funext i j
+    cases i <;> cases j <;> simp [Matrix.fromBlocks]
+  rw [← Matrix.det_submatrix_equiv_self finSumFinEquiv, hblocks, Matrix.det_fromBlocks₂₂] at hdet
+  have hdetSchur := (IsUnit.mul_right_eq_zero
+    (Matrix.isUnit_det_of_invertible (M.submatrix rB (Fin.natAdd m)))).1 hdet
+  have hmatrix :
+      (M.submatrix id (Fin.castAdd n) - M.submatrix id (Fin.natAdd m) *
+        (⅟(M.submatrix rB (Fin.natAdd m)) * M.submatrix rB (Fin.castAdd n))).submatrix rA id =
+      M.submatrix rA (Fin.castAdd n) - M.submatrix rA (Fin.natAdd m) *
+        (⅟(M.submatrix rB (Fin.natAdd m)) * M.submatrix rB (Fin.castAdd n)) := by
+    ext i j
+    simp [Matrix.mul_apply]
+  rw [hmatrix, ← Matrix.mul_assoc]
+  exact hdetSchur
+
 open scoped BigOperators in
 open Polynomial in
 open Matrix in
@@ -517,40 +566,7 @@ theorem RS_exists_nonzero_kernelVec_BW_homMatrix_of_goodCoeffs_card_gt
   let K0 : Matrix ι (Fin m) F[X] := L - R * (⅟D * A21)
   have hdetK0 : ∀ rA : Fin m → ι, Matrix.det (K0.submatrix rA id) = 0 := by
     intro rA
-    let r : Fin N → ι := Fin.append rA rB
-    have hdetA : Matrix.det (M.submatrix r id) = 0 := hdetM r
-    let eSum : (Fin m ⊕ Fin n) ≃ Fin N := finSumFinEquiv (m := m) (n := n)
-    let Ablocks : Matrix (Fin m ⊕ Fin n) (Fin m ⊕ Fin n) F[X] :=
-      (M.submatrix r id).submatrix eSum eSum
-    have hdetAblocks : Matrix.det Ablocks = 0 := by
-      have hdetEq : Matrix.det Ablocks = Matrix.det (M.submatrix r id) := by
-        simpa [Ablocks] using (Matrix.det_submatrix_equiv_self (e := eSum) (M.submatrix r id))
-      simpa [hdetEq] using hdetA
-    have hAblocks_eq :
-        Ablocks = Matrix.fromBlocks (L.submatrix rA id) (R.submatrix rA id) A21 D := by
-      funext i j
-      cases i <;> cases j <;>
-        simp (config := { zeta := true })
-          [Ablocks, eSum, L, R, A21, D, r, cL, cR, Matrix.fromBlocks, N, m, n]
-    have hmul :
-        Matrix.det D *
-            Matrix.det ((L.submatrix rA id) - (R.submatrix rA id) * ⅟D * A21) =
-          0 := by
-      have hformula :=
-        (Matrix.det_fromBlocks₂₂ (A := L.submatrix rA id) (B := R.submatrix rA id)
-          (C := A21) (D := D))
-      simpa [hAblocks_eq, hformula, Matrix.mul_assoc] using hdetAblocks
-    have hdetSchur :
-        Matrix.det ((L.submatrix rA id) - (R.submatrix rA id) * ⅟D * A21) = 0 := by
-      exact (IsUnit.mul_right_eq_zero (a := Matrix.det D)
-        (b := Matrix.det ((L.submatrix rA id) - (R.submatrix rA id) * ⅟D * A21)) hdetD).1 hmul
-    change ((L - R * (⅟D * A21)).submatrix rA id).det = 0
-    have hmatrix : (L - R * (⅟D * A21)).submatrix rA id =
-        L.submatrix rA id - R.submatrix rA id * (⅟D * A21) := by
-      ext i j
-      simp [Matrix.mul_apply]
-    rw [hmatrix]
-    simpa only [Matrix.mul_assoc] using hdetSchur
+    exact det_schurComplement_submatrix_eq_zero M rA rB (hdetM (Fin.append rA rB))
   have hdegL : ∀ i j, (L i j).natDegree ≤ 1 := by
     intro i j
     simpa [L, cL, M] using
@@ -563,51 +579,21 @@ theorem RS_exists_nonzero_kernelVec_BW_homMatrix_of_goodCoeffs_card_gt
         (ωs := fun i => domain i) (f0 := fun i => u 0 i) (f1 := fun i => u 1 i) (rB i) (cL j))
   have hdegR0 : ∀ i j, (R i j).natDegree = 0 := by
     intro i j
-    have hj : e + 1 ≤ (cR j).1 := by
+    have hj : e + 1 ≤ (cR j).val := by
       simp [cR, m]
     simpa [R, cR, M] using
       (BW_homMatrix_entry_natDegree_eq_zero_of_ge (F := F) (ι := ι) e deg
         (ωs := fun i => domain i) (f0 := fun i => u 0 i) (f1 := fun i => u 1 i) i (cR j) hj)
-  have hdegInvD0 : ∀ i j : Fin n, (D⁻¹ i j).natDegree = 0 := by
+  have hdegInvD0 : ∀ i j : Fin n, (⅟D i j).natDegree = 0 := by
     intro i j
+    rw [Matrix.invOf_eq_nonsing_inv]
     simpa [hD] using
       (RS_natDegree_inv_neg_vandermonde_C_eq_zero
         (F := F) n (fun t : Fin n => domain (rB t)) i j)
-  have hdegInvDA21 : ∀ i j, ((⅟D * A21) i j).natDegree ≤ 1 := by
-    intro i j
-    classical
-    have hterm : ∀ k ∈ (Finset.univ : Finset (Fin n)),
-        ((⅟D i k) * (A21 k j)).natDegree ≤ 1 := by
-      intro k hk
-      have hInv' : (D⁻¹ i k).natDegree = 0 := hdegInvD0 i k
-      calc
-        ((⅟D i k) * (A21 k j)).natDegree ≤ (⅟D i k).natDegree + (A21 k j).natDegree :=
-          Polynomial.natDegree_mul_le
-        _ = 0 + (A21 k j).natDegree := by
-          simp [Matrix.invOf_eq_nonsing_inv, hInv']
-        _ = (A21 k j).natDegree := by simp
-        _ ≤ 1 := hdegA21 k j
-    have hsum :=
-      Polynomial.natDegree_sum_le_of_forall_le (s := (Finset.univ : Finset (Fin n)))
-        (n := 1) (f := fun k : Fin n => (⅟D i k) * (A21 k j)) hterm
-    simpa [Matrix.mul_apply] using hsum
-  have hdegRInvDA21 : ∀ i j, ((R * (⅟D * A21)) i j).natDegree ≤ 1 := by
-    intro i j
-    classical
-    have hterm : ∀ k ∈ (Finset.univ : Finset (Fin n)),
-        (R i k * ((⅟D * A21) k j)).natDegree ≤ 1 := by
-      intro k hk
-      have hR : (R i k).natDegree = 0 := hdegR0 i k
-      calc
-        (R i k * ((⅟D * A21) k j)).natDegree ≤ (R i k).natDegree + ((⅟D * A21) k j).natDegree :=
-          Polynomial.natDegree_mul_le
-        _ = 0 + ((⅟D * A21) k j).natDegree := by simp [hR]
-        _ = ((⅟D * A21) k j).natDegree := by simp
-        _ ≤ 1 := hdegInvDA21 k j
-    have hsum :=
-      Polynomial.natDegree_sum_le_of_forall_le (s := (Finset.univ : Finset (Fin n)))
-        (n := 1) (f := fun k : Fin n => R i k * ((⅟D * A21) k j)) hterm
-    simpa [Matrix.mul_apply] using hsum
+  have hdegInvDA21 : ∀ i j, ((⅟D * A21) i j).natDegree ≤ 1 :=
+    natDegree_mul_apply_le (p := 0) (q := 1) (fun i j => (hdegInvD0 i j).le) hdegA21
+  have hdegRInvDA21 : ∀ i j, ((R * (⅟D * A21)) i j).natDegree ≤ 1 :=
+    natDegree_mul_apply_le (p := 0) (q := 1) (fun i j => (hdegR0 i j).le) hdegInvDA21
   have hdegK0 : ∀ i j, (K0 i j).natDegree ≤ 1 := by
     intro i j
     have hsub : (L i j - (R * (⅟D * A21)) i j).natDegree ≤
@@ -638,42 +624,11 @@ theorem RS_exists_nonzero_kernelVec_BW_homMatrix_of_goodCoeffs_card_gt
     simpa [Fin.append_left, m, n, N, b] using this
   · intro s
     classical
-    have hdegA21mulVec : ∀ i : Fin n, ((A21.mulVec a) i).natDegree ≤ e + 1 := by
-      intro i
-      have hterm : ∀ t ∈ (Finset.univ : Finset (Fin m)),
-          (A21 i t * a t).natDegree ≤ e + 1 := by
-        intro t ht
-        have hA : (A21 i t).natDegree ≤ 1 := hdegA21 i t
-        have ha : (a t).natDegree ≤ e := ha_deg t
-        have hmul : (A21 i t * a t).natDegree ≤ (A21 i t).natDegree + (a t).natDegree :=
-          Polynomial.natDegree_mul_le
-        have hadd : (A21 i t).natDegree + (a t).natDegree ≤ 1 + e := Nat.add_le_add hA ha
-        have : (A21 i t * a t).natDegree ≤ 1 + e := le_trans hmul hadd
-        simpa [Nat.add_comm] using this
-      have hsum :=
-        Polynomial.natDegree_sum_le_of_forall_le (s := (Finset.univ : Finset (Fin m)))
-          (n := e + 1) (f := fun t : Fin m => A21 i t * a t) hterm
-      simpa [Matrix.mulVec, dotProduct] using hsum
-    have hdegInvDmulVec : ∀ i : Fin n, ((⅟D).mulVec (A21.mulVec a) i).natDegree ≤ e + 1 := by
-      intro i
-      have hterm : ∀ k ∈ (Finset.univ : Finset (Fin n)),
-          ((⅟D i k) * (A21.mulVec a k)).natDegree ≤ e + 1 := by
-        intro k hk
-        have hInv' : (D⁻¹ i k).natDegree = 0 := hdegInvD0 i k
-        have hA : ((A21.mulVec a) k).natDegree ≤ e + 1 := hdegA21mulVec k
-        calc
-          ((⅟D i k) * (A21.mulVec a k)).natDegree ≤
-              (⅟D i k).natDegree + (A21.mulVec a k).natDegree :=
-            Polynomial.natDegree_mul_le
-          _ = 0 + (A21.mulVec a k).natDegree := by
-            simp [Matrix.invOf_eq_nonsing_inv, hInv']
-          _ = (A21.mulVec a k).natDegree := by simp
-          _ ≤ e + 1 := hA
-      have hsum :=
-        Polynomial.natDegree_sum_le_of_forall_le (s := (Finset.univ : Finset (Fin n)))
-          (n := e + 1) (f := fun k : Fin n => (⅟D i k) * (A21.mulVec a k)) hterm
-      simpa [Matrix.mulVec, dotProduct] using hsum
-    simpa [b] using hdegInvDmulVec s
+    have hdegInvDmulVec : ∀ i : Fin n,
+        ((⅟D).mulVec (A21.mulVec a) i).natDegree ≤ 0 + (1 + e) :=
+      natDegree_mulVec_apply_le (fun i j => (hdegInvD0 i j).le)
+        (natDegree_mulVec_apply_le hdegA21 ha_deg)
+    simpa [b, Nat.add_comm] using hdegInvDmulVec s
   · -- kernel equation
     have hRb : Matrix.mulVec R b = -Matrix.mulVec (R * (⅟D * A21)) a := by
       ext i

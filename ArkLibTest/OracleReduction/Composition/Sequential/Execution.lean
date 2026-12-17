@@ -29,8 +29,8 @@ abbrev messageThenChallenge : ProtocolSpec 2 :=
 def effectfulLeft : Prover oracle Unit Unit Bool Unit !p[] where
   PrvState := fun _ => Unit
   input := fun _ => ()
-  sendMessage := fun i => Fin.elim0 i.1
-  receiveChallenge := fun i => Fin.elim0 i.1
+  sendMessage := fun i => Fin.elim0 i.val
+  receiveChallenge := fun i => Fin.elim0 i.val
   output := fun _ => do return (← query (spec := oracle) (), ())
 
 /-- A suffix that sends its input, then receives a challenge. -/
@@ -101,7 +101,7 @@ def componentChallenge :
 /-- Observe the raw index of the first challenge query, without sampling its answer. -/
 def headChallengeIndex {n : ℕ} {p : ProtocolSpec n} {α : Type} :
     OracleComp (oracle + [p.Challenge]ₒ) α → Option ℕ
-  | PFunctor.FreeM.liftBind (Sum.inr ⟨i, _⟩) _ => some i.1.val
+  | PFunctor.FreeM.liftBind (Sum.inr ⟨i, _⟩) _ => some i.val.val
   | _ => none
 
 /-- The left copy queries appended round zero, independent of any simulation equality. -/

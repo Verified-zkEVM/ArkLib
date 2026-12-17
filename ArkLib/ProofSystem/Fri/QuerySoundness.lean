@@ -193,7 +193,7 @@ theorem query_soundness (tr : FoldTrace domain d) (θ δ : ℝ) (t : ℕ)
   classical
   by_cases hfinal : tr.FinalInCode
   · rw [tr.query_acceptance_probability t hfinal]
-    apply pow_le_pow_left' _ t
+    apply pow_le_pow_left _ t
     have h := ENNReal.ofReal_le_ofReal (tr.accepting_density_le θ δ hsafe hfinal hdist)
     simpa [ENNReal.ofReal_div_of_pos, show (0 : ℝ) < 2 ^ n by positivity] using h
   · rw [prEvent_congr _ _ (fun _ ↦ False)

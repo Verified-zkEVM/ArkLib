@@ -221,14 +221,8 @@ theorem powerMomentIdeal_affineDegree_le
   let s := Nat.card (Option σ)
   let R : ℚ[X] := Polynomial.C (D : ℚ) * Polynomial.preHilbertPoly ℚ s 0
   have hDq : (D : ℚ) ≠ 0 := by exact_mod_cast hD.ne'
-  have hkerEq : I = RingHom.ker (powerMomentMap (R := E) (σ := σ) D) := by
-    change RingHom.ker (powerMomentMap (R := E) (σ := σ) D).toRingHom =
-      RingHom.ker (powerMomentMap (R := E) (σ := σ) D)
-    exact congrArg RingHom.ker
-      (AlgHom.toRingHom_eq_coe (powerMomentMap (R := E) (σ := σ) D))
-  have hIdeg : (affineHilbertPolynomial I).natDegree = s := by
-    rw [hkerEq]
-    exact natDegree_affineHilbertPolynomial_ker_of_surjective
+  have hIdeg : (affineHilbertPolynomial I).natDegree = s :=
+    natDegree_affineHilbertPolynomial_ker_of_surjective
       (powerMomentMap (R := E) (σ := σ) D)
       (powerMomentMap_surjective (R := E) (σ := σ) D hD)
   have hRdeg : R.natDegree = s := by
@@ -329,6 +323,62 @@ theorem aeval_eq_aeval_powerMomentMap_of_mem_zeroLocus
       simpa [lhs, rhs, powerMomentSourcePoint, powerMomentMap] using hz
   exact DFunLike.congr_fun he P
 
+/-- The image of a prime containing the power-moment ideal is prime, is recovered by pulling it
+back along the power-moment map, and has the same affine Hilbert degree. -/
+private theorem map_powerMomentMap_prime_data {σ : Type*} [Finite σ] {D : ℕ} (hD : 0 < D)
+    {Q : Ideal (MvPolynomial (PowerMomentIndex D σ) E)} (hQ : Q.IsPrime)
+    (hPQ : powerMomentIdeal (R := E) (σ := σ) D ≤ Q) :
+    (Q.map (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D))).IsPrime ∧
+      (Q.map (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D))).comap
+          (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D)) = Q ∧
+        (affineHilbertPolynomial Q).natDegree = (affineHilbertPolynomial
+          (Q.map (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D)))).natDegree := by
+  have : Q.IsPrime := hQ
+  have hsurj := powerMomentMap_surjective (R := E) (σ := σ) D hD
+  have hker : RingHom.ker (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D)) ≤ Q := hPQ
+  have hcomap : (Q.map (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D))).comap
+      (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D)) = Q := by
+    rw [Ideal.comap_map_of_surjective
+      (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D)) hsurj Q]
+    exact sup_eq_left.mpr (by rwa [← RingHom.ker_eq_comap_bot])
+  have hdeg := natDegree_affineHilbertPolynomial_comap_of_surjective
+    (powerMomentMap (R := E) (σ := σ) D) hsurj
+    (Q.map (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D)))
+  rw [hcomap] at hdeg
+  exact ⟨Ideal.map_isPrime_of_surjective hsurj hker, hcomap, hdeg⟩
+
+/-- A lift lies in a prime containing the power-moment ideal exactly when its image lies in the
+image of that prime. -/
+private theorem mem_map_powerMomentMap_iff {σ : Type*} [Finite σ] {D : ℕ} (hD : 0 < D)
+    {Q : Ideal (MvPolynomial (PowerMomentIndex D σ) E)} (hQ : Q.IsPrime)
+    (hPQ : powerMomentIdeal (R := E) (σ := σ) D ≤ Q)
+    (f : MvPolynomial (PowerMomentIndex D σ) E) :
+    powerMomentMap D f ∈ Q.map (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D)) ↔
+      f ∈ Q := by
+  constructor
+  · intro hf
+    have hcomap : f ∈ (Q.map (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D))).comap
+      (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D)) := hf
+    rwa [(map_powerMomentMap_prime_data hD hQ hPQ).2.1] at hcomap
+  · exact fun hf ↦ Ideal.mem_map_of_mem _ hf
+
+/-- The source point of a zero of a prime containing the power-moment ideal is a zero of the image
+of that prime. -/
+private theorem powerMomentSourcePoint_mem_zeroLocus_map {σ : Type*} {D : ℕ} (hD : 0 < D)
+    (Q : Ideal (MvPolynomial (PowerMomentIndex D σ) E))
+    (hPQ : powerMomentIdeal (R := E) (σ := σ) D ≤ Q)
+    {x : PowerMomentIndex D σ → E} (hx : x ∈ zeroLocus E Q) :
+    powerMomentSourcePoint D hD x ∈
+      zeroLocus E (Q.map (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D))) := by
+  have hxP : x ∈ zeroLocus E (powerMomentIdeal (R := E) (σ := σ) D) :=
+    zeroLocus_anti_mono hPQ hx
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ :=
+    (Ideal.mem_map_iff_of_surjective _ (powerMomentMap_surjective D hD)).mp hp
+  change aeval (powerMomentSourcePoint D hD x) (powerMomentMap D q) = 0
+  rw [← aeval_eq_aeval_powerMomentMap_of_mem_zeroLocus D hD x hxP]
+  exact hx q hq
+
 /-- Bound source incidence after lifting its equations into power-moment coordinates.
 
 If the lifted initial equation has degree at most `initialDegree` and all other lifted equations
@@ -410,83 +460,37 @@ theorem powerMomentMap_incidence_off_excluded
       L ≤ {i | cutsl i ∈ Q}.ncard →
       {x | x ∈ zeroLocus E Q ∧ aeval x sl ≠ 0} ⊆ excludedl := by
     intro Q hPQ hQ hsQ hgQ hhighQ hdQ hcutsQ
-    let J : Ideal (MvPolynomial (Option σ) E) := Q.map (powerMomentMap D).toRingHom
-    let _ : Q.IsPrime := hQ
-    have hkerQ : RingHom.ker (powerMomentMap D).toRingHom ≤ Q := by
-      simpa only [P, powerMomentIdeal] using hPQ
-    have hJ : J.IsPrime := Ideal.map_isPrime_of_surjective
-      (f := (powerMomentMap D).toRingHom) (powerMomentMap_surjective D hD) hkerQ
-    have hcomap : J.comap (powerMomentMap D).toRingHom = Q := by
-      change (Q.map (powerMomentMap D).toRingHom).comap (powerMomentMap D).toRingHom = Q
-      rw [Ideal.comap_map_of_surjective (powerMomentMap D).toRingHom
-        (powerMomentMap_surjective D hD) Q]
-      apply sup_eq_left.mpr
-      rw [← RingHom.ker_eq_comap_bot]
-      exact hkerQ
+    let J : Ideal (MvPolynomial (Option σ) E) :=
+      Q.map (RingHomClass.toRingHom (powerMomentMap D))
+    obtain ⟨hJ, -, hdeg⟩ := map_powerMomentMap_prime_data hD hQ hPQ
+    have hmem := mem_map_powerMomentMap_iff hD hQ hPQ
     have hsJ : flatten s ∉ J := by
-      intro hs
-      have hsl : sl ∈ J.comap (powerMomentMap D).toRingHom := by
-        change powerMomentMap D sl ∈ J
-        rwa [hmaps]
-      rw [hcomap] at hsl
-      exact hsQ hsl
+      rw [show flatten s = powerMomentMap D sl from hmaps.symm]
+      exact fun hs ↦ hsQ ((hmem sl).mp hs)
     have hgJ : flatten g ∈ J := by
-      have hmem : powerMomentMap D gl ∈ J :=
-        Ideal.mem_map_of_mem (powerMomentMap D).toRingHom hgQ
-      simpa only [hmapg] using hmem
+      rw [show flatten g = powerMomentMap D gl from hmapg.symm]
+      exact (hmem gl).mpr hgQ
     have hhighJ : ∀ i, flatten (high i) ∈ J := by
       intro i
-      change (optionEquivRight E σ).symm (high i) ∈ J
-      rw [← powerMomentMap_chunkedPolynomialPowerLift D hD (high i)]
-      apply Ideal.mem_map_of_mem (powerMomentMap D).toRingHom
-      apply hhighQ
+      rw [show flatten (high i) = powerMomentMap D (chunkedPolynomialPowerLift D hD (high i)) from
+        (powerMomentMap_chunkedPolynomialPowerLift D hD (high i)).symm]
+      refine (hmem _).mpr (hhighQ _ ?_)
       simp only [highl, List.mem_map, Finset.mem_toList]
       exact ⟨i, Finset.mem_univ _, rfl⟩
-    have hdJ : 0 < (affineHilbertPolynomial J).natDegree := by
-      have hdegree : (affineHilbertPolynomial Q).natDegree =
-          (affineHilbertPolynomial J).natDegree := by
-        rw [← hcomap]
-        exact natDegree_affineHilbertPolynomial_comap_of_surjective
-          (powerMomentMap (R := E) (σ := σ) D)
-          (powerMomentMap_surjective (R := E) (σ := σ) D hD) J
-      rw [← hdegree]
-      exact hdQ
     have hcutsEq : {i | flatten (cuts i) ∈ J} = {i | cutsl i ∈ Q} := by
       ext i
-      constructor
-      · intro hi
-        have hil : cutsl i ∈ J.comap (powerMomentMap D).toRingHom := by
-          change powerMomentMap D
-            (chunkedPolynomialPowerLift D hD (cuts i)) ∈ J
-          rw [powerMomentMap_chunkedPolynomialPowerLift]
-          exact hi
-        rwa [hcomap] at hil
-      · intro hi
-        have hmem : cutsl i ∈ J.comap (powerMomentMap D).toRingHom := by
-          rw [hcomap]
-          exact hi
-        change powerMomentMap D
-          (chunkedPolynomialPowerLift D hD (cuts i)) ∈ J at hmem
-        rw [powerMomentMap_chunkedPolynomialPowerLift] at hmem
-        exact hmem
-    have hcutsSrc : L ≤ {i | flatten (cuts i) ∈ J}.ncard := by
-      simpa only [← hcutsEq] using hcutsQ
-    have hsource := hterminal J hJ hsJ hgJ hhighJ hdJ hcutsSrc
+      simp only [Set.mem_ofPred_eq]
+      rw [show flatten (cuts i) = powerMomentMap D (cutsl i) from
+        (powerMomentMap_chunkedPolynomialPowerLift D hD (cuts i)).symm]
+      exact hmem (cutsl i)
+    have hsource := hterminal J hJ hsJ hgJ hhighJ (by rwa [← hdeg])
+      (by simpa only [← hcutsEq] using hcutsQ)
     intro x hx
-    have hxP : x ∈ zeroLocus E P := zeroLocus_anti_mono hPQ hx.1
-    let y := powerMomentSourcePoint D hD x
-    have hyJ : y ∈ zeroLocus E J := by
-      intro p hp
-      obtain ⟨q, hq, rfl⟩ :=
-        (Ideal.mem_map_iff_of_surjective (powerMomentMap D).toRingHom
-          (powerMomentMap_surjective D hD)).mp hp
-      change aeval y (powerMomentMap D q) = 0
-      rw [← aeval_eq_aeval_powerMomentMap_of_mem_zeroLocus D hD x hxP]
-      exact hx.1 q hq
-    have hys : aeval y (flatten s) ≠ 0 := by
-      rw [← hmaps, ← aeval_eq_aeval_powerMomentMap_of_mem_zeroLocus D hD x hxP]
+    have hys : aeval (powerMomentSourcePoint D hD x) (flatten s) ≠ 0 := by
+      rw [← hmaps, ← aeval_eq_aeval_powerMomentMap_of_mem_zeroLocus D hD x
+        (zeroLocus_anti_mono hPQ hx.1)]
       exact hx.2
-    exact hsource ⟨hyJ, hys⟩
+    exact hsource ⟨powerMomentSourcePoint_mem_zeroLocus_map hD Q hPQ hx.1, hys⟩
   have hSl : Sl.card = S.card := by
     change (S.image (powerMomentPoint D)).card = S.card
     rw [Finset.card_image_iff]
@@ -530,13 +534,8 @@ theorem powerMomentMap_incidence_off_excluded
     (A := A) (L := L)
     (by
       change (affineHilbertPolynomial
-        (RingHom.ker (powerMomentMap (R := E) (σ := σ) D).toRingHom)).natDegree =
+        (RingHom.ker (RingHomClass.toRingHom (powerMomentMap (R := E) (σ := σ) D)))).natDegree =
         d + 1
-      have hkerEq : RingHom.ker (powerMomentMap (R := E) (σ := σ) D).toRingHom =
-          RingHom.ker (powerMomentMap (R := E) (σ := σ) D) := by
-        exact congrArg RingHom.ker
-          (AlgHom.toRingHom_eq_coe (powerMomentMap (R := E) (σ := σ) D))
-      rw [hkerEq]
       rw [natDegree_affineHilbertPolynomial_ker_of_surjective
         (powerMomentMap (R := E) (σ := σ) D)
         (powerMomentMap_surjective (R := E) (σ := σ) D hD)]

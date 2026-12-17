@@ -62,11 +62,11 @@ structure Trace (α : Type) where
 /-- Recording an answer from a compatible completion preserves compatibility. -/
 def record (t : Trace α) (q : (α ⊕ α)) (p : Extensions t.edges) :
     Trace α :=
-  ⟨edge q (permutationOracleImpl p.1 q) :: t.edges, ⟨⟨p.1, by
+  ⟨edge q (permutationOracleImpl p.val q) :: t.edges, ⟨⟨p.val, by
     intro e he
     rcases List.mem_cons.mp he with rfl | he
-    · exact (permutationOracleImpl_eq_iff p.1 q _).mp rfl
-    · exact p.2 e he⟩⟩⟩
+    · exact (permutationOracleImpl_eq_iff p.val q _).mp rfl
+    · exact p.property e he⟩⟩⟩
 
 /-- Draw `p ∼ Unif(Ext(T))` from the completions of trace `T` and answer query `q` with
 `a = permutationOracleImpl p q`. Record the normalized edge and draw `p′` uniformly from the updated
@@ -76,22 +76,23 @@ theorem bind_uniformExtensions_record (t : Trace α) (q : (α ⊕ α))
     (k : ((α →ₒ α) + (α →ₒ α)).Range q → Equiv.Perm α → ProbComp β) :
     𝒟[uniformExtensions t.edges t.compatible >>= fun p =>
       uniformExtensions (record t q p).edges (record t q p).compatible >>=
-        fun p' => k (permutationOracleImpl p.1 q) p'.1] =
-    𝒟[uniformExtensions t.edges t.compatible >>= fun p => k (permutationOracleImpl p.1 q) p.1] := by
+        fun p' => k (permutationOracleImpl p.val q) p'.val] =
+    𝒟[uniformExtensions t.edges t.compatible >>= fun p =>
+      k (permutationOracleImpl p.val q) p.val] := by
   classical
-  let observe := fun p : Extensions t.edges => permutationOracleImpl p.1 q
+  let observe := fun p : Extensions t.edges => permutationOracleImpl p.val q
   let := t.compatible
   let := SampleableType.ofFintype (Extensions t.edges)
-  refine Eq.trans ?_ (bind_uniform_fiber_observe observe (fun a p => k a p.1))
+  refine Eq.trans ?_ (bind_uniform_fiber_observe observe (fun a p => k a p.val))
   refine evalDist_bind_congr _ _ _ fun p => ?_
   let fiberEquiv : Preimage observe (observe p) ≃ Extensions (record t q p).edges :=
-    { toFun := fun u => ⟨u.1.1, by
+    { toFun := fun u => ⟨u.val.val, by
         intro edge he
         rcases List.mem_cons.mp he with rfl | he
-        · exact (permutationOracleImpl_eq_iff u.1.1 q _).mp u.2
-        · exact u.1.2 edge he⟩
-      invFun := fun u => ⟨⟨u.1, fun edge he => u.2 edge (List.mem_cons_of_mem _ he)⟩,
-        (permutationOracleImpl_eq_iff u.1 q _).mpr (u.2 _ (List.mem_cons_self ..))⟩
+        · exact (permutationOracleImpl_eq_iff u.val.val q _).mp u.property
+        · exact u.val.property edge he⟩
+      invFun := fun u => ⟨⟨u.val, fun edge he => u.property edge (List.mem_cons_of_mem _ he)⟩,
+        (permutationOracleImpl_eq_iff u.val q _).mpr (u.property _ (List.mem_cons_self ..))⟩
       left_inv := fun _ => rfl
       right_inv := fun _ => rfl }
   let := preimage_apply_nonempty observe p
@@ -99,7 +100,7 @@ theorem bind_uniformExtensions_record (t : Trace α) (q : (α ⊕ α))
   let := SampleableType.ofFintype (Preimage observe (observe p))
   let := SampleableType.ofFintype (Extensions (record t q p).edges)
   have h := SampleableType.map_uniformSample_evalDistEq_of_bijective fiberEquiv.bijective
-  have h := h.bind_left (fun u => k (observe p) u.1)
+  have h := h.bind_left (fun u => k (observe p) u.val)
   simpa only [fiberEquiv, Equiv.coe_fn_mk, uniformExtensions, sampleUniformPreimage,
     bind_map_left] using h.evalDist_eq.symm
 
@@ -108,7 +109,7 @@ permutation. -/
 theorem uniformExtensions_empty_bind {γ : Type} [MeasurableSpace γ]
     [SampleableType (Equiv.Perm α)] (ht : Nonempty (Extensions ([] : List (α × α))))
     (k : Equiv.Perm α → ProbComp γ) :
-    𝒟[uniformExtensions [] ht >>= fun p => k p.1] = 𝒟[($ᵗ (Equiv.Perm α)) >>= k] := by
+    𝒟[uniformExtensions [] ht >>= fun p => k p.val] = 𝒟[($ᵗ (Equiv.Perm α)) >>= k] := by
   let _ := ht
   let _ := SampleableType.ofFintype (Extensions ([] : List (α × α)))
   have h := ((SampleableType.map_uniformSample_evalDistEq_of_bijective
@@ -122,20 +123,20 @@ theorem uniformExtensions_empty_bind {γ : Type} [MeasurableSpace γ]
 /-- The unused output space of the reversed trace is the original unused input space. -/
 def reversedUnusedEquiv (t : List (α × α)) :
     UnusedOutputs (t.map Prod.swap) ≃ UnusedInputs t where
-  toFun x := ⟨x.1, fun e he => x.2 e.swap (List.mem_map.mpr ⟨e, he, rfl⟩)⟩
-  invFun x := ⟨x.1, by
+  toFun x := ⟨x.val, fun e he => x.property e.swap (List.mem_map.mpr ⟨e, he, rfl⟩)⟩
+  invFun x := ⟨x.val, by
     intro e he
     obtain ⟨original, horiginal, rfl⟩ := List.mem_map.mp he
-    exact x.2 original horiginal⟩
+    exact x.property original horiginal⟩
   left_inv _ := rfl
   right_inv _ := rfl
 
 /-- A fresh inverse query as a fresh forward query to the reversed trace. -/
 def reversedInput (t : Trace α) (y : UnusedOutputs t.edges) :
-    UnusedInputs (t.edges.map Prod.swap) := ⟨y.1, by
+    UnusedInputs (t.edges.map Prod.swap) := ⟨y.val, by
   intro e he
   obtain ⟨original, horiginal, rfl⟩ := List.mem_map.mp he
-  exact y.2 original horiginal⟩
+  exact y.property original horiginal⟩
 
 /-- A fresh inverse answer must be an unused input. -/
 def inverseAnswer (t : Trace α) (y : UnusedOutputs t.edges) (p : Extensions t.edges) :
@@ -242,34 +243,34 @@ Cross-side coincidences, such as the new source equaling an old target, are perm
 theorem fresh_program_append (trace program : List (α × α))
     (h : FreshProgram trace program) (x : UnusedInputs (trace ++ program))
     (y : UnusedOutputs (trace ++ program)) :
-    FreshProgram trace (program ++ [(x.1, y.1)]) := by
+    FreshProgram trace (program ++ [(x.val, y.val)]) := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [List.map_append, List.map_singleton, List.nodup_append]
     refine ⟨h.sourcesNodup, by simp, ?_⟩
     intro a ha b hb
-    have hb' : b = x.1 := by simpa using hb
+    have hb' : b = x.val := by simpa using hb
     subst b
     obtain ⟨edge, he, rfl⟩ := List.mem_map.mp ha
-    exact (x.2 edge (List.mem_append_right _ he)).symm
+    exact (x.property edge (List.mem_append_right _ he)).symm
   · rw [List.map_append, List.map_singleton, List.nodup_append]
     refine ⟨h.targetsNodup, by simp, ?_⟩
     intro a ha b hb
-    have hb' : b = y.1 := by simpa using hb
+    have hb' : b = y.val := by simpa using hb
     subst b
     obtain ⟨edge, he, rfl⟩ := List.mem_map.mp ha
-    exact (y.2 edge (List.mem_append_right _ he)).symm
+    exact (y.property edge (List.mem_append_right _ he)).symm
   · intro edge he old ho
     rcases List.mem_append.mp he with he | he
     · exact h.inputsFresh edge he old ho
-    · have he' : edge = (x.1, y.1) := by simpa using he
+    · have he' : edge = (x.val, y.val) := by simpa using he
       subst edge
-      exact x.2 old (List.mem_append_left _ ho)
+      exact x.property old (List.mem_append_left _ ho)
   · intro edge he old ho
     rcases List.mem_append.mp he with he | he
     · exact h.outputsFresh edge he old ho
-    · have he' : edge = (x.1, y.1) := by simpa using he
+    · have he' : edge = (x.val, y.val) := by simpa using he
       subst edge
-      exact y.2 old (List.mem_append_left _ ho)
+      exact y.property old (List.mem_append_left _ ho)
 
 /-- Appending an arbitrary programmed edge preserves freshness exactly when the old program
 was fresh and both new endpoints avoid the corresponding sides of the combined trace. -/
@@ -302,11 +303,11 @@ theorem fresh_program_append_singleton_iff (trace program : List (α × α)) (ed
 
 /-- Recording a correct normal answer preserves satisfiability, even for repeated queries. -/
 def recordExtension (trace : List (α × α)) (p : Extensions trace) (edge : α × α)
-    (hedge : p.1 edge.1 = edge.2) : Extensions (trace ++ [edge]) :=
-  ⟨p.1, by
+    (hedge : p.val edge.1 = edge.2) : Extensions (trace ++ [edge]) :=
+  ⟨p.val, by
     intro old ho
     rcases List.mem_append.mp ho with ho | ho
-    · exact p.2 old ho
+    · exact p.property old ho
     · have he : old = edge := by simpa using ho
       subst old
       exact hedge⟩
@@ -350,8 +351,9 @@ instance instDecidableNormalSafe (program : List (α × α)) (edge : α × α) :
 /-- Record either query direction by appending its normalized forward edge. -/
 def recordNormal (t : RandomPermutation.Trace α) (q : (α ⊕ α))
     (p : Extensions t.edges) : RandomPermutation.Trace α :=
-  ⟨t.edges ++ [RandomPermutation.edge q (permutationOracleImpl p.1 q)],
-    ⟨recordExtension t.edges p _ ((RandomPermutation.permutationOracleImpl_eq_iff p.1 q _).mp rfl)⟩⟩
+  ⟨t.edges ++ [RandomPermutation.edge q (permutationOracleImpl p.val q)],
+    ⟨recordExtension t.edges p _ ((RandomPermutation.permutationOracleImpl_eq_iff p.val q _).mp
+      rfl)⟩⟩
 
 /-- Resampling after recording an answer preserves the joint law of the answer and permutation. -/
 theorem bind_uniformExtensions_recordNormal (t : RandomPermutation.Trace α)
@@ -359,9 +361,9 @@ theorem bind_uniformExtensions_recordNormal (t : RandomPermutation.Trace α)
     (k : ((α →ₒ α) + (α →ₒ α)).Range q → Equiv.Perm α → ProbComp β) :
     𝒟[uniformExtensions t.edges t.compatible >>= fun p =>
       uniformExtensions (recordNormal t q p).edges (recordNormal t q p).compatible >>=
-        fun p' => k (permutationOracleImpl p.1 q) p'.1] =
+        fun p' => k (permutationOracleImpl p.val q) p'.val] =
       𝒟[uniformExtensions t.edges t.compatible >>=
-        fun p => k (permutationOracleImpl p.1 q) p.1] := by
+        fun p => k (permutationOracleImpl p.val q) p.val] := by
   refine Eq.trans ?_ (RandomPermutation.bind_uniformExtensions_record t q k)
   refine evalDist_bind_congr _ _ _ fun p => ?_
   have hu := uniformPermutations_congr (recordNormal t q p).edges
@@ -372,7 +374,7 @@ theorem bind_uniformExtensions_recordNormal (t : RandomPermutation.Trace α)
         List.mem_cons, List.not_mem_nil, or_false]
       exact or_comm)
   have hk := ((evalDistEq_iff_evalDist_eq.mpr
-    hu).bind_left (k (permutationOracleImpl p.1 q))).evalDist_eq
+    hu).bind_left (k (permutationOracleImpl p.val q))).evalDist_eq
   simpa only [uniformPermutations, bind_map_left] using hk
 
 end OracleComp.DualTable
@@ -405,7 +407,7 @@ noncomputable def answerLaw (trace : List (α × α)) (htrace : Nonempty (Extens
 theorem answerLaw_eq_uniformExtensions (trace : List (α × α))
     (htrace : Nonempty (Extensions trace)) (q : (α ⊕ α)) :
     answerLaw trace htrace q =
-      (fun p => permutationOracleImpl p.1 q) <$> uniformExtensions trace htrace := by
+      (fun p => permutationOracleImpl p.val q) <$> uniformExtensions trace htrace := by
   simp only [answerLaw, uniformPermutations, Functor.map_map]
 
 /-- For a safe answer, conditioning on the original trace plus a fresh program can only
@@ -457,19 +459,19 @@ theorem answerLaw_eq_pure_of_recorded (trace : List (α × α))
   let : MeasurableSpace (((α →ₒ α) + (α →ₒ α)).Range q) := ⊤
   let : MeasurableSpace (Extensions trace) := ⊤
   rw [answerLaw_eq_uniformExtensions]
-  have hr : (fun p : Extensions trace => permutationOracleImpl p.1 q) = fun _ => a := by
+  have hr : (fun p : Extensions trace => permutationOracleImpl p.val q) = fun _ => a := by
     funext p
-    exact (RandomPermutation.permutationOracleImpl_eq_iff p.1 q a).mpr (p.2 _ ha)
+    exact (RandomPermutation.permutationOracleImpl_eq_iff p.val q a).mpr (p.property _ ha)
   rw [hr, _root_.evalDist_map_const, measure_univ, one_smul, evalDist_pure]
 
 /-- A fresh forward answer has exactly the uniform unused-output law in the ambient type:
 every event of the answer has the probability of the same event of a uniform unused output. -/
 theorem fresh_forward_answerLaw (trace : List (α × α))
     (htrace : Nonempty (Extensions trace)) (x : UnusedInputs trace) (P : α → Prop) :
-    Pr{let r ← answerLaw trace htrace (.inl x.1)}[P r] =
-      Pr{let y ← uniformUnusedOutputs trace x htrace}[P y.1] := by
+    Pr{let r ← answerLaw trace htrace (.inl x.val)}[P r] =
+      Pr{let y ← uniformUnusedOutputs trace x htrace}[P y.val] := by
   have h := (evalDistEq_iff_evalDist_eq.mpr
-    (map_answer_uniformExtensions trace x htrace)).prEvent_eq (fun y => P y.1)
+    (map_answer_uniformExtensions trace x htrace)).prEvent_eq (fun y => P y.val)
   rw [prEvent_map] at h
   rw [answerLaw_eq_uniformExtensions, prEvent_map]
   exact h
@@ -481,9 +483,9 @@ fresh forward answer mass `1 / |UnusedOutputs(T)|`. -/
 theorem uniform_target_mass_le (trace : List (α × α))
     (htrace : Nonempty (Extensions trace)) (x : UnusedInputs trace)
     (y : UnusedOutputs trace) :
-    Pr{let a ← $ᵗ α}[a = y.1] ≤
-      Pr{let r ← answerLaw trace htrace (.inl x.1)}[r = y.1] := by
-  refine LE.le.trans_eq ?_ (fresh_forward_answerLaw trace htrace x (· = y.1)).symm
+    Pr{let a ← $ᵗ α}[a = y.val] ≤
+      Pr{let r ← answerLaw trace htrace (.inl x.val)}[r = y.val] := by
+  refine LE.le.trans_eq ?_ (fresh_forward_answerLaw trace htrace x (· = y.val)).symm
   let := unusedOutputs_nonempty trace x htrace
   let := SampleableType.ofFintype (UnusedOutputs trace)
   change Pr{let a ← $ᵗ α}[a = y.val] ≤

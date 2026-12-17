@@ -100,7 +100,6 @@ theorem nonfinalMessage_type (i : Fin k) :
       ((ω.subdomain (∑ j ∈ finRangeTo (k + 1) (i.val + 1), (s j).val)).toFinset → F) := by
   simp [nonfinalMessage, MessageIdx.inl, sigmaMessageIdxToSeqCompose,
     Message, pSpec, pSpecFold, ProtocolSpec.append, ProtocolSpec.seqCompose, FoldPhase.pSpec]
-  rfl
 
 @[simp]
 theorem finalMessage_type :

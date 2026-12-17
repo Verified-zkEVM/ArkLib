@@ -267,7 +267,8 @@ Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms checkAffineFoldRound_sound
 
-/-- info: 'ReedSolomon.checkAffineFoldLevel_round' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'ReedSolomon.checkAffineFoldLevel_round' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms checkAffineFoldLevel_round
 

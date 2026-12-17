@@ -95,7 +95,7 @@ def permResidual (β γ : F) (a : Wires ix) (Z : CPolynomial.DegreeLT F ix.N) :
     CPolynomial.DegreeLT F (4 * (ix.N - 1) + 1) :=
   let recurrence :=
     Plonk.GrandProduct.recurrence ix.ω ix.hω ix.two_le ix.prepared ix.labels a β γ Z
-  ⟨-recurrence.1, CPolynomial.neg_mem_degreeLT recurrence.2⟩
+  ⟨-recurrence.val, CPolynomial.neg_mem_degreeLT recurrence.property⟩
 
 /-- **The three residuals of PLONK** at the statement `(x, (β, γ))` and the oracles `((), a)` and
 `Z`, in the paper's order: the gate residual with public input `x`, the permutation residual and
@@ -164,10 +164,10 @@ theorem plonkResiduals_two (s : FingerprintStmt ix) (o : (AccBundle ix).Data) :
 checks and returns `gate + α · perm + α² · bnd` at the answers `a_c(ζ)`, `Z(ζ)` and `Z(ωζ)`. -/
 theorem eval_plonkEval (s : PlonkBatchStmt ix) (o : (AccBundle ix).Data) (ζ : F) :
     (plonkEval ix s ζ).eval (c := .base (AccBundle ix)) o =
-      ([], gateValue ix s.1.1 ζ (fun c => (o.1.2 c).1.eval ζ) +
-        s.2 * permValue ix s.1.2.1 s.1.2.2 ζ (fun c => (o.1.2 c).1.eval ζ) (o.2.1.eval ζ)
-          (o.2.1.eval (ix.ω * ζ)) +
-        s.2 ^ 2 * boundaryValue ix ζ (o.2.1.eval ζ)) := by
+      ([], gateValue ix s.1.1 ζ (fun c => (o.1.2 c).val.eval ζ) +
+        s.2 * permValue ix s.1.2.1 s.1.2.2 ζ (fun c => (o.1.2 c).val.eval ζ) (o.2.val.eval ζ)
+          (o.2.val.eval (ix.ω * ζ)) +
+        s.2 ^ 2 * boundaryValue ix ζ (o.2.val.eval ζ)) := by
   simp only [plonkEval, VerifierComp.eval_monadBind, VerifierComp.eval_query,
     VerifierComp.eval_monadPure, ← CPolynomial.eval_horner_eq_eval]
   rfl
@@ -182,7 +182,7 @@ theorem GrandProduct.wires_eq_toPoly (a : Wires ix) :
 of the wires, with public input `x`: the polynomial whose vanishing on `H` is the gate half of
 `Plonk.wireRelation`. -/
 theorem gateResidual_toPoly (x : Fin ix.ℓ → F) (a : Wires ix) :
-    (gateResidual ix x a).1.toPoly =
+    (gateResidual ix x a).val.toPoly =
       preparedGatePolynomial ix.domain ix.cs ix.hℓ x fun c => (a c).toPoly := by
   rw [gateResidual, Plonk.GrandProduct.gate_toPoly, GrandProduct.wires_eq_toPoly,
     preparedGatePolynomial]
@@ -192,20 +192,20 @@ theorem gateResidual_toPoly (x : Fin ix.ℓ → F) (a : Wires ix) :
 /-- **The Mathlib view of the permutation residual** is the negation of the generic recurrence
 residual `Z(ωX) · Q_βγ - Z · N_βγ`, with the products of the Mathlib views of the wires. -/
 theorem permResidual_toPoly (β γ : F) (a : Wires ix) (Z : CPolynomial.DegreeLT F ix.N) :
-    (permResidual ix β γ a Z).1.toPoly =
+    (permResidual ix β γ a Z).val.toPoly =
       -CyclicAccumulator.recurrenceResidual ix.ω
         (accumulatorNumerator (fun c => (a c).toPoly) ix.labels.multiplier β γ)
         (accumulatorDenominator (fun c => (a c).toPoly)
           (Plonk.permutationPolynomials ix.domain ix.prepared ix.labels.label) β γ)
-        Z.1.toPoly := by
+        Z.val.toPoly := by
   rw [permResidual, CPolynomial.toPoly_neg, Plonk.GrandProduct.recurrence_toPoly,
     GrandProduct.wires_eq_toPoly]
 
 /-- **The permutation residual at `ζ`** is the permutation term at the values of the wires and of
 the accumulator at `ζ` and `ωζ`. -/
 theorem eval_permResidual (β γ : F) (a : Wires ix) (Z : CPolynomial.DegreeLT F ix.N) (ζ : F) :
-    (permResidual ix β γ a Z).1.eval ζ =
-      permValue ix β γ ζ (fun c => (a c).1.eval ζ) (Z.1.eval ζ) (Z.1.eval (ix.ω * ζ)) := by
+    (permResidual ix β γ a Z).val.eval ζ =
+      permValue ix β γ ζ (fun c => (a c).val.eval ζ) (Z.val.eval ζ) (Z.val.eval (ix.ω * ζ)) := by
   simp only [permResidual, CPolynomial.eval_neg]
   simp only [permValue, ← CPolynomial.eval_horner_eq_eval, Plonk.GrandProduct.eval_recurrence,
     Plonk.GrandProduct.eval_numerator, Plonk.GrandProduct.eval_denominator]
@@ -216,11 +216,11 @@ with the powers of `α` has the value `gate + α · perm + α² · bnd` at `ζ`,
 of the wires and of the accumulator. -/
 theorem eval_plonkBatch_poly (s : FingerprintStmt ix) (α : F) (o : (AccBundle ix).Data) (ζ : F) :
     (GeneratorBatch.batchLT (CoreDefinitions.powerBatchGenerator F 3 α)
-        fun i => plonkResiduals ix i s o).1.eval ζ =
-      gateValue ix s.1 ζ (fun c => (o.1.2 c).1.eval ζ) +
-        α * permValue ix s.2.1 s.2.2 ζ (fun c => (o.1.2 c).1.eval ζ) (o.2.1.eval ζ)
-          (o.2.1.eval (ix.ω * ζ)) +
-        α ^ 2 * boundaryValue ix ζ (o.2.1.eval ζ) := by
+        fun i => plonkResiduals ix i s o).val.eval ζ =
+      gateValue ix s.1 ζ (fun c => (o.1.2 c).val.eval ζ) +
+        α * permValue ix s.2.1 s.2.2 ζ (fun c => (o.1.2 c).val.eval ζ) (o.2.val.eval ζ)
+          (o.2.val.eval (ix.ω * ζ)) +
+        α ^ 2 * boundaryValue ix ζ (o.2.val.eval ζ) := by
   rw [CPolynomial.eval_toPoly, GeneratorBatch.batchLT_toPoly, Polynomial.generatorBatch_eval]
   simp only [← CPolynomial.eval_toPoly, Fin.sum_univ_three, plonkResiduals_zero,
     plonkResiduals_one, plonkResiduals_two, eval_permResidual, gateResidual]
@@ -249,8 +249,8 @@ def plonkBatch : VanishingCheck.Univariate.Residual F (PlonkBatchStmt ix) (AccBu
 `∑ i, α ^ i • plonkResiduals ix i s o`. This is the hypothesis `hB` of
 `VanishingCheck.Univariate.powerBatch`. -/
 theorem plonkBatch_toPoly (s : FingerprintStmt ix) (α : F) (o : (AccBundle ix).Data) :
-    ((plonkBatch ix).poly (s, α) o).1.toPoly =
-      ∑ i, CoreDefinitions.powerBatchGenerator F 3 α i • (plonkResiduals ix i s o).1.toPoly :=
+    ((plonkBatch ix).poly (s, α) o).val.toPoly =
+      ∑ i, CoreDefinitions.powerBatchGenerator F 3 α i • (plonkResiduals ix i s o).val.toPoly :=
   GeneratorBatch.batchLT_toPoly _ _
 
 end Plonk

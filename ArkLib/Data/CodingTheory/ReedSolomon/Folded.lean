@@ -248,7 +248,7 @@ lemma frsEvalOnPoints_domRestrict_injective {ι : Type*} [Fintype ι]
     apply Subtype.ext
     rcases Nat.eq_zero_or_pos k with rfl | hkpos
     · -- `degreeLT F 0 = ⊥`: the only member is the zero polynomial.
-      have hdeg := Polynomial.mem_degreeLT.mp p.2
+      have hdeg := Polynomial.mem_degreeLT.mp p.property
       rw [Nat.cast_zero, Nat.WithBot.lt_zero_iff, Polynomial.degree_eq_bot] at hdeg
       exact hdeg
     · have : NeZero k := ⟨by omega⟩
@@ -258,7 +258,7 @@ lemma frsEvalOnPoints_domRestrict_injective {ι : Type*} [Fintype ι]
       · rintro ⟨x, j⟩
         exact congrFun (congrFun hfp x) j
       · rw [Fintype.card_prod, Fintype.card_fin]
-        calc p.val.natDegree < k := natDegree_lt_of_mem_degreeLT p.2
+        calc p.val.natDegree < k := natDegree_lt_of_mem_degreeLT p.property
           _ ≤ s * Fintype.card ι := hk
           _ = Fintype.card ι * s := Nat.mul_comm _ _
   · intro hp

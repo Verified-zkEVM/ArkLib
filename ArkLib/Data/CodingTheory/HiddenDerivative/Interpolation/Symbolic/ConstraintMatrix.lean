@@ -76,7 +76,7 @@ theorem localConstraintMatrix_apply (m : ℕ) (centers received : ι → R)
     (columns : κ → SourceColumn d) (row : ι × LowContactIndex d m) (j : κ) :
     localConstraintMatrix m centers received columns row j =
       (unscaledLocalSubstitution d (centers row.1) (received row.1)
-        (columns j).polynomial).coeff row.2.1 :=
+        (columns j).polynomial).coeff row.2.val :=
   rfl
 
 /-- At a low-contact row, a matrix entry is the corresponding coefficient of the local constraint
@@ -86,10 +86,10 @@ theorem localConstraintMatrix_apply_eq_localConstraintAt_coeff (m : ℕ)
     (columns : κ → SourceColumn d) (row : ι × LowContactIndex d m) (j : κ) :
     localConstraintMatrix m centers received columns row j =
       (localConstraintAt m (centers row.1) (received row.1) (columns j).polynomial).coeff
-        row.2.1 := by
+        row.2.val := by
   simp only [localConstraintMatrix_apply, localConstraintAt, LinearMap.comp_apply,
     AlgHom.toLinearMap_apply, coeff_projectLowContact]
-  simp [row.2.2]
+  simp [row.2.property]
 
 variable [Fintype κ]
 
@@ -206,7 +206,7 @@ theorem natDegree_localConstraintMatrix_le_sub (m ℓ : ℕ) (centers : ι → R
     (columns : κ → SourceColumn d) (row : ι × LowContactIndex d m) (j : κ) :
     (localConstraintMatrix m (Polynomial.C ∘ centers) received columns row j).natDegree ≤
       ℓ * ((columns j).y₀ + ∑ k, (columns j).higher k -
-        row.2.1.weight (localJetDegreeWeight d)) :=
+        row.2.val.weight (localJetDegreeWeight d)) :=
   SourceColumn.natDegree_coeff_unscaledLocalSubstitution_le_sub ℓ _ (hreceived row.1) _ _
 
 /-- An entry vanishes when the jet degree of its row exceeds the total jet degree of its column.
@@ -214,7 +214,7 @@ This holds for all centers and received values. -/
 theorem localConstraintMatrix_eq_zero_of_lt (m : ℕ) (centers received : ι → R)
     (columns : κ → SourceColumn d) (row : ι × LowContactIndex d m) (j : κ)
     (hlt : (columns j).y₀ + ∑ k, (columns j).higher k <
-      row.2.1.weight (localJetDegreeWeight d)) :
+      row.2.val.weight (localJetDegreeWeight d)) :
     localConstraintMatrix m centers received columns row j = 0 :=
   SourceColumn.coeff_unscaledLocalSubstitution_eq_zero_of_lt _ _ _ hlt
 

@@ -54,12 +54,12 @@ def powerMomentMap {σ : Type*} (D : ℕ) :
 /-- The ideal of polynomial relations satisfied by the power-moment coordinates. -/
 def powerMomentIdeal {σ : Type*} (D : ℕ) :
     Ideal (MvPolynomial (PowerMomentIndex D σ) R) :=
-  RingHom.ker (powerMomentMap (R := R) (σ := σ) D).toRingHom
+  RingHom.ker (RingHomClass.toRingHom (powerMomentMap (R := R) (σ := σ) D))
 
 /-- The power-moment ideal is prime when the coefficient semiring is a domain. -/
 theorem powerMomentIdeal_isPrime {σ : Type*} [IsDomain R] (D : ℕ) :
     (powerMomentIdeal (R := R) (σ := σ) D).IsPrime :=
-  RingHom.ker_isPrime (powerMomentMap (R := R) (σ := σ) D).toRingHom
+  RingHom.ker_isPrime (RingHomClass.toRingHom (powerMomentMap (R := R) (σ := σ) D))
 
 /-- A positive power degree makes the power-moment map surjective. -/
 theorem powerMomentMap_surjective {σ : Type*} (D : ℕ) (hD : 0 < D) :

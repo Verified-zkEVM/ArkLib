@@ -54,7 +54,7 @@ def oneInstruction {Input Result : Type} (k : Kind) (f : Input → Result) :
       view := id
       Op := Unit
       spec v _ := {r : Result // r = f v}
-      program _ := FreeM.liftBind () fun r => FreeM.pure r.1
+      program _ := FreeM.liftBind () fun r => FreeM.pure r.val
       answer v _ := ⟨f v, rfl⟩
       cost _ := Pi.single k 1 }
   budget := Pi.single k 1

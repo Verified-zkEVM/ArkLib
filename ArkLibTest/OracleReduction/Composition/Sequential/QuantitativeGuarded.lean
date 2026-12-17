@@ -38,7 +38,7 @@ def stage : Reduction oracle ℕ Unit ℕ Unit protocol where
   prover := {
     PrvState := fun _ => ℕ × Fin 4
     input := fun input => (input.1, 0)
-    sendMessage := fun i _ => absurd i.2 (by simp)
+    sendMessage := fun i _ => absurd i.property (by simp)
     receiveChallenge := fun _ st => pure (fun c => (st.1, c))
     output := fun st => pure (st.1 + st.2.val, ()) }
   verifier := ⟨fun stmt tr =>

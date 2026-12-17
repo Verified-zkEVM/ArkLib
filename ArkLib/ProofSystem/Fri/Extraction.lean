@@ -183,7 +183,8 @@ theorem extractPolynomial_eq_interpolate (w : Fin (k + 1) → F → F) (α : Fin
         (fun i : Fin (selectedPositions ω s hs d w α q).length =>
           ω (selectedPositions ω s hs d w α q)[i])
         (fun i => w 0 (ω (selectedPositions ω s hs d w α q)[i])) := by
-  rw [extractPolynomial, profileArithmetic_certified_fst]
+  simp only [extractPolynomial]
+  rw [profileArithmetic_certified_fst]
   dsimp only
   congr 2 <;> funext i <;> simp
 

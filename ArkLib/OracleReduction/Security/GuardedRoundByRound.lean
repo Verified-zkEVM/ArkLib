@@ -83,7 +83,7 @@ theorem rbrKnowledgeSoundnessWith_of_two_message {pSpec : ProtocolSpec 2}
     (extractor : Extractor.RoundByRound oSpec StmtIn WitIn WitOut pSpec WitMid)
     (kSF : V.KnowledgeStateFunction init impl relIn relOut extractor)
     (hbound : ∀ (stmtIn : StmtIn)
-      (transcript : Transcript (⟨1, hDir1⟩ : pSpec.ChallengeIdx).1.castSucc pSpec),
+      (transcript : Transcript (⟨1, hDir1⟩ : pSpec.ChallengeIdx).val.castSucc pSpec),
       Pr{let c ← $ᵗ (pSpec.Challenge ⟨1, hDir1⟩)}[rbrExtractionFailureEvent kSF.toFun
         extractor ⟨1, hDir1⟩ stmtIn transcript c] ≤ rbrKnowledgeError ⟨1, hDir1⟩) :
     V.rbrKnowledgeSoundnessWith init impl relIn relOut WitMid extractor kSF

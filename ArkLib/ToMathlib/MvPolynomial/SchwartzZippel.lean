@@ -67,7 +67,7 @@ private theorem card_filter_piFinset_injective (S : Finset R) (n : ℕ) :
   refine card_bij' (fun x hx ↦ ⟨fun i ↦ ⟨x i, Fintype.mem_piFinset.mp (mem_filter.mp hx).1 i⟩,
       fun i j hij ↦ (mem_filter.mp hx).2 (congrArg Subtype.val hij)⟩)
     (fun e _ i ↦ (e i : R)) (fun _ _ ↦ mem_univ _) (fun e _ ↦ ?_) (fun _ _ ↦ rfl) (fun _ _ ↦ rfl)
-  exact mem_filter.mpr ⟨Fintype.mem_piFinset.mpr fun i ↦ (e i).2,
+  exact mem_filter.mpr ⟨Fintype.mem_piFinset.mpr fun i ↦ (e i).property,
     fun i j hij ↦ e.injective (Subtype.ext hij)⟩
 
 /-- **Schwartz–Zippel over pairwise-distinct points, division-free.** A nonzero polynomial `p` in

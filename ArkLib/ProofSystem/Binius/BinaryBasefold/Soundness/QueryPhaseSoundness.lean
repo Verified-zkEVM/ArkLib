@@ -231,6 +231,227 @@ private theorem exists_badBlock_of_not_finalConsistency
       at h_final_ok' ⊢
     exact h_final_ok'
 
+/-- A bad block `j` that is not the last is not compliant with the oracle of block `j + 1`. -/
+private lemma not_isCompliant_getNextOracle_of_isBadBlock
+    (stmtIn : FinalSumcheckStatementOut (L := L) (ℓ := ℓ))
+    (oStmtIn : ∀ j, OracleStatement 𝔽q β (ϑ := ϑ)
+      (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (Fin.last ℓ) j)
+    (j : Fin (nBlocks (ℓ := ℓ) (ϑ := ϑ)))
+    (hj : j.val + 1 < nBlocks (ℓ := ℓ) (ϑ := ϑ))
+    (h_bad : IsBadBlock 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) stmtIn oStmtIn j) :
+    ¬ IsCompliant 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+      (i := queryBlockSourceIdx (h_ℓ_add_R_rate := h_ℓ_add_R_rate) j) (steps := ϑ)
+      (destIdx := queryBlockDestIdx (h_ℓ_add_R_rate := h_ℓ_add_R_rate) j)
+      (h_destIdx := rfl)
+      (h_destIdx_le := queryBlockDestIdx_le (h_ℓ_add_R_rate := h_ℓ_add_R_rate) j)
+      (f_i := oStmtIn j)
+      (f_i_plus_steps := getNextOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (ϑ := ϑ)
+        (i := Fin.last ℓ) (oStmt := oStmtIn) (j := j) (hj := hj)
+        (destDomainIdx := queryBlockDestIdx (h_ℓ_add_R_rate := h_ℓ_add_R_rate) j)
+        (h_destDomainIdx := rfl))
+      (challenges := getFoldingChallenges (r := r) (𝓡 := 𝓡) (ϑ := ϑ) (i := Fin.last ℓ)
+        stmtIn.challenges (k := j.val * ϑ)
+        (h := oracle_index_add_steps_le_ℓ (ℓ := ℓ) (ϑ := ϑ) (i := Fin.last ℓ) (j := j))) := by
+  have hj_div := hj
+  simp only [nBlocks, toOutCodewordsCount_last] at hj_div
+  simp only [IsBadBlock, hj_div, nBlocks, toOutCodewordsCount_last] at h_bad
+  exact h_bad
+
+/-- The last block, if bad, is not compliant with the constant function of the final constant. -/
+private lemma not_isCompliant_finalConstant_of_isBadBlock
+    (stmtIn : FinalSumcheckStatementOut (L := L) (ℓ := ℓ))
+    (oStmtIn : ∀ j, OracleStatement 𝔽q β (ϑ := ϑ)
+      (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (Fin.last ℓ) j)
+    (j : Fin (nBlocks (ℓ := ℓ) (ϑ := ϑ)))
+    (hj : ¬ j.val + 1 < nBlocks (ℓ := ℓ) (ϑ := ϑ))
+    (h_bad : IsBadBlock 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) stmtIn oStmtIn j) :
+    ¬ IsCompliant 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+      (i := queryBlockSourceIdx (h_ℓ_add_R_rate := h_ℓ_add_R_rate) j) (steps := ϑ)
+      (destIdx := queryBlockDestIdx (h_ℓ_add_R_rate := h_ℓ_add_R_rate) j)
+      (h_destIdx := rfl)
+      (h_destIdx_le := queryBlockDestIdx_le (h_ℓ_add_R_rate := h_ℓ_add_R_rate) j)
+      (f_i := oStmtIn j)
+      (f_i_plus_steps := fun _ => stmtIn.finalConstant)
+      (challenges := getFoldingChallenges (r := r) (𝓡 := 𝓡) (ϑ := ϑ) (i := Fin.last ℓ)
+        stmtIn.challenges (k := j.val * ϑ)
+        (h := oracle_index_add_steps_le_ℓ (ℓ := ℓ) (ϑ := ϑ) (i := Fin.last ℓ) (j := j))) := by
+  have h_j_eq : getLastOraclePositionIndex ℓ ϑ (Fin.last ℓ) = j := by
+    apply Fin.ext
+    have h_ge : nBlocks (ℓ := ℓ) (ϑ := ϑ) ≤ j.val + 1 := Nat.le_of_not_gt hj
+    have h_lt : j.val < nBlocks (ℓ := ℓ) (ϑ := ϑ) := j.isLt
+    simp only [nBlocks, toOutCodewordsCount_last] at h_ge h_lt
+    simp [getLastOraclePositionIndex, toOutCodewordsCount_last]
+    omega
+  have hj_div := hj
+  simp only [nBlocks, toOutCodewordsCount_last] at hj_div
+  simp only [IsBadBlock, hj_div, nBlocks, toOutCodewordsCount_last] at h_bad
+  cases h_j_eq
+  exact h_bad
+
+/-- Let `j` be a bad block above which no block is bad. Then the oracle that follows it (the oracle
+of block `j + 1`, or the constant function of the final constant if `j` is the last block) is within
+the unique-decoding radius, and block `j` is not compliant with it. -/
+private lemma exists_nextOracle_of_isBadBlock
+    (stmtIn : FinalSumcheckStatementOut (L := L) (ℓ := ℓ))
+    (oStmtIn : ∀ j, OracleStatement 𝔽q β (ϑ := ϑ)
+      (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (Fin.last ℓ) j)
+    (j : Fin (nBlocks (ℓ := ℓ) (ϑ := ϑ)))
+    (h_bad : IsBadBlock 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) stmtIn oStmtIn j)
+    (h_good_after : ∀ j' : Fin (nBlocks (ℓ := ℓ) (ϑ := ϑ)), j < j' →
+      ¬ IsBadBlock 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) stmtIn oStmtIn j') :
+    ∃ f_next : OracleFunction 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+        (queryBlockDestIdx (h_ℓ_add_R_rate := h_ℓ_add_R_rate) j),
+      (¬ IsCompliant 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+        (i := queryBlockSourceIdx (h_ℓ_add_R_rate := h_ℓ_add_R_rate) j) (steps := ϑ)
+        (destIdx := queryBlockDestIdx (h_ℓ_add_R_rate := h_ℓ_add_R_rate) j)
+        (h_destIdx := rfl)
+        (h_destIdx_le := queryBlockDestIdx_le (h_ℓ_add_R_rate := h_ℓ_add_R_rate) j)
+        (f_i := oStmtIn j)
+        (f_i_plus_steps := f_next)
+        (challenges := getFoldingChallenges (r := r) (𝓡 := 𝓡) (ϑ := ϑ) (i := Fin.last ℓ)
+          stmtIn.challenges (k := j.val * ϑ)
+          (h := oracle_index_add_steps_le_ℓ (ℓ := ℓ) (ϑ := ϑ) (i := Fin.last ℓ) (j := j)))) ∧
+      UniqueDecodingClose 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+        (queryBlockDestIdx (h_ℓ_add_R_rate := h_ℓ_add_R_rate) j) f_next ∧
+      ((∃ hj : j.val + 1 < nBlocks (ℓ := ℓ) (ϑ := ϑ),
+          f_next =
+            getNextOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (ϑ := ϑ)
+              (i := Fin.last ℓ) (oStmt := oStmtIn) (j := j) (hj := hj)
+              (destDomainIdx := queryBlockDestIdx (h_ℓ_add_R_rate := h_ℓ_add_R_rate) j)
+              (h_destDomainIdx := rfl)) ∨
+        (¬ j.val + 1 < nBlocks (ℓ := ℓ) (ϑ := ϑ) ∧
+          f_next = fun _ => stmtIn.finalConstant)) := by
+  by_cases hj : j.val + 1 < nBlocks (ℓ := ℓ) (ϑ := ϑ)
+  · refine ⟨_, not_isCompliant_getNextOracle_of_isBadBlock 𝔽q β stmtIn oStmtIn j hj h_bad, ?_,
+      Or.inl ⟨hj, rfl⟩⟩
+    exact uniqueDecodingClose_of_not_isBadBlock 𝔽q β stmtIn oStmtIn ⟨j.val + 1, hj⟩
+      (h_good_after _ (Fin.lt_def.mpr (Nat.lt_succ_self _)))
+      (h_idx := (queryBlockDestIdx_eq_queryBlockSourceIdx_succ j hj).symm)
+  · exact ⟨_, not_isCompliant_finalConstant_of_isBadBlock 𝔽q β stmtIn oStmtIn j hj h_bad,
+      uniqueDecodingClose_const (𝔽q := 𝔽q) (β := β) (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+        (c := stmtIn.finalConstant),
+      Or.inr ⟨hj, rfl⟩⟩
+
+omit h_β₀_eq_1 [NeZero ℓ] in
+/-- If a set `D` of points of the domain at index `destIdx` has at least half as many points as the
+minimum distance of the code there, its complement has density at most `1/2 + 1/(2 · 2^𝓡)`. -/
+private lemma card_compl_div_card_le_of_codeDistance_le {destIdx : Fin r}
+    (h_destIdx_le : destIdx ≤ ℓ) (D : Finset (sDomain 𝔽q β h_ℓ_add_R_rate destIdx))
+    (h_dist_ge : codeDistance 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) destIdx ≤ 2 * D.card) :
+    ((Dᶜ).card : ENNReal) / Fintype.card (sDomain 𝔽q β h_ℓ_add_R_rate destIdx) ≤
+      ((1/2 : ℝ≥0) + (1 : ℝ≥0) / (2 * 2^𝓡)) := by
+  -- Set up notation.
+  let Sdest := sDomain 𝔽q β h_ℓ_add_R_rate destIdx
+  let n : ℕ := Fintype.card Sdest
+  have h_card_Sdest :
+      n = 2 ^ (ℓ + 𝓡 - destIdx.val) := by
+    have h := (sDomain_card 𝔽q β h_ℓ_add_R_rate (i := destIdx)
+        (h_i := lt_rounds_add_rate_of_le_rounds (by omega)))
+    simp only [n, hF₂.out] at h ⊢
+    exact h
+  have h_exp :
+      ℓ + 𝓡 - destIdx.val = 𝓡 + (ℓ - destIdx.val) := by
+    calc
+      ℓ + 𝓡 - destIdx.val = 𝓡 + ℓ - destIdx.val := by omega
+      _ = 𝓡 + (ℓ - destIdx.val) := by
+        exact Nat.add_sub_assoc h_destIdx_le 𝓡
+  have h_n_div :
+      n / 2 ^ 𝓡 = 2 ^ (ℓ - destIdx.val) := by
+    have h_pos : 0 < 2 ^ 𝓡 := by
+      exact pow_pos (by decide : 0 < (2 : ℕ)) _
+    calc
+      n / 2 ^ 𝓡
+          = (2 ^ (ℓ + 𝓡 - destIdx.val)) / 2 ^ 𝓡 := by simp [h_card_Sdest]
+      _ = (2 ^ (𝓡 + (ℓ - destIdx.val))) / 2 ^ 𝓡 := by
+            simp [h_exp]
+      _ = (2 ^ 𝓡 * 2 ^ (ℓ - destIdx.val)) / 2 ^ 𝓡 := by
+            simp only [pow_add, ne_eq, Nat.pow_eq_zero, OfNat.ofNat_ne_zero, false_and,
+              not_false_eq_true, mul_div_cancel_left₀]
+      _ = 2 ^ (ℓ - destIdx.val) := by
+        have h := Nat.mul_div_left (2 ^ (ℓ - destIdx.val)) h_pos
+        simp only [Nat.mul_comm] at h ⊢
+        exact h
+  have h_d_next :
+      codeDistance 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) destIdx =
+        n - n / 2 ^ 𝓡 + 1 := by
+    have h_d :=
+      codeDistance_eq (𝔽q := 𝔽q) (β := β)
+        (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (i := destIdx) (h_i := h_destIdx_le)
+    rw [h_n_div, h_card_Sdest]
+    exact h_d
+  have h_Dcomp_nat :
+      2 * (Dᶜ).card ≤ n + n / 2 ^ 𝓡 := by
+    have h_card_compl :
+        (Dᶜ).card = n - D.card := by
+      have h := Finset.card_compl (s := D)
+      simp only [Sdest, n] at h ⊢
+      exact h
+    have h1 :
+        2 * (Dᶜ).card = 2 * n - 2 * D.card := by
+      simp only [h_card_compl, Nat.mul_sub_left_distrib]
+    have h2 :
+        2 * n - 2 * D.card ≤ 2 * n -
+          codeDistance 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) destIdx := by
+      exact Nat.sub_le_sub_left h_dist_ge _
+    have h3 :
+        2 * n -
+          codeDistance 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) destIdx ≤
+          n + n / 2 ^ 𝓡 := by
+      simp [h_d_next]; omega
+    exact le_trans (by
+    simp only [h1] at h2 ⊢
+    exact h2) h3
+  have h_n_pos : (n : ENNReal) ≠ 0 := by
+    simp [h_card_Sdest]
+  have h_n_fin : (n : ENNReal) ≠ ⊤ := by simp
+  have h_Dcomp_ennreal :
+      (2 * (Dᶜ).card : ENNReal) ≤
+        (n : ENNReal) + ((n / 2 ^ 𝓡 : ℕ) : ENNReal) := by
+    exact_mod_cast h_Dcomp_nat
+  have h_div_cast :
+      ((n / 2 ^ 𝓡 : ℕ) : ENNReal) =
+        (n : ENNReal) / (2 ^ 𝓡 : ENNReal) := by
+    have h_dvd : (2 ^ 𝓡) ∣ n := by
+      refine ⟨2 ^ (ℓ - destIdx.val), ?_⟩
+      calc
+        n = 2 ^ (ℓ + 𝓡 - destIdx.val) := h_card_Sdest
+        _ = 2 ^ (𝓡 + (ℓ - destIdx.val)) := by simp [h_exp]
+        _ = 2 ^ 𝓡 * 2 ^ (ℓ - destIdx.val) := by
+          simp only [pow_add]
+    have h_pos_nn : (2 ^ 𝓡 : NNReal) ≠ 0 := by
+      exact_mod_cast (pow_ne_zero 𝓡 (by decide : (2 : ℕ) ≠ 0))
+    have h_div_nn : ((n / 2 ^ 𝓡 : ℕ) : NNReal) = (n : NNReal) / (2 ^ 𝓡 : NNReal) := by
+      have h := Nat.cast_div (K := NNReal) h_dvd (by
+        simp only [cast_pow, cast_ofNat, ne_eq, h_pos_nn, not_false_eq_true])
+      simp only [cast_pow, cast_ofNat] at h
+      exact h
+    have h_div_cast := congr_arg (ENNReal.ofNNReal) h_div_nn
+    simp only [ENNReal.coe_div h_pos_nn] at h_div_cast
+    exact h_div_cast
+  have h_Dcomp_ennreal' :
+      (2 * (Dᶜ).card : ENNReal) ≤
+        (n : ENNReal) + (n : ENNReal) / (2 ^ 𝓡 : ENNReal) := by
+    have h_Dcomp_ennreal' := h_Dcomp_ennreal
+    rw [h_div_cast] at h_Dcomp_ennreal'
+    exact h_Dcomp_ennreal'
+  have h_step :
+      ((Dᶜ).card : ENNReal) ≤
+        ((2 : ENNReal)⁻¹ * ((n : ENNReal) + (n : ENNReal) / (2 ^ 𝓡 : ENNReal))) := by
+    rw [← ENNReal.mul_le_iff_le_inv (by simp) (by simp)]
+    exact h_Dcomp_ennreal'
+  apply (ENNReal.div_le_iff h_n_pos h_n_fin).2
+  have h_rhs :
+      ((2 : ENNReal)⁻¹ * ((n : ENNReal) + (n : ENNReal) / (2 ^ 𝓡 : ENNReal))) =
+        ((1/2 : ℝ≥0) + (1 : ℝ≥0) / (2 * 2 ^ 𝓡)) * (n : ENNReal) := by
+    have h_inv : (2 * 2 ^ 𝓡 : ENNReal)⁻¹ = 2⁻¹ * (2 ^ 𝓡 : ENNReal)⁻¹ := by
+      apply ENNReal.mul_inv (Or.inl (by simp)) (Or.inl (by simp))
+    have h_half : ((1/2 : ℝ≥0) : ENNReal) = 2⁻¹ := by simp
+    rw [h_half, ENNReal.coe_one, div_eq_mul_inv, div_eq_mul_inv, h_inv]
+    ring
+  have h_step' := h_step
+  rw [h_rhs] at h_step'
+  exact h_step'
+
 variable [DecidableEq 𝔽q]
 
 open Classical in
@@ -251,7 +472,6 @@ theorem prob_logicalCheckSingleRepetition_le
       LogicalCheckSingleRepetition 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
         oStmtIn v stmtIn stmtIn.finalConstant
     ] ≤ queryRbrKnowledgeErrorSingleRepetition (𝓡 := 𝓡) := by
-  have h_le : ϑ ≤ ℓ := Nat.le_of_dvd (Nat.pos_of_neZero ℓ) hdiv.out
   have h_exists_badBlock := exists_badBlock_of_not_finalConsistency 𝔽q β
     stmtIn oStmtIn h_not_consistent
   -- Pick the highest bad block.
@@ -303,153 +523,9 @@ theorem prob_logicalCheckSingleRepetition_le
     simp only [h_branch, r_challenges, i_star, destIdx] at h_bad' ⊢
     exact h_bad'
   -- Choose `f_next` and extract compliance/UDR-close facts.
-  have h_choose :
-      ∃ f_next : OracleFunction 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) destIdx,
-        (¬ IsCompliant 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-          (i := ⟨i_star, by omega⟩) ϑ (destIdx := destIdx)
-          (h_destIdx := h_destIdx) (h_destIdx_le := h_destIdx_le)
-          (f_i := f_star) (f_i_plus_steps := f_next) (challenges := r_challenges)) ∧
-        UniqueDecodingClose 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-          destIdx f_next ∧
-        ((∃ hj : j_star.val + 1 < nBlocks (ℓ := ℓ) (ϑ := ϑ),
-          f_next =
-            getNextOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (ϑ := ϑ)
-              (i := Fin.last ℓ) (oStmt := oStmtIn) (j := j_star) (hj := by
-                change j_star.val + 1 < nBlocks (ℓ := ℓ) (ϑ := ϑ)
-                exact hj)
-              (destDomainIdx := destIdx) (h_destDomainIdx := by
-                exact h_destIdx))
-        ∨ (¬ j_star.val + 1 < nBlocks (ℓ := ℓ) (ϑ := ϑ) ∧
-            f_next = fun _ => stmtIn.finalConstant)) := by
-    by_cases h_last : j_star.val + 1 < nBlocks (ℓ := ℓ) (ϑ := ϑ)
-    · -- Intermediate bad block.
-      let f_next :
-          OracleFunction 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) destIdx :=
-        getNextOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (ϑ := ϑ)
-          (i := Fin.last ℓ) (oStmt := oStmtIn) (j := j_star) (hj := by
-            change j_star.val + 1 < nBlocks (ℓ := ℓ) (ϑ := ϑ)
-            exact h_last)
-          (destDomainIdx := destIdx) (h_destDomainIdx := by rfl)
-      have h_not_compliant :
-          ¬ IsCompliant 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-            (i := ⟨i_star, by omega⟩) ϑ (destIdx := destIdx)
-            (h_destIdx := h_destIdx) (h_destIdx_le := h_destIdx_le)
-            (f_i := f_star) (f_i_plus_steps := f_next) (challenges := r_challenges) := by
-        have h_last' : j_star.val + 1 < ℓ / ϑ := by
-          have h_last' := h_last
-          simp only [nBlocks, toOutCodewordsCount_last] at h_last'
-          exact h_last'
-        have h_j_star_bad' := h_j_star_bad
-        simp only [IsBadBlock, h_last', nBlocks, toOutCodewordsCount_last]
-          at h_j_star_bad'
-        exact h_j_star_bad'
-      let j_next : Fin (nBlocks (ℓ := ℓ) (ϑ := ϑ)) := ⟨j_star.val + 1, h_last⟩
-      have h_next_good :
-          ¬ IsBadBlock 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-              (stmtIn := stmtIn) (oStmtIn := oStmtIn) j_next := by
-        have hlt : j_star < j_next := by
-          exact Fin.lt_def.mpr (by simp [j_next])
-        exact h_good_of_lt (j := j_next) hlt
-      have h_next_close :
-          UniqueDecodingClose 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-            destIdx f_next := by
-        have h_j_next_mul_lt_r : ↑j_next * ϑ < r := by
-          have : ↑j_next * ϑ = destIdx.val := by simp only [j_next, destIdx]; ring
-          omega
-        have h_idx : (⟨↑j_next * ϑ, h_j_next_mul_lt_r⟩ : Fin r) = destIdx := by
-          apply Fin.ext; simp only [j_next, destIdx]; ring
-        have h_udr := uniqueDecodingClose_of_not_isBadBlock 𝔽q β stmtIn oStmtIn j_next h_next_good
-          (h_idx := h_idx)
-        exact h_udr
-      exact ⟨f_next, h_not_compliant, h_next_close, Or.inl ⟨h_last, rfl⟩⟩
-    · -- Final bad block: `f_next` is the constant oracle.
-      let f_next :
-          OracleFunction 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) destIdx :=
-        fun _ => stmtIn.finalConstant
-      have h_not_compliant :
-          ¬ IsCompliant 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-            (i := ⟨i_star, by omega⟩) ϑ (destIdx := destIdx)
-            (h_destIdx := h_destIdx) (h_destIdx_le := h_destIdx_le)
-            (f_i := f_star) (f_i_plus_steps := f_next) (challenges := r_challenges) := by
-        -- Reduce `IsBadBlock` to its final-block branch, then rewrite `j_last` to `j_star`.
-        have h_j_star_last : j_star = getLastOraclePositionIndex ℓ ϑ (Fin.last ℓ) := by
-          apply Fin.ext
-          have h_val : j_star.val = (nBlocks (ℓ := ℓ) (ϑ := ϑ)) - 1 := by
-            have h_lt : j_star.val < (nBlocks (ℓ := ℓ) (ϑ := ϑ)) := j_star.isLt
-            have h_ge : (nBlocks (ℓ := ℓ) (ϑ := ϑ)) ≤ j_star.val + 1 := by
-              exact Nat.le_of_not_gt h_last
-            omega
-          simp [getLastOraclePositionIndex, nBlocks, h_val]
-        have h_no_succ' : ¬ j_star.val + 1 < ℓ / ϑ := by
-          simp only [nBlocks, toOutCodewordsCount_last] at h_last
-          exact h_last
-        let j_last : Fin (nBlocks (ℓ := ℓ) (ϑ := ϑ)) :=
-          getLastOraclePositionIndex ℓ ϑ (Fin.last ℓ)
-        have h_j_star_bad' :
-            ¬ IsCompliant 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-              (i := ⟨j_last.val * ϑ, by
-                apply lt_r_of_le_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-                exact (Nat.le_add_right _ _).trans
-                  (oracle_index_add_steps_le_ℓ (ℓ := ℓ) (ϑ := ϑ)
-                    (i := Fin.last ℓ) (j := j_last))⟩)
-              (steps := ϑ)
-              (destIdx := ⟨j_last.val * ϑ + ϑ, by
-                apply lt_r_of_le_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-                exact oracle_index_add_steps_le_ℓ (ℓ := ℓ) (ϑ := ϑ)
-                  (i := Fin.last ℓ) (j := j_last)⟩)
-              (h_destIdx := by rfl)
-              (h_destIdx_le := by
-                exact oracle_index_add_steps_le_ℓ (ℓ := ℓ) (ϑ := ϑ)
-                  (i := Fin.last ℓ) (j := j_last))
-              (f_i := oStmtIn j_last)
-              (f_i_plus_steps := fun _ => stmtIn.finalConstant)
-              (challenges :=
-                getFoldingChallenges (r := r) (𝓡 := 𝓡) (ϑ := ϑ) (i := Fin.last ℓ)
-                  stmtIn.challenges
-                  (k := j_last.val * ϑ) (h := by
-                    exact oracle_index_add_steps_le_ℓ (ℓ := ℓ) (ϑ := ϑ)
-                      (i := Fin.last ℓ) (j := j_last))) := by
-          simp only [IsBadBlock, h_no_succ', nBlocks, toOutCodewordsCount_last] at h_j_star_bad
-          exact h_j_star_bad
-        have h_j_last_to_star : j_last = j_star := by
-          simp only [j_last] at h_j_star_last ⊢
-          exact h_j_star_last.symm
-        have h_j_star_bad'' : ¬ IsCompliant 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-            (i := ⟨j_star.val * ϑ, by
-              apply lt_r_of_le_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-              exact (Nat.le_add_right _ _).trans
-                (oracle_index_add_steps_le_ℓ (ℓ := ℓ) (ϑ := ϑ)
-                  (i := Fin.last ℓ) (j := j_star))⟩)
-            (steps := ϑ)
-            (destIdx := ⟨j_star.val * ϑ + ϑ, by
-              apply lt_r_of_le_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-              exact oracle_index_add_steps_le_ℓ (ℓ := ℓ) (ϑ := ϑ)
-                (i := Fin.last ℓ) (j := j_star)⟩)
-            (h_destIdx := by rfl)
-            (h_destIdx_le := by
-              exact oracle_index_add_steps_le_ℓ (ℓ := ℓ) (ϑ := ϑ)
-                (i := Fin.last ℓ) (j := j_star))
-            (f_i := oStmtIn j_star)
-            (f_i_plus_steps := fun _ => stmtIn.finalConstant)
-            (challenges :=
-              getFoldingChallenges (r := r) (𝓡 := 𝓡) (ϑ := ϑ) (i := Fin.last ℓ)
-                stmtIn.challenges (k := j_star.val * ϑ) (h := by
-                  exact oracle_index_add_steps_le_ℓ (ℓ := ℓ) (ϑ := ϑ)
-                    (i := Fin.last ℓ) (j := j_star))) := by
-          have h := h_j_star_bad'
-          rw [h_j_last_to_star] at h
-          exact h
-        simp only [i_star, destIdx, f_star, f_next, r_challenges] at h_j_star_bad'' ⊢
-        exact h_j_star_bad''
-      have h_next_close :
-          UniqueDecodingClose 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-            destIdx f_next := by
-        exact
-          (uniqueDecodingClose_const (𝔽q := 𝔽q) (β := β)
-            (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (i := destIdx)
-            (c := stmtIn.finalConstant))
-      exact ⟨f_next, h_not_compliant, h_next_close, Or.inr ⟨h_last, rfl⟩⟩
-  rcases h_choose with ⟨f_next, h_not_compliant, h_next_close, h_f_next_shape⟩
+  obtain ⟨f_next, h_not_compliant, h_next_close, h_f_next_shape⟩ :=
+    exists_nextOracle_of_isBadBlock 𝔽q β stmtIn oStmtIn j_star h_j_star_bad
+      (fun _ hlt => h_good_of_lt hlt)
   -- The folded function is far from the decoded next codeword.
   have h_not_pair :
       let f_i_star_folded :=
@@ -529,128 +605,13 @@ theorem prob_logicalCheckSingleRepetition_le
         (destIdx := destIdx) (h_destIdx_le := h_destIdx_le) (D := Dᶜ)
     simp only [Finset.mem_compl, D] at h ⊢
     exact h
-  -- Bound the complement probability using the distance bound.
-  have h_prob_bound :
-      ((Dᶜ).card : ENNReal) /
-        Fintype.card (sDomain 𝔽q β h_ℓ_add_R_rate destIdx)
-        ≤ ((1/2 : ℝ≥0) + (1 : ℝ≥0) / (2 * 2^𝓡)) := by
-    -- Set up notation.
-    let Sdest := sDomain 𝔽q β h_ℓ_add_R_rate destIdx
-    let n : ℕ := Fintype.card Sdest
-    have h_card_Sdest :
-        n = 2 ^ (ℓ + 𝓡 - destIdx.val) := by
-      have h := (sDomain_card 𝔽q β h_ℓ_add_R_rate (i := destIdx)
-          (h_i := lt_rounds_add_rate_of_le_rounds (by omega)))
-      simp only [n, hF₂.out] at h ⊢
-      exact h
-    have h_exp :
-        ℓ + 𝓡 - destIdx.val = 𝓡 + (ℓ - destIdx.val) := by
-      calc
-        ℓ + 𝓡 - destIdx.val = 𝓡 + ℓ - destIdx.val := by omega
-        _ = 𝓡 + (ℓ - destIdx.val) := by
-          exact Nat.add_sub_assoc h_destIdx_le 𝓡
-    have h_n_div :
-        n / 2 ^ 𝓡 = 2 ^ (ℓ - destIdx.val) := by
-      have h_pos : 0 < 2 ^ 𝓡 := by
-        exact pow_pos (by decide : 0 < (2 : ℕ)) _
-      calc
-        n / 2 ^ 𝓡
-            = (2 ^ (ℓ + 𝓡 - destIdx.val)) / 2 ^ 𝓡 := by simp [h_card_Sdest]
-        _ = (2 ^ (𝓡 + (ℓ - destIdx.val))) / 2 ^ 𝓡 := by
-              simp [h_exp]
-        _ = (2 ^ 𝓡 * 2 ^ (ℓ - destIdx.val)) / 2 ^ 𝓡 := by
-              simp only [pow_add, ne_eq, Nat.pow_eq_zero, OfNat.ofNat_ne_zero, false_and,
-                not_false_eq_true, mul_div_cancel_left₀]
-        _ = 2 ^ (ℓ - destIdx.val) := by
-          have h := Nat.mul_div_left (2 ^ (ℓ - destIdx.val)) h_pos
-          simp only [Nat.mul_comm] at h ⊢
-          exact h
-    have h_d_next :
-        codeDistance 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) destIdx =
-          n - n / 2 ^ 𝓡 + 1 := by
-      have h_d :=
-        codeDistance_eq (𝔽q := 𝔽q) (β := β)
-          (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (i := destIdx) (h_i := h_destIdx_le)
-      rw [h_n_div, h_card_Sdest]
-      exact h_d
-    have h_Dcomp_nat :
-        2 * (Dᶜ).card ≤ n + n / 2 ^ 𝓡 := by
-      have h_card_compl :
-          (Dᶜ).card = n - D.card := by
-        have h := Finset.card_compl (s := D)
-        simp only [Sdest, n] at h ⊢
-        exact h
-      have h1 :
-          2 * (Dᶜ).card = 2 * n - 2 * D.card := by
-        simp only [h_card_compl, Nat.mul_sub_left_distrib]
-      have h2 :
-          2 * n - 2 * D.card ≤ 2 * n -
-            codeDistance 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) destIdx := by
-        exact Nat.sub_le_sub_left h_dist_ge _
-      have h3 :
-          2 * n -
-            codeDistance 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) destIdx ≤
-            n + n / 2 ^ 𝓡 := by
-        simp [h_d_next]; omega
-      exact le_trans (by
-      simp only [h1] at h2 ⊢
-      exact h2) h3
-    have h_n_pos : (n : ENNReal) ≠ 0 := by
-      -- exact_mod_cast (pow_ne_zero (ℓ + 𝓡 - destIdx.val) (by decide : (2 : ℕ) ≠ 0))
-      simp [h_card_Sdest]
-    have h_n_fin : (n : ENNReal) ≠ ⊤ := by simp
-    have h_Dcomp_ennreal :
-        (2 * (Dᶜ).card : ENNReal) ≤
-          (n : ENNReal) + ((n / 2 ^ 𝓡 : ℕ) : ENNReal) := by
-      exact_mod_cast h_Dcomp_nat
-    have h_div_cast :
-        ((n / 2 ^ 𝓡 : ℕ) : ENNReal) =
-          (n : ENNReal) / (2 ^ 𝓡 : ENNReal) := by
-      have h_dvd : (2 ^ 𝓡) ∣ n := by
-        refine ⟨2 ^ (ℓ - destIdx.val), ?_⟩
-        calc
-          n = 2 ^ (ℓ + 𝓡 - destIdx.val) := h_card_Sdest
-          _ = 2 ^ (𝓡 + (ℓ - destIdx.val)) := by simp [h_exp]
-          _ = 2 ^ 𝓡 * 2 ^ (ℓ - destIdx.val) := by
-            simp only [pow_add]
-      have h_pos_nn : (2 ^ 𝓡 : NNReal) ≠ 0 := by
-        exact_mod_cast (pow_ne_zero 𝓡 (by decide : (2 : ℕ) ≠ 0))
-      have h_div_nn : ((n / 2 ^ 𝓡 : ℕ) : NNReal) = (n : NNReal) / (2 ^ 𝓡 : NNReal) := by
-        have h := Nat.cast_div (K := NNReal) h_dvd (by
-          simp only [cast_pow, cast_ofNat, ne_eq, h_pos_nn, not_false_eq_true])
-        simp only [cast_pow, cast_ofNat] at h
-        exact h
-      have h_div_cast := congr_arg (ENNReal.ofNNReal) h_div_nn
-      simp only [ENNReal.coe_div h_pos_nn] at h_div_cast
-      exact h_div_cast
-    have h_Dcomp_ennreal' :
-        (2 * (Dᶜ).card : ENNReal) ≤
-          (n : ENNReal) + (n : ENNReal) / (2 ^ 𝓡 : ENNReal) := by
-      have h_Dcomp_ennreal' := h_Dcomp_ennreal
-      rw [h_div_cast] at h_Dcomp_ennreal'
-      exact h_Dcomp_ennreal'
-    have h_step :
-        ((Dᶜ).card : ENNReal) ≤
-          ((2 : ENNReal)⁻¹ * ((n : ENNReal) + (n : ENNReal) / (2 ^ 𝓡 : ENNReal))) := by
-      rw [← ENNReal.mul_le_iff_le_inv (by simp) (by simp)]
-      exact h_Dcomp_ennreal'
-    apply (ENNReal.div_le_iff h_n_pos h_n_fin).2
-    have h_rhs :
-        ((2 : ENNReal)⁻¹ * ((n : ENNReal) + (n : ENNReal) / (2 ^ 𝓡 : ENNReal))) =
-          ((1/2 : ℝ≥0) + (1 : ℝ≥0) / (2 * 2 ^ 𝓡)) * (n : ENNReal) := by
-      have h_inv : (2 * 2 ^ 𝓡 : ENNReal)⁻¹ = 2⁻¹ * (2 ^ 𝓡 : ENNReal)⁻¹ := by
-        apply ENNReal.mul_inv (Or.inl (by simp)) (Or.inl (by simp))
-      simp [mul_add, add_mul, h_inv, div_eq_mul_inv, mul_assoc, mul_comm]
-    have h_step' := h_step
-    rw [h_rhs] at h_step'
-    exact h_step'
   have h_prob_suffix_not' :
       Pr{ let v ←$ᵗ (sDomain 𝔽q β h_ℓ_add_R_rate 0) }[
         extractSuffixFromChallenge 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
           (v := v) (destIdx := destIdx) (h_destIdx_le := h_destIdx_le) ∉ D
       ] ≤ queryRbrKnowledgeErrorSingleRepetition (𝓡 := 𝓡) := by
     rw [h_prob_suffix_not]
-    exact h_prob_bound.trans_eq (by
+    exact (card_compl_div_card_le_of_codeDistance_le 𝔽q β h_destIdx_le D h_dist_ge).trans_eq (by
       unfold queryRbrKnowledgeErrorSingleRepetition
       push_cast
       rfl)

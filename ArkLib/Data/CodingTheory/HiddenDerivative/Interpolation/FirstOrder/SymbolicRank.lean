@@ -37,7 +37,7 @@ namespace ReedSolomon.HiddenDerivative
 /-- The local constraint matrix over the rational function field has rank at most the number of
 points times the certified local rank bound, for arbitrary received polynomials. -/
 theorem rank_firstOrderLocalConstraintMatrix_le {F : Type*} [Field F]
-    {D A m M μ : ℕ} {ι κ : Type*} [Fintype ι] [Fintype κ]
+    {D A m M μ : ℕ} {ι κ : Type*} [Fintype ι] [Finite κ]
     (centers : ι → F) (received : ι → F[X]) (columns : κ → SourceColumn 1)
     (heligible : ∀ j, (columns j).exponent ∈ firstOrderExponents D A m M μ) :
     ((localConstraintMatrix m (fun i ↦ Polynomial.C (centers i))
@@ -45,6 +45,7 @@ theorem rank_firstOrderLocalConstraintMatrix_le {F : Type*} [Field F]
         (algebraMap F[X] (RatFunc F))).rank ≤
       Fintype.card ι * certifiedEnlargedRankBound 1 m M 0 := by
   classical
+  have := Fintype.ofFinite κ
   let K := RatFunc F
   let φ : F[X] →+* K := algebraMap F[X] K
   let V := firstOrderSpace K D A m M μ
@@ -61,7 +62,7 @@ theorem rank_firstOrderLocalConstraintMatrix_le {F : Type*} [Field F]
       (fun i ↦ φ (received i))
   let coefficients : (ι → LocalPolynomial K 1) →ₗ[K]
       ((ι × LowContactIndex 1 m) → K) :=
-    LinearMap.pi fun row ↦ MvPolynomial.lcoeff K row.2.1 ∘ₗ LinearMap.proj row.1
+    LinearMap.pi fun row ↦ MvPolynomial.lcoeff K row.2.val ∘ₗ LinearMap.proj row.1
   let mat := (localConstraintMatrix m (fun i ↦ Polynomial.C (centers i)) received columns).map φ
   have hfactor : mat.mulVecLin = coefficients ∘ₗ constraint ∘ₗ assemble := by
     apply LinearMap.ext
@@ -81,7 +82,8 @@ theorem rank_firstOrderLocalConstraintMatrix_le {F : Type*} [Field F]
       map_localConstraintAt]
     simp [monomial, SourceColumn.polynomial, mul_comm]
   let _ : Module.Finite K V := Module.Finite.of_basis (firstOrderSpaceBasis K D A m M μ)
-  change Module.finrank K mat.mulVecLin.range ≤ _
+  change mat.rank ≤ _
+  rw [← Matrix.finrank_range_mulVecLin]
   rw [hfactor]
   apply (LinearMap.finrank_range_comp_le_left (coefficients ∘ₗ constraint) assemble).trans
   rw [LinearMap.range_comp]

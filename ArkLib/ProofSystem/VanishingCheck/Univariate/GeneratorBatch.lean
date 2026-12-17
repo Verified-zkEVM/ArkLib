@@ -94,7 +94,7 @@ data `o`. It lies in the language when every polynomial `polys i s o` is zero at
 the finite set `H`. -/
 def familyLanguage (polys : Fin k → Stmt → In.Data → CPolynomial.DegreeLT F (d + 1))
     (H : Finset F) : Set (Stmt × In.Data) :=
-  {q | ∀ i, Polynomial.ZeroOn H (polys i q.1 q.2).1.toPoly}
+  {q | ∀ i, Polynomial.ZeroOn H (polys i q.1 q.2).val.toPoly}
 
 /-- **Generator batching**, as a `Choreo` script on a statement `s` with input oracles `o`. The
 only message is the verifier's seed `σ : S`. The prover sends nothing, and the verifier makes no
@@ -106,7 +106,7 @@ languages (`generatorBatch_rbrSoundness`). -/
 def generatorBatch (G : CoreDefinitions.Generator S (Fin k) F)
     (polys : Fin k → Stmt → In.Data → CPolynomial.DegreeLT F (d + 1))
     (B : Residual F (Stmt × S) In d)
-    (_hB : ∀ s σ o, (B.poly (s, σ) o).1.toPoly = ∑ i, G σ i • (polys i s o).1.toPoly) :
+    (_hB : ∀ s σ o, (B.poly (s, σ) o).val.toPoly = ∑ i, G σ i • (polys i s o).val.toPoly) :
     Stmt → Choreo .oracle (.base In) In Unit Unit (Stmt × S)
       (OracleProtocolSpec.challenge S .done) :=
   protocol
@@ -117,8 +117,8 @@ def generatorBatch (G : CoreDefinitions.Generator S (Fin k) F)
 /-- **Batching with the powers** `1, α, …, α ^ (k - 1)` of one field element `α`, the seed. -/
 abbrev powerBatch (polys : Fin k → Stmt → In.Data → CPolynomial.DegreeLT F (d + 1))
     (B : Residual F (Stmt × F) In d)
-    (hB : ∀ s α o, (B.poly (s, α) o).1.toPoly =
-      ∑ i, CoreDefinitions.powerBatchGenerator F k α i • (polys i s o).1.toPoly) :=
+    (hB : ∀ s α o, (B.poly (s, α) o).val.toPoly =
+      ∑ i, CoreDefinitions.powerBatchGenerator F k α i • (polys i s o).val.toPoly) :=
   generatorBatch (CoreDefinitions.powerBatchGenerator F k) polys B hB
 
 section Stage
@@ -126,7 +126,7 @@ section Stage
 variable (G : CoreDefinitions.Generator S (Fin k) F)
   (polys : Fin k → Stmt → In.Data → CPolynomial.DegreeLT F (d + 1))
   (B : Residual F (Stmt × S) In d)
-  (hB : ∀ s σ o, (B.poly (s, σ) o).1.toPoly = ∑ i, G σ i • (polys i s o).1.toPoly)
+  (hB : ∀ s σ o, (B.poly (s, σ) o).val.toPoly = ∑ i, G σ i • (polys i s o).val.toPoly)
 
 /-- On the seed `σ`, generator batching makes no checks and outputs the statement `(s, σ)` with
 the input oracle data `o`. -/
@@ -148,7 +148,7 @@ theorem generatorBatch_perfectlyComplete (H : Finset F) :
     support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff, exists_prop] at hobs
   obtain ⟨σ, -, rfl⟩ := hobs
   refine ⟨rfl, ?_⟩
-  change Polynomial.ZeroOn H (B.poly (s, σ) o).1.toPoly
+  change Polynomial.ZeroOn H (B.poly (s, σ) o).val.toPoly
   rw [hB]
   exact Polynomial.zeroOn_generatorBatch hrel (G σ)
 
@@ -164,7 +164,7 @@ theorem isGeneratorBatch_generatorBatch (H : Finset F) :
   obtain ⟨v, hv, horthogonal⟩ :=
     Polynomial.exists_ne_zero_forall_zeroOn_generatorBatch_dotProduct hfalse
   refine ⟨v, hv, fun σ hσ => horthogonal (G σ) ?_⟩
-  change Polynomial.ZeroOn H (B.poly (s, σ) o).1.toPoly at hσ
+  change Polynomial.ZeroOn H (B.poly (s, σ) o).val.toPoly at hσ
   rwa [hB] at hσ
 
 /-- **Round-by-round soundness of generator batching** on a finite set `H`, with error `ε` at the
@@ -211,8 +211,8 @@ has degree less than `k` (`prob_dotProduct_powerBatchGenerator_eq_zero_le`). -/
 theorem powerBatch_rbrSoundness [Fintype F] [SampleableType F]
     (polys : Fin k → Stmt → In.Data → CPolynomial.DegreeLT F (d + 1))
     (B : Residual F (Stmt × F) In d)
-    (hB : ∀ s α o, (B.poly (s, α) o).1.toPoly =
-      ∑ i, CoreDefinitions.powerBatchGenerator F k α i • (polys i s o).1.toPoly)
+    (hB : ∀ s α o, (B.poly (s, α) o).val.toPoly =
+      ∑ i, CoreDefinitions.powerBatchGenerator F k α i • (polys i s o).val.toPoly)
     (H : Finset F) :
     (oracleVerifier (powerBatch polys B hB)).rbrSoundness (familyLanguage polys H)
       (B.language H)

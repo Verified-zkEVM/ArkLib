@@ -100,11 +100,11 @@ theorem agreementWeight_ge_of_hammingDist_le
   have h := Code.card_mul_sub_sum_hammingDist_sub_le_sum_card_filter_sub_one y
     (Subtype.val : S → ι → A)
   have hweight :
-      ∑ i, ((Finset.univ.filter fun c : S => c.1 i = y i).card - 1) = agreementWeight y S :=
+      ∑ i, ((Finset.univ.filter fun c : S => c.val i = y i).card - 1) = agreementWeight y S :=
     Finset.sum_congr rfl fun i _ => by
       rw [Finset.card_filter, Finset.card_filter,
         Finset.sum_coe_sort S fun c => if c i = y i then 1 else 0]
-  have hsum : ∑ c : S, (hammingDist y c.1 : ℝ) ≤ S.card * (δ * Fintype.card ι) := by
+  have hsum : ∑ c : S, (hammingDist y c.val : ℝ) ≤ S.card * (δ * Fintype.card ι) := by
     rw [Finset.sum_coe_sort S fun c => (hammingDist y c : ℝ)]
     refine (Finset.sum_le_sum fun c hc => ?_).trans_eq
       (by rw [Finset.sum_const, nsmul_eq_mul])
@@ -337,7 +337,7 @@ theorem geometricAffineRank_pos_of_two_le_card
     1 ≤ geometricAffineRank (F := F) S := by
   classical
   let : FiniteDimensional F (vectorSpan F (S : Set V)) :=
-    finiteDimensional_vectorSpan_of_finite F S.finite_toSet
+    finite_vectorSpan_of_finite F S.finite_toSet
   unfold geometricAffineRank
   rw [Submodule.one_le_finrank_iff]
   intro hbot
@@ -368,7 +368,7 @@ theorem geometricAffineRank_le_edgeWeight
       exact iff_of_false (Finset.notMem_empty x) (Set.notMem_empty x)
     rw [hempty, vectorSpan_empty, finrank_bot]
   · have hcard_pos : 0 < S.card := Finset.card_pos.mpr
-      (Finset.nonempty_iff_ne_empty.mpr hS)
+      (Finset.ne_empty_iff_nonempty.mp hS)
     have hcard : S.card = (S.card - 1) + 1 := by omega
     have hle := finrank_vectorSpan_image_finset_le (k := F)
       (fun x : V => x) S hcard
@@ -406,7 +406,7 @@ theorem geometricPartitionCrossing_le_affineRank
     geometricPartitionCrossing P e ≤ geometricAffineRank (F := F) e := by
   classical
   let : FiniteDimensional F (vectorSpan F (e : Set V)) :=
-    finiteDimensional_vectorSpan_of_finite F e.finite_toSet
+    finite_vectorSpan_of_finite F e.finite_toSet
   have hfilter :
       Finset.univ.filter (fun a => (e ∩ P.blocks a).Nonempty) =
         Finset.univ.filter (fun a => ((e ∩ S) ∩ P.blocks a).Nonempty) := by
@@ -613,10 +613,10 @@ theorem affineIndependent_of_basisFlagLevels
   rw [affineIndependent_iff_linearIndependent_vsub F p 0]
   let e := finSuccAboveEquiv (0 : Fin (r + 1))
   let q : {x : Fin (r + 1) // x ≠ 0} → V :=
-    fun i => p i.1 -ᵥ p 0
+    fun i => p i.val -ᵥ p 0
   have hcomp : q ∘ e = fun i : Fin r => p i.succ := by
     funext i
-    change p ((e i).1) - p 0 = p i.succ
+    change p ((e i).val) - p 0 = p i.succ
     rw [hp0, sub_zero]
     change p ((0 : Fin (r + 1)).succAbove i) = p i.succ
     rw [Fin.succAbove_zero_apply]
@@ -818,9 +818,9 @@ theorem selectedGeometricFlagPart_image_card_le
   classical
   let part := selectedGeometricFlagPart B
   let J : Finset (Fin (geometricAffineRank (F := F) S + 1)) := E.image part
-  have hex : ∀ j : (J : Set _), ∃ x : V, x ∈ E ∧ part x = j.1 := by
+  have hex : ∀ j : (J : Set _), ∃ x : V, x ∈ E ∧ part x = j.val := by
     intro j
-    have hj : j.1 ∈ E.image part := j.2
+    have hj : j.val ∈ E.image part := j.property
     obtain ⟨x, hx, heq⟩ := Finset.mem_image.mp hj
     exact ⟨x, hx, heq⟩
   choose pick hpickE hpickPart using hex
@@ -846,8 +846,8 @@ theorem selectedGeometricFlagPart_image_card_le
     have hsub := hpAI.subtype (J : Set _)
     convert hsub using 1
     funext j
-    have hj : j.1 ∈ J := j.2
-    have hval : p j.1 = pick j := by
+    have hj : j.val ∈ J := j.property
+    have hval : p j.val = pick j := by
       dsimp [p]
       rw [ite_eq_left hj]
     exact hval.symm
@@ -859,7 +859,7 @@ theorem selectedGeometricFlagPart_image_card_le
   have hspan : vectorSpan F (Set.range pick) ≤ vectorSpan F (E : Set V) :=
     vectorSpan_mono F hrange
   let : FiniteDimensional F (vectorSpan F (E : Set V)) :=
-    finiteDimensional_vectorSpan_of_finite F E.finite_toSet
+    finite_vectorSpan_of_finite F E.finite_toSet
   have hfin := Submodule.finrank_mono hspan
   calc
     (E.image (selectedGeometricFlagPart B)).card = J.card := by
@@ -993,7 +993,7 @@ theorem vectorSpan_finset_le_submodule_of_subset
   · subst S
     rw [Finset.coe_empty, vectorSpan_empty]
     exact bot_le
-  · obtain ⟨p, hp⟩ := Finset.nonempty_iff_ne_empty.mpr hS
+  · obtain ⟨p, hp⟩ := Finset.ne_empty_iff_nonempty.mp hS
     rw [vectorSpan_eq_span_vsub_finset_right_ne (k := F) hp, Submodule.span_le]
     intro z hz
     rcases Finset.mem_image.mp hz with ⟨x, hx, rfl⟩
@@ -1060,7 +1060,7 @@ theorem agreementWeight_lt_of_subspaceDesign
     intro c hc
     exact hTC c (hUT hc)
   let : FiniteDimensional F A :=
-    finiteDimensional_vectorSpan_of_finite F U.finite_toSet
+    finite_vectorSpan_of_finite F U.finite_toSet
   have hsum :
       (∑ i : ι, (geometricAffineRank (F := F) (agreementEdges U y i) : ℝ)) ≤
         ∑ i : ι, (Module.finrank F

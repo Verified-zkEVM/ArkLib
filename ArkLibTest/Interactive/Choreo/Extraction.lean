@@ -186,7 +186,7 @@ def instruction {A B : Type} (k : Instr) (f : A → B) : BudgetedProgram f (Inst
       view := id
       Op := Unit
       spec a _ := {b // b = f a}
-      program _ := .liftBind () fun b => .pure b.1
+      program _ := .liftBind () fun b => .pure b.val
       answer a _ := ⟨f a, rfl⟩
       cost _ := Pi.single k 1 }
   budget := Pi.single k 1

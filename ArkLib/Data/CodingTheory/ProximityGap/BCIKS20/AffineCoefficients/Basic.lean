@@ -33,7 +33,7 @@ theorem uniform_affine_combination {ι : Type} [Fintype ι] [DecidableEq ι]
     (u : Fin (m + 1) → ι → A) (P : (ι → A) → Prop) :
     Pr{let cs ← $ᵗ (Fin m → F)}[P (u 0 + ∑ i, cs i • u i.succ)] =
     Pr{let y ← $ᵗ ↥(Affine.affineSubspaceAtOrigin (F := F) (u 0) (Fin.tail u))}[
-      P y.1] := by
+      P y.val] := by
   classical
   let : Fintype F := Fintype.ofFinite F
   let L : (Fin m → F) →ₗ[F] (ι → A) :=
@@ -41,10 +41,10 @@ theorem uniform_affine_combination {ι : Type} [Fintype ι] [DecidableEq ι]
       map_add' := by intro a b; simp [add_smul, sum_add_distrib]
       map_smul' := by intro a b; simp [Finset.smul_sum, smul_smul] }
   let U := ↥(Affine.affineSubspaceAtOrigin (F := F) (u 0) (Fin.tail u))
-  have lift_exists (y : U) : ∃ c, y.1 = u 0 + L c :=
-    (Affine.mem_affineSubspaceFrom_iff _ _ _).mp y.2
+  have lift_exists (y : U) : ∃ c, y.val = u 0 + L c :=
+    (Affine.mem_affineSubspaceFrom_iff _ _ _).mp y.property
   let t : U → (Fin m → F) := fun y ↦ (lift_exists y).choose
-  have ht (y : U) : y.1 = u 0 + L (t y) := (lift_exists y).choose_spec
+  have ht (y : U) : y.val = u 0 + L (t y) := (lift_exists y).choose_spec
   let f : (Fin m → F) → U := fun c ↦
     ⟨u 0 + L c, (Affine.mem_affineSubspaceFrom_iff _ _ _).mpr ⟨c, rfl⟩⟩
   let e : (Fin m → F) ≃ U × L.ker :=
@@ -52,22 +52,22 @@ theorem uniform_affine_combination {ι : Type} [Fintype ι] [DecidableEq ι]
         change L (c - t (f c)) = 0
         rw [map_sub, sub_eq_zero]
         exact add_left_cancel (ht (f c))⟩)
-      invFun := fun y ↦ t y.1 + y.2.1
+      invFun := fun y ↦ t y.1 + y.2.val
       left_inv := by intro c; dsimp; abel
       right_inv := by
         rintro ⟨y, z⟩
-        have hf : f (t y + z.1) = y := by
+        have hf : f (t y + z.val) = y := by
           apply Subtype.ext
-          change u 0 + L (t y + z.1) = y.1
-          rw [map_add, z.2, add_zero, ← ht]
+          change u 0 + L (t y + z.val) = y.val
+          rw [map_add, z.property, add_zero, ← ht]
         apply Prod.ext
         · exact hf
         · apply Subtype.ext
-          change t y + z.1 - t (f (t y + z.1)) = z.1
+          change t y + z.val - t (f (t y + z.val)) = z.val
           rw [hf]; abel }
-  have h := SampleableType.prEvent_uniformSample_equiv e (fun y ↦ P y.1.1)
+  have h := SampleableType.prEvent_uniformSample_equiv e (fun y ↦ P y.1.val)
   change Pr{let c ← $ᵗ (Fin m → F)}[P (u 0 + L c)] = _
-  change Pr{let c ← $ᵗ (Fin m → F)}[P (e c).1.1] = _
+  change Pr{let c ← $ᵗ (Fin m → F)}[P (e c).1.val] = _
   rw [h, SampleableType.prEvent_uniformSample_prod]
   simp only [prEvent_norm]
   conv_rhs => rw [← bind_pure_comp]

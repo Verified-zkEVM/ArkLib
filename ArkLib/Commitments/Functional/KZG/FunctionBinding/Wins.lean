@@ -421,10 +421,10 @@ theorem genericAnswer_wins [DecidableEq G₁] (hg₁ : g₁ ≠ 0) (τ c : F)
   set D := distinctOpenings os with hDdef
   split
   · rename_i hD
-    have hmem : ∀ i : Fin (n + 1), D[i.1]'(lt_of_lt_of_le i.isLt hD) ∈ os :=
+    have hmem : ∀ i : Fin (n + 1), D[i.val]'(lt_of_lt_of_le i.isLt hD) ∈ os :=
       fun i => hDsub _ (List.getElem_mem _)
     have hinj : Function.Injective
-        fun i : Fin (n + 1) => (D[i.1]'(lt_of_lt_of_le i.isLt hD)).1 := by
+        fun i : Fin (n + 1) => (D[i.val]'(lt_of_lt_of_le i.isLt hD)).1 := by
       intro i j hij
       have hp := List.pairwise_iff_getElem.mp hDpair
       by_contra hne

@@ -37,6 +37,16 @@ private inductive BranchColor
 private def agreesBeforeNat {d : ℕ} {α : Type} (j : ℕ) (V W : Fin d → α) : Prop :=
   ∀ k, k.val < j → V k = W k
 
+/-- Two tuples that agree before coordinate `j` and at coordinate `j` agree before `j + 1`. -/
+private lemma agreesBeforeNat_succ {d : ℕ} {α : Type} {j : ℕ} (hj : j < d) {V W : Fin d → α}
+    (h : agreesBeforeNat j V W) (hVW : V ⟨j, hj⟩ = W ⟨j, hj⟩) : agreesBeforeNat (j + 1) V W := by
+  intro k hk
+  by_cases hkj : k.val < j
+  · exact h k hkj
+  · have hkeq : k = ⟨j, hj⟩ := by apply Fin.ext; simp; omega
+    subst k
+    exact hVW
+
 private def colorCountFrom {d : ℕ} {α : Type}
     (color : ℕ → (Fin d → α) → BranchColor)
     (j : ℕ) (V : Fin d → α) (c : BranchColor) : ℕ :=
@@ -85,6 +95,34 @@ private lemma treeBound_zero_succ (L : ℕ∞) (r : ℕ) :
     treeBound L 0 (r + 1) = L * treeBound L 0 r := by
   simp [treeBound, pow_succ, mul_comm]
 
+/-- A sum over the children of a node is at most `treeBound L b r` if there is at most one blue
+child and at most `L` red ones, a blue child contributes at most `treeBound L (b - 1) r`, a red
+child contributes at most `treeBound L b (r - 1)`, and no child has a color whose budget is zero. -/
+private lemma sum_add_sum_le_treeBound {γ : Type} {B R : Finset γ} {f : γ → ℕ∞} {L : ℕ∞}
+    (hB : B.card ≤ 1) (hR : (R.card : ℕ∞) ≤ L) {b r : ℕ}
+    (hB0 : b = 0 → B = ∅) (hR0 : r = 0 → R = ∅)
+    (hBf : ∀ b', b = b' + 1 → ∀ c ∈ B, f c ≤ treeBound L b' r)
+    (hRf : ∀ r', r = r' + 1 → ∀ c ∈ R, f c ≤ treeBound L b r') :
+    ∑ c ∈ B, f c + ∑ c ∈ R, f c ≤ treeBound L b r := by
+  have hBE : (B.card : ℕ∞) ≤ 1 := by exact_mod_cast hB
+  have hBsum (b' : ℕ) (hb : b = b' + 1) : ∑ c ∈ B, f c ≤ treeBound L b' r := by
+    calc
+      ∑ c ∈ B, f c ≤ ∑ _c ∈ B, treeBound L b' r := Finset.sum_le_sum (hBf b' hb)
+      _ = (B.card : ℕ∞) * treeBound L b' r := by simp
+      _ ≤ treeBound L b' r := by
+        simpa only [one_mul] using mul_le_mul_left hBE (treeBound L b' r)
+  have hRsum (r' : ℕ) (hr : r = r' + 1) : ∑ c ∈ R, f c ≤ L * treeBound L b r' := by
+    calc
+      ∑ c ∈ R, f c ≤ ∑ _c ∈ R, treeBound L b r' := Finset.sum_le_sum (hRf r' hr)
+      _ = (R.card : ℕ∞) * treeBound L b r' := by simp
+      _ ≤ L * treeBound L b r' := mul_le_mul_left hR (treeBound L b r')
+  rcases b with _ | b' <;> rcases r with _ | r'
+  · simp [hB0 rfl, hR0 rfl]
+  · simpa [hB0 rfl, treeBound_zero_succ] using hRsum r' rfl
+  · simpa [hR0 rfl, treeBound] using hBsum b' rfl
+  · rw [treeBound_succ_succ]
+    exact add_le_add (hBsum b' rfl) (hRsum r' rfl)
+
 private theorem card_le_treeBound {d : ℕ} {α : Type} [DecidableEq α]
     (T : Finset (Fin d → α)) (color : ℕ → (Fin d → α) → BranchColor) (L : ℕ∞)
     (hL : 1 ≤ L)
@@ -119,12 +157,9 @@ private theorem card_le_treeBound {d : ℕ} {α : Type} [DecidableEq α]
         exact hwhite j hjlt Vw (hST hVwS) W (hST hWS)
           (hpref Vw hVwS W hWS) hVwColor
       refine ih S hST ?_ b r ?_
-      · intro V hVS W hWS k hk
-        by_cases hkj : k.val < j
-        · exact hpref V hVS W hWS k hkj
-        · have hkeq : k = ⟨j, hjlt⟩ := by apply Fin.ext; simp; omega
-          subst k
-          exact (hnext V hVS).symm.trans (hnext W hWS)
+      · intro V hVS W hWS
+        exact agreesBeforeNat_succ hjlt (hpref V hVS W hWS)
+          ((hnext V hVS).symm.trans (hnext W hWS))
       · intro V hVS
         have hVwhite : color j V = .white := by
           exact (hcolor j hjlt V (hST hVS) Vw (hST hVwS) (hpref V hVS Vw hVwS)
@@ -178,7 +213,6 @@ private theorem card_le_treeBound {d : ℕ} {α : Type} [DecidableEq α]
         have hrow := hblue j hjlt V (hST hVB'.1) W (hST hWB'.1)
           (hpref V hVB'.1 W hWB'.1) hVB'.2 hWB'.2
         simpa [next] using hVc.symm.trans (hrow.trans hWc)
-      have hblueCardE : (blueChoices.card : ℕ∞) ≤ 1 := by exact_mod_cast hblueCard
       have hredCard : (redChoices.card : ℕ∞) ≤ L := by
         simpa [redChoices, next] using hred j hjlt S hST hpref
       have hfiber_subset (c : α) : fiber c ⊆ T := by
@@ -186,14 +220,11 @@ private theorem card_le_treeBound {d : ℕ} {α : Type} [DecidableEq α]
         exact hST (Finset.mem_filter.mp hV).1
       have hfiber_prefix (c : α) :
           ∀ V ∈ fiber c, ∀ W ∈ fiber c, agreesBeforeNat (j + 1) V W := by
-        intro V hVF W hWF k hk
+        intro V hVF W hWF
         have hVF' := Finset.mem_filter.mp hVF
         have hWF' := Finset.mem_filter.mp hWF
-        by_cases hkj : k.val < j
-        · exact hpref V hVF'.1 W hWF'.1 k hkj
-        · have hkeq : k = ⟨j, hjlt⟩ := by apply Fin.ext; simp; omega
-          subst k
-          simpa [fiber, next] using hVF'.2.trans hWF'.2.symm
+        apply agreesBeforeNat_succ hjlt (hpref V hVF'.1 W hWF'.1)
+        simpa [fiber, next] using hVF'.2.trans hWF'.2.symm
       have hcolor_fiber (c : α) (V : Fin d → α) (hVF : V ∈ fiber c)
           (W : Fin d → α) (hWF : W ∈ fiber c) : color j V = color j W := by
         have hVF' := Finset.mem_filter.mp hVF
@@ -237,70 +268,22 @@ private theorem card_le_treeBound {d : ℕ} {α : Type} [DecidableEq α]
           ∑ c ∈ blueChoices ∪ redChoices, ((fiber c).card : ℕ∞) := by
         exact_mod_cast hcard
       rw [hcastCard, Finset.sum_union hdisj]
-      rcases b with _ | b'
-      · have hblueEmpty : blueChoices = ∅ := by
-          apply Finset.eq_empty_iff_forall_notMem.mpr
-          intro c hc
-          obtain ⟨V, hVB, _⟩ := Finset.mem_image.mp hc
-          have hVB' := Finset.mem_filter.mp hVB
-          have h := (hbudget V hVB'.1).1
-          rw [colorCountFrom_eq_add color hjlt, ite_eq_left hVB'.2] at h
-          omega
-        rw [hblueEmpty]
-        simp only [Finset.sum_empty, zero_add]
-        rcases r with _ | r'
-        · have hredEmpty : redChoices = ∅ := by
-            apply Finset.eq_empty_iff_forall_notMem.mpr
-            intro c hc
-            obtain ⟨V, hVR, _⟩ := Finset.mem_image.mp hc
-            have hVR' := Finset.mem_filter.mp hVR
-            have h := (hbudget V hVR'.1).2
-            rw [colorCountFrom_eq_add color hjlt, ite_eq_left hVR'.2] at h
-            omega
-          simp [hredEmpty, treeBound]
-        · calc
-            ∑ c ∈ redChoices, ((fiber c).card : ℕ∞) ≤
-                ∑ _c ∈ redChoices, treeBound L 0 r' :=
-              Finset.sum_le_sum fun c hc => hredFiber rfl c hc
-            _ = (redChoices.card : ℕ∞) * treeBound L 0 r' := by simp
-            _ ≤ L * treeBound L 0 r' := by
-              exact mul_le_mul_left hredCard (treeBound L 0 r')
-            _ = treeBound L 0 (r' + 1) := (treeBound_zero_succ L r').symm
-      · rcases r with _ | r'
-        · have hredEmpty : redChoices = ∅ := by
-            apply Finset.eq_empty_iff_forall_notMem.mpr
-            intro c hc
-            obtain ⟨V, hVR, _⟩ := Finset.mem_image.mp hc
-            have hVR' := Finset.mem_filter.mp hVR
-            have h := (hbudget V hVR'.1).2
-            rw [colorCountFrom_eq_add color hjlt, ite_eq_left hVR'.2] at h
-            omega
-          rw [hredEmpty]
-          simp only [Finset.sum_empty, add_zero]
-          calc
-            ∑ c ∈ blueChoices, ((fiber c).card : ℕ∞) ≤
-                ∑ _c ∈ blueChoices, treeBound L b' 0 :=
-              Finset.sum_le_sum fun c hc => hblueFiber rfl c hc
-            _ = (blueChoices.card : ℕ∞) * treeBound L b' 0 := by simp
-            _ ≤ 1 * treeBound L b' 0 := by
-              exact mul_le_mul_left hblueCardE (treeBound L b' 0)
-            _ = treeBound L (b' + 1) 0 := by simp [treeBound]
-        · calc
-            (∑ c ∈ blueChoices, ((fiber c).card : ℕ∞)) +
-                ∑ c ∈ redChoices, ((fiber c).card : ℕ∞) ≤
-              (∑ _c ∈ blueChoices, treeBound L b' (r' + 1)) +
-                ∑ _c ∈ redChoices, treeBound L (b' + 1) r' := by
-              exact add_le_add
-                (Finset.sum_le_sum fun c hc => hblueFiber rfl c hc)
-                (Finset.sum_le_sum fun c hc => hredFiber rfl c hc)
-            _ = (blueChoices.card : ℕ∞) * treeBound L b' (r' + 1) +
-                (redChoices.card : ℕ∞) * treeBound L (b' + 1) r' := by simp
-            _ ≤ treeBound L b' (r' + 1) + L * treeBound L (b' + 1) r' :=
-              add_le_add
-                (by simpa only [one_mul] using
-                  mul_le_mul_left hblueCardE (treeBound L b' (r' + 1)))
-                (mul_le_mul_left hredCard (treeBound L (b' + 1) r'))
-            _ = treeBound L (b' + 1) (r' + 1) := (treeBound_succ_succ L b' r').symm
+      refine sum_add_sum_le_treeBound hblueCard hredCard (fun hb => ?_) (fun hr => ?_)
+        (fun b' hb c hc => hblueFiber hb c hc) (fun r' hr c hc => hredFiber hr c hc)
+      · apply Finset.eq_empty_iff_forall_notMem.mpr
+        intro c hc
+        obtain ⟨V, hVB, _⟩ := Finset.mem_image.mp hc
+        have hVB' := Finset.mem_filter.mp hVB
+        have h := (hbudget V hVB'.1).1
+        rw [colorCountFrom_eq_add color hjlt, ite_eq_left hVB'.2] at h
+        omega
+      · apply Finset.eq_empty_iff_forall_notMem.mpr
+        intro c hc
+        obtain ⟨V, hVR, _⟩ := Finset.mem_image.mp hc
+        have hVR' := Finset.mem_filter.mp hVR
+        have h := (hbudget V hVR'.1).2
+        rw [colorCountFrom_eq_add color hjlt, ite_eq_left hVR'.2] at h
+        omega
   · intro S hST hpref b r hbudget
     have hcard : S.card ≤ 1 := by
       apply Finset.card_le_one.mpr

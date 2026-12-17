@@ -85,13 +85,13 @@ lemma foldWordAux_of_k_1 [NeZero n] {i : Fin (2 ^ (n - 1))} :
     let x : domain := CosetFftDomain.twoNthRoot (i := 1)
       ⟨domain.subdomain 1 i, by simp⟩
     let i := domain.log x
-    let i' := domain.log ⟨-x.1, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
+    let i' := domain.log ⟨-x.val, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
     C ((f i + f i') / 2) + Polynomial.X * C ((f i - f i') / (2 * x)) := by
   unfold foldWordAux
   have hn : n ≠ 0 := NeZero.ne _
   extract_lets y j j'
-  have hj : domain j = y.1 := CosetFftDomainClass.log_right_inverse'
-  have hj' : domain j' = -y.1 := CosetFftDomainClass.log_right_inverse'
+  have hj : domain j = y.val := CosetFftDomainClass.log_right_inverse'
+  have hj' : domain j' = -y.val := CosetFftDomainClass.log_right_inverse'
   have h :
     ({i_1 | domain i_1 ^ 2 ^ 1 = (CosetFftDomain.subdomain domain 1) i} : Finset _) =
     {j, j'} := by
@@ -99,7 +99,7 @@ lemma foldWordAux_of_k_1 [NeZero n] {i : Fin (2 ^ (n - 1))} :
       (ω := domain) (i := 0) (by omega) (y := y)
       (x := (CosetFftDomain.subdomain domain 1) i)
       (by simp) (by simp [y])
-    have hpre : Finset.preimage {y.1, -y.1} domain (by simp) = {j, j'} := by
+    have hpre : Finset.preimage {y.val, -y.val} domain (by simp) = {j, j'} := by
       ext a
       rw [Finset.mem_preimage, Finset.mem_insert, Finset.mem_singleton, Finset.mem_insert,
         Finset.mem_singleton, ← hj', ← hj, (CosetFftDomain.injective (ω := domain)).eq_iff,
@@ -126,10 +126,10 @@ lemma foldWordAux_of_k_1 [NeZero n] {i : Fin (2 ^ (n - 1))} :
           b ∈ domain ∧ b ^ 2 = (CosetFftDomain.subdomain domain 1) i := by
           aesop
         exact ⟨j, by simp [hb, hb'], by simp [hb]⟩)
-  have hpair : Finset.card {y.1, -y.1} = 2 := calc
+  have hpair : Finset.card {y.val, -y.val} = 2 := calc
     _ = (({j, j'} : Finset _).image domain).card := by simp [hj, hj']
     _ = 2 := (Finset.card_image_of_injective _ CosetFftDomain.injective).trans hcard
-  apply Polynomial.eq_of_degrees_lt_of_eval_finset_eq {y.1, -y.1}
+  apply Polynomial.eq_of_degrees_lt_of_eval_finset_eq {y.val, -y.val}
   · rw [hpair]
     exact lt_of_lt_of_le
       (Lagrange.degree_interpolate_lt _ CosetFftDomain.injOn)
@@ -142,8 +142,8 @@ lemma foldWordAux_of_k_1 [NeZero n] {i : Fin (2 ^ (n - 1))} :
       · exact lt_of_lt_of_le
           (WithBot.add_lt_add_right (by simp) Polynomial.degree_C_lt) (by rfl)
   · intro x hx
-    have hx : (x = domain j ∧ y.1 = domain j) ∨
-              (x = domain j' ∧ y.1 = -domain j') := by aesop
+    have hx : (x = domain j ∧ y.val = domain j) ∨
+              (x = domain j' ∧ y.val = -domain j') := by aesop
     have hj := even_add_odd_eq_of_2_ne_0 (f j) (f j') (domain j) (by simp)
       (CosetFftDomainClass.domain_implies_2_ne_0 domain)
     have hj' := even_add_odd_eq_of_2_ne_0 (f j') (f j) (domain j') (by simp)
@@ -204,7 +204,7 @@ lemma foldValue_k_1 [NeZero n] {i : Fin (2 ^ (n - 1))} {α : F} :
     let x : domain := CosetFftDomain.twoNthRoot (i := 1)
         ⟨domain.subdomain 1 i, by simp⟩
     let i := domain.log x
-    let i' := domain.log ⟨-x.1, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
+    let i' := domain.log ⟨-x.val, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
     ((f i + f i') / 2) + α * ((f i - f i') / (2 * x)) := by
   simp [foldValue, foldWordAux_of_k_1]
   ring
@@ -227,7 +227,7 @@ theorem foldWord_k_1 [NeZero n] {i : Fin (2 ^ (n - 1))} {α : F} :
     let x : domain := CosetFftDomain.twoNthRoot (i := 1)
         ⟨domain.subdomain 1 i, by simp⟩
     let i := domain.log x
-    let i' := domain.log ⟨-x.1, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
+    let i' := domain.log ⟨-x.val, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
     ((f i + f i') / 2) + α * ((f i - f i') / (2 * x)) := by
   simp [foldWord, foldValue_k_1]
 
@@ -238,7 +238,7 @@ theorem foldWord_k_1' [NeZero n] {α : F} :
     let x : domain := CosetFftDomain.twoNthRoot (i := 1)
         ⟨domain.subdomain 1 i, by simp⟩
     let i := domain.log x
-    let i' := domain.log ⟨-x.1, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
+    let i' := domain.log ⟨-x.val, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
     ((f i + f i') / 2) + α * ((f i - f i') / (2 * x)) := by aesop (add simp foldWord_k_1)
 
 /-- An explicit formula for `foldWord` when `k = 1` that
@@ -287,7 +287,7 @@ def foldWordEven [NeZero n] (domain : SmoothCosetFftDomain n F)
   let x : domain := CosetFftDomain.twoNthRoot (i := 1)
         ⟨domain.subdomain 1 i, by simp⟩
   let i := domain.log x
-  let i' := domain.log ⟨-x.1, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
+  let i' := domain.log ⟨-x.val, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
   (f i + f i') / 2
 
 /-- The "odd" part of the folding function. -/
@@ -296,7 +296,7 @@ def foldWordOdd [NeZero n] (domain : SmoothCosetFftDomain n F)
   let x : domain := CosetFftDomain.twoNthRoot (i := 1)
         ⟨domain.subdomain 1 i, by simp⟩
   let i := domain.log x
-  let i' := domain.log ⟨-x.1, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
+  let i' := domain.log ⟨-x.val, by obtain ⟨x, hx⟩ := x; simpa using hx⟩
   (f i - f i') / (2 * x)
 
 /-- `foldWord` equals the natural linear combination

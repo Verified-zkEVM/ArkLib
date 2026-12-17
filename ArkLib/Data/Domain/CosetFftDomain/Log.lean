@@ -67,7 +67,7 @@ omit [Field F] [CosetFftDomainClass D (Fin (2 ^ n)) F] in
 lemma log_right_inverse' {ω : D} {x : ω} :
     ω (log ω x) = x := by
   have h_log : ∃ i : Fin (2 ^ n), ω i = x := by
-    exact Finset.mem_image.mp x.2 |> fun ⟨i, _, hi⟩ ↦ ⟨i, hi⟩
+    exact Finset.mem_image.mp x.property |> fun ⟨i, _, hi⟩ ↦ ⟨i, hi⟩
   obtain ⟨i, hi⟩ := h_log
   have h_log_aux :
     ∀ (fuel : ℕ) (i : Fin (2 ^ n)),

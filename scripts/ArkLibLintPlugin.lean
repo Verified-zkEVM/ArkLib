@@ -74,7 +74,7 @@ private def isUmbrellaLongFileExemption (mainModule : Name) (source : String) (s
   | _, _ => false
 
 private def isNoLintAttribute (stx : Syntax) : Bool :=
-  stx.getKind == `Batteries.Tactic.Lint.nolint
+  stx.getKind == `Batteries.Linter.nolint
 
 private def retiredProbabilityToken? : Syntax → Option String
   | .atom _ token =>

@@ -160,7 +160,7 @@ example : Module.finrank ℚ (quotientBidegreeLE
 
 example : affineHilbertFunction ((Ideal.span {
     (X none : MvPolynomial (Option (Fin 2)) ℚ)}).comap
-    (monomialMap ℚ (cappedBidegreeExponents (Fin 2) 1 1 2 1))) 1 ≤ 5 := by
+    (RingHomClass.toRingHom (monomialMap ℚ (cappedBidegreeExponents (Fin 2) 1 1 2 1)))) 1 ≤ 5 := by
   have hg0 : (X none : MvPolynomial (Option (Fin 2)) ℚ) ≠ 0 := X_ne_zero none
   have hg : (X none : MvPolynomial (Option (Fin 2)) ℚ) ∈
       restrictCappedBidegree (Fin 2) ℚ 1 1 0 0 := by
@@ -174,7 +174,7 @@ example : affineHilbertFunction ((Ideal.span {
 
 example : affineHilbertFunction ((Ideal.span {
     (X 0 : MvPolynomial (Fin 2) ℚ)}).comap
-    (monomialMap ℚ (cappedDegreeExponents (Fin 2) 1 2 1))) 1 ≤ 2 := by
+    (RingHomClass.toRingHom (monomialMap ℚ (cappedDegreeExponents (Fin 2) 1 2 1)))) 1 ≤ 2 := by
   have hg0 : (X 0 : MvPolynomial (Fin 2) ℚ) ≠ 0 := X_ne_zero 0
   have hg : (X 0 : MvPolynomial (Fin 2) ℚ) ∈
       restrictCappedDegree (Fin 2) ℚ 1 1 0 := by
@@ -196,7 +196,8 @@ private theorem collapse_surjective : Function.Surjective collapse := fun P ↦
       funext fun i ↦ by rw [Subsingleton.elim i 0]; rfl
     rw [collapse, aeval_rename, h, aeval_X_left_apply]⟩
 
-example : (affineHilbertPolynomial (RingHom.ker collapse)).natDegree = 1 := by
+example :
+    (affineHilbertPolynomial (RingHom.ker (RingHomClass.toRingHom collapse))).natDegree = 1 := by
   rw [natDegree_affineHilbertPolynomial_ker_of_surjective _ collapse_surjective, Nat.card_fin]
 
 example :
@@ -335,7 +336,8 @@ example : (affineHilbertPolynomial (⊥ : Ideal R₁)).natDegree ≤ 1 := by
     obtain ⟨q, hq⟩ := awayPresentation_surjective P s
       (algebraMap (R₁ ⧸ P) L (Ideal.Quotient.mk P p))
     exact ⟨q, hq⟩
-  have hbound : (affineHilbertPolynomial (RingHom.ker Φ.toRingHom)).natDegree ≤ 1 := by
+  have hbound :
+      (affineHilbertPolynomial (RingHom.ker (RingHomClass.toRingHom Φ))).natDegree ≤ 1 := by
     change (affineHilbertPolynomial (awayPresentationIdeal P s)).natDegree ≤ 1
     calc
       _ ≤ (affineHilbertPolynomial P).natDegree :=

@@ -48,7 +48,7 @@ def outputRelation (δ : ℝ≥0) :
       Witness F s d (Fin.last (k + 1))) :=
   QueryRound.outputRelation s (ω := ω) d δ
 
-variable (dom_size_cond : (2 ^ (∑ i, (s i).1)) * d ≤ 2 ^ n)
+variable (dom_size_cond : (2 ^ (∑ i, (s i).val)) * d ≤ 2 ^ n)
 variable (l : ℕ)
 
 /-- The sequence of non-final folding rounds. -/

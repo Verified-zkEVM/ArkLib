@@ -110,7 +110,7 @@ suppose every monomial of `p` has `w`-weight in the variables `some i` at most i
 theorem weight_le_of_mem_coeff_optionEquivLeft
     (w : σ → ℕ) (p : MvPolynomial (Option σ) R)
     (hp : p ∈ supportWeightLE
-      (Finsupp.weight (fun i ↦ i.elim 0 w)) (Finsupp.applyAddHom none))
+      (Finsupp.weight (fun i ↦ i.elim 0 w)) (FunLike.evalAddMonoidHom (Option σ →₀ ℕ) none))
     (h : ℕ) (m : σ →₀ ℕ)
     (hm : m ∈ ((optionEquivLeft R σ p).coeff h).support) :
     Finsupp.weight w m ≤ h := by

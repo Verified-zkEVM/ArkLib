@@ -159,7 +159,7 @@ theorem not_isProjectionBad_of_forall_hasExactAgreement
   have hagree : ∀ i ∈ T, c i = ∑ j, G x j • U j i := fun i hi ↦ (congrFun hcT ⟨i, hi⟩).symm
   obtain ⟨c', hc', -, hiff⟩ := h c hc T hT hagree
   exact hj <| (mem_projectedCodeSubmod_iff C T _).mpr
-    ⟨c' j, hc' j, funext fun i ↦ ((hiff i).mp (hagree i i.2) j).symm⟩
+    ⟨c' j, hc' j, funext fun i ↦ ((hiff i).mp (hagree i i.property) j).symm⟩
 
 /-- **Not projection-bad gives exact agreement.** Suppose codewords of `C` are determined by `a`
 agreements and the seed `x` is not projection-bad. Then every codeword `c` agreeing with the
@@ -182,7 +182,7 @@ theorem hasExactAgreement_of_not_isProjectionBad (hC : DeterminedByAgreement C a
     intro j
     by_contra hj
     exact hx ⟨T', hT', (mem_projectedCodeSubmod_iff C T' _).mpr
-      ⟨c, hc, funext fun i ↦ (hcT' i i.2).symm⟩, j, hj⟩
+      ⟨c, hc, funext fun i ↦ (hcT' i i.property).symm⟩, j, hj⟩
   choose c' hc' hc'T using fun j ↦ (mem_projectedCodeSubmod_iff C T _).mp (hU T hT hcT j)
   have hc'U : ∀ j, ∀ i ∈ T, c' j i = U j i := fun j i hi ↦
     (congrFun (hc'T j) ⟨i, hi⟩).symm
@@ -277,7 +277,7 @@ theorem exists_forall_isProjectionBad_of_interleaved (U : ℓ → ι → κ → 
   choose! T hT using hbad
   have hrow (x : s) : ∃ j r, projectedWord (fun i ↦ U j i r) (T x) ∉
       projectedCodeSubmod C (T x) := by
-    obtain ⟨j, hj⟩ := (hT x x.2).2.2
+    obtain ⟨j, hj⟩ := (hT x x.property).2.2
     exact ⟨j, not_forall.mp (fun h ↦ hj
       ((projectedCodeSubmod_moduleInterleavedCode_iff F A κ ι C _ _).mpr h))⟩
   choose j r hr using hrow

@@ -220,7 +220,7 @@ def BoundedSolution.map [CommSemiring F] [CommSemiring E] (f : F →+* E)
     {Q : DifferentialPolynomial F d} {D : ℕ} (P : BoundedSolution Q D) :
     BoundedSolution (MvPolynomial.map f Q) D :=
   ⟨⟨P.polynomial.map f, Polynomial.mem_degreeLT.mpr
-      (Polynomial.degree_map_le.trans_lt (Polynomial.mem_degreeLT.mp P.1.2))⟩, by
+      (Polynomial.degree_map_le.trans_lt (Polynomial.mem_degreeLT.mp P.val.property))⟩, by
     change differentialSpecialization (MvPolynomial.map f Q) (P.polynomial.map f) = 0
     rw [← map_differentialSpecialization, P.equation, Polynomial.map_zero]⟩
 

@@ -154,11 +154,11 @@ variable (σ i a b c) in
 at most `a` and a capped exponent in `cappedDegreeExponents σ i b c`. -/
 def cappedBidegreeExponentsEquiv :
     cappedBidegreeExponents σ i a b c ≃ Set.Iic a × cappedDegreeExponents σ i b c where
-  toFun m := (⟨m.1 none, m.2.1⟩, ⟨m.1.some, m.2.2⟩)
-  invFun p := ⟨p.2.1.optionElim p.1.1, by
+  toFun m := (⟨m.val none, m.property.1⟩, ⟨m.val.some, m.property.2⟩)
+  invFun p := ⟨p.2.val.optionElim p.1.val, by
     rw [mem_cappedBidegreeExponents, Finsupp.optionElim_apply_none, Finsupp.some_optionElim]
-    exact ⟨p.1.2, p.2.2.1, by simpa using p.2.2.2⟩⟩
-  left_inv m := Subtype.ext (Finsupp.optionElim_some m.1)
+    exact ⟨p.1.property, p.2.property.1, by simpa using p.2.property.2⟩⟩
+  left_inv m := Subtype.ext (Finsupp.optionElim_some m.val)
   right_inv p := Prod.ext (Subtype.ext (Finsupp.optionElim_apply_none _ _))
     (Subtype.ext (Finsupp.some_optionElim _ _))
 

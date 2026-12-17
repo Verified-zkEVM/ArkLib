@@ -506,7 +506,7 @@ lemma prEvent_rbrExtractionFailureEvent_le_queryRbrKnowledgeError {σ : Type} (i
       (∀ j, OracleStatement 𝔽q β (ϑ := ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (Fin.last ℓ) j))
     (transcript : (pSpecQuery 𝔽q β γ_repetitions (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).Transcript
       (⟨0, rfl⟩ : (pSpecQuery 𝔽q β γ_repetitions
-        (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).ChallengeIdx).1.castSucc) :
+        (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).ChallengeIdx).val.castSucc) :
     Pr{ let y ← $ᵗ (Fin γ_repetitions → sDomain 𝔽q β h_ℓ_add_R_rate 0) }[
       rbrExtractionFailureEvent
         (kSF := queryKnowledgeStateFunction 𝔽q β (ϑ:=ϑ) γ_repetitions init impl)
@@ -584,7 +584,7 @@ lemma prEvent_rbrExtractionFailureEvent_le_queryRbrKnowledgeError {σ : Type} (i
             (Finset.univ.filter P) γ_repetitions
           simp only [Finset.mem_filter, Finset.mem_univ, true_and] at h_product
           rw [h_product]
-          apply pow_le_pow_left'
+          apply pow_le_pow_left
           simpa only [SampleableType.prEvent_uniformSample] using h_single
       _ = ↑(queryRbrKnowledgeErrorSingleRepetition (𝓡 := 𝓡) ^ γ_repetitions) := by
           rw [ENNReal.coe_pow]

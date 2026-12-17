@@ -95,9 +95,9 @@ theorem entQ_ber_block (hF : Fintype.card F = q) (p : ℝ) (b : I → F → ℝ)
     have ih := ih fun i hi => hJ i (Finset.mem_insert_of_mem hi)
     have hba : b a = ber q p := hJ a (Finset.mem_insert_self a J)
     let f : F × (J → F) → (↥(insert a J : Finset I) → F) := fun x i =>
-      if h : i.1 = a then x.1 else x.2 ⟨i.1, (Finset.mem_insert.1 i.2).resolve_left h⟩
+      if h : i.val = a then x.1 else x.2 ⟨i.val, (Finset.mem_insert.1 i.property).resolve_left h⟩
     let g : (↥(insert a J : Finset I) → F) → F × (J → F) := fun w =>
-      (w ⟨a, Finset.mem_insert_self a J⟩, fun i => w ⟨i, Finset.mem_insert_of_mem i.2⟩)
+      (w ⟨a, Finset.mem_insert_self a J⟩, fun i => w ⟨i, Finset.mem_insert_of_mem i.property⟩)
     have hfX : f ∘ (fun ω => (ω a, fun i : J => ω i)) =
         fun (ω : I → F) (i : ↥(insert a J : Finset I)) => ω i := by
       funext ω ⟨i, hi⟩
@@ -110,11 +110,11 @@ theorem entQ_ber_block (hF : Fintype.card F = q) (p : ℝ) (b : I → F → ℝ)
       intro c hc; rw [weightLaw_coord b hb, hba]; simp [ber, hc]
     rw [Finset.card_insert_of_notMem ha, Nat.cast_add, Nat.cast_one, ← hfX,
       entQ_eq_of_inverse hμ hq1 _ f g (fun ω => Prod.ext (by simp [f, g]) (funext fun i => by
-        have : (i : I) ≠ a := fun h => ha (h ▸ i.2)
+        have : (i : I) ≠ a := fun h => ha (h ▸ i.property)
         simp [f, g, this])),
       entQ_pair_eq_add_of_disjoint q b hb (X := fun ω => ω a)
         (Z := fun ω (i : J) => ω i) (P := {a}) (Q := (J : Set I))
-        (fun x y h => h a rfl) (fun x y h => funext fun i => h i i.2)
+        (fun x y h => h a rfl) (fun x y h => funext fun i => h i i.property)
         (Set.disjoint_singleton_left.2 (by simpa using ha)), ih,
       entQ_ber_shape hF (μ := prodLaw b) (fun ω : I → F => ω a) p h0 h1]
     ring

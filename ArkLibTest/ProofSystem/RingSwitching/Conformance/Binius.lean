@@ -218,7 +218,7 @@ theorem row_zero_shat₁ : P₄.decomposeRows shat₁ (fun _ => 0) = 0 := by
     (fun _ => 0) v
   rw [P₄.transpose_decomposeColumns, columns_shat₁, ← beta_one] at h
   change beta.repr _ v = beta.repr (beta _) _ at h
-  rw [h, Basis.repr_self, map_zero, Finsupp.zero_apply]
+  rw [h, Basis.repr_self, map_zero, zero_apply]
   exact Finsupp.single_eq_of_ne fun h => absurd (congrFun h 0) (by decide)
 
 /-- At the nonconstant source `t₁` and the point `(0, ζ)`, the honest check accepts the true

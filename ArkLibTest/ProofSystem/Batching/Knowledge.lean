@@ -213,7 +213,7 @@ def outPair (_ : F) (ρ t : F) : F × F := (ρ, t)
 #eval [(0 : F), 1].map fun ρ =>
   let (checks, out, _) :=
     (Batching.batch (ValuesOracle 0) F 1 valueOne outPair Bool 3).eval ![] ⟨ρ, ⟨⟩⟩
-  (checks.length == 1 && checks.all (·.2), out.1, out.2)
+  (checks.length == 1 && checks.all (·.holds), out.1, out.2)
 
 /-- The combined claim alone cannot distinguish the two seeds. -/
 example (s : F) :

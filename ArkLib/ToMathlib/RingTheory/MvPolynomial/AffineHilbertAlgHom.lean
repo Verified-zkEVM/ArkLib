@@ -139,7 +139,7 @@ theorem affineHilbertFunction_le_of_injective [Finite σ]
     affineHilbertFunction J N ≤ affineHilbertFunction I (c * N) := by
   let L : quotientDegreeLE J N →ₗ[k] quotientDegreeLE I (c * N) :=
     (g.toLinearMap.domRestrict (quotientDegreeLE J N)).codRestrict _
-      fun x ↦ map_mem_quotientDegreeLE g hc x.2
+      fun x ↦ map_mem_quotientDegreeLE g hc x.property
   exact LinearMap.finrank_le_finrank_of_injective (f := L)
     fun x y hxy ↦ Subtype.ext (hg (congrArg Subtype.val hxy))
 
@@ -206,7 +206,7 @@ theorem exists_affineHilbertFunction_le_mul_of_finite [Finite σ] [Finite τ]
     intro M t
     constructor
     · rintro ⟨z, rfl⟩
-      exact ⟨fun l ↦ z l, fun l ↦ (z l).2, (hL M z).symm⟩
+      exact ⟨fun l ↦ z l, fun l ↦ (z l).property, (hL M z).symm⟩
     · rintro ⟨b, hb, rfl⟩
       exact ⟨fun l ↦ ⟨b l, hb l⟩, hL M _⟩
   have hT : Monotone T := by
@@ -314,7 +314,8 @@ degree. -/
 theorem natDegree_affineHilbertPolynomial_comap_of_surjective [Finite σ] [Finite τ]
     (f : MvPolynomial τ k →ₐ[k] MvPolynomial σ k) (hf : Function.Surjective f)
     (I : Ideal (MvPolynomial σ k)) :
-    (affineHilbertPolynomial (I.comap f)).natDegree = (affineHilbertPolynomial I).natDegree :=
+    (affineHilbertPolynomial (I.comap (RingHomClass.toRingHom f))).natDegree =
+      (affineHilbertPolynomial I).natDegree :=
   (natDegree_affineHilbertPolynomial_eq_of_finite_of_injective (Ideal.quotientMapₐ I f le_rfl)
     (AlgHom.Finite.of_surjective _ (Ideal.quotientMap_surjective (H := le_rfl) hf))
     Ideal.quotientMap_injective).symm

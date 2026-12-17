@@ -38,12 +38,12 @@ namespace DuplexSpongeFS
 /-- Absorb a prover message only if a later verifier message precedes another prover message. -/
 def needsNARGAbsorption (pSpec : ProtocolSpec n) (j : Fin n) : Prop :=
   ∃ k : Fin n, j < k ∧ pSpec.dir k = .V_to_P ∧
-    ∃ l : pSpec.MessageIdx, k < l.1
+    ∃ l : pSpec.MessageIdx, k < l.val
 
 instance (pSpec : ProtocolSpec n) (j : Fin n) :
     Decidable (needsNARGAbsorption pSpec j) :=
   inferInstanceAs (Decidable (∃ k : Fin n, j < k ∧ pSpec.dir k = .V_to_P ∧
-    ∃ l : pSpec.MessageIdx, k < l.1))
+    ∃ l : pSpec.MessageIdx, k < l.val))
 
 end DuplexSpongeFS
 

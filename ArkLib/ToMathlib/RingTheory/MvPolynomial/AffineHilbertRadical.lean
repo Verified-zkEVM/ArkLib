@@ -115,17 +115,17 @@ theorem affineHilbertFunction_le_pow_mul_of_pow_le {I J : Ideal (MvPolynomial σ
   have hSJ : SJ.Finite := (Finsupp.finite_of_degree_le N).subset fun _ he ↦ he.2
   have : Finite SJ := hSJ.to_subtype
   let φ : SI → SJ × (σ → Fin t) := fun e ↦
-    (⟨e.1 ⌊/⌋ t, m.floorDiv_mem_standardExponents hpow e.2.1,
-      (Finsupp.degree_mono (Finsupp.floorDiv_le_self e.1 t)).trans e.2.2⟩,
-      fun i ↦ ⟨e.1 i % t, Nat.mod_lt _ ht⟩)
+    (⟨e.val ⌊/⌋ t, m.floorDiv_mem_standardExponents hpow e.property.1,
+      (Finsupp.degree_mono (Finsupp.floorDiv_le_self e.val t)).trans e.property.2⟩,
+      fun i ↦ ⟨e.val i % t, Nat.mod_lt _ ht⟩)
   have hφ : Function.Injective φ := by
     intro e f h
     refine Subtype.ext (Finsupp.ext fun i ↦ ?_)
-    have hdiv : e.1 i / t = f.1 i / t :=
-      congrArg (fun z : SJ × (σ → Fin t) ↦ z.1.1 i) h
-    have hmod : e.1 i % t = f.1 i % t :=
+    have hdiv : e.val i / t = f.val i / t :=
+      congrArg (fun z : SJ × (σ → Fin t) ↦ z.1.val i) h
+    have hmod : e.val i % t = f.val i % t :=
       congrArg (fun z : SJ × (σ → Fin t) ↦ (z.2 i).val) h
-    rw [← Nat.mod_add_div (e.1 i) t, ← Nat.mod_add_div (f.1 i) t, hdiv, hmod]
+    rw [← Nat.mod_add_div (e.val i) t, ← Nat.mod_add_div (f.val i) t, hdiv, hmod]
   have hcard := Nat.card_le_card_of_injective φ hφ
   rw [m.affineHilbertFunction_eq_ncard_standardExponents
       (fun _ _ ↦ degree_le_degree_of_degLex_le) I N,

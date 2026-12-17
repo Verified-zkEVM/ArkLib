@@ -87,7 +87,7 @@ structure CandidateCertificate {F index : Type*} [Semiring F] [DecidableEq F]
 def messagePolynomialEmbedding {F : Type*} [Semiring F] {messageDim designDim : ℕ}
     (h : messageDim ≤ designDim) :
     MessagePolynomial F messageDim ↪ MessagePolynomial F designDim where
-  toFun p := ⟨p, Polynomial.degreeLT_mono h p.2⟩
+  toFun p := ⟨p, Polynomial.degreeLT_mono h p.property⟩
   inj' _ _ hp := Subtype.ext
     (congrArg (fun r : MessagePolynomial F designDim => (r : Polynomial F)) hp)
 
@@ -115,7 +115,7 @@ def CandidateCertificate.toFiniteEnumeration {F index : Type*} [Semiring F]
   candidates := certificate.candidates
   complete := by
     intro received p hp
-    exact certificate.complete received p (Polynomial.degreeLT_mono h p.2) hp
+    exact certificate.complete received p (Polynomial.degreeLT_mono h p.property) hp
   card_le := certificate.card_le
 
 /-- Pull an ambient candidate list back to the target message dimension and filter it by actual
