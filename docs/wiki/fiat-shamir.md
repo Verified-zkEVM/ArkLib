@@ -263,8 +263,11 @@ At a fixed salt and sponge oracle realization,
 error of the source experiment when the source uses the same sponge-derived verifier messages.
 `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed` also transfers perfect
 completeness from fresh uniform verifier messages. Both experiments use the same stateful ambient
-handler. The quantitative bound for a source with nonzero error under fresh uniform verifier
-messages is available in the legacy layer.
+handler. `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness` transfers
+perfect completeness to the compiled reduction against `Interactive.DuplexSponge.randomSpongeOracle`,
+which draws the hash and permutation once and answers every sponge query from that draw. The salt
+comes from a private-coin sampler. The quantitative bound for a source with nonzero error under
+fresh uniform verifier messages is available only in the legacy layer.
 
 ### Zero-knowledge simulator and first hybrid
 

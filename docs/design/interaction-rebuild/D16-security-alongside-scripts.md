@@ -39,7 +39,7 @@ happened". Each kind of line of a script contributes one part of the proof.
 | `prover sends a : X := e` | None. The state is kept. | `BadEventTree.message`, `BadEventTree.plainMessage` |
 | `prover sends oracle g : X := e` | None. The state is kept. | `BadEventTree.oracle` |
 | `verifier sends challenge r : C` | One bad event `bad r` and its bound: if no earlier challenge was bad, `Pr[bad r] ≤ ε`. This is the only line where the state goes from false to true. | `BadEventTree.oracleChallenge`, `BadEventTree.plainChallenge`, and one conjunct of `BadEventTree.Bounded` |
-| `verifier queries …`, `verifier checks …`, `output …` | Together, one terminal lemma: if every check holds and the output lies in the output language, a bad event has occurred. | The `hterminal` hypothesis of `Choreo.oracleVerifier_rbrSoundness_of_badEvents`, stated with `Choreo.eval` |
+| `verifier queries …`, `verifier checks …`, `output …` | Together, one terminal lemma: if every check holds and the output lies in the output language, a bad event has occurred. | The `hterminal` hypothesis of `Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents`, stated with `Choreo.eval` |
 
 The terminal lemma is the contrapositive of "a transcript with no bad event is rejected, or its
 output lies outside the output language". With the output language `Set.univ`, it says that a
@@ -82,7 +82,7 @@ def foldZeroBad (x : Unit × (zeroSlot R d).bundle.Data) :
 The new layer has two ways to state a round-by-round soundness proof: a state function
 (`StateFunction`, indexed by a cursor `Cursor.Spine` and a partial transcript
 `PartialTranscriptAt`) and a tree (`RBRSoundnessTree`, which binds each move as an ordinary Lean
-variable and compiles to a state function through `RBRSoundnessTree.toRbrSoundness`). Bad events
+variable and compiles to a state function through `RBRSoundnessTree.toRbrSoundnessUsing`). Bad events
 could be a separate theorem on `StateFunction`, as in the legacy layer, or a builder of
 `RBRSoundnessTree`.
 
@@ -110,21 +110,21 @@ Two predicates read a tree:
 `RBRSoundnessTree.ofBadEvents` builds the `RBRSoundnessTree` whose state at a node is "the root
 state holds, or a bad event has happened": a prover move keeps the state, and a challenge `ch` takes
 the state `s` to `s ∨ bad ch`. Every theorem goes through it and then through
-`RBRSoundnessTree.toRbrSoundness`:
+`RBRSoundnessTree.toRbrSoundnessUsing`:
 
-* `rbrSoundness_of_badEvents` (any `roles`), `Verifier.rbrSoundness_of_badEvents`,
-  `OracleVerifier.rbrSoundness_of_badEvents`;
-* `Verifier.soundness_of_badEvents`, `OracleVerifier.soundness_of_badEvents`, through
-  `Verifier.soundness_of_rbrSoundness` and `OracleVerifier.soundness_of_rbrSoundness`;
-* `Choreo.verifier_rbrSoundness_of_badEvents`, `Choreo.verifier_soundness_of_badEvents`,
-  `Choreo.oracleVerifier_rbrSoundness_of_badEvents`,
-  `Choreo.oracleVerifier_soundness_of_badEvents`, with the terminal lemma stated through
+* `rbrSoundnessUsing_of_badEvents` (any `roles`), `Verifier.rbrSoundnessUsing_of_badEvents`,
+  `OracleVerifier.rbrSoundnessUsing_of_badEvents`;
+* `Verifier.nonAdaptiveSoundness_of_badEvents`, `OracleVerifier.nonAdaptiveSoundness_of_badEvents`, through
+  `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` and `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`;
+* `Choreo.verifier_rbrSoundnessUsing_of_badEvents`, `Choreo.verifier_nonAdaptiveSoundness_of_badEvents`,
+  `Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents`,
+  `Choreo.oracleVerifier_nonAdaptiveSoundness_of_badEvents`, with the terminal lemma stated through
   `Choreo.eval`.
 
 The oracle form of the main theorem is
 
 ```lean
-theorem OracleVerifier.rbrSoundness_of_badEvents {protocol : OracleProtocolSpec}
+theorem OracleVerifier.rbrSoundnessUsing_of_badEvents {protocol : OracleProtocolSpec}
     {StmtIn StmtOut : Type} {In Out : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
     (inputLanguage : Set (StmtIn × In.Data))
@@ -135,12 +135,12 @@ theorem OracleVerifier.rbrSoundness_of_badEvents {protocol : OracleProtocolSpec}
     (hbound : ∀ x ∉ inputLanguage, (bad x).Bounded draw ε)
     (hterminal : ∀ x ∉ inputLanguage, ∀ tr,
       V.validAcceptance x tr outputLanguage → (bad x).Occurs tr) :
-    V.rbrSoundness inputLanguage outputLanguage draw ε
+    V.rbrSoundnessUsing inputLanguage outputLanguage draw ε
 ```
 
 ### 3.3 Why
 
-1. **One route to `rbrSoundness`.** `RBRSoundnessTree.toRbrSoundness` stays the only place where a
+1. **One route to `rbrSoundness`.** `RBRSoundnessTree.toRbrSoundnessUsing` stays the only place where a
    certificate becomes a state function. A bad-event theorem on `StateFunction` would add a second
    compilation with its own cursor induction, and the two would have to be kept in step.
 2. **Bounds over the transcript prefix.** A bad event at a challenge is a predicate on the
@@ -160,7 +160,7 @@ theorem OracleVerifier.rbrSoundness_of_badEvents {protocol : OracleProtocolSpec}
 
 ### 3.4 Ordinary soundness
 
-The union bound is `Verifier.soundness_of_rbrSoundness` and `OracleVerifier.soundness_of_rbrSoundness`
+The union bound is `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` and `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`
 (`ArkLib/Interactive/Security/Implications/RoundByRound.lean`). The bad-event corollaries add no
 second union bound. Their error is `⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c`, the
 supremum over paths of the protocol spec of the sum of the errors of the challenge nodes on the path. The
@@ -178,7 +178,7 @@ shows this for `foldZeroTest`, whose error is `(1 + d) / |R|`.
 ## 4. FRI
 
 This section maps the legacy FRI proof (`ArkLib/ProofSystem/Fri/Spec/`) onto `BadEventTree`. The
-native proof exists: `Fri.fri_rbrSoundness` and `Fri.fri_soundness` in
+native proof exists: `Fri.fri_rbrSoundness` and `Fri.fri_nonAdaptiveSoundness` in
 `ArkLib/ProofSystem/Fri/Soundness.lean` follow this mapping, one round at a time, and
 [D17, section 7](D17-fri.md#7-soundness) describes them. The legacy files are cited for the
 argument only. The native modules do not import them, and no result transfers from them.
@@ -260,37 +260,37 @@ hypothesis per check is intended (section 7).
 
 A script can be composed from stages in two ways. The first is a `StageChain` (D13, section 5),
 which joins separately written stages. Round-by-round soundness composes per stage.
-`rbrSoundness_append` and `StageChain.RbrSoundnessStages` take one round-by-round soundness proof
+`rbrSoundnessUsing_append` and `StageChain.RbrSoundnessStages` take one round-by-round soundness proof
 per stage. Each stage's proof may come from its own bad-event tree through the theorems of
 section 3.
 
 The second is a script written as one block with `run` and `repeat` lines (D15 section 4), which
 composes the choreographies directly and is no `StageChain`. Its proofs compose the same way.
-`Choreo.rbrSoundness_bind` and `Choreo.rbrSoundness_repeatUp_uniform`
+`Choreo.rbrSoundnessUsing_bind` and `Choreo.rbrSoundness_repeatUp`
 (`ArkLib/Interactive/Choreo/Soundness.lean`) take one round-by-round soundness proof per script that
 the block runs, between boundary languages. They accept any such proof, and the digit-loop test in
 `ArkLibTest/Interactive/Choreo/RunRepeat.lean` gives them proofs without bad events. The FRI proof
 (D17, section 7) gets the proof of each round from a bad-event tree of that round through
-`Choreo.oracleVerifier_rbrSoundness_of_badEvents`. The composition theorems then put the rounds
+`Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents`. The composition theorems then put the rounds
 together. No tree covers the whole protocol.
 
 ## 7. What exists, what D16 adds, what is intended
 
 | Part | State |
 |---|---|
-| `RBRSoundnessTree`, `RBRSoundnessTree.toRbrSoundness` | Exists (D13) |
-| `Verifier.soundness_of_rbrSoundness`, `OracleVerifier.soundness_of_rbrSoundness` | Exist |
+| `RBRSoundnessTree`, `RBRSoundnessTree.toRbrSoundnessUsing` | Exists (D13) |
+| `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`, `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` | Exist |
 | `Choreo.oracleVerifier_validAcceptance_iff`, `Choreo.verifier_validAcceptance_iff` | Exist |
 | `Choreo.oracleReduction_completeness_of_jointRun` | Exists |
-| `rbrSoundness_append`, `StageChain.RbrSoundnessStages` | Exist |
+| `rbrSoundnessUsing_append`, `StageChain.RbrSoundnessStages` | Exist |
 | `BadEventTree`, `Occurs`, `Bounded`, `RBRSoundnessTree.ofBadEvents` | Added in `ArkLib.Interactive.Security.RoundByRound.BadEvents` |
-| `rbrSoundness_of_badEvents` and its plain and oracle forms | Added in `ArkLib.Interactive.Security.RoundByRound.BadEvents` |
-| `Choreo.verifier_rbrSoundness_of_badEvents`, `Choreo.oracleVerifier_rbrSoundness_of_badEvents` | Added in `ArkLib.Interactive.Security.Implications.BadEvents` |
-| `Verifier.soundness_of_badEvents`, `OracleVerifier.soundness_of_badEvents` and their `Choreo` forms | Added in `ArkLib.Interactive.Security.Implications.BadEvents` |
+| `rbrSoundnessUsing_of_badEvents` and its plain and oracle forms | Added in `ArkLib.Interactive.Security.RoundByRound.BadEvents` |
+| `Choreo.verifier_rbrSoundnessUsing_of_badEvents`, `Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents` | Added in `ArkLib.Interactive.Security.Implications.BadEvents` |
+| `Verifier.nonAdaptiveSoundness_of_badEvents`, `OracleVerifier.nonAdaptiveSoundness_of_badEvents` and their `Choreo` forms | Added in `ArkLib.Interactive.Security.Implications.BadEvents` |
 | Tactics that walk a script and leave one obligation per challenge line and one terminal lemma | Intended, not existing |
 | A completeness theorem with one hypothesis per `verifier checks` line | Intended, not existing |
 | Bad-event trees for `RBRKnowledgeTree` (round-by-round knowledge soundness) | Intended, not existing |
-| `Choreo.rbrSoundness_bind`, `Choreo.rbrSoundness_repeatUp_uniform`, which compose per-round proofs along `run` and `repeat` lines (section 6) | Exist (D15) |
+| `Choreo.rbrSoundnessUsing_bind`, `Choreo.rbrSoundness_repeatUp`, which compose per-round proofs along `run` and `repeat` lines (section 6) | Exist (D15) |
 | One bad-event tree for a whole stage chain or a whole block, with its bounds and terminal splitting | Intended, not existing |
 | A bound on the probability of any terminal event that implies a bad event, as the legacy `prob_terminal_event_le_of_badEvents` gives | Intended, not existing |
 
@@ -305,7 +305,7 @@ The intended parts, in more detail:
    (`RoundByRound/KnowledgeTree.lean`) carries a witness backward through the protocol, and the
    state at a node is "the witness is good, or a bad event has happened". A builder
    `RBRKnowledgeTree.ofBadEvents` with the same events would keep `RBRKnowledgeCert` the one route
-   to `rbrKnowledgeSoundnessOfNodes`. Bounded events and a leaf lemma are not enough to build the
+   to `rbrKnowledgeSoundnessUsing`. Bounded events and a leaf lemma are not enough to build the
    certificate. The builder would take these obligations:
    * **Prover moves.** A backward witness map `extract x` at each prover move `x`, and a proof that
      it maps every good witness after the move to a good witness before it (`hmove`). Prover moves

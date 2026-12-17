@@ -19,8 +19,8 @@ relation `proximityRelation ω s d δ` holds at a polynomial `p` when `p` has de
 `proximityLanguage ω s d δ` (`proximityLanguage_eq`).
 
 Each round is proved knowledge sound on its own from one bad event at its challenge, with
-`Choreo.oracleVerifier_rbrKnowledgeSoundness_of_badEvents`. The extractor carries the witness back
-unchanged through every move except the end of the query round, where it runs the computable
+`Choreo.oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents`. The extractor carries the witness
+back unchanged through every move except the end of the query round, where it runs the computable
 extractor `extractPolynomial` on the committed words (`Extraction.lean`). The proof composes the
 rounds as `fri_rbrSoundness` does.
 
@@ -148,7 +148,7 @@ theorem boundaryRelation_zero :
   exact or_iff_left fun ⟨j, _⟩ => absurd j.isLt (by simp)
 
 /-- **The boundary relation, indexed by `ℕ`**: `boundaryRelation ω s d θ δ i` for `i ≤ k`, and
-every pair after it. The composition theorem `Choreo.rbrKnowledgeSoundness_repeatUp_uniform`
+every pair after it. The composition theorem `Choreo.rbrKnowledgeSoundness_repeatUp`
 indexes the relations of a loop by `ℕ`. Only the boundaries `0, …, k` occur in FRI
 (`boundaryRelationNat_of_lt`). -/
 def boundaryRelationNat (i : ℕ) : (Fin i → F) × (Fin (i + 1) → F → F) → CPolynomial F → Prop :=
@@ -266,10 +266,10 @@ theorem foldRound_knowledgeTerminal (i : Fin k) (x : (Fin i → F) × (Fin (i + 
 `boundaryRelation (i + 1)`, with the uniform sampler and error `foldingError i`. The extractor
 keeps the polynomial, and `foldRound_knowledgeTerminal` gives the terminal condition. -/
 theorem foldRound_rbrKnowledgeSoundness (i : Fin k) :
-    (oracleVerifier (foldRound s i)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (foldRound s i)).rbrKnowledgeSoundness
       (boundaryRelation ω s d θ δ i.castSucc) (fun _ _ => boundaryRelation ω s d θ δ i.succ)
-      ⟨uniformDraw (foldProtocolSpec F)⟩ (fun _ => foldingError (ω := ω) s d θ i.castSucc) :=
-  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (foldBadEvents ω s d θ i)
+      (fun _ => foldingError (ω := ω) s d θ i.castSucc) :=
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (foldBadEvents ω s d θ i)
     (fun _ _ p => p) (fun _ => ⟨prob_foldBad_le ω s d θ i.castSucc _, fun _ _ _ => trivial⟩)
     fun x tr p _ hout => foldRound_knowledgeTerminal ω s d θ δ i x tr p hout
 
@@ -303,10 +303,10 @@ theorem finalFold_knowledgeTerminal (x : (Fin k → F) × (Fin (k + 1) → F →
 `finalRelation`, with the uniform sampler and error `foldingError k`. The extractor keeps the
 polynomial, and `finalFold_knowledgeTerminal` gives the terminal condition. -/
 theorem finalFold_rbrKnowledgeSoundness :
-    (oracleVerifier (finalFold s d)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (finalFold s d)).rbrKnowledgeSoundness
       (boundaryRelation ω s d θ δ (Fin.last k)) (fun _ _ => finalRelation ω s d θ δ)
-      ⟨uniformDraw (finalProtocolSpec F)⟩ (fun _ => foldingError (ω := ω) s d θ (Fin.last k)) :=
-  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (finalBadEvents ω s d θ)
+      (fun _ => foldingError (ω := ω) s d θ (Fin.last k)) :=
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (finalBadEvents ω s d θ)
     (fun _ _ p => p)
     (fun _ => ⟨prob_foldBad_le ω s d θ (Fin.last k) _, fun _ _ _ => trivial⟩)
     fun x tr p hchecks hout => finalFold_knowledgeTerminal ω s d θ δ x tr p hchecks hout
@@ -339,10 +339,10 @@ the step at which the extractor does real work: at the end of the transcript it 
 theorem queryRound_rbrKnowledgeSoundness {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
       Prop) :
-    (oracleVerifier (queryRound ω s hs l)).rbrKnowledgeSoundnessOfNodes
-      (finalRelation ω s d θ δ) (fun _ _ => relOut) ⟨uniformDraw (queryProtocolSpec n l)⟩
+    (oracleVerifier (queryRound ω s hs l)).rbrKnowledgeSoundness
+      (finalRelation ω s d θ δ) (fun _ _ => relOut)
       (fun _ => ENNReal.ofReal (1 - min θ δ) ^ l) :=
-  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
+  oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (queryKnowledgeBadEvents ω s hs d l θ δ)
     (fun x _ _ => extractPolynomial ω s hs d x.2 x.1.1 x.1.2)
     (fun x => ⟨prob_queryKnowledgeBad_le ω s hs d l θ δ x, fun _ _ => trivial⟩)
@@ -360,15 +360,15 @@ The extractor returns `extractPolynomial` of the final statement at the end of t
 and carries that polynomial back unchanged to the root. The rounds are knowledge sound one by
 one, through the relations `boundaryRelation i`, then `finalRelation`, then `relOut`:
 `foldRound_rbrKnowledgeSoundness`, `finalFold_rbrKnowledgeSoundness` and
-`queryRound_rbrKnowledgeSoundness`. `Choreo.rbrKnowledgeSoundness_bind` composes the final fold
-and the query round, and `Choreo.rbrKnowledgeSoundness_repeatUp_uniform` puts the fold rounds in
+`queryRound_rbrKnowledgeSoundness`. `Choreo.rbrKnowledgeSoundnessUsing_bind` composes the final fold
+and the query round, and `Choreo.rbrKnowledgeSoundness_repeatUp` puts the fold rounds in
 front. -/
 theorem fri_rbrKnowledgeSoundness {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
       Prop) :
-    (oracleVerifier (fri ω s hs d l)).rbrKnowledgeSoundnessOfNodes (proximityRelation ω s d δ)
-      (fun _ _ => relOut) ⟨uniformDraw (friProtocolSpec F n k l)⟩ (friRbrError ω s d l θ δ) := by
-  have h := rbrKnowledgeSoundness_repeatUp_uniform (T := fun i => Fin i → F)
+    (oracleVerifier (fri ω s hs d l)).rbrKnowledgeSoundness (proximityRelation ω s d δ)
+      (fun _ _ => relOut) (friRbrError ω s d l θ δ) := by
+  have h := rbrKnowledgeSoundness_repeatUp (T := fun i => Fin i → F)
     (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
     (p := fun _ => foldProtocolSpec F) (Wit := fun _ => CPolynomial F) (relOut := relOut) k
     (fun i x => foldRound s i x) (fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y)
@@ -379,8 +379,10 @@ theorem fri_rbrKnowledgeSoundness {WitOut : Type}
         boundaryRelationNat_of_lt ω s d θ δ (i + 1) (by omega)]
       exact foldRound_rbrKnowledgeSoundness ω s d θ δ i)
     (by
-      rw [boundaryRelationNat_of_lt ω s d θ δ k (by omega), uniformDraw_append]
-      exact rbrKnowledgeSoundness_bind _ _ (finalFold_rbrKnowledgeSoundness ω s d θ δ)
+      rw [boundaryRelationNat_of_lt ω s d θ δ k (by omega),
+        Choreo.rbrKnowledgeSoundness_iff_uniformDraw,
+        uniformDraw_append]
+      exact rbrKnowledgeSoundnessUsing_bind _ _ (finalFold_rbrKnowledgeSoundness ω s d θ δ)
         (queryRound_rbrKnowledgeSoundness ω s hs d l θ δ relOut))
   rw [boundaryRelationNat_of_lt ω s d θ δ 0 (by omega)] at h
   rw [← boundaryRelation_zero ω s d θ δ]

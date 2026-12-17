@@ -26,10 +26,11 @@ transcript or index arithmetic:
 
 * `twoPart S D m k`, `head S D m k` then `chain S D m`, is perfectly complete by
   `StageChain.Provers.completeness_append`, and sound with error `(k + m) • (deg / |R|)` by
-  `StageChain.RbrSoundnessStages.soundness_append`.
+  `StageChain.RbrSoundnessStages.nonAdaptiveSoundness_append`.
 * `threePart S D m k₂ k₁`, `head S D (m + k₂) k₁` then `head S D m k₂` then `chain S D m`, gets
   its provers, stages, error bounds and challenge counts by applying the `append` lemmas part by
-  part, then `StageChain.Provers.completeness` and `StageChain.RbrSoundnessStages.soundness` once.
+  part, then `StageChain.Provers.completeness` and
+  `StageChain.RbrSoundnessStages.nonAdaptiveSoundness` once.
 
 The concrete tests run plain Sum-check (`oracleSummand`) over `ZMod 7` on the polynomial
 `1 + 2x₀ + 3x₁ + x₀x₁` from the Sum-check tests, with challenges `3` and `5`. They run the appended
@@ -45,8 +46,9 @@ two different prefix answers.
 The last tests append two tagged guessing games from
 `ArkLibTest.Interactive.Security.RoundByRoundComposition`, over `Fin 2` and `Fin 3`, with
 different witness types before, between and after them. They derive round-by-round knowledge
-soundness of the appended chain with `StageChain.RbrKnowledgeStages.rbrKnowledgeSoundness_append`
-and check that the two challenges keep the errors `1 / 2` and `1 / 3`.
+soundness of the appended chain with
+`StageChain.RbrKnowledgeStages.rbrKnowledgeSoundnessUsing_append` and check that the two challenges
+keep the errors `1 / 2` and `1 / 3`.
 -/
 
 namespace Interactive.StageChainAppendTests
@@ -260,27 +262,28 @@ section Soundness
 variable {R : Type} [CommSemiring R] [DecidableEq R] [IsDomain R] [Fintype R] [SampleableType R]
   {deg : ℕ} (S : Summand R deg) {d : ℕ} (D : Fin d → R)
 
-/-- The round-by-round soundness certificate of `head`: `round_rbrSoundness` at every stage. It is
-noncomputable because the error `deg / |R|` is a real number. -/
+/-- The round-by-round soundness certificate of `head`: `round_rbrSoundnessUsing` at every stage. It
+is noncomputable because the error `deg / |R|` is a real number. -/
 noncomputable def headStages (m k : ℕ) :
     StageChain.RbrSoundnessStages (S.language D m) (head S D m k).chain
       (S.language D (m + k)) :=
   StageChain.RbrSoundnessStages.iterateDown (c := fun k => (head S D m k).chain)
     (L := fun k => S.language D (m + k))
     (fun k T => .cons _ (Choreo.oracleAccepts (S.round D (m + k))) _
-      (S.round_rbrSoundness D (m + k)) fun _ => T) .nil k
+      (S.round_rbrSoundnessUsing D (m + k)) fun _ => T) .nil k
 
 theorem headStages_errorsLE (m k : ℕ) :
     (headStages S D m k).StageErrorsLE (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
   StageChain.RbrSoundnessStages.iterateDown_errorsLE _ _
     (fun _ _ hT => by exact ⟨fun _ => le_rfl, fun _ => hT⟩) (by exact trivial) k
 
-/-- The round-by-round soundness certificate of `chain`: `round_rbrSoundness` at every stage. -/
+/-- The round-by-round soundness certificate of `chain`: `round_rbrSoundnessUsing` at every stage.
+-/
 noncomputable def chainStages (m : ℕ) :
     StageChain.RbrSoundnessStages (S.language D 0) (chain S D m).chain (S.language D m) :=
   StageChain.RbrSoundnessStages.iterateDown (c := fun k => (chain S D k).chain)
     (L := S.language D)
-    (fun k T => .cons _ (Choreo.oracleAccepts (S.round D k)) _ (S.round_rbrSoundness D k)
+    (fun k T => .cons _ (Choreo.oracleAccepts (S.round D k)) _ (S.round_rbrSoundnessUsing D k)
       fun _ => T) .nil m
 
 theorem chainStages_errorsLE (m : ℕ) :
@@ -290,33 +293,33 @@ theorem chainStages_errorsLE (m : ℕ) :
 
 /-- **Round-by-round soundness of `twoPart`**, where every challenge keeps the error of its round
 (`StageChain.RbrSoundnessStages.error_append`). -/
-theorem twoPart_rbrSoundness (m k : ℕ) :
-    (twoPart S D m k).verifier.rbrSoundness (S.language D (m + k)) (S.language D 0)
+theorem twoPart_rbrSoundnessUsing (m k : ℕ) :
+    (twoPart S D m k).verifier.rbrSoundnessUsing (S.language D (m + k)) (S.language D 0)
       ⟨(twoPart S D m k).chain.draw⟩
       ((headStages S D m k).append (chainStages S D m)).error :=
-  StageChain.RbrSoundnessStages.rbrSoundness_append (headStages S D m k) (chainStages S D m)
+  StageChain.RbrSoundnessStages.rbrSoundnessUsing_append (headStages S D m k) (chainStages S D m)
     (twoPart S D m k).compatibility
 
 /-- **Soundness of `twoPart`** with error `(k + m) • (deg / |R|)`, from the stages, error bounds
 and challenge counts of its two parts. -/
-theorem twoPart_soundness (m k : ℕ) :
-    (twoPart S D m k).verifier.soundness (.ofStateless ⟨(twoPart S D m k).chain.draw⟩)
+theorem twoPart_nonAdaptiveSoundness (m k : ℕ) :
+    (twoPart S D m k).verifier.nonAdaptiveSoundness (.ofStateless ⟨(twoPart S D m k).chain.draw⟩)
       (S.language D (m + k)) (S.language D 0)
       ((k + m) • (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  StageChain.RbrSoundnessStages.soundness_append (headStages S D m k) (chainStages S D m)
+  StageChain.RbrSoundnessStages.nonAdaptiveSoundness_append (headStages S D m k) (chainStages S D m)
     (headStages_errorsLE S D m k) (chainStages_errorsLE S D m)
     (card_challengeNodesOn_head S D m k) (card_challengeNodesOn_chain S D m)
     (twoPart S D m k).compatibility
 
 /-- **Soundness of `threePart`** with error `(k₁ + (k₂ + m)) • (deg / |R|)`. The stages, the
 error bounds and the challenge counts are appended part by part, and
-`StageChain.RbrSoundnessStages.soundness` applies once. -/
-theorem threePart_soundness (m k₂ k₁ : ℕ) :
-    (threePart S D m k₂ k₁).verifier.soundness
+`StageChain.RbrSoundnessStages.nonAdaptiveSoundness` applies once. -/
+theorem threePart_nonAdaptiveSoundness (m k₂ k₁ : ℕ) :
+    (threePart S D m k₂ k₁).verifier.nonAdaptiveSoundness
       (.ofStateless ⟨(threePart S D m k₂ k₁).chain.draw⟩) (S.language D (m + k₂ + k₁))
       (S.language D 0)
       ((k₁ + (k₂ + m)) • (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  StageChain.RbrSoundnessStages.soundness (threePart S D m k₂ k₁)
+  StageChain.RbrSoundnessStages.nonAdaptiveSoundness (threePart S D m k₂ k₁)
     ((headStages S D (m + k₂) k₁).append
       ((headStages S D m k₂).append (chainStages S D m)))
     (StageChain.RbrSoundnessStages.stageErrorsLE_append _ _ (headStages_errorsLE S D _ _)
@@ -559,7 +562,7 @@ noncomputable def guessFin2Stages :
       guessRelIn :=
   .cons guessRelIn (taggedGuessAccepts (Fin 2))
     (fun _ => ((1 : ℝ≥0) / Fintype.card (Fin 2) : ℝ≥0∞))
-    (taggedGuess_rbrKnowledgeSoundness (fun b => (b, 1)) (fun b w => w = (b, 1)) (fun _ => rfl)
+    (taggedGuess_rbrKnowledgeSoundnessUsing (fun b => (b, 1)) (fun b w => w = (b, 1)) (fun _ => rfl)
       (fun b w => w = some b) (fun w => w.getD false) fun _ _ h => by subst h; rfl)
     fun _ => .nil
 
@@ -570,7 +573,7 @@ noncomputable def guessFin3Stages :
       guessRelMid :=
   .cons guessRelMid (taggedGuessAccepts (Fin 3))
     (fun _ => ((1 : ℝ≥0) / Fintype.card (Fin 3) : ℝ≥0∞))
-    (taggedGuess_rbrKnowledgeSoundness some (fun b w => w = some b) (fun _ => rfl)
+    (taggedGuess_rbrKnowledgeSoundnessUsing some (fun b w => w = some b) (fun _ => rfl)
       (fun b w => w = (b, ())) Prod.fst fun _ _ h => congrArg Prod.fst h)
     fun _ => .nil
 
@@ -580,14 +583,14 @@ def guessFin2Fin3 :
   (taggedGuessChain (Fin 2)).append (taggedGuessChain (Fin 3))
 
 /-- **Round-by-round knowledge soundness of `guessFin2Fin3`** from `guessRelIn` to `guessRelOut`,
-by `StageChain.RbrKnowledgeStages.rbrKnowledgeSoundness_append`. The witness types change from
+by `StageChain.RbrKnowledgeStages.rbrKnowledgeSoundnessUsing_append`. The witness types change from
 `Bool × ℕ` to `Option Bool` at the seam and to `Bool × Unit` at the end. -/
-theorem guessFin2Fin3_rbrKnowledgeSoundness :
-    guessFin2Fin3.verifier.rbrKnowledgeSoundnessOfNodes
+theorem guessFin2Fin3_rbrKnowledgeSoundnessUsing :
+    guessFin2Fin3.verifier.rbrKnowledgeSoundnessUsing
       (WitIn := fun _ => Bool × ℕ) (W := fun _ _ => Bool × Unit)
       (fun stmt w => guessRelIn stmt w) (fun _ _ out w => guessRelOut out w)
       ⟨guessFin2Fin3.chain.draw⟩ (guessFin2Stages.append guessFin3Stages).error :=
-  StageChain.RbrKnowledgeStages.rbrKnowledgeSoundness_append guessFin2Stages guessFin3Stages
+  StageChain.RbrKnowledgeStages.rbrKnowledgeSoundnessUsing_append guessFin2Stages guessFin3Stages
     guessFin2Fin3.compatibility
 
 -- The challenge of the `Fin 2` game keeps its error `1 / 2`.

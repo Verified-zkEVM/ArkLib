@@ -1,0 +1,5 @@
+bibkey: LXYYZ26
+source_kind: eprint
+canonical_url: https://eprint.iacr.org/2026/2133
+committed_artifacts: []
+notes: "Folding framework and refined proximity-gap bounds for folded Reed-Solomon and univariate multiplicity codes; Theorem 4.9 derives MCA from curve decodability with a δn-dependent number of aligned challenges."

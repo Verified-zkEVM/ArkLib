@@ -10,7 +10,7 @@ public import ArkLib.Interactive.Security.RoundByRound.KnowledgeOfSoundness
 /-!
 # Round-by-round soundness from knowledge soundness with unit witnesses
 
-`rbrKnowledgeSoundnessOfNodes_of_rbrSoundness` turns round-by-round soundness into round-by-round
+`rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing` turns round-by-round soundness into round-by-round
 knowledge soundness with witnesses of type `Unit`. This file proves the converse. A transformation
 of protocols can then transfer both notions with one proof: it transfers knowledge soundness, and
 soundness follows through the unit witnesses. The insertion of prover messages
@@ -18,7 +18,7 @@ soundness follows through the unit witnesses. The insertion of prover messages
 
 ## Main statements
 
-* `rbrSoundness_of_rbrKnowledgeSoundnessOfNodes_unit`: round-by-round knowledge soundness with
+* `rbrSoundnessUsing_of_rbrKnowledgeSoundnessUsing_unit`: round-by-round knowledge soundness with
   input and output witnesses of type `Unit` gives round-by-round soundness with the same challenge
   draws and errors.
 -/
@@ -36,15 +36,15 @@ open scoped ENNReal
 /-- For any role assignment, round-by-round knowledge soundness with unit input and output
 witnesses implies round-by-round soundness with the same draw and errors. The soundness state
 holds at a prefix if some witness satisfies the knowledge state there. This is the converse of
-`rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`. -/
-theorem rbrSoundness_of_rbrKnowledgeSoundnessOfNodes_unit
+`rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`. -/
+theorem rbrSoundnessUsing_of_rbrKnowledgeSoundnessUsing_unit
     {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0} {p : FreeM P Unit}
     {StmtIn : Type} {L : Set StmtIn} {A : StmtIn → Generic.Transcript roles p → Prop}
     {draw : QueryImpl (challengeSpec roles p) ProbComp}
     {ε : ChallengeNode roles p → ℝ≥0∞}
-    (h : rbrKnowledgeSoundnessOfNodes roles p (WitIn := fun _ => Unit)
+    (h : rbrKnowledgeSoundnessUsing roles p (WitIn := fun _ => Unit)
       (W := fun _ _ => Unit) (fun s _ => s ∈ L) (fun s t _ => A s t) draw ε) :
-    rbrSoundness roles p L A draw ε := by
+    rbrSoundnessUsing roles p L A draw ε := by
   obtain ⟨F, bound⟩ := h
   refine ⟨{ toFun := fun q hist s => ∃ w, F.toFun s q hist w
             emptyTranscript := ?_

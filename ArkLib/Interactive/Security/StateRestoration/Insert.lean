@@ -169,7 +169,7 @@ theorem srExtractor_insertMessages
     {draw' : QueryImpl (challengeSpec plainRoles (p.insertMessages S Ch)) ProbComp}
     {ε' : ChallengeNode plainRoles (p.insertMessages S Ch) → ℝ≥0∞}
     (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn) relIn validOutput)
-    (hF : F.LocallyBoundedOfNodes draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
+    (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (gate : ∀ c, Ch c → Prop) (H : ProtocolSpec.InsertBound π gate draw ε draw' ε')
     (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
       WitOut stmt tr.path → Option (W stmt (Transcript.original π tr))) :
@@ -191,7 +191,7 @@ theorem srExtractor_ofInserted {σ StmtOut : Type} {V : Verifier ambient p StmtI
     {ε' : ChallengeNode plainRoles (p.insertMessages S Ch) → ℝ≥0∞}
     (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn) relIn
       fun stmt tr w => V.validAcceptance impl stmt tr {stmtOut | relOut stmt tr stmtOut w})
-    (hF : F.LocallyBoundedOfNodes draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
+    (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (check : ∀ c, Ch c → Bool)
     (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε')
     (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
@@ -230,7 +230,7 @@ probability at most `ε c`. Then `V.ofInserted π check` is state-restoration so
 over the nodes and paths of `p`, when every keyed prover query counts toward the budget `Q`,
 including a query whose key is already in the cache. -/
 theorem Verifier.srSoundness_ofInserted [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage (challengeQueryImpl plainRoles p) ε)
+    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
@@ -240,7 +240,7 @@ theorem Verifier.srSoundness_ofInserted [Nonempty world.State]
       (Q * (⨆ c, ε' c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε' c) :=
   (V.ofInserted π check).srSoundness_mono world counts
     (Verifier.srSoundness_of_rbrSoundness
-      (V.rbrSoundness_ofInserted h π check (ProtocolSpec.InsertBound.of_uniform hπ)) hcounts)
+      (V.rbrSoundnessUsing_ofInserted h π check (ProtocolSpec.InsertBound.of_uniform hπ)) hcounts)
     le_rfl (srBound_insertMessages_le Q ε')
 
 /-- **State-restoration soundness after inserting prover messages, uniform form.** With
@@ -248,7 +248,7 @@ theorem Verifier.srSoundness_ofInserted [Nonempty world.State]
 the error of `Verifier.srSoundness_ofInserted` is at most `(Q + k) * e`. Every keyed prover query
 counts toward `Q`, including a query whose key is already in the cache. -/
 theorem Verifier.srSoundness_ofInserted_uniform [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage (challengeQueryImpl plainRoles p) ε)
+    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
@@ -289,7 +289,7 @@ theorem Verifier.srKnowledgeSoundnessWith_ofInserted
     (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
       fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
-    (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles p) ε)
+    (bounded : F.LocallyBounded (challengeQueryImpl plainRoles p) ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
@@ -308,7 +308,7 @@ theorem Verifier.srKnowledgeSoundnessWith_ofInserted
   rw [← F.srExtractor_ofInserted bounded π check (ProtocolSpec.InsertBound.of_uniform hπ)]
   exact (V.ofInserted π check).srKnowledgeSoundnessWith_mono world counts
     (Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness _
-      (F.locallyBoundedOfNodes_ofInserted bounded π check _) decode hrel hcounts Q)
+      (F.locallyBounded_ofInserted bounded π check _) decode hrel hcounts Q)
     le_rfl (srBound_insertMessages_le Q ε')
 
 /-- **State-restoration knowledge soundness after inserting prover messages.** Let `V` be
@@ -325,8 +325,8 @@ query whose key is already in the cache. The extractor is that of
 `Verifier.srKnowledgeSoundnessWith_ofInserted`: it decodes the output witness and runs the
 extractor of `V` backwards along the original transcript. -/
 theorem Verifier.srKnowledgeSoundness_ofInserted [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      relOut (challengeQueryImpl plainRoles p) ε)
+    (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      relOut ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
@@ -350,8 +350,8 @@ theorem Verifier.srKnowledgeSoundness_ofInserted [Nonempty world.State]
 the error of `Verifier.srKnowledgeSoundness_ofInserted` is at most `(Q + k) * e`. Every keyed prover
 query counts toward `Q`, including a query whose key is already in the cache. -/
 theorem Verifier.srKnowledgeSoundness_ofInserted_uniform [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      relOut (challengeQueryImpl plainRoles p) ε)
+    (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      relOut ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
