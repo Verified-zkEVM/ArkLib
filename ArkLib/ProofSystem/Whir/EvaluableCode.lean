@@ -126,7 +126,7 @@ theorem foldColumn_interleavedWord (C : EvaluableCode F c ι) (r : Fin k → F)
 end EvaluableCode
 
 /-- Appending the bits of an entry to the row bits gives its index in the original table. -/
-private theorem row_index_append (u : Fin (2 ^ k)) (w : Fin (2 ^ c)) :
+theorem row_index_append (u : Fin (2 ^ k)) (w : Fin (2 ^ c)) :
     finFunctionFinEquiv (Fin.append (finFunctionFinEquiv.symm u) (finFunctionFinEquiv.symm w)) =
       ⟨u.val + 2 ^ k * w.val, row_index_lt u w⟩ := by
   apply Fin.ext

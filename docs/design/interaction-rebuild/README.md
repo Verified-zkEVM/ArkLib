@@ -99,6 +99,7 @@ Rewinding (record D12, section 5) is a design note only; issue #1410 tracks its 
 | [D21](D21-sumcheck-codecs.md) | Sum-check rounds generic in the codec (how the round polynomial travels, with `Node` points and `∞`) and the rule (the linear identity the verifier checks), with one soundness argument for every codec; the four axes of production sum-checks (codec, rule, summand, composition) and a plan of ten numbered PRs plus PRs 1b and 3b, each with its consumer | PR 1 of its section 9, then the later PRs of section 9 | Proposed: design choices accepted 2026-12-11 |
 | [D22](D22-whir.md) | WHIR lane codes, stages and security | #1802 | Decided |
 | [D23](D23-resource-indexed-security.md) | Resource-indexed security: one named extractor per notion, realized by a measured program within a cost bound in the query budget and the statement; the measured state-restoration and Fiat–Shamir forms, the cost parameter, and the interface of adversary cost classes | the PR that adds it | Proposed: awaiting maintainer approval |
+| [D24](D24-zero-knowledge-whir.md) | Zero-knowledge WHIR on D22: hiding levels as lanes of an evaluable code, the mask claim as a linear claim, the code switch and the masked final step as compositions of D22's stages, and honest-verifier zero knowledge for oracle reductions | the PR that adds it | Proposed: awaiting maintainer approval |
 
 For the first milestone's PRs (P to E above), a record is committed and approved before the PR
 that implements it starts: D0, D2, D4 and D5 before P; D1–D7 before A; D8 before B's execution
