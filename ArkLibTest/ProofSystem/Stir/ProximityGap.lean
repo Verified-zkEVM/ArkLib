@@ -7,6 +7,7 @@ Authors: ArkLib Contributors
 import Mathlib.FieldTheory.Finite.Basic
 import ArkLib.ProofSystem.Stir.ProximityGap
 import ArkLib.ProofSystem.Stir.Quotienting
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # STIR proximity gap: the coefficients are the powers of `r`
@@ -50,9 +51,7 @@ lemma prob_hypothesis_one_iff {F : Type} [Field F] [Fintype F] [DecidableEq F] [
         ENNReal.ofReal (proximityError F degree (LinearCode.rate (code φ degree)) δ 1) ↔
       δᵣ(f 0, (code φ degree : Set (ι → F))) ≤ δ := by
   simp only [proximityError_one]
-  by_cases h : δᵣ(f 0, (code φ degree : Set (ι → F))) ≤ δ
-  · simp [h]
-  · simp [h]
+  pvcgen
 
 /-- The `m = 1` case of `proximity_gap` is provable: the hypothesis says that `f 0` is `δ`-close to
 the code, and `S` is the agreement set of `f 0` with a closest codeword. -/

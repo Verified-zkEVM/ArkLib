@@ -8,6 +8,7 @@ module
 
 public import ArkLib.ProofSystem.Fri.Spec.RoundSoundness
 public import ArkLib.ProofSystem.Fri.Spec.InputRelation
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # The last bad event in FRI
@@ -52,10 +53,7 @@ theorem queryBad_concat_iff (hs : (∑ j, (s j).val) ≤ n)
         (QueryRound.verifyQueries s hs l (queryFoldChallenges s l tr)
           (cast (queryChallenge_type (ω := ω) s l) xs)).run).run ≠ none := by
   unfold queryBad
-  simp only [Transcript.restrict_concat
-    (a := (queryChallenge (ω := ω) s l).val.castSucc) (b := (queryChallenge s l).val)
-    le_rfl, Transcript.restrict_refl,
-    Transcript.read_concat_last]
+  pvcgen
 
 /-- For an initial word at distance at least `δ`, safe preceding folding challenges bound
 the final query bad-event probability by `(1 - min θ δ)^l`. -/

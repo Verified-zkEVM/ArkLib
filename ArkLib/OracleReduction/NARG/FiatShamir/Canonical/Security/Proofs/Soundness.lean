@@ -11,6 +11,7 @@ public import ArkLib.NonInteractiveArgument.Serialization.Security
 public import ArkLib.OracleReduction.NARG.Adapter
 public import ArkLib.OracleReduction.ProtocolSpec.DeriveTranscript
 public import VCVio.OracleComp.Coercions.SubSpec.Routing
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Proofs of canonical Fiat–Shamir soundness and knowledge soundness
@@ -239,10 +240,7 @@ private lemma logged_fsSaltedVerify {Salt : Type}
         (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec)) >>= fun p =>
         pure (p.1, QueryLog.inl p.2)
     from withQueryLog_liftComp_left_of_query (fun t => rfl) _]
-  refine Eq.trans (map_bind _ _ _) ?_
-  refine bind_congr fun q => ?_
-  refine Eq.trans (map_pure _ _) ?_
-  rfl
+  pvcgen
 
 omit [VCVCompatible StmtIn] in
 /-- **FS↔SR KS crosswalk for the straightline case of [CO25, Theorem 3.19]**: with the

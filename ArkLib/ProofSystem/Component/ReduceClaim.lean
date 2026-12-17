@@ -9,6 +9,7 @@ public import ArkLib.OracleReduction.Security.RoundByRound
 public import ArkLib.OracleReduction.Security.GuardedRoundByRound
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Composition
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoChallenge
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
   # Simple (Oracle) Reduction: Locally / non-interactively reduce a claim
@@ -84,17 +85,10 @@ theorem reduction_completeness_of_imp
     (hRel : ∀ stmtIn witIn, (stmtIn, witIn) ∈ relIn →
       (mapStmt stmtIn, mapWit stmtIn witIn) ∈ relOut) :
     (reduction oSpec mapStmt mapWit).perfectCompleteness init impl relIn relOut := by
-  apply Reduction.perfectCompleteness_of_run_support
-  intro stmtIn witIn hIn x hx
-  have hrun : ((reduction oSpec mapStmt mapWit).run stmtIn witIn).run =
-      (pure (some ((default, (mapStmt stmtIn, mapWit stmtIn witIn)), mapStmt stmtIn)) :
-        OracleComp _ _) := by
-    simp [reduction, Reduction.run, prover, verifier, Prover.run, Verifier.run,
-      Prover.runToRound]
-    rfl
-  rw [hrun, support_pure, Set.mem_singleton_iff] at hx
-  subst x
-  exact ⟨_, rfl, hRel stmtIn witIn hIn, rfl⟩
+  intro stmt wit hrel
+  simp only [↓OptionT.prEvent_mk, Reduction.run_run_eq_bind, Prover.run, Prover.runToRound,
+    Verifier.run, prover, verifier, reduction]
+  pvcgen
 
 /-- **The `ReduceClaim` reduction's honest run, in closed form.** A zero-round reduction draws
 nothing and can only succeed: the run's support is the single success carrying the empty

@@ -7,6 +7,7 @@ module
 
 public import ArkLib.OracleReduction.Security.RoundByRound
 public import ArkLib.OracleReduction.Security.Guarded
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Guarded verifiers in round-by-round arguments
@@ -59,15 +60,7 @@ theorem GuardedForm.check_and_of_prEvent_pos {n : ℕ} {pSpec : ProtocolSpec n}
   obtain ⟨x, hx, hp⟩ := h
   rw [hrun] at hx
   by_cases hc : G.check stmt tr = true
-  · simp only [hc, ite_true, simulateQ_pure, support_bind, Set.mem_iUnion, exists_prop] at hx
-    obtain ⟨s, -, hs⟩ := hx
-    have hxo : x = G.out stmt tr := by
-      simpa [StateT.run'_eq, StateT.run_pure] using hs
-    exact ⟨hc, hxo ▸ hp⟩
-  · simp only [hc, Bool.false_eq_true, ite_false, simulateQ_pure, support_bind, Set.mem_iUnion,
-      exists_prop] at hx
-    obtain ⟨s, -, hs⟩ := hx
-    simp [StateT.run'_eq] at hs
+  all_goals pvcgen
 
 /-- **Round-by-round knowledge soundness of a message-then-challenge round.** For a
 protocol in which the prover sends one message and the verifier then sends one challenge, a bound

@@ -8,6 +8,7 @@ import ArkLib.Data.Probability.Uniform
 import Mathlib.Data.Fin.VecNotation
 import Mathlib.Data.ZMod.Defs
 import Mathlib.MeasureTheory.Measure.Basic
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Uniform probability acceptance tests
@@ -36,11 +37,7 @@ example {α : Type} [Fintype α] [MeasurableSpace α] [DiscreteMeasurableSpace �
       simp [Set.indicator, Finset.sum_filter]
 
 example : Pr{let n ← $ᵗ (Fin 2)}[n = 0] = (1 / 2 : ENNReal) := by
-  rw [SampleableType.prEvent_uniformSample]
-  have hcard : (Finset.univ.filter (fun n : Fin 2 => n = 0)).card = 1 := by
-    decide
-  rw [hcard]
-  norm_num
+  pvcgen
 
 example :
     Pr{let n ← $ᵗ (Fin 2)}[Equiv.swap (0 : Fin 2) 1 n = 0] =
