@@ -23,7 +23,7 @@ May 2026 revision of [DP24] (ePrint 2024/504). The plan is in
 `docs/design/interaction-rebuild/D18-binary-basefold.md`, section 7.4, item 4.
 
 Round-by-round soundness suffices because the witness is `Unit` on both sides
-(`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`). It comes from one bad event at the query
+(`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`). It comes from one bad event at the query
 challenge (`ClosingBadEvent`): the claim check passes and every query check passes at every point.
 Outside `finalKnowledgeRel r`, either the claim check fails, and the event is empty, or no block has
 a folding bad event and the words are not consistent with `c`. In the second case the bridge's
@@ -245,9 +245,9 @@ check of the query phase (`eval_closingSteps`), which is the bad event `ClosingB
 theorem closingSteps_rbrSoundness (hbasis : ∀ j : Fin d, β j = β' j) (r : Fin (ϑ * (k + 1)) → L)
     (γ : ℕ) :
     (oracleVerifier (closingSteps β (k := k) r R γ)).rbrSoundness
-      {x | finalKnowledgeRel 𝔽q β' hrate r x ()} Set.univ ⟨uniformDraw _⟩
+      {x | finalKnowledgeRel 𝔽q β' hrate r x ()} Set.univ
       (fun _ => closingError R γ) := by
-  refine oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _ (closingBadEvents β r R γ)
+  refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _ (closingBadEvents β r R γ)
     (fun x hx => ⟨prob_closingBadEvent_le 𝔽q β' hrate β hbasis r γ x hx, fun _ _ => trivial⟩)
     fun x _ tr hchecks _ => ?_
   obtain ⟨⟨s, r', c⟩, w⟩ := x
@@ -262,13 +262,14 @@ theorem closingSteps_rbrSoundness (hbasis : ∀ j : Fin d, β j = β' j) (r : Fi
 closing steps are round-by-round knowledge sound from `finalKnowledgeRel r`, whose witness is
 `Unit`, to the output relation that holds everywhere, with the uniform sampler and the error
 `(1/2 + 1/(2 · 2^R))^γ` at the query challenge. With the witness `Unit`, this is
-`closingSteps_rbrSoundness` through `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`. -/
+`closingSteps_rbrSoundness` through `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`. -/
 theorem closingSteps_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) (γ : ℕ) :
-    (oracleVerifier (closingSteps β (k := k) r R γ)).rbrKnowledgeSoundnessOfNodes
-      (finalKnowledgeRel 𝔽q β' hrate r) (fun _ _ _ (_ : Unit) => True) ⟨uniformDraw _⟩
+    (oracleVerifier (closingSteps β (k := k) r R γ)).rbrKnowledgeSoundness
+      (finalKnowledgeRel 𝔽q β' hrate r) (fun _ _ _ (_ : Unit) => True)
       (fun _ => closingError R γ) :=
-  rbrKnowledgeSoundness_of_rbrSoundness (closingSteps_rbrSoundness 𝔽q β' hrate β hbasis r γ)
+  Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
+    (closingSteps_rbrSoundness 𝔽q β' hrate β hbasis r γ)
 
 end Closing
 

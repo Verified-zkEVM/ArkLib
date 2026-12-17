@@ -262,7 +262,7 @@ merely because the security game mentions it.
 | Legacy `knowledgeSoundnessWithResources`, instantiated by FRI | The named game extractor equals the deterministic measured run, with its finite natural-vector budget | Retained-history/challenge reconstruction from the statement/transcript, and other input preparation performed in the view |
 | Native measured stages and `programAlong` | see the note below the table | see there |
 | Former state-restoration resource theorem | historical; see the contract below | see there |
-| Native `classicalKnowledgeSoundnessWithResources` from round-by-round knowledge | The classical probability theorem for the named straight-line extractor, the identity between the extractor and the run of the decoder program followed by `programAlong`, and the decoding budget plus the stage bounds along the transcript | The native stage exclusions, the output decoder `D` of the game and the verifier's run |
+| Native `nonAdaptiveKnowledgeSoundnessWithResources` from round-by-round knowledge | The classical probability theorem for the named straight-line extractor, the identity between the extractor and the run of the decoder program followed by `programAlong`, and the decoding budget plus the stage bounds along the transcript | The native stage exclusions, the output decoder `D` of the game and the verifier's run |
 | Native `srKnowledgeSoundnessWithResources` from round-by-round knowledge | The state-restoration probability theorem at every query budget for `F.srExtractor decode`, the identity between it and the run of `srProgram`, and the decoding bound plus the stage bounds along the path, uniformly over the path | The native stage exclusions, the payload reader, `readWitness`, the completion of the view and the game's run |
 | Native Fiat–Shamir `knowledgeSoundnessWithResources` from round-by-round knowledge | The NARG probability theorem at every query budget for `E.toNARG`, the identity between it and the run of `FiatShamir.extractorProgram`, and `k • readCost` for the challenge reads plus the state-restoration budget | The native stage exclusions, the decoder `D`, the search for each log entry and the game's run |
 
@@ -346,10 +346,10 @@ steps. [D23](interaction-rebuild/D23-resource-indexed-security.md) records the d
 **Current straight-line extraction.** For straight-line extraction outside state restoration,
 `Security/Implications/MeasuredKnowledgeSoundness.lean` is the current measured result:
 `MeasuredKnowledgeStateFunction.straightLineProgram` and
-`Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` bound the stage
+`Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing` bound the stage
 programs by one common step bound per move. The resource predicates they conclude,
-`Verifier.classicalKnowledgeSoundnessWithResources` and
-`OracleVerifier.classicalKnowledgeSoundnessWithResources`, are defined in
+`Verifier.nonAdaptiveKnowledgeSoundnessWithResources` and
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`, are defined in
 [`Interactive/Security/MeasuredKnowledgeSoundness.lean`][measured-ks]; the stage programs are in
 [`Interactive/Security/RoundByRound/MeasuredExtraction.lean`][measured-stages].
 
@@ -362,7 +362,7 @@ fixtures. FRI is a concrete client: [`Fri/MeasuredKnowledge.lean`][fri-measured]
 program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cost by
 `extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`).
 [`Fri/MeasuredKnowledgeSoundness.lean`][fri-measured-ks] proves end-to-end measured knowledge
-soundness of FRI with that program and budget (`Fri.fri_classicalKnowledgeSoundnessWithResources`).
+soundness of FRI with that program and budget (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`).
 What remains open is to instantiate the measured state-restoration and Fiat–Shamir theorems for
 FRI. The
 [native composition priorities](05-roadmap.md#native-resource-composition) own the remaining

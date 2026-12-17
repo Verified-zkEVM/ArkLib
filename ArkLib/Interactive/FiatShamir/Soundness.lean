@@ -238,8 +238,7 @@ theorem Verifier.fiatShamir_soundness_of_rbrSoundness [Nonempty world.State]
     {outputLanguage : Set StmtOut} {ε : ChallengeNode plainRoles
       protocol → ℝ≥0∞}
     {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage (challengeQueryImpl plainRoles
-      protocol) ε)
+    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
     NARG.Verifier.soundness V.fiatShamir (world.prod (.cached _)) counts inputLanguage

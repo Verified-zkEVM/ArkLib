@@ -98,7 +98,7 @@ scheme or its compiler theorem has been formalized.
   kind of instruction
   ([FRI design record, section 8.7](../../design/interaction-rebuild/D17-fri.md#87-the-measured-state-function)).
 - [FRI knowledge soundness with a measured extractor](../../../ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean):
-  `Fri.fri_classicalKnowledgeSoundnessWithResources` proves straight-line knowledge soundness
+  `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources` proves straight-line knowledge soundness
   of FRI with the extractor of that state function. A named program realizes the extractor, and
   every execution path of that program costs at most `extractCostBound n s d d` for each kind of
   instruction.
@@ -181,7 +181,7 @@ scheme or its compiler theorem has been formalized.
     the stage programs `Fri.friMeasuredStages`. The other stages are free, and along every
     transcript the composed extraction program costs at most `extractCostBound n s d d`.
     Definition 4.2 bounds the extractor's running time at each round. The count covers declared
-    arithmetic instructions only. `Fri.fri_classicalKnowledgeSoundnessWithResources` states
+    arithmetic instructions only. `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources` states
     straight-line knowledge soundness of FRI with this extractor and budget, and no theorem states
     round-by-round knowledge soundness with this time bound. A state-restoration knowledge theorem
     for FRI with this extractor is intended, not existing. The Choreo state-restoration theorem has

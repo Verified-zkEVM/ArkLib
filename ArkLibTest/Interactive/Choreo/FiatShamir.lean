@@ -16,7 +16,7 @@ an oracle and then draws one challenge. This file follows it from the `protocol`
 Fiat–Shamir knowledge statement.
 
 1. Round-by-round knowledge soundness of the toy protocol with its uniform sampler, from
-   `toy_rbrKnowledgeSoundness`.
+   `toy_rbrKnowledgeSoundnessUsing`.
 2. The plain sampler of the toy protocol is its transported uniform sampler, and every path meets
    one challenge.
 3. State-restoration knowledge soundness of the plain verifier
@@ -50,11 +50,11 @@ abbrev toyProtocolSpec (F : Type) : OracleProtocolSpec :=
 uniform sampler of an appended protocol is the combination of the uniform samplers of its parts
 (`uniformDraw_append`). -/
 theorem toy_rbrKnowledgeSoundness_uniform [CommRing F] [SampleableType F] :
-    (oracleVerifier (toy (F := F))).rbrKnowledgeSoundnessOfNodes squareRel
-      (fun _ _ out (_ : Unit) => out ∈ outLang) ⟨uniformDraw (toyProtocolSpec F)⟩
+    (oracleVerifier (toy (F := F))).rbrKnowledgeSoundness squareRel
+      (fun _ _ out (_ : Unit) => out ∈ outLang)
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles _ (fun _ => _) 0 fun _ => 0) := by
-  rw [uniformDraw_append]
-  exact toy_rbrKnowledgeSoundness ⟨uniformDraw _⟩ ⟨uniformDraw _⟩
+  rw [rbrKnowledgeSoundness_iff_uniformDraw, uniformDraw_append]
+  exact toy_rbrKnowledgeSoundnessUsing ⟨uniformDraw _⟩ ⟨uniformDraw _⟩
 
 /-! ### 2. The plain sampler and the challenge count -/
 
@@ -263,13 +263,13 @@ info: 'Choreo.FiatShamirTests.sumcheck_fiatShamir_knowledgeSoundness' depends on
 #print axioms sumcheck_fiatShamir_knowledgeSoundness
 
 run_cmd do
-  for decl in [``Interactive.rbrKnowledgeSoundnessOfNodes_of_prEvent_eq,
+  for decl in [``Interactive.rbrKnowledgeSoundnessUsing_of_prEvent_eq,
       ``Interactive.OracleProtocolSpec.card_challengeNodesOn_pathOfPlain,
       ``Interactive.OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript,
       ``Interactive.Choreo.UniformChallenges.evalDist_plainDraw,
       ``Interactive.Choreo.challengeQueryImpl_toPlain,
       ``Interactive.Choreo.prEvent_challengeQueryImpl_toPlain,
-      ``Interactive.Choreo.toPlain_rbrKnowledgeSoundnessOfNodes,
+      ``Interactive.Choreo.toPlain_rbrKnowledgeSoundness,
       ``Interactive.Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness,
       ``Interactive.Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness,
       ``Choreo.FiatShamirTests.toy_rbrKnowledgeSoundness_uniform,

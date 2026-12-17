@@ -75,7 +75,7 @@ batch with error vector `v` (`isGeneratorBatch_drawEqPoint`, `Batching.IsGenerat
 eq generator's Schwartz–Zippel bound (`CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le`)
 says that a uniform `τ` makes the product zero with probability at most `k / |R|`, when `R` is a
 finite integral domain. This is the error at the one challenge node of `drawEqPoint`
-(`drawEqPoint_rbrSoundness`). Otherwise the Sum-check claim with target `0` is false, and the
+(`drawEqPoint_rbrSoundnessUsing`). Otherwise the Sum-check claim with target `0` is false, and the
 round-by-round soundness of Sum-check over `G.eqWeighted`, with error `(degG + 1) / |R|` at each
 of its `n` challenges, applies to it. The reduction is round-by-round sound with these errors
 (`zeroCheckReductionRbrError`), and sound with error `n / |R| + n * (degG + 1) / |R|`.
@@ -107,13 +107,13 @@ of its `n` challenges, applies to it. The reduction is round-by-round sound with
   generator.
 * `Sumcheck.Summand.prob_mem_eqWeighted_language_le`: the Schwartz–Zippel bound `k / |R|` for a
   uniform `τ` (Spartan, Lemma 4.3).
-* `Sumcheck.Summand.drawEqPoint_rbrSoundness`: round-by-round soundness of
+* `Sumcheck.Summand.drawEqPoint_rbrSoundnessUsing`: round-by-round soundness of
   `drawEqPoint`, with error `k / |R|` at its one challenge.
 * `Sumcheck.Summand.zeroCheckReduction_perfectlyComplete`,
   `Sumcheck.Summand.zeroCheckReduction_completeness`: the reduction is perfectly
   complete.
 * `Sumcheck.Summand.zeroCheckReduction_rbrSoundness`,
-  `Sumcheck.Summand.zeroCheckReduction_soundness`,
+  `Sumcheck.Summand.zeroCheckReduction_nonAdaptiveSoundness`,
   `Sumcheck.Summand.zeroCheckReduction_rbrKnowledgeSoundness`: the reduction is
   round-by-round sound with error `n / |R|` at `τ` and `(degG + 1) / |R|` at the challenge of
   every round, sound with error `n / |R| + n * (degG + 1) / |R|`, and round-by-round knowledge
@@ -130,7 +130,7 @@ of its `n` challenges, applies to it. The reduction is round-by-round sound with
   Sum-check and no more.
 * **Uniform challenges.** The samplers of the reduction's theorems are `Choreo.uniformDraw` of its
   protocol. On `eqPointProtocolSpec` it is `eqPointDraw` (`uniformDraw_eqPointProtocolSpec`), the
-  sampler of `drawEqPoint_rbrSoundness`.
+  sampler of `drawEqPoint_rbrSoundnessUsing`.
 -/
 
 @[expose] public section
@@ -370,8 +370,8 @@ cube is nonzero. The output claim holds exactly when `eq(τ, ·)` is orthogonal 
 The Schwartz–Zippel bound of the eq generator
 (`CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le`) bounds this probability by `k / |R|`,
 and `Batching.IsGeneratorBatch.rbrSoundness` makes it the error of the challenge. -/
-theorem drawEqPoint_rbrSoundness (k : ℕ) :
-    (Choreo.oracleVerifier (G.drawEqPoint k)).rbrSoundness (G.zeroCheckLanguage k)
+theorem drawEqPoint_rbrSoundnessUsing (k : ℕ) :
+    (Choreo.oracleVerifier (G.drawEqPoint k)).rbrSoundnessUsing (G.zeroCheckLanguage k)
       (G.eqWeighted.language ![0, 1] k) ⟨eqPointDraw R k⟩
       (fun _ => (((k : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   rw [← uniformDraw_eqPointProtocolSpec]
@@ -447,16 +447,16 @@ variable [IsDomain R] [Fintype R] [SampleableType R]
 `zeroCheckReductionRbrError`: `n / |R|` at `τ` and `(degG + 1) / |R|` at the challenge of every
 round (`zeroCheckReductionRbrError_le`), when `R` is a finite integral domain and the challenges
 are uniform. From a claim that `G` does not vanish on the cube, the verifier outputs a true final
-claim about `G.eqWeighted` only after a bad challenge. It composes `drawEqPoint_rbrSoundness` and
-`sumcheck_rbrSoundness` over `G.eqWeighted` with `Choreo.rbrSoundness_bind`. -/
+claim about `G.eqWeighted` only after a bad challenge. It composes `drawEqPoint_rbrSoundnessUsing`
+and `sumcheck_rbrSoundness` over `G.eqWeighted` with `Choreo.rbrSoundnessUsing_bind`. -/
 theorem zeroCheckReduction_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheckReduction n)).rbrSoundness (G.zeroCheckLanguage n)
       (G.eqWeighted.language ![0, 1] 0)
-      ⟨Choreo.uniformDraw (zeroCheckReductionProtocolSpec R degG n)⟩
       (zeroCheckReductionRbrError R degG n) := by
-  have h := Choreo.rbrSoundness_bind (G.drawEqPoint n) (G.eqWeighted.sumcheck ![0, 1] n)
-    (G.drawEqPoint_rbrSoundness n) (G.eqWeighted.sumcheck_rbrSoundness ![0, 1] n)
-  rw [zeroCheckReduction_eq_bind, Choreo.uniformDraw_append, uniformDraw_eqPointProtocolSpec]
+  have h := Choreo.rbrSoundnessUsing_bind (G.drawEqPoint n) (G.eqWeighted.sumcheck ![0, 1] n)
+    (G.drawEqPoint_rbrSoundnessUsing n) (G.eqWeighted.sumcheck_rbrSoundness ![0, 1] n)
+  rw [zeroCheckReduction_eq_bind, Choreo.rbrSoundness_iff_uniformDraw, Choreo.uniformDraw_append,
+    uniformDraw_eqPointProtocolSpec]
   unfold zeroCheckReductionRbrError
   exact h
 
@@ -465,31 +465,32 @@ is a finite integral domain and the challenges are uniform: on a claim about a s
 does not vanish on the cube, every prover makes the verifier output a true final claim about
 `G.eqWeighted` with at most this probability. The errors of `zeroCheckReduction_rbrSoundness` sum
 to this bound along every path (`sum_challengeNodesOn_zeroCheckReductionRbrError_le`). -/
-theorem zeroCheckReduction_soundness (n : ℕ) :
-    (Choreo.oracleVerifier (G.zeroCheckReduction n)).soundness
+theorem zeroCheckReduction_nonAdaptiveSoundness (n : ℕ) :
+    (Choreo.oracleVerifier (G.zeroCheckReduction n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (zeroCheckReductionProtocolSpec R degG n)⟩)
       (G.zeroCheckLanguage n) (G.eqWeighted.language ![0, 1] 0)
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * ((((degG + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  Choreo.soundness_of_rbrSoundness_le (G.zeroCheckReduction_rbrSoundness n)
+  Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le (G.zeroCheckReduction_rbrSoundness n)
     (sum_challengeNodesOn_zeroCheckReductionRbrError_le R degG n)
 
 /-- **Round-by-round knowledge soundness of `zeroCheckReduction`**, with witness `Unit` and the
 errors of `zeroCheckReduction_rbrSoundness`. The input relation holds at `(g, ())` when `G`
 vanishes on the cube for the claim `g`, and a valid output is a true final claim about
 `G.eqWeighted`. It composes the round-by-round soundness of `drawEqPoint`
-(`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`) and `sumcheck_rbrKnowledgeSoundness` over
-`G.eqWeighted` with `Choreo.rbrKnowledgeSoundness_bind`. -/
+(`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`) and `sumcheck_rbrKnowledgeSoundness` over
+`G.eqWeighted` with `Choreo.rbrKnowledgeSoundnessUsing_bind`. -/
 theorem zeroCheckReduction_rbrKnowledgeSoundness (n : ℕ) :
-    (Choreo.oracleVerifier (G.zeroCheckReduction n)).rbrKnowledgeSoundnessOfNodes
+    (Choreo.oracleVerifier (G.zeroCheckReduction n)).rbrKnowledgeSoundness
       (fun g (_ : Unit) => g ∈ G.zeroCheckLanguage n)
       (fun _ _ out (_ : Unit) => out ∈ G.eqWeighted.language ![0, 1] 0)
-      ⟨Choreo.uniformDraw (zeroCheckReductionProtocolSpec R degG n)⟩
       (zeroCheckReductionRbrError R degG n) := by
-  have h := Choreo.rbrKnowledgeSoundness_bind (G.drawEqPoint n) (G.eqWeighted.sumcheck ![0, 1] n)
-    (Choreo.rbrKnowledgeSoundness_of_rbrSoundness (G.drawEqPoint_rbrSoundness n))
+  have h := Choreo.rbrKnowledgeSoundnessUsing_bind (G.drawEqPoint n)
+    (G.eqWeighted.sumcheck ![0, 1] n)
+    (Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing (G.drawEqPoint_rbrSoundnessUsing n))
     (G.eqWeighted.sumcheck_rbrKnowledgeSoundness ![0, 1] n)
-  rw [zeroCheckReduction_eq_bind, Choreo.uniformDraw_append, uniformDraw_eqPointProtocolSpec]
+  rw [zeroCheckReduction_eq_bind, Choreo.rbrKnowledgeSoundness_iff_uniformDraw,
+    Choreo.uniformDraw_append, uniformDraw_eqPointProtocolSpec]
   unfold zeroCheckReductionRbrError
   exact h
 

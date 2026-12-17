@@ -49,12 +49,12 @@ home_page/            site assets and assembled website root
   and verifiers are stated on them. `ArkLibTest/Interactive/Readable.lean` shows them in use.
   `Execution.lean` runs a verifier against an arbitrary prover and keeps rejection as a returned
   verdict. `Composition.lean` appends verifiers, provers and oracle routes. `Security/` has one
-  file per security notion. `Model.lean` defines adversary models and the classical experiment.
+  file per security notion. `Model.lean` defines adversary models and the non-adaptive experiment.
   `Completeness.lean` states completeness of a reduction or an oracle reduction, and
-  `Soundness.lean` states soundness of a verifier. `Extractor.lean` defines the extraction
-  interfaces, and `KnowledgeSoundness.lean` states knowledge soundness of a verifier with an
-  extractor. `RoundByRound/` holds the prefix draws (`Prefix.lean`), round-by-round soundness and
-  knowledge soundness, step-by-step inductive round-by-round soundness trees (`Tree.lean`,
+  `Soundness.lean` states non-adaptive soundness of a verifier. `Extractor.lean` defines the
+  extraction interfaces, and `KnowledgeSoundness.lean` states non-adaptive knowledge soundness of a
+  verifier with an extractor. `RoundByRound/` holds the prefix draws (`Prefix.lean`),
+  round-by-round soundness and knowledge soundness, step-by-step inductive round-by-round soundness trees (`Tree.lean`,
   `RBRSoundnessTree`), their knowledge counterparts (`KnowledgeTree.lean`, `RBRKnowledgeTree` and
   `RBRKnowledgeCert`), backward extraction and local bounds (`Extraction.lean`), and measured
   extraction.
@@ -66,9 +66,11 @@ home_page/            site assets and assembled website root
   proof from a measured knowledge state function.
   `StateRestoration/Completion.lean` and `StateRestoration/Honest.lean` hold the completion and
   honest-run lemmas that the Fiat–Shamir compiler and extractor use. `Adaptive.lean` defines the
-  classical adaptive prover. `Implications/RoundByRound.lean` proves that round-by-round
-  soundness implies soundness, `Implications/KnowledgeSoundness.lean` proves that round-by-round
-  knowledge soundness implies straight-line knowledge soundness, and `Composition/` holds the
+  adaptive prover and the unqualified, adaptive notions `Verifier.soundness` and
+  `Verifier.knowledgeSoundness`, with their implications to the non-adaptive ones.
+  `Implications/RoundByRound.lean` proves that round-by-round soundness implies non-adaptive
+  soundness, `Implications/KnowledgeSoundness.lean` proves that round-by-round knowledge soundness
+  implies non-adaptive straight-line knowledge soundness, and `Composition/` holds the
   composition theorems for soundness, round-by-round soundness (`RoundByRoundSoundness.lean`),
   and round-by-round knowledge soundness.
   `Security/Agreement.lean` transfers runs and every security notion between two oracle verifiers
@@ -298,10 +300,10 @@ home_page/            site assets and assembled website root
   `N`-th roots of unity. It proves the read-back theorems `Plonk.eval_plonk` (the decision in
   terms of the evaluations at `ζ`) and `Plonk.eval_plonk_residuals` (the decision in terms of the
   residual polynomials). `Security.lean` proves round-by-round soundness
-  (`Plonk.plonk_rbrSoundness`), soundness with error `(7N - 3) / |F|` (`Plonk.plonk_soundness`),
+  (`Plonk.plonk_rbrSoundness`), soundness with error `(7N - 3) / |F|` (`Plonk.plonk_nonAdaptiveSoundness`),
   round-by-round knowledge soundness (`Plonk.plonk_rbrKnowledgeSoundness`) and knowledge
   soundness with the straight-line extractor `Plonk.plonkExtractor`
-  (`Plonk.plonk_knowledgeSoundnessWith`) by composing the theorems of the stages.
+  (`Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith`) by composing the theorems of the stages.
   `Completeness.lean` proves completeness with error `3N / |F|` (`Plonk.plonk_completeness`) by
   composing the completeness of the stages outside the bad fingerprint challenges.
   `Circuit.lean` defines the reduction `Plonk.plonkCircuit`, whose prover computes the wire table
@@ -1356,7 +1358,7 @@ the generated `ArkLib.lean` umbrella and production modules must not import them
 `ArkLibTest/Interactive/` holds the rebuilt core's tests: `Plain.lean` (shapes, recorded
 challenges and the public-coin sampler), `Oracle.lean` (query-only decisions and output
 oracles), `Composition.lean` (routed composed oracle queries), `Security.lean`
-(classical-model and round-by-round security), `Security/RoundByRoundComposition.lean`
+(non-adaptive-model and round-by-round security), `Security/RoundByRoundComposition.lean`
 (sequential and iterated RBR soundness and knowledge composition), `Security/RoundByRoundTree.lean`
 (step-by-step inductive round-by-round soundness proofs via `RBRSoundnessTree`),
 `Security/RoundByRoundKnowledgeTree.lean` (round-by-round knowledge soundness of a plain fold and

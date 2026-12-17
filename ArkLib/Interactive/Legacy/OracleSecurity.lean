@@ -12,7 +12,7 @@ public import ArkLib.Interactive.Legacy.Security
 # Security transfers for embedded legacy oracle reductions
 
 We state these notions for `embedOracleVerifier V`, where `V` is a legacy oracle verifier over the
-empty spec `[]ₒ`, under `OracleVerifier.classicalModel` on the oracle tree. The model draws
+empty spec `[]ₒ`, under `OracleVerifier.nonAdaptiveModel` on the oracle tree. The model draws
 challenges using the reindexed legacy implementation `oracleChallengeImpl challengeQueryImpl`.
 Legacy oracle notions are defined through the induced plain verifier `OracleVerifier.toVerifier`.
 An oracle verifier of the interaction layer queries no shared oracle, and its honest and
@@ -24,9 +24,9 @@ answers no query.
   coins, `evalDist_experiment_embedOracleVerifier_run_coins` gives the event correspondence
   used by the soundness proof. Transport preserves the verifier's verdict.
 * `oracleCompleteness_iff` compares the embedded oracle verifier's completeness with the legacy
-  predicate. `oracleSoundness_iff` compares its soundness with the coin-enabled legacy
-  predicate. `oracleSoundness_of_legacy` transfers the original legacy soundness guarantee
-  at the same error.
+  predicate. `oracleNonAdaptiveSoundness_iff` compares its soundness with the coin-enabled legacy
+  predicate. `oracleNonAdaptiveSoundness_of_legacy` transfers the original legacy soundness
+  guarantee at the same error.
 * The oracle verifier's valid acceptance agrees with legacy `verify` on the decoded transcript
   from every state (`oracleAcceptanceAgrees`), so the round-by-round transfers of `Layout` apply
   to the oracle layout.
@@ -323,13 +323,13 @@ and legacy challenge distribution. The legacy world is over `[]ₒ`, so it answe
 An oracle-tree prover is transported to the plain tree, with its coin queries lifted to
 `unifSpec + []ₒ`. A legacy prover is embedded on the oracle tree and answered by its coins alone
 (`coinsOfPlain`). -/
-theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
+theorem oracleNonAdaptiveSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     (world : StatefulOracle unifSpec emptySpec0)
     (V : _root_.OracleVerifier emptySpec0 StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
     (ε : ℝ≥0) :
     (∀ ProverOut : OracleTranscript (oracleProtocol pSpec) → Type,
-      ((embedOracleVerifier V).classicalModel (ProverOut := ProverOut)
+      ((embedOracleVerifier V).nonAdaptiveModel (ProverOut := ProverOut)
           (.ofStateless
             (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl
               (pSpec := pSpec))))).soundness
@@ -339,8 +339,8 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
         world.init world.withImports.impl langIn langOut ε := by
   let ch := _root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)
   let V' := V.toVerifier.liftOracles (targetSpec := unifSpec + emptySpec0)
-  rw [← Interactive.OracleVerifier.soundness_iff_classicalModel,
-    Interactive.OracleVerifier.soundness_iff]
+  rw [← Interactive.OracleVerifier.nonAdaptiveSoundness_iff_nonAdaptiveModel,
+    Interactive.OracleVerifier.nonAdaptiveSoundness_iff]
   constructor
   · intro h WitIn WitOut witIn P stmt hstmt
     let p := embedOracleProver P stmt.1 stmt.2 witIn
@@ -364,8 +364,8 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
   · intro h ProverOut stmt hstmt adv
     refine le_of_eq_of_le (evalDist_experiment_embedOracleVerifier_run_coins world ch
       V stmt.1 stmt.2 adv _) ?_
-    have hs := (soundness_iff world V.toVerifier langIn langOut ε).mpr h
-    rw [Interactive.Verifier.soundness_iff] at hs
+    have hs := (nonAdaptiveSoundness_iff world V.toVerifier langIn langOut ε).mpr h
+    rw [Interactive.Verifier.nonAdaptiveSoundness_iff] at hs
     have h' := hs (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr)) stmt hstmt
       (toPlainFrom .focal 0 n (Nat.zero_add n) (Generic.ProverStrategy.simulate
         (QueryImpl.ofLift unifSpec (OracleComp (unifSpec + emptySpec0))) adv))
@@ -379,16 +379,16 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
 
 /-- Transfer an original legacy oracle soundness guarantee to the embedded oracle verifier
 against provers with private coins, at the same error. -/
-theorem oracleSoundness_of_legacy [∀ i, SampleableType (pSpec.Challenge i)]
+theorem oracleNonAdaptiveSoundness_of_legacy [∀ i, SampleableType (pSpec.Challenge i)]
     (world : StatefulOracle unifSpec emptySpec0)
     (V : _root_.OracleVerifier emptySpec0 StmtIn OStmtIn StmtOut OStmtOut pSpec)
     {langIn : Set (StmtIn × (∀ i, OStmtIn i))} {langOut : Set (StmtOut × (∀ i, OStmtOut i))}
     {ε : ℝ≥0} (h : V.soundness world.init world.impl langIn langOut ε) :
-    (embedOracleVerifier V).soundness
+    (embedOracleVerifier V).nonAdaptiveSoundness
       (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
       langIn langOut ε :=
-  (Interactive.OracleVerifier.soundness_iff_classicalModel _ _ _ _ _).mpr
-    ((oracleSoundness_iff world V langIn langOut ε).mpr
+  (Interactive.OracleVerifier.nonAdaptiveSoundness_iff_nonAdaptiveModel _ _ _ _ _).mpr
+    ((oracleNonAdaptiveSoundness_iff world V langIn langOut ε).mpr
       (_root_.Verifier.soundness_withCoins world.init world.impl h))
 
 end Soundness
@@ -404,7 +404,7 @@ round-by-round sound oracle verifier embeds as a round-by-round sound oracle ver
 oracle tree, under the reindexed legacy challenge implementation, with the legacy error of each
 challenge node's round. The hypothesis `hcert` gives every legacy state function of
 `V.toVerifier` an all-state terminal certificate. -/
-theorem embedOracleVerifier_rbrSoundness [Nonempty σ] (init : ProbComp σ)
+theorem embedOracleVerifier_rbrSoundnessUsing [Nonempty σ] (init : ProbComp σ)
     (impl : QueryImpl emptySpec0 (StateT σ ProbComp))
     (V : _root_.OracleVerifier emptySpec0 StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
@@ -412,11 +412,12 @@ theorem embedOracleVerifier_rbrSoundness [Nonempty σ] (init : ProbComp σ)
     (hcert : ∀ S : V.toVerifier.StateFunction init impl langIn langOut,
       StateTerminalCertificate S)
     (h : V.rbrSoundness init impl langIn langOut ε) :
-    (embedOracleVerifier V).rbrSoundness langIn langOut
+    (embedOracleVerifier V).rbrSoundnessUsing langIn langOut
       (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
-  (Interactive.OracleVerifier.rbrSoundness_iff _ _ _ _ _).2
-    ((oracleLayout pSpec).rbrSoundness_of_legacy (oracleAcceptanceAgrees impl V) langIn langOut ε
+  (Interactive.OracleVerifier.rbrSoundnessUsing_iff _ _ _ _ _).2
+    ((oracleLayout pSpec).rbrSoundnessUsing_of_legacy
+      (oracleAcceptanceAgrees impl V) langIn langOut ε
       hcert h)
 
 /-- **Round-by-round soundness of an oracle verifier, interaction layer to legacy.** If the
@@ -428,18 +429,18 @@ theorem rbrSoundness_of_embedOracleVerifier [Nonempty σ] (init : ProbComp σ)
     (V : _root_.OracleVerifier emptySpec0 StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : (embedOracleVerifier V).rbrSoundness langIn langOut
+    (h : (embedOracleVerifier V).rbrSoundnessUsing langIn langOut
       (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε :=
   (oracleLayout pSpec).legacy_rbrSoundness (oracleAcceptanceAgrees impl V) langIn langOut ε
-    ((Interactive.OracleVerifier.rbrSoundness_iff _ _ _ _ _).1 h)
+    ((Interactive.OracleVerifier.rbrSoundnessUsing_iff _ _ _ _ _).1 h)
 
 /-- **Round-by-round knowledge soundness of an oracle verifier, legacy to interaction layer.**
 The supplied extraction functions are kept, reindexed by legacy transcript prefixes. The
 hypothesis `hcert` gives every legacy knowledge state function of `V.toVerifier` an all-state
 terminal certificate. -/
-theorem embedOracleVerifier_rbrKnowledgeSoundness [Nonempty σ] (init : ProbComp σ)
+theorem embedOracleVerifier_rbrKnowledgeSoundnessUsing [Nonempty σ] (init : ProbComp σ)
     (impl : QueryImpl emptySpec0 (StateT σ ProbComp))
     (V : _root_.OracleVerifier emptySpec0 StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × (∀ i, OStmtIn i)) × WitIn))
@@ -450,13 +451,13 @@ theorem embedOracleVerifier_rbrKnowledgeSoundness [Nonempty σ] (init : ProbComp
       (K : V.toVerifier.KnowledgeStateFunction init impl relIn relOut E),
       KnowledgeTerminalCertificate K)
     (h : V.rbrKnowledgeSoundness init impl relIn relOut ε) :
-    Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes
+    Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing
       (embedOracleVerifier V)
       (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
       (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
-  (Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _).2
-    ((oracleLayout pSpec).rbrKnowledgeSoundness_of_legacy (oracleAcceptanceAgrees impl V) relIn
+  (Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing_iff _ _ _ _ _).2
+    ((oracleLayout pSpec).rbrKnowledgeSoundnessUsing_of_legacy (oracleAcceptanceAgrees impl V) relIn
       relOut ε hcert h)
 
 /-- **Round-by-round knowledge soundness of an oracle verifier, interaction layer to legacy.** If
@@ -470,14 +471,14 @@ theorem rbrKnowledgeSoundness_of_embedOracleVerifier [Nonempty σ] [Nonempty Wit
     (relIn : Set ((StmtIn × (∀ i, OStmtIn i)) × WitIn))
     (relOut : Set ((StmtOut × (∀ i, OStmtOut i)) × WitOut))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes
+    (h : Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing
       (embedOracleVerifier V)
       (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
       (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrKnowledgeSoundness init impl relIn relOut ε :=
   (oracleLayout pSpec).legacy_rbrKnowledgeSoundness (oracleAcceptanceAgrees impl V) relIn relOut
-    ε ((Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _).1 h)
+    ε ((Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing_iff _ _ _ _ _).1 h)
 
 end RoundByRound
 

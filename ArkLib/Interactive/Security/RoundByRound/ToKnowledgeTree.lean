@@ -14,7 +14,7 @@ public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTree
 A round-by-round knowledge tree (`ArkLib.Interactive.Security.RoundByRound.KnowledgeTree`) is the
 recursive form of round-by-round knowledge soundness for one statement: it follows the protocol
 spec node by node, with a witness type, a predicate and a backward extraction map at each node, and
-an error bound at each challenge. `RBRKnowledgeCert.toRbrKnowledgeSoundnessOfNodes` turns trees
+an error bound at each challenge. `RBRKnowledgeCert.toRbrKnowledgeSoundnessUsing` turns trees
 back into round-by-round knowledge soundness.
 
 This file goes the other way. A knowledge state function that meets its local bounds at a statement
@@ -33,7 +33,7 @@ conclude with the certificate. The insertion of prover messages
 
 * `RBRKnowledgeCert.extractAlong_toKnowledgeStateFunction`: backward extraction with the knowledge
   state function of a family of certificates is the tree extraction followed by the root map.
-* `RBRKnowledgeCert.locallyBoundedOfNodes_toKnowledgeStateFunction`: that knowledge state function
+* `RBRKnowledgeCert.locallyBounded_toKnowledgeStateFunction`: that knowledge state function
   meets the local bounds of the trees.
 * `KnowledgeStateFunction.extractAlong_toKnowledgeTree`: the tree of `F` extracts as `F` does.
 -/
@@ -59,7 +59,7 @@ def toKnowledgeTree {p : FreeM P Unit} {S : Type}
     {R : ∀ s, I s → Prop} {A : ∀ s t, W s t → Prop}
     (F : KnowledgeStateFunction roles p S W I R A)
     {draw : QueryImpl (challengeSpec roles p) ProbComp}
-    {ε : ChallengeNode roles p → ℝ≥0∞} (s : S) (h : F.BoundedAtOfNodes draw ε s) :
+    {ε : ChallengeNode roles p → ℝ≥0∞} (s : S) (h : F.BoundedAt draw ε s) :
     RBRKnowledgeTree roles p (F.Witness s (.root _) ()) (F.toFun s (.root _) ())
       (W s) (A s) draw ε :=
   match p with
@@ -260,12 +260,12 @@ theorem extractAlong_toKnowledgeStateFunction (relIn : (stmt : StmtIn) → WitIn
 
 /-- The knowledge state function of a family of certificates meets the local bounds of the
 trees: at every challenge node `c`, a bad challenge has probability at most `ε c`. -/
-theorem locallyBoundedOfNodes_toKnowledgeStateFunction
+theorem locallyBounded_toKnowledgeStateFunction
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
     (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
     (build : ∀ stmt, RBRKnowledgeCert roles protocol (WitIn stmt) (relIn stmt) (W stmt)
       (validOutput stmt) draw ε) :
-    (toKnowledgeStateFunction relIn validOutput build).LocallyBoundedOfNodes draw ε :=
+    (toKnowledgeStateFunction relIn validOutput build).LocallyBounded draw ε :=
   fun stmt _ _ pathPrefix h history => (build stmt).tree.stateAt_challengeBound pathPrefix h history
 
 end RBRKnowledgeCert
@@ -282,7 +282,7 @@ theorem extractAlong_toKnowledgeTree : {p : FreeM P Unit} → {S : Type} →
     {R : ∀ s, I s → Prop} → {A : ∀ s t, W s t → Prop} →
     (F : KnowledgeStateFunction roles p S W I R A) →
     {draw : QueryImpl (challengeSpec roles p) ProbComp} →
-    {ε : ChallengeNode roles p → ℝ≥0∞} → (s : S) → (h : F.BoundedAtOfNodes draw ε s) →
+    {ε : ChallengeNode roles p → ℝ≥0∞} → (s : S) → (h : F.BoundedAt draw ε s) →
     (tr : Generic.Transcript roles p) → (w : W s tr) →
     (F.toKnowledgeTree s h).extractAlong tr w =
       F.extractFrom s (.root p) ⟨⟩ tr

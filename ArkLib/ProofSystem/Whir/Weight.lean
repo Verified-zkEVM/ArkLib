@@ -24,17 +24,17 @@ evaluator. Each constructor states its evaluator, and its cost depends on the in
 * `Whir.eqKernel x y`: the equality kernel `∏ i, (x i * y i + (1 - x i) * (1 - y i))`.
 * `Whir.bitsOf j`: the bits of `j : Fin (2 ^ n)` as field elements, lowest bit first.
 * `Whir.tableEval T r`: the multilinear extension of `T` at `r`.
-* `Whir.restrictLow a T`: the table obtained by fixing the lowest variable of `T` to `a`.
+* `Whir.partialEvalLow a T`: the table obtained by fixing the lowest variable of `T` to `a`.
 * `Whir.EvaluableWeight F n`: a table of length `2 ^ n` with an evaluator `eval` of its
   multilinear extension.
 * `Whir.EvaluableWeight.inner W m`: the inner product `∑ j, W.table j * m j`.
 * Constructors of evaluable weights: `0`, `+`, `•`, `EvaluableWeight.sum`, `dense`, `eq`,
-  `powEq` and `EvaluableWeight.restrictLow`.
+  `powEq` and `EvaluableWeight.partialEvalLow`.
 
 ## Main statements
 
 * `Whir.tableEval_bitsOf`: on a point of the cube, `tableEval` reads the table.
-* `Whir.tableEval_restrictLow`: fixing the lowest variable to `a` and evaluating at `r` is
+* `Whir.tableEval_partialEvalLow`: fixing the lowest variable to `a` and evaluating at `r` is
   evaluating at `Fin.cons a r`.
 * `Whir.tableEval_eq_eval_MLE'`: `tableEval T r` is the evaluation of `MvPolynomial.MLE' T`.
 * `Whir.EvaluableWeight.inner_eq`: the equality weight at `z` reads the multilinear value at `z`.
@@ -72,7 +72,7 @@ def tableEval (T : Fin (2 ^ n) → F) (r : Fin n → F) : F :=
 
 /-- Fix the lowest variable of the table `T` to `a`: entry `j` of the result is
 `(1 - a) * T (2 * j) + a * T (2 * j + 1)`. -/
-def restrictLow (a : F) (T : Fin (2 ^ (n + 1)) → F) : Fin (2 ^ n) → F :=
+def partialEvalLow (a : F) (T : Fin (2 ^ (n + 1)) → F) : Fin (2 ^ n) → F :=
   fun j => (1 - a) * T ⟨2 * j.val, by rw [pow_succ]; omega⟩ +
     a * T ⟨2 * j.val + 1, by rw [pow_succ]; omega⟩
 
@@ -108,13 +108,13 @@ private theorem index_cons (b : Fin 2) (x : Fin n → Fin 2) :
   rw [add_comm, mul_comm]
 
 /-- Fixing the lowest variable to `a` and evaluating at `r` is evaluating at `Fin.cons a r`. -/
-theorem tableEval_restrictLow (a : F) (T : Fin (2 ^ (n + 1)) → F) (r : Fin n → F) :
-    tableEval (restrictLow a T) r = tableEval T (Fin.cons a r) := by
+theorem tableEval_partialEvalLow (a : F) (T : Fin (2 ^ (n + 1)) → F) (r : Fin n → F) :
+    tableEval (partialEvalLow a T) r = tableEval T (Fin.cons a r) := by
   rw [tableEval_eq_eval_MLE, tableEval_eq_eval_MLE, MvPolynomial.MLE_eval,
     MvPolynomial.MLE_eval, ← (Fin.consEquiv (fun _ : Fin (n + 1) => Fin 2)).sum_comp,
     Fintype.sum_prod_type, Fin.sum_univ_two, ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun x _ => ?_
-  simp only [Fin.consEquiv_apply, Function.comp_apply, index_cons, restrictLow,
+  simp only [Fin.consEquiv_apply, Function.comp_apply, index_cons, partialEvalLow,
     MvPolynomial.eqTilde_eq_prod, Fin.prod_univ_succ, Fin.cons_zero, Fin.cons_succ]
   simp
   ring
@@ -246,10 +246,10 @@ def powEq (ζ : F) : EvaluableWeight F n :=
   eq fun i => ζ ^ 2 ^ (i : ℕ)
 
 /-- Fix the lowest variable of a weight to `a`. The evaluator is `r ↦ W.eval (Fin.cons a r)`. -/
-def restrictLow (a : F) (W : EvaluableWeight F (n + 1)) : EvaluableWeight F n where
-  table := Whir.restrictLow a W.table
+def partialEvalLow (a : F) (W : EvaluableWeight F (n + 1)) : EvaluableWeight F n where
+  table := Whir.partialEvalLow a W.table
   eval := fun r => W.eval (Fin.cons a r)
-  eval_eq := fun r => by rw [W.eval_eq, tableEval_restrictLow]
+  eval_eq := fun r => by rw [W.eval_eq, tableEval_partialEvalLow]
 
 /-! ### The inner product -/
 

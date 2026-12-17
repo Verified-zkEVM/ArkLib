@@ -41,9 +41,9 @@ without grinding.
   at most `(2 ^ bits)⁻¹`.
 * `ProtocolSpec.InsertBound.withGrinding`: uniform draws meet the hypothesis of the transfer with
   the error `ε c.original * Pr[(g c.original).pass w]`.
-* `rbrSoundness_withGrinding`, `rbrKnowledgeSoundnessOfNodes_withGrinding`: round-by-round
+* `rbrSoundness_withGrinding`, `rbrKnowledgeSoundness_withGrinding`: round-by-round
   soundness and round-by-round knowledge soundness of `p.withGrinding g Nonce`, from those of `p`.
-* `Verifier.rbrSoundness_withGrinding`, `Verifier.rbrKnowledgeSoundnessOfNodes_withGrinding`: the
+* `Verifier.rbrSoundness_withGrinding`, `Verifier.rbrKnowledgeSoundness_withGrinding`: the
   same for the verifier `V.withGrinding g Nonce`.
 
 ## References
@@ -163,13 +163,12 @@ node `c`, then `p.withGrinding g Nonce` is round-by-round sound from `language` 
 challenge node `c` is `ε c.original` times the pass probability of `g c.original`. -/
 theorem rbrSoundness_withGrinding {StmtIn : Type} {language : Set StmtIn}
     {accepts : StmtIn → Transcript p → Prop}
-    (h : rbrSoundness plainRoles p language accepts (challengeQueryImpl plainRoles p) ε) :
+    (h : rbrSoundness plainRoles p language accepts ε) :
     rbrSoundness plainRoles (p.withGrinding g Nonce) language
       (fun stmt tr => Transcript.GrindPasses tr ∧ accepts stmt (Transcript.dropGrinding tr))
-      (challengeQueryImpl plainRoles (p.withGrinding g Nonce))
       fun c => ε c.original *
         Pr{let w ← $ᵗ (g c.original).Word}[(g c.original).pass w = true] :=
-  rbrSoundness_insertMessages h _ _ ProtocolSpec.InsertBound.withGrinding
+  rbrSoundnessUsing_insertMessages h _ _ ProtocolSpec.InsertBound.withGrinding
 
 /-- **Round-by-round knowledge soundness with grinding.** If `p` is round-by-round knowledge sound
 from `relIn` to `validOutput` with uniform challenges and error `ε c` at each challenge node `c`,
@@ -179,19 +178,17 @@ and `validOutput` holds on the transcript without grinding". Its error at a chal
 `p`, run on the transcript without grinding: the construction is
 `KnowledgeStateFunction.insertMessages`, and `KnowledgeStateFunction.extractAlong_insertMessages`
 computes its extractor. -/
-theorem rbrKnowledgeSoundnessOfNodes_withGrinding {StmtIn : Type} {WitIn : StmtIn → Type}
+theorem rbrKnowledgeSoundness_withGrinding {StmtIn : Type} {WitIn : StmtIn → Type}
     {W : StmtIn → Transcript p → Type} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Transcript p) → W stmt tr → Prop}
-    (h : rbrKnowledgeSoundnessOfNodes plainRoles p relIn validOutput
-      (challengeQueryImpl plainRoles p) ε) :
-    rbrKnowledgeSoundnessOfNodes plainRoles (p.withGrinding g Nonce)
+    (h : rbrKnowledgeSoundness plainRoles p relIn validOutput ε) :
+    rbrKnowledgeSoundness plainRoles (p.withGrinding g Nonce)
       (W := fun stmt tr => W stmt (Transcript.dropGrinding tr)) relIn
       (fun stmt tr w =>
         Transcript.GrindPasses tr ∧ validOutput stmt (Transcript.dropGrinding tr) w)
-      (challengeQueryImpl plainRoles (p.withGrinding g Nonce))
       fun c => ε c.original *
         Pr{let w ← $ᵗ (g c.original).Word}[(g c.original).pass w = true] :=
-  rbrKnowledgeSoundnessOfNodes_insertMessages h _ _ ProtocolSpec.InsertBound.withGrinding
+  rbrKnowledgeSoundnessUsing_insertMessages h _ _ ProtocolSpec.InsertBound.withGrinding
 
 /-! ### Verifiers -/
 
@@ -204,12 +201,11 @@ is round-by-round sound with error `ε c.original` times the pass probability of
 each challenge node `c` of `p.withGrinding g Nonce`. -/
 theorem Verifier.rbrSoundness_withGrinding {inputLanguage : Set StmtIn}
     {outputLanguage : Set StmtOut}
-    (h : V.rbrSoundness impl inputLanguage outputLanguage (challengeQueryImpl plainRoles p) ε) :
+    (h : V.rbrSoundness impl inputLanguage outputLanguage ε) :
     (V.withGrinding g Nonce).rbrSoundness impl inputLanguage outputLanguage
-      (challengeQueryImpl plainRoles (p.withGrinding g Nonce))
       fun c => ε c.original *
         Pr{let w ← $ᵗ (g c.original).Word}[(g c.original).pass w = true] :=
-  V.rbrSoundness_ofInserted h _ _ ProtocolSpec.InsertBound.withGrinding
+  V.rbrSoundnessUsing_ofInserted h _ _ ProtocolSpec.InsertBound.withGrinding
 
 /-- **Round-by-round knowledge soundness of the verifier with grinding.** If `V` is round-by-round
 knowledge sound from `relIn` to `relOut` with uniform challenges and error `ε c` at each challenge
@@ -218,16 +214,15 @@ on the transcript without grinding, with error `ε c.original` times the pass pr
 `g c.original` at each challenge node `c`. The extractor is the extractor of `V`, run on the
 transcript without grinding: the construction is `KnowledgeStateFunction.ofInserted`, and
 `KnowledgeStateFunction.extractAlong_ofInserted` computes its extractor. -/
-theorem Verifier.rbrKnowledgeSoundnessOfNodes_withGrinding {WitIn : StmtIn → Type}
+theorem Verifier.rbrKnowledgeSoundness_withGrinding {WitIn : StmtIn → Type}
     {W : StmtIn → Transcript p → Type} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
-    (h : V.rbrKnowledgeSoundnessOfNodes impl relIn relOut (challengeQueryImpl plainRoles p) ε) :
-    (V.withGrinding g Nonce).rbrKnowledgeSoundnessOfNodes impl
+    (h : V.rbrKnowledgeSoundness impl relIn relOut ε) :
+    (V.withGrinding g Nonce).rbrKnowledgeSoundness impl
       (W := fun stmt tr => W stmt (Transcript.dropGrinding tr)) relIn
       (fun stmt tr stmtOut w => relOut stmt (Transcript.dropGrinding tr) stmtOut w)
-      (challengeQueryImpl plainRoles (p.withGrinding g Nonce))
       fun c => ε c.original *
         Pr{let w ← $ᵗ (g c.original).Word}[(g c.original).pass w = true] :=
-  V.rbrKnowledgeSoundnessOfNodes_ofInserted h _ _ ProtocolSpec.InsertBound.withGrinding
+  V.rbrKnowledgeSoundnessUsing_ofInserted h _ _ ProtocolSpec.InsertBound.withGrinding
 
 end Interactive

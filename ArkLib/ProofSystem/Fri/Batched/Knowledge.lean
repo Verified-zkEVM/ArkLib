@@ -25,7 +25,7 @@ round-by-round soundness. Write `C` for the initial Reed–Solomon code
 * **The batching round** is round-by-round knowledge sound from `batchedProximityRelation` to
   FRI's input relation `proximityRelation ω s d δ`, with error `caError G C δ δ` at the seed
   (`batchRound_rbrKnowledgeSoundness`).
-* **Batched FRI** is the batching round followed by FRI. `Choreo.rbrKnowledgeSoundness_bind`
+* **Batched FRI** is the batching round followed by FRI. `Choreo.rbrKnowledgeSoundnessUsing_bind`
   composes the batching round with `fri_rbrKnowledgeSoundness`, for every output relation, with
   the errors `batchedFriRbrError` (`batchedFri_rbrKnowledgeSoundness`).
 
@@ -208,12 +208,11 @@ FRI's witness. Inside the language the choice is correct. Outside it, FRI's rela
 combined word makes the seed bad (`batchBad_of_proximityRelation`), with probability at most
 `caError G C δ δ` (`prob_batchKnowledgeBad_le`). -/
 theorem batchRound_rbrKnowledgeSoundness :
-    (oracleVerifier (batchRound G)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (batchRound G)).rbrKnowledgeSoundness
       (batchedProximityRelation ω s d δ) (fun _ _ => proximityRelation ω s d (δ : ℝ))
-      ⟨uniformDraw (batchProtocolSpec S)⟩
       (fun _ => caError G ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) :
         Submodule F (Fin (2 ^ n) → F)) : Set (Fin (2 ^ n) → F)) δ δ) := by
-  refine oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
+  refine oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (batchKnowledgeBadEvents ω s d G δ)
     (fun x _ _ => Classical.epsilon (batchedProximityRelation ω s d δ x))
     (fun x => ⟨prob_batchKnowledgeBad_le ω s d G δ x, fun _ _ => trivial⟩)
@@ -236,15 +235,15 @@ later challenges. No hypothesis on `G`, `θ` or `δ` is needed.
 The extractor is FRI's extractor (`fri_rbrKnowledgeSoundness`) on the FRI part of the transcript.
 At the batching round it ignores the polynomial that FRI's extractor returns for the combined word
 and decodes the input words (`batchRound_rbrKnowledgeSoundness`).
-`Choreo.rbrKnowledgeSoundness_bind` composes the two rounds. -/
+`Choreo.rbrKnowledgeSoundnessUsing_bind` composes the two rounds. -/
 theorem batchedFri_rbrKnowledgeSoundness {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
       Prop) :
-    (oracleVerifier (batchedFri ω s hs d l G)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (batchedFri ω s hs d l G)).rbrKnowledgeSoundness
       (batchedProximityRelation ω s d δ) (fun _ _ => relOut)
-      ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩ (batchedFriRbrError ω s d l G θ δ) := by
-  rw [uniformDraw_append]
-  exact rbrKnowledgeSoundness_bind _ _ (batchRound_rbrKnowledgeSoundness ω s d G δ)
+      (batchedFriRbrError ω s d l G θ δ) := by
+  rw [Choreo.rbrKnowledgeSoundness_iff_uniformDraw, uniformDraw_append]
+  exact rbrKnowledgeSoundnessUsing_bind _ _ (batchRound_rbrKnowledgeSoundness ω s d G δ)
     (fri_rbrKnowledgeSoundness ω s hs d l θ δ relOut)
 
 end Fri
