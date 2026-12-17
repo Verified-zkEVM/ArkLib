@@ -215,7 +215,7 @@ theorem completeSponge_eq_of_mem_support_runProverTranscript
     (sponge : CanonicalDuplexSponge U) →
     {obs : Interactive.Transcript protocol × Out} →
     obs ∈ support (runProverTranscript forward protocol codec prover sponge) →
-    (evalWithAnswerFn forward (completeSponge protocol codec obs.1.path sponge)).1.1 = obs.1
+    (evalWithAnswerFn forward (completeSponge protocol codec obs.1.path sponge)).1.val = obs.1
   | .pure _, _, _, _, ⟨⟨⟩, _⟩, _ => rfl
   | .liftBind (.message X) rest, codec, prover, sponge, obs, h => by
     simp only [runProverTranscript, mem_support_bind_iff] at h
@@ -223,7 +223,7 @@ theorem completeSponge_eq_of_mem_support_runProverTranscript
     simp only [mem_support_bind_iff, mem_support_pure_iff] at h
     obtain ⟨⟨tr, out⟩, htr, rfl⟩ := h
     change (evalWithAnswerFn forward
-      (completeSponge (.liftBind (.message X) rest) codec ⟨msg, tr.path⟩ sponge)).1.1 =
+      (completeSponge (.liftBind (.message X) rest) codec ⟨msg, tr.path⟩ sponge)).1.val =
       ⟨msg, tr⟩
     rw [completeSponge, evalWithAnswerFn_bind, evalWithAnswerFn_bind, evalWithAnswerFn_pure]
     exact congrArg (fun tail : Interactive.Transcript (rest msg) =>
@@ -237,7 +237,7 @@ theorem completeSponge_eq_of_mem_support_runProverTranscript
     let result := evalWithAnswerFn forward (sponge.squeeze (codec.challengeSize root))
     let msg := codec.decode root result.1
     change (evalWithAnswerFn forward
-      (completeSponge (.liftBind (.challenge C) rest) codec ⟨⟨⟩, tr.path⟩ sponge)).1.1 =
+      (completeSponge (.liftBind (.challenge C) rest) codec ⟨⟨⟩, tr.path⟩ sponge)).1.val =
       ⟨msg, tr⟩
     rw [completeSponge, evalWithAnswerFn_bind, evalWithAnswerFn_bind, evalWithAnswerFn_pure]
     exact congrArg (fun tail : Interactive.Transcript (rest ()) =>
