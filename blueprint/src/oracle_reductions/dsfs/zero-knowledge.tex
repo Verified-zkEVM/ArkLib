@@ -7,11 +7,13 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
   \label{def:dsfs_interaction_zk_simulator}
   Run the honest-verifier simulator on the instance. If it returns a view, sample a salt and
   replay the transcript on its protocol branch. Absorb every encoded prover message. For each
-  verifier message, including a terminal one, draw a decoder preimage and program the forward
-  permutation for its squeeze. Return the salt, the prover path, and the permutation program.
-  The simulated world installs the program before the distinguisher resumes. Installation
-  always succeeds and overwrites conflicting entries. If the honest-verifier simulator fails,
-  the compiled simulator also fails.
+  verifier message, including a terminal one, check that a positive-length squeeze starts at an
+  exhausted squeeze cursor (returning \texttt{none} otherwise), draw a decoder preimage, and
+  program the forward permutation for its squeeze. Return the salt, the prover path, and the
+  permutation program. The simulated world installs the program before the distinguisher resumes.
+  Installation always succeeds and swaps permutation outputs so the installed map stays a
+  bijection. If the honest-verifier simulator fails or a positive-length squeeze is misaligned,
+  the compiled simulator returns \texttt{none}.
   \lean{Interactive.DuplexSponge.ChallengeSampler, Interactive.DuplexSponge.ChallengeSampler.uniform,
     Interactive.DuplexSponge.programmedRealization, Interactive.DuplexSponge.idealWorldWith,
     Interactive.DuplexSponge.zkSimulator}

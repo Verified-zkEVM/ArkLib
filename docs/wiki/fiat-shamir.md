@@ -275,9 +275,12 @@ fresh uniform verifier messages is available only in the legacy layer.
 [CO25, Construction 7.5]. It takes an honest-verifier simulator, a salt sampler, and a
 `ChallengeSampler` for decoder fibers. From a successful view, it replays the actual protocol
 branch, absorbs the encoded prover messages, and samples a decoder preimage for each verifier
-message. It returns the proof and the forward permutation program, including the edges for
-terminal verifier messages. It propagates a failed source simulation as `none`.
-`programmedRealization` installs the edges in order and overwrites conflicting entries.
+message. It requires each positive-length verifier squeeze to begin at an exhausted squeeze
+cursor (`squeezePos = Fin.last R`) and returns `none` if a misaligned squeeze occurs (for
+example, consecutive short challenges at `R ≥ 2`). Otherwise it returns the proof and the
+forward permutation program, including the edges for terminal verifier messages, and propagates
+a failed source simulation as `none`. `programmedRealization` installs the edges in order by
+swapping outputs so the installed map stays a permutation.
 
 The programmable world is used by `Interactive.NARG.zkSimExp`. The corresponding real
 experiment runs the honest prover's terminal computation before the distinguisher's second
