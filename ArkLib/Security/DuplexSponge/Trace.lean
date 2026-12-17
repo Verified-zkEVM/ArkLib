@@ -479,6 +479,35 @@ lemma PermutationForwardFirst.cons_of_ne
       not_or, he, false_or, not_false_eq_true, true_and] using hFresh
 
 omit [DecidableEq StmtIn] [DecidableEq U] in
+/-- A recorded forward pair with no inverse occurrence is forward-first. -/
+lemma PermutationForwardFirst.of_mem_of_not_inverse
+    {trace : DuplexSpongeTrace StmtIn U} {input output : CanonicalSpongeState U}
+    (hfwd : (⟨.inr (.inl input), output⟩ : Sigma (duplexSpongeOracle StmtIn U)) ∈ trace)
+    (hinv : (⟨.inr (.inr output), input⟩ : Sigma (duplexSpongeOracle StmtIn U)) ∉ trace) :
+    PermutationForwardFirst trace input output := by
+  induction trace with
+  | nil => simp at hfwd
+  | cons entry rest ih =>
+    by_cases heq : entry = ⟨.inr (.inl input), output⟩
+    · subst entry
+      exact PermutationForwardFirst.cons_head rest
+    · have hrest := (List.mem_cons.mp hfwd).resolve_left (Ne.symm heq)
+      have hnot : normalizedPermutationPair? entry ≠ some (input, output) := by
+        intro h
+        rcases entry with ⟨q, answer⟩
+        rcases q with stmt | a | b
+        · simp [normalizedPermutationPair?] at h
+        · have hp : a = input ∧ answer = output := by
+            simpa [normalizedPermutationPair?, Prod.ext_iff] using h
+          exact heq (by obtain ⟨rfl, rfl⟩ := hp; rfl)
+        · have hp : answer = input ∧ b = output := by
+            simpa [normalizedPermutationPair?, Prod.ext_iff] using h
+          obtain ⟨rfl, rfl⟩ := hp
+          exact hinv (List.mem_cons_self ..)
+      exact (PermutationForwardFirst.cons_of_ne hnot rest).mpr
+        (ih hrest fun h => hinv (List.mem_cons_of_mem _ h))
+
+omit [DecidableEq StmtIn] [DecidableEq U] in
 /-- A leading inverse occurrence blocks forward-firstness for that pair. -/
 lemma PermutationForwardFirst.not_cons_inv
     {sIn sOut : CanonicalSpongeState U} (rest : DuplexSpongeTrace StmtIn U) :
@@ -615,8 +644,8 @@ lemma TraceNabla.IsSubsetOfQueryLog.forwardIndex
 /-- The operational trace-index invariant needed by `BackTrack` and `LookAhead`.
 
 Unlike an exact index, this predicate deliberately does not require every raw trace entry to be
-represented in `trΔ`: `D2SQuery`'s live table omits cache-pop realizations, while StdTrace's table
-omits inverse-only entries.  What the executable searches need is exactly
+represented in `trΔ`: the trace translator's table, for example, omits inverse-query entries.
+What the executable searches need is exactly
 
 * provenance: every stored pair really occurs in the source trace; and
 * normalization: an identical stored pair occurs at most once, so multiplicity alone cannot turn
@@ -667,6 +696,25 @@ private lemma index_fold_membership (includeInverse : Bool)
           cases includeInverse <;>
             simp [traceIndexStep, TraceTableOps.mem_entries_insert_iff,
               dsPermQuery, dsPermInvQuery] <;> tauto
+
+/-- The bidirectional index records every hash entry and both orientations of each
+permutation entry, with repeated identical pairs represented by set membership. -/
+lemma TraceNabla.mem_entries_ofQueryLog
+    (trace : DuplexSpongeTrace StmtIn U) :
+    (∀ stmt cap, (stmt, cap) ∈ TraceTableOps.entries
+        (TraceNabla.ofQueryLog (T_H := T_H) (T_P := T_P) trace).h ↔
+      ⟨dsHashQuery stmt, cap⟩ ∈ trace) ∧
+    (∀ a b, (a, b) ∈ TraceTableOps.entries
+        (TraceNabla.ofQueryLog (T_H := T_H) (T_P := T_P) trace).p ↔
+      ⟨dsPermQuery a, b⟩ ∈ trace ∨ ⟨dsPermInvQuery b, a⟩ ∈ trace) := by
+  have hfold : TraceNabla.ofQueryLog (T_H := T_H) (T_P := T_P) trace =
+      trace.foldl (traceIndexStep true) ⟨TraceTableOps.empty, TraceTableOps.empty⟩ := by
+    unfold TraceNabla.ofQueryLog
+    congr 1
+  rw [hfold]
+  simpa only [TraceTableOps.not_mem_entries_empty, false_or, true_and] using
+    index_fold_membership true trace
+      (⟨TraceTableOps.empty, TraceTableOps.empty⟩ : TraceNabla T_H T_P StmtIn U)
 
 lemma TraceNabla.ofQueryLog_isSubset
     (trace : DuplexSpongeTrace StmtIn U) :
