@@ -1,6 +1,7 @@
 module
 
 public import ArkLib.Data.CodingTheory.Basic.LinearCode
+public import ArkLib.Data.Probability.Instances
 
 @[expose] public section
 
@@ -44,13 +45,13 @@ section
 Re 1.
 - (R,Σ)-additive code (seems to be just the `ModuleCode`, see defs 3.12, 3.13)
 -/
-abbrev RSigmaAdditiveCode (ι R «Σ» : Type) [Semiring R] [AddCommMonoid «Σ»] [Module R «Σ»] :=
-  ModuleCode ι R «Σ»
+abbrev RSigmaAdditiveCode (ι R «Σ» : Type) [Semiring R] [AddCommMonoid «Σ»] [Module Rᵐᵒᵖ «Σ»] :=
+  ModuleCode ι Rᵐᵒᵖ «Σ»
 
 section
 
 variable {R : Type} {ι : Type} {«Σ» : Type}
-         [Semiring R] [AddCommMonoid «Σ»] [Module R «Σ»]
+         [Semiring R] [AddCommMonoid «Σ»] [Module Rᵐᵒᵖ «Σ»]
          {ℓ a p r : ℕ}
 
 section
@@ -73,8 +74,8 @@ instance {R : Type} [AddCommMonoid R] :
     (equivProd R ℓ a p r).addCommMonoid
 
 instance {R : Type} [Semiring R] :
-  Module R (MessageWithRandomness R ℓ a p r) :=
-    AddEquiv.module R {equivProd R ℓ a p r with map_add' := fun _ _ ↦ rfl}
+  Module Rᵐᵒᵖ (MessageWithRandomness R ℓ a p r) :=
+    AddEquiv.module Rᵐᵒᵖ {equivProd R ℓ a p r with map_add' := fun _ _ ↦ rfl}
 
 end
 
@@ -83,7 +84,179 @@ Re 2.
 - 'injective R-module homomorphism... with (computable) inverse'
 -/
 abbrev Enc_C (ℓ a p r : ℕ) (C : RSigmaAdditiveCode ι R «Σ») :=
-  MessageWithRandomness R ℓ a p r ≃ₗ[R] C
+  MessageWithRandomness R ℓ a p r ≃ₗ[Rᵐᵒᵖ] C
+
+end
+
+/-
+sl0 = (sl, sla), where sl ∈ ⟨M2k1 ℓ1 | and sla ∈ ⟨M2k1 a1 |
+
+So we need:
+- ⟨M2k1 ℓ1 | and sla ∈ ⟨M2k1 a1 |
+-/
+
+/-
+Definition 5.1. A succinct linear form sl is a map from a state st to a matrix sl(st) ∈ Mt×ℓ.
+We use the notation sl ∈ ⟨Mt×ℓ| to indicate the dimensions of the matrix, and sl ∈ ⟨Mℓ| when
+t = 1. The maximum number (over the choice of st) of ring operations for computing sl(st) is
+denoted tsl
+
+So we need:
+1. 'a map from a state st to a matrix sl(st) ∈ Mt×ℓ'
+   (the notation ⟨Mℓ| is the case t = 1)
+-/
+
+/--
+Re Definition 5.1.
+- 'a map from a state st to a matrix sl(st) ∈ Mt×ℓ'
+-/
+abbrev SuccinctLinearForm (St : Type) (t ℓ : ℕ) (M : Type) :=
+  St → Matrix (Fin t) (Fin ℓ) M
+
+/--
+Succinct linear form
+-/
+scoped notation (name := slfNotation) "⟨" M:max "{" t:36 " × " ℓ:36 "}" "|" "(" St ")" =>
+  SuccinctLinearForm St t ℓ M
+
+@[inherit_doc slfNotation]
+scoped notation "⟨" M:max "{" ℓ:36 "}" "|" "(" St ")" => SuccinctLinearForm St 1 ℓ M
+
+/-
+... for every i ∈ [n − 1], a zero-evader zei : Dze,i → Z(R)1+tood,i+ti over M with error εzero,i, and a
+zero-evader
+
+So we need:
+1. zero-evader(s)?
+-/
+
+variable {R M ι «Σ» St D Row Col : Type} {ℓ r t k dₘ dₛ : ℕ}
+
+section ZeroEvaders
+
+variable [Semiring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M]
+
+def lcMatVec [Fintype Col] (W : Matrix Row Col M) (vec : Col → R) : Row → M :=
+  fun j ↦ Fintype.linearCombination Rᵐᵒᵖ (W j) (MulOpposite.op ∘ vec)
+
+scoped infixl:73 " ⋆ᵥ " => lcMatVec
+
+/--
+Definition 3.5. A zero-evader over R
+-/
+def IsZeroEvaderR (R : Type) [Semiring R] [Module Rᵐᵒᵖ M] [SampleableType D]
+                  (ze : D → Matrix (Fin t) (Fin ℓ) M) (ε : ENNReal) : Prop :=
+  ∀ v : Fin ℓ → R, v ≠ 0 → Pr{let ρ ←$ᵗ D}[ze ρ ⋆ᵥ v = 0] ≤ ε
+
+def lcVecMat [Fintype Row] (vec : Row → M) (Z : Matrix Row Col R) : Col → M :=
+  Fintype.linearCombination Rᵐᵒᵖ vec ∘ Function.swap (Z.map MulOpposite.op)
+
+scoped infixl:73 " ᵥ⋆ " => lcVecMat
+
+/--
+Definition 3.6. A zero-evader over M
+
+- NB: I didn't forget to transpose, see `ᵥ⋆`.
+-/
+def IsZeroEvaderM (M : Type) [AddCommMonoid M] [Module Rᵐᵒᵖ M] [SampleableType D]
+                  (ze : D → Matrix (Fin ℓ) (Fin t) R) (ε : ENNReal) : Prop :=
+  ∀ v : Fin ℓ → M, v ≠ 0 → Pr{let ρ ←$ᵗ D}[v ᵥ⋆ ze ρ = 0] ≤ ε
+
+end ZeroEvaders
+
+/-
+Let Cin,i := C≡2ki
+i for i ∈ [n], with the interleaved encodings, whose randomness is interpreted as in
+
+So we need:
+- interleaved encodings
+-/
+
+/--
+Definition 3.31. (we need C≡2ki encoding, which is... a special case I guess for
+the general thing in Claim 3.24 which gives a more general definition?)
+
+- NB the definition is fine without the binary order nonsense for now. We can choose one
+  if we need to in the future.
+
+- `m` is just `|ι|`, not relevant for the def but we'll need `Finite ι` (or stronger) somewhere
+-/
+def interleavedEncoding (Enc_C : (Fin ℓ → R) × (Fin r → R) → ι → «Σ»)
+                        (rows : Fin (2 ^ k) → Fin ℓ → R) (rand : Fin (2 ^ k) → Fin r → R) :
+                        ι → Fin (2 ^ k) → «Σ» :=
+  fun i b ↦ Enc_C (rows b, rand b) i
+
+/-
+...whose randomness is interpreted as in Construction 6.4,
+-/
+
+section
+
+variable [Semiring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M]
+
+/-
+Definition(s???) 6.1.
+-/
+section MaskPolynomial
+
+open scoped RightActions
+
+abbrev p (dₘ dₛ : ℕ) : ℕ := dₘ * (dₛ - 1)
+
+/--
+- NB. we can't bigop prod here because I don't want to overspecialise to commutativity.
+-/
+def s_hat (σ : Fin (k + 1) → Fin (p dₘ dₛ) → R) (X : Fin k → R) : Fin (p dₘ dₛ) → R :=
+  fun ue ↦ ∑ i, σ i ue * (List.finRange k |>.filter (fun j ↦ i.val ≤ j.val) |>.map X |>.prod)
+
+def pow_e (e : ℕ) (X : Fin k → R) : R :=
+  if e = 0 then 1 else ∑ j, X j ^ e
+
+def U (σ : Fin (k + 1) → Fin (p dₘ dₛ) → R) (m : Fin dₘ → M) (X : Fin k → R) : M :=
+  ∑ u, m u <• ∑ e : Fin (dₛ - 1), s_hat σ X (finProdFinEquiv (u, e)) * pow_e e X
+
+def slᵤ (k dₘ dₛ : ℕ) : ⟨M{p dₘ dₛ}|((Fin k → R) × (Fin dₘ → M)) :=
+  fun (γ, m) ↦ Matrix.of fun _ ue ↦
+    let (u, e) := finProdFinEquiv.symm ue
+    m u <• pow_e e γ
+
+end MaskPolynomial
+
+/--
+Construction 6.4.
+-/
+def s_b (σ : Fin (k + 1) → Fin (p dₘ dₛ) → R) (b : Fin (2 ^ k)) : Fin (p dₘ dₛ) → R :=
+  s_hat σ fun j ↦ ((finFunctionFinEquiv.symm b j : ℕ) : R)
+
+/--
+... whose randomness is interpreted as in Construciton 6.4.... (somewhat unnecessary)
+-/
+def interleavedEncoding' (Enc_C : (Fin ℓ → R) × (Fin (p dₘ dₛ + r) → R) → ι → «Σ»)
+                         (f : Fin (2 ^ k) → Fin ℓ → R)
+                         (σ : Fin (k + 1) → Fin (p dₘ dₛ) → R)
+                         (seed : Fin (2 ^ k) → Fin r → R) :
+                         ι → Fin (2 ^ k) → «Σ» :=
+  interleavedEncoding Enc_C f fun b ↦ Fin.append (s_b σ b) (seed b)
+
+section
+
+/-
+Definition(s) 5.7.
+-/
+
+def R_C_sl (Enc_C : (Fin ℓ → R) × (Fin r → R) → ι → «Σ»)
+           (sl : ⟨M{ℓ}|(St)) :
+           ((M × St) × (ι → «Σ»)) → (Fin ℓ → R) × (Fin r → R) → Prop :=
+  fun ((μ, st), y) (f, r) ↦ y = Enc_C (f, r) ∧ (sl st ⋆ᵥ f) 0 = μ
+
+def R_tilde_C_sl [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
+                 (Enc_C : (Fin ℓ → R) × (Fin r → R) → ι → «Σ»)
+                 (sl : ⟨M{ℓ}|(St))
+                 (δ : ℚ≥0) :
+                 ((M × St) × (ι → «Σ»)) → ((Fin ℓ → R) × (Fin r → R)) × (ι → «Σ») → Prop :=
+  fun (x, y) (w, y') ↦ δᵣ(y, y') ≤ δ ∧ R_C_sl Enc_C sl (x, y') w
+
+end
 
 end
 
