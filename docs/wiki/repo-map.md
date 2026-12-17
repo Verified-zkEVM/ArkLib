@@ -97,7 +97,9 @@ home_page/            site assets and assembled website root
   The zero-knowledge simulator lives in `Simulator.lean` and `Programming.lean`, with the
   hybrid proofs under `ZeroKnowledge/`. The public theorems are in `ZeroKnowledge.lean`.
   Their branchwise round and decoder conditions live in `Nondegeneracy.lean` and
-  `DecoderBias.lean`. The first hybrid uses the lazy permutation trace in
+  `DecoderBias.lean`. The auxiliary soundness hybrids and protocol-dependent DSFS query
+  and trace transformations live in `Soundness/`. The first zero-knowledge hybrid uses
+  the lazy permutation trace in
   `ArkLib/Security/PermutationProgramming/PermutationTrace.lean` (built on `Conditioning.lean`).
 - `ProofSystem/Sumcheck/` contains the interaction-layer Sumcheck, which states
   Sumcheck as one `Choreo` round per variable at CompPoly carriers, over any summand.
@@ -150,7 +152,8 @@ home_page/            site assets and assembled website root
   target when both handlers need lifting into a third monad. The lemmas `QueryImpl.add_lift_right`
   and `QueryImpl.add_lift_left` normalize the inferred lifts for existing sum lemmas.
   `DuplexSponge/` holds the ideal overwrite-duplex sponge and the hash and permutation oracles
-  shared by both DSFS compilers.
+  shared by both DSFS compilers. It also owns the protocol-independent trace index, BackTrack
+  and LookAhead scans, and pending rate cache.
   These modules import neither interaction layer. The `NARG.lean` and `ZeroKnowledge.lean` tests
   in `ArkLibTest/NonInteractiveArgument/` exercise this boundary, and
   `ArkLibTest/OracleReduction/NARG/Adapter.lean` tests the adapters.
