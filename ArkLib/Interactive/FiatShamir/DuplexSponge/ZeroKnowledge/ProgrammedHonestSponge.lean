@@ -51,7 +51,7 @@ def coinsForward (p : Equiv.Perm (CanonicalSpongeState U)) :
 def compileFixed (p : Equiv.Perm (CanonicalSpongeState U)) (protocol : ProtocolSpec)
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     (tr : Transcript protocol) (sponge : CanonicalDuplexSponge U) :
-    ProbComp (PermutationProgram U) :=
+    ProbComp (Option (PermutationProgram U)) :=
   simulateQ (coinsForward p) (compileTranscriptSponge protocol codec sampler tr sponge)
 
 /-- Record the fresh states answering challenge squeezes during the full honest walk. -/
@@ -122,70 +122,21 @@ omit [VCVCompatible U] in
 private theorem compileFixed_challenge (p : Equiv.Perm (CanonicalSpongeState U)) {C : Type}
     {rest : Unit → ProtocolSpec} (codec : Codec (.liftBind (.challenge C) rest) U)
     (sampler : ChallengeSampler (.liftBind (.challenge C) rest) codec)
-    (challenge : C) (tr : Transcript (rest ())) (sponge : CanonicalDuplexSponge U) :
+    (challenge : C) (tr : Transcript (rest ())) (sponge : CanonicalDuplexSponge U)
+    (hcursor : sponge.squeezePos = Fin.last (SpongeSize.R U)) :
     compileFixed p (.liftBind (.challenge C) rest) codec sampler ⟨challenge, tr⟩ sponge = (do
       let root : ChallengeNode plainRoles (.liftBind (.challenge C) rest) := ⟨.inl (), rfl⟩
       let encoded ← sampler.sample root challenge
       let output ← programBlocks (codec.challengeSize root) sponge encoded.val
-      let following ← compileFixed p (rest ()) (codec.child ()) (sampler.child ()) tr output.sponge
-      pure (output.program ++ following)) := by
-  simp [compileFixed, compileTranscriptSponge, coinsForward, QueryImpl.simulateQ_add_liftM_left]
-
-omit [VCVCompatible U] in
-/-- Interleaved simulation and honest interaction followed by compilation have the same law. -/
-theorem simulatedSponge_evalDistEq (impl : QueryImpl (unifSpec + ambient) ProbComp)
-    (p : Equiv.Perm (CanonicalSpongeState U)) :
-    (protocol : ProtocolSpec) → (codec : Codec protocol U) →
-    (sampler : ChallengeSampler protocol codec) →
-    {ProverOut : Transcript protocol → Type} →
-    (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut) →
-    (draw : (c : ChallengeNode plainRoles protocol) →
-      ProbComp (challengeSpec plainRoles protocol c)) →
-    (sponge : CanonicalDuplexSponge U) →
-    simulatedSponge impl p protocol codec sampler prover draw sponge =ᵈ (do
-      let tr ← interact impl protocol prover draw
-      let program ← compileFixed p protocol codec sampler tr sponge
-      pure (tr.path, program))
-  | .pure u, codec, sampler, _, prover, draw, sponge => by
-    cases u
-    have h : compileFixed p ProtocolSpec.done codec sampler ⟨⟩ sponge = pure [] := rfl
-    simp only [simulatedSponge, interact, bind_assoc, LawfulMonad.pure_bind, h]
-    exact EvalDistEq.rfl
-  | .liftBind (.message X) rest, codec, sampler, _, prover, draw, sponge => by
-    simp only [interact, simulatedSponge, compileFixed_message, bind_assoc, LawfulMonad.pure_bind]
-    refine EvalDistEq.bind_right _ fun step => ?_
-    refine EvalDistEq.trans ?_ (OracleComp.EvalDistEq.bind_bind_swap _ _ _).symm
-    refine EvalDistEq.bind_right _ fun next => ?_
-    have h := (simulatedSponge_evalDistEq impl p (rest step.1) (codec.child step.1)
-      (sampler.child step.1) step.2 (fun c => draw ⟨.inr ⟨step.1, c.val⟩, c.property⟩)
-      next).bind_left (fun r =>
-      (pure ((⟨step.1, r.1⟩ : Path (ProtocolSpec.message X rest)), r.2) : ProbComp _))
-    simp only [bind_assoc, LawfulMonad.pure_bind] at h
-    exact h
-  | .liftBind (.challenge C) rest, codec, sampler, _, prover, draw, sponge => by
-    simp only [interact, simulatedSponge, bind_assoc, LawfulMonad.pure_bind]
-    refine EvalDistEq.bind_right _ fun continuations => ?_
-    refine EvalDistEq.bind_right _ fun challenge => ?_
-    simp only [compileFixed_challenge (rest := rest) p codec sampler challenge, bind_assoc]
-    refine EvalDistEq.trans ?_ (OracleComp.EvalDistEq.bind_bind_swap _ _ _).symm
-    refine EvalDistEq.bind_right _ fun encoded => ?_
-    refine EvalDistEq.trans ?_ (OracleComp.EvalDistEq.bind_bind_swap _ _ _).symm
-    refine EvalDistEq.bind_right _ fun output => ?_
-    have h := (simulatedSponge_evalDistEq impl p (rest ()) (codec.child ()) (sampler.child ())
-      (continuations challenge) (fun c => draw ⟨.inr ⟨(), c.val⟩, c.property⟩)
-      output.sponge).bind_left
-      (fun r => (pure ((⟨⟨⟩, r.1⟩ : Path (.liftBind (.challenge C) rest : ProtocolSpec)),
-        output.program ++ r.2) : ProbComp _))
-    simp only [bind_assoc, LawfulMonad.pure_bind] at h
-    exact h
-
-end Sponge
-
-section Bias
-
-variable {U : Type} [SpongeUnit U] [SpongeSize U] [VCVCompatible U] [FinEnum U] [Nonempty U]
-
-noncomputable local instance : SampleableType U := SampleableType.ofFintype _
+      let some following ← compileFixed p (rest ()) (codec.child ()) (sampler.child ()) tr
+        output.sponge | pure none
+      pure (some (output.program ++ following))) := by
+  simp only [compileFixed, compileTranscriptSponge, coinsForward, hcursor, ne_eq, not_true_eq_false,
+    and_false, ↓reduceIte, simulateQ_bind, QueryImpl.simulateQ_add_liftM_left, simulateQ_id']
+  refine bind_congr fun encoded => ?_
+  refine bind_congr fun output => ?_
+  refine bind_congr fun x => ?_
+  cases x <;> rfl
 
 omit [VCVCompatible U] [FinEnum U] [Nonempty U] in
 /-- Absorption leaves the squeeze cursor exhausted when the input is nonempty or the cursor
@@ -206,6 +157,97 @@ theorem absorb_squeezePos (p : Equiv.Perm (CanonicalSpongeState U)) :
       obtain ⟨_, _, hx⟩ := hx
       exact absorb_squeezePos p xs _ (Or.inr rfl) x hx
     · exact absorb_squeezePos p xs _ (Or.inr rfl) x hx
+
+omit [VCVCompatible U] in
+/-- Interleaved simulation and honest interaction followed by compilation have the same law
+whenever the protocol is nondegenerate and starts with an exhausted squeeze cursor at any
+leading challenge. -/
+theorem simulatedSponge_evalDistEq (impl : QueryImpl (unifSpec + ambient) ProbComp)
+    (p : Equiv.Perm (CanonicalSpongeState U)) :
+    (protocol : ProtocolSpec) → (codec : Codec protocol U) →
+    (sampler : ChallengeSampler protocol codec) →
+    {ProverOut : Transcript protocol → Type} →
+    (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut) →
+    (draw : (c : ChallengeNode plainRoles protocol) →
+      ProbComp (challengeSpec plainRoles protocol c)) →
+    (sponge : CanonicalDuplexSponge U) →
+    alternatingSchedule protocol →
+    (∀ node : MessageNode protocol, 0 < codec.messageSize node) →
+    (startsWithChallenge protocol → sponge.squeezePos = Fin.last (SpongeSize.R U)) →
+    some <$> simulatedSponge impl p protocol codec sampler prover draw sponge =ᵈ (do
+      let tr ← interact impl protocol prover draw
+      let some program ← compileFixed p protocol codec sampler tr sponge | pure none
+      pure (some (tr.path, program)))
+  | .pure u, codec, sampler, _, prover, draw, sponge, _, _, _ => by
+    cases u
+    have h : compileFixed p ProtocolSpec.done codec sampler ⟨⟩ sponge = pure (some []) := rfl
+    simp only [simulatedSponge, interact, _root_.map_bind, LawfulApplicative.map_pure, bind_assoc,
+      LawfulMonad.pure_bind, h]
+    exact EvalDistEq.rfl
+  | .liftBind (.message X) rest, codec, sampler, _, prover, draw, sponge, halt, hpos, _ => by
+    simp only [interact, simulatedSponge, compileFixed_message, _root_.map_bind,
+      LawfulApplicative.map_pure, bind_assoc, LawfulMonad.pure_bind]
+    refine EvalDistEq.bind_right _ fun step => ?_
+    refine EvalDistEq.trans ?_ (OracleComp.EvalDistEq.bind_bind_swap _ _ _).symm
+    rw [evalDistEq_iff_evalDist_eq]
+    refine @OracleComp.evalDist_bind_congr_of_support _ _ _ _ ⊤ _ _ _ _ _ fun next hnext => ?_
+    have hne : (codec.encode ⟨.inl (), rfl⟩ step.1).toList ≠ [] := by
+      intro hnil
+      have hlen := congrArg List.length hnil
+      simp only [Vector.length_toList, List.length_nil] at hlen
+      have hlt : 0 < codec.messageSize ⟨.inl (), rfl⟩ := hpos ⟨.inl (), rfl⟩
+      omega
+    have hnextPos : next.squeezePos = Fin.last (SpongeSize.R U) :=
+      absorb_squeezePos p _ sponge (Or.inl hne) next hnext
+    have h := (simulatedSponge_evalDistEq impl p (rest step.1) (codec.child step.1)
+      (sampler.child step.1) step.2 (fun c => draw ⟨.inr ⟨step.1, c.val⟩, c.property⟩)
+      next (halt step.1).2 (fun node => hpos ⟨.inr ⟨step.1, node.1⟩, node.2⟩)
+      (fun _ => hnextPos)).bind_left
+      (fun r => (pure (Option.map (fun r => ((⟨step.1, r.1⟩ : Path (ProtocolSpec.message X rest)),
+        r.2)) r) : ProbComp _))
+    refine Eq.trans ?_ (Eq.trans (evalDistEq_iff_evalDist_eq.mp h) ?_)
+    · exact congrArg (fun m => @evalDist _ _ _ ⊤ m)
+        (by simp only [bind_map_left, Option.map_some])
+    · exact congrArg (fun m => @evalDist _ _ _ ⊤ m) (by
+        simp only [bind_assoc]
+        refine bind_congr fun tr => bind_congr fun x => ?_
+        cases x <;> rfl)
+  | .liftBind (.challenge C) rest, codec, sampler, _, prover, draw, sponge, halt, hpos,
+      hcursor => by
+    simp only [interact, simulatedSponge, _root_.map_bind, LawfulApplicative.map_pure, bind_assoc,
+      LawfulMonad.pure_bind]
+    refine EvalDistEq.bind_right _ fun continuations => ?_
+    refine EvalDistEq.bind_right _ fun challenge => ?_
+    simp only [compileFixed_challenge (rest := rest) p codec sampler challenge _ sponge
+      (hcursor trivial), bind_assoc]
+    refine EvalDistEq.trans ?_ (OracleComp.EvalDistEq.bind_bind_swap _ _ _).symm
+    refine EvalDistEq.bind_right _ fun encoded => ?_
+    refine EvalDistEq.trans ?_ (OracleComp.EvalDistEq.bind_bind_swap _ _ _).symm
+    refine EvalDistEq.bind_right _ fun output => ?_
+    have h := (simulatedSponge_evalDistEq impl p (rest ()) (codec.child ()) (sampler.child ())
+      (continuations challenge) (fun c => draw ⟨.inr ⟨(), c.val⟩, c.property⟩)
+      output.sponge halt.2 (fun node => hpos ⟨.inr ⟨(), node.1⟩, node.2⟩)
+      (fun hstart => (halt.1 hstart).elim)).bind_left
+      (fun r => (pure (Option.map (fun r =>
+        ((⟨⟨⟩, r.1⟩ : Path (.liftBind (.challenge C) rest : ProtocolSpec)),
+          output.program ++ r.2)) r) : ProbComp _))
+    rw [evalDistEq_iff_evalDist_eq]
+    refine Eq.trans ?_ (Eq.trans (evalDistEq_iff_evalDist_eq.mp h) ?_)
+    · exact congrArg (fun m => @evalDist _ _ _ ⊤ m)
+        (by simp only [bind_map_left, Option.map_some])
+    · exact congrArg (fun m => @evalDist _ _ _ ⊤ m) (by
+        simp only [bind_assoc]
+        refine bind_congr fun tr => bind_congr fun x => ?_
+        cases x <;> simp only [LawfulMonad.pure_bind, Option.map_none, Option.map_some]
+        rfl)
+
+end Sponge
+
+section Bias
+
+variable {U : Type} [SpongeUnit U] [SpongeSize U] [VCVCompatible U] [FinEnum U] [Nonempty U]
+
+noncomputable local instance : SampleableType U := SampleableType.ofFintype _
 
 /-- A uniformly sampled preimage of a challenge under the decoder. Noncomputable through
 `UniformPreimage.sampleUniformPreimage`; the simulator uses the executable

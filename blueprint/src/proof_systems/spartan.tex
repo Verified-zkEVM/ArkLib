@@ -123,9 +123,9 @@ round-by-round error charged to each challenge of that line, where $q = |\mathbb
 \end{theorem}
 
 \begin{theorem}[Soundness]
-    \label{thm:spartan_soundness}
+    \label{thm:spartan_nonAdaptiveSoundness}
     \lean{Spartan.totalError, Spartan.error_ledger, Spartan.sum_spartanError_le,
-      Spartan.spartan_soundness, Interactive.Choreo.soundness_of_rbrSoundness_le}
+      Spartan.spartan_nonAdaptiveSoundness, Interactive.Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le}
     \leanok
     \uses{thm:spartan_rbr}
     Along every path of the protocol the per-challenge errors sum to at most
@@ -137,14 +137,14 @@ round-by-round error charged to each challenge of that line, where $q = |\mathbb
     error $(4\ell_m + 2\ell_n + 1)/q$ for the instances that have no satisfying witness. The
     soundness game draws a fresh uniform challenge at every challenge node
     (\texttt{.ofStateless}). The proof applies the interaction-layer theorem
-    \texttt{Interactive.Choreo.soundness\_of\_rbrSoundness\_le}: if a verifier is round-by-round
+    \texttt{Interactive.Choreo.nonAdaptiveSoundness\_of\_rbrSoundnessUsing\_le}: if a verifier is round-by-round
     sound and the errors along every path sum to at most $E$, it is sound with error $E$.
 \end{theorem}
 
 \begin{theorem}[Knowledge soundness]
     \label{thm:spartan_knowledge_soundness}
-    \lean{Spartan.spartanStraightLineExtractor, Spartan.spartan_knowledgeSoundness,
-      Interactive.OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness}
+    \lean{Spartan.spartanStraightLineExtractor, Spartan.spartan_nonAdaptiveKnowledgeSoundness,
+      Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing}
     \leanok
     \uses{thm:spartan_rbr}
     Under the assumptions of Theorem~\ref{thm:spartan_rbr}, the Spartan verifier is knowledge
@@ -159,7 +159,7 @@ round-by-round error charged to each challenge of that line, where $q = |\mathbb
     probability at most the error. A decoder that returns an output witness on every accepted run
     gives the bound on every accepting run whose first-message table does not satisfy the
     instance. The proof applies the interaction-layer theorem
-    \texttt{Interactive.OracleVerifier.classicalKnowledgeSoundnessWith\_of\_rbrKnowledgeSoundness}
+    \texttt{Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWith\_of\_rbrKnowledgeSoundnessUsing}
     to the knowledge state function of Theorem~\ref{thm:spartan_rbr}, whose extractor returns
-    this witness table, and bounds the path sums as in Theorem~\ref{thm:spartan_soundness}.
+    this witness table, and bounds the path sums as in Theorem~\ref{thm:spartan_nonAdaptiveSoundness}.
 \end{theorem}

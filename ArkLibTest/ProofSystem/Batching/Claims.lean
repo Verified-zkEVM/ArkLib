@@ -163,7 +163,6 @@ example :
     (oracleVerifier (combineClaims (Stmt := fun _ => Unit) (B := ValuesOracle)
       (powerBatchGenerator F 3))).rbrSoundness
       (claimsLanguage value) (combinedLanguage value)
-      ⟨uniformDraw (combineClaimsProtocolSpec F)⟩
       (fun _ => ENNReal.ofReal (cappedError ((3 - 1 : ℕ) / Fintype.card F : ℝ≥0))) :=
   combineClaims_rbrSoundness_of_isZeroEvading value _
     (isZeroEvadingGenerator_powerBatchGenerator 3)
@@ -174,7 +173,7 @@ example :
     (oracleVerifier (combineClaims (Stmt := fun _ => Unit) (B := ValuesOracle)
       (independentGenerator (Fin 3) F))).rbrSoundness
       (claimsLanguage value) (combinedLanguage value)
-      ⟨uniformDraw (combineClaimsProtocolSpec (Fin 3 → F))⟩ (fun _ => 1 / Fintype.card F) :=
+      (fun _ => 1 / Fintype.card F) :=
   combineClaims_rbrSoundness value _ fun v hv =>
     (prob_dotProduct_independentGenerator_eq_zero v hv).le
 

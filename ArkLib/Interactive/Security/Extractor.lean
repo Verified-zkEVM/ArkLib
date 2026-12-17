@@ -37,8 +37,8 @@ oracles.
 * **`Extractor.TranscriptOnly`** is the same without the two logs.
 * **`extractionGame`** runs the verifier with logging (`Verifier.runWithLog`). After acceptance
   it decodes the prover's witness and passes it to the extractor when decoding succeeds.
-* **`classicalStraightLine`** and **`classicalTranscriptOnly`** use `ofFamily` with cost `0`.
-  `classicalStraightLine_marginal_tagged` shows that the extraction experiment preserves the
+* **`nonAdaptiveStraightLine`** and **`nonAdaptiveTranscriptOnly`** use `ofFamily` with cost `0`.
+  `nonAdaptiveStraightLine_marginal_tagged` shows that the extraction experiment preserves the
   model's joint distribution because the extractor runs after the statement and outcome are fixed.
 
 For an oracle verifier, straight-line extraction (`Extractor.OracleStraightLine`) receives the
@@ -411,11 +411,11 @@ theorem mem_support_extractionGame {ι κ : Type} {StmtIn : Type} {ambient : Ora
         cases Option.some.inj (hread.symm.trans hw)
         exact ⟨proveLog, verifyLog, he⟩⟩
 
-/-- The tagged interface for classical straight-line extraction. Each adversary selects
-a fixed statement. The experiment runs `extractionGame` with the classical model's oracle.
+/-- The tagged interface for non-adaptive straight-line extraction. Each adversary selects
+a fixed statement. The experiment runs `extractionGame` with the non-adaptive model's oracle.
 The extractor resumes from the joint oracle state, including updates from challenge queries.
 It can draw private coins and query the world. The interface assigns cost `0`. -/
-noncomputable def classicalStraightLine {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+noncomputable def nonAdaptiveStraightLine {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
     {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
@@ -431,15 +431,15 @@ noncomputable def classicalStraightLine {ι κ : Type} {StmtIn : Type} {ambient 
       first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    ExtractionInterface (V.classicalModel (ProverOut := ProverOut) oracle embedding lawful
+    ExtractionInterface (V.nonAdaptiveModel (ProverOut := ProverOut) oracle embedding lawful
       injective) WitIn :=
   ExtractionInterface.ofFamily (Extractor.StraightLine ambient protocol StmtIn WitIn WitOut)
     (fun E stmt adv =>
       letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
       𝒟[oracle.experiment (extractionGame V D.reader E stmt adv embedding)]) (fun _ _ _ => 0)
 
-/-- The tagged classical interface for straight-line extractors that ignore the logs. -/
-noncomputable def classicalTranscriptOnly {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+/-- The tagged non-adaptive interface for straight-line extractors that ignore the logs. -/
+noncomputable def nonAdaptiveTranscriptOnly {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
     {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
@@ -455,7 +455,7 @@ noncomputable def classicalTranscriptOnly {ι κ : Type} {StmtIn : Type} {ambien
       first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    ExtractionInterface (V.classicalModel (ProverOut := ProverOut) oracle embedding lawful
+    ExtractionInterface (V.nonAdaptiveModel (ProverOut := ProverOut) oracle embedding lawful
       injective) WitIn :=
   ExtractionInterface.ofFamily (Extractor.TranscriptOnly ambient protocol StmtIn WitIn WitOut)
     (fun E stmt adv =>
@@ -476,9 +476,9 @@ theorem run'_bind_map_const {ι σ α γ : Type} {β : α → Type} {spec : Orac
   refine EvalDistEq.bind_right (m := ProbComp) _ fun z => ?_
   exact EvalDistEq.map_const ((simulateQ H (K z.1)).run z.2) (f z.1)
 
-/-- At a fixed statement, the classical straight-line experiment gives the verifier's run as
+/-- At a fixed statement, the non-adaptive straight-line experiment gives the verifier's run as
 its outcome marginal. The extractor queries the ambient oracle only after the outcome is fixed. -/
-theorem classicalStraightLine_marginal {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+theorem nonAdaptiveStraightLine_marginal {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
     {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
@@ -521,9 +521,9 @@ theorem classicalStraightLine_marginal {ι κ : Type} {StmtIn : Type} {ambient :
   simp only [Verifier.runWithCoins, Verifier.liftWorld_self]
   exact EvalDistEq.refl _
 
-/-- At a fixed statement, the classical transcript-only experiment gives the verifier's run
+/-- At a fixed statement, the non-adaptive transcript-only experiment gives the verifier's run
 as its outcome marginal. -/
-theorem classicalTranscriptOnly_marginal {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+theorem nonAdaptiveTranscriptOnly_marginal {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
     {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
@@ -541,11 +541,12 @@ theorem classicalTranscriptOnly_marginal {ι κ : Type} {StmtIn : Type} {ambient
     (𝒟[oracle.experiment
       (extractionGame V readOut E.withLogs stmt adv embedding)]).map Prod.fst =
         𝒟[oracle.experiment (V.runWithCoins stmt adv embedding)] :=
-  classicalStraightLine_marginal WitIn V oracle readOut E.withLogs stmt adv embedding
+  nonAdaptiveStraightLine_marginal WitIn V oracle readOut E.withLogs stmt adv embedding
 
-/-- The classical straight-line extraction experiment preserves the tagged adversary's joint
+/-- The non-adaptive straight-line extraction experiment preserves the tagged adversary's joint
 distribution of the statement and outcome. -/
-theorem classicalStraightLine_marginal_tagged {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+theorem nonAdaptiveStraightLine_marginal_tagged {ι κ : Type} {StmtIn : Type}
+    {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
     {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
@@ -564,16 +565,16 @@ theorem classicalStraightLine_marginal_tagged {ι κ : Type} {StmtIn : Type} {am
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     @Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
-      ((classicalStraightLine WitIn V oracle D embedding lawful injective).experiment E adv) =
-        (V.classicalModel oracle embedding lawful injective).outcome adv := by
+      ((nonAdaptiveStraightLine WitIn V oracle D embedding lawful injective).experiment E adv) =
+        (V.nonAdaptiveModel oracle embedding lawful injective).outcome adv := by
   rcases adv with ⟨stmt, p⟩
-  simpa only [classicalStraightLine, Verifier.classicalModel,
+  simpa only [nonAdaptiveStraightLine, Verifier.nonAdaptiveModel,
     ExtractionInterface.ofFamily_marginal_iff] using
-    classicalStraightLine_marginal WitIn V oracle D.reader E stmt p embedding
+    nonAdaptiveStraightLine_marginal WitIn V oracle D.reader E stmt p embedding
 
-/-- The classical transcript-only extraction experiment preserves the tagged adversary's joint
+/-- The non-adaptive transcript-only extraction experiment preserves the tagged adversary's joint
 distribution of the statement and outcome. -/
-theorem classicalTranscriptOnly_marginal_tagged {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec
+theorem nonAdaptiveTranscriptOnly_marginal_tagged {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec
     ι}
     {verifierSpec : OracleSpec κ}
     {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
@@ -593,9 +594,9 @@ theorem classicalTranscriptOnly_marginal_tagged {ι κ : Type} {StmtIn : Type} {
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     @Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
-      ((classicalTranscriptOnly WitIn V oracle D embedding lawful injective).experiment E adv) =
-        (V.classicalModel oracle embedding lawful injective).outcome adv :=
-  classicalStraightLine_marginal_tagged WitIn V oracle D E.withLogs adv
+      ((nonAdaptiveTranscriptOnly WitIn V oracle D embedding lawful injective).experiment E adv) =
+        (V.nonAdaptiveModel oracle embedding lawful injective).outcome adv :=
+  nonAdaptiveStraightLine_marginal_tagged WitIn V oracle D E.withLogs adv
     embedding lawful injective
 
 /-- Logging every query of a routed program, then keeping the ambient entries, is the same as
@@ -761,17 +762,17 @@ def extractionGame (V : OracleVerifier protocol StmtIn StmtOut inputOracles outp
         OracleComp.liftComp (E stmt obs.1 out).run
           (unifSpec + challengeSpec oracleRoles protocol)))
 
-/-- The tagged interface for classical oracle straight-line extraction. The experiment runs
+/-- The tagged interface for non-adaptive oracle straight-line extraction. The experiment runs
 `OracleVerifier.extractionGame` with the adversary's statement and input oracle data, and `oracle`
 answers the challenge queries. The extractor can draw private coins. The interface assigns cost
 `0`. -/
-noncomputable def classicalStraightLine (WitIn : Type)
+noncomputable def nonAdaptiveStraightLine (WitIn : Type)
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     {DecodedWit : Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       (Output StmtOut outputOracles) DecodedWit) :
-    ExtractionInterface (V.classicalModel (ProverOut := ProverOut) oracle) WitIn :=
+    ExtractionInterface (V.nonAdaptiveModel (ProverOut := ProverOut) oracle) WitIn :=
   ExtractionInterface.ofFamily (Extractor.OracleStraightLine protocol
       (StmtIn × inputOracles.Data) WitIn WitOut)
     (fun E stmt adv =>
@@ -779,9 +780,9 @@ noncomputable def classicalStraightLine (WitIn : Type)
         (OracleVerifier.Output StmtOut outputOracles) × Option WitIn) := ⊤
       𝒟[oracle.experiment (V.extractionGame D.reader E stmt adv)]) (fun _ _ _ => 0)
 
-/-- At a fixed statement and input oracle data, the classical straight-line oracle experiment
+/-- At a fixed statement and input oracle data, the non-adaptive straight-line oracle experiment
 gives the verifier's run as its outcome marginal. -/
-theorem classicalStraightLine_marginal (WitIn : Type)
+theorem nonAdaptiveStraightLine_marginal (WitIn : Type)
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
@@ -823,9 +824,9 @@ theorem classicalStraightLine_marginal (WitIn : Type)
   have hid : (id <$> V.run stmt.1 stmt.2 adv) = V.run stmt.1 stmt.2 adv := LawfulFunctor.id_map _
   rw [hid]
 
-/-- The classical straight-line oracle extraction experiment preserves the tagged adversary's
+/-- The non-adaptive straight-line oracle extraction experiment preserves the tagged adversary's
 joint distribution of the statement, input oracle data, and outcome. -/
-theorem classicalStraightLine_marginal_tagged (WitIn : Type)
+theorem nonAdaptiveStraightLine_marginal_tagged (WitIn : Type)
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     {DecodedWit : Type}
@@ -834,11 +835,11 @@ theorem classicalStraightLine_marginal_tagged (WitIn : Type)
     (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
     (adv : Σ _ : StmtIn × inputOracles.Data, OracleProverStrategy unifSpec protocol ProverOut) :
     @Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
-      ((V.classicalStraightLine WitIn oracle D).experiment E adv) =
-        (V.classicalModel oracle).outcome adv := by
+      ((V.nonAdaptiveStraightLine WitIn oracle D).experiment E adv) =
+        (V.nonAdaptiveModel oracle).outcome adv := by
   rcases adv with ⟨stmt, p⟩
-  simpa only [classicalStraightLine, classicalModel, ExtractionInterface.ofFamily_marginal_iff]
-    using V.classicalStraightLine_marginal WitIn oracle D.reader E stmt p
+  simpa only [nonAdaptiveStraightLine, nonAdaptiveModel, ExtractionInterface.ofFamily_marginal_iff]
+    using V.nonAdaptiveStraightLine_marginal WitIn oracle D.reader E stmt p
 
 end OracleVerifier
 

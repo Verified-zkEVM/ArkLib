@@ -17,12 +17,13 @@ bad events (`BadEventTree`). This module derives ordinary soundness from the sam
 states both results for the verifiers of `Choreo` scripts.
 
 Ordinary soundness follows from round-by-round soundness by the union bound
-(`Verifier.soundness_of_rbrSoundness`, `OracleVerifier.soundness_of_rbrSoundness`). The error is the
-supremum, over the paths of the protocol spec, of the sum of the errors of the challenge nodes on
-the path. The supremum need not be attained by any path. A challenge node records the public
-messages before it, so two paths can meet the same sequence of challenges at different nodes with
-different errors. If every path meets the same sequence of challenges and the errors give the `i`-th
-challenge the same budget on every path, the error is the sum of these budgets.
+(`Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`,
+`OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`). The error is the supremum, over the
+paths of the protocol spec, of the sum of the errors of the challenge nodes on the path. The
+supremum need not be attained by any path. A challenge node records the public messages before it,
+so two paths can meet the same sequence of challenges at different nodes with different errors. If
+every path meets the same sequence of challenges and the errors give the `i`-th challenge the same
+budget on every path, the error is the sum of these budgets.
 
 For a script `s`, the acceptance of `Choreo.verifier s` and `Choreo.oracleVerifier s` is a statement
 about `Choreo.eval`: every check of the script holds and the output lies in the output language
@@ -32,12 +33,13 @@ in the output language, a bad event has occurred.
 
 ## Main statements
 
-* `Verifier.soundness_of_badEvents`, `OracleVerifier.soundness_of_badEvents`: bounded bad events,
-  one of which occurs on every accepted transcript, give soundness.
-* `Choreo.verifier_rbrSoundness_of_badEvents`, `Choreo.oracleVerifier_rbrSoundness_of_badEvents`:
-  round-by-round soundness of the verifier of a script.
-* `Choreo.verifier_soundness_of_badEvents`, `Choreo.oracleVerifier_soundness_of_badEvents`:
-  soundness of the verifier of a script.
+* `Verifier.nonAdaptiveSoundness_of_badEvents`, `OracleVerifier.nonAdaptiveSoundness_of_badEvents`:
+  bounded bad events, one of which occurs on every accepted transcript, give soundness.
+* `Choreo.verifier_rbrSoundnessUsing_of_badEvents`,
+  `Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents`: round-by-round soundness of the verifier
+  of a script.
+* `Choreo.verifier_nonAdaptiveSoundness_of_badEvents`,
+  `Choreo.oracleVerifier_nonAdaptiveSoundness_of_badEvents`: soundness of the verifier of a script.
 -/
 @[expose] public section
 
@@ -54,7 +56,8 @@ open scoped ENNReal
 transcript that `V` accepts with an output in `outputLanguage`. Then `V` is sound against the world
 `world` with challenges drawn by `draw`. The error is the supremum, over paths of the protocol spec,
 of the sum of `ε` over the challenge nodes on the path. -/
-theorem Verifier.soundness_of_badEvents {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+theorem Verifier.nonAdaptiveSoundness_of_badEvents {ι : Type} {StmtIn : Type}
+    {ambient : OracleSpec ι}
     {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
@@ -65,10 +68,10 @@ theorem Verifier.soundness_of_badEvents {ι : Type} {StmtIn : Type} {ambient : O
     (hbound : ∀ stmt ∉ inputLanguage, (bad stmt).Bounded draw ε)
     (hterminal : ∀ stmt ∉ inputLanguage, ∀ tr,
       V.validAcceptance world.impl stmt tr outputLanguage → (bad stmt).Occurs tr) :
-    V.soundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+    V.nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) :=
-  Verifier.soundness_of_rbrSoundness
-    (V.rbrSoundness_of_badEvents world.impl inputLanguage outputLanguage draw ε bad hbound
+  Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing
+    (V.rbrSoundnessUsing_of_badEvents world.impl inputLanguage outputLanguage draw ε bad hbound
       hterminal)
 
 /-- **Bad events give soundness of an oracle verifier.** Suppose that, for every input outside
@@ -76,7 +79,7 @@ theorem Verifier.soundness_of_badEvents {ι : Type} {StmtIn : Type} {ambient : O
 transcript that `V` accepts with an output in `outputLanguage`. Then `V` is sound with challenges
 drawn by `draw`. The error is the supremum, over paths of the protocol spec, of the sum of `ε` over
 the challenge nodes on the path. -/
-theorem OracleVerifier.soundness_of_badEvents {protocol : OracleProtocolSpec}
+theorem OracleVerifier.nonAdaptiveSoundness_of_badEvents {protocol : OracleProtocolSpec}
     {StmtIn StmtOut : Type} {In Out : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
     (inputLanguage : Set (StmtIn × In.Data))
@@ -87,10 +90,10 @@ theorem OracleVerifier.soundness_of_badEvents {protocol : OracleProtocolSpec}
     (hbound : ∀ x ∉ inputLanguage, (bad x).Bounded draw ε)
     (hterminal : ∀ x ∉ inputLanguage, ∀ tr,
       V.validAcceptance x tr outputLanguage → (bad x).Occurs tr) :
-    V.soundness (.ofStateless draw) inputLanguage outputLanguage
+    V.nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) :=
-  OracleVerifier.soundness_of_rbrSoundness
-    (V.rbrSoundness_of_badEvents inputLanguage outputLanguage draw ε bad hbound hterminal)
+  OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing
+    (V.rbrSoundnessUsing_of_badEvents inputLanguage outputLanguage draw ε bad hbound hterminal)
 
 /-! ### The verifiers of `Choreo` scripts -/
 
@@ -100,7 +103,7 @@ namespace Choreo
 for every statement outside `inputLanguage`, the bad events `bad stmt` are bounded by `ε`, and that
 a bad event occurs on every transcript on which every check of the script holds and the output lies
 in `outputLanguage`. Then `Choreo.verifier s` is round-by-round sound with errors `ε`. -/
-theorem verifier_rbrSoundness_of_badEvents {σ : Type} [Nonempty σ]
+theorem verifier_rbrSoundnessUsing_of_badEvents {σ : Type} [Nonempty σ]
     {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p)
     (impl : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) (StateT σ ProbComp))
@@ -112,17 +115,17 @@ theorem verifier_rbrSoundness_of_badEvents {σ : Type} [Nonempty σ]
     (hterminal : ∀ stmt ∉ inputLanguage, ∀ tr,
       (∀ chk ∈ ((s stmt).eval () tr).1, chk.holds = true) →
       ((s stmt).eval () tr).2.1 ∈ outputLanguage → (bad stmt).Occurs tr) :
-    (verifier s).rbrSoundness impl inputLanguage outputLanguage draw ε :=
-  Verifier.rbrSoundness_of_badEvents _ impl inputLanguage outputLanguage draw ε bad hbound
+    (verifier s).rbrSoundnessUsing impl inputLanguage outputLanguage draw ε :=
+  Verifier.rbrSoundnessUsing_of_badEvents _ impl inputLanguage outputLanguage draw ε bad hbound
     fun stmt hstmt tr hacc =>
       have hiff := verifier_validAcceptance_iff s impl stmt tr outputLanguage
       hterminal stmt hstmt tr (hiff.1 hacc).1 (hiff.1 hacc).2
 
 /-- **Bad events give soundness of the verifier of a plain script.** Under the hypotheses of
-`Choreo.verifier_rbrSoundness_of_badEvents`, `Choreo.verifier s` is sound against the world `world`
-with challenges drawn by `draw`. The error is the supremum, over paths of the protocol spec, of the
-sum of `ε` over the challenge nodes on the path. -/
-theorem verifier_soundness_of_badEvents {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
+`Choreo.verifier_rbrSoundnessUsing_of_badEvents`, `Choreo.verifier s` is sound against the world
+`world` with challenges drawn by `draw`. The error is the supremum, over paths of the protocol spec,
+of the sum of `ε` over the challenge nodes on the path. -/
+theorem verifier_nonAdaptiveSoundness_of_badEvents {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p)
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
@@ -133,10 +136,10 @@ theorem verifier_soundness_of_badEvents {StmtIn P Q StmtOut : Type} {p : Protoco
     (hterminal : ∀ stmt ∉ inputLanguage, ∀ tr,
       (∀ chk ∈ ((s stmt).eval () tr).1, chk.holds = true) →
       ((s stmt).eval () tr).2.1 ∈ outputLanguage → (bad stmt).Occurs tr) :
-    (verifier s).soundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+    (verifier s).nonAdaptiveSoundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
       (⨆ path : Path p, ∑ c ∈ challengeNodesOn plainRoles p path, ε c) :=
-  Verifier.soundness_of_rbrSoundness
-    (verifier_rbrSoundness_of_badEvents s world.impl inputLanguage outputLanguage draw ε bad
+  Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing
+    (verifier_rbrSoundnessUsing_of_badEvents s world.impl inputLanguage outputLanguage draw ε bad
       hbound hterminal)
 
 /-- **Bad events give round-by-round soundness of the oracle verifier of a script.** Suppose that,
@@ -144,7 +147,7 @@ for every input `x` (statement and input oracle data) outside `inputLanguage`, t
 `bad x` are bounded by `ε`, and that a bad event occurs on every transcript on which every check of
 the script holds and the output statement and output oracle data lie in `outputLanguage`. Then
 `Choreo.oracleVerifier s` is round-by-round sound with errors `ε`. -/
-theorem oracleVerifier_rbrSoundness_of_badEvents {In Out : OracleBundle}
+theorem oracleVerifier_rbrSoundnessUsing_of_badEvents {In Out : OracleBundle}
     {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (inputLanguage : Set (StmtIn × In.Data))
@@ -157,17 +160,17 @@ theorem oracleVerifier_rbrSoundness_of_badEvents {In Out : OracleBundle}
       (∀ chk ∈ ((s x.1).eval x.2 tr).1, chk.holds = true) →
       (((s x.1).eval x.2 tr).2.1, ((s x.1).eval x.2 tr).2.2) ∈ outputLanguage →
       (bad x).Occurs tr) :
-    (oracleVerifier s).rbrSoundness inputLanguage outputLanguage draw ε :=
-  OracleVerifier.rbrSoundness_of_badEvents _ inputLanguage outputLanguage draw ε bad hbound
+    (oracleVerifier s).rbrSoundnessUsing inputLanguage outputLanguage draw ε :=
+  OracleVerifier.rbrSoundnessUsing_of_badEvents _ inputLanguage outputLanguage draw ε bad hbound
     fun x hx tr hacc =>
       have hiff := oracleVerifier_validAcceptance_iff s x.1 x.2 tr outputLanguage
       hterminal x hx tr (hiff.1 hacc).1 (hiff.1 hacc).2
 
 /-- **Bad events give soundness of the oracle verifier of a script.** Under the hypotheses of
-`Choreo.oracleVerifier_rbrSoundness_of_badEvents`, `Choreo.oracleVerifier s` is sound with
+`Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents`, `Choreo.oracleVerifier s` is sound with
 challenges drawn by `draw`. The error is the supremum, over paths of the protocol spec, of the sum
 of `ε` over the challenge nodes on the path. -/
-theorem oracleVerifier_soundness_of_badEvents {In Out : OracleBundle}
+theorem oracleVerifier_nonAdaptiveSoundness_of_badEvents {In Out : OracleBundle}
     {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (inputLanguage : Set (StmtIn × In.Data))
@@ -180,10 +183,10 @@ theorem oracleVerifier_soundness_of_badEvents {In Out : OracleBundle}
       (∀ chk ∈ ((s x.1).eval x.2 tr).1, chk.holds = true) →
       (((s x.1).eval x.2 tr).2.1, ((s x.1).eval x.2 tr).2.2) ∈ outputLanguage →
       (bad x).Occurs tr) :
-    (oracleVerifier s).soundness (.ofStateless draw) inputLanguage outputLanguage
+    (oracleVerifier s).nonAdaptiveSoundness (.ofStateless draw) inputLanguage outputLanguage
       (⨆ path : Path p, ∑ c ∈ challengeNodesOn oracleRoles p path, ε c) :=
-  OracleVerifier.soundness_of_rbrSoundness
-    (oracleVerifier_rbrSoundness_of_badEvents s inputLanguage outputLanguage draw ε bad hbound
+  OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing
+    (oracleVerifier_rbrSoundnessUsing_of_badEvents s inputLanguage outputLanguage draw ε bad hbound
       hterminal)
 
 end Choreo

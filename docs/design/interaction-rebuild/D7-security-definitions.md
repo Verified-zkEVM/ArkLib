@@ -39,9 +39,12 @@ class.
 This class is the *classical adversary model*. Completeness, soundness and knowledge soundness are
 defined once, against an adversary model (record D9): a class of adversaries together with the
 distribution each one induces on the observation (transcript, verdict, prover output). The
-classical model is the default and the one every legacy transfer below targets. Record D9 adds a
-quantum model after milestone 1 without changing these definitions. The round-by-round notions
-take no model, because their errors bound flips over a fresh challenge for a fixed prefix.
+statement is fixed before the prover runs, so the notions over this model are the non-adaptive
+ones (`Verifier.nonAdaptiveModel`, `nonAdaptiveSoundness`, `nonAdaptiveKnowledgeSoundness`).
+Every legacy transfer below targets these non-adaptive notions. The adaptive model
+(`Security/Adaptive.lean`) is also classical and lets the prover choose the statement. Record D9
+adds a quantum model after milestone 1 without changing these definitions. The round-by-round
+notions take no model, because their errors bound flips over a fresh challenge for a fixed prefix.
 
 **Notions** (intended definitions in `ArkLib/Interactive/Core/Security/`):
 
@@ -56,7 +59,7 @@ take no model, because their errors bound flips over a fresh challenge for a fix
   adversary's output witness, the full transcript and the query logs, as `Extractor.Straightline`
   (line 242) does. The notion takes an extraction interface over the adversary model (record D9,
   section 4), which fixes what the extractor sees, whether it may re-enter the adversary, and the
-  bound it must meet. A takes the classical straight-line interface with query logs, matching
+  bound it must meet. A takes the non-adaptive straight-line interface with query logs, matching
   legacy; the transcript-only and rewinding interfaces are the other classical ones. A quantum
   model has no query-log interface, since superposition queries leave no log.
 - *Round-by-round soundness and knowledge* (`RoundByRound.lean`): a state function on full-
@@ -82,23 +85,24 @@ payloads, as data (record D3). The default names (`rbrSoundness`, `rbrKnowledgeS
 worst-case-per-prefix forms, as in legacy `rbrSoundness` (`Security/RoundByRound.lean:464`) and
 `rbrKnowledgeSoundness` (line 487).
 
-**Oracle verifiers.** Classical soundness, classical knowledge soundness, round-by-round
+**Oracle verifiers.** Non-adaptive soundness, non-adaptive knowledge soundness, round-by-round
 soundness and round-by-round knowledge soundness of an oracle verifier are the plain notions of
 its plain verifier `V.toPlain`
 ([`Oracle/ToPlain.lean`](../../../ArkLib/Interactive/Oracle/ToPlain.lean)), which lives over the
 empty ambient spec `[]ₒ` and reads the input oracle data and the oracle messages as data.
 `OracleVerifier.validAcceptance` reads `V.decisionOn` directly as a value
 (`validAcceptance_iff_verifyWith`), and `toPlain_validAcceptance_iff` equates it to
-`Verifier.validAcceptance` for `V.toPlain`. In the node-indexed forms (`rbrSoundness` and
-`rbrKnowledgeSoundnessOfNodes`), the plain challenge at a node is drawn with the oracle draw at
-its erased node (`ChallengeNode.erase`), and an error `ε` on oracle challenge nodes becomes
-`fun c => ε c.erase`. The general knowledge form `rbrKnowledgeSoundness` takes a draw that
-depends on the view and an error on full prefixes, and `prefixDrawToPlain` moves both to the
-matching plain prefixes. `OracleProtocolSpec.rbrSoundness_toPlain_iff` and
-`OracleProtocolSpec.rbrKnowledgeSoundness_toPlain_iff` prove that the per-node conditions on the two
-protocols are the same, preserving each oracle notion's meaning. Classical oracle runs use a
+`Verifier.validAcceptance` for `V.toPlain`. In the node-indexed forms (`rbrSoundnessUsing`,
+`rbrKnowledgeSoundnessUsing` and their uniform headlines `rbrSoundness` and
+`rbrKnowledgeSoundness`), the plain challenge at a node is drawn with the oracle draw at its
+erased node (`ChallengeNode.erase`), and an error `ε` on oracle challenge nodes becomes
+`fun c => ε c.erase`. The history-dependent knowledge form `rbrKnowledgeSoundnessPrefixDraw`
+takes a draw that depends on the view and an error on full prefixes, and `prefixDrawToPlain`
+moves both to the matching plain prefixes. `OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff` and
+`OracleProtocolSpec.rbrKnowledgeSoundnessPrefixDraw_toPlain_iff` prove that the per-node conditions on the two
+protocols are the same, preserving each oracle notion's meaning. Non-adaptive oracle runs use a
 challenge-only oracle `StatefulOracle unifSpec (challengeSpec oracleRoles protocol)` routed along
-`routeChallenges protocol`. In classical knowledge soundness the output decoder and the
+`routeChallenges protocol`. In non-adaptive knowledge soundness the output decoder and the
 straight-line extractor read each plain transcript as an oracle transcript
 (`OutputDecoder.toPlain`, `OracleStraightLine.toPlain`), and the input relation relates pairs
 `(stmt, data)` to witnesses.

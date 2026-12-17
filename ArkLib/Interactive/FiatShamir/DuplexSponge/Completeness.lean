@@ -12,7 +12,9 @@ public import ArkLib.Interactive.Security.Completeness
 # Completeness of duplex-sponge Fiat–Shamir
 
 The compiled verifier replays the honest transcript for a fixed public sponge realization.
-Each result fixes the salt, the hash, and the permutation and keeps the source ambient state.
+The first three results fix the salt, the hash, and the permutation. The last one draws the hash
+and permutation at random and the salt with a private-coin sampler. All of them keep the source
+ambient state.
 
 ## Main results
 
@@ -22,8 +24,14 @@ Each result fixes the salt, the hash, and the permutation and keeps the source a
   the source reduction under the same sponge-derived verifier messages.
 * `Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed` preserves perfect completeness
   of a source reduction under fresh uniform verifier messages.
+* `Reduction.duplexSpongeFiatShamir_perfectCompleteness` preserves perfect completeness when
+  the compiled reduction runs against `randomSpongeOracle`.
 
-Parts of this file were produced with Codex.
+The completeness error of the compiled reduction against `randomSpongeOracle` for a source
+reduction with error ε > 0 is not proved here.
+
+Parts of this file were produced with Codex. Parts of the random-sponge section were produced
+with Claude Code.
 -/
 
 @[expose] public section
@@ -72,10 +80,10 @@ private theorem simulateQ_fixed_start (f : DuplexSpongeOracleFamily StmtIn U) (s
 
 private theorem simulateQ_fixed_runProverFromStart {δ : Nat} {Out : Type}
     (f : DuplexSpongeOracleFamily StmtIn U) (codec : Codec protocol U)
-    (stmt : StmtIn) (salt : Vector U δ)
+    (stmt : StmtIn) (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     (p : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) :
-    simulateQ (runRouting f) (runProverFromStart codec (pure salt) stmt p) =
-      (fun obs => ((salt, obs.1.path), obs.2)) <$>
+    simulateQ (runRouting f) (runProverFromStart codec sampleSalt stmt p) =
+      sampleSalt >>= fun salt => (fun obs => ((salt, obs.1.path), obs.2)) <$>
         runProverTranscript (fixedForwardImpl f.realizationAnswer) protocol codec p
           (fixedSpongeStart f stmt salt) := by
   unfold runProverFromStart
@@ -153,10 +161,12 @@ def ofOutcome {δ : Nat} {Out : Type} (salt : Vector U δ)
 private theorem experiment_compiled {δ : Nat}
     (R : Interactive.Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
     (world : StatefulOracle unifSpec ambient) (f : DuplexSpongeOracleFamily StmtIn U)
-    (codec : Codec protocol U) (stmt : StmtIn) (wit : WitIn) (salt : Vector U δ) :
+    (codec : Codec protocol U) (stmt : StmtIn) (wit : WitIn)
+    (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ)) :
     ((fixedSpongeWorld world f).prod (.fresh _)).experiment
-        ((Reduction.duplexSpongeFiatShamir R codec δ (pure salt)).runOutcome stmt wit) =
+        ((Reduction.duplexSpongeFiatShamir R codec δ sampleSalt).runOutcome stmt wit) =
       world.experiment (do
+        let salt ← sampleSalt
         let (tr, out) ← runProverTranscript (fixedForwardImpl f.realizationAnswer) protocol
           codec (R.prover stmt wit) (fixedSpongeStart f stmt salt)
         let verdict ← liftComp (R.verifier.verify stmt tr).run (unifSpec + ambient)
@@ -169,6 +179,7 @@ private theorem experiment_compiled {δ : Nat}
   change simulateQ (runRouting f) _ = _
   simp only [Reduction.duplexSpongeFiatShamir, bind_assoc, simulateQ_bind,
     simulateQ_fixed_runProverFromStart, bind_map_left]
+  refine bind_congr fun salt => ?_
   apply bind_congr_of_forall_mem_support
   rintro ⟨tr, out⟩ h
   erw [simulateQ_pure, LawfulMonad.pure_bind]
@@ -194,7 +205,7 @@ theorem Reduction.experiment_duplexSpongeFiatShamir_fixed {δ : Nat}
         ((Reduction.duplexSpongeFiatShamir R codec δ (pure salt)).runOutcome stmt wit) =
       ofOutcome salt <$>
         (fixedChallengeWorld world f codec stmt salt).experiment (R.runOutcome stmt wit) := by
-  rw [experiment_compiled, fixedChallengeWorld, experiment_route,
+  rw [experiment_compiled, LawfulMonad.pure_bind, fixedChallengeWorld, experiment_route,
     simulateQ_runOutcome_fixedChallenge, ← StatefulOracle.experiment_map]
   apply congrArg world.experiment
   simp only [map_eq_bind_pure_comp, bind_assoc, Function.comp_apply, LawfulMonad.pure_bind]
@@ -347,5 +358,166 @@ theorem Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed
   have hs := perfectCompleteness_route_of_fresh R world answers h
   intro stmt' wit hinput
   exact hs stmt' wit hinput.1
+
+/-! ## Random sponge -/
+
+section RandomSponge
+
+variable [VCVCompatible StmtIn] [VCVCompatible U]
+
+omit [SpongeUnit U] in
+/-- Every outcome with a random hash and permutation is an outcome of the fixed-sponge world
+at one possible realization. The random world keeps its realization unchanged during the run.
+The ambient world and the side oracle keep their states. -/
+private theorem support_experiment_randomSponge_subset {κ α : Type} {other : OracleSpec κ}
+    (world : StatefulOracle unifSpec ambient) (side : StatefulOracle unifSpec other)
+    (program : OracleComp (unifSpec + ((ambient + duplexSpongeOracle StmtIn U) + other)) α) :
+    support (((world.prod (randomSpongeOracle StmtIn U)).prod side).experiment program) ⊆
+      ⋃ f ∈ support (DuplexSpongeOracleFamily.sample StmtIn U),
+        support (((fixedSpongeWorld world f).prod side).experiment program) := by
+  intro outcome h
+  rw [StatefulOracle.experiment_eq_map_experimentWithState, _root_.support_map] at h
+  obtain ⟨⟨outcome, final⟩, hr, rfl⟩ := h
+  rw [StatefulOracle.experimentWithState, mem_support_bind_iff] at hr
+  obtain ⟨⟨⟨s, (f : DuplexSpongeOracleFamily StmtIn U)⟩, t⟩, hi, ho⟩ := hr
+  obtain ⟨x, hx, hi⟩ := (mem_support_bind_iff _ _ _).mp hi
+  obtain ⟨t', ht, hi⟩ := (mem_support_bind_iff _ _ _).mp hi
+  rw [support_pure, Set.mem_singleton_iff] at hi
+  cases hi
+  obtain ⟨s', hs, hx⟩ := (mem_support_bind_iff _ _ _).mp hx
+  obtain ⟨f', hf, hx⟩ := (mem_support_bind_iff _ _ _).mp hx
+  rw [support_pure, Set.mem_singleton_iff] at hx
+  cases hx
+  let random := (world.prod (randomSpongeOracle StmtIn U)).prod side
+  let fixed := (world.route (fixedSpongeRouting (ambient := ambient) f)).prod side
+  have hmap : ∀ (q : (unifSpec + ((ambient + duplexSpongeOracle StmtIn U) + other)).Domain)
+      (st : fixed.State),
+      (random.withImports.impl q).run ((st.1, f), st.2) =
+        (fun z => (z.1, (z.2.1, f), z.2.2)) <$> (fixed.withImports.impl q).run st := by
+    rintro (q | ((q | q) | q)) ⟨s, t⟩
+    · simp [random, fixed, StatefulOracle.withImports, OracleSpec.passthrough, Functor.map_map]
+    · simp [random, fixed, fixedSpongeRouting, StatefulOracle.withImports,
+        StatefulOracle.route, StatefulOracle.prod, QueryImpl.parallelStateT_apply,
+        QueryImpl.addLift_def, Prod.map_def, Functor.map_map]
+    · rcases q with q | q | q <;>
+      simp [random, fixed, fixedSpongeRouting, StatefulOracle.withImports, StatefulOracle.route,
+        StatefulOracle.prod, QueryImpl.parallelStateT_apply, QueryImpl.addLift_def,
+        Prod.map_def] <;>
+      simp [DuplexSpongeOracleFamily.answer]
+    · simp [random, fixed, StatefulOracle.withImports, StatefulOracle.prod,
+        QueryImpl.parallelStateT_apply, Prod.map_def, Functor.map_map]
+  let related : random.State → fixed.State → Prop := fun a b => a = ((b.1, f), b.2)
+  have step : ∀ (q : (unifSpec + ((ambient + duplexSpongeOracle StmtIn U) + other)).Domain)
+      (a : random.State) (b : fixed.State), related a b →
+      ∀ (reply : (unifSpec + ((ambient + duplexSpongeOracle StmtIn U) + other)).Range q)
+        (next : random.State),
+        (reply, next) ∈ support ((random.withImports.impl q).run a) →
+        ∃ next', (reply, next') ∈ support ((fixed.withImports.impl q).run b) ∧
+          related next next' := by
+    intro q a b hab reply next hnext
+    subst hab
+    rw [hmap, _root_.support_map] at hnext
+    obtain ⟨z, hz, heq⟩ := hnext
+    cases heq
+    exact ⟨z.2, hz, rfl⟩
+  obtain ⟨fixedFinal, hrun, _⟩ := simulateQ_run_support_refinement
+    random.withImports.impl fixed.withImports.impl related step
+    program ((s, f), t) (s, t) rfl outcome final ho
+  refine Set.mem_biUnion hf ?_
+  rw [StatefulOracle.experiment_eq_map_experimentWithState, _root_.support_map]
+  refine ⟨(outcome, fixedFinal), ?_, rfl⟩
+  rw [StatefulOracle.experimentWithState, mem_support_bind_iff]
+  refine ⟨(s, t), ?_, hrun⟩
+  exact (mem_support_bind_iff _ _ _).mpr
+    ⟨s, hs, (mem_support_bind_iff _ _ _).mpr ⟨t, ht, by simp⟩⟩
+
+/-- Running a lifted private-coin computation in an experiment returns its value and keeps the
+ambient state. -/
+private theorem run_simulateQ_withImports_liftM {β : Type}
+    (world : StatefulOracle unifSpec ambient) (sample : ProbComp β) (s : world.State) :
+    (simulateQ world.withImports.impl
+        (liftM sample : OracleComp (unifSpec + ambient) β)).run s =
+      (·, s) <$> sample := by
+  simp only [StatefulOracle.withImports, QueryImpl.passthrough_add,
+    QueryImpl.simulateQ_add_liftM_left]
+  induction sample using OracleComp.inductionOn with
+  | pure x => simp
+  | query_bind t k ih => simp
+
+/-- A salt drawn with private coins before the rest of a program leaves the ambient state
+unchanged. Every outcome of the experiment is an outcome of the experiment that starts after one
+possible draw. -/
+private theorem support_experiment_liftM_bind_subset {α β : Type}
+    (world : StatefulOracle unifSpec ambient) (sample : ProbComp β)
+    (next : β → OracleComp (unifSpec + ambient) α) :
+    support (world.experiment (liftM sample >>= next)) ⊆
+      ⋃ x ∈ support sample, support (world.experiment (next x)) := by
+  intro o ho
+  rw [StatefulOracle.experiment_bind, mem_support_bind_iff] at ho
+  obtain ⟨⟨x, st⟩, hz, ho⟩ := ho
+  rw [StatefulOracle.experimentWithState, mem_support_bind_iff] at hz
+  obtain ⟨st', hst, hz⟩ := hz
+  rw [QueryImpl.Stateful.runState, run_simulateQ_withImports_liftM, _root_.support_map] at hz
+  obtain ⟨x', hx, heq⟩ := hz
+  cases heq
+  refine Set.mem_biUnion hx ?_
+  rw [StatefulOracle.experiment, StatefulOracle.runGame, mem_support_bind_iff]
+  exact ⟨st, hst, ho⟩
+
+omit [VCVCompatible StmtIn] [VCVCompatible U] in
+/-- With a fixed hash and permutation, every outcome with a salt drawn by `sampleSalt` is an
+outcome with one possible salt fixed in advance. -/
+private theorem support_experiment_fixed_liftM_subset {δ : Nat}
+    (R : Interactive.Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
+    (world : StatefulOracle unifSpec ambient) (f : DuplexSpongeOracleFamily StmtIn U)
+    (codec : Codec protocol U) (stmt : StmtIn) (wit : WitIn)
+    (sampleSalt : ProbComp (Vector U δ)) :
+    support (((fixedSpongeWorld world f).prod (.fresh _)).experiment
+        ((Reduction.duplexSpongeFiatShamir R codec δ (liftM sampleSalt)).runOutcome stmt wit)) ⊆
+      ⋃ salt ∈ support sampleSalt, support (((fixedSpongeWorld world f).prod (.fresh _)).experiment
+        ((Reduction.duplexSpongeFiatShamir R codec δ (pure salt)).runOutcome stmt wit)) := by
+  rw [experiment_compiled]
+  refine (support_experiment_liftM_bind_subset world sampleSalt _).trans ?_
+  refine Set.biUnion_mono subset_rfl fun salt _ => ?_
+  rw [experiment_compiled, LawfulMonad.pure_bind]
+
+/-- **Perfect completeness with a random sponge.** If the source reduction is perfectly complete
+with fresh uniform verifier messages, then the compiled reduction is perfectly complete against
+`randomSpongeOracle`. That oracle draws the hash and permutation once. The prover draws its salt
+with `sampleSalt`, which uses only private coins. The prover and verifier keep their shared
+ambient state. -/
+theorem Reduction.duplexSpongeFiatShamir_perfectCompleteness
+    (R : Interactive.Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
+    [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
+    (world : StatefulOracle unifSpec ambient) (codec : Codec protocol U) {δ : Nat}
+    (sampleSalt : ProbComp (Vector U δ))
+    {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
+    (h : R.completeness (world.prod (.fresh _)) inputRelation outputRelation 0) :
+    (Reduction.duplexSpongeFiatShamir R codec δ (liftM sampleSalt)).completeness
+      ((world.prod (randomSpongeOracle StmtIn U)).prod (.fresh _))
+        inputRelation outputRelation 0 := by
+  intro stmt wit hinput
+  let Result := Outcome plainRoles (ProtocolSpec.narg (Proof U δ protocol))
+    (fun _ => StmtOut × WitOut) StmtOut
+  let : MeasurableSpace Result := ⊤
+  let P : Result → Prop := OutputJudgement.ofPair.honest outputRelation
+  have hfixed : ∀ (f : DuplexSpongeOracleFamily StmtIn U) (salt : Vector U δ),
+      ∀ o ∈ support (((fixedSpongeWorld world f).prod (.fresh _)).experiment
+        ((Reduction.duplexSpongeFiatShamir R codec δ (pure salt)).runOutcome stmt wit)), P o := by
+    intro f salt
+    have hbound := Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed R world f codec
+      salt h stmt wit hinput
+    change 1 - 0 ≤ 𝒟[_] {o | P o} at hbound
+    rw [tsub_zero, ← prEvent_eq_evalDist_of_discrete] at hbound
+    exact (OracleComp.prEvent_eq_one_iff _ P).mp (le_antisymm (prEvent_le_one _) hbound)
+  change 1 - 0 ≤ 𝒟[_] {o | P o}
+  rw [tsub_zero, ← prEvent_eq_evalDist_of_discrete]
+  refine ((OracleComp.prEvent_eq_one_iff _ P).mpr fun o ho => ?_).ge
+  obtain ⟨f, -, ho⟩ := Set.mem_iUnion₂.mp (support_experiment_randomSponge_subset world _ _ ho)
+  obtain ⟨salt, -, ho⟩ := Set.mem_iUnion₂.mp
+    (support_experiment_fixed_liftM_subset R world f codec stmt wit sampleSalt ho)
+  exact hfixed f salt o ho
+
+end RandomSponge
 
 end Interactive.DuplexSponge

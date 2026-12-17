@@ -12,7 +12,7 @@ public import ArkLib.Interactive.Security.RoundByRound.Tree
 # Step-by-step round-by-round knowledge soundness trees (`RBRKnowledgeTree`)
 
 `RBRKnowledgeTree` is the local part of a certificate for round-by-round knowledge soundness
-(`Interactive.rbrKnowledgeSoundnessOfNodes`). It is the knowledge counterpart of
+(`Interactive.rbrKnowledgeSoundnessUsing`). It is the knowledge counterpart of
 `RBRSoundnessTree` (`RoundByRound/Tree.lean`) and works over any move polynomial
 `P : PFunctor.{uA, 0}` and role assignment `roles : PFunctor.Lens P rolePoly0`. It therefore
 covers both plain protocols (`PlainPoly`, `plainRoles`) and oracle protocols (`OraclePoly`,
@@ -39,7 +39,7 @@ sound. For
 example, a zero-round protocol with a valid output has the tree `.done id` with `good` always
 true, even when its input relation is always false. A family of `RBRKnowledgeCert` values, one for
 each input statement, adds the root extraction into the input relation and gives
-`Interactive.rbrKnowledgeSoundnessOfNodes`.
+`Interactive.rbrKnowledgeSoundnessUsing`.
 
 ## Main definitions
 
@@ -62,17 +62,17 @@ each input statement, adds the root extraction into the input relation and gives
 
 ## Main statements
 
-* `RBRKnowledgeCert.toRbrKnowledgeSoundnessOfNodes`: a family of certificates proves
-  `Interactive.rbrKnowledgeSoundnessOfNodes`.
-* `RBRKnowledgeCert.verifier_rbrKnowledgeSoundnessOfNodes`: the same for a plain verifier,
-  `Verifier.rbrKnowledgeSoundnessOfNodes`.
-* `RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes`: the same for an oracle verifier,
-  `OracleVerifier.rbrKnowledgeSoundnessOfNodes`.
+* `RBRKnowledgeCert.toRbrKnowledgeSoundnessUsing`: a family of certificates proves
+  `Interactive.rbrKnowledgeSoundnessUsing`.
+* `RBRKnowledgeCert.verifier_rbrKnowledgeSoundnessUsing`: the same for a plain verifier,
+  `Verifier.rbrKnowledgeSoundnessUsing`.
+* `RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing`: the same for an oracle verifier,
+  `OracleVerifier.rbrKnowledgeSoundnessUsing`.
 
 ## Implementation notes
 
 * **Node draws.** The draw and the error are indexed by challenge node, as in `RBRSoundnessTree`,
-  and a child subtree receives `drawChild` and `errChild`. The trees therefore prove the `OfNodes`
+  and a child subtree receives `drawChild` and `errChild`. The trees therefore prove the `Using`
   forms of round-by-round knowledge soundness, where the draw and the error do not read the
   history. Uniform public-coin challenges, as in Sumcheck, FRI and BaseFold, are of this form.
 * **Structural recursion.** `WitnessAt` returns a type. Because of that, `stateAt`,
@@ -443,7 +443,7 @@ theorem stateAt_fullTranscript : {p : FreeM P Unit} → {Wit : Type} → {good :
 
 /-- At every challenge cursor, the drawn challenge is bad with probability at most the error of
 its node. A challenge is bad if some witness gives a true state after it while the state before
-it is false at the extracted witness. This is the bound of `rbrKnowledgeSoundnessOfNodes` for the
+it is false at the extracted witness. This is the bound of `rbrKnowledgeSoundnessUsing` for the
 tree. -/
 theorem stateAt_challengeBound : {p : FreeM P Unit} → {Wit : Type} → {good : Wit → Prop} →
     {W : Generic.Transcript roles p → Type} →
@@ -545,7 +545,7 @@ def toKnowledgeStateFunction {StmtIn : Type} {WitIn : StmtIn → Type} {protocol
 
 /-- A family of certificates, one for each input statement, proves round-by-round knowledge
 soundness with the node draw `draw` and the node error `ε`. -/
-theorem toRbrKnowledgeSoundnessOfNodes {StmtIn : Type} {WitIn : StmtIn → Type}
+theorem toRbrKnowledgeSoundnessUsing {StmtIn : Type} {WitIn : StmtIn → Type}
     {protocol : FreeM P Unit} {W : StmtIn → Generic.Transcript roles protocol → Type}
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
     (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
@@ -553,14 +553,14 @@ theorem toRbrKnowledgeSoundnessOfNodes {StmtIn : Type} {WitIn : StmtIn → Type}
     (ε : ChallengeNode roles protocol → ℝ≥0∞)
     (build : ∀ stmt, RBRKnowledgeCert roles protocol (WitIn stmt) (relIn stmt) (W stmt)
       (validOutput stmt) draw ε) :
-    rbrKnowledgeSoundnessOfNodes roles protocol relIn validOutput draw ε :=
+    rbrKnowledgeSoundnessUsing roles protocol relIn validOutput draw ε :=
   ⟨toKnowledgeStateFunction relIn validOutput build, fun stmt _ _ pathPrefix h history =>
     (build stmt).tree.stateAt_challengeBound pathPrefix h history⟩
 
 /-- A family of certificates for a plain verifier `V`, with output validity
 `V.validAcceptance` for the output relation `relOut`, proves
-`Verifier.rbrKnowledgeSoundnessOfNodes`. -/
-theorem verifier_rbrKnowledgeSoundnessOfNodes {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+`Verifier.rbrKnowledgeSoundnessUsing`. -/
+theorem verifier_rbrKnowledgeSoundnessUsing {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {WitIn : StmtIn → Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     {W : StmtIn → Transcript protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -571,13 +571,13 @@ theorem verifier_rbrKnowledgeSoundnessOfNodes {ι σ : Type} [Nonempty σ] {Stmt
     (build : ∀ stmt, RBRKnowledgeCert plainRoles protocol (WitIn stmt) (relIn stmt) (W stmt)
       (fun tr w => V.validAcceptance impl stmt tr {stmtOut | relOut stmt tr stmtOut w})
       draw ε) :
-    V.rbrKnowledgeSoundnessOfNodes impl relIn relOut draw ε :=
-  toRbrKnowledgeSoundnessOfNodes relIn _ draw ε build
+    V.rbrKnowledgeSoundnessUsing impl relIn relOut draw ε :=
+  toRbrKnowledgeSoundnessUsing relIn _ draw ε build
 
 /-- A family of certificates for an oracle verifier `V`, with output validity
 `V.validAcceptance` for the output relation `relOut`, proves
-`OracleVerifier.rbrKnowledgeSoundnessOfNodes`. -/
-theorem oracleVerifier_rbrKnowledgeSoundnessOfNodes {protocol : OracleProtocolSpec}
+`OracleVerifier.rbrKnowledgeSoundnessUsing`. -/
+theorem oracleVerifier_rbrKnowledgeSoundnessUsing {protocol : OracleProtocolSpec}
     {StmtIn StmtOut : Type} {In Out : OracleBundle} {WitIn : (StmtIn × In.Data) → Type}
     {W : (StmtIn × In.Data) → OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
@@ -588,9 +588,9 @@ theorem oracleVerifier_rbrKnowledgeSoundnessOfNodes {protocol : OracleProtocolSp
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
     (build : ∀ stmt, RBRKnowledgeCert oracleRoles protocol (WitIn stmt) (relIn stmt) (W stmt)
       (fun tr w => V.validAcceptance stmt tr {stmtOut | relOut stmt tr stmtOut w}) draw ε) :
-    V.rbrKnowledgeSoundnessOfNodes relIn relOut draw ε := by
-  rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes]
-  exact toRbrKnowledgeSoundnessOfNodes relIn _ draw ε build
+    V.rbrKnowledgeSoundnessUsing relIn relOut draw ε := by
+  rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff]
+  exact toRbrKnowledgeSoundnessUsing relIn _ draw ε build
 
 end RBRKnowledgeCert
 

@@ -485,7 +485,8 @@ run_cmd do
   let (result, trace) := (simulateQ (privateImpl + publicImpl) (simulator ())).run #[]
   let some (proof, program) := result
     | throwError "the zero-round simulator returned no proof"
-  unless proof.1 == #v[0] && trace == #["uniform", "hash"] do
+  unless proof.1 == #v[0] && trace.size == 2 &&
+      trace.count "uniform" == 1 && trace.count "hash" == 1 do
     throwError "unexpected zero-round simulator proof or queries: {trace}"
   match program with
   | (none, some []) => pure ()
@@ -1011,60 +1012,48 @@ private theorem biasedBudget : Codec.HasHonestBudget biasedProtocol biasedCodec 
   · change 1 ≤ 2; decide
   · simp only [Codec.child, biasedCodec]; change 1 ≤ 1; decide
 
-private def biasedViewWithEmptyLog (tr : Transcript biasedProtocol) :
-    HonestVerifierView ambient biasedProtocol :=
-  ⟨tr.path, ⟨tr, rfl⟩, []⟩
+private theorem emptyVerifier_viewLaw {p : ProtocolSpec}
+    [∀ c, SampleableType (challengeSpec plainRoles p c)]
+    (src : Interactive.Proof ambient p Unit UInt8)
+    (hverify : ∀ stmt tr, (src.verifier.verify stmt tr).run = pure (some ()))
+    (stmt : Unit) (w : UInt8) :
+    src.honestVerifierView (.ofStateless ambientImpl) stmt w =ᵈ
+      (fun tr : Transcript p => (⟨tr.path, ⟨tr, rfl⟩, []⟩ : HonestVerifierView ambient p)) <$>
+        HonestInteraction.interact (QueryImpl.id' unifSpec + ambientImpl) p (src.prover stmt w)
+          (fun c => $ᵗ (challengeSpec plainRoles p c)) := by
+  let : MeasurableSpace (HonestVerifierView ambient p) := ⊤
+  refine EvalDistEq.trans ?_ ((HonestInteraction.honestTranscript_ofStateless ambientImpl src stmt
+    w).map_congr _)
+  apply EvalDistEq.of_evalDist_eq; apply congrArg evalDist
+  unfold Reduction.honestVerifierView
+  have hrun : ((StatefulOracle.ofStateless ambientImpl).prod
+        (.fresh (challengeSpec plainRoles p))).experiment (src.viewProgram stmt w) =
+      simulateQ (QueryImpl.id' unifSpec + (ambientImpl + uniformSampleImpl))
+        (src.viewProgram stmt w) :=
+    (StatefulOracle.experiment_stateless_withImports (pure PUnit.unit) ambientImpl
+      uniformSampleImpl _).trans (LawfulMonad.pure_bind _ _)
+  rw [hrun, Reduction.viewProgram_eq_bind, simulateQ_bind]
+  simp only [Functor.map_map, _root_.map_bind]
+  refine bind_congr fun result => ?_
+  rw [hverify]; erw [simulateQ_bind, simulateQ_pure]
+  simp only [List.empty_eq, simulateQ_pure, LawfulMonad.pure_bind, map_pure]
 
 private theorem biasedSource_hvzk :
     biasedSource.hvzkWith (.ofStateless ambientImpl) input biasedViewSimulator (fun _ => 0) := by
   intro stmt w _
   apply le_of_eq
   rw [discreteTVDist.eq_zero_of_evalDistEq ?_, ENNReal.ofReal_zero]
-  have h := HonestInteraction.honestTranscript_ofStateless ambientImpl biasedSource stmt w
-  have hlaw :
-      biasedSource.honestVerifierView (.ofStateless ambientImpl) stmt w =ᵈ
-        biasedViewWithEmptyLog <$> HonestInteraction.interact
-          (QueryImpl.id' unifSpec + ambientImpl) biasedProtocol
-          (biasedSource.prover stmt w)
-          (fun c => $ᵗ (challengeSpec plainRoles biasedProtocol c)) := by
-    let : MeasurableSpace (HonestVerifierView ambient biasedProtocol) := ⊤
-    refine EvalDistEq.trans ?_ (h.map_congr biasedViewWithEmptyLog)
-    apply EvalDistEq.of_evalDist_eq
-    apply congrArg evalDist
-    unfold Reduction.honestVerifierView
-    have hrun :
-        ((StatefulOracle.ofStateless ambientImpl).prod
-          (.fresh (challengeSpec plainRoles biasedProtocol))).experiment
-            (biasedSource.viewProgram stmt w) =
-          simulateQ (QueryImpl.id' unifSpec + (ambientImpl + uniformSampleImpl))
-            (biasedSource.viewProgram stmt w) :=
-      (StatefulOracle.experiment_stateless_withImports (pure PUnit.unit) ambientImpl
-        uniformSampleImpl _).trans (LawfulMonad.pure_bind _ _)
-    rw [hrun, Reduction.viewProgram_eq_bind, simulateQ_bind]
-    simp only [Functor.map_map, _root_.map_bind]
-    refine bind_congr fun result => ?_
-    have hv : (biasedSource.verifier.verify stmt result.1).run = pure (some ()) := rfl
-    rw [hv]
-    erw [simulateQ_bind, simulateQ_pure]
-    simp only [List.empty_eq, simulateQ_pure, LawfulMonad.pure_bind,
-      map_pure, biasedViewWithEmptyLog]
-  refine (EvalDistEq.map_congr some hlaw).trans ?_
+  refine (EvalDistEq.map_congr some
+    (emptyVerifier_viewLaw biasedSource (fun _ _ => rfl) stmt w)).trans ?_
   simp only [biasedProtocol, biasedSource]
-  let clean : ProbComp (Option (HonestVerifierView ambient biasedProtocol)) := do
-    let r ← $ᵗ UInt8
-    let challenge ← $ᵗ Bool
-    let tr : Transcript biasedProtocol := ⟨#v[r + w], challenge, ⟨⟩⟩
-    pure (some ⟨tr.path, ⟨tr, rfl⟩, []⟩)
   let mask : UInt8 → Word := fun r => #v[r + w]
-  have hshape : clean = (mask <$> ($ᵗ UInt8)) >>= (fun m => do
-      let challenge ← $ᵗ Bool
-      let tr : Transcript biasedProtocol := ⟨m, challenge, ⟨⟩⟩
-      pure (some ⟨tr.path, ⟨tr, rfl⟩, []⟩)) := by
-    rw [bind_map_left]
-  refine EvalDistEq.trans (my := clean) (EvalDistEq.refl _) ?_
-  rw [hshape]
-  exact EvalDistEq.bind_left
-    (SampleableType.map_uniformSample_evalDistEq_of_bijective (f := mask) (mask_bijective w)) _
+  let cont : Word → ProbComp (Option (HonestVerifierView ambient biasedProtocol)) := fun m => do
+    let c ← $ᵗ Bool; let tr : Transcript biasedProtocol := ⟨m, c, ⟨⟩⟩
+    pure (some ⟨tr.path, ⟨tr, rfl⟩, []⟩)
+  refine EvalDistEq.trans (my := (mask <$> ($ᵗ UInt8)) >>= cont) ?_
+    (EvalDistEq.bind_left (SampleableType.map_uniformSample_evalDistEq_of_bijective
+      (f := mask) (mask_bijective w)) cont)
+  rw [bind_map_left]; exact EvalDistEq.refl _
 
 private theorem zeroKnowledge_nonzeroBias_bound (Q : Nat) :
     NARG.zeroKnowledgeWith
@@ -1085,6 +1074,159 @@ private theorem zeroKnowledge_nonzeroBias_bound (Q : Nat) :
   have hb : biasedPathBias.total = 127 / 256 := by simp [Codec.PathBias.total, biasedPathBias]
   rw [hH, hb] at h
   exact h
+
+/-! Two-challenge biased protocol exercising the summed decoder bias (`127/256 + 127/256 = 127/128`)
+and the existential `NARG.zeroKnowledge` corollary. -/
+
+private abbrev twoBiasedProtocol : ProtocolSpec :=
+  .message Word fun _ => .challenge Bool (.message Word fun _ => .challenge Bool .done)
+
+private def twoBiasedCodec : DuplexSponge.Codec twoBiasedProtocol UInt8 where
+  messageSize _ := 1
+  challengeSize _ := 1
+  encode
+    | ⟨.inl _, _⟩ | ⟨.inr ⟨_, .inr ⟨(), .inl _⟩⟩, _⟩ => id
+    | ⟨.inr ⟨_, .inl _⟩, h⟩ | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inl _⟩⟩⟩, h⟩ => nomatch h
+    | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inr ⟨(), node⟩⟩⟩⟩, _⟩ => nomatch node
+  parse
+    | ⟨.inl _, _⟩ | ⟨.inr ⟨_, .inr ⟨(), .inl _⟩⟩, _⟩ => some
+    | ⟨.inr ⟨_, .inl _⟩, h⟩ | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inl _⟩⟩⟩, h⟩ => nomatch h
+    | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inr ⟨(), node⟩⟩⟩⟩, _⟩ => nomatch node
+  parse_encode
+    | ⟨.inl _, _⟩, _ | ⟨.inr ⟨_, .inr ⟨(), .inl _⟩⟩, _⟩, _ => rfl
+    | ⟨.inr ⟨_, .inl _⟩, h⟩, _ | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inl _⟩⟩⟩, h⟩, _ => nomatch h
+    | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inr ⟨(), node⟩⟩⟩⟩, _⟩, _ => nomatch node
+  encode_of_parse_eq_some
+    | ⟨.inl _, _⟩, _, _, h | ⟨.inr ⟨_, .inr ⟨(), .inl _⟩⟩, _⟩, _, _, h => by cases h; rfl
+    | ⟨.inr ⟨_, .inl _⟩, h⟩, _, _, _ | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inl _⟩⟩⟩, h⟩, _, _, _ =>
+      nomatch h
+    | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inr ⟨(), node⟩⟩⟩⟩, _⟩, _, _, _ => nomatch node
+  decode
+    | ⟨.inr ⟨_, .inl _⟩, _⟩ | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inl _⟩⟩⟩, _⟩ => biasedDecode
+    | ⟨.inl _, h⟩ | ⟨.inr ⟨_, .inr ⟨(), .inl _⟩⟩, h⟩ => nomatch h
+    | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inr ⟨(), node⟩⟩⟩⟩, _⟩ => nomatch node
+  decode_surjective
+    | ⟨.inr ⟨_, .inl _⟩, _⟩ | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inl _⟩⟩⟩, _⟩ => biasedDecode_surjective
+    | ⟨.inl _, h⟩ | ⟨.inr ⟨_, .inr ⟨(), .inl _⟩⟩, h⟩ => nomatch h
+    | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inr ⟨(), node⟩⟩⟩⟩, _⟩ => nomatch node
+
+private instance (c : ChallengeNode plainRoles twoBiasedProtocol) :
+    DecidableEq (Interaction.TwoParty.Lens.Move plainRoles (c.val.position twoBiasedProtocol)) :=
+  match c with
+  | ⟨.inr ⟨_, .inl _⟩, _⟩ | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inl _⟩⟩⟩, _⟩ =>
+    inferInstanceAs (DecidableEq Bool)
+
+private instance (c : ChallengeNode plainRoles twoBiasedProtocol) :
+    FinEnum (Vector UInt8 (twoBiasedCodec.challengeSize c)) :=
+  FinEnum.ofEquiv _ (Equiv.rootVectorEquivFin (α := UInt8) (n := 1))
+
+private instance (c : ChallengeNode plainRoles twoBiasedProtocol) :
+    SampleableType (challengeSpec plainRoles twoBiasedProtocol c) :=
+  match c with
+  | ⟨.inr ⟨_, .inl _⟩, _⟩ | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inl _⟩⟩⟩, _⟩ =>
+    inferInstanceAs (SampleableType Bool)
+
+private noncomputable def twoBiasedPathBias :
+    Codec.PathBias twoBiasedProtocol twoBiasedCodec where
+  bound _ := 127 / 256
+  allowances := [127 / 256, 127 / 256]
+  covers := fun _ => ⟨le_rfl, fun _ => ⟨le_rfl, trivial⟩⟩
+  decode_isBiased
+    | ⟨.inr ⟨_, .inl _⟩, _⟩ | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inl _⟩⟩⟩, _⟩ => biasedDecode_tv
+    | ⟨.inl _, h⟩ | ⟨.inr ⟨_, .inr ⟨(), .inl _⟩⟩, h⟩ => nomatch h
+    | ⟨.inr ⟨_, .inr ⟨(), .inr ⟨_, .inr ⟨(), node⟩⟩⟩⟩, _⟩ => nomatch node
+
+private def twoBiasedSource : Interactive.Proof ambient twoBiasedProtocol Unit UInt8 where
+  prover _ w := do
+    let r ← samplePrivateUniform UInt8
+    pure ⟨#v[r + w], pure fun _ => pure ⟨#v[0], pure fun _ => pure ((), ())⟩⟩
+  verifier := { verify := fun _ _ => pure () }
+
+private def twoBiasedViewSimulator : HonestVerifierSimulator ambient Unit twoBiasedProtocol :=
+  fun _ => do
+    let m ← $ᵗ Word; let c₁ ← $ᵗ Bool; let c₂ ← $ᵗ Bool
+    let tr : Transcript twoBiasedProtocol := ⟨m, c₁, #v[0], c₂, ⟨⟩⟩
+    pure (some ⟨tr.path, ⟨tr, rfl⟩, []⟩)
+
+private theorem twoBiasedNonDegenerate :
+    NondegenerateRounds twoBiasedProtocol twoBiasedCodec :=
+  ⟨by change ∀ _ : Word, ¬ False ∧ ¬ False ∧ ∀ _ : Word, ¬ False ∧ ¬ False ∧ True; simp,
+   fun _ => Nat.one_pos⟩
+
+private theorem twoBiasedBudget : Codec.HasHonestBudget twoBiasedProtocol twoBiasedCodec 4 := by
+  refine ⟨by change 1 ≤ 4; decide, fun _ => ⟨?_, ?_, fun _ => ⟨?_, trivial⟩⟩⟩ <;>
+    (simp only [Codec.child, twoBiasedCodec]; decide)
+
+private theorem twoBiasedSource_hvzk :
+    twoBiasedSource.hvzkWith (.ofStateless ambientImpl) input
+      twoBiasedViewSimulator (fun _ => 0) := by
+  intro stmt w _
+  apply le_of_eq
+  rw [discreteTVDist.eq_zero_of_evalDistEq ?_, ENNReal.ofReal_zero]
+  refine (EvalDistEq.map_congr some
+    (emptyVerifier_viewLaw twoBiasedSource (fun _ _ => rfl) stmt w)).trans ?_
+  simp only [twoBiasedProtocol, twoBiasedSource]
+  let mask : UInt8 → Word := fun r => #v[r + w]
+  let cont : Word → ProbComp (Option (HonestVerifierView ambient twoBiasedProtocol)) := fun m => do
+    let c₁ ← $ᵗ Bool; let c₂ ← $ᵗ Bool
+    let tr : Transcript twoBiasedProtocol := ⟨m, c₁, #v[0], c₂, ⟨⟩⟩
+    pure (some ⟨tr.path, ⟨tr, rfl⟩, []⟩)
+  refine EvalDistEq.trans (my := (mask <$> ($ᵗ UInt8)) >>= cont) ?_
+    (EvalDistEq.bind_left (SampleableType.map_uniformSample_evalDistEq_of_bijective
+      (f := mask) (mask_bijective w)) cont)
+  rw [bind_map_left]; exact EvalDistEq.refl _
+
+private theorem zeroKnowledge_twoBiased_sum :
+    NARG.zeroKnowledge
+      (Reduction.duplexSpongeFiatShamir twoBiasedSource twoBiasedCodec 1
+        (liftM (uniformSalt (U := UInt8) 1)))
+      (idealWorldWith (StmtIn := Unit) (U := UInt8) (StatefulOracle.ofStateless ambientImpl))
+      input
+      (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := Unit) (U := UInt8) q = true)
+      (fun Q => ENNReal.ofReal (zeroKnowledgeError UInt8 1 Q 5 0 (127 / 128))) := by
+  have h := Reduction.duplexSpongeFiatShamir_zeroKnowledge (δ := 1) twoBiasedProtocol
+    twoBiasedCodec (ChallengeSampler.uniform twoBiasedCodec) twoBiasedSource input ambientImpl
+    twoBiasedViewSimulator 0 (by simpa using twoBiasedSource_hvzk) twoBiasedPathBias
+    (ProgrammedHonestSponge.samplesUniformPreimages_uniform twoBiasedCodec)
+    twoBiasedNonDegenerate 4 twoBiasedBudget
+  have hH : rateBlocks UInt8 1 + 4 = 5 := rfl
+  have hb : twoBiasedPathBias.total = 127 / 128 := by
+    simp only [Codec.PathBias.total, twoBiasedPathBias, List.sum_cons, List.sum_nil, add_zero]
+    norm_num
+  rw [hH, hb] at h; exact h
+
+/-! Exercise `Codec.PathBias.ofCloseToUniform` with a zero-L1-error identity deserializer. -/
+
+section OfCloseToUniform
+
+local instance (α : Type) : MeasurableSpace α := ⊤
+
+private local instance : Deserialize Word Word where
+  deserialize := id
+
+private local instance : Deserialize.CloseToUniform Word Word where
+  ε := 0
+  ε_close := by
+    have hmap : MeasureTheory.Measure.map (Deserialize.deserialize : Word → Word)
+        (ProbabilityTheory.uniformOn (Set.univ : Set Word)) =
+        ProbabilityTheory.uniformOn (Set.univ : Set Word) := MeasureTheory.Measure.map_id
+    simp [hmap]
+
+private noncomputable def biasOfCloseToUniform : Codec.PathBias protocol codec :=
+  letI : ∀ node : ChallengeNode plainRoles protocol,
+      Deserialize (challengeSpec plainRoles protocol node) (Vector UInt8 (codec.challengeSize node))
+    | ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (Deserialize Word Word)
+  letI : ∀ node : ChallengeNode plainRoles protocol,
+      Fintype (challengeSpec plainRoles protocol node)
+    | ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (Fintype Word)
+  Codec.PathBias.ofCloseToUniform codec
+    (fun node => match node with
+      | ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (Deserialize.CloseToUniform Word Word))
+    (fun node => match node with | ⟨.inr ⟨_, .inl _⟩, _⟩ => rfl)
+    [0]
+    (fun _ => ⟨by change (0 : NNReal) / 2 ≤ 0; simp, fun _ => trivial⟩)
+
+end OfCloseToUniform
 
 end NonzeroDecoderBias
 
@@ -1145,6 +1287,201 @@ run_cmd do
     unless proverTrace == expectedTrace && verifierTrace == expectedTrace do
       throwError "unexpected wide-rate oracle trace for statement {stmt}: {proverTrace}"
 
+private def wideSampler : ChallengeSampler (echoProtocol 4) (echoCodec 4) where
+  sample := fun ⟨node, h⟩ value =>
+    match node with
+    | .inl _ => nomatch h
+    | .inr ⟨_, .inl _⟩ => pure ⟨value, rfl⟩
+    | .inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩ => nomatch h
+    | .inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, node⟩⟩⟩ => nomatch node
+
+private def wideSimViewSimulator : HonestVerifierSimulator ambient Unit (echoProtocol 4) :=
+  fun _ =>
+    let msg : WideWord := #v[21, 22, 23, 24]
+    let chal : WideWord := #v[9, 10, 11, 12]
+    let tr : Transcript (echoProtocol 4) := ⟨msg, chal, chal, ()⟩
+    pure (some ⟨tr.path, ⟨tr, rfl⟩, []⟩)
+
+private def wideSimSource : Interactive.Proof ambient (echoProtocol 4) Unit Unit where
+  prover _ _ := pure ⟨#v[21, 22, 23, 24], pure fun challenge =>
+    pure ⟨challenge, pure default⟩⟩
+  verifier.verify _ tr :=
+    let challenge : WideWord := tr.2.1
+    guard (challenge == tr.2.2.1)
+
+private def wideSimCompiled :=
+  Reduction.duplexSpongeFiatShamir wideSimSource (echoCodec 4) 2 (pure #v[7, 11])
+
+private def wideSimPublicImpl :
+    QueryImpl (ambient + duplexSpongeOracle Unit UInt8) (StateM WideLog) where
+  toFun
+    | .inl _ => fun log => (#v[0, 0], log.push ("ambient", []))
+    | .inr (.inl _) => fun log => (#v[1], log.push ("hash", [1]))
+    | .inr (.inr (.inl state)) => fun log =>
+      (state.set 0 (state[0] + state[3]), log.push ("forward", state.toList))
+    | .inr (.inr (.inr state)) => fun log =>
+      (state.set 0 (state[0] - state[3]), log.push ("inverse", state.toList))
+
+private def wideProgrammedImpl (edges : List (Vector UInt8 4 × Vector UInt8 4)) :
+    QueryImpl (ambient + duplexSpongeOracle Unit UInt8) (StateM WideLog) where
+  toFun
+    | .inl _ => fun log => (#v[0, 0], log.push ("ambient", []))
+    | .inr (.inl _) => fun log => (#v[1], log.push ("hash", [1]))
+    | .inr (.inr (.inl state)) => fun log =>
+      match edges.find? fun edge => edge.1 == state with
+      | some (_, out) => (out, log.push ("programmed", state.toList))
+      | none => (state.set 0 (state[0] + state[3]), log.push ("forward", state.toList))
+    | .inr (.inr (.inr state)) => fun log =>
+      (state.set 0 (state[0] - state[3]), log.push ("inverse", state.toList))
+
+-- Aligned `R = 3` simulator run: absorbs a 4-unit message across two blocks and programs a 4-unit
+-- challenge across two blocks (one full block plus one padded partial block).
+run_cmd do
+  let simulator := zkSimulator (StmtIn := Unit) (U := UInt8)
+    (echoProtocol 4) (echoCodec 4) wideSampler (pure #v[7, 11])
+    (.ofStateless ambientImpl) wideSimViewSimulator
+  let (result, _) := (simulateQ (widePrivateImpl + wideSimPublicImpl) (simulator ())).run #[]
+  let some (proof, (none, some edges)) := result
+    | throwError "aligned wide-rate simulator returned no program"
+  unless edges.length == 2 do
+    throwError "expected two programmed blocks for a 4-unit challenge at R = 3: {edges.length}"
+  let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
+  let (accepted, trace) :=
+    (simulateQ (wideProgrammedImpl edges) (wideSimCompiled.verifier.verify () tr).run).run #[]
+  let (unprogrammed, _) :=
+    (simulateQ wideSimPublicImpl (wideSimCompiled.verifier.verify () tr).run).run #[]
+  unless accepted.isSome && trace.any (·.1 == "programmed") && unprogrammed.isNone do
+    throwError "aligned wide-rate verification failed: accepted={accepted}, trace={trace}"
+
 end WideRate
+
+section MisalignedRateTwo
+
+local instance (priority := high) : SpongeSize UInt8 where
+  N := 3
+  R := 2
+
+private def backToBackProtocol : ProtocolSpec :=
+  .challenge Word (.challenge Word .done)
+
+private def backToBackNoMessage {α : Sort _} (node : MessageNode backToBackProtocol) : α :=
+  match node with
+  | ⟨.inl (), h⟩ => nomatch h
+  | ⟨.inr ⟨⟨⟩, .inl ()⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨⟨⟩, .inr ⟨⟨⟩, node⟩⟩, _⟩ => nomatch node
+
+private def backToBackCodec : DuplexSponge.Codec backToBackProtocol UInt8 where
+  messageSize _ := 1
+  challengeSize _ := 1
+  encode := fun node => backToBackNoMessage node
+  parse := fun node => backToBackNoMessage node
+  parse_encode := fun node => backToBackNoMessage node
+  encode_of_parse_eq_some := fun node => backToBackNoMessage node
+  decode
+    | ⟨.inl (), _⟩, word => word
+    | ⟨.inr ⟨⟨⟩, .inl ()⟩, _⟩, word => word
+    | ⟨.inr ⟨⟨⟩, .inr ⟨⟨⟩, node⟩⟩, _⟩, _ => nomatch node
+  decode_surjective
+    | ⟨.inl (), _⟩, word => ⟨word, rfl⟩
+    | ⟨.inr ⟨⟨⟩, .inl ()⟩, _⟩, word => ⟨word, rfl⟩
+    | ⟨.inr ⟨⟨⟩, .inr ⟨⟨⟩, node⟩⟩, _⟩, _ => nomatch node
+
+private def backToBackSampler : ChallengeSampler backToBackProtocol backToBackCodec where
+  sample := fun ⟨node, _⟩ value =>
+    match node with
+    | .inl () => pure ⟨value, rfl⟩
+    | .inr ⟨⟨⟩, .inl ()⟩ => pure ⟨value, rfl⟩
+    | .inr ⟨⟨⟩, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
+
+private def backToBackViewSimulator :
+    HonestVerifierSimulator ambient Unit backToBackProtocol :=
+  fun _ =>
+    let tr : Transcript backToBackProtocol := ⟨#v[1], #v[4], ()⟩
+    pure (some ⟨tr.path, ⟨tr, rfl⟩, []⟩)
+
+private def rateTwoPublicImpl :
+    QueryImpl (ambient + duplexSpongeOracle Unit UInt8) (StateM Log) where
+  toFun
+    | .inl _ => fun log => (#v[0, 0], log.push "ambient")
+    | .inr (.inl _) => fun log => (#v[0], log.push "hash")
+    | .inr (.inr (.inl state)) => fun log => (state, log.push "forward")
+    | .inr (.inr (.inr state)) => fun log => (state, log.push "inverse")
+
+-- At `R = 2`, two consecutive 1-unit challenges leave a buffered rate unit after the first squeeze,
+-- so the second squeeze starts misaligned (`squeezePos = 1 ≠ 2`) and the simulator returns `none`.
+run_cmd do
+  let simulator := zkSimulator (StmtIn := Unit) (U := UInt8)
+    backToBackProtocol backToBackCodec backToBackSampler (pure #v[])
+    (.ofStateless ambientImpl) backToBackViewSimulator
+  let (result, _) := (simulateQ (privateImpl + rateTwoPublicImpl) (simulator ())).run #[]
+  unless result.isNone do
+    throwError "expected misaligned back-to-back simulator to return none"
+
+end MisalignedRateTwo
+
+section LargeCapacityFullSalt
+
+/-! When `C > R` and `δ > R`, the full-salt forest bound strictly improves the first-block salt
+estimate. With `N = 5, R = 1, C = 4`, `δ = 2`, `Q = 3`, and `H = 5`, the first-block error is
+`3/256 + 55/256⁴`, whereas the full-salt error is `3/256² + 64/256⁴`. -/
+
+local instance (priority := high) : SpongeSize UInt8 where
+  N := 5
+  R := 1
+
+private theorem largeCapHasBudget : Codec.HasHonestBudget protocol codec 3 := by
+  refine ⟨by change 1 ≤ 3; decide, fun _ => ⟨?_, ?_, fun _ => trivial⟩⟩ <;>
+    (simp only [Codec.child, codec, echoCodec]; decide)
+
+private theorem fullSalt_strictly_better_when_capacity_exceeds_rate :
+    fullSaltZeroKnowledgeError UInt8 2 3 5 0 0 < zeroKnowledgeError UInt8 2 3 5 0 0 := by
+  have hR : SpongeSize.R UInt8 = 1 := rfl
+  have hC : SpongeSize.C UInt8 = 4 := rfl
+  unfold fullSaltZeroKnowledgeError zeroKnowledgeError
+  rw [hR, hC, card_UInt8]; norm_num
+
+private theorem zeroKnowledge_largeCapacity_fullSalt :
+    NARG.zeroKnowledge
+      (Reduction.duplexSpongeFiatShamir maskedSource codec 2 (liftM (uniformSalt (U := UInt8) 2)))
+      (idealWorldWith (StmtIn := Unit) (U := UInt8) (StatefulOracle.ofStateless ambientImpl))
+      input
+      (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := Unit) (U := UInt8) q = true)
+      (fun Q => ENNReal.ofReal (fullSaltZeroKnowledgeError UInt8 2 Q 5 0 0)) := by
+  have h := Reduction.duplexSpongeFiatShamir_zeroKnowledge_fullSalt (δ := 2) protocol codec
+    (ChallengeSampler.uniform codec) maskedSource input ambientImpl
+    maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
+    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
+    nondegenerate 3 largeCapHasBudget
+  have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
+  have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
+  rw [hH, hb] at h; exact h
+
+private theorem zeroKnowledge_chooserOnly_example {Output : Type}
+    (adv : NARG.ZKDistinguisher (ambient + duplexSpongeOracle Unit UInt8) input
+      (DuplexSponge.Proof UInt8 2 protocol) Output)
+    (hchoose : adv.choose.IsQueryBoundP
+      (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := Unit) (U := UInt8) q = true)
+      3) :
+    discreteTVDist
+      (NARG.zkRealExp
+        (Reduction.duplexSpongeFiatShamir maskedSource codec 2
+          (liftM (uniformSalt (U := UInt8) 2)))
+        (idealWorldWith (StmtIn := Unit) (U := UInt8)
+          (StatefulOracle.ofStateless ambientImpl)).toStatefulOracle adv)
+      (NARG.zkSimExp
+        (idealWorldWith (StmtIn := Unit) (U := UInt8) (StatefulOracle.ofStateless ambientImpl))
+        (zkSimulator protocol codec (ChallengeSampler.uniform codec) (uniformSalt 2)
+          (StatefulOracle.ofStateless ambientImpl) maskedViewSimulator) adv) ≤
+      zeroKnowledgeError UInt8 2 3 5 0 0 := by
+  have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound (δ := 2) protocol
+    codec (ChallengeSampler.uniform codec) maskedSource input ambientImpl
+    maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
+    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
+    nondegenerate 3 largeCapHasBudget 3 adv hchoose
+  have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
+  have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
+  rw [hH, hb] at h; exact h
+
+end LargeCapacityFullSalt
 
 end Interactive.Tests.DuplexSpongeFiatShamir

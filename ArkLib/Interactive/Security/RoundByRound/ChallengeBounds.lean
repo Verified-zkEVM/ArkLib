@@ -21,8 +21,8 @@ public import ArkLib.Interactive.Security.RoundByRound.Extraction
 # Challenge bounds that every knowledge state function obeys
 
 Round-by-round knowledge soundness asks for a knowledge state function whose bad challenges are
-unlikely at every receiver prefix (`KnowledgeStateFunction.BoundedAt`). This file proves three
-consequences that hold for every such function, whatever its witness types and backward maps.
+unlikely at every receiver prefix (`KnowledgeStateFunction.BoundedAtPrefixDraw`). This file proves
+three consequences that hold for every such function, whatever its witness types and backward maps.
 
 * **Larger errors.** A bound at the errors `ε` is a bound at any errors `ε'` with `ε ≤ ε'` at
   every prefix, for the same state function.
@@ -41,26 +41,28 @@ A transcript `tr` has no challenge node when `challengeNodesOn roles _ tr.path =
 
 ## Main statements
 
-* `KnowledgeStateFunction.BoundedAt.mono`, `KnowledgeStateFunction.LocallyBounded.mono`,
-  `KnowledgeStateFunction.LocallyBoundedOfNodes.mono`, `rbrKnowledgeSoundness_mono`,
-  `rbrKnowledgeSoundnessOfNodes_mono`, `OracleVerifier.rbrKnowledgeSoundnessOfNodes_mono`: a
-  bound at errors `ε` is a bound at pointwise larger errors.
+* `KnowledgeStateFunction.BoundedAtPrefixDraw.mono`,
+  `KnowledgeStateFunction.LocallyBoundedPrefixDraw.mono`,
+  `KnowledgeStateFunction.LocallyBounded.mono`, `rbrKnowledgeSoundnessPrefixDraw_mono`,
+  `rbrKnowledgeSoundnessUsing_mono`, `OracleVerifier.rbrKnowledgeSoundnessUsing_mono`: a bound at
+  errors `ε` is a bound at pointwise larger errors.
 * `KnowledgeStateFunction.not_badChallengeFrom_of_noChallenge`: a remaining transcript with no
   challenge node has no bad challenge.
 * `KnowledgeStateFunction.toFun_extractFrom_of_noChallenge`: a valid output makes the state true,
   at the extracted witness, at every cursor whose remaining transcript has no challenge node.
 * `KnowledgeStateFunction.exists_extractAlong_of_noChallenge`: a valid output on a transcript with
   no challenge node extracts to a valid input witness.
-* `isEmpty_knowledgeStateFunction_of_noChallenge`, `not_rbrKnowledgeSoundness_of_noChallenge`,
-  `OracleVerifier.not_rbrKnowledgeSoundnessOfNodes_of_noChallenge`: a statement with no input
-  witness and a valid output on a transcript with no challenge node rules out every knowledge
-  state function.
+* `isEmpty_knowledgeStateFunction_of_noChallenge`,
+  `not_rbrKnowledgeSoundnessPrefixDraw_of_noChallenge`,
+  `OracleVerifier.not_rbrKnowledgeSoundnessUsing_of_noChallenge`: a statement with no input witness
+  and a valid output on a transcript with no challenge node rules out every knowledge state
+  function.
 * `KnowledgeStateFunction.escape_mem_badChallenge`: an escape is a bad challenge at the root.
-* `KnowledgeStateFunction.BoundedAt.prEvent_escape_le`,
-  `prEvent_escape_le_of_rbrKnowledgeSoundnessOfNodes`: the error at the first challenge bounds
+* `KnowledgeStateFunction.BoundedAtPrefixDraw.prEvent_escape_le`,
+  `prEvent_escape_le_of_rbrKnowledgeSoundnessUsing`: the error at the first challenge bounds
   the probability of an escape.
-* `KnowledgeStateFunction.BoundedAt.one_le_of_escape`,
-  `one_le_of_rbrKnowledgeSoundnessOfNodes_of_escape`: when every first challenge is an escape,
+* `KnowledgeStateFunction.BoundedAtPrefixDraw.one_le_of_escape`,
+  `one_le_of_rbrKnowledgeSoundnessUsing_of_escape`: when every first challenge is an escape,
   the error at the first challenge is at least `1`.
 
 ## References
@@ -94,32 +96,33 @@ variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly} {StmtIn : Typ
 
 /-- A state function bounded at the errors `ε` for the statement `stmt` is bounded at any errors
 `ε'` that are at least `ε` at every receiver prefix and history. -/
-theorem BoundedAt.mono {draw : PrefixDraw roles ProbComp protocol}
-    {ε ε' : PrefixError roles protocol} {stmt : StmtIn} (h : F.BoundedAt draw ε stmt)
+theorem BoundedAtPrefixDraw.mono {draw : PrefixDraw roles ProbComp protocol}
+    {ε ε' : PrefixError roles protocol} {stmt : StmtIn} (h : F.BoundedAtPrefixDraw draw ε stmt)
     (hε : ∀ {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next))
       (ho : owner roles a = .receiver) (history : PartialTranscriptAt roles pathPrefix),
       ε pathPrefix ho history ≤ ε' pathPrefix ho history) :
-    F.BoundedAt draw ε' stmt := by
+    F.BoundedAtPrefixDraw draw ε' stmt := by
   intro a next pathPrefix ho history
   exact (h a next pathPrefix ho history).trans (hε pathPrefix ho history)
 
 /-- A state function locally bounded at the errors `ε` is locally bounded at any errors `ε'` that
 are at least `ε` at every receiver prefix and history. -/
-theorem LocallyBounded.mono {draw : PrefixDraw roles ProbComp protocol}
-    {ε ε' : PrefixError roles protocol} (h : F.LocallyBounded draw ε)
+theorem LocallyBoundedPrefixDraw.mono {draw : PrefixDraw roles ProbComp protocol}
+    {ε ε' : PrefixError roles protocol} (h : F.LocallyBoundedPrefixDraw draw ε)
     (hε : ∀ {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next))
       (ho : owner roles a = .receiver) (history : PartialTranscriptAt roles pathPrefix),
       ε pathPrefix ho history ≤ ε' pathPrefix ho history) :
-    F.LocallyBounded draw ε' := by
+    F.LocallyBoundedPrefixDraw draw ε' := by
   exact fun stmt => (h stmt).mono hε
 
 /-- A state function locally bounded at the node errors `ε` is locally bounded at any node errors
 `ε'` with `ε c ≤ ε' c` at every challenge node `c`. -/
-theorem LocallyBoundedOfNodes.mono {draw : QueryImpl (challengeSpec roles protocol) ProbComp}
-    {ε ε' : ChallengeNode roles protocol → ℝ≥0∞} (h : F.LocallyBoundedOfNodes draw ε)
+theorem LocallyBounded.mono {draw : QueryImpl (challengeSpec roles protocol) ProbComp}
+    {ε ε' : ChallengeNode roles protocol → ℝ≥0∞} (h : F.LocallyBounded draw ε)
     (hε : ∀ c, ε c ≤ ε' c) :
-    F.LocallyBoundedOfNodes draw ε' := by
-  exact LocallyBounded.mono h fun pathPrefix ho _ => hε (spineChallenge roles pathPrefix ho)
+    F.LocallyBounded draw ε' := by
+  exact LocallyBoundedPrefixDraw.mono h fun pathPrefix ho _ => hε
+    (spineChallenge roles pathPrefix ho)
 
 end mono
 
@@ -136,32 +139,33 @@ variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly} {StmtIn : Typ
 /-- **Round-by-round knowledge soundness at larger errors.** Round-by-round knowledge soundness at
 the errors `ε` gives it at any errors `ε'` that are at least `ε` at every receiver prefix and
 history, with the same knowledge state function. -/
-theorem rbrKnowledgeSoundness_mono {draw : PrefixDraw roles ProbComp protocol}
+theorem rbrKnowledgeSoundnessPrefixDraw_mono {draw : PrefixDraw roles ProbComp protocol}
     {ε ε' : PrefixError roles protocol}
-    (h : rbrKnowledgeSoundness roles protocol relIn validOutput draw ε)
+    (h : rbrKnowledgeSoundnessPrefixDraw roles protocol relIn validOutput draw ε)
     (hε : ∀ {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next))
       (ho : owner roles a = .receiver) (history : PartialTranscriptAt roles pathPrefix),
       ε pathPrefix ho history ≤ ε' pathPrefix ho history) :
-    rbrKnowledgeSoundness roles protocol relIn validOutput draw ε' := by
-  obtain ⟨F, hF⟩ := (rbrKnowledgeSoundness_iff_exists_locallyBounded roles).mp h
+    rbrKnowledgeSoundnessPrefixDraw roles protocol relIn validOutput draw ε' := by
+  obtain ⟨F, hF⟩ := (rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw roles).mp h
   exact ⟨F, hF.mono hε⟩
 
 /-- **Round-by-round knowledge soundness at larger node errors.** Round-by-round knowledge
 soundness at the node errors `ε` gives it at any node errors `ε'` with `ε c ≤ ε' c` at every
 challenge node `c`. -/
-theorem rbrKnowledgeSoundnessOfNodes_mono
+theorem rbrKnowledgeSoundnessUsing_mono
     {draw : QueryImpl (challengeSpec roles protocol) ProbComp}
     {ε ε' : ChallengeNode roles protocol → ℝ≥0∞}
-    (h : rbrKnowledgeSoundnessOfNodes roles protocol relIn validOutput draw ε)
+    (h : rbrKnowledgeSoundnessUsing roles protocol relIn validOutput draw ε)
     (hε : ∀ c, ε c ≤ ε' c) :
-    rbrKnowledgeSoundnessOfNodes roles protocol relIn validOutput draw ε' := by
-  exact rbrKnowledgeSoundness_mono h fun pathPrefix ho _ => hε (spineChallenge roles pathPrefix ho)
+    rbrKnowledgeSoundnessUsing roles protocol relIn validOutput draw ε' := by
+  exact rbrKnowledgeSoundnessPrefixDraw_mono h fun pathPrefix ho _ => hε
+    (spineChallenge roles pathPrefix ho)
 
 end mono
 
 /-- **Round-by-round knowledge soundness of an oracle verifier at larger node errors.** It holds
 at any node errors `ε'` with `ε c ≤ ε' c` at every challenge node `c` once it holds at `ε`. -/
-theorem OracleVerifier.rbrKnowledgeSoundnessOfNodes_mono {StmtIn StmtOut : Type}
+theorem OracleVerifier.rbrKnowledgeSoundnessUsing_mono {StmtIn StmtOut : Type}
     {protocol : OracleProtocolSpec} {inputOracles outputOracles : OracleBundle}
     {WitIn : (StmtIn × inputOracles.Data) → Type}
     {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
@@ -171,10 +175,10 @@ theorem OracleVerifier.rbrKnowledgeSoundnessOfNodes_mono {StmtIn StmtOut : Type}
       OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop}
     {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
     {ε ε' : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundnessOfNodes relIn relOut draw ε) (hε : ∀ c, ε c ≤ ε' c) :
-    V.rbrKnowledgeSoundnessOfNodes relIn relOut draw ε' := by
-  rw [V.rbrKnowledgeSoundnessOfNodes_iff_nodes] at h ⊢
-  exact Interactive.rbrKnowledgeSoundnessOfNodes_mono h hε
+    (h : V.rbrKnowledgeSoundnessUsing relIn relOut draw ε) (hε : ∀ c, ε c ≤ ε' c) :
+    V.rbrKnowledgeSoundnessUsing relIn relOut draw ε' := by
+  rw [V.rbrKnowledgeSoundnessUsing_iff] at h ⊢
+  exact Interactive.rbrKnowledgeSoundnessUsing_mono h hε
 
 /-! ### Transcripts without challenges -/
 
@@ -269,11 +273,12 @@ theorem isEmpty_knowledgeStateFunction_of_noChallenge (stmt : StmtIn)
 witness, and let some transcript `tr` with no challenge node have a valid output witness `w`.
 Then the protocol is not round-by-round knowledge sound from `relIn` to `validOutput`, for every
 draw and every error. -/
-theorem not_rbrKnowledgeSoundness_of_noChallenge {draw : PrefixDraw roles ProbComp protocol}
+theorem not_rbrKnowledgeSoundnessPrefixDraw_of_noChallenge
+    {draw : PrefixDraw roles ProbComp protocol}
     {ε : PrefixError roles protocol} (stmt : StmtIn) (hin : ∀ wit, ¬ relIn stmt wit)
     (tr : Generic.Transcript roles protocol) (w : W stmt tr) (hv : validOutput stmt tr w)
     (hno : challengeNodesOn roles protocol tr.path = ∅) :
-    ¬ rbrKnowledgeSoundness roles protocol relIn validOutput draw ε := by
+    ¬ rbrKnowledgeSoundnessPrefixDraw roles protocol relIn validOutput draw ε := by
   rintro ⟨F, _⟩
   exact (isEmpty_knowledgeStateFunction_of_noChallenge stmt hin tr w hv hno).false F
 
@@ -284,7 +289,7 @@ end noChallenge
 some oracle transcript `tr` with no challenge node, with an output `out` related to an output
 witness `w` by `relOut`. Then `V` is not round-by-round knowledge sound from `relIn` to `relOut`,
 for every node draw and every node error. -/
-theorem OracleVerifier.not_rbrKnowledgeSoundnessOfNodes_of_noChallenge {StmtIn StmtOut : Type}
+theorem OracleVerifier.not_rbrKnowledgeSoundnessUsing_of_noChallenge {StmtIn StmtOut : Type}
     {protocol : OracleProtocolSpec} {inputOracles outputOracles : OracleBundle}
     {WitIn : (StmtIn × inputOracles.Data) → Type}
     {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
@@ -298,9 +303,9 @@ theorem OracleVerifier.not_rbrKnowledgeSoundnessOfNodes_of_noChallenge {StmtIn S
     (tr : OracleTranscript protocol) (w : W stmt tr)
     (hacc : V.validAcceptance stmt tr {out | relOut stmt tr out w})
     (hno : challengeNodesOn oracleRoles protocol tr.path = ∅) :
-    ¬ V.rbrKnowledgeSoundnessOfNodes relIn relOut draw ε := by
-  rw [V.rbrKnowledgeSoundnessOfNodes_iff_nodes]
-  exact not_rbrKnowledgeSoundness_of_noChallenge stmt hin tr w hacc hno
+    ¬ V.rbrKnowledgeSoundnessUsing relIn relOut draw ε := by
+  rw [V.rbrKnowledgeSoundnessUsing_iff]
+  exact not_rbrKnowledgeSoundnessPrefixDraw_of_noChallenge stmt hin tr w hacc hno
 
 /-! ### Escapes at the first challenge -/
 
@@ -334,8 +339,9 @@ theorem escape_mem_badChallenge (stmt : StmtIn) (hin : ∀ wit, ¬ relIn stmt wi
 be a challenge, let `F` be bounded at the draw `draw` and the errors `ε` for the statement `stmt`,
 and let `stmt` have no input witness. Then the drawn first challenge has, with probability at most
 the error at the root, a continuation with no challenge node and a valid output witness. -/
-theorem BoundedAt.prEvent_escape_le {draw : PrefixDraw roles ProbComp (.liftBind a next)}
-    {ε : PrefixError roles (.liftBind a next)} {stmt : StmtIn} (hF : F.BoundedAt draw ε stmt)
+theorem BoundedAtPrefixDraw.prEvent_escape_le {draw : PrefixDraw roles ProbComp (.liftBind a next)}
+    {ε : PrefixError roles (.liftBind a next)} {stmt : StmtIn}
+      (hF : F.BoundedAtPrefixDraw draw ε stmt)
     (h : owner roles a = .receiver) (hin : ∀ wit, ¬ relIn stmt wit) :
     Pr{let ch ← prefixSampleAt roles draw (.root _) h ⟨⟩}[
       ∃ (tr : Generic.Transcript roles (next (roles.toFunB a ch))) (w : W stmt ⟨ch, tr⟩),
@@ -349,14 +355,15 @@ theorem BoundedAt.prEvent_escape_le {draw : PrefixDraw roles ProbComp (.liftBind
 let `F` be bounded at the draw `draw` and the errors `ε` for the statement `stmt`, and let `stmt`
 have no input witness. If every first challenge has a continuation with no challenge node and a
 valid output witness, then the error at the root is at least `1`. -/
-theorem BoundedAt.one_le_of_escape {draw : PrefixDraw roles ProbComp (.liftBind a next)}
-    {ε : PrefixError roles (.liftBind a next)} {stmt : StmtIn} (hF : F.BoundedAt draw ε stmt)
+theorem BoundedAtPrefixDraw.one_le_of_escape {draw : PrefixDraw roles ProbComp (.liftBind a next)}
+    {ε : PrefixError roles (.liftBind a next)} {stmt : StmtIn}
+      (hF : F.BoundedAtPrefixDraw draw ε stmt)
     (h : owner roles a = .receiver) (hin : ∀ wit, ¬ relIn stmt wit)
     (hesc : ∀ ch : Move roles a, ∃ (tr : Generic.Transcript roles (next (roles.toFunB a ch)))
       (w : W stmt ⟨ch, tr⟩), challengeNodesOn roles _ tr.path = ∅ ∧
         validOutput stmt ⟨ch, tr⟩ w) :
     1 ≤ ε (.root _) h ⟨⟩ := by
-  refine le_trans (le_of_eq ?_) (BoundedAt.prEvent_escape_le F hF h hin)
+  refine le_trans (le_of_eq ?_) (BoundedAtPrefixDraw.prEvent_escape_le F hF h hin)
   exact ((OracleComp.prEvent_eq_one_iff _ _).mpr fun ch _ => hesc ch).symm
 
 end escape
@@ -377,17 +384,18 @@ protocol be round-by-round knowledge sound with the node draw `draw` and the nod
 its first move be a challenge, and let the statement `stmt` have no input witness. Then the first
 challenge, drawn by `draw` at the root node, has with probability at most `ε` at the root node a
 continuation with no challenge node and a valid output witness. -/
-theorem prEvent_escape_le_of_rbrKnowledgeSoundnessOfNodes
+theorem prEvent_escape_le_of_rbrKnowledgeSoundnessUsing
     {draw : QueryImpl (challengeSpec roles (.liftBind a next)) ProbComp}
     {ε : ChallengeNode roles (.liftBind a next) → ℝ≥0∞}
-    (hsound : rbrKnowledgeSoundnessOfNodes roles (.liftBind a next) relIn validOutput draw ε)
+    (hsound : rbrKnowledgeSoundnessUsing roles (.liftBind a next) relIn validOutput draw ε)
     (h : owner roles a = .receiver) (stmt : StmtIn) (hin : ∀ wit, ¬ relIn stmt wit) :
     Pr{let ch ← rootDraw roles a next draw h}[
       ∃ (tr : Generic.Transcript roles (next (roles.toFunB a ch))) (w : W stmt ⟨ch, tr⟩),
         challengeNodesOn roles _ tr.path = ∅ ∧ validOutput stmt ⟨ch, tr⟩ w] ≤
       ε ⟨.inl ⟨⟩, h⟩ := by
-  obtain ⟨F, hF⟩ := (rbrKnowledgeSoundness_iff_exists_locallyBounded roles).mp hsound
-  have bound := KnowledgeStateFunction.BoundedAt.prEvent_escape_le F (hF stmt) h hin
+  obtain ⟨F, hF⟩ := (rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw roles).mp
+    hsound
+  have bound := KnowledgeStateFunction.BoundedAtPrefixDraw.prEvent_escape_le F (hF stmt) h hin
   have draw_eq : prefixSampleAt roles (PrefixDraw.ofNodes roles draw) (.root _) h ⟨⟩ =
       rootDraw roles a next draw h := LawfulFunctor.id_map _
   rw [draw_eq] at bound
@@ -398,17 +406,18 @@ Let the protocol be round-by-round knowledge sound with the node draw `draw` and
 `ε`, and let its first move be a challenge. If some statement with no input witness has, after
 every first challenge, a continuation with no challenge node and a valid output witness, then the
 error at the root node is at least `1`. -/
-theorem one_le_of_rbrKnowledgeSoundnessOfNodes_of_escape
+theorem one_le_of_rbrKnowledgeSoundnessUsing_of_escape
     {draw : QueryImpl (challengeSpec roles (.liftBind a next)) ProbComp}
     {ε : ChallengeNode roles (.liftBind a next) → ℝ≥0∞}
-    (hsound : rbrKnowledgeSoundnessOfNodes roles (.liftBind a next) relIn validOutput draw ε)
+    (hsound : rbrKnowledgeSoundnessUsing roles (.liftBind a next) relIn validOutput draw ε)
     (h : owner roles a = .receiver) (stmt : StmtIn) (hin : ∀ wit, ¬ relIn stmt wit)
     (hesc : ∀ ch : Move roles a, ∃ (tr : Generic.Transcript roles (next (roles.toFunB a ch)))
       (w : W stmt ⟨ch, tr⟩), challengeNodesOn roles _ tr.path = ∅ ∧
         validOutput stmt ⟨ch, tr⟩ w) :
     1 ≤ ε ⟨.inl ⟨⟩, h⟩ := by
-  obtain ⟨F, hF⟩ := (rbrKnowledgeSoundness_iff_exists_locallyBounded roles).mp hsound
-  exact KnowledgeStateFunction.BoundedAt.one_le_of_escape F (hF stmt) h hin hesc
+  obtain ⟨F, hF⟩ := (rbrKnowledgeSoundnessPrefixDraw_iff_exists_locallyBoundedPrefixDraw roles).mp
+    hsound
+  exact KnowledgeStateFunction.BoundedAtPrefixDraw.one_le_of_escape F (hF stmt) h hin hesc
 
 end escape
 

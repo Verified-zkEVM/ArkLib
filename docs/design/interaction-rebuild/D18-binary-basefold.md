@@ -267,14 +267,13 @@ theorem commitBlock_rbrSoundness (r : Fin (ϑ * (k + 1)) → L)
     (G : (L → L) → Input L 1 (ϑ * (k + 1)) → Prop) (hG : ∀ f t t', G f t → G f t' → t = t')
     {b : ℕ} (hb : b ≤ k) :
     (oracleVerifier (commitBlock β r b)).rbrSoundness (blockLanguage r G (ϑ * b) b)
-      (blockLanguage r G (ϑ * (b + 1)) (b + 1)) ⟨uniformDraw (blockProtocolSpec L ϑ)⟩
-      (blockError L ϑ)
+      (blockLanguage r G (ϑ * (b + 1)) (b + 1)) (blockError L ϑ)
 ```
 
 under `[Fintype L] [SampleableType L]`, where `blockError L ϑ` is `2 / |L|` at each of the `ϑ`
 challenges. It composes `sumcheckRound_rbrSoundness` (one bad event per round, through
-`Choreo.oracleVerifier_rbrSoundness_of_badEvents`) and `commitTail_rbrSoundness` (no challenge)
-with `Choreo.rbrSoundness_repeatUp_uniform`. The proof of a round is the Sum-check argument of
+`Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents`) and `commitTail_rbrSoundness` (no challenge)
+with `Choreo.rbrSoundness_repeatUp`. The proof of a round is the Sum-check argument of
 item 1 of 7.4 without the folding bad event, and uniqueness of `t` reduces the union over
 witnesses to one event, as 7.4 plans for the knowledge tree. The languages say nothing about the
 words after `f⁽⁰⁾`. Their consistency is the business of the folding bad events and of the query
@@ -286,9 +285,9 @@ phase, which this file does not cover.
 
 ```lean
 theorem basefold_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j) (γ : ℕ) :
-    (oracleVerifier (basefold β (ϑ := ϑ) (k := k) R γ)).rbrKnowledgeSoundnessOfNodes
+    (oracleVerifier (basefold β (ϑ := ϑ) (k := k) R γ)).rbrKnowledgeSoundness
       (knowledgeRel 𝔽q β' hrate β) (fun _ _ _ (_ : Unit) => True)
-      ⟨uniformDraw (basefoldProtocolSpec L ϑ k R γ)⟩ (basefoldKnowledgeError L ϑ k R γ)
+      (basefoldKnowledgeError L ϑ k R γ)
 ```
 
 Its section variables are those of 7.2 with `[SampleableType L]`, `[NeZero ϑ]` and `[NeZero R]`.
@@ -297,7 +296,7 @@ takes the legacy domain data of 7.2 and `hbasis` instead, as the stage theorems 
 names the error `basefoldKnowledgeError`.
 
 The output witness is `Unit`, and the output predicate is `fun _ _ _ _ => True`.
-`OracleVerifier.rbrKnowledgeSoundnessOfNodes`
+`OracleVerifier.rbrKnowledgeSoundness`
 (`ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean`) takes an output predicate of
 four arguments: the input, the transcript, the output and the output witness. The composition
 lemmas of 7.5 take it in the form `fun _ _ => relOut`, here with `relOut := fun _ _ => True`.
@@ -485,13 +484,13 @@ The endpoint `ℓ + R = d` is not covered, and the module doc records it as an o
 
 ### 7.4 The stage theorems
 
-Each stage theorem proves `rbrKnowledgeSoundnessOfNodes` of one piece between two relations of
+Each stage theorem proves `rbrKnowledgeSoundnessUsing` of one piece between two relations of
 7.2. It goes through an `RBRKnowledgeTree` and
-`RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes`
+`RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing`
 (`ArkLib/Interactive/Security/RoundByRound/KnowledgeTree.lean`), or through round-by-round
-soundness and `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`
+soundness and `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`
 (`ArkLib/Interactive/Choreo/Knowledge.lean`). The latter applies
-`OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`
+`OracleVerifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`
 (`ArkLib/Interactive/Security/RoundByRound/KnowledgeOfSoundness.lean`) for witness `Unit`. The
 new theorems replace the legacy ones as follows. Section 7.6 records which of them exist.
 
@@ -503,20 +502,20 @@ new theorems replace the legacy ones as follows. Section 7.6 records which of th
   not exist (section 4, item 2).
 - `commitBlock_rbrKnowledgeSoundness` replaces
   `nonLastSingleBlockOracleVerifier_rbrKnowledgeSoundness` (`CoreInteractionPhase/Security`), by
-  `rbrKnowledgeSoundness_repeatUp_uniform`.
+  `rbrKnowledgeSoundness_repeatUp`.
 - `finalBlock_rbrKnowledgeSoundness` replaces `lastBlockOracleVerifier_rbrKnowledgeSoundness` and
-  `finalSumcheckOracleVerifier_rbrKnowledgeSoundness`, by `rbrKnowledgeSoundness_repeatUp_uniform`
+  `finalSumcheckOracleVerifier_rbrKnowledgeSoundness`, by `rbrKnowledgeSoundness_repeatUp`
   with the `c` message as the tail.
 - `closingSteps_rbrSoundness` and `closingSteps_rbrKnowledgeSoundness` replace
   `queryOracleVerifier_rbrKnowledgeSoundness` (`QueryPhase/Soundness`), by D16 bad events and
-  `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`.
+  `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`.
 - `basefold_rbrKnowledgeSoundness` replaces `nonLastBlocksOracleVerifier_rbrKnowledgeSoundness`,
   `sumcheckFoldOracleVerifier_rbrKnowledgeSoundness`,
   `coreInteractionOracleVerifier_rbrKnowledgeSoundness` and
   `fullOracleVerifier_rbrKnowledgeSoundness` (`General`). It is done, in `Knowledge.lean`,
-  along `basefold_eq_repeatUp_closingSteps`: `rbrKnowledgeSoundness_bind` puts the closing steps
+  along `basefold_eq_repeatUp_closingSteps`: `rbrKnowledgeSoundnessUsing_bind` puts the closing steps
   after the last block, `repeatUp_commitBlock_rbrKnowledgeSoundness` puts the commitment blocks in
-  front, and `Choreo.rbrKnowledgeSoundness_comap` and `Choreo.rbrKnowledgeSoundness_param` read
+  front, and `Choreo.rbrKnowledgeSoundnessUsing_comap` and `Choreo.rbrKnowledgeSoundnessUsing_param` read
   the evaluation point `r` from the input (step 7 of 7.6).
 
 The trees:
@@ -592,7 +591,7 @@ The trees:
    Deviations from the plan:
    - **The extractor is noncomputable.** The plan asked for a computable search over the tables
      `Fin (2 ^ ℓ) → L`, because it took extractors to be protocol objects. They are not here:
-     `rbrKnowledgeSoundnessOfNodes` asserts that a knowledge state function exists, and the
+     `rbrKnowledgeSoundnessUsing` asserts that a knowledge state function exists, and the
      extractor lives inside that proof. `decodeCommitment` therefore chooses the close witness
      classically. No executable object depends on it. Round-by-round knowledge soundness of the
      IOP puts no bound on the extractor's running time. A polynomial commitment scheme built on
@@ -615,8 +614,8 @@ The trees:
    `closingError R γ = (1/2 + 1/(2 · 2^R))^γ` at `v`. The theorem takes `hbasis` and
    `[NeZero ϑ]`. The witness is `Unit` on both sides. The proof therefore shows round-by-round
    soundness (`closingSteps_rbrSoundness`) with one bad event at `v`
-   (D16, `Choreo.oracleVerifier_rbrSoundness_of_badEvents`) and lifts it with
-   `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`. The bad event `ClosingBadEvent` is that the
+   (D16, `Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents`) and lifts it with
+   `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`. The bad event `ClosingBadEvent` is that the
    claim check passes and every check of the query phase passes at every point. An accepted run
    makes it occur (`eval_closingSteps`). Outside `finalKnowledgeRel r`, either the claim check
    fails, and the event is empty, or no block has a folding bad event and `FoldingConsistent` or
@@ -629,7 +628,7 @@ The trees:
    - **The output relation.** The output relation is `fun _ _ _ () => True`, and the output
      language of `closingSteps_rbrSoundness` is `Set.univ`. FRI's `queryRound_rbrSoundness` makes
      the same choice. FRI has no round-by-round knowledge soundness on the new layer. The lift to
-     knowledge therefore uses `Choreo.rbrKnowledgeSoundness_of_rbrSoundness` directly.
+     knowledge therefore uses `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing` directly.
    - **The bad event includes the claim.** The claim conjunct makes the event empty when the
      claim check fails. The bound therefore handles that case by a probability of `0`.
    - **The bound goes through the bridge.** The plan named
@@ -650,16 +649,16 @@ The trees:
 These exist in `ArkLib/Interactive/Choreo/Knowledge.lean` and
 `ArkLib/Interactive/Security/RoundByRound/`:
 
-- `rbrKnowledgeSoundness_bind`, `rbrKnowledgeSoundness_bindPath`,
-  `rbrKnowledgeSoundness_repeatUp` and `rbrKnowledgeSoundness_repeatUp_uniform`, for the
+- `rbrKnowledgeSoundnessUsing_bind`, `rbrKnowledgeSoundnessUsing_bindPath`,
+  `rbrKnowledgeSoundnessUsing_repeatUp` and `rbrKnowledgeSoundness_repeatUp`, for the
   composition along `basefold_eq_repeatUp`, `commitBlock_eq_repeatUp` and
   `finalBlock_eq_repeatUp`;
-- `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`, the Choreo form of
-  `OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`, for the closing steps with
+- `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`, the Choreo form of
+  `OracleVerifier.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`, for the closing steps with
   witness `Unit`;
 - `RBRKnowledgeTree` with `messageKeep`, `oracle`, `oracleChallenge` and `done`, and
-  `RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes`, for the stage trees;
-- `Choreo.oracleVerifier_rbrSoundness_of_badEvents` (D16), for the query bad event.
+  `RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing`, for the stage trees;
+- `Choreo.oracleVerifier_rbrSoundnessUsing_of_badEvents` (D16), for the query bad event.
 
 The bound `hbound` at a challenge asks for the probability that *some* witness is good after the
 challenge and not before it. Two lemmas of VCVio (`VCVio/EvalDist/ProbabilityBounds.lean`) collapse
@@ -686,7 +685,7 @@ These do not exist:
    Without it each tree is written by hand, as the legacy knowledge state functions are.
 3. **Knowledge soundness from round-by-round knowledge soundness.** I did not find in
    `ArkLib/Interactive` a theorem that derives plain knowledge soundness of an oracle verifier
-   from `rbrKnowledgeSoundnessOfNodes`. A corollary `basefold_knowledgeSoundness` needs one.
+   from `rbrKnowledgeSoundnessUsing`. A corollary `basefold_knowledgeSoundness` needs one.
 
 ### 7.6 Order and sizes
 
@@ -739,7 +738,7 @@ The sizes are estimates of new Lean lines.
    `roundKnowledgeRel 𝔽q β' hrate β r b 0` to `roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0`, and
    `finalBlock_rbrKnowledgeSoundness` takes the last block from
    `roundKnowledgeRel 𝔽q β' hrate β r k 0` to `finalKnowledgeRel 𝔽q β' hrate r`. Both compose the
-   stage theorems of 7.4 with `rbrKnowledgeSoundness_repeatUp_uniform`, and both use the uniform
+   stage theorems of 7.4 with `rbrKnowledgeSoundness_repeatUp`, and both use the uniform
    sampler of the block's protocol. Their errors, `blockKnowledgeError` and
    `finalBlockKnowledgeError`, are the round error of the block at each of its `ϑ` challenges.
    `blockKnowledgeError_le` and `finalBlockKnowledgeError_le` bound them at every node, and the
@@ -747,11 +746,11 @@ The sizes are estimates of new Lean lines.
    `repeatUp_commitBlock_rbrKnowledgeSoundness` composes the `k` commitment blocks of
    `basefold_eq_repeatUp`, for a fixed `r`, in front of any tail that is knowledge sound from
    `roundKnowledgeRel 𝔽q β' hrate β r k 0`. `basefold_rbrKnowledgeSoundness` (7.1) uses it with
-   the tail `finalBlock` followed by `closingSteps`. `rbrKnowledgeSoundness_bind` composes
+   the tail `finalBlock` followed by `closingSteps`. `rbrKnowledgeSoundnessUsing_bind` composes
    `finalBlock_rbrKnowledgeSoundness` with `closingSteps_rbrKnowledgeSoundness` of step 6, which
    goes from `finalKnowledgeRel 𝔽q β' hrate r` to the output relation that holds everywhere.
    `basefold` also reads `r` from its input, and its blocks depend on it.
-   `Choreo.rbrKnowledgeSoundness_comap` and `Choreo.rbrKnowledgeSoundness_param`
+   `Choreo.rbrKnowledgeSoundnessUsing_comap` and `Choreo.rbrKnowledgeSoundnessUsing_param`
    (`ArkLib/Interactive/Choreo/Knowledge.lean`) pass round-by-round knowledge soundness from each
    fixed `r` to the script `fun (s, r) => … (s, ![])` of `basefold_eq_repeatUp_closingSteps`.
    `roundKnowledgeRel_zero_iff` turns the relation before block `0` into `knowledgeRel`. The error

@@ -219,9 +219,9 @@ theorem compileView_fixed (ambImpl : QueryImpl ambient ProbComp)
       let salt ← sampleSalt
       let sponge0 ← simulateQ (fixedHash hash) (DuplexSponge.start stmt)
       let sponge ← simulateQ (fixedPermutation p) (sponge0.absorb salt.toList)
-      let program ← simulateQ (QueryImpl.id' unifSpec + fixedPermutation p)
-        (compileTranscriptSponge protocol codec sampler view.2.1.1 sponge)
-      pure ((salt, view.1), program)) := by
+      let some program ← simulateQ (QueryImpl.id' unifSpec + fixedPermutation p)
+        (compileTranscriptSponge protocol codec sampler view.2.1.1 sponge) | return none
+      pure (some ((salt, view.1), program))) := by
   have hhash : ∀ {α : Type} (x : OracleComp (StmtIn →ₒ Vector U (SpongeSize.C U)) α),
       simulateQ (fixedImpl ambImpl hash p) (simulateQ
         (⟨fun q => query (spec := unifSpec + (ambient + duplexSpongeOracle StmtIn U))
@@ -251,10 +251,11 @@ theorem compileView_fixed (ambImpl : QueryImpl ambient ProbComp)
     rcases q with q | q
     · simp
     · simp [fixedRest, fixedPermutation]
-  simp only [compileView, simulateQ_bind, simulateQ_pure, QueryImpl.simulateQ_add_liftM_left,
+  simp only [compileView, simulateQ_bind, QueryImpl.simulateQ_add_liftM_left,
     simulateQ_id', hhash, hforward]
   refine bind_congr fun salt => bind_congr fun sponge0 => bind_congr fun sponge => ?_
-  exact congrArg (· >>= _) (hcompile _)
+  refine (congrArg (· >>= _) (hcompile _)).trans (bind_congr fun r => ?_)
+  cases r <;> simp
 
 /-- The simulator before packaging its program, carrying view-simulation failure through. -/
 def simulatorCore {δ : Nat} (protocol : ProtocolSpec) (codec : Codec protocol U)
@@ -263,8 +264,7 @@ def simulatorCore {δ : Nat} (protocol : ProtocolSpec) (codec : Codec protocol U
     OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U))
       (Option (Proof U δ protocol × PermutationProgram U)) := do
   let some view ← liftM (viewSimulator stmt) | return none
-  some <$> compileView (ambient := ambient) protocol codec sampler (uniformSalt (U := U) δ)
-    stmt view
+  compileView (ambient := ambient) protocol codec sampler (uniformSalt (U := U) δ) stmt view
 
 /-- The simulator core with all hash and permutation queries answered by fixed oracles. -/
 def simulatedCore (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
@@ -276,8 +276,8 @@ def simulatedCore (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id
   let salt ← uniformSalt (U := U) δ
   let sponge0 ← simulateQ (fixedHash hash) (DuplexSponge.start stmt)
   let sponge ← simulateQ (fixedPermutation p) (sponge0.absorb salt.toList)
-  let program ← simulateQ (QueryImpl.id' unifSpec + fixedPermutation p)
-    (compileTranscriptSponge protocol codec sampler view.2.1.1 sponge)
+  let some program ← simulateQ (QueryImpl.id' unifSpec + fixedPermutation p)
+    (compileTranscriptSponge protocol codec sampler view.2.1.1 sponge) | return none
   pure (some ((salt, view.1), program))
 
 omit [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U] in
@@ -295,8 +295,7 @@ theorem simCore_fixed (ambImpl : QueryImpl ambient ProbComp)
   refine bind_congr fun result => ?_
   rcases result with _ | view
   · rfl
-  rw [simulateQ_map, compileView_fixed]
-  simp only [map_bind, map_pure]
+  exact compileView_fixed ambImpl hash p protocol codec sampler _ stmt view
 
 end Core
 

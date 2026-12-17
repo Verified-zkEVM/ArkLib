@@ -59,7 +59,7 @@ The ordinary-import canary uses `Type` itself as a `Type 1` seam and output carr
 encoding either into a small type. It also sends the frozen `ULift.{1} Nat` oracle message and
 retains its dependent witness carrier (KC-318 and KC-322).
 
-The generic **plain standalone verifier** theorem is `Verifier.rbrKnowledgeSoundness_append`
+The generic **plain standalone verifier** theorem is `Verifier.rbrKnowledgeSoundnessUsing_append`
 (and `_of_pure`). Its hypotheses are the components' own standalone verifier knowledge theorems
 and an identified middle claim. The added `indexed_composed` client checks that interface on two
 empty protocols. [`challenge_composed`][r257] checks it with a uniform challenge that selects the
@@ -68,10 +68,10 @@ an acceptance decomposition, not a standalone composition theorem:
 `OracleVerifier.validAcceptance_append` splits actual acceptance using the routed bundle and the
 shared boundary state. It takes the general `OracleBundle` input with an independent data
 universe. The **oracle fixture** then composes relation-level certificates with
-`rbrKnowledgeSoundness_append` (and `_of_mid`), using its separately proved
+`rbrKnowledgeSoundnessUsing_append` (and `_of_mid`), using its separately proved
 `composed_validAcceptance_iff` to identify the appended verifier's output relation.
-[`composed_rbrKnowledgeSoundness_view`][r258] does the same with view draws through
-`rbrKnowledgeSoundness_append_view`. The oracle fixture is not evidence for a generic standalone
+[`composed_rbrKnowledgeSoundnessPrefixDraw_view`][r258] does the same with view draws through
+`rbrKnowledgeSoundnessPrefixDraw_append_view`. The oracle fixture is not evidence for a generic standalone
 oracle verifier composition theorem.
 
 Structural equivalences use the approved Core protocol domain. P2's domain change is recorded on
@@ -83,20 +83,20 @@ its execution equations, which are listed separately.
 ## Full-prefix challenge schedules
 
 `Security/RoundByRound/Prefix.lean` supplies the shared `PrefixDraw`, `PrefixChallengePrograms`,
-`prefixSampleAt` and `prefixSampler` interfaces. `BoundedAt`, `LocallyBounded`,
-`rbrKnowledgeSoundness` and the plain verifier wrapper draw at `sp`, its receiver proof and its
+`prefixSampleAt` and `prefixSampler` interfaces. `BoundedAtPrefixDraw`, `LocallyBoundedPrefixDraw`,
+`rbrKnowledgeSoundnessPrefixDraw` and the plain verifier wrapper draw at `sp`, its receiver proof and its
 full `history`; the local error uses those same indices. Every compatible history is quantified,
 including histories of probability zero.
 
-The oracle wrapper [`OracleVerifier.rbrKnowledgeSoundness`][r253] takes a draw on the verifier
+The oracle wrapper [`OracleVerifier.rbrKnowledgeSoundnessPrefixDraw`][r253] takes a draw on the verifier
 view, `PrefixDraw viewRoles ProbComp s`. [`PrefixDraw.ofView`][r249] applies that draw to the
 prefix after `PartialTranscriptAt.mapMoves` erases oracle messages with `eraseOracle`, so the
 draw cannot read them by construction. The local error, the state function, the witness carriers
 and the backward maps keep the full `oracleRoles` prefix. Node-indexed draws ignore history, so they
-factor through the view: `rbrKnowledgeSoundnessOfNodes_iff` identifies the node-indexed oracle
+factor through the view: `rbrKnowledgeSoundnessUsing_iff_prefixDraw` identifies the node-indexed oracle
 wrapper with the view wrapper at `PrefixDraw.ofNodesView`. The wrappers are now defined as
 round-by-round knowledge soundness of the plain verifier `V.toPlain` (implementation notes, entry
-28), and `OracleVerifier.rbrKnowledgeSoundness_iff` and `rbrKnowledgeSoundnessOfNodes_iff_nodes`
+28), and `OracleVerifier.rbrKnowledgeSoundnessPrefixDraw_iff` and `rbrKnowledgeSoundnessUsing_iff`
 state the forms described here. `PartialTranscriptAt.mapMoves` belongs next to PolyFun's cursor
 and move-map operations and lives in `RoundByRound.lean` until then.
 
@@ -108,10 +108,10 @@ with this combined sampler. For oracle verifiers, [`combineViewPrefixDraw`][r250
 the suffix draw from the path of the protocol spec and the first stage's view. A later change selects it from
 the first stage's view transcript alone. `ofView_combineViewPrefixDraw` identifies its full-prefix form with `combinePrefixDraw` applied to the view draws,
 [`appendViewPrefixSampler_eq_combineViewPrefixDraw`][r252] proves the sampler law, and
-[`rbrKnowledgeSoundness_append_view`][r251] composes knowledge soundness for view draws. The
+[`rbrKnowledgeSoundnessPrefixDraw_append_view`][r251] composes knowledge soundness for view draws. The
 generic `combinePrefixDraw` remains for other lenses and for errors, which keep the full first
-transcript. The node-indexed predicates (`rbrKnowledgeSoundnessOfNodes` and the
-certificate's `BoundedAtOfNodes` and `LocallyBoundedOfNodes`) ignore history through `ofNodes`.
+transcript. The node-indexed predicates (`rbrKnowledgeSoundnessUsing` and the
+certificate's `BoundedAt` and `LocallyBounded`) ignore history through `ofNodes`.
 The established node composition theorems are corollaries of the `_prefix` laws and the two
 `combinePrefixDraw_ofNodes` / `combinePrefixError_ofNodes` equations.
 
@@ -206,7 +206,7 @@ restrictions apply only to measured programs, not pure backward maps. The PolyFu
 | KA-048 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:48`][r27], `terminalState_append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L1274`][r28], `toFun_leafWitness_append`. The composite leaf predicate equals the suffix leaf predicate on the supplied witness. |
 | KA-066 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:66`][r29], `extractWitness_append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L1211`][r30], `extractAlong_append`. Suffix extraction precedes prefix extraction, without witness selection. |
 | KA-088 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:88`][r31], `isProverPreserving_append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L812`][r32], `appendToFun_send`. Every sender step preserves the composed predicate. |
-| KA-111 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:111`][r33], `appendSchedule` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L129`][r34], `combinePrefixDraw` and `rbrKnowledgeSoundness_append_prefix`; for oracle verifiers [`combineViewPrefixDraw`][r250] and [`rbrKnowledgeSoundness_append_view`][r251]. P1 removes only challenge selection that depends on oracle messages. The oracle suffix draw is selected by the path of the protocol spec and the first stage's view, which includes earlier public challenges and prover messages. A later change selects it from the first stage's view transcript alone. The suffix error family is selected by the complete first transcript. |
+| KA-111 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:111`][r33], `appendSchedule` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L129`][r34], `combinePrefixDraw` and `rbrKnowledgeSoundnessPrefixDraw_append_prefix`; for oracle verifiers [`combineViewPrefixDraw`][r250] and [`rbrKnowledgeSoundnessPrefixDraw_append_view`][r251]. P1 removes only challenge selection that depends on oracle messages. The oracle suffix draw is selected by the path of the protocol spec and the first stage's view, which includes earlier public challenges and prover messages. A later change selects it from the first stage's view transcript alone. The suffix error family is selected by the complete first transcript. |
 | KA-130 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:130`][r35], `isLocallyBounded_append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition.lean#L169`][r36], `LocallyBounded.append`. The composed local error is the first error on first-protocol prefixes and the full-transcript-selected second error on the remaining prefixes. |
 
 ## ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean
@@ -226,11 +226,11 @@ restrictions apply only to measured programs, not pure backward maps. The PolyFu
 | KCO-249 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:249`][r57], `executeStrategies_appendExported_withLeaf_close` | premise-required (P1) | [`ArkLib/Interactive/Core/Composition.lean#L662`][r58], `OracleVerifier.simulateQ_append_run`. The actual prefix output bundle is routed before the suffix decision. |
 | KCO-342 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:342`][r59], `append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L909`][r60], `append`. Certificate composition with an explicit seam. |
 | KCO-377 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:377`][r61], `sequentialSuffix` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition.lean#L89`][r62], `comap`. Explicit input/output witness maps transport the middle relation. |
-| KCO-386 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:386`][r63], `sequential` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition.lean#L299`][r64], `rbrKnowledgeSoundness_append`. The suffix covers every prefix transcript; no true middle witness is assumed. |
+| KCO-386 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:386`][r63], `sequential` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition.lean#L299`][r64], `rbrKnowledgeSoundnessUsing_append`. The suffix covers every prefix transcript; no true middle witness is assumed. |
 | KCO-394 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:394`][r65], `extractWitness_sequential` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L1211`][r66], `extractAlong_append`. The named witness maps are part of the suffix certificate; extraction then composes. |
 | KCO-426 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:426`][r67], `terminalKnowledge_sequential_iff` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L1274`][r68], `toFun_leafWitness_append`. Composing this equivalence with the supplied suffix relation equivalence recovers the exact final relation, as in KC-292. |
 | KCO-460 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:460`][r69], `sequentialTerminalRelation` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L514`][r70], `composite_leaf_iff`. Leaf assertions following KC-308 identify the actual final relation. |
-| KCO-489 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:489`][r71], `sequentialClosed` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition.lean#L320`][r72], `rbrKnowledgeSoundness_append_of_mid`. Uses the deterministic middle statement and explicit witness maps; the oracle acceptance bridge remains a fixture proof. |
+| KCO-489 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:489`][r71], `sequentialClosed` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition.lean#L320`][r72], `rbrKnowledgeSoundnessUsing_append_of_mid`. Uses the deterministic middle statement and explicit witness maps; the oracle acceptance bridge remains a fixture proof. |
 | KCO-514 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:514`][r73], `SamplesChallenges` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L154`][r74], `appendPrefixSampler_eq_combinePrefixDraw`, [`appendViewPrefixSampler_eq_combineViewPrefixDraw`][r252] for view draws, and the shared `runPrefixChallenges_eq_run`. P1 removes receiver actions that depend on the bundle and effectful receiver actions. Oracle-verifier draws read the verifier view, which retains earlier public challenge values and prover messages. |
 | KCO-548 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:548`][r75], `native_badChallenge_bound` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L1310`][r76], `BoundedAt`. P1 replaces effectful receiver actions with passive prefix draws. The local probability uses `prefixSampleAt` with the same full history as its error; the witness existential remains inside the event. |
 | KCO-567 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:567`][r77], `samplesChallenges_mapOutput` | retired (effectful verifier-output freshness adapter) | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L240`][r78], `appendSampler_eq_combineDraw`. Final outputs do not alter the sampler. |
@@ -279,14 +279,14 @@ restrictions apply only to measured programs, not pure backward maps. The PolyFu
 | KC-052 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:52`][r123], `middleProblem` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L275`][r124], `MidWitness`. The carrier reads the actual oracle message; relMid tests the actual challenge. |
 | KC-061 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:61`][r125], `firstExtractor` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L297`][r126], `firstState`. Witnesses after the oracle depend on its message. |
 | KC-065 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:65`][r127], `firstSchedule` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L187`][r128], `firstDraw` embeds through `PrefixDraw.ofNodes`, paired with `PrefixError.ofNodes`. The frozen `firstSchedule` already uses `pure true` and error one independently of its oracle message; P1 requires no change to that schedule. |
-| KC-068 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:68`][r129], `firstCertificate` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L565`][r130], `first_rbrKnowledgeSoundness`. The prefix local bound remains one. |
+| KC-068 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:68`][r129], `firstCertificate` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L565`][r130], `first_rbrKnowledgeSoundnessUsing`. The prefix local bound remains one. |
 | KC-086 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:86`][r131], `middleEndpoint` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L255`][r132], `firstVerifier_validAcceptance_iff`. True-claim acceptance is exactly the true challenge. |
 | KC-097 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:97`][r133], `suffixProtocol` | premise-required (P2) | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L47`][r134], `secondProtocol`. A public prover selector chooses public Unit versus oracle Nat. Both challenges remain on each shape. |
 | KC-108 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:108`][r135], `suffixExtractor` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L353`][r136], `secondState`. The backward step removes the unit component on both selected shapes. |
 | KC-114 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:114`][r137], `suffixSchedule` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L194`][r138], `secondDraw`. Neither suffix shape draws a challenge. |
-| KC-120 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:120`][r139], `suffixCertificate` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L576`][r140], `second_rbrKnowledgeSoundness`. Every suffix is certified even at false middle claims. |
-| KC-131 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:131`][r141], `secondCertificate` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L576`][r142], `second_rbrKnowledgeSoundness`. The family quantifies every complete prefix transcript. |
-| KC-135 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:135`][r143], `compositeCertificate` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L605`][r144], `composed_rbrKnowledgeSoundness`. Relation-level composition plus the explicit oracle acceptance bridge, not a standalone oracle theorem. |
+| KC-120 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:120`][r139], `suffixCertificate` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L576`][r140], `second_rbrKnowledgeSoundnessUsing`. Every suffix is certified even at false middle claims. |
+| KC-131 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:131`][r141], `secondCertificate` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L576`][r142], `second_rbrKnowledgeSoundnessUsing`. The family quantifies every complete prefix transcript. |
+| KC-135 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:135`][r143], `compositeCertificate` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L605`][r144], `composed_rbrKnowledgeSoundnessUsing`. Relation-level composition plus the explicit oracle acceptance bridge, not a standalone oracle theorem. |
 | KC-279 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:279`][r145], `finalProblem` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L277`][r146], `OutWitness`. The finite witness, which depends on the oracle message, is paired with Unit; validOutput tests the actual closed claim. |
 | KC-286 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:286`][r147], `finalClosed` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L113`][r148], `composed_export_eq`. The appended output map exports the actual prefix oracle message at every message value, challenge and public selector, after either suffix message. |
 | KC-292 | [`ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean:292`][r149], `finalEndpoint` | equivalent | [`ArkLibTest/Interactive/Core/Security/KnowledgeComposition.lean#L514`][r150], `composite_leaf_iff`. Together with leaf assertions following KC-308, identifies the final relation in both directions on both shapes. |
@@ -363,7 +363,7 @@ extraction-failure theorem, append extraction/leaf laws, relation-level composit
 standalone verifier composition, acceptance bridges, fixture equations and both no-global-bound
 theorems. They also cover the view laws (`PrefixDraw.ofView_ofNodesView`,
 `ofView_combineViewPrefixDraw`, `appendViewPrefixSampler_eq_combineViewPrefixDraw`,
-`rbrKnowledgeSoundness_append_view`, `rbrKnowledgeSoundnessOfNodes_iff`), the view regressions,
+`rbrKnowledgeSoundnessPrefixDraw_append_view`, `rbrKnowledgeSoundnessUsing_iff_prefixDraw`), the view regressions,
 the challenge composition client and the endpoint bound. The added statement-indexed measured
 execution returns witness two in `Fin 4`; it is additional coverage, not a replacement for ME-086.
 

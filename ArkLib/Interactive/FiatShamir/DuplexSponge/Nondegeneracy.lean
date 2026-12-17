@@ -15,9 +15,11 @@ conditions (`alternatingSchedule` and positive encoded prover-message lengths). 
 the moves alternate, and the prover messages have positive encoded length. For a path starting
 with a prover message and ending with a verifier message, the corresponding sponge operations
 are `A(ℓ_P(1)), S(ℓ_V(1)), …, A(ℓ_P(k)), S(ℓ_V(k))`, where `ℓ_P(i) > 0`.
-The path may also begin with a verifier message or end with a prover message. (Unlike [CO25, §5]'s
-soundness nondegeneracy hypotheses, these ZK conditions guarantee that each challenge squeeze
-starts at an exhausted rate cursor.)
+The path may also begin with a verifier message or end with a prover message. Alternation matches
+the paper's alternating round model, and positive encoded prover-message lengths are needed
+because ArkLib's sponge leaves the squeeze cursor unchanged on an empty absorption (whereas
+[CO25, Construction 3.3] resets the cursor on empty input); together they guarantee that each
+challenge squeeze starts at an exhausted rate cursor.
 
 ## Main definitions
 

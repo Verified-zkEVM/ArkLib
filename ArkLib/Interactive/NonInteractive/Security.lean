@@ -95,7 +95,7 @@ def knowledgeSoundnessWith
       StmtOut DecodedWit)
     (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
     (ε : ℝ≥0∞) : Prop :=
-  V.adaptiveKnowledgeSoundnessWith world
+  Interactive.Verifier.knowledgeSoundnessWith V world
     (fun adv : BoundedProver ambient StmtIn ProofType ProverOut counts queryBound => adv.val)
     inputRelation outputRelation decoder E ε
 

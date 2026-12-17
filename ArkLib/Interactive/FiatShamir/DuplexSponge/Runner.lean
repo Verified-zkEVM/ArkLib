@@ -49,7 +49,7 @@ def completeFromStart {StmtIn : Type} {δ : Nat} (protocol : ProtocolSpec)
     (path : Path protocol) :
     OracleComp (duplexSpongeForwardOracle StmtIn U)
       (TranscriptAt plainRoles protocol path × CanonicalDuplexSponge U) := do
-  let sponge0 ← liftM (DuplexSponge.start stmt)
+  let sponge0 ← liftM (_root_.DuplexSponge.start stmt)
   let sponge ← liftM (sponge0.absorb salt.toList)
   liftM (completeSponge protocol codec path sponge)
 
