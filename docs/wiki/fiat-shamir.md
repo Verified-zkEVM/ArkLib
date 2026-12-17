@@ -299,19 +299,26 @@ along every protocol branch. `HonestBudget.runProverFromStartTagged_bound` adds
 ### Adaptive zero knowledge
 
 `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith` in
-`ZeroKnowledge.lean` adapts [CO25, Theorem 7.1] to a single-proof adaptive game. The theorem
-uses a stateless ambient handler (`StatefulOracle.ofStateless ambImpl`, which excludes stateful or
-programmable random-oracle IOPs such as BCS/WHIR/leanVM and multi-proof adaptive signing queries),
-an honest-verifier simulator, a uniform salt, and uniform decoder preimages. The codec must
-satisfy `NondegenerateRounds` along every branch and give a `Codec.PathBias` allowance for
-each verifier-message position reached on that branch. The total error adds the honest-verifier
-error and the total decoder bias to the first-hybrid bound capped at one.
+`ZeroKnowledge.lean` adapts [CO25, Theorem 7.1] to a single-proof adaptive game;
+`duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound` exposes the chooser-only query bound
+without constraining the distinguisher's second stage, and `duplexSpongeFiatShamir_zeroKnowledge`
+packages the single `Q`-independent simulator as `NARG.zeroKnowledge` (matching
+[CO25, Definition 7.4]). The theorem uses a stateless ambient handler
+(`StatefulOracle.ofStateless ambImpl`, which excludes stateful or programmable random-oracle IOPs
+such as BCS/WHIR/leanVM and multi-proof adaptive signing queries), an honest-verifier simulator, a
+uniform salt, and uniform decoder preimages. The codec must satisfy `NondegenerateRounds` along
+every branch and give a `Codec.PathBias` allowance for each verifier-message position reached on
+that branch (which `Codec.PathBias.ofCloseToUniform` constructs from nodewise
+`Deserialize.CloseToUniform` L1 bounds by halving to total variation). The total error adds the
+honest-verifier error and the total decoder bias to the first-hybrid bound capped at one.
 
 The first hybrid also admits a full-salt estimate
 `min 1 (Q / |U|^δ + (Q + H)² / |U|^C)`.
-`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt` takes its minimum with the
+`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt` (and its existential form
+`duplexSpongeFiatShamir_zeroKnowledge_fullSalt`) takes its minimum with the
 first-block estimate. For a protocol starting with a prover message and an empty salt,
-`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound` uses
+`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound` (and
+`duplexSpongeFiatShamir_zeroKnowledge_firstMessageBound`) uses
 `min 1 (Q * μ + (Q + H)² / |U|^C)` when every first-message value has probability at most
 `μ` on each related input. Both estimates use the full encoded prefix, including across
 rate-block boundaries.

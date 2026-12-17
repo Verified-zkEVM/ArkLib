@@ -22,7 +22,8 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
   A branch can end before all allowances have been used. The total bound is
   \(\sum_i\DSFSCodecBias{i}\).
   \lean{Interactive.DuplexSponge.Codec.PathBias,
-    Interactive.DuplexSponge.Codec.PathBias.total}
+    Interactive.DuplexSponge.Codec.PathBias.total,
+    Interactive.DuplexSponge.Codec.PathBias.ofCloseToUniform}
   \leanok
   \uses{def:dsfs_codec, def:dsfs_decoder_bias, def:dsfs_interaction_compiler}
 \end{definition}
@@ -138,7 +139,9 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
   \]
   where \(H\) is the honest budget of \Cref{def:dsfs_interaction_honest_budget}.
   \lean{Interactive.DuplexSponge.zeroKnowledgeError,
-    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith}
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge}
   \leanok
   \uses{def:dsfs_interaction_zk, def:dsfs_interaction_honest_budget,
     def:dsfs_interaction_nondegenerate, def:dsfs_interaction_decoder_bias}
@@ -168,7 +171,9 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
   \]
   Both theorems use the same simulator and add \(\IPHVZKError+\sum_i\DSFSCodecBias{i}\).
   \lean{Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt,
-    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound}
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge_fullSalt,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge_firstMessageBound}
   \leanok
   \uses{thm:dsfs_interaction_zero_knowledge, lem:dsfs_interaction_second_hybrid}
 \end{theorem}
@@ -183,12 +188,27 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
   \leanok
 \end{proof}
 
-\begin{remark}[Comparison with {\cite[Theorem~7.1]{CO25}}]
+\begin{remark}[Comparison with {\cite[Theorem~7.1]{CO25}} and paper errata resolved]
   \label{rem:dsfs_interaction_zk_comparison}
-  The first-block estimate fixes the salt symbols absorbed in the first rate block. The honest
-  budget includes the salt and all moves of the branch. Only the chooser's forward and inverse
-  permutation queries enter the error expression. The theorem uses a uniform salt, uniform
-  decoder preimages, and a stateless ambient world. The source honest-verifier experiment
-  starts with fresh ambient state, and the compiled prover shares its ambient world with the
-  distinguisher. These theorems are for one fixed configuration.
+  The formalization resolves four errata in the March~27, 2026 ePrint text:
+  (i)~\cite[Theorem~7.1]{CO25} prints \(\max_i \DSFSCodecBias{i}\), whereas
+  \cite[Claim~7.10]{CO25} proves the sum \(\sum_i \DSFSCodecBias{i}\) (the maximum is false for
+  repeated biased rounds);
+  (ii)~\cite[Claim~7.6]{CO25} prints a collision term that vanishes at \(Q = 0\), whereas honest
+  capacity collisions still occur at \(Q = 0\) and contribute \(H(2Q+H)/q^{\SpongeCapacity}\);
+  (iii)~\cite[Claim~7.7, Case~2]{CO25} claims salt-guessing error \(Q/q^{\min\{\SaltLength, \SpongeCapacity\}}\)
+  without a capacity-collision term, whereas multi-block salt chains require charging capacity
+  collisions---formalized here via two provable variants, the first-block bound
+  (\Cref{thm:dsfs_interaction_zero_knowledge}) and the full-salt forest bound
+  (\Cref{thm:dsfs_interaction_zk_entropy});
+  and (iv)~in \cite[\S7.2]{CO25}, \texttt{ProgramBlocks} steps~4 and~7 sample an extra padding
+  block and reset the cursor to \(0\) when \(\SpongeRate \mid \ell_V(i)\), contradicting
+  \cite[Construction~3.3]{CO25}.
+
+  Regarding scope, the honest budget includes the salt and all moves of the branch, and only the
+  chooser's forward and inverse permutation queries enter the error expression. The theorems use a
+  uniform salt, uniform decoder preimages, a single-proof adaptive game, and a stateless ambient
+  world (the source honest-verifier experiment starts with fresh ambient state, while the compiled
+  prover shares its ambient world with the distinguisher). All bounds are concrete for one fixed
+  configuration.
 \end{remark}
