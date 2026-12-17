@@ -271,7 +271,7 @@ omit [Nonempty ι] [Fintype ι] [DecidableEq ι] [DecidableEq F] [Fintype A]
 omit [SampleableType F] in
 /-- If every coordinate of `J` is nonzero on some codeword and `|J| < |F|`, one codeword is
 nonzero on all of `J`. -/
-theorem exists_codeword_nonzero_on_active
+private theorem exists_codeword_nonzero_on_active
     (C : ModuleCode ι F A) (J : Finset ι)
     (hactive : ∀ i ∈ J, ∃ c : C, c.1 i ≠ 0)
     (hJcard : J.card < Fintype.card F) :
@@ -313,7 +313,7 @@ omit [Fintype ι] [Nonempty ι] [DecidableEq ι] [DecidableEq F] [Fintype A]
 omit [SampleableType F] in
 /-- If `d` is nonzero on `J` and `|J| < |F|`, some multiple `t • d` differs from `y` on all of
 `J`. -/
-theorem exists_scalar_avoiding_active_coordinates
+private theorem exists_scalar_avoiding_active_coordinates
     (J : Finset ι) (d y : ι → A)
     (hd : ∀ i ∈ J, d i ≠ 0)
     (hJcard : J.card < Fintype.card F) :
