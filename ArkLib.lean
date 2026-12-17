@@ -1295,6 +1295,8 @@ public import ArkLib.ProofSystem.Plonk.Residuals
 public import ArkLib.ProofSystem.Plonk.Security
 public import ArkLib.ProofSystem.RingSwitching.Basic
 public import ArkLib.ProofSystem.RingSwitching.Lift
+public import ArkLib.ProofSystem.RingSwitching.Lift.MixedDegree
+public import ArkLib.ProofSystem.RingSwitching.Lift.PowerLadder
 public import ArkLib.ProofSystem.RingSwitching.Lift.Presentation
 public import ArkLib.ProofSystem.RingSwitching.Lift.Reduction
 public import ArkLib.ProofSystem.RingSwitching.Packing
