@@ -316,14 +316,21 @@ with the round-trip law that parsing an encoded message returns that message.
       of every verifier message and leaves the same word cache as the direct verifier. This is an
       extra hypothesis of the formalization (not one of the nondegeneracy conditions of
       \cite[Section~5]{CO25}). The soundness theorem allows zero encoded lengths.
-    \item The theorem covers straight-line extractors only (not rewinding extractors) and proves no
-      running-time or query-cost bound for the extractor beyond making no public sponge query.
+    \item The theorem covers straight-line (non-rewinding) extractors only (the non-rewinding
+      corollary of \cite[Theorem~6.2]{CO25}, rather than its rewinding case). The headline extractor
+      \texttt{d2sExtractor} makes no public sponge query and forwards only \(E\)'s ambient queries,
+      while \texttt{NARG.Verifier.knowledgeSoundnessWith} is unmeasured (no running-time or
+      resource-cost bound, and no standalone ambient-query or private-coin bound lemma is stated
+      for \texttt{d2sExtractor}).
       Moreover, \cite[Definition~3.6]{CO25} defines a deterministic extractor without the
       verifier's query trace \(\mathrm{tr}_V\), whereas \cite[Construction~6.3]{CO25} passes
       \(\mathrm{tr}_V\) as well; our extractor interface follows Construction~6.3 and additionally
       reads private coins to complete words from the rate units in the trace.
     \item The codec supplies a partial message parser \texttt{Codec.parse} with a round-trip law.
-      The reduction runs BackTrack and LookAhead, and the Lean definitions also use classical key
-      equality and finite decoder-fiber sampling. The theorem gives a query bound and an error bound.
+      The headline extractor \texttt{d2sExtractor} (together with \texttt{TraceTransform.d2sTrace}
+      and \texttt{parseSqueezeKey}) is computable in Lean, while the internal reduction helpers
+      (\texttt{dsfsExtractor}, \texttt{d2sProver}, \texttt{translatedProver},
+      \texttt{translatedProverWithOutput}, and \texttt{uniformElement}) remain noncomputable due to
+      classical key equality and finite decoder-fiber sampling.
   \end{itemize}
 \end{remark}

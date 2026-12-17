@@ -51,16 +51,25 @@ selected ambient queries via `ambientCounts`), the same decoder-bias term, and o
   direct verifier. This is an extra hypothesis of the formalization (not one of the nondegeneracy
   conditions of [CO25, Section 5]); the soundness theorem does not need it. It excludes only codecs
   with zero-length challenge encodings.
-* **Extractor interface.** Only straight-line extractors (`Extractor.StraightLine`) are treated, not
-  general rewinding extractors, and no extractor running-time or query-cost bound is proved (only
-  that `d2sExtractor` makes no sponge query). Moreover, `[CO25, Definition 3.6]` defines a
-  deterministic extractor receiving only the instance, proof, and prover trace without `tr_V`,
+* **Extractor interface and cost bounds.** Only straight-line (non-rewinding) extractors
+  (`Extractor.StraightLine`) are formalized, covering the non-rewinding corollary of
+  `[CO25, Theorem 6.2]` rather than its rewinding case. Moreover, `[CO25, Definition 3.6]` defines
+  a deterministic extractor receiving only the instance, proof, and prover trace without `tr_V`,
   whereas `[CO25, Construction 6.3]` passes the verifier trace `tr_V` to the extractor as well;
   our interface follows Construction 6.3 (`proveLog` and `verifyLog`, plus private coins used to
-  complete words from the rate units in the trace).
-* **Concrete recovery.** The replay runs BackTrack and `Codec.parse`, whose round-trip law is an
-  explicit interface requirement. Classical key equality and finite sampling remain noncomputable in
-  Lean. No running-time bound is claimed.
+  complete words from the rate units in the trace). Regarding extractor cost: `d2sExtractor` makes
+  zero sponge queries (`isQueryBoundP_liftPublic_d2sExtractionProgram`, so the full extraction
+  program uses at most `Q + sc.verifierQueryCount δ` sponge queries), and `extractorKeyedImpl`
+  forwards only the ambient queries of `E`; however, `NARG.Verifier.knowledgeSoundnessWith` is an
+  unmeasured notion with no extractor running-time or resource-cost bound (unlike
+  `knowledgeSoundnessWithResources`), and no standalone ambient-query or private-coin bound lemma
+  is stated for `d2sExtractor`.
+* **Concrete recovery and computability.** The headline extractor `d2sExtractor` (together with
+  `TraceTransform.d2sTrace` and `parseSqueezeKey`) is computable in Lean: key recovery runs
+  BackTrack and `Codec.parse`, whose round-trip law is an explicit interface requirement. The
+  internal reduction helpers (`dsfsExtractor`, `d2sProver`, `translatedProver`,
+  `translatedProverWithOutput`, and `uniformElement`) remain `noncomputable` due to classical key
+  equality and finite decoder-fiber enumeration.
 * **Instances.** The caller supplies `DecidableEq` for the challenge nodes of the protocol and of
   the salted protocol. Both appear in the statement, since `d2sExtractor` takes them as
   instance arguments; the caller also supplies `SampleableType` for the challenge types.

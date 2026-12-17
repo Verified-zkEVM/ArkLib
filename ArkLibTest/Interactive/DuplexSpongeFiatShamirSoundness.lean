@@ -281,7 +281,7 @@ private def state : StateFunction plainRoles salted UInt8 inputLanguage
 /-- The challenge is zero with probability `1/65536`. -/
 private theorem salted_rbrSoundness [Nonempty σ] :
     saltedVerifier.rbrSoundness impl inputLanguage (Set.univ : Set Unit)
-      (challengeQueryImpl plainRoles salted) (fun _ => 1 / 65536) := by
+      (fun _ => 1 / 65536) := by
   refine ⟨state impl, ?_⟩
   intro x _ a next pathPrefix h history
   cases pathPrefix with
@@ -442,7 +442,7 @@ private theorem extractAlong_eq (x : UInt8) (tr : Transcript salted) :
 
 /-- A bad challenge is zero, which has probability `1/65536`. -/
 private theorem knowledge_bounded :
-    (knowledge impl).LocallyBoundedOfNodes (challengeQueryImpl plainRoles salted)
+    (knowledge impl).LocallyBounded (challengeQueryImpl plainRoles salted)
       (fun _ => 1 / 65536) := by
   intro x a next pathPrefix h history
   cases pathPrefix with
@@ -568,7 +568,7 @@ private def ambientState {σ : Type} (impl : QueryImpl AmbientOracle (StateT σ 
 private theorem ambient_rbrSoundness {σ : Type} [Nonempty σ]
     (impl : QueryImpl AmbientOracle (StateT σ ProbComp)) :
     saltedAmbientVerifier.rbrSoundness impl (∅ : Set UInt8) (Set.univ : Set Unit)
-      (challengeQueryImpl plainRoles salted) (fun _ => 1 / 65536) := by
+      (fun _ => 1 / 65536) := by
   refine ⟨ambientState impl, ?_⟩
   intro _ _ _ _ pathPrefix h _
   cases pathPrefix with
@@ -647,7 +647,7 @@ private def ambientKnowledge {σ : Type} (impl : QueryImpl AmbientOracle (StateT
 
 private theorem ambient_knowledge_bounded {σ : Type}
     (impl : QueryImpl AmbientOracle (StateT σ ProbComp)) :
-    (ambientKnowledge impl).LocallyBoundedOfNodes (challengeQueryImpl plainRoles salted)
+    (ambientKnowledge impl).LocallyBounded (challengeQueryImpl plainRoles salted)
       (fun _ => 1 / 65536) := by
   intro _ _ _ pathPrefix h _
   cases pathPrefix with
