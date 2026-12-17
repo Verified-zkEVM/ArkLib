@@ -268,3 +268,30 @@ perfect completeness to the compiled reduction against `Interactive.DuplexSponge
 which draws the hash and permutation once and answers every sponge query from that draw. The salt
 comes from a private-coin sampler. The quantitative bound for a source with nonzero error under
 fresh uniform verifier messages is available only in the legacy layer.
+
+### Zero-knowledge simulator and first hybrid
+
+`Interactive.DuplexSponge.zkSimulator` in `Simulator.lean` implements the simulator of
+[CO25, Construction 7.5]. It takes an honest-verifier simulator, a salt sampler, and a
+`ChallengeSampler` for decoder fibers. From a successful view, it replays the actual protocol
+branch, absorbs the encoded prover messages, and samples a decoder preimage for each verifier
+message. It requires each positive-length verifier squeeze to begin at an exhausted squeeze
+cursor (`squeezePos = Fin.last R`) and returns `none` if a misaligned squeeze occurs (for
+example, consecutive short challenges at `R ≥ 2`). Otherwise it returns the proof and the
+forward permutation program, including the edges for terminal verifier messages, and propagates
+a failed source simulation as `none`. `programmedRealization` installs the edges in order by
+swapping outputs so the installed map stays a permutation.
+
+The programmable world is used by `Interactive.NARG.zkSimExp`. The corresponding real
+experiment runs the honest prover's terminal computation before the distinguisher's second
+stage. The two stages of the distinguisher share one world. The query bound counts the
+forward and inverse permutation slots.
+
+`FirstHybridBound.zkRealExp_tv_programmedHonestGame_le_bound` bounds the real experiment
+against the programmed honest game. With a uniform salt, the bound is
+`Q / |U|^(min δ R) + H (2Q + H) / |U|^C`, where `Q` bounds the chooser's permutation
+queries and `H` bounds the honest prover's. `Codec.HasHonestBudget` bounds the rate blocks
+along every protocol branch. `HonestBudget.runProverFromStartTagged_bound` adds
+`⌈δ / R⌉` for the salt. The lazy permutation trace in
+`ArkLib/Security/PermutationProgramming/PermutationTrace.lean` reuses
+`Conditioning.lean`'s `OracleComp.RandomPermutation.Trace`.
