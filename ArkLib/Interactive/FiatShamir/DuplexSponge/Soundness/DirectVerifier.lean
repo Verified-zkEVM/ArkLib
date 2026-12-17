@@ -5,6 +5,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.NativeAdaptiveCoupling
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.WordGames
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.SaltedVerifier
 
@@ -311,17 +312,23 @@ def liftDirect (codec : Codec protocol U) {α : Type}
           QueryImpl _ _) (saltedKeyRoute codec q)⟩ :
       QueryImpl _ _) program
 
+/-- The salted canonical Fiat–Shamir verifier on a DSFS proof's salt and message path. -/
+def saltedDirectDecide {StmtOut : Type}
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
+    (stmt : StmtIn) (proof : Proof U δ protocol) :
+    OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn
+      (saltedProtocol U δ protocol))) (Option StmtOut) :=
+  let tr : Transcript (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) :=
+    ⟨⟨proof.1, proof.2⟩, ()⟩
+  liftComp (((prependSaltVerifier (U := U) V δ).fiatShamir.verify stmt tr).run) _
+
 /-- The salted Fiat–Shamir verifier's decision on a duplex-sponge proof, with challenges read
 from the word oracle. -/
 def directDecide {StmtOut : Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (codec : Codec protocol U) (stmt : StmtIn) (proof : Proof U δ protocol) :
     OracleComp (hybridSpec ambient StmtIn U δ codec) (Option StmtOut) :=
-  let saltedPath : Path (saltedProtocol U δ protocol) := ⟨proof.1, proof.2⟩
-  let tr : Transcript (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) :=
-    ⟨saltedPath, ()⟩
-  liftDirect codec
-    (liftComp ((prependSaltVerifier (U := U) V δ).fiatShamir.verify stmt tr).run _)
+  liftDirect codec (saltedDirectDecide V stmt proof)
 
 /-- The adversary's program followed by the direct verifier: the soundness program of the
 hybrids whose verifier reads its challenges from the word oracle instead of the sponge. -/
@@ -369,6 +376,33 @@ def forwardSpongeToFull :
   | .inl stmt => query (spec := duplexSpongeOracle StmtIn U) (.inl stmt)
   | .inr input => query (spec := duplexSpongeOracle StmtIn U) (.inr (.inl input))
 
+/-- The DSFS decision completes the proof path through the sponge and then runs the source
+decision. -/
+theorem duplexSpongeFiatShamir_verify_run_eq_completeFromStart {StmtOut : Type}
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
+    (codec : Codec protocol U) (stmt : StmtIn) (proof : Proof U δ protocol) :
+    let tr : Transcript (ProtocolSpec.narg (Proof U δ protocol)) := ⟨proof, ()⟩
+    ((Verifier.duplexSpongeFiatShamir V codec δ).verify stmt tr).run =
+      (liftComp (simulateQ forwardSpongeToFull
+          (completeFromStart protocol codec stmt proof.1 proof.2))
+          (ambient + duplexSpongeOracle StmtIn U) >>= fun x =>
+        liftComp (V.verify stmt x.1.1).run (ambient + duplexSpongeOracle StmtIn U)) := by
+  intro tr
+  simp only [Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir,
+    Interactive.Verifier.liftWorld,
+    Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamirForward, OptionT.run_mk,
+    liftComp_bind]
+  congr 1
+  · simp only [liftComp_def, ← QueryImpl.simulateQ_compose]
+    congr 1
+    apply QueryImpl.ext
+    rintro (q | q)
+    · rfl
+    · rfl
+  · funext x
+    simp only [liftComp_def, ← QueryImpl.simulateQ_compose]
+    congr 1
+
 /-- The view computed by the DSFS verifier: complete the proof path through the sponge. -/
 def spongeView (codec : Codec protocol U) (stmt : StmtIn) (proof : Proof U δ protocol) :
     OracleComp (hybridSpec ambient StmtIn U δ codec) (TranscriptAt plainRoles protocol proof.2) :=
@@ -398,13 +432,12 @@ def wordView (codec : Codec protocol U) (stmt : StmtIn) (proof : Proof U δ prot
 
 /-- The DSFS decision in the hybrid interface is the sponge view followed by the source
 decision. -/
-private theorem liftPublic_duplexSpongeFiatShamir_decide {StmtOut : Type}
+private theorem liftPublic_duplexSpongeFiatShamir_verify {StmtOut : Type}
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (codec : Codec protocol U) (stmt : StmtIn) (proof : Proof U δ protocol) :
     let tr : Transcript (ProtocolSpec.narg (Proof U δ protocol)) := ⟨proof, ()⟩
     liftPublic (δ := δ) (codec := codec) (liftComp
-      ((Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir V codec δ).verify
-        stmt tr).run
+      ((Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir V codec δ).verify stmt tr).run
       (unifSpec + (ambient + duplexSpongeOracle StmtIn U))) =
       (spongeView codec stmt proof >>= fun view =>
         liftAmbientHybrid codec (V.verify stmt view.1).run) := by
@@ -432,7 +465,8 @@ private theorem directDecide_eq {StmtOut : Type}
     directDecide V codec stmt proof =
       (wordView codec stmt proof >>= fun view =>
         liftAmbientHybrid codec (V.verify stmt view.1).run) := by
-  simp only [directDecide, Interactive.Verifier.fiatShamir, OptionT.run_mk, liftComp_bind,
+  simp only [directDecide, saltedDirectDecide, Interactive.Verifier.fiatShamir, OptionT.run_mk,
+    liftComp_bind,
     liftDirect, simulateQ_bind, wordView, wordViewProgram, liftWord, simulateQ_map,
     bind_map_left]
   congr 1
@@ -472,7 +506,7 @@ theorem liftPublic_dsfsSoundnessCore {StmtOut : Type}
   rw [liftPublic, simulateQ_bind]
   refine bind_congr fun x => ?_
   rcases x with ⟨stmt, proof, out⟩
-  have h := liftPublic_duplexSpongeFiatShamir_decide (δ := δ) V codec stmt proof
+  have h := liftPublic_duplexSpongeFiatShamir_verify (δ := δ) V codec stmt proof
   simp only [liftPublic] at h
   simp only [simulateQ_bind, simulateQ_pure, h, bind_assoc]
   refine bind_congr fun view => ?_
@@ -631,6 +665,84 @@ theorem spongeRun_presample (codec : Codec protocol U)
     rw [hstep q]
     exact cacheGrows_prodSnd _ fun a => cacheGrows_simulateQ _ (fun q => (hsource q).2) _
 
+/-- A native sponge program commutes with presampling and preserves every previously cached
+word. The source answers word queries by lazy caching and private-coin queries by lifting. -/
+theorem cachedTotalRun_presample (codec : Codec protocol U)
+    (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
+    (source : QueryImpl (challengeWordSpec StmtIn U δ codec + unifSpec)
+      (StateT (challengeWordSpec StmtIn U δ codec).QueryCache ProbComp))
+    (hword : ∀ key, source (.inl key) = sampler.withCaching key)
+    (hcoin : ∀ n, source (.inr n) = StateT.lift (query (spec := unifSpec) n))
+    {β : Type} (program : OracleComp (duplexSpongeOracle StmtIn U) β) :
+    let run := fun s => (simulateQ (D2SQuery.cachedTotalImpl codec source) program).run s
+    PresampleCommutes sampler Prod.snd (fun s c => (s.1, c)) run ∧
+      CacheGrows Prod.snd run := by
+  have hsource (q : (challengeWordSpec StmtIn U δ codec + unifSpec).Domain) :
+      PresampleCommutes sampler id (fun _ c => c) (source q).run ∧
+        CacheGrows id (source q).run := by
+    rcases q with key | n
+    · rw [hword]
+      exact ⟨presampleCommutes_withCaching key, cacheGrows_withCaching key⟩
+    · rw [show (source (.inr n)).run = fun c => (·, c) <$> (query (spec := unifSpec) n) from
+        (congrArg StateT.run (hcoin n)).trans (run_stateLift _)]
+      exact ⟨presampleCommutes_lift _, cacheGrows_lift _⟩
+  have hstep (q : (duplexSpongeOracle StmtIn U).Domain) :
+      PresampleCommutes sampler Prod.snd (fun s c => (s.1, c))
+          ((D2SQuery.cachedTotalImpl codec source) q).run ∧
+        CacheGrows Prod.snd ((D2SQuery.cachedTotalImpl codec source) q).run := by
+    unfold D2SQuery.cachedTotalImpl
+    exact ⟨presampleCommutes_prodSnd _ fun state =>
+      presampleCommutes_simulateQ _ (fun t => (hsource t).1) (fun t => (hsource t).2)
+        ((D2SQuery.totalImpl codec q).run state),
+      cacheGrows_prodSnd _ fun state =>
+        cacheGrows_simulateQ _ (fun t => (hsource t).2) ((D2SQuery.totalImpl codec q).run state)⟩
+  exact ⟨presampleCommutes_simulateQ _ (fun q => (hstep q).1) (fun q => (hstep q).2) program,
+    cacheGrows_simulateQ _ (fun q => (hstep q).2) program⟩
+
+omit [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] [∀ n, SampleableType (Vector U n)]
+  [DecidableEq (ChallengeNode plainRoles protocol)] in
+/-- Lifting a sponge-only program into a game preserves the ambient state. -/
+theorem run_liftComp_sponge {α σ β : Type}
+    (ambientImpl : QueryImpl ambient (StateT α ProbComp))
+    (spongeImpl : QueryImpl (duplexSpongeOracle StmtIn U) (StateT σ ProbComp))
+    (program : OracleComp (duplexSpongeOracle StmtIn U) β) (s : α × σ) :
+    (simulateQ (gameImpl ambientImpl spongeImpl)
+      (liftComp program (unifSpec + (ambient + duplexSpongeOracle StmtIn U)))).run s =
+    (fun z => (z.1, (s.1, z.2))) <$> (simulateQ spongeImpl program).run s.2 := by
+  induction program using OracleComp.inductionOn generalizing s with
+  | pure a => simp
+  | query_bind q next ih =>
+    rw [liftComp_bind]
+    change (simulateQ (gameImpl ambientImpl spongeImpl)
+      ((query (spec := unifSpec + (ambient + duplexSpongeOracle StmtIn U)) (.inr (.inr q))) >>=
+        fun a => liftComp (next a) (unifSpec + (ambient + duplexSpongeOracle StmtIn U)))).run s = _
+    simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, ih, _root_.map_bind]
+    simp only [simulateQ_HasQuery_query, gameImpl, StateT.run_mk, bind_assoc, LawfulMonad.pure_bind]
+
+omit [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] [∀ n, SampleableType (Vector U n)]
+  [DecidableEq (ChallengeNode plainRoles protocol)] in
+/-- Lifting an ambient-only program into a game preserves the sponge state. -/
+theorem run_liftComp_ambient {α σ β : Type}
+    (ambientImpl : QueryImpl ambient (StateT α ProbComp))
+    (spongeImpl : QueryImpl (duplexSpongeOracle StmtIn U) (StateT σ ProbComp))
+    (program : OracleComp ambient β) (s : α × σ) :
+    (simulateQ (gameImpl ambientImpl spongeImpl)
+      (liftComp program (unifSpec + (ambient + duplexSpongeOracle StmtIn U)))).run s =
+      (fun z => (z.1, (z.2, s.2))) <$> (simulateQ ambientImpl program).run s.1 := by
+  induction program using OracleComp.inductionOn generalizing s with
+  | pure a => simp
+  | query_bind q next ih =>
+    rw [liftComp_bind]
+    change (simulateQ (gameImpl ambientImpl spongeImpl)
+      (query (spec := unifSpec + (ambient + duplexSpongeOracle StmtIn U)) (.inr (.inl q)) >>=
+        fun a => liftComp (next a) (unifSpec + (ambient + duplexSpongeOracle StmtIn U)))).run s = _
+    have hstep : (gameImpl ambientImpl spongeImpl (.inr (.inl q))).run s =
+        (fun z => (z.1, (z.2, s.2))) <$> (ambientImpl q).run s.1 := by
+      simp only [gameImpl, StateT.run_mk, map_eq_pure_bind]
+    simp only [simulateQ_bind, simulateQ_spec_query, simulateQ_HasQuery_query, StateT.run_bind,
+      hstep, _root_.map_bind, bind_map_left]
+    exact bind_congr fun z => ih z.1 (z.2, s.2)
+
 /-- The word game preserves an invariant of its simulator state and word cache when the sponge
 and word steps preserve it. -/
 private theorem wordGameImpl_preservesInv {α : Type} (codec : Codec protocol U)
@@ -753,7 +865,7 @@ whenever the final table is collision-free. -/
 theorem prEvent_wordGame_le_direct {StmtOut : Type}
     {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (codec : Codec protocol U)
- (world : StatefulOracle unifSpec ambient)
+    (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn

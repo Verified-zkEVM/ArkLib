@@ -329,29 +329,84 @@ verifier messages to uniform ones and applies the source honest-verifier guarant
 view includes the verifier log. The compiled simulator reads the transcript and propagates
 failure of the source simulator.
 
-### Soundness
+### Soundness and knowledge soundness
 
-The protocol-independent trace index, BackTrack scan, LookAhead scan and pending rate cache
-live in `ArkLib/Security/DuplexSponge/{Trace,Backtrack,Lookahead,RateOnlyCache}.lean`.
-`Soundness/Backtrack.lean` replays the recovered salt and prover-message encodings along
-the interaction tree using `Codec.parse` and `Codec.parse_encode`.
+`Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_soundness`, in
+`DuplexSponge/Soundness.lean`, is adapted from [CO25, Theorem 6.1].
+`Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith` and its `_of_sr`
+corollary, in `DuplexSponge/KnowledgeSoundness.lean`, are adapted from the straight-line case of
+[CO25, Theorem 6.2] (with no extractor running-time bound). Knowledge soundness also needs every
+verifier message to have positive encoded length. The proof uses a static codec
+(`Interactive.DuplexSponge.StaticCodec`) with rate-aligned verifier messages and a per-position
+decoder bias. The compiler itself takes a general protocol tree. The premise concerns the salted
+verifier `Interactive.DuplexSponge.prependSaltVerifier V δ`, which receives one salt as its first
+message, so the salt enters every verifier-message key. The source state-restoration games allow a
+salt at every round. The salted premise accounts for a prover searching over salts. One budget `Q`
+counts hash, forward, inverse, and `ambientCounts`-selected ambient queries
+(`Interactive.DuplexSponge.publicQueryCountsWith`). Private coins and uncounted ambient queries are
+outside this budget.
+The error is `ε + (Q + L)² / |U|^C + Q * bias.max + bias.total`, where
+`L = StaticCodec.verifierQueryCount` bounds the verifier's sponge queries.
 
-`Soundness/D2SQuery.lean` wraps sponge queries with the rate-only cache.
-`Soundness/D2SAlgo.lean` uses this wrapper with a memoized sampler of decoder preimages.
-`Soundness/TraceTransform.lean` runs D2STrace on tagged logs. The translator keeps repeated
-query occurrences and their order.
+The protocol-independent trace index, BackTrack scan, LookAhead scan and pending rate cache live
+in `ArkLib/Security/DuplexSponge/{Trace,Backtrack,Lookahead,RateOnlyCache}.lean`.
+`DuplexSponge/Soundness/Backtrack.lean` replays the recovered salt and prover-message encodings
+against the interaction tree using `Codec.parse` and `Codec.parse_encode`.
+`Soundness/BacktrackChain.lean` proves recovery of the recorded permutation chain on collision-free
+sampled tables. `BacktrackReplay.lean` proves that replay recovers the salt, prover messages and
+verifier-message key. `StaticCodec.parseSqueezeKey_eq_some_iff` now follows from those algorithms,
+under the existing alignment assumption, and feeds the direct-verifier coupling.
 
-The first soundness hybrids are in `Soundness/`. The eager and lazy ideal sponge have the
-same output law for every program (`experiment_idealWorldWith_evalDistEq_lazy`). Until a
-capacity collision, the fresh-block simulator is dominated by the lazy game, bounding any
-lazy-game event by the simulator game or a collision (`LazyDomination.lean`). Replacing the fresh blocks by blocks of cached uniform words
-preserves the output and the table (`WordIntertwining.lean`). With at most `q` sponge
-queries, the probability of a capacity collision is at most `q² / |U|^C`
-(`prEvent_playWordGame_not_collisionFree_le`).
+`Soundness/D2SQuery.lean` implements the rate-only query wrapper. `Soundness/D2SAlgo.lean`
+connects it to a memoized sampler that draws a uniform encoding of each keyed Fiat–Shamir reply.
+`Interactive.DuplexSponge.d2sProver` runs the DSFS adversary through this wrapper, preserves its
+output, and makes at most `Q` counted queries (`d2sProver_isQueryBound_withAmbient`).
+Until a capacity collision, the fresh-block simulator is dominated by the lazy game, bounding any
+lazy-game event by the simulator game or a collision (`LazyDomination.lean`). Replacing the fresh
+blocks by blocks of cached uniform words preserves the output and the table
+(`WordIntertwining.lean`). With at most `q` sponge queries, the probability of a capacity collision
+is at most `q² / |U|^C` (`prEvent_playWordGame_not_collisionFree_le`).
 
-`Soundness/BacktrackChain.lean` proves that BackTrack recovers the recorded permutation
-chain on a collision-free table. `Soundness/BacktrackReplay.lean` then proves that replay
-recovers the salt, prover messages and verifier-message key. On a schedule with a static
-codec and rate-aligned verifier messages, the verifier's sponge transcript agrees with the
-direct verifier reading its messages from the word cache. This is the coupling in
-`Soundness/VerifierCoupling.lean` and `Soundness/DirectVerifierBound.lean`.
+The soundness proof composes four steps in `DuplexSponge/Soundness/`.
+
+- The ideal sponge game is bounded by the sampled history game and the capacity-collision term
+  `(Q + L)² / |U|^C` (`prEvent_idealProgram_le_historyGame`).
+- On collision-free runs, completed word histories reproduce the verification view. The D2S
+  wrapper followed by the direct verifier bounds the event in the history game
+  (`prEvent_historySoundness_le_nativeWordDirect`).
+- Replacing uniform encoded words with uniform verifier messages followed by uniform decoder preimages
+  costs `Q * bias.max + bias.total` (`prEvent_nativeWordDirect_word_le_challenge`).
+- The resulting game has the law of the salted Fiat–Shamir soundness game against `d2sProver`
+  (`playNativeWordGame_challenge_eq_fiatShamir`).
+
+The Section 5 main lemma in `DuplexSponge/KeyLemma.lean` compares the full observation:
+the statement, salted proof, adversary output, verdict and ordered public logs. Its four hybrids
+translate the ideal sponge log, change the word sampler, reindex the salted Fiat–Shamir oracle
+and remove the verifier-side wrapper. With `N = Q + L`, this route gives
+`2 * N² / |U|^C + N * bias.max`. Switching to the direct verifier before changing the
+sampler gives `2 * N² / |U|^C + Q * bias.max + bias.total` for the same endpoints.
+
+The knowledge-soundness proof applies the same collision and decoder-bias bounds to the extraction
+outcome. `Interactive.DuplexSponge.d2sExtractor` runs D2STrace on the tagged prover and verifier
+logs (`Soundness/TraceTransform.lean`). BackTrack recovers verifier-message keys and LookAhead
+completes the corresponding encoded words using recorded rate blocks and private coins. The
+translator preserves query order and repeated occurrences. The extractor runs the salted
+Fiat–Shamir extractor on the translated logs with their keyed replies cached, without issuing
+sponge queries.
+
+The prover and extractor use `Codec.parse`. The prover remains noncomputable due to classical
+key equality and finite decoder-fiber enumeration via `uniformElement` / `preimageSample`. The
+public theorems bound query counts.
+`ArkLibTest/Interactive/DuplexSpongeBacktrack.lean` tests partial-block parsing, inverse-query
+decoys, conflicting predecessors, multi-block squeezing and rate-cache consumption. It also runs
+`d2sExtractor` and checks the translated logs, keyed replies, ambient query and absence of sponge
+queries.
+
+`ArkLibTest/Interactive/DuplexSpongeFiatShamirSoundness.lean` instantiates both public theorems on a
+byte protocol with one message and one two-byte verifier message (rate `2`). It proves the
+state-restoration premises from their round-by-round counterparts and obtains the error bound
+`3201/32768` at one sponge query in both cases. It also runs the codec, the salted verifier and the
+DSFS verifier. The module docstrings of `DuplexSponge/Soundness.lean` and
+`DuplexSponge/KnowledgeSoundness.lean` and the blueprint remarks
+`rem:dsfs_interaction_soundness_comparison` and
+`rem:dsfs_interaction_knowledge_soundness_comparison` list the differences from [CO25].

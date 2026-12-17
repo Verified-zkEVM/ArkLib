@@ -44,7 +44,7 @@ variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] {δ : Nat
 /-! ## Tables and states -/
 
 /-- A table has at most two capacities per entry. -/
-private theorem length_capacities_le (table : SpongeTable StmtIn U) :
+theorem length_capacities_le (table : SpongeTable StmtIn U) :
     table.capacities.length ≤ 2 * table.length := by
   induction table with
   | nil => simp [SpongeTable.capacities]
@@ -163,7 +163,7 @@ private theorem prEvent_simulateQ_not_collisionFree_le {κ σ : Type} {spec : Or
 variable [∀ n, SampleableType (Vector U n)]
 
 /-- A uniform capacity lies in a list with probability at most its length over `|U|^C`. -/
-private theorem prEvent_uniform_capacity_mem_le (L : List (Vector U (SpongeSize.C U))) :
+theorem prEvent_uniform_capacity_mem_le (L : List (Vector U (SpongeSize.C U))) :
     Pr{let c ← $ᵗ (Vector U (SpongeSize.C U))}[c ∈ L] ≤
       (L.length : ℝ≥0∞) / (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U := by
   refine (SampleableType.prEvent_uniformSample_mem_le L).trans (le_of_eq ?_)
@@ -171,7 +171,7 @@ private theorem prEvent_uniform_capacity_mem_le (L : List (Vector U (SpongeSize.
 
 /-- The capacity segment of a uniform state lies in a list with probability at most its length
 over `|U|^C`. -/
-private theorem prEvent_uniform_capacitySegment_mem_le (L : List (Vector U (SpongeSize.C U))) :
+theorem prEvent_uniform_capacitySegment_mem_le (L : List (Vector U (SpongeSize.C U))) :
     Pr{let v ← $ᵗ (Vector U (SpongeSize.N U))}[CanonicalSpongeState.capacitySegment v ∈ L] ≤
       (L.length : ℝ≥0∞) / (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U := by
   rw [← SampleableType.prEvent_uniformSample_pair_of_bijective (α := Vector U (SpongeSize.R U))

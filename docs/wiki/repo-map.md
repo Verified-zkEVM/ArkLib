@@ -100,7 +100,9 @@ home_page/            site assets and assembled website root
   `DecoderBias.lean`. The auxiliary soundness hybrids and protocol-dependent DSFS query
   and trace transformations live in `Soundness/`. `StaticCodec.lean` describes the fixed
   schedules used by the soundness analysis. `SaltedVerifier.lean` prepends the salt to
-  the source verifier. The first zero-knowledge hybrid uses
+  the source verifier. `Soundness.lean` and `KnowledgeSoundness.lean` state the adaptive
+  guarantees for static codecs. `KeyLemma.lean` contains the joint logged hybrid comparison.
+  Extraction proofs live in `KnowledgeSoundness/`. The first zero-knowledge hybrid uses
   the lazy permutation trace in
   `ArkLib/Security/PermutationProgramming/PermutationTrace.lean` (built on `Conditioning.lean`).
 - `ProofSystem/Sumcheck/` contains the interaction-layer Sumcheck, which states
