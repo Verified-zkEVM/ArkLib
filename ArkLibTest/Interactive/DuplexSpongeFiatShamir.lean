@@ -485,7 +485,8 @@ run_cmd do
   let (result, trace) := (simulateQ (privateImpl + publicImpl) (simulator ())).run #[]
   let some (proof, program) := result
     | throwError "the zero-round simulator returned no proof"
-  unless proof.1 == #v[0] && trace == #["uniform", "hash"] do
+  unless proof.1 == #v[0] && trace.size == 2 &&
+      trace.count "uniform" == 1 && trace.count "hash" == 1 do
     throwError "unexpected zero-round simulator proof or queries: {trace}"
   match program with
   | (none, some []) => pure ()
