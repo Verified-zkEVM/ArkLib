@@ -332,10 +332,10 @@ example (k : ℕ) : (oracleSummandRev F 1).language D k = (oracleSummand F 1).la
 /-- Soundness of the reversed two-round loop for the language of plain Sum-check, with error
 `2 · 1 / 7`. -/
 example :
-    (Choreo.oracleVerifier ((oracleSummandRev F 1).sumcheck D 2)).soundness
+    (Choreo.oracleVerifier ((oracleSummandRev F 1).sumcheck D 2)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec F 1 2)⟩)
       ((oracleSummand F 1).language D 2) ((oracleSummand F 1).language D 0)
       ((2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
-  exact_mod_cast oracleSummandRev_sumcheck_soundness (R := F) (deg := 1) D 2
+  exact_mod_cast oracleSummandRev_sumcheck_nonAdaptiveSoundness (R := F) (deg := 1) D 2
 
 end Sumcheck.BindingOrderTest

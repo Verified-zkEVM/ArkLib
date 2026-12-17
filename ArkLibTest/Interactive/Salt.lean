@@ -102,7 +102,7 @@ example : (secondNode true false).replaceInserted true ≠ secondNode false true
 
 `SecurityTests.coinVerifier` reads a shared counter and accepts a true statement or a true
 challenge. It is round-by-round sound and knowledge sound with error `1 / 2`, and no smaller error
-holds (`SecurityTests.coin_not_rbrSoundness`). Salting it with a Boolean salt keeps that error.
+holds (`SecurityTests.coin_not_rbrSoundnessUsing`). Salting it with a Boolean salt keeps that error.
 With one challenge on every path and no counted prover query, the Fiat–Shamir error of the salted
 verifier is `(0 + 1) * (1 / 2) = 1 / 2`. -/
 
@@ -167,7 +167,7 @@ theorem coin_fiatShamir_knowledgeSoundnessWith_ignoreSalt :
   have h := coinVerifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt (S := coinSaltTy)
     counterWorld (fun _ => True) (fun _ => coinSaltedDecoder) (inputRelation := boolRelation)
     (outputRelation := anyOutput) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
-    coinKnowledge coinKnowledge_locallyBoundedOfNodes_uniform (fun _ _ _ => some ())
+    coinKnowledge coinKnowledge_locallyBounded_uniform (fun _ _ _ => some ())
     (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial) (fun _ => le_rfl)
     card_challengeNodesOn_coin_le 0
   rwa [one_mul_half] at h
@@ -186,9 +186,9 @@ end Coin
 
 #print axioms ChallengeNode.ne_of_salt_ne
 #print axioms rbrSoundness_salt
-#print axioms rbrKnowledgeSoundnessOfNodes_salt
+#print axioms rbrKnowledgeSoundness_salt
 #print axioms Verifier.rbrSoundness_ignoreSalt
-#print axioms Verifier.rbrKnowledgeSoundnessOfNodes_ignoreSalt
+#print axioms Verifier.rbrKnowledgeSoundness_ignoreSalt
 #print axioms Verifier.srSoundness_ignoreSalt
 #print axioms Verifier.srKnowledgeSoundness_ignoreSalt
 #print axioms keyedChallenge_ne_of_salt_ne

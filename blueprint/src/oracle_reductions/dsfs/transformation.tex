@@ -322,3 +322,25 @@ terminal output. A failure reachable in the compiled run would also be reachable
 perfectly complete source run.
 \leanok
 \end{proof}
+
+\begin{theorem}[Interaction-layer DSFS perfect completeness with a random sponge]
+\label{thm:dsfs_interaction_perfect_completeness_random}
+\lean{Interactive.DuplexSponge.randomSpongeOracle,
+  Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness}
+\leanok
+\uses{thm:dsfs_interaction_completeness_fixed, def:dsfs_oracle_distribution}
+The random sponge draws \((\SpongeOracles)\) once from \(\SpongeOracleDistribution\) and answers
+every hash, forward and inverse query from that draw. The compiled prover draws the salt with a
+private-coin sampler that makes no ambient queries. If the source reduction has perfect
+completeness under fresh uniform verifier messages, the compiled reduction has perfect
+completeness against the random sponge.
+\end{theorem}
+
+\begin{proof}
+The random sponge never changes its draw. Hence every outcome against it is an outcome against
+the fixed realization drawn at the start, which lies in the support of
+\(\SpongeOracleDistribution\). Every outcome with a sampled salt is an outcome at a salt in the
+support of the sampler. \Cref{thm:dsfs_interaction_completeness_fixed} gives perfect completeness
+at each such realization and salt.
+\leanok
+\end{proof}

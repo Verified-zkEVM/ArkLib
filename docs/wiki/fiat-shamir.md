@@ -263,8 +263,11 @@ At a fixed salt and sponge oracle realization,
 error of the source experiment when the source uses the same sponge-derived verifier messages.
 `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness_fixed` also transfers perfect
 completeness from fresh uniform verifier messages. Both experiments use the same stateful ambient
-handler. The quantitative bound for a source with nonzero error under fresh uniform verifier
-messages is available in the legacy layer.
+handler. `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_perfectCompleteness` transfers
+perfect completeness to the compiled reduction against `Interactive.DuplexSponge.randomSpongeOracle`,
+which draws the hash and permutation once and answers every sponge query from that draw. The salt
+comes from a private-coin sampler. The quantitative bound for a source with nonzero error under
+fresh uniform verifier messages is available only in the legacy layer.
 
 ### Zero-knowledge simulator and first hybrid
 
@@ -272,9 +275,12 @@ messages is available in the legacy layer.
 [CO25, Construction 7.5]. It takes an honest-verifier simulator, a salt sampler, and a
 `ChallengeSampler` for decoder fibers. From a successful view, it replays the actual protocol
 branch, absorbs the encoded prover messages, and samples a decoder preimage for each verifier
-message. It returns the proof and the forward permutation program, including the edges for
-terminal verifier messages. It propagates a failed source simulation as `none`.
-`programmedRealization` installs the edges in order and overwrites conflicting entries.
+message. It requires each positive-length verifier squeeze to begin at an exhausted squeeze
+cursor (`squeezePos = Fin.last R`) and returns `none` if a misaligned squeeze occurs (for
+example, consecutive short challenges at `R ≥ 2`). Otherwise it returns the proof and the
+forward permutation program, including the edges for terminal verifier messages, and propagates
+a failed source simulation as `none`. `programmedRealization` installs the edges in order by
+swapping outputs so the installed map stays a permutation.
 
 The programmable world is used by `Interactive.NARG.zkSimExp`. The corresponding real
 experiment runs the honest prover's terminal computation before the distinguisher's second

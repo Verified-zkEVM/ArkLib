@@ -306,9 +306,8 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness [Nonempt
     {relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W stmt tr
       → Prop}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      relOut
-      (challengeQueryImpl plainRoles protocol) ε)
+    (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      relOut ε)
     (decode : ∀ stmt (tr : Transcript protocol), WitOut ⟨tr.path, ()⟩ → Option
       (W stmt tr))
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →

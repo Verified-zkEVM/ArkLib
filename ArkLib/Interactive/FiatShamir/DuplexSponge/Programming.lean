@@ -118,11 +118,7 @@ distribution only under `PermutationConditioning.FreshProgram`. -/
 noncomputable def idealWorld (StmtIn U : Type) [SpongeUnit U] [SpongeSize U]
     [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U] :
     ProgrammableOracle (duplexSpongeOracle StmtIn U) where
-  toStatefulOracle := {
-    State := DuplexSpongeOracleFamily StmtIn U
-    init := DuplexSpongeOracleFamily.sample StmtIn U
-    impl := DuplexSpongeOracleFamily.answer
-  }
+  toStatefulOracle := randomSpongeOracle StmtIn U
   Program := PermutationProgram U
   install program realization := some (programmedRealization realization program)
 

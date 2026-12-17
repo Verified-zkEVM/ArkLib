@@ -1145,6 +1145,136 @@ run_cmd do
     unless proverTrace == expectedTrace && verifierTrace == expectedTrace do
       throwError "unexpected wide-rate oracle trace for statement {stmt}: {proverTrace}"
 
+private def wideSampler : ChallengeSampler (echoProtocol 4) (echoCodec 4) where
+  sample := fun ⟨node, h⟩ value =>
+    match node with
+    | .inl _ => nomatch h
+    | .inr ⟨_, .inl _⟩ => pure ⟨value, rfl⟩
+    | .inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩ => nomatch h
+    | .inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, node⟩⟩⟩ => nomatch node
+
+private def wideSimViewSimulator : HonestVerifierSimulator ambient Unit (echoProtocol 4) :=
+  fun _ =>
+    let msg : WideWord := #v[21, 22, 23, 24]
+    let chal : WideWord := #v[9, 10, 11, 12]
+    let tr : Transcript (echoProtocol 4) := ⟨msg, chal, chal, ()⟩
+    pure (some ⟨tr.path, ⟨tr, rfl⟩, []⟩)
+
+private def wideSimSource : Interactive.Proof ambient (echoProtocol 4) Unit Unit where
+  prover _ _ := pure ⟨#v[21, 22, 23, 24], pure fun challenge =>
+    pure ⟨challenge, pure default⟩⟩
+  verifier.verify _ tr :=
+    let challenge : WideWord := tr.2.1
+    guard (challenge == tr.2.2.1)
+
+private def wideSimCompiled :=
+  Reduction.duplexSpongeFiatShamir wideSimSource (echoCodec 4) 2 (pure #v[7, 11])
+
+private def wideSimPublicImpl :
+    QueryImpl (ambient + duplexSpongeOracle Unit UInt8) (StateM WideLog) where
+  toFun
+    | .inl _ => fun log => (#v[0, 0], log.push ("ambient", []))
+    | .inr (.inl _) => fun log => (#v[1], log.push ("hash", [1]))
+    | .inr (.inr (.inl state)) => fun log =>
+      (state.set 0 (state[0] + state[3]), log.push ("forward", state.toList))
+    | .inr (.inr (.inr state)) => fun log =>
+      (state.set 0 (state[0] - state[3]), log.push ("inverse", state.toList))
+
+private def wideProgrammedImpl (edges : List (Vector UInt8 4 × Vector UInt8 4)) :
+    QueryImpl (ambient + duplexSpongeOracle Unit UInt8) (StateM WideLog) where
+  toFun
+    | .inl _ => fun log => (#v[0, 0], log.push ("ambient", []))
+    | .inr (.inl _) => fun log => (#v[1], log.push ("hash", [1]))
+    | .inr (.inr (.inl state)) => fun log =>
+      match edges.find? fun edge => edge.1 == state with
+      | some (_, out) => (out, log.push ("programmed", state.toList))
+      | none => (state.set 0 (state[0] + state[3]), log.push ("forward", state.toList))
+    | .inr (.inr (.inr state)) => fun log =>
+      (state.set 0 (state[0] - state[3]), log.push ("inverse", state.toList))
+
+-- Aligned `R = 3` simulator run: absorbs a 4-unit message across two blocks and programs a 4-unit
+-- challenge across two blocks (one full block plus one padded partial block).
+run_cmd do
+  let simulator := zkSimulator (StmtIn := Unit) (U := UInt8)
+    (echoProtocol 4) (echoCodec 4) wideSampler (pure #v[7, 11])
+    (.ofStateless ambientImpl) wideSimViewSimulator
+  let (result, _) := (simulateQ (widePrivateImpl + wideSimPublicImpl) (simulator ())).run #[]
+  let some (proof, (none, some edges)) := result
+    | throwError "aligned wide-rate simulator returned no program"
+  unless edges.length == 2 do
+    throwError "expected two programmed blocks for a 4-unit challenge at R = 3: {edges.length}"
+  let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
+  let (accepted, trace) :=
+    (simulateQ (wideProgrammedImpl edges) (wideSimCompiled.verifier.verify () tr).run).run #[]
+  let (unprogrammed, _) :=
+    (simulateQ wideSimPublicImpl (wideSimCompiled.verifier.verify () tr).run).run #[]
+  unless accepted.isSome && trace.any (·.1 == "programmed") && unprogrammed.isNone do
+    throwError "aligned wide-rate verification failed: accepted={accepted}, trace={trace}"
+
 end WideRate
+
+section MisalignedRateTwo
+
+local instance (priority := high) : SpongeSize UInt8 where
+  N := 3
+  R := 2
+
+private def backToBackProtocol : ProtocolSpec :=
+  .challenge Word (.challenge Word .done)
+
+private def backToBackNoMessage {α : Sort _} (node : MessageNode backToBackProtocol) : α :=
+  match node with
+  | ⟨.inl (), h⟩ => nomatch h
+  | ⟨.inr ⟨⟨⟩, .inl ()⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨⟨⟩, .inr ⟨⟨⟩, node⟩⟩, _⟩ => nomatch node
+
+private def backToBackCodec : DuplexSponge.Codec backToBackProtocol UInt8 where
+  messageSize _ := 1
+  challengeSize _ := 1
+  encode := fun node => backToBackNoMessage node
+  parse := fun node => backToBackNoMessage node
+  parse_encode := fun node => backToBackNoMessage node
+  encode_of_parse_eq_some := fun node => backToBackNoMessage node
+  decode
+    | ⟨.inl (), _⟩, word => word
+    | ⟨.inr ⟨⟨⟩, .inl ()⟩, _⟩, word => word
+    | ⟨.inr ⟨⟨⟩, .inr ⟨⟨⟩, node⟩⟩, _⟩, _ => nomatch node
+  decode_surjective
+    | ⟨.inl (), _⟩, word => ⟨word, rfl⟩
+    | ⟨.inr ⟨⟨⟩, .inl ()⟩, _⟩, word => ⟨word, rfl⟩
+    | ⟨.inr ⟨⟨⟩, .inr ⟨⟨⟩, node⟩⟩, _⟩, _ => nomatch node
+
+private def backToBackSampler : ChallengeSampler backToBackProtocol backToBackCodec where
+  sample := fun ⟨node, _⟩ value =>
+    match node with
+    | .inl () => pure ⟨value, rfl⟩
+    | .inr ⟨⟨⟩, .inl ()⟩ => pure ⟨value, rfl⟩
+    | .inr ⟨⟨⟩, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
+
+private def backToBackViewSimulator :
+    HonestVerifierSimulator ambient Unit backToBackProtocol :=
+  fun _ =>
+    let tr : Transcript backToBackProtocol := ⟨#v[1], #v[4], ()⟩
+    pure (some ⟨tr.path, ⟨tr, rfl⟩, []⟩)
+
+private def rateTwoPublicImpl :
+    QueryImpl (ambient + duplexSpongeOracle Unit UInt8) (StateM Log) where
+  toFun
+    | .inl _ => fun log => (#v[0, 0], log.push "ambient")
+    | .inr (.inl _) => fun log => (#v[0], log.push "hash")
+    | .inr (.inr (.inl state)) => fun log => (state, log.push "forward")
+    | .inr (.inr (.inr state)) => fun log => (state, log.push "inverse")
+
+-- At `R = 2`, two consecutive 1-unit challenges leave a buffered rate unit after the first squeeze,
+-- so the second squeeze starts misaligned (`squeezePos = 1 ≠ 2`) and the simulator returns `none`.
+run_cmd do
+  let simulator := zkSimulator (StmtIn := Unit) (U := UInt8)
+    backToBackProtocol backToBackCodec backToBackSampler (pure #v[])
+    (.ofStateless ambientImpl) backToBackViewSimulator
+  let (result, _) := (simulateQ (privateImpl + rateTwoPublicImpl) (simulator ())).run #[]
+  unless result.isNone do
+    throwError "expected misaligned back-to-back simulator to return none"
+
+end MisalignedRateTwo
 
 end Interactive.Tests.DuplexSpongeFiatShamir

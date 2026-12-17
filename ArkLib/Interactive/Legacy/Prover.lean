@@ -24,7 +24,7 @@ the plain tree of its protocol, slot for slot:
 The file also indexes the challenge nodes of the tree by the legacy challenge indices, and builds
 the public-coin sampler whose draws come from a source of legacy challenges, such as the legacy
 challenge oracle `[pSpec.Challenge]ₒ`. Each prefix of the tree decodes to a round and a legacy
-transcript prefix. The classical experiment orders its slots as coins, world and challenges.
+transcript prefix. The non-adaptive experiment orders its slots as coins, world and challenges.
 The verifier's oracle embedding routes its requests to the world slot.
 -/
 

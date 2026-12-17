@@ -28,9 +28,9 @@ polynomial `X ^ 3 + 2 * X + 5`.
    of `fri` both run under `#eval`.
 5. A read-count canary for the verifier of `fri` with one query. Its decision makes at most five
    reads of the words, and one query to an exported word makes one read.
-6. Completeness and soundness: `fri_completeness`, `fri_rbrSoundness` and `fri_soundness` depend
-   only on the standard axioms, and `fri_soundness` instantiates on the fixture with two queries,
-   `θ = 1 / 4` and `δ = 1 / 2`.
+6. Completeness and soundness: `fri_completeness`, `fri_rbrSoundness` and `fri_nonAdaptiveSoundness`
+   depend only on the standard axioms, and `fri_nonAdaptiveSoundness` instantiates on the fixture
+   with two queries, `θ = 1 / 4` and `δ = 1 / 2`.
    The word `x ↦ x ^ 4`, at relative distance exactly `1 / 2` from the initial code, lies outside
    the input language at `δ = 1 / 2`.
 -/
@@ -48,10 +48,10 @@ info: 'Fri.fri_rbrSoundness' depends on axioms: [propext, Classical.choice, Quot
 #print axioms Fri.fri_rbrSoundness
 
 /--
-info: 'Fri.fri_soundness' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Fri.fri_nonAdaptiveSoundness' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fri.fri_soundness
+#print axioms Fri.fri_nonAdaptiveSoundness
 
 namespace Fri.ProtocolTest
 
@@ -266,7 +266,7 @@ private def readCounts : (Bool × ℕ) × (Bool × ℕ) × (Bool × ℕ) :=
 /-- The input word `x ↦ x ^ 4` lies outside the input language at `δ = 1 / 2`. It has relative
 distance exactly `1 / 2` from the code of degree below `2 ^ 2 * 1` on the eight-point domain. A
 polynomial of degree below `4` agrees with `x ^ 4` on at most four points, since `X ^ 4 - p` has
-at most four roots, and interpolation attains four. `fri_soundness` therefore bounds the
+at most four roots, and interpolation attains four. `fri_nonAdaptiveSoundness` therefore bounds the
 acceptance probability of this word. With a closed inequality `≤ δ` in `proximityLanguage`, the
 word would lie inside. With a reversed inequality, the zero codeword, at distance `1`, would put it
 inside. -/
@@ -314,11 +314,11 @@ open scoped ENNReal in
 /-- Soundness of the verifier of `fri` on the fixture with two queries and radius `θ = 1 / 4`. It
 covers inputs at relative distance at least `1 / 2` from the code of degree below
 `2 ^ 2 * 1`. -/
-example : (Choreo.oracleVerifier (friScript 2)).soundness
+example : (Choreo.oracleVerifier (friScript 2)).nonAdaptiveSoundness
     (.ofStateless ⟨uniformDraw (friFixtureProtocolSpec 2)⟩)
     (proximityLanguage domain schedule 1 (1 / 2)) Set.univ
     (∑ j, (foldingError (ω := domain) schedule 1 (1 / 4) j : ℝ≥0∞) +
       ENNReal.ofReal (1 - min (1 / 4) (1 / 2)) ^ 2) :=
-  fri_soundness domain schedule scheduleFits 1 2 (1 / 4) (1 / 2)
+  fri_nonAdaptiveSoundness domain schedule scheduleFits 1 2 (1 / 4) (1 / 2)
 
 end Fri.ProtocolTest

@@ -46,7 +46,7 @@ example : ¬ NARG.Verifier.proofKnowledgeSoundness verifier world counts input (
   rintro ⟨E, hE⟩
   have h := hE 0
   unfold NARG.Verifier.proofKnowledgeSoundnessWith NARG.Verifier.knowledgeSoundnessWith
-    Interactive.Verifier.adaptiveKnowledgeSoundnessWith AdversaryModel.knowledgeSoundnessWith at h
+    Interactive.Verifier.knowledgeSoundnessWith AdversaryModel.knowledgeSoundnessWith at h
   obtain ⟨hmarginal, -, hbad⟩ := h bounded
   let _ : MeasurableSpace (Unit × RunOutcome) := ⊤
   let _ : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤

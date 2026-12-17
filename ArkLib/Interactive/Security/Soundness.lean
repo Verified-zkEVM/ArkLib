@@ -9,57 +9,71 @@ public import ArkLib.Interactive.Oracle.ToPlain
 public import ArkLib.Interactive.Security.Model
 
 /-!
-# Soundness
+# Non-adaptive soundness
 
 Soundness bounds the probability that a prover convinces the verifier of a false statement.
 [ChiesaYogev2024] (Definitions 13.1.2 and 23.1.2) defines soundness for a proof of a relation
 `R`. For every `x ∉ L(R)` and every malicious prover `P*`, the proof must satisfy
-`Pr[⟨P*, V(x)⟩ = 1] ≤ ε(x)`. The Lean definition generalizes this to reductions. A verifier `V`
-is sound for languages `L_in`, `L_out` with error `ε` if the following bound holds for every
-`x ∉ L_in` and every prover `P*`.
+`Pr[⟨P*, V(x)⟩ = 1] ≤ ε(x)`. This textbook definition fixes the statement before the prover runs,
+so this file calls it non-adaptive soundness (`Verifier.nonAdaptiveSoundness`). The Lean
+definition generalizes it to reductions. A verifier `V` is non-adaptively sound for languages
+`L_in`, `L_out` with error `ε` if the following bound holds for every `x ∉ L_in` and every
+prover `P*`.
 ```text
 Pr[ V accepts with an output statement x' ∈ L_out ]  ≤  ε.
 ```
 For a proof, `L_out` contains every output, and the event is just "V accepts". The legacy layer
 states the reduction form as `Verifier.soundness` in `ArkLib/OracleReduction/Security/Basic.lean`.
 
+The unqualified `Verifier.soundness` (`Security/Adaptive.lean`) is the adaptive notion: the
+prover chooses the statement with private coins and world queries before it interacts.
+`Verifier.nonAdaptiveSoundness_of_soundness` shows that adaptive soundness with the world oracle
+`world` and the identity embedding of the verifier's oracles implies non-adaptive soundness with
+the same error for the oracle `world.prod (.fresh _)`, which pairs `world` with fresh uniform
+challenges. Non-adaptive soundness takes any joint oracle for world and challenge queries, and the
+implication covers only this one. For example, a verifier that accepts a false statement exactly
+when its challenge bit is zero is adaptively sound with error ½. For a challenge oracle that always
+returns zero, it is not non-adaptively sound with any error below 1.
+
 ## From the paper to the Lean definition
 
 * **Languages.** Soundness reads only languages: `inputLanguage : Set StmtIn`, and
   `outputLanguage : Set StmtOut`. For a relation `R`, pass `R.language`, the statements with a
   witness (`Relation/Basic.lean`).
-* **The provers.** The adversary chooses the input statement. For an `AdversaryModel` `M`
-  (`Security/Model.lean`), `M.Adv` is the type of adversaries, and `M.outcome adv` is the joint
-  distribution of the chosen statement and the outcome. The classical model uses
+* **The provers.** For an `AdversaryModel` `M` (`Security/Model.lean`), `M.Adv` is the type of
+  adversaries, and `M.outcome adv` is the joint distribution of the statement and the outcome. In
+  an adaptive model the adversary chooses the statement. The non-adaptive model uses
   `AdversaryModel.ofFamily` to tag each prover strategy with its fixed input. The prover can use
   private state. The verifier-level definitions quantify over every prover output type.
 * **The challenges.** The supplied oracle answers both ambient and challenge queries. The
   public-coin verifier can use `world.prod (.fresh _)` to sample independent uniform challenges.
-* **The event.** For the chosen statement `stmt` and the outcome `obs`, the event is
+* **The event.** For the statement `stmt` and the outcome `obs`, the event is
   `stmt ∉ inputLanguage ∧ ∃ stmtOut, verdict obs = some stmtOut ∧ stmtOut ∈ outputLanguage`.
   Rejection gives verdict `none`, and a failed run contributes no mass.
 * **The bound.** `M.outcome adv event ≤ ε`. The statement and outcome spaces are discrete, so the
   event is measurable and its measure is the probability of the event. The book allows `ε(x)` to
   depend on the input. Lean uses a single `ε` for every false input.
 
-`AdversaryModel.soundness` states the bound for any adversary model. `Verifier.soundness` and
-`OracleVerifier.soundness` use the classical model. For plain verifiers,
-`Verifier.soundnessUsing` and `Verifier.soundnessWith` state the same bound with another
-interpretation of oracle queries, and `Verifier.soundness_iff_soundnessUsing` shows that the two
-forms agree for the classical interpretation.
+`AdversaryModel.soundness` states the bound for any adversary model.
+`Verifier.nonAdaptiveSoundness` and `OracleVerifier.nonAdaptiveSoundness` use the non-adaptive
+model. For plain verifiers, `Verifier.nonAdaptiveSoundnessUsing` and
+`Verifier.nonAdaptiveSoundnessWith` state the same bound with another interpretation of oracle
+queries, and `Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing` shows that the two forms
+agree for the interpretation of the non-adaptive model.
 `AdversaryModel.soundness_ofFamily_iff` recovers the per-statement bound for a family.
-`Verifier.soundness_iff` and `OracleVerifier.soundness_iff`
-recover the per-statement bound for their classical models.
+`Verifier.nonAdaptiveSoundness_iff` and `OracleVerifier.nonAdaptiveSoundness_iff` recover the
+per-statement bound for their non-adaptive models.
 
 The file ends with `validAcceptance`, the event "the verifier may accept this completed
 transcript with a valid output". The round-by-round notions use it at the leaves.
 
-The last section treats oracle verifiers. Classical soundness and `validAcceptance` of an
+The last section treats oracle verifiers. Non-adaptive soundness and `validAcceptance` of an
 oracle verifier are the plain notions of `V.toPlain` (`Oracle/ToPlain.lean`), whose decision
-queries no oracle. `soundness_iff_classicalModel` states classical soundness for the runs of the
-oracle verifier itself. Oracle `validAcceptance` reads the decision of `V` as a value, and
-`toPlain_validAcceptance_iff` shows that it is `Verifier.validAcceptance` for `V.toPlain` under
-every implementation of the empty spec.
+queries no oracle. `OracleVerifier.nonAdaptiveSoundness_iff_nonAdaptiveModel` states non-adaptive
+soundness for the runs of the oracle verifier itself. ArkLib has no adaptive model for oracle
+verifiers, so `OracleVerifier.soundness` is not defined. Oracle `validAcceptance` reads the
+decision of `V` as a value, and `toPlain_validAcceptance_iff` shows that it is
+`Verifier.validAcceptance` for `V.toPlain` under every implementation of the empty spec.
 
 ## References
 
@@ -112,7 +126,7 @@ probability semantics.
 For every prover output type `ProverOut`, every `stmt ∉ inputLanguage` and every prover, the run
 `V.run stmt prover` accepts with an output in `outputLanguage` with probability at most `ε`. A run
 that fails in `m` adds no mass to this event. -/
-def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
+def Verifier.nonAdaptiveSoundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
@@ -124,15 +138,15 @@ def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m
       Pr{let ⟨_, _, decision⟩ ← run (V.run stmt prover)}[
         ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage] ≤ ε
 
-/-- `Verifier.soundnessUsing` with the run's oracle queries answered by `handler`. -/
-abbrev Verifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
+/-- `Verifier.nonAdaptiveSoundnessUsing` with the run's oracle queries answered by `handler`. -/
+abbrev Verifier.nonAdaptiveSoundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (handler : QueryImpl (ambient + challengeSpec plainRoles protocol) m)
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) : Prop :=
-  V.soundnessUsing (simulateQ handler) inputLanguage outputLanguage ε
+  V.nonAdaptiveSoundnessUsing (simulateQ handler) inputLanguage outputLanguage ε
 
 /-- At the completed transcript `tr`, the verifier's decision accepts with an output in
 `outputLanguage` with positive probability. `impl` answers the ambient queries in `m` and `run`
@@ -159,30 +173,36 @@ def Verifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemant
     (stmt : StmtIn) (tr : Transcript protocol) : Prop :=
   V.validAcceptanceUsing impl (fun x => x) outputLanguage stmt tr
 
-/-- Soundness of a plain verifier against every prover: `AdversaryModel.soundness` for the
-classical model `V.classicalModel oracle`, for every prover output type `ProverOut`.
+/-- Non-adaptive soundness of a plain verifier against every prover: `AdversaryModel.soundness`
+for the non-adaptive model `V.nonAdaptiveModel oracle`, for every prover output type `ProverOut`.
+Each prover receives a fixed input statement. This is the textbook definition [ChiesaYogev2024,
+Definition 13.1.2]. `Verifier.soundness` (`Security/Adaptive.lean`) lets the prover choose the
+statement. With the identity embedding of the verifier's oracles, it implies this notion with the
+same error for the oracle `world.prod (.fresh _)`, which pairs its world oracle `world` with fresh
+uniform challenges (`Verifier.nonAdaptiveSoundness_of_soundness`). ArkLib proves no implication
+for other oracles.
 
 The oracle answers world and challenge queries. Every prover can also draw uniform private
 coins. -/
-abbrev Verifier.soundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+abbrev Verifier.nonAdaptiveSoundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) : Prop :=
   ∀ ProverOut : Transcript protocol → Type,
-  (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
+  (V.nonAdaptiveModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
     (fun obs => obs.2.2) ε
 
-/-- Classical soundness bounds the outcome distribution separately for every statement outside
+/-- Non-adaptive soundness bounds the outcome distribution separately for every statement outside
 the input language. -/
-theorem Verifier.soundness_iff {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+theorem Verifier.nonAdaptiveSoundness_iff {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) :
-    V.soundness oracle inputLanguage outputLanguage ε ↔
+    V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
       ∀ (ProverOut : Transcript protocol → Type),
         letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
         ∀ stmt ∉ inputLanguage,
@@ -191,47 +211,49 @@ theorem Verifier.soundness_iff {ι : Type} {StmtIn : Type} {ambient : OracleSpec
               {⟨_, _, decision⟩ : Outcome plainRoles protocol ProverOut StmtOut |
                 ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage} ≤
               ε := by
-  unfold Verifier.soundness
+  unfold Verifier.nonAdaptiveSoundness
   apply forall_congr'
   intro ProverOut
   exact AdversaryModel.soundness_ofFamily_iff
 
-/-- Classical soundness is equivalent to `soundnessUsing` for the verifier lifted past the
-private coin slot, when the interpretation reassociates the run's queries before evaluating
-the classical experiment. -/
-theorem Verifier.soundness_iff_soundnessUsing {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+/-- Non-adaptive soundness is equivalent to `nonAdaptiveSoundnessUsing` for the verifier lifted
+past the private coin slot, when the interpretation reassociates the run's queries before
+evaluating the experiment of the non-adaptive model. -/
+theorem Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing {ι : Type} {StmtIn : Type}
+    {ambient : OracleSpec ι}
     {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) :
-    V.soundness oracle inputLanguage outputLanguage ε ↔
-      (V.liftWorld (ambient := unifSpec + ambient) inferInstance).soundnessUsing
+    V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
+      (V.liftWorld (ambient := unifSpec + ambient) inferInstance).nonAdaptiveSoundnessUsing
         (fun program => oracle.experiment program.reassocRight)
         inputLanguage outputLanguage ε := by
-  rw [Verifier.soundness_iff]
-  unfold Verifier.soundnessUsing
+  rw [Verifier.nonAdaptiveSoundness_iff]
+  unfold Verifier.nonAdaptiveSoundnessUsing
   apply forall_congr'
   intro ProverOut
   let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
   simp only [prEvent_eq_evalDist_of_discrete, Verifier.runWithCoins_eq_reassocRight,
     Verifier.liftWorld_self, OracleComp.reassocRight]
 
-/-- Classical soundness bounds each prover that uses only the world oracle. -/
-theorem Verifier.soundnessUsing_of_soundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+/-- Non-adaptive soundness bounds each prover that uses only the world oracle. -/
+theorem Verifier.nonAdaptiveSoundnessUsing_of_nonAdaptiveSoundness {ι : Type} {StmtIn : Type}
+    {ambient : OracleSpec ι}
     {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞)
-    (h : V.soundness oracle inputLanguage outputLanguage ε) :
-    V.soundnessUsing (fun program => oracle.experiment (liftComp program _)) inputLanguage
-      outputLanguage ε := by
+    (h : V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε) :
+    V.nonAdaptiveSoundnessUsing (fun program => oracle.experiment (liftComp program _))
+      inputLanguage outputLanguage ε := by
   intro ProverOut stmt hfalse p
   let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
   rw [prEvent_eq_evalDist_of_discrete]
-  have bound := (V.soundness_iff oracle inputLanguage outputLanguage ε).mp h ProverOut stmt
-    hfalse
+  have bound := (V.nonAdaptiveSoundness_iff oracle inputLanguage outputLanguage ε).mp h ProverOut
+    stmt hfalse
     (p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient))))
   rwa [V.runWithCoins_liftProver] at bound
 
@@ -298,7 +320,7 @@ theorem Verifier.validAcceptance_iff_validAcceptanceUsing {ι σ : Type} {StmtIn
   exact exists_congr fun state => by rw [prEvent_eq_evalDist_of_discrete]
 /-! ### Oracle verifiers
 
-Classical soundness and valid acceptance of an oracle verifier `V` are the plain notions of its
+Non-adaptive soundness and valid acceptance of an oracle verifier `V` are the plain notions of its
 plain verifier `V.toPlain` (`Oracle/ToPlain.lean`), which queries no oracle and lives over the
 empty spec `[]ₒ`. The input is a pair `(stmt, data)` of a statement and the data of the input
 oracles, so `inputLanguage` is a set of such pairs. The output claim is the verifier's output
@@ -307,14 +329,16 @@ indexed family of input oracles enters as `OracleBundle.ofIndexed A O`. A run of
 queries the challenge at a plain node, and `OracleProtocolSpec.routeChallenges` sends that query to
 the challenge query of `V` at the erased node (`ChallengeNode.erase`).
 
-The lemmas `soundness_iff` and `soundness_iff_classicalModel` state classical soundness for the
-runs of `V` itself. Valid acceptance reads the decision of `V` as a value, and
-`toPlain_validAcceptance_iff` relates it to `Verifier.validAcceptance` for `V.toPlain`. -/
+The lemmas `nonAdaptiveSoundness_iff` and `nonAdaptiveSoundness_iff_nonAdaptiveModel` state
+non-adaptive soundness for the runs of `V` itself. Valid acceptance reads the decision of `V` as a
+value, and `toPlain_validAcceptance_iff` relates it to `Verifier.validAcceptance` for `V.toPlain`.
+-/
 
 namespace OracleProtocolSpec
 
-/-- Routing the queries of a plain classical program and then running the experiment of `oracle`
-is running the experiment of `oracle.route (routeChallenges protocol)`. -/
+/-- Routing the queries of a plain program with private coins and plain challenge queries, and
+then running the experiment of `oracle`, is running the experiment of
+`oracle.route (routeChallenges protocol)`. -/
 theorem experiment_simulateQ_routeWithCoins (protocol : OracleProtocolSpec)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)) {α : Type}
     (program : OracleComp (unifSpec + ([]ₒ + challengeSpec plainRoles protocol.toPlain)) α) :
@@ -332,27 +356,28 @@ variable {σ : Type} {StmtIn : Type} {protocol : OracleProtocolSpec}
   {StmtOut : Type} {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
 
-/-- Soundness of an oracle verifier against every prover: `Verifier.soundness` for `V.toPlain`,
-with the challenge at each plain node drawn by `oracle` at the erased node. `soundness_iff`
+/-- Non-adaptive soundness of an oracle verifier against every prover:
+`Verifier.nonAdaptiveSoundness` for `V.toPlain`, with the challenge at each plain node drawn by
+`oracle` at the erased node. Each prover receives a fixed input. `nonAdaptiveSoundness_iff`
 states it for the runs of `V`. -/
-abbrev soundness
+abbrev nonAdaptiveSoundness
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) : Prop :=
-  V.toPlain.soundness (oracle.route (OracleProtocolSpec.routeChallenges protocol))
+  V.toPlain.nonAdaptiveSoundness (oracle.route (OracleProtocolSpec.routeChallenges protocol))
     inputLanguage outputLanguage ε
 
-/-- Classical soundness bounds the outcome distribution separately for every statement outside
+/-- Non-adaptive soundness bounds the outcome distribution separately for every statement outside
 the input language: for every prover with private coins, the run of `V` in the experiment of
 `oracle` accepts with an output in `outputLanguage` with probability at most `ε`. -/
-theorem soundness_iff
+theorem nonAdaptiveSoundness_iff
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) (ε : ℝ≥0∞) :
-    V.soundness oracle inputLanguage outputLanguage ε ↔
+    V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
       ∀ (ProverOut : OracleTranscript protocol → Type),
         letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output
           StmtOut outputOracles)) := ⊤
@@ -363,7 +388,7 @@ theorem soundness_iff
                   (OracleVerifier.Output StmtOut outputOracles) |
                 ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage} ≤
               ε := by
-  rw [soundness, Verifier.soundness_iff]
+  rw [nonAdaptiveSoundness, Verifier.nonAdaptiveSoundness_iff]
   constructor
   · intro h ProverOut stmt hstmt prover
     let : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
@@ -390,18 +415,18 @@ theorem soundness_iff
       evalDist_map_apply _ measurable_from_top (MeasurableSpace.measurableSet_top)]
     exact bound
 
-/-- Classical soundness of an oracle verifier is `AdversaryModel.soundness` for its classical
-model `V.classicalModel oracle`, for every prover output type. -/
-theorem soundness_iff_classicalModel
+/-- Non-adaptive soundness of an oracle verifier is `AdversaryModel.soundness` for its
+non-adaptive model `V.nonAdaptiveModel oracle`, for every prover output type. -/
+theorem nonAdaptiveSoundness_iff_nonAdaptiveModel
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) (ε : ℝ≥0∞) :
-    V.soundness oracle inputLanguage outputLanguage ε ↔
+    V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
       ∀ ProverOut : OracleTranscript protocol → Type,
-        (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
+        (V.nonAdaptiveModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
           (fun obs => obs.2.2) ε := by
-  rw [soundness_iff]
+  rw [nonAdaptiveSoundness_iff]
   apply forall_congr'
   intro ProverOut
   exact AdversaryModel.soundness_ofFamily_iff.symm

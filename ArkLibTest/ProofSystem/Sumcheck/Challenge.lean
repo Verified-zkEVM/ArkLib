@@ -44,8 +44,8 @@ and the injection `ι` sends `0, 1, 2` to `1, 2, 4`. The summand is the polynomi
   (`not_inImage_isFixInvariant`). The loop over `S.recordChallenges` is complete for it.
 * **The error.** With `Ch = Fin 3` the soundness error of the loop is `n * 1 / 3`. At `Ch = R`
   and the identity the subset theorems state PR 1's: the error function is
-  `C.sumcheckRbrError n` by definition, and `sumcheckWithSubset_soundness` proves the statement of
-  `sumcheckWith_soundness`.
+  `C.sumcheckRbrError n` by definition, and `sumcheckWithSubset_nonAdaptiveSoundness` proves the
+  statement of `sumcheckWith_nonAdaptiveSoundness`.
 -/
 
 namespace Sumcheck.ChallengeTest
@@ -246,22 +246,22 @@ example (n : ℕ) (oracle : StatefulOracle unifSpec
 
 /-- **Soundness of the loop with challenges from `ι`**, with error `n * 1 / 3`. -/
 example (n : ℕ) :
-    (Choreo.oracleVerifier (S.sumcheckWithSubset D C ι n)).soundness
+    (Choreo.oracleVerifier (S.sumcheckWithSubset D C ι n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (C.subsetSumcheckProtocolSpec (Fin 3) n)⟩) (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((1 : ℝ≥0) / 3 : ℝ≥0) : ℝ≥0∞)) := by
   simpa only [Fintype.card_fin, Nat.cast_one, Nat.cast_ofNat] using
-    S.sumcheckWithSubset_soundness D C ι n
+    S.sumcheckWithSubset_nonAdaptiveSoundness D C ι n
 
 /-- **At `Ch = R` the error function is PR 1's**, by definition. -/
 example (n : ℕ) : C.subsetSumcheckRbrError F n = C.sumcheckRbrError n :=
   Codec.subsetSumcheckRbrError_self C n
 
 /-- **At `Ch = R` and the identity, the subset soundness theorem proves PR 1's**: the statement of
-`sumcheckWith_soundness`, with error `n * deg / |R|`. -/
+`sumcheckWith_nonAdaptiveSoundness`, with error `n * deg / |R|`. -/
 example (n : ℕ) :
-    (Choreo.oracleVerifier (S.sumcheckWith D C n)).soundness
+    (Choreo.oracleVerifier (S.sumcheckWith D C n)).nonAdaptiveSoundness
       (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩) (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * ((((1 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) :=
-  S.sumcheckWithSubset_soundness D C (Function.Embedding.refl F) n
+  S.sumcheckWithSubset_nonAdaptiveSoundness D C (Function.Embedding.refl F) n
 
 end Sumcheck.ChallengeTest

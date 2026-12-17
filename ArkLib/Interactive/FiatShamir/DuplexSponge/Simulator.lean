@@ -63,15 +63,15 @@ variable {ι StmtIn U : Type} {ambient : OracleSpec ι}
   [SpongeUnit U] [SpongeSize U] [FinEnum U] [Nonempty U]
 
 /-- Follow the simulated transcript through every move of the full-walk compiler.
-Precondition: each non-empty challenge squeeze begins at an exhausted squeeze cursor
-(`sponge.squeezePos = Fin.last (SpongeSize.R U)`), as supplied by `NondegenerateRounds` when
-proving zero knowledge; otherwise `programBlocks` does not match an unaligned squeeze. -/
+Returns `none` if a positive-length challenge squeeze begins with buffered rate units remaining
+(`sponge.squeezePos ≠ Fin.last (SpongeSize.R U)`), since `programBlocks` programs a fresh
+permutation call for every challenge block. -/
 def compileTranscriptSponge : (protocol : ProtocolSpec) → (codec : Codec protocol U) →
     (sampler : ChallengeSampler protocol codec) →
     (tr : Interactive.Transcript protocol) → (sponge : CanonicalDuplexSponge U) →
     OracleComp (unifSpec + forwardPermutationOracle (CanonicalSpongeState U))
-      (PermutationProgram U)
-  | .pure _, _, _, ⟨⟩, _ => pure []
+      (Option (PermutationProgram U))
+  | .pure _, _, _, ⟨⟩, _ => pure (some [])
   | .liftBind (.message X) rest, codec, sampler, ⟨message, tail⟩, sponge => do
     let root : MessageNode (.liftBind (.message X) rest) := ⟨.inl (), rfl⟩
     let next ← liftM (sponge.absorb (codec.encode root message).toList)
@@ -79,21 +79,26 @@ def compileTranscriptSponge : (protocol : ProtocolSpec) → (codec : Codec proto
       tail next
   | .liftBind (.challenge C) rest, codec, sampler, ⟨challenge, tail⟩, sponge => do
     let root : ChallengeNode plainRoles (.liftBind (.challenge C) rest) := ⟨.inl (), rfl⟩
-    let encoded ← liftM (sampler.sample root challenge)
-    let result ← liftM (programBlocks (codec.challengeSize root) sponge encoded.val)
-    let following ← compileTranscriptSponge (rest ()) (codec.child ())
-      (sampler.child ()) tail result.sponge
-    pure (result.program ++ following)
+    let len := codec.challengeSize root
+    if 0 < len ∧ sponge.squeezePos ≠ Fin.last (SpongeSize.R U) then
+      pure none
+    else
+      let encoded ← liftM (sampler.sample root challenge)
+      let result ← liftM (programBlocks len sponge encoded.val)
+      let some following ← compileTranscriptSponge (rest ()) (codec.child ())
+        (sampler.child ()) tail result.sponge | pure none
+      pure (some (result.program ++ following))
 
 /-- Compile an honest-verifier view into a salted proof and the permutation program that makes
-the sponge squeeze the sampled challenge encodings (requiring cursor alignment on positive
-squeezes and `FreshProgram` freshness when installed into `idealWorld`). -/
+the sponge squeeze the sampled challenge encodings. Returns `none` if any positive-length
+challenge squeeze starts at a misaligned squeeze cursor; installation into `idealWorld` preserves
+the exposed trace distribution under `FreshProgram`. -/
 def compileView (protocol : ProtocolSpec) {δ : Nat} (codec : Codec protocol U)
     (sampler : ChallengeSampler protocol codec)
     (sampleSalt : ProbComp (Vector U δ)) (stmt : StmtIn)
     (view : HonestVerifierView ambient protocol) :
     OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U))
-      (Proof U δ protocol × PermutationProgram U) := do
+      (Option (Proof U δ protocol × PermutationProgram U)) := do
   let salt ← liftM sampleSalt
   let sponge0 ← simulateQ
     (⟨fun q => query (spec := unifSpec + (ambient + duplexSpongeOracle StmtIn U))
@@ -103,16 +108,17 @@ def compileView (protocol : ProtocolSpec) {δ : Nat} (codec : Codec protocol U)
     (⟨fun q => query (spec := unifSpec + (ambient + duplexSpongeOracle StmtIn U))
       (.inr (.inr (.inr (.inl q))))⟩ : QueryImpl _ _)
     (sponge0.absorb salt.toList)
-  let program ← simulateQ
+  let some program ← simulateQ
     (⟨fun
       | .inl q => query (spec := unifSpec + (ambient + duplexSpongeOracle StmtIn U)) (.inl q)
       | .inr q => query (spec := unifSpec + (ambient + duplexSpongeOracle StmtIn U))
           (.inr (.inr (.inr (.inl q))))⟩ : QueryImpl _ _)
-    (compileTranscriptSponge protocol codec sampler view.2.1.1 sponge)
-  pure ((salt, view.1), program)
+    (compileTranscriptSponge protocol codec sampler view.2.1.1 sponge) | return none
+  pure (some ((salt, view.1), program))
 
 /-- The adaptive-NARG simulator: sample an honest-verifier view, then compile it into a
-salted proof and a permutation program. A failed source simulator proposes no proof. -/
+salted proof and a permutation program. Returns `none` if the source simulator fails or if a
+positive-length challenge squeeze begins at a misaligned squeeze cursor. -/
 def zkSimulator (protocol : ProtocolSpec) {δ : Nat} (codec : Codec protocol U)
     (sampler : ChallengeSampler protocol codec)
     (sampleSalt : ProbComp (Vector U δ))
@@ -123,8 +129,8 @@ def zkSimulator (protocol : ProtocolSpec) {δ : Nat} (codec : Codec protocol U)
       (Proof U δ protocol) :=
   fun stmt => do
     let some view ← liftM (viewSimulator stmt) | return none
-    let (proof, program) ← compileView (ambient := ambient) protocol codec sampler sampleSalt stmt
-      view
+    let some (proof, program) ← compileView (ambient := ambient) protocol codec sampler sampleSalt
+      stmt view | return none
     pure (some (proof, (none, some program)))
 
 end Interactive.DuplexSponge
