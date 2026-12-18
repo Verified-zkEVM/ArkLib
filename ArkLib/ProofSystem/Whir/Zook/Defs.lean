@@ -1,6 +1,8 @@
 module
 
 public import ArkLib.Data.CodingTheory.Basic.LinearCode
+public import ArkLib.Data.CodingTheory.InterleavedCode
+public import ArkLib.Data.CodingTheory.ListDecodability
 public import ArkLib.Data.Probability.Instances
 
 @[expose] public section
@@ -8,6 +10,8 @@ public import ArkLib.Data.Probability.Instances
 namespace Whir
 
 namespace Zook
+
+open scoped ENNReal
 
 /-
 Stating 10.2-ish
@@ -145,7 +149,7 @@ scoped infixl:73 " ⋆ᵥ " => lcMatVec
 Definition 3.5. A zero-evader over R
 -/
 def IsZeroEvaderR (R : Type) [Semiring R] [Module Rᵐᵒᵖ M] [SampleableType D]
-                  (ze : D → Matrix (Fin t) (Fin ℓ) M) (ε : ENNReal) : Prop :=
+                  (ze : D → Matrix (Fin t) (Fin ℓ) M) (ε : ℝ≥0∞) : Prop :=
   ∀ v : Fin ℓ → R, v ≠ 0 → Pr{let ρ ←$ᵗ D}[ze ρ ⋆ᵥ v = 0] ≤ ε
 
 def lcVecMat [Fintype Row] (vec : Row → M) (Z : Matrix Row Col R) : Col → M :=
@@ -159,7 +163,7 @@ Definition 3.6. A zero-evader over M
 - NB: I didn't forget to transpose, see `ᵥ⋆`.
 -/
 def IsZeroEvaderM (M : Type) [AddCommMonoid M] [Module Rᵐᵒᵖ M] [SampleableType D]
-                  (ze : D → Matrix (Fin ℓ) (Fin t) R) (ε : ENNReal) : Prop :=
+                  (ze : D → Matrix (Fin ℓ) (Fin t) R) (ε : ℝ≥0∞) : Prop :=
   ∀ v : Fin ℓ → M, v ≠ 0 → Pr{let ρ ←$ᵗ D}[v ᵥ⋆ ze ρ = 0] ≤ ε
 
 end ZeroEvaders
@@ -172,6 +176,7 @@ So we need:
 - interleaved encodings
 -/
 
+abbrev BHypercube (k : ℕ) : Type := Fin k → Fin 2
 
 /--
 Definition 3.31. (we need C≡2ki encoding, which is... a special case I guess for
@@ -183,14 +188,15 @@ the general thing in Claim 3.24 which gives a more general definition?)
 - `m` is just `|ι|`, not relevant for the def but we'll need `Finite ι` (or stronger) somewhere
 -/
 def interleavedEncoding (Enc_C : (Fin ℓ → R) × (Fin r → R) → ι → «Σ»)
-                        (rows : Fin (2 ^ k) → Fin ℓ → R) (rand : Fin (2 ^ k) → Fin r → R) :
-                        ι → Fin (2 ^ k) → «Σ» :=
+                        (rows : BHypercube k → Fin ℓ → R)
+                        (rand : BHypercube k → Fin r → R) :
+                        ι → BHypercube k → «Σ» :=
   fun i b ↦ Enc_C (rows b, rand b) i
 
 /--
 ... whose blocks we index by {0,1}^k in binary order....
 -/
-def binaryOrder (k : ℕ) : (Fin k → Fin 2) ≃ Fin (2 ^ k) :=
+def binaryOrder (k : ℕ) : BHypercube k ≃ Fin (2 ^ k) :=
   Equiv.trans
     (Equiv.arrowCongr
       Fin.revPerm       -- (for n)` does `i ↦ n-(i+1)` before we `finFunctionFinEquiv`
@@ -236,7 +242,7 @@ def pow_e (e : ℕ) (X : Fin k → R) : R :=
   if e = 0 then 1 else ∑ j, X j ^ e
 
 def U (σ : Fin (k + 1) → Fin (p dₘ dₛ) → R) (m : Fin dₘ → M) (X : Fin k → R) : M :=
-  ∑ u, m u <• ∑ e : Fin (dₛ - 1), s_hat σ X (finProdFinEquiv (u, e)) * pow_e e X
+  ∑ u, m u <• ∑ e, s_hat σ X (finProdFinEquiv (u, e)) * pow_e e X
 
 def slᵤ (k dₘ dₛ : ℕ) : ⟨M{p dₘ dₛ}|((Fin k → R) × (Fin dₘ → M)) :=
   fun (γ, m) ↦ Matrix.of fun _ ue ↦
@@ -248,17 +254,17 @@ end MaskPolynomial
 /--
 Construction 6.4.
 -/
-def s_b (σ : Fin (k + 1) → Fin (p dₘ dₛ) → R) (b : Fin (2 ^ k)) : Fin (p dₘ dₛ) → R :=
-  s_hat σ fun j ↦ (((binaryOrder k).symm b j : ℕ) : R)
+def s_b (σ : Fin (k + 1) → Fin (p dₘ dₛ) → R) (b : BHypercube k) : Fin (p dₘ dₛ) → R :=
+  s_hat σ fun j ↦ (b j : R)
 
 /--
 ... whose randomness is interpreted as in Construciton 6.4.... (somewhat unnecessary)
 -/
 def interleavedEncoding' (Enc_C : (Fin ℓ → R) × (Fin (p dₘ dₛ + r) → R) → ι → «Σ»)
-                         (f : Fin (2 ^ k) → Fin ℓ → R)
+                         (f : BHypercube k → Fin ℓ → R)
                          (σ : Fin (k + 1) → Fin (p dₘ dₛ) → R)
-                         (seed : Fin (2 ^ k) → Fin r → R) :
-                         ι → Fin (2 ^ k) → «Σ» :=
+                         (seed : BHypercube k → Fin r → R) :
+                         ι → BHypercube k → «Σ» :=
   interleavedEncoding Enc_C f fun b ↦ Fin.append (s_b σ b) (seed b)
 
 section
@@ -272,12 +278,17 @@ def R_C_sl (Enc_C : (Fin ℓ → R) × (Fin r → R) → ι → «Σ»)
            ((M × St) × (ι → «Σ»)) → (Fin ℓ → R) × (Fin r → R) → Prop :=
   fun ((μ, st), y) (f, r) ↦ y = Enc_C (f, r) ∧ (sl st ⋆ᵥ f) 0 = μ
 
+/--
+1. statement (M × St)
+2. oracle (ι → «Σ»)
+3. witness ((Fin ℓ → R) × (Fin r → R)) × (ι → «Σ»)
+-/
 def R_tilde_C_sl [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
                  (Enc_C : (Fin ℓ → R) × (Fin r → R) → ι → «Σ»)
                  (sl : ⟨M{ℓ}|(St))
                  (δ : ℝ) :
                  ((M × St) × (ι → «Σ»)) → ((Fin ℓ → R) × (Fin r → R)) × (ι → «Σ») → Prop :=
-  fun (x, y) (w, y') ↦ (δᵣ(y, y') : ℝ) ≤ δ ∧ R_C_sl Enc_C sl (x, y') w
+  fun (x, y) (w, y') ↦ δᵣ(y, y') ≤ δ ∧ R_C_sl Enc_C sl (x, y') w
 
 /-
 he protocol has RBR knowledge soundness with relaxation ˜Rδ1
@@ -302,21 +313,74 @@ def eval {n d : ℕ} (P : (Fin n → Fin d) → M) (τ : Fin n → R) : M :=
 Definition 3.7.
 -/
 noncomputable def ϵ_pil (M : Type) [AddCommMonoid M] [Module Rᵐᵒᵖ M]
-                        (C : Set R) [SampleableType C] (n d : ℕ) : ENNReal :=
+                        (C : Set R) [SampleableType C] (n d : ℕ) : ℝ≥0∞ :=
   ⨆ (p : (Fin n → Fin d) → M) (_ : p ≠ 0),
     Pr{let τ ←$ᵗ (Fin n → C)}[eval p (fun j ↦ (τ j : R)) = 0]
 
 /--
-Definition 3.19.
+Definition 3.19. - I simply fix the PG here to `γ ↦ (1, γ)` (I chose arbitrarily, because:
+'hese two have the same error,...'), because 10.2. doesn't even bother to fill it in anyway.
 -/
-noncomputable def ϵ_mca [Fintype ι] (C : Set (ι → M)) {n : ℕ} [SampleableType D]
-                        (PG : D → Fin n → R) (δ : ℝ) : ENNReal :=
-  ⨆ f : Fin n → ι → M,
-    Pr{let α ←$ᵗ D}[
+noncomputable def ϵ_mca [Fintype ι] (Ch : Set R) [SampleableType Ch] (C : Set (ι → M))
+                        (δ : ℝ) : ℝ≥0∞ :=
+  ⨆ f : Fin 2 → ι → M,
+    Pr{let γ ←$ᵗ Ch}[
       ∃ S : Finset ι,
         (1 - δ) * Fintype.card ι ≤ S.card ∧
-        (∃ u ∈ C, ∀ x ∈ S, ∑ i, f i x <• PG α i = u x) ∧
-        (∃ i, ∀ u ∈ C, ∃ x ∈ S, f i x ≠ u x)]
+        (∃ u ∈ C, ∀ x ∈ S, f 0 x + f 1 x <• (γ : R) = u x) ∧
+        (∃ i, ∀ u ∈ C, ∃ x ∈ S, f i x ≠ u x)
+    ]
+
+/--
+Definition 3.16.
+-/
+abbrev ic (C : Set (ι → M)) (κ : Type) : Set (ι → κ → M) :=
+  Code.interleavedCodeSet C
+
+section
+
+/--
+Definition 3.17.
+-/
+scoped notation "Λ(" C ", " δ ")" => Code.Lambda C δ
+
+/-
+error terms from page 74
+-/
+
+variable [Fintype ι]
+         {ι' : Type} [Fintype ι']
+         {k' : ℕ}
+
+variable (Ch : Set R) [SampleableType Ch]
+
+noncomputable def ϵᵢ₁ (C : Set (ι → M)) (k : ℕ) (δ : ℝ) : ℝ≥0∞ :=
+  Λ(ic C (BHypercube k), δ) * ϵ_pil M Ch 1 2
+
+noncomputable def ϵᵢ₂ (C : Set (ι → M)) (k dₛ : ℕ) (δ : ℝ) (j : Fin k) : ℝ≥0∞ :=
+  ϵ_mca Ch
+    (ic C (BHypercube (k - (j + 1)))) δ +
+    Λ(ic C (BHypercube (k - j)), δ) * ϵ_pil M Ch 1 dₛ
+
+/-
+Everything `<_>'` is in `ᵢ₊₁`.
+-/
+
+noncomputable def ϵᵢ₃
+  (C_in' : Set (ι' → BHypercube k' → M)) (δ' : ℝ) (ε_ood : ℝ≥0∞) : ℝ≥0∞ :=
+  (Λ(C_in', δ') ^ 2 / 2) * ε_ood
+
+noncomputable def ϵᵢ₄
+  (C_in' : Set (ι' → BHypercube k' → M)) (t : ℕ) (δ δ' : ℝ) (ε_zero : ℝ≥0∞) : ℝ≥0∞ :=
+  ENNReal.ofReal ((1 - δ) ^ t) + Λ(C_in', δ') * ε_zero
+
+noncomputable def ϵ_base₁ (C : Set (ι → M)) (δ : ℝ) : ℝ≥0∞ :=
+  ϵ_mca Ch C δ + Λ(ic C (BHypercube 1), δ) * ϵ_pil M Ch 1 2
+
+noncomputable def ϵ_base₂ (t : ℕ) (δ : ℝ) : ℝ≥0∞ :=
+  ENNReal.ofReal ((1 - δ) ^ t)
+
+end
 
 end
 
