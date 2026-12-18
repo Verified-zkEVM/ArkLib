@@ -123,8 +123,8 @@ scoped notation (name := slfNotation) "⟨" M:max "{" t:36 " × " ℓ:36 "}" "|"
 scoped notation "⟨" M:max "{" ℓ:36 "}" "|" "(" St ")" => SuccinctLinearForm St 1 ℓ M
 
 /-
-... for every i ∈ [n − 1], a zero-evader zei : Dze,i → Z(R)1+tood,i+ti over M with error εzero,i, and a
-zero-evader
+... for every i ∈ [n − 1], a zero-evader zei : Dze,i → Z(R)1+tood,i+ti over M with error εzero,i,
+and a zero-evader
 
 So we need:
 1. zero-evader(s)?
@@ -172,6 +172,7 @@ So we need:
 - interleaved encodings
 -/
 
+
 /--
 Definition 3.31. (we need C≡2ki encoding, which is... a special case I guess for
 the general thing in Claim 3.24 which gives a more general definition?)
@@ -185,6 +186,28 @@ def interleavedEncoding (Enc_C : (Fin ℓ → R) × (Fin r → R) → ι → «�
                         (rows : Fin (2 ^ k) → Fin ℓ → R) (rand : Fin (2 ^ k) → Fin r → R) :
                         ι → Fin (2 ^ k) → «Σ» :=
   fun i b ↦ Enc_C (rows b, rand b) i
+
+/--
+... whose blocks we index by {0,1}^k in binary order....
+-/
+def binaryOrder (k : ℕ) : (Fin k → Fin 2) ≃ Fin (2 ^ k) :=
+  Equiv.trans
+    (Equiv.arrowCongr
+      Fin.revPerm       -- (for n)` does `i ↦ n-(i+1)` before we `finFunctionFinEquiv`
+      (Equiv.refl _))   -- don't touch the range
+    finFunctionFinEquiv -- `∑ i, f i * m ^ (i : ℕ)`
+
+section
+
+lemma dontWantThis :
+  (List.finRange 8).map (fun i : Fin (2 ^ 3) ↦ List.ofFn (finFunctionFinEquiv.symm i)) =
+  [[0,0,0], [1,0,0], [0,1,0], [1,1,0], [0,0,1], [1,0,1], [0,1,1], [1,1,1]] := by decide
+
+lemma wantThis :
+  (List.finRange 8).map (fun i ↦ List.ofFn ((binaryOrder 3).symm i)) =
+  [[0,0,0], [0,0,1], [0,1,0], [0,1,1], [1,0,0], [1,0,1], [1,1,0], [1,1,1]] := by decide
+
+end
 
 /-
 ...whose randomness is interpreted as in Construction 6.4,
@@ -226,7 +249,7 @@ end MaskPolynomial
 Construction 6.4.
 -/
 def s_b (σ : Fin (k + 1) → Fin (p dₘ dₛ) → R) (b : Fin (2 ^ k)) : Fin (p dₘ dₛ) → R :=
-  s_hat σ fun j ↦ ((finFunctionFinEquiv.symm b j : ℕ) : R)
+  s_hat σ fun j ↦ (((binaryOrder k).symm b j : ℕ) : R)
 
 /--
 ... whose randomness is interpreted as in Construciton 6.4.... (somewhat unnecessary)
@@ -252,9 +275,50 @@ def R_C_sl (Enc_C : (Fin ℓ → R) × (Fin r → R) → ι → «Σ»)
 def R_tilde_C_sl [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
                  (Enc_C : (Fin ℓ → R) × (Fin r → R) → ι → «Σ»)
                  (sl : ⟨M{ℓ}|(St))
-                 (δ : ℚ≥0) :
+                 (δ : ℝ) :
                  ((M × St) × (ι → «Σ»)) → ((Fin ℓ → R) × (Fin r → R)) × (ι → «Σ») → Prop :=
-  fun (x, y) (w, y') ↦ δᵣ(y, y') ≤ δ ∧ R_C_sl Enc_C sl (x, y') w
+  fun (x, y) (w, y') ↦ (δᵣ(y, y') : ℝ) ≤ δ ∧ R_C_sl Enc_C sl (x, y') w
+
+/-
+he protocol has RBR knowledge soundness with relaxation ˜Rδ1
+Cin,1,sl0 , errors ϵ1∥ · · · ∥ϵn−1∥ϵbase defined below, and total extraction time
+
+1. so I guess we need the error function(s)?
+-/
+
+section
+
+open scoped RightActions
+
+/--
+I guess I have to write this?????????? (TODO: Check I am not tripping.)
+
+Can't even Π because no commutativity...
+-/
+def eval {n d : ℕ} (P : (Fin n → Fin d) → M) (τ : Fin n → R) : M :=
+  ∑ e, P e <• (List.finRange n |>.map (fun j ↦ τ j ^ (e j : ℕ)) |>.prod)
+
+/--
+Definition 3.7.
+-/
+noncomputable def ϵ_pil (M : Type) [AddCommMonoid M] [Module Rᵐᵒᵖ M]
+                        (C : Set R) [SampleableType C] (n d : ℕ) : ENNReal :=
+  ⨆ (p : (Fin n → Fin d) → M) (_ : p ≠ 0),
+    Pr{let τ ←$ᵗ (Fin n → C)}[eval p (fun j ↦ (τ j : R)) = 0]
+
+/--
+Definition 3.19.
+-/
+noncomputable def ϵ_mca [Fintype ι] (C : Set (ι → M)) {n : ℕ} [SampleableType D]
+                        (PG : D → Fin n → R) (δ : ℝ) : ENNReal :=
+  ⨆ f : Fin n → ι → M,
+    Pr{let α ←$ᵗ D}[
+      ∃ S : Finset ι,
+        (1 - δ) * Fintype.card ι ≤ S.card ∧
+        (∃ u ∈ C, ∀ x ∈ S, ∑ i, f i x <• PG α i = u x) ∧
+        (∃ i, ∀ u ∈ C, ∃ x ∈ S, f i x ≠ u x)]
+
+end
 
 end
 
