@@ -12,6 +12,7 @@ namespace Whir
 namespace Zook
 
 open scoped ENNReal
+open scoped RightActions
 
 /-
 Stating 10.2-ish
@@ -81,6 +82,15 @@ instance {R : Type} [Semiring R] :
   Module Rᵐᵒᵖ (MessageWithRandomness R ℓ a p r) :=
     AddEquiv.module Rᵐᵒᵖ {equivProd R ℓ a p r with map_add' := fun _ _ ↦ rfl}
 
+
+/-
+The paper hates us and shuffles interpretations back and forth.
+-/
+
+def equivAppend (R : Type) (ℓ a p r : ℕ) :
+  MessageWithRandomness R ℓ a p r ≃ (Fin (ℓ + a) → R) × (Fin (p + r) → R) :=
+  (equivProd R ℓ a p r).trans ((Fin.appendEquiv ℓ a).prodCongr (Fin.appendEquiv p r))
+
 end
 
 /--
@@ -136,12 +146,21 @@ So we need:
 
 variable {R M ι «Σ» St D Row Col : Type} {ℓ r t k dₘ dₛ : ℕ}
 
-section ZeroEvaders
+section
+
+/-
+Section 3.2.
+-/
 
 variable [Semiring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M]
 
+def innerProd [Fintype Col] (w : Col → M) (v : Col → R) : M :=
+  ∑ i, w i <• v i
+
+scoped notation "⟪" w ", " v "⟫" => innerProd w v
+
 def lcMatVec [Fintype Col] (W : Matrix Row Col M) (vec : Col → R) : Row → M :=
-  fun j ↦ Fintype.linearCombination Rᵐᵒᵖ (W j) (MulOpposite.op ∘ vec)
+  fun j ↦ ⟪W j, vec⟫
 
 scoped infixl:73 " ⋆ᵥ " => lcMatVec
 
@@ -166,7 +185,7 @@ def IsZeroEvaderM (M : Type) [AddCommMonoid M] [Module Rᵐᵒᵖ M] [Sampleable
                   (ze : D → Matrix (Fin ℓ) (Fin t) R) (ε : ℝ≥0∞) : Prop :=
   ∀ v : Fin ℓ → M, v ≠ 0 → Pr{let ρ ←$ᵗ D}[v ᵥ⋆ ze ρ = 0] ≤ ε
 
-end ZeroEvaders
+end
 
 /-
 Let Cin,i := C≡2ki
@@ -178,6 +197,14 @@ So we need:
 
 abbrev BHypercube (k : ℕ) : Type := Fin k → Fin 2
 
+scoped instance [NatCast R] : Coe (BHypercube k) (Fin k → R) := ⟨fun b x ↦ b x⟩
+
+abbrev InterleavedWord (ι «Σ» : Type) (k : ℕ) : Type := ι → BHypercube k → «Σ»
+
+abbrev Encoding (R : Type) (ℓ r : ℕ) (ι «Σ» : Type) : Type := (Fin ℓ → R) × (Fin r → R) → ι → «Σ»
+
+abbrev Rows (R : Type) (k n : ℕ) : Type := BHypercube k → Fin n → R
+
 /--
 Definition 3.31. (we need C≡2ki encoding, which is... a special case I guess for
 the general thing in Claim 3.24 which gives a more general definition?)
@@ -187,10 +214,10 @@ the general thing in Claim 3.24 which gives a more general definition?)
 
 - `m` is just `|ι|`, not relevant for the def but we'll need `Finite ι` (or stronger) somewhere
 -/
-def interleavedEncoding (Enc_C : (Fin ℓ → R) × (Fin r → R) → ι → «Σ»)
-                        (rows : BHypercube k → Fin ℓ → R)
-                        (rand : BHypercube k → Fin r → R) :
-                        ι → BHypercube k → «Σ» :=
+def interleavedEncoding (Enc_C : Encoding R ℓ r ι «Σ»)
+                        (rows : Rows R k ℓ)
+                        (rand : Rows R k r) :
+                        InterleavedWord ι «Σ» k :=
   fun i b ↦ Enc_C (rows b, rand b) i
 
 /--
@@ -215,6 +242,59 @@ lemma wantThis :
 
 end
 
+section
+
+/-
+In order to avoid making `Fin (j + (k - j))`s and other silly dependent types,
+we instead use `k` for `k - j` and then we _add_ instead of subtract, which has better definitional
+behaviour. (see e.g. `Ψ`).
+-/
+
+variable [Ring R]
+
+/--
+Oh my god why did they hide this?
+
+- NB bigops want commutatuve, we technically don't need to
+-/
+def eq {n : ℕ} (X Y : Fin n → R) : R :=
+  (List.ofFn fun i ↦ X i * Y i + (1 - X i) * (1 - Y i)).prod
+
+/--
+Definition 3.32.
+
+- f⁽ʲ⁾ = Fold(f, γ(j))
+-/
+def fold [AddCommMonoid «Σ»] [Module Rᵐᵒᵖ «Σ»]
+  (i : ℕ) (f : InterleavedWord ι «Σ» (i + k)) (γ : Fin i → R) : InterleavedWord ι «Σ» k :=
+  fun z c ↦ ∑ b : BHypercube i, f z (Fin.append b c) <• eq (b : Fin i → R) γ
+
+/--
+Definition 5.6.
+
+- NB ths looks wobbly, because the paper is slightly misaligning the call to `fold`. I could
+  technically write out the explicit form again like they do in the paper in 5.6, but this is fine.
+  Just set `k := 0` and reduce `InterleavedWord` to `ι → (Fin 0 → Fin 2) → «Σ»`.
+
+- We index by `Fin`, so we need an order. I am choosing the order that paper refers
+  to as binaryOrder occasionally (e.g. defs 2.6, 3.31).
+
+  I don't know if it has to be this order, but surely if I choose consistently,
+  I can't break anything, right...?
+-/
+def fixing [AddCommMonoid M] [Module Rᵐᵒᵖ M]
+  (i : ℕ) (sl : ⟨M{t × 2 ^ i * ℓ}|(St)) : ⟨M{t × ℓ}|(St × (Fin i → R)) :=
+  fun (st, γ) ↦
+    letI V := sl st
+    Matrix.of fun j c ↦
+      letI v : InterleavedWord (Fin ℓ) M i :=
+        fun c b ↦ V j (finProdFinEquiv (binaryOrder i b, c))
+      letI v' : InterleavedWord (Fin ℓ) M 0 :=
+        fold i v γ
+      v' c Fin.elim0
+
+end
+
 /-
 ...whose randomness is interpreted as in Construction 6.4,
 -/
@@ -228,20 +308,20 @@ Definition(s???) 6.1.
 -/
 section MaskPolynomial
 
-open scoped RightActions
-
 abbrev p (dₘ dₛ : ℕ) : ℕ := dₘ * (dₛ - 1)
+
+abbrev Mask (R : Type) (k dₘ dₛ : ℕ) : Type := Fin (k + 1) → Fin (p dₘ dₛ) → R
 
 /--
 - NB. we can't bigop prod here because I don't want to overspecialise to commutativity.
 -/
-def s_hat (σ : Fin (k + 1) → Fin (p dₘ dₛ) → R) (X : Fin k → R) : Fin (p dₘ dₛ) → R :=
+def s_hat (σ : Mask R k dₘ dₛ) (X : Fin k → R) : Fin (p dₘ dₛ) → R :=
   fun ue ↦ ∑ i, σ i ue * (List.finRange k |>.filter (fun j ↦ i.val ≤ j.val) |>.map X |>.prod)
 
 def pow_e (e : ℕ) (X : Fin k → R) : R :=
   if e = 0 then 1 else ∑ j, X j ^ e
 
-def U (σ : Fin (k + 1) → Fin (p dₘ dₛ) → R) (m : Fin dₘ → M) (X : Fin k → R) : M :=
+def U (σ : Mask R k dₘ dₛ) (m : Fin dₘ → M) (X : Fin k → R) : M :=
   ∑ u, m u <• ∑ e, s_hat σ X (finProdFinEquiv (u, e)) * pow_e e X
 
 def slᵤ (k dₘ dₛ : ℕ) : ⟨M{p dₘ dₛ}|((Fin k → R) × (Fin dₘ → M)) :=
@@ -254,18 +334,23 @@ end MaskPolynomial
 /--
 Construction 6.4.
 -/
-def s_b (σ : Fin (k + 1) → Fin (p dₘ dₛ) → R) (b : BHypercube k) : Fin (p dₘ dₛ) → R :=
-  s_hat σ fun j ↦ (b j : R)
+def s_b (σ : Mask R k dₘ dₛ) (b : BHypercube k) : Fin (p dₘ dₛ) → R :=
+  s_hat σ b
 
 /--
 ... whose randomness is interpreted as in Construciton 6.4.... (somewhat unnecessary)
 -/
-def interleavedEncoding' (Enc_C : (Fin ℓ → R) × (Fin (p dₘ dₛ + r) → R) → ι → «Σ»)
-                         (f : BHypercube k → Fin ℓ → R)
-                         (σ : Fin (k + 1) → Fin (p dₘ dₛ) → R)
-                         (seed : BHypercube k → Fin r → R) :
-                         ι → BHypercube k → «Σ» :=
-  interleavedEncoding Enc_C f fun b ↦ Fin.append (s_b σ b) (seed b)
+def interleavedEncoding' {a : ℕ}
+                         (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
+                         (main : Rows R k ℓ)
+                         (aux : Rows R k a)
+                         (σ : Mask R k dₘ dₛ)
+                         (seed : Rows R k r) :
+                         InterleavedWord ι «Σ» k :=
+  interleavedEncoding
+    (Enc_C ∘ (equivAppend R ℓ a (p dₘ dₛ) r).symm)
+    (fun b ↦ Fin.append (main b) (aux b))
+    (fun b ↦ Fin.append (s_b σ b) (seed b))
 
 section
 
@@ -273,10 +358,14 @@ section
 Definition(s) 5.7.
 -/
 
-def R_C_sl (Enc_C : (Fin ℓ → R) × (Fin r → R) → ι → «Σ»)
-           (sl : ⟨M{ℓ}|(St)) :
-           ((M × St) × (ι → «Σ»)) → (Fin ℓ → R) × (Fin r → R) → Prop :=
-  fun ((μ, st), y) (f, r) ↦ y = Enc_C (f, r) ∧ (sl st ⋆ᵥ f) 0 = μ
+def R_C_sl (Enc_C : Encoding R ℓ r ι «Σ»)
+           (sl : ⟨M{ℓ}|(St))
+           (μ : M)
+           (st : St)
+           (y : ι → «Σ»)
+           (f : Fin ℓ → R)
+           (rand : Fin r → R) : Prop :=
+  y = Enc_C (f, rand) ∧ ⟪sl st 0, f⟫ = μ
 
 /--
 1. statement (M × St)
@@ -284,11 +373,22 @@ def R_C_sl (Enc_C : (Fin ℓ → R) × (Fin r → R) → ι → «Σ»)
 3. witness ((Fin ℓ → R) × (Fin r → R)) × (ι → «Σ»)
 -/
 def R_tilde_C_sl [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
-                 (Enc_C : (Fin ℓ → R) × (Fin r → R) → ι → «Σ»)
+                 (Enc_C : Encoding R ℓ r ι «Σ»)
                  (sl : ⟨M{ℓ}|(St))
-                 (δ : ℝ) :
-                 ((M × St) × (ι → «Σ»)) → ((Fin ℓ → R) × (Fin r → R)) × (ι → «Σ») → Prop :=
-  fun (x, y) (w, y') ↦ δᵣ(y, y') ≤ δ ∧ R_C_sl Enc_C sl (x, y') w
+                 (δ : ℝ)
+                 (μ : M)
+                 (st : St)
+                 (y : ι → «Σ»)
+                 (f : Fin ℓ → R)
+                 (rand : Fin r → R)
+                 (y' : ι → «Σ») : Prop :=
+  δᵣ(y, y') ≤ δ ∧ R_C_sl Enc_C sl μ st y' f rand
+
+/--
+in Lemma 6.6
+-/
+def Ψ (j : ℕ) (m : Fin dₘ → M) (γ : Fin j → R) (v : Rows R k (p dₘ dₛ)) : M :=
+  ∑ b : BHypercube k, ⟪slᵤ (j + k) dₘ dₛ (Fin.append γ b, m) 0, v b⟫
 
 /-
 he protocol has RBR knowledge soundness with relaxation ˜Rδ1
@@ -298,8 +398,6 @@ Cin,1,sl0 , errors ϵ1∥ · · · ∥ϵn−1∥ϵbase defined below, and total 
 -/
 
 section
-
-open scoped RightActions
 
 /--
 I guess I have to write this?????????? (TODO: Check I am not tripping.)
@@ -367,11 +465,11 @@ Everything `<_>'` is in `ᵢ₊₁`.
 -/
 
 noncomputable def ϵᵢ₃
-  (C_in' : Set (ι' → BHypercube k' → M)) (δ' : ℝ) (ε_ood : ℝ≥0∞) : ℝ≥0∞ :=
+  (C_in' : Set (InterleavedWord ι' M k')) (δ' : ℝ) (ε_ood : ℝ≥0∞) : ℝ≥0∞ :=
   (Λ(C_in', δ') ^ 2 / 2) * ε_ood
 
 noncomputable def ϵᵢ₄
-  (C_in' : Set (ι' → BHypercube k' → M)) (t : ℕ) (δ δ' : ℝ) (ε_zero : ℝ≥0∞) : ℝ≥0∞ :=
+  (C_in' : Set (InterleavedWord ι' M k')) (t : ℕ) (δ δ' : ℝ) (ε_zero : ℝ≥0∞) : ℝ≥0∞ :=
   ENNReal.ofReal ((1 - δ) ^ t) + Λ(C_in', δ') * ε_zero
 
 noncomputable def ϵ_base₁ (C : Set (ι → M)) (δ : ℝ) : ℝ≥0∞ :=

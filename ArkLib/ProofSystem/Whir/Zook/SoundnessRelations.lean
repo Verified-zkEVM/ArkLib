@@ -23,8 +23,9 @@ section Shuffle
 
 /--
 We write the messages of Cin,i as
-pairs (f , v) ∈ R2ki ℓi × R2ki ai whose b-th blocks (fb, vb) form the message of the b-th row, and linear
-forms on them as pairs of linear forms.
+pairs (f , v) ∈ R2ki ℓi × R2ki ai whose b-th blocks (fb, vb)
+form the message of the b-th row, and linear forms on them as pairs
+of linear forms.
 -/
 def slsla (sl : ⟨M{ℓ}|(St)) (slₐ : ⟨M{a}|(St)) : ⟨M{ℓ + a}|(St) :=
   fun st ↦ Matrix.of fun i ↦ Fin.append (sl st i) (slₐ st i)
@@ -38,19 +39,19 @@ def blocks (R : Type) (K ℓ : ℕ) : (Fin (K * ℓ) → R) ≃ (Fin K → Fin �
 /--
 ... whose blocks we index by {0,1}^k in binary order....
 -/
-def rowBlocks (R : Type) (k ℓ : ℕ) : (Fin (2 ^ k * ℓ) → R) ≃ (BHypercube k → Fin ℓ → R) :=
+def rowBlocks (R : Type) (k ℓ : ℕ) : (Fin (2 ^ k * ℓ) → R) ≃ Rows R k ℓ :=
   (blocks R (2 ^ k) ℓ).trans ((binaryOrder k).symm.arrowCongr (Equiv.refl _))
 
 def Enc_C_flat [Semiring R] {ι «Σ» : Type} {k dₘ dₛ r : ℕ}
-  (Enc_C : (Fin (ℓ + a) → R) × (Fin (p dₘ dₛ + r) → R) → ι → «Σ») :
-  (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) × (Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R) →
-  ι → BHypercube k → «Σ» :=
-  fun (message, randomness) ↦
-    let main := rowBlocks R k ℓ fun i ↦ message (Fin.castAdd _ i)
-    let aux := rowBlocks R k a fun i ↦ message (Fin.natAdd _ i)
-    let mask := blocks R (k + 1) (p dₘ dₛ) fun i ↦ randomness (Fin.castAdd _ i)
-    let seed := rowBlocks R k r fun i ↦ randomness (Fin.natAdd _ i)
-    interleavedEncoding' Enc_C (fun b ↦ Fin.append (main b) (aux b)) mask seed
+  (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
+  (message : Fin (2 ^ k * ℓ + 2 ^ k * a) → R)
+  (randomness : Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R) :
+  InterleavedWord ι «Σ» k :=
+  let main := rowBlocks R k ℓ fun i ↦ message (Fin.castAdd _ i)
+  let aux := rowBlocks R k a fun i ↦ message (Fin.natAdd _ i)
+  let mask := blocks R (k + 1) (p dₘ dₛ) fun i ↦ randomness (Fin.castAdd _ i)
+  let seed := rowBlocks R k r fun i ↦ randomness (Fin.natAdd _ i)
+  interleavedEncoding' Enc_C main aux mask seed
 
 end Shuffle
 
@@ -85,23 +86,21 @@ section
 variable [Semiring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M]
          {sl : ⟨M{ℓ}|(St)} {slₐ : ⟨M{a}|(St)} {st : St} {f : Fin ℓ → R} {v : Fin a → R}
          {ι «Σ» : Type} {k dₘ dₛ r : ℕ}
-         {Enc_C : (Fin (ℓ + a) → R) × (Fin (p dₘ dₛ + r) → R) → ι → «Σ»}
-         {main : BHypercube k → Fin ℓ → R} {aux : BHypercube k → Fin a → R}
-         {mask : Fin (k + 1) → Fin (p dₘ dₛ) → R} {seed : BHypercube k → Fin r → R}
+         {Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»}
+         {main : Rows R k ℓ} {aux : Rows R k a}
+         {mask : Mask R k dₘ dₛ} {seed : Rows R k r}
          {i : ι} {b : BHypercube k}
 
 theorem slsla_apply :
-  (slsla sl slₐ st ⋆ᵥ Fin.append f v) 0 = (sl st ⋆ᵥ f) 0 + (slₐ st ⋆ᵥ v) 0 := by
-  simp [slsla, lcMatVec, Fintype.linearCombination_apply, Fin.sum_univ_add]
+  ⟪slsla sl slₐ st 0, Fin.append f v⟫ = ⟪sl st 0, f⟫ + ⟪slₐ st 0, v⟫ := by
+  simp [slsla, innerProd, Fin.sum_univ_add]
 
 theorem Enc_C_flat_apply :
-  Enc_C_flat Enc_C 
-    (
-      Fin.append ((rowBlocks R k ℓ).symm main) ((rowBlocks R k a).symm aux),
-      Fin.append ((blocks R (k + 1) (p dₘ dₛ)).symm mask) ((rowBlocks R k r).symm seed)
-    ) i b =
-  Enc_C (Fin.append (main b) (aux b), Fin.append (s_b mask b) (seed b)) i := by
-  simp [Enc_C_flat, interleavedEncoding', interleavedEncoding]
+  Enc_C_flat Enc_C
+    (Fin.append ((rowBlocks R k ℓ).symm main) ((rowBlocks R k a).symm aux))
+    (Fin.append ((blocks R (k + 1) (p dₘ dₛ)).symm mask) ((rowBlocks R k r).symm seed)) i b =
+  Enc_C ⟨main b, aux b, s_b mask b, seed b⟩ i := by
+  simp [Enc_C_flat, interleavedEncoding', interleavedEncoding, equivAppend, equivProd]
 
 end
 
@@ -129,11 +128,11 @@ def relationPre
   {ι : Type} [Fintype ι] [Nonempty ι]
   {«Σ»} [DecidableEq «Σ»]
   {k dₘ dₛ r : ℕ}
-  (Enc_C : (Fin (ℓ + a) → R) × (Fin (p dₘ dₛ + r) → R) → ι → «Σ»)
+  (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
   (sl : ⟨M{2 ^ k * ℓ}|(St))
   (slₐ : ⟨M{2 ^ k * a}|(St))
   (δ : ℝ) :=
-  R_tilde_C_sl (Enc_C_flat Enc_C) (slsla sl slₐ) δ
+  R_tilde_C_sl (Function.uncurry (Enc_C_flat Enc_C)) (slsla sl slₐ) δ
 
 /--
 ZK variant (+ completness it seems)
@@ -143,10 +142,45 @@ def relationPreZK
   [AddCommMonoid M] [Module Rᵐᵒᵖ M]
   {ι «Σ» : Type}
   {k dₘ dₛ r : ℕ}
-  (Enc_C : (Fin (ℓ + a) → R) × (Fin (p dₘ dₛ + r) → R) → ι → «Σ»)
+  (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
   (sl : ⟨M{2 ^ k * ℓ}|(St))
   (slₐ : ⟨M{2 ^ k * a}|(St)) :=
-  R_C_sl (Enc_C_flat Enc_C) (slsla sl slₐ)
+  R_C_sl (Function.uncurry (Enc_C_flat Enc_C)) (slsla sl slₐ)
+
+/-
+def relationMid
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (num_vars : ℕ)
+    (num_sumcheck_rounds : Fin (num_vars + 1))
+    (δ : ℝ≥0) :
+    Set
+      (
+        (
+          (Statement F num_vars degZ degX ×
+            Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds) ×
+          ∀ i, OracleStatementPre domain i
+        ) ×
+        WitnessPreSumcheck F num_vars
+      ) :=
+  { ⟨⟨⟨statement, sumcheckStatement⟩, oracleStatement⟩, _⟩ |
+    δᵣ(
+      ProximityGap.iteratedFoldWord
+        domain
+        (OracleStatement.codewordWord domain (oracleStatement .CodeWord))
+        num_sumcheck_rounds
+        sumcheckStatement.challenges,
+      ReedSolomon.constrainedCode
+        (domain.subdomain num_sumcheck_rounds)
+        (num_vars - num_sumcheck_rounds)
+        (Utils.foldWeight statement.weightPolynomial.val sumcheckStatement.challenges)
+        sumcheckStatement.target
+    ) ≤ δ }
+-/
+
+-- lemma 6.6 - RBR security
+-- ∆(f (j), ¯f (j)) ≤ δ,
+-- ˆh1(0) + ˆh1(1) = μ(0) and ˆhj′+1(0) + ˆhj′+1(1) = μ(j′) for every j′ ∈ [j − 1]
+-- Ψj (γ(j), s(j)) + ⟨⊙j sl(st, γ(j)), f (j)⟩ · ε = μ(j).
 
 end
 
