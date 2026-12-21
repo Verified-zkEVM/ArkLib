@@ -12,6 +12,8 @@ variable {R M St : Type} {ℓ a : ℕ}
 
 section
 
+open scoped RightActions
+
 /-
 NB the paper loves splitting the message into these 'paired' forms,
 e.g. viz. definition 5.7.
@@ -46,6 +48,9 @@ section
 
 variable [Semiring R] {ι «Σ» : Type} {k dₘ dₛ r : ℕ}
 
+def rowMasks (randomness : Fin (2 ^ k * (p dₘ dₛ + r)) → R) : Rows R k (p dₘ dₛ) :=
+  fun b i ↦ rowBlocks R k (p dₘ dₛ + r) randomness b (Fin.castAdd r i)
+
 def Enc_C_flat
   (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
   (message : Fin (2 ^ k * ℓ + 2 ^ k * a) → R)
@@ -54,7 +59,7 @@ def Enc_C_flat
   let main := rowBlocks R k ℓ fun i ↦ message (Fin.castAdd _ i)
   let aux := rowBlocks R k a fun i ↦ message (Fin.natAdd _ i)
   let rand := rowBlocks R k (p dₘ dₛ + r) randomness
-  let s := fun b i ↦ rand b (Fin.castAdd r i)
+  let s := rowMasks randomness
   let seed := fun b i ↦ rand b (Fin.natAdd (p dₘ dₛ) i)
   interleavedEncoding' Enc_C main aux s seed
 
@@ -121,7 +126,7 @@ theorem Enc_C_flat_apply :
     (Fin.append ((rowBlocks R k ℓ).symm main) ((rowBlocks R k a).symm aux))
     ((rowBlocks R k (p dₘ dₛ + r)).symm fun b ↦ Fin.append (s b) (seed b)) i b =
   Enc_C ⟨main b, aux b, s b, seed b⟩ i := by
-  simp [Enc_C_flat, interleavedEncoding', interleavedEncoding, equivAppend, equivProd]
+  simp [Enc_C_flat, rowMasks, interleavedEncoding', interleavedEncoding, equivAppend, equivProd]
 
 theorem Enc_C_flat'_apply :
   Enc_C_flat' Enc_C
@@ -155,9 +160,9 @@ Definition 5.7 (Rδ C,sl)
 NB 10.2. writes everything in pairs, so we flatten to use in `R_tilde_C_sl`.
 -/
 def relationPre [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
-  (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
-  (sl : ⟨M{2 ^ k * ℓ}|(St))
-  (slₐ : ⟨M{2 ^ k * a}|(St))
+  (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ») -- row encoding `Enc_{Cᵢ}`
+  (sl : ⟨M{2 ^ k * ℓ}|(St)) -- linear form for main
+  (slₐ : ⟨M{2 ^ k * a}|(St)) -- linear form for auxiliary
   (δ : ℝ) :=
   R_tilde_C_sl (Function.uncurry (Enc_C_flat Enc_C)) (slsla sl slₐ) δ
 
@@ -206,6 +211,24 @@ def relationMid
 -- ∆(f (j), ¯f (j)) ≤ δ,
 -- ˆh1(0) + ˆh1(1) = μ(0) and ˆhj′+1(0) + ˆhj′+1(1) = μ(j′) for every j′ ∈ [j − 1]
 -- Ψj (γ(j), s(j)) + ⟨⊙j sl(st, γ(j)), f (j)⟩ · ε = μ(j).
+
+variable [Ring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M]
+         {ι «Σ» : Type} [Fintype ι] [Nonempty ι]
+         [AddCommMonoid «Σ»] [Module Rᵐᵒᵖ «Σ»] [DecidableEq «Σ»]
+         {k dₘ dₛ r : ℕ}
+
+def relationMid
+  (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ») -- row encoding `Enc_{Cᵢ}`
+  (j : ℕ) -- sumcheck round; `k` variables are left
+  (δ : ℝ)
+  (γ : Fin j → R) -- sumcheck challenges up to `j`
+  (y : InterleavedWord ι «Σ» (j + k)) -- input oracle
+  (f : Fin (2 ^ k * ℓ + 2 ^ k * a) → R) -- current witness message
+  (rand : Fin (2 ^ k * (p dₘ dₛ + r)) → R)
+  (fhat : InterleavedWord ι «Σ» k) -- witness codeword at `j`
+  : Prop :=
+  fhat = Enc_C_flat Enc_C f rand ∧ -- f = encode domain fhat (from Transition.lean I see)
+  δᵣ(fold j y γ, fhat) ≤ δ -- ∧ `Ψ something`
 
 end
 

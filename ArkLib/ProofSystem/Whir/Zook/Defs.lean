@@ -293,6 +293,9 @@ def fixing [AddCommMonoid M] [Module Rᵐᵒᵖ M]
         fold i v γ
       v' c Fin.elim0
 
+@[inherit_doc]
+scoped notation:max "⊙[" i "] " sl:max => fixing i sl
+
 end
 
 /-
@@ -381,8 +384,8 @@ def R_tilde_C_sl [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
                  (y : ι → «Σ»)
                  (f : Fin ℓ → R)
                  (rand : Fin r → R)
-                 (y' : ι → «Σ») : Prop :=
-  δᵣ(y, y') ≤ δ ∧ R_C_sl Enc_C sl μ st y' f rand
+                 (fbar : ι → «Σ») : Prop :=
+  δᵣ(y, fbar) ≤ δ ∧ R_C_sl Enc_C sl μ st fbar f rand
 
 /--
 in Lemma 6.6
