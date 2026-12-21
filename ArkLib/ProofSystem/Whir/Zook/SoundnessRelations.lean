@@ -42,16 +42,36 @@ def blocks (R : Type) (K ℓ : ℕ) : (Fin (K * ℓ) → R) ≃ (Fin K → Fin �
 def rowBlocks (R : Type) (k ℓ : ℕ) : (Fin (2 ^ k * ℓ) → R) ≃ Rows R k ℓ :=
   (blocks R (2 ^ k) ℓ).trans ((binaryOrder k).symm.arrowCongr (Equiv.refl _))
 
-def Enc_C_flat [Semiring R] {ι «Σ» : Type} {k dₘ dₛ r : ℕ}
+section
+
+variable [Semiring R] {ι «Σ» : Type} {k dₘ dₛ r : ℕ}
+
+def Enc_C_flat
+  (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
+  (message : Fin (2 ^ k * ℓ + 2 ^ k * a) → R)
+  (randomness : Fin (2 ^ k * (p dₘ dₛ + r)) → R) :
+  InterleavedWord ι «Σ» k :=
+  let main := rowBlocks R k ℓ fun i ↦ message (Fin.castAdd _ i)
+  let aux := rowBlocks R k a fun i ↦ message (Fin.natAdd _ i)
+  let rand := rowBlocks R k (p dₘ dₛ + r) randomness
+  let s := fun b i ↦ rand b (Fin.castAdd r i)
+  let seed := fun b i ↦ rand b (Fin.natAdd (p dₘ dₛ) i)
+  interleavedEncoding' Enc_C main aux s seed
+
+def interpretRandomness
+  (randomness : Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R) : Fin (2 ^ k * (p dₘ dₛ + r)) → R :=
+  let mask := blocks R (k + 1) (p dₘ dₛ) fun i ↦ randomness (Fin.castAdd _ i)
+  let seed := rowBlocks R k r fun i ↦ randomness (Fin.natAdd _ i)
+  (rowBlocks R k (p dₘ dₛ + r)).symm fun b ↦ Fin.append (s_b mask b) (seed b)
+
+def Enc_C_flat'
   (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
   (message : Fin (2 ^ k * ℓ + 2 ^ k * a) → R)
   (randomness : Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R) :
   InterleavedWord ι «Σ» k :=
-  let main := rowBlocks R k ℓ fun i ↦ message (Fin.castAdd _ i)
-  let aux := rowBlocks R k a fun i ↦ message (Fin.natAdd _ i)
-  let mask := blocks R (k + 1) (p dₘ dₛ) fun i ↦ randomness (Fin.castAdd _ i)
-  let seed := rowBlocks R k r fun i ↦ randomness (Fin.natAdd _ i)
-  interleavedEncoding' Enc_C main aux mask seed
+  Enc_C_flat Enc_C message (interpretRandomness randomness)
+
+end
 
 end Shuffle
 
@@ -88,23 +108,35 @@ variable [Semiring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M]
          {ι «Σ» : Type} {k dₘ dₛ r : ℕ}
          {Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»}
          {main : Rows R k ℓ} {aux : Rows R k a}
-         {mask : Mask R k dₘ dₛ} {seed : Rows R k r}
+         {mask : Mask R k dₘ dₛ} {s : Rows R k (p dₘ dₛ)} {seed : Rows R k r}
          {i : ι} {b : BHypercube k}
 
 theorem slsla_apply :
   ⟪slsla sl slₐ st 0, Fin.append f v⟫ = ⟪sl st 0, f⟫ + ⟪slₐ st 0, v⟫ := by
   simp [slsla, innerProd, Fin.sum_univ_add]
 
+omit [Semiring R] in
 theorem Enc_C_flat_apply :
   Enc_C_flat Enc_C
     (Fin.append ((rowBlocks R k ℓ).symm main) ((rowBlocks R k a).symm aux))
+    ((rowBlocks R k (p dₘ dₛ + r)).symm fun b ↦ Fin.append (s b) (seed b)) i b =
+  Enc_C ⟨main b, aux b, s b, seed b⟩ i := by
+  simp [Enc_C_flat, interleavedEncoding', interleavedEncoding, equivAppend, equivProd]
+
+theorem Enc_C_flat'_apply :
+  Enc_C_flat' Enc_C
+    (Fin.append ((rowBlocks R k ℓ).symm main) ((rowBlocks R k a).symm aux))
     (Fin.append ((blocks R (k + 1) (p dₘ dₛ)).symm mask) ((rowBlocks R k r).symm seed)) i b =
   Enc_C ⟨main b, aux b, s_b mask b, seed b⟩ i := by
-  simp [Enc_C_flat, interleavedEncoding', interleavedEncoding, equivAppend, equivProd]
+  simp [Enc_C_flat', interpretRandomness, Enc_C_flat_apply]
 
 end
 
 end ShuffleLemmas
+
+section Relations
+
+variable [Semiring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M] {ι «Σ» : Type} {k dₘ dₛ r : ℕ}
 
 /--
 `def relationPre`
@@ -122,12 +154,7 @@ Definition 5.7 (Rδ C,sl)
 
 NB 10.2. writes everything in pairs, so we flatten to use in `R_tilde_C_sl`.
 -/
-def relationPre
-  [Semiring R]
-  [AddCommMonoid M] [Module Rᵐᵒᵖ M]
-  {ι : Type} [Fintype ι] [Nonempty ι]
-  {«Σ»} [DecidableEq «Σ»]
-  {k dₘ dₛ r : ℕ}
+def relationPre [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
   (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
   (sl : ⟨M{2 ^ k * ℓ}|(St))
   (slₐ : ⟨M{2 ^ k * a}|(St))
@@ -138,14 +165,12 @@ def relationPre
 ZK variant (+ completness it seems)
 -/
 def relationPreZK
-  [Semiring R]
-  [AddCommMonoid M] [Module Rᵐᵒᵖ M]
-  {ι «Σ» : Type}
-  {k dₘ dₛ r : ℕ}
   (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
   (sl : ⟨M{2 ^ k * ℓ}|(St))
   (slₐ : ⟨M{2 ^ k * a}|(St)) :=
-  R_C_sl (Function.uncurry (Enc_C_flat Enc_C)) (slsla sl slₐ)
+  R_C_sl (Function.uncurry (Enc_C_flat' Enc_C)) (slsla sl slₐ)
+
+end Relations
 
 /-
 def relationMid

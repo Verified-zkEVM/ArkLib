@@ -344,13 +344,13 @@ def interleavedEncoding' {a : ℕ}
                          (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
                          (main : Rows R k ℓ)
                          (aux : Rows R k a)
-                         (σ : Mask R k dₘ dₛ)
+                         (s : Rows R k (p dₘ dₛ))
                          (seed : Rows R k r) :
                          InterleavedWord ι «Σ» k :=
   interleavedEncoding
     (Enc_C ∘ (equivAppend R ℓ a (p dₘ dₛ) r).symm)
     (fun b ↦ Fin.append (main b) (aux b))
-    (fun b ↦ Fin.append (s_b σ b) (seed b))
+    (fun b ↦ Fin.append (s b) (seed b))
 
 section
 
