@@ -220,15 +220,22 @@ variable [Ring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M]
 def relationMid
   (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ») -- row encoding `Enc_{Cᵢ}`
   (j : ℕ) -- sumcheck round; `k` variables are left
+  (sl : ⟨M{2 ^ j * (2 ^ k * ℓ)}|(St)) -- linear form for main
+  (slₐ : ⟨M{2 ^ j * (2 ^ k * a)}|(St)) -- linear form for auxiliary
+  (m : Fin dₘ → M)
   (δ : ℝ)
+  (μ : M) -- current claim
+  (st : St) -- state of the linear form
+  (ε : R)
   (γ : Fin j → R) -- sumcheck challenges up to `j`
   (y : InterleavedWord ι «Σ» (j + k)) -- input oracle
   (f : Fin (2 ^ k * ℓ + 2 ^ k * a) → R) -- current witness message
   (rand : Fin (2 ^ k * (p dₘ dₛ + r)) → R)
-  (fhat : InterleavedWord ι «Σ» k) -- witness codeword at `j`
+  (fbar : InterleavedWord ι «Σ» k) -- witness codeword at `j`
   : Prop :=
-  fhat = Enc_C_flat Enc_C f rand ∧ -- f = encode domain fhat (from Transition.lean I see)
-  δᵣ(fold j y γ, fhat) ≤ δ -- ∧ `Ψ something`
+  fbar = Enc_C_flat Enc_C f rand ∧ -- f = encode domain fbar (from Transition.lean I see)
+  δᵣ(fold j y γ, fbar) ≤ δ ∧
+  Ψ j m γ (rowMasks rand) + ⟪slsla (⊙[j] sl) (⊙[j] slₐ) (st, γ) 0, f⟫ <• ε = μ
 
 end
 

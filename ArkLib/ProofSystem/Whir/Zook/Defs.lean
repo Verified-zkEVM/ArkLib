@@ -384,8 +384,8 @@ def R_tilde_C_sl [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
                  (y : ι → «Σ»)
                  (f : Fin ℓ → R)
                  (rand : Fin r → R)
-                 (fbar : ι → «Σ») : Prop :=
-  δᵣ(y, fbar) ≤ δ ∧ R_C_sl Enc_C sl μ st fbar f rand
+                 (ybar : ι → «Σ») : Prop :=
+  δᵣ(y, ybar) ≤ δ ∧ R_C_sl Enc_C sl μ st ybar f rand
 
 /--
 in Lemma 6.6
