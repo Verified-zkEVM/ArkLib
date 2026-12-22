@@ -4,15 +4,13 @@ Edit the source of truth, not the output.
 
 | Path | What it is | Edit directly? | Source of truth / refresh path |
 | --- | --- | --- | --- |
-| `ArkLib.lean` | generated umbrella imports | No | `./scripts/update-lib.sh` or `./scripts/check-imports.sh` |
+| `ArkLib.lean` | generated umbrella: every module's import, then the long-file exemption | No | refresh with `./scripts/update-lib.sh`; check with `./scripts/check-imports.sh` |
 | `.lake/` | build artifacts and cache | No | `lake build`, `lake exe cache get` |
 | `blueprint/lean_decls` | referenced Lean declarations | No | official Lean blueprint post-parse callback over `blueprint/src/`; `leanblueprint web` refreshes it in CI |
 | `blueprint/web/`, `blueprint/print/` | generated blueprint output | No | `leanblueprint web`, `leanblueprint pdf`, or `./scripts/build-web.sh` |
 | `blueprint/src/print.pdf` | generated blueprint PDF inside source tree | No | `leanblueprint pdf` |
 | `home_page/docs/` | copied API docs for the site | No | `./scripts/build-web.sh` |
 | `dependency_graphs/` | generated dependency visualizations | No | rerun scripts under `scripts/dependency_analysis/` |
-| `scripts/axiom_baseline.json`, `sorry` and `nonstandard` lists | kernel-level accounting of admitted debt; both lists are empty on `main` | No | `lake exe axiomsweep --update-baseline` after `lake build`, only for verified closures or renames of existing debt. Baseline edits cannot authorize new debt. Native-trust taint prevents the update |
-| `scripts/axiom_baseline.json`, `solicited` list | reviewed solicited proofs: true external results left open for contributors | Only with maintainer review | hand-maintained; `--update-baseline` preserves it. A PR that proves an entry removes it. Rules in [`scripts/README.md`](../../scripts/README.md), tracking [issue #1352](https://github.com/Verified-zkEVM/ArkLib/issues/1352) |
 | `docs/kb/_generated/references.json` | normalized bibliography export | No | `uv run --no-project --python 3.12 python ./scripts/kb/sync_from_bib.py` |
 | `docs/kb/_generated/lean-citations.json` | generated map from Lean files to cited keys | No | `uv run --no-project --python 3.12 python ./scripts/kb/extract_lean_citations.py` |
 | `docs/kb/_generated/declarations.json` | declaration catalog across `ArkLib/` (file, line, kind, namespace, name, brief signature, docstring head) | No | `uv run --no-project --python 3.12 python ./scripts/kb/extract_declarations.py` |
@@ -28,6 +26,12 @@ ordinary feature PRs do not (see below).
   untracked Lean files would be skipped. `git add` new paths before running validation.
 - The generator wraps any `public import` that would exceed 100 characters, placing its module
   name on an indented continuation line.
+- After the imports, the generator writes a comment and `set_option linter.style.longFile 0`.
+  Like `Mathlib.lean`, the umbrella imports every module and has no length limit. The text gate
+  (`lake exe lint-style`) accepts this command only under the path `ArkLib.lean`. The build plugin
+  accepts it only in the module `ArkLib`, which Lake builds from `ArkLib.lean`. For every other
+  module, the package's Lean options in `lakefile.toml` keep Mathlib's `longFile` limit at 1500
+  lines.
 - After merging `main` into a branch that adds Lean files, rerun `./scripts/update-lib.sh` and
   stage `ArkLib.lean`. Resolving the umbrella conflict with only one side can omit the branch's
   modules. Branches predating the module-system migration also need the

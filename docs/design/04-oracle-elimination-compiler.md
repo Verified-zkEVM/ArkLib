@@ -1,10 +1,18 @@
 # 04 — Oracle Elimination: Compiler Passes, Backends, and Guarantee Transport
 
 **Normative interfaces, fluid internals.** How ideal oracle reductions become real argument systems.
-Validated against Chiesa–Yogev's BCS chapters (whose modular proof factors exactly as this pipeline:
-`BCS = HashChainFS(iBCS)`); the preserved
-[CY coverage audit](https://github.com/Verified-zkEVM/ArkLib/blob/archive/oracle-reduction-v2-pre-split/docs/design/archive/gpt-cy-coverage.md)
-is this document's conformance suite.
+Chiesa-Yogev's modular BCS proof, `BCS = HashChainFS(iBCS)`, is one required specialization.
+The [current CY comparison](../kb/audits/chiesa-yogev-interaction.md) and
+[broader literature map](../kb/audits/interaction-literature-map.md) record the source contracts
+and gaps. The archived pre-split audit is historical, not a current conformance certificate.
+
+Compiler scope also includes Funky's functional-commitment route and Chiesa-Orru's
+duplex-sponge route through basic Fiat-Shamir. They consume different backend and trace
+guarantees. Functional binding with query solving/tail control must not be silently replaced
+by mandatory full-message extraction. Extending these accept/reject compiler theorems to
+general relation-to-relation outputs requires a separate theorem. Duplex statement repairs,
+relaxed-relation monotonicity, and the later zero-knowledge/post-quantum interfaces remain
+explicit obligations rather than implicit consequences of this pass decomposition.
 
 ## 1. The pipeline
 
@@ -13,7 +21,7 @@ ideal oracle reduction (Δ oracles, Γ = ∅ or small)
   ├─ RepresentOracles   oracle resources/messages ↦ commitment handles (in Γ-worlds)
   ├─ LowerAccesses      ideal reads ↦ responses + verified opening arguments
   ├─ TransportBoundary  inline | seal-and-link | derive (CommitAction)
-  └─ FiatShamir         public coins ↦ challenges from the world (hash-chain or basic)
+  └─ FiatShamir         public coins ↦ challenges from the world (hash-chain, basic, or duplex)
 → NARG = the Δ = ∅, one-message case of the same Reduction type, in world Γ
 ```
 
@@ -54,14 +62,17 @@ Instances: bounded-degree slots → PCS degree enforcement or low-degree tests. 
 `Com_A[R]` is heterogeneous by construction (`BackendAssignment`: per-resource backend, setup, encoding, ownership); the homogeneous `Com_F[R]` is the special case. The committed-schema transformer is normative — randomized commitment execution must never hide inside `Prop`:
 
 ```lean
-def ComProblem (A : BackendAssignment) (P : Problem S) : Problem (ComSchema A S) where
-  Witness ctx cc := Σ decoded : S.Claim ctx,
-                    P.Witness ctx decoded × A.OpeningWitness cc decoded
-  admissible ctx cc := …  -- WellFormedSetup ∧ EncodesPromise ∧ P.admissible on decoded
-  rel ctx cc w := P.rel ctx w.1 w.2.1 ∧ A.RealizesHandles cc w.1 w.2.2
+def ComProblem (A : BackendAssignment) (R : (ctx : PublicCtx) → Set (S ctx × W ctx)) :
+    (ctx : PublicCtx) → Set (ComSchema A S ctx × ((cc : ComSchema A S ctx) ×
+      (decoded : S ctx) × W ctx × A.OpeningWitness cc decoded)) := fun ctx =>
+  {x | x.2.1 = x.1 ∧ (x.2.2.1, x.2.2.2.1) ∈ R ctx ∧
+    A.RealizesHandles x.2.1 x.2.2.1 x.2.2.2.2}
 ```
 
-Commitment randomness and openings live in the **witness**; `RealizesHandles` is a deterministic relation (or the accepted outcome of a separately modeled commitment protocol). Witnesses are claim-dependent (`02` §6) precisely because of this transformer.
+Place setup well-formedness in a theorem hypothesis or in the committed statement subtype.
+
+Commitment randomness and openings live in the **witness**; `RealizesHandles` is a deterministic relation (or the accepted outcome of a separately modeled commitment protocol). The opening witness depends on the committed claim, so the witness carries the claim as a tag
+that must equal the statement (`02` §6). This transformer is the reason for that encoding.
 
 ## 4. Backends as game-indexed capability records
 
@@ -97,7 +108,7 @@ The normative pass-by-property matrix is:
 | Pass | Functional correctness | Ordinary soundness | Knowledge/extraction | Zero knowledge |
 |---|---|---|---|---|
 | `RepresentOracles` | honest commitment correctness; public-view projection | none by itself | none by itself | commitment leakage only |
-| `LowerAccesses` | opening correctness + plan/trace erasure | trace coherence; stronger binding only when the ideal relation needs it | multi-extraction/WEE or backend tree extraction, with fork coherence | bounded-query ideal simulator + selective/adaptive hiding + opening simulation |
+| `LowerAccesses` | opening correctness + plan/trace erasure | trace coherence; stronger binding only when the ideal relation needs it | backend-specific: multi-extraction/WEE, tree extraction with fork coherence, or SR function binding with query solving/tail control | bounded-query ideal simulator + selective/adaptive hiding + opening simulation |
 | fixed-consumer inline | composed evaluator equals lowered consumer | inherited after access lowering | inherited only with the preceding extraction theorem | leakage of the concrete consumer trace is charged |
 | seal-and-link boundary | materialization + link correctness | sound link argument + target-handle coherence | extractable link or RBRTE-compatible witness relation | simulatable link argument |
 | `CommitAction` boundary | representation commuting square | action correctness + required binding across forks | leaf openings/witnesses + relational tree bridge | action leakage + simulator compatibility |

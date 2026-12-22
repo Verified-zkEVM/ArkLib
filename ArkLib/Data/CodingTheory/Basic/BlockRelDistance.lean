@@ -1,8 +1,7 @@
 /-
 Copyright (c) 2025-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Poulami Das (Least Authority), Alexander Hicks, Ilia Vlasov,
-         Aristotle (Harmonic)
+Authors: Poulami Das (Least Authority), Alexander Hicks, Ilia Vlasov
 -/
 module
 
@@ -27,6 +26,7 @@ as is done in the reference paper, as they are more general.
 * [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
     with Super-Fast Verification*][ACFY24]
 
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

@@ -1,0 +1,261 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+
+import ArkLib.Interactive.Composition
+import ArkLibTest.Interactive.Oracle
+
+/-! Terminal rejection never prevents the suffix interaction or its leaf effects. Composed oracle
+decisions route suffix queries as materialized execution answers them. -/
+
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp
+
+namespace Interactive.CompositionTests
+
+abbrev done : ProtocolSpec := .pure ⟨⟩
+abbrev ambient : OracleSpec Nat := Nat →ₒ PUnit
+
+def firstProver : ProverStrategy ambient done (fun _ => PUnit) := do
+  liftM (ambient.query 0)
+  pure ⟨⟩
+
+def suffix : ProverStrategy ambient done (fun _ => PUnit) := do
+  liftM (ambient.query 2)
+  pure ⟨⟩
+
+def composed : ProverStrategy ambient (done.append (fun _ => done)) (fun _ => PUnit) :=
+  Generic.ProverStrategy.append firstProver (fun _ _ => do
+    liftM (ambient.query 1)
+    pure suffix)
+
+/-- A verifier that queries the ambient oracle at `3` and then rejects. -/
+def reject : Verifier ambient done Unit Unit where
+  verify _ _ := OptionT.mk do
+    liftM (ambient.query 3)
+    pure none
+
+/-- A verifier that queries the ambient oracle at `4` and then accepts. -/
+def accept : Verifier ambient done Unit Unit where
+  verify _ _ := do
+    liftM (ambient.query 4)
+    pure ()
+
+def traceHandler : QueryImpl (ambient + challengeSpec plainRoles (done.append (fun _ => done)))
+    (StateM (List Nat)) where
+  toFun
+  | .inl n => do
+    modify (· ++ [n])
+    pure ⟨⟩
+  | .inr c => c.val.elim
+
+run_cmd do
+  let (obs, trace) := (simulateQ traceHandler
+    ((reject.append (fun _ => accept)).run () composed)).run []
+  unless trace == [0, 1, 2, 3] do
+    throwError "suffix or terminal effects were skipped or reordered: {trace}"
+  unless obs.2.2 == none do throwError "prefix rejection was lost"
+
+open Interactive.OracleTests
+
+/-- A suffix computes a virtual output from an embedded prefix oracle. -/
+def virtualSuffix : OracleVerifier emptyTree Nat Unit functions functions where
+  verify _ _ := pure ()
+  outputMap _ _ := doubled.comp (OracleMap.fst _ _)
+
+def compatible : OracleVerifier.OutputCompatibility queryDecision (fun _ => virtualSuffix) where
+  outputMap stmt v :=
+    (virtualSuffix.outputMap 0 (Generic.Transcript.split tree (fun _ => emptyTree) v).2).comp
+      (OracleVerifier.suffixRoute queryDecision stmt v)
+  agrees _ _ _ _ _ := rfl
+
+def combined := queryDecision.append (fun _ => virtualSuffix) compatible
+
+/-- The prover sends the function `n ↦ n + 5` and finishes. -/
+def oracleProver : OracleProverStrategy []ₒ
+    (tree.append (fun _ => emptyTree)) (fun _ => PUnit) :=
+  pure ⟨fun n => n + 5, pure ⟨⟩⟩
+
+def oracleHandler : QueryImpl
+    ([]ₒ + challengeSpec oracleRoles (tree.append (fun _ => emptyTree))) Id where
+  toFun
+  | .inl i => i.elim
+  | .inr ⟨.inl _, h⟩ => nomatch h
+  | .inr ⟨.inr ⟨_, i⟩, _⟩ => i.elim
+
+run_cmd do
+  let obs := simulateQ oracleHandler (combined.run () (fun i => i.elim) oracleProver)
+  match obs.2.2 with
+  | none => throwError "composed oracle decision rejected"
+  | some (_, data) =>
+    unless data ⟨⟩ 3 == 16 do throwError "composed virtual output disagrees with routing"
+
+/-! Routing a suffix decision through both its input oracle and its own message oracle. -/
+
+abbrev twoStages : OracleProtocolSpec := tree.append (fun _ => tree)
+
+/-- The prefix output is either its own message or a virtual oracle computed from it. -/
+abbrev PrefixOutput :=
+  (path : Path tree) → OracleMap (pathBundle emptyFamily tree path) functions
+
+def embeddedOutput : PrefixOutput := fun path =>
+  { f := fun x _ => x.2.1
+    impl := ⟨fun q => liftM ((pathBundle emptyFamily tree path).spec.query (.inr (.inl q.2)))⟩
+    law := fun _ _ => rfl }
+
+def virtualOutput : PrefixOutput := fun path => doubled.comp (embeddedOutput path)
+
+/-- The prefix evaluates its message at 3. -/
+def routedPrefix (out : PrefixOutput) :
+    OracleVerifier tree Unit Nat emptyFamily functions where
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (pathBundle emptyFamily tree ⟨⟨⟩, ⟨⟩⟩).spec) Nat
+    exact do
+      let n : Nat ← pathLift emptyFamily (protocol := tree) ⟨⟨⟩, ⟨⟩⟩ (.inl (3 : Nat))
+      pure n
+  outputMap _ v := out v.path
+
+/-- The suffix evaluates its input oracle and its own message at 1. -/
+def routedSuffix :
+    OracleVerifier tree Nat (Nat × Nat × Nat) functions functions where
+  verify mid v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (pathBundle functions tree ⟨⟨⟩, ⟨⟩⟩).spec)
+      (Nat × Nat × Nat)
+    exact do
+      let input : Nat ← liftM
+        ((pathBundle functions tree ⟨⟨⟩, ⟨⟩⟩).spec.query (.inl ⟨⟨⟩, (1 : Nat)⟩))
+      let message : Nat ← pathLift functions (protocol := tree) ⟨⟨⟩, ⟨⟩⟩ (.inl (1 : Nat))
+      pure (mid, input, message)
+  outputMap _ v :=
+    { f := fun x _ => x.2.1
+      impl := ⟨fun q => liftM ((pathBundle functions tree v.path).spec.query (.inr (.inl q.2)))⟩
+      law := fun _ _ => rfl }
+
+/-- The suffix output map ignores the intermediate statement. -/
+def routedCompatible (out : PrefixOutput) :
+    OracleVerifier.OutputCompatibility (routedPrefix out) (fun _ => routedSuffix) where
+  outputMap stmt v :=
+    (routedSuffix.outputMap 0 (Generic.Transcript.split tree (fun _ => tree) v).2).comp
+      (OracleVerifier.suffixRoute (routedPrefix out) stmt v)
+  agrees _ _ _ _ _ := rfl
+
+def routed (out : PrefixOutput) :=
+  (routedPrefix out).append (fun _ => routedSuffix) (routedCompatible out)
+
+def firstMessage : OracleTranscript tree := ⟨fun n => n + 5, ⟨⟩⟩
+def secondMessage : OracleTranscript tree := ⟨fun n => 7 * n, ⟨⟩⟩
+
+def twoStageProver : OracleProverStrategy []ₒ twoStages (fun _ => PUnit) :=
+  pure ⟨firstMessage.1, pure ⟨secondMessage.1, pure ⟨⟩⟩⟩
+
+def twoStageHandler : QueryImpl ([]ₒ + challengeSpec oracleRoles twoStages) Id where
+  toFun
+  | .inl i => i.elim
+  | .inr ⟨.inl _, h⟩ => nomatch h
+  | .inr ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
+  | .inr ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim
+
+/-- Decide each stage separately on materialized data: the prefix on its own payload, the suffix
+on the prefix's materialized output and its own payload. -/
+def materialized (out : PrefixOutput) : Option (Nat × Nat × Nat) :=
+  let prefixData : (pathBundle emptyFamily tree _).Data :=
+    (fun i => i.elim, viewMessages tree firstMessage)
+  match (routedPrefix out).verifyWith () (toView tree firstMessage) prefixData with
+  | none => none
+  | some mid =>
+    let middleData := ((routedPrefix out).outputMap () (toView tree firstMessage)).f prefixData
+    routedSuffix.verifyWith mid (toView tree secondMessage)
+      (middleData, viewMessages tree secondMessage)
+
+def checkRouting (out : PrefixOutput) (input : Nat) : Lean.Elab.Command.CommandElabM Unit := do
+  let obs := simulateQ twoStageHandler ((routed out).run () (fun i => i.elim) twoStageProver)
+  match obs.2.2, materialized out with
+  | some (verdict, data), some materializedVerdict =>
+    unless verdict == (8, input, 7) && materializedVerdict == verdict do
+      throwError "routing disagrees with materialized execution: {verdict}"
+    unless data ⟨⟩ 3 == 21 do throwError "the composite output is not the suffix message"
+  | _, _ => throwError "a routed or materialized decision rejected"
+
+run_cmd checkRouting embeddedOutput 6
+run_cmd checkRouting virtualOutput 12
+
+/-- The prefix accepts only `false`. -/
+def deterministicPrefix : OracleVerifier emptyTree Unit Bool emptyFamily emptyFamily where
+  verify _ _ := pure false
+  outputMap _ _ :=
+    { f := fun _ i => i.elim
+      impl := ⟨fun q => q.1.elim⟩
+      law := fun _ q => q.1.elim }
+
+/-- Only the statement the prefix can accept constrains the composite output map. -/
+def deterministicCompatible :
+    OracleVerifier.OutputCompatibility deterministicPrefix (fun _ => constantSuffix) :=
+  .ofStatement _ _ (fun _ _ => false) fun _ _ _ t h => by
+    have h' : (some false : Option Bool) = some t := h
+    exact (Option.some.inj h').symm
+
+def deterministicAppend :=
+  deterministicPrefix.append (fun _ => constantSuffix) deterministicCompatible
+
+def unitProver : OracleProverStrategy []ₒ (emptyTree.append (fun _ => emptyTree))
+    (fun _ => PUnit) := pure ⟨⟩
+
+def bitHandler : QueryImpl
+    ([]ₒ + challengeSpec oracleRoles (emptyTree.append (fun _ => emptyTree))) Id where
+  toFun
+  | .inl i => i.elim
+  | .inr ⟨n, _⟩ => n.elim
+
+run_cmd do
+  let obs := simulateQ bitHandler
+    (deterministicAppend.run () (fun i => i.elim) unitProver)
+  match obs.2.2 with
+  | none => throwError "the deterministic composition rejected"
+  | some (_, data) =>
+    unless data ⟨⟩ 0 == 0 do throwError "the composite output ignores the accepted prefix"
+
+/-- Draw splitting recovers prefix draws without any monad structure, at unequal universes. -/
+example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly) {m : Type → Type 1}
+    (protocol₁ : FreeM P PUnit) (protocol₂ : Path protocol₁ → FreeM P PUnit)
+    (draw₁ : (c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c))
+    (draw₂ : (path' : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path')) → m
+      (challengeSpec roles (protocol₂ path') c)) :
+    prefixDraw roles protocol₁ protocol₂ (combineDraw roles protocol₁ protocol₂ draw₁ draw₂)
+      = draw₁ :=
+  prefixDraw_combineDraw roles protocol₁ protocol₂ draw₁ draw₂
+
+/-- Draw splitting recovers each path-dependent suffix at unequal universes. -/
+example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly) {m : Type → Type 1}
+    (protocol₁ : FreeM P PUnit) (protocol₂ : Path protocol₁ → FreeM P PUnit)
+    (draw₁ : (c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c))
+    (draw₂ : (path : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path)) → m
+      (challengeSpec roles (protocol₂ path) c)) :
+    suffixDraw roles protocol₁ protocol₂ (combineDraw roles protocol₁ protocol₂ draw₁ draw₂)
+      = draw₂ :=
+  suffixDraw_combineDraw roles protocol₁ protocol₂ draw₁ draw₂
+
+/-- Combining split draws recovers the original family at unequal universes. -/
+example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly) {m : Type → Type 1}
+    (protocol₁ : FreeM P PUnit) (protocol₂ : Path protocol₁ → FreeM P PUnit)
+    (draw : (c : ChallengeNode roles (protocol₁.append protocol₂)) → m (challengeSpec roles
+      (protocol₁.append protocol₂) c)) :
+    combineDraw roles protocol₁ protocol₂ (prefixDraw roles protocol₁ protocol₂ draw)
+      (suffixDraw roles protocol₁ protocol₂ draw) = draw :=
+  combineDraw_prefixDraw_suffixDraw roles protocol₁ protocol₂ draw
+
+end Interactive.CompositionTests
+
+run_cmd do
+  for decl in [``Interactive.appendSampler_eq, ``Interactive.appendOracleSampler_eq,
+      ``Interactive.prefixDraw_combineDraw, ``Interactive.suffixDraw_combineDraw,
+      ``Interactive.combineDraw_prefixDraw_suffixDraw,
+      ``Interactive.run_appendSampler, ``Interactive.run_splitSampler,
+      ``Interactive.OracleVerifier.append,
+      ``Interactive.OracleVerifier.append_verifyWith,
+      ``Interactive.OracleMap.simulate_eq] do
+    for ax in ← Lean.collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unexpected axiom {ax} in {decl}"

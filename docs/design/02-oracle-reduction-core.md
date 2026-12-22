@@ -8,6 +8,17 @@ schematic descriptions unless linked to an implemented declaration.
 [roadmap](05-roadmap.md) records implementation targets. Persistent worlds and probability
 premises belong to [the execution chapter](03-adversarial-oracle-execution.md).
 
+**The deleted old layer.** The claim layer this chapter describes (`Oracle/Claim`, `Oracle/CoreRun`,
+`Oracle/Composition`, `Oracle/Sequential`, `Oracle/SourceRouting` and `Interactive/Reduction.lean`
+at commit `8472a86f`) belonged to the old generic interaction layer, which has been deleted. The interaction core under
+`ArkLib/Interactive/` replaces it. The core removes open and closed claims: a verdict is a
+statement with concrete data, and oracle verifiers are passive, so they query oracles only in the
+final decision. `Composition.lean`, `StageChain.lean` and `Oracle/Routing.lean` hold its
+composition, and `Security/Composition/Soundness.lean` its composition soundness. The
+[migration list](interaction-layer/migration-list.md) maps every deleted module to its core
+counterpart or records why it was retired. The requirements below still apply; the old module
+names record how the old layer met them.
+
 ## 1. What an oracle reduction contains
 
 An oracle reduction transforms claims about oracles into new claims about (possibly derived) oracles. Four layers, four purposes:
@@ -31,7 +42,7 @@ cannot express the derived view; exporting only concrete data hides how later qu
 
 ## 2. Representation-indexed claims
 
-The implemented [claim layer](../../ArkLib/Interaction/Oracle/Claim.lean) uses one claim shape
+The old claim layer (`Interactive/Oracle/Claim.lean`) used one claim shape
 with three representations. Omitting universe and indexing arguments, its structure is:
 
 ```lean
@@ -122,7 +133,7 @@ Prover-sent oracle message types **may be refined**: sumcheck's round message is
    runtime (the prover physically sends a value) and the textbook (IOP strings are literal strings).
 2. Behavior-generality applies where it must: input oracles in games, and closed output claims. A *promise-free* slot is declared by choosing an unrefined message type; the two styles coexist per-slot.
 3. **The compiler owes GuaranteeTransport** (`04` §2): each type-level guarantee on an oracle slot becomes, under compilation, an explicit obligation of the commitment scheme's commit/open phases (degree enforcement, proximity testing, well-formedness proofs). A guarantee that no backend can discharge blocks compilation of that slot — by design, loudly.
-4. Relations still carry *claim-level* validity (proximity parameters, admissibility); the type carries *slot-level* interface promises. Rule of thumb: if the honest prover establishes it by construction and the ideal verifier consumes it as an interface assumption, it may live in the type; if it is what the protocol *establishes or tests*, it lives in the relation.
+4. Relations still carry *claim-level* validity, such as proximity; the type carries *slot-level* interface promises. Rule of thumb: if the honest prover establishes it by construction and the ideal verifier consumes it as an interface assumption, it may live in the type; if it is what the protocol *establishes or tests*, it lives in the relation.
 
 ### 3.4 Virtual oracles
 
@@ -144,7 +155,7 @@ def OpenClaim.closeWith (c) (ρ : QueryImpl srcSpec Id) : ClosedClaim Stmt Out :
 ```
 
 `closeWith` is a semantic helper; it accepts a handler explicitly. Supported games instead use
-[`CoreRun.closed`](../../ArkLib/Interaction/Oracle/CoreRun.lean), which closes with the input
+`CoreRun.closed`, which closes with the input
 behavior and messages paired by the same execution. The carrier alone does not certify that a run
 occurred: executor equations or support membership supply that provenance.
 
@@ -180,7 +191,7 @@ their representations do not become arguments to verifier authoring code.
 Between reductions, the suffix receives the declared exported statement and oracle behavior, plus
 any separately carried private prover payload. It queries that exported interface. The prefix's
 input resources and sent messages implement the interface, but the suffix verifier cannot inspect
-their hidden environment. [`ExecutionInterface` and `ClosedStage`](../../ArkLib/Interaction/Oracle/Composition.lean)
+their hidden environment. `ExecutionInterface` and `ClosedStage`
 express this boundary for ordered execution of separate reductions. Their sequencing laws do not
 establish equality with one flattened interaction tree or a general composition-security theorem.
 
@@ -193,7 +204,7 @@ responses, multiplicity, and any charged expansion cost.
 
 Direct append uses the existing interaction tree, prover strategy, and paired runner, rather than
 sequencing separate reductions through an `ExecutionInterface`.
-The plain [`run_appendFlat_splitPrefix`](../../ArkLib/Interaction/Reduction.lean)
+The plain `run_appendFlat_splitPrefix`
 equation extracts the actual suffix strategy from every whole prover on the appended tree. It
 requires only a lawful monad. Selecting the suffix counterpart is a pure function of the prefix
 path and counterpart output; effects inside either strategy remain unrestricted.
@@ -210,7 +221,7 @@ The append laws in `Oracle/TypeTree` and `Oracle/TypeTree/Decoration` preserve t
 and its roles under this projection. `Oracle/Access` and `Oracle/RunSources` show that a concrete
 appended path accumulates the same access and answers queries identically to its prefix followed
 by its suffix. The restricted-verifier composition layer in
-[`Oracle/Sequential.lean`](../../ArkLib/Interaction/Oracle/Sequential.lean) uses these laws.
+`Oracle/Sequential.lean` uses these laws.
 `Verifier.appendFragment` joins a prefix returning an ordinary value with a suffix selected from
 that value and the public prefix path. `toCounterpartValue_appendFragment` proves that interpreting
 this composed verifier gives counterpart append. The suffix interpreter receives the
@@ -227,8 +238,8 @@ on virtual substitution describes composition through a restricted exported inte
 
 ### 5.3 Effect order and terminal computation
 
-The current [verifier interpreter](../../ArkLib/Interaction/Oracle/Execution.lean) returns a pending
-terminal computation. `executeStrategies` executes the paired interaction first and then runs that
+The old verifier interpreter (`Interactive/Oracle/Execution.lean`) returned a pending
+terminal computation. `executeStrategies` executed the paired interaction first and then ran that
 computation exactly once. Appending a suffix can remove the intermediate terminal leaf, so simply
 moving its callback to the beginning of the suffix is not an execution law. For example, a check
 performed after the first suffix send can observe a different world state from the same check
@@ -291,7 +302,7 @@ These laws concern an actual prefix's access signature; a cursor alone still doe
 particular prover reaches it.
 
 `subst` replaces queries in exported oracle programs.
-[`SourceRouting.lean`](../../ArkLib/Interaction/Oracle/SourceRouting.lean) applies this substitution
+`SourceRouting.lean` applies this substitution
 throughout a restricted verifier: its node queries, final action, and returned claim programs.
 When another oracle message arrives, the route preserves that new query slot and continues to
 expand queries to the earlier exported interface. Ambient queries retain their original order.
@@ -325,7 +336,7 @@ condition through that same route when every allowed exported query expands only
 queries. A cheap query may still be unavailable. In particular, a cost bound by itself does not
 certify that an oracle message has already been sent.
 
-ArkLib's [`Reduction.execute_then`](../../ArkLib/Interaction/Reduction.lean) requires a commutative
+ArkLib's `Reduction.execute_then` requires a commutative
 monad for general effectful suffix construction, while the plain split equation uses pure suffix
 selection. Neither law permits reordering arbitrary persistent-world queries.
 
@@ -338,22 +349,49 @@ and batched shared challenges remain separate combinators with their own challen
 
 ## 6. Core security shape (Δ side; games live in 03)
 
-```lean
-structure ClaimFamily (PublicCtx : Type) where
-  Claim : PublicCtx → Type
+A relation between statements of type `S` and witnesses of type `W` is a set `R : Set (S × W)`.
+Its language `R.language : Set S` (`Set.language`) is the set of statements with a related
+witness. A relation whose witness type varies with the statement takes the tagged witness type
+`(s : S) × W s` and requires the tag to equal the statement:
+`{x | ∃ h : x.2.1 = x.1, R x.1 (h ▸ x.2.2)}`. A family of relations indexed by a context is a
+function `(ctx : Ctx) → Set (T ctx × W ctx)`. For closed oracle claims, `T ctx` can be
+`ClosedClaim (Stmt ctx) (Out ctx)`. The relation sees the closed claim and its witness.
+Execution interprets oracle resources and constructs the claim before applying the relation.
 
-structure Problem {PublicCtx : Type} (S : ClaimFamily PublicCtx) where
-  Witness        : ∀ ctx, S.Claim ctx → Type      -- claim-dependent (committed relations!)
-  admissible     : ∀ ctx, S.Claim ctx → Prop
-  rel            : ∀ ctx claim, Witness ctx claim → Prop
-  rel_admissible : ∀ ctx claim wit, rel ctx claim wit → admissible ctx claim
+Relations carry no statement promise. For soundness, a promise `A` and language `L` define
+the same false inputs as the plain language `L ∪ ¬A`: a statement satisfies `A` and lies
+outside `L` exactly when it lies outside that union. The former API applied the promise to
+inputs and checked only language membership on outputs. With plain relations, the intermediate
+language partitions the runs, and composition charges `ε₁ + ε₂` with no separate `δ`. A proof
+ported from the promise API must include the probability of reaching an intermediate statement
+outside the promise in its new `ε₁`: a prefix that always reaches such a statement had former
+error `0` for reaching `L_mid`, but reaches `L_mid ∪ ¬A_mid` with probability `1`.
+Production protocols used the trivial promise throughout.
 
-def Problem.language (P) (ctx) (claim) : Prop := ∃ w, P.rel ctx claim w
-abbrev Relation (S) := { P : Problem S // P.admissible = fun _ _ => True }  -- promise-free
-```
+Soundness reads only languages. Soundness, round-by-round soundness and state-restoration
+soundness take `inputLanguage : Set StmtIn` and an output language for each path; callers pass
+`R.language`. The definitions state their events with named components, for example
+`{(stmt, obs) : StmtIn × Outcome | stmt ∉ inputLanguage ∧ …}`.
 
-`Relation` is the promise-free case. Closed oracle claim families specialize
-`Claim ctx := ClosedClaim (Stmt ctx) (Out ctx)`. Relations receive public context, a **closed claim**, and a witness — never the environment, the plan, or provenance. `admissible` covers promises, well-formedness, size bounds, and accumulator invariants (input promise / output-admissibility obligation / inductive invariant are different *proof roles* of the same mechanism, kept as named aliases). Impl-facing predicates are **generated adapters** by evaluation + closing; legacy handwritten predicates owe a two-way equivalence proof, per protocol. There is no generic bridge; the legacy namespace remains until every consumer is bridged.
+Knowledge soundness requires extraction whenever the verifier accepts a valid output, on
+every statement. Specify well-formedness of public parameters as a theorem hypothesis or
+as a subtype of well-formed statements.
+
+Probabilities are measures on discrete spaces. Completeness requires `DiscreteMeasurableSpace` on
+outcomes. The adversary model and the extraction interface take no measurable-space arguments. An
+adversary's outcome distribution is a measure under `⊤` on the whole type `StmtIn × Outcome`, and an
+extraction distribution is a measure under `⊤` on the whole type `StmtIn × Outcome × Option WitIn`.
+The classical, state-restoration, NARG and adaptive models build these distributions with `⊤` inside
+their definitions, so their soundness and knowledge-soundness statements have no measurable-space
+instance arguments. Every soundness and knowledge bad event is then measurable, and the marginal
+equation compares the two distributions on every set of statement–outcome pairs. `⊤` on each factor
+would not suffice: the product of two discrete spaces need not be discrete. On a coarser σ-algebra
+the outer measure of an event can exceed its probability, and a change to a distribution goes
+undetected whenever every measurable set keeps its mass. With the indiscrete statement space, for
+example, an extraction experiment that changes the statement from `false` to `true` still matches
+the adversary's marginal; the Boolean regression in `ArkLibTest/Interactive/Security.lean` checks
+this. The verifier-level round-by-round notions require a nonempty ambient state type, because with
+no state the verifier never accepts and every verifier would be sound.
 
 Completeness requires `ConcreteClaim.closesTo` (including statement agreement) and `rel_out` on the closed claim; the old `OutputRealizes` is a derived interpreter lemma; literal data equality only under `Faithful` interfaces. Soundness/KS/RBR games, extractors, outcomes (`accept/reject/fault`), and error accounting are `03`'s subject — they require the execution layer.
 
@@ -376,6 +414,12 @@ refinement. Security is stated on oracle behavior and closed claims; it does not
 a concrete representation of every adversarial behavior.
 
 ## 8. Universe and notation discipline
+
+Record D2's [universe policy](interaction-rebuild/D2-ownership-and-universes.md#universe-policy)
+supersedes the universe requirements of this section for the interaction core. Data lies in
+`Type` and descriptions of data in `Type 1`. Only the adversary universe, the result universe of a
+generic monad and generic polynomial code keep universe parameters. The universe sentences below
+describe the deleted old layer.
 
 The structural layer is universe-polymorphic: `Oracle.TypeTree.{u} : Type (u + 1)`, and its
 branch and execution paths retain that generality. Later query and runtime layers preserve

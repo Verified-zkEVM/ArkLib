@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Julian Sutherland, Ilia Vlasov, Aristotle (Harmonic)
+Authors: Julian Sutherland, Ilia Vlasov
 -/
 module
 
@@ -39,6 +39,7 @@ For smooth FFT domains:
 - `FftDomainClass.domain_implies_char_ne_2`:
   Smooth FFT domains of positive size cannot exist in characteristic `2`.
 
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

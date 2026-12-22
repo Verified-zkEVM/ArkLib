@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks, Aleph
+Authors: Alexander Hicks
 -/
 module
 
@@ -19,6 +19,8 @@ interpolation, and initial incidence estimates consumed by `CapacityBounds.Power
 ## References
 
 - [BCGM25] Bafna, Choudhary, Guruswami, and Mardia. Theorem 8.2 and Definition 8.1.
+
+Parts of this file were produced with Aleph (Logical Intelligence).
 -/
 
 @[expose] public section

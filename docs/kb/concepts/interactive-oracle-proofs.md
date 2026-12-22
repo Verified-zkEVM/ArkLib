@@ -5,7 +5,7 @@ This page explains the prover, verifier and oracle interfaces in
 Read it when following a protocol written using `ProtocolSpec`, `Prover`,
 `OracleVerifier` or `OracleReduction`.
 
-This API is the legacy layer. The interaction layer in `ArkLib/Interaction/` is meant
+This API is the legacy layer. The interaction layer in `ArkLib/Interactive/` is meant
 to replace it; its protocols are interaction trees, and its provers are strategies
 whose continuations keep their private memory. The
 [README](../../../README.md#two-layers) explains the two layers and the migration
@@ -197,11 +197,11 @@ successful output. None of these properties follows just from constructing a
 The legacy layer is sorry-free. Its composition and lifting theorems carry explicit
 hypotheses, such as a guarded first verifier; read them before relying on a result.
 The [interaction-layer status](../../design/00-current-status.md) records the
-separate results under `ArkLib/Interaction/`.
+separate results under `ArkLib/Interactive/`.
 
 ## Further reading
 
-- [Oracle interfaces](../../../ArkLib/OracleReduction/OracleInterface.lean): how
+- [Oracle interfaces](../../../ArkLib/Relation/OracleInterface.lean): how
   concrete data becomes query access.
 - [Vector IORs](../../../ArkLib/OracleReduction/VectorIOR.lean): the vector-message
   specialization.

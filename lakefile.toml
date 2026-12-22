@@ -20,12 +20,12 @@ linter.style.header = false
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio"
-rev = "f8d7f8ef52b9afaf4e6d897804b9dce347cdb1db"
+rev = "a67dc14a18c8fb0327b8d23d7207652d5f318c29"
 
 [[require]]
 name = "CompPoly"
 git = "https://github.com/Verified-zkEVM/CompPoly"
-rev = "1a9ad0ef08aaeb187d51e41cad0be79b5b8faf6f"
+rev = "ab99722d732540d50314d07589c202266ed0b845"
 
 [[lean_lib]]
 name = "ArkLibLintPlugin"
@@ -73,6 +73,14 @@ srcDir = "scripts"
 root = "RetiredProbabilitySweep"
 supportInterpreter = true
 
+# Universe rule of record D2 on `ArkLib.Interactive` and `ArkLib.Relation`, with the allowlist
+# `scripts/universe_rule_allowlist.txt`; see scripts/UniverseRule.lean.
+[[lean_exe]]
+name = "universe-rule"
+srcDir = "scripts"
+root = "UniverseRule"
+supportInterpreter = true
+
 # Compiled code-generation and execution checks for the toy-problem launch cone. Classic, like
 # ArkLibTest: compiling the honest path needs definition bodies a module importer never loads.
 [[lean_exe]]
@@ -89,11 +97,26 @@ srcDir = "scripts"
 root = "HachiRuntime"
 allowNonModules = true
 
-# Compiled checks for CompPoly-backed messages through the shared native Sumcheck executor.
+# Compiled checks for CompPoly-backed messages through the computable interaction-core Sumcheck.
 [[lean_exe]]
 name = "sumcheck-runtime"
 srcDir = "scripts"
 root = "SumcheckRuntime"
+allowNonModules = true
+
+# The same fixtures as a library, so the compile-time test in ArkLibTest can import them.
+[[lean_lib]]
+name = "SumcheckRuntime"
+srcDir = "scripts"
+roots = ["SumcheckRuntime"]
+allowNonModules = true
+
+# Compiled checks of the PLONK protocol block: the honest prover, the oracle verifier and the
+# uniform sampler over `ZMod 17` and `ZMod 13`.
+[[lean_exe]]
+name = "plonk-runtime"
+srcDir = "scripts"
+root = "PlonkRuntime"
 allowNonModules = true
 
 # Compiled edge cases and exact instruction counts for the named measured FRI extractor.
@@ -134,4 +157,12 @@ name = "RetiredProbabilityTestFixtures"
 srcDir = "scripts"
 roots = []
 globs = ["RetiredProbabilityTestFixtures.+"]
+allowNonModules = true
+
+# Fixtures for the universe-rule checker (scripts/test-universe-rule.sh).
+[[lean_lib]]
+name = "UniverseRuleTestFixtures"
+srcDir = "scripts"
+roots = []
+globs = ["UniverseRuleTestFixtures.+"]
 allowNonModules = true

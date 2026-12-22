@@ -335,17 +335,19 @@ def cWTableMle (φF : ZMod q →+* F) (b : ℕ) (w : LiftedWitness Φ μ n) :
 
 /-- Evaluation of the multilinear extension of the table `w̃` at a point `a ∈ F^{m₀}`:
 `mle[w̃](a) = ∑ᵢ w̃(i)·eq̃(i, a)`. This is the evaluation claim carried into the final-evaluation
-step (`Sumcheck/FinalEval.lean`). Computed on the computable representation. -/
+step (`Sumcheck/FinalEval.lean`). Computed on the computable representation by
+`CMlPolynomialEval.evalMle`, which folds one variable per layer with `2^{m₀} - 1` multiplications
+in total. -/
 def wTableMleEval (φF : ZMod q →+* F) (b : ℕ) (w : LiftedWitness Φ μ n)
     (a : Fin m₀ → F) : F :=
-  CMlPolynomialEval.eval (cWTableMle Φ m₀ φF b w) (Vector.ofFn a)
+  CMlPolynomialEval.evalMle (cWTableMle Φ m₀ φF b w) (Vector.ofFn a)
 
 omit [NeZero q] [IsCyclotomic Φ] [BEq F] [LawfulBEq F] in
 /-- `wTableMleEval` agrees with evaluating Mathlib's multilinear extension of `w̃`. -/
 theorem wTableMleEval_eq (φF : ZMod q →+* F) (b : ℕ) (w : LiftedWitness Φ μ n)
     (a : Fin m₀ → F) :
     wTableMleEval Φ m₀ φF b w a = MvPolynomial.eval a (MLE (wTable Φ m₀ φF b w)) := by
-  rw [wTableMleEval, cWTableMle]
+  rw [wTableMleEval, CMlPolynomialEval.eval_mle_eq_eval, cWTableMle]
   exact CMlPolynomialEval.eval_eq_MvPolynomial_MLE (wTable Φ m₀ φF b w) a
 
 /-! ## Range-side soundness: `H₀ ≡ 0 ⇒ liftShort`

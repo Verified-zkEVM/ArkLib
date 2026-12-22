@@ -790,8 +790,8 @@ omit [∀ i, SampleableType (pSpec.Challenge i)] in
   along an equality of shapes, with the extractor carried across heterogeneously. The extractor's
   type mentions `S.arity`, so a plain `rw` at the shape is motive-incorrect; `subst` at the shape
   equality homogenizes the extractor types before the single `HEq` is consumed (in practice
-  `hExt := HEq.rfl`, since the relevant shape equalities — e.g. `CWSSStructure.toShape_append` —
-  have definitionally equal arities). -/
+  `hExt := HEq.rfl`, since the relevant shape equalities — e.g.
+  `BlockCWSSStructure.toShape_append` — have definitionally equal arities). -/
 theorem treeSpecialSoundWith_congr {S S' : ChallengeTreeShape pSpec} (hS : S = S')
     {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)}
     {verifier : Verifier oSpec StmtIn StmtOut pSpec}

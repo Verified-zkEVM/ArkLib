@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Data.CodingTheory.InterleavedCode
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Code
+public import ArkLib.Data.Probability.Instances
 
 /-!
 # Binary Basefold: the tensor-combine word stack and its lift
@@ -15,7 +16,7 @@ For a block of `steps` folding rounds starting at index `i`, `preTensorCombine` 
 oracle `f : S⁽ⁱ⁾ → L` as a word stack of `2 ^ steps` rows over `S⁽ⁱ⁺ˢᵗᵉᵖˢ⁾`: its column at `y` is
 `M_y` applied to the values of `f` on the fiber of `y`, where `M_y` is the fold matrix
 (`foldMatrix`, the matrix of [DP24] Lemma 4.9). This is the interleaved word of [DP24]
-equation (41); a fold of `f` is the tensor combination of its rows (equation (42)).
+equation (40); a fold of `f` is the tensor combination of its rows (equation (41)).
 
 ## Main definitions
 
@@ -49,7 +50,7 @@ fiber of `y` exactly
 
 namespace Binius.BinaryBasefold
 
-open OracleSpec OracleComp ProtocolSpec Finset AdditiveNTT Polynomial MvPolynomial
+open Finset AdditiveNTT Polynomial MvPolynomial
   Binius.BinaryBasefold
 open scoped NNReal
 open ReedSolomon Code BerlekampWelch Function

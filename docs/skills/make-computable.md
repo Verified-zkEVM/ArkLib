@@ -36,22 +36,28 @@ extraction inside an `Exists.choose`. State the claim that way, not as a securit
 **Measured extraction is where cost becomes part of the statement.** A `MeasuredProgram` runs over a
 declared instruction set with a charge per instruction, and a `BudgetedProgram f ω` packages a
 program that realizes `f` with a proved bound on every execution path
-(`VCVio.OracleComp.QueryTracking.MeasuredProgram`).
+(`PFunctor.FreeM.MeasuredProgram` in `PolyFun.PFunctor.Free.Cost.Measured`).
 Knowledge soundness with resources
 ([`ArkLib/OracleReduction/Security/Resources.lean`](../../ArkLib/OracleReduction/Security/Resources.lean)
-in the legacy layer, and `Interaction/Oracle/Security/{KnowledgeResources,StateRestorationResources}.lean`
-in the interaction layer)
-takes such a program for the extractor. Only a **named** program with a meaningful instruction set
-says anything: `BudgetedProgram.ofFun f` realizes any `f` with budget zero because it requests no
-instruction, so a statement that merely asserts some budgeted program exists adds nothing. When you
-make an extractor computable for a measured theorem, pair it with a named program and state its
-budget, as `Fri.Spec.knowledgeSoundnessWithResources_extract` does. Public count contracts use
-finite resource kinds and ordinary natural vectors. The
+in the legacy layer, and `nonAdaptiveKnowledgeSoundnessWithResources` in
+[`Interactive/Security/MeasuredKnowledgeSoundness.lean`][measured-ks] in the interaction layer)
+takes such a program for the extractor. The interaction layer builds that program from measured
+stages (`KnowledgeStateFunction.MeasuredStages` in
+[`Interactive/Security/RoundByRound/MeasuredExtraction.lean`][measured-stages]), whose composed
+program `programAlong` computes `extractAlong`. Only a **named** program with a meaningful
+instruction set says anything: `BudgetedProgram.ofFun f` realizes any `f` with budget zero because
+it requests no instruction. A statement that merely asserts some budgeted program exists adds
+nothing. When you make an extractor computable for a measured theorem, pair it with a named
+program and state its budget, as `Fri.Spec.knowledgeSoundnessWithResources_extract` does. Public
+count contracts use finite resource kinds and ordinary natural vectors. The
 [accounting-boundary table](../design/03a-extractor-efficiency.md#proof-and-accounting-boundary)
 states the work these contracts exclude. A compiler substitution can preserve returned values
 while changing the algorithm: trace the costed instruction program and the compiled entry point
 separately, and prove a cost bridge before transferring bounds. A compiled `#eval` demonstrates
 outputs and any recorded logical counters; it does not bound host runtime.
+
+[measured-ks]: ../../ArkLib/Interactive/Security/MeasuredKnowledgeSoundness.lean
+[measured-stages]: ../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean
 
 ## The Three Kinds
 

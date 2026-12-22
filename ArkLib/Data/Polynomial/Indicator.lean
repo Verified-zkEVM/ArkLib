@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Ilia Vlasov, Aristotle (Harmonic)
+Authors: Ilia Vlasov
 -/
 module
 
@@ -20,6 +20,8 @@ public import Mathlib.Tactic.LinearCombination
 
 * [Arnon, G., Chiesa, A., Fenzi, G., Yogev, E.,
   *STIR: Reed–Solomon Proximity Testing with Fewer Queries*][ACFY24]
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

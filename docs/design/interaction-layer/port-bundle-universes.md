@@ -1,16 +1,17 @@
 # Oracle-bundle and oracle-node universe contracts
 
-This inventory records the universe assertions reviewed as F3 and F4 for PR #1492. Frozen
-sources are read at `9829e83ced`; the replacements import only the interaction Core APIs.
-The acceptance client is `ArkLibTest/Interaction/Core/UniverseCanary.lean`.
+This port table records the universe assertions reviewed as F3 and F4 for PR #1492. It reads the
+old-layer sources at `9829e83ced`. The ports import only the interaction Core APIs.
+The R26/R27 acceptance client is
+[`BundleFamilies.lean`](../../../ArkLibTest/Interactive/Oracle/BundleFamilies.lean).
+`ArkLibTest/Interactive/UniversePolicy.lean` checks the policy that retired these contracts.
 
-| Frozen assertion | Status | Replacement and evidence |
+| Old-layer assertion | Status | Port and evidence |
 | --- | --- | --- |
-| R26: `Oracle/ResourceExample.lean:278`, whole named context with response universe `e` independent of realization universe `a` | equivalent | `namedBundle` has `OracleBundle.{e, max s q, max s a}` with exactly the named query and realization carriers. `namedVerifier` and its run consume that bundle without encoding its data. |
-| R27: `Oracle/ResourceExample.lean:285`, visible named context retaining the whole context's data | equivalent | `viewBundle` has `OracleBundle.{e, max h q, max s a}`. Only the query indices follow the visible selection; data remains the whole named realization family. |
-| `Oracle/TypeTree/DecorationExample.lean:27`, independent oracle message and query universes | equivalent | `OraclePos.{u, q}`, `oracleSig`, `OracleProtocol.{u, q}`, path bundles and append routing retain independent universes. `typeQueryProtocol` carries an actual `OracleInterface.{0, 1} Nat` node; `nodeQueryVerifier.run` queries its payload and returns `17` by `rfl`. |
+| R26: `Oracle/ResourceExample.lean:278`, whole named context with response universe `e` independent of realization universe `a` | retired | The universe policy adopted in #1580 puts all bundle data in `Type`, and step 4 removed the independent bundle universes. `BundleFamilies.lean` still covers `namedBundle`, `namedVerifier` and their shared run in `Type`, with the exact named query and realization carriers. |
+| R27: `Oracle/ResourceExample.lean:285`, visible named context keeping the whole context's data | retired | The universe policy adopted in #1580 puts all bundle data in `Type`, and step 4 removed the independent bundle universes. `BundleFamilies.lean` still covers `viewBundle`, `viewVerifier` and their shared run in `Type`. Only the query indices follow the visible selection, and the data remains the whole named realization family. |
+| `Oracle/TypeTree/DecorationExample.lean:27`, independent oracle message and query universes | ported | Since step 5 of the D2 migration, `OraclePos`, `oracleRoles` and `OracleProtocolSpec` have no universe parameters, and oracle payloads and queries lie in `Type`. The oracle message bundle `oracleMessageBundle` is defined on `OracleProtocolSpec`. Step 3 removed `nodeQueryVerifier`, which ran a verifier against a node whose queries were types, and step 5 removed `typeQueryProtocol`, which carried such a node. |
 
-These rows move from unresolved to equivalent. Neither approved premise P1 (passivity) nor P2
-(shape independence) retires a universe contract. Implementation note 18 retains the separate
-unresolved requirement for a parent logging interface that can return large bundle-query logs
-through a small computation monad.
+R26 and R27 retire because of the universe policy, not P1 (passive verifier) or P2 (fixed
+shape). Step 4 also retired the full-log limit of implementation note 18, because every bundle
+query index now lies in `Type`.

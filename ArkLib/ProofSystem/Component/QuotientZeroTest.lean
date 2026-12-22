@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Data.Polynomial.FiniteDomainQuotient
 public import ArkLib.OracleReduction.Security.GuardedBridges
+public import ArkLib.Relation.OracleInterface.CPolynomial
 
 /-!
 # Finite-domain quotient zero test
@@ -17,8 +18,11 @@ each and guards their multiplication identity. The output relation is acceptance
 output oracles and a `Unit` witness. The inclusive input bound `natDegree ≤ d` gives error
 `d / |F|`, including the zero polynomial convention `natDegree 0 = 0`.
 
-Coefficient arrays make the honest quotient and evaluation oracle executable. A domain carries
-an executable nodal evaluation, allowing subgroup instances to use powering directly.
+Coefficient arrays make the honest quotient and evaluation oracle executable. The dividend and
+the quotient are oracles of `CompPoly.CPolynomial.DegreeLT`, through
+`CompPoly.CPolynomial.DegreeLT.instOracleInterface`. The domain is a
+`FiniteDomainQuotient.Domain`, which carries an executable nodal evaluation. Subgroup and
+roots-of-unity domains evaluate the nodal polynomial by powering.
 -/
 
 @[expose] public section
@@ -29,35 +33,9 @@ open FiniteDomainQuotient
 
 namespace QuotientZeroTest
 
-variable (F : Type) [Field F]
+variable (F : Type) [Field F] [DecidableEq F]
 
-/-- A finite domain with a certified executable nodal evaluation. -/
-structure Domain where
-  points : Finset F
-  evalNodal : F → F
-  evalNodal_eq : ∀ z, evalNodal z = (Lagrange.nodal points id).eval z
-
-/-- Evaluate the nodal polynomial by its finite product. -/
-def finiteDomain (S : Finset F) : Domain F where
-  points := S
-  evalNodal z := ∏ x ∈ S, (z - x)
-  evalNodal_eq _ := Lagrange.eval_nodal.symm
-
-/-- A subgroup domain evaluates its nodal polynomial directly as `z ^ |H| - 1`. -/
-def subgroupDomain (H : Subgroup Fˣ) [Fintype H] : Domain F where
-  points := Finset.univ.map (Lagrange.subgroupEmbedding H)
-  evalNodal z := z ^ Fintype.card H - 1
-  evalNodal_eq z := (Lagrange.eval_nodal_image_subgroup H z).symm
-
-variable [DecidableEq F]
-
-/-- Degree-bounded polynomial oracles expose only evaluation queries. -/
-instance (d : ℕ) : OracleInterface (Poly F d) where
-  Query := F
-  toOC.spec := fun _ => F
-  toOC.impl z := do return eval (← read) z
-
-variable (D : Domain F) (d : ℕ)
+variable (D : FiniteDomainQuotient.Domain F) (d : ℕ)
 
 /-- The quotient is fixed in the first round, before the uniform evaluation challenge. -/
 @[reducible] def pSpec : ProtocolSpec 2 :=
@@ -247,7 +225,7 @@ theorem oracleVerifier_rbrKnowledgeSoundnessWith (hcard : D.points.card ≤ d) :
       rw [eval_eq, eval_eq, D.evalNodal_eq]
     rw [prEvent_congr ($ᵗ F) _ _ hcheck]
     have hbound := Polynomial.prob_eval_eq_mul_nodal_le hcard hf
-      (stmt.2 ()).property q.property
+      (natDegree_toPoly_le (stmt.2 ())) (natDegree_toPoly_le q)
     have hdenom : (Fintype.card F : ℝ≥0) ≠ 0 := by
       exact_mod_cast Fintype.card_ne_zero
     simpa only [ENNReal.coe_div hdenom, ENNReal.coe_natCast] using hbound

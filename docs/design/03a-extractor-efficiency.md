@@ -86,17 +86,18 @@ notion needs its own statement of what its unbounded form means, with its actual
 | Notion | Extractor in ArkLib | Content without a cost bound | Additional obligation for efficient extraction |
 |---|---|---|---|
 | Terminal knowledge soundness | `Extractor.Straightline` | Relation soundness, by the collapse above | Complete execution of the named extractor in its declared access model |
-| Round-by-round knowledge soundness | Legacy `Extractor.RoundByRound`; interaction-layer `RoundExtractor` backward witness maps | The legacy notion coincides with round-by-round soundness of the induced languages when input-witness types are inhabited; interaction-layer certificates retain their local obligations | Execution of each stage on its available prefix, intermediate witness sizes, and their composition |
+| Round-by-round knowledge soundness | Legacy `Extractor.RoundByRound`; the backward witness maps of an interaction-layer `KnowledgeStateFunction` | The legacy notion coincides with round-by-round soundness of the induced languages when input-witness types are inhabited; interaction-layer certificates retain their local obligations | Execution of each stage on its available prefix, intermediate witness sizes, and their composition |
 | Special soundness and CWSS | `Extractor.TreeBased`, from the statement, a transcript tree and its leaf witnesses | Each structured accepting tree with valid leaf witnesses yields an input witness, or exhibits an escape event; with a classical selector, the input statement lies in the language of the input relation | Tree processing; a knowledge corollary also bounds obtaining the tree and producing any escape |
-| State-restoration knowledge soundness | Interaction-layer `RoundExtractor` of a `KnowledgeCertificate`, applied backward along the restored path | The bound of `Interaction.Oracle.Security.StateRestoration.stateRestoration_knowledge_soundness` for that named extractor; nothing about its cost | Extraction together with replay and simulation of the restoration oracle; the measured wrapper adds declared stage accounting, not a replay or running-time bound |
+| State-restoration knowledge soundness | `SRExtractor` | One extractor per budget; below | One extractor for every budget, realized by a measured program within a cost bound (`srKnowledgeSoundnessWithResources`); below |
 
 **Round-by-round knowledge soundness.** The legacy existential notion `rbrKnowledgeSoundness`
 admits a round-by-round extractor built directly by classical choice, so it carries no efficiency
-content. Bare interaction-layer knowledge certificates assert no extraction efficiency;
-`Interaction.Oracle.Security.MeasuredKnowledgeCertificate` adds an operation-count budget for each
-stage, under the scope limits stated in `KnowledgeResources.lean`.
-`MeasuredStages.programAlong` composes these named programs on a typed execution path.
-`programAlong_budget_le` bounds their sum by `path.length • bound` under `BudgetAtMost bound`;
+content. Bare interaction-layer knowledge state functions assert no extraction efficiency;
+`Interactive.MeasuredKnowledgeStateFunction` adds an operation-count budget for each stage,
+under the scope limits stated in `Interactive/Security/RoundByRound/MeasuredExtraction.lean`.
+`MeasuredStages.programAlong` composes these named programs along a completed transcript.
+`programAlong_budget_le` bounds their sum by the leaf bound, the step bound once per move and the
+root bound under `BudgetAtMost`;
 a per-stage bound alone supplies no uniform total on an unbounded-depth tree. For
 inhabited input-witness types, the legacy notion coincides with round-by-round soundness of the
 languages of the input and output relations, as proved in
@@ -123,6 +124,32 @@ ABF26 Definition A.5 bounds per-round extraction times, while its knowledge-stat
 inefficient. The terminal `Proof.knowledgeSoundness`/`Proof.soundness` specialization of the
 unbounded characterization is a separate follow-up; no equivalence for it is claimed here.
 
+**State-restoration knowledge soundness.** At a fixed budget, `Verifier.srKnowledgeSoundness`
+asks for one `SRExtractor` that works for every prover within the budget. Its extraction
+experiment must preserve the joint distribution of the statement and the outcome. The probability
+of the following event must be at most the error: the verifier accepts an output, the output and
+the decoded witness lie in the output relation, and extraction fails. The extractor receives the
+statement, the path, the completed view, the converted output witness and both public query logs.
+It may draw coins and query the world and the keyed challenge oracle. The definition takes neither
+a knowledge state function nor a terminal decoder, and it permits a different extractor at each
+budget. Without a cost bound, this existential statement is the notion's content.
+
+`Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` gives a sufficient construction. It
+takes a knowledge state function with the local bound, a terminal decoder with the compatibility
+premise `hrel` and the counting premise `hcounts`. It then certifies the same query-free extractor
+`F.srExtractor decode` at every budget. That extractor decodes the output witness and applies the
+backward maps along the completed transcript. The notion does not require this extractor. For
+example, if one fixed input witness is valid for every input, the constant extractor that returns
+it has error zero, even when a proposed terminal decoder returns `none` on every valid output.
+
+Efficient extraction also needs the cost of extraction together with replay and simulation of the
+restoration oracle. `Verifier.srKnowledgeSoundnessWithResources` supplies the first part as an
+operation count: one extractor for every budget, the run of a named measured program, with a cost
+bound that may depend on the number of counted prover queries and on the statement. It bounds
+neither replay nor running time. The
+[resource contract](#state-restoration-resource-contract) states what it charges. The former
+fixed-round wrapper, which it replaces, is recorded there as historical.
+
 **Special and coordinate-wise special soundness.** FMN24 requires polynomial-time extraction from a
 tree and derives a knowledge extractor with an expected number of prover executions;
 [FMN24](../kb/papers/FMN24.md) records the source numbering and the
@@ -141,7 +168,7 @@ complete-execution work below; see the roadmap.
 
 `knowledgeSoundnessWithResources` in `ArkLib/OracleReduction/Security/Resources.lean` packages
 the existing game for a named `E` with a named `MeasuredProgram` `P` and budget `B : Kind → ℕ`.
-The program contains its view, instructions, deterministic handlers and charges; these are not
+The program contains its view, instructions, deterministic answers and charges; these are not
 separate arguments to the security contract. Public count contracts require `[Finite Kind]`.
 For an uncharged `view` from the extractor's inputs `x` to the program's view `v`, the current
 obligations are schematically
@@ -152,19 +179,21 @@ knowledgeSoundnessWith(init, impl, relIn, relOut, verifier, E, κ)
 P.CostAtMost B                   (all views, all permitted response paths).
 ```
 
-`P.run` constructs `P.view x` and uses deterministic `Id` handlers. The legacy contract takes
+`P.run` constructs `P.view x` and answers each operation with `answer`. The legacy contract takes
 one budget at fixed parameters, uniformly over its views; a representation-size-dependent budget
-is not part of that API. The native state-restoration wrapper instead allows a family
-`messageBound challengeBound : Input → Kind → ℕ`. Those state separate bounds for each
+is not part of that API. The former native state-restoration wrapper, now
+[historical](#state-restoration-resource-contract), instead allowed a family
+`messageBound challengeBound : Input → Kind → ℕ`. Those stated separate bounds for each
 statement and role, with no growth-rate or uniform implementation claim. A dependent
-specification can certify responses, as FRI's does. Representation choices, the view, handlers,
+specification can certify responses, as FRI's does. Representation choices, the view, answers,
 charges and budget remain inspectable through the named program. Its output equality connects it
 to the same `E` as the game theorem; it is not a backend execution-cost bound or a uniform-code
 proof.
 
 The legacy measured contract has the following API scope:
 
-- **Deterministic handlers.** Handlers have type `QueryImpl (spec v) Id`.
+- **Deterministic answers.** Each answer `answer v o` has type `spec v o`. `queryImpl v` gives
+  the same answers as a `QueryImpl (spec v) Id`.
   `RealizesExtractor` identifies the extractor's monadic run with `pure` of the measured result;
   ambient `oSpec` queries are outside this contract.
 - **Uniform budget.** One budget bounds every view at fixed protocol parameters. The legacy
@@ -212,10 +241,10 @@ algebraic substitution identity alone does not price a handler or establish its 
 
 This is the authoritative accounting boundary for the current E2 certificates. Each named
 program's bound covers **all views and all completed instruction paths permitted by its
-specification**, not just views reached in a successful game or the chosen handler's path.
+specification**, not just views reached in a successful game or the path that the answers select.
 Only declared instruction charges are counted. The **common E2 exclusions** are:
 
-- constructing and evaluating input views, and evaluating handlers beyond their declared charges;
+- constructing and evaluating input views, and evaluating answers beyond their declared charges;
 - uninstrumented pure Lean computation, including control flow, allocation, copying, storage and
   index/address arithmetic between charged instructions;
 - representation, input-decoding and field bit costs beyond the declared interface charges.
@@ -231,8 +260,16 @@ merely because the security game mentions it.
 | Certificate | Proven connection and bound | Additional exclusions beyond the common E2 boundary |
 |---|---|---|
 | Legacy `knowledgeSoundnessWithResources`, instantiated by FRI | The named game extractor equals the deterministic measured run, with its finite natural-vector budget | Retained-history/challenge reconstruction from the statement/transcript, and other input preparation performed in the view |
-| Native measured stages and `programAlong` | Each selected stage map is realized; backward path composition returns `extractWitness` and sums the stage budgets | Choosing or constructing programs from prefixes or paths, intermediate witness sizes, carrier conversions, acquiring the path and replay |
-| Native state-restoration resource theorem | The original probability theorem, all-witness game-return identity and role-specific count stated below | The native stage exclusions, statement-family code generation and restoration-oracle replay/simulation |
+| Native measured stages and `programAlong` | see the note below the table | see there |
+| Former state-restoration resource theorem | historical; see the contract below | see there |
+| Native `nonAdaptiveKnowledgeSoundnessWithResources` from round-by-round knowledge | The classical probability theorem for the named straight-line extractor, the identity between the extractor and the run of the decoder program followed by `programAlong`, and the decoding budget plus the stage bounds along the transcript | The native stage exclusions, the output decoder `D` of the game and the verifier's run |
+| Native `srKnowledgeSoundnessWithResources` from round-by-round knowledge | The state-restoration probability theorem at every query budget for `F.srExtractor decode`, the identity between it and the run of `srProgram`, and the decoding bound plus the stage bounds along the path, uniformly over the path | The native stage exclusions, the payload reader, `readWitness`, the completion of the view and the game's run |
+| Native Fiat–Shamir `knowledgeSoundnessWithResources` from round-by-round knowledge | The NARG probability theorem at every query budget for `E.toNARG`, the identity between it and the run of `FiatShamir.extractorProgram`, and `k • readCost` for the challenge reads plus the state-restoration budget | The native stage exclusions, the decoder `D`, the search for each log entry and the game's run |
+
+**Native measured stages and `programAlong`.** Each selected stage map is realized. Backward path
+composition returns `KnowledgeStateFunction.extractAlong` and sums the stage budgets. Beyond the
+common E2 boundary, these native stage exclusions apply: choosing or constructing programs from
+prefixes or paths, intermediate witness sizes, carrier conversions, acquiring the path and replay.
 
 These are selected-operation certificates, not polynomial-time bounds. In particular,
 `pure (f input)` has zero query cost independently of the computation of `f`; positive query
@@ -247,28 +284,92 @@ is independent of the proposed execution backend and family-level claims.
 
 ### State-restoration resource contract
 
-`MeasuredKnowledgeCertificate.stateRestoration_oracle_knowledge_soundness_nonuniform` in
-`Interaction/Oracle/Security/StateRestorationResources.lean` keeps the original game and extractor.
-For each allowed statement `z` and every supplied completed path, it also proves:
+**Historical.** This contract described the fixed-round state-restoration game, which was removed
+on 2026-12-12. Its last version is pinned at [`Budget.lean` at `3470fb8379`][sr-budget]. There,
+`MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform` kept the
+original game and extractor. For every input and completed transcript, it also proved:
 
-- for **every** terminal witness, running the composed program on its `terminalWitness`-converted
-  input returns exactly the game's `extractInputWitness`;
-- the composed program satisfies `CostAtMost (r • (messageBound z + challengeBound z))`, where
-  `r = rounds.length`. This covers every view and permitted instruction path of that program.
+- for **every** adversary witness, running the composed stage program on the witness converted by
+  `readWitness` returned exactly the extracted input witness;
+- the composed program cost at most the protocol budget on every execution path. The budget was
+  built from the per-statement bounds `rootBound`, `messageBound`, `challengeBound` and
+  `leafBound`: at most the leaf bound, plus `k` times the message and challenge bounds, plus the
+  root bound.
 
-`MeasuredStages.ProtocolBudgetAtMost` supplies separate message/challenge bounds uniformly over
-the prefixes at fixed `z`. `run_programAlong_terminalWitness` is the return-identity bridge.
-`length_executionPath_protocol` proves two nodes per round, and
-`MeasuredStages.BudgetAtMost.protocolBudgetAtMost` turns one common stage bound into equal message
-and challenge bounds. The two-round acceptance fixture obtains its tight count two from one
-charged message stage and one zero-charge challenge stage per round. `_nonuniform` refers to the
-round-error schedule. Statement-indexed bounds assert neither a growth rate nor one uniform
-executable implementation.
+The theorem did not charge `readWitness`.
+`stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut` also charged a program
+`readOutProgram` that realized `readWitness`. `_nonuniform` referred to the round-error schedule.
+Statement-indexed bounds asserted neither a growth rate nor one uniform executable implementation.
 
-Native contracts and path composition are implemented on `main` and validated by
-acceptance fixtures; no production protocol yet instantiates the native measured certificate.
-The [native composition priorities](05-roadmap.md#native-resource-composition) own the remaining
+[sr-budget]: https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLib/Interactive/Security/StateRestoration/Budget.lean
+
+**Current tree version.** `Security/StateRestoration/Measured.lean` defines the tree version for
+`srGame`. An `SRExtractor.Program` gives a measured program at each statement, path and completed
+view, on the converted output witness and both query logs. The predicate
+`Verifier.srKnowledgeSoundnessWithResources` asks for three things:
+
+- the extractor `E` meets `srKnowledgeSoundnessWith` at every query budget `Q`, with error
+  `error Q`;
+- `E` returns the run of the program on every input (`SRExtractor.RealizedBy`);
+- every completed path of the program costs at most `budget n stmt` on an input whose prover log
+  has `n` counted queries (`MeasuredProgram.CostWithin`).
+
+The cost type `ω` is a parameter: PolyFun's cost language and a change of cost model
+(`MeasuredProgram.mapCost`) instantiate it. `srGame_countedQueries_le` shows that the prover log of
+every supported outcome of a `Q`-bounded prover has at most `Q` counted queries. With it, for a
+budget monotone in the number of counted queries, `charge_le` bounds the cost by `budget Q stmt`
+on the game's outcomes.
+
+`Security/StateRestoration/MeasuredOfRoundByRound.lean` proves the predicate from a measured
+knowledge state function `M`:
+`Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` names the program
+`M.srProgram decodeProgram`, which decodes and then runs `MeasuredStages.programAlong` along the
+completed view. The budget is `decodeBound stmt + (leafBound + moves • stepBound + rootBound)`,
+where `moves` bounds the number of moves on every path. The budget does not grow with `Q`,
+because the program reads no query log. The error is the one of
+`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`, and the `_uniform` form bounds it by
+`(Q + k) * e`.
+
+`FiatShamir/MeasuredKnowledgeSoundness.lean` carries the predicate through the compiler.
+`FiatShamir.extractorProgram` reads the completed view from the verifier log with one read per
+challenge node, at `readCost` each, and then runs the state-restoration program.
+`Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr` concludes
+`NARG.Verifier.knowledgeSoundnessWithResources`
+(`NonInteractive/MeasuredSecurity.lean`) for `E.toNARG` with the same error and the budget
+`k • readCost + budget n stmt`, where `k` bounds the challenge nodes on every path. It assumes
+that `budget` is monotone in `n` and nonnegative at `n = 0`, and that `0 ≤ readCost`. The answer
+to a read is the log's entry, found without charge. The per-entry charge therefore counts reads, not
+the search for an entry. The corollary
+`Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` combines both
+steps. [D23](interaction-rebuild/D23-resource-indexed-security.md) records the design.
+
+**Current straight-line extraction.** For straight-line extraction outside state restoration,
+`Security/Implications/MeasuredKnowledgeSoundness.lean` is the current measured result:
+`MeasuredKnowledgeStateFunction.straightLineProgram` and
+`Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing` bound the stage
+programs by one common step bound per move. The resource predicates they conclude,
+`Verifier.nonAdaptiveKnowledgeSoundnessWithResources` and
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`, are defined in
+[`Interactive/Security/MeasuredKnowledgeSoundness.lean`][measured-ks]; the stage programs are in
+[`Interactive/Security/RoundByRound/MeasuredExtraction.lean`][measured-stages].
+
+[measured-ks]: ../../ArkLib/Interactive/Security/MeasuredKnowledgeSoundness.lean
+[measured-stages]: ../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean
+
+Native contracts and path composition are implemented on `main` and validated by acceptance
+fixtures. FRI is a concrete client: [`Fri/MeasuredKnowledge.lean`][fri-measured] defines
+`Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that the composed
+program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cost by
+`extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`).
+[`Fri/MeasuredKnowledgeSoundness.lean`][fri-measured-ks] proves end-to-end measured knowledge
+soundness of FRI with that program and budget (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`).
+What remains open is to instantiate the measured state-restoration and Fiat–Shamir theorems for
+FRI. The
+[native composition priorities](05-roadmap.md#native-resource-composition) own the remaining
 client and resource-closure obligations.
+
+[fri-measured]: ../../ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean
+[fri-measured-ks]: ../../ArkLib/ProofSystem/Fri/MeasuredKnowledgeSoundness.lean
 
 ## Complete execution
 
@@ -286,32 +387,33 @@ from a proved correspondence to a standard machine, which neither route supplies
 ## API placement and erasure
 
 A measured program is independent of any game: it contains an input view, a charged instruction
-program, deterministic handlers, and charges. Each security layer supplies its resource contract
-for that layer's extractor shape. The generic core lives in
-`VCVio.OracleComp.QueryTracking.MeasuredProgram`, which imports no game. The legacy game conjunctions
-and their erasure lemmas live in `ArkLib/OracleReduction/Security/Resources.lean`. The FRI
+program, deterministic answers, and charges. Each security layer supplies its resource contract
+for that layer's extractor shape. PolyFun owns the game-independent programs in
+`PolyFun.PFunctor.Free.Cost.Measured`. VCVio supplies the oracle-cost lemmas in
+`VCVio.OracleComp.QueryTracking.MeasuredProgram`. The legacy game conjunctions and erasure lemmas
+live in `ArkLib/OracleReduction/Security/Resources.lean`. The FRI
 certificate lives in `ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean`; the Toy decoding
 certificate remains proposed. Interaction-layer games consume the same measured programs through
-their own adapter: `ArkLib/Interaction/Oracle/Security/KnowledgeResources.lean` defines
-`RoundExtractor.MeasuredStages` and `MeasuredKnowledgeCertificate`, and
-`StateRestorationResources.lean` supplies the
-[state-restoration resource contract](#state-restoration-resource-contract). Native path
-composition lives in
-[`KnowledgeResources/Composition.lean`](../../ArkLib/Interaction/Oracle/Security/KnowledgeResources/Composition.lean):
-`MeasuredStages.programAlong` returns a budgeted program for the same `extractWitness` on each
-typed path and terminal witness. Its accounting boundary and the role/depth bounds are stated
-above, rather than being additional execution-time guarantees.
+their own adapter: `ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean` defines
+`KnowledgeStateFunction.MeasuredStages` and `MeasuredKnowledgeStateFunction`. The
+[state-restoration resource contract](#state-restoration-resource-contract) records the former
+fixed-round version as historical and its tree version in
+`Interactive/Security/StateRestoration/Measured.lean`.
+`MeasuredStages.programAlong` in `MeasuredExtraction.lean` returns a budgeted program for the
+same `KnowledgeStateFunction.extractAlong` on each completed transcript and output witness. Its
+accounting boundary is stated above, rather than being an additional execution-time guarantee.
+The former role/depth bounds are historical.
 
-CompPoly owns polynomial algorithms and their generic semantic and size facts. VCVio owns generic
-cost instrumentation, measured programs and their composition. ArkLib currently hosts arithmetic
-instrumentation adapters under `ArkLib/ToCompPoly/Univariate/` and owns the protocol-specific
+CompPoly owns polynomial algorithms and their generic semantic and size facts. PolyFun owns
+measured programs and their composition. VCVio supplies oracle-cost instrumentation. ArkLib
+hosts arithmetic instrumentation adapters under `ArkLib/ToCompPoly/Univariate/` and owns the protocol-specific
 extraction/game connections. Extract shared cross-library adapters into an appropriate owner when
 a demonstrated API need calls for them; their current location is not a permanent ownership rule.
 The deeper execution backend proposed for PolyFun remains later work; these operation profiles
 do not establish its adequacy or a full running-time bound.
 
 The measured security contract retains `E`, the named `MeasuredProgram` `P`, and `B` as parameters.
-The view, handlers and charges remain public fields of `P`. The realized
+The view, answers and charges remain public fields of `P`. The realized
 contract of the execution-backend chapter additionally retains `Q`, `bd`, the response contract and
 `T`. Its evidence contains the actual implementing code/realization and its semantic and run-bound
 proofs. Operational code must be executable; a proof using classical reasoning is compatible with
@@ -357,8 +459,23 @@ compiled CompPoly evaluation follows the separate Horner dispatch; equality of v
 transfer either cost profile. Compiled fixtures exercise outputs and recorded counters, not a
 proved bound on host runtime.
 
-Likewise, `Raw.trim` in `CompPoly.Univariate.Raw.Core` uses `lastNonzero` (`findIdxRev?`) followed
-by a prefix `extract`. The measured
+Compiled calls to CompPoly's `Raw.mulRaw` use `Raw.mulRawFast` through the `@[csimp]` lemma
+`mulRaw_eq_mulRawFast`.
+[`Arithmetic.mulRaw`](../../ArkLib/ToCompPoly/Univariate/ArithmeticPolynomial.lean)
+is written to request the same additions and multiplications as that loop, in the same order and
+from the same initial accumulator. No theorem relates the two programs. The proof certifies only
+equality of the output arrays, including padding. On five small shapes, the
+[acceptance module](../../ArkLibTest/ToCompPoly/Univariate/Arithmetic.lean) checks the sums that
+`Raw.mulRawFast` computes and the operations that `Arithmetic.mulRaw` requests against one list of
+terms per shape. It also checks that the compiler replaces
+`Raw.mulRaw` with `Raw.mulRawFast`. It does not inspect the code that the compiler generates. The
+[exact profile](../../ArkLib/ToCompPoly/Univariate/ArithmeticConvolutionCost.lean)
+counts the measured program's requests: one addition, one multiplication and two reads per
+pair of stored coefficients. Metadata counts a tick per term, a tick per output position and
+one terminal tick. Canonical multiplication also charges the final trim.
+
+CompPoly's `Raw.trim` in `CompPoly.Univariate.Raw.Core` uses `lastNonzero` (`findIdxRev?`)
+followed by a prefix `extract`. The measured
 [`Arithmetic.trimRaw`](../../ArkLib/ToCompPoly/Univariate/ArithmeticPolynomial.lean) recursively
 reads, tests and pops trailing coefficients; its
 [profile bounds](../../ArkLib/ToCompPoly/Univariate/ArithmeticPolynomialCost.lean) certify that
@@ -377,6 +494,28 @@ apply to every retained history, including early rejection.
 `ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean` packages these theorems without
 changing the extraction algorithm or its soundness error.
 
+Final witness reconstruction runs the
+[`interpolateNodal` routine](../../ArkLib/ToCompPoly/Univariate/ArithmeticNodalInterpolation.lean).
+It builds one nodal polynomial, then divides it synthetically by each linear factor and evaluates
+the quotient at that node by Horner's method. Below four nodes it calls the Lagrange-basis
+`interpolate`, which is cheaper there. Both branches return the same value, and its budget
+`nodalInterpolationProfileBound` is at most `interpolationProfileBound` in every coordinate.
+
+The
+[`extractorNodalProfileBound` budget](../../ArkLib/ProofSystem/Fri/Spec/Extraction/FullCost.lean)
+charges final interpolation by the nodal method, quadratically in the number of final nodes.
+`extractorProfileBound` charges it at the cubic Lagrange-basis cost. The two budgets share their
+initialization and scan terms, and `extractorNodalProfileBound` is at most `extractorProfileBound`
+in every coordinate. Take eight binary folds, terminal degree bound one and a domain of size
+`2^9`. Then `D = 256`, the rate is `1/2`, and the addition budgets are:
+
+| Stage | Lagrange-basis budget | Nodal budget |
+| --- | ---: | ---: |
+| Final interpolation | 17,169,152 | 327,936 |
+| Complete extractor | 17,267,968 | 426,752 |
+
+The FRI acceptance tests check these four values.
+
 Write `N = 2^n`, `r = k+1`, `b_i = 2^(s_i)`, and `D = (∏ b_i)d`. Existing bounds include
 
 ```text
@@ -385,11 +524,22 @@ inversions ≤ 1 + N Σ_i b_i(b_i − 1) + D(D − 1)
 add/sub, mul, eq ≤ fieldBudget n s d                  each listed category.
 ```
 
-Other coordinates, including explicit metadata ticks and local coefficient/cache accesses, have
-their existing `extractorProfileBound`. This is not a full machine-operation count. The [scope table](#proof-and-accounting-boundary)
-applies; in particular arbitrary retained domain/word functions need their own implementation
-costs. The [FRI audit](../kb/audits/fri-soundness.md#extraction-correctness-and-operation-profile)
-specializes this boundary.
+The `extractorProfileBound` vector also covers metadata ticks and reads of coefficients and
+caches. Under `D ≤ N`, the
+[domain-size envelope](../../ArkLib/ProofSystem/Fri/Spec/Extraction/DomainCost.lean) theorem
+`extractorProfileBound_le_domainEnvelope` bounds each coordinate of that vector by an explicit
+polynomial in `N` of degree at most four. The same polynomials bound `extractorNodalProfileBound`.
+The degree-four terms come from the scan. Each of its `N` positions may interpolate over a
+folding block of up to `N` nodes at cubic cost. The polynomials cover every schedule at once,
+so for a fixed schedule they can be far from tight. In the example above with `N = 2^9`, the
+addition envelope is 688,402,989,056, against 17,267,968 for `extractorProfileBound`.
+
+The budget charges only the declared instructions. View construction, handler work beyond each
+instruction's price, and local computation stay outside the budget. Retained domain and word
+functions therefore need their own implementation costs. The
+[accounting boundary](#proof-and-accounting-boundary) and the
+[FRI audit](../kb/audits/fri-soundness.md#extraction-correctness-and-operation-profile) give the
+full scope.
 
 ## Toy IOP integration
 
@@ -429,7 +579,7 @@ derive its actual constants and degree from the measured implementation. Do not 
 `O(enc_C + ecor_C)` performance for a different decoder without matching its cost conventions.
 
 The Toy round-by-round extractor is currently the legacy `Extractor.RoundByRound`, whereas
-`MeasuredStages.programAlong` consumes interaction-layer `RoundExtractor` maps. Before using that
+`MeasuredStages.programAlong` consumes the maps of an interaction-layer `KnowledgeStateFunction`. Before using that
 composition theorem, add a legacy stage-resource contract or port the Toy client to the native
 layer with a proved correspondence of the games and extractors. Neither prerequisite is supplied
 by the generic measured-program core.

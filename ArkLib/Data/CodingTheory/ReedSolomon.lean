@@ -2,7 +2,7 @@
 Copyright (c) 2024 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao, Katerina Hristova, František Silváši, Julian Sutherland, Ilia Vlasov,
-Mirco Richter, Chung Thai Nguyen, Aristotle (Harmonic)
+  Mirco Richter, Chung Thai Nguyen
 -/
 module
 
@@ -27,6 +27,8 @@ public import Mathlib.Basic.NNReal.Basic -- for instFloorSemiring of ℝ≥0
 * [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
     with Super-Fast Verification*][ACFY24]
 * [Guruswami, V., Rudra, A., Sudan M., *Essential Coding Theory*, online copy][GRS25]
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

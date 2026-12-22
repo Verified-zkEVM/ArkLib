@@ -131,7 +131,7 @@ theorem traceHeadVerifier_coordinateWiseSpecialSoundWith_msgShort
     (pp : PublicParamsD (powTwoCyclotomic (R := ZMod q) α)
       innerRows (2 ^ m) messageDigits outerRows (2 ^ r) innerDigits dRows)
     (base : ZMod q) (βSq γ bound msgBound : ℕ) :
-    Verifier.coordinateWiseSpecialSoundWith init impl CWSSStructure.ofIsEmpty
+    Verifier.coordinateWiseSpecialSoundWith init impl BlockCWSSStructure.ofIsEmpty
       (relScalarEvalMsgShort α κ hk h2 pp base βSq γ bound msgBound)
       (relPolyEvalMsgShort (powTwoCyclotomic (R := ZMod q) α) pp base βSq γ bound msgBound)
       (traceHeadVerifier (oSpec := oSpec) α κ hk) (traceHeadExtractor α κ) :=

@@ -8,6 +8,7 @@ module
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.Chebyshev
 public import Mathlib.Basic.Real.Basic
+public import Mathlib.Data.Nat.Cast.Order.Field
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.NormNum
 public import Mathlib.Tactic.Positivity
@@ -17,15 +18,27 @@ public import Mathlib.Tactic.Ring
 /-!
 # Pairwise-intersection incidence bound
 
-A finite family of sets, each with at least `A` elements and with pairwise intersections of
-cardinality at most `D`, satisfies
+Let the ambient type have `n` elements.
+Take a finite family of sets, each with at least `A` elements.
+Assume pairwise intersections have at most `D` elements.
+Then the family has `|T|` members with `|T| * (A² - nD) ≤ n * (A - D)`, subtracting in `ℕ`.
 
-`|T| * (A² - nD) ≤ n * (A - D)`
+The proof is the elementary Cauchy–Schwarz count.
+It comes from the Reed–Solomon weighted Johnson development at commit
+`a5aa2677fee4e3a79d6bb05136631cce4a08587d`.
+It has no field, polynomial, or geometric hypotheses.
 
-when the ambient type has `n` elements, with subtraction truncated in `ℕ`. The proof is the
-elementary Cauchy--Schwarz count extracted from the Reed--Solomon weighted Johnson development at
-commit `a5aa2677fee4e3a79d6bb05136631cce4a08587d`. It has no field, polynomial, or geometric
-hypotheses.
+A second statement counts a family whose members share labels.
+Sets with distinct labels meet in at most `D` elements, and each label has at most `M` members.
+The family then has at most `⌊n (A - D) / (A² - nD)⌋ · M` members.
+The real-valued form without the floor follows.
+
+## Main statements
+
+* `Finset.card_mul_sq_sub_card_mul_le_of_inter_card_le`: the division-free Johnson count.
+* `Finset.card_le_div_mul_of_fiber_card_le_of_inter_card_le`: the Johnson count for labelled
+  members, with the floor of the Johnson factor.
+* `Finset.card_le_of_fiber_card_le_of_inter_card_le`: the same count in real arithmetic.
 -/
 
 @[expose] public section
@@ -221,5 +234,74 @@ theorem card_mul_sq_sub_card_mul_le_of_inter_card_le
       (Fintype.card ι : ℝ) * (A - D : ℕ) by
     rw [hcastDen, hcastGap]
     simpa [L, n] using hreal)
+
+/-- A Johnson count for a family whose members are grouped by a label, with the floor of the
+Johnson factor.
+
+Let `n` be the size of the ambient type and assume `n D < A²`.
+Each member `c ∈ C` has a set `S c` of at least `A` elements.
+Members with distinct labels have sets meeting in at most `D` elements.
+Each label is shared by at most `M` members.
+Then `C` has at most `⌊n (A - D) / (A² - n D)⌋ · M` members.
+The division and the subtractions are in `ℕ`, so the quotient is the floor.
+If `A < D`, no set of `A` elements exists in the ambient type and `C` is empty. -/
+theorem card_le_div_mul_of_fiber_card_le_of_inter_card_le {α β ι : Type*} [DecidableEq β]
+    [Fintype ι] [DecidableEq ι] (C : Finset α) (π : α → β) (S : α → Finset ι) {A D M : ℕ}
+    (hden : Fintype.card ι * D < A * A) (hclose : ∀ c ∈ C, A ≤ (S c).card)
+    (hpair : ∀ c ∈ C, ∀ c' ∈ C, π c ≠ π c' → (S c ∩ S c').card ≤ D)
+    (hfiber : ∀ c ∈ C, (C.filter fun c' ↦ π c' = π c).card ≤ M) :
+    C.card ≤ Fintype.card ι * (A - D) / (A * A - Fintype.card ι * D) * M := by
+  rcases C.eq_empty_or_nonempty with rfl | ⟨c₀, -⟩
+  · simp
+  have : Nonempty α := ⟨c₀⟩
+  -- Each label class has at most `M` members.
+  set T := C.image π
+  have hCT : C.card ≤ M * T.card := card_le_mul_card_image C M fun p hp ↦ by
+    obtain ⟨c, hc, rfl⟩ := mem_image.mp hp
+    exact hfiber c hc
+  -- One representative per label gives a family with small pairwise intersections.
+  have hrep : ∀ p ∈ T, ∃ c ∈ C, π c = p := fun p hp ↦ mem_image.mp hp
+  choose! rep hrepC hrepπ using hrep
+  have hJ := card_mul_sq_sub_card_mul_le_of_inter_card_le T (S ∘ rep) A D
+    (fun p hp ↦ hclose _ (hrepC p hp)) fun p hp p' hp' hne ↦
+      hpair _ (hrepC p hp) _ (hrepC p' hp') (by rwa [hrepπ p hp, hrepπ p' hp'])
+  -- The number of labels is a natural number, so it is at most the floor.
+  have hT : T.card ≤ Fintype.card ι * (A - D) / (A * A - Fintype.card ι * D) :=
+    (Nat.le_div_iff_mul_le (Nat.sub_pos_of_lt hden)).mpr hJ
+  calc C.card ≤ M * T.card := hCT
+    _ ≤ M * (Fintype.card ι * (A - D) / (A * A - Fintype.card ι * D)) :=
+        Nat.mul_le_mul_left M hT
+    _ = _ := Nat.mul_comm _ _
+
+/-- A Johnson count for a family whose members are grouped by a label.
+
+Let `n` be the size of the ambient type and assume `D ≤ A` and `n D < A²`.
+
+Each member `c ∈ C` has a set `S c` of at least `A` elements.
+
+Members with distinct labels have sets meeting in at most `D` elements.
+
+Each label is shared by at most `M` members.
+
+Then `C` has at most `n (A - D) / (A² - n D) · M` members, in real arithmetic.
+`Finset.card_le_div_mul_of_fiber_card_le_of_inter_card_le` gives the stronger bound with the floor
+of the Johnson factor. -/
+theorem card_le_of_fiber_card_le_of_inter_card_le {α β ι : Type*} [DecidableEq β] [Fintype ι]
+    [DecidableEq ι] (C : Finset α) (π : α → β) (S : α → Finset ι) {A D M : ℕ} (hDA : D ≤ A)
+    (hden : Fintype.card ι * D < A * A) (hclose : ∀ c ∈ C, A ≤ (S c).card)
+    (hpair : ∀ c ∈ C, ∀ c' ∈ C, π c ≠ π c' → (S c ∩ S c').card ≤ D)
+    (hfiber : ∀ c ∈ C, (C.filter fun c' ↦ π c' = π c).card ≤ M) :
+    (C.card : ℝ) ≤ Fintype.card ι * ((A : ℝ) - D) / ((A : ℝ) * A - Fintype.card ι * D) * M := by
+  have h := card_le_div_mul_of_fiber_card_le_of_inter_card_le C π S hden hclose hpair hfiber
+  have hcast : ((Fintype.card ι * (A - D) : ℕ) : ℝ) / ((A * A - Fintype.card ι * D : ℕ) : ℝ) =
+      Fintype.card ι * ((A : ℝ) - D) / ((A : ℝ) * A - Fintype.card ι * D) := by
+    push_cast [Nat.cast_sub hden.le, Nat.cast_sub hDA]
+    rfl
+  calc (C.card : ℝ)
+      ≤ ((Fintype.card ι * (A - D) / (A * A - Fintype.card ι * D) : ℕ) : ℝ) * M := by
+        exact_mod_cast h
+    _ ≤ _ := by
+        rw [← hcast]
+        exact mul_le_mul_of_nonneg_right Nat.cast_div_le (Nat.cast_nonneg M)
 
 end Finset

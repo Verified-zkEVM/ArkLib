@@ -161,9 +161,9 @@ theorem eval_coordinateWiseSpecialSoundWithEscape (init : ProbComp σ)
     (pp : Hachi.PublicParamsD 𝓜(q, α) innerRows (2 ^ m) messageDigits outerRows (2 ^ r)
       innerDigits dRows) :
     Verifier.coordinateWiseSpecialSoundWithEscape init impl
-      (CWSSStructure.ofIsEmpty.append
+      (BlockCWSSStructure.ofIsEmpty.append
         (foldStructure (CarrierCom := CarrierCom 𝓜(q, α) dRows)
-          (C := ShortChallenge 𝓜(q, α) ω) (r := r)))
+          (C := ShortChallenge 𝓜(q, α) ω) (r := r)).toBlock)
       ((bridgePackage (oSpec := oSpec) 𝓜(q, α) init impl pp (b : ZMod q)
             (quadEvalBetaSq γ b zDigits ((𝓜(q, α)).φ.natDegree) m messageDigits) γ (2 * ω) ▷
           quadEvalPackage init impl hq5 hκ pp).esc)

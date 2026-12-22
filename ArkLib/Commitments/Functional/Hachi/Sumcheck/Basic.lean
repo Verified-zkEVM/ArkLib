@@ -20,19 +20,14 @@ the batched-constraint encoding of `ZeroCheck/Constraints.lean` (the sumcheck po
 
 ## Relation to `ArkLib/ProofSystem/Sumcheck`
 
-This folder is a self-contained round layer, deliberately not built on either generic
-sumcheck in `ProofSystem/Sumcheck/`. The abort convention is shared: Hachi's `roundVerifier`
-(see `Sumcheck/Rounds.lean`) and the structured (witness-mode) round
-(`Structured/SingleRound.lean`'s `roundOracleVerifier`) both return `failure` on a failed round
-check. The layers differ elsewhere:
+Hachi implements its own sumcheck rounds. Its `roundVerifier` in `Sumcheck/Rounds.lean`
+returns `failure` when a round check fails. Binary Basefold's structured sumcheck also
+rejects at the round check in `Steps/Fold/Protocol.lean`.
 
-* the wire object differs (`CPolynomial.degreeLE` here, the Mathlib subtype `L⦃≤ d⦄[X]`
-  there), as does the shape: Hachi sends the *pair* `(gᵢ⁽⁰⁾, gᵢ⁽ᵅ⁾)` under one shared
-  challenge, and its verifier is a plain `Verifier` (the round polynomials go in the clear),
-  not an `OracleVerifier`;
-* neither generic mode carries a coordinate-wise special-soundness proof to inherit (the
-  structured round's knowledge soundness is round-by-round, as instantiated in
-  `ProofSystem/Binius/BinaryBasefold/Steps/Fold.lean`).
+Hachi sends the pair of `CPolynomial.degreeLE` round polynomials `(gᵢ⁽⁰⁾, gᵢ⁽ᵅ⁾)` in the
+clear and uses one shared challenge. Its `Verifier` has a coordinate-wise special-soundness
+proof. Binary Basefold's `OracleVerifier` queries a single Mathlib polynomial of type
+`L⦃≤ d⦄[X]`, and `Steps/Fold.lean` proves round-by-round knowledge soundness.
 
 ## Folder structure
 

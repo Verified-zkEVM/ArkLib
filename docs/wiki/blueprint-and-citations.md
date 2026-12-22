@@ -99,19 +99,27 @@ build. Rendering or declaration failures block the build check on PRs and merge 
 The renderer installs `leanblueprint` with pip inside the TeX Live container, where the
 runner's uv is not available. It is the only CI step that does not run Python through uv.
 
-On trusted main pushes, the pinned
-[`leanprover-community/docgen-action`](https://github.com/leanprover-community/docgen-action)
-generates API documentation from that same Lean build in `docbuild/`, rewriting its lakefile
-with an equivalent template that requires ArkLib by path and doc-gen4 at the toolchain's tag.
-A following step adds `ArkLibBlueprint:docs`, since the action selects only default-target API
-facets. The local preview builds `ArkLib:docs` then `ArkLibBlueprint:docs` sequentially for the
-same coverage; both facets update shared indexes.
+On trusted main pushes and manual runs, a separate `docs` job starts after `build`, restores the
+Lean build that `build` saved, and generates API documentation in `docbuild/`. It builds
+`ArkLib:docs` then `ArkLibBlueprint:docs` one after the other, as the local preview does; both
+facets update shared indexes. The required `build` check does not wait for it. A cache keeps doc-gen4's own
+package builds together with its documentation database and module markers, and rolls forward
+with each run. Relinking doc-gen4 makes every module's documentation stale, Mathlib's included.
+Runners come on two filesystems that list directories in different orders, and doc-gen4's
+UnicodeBasic dependency links its C library in listing order, so the cache key includes the
+filesystem UUID and each filesystem keeps its own cache. With the cache, a push regenerates
+documentation only for the modules it changed and their dependents. HTML is not cached and is
+rendered fresh on every run.
 
-The read-only build assembles the rendered blueprint and API pages under `home_page/` and
+The read-only `docs` job assembles the rendered blueprint and API pages under `home_page/` and
 uploads the site. A separate Pages-privileged job deploys it only after a successful main push.
 PR-head jobs receive neither Pages nor OIDC write permission.
 
 ### Blueprint LaTeX gotchas
+
+Keep custom statement environments that carry Lean declarations in the web blueprint's
+`thms` list. The Lean links are generated for those environments through the dependency graph.
+Use one primary label per statement so its HTML anchor resolves directly.
 
 These break the PDF build (and therefore the whole publish workflow):
 

@@ -39,7 +39,7 @@ open OracleSpec OracleComp PFunctor
 -/
 @[inline, reducible]
 def Statement.Lens (OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut : Type) :=
-  PFunctor.Lens (OuterStmtIn X^ OuterStmtOut) (InnerStmtIn X^ InnerStmtOut)
+  PFunctor.Lens (monomial OuterStmtIn OuterStmtOut) (monomial InnerStmtIn InnerStmtOut)
 
 namespace Statement.Lens
 
@@ -196,8 +196,8 @@ end OracleStatement.ExecutableLens
 @[inline, reducible]
 def Witness.Lens
     (OuterStmtIn InnerStmtOut OuterWitIn OuterWitOut InnerWitIn InnerWitOut : Type) :=
-  PFunctor.Lens ((OuterStmtIn × OuterWitIn) X^ OuterWitOut)
-    (InnerWitIn X^ (InnerStmtOut × InnerWitOut))
+  PFunctor.Lens (monomial (OuterStmtIn × OuterWitIn) OuterWitOut)
+    (monomial InnerWitIn (InnerStmtOut × InnerWitOut))
 
 namespace Witness.Lens
 
@@ -347,7 +347,8 @@ and requires in addition the outer input statement.
 -/
 @[inline, reducible]
 def Witness.InvLens (OuterStmtIn OuterWitIn OuterWitOut InnerWitIn InnerWitOut : Type) :=
-  PFunctor.Lens ((OuterStmtIn × OuterWitOut) X^ OuterWitIn) (InnerWitOut X^ InnerWitIn)
+  PFunctor.Lens (monomial (OuterStmtIn × OuterWitOut) OuterWitIn)
+    (monomial InnerWitOut InnerWitIn)
 
 namespace Witness.InvLens
 

@@ -565,7 +565,7 @@ theorem nestedZeroCheck_coordinateWiseSpecialSoundWithEscape
     (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig))
     (φF : ZMod q →+* F) (b : ℕ) :
     Verifier.coordinateWiseSpecialSoundWithEscape init impl
-      (nestedZeroCheckStructure F m₀ m₁)
+      (nestedZeroCheckStructure F m₀ m₁).toBlock
       (nestedZeroCheckEsc Φ m₀ m₁ bound bDig K φF b)
       (relBatched Φ m₀ m₁ bound bDig K φF b)
       (relNestedZeroCheck Φ m₀ m₁ bound bDig K φF b)
@@ -574,6 +574,7 @@ theorem nestedZeroCheck_coordinateWiseSpecialSoundWithEscape
       (nestedZeroCheckExtractor (Φ := Φ) (n := n) (μ := μ) (F := F) (m₀ := m₀) (m₁ := m₁)
         (TCom := K.TCom)) := by
   classical
+  refine (Verifier.coordinateWiseSpecialSoundWithEscape_toBlock_iff init impl _ _ _ _ _ _).mpr ?_
   intro stmt tree hStruct _
   by_cases hEsc : nestedZeroCheckEsc Φ m₀ m₁ bound bDig K φF b stmt tree
   · exact Or.inl hEsc
@@ -655,7 +656,7 @@ def nestedZeroCheckPackage (init : ProbComp σ)
       (pSpecNestedZeroCheck F m₀ m₁) where
   verifier := (nestedZeroCheckReduction (oSpec := oSpec) (n := n) (μ := μ) (F := F)
     (m₀ := m₀) (m₁ := m₁) (TCom := K.TCom) (Wit := LiftedWitness Φ μ n) Φ).verifier
-  struct := nestedZeroCheckStructure F m₀ m₁
+  struct := (nestedZeroCheckStructure F m₀ m₁).toBlock
   relIn := relBatched Φ m₀ m₁ bound bDig K φF b
   relOut := relNestedZeroCheck Φ m₀ m₁ bound bDig K φF b
   isPure := nestedZeroCheckVerifierPureForm (oSpec := oSpec) Φ

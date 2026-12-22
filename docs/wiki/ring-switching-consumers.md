@@ -119,16 +119,19 @@ in `ArkLib/OracleReduction/Security/GuardedBridges.lean`.
 `Binius.FRIBinius.RingSwitch.fullReduction_perfectCompleteness_and_knowledgeSoundness` pairs
 perfect completeness on exact encodings (the strict view of the input interface) with
 `Binius.FRIBinius.RingSwitch.fullVerifier_knowledgeSoundness` on the relaxed compatibility
-relation. The knowledge error is `Binius.FRIBinius.RingSwitch.concreteError`: `κ/|L| + ℓ' * (2/|L|)`
-plus the concrete Binary Basefold knowledge error
-`BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ' R γ`.
+relation. Its ordinary error is the sum of the challenge errors. `RingSwitch.fullError_sum`
+splits this sum into `κ/|L|` for batching, `2ℓ'/|L|` for the ring-switching sum-check,
+and the sum of the Binary Basefold opening errors.
 A backend whose own sum-check accepts a product claim can instead take the head's output
 directly. The [unrolled Binius protocol][unrolled] composes `TensorPrefix.headVerifier` with the
 Binary Basefold product-claim opening at `TensorPrefix.multiplier`, so the ring-switching product
-sum-check is the Binary Basefold loop. It is stated for the same input relation as the
-separate-sum-check composition; its bound
-`Binius.FRIBinius.Unrolled.concreteError` is lower by one sum-check term
-(`Binius.FRIBinius.Unrolled.concreteError_add_eq`).
+sum-check is the Binary Basefold loop. It uses the same input relation as the separate-sum-check
+composition. For both protocols, `fullVerifier_knowledgeSoundness` and `fullVerifier_soundness`
+use the sum of the challenge errors; their `_concrete` corollaries use `concreteError` at
+block size `ϑ`. Both closed-form bounds retain the folding coefficient `ϑ / (2^ϑ - 1)`.
+The unrolled bound is smaller by `2ℓ'/|L|`, the cost of the separate sum-check
+(`Unrolled.concreteError_add_eq`). The unrolled bound matches
+[DP24](../kb/papers/DP24.md) §5.2, equation (42), on the common parameters.
 For the generic packing ring switch,
 `RingSwitching.Packing.RingSwitch.perfectCompleteness_and_knowledgeSoundness` gives ordinary
 knowledge error `bat.error + m * (2/|C|)` through

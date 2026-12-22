@@ -6,8 +6,6 @@ issues](https://github.com/Verified-zkEVM/ArkLib/issues)
 include bugs, formalization tasks, and documentation requests. Issues labeled `good first issue`
 or `help wanted` are suitable starting points.
 
-Some true external results have statements in the library and proofs left open for contributors.
-[Issue #1352](https://github.com/Verified-zkEVM/ArkLib/issues/1352) explains these solicited proofs.
 The [wiki](docs/wiki/README.md) describes repository commands and conventions.
 [AGENTS.md](AGENTS.md) gives the entry points for agent workflows.
 
@@ -152,6 +150,15 @@ Authors remain responsible for content produced with an AI agent or another tool
   PR description.
 - Coordinate concurrent tool runs so they do not open competing PRs for the same target.
 
+Credit AI tools without listing them as authors:
+
+- The `Authors:` line names the people who directed and checked the work. A tool is not an author,
+  and a file whose content came mostly from a tool still names the people responsible for it.
+- If a tool produced a substantial part of a file, say so in one sentence at the end of the
+  module docstring, for example "Parts of this file were produced with Aristotle (Harmonic)."
+- Name the tools you used in the PR description. A `Co-authored-by:` trailer for a tool is
+  acceptable in commit messages; it does not make the tool an author.
+
 A prose task does not itself authorize a comment, PR, or merge.
 Agents must keep the user's task scope and publication instructions.
 
@@ -160,24 +167,14 @@ Agents must keep the user's task scope and publication instructions.
 ### Review and Merge Readiness
 
 You can open a PR for review with unfinished proofs if its remaining admissions and validation
-status are clear. Before merging into `main`, it must introduce no new `sorry`/`admit` or additional
-`sorryAx` debt relative to the canonical base. Closing one gap does not offset a new admission
-elsewhere. Updating `scripts/axiom_baseline.json` cannot authorize new debt. Baseline changes record
-verified closures or renames of debt at the base.
+status are clear. Before it merges into `main`, it must remove every `sorry`/`admit`: no
+declaration on `main` depends on `sorryAx`. A result whose proof is still open is tracked as an
+issue and merges once it is proved. `lake exe axiomsweep --check` enforces this; see
+[`scripts/README.md`](scripts/README.md).
 
-The baseline's `sorry` list is empty. Its only admitted entries are *solicited proofs*: true,
-faithfully stated external results whose research-sized proofs remain open for contributors. A
-solicited entry requires review and a tracking issue linked from its docstring. The entry must stay
-a leaf. No declaration outside the solicited list may depend on it.
-
-A PR that proves a solicited result removes its entry. [`scripts/README.md`](scripts/README.md)
-states the exact rules that
-`lake exe axiomsweep --check` enforces.
-
-New declarations may depend only on a subset of Lean's three standard axioms:
+Declarations may depend only on a subset of Lean's three standard axioms:
 `propext`, `Classical.choice`, and `Quot.sound`. Do not introduce custom axioms, `sorryAx`,
-or native-compiler trust dependencies. Solicited proofs are not an exception for new
-declarations.
+or native-compiler trust dependencies.
 
 Merge readiness also requires `./scripts/validate.sh` to pass: resolve all linter/style issues,
 all production non-`sorry` warnings, and all test warnings. Fix the source. Do not suppress linters.
@@ -333,6 +330,28 @@ Read adjacent declarations when a role is unclear.
   role, not the underlying type.
 * `s`, `t`, ...                : Sets or lists
 
+### Readable Components
+
+If you have to look up the type of `sw` to make sense of `sw.1.1.2`, give that part of the tuple a
+name. In a security relation, those names help readers see what the prover has to show.
+
+For example, here is the input relation for a RingSwitching step.
+
+```lean
+-- Before
+{ sw | sw.1.1.2 = layout.eval sw.1.1.1 sw.2 ∧
+  pc.commitsTo sw.1.2 (data.packedMLE (layout.components sw.2)) }
+
+-- After
+{ ⟨⟨⟨query, claimedValue⟩, oStmtIn⟩, witIn⟩ |
+  claimedValue = layout.eval query witIn ∧
+    pc.commitsTo oStmtIn (data.packedMLE (layout.components witIn)) }
+```
+
+The claimed value must equal the evaluation of the witness at the query. The oracle statement
+must commit to the packed form of that same witness. Keep projections when a reader can tell what
+they refer to or when Lean needs them for a dependent type.
+
 ### Symbol Naming Dictionary
 
 When translating theorem statements into names, we use standard mappings for symbols:
@@ -368,9 +387,10 @@ the argument order makes them necessary.
 * **File Length**: Keep each source file at or below 1500 lines. Divide a longer file into
   modules.
 * **Indentation**: Use 2 spaces for indentation.
-* **Headers**: Start every file with the copyright block, crediting ArkLib Contributors and naming
-  the authors. Do not add a separate AI-attribution line. List only the credited authors on the
-  `Authors:` line. A file under `ArkLib/` then follows the module-system shape:
+* **Headers**: Start every file with the copyright block, crediting ArkLib Contributors (see
+  [Copyright notices](#copyright-notices)) and naming the authors. The `Authors:` line names
+  people only, never an AI tool (see [Tool-Assisted Contributions](#tool-assisted-contributions)).
+  A file under `ArkLib/` then follows the module-system shape:
   ```lean
   /-
   Copyright (c) 2026 ArkLib Contributors. All rights reserved.
@@ -468,7 +488,7 @@ We aim for consistent representations of equivalent statements:
 
 ArkLib makes no backward-compatibility guarantees and does not promise deprecation periods. This
 holds in particular until the [migration](ROADMAP.md#priority-replace-the-legacy-layer) from the
-legacy layer (`ArkLib/OracleReduction/`) to the interaction layer (`ArkLib/Interaction/`) is
+legacy layer (`ArkLib/OracleReduction/`) to the interaction layer (`ArkLib/Interactive/`) is
 complete. [README.md](README.md#two-layers) describes both layers.
 
 When you rename or remove a declaration, update every caller in the same PR.
@@ -543,3 +563,20 @@ maintainers.
 Like many other Lean projects, ArkLib is licensed under the terms of the Apache License 2.0 license. The full license text can be found in the [LICENSE](LICENSE) file.
 
 By contributing to ArkLib, you agree that your contributions will be licensed under this same license. Ensure you are comfortable with these terms before submitting contributions.
+
+### Copyright notices
+
+Most Lean files start with `Copyright (c) YEAR ArkLib Contributors.` "ArkLib Contributors" means
+the people and organizations who have contributed to ArkLib, as recorded in the Git history of this
+repository (commit authors and `Co-authored-by:` trailers). The phrase is a collective name for
+them, not a legal entity.
+
+Contributors keep the copyright in their contributions. ArkLib does not ask for a copyright
+assignment or a contributor license agreement. Each contribution is licensed to everyone under the
+Apache License 2.0 (section 5 of the license). If your employer owns the copyright in your work,
+make sure you may contribute it under these terms.
+
+The `Authors:` line credits the people responsible for the design and content of a file. It is not
+a complete list of copyright holders; the Git history is. Files that adapt material from another
+project keep that project's copyright notice. Do not replace such a notice with "ArkLib
+Contributors".

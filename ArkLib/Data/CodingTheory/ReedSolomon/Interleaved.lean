@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks, Ilia Vlasov, Aristotle (Harmonic)
+Authors: Alexander Hicks, Ilia Vlasov
 -/
 module
 
@@ -41,6 +41,8 @@ column-wise, so that the code lives over the alphabet `Fin s → F`.
     Agreement*][ABF26]
 * [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
       with Super-Fast Verification*][ACFY24]
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section
@@ -178,14 +180,12 @@ lemma interleavedCodeSet_rsCode_eq_irsCode {ι : Type*} {F : Type*} [Field F]
   rw [irsCode, Nat.mul_div_cancel_left k' hs]
   rfl
 
-/-- Two distinct interleaved Reed-Solomon codewords agree in fewer than `m` positions.
-They differ in some entry, hence in some row `j`, and a position where the two `Fin k`-tuples
-agree is in particular a position where the `j`-th rows agree; those rows are distinct
-codewords of `ReedSolomon.code domain m`, so they agree in fewer than `m` positions. -/
+/-- Two distinct interleaved codewords of the Reed-Solomon code `ReedSolomon.code domain m`
+agree in fewer than `m` positions. The rows may be indexed by any finite type `κ`. -/
 lemma agree_lt_of_mem_interleavedCodeSet {ι : Type*} [Fintype ι] {F : Type*} [Field F]
-    [DecidableEq F] {domain : ι ↪ F} {m k : ℕ} {c c' : ι → Fin k → F}
-    (hc : c ∈ Code.interleavedCodeSet (κ := Fin k) (ReedSolomon.code domain m : Set (ι → F)))
-    (hc' : c' ∈ Code.interleavedCodeSet (κ := Fin k) (ReedSolomon.code domain m : Set (ι → F)))
+    [DecidableEq F] {domain : ι ↪ F} {m : ℕ} {κ : Type*} [Fintype κ] {c c' : ι → κ → F}
+    (hc : c ∈ Code.interleavedCodeSet (κ := κ) (ReedSolomon.code domain m : Set (ι → F)))
+    (hc' : c' ∈ Code.interleavedCodeSet (κ := κ) (ReedSolomon.code domain m : Set (ι → F)))
     (hne : c ≠ c') : Code.agree c c' < m := by
   classical
   obtain ⟨i, hi⟩ := Function.ne_iff.mp hne

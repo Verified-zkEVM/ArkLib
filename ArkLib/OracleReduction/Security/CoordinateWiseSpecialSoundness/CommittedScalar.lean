@@ -259,7 +259,7 @@ theorem coordinateWiseSpecialSoundWithEscape {ι : Type} {oSpec : OracleSpec ι}
       Function.Injective fam → (∀ j, checkAt s (fam j) w) → Short w →
         (s, project w) ∈ relIn)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp)) :
-    Verifier.coordinateWiseSpecialSoundWithEscape init impl (scalarStructure k hk)
+    Verifier.coordinateWiseSpecialSoundWithEscape init impl (scalarStructure k hk).toBlock
       (escEvent hk K checkAt) relIn (rel K checkAt)
       (verifier (oSpec := oSpec) K) (treeExtractor hk K project) :=
   ScalarRound.coordinateWiseSpecialSoundWithEscape_of_mkWitness_scalar init impl hk
@@ -286,7 +286,7 @@ def package {ι : Type} {oSpec : OracleSpec ι} {σ : Type}
     EscapeCWSSPackage init impl Stmt WitIn (Statement Stmt K.TCom Challenge) W
       (pSpecScalar K.TCom Challenge) where
   verifier := verifier K
-  struct := scalarStructure k hk
+  struct := (scalarStructure k hk).toBlock
   relIn := relIn
   relOut := rel K checkAt
   esc := escEvent hk K checkAt

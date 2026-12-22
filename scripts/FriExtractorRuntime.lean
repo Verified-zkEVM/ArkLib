@@ -3,6 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alexander Hicks
 -/
+import ArkLib.ProofSystem.Fri.Spec.Extraction.FullCost
 import ArkLib.ProofSystem.Fri.Spec.Extraction.Program
 import ArkLib.ToCompPoly.Univariate.ArithmeticPolynomial
 import ArkLib.ToCompPoly.Univariate.ArithmeticEvaluation
@@ -87,7 +88,7 @@ def scanSnapshot (d : ℕ+) (f : F → F) : Option (ℕ × List ℕ × Array F �
     | some input =>
       let state ← scan schedule (history domain8 f 0) challenges (by decide) input.generator
         (checkPosition schedule (history domain8 f 0) challenges (by decide) input)
-        (foldingDegree schedule d 0)
+        (Fri.foldingDegree schedule d 0)
       pure (some (state.val.count, state.val.selected.map Fin.val,
         state.val.nodes, state.val.values)))).1
 
@@ -136,7 +137,7 @@ def oneOutput : Witness F schedule 1 (Fin.last 1) :=
 /-- Observe the public straightline wrapper through the empty ambient oracle. -/
 def extracted (queries : Fin 3 → (domain8.subdomain 0).toFinset)
     (w : Witness F schedule 1 (Fin.last 1)) : Option (Array F) :=
-  ((simulateQ (r := Id) (fun i ↦ PEmpty.elim i)
+  ((simulateQ (r := Id) ⟨fun i ↦ PEmpty.elim i⟩
       ((extract schedule 1 (by decide) 3
         ⟨Fin.elim0, fun _ _ ↦ 0⟩ w (transcript queries) [] []).run)) :
       Option (Witness F schedule 1 0)).map (fun p ↦ p.val.val)
@@ -148,19 +149,31 @@ def check (label : String) (ok : Unit → Bool) : IO Unit := do
 
 /-- Coordinate order: add, subtract, multiply, invert, compare, coefficient, node, value,
 then metadata. -/
-def arithmeticCounts (cost : ArithmeticCost) : List ℕ :=
-  [.add, .sub, .mul, .inv, .eq, .coefficientRead, .nodeRead, .valueRead, .metadata].map cost
+def arithmeticKinds : List ArithmeticCostKind :=
+  [.add, .sub, .mul, .inv, .eq, .coefficientRead, .nodeRead, .valueRead, .metadata]
 
-/-- Protect exact padded arithmetic and data-dependent trim behavior. -/
+/-- The counts of `cost` in the order of `arithmeticKinds`. -/
+def arithmeticCounts (cost : ArithmeticCost) : List ℕ :=
+  arithmeticKinds.map cost
+
+/-- Every coordinate of `cost` is at most the matching coordinate of `bound`. -/
+def withinArithmeticBound (cost bound : ArithmeticCost) : Bool :=
+  arithmeticKinds.all fun kind ↦ cost kind ≤ bound kind
+
+/-- Check raw convolution charges, interpolation, and data-dependent trimming. -/
 def arithmeticChecks : IO Unit := do
   let rightEmpty := profileArithmetic (Arithmetic.mulRaw (#[3, 4] : Array F) #[])
-  check "raw convolution keeps shifted empty-right padding" fun _ ↦
+  check "raw convolution preserves padding with an empty right factor" fun _ ↦
     rightEmpty.1.val == #[0] &&
-    arithmeticCounts rightEmpty.2 == [1, 0, 0, 0, 0, 4, 0, 0, 8]
+    arithmeticCounts rightEmpty.2 == [0, 0, 0, 0, 0, 0, 0, 0, 2]
   let leftEmpty := profileArithmetic (Arithmetic.mulRaw (#[] : Array F) #[3, 4])
   check "empty raw left has one terminal tick" fun _ ↦
     leftEmpty.1.val.isEmpty &&
     arithmeticCounts leftEmpty.2 == [0, 0, 0, 0, 0, 0, 0, 0, 1]
+  let rightShort := profileArithmetic (Arithmetic.mulRaw ((Array.replicate 15 (2 : F)).push 0) #[3])
+  check "short right factor charges each stored coefficient pair" fun _ ↦
+    rightShort.1.val == (Array.replicate 15 (6 : F)).push 0 &&
+    arithmeticCounts rightShort.2 == [16, 0, 16, 0, 0, 32, 0, 0, 33]
   let emptyEval := profileArithmetic (Arithmetic.evalRaw (#[] : Array F) 3)
   check "empty power sum has one terminal tick" fun _ ↦
     emptyEval.1.val == 0 &&
@@ -172,9 +185,26 @@ def arithmeticChecks : IO Unit := do
   let zeroInterp := profileArithmetic (Arithmetic.interpolate (#[3] : Array F) #[0] 1)
   check "zero sample retains raw singleton scalar before trimming" fun _ ↦
     zeroInterp.1.val.val.isEmpty &&
-    arithmeticCounts zeroInterp.2 == [2, 0, 1, 0, 2, 8, 0, 1, 14]
+    arithmeticCounts zeroInterp.2 == [2, 0, 1, 0, 2, 6, 0, 1, 11]
   let collide := profileArithmetic (Arithmetic.interpolate (#[3, 3] : Array F) #[0, 0] 2)
   check "colliding nodes still request every inverse" fun _ ↦ collide.2 .inv == 2
+  let nodal := profileArithmetic
+    (Arithmetic.interpolateNodal (#[0, 1, 3, 5] : Array F) #[5, 6, 8, 10] 4)
+  check "nodal interpolation recovers a linear polynomial within its proved budget" fun _ ↦
+    nodal.1.val.val == #[5, 1] &&
+    withinArithmeticBound nodal.2 (Arithmetic.nodalInterpolationProfileBound 4)
+  let fewNodes := profileArithmetic
+    (Arithmetic.interpolateNodal (#[0, 1, 3] : Array F) #[5, 6, 8] 3)
+  check "nodal interpolation below four nodes recovers the polynomial within its budget" fun _ ↦
+    fewNodes.1.val.val == #[5, 1] &&
+    withinArithmeticBound fewNodes.2 (Arithmetic.nodalInterpolationProfileBound 3)
+  let repeatedNodes : Array F := #[3, 3, -3]
+  let repeatedValues : Array F := #[1, 0, 5]
+  let lagrange := profileArithmetic (Arithmetic.interpolate repeatedNodes repeatedValues 4)
+  let repeated := profileArithmetic (Arithmetic.interpolateNodal repeatedNodes repeatedValues 4)
+  check "nodal interpolation preserves repeated nodes and defaulted reads" fun _ ↦
+    repeated.1.val.val == lagrange.1.val.val &&
+    withinArithmeticBound repeated.2 (Arithmetic.nodalInterpolationProfileBound 4)
   let zeros := profileArithmetic (Arithmetic.trimRaw (#[0, 0, 0] : Array F))
   let stop := profileArithmetic (Arithmetic.trimRaw (#[0, 0, 3] : Array F))
   check "trim counts zero scans and stops at a nonzero last coefficient" fun _ ↦
@@ -235,9 +265,11 @@ def extractorChecks : IO Unit := do
     (historyTwo domain16 scheduleHeterogeneous (fun x ↦ x + 5) (fun _ ↦ 5)
       (CPolynomial.C 5)) challengesTwo
     (extractProgram scheduleHeterogeneous 1 (by decide) _ challengesTwo)
-  check "heterogeneous folds preserve shifted-domain order and exact counts" fun _ ↦
+  check "heterogeneous folds preserve shifted-domain order and exact read counts" fun _ ↦
     (heterogeneous.1.map fun w ↦ w.val.val) == some #[5, 1] &&
-    heterogeneous.2 (.inr .wordRead) == 120 && heterogeneous.2 (.inl .inv) == 281 &&
+    heterogeneous.2 (.inr .wordRead) == 120 &&
+    heterogeneous.2 (.inl .inv) ≤
+      extractorNodalProfileBound 4 scheduleHeterogeneous 1 (.inl .inv) &&
     heterogeneous.2 (.inr .domainRead) == 2 && heterogeneous.2 (.inr .challengeRead) == 2
   check "public wrapper ignores repeated queries and the output witness" fun _ ↦
     extracted (fun _ ↦ initialQuery (ω := domain8) 0) zeroOutput == some #[] &&

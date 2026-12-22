@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: František Silváši, Ilia Vlasov, Aristotle (Harmonic)
+Authors: František Silváši, Ilia Vlasov
 -/
 module
 
@@ -18,6 +18,8 @@ public import ArkLib.Data.MvPolynomial.WeightedDegree
 # ArkLib.Data.MvPolynomial.EvenAndOdd
 
 Definitions and results for this component of ArkLib.
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

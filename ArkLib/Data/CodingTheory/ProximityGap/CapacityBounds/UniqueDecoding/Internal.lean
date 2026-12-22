@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks, Aleph
+Authors: Alexander Hicks
 -/
 module
 
@@ -11,7 +11,10 @@ public import Mathlib.Algebra.Order.Floor.Div
 -- `simp` must reduce `Polynomial.instAdd`, whose body mathlib does not expose.
 import all Mathlib.Algebra.Polynomial.Basic
 
-/-! Internal BCHKS25 interpolation and collision-counting machinery. -/
+/-! Internal BCHKS25 interpolation and collision-counting machinery.
+
+Parts of this file were produced with Aleph (Logical Intelligence).
+-/
 
 @[expose] public section
 

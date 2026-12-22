@@ -14,8 +14,8 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness
 
 This file identifies round-by-round knowledge soundness with soundness of the induced languages,
 and characterizes exactly when this holds without input witnesses. It also proves the equivalence
-between special soundness and its canonical coordinate-wise form. State-restoration security is
-developed natively in `Interaction.Oracle.Security.StateRestoration`. The guarded bridges from
+between special soundness and its canonical coordinate-wise form. The interaction core develops
+state-restoration security for its game `Interactive.srGame`. The guarded bridges from
 round-by-round security to ordinary security live in `Security.GuardedSoundness` and
 `Security.GuardedBridges`.
 -/
@@ -226,8 +226,9 @@ namespace Verifier
 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- **Coordinate-wise special soundness generalizes special soundness.** Coordinate-wise special
-soundness for the canonical `ℓᵢ = 1` structure `CWSSStructure.ofSpecialSound k` is *equivalent* to
-plain `(k)`-special soundness for the same input and output relations. Both unfold to
+soundness for the canonical `ℓᵢ = 1` structure `CWSSStructure.ofSpecialSound k`, read as a
+structure with layouts by `CWSSStructure.toBlock`, is *equivalent* to plain `(k)`-special
+soundness for the same input and output relations. Both unfold to
 `Verifier.treeSpecialSound` of a shape, and the two shapes are equal
 (`toShape_ofSpecialSound_eq_distinctShape`), so the bridge is immediate. This is the
 `coordinateWiseSpecialSound (ofSpecialSound k) ↔ specialSound k` bridge promised in
@@ -237,10 +238,10 @@ theorem coordinateWiseSpecialSound_ofSpecialSound_iff (k : pSpec.ChallengeIdx �
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec) :
     verifier.coordinateWiseSpecialSound (WitOut := WitOut) init impl
-      (CWSSStructure.ofSpecialSound k hk) relIn relOut
+      (CWSSStructure.ofSpecialSound k hk).toBlock relIn relOut
       ↔ verifier.specialSound init impl k relIn relOut := by
   unfold Verifier.coordinateWiseSpecialSound Verifier.specialSound
-  rw [toShape_ofSpecialSound_eq_distinctShape]
+  rw [CWSSStructure.toBlock_toShape, toShape_ofSpecialSound_eq_distinctShape]
 
 end Verifier
 
@@ -262,7 +263,7 @@ theorem coordinateWiseSpecialSound_ofSpecialSound_iff (k : pSpec.ChallengeIdx �
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))
     (verifier : OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) :
     verifier.coordinateWiseSpecialSound (WitOut := WitOut) init impl
-      (CWSSStructure.ofSpecialSound k hk) relIn relOut
+      (CWSSStructure.ofSpecialSound k hk).toBlock relIn relOut
       ↔ verifier.specialSound init impl k relIn relOut :=
   Verifier.coordinateWiseSpecialSound_ofSpecialSound_iff init impl k hk relIn relOut
     verifier.toVerifier

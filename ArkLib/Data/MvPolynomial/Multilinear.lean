@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao, Aristotle (Harmonic), Elias Judin, Stefano Rocca
+Authors: Quang Dao, Elias Judin, Stefano Rocca
 -/
 module
 
@@ -23,6 +23,8 @@ public import ArkLib.Data.MvPolynomial.Interpolation
 
   * [Nguyen, N. K., O'Rourke, G., and Zhang, J., *Hachi: Efficient Lattice-Based Multilinear
     Polynomial Commitments over Extension Fields*][NOZ26]
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section
@@ -271,6 +273,16 @@ theorem MLE_eq_zero_iff (evals : (σ → Fin 2) → R) : MLE evals = 0 ↔ ∀ x
     exact heval.symm
   · intro h
     simp [MLE, h]
+
+omit [DecidableEq σ] in
+/-- **The equality polynomials of the hypercube points are linearly independent.** A combination
+`∑ x, g x • eqPolynomial x` is the multilinear extension `MLE g`, which is zero only when every
+coefficient `g x` is zero (`MLE_eq_zero_iff`). -/
+theorem linearIndependent_eqPolynomial_zeroOne :
+    LinearIndependent R fun x : σ → Fin 2 => (eqPolynomial (x : σ → R) : MvPolynomial σ R) := by
+  classical
+  refine Fintype.linearIndependent_iff.mpr fun g hg => (MLE_eq_zero_iff g).mp ?_
+  simpa only [MLE, smul_eq_C_mul, mul_comm] using hg
 
 /-! ### Uniqueness on the Boolean hypercube -/
 

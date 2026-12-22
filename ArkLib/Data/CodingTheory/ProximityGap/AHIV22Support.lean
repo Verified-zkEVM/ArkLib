@@ -1,8 +1,7 @@
 /-
 Copyright (c) 2024-2025 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Katerina Hristova, František Silváši, Chung Thai Nguyen, Elias Judin,
-  Aristotle (Harmonic)
+Authors: Katerina Hristova, František Silváši, Chung Thai Nguyen, Elias Judin
 -/
 module
 
@@ -22,6 +21,8 @@ public import Mathlib.LinearAlgebra.Quotient.Card
 * [Ames, S., Hazay, C., Ishai, Y., and Venkitasubramaniam, M., *Ligero: Lightweight sublinear
     arguments without a trusted setup*][AHIV22]
       * NB we use version 20221118:030830
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

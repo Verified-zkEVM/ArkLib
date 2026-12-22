@@ -1,4 +1,4 @@
-# D7. Security experiments, adversaries, admissibility, and transfers
+# D7. Security experiments, adversaries, and transfers
 
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** ArkLib PR A (commit 1, neutral relations; commit 5, definitions), ArkLib PR B
@@ -7,28 +7,26 @@ PR D (ported knowledge-composition, measured-resource and state-restoration supp
 
 ## Decision
 
-**Experiment.** Every notion is a probability over `Reduction.run` (record D4) in the ambient
-monad `OracleComp (oSpec + chal)`, interpreted by an ambient implementation `impl` (stateful, in
-`StateT σ ProbComp`) together with a challenge implementation, exactly as the legacy experiment
-interprets `QueryImpl.addLift impl challengeQueryImpl` (`OracleReduction/Security/Basic.lean:95`).
-The run's outcome is `none` (the decision rejected) or the accepted output statement with the
-prover's output. Rejection and missing probability mass are kept distinct.
+**Experiment.** For plain reductions (`Verifier`, `Reduction`), every notion is a probability over
+`Reduction.run` (record D4) in the ambient monad `OracleComp (oSpec + chal)`, interpreted by an
+ambient implementation `impl` (stateful, in `StateT σ ProbComp`) together with a challenge
+implementation, matching how the legacy experiment interprets `QueryImpl.addLift impl
+challengeQueryImpl` (`OracleReduction/Security/Basic.lean:95`). Oracle reductions
+(`OracleVerifier`, `OracleReduction`) have no ambient oracle
+([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)):
+`V.run stmt data prover` runs a prover over its own oracle spec (`unifSpec` for classical provers)
+against a challenge-only `StatefulOracle unifSpec chal`, and the decision is a pure value
+(`OracleVerifier.verifyWith`). In both cases, the run's outcome is `none` (the decision rejected)
+or the accepted output statement with the prover's output. Rejection and missing probability mass are
+kept distinct.
 
-**Claims and admissibility.** Input and output claims are judged by a problem with an explicit
-admissibility boundary, moved to the neutral module `ArkLib/Relation/Basic.lean`:
-
-```lean
--- intended, not existing (moved from ArkLib/Interaction/Oracle/Claim.lean:165–208)
-structure Problem (S : ClaimFamily PublicCtx) where
-  Witness        : ∀ ctx, S.Claim ctx → Type w
-  admissible     : ∀ ctx, S.Claim ctx → Prop
-  rel            : ∀ ctx claim, Witness ctx claim → Prop
-  rel_admissible : ∀ ctx claim wit, rel ctx claim wit → admissible ctx claim
-```
-
-Composition theorems charge an explicit `δ` for intermediate outputs that are false and
-inadmissible for the suffix theorem, giving `ε₁ + δ + ε₂` as described in
-`docs/design/03-adversarial-oracle-execution.md` (section 4.1).
+**Relations.** A relation is a set `Set (Stmt × Wit)` of statement-witness pairs with one
+witness type (`ArkLib/Relation/Basic.lean`). Language membership (`Set.language`) means a related
+witness exists. A relation whose witness type varies with the statement takes the tagged witness
+type `(stmt : Stmt) × W stmt` and requires the tag to equal the statement.
+Soundness bounds valid acceptance on false inputs. In sequential composition, the middle
+language splits the bound into the prefix error `ε₁` and the suffix error `ε₂`.
+Knowledge soundness requires extraction on every input with a valid accepted output.
 
 **Adversary class.** An adversarial prover is any focal strategy `Strat l .focal s Out` whose
 slots are computations in `OracleComp oSpec`, lifted into the run's monad
@@ -41,11 +39,14 @@ class.
 This class is the *classical adversary model*. Completeness, soundness and knowledge soundness are
 defined once, against an adversary model (record D9): a class of adversaries together with the
 distribution each one induces on the observation (transcript, verdict, prover output). The
-classical model is the default and the one every legacy transfer below targets. Record D9 adds a
-quantum model after milestone 1 without changing these definitions. The round-by-round notions
-take no model, because their errors bound flips over a fresh challenge for a fixed prefix.
+statement is fixed before the prover runs, so the notions over this model are the non-adaptive
+ones (`Verifier.nonAdaptiveModel`, `nonAdaptiveSoundness`, `nonAdaptiveKnowledgeSoundness`).
+Every legacy transfer below targets these non-adaptive notions. The adaptive model
+(`Security/Adaptive.lean`) is also classical and lets the prover choose the statement. Record D9
+adds a quantum model after milestone 1 without changing these definitions. The round-by-round
+notions take no model, because their errors bound flips over a fresh challenge for a fixed prefix.
 
-**Notions** (intended definitions in `ArkLib/Interaction/Core/Security/`):
+**Notions** (intended definitions in `ArkLib/Interactive/Core/Security/`):
 
 - *Completeness* (`Completeness.lean`): for every input in the input relation, with probability at
   least `1 - ε` the honest run accepts, the prover's and verifier's output statements agree, and
@@ -58,7 +59,7 @@ take no model, because their errors bound flips over a fresh challenge for a fix
   adversary's output witness, the full transcript and the query logs, as `Extractor.Straightline`
   (line 242) does. The notion takes an extraction interface over the adversary model (record D9,
   section 4), which fixes what the extractor sees, whether it may re-enter the adversary, and the
-  bound it must meet. A takes the classical straight-line interface with query logs, matching
+  bound it must meet. A takes the non-adaptive straight-line interface with query logs, matching
   legacy; the transcript-only and rewinding interfaces are the other classical ones. A quantum
   model has no query-log interface, since superposition queries leave no log.
 - *Round-by-round soundness and knowledge* (`RoundByRound.lean`): a state function on full-
@@ -84,11 +85,36 @@ payloads, as data (record D3). The default names (`rbrSoundness`, `rbrKnowledgeS
 worst-case-per-prefix forms, as in legacy `rbrSoundness` (`Security/RoundByRound.lean:464`) and
 `rbrKnowledgeSoundness` (line 487).
 
+**Oracle verifiers.** Non-adaptive soundness, non-adaptive knowledge soundness, round-by-round
+soundness and round-by-round knowledge soundness of an oracle verifier are the plain notions of
+its plain verifier `V.toPlain`
+([`Oracle/ToPlain.lean`](../../../ArkLib/Interactive/Oracle/ToPlain.lean)), which lives over the
+empty ambient spec `[]ₒ` and reads the input oracle data and the oracle messages as data.
+`OracleVerifier.validAcceptance` reads `V.decisionOn` directly as a value
+(`validAcceptance_iff_verifyWith`), and `toPlain_validAcceptance_iff` equates it to
+`Verifier.validAcceptance` for `V.toPlain`. In the node-indexed forms (`rbrSoundnessUsing`,
+`rbrKnowledgeSoundnessUsing` and their uniform headlines `rbrSoundness` and
+`rbrKnowledgeSoundness`), the plain challenge at a node is drawn with the oracle draw at its
+erased node (`ChallengeNode.erase`), and an error `ε` on oracle challenge nodes becomes
+`fun c => ε c.erase`. The history-dependent knowledge form `rbrKnowledgeSoundnessPrefixDraw`
+takes a draw that depends on the view and an error on full prefixes, and `prefixDrawToPlain`
+moves both to the matching plain prefixes. `OracleProtocolSpec.rbrSoundnessUsing_toPlain_iff` and
+`OracleProtocolSpec.rbrKnowledgeSoundnessPrefixDraw_toPlain_iff` prove that the per-node conditions on the two
+protocols are the same, preserving each oracle notion's meaning. Non-adaptive oracle runs use a
+challenge-only oracle `StatefulOracle unifSpec (challengeSpec oracleRoles protocol)` routed along
+`routeChallenges protocol`. In non-adaptive knowledge soundness the output decoder and the
+straight-line extractor read each plain transcript as an oracle transcript
+(`OutputDecoder.toPlain`, `OracleStraightLine.toPlain`), and the input relation relates pairs
+`(stmt, data)` to witnesses.
+[Implementation notes, entries 28 and 29](IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
+list the definitions, their `_iff` lemmas, and the decision to omit an ambient oracle from oracle
+reductions.
+
 **Translating adversaries to the legacy layer.** The legacy layer is not changed. Security
 transfer needs every interaction-layer adversary translated into a legacy prover. By the slot
 correspondence of record D4 this translation is exact, slot for slot, against
 `runWith .counterpartFirst`, the schedule legacy execution uses (`Prover.processRound`,
-`OracleReduction/Execution.lean:47–61`), for every protocol shape. B's execution equivalence
+`OracleReduction/Execution.lean:47–61`), for every protocol spec. B's execution equivalence
 (record D8) is likewise a program equality against `runWith .counterpartFirst`.
 
 What remains is the move from that schedule to the default `run`, by the exchange lemma of record
@@ -126,16 +152,15 @@ hypotheses. Equality of terminal distributions alone proves none of the last thr
 
 ## Why
 
-The legacy layer indexes round-by-round error by `pSpec.ChallengeIdx` (`RoundByRound.lean:464`),
-a round number that exists because the shape is fixed in advance. With message-dependent shape
-(record D1) there is no global round index; a challenge node, reached by a public prefix, is the
-right index, and record D1 guarantees that the set of challenge nodes does not depend on challenge
-values. Legacy `StateFunction` (`RoundByRound.lean:188`, laws `toFun_empty`, `toFun_next`,
-`toFun_full`) supplies the three laws above, restated over tree prefixes.
+The legacy layer indexes round-by-round error by `pSpec.ChallengeIdx` (`RoundByRound.lean:464`), a
+round number that exists because the protocol spec is fixed in advance. With a message-dependent
+protocol spec (record D1) there is no global round index; a challenge node, reached by a public
+prefix, is the right index, and record D1 guarantees that the set of challenge nodes does not depend
+on challenge values. Legacy `StateFunction` (`RoundByRound.lean:188`, laws `toFun_empty`,
+`toFun_next`, `toFun_full`) supplies the three laws above, restated over tree prefixes.
 
-Admissibility is currently owned by the frozen `Oracle/Claim.lean` and is tree-independent
-mathematics; ConstraintSystem and Spartan clients need it without importing the interaction
-layer, hence the neutral owner.
+Relations are independent of protocol trees. Constraint-system clients can import them without
+importing the interaction layer.
 
 ## Alternatives considered
 

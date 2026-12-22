@@ -8,8 +8,8 @@ layer; this page does not repeat it.
 
 ## Priority: replace the legacy layer
 
-ArkLib has two layers: the legacy layer (`ArkLib/OracleReduction/`) and the interaction layer
-(`ArkLib/Interaction/`), which is meant to replace it.
+ArkLib has two layers: the legacy layer (`ArkLib/OracleReduction/`) and the interaction layer,
+whose core (`ArkLib/Interactive/`) is meant to replace it.
 [README.md](README.md#two-layers) gives an overview, and
 [Limitations of the legacy layer](docs/design/legacy-layer-limitations.md) explains why the
 replacement is needed.
@@ -18,28 +18,39 @@ The legacy layer is sorry-free and reasonably stable. Every protocol and commitm
 [Complete](#complete) is formalized in it, with sequential composition, context lifting
 (`liftContext`, in [`OracleReduction/LiftContext/`](ArkLib/OracleReduction/LiftContext/)) and
 the [legacy security notions](#framework). The interaction layer is not yet ready to replace it:
-it has generic execution, composition and security theory, and one protocol, Sum-check
-([`ProofSystem/Sumcheck/Interaction/`](ArkLib/ProofSystem/Sumcheck/Interaction/)).
+it has generic execution, composition, context lifting and security theory, and one protocol,
+Sum-check ([`ProofSystem/Sumcheck/`](ArkLib/ProofSystem/Sumcheck/)).
 
 Developing the interaction layer is now the project's priority. The migration has three stages.
 
 1. **Feature parity.** Give the interaction layer every framework feature that the legacy
-   protocols use. For example, lifting a reduction into a larger context
-   (`OracleReduction/LiftContext/`) has no interaction-layer counterpart yet. The
-   [design roadmap](docs/design/05-roadmap.md) sequences this work.
+   protocols use. Context lifting now has a counterpart
+   ([`Interactive/LiftContext.lean`](ArkLib/Interactive/LiftContext.lean); see
+   [lift-context.md](docs/design/interaction-layer/lift-context.md)). The
+   [design roadmap](docs/design/05-roadmap.md) sequences the remaining work.
 2. **Port protocols one at a time, each with a proved equivalence.** For each ported protocol,
    prove a theorem that relates the legacy protocol, embedded into the interaction layer, to the
-   interaction-layer protocol, so that the port is checked to be faithful. The single-round
-   Sum-check correspondence
-   ([`Sumcheck/Interaction/Legacy.lean`](ArkLib/ProofSystem/Sumcheck/Interaction/Legacy.lean)) is
-   the first instance. `legacy_input_iff` and `legacy_output_iff` show that the two layers' input
-   and output relations agree in both directions, and `legacy_verifier_correspondence` shows that
-   the two single-round verifiers return the same output statement for every round message and
-   challenge, including rejection. It covers one round and compares the two directly: it does not
-   relate the full protocol, the provers or the security games, and no general embedding of the
-   legacy layer exists yet. Spartan and Plonk are complete in the legacy layer (below); their
-   interaction-layer versions are not yet written.
+   interaction-layer protocol, so that the port is checked to be faithful. Sum-check was the
+   first instance. Its compatibility verifier, whose run equalled the run of the embedded legacy
+   verifier, was removed with the rest of the old interaction-layer Sum-check. The
+   Sum-check in [`Sumcheck/`](ArkLib/ProofSystem/Sumcheck/) replaced it, and no
+   theorem relates the Sum-check to the legacy verifier yet. `ArkLib/Interactive/Legacy/` embeds individual
+   legacy protocols, provers, verifiers and oracle verifiers into the core, but no general
+   embedding of the legacy `OracleReduction` layer into the core exists yet. Spartan and Plonk
+   are exceptions to this stage. ArkLib implements Spartan independently in
+   [`Spartan/`](ArkLib/ProofSystem/Spartan/), as
+   [D19](docs/design/interaction-rebuild/D19-spartan.md) describes, and proves its security
+   there. No theorem relates it to the legacy Spartan. ArkLib then deleted the
+   legacy Spartan. Likewise, ArkLib implements Plonk in [`Plonk/`](ArkLib/ProofSystem/Plonk/), as
+   [D20](docs/design/interaction-rebuild/D20-plonk.md) describes, and deleted the legacy Plonk
+   reductions.
 3. **Delete the legacy layer.** Once the protocols are ported, delete the legacy layer as a whole.
+   The interaction layer's core does not import the legacy layer: `OracleInterface` and the
+   generic preliminaries that both layers use live in [`ArkLib/Relation/`](ArkLib/Relation/).
+   The modules under `ArkLib/Interactive/` that still import `ArkLib/OracleReduction/` compare
+   the two layers by design: the legacy embeddings in `Interactive/Legacy/` and
+   `Interactive/Security/LegacyZeroKnowledge.lean`. Under `ProofSystem/Sumcheck/`, only the legacy
+   specification `Spec/` imports it.
 
 Until the port is complete, ArkLib makes no backward-compatibility guarantees and does not
 promise deprecation periods; see the [compatibility policy](CONTRIBUTING.md#compatibility-policy).
@@ -62,13 +73,17 @@ entry says so, the specification is not claimed to be executable.
   layer: `Sumcheck.Spec.oracleReduction_perfectCompleteness`;
   `Sumcheck.Spec.oracleVerifier_rbrKnowledgeSoundness`, with error `deg / |R|` per challenge;
   `Sumcheck.Spec.oracleVerifier_knowledgeSoundness`, with the sum of those errors. The reduction
-  `Sumcheck.Spec.oracleReduction` is noncomputable; `Sumcheck.Impl.Computable.generalOracleProver`
-  computes the same messages and outputs as its honest prover. In the interaction layer
-  ([`Sumcheck/Interaction/`](ArkLib/ProofSystem/Sumcheck/Interaction/)):
-  `Sumcheck.Interaction.Native.execute_perfectCompleteness`,
-  `Sumcheck.Interaction.Native.execute_soundness` and
-  `Sumcheck.Interaction.Native.roundByRound_soundness`, with a CompPoly-backed computable honest
-  prover, `Sumcheck.Interaction.Computable.honestProver`.
+  `Sumcheck.Spec.oracleReduction` is noncomputable. Its executable honest prover
+  (`Sumcheck.Impl.Computable.generalOracleProver`) was deleted with the legacy Spartan, its only
+  client. In the interaction layer, the
+  Sum-check ([`Sumcheck/`](ArkLib/ProofSystem/Sumcheck/)):
+  `Sumcheck.Summand.sumcheck_completeness`,
+  `Sumcheck.Summand.sumcheck_nonAdaptiveSoundness` with error `k * (deg / |R|)`,
+  `Sumcheck.Summand.sumcheck_rbrSoundness` with error at most `deg / |R|` per challenge,
+  and `Sumcheck.Summand.sumcheck_rbrKnowledgeSoundness` with the same errors. Checked
+  Sum-check and the zero-check (`Summand.checkedSumcheck`, `Summand.zeroCheck`) have the same four
+  theorems. Its verifier and honest prover are computable;
+  `lake exe sumcheck-runtime` runs them over `ZMod 17` with CompPoly messages and inputs.
 - **FRI** ([`ProofSystem/Fri/`](ArkLib/ProofSystem/Fri/)): perfect and noisy-input completeness,
   soundness, round-by-round soundness, and knowledge soundness for a named straightline
   extractor: `Fri.Spec.perfect_completeness`, `Fri.Spec.soundness` and
@@ -100,24 +115,45 @@ entry says so, the specification is not claimed to be executable.
   is `Binius.FRIBinius.Unrolled.fullReduction_perfectCompleteness_and_knowledgeSoundness`, with
   error bound DP24 equation (43). The
   [consumer guide](docs/wiki/ring-switching-consumers.md) records the interfaces.
-- **Spartan** ([`ProofSystem/Spartan/`](ArkLib/ProofSystem/Spartan/)): a seven-stage oracle
-  reduction for R1CS. `Spartan.perfectCompleteness`; `Spartan.knowledgeSoundness`, with error
-  `(4s + 2t + 1) / |R|` where `s = Nat.clog 2 m` and `t = Nat.clog 2 (max n_x n_w) + 1`. The
-  reduction `Spartan.oracleReduction` and the straightline extractor
-  `Spartan.straightlineExtractor` are executable.
-- **Plonk** ([`ProofSystem/Plonk/`](ArkLib/ProofSystem/Plonk/)): an end-to-end oracle reduction
-  assembled from grand-product, residual-batching and quotient stages.
-  `Plonk.Assembly.oracleReduction_completeness`, with failure probability at most `3n / |F|`;
-  `Plonk.Assembly.oracleVerifier_knowledgeSoundnessWith`, with error `(7n - 3) / |F|`. The
-  reduction `Plonk.Assembly.oracleReduction` is executable.
+- **Spartan** ([`ProofSystem/Spartan/`](ArkLib/ProofSystem/Spartan/)): Spartan
+  for R1CS on the interaction layer, written as one `protocol` block, `Spartan.spartan`, with
+  `Spartan.spartan_perfectlyComplete`, `Spartan.spartan_rbrKnowledgeSoundness`,
+  `Spartan.spartan_nonAdaptiveSoundness` and `Spartan.spartan_nonAdaptiveKnowledgeSoundness`, the last two with error
+  `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field. The knowledge-soundness extractor is
+  `Spartan.spartanStraightLineExtractor`. The block takes power-of-two R1CS sizes. ArkLib
+  deleted the legacy seven-stage oracle reduction (`Spartan.oracleReduction`).
+- **Plonk** ([`ProofSystem/Plonk/`](ArkLib/ProofSystem/Plonk/)): the unblinded polynomial IOP
+  of Plonk on the interaction layer, written as one `protocol` block, `Plonk.plonk`, for the wire
+  relation `Plonk.wireRelation`, and `Plonk.plonkCircuit` for the circuit relation
+  `Plonk.circuitRelation`. Over a finite field with `N` rows and uniform challenges:
+  `Plonk.plonk_completeness`, with error `3N / |F|`; `Plonk.plonk_rbrKnowledgeSoundness`, with
+  the error of each challenge node; `Plonk.plonk_nonAdaptiveSoundness` and
+  `Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith`, with error `(7N - 3) / |F|`; and the same theorems for
+  `Plonk.plonkCircuit`. The prover, the verifier, the sampler and the extractors
+  `Plonk.plonkExtractor` and `Plonk.plonkCircuitExtractor` are executable.
 - **Toy problem** ([`ProofSystem/ToyProblem/`](ArkLib/ProofSystem/ToyProblem/)):
   `ToyProblem.Spec.oracleReduction_perfectCompleteness`;
   `ToyProblem.Spec.oracleVerifier_knowledgeSoundness_winningSetUpperBound`. Executable IRS and FRS
   implementations are in [`ToyProblem/Impl/`](ArkLib/ProofSystem/ToyProblem/Impl/).
-- **KZG** ([`Commitments/Functional/KZG/`](ArkLib/Commitments/Functional/KZG/)): correctness, and
-  binding stated as reductions: `KZG.CommitmentScheme.binding_reduces_to_tSdh` (evaluation binding
-  from t-SDH) and `KZG.CommitmentScheme.function_binding_reduces_to_arsdh` (function binding from
-  ARSDH). The hardness-based corollaries quantify over explicit adversary classes.
+- **KZG** ([`Commitments/Functional/KZG/`](ArkLib/Commitments/Functional/KZG/)): the scheme in
+  additive notation over a field, with computable commitment, opening and verification. Proved:
+  pointwise correctness (`KZG.verifyOpening_generateOpening`), and explicit reductions whose
+  output wins VCVio's games pointwise in the trapdoor: `KZG.evalBindingReduction_wins` (evaluation
+  binding to `TSDH.experiment`) and `KZG.FunctionBinding.functionBindingReduction_wins` (function
+  binding to `ARSDH.experiment`, with `O(n + L)` group operations). Game-level bounds:
+  `KZG.evalBinding_le_tsdh` and `KZG.functionBinding_le_arsdh` bound each binding game by the
+  matching VCVio experiment run on the reduction, and `KZG.evalBinding_le_of_tsdh` and
+  `KZG.functionBinding_le_of_arsdh` assume the hardness bound over an explicit adversary class.
+  In the AGM, extractability and both binding games reduce computably to `(n, 1)`-PairingDLog
+  with additive error `1 / |F|`, assuming a nonzero pairing value and a complete root finder.
+  The reduction covers `n = 0`; CompPoly's finite-field root backend meets the root-finder
+  contract under its splitter-validity hypothesis.
+  In the Type 3 generic group model, `KZG.Generic.evalBinding_le_generic` and
+  `KZG.Generic.functionBinding_le_generic` bound the existing games by
+  `((n + 1) * (q + 2*n + 3) * (q + 2*n + 4) + 2) / |F|`, assuming only `e g₁ g₂ ≠ 0`, with no
+  source-group surjectivity assumption. FKL translation and first-inconsistent-claim recovery
+  use at most `q + n + 1`
+  group operations, independently of the number of openings.
 - **Hachi** ([`Commitments/Functional/Hachi/`](ArkLib/Commitments/Functional/Hachi/)): the
   nonrecursive opening argument, with coordinate-wise special soundness of each iteration
   (`ArkLib.Lattices.Ajtai.InnerOuter.hachi_iteration_coordinateWiseSpecialSoundWithEscape`) and a
@@ -143,40 +179,53 @@ entry says so, the specification is not claimed to be executable.
   extractors ([`CoordinateWiseSpecialSoundness/`](ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/),
   [`TranscriptTree/`](ArkLib/OracleReduction/Security/TranscriptTree/)).
 - **Reusable components** ([`ProofSystem/Component/`](ArkLib/ProofSystem/Component/)), including
-  one witness-sending stage shared by Plonk and Spartan (`SendWitness.lean`) and batched quotient
-  zero tests.
-- **Fiat-Shamir**: the basic transform and its completeness under fixed tables and a lazy random
-  oracle ([`OracleReduction/FiatShamir/`](ArkLib/OracleReduction/FiatShamir/)).
-- **Interaction layer** ([`ArkLib/Interaction/`](ArkLib/Interaction/)): execution,
-  soundness, round-by-round soundness, generic knowledge certificates and their composition, and
-  state-restoration knowledge soundness for fixed-round public-coin protocols with error
-  `(Q + k) * error`. No concrete protocol consumes the knowledge certificates yet, and randomized
-  state restoration is in progress (below). The
+  a witness-sending stage (`SendWitness.lean`) and batched quotient zero tests.
+- **Fiat-Shamir**: the canonical transform, its completeness and security theorems, and the
+  duplex-sponge construction with perfect completeness and a completeness-error bound for
+  protocols with nonzero completeness error in the
+  [legacy layer](ArkLib/OracleReduction/NARG/FiatShamir/). The
+  [interaction-layer duplex-sponge compiler](ArkLib/Interactive/FiatShamir/DuplexSponge/)
+  runs over general protocol trees, preserves perfect completeness at fixed salt and
+  sponge oracles, satisfies single-proof adaptive zero knowledge adapted from
+  [CO25, Theorem 7.1] under its stated codec and stateless ambient-oracle conditions,
+  and adapts [CO25, Theorems 6.1 and 6.2] for static codecs.
+- **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
+  soundness, round-by-round soundness, knowledge state functions and their composition, and
+  state-restoration soundness and knowledge soundness on any protocol tree, with per-node errors
+  and the bound `(Q + k) * error`. The game is an unsalted tree variant of the cited salted
+  games. The adversary may interleave private coins with its oracle queries; a coin sampler that
+  may fail has no counterpart. FRI consumes the knowledge state functions:
+  `Fri.fri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness, and
+  [`Fri/MeasuredKnowledge.lean`](ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean) defines
+  `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that their composed
+  program computes `extractAlong`, and bounds its cost.
+  `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources` proves straight-line knowledge soundness of
+  FRI with that extractor and budget. No production protocol instantiates the
+  state-restoration theorems yet. The old generic implementation that lived under
+  `ArkLib/Interactive/Oracle/` was retired, and that path now holds current oracle modules; the
+  [migration list](docs/design/interaction-layer/migration-list.md) records its replacements. The
   [interaction-layer status page](docs/design/00-current-status.md) has the details.
-- **Measured extraction**: VCVio's game-independent measured programs and declared instruction
-  budgets (`VCVio.OracleComp.QueryTracking.MeasuredProgram`), their
+- **Measured extraction**: PolyFun's game-independent measured programs and declared instruction
+  budgets (`PolyFun.PFunctor.Free.Cost.Measured`, with oracle-cost lemmas in
+  `VCVio.OracleComp.QueryTracking.MeasuredProgram`), their
   [knowledge-soundness adapter](ArkLib/OracleReduction/Security/Resources.lean), and native measured
-  stages for knowledge and state-restoration certificates
-  (`Interaction/Oracle/Security/{KnowledgeResources,StateRestorationResources}.lean`).
-  [Composition along typed paths](ArkLib/Interaction/Oracle/Security/KnowledgeResources/Composition.lean)
-  preserves the named extractor and sums its stage budgets. The
+  stages for knowledge state functions
+  (`Interactive/Security/RoundByRound/MeasuredExtraction.lean`).
+  Composition (`MeasuredStages.programAlong`) preserves the named extractor and sums its stage
+  budgets. FRI's measured stages are the production client, and
+  `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources` is FRI's end-to-end measured
+  knowledge-soundness theorem. State-restoration and Fiat–Shamir knowledge soundness have
+  measured forms ([D23](docs/design/interaction-rebuild/D23-resource-indexed-security.md)),
+  which FRI does not instantiate yet. The
   [extractor-efficiency design](docs/design/03a-extractor-efficiency.md) states their accounting scope.
 - **Commitment games**: binding and extractability experiments that keep the oracle state left by
   setup ([`Commitments/Functional/Basic.lean`](ArkLib/Commitments/Functional/Basic.lean)).
-- **Algebraic group model**: group representations for algebraic adversaries
-  ([`ArkLib/AGM/`](ArkLib/AGM/)).
 
 ## In progress
 
-- **Solicited proofs.** One coding-theory declaration, a correlated-agreement lower bound, is
-  stated faithfully and left open for contributors. It is the only admitted statement in the
-  library, and nothing else depends on it
-  ([#1352](https://github.com/Verified-zkEVM/ArkLib/issues/1352)).
 - **Rewinding knowledge soundness.** A shared rewinding engine with legacy-layer and
   interaction-layer instances
   ([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)).
-- **Randomized state restoration.** Restoration modelled with actual cached query budgets
-  ([#1267](https://github.com/Verified-zkEVM/ArkLib/pull/1267)).
 - **Akita.** A recursive lattice polynomial commitment with checkpoint extraction
   ([#1378](https://github.com/Verified-zkEVM/ArkLib/issues/1378)).
 - **Reusable ring switching and Flock.** Interaction-layer reference-Flock conformance and the Flock
@@ -198,8 +247,7 @@ entry says so, the specification is not claimed to be executable.
   through the BCS transform, and connect protocols to concrete opening arguments, Merkle
   commitments and Fiat-Shamir transcripts. The
   [compiler design](docs/design/04-oracle-elimination-compiler.md) and
-  [issue #627](https://github.com/Verified-zkEVM/ArkLib/issues/627) describe the approach. The
-  duplex-sponge variant of Fiat-Shamir is not yet formalized.
+  [issue #627](https://github.com/Verified-zkEVM/ArkLib/issues/627) describe the approach.
 - **Hachi recursion.** The recursive opening of [NOZ26] is not formalized, and an earlier
   unfinished implementation was removed. Any recursive opening would be new work; the
   [audit](docs/kb/audits/noz26-recursion-z-packing.md) records the obstacle.

@@ -42,12 +42,12 @@ honest committer's opening is accepted, and the extractor's witness, the leaf's 
 not satisfy the scalar relation. -/
 theorem rubber_not_cwss {ι : Type} (oSpec : OracleSpec ι)
     (impl : QueryImpl oSpec (StateT Unit ProbComp)) :
-    ¬ Verifier.coordinateWiseSpecialSoundWith (pure ()) impl CWSSStructure.ofIsEmpty
+    ¬ Verifier.coordinateWiseSpecialSoundWith (pure ()) impl BlockCWSSStructure.ofIsEmpty
       (TraceHead.relScalarEval 1 0 hk h2 pp 2 6 1 1) (relPolyEval Φ pp 2 6 1 1)
       (rubber (oSpec := oSpec)) (traceHeadExtractor 1 0) := by
   intro h
   let tree : ChallengeTree (pSpecTraceHead (q := 5) 1)
-      (CWSSStructure.ofIsEmpty (pSpec := pSpecTraceHead (q := 5) 1)).toShape.arity 0 :=
+      (BlockCWSSStructure.ofIsEmpty (pSpec := pSpecTraceHead (q := 5) 1)).toShape.arity 0 :=
     .msgNode 0 rfl (honestMessage 1 0 2 s w) .leaf
   have hout : (output 1 0 bad (honestMessage 1 0 2 s w), w) ∈ relPolyEval Φ pp 2 6 1 1 :=
     output_mem_relPolyEval_of_mem_relScalarEval 1 0 hk h2 pp 2 6 1 1 s w source_valid.1

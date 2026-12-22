@@ -7,6 +7,7 @@ module
 
 public import ArkLib.OracleReduction.ProtocolSpec.SeqCompose
 public import VCVio.OracleComp.SimSemantics.Append
+public import ArkLib.Security.PrivateCoins
 
 /-!
 # Interactive (Oracle) Reductions
@@ -86,7 +87,7 @@ open OracleComp OracleSpec SubSpec ProtocolSpec
 structure Indexer {ι : Type} (oSpec : OracleSpec ι) {n : ℕ} (pSpec : ProtocolSpec n) (Index : Type)
     (Encoding : Type) where
   encode : Index → OracleComp oSpec Encoding
-  [OracleInterface : OracleInterface.{0, 0} Encoding]
+  [OracleInterface : OracleInterface Encoding]
 
 /-
 Sketch of the upcoming refactor to the prover's type (dependent on VCVio refactor):
@@ -160,6 +161,14 @@ structure ProverRound {ι : Type} (oSpec : OracleSpec ι) {n : ℕ} (pSpec : Pro
   /-- Receive a challenge and update the prover's state -/
   receiveChallenge (i : ChallengeIdx pSpec) :
     PrvState i.1.castSucc → OracleComp oSpec (pSpec.Challenge i → PrvState i.1.succ)
+
+/-- Route the oracle queries made by the round algorithms. -/
+def ProverRound.mapOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
+    {n : ℕ} {pSpec : ProtocolSpec n} (P : ProverRound oSpec pSpec)
+    (route : QueryImpl oSpec (OracleComp targetSpec)) : ProverRound targetSpec pSpec where
+  PrvState := P.PrvState
+  sendMessage i state := simulateQ route (P.sendMessage i state)
+  receiveChallenge i state := simulateQ route (P.receiveChallenge i state)
 
 /-- The output function of the prover, which takes in the prover's final state and returns an oracle
     computation that outputs some specified output type `Output`
@@ -248,6 +257,32 @@ prove knowledge soundness implies soundness.
 structure Verifier {ι : Type} (oSpec : OracleSpec ι)
     (StmtIn StmtOut : Type) {n : ℕ} (pSpec : ProtocolSpec n) where
   verify : StmtIn → FullTranscript pSpec → OptionT (OracleComp oSpec) StmtOut
+
+/-- Embed the verifier's queries into another oracle specification. -/
+def Verifier.liftOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
+    [MonadLiftT (OracleQuery oSpec) (OracleQuery targetSpec)]
+    {StmtIn StmtOut : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+    (V : Verifier oSpec StmtIn StmtOut pSpec) :
+    Verifier targetSpec StmtIn StmtOut pSpec where
+  verify x tr := OptionT.mk (liftComp (V.verify x tr).run targetSpec)
+
+/-- Route a prover's round and output queries while retaining its private states. -/
+def Prover.mapOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
+    {StmtIn WitIn StmtOut WitOut : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+    (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (route : QueryImpl oSpec (OracleComp targetSpec)) :
+    Prover targetSpec StmtIn WitIn StmtOut WitOut pSpec where
+  toProverRound := P.toProverRound.mapOracles route
+  input := P.input
+  output state := simulateQ route (P.output state)
+
+/-- Route a verifier's oracle queries while retaining its transcript and optional output. -/
+def Verifier.mapOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
+    {StmtIn StmtOut : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+    (V : Verifier oSpec StmtIn StmtOut pSpec)
+    (route : QueryImpl oSpec (OracleComp targetSpec)) :
+    Verifier targetSpec StmtIn StmtOut pSpec where
+  verify stmt transcript := OptionT.mk (simulateQ route (V.verify stmt transcript).run)
 
 /-- An **(oracle) prover** in an interactive **oracle** reduction is a prover in the non-oracle
       reduction whose input statement also consists of the underlying messages for the oracle
@@ -392,7 +427,7 @@ def simulateOutputQuery (challenges : pSpec.Challenges) :
       (OracleComp (oSpec + ([OStmtIn]ₒ + [pSpec.Message]ₒ))) :=
   match verifier.outputOracle with
     | Sum.inr simulation => simulation.simulateOutputQuery challenges
-    | Sum.inl output => fun q => match h : output.embed q.1 with
+    | Sum.inl output => ⟨fun q => match h : output.embed q.1 with
       | Sum.inl j => by
           have hType : OStmtOut q.1 = OStmtIn j := by
             simpa only [h] using output.hEq q.1
@@ -410,7 +445,7 @@ def simulateOutputQuery (challenges : pSpec.Challenges) :
           exact queryAlongHEq (Oₛₒ q.1) (Oₘ j) hType hi
             (fun t : (Oₘ j).Query =>
               ((QueryImpl.id' [pSpec.Message]ₒ).liftTarget
-                (OracleComp (oSpec + ([OStmtIn]ₒ + [pSpec.Message]ₒ)))) ⟨j, t⟩) q.2
+                (OracleComp (oSpec + ([OStmtIn]ₒ + [pSpec.Message]ₒ)))) ⟨j, t⟩) q.2⟩
 
 private theorem simulateQueryAlongHEq {A B : Type}
     (OA : OracleInterface A) (OB : OracleInterface B)
@@ -639,6 +674,15 @@ structure Reduction {ι : Type} (oSpec : OracleSpec ι)
     (StmtIn WitIn StmtOut WitOut : Type) {n : ℕ} (pSpec : ProtocolSpec n) where
   prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec
   verifier : Verifier oSpec StmtIn StmtOut pSpec
+
+/-- Route the ambient queries in both algorithms of a reduction. -/
+def Reduction.mapOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
+    {StmtIn WitIn StmtOut WitOut : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+    (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (route : QueryImpl oSpec (OracleComp targetSpec)) :
+    Reduction targetSpec StmtIn WitIn StmtOut WitOut pSpec where
+  prover := R.prover.mapOracles route
+  verifier := R.verifier.mapOracles route
 
 /-- An **interactive oracle reduction** for a given protocol specification `pSpec`, and relative to
   oracles defined by `oSpec`, consists of a prover and an **oracle** verifier. -/
@@ -1056,3 +1100,12 @@ theorem Verifier.PureForm.isPure {V : Verifier oSpec StmtIn StmtOut pSpec} (P : 
 end IsPure
 
 end Classes
+
+namespace Verifier
+variable {ι : Type} {spec : OracleSpec ι} {Statement : Type} {rounds : ℕ}
+  {pSpec : ProtocolSpec rounds}
+/-- Guard the final Boolean decision by the statement-size bound, after the same execution. -/
+def restrictSize (V : Verifier spec Statement Bool pSpec) (size : Statement → ℕ)
+    (bound : ℕ) : Verifier spec Statement Bool pSpec where
+  verify x tr := (fun b => decide (size x ≤ bound) && b) <$> V.verify x tr
+end Verifier

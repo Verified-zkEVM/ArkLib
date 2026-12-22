@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks, Aleph
+Authors: Alexander Hicks
 -/
 module
 
@@ -16,6 +16,8 @@ correlated-agreement breakdown for Reed--Solomon codes in the entropy-defined ra
 ## Main result
 
 - `rs_epsCa_eq_one_of_entropy_rate` — ABF26 Theorem 4.17 [CS25 Cor 1].
+
+Parts of this file were produced with Aleph (Logical Intelligence).
 -/
 
 @[expose] public section

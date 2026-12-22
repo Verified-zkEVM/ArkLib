@@ -27,8 +27,8 @@ exact resolved revision of every package, so read it, not this page, for the cur
 Dependency updates normally use CompPoly and doc-gen4 release/patch tags matching ArkLib's Lean
 toolchain, and an exact VCVio commit reachable from upstream `main`. doc-gen4 is pinned in
 `docbuild/lakefile.toml`; bump it with `lean-toolchain` (`check-docs-integrity.py` checks that the
-two match). `docbuild/` commits no toolchain file of its own: `lake update Arklib` writes a
-git-ignored copy, as the docs CI action expects. An
+two match), and check the CI docs cache paths noted beside that pin. `docbuild/` commits no
+toolchain file of its own: `lake update Arklib` writes a git-ignored copy. An
 unreleased CompPoly fix may use a documented exception in the dependency PR body: state why the
 matching release is insufficient, link the upstream change, and identify the actual merged commit
 used. Preserve this rationale when rebasing or rewriting that PR; the manifest alone does not
@@ -127,8 +127,8 @@ test warnings, including admissions. Stage new tests so source linting and the t
 include them. Production modules must not import tests.
 
 Typed Interaction PRs also have a focused hosted check, including when stacked on a feature
-branch. It compiles all tracked modules under `ArkLib/Interaction/`, `ArkLibTest/Interaction/`,
-`ArkLib/ProofSystem/Sumcheck/Interaction/` and `ArkLibTest/ProofSystem/Sumcheck/Interaction/` with
+branch. It compiles all tracked modules under `ArkLib/Interactive/`, `ArkLibTest/Interactive/`,
+`ArkLib/ProofSystem/Sumcheck/` and `ArkLibTest/ProofSystem/Sumcheck/` with
 the existing build-time source-policy plugin and rejects every warning in those modules,
 including admissions. This is early feedback, not a replacement for `lake test` or the full
 validation/axiom gate before merging to `main`. The semantic acceptance requirements live in
@@ -154,6 +154,28 @@ It also rejects `nolint` attribute heads in active code and in literal bodies. A
 or a syntax quotation that looks like a forbidden spelling also fails the gate. Put policy examples in `scripts/LintStyleFixtures`,
 which is outside those source trees.
 
+The forbidden-option rules have one exemption, in the umbrella only. `./scripts/update-lib.sh`
+ends `ArkLib.lean` with `set_option linter.style.longFile 0`. The umbrella imports every module
+and outgrows the 1500-line limit. Mathlib's `longFile` linter skips `Mathlib.lean` by module name
+for the same reason.
+
+The text gate accepts the command only when all of these hold:
+
+- the path is exactly `ArkLib.lean`;
+- the command is the file's last line, spelled exactly as above;
+- every earlier line belongs to the module header: `module`, imports, comments and blank lines.
+
+The build plugin accepts the command only when all of these hold:
+
+- the main module is `ArkLib`;
+- the command is the module's last command;
+- the source ends with exactly this line, followed by a newline.
+
+Both gates still reject every other forbidden option in the umbrella. The text gate rejects this
+command under every other path, and the plugin rejects it in every other module. The plugin does
+not check the path: Lake ties the module `ArkLib` to `ArkLib.lean` at the package root.
+`./scripts/check-imports.sh` compares the whole umbrella with the generator's output.
+
 The header policy understands the Lean module system, so `module`, `public import`, `meta import`
 and `import all` all parse, and it pins the canonical header order every file under `ArkLib/`
 follows. See [`module-system.md`](module-system.md).
@@ -167,38 +189,22 @@ If the task is specifically Lean warning cleanup, follow
 ./scripts/validate.sh --axioms
 ```
 
-This first runs `./scripts/test-axiomsweep.sh` — the executable fixture matrix under
-`scripts/AxiomSweepTestFixtures/` that certifies the sweep tool itself (gate directions,
-the native-trust floor, and the exit-code contract) — and then
-`lake exe axiomsweep --check`: a kernel-level sweep of every `ArkLib.*`
-declaration's axiom dependencies (the `#print axioms` information, library-wide) diffed
-against the committed baseline `scripts/axiom_baseline.json`. It fails on *new* `sorryAx`
-or non-standard-axiom taint, while reporting closed gaps without blocking cleanup.
+This first runs `./scripts/test-axiomsweep.sh`, the executable fixture matrix under
+`scripts/AxiomSweepTestFixtures/` that certifies the sweep tool itself (gate directions and the
+exit-code contract). Then it runs `lake exe axiomsweep --check`, a kernel-level sweep of every
+`ArkLib.*` declaration's axiom dependencies (the `#print axioms` information, library-wide). The
+check fails if any declaration depends on `sorryAx` or on an axiom beyond `propext`,
+`Classical.choice` and `Quot.sound`. That includes native-compiler trust (`Lean.ofReduceBool`,
+`Lean.trustCompiler`, and the per-declaration `…._native.<tactic>.ax_<n>_<n>` axioms that
+`native_decide`-style tactics mint). There is no baseline or allowlist.
 
-A PR may be opened with unfinished proofs, but merging into `main` must not introduce new
-`sorry`/`admit` or additional admitted proof debt. Compare the source and baseline diffs against
-the canonical base; a baseline edit cannot make new debt mergeable, and closing another gap does
-not offset a new admission. Refresh the baseline only for verified closures or renames of
-existing debt, and commit that reviewed bookkeeping in the same PR:
+The sweep cannot see a declaration added with `debug.skipKernelTC` set, or through the kernel's
+unchecked entry points: the kernel never checked it, and it depends on no axiom.
+`scripts/check-kernel-bypass.py`, which `validate.sh` runs, rejects those routes in every tracked
+Lean file. It reads source text, so it cannot see code that builds the option name at run time.
 
-```bash
-lake exe axiomsweep --update-baseline
-```
-
-The baseline's `sorry` and `nonstandard` lists are empty. Its `solicited` list holds the only
-admitted statements: true external results, each with a tracking issue linked from its docstring,
-whose proofs are left open for contributors
-([issue #1352](https://github.com/Verified-zkEVM/ArkLib/issues/1352)). The sweep rejects a
-solicited entry that no longer depends on `sorryAx`, depends on another nonstandard axiom, lacks
-its issue link, or has a dependent outside the solicited list, and `--update-baseline` preserves
-the list. Adding an entry needs maintainer review; see
-[`scripts/README.md`](../../scripts/README.md) for the exact rules.
-
-Native-compiler trust
-(`Lean.ofReduceBool`, `Lean.trustCompiler`, and the per-declaration
-`…._native.<tactic>.ax_<n>_<n>` axioms that `native_decide`-style tactics mint) is held to
-a zero-debt rule: no baseline edit can green it, and `--update-baseline` refuses to write
-while such taint is present — remove the dependency instead.
+A PR may be opened with unfinished proofs, but it must be `sorry`-free before it merges into
+`main`. A result whose proof is still open is tracked as an issue and merges once it is proved.
 
 CI enforces both the fixture matrix and the library regression check (see `ci.yml`).
 It also runs `scripts/source-trust-audit.py` over every tracked Lean file under `ArkLib/` and `ArkLibTest/`.
@@ -265,6 +271,9 @@ For a PR targeting `main`, check changed prose with:
 uv run --no-project --python 3.12 python ./scripts/check-writing.py --base origin/main
 ```
 
+The command runs PolyFun's writing checker from `.lake/packages/PolyFun`, at the revision that
+`lake-manifest.json` pins. In a fresh clone, run `lake env true` first to fetch it.
+
 For a stacked PR, use its actual base instead. The checker reads affected paragraphs, list items,
 and table cells. It suggests a review of listed vocabulary, phrasal verbs, Latin abbreviations,
 contractions, history words in reference documents, and approximate sentence lengths. Read each
@@ -301,8 +310,10 @@ CI tests the checker's behavior. It does not require zero findings from the guid
 - By default it runs `lake build` and `lake test`, rejects non-`sorry` warnings under `ArkLib/` and
   every warning under `ArkLibTest/`, runs the Lean-native source-policy gate and its plugin tests,
   runs the retired-API sweep, runs the compiled `toyproblem-runtime`, `hachi-runtime`,
-  `sumcheck-runtime`, and `fri-extractor-runtime` checks, checks generated imports, tests the
-  build-timing report, checks documentation integrity, and lints knowledge-base inputs.
+  `sumcheck-runtime`, `fri-extractor-runtime`, and `plonk-runtime` checks, runs the `main` of
+  every `ArkLibTest`
+  file that defines one, checks generated imports, tests the build-timing report, checks
+  documentation integrity, and lints knowledge-base inputs.
 - The lower-level scripts remain valid when you only want one specific check.
 - `docs/kb/_generated/**` freshness is handled by the KB workflow's rolling generated-files PR,
   not by ordinary PR validation (see [generated files](generated-files.md)).
@@ -345,8 +356,9 @@ it gives the expected answer — are checked by compiled executables under `scri
 | --- | --- | --- |
 | `toyproblem-runtime` | `scripts/ToyProblemRuntime.lean` | the toy-problem launch cone |
 | `hachi-runtime` | `scripts/HachiRuntime.lean` | the nonrecursive Hachi honest-prover path |
-| `sumcheck-runtime` | `scripts/SumcheckRuntime.lean` | CompPoly messages and honest multivariate execution, including private effects, public abort and the retained original oracle |
+| `sumcheck-runtime` | `scripts/SumcheckRuntime.lean` | Nine checks of the Sumcheck chain over `ZMod 17` with CompPoly messages and inputs: Horner evaluation, the grid sum and final value of a quadratic input, the honest first message, an accepting honest run and its final claim, a run with the distinct challenges 4 and 5 that must end at q(4, 5) = 12, the rejection of a false initial claim, the verifier's decision on the honest transcript, and the rejection of a cheating first message and of a changed second message. |
 | `fri-extractor-runtime` | `scripts/FriExtractorRuntime.lean` | measured FRI extraction, input guards, raw interpolation corner cases, and exact small instruction counts |
+| `plonk-runtime` | `scripts/PlonkRuntime.lean` | Five checks of the PLONK protocol block: an honest run over `ZMod 17` with its accumulator and quotient, the sign fixture of design record D20 (quotient `2X² + 7X - 1`, batch `11` at `2`, legacy sign `9`), a rejection under a changed batching challenge, and random honest runs drawn by the uniform sampler. |
 
 **Put them here, not under `ArkLib/`.** A file under `ArkLib/` is picked up by the generated
 library root, so a `#eval` in one is paid on every build by everyone; and `#eval` runs in the
@@ -365,6 +377,16 @@ Two things to get right when adding one:
   takes about six minutes — the honest sumcheck prover dominates), with `--timing` for per-check
   costs.
 
+### Interpreted checks in `ArkLibTest`
+
+A few small runtime checks live beside the compile-time examples they belong to. The security
+tests for private coins, NARG, NARG zero knowledge, the legacy NARG bridge, IP soundness, and
+state-restoration soundness each define a `main` that runs their oracle-routing and query-log
+checks. `validate.sh` finds every `ArkLibTest` file that defines `main` and runs it with
+`lake env lean --run`, after `lake test` has built the modules. These runs use the interpreter and
+link nothing, so they are not part of the `native_build` timing command. Keep them to fast
+checks of observable behaviour; anything slow belongs in a compiled target above.
+
 ## Optional Direct Commands
 
 You can still run the underlying pieces directly when debugging a specific issue:
@@ -375,6 +397,8 @@ lake exe toyproblem-runtime
 lake exe hachi-runtime
 lake exe sumcheck-runtime
 lake exe fri-extractor-runtime
+lake exe plonk-runtime
+lake env lean --run ArkLibTest/Security/PrivateCoins.lean
 ./scripts/check-imports.sh
 uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
 uv run --no-project --python 3.12 python ./scripts/kb/lint.py
@@ -498,7 +522,7 @@ export BUILD_TIMING_LOG_DIR=/tmp/build-timing
 bash scripts/build_timing_report.sh run library_build /tmp/build-timing/results.jsonl -- \
   bash -eo pipefail -c 'lake build'
 bash scripts/build_timing_report.sh run native_build /tmp/build-timing/results.jsonl -- \
-  bash -eo pipefail -c 'lake build toyproblem-runtime hachi-runtime sumcheck-runtime fri-extractor-runtime lint-style'
+  bash -eo pipefail -c 'lake build toyproblem-runtime hachi-runtime sumcheck-runtime fri-extractor-runtime plonk-runtime lint-style'
 bash scripts/build_timing_report.sh run test_path /tmp/build-timing/results.jsonl -- \
   bash -eo pipefail -c './scripts/validate.sh'
 bash scripts/build_timing_report.sh render /tmp/build-timing/results.jsonl
@@ -509,7 +533,8 @@ Read the rows in that order, because they share one tree and each leaves it warm
 - `library_build` is `lake build` on whatever the build cache left: the changed modules and their
   importers, or everything when no cache was restored.
 - `native_build` carries the `.c.o` chain that the compiled executables link — currently
-  `toyproblem-runtime`, `hachi-runtime`, `sumcheck-runtime`, `fri-extractor-runtime`, and `lint-style`.
+  `toyproblem-runtime`, `hachi-runtime`, `sumcheck-runtime`, `fri-extractor-runtime`,
+  `plonk-runtime`, and `lint-style`.
   It is the row that swings on `.lake` cache state, so a dependency bump shows its cost here. **Adding a compiled executable to
   `validate.sh` means
   adding it to this command too**, or its link cost lands in `test_path` instead.

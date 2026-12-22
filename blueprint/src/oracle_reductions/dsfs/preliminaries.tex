@@ -1,0 +1,114 @@
+% !TEX root = ../print.tex
+% !TEX program = xelatex
+
+Lazy sampling tables and ordered query-answer logs are defined in \Cref{def:lazy_sampling_table} and~\Cref{def:oracle_run}, respectively.
+
+The oracle notation below follows~\cite[Chapter~7]{ChiesaYogev2024}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsubsection{Notation}
+\label{sec:dsfs_notation}
+
+With \([n]\) we denote the range \(\set{1, \dots, n}\).
+% and \(\Range{n}{m}\) denotes the range \(\set{n, n+1, \dots, m}\) if \(n \leq m\), otherwise it denotes the empty set.
+An alphabet \(\Alphabet\) is a non-empty finite set, containing an element \(0 \in \Alphabet\) denoted \emph{default value}. The Kleene closure \(\Alphabet^{*}\) denotes all finite-length strings over \(\Alphabet\).
+
+Throughout this section, fix the alphabet \(\Alphabet\), rate \(\SpongeRate\), capacity \(\SpongeCapacity\), salt length \(\SaltLength\), salt space and encoding, protocol with its statement and message spaces, and codec \(\DSFSCodec\). The sponge oracle distribution \(\SpongeOracleDistribution\) of \Cref{def:dsfs_oracle_distribution} depends on the statement space \(\InstanceSpace\), alphabet, rate and capacity: hash values lie in \(\Alphabet^{\SpongeCapacity}\), and the permutation acts on \(\Alphabet^{\SpongeRate+\SpongeCapacity}\). Security errors may depend on all these fixed data; we display their query or move budget as the varying argument.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsubsection{Basics}
+\label{sec:dsfs_basics}
+
+Write \(f^{-1}(y)\) for the fiber of \(f\) over \(y\), and \(\FunctionImage(f)\) for its image. For a relation \(\Relation\), write \(\RelationLanguage{\Relation}=\{\Instance:\exists\WitnessValue,\ (\Instance,\WitnessValue)\in\Relation\}\); \(\InstanceSizeOf{\Instance}\) is the chosen instance-size measure. A sampled family \(\OracleFamily=(\OracleFunction_i)_i\) has independent components \(\OracleFunction_i\leftarrow\Uniform(X_i\to Y_i)\).
+
+We denote \(\adv^{\OracleFunction}\) the fact that algorithm \(\adv\) has query access to the function \(\OracleFunction\), and \(\adv^{\OracleFamily}\) the fact that \(\adv\) has query access to the functions \(\OracleFamily = (\OracleFunction_{\RoundIndex})_{\RoundIndex \in \onerange{\IPRoundComplexity}}\). We say that \(\adv\) is \(\CountedQueryBound\)-query if it makes at most \(\CountedQueryBound\) calls in total to the specified public oracles (\Cref{def:counted_queries}), and is \((\CountedQueryBound_{\RoundIndex})_{\RoundIndex \in \onerange{\IPRoundComplexity}}\)-query if, for every \(\RoundIndex \in \onerange{\IPRoundComplexity}\), it makes at most \(\CountedQueryBound_{\RoundIndex}\) queries to the \(\RoundIndex\)-th oracle. We write \(a \stackrel{\QueryLog}{\gets} \adv^{\OracleFunction}\) to denote the fact that the query-answer trace of \(\adv\) with respect to the oracle \(\OracleFunction\) is \(\QueryLog\); we also write \(a \stackrel{\QueryLog}{\gets} \adv^{\OracleFamily}\) for the case of multiple oracles, in which case \(\QueryLog\) additionally includes for each query-answer pair the information about which oracle it is for.
+
+The independently sampled hash and round functions may be implemented by \defemph{lazy sampling} (\Cref{def:lazy_sampling_table}), starting from an empty lookup table. Query-answer traces separately record every call, including repeats. The ideal permutation and its inverse instead share a consistent partial bijection. A fresh forward query samples an unused output uniformly; a fresh inverse query samples an unused input uniformly. Repeated queries return the recorded answer.
+
+The paper treats a public-coin IP whose algorithms use private randomness and have no external oracle access. Its transformed argument uses the specified sponge or round oracles, and its query budgets count calls to those public oracles.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsubsection{Duplex sponge in overwrite mode}
+\label{sec:dsfs_duplex_sponge}
+
+The duplex interface follows~\cite{BertoniDPV12}. The overwrite-mode construction
+of~\cite[Construction~3.3]{CO25} uses two oracles:
+\begin{itemize}
+\item a random function \(\SpongeHash\colon \InstanceSpace \to \SpongeCapacitySpace\), and
+\item a random permutation \(\SpongePermutation\colon \Alphabet^{\SpongePermutationWidth} \to \Alphabet^{\SpongePermutationWidth}\) (that we sometimes view as a function \(\SpongePermutation\colon \SpongeRateSpace \times \SpongeCapacitySpace \to \SpongeRateSpace \times \SpongeCapacitySpace\)).
+\end{itemize}
+Here \(\Alphabet\) is a finite (non-empty) alphabet, \(\SpongeCapacity\) is the \textbf{capacity}, \(\SpongeRate\) is the \textbf{rate}, and \(\SpongePermutationWidth\) is the \textbf{permutation length}.
+
+The \textbf{sponge state}
+\begin{equation*}
+\SpongeState=(\SpongePermutationState,\SpongeAbsorbIndex,\SpongeSqueezeIndex)\in\SpongeStateSpace
+\end{equation*}
+contains the permutation state \(\SpongePermutationState=(\SpongeRateSegment,\SpongeCapacitySegment)\in\SpongeRateSpace\times\SpongeCapacitySpace\) and two indices \(\SpongeAbsorbIndex,\SpongeSqueezeIndex\in\ZeroRange{\SpongeRate}\). The indices track absorption and squeezing within the rate segment. On input \(\Instance\in\InstanceSpace\), initialization sets the rate segment to zero and the capacity segment to \(\SpongeHash(\Instance)\). Absorption overwrites rate symbols; squeezing reads rate symbols. Both advance through rate blocks using \(\SpongePermutation\), as specified below.
+
+\begin{construction}[Duplex sponge in overwrite mode {\cite[Construction~3.3]{CO25}}]
+\label{constr:dsfs_duplex_sponge}
+Let \(\SpongeHash:\InstanceSpace\to\Alphabet^{\SpongeCapacity}\) be a hash, let \(\SpongePermutation:\Alphabet^{\SpongeRate+\SpongeCapacity}\to\Alphabet^{\SpongeRate+\SpongeCapacity}\) be a forward function, and let \(\SpongeRate\) and \(\SpongeCapacity\) be positive rate and capacity sizes. Write \(\SpongeState=(\SpongePermutationState,\SpongeAbsorbIndex,\SpongeSqueezeIndex)\) for a sponge state (\Cref{def:dsfs_duplex_state}); rate positions are numbered \(0,\ldots,\SpongeRate-1\). The procedures \(\SpongeSymbol=(\SpongeStart,\SpongeAbsorb,\SpongeSqueeze)\) are defined as follows.
+
+\emph{\(\SpongeStart^\SpongeHash(\Instance)\)} returns the initial sponge state:
+\begin{equation*}
+\left[\begin{array}{rl}
+  1.& \SpongeCapacitySegment\leftarrow \SpongeHash(\Instance);\\
+  2.& \text{return }((0^{\SpongeRate},\SpongeCapacitySegment),0,\SpongeRate).
+\end{array}\right]
+\end{equation*}
+\emph{\(\SpongeAbsorb^\SpongePermutation((\SpongePermutationState,\SpongeAbsorbIndex,\SpongeSqueezeIndex),(\chi_1,\ldots,\chi_q))\)} overwrites the rate segment with the input symbols and returns the updated state:
+\begin{equation*}
+\left[\begin{array}{rl}
+  1.& \text{if }q=0:\quad\text{return }(\SpongePermutationState,\SpongeAbsorbIndex,\SpongeSqueezeIndex);\\
+  2.& \SpongeSqueezeIndex:=\SpongeRate;\\
+  3.& \text{for }j=1,\ldots,q:\\
+  4.& \quad\text{if }\SpongeAbsorbIndex=\SpongeRate:\quad \SpongePermutationState\leftarrow \SpongePermutation(\SpongePermutationState);\quad \SpongeAbsorbIndex:=0;\\
+  5.& \quad \SpongePermutationState[\SpongeAbsorbIndex]:=\chi_j;\quad \SpongeAbsorbIndex:=\SpongeAbsorbIndex+1;\\
+  6.& \text{return }(\SpongePermutationState,\SpongeAbsorbIndex,\SpongeSqueezeIndex).
+\end{array}\right]
+\end{equation*}
+In line~5, \(\SpongePermutationState[\SpongeAbsorbIndex]:=\chi_j\) replaces only that rate symbol.
+
+\emph{\(\SpongeSqueeze^\SpongePermutation((\SpongePermutationState,\SpongeAbsorbIndex,\SpongeSqueezeIndex),\ell)\)} reads \(\ell\) rate symbols and returns them with the updated state:
+\begin{equation*}
+\left[\begin{array}{rl}
+  1.& \text{if }\ell=0:\quad\text{return }((),(\SpongePermutationState,\SpongeAbsorbIndex,\SpongeSqueezeIndex));\\
+  2.& \SpongeAbsorbIndex:=0;\\
+  3.& \text{for }j=1,\ldots,\ell:\\
+  4.& \quad\text{if }\SpongeSqueezeIndex=\SpongeRate:\quad \SpongePermutationState\leftarrow \SpongePermutation(\SpongePermutationState);\quad \SpongeSqueezeIndex:=0;\\
+  5.& \quad\SpongeSqueezedSymbol_j:=\SpongePermutationState[\SpongeSqueezeIndex];\quad \SpongeSqueezeIndex:=\SpongeSqueezeIndex+1;\\
+  6.& \text{return }((\SpongeSqueezedSymbol_1,\ldots,\SpongeSqueezedSymbol_\ell),(\SpongePermutationState,\SpongeAbsorbIndex,\SpongeSqueezeIndex)).
+\end{array}\right]
+\end{equation*}
+Both Lean procedures leave the entire state unchanged on empty input.
+In~\cite[Construction~3.3]{CO25}, empty absorption resets the squeeze index to \(\SpongeRate\).
+\uses{def:dsfs_duplex_state}
+\lean{DuplexSponge.start, DuplexSponge.absorb, DuplexSponge.squeeze}
+\leanok
+\end{construction}
+
+\subsubsection{Duplex Sponge Formalization Details}
+\label{sec:dsfs_duplex_formal_interface}
+
+\begin{definition}[Sponge state]
+\label{def:dsfs_duplex_state}
+\lean{SpongeUnit, SpongeSize, DuplexSponge, CanonicalDuplexSponge, DuplexSponge.absorbPos_lt_N, DuplexSponge.squeezePos_lt_N}
+\leanok
+Let the alphabet be finite with default symbol \(0\), and let the rate and capacity sizes be positive. A sponge state is a tuple
+\begin{equation*}
+\SpongeState=(\SpongePermutationState,\SpongeAbsorbIndex,\SpongeSqueezeIndex)
+\in\SpongeStateSpace
+\end{equation*}
+consisting of a permutation state
+\begin{equation*}
+\SpongePermutationState=(\SpongeRateSegment,\SpongeCapacitySegment)
+\in\Alphabet^{\SpongeRate+\SpongeCapacity},
+\qquad
+\SpongeRateSegment\in\SpongeRateSpace,\quad
+\SpongeCapacitySegment\in\SpongeCapacitySpace,
+\end{equation*}
+with rate segment \(\SpongeRateSegment\) and capacity segment \(\SpongeCapacitySegment\), and two indices \(\SpongeAbsorbIndex,\SpongeSqueezeIndex\in\ZeroRange{\SpongeRate}\). Absorb and squeeze return states of this same form, so both indices remain between \(0\) and \(\SpongeRate\), and hence strictly below the state width \(\SpongeRate+\SpongeCapacity\).
+\end{definition}

@@ -246,7 +246,7 @@ theorem round_coordinateWiseSpecialSoundWithEscape
     (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig))
     (φF : ZMod q →+* F) (i : ℕ) (hi : i < m₀) :
     Verifier.coordinateWiseSpecialSoundWithEscape init impl
-      (scalarStructure (max (roundDegZero b) roundDegAlpha + 1) (round_two_le_k b))
+      (scalarStructure (max (roundDegZero b) roundDegAlpha + 1) (round_two_le_k b)).toBlock
       (roundEsc Φ m₀ m₁ bound bDig b K φF i)
       (nestedRoundRel Φ m₀ m₁ bound bDig K φF b i)
       (nestedRoundRel Φ m₀ m₁ bound bDig K φF b (i + 1))
@@ -344,7 +344,7 @@ def roundPackage (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbCom
       (NestedRoundStatement Φ K.TCom F n μ m₀ m₁ (i + 1)) (LiftedWitness Φ μ n)
       (pSpecScalar (RoundMsg F b) F) where
   verifier := roundVerifier (oSpec := oSpec) Φ m₀ m₁ b (TCom := K.TCom) i
-  struct := scalarStructure (max (roundDegZero b) roundDegAlpha + 1) (round_two_le_k b)
+  struct := (scalarStructure (max (roundDegZero b) roundDegAlpha + 1) (round_two_le_k b)).toBlock
   relIn := nestedRoundRel Φ m₀ m₁ bound bDig K φF b i
   relOut := nestedRoundRel Φ m₀ m₁ bound bDig K φF b (i + 1)
   esc := roundEsc Φ m₀ m₁ bound bDig b K φF i
@@ -390,17 +390,17 @@ def roundsChainAux (init : ProbComp σ)
   | 0, _ =>
     ⟨EscapeCWSSPackage.toGuarded
       { verifier := ReduceClaim.verifier oSpec id
-        struct := CWSSStructure.ofIsEmpty
+        struct := BlockCWSSStructure.ofIsEmpty
         relIn := nestedRoundRel Φ m₀ m₁ bound bDig K φF b 0
         relOut := nestedRoundRel Φ m₀ m₁ bound bDig K φF b 0
         esc := fun _ _ => False
         isPure := roundsBaseVerifierPureForm Φ m₀ m₁
-        extractor := ReduceClaim.treeExtractor (fun _ w => w) CWSSStructure.ofIsEmpty
+        extractor := ReduceClaim.treeExtractor (fun _ w => w) BlockCWSSStructure.ofIsEmpty
         isCWSS := Verifier.coordinateWiseSpecialSoundWith.withEscape init impl _
           (ReduceClaim.verifier_coordinateWiseSpecialSoundWith
             (relIn := nestedRoundRel Φ m₀ m₁ bound bDig K φF b 0)
             (relOut := nestedRoundRel Φ m₀ m₁ bound bDig K φF b 0)
-            (mapWitInv := fun _ w => w) (D := CWSSStructure.ofIsEmpty)
+            (mapWitInv := fun _ w => w) (D := BlockCWSSStructure.ofIsEmpty)
             (fun _ _ h => h)) },
      rfl, rfl⟩
   | count + 1, hcount =>
