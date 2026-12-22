@@ -11,6 +11,7 @@ public import Mathlib.Data.Fintype.Pi
 public import Mathlib.Data.Fintype.Powerset
 public import Mathlib.Data.Multiset.Dedup
 public import Mathlib.Data.Rat.Defs
+public import Mathlib.Basic.ENNReal.Inv
 import Mathlib.Algebra.Order.Field.Rat
 import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Tactic.Positivity
@@ -44,6 +45,9 @@ challenges that a program can evaluate.
 * `Whir.PositionSampler.full ι`: all positions, with the trivial challenge space `Unit`.
 
 ## Main statements
+
+* `Whir.nat_div_le_of_rat_div_le` converts a rational count bound to extended nonnegative reals.
+* `Whir.PositionSampler.MissBound.miss_div_le_ofReal` bounds the miss probability below a threshold.
 
 * `Whir.PositionSampler.iid_missBound`, `dedup_missBound`, `subset_missBound`,
   `full_missBound`: the four samplers obey their miss bounds.
@@ -83,6 +87,17 @@ A stage that draws one challenge and checks every candidate of a finite list use
 namespace Whir
 
 open Finset
+open scoped ENNReal
+
+/-- A rational upper bound on the fraction of successful draws also bounds the same fraction
+in the extended nonnegative reals. -/
+theorem nat_div_le_of_rat_div_le {a b : ℕ} {q : ℚ} (hb : 0 < b) (h : (a : ℚ) / b ≤ q) :
+    (a : ℝ≥0∞) / b ≤ ENNReal.ofReal (q : ℝ) := by
+  have hr := ENNReal.ofReal_le_ofReal (Rat.cast_le (K := ℝ) |>.mpr h)
+  rw [Rat.cast_div, Rat.cast_natCast, Rat.cast_natCast,
+    ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_natCast,
+    ENNReal.ofReal_natCast] at hr
+  exact hr
 
 /-- A position sampler on the domain `ι` with challenge space `C`. The challenge `c` selects the
 multiset `sample c` of positions to read. At most `queries` positions are meant to be read, and
@@ -112,6 +127,21 @@ structure MissBound [Fintype C] [DecidableEq ι] (S : PositionSampler ι C) : Pr
   `good` is at most `miss |good|`. -/
   miss_le : ∀ good : Finset ι,
     (S.missCount good : ℚ) / Fintype.card C ≤ S.miss good.card
+
+/-- **A rational miss bound gives the hypothesis of the position stage.** Let `S` obey its miss
+bound, and let `S.miss g ≤ q` for every `g < A`. Then for every set of fewer than `A` positions,
+the fraction of challenges whose sampled positions all lie in that set is at most
+`ENNReal.ofReal (q : ℝ)`. The samplers `iid`, `dedup`, `subset` and `full`
+obey `MissBound` (`iid_missBound`, `dedup_missBound`, `subset_missBound`, `full_missBound`). -/
+theorem MissBound.miss_div_le_ofReal [Fintype C] [DecidableEq ι] (S : PositionSampler ι C)
+    (hS : S.MissBound) (A : ℕ) {q : ℚ}
+    (hq : ∀ g, g < A → S.miss g ≤ q) :
+    ∀ good : Finset ι, good.card < A →
+      (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ ENNReal.ofReal (q : ℝ) := by
+  intro good hg
+  cases isEmpty_or_nonempty C with
+  | inl h => simp [missCount]
+  | inr h => exact nat_div_le_of_rat_div_le (by positivity) ((hS.miss_le good).trans (hq _ hg))
 
 /-- **Union bound over candidates.** Let `good U` be the set of positions where the candidate `U`
 agrees with the word. For one shared challenge, if at most `N` challenges have all their positions
