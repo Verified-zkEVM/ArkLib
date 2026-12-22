@@ -6,6 +6,7 @@ Authors: ArkLib Contributors
 
 import ArkLib.Interactive.Security.Extractor
 import VCVio.OracleComp.Constructions.SampleableType.Measure
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Private coins in a one-message game
@@ -58,10 +59,7 @@ private theorem accept_half : Pr{let obs ← oracle.experiment (verifier.runWith
     fin_cases answer <;> rfl
   suffices Pr{let b ← ($ᵗ Bool : ProbComp Bool)}[b = true] = 1 / 2 by
     rwa [← map_isSome_eq, prEvent_map] at this
-  rw [prEvent_eq_evalDist_of_discrete]
-  change 𝒟[($ᵗ Bool : ProbComp Bool)] {true} = 1 / 2
-  rw [SampleableType.evalDist_uniformSample_singleton, one_div]
-  simp
+  pvcgen
 
 section
 

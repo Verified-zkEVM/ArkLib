@@ -5,6 +5,7 @@ Authors: ArkLib Contributors
 -/
 
 import ArkLib.Interactive.NonInteractive.Composition
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-! A zero-query prover breaks knowledge soundness of a proof that accepts a false statement. -/
 
@@ -136,10 +137,7 @@ private theorem readTwice_false (m : Bool) (st st' : bitSpec.QueryCache)
   obtain ⟨⟨a, cache⟩, hread, h⟩ := h
   have hcache : cache () = some a :=
     QueryImpl.withCaching_run_caches uniformSampleImpl () st (a, cache) hread
-  change (some m, st') ∈ support (((uniformSampleImpl (spec := bitSpec)).withCaching ()).run cache
-    >>= fun z => pure (some (a != z.1), z.2)) at h
-  rw [QueryImpl.withCaching_run_some _ hcache, LawfulMonad.pure_bind, mem_support_pure_iff] at h
-  exact (Option.some.inj (Prod.mk.inj h).1).trans (by simp)
+  pvcgen
 
 private theorem readTwice_sound (Q : ℕ) :
     NARG.Verifier.soundness readTwice cachedWorld countAll input.language
