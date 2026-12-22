@@ -424,7 +424,7 @@ theorem replyStage_perfectlyComplete {B : OracleBundle} {n : ℕ} {R : FoldingRo
 
 omit [DecidableEq F] in
 /-- If the count fits the schedule and every claim holds, batching preserves the honest
-relation for the new word. The old oracle is no longer needed. -/
+relation for the new word. The honest relation does not refer to the old oracle. -/
 theorem batchStage_perfectlyComplete {Bo : OracleBundle} {Ch : Type}
     {R : FoldingRound F ι (k' + c')} (C' : EvaluableCode F c' ι') (D' : ℕ)
     (mode : BatchMode F Ch) :

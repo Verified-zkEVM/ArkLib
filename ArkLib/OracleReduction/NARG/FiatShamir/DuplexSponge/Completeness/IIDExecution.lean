@@ -9,7 +9,7 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.Codec
 public import ArkLib.OracleReduction.NARG.FiatShamir.DecoderBias
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.TaggedExecution
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Nondegeneracy
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Sponge
+public import ArkLib.Security.DuplexSponge.Sponge
 public import ArkLib.OracleReduction.Prelude
 public import ArkLib.OracleReduction.Security.ChallengePresampling
 public import VCVio.EvalDist.EvalDistEq
