@@ -1,6 +1,6 @@
 module
 
-public import ArkLib.Zook.Defs
+public import ArkLib.ProofSystem.Zook.Defs
 
 @[expose] public section
 
