@@ -18,7 +18,8 @@ public import VCVio.OracleComp.QueryTracking.QueryLog
 verifier-message oracle at boundaries recovered by BackTrack. Its pending cache contains rate
 blocks only. The wrapper samples each capacity when the corresponding forward query arrives.
 
-A cached rate tail takes precedence over BackTrack. Otherwise a conflicting backward chain aborts.
+The paper runs BackTrack before consulting the cache [CO25, §5.4, Item 4(a)–(c)].
+ArkLib consumes a pending rate tail first. On a cache miss, a conflicting backward chain aborts.
 A parseable first squeeze input queries the verifier-message oracle even when its permutation
 answer is already recorded. This preserves repeated source-query occurrences for trace translation.
 

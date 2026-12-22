@@ -37,7 +37,7 @@ selected by an unbounded existence test.
 ## References
 
 * [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
-  Section 5.4, Eq. (19).
+  Section 5.4, Eq. (17).
 -/
 
 @[expose] public section

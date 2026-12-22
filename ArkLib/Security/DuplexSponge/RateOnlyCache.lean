@@ -11,10 +11,11 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 /-!
 # Lazy sampling of permutation outputs in D2SQuery
 
-The cache for `D2SQuery` stores only the rate blocks of a programmed verifier squeeze
-[CO25, §5.4, Item 4(e)iiiC]. A forward query consumes the first block, samples a fresh
-capacity and combines them into a permutation output. The remaining blocks move to the
-cache entry for that output state.
+In [CO25, §5.4, Item 4(e)iiiC–D], the wrapper samples the capacities for all blocks of
+a verifier squeeze and caches full permutation pairs. ArkLib defers capacity sampling
+for the remaining blocks and stores their rate blocks in a pending entry. A forward
+query that consumes the entry samples a fresh capacity for its first block. The remaining
+blocks move to the entry keyed by the resulting output state.
 
 `RateOnlyCache.sample` draws independent rate tails for the pending inputs.
 `RateOnlyCache.sample_pop` and `RateOnlyCache.sample_materialize` show that exposing the first

@@ -17,7 +17,7 @@ protocol representation. It defines the sequence family `S_LA(tr_∇.p, s, i)` a
 
 ## Lookahead algorithm
 
-1. **Admissible chains ([CO25, Eq. (16)]).** `LookaheadSequence` records a nonempty
+1. **Admissible chains ([CO25, Eq. (14)]).** `LookaheadSequence` records a nonempty
    linked sequence of table pairs with no capacity self-loop. `LookaheadSequenceFamily`
    and `S_LA` describe supplied bounded antichains; they do not assert exhaustiveness
    or global maximality. `successorCandidates` supplies the distinct successor lookup.
@@ -46,8 +46,8 @@ sequence family. Uniqueness and maximality require the corresponding assumptions
 ## Table access and conflicting successors
 
 `successorCandidates` enumerates the table entries and deduplicates the outputs for a given
-input. The logarithmic bound in [CO25, Eq. (17)] would require an indexed lookup that detects
-conflicts. Multiple distinct successors cause an error before the scan filters out capacity
+input. The running time in [CO25, Eq. (15)] assumes logarithmic lookup by input.
+Multiple distinct successors cause an error before the scan filters out capacity
 self-loops. The correspondence with maximal chains therefore requires successor uniqueness.
 
 ## References

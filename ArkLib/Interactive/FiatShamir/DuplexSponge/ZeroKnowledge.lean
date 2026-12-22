@@ -40,16 +40,16 @@ The proof compares both experiments with a programmed honest game.
 
 ## Error and scope
 
-`Q` counts the chooser's public permutation queries in either direction. The honest budget
-`H` includes the salt blocks and the cost of the codec walk on every path. The first hybrid
-uses the smaller of one and the following sum.
+`Q` counts the chooser's public permutation queries in either direction. The theorem parameter
+`H` bounds the codec walk on every path and excludes the salt blocks. The total honest budget
+is `T = rateBlocks U δ + H`. The first hybrid uses the smaller of one and the following sum.
 
 * Guessing the first salt block costs `Q / |U|^(min δ R)`.
-* Capacity collisions cost `H (2Q + H) / |U|^C`, even when the chooser makes no queries.
+* Capacity collisions cost `T (2Q + T) / |U|^C`, even when the chooser makes no queries.
 
-The full-salt variant also takes the minimum with `Q / |U|^δ + (Q + H)^2 / |U|^C`.
-Both variants then add the honest-verifier simulation error and `bias.total`, which sums
-the decoder allowances along a path. The
+The full-salt variant also takes the minimum with `Q / |U|^δ + (Q + T)^2 / |U|^C`.
+Both variants then add the honest-verifier simulation error and `bias.total`.
+This sum of shared decoder allowances bounds the accumulated bias on every path. The
 [CO25 notes](https://github.com/Verified-zkEVM/ArkLib/blob/main/docs/kb/papers/CO25.md)
 compare these estimates with the printed bounds and explain how `programBlocks` handles
 full blocks.

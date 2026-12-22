@@ -23,7 +23,7 @@ succeed. Backward lookup requires exactly one distinct key for a value.
 
 `ListBacked.ListTraceTable` prepends an entry in constant time with `add`. Lookup filters and
 deduplicates entries. Backtracking and lookahead also enumerate entries, so changing the
-lookup implementation alone cannot give the logarithmic bound in [CO25, §§5.2–5.3].
+lookup implementation alone cannot give the running times in [CO25, §§5.2–5.3].
 
 ## References
 

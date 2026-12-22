@@ -27,8 +27,8 @@ uses the direction of the first query to exclude these candidates before checkin
 * `backtrackChain` builds the forward-first index and scans with fuel `trace.length + 1`.
 
 The compiler parses the recovered units. Predecessor lookup enumerates the table entries.
-The logarithmic bound in [CO25, Eq. (15)] would require an index by output capacity that
-detects conflicting predecessors.
+The running time in [CO25, Eq. (13)] assumes logarithmic lookups. The backward scan would
+need an index by output capacity that also detects conflicting predecessors.
 
 ## References
 
