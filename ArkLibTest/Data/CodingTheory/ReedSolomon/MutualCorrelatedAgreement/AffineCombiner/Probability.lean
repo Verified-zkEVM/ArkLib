@@ -64,3 +64,8 @@ example {F ι : Type*} [Field F] [DecidableEq F] [Fintype ι] [DecidableEq ι]
       polynomialAgreementSet domain (combinedWord domain f g L) P \
         commonPolynomialAgreementSet domain f g F₀ G₀ :=
   agreementLoss_eq_sdiff domain f g L P F₀ G₀
+
+/-- info: 'ReedSolomon.mcaError_affineLine_le_of_agreement' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.mcaError_affineLine_le_of_agreement
