@@ -1350,6 +1350,13 @@ public import ArkLib.ProofSystem.Binius.Binius64.Opening.Schedule
 public import ArkLib.ProofSystem.Binius.Binius64.Opening.Soundness
 public import ArkLib.ProofSystem.Binius.Binius64.Opening.Spec
 public import ArkLib.ProofSystem.Binius.Binius64.Opening.SpecCorrectness
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Collision
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Completeness
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Head
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Protocol
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Soundness
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Spec
+public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Table
 public import ArkLib.ProofSystem.Binius.FRIBinius.Conformance
 public import ArkLib.ProofSystem.Binius.FRIBinius.Prelude
 public import ArkLib.ProofSystem.Binius.FRIBinius.RingSwitch
@@ -1498,6 +1505,10 @@ public import ArkLib.ProofSystem.RingSwitching.Packing.Relations
 public import ArkLib.ProofSystem.RingSwitching.Packing.RingSwitch
 public import ArkLib.ProofSystem.RingSwitching.Packing.TensorPrefix
 public import ArkLib.ProofSystem.RingSwitching.Packing.TensorPrefix.Table
+public import ArkLib.ProofSystem.RingSwitching.PrefixHead
+public import ArkLib.ProofSystem.RingSwitching.PrefixHead.Basic
+public import ArkLib.ProofSystem.RingSwitching.PrefixHead.Protocol
+public import ArkLib.ProofSystem.RingSwitching.PrefixHead.Soundness
 public import ArkLib.ProofSystem.RingSwitching.RoundVerifiers
 public import ArkLib.ProofSystem.RingSwitching.Transport
 public import ArkLib.ProofSystem.RingSwitching.Transport.Coeffs
