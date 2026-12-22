@@ -434,6 +434,38 @@ def hashAnchorCandidates
   exact ((TraceTableOps.entries (V := Vector U (SpongeSize.C U)) trΔ.h).filterMap fun pair =>
     if pair.2 = cap then some pair.1 else none).dedup
 
+/-- Membership in the `BackTrack` Step 2(b) candidate list. -/
+lemma mem_predecessorCandidates_iff (trΔ : TraceNabla T_H T_P StmtIn U)
+    (cap : Vector U (SpongeSize.C U))
+    (pair : CanonicalSpongeState U × CanonicalSpongeState U) :
+    pair ∈ predecessorCandidates trΔ cap ↔
+      pair ∈ TraceTableOps.entries (V := CanonicalSpongeState U) trΔ.p ∧
+        pair.2.capacitySegment = cap := by
+  classical
+  simp only [predecessorCandidates, List.mem_dedup, List.mem_filterMap]
+  constructor
+  · rintro ⟨q, hq, hEq⟩
+    split at hEq
+    · next hcap => exact ⟨(Option.some.inj hEq) ▸ hq, by rw [← Option.some.inj hEq]; exact hcap⟩
+    · exact absurd hEq (by simp)
+  · rintro ⟨hmem, hcap⟩
+    exact ⟨pair, hmem, by rw [ite_eq_left hcap]⟩
+
+/-- Membership in the `BackTrack` Step 2(c) hash-anchor list. -/
+lemma mem_hashAnchorCandidates_iff (trΔ : TraceNabla T_H T_P StmtIn U)
+    (cap : Vector U (SpongeSize.C U)) (stmt : StmtIn) :
+    stmt ∈ hashAnchorCandidates trΔ cap ↔
+      (stmt, cap) ∈ TraceTableOps.entries (V := Vector U (SpongeSize.C U)) trΔ.h := by
+  classical
+  simp only [hashAnchorCandidates, List.mem_dedup, List.mem_filterMap]
+  constructor
+  · rintro ⟨q, hq, hEq⟩
+    split at hEq
+    · next hcap => rw [← Option.some.inj hEq, ← hcap]; simpa using hq
+    · exact absurd hEq (by simp)
+  · intro hmem
+    exact ⟨(stmt, cap), hmem, by simp⟩
+
 /-! ### Helper lemmas connecting `trΔ.h`/`trΔ.p` entries to the original `trace`
 
 The key insight: `toMultiSet_ofEntries` equates public-entry and abstract membership, while
@@ -695,6 +727,185 @@ def backtrackChain
   | .forkErr => .err
   | .noResult => .noResult
   | .done seq => .some seq
+
+/-! ## Correctness on an indexed chain -/
+
+variable {trace : QueryLog (duplexSpongeOracle StmtIn U)}
+
+/-- `HonestScanPrefix tr_∇ 𝕩 rem cur` — the `BackTrack` backwards scan starting at `cur` walks
+exactly the pair list `rem` (nearest predecessor first) and anchors at the hash entry of `𝕩`.
+
+This is the reusable shape of an **honest duplex-sponge chain** as `BackTrack` sees it:
+`rem = [(s_{m-1}, s_{out,m-1}), …, (s_0, s_{out,0})]` lists the reconstructed permutation steps
+from the queried state back to the chain start `s_0`, whose capacity is the one returned by the
+statement hash query `h(𝕩)`.
+
+Consumers build this from their own sponge invariant: the honest execution issues
+`h(𝕩)` once, then a linear sequence of permutation queries whose output capacity is the
+next input capacity, so each `predecessorCandidates` lookup along the chain is a singleton and the
+lookup at the start is empty. -/
+inductive HonestScanPrefix (trΔ : TraceNabla T_H T_P StmtIn U) (stmt : StmtIn) :
+    List (CanonicalSpongeState U × CanonicalSpongeState U) → CanonicalSpongeState U → Prop where
+  /-- Chain start: no permutation predecessor, and a unique hash anchor carrying `𝕩`. -/
+  | anchor {cur : CanonicalSpongeState U}
+      (hNoPred : predecessorCandidates trΔ cur.capacitySegment = [])
+      (hHash : hashAnchorCandidates trΔ cur.capacitySegment = [stmt]) :
+      HonestScanPrefix trΔ stmt [] cur
+  /-- One reconstructed permutation step `(s_in, s_out)` with `s_out.cap = cur.cap`, unique in
+  `tr_∇.p` and loop-free (`s_in.cap ≠ s_out.cap`, [CO25, Def 5.3 (e)]). -/
+  | step {cur s_in s_out : CanonicalSpongeState U}
+      {rem : List (CanonicalSpongeState U × CanonicalSpongeState U)}
+      (hPred : predecessorCandidates trΔ cur.capacitySegment = [(s_in, s_out)])
+      (hNoLoop : s_in.capacitySegment ≠ s_out.capacitySegment)
+      (hRest : HonestScanPrefix trΔ stmt rem s_in) :
+      HonestScanPrefix trΔ stmt ((s_in, s_out) :: rem) cur
+
+/-- A hash-anchored path in the supplied index, listed nearest predecessor first.
+Unlike `HonestScanPrefix`, this mathematical relation requires only membership: it neither
+assumes unique lookups nor executes a search. Competing paths and overlapping anchors are allowed.
+The forward-first index determines which permutation edges are eligible. -/
+inductive AnchoredChain (trΔ : TraceNabla T_H T_P StmtIn U) (stmt : StmtIn) :
+    List (CanonicalSpongeState U × CanonicalSpongeState U) → CanonicalSpongeState U → Prop where
+  | anchor {cur : CanonicalSpongeState U}
+      (hHash : stmt ∈ hashAnchorCandidates trΔ cur.capacitySegment) :
+      AnchoredChain trΔ stmt [] cur
+  | step {cur s_in s_out : CanonicalSpongeState U}
+      {rem : List (CanonicalSpongeState U × CanonicalSpongeState U)}
+      (hPred : (s_in, s_out) ∈ predecessorCandidates trΔ cur.capacitySegment)
+      (hNoLoop : s_in.capacitySegment ≠ s_out.capacitySegment)
+      (hRest : AnchoredChain trΔ stmt rem s_in) :
+      AnchoredChain trΔ stmt ((s_in, s_out) :: rem) cur
+
+/-- The executable scan's stronger certificate supplies an anchored path. -/
+lemma HonestScanPrefix.anchoredChain
+    {trΔ : TraceNabla T_H T_P StmtIn U} {stmt : StmtIn}
+    {rem : List (CanonicalSpongeState U × CanonicalSpongeState U)}
+    {state : CanonicalSpongeState U} (h : HonestScanPrefix trΔ stmt rem state) :
+    AnchoredChain trΔ stmt rem state := by
+  induction h with
+  | anchor _ hHash => exact .anchor (by rw [hHash]; simp)
+  | step hPred hLoop _ ih => exact .step (by rw [hPred]; simp) hLoop ih
+
+/-- The input-state list `[s_0, …, s_m]` reconstructed by a `HonestScanPrefix rem state`
+([CO25, Def 5.3] `inputState`), in paper order (chain start first, queried state last). -/
+def HonestScanPrefix.inputStates
+    (rem : List (CanonicalSpongeState U × CanonicalSpongeState U))
+    (state : CanonicalSpongeState U) : List (CanonicalSpongeState U) :=
+  (rem.map Prod.fst).reverse ++ [state]
+
+/-- The output-state list `[s_{out,0}, …, s_{out,m-1}]` reconstructed by a
+`HonestScanPrefix rem state` ([CO25, Def 5.3] `outputState`), in paper order. -/
+def HonestScanPrefix.outputStates
+    (rem : List (CanonicalSpongeState U × CanonicalSpongeState U)) :
+    List (CanonicalSpongeState U) :=
+  (rem.map Prod.snd).reverse
+
+omit [DecidableEq StmtIn] [DecidableEq U] [SpongeUnit U] in
+@[simp] lemma HonestScanPrefix.inputStates_length
+    (rem : List (CanonicalSpongeState U × CanonicalSpongeState U))
+    (state : CanonicalSpongeState U) :
+    (HonestScanPrefix.inputStates rem state).length = rem.length + 1 := by
+  simp [HonestScanPrefix.inputStates]
+
+omit [DecidableEq StmtIn] [DecidableEq U] [SpongeUnit U] in
+@[simp] lemma HonestScanPrefix.outputStates_length
+    (rem : List (CanonicalSpongeState U × CanonicalSpongeState U)) :
+    (HonestScanPrefix.outputStates (U := U) rem).length = rem.length := by
+  simp [HonestScanPrefix.outputStates]
+
+omit [SpongeSize U] [DecidableEq StmtIn] [DecidableEq U] in
+lemma classifyLookup_of_eq_nil {α : Type _} {xs : List α} (h : xs = []) :
+    classifyLookup xs = .noMatch := by subst h; rfl
+
+omit [SpongeSize U] [DecidableEq StmtIn] [DecidableEq U] in
+lemma classifyLookup_of_eq_singleton {α : Type _} {xs : List α} {a : α} (h : xs = [a]) :
+    classifyLookup xs = .unique a := by subst h; rfl
+
+/-- The backwards linear scan follows an `HonestScanPrefix` to the end and returns the
+reconstructed `BacktrackSequence`, for **any** starting accumulator. -/
+lemma linearScanBackwards_done_of_honestScanPrefix
+    {trΔ : TraceNabla T_H T_P StmtIn U} (h_trΔ : trΔ.IsSubsetOfQueryLog trace)
+    {state : CanonicalSpongeState U} {stmt : StmtIn}
+    {rem : List (CanonicalSpongeState U × CanonicalSpongeState U)}
+    {cur : CanonicalSpongeState U}
+    (hchain : HonestScanPrefix trΔ stmt rem cur) :
+    ∀ {fuel : ℕ}, rem.length < fuel →
+    ∀ {vCap : List (Vector U (SpongeSize.C U))},
+      (∀ p ∈ rem, p.1.capacitySegment ∉ vCap) →
+      (rem.map fun p => p.1.capacitySegment).Nodup →
+    ∀ acc : PartialBacktrackSequence trace cur state,
+      ∃ seq : BacktrackSequence trace state,
+        linearScanBackwards trace trΔ h_trΔ fuel cur state vCap acc = .done seq ∧
+        seq.stmt = stmt ∧
+        seq.inputState = (rem.map Prod.fst).reverse ++ acc.inputState ∧
+        seq.outputState = (rem.map Prod.snd).reverse ++ acc.outputState := by
+  induction hchain with
+  | @anchor cur hNoPred hHash =>
+      intro fuel hfuel vCap _ _ acc
+      obtain ⟨fuel', rfl⟩ : ∃ f, fuel = f + 1 := ⟨fuel - 1, by omega⟩
+      have hcp : classifyLookup (predecessorCandidates (T_H := T_H) trΔ cur.capacitySegment)
+          = .noMatch :=
+        classifyLookup_of_eq_nil
+          hNoPred
+      have hch : classifyLookup (hashAnchorCandidates (T_P := T_P) trΔ cur.capacitySegment)
+          = .unique stmt :=
+        classifyLookup_of_eq_singleton
+          hHash
+      simp only [linearScanBackwards]
+      split <;> rename_i heq <;> rw [hcp] at heq <;> cases heq
+      split <;> rename_i heq <;> rw [hch] at heq <;> cases heq
+      exact ⟨_, rfl, rfl, by simp [completeBacktrackSequence],
+        by simp [completeBacktrackSequence]⟩
+  | @step cur s_in s_out rem hPred hNoLoop hRest ih =>
+      intro fuel hfuel vCap hFresh hNodup acc
+      obtain ⟨fuel', rfl⟩ : ∃ f, fuel = f + 1 := ⟨fuel - 1, by omega⟩
+      have hcp : classifyLookup (predecessorCandidates (T_H := T_H) trΔ cur.capacitySegment)
+          = .unique (s_in, s_out) :=
+        classifyLookup_of_eq_singleton
+          hPred
+      have hmem : s_in.capacitySegment ∉ vCap := hFresh (s_in, s_out) (List.mem_cons_self ..)
+      have hNodupCons :
+          (s_in.capacitySegment :: rem.map fun p => p.1.capacitySegment).Nodup := by
+        exact hNodup
+      have hNodup' : (rem.map fun p => p.1.capacitySegment).Nodup := hNodupCons.of_cons
+      have hFresh' : ∀ p ∈ rem, p.1.capacitySegment ∉ s_in.capacitySegment :: vCap := by
+        intro p hp hmem'
+        rcases List.mem_cons.mp hmem' with h | h
+        · exact (List.nodup_cons.mp hNodupCons).1
+            (h ▸ List.mem_map_of_mem (f := fun p => p.1.capacitySegment) hp)
+        · exact hFresh p (List.mem_cons_of_mem _ hp) h
+      have hfuel' : rem.length < fuel' := by simp only [List.length_cons] at hfuel; omega
+      simp only [linearScanBackwards]
+      split <;> rename_i heq <;> rw [hcp] at heq <;> cases heq
+      simp only [dite_eq_right hNoLoop, ite_eq_right hmem]
+      obtain ⟨seq, h1, h2, h3, h4⟩ := ih hfuel' hFresh' hNodup' _
+      exact ⟨seq, h1, h2, by rw [h3]; simp [prependPartialSequence],
+        by rw [h4]; simp [prependPartialSequence]⟩
+
+/-- Starting at the target with an empty accumulator and `vCap = [state.cap]`, the scan
+reconstructs an indexed honest chain `rem` in full. -/
+lemma linearScanBackwards_top_of_honestScanPrefix
+    {trΔ : TraceNabla T_H T_P StmtIn U} (h_trΔ : trΔ.IsSubsetOfQueryLog trace)
+    {state : CanonicalSpongeState U} {stmt : StmtIn}
+    {rem : List (CanonicalSpongeState U × CanonicalSpongeState U)}
+    (hchain : HonestScanPrefix trΔ stmt rem state)
+    {depthBound : ℕ} (hfuel : rem.length < depthBound)
+    (hFresh : ∀ p ∈ rem, p.1.capacitySegment ≠ state.capacitySegment)
+    (hNodup : (rem.map fun p => p.1.capacitySegment).Nodup) :
+    ∃ seq : BacktrackSequence trace state,
+      linearScanBackwards trace trΔ h_trΔ depthBound state state [state.capacitySegment]
+          (emptyPartialSequence trace state) = .done seq ∧
+      seq.stmt = stmt ∧
+      seq.inputState = HonestScanPrefix.inputStates rem state ∧
+      seq.outputState = HonestScanPrefix.outputStates rem := by
+  obtain ⟨seq, h1, h2, h3, h4⟩ :=
+    linearScanBackwards_done_of_honestScanPrefix h_trΔ hchain hfuel
+      (vCap := [state.capacitySegment])
+      (fun p hp hmem => hFresh p hp (List.mem_singleton.mp hmem)) hNodup
+      (emptyPartialSequence trace state)
+  refine ⟨seq, h1, h2, ?_, ?_⟩
+  · rw [h3]; simp [HonestScanPrefix.inputStates, emptyPartialSequence]
+  · rw [h4]; simp [HonestScanPrefix.outputStates, emptyPartialSequence]
 
 end BacktrackProcedure
 

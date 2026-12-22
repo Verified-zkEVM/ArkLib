@@ -6,6 +6,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù, Quang Dao
 module
 
 public import ArkLib.Security.DuplexSponge.Trace
+public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
 # Lookahead sequence family and procedure
@@ -28,6 +29,12 @@ protocol representation. It defines the sequence family `S_LA(tr_∇.p, s, i)` a
    * `.forkErr` gives `err`;
    * `.done none` gives `noResult`;
    * `.done (some seq)` samples the vector described in Step 2(c).
+
+## Main statements
+
+* `lookAhead_of_complete_chain` reads a complete recorded word without drawing coins.
+* `lookAhead_evalDistEq_of_chain` retains the recorded rate prefix and samples independent
+  uniform blocks for the missing suffix.
 
 ## Block lengths
 
@@ -305,6 +312,14 @@ def sampleRateVectorsExact :
       pure ⟨head :: tail, by simp [htail]⟩
 
 omit [SpongeUnit U] [DecidableEq U] in
+private theorem sampleRateVectorsExact_bind_of_zero {α : Type} (count : Nat) (h : count = 0)
+    (next : {blocks : List (Vector U (SpongeSize.R U)) // blocks.length = count} →
+      OracleComp (Unit →ₒ U) α) :
+    (sampleRateVectorsExact count >>= next) = next ⟨[], h.symm⟩ := by
+  subst count
+  simp [sampleRateVectorsExact]
+
+omit [SpongeUnit U] [DecidableEq U] in
 lemma length_flatten_vector_toList (blocks : List (Vector U (SpongeSize.R U))) :
     (List.flatten (blocks.map Vector.toList)).length = blocks.length * (SpongeSize.R U) := by
   induction blocks with
@@ -314,6 +329,15 @@ lemma length_flatten_vector_toList (blocks : List (Vector U (SpongeSize.R U))) :
 
 def takeVector (n : Nat) (xs : List U) (h : n ≤ xs.length) : Vector U n :=
   Vector.ofFn (fun j => xs[j.1]'(Nat.lt_of_lt_of_le j.2 h))
+
+omit [SpongeSize U] [SpongeUnit U] [DecidableEq U] in
+/-- Taking a vector retains the same prefix as `List.take`. -/
+theorem takeVector_toList (length : Nat) (units : List U) (h : length ≤ units.length) :
+    (takeVector length units h).toList = units.take length := by
+  apply List.ext_getElem
+  · simp [takeVector, Nat.min_eq_left h]
+  · intro i hi hj
+    simp [takeVector]
 
 /-- **[CO25, §5.3]** Step 2(c) — given a lookahead sequence of length `m₁ ≤ L_V(i)`,
 sample the `L_V(i) - m₁` missing rate blocks uniformly from `Σ^r`, concatenate with the known
@@ -476,6 +500,84 @@ lemma linearScanForwards_seq_length_le
       · -- succs = _ :: _ :: _: .forkErr, contradiction
         simp at hScan
 
+omit [SpongeUnit U] in
+/-- Recover a nonempty chain up to the scan budget. If the recorded chain is shorter than the
+budget, its final state must have no recorded successor. -/
+theorem linearScanForwards_of_chain (table : T_P)
+    (current : CanonicalSpongeState U) (outputs : List (CanonicalSpongeState U))
+    (fuel : Nat) (hne : outputs ≠ []) (hlen : outputs.length ≤ fuel)
+    (hchain : (current :: outputs).IsChain (fun input output =>
+      TraceTableOps.inlu table input = some output ∧
+        input.capacitySegment ≠ output.capacitySegment))
+    (hstop : outputs.length < fuel →
+      ∀ last, outputs.getLast? = some last → successorCandidates table last = []) :
+    ∃ seq, linearScanForwards table fuel current = .done (some seq) ∧
+      seq.outputState = outputs := by
+  induction outputs generalizing current fuel with
+  | nil => exact False.elim (hne rfl)
+  | cons next outputs ih =>
+    obtain ⟨⟨hlookup, hcap⟩, htail⟩ := List.isChain_cons_cons.mp hchain
+    have hsucc := (successorCandidates_eq_singleton_iff_inlu table current next).mpr hlookup
+    have hentry := successor_singleton_mem_entries table current next hsucc
+    cases fuel with
+    | zero => simp at hlen
+    | succ fuel =>
+      cases outputs with
+      | nil =>
+        refine ⟨singletonLookaheadSequence table current next hentry hcap, ?_, rfl⟩
+        have hscan : linearScanForwards table fuel next = .done none := by
+          cases fuel with
+          | zero => rfl
+          | succ fuel =>
+            have hnext := hstop (by simp) next rfl
+            rw [linearScanForwards]
+            dsimp only
+            split
+            · rfl
+            · rename_i next' h; rw [hnext] at h; cases h
+            · rename_i a b rest h; rw [hnext] at h; cases h
+        rw [linearScanForwards]
+        dsimp only
+        split
+        · rename_i h; simp [hsucc] at h
+        · rename_i next' h
+          have heq : next' = next := (List.cons.inj (h.symm.trans hsucc)).1
+          subst next'
+          rw [dite_eq_right hcap, hscan]
+        · rename_i a b rest h; simp [hsucc] at h
+      | cons second rest =>
+        have hstop' : (second :: rest).length < fuel →
+            ∀ last, (second :: rest).getLast? = some last →
+              successorCandidates table last = [] := by
+          intro hlt last hlast
+          exact hstop (by simpa using hlt) last (by simpa using hlast)
+        obtain ⟨seq, hscan, houtputs⟩ := ih next fuel (by simp) (by simpa using hlen) htail hstop'
+        refine ⟨prependLookaheadSequence table current next hentry hcap seq, ?_, ?_⟩
+        · rw [linearScanForwards]
+          dsimp only
+          split
+          · rename_i h; simp [hsucc] at h
+          · rename_i next' h
+            have heq : next' = next := (List.cons.inj (h.symm.trans hsucc)).1
+            subst next'
+            rw [dite_eq_right hcap, hscan]
+          · rename_i a b rest h; simp [hsucc] at h
+        · simpa [LookaheadSequence.outputState, prependLookaheadSequence] using
+            congrArg (next :: ·) houtputs
+
+omit [SpongeUnit U] in
+/-- A complete chain of unique successors is recovered in order, with no fresh sampling. -/
+theorem linearScanForwards_of_complete_chain (table : T_P)
+    (current : CanonicalSpongeState U) (outputs : List (CanonicalSpongeState U))
+    (hne : outputs ≠ [])
+    (hchain : (current :: outputs).IsChain (fun input output =>
+      TraceTableOps.inlu table input = some output ∧
+        input.capacitySegment ≠ output.capacitySegment)) :
+    ∃ seq, linearScanForwards table outputs.length current = .done (some seq) ∧
+      seq.outputState = outputs :=
+  linearScanForwards_of_chain table current outputs outputs.length hne le_rfl hchain
+    (fun h => False.elim (Nat.lt_irrefl _ h))
+
 /-- **[CO25, §5.3]** Scan at most `L_V(i)` successor pairs. Conflicting successors return
 `err`; an empty chain returns `noResult`. For a nonempty chain, sample the missing rate blocks
 and return `ρ̂ᵢ ∈ Σ^{ℓ_V(i)}`. No supplied family is enumerated. -/
@@ -504,6 +606,181 @@ def lookAhead
     (state : CanonicalSpongeState U) (length : Nat) :
     OracleComp (Unit →ₒ U) (ExperimentOutput (Vector U (length))) :=
   linearLookAhead trΔp state length
+
+omit [SpongeUnit U] in
+/-- When all `⌈length / r⌉` blocks are recorded along a unique chain without capacity
+self-loops, LookAhead returns their truncated concatenation and draws no coins. -/
+theorem lookAhead_of_complete_chain (table : T_P)
+    (current : CanonicalSpongeState U) (outputs : List (CanonicalSpongeState U))
+    (length : Nat) (hne : outputs ≠ [])
+    (hchain : (current :: outputs).IsChain (fun input output =>
+      TraceTableOps.inlu table input = some output ∧
+        input.capacitySegment ≠ output.capacitySegment))
+    (hlen : outputs.length = numBlocks (U := U) length)
+    (word : Vector U length)
+    (hword : word.toList =
+      ((outputs.map CanonicalSpongeState.rateSegment).flatMap Vector.toList).take length) :
+    lookAhead table current length = pure (.some word) := by
+  obtain ⟨seq, hscan, houtputs⟩ :=
+    linearScanForwards_of_complete_chain table current outputs hne hchain
+  rw [hlen] at hscan
+  unfold lookAhead linearLookAhead
+  dsimp only
+  split
+  · rename_i h; simp only [hscan, reduceCtorEq] at h
+  · rename_i h
+    rw [hscan] at h
+    cases LinearForwardScanResult.done.inj h
+  · rename_i found h
+    have heq : found = seq := Option.some.inj (LinearForwardScanResult.done.inj
+      (h.symm.trans hscan))
+    subst found
+    have hknown : (seq.outputState.map CanonicalSpongeState.rateSegment).length =
+        numBlocks (U := U) length := by simp [houtputs, hlen]
+    unfold sampleVerifierMessageFromSequence
+    dsimp only
+    rw [sampleRateVectorsExact_bind_of_zero _ (Nat.sub_eq_zero_of_le hknown.ge)]
+    simp only [LawfulMonad.pure_bind, List.append_nil]
+    congr 1
+    apply congrArg ExperimentOutput.some
+    apply Vector.toList_inj.mp
+    rw [takeVector_toList, hword, houtputs]
+    rfl
+
+/-! ## Distribution of the sampled suffix -/
+
+section Sampling
+
+variable [SampleableType U]
+
+omit [SpongeUnit U] [SpongeSize U] [DecidableEq U] in
+/-- The concrete unit sampler used by LookAhead gives a uniform vector. -/
+theorem sampleArrayExact_vector_evalDistEq (length : Nat) :
+    (fun xs : {xs : Array U // xs.size = length} => (⟨xs.1, xs.2⟩ : Vector U length)) <$>
+      simulateQ (⟨fun _ => $ᵗ U⟩ : QueryImpl (Unit →ₒ U) ProbComp)
+        (sampleArrayExact (U := U) length) =ᵈ ($ᵗ (Vector U length)) := by
+  induction length with
+  | zero =>
+    have hconst : (fun _ : Vector U 0 => (#v[] : Vector U 0)) = id := by
+      funext v
+      ext i hi
+      omega
+    have h := (EvalDistEq.map_const ($ᵗ (Vector U 0)) (#v[] : Vector U 0)).symm
+    simpa only [sampleArrayExact, simulateQ_pure, map_pure, hconst,
+      LawfulFunctor.id_map] using h
+  | succ length ih =>
+    have hstep := EvalDistEq.bind_right ($ᵗ U) fun unit => ih.map (fun v => v.push unit)
+    have hbij : Function.Bijective (Function.uncurry fun (unit : U) (prior : Vector U length) =>
+        prior.push unit) :=
+      ⟨fun x y h => Prod.ext (Vector.push_eq_push.mp h).1 (Vector.push_eq_push.mp h).2,
+        fun v => ⟨(v.back, v.pop), Vector.push_pop_back v⟩⟩
+    have huniform := SampleableType.evalDistEq_uniformSample_pair_of_bijective hbij
+    refine EvalDistEq.trans ?_ huniform
+    simpa only [sampleArrayExact, simulateQ_bind, simulateQ_HasQuery_query,
+      simulateQ_pure, map_bind, map_pure, Functor.map_map, bind_map_left,
+      Function.comp_def, map_eq_pure_bind, bind_assoc, pure_bind, Vector.push] using hstep
+
+omit [SpongeUnit U] [DecidableEq U] in
+/-- Independent uniform rate blocks give the law of the concrete block sampler. -/
+theorem sampleRateVectorsExact_evalDistEq (count : Nat) :
+    Subtype.val <$> simulateQ (⟨fun _ => $ᵗ U⟩ : QueryImpl (Unit →ₒ U) ProbComp)
+      (sampleRateVectorsExact (U := U) count) =ᵈ
+      List.Vector.toList <$> ($ᵗ (List.Vector (Vector U (SpongeSize.R U)) count)) := by
+  induction count with
+  | zero =>
+    have hval : (List.Vector.toList : List.Vector (Vector U (SpongeSize.R U)) 0 → _) =
+        fun _ => [] := by
+      funext v
+      rw [v.eq_nil]
+      rfl
+    simpa only [sampleRateVectorsExact, simulateQ_pure, map_pure, hval] using
+      (EvalDistEq.map_const ($ᵗ (List.Vector (Vector U (SpongeSize.R U)) 0))
+        ([] : List (Vector U (SpongeSize.R U)))).symm
+  | succ count ih =>
+    have hhead : simulateQ (⟨fun _ => $ᵗ U⟩ : QueryImpl (Unit →ₒ U) ProbComp)
+        (sampleRateVector (U := U)) =ᵈ ($ᵗ (Vector U (SpongeSize.R U))) := by
+      simpa only [sampleRateVector, simulateQ_bind, simulateQ_pure,
+        map_eq_pure_bind] using sampleArrayExact_vector_evalDistEq (U := U) (SpongeSize.R U)
+    have huniform := (SampleableType.evalDistEq_uniformSample_vector_succ
+      (α := Vector U (SpongeSize.R U)) count).symm.map List.Vector.toList
+    refine EvalDistEq.trans ?_ huniform
+    have h := hhead.bind_congr fun head => ih.bind_left fun tail => pure (head :: tail)
+    simpa only [sampleRateVectorsExact, simulateQ_bind, simulateQ_pure, map_bind,
+      map_pure, bind_map_left, List.Vector.toList_cons] using h
+
+omit [SampleableType U] [SpongeSize U] [DecidableEq U] in
+private theorem takeVector_eq_ofFn_getD (length : Nat) (units : List U)
+    (h : length ≤ units.length) :
+    takeVector length units h = Vector.ofFn (fun i => units.getD i.val 0) := by
+  ext i hi
+  simp [takeVector, List.getD_eq_getElem?_getD, Nat.lt_of_lt_of_le hi h]
+
+variable {T : Type} [DuplexSpongeFS.DSTraceStorage.LawfulTraceTable T
+  (CanonicalSpongeState U) (CanonicalSpongeState U)]
+
+/-- LookAhead's suffix consists of independent uniform blocks beyond the recorded prefix. -/
+theorem sampleVerifierMessageFromSequence_evalDistEq
+    {table : T} {input : CanonicalSpongeState U} (seq : LookaheadSequence table input)
+    (length : Nat) (hlen : seq.inputState.length ≤ numBlocks (U := U) length) :
+    simulateQ (⟨fun _ => $ᵗ U⟩ : QueryImpl (Unit →ₒ U) ProbComp)
+      (sampleVerifierMessageFromSequence seq length hlen) =ᵈ
+      (do
+        let fresh ← $ᵗ (List.Vector (Vector U (SpongeSize.R U))
+          (numBlocks (U := U) length - seq.outputState.length))
+        pure (Vector.ofFn fun i : Fin length =>
+          ((seq.outputState.map CanonicalSpongeState.rateSegment ++ fresh.1).flatMap
+            Vector.toList).getD i.val 0)) := by
+  unfold sampleVerifierMessageFromSequence
+  dsimp only
+  simp only [simulateQ_bind, simulateQ_pure, takeVector_eq_ofFn_getD]
+  rw [List.length_map]
+  have h := (sampleRateVectorsExact_evalDistEq (U := U)
+    (numBlocks (U := U) length - seq.outputState.length)).bind_left
+      (fun fresh => pure (Vector.ofFn fun i : Fin length =>
+        ((seq.outputState.map CanonicalSpongeState.rateSegment ++ fresh).flatMap
+          Vector.toList).getD i.val 0))
+  simpa only [bind_map_left, List.flatMap_def, List.Vector.toList] using h
+
+/-- Along a nonempty maximal chain, LookAhead retains the recorded rate prefix and samples
+only the missing blocks. The final word is truncated to the requested length. -/
+theorem lookAhead_evalDistEq_of_chain (table : T)
+    (input : CanonicalSpongeState U) (outputs : List (CanonicalSpongeState U))
+    (length : Nat) (hne : outputs ≠ [])
+    (hlen : outputs.length ≤ numBlocks (U := U) length)
+    (hchain : (input :: outputs).IsChain (fun before after =>
+      DuplexSpongeFS.DSTraceStorage.TraceTableOps.inlu table before = some after ∧
+        before.capacitySegment ≠ after.capacitySegment))
+    (hstop : outputs.length < numBlocks (U := U) length →
+      ∀ last, outputs.getLast? = some last → successorCandidates table last = []) :
+    simulateQ (⟨fun _ => $ᵗ U⟩ : QueryImpl (Unit →ₒ U) ProbComp)
+      (lookAhead table input length) =ᵈ
+      (do
+        let fresh ← $ᵗ (List.Vector (Vector U (SpongeSize.R U))
+          (numBlocks (U := U) length - outputs.length))
+        pure (DuplexSpongeFS.ExperimentOutput.some (Vector.ofFn fun i : Fin length =>
+          ((outputs.map CanonicalSpongeState.rateSegment ++ fresh.1).flatMap
+            Vector.toList).getD i.val 0))) := by
+  obtain ⟨seq, hscan, houtputs⟩ :=
+    linearScanForwards_of_chain table input outputs _ hne hlen hchain hstop
+  subst outputs
+  unfold lookAhead linearLookAhead
+  dsimp only
+  split
+  · rename_i h; simp only [hscan, reduceCtorEq] at h
+  · rename_i h
+    rw [hscan] at h
+    cases LinearForwardScanResult.done.inj h
+  · rename_i found h
+    have heq : found = seq := Option.some.inj (LinearForwardScanResult.done.inj
+      (h.symm.trans hscan))
+    subst found
+    simp only [simulateQ_bind, simulateQ_pure]
+    have hs := (sampleVerifierMessageFromSequence_evalDistEq seq length
+      (by simpa only [seq.inputState_length_eq_outputState_length] using hlen)).bind_left
+        (fun word => pure (DuplexSpongeFS.ExperimentOutput.some word))
+    simpa only [bind_assoc, pure_bind] using hs
+
+end Sampling
 
 end
 

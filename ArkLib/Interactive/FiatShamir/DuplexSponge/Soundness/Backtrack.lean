@@ -69,24 +69,30 @@ def permute (replay : BacktrackReplay U) : Option (BacktrackReplay U) := do
     inputs := replay.inputs.tail
     outputs := replay.outputs.tail }
 
+/-- Recover one absorbed unit from the next recorded input, permuting first when the rate
+is full. The operation advances the absorb cursor and resets the squeeze cursor to `r`. -/
+def absorbUnit (replay : BacktrackReplay U) : Option (U × BacktrackReplay U) := do
+  let replay ←
+    if replay.sponge.absorbPos = SpongeSize.R U then do
+      let next ← replay.permute
+      pure { next with sponge := { next.sponge with absorbPos := 0 } }
+    else pure replay
+  let recorded ← replay.inputs.head?
+  let symbol := recorded[replay.sponge.absorbPos]
+  let sponge : CanonicalDuplexSponge U :=
+    { state := replay.sponge.state.set replay.sponge.absorbPos symbol
+      absorbPos := replay.sponge.absorbPos + 1
+      squeezePos := Fin.last (SpongeSize.R U) }
+  pure (symbol, { replay with sponge := sponge })
+
 /-- Recover an absorb's units from the recorded inputs, advancing the actual absorb cursor.
-Empty input preserves both cursors; a nonempty absorb resets the squeeze cursor to `r`. -/
+Empty input preserves both cursors. -/
 def absorb : (length : Nat) → BacktrackReplay U → Option (Vector U length × BacktrackReplay U)
   | 0, replay => some (#v[], replay)
   | length + 1, replay => do
-      let replay ←
-        if replay.sponge.absorbPos = SpongeSize.R U then do
-          let next ← replay.permute
-          pure { next with sponge := { next.sponge with absorbPos := 0 } }
-        else pure replay
-      let recorded ← replay.inputs.head?
-      let symbol := recorded[replay.sponge.absorbPos]
-      let sponge : CanonicalDuplexSponge U :=
-        { state := replay.sponge.state.set replay.sponge.absorbPos symbol
-          absorbPos := replay.sponge.absorbPos + 1
-          squeezePos := Fin.last (SpongeSize.R U) }
-      let (rest, next) ← absorb length { replay with sponge := sponge }
-      pure (rest.insertIdx 0 symbol, next)
+      let (symbol, next) ← replay.absorbUnit
+      let (rest, final) ← absorb length next
+      pure (rest.insertIdx 0 symbol, final)
 
 /-- Find the unanswered permutation call within a verifier message, or finish replaying the
 message. The left result is its zero-based permutation-call index; the right result continues

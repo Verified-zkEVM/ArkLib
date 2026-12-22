@@ -118,7 +118,11 @@ def compileView (protocol : ProtocolSpec) {δ : Nat} (codec : Codec protocol U)
 
 /-- The adaptive-NARG simulator: sample an honest-verifier view, then compile it into a
 salted proof and a permutation program. Returns `none` if the source simulator fails or if a
-positive-length challenge squeeze begins at a misaligned squeeze cursor. -/
+positive-length challenge squeeze begins at a misaligned squeeze cursor.
+
+The simulator does not run the source prover, so it does not reproduce changes that the prover
+makes to the state of a stateful `world`. The zero-knowledge theorems therefore assume a stateless
+ambient oracle (`StatefulOracle.ofStateless`). -/
 def zkSimulator (protocol : ProtocolSpec) {δ : Nat} (codec : Codec protocol U)
     (sampler : ChallengeSampler protocol codec)
     (sampleSalt : ProbComp (Vector U δ))

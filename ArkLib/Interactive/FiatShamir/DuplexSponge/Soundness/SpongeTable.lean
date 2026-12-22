@@ -49,6 +49,14 @@ abbrev SpongeTable (StmtIn U : Type) [SpongeSize U] := List (SpongeTableEntry St
 
 namespace SpongeTableEntry
 
+/-- The table entry of one public sponge query and its answer. -/
+def ofQuery : (q : (duplexSpongeOracle StmtIn U).Domain) →
+    (duplexSpongeOracle StmtIn U).Range q → SpongeTableEntry StmtIn U
+  | .inl stmt, answer => .hash stmt answer
+  | .inr (.inl input), output => .forward input output
+  | .inr (.inr output), input => .inverse input output
+
+
 /-- The capacity segment of the sampled value. -/
 def sampledCapacity : SpongeTableEntry StmtIn U → Vector U (SpongeSize.C U)
   | .hash _ value => value
