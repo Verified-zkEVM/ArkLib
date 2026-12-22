@@ -94,6 +94,9 @@ home_page/            site assets and assembled website root
   `FiatShamir/DuplexSponge/` compiles general protocol specifications into salted non-interactive
   reductions. `Completeness.lean` covers fixed salt and sponge oracles. See the
   [interaction-layer DSFS compiler](fiat-shamir.md#interaction-layer-duplex-sponge-compiler).
+  The zero-knowledge simulator lives in `Simulator.lean` and `Programming.lean`, with the
+  first hybrid under `ZeroKnowledge/`. The hybrid uses the lazy permutation trace in
+  `ArkLib/Security/PermutationProgramming/PermutationTrace.lean` (built on `Conditioning.lean`).
 - `ProofSystem/Sumcheck/` contains the interaction-layer Sumcheck, which states
   Sumcheck as one `Choreo` round per variable at CompPoly carriers, over any summand.
   `Summand.lean` presents the summand by a public statement and oracles (`Summand`, with plain
