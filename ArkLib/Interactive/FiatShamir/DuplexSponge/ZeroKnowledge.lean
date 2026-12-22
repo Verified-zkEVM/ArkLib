@@ -40,9 +40,10 @@ The proof compares both experiments with a programmed honest game.
 
 ## Error and scope
 
-`Q` counts the chooser's public permutation queries in either direction. The theorem parameter
-`H` bounds the codec walk on every path and excludes the salt blocks. The total honest budget
-is `T = rateBlocks U δ + H`. The first hybrid uses the smaller of one and the following sum.
+The chooser-only bound charges `Q` public permutation queries in either direction. The
+`NARG.zeroKnowledgeWith` results also bound the two stages together by `Q`.
+The theorem parameter `H` bounds the codec walk on every path and excludes the salt blocks.
+The total honest budget is `T = rateBlocks U δ + H`. The first hybrid caps the following sum at one.
 
 * Guessing the first salt block costs `Q / |U|^(min δ R)`.
 * Capacity collisions cost `T (2Q + T) / |U|^C`, even when the chooser makes no queries.
@@ -76,10 +77,10 @@ variable {ι StmtIn U : Type} {ambient : OracleSpec ι}
   [SpongeUnit U] [SpongeSize U] [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U]
   [FinEnum U] [Nonempty U]
 
-/-- The zero-knowledge error of the compiler: the salt-guessing and capacity-collision terms
-for `Q` chooser queries and an honest budget of `H` permutation calls, capped at one, plus the
-honest-verifier simulation error and the total decoder bias. Noncomputable because it is a real
-number. -/
+/-- The first-block error bound for `Q` chooser queries. Here `H` is the total honest
+permutation budget, including salt absorption. The bound caps the sum of the salt-guessing and
+capacity-collision terms at one, then adds the honest-verifier simulation error and the total
+decoder bias. The real-valued bound is noncomputable. -/
 noncomputable def zeroKnowledgeError (U : Type) [SpongeSize U] [Fintype U] (δ Q H : Nat)
     (hvzkError bias : ℝ≥0) : ℝ :=
   min 1 ((Q : ℝ) / (Fintype.card U : ℝ) ^ (min δ (SpongeSize.R U)) +

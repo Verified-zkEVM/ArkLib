@@ -41,17 +41,16 @@ The event comparison uses at most `Q` adversary sponge queries and
   statement type and the output language are independent of the transcript.
 * **Finite statements.** `StmtIn` is finite and inhabited (`VCVCompatible`), because the ideal
   world samples the whole hash function eagerly.
-* **Alignment.** Each challenge starts with the squeeze cursor exhausted
-  (`StaticCodec.ChallengesAligned`). On schedules with inhabited messages,
-  `StaticCodec.challengesAligned_of_nondegenerateRounds` derives this from alternation
+* **Alignment.** `StaticCodec.ChallengesAligned` requires a prover message of positive encoded
+  length between successive challenges. Each challenge therefore starts with an exhausted
+  squeeze cursor. On schedules with inhabited messages,
+  `StaticCodec.challengesAligned_of_nondegenerateRounds` derives alignment from alternation
   and positive encoded prover-message lengths. The paper assumes alternation. The length
   and alignment hypotheses belong to this formalization.
 * **One salt.** In [CO25, Definitions 3.12–3.14] the prover chooses a salt in every round.
   Here `prependSaltVerifier V δ` takes one salt before the first move. Every challenge key
-  includes that salt. To see why the premise needs a salt, take a singleton statement type
-  and a verifier accepting exactly when a uniform bit is zero. The unsalted verifier has
-  state-restoration error `1/2` at every budget. A DSFS prover trying `Q` salts can succeed
-  with probability about `1 - 2^(-Q)`.
+  includes that salt. Changing it lets a prover query distinct keys for the same statement
+  and protocol path. The state-restoration premise therefore covers the salted verifier.
 * **Budget.** `publicQueryCountsWith ambientCounts` charges the adversary for hash queries,
   permutation queries in either direction and selected ambient queries. The reduction
   charges keyed Fiat–Shamir queries and the same ambient queries to that budget
@@ -64,9 +63,9 @@ The event comparison uses at most `Q` adversary sponge queries and
   The [CO25 notes](https://github.com/Verified-zkEVM/ArkLib/blob/main/docs/kb/papers/CO25.md)
   compare the two estimates.
 * **Concrete recovery.** `Codec.parse` supplies the prover-message decoder and its
-  round-trip law. The reduction runs BackTrack and cursor replay to recover each key. It remains
-  noncomputable in Lean because of classical key equality and finite decoder-fiber enumeration;
-  no running-time bound is claimed.
+  round-trip law. The reduction runs BackTrack and cursor replay to recover each key. The translated
+  prover uses classical equality on challenge values and a noncomputable sampler for finite
+  decoder fibers. The theorem gives no running-time bound.
 * **Instances.** The caller supplies `SampleableType` for the challenge types of the protocol and
   of the salted protocol and `DecidableEq` for the challenge nodes of the salted protocol, which
   appear in the statement. The proof chooses `DecidableEq` for the challenge nodes of the protocol

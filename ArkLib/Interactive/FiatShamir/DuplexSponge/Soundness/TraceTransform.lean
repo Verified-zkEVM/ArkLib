@@ -16,9 +16,10 @@ first squeeze input identifies a statement, salt and verifier-message node. Look
 recorded successor chain and samples any missing rate blocks. Its answer is memoized by that key
 and decoded before being emitted as a canonical FS query.
 
-Ambient entries and the source tags of emitted entries are preserved in order. Repeated forward
-queries emit repeated translated entries, reusing the same memoized word. BackTrack conflicts and
-failed LookAhead calls abort; entries without a parseable first squeeze boundary are omitted.
+The translator preserves ambient entries and the source tags of emitted entries in order.
+Repeated queries at a recovered first squeeze input emit repeated entries with the same
+memoized word. BackTrack conflicts and failed LookAhead calls abort. The translator skips
+sponge entries without a parseable first squeeze boundary.
 
 ## Main definitions
 

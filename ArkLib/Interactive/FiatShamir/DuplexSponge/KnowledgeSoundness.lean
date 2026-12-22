@@ -43,8 +43,9 @@ the transcript. Both results use a single salt, the same query budget and the sa
 and decoder-bias terms.
 
 * **Positive challenge lengths.** Each challenge occupies at least one unit (`hpos`).
-  The DSFS verifier therefore queries every challenge word and leaves the same word cache
-  as the direct verifier. This additional hypothesis is specific to the knowledge proof.
+  Under alignment, this gives a squeeze call for every challenge on the proof path.
+  The proof uses those calls to match the final word cache of the direct verifier on
+  collision-free runs. This hypothesis is specific to the knowledge proof.
   Neither [CO25] nor the soundness theorem requires it.
 * **Extractor interface.** The result covers the straight-line case of [CO25, Theorem 6.2].
   Definition 3.6 gives the deterministic extractor only the instance, proof and prover trace.
