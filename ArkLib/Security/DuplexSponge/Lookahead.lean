@@ -15,9 +15,9 @@ The caller supplies the encoded verifier-message length; the algorithm does not 
 protocol representation. It defines the sequence family `S_LA(tr_∇.p, s, i)` and the procedure
 `LookAhead(tr_∇.p, s, i)` from [CO25, §5.3].
 
-## Declaration order
+## Lookahead algorithm
 
-1. **Admissible chains ([CO25, §5.3, Step 1]).** `LookaheadSequence` records a nonempty
+1. **Admissible chains ([CO25, Eq. (16)]).** `LookaheadSequence` records a nonempty
    linked sequence of table pairs with no capacity self-loop. `LookaheadSequenceFamily`
    and `S_LA` describe supplied bounded antichains; they do not assert exhaustiveness
    or global maximality. `successorCandidates` supplies the distinct successor lookup.
@@ -45,11 +45,14 @@ sequence family. Uniqueness and maximality require the corresponding assumptions
 
 ## Table access and conflicting successors
 
-The procedure reads `tr_∇.p` through `TraceTableOps.entries`; `successorCandidates`
-deduplicates the recorded outputs for a given input. Multiple distinct raw successors
-cause an error before capacity self-loops are filtered. Thus the maximal-chain
-correspondence is conditional on successor uniqueness, not an equivalence on arbitrary
-inconsistent tables. This local conflict test is not the BackTrack event `E_fork,p`.
+`successorCandidates` enumerates the table entries and deduplicates the outputs for a given
+input. The logarithmic bound in [CO25, Eq. (17)] would require an indexed lookup that detects
+conflicts. Multiple distinct successors cause an error before the scan filters out capacity
+self-loops. The correspondence with maximal chains therefore requires successor uniqueness.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
 -/
 
 @[expose] public section
@@ -79,36 +82,27 @@ lemma length_le_numBlocks_mul_R (length : Nat) :
   rw [Nat.mul_comm]
   omega
 
-/-! ## §5.3 paper structures — `LookaheadSequence`, `S_LA(tr_∇.p, s, i)` -/
+/-! ## Chains of recorded permutation queries -/
 
-/-- **[CO25, §5.3, Eq. (16)]** A look-ahead sequence (Equation 16) over a black-box permutation
-  table `tr_∇.p` and an initial state, consists of:
-- A list of `(s_in, s_out)` query-answer pairs,
-
-subject to the following conditions:
-- The list is nonempty
-- The first input state is the given initial state
-- Every pair appears in the query-answer entries of `tr_∇.p`
-- Consecutive pairs are linked by output/input equality
-- No-loop: `cap(s_in) ≠ cap(s_out)` at every step
--/
+/-- A nonempty chain of permutation pairs starting at `state`. Each pair changes the capacity
+and its output supplies the next input. -/
 structure LookaheadSequence
     {T_P : Type}
     [LawfulTraceTable T_P (CanonicalSpongeState U) (CanonicalSpongeState U)]
     (trΔp : T_P)
     (state : CanonicalSpongeState U) where
-  /-- `S_LA^(k)` chain (LookAhead §5.3 Step 1, Eq. (16)): `(s_{in,ι}, s_{out,ι})` pairs. -/
+  /-- The recorded input and output states in order. -/
   pairs : List (CanonicalSpongeState U × CanonicalSpongeState U)
-  /-- `ℓ ≥ 1` — non-empty chain (`.found` branch of LookAhead §5.3 Step 2.c). -/
+  /-- The chain contains at least one pair. -/
   nonempty : pairs ≠ []
-  /-- `s_{in,0} = state` — LookAhead §5.3 Step 1(b). -/
+  /-- The first query starts at the supplied state. -/
   first_inputState_eq_state : pairs.head?.map Prod.fst = some state
-  /-- `(s_{in,ι}, s_{out,ι}) ∈ tr_∇.p` — LookAhead §5.3 Step 1(c) query-answer membership. -/
+  /-- The table contains every pair in the chain. -/
   inputOutput_mem_entries : ∀ pair ∈ pairs,
     pair ∈ TraceTableOps.entries (V := CanonicalSpongeState U) trΔp
-  /-- `s_{out,ι-1} = s_{in,ι}` — LookAhead §5.3 Step 1(c) consecutive linkage. -/
+  /-- Each output equals the next input. -/
   outputState_eq_next_inputState : List.IsChain (fun a b => a.2 = b.1) pairs
-  /-- `cap(s_{in,ι}) ≠ cap(s_{out,ι})` — LookAhead §5.3 Step 1(d) no-loop guard. -/
+  /-- Each permutation call changes the capacity. -/
   capacitySegment_inputState_ne_outputState : ∀ pair ∈ pairs,
     pair.1.capacitySegment ≠ pair.2.capacitySegment
 
@@ -142,36 +136,34 @@ def LookaheadSequence.flattenStateSequence
   -- `state` is already included (`seq.pairs[0].1`)
   seq.pairs.foldr (fun p acc => p.1 :: p.2 :: acc) []
 
-/-- **[CO25, §5.3, Eq. (16)]** Supplied finite family of lookahead sequences from `s`,
+/-- Supplied finite family of lookahead sequences from `s`,
 each of length at most `L_V(i)`. The flattened state lists form an antichain within the
 family; this does not require global maximality or exhaustiveness. -/
 structure LookaheadSequenceFamily
     (trΔp : T_P)
     (state : CanonicalSpongeState U) (length : Nat) where
-  /-- `S_LA` — the finite family of look-ahead sequences (LookAhead §5.3 Step 1). -/
+  /-- `S_LA` — the finite family of look-ahead sequences. -/
   seqFamily : Finset (LookaheadSequence trΔp state)
   /-- Distinct family members have incomparable flattened state lists under sublist inclusion. -/
   maximality : ∀ s ∈ seqFamily, ∀ s' ∈ seqFamily,
     s ≠ s' →
       ¬ (s.flattenStateSequence.Sublist s'.flattenStateSequence)
-  /-- `m_k ≤ L_V(i)` — LookAhead §5.3 Step 1(a) length bound. -/
+  /-- Each chain fits within the verifier message budget. -/
   length_le_numPermQueriesVerifierMessage :
     ∀ s ∈ seqFamily, s.inputState.length ≤ numBlocks (U := U) length
 
-/-- **[CO25, §5.3]** `S_LA(tr_∇.p, s, i)`: the supplied lookahead-family type. -/
+/-- `S_LA(tr_∇.p, s, i)`: the supplied lookahead-family type. -/
 abbrev S_LA
     (trΔp : T_P)
     (state : CanonicalSpongeState U) (length : Nat) :=
   LookaheadSequenceFamily trΔp state length
 
-/-! ## §5.3 — Executable successor scan -/
+/-! ## Executable successor scan -/
 
 /-- Distinct successor candidates from the query-answer entries of `tr_∇.p`.
 
 Unlike `TraceTableOps.inlu`, this retains all distinct matches so the scan can distinguish
 no successor from conflicting successors. -/
--- TODO: Replace this linear `entries` scan with a conflict-aware, logarithmic lookup by input
--- state, as required by [CO25, Eq. (17)].
 def successorCandidates
     (trΔp : T_P) (current : CanonicalSpongeState U) :
     List (CanonicalSpongeState U) :=
@@ -279,7 +271,7 @@ lemma inputState_length_eq_pairs_length
     seq.inputState.length = seq.pairs.length := by
   simp [LookaheadSequence.inputState]
 
-/-! ## §5.3, Step 2(c) — Complete the recorded verifier-message blocks
+/-! ## Complete the recorded verifier-message blocks
 
 For a returned chain with `m ≤ L_V(i)` pairs:
 1. Keep its `m` output-rate blocks, in chain order.
@@ -339,9 +331,8 @@ theorem takeVector_toList (length : Nat) (units : List U) (h : length ≤ units.
   · intro i hi hj
     simp [takeVector]
 
-/-- **[CO25, §5.3]** Step 2(c) — given a lookahead sequence of length `m₁ ≤ L_V(i)`,
-sample the `L_V(i) - m₁` missing rate blocks uniformly from `Σ^r`, concatenate with the known
-output-rate blocks, and return the first `ℓ_V(i)` units as `ρ̂_i ∈ Σ^{ℓ_V(i)}`. -/
+/-- Keep the recorded rate blocks and sample the missing blocks uniformly. Return the first
+`length` units of the concatenated blocks. -/
 def sampleVerifierMessageFromSequence
     {trΔp : T_P}
     {state : CanonicalSpongeState U}
@@ -432,7 +423,7 @@ inductive LinearForwardScanResult {T_P : Type}
   | forkErr
   | done (seq? : Option (LookaheadSequence trΔp state))
 
-/-- **[CO25, §5.3]** LookAhead linear forwards scan: from `current`, classify successor candidates
+/-- LookAhead linear forwards scan: from `current`, classify successor candidates
 in `tr_∇.p`. `[]` ends the scan; `[next]` continues unless it is a self-loop, which terminates the
 current candidate; `_::_::_` produces `.forkErr`. -/
 def linearScanForwards
@@ -441,14 +432,12 @@ def linearScanForwards
   match fuel with
   | 0 => .done none
   | fuel' + 1 =>
-    -- Look up successor in `tr_∇.p` ([CO25, §5.3])
     let succs := successorCandidates (T_P := T_P) (U := U) trΔp current
     match hSuccs : succs with
     | [] => .done none -- No successor, sequence ends
     | [next] =>
-        -- Found unique successor ([CO25, §5.3] maximal sequence)
         if hLoop : current.capacitySegment = next.capacitySegment then
-          .done none -- Step 1(d): terminate here; a forward self-loop is an `E_p` case
+          .done none -- Stop before the capacity self-loop.
         else
           have hNoLoop : current.capacitySegment ≠ next.capacitySegment := hLoop
           have hEntry : (current, next) ∈ TraceTableOps.entries trΔp :=
@@ -578,7 +567,7 @@ theorem linearScanForwards_of_complete_chain (table : T_P)
   linearScanForwards_of_chain table current outputs outputs.length hne le_rfl hchain
     (fun h => False.elim (Nat.lt_irrefl _ h))
 
-/-- **[CO25, §5.3]** Scan at most `L_V(i)` successor pairs. Conflicting successors return
+/-- Scan at most `L_V(i)` successor pairs. Conflicting successors return
 `err`; an empty chain returns `noResult`. For a nonempty chain, sample the missing rate blocks
 and return `ρ̂ᵢ ∈ Σ^{ℓ_V(i)}`. No supplied family is enumerated. -/
 def linearLookAhead
@@ -597,7 +586,7 @@ def linearLookAhead
         (seq := seq) (length := length) (hInputLenLe := hLen)
       pure (ExperimentOutput.some rhoHat_i)
 
-/-- **[CO25, §5.3]** `LookAhead(tr_∇.p, s, i)`: scan from full state `s` and return
+/-- `LookAhead(tr_∇.p, s, i)`: scan from full state `s` and return
 `err`, `noResult`, or an encoded verifier message `ρ̂ᵢ ∈ Σ^{ℓ_V(i)}`. Missing rate blocks
 are sampled through `Unit →ₒ U`. Delegates to `linearLookAhead`; supplied chain families
 are separate specifications, not computed by this procedure. -/

@@ -11,7 +11,7 @@ public import Mathlib.Data.List.Sigma
 /-!
 # Translating duplex-sponge query logs
 
-**[CO25, §5.5]** The trace translator runs BackTrack at each recorded forward query. A recovered
+The trace translator runs BackTrack at each recorded forward query. A recovered
 first squeeze input identifies a statement, salt and verifier-message node. LookAhead reads the
 recorded successor chain and samples any missing rate blocks. Its answer is memoized by that key
 and decoded before being emitted as a canonical FS query.
@@ -30,6 +30,11 @@ failed LookAhead calls abort; entries without a parseable first squeeze boundary
 ## Main statements
 
 * `d2sTrace_queryKeys_of_mem_support` preserves recovered query order, tags and multiplicity.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Section 5.5.2.
 -/
 
 @[expose] public section
@@ -89,7 +94,7 @@ def lookupOrLookAhead (codec : Codec protocol U)
     | .err | .noResult => failure
     | .some word => pure (word, memo ++ [⟨key, word⟩])
 
-/-- **[CO25, §5.5.2]** Translate the combined tagged prover and verifier log. The whole source
+/-- Translate the combined tagged prover and verifier log. The whole source
 log determines first-occurrence directions for BackTrack; only hash and forward entries supply
 the LookAhead table. The output preserves the order of source occurrences. -/
 def d2sTrace (codec : Codec protocol U)

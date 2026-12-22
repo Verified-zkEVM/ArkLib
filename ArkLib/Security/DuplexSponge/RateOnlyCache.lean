@@ -9,36 +9,31 @@ public import ArkLib.Security.DuplexSponge.Trace
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
-# Rate-only lazy cache for revised D2SQuery
+# Lazy sampling of permutation outputs in D2SQuery
 
-The Section 5.4 oracle wrapper `D2SQuery` never stores a latent full permutation output in
-`Cache_p`; this refines the paper's `Cache_p` by sampling capacities lazily. A cache entry stores
-only the next rate block and the remaining rate blocks of a programmed verifier squeeze. When a
-forward query consumes the entry, the oracle wrapper samples exactly one fresh capacity, installs
-the resulting full mapping, and moves any residual rate tail to that new output state.
+The cache for `D2SQuery` stores only the rate blocks of a programmed verifier squeeze
+[CO25, §5.4, Item 4(e)iiiC]. A forward query consumes the first block, samples a fresh
+capacity and combines them into a permutation output. The remaining blocks move to the
+cache entry for that output state.
 
-The proof kernel `RateOnlyCache.sample` fills a list of pending inputs and residual lengths with
-independent rate tails. `RateOnlyCache.sample_pop` and `RateOnlyCache.sample_materialize` show
-that exposing one head preserves the sampling law of the other tails; the kernel samples no
-permutation capacity.
+`RateOnlyCache.sample` draws independent rate tails for the pending inputs.
+`RateOnlyCache.sample_pop` and `RateOnlyCache.sample_materialize` show that exposing the first
+block of one tail preserves the sampling law of the others.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
 -/
 
 @[expose] public section
 
-/-!
-## D2S cache and synthesis layout
-
-The small, trace-facing operations used by the `D2SQuery` oracle wrapper's cache and by the
-Item 4(e)iiiC state synthesis branch. Keeping them outside `ProverTransform` makes their
-capacity provenance reusable in the Lemma 5.8 `E_func` proof without exposing the oracle
-wrapper's internal control flow.
--/
+/-! ## Assembling permutation outputs -/
 
 namespace DuplexSpongeFS.ProverTransform
 
 variable {U : Type} [SpongeUnit U] [SpongeSize U]
 
-/-- **[CO25, §5.4]** Item 4(e)iiiC — the observable permutation state assembled from one
+/-- The permutation output assembled from one
 verifier-rate block and its freshly sampled capacity block. -/
 def d2sSynthesisState
     (rateSeg : Vector U (SpongeSize.R U))

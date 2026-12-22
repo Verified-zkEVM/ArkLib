@@ -13,14 +13,16 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.SecondHyb
 /-!
 # Adaptive zero knowledge of duplex-sponge Fiat–Shamir
 
-`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith` is adapted from [CO25, Theorem 7.1]. If a
-reduction over a protocol is honest-verifier zero knowledge, then its duplex-sponge
-Fiat–Shamir compilation with a uniform salt is adaptively zero knowledge, with the simulator
-`zkSimulator`. The proof goes through the programmed honest game. The first hybrid,
-`FirstHybridBound.zkRealExp_tv_programmedHonestGame_le_bound`, bounds the real game against it by
-salt guessing and capacity collisions. The second,
-`SecondHybrid.programmedHonestGame_tv_zkSimExp_le`, bounds it against the simulated game by the
-honest-verifier simulation error and the decoder bias.
+The compiler turns honest-verifier zero knowledge into single-proof adaptive zero knowledge
+[CO25, Theorem 7.1 and Definition 7.4]. The simulator `zkSimulator` programs the permutation
+using the transcript sampled by the honest-verifier simulator.
+
+The proof compares both experiments with a programmed honest game.
+
+* `FirstHybridBound.zkRealExp_tv_programmedHonestGame_le_bound` bounds the distance from the
+  real game by the salt-guessing and capacity-collision terms.
+* `SecondHybrid.programmedHonestGame_tv_zkSimExp_le` bounds the distance to the simulated
+  game by the honest-verifier simulation error and the total decoder bias.
 
 ## Main results
 
@@ -36,42 +38,26 @@ honest-verifier simulation error and the decoder bias.
   `Reduction.duplexSpongeFiatShamir_zeroKnowledge_fullSalt`: the smaller of the first-block
   and full-salt estimates, using the same simulator.
 
-## Paper errata resolved
+## Error and scope
 
-* **Decoder-bias sum (`Σ ε_bias`):** [CO25, Theorem 7.1] prints the maximum round bias
-  `max_i ε_i`, whereas [CO25, Claim 7.10] proves the sum over rounds (and the maximum is
-  refuted by `k` rounds of `Σ → {0, 1}` with `|Σ| = 3` and bias `1/6`, whose TV distance from
-  `k` fair bits tends to `1`). Here `bias.total` sums the allowances along every path.
-* **First-hybrid collision term ([CO25, Claim 7.6]):** The paper prints
-  `(t_p + t_p⁻¹) · L_V / |Σ|^{r+c}`, which vanishes at `Q = 0` (refuted by an `R = C = 1`
-  bit squeeze never outputting `0001` vs probability `1/16` under independent blocks). The
-  collision term here is `H (2Q + H) / |U|^C` (with `H = ⌈δ / R⌉ + B` covering the honest
-  prover's permutation calls including salt absorption).
-* **Multi-block salt guessing ([CO25, Claim 7.7, Case 2]):** The paper claims salt-guessing
-  error `Q / |Σ|^{min{δ, c}}` without a capacity-collision term, treating multi-block salt
-  chains as if each adversary query could match at most one full salt. Two provable bounds
-  are formalized here: the first-block estimate
-  `min 1 (Q / |U|^(min δ R) + H (2Q + H) / |U|^C)` (`duplexSpongeFiatShamir_zeroKnowledgeWith`)
-  and the full-salt estimate `min 1 (Q / |U|^δ + (Q + H)^2 / |U|^C)` via `CapacityForest`,
-  combined as their minimum in `duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt` (since
-  `Q / |U|^δ ≤ Q / |U|^(min δ C)`, CO25's salt exponent holds once the capacity-collision
-  term is included).
-* **`ProgramBlocks` ([CO25, §7.2]):** When `R` divides `ℓ_V(i)`, step 4 in the paper samples
-  an extra padding block and step 7 sets the squeeze cursor to `ℓ_V(i) mod R = 0`,
-  contradicting [CO25, Construction 3.3]. Here `Simulator.programBlocks` handles full blocks
-  directly and keeps cursor tracking aligned with the sponge.
+`Q` counts the chooser's public permutation queries in either direction. The honest budget
+`H` includes the salt blocks and the cost of the codec walk on every path. The first hybrid
+uses the smaller of one and the following sum.
 
-## Scope restrictions
+* Guessing the first salt block costs `Q / |U|^(min δ R)`.
+* Capacity collisions cost `H (2Q + H) / |U|^C`, even when the chooser makes no queries.
 
-* **Stateless ambient oracle (`StatefulOracle.ofStateless ambImpl`):** The honest-verifier view
-  is sampled in a freshly initialized world, while the compiled prover shares the world with the
-  distinguisher, so ambient state written by the distinguisher could separate the two. This
-  excludes stateful or programmable ambient random-oracle IOPs (such as BCS, WHIR, or leanVM).
-* **Single-proof adaptive zero knowledge:** `NARG.zeroKnowledgeWith` covers a single compiled
-  proof rather than multi-proof adaptive games (such as EUF-CMA signatures).
-* **Concrete non-asymptotic setting:** Fixed configuration (not asymptotic in a security
-  parameter), uniform salt and uniform decoder preimage sampling, `NondegenerateRounds` +
-  `Codec.HasHonestBudget`, and only chooser permutation queries (`Q`) charged in the bound.
+The full-salt variant also takes the minimum with `Q / |U|^δ + (Q + H)^2 / |U|^C`.
+Both variants then add the honest-verifier simulation error and `bias.total`, which sums
+the decoder allowances along a path. The
+[CO25 notes](https://github.com/Verified-zkEVM/ArkLib/blob/main/docs/kb/papers/CO25.md)
+compare these estimates with the printed bounds and explain how `programBlocks` handles
+full blocks.
+
+The honest-verifier simulator samples its view in a fresh world. The compiled prover shares
+its world with the distinguisher, so stateful ambient queries could distinguish the games.
+The theorem assumes a stateless ambient implementation, a uniform salt, uniform decoder
+preimages, `NondegenerateRounds` and `Codec.HasHonestBudget`.
 
 ## References
 
@@ -140,34 +126,19 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound
       _ stmt (R.prover stmt wit)
   have hsecond := SecondHybrid.programmedHonestGame_tv_zkSimExp_le protocol codec sampler
     R adv ambImpl viewSimulator hvzkError hvzk bias hsampler hrounds
-  have htri := (discreteTVDist.triangle _ _ _).trans (add_le_add hfirst hsecond)
-  unfold zeroKnowledgeError
-  rcases le_total 1 ((Q : ℝ) / (Fintype.card U : ℝ) ^ (min δ (SpongeSize.R U)) +
-    (((rateBlocks U δ + H) *
-      (2 * Q + (rateBlocks U δ + H)) : ℕ) : ℝ) /
-      (Fintype.card U : ℝ) ^ (SpongeSize.C U)) with hle | hle
-  · rw [min_eq_left hle]
-    have hone := discreteTVDist.le_one
-      (zkRealExp (Reduction.duplexSpongeFiatShamir R codec δ
-        (liftM (uniformSalt (U := U) δ))) (idealWorldWith world).toStatefulOracle adv)
-      (zkSimExp (idealWorldWith world)
-        (zkSimulator protocol codec sampler (uniformSalt (U := U) δ) world
-          viewSimulator) adv)
-    have h0 : (0 : ℝ) ≤ hvzkError + bias.total :=
-      add_nonneg (NNReal.coe_nonneg _) (NNReal.coe_nonneg _)
-    linarith
-  · rw [min_eq_right hle]
-    linarith
+  have capped := le_min (discreteTVDist.le_one _ _) hfirst
+  simpa only [zeroKnowledgeError, add_assoc] using
+    (discreteTVDist.triangle _ _ _).trans (add_le_add capped hsecond)
 
-/-- **Adaptive zero knowledge of duplex-sponge Fiat–Shamir**, adapted from [CO25, Theorem 7.1].
-Assume a stateless ambient world `ambImpl`, an honest-verifier simulator `viewSimulator` with
-error `hvzkError`, a decoder-bias bound `bias` covering every path, a challenge sampler drawing
-uniform decoder preimages, a nondegenerate protocol, and a codec walk budget `H`. The compiled
-reduction with a uniform salt of length `δ` is zero knowledge with
-simulator `zkSimulator`, against every distinguisher whose chooser, and whose chooser followed
-by its second stage, make at most `Q` public permutation queries, forward or inverse. The error is
-`zeroKnowledgeError U δ Q (rateBlocks U δ + H) hvzkError bias.total`. The cost uses only the
-chooser's queries. -/
+/-- **Adaptive zero knowledge of duplex-sponge Fiat–Shamir.**
+
+Use `zkSimulator` with a stateless ambient oracle and a uniform salt of length `δ`. Assume
+honest-verifier simulation error `hvzkError`, decoder bias `bias` on every path and uniform
+sampling of decoder preimages. The protocol has nondegenerate rounds and codec walk budget `H`.
+
+The query budget `Q` applies both to the chooser alone and to the two stages together.
+Only the chooser's public permutation queries enter the proof of the error bound
+`zeroKnowledgeError U δ Q (rateBlocks U δ + H) hvzkError bias.total`. -/
 theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
@@ -197,8 +168,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith {δ : Nat} (protocol 
         R inputRelation ambImpl viewSimulator hvzkError hvzk bias hsampler hrounds
         H hBudget Q adv hbound.1)
 
-/-- Existential adaptive zero knowledge (`NARG.zeroKnowledge`), matching [CO25, Definition 7.4]:
-the single simulator `zkSimulator` meets `zeroKnowledgeError` at every query budget `Q`. -/
+/-- The same simulator `zkSimulator` meets `zeroKnowledgeError` at every query budget `Q`. -/
 theorem Reduction.duplexSpongeFiatShamir_zeroKnowledge {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]

@@ -26,6 +26,11 @@ retains the statement, proof, prover output, verdict, and both chronological pub
 * `ofReal_discreteTVDist_wordHybrid_directWordGameThen_le` bounds the verifier hop for any
   word sampler supported by uniform encoded words.
 * `ofReal_discreteTVDist_hyb3_hyb4_le` gives the joint bound for Hyb₃ and Hyb₄.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Claim 5.24.
 -/
 
 @[expose] public section
@@ -909,7 +914,7 @@ theorem ofReal_discreteTVDist_wordHybrid_directWordGameThen_le [Fintype U]
     prEvent_bind_le_of_forall_le (m := ProbComp) world.init f id (fun a => by
       simpa only [LawfulFunctor.id_map] using hb a)
 
-/-- **[CO25, Claim 5.24]** The capacity-collision bound applies to the proof, verdict and
+/-- The capacity-collision bound applies to the proof, verdict and
 both chronological logs jointly when moving from the wrapper to the canonical verifier. -/
 theorem ofReal_discreteTVDist_hyb3_hyb4_le [Fintype U]
     [∀ node : ChallengeNode plainRoles schedule.toProtocol,

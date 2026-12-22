@@ -11,7 +11,7 @@ public import VCVio.OracleComp.Constructions.UniformPreimage
 /-!
 # The concrete duplex-to-standard prover transformation
 
-**[CO25, §5.4, Eq. (19)]** `d2sAlgo` runs an oracle program through `D2SQuery`, then interprets each
+`d2sAlgo` runs an oracle program through `D2SQuery`, then interprets each
 recovered verifier-message key by querying the canonical FS oracle and sampling a uniform encoded
 preimage. The source word memo retains that preimage on repeated keys. The FS query is still
 issued on a memo hit, preserving the query occurrences used by the trace theorem.
@@ -33,6 +33,11 @@ selected by an unbounded existence test.
 * `d2sAlgo_isQueryBound` bounds FS queries by the original public sponge-query budget.
 * `d2sAlgoTotal_domination` preserves successful partial-run events, including continuations
   that use the final source-oracle state.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Section 5.4, Eq. (19).
 -/
 
 @[expose] public section
@@ -92,7 +97,7 @@ noncomputable def codecTransform (codec : Codec protocol U) {α : Type}
         simulateQ source ((codecBridge codec key).run memo)⟩
   Prod.fst <$> (simulateQ handler program).run []
 
-/-- **[CO25, §5.4]** Run an adversarial oracle program through the concrete query wrapper and
+/-- Run an adversarial oracle program through the concrete query wrapper and
 memoized codec bridge. The result and ambient queries are preserved; wrapper aborts propagate. -/
 noncomputable def d2sAlgo [∀ n, SampleableType (Vector U n)]
     (codec : Codec protocol U) {α : Type}
@@ -201,7 +206,7 @@ theorem codecTransform_isQueryBound {α : Type}
 
 variable [SpongeSize U] [SpongeUnit U] [∀ n, SampleableType (Vector U n)]
 
-/-- **[CO25, §5.4]** `D2SAlgo` makes at most as many FS queries as the source program makes
+/-- `D2SAlgo` makes at most as many FS queries as the source program makes
 sponge queries. This bound holds on every branch, including branches that abort. -/
 theorem d2sAlgo_isQueryBound {α : Type}
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)

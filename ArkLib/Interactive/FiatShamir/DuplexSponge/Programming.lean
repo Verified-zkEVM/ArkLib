@@ -28,10 +28,9 @@ abbrev PermutationProgram (U : Type) [SpongeUnit U] [SpongeSize U] :=
   List (CanonicalSpongeState U × CanonicalSpongeState U)
 
 /-- Install a forward-edge program while retaining the sampled hash function.
-Preserving prior exposed answers and the uniform extension law requires
-`PermutationConditioning.FreshProgram trace program`: the programmed edges must have
-distinct sources not occurring in the exposed trace and distinct targets not occurring
-in the exposed trace. -/
+The uniform extension law and preservation of exposed answers require
+`PermutationConditioning.FreshProgram trace program`. The sources must be distinct and new
+among exposed inputs. The targets must be distinct and new among exposed outputs. -/
 def programmedRealization {StmtIn U : Type} [SpongeUnit U] [SpongeSize U] [DecidableEq U]
     (realization : DuplexSpongeOracleFamily StmtIn U) (program : PermutationProgram U) :
     DuplexSpongeOracleFamily StmtIn U :=
@@ -95,10 +94,10 @@ def rateBlocksFromUnits {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [No
 
 /-- Executable block programming with independent uniform capacity segments.
 
-Precondition: `sponge.squeezePos = Fin.last (SpongeSize.R U) ∨ len = 0`, i.e., every positive
-squeeze starts at an exhausted squeeze cursor so each chunk begins with a fresh permutation call
-and the final partial block can be padded uniformly. Otherwise the programmed edges mismatch the
-sponge's remaining buffered rate units. -/
+For `len > 0`, callers must ensure `sponge.squeezePos = Fin.last (SpongeSize.R U)`.
+At this cursor each block begins with a fresh permutation call. The sampler fills the unused
+part of the final block uniformly. With buffered rate units left, the programmed edges would
+disagree with the squeeze. -/
 def programBlocks {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [Nonempty U]
     (len : Nat) (sponge : CanonicalDuplexSponge U) (encoded : Vector U len) :
     ProbComp (ProgramBlocksOutput U) := do

@@ -9,38 +9,25 @@ public import ArkLib.Security.DuplexSponge.Oracle
 public import VCVio.OracleComp.QueryTracking.QueryLog
 
 /-!
-# [CO25, Definition 5.2] — Trace data structures: tables and `tr_∇`
+# Duplex-sponge query logs and trace tables
 
-Generic trace-table interface for the duplex-sponge oracle wrapper's `tr_∇`
-[CO25, Definition 5.2], together with a list-backed default instantiation and
-refinement-model laws via `Multiset`.
+`DuplexSpongeTrace` records every hash, forward permutation and inverse permutation query in
+order [CO25, Definition 5.2]. `TraceNabla.ofQueryLog` builds two tables from this log. It stores
+each hash answer with its statement and orients every permutation pair from input to output.
+`TraceNabla.ofQueryLogForwardOnly` skips inverse queries when constructing the standard trace
+[CO25, §5.5.1].
 
-## Design: polymorphism via refinement model
+`TraceTableOps.insert` coalesces repeated pairs. The laws of `LawfulTraceTable` describe lookup
+in a multiset of entries. A key must have exactly one distinct value for forward lookup to
+succeed. Backward lookup requires exactly one distinct key for a value.
 
-We define a **single** operations class `TraceTableOps T K V` covering both the hash-query table
-(`tr_∇.h`) and the bidirectional permutation table (`tr_∇.p`). Both have the same four-operation
-shape: `empty`, `add`, `inlu` (forward lookup), `outlu` (backward lookup).
+`ListBacked.ListTraceTable` prepends an entry in constant time with `add`. Lookup filters and
+deduplicates entries. Backtracking and lookahead also enumerate entries, so changing the
+lookup implementation alone cannot give the logarithmic bound in [CO25, §§5.2–5.3].
 
-The lawful class `LawfulTraceTable` uses a `Multiset (K × V)` model:
+## References
 
-- `inlu t k = some v` iff `(k, v)` occurs and no distinct value `v'` occurs at `k`.
-- `outlu t v = some k` iff `(k, v)` occurs and no distinct key `k'` occurs at `v`.
-
-The external query log retains occurrences, while `tr_∇` has set semantics: repeated identical
-`(k, v)` pairs are harmless, but distinct mappings remain conflicts.
-
-`TraceTableOps` separates the table backend from its laws. The current BackTrack and LookAhead
-scans enumerate `entries`; changing the lookup backend alone does not establish the paper's
-logarithmic running-time bound.
-
-## Structures
-
-- `DuplexSpongeTrace` — type alias for the paper's `(h, p, p⁻¹)`-trace [CO25, Definition 5.2].
-- `TraceTableOps T K V` — generic operations typeclass.
-- `LawfulTraceTable T K V` — extends `TraceTableOps` with `Multiset`-based laws.
-- `TraceNabla` — paper's `tr_∇ = (h, p)`, parameterized over any `LawfulTraceTable` instances.
-- `ListBacked.ListTraceTable K V` — concrete list implementation; `add` is pure `O(1)` cons;
-  however lookup takes `O(N)`
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
 -/
 
 @[expose] public section
@@ -87,7 +74,7 @@ inductive ExperimentOutput (Out : Type u) : Type u where
 
 namespace DSTraceStorage
 
-/-- **[CO25, Definition 5.2]** The canonical duplex-sponge `(h, p, p⁻¹)`-trace in Definition 5.2 -/
+/-- Ordered log of hash, forward permutation and inverse permutation queries and answers. -/
 abbrev DuplexSpongeTrace (StmtIn U : Type) [SpongeUnit U] [SpongeSize U] :=
   QueryLog (duplexSpongeOracle StmtIn U)
 
@@ -95,16 +82,17 @@ section Trace
 
 /-! ### Generic operations typeclass -/
 
-/-- Operations for a trace table used in [CO25, Definition 5.2].
-Covers both the one-way hash table (`tr_∇.h`) and the bidirectional permutation table (`tr_∇.p`);
-both have the same four-operation shape, plus a bulk-enumeration op `entries` used by paper §5.2
-partial-key matching for backtracking. -/
+/-- Operations shared by the hash and permutation tables. -/
 class TraceTableOps (T : Type) (K V : outParam Type) where
-  empty : T                    -- `∅` — return an empty table
-  add   : T → K → V → T       -- `t ∪ {(k,v)}` — insert a `(k, v)` pair
-  inlu  : T → K → Option V    -- `inlu(t, k)` — unique forward lookup [CO25, Def. 5.2]
-  outlu : T → V → Option K    -- `outlu(t, v)` — unique backward lookup [CO25, Def. 5.2]
-  /-- `entries(t)` — enumerate all `(k, v)` pairs ([CO25, §5.2] partial-key matching). -/
+  /-- The empty table. -/
+  empty : T
+  /-- Add a pair, allowing duplicates. -/
+  add : T → K → V → T
+  /-- Return the unique value at a key, if it exists. -/
+  inlu : T → K → Option V
+  /-- Return the unique key for a value, if it exists. -/
+  outlu : T → V → Option K
+  /-- Enumerate the pairs for scans that match part of a key. -/
   entries : T → List (K × V)
 
 /-- Set-semantic insertion for `tr_∇`. The query log retains every occurrence, whereas the
@@ -300,16 +288,10 @@ attribute [instance_reducible] LawfulTraceNablaImpl.lawfulHash
   LawfulTraceNablaImpl.lawfulPermutation
 attribute [instance] LawfulTraceNablaImpl.lawfulHash LawfulTraceNablaImpl.lawfulPermutation
 
-/-! ### CO25 `tr_∇` — generic trace payload -/
+/-! ### Hash and permutation tables -/
 
-/-- **[CO25, §5.1]** The oracle wrapper's sorted query-answer trace `tr_∇`, generic over any
-lawful implementation.
-
-- `h : T_H` — hash-query table (`tr_∇.h`): maps `StmtIn` to capacity segments.
-- `p : T_P` — permutation table (`tr_∇.p`): bidirectional map over permutation states.
-
-Both `T_H` and `T_P` must satisfy `LawfulTraceTable`; by parameterizing over them, the
-algorithms and security proofs are implementation-agnostic. -/
+/-- The hash table `h` maps statements to capacity segments. The permutation table `p` supports
+lookup in both directions on full states. -/
 structure TraceNabla (T_H T_P StmtIn U : Type) [SpongeUnit U] [SpongeSize U]
     [DecidableEq StmtIn] [DecidableEq U]
     [instImpl : LawfulTraceNablaImpl T_H T_P StmtIn U]
@@ -325,18 +307,8 @@ variable {StmtIn U : Type} [SpongeUnit U] [SpongeSize U]
 
 variable {T_H T_P : Type} [LawfulTraceNablaImpl T_H T_P StmtIn U]
 
-/-- **[CO25, §5.1]** Build a `TraceNabla` from a `DuplexSpongeTrace` (Definition 5.2).
-
-Generic over any `LawfulTraceTable` implementations `T_H` and `T_P`; set-semantic `insert`
-coalesces repeated identical pairs while retaining distinct conflicting mappings.
-
-Dispatch rules (matching the three tuple forms of Definition 5.2):
-- `.inl stmt`         → `('h', stmt, capSeg)` → `T_H.insert acc.h stmt capSeg`
-- `.inr (.inl sIn)`   → `('p', sIn, sOut)`    → `T_P.insert acc.p sIn sOut`
-- `.inr (.inr sOut)`  → `('p⁻¹', sOut, sIn)`  → `T_P.insert acc.p sIn sOut`
-
-Both permutation directions contribute `(s_in, s_out)` pairs to the **same** bidirectional `p`
-table, because `tr_∇.p` is the single bidirectional structure over `(s_in, s_out)` pairs. -/
+/-- Insert each logged pair once. Inverse queries contribute their answer as the input and
+their argument as the output to the same table as forward queries. -/
 def TraceNabla.ofQueryLog
     (log : DuplexSpongeTrace StmtIn U) :
     TraceNabla T_H T_P StmtIn U :=
@@ -347,11 +319,8 @@ def TraceNabla.ofQueryLog
       | ⟨.inr (.inl sIn),  sOut⟩   => { acc with p := TraceTableOps.insert acc.p sIn sOut }
       | ⟨.inr (.inr sOut), sIn⟩    => { acc with p := TraceTableOps.insert acc.p sIn sOut }
 
-/-- **[CO25, §5.5.1]** Build the `tr_∇` used by StdTrace Step 3.
-
-Unlike `TraceNabla.ofQueryLog`, this constructor deliberately ignores inverse-permutation trace
-entries, matching Step 3(c) of StdTrace. It coalesces repeated identical forward entries; D2SQuery
-still uses the bidirectional constructor above. -/
+/-- Build the tables for the standard trace from hash and forward queries alone. Repeated
+forward queries contribute each distinct pair once. -/
 def TraceNabla.ofQueryLogForwardOnly
     (log : DuplexSpongeTrace StmtIn U) :
     TraceNabla T_H T_P StmtIn U :=
@@ -362,14 +331,15 @@ def TraceNabla.ofQueryLogForwardOnly
       | ⟨.inr (.inl sIn),  sOut⟩   => { acc with p := TraceTableOps.insert acc.p sIn sOut }
       | ⟨.inr (.inr _),    _⟩      => acc
 
+/-- Every table entry has a corresponding query in the log, in either permutation direction. -/
 def TraceNabla.IsSubsetOfQueryLog
     (trΔ : TraceNabla T_H T_P StmtIn U) (trace : DuplexSpongeTrace StmtIn U) : Prop :=
   (∀ stmt cap, (stmt, cap) ∈ TraceTableOps.entries trΔ.h → ⟨.inl stmt, cap⟩ ∈ trace) ∧
   (∀ s_in s_out, (s_in, s_out) ∈ TraceTableOps.entries trΔ.p →
     ⟨.inr (.inl s_in), s_out⟩ ∈ trace ∨ ⟨.inr (.inr s_out), s_in⟩ ∈ trace)
 
-/-- `tr_∇` represents exactly the set of hash and normalized permutation pairs occurring in the
-external trace.  The log may retain duplicate occurrences; the table deliberately does not. -/
+/-- The tables and the log agree on membership after orienting permutation pairs from input
+to output. This condition ignores multiplicities on both sides. -/
 def TraceNabla.MirrorsQueryLog
     (trΔ : TraceNabla T_H T_P StmtIn U) (trace : DuplexSpongeTrace StmtIn U) : Prop :=
   (∀ stmt cap, ⟨.inl stmt, cap⟩ ∈ trace ↔ (stmt, cap) ∈ TraceTableOps.entries trΔ.h) ∧
@@ -377,19 +347,12 @@ def TraceNabla.MirrorsQueryLog
     (⟨.inr (.inl sIn), sOut⟩ ∈ trace ∨ ⟨.inr (.inr sOut), sIn⟩ ∈ trace) ↔
       (sIn, sOut) ∈ TraceTableOps.entries trΔ.p)
 
-/-! ### Forward-first permutation pairs (`BackTrack` Step 2(b) restriction)
+/-! ### Permutation pairs first recorded by a forward query
 
-CO25's backtracking sequences (Def. 5.3) are *hash-anchored*: condition (b) requires the first
-input state of a chain to carry the capacity returned by an `h`-query.  The normalized table
-`tr_∇.p` deliberately forgets whether a mapping first entered the raw trace through `p` or
-through `p⁻¹`, so a chain rooted at an adversarially chosen `p⁻¹` **input** looks, inside
-`tr_∇.p`, exactly like a genuine forward chain — even though it can never satisfy Def. 5.3(b).
-
-The executable single-chain scan in `Backtrack.lean` aborts at the first branching, so such a
-decoy would make it abort on traces the paper's `BackTrack` handles without complaint.  The
-notions below let the scan restrict its Step 2(b) candidate set to the mappings whose **first**
-raw occurrence is a forward `p` query, which is exactly the set of mappings that can occur on a
-hash-anchored chain built by the oracle wrapper's own forward queries. -/
+Normalizing a pair loses the direction of its first query. An inverse query can introduce a
+competing predecessor into the table, causing the backtracking scan to stop at a fork.
+The scan therefore uses the raw log to retain pairs first recorded by a forward query.
+This selection rule alone says nothing about whether a pair lies on a hash-anchored chain. -/
 
 /-- Normalize one raw trace entry to a permutation pair, if it is a permutation entry at all.
 Both query directions normalize to the same `(sIn, sOut)` orientation. -/
@@ -407,7 +370,7 @@ def normalizedPermutationPairs (trace : DuplexSpongeTrace StmtIn U) :
     List (CanonicalSpongeState U × CanonicalSpongeState U) :=
   trace.filterMap normalizedPermutationPair?
 
-/-- Supporting definition for **[CO25, §5.2]**. `PermutationForwardFirst trace sIn sOut` — the
+/-- `PermutationForwardFirst trace sIn sOut` — the
 *first* occurrence of the normalized pair `(sIn, sOut)` in the raw trace is the forward one
 `⟨p, sIn, sOut⟩`.
 
@@ -596,7 +559,7 @@ section ForwardPermutationSubindex
 variable {T : Type}
   [LawfulTraceTable T (CanonicalSpongeState U) (CanonicalSpongeState U)]
 
-/-- Supporting definition for **[CO25, §5.2]**. Rebuild `p` keeping only the mappings whose first
+/-- Rebuild `p` keeping only the mappings whose first
 raw occurrence in `trace` is a forward `p` query. When nothing has to be dropped the caller's table
 is returned verbatim, which is what makes the wrapper a no-op on inverse-free traces
 (`buildForwardPermutationIndex_eq_self`).
@@ -794,7 +757,7 @@ variable {T_H T_P : Type} [LawfulTraceNablaImpl T_H T_P StmtIn U]
 
 namespace ListBacked
 
-/-- **[CO25, §5.1]** Default list-backed implementation for trace tables.
+/-- Default list-backed implementation for trace tables.
 `add` is pure cons — `O(1)` insertion. The multiset model is `↑entries`.
 `inlu`/`outlu` deduplicate exact pairs, then return `some` iff exactly one distinct mapping
 matches. -/
@@ -804,12 +767,14 @@ deriving Inhabited
 
 variable {K V : Type} [DecidableEq K] [DecidableEq V]
 
+/-- The table with no entries. -/
 @[inline] def empty : ListTraceTable K V := ⟨[]⟩
 
 /-- `O(1)` cons insertion. Duplicates are representable and are resolved by the lookup laws. -/
 @[inline] def add (t : ListTraceTable K V) (k : K) (v : V) : ListTraceTable K V :=
   ⟨(k, v) :: t.entries⟩
 
+/-- Forget the order of the entries while retaining their multiplicities. -/
 @[inline] def toMultiSet (t : ListTraceTable K V) : Multiset (K × V) := t.entries
 
 /-- `inlu` succeeds iff `(k, v)` appears and is the unique distinct value for key `k`. -/
@@ -978,8 +943,7 @@ instance instLawfulTraceNablaImplListBased :
       StmtIn U :=
   ⟨instLawfulListBasedTraceTable, instLawfulListBasedTraceTable⟩
 
-/-- **[CO25, §5.1]** The default (list-backed) `tr_∇`. In fact we want to use a more optimized data
-structure for efficient storage and query complexity. -/
+/-- Hash and permutation tables backed by lists. -/
 abbrev DefaultTraceDelta (StmtIn U : Type) [SpongeUnit U] [SpongeSize U]
     [DecidableEq StmtIn] [DecidableEq U] :=
   TraceNabla
