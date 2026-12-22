@@ -12,10 +12,10 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.HistoryExecut
 /-!
 # Replaying the simulator on a query log
 
-The extractor sees only the query logs, so its trace translation must be tied to the table that the
-simulator sampled. A state projection that every simulator step updates by a fixed function of the
-query and its answer is that function folded over the query log. This file uses that fact to relate
-the log to the sampled table, and then to compare the trace translation with the word cache.
+Trace translation reads the query logs without access to the simulator's sampled table.
+Suppose each step updates a state component using just its old value, the query and the answer.
+Folding this update over the log recovers the component. We use this fact to relate the log
+to the sampled table and then compare trace translation with reading the word cache.
 
 ## Main statements
 

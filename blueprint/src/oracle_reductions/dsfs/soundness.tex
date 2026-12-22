@@ -329,8 +329,9 @@ with the round-trip law that parsing an encoded message returns that message.
       reads private coins to complete words from the rate units in the trace.
     \item The codec supplies a partial message parser \texttt{Codec.parse} with a round-trip law.
       The headline extractor \texttt{d2sExtractor} (together with \texttt{TraceTransform.d2sTrace}
-      and \texttt{parseSqueezeKey}) is computable in Lean, while the internal reduction helpers
-      (\texttt{d2sProver} and \texttt{uniformElement}) remain noncomputable due to classical key
-      equality and finite decoder-fiber sampling.
+      and \texttt{parseSqueezeKey}) is computable in Lean.
+      The translated prover \texttt{d2sProver} uses classical equality on challenge values
+      and samples from finite decoder fibers. It and the auxiliary sampler
+      \texttt{uniformElement} remain noncomputable.
   \end{itemize}
 \end{remark}

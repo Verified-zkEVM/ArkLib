@@ -963,11 +963,4 @@ theorem discreteTVDist_wordSampler_challengeSampler_le {codec : Codec schedule.t
     (EvalDistEq.map_congr _ ?_)
   exact EvalDistEq.of_evalDist_eq (SampleableType.evalDist_uniformSample_inst_irrel _ _)
 
-/-! ## The simulator's block oracle -/
-
-variable [DecidableEq StmtIn] [DecidableEq U]
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-
-/-! ## The word hybrid -/
-
 end Interactive.DuplexSponge

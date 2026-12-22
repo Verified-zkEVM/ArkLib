@@ -17,16 +17,16 @@ The last soundness hybrid runs the DSFS adversary against the simulator, whose c
 come from `challengeSampler`, and then decides with the direct verifier. This game is the salted
 Fiat–Shamir soundness game of the translated prover `d2sProver`.
 
-The translated prover runs the DSFS adversary with its own copy of the simulator. It answers a
-challenge-word query on a cache miss by querying the keyed Fiat–Shamir oracle at the salted
-challenge node and sampling a uniform preimage of the answer. Each sponge query of the adversary
-causes at most one keyed query.
+The translated prover runs the DSFS adversary through the D2S wrapper. For each challenge-word
+query, `codecBridge` queries the keyed Fiat–Shamir oracle at the salted challenge node. It samples
+a uniform preimage of the answer on the first query to that key and reuses the word on later
+queries. Each sponge query of the adversary causes at most one keyed query.
 
 The simulator recovers verifier-message keys by a finite BackTrack scan and cursor replay,
 using `Codec.parse` to decode prover messages. `fsKeyedCountsWith` allows ambient oracle queries
-to be included alongside keyed Fiat–Shamir queries in the prover budget. The remaining
-`noncomputable` operations are classical equality of interaction-tree keys and finite decoder-fiber
-enumeration. They do not select a transcript or witness by an existence test.
+to be included alongside keyed Fiat–Shamir queries in the prover budget. The prover uses
+classical equality on challenge values and samples from finite decoder fibers. These operations
+remain `noncomputable`. Key recovery does not rely on an existence test.
 -/
 
 @[expose] public section
@@ -280,13 +280,9 @@ theorem d2sProver_isQueryBound_withAmbient
 
 end D2SAdversary
 
-/-! ## Lifted private coins -/
+/-! ## Sampling a preimage of a challenge -/
 
-/-! ## Block-oracle budgets of the simulator -/
-
-/-! ## The translated prover -/
-
-section Translated
+section Preimage
 
 variable [Fintype U]
 
@@ -309,11 +305,7 @@ private theorem challengeSampler_apply [∀ n, SampleableType (Vector U n)] (cod
       let word ← preimageSample codec key.2.2 challenge
       pure (challengeWordAnswer codec key challenge word.1)) := rfl
 
-variable [DecidableEq StmtIn] [DecidableEq U] [DecidableEq (ChallengeNode plainRoles protocol)]
-
-variable [SpongeSize U] [SpongeUnit U] [∀ n, SampleableType (Vector U n)]
-
-end Translated
+end Preimage
 
 /-! ## Transporting a nested simulation -/
 

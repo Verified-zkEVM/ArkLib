@@ -14,15 +14,13 @@ public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 /-!
 # The last extraction hybrid is the salted Fiat–Shamir extraction game
 
-The last word hybrid with the extraction tail runs the adversary against the simulator
-programmed from uniform challenges (`challengeSampler`), the direct verifier, and the extraction
-tail on the final word cache. This file shows that it has the output law of the salted
-Fiat–Shamir extraction program of the concrete D2S prover (`d2sProver`), in the Fiat–Shamir world.
-The salted output decoder `saltedDecoder` reads the prover's output through `proofOutcome`.
+In the last word hybrid, `challengeSampler` draws uniform challenges and then uniform
+preimages. The adversary and the direct verifier use this word oracle. The extraction tail
+uses the final cache. The resulting distribution agrees with salted Fiat–Shamir extraction
+against `d2sProver` after `proofOutcome` converts the outcome to a DSFS outcome.
 
-The extractor's keyed handler, run in the world, is the Fiat–Shamir game handler. The keyed cache
-of the Fiat–Shamir game only grows, so the challenges on the proof path keep their values when the
-extractor runs.
+The extractor uses the same keyed handler as the Fiat–Shamir game. Its cache only grows,
+so the challenges on the proof path keep their values when the extractor runs.
 
 ## Main statements
 
@@ -68,10 +66,6 @@ def saltedDecoder
   convert tr t w := D.convert (proofTranscript tr) t w
 
 end Decoders
-
-/-! ## The translated prover with output -/
-
-/-! ## Logged runs -/
 
 /-! ## The Fiat–Shamir game -/
 
@@ -182,20 +176,6 @@ private theorem fsGame_complete_keyedView (world : StatefulOracle unifSpec ambie
     (complete_cache_hits stmt path uniformSampleImpl s.2 y hy)
 
 end FiatShamirGame
-
-/-! ## The translated prover's Fiat–Shamir log -/
-
-section TranslatedLog
-
-local notation "FSSpec" =>
-  unifSpec + (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-
-variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
-  [DecidableEq (ChallengeNode plainRoles protocol)] [Fintype U] [∀ n, SampleableType (Vector U n)]
-
-end TranslatedLog
-
-/-! ## Coupling the word game with the Fiat–Shamir game -/
 
 /-! ## The extraction hybrid -/
 

@@ -18,18 +18,18 @@ A DSFS proof `(salt, path)` is the salted Fiat–Shamir path `⟨salt, path⟩`.
 witness types and output decoders transport along this identification (`proofTranscript`,
 `saltedTranscript`, `saltedFamily`).
 
-`d2sExtractor E` turns a straight-line extractor `E` of the salted Fiat–Shamir verifier into a
-straight-line extractor of the DSFS verifier. It makes no sponge query:
+`d2sExtractor codec E` turns a straight-line extractor `E` for salted Fiat–Shamir into a
+straight-line extractor for DSFS. It makes no sponge queries.
 
-1. it translates the tagged prover and verifier logs with `TraceTransform.d2sTrace`, which recovers
-   the verifier-message keys and completes their encoded replies with private coins;
-2. it reads the keyed challenges off the translated log (`translatedKeyedCache`);
-3. it runs `E` on the translated logs, answering its keyed queries from the keyed challenges and,
-   at other keys, with lazily cached uniform challenges drawn from its private coins
-   (`extractorKeyedImpl`).
+1. `TraceTransform.d2sTrace` translates the tagged prover and verifier logs. It recovers the
+   verifier-message keys and completes their encoded replies with private coins. If translation
+   fails, the extractor returns `none`.
+2. `translatedKeyedCache` reads the keyed challenges from the translated logs.
+3. The extractor runs `E` on those logs. The handler `extractorKeyedImpl` answers keyed queries
+   from the cache. At a missing key it draws a uniform challenge with private coins and caches it.
 
-Key recovery uses BackTrack and `Codec.parse` to recover the encoded prover messages; it does not
-choose an existential transcript. The extractor is computable.
+Key recovery uses BackTrack and `Codec.parse` to recover the encoded prover messages.
+The extractor is computable.
 -/
 
 @[expose] public section
@@ -39,8 +39,6 @@ namespace Interactive.DuplexSponge
 open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
-
-/-! ## Replaying the simulator on a query log -/
 
 /-! ## The Fiat–Shamir logs -/
 
@@ -57,7 +55,7 @@ def keyedView (keyed : (keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)
 
 end Logs
 
-/-! ## The extractor -/
+/-! ## Answering the extractor's keyed queries -/
 
 section Extractor
 
@@ -83,8 +81,6 @@ def extractorKeyedImpl :
   | .inl n => StateT.lift (query (spec := unifSpec + ambient) (.inl n))
   | .inr (.inl q) => StateT.lift (query (spec := unifSpec + ambient) (.inr q))
   | .inr (.inr key) => (keyedUniform (ambient := ambient)).withCaching key
-
-variable [∀ n, SampleableType (Vector U n)]
 
 end Extractor
 

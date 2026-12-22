@@ -12,10 +12,10 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.LazyDominatio
 /-!
 # Reading challenge words from the final cache
 
-The direct verifier reads its challenge words from the word oracle. The extraction tail reads the
-final word cache, so the comparison of the two verifiers must also preserve that cache. This file
-shows that rereading the words of a proof path from a cache that already holds them returns the
-same view and leaves the cache unchanged.
+The direct verifier reads its challenge words from the word oracle. The extraction tail uses
+the final word cache, so the comparison of the two verifiers must also preserve that cache.
+Once the cache holds all the words on a proof path, replaying the path returns the same view
+and leaves the cache unchanged.
 
 ## Main statements
 
@@ -154,8 +154,6 @@ private theorem isSome_of_run_withCaching (sampler : QueryImpl spec ProbComp) {Î
 
 end CachedRuns
 
-/-! ## The cached keys are the programmed keys -/
-
 /-! ## The word view replayed from a cache -/
 
 section WordViewReplay
@@ -254,8 +252,6 @@ private theorem wordViewRun_cache_keys (sc : StaticCodec U schedule)
       | some _ => exact fun _ => rfl
 
 end Keys
-
-/-! ## The direct verifier in the extraction game -/
 
 /-! ## Reading the verifier view and the final cache -/
 

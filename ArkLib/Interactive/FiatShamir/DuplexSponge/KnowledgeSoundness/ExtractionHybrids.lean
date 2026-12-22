@@ -15,10 +15,12 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.NativeHistory
 /-!
 # The history game and the native extraction tail
 
-The history game records the sponge queries that it answers. This file identifies that record with
-the tagged prover and verifier log that the extractor's trace translation reads, and then bounds
-the extraction event of the history and ideal games by the event of the native game, whose tail
-reads the final word cache. The bound for the ideal game also has the capacity-collision term.
+The history game records the sponge queries it answers. These occurrences agree with the
+sponge entries in the tagged prover and verifier logs used for trace translation.
+
+On collision-free histories, the probability of an extraction event is bounded by the
+probability of that event on native runs satisfying `traceExtractionGood`. The native tail
+reads the final word cache. The bound for the ideal game adds the capacity-collision term.
 
 ## Main statements
 
@@ -61,9 +63,6 @@ private theorem run_simulateQ_gameImpl_liftComp {τ α : Type}
     · change (simulateQ (gameImpl world.impl spongeImpl) (liftM ((unifSpec + (ambient +
         duplexSpongeOracle StmtIn U)).query (.inr (.inl q))))).run s >>= _ = _
       simp [gameImpl]
-
-variable [DecidableEq StmtIn] [DecidableEq U] [∀ n, SampleableType (Vector U n)]
-  {δ : Nat} {protocol : ProtocolSpec}
 
 end Interactive.DuplexSponge
 

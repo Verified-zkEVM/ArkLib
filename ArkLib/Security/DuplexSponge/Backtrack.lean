@@ -93,7 +93,7 @@ def BacktrackSequence.flattenStateSequence
     (seq : BacktrackSequence trace state) : List (CanonicalSpongeState U) :=
   (seq.inputState.zip seq.outputState).foldr (fun p acc => p.1 :: p.2 :: acc) [state]
 
-/-- **[CO25, Definition 5.3]** Supplied finite family `S_BT(tr, s)` of hash-anchored
+/-- Supplied finite family `S_BT(tr, s)` of hash-anchored
 backtracking sequences ending at `s`. Distinct members with the same statement form an
 antichain under sublist inclusion of their flattened states. This internal condition does
 not assert global maximality or enumerate all valid sequences; the family may be empty. -/

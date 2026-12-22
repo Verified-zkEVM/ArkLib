@@ -11,10 +11,9 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.VerifierQuery
 /-!
 # The sponge-query budget of the DSFS extraction program
 
-The extraction program runs the logged adversary, the logged DSFS decision and the extractor.
-Logging does not change the queries, and the extractor makes no sponge query. So an adversary with
-at most `Q` public sponge queries gives an extraction program with at most
-`Q + verifierQueryCount` sponge queries, the same budget as the soundness core.
+Suppose the adversary makes at most `Q` public sponge queries. The DSFS decision adds at most
+`sc.verifierQueryCount δ`. Logging preserves the query count, and the extractor makes no sponge
+queries. The extraction program therefore has the same budget as the soundness core.
 
 ## Main statements
 

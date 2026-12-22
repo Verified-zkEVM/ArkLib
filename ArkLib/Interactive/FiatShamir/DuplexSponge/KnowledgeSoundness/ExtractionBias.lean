@@ -12,11 +12,12 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.StaticCodec
 /-!
 # The decoder-bias charge of the direct extraction prefix
 
-The native direct prefix runs the logged adversary and then the direct verifier, keeping their
-exact logs. It stays within `Q * bias.max + bias.total`: the logged adversary is charged
-`bias.max` per counted sponge query, the word view reads each challenge position of the proof path
-at most once, and the source decision makes no charged query. The bias hop applies this bound
-before it runs the extraction tail, which reads only the final word cache.
+The logged adversary and direct verifier together incur a charge of at most
+`Q * bias.max + bias.total`. Each counted sponge query costs the adversary at most
+`bias.max`. The word view reads each challenge position of the proof path at most once,
+and the source decision makes no charged query. The bias comparison applies to this prefix,
+including both logs. The extraction tail can then use the final word cache without making
+another word query.
 
 ## Main statements
 
@@ -25,24 +26,6 @@ before it runs the extraction tail, which reads only the final word cache.
 -/
 
 @[expose] public section
-
-namespace Interactive.DuplexSponge
-
-open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
-open scoped NNReal ENNReal
-
-variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] {δ : Nat}
-  {schedule : StaticProtocol} [SampleableType U]
-  [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
-
-variable [SpongeUnit U] [Fintype U] [∀ n, SampleableType (Vector U n)]
-  [∀ node : ChallengeNode plainRoles schedule.toProtocol,
-    SampleableType (Move plainRoles (node.val.position schedule.toProtocol))]
-  [DecidableEq StmtIn] [DecidableEq U] [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-
-end Interactive.DuplexSponge
-
-/-! ## The native logged prefix -/
 
 namespace Interactive.DuplexSponge
 

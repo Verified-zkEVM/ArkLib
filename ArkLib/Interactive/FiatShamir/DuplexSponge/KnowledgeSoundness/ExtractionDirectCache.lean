@@ -111,8 +111,6 @@ private theorem exists_pathNode_split :
           (List.replicate ((toCodec tail next).challengeSize node') .read ++ rest)
       rw [hops, List.append_assoc]
 
-variable [SpongeSize U] [SpongeUnit U]
-
 end StaticCodec
 
 /-- A completion that succeeds draws at every challenge node of the path. -/
@@ -399,7 +397,5 @@ theorem StaticCodec.exists_pathNode_of_mem_calls {δ : Nat} (schedule : StaticPr
   exact ⟨node', hmem, by rw [hkk]; rfl⟩
 
 end PathKeys
-
-/-! ## Restricted replays -/
 
 end Interactive.DuplexSponge

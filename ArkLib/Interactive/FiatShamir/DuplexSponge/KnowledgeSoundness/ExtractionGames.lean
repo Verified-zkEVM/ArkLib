@@ -12,10 +12,10 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.LazySpongeEqu
 /-!
 # The DSFS extraction games
 
-The extraction program of the DSFS verifier with the extractor `d2sExtractor E` runs the
-adversary and the DSFS decision with logging (`dsfsLoggedPrefix`), and then, on acceptance with
-a decoded output witness, the extractor. The extractor makes no sponge query, so the program
-factors into the logged prefix and a sponge-free tail (`nativeExtractionTail`).
+The extraction program logs the adversary and the DSFS decision (`dsfsLoggedPrefix`). On
+acceptance with a decoded output witness, it runs `d2sExtractor codec E`. The extractor makes
+no sponge queries, so the program factors into the logged prefix and a sponge-free tail
+(`nativeExtractionTail`).
 
 ## Main statements
 
@@ -252,15 +252,7 @@ def readWords (codec : Codec protocol U)
     let word ← query (spec := challengeWordSpec StmtIn U δ codec) key
     pure (cache.cacheQuery key word)) ∅
 
-variable [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
-  [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
-  {WitIn DecodedWit : Type}
-
-variable [∀ n, SampleableType (Vector U n)]
-
 end Programs
-
-/-! ## The logged prefix in the hybrid interface -/
 
 /-! ## Extraction with D2STrace -/
 
