@@ -1759,6 +1759,8 @@ public import ArkLib.ToMathlib.Set.Finite
 public import ArkLib.ToVCVio.AcceptedScan
 public import ArkLib.ToVCVio.PairingDLog
 public import ArkLib.ToVCVio.QueryBound
+public import ArkLib.Zook.Defs
+public import ArkLib.Zook.SoundnessRelations
 
 -- Like `Mathlib.lean`, this umbrella imports every module and has no length limit.
 set_option linter.style.longFile 0
