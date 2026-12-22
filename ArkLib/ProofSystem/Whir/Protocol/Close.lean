@@ -30,6 +30,8 @@ binary-affine instances close with `TailMode.none` and `ℓ = 0`.
 ## Main statements
 
 * `Whir.CloseSpec.correct_rejoin` relates full-width correction to the transmitted high entries.
+* `Whir.closeLow_perfectlyComplete`: a true claim on the restored message gives a true
+  corrected claim on the low coefficients.
 * `Whir.closeEnd_perfectlyComplete`, `Whir.closeStage_perfectlyComplete` prove that honest
   messages pass every check.
 
@@ -322,7 +324,8 @@ def closePad : OracleScript (LinearClaim F (k + n)) (wordSlot F ι k).bundle
 abbrev closeMessageSpec : OracleProtocolSpec :=
   OracleProtocolSpec.message (Fin (2 ^ n + S.ℓ) → F) fun _ => OracleProtocolSpec.done
 
-/-- Keep the transmitted coefficients available for the final correction. -/
+/-- The prover sends the first `2 ^ n + ℓ` coefficients of the working message. The output
+keeps them as sent, so the final correction reads only the transmitted high coefficients. -/
 def closeMessage : OracleScript (FoldStmt S.R S.p) (wordSlot F ι k).bundle
     (FoldStmt S.R S.p × (Fin (2 ^ n + S.ℓ) → F)) (wordSlot F ι k).bundle (closeMessageSpec S)
     (Fin (2 ^ S.p) → F) (Fin (2 ^ S.p) → F) :=
@@ -331,8 +334,8 @@ def closeMessage : OracleScript (FoldStmt S.R S.p) (wordSlot F ι k).bundle
     prover sends msg : Fin (2 ^ n + S.ℓ) → F := w ∘ Fin.castLE S.size
     output (fs, msg), oracles o
 
-/-- Subtract the contribution of the `ℓ` transmitted high coefficients. The column checks
-use the restored message, but this step never evaluates a weight on the omitted padding. -/
+/-- Subtract the contribution of the `ℓ` transmitted high coefficients from the claim and keep
+the low coefficients. The weight is never evaluated on the zero padding. -/
 def closeLow : OracleScript (LinearClaim F S.p × (Fin (2 ^ n + S.ℓ) → F))
     (wordSlot F ι k).bundle
     (LinearClaim F n × (Fin (2 ^ n) → F)) (wordSlot F ι k).bundle OracleProtocolSpec.done

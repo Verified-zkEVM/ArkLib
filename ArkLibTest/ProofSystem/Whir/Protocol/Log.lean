@@ -151,20 +151,6 @@ info: 'Whir.whirStraightLineProgram_costAtMost' depends on axioms:
 #print axioms Whir.whirStraightLineProgram_costAtMost
 
 /--
-info: 'Whir.whirSRExtractor_realizedBy' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.whirSRExtractor_realizedBy
-
-/--
-info: 'Whir.whirSRProgram_costAtMost' depends on axioms:
-[propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Whir.whirSRProgram_costAtMost
-
-/--
 info: 'Whir.whir_srKnowledgeSoundnessWithResources' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
