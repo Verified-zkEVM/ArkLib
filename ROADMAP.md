@@ -182,8 +182,12 @@ entry says so, the specification is not claimed to be executable.
   a witness-sending stage (`SendWitness.lean`) and batched quotient zero tests.
 - **Fiat-Shamir**: the canonical transform, its completeness and security theorems, and the
   duplex-sponge construction with perfect completeness and a completeness-error bound for
-  protocols with nonzero completeness error
-  ([`OracleReduction/NARG/FiatShamir/`](ArkLib/OracleReduction/NARG/FiatShamir/)).
+  protocols with nonzero completeness error in the
+  [legacy layer](ArkLib/OracleReduction/NARG/FiatShamir/). The
+  [interaction-layer duplex-sponge compiler](ArkLib/Interactive/FiatShamir/DuplexSponge/)
+  runs over general protocol specifications, preserves perfect completeness at fixed salt and
+  sponge oracles, and satisfies single-proof adaptive zero knowledge adapted from
+  [CO25, Theorem 7.1] under its stated codec and stateless ambient-oracle conditions.
 - **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
   soundness, round-by-round soundness, knowledge state functions and their composition, and
   state-restoration soundness and knowledge soundness on any protocol tree, with per-node errors
@@ -243,7 +247,7 @@ entry says so, the specification is not claimed to be executable.
   commitments and Fiat-Shamir transcripts. The
   [compiler design](docs/design/04-oracle-elimination-compiler.md) and
   [issue #627](https://github.com/Verified-zkEVM/ArkLib/issues/627) describe the approach. The
-  duplex-sponge security and zero-knowledge proofs remain to be formalized.
+  duplex-sponge soundness proofs remain to be formalized.
 - **Hachi recursion.** The recursive opening of [NOZ26] is not formalized, and an earlier
   unfinished implementation was removed. Any recursive opening would be new work; the
   [audit](docs/kb/audits/noz26-recursion-z-packing.md) records the obstacle.
