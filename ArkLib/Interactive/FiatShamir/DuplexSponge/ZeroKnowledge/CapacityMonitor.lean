@@ -124,7 +124,7 @@ private theorem probEvent_uniform_capacity_eq [SampleableType State]
 
 /-- Sum conditional failure probabilities along an adaptive chooser. A counted query
 exposes at most one edge; auxiliary queries preserve the exposure count. -/
-private theorem adaptiveFailure_le {ι σ α : Type} {spec : OracleSpec ι}
+theorem adaptiveFailure_le {ι σ α : Type} {spec : OracleSpec ι}
     (handler : QueryImpl spec (StateT σ ProbComp)) (counts : ι → Prop) [DecidablePred counts]
     (edges : σ → Nat) (forest : σ → Prop) (card : Nat)
     (hstep : ∀ s, forest s → ∀ q,
