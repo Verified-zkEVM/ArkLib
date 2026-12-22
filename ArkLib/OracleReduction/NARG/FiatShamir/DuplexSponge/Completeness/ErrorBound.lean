@@ -6,7 +6,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.OracleReduction.NARG.FiatShamir.Codec
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Sponge
+public import ArkLib.Security.DuplexSponge.Sponge
 public import ArkLib.Relation.Prelude
 public import Mathlib.Basic.NNReal.Defs
 
