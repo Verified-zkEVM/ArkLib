@@ -52,13 +52,14 @@ The full-salt variant also takes the minimum with `Q / |U|^δ + (Q + T)^2 / |U|^
 Both variants then add the honest-verifier simulation error and `bias.total`.
 This sum of shared decoder allowances bounds the accumulated bias on every path. The
 [CO25 notes](https://github.com/Verified-zkEVM/ArkLib/blob/main/docs/kb/papers/CO25.md)
-compare these estimates with the printed bounds and explain how `programBlocks` handles
-full blocks.
+compare these estimates with the printed bounds and explain how the simulator's rate buffer
+handles full blocks.
 
 The honest-verifier simulator samples its view in a fresh world. The compiled prover shares
 its world with the distinguisher, so stateful ambient queries could distinguish the games.
 The theorem assumes a stateless ambient implementation, a uniform salt, uniform decoder
-preimages, `Codec.ChallengesAligned` and `Codec.HasHonestBudget`.
+preimages and `Codec.HasHonestBudget`. It allows any `ProtocolSpec` schedule, including
+consecutive challenges and zero-length moves, with no alignment assumption.
 
 ## References
 
@@ -103,7 +104,6 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
     (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
-    (haligned : codec.ChallengesAligned)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H) (Q : Nat)
     (adv : NARG.ZKDistinguisher (ambient + duplexSpongeOracle StmtIn U) inputRelation
       (Proof U δ protocol) Output)
@@ -126,7 +126,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound
     fun stmt wit => HonestBudget.runProverFromStartTagged_bound codec H hBudget
       _ stmt (R.prover stmt wit)
   have hsecond := SecondHybrid.programmedHonestGame_tv_zkSimExp_le protocol codec sampler
-    R adv ambImpl viewSimulator hvzkError hvzk bias hsampler haligned
+    R adv ambImpl viewSimulator hvzkError hvzk bias hsampler
   have capped := le_min (discreteTVDist.le_one _ _) hfirst
   simpa only [zeroKnowledgeError, add_assoc] using
     (discreteTVDist.triangle _ _ _).trans (add_le_add capped hsecond)
@@ -135,7 +135,8 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound
 
 Use `zkSimulator` with a stateless ambient oracle and a uniform salt of length `δ`. Assume
 honest-verifier simulation error `hvzkError`, decoder bias `bias` on every path and uniform
-sampling of decoder preimages. The codec is challenge-aligned and has codec walk budget `H`.
+sampling of decoder preimages. The protocol may have any schedule, and the codec walk budget
+is `H`.
 
 The query budget `Q` applies both to the chooser alone and to the two stages together.
 Only the chooser's public permutation queries enter the proof of the error bound
@@ -152,7 +153,6 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith {δ : Nat} (protocol 
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
     (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
-    (haligned : codec.ChallengesAligned)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H) (Q : Nat) :
     NARG.zeroKnowledgeWith
       (Reduction.duplexSpongeFiatShamir R codec δ (liftM (uniformSalt (U := U) δ)))
@@ -166,7 +166,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith {δ : Nat} (protocol 
   fun _ adv hbound =>
     ENNReal.ofReal_le_ofReal
       (Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound protocol codec sampler
-        R inputRelation ambImpl viewSimulator hvzkError hvzk bias hsampler haligned
+        R inputRelation ambImpl viewSimulator hvzkError hvzk bias hsampler
         H hBudget Q adv hbound.1)
 
 /-- The same simulator `zkSimulator` meets `zeroKnowledgeError` at every query budget `Q`. -/
@@ -182,7 +182,6 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledge {δ : Nat} (protocol : Pr
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
     (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
-    (haligned : codec.ChallengesAligned)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H) :
     NARG.zeroKnowledge
       (Reduction.duplexSpongeFiatShamir R codec δ (liftM (uniformSalt (U := U) δ)))
@@ -194,7 +193,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledge {δ : Nat} (protocol : Pr
   ⟨zkSimulator protocol codec sampler (uniformSalt δ)
       (StatefulOracle.ofStateless ambImpl) viewSimulator,
     fun Q => Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith protocol codec sampler
-      R inputRelation ambImpl viewSimulator hvzkError hvzk bias hsampler haligned
+      R inputRelation ambImpl viewSimulator hvzkError hvzk bias hsampler
       H hBudget Q⟩
 
 section FirstMessage
@@ -225,7 +224,6 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
     (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
-    (haligned : codec.ChallengesAligned)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H)
     (Q : Nat) (μ : ℝ≥0)
     (hμ : FirstMessageProbabilityBound R inputRelation ambImpl μ) :
@@ -251,7 +249,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound
         HonestBudget.runProverFromStartTagged_bound codec H hBudget
           (liftM (uniformSalt (U := U) 0)) stmt (R.prover stmt wit)) hμ
   have hsecond := SecondHybrid.programmedHonestGame_tv_zkSimExp_le protocol codec sampler
-    R adv ambImpl viewSimulator hvzkError hvzk bias hsampler haligned
+    R adv ambImpl viewSimulator hvzkError hvzk bias hsampler
   have h := (discreteTVDist.triangle _ _ _).trans (add_le_add hfirst hsecond)
   simpa only [firstMessageZeroKnowledgeError, add_assoc] using h
 
@@ -269,7 +267,6 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledge_firstMessageBound
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
     (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
-    (haligned : codec.ChallengesAligned)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H)
     (μ : ℝ≥0) (hμ : FirstMessageProbabilityBound R inputRelation ambImpl μ) :
     NARG.zeroKnowledge
@@ -282,7 +279,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledge_firstMessageBound
   ⟨zkSimulator protocol codec sampler (uniformSalt 0)
       (StatefulOracle.ofStateless ambImpl) viewSimulator,
     fun Q => Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound codec sampler
-      R inputRelation ambImpl viewSimulator hvzkError hvzk bias hsampler haligned
+      R inputRelation ambImpl viewSimulator hvzkError hvzk bias hsampler
       H hBudget Q μ hμ⟩
 
 end FirstMessage
@@ -312,7 +309,6 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
     (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
-    (haligned : codec.ChallengesAligned)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H) (Q : Nat) :
     NARG.zeroKnowledgeWith
       (Reduction.duplexSpongeFiatShamir R codec δ (liftM (uniformSalt (U := U) δ)))
@@ -326,7 +322,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt
   intro Output adv hbound
   rw [fullSaltZeroKnowledgeError, ENNReal.ofReal_min]
   refine le_min (Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith protocol codec sampler
-    R inputRelation ambImpl viewSimulator hvzkError hvzk bias hsampler haligned
+    R inputRelation ambImpl viewSimulator hvzkError hvzk bias hsampler
     H hBudget Q Output adv hbound) ?_
   apply ENNReal.ofReal_le_ofReal
   have hfirst := FullSaltBound.zkRealExp_tv_programmedHonestGame_le_fullSalt
@@ -335,7 +331,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt
     (fun stmt wit => HonestBudget.runProverFromStartTagged_bound codec H hBudget
       (liftM (uniformSalt (U := U) δ)) stmt (R.prover stmt wit))
   have hsecond := SecondHybrid.programmedHonestGame_tv_zkSimExp_le protocol codec sampler
-    R adv ambImpl viewSimulator hvzkError hvzk bias hsampler haligned
+    R adv ambImpl viewSimulator hvzkError hvzk bias hsampler
   have h := (discreteTVDist.triangle _ _ _).trans (add_le_add hfirst hsecond)
   simpa only [add_assoc] using h
 
@@ -354,7 +350,6 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledge_fullSalt
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
     (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
-    (haligned : codec.ChallengesAligned)
     (H : Nat) (hBudget : Codec.HasHonestBudget protocol codec H) :
     NARG.zeroKnowledge
       (Reduction.duplexSpongeFiatShamir R codec δ (liftM (uniformSalt (U := U) δ)))
@@ -366,7 +361,7 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledge_fullSalt
   ⟨zkSimulator protocol codec sampler (uniformSalt δ)
       (StatefulOracle.ofStateless ambImpl) viewSimulator,
     fun Q => Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt protocol codec sampler
-      R inputRelation ambImpl viewSimulator hvzkError hvzk bias hsampler haligned
+      R inputRelation ambImpl viewSimulator hvzkError hvzk bias hsampler
       H hBudget Q⟩
 
 end Interactive.DuplexSponge

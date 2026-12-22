@@ -699,11 +699,6 @@ private noncomputable def bias : Codec.PathBias protocol codec where
         (β := challengeSpec plainRoles protocol node) (decode_bijective node)).symm]
     simp
 
-private theorem nondegenerate : NondegenerateRounds protocol codec := by
-  refine ⟨?_, fun _ => Nat.one_pos⟩
-  change ∀ _ : Word, ¬ False ∧ ¬ False ∧ ∀ _ : Word, ¬ False ∧ True
-  simp
-
 /-- The compiled masked prover is zero knowledge against a chooser with `Q` public permutation
 queries, with error `min 1 (Q/256 + 5 (2Q + 5)/256)`. -/
 private theorem zeroKnowledge_bound (Q : Nat) :
@@ -714,8 +709,7 @@ private theorem zeroKnowledge_bound (Q : Nat) :
   have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith (δ := 2) protocol codec
     (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
-    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
-    (Codec.challengesAligned_of_nondegenerateRounds codec nondegenerate) 3 hasBudget Q
+    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec) 3 hasBudget Q
   have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
   have hR : SpongeSize.R UInt8 = 1 := rfl
@@ -746,8 +740,7 @@ private theorem zeroKnowledge_fullSalt_bound (Q : Nat) :
   have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt (δ := 2) protocol codec
     (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
-    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
-    (Codec.challengesAligned_of_nondegenerateRounds codec nondegenerate) 3 hasBudget Q
+    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec) 3 hasBudget Q
   have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
   rw [hH, hb] at h
@@ -801,8 +794,7 @@ private theorem zeroKnowledge_firstMessage_bound (Q : Nat) :
     codec (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa only [protocol, echoProtocol, ENNReal.coe_zero] using
       maskedSource_hvzk) bias
-    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
-    (Codec.challengesAligned_of_nondegenerateRounds codec nondegenerate) 3 hasBudget Q (1 / 256)
+    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec) 3 hasBudget Q (1 / 256)
       maskedSource_firstMessageBound
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
   erw [hb] at h
@@ -954,19 +946,6 @@ private def biasedViewSimulator : HonestVerifierSimulator ambient Unit biasedPro
     let tr : Transcript biasedProtocol := ⟨m, c, ⟨⟩⟩
     pure (some ⟨tr.path, ⟨tr, rfl⟩, []⟩)
 
-private theorem biasedNonDegenerate : NondegenerateRounds biasedProtocol biasedCodec := by
-  refine ⟨?_, ?_⟩
-  · change ∀ _ : Word, ¬ False ∧ ¬ False ∧ True
-    simp
-  · rintro ⟨node, h⟩
-    cases node with
-    | inl => exact Nat.one_pos
-    | inr x =>
-      rcases x with ⟨_, n⟩
-      cases n with
-      | inl => exact nomatch h
-      | inr y => exact nomatch y.2
-
 private theorem biasedBudget : Codec.HasHonestBudget biasedProtocol biasedCodec 2 := by
   refine ⟨?_, fun _ => ⟨?_, trivial⟩⟩
   · change 1 ≤ 2; decide
@@ -1029,7 +1008,6 @@ private theorem zeroKnowledge_nonzeroBias_bound (Q : Nat) :
     (ChallengeSampler.uniform biasedCodec) biasedSource input ambientImpl
     biasedViewSimulator 0 (by simpa using biasedSource_hvzk) biasedPathBias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform biasedCodec)
-    (Codec.challengesAligned_of_nondegenerateRounds biasedCodec biasedNonDegenerate)
     2 biasedBudget Q
   have hH : rateBlocks UInt8 1 + 2 = 3 := rfl
   have hb : biasedPathBias.total = 127 / 256 := by simp [Codec.PathBias.total, biasedPathBias]
@@ -1109,11 +1087,6 @@ private def twoBiasedViewSimulator : HonestVerifierSimulator ambient Unit twoBia
     let tr : Transcript twoBiasedProtocol := ⟨m, c₁, #v[0], c₂, ⟨⟩⟩
     pure (some ⟨tr.path, ⟨tr, rfl⟩, []⟩)
 
-private theorem twoBiasedNonDegenerate :
-    NondegenerateRounds twoBiasedProtocol twoBiasedCodec :=
-  ⟨by change ∀ _ : Word, ¬ False ∧ ¬ False ∧ ∀ _ : Word, ¬ False ∧ ¬ False ∧ True; simp,
-   fun _ => Nat.one_pos⟩
-
 private theorem twoBiasedBudget : Codec.HasHonestBudget twoBiasedProtocol twoBiasedCodec 4 := by
   refine ⟨by change 1 ≤ 4; decide, fun _ => ⟨?_, ?_, fun _ => ⟨?_, trivial⟩⟩⟩ <;>
     (simp only [Codec.child, twoBiasedCodec]; decide)
@@ -1149,7 +1122,6 @@ private theorem zeroKnowledge_twoBiased_sum :
     twoBiasedCodec (ChallengeSampler.uniform twoBiasedCodec) twoBiasedSource input ambientImpl
     twoBiasedViewSimulator 0 (by simpa using twoBiasedSource_hvzk) twoBiasedPathBias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform twoBiasedCodec)
-    (Codec.challengesAligned_of_nondegenerateRounds twoBiasedCodec twoBiasedNonDegenerate)
     4 twoBiasedBudget
   have hH : rateBlocks UInt8 1 + 4 = 5 := rfl
   have hb : twoBiasedPathBias.total = 127 / 128 := by
@@ -1369,15 +1341,19 @@ private def rateTwoPublicImpl :
     | .inr (.inr (.inl state)) => fun log => (state, log.push "forward")
     | .inr (.inr (.inr state)) => fun log => (state, log.push "inverse")
 
--- At `R = 2`, two consecutive 1-unit challenges leave a buffered rate unit after the first squeeze,
--- so the second squeeze starts misaligned (`squeezePos = 1 ≠ 2`) and the simulator returns `none`.
+-- At `R = 2`, two consecutive 1-unit challenges share a single rate block via the open
+-- partial rate buffer `SpongeBuffer`, so the simulator succeeds and emits one permutation edge.
 run_cmd do
   let simulator := zkSimulator (StmtIn := Unit) (U := UInt8)
     backToBackProtocol backToBackCodec backToBackSampler (pure #v[])
     (.ofStateless ambientImpl) backToBackViewSimulator
   let (result, _) := (simulateQ (privateImpl + rateTwoPublicImpl) (simulator ())).run #[]
-  unless result.isNone do
-    throwError "expected misaligned back-to-back simulator to return none"
+  match result with
+  | some (_, (none, some program)) =>
+    unless program.length == 1 do
+      throwError s!"expected 1 programmed edge for V(1)→V(1) at R=2, got {program.length}"
+  | _ =>
+    throwError "expected back-to-back simulator to succeed with a single programmed edge"
 
 end MisalignedRateTwo
 
@@ -1412,8 +1388,7 @@ private theorem zeroKnowledge_largeCapacity_fullSalt :
   have h := Reduction.duplexSpongeFiatShamir_zeroKnowledge_fullSalt (δ := 2) protocol codec
     (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
-    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
-    (Codec.challengesAligned_of_nondegenerateRounds codec nondegenerate) 3 largeCapHasBudget
+    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec) 3 largeCapHasBudget
   have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
   rw [hH, hb] at h; exact h
@@ -1438,8 +1413,7 @@ private theorem zeroKnowledge_chooserOnly_example {Output : Type}
   have h := Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound (δ := 2) protocol
     codec (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
-    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
-    (Codec.challengesAligned_of_nondegenerateRounds codec nondegenerate) 3 largeCapHasBudget 3 adv
+    (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec) 3 largeCapHasBudget 3 adv
     hchoose
   have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]

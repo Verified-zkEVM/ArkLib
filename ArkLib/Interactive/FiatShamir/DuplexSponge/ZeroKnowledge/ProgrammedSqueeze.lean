@@ -11,12 +11,12 @@ public import ArkLib.Data.Equiv.VectorAppend
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
-# Uniform programmed blocks and recorded squeezing
+# Buffered programmed blocks and recorded squeezing
 
 A squeeze whose forward calls receive independent uniform full states, with every call recorded
-as a forward edge, has the same joint law as a uniform encoded word followed by
-`programBlocks`. The comparison retains the encoded word, the final sponge and every edge.
-Programming begins at an exhausted squeeze cursor; zero-length output preserves the sponge.
+as a forward edge, agrees in joint law with sampling a uniform encoded word into a `SpongeBuffer`
+and subsequently materializing any unemitted partial block. This holds for arbitrary squeeze
+lengths and arbitrary open buffer contents, with no cursor-alignment requirement.
 -/
 
 @[expose] public section
@@ -310,275 +310,56 @@ variable [VCVCompatible U] [FinEnum U] [Nonempty U]
 
 noncomputable local instance : SampleableType U := SampleableType.ofFintype _
 
-section RateBlocks
+section Buffered
 
-/-- Recover the fixed-length vector represented by the rate-block sampler's list subtype. -/
-def blockVector {m : ℕ}
-    (blocks : {blocks : List (Vector U (SpongeSize.R U)) // blocks.length = m}) :
-    Vector (Vector U (SpongeSize.R U)) m :=
-  ⟨blocks.1.toArray, by simp [blocks.2]⟩
-
-omit [SpongeUnit U] [VCVCompatible U] [FinEnum U] [Nonempty U] in
-/-- The vector wrapper retains exactly the sampled rate-block list. -/
-@[simp] private theorem blockVector_toList {m : ℕ}
-    (blocks : {blocks : List (Vector U (SpongeSize.R U)) // blocks.length = m}) :
-    (blockVector blocks).toList = blocks.1 := by
-  simp [blockVector]
-
-omit [SpongeUnit U] [VCVCompatible U] [FinEnum U] [Nonempty U] in
-/-- A head rate block is represented by vector prepending. -/
-private theorem blockVector_cons {m : ℕ} (head : Vector U (SpongeSize.R U))
-    (tail : List (Vector U (SpongeSize.R U))) (h : tail.length = m) :
-    blockVector ⟨head :: tail, by simp [h]⟩ =
-      (blockVector ⟨tail, h⟩).insertIdx 0 head := by
-  apply Vector.toList_inj.mp
-  simp only [blockVector_toList, Vector.toList_insertIdx, List.insertIdx_zero]
-
-/-- The padded-block sampler with its exact-length result exposed as a vector. A proof device,
-noncomputable through the uniform unit sampler `SampleableType.ofFintype`. -/
-noncomputable def rateBlocksVector (m : ℕ) (units : List U) :
-    ProbComp (Vector (Vector U (SpongeSize.R U)) m) :=
-  blockVector <$> rateBlocksFromUnits m units
-
-omit [VCVCompatible U] in
-/-- No rate blocks are needed when the requested block count is zero. -/
-@[simp] private theorem rateBlocksVector_zero (units : List U) :
-    rateBlocksVector (U := U) 0 units = pure #v[] := by
-  simp [rateBlocksVector, rateBlocksFromUnits, blockVector]
-
-omit [VCVCompatible U] in
-/-- A complete first rate block is copied exactly, with no padding draw. -/
-private theorem rateBlocksVector_full (m : ℕ) (head : Vector U (SpongeSize.R U)) (tail : List U) :
-    rateBlocksVector (m + 1) (head.toList ++ tail) = (do
-      let blocks ← rateBlocksVector (U := U) m tail
-      pure (blocks.insertIdx 0 head)) := by
-  simp only [rateBlocksVector, rateBlocksFromUnits, Vector.length_toList, List.take_left',
-    ↓reduceDIte, List.get_eq_getElem, Vector.getElem_toList, Vector.ofFn_getElem,
-    List.drop_left', bind_pure_comp, pure_bind, Functor.map_map, Vector.insertIdx_zero]
-  congr 1
-  funext blocks
-  apply Vector.toList_inj.mp
-  simp [blockVector]
-
-omit [VCVCompatible U] in
-/-- A short final block receives exactly the missing number of fresh padding units. -/
-private theorem rateBlocksVector_partial (m len : ℕ) (head : Vector U len)
-    (hlen : len < (SpongeSize.R U)) :
-    rateBlocksVector (U := U) (m + 1) head.toList = (do
-      let _ : SampleableType U := FinEnum.SampleableType U
-      let pad ← SampleableType.vector U ((SpongeSize.R U) - len)
-      let blocks ← rateBlocksVector (U := U) m []
-      pure (blocks.insertIdx 0 ((head ++ pad).cast (Nat.add_sub_of_le hlen.le)))) := by
-  have ht : head.toList.take (SpongeSize.R U) = head.toList :=
-    List.take_of_length_le (by simpa using hlen.le)
-  have hd : head.toList.drop (SpongeSize.R U) = [] :=
-    List.drop_of_length_le (by simpa using hlen.le)
-  simp only [rateBlocksVector, rateBlocksFromUnits, List.length_take,
-    Vector.length_toList, Nat.min_eq_right hlen.le, dite_eq_right hlen.ne]
-  simp only [map_bind, pure_bind, map_pure]
-  congr! 2 <;> simp_all only [List.get_eq_getElem, bind_pure_comp,
-    Vector.insertIdx_zero, Functor.map_map, List.take_eq_self_iff, List.drop_eq_nil_iff,
-    Vector.length_toList, List.length_take, Nat.min_eq_right hlen.le]
-  · rename_i pad₁ pad₂ hpad
-    have hp := vectorToList_heq (by simp [Nat.min_eq_right hlen.le]) pad₁ pad₂ hpad
-    rw [List.drop_of_length_le (by simpa using hlen.le)]
-    congr 1
-    funext blocks
-    rw [blockVector_cons _ _ blocks.2]
-    simp only [Vector.insertIdx_zero]
-    congr 2
-    ext j
-    simp [hp,
-      List.take_of_length_le (show head.toList.length ≤ (SpongeSize.R U) by simpa using hlen.le)]
-    simp only [← Vector.toList_append, Vector.getElem_toList]
-
-/-- A uniform encoded word and the padding sampler jointly form uniform rate blocks. The word
-remains exactly the requested prefix of the flattened blocks. -/
-private theorem evalDist_uniform_rateBlocks_bind {A : Type} (m len : ℕ)
-    (hlen : len ≤ m * (SpongeSize.R U))
-    (next : List U → Vector (Vector U (SpongeSize.R U)) m → ProbComp A) :
-    (letI : MeasurableSpace A := ⊤
-    𝒟[do
-      let units ← $ᵗ (Vector U len)
-      let blocks ← rateBlocksVector (U := U) m units.toList
-      next units.toList blocks] =
-    𝒟[do
-      let blocks ← $ᵗ (Vector (Vector U (SpongeSize.R U)) m)
-      next ((blocks.toList.flatMap Vector.toList).take len) blocks]) := by
-  let : MeasurableSpace A := ⊤
-  induction m generalizing len with
-  | zero =>
-    have hzero : len = 0 := by omega
-    subst len
-    simp only [rateBlocksVector_zero, pure_bind]
-    rw [evalDist_uniform_vector_zero_bind, evalDist_uniform_vector_zero_bind]
-    simp
-  | succ m ih =>
-    rw [evalDist_uniform_vector_cons_bind (α := Vector U (SpongeSize.R U)) m]
-    by_cases hfull : (SpongeSize.R U) ≤ len
-    · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hfull
-      rw [evalDist_uniform_vector_split (SpongeSize.R U) k (fun units => do
-        let blocks ← rateBlocksVector (U := U) (m + 1) units
-        next units blocks)]
-      simp only [rateBlocksVector_full, bind_assoc, pure_bind]
-      refine evalDist_bind_congr _ _ _ fun head => ?_
-      have hk : k ≤ m * (SpongeSize.R U) := by
-        rw [Nat.succ_mul] at hlen
-        omega
-      have h := ih k hk (fun units tail => next (head.toList ++ units)
-        (tail.insertIdx 0 head))
-      have ht (tail : List U) : (head.toList ++ tail).take ((SpongeSize.R U) + k) =
-          head.toList ++ tail.take k := by
-        simpa only [Vector.length_toList] using List.take_length_add_append (l₁ := head.toList) k
-      simpa only [Vector.toList_insertIdx, List.insertIdx_zero, List.flatMap_cons,
-        ht] using h
-    · have hshort : len < (SpongeSize.R U) := Nat.lt_of_not_ge hfull
-      simp only [rateBlocksVector_partial m len _ hshort, bind_assoc, pure_bind]
-      calc
-        _ = 𝒟[do
-            let units ← $ᵗ (Vector U len)
-            let pad ← $ᵗ (Vector U ((SpongeSize.R U) - len))
-            let tail ← $ᵗ (Vector (Vector U (SpongeSize.R U)) m)
-            next units.toList (tail.insertIdx 0
-              ((units ++ pad).cast (Nat.add_sub_of_le hshort.le)))] := by
-          refine evalDist_bind_congr _ _ _ fun units => ?_
-          let : MeasurableSpace (Vector U ((SpongeSize.R U) - len)) := ⊤
-          have hpad :
-              𝒟[@SampleableType.vector U (FinEnum.SampleableType U) ((SpongeSize.R U) - len)] =
-              𝒟[$ᵗ (Vector U ((SpongeSize.R U) - len))] := by
-            rw [SampleableType.evalDist_vector, SampleableType.evalDist_uniformSample]
-          refine (((evalDistEq_iff_evalDist_eq.mpr hpad).bind_left _).evalDist_eq).trans ?_
-          refine evalDist_bind_congr _ _ _ fun pad => ?_
-          have h := ih 0 (Nat.zero_le _) (fun _ tail => next units.toList
-            (tail.insertIdx 0 ((units ++ pad).cast (Nat.add_sub_of_le hshort.le))))
-          rw [evalDist_uniform_vector_zero_bind] at h
-          simpa using h
-        _ = _ := by
-          have h := evalDist_uniform_vector_complete len (SpongeSize.R U) hshort.le
-            (fun units head => do
-              let tail ← $ᵗ (Vector (Vector U (SpongeSize.R U)) m)
-              next units (tail.insertIdx 0 head))
-          have ht (head : Vector U (SpongeSize.R U)) (tail : List U) :
-              (head.toList ++ tail).take len = head.toList.take len :=
-            List.take_append_of_le_length (by simpa using hshort.le)
-          simpa only [Vector.toList_insertIdx, List.insertIdx_zero, List.flatMap_cons, ht]
-            using h
-
-end RateBlocks
+omit [SpongeUnit U] [SpongeSize U] in
+/-- The executable vector sampler agrees in distribution with the uniform vector sampler. -/
+private theorem evalDist_finEnum_vector (k : ℕ) :
+    (@SampleableType.vector U (FinEnum.SampleableType U) k) =ᵈ ($ᵗ (Vector U k)) := by
+  let : MeasurableSpace (Vector U k) := ⊤
+  rw [evalDistEq_iff_evalDist_eq, SampleableType.evalDist_vector,
+    SampleableType.evalDist_uniformSample]
 
 /-- A rate segment and a capacity segment together are exactly one full state. -/
 def stateEquiv : Vector U (SpongeSize.R U) × Vector U (SpongeSize.C U) ≃ CanonicalSpongeState U :=
   (Vector.appendEquiv (SpongeSize.R U) (SpongeSize.C U)).trans
     (vectorCastEquiv (SpongeSize.R_plus_C_eq_N U))
 
-/-- Pairing rate and capacity vectors coordinatewise gives the complete full-state vector. -/
-def statesEquiv (m : ℕ) :
-    Vector (Vector U (SpongeSize.R U)) m × Vector (Vector U (SpongeSize.C U)) m ≃
-      Vector (CanonicalSpongeState U) m :=
-  (vectorZipEquiv m).trans (vectorMapEquiv m (stateEquiv (U := U)))
+omit [SpongeUnit U] [VCVCompatible U] [FinEnum U] [Nonempty U] in
+/-- List view of `stateFromRateList`. -/
+private theorem stateFromRateList_toList (rateList : List U)
+    (hrate : rateList.length = SpongeSize.R U) (cap : Vector U (SpongeSize.C U)) :
+    (stateFromRateList rateList hrate cap).toList = rateList ++ cap.toList := by
+  simp [stateFromRateList, Vector.toList]
 
 omit [SpongeUnit U] [VCVCompatible U] [FinEnum U] [Nonempty U] in
-/-- The state-vector bijection is the deterministic construction used by programming. -/
-private theorem statesEquiv_apply (m : ℕ) (rates : Vector (Vector U (SpongeSize.R U)) m)
-    (capacities : Vector (Vector U (SpongeSize.C U)) m) :
-    statesEquiv m (rates, capacities) = Vector.ofFn (fun j =>
-      (rates.get j ++ capacities.get j).cast (SpongeSize.R_plus_C_eq_N U)) := by
-  ext j
-  simp [statesEquiv, vectorZipEquiv, vectorMapEquiv, stateEquiv, Vector.appendEquiv,
-    vectorCastEquiv, Vector.get]
+/-- Building a state from a rate vector's list agrees with `stateEquiv`. -/
+private theorem stateFromRateList_eq_stateEquiv (rate : Vector U (SpongeSize.R U))
+    (hrate : rate.toList.length = SpongeSize.R U) (cap : Vector U (SpongeSize.C U)) :
+    stateFromRateList rate.toList hrate cap = stateEquiv (rate, cap) := by
+  apply Vector.toList_inj.mp
+  rw [stateFromRateList_toList]
+  simp only [stateEquiv, Equiv.trans_apply, Vector.appendEquiv, vectorCastEquiv,
+    Equiv.coe_fn_mk, Vector.toList_cast, Vector.toList_append]
 
 omit [SpongeUnit U] [FinEnum U] in
-/-- Independent uniform rates and capacities jointly yield independent uniform full states. -/
-private theorem evalDist_uniform_states (m : ℕ) :
-    (letI : MeasurableSpace (Vector (CanonicalSpongeState U) m) := ⊤
+/-- Independent uniform rate and capacity vectors form a uniform full state. -/
+private theorem evalDist_uniform_state {A : Type}
+    (next : CanonicalSpongeState U → ProbComp A) :
+    (letI : MeasurableSpace A := ⊤
     𝒟[do
-      let rates ← $ᵗ (Vector (Vector U (SpongeSize.R U)) m)
-      let capacities ← $ᵗ (Vector (Vector U (SpongeSize.C U)) m)
-      pure (statesEquiv m (rates, capacities))] =
-    𝒟[$ᵗ (Vector (CanonicalSpongeState U) m)]) := by
-  let : MeasurableSpace (Vector (CanonicalSpongeState U) m) := ⊤
+      let rate ← $ᵗ (Vector U (SpongeSize.R U))
+      let cap ← $ᵗ (Vector U (SpongeSize.C U))
+      next (stateEquiv (rate, cap))] =
+    𝒟[do
+      let state ← $ᵗ (CanonicalSpongeState U)
+      next state]) := by
+  let : MeasurableSpace A := ⊤
+  let : MeasurableSpace (CanonicalSpongeState U) := ⊤
   have h := (SampleableType.map_uniformSample_evalDistEq_of_bijective
-    (α := Vector (Vector U (SpongeSize.R U)) m × Vector (Vector U (SpongeSize.C U)) m)
-    (statesEquiv (U := U) m).bijective).evalDist_eq
-  simpa only [uniform_prod, map_bind, map_pure] using h
-
-/-- The rate units exposed by a chronological list of full states. -/
-def stateUnits (states : List (CanonicalSpongeState U)) : List U :=
-  states.flatMap (fun state => state.toList.take (SpongeSize.R U))
-
-omit [SpongeUnit U] [VCVCompatible U] [FinEnum U] [Nonempty U] in
-/-- Projecting the rate segments of the paired full states recovers exactly the rate blocks. -/
-private theorem stateUnits_statesEquiv (m : ℕ) (rates : Vector (Vector U (SpongeSize.R U)) m)
-    (capacities : Vector (Vector U (SpongeSize.C U)) m) :
-    stateUnits (statesEquiv m (rates, capacities)).toList =
-      rates.toList.flatMap Vector.toList := by
-  have h : (statesEquiv m (rates, capacities)).map
-      (fun state => state.toList.take (SpongeSize.R U)) = rates.map Vector.toList := by
-    rw [statesEquiv_apply]
-    ext j
-    simp [Vector.get, Vector.toList_cast, Vector.toList_append]
-  have hl := congrArg (fun v : Vector (List U) m => v.toList.flatten) h
-  simpa only [stateUnits, Vector.toList_map, List.flatMap_def] using hl
-
-omit [VCVCompatible U] [FinEnum U] [Nonempty U] in
-/-- The deterministic programming core is the full-state edge-path construction. -/
-private theorem programBlocksFromSamples_eq_finish {m len : ℕ} (sponge : CanonicalDuplexSponge U)
-    (rates : Vector (Vector U (SpongeSize.R U)) m)
-    (capacities : Vector (Vector U (SpongeSize.C U)) m) :
-    programBlocksFromSamples (len := len) sponge rates capacities =
-      finishProgram sponge len (statesEquiv m (rates, capacities)).toList := by
-  simp only [programBlocksFromSamples, statesEquiv_apply]
-  rfl
-
-/-- A uniform encoded word followed by block programming, as a list-valued joint law. A proof
-device, noncomputable through the uniform unit sampler `SampleableType.ofFintype`. -/
-noncomputable def uniformProgram (sponge : CanonicalDuplexSponge U) (len : ℕ) :
-    ProbComp (List U × ProgramBlocksOutput U) := do
-  let units ← $ᵗ (Vector U len)
-  let output ← programBlocks len sponge units
-  pure (units.toList, output)
-
-/-- Block programming samples its rate blocks and its capacities independently. -/
-private theorem evalDist_uniformProgram_capacities (sponge : CanonicalDuplexSponge U) (len : ℕ) :
-    (letI : MeasurableSpace (List U × ProgramBlocksOutput U) := ⊤
-    𝒟[uniformProgram sponge len] = 𝒟[do
-      let units ← $ᵗ (Vector U len)
-      let rates ← rateBlocksVector (U := U) (Nat.ceil ((len : ℚ) / SpongeSize.R U)) units.toList
-      let capacities ← $ᵗ (Vector (Vector U (SpongeSize.C U))
-        (Nat.ceil ((len : ℚ) / SpongeSize.R U)))
-      pure (units.toList, programBlocksFromSamples (len := len) sponge rates capacities)]) := by
-  let : MeasurableSpace (List U × ProgramBlocksOutput U) := ⊤
-  unfold uniformProgram programBlocks rateBlocksVector
-  refine evalDist_bind_congr _ _ _ fun units => ?_
-  simp only [bind_assoc, bind_map_left, pure_bind]
-  refine evalDist_bind_congr _ _ _ fun blocks => ?_
-  obtain ⟨blocks, hblocks⟩ := blocks
-  let : MeasurableSpace (Vector (Vector U (SpongeSize.C U))
-    (Nat.ceil ((len : ℚ) / SpongeSize.R U))) := ⊤
-  refine ((evalDistEq_iff_evalDist_eq.mpr ?_).bind_left _).evalDist_eq
-  rw [SampleableType.evalDist_vector, SampleableType.evalDist_uniformSample]
-
-/-- The complete programmed output is obtained from IID full states, retaining the encoded word,
-final sponge and every edge. -/
-private theorem evalDist_uniformProgram_states (sponge : CanonicalDuplexSponge U) (len : ℕ)
-    (hlen : len ≤ Nat.ceil ((len : ℚ) / SpongeSize.R U) * (SpongeSize.R U)) :
-    (letI : MeasurableSpace (List U × ProgramBlocksOutput U) := ⊤
-    𝒟[uniformProgram sponge len] = 𝒟[do
-      let states ← $ᵗ (Vector (CanonicalSpongeState U) (Nat.ceil ((len : ℚ) / SpongeSize.R U)))
-      pure ((stateUnits states.toList).take len, finishProgram sponge len states.toList)]) := by
-  let : MeasurableSpace (List U × ProgramBlocksOutput U) := ⊤
-  rw [evalDist_uniformProgram_capacities sponge len]
-  rw [evalDist_uniform_rateBlocks_bind _ len hlen (fun units rates => do
-    let capacities ← $ᵗ (Vector (Vector U (SpongeSize.C U))
-      (Nat.ceil ((len : ℚ) / SpongeSize.R U)))
-    pure (units, programBlocksFromSamples (len := len) sponge rates capacities))]
-  have h := ((evalDistEq_iff_evalDist_eq.mpr (evalDist_uniform_states (U := U)
-    (Nat.ceil ((len : ℚ) / SpongeSize.R U)))).bind_left
-    (fun states => (pure ((stateUnits states.toList).take len,
-      finishProgram sponge len states.toList) : ProbComp (List U × ProgramBlocksOutput
-        U)))).evalDist_eq
-  simpa only [stateUnits_statesEquiv, programBlocksFromSamples_eq_finish,
-    bind_assoc, pure_bind] using h
+    (α := Vector U (SpongeSize.R U) × Vector U (SpongeSize.C U))
+    (stateEquiv (U := U)).bijective).bind_left next
+  simpa only [uniform_prod, map_bind, map_pure, bind_assoc, pure_bind] using h.evalDist_eq
 
 /-- Interpret forward calls with fresh uniform replies and a plain chronological edge log. A proof
 device, noncomputable through the uniform state sampler `SampleableType.ofFintype`. -/
@@ -615,234 +396,604 @@ theorem runRecorded_query (state : CanonicalSpongeState U) :
       pure (reply, [(state, reply)])) := by
   simp [runRecorded, QueryImpl.withTraceAppend]
 
-omit [SpongeUnit U] [VCVCompatible U] [FinEnum U] [Nonempty U] in
-/-- The positive cursor agrees with the actual position within a short first block. -/
-private theorem squeezePosAfterPositive_short (len : ℕ) (hlen : 0 < len)
-    (hshort : len ≤ (SpongeSize.R U)) :
-    squeezePosAfterPositive (U := U) len hlen = ⟨len, by omega⟩ := by
-  apply Fin.ext
-  simp only [squeezePosAfterPositive]
-  rw [Nat.mod_eq_of_lt (by omega)]
-  omega
-
-omit [SpongeUnit U] [VCVCompatible U] [FinEnum U] [Nonempty U] in
-/-- Removing a whole rate block leaves the final positive cursor unchanged. -/
-private theorem squeezePosAfterPositive_add_rate (len : ℕ) (hlen : 0 < len) :
-    squeezePosAfterPositive (U := U) ((SpongeSize.R U) + len) (by omega) =
-      squeezePosAfterPositive (U := U) len hlen := by
-  apply Fin.ext
-  simp only [squeezePosAfterPositive]
-  rw [show (SpongeSize.R U) + len - 1 = (SpongeSize.R U) + (len - 1) by omega,
-    Nat.add_mod_left]
-
-omit [SpongeUnit U] [VCVCompatible U] [FinEnum U] [Nonempty U] in
-/-- A full-state prefix has exactly one rate block. -/
-private theorem state_rate_length (state : CanonicalSpongeState U) :
-    (state.toList.take (SpongeSize.R U)).length = (SpongeSize.R U) := by
-  simp
-
-/-- Joint result represented by a supplied sequence of full-state replies. -/
-def stateResult (sponge : CanonicalDuplexSponge U) (len : ℕ)
-    (states : List (CanonicalSpongeState U)) :
-    (List U × CanonicalDuplexSponge U) × PermutationProgram U :=
-  (((stateUnits states).take len, (finishProgram sponge len states).sponge),
-    (finishProgram sponge len states).program)
-
-omit [VCVCompatible U] [FinEnum U] [Nonempty U] in
-/-- Prepending a fresh full state contributes its rate prefix and precisely its forward edge. -/
-private theorem stateResult_cons (sponge : CanonicalDuplexSponge U) (state : CanonicalSpongeState U)
-    (states : List (CanonicalSpongeState U)) (len : ℕ) (hlen : 0 < len) :
-    stateResult sponge ((SpongeSize.R U) + len) (state :: states) =
-      let rest := stateResult
-        ({ state := state, absorbPos := 0, squeezePos := Fin.last (SpongeSize.R U) } :
-          CanonicalDuplexSponge U) len states
-      ((state.toList.take (SpongeSize.R U) ++ rest.1.1, rest.1.2),
-        (sponge.state, state) :: rest.2) := by
-  have hpositive : 0 < (SpongeSize.R U) + len := by omega
-  have ht : ((state.toList.take (SpongeSize.R U)) ++ stateUnits states).take
-      ((SpongeSize.R U) + len) = state.toList.take (SpongeSize.R U) ++ (stateUnits states).take
-        len := by
-    simpa only [state_rate_length] using
-      List.take_length_add_append (l₁ := state.toList.take (SpongeSize.R U)) len
-  simp only [stateResult, stateUnits, List.flatMap_cons] at ht ⊢
-  simp only [ht, finishProgram, dite_eq_right (Nat.ne_of_gt hpositive),
-    dite_eq_right (Nat.ne_of_gt hlen), List.getLastD_cons,
-    squeezePosAfterPositive_add_rate len hlen, List.zip_cons_cons]
-
-omit [FinEnum U] in
-/-- IID interpretation of an actual positive squeeze is sampling its complete full-state path.
-The two bounds specify exactly the number of forward calls, including a partial final block. -/
-private theorem evalDist_runRecorded_squeeze_positive (sponge : CanonicalDuplexSponge U)
-    (m len : ℕ) (hlow : m * (SpongeSize.R U) < len)
-    (hhigh : len ≤ (m + 1) * (SpongeSize.R U))
-    (hpos : sponge.squeezePos = Fin.last (SpongeSize.R U)) :
-    (letI : MeasurableSpace ((List U × CanonicalDuplexSponge U) × PermutationProgram U) := ⊤
-    𝒟[runRecorded (squeezeList sponge len)] =
-    𝒟[do
-      let states ← $ᵗ (Vector (CanonicalSpongeState U) (m + 1))
-      pure (stateResult sponge len states.toList)]) := by
-  let : MeasurableSpace ((List U × CanonicalDuplexSponge U) × PermutationProgram U) := ⊤
-  induction m generalizing sponge len with
-  | zero =>
-    have hlen : 0 < len := by simpa using hlow
-    have hshort : len ≤ (SpongeSize.R U) := by simpa using hhigh
-    rw [squeezeList_full_short sponge len hlen hshort hpos]
-    rw [evalDist_uniform_vector_cons_bind (α := CanonicalSpongeState U) 0]
-    simp only [runRecorded_bind, runRecorded_query, runRecorded_pure, bind_assoc, pure_bind]
-    refine evalDist_bind_congr _ _ _ fun state => ?_
-    rw [evalDist_uniform_vector_zero_bind]
-    simp only [Vector.toList_insertIdx, List.insertIdx_zero, Vector.toList_empty,
-      List.append_nil]
-    congr 2
-    simp [stateResult, stateUnits, finishProgram, Nat.ne_of_gt hlen,
-      squeezePosAfterPositive_short len hlen hshort, List.take_take, Nat.min_eq_left hshort]
-  | succ m ih =>
-    have hr : (SpongeSize.R U) ≤ len := by nlinarith [(SpongeSize.R_pos U)]
-    obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hr
-    have hklo : m * (SpongeSize.R U) < k := by nlinarith
-    have hkhi : k ≤ (m + 1) * (SpongeSize.R U) := by nlinarith
-    have hkpos : 0 < k := by nlinarith
-    rw [squeezeList_full_block sponge k hpos]
-    rw [evalDist_uniform_vector_cons_bind (α := CanonicalSpongeState U) (m + 1)]
-    simp only [runRecorded_bind, runRecorded_query, runRecorded_pure, bind_assoc, pure_bind,
-      List.append_nil, List.singleton_append]
-    refine evalDist_bind_congr _ _ _ fun state => ?_
-    have h := ((evalDistEq_iff_evalDist_eq.mpr
-      (ih ({ state := state, absorbPos := 0, squeezePos := Fin.last (SpongeSize.R U) } :
-        CanonicalDuplexSponge U) k hklo hkhi rfl)).bind_left
-      (fun result => (pure ((state.toList.take (SpongeSize.R U) ++ result.1.1, result.1.2),
-        (sponge.state, state) :: result.2) :
-          ProbComp ((List U × CanonicalDuplexSponge U) × PermutationProgram U)))).evalDist_eq
-    simpa only [Vector.toList_insertIdx, List.insertIdx_zero,
-      stateResult_cons sponge state _ k hkpos, bind_assoc, pure_bind] using h
-
 /-- Recorded squeezing with independent full-state replies. The chronological edge list is
 retained alongside the encoded output and final sponge, without installing any permutation. A proof
 device, noncomputable through `runRecorded`. -/
 noncomputable def recordedSqueeze (sponge : CanonicalDuplexSponge U) (len : ℕ) :
-    ProbComp (Vector U len × ProgramBlocksOutput U) := do
+    ProbComp (Vector U len × CanonicalDuplexSponge U × PermutationProgram U) := do
   let result ← runRecorded (sponge.squeeze len)
-  pure (result.1.1, ⟨result.1.2, result.2⟩)
+  pure (result.1.1, result.1.2, result.2)
 
 omit [FinEnum U] in
 /-- Zero-length recorded squeezing leaves the sponge untouched and records no edges. -/
-private theorem recordedSqueeze_zero (sponge : CanonicalDuplexSponge U) :
-    recordedSqueeze sponge 0 = pure (#v[], ⟨sponge, []⟩) := by
+theorem recordedSqueeze_zero (sponge : CanonicalDuplexSponge U) :
+    recordedSqueeze sponge 0 = pure (#v[], sponge, []) := by
   simp [recordedSqueeze, DuplexSponge.squeeze]
 
 omit [FinEnum U] in
-/-- The list and vector presentations of recorded squeezing are the same computation. -/
-private theorem recordedSqueeze_toList (sponge : CanonicalDuplexSponge U) (len : ℕ) :
-    (fun result => (result.1.toList, result.2)) <$> recordedSqueeze sponge len =
-      (fun result => (result.1.1, (⟨result.1.2, result.2⟩ : ProgramBlocksOutput U))) <$>
-        runRecorded (squeezeList sponge len) := by
-  simp [recordedSqueeze, squeezeList, runRecorded_bind, map_eq_bind_pure_comp]
+/-- Mapping the result of a recorded execution does not alter the emitted edges. -/
+private theorem runRecorded_map {A B : Type} (f : A → B)
+    (oa : OracleComp (forwardPermutationOracle (CanonicalSpongeState U)) A) :
+    runRecorded (f <$> oa) = Prod.map f id <$> runRecorded oa := by
+  calc runRecorded (f <$> oa)
+      = runRecorded (oa >>= fun a => pure (f a)) := by rw [map_eq_bind_pure_comp]; rfl
+    _ = _ := by
+        rw [runRecorded_bind]
+        simp only [runRecorded_pure, map_eq_bind_pure_comp, pure_bind,
+          List.append_nil, Prod.map, id_eq, Function.comp_def]
+
+omit [FinEnum U] in
+/-- Reading within the current rate block emits no edges and makes no permutation query. -/
+private theorem runRecorded_squeezeList_within_rate (state : CanonicalSpongeState U) (pos len : ℕ)
+    (h : pos + len ≤ SpongeSize.R U) :
+    runRecorded (squeezeList
+      ({ state := state, absorbPos := 0, squeezePos := ⟨pos, by omega⟩ } :
+        CanonicalDuplexSponge U) len) =
+      pure (((state.toList.drop pos).take len,
+        ({ state := state, absorbPos := 0, squeezePos := ⟨pos + len, by omega⟩ } :
+          CanonicalDuplexSponge U)), []) := by
+  rw [squeezeList_within_rate state pos len h, runRecorded_pure]
+
+/-- Materialize an open partial rate buffer by sampling uniform remaining rate units and a
+uniform capacity, emitting its pending forward edge and keeping `squeezePos = rem.length`. -/
+noncomputable def materializeBuf :
+    SpongeBuffer U → ProbComp (CanonicalDuplexSponge U × PermutationProgram U)
+  | .closed sponge => pure (sponge, [])
+  | .openBuf pendingIn rem _ hlt => do
+    let pad ← $ᵗ (Vector U (SpongeSize.R U - rem.length))
+    let cap ← $ᵗ (Vector U (SpongeSize.C U))
+    let rateList := rem ++ pad.toList
+    have hrate : rateList.length = SpongeSize.R U := by
+      simp [rateList, Nat.add_sub_of_le hlt.le]
+    let nextState := stateFromRateList rateList hrate cap
+    pure ({ state := nextState, absorbPos := 0, squeezePos := ⟨rem.length, by omega⟩ },
+      [(pendingIn, nextState)])
+
+/-- Flushing an open buffer agrees in distribution with materializing it and resetting
+`squeezePos` to `Fin.last R`. -/
+theorem flushBuffer_evalDistEq_materializeBuf (buf : SpongeBuffer U) :
+    flushBuffer buf =ᵈ (fun (s, e) => (match buf with
+      | .closed _ => s
+      | .openBuf _ _ _ _ => { s with squeezePos := Fin.last (SpongeSize.R U) }, e)) <$>
+        materializeBuf buf := by
+  cases buf with
+  | closed sponge =>
+    simp [flushBuffer, materializeBuf]
+  | openBuf pendingIn rem hpos hlt =>
+    let : MeasurableSpace (CanonicalDuplexSponge U × PermutationProgram U) := ⊤
+    rw [evalDistEq_iff_evalDist_eq]
+    simp only [flushBuffer, materializeBuf, map_bind, map_pure]
+    refine ((evalDist_finEnum_vector (SpongeSize.R U - rem.length)).bind_left _).evalDist_eq.trans
+      (EvalDistEq.bind_right _ fun _ =>
+        (evalDist_finEnum_vector (SpongeSize.C U)).bind_left _).evalDist_eq
+
+omit [FinEnum U] in
+/-- Rewrite `materializeBuf` on an open buffer using an explicit buffer-length index. -/
+private theorem materializeBuf_openBuf_eq (pendingIn : CanonicalSpongeState U)
+    (rem : List U) (hpos : 0 < rem.length) (hlt : rem.length < SpongeSize.R U)
+    (m : ℕ) (hm : rem.length = m) :
+    materializeBuf (.openBuf pendingIn rem hpos hlt) = (do
+      let pad ← $ᵗ (Vector U (SpongeSize.R U - m))
+      let cap ← $ᵗ (Vector U (SpongeSize.C U))
+      let hrate : (rem ++ pad.toList).length = SpongeSize.R U := by
+        rw [List.length_append, Vector.length_toList, hm]; omega
+      let st := stateFromRateList (rem ++ pad.toList) hrate cap
+      pure ({ state := st, absorbPos := 0, squeezePos := ⟨m, by omega⟩ },
+        [(pendingIn, st)])) := by
+  subst m; rfl
 
 omit [SpongeUnit U] [VCVCompatible U] [FinEnum U] [Nonempty U] in
-/-- The ceiling block count covers the requested output length. -/
-private theorem ceil_blocks_upper (len : ℕ) :
-    len ≤ Nat.ceil ((len : ℚ) / (SpongeSize.R U)) * (SpongeSize.R U) := by
-  have hr : (0 : ℚ) < (SpongeSize.R U) := by exact_mod_cast (SpongeSize.R_pos U)
-  have h := (div_le_iff₀ hr).mp (Nat.le_ceil ((len : ℚ) / (SpongeSize.R U)))
-  exact_mod_cast h
+/-- List view of `stateFromRateList` after dropping the `rem` prefix. -/
+private theorem stateFromRateList_drop_take (rem : List U) (pad : List U)
+    (hrate : (rem ++ pad).length = SpongeSize.R U) (cap : Vector U (SpongeSize.C U)) :
+    ((stateFromRateList (rem ++ pad) hrate cap).toList.drop rem.length) =
+      pad ++ cap.toList := by
+  rw [stateFromRateList_toList, List.append_assoc, List.drop_left]
 
-omit [SpongeUnit U] [VCVCompatible U] [FinEnum U] [Nonempty U] in
-/-- A positive ceiling count is minimal: deleting its final block would be too short. -/
-private theorem ceil_blocks_lower (len : ℕ) :
-    Nat.ceil ((len : ℚ) / (SpongeSize.R U)) = 0 ∨
-      (Nat.ceil ((len : ℚ) / (SpongeSize.R U)) - 1) * (SpongeSize.R U) < len := by
-  by_cases h : Nat.ceil ((len : ℚ) / (SpongeSize.R U)) = 0
-  · exact Or.inl h
-  · right
-    have hr : (0 : ℚ) < (SpongeSize.R U) := by exact_mod_cast (SpongeSize.R_pos U)
-    have hlt : Nat.ceil ((len : ℚ) / (SpongeSize.R U)) - 1 <
-        Nat.ceil ((len : ℚ) / (SpongeSize.R U)) := by omega
-    have hq := (lt_div_iff₀ hr).mp (Nat.lt_ceil.mp hlt)
-    exact_mod_cast hq
+omit [VCVCompatible U] in
+/-- Unfolding `pushFullBlocks` when fewer than `R` units remain. -/
+private theorem pushFullBlocks_of_lt (s₀ : CanonicalSpongeState U) (units : List U)
+    (hlt : units.length < SpongeSize.R U) :
+    pushFullBlocks s₀ units = pure (mkSpongeBuffer s₀ units hlt, []) := by
+  rw [pushFullBlocks]
+  simp [Nat.not_le_of_gt hlt]
 
-/-- Uniform programming equals recorded squeezing with IID full-state replies. Only cursor
-alignment is required, and it is unnecessary for zero-length output. -/
-private theorem evalDist_uniformProgram_recorded (sponge : CanonicalDuplexSponge U) (len : ℕ)
-    (hcursor : sponge.squeezePos = Fin.last (SpongeSize.R U) ∨ len = 0) :
-    (letI : MeasurableSpace (List U × ProgramBlocksOutput U) := ⊤
-    𝒟[uniformProgram sponge len] =
-      𝒟[(fun result => (result.1.toList, result.2)) <$> recordedSqueeze sponge len]) := by
-  let : MeasurableSpace (List U × ProgramBlocksOutput U) := ⊤
-  rw [evalDist_uniformProgram_states sponge len (ceil_blocks_upper len)]
-  rcases Nat.eq_zero_or_pos len with hzero | hlen
-  · subst len
-    have hm : Nat.ceil (((0 : ℕ) : ℚ) / (SpongeSize.R U)) = 0 := by simp
-    rw [hm, evalDist_uniform_vector_zero_bind]
-    simp [recordedSqueeze_zero, finishProgram, stateUnits]
-  · have hpos := hcursor.resolve_right (Nat.ne_of_gt hlen)
-    obtain hm | hlo := ceil_blocks_lower (U := U) len
-    · have := ceil_blocks_upper (U := U) len
-      rw [hm] at this
-      omega
-    obtain ⟨k, hk⟩ : ∃ k, Nat.ceil ((len : ℚ) / (SpongeSize.R U)) = k + 1 := by
-      refine ⟨Nat.ceil ((len : ℚ) / (SpongeSize.R U)) - 1, ?_⟩
-      have := ceil_blocks_upper (U := U) len
-      have hne : Nat.ceil ((len : ℚ) / (SpongeSize.R U)) ≠ 0 := by
-        intro h0
-        rw [h0] at this
-        omega
-      omega
-    have hupper := ceil_blocks_upper (U := U) len
-    rw [hk] at hlo hupper ⊢
-    rw [recordedSqueeze_toList]
-    have h := ((evalDistEq_iff_evalDist_eq.mpr
-      (evalDist_runRecorded_squeeze_positive sponge k len (by simpa using hlo) hupper
-        hpos)).bind_left
-      (fun result => (pure (result.1.1, (⟨result.1.2, result.2⟩ : ProgramBlocksOutput U)) :
-        ProbComp (List U × ProgramBlocksOutput U)))).evalDist_eq
-    simpa only [map_eq_bind_pure_comp, Function.comp_def, bind_assoc, pure_bind, stateResult]
-      using h.symm
+omit [VCVCompatible U] in
+/-- Unfolding `pushFullBlocks` when at least one full `R`-unit block is available. -/
+private theorem pushFullBlocks_of_ge (s₀ : CanonicalSpongeState U)
+    (head : Vector U (SpongeSize.R U)) (tail : List U) :
+    pushFullBlocks s₀ (head.toList ++ tail) = (do
+      let _ : SampleableType U := FinEnum.SampleableType U
+      let cap ← SampleableType.vector U (SpongeSize.C U)
+      let nextState := stateEquiv (head, cap)
+      let (buf', restProg) ← pushFullBlocks nextState tail
+      pure (buf', (s₀, nextState) :: restProg)) := by
+  rw [pushFullBlocks]
+  have hfull : SpongeSize.R U ≤ (head.toList ++ tail).length := by simp
+  simp only [dite_eq_left hfull]
+  refine bind_congr fun cap => ?_
+  have ht : (head.toList ++ tail).take (SpongeSize.R U) = head.toList := by simp
+  have hd : (head.toList ++ tail).drop (SpongeSize.R U) = tail := by simp
+  have hstate : stateFromRateList ((head.toList ++ tail).take (SpongeSize.R U))
+      (by simp) cap = stateEquiv (head, cap) := by
+    apply Vector.toList_inj.mp
+    rw [stateFromRateList_toList, ht]
+    simp [stateEquiv, Vector.appendEquiv, vectorCastEquiv, Vector.toList_cast, Vector.toList_append]
+  simp only [hstate, hd]
 
-/-- A fresh uniform encoded word followed by `programBlocks` has precisely the joint law of
-squeezing with IID full-state replies and recorded chronological forward edges. -/
-private theorem evalDist_uniform_programBlocks (len : ℕ) (sponge : CanonicalDuplexSponge U)
-    (hcursor : sponge.squeezePos = Fin.last (SpongeSize.R U) ∨ len = 0) :
-    (letI : MeasurableSpace (Vector U len × ProgramBlocksOutput U) := ⊤
+/-- Pushing a uniform word of length `len` into a closed state and materializing any leftover
+partial block agrees in joint distribution with `recordedSqueeze` from an exhausted cursor. -/
+private theorem evalDist_uniform_pushFullBlocks_materialize_bind {A : Type}
+    (s₀ : CanonicalSpongeState U) (len : ℕ)
+    (next : List U → CanonicalDuplexSponge U → PermutationProgram U → ProbComp A) :
+    (letI : MeasurableSpace A := ⊤
     𝒟[do
-      let encoded ← $ᵗ (Vector U len)
-      let output ← programBlocks len sponge encoded
-      pure (encoded, output)] =
-      𝒟[recordedSqueeze sponge len]) := by
-  let project := fun result : Vector U len × ProgramBlocksOutput U =>
-    (result.1.toList, result.2)
-  have hinj : Function.Injective project :=
-    Function.Injective.prodMap (fun _ _ h => Vector.toList_inj.mp h) Function.injective_id
-  have h := evalDist_uniformProgram_recorded sponge len hcursor
-  let : MeasurableSpace (Vector U len × ProgramBlocksOutput U) := ⊤
-  let : MeasurableSpace (List U × ProgramBlocksOutput U) := ⊤
+      let units ← $ᵗ (Vector U len)
+      let (buf', prog) ← pushFullBlocks s₀ units.toList
+      let (sponge', extra) ← materializeBuf buf'
+      next units.toList sponge' (prog ++ extra)] =
+    𝒟[do
+      let r ← runRecorded (squeezeList
+        ({ state := s₀, absorbPos := 0, squeezePos := Fin.last (SpongeSize.R U) } :
+          CanonicalDuplexSponge U) len)
+      next r.1.1 r.1.2 r.2]) := by
+  let : MeasurableSpace A := ⊤
+  induction len using Nat.strongRecOn generalizing s₀ next with
+  | ind len ih =>
+    rcases Nat.eq_zero_or_pos len with rfl | hpos
+    · rw [evalDist_uniform_vector_zero_bind, Vector.toList_empty,
+        pushFullBlocks_of_lt s₀ [] (SpongeSize.R_pos U)]
+      simp [mkSpongeBuffer, materializeBuf, squeezeList_zero, runRecorded_pure]
+    · by_cases hfull : SpongeSize.R U ≤ len
+      · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hfull
+        rw [evalDist_uniform_vector_split (SpongeSize.R U) k (fun units => do
+          let (buf', prog) ← pushFullBlocks s₀ units
+          let (sponge', extra) ← materializeBuf buf'
+          next units sponge' (prog ++ extra))]
+        rw [squeezeList_full_block _ k rfl]
+        simp only [runRecorded_bind, runRecorded_query, bind_assoc, pure_bind,
+          pushFullBlocks_of_ge, List.cons_append]
+        have hlhs :
+            𝒟[do
+              let head ← $ᵗ (Vector U (SpongeSize.R U))
+              let tail ← $ᵗ (Vector U k)
+              let cap ← @SampleableType.vector U (FinEnum.SampleableType U) (SpongeSize.C U)
+              let (buf', restProg) ← pushFullBlocks (stateEquiv (head, cap)) tail.toList
+              let (sponge', extra) ← materializeBuf buf'
+              next (head.toList ++ tail.toList) sponge'
+                ((s₀, stateEquiv (head, cap)) :: (restProg ++ extra))] =
+            𝒟[do
+              let head ← $ᵗ (Vector U (SpongeSize.R U))
+              let cap ← $ᵗ (Vector U (SpongeSize.C U))
+              let tail ← $ᵗ (Vector U k)
+              let (buf', restProg) ← pushFullBlocks (stateEquiv (head, cap)) tail.toList
+              let (sponge', extra) ← materializeBuf buf'
+              next (head.toList ++ tail.toList) sponge'
+                ((s₀, stateEquiv (head, cap)) :: (restProg ++ extra))] := by
+          refine evalDist_bind_congr _ _ _ fun head => ?_
+          have hswap := (OracleComp.EvalDistEq.bind_bind_swap
+            ($ᵗ (Vector U k))
+            (@SampleableType.vector U (FinEnum.SampleableType U) (SpongeSize.C U))
+            (fun tail cap => do
+              let (buf', restProg) ← pushFullBlocks (stateEquiv (head, cap)) tail.toList
+              let (sponge', extra) ← materializeBuf buf'
+              next (head.toList ++ tail.toList) sponge'
+                ((s₀, stateEquiv (head, cap)) :: (restProg ++ extra)))).evalDist_eq
+          refine hswap.trans ?_
+          exact ((evalDist_finEnum_vector (SpongeSize.C U)).bind_left _).evalDist_eq
+        refine hlhs.trans ?_
+        have hstep :
+            𝒟[do
+              let head ← $ᵗ (Vector U (SpongeSize.R U))
+              let cap ← $ᵗ (Vector U (SpongeSize.C U))
+              let r ← runRecorded (squeezeList
+                ({ state := stateEquiv (head, cap), absorbPos := 0,
+                   squeezePos := Fin.last (SpongeSize.R U) } : CanonicalDuplexSponge U) k)
+              next (head.toList ++ r.1.1) r.1.2 ((s₀, stateEquiv (head, cap)) :: r.2)] =
+            𝒟[do
+              let state ← $ᵗ (CanonicalSpongeState U)
+              let r ← runRecorded (squeezeList
+                ({ state := state, absorbPos := 0,
+                   squeezePos := Fin.last (SpongeSize.R U) } : CanonicalDuplexSponge U) k)
+              next (state.toList.take (SpongeSize.R U) ++ r.1.1) r.1.2 ((s₀, state) :: r.2)] := by
+          have h := evalDist_uniform_state (U := U) (fun state => do
+            let r ← runRecorded (squeezeList
+              ({ state := state, absorbPos := 0,
+                 squeezePos := Fin.last (SpongeSize.R U) } : CanonicalDuplexSponge U) k)
+            next (state.toList.take (SpongeSize.R U) ++ r.1.1) r.1.2 ((s₀, state) :: r.2))
+          refine Eq.trans ?_ h
+          refine evalDist_bind_congr _ _ _ fun head => evalDist_bind_congr _ _ _ fun cap => ?_
+          have htake : (stateEquiv (head, cap)).toList.take (SpongeSize.R U) = head.toList := by
+            simp [stateEquiv, Vector.appendEquiv, vectorCastEquiv, Vector.toList_cast,
+              Vector.toList_append]
+          rw [htake]
+        refine (evalDist_bind_congr _ _ _ fun head => evalDist_bind_congr _ _ _ fun cap =>
+          ih k (by have := SpongeSize.R_pos U; omega) (stateEquiv (head, cap))
+            (fun u s p => next (head.toList ++ u) s ((s₀, stateEquiv (head, cap)) :: p))).trans ?_
+        simpa only [runRecorded_pure, bind_assoc, pure_bind, List.append_nil, List.nil_append]
+          using hstep
+      · have hlt : len < SpongeSize.R U := Nat.lt_of_not_ge hfull
+        have hlhs :
+            𝒟[do
+              let units ← $ᵗ (Vector U len)
+              let (buf', prog) ← pushFullBlocks s₀ units.toList
+              let (sponge', extra) ← materializeBuf buf'
+              next units.toList sponge' (prog ++ extra)] =
+            𝒟[do
+              let units ← $ᵗ (Vector U len)
+              let pad ← $ᵗ (Vector U (SpongeSize.R U - len))
+              let cap ← $ᵗ (Vector U (SpongeSize.C U))
+              let st := stateEquiv ((units ++ pad).cast (Nat.add_sub_of_le hlt.le), cap)
+              next units.toList
+                ({ state := st, absorbPos := 0, squeezePos := ⟨len, by omega⟩ } :
+                  CanonicalDuplexSponge U)
+                [(s₀, st)]] := by
+          refine evalDist_bind_congr _ _ _ fun units => ?_
+          rw [pushFullBlocks_of_lt s₀ units.toList (by simpa using hlt)]
+          have hlenpos : 0 < units.toList.length := by simpa using hpos
+          simp only [mkSpongeBuffer, dite_eq_left hlenpos, pure_bind, List.nil_append]
+          rw [materializeBuf_openBuf_eq s₀ units.toList hlenpos (by simpa using hlt) len (by simp)]
+          simp only [bind_assoc]
+          refine congrArg (fun m => @evalDist _ _ _ ⊤ m) (bind_congr fun pad =>
+            bind_congr fun cap => ?_)
+          have hrate : (units.toList ++ pad.toList).length = SpongeSize.R U := by
+            simp [Nat.add_sub_of_le hlt.le]
+          have hst : stateFromRateList (units.toList ++ pad.toList) hrate cap =
+              stateEquiv ((units ++ pad).cast (Nat.add_sub_of_le hlt.le), cap) := by
+            have h1 := stateFromRateList_eq_stateEquiv
+              ((units ++ pad).cast (Nat.add_sub_of_le hlt.le))
+              (by simpa [Vector.toList_cast, Vector.toList_append] using hrate) cap
+            simpa only [Vector.toList_cast, Vector.toList_append] using h1
+          simp only [hst, pure_bind]
+        refine hlhs.trans ?_
+        have hcomp := evalDist_uniform_vector_complete len (SpongeSize.R U) hlt.le
+          (fun u rate => do
+            let cap ← $ᵗ (Vector U (SpongeSize.C U))
+            let st := stateEquiv (rate, cap)
+            next u ({ state := st, absorbPos := 0, squeezePos := ⟨len, by omega⟩ } :
+              CanonicalDuplexSponge U) [(s₀, st)])
+        refine hcomp.trans ?_
+        have hst := evalDist_uniform_state (U := U) (fun st =>
+          next (st.toList.take len)
+            ({ state := st, absorbPos := 0, squeezePos := ⟨len, by omega⟩ } :
+              CanonicalDuplexSponge U) [(s₀, st)])
+        rw [squeezeList_full_short _ len hpos hlt.le rfl]
+        simp only [runRecorded_bind, runRecorded_query, runRecorded_pure, bind_assoc, pure_bind,
+          List.append_nil]
+        refine Eq.trans ?_ hst
+        refine evalDist_bind_congr _ _ _ fun rate => evalDist_bind_congr _ _ _ fun cap => ?_
+        have htake : (stateEquiv (rate, cap)).toList.take len = rate.toList.take len := by
+          simp only [stateEquiv, Vector.appendEquiv, vectorCastEquiv, Equiv.trans_apply,
+            Equiv.coe_fn_mk, Vector.toList_cast, Vector.toList_append]
+          exact List.take_append_of_le_length (by simp only [Vector.length_toList]; exact hlt.le)
+        rw [htake]
+
+/-- Buffered push law in list-valued form for any open or closed buffer. -/
+private theorem evalDist_uniform_pushBuffer_materialize_list (buf : SpongeBuffer U) (len : ℕ)
+    (hclosed : ∀ s, buf = .closed s → s.squeezePos = Fin.last (SpongeSize.R U)) :
+    (letI : MeasurableSpace ((List U × CanonicalDuplexSponge U) × PermutationProgram U) := ⊤
+    𝒟[do
+      let units ← $ᵗ (Vector U len)
+      let (buf', prog) ← pushBuffer buf units.toList
+      let (sponge', extra) ← materializeBuf buf'
+      pure ((units.toList, sponge'), prog ++ extra)] =
+    𝒟[do
+      let (sponge, extra) ← materializeBuf buf
+      let r ← runRecorded (squeezeList sponge len)
+      pure (r.1, extra ++ r.2)]) := by
+  let : MeasurableSpace ((List U × CanonicalDuplexSponge U) × PermutationProgram U) := ⊤
+  let A := (List U × CanonicalDuplexSponge U) × PermutationProgram U
+  rcases Nat.eq_zero_or_pos len with rfl | hpos
+  · rw [evalDist_uniform_vector_zero_bind]
+    simp [pushBuffer, squeezeList_zero, runRecorded_pure]
+  · cases buf with
+    | closed sponge =>
+      have hcur := hclosed sponge rfl
+      have hpush : ∀ (units : Vector U len),
+          pushBuffer (.closed sponge) units.toList = pushFullBlocks sponge.state units.toList := by
+        intro units
+        cases hl : units.toList with
+        | nil =>
+          have := congrArg List.length hl
+          simp at this
+          omega
+        | cons u us => simp [pushBuffer]
+      simp only [hpush, materializeBuf, pure_bind, List.nil_append]
+      have h := evalDist_uniform_pushFullBlocks_materialize_bind sponge.state len
+        (fun u s p => (pure ((u, s), p) : ProbComp A))
+      have hsp :
+          ({ state := sponge.state, absorbPos := 0,
+             squeezePos := Fin.last (SpongeSize.R U) } :
+            CanonicalDuplexSponge U) = { sponge with absorbPos := 0 } := by
+        cases sponge; cases hcur; rfl
+      have hsq : squeezeList sponge len = squeezeList { sponge with absorbPos := 0 } len := by
+        cases len with
+        | zero => omega
+        | succ k => simp [squeezeList_succ, readStep, DuplexSponge.squeezeOne]
+      rw [hsq, ← hsp]
+      exact h
+    | openBuf pendingIn rem hremPos hremLt =>
+      have hpush : ∀ (units : Vector U len),
+          pushBuffer (.openBuf pendingIn rem hremPos hremLt) units.toList =
+            pushFullBlocks pendingIn (rem ++ units.toList) := by
+        intro units
+        cases hl : units.toList with
+        | nil =>
+          have := congrArg List.length hl
+          simp at this
+          omega
+        | cons u us => simp [pushBuffer]
+      simp only [hpush]
+      by_cases hfit : rem.length + len < SpongeSize.R U
+      · have hlhs :
+            𝒟[do
+              let units ← $ᵗ (Vector U len)
+              let (buf', prog) ← pushFullBlocks pendingIn (rem ++ units.toList)
+              let (sponge', extra) ← materializeBuf buf'
+              pure ((units.toList, sponge'), prog ++ extra)] =
+            𝒟[do
+              let units ← $ᵗ (Vector U len)
+              let pad' ← $ᵗ (Vector U (SpongeSize.R U - rem.length - len))
+              let cap ← $ᵗ (Vector U (SpongeSize.C U))
+              let hrate : (rem ++ (units.toList ++ pad'.toList)).length = SpongeSize.R U := by
+                simp; omega
+              let st := stateFromRateList (rem ++ (units.toList ++ pad'.toList)) hrate cap
+              pure ((units.toList,
+                ({ state := st, absorbPos := 0, squeezePos := ⟨rem.length + len, by omega⟩ } :
+                  CanonicalDuplexSponge U)), [(pendingIn, st)])] := by
+          refine evalDist_bind_congr _ _ _ fun units => ?_
+          have hlt' : (rem ++ units.toList).length < SpongeSize.R U := by simp; omega
+          have hpos' : 0 < (rem ++ units.toList).length := by simp; omega
+          rw [pushFullBlocks_of_lt pendingIn (rem ++ units.toList) hlt']
+          simp only [mkSpongeBuffer, dite_eq_left hpos', pure_bind, List.nil_append]
+          rw [materializeBuf_openBuf_eq pendingIn (rem ++ units.toList) hpos' hlt'
+            (rem.length + len) (by simp)]
+          have hsub : SpongeSize.R U - (rem.length + len) = SpongeSize.R U - rem.length - len := by
+            omega
+          simp only [bind_assoc]
+          have hcastP := ((SampleableType.map_uniformSample_evalDistEq_of_bijective
+            (vectorCastEquiv (α := U) hsub.symm).bijective).bind_left
+            (fun pad => do
+              let cap ← $ᵗ (Vector U (SpongeSize.C U))
+              let hrate : ((rem ++ units.toList) ++ pad.toList).length = SpongeSize.R U := by
+                simp; omega
+              let st := stateFromRateList ((rem ++ units.toList) ++ pad.toList) hrate cap
+              pure ((units.toList,
+                ({ state := st, absorbPos := 0, squeezePos := ⟨rem.length + len, by omega⟩ } :
+                  CanonicalDuplexSponge U)), [(pendingIn, st)]))).evalDist_eq
+          rw [bind_map_left] at hcastP
+          refine hcastP.symm.trans ?_
+          refine congrArg (fun m => @evalDist _ _ _ ⊤ m) (bind_congr fun pad' =>
+            bind_congr fun cap => ?_)
+          have hst : stateFromRateList
+              ((rem ++ units.toList) ++ ((vectorCastEquiv hsub.symm) pad').toList)
+              (by simp; omega) cap =
+              stateFromRateList (rem ++ (units.toList ++ pad'.toList))
+                (by simp; omega) cap := by
+            simp only [stateFromRateList, vectorCastEquiv, Equiv.coe_fn_mk, Vector.toList_cast,
+              List.append_assoc]
+          simp only [hst]
+        refine hlhs.trans ?_
+        have hrhs :
+            𝒟[do
+              let (sponge, extra) ← materializeBuf (.openBuf pendingIn rem hremPos hremLt)
+              let r ← runRecorded (squeezeList sponge len)
+              pure (r.1, extra ++ r.2)] =
+            𝒟[do
+              let pad ← $ᵗ (Vector U (SpongeSize.R U - rem.length))
+              let cap ← $ᵗ (Vector U (SpongeSize.C U))
+              let hrate : (rem ++ pad.toList).length = SpongeSize.R U := by
+                simp [Nat.add_sub_of_le hremLt.le]
+              let st := stateFromRateList (rem ++ pad.toList) hrate cap
+              pure (((pad.toList.take len),
+                ({ state := st, absorbPos := 0, squeezePos := ⟨rem.length + len, by omega⟩ } :
+                  CanonicalDuplexSponge U)), [(pendingIn, st)])] := by
+          simp only [materializeBuf, bind_assoc, pure_bind]
+          refine evalDist_bind_congr _ _ _ fun pad => ?_
+          refine evalDist_bind_congr _ _ _ fun cap => ?_
+          rw [runRecorded_squeezeList_within_rate _ rem.length len (by omega)]
+          simp only [pure_bind, List.append_nil]
+          have hdrop := stateFromRateList_drop_take rem pad.toList
+            (by simp [Nat.add_sub_of_le hremLt.le]) cap
+          rw [hdrop, List.take_append_of_le_length (by simp; omega)]
+        rw [hrhs]
+        have hlenSum : len + (SpongeSize.R U - rem.length - len) = SpongeSize.R U - rem.length := by
+          omega
+        have hpadCast := ((SampleableType.map_uniformSample_evalDistEq_of_bijective
+          (vectorCastEquiv (α := U) hlenSum).bijective).bind_left
+          (fun pad => do
+            let cap ← $ᵗ (Vector U (SpongeSize.C U))
+            let hrate : (rem ++ pad.toList).length = SpongeSize.R U := by simp; omega
+            let st := stateFromRateList (rem ++ pad.toList) hrate cap
+            pure ((pad.toList.take len,
+              ({ state := st, absorbPos := 0, squeezePos := ⟨rem.length + len, by omega⟩ } :
+                CanonicalDuplexSponge U)), [(pendingIn, st)]))).evalDist_eq
+        rw [bind_map_left] at hpadCast
+        rw [← hpadCast]
+        have hsplit := ((evalDistEq_iff_evalDist_eq.mpr
+          (evalDist_uniform_vector_append (α := U) len
+            (SpongeSize.R U - rem.length - len))).bind_left
+          (fun pad => do
+            let cap ← $ᵗ (Vector U (SpongeSize.C U))
+            let hrate : (rem ++ pad.toList).length = SpongeSize.R U := by simp; omega
+            let st := stateFromRateList (rem ++ pad.toList) hrate cap
+            pure ((pad.toList.take len,
+              ({ state := st, absorbPos := 0, squeezePos := ⟨rem.length + len, by omega⟩ } :
+                CanonicalDuplexSponge U)), [(pendingIn, st)]))).evalDist_eq
+        refine Eq.trans ?_ hsplit
+        simp only [bind_assoc, pure_bind, Vector.toList_append]
+        refine evalDist_bind_congr _ _ _ fun units => evalDist_bind_congr _ _ _ fun pad' => ?_
+        have htk : (units.toList ++ pad'.toList).take len = units.toList := by simp
+        simp only [htk]
+      · have hge : SpongeSize.R U ≤ rem.length + len := Nat.le_of_not_lt hfit
+        let d := SpongeSize.R U - rem.length
+        let k := len - d
+        have hdPos : 0 < d := by omega
+        have hlenEq : d + k = len := by omega
+        have hremAdd : rem.length + d = SpongeSize.R U := by omega
+        have hcastU := ((SampleableType.map_uniformSample_evalDistEq_of_bijective
+          (vectorCastEquiv (α := U) hlenEq).bijective).bind_left
+          (fun units => do
+            let (buf', prog) ← pushFullBlocks pendingIn (rem ++ units.toList)
+            let (sponge', extra) ← materializeBuf buf'
+            pure ((units.toList, sponge'), prog ++ extra))).evalDist_eq
+        rw [bind_map_left] at hcastU
+        rw [← hcastU]
+        simp only [vectorCastEquiv, Equiv.coe_fn_mk, Vector.toList_cast]
+        rw [evalDist_uniform_vector_split d k (fun units => do
+          let (buf', prog) ← pushFullBlocks pendingIn (rem ++ units)
+          let (sponge', extra) ← materializeBuf buf'
+          pure ((units, sponge'), prog ++ extra))]
+        have hstepL :
+            𝒟[do
+              let head ← $ᵗ (Vector U d)
+              let tail ← $ᵗ (Vector U k)
+              let (buf', prog) ← pushFullBlocks pendingIn (rem ++ (head.toList ++ tail.toList))
+              let (sponge', extra) ← materializeBuf buf'
+              pure ((head.toList ++ tail.toList, sponge'), prog ++ extra)] =
+            𝒟[do
+              let head ← $ᵗ (Vector U d)
+              let cap ← $ᵗ (Vector U (SpongeSize.C U))
+              let st := stateFromRateList (rem ++ head.toList) (by simp [hremAdd]) cap
+              let tail ← $ᵗ (Vector U k)
+              let (buf', restProg) ← pushFullBlocks st tail.toList
+              let (sponge', extra) ← materializeBuf buf'
+              pure ((head.toList ++ tail.toList, sponge'),
+                (pendingIn, st) :: (restProg ++ extra))] := by
+          refine evalDist_bind_congr _ _ _ fun head => ?_
+          have hrateL : (rem ++ head.toList).length = SpongeSize.R U := by simp [hremAdd]
+          let block : Vector U (SpongeSize.R U) :=
+            ⟨(rem ++ head.toList).toArray, by simpa using hrateL⟩
+          have hblockList : block.toList = rem ++ head.toList := by simp [block]
+          have hrew : ∀ (tail : Vector U k),
+              pushFullBlocks pendingIn (rem ++ (head.toList ++ tail.toList)) =
+                pushFullBlocks pendingIn (block.toList ++ tail.toList) := fun tail => by
+            rw [hblockList, List.append_assoc]
+          simp only [hrew, pushFullBlocks_of_ge, bind_assoc, pure_bind, List.cons_append]
+          have hswap := (OracleComp.EvalDistEq.bind_bind_swap
+            ($ᵗ (Vector U k))
+            (@SampleableType.vector U (FinEnum.SampleableType U) (SpongeSize.C U))
+            (fun tail cap => do
+              let st := stateEquiv (block, cap)
+              let (buf', restProg) ← pushFullBlocks st tail.toList
+              let (sponge', extra) ← materializeBuf buf'
+              pure ((head.toList ++ tail.toList, sponge'),
+                (pendingIn, st) :: (restProg ++ extra)))).evalDist_eq
+          refine hswap.trans ?_
+          exact ((evalDist_finEnum_vector (SpongeSize.C U)).bind_left _).evalDist_eq.trans
+            (congrArg (fun m => @evalDist _ _ _ ⊤ m) (bind_congr fun cap => by
+              have hst : stateEquiv (block, cap) =
+                  stateFromRateList (rem ++ head.toList) hrateL cap := by
+                have h1 := stateFromRateList_eq_stateEquiv block (by simp [hblockList, hrateL]) cap
+                simpa only [hblockList] using h1.symm
+              simp only [hst]))
+        refine hstepL.trans ?_
+        have hstepR :
+            𝒟[do
+              let (sponge, extra) ← materializeBuf (.openBuf pendingIn rem hremPos hremLt)
+              let r ← runRecorded (squeezeList sponge len)
+              pure (r.1, extra ++ r.2)] =
+            𝒟[do
+              let head ← $ᵗ (Vector U d)
+              let cap ← $ᵗ (Vector U (SpongeSize.C U))
+              let st := stateFromRateList (rem ++ head.toList) (by simp [hremAdd]) cap
+              let r ← runRecorded (squeezeList
+                ({ state := st, absorbPos := 0, squeezePos := Fin.last (SpongeSize.R U) } :
+                  CanonicalDuplexSponge U) k)
+              pure ((head.toList ++ r.1.1, r.1.2), (pendingIn, st) :: r.2)] := by
+          simp only [materializeBuf, bind_assoc, pure_bind]
+          refine evalDist_bind_congr _ _ _ fun head => evalDist_bind_congr _ _ _ fun cap => ?_
+          have hrateL : (rem ++ head.toList).length = SpongeSize.R U := by
+            rw [List.length_append, Vector.length_toList]; omega
+          rw [← hlenEq, squeezeList_add, runRecorded_bind]
+          rw [runRecorded_squeezeList_within_rate _ rem.length d (by omega)]
+          have hdrop := stateFromRateList_drop_take rem head.toList hrateL cap
+          have htk : (head.toList ++ cap.toList).take d = head.toList :=
+            List.take_left' (by rw [Vector.length_toList])
+          have hlast : (⟨rem.length + d, by omega⟩ : Fin (SpongeSize.R U + 1)) =
+              Fin.last (SpongeSize.R U) := Fin.ext hremAdd
+          simp only [hdrop, htk, hlast, bind_assoc, pure_bind, List.nil_append,
+            List.singleton_append, runRecorded_bind, runRecorded_pure, List.append_nil]
+        rw [hstepR]
+        refine evalDist_bind_congr _ _ _ fun head => evalDist_bind_congr _ _ _ fun cap => ?_
+        exact evalDist_uniform_pushFullBlocks_materialize_bind
+          (stateFromRateList (rem ++ head.toList) (by simp [hremAdd]) cap) k
+          (fun u s p => pure ((head.toList ++ u, s),
+            (pendingIn, stateFromRateList (rem ++ head.toList) (by simp [hremAdd]) cap) :: p))
+
+/-- **Buffered programmed squeeze law.** Sampling a uniform encoded word into any `SpongeBuffer`
+and subsequently materializing any unemitted partial block matches materializing the buffer first
+and running `recordedSqueeze`. Works for all lengths `len` and all buffer states, with no cursor
+alignment assumption. -/
+private theorem evalDist_uniform_pushBuffer_materialize (buf : SpongeBuffer U) (len : ℕ)
+    (hclosed : ∀ s, buf = .closed s → s.squeezePos = Fin.last (SpongeSize.R U)) :
+    (letI : MeasurableSpace
+      (Vector U len × CanonicalDuplexSponge U × PermutationProgram U) := ⊤
+    𝒟[do
+      let units ← $ᵗ (Vector U len)
+      let (buf', prog) ← pushBuffer buf units.toList
+      let (sponge', extra) ← materializeBuf buf'
+      pure (units, sponge', prog ++ extra)] =
+    𝒟[do
+      let (sponge, extra) ← materializeBuf buf
+      let r ← recordedSqueeze sponge len
+      pure (r.1, r.2.1, extra ++ r.2.2)]) := by
+  let project := fun x : Vector U len × CanonicalDuplexSponge U × PermutationProgram U =>
+    ((x.1.toList, x.2.1), x.2.2)
+  have hinj : Function.Injective project := by
+    intro a b hab
+    simp only [project, Prod.mk.injEq] at hab
+    exact Prod.ext (Vector.toList_inj.mp hab.1.1) (Prod.ext hab.1.2 hab.2)
+  let : MeasurableSpace (Vector U len × CanonicalDuplexSponge U × PermutationProgram U) := ⊤
+  let : MeasurableSpace ((List U × CanonicalDuplexSponge U) × PermutationProgram U) := ⊤
   have hemb : MeasurableEmbedding project :=
     ⟨hinj, Measurable.of_discrete, fun _ _ => MeasurableSet.of_discrete⟩
   apply hemb.map_injective
+  rw [← evalDist_map_of_discrete, ← evalDist_map_of_discrete]
   have hl : project <$> (do
-      let encoded ← $ᵗ (Vector U len)
-      let output ← programBlocks len sponge encoded
-      pure (encoded, output)) = uniformProgram sponge len := by
-    simp [uniformProgram, project, map_eq_bind_pure_comp]
-  rw [← evalDist_map_of_discrete, ← evalDist_map_of_discrete, hl]
-  exact h
+      let units ← $ᵗ (Vector U len)
+      let (buf', prog) ← pushBuffer buf units.toList
+      let (sponge', extra) ← materializeBuf buf'
+      pure (units, sponge', prog ++ extra)) =
+    (do
+      let units ← $ᵗ (Vector U len)
+      let (buf', prog) ← pushBuffer buf units.toList
+      let (sponge', extra) ← materializeBuf buf'
+      pure ((units.toList, sponge'), prog ++ extra)) := by
+    simp only [project, map_bind, map_pure]
+  have hr : project <$> (do
+      let (sponge, extra) ← materializeBuf buf
+      let r ← recordedSqueeze sponge len
+      pure (r.1, r.2.1, extra ++ r.2.2)) =
+    (do
+      let (sponge, extra) ← materializeBuf buf
+      let r ← runRecorded (squeezeList sponge len)
+      pure (r.1, extra ++ r.2)) := by
+    simp only [project, recordedSqueeze, squeezeList, runRecorded_map, map_bind, map_pure,
+      bind_map_left, bind_assoc, pure_bind, Prod.map, id_eq]
+  rw [hl, hr]
+  exact evalDist_uniform_pushBuffer_materialize_list buf len hclosed
 
-/-- Continuation form of the exact joint programmed-squeeze law. -/
-theorem evalDist_uniform_programBlocks_bind {A : Type} (len : ℕ)
-    (sponge : CanonicalDuplexSponge U)
-    (hcursor : sponge.squeezePos = Fin.last (SpongeSize.R U) ∨ len = 0)
-    (next : Vector U len → ProgramBlocksOutput U → ProbComp A) :
+/-- Continuation form of `evalDist_uniform_pushBuffer_materialize`. -/
+theorem evalDist_uniform_pushBuffer_materialize_bind {A : Type} (buf : SpongeBuffer U) (len : ℕ)
+    (hclosed : ∀ s, buf = .closed s → s.squeezePos = Fin.last (SpongeSize.R U))
+    (next : Vector U len → CanonicalDuplexSponge U → PermutationProgram U → ProbComp A) :
     (letI : MeasurableSpace A := ⊤
     𝒟[do
-      let encoded ← $ᵗ (Vector U len)
-      let output ← programBlocks len sponge encoded
-      next encoded output] =
+      let units ← $ᵗ (Vector U len)
+      let (buf', prog) ← pushBuffer buf units.toList
+      let (sponge', extra) ← materializeBuf buf'
+      next units sponge' (prog ++ extra)] =
     𝒟[do
-      let result ← recordedSqueeze sponge len
-      next result.1 result.2]) := by
+      let (sponge, extra) ← materializeBuf buf
+      let r ← recordedSqueeze sponge len
+      next r.1 r.2.1 (extra ++ r.2.2)]) := by
   let : MeasurableSpace A := ⊤
   have h := ((evalDistEq_iff_evalDist_eq.mpr
-    (evalDist_uniform_programBlocks len sponge hcursor)).bind_left
-    (fun result => next result.1 result.2)).evalDist_eq
+    (evalDist_uniform_pushBuffer_materialize buf len hclosed)).bind_left
+    (fun x => next x.1 x.2.1 x.2.2)).evalDist_eq
   simpa only [bind_assoc, pure_bind] using h
+
+end Buffered
 
 end Interactive.DuplexSponge.ProgrammedSqueeze
