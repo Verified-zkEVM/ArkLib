@@ -348,3 +348,10 @@ lazy-game event by the simulator game or a collision (`LazyDomination.lean`). Re
 preserves the output and the table (`WordIntertwining.lean`). With at most `q` sponge
 queries, the probability of a capacity collision is at most `q² / |U|^C`
 (`prEvent_playWordGame_not_collisionFree_le`).
+
+`Soundness/BacktrackChain.lean` proves that BackTrack recovers the recorded permutation
+chain on a collision-free table. `Soundness/BacktrackReplay.lean` then proves that replay
+recovers the salt, prover messages and verifier-message key. On a schedule with a static
+codec and rate-aligned verifier messages, the verifier's sponge transcript agrees with the
+direct verifier reading its messages from the word cache. This is the coupling in
+`Soundness/VerifierCoupling.lean` and `Soundness/DirectVerifierBound.lean`.
