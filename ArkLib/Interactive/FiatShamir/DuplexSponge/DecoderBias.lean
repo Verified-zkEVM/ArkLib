@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Data.Classes.CloseToUniform
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Codec
+public import ArkLib.Interactive.Security.Implications.RoundByRound
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.EvalDist.DiscreteTVDistFintype
 public import VCVio.OracleComp.EvalDist.DiscreteTVDistBind
@@ -23,6 +24,8 @@ prefix of that sequence.
 
 * `Codec.PositionBudget`: a shared sequence of allowances covering every protocol branch.
 * `Codec.PathBias`: nodewise decoder-bias bounds with one budget for the whole protocol.
+* `Codec.PathBias.total`: sum of the allowances along any protocol path.
+* `Codec.PathBias.max`: maximum allowance across all verifier-message positions.
 * `Codec.PathBias.ofCloseToUniform`: converts nodewise `Deserialize.CloseToUniform` L1 bounds
   into total-variation bounds (`ε / 2`).
 
@@ -76,6 +79,66 @@ def PathBias.total {protocol : ProtocolSpec} {codec : Codec protocol U} [Samplea
     [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
     (bias : PathBias protocol codec) : ℝ≥0 :=
   bias.allowances.sum
+
+/-- Maximum decoder-bias allowance across all verifier-message positions. -/
+def PathBias.max {protocol : ProtocolSpec} {codec : Codec protocol U} [SampleableType U]
+    [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
+    (bias : PathBias protocol codec) : ℝ≥0 :=
+  bias.allowances.foldl Max.max 0
+
+private theorem le_foldl_max (a : ℝ≥0) (xs : List ℝ≥0) : a ≤ xs.foldl max a := by
+  induction xs generalizing a with
+  | nil => exact le_rfl
+  | cons x xs ih => exact (le_max_left a x).trans (ih (max a x))
+
+private theorem PositionBudget.bound_le_foldl_max_aux :
+    ∀ {protocol : ProtocolSpec} {bound : ChallengeNode plainRoles protocol → ℝ≥0}
+      {allowances : List ℝ≥0} (acc : ℝ≥0),
+      PositionBudget protocol bound allowances →
+      ∀ node, bound node ≤ allowances.foldl max acc
+  | .pure _, _, _, _, _, node => node.val.elim
+  | .liftBind (.message _) _, _, _, _, _, ⟨.inl (), h⟩ => nomatch h
+  | .liftBind (.message _) _, _, _, acc, covers, ⟨.inr ⟨x, node⟩, h⟩ =>
+      PositionBudget.bound_le_foldl_max_aux acc (covers x) ⟨node, h⟩
+  | .liftBind (.challenge _) _, _, [], _, covers, _ => False.elim covers
+  | .liftBind (.challenge _) _, _, allowance :: allowances, acc, covers, ⟨.inl (), h⟩ => by
+      cases h
+      exact covers.1.trans ((le_max_right acc allowance).trans
+        (le_foldl_max (max acc allowance) allowances))
+  | .liftBind (.challenge _) _, _, allowance :: _, acc, covers, ⟨.inr ⟨(), node⟩, h⟩ =>
+      PositionBudget.bound_le_foldl_max_aux (max acc allowance) covers.2 ⟨node, h⟩
+
+/-- Every node bound covered by `PositionBudget` is at most the maximum allowance. -/
+theorem PositionBudget.bound_le_foldl_max {protocol : ProtocolSpec}
+    {bound : ChallengeNode plainRoles protocol → ℝ≥0} {allowances : List ℝ≥0}
+    (covers : PositionBudget protocol bound allowances)
+    (node : ChallengeNode plainRoles protocol) :
+    bound node ≤ allowances.foldl max 0 :=
+  PositionBudget.bound_le_foldl_max_aux 0 covers node
+
+/-- Every node's decoder-bias bound is at most `bias.max`. -/
+theorem PathBias.bound_le_max {protocol : ProtocolSpec} {codec : Codec protocol U}
+    [SampleableType U] [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
+    (bias : PathBias protocol codec) (node : ChallengeNode plainRoles protocol) :
+    bias.bound node ≤ bias.max :=
+  bias.covers.bound_le_foldl_max node
+
+/-- Along any protocol path, the sum of the node bounds covered by `PositionBudget` is at most
+`allowances.sum`. -/
+theorem PositionBudget.sum_path_le :
+    ∀ {protocol : ProtocolSpec} {bound : ChallengeNode plainRoles protocol → ℝ≥0}
+      {allowances : List ℝ≥0},
+      PositionBudget protocol bound allowances →
+      ∀ path : Path protocol,
+        ∑ node ∈ challengeNodesOn plainRoles protocol path, bound node ≤ allowances.sum
+  | .pure _, _, _, _, _ => by rw [challengeNodesOn_pure]; simp
+  | .liftBind (.message _) _, _, _, covers, ⟨x, path⟩ => by
+      rw [sum_challengeNodesOn_sender rfl]
+      exact PositionBudget.sum_path_le (covers x) path
+  | .liftBind (.challenge _) _, _, [], covers, _ => False.elim covers
+  | .liftBind (.challenge _) _, _, _ :: _, covers, ⟨⟨⟩, path⟩ => by
+      rw [sum_challengeNodesOn_receiver rfl, List.sum_cons]
+      exact add_le_add covers.1 (PositionBudget.sum_path_le covers.2 path)
 
 /-- A decoder-bias bound holds for any other uniform unit sampler, since both samplers have
 the same distribution. -/

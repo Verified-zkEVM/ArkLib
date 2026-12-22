@@ -5,6 +5,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Budget
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.HonestTraversal
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.QueryBounds
 
@@ -27,24 +28,6 @@ namespace Interactive.DuplexSponge
 open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
 variable {U : Type} [SpongeUnit U] [SpongeSize U]
-
-/-- The number of rate blocks covering `n` units, `⌈n / R⌉`. -/
-def rateBlocks (U : Type) [SpongeSize U] (n : Nat) : Nat :=
-  (n + SpongeSize.R U - 1) / SpongeSize.R U
-
-/-- Every branch of the codec fits within the given honest permutation budget, before salt
-absorption. Each occurrence spends the rate blocks of its encoded length. -/
-def Codec.HasHonestBudget : (protocol : ProtocolSpec) → Codec protocol U → Nat → Prop
-  | .pure _, _, _ => True
-  | .liftBind (.message X) rest, codec, bound =>
-      let length := codec.messageSize ⟨.inl (), rfl⟩
-      let cost := rateBlocks U length
-      cost ≤ bound ∧
-        ∀ message : X, Codec.HasHonestBudget (rest message) (codec.child message) (bound - cost)
-  | .liftBind (.challenge _) rest, codec, bound =>
-      let length := codec.challengeSize ⟨.inl (), rfl⟩
-      let cost := rateBlocks U length
-      cost ≤ bound ∧ Codec.HasHonestBudget (rest ()) (codec.child ()) (bound - cost)
 
 namespace HonestBudget
 

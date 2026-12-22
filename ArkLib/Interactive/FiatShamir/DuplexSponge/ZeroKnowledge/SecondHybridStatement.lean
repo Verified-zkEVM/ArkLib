@@ -119,7 +119,7 @@ private theorem leadingSponge_tv_le (ambImpl : QueryImpl ambient ProbComp)
     {WitIn StmtOut WitOut : Type} (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
     (viewSimulator : HonestVerifierSimulator ambient StmtIn protocol) (stmt : StmtIn) (wit : WitIn)
     (bias : Codec.PathBias protocol codec) (hsampler : SamplesUniformPreimages codec sampler)
-    (hrounds : NondegenerateRounds protocol codec) (salt : Vector U δ)
+    (haligned : codec.ChallengesAligned) (salt : Vector U δ)
     (sponge : CanonicalDuplexSponge U)
     (hcursor : sponge.squeezePos = Fin.last (SpongeSize.R U)) :
     discreteTVDist
@@ -147,8 +147,7 @@ private theorem leadingSponge_tv_le (ambImpl : QueryImpl ambient ProbComp)
       (simulatedSponge impl p protocol codec sampler (R.prover stmt wit) draw sponge) wrap).trans ?_
     exact hybridSponge_tv_simulatedSponge_le impl p protocol codec sampler (R.prover stmt wit)
       draw sponge bias.bound bias.allowances hsampler (fun node => decode_tv_uniform_le bias node)
-      bias.covers hrounds.alternates hrounds.messagePositive
-      (fun _ => hcursor)
+      bias.covers true haligned (fun _ => hcursor)
   · let kernel (tr : Transcript protocol) :
         ProbComp (Option (Proof U δ protocol × PermutationProgram U)) := do
       let some program ← compileFixed p protocol codec sampler tr sponge | return none
@@ -163,7 +162,7 @@ private theorem leadingSponge_tv_le (ambImpl : QueryImpl ambient ProbComp)
         ((some <$> R.honestVerifierView (StatefulOracle.ofStateless ambImpl) stmt wit) >>=
           finish) := by
       have hs := (simulatedSponge_evalDistEq impl p protocol codec sampler (R.prover stmt wit)
-        draw sponge hrounds.alternates hrounds.messagePositive (fun _ => hcursor)).bind_left
+        draw sponge true haligned (fun _ => hcursor)).bind_left
         (fun r => (pure (Option.map (fun r => ((salt, r.1), r.2)) r) : ProbComp _))
       have hs' :
           simulatedSponge impl p protocol codec sampler (R.prover stmt wit) draw sponge >>= wrap =ᵈ
@@ -201,7 +200,7 @@ theorem hybridCore_tv_simulatedCore_le (ambImpl : QueryImpl ambient ProbComp)
     {WitIn StmtOut WitOut : Type} (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
     (viewSimulator : HonestVerifierSimulator ambient StmtIn protocol) (stmt : StmtIn) (wit : WitIn)
     (bias : Codec.PathBias protocol codec) (hsampler : SamplesUniformPreimages codec sampler)
-    (hrounds : NondegenerateRounds protocol codec) :
+    (haligned : codec.ChallengesAligned) :
     discreteTVDist
       (some <$> hybridCore ambImpl hash p (δ := δ) protocol codec stmt (R.prover stmt wit))
       (simulatedCore hash p protocol codec sampler viewSimulator stmt) ≤
@@ -227,7 +226,7 @@ theorem hybridCore_tv_simulatedCore_le (ambImpl : QueryImpl ambient ProbComp)
   refine discreteTVDist.bind_bind_le_of_support _ _ _ _ fun sponge0 hsponge0 => ?_
   refine discreteTVDist.bind_bind_le_of_support _ _ _ _ fun sponge hsponge => ?_
   exact leadingSponge_tv_le ambImpl p protocol codec sampler R viewSimulator stmt wit bias
-    hsampler hrounds salt sponge (absorb_squeezePos p _ sponge0
+    hsampler haligned salt sponge (absorb_squeezePos p _ sponge0
       (Or.inr (start_squeezePos hash stmt sponge0 hsponge0)) sponge hsponge)
 
 end Bound

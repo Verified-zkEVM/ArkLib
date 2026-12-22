@@ -160,8 +160,8 @@ theorem absorb_squeezePos (p : Equiv.Perm (CanonicalSpongeState U)) :
 
 omit [VCVCompatible U] in
 /-- Interleaved simulation and honest interaction followed by compilation have the same law
-whenever the protocol is nondegenerate and starts with an exhausted squeeze cursor at any
-leading challenge. -/
+whenever the codec satisfies `Codec.AlignedFrom` and starts with an exhausted squeeze cursor when
+`fresh = true`. -/
 theorem simulatedSponge_evalDistEq (impl : QueryImpl (unifSpec + ambient) ProbComp)
     (p : Equiv.Perm (CanonicalSpongeState U)) :
     (protocol : ProtocolSpec) → (codec : Codec protocol U) →
@@ -171,9 +171,9 @@ theorem simulatedSponge_evalDistEq (impl : QueryImpl (unifSpec + ambient) ProbCo
     (draw : (c : ChallengeNode plainRoles protocol) →
       ProbComp (challengeSpec plainRoles protocol c)) →
     (sponge : CanonicalDuplexSponge U) →
-    alternatingSchedule protocol →
-    (∀ node : MessageNode protocol, 0 < codec.messageSize node) →
-    (startsWithChallenge protocol → sponge.squeezePos = Fin.last (SpongeSize.R U)) →
+    (fresh : Bool) →
+    Codec.AlignedFrom protocol fresh codec →
+    (fresh = true → sponge.squeezePos = Fin.last (SpongeSize.R U)) →
     some <$> simulatedSponge impl p protocol codec sampler prover draw sponge =ᵈ (do
       let tr ← interact impl protocol prover draw
       let some program ← compileFixed p protocol codec sampler tr sponge | pure none
@@ -184,25 +184,31 @@ theorem simulatedSponge_evalDistEq (impl : QueryImpl (unifSpec + ambient) ProbCo
     simp only [simulatedSponge, interact, _root_.map_bind, LawfulApplicative.map_pure, bind_assoc,
       LawfulMonad.pure_bind, h]
     exact EvalDistEq.rfl
-  | .liftBind (.message X) rest, codec, sampler, _, prover, draw, sponge, halt, hpos, _ => by
+  | .liftBind (.message X) rest, codec, sampler, _, prover, draw, sponge, fresh, halign,
+      hcursor => by
     simp only [interact, simulatedSponge, compileFixed_message, _root_.map_bind,
       LawfulApplicative.map_pure, bind_assoc, LawfulMonad.pure_bind]
     refine EvalDistEq.bind_right _ fun step => ?_
     refine EvalDistEq.trans ?_ (OracleComp.EvalDistEq.bind_bind_swap _ _ _).symm
     rw [evalDistEq_iff_evalDist_eq]
     refine @OracleComp.evalDist_bind_congr_of_support _ _ _ _ ⊤ _ _ _ _ _ fun next hnext => ?_
-    have hne : (codec.encode ⟨.inl (), rfl⟩ step.1).toList ≠ [] := by
-      intro hnil
-      have hlen := congrArg List.length hnil
-      simp only [Vector.length_toList, List.length_nil] at hlen
-      have hlt : 0 < codec.messageSize ⟨.inl (), rfl⟩ := hpos ⟨.inl (), rfl⟩
-      omega
-    have hnextPos : next.squeezePos = Fin.last (SpongeSize.R U) :=
-      absorb_squeezePos p _ sponge (Or.inl hne) next hnext
+    have hnextPos :
+        (fresh || decide (0 < codec.messageSize ⟨.inl (), rfl⟩)) = true →
+          next.squeezePos = Fin.last (SpongeSize.R U) := by
+      intro hflag
+      simp only [Bool.or_eq_true, decide_eq_true_eq] at hflag
+      rcases hflag with hfresh | hpos
+      · exact absorb_squeezePos p _ sponge (Or.inr (hcursor hfresh)) next hnext
+      · have hne : (codec.encode ⟨.inl (), rfl⟩ step.1).toList ≠ [] := by
+          intro hnil
+          have hlen := congrArg List.length hnil
+          simp only [Vector.length_toList, List.length_nil] at hlen
+          omega
+        exact absorb_squeezePos p _ sponge (Or.inl hne) next hnext
     have h := (simulatedSponge_evalDistEq impl p (rest step.1) (codec.child step.1)
       (sampler.child step.1) step.2 (fun c => draw ⟨.inr ⟨step.1, c.val⟩, c.property⟩)
-      next (halt step.1).2 (fun node => hpos ⟨.inr ⟨step.1, node.1⟩, node.2⟩)
-      (fun _ => hnextPos)).bind_left
+      next (fresh || decide (0 < codec.messageSize ⟨.inl (), rfl⟩)) (halign step.1)
+      hnextPos).bind_left
       (fun r => (pure (Option.map (fun r => ((⟨step.1, r.1⟩ : Path (ProtocolSpec.message X rest)),
         r.2)) r) : ProbComp _))
     refine Eq.trans ?_ (Eq.trans (evalDistEq_iff_evalDist_eq.mp h) ?_)
@@ -212,22 +218,21 @@ theorem simulatedSponge_evalDistEq (impl : QueryImpl (unifSpec + ambient) ProbCo
         simp only [bind_assoc]
         refine bind_congr fun tr => bind_congr fun x => ?_
         cases x <;> rfl)
-  | .liftBind (.challenge C) rest, codec, sampler, _, prover, draw, sponge, halt, hpos,
+  | .liftBind (.challenge C) rest, codec, sampler, _, prover, draw, sponge, fresh, halign,
       hcursor => by
     simp only [interact, simulatedSponge, _root_.map_bind, LawfulApplicative.map_pure, bind_assoc,
       LawfulMonad.pure_bind]
     refine EvalDistEq.bind_right _ fun continuations => ?_
     refine EvalDistEq.bind_right _ fun challenge => ?_
     simp only [compileFixed_challenge (rest := rest) p codec sampler challenge _ sponge
-      (hcursor trivial), bind_assoc]
+      (hcursor halign.1), bind_assoc]
     refine EvalDistEq.trans ?_ (OracleComp.EvalDistEq.bind_bind_swap _ _ _).symm
     refine EvalDistEq.bind_right _ fun encoded => ?_
     refine EvalDistEq.trans ?_ (OracleComp.EvalDistEq.bind_bind_swap _ _ _).symm
     refine EvalDistEq.bind_right _ fun output => ?_
     have h := (simulatedSponge_evalDistEq impl p (rest ()) (codec.child ()) (sampler.child ())
       (continuations challenge) (fun c => draw ⟨.inr ⟨(), c.val⟩, c.property⟩)
-      output.sponge halt.2 (fun node => hpos ⟨.inr ⟨(), node.1⟩, node.2⟩)
-      (fun hstart => (halt.1 hstart).elim)).bind_left
+      output.sponge false halign.2 (fun h => nomatch h)).bind_left
       (fun r => (pure (Option.map (fun r =>
         ((⟨⟨⟩, r.1⟩ : Path (.liftBind (.challenge C) rest : ProtocolSpec)),
           output.program ++ r.2)) r) : ProbComp _))
@@ -313,8 +318,8 @@ private theorem tv_uniform_decode_preimage_le {protocol : ProtocolSpec} (codec :
     (fun challenge => preimageSampler codec node challenge >>= next challenge)
   rw [bind_map_left] at h
   exact h
-/-- The decoder bias accumulates along each possible full walk. An alternating protocol with
-positive prover-message encodings starts each challenge squeeze at an exhausted cursor. -/
+/-- The decoder bias accumulates along each possible full walk whenever the codec satisfies
+`Codec.AlignedFrom` and starts with an exhausted cursor when `fresh = true`. -/
 theorem hybridSponge_tv_simulatedSponge_le (impl : QueryImpl (unifSpec + ambient) ProbComp)
     (p : Equiv.Perm (CanonicalSpongeState U)) :
     (protocol : ProtocolSpec) → (codec : Codec protocol U) →
@@ -330,42 +335,48 @@ theorem hybridSponge_tv_simulatedSponge_le (impl : QueryImpl (unifSpec + ambient
     (∀ node, discreteTVDist (codec.decode node <$> ($ᵗ (Vector U (codec.challengeSize node))))
       (draw node) ≤ bound node) →
     Codec.PositionBudget protocol bound allowances →
-    alternatingSchedule protocol →
-    (∀ node : MessageNode protocol, 0 < codec.messageSize node) →
-    (startsWithChallenge protocol → sponge.squeezePos = Fin.last (SpongeSize.R U)) →
+    (fresh : Bool) →
+    Codec.AlignedFrom protocol fresh codec →
+    (fresh = true → sponge.squeezePos = Fin.last (SpongeSize.R U)) →
     discreteTVDist (hybridSponge impl p protocol codec prover sponge)
       (simulatedSponge impl p protocol codec sampler prover draw sponge) ≤ allowances.sum
   | .pure _, _, _, _, _, _, _, _, allowances, _, _, _, _, _, _ => by
     simpa only [hybridSponge, simulatedSponge, discreteTVDist.self] using
       (NNReal.coe_nonneg allowances.sum)
   | .liftBind (.message X) rest, codec, sampler, _, prover, draw, sponge, bound, allowances,
-      hsampler, hdraw, hcover, hsep, hsize, _ => by
+      hsampler, hdraw, hcover, fresh, halign, hcursor => by
     have hnonneg : (0 : ℝ) ≤ allowances.sum := NNReal.coe_nonneg _
     simp only [hybridSponge, simulatedSponge]
     refine discreteTVDist.bind_bind_le_of_forall_le _ _ _ hnonneg fun step => ?_
-    have hne : (codec.encode ⟨.inl (), rfl⟩ step.1).toList ≠ [] := by
-      have hpos := hsize ⟨.inl (), rfl⟩
-      intro hnil
-      have hlen := congrArg List.length hnil
-      simp only [Vector.length_toList, List.length_nil] at hlen
-      omega
     refine discreteTVDist.bind_bind_le_of_support _ _ _ _ fun next hnext => ?_
     refine (discreteTVDist.bind_le _ _ _).trans ?_
+    have hnextPos :
+        (fresh || decide (0 < codec.messageSize ⟨.inl (), rfl⟩)) = true →
+          next.squeezePos = Fin.last (SpongeSize.R U) := by
+      intro hflag
+      simp only [Bool.or_eq_true, decide_eq_true_eq] at hflag
+      rcases hflag with hfresh | hpos
+      · exact absorb_squeezePos p _ sponge (Or.inr (hcursor hfresh)) next hnext
+      · have hne : (codec.encode ⟨.inl (), rfl⟩ step.1).toList ≠ [] := by
+          intro hnil
+          have hlen := congrArg List.length hnil
+          simp only [Vector.length_toList, List.length_nil] at hlen
+          omega
+        exact absorb_squeezePos p _ sponge (Or.inl hne) next hnext
     exact hybridSponge_tv_simulatedSponge_le impl p (rest step.1) (codec.child step.1)
       (sampler.child step.1) step.2 _ next
       (fun node => bound ⟨.inr ⟨step.1, node.val⟩, node.property⟩) allowances
       (fun node challenge => hsampler ⟨.inr ⟨step.1, node.val⟩, node.property⟩ challenge)
       (fun node => hdraw ⟨.inr ⟨step.1, node.val⟩, node.property⟩)
-      (hcover step.1) (hsep step.1).2
-      (fun node => hsize ⟨.inr ⟨step.1, node.val⟩, node.property⟩)
-      (fun _ => absorb_squeezePos p _ sponge (Or.inl hne) next hnext)
+      (hcover step.1) (fresh || decide (0 < codec.messageSize ⟨.inl (), rfl⟩)) (halign step.1)
+      hnextPos
   | .liftBind (.challenge C) rest, codec, sampler, _, prover, draw, sponge, bound, allowances,
-      hsampler, hdraw, hcover, hsep, hsize, halign => by
+      hsampler, hdraw, hcover, _, halign, hcursor => by
     cases allowances with
     | nil => exact False.elim hcover
     | cons head tail =>
       have hnonneg : (0 : ℝ) ≤ (head :: tail : List ℝ≥0).sum := NNReal.coe_nonneg _
-      have haligned := halign trivial
+      have haligned := hcursor halign.1
       simp only [hybridSponge, simulatedSponge]
       refine discreteTVDist.bind_bind_le_of_forall_le _ _ _ hnonneg fun continuations => ?_
       let root : ChallengeNode plainRoles (.liftBind (.challenge C) rest) := ⟨.inl (), rfl⟩
@@ -400,9 +411,8 @@ theorem hybridSponge_tv_simulatedSponge_le (impl : QueryImpl (unifSpec + ambient
           (sampler.child ()) _ _ output.sponge
           (fun node => bound ⟨.inr ⟨(), node.val⟩, node.property⟩) tail
           (fun node challenge => hsampler ⟨.inr ⟨(), node.val⟩, node.property⟩ challenge)
-          (fun node => hdraw ⟨.inr ⟨(), node.val⟩, node.property⟩) hcover.2 hsep.2
-          (fun node => hsize ⟨.inr ⟨(), node.val⟩, node.property⟩)
-          (fun hstart => (hsep.1 hstart).elim)
+          (fun node => hdraw ⟨.inr ⟨(), node.val⟩, node.property⟩) hcover.2 false halign.2
+          (fun h => nomatch h)
       · refine le_of_eq_of_le ?_ ((tv_uniform_decode_preimage_le codec root (draw root)
           fun challenge encoded => do
             let output ← programBlocks len sponge encoded

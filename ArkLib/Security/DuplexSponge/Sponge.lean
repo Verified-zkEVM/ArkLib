@@ -26,6 +26,7 @@ Initialization uses a hash oracle, and absorb and squeeze use only the forward p
 
 * `CanonicalSpongeState.rate_capacity_recompose` reassembles a state from its two segments.
 * `DuplexSponge.absorb_append` equates absorbing a concatenation with two consecutive absorbs.
+* `DuplexSponge.squeeze_append` equates consecutive squeezes with splitting a single squeeze.
 -/
 
 @[expose] public section
@@ -290,6 +291,56 @@ theorem absorb_append (s : DuplexSponge U C) (xs ys : List U) :
     · simp only [bind_assoc]
       exact bind_congr fun _ => ih _
     · exact ih _
+
+private theorem squeeze_congr_len (s : DuplexSponge U C) {k₁ k₂ : Nat} (h : k₁ = k₂) :
+    s.squeeze k₂ = (fun (v, t) => (v.cast h, t)) <$> s.squeeze k₁ := by
+  subst h
+  simp
+
+/-- Consecutive squeezes are a single squeeze of the concatenated length, split into prefix
+and suffix. Holds for all `n m : Nat` and any cursor position `sponge.squeezePos`. -/
+theorem squeeze_append (s : DuplexSponge U C) (n m : Nat) :
+    (do
+      let (v₁, s₁) ← s.squeeze n
+      let (v₂, s₂) ← s₁.squeeze m
+      pure ((v₁, v₂), s₂)) =
+    (fun (v, s₂) =>
+      (((v.take n).cast (by simp), (v.drop n).cast (by omega)), s₂)) <$> s.squeeze (n + m) := by
+  induction n generalizing s with
+  | zero =>
+    rw [squeeze_congr_len s (Nat.zero_add m).symm]
+    simp only [squeeze, pure_bind, map_eq_bind_pure_comp, bind_assoc, Function.comp_def]
+    refine bind_congr fun ⟨v, s₂⟩ => ?_
+    congr 1
+    refine Prod.ext (Prod.ext ?_ ?_) rfl
+    · ext i hi; omega
+    · ext i hi; simp
+  | succ n ih =>
+    rw [squeeze_congr_len s (show (n + m) + 1 = (n + 1) + m by omega)]
+    simp only [squeeze, bind_assoc, map_eq_bind_pure_comp, Function.comp_def]
+    refine bind_congr fun ⟨x, s₁⟩ => ?_
+    have h := ih s₁
+    simp only [map_eq_bind_pure_comp, Function.comp_def] at h
+    calc
+      (s₁.squeeze n >>= fun p => p.2.squeeze m >>= fun q =>
+          pure ((p.1.insertIdx 0 x, q.1), q.2))
+        = ((s₁.squeeze n >>= fun p => p.2.squeeze m >>= fun q => pure ((p.1, q.1), q.2)) >>=
+            fun r => pure ((r.1.1.insertIdx 0 x, r.1.2), r.2)) := by
+            simp only [bind_assoc, pure_bind]
+      _ = _ := by
+            rw [h]
+            simp only [bind_assoc, pure_bind]
+            refine bind_congr fun ⟨rest, s₃⟩ => ?_
+            congr 1
+            refine Prod.ext (Prod.ext ?_ ?_) rfl
+            · rw [← Vector.toList_inj]
+              simp only [Vector.insertIdx_zero, Vector.toList_cast, Vector.toList_take,
+                Vector.toList_append]
+              simp
+            · rw [← Vector.toList_inj]
+              simp only [Vector.insertIdx_zero, Vector.toList_cast, Vector.toList_drop,
+                Vector.toList_append]
+              simp
 
 end DuplexSponge
 

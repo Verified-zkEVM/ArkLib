@@ -14,7 +14,7 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.Simulated
 Under a stateless ambient world, the programmed honest game and the simulated game
 differ by at most the honest-verifier simulation error and the total decoder bias. The
 simulator's challenge sampler must draw uniform preimages, and the schedule must satisfy
-`NondegenerateRounds`, which separates the programmed challenge squeezes. Together with
+`Codec.ChallengesAligned`, which separates the programmed challenge squeezes. Together with
 `FirstHybrid.zkRealExp_tv_programmedHonestGame_le`, the triangle inequality bounds the distance
 between the real and simulated games.
 -/
@@ -58,7 +58,7 @@ private theorem chosenCore_tv_le {δ : Nat} (protocol : ProtocolSpec)
     (viewSimulator : HonestVerifierSimulator ambient StmtIn protocol) (hvzkError : ℝ≥0)
     [SampleableType U] (bias : Codec.PathBias protocol codec)
     (hsampler : SamplesUniformPreimages codec sampler)
-    (hrounds : NondegenerateRounds protocol codec)
+    (haligned : codec.ChallengesAligned)
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
     (p : Equiv.Perm (CanonicalSpongeState U)) (stmt : StmtIn) (wit : WitIn)
     (hview : discreteTVDist
@@ -74,7 +74,7 @@ private theorem chosenCore_tv_le {δ : Nat} (protocol : ProtocolSpec)
   refine (discreteTVDist.bind_le _ _ finish).trans ?_
   refine (hybridCore_tv_simulatedCore_le ambImpl hash p protocol codec sampler R viewSimulator
     stmt wit (Codec.PathBias.withUnitSampler _ (SampleableType.ofFintype U) bias) hsampler
-    hrounds).trans ?_
+    haligned).trans ?_
   exact add_le_add hview le_rfl
 
 /-- The second transition after fixing the world draws and the chooser's result. -/
@@ -92,7 +92,7 @@ private theorem chosenGame_tv_le {δ : Nat} (protocol : ProtocolSpec)
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
     (hsampler : SamplesUniformPreimages codec sampler)
-    (hrounds : NondegenerateRounds protocol codec)
+    (haligned : codec.ChallengesAligned)
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
     (p : Equiv.Perm (CanonicalSpongeState U))
     (z : ({ pair : StmtIn × WitIn // pair ∈ inputRelation } × adv.State) × PUnit) :
@@ -129,7 +129,7 @@ private theorem chosenGame_tv_le {δ : Nat} (protocol : ProtocolSpec)
   have h := hvzk stmt wit z.1.1.property
   rw [ENNReal.ofReal_le_iff_le_toReal ENNReal.coe_ne_top, ENNReal.coe_toReal] at h
   exact chosenCore_tv_le protocol codec sampler R ambImpl viewSimulator hvzkError bias
-    hsampler hrounds hash p stmt wit h finish
+    hsampler haligned hash p stmt wit h finish
 
 /-- Under a stateless ambient world, the second transition costs the honest-verifier view
 error and the accumulated decoder bias. -/
@@ -147,7 +147,7 @@ theorem programmedHonestGame_tv_zkSimExp_le {δ : Nat} (protocol : ProtocolSpec)
       (fun _ => (hvzkError : ℝ≥0∞)))
     [SampleableType U] (bias : Codec.PathBias protocol codec)
     (hsampler : SamplesUniformPreimages codec sampler)
-    (hrounds : NondegenerateRounds protocol codec) :
+    (haligned : codec.ChallengesAligned) :
     discreteTVDist
       (FirstHybrid.programmedHonestGame protocol codec (liftM (uniformSalt (U := U) δ)) R
         adv (StatefulOracle.ofStateless ambImpl))
@@ -170,6 +170,6 @@ theorem programmedHonestGame_tv_zkSimExp_le {δ : Nat} (protocol : ProtocolSpec)
   rw [← QueryImpl.simulateQ_compose]
   change discreteTVDist ((simulateQ (honestHandler ambImpl hash p) _).run _ >>= _) _ ≤ _
   exact chosenGame_tv_le protocol codec sampler R adv ambImpl viewSimulator hvzkError hvzk
-    bias hsampler hrounds hash p z
+    bias hsampler haligned hash p z
 
 end Interactive.DuplexSponge.SecondHybrid

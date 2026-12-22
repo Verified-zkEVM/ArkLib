@@ -715,7 +715,7 @@ private theorem zeroKnowledge_bound (Q : Nat) :
     (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
-    nondegenerate 3 hasBudget Q
+    (Codec.challengesAligned_of_nondegenerateRounds codec nondegenerate) 3 hasBudget Q
   have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
   have hR : SpongeSize.R UInt8 = 1 := rfl
@@ -747,7 +747,7 @@ private theorem zeroKnowledge_fullSalt_bound (Q : Nat) :
     (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
-    nondegenerate 3 hasBudget Q
+    (Codec.challengesAligned_of_nondegenerateRounds codec nondegenerate) 3 hasBudget Q
   have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
   rw [hH, hb] at h
@@ -802,7 +802,8 @@ private theorem zeroKnowledge_firstMessage_bound (Q : Nat) :
     maskedViewSimulator 0 (by simpa only [protocol, echoProtocol, ENNReal.coe_zero] using
       maskedSource_hvzk) bias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
-    nondegenerate 3 hasBudget Q (1 / 256) maskedSource_firstMessageBound
+    (Codec.challengesAligned_of_nondegenerateRounds codec nondegenerate) 3 hasBudget Q (1 / 256)
+      maskedSource_firstMessageBound
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
   erw [hb] at h
   simpa only [protocol, echoProtocol] using h
@@ -1028,7 +1029,8 @@ private theorem zeroKnowledge_nonzeroBias_bound (Q : Nat) :
     (ChallengeSampler.uniform biasedCodec) biasedSource input ambientImpl
     biasedViewSimulator 0 (by simpa using biasedSource_hvzk) biasedPathBias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform biasedCodec)
-    biasedNonDegenerate 2 biasedBudget Q
+    (Codec.challengesAligned_of_nondegenerateRounds biasedCodec biasedNonDegenerate)
+    2 biasedBudget Q
   have hH : rateBlocks UInt8 1 + 2 = 3 := rfl
   have hb : biasedPathBias.total = 127 / 256 := by simp [Codec.PathBias.total, biasedPathBias]
   rw [hH, hb] at h
@@ -1147,7 +1149,8 @@ private theorem zeroKnowledge_twoBiased_sum :
     twoBiasedCodec (ChallengeSampler.uniform twoBiasedCodec) twoBiasedSource input ambientImpl
     twoBiasedViewSimulator 0 (by simpa using twoBiasedSource_hvzk) twoBiasedPathBias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform twoBiasedCodec)
-    twoBiasedNonDegenerate 4 twoBiasedBudget
+    (Codec.challengesAligned_of_nondegenerateRounds twoBiasedCodec twoBiasedNonDegenerate)
+    4 twoBiasedBudget
   have hH : rateBlocks UInt8 1 + 4 = 5 := rfl
   have hb : twoBiasedPathBias.total = 127 / 128 := by
     simp only [Codec.PathBias.total, twoBiasedPathBias, List.sum_cons, List.sum_nil, add_zero]
@@ -1410,7 +1413,7 @@ private theorem zeroKnowledge_largeCapacity_fullSalt :
     (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
-    nondegenerate 3 largeCapHasBudget
+    (Codec.challengesAligned_of_nondegenerateRounds codec nondegenerate) 3 largeCapHasBudget
   have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
   rw [hH, hb] at h; exact h
@@ -1436,7 +1439,8 @@ private theorem zeroKnowledge_chooserOnly_example {Output : Type}
     codec (ChallengeSampler.uniform codec) maskedSource input ambientImpl
     maskedViewSimulator 0 (by simpa using maskedSource_hvzk) bias
     (ProgrammedHonestSponge.samplesUniformPreimages_uniform codec)
-    nondegenerate 3 largeCapHasBudget 3 adv hchoose
+    (Codec.challengesAligned_of_nondegenerateRounds codec nondegenerate) 3 largeCapHasBudget 3 adv
+    hchoose
   have hH : rateBlocks UInt8 2 + 3 = 5 := rfl
   have hb : bias.total = 0 := by simp [Codec.PathBias.total, bias]
   rw [hH, hb] at h; exact h

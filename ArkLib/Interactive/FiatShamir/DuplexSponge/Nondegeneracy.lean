@@ -23,8 +23,15 @@ challenge squeeze starts at an exhausted rate cursor.
 
 ## Main definitions
 
+* `Codec.AlignedFrom` and `Codec.ChallengesAligned`: tree-general cursor alignment permitting
+  consecutive prover messages (`P → P`), initial challenges, and trailing prover messages.
 * `alternatingSchedule`: alternation along every path of the protocol.
 * `NondegenerateRounds`: alternation together with positive encoded prover-message lengths.
+
+## Main results
+
+* `Codec.challengesAligned_of_nondegenerateRounds`: legacy `NondegenerateRounds` implies
+  `Codec.ChallengesAligned`.
 
 ## References
 
@@ -63,5 +70,48 @@ structure NondegenerateRounds {U : Type} (protocol : ProtocolSpec)
   alternates : alternatingSchedule protocol
   /-- Every prover message has positive encoded length. -/
   messagePositive : ∀ node : MessageNode protocol, 0 < codec.messageSize node
+
+/-- Along every reachable branch of `protocol`, when `fresh` records whether
+`sponge.squeezePos` is guaranteed to be `Fin.last (SpongeSize.R U)`, every verifier challenge
+begins at an exhausted squeeze cursor. Consecutive prover messages (`P → P`), initial challenges
+(`V → …`), and trailing prover messages (`… → P`) are all allowed. -/
+def Codec.AlignedFrom {U : Type} : (protocol : ProtocolSpec) → Bool → Codec protocol U → Prop
+  | .pure _, _, _ => True
+  | .liftBind (.message X) rest, fresh, codec =>
+      let size := codec.messageSize ⟨.inl (), rfl⟩
+      ∀ m : X, Codec.AlignedFrom (rest m) (fresh || decide (0 < size)) (codec.child m)
+  | .liftBind (.challenge _) rest, fresh, codec =>
+      fresh = true ∧ Codec.AlignedFrom (rest ()) false (codec.child ())
+
+/-- Every verifier challenge along every reachable branch begins with an exhausted squeeze
+cursor. -/
+def Codec.ChallengesAligned {U : Type} (protocol : ProtocolSpec)
+    (codec : Codec protocol U) : Prop :=
+  Codec.AlignedFrom protocol true codec
+
+private theorem alignedFrom_of_nondegenerateRounds {U : Type} :
+    ∀ {protocol : ProtocolSpec} (codec : Codec protocol U) (fresh : Bool),
+      NondegenerateRounds protocol codec →
+      (startsWithChallenge protocol → fresh = true) →
+      Codec.AlignedFrom protocol fresh codec
+  | .pure _, _, _, _, _ => trivial
+  | .liftBind (.message _) _, codec, fresh, ⟨halt, hpos⟩, _ => fun m =>
+      have hsize : 0 < codec.messageSize ⟨.inl (), rfl⟩ := hpos ⟨.inl (), rfl⟩
+      alignedFrom_of_nondegenerateRounds (codec.child m)
+        (fresh || decide (0 < codec.messageSize ⟨.inl (), rfl⟩))
+        ⟨(halt m).2, fun node => hpos ⟨.inr ⟨m, node.1⟩, node.2⟩⟩
+        (fun _ => by simp only [Bool.or_eq_true, decide_eq_true_eq]; exact Or.inr hsize)
+  | .liftBind (.challenge _) _, codec, _, ⟨halt, hpos⟩, hstart =>
+      ⟨hstart trivial,
+        alignedFrom_of_nondegenerateRounds (codec.child ()) false
+          ⟨halt.2, fun node => hpos ⟨.inr ⟨(), node.1⟩, node.2⟩⟩
+          (fun hs => (halt.1 hs).elim)⟩
+
+/-- Legacy `NondegenerateRounds` implies tree-general `Codec.ChallengesAligned`. -/
+theorem Codec.challengesAligned_of_nondegenerateRounds {U : Type}
+    {protocol : ProtocolSpec} (codec : Codec protocol U)
+    (hrounds : NondegenerateRounds protocol codec) :
+    codec.ChallengesAligned :=
+  alignedFrom_of_nondegenerateRounds codec true hrounds (fun _ => rfl)
 
 end Interactive.DuplexSponge

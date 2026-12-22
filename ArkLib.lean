@@ -880,6 +880,7 @@ public import ArkLib.Interactive.Composition.Reduction
 public import ArkLib.Interactive.Execution
 public import ArkLib.Interactive.FiatShamir.Compiler
 public import ArkLib.Interactive.FiatShamir.Completeness
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Budget
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Codec
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Compiler
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Completeness
