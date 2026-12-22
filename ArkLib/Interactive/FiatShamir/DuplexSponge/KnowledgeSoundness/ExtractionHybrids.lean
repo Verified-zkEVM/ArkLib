@@ -333,7 +333,7 @@ theorem prEvent_idealExtraction_le_native
     (event : ExtractionOutput → Prop) :
     Pr{let z ← ((idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle.experiment
       (NARG.extractionProgram (Verifier.duplexSpongeFiatShamir V codec δ)
-        (fun stmt => (D stmt).reader) (d2sExtractor codec E) adv))}[event z] ≤
+        (fun stmt => (D stmt).reader) (d2sAlignedExtractor codec E) adv))}[event z] ≤
       prEvent (world.init >>= fun a =>
         (simulateQ (gameImpl world.impl (trackedTotalImpl (δ := δ) codec
             (uniformWordSource codec)))

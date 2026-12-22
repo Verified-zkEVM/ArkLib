@@ -5,7 +5,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 
 import ArkLib.Interactive.FiatShamir.DuplexSponge.KeyLemma.WordGames
-import ArkLib.Interactive.FiatShamir.DuplexSponge.KnowledgeSoundness.Extractor
+import ArkLib.Interactive.FiatShamir.DuplexSponge.KnowledgeSoundness.RunTrace
 import ArkLib.Security.DuplexSponge.Lookahead
 import ArkLib.Security.DuplexSponge.RateOnlyCache
 

@@ -379,8 +379,9 @@ theorem Codec.completeFromStart_loggedInputs {δ : Nat} {protocol : ProtocolSpec
     (stmt : StmtIn) (salt : Vector U δ) (path : Path protocol)
     {view : TranscriptAt plainRoles protocol path} {final : CanonicalDuplexSponge U}
     {log : (duplexSpongeForwardOracle StmtIn U).QueryLog}
-    (h : simulateQ (spongeTableImpl table) (completeFromStart protocol codec stmt salt path
-      ).withQueryLog = some ((view, final), log)) :
+    (h : simulateQ (spongeTableImpl table)
+      (completeFromStart protocol codec stmt salt path).withQueryLog =
+        some ((view, final), log)) :
     ∃ capacity, table.hashLookup stmt = some capacity ∧
       runSpongeOps table.partialPermutation (startSponge capacity)
           (salt.toList.map .write ++ codec.pathOps path) =
@@ -432,8 +433,9 @@ theorem Codec.completeFromStart_firstSqueezeWordKeys {δ : Nat} {protocol : Prot
     (hcf : table.CollisionFree) (stmt : StmtIn) (salt : Vector U δ)
     (path : Path protocol) {view : TranscriptAt plainRoles protocol path}
     {final : CanonicalDuplexSponge U} {log : (duplexSpongeForwardOracle StmtIn U).QueryLog}
-    (h : simulateQ (spongeTableImpl table) (completeFromStart protocol codec stmt salt path
-      ).withQueryLog = some ((view, final), log)) :
+    (h : simulateQ (spongeTableImpl table)
+      (completeFromStart protocol codec stmt salt path).withQueryLog =
+        some ((view, final), log)) :
     log.filterMap (fun entry => entry.1.elim (fun _ => none)
       (Codec.firstSqueezeWordKey codec occurrences)) =
       (pathNodes protocol path).map (fun node => (stmt, salt, node)) := by
@@ -558,8 +560,9 @@ theorem traceFromCache_verifierLog
     (hcf : table.CollisionFree) (stmt : StmtIn) (salt : Vector U δ)
     (path : Path protocol) {view : TranscriptAt plainRoles protocol path}
     {final : CanonicalDuplexSponge U} {spongeLog : (duplexSpongeForwardOracle StmtIn U).QueryLog}
-    (h : simulateQ (spongeTableImpl table) (completeFromStart protocol codec stmt salt path
-      ).withQueryLog = some ((view, final), spongeLog))
+    (h : simulateQ (spongeTableImpl table)
+      (completeFromStart protocol codec stmt salt path).withQueryLog =
+        some ((view, final), spongeLog))
     (cache : (challengeWordSpec StmtIn U δ codec).QueryCache)
     (hcache : ∀ entry ∈ view.1.challengeEntries,
       (cache (stmt, salt, entry.1)).map Prod.fst = some entry.2)
@@ -600,8 +603,9 @@ theorem saltedLog_traceFromCache_verifierLog
     (hcf : table.CollisionFree) (stmt : StmtIn) (salt : Vector U δ)
     (path : Path protocol) {view : TranscriptAt plainRoles protocol path}
     {final : CanonicalDuplexSponge U} {spongeLog : (duplexSpongeForwardOracle StmtIn U).QueryLog}
-    (h : simulateQ (spongeTableImpl table) (completeFromStart protocol codec stmt salt path
-      ).withQueryLog = some ((view, final), spongeLog))
+    (h : simulateQ (spongeTableImpl table)
+      (completeFromStart protocol codec stmt salt path).withQueryLog =
+        some ((view, final), spongeLog))
     (cache : (challengeWordSpec StmtIn U δ codec).QueryCache)
     (hrates : CacheRatesAgree codec table cache)
     (hdecode : CacheDecodes codec cache)

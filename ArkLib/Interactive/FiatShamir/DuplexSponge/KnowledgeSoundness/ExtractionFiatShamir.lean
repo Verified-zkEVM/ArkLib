@@ -139,7 +139,7 @@ private theorem fsGameImpl_cacheGrows (world : StatefulOracle unifSpec ambient)
     exact QueryImpl.withCaching_cache_le _ _ _ _ hu
 
 /-- A run of the Fiat–Shamir game never removes or changes a keyed cache entry. -/
-private theorem fsGame_run_cacheGrows (world : StatefulOracle unifSpec ambient) {β : Type}
+theorem fsGame_run_cacheGrows (world : StatefulOracle unifSpec ambient) {β : Type}
     (prog : OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn
       (saltedProtocol U δ protocol))) β)
     (s : world.State × (keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)).QueryCache) :
@@ -151,7 +151,7 @@ private theorem fsGame_run_cacheGrows (world : StatefulOracle unifSpec ambient) 
 omit [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)] in
 /-- A completion from a keyed cache persists in every larger keyed cache. -/
-private theorem keyedView_mono
+theorem keyedView_mono
     {c c' : (keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)).QueryCache}
     (h : c ≤ c') {stmt : StmtIn} {path : Path (saltedProtocol U δ protocol)}
     {view : TranscriptAt plainRoles (saltedProtocol U δ protocol) path}
@@ -163,7 +163,7 @@ private theorem keyedView_mono
 
 /-- After completing a path in the Fiat–Shamir game, the keyed cache completes the
 path to the returned view. -/
-private theorem fsGame_complete_keyedView (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
+theorem fsGame_complete_keyedView (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
     (path : Path (saltedProtocol U δ protocol))
     (s : world.State × (keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)).QueryCache) :
     ∀ z ∈ support ((simulateQ (fsGameImpl (U := U) (δ := δ) (protocol := protocol) world)
@@ -288,7 +288,7 @@ local notation "WordCache" c => OracleSpec.QueryCache (challengeWordSpec StmtIn 
 local notation "KeyedCache" =>
   OracleSpec.QueryCache (keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
 
-private theorem nativeDirectDecision_evalDistEq (world : StatefulOracle unifSpec ambient)
+theorem nativeDirectDecision_evalDistEq (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (codec : Codec protocol U) (stmt : StmtIn)
     (proof : Proof U δ protocol) (s : world.State × WordCache codec) :

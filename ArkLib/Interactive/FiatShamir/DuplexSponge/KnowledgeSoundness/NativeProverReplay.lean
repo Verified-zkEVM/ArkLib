@@ -573,7 +573,6 @@ the first-block keys recovered from the final occurrence log. -/
 private theorem rawCachedWordSource_impl_log_from_final_log
     (codec : Codec protocol U)
     (haligned : codec.ChallengesAligned)
-    [DecidableEq (ChallengeNode plainRoles protocol)]
     (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (q : (duplexSpongeOracle StmtIn U).Domain)
     (state : State StmtIn U)
@@ -676,7 +675,7 @@ theorem trackedLogged_run_mono (codec : Codec protocol U)
 
 section Recorded
 
-variable (codec : Codec protocol U) [DecidableEq (ChallengeNode plainRoles protocol)]
+variable (codec : Codec protocol U)
 
 /-- The tracked table records every public occurrence after deduplicating sampled entries.
 Pending tails stay at exactly the positive verifier-message block they are to materialize. -/
@@ -1171,7 +1170,7 @@ theorem verifierTrace_filterMap_wordKeys {Tag : Type} (tag : Tag)
 
 section Trace
 
-variable (codec : Codec protocol U) [DecidableEq (ChallengeNode plainRoles protocol)]
+variable (codec : Codec protocol U)
 
 /-- The recorded source log of a successful collision-free phase equals the decoded log from
 the same original query occurrences and the final cache. The tag identifies the phase. -/

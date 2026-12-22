@@ -651,6 +651,7 @@ end TotalNative
 
 section Invariant
 
+omit [DecidableEq (ChallengeNode plainRoles protocol)] in
 /-- A successful step of the stopped history game keeps the history invariant and has no
 sampled capacity collision. -/
 theorem stoppedHistoryImpl_preservesInv (haligned : codec.ChallengesAligned) :

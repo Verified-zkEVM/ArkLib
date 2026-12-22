@@ -501,9 +501,9 @@ theorem soundness (world : StatefulOracle unifSpec ambient) :
       (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
       (publicQueryCounts (ι := PEmpty) (StmtIn := UInt8) (U := UInt8)) inputLanguage
       Set.univ 1 (3201 / 32768) := by
-  have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) protocol codec aligned
-    hasBudget bias 1 verifier world (fun _ => False) inputLanguage Set.univ 1 _
-    (salted_srSoundness world 1)
+  have h := Verifier.duplexSpongeFiatShamir_soundness_of_challengesAligned (StmtIn := UInt8)
+    protocol codec aligned hasBudget bias 1 verifier world (fun _ => False) inputLanguage
+    Set.univ 1 _ (salted_srSoundness world 1)
   rwa [error_eq] at h
 
 /-! ## Knowledge soundness
@@ -636,10 +636,9 @@ theorem knowledgeSoundness (world : StatefulOracle unifSpec ambient) :
       output 1 decoder
       (d2sExtractor codec (srExtractor world).toNARG)
       (3201 / 32768) := by
-  have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr (StmtIn := UInt8)
-    protocol codec aligned (fun ⟨.inr ⟨_, .inl _⟩, _⟩ => Nat.two_pos) hasBudget bias 1 verifier
-    world (fun _ => False) input output decoder (srExtractor world) 1 _
-    (salted_srKnowledgeSoundness world 1)
+  have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr_of_challengesAligned
+    (StmtIn := UInt8) protocol codec aligned hasBudget bias 1 verifier world (fun _ => False) input
+    output decoder (srExtractor world) 1 _ (salted_srKnowledgeSoundness world 1)
   rwa [error_eq] at h
 
 /-! ## Non-trivial ambient oracle counting -/
@@ -744,9 +743,9 @@ theorem soundness_withAmbient (world : StatefulOracle unifSpec AmbientOracle) :
       (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
       (publicQueryCountsWith (ι := Unit) (StmtIn := UInt8) (U := UInt8) ambientCountsAll)
       (∅ : Set UInt8) Set.univ 1 (3201 / 32768) := by
-  have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) protocol codec aligned
-    hasBudget bias 1 ambientVerifier world ambientCountsAll (∅ : Set UInt8) Set.univ 1 _
-    (ambient_srSoundness world 1)
+  have h := Verifier.duplexSpongeFiatShamir_soundness_of_challengesAligned (StmtIn := UInt8)
+    protocol codec aligned hasBudget bias 1 ambientVerifier world ambientCountsAll
+    (∅ : Set UInt8) Set.univ 1 _ (ambient_srSoundness world 1)
   rwa [error_eq] at h
 
 private def ambientKnowledge {σ : Type} (impl : QueryImpl AmbientOracle (StateT σ ProbComp)) :
@@ -838,10 +837,10 @@ theorem knowledgeSoundness_withAmbient (world : StatefulOracle unifSpec AmbientO
       (∅ : Set (UInt8 × Unit)) output 1 decoder
       (d2sExtractor codec (ambientSrExtractor world).toNARG)
       (3201 / 32768) := by
-  have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr (StmtIn := UInt8)
-    protocol codec aligned (fun ⟨.inr ⟨_, .inl _⟩, _⟩ => Nat.two_pos) hasBudget bias 1
-    ambientVerifier world ambientCountsAll (∅ : Set (UInt8 × Unit)) output decoder
-    (ambientSrExtractor world) 1 _ (ambient_srKnowledgeSoundness world 1)
+  have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr_of_challengesAligned
+    (StmtIn := UInt8) protocol codec aligned hasBudget bias 1 ambientVerifier world
+    ambientCountsAll (∅ : Set (UInt8 × Unit)) output decoder (ambientSrExtractor world) 1 _
+    (ambient_srKnowledgeSoundness world 1)
   rwa [error_eq] at h
 
 end AmbientCounting
@@ -1314,9 +1313,10 @@ theorem branching_soundness (world : StatefulOracle unifSpec ambient) :
       (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
       (publicQueryCounts (ι := PEmpty) (StmtIn := UInt8) (U := UInt8))
       (∅ : Set UInt8) Set.univ 1 (8193 / 32768) := by
-  have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) branchingProtocol
-    branchingCodec branching_aligned branching_budget branchingBias 1 branchingVerifier world
-    (fun _ => False) (∅ : Set UInt8) Set.univ 1 _ (branching_srSoundness world 1)
+  have h := Verifier.duplexSpongeFiatShamir_soundness_of_challengesAligned (StmtIn := UInt8)
+    branchingProtocol branchingCodec branching_aligned branching_budget branchingBias 1
+    branchingVerifier world (fun _ => False) (∅ : Set UInt8) Set.univ 1 _
+    (branching_srSoundness world 1)
   rwa [branching_error_eq] at h
 
 private abbrev branchingDecoder (_ : UInt8) : Extractor.OutputDecoder (roles := plainRoles)
@@ -1482,8 +1482,8 @@ theorem branching_knowledgeSoundness (world : StatefulOracle unifSpec ambient) :
       (∅ : Set (UInt8 × Unit)) output 1 branchingDecoder
       (d2sExtractor branchingCodec (branchingSrExtractor world).toNARG)
       (8193 / 32768) := by
-  have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr (StmtIn := UInt8)
-    branchingProtocol branchingCodec branching_aligned branching_pos branching_budget
+  have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr_of_challengesAligned
+    (StmtIn := UInt8) branchingProtocol branchingCodec branching_aligned branching_budget
     branchingBias 1 branchingVerifier world (fun _ => False) (∅ : Set (UInt8 × Unit)) output
     branchingDecoder (branchingSrExtractor world) 1 _ (branching_srKnowledgeSoundness world 1)
   rwa [branching_error_eq] at h

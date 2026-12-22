@@ -316,7 +316,6 @@ trace. The first-block requests keep their order in both phases, including repea
 theorem traceFromCache_fillHistories
     (codec : Codec protocol U)
     [DecidableEq (ChallengeNode plainRoles protocol)]
-    [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
     [∀ n, SampleableType (Vector U n)]
     (haligned : codec.ChallengesAligned)
     (log : TaggedLog Bool (ambient + duplexSpongeOracle StmtIn U))

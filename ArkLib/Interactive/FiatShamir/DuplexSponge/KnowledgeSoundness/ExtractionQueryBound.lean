@@ -146,7 +146,7 @@ theorem isQueryBoundP_liftPublic_d2sExtractionProgram [SampleableType U]
     (liftPublic (δ := δ) (codec := codec)
         (NARG.extractionProgram
           (Verifier.duplexSpongeFiatShamir V codec δ)
-          (fun stmt => (D stmt).reader) (d2sExtractor codec E) adv)).IsQueryBoundP
+          (fun stmt => (D stmt).reader) (d2sAlignedExtractor codec E) adv)).IsQueryBoundP
       (hybridSpongeCounts (ι := ι) (StmtIn := StmtIn) (U := U) (δ := δ)
         (protocol := protocol)) (Q + verifierQueryBound U δ H) := by
   rw [extractionProgram_eq_nativeExtractionTail]

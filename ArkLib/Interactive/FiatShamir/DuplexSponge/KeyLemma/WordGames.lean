@@ -140,7 +140,7 @@ noncomputable def hyb2 (world : StatefulOracle unifSpec ambient)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     ProbComp (Option Observed) :=
-  letI : ∀ node : ChallengeNode plainRoles protocol,
+  let : ∀ node : ChallengeNode plainRoles protocol,
       SampleableType (Move plainRoles (node.val.position protocol)) :=
     ‹∀ q, SampleableType (challengeSpec plainRoles protocol q)›
   wordHybrid world V codec (challengeSampler codec) adv
@@ -168,7 +168,7 @@ theorem hyb2_hyb3_evalDistEq (world : StatefulOracle unifSpec ambient)
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     hyb2 world V codec adv =ᵈ hyb3 world V codec adv := by
   unfold hyb2 wordHybrid hyb3
-  letI : ∀ node : ChallengeNode plainRoles protocol,
+  let : ∀ node : ChallengeNode plainRoles protocol,
       SampleableType (Move plainRoles (node.val.position protocol)) :=
     ‹∀ q, SampleableType (challengeSpec plainRoles protocol q)›
   refine EvalDistEq.bind_right _ fun a => ?_

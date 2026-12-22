@@ -280,7 +280,7 @@ section PathKeys
 
 variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
 
-omit [DecidableEq StmtIn] in
+omit [DecidableEq StmtIn] [DecidableEq U] in
 /-- Lockstep structural induction along `protocol`: if a challenge key's permutation calls occur
 as a suffix ending at a recorded call of a path run, the key's node lies on the path. -/
 private theorem Codec.lockstep_pathOps_mem (impl : PartialSpongePermutation U) :

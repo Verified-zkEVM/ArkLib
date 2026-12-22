@@ -129,7 +129,7 @@ encoded replies with private coins. The source extractor receives the translated
 and queries the recovered cache, drawing fresh uniform replies only at missing keys.
 
 A failed trace translation returns `none`. This extractor makes no public sponge query. -/
-def d2sExtractor (codec : Codec protocol U)
+def d2sAlignedExtractor (codec : Codec protocol U)
     {WitIn : Type}
     {WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))

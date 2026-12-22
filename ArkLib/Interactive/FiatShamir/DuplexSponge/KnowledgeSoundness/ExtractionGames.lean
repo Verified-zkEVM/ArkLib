@@ -345,7 +345,7 @@ theorem extractionProgram_eq_nativeExtractionTail
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     NARG.extractionProgram (Verifier.duplexSpongeFiatShamir V codec δ)
-        (fun stmt => (D stmt).reader) (d2sExtractor codec E) adv =
+        (fun stmt => (D stmt).reader) (d2sAlignedExtractor codec E) adv =
       (do
         let p ← dsfsLoggedPrefix V codec adv
         liftComp (nativeExtractionTail codec D E p)
@@ -363,7 +363,8 @@ theorem extractionProgram_eq_nativeExtractionTail
     cases (D stmt).reader ⟨⟨proof, ()⟩, out, some t⟩ t rfl with
     | none => simp; rfl
     | some wit =>
-      simp only [Option.elim_some, d2sExtractor, taggedPrefixLogs, OptionT.run_mk, liftComp_bind,
+      simp only [Option.elim_some, d2sAlignedExtractor, taggedPrefixLogs, OptionT.run_mk,
+        liftComp_bind,
         liftComp_pure, bind_assoc]
       rw [liftComp_liftComp (spec₁ := unifSpec) (spec₂ := unifSpec + ambient)
         (spec₃ := unifSpec + (ambient + duplexSpongeOracle StmtIn U)) (fun _ => rfl)]

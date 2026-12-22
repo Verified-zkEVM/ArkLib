@@ -83,7 +83,7 @@ theorem hyb1_hyb2_tv_le [Fintype U] [SampleableType U]
     discreteTVDist (hyb1 world V codec adv) (hyb2 world V codec adv) ≤
       ((Q + verifierQueryBound U δ H : ℕ) : ℝ) * (bias.max : ℝ) := by
   classical
-  letI : ∀ node : ChallengeNode plainRoles protocol,
+  let : ∀ node : ChallengeNode plainRoles protocol,
       SampleableType (Move plainRoles (node.val.position protocol)) :=
     ‹∀ q, SampleableType (challengeSpec plainRoles protocol q)›
   rw [hyb1, hyb2, wordHybrid_eq_nativeWordGameThen, wordHybrid_eq_nativeWordGameThen]
@@ -115,7 +115,7 @@ theorem directWordGame_word_challenge_tv_le [Fintype U] [SampleableType U]
          challengeSampler codec)
         (directWordProgram codec V adv)
         (fun x _ _ => pure x)) ≤ (Q : ℝ) * (bias.max : ℝ) + (bias.total : ℝ) := by
-  letI : ∀ node : ChallengeNode plainRoles protocol,
+  let : ∀ node : ChallengeNode plainRoles protocol,
       SampleableType (Move plainRoles (node.val.position protocol)) :=
     ‹∀ q, SampleableType (challengeSpec plainRoles protocol q)›
   have hprover : adv.nargProgram.IsQueryBoundP D2SQuery.queryCounts Q :=
