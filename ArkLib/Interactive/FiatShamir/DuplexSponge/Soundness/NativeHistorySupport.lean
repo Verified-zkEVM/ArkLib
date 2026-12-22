@@ -211,40 +211,38 @@ end HistorySupport
 section Uniform
 
 variable {ι σ α : Type} {ambient : OracleSpec ι}
-  (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
+  [DecidableEq (ChallengeNode plainRoles protocol)]
 
 /-- Every successful collision-free outcome of the total native run arises by completing a
 valid history, with the same output, ambient state, wrapper and source cache. -/
 theorem trackedTotalGame_good_mem_historyCompletion
-    (haligned : sc.ChallengesAligned)
+    (haligned : codec.ChallengesAligned)
     (ambientImpl : QueryImpl ambient (StateT σ ProbComp))
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     (start : σ)
-    (z : α × (σ × TrackedWordState StmtIn U δ (StaticCodec.toCodec schedule sc)))
+    (z : α × (σ × TrackedWordState StmtIn U δ codec))
     (hz : z ∈ support ((simulateQ (gameImpl ambientImpl (trackedTotalImpl
-      (StaticCodec.toCodec schedule sc) (uniformWordSource (StaticCodec.toCodec schedule sc))))
+      codec (uniformWordSource codec)))
       program).run (start, ⟨[], {}, ∅, false⟩)))
     (hcf : z.2.2.table.CollisionFree) (habort : z.2.2.aborted = false) :
-    ∃ h : HistoryState StmtIn U δ schedule.toProtocol,
+    ∃ h : HistoryState StmtIn U δ protocol,
       (z.1, (z.2.1, h)) ∈ support ((simulateQ (optionGameImpl ambientImpl
-        (stoppedHistoryImpl (StaticCodec.toCodec schedule sc))) program).run (start, {})) ∧
-      HistoryState.Valid schedule sc h ∧ h.table = z.2.2.table ∧
+        (stoppedHistoryImpl codec)) program).run (start, {})) ∧
+      HistoryState.Valid codec h ∧ h.table = z.2.2.table ∧
       h.occurrences = z.2.2.wrapper.table ∧
       (z.2.2.cache, z.2.2.wrapper.pending) ∈
-        support (fillHistories (StaticCodec.toCodec schedule sc) h.histories) := by
-  let C := StaticCodec.toCodec schedule sc
-  have hstop := (trackedTotalGame_run_mem_stopped_of_good C (uniformWordSource C)
+        support (fillHistories codec h.histories) := by
+  have hstop := (trackedTotalGame_run_mem_stopped_of_good codec (uniformWordSource codec)
     ambientImpl program _ z hz hcf habort).2.2
-  let historyRun := (simulateQ (optionGameImpl ambientImpl (stoppedHistoryImpl C))
-    program).run (start, ({} : HistoryState StmtIn U δ schedule.toProtocol))
-  have heq := stoppedHistoryGame_run_uniform_evalDistEq schedule sc haligned ambientImpl
-    program (start, ({} : HistoryState StmtIn U δ schedule.toProtocol))
-    (HistoryState.valid_empty schedule sc) (by trivial)
-  rw [completeGameHistory_empty C start, LawfulMonad.pure_bind] at heq
+  let historyRun := (simulateQ (optionGameImpl ambientImpl (stoppedHistoryImpl codec))
+    program).run (start, ({} : HistoryState StmtIn U δ protocol))
+  have heq := stoppedHistoryGame_run_uniform_evalDistEq codec haligned ambientImpl
+    program (start, ({} : HistoryState StmtIn U δ protocol))
+    (HistoryState.valid_empty codec) (by trivial)
+  rw [completeGameHistory_empty codec start, LawfulMonad.pure_bind] at heq
   have hz' : z ∈ support (do
       let r ← historyRun
-      let t ← completeGameHistory C r.2
+      let t ← completeGameHistory codec r.2
       pure (r.1, t)) := by
     rw [option_support_eq_of_evalDistEq heq]
     exact hstop
@@ -252,10 +250,10 @@ theorem trackedTotalGame_good_mem_historyCompletion
     OptionT.support_lift, _root_.support_map, Set.mem_image, mem_support_pure_iff] at hz'
   obtain ⟨⟨value, side, h⟩, hrun, t, ⟨u, ⟨filled, hfilled, rfl⟩, rfl⟩, rfl⟩ := hz'
   have hv := simulateQ_run_preservesInv
-    (optionGameImpl ambientImpl (stoppedHistoryImpl C))
-    (fun s => HistoryState.Valid schedule sc s.2 ∧ s.2.table.CollisionFree)
-    (optionGameImpl_preservesInv ambientImpl (stoppedHistoryImpl_preservesInv schedule sc haligned))
-    program (start, {}) ⟨HistoryState.valid_empty schedule sc, by trivial⟩
+    (optionGameImpl ambientImpl (stoppedHistoryImpl codec))
+    (fun s => HistoryState.Valid codec s.2 ∧ s.2.table.CollisionFree)
+    (optionGameImpl_preservesInv ambientImpl (stoppedHistoryImpl_preservesInv codec haligned))
+    program (start, {}) ⟨HistoryState.valid_empty codec, by trivial⟩
     (value, (side, h)) hrun
   exact ⟨h, hrun, hv.1, rfl, rfl, hfilled⟩
 

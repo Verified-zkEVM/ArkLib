@@ -39,7 +39,7 @@ open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 open scoped NNReal ENNReal
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  {δ : Nat} {protocol : ProtocolSpec} {schedule : StaticProtocol}
+  {δ : Nat} {protocol : ProtocolSpec}
 
 local notation "Public" => unifSpec + (ambient + duplexSpongeOracle StmtIn U)
 local notation "Words" c => unifSpec + (ambient + challengeWordSpec StmtIn U δ c)
@@ -106,25 +106,24 @@ def nativeWordDirectProgram {StmtOut : Type}
 section Budget
 
 variable [SampleableType U]
-  [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
+  [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
 
-/-- Charge each source word request by the bound of its verifier-message position. -/
-def nativeWordCharge {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec) : (Words codec).Domain → ℝ≥0 :=
-  Sum.elim (fun _ => 0) (Sum.elim (fun _ => 0)
-    fun key => bias.bound (schedule.challengePosition key.2.2))
+/-- Charge each source word request by the bound of its verifier-message node. -/
+def nativeWordCharge {codec : Codec protocol U}
+    (bias : Codec.PathBias protocol codec) : (Words codec).Domain → ℝ≥0 :=
+  Sum.elim (fun _ => 0) (Sum.elim (fun _ => 0) fun key => bias.bound key.2.2)
 
 omit [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
   [∀ n, SampleableType (Vector U n)] in
-/-- The native direct verifier reads each verifier-message position of the proof path once. -/
+/-- The native direct verifier reads each verifier-message node of the proof path once. -/
 theorem isChargeBound_nativeDirectDecide {StmtOut : Type}
-    {codec : Codec schedule.toProtocol U} (bias : Codec.PositionBias schedule codec)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    (stmt : StmtIn) (proof : Proof U δ schedule.toProtocol) :
+    {codec : Codec protocol U} (bias : Codec.PathBias protocol codec)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
+    (stmt : StmtIn) (proof : Proof U δ protocol) :
     IsChargeBound (nativeDirectDecide V codec stmt proof)
       (nativeWordCharge (ambient := ambient) bias) bias.total := by
   let charge : (unifSpec + (ambient + keyedChallengeSpec StmtIn
-      (saltedProtocol U δ schedule.toProtocol))).Domain → ℝ≥0 :=
+      (saltedProtocol U δ protocol))).Domain → ℝ≥0 :=
     Sum.elim (fun _ => 0) (Sum.elim (fun _ => 0) fun key => saltedNodeCharge bias key.2)
   unfold nativeDirectDecide saltedDirectDecide
   dsimp only
@@ -135,8 +134,8 @@ theorem isChargeBound_nativeDirectDecide {StmtOut : Type}
     · exact isChargeBound_query _ le_rfl
     · cases h
     · refine isChargeBound_simulateQ
-        (c := fun key : StmtIn × Vector U δ × ChallengeNode plainRoles schedule.toProtocol =>
-          bias.bound (schedule.challengePosition key.2.2))
+        (c := fun key : StmtIn × Vector U δ × ChallengeNode plainRoles protocol =>
+          bias.bound key.2.2)
         (fun _ => isChargeBound_query _ le_rfl) ?_
       exact (isChargeBound_map_iff' _ _).2 (isChargeBound_query _ le_rfl)
   · rw [← add_zero bias.total]
@@ -150,8 +149,8 @@ theorem isChargeBound_nativeDirectDecide {StmtOut : Type}
 omit [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
   [∀ n, SampleableType (Vector U n)] in
 /-- A bound on source word queries gives a charge bound at the maximum decoder bias. -/
-theorem isChargeBound_of_wordQueryBound {α : Type} {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec) (program : OracleComp (Words codec) α)
+theorem isChargeBound_of_wordQueryBound {α : Type} {codec : Codec protocol U}
+    (bias : Codec.PathBias protocol codec) (program : OracleComp (Words codec) α)
     (Q : ℕ) (hQ : program.IsQueryBoundP D2SQuery.queryCounts Q) :
     IsChargeBound program (nativeWordCharge (ambient := ambient) bias) (Q * bias.max) := by
   let scale : ℕ →+o ℝ≥0 :=
@@ -165,15 +164,13 @@ theorem isChargeBound_of_wordQueryBound {α : Type} {codec : Codec schedule.toPr
       rcases t with n | q | key
       · simp [nativeWordCharge, D2SQuery.queryCounts]
       · simp [nativeWordCharge, D2SQuery.queryCounts]
-      · simpa [nativeWordCharge, D2SQuery.queryCounts, Codec.PositionBias.max, hscale] using
-          (Finset.le_sup (f := bias.bound) (Finset.mem_univ
-            (schedule.challengePosition key.2.2)))
+      · simpa [nativeWordCharge, D2SQuery.queryCounts, hscale] using bias.bound_le_max key.2.2
   simpa only [map_zero, hscale, Nat.cast_zero, zero_mul] using h
 
 /-- Every source word request in the native adversary is charged at most the maximum bias. -/
 theorem isChargeBound_transformTotal {α : Type}
-    {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec)
+    {codec : Codec protocol U}
+    (bias : Codec.PathBias protocol codec)
     (program : OracleComp Public α) (Q : ℕ)
     (hQ : program.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q) :
     IsChargeBound (D2SQuery.transformTotal (δ := δ) codec program)
@@ -185,12 +182,12 @@ theorem isChargeBound_transformTotal {α : Type}
 
 /-- The source-query budget of the native adversary and the direct verifier. -/
 theorem isChargeBound_nativeWordDirectProgram {StmtOut : Type}
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
-    {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+    {codec : Codec protocol U}
+    (bias : Codec.PathBias protocol codec)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) (Q : ℕ)
     (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q) :
     IsChargeBound (nativeWordDirectProgram V codec adv)
@@ -229,13 +226,10 @@ def playNativeWordGame {α : Type} (codec : Codec protocol U)
   (simulateQ (cachedWordSourceImpl codec world sampler) program).run' (a, ∅)
 
 omit [SpongeSize U] [SpongeUnit U] in
-/-- The cached source charges only a fresh word lookup, by its verifier-message position. -/
+/-- The cached source charges only a fresh word lookup, by its verifier-message node. -/
 private theorem discreteTVDist_cachedWordSourceImpl_le [SampleableType U]
-    [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
-    [∀ node : ChallengeNode plainRoles schedule.toProtocol,
-      SampleableType (Move plainRoles (node.val.position schedule.toProtocol))]
-    {codec : Codec schedule.toProtocol U} (bias : Codec.PositionBias schedule codec)
+    [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
+    {codec : Codec protocol U} (bias : Codec.PathBias protocol codec)
     (world : StatefulOracle unifSpec ambient) (t : (Words codec).Domain)
     (s : world.State × (challengeWordSpec StmtIn U δ codec).QueryCache) :
     discreteTVDist ((cachedWordSourceImpl codec world (wordSampler codec) t).run s)
@@ -253,11 +247,8 @@ omit [SpongeSize U] [SpongeUnit U] in
 /-- The decoder-bias hop charges the native prefix. Postprocessing can keep its exact query log
 and use its final state and cache without making further calls to the swapped oracle. -/
 theorem discreteTVDist_nativeWordGameThen_word_challenge_le [SampleableType U]
-    [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
-    [∀ node : ChallengeNode plainRoles schedule.toProtocol,
-      SampleableType (Move plainRoles (node.val.position schedule.toProtocol))]
-    {α β : Type} {codec : Codec schedule.toProtocol U} (bias : Codec.PositionBias schedule codec)
+    [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
+    {α β : Type} {codec : Codec protocol U} (bias : Codec.PathBias protocol codec)
     (world : StatefulOracle unifSpec ambient) (pre : OracleComp (Words codec) α)
     (post : α → world.State → (challengeWordSpec StmtIn U δ codec).QueryCache → ProbComp β)
     {budget : ℝ≥0}
@@ -273,11 +264,8 @@ theorem discreteTVDist_nativeWordGameThen_word_challenge_le [SampleableType U]
 omit [SpongeSize U] [SpongeUnit U] in
 /-- Event probability transfer across the decoder-bias hop. -/
 theorem prEvent_nativeWordGameThen_word_le_challenge [SampleableType U]
-    [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
-    [∀ node : ChallengeNode plainRoles schedule.toProtocol,
-      SampleableType (Move plainRoles (node.val.position schedule.toProtocol))]
-    {α β : Type} {codec : Codec schedule.toProtocol U} (bias : Codec.PositionBias schedule codec)
+    [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
+    {α β : Type} {codec : Codec protocol U} (bias : Codec.PathBias protocol codec)
     (world : StatefulOracle unifSpec ambient) (pre : OracleComp (Words codec) α)
     (post : α → world.State → (challengeWordSpec StmtIn U δ codec).QueryCache → ProbComp β)
     {budget : ℝ≥0} (hprefix : IsChargeBound pre (nativeWordCharge (ambient := ambient) bias) budget)
@@ -294,17 +282,14 @@ theorem prEvent_nativeWordGameThen_word_le_challenge [SampleableType U]
 /-- The native D2S adversary and direct verifier pay the same decoder-bias allowance as the
 block-hybrid proof. -/
 theorem prEvent_nativeWordDirect_word_le_challenge [SampleableType U]
-    [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
-    [∀ node : ChallengeNode plainRoles schedule.toProtocol,
-      SampleableType (Move plainRoles (node.val.position schedule.toProtocol))]
+    [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
     {StmtOut : Type}
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
-    {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec) (world : StatefulOracle unifSpec ambient)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+    {codec : Codec protocol U}
+    (bias : Codec.PathBias protocol codec) (world : StatefulOracle unifSpec ambient)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) (Q : ℕ)
     (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q)
     (event : Option (StmtIn × StmtOut) → Prop) :

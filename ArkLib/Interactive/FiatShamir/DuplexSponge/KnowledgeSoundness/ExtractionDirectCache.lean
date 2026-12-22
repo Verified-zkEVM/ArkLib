@@ -16,10 +16,10 @@ ingredients for showing that, outside a collision, the verifier's sponge evaluat
 challenge words only at the *path keys*: the statement, the salt, and a challenge node of the
 proof path.
 
-* `StaticCodec.pathOps`, `StaticProtocol.pathNodes`: the unit-level operations of the verifier's
-  sponge run on a path, and the challenge nodes of a path.
-* `StaticCodec.exists_pathNode_of_mem_calls`: outside a collision, a squeeze key whose honest
-  input is a permutation call of the verifier's run is a key of a challenge node of the path.
+* `Codec.pathOps`, `pathNodes`: the unit-level operations of the verifier's sponge run on a path,
+  and the challenge nodes of a path.
+* `Codec.exists_pathNode_of_mem_calls`: outside a collision, a squeeze key whose honest input is
+  a permutation call of the verifier's run is a key of a challenge node of the path.
 -/
 
 @[expose] public section
@@ -30,140 +30,83 @@ open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
 variable {StmtIn U : Type}
 
-/-! ## Paths of a static protocol -/
-
-namespace StaticCodec
+/-! ## Paths of a protocol -/
 
 /-- The unit-level operations of the verifier's sponge run on a path: write the encoded
 messages and squeeze the challenges. -/
-def pathOps : (schedule : StaticProtocol) → StaticCodec U schedule →
-    Path schedule.toProtocol → List (SpongeOp U)
-  | .done, .done, _ => []
-  | .message _ tail, .message _ encode _ _ _ next, ⟨move, path⟩ =>
-      (encode move).toList.map .write ++ pathOps tail next path
-  | .challenge _ tail, .challenge size _ _ next, ⟨⟨⟩, path⟩ =>
-      List.replicate size .read ++ pathOps tail next path
+def Codec.pathOps : {protocol : ProtocolSpec} → Codec protocol U →
+    Path protocol → List (SpongeOp U)
+  | .pure _, _, _ => []
+  | .liftBind (.message _) _, codec, ⟨move, path⟩ =>
+      (codec.encode ⟨.inl (), rfl⟩ move).toList.map .write ++
+        Codec.pathOps (codec.child move) path
+  | .liftBind (.challenge _) _, codec, ⟨⟨⟩, path⟩ =>
+      List.replicate (codec.challengeSize ⟨.inl (), rfl⟩) .read ++
+        Codec.pathOps (codec.child ()) path
 
-end StaticCodec
+/-- The challenge nodes on a path of a protocol, in chronological order. -/
+def pathNodes : (protocol : ProtocolSpec) → Path protocol →
+    List (ChallengeNode plainRoles protocol)
+  | .pure _, _ => []
+  | .liftBind (.message _) rest, ⟨move, path⟩ =>
+      (pathNodes (rest move) path).map (ChallengeNode.child (roles := plainRoles) move)
+  | .liftBind (.challenge _) rest, ⟨⟨⟩, path⟩ =>
+      ⟨.inl (), rfl⟩ :: (pathNodes (rest ()) path).map
+        (ChallengeNode.child (roles := plainRoles) (next := rest) ())
 
-/-- The challenge nodes on a path of a static protocol. -/
-def StaticProtocol.pathNodes : (schedule : StaticProtocol) → Path schedule.toProtocol →
-    List (ChallengeNode plainRoles schedule.toProtocol)
-  | .done, _ => []
-  | .message _ tail, ⟨move, path⟩ =>
-      (tail.pathNodes path).map (ChallengeNode.child (roles := plainRoles) move)
-  | .challenge C tail, ⟨⟨⟩, path⟩ =>
-      ⟨.inl (), rfl⟩ :: (tail.pathNodes path).map (ChallengeNode.child (roles := plainRoles)
-        (a := PlainPos.challenge C) (next := fun _ => tail.toProtocol) ())
+namespace Codec
 
-namespace StaticCodec
-
-/-- Challenge nodes at the same position have the same encoded size. -/
-private theorem challengeSize_eq_of_challengePosition_eq :
-    ∀ (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-      (node₁ node₂ : ChallengeNode plainRoles schedule.toProtocol),
-      schedule.challengePosition node₁ = schedule.challengePosition node₂ →
-        (toCodec schedule sc).challengeSize node₁ = (toCodec schedule sc).challengeSize node₂
-  | .done, .done, node, _, _ => node.val.elim
-  | .message _ _, .message _ _ _ _ _ _, ⟨.inl (), h⟩, _, _ => nomatch h
-  | .message _ _, .message _ _ _ _ _ _, _, ⟨.inl (), h⟩, _ => nomatch h
-  | .message _ tail, .message _ _ _ _ _ next, ⟨.inr ⟨_, node₁⟩, h₁⟩, ⟨.inr ⟨_, node₂⟩, h₂⟩,
-      hposition =>
-      challengeSize_eq_of_challengePosition_eq tail next ⟨node₁, h₁⟩ ⟨node₂, h₂⟩ hposition
-  | .challenge _ _, .challenge _ _ _ _, ⟨.inl (), _⟩, ⟨.inl (), _⟩, _ => rfl
-  | .challenge _ _, .challenge _ _ _ _, ⟨.inl (), _⟩, ⟨.inr ⟨⟨⟩, _⟩, _⟩, hposition =>
-      absurd hposition.symm (Fin.succ_ne_zero _)
-  | .challenge _ _, .challenge _ _ _ _, ⟨.inr ⟨⟨⟩, _⟩, _⟩, ⟨.inl (), _⟩, hposition =>
-      absurd hposition (Fin.succ_ne_zero _)
-  | .challenge _ tail, .challenge _ _ _ next, ⟨.inr ⟨⟨⟩, node₁⟩, h₁⟩, ⟨.inr ⟨⟨⟩, node₂⟩, h₂⟩,
-      hposition =>
-      challengeSize_eq_of_challengePosition_eq tail next ⟨node₁, h₁⟩ ⟨node₂, h₂⟩
-        (Fin.succ_injective _ hposition)
-
-/-- Every challenge position of a static protocol is reached on every path: the path's node at
-the position of `node` is on the path, and the path's operations run through it and its squeeze. -/
-private theorem exists_pathNode_split :
-    ∀ (schedule : StaticProtocol) (sc : StaticCodec U schedule) (path : Path schedule.toProtocol)
-      (node : ChallengeNode plainRoles schedule.toProtocol),
-      ∃ node' ∈ schedule.pathNodes path,
-        schedule.challengePosition node' = schedule.challengePosition node ∧
-        ∃ rest, pathOps schedule sc path = opsToChallenge schedule sc node' ++
-          (List.replicate ((toCodec schedule sc).challengeSize node') .read ++ rest)
-  | .done, .done, _, node => node.val.elim
-  | .message _ _, .message _ _ _ _ _ _, _, ⟨.inl (), h⟩ => nomatch h
-  | .message _ tail, .message _ encode _ _ _ next, ⟨move, path⟩, ⟨.inr ⟨_, node⟩, h⟩ => by
-      obtain ⟨node', hmem, hposition, rest, hops⟩ := exists_pathNode_split tail next path ⟨node, h⟩
-      refine ⟨ChallengeNode.child (roles := plainRoles) move node', List.mem_map_of_mem hmem,
-        hposition, rest, ?_⟩
-      change (encode move).toList.map .write ++ pathOps tail next path =
-        ((encode move).toList.map .write ++ opsToChallenge tail next node') ++
-          (List.replicate ((toCodec tail next).challengeSize node') .read ++ rest)
-      rw [hops, List.append_assoc]
-  | .challenge _ tail, .challenge size _ _ next, ⟨⟨⟩, path⟩, ⟨.inl (), _⟩ =>
-      ⟨⟨.inl (), rfl⟩, List.mem_cons_self .., rfl, pathOps tail next path, rfl⟩
-  | .challenge C tail, .challenge size _ _ next, ⟨⟨⟩, path⟩, ⟨.inr ⟨⟨⟩, node⟩, h⟩ => by
-      obtain ⟨node', hmem, hposition, rest, hops⟩ := exists_pathNode_split tail next path ⟨node, h⟩
-      refine ⟨ChallengeNode.child (roles := plainRoles) (a := PlainPos.challenge C)
-        (next := fun _ => tail.toProtocol) () node',
-        List.mem_cons_of_mem _ (List.mem_map_of_mem hmem), congrArg Fin.succ hposition, rest, ?_⟩
-      change List.replicate size .read ++ pathOps tail next path =
-        (List.replicate size .read ++ opsToChallenge tail next node') ++
-          (List.replicate ((toCodec tail next).challengeSize node') .read ++ rest)
-      rw [hops, List.append_assoc]
-
-end StaticCodec
+end Codec
 
 /-- A completion that succeeds draws at every challenge node of the path. -/
 theorem isSome_of_completeWith_eq_some :
-    ∀ (schedule : StaticProtocol) (path : Path schedule.toProtocol)
-      (draw : (q : ChallengeNode plainRoles schedule.toProtocol) →
-        Option (challengeSpec plainRoles schedule.toProtocol q))
-      {view : TranscriptAt plainRoles schedule.toProtocol path},
-      completeWith schedule.toProtocol path draw = some view →
-        ∀ q ∈ schedule.pathNodes path, (draw q).isSome
-  | .done, _, _, _, _, q, hq => by simp [StaticProtocol.pathNodes] at hq
-  | .message X tail, ⟨move, path⟩, draw, _, h, q, hq => by
+    ∀ (protocol : ProtocolSpec) (path : Path protocol)
+      (draw : (q : ChallengeNode plainRoles protocol) →
+        Option (challengeSpec plainRoles protocol q))
+      {view : TranscriptAt plainRoles protocol path},
+      completeWith protocol path draw = some view →
+        ∀ q ∈ pathNodes protocol path, (draw q).isSome
+  | .pure _, _, _, _, _, q, hq => by simp [pathNodes] at hq
+  | .liftBind (.message X) rest, ⟨move, path⟩, draw, _, h, q, hq => by
       obtain ⟨tail', htail, -⟩ := Option.map_eq_some_iff.mp h
       obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hq
-      exact isSome_of_completeWith_eq_some tail path
-        (childDraw plainRoles (.message X) (fun _ => tail.toProtocol) draw move) htail q' hq'
-  | .challenge C tail, ⟨⟨⟩, path⟩, draw, _, h, q, hq => by
+      exact isSome_of_completeWith_eq_some (rest move) path
+        (childDraw plainRoles (.message X) rest draw move) htail q' hq'
+  | .liftBind (.challenge C) rest, ⟨⟨⟩, path⟩, draw, _, h, q, hq => by
       obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.mp h
       obtain ⟨tail', htail, -⟩ := Option.map_eq_some_iff.mp h
       rcases List.mem_cons.mp hq with rfl | hq
       · exact Option.isSome_iff_exists.mpr ⟨x, hx⟩
       · obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hq
-        exact isSome_of_completeWith_eq_some tail path
-          (childDraw plainRoles (.challenge C) (fun _ => tail.toProtocol) draw ()) htail q' hq'
+        exact isSome_of_completeWith_eq_some (rest ()) path
+          (childDraw plainRoles (.challenge C) rest draw ()) htail q' hq'
 
 /-- A completion depends only on the draws at the challenge nodes of the path. -/
 theorem completeWith_congr_pathNodes {m : Type → Type} [Monad m] :
-    ∀ (schedule : StaticProtocol) (path : Path schedule.toProtocol)
-      (draw draw' : (q : ChallengeNode plainRoles schedule.toProtocol) →
-        m (challengeSpec plainRoles schedule.toProtocol q)),
-      (∀ q ∈ schedule.pathNodes path, draw q = draw' q) →
-        completeWith schedule.toProtocol path draw = completeWith schedule.toProtocol path draw'
-  | .done, _, _, _, _ => rfl
-  | .message X tail, ⟨move, path⟩, draw, draw', h => by
-      change TranscriptAt.prepend (a := .message X) (rest := fun _ => tail.toProtocol) move <$>
-          completeWith tail.toProtocol path
-            (childDraw plainRoles (.message X) (fun _ => tail.toProtocol) draw move) =
-        TranscriptAt.prepend (a := .message X) (rest := fun _ => tail.toProtocol) move <$>
-          completeWith tail.toProtocol path
-            (childDraw plainRoles (.message X) (fun _ => tail.toProtocol) draw' move)
-      rw [completeWith_congr_pathNodes tail path
-        (childDraw plainRoles (.message X) (fun _ => tail.toProtocol) draw move)
-        (childDraw plainRoles (.message X) (fun _ => tail.toProtocol) draw' move)
+    ∀ (protocol : ProtocolSpec) (path : Path protocol)
+      (draw draw' : (q : ChallengeNode plainRoles protocol) →
+        m (challengeSpec plainRoles protocol q)),
+      (∀ q ∈ pathNodes protocol path, draw q = draw' q) →
+        completeWith protocol path draw = completeWith protocol path draw'
+  | .pure _, _, _, _, _ => rfl
+  | .liftBind (.message X) rest, ⟨move, path⟩, draw, draw', h => by
+      change TranscriptAt.prepend (a := .message X) (rest := rest) move <$>
+          completeWith (rest move) path (childDraw plainRoles (.message X) rest draw move) =
+        TranscriptAt.prepend (a := .message X) (rest := rest) move <$>
+          completeWith (rest move) path (childDraw plainRoles (.message X) rest draw' move)
+      rw [completeWith_congr_pathNodes (rest move) path
+        (childDraw plainRoles (.message X) rest draw move)
+        (childDraw plainRoles (.message X) rest draw' move)
         fun q hq => h _ (List.mem_map_of_mem hq)]
-  | .challenge C tail, ⟨⟨⟩, path⟩, draw, draw', h => by
-      change rootDraw plainRoles (.challenge C) (fun _ => tail.toProtocol) draw rfl >>= _ =
-        rootDraw plainRoles (.challenge C) (fun _ => tail.toProtocol) draw' rfl >>= _
-      rw [show rootDraw plainRoles (.challenge C) (fun _ => tail.toProtocol) draw rfl =
-          rootDraw plainRoles (.challenge C) (fun _ => tail.toProtocol) draw' rfl from
+  | .liftBind (.challenge C) rest, ⟨⟨⟩, path⟩, draw, draw', h => by
+      change rootDraw plainRoles (.challenge C) rest draw rfl >>= _ =
+        rootDraw plainRoles (.challenge C) rest draw' rfl >>= _
+      rw [show rootDraw plainRoles (.challenge C) rest draw rfl =
+          rootDraw plainRoles (.challenge C) rest draw' rfl from
         h _ (List.mem_cons_self ..),
-        completeWith_congr_pathNodes tail path
-          (childDraw plainRoles (.challenge C) (fun _ => tail.toProtocol) draw ())
-          (childDraw plainRoles (.challenge C) (fun _ => tail.toProtocol) draw' ())
+        completeWith_congr_pathNodes (rest ()) path
+          (childDraw plainRoles (.challenge C) rest draw ())
+          (childDraw plainRoles (.challenge C) rest draw' ())
           fun q hq => h _ (List.mem_cons_of_mem _ (List.mem_map_of_mem hq))]
 
 /-! ## Permutation calls of a run -/
@@ -337,64 +280,112 @@ section PathKeys
 
 variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
 
+omit [DecidableEq StmtIn] in
+/-- Lockstep structural induction along `protocol`: if a challenge key's permutation calls occur
+as a suffix ending at a recorded call of a path run, the key's node lies on the path. -/
+private theorem Codec.lockstep_pathOps_mem (impl : PartialSpongePermutation U) :
+    ∀ {protocol : ProtocolSpec} (codec : Codec protocol U) (path : Path protocol)
+      (node : ChallengeNode plainRoles protocol) (block : Nat)
+      {first second final₁ final₂ : CanonicalDuplexSponge U}
+      {pathMade nodeMade after : List (CanonicalSpongeState U)},
+      PendingAgree first second →
+      runSpongeOps impl first (codec.pathOps path) = some (pathMade, final₁) →
+      runSpongeOps impl second (codec.opsToChallenge node ++ List.replicate block .permute) =
+        some (nodeMade, final₂) →
+      pathMade = after ++ final₂.state :: nodeMade →
+      node ∈ pathNodes protocol path
+  | .pure _, _, _, node, _, _, _, _, _, _, _, _, _, _, _, _ => node.val.elim
+  | .liftBind (.message _) _, _, _, ⟨.inl (), h⟩, _, _, _, _, _, _, _, _, _, _, _, _ => nomatch h
+  | .liftBind (.message _) _, codec, ⟨m₁, p₁⟩, ⟨.inr ⟨m₂, n₂⟩, h₂⟩, block,
+      first, second, _, _, _, _, _, hagree, hpath, hnode, hsplit => by
+      simp only [Codec.pathOps, Codec.opsToChallenge, List.append_assoc] at hpath hnode
+      obtain ⟨wMade₁, mid₁, tMade₁, hw₁, hr₁, hm₁⟩ := runSpongeOps_append_eq_some hpath
+      obtain ⟨wMade₂, mid₂, tMade₂, hw₂, hr₂, hm₂⟩ := runSpongeOps_append_eq_some hnode
+      have hshape : ((codec.encode ⟨.inl (), rfl⟩ m₁).toList.map SpongeOp.write).map
+          SpongeOp.shape =
+          ((codec.encode ⟨.inl (), rfl⟩ m₂).toList.map SpongeOp.write).map SpongeOp.shape := by
+        simp only [SpongeOp.map_shape_write, Vector.length_toList]
+      obtain ⟨hwLen, -, -⟩ := runSpongeOps_cursors impl _ _ hagree.absorbPos hagree.squeezePos
+        hshape hw₁ hw₂
+      rw [hm₁, hm₂, ← List.cons_append, ← List.append_assoc] at hsplit
+      obtain ⟨htSplit, hwEq⟩ := List.append_inj' hsplit hwLen
+      subst hwEq
+      obtain ⟨hunits, hmid⟩ := runSpongeOps_write_eq_of_suffix impl
+        (codec.encode ⟨.inl (), rfl⟩ m₁).toList (codec.encode ⟨.inl (), rfl⟩ m₂).toList
+        hagree (by simp) hw₁ hw₂ hr₁ hr₂ (head?_reverse_append_of_split htSplit)
+      have hm : m₁ = m₂ := codec.encode_injective ⟨.inl (), rfl⟩ (Vector.toList_inj.mp hunits)
+      subst hm
+      have hmem := Codec.lockstep_pathOps_mem impl (codec.child m₁) p₁ ⟨n₂, h₂⟩ block hmid
+        hr₁ hr₂ htSplit
+      exact List.mem_map_of_mem hmem
+  | .liftBind (.challenge _) _, _, ⟨⟨⟩, _⟩, ⟨.inl (), _⟩, _, _, _, _, _, _, _, _, _, _, _, _ =>
+      List.mem_cons_self ..
+  | .liftBind (.challenge _) _, codec, ⟨⟨⟩, p₁⟩, ⟨.inr ⟨⟨⟩, n₂⟩, h₂⟩, block,
+      _, _, _, _, _, _, _, hagree, hpath, hnode, hsplit => by
+      simp only [Codec.pathOps, Codec.opsToChallenge, List.append_assoc] at hpath hnode
+      obtain ⟨rMade₁, mid₁, tMade₁, hr₁, hrest₁, hm₁⟩ := runSpongeOps_append_eq_some hpath
+      obtain ⟨rMade₂, mid₂, tMade₂, hr₂, hrest₂, hm₂⟩ := runSpongeOps_append_eq_some hnode
+      obtain ⟨hrLen, -, -⟩ := runSpongeOps_cursors impl _ _ hagree.absorbPos hagree.squeezePos
+        rfl hr₁ hr₂
+      rw [hm₁, hm₂, ← List.cons_append, ← List.append_assoc] at hsplit
+      obtain ⟨htSplit, hrEq⟩ := List.append_inj' hsplit hrLen
+      subst hrEq
+      have hmid := runSpongeOps_pendingAgree impl _ _ hagree rfl hr₁ hr₂
+      have hmem := Codec.lockstep_pathOps_mem impl (codec.child ()) p₁ ⟨n₂, h₂⟩ block hmid
+        hrest₁ hrest₂ htSplit
+      exact List.mem_cons_of_mem _ (List.mem_map_of_mem hmem)
+
 /-- Outside a collision, a squeeze key whose honest input is a permutation call of the verifier's
 run on a path is the key of a challenge node of the path, with the run's statement and salt. -/
-theorem StaticCodec.exists_pathNode_of_mem_calls {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
-    {table : SpongeTable StmtIn U} (hcf : table.CollisionFree) {stmt : StmtIn}
-    {salt : Vector U δ} {path : Path schedule.toProtocol} {capacity : Vector U (SpongeSize.C U)}
-    {made : List (CanonicalSpongeState U)} {final : CanonicalDuplexSponge U}
+theorem Codec.exists_pathNode_of_mem_calls {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) {table : SpongeTable StmtIn U} (hcf : table.CollisionFree)
+    {stmt : StmtIn} {salt : Vector U δ} {path : Path protocol}
+    {capacity : Vector U (SpongeSize.C U)} {made : List (CanonicalSpongeState U)}
+    {final : CanonicalDuplexSponge U}
     (hcap : table.hashLookup stmt = some capacity)
     (hrun : runSpongeOps table.partialPermutation (startSponge capacity)
-      (salt.toList.map .write ++ pathOps schedule sc path) = some (made, final))
-    {key : SqueezeKey StmtIn U δ schedule.toProtocol} {x : CanonicalSpongeState U}
+      (salt.toList.map .write ++ codec.pathOps path) = some (made, final))
+    {key : SqueezeKey StmtIn U δ protocol} {x : CanonicalSpongeState U}
     (hx : x ∈ made)
-    (hkey : honestSqueezeInput (toCodec schedule sc) table key = some x) :
-    ∃ node ∈ schedule.pathNodes path, key.wordKey = (stmt, salt, node) := by
+    (hkey : honestSqueezeInput codec table key = some x) :
+    ∃ node ∈ pathNodes protocol path, key.wordKey = (stmt, salt, node) := by
   obtain ⟨after, before, hmade⟩ := List.append_of_mem hx
   have hstart : ∀ c : Vector U (SpongeSize.C U), (startSponge c).state.capacitySegment = c :=
     fun c => CanonicalSpongeState.capacitySegment_startState c (SpongeSize.R_plus_C_eq_N U)
-  obtain ⟨hblock, capK, callsK, finalK, hcapK, hrunK, hfinalK⟩ :=
-    (honestSqueezeInput_eq_some_iff schedule sc table key x).mp hkey
+  obtain ⟨-, capK, callsK, finalK, hcapK, hrunK, hfinalK⟩ :=
+    (Codec.honestSqueezeInput_eq_some_iff codec table key x).mp hkey
   have hchainK : HonestSpongeChain table key.stmt (callsK ++ []) x.capacitySegment := by
     rw [← hfinalK]
     exact HonestSpongeChain.runSpongeOps _ (by rw [hstart]; exact .start hcapK) hrunK
   have hchainX : HonestSpongeChain table stmt (before ++ []) x.capacitySegment :=
     HonestSpongeChain.of_mem_runSpongeOps _ (by rw [hstart]; exact .start hcap) hrun after x
       before hmade
-  obtain ⟨-, hcalls⟩ := HonestSpongeChain.unique hcf hchainK hchainX
+  obtain ⟨hstmt, hcalls⟩ := HonestSpongeChain.unique hcf hchainK hchainX
   simp only [List.append_nil] at hcalls
-  obtain ⟨node', hmem, hposition, rest, hops⟩ := exists_pathNode_split schedule sc path key.node
-  have hsize := challengeSize_eq_of_challengePosition_eq schedule sc node' key.node hposition
-  rw [hops, ← List.append_assoc, ← List.append_assoc] at hrun
-  obtain ⟨m₁, _, restMade, hfirst, -, hmade₁⟩ := runSpongeOps_append_eq_some hrun
-  obtain ⟨m₂, reached, readMade, hfirst₂, hreads, hm₁⟩ := runSpongeOps_append_eq_some hfirst
-  obtain ⟨saltMade, _, nodeMade, hsalt, hnode, hm₂⟩ := runSpongeOps_append_eq_some hfirst₂
-  have hlast := runSpongeOps_opsToChallenge_squeezePos _ schedule sc true node' haligned
-    (fun _ => runSpongeOps_write_squeezePos _ _ hsalt (Or.inr rfl)) hnode
-  obtain ⟨calls', reached', before', hperm, hreadMade⟩ := runSpongeOps_reads_permutes _ key.block
-    _ (sponge' := reached) hlast rfl (by rw [hsize]; exact hblock) hreads
-  let pk : SqueezeKey StmtIn U δ schedule.toProtocol := ⟨stmt, salt, node', key.block⟩
-  have hrunP : runSpongeOps table.partialPermutation (startSponge capacity)
-      (opsToKey schedule sc pk) = some (calls' ++ (nodeMade ++ saltMade), reached') :=
-    runSpongeOps_append_of_eq_some (runSpongeOps_append_of_eq_some hsalt hnode) hperm
-  have hshape : (opsToKey schedule sc key).map SpongeOp.shape =
-      (opsToKey schedule sc pk).map SpongeOp.shape := by
-    simp only [opsToKey, List.map_append, SpongeOp.map_shape_write, Vector.length_toList, pk,
-      map_shape_opsToChallenge schedule sc key.node node' hposition.symm]
-  obtain ⟨hlen, -, -⟩ := runSpongeOps_cursors _ _ _ (first := startSponge capK)
-    (second := startSponge capacity) rfl rfl hshape hrunK hrunP
-  have hsplit : after ++ x :: before =
-      (restMade ++ before') ++ reached'.state :: (calls' ++ (nodeMade ++ saltMade)) := by
-    rw [← hmade, hmade₁, hm₁, hm₂, hreadMade]
+  subst hstmt
+  rw [hcap, Option.some.injEq] at hcapK
+  subst capK
+  obtain ⟨saltMade, mid, pathMade, hsalt, hpath, hm⟩ := runSpongeOps_append_eq_some hrun
+  unfold Codec.opsToKey at hrunK
+  rw [List.append_assoc] at hrunK
+  obtain ⟨saltMadeK, midK, nodeMadeK, hsaltK, hnodeK, hmK⟩ := runSpongeOps_append_eq_some hrunK
+  have hshape : (salt.toList.map SpongeOp.write).map SpongeOp.shape =
+      (key.salt.toList.map SpongeOp.write).map SpongeOp.shape := by
+    simp only [SpongeOp.map_shape_write, Vector.length_toList]
+  obtain ⟨hsLen, -, -⟩ := runSpongeOps_cursors table.partialPermutation _ _ rfl rfl hshape
+    hsalt hsaltK
+  have hsplit : pathMade ++ saltMade = (after ++ finalK.state :: nodeMadeK) ++ saltMadeK := by
+    rw [← hm, hmade, ← hcalls, hmK, hfinalK]
     simp
-  obtain ⟨-, htail⟩ := List.append_inj' hsplit (by simp [← hcalls, hlen])
-  obtain ⟨rfl, -⟩ := List.cons.inj htail
-  have hkeyP : honestSqueezeInput (toCodec schedule sc) table pk = some reached'.state :=
-    (honestSqueezeInput_eq_some_iff schedule sc table pk _).mpr
-      ⟨by rw [hsize]; exact hblock, capacity, _, reached', hcap, hrunP, rfl⟩
-  have hkk := honestSqueezeInput_injective schedule sc haligned hcf hkey hkeyP
-  exact ⟨node', hmem, by rw [hkk]; rfl⟩
+  obtain ⟨hpathSplit, hsEq⟩ := List.append_inj' hsplit hsLen
+  subst hsEq
+  obtain ⟨hsalts, hmid⟩ := runSpongeOps_write_eq_of_suffix table.partialPermutation
+    salt.toList key.salt.toList (PendingAgree.of_eq rfl) (by simp)
+    hsalt hsaltK hpath hnodeK (head?_reverse_append_of_split hpathSplit)
+  have hsaltEq : salt = key.salt := Vector.toList_inj.mp hsalts
+  have hmem := Codec.lockstep_pathOps_mem table.partialPermutation codec path key.node key.block
+    hmid hpath hnodeK hpathSplit
+  exact ⟨key.node, hmem, by rw [hsaltEq]; rfl⟩
 
 end PathKeys
 

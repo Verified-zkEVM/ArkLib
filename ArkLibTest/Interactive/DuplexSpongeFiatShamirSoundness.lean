@@ -39,53 +39,197 @@ private abbrev Word := Vector UInt8 2
 private abbrev zeroWord : Word := #v[0, 0]
 
 /-- One message byte, then one two-byte challenge. -/
-private def schedule : StaticProtocol := .message UInt8 (.challenge Word .done)
+private def protocol : ProtocolSpec :=
+  .liftBind (.message UInt8) fun _ =>
+    .liftBind (.challenge Word) fun _ => .pure ()
 
 /-- Encode the message as one unit and decode the challenge by the identity on two units. -/
-private def sc : StaticCodec UInt8 schedule :=
-  .message 1 (fun m => #v[m]) (fun word => some (word[0]'(by decide)))
-    (fun _ => rfl)
-    (fun {v _} h => by
-      ext i hi
+private def codec : Codec protocol UInt8 where
+  messageSize _ := 1
+  challengeSize _ := 2
+  encode := fun ⟨node, h⟩ m =>
+    match node with
+    | .inl _ => #v[m]
+    | .inr ⟨_, .inl _⟩ => nomatch h
+    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
+  parse := fun ⟨node, h⟩ word =>
+    match node with
+    | .inl _ => some (word[0]'(by decide))
+    | .inr ⟨_, .inl _⟩ => nomatch h
+    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
+  parse_encode := by
+    rintro ⟨node, h⟩ m
+    rcases node with _ | ⟨_, _ | ⟨⟨⟩, node⟩⟩
+    · rfl
+    · contradiction
+    · nomatch node
+  encode_of_parse_eq_some := by
+    rintro ⟨node, h⟩ word m hp
+    rcases node with _ | ⟨_, _ | ⟨⟨⟩, node⟩⟩
+    · ext i hi
       have : i = 0 := by omega
       subst this
-      simp [(Option.some.inj h).symm])
-    (.challenge 2 id Function.surjective_id .done)
+      simp [(Option.some.inj hp).symm]
+    · exact nomatch h
+    · exact nomatch node
+  decode := fun ⟨node, h⟩ v =>
+    match node with
+    | .inl _ => nomatch h
+    | .inr ⟨_, .inl _⟩ => v
+    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
+  decode_surjective := fun ⟨node, h⟩ =>
+    match node with
+    | .inl _ => nomatch h
+    | .inr ⟨_, .inl _⟩ => Function.surjective_id
+    | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
 
 /-- The challenge starts at a full squeeze cursor. -/
-private theorem aligned : sc.ChallengesAligned := ⟨rfl, trivial⟩
+private theorem aligned : codec.ChallengesAligned := fun _ => ⟨rfl, trivial⟩
+
+/-- Honest permutation budget of `codec`: `rateBlocks UInt8 1 + rateBlocks UInt8 2 = 2`. -/
+private theorem hasBudget : Codec.HasHonestBudget protocol codec 2 :=
+  ⟨by change rateBlocks UInt8 1 ≤ 2; decide,
+    fun _ => ⟨by change rateBlocks UInt8 2 ≤ 2 - rateBlocks UInt8 1; decide, trivial⟩⟩
 
 /-! `ChallengesAligned` also constrains the challenges after the first: a later challenge needs a
 message of positive size since the previous one. -/
 
 /-- A challenge after a message of positive size is aligned. -/
-example : (StaticCodec.challenge (U := UInt8) (tail := .message UInt8 (.challenge Word .done)) 2
-    id Function.surjective_id (.message 1 (fun m => #v[m])
-      (fun word => some (word[0]'(by decide))) (fun _ => rfl)
-      (fun {v _} h => by
-        ext i hi
-        have : i = 0 := by omega
-        subst this
-        simp [(Option.some.inj h).symm])
-      (.challenge 2 id Function.surjective_id .done))).ChallengesAligned :=
-  ⟨rfl, rfl, trivial⟩
+example : Codec.ChallengesAligned
+    (protocol := .liftBind (.challenge Word) fun _ =>
+      .liftBind (.message UInt8) fun _ =>
+        .liftBind (.challenge Word) fun _ => .pure ())
+    { messageSize := fun _ => 1
+      challengeSize := fun _ => 2
+      encode := fun ⟨node, h⟩ m =>
+        match node with
+        | .inl _ => nomatch h
+        | .inr ⟨⟨⟩, .inl _⟩ => #v[m]
+        | .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩ => nomatch h
+        | .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩ => nomatch n
+      parse := fun ⟨node, h⟩ w =>
+        match node with
+        | .inl _ => nomatch h
+        | .inr ⟨⟨⟩, .inl _⟩ => some (w[0]'(by decide))
+        | .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩ => nomatch h
+        | .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩ => nomatch n
+      parse_encode := by
+        rintro ⟨node, h⟩ m
+        rcases node with _ | ⟨⟨⟩, _ | ⟨_, _ | ⟨⟨⟩, n⟩⟩⟩
+        · contradiction
+        · rfl
+        · contradiction
+        · nomatch n
+      encode_of_parse_eq_some := by
+        rintro ⟨node, h⟩ w m hp
+        rcases node with _ | ⟨⟨⟩, _ | ⟨_, _ | ⟨⟨⟩, n⟩⟩⟩
+        · contradiction
+        · ext i hi
+          have : i = 0 := by change i < 1 at hi; omega
+          subst this
+          simp [(Option.some.inj hp).symm]
+        · contradiction
+        · nomatch n
+      decode := fun ⟨node, h⟩ v =>
+        match node with
+        | .inl _ => v
+        | .inr ⟨⟨⟩, .inl _⟩ => nomatch h
+        | .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩ => v
+        | .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩ => nomatch n
+      decode_surjective := fun ⟨node, h⟩ =>
+        match node with
+        | .inl _ => Function.surjective_id
+        | .inr ⟨⟨⟩, .inl _⟩ => nomatch h
+        | .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩ => Function.surjective_id
+        | .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩ => nomatch n } :=
+  ⟨rfl, fun _ => ⟨rfl, trivial⟩⟩
 
 /-- Two adjacent challenges are not aligned. -/
-example : ¬ (StaticCodec.challenge (U := UInt8) (tail := .challenge Word .done) 2 id
-    Function.surjective_id (.challenge 2 id Function.surjective_id .done)).ChallengesAligned :=
+example : ¬ Codec.ChallengesAligned
+    (protocol := .liftBind (.challenge Word) fun _ =>
+      .liftBind (.challenge Word) fun _ => .pure ())
+    { messageSize := fun _ => 0
+      challengeSize := fun _ => 2
+      encode := fun ⟨node, h⟩ =>
+        match node with
+        | .inl _ => nomatch h
+        | .inr ⟨⟨⟩, .inl _⟩ => nomatch h
+        | .inr ⟨⟨⟩, .inr ⟨⟨⟩, n⟩⟩ => nomatch n
+      parse := fun ⟨node, h⟩ =>
+        match node with
+        | .inl _ => nomatch h
+        | .inr ⟨⟨⟩, .inl _⟩ => nomatch h
+        | .inr ⟨⟨⟩, .inr ⟨⟨⟩, n⟩⟩ => nomatch n
+      parse_encode := by
+        rintro ⟨node, h⟩
+        rcases node with _ | ⟨⟨⟩, _ | ⟨⟨⟩, n⟩⟩
+        · contradiction
+        · contradiction
+        · nomatch n
+      encode_of_parse_eq_some := by
+        rintro ⟨node, h⟩
+        rcases node with _ | ⟨⟨⟩, _ | ⟨⟨⟩, n⟩⟩
+        · contradiction
+        · contradiction
+        · nomatch n
+      decode := fun ⟨node, _⟩ v =>
+        match node with
+        | .inl _ => v
+        | .inr ⟨⟨⟩, .inl _⟩ => v
+        | .inr ⟨⟨⟩, .inr ⟨⟨⟩, n⟩⟩ => nomatch n
+      decode_surjective := fun ⟨node, _⟩ =>
+        match node with
+        | .inl _ => Function.surjective_id
+        | .inr ⟨⟨⟩, .inl _⟩ => Function.surjective_id
+        | .inr ⟨⟨⟩, .inr ⟨⟨⟩, n⟩⟩ => nomatch n } :=
   fun h => Bool.false_ne_true h.2.1
 
 /-- A challenge after an empty message is not aligned. -/
-example : ¬ (StaticCodec.challenge (U := UInt8) (tail := .message Unit (.challenge Word .done)) 2
-    id Function.surjective_id (.message 0 (fun _ => #v[]) (fun _ => some ()) (fun _ => rfl)
-      (fun _ => by ext i hi; omega)
-      (.challenge 2 id Function.surjective_id .done))).ChallengesAligned :=
-  fun h => Bool.false_ne_true h.2.1
+example : ¬ Codec.ChallengesAligned
+    (protocol := .liftBind (.challenge Word) fun _ =>
+      .liftBind (.message Unit) fun _ =>
+        .liftBind (.challenge Word) fun _ => .pure ())
+    { messageSize := fun _ => 0
+      challengeSize := fun _ => 2
+      encode := fun _ _ => #v[]
+      parse := fun ⟨node, h⟩ _ =>
+        match node with
+        | .inl _ => nomatch h
+        | .inr ⟨⟨⟩, .inl _⟩ => some ()
+        | .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩ => nomatch h
+        | .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩ => nomatch n
+      parse_encode := by
+        rintro ⟨node, h⟩ _
+        rcases node with _ | ⟨⟨⟩, _ | ⟨_, _ | ⟨⟨⟩, n⟩⟩⟩
+        · contradiction
+        · rfl
+        · contradiction
+        · nomatch n
+      encode_of_parse_eq_some := by
+        rintro ⟨node, h⟩ w _ _
+        rcases node with _ | ⟨⟨⟩, _ | ⟨_, _ | ⟨⟨⟩, n⟩⟩⟩
+        · contradiction
+        · ext i hi; omega
+        · contradiction
+        · nomatch n
+      decode := fun ⟨node, h⟩ v =>
+        match node with
+        | .inl _ => v
+        | .inr ⟨⟨⟩, .inl _⟩ => nomatch h
+        | .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩ => v
+        | .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩ => nomatch n
+      decode_surjective := fun ⟨node, h⟩ =>
+        match node with
+        | .inl _ => Function.surjective_id
+        | .inr ⟨⟨⟩, .inl _⟩ => nomatch h
+        | .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩ => Function.surjective_id
+        | .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩ => nomatch n } :=
+  fun h => Bool.false_ne_true (h.2 ()).1
 
-private abbrev salted : ProtocolSpec := saltedProtocol UInt8 1 schedule.toProtocol
+private abbrev salted : ProtocolSpec := saltedProtocol UInt8 1 protocol
 
-private instance (c : ChallengeNode plainRoles schedule.toProtocol) :
-    SampleableType (challengeSpec plainRoles schedule.toProtocol c) :=
+private instance (c : ChallengeNode plainRoles protocol) :
+    SampleableType (challengeSpec plainRoles protocol c) :=
   match c with
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (SampleableType Word)
@@ -103,8 +247,7 @@ private noncomputable instance : DecidableEq (ChallengeNode plainRoles salted) :
   Classical.decEq _
 
 /-- Accept iff the message is a square root of the statement or the challenge is zero. -/
-private def verifier :
-    Interactive.Verifier ambient schedule.toProtocol UInt8 Unit where
+private def verifier : Interactive.Verifier ambient protocol UInt8 Unit where
   verify x tr :=
     let root : UInt8 := tr.1
     let challenge : Word := tr.2.1
@@ -151,22 +294,18 @@ The codec, the query count, the salted protocol and the salted verifier are comp
 
 /-- info: true -/
 #guard_msgs in
-#eval decide (sc.verifierQueryCount 1 = 4)
-/-- info: true -/
-#guard_msgs in
-#eval decide (sc.permutationQueryCount = 2)
+#eval decide (verifierQueryBound UInt8 1 2 = 4)
 
 /-- info: true -/
 #guard_msgs in
-#eval decide (((StaticCodec.toCodec schedule sc).encode ⟨.inl (), rfl⟩ (7 : UInt8)).toList = [7])
+#eval decide ((codec.encode ⟨.inl (), rfl⟩ (7 : UInt8)).toList = [7])
 /-- info: true -/
 #guard_msgs in
-#eval decide ((show Word from (StaticCodec.toCodec schedule sc).decode
-  ⟨.inr ⟨(7 : UInt8), .inl ()⟩, rfl⟩ #v[3, 5]) == #v[3, 5])
+#eval decide ((show Word from codec.decode ⟨.inr ⟨(7 : UInt8), .inl ()⟩, rfl⟩ #v[3, 5]) ==
+  #v[3, 5])
 /-- info: true -/
 #guard_msgs in
-#eval decide
-  ((StaticCodec.toCodec schedule sc).challengeSize ⟨.inr ⟨(7 : UInt8), .inl ()⟩, rfl⟩ = 2)
+#eval decide (codec.challengeSize ⟨.inr ⟨(7 : UInt8), .inl ()⟩, rfl⟩ = 2)
 
 /-- Run the salted verifier on the salt `9`, the message `root` and the challenge `c`. -/
 private def runSalted (x root : UInt8) (c : Word) : Option Unit :=
@@ -196,9 +335,9 @@ private def spongeImpl : QueryImpl (ambient + duplexSpongeOracle UInt8 UInt8) (S
 
 /-- Run the DSFS verifier on the statement `x`, the salt `9` and the message `root`. -/
 private def runDSFS (x root : UInt8) : Option Unit × Log :=
-  let tr : Transcript (ProtocolSpec.narg (DuplexSponge.Proof UInt8 1 schedule.toProtocol)) :=
+  let tr : Transcript (ProtocolSpec.narg (DuplexSponge.Proof UInt8 1 protocol)) :=
     ⟨(#v[9], ⟨root, (), ()⟩), ()⟩
-  let V := Verifier.duplexSpongeFiatShamir verifier (StaticCodec.toCodec schedule sc) 1
+  let V := Verifier.duplexSpongeFiatShamir verifier codec 1
   (simulateQ spongeImpl (V.verify x tr).run).run #[]
 
 -- The salt and the message share one rate block, and the challenge is squeezed from the next
@@ -209,7 +348,7 @@ private def runDSFS (x root : UInt8) : Option Unit × Log :=
 #eval decide ((runDSFS 4 2).2 == #["hash", "forward"])
 /-- info: true -/
 #guard_msgs in
-#eval decide ((runDSFS 4 2).2.size ≤ sc.verifierQueryCount 1)
+#eval decide ((runDSFS 4 2).2.size ≤ verifierQueryBound UInt8 1 2)
 /-- info: true -/
 #guard_msgs in
 #eval decide ((runDSFS 4 2).1 == some ())
@@ -318,34 +457,36 @@ private theorem salted_srSoundness (world : StatefulOracle unifSpec ambient) (Q 
 With one sponge query, the error is `2/65536` for the salted verifier, `(1 + 4)²/256` for a
 capacity collision, and zero for the decoder bias: `3201/32768` in total. -/
 
-private theorem decode_bijective (node : ChallengeNode plainRoles schedule.toProtocol) :
-    Function.Bijective ((StaticCodec.toCodec schedule sc).decode node) :=
+private theorem decode_bijective (node : ChallengeNode plainRoles protocol) :
+    Function.Bijective (codec.decode node) :=
   match node with
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => Function.bijective_id
   | ⟨.inr ⟨_, .inr ⟨_, node⟩⟩, _⟩ => nomatch node
 
 /-- The identity decoder has no bias. -/
-private noncomputable def bias : Codec.PositionBias schedule (StaticCodec.toCodec schedule sc) where
+private noncomputable def bias : Codec.PathBias protocol codec where
   bound _ := 0
+  allowances := [0]
+  covers _ := ⟨le_rfl, trivial⟩
   decode_isBiased node := by
     rw [discreteTVDist.eq_zero_of_evalDistEq
       (SampleableType.map_uniformSample_evalDistEq_of_bijective
-        (β := challengeSpec plainRoles schedule.toProtocol node) (decode_bijective node)).symm]
+        (β := challengeSpec plainRoles protocol node) (decode_bijective node)).symm]
     simp
 
-private theorem bias_max : bias.max = 0 := by simp [Codec.PositionBias.max, bias]
+private theorem bias_max : bias.max = 0 := by simp [Codec.PathBias.max, bias]
 
-private theorem bias_total : bias.total = 0 := by simp [Codec.PositionBias.total, bias]
+private theorem bias_total : bias.total = 0 := by simp [Codec.PathBias.total, bias]
 
 /-- The error of the fixture at one sponge query. -/
 private theorem error_eq :
     ((1 + 1 : ℕ) : ℝ≥0∞) * (1 / 65536) +
-        ((1 + sc.verifierQueryCount 1 : ℕ) : ℝ≥0∞) ^ 2 /
+        ((1 + verifierQueryBound UInt8 1 2 : ℕ) : ℝ≥0∞) ^ 2 /
           (Fintype.card UInt8 : ℝ≥0∞) ^ SpongeSize.C UInt8 +
         (1 : ℕ) * (bias.max : ℝ≥0∞) + (bias.total : ℝ≥0∞) =
       3201 / 32768 := by
-  have hL : sc.verifierQueryCount 1 = 4 := rfl
+  have hL : verifierQueryBound UInt8 1 2 = 4 := rfl
   have hC : SpongeSize.C UInt8 = 1 := rfl
   rw [hL, hC, card_UInt8, bias_max, bias_total]
   norm_num
@@ -356,12 +497,13 @@ private theorem error_eq :
 
 /-- DSFS soundness of the fixture at one sponge query, with error `3201/32768`. -/
 theorem soundness (world : StatefulOracle unifSpec ambient) :
-    (Verifier.duplexSpongeFiatShamir verifier (StaticCodec.toCodec schedule sc) 1).soundness
+    (Verifier.duplexSpongeFiatShamir verifier codec 1).soundness
       (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
       (publicQueryCounts (ι := PEmpty) (StmtIn := UInt8) (U := UInt8)) inputLanguage
       Set.univ 1 (3201 / 32768) := by
-  have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) schedule sc aligned bias 1
-    verifier world (fun _ => False) inputLanguage Set.univ 1 _ (salted_srSoundness world 1)
+  have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) protocol codec aligned
+    hasBudget bias 1 verifier world (fun _ => False) inputLanguage Set.univ 1 _
+    (salted_srSoundness world 1)
   rwa [error_eq] at h
 
 /-! ## Knowledge soundness
@@ -371,12 +513,12 @@ knowledge sound with error `1/65536` at the challenge, hence the salted verifier
 state-restoration knowledge sound with error `(Q + 1)/65536` for its completed-view extractor.
 With one sponge query, the DSFS extractor built from that extractor has error `3201/32768`. -/
 
-private noncomputable instance : DecidableEq (ChallengeNode plainRoles schedule.toProtocol) :=
+private noncomputable instance : DecidableEq (ChallengeNode plainRoles protocol) :=
   Classical.decEq _
 
 /-- The DSFS output decoder: the accepted unit statement has the unit witness. -/
 private abbrev decoder (_ : UInt8) : Extractor.OutputDecoder (roles := plainRoles)
-    (protocol := ProtocolSpec.narg (DuplexSponge.Proof UInt8 1 schedule.toProtocol))
+    (protocol := ProtocolSpec.narg (DuplexSponge.Proof UInt8 1 protocol))
     (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
     Unit Unit :=
   ⟨fun _ _ => some (), fun _ _ _ => some (), fun _ _ _ => ()⟩
@@ -488,15 +630,15 @@ private theorem salted_srKnowledgeSoundness (world : StatefulOracle unifSpec amb
 the completed-view extractor and error `3201/32768`. -/
 theorem knowledgeSoundness (world : StatefulOracle unifSpec ambient) :
     NARG.Verifier.knowledgeSoundnessWith
-      (Verifier.duplexSpongeFiatShamir verifier (StaticCodec.toCodec schedule sc) 1)
+      (Verifier.duplexSpongeFiatShamir verifier codec 1)
       (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
       (publicQueryCounts (ι := PEmpty) (StmtIn := UInt8) (U := UInt8)) input
       output 1 decoder
-      (d2sExtractor (StaticCodec.toCodec schedule sc) (srExtractor world).toNARG)
+      (d2sExtractor codec (srExtractor world).toNARG)
       (3201 / 32768) := by
   have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr (StmtIn := UInt8)
-    schedule sc aligned (fun ⟨.inr ⟨_, .inl _⟩, _⟩ => Nat.two_pos) bias 1 verifier world
-    (fun _ => False) input output decoder (srExtractor world) 1 _
+    protocol codec aligned (fun ⟨.inr ⟨_, .inl _⟩, _⟩ => Nat.two_pos) hasBudget bias 1 verifier
+    world (fun _ => False) input output decoder (srExtractor world) 1 _
     (salted_srKnowledgeSoundness world 1)
   rwa [error_eq] at h
 
@@ -510,8 +652,7 @@ private abbrev AmbientOracle := Unit →ₒ UInt8
 private abbrev ambientCountsAll : Unit → Prop := fun _ => True
 
 /-- Accept iff the challenge is zero, after querying `AmbientOracle`. -/
-private def ambientVerifier :
-    Interactive.Verifier AmbientOracle schedule.toProtocol UInt8 Unit where
+private def ambientVerifier : Interactive.Verifier AmbientOracle protocol UInt8 Unit where
   verify _ tr :=
     let challenge : Word := tr.2.1
     if challenge = zeroWord then do
@@ -599,12 +740,12 @@ private theorem ambient_srSoundness (world : StatefulOracle unifSpec AmbientOrac
 
 /-- Instantiate `Verifier.duplexSpongeFiatShamir_soundness` with non-trivial `ambientCounts`. -/
 theorem soundness_withAmbient (world : StatefulOracle unifSpec AmbientOracle) :
-    (Verifier.duplexSpongeFiatShamir ambientVerifier (StaticCodec.toCodec schedule sc) 1).soundness
+    (Verifier.duplexSpongeFiatShamir ambientVerifier codec 1).soundness
       (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
       (publicQueryCountsWith (ι := Unit) (StmtIn := UInt8) (U := UInt8) ambientCountsAll)
       (∅ : Set UInt8) Set.univ 1 (3201 / 32768) := by
-  have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) schedule sc aligned bias 1
-    ambientVerifier world ambientCountsAll (∅ : Set UInt8) Set.univ 1 _
+  have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) protocol codec aligned
+    hasBudget bias 1 ambientVerifier world ambientCountsAll (∅ : Set UInt8) Set.univ 1 _
     (ambient_srSoundness world 1)
   rwa [error_eq] at h
 
@@ -691,18 +832,667 @@ private theorem ambient_srKnowledgeSoundness (world : StatefulOracle unifSpec Am
 `ambientCounts`. -/
 theorem knowledgeSoundness_withAmbient (world : StatefulOracle unifSpec AmbientOracle) :
     NARG.Verifier.knowledgeSoundnessWith
-      (Verifier.duplexSpongeFiatShamir ambientVerifier (StaticCodec.toCodec schedule sc) 1)
+      (Verifier.duplexSpongeFiatShamir ambientVerifier codec 1)
       (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
       (publicQueryCountsWith (ι := Unit) (StmtIn := UInt8) (U := UInt8) ambientCountsAll)
       (∅ : Set (UInt8 × Unit)) output 1 decoder
-      (d2sExtractor (StaticCodec.toCodec schedule sc) (ambientSrExtractor world).toNARG)
+      (d2sExtractor codec (ambientSrExtractor world).toNARG)
       (3201 / 32768) := by
   have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr (StmtIn := UInt8)
-    schedule sc aligned (fun ⟨.inr ⟨_, .inl _⟩, _⟩ => Nat.two_pos) bias 1 ambientVerifier world
-    ambientCountsAll (∅ : Set (UInt8 × Unit)) output decoder (ambientSrExtractor world) 1 _
-    (ambient_srKnowledgeSoundness world 1)
+    protocol codec aligned (fun ⟨.inr ⟨_, .inl _⟩, _⟩ => Nat.two_pos) hasBudget bias 1
+    ambientVerifier world ambientCountsAll (∅ : Set (UInt8 × Unit)) output decoder
+    (ambientSrExtractor world) 1 _ (ambient_srKnowledgeSoundness world 1)
   rwa [error_eq] at h
 
 end AmbientCounting
+
+/-! ## Dependent branching-tree acceptance test
+
+Message 1 is a branch bit `b : Bool` encoded as one byte (`0` or `1`):
+* `b = false`: `P(1 byte) → V(2 bytes)` (depth 2 after `b`);
+* `b = true`: `P(2 bytes) → V(1 byte) → P(1 byte) → V(2 bytes)` (depth 4 after `b`).
+
+One `Codec`, one `Codec.PathBias`, and one `Codec.HasHonestBudget` cover both branches, proving
+DSFS soundness and knowledge soundness directly over the branching `ProtocolSpec` tree. -/
+
+section BranchingTree
+
+private abbrev Byte := Vector UInt8 1
+private abbrev zeroByte : Byte := #v[0]
+
+private def branchTail : Bool → ProtocolSpec
+  | false =>
+      .liftBind (.message UInt8) fun _ =>
+        .liftBind (.challenge Word) fun _ => .pure ()
+  | true =>
+      .liftBind (.message Word) fun _ =>
+        .liftBind (.challenge Byte) fun _ =>
+          .liftBind (.message UInt8) fun _ =>
+            .liftBind (.challenge Word) fun _ => .pure ()
+
+private def branchingProtocol : ProtocolSpec :=
+  .liftBind (.message Bool) branchTail
+
+private abbrev branchingSalted : ProtocolSpec := saltedProtocol UInt8 1 branchingProtocol
+
+private def branchCodec : (b : Bool) → Codec (branchTail b) UInt8
+  | false => codec
+  | true =>
+    { messageSize := fun
+        | ⟨.inl _, _⟩ => 2
+        | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩, _⟩ => 1
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩⟩, h⟩ => nomatch h
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩⟩, _⟩ => nomatch n
+      challengeSize := fun
+        | ⟨.inl _, h⟩ => nomatch h
+        | ⟨.inr ⟨_, .inl _⟩, _⟩ => 1
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩, h⟩ => nomatch h
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩⟩, _⟩ => 2
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩⟩, _⟩ => nomatch n
+      encode := fun
+        | ⟨.inl _, _⟩, m => m
+        | ⟨.inr ⟨_, .inl _⟩, h⟩, _ => nomatch h
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩, _⟩, m => #v[m]
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩⟩, h⟩, _ => nomatch h
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩⟩, _⟩, _ => nomatch n
+      parse := fun
+        | ⟨.inl _, _⟩, w => some w
+        | ⟨.inr ⟨_, .inl _⟩, h⟩, _ => nomatch h
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩, _⟩, w => some (w[0]'(Nat.zero_lt_one))
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩⟩, h⟩, _ => nomatch h
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩⟩, _⟩, _ => nomatch n
+      parse_encode := by
+        rintro ⟨node, h⟩ m
+        rcases node with _ | ⟨_, _ | ⟨⟨⟩, _ | ⟨_, _ | ⟨⟨⟩, n⟩⟩⟩⟩
+        · rfl
+        · contradiction
+        · rfl
+        · contradiction
+        · nomatch n
+      encode_of_parse_eq_some := by
+        rintro ⟨node, h⟩ w m hp
+        rcases node with _ | ⟨_, _ | ⟨⟨⟩, _ | ⟨_, _ | ⟨⟨⟩, n⟩⟩⟩⟩
+        · exact (Option.some.inj hp).symm
+        · contradiction
+        · ext i hi
+          have : i = 0 := by change i < 1 at hi; omega
+          subst this
+          simp [(Option.some.inj hp).symm]
+        · contradiction
+        · nomatch n
+      decode := fun
+        | ⟨.inl _, h⟩, _ => nomatch h
+        | ⟨.inr ⟨_, .inl _⟩, _⟩, v => v
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩, h⟩, _ => nomatch h
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩⟩, _⟩, v => v
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩⟩, _⟩, _ => nomatch n
+      decode_surjective := fun
+        | ⟨.inl _, h⟩ => nomatch h
+        | ⟨.inr ⟨_, .inl _⟩, _⟩ => Function.surjective_id
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩, h⟩ => nomatch h
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩⟩, _⟩ => Function.surjective_id
+        | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩⟩, _⟩ => nomatch n }
+
+private def branchingCodec : Codec branchingProtocol UInt8 where
+  messageSize
+    | ⟨.inl _, _⟩ => 1
+    | ⟨.inr ⟨b, n⟩, h⟩ => (branchCodec b).messageSize ⟨n, h⟩
+  challengeSize
+    | ⟨.inl _, h⟩ => nomatch h
+    | ⟨.inr ⟨b, n⟩, h⟩ => (branchCodec b).challengeSize ⟨n, h⟩
+  encode
+    | ⟨.inl _, _⟩, false => #v[0]
+    | ⟨.inl _, _⟩, true => #v[1]
+    | ⟨.inr ⟨b, n⟩, h⟩, m => (branchCodec b).encode ⟨n, h⟩ m
+  parse
+    | ⟨.inl _, _⟩, w =>
+        if w[0]'(Nat.zero_lt_one) == 0 then some false
+        else if w[0]'(Nat.zero_lt_one) == 1 then some true
+        else none
+    | ⟨.inr ⟨b, n⟩, h⟩, w => (branchCodec b).parse ⟨n, h⟩ w
+  parse_encode := by
+    rintro ⟨node, h⟩ m
+    rcases node with _ | ⟨b, n⟩
+    · cases m <;> rfl
+    · exact (branchCodec b).parse_encode ⟨n, h⟩ m
+  encode_of_parse_eq_some := by
+    rintro ⟨node, h⟩ w m hp
+    rcases node with _ | ⟨b, n⟩
+    · change (if w[0]'(Nat.zero_lt_one) == 0 then some false
+        else if w[0]'(Nat.zero_lt_one) == 1 then some true else none) = some m at hp
+      split_ifs at hp with h0 h1
+      · cases hp; ext i hi; have : i = 0 := by change i < 1 at hi; omega
+        subst this; exact congrArg UInt8.toNat (beq_iff_eq.mp h0).symm
+      · cases hp; ext i hi; have : i = 0 := by change i < 1 at hi; omega
+        subst this; exact congrArg UInt8.toNat (beq_iff_eq.mp h1).symm
+    · exact (branchCodec b).encode_of_parse_eq_some ⟨n, h⟩ w m hp
+  decode
+    | ⟨.inl _, h⟩, _ => nomatch h
+    | ⟨.inr ⟨b, n⟩, h⟩, v => (branchCodec b).decode ⟨n, h⟩ v
+  decode_surjective
+    | ⟨.inl _, h⟩ => nomatch h
+    | ⟨.inr ⟨b, n⟩, h⟩ => (branchCodec b).decode_surjective ⟨n, h⟩
+
+private theorem branching_aligned : branchingCodec.ChallengesAligned := by
+  rintro (_ | _)
+  · exact fun _ => ⟨rfl, trivial⟩
+  · exact fun _ => ⟨rfl, fun _ => ⟨rfl, trivial⟩⟩
+
+private theorem branching_pos (node : ChallengeNode plainRoles branchingProtocol) :
+    0 < branchingCodec.challengeSize node := by
+  rcases node with ⟨(_ | ⟨b, n⟩), h⟩
+  · contradiction
+  · cases b
+    · rcases n with _ | ⟨_, _ | ⟨⟨⟩, n⟩⟩
+      · contradiction
+      · exact Nat.two_pos
+      · nomatch n
+    · rcases n with _ | ⟨_, _ | ⟨⟨⟩, _ | ⟨_, _ | ⟨⟨⟩, n⟩⟩⟩⟩
+      · contradiction
+      · exact Nat.one_pos
+      · contradiction
+      · exact Nat.two_pos
+      · nomatch n
+
+private theorem branching_budget : Codec.HasHonestBudget branchingProtocol branchingCodec 5 :=
+  ⟨by change rateBlocks UInt8 1 ≤ 5; decide, fun b => by
+    cases b
+    · exact ⟨by change rateBlocks UInt8 1 ≤ 5 - rateBlocks UInt8 1; decide,
+        fun _ => ⟨by change rateBlocks UInt8 2 ≤ 5 - rateBlocks UInt8 1 - rateBlocks UInt8 1
+                     decide, trivial⟩⟩
+    · exact ⟨by change rateBlocks UInt8 2 ≤ 5 - rateBlocks UInt8 1; decide,
+        fun _ => ⟨by change rateBlocks UInt8 1 ≤ 5 - rateBlocks UInt8 1 - rateBlocks UInt8 2
+                     decide,
+          ⟨by change rateBlocks UInt8 1 ≤
+                5 - rateBlocks UInt8 1 - rateBlocks UInt8 2 - rateBlocks UInt8 1; decide,
+            fun _ => ⟨by
+              change rateBlocks UInt8 2 ≤ 5 - rateBlocks UInt8 1 - rateBlocks UInt8 2 -
+                rateBlocks UInt8 1 - rateBlocks UInt8 1
+              decide, trivial⟩⟩⟩⟩⟩
+
+private instance (c : ChallengeNode plainRoles branchingProtocol) :
+    SampleableType (challengeSpec plainRoles branchingProtocol c) :=
+  match c with
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨false, .inl _⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨false, .inr ⟨_, .inl _⟩⟩, _⟩ => inferInstanceAs (SampleableType Word)
+  | ⟨.inr ⟨false, .inr ⟨_, .inr ⟨_, n⟩⟩⟩, _⟩ => nomatch n
+  | ⟨.inr ⟨true, .inl _⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨true, .inr ⟨_, .inl _⟩⟩, _⟩ => inferInstanceAs (SampleableType Byte)
+  | ⟨.inr ⟨true, .inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨true, .inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩⟩⟩, _⟩ =>
+      inferInstanceAs (SampleableType Word)
+  | ⟨.inr ⟨true, .inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩⟩⟩, _⟩ => nomatch n
+
+private instance (c : ChallengeNode plainRoles branchingSalted) :
+    SampleableType (challengeSpec plainRoles branchingSalted c) :=
+  match c with
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inr ⟨false, .inl _⟩⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inr ⟨false, .inr ⟨_, .inl _⟩⟩⟩, _⟩ => inferInstanceAs (SampleableType Word)
+  | ⟨.inr ⟨_, .inr ⟨false, .inr ⟨_, .inr ⟨_, n⟩⟩⟩⟩, _⟩ => nomatch n
+  | ⟨.inr ⟨_, .inr ⟨true, .inl _⟩⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inr ⟨true, .inr ⟨_, .inl _⟩⟩⟩, _⟩ => inferInstanceAs (SampleableType Byte)
+  | ⟨.inr ⟨_, .inr ⟨true, .inr ⟨_, .inr ⟨⟨⟩, .inl _⟩⟩⟩⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inr ⟨true, .inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inl _⟩⟩⟩⟩⟩, _⟩ =>
+      inferInstanceAs (SampleableType Word)
+  | ⟨.inr ⟨_, .inr ⟨true, .inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, .inr ⟨⟨⟩, n⟩⟩⟩⟩⟩⟩, _⟩ => nomatch n
+
+private noncomputable instance : DecidableEq (ChallengeNode plainRoles branchingProtocol) :=
+  Classical.decEq _
+
+private noncomputable instance : DecidableEq (ChallengeNode plainRoles branchingSalted) :=
+  Classical.decEq _
+
+private theorem branching_decode_bijective (node : ChallengeNode plainRoles branchingProtocol) :
+    Function.Bijective (branchingCodec.decode node) := by
+  rcases node with ⟨node, h⟩
+  rcases node with _ | ⟨b, n⟩
+  · contradiction
+  · cases b
+    · rcases n with _ | ⟨_, _ | ⟨⟨⟩, n⟩⟩
+      · contradiction
+      · exact Function.bijective_id
+      · nomatch n
+    · rcases n with _ | ⟨_, _ | ⟨⟨⟩, _ | ⟨_, _ | ⟨⟨⟩, n⟩⟩⟩⟩
+      · contradiction
+      · exact Function.bijective_id
+      · contradiction
+      · exact Function.bijective_id
+      · nomatch n
+
+private noncomputable def branchingBias : Codec.PathBias branchingProtocol branchingCodec where
+  bound _ := 0
+  allowances := [0, 0]
+  covers b := by
+    cases b
+    · exact fun _ => ⟨le_rfl, trivial⟩
+    · exact fun _ => ⟨le_rfl, fun _ => ⟨le_rfl, trivial⟩⟩
+  decode_isBiased node := by
+    rw [discreteTVDist.eq_zero_of_evalDistEq
+      (SampleableType.map_uniformSample_evalDistEq_of_bijective
+        (β := challengeSpec plainRoles branchingProtocol node)
+        (branching_decode_bijective node)).symm]
+    simp
+
+private def branchingVerifier : Interactive.Verifier ambient branchingProtocol UInt8 Unit where
+  verify _ tr :=
+    match tr with
+    | ⟨false, _, c, _⟩ =>
+      let challenge : Word := c
+      if challenge = zeroWord then pure () else failure
+    | ⟨true, _, _, _, c, _⟩ =>
+      let challenge : Word := c
+      if challenge = zeroWord then pure () else failure
+
+private abbrev branchingSaltedVerifier := prependSaltVerifier (U := UInt8) branchingVerifier 1
+
+private theorem sampleAt_false_word (salt : Vector UInt8 1) (m : UInt8) (h) :
+    sampleAt plainRoles (challengeQueryImpl plainRoles branchingSalted)
+      (.down salt (.down false (.down m (.root _)))) h = ($ᵗ Word : ProbComp Word) :=
+  LawfulFunctor.id_map _
+
+private theorem sampleAt_true_word (salt : Vector UInt8 1) (m₁ : Word)
+    (c₁ : PlainPoly.B (PlainPos.challenge Byte)) (m₂ : UInt8) (h) :
+    sampleAt plainRoles (challengeQueryImpl plainRoles branchingSalted)
+      (.down salt (.down true (.down m₁ (.down c₁ (.down m₂ (.root _)))))) h =
+      ($ᵗ Word : ProbComp Word) :=
+  LawfulFunctor.id_map _
+
+private def branchingPred : ∀ {t : ProtocolSpec},
+    (pathPrefix : Cursor.Spine branchingSalted t) →
+    PartialTranscriptAt plainRoles pathPrefix → Prop
+  | _, .down _ (.down false (.down _ (.down _ _))), history =>
+    (history.2.2.2.1.1 : Word) = zeroWord
+  | _, .down _ (.down true (.down _ (.down _ (.down _ (.down _ _))))), history =>
+    (history.2.2.2.2.2.1.1 : Word) = zeroWord
+  | _, _, _ => False
+
+private def branchingState {σ : Type} (impl : QueryImpl ambient (StateT σ ProbComp)) :
+    StateFunction plainRoles branchingSalted UInt8 (∅ : Set UInt8)
+      (fun stmt tr => branchingSaltedVerifier.validAcceptance impl stmt tr
+        (Set.univ : Set Unit)) where
+  toFun {_} pathPrefix history _ := branchingPred pathPrefix history
+  emptyTranscript _ h := h
+  proverMove pathPrefix history _ howner hnot m := by
+    cases pathPrefix with
+    | root => exact hnot
+    | down _ tail =>
+      cases tail with
+      | root => cases m <;> exact hnot
+      | down b tail =>
+        cases b with
+        | false =>
+          cases tail with
+          | root => exact hnot
+          | down _ tail =>
+            cases tail with
+            | root => exact nomatch howner
+            | down _ tail => cases tail
+        | true =>
+          cases tail with
+          | root => exact hnot
+          | down _ tail =>
+            cases tail with
+            | root => exact nomatch howner
+            | down _ tail =>
+              cases tail with
+              | root => exact hnot
+              | down _ tail =>
+                cases tail with
+                | root => exact nomatch howner
+                | down _ tail => cases tail
+  fullTranscript pathPrefix history _ hnot := by
+    cases pathPrefix with
+    | down _ tail =>
+      cases tail with
+      | down b tail =>
+        cases b with
+        | false =>
+          cases tail with
+          | down _ tail =>
+            cases tail with
+            | down _ tail =>
+              cases tail
+              intro h
+              rcases history with ⟨⟨s, hs⟩, ⟨b, hb⟩, ⟨m, hm⟩, ⟨c, hc⟩, ⟨⟩⟩
+              cases b
+              · cases hs; cases hb; cases hm; cases hc
+                change branchingSaltedVerifier.validAcceptance impl _ ⟨s, false, m, c, ()⟩ _ at h
+                simp only [Verifier.validAcceptance, branchingSaltedVerifier, prependSaltVerifier,
+                  branchingVerifier] at h
+                split at h <;> first | exact hnot (by assumption) | simp at h
+              · cases hb
+        | true =>
+          cases tail with
+          | down _ tail =>
+            cases tail with
+            | down _ tail =>
+              cases tail with
+              | down _ tail =>
+                cases tail with
+                | down _ tail =>
+                  cases tail
+                  intro h
+                  rcases history with ⟨⟨s, hs⟩, ⟨b, hb⟩, ⟨m₁, hm₁⟩, ⟨c₁, hc₁⟩, ⟨m₂, hm₂⟩,
+                    ⟨c₂, hc₂⟩, ⟨⟩⟩
+                  cases b
+                  · cases hb
+                  · cases hs; cases hb; cases hm₁; cases hc₁; cases hm₂; cases hc₂
+                    change branchingSaltedVerifier.validAcceptance impl _
+                      ⟨s, true, m₁, c₁, m₂, c₂, ()⟩ _ at h
+                    simp only [Verifier.validAcceptance, branchingSaltedVerifier,
+                      prependSaltVerifier, branchingVerifier] at h
+                    split at h <;> first | exact hnot (by assumption) | simp at h
+
+private noncomputable def branchingStepErr : ChallengeNode plainRoles branchingSalted → ℝ≥0∞
+  | ⟨.inr ⟨_, .inr ⟨true, .inr ⟨_, .inl _⟩⟩⟩, _⟩ => 0
+  | _ => 1 / 65536
+
+private theorem branchingStepErr_le (c : ChallengeNode plainRoles branchingSalted) :
+    branchingStepErr c ≤ 1 / 65536 := by
+  unfold branchingStepErr
+  split <;> simp
+
+private theorem branchingStepErr_sum_le (path : Path branchingSalted) :
+    ∑ c ∈ challengeNodesOn plainRoles branchingSalted path, branchingStepErr c ≤ 1 / 65536 := by
+  obtain ⟨s, b, rest⟩ := path
+  cases b with
+  | false =>
+    obtain ⟨m, c, ⟨⟩⟩ := rest
+    change ∑ x ∈ challengeNodesOn plainRoles
+        (.liftBind (.message (Vector UInt8 1)) fun _ =>
+          .liftBind (.message Bool) branchTail)
+        ⟨s, ⟨false, ⟨m, ⟨c, ()⟩⟩⟩⟩, branchingStepErr x ≤ (1 / 65536 : ℝ≥0∞)
+    simp only [challengeNodesOn, branchTail, owner, plainRoles]
+    erw [Finset.sum_map, Finset.sum_map, Finset.sum_map, Finset.sum_cons, Finset.sum_map,
+      Finset.sum_empty]
+    simp only [add_zero, branchingStepErr]
+    exact le_rfl
+  | true =>
+    obtain ⟨m₁, c₁, m₂, c₂, ⟨⟩⟩ := rest
+    change ∑ x ∈ challengeNodesOn plainRoles
+        (.liftBind (.message (Vector UInt8 1)) fun _ =>
+          .liftBind (.message Bool) branchTail)
+        ⟨s, ⟨true, ⟨m₁, ⟨c₁, ⟨m₂, ⟨c₂, ()⟩⟩⟩⟩⟩⟩, branchingStepErr x ≤ (1 / 65536 : ℝ≥0∞)
+    simp only [challengeNodesOn, branchTail, owner, plainRoles]
+    erw [Finset.sum_map, Finset.sum_map, Finset.sum_map, Finset.sum_cons, Finset.sum_map,
+      Finset.sum_map, Finset.sum_cons, Finset.sum_map, Finset.sum_empty]
+    simp only [add_zero, branchingStepErr]
+    exact (zero_add (1 / 65536 : ℝ≥0∞)).le
+
+private theorem branchingError_le (Q : ℕ) :
+    Q * (⨆ c, branchingStepErr c) +
+      ⨆ path, ∑ c ∈ challengeNodesOn plainRoles branchingSalted path, branchingStepErr c ≤
+      (Q + 1 : ℕ) * (1 / 65536) := by
+  rw [Nat.cast_add, add_mul, Nat.cast_one, one_mul]
+  exact add_le_add (mul_le_mul_right (iSup_le branchingStepErr_le) _)
+    (iSup_le branchingStepErr_sum_le)
+
+private theorem branching_rbrSoundness {σ : Type} [Nonempty σ]
+    (impl : QueryImpl ambient (StateT σ ProbComp)) :
+    branchingSaltedVerifier.rbrSoundness impl (∅ : Set UInt8) (Set.univ : Set Unit)
+      branchingStepErr := by
+  refine ⟨branchingState impl, ?_⟩
+  intro _ _ _ _ pathPrefix h _
+  cases pathPrefix with
+  | root => exact nomatch h
+  | down _ tail =>
+    cases tail with
+    | root => exact nomatch h
+    | down b tail =>
+      cases b with
+      | false =>
+        cases tail with
+        | root => exact nomatch h
+        | down _ tail =>
+          cases tail with
+          | root =>
+            rw [sampleAt_false_word]
+            exact (prEvent_mono _ _ (fun c : Word => c = zeroWord) (fun _ hc => hc.2)).trans
+              (by rw [SampleableType.prEvent_uniformSample_eq_singleton, card_Word]
+                  norm_num [branchingStepErr, spineChallenge, spineNode]
+                  rfl)
+          | down _ tail => cases tail
+      | true =>
+        cases tail with
+        | root => exact nomatch h
+        | down _ tail =>
+          cases tail with
+          | root =>
+            exact le_trans (prEvent_mono _ _ (fun _ => False) (fun _ hc => hc.2))
+              (by simp [branchingStepErr])
+          | down _ tail =>
+            cases tail with
+            | root => exact nomatch h
+            | down _ tail =>
+              cases tail with
+              | root =>
+                rw [sampleAt_true_word]
+                exact (prEvent_mono _ _ (fun c : Word => c = zeroWord) (fun _ hc => hc.2)).trans
+                  (by rw [SampleableType.prEvent_uniformSample_eq_singleton, card_Word]
+                      norm_num [branchingStepErr, spineChallenge, spineNode]
+                      rfl)
+              | down _ tail => cases tail
+
+private theorem branching_srSoundness (world : StatefulOracle unifSpec ambient) (Q : ℕ) :
+    branchingSaltedVerifier.srSoundness world fsKeyedCounts (∅ : Set UInt8) Set.univ Q
+      ((Q + 1 : ℕ) * (1 / 65536)) := by
+  obtain ⟨st, _⟩ := OracleComp.support_nonempty world.init
+  let : Nonempty world.State := ⟨st⟩
+  exact branchingSaltedVerifier.srSoundness_mono world fsKeyedCounts
+    (Verifier.srSoundness_of_rbrSoundness (branching_rbrSoundness world.impl) (fun _ => trivial))
+    le_rfl (branchingError_le Q)
+
+private theorem branching_bias_max : branchingBias.max = 0 := by
+  simp [Codec.PathBias.max, branchingBias]
+
+private theorem branching_bias_total : branchingBias.total = 0 := by
+  simp [Codec.PathBias.total, branchingBias]
+
+private theorem branching_error_eq :
+    ((1 + 1 : ℕ) : ℝ≥0∞) * (1 / 65536) +
+        ((1 + verifierQueryBound UInt8 1 5 : ℕ) : ℝ≥0∞) ^ 2 /
+          (Fintype.card UInt8 : ℝ≥0∞) ^ SpongeSize.C UInt8 +
+        (1 : ℕ) * (branchingBias.max : ℝ≥0∞) + (branchingBias.total : ℝ≥0∞) =
+      8193 / 32768 := by
+  have hL : verifierQueryBound UInt8 1 5 = 7 := rfl
+  have hC : SpongeSize.C UInt8 = 1 := rfl
+  rw [hL, hC, card_UInt8, branching_bias_max, branching_bias_total]
+  norm_num
+  rw [← ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness),
+    ENNReal.toReal_add (by finiteness) (by finiteness)]
+  simp only [ENNReal.toReal_mul, ENNReal.toReal_div]
+  norm_num
+
+/-- Dependent branching-tree DSFS soundness with one `Codec`, one `Codec.PathBias`, and one
+`Codec.HasHonestBudget`. -/
+theorem branching_soundness (world : StatefulOracle unifSpec ambient) :
+    (Verifier.duplexSpongeFiatShamir branchingVerifier branchingCodec 1).soundness
+      (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
+      (publicQueryCounts (ι := PEmpty) (StmtIn := UInt8) (U := UInt8))
+      (∅ : Set UInt8) Set.univ 1 (8193 / 32768) := by
+  have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) branchingProtocol
+    branchingCodec branching_aligned branching_budget branchingBias 1 branchingVerifier world
+    (fun _ => False) (∅ : Set UInt8) Set.univ 1 _ (branching_srSoundness world 1)
+  rwa [branching_error_eq] at h
+
+private abbrev branchingDecoder (_ : UInt8) : Extractor.OutputDecoder (roles := plainRoles)
+    (protocol := ProtocolSpec.narg (DuplexSponge.Proof UInt8 1 branchingProtocol))
+    (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) Unit Unit :=
+  ⟨fun _ _ => some (), fun _ _ _ => some (), fun _ _ _ => ()⟩
+
+private def branchingKnowledge {σ : Type} (impl : QueryImpl ambient (StateT σ ProbComp)) :
+    KnowledgeStateFunction plainRoles branchingSalted UInt8 (fun _ _ => Unit)
+      (fun _ => Unit) (fun x w => (x, w) ∈ (∅ : Set (UInt8 × Unit)))
+      (fun x tr _ => branchingSaltedVerifier.validAcceptance impl x tr Set.univ) where
+  Witness _ {_} _ _ := Unit
+  toFun _ {_} pathPrefix history _ := branchingPred pathPrefix history
+  extractRoot _ _ := some ()
+  extractStep _ {_ _} _ _ _ _ := ()
+  extractLeaf _ _ _ _ := ()
+  emptyTranscript _ _ h := False.elim h
+  proverMove pathPrefix _ _ howner m _ hw := by
+    cases pathPrefix with
+    | root => exact hw
+    | down _ tail =>
+      cases tail with
+      | root => cases m <;> exact hw
+      | down b tail =>
+        cases b with
+        | false =>
+          cases tail with
+          | root => exact hw
+          | down _ tail =>
+            cases tail with
+            | root => exact nomatch howner
+            | down _ tail => cases tail
+        | true =>
+          cases tail with
+          | root => exact hw
+          | down _ tail =>
+            cases tail with
+            | root => exact nomatch howner
+            | down _ tail =>
+              cases tail with
+              | root => exact hw
+              | down _ tail =>
+                cases tail with
+                | root => exact nomatch howner
+                | down _ tail => cases tail
+  fullTranscript pathPrefix history _ _ hvalid := by
+    cases pathPrefix with
+    | down _ tail =>
+      cases tail with
+      | down b tail =>
+        cases b with
+        | false =>
+          cases tail with
+          | down _ tail =>
+            cases tail with
+            | down _ tail =>
+              cases tail
+              rcases history with ⟨⟨s, hs⟩, ⟨b, hb⟩, ⟨m, hm⟩, ⟨c, hc⟩, ⟨⟩⟩
+              cases b
+              · cases hs; cases hb; cases hm; cases hc
+                change branchingSaltedVerifier.validAcceptance impl _
+                  ⟨s, false, m, c, ()⟩ _ at hvalid
+                simp only [Verifier.validAcceptance, branchingSaltedVerifier, prependSaltVerifier,
+                  branchingVerifier] at hvalid
+                split at hvalid <;> first | assumption | simp at hvalid
+              · cases hb
+        | true =>
+          cases tail with
+          | down _ tail =>
+            cases tail with
+            | down _ tail =>
+              cases tail with
+              | down _ tail =>
+                cases tail with
+                | down _ tail =>
+                  cases tail
+                  rcases history with ⟨⟨s, hs⟩, ⟨b, hb⟩, ⟨m₁, hm₁⟩, ⟨c₁, hc₁⟩, ⟨m₂, hm₂⟩,
+                    ⟨c₂, hc₂⟩, ⟨⟩⟩
+                  cases b
+                  · cases hb
+                  · cases hs; cases hb; cases hm₁; cases hc₁; cases hm₂; cases hc₂
+                    change branchingSaltedVerifier.validAcceptance impl _
+                      ⟨s, true, m₁, c₁, m₂, c₂, ()⟩ _ at hvalid
+                    simp only [Verifier.validAcceptance, branchingSaltedVerifier,
+                      prependSaltVerifier, branchingVerifier] at hvalid
+                    split at hvalid <;> first | assumption | simp at hvalid
+
+private theorem branching_knowledge_bounded {σ : Type}
+    (impl : QueryImpl ambient (StateT σ ProbComp)) :
+    (branchingKnowledge impl).LocallyBounded (challengeQueryImpl plainRoles branchingSalted)
+      branchingStepErr := by
+  intro _ _ _ pathPrefix h _
+  cases pathPrefix with
+  | root => exact nomatch h
+  | down _ tail =>
+    cases tail with
+    | root => exact nomatch h
+    | down b tail =>
+      cases b with
+      | false =>
+        cases tail with
+        | root => exact nomatch h
+        | down _ tail =>
+          cases tail with
+          | root =>
+            erw [prefixSampleAt_ofNodes]
+            rw [sampleAt_false_word]
+            exact (prEvent_mono _ _ (fun c : Word => c = zeroWord)
+              (fun _ ⟨_, _, hafter⟩ => hafter)).trans
+              (by rw [SampleableType.prEvent_uniformSample_eq_singleton, card_Word]
+                  norm_num [PrefixError.ofNodes, branchingStepErr, spineChallenge, spineNode]
+                  rfl)
+          | down _ tail => cases tail
+      | true =>
+        cases tail with
+        | root => exact nomatch h
+        | down _ tail =>
+          cases tail with
+          | root =>
+            erw [prefixSampleAt_ofNodes]
+            exact le_trans (prEvent_mono _ _ (fun _ => False) (fun _ ⟨_, _, hafter⟩ => hafter))
+              (by simp [PrefixError.ofNodes, branchingStepErr])
+          | down _ tail =>
+            cases tail with
+            | root => exact nomatch h
+            | down _ tail =>
+              cases tail with
+              | root =>
+                erw [prefixSampleAt_ofNodes]
+                rw [sampleAt_true_word]
+                exact (prEvent_mono _ _ (fun c : Word => c = zeroWord)
+              (fun _ ⟨_, _, hafter⟩ => hafter)).trans
+                  (by rw [SampleableType.prEvent_uniformSample_eq_singleton, card_Word]
+                      norm_num [PrefixError.ofNodes, branchingStepErr, spineChallenge, spineNode]
+                      rfl)
+              | down _ tail => cases tail
+
+private noncomputable abbrev branchingSrExtractor (world : StatefulOracle unifSpec ambient) :=
+  (branchingKnowledge world.impl).srExtractor (ambient := ambient)
+    (WitOut := fun _ path => saltedFamily (fun _ => Unit) ⟨path, ()⟩) fun _ _ _ => some ()
+
+private theorem branching_srKnowledgeSoundness (world : StatefulOracle unifSpec ambient) (Q : ℕ) :
+    branchingSaltedVerifier.srKnowledgeSoundnessWith world fsKeyedCounts
+      (∅ : Set (UInt8 × Unit)) output
+      (FiatShamir.srClaim fun x => saltedDecoder (branchingDecoder x))
+      (FiatShamir.srWitness fun x => saltedDecoder (branchingDecoder x))
+      (FiatShamir.srReadOut fun x => saltedDecoder (branchingDecoder x))
+      (branchingSrExtractor world) Q ((Q + 1 : ℕ) * (1 / 65536)) :=
+  branchingSaltedVerifier.srKnowledgeSoundnessWith_mono world fsKeyedCounts
+    (Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+      (relOut := fun _ _ _ _ => True) (branchingKnowledge world.impl)
+      (branching_knowledge_bounded world.impl) _ (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩)
+      (fun _ => trivial) Q)
+    le_rfl (branchingError_le Q)
+
+/-- Dependent branching-tree DSFS knowledge soundness with one `Codec`, one `Codec.PathBias`,
+and one `Codec.HasHonestBudget`. -/
+theorem branching_knowledgeSoundness (world : StatefulOracle unifSpec ambient) :
+    NARG.Verifier.knowledgeSoundnessWith
+      (Verifier.duplexSpongeFiatShamir branchingVerifier branchingCodec 1)
+      (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
+      (publicQueryCounts (ι := PEmpty) (StmtIn := UInt8) (U := UInt8))
+      (∅ : Set (UInt8 × Unit)) output 1 branchingDecoder
+      (d2sExtractor branchingCodec (branchingSrExtractor world).toNARG)
+      (8193 / 32768) := by
+  have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr (StmtIn := UInt8)
+    branchingProtocol branchingCodec branching_aligned branching_pos branching_budget
+    branchingBias 1 branchingVerifier world (fun _ => False) (∅ : Set (UInt8 × Unit)) output
+    branchingDecoder (branchingSrExtractor world) 1 _ (branching_srKnowledgeSoundness world 1)
+  rwa [branching_error_eq] at h
+
+-- Runtime check of the branching verifier query bound `1 + rateBlocks 1 + 5 = 7`.
+/-- info: true -/
+#guard_msgs in
+#eval decide (verifierQueryBound UInt8 1 5 = 7)
+
+end BranchingTree
 
 end Interactive.Tests.DuplexSpongeFiatShamirSoundness

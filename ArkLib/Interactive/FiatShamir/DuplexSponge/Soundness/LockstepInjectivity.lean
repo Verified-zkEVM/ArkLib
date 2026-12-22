@@ -95,7 +95,7 @@ structure PendingAgree (first second : CanonicalDuplexSponge U) : Prop where
     first.state[index] = second.state[index]
   settled : (first.squeezePos : ℕ) ≠ SpongeSize.R U → first.state = second.state
 
-private theorem PendingAgree.of_eq {first second : CanonicalDuplexSponge U} (h : first = second) :
+theorem PendingAgree.of_eq {first second : CanonicalDuplexSponge U} (h : first = second) :
     PendingAgree first second := by
   subst h
   exact ⟨rfl, rfl, fun _ _ _ => rfl, fun _ => rfl⟩
@@ -165,7 +165,7 @@ private theorem spongeOpStep_pendingAgree (impl : PartialSpongePermutation U)
     exact PendingAgree.of_eq rfl
 
 /-- Lockstep runs with the same shapes and identical permutation inputs preserve `PendingAgree`. -/
-private theorem runSpongeOps_pendingAgree (impl : PartialSpongePermutation U) :
+theorem runSpongeOps_pendingAgree (impl : PartialSpongePermutation U) :
     ∀ (ops₁ ops₂ : List (SpongeOp U)) {first second final₁ final₂ : CanonicalDuplexSponge U}
       {made : List (CanonicalSpongeState U)},
       PendingAgree first second → ops₁.map SpongeOp.shape = ops₂.map SpongeOp.shape →
@@ -187,46 +187,65 @@ private theorem runSpongeOps_pendingAgree (impl : PartialSpongePermutation U) :
       exact runSpongeOps_pendingAgree impl ops₁ ops₂
         (spongeOpStep_pendingAgree impl hagree hshape.1 hstep₁ hstep₂) hshape.2 hrun₁ hrun₂
 
-/-- Writes of the same length whose suffixes record the same permutation inputs and final state
-must have written the exact same units, leaving the intermediate sponges in `PendingAgree`. -/
-private theorem runSpongeOps_write_eq_of_suffix (impl : PartialSpongePermutation U) :
+/-- Helper: replacing a suffix with `after ++ final₂.state :: tailMade₂` preserves the first
+permutation input (or final state if no calls were recorded). -/
+theorem head?_reverse_append_of_split {α : Type} {tailMade₁ tailMade₂ after : List α}
+    {final₁ final₂ : α} (hsplit : tailMade₁ = after ++ final₂ :: tailMade₂) :
+    (tailMade₁.reverse ++ [final₁]).head? = (tailMade₂.reverse ++ [final₂]).head? := by
+  rw [hsplit, List.reverse_append, List.reverse_cons]
+  cases tailMade₂.reverse <;> simp
+
+/-- Writes of the same length whose continuations share their first permutation input (or final
+state when no further permutation call is made) must have written the exact same units, leaving
+the intermediate sponges in `PendingAgree`. -/
+theorem runSpongeOps_write_eq_of_suffix (impl : PartialSpongePermutation U) :
     ∀ (units₁ units₂ : List U) {first second mid₁ mid₂ final₁ final₂ : CanonicalDuplexSponge U}
-      {writeMade restMade : List (CanonicalSpongeState U)} {rest₁ rest₂ : List (SpongeOp U)},
+      {writeMade tailMade₁ tailMade₂ : List (CanonicalSpongeState U)}
+      {rest₁ rest₂ : List (SpongeOp U)},
       PendingAgree first second →
       units₁.length = units₂.length →
       runSpongeOps impl first (units₁.map .write) = some (writeMade, mid₁) →
       runSpongeOps impl second (units₂.map .write) = some (writeMade, mid₂) →
-      runSpongeOps impl mid₁ rest₁ = some (restMade, final₁) →
-      runSpongeOps impl mid₂ rest₂ = some (restMade, final₂) →
-      final₁.state = final₂.state →
+      runSpongeOps impl mid₁ rest₁ = some (tailMade₁, final₁) →
+      runSpongeOps impl mid₂ rest₂ = some (tailMade₂, final₂) →
+      (tailMade₁.reverse ++ [final₁.state]).head? = (tailMade₂.reverse ++ [final₂.state]).head? →
       units₁ = units₂ ∧ PendingAgree mid₁ mid₂
-  | [], [], _, _, _, _, _, _, _, _, _, _, hagree, _, h₁, h₂, _, _, _ => by
+  | [], [], _, _, _, _, _, _, _, _, _, _, _, hagree, _, h₁, h₂, _, _, _ => by
       cases h₁; cases h₂; exact ⟨rfl, hagree⟩
-  | [], _ :: _, _, _, _, _, _, _, _, _, _, _, _, hlen, _, _, _, _, _ => by simp at hlen
-  | _ :: _, [], _, _, _, _, _, _, _, _, _, _, _, hlen, _, _, _, _, _ => by simp at hlen
+  | [], _ :: _, _, _, _, _, _, _, _, _, _, _, _, _, hlen, _, _, _, _, _ => by simp at hlen
+  | _ :: _, [], _, _, _, _, _, _, _, _, _, _, _, _, hlen, _, _, _, _, _ => by simp at hlen
   | u₁ :: us₁, u₂ :: us₂, first, second, mid₁, mid₂, final₁, final₂,
-      writeMade, restMade, rest₁, rest₂, hagree, hlen, hw₁, hw₂, hr₁, hr₂, hfinal => by
+      writeMade, tailMade₁, tailMade₂, rest₁, rest₂,
+      hagree, hlen, hw₁, hw₂, hr₁, hr₂, hhead => by
       simp only [List.map_cons] at hw₁ hw₂
-      obtain ⟨stepMade₁, n₁, tailMade₁, hstep₁, hrun₁, hmade₁⟩ := runSpongeOps_cons_eq_some hw₁
-      obtain ⟨stepMade₂, n₂, tailMade₂, hstep₂, hrun₂, hmade₂⟩ := runSpongeOps_cons_eq_some hw₂
+      obtain ⟨stepMade₁, n₁, wTail₁, hstep₁, hrun₁, hmade₁⟩ := runSpongeOps_cons_eq_some hw₁
+      obtain ⟨stepMade₂, n₂, wTail₂, hstep₂, hrun₂, hmade₂⟩ := runSpongeOps_cons_eq_some hw₂
       obtain ⟨hstepLen, -, -⟩ := spongeOpStep_cursors impl hagree.absorbPos hagree.squeezePos
         (op₁ := .write u₁) (op₂ := .write u₂) rfl hstep₁ hstep₂
-      obtain ⟨htail, hstepEq⟩ := List.append_inj' (hmade₁.symm.trans hmade₂) hstepLen
-      subst htail hstepEq
+      obtain ⟨hwTail, hstepEq⟩ := List.append_inj' (hmade₁.symm.trans hmade₂) hstepLen
+      subst hwTail hstepEq
       have hagree' := spongeOpStep_pendingAgree impl hagree
         (op₁ := .write u₁) (op₂ := .write u₂) rfl hstep₁ hstep₂
       have hsuf₁ : runSpongeOps impl n₁ (us₁.map .write ++ rest₁) =
-          some (restMade ++ tailMade₁, final₁) := by
+          some (tailMade₁ ++ wTail₁, final₁) := by
         rw [runSpongeOps_append, hrun₁, Option.bind_some, hr₁, Option.map_some]
       have hsuf₂ : runSpongeOps impl n₂ (us₂.map .write ++ rest₂) =
-          some (restMade ++ tailMade₁, final₂) := by
+          some (tailMade₂ ++ wTail₁, final₂) := by
         rw [runSpongeOps_append, hrun₂, Option.bind_some, hr₂, Option.map_some]
-      have hne : (restMade ++ tailMade₁).reverse ++ [final₁.state] ≠ [] := by simp
-      let head := ((restMade ++ tailMade₁).reverse ++ [final₁.state]).head hne
-      have hhead₁ : ((restMade ++ tailMade₁).reverse ++ [final₁.state]).head? = some head :=
+      have hne : (tailMade₂ ++ wTail₁).reverse ++ [final₂.state] ≠ [] := by simp
+      let head := ((tailMade₂ ++ wTail₁).reverse ++ [final₂.state]).head hne
+      have hhead₂ : ((tailMade₂ ++ wTail₁).reverse ++ [final₂.state]).head? = some head :=
         List.head?_eq_some_head hne
-      have hhead₂ : ((restMade ++ tailMade₁).reverse ++ [final₂.state]).head? = some head := by
-        rwa [← hfinal]
+      have hhead₁ : ((tailMade₁ ++ wTail₁).reverse ++ [final₁.state]).head? = some head := by
+        rw [List.reverse_append, List.append_assoc]
+        rw [List.reverse_append, List.append_assoc] at hhead₂
+        cases hw : wTail₁.reverse with
+        | nil =>
+          simp only [hw, List.nil_append] at hhead₂ ⊢
+          exact hhead.trans hhead₂
+        | cons y ys =>
+          simp only [hw, List.cons_append, List.head?_cons] at hhead₂ ⊢
+          exact hhead₂
       have hu : u₁ = u₂ := by
         have habs := hagree.absorbPos
         by_cases hfull : (first.absorbPos : Nat) = SpongeSize.R U
@@ -270,7 +289,7 @@ private theorem runSpongeOps_write_eq_of_suffix (impl : PartialSpongePermutation
           simp only [← habs, Vector.getElem_set_self] at hp₁ hp₂
           exact hp₁.symm.trans hp₂
       obtain ⟨hus, hmid⟩ := runSpongeOps_write_eq_of_suffix impl us₁ us₂ hagree'
-        (by simpa using hlen) hrun₁ hrun₂ hr₁ hr₂ hfinal
+        (by simpa using hlen) hrun₁ hrun₂ hr₁ hr₂ hhead
       exact ⟨by rw [hu, hus], hmid⟩
 
 /-- Lockstep structural induction along `protocol`: given aligned challenges and identical
@@ -312,7 +331,7 @@ theorem Codec.lockstep_opsToKey (impl : PartialSpongePermutation U) :
       subst hrestEq hwEq
       obtain ⟨hunits, hmid⟩ := runSpongeOps_write_eq_of_suffix impl
         (codec.encode ⟨.inl (), rfl⟩ m₁).toList (codec.encode ⟨.inl (), rfl⟩ m₂).toList
-        hagree (by simp) hw₁ hw₂ hr₁ hr₂ hfinal
+        hagree (by simp) hw₁ hw₂ hr₁ hr₂ (by rw [hfinal])
       have hm : m₁ = m₂ := codec.encode_injective ⟨.inl (), rfl⟩ (Vector.toList_inj.mp hunits)
       subst hm
       have hfresh' :
@@ -410,7 +429,7 @@ theorem Codec.honestSqueezeInput_injective [DecidableEq StmtIn] [DecidableEq U] 
   subst hrestEq hsaltEq
   obtain ⟨hsaltList, hmid⟩ := runSpongeOps_write_eq_of_suffix _
     key₁.salt.toList key₂.salt.toList (PendingAgree.of_eq rfl) (by simp)
-    hsalt₁ hsalt₂ hrest₁ hrest₂ hfinal.symm
+    hsalt₁ hsalt₂ hrest₁ hrest₂ (by rw [hfinal])
   have hsalt := Vector.toList_inj.mp hsaltList
   obtain ⟨hnode, hblock⟩ := Codec.lockstep_opsToKey _ codec true key₁.node key₂.node
     key₁.block key₂.block haligned

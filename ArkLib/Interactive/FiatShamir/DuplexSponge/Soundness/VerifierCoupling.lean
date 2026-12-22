@@ -974,52 +974,6 @@ theorem Codec.cached_word_of_squeeze_of_rates {δ : Nat} {protocol : ProtocolSpe
   cases hc'
   exact heq.symm
 
-/-- Static wrapper forwarding to `Codec.cached_word_of_squeeze_of_rates`. -/
-theorem cached_word_of_squeeze_of_rates {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
-    {table : SpongeTable StmtIn U}
-    {cache : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache}
-    (hrates : CacheRatesAgree (StaticCodec.toCodec schedule sc) table cache)
-    {stmt : StmtIn} {salt : Vector U δ} {capacity : Vector U (SpongeSize.C U)}
-    {made₀ : List (CanonicalSpongeState U)} {sponge : CanonicalDuplexSponge U}
-    (hcap : table.hashLookup stmt = some capacity)
-    (hsalt : runSpongeOps table.partialPermutation (startSponge capacity)
-      (salt.toList.map .write) = some (made₀, sponge))
-    (node : ChallengeNode plainRoles schedule.toProtocol) {made : List (CanonicalSpongeState U)}
-    {reached : CanonicalDuplexSponge U}
-    (hops : runSpongeOps table.partialPermutation sponge
-      (StaticCodec.opsToChallenge schedule sc node) = some (made, reached))
-    {encoded : Vector U ((StaticCodec.toCodec schedule sc).challengeSize node)}
-    {next : CanonicalDuplexSponge U}
-    (hsq : simulateQ table.partialPermutation
-      (reached.squeeze ((StaticCodec.toCodec schedule sc).challengeSize node)) =
-        some (encoded, next))
-    (hpos : 0 < (StaticCodec.toCodec schedule sc).challengeSize node) :
-    ∃ c, cache (stmt, salt, node) = some c ∧ answerWord c = encoded := by
-  have hops' : runSpongeOps table.partialPermutation sponge
-      (Codec.opsToChallenge (StaticCodec.toCodec schedule sc) node) = some (made, reached) := by
-    have hopsEq : ∀ (s : StaticProtocol) (c : StaticCodec U s)
-        (n : ChallengeNode plainRoles s.toProtocol),
-        StaticCodec.opsToChallenge s c n = Codec.opsToChallenge (StaticCodec.toCodec s c) n := by
-      intro s c n
-      induction s with
-      | done => exact n.val.elim
-      | message _ tail ih =>
-        cases c with
-        | message _ _ _ _ _ next =>
-          rcases n with ⟨⟨⟩ | ⟨m, n'⟩, h⟩
-          · exact nomatch h
-          · exact congrArg (_ ++ ·) (ih next ⟨n', h⟩)
-      | challenge _ tail ih =>
-        cases c with
-        | challenge _ _ _ next =>
-          rcases n with ⟨⟨⟩ | ⟨⟨⟩, n'⟩, h⟩
-          · rfl
-          · exact congrArg (_ ++ ·) (ih next ⟨n', h⟩)
-    rwa [← hopsEq schedule sc node]
-  exact Codec.cached_word_of_squeeze_of_rates (StaticCodec.toCodec schedule sc)
-    (StaticCodec.toCodec_challengesAligned haligned) hrates hcap hsalt node hops' hsq hpos
-
 /-- An aligned, nonempty verifier-message path replayed against the sponge table has the same
 view as completing the path from the cached verifier messages, when their words satisfy the
 rate-agreement invariant. -/
@@ -1043,25 +997,6 @@ theorem Codec.completeWith_of_cacheRatesAgree {δ : Nat} {protocol : ProtocolSpe
   rw [hreply]
   change some reply.1 = some (codec.decode node encoded)
   exact congrArg some ((hdecode _ reply hreply).symm.trans (congrArg (codec.decode node) hword))
-
-/-- Static wrapper forwarding to `Codec.completeWith_of_cacheRatesAgree`. -/
-theorem completeWith_of_cacheRatesAgree {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
-    (hpos : ∀ node, 0 < (StaticCodec.toCodec schedule sc).challengeSize node)
-    (table : SpongeTable StmtIn U)
-    (cache : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache)
-    (hrates : CacheRatesAgree (StaticCodec.toCodec schedule sc) table cache)
-    (hdecode : CacheDecodes (StaticCodec.toCodec schedule sc) cache)
-    (stmt : StmtIn) (salt : Vector U δ) (path : Path schedule.toProtocol)
-    {view : TranscriptAt plainRoles schedule.toProtocol path} {final : CanonicalDuplexSponge U}
-    (h : simulateQ (spongeTableImpl table)
-      (completeFromStart schedule.toProtocol (StaticCodec.toCodec schedule sc) stmt salt path) =
-        some (view, final)) :
-    completeWith schedule.toProtocol path (fun node => (cache (stmt, salt, node)).map Prod.fst) =
-      some view :=
-  Codec.completeWith_of_cacheRatesAgree (StaticCodec.toCodec schedule sc)
-    (StaticCodec.toCodec_challengesAligned haligned) hpos table cache hrates hdecode stmt salt
-    path h
 
 omit [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] in
 /-- A word view replayed from a cache completes the path with the cached challenges of the
@@ -1136,24 +1071,6 @@ theorem Codec.verifierView_eq_of_cacheRatesAgree {δ : Nat} {protocol : Protocol
       simp only [draw, hc, he']
   exact Option.some.inj (hsponge.symm.trans hword)
 
-/-- Static wrapper forwarding to `Codec.verifierView_eq_of_cacheRatesAgree`. -/
-theorem verifierView_eq_of_cacheRatesAgree {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
-    {table : SpongeTable StmtIn U}
-    {cache completed : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache}
-    (hrates : CacheRatesAgree (StaticCodec.toCodec schedule sc) table cache)
-    (hle : cache ≤ completed) (hdec : CacheDecodes (StaticCodec.toCodec schedule sc) completed)
-    (stmt : StmtIn) (proof : Proof U δ schedule.toProtocol)
-    {vD vW : TranscriptAt plainRoles schedule.toProtocol proof.2} {final : CanonicalDuplexSponge U}
-    (hD : simulateQ (spongeTableImpl table)
-      (completeFromStart schedule.toProtocol (StaticCodec.toCodec schedule sc)
-        stmt proof.1 proof.2) = some (vD, final))
-    (hW : simulateQ completed.toPartialImpl
-      (wordViewProgram (StaticCodec.toCodec schedule sc) stmt proof) = some vW) :
-    vD = vW :=
-  Codec.verifierView_eq_of_cacheRatesAgree (StaticCodec.toCodec schedule sc)
-    (StaticCodec.toCodec_challengesAligned haligned) hrates hle hdec stmt proof hD hW
-
 end Replay
 
 /-! ## The coupling and the replacement bound -/
@@ -1203,26 +1120,6 @@ theorem Codec.spongeView_eq_wordView {ι : Type} {ambient : OracleSpec ι} {δ :
   intro key input output hinput hout
   exact (hinv.programmed hcf _ (hinv.covered hcf key input output hinput hout)).2
 
-/-- Static wrapper forwarding to `Codec.spongeView_eq_wordView`. -/
-theorem spongeView_eq_wordView {ι : Type} {ambient : OracleSpec ι} {δ : Nat}
-    [∀ n, SampleableType (Vector U n)] (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    (haligned : sc.ChallengesAligned) (world : StatefulOracle unifSpec ambient)
-    (sampler : QueryImpl (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)) ProbComp)
-    (hsampler : ∀ key, ∀ v ∈ support (sampler key),
-      (StaticCodec.toCodec schedule sc).decode key.2.2 v.2 = v.1)
-    (s : world.State × WordState StmtIn U δ (StaticCodec.toCodec schedule sc)) (stmt : StmtIn)
-    (proof : Proof U δ schedule.toProtocol)
-    (hs : WordInvariant (StaticCodec.toCodec schedule sc) s.2) :
-    ∀ z ∈ support ((simulateQ (wordGameImpl (StaticCodec.toCodec schedule sc) world.impl sampler)
-        (do
-          let vD ← spongeView (StaticCodec.toCodec schedule sc) stmt proof
-          let vW ← wordView (StaticCodec.toCodec schedule sc) stmt proof
-          pure (vD, vW))).run s),
-      z.2.2.1.table.CollisionFree → z.1.1 = z.1.2 :=
-  Codec.spongeView_eq_wordView (StaticCodec.toCodec schedule sc)
-    (StaticCodec.toCodec_challengesAligned haligned) world sampler hsampler s stmt proof hs
-
 omit [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] in
 /-- The uniform word sampler returns the decoding of its word. -/
 theorem wordSampler_decodes {δ : Nat} {protocol : ProtocolSpec}
@@ -1260,31 +1157,6 @@ theorem Codec.prEvent_wordGame_le_direct_of_aligned {ι : Type} {ambient : Oracl
     (wordInvariant_word hsampler)
     (fun s stmt proof hs => Codec.spongeView_eq_wordView codec haligned world sampler hsampler s
       stmt proof hs)
-
-/-- Static wrapper forwarding to `Codec.prEvent_wordGame_le_direct_of_aligned`. -/
-theorem prEvent_wordGame_le_direct_of_aligned {ι : Type} {ambient : OracleSpec ι} {δ : Nat}
-    [∀ n, SampleableType (Vector U n)] {StmtOut : Type} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule)
-    [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
-    (haligned : sc.ChallengesAligned) (world : StatefulOracle unifSpec ambient)
-    (sampler : QueryImpl (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)) ProbComp)
-    (hsampler : ∀ key, ∀ v ∈ support (sampler key),
-      (StaticCodec.toCodec schedule sc).decode key.2.2 v.2 = v.1)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut)
-    (event : Option (StmtIn × StmtOut) → Prop) :
-    Pr{let z ← playWordGame (StaticCodec.toCodec schedule sc) world sampler
-            (liftPublic (dsfsSoundnessCore V (StaticCodec.toCodec schedule sc) adv))}[
-        event z.1 ∨ ¬ z.2.1.table.CollisionFree] ≤
-      Pr{let z ← playWordGame (StaticCodec.toCodec schedule sc) world sampler
-            (liftPublic (dsfsSoundnessCore V (StaticCodec.toCodec schedule sc) adv))}[
-        ¬ z.2.1.table.CollisionFree] +
-      Pr{let z ← playWordGame (StaticCodec.toCodec schedule sc) world sampler
-            (wordDirectProgram V (StaticCodec.toCodec schedule sc) adv)}[event z.1] :=
-  Codec.prEvent_wordGame_le_direct_of_aligned (StaticCodec.toCodec schedule sc)
-    (StaticCodec.toCodec_challengesAligned haligned) world sampler hsampler V adv event
 
 end Coupling
 

@@ -104,21 +104,21 @@ theorem observeD2STrace_evalDistEq_fillHistories [∀ n, SampleableType (Vector 
       (outputOfTrace x verdict)
 
 /-- The trace translation uses private coins and adds no public sponge queries. -/
-theorem isQueryBoundP_hyb0Program {schedule : StaticProtocol}
-    [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    (sc : StaticCodec U schedule)
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+theorem isQueryBoundP_hyb0Program {protocol : ProtocolSpec}
+    [DecidableEq (ChallengeNode plainRoles protocol)]
+    (codec : Codec protocol U) {H : Nat} (hBudget : Codec.HasHonestBudget protocol codec H)
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) {Q : ℕ}
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) {Q : ℕ}
     (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
       (U := U)) Q) :
-    (hyb0Program V (StaticCodec.toCodec schedule sc) adv).IsQueryBoundP
+    (hyb0Program V codec adv).IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U))
-      (Q + sc.verifierQueryCount δ) := by
+      (Q + verifierQueryBound U δ H) := by
   unfold hyb0Program
-  rw [← Nat.add_zero (Q + sc.verifierQueryCount δ)]
-  refine isQueryBoundP_bind (isQueryBoundP_dsfsLoggedPrefix sc V adv hQ) fun z _ => ?_
+  rw [← Nat.add_zero (Q + verifierQueryBound U δ H)]
+  refine isQueryBoundP_bind (isQueryBoundP_dsfsLoggedPrefix codec hBudget V adv hQ) fun z _ => ?_
   exact isQueryBoundP_liftComp_zero _ fun t => by
     rcases t with t | t <;> exact id
 

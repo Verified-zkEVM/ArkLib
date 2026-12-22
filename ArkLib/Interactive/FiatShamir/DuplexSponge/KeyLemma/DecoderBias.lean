@@ -29,30 +29,29 @@ open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 open scoped NNReal
 
 variable {ι StmtIn StmtOut U : Type} {ambient : OracleSpec ι} {δ : Nat}
-  {schedule : StaticProtocol} [SpongeUnit U] [SpongeSize U]
+  {protocol : ProtocolSpec} [SpongeUnit U] [SpongeSize U]
   [DecidableEq StmtIn] [DecidableEq U] [∀ n, SampleableType (Vector U n)]
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
-  (sc : StaticCodec U schedule)
+  [DecidableEq (ChallengeNode plainRoles protocol)]
+  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+  (codec : Codec protocol U)
 
-local notation "C" => StaticCodec.toCodec schedule sc
-
-omit [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)] in
+omit [DecidableEq (ChallengeNode plainRoles protocol)] in
 private theorem loggedProgram_isQueryBound
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    {H : Nat} (hBudget : Codec.HasHonestBudget protocol codec H)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) {Q : ℕ}
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) {Q : ℕ}
     (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q) :
-    (wordHybridProgram V C adv).IsQueryBoundP D2SQuery.queryCounts
-      (Q + sc.verifierQueryCount δ) := by
+    (wordHybridProgram V codec adv).IsQueryBoundP D2SQuery.queryCounts
+      (Q + verifierQueryBound U δ H) := by
   have hprover : adv.nargProgram.IsQueryBoundP D2SQuery.queryCounts Q :=
     (isQueryBoundP_congr_pred (by rintro (coin | ambientQuery | spongeQuery) <;> rfl)).mp hQ
-  have hP := D2SQuery.partialHandler_run_isQueryBound (δ := δ) (codec := C)
+  have hP := D2SQuery.partialHandler_run_isQueryBound (δ := δ) (codec := codec)
     adv.nargProgram hprover {}
   unfold wordHybridProgram
   refine isQueryBoundP_bind ((isQueryBoundP_withQueryLog_iff _ _ _).mpr hP) fun p _ => ?_
-  rw [← Nat.add_zero (sc.verifierQueryCount δ)]
+  rw [← Nat.add_zero (verifierQueryBound U δ H)]
   refine isQueryBoundP_bind (m := 0)
     ((isQueryBoundP_withQueryLog_iff _ _ _).mpr ?_) fun _ _ => isQueryBoundP_pure _ _ _
   unfold verifierWordPhase
@@ -60,9 +59,9 @@ private theorem loggedProgram_isQueryBound
   · exact isQueryBoundP_pure _ _ _
   · rename_i x state _
     refine (isQueryBoundP_map_iff _ _ _).mpr ?_
-    apply D2SQuery.partialHandler_run_isQueryBound (δ := δ) (codec := C)
+    apply D2SQuery.partialHandler_run_isQueryBound (δ := δ) (codec := codec)
     have hv := isQueryBoundP_withQueryLog_duplexSpongeFiatShamir_decide (δ := δ)
-      sc V x.1 x.2.1
+      codec hBudget V x.1 x.2.1
     have hlift := isQueryBoundP_liftComp_public
       ((isQueryBoundP_withQueryLog_iff _ _ _).mp hv)
     exact (isQueryBoundP_congr_pred
@@ -71,49 +70,58 @@ private theorem loggedProgram_isQueryBound
 /-- Swapping the word sampler pays at most the maximum decoder
 bias per sponge query. -/
 theorem hyb1_hyb2_tv_le [Fintype U] [SampleableType U]
-    [∀ q, SampleableType (challengeSpec plainRoles schedule.toProtocol q)]
-    [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
-    [∀ q : ChallengeNode plainRoles schedule.toProtocol,
-      SampleableType (Move plainRoles (q.val.position schedule.toProtocol))]
-    (bias : Codec.PositionBias schedule C)
+    [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
+    [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
+    {H : Nat} (hBudget : Codec.HasHonestBudget protocol codec H)
+    (bias : Codec.PathBias protocol codec)
     (world : StatefulOracle unifSpec ambient)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) {Q : ℕ}
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) {Q : ℕ}
     (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q) :
-    discreteTVDist (hyb1 world V C adv) (hyb2 world V C adv) ≤
-      ((Q + sc.verifierQueryCount δ : ℕ) : ℝ) * (bias.max : ℝ) := by
+    discreteTVDist (hyb1 world V codec adv) (hyb2 world V codec adv) ≤
+      ((Q + verifierQueryBound U δ H : ℕ) : ℝ) * (bias.max : ℝ) := by
   classical
+  letI : ∀ node : ChallengeNode plainRoles protocol,
+      SampleableType (Move plainRoles (node.val.position protocol)) :=
+    ‹∀ q, SampleableType (challengeSpec plainRoles protocol q)›
   rw [hyb1, hyb2, wordHybrid_eq_nativeWordGameThen, wordHybrid_eq_nativeWordGameThen]
-  have hcharge := isChargeBound_of_wordQueryBound bias (wordHybridProgram V C adv) _
-    (loggedProgram_isQueryBound sc V adv hQ)
+  have hcharge := isChargeBound_of_wordQueryBound bias (wordHybridProgram V codec adv) _
+    (loggedProgram_isQueryBound codec hBudget V adv hQ)
   simpa only [NNReal.coe_mul, NNReal.coe_natCast] using
-    discreteTVDist_nativeWordGameThen_word_challenge_le bias world (wordHybridProgram V C adv)
+    discreteTVDist_nativeWordGameThen_word_challenge_le bias world (wordHybridProgram V codec adv)
       (fun x _ _ => pure x) hcharge
 
-/-- Swapping the word sampler for the direct verifier charges every verifier-message position
+/-- Swapping the word sampler for the direct verifier charges every verifier-message node
 of the proof path once. The prover charges at most its sponge-query budget times the maximum
 decoder bias. -/
 theorem directWordGame_word_challenge_tv_le [Fintype U] [SampleableType U]
-    [∀ q, SampleableType (challengeSpec plainRoles schedule.toProtocol q)]
-    [∀ q : ChallengeNode plainRoles schedule.toProtocol,
-      SampleableType (Move plainRoles (q.val.position schedule.toProtocol))]
-    (bias : Codec.PositionBias schedule C)
+    [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
+    (bias : Codec.PathBias protocol codec)
     (world : StatefulOracle unifSpec ambient)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) {Q : ℕ}
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) {Q : ℕ}
     (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q) :
     discreteTVDist
-      (nativeWordGameThen C world (wordSampler C) (directWordProgram C V adv) (fun x _ _ => pure x))
-      (nativeWordGameThen C world (challengeSampler C) (directWordProgram C V adv)
+      (nativeWordGameThen codec world (wordSampler codec) (directWordProgram codec V adv)
+        (fun x _ _ => pure x))
+      (nativeWordGameThen codec world
+        (letI : ∀ node : ChallengeNode plainRoles protocol,
+            SampleableType (Move plainRoles (node.val.position protocol)) :=
+          ‹∀ q, SampleableType (challengeSpec plainRoles protocol q)›
+         challengeSampler codec)
+        (directWordProgram codec V adv)
         (fun x _ _ => pure x)) ≤ (Q : ℝ) * (bias.max : ℝ) + (bias.total : ℝ) := by
+  letI : ∀ node : ChallengeNode plainRoles protocol,
+      SampleableType (Move plainRoles (node.val.position protocol)) :=
+    ‹∀ q, SampleableType (challengeSpec plainRoles protocol q)›
   have hprover : adv.nargProgram.IsQueryBoundP D2SQuery.queryCounts Q :=
     (isQueryBoundP_congr_pred (by rintro (coin | ambientQuery | spongeQuery) <;> rfl)).mp hQ
-  have hP := D2SQuery.transform_isQueryBound (δ := δ) (codec := C) adv.nargProgram hprover
-  have hcharge : IsChargeBound (directWordProgram C V adv)
+  have hP := D2SQuery.transform_isQueryBound (δ := δ) (codec := codec) adv.nargProgram hprover
+  have hcharge : IsChargeBound (directWordProgram codec V adv)
       (nativeWordCharge (ambient := ambient) bias) (Q * bias.max + bias.total) := by
     unfold directWordProgram
     refine IsChargeBound.bind (isChargeBound_of_wordQueryBound bias _ Q

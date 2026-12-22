@@ -108,28 +108,27 @@ theorem traceFromCache_exists
 
 /-- A completed word cache has exactly the keys that the first-block scan recovers. -/
 theorem fillHistories_keys_iff_firstBlockKeys
-    (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
+    (codec : Codec protocol U)
+    [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ n, SampleableType (Vector U n)]
-    (haligned : sc.ChallengesAligned)
+    (haligned : codec.ChallengesAligned)
     (log : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
     {table : SpongeTable StmtIn U} (hr : SpongeTable.Records (occurrenceTable log) table)
     (hcf : table.CollisionFree)
-    (histories : List (SqueezeHistory StmtIn U δ schedule.toProtocol))
-    (hvalid : ∀ history ∈ histories, history.Valid (StaticCodec.toCodec schedule sc) table)
-    (hcover : HistoryKeysCover (StaticCodec.toCodec schedule sc) histories (occurrenceTable log))
-    {filled : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache ×
+    (histories : List (SqueezeHistory StmtIn U δ protocol))
+    (hvalid : ∀ history ∈ histories, history.Valid codec table)
+    (hcover : HistoryKeysCover codec histories (occurrenceTable log))
+    {filled : (challengeWordSpec StmtIn U δ codec).QueryCache ×
       List (ProverTransform.RateOnlyCacheEntry (U := U))}
-    (hf : filled ∈ support (fillHistories (StaticCodec.toCodec schedule sc) histories))
-    (key : StmtIn × Vector U δ × ChallengeNode plainRoles schedule.toProtocol) :
-    (filled.1 key).isSome ↔ key ∈ log.filterMap
-      (firstBlockKey (StaticCodec.toCodec schedule sc) (occurrenceTable log)) := by
-  rw [fillHistories_key (StaticCodec.toCodec schedule sc) hf]
+    (hf : filled ∈ support (fillHistories codec histories))
+    (key : StmtIn × Vector U δ × ChallengeNode plainRoles protocol) :
+    (filled.1 key).isSome ↔ key ∈ log.filterMap (firstBlockKey codec (occurrenceTable log)) := by
+  rw [fillHistories_key codec hf]
   constructor
   · intro hk
     obtain ⟨history, hm, rfl⟩ := List.mem_map.mp hk
     have hv := hvalid history hm
-    have hparse := StaticCodec.backtrackSqueezeKey_eq_of_records schedule sc haligned hcf
+    have hparse := Codec.backtrackSqueezeKey_eq_of_records codec haligned hcf
       hr ⟨history.key.1, history.key.2.1, history.key.2.2, 0⟩ history.start hv.first
     cases houtputs : history.outputs with
     | nil => exact False.elim (hv.nonempty houtputs)
@@ -152,8 +151,7 @@ theorem fillHistories_keys_iff_firstBlockKeys
       List.mem_filterMap.mp hk
     · cases heq
     · cases heq
-    · cases hparse : backtrackSqueezeKey (δ := δ) (StaticCodec.toCodec schedule sc)
-          (occurrenceTable log) input with
+    · cases hparse : backtrackSqueezeKey (δ := δ) codec (occurrenceTable log) input with
       | err => simp [firstBlockKey, hparse] at heq
       | noResult => simp [firstBlockKey, hparse] at heq
       | some recovered =>
@@ -316,32 +314,30 @@ theorem translatedKeyedCache_split_eq_keyedCacheOf
 /-- A collision-free logged execution reads back the entire extractor cache from its translated
 trace. The first-block requests keep their order in both phases, including repeated requests. -/
 theorem traceFromCache_fillHistories
-    (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
+    (codec : Codec protocol U)
+    [DecidableEq (ChallengeNode plainRoles protocol)]
+    [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
     [∀ n, SampleableType (Vector U n)]
-    (haligned : sc.ChallengesAligned)
+    (haligned : codec.ChallengesAligned)
     (log : TaggedLog Bool (ambient + duplexSpongeOracle StmtIn U))
-    (state : HistoryState StmtIn U δ schedule.toProtocol)
-    (hstate : HistoryState.Valid schedule sc state) (hcf : state.table.CollisionFree)
+    (state : HistoryState StmtIn U δ protocol)
+    (hstate : HistoryState.Valid codec state) (hcf : state.table.CollisionFree)
     (hlog : state.occurrences = occurrenceTable log)
-    {filled : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache ×
+    {filled : (challengeWordSpec StmtIn U δ codec).QueryCache ×
       List (ProverTransform.RateOnlyCacheEntry (U := U))}
-    (hf : filled ∈ support (fillHistories (StaticCodec.toCodec schedule sc) state.histories)) :
+    (hf : filled ∈ support (fillHistories codec state.histories)) :
     ∃ translated,
-      traceFromCache (StaticCodec.toCodec schedule sc) (occurrenceTable log) filled.1 log =
-        some translated ∧
+      traceFromCache codec (occurrenceTable log) filled.1 log = some translated ∧
       translated.filterMap translatedWordKey =
-        log.filterMap (firstBlockKey (StaticCodec.toCodec schedule sc) (occurrenceTable log)) ∧
+        log.filterMap (firstBlockKey codec (occurrenceTable log)) ∧
       translatedKeyedCache
         (saltedLog (translated.filterMap fun (tag, entry) => if tag then none else some entry) ++
           saltedLog (translated.filterMap fun (tag, entry) => if tag then some entry else none)) =
         keyedCacheOf filled.1 := by
-  let codec := StaticCodec.toCodec schedule sc
   obtain ⟨hrecord, hgood⟩ := hstate
   obtain ⟨hvalid, hcover⟩ := hgood hcf
   rw [hlog] at hrecord hcover
-  have hkeys := fillHistories_keys_iff_firstBlockKeys schedule sc haligned log hrecord hcf
+  have hkeys := fillHistories_keys_iff_firstBlockKeys codec haligned log hrecord hcf
     state.histories hvalid.valid hcover hf
   obtain ⟨translated, ht, hkeys', hreply⟩ := traceFromCache_exists codec _ _ log
     (hrecord.backtrackSqueezeKey_ne_err codec hcf) (fun key hk => (hkeys key).mpr hk)

@@ -992,17 +992,6 @@ theorem Codec.honestSqueezeInput_of_append {δ : Nat} {protocol : ProtocolSpec}
   obtain ⟨output, houtput⟩ := hold.lookup_defined hcurrent
   exact houtput.trans (SpongeTable.forwardLookup_append hfresh hcf houtput).symm
 
-/-- Static wrapper forwarding to `Codec.honestSqueezeInput_of_append`. -/
-theorem StaticCodec.honestSqueezeInput_of_append {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) {newer table : SpongeTable StmtIn U}
-    (hfresh : SpongeTable.QueriesFresh (newer ++ table))
-    (hcf : SpongeTable.CollisionFree (newer ++ table))
-    {key : SqueezeKey StmtIn U δ schedule.toProtocol} {input : CanonicalSpongeState U}
-    (h : honestSqueezeInput (StaticCodec.toCodec schedule sc) (newer ++ table) key = some input)
-    (hcap : input.capacitySegment ∈ table.capacities) :
-    honestSqueezeInput (StaticCodec.toCodec schedule sc) table key = some input :=
-  Codec.honestSqueezeInput_of_append (StaticCodec.toCodec schedule sc) hfresh hcf h hcap
-
 end Interactive.DuplexSponge
 
 /-! ## Excluding backward-scan forks and cycles -/

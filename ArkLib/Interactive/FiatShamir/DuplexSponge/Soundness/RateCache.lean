@@ -490,13 +490,11 @@ theorem impl_records
 /-- Outside a capacity collision, a well-aligned codec makes no native D2S query abort.
 The backward scan has no fork or cycle, and every parsed verifier boundary needs a positive
 number of rate blocks. -/
-theorem impl_ne_none (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
+theorem impl_ne_none (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
     (q : (duplexSpongeOracle StmtIn U).Domain) (state : State StmtIn U)
     (table : SpongeTable StmtIn U) (hr : SpongeTable.Records state.table table)
     (hcf : table.CollisionFree) :
-    none ∉ support (((impl (δ := δ) (StaticCodec.toCodec schedule sc) q).run state).run) := by
-  let codec := StaticCodec.toCodec schedule sc
+    none ∉ support (((impl (δ := δ) codec q).run state).run) := by
   intro h
   rcases q with stmt | input | output
   · obtain ⟨_, heq, _⟩ := hash_support codec stmt state h
@@ -520,10 +518,10 @@ theorem impl_ne_none (schedule : StaticProtocol) (sc : StaticCodec U schedule)
       | some key =>
         by_cases hb : key.block = 0
         · simp only [hkey, hb, ite_true] at h
-          have hh := StaticCodec.honestSqueezeInput_of_backtrackSqueezeKey
-            schedule sc haligned hr hcf input key hkey
-          have hbound := ((StaticCodec.honestSqueezeInput_eq_some_iff
-            schedule sc table key input).mp hh).1
+          have hh := Codec.honestSqueezeInput_of_backtrackSqueezeKey
+            codec haligned hr hcf input key hkey
+          have hbound := ((Codec.honestSqueezeInput_eq_some_iff
+            codec table key input).mp hh).1
           exact programForward_ne_none codec input key state (by simpa [hb] using hbound) h
         · simp only [hkey, hb, ite_false] at h
           obtain ⟨_, heq, _⟩ := ordinaryForward_support codec input state h
@@ -573,18 +571,15 @@ variable [∀ n, SampleableType (Vector U n)]
 
 /-- Every successful native query preserves the verifier-message keys of pending rate tails.
 This uses the same alignment and collision conditions as the block hybrids. -/
-theorem impl_pendingKeys (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
+theorem impl_pendingKeys (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
     (q : (duplexSpongeOracle StmtIn U).Domain) (state : State StmtIn U)
     {table nextTable : SpongeTable StmtIn U} (hr : SpongeTable.Records state.table table)
     (hcf : table.CollisionFree) (hcfNext : nextTable.CollisionFree)
-    (hp : PendingKeys (δ := δ) (StaticCodec.toCodec schedule sc) state.pending table)
+    (hp : PendingKeys (δ := δ) codec state.pending table)
     {answer : (duplexSpongeOracle StmtIn U).Range q} {next : State StmtIn U}
     (hstep : SpongeTable.Recorded table (SpongeTableEntry.ofQuery q answer) nextTable)
-    (h : some (answer, next) ∈ support (((impl (δ := δ)
-      (StaticCodec.toCodec schedule sc) q).run state).run)) :
-    PendingKeys (δ := δ) (StaticCodec.toCodec schedule sc) next.pending nextTable := by
-  let codec := StaticCodec.toCodec schedule sc
+    (h : some (answer, next) ∈ support (((impl (δ := δ) codec q).run state).run)) :
+    PendingKeys (δ := δ) codec next.pending nextTable := by
   have hfresh := (hr.cons hstep).queriesFresh
   have hkeep := hp.recorded codec hstep hfresh hcfNext
   rcases q with stmt | input | output
@@ -619,8 +614,8 @@ theorem impl_pendingKeys (schedule : StaticProtocol) (sc : StaticCodec U schedul
           rcases programForward_support codec input key state h with
             ⟨_, rfl⟩ | ⟨_, word, rate, blocks, capacity, hlen, _, rfl, rfl⟩
           · exact hkeep
-          · have hh := StaticCodec.honestSqueezeInput_of_backtrackSqueezeKey
-              schedule sc haligned hr hcf input key hkey
+          · have hh := Codec.honestSqueezeInput_of_backtrackSqueezeKey
+              codec haligned hr hcf input key hkey
             have hhNext := honestSqueezeInput_recorded codec hstep hfresh hcfNext hh
             exact hkeep.install codec key input (d2sSynthesisState rate capacity) hb hhNext
               hlookup blocks (by simpa [Nat.add_comm] using hlen)
@@ -637,19 +632,19 @@ theorem impl_pendingKeys (schedule : StaticProtocol) (sc : StaticCodec U schedul
 omit [∀ n, SampleableType (Vector U n)] in
 /-- A pending-tail hit belongs to a positive squeeze-block index, so it cannot be a new
 verifier-message query in D2STrace. -/
-theorem PendingKeys.backtrack_positive (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
+theorem PendingKeys.backtrack_positive (codec : Codec protocol U)
+    (haligned : codec.ChallengesAligned)
     {state : State StmtIn U} {table : SpongeTable StmtIn U}
     (hr : SpongeTable.Records state.table table) (hcf : table.CollisionFree)
-    (hp : PendingKeys (δ := δ) (StaticCodec.toCodec schedule sc) state.pending table)
+    (hp : PendingKeys (δ := δ) codec state.pending table)
     {input : CanonicalSpongeState U} {tail : RateOnlyTail (U := U)}
     {rest : List (RateOnlyCacheEntry (U := U))}
     (hpop : popRateOnlyTailByInput state.pending input = some (tail, rest)) :
-    ∃ key : SqueezeKey StmtIn U δ schedule.toProtocol, 0 < key.block ∧
-      backtrackSqueezeKey (StaticCodec.toCodec schedule sc) state.table input = .some key := by
+    ∃ key : SqueezeKey StmtIn U δ protocol, 0 < key.block ∧
+      backtrackSqueezeKey codec state.table input = .some key := by
   obtain ⟨entry, he, hinput, _⟩ := popRateOnlyTailByInput_some_mem _ _ _ _ hpop
   obtain ⟨key, hpos, hkey, _⟩ := hp entry he
-  refine ⟨key, hpos, StaticCodec.backtrackSqueezeKey_eq_of_records schedule sc haligned hcf hr
+  refine ⟨key, hpos, Codec.backtrackSqueezeKey_eq_of_records codec haligned hcf hr
     key input ?_⟩
   simpa only [hinput] using hkey
 
@@ -665,19 +660,19 @@ variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
 
 /-- Off collisions, pending-cache priority does not suppress any source verifier-message query.
 The query log agrees exactly with the first-block boundaries recovered by BackTrack. -/
-theorem impl_queryKeys_of_records (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
+theorem impl_queryKeys_of_records {protocol : ProtocolSpec} (codec : Codec protocol U)
+    (haligned : codec.ChallengesAligned)
     (q : (duplexSpongeOracle StmtIn U).Domain) (state : State StmtIn U)
     {table : SpongeTable StmtIn U} (hr : SpongeTable.Records state.table table)
     (hcf : table.CollisionFree)
-    (hp : PendingKeys (δ := δ) (StaticCodec.toCodec schedule sc) state.pending table)
+    (hp : PendingKeys (δ := δ) codec state.pending table)
     (answer : (duplexSpongeOracle StmtIn U).Range q) (next : State StmtIn U)
-    (log : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc) + unifSpec).QueryLog)
+    (log : (challengeWordSpec StmtIn U δ codec + unifSpec).QueryLog)
     (h : (some (answer, next), log) ∈ support
-      (((impl (StaticCodec.toCodec schedule sc) q).run state).run).withQueryLog) :
+      (((impl codec q).run state).run).withQueryLog) :
     log.fst.map Sigma.fst = match (generalizing := false) q with
       | .inr (.inl input) =>
-        match backtrackSqueezeKey (δ := δ) (StaticCodec.toCodec schedule sc) state.table input with
+        match backtrackSqueezeKey (δ := δ) codec state.table input with
         | .some key => if key.block = 0 then [(key.stmt, key.salt, key.node)] else []
         | _ => []
       | _ => [] := by
@@ -687,40 +682,40 @@ theorem impl_queryKeys_of_records (schedule : StaticProtocol) (sc : StaticCodec 
   · dsimp only at hlog ⊢
     cases hpop : popRateOnlyTailByInput state.pending input with
     | none =>
-      cases hkey : backtrackSqueezeKey (δ := δ) (StaticCodec.toCodec schedule sc) state.table input
+      cases hkey : backtrackSqueezeKey (δ := δ) codec state.table input
       <;> simp_all only
     | some pair =>
       rcases pair with ⟨tail, rest⟩
-      obtain ⟨key, hpos, hkey⟩ := hp.backtrack_positive schedule sc haligned hr hcf hpop
+      obtain ⟨key, hpos, hkey⟩ := hp.backtrack_positive codec haligned hr hcf hpop
       simpa only [hpop, hkey, show key.block ≠ 0 by omega, ite_false] using hlog
   · exact hlog
 
 /-- Every native source query is the same first-block query that BackTrack recovers from the
 final public occurrence log. Cached forward answers retain their source-query occurrence. -/
-theorem impl_queryKeys_from_final_log (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
+theorem impl_queryKeys_from_final_log {protocol : ProtocolSpec} (codec : Codec protocol U)
+    (haligned : codec.ChallengesAligned)
     (q : (duplexSpongeOracle StmtIn U).Domain) (state : State StmtIn U)
     {table after newer all : SpongeTable StmtIn U}
     (hr : SpongeTable.Records state.table table) (hcf : table.CollisionFree)
-    (hp : PendingKeys (δ := δ) (StaticCodec.toCodec schedule sc) state.pending table)
+    (hp : PendingKeys (δ := δ) codec state.pending table)
     (answer : (duplexSpongeOracle StmtIn U).Range q) (next : State StmtIn U)
     (hstep : SpongeTable.Recorded table (SpongeTableEntry.ofQuery q answer) after)
     (hall : SpongeTable.Records all (newer ++ after))
     (hcfAll : SpongeTable.CollisionFree (newer ++ after))
-    (log : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc) + unifSpec).QueryLog)
+    (log : (challengeWordSpec StmtIn U δ codec + unifSpec).QueryLog)
     (h : (some (answer, next), log) ∈ support
-      (((impl (StaticCodec.toCodec schedule sc) q).run state).run).withQueryLog) :
+      (((impl codec q).run state).run).withQueryLog) :
     log.fst.map Sigma.fst = match (generalizing := false) q with
       | .inr (.inl input) =>
-        match backtrackSqueezeKey (δ := δ) (StaticCodec.toCodec schedule sc) all input with
+        match backtrackSqueezeKey (δ := δ) codec all input with
         | .some key => if key.block = 0 then [(key.stmt, key.salt, key.node)] else []
         | _ => []
       | _ => [] := by
-  have hlog := impl_queryKeys_of_records schedule sc haligned q state hr hcf hp answer next log h
+  have hlog := impl_queryKeys_of_records codec haligned q state hr hcf hp answer next log h
   rcases q with stmt | input | output
   · exact hlog
   · dsimp only at hlog ⊢
-    rw [StaticCodec.backtrackSqueezeKey_recorded_forward schedule sc haligned hr hstep hall hcfAll]
+    rw [Codec.backtrackSqueezeKey_recorded_forward codec haligned hr hstep hall hcfAll]
     exact hlog
   · exact hlog
 
@@ -1066,27 +1061,24 @@ variable {StmtIn U : Type} [SpongeSize U] [SpongeUnit U]
 
 /-- On a collision-free recorded execution, the source query log is precisely the
 first-block boundaries recovered from the final occurrence log. Repeats keep their place. -/
-theorem run_queryKeys_from_final_log {α : Type}
-    (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
+theorem run_queryKeys_from_final_log {α : Type} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
     (program : OracleComp (duplexSpongeOracle StmtIn U) α)
     (state next : State StmtIn U) (answer : α) (log : (duplexSpongeOracle StmtIn U).QueryLog)
-    (sourceLog : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc) +
-      unifSpec).QueryLog)
+    (sourceLog : (challengeWordSpec StmtIn U δ codec + unifSpec).QueryLog)
     {table final : SpongeTable StmtIn U}
     (hr : SpongeTable.Records state.table table)
     (hall : SpongeTable.Records next.table final) (hcf : final.CollisionFree)
-    (hp : PendingKeys (δ := δ) (StaticCodec.toCodec schedule sc) state.pending table)
+    (hp : PendingKeys (δ := δ) codec state.pending table)
     (h : (some ((answer, log), next), sourceLog) ∈ support
-      ((((simulateQ (impl (δ := δ) (StaticCodec.toCodec schedule sc))
+      ((((simulateQ (impl (δ := δ) codec)
         program.withQueryLog).run state).run).withQueryLog)) :
     sourceLog.fst.map Sigma.fst = log.flatMap (fun entry => match entry.1 with
       | .inr (.inl input) =>
-        match backtrackSqueezeKey (δ := δ) (StaticCodec.toCodec schedule sc) next.table input with
+        match backtrackSqueezeKey (δ := δ) codec next.table input with
         | .some key => if key.block = 0 then [(key.stmt, key.salt, key.node)] else []
         | _ => []
       | _ => []) := by
-  let codec := StaticCodec.toCodec schedule sc
   induction program using OracleComp.inductionOn
       generalizing state next answer log sourceLog table with
   | pure a =>
@@ -1131,9 +1123,9 @@ theorem run_queryKeys_from_final_log {α : Type}
           have hbeforeCf : table.CollisionFree := by
             rw [hmidExt] at hmidCf
             exact hmidCf.of_append
-          have hpMid := impl_pendingKeys schedule sc haligned q state hr hbeforeCf hmidCf
+          have hpMid := impl_pendingKeys codec haligned q state hr hbeforeCf hmidCf
             hp hstep hquery
-          have hhead := impl_queryKeys_from_final_log schedule sc haligned q state hr
+          have hhead := impl_queryKeys_from_final_log codec haligned q state hr
             hbeforeCf hp value middle hstep (hfinal ▸ hall) (hfinal ▸ hcf) headLog hfirst
           rw [QueryLog.fst_append, List.map_append]
           rw [hhead]

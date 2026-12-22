@@ -357,47 +357,40 @@ private theorem completed_programForward
 
 end StepCoupling
 
-section StaticProtocol
-
-variable (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-
-local notation "C" => StaticCodec.toCodec schedule sc
-
 omit [Fintype U] in
 /-- On a collision-free prefix, completing the history before running the concrete query
 gives the same joint answer, wrapper and source cache as recording one sampled answer first. -/
 theorem runCompletedStep_evalDistEq
-    (haligned : sc.ChallengesAligned)
-    (state : HistoryState StmtIn U δ schedule.toProtocol)
-    (hvalid : HistoryState.Valid schedule sc state) (hcf : state.table.CollisionFree)
+    (haligned : codec.ChallengesAligned)
+    (state : HistoryState StmtIn U δ protocol)
+    (hvalid : HistoryState.Valid codec state) (hcf : state.table.CollisionFree)
     (q : (duplexSpongeOracle StmtIn U).Domain) :
-    runCompletedStep C state.occurrences state.histories (impl C q) =ᵈ
-      completeHistoryStep C q state := by
+    runCompletedStep codec state.occurrences state.histories (impl codec q) =ᵈ
+      completeHistoryStep codec q state := by
   have hr := hvalid.1
   obtain ⟨hv, hcover⟩ := hvalid.2 hcf
   rcases q with stmt | input | output
-  · exact completed_hash C stmt state hr
+  · exact completed_hash codec stmt state hr
   · cases he : state.histories.extractp (fun h => 0 < h.remaining ∧ h.frontier = input) with
     | mk found rest =>
       cases found with
-      | some history => exact completed_forward_pending C state hv input history rest he
+      | some history => exact completed_forward_pending codec state hv input history rest he
       | none =>
-        have hpop (filled : (challengeWordSpec StmtIn U δ C).QueryCache ×
+        have hpop (filled : (challengeWordSpec StmtIn U δ codec).QueryCache ×
             List (RateOnlyCacheEntry (U := U)))
-            (hf : filled ∈ support (fillHistories C state.histories)) :=
-          fillHistories_pop_none_of_extractp_none C input he hf
-        have hordinary (hkey : ∀ filled ∈ support (fillHistories C state.histories),
-            (forward C input).run ⟨state.occurrences, filled.2⟩ =
-              (ordinaryForward C input).run ⟨state.occurrences, filled.2⟩)
-            (hrecord : ∀ output, recordHistory C state.occurrences state.table state.histories
+            (hf : filled ∈ support (fillHistories codec state.histories)) :=
+          fillHistories_pop_none_of_extractp_none codec input he hf
+        have hordinary (hkey : ∀ filled ∈ support (fillHistories codec state.histories),
+            (forward codec input).run ⟨state.occurrences, filled.2⟩ =
+              (ordinaryForward codec input).run ⟨state.occurrences, filled.2⟩)
+            (hrecord : ∀ output, recordHistory codec state.occurrences state.table state.histories
               (.forward input output) = state.histories) :
-            runCompletedStep C state.occurrences state.histories (forward C input) =ᵈ
-              completeHistoryStep C (.inr (.inl input)) state :=
-          (runCompletedStep_congr C _ _ _ _ hkey).trans
-            (completed_ordinaryForward C input state hr hcf hrecord)
-        cases hk : backtrackSqueezeKey (δ := δ) C state.occurrences input with
-        | err => exact False.elim (hr.backtrackSqueezeKey_ne_err C hcf input hk)
+            runCompletedStep codec state.occurrences state.histories (forward codec input) =ᵈ
+              completeHistoryStep codec (.inr (.inl input)) state :=
+          (runCompletedStep_congr codec _ _ _ _ hkey).trans
+            (completed_ordinaryForward codec input state hr hcf hrecord)
+        cases hk : backtrackSqueezeKey (δ := δ) codec state.occurrences input with
+        | err => exact False.elim (hr.backtrackSqueezeKey_ne_err codec hcf input hk)
         | noResult =>
           apply hordinary
           · intro filled hf
@@ -406,23 +399,24 @@ theorem runCompletedStep_evalDistEq
             cases hh : state.table.forwardLookup input <;> simp [recordHistory, hh, he, hk]
         | some key =>
           by_cases hb : key.block = 0
-          · have hfirst := StaticCodec.honestSqueezeInput_of_backtrackSqueezeKey schedule sc
+          · have hfirst := Codec.honestSqueezeInput_of_backtrackSqueezeKey codec
               haligned hr hcf input key hk
-            have hbound := ((StaticCodec.honestSqueezeInput_eq_some_iff schedule sc
+            have hbound := ((Codec.honestSqueezeInput_eq_some_iff codec
               state.table key input).mp hfirst).1
-            have hpositive : 0 < (C).challengeSize key.node := by simpa [hb] using hbound
-            have hcount : 0 < Lookahead.numBlocks (U := U) ((C).challengeSize key.node) := by
+            have hpositive : 0 < codec.challengeSize key.node := by simpa [hb] using hbound
+            have hcount : 0 < Lookahead.numBlocks (U := U) (codec.challengeSize key.node) := by
               by_contra hn
-              have hle := Lookahead.length_le_numBlocks_mul_R (U := U) ((C).challengeSize key.node)
-              have hz : Lookahead.numBlocks (U := U) ((C).challengeSize key.node) = 0 := by omega
+              have hle := Lookahead.length_le_numBlocks_mul_R (U := U)
+                (codec.challengeSize key.node)
+              have hz : Lookahead.numBlocks (U := U) (codec.challengeSize key.node) = 0 := by omega
               rw [hz, Nat.zero_mul] at hle
               omega
-            refine (runCompletedStep_congr C _ _ (forward C input)
-              (programForward C input key) ?_).trans ?_
+            refine (runCompletedStep_congr codec _ _ (forward codec input)
+              (programForward codec input key) ?_).trans ?_
             · intro filled hf
               simp [forward, hpop filled hf, hk, hb]
-            · exact completed_programForward C state hr hcf hv input key hk hb hfirst hcount
-                (fun output hlookup => hcover.cached schedule sc haligned hr hcf input output
+            · exact completed_programForward codec state hr hcf hv input key hk hb hfirst hcount
+                (fun output hlookup => hcover.cached codec haligned hr hcf input output
                   key hlookup hk hb) rest he
           · apply hordinary
             · intro filled hf
@@ -430,9 +424,7 @@ theorem runCompletedStep_evalDistEq
             · intro output
               cases hh : state.table.forwardLookup input <;>
                 simp [recordHistory, hh, he, hk, hb]
-  · exact completed_inverse C output state hr hcf
-
-end StaticProtocol
+  · exact completed_inverse codec output state hr hcf
 
 
 end Interactive.DuplexSponge.D2SQuery

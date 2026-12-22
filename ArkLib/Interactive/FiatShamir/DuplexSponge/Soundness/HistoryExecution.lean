@@ -300,16 +300,14 @@ def recordHistory
 /-- Every recorded occurrence preserves valid, disjoint word histories outside a capacity
 collision. This is a proof invariant, not an extra hypothesis on the adversary. -/
 theorem HistoriesValid.recorded_step
-    (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
-    {histories : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
+    (haligned : codec.ChallengesAligned)
+    {histories : List (SqueezeHistory StmtIn U δ protocol)}
     {occurrences table next : SpongeTable StmtIn U} {entry : SpongeTableEntry StmtIn U}
-    (h : HistoriesValid (StaticCodec.toCodec schedule sc) histories table)
+    (h : HistoriesValid codec histories table)
     (hrecord : SpongeTable.Records occurrences table)
     (hstep : SpongeTable.Recorded table entry next) (hcf : next.CollisionFree) :
-    HistoriesValid (StaticCodec.toCodec schedule sc)
-      (recordHistory (StaticCodec.toCodec schedule sc) occurrences table histories entry) next := by
-  let codec := StaticCodec.toCodec schedule sc
+    HistoriesValid codec
+      (recordHistory codec occurrences table histories entry) next := by
   have hfresh := (hrecord.cons hstep).queriesFresh
   cases hstep with
   | hash_cached hc => exact h
@@ -346,10 +344,10 @@ theorem HistoriesValid.recorded_step
         | some key =>
           by_cases hb : key.block = 0
           · simp only [hb, ↓reduceIte]
-            have hfirst := StaticCodec.honestSqueezeInput_of_backtrackSqueezeKey schedule sc
+            have hfirst := Codec.honestSqueezeInput_of_backtrackSqueezeKey codec
               haligned hrecord hcf.2.2 input key hk
-            have hbound := ((StaticCodec.honestSqueezeInput_eq_some_iff
-              schedule sc table key input).mp hfirst).1
+            have hbound := ((Codec.honestSqueezeInput_eq_some_iff
+              codec table key input).mp hfirst).1
             have hpositive : 0 < codec.challengeSize key.node := by simpa [hb] using hbound
             have hblocks := Lookahead.length_le_numBlocks_mul_R (U := U)
               (codec.challengeSize key.node)
@@ -359,7 +357,7 @@ theorem HistoriesValid.recorded_step
               rw [hz, Nat.zero_mul] at hblocks
               omega
             have heq : (⟨key.stmt, key.salt, key.node, 0⟩ :
-                SqueezeKey StmtIn U δ schedule.toProtocol) = key := by
+                SqueezeKey StmtIn U δ protocol) = key := by
               cases key
               simp_all
             apply h.initial codec (key.stmt, key.salt, key.node) input output
@@ -447,28 +445,26 @@ theorem recordHistory_keys_subset
 
 /-- The history update covers every first verifier-message block in a collision-free log. -/
 theorem HistoryKeysCover.recordHistory
-    (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
-    {histories : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
+    (haligned : codec.ChallengesAligned)
+    {histories : List (SqueezeHistory StmtIn U δ protocol)}
     {occurrences table next : SpongeTable StmtIn U} {entry : SpongeTableEntry StmtIn U}
-    (hcover : HistoryKeysCover (StaticCodec.toCodec schedule sc) histories occurrences)
-    (hvalid : HistoriesValid (StaticCodec.toCodec schedule sc) histories table)
+    (hcover : HistoryKeysCover codec histories occurrences)
+    (hvalid : HistoriesValid codec histories table)
     (hrecord : SpongeTable.Records occurrences table)
     (hstep : SpongeTable.Recorded table entry next) (hcf : next.CollisionFree) :
-    HistoryKeysCover (StaticCodec.toCodec schedule sc)
-      (D2SQuery.recordHistory (StaticCodec.toCodec schedule sc) occurrences table histories entry)
+    HistoryKeysCover codec
+      (D2SQuery.recordHistory codec occurrences table histories entry)
       (entry :: occurrences) := by
-  let codec := StaticCodec.toCodec schedule sc
   have hkeys := recordHistory_keys_subset codec occurrences table histories entry
-  refine hcover.recorded_step schedule sc haligned hrecord hstep hcf hkeys ?_
+  refine hcover.recorded_step codec haligned hrecord hstep hcf hkeys ?_
   intro input output he key hkey hblock
   subst entry
   cases hstep with
   | forward_cached hc =>
-    exact hkeys (hcover.cached schedule sc haligned hrecord hcf input output key hc hkey hblock)
+    exact hkeys (hcover.cached codec haligned hrecord hcf input output key hc hkey hblock)
   | forward_fresh hc =>
     simp only [D2SQuery.recordHistory, hc]
-    have hin := StaticCodec.honestSqueezeInput_of_backtrackSqueezeKey schedule sc haligned
+    have hin := Codec.honestSqueezeInput_of_backtrackSqueezeKey codec haligned
       hrecord hcf.2.2 input key hkey
     cases hp : histories.extractp (fun h => 0 < h.remaining ∧ h.frontier = input) with
     | mk found rest =>
@@ -480,7 +476,7 @@ theorem HistoryKeysCover.recordHistory
         have hv := hvalid.valid history (by rw [hs]; simp)
         have hnext := hv.honestSqueezeInput_frontier codec hrecord.queriesFresh hcf.2.2 hremain
         rw [hfront] at hnext
-        have heq := StaticCodec.honestSqueezeInput_injective schedule sc haligned hcf.2.2 hin hnext
+        have heq := Codec.honestSqueezeInput_injective codec haligned hcf.2.2 hin hnext
         have hlen := congrArg SqueezeKey.block heq
         exact False.elim (hv.nonempty (List.length_eq_zero_iff.mp (hlen.symm.trans hblock)))
 
@@ -614,26 +610,24 @@ theorem SqueezeHistory.Valid.unanswered_eq_frontier
 
 /-- A fresh query at a later squeeze block must advance an existing pending history. -/
 theorem HistoryKeysCover.pending_of_positive
-    (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
-    {histories : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
+    (haligned : codec.ChallengesAligned)
+    {histories : List (SqueezeHistory StmtIn U δ protocol)}
     {occurrences table : SpongeTable StmtIn U}
-    (hcover : HistoryKeysCover (StaticCodec.toCodec schedule sc) histories occurrences)
-    (hvalid : HistoriesValid (StaticCodec.toCodec schedule sc) histories table)
+    (hcover : HistoryKeysCover codec histories occurrences)
+    (hvalid : HistoriesValid codec histories table)
     (hrecord : SpongeTable.Records occurrences table) (hcf : table.CollisionFree)
-    (input : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ schedule.toProtocol)
-    (hkey : backtrackSqueezeKey (StaticCodec.toCodec schedule sc) occurrences input = .some key)
+    (input : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ protocol)
+    (hkey : backtrackSqueezeKey codec occurrences input = .some key)
     (hblock : 0 < key.block) (hinput : table.forwardLookup input = none) :
     ∃ history ∈ histories, 0 < history.remaining ∧ history.frontier = input := by
-  let codec := StaticCodec.toCodec schedule sc
-  have hh := StaticCodec.honestSqueezeInput_of_backtrackSqueezeKey schedule sc haligned
+  have hh := Codec.honestSqueezeInput_of_backtrackSqueezeKey codec haligned
     hrecord hcf input key hkey
   have hx := hh
   simp only [honestSqueezeInput, Option.bind_eq_bind, Option.bind_eq_some_iff] at hx
   obtain ⟨_, hguard, cap, hcap, start, hstart, sponge, hsponge, hrun⟩ := hx
   have hn : 0 < codec.challengeSize key.node :=
     lt_of_le_of_lt (Nat.zero_le _)
-      ((StaticCodec.honestSqueezeInput_eq_some_iff schedule sc table key input).mp hh).1
+      ((Codec.honestSqueezeInput_eq_some_iff codec table key input).mp hh).1
   let firstKey := { key with block := 0 }
   have hfirst : honestSqueezeInput codec table firstKey = some sponge.state := by
     simp only [honestSqueezeInput, Option.bind_eq_bind, Option.bind_eq_some_iff]
@@ -648,8 +642,8 @@ theorem HistoryKeysCover.pending_of_positive
   | some out =>
     have hedge : SpongeTableEntry.forward sponge.state out ∈ occurrences :=
       hrecord.sampled_sublist.subset
-        (StaticCodec.honestSqueezeInput_forward_mem schedule sc hcf hfirst hout)
-    have hfirstRaw := StaticCodec.backtrackSqueezeKey_eq_of_records schedule sc haligned hcf
+        (Codec.honestSqueezeInput_forward_mem codec hcf hfirst hout)
+    have hfirstRaw := Codec.backtrackSqueezeKey_eq_of_records codec haligned hcf
       hrecord firstKey sponge.state hfirst
     obtain ⟨history, hm, heq⟩ := List.mem_map.mp
       (hcover sponge.state out hedge firstKey hfirstRaw rfl)
@@ -663,22 +657,21 @@ theorem HistoryKeysCover.pending_of_positive
 
 /-- A no-pending lookup excludes a fresh positive-block query found by BackTrack. -/
 theorem HistoryKeysCover.no_positive_of_extractp_none
-    (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
-    {histories : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
+    (haligned : codec.ChallengesAligned)
+    {histories : List (SqueezeHistory StmtIn U δ protocol)}
     {occurrences table : SpongeTable StmtIn U}
-    (hcover : HistoryKeysCover (StaticCodec.toCodec schedule sc) histories occurrences)
-    (hvalid : HistoriesValid (StaticCodec.toCodec schedule sc) histories table)
+    (hcover : HistoryKeysCover codec histories occurrences)
+    (hvalid : HistoriesValid codec histories table)
     (hrecord : SpongeTable.Records occurrences table) (hcf : table.CollisionFree)
-    (input : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ schedule.toProtocol)
-    (hkey : backtrackSqueezeKey (StaticCodec.toCodec schedule sc) occurrences input = .some key)
+    (input : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ protocol)
+    (hkey : backtrackSqueezeKey codec occurrences input = .some key)
     (hinput : table.forwardLookup input = none)
-    {rest : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
+    {rest : List (SqueezeHistory StmtIn U δ protocol)}
     (hfind : histories.extractp (fun h => 0 < h.remaining ∧ h.frontier = input) = (none, rest)) :
     key.block = 0 := by
   by_contra hzero
   obtain ⟨history, hm, hp, hf⟩ :=
-    hcover.pending_of_positive schedule sc haligned hvalid hrecord hcf input key hkey
+    hcover.pending_of_positive codec haligned hvalid hrecord hcf input key hkey
       (Nat.zero_lt_of_ne_zero hzero) hinput
   exact (extractp_none _ histories rest hfind).2 history hm ⟨hp, hf⟩
 

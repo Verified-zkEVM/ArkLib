@@ -204,110 +204,109 @@ variable {ι StmtIn StmtOut U : Type} {ambient : OracleSpec ι} [SpongeUnit U] [
 open D2SQuery TraceTransform
 open scoped ENNReal
 
-variable {δ : Nat} {schedule : StaticProtocol}
+variable {δ : Nat} {protocol : ProtocolSpec}
   [DecidableEq StmtIn] [DecidableEq U]
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-  [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
+  [DecidableEq (ChallengeNode plainRoles protocol)]
+  [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
   [SampleableType U]
-  [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
-  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
+  [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
+  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
   {WitIn DecodedWit : Type}
 
 variable [∀ n, SampleableType (Vector U n)]
 
 local notation "PrefixOutput" =>
-  (((StmtIn × (proof : Proof U δ schedule.toProtocol) × ProverOut (Sigma.mk proof ())) ×
+  (((StmtIn × (proof : Proof U δ protocol) × ProverOut (Sigma.mk proof ())) ×
     QueryLog (unifSpec + (ambient + duplexSpongeOracle StmtIn U))) ×
     (Option StmtOut × QueryLog (ambient + duplexSpongeOracle StmtIn U)))
 
 local notation "ExtractionOutput" =>
   (StmtIn × DuplexSpongeOutcome (δ := δ) StmtOut ProverOut × Option WitIn)
 
-variable (sc : StaticCodec U schedule)
-
-local notation "C" => StaticCodec.toCodec schedule sc
+variable (codec : Codec protocol U)
 
 variable (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
-      (protocol := ProtocolSpec.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
+      (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
       (WitOut := WitOut) StmtOut DecodedWit)
   (E : Extractor.StraightLine
-    (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
-    (ProtocolSpec.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
+    (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
+    (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn
         (saltedFamily WitOut))
 
 /-- Run the concrete trace's extractor tail from the final source cache. -/
 def nativeCacheExtractionTail (p : PrefixOutput)
-    (cache : (challengeWordSpec StmtIn U δ C).QueryCache) :
+    (cache : (challengeWordSpec StmtIn U δ codec).QueryCache) :
     OracleComp (unifSpec + ambient) ExtractionOutput :=
   let log := taggedPrefixLogs p.1.2 p.2.2
-  extractionTailWithTranslation D E p (pure (traceFromCache C (occurrenceTable log) cache log))
+  extractionTailWithTranslation D E p (pure (traceFromCache codec (occurrenceTable log) cache log))
 
 /-- Under the final history invariant, the concrete tail has the cache-readback law. -/
 theorem run_nativeExtractionTail_evalDistEq_cache
-    (haligned : sc.ChallengesAligned) (world : StatefulOracle unifSpec ambient) (a : world.State)
-    (p : PrefixOutput) (state : HistoryState StmtIn U δ schedule.toProtocol)
-    (hv : HistoryState.Valid schedule sc state) (hcf : state.table.CollisionFree)
+    (haligned : codec.ChallengesAligned) (world : StatefulOracle unifSpec ambient) (a : world.State)
+    (p : PrefixOutput) (state : HistoryState StmtIn U δ protocol)
+    (hv : HistoryState.Valid codec state) (hcf : state.table.CollisionFree)
     (hlog : state.occurrences = occurrenceTable (taggedPrefixLogs p.1.2 p.2.2)) :
-    (simulateQ world.withImports.impl (nativeExtractionTail C D E p)).run a =ᵈ
+    (simulateQ world.withImports.impl (nativeExtractionTail codec D E p)).run a =ᵈ
       (do
-        let filled ← completeHistoryState C state
-        (simulateQ world.withImports.impl (nativeCacheExtractionTail sc D E p filled.cache)).run
+        let filled ← completeHistoryState codec state
+        (simulateQ world.withImports.impl (nativeCacheExtractionTail codec D E p filled.cache)).run
           a) := by
   obtain ⟨hvalid, hcover⟩ := hv.2 hcf
   rw [hlog] at hcover
   have hr : SpongeTable.Records (occurrenceTable (taggedPrefixLogs p.1.2 p.2.2)) state.table :=
     hlog ▸ hv.1
-  have hc := HistoriesCover.of_historyKeysCover schedule sc haligned
+  have hc := HistoriesCover.of_historyKeysCover codec haligned
     (taggedPrefixLogs p.1.2 p.2.2) hr hcf state.histories hvalid.valid hcover
-  refine (run_nativeExtractionTail_evalDistEq_fillHistories world a C D E p hr hcf
+  refine (run_nativeExtractionTail_evalDistEq_fillHistories world a codec D E p hr hcf
     state.histories hvalid.valid hvalid.keys hc).trans ?_
   unfold nativeCacheExtractionTail completeHistoryState
   simp only [bind_map_left, ← map_eq_pure_bind]
   exact run_extractionTailWithTranslation_sample world a D E p _ _
 
-def traceExtractionGood (state : TrackedWordState StmtIn U δ C) : Prop :=
+def traceExtractionGood (state : TrackedWordState StmtIn U δ codec) : Prop :=
   state.table.CollisionFree ∧ state.aborted = false ∧ state.wrapper.table.Records state.table
 
 /-- Bound the concrete extraction tail on collision-free history runs by the native
 oracle wrapper run with the same final-cache trace readout. -/
 theorem prEvent_historyExtraction_le_native
-    (haligned : sc.ChallengesAligned)
+    (haligned : codec.ChallengesAligned)
     (world : StatefulOracle unifSpec ambient) (a : world.State)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut)
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut)
     (event : ExtractionOutput → Prop) :
-    prEvent ((simulateQ (gameImpl world.impl (historyImpl (δ := δ) C))
-          (dsfsLoggedPrefix V C adv)).run (a, {}) >>= fun z =>
+    prEvent ((simulateQ (gameImpl world.impl (historyImpl (δ := δ) codec))
+          (dsfsLoggedPrefix V codec adv)).run (a, {}) >>= fun z =>
       (fun outcome => event outcome ∧ z.2.2.table.CollisionFree) <$>
-        (simulateQ world.withImports.impl (nativeExtractionTail C D E z.1)).run' z.2.1) ≤
-    prEvent ((simulateQ (gameImpl world.impl (trackedTotalImpl (δ := δ) C (uniformWordSource C)))
-        (dsfsLoggedPrefix V C adv)).run (a, ⟨[], {}, ∅, false⟩) >>= fun z =>
-      (fun outcome => event outcome ∧ traceExtractionGood sc z.2.2) <$>
+        (simulateQ world.withImports.impl (nativeExtractionTail codec D E z.1)).run' z.2.1) ≤
+    prEvent ((simulateQ (gameImpl world.impl (trackedTotalImpl (δ := δ) codec
+          (uniformWordSource codec)))
+        (dsfsLoggedPrefix V codec adv)).run (a, ⟨[], {}, ∅, false⟩) >>= fun z =>
+      (fun outcome => event outcome ∧ traceExtractionGood codec z.2.2) <$>
         (simulateQ world.withImports.impl
-          (nativeCacheExtractionTail sc D E z.1 z.2.2.cache)).run' z.2.1) := by
-  let program := dsfsLoggedPrefix V C adv
-  let A := (simulateQ (gameImpl world.impl (historyImpl (δ := δ) C)) program).run (a, {})
-  let K (z : PrefixOutput × (world.State × TrackedWordState StmtIn U δ C)) := do
+          (nativeCacheExtractionTail codec D E z.1 z.2.2.cache)).run' z.2.1) := by
+  let program := dsfsLoggedPrefix V codec adv
+  let A := (simulateQ (gameImpl world.impl (historyImpl (δ := δ) codec)) program).run (a, {})
+  let K (z : PrefixOutput × (world.State × TrackedWordState StmtIn U δ codec)) := do
     let outcome ← (simulateQ world.withImports.impl
-      (nativeCacheExtractionTail sc D E z.1 z.2.2.cache)).run' z.2.1
+      (nativeCacheExtractionTail codec D E z.1 z.2.2.cache)).run' z.2.1
     pure (outcome, z.2.2)
-  have hbound := completedHistoryGame_prEvent_and_collisionFree_le schedule sc haligned
-    world.impl program a K (fun z => event z.1 ∧ traceExtractionGood sc z.2)
+  have hbound := completedHistoryGame_prEvent_and_collisionFree_le codec haligned
+    world.impl program a K (fun z => event z.1 ∧ traceExtractionGood codec z.2)
   have heq : prEvent (A >>= fun z =>
       (fun result => event result ∧ z.2.2.table.CollisionFree) <$>
-        (simulateQ world.withImports.impl (nativeExtractionTail C D E z.1)).run' z.2.1) =
-      prEvent (A >>= fun z => completeHistoryState C z.2.2 >>= fun filled =>
-        (fun result => (event result.1 ∧ traceExtractionGood sc result.2) ∧
+        (simulateQ world.withImports.impl (nativeExtractionTail codec D E z.1)).run' z.2.1) =
+      prEvent (A >>= fun z => completeHistoryState codec z.2.2 >>= fun filled =>
+        (fun result => (event result.1 ∧ traceExtractionGood codec result.2) ∧
           z.2.2.table.CollisionFree) <$>
           K (z.1, (z.2.1, filled))) := by
     refine prEvent_bind_congr_of_support _ _ _ fun z hz => ?_
     by_cases hc : z.2.2.table.CollisionFree
-    · have hv := historyImpl_run_valid schedule sc haligned world.impl program a z hz
-      have hlog := historyImpl_run_dsfsLoggedPrefix_occurrences C world.impl V adv
-        (a, ({} : HistoryState StmtIn U δ schedule.toProtocol)) z hz
+    · have hv := historyImpl_run_valid codec haligned world.impl program a z hz
+      have hlog := historyImpl_run_dsfsLoggedPrefix_occurrences codec world.impl V adv
+        (a, ({} : HistoryState StmtIn U δ protocol)) z hz
       simp only [List.append_nil] at hlog
-      have h := run_nativeExtractionTail_evalDistEq_cache sc D E haligned world z.2.1
+      have h := run_nativeExtractionTail_evalDistEq_cache codec D E haligned world z.2.1
         z.1 z.2.2 hv hc hlog
       have h' := h.prEvent_eq (fun result => event result.1)
       simp only [prEvent_map, hc, and_true, StateT.run'_eq]
@@ -323,33 +322,36 @@ theorem prEvent_historyExtraction_le_native
 readout, together with the capacity collision bound. -/
 theorem prEvent_idealExtraction_le_native
     [VCVCompatible StmtIn] [VCVCompatible U]
-    (haligned : sc.ChallengesAligned) (world : StatefulOracle unifSpec ambient)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (haligned : codec.ChallengesAligned) {H : Nat}
+    (hBudget : Codec.HasHonestBudget protocol codec H)
+    (world : StatefulOracle unifSpec ambient)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : Nat)
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) (Q : Nat)
     (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q)
     (event : ExtractionOutput → Prop) :
     Pr{let z ← ((idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle.experiment
-      (NARG.extractionProgram (Verifier.duplexSpongeFiatShamir V C δ)
-        (fun stmt => (D stmt).reader) (d2sExtractor C E) adv))}[event z] ≤
+      (NARG.extractionProgram (Verifier.duplexSpongeFiatShamir V codec δ)
+        (fun stmt => (D stmt).reader) (d2sExtractor codec E) adv))}[event z] ≤
       prEvent (world.init >>= fun a =>
-        (simulateQ (gameImpl world.impl (trackedTotalImpl (δ := δ) C (uniformWordSource C)))
-          (dsfsLoggedPrefix V C adv)).run (a, ⟨[], {}, ∅, false⟩) >>= fun z =>
-        (fun outcome => event outcome ∧ traceExtractionGood sc z.2.2) <$>
+        (simulateQ (gameImpl world.impl (trackedTotalImpl (δ := δ) codec
+            (uniformWordSource codec)))
+          (dsfsLoggedPrefix V codec adv)).run (a, ⟨[], {}, ∅, false⟩) >>= fun z =>
+        (fun outcome => event outcome ∧ traceExtractionGood codec z.2.2) <$>
           (simulateQ world.withImports.impl
-            (nativeCacheExtractionTail sc D E z.1 z.2.2.cache)).run' z.2.1) +
-      ((Q + sc.verifierQueryCount δ : ℕ) : ENNReal) ^ 2 /
+            (nativeCacheExtractionTail codec D E z.1 z.2.2.cache)).run' z.2.1) +
+      ((Q + verifierQueryBound U δ H : ℕ) : ENNReal) ^ 2 /
         (Fintype.card U : ENNReal) ^ SpongeSize.C U := by
-  have hbudget := isQueryBoundP_liftPublic_d2sExtractionProgram D E sc V adv hQ
-  have h := prEvent_idealProgram_le_historyGame schedule sc world _ _ hbudget event
+  have hbudget := isQueryBoundP_liftPublic_d2sExtractionProgram D E codec hBudget V adv hQ
+  have h := prEvent_idealProgram_le_historyGame codec world _ _ hbudget event
   refine h.trans (add_le_add ?_ le_rfl)
   rw [extractionProgram_eq_nativeExtractionTail]
   unfold playGame
   simp only [simulateQ_bind, StateT.run_bind, bind_assoc, LawfulMonad.pure_bind,
     run_simulateQ_gameImpl_liftComp, map_eq_pure_bind, StateT.run'_eq]
   refine prEvent_bind_mono_of_support _ _ _ fun a _ => ?_
-  have hstep := prEvent_historyExtraction_le_native sc D E haligned world a V adv event
+  have hstep := prEvent_historyExtraction_le_native codec D E haligned world a V adv event
   simp only [StateT.run'_eq, map_eq_pure_bind, bind_assoc, LawfulMonad.pure_bind,
     StatefulOracle.withImports] at hstep
   refine le_trans ?_ hstep

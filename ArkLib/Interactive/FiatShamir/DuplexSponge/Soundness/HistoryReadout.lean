@@ -136,39 +136,33 @@ theorem fillHistories_cacheDecodes
   cases h
   rfl
 
-section Static
-
-variable (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-
-local notation "C" => StaticCodec.toCodec schedule sc
-
 /-- The completed histories agree with every answered block of the honest squeeze. -/
-theorem fillHistories_cacheRatesAgree (haligned : sc.ChallengesAligned)
-    {histories : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
+theorem fillHistories_cacheRatesAgree (haligned : codec.ChallengesAligned)
+    {histories : List (SqueezeHistory StmtIn U δ protocol)}
     {occurrences table : SpongeTable StmtIn U}
     (hr : SpongeTable.Records occurrences table) (hcf : table.CollisionFree)
-    (hvalid : HistoriesValid C histories table) (hcover : HistoryKeysCover C histories occurrences)
-    {filled : (challengeWordSpec StmtIn U δ C).QueryCache ×
+    (hvalid : HistoriesValid codec histories table)
+    (hcover : HistoryKeysCover codec histories occurrences)
+    {filled : (challengeWordSpec StmtIn U δ codec).QueryCache ×
       List (RateOnlyCacheEntry (U := U))}
-    (hf : filled ∈ support (fillHistories C histories)) :
-    CacheRatesAgree C table filled.1 := by
+    (hf : filled ∈ support (fillHistories codec histories)) :
+    CacheRatesAgree codec table filled.1 := by
   intro key input output hinput hout
-  have hbound := ((StaticCodec.honestSqueezeInput_eq_some_iff schedule sc
+  have hbound := ((Codec.honestSqueezeInput_eq_some_iff codec
     table key input).mp hinput).1
-  have hlength : 0 < (C).challengeSize key.node := by omega
+  have hlength : 0 < codec.challengeSize key.node := by omega
   simp only [honestSqueezeInput, Option.bind_eq_bind, Option.bind_eq_some_iff] at hinput
   obtain ⟨_, _, capacity, hc, started, hs, sponge, hsp, hrun⟩ := hinput
   have hout' : iterateLookup table (key.block + 1) sponge.state = some output := by
     simp [iterateLookup, hrun, hout]
   obtain ⟨first, hfirst⟩ := firstLookup_of_iterateLookup key.block hout'
   let firstKey := { key with block := 0 }
-  have hfirstInput : honestSqueezeInput C table firstKey = some sponge.state := by
+  have hfirstInput : honestSqueezeInput codec table firstKey = some sponge.state := by
     simp only [honestSqueezeInput, Option.bind_eq_bind, Option.bind_eq_some_iff]
     exact ⟨(), by simp [firstKey, hlength], capacity, hc, started, hs, sponge, hsp, rfl⟩
   have hedge := hr.sampled_sublist.subset
-    (StaticCodec.honestSqueezeInput_forward_mem schedule sc hcf hfirstInput hfirst)
-  have hparse := StaticCodec.backtrackSqueezeKey_eq_of_records schedule sc haligned hcf
+    (Codec.honestSqueezeInput_forward_mem codec hcf hfirstInput hfirst)
+  have hparse := Codec.backtrackSqueezeKey_eq_of_records codec haligned hcf
     hr firstKey sponge.state hfirstInput
   obtain ⟨history, hm, he⟩ := List.mem_map.mp
     (hcover sponge.state first hedge firstKey hparse rfl)
@@ -177,16 +171,16 @@ theorem fillHistories_cacheRatesAgree (haligned : sc.ChallengesAligned)
     have hh := hv.first
     rw [he] at hh
     exact Option.some.inj (hh.symm.trans hfirstInput)
-  have hcount : key.block < Lookahead.numBlocks (U := U) ((C).challengeSize history.key.2.2) := by
+  have hcount : key.block < Lookahead.numBlocks (U := U) (codec.challengeSize history.key.2.2) := by
     rw [he]
-    change key.block < Lookahead.numBlocks (U := U) ((C).challengeSize key.node)
+    change key.block < Lookahead.numBlocks (U := U) (codec.challengeSize key.node)
     have hR := SpongeSize.R_pos U
     rw [Lookahead.numBlocks, Nat.lt_iff_add_one_le, Nat.le_div_iff_mul_le hR, Nat.add_mul,
       Nat.one_mul]
     omega
-  obtain ⟨hb, heq⟩ := hv.lookup_eq_output C hr.queriesFresh hcf key.block output hcount
+  obtain ⟨hb, heq⟩ := hv.lookup_eq_output codec hr.queriesFresh hcf key.block output hcount
     (hstart.symm ▸ hout')
-  obtain ⟨selected, ht, hcache⟩ := fillHistories_select_support C hvalid.keys history hm hf
+  obtain ⟨selected, ht, hcache⟩ := fillHistories_select_support codec hvalid.keys history hm hf
   have hkey : history.key = key.wordKey := he
   cases key with
   | mk stmt salt node block =>
@@ -196,7 +190,7 @@ theorem fillHistories_cacheRatesAgree (haligned : sc.ChallengesAligned)
     subst key
     refine ⟨_, hcache, ?_⟩
     intro i hi hidx
-    have hu := fill_preserves_rate C ⟨(stmt, salt, node), start, outputs, remaining⟩
+    have hu := fill_preserves_rate codec ⟨(stmt, salt, node), start, outputs, remaining⟩
       selected ht block i hb hi hidx
     dsimp only at hu
     rw [heq] at hu
@@ -205,8 +199,6 @@ theorem fillHistories_cacheRatesAgree (haligned : sc.ChallengesAligned)
     rw [hu]
     simp only [CanonicalSpongeState.rateSegment, CanonicalSpongeState.takeExact,
       Vector.getElem_cast, Vector.getElem_take]
-
-end Static
 
 end Interactive.DuplexSponge.D2SQuery
 

@@ -12,7 +12,7 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.VerifierQuery
 # The sponge-query budget of the DSFS extraction program
 
 Suppose the adversary makes at most `Q` public sponge queries. The DSFS decision adds at most
-`sc.verifierQueryCount δ`. Logging preserves the query count, and the extractor makes no sponge
+`verifierQueryBound U δ H`. Logging preserves the query count, and the extractor makes no sponge
 queries. The extraction program therefore has the same budget as the soundness core.
 
 ## Main statements
@@ -71,60 +71,60 @@ theorem isQueryBoundP_liftComp_public {β : Type}
   · exact ht
   · trivial
 
-variable {δ : Nat} {schedule : StaticProtocol}
+variable {δ : Nat} {protocol : ProtocolSpec}
 
 omit [DecidableEq StmtIn] in
-/-- The logged DSFS decision makes at most `verifierQueryCount` sponge queries. -/
+/-- The logged DSFS decision makes at most `verifierQueryBound U δ H` sponge queries. -/
 theorem isQueryBoundP_withQueryLog_duplexSpongeFiatShamir_decide
-    (sc : StaticCodec U schedule)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    (stmt : StmtIn) (proof : Proof U δ schedule.toProtocol) :
-    let tr : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) :=
+    (codec : Codec protocol U) {H : Nat} (hBudget : Codec.HasHonestBudget protocol codec H)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
+    (stmt : StmtIn) (proof : Proof U δ protocol) :
+    let tr : Transcript (ProtocolSpec.narg (Proof U δ protocol)) :=
       ⟨proof, ()⟩
-    ((Verifier.duplexSpongeFiatShamir V (StaticCodec.toCodec schedule sc) δ).verify stmt
+    ((Verifier.duplexSpongeFiatShamir V codec δ).verify stmt
       tr).run.withQueryLog.IsQueryBoundP
-      (worldSpongeCounts (ι := ι) (StmtIn := StmtIn) (U := U)) (sc.verifierQueryCount δ) := by
+      (worldSpongeCounts (ι := ι) (StmtIn := StmtIn) (U := U)) (verifierQueryBound U δ H) := by
   intro tr
   rw [isQueryBoundP_withQueryLog_iff, duplexSpongeFiatShamir_verify_run_eq_completeFromStart,
-    ← Nat.add_zero (sc.verifierQueryCount δ)]
+    ← Nat.add_zero (verifierQueryBound U δ H)]
   refine isQueryBoundP_bind (IsTotalQueryBound.isQueryBoundP ?_) fun x _ => ?_
   · refine isTotalQueryBound_liftComp ?_
     refine IsTotalQueryBound.simulateQ_of_step
-      (completeFromStart_isTotalQueryBound _ _ _ _ _) fun t => ?_
+      (Codec.completeFromStart_isTotalQueryBound codec hBudget _ _ _) fun t => ?_
     rcases t with t | t <;> exact isTotalQueryBound_liftM_query _
   · exact isQueryBoundP_liftComp_zero _ fun t => id
 
-variable [DecidableEq U] [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-  [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
-  [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
+variable [DecidableEq U] [DecidableEq (ChallengeNode plainRoles protocol)]
+  [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
+  [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
   [∀ n, SampleableType (Vector U n)]
-  {ProverOut WitOut :
-    Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
+  {ProverOut WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
   {WitIn DecodedWit : Type}
   (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles)
-      (protocol := ProtocolSpec.narg (Proof U δ schedule.toProtocol)) (ProverOut := ProverOut)
+      (protocol := ProtocolSpec.narg (Proof U δ protocol)) (ProverOut := ProverOut)
       (WitOut := WitOut) StmtOut DecodedWit)
   (E : Extractor.StraightLine
-      (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
-      (ProtocolSpec.narg (Path (saltedProtocol U δ schedule.toProtocol))) StmtIn WitIn
+      (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn
         (saltedFamily WitOut))
 
 omit [DecidableEq StmtIn] [DecidableEq U]
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-  [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
-  [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
+  [DecidableEq (ChallengeNode plainRoles protocol)]
+  [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
+  [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
   [∀ n, SampleableType (Vector U n)] in
-/-- The logged adversary and DSFS verifier together use at most `Q + verifierQueryCount`
+/-- The logged adversary and DSFS verifier together use at most `Q + verifierQueryBound U δ H`
 public sponge queries. -/
-theorem isQueryBoundP_dsfsLoggedPrefix (sc : StaticCodec U schedule)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+theorem isQueryBoundP_dsfsLoggedPrefix (codec : Codec protocol U)
+    {H : Nat} (hBudget : Codec.HasHonestBudget protocol codec H)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) {Q : ℕ}
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) {Q : ℕ}
     (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
       (U := U)) Q) :
-    (dsfsLoggedPrefix V (StaticCodec.toCodec schedule sc) adv).IsQueryBoundP
+    (dsfsLoggedPrefix V codec adv).IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U))
-      (Q + sc.verifierQueryCount δ) := by
+      (Q + verifierQueryBound U δ H) := by
   unfold dsfsLoggedPrefix
   refine isQueryBoundP_bind ((isQueryBoundP_withQueryLog_iff _ _ _).mpr hQ) fun zl _ => ?_
   rcases zl with ⟨⟨stmt, proof, out⟩, log⟩
@@ -132,28 +132,27 @@ theorem isQueryBoundP_dsfsLoggedPrefix (sc : StaticCodec U schedule)
   rw [← map_eq_pure_bind]
   exact (isQueryBoundP_map_iff _ _ _).mpr
     (isQueryBoundP_liftComp_public
-      (isQueryBoundP_withQueryLog_duplexSpongeFiatShamir_decide sc V stmt proof))
+      (isQueryBoundP_withQueryLog_duplexSpongeFiatShamir_decide codec hBudget V stmt proof))
 
 omit [∀ n, SampleableType (Vector U n)] in
 /-- The native extraction tail adds no public sponge query to the logged prefix. -/
 theorem isQueryBoundP_liftPublic_d2sExtractionProgram [SampleableType U]
-    (sc : StaticCodec U schedule)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (codec : Codec protocol U) {H : Nat} (hBudget : Codec.HasHonestBudget protocol codec H)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) {Q : ℕ}
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) {Q : ℕ}
     (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
       (U := U)) Q) :
-    (liftPublic (δ := δ) (codec := StaticCodec.toCodec schedule sc)
+    (liftPublic (δ := δ) (codec := codec)
         (NARG.extractionProgram
-          (Verifier.duplexSpongeFiatShamir V (StaticCodec.toCodec schedule sc) δ)
-          (fun stmt => (D stmt).reader) (d2sExtractor (StaticCodec.toCodec schedule sc) E)
-          adv)).IsQueryBoundP
+          (Verifier.duplexSpongeFiatShamir V codec δ)
+          (fun stmt => (D stmt).reader) (d2sExtractor codec E) adv)).IsQueryBoundP
       (hybridSpongeCounts (ι := ι) (StmtIn := StmtIn) (U := U) (δ := δ)
-        (protocol := schedule.toProtocol)) (Q + sc.verifierQueryCount δ) := by
+        (protocol := protocol)) (Q + verifierQueryBound U δ H) := by
   rw [extractionProgram_eq_nativeExtractionTail]
   apply isQueryBoundP_liftPublic
-  rw [← Nat.add_zero (Q + sc.verifierQueryCount δ)]
-  refine isQueryBoundP_bind (isQueryBoundP_dsfsLoggedPrefix sc V adv hQ) fun _ _ => ?_
+  rw [← Nat.add_zero (Q + verifierQueryBound U δ H)]
+  refine isQueryBoundP_bind (isQueryBoundP_dsfsLoggedPrefix codec hBudget V adv hQ) fun _ _ => ?_
   exact isQueryBoundP_liftComp_zero _ fun t => by rcases t with t | t <;> exact id
 
 end Interactive.DuplexSponge

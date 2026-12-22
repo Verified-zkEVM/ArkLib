@@ -7,7 +7,6 @@ module
 
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.KnowledgeSoundness.ExtractionGames
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.NativeDirect
-public import ArkLib.Interactive.FiatShamir.DuplexSponge.StaticCodec
 
 /-!
 # The decoder-bias charge of the direct extraction prefix
@@ -33,9 +32,9 @@ open OracleComp OracleSpec Interaction PFunctor FreeM
 open scoped NNReal
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U]
-  {δ : Nat} {protocol : ProtocolSpec} {schedule : StaticProtocol}
+  {δ : Nat} {protocol : ProtocolSpec}
   [DecidableEq StmtIn] [DecidableEq U] [∀ n, SampleableType (Vector U n)]
-  [SampleableType U] [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
+  [SampleableType U] [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
 
 local notation "Words" c => unifSpec + (ambient + challengeWordSpec StmtIn U δ c)
 
@@ -64,12 +63,12 @@ def nativeDirectLoggedPrefix {StmtOut : Type}
 
 /-- The logged prefix has the same charge bound as the native prover and direct verifier. -/
 theorem isChargeBound_nativeDirectLoggedPrefix {StmtOut : Type}
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
-    {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+    {codec : Codec protocol U}
+    (bias : Codec.PathBias protocol codec)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) (Q : ℕ)
     (hQ : adv.nargProgram.IsQueryBoundP
       (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q) :
     IsChargeBound (nativeDirectLoggedPrefix V codec adv)

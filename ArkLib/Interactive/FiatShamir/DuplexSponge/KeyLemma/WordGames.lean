@@ -130,8 +130,7 @@ def hyb1 (world : StatefulOracle unifSpec ambient)
 
 variable [Fintype U]
   [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
-  [∀ node : ChallengeNode plainRoles protocol,
-    SampleableType (Move plainRoles (node.val.position protocol))]
+  [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
 
 /-- The partial wrapper, responding via uniform decoded replies and memoized preimages. -/
@@ -141,6 +140,9 @@ noncomputable def hyb2 (world : StatefulOracle unifSpec ambient)
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     ProbComp (Option Observed) :=
+  letI : ∀ node : ChallengeNode plainRoles protocol,
+      SampleableType (Move plainRoles (node.val.position protocol)) :=
+    ‹∀ q, SampleableType (challengeSpec plainRoles protocol q)›
   wordHybrid world V codec (challengeSampler codec) adv
 
 /-- The same partial wrapper now queries the salted canonical oracle. The verifier still uses
@@ -166,6 +168,9 @@ theorem hyb2_hyb3_evalDistEq (world : StatefulOracle unifSpec ambient)
       (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     hyb2 world V codec adv =ᵈ hyb3 world V codec adv := by
   unfold hyb2 wordHybrid hyb3
+  letI : ∀ node : ChallengeNode plainRoles protocol,
+      SampleableType (Move plainRoles (node.val.position protocol)) :=
+    ‹∀ q, SampleableType (challengeSpec plainRoles protocol q)›
   refine EvalDistEq.bind_right _ fun a => ?_
   have hempty : memoWordCache codec ([] : TraceTransform.Memo StmtIn U δ codec) = ∅ := by
     ext key

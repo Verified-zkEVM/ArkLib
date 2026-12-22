@@ -184,14 +184,14 @@ private theorem simulateQ_toPartialImpl_wordViewProgram {protocol : ProtocolSpec
 
 omit [SpongeUnit U] [SpongeSize U] in
 /-- The word view replayed from a cache depends only on the cache at the path keys. -/
-private theorem simulateQ_toPartialImpl_wordViewProgram_congr {schedule : StaticProtocol}
-    (codec : Codec schedule.toProtocol U) (stmt : StmtIn) (proof : Proof U δ schedule.toProtocol)
+private theorem simulateQ_toPartialImpl_wordViewProgram_congr {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (stmt : StmtIn) (proof : Proof U δ protocol)
     {cache cache' : (challengeWordSpec StmtIn U δ codec).QueryCache}
-    (h : ∀ q ∈ schedule.pathNodes proof.2, cache (stmt, proof.1, q) = cache' (stmt, proof.1, q)) :
+    (h : ∀ q ∈ pathNodes protocol proof.2, cache (stmt, proof.1, q) = cache' (stmt, proof.1, q)) :
     simulateQ cache.toPartialImpl (wordViewProgram codec stmt proof) =
       simulateQ cache'.toPartialImpl (wordViewProgram codec stmt proof) := by
   rw [simulateQ_toPartialImpl_wordViewProgram, simulateQ_toPartialImpl_wordViewProgram,
-    completeWith_congr_pathNodes schedule proof.2 _ _ fun q hq => by rw [h q hq]]
+    completeWith_congr_pathNodes protocol proof.2 _ _ fun q hq => by rw [h q hq]]
 
 end WordViewReplay
 
@@ -199,29 +199,28 @@ end WordViewReplay
 
 section Keys
 
-variable {schedule : StaticProtocol} [DecidableEq StmtIn] [DecidableEq U]
-  [∀ n, SampleableType (Vector U n)] [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
+variable {protocol : ProtocolSpec} [DecidableEq StmtIn] [DecidableEq U]
+  [∀ n, SampleableType (Vector U n)] [DecidableEq (ChallengeNode plainRoles protocol)]
 
 omit [SpongeUnit U] [SpongeSize U] [∀ n, SampleableType (Vector U n)] in
 /-- The direct verifier's word view adds exactly the path keys to the word cache. -/
-private theorem wordViewRun_cache_keys (sc : StaticCodec U schedule)
-    (sampler : QueryImpl (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc))
-      ProbComp)
-    (stmt : StmtIn) (proof : Proof U δ schedule.toProtocol)
-    (cache : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache)
-    {r : TranscriptAt plainRoles schedule.toProtocol proof.2 ×
-      (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache}
+private theorem wordViewRun_cache_keys (codec : Codec protocol U)
+    (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
+    (stmt : StmtIn) (proof : Proof U δ protocol)
+    (cache : (challengeWordSpec StmtIn U δ codec).QueryCache)
+    {r : TranscriptAt plainRoles protocol proof.2 ×
+      (challengeWordSpec StmtIn U δ codec).QueryCache}
     (hr : r ∈ support ((simulateQ sampler.withCaching
-      (wordViewProgram (StaticCodec.toCodec schedule sc) stmt proof)).run cache)) :
+      (wordViewProgram codec stmt proof)).run cache)) :
     ∀ k, (r.2 k).isSome ↔ (cache k).isSome ∨
-      k ∈ (schedule.pathNodes proof.2).map fun node => (stmt, proof.1, node) := by
+      k ∈ (pathNodes protocol proof.2).map fun node => (stmt, proof.1, node) := by
   have hreplay := QueryImpl.simulateQ_toPartialImpl_snd_of_mem_support_run_simulateQ_withCaching
     sampler _ hr
   intro k
   constructor
   · intro hk
-    let d : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache :=
-      QueryCache.ofFn fun k => if k ∈ (schedule.pathNodes proof.2).map
+    let d : (challengeWordSpec StmtIn U δ codec).QueryCache :=
+      QueryCache.ofFn fun k => if k ∈ (pathNodes protocol proof.2).map
         (fun node => (stmt, proof.1, node)) then r.2 k else none
     have hd : d ≤ r.2 := by
       intro t u h
@@ -229,7 +228,7 @@ private theorem wordViewRun_cache_keys (sc : StaticCodec U schedule)
       split_ifs at h
       exact h
     have hsome : (simulateQ d.toPartialImpl
-        (wordViewProgram (StaticCodec.toCodec schedule sc) stmt proof)).isSome := by
+        (wordViewProgram codec stmt proof)).isSome := by
       rw [simulateQ_toPartialImpl_wordViewProgram_congr (cache' := r.2) _ _ _
         fun q hq => by simp [d, List.mem_map_of_mem (f := fun node => (stmt, proof.1, node)) hq],
         hreplay]
@@ -245,7 +244,7 @@ private theorem wordViewRun_cache_keys (sc : StaticCodec U schedule)
         (fun key => cacheGrows_withCaching key) _ cache r hr hv⟩
     · obtain ⟨node, hnode, rfl⟩ := List.mem_map.mp h
       have hcomplete := completeWith_of_wordViewProgram _ stmt proof hreplay
-      have h := isSome_of_completeWith_eq_some schedule proof.2 _ hcomplete node hnode
+      have h := isSome_of_completeWith_eq_some protocol proof.2 _ hcomplete node hnode
       revert h
       cases r.2 (stmt, proof.1, node) with
       | none => exact fun h => h
@@ -319,28 +318,28 @@ theorem run_wordViewAndCacheProgram_of_cached (codec : Codec protocol U)
     run_readWords_of_domain codec sampler keys cache hkeys, simulateQ_pure, StateT.run_pure,
     LawfulMonad.pure_bind]
 
-variable {schedule : StaticProtocol}
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
+variable {protocol : ProtocolSpec}
+  [DecidableEq (ChallengeNode plainRoles protocol)]
 
 omit [SpongeUnit U] [SpongeSize U] in
 /-- Reading exactly the old cache keys and the verifier's path keys returns the final cache. -/
-theorem run_wordViewAndCacheProgram_evalDistEq (sc : StaticCodec U schedule)
-    (sampler : QueryImpl (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)) ProbComp)
-    (stmt : StmtIn) (proof : Proof U δ schedule.toProtocol)
-    (keys : List (Key schedule.toProtocol))
-    (cache : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache)
+theorem run_wordViewAndCacheProgram_evalDistEq (codec : Codec protocol U)
+    (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
+    (stmt : StmtIn) (proof : Proof U δ protocol)
+    (keys : List (Key protocol))
+    (cache : (challengeWordSpec StmtIn U δ codec).QueryCache)
     (hkeys : ∀ k, (cache k).isSome ∨
-      k ∈ (schedule.pathNodes proof.2).map (fun q => (stmt, proof.1, q)) ↔ k ∈ keys) :
+      k ∈ (pathNodes protocol proof.2).map (fun q => (stmt, proof.1, q)) ↔ k ∈ keys) :
     (simulateQ sampler.withCaching
-      (wordViewAndCacheProgram (StaticCodec.toCodec schedule sc) stmt proof keys)).run cache =ᵈ
+      (wordViewAndCacheProgram codec stmt proof keys)).run cache =ᵈ
       (fun r => ((r.1, r.2), r.2)) <$> (simulateQ sampler.withCaching
-        (wordViewProgram (StaticCodec.toCodec schedule sc) stmt proof)).run cache := by
+        (wordViewProgram codec stmt proof)).run cache := by
   unfold wordViewAndCacheProgram
   simp only [simulateQ_bind, StateT.run_bind, simulateQ_pure, StateT.run_pure,
     map_eq_pure_bind]
   refine EvalDistEq.bind_congr_of_support _ fun r hr => ?_
   have hdom : ∀ k, (r.2 k).isSome ↔ k ∈ keys :=
-    fun k => (wordViewRun_cache_keys sc sampler stmt proof cache hr k).trans (hkeys k)
+    fun k => (wordViewRun_cache_keys codec sampler stmt proof cache hr k).trans (hkeys k)
   rw [run_readWords_of_domain _ sampler keys r.2 hdom, LawfulMonad.pure_bind]
 
 end WordViewAndCache

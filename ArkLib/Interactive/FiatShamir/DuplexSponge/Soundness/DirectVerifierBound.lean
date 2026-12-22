@@ -11,7 +11,7 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.VerifierCoupl
 /-!
 # From the ideal world to the direct verifier
 
-For a static codec whose challenges are rate-aligned (`StaticCodec.ChallengesAligned`), the DSFS
+For a protocol-tree codec whose challenges are rate-aligned (`Codec.ChallengesAligned`), the DSFS
 soundness program in the ideal world is bounded by two games with uniform challenge words: a
 capacity collision in the word game, and the same event in the word game in which the verifier
 reads its challenges from the word cache instead of evaluating the sponge.
@@ -52,27 +52,5 @@ theorem Codec.prEvent_soundnessProgram_le_wordDirect {StmtOut : Type} {protocol 
   (prEvent_soundnessProgram_le_playWordGame V _ world adv event).trans
     (Codec.prEvent_wordGame_le_direct_of_aligned codec haligned world (wordSampler _)
       (wordSampler_decodes _) V adv event)
-
-/-- Static wrapper forwarding to `Codec.prEvent_soundnessProgram_le_wordDirect`. -/
-theorem prEvent_soundnessProgram_le_wordDirect {StmtOut : Type} (schedule : StaticProtocol)
-    [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)] (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned) (world : StatefulOracle unifSpec ambient)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
-    (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut)
-    (event : Option (StmtIn × StmtOut) → Prop) :
-    Pr{let z ← NARG.Verifier.soundnessProgram
-        (Verifier.duplexSpongeFiatShamir V (StaticCodec.toCodec schedule sc) δ)
-        (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle adv}[event z] ≤
-      Pr{let z ← playWordGame (δ := δ) (StaticCodec.toCodec schedule sc) world
-          (wordSampler (StaticCodec.toCodec schedule sc))
-          (liftPublic (dsfsSoundnessCore V (StaticCodec.toCodec schedule sc) adv))}[
-        ¬ z.2.1.table.CollisionFree] +
-      Pr{let z ← playWordGame (δ := δ) (StaticCodec.toCodec schedule sc) world
-          (wordSampler (StaticCodec.toCodec schedule sc))
-          (wordDirectProgram V (StaticCodec.toCodec schedule sc) adv)}[event z.1] :=
-  Codec.prEvent_soundnessProgram_le_wordDirect (StaticCodec.toCodec schedule sc)
-    (StaticCodec.toCodec_challengesAligned haligned) world V adv event
 
 end Interactive.DuplexSponge

@@ -651,57 +651,49 @@ end TotalNative
 
 section Invariant
 
-variable (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-
-
 /-- A successful step of the stopped history game keeps the history invariant and has no
 sampled capacity collision. -/
-theorem stoppedHistoryImpl_preservesInv (haligned : sc.ChallengesAligned) :
-    QueryImpl.PreservesInv (stoppedHistoryImpl (StmtIn := StmtIn) (δ := δ)
-      (StaticCodec.toCodec schedule sc))
-      (fun s => HistoryState.Valid schedule sc s ∧ s.table.CollisionFree) := by
+theorem stoppedHistoryImpl_preservesInv (haligned : codec.ChallengesAligned) :
+    QueryImpl.PreservesInv (stoppedHistoryImpl (StmtIn := StmtIn) (δ := δ) codec)
+      (fun s => HistoryState.Valid codec s ∧ s.table.CollisionFree) := by
   classical
   intro q s hs z hz
-  have h := stopOn_support (historyImpl (StaticCodec.toCodec schedule sc))
+  have h := stopOn_support (historyImpl codec)
     (fun s => s.table.CollisionFree) q s z hz
-  exact ⟨historyImpl_preservesInv schedule sc haligned q s hs.1 z h.1, h.2⟩
+  exact ⟨historyImpl_preservesInv codec haligned q s hs.1 z h.1, h.2⟩
 
 
 variable {ι σ α : Type} {ambient : OracleSpec ι}
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-  (source : QueryImpl (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc) + unifSpec)
-    (StateT (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache ProbComp))
 
 /-- The stopped joint law lifts to arbitrary adaptive programs. It retains the output,
 final ambient state, tracked sponge state, and the completed word cache. -/
 theorem stoppedHistoryGame_run_evalDistEq
-    (haligned : sc.ChallengesAligned)
-    (step : ∀ q (s : HistoryState StmtIn U δ schedule.toProtocol),
-      HistoryState.Valid schedule sc s → s.table.CollisionFree →
-        HistoryStepCoupled (StaticCodec.toCodec schedule sc) source q s)
+    (haligned : codec.ChallengesAligned)
+    (step : ∀ q (s : HistoryState StmtIn U δ protocol),
+      HistoryState.Valid codec s → s.table.CollisionFree →
+        HistoryStepCoupled codec source q s)
     (ambientImpl : QueryImpl ambient (StateT σ ProbComp))
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
-    (start : σ × HistoryState StmtIn U δ schedule.toProtocol)
-    (hvalid : HistoryState.Valid schedule sc start.2) (hgood : start.2.table.CollisionFree) :
+    (start : σ × HistoryState StmtIn U δ protocol)
+    (hvalid : HistoryState.Valid codec start.2) (hgood : start.2.table.CollisionFree) :
     (do
       let z ← (simulateQ (optionGameImpl ambientImpl
-        (stoppedHistoryImpl (StaticCodec.toCodec schedule sc))) program).run start
-      let t ← completeGameHistory (StaticCodec.toCodec schedule sc) z.2
+        (stoppedHistoryImpl codec)) program).run start
+      let t ← completeGameHistory codec z.2
       pure (z.1, t)) =ᵈ
     (do
-      let t ← completeGameHistory (StaticCodec.toCodec schedule sc) start
+      let t ← completeGameHistory codec start
       (simulateQ (optionGameImpl ambientImpl
-        (trackedNativeImpl (StaticCodec.toCodec schedule sc) source)) program).run t) := by
-  let codec := StaticCodec.toCodec schedule sc
-  let inv (s : σ × HistoryState StmtIn U δ schedule.toProtocol) :=
-    HistoryState.Valid schedule sc s.2 ∧ s.2.table.CollisionFree
+        (trackedNativeImpl codec source)) program).run t) := by
+  let inv (s : σ × HistoryState StmtIn U δ protocol) :=
+    HistoryState.Valid codec s.2 ∧ s.2.table.CollisionFree
   let : MeasurableSpace (α × σ × TrackedWordState StmtIn U δ codec) := ⊤
   apply EvalDistEq.of_evalDist_eq
   refine OracleComp.simulateQ_intertwine_of_invariant
     (optionGameImpl ambientImpl (stoppedHistoryImpl codec))
     (optionGameImpl ambientImpl (trackedNativeImpl codec source))
     (completeGameHistory codec) inv
-    (optionGameImpl_preservesInv ambientImpl (stoppedHistoryImpl_preservesInv schedule sc haligned))
+    (optionGameImpl_preservesInv ambientImpl (stoppedHistoryImpl_preservesInv codec haligned))
     ?_ program start ⟨hvalid, hgood⟩
   intro q s hs
   exact stoppedHistoryGame_intertwines_step codec source ambientImpl q s
@@ -710,55 +702,51 @@ theorem stoppedHistoryGame_run_evalDistEq
 
 /-- Instantiate the adaptive law with the uniform cached word source. -/
 theorem stoppedHistoryGame_run_uniform_evalDistEq
-    (haligned : sc.ChallengesAligned)
+    (haligned : codec.ChallengesAligned)
     (ambientImpl : QueryImpl ambient (StateT σ ProbComp))
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
-    (start : σ × HistoryState StmtIn U δ schedule.toProtocol)
-    (hvalid : HistoryState.Valid schedule sc start.2) (hgood : start.2.table.CollisionFree) :
+    (start : σ × HistoryState StmtIn U δ protocol)
+    (hvalid : HistoryState.Valid codec start.2) (hgood : start.2.table.CollisionFree) :
     (do
       let z ← (simulateQ (optionGameImpl ambientImpl
-        (stoppedHistoryImpl (StaticCodec.toCodec schedule sc))) program).run start
-      let t ← completeGameHistory (StaticCodec.toCodec schedule sc) z.2
+        (stoppedHistoryImpl codec)) program).run start
+      let t ← completeGameHistory codec z.2
       pure (z.1, t)) =ᵈ
     (do
-      let t ← completeGameHistory (StaticCodec.toCodec schedule sc) start
-      (simulateQ (optionGameImpl ambientImpl (trackedNativeImpl (StaticCodec.toCodec schedule sc)
-        (uniformWordSource (StaticCodec.toCodec schedule sc)))) program).run t) := by
-  refine stoppedHistoryGame_run_evalDistEq schedule sc _ haligned ?_ ambientImpl program
+      let t ← completeGameHistory codec start
+      (simulateQ (optionGameImpl ambientImpl (trackedNativeImpl codec
+        (uniformWordSource codec))) program).run t) := by
+  refine stoppedHistoryGame_run_evalDistEq codec _ haligned ?_ ambientImpl program
     start hvalid hgood
   intro q s hv hcf
   simpa only [HistoryStepCoupled, nativeCachedStep, runCompletedStep, completeHistoryStep,
-    map_eq_pure_bind] using runCompletedStep_evalDistEq schedule sc haligned s hv hcf q
+    map_eq_pure_bind] using runCompletedStep_evalDistEq codec haligned s hv hcf q
 
 
 /-- An event of the completed history run on collision-free paths is bounded by the same
 event of the executable total wrapper. The continuation may inspect all retained state. -/
 theorem completedHistoryGame_prEvent_and_collisionFree_le {β : Type}
-    (haligned : sc.ChallengesAligned)
+    (haligned : codec.ChallengesAligned)
     (ambientImpl : QueryImpl ambient (StateT σ ProbComp))
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
     (start : σ)
-    (kernel : α × (σ × TrackedWordState StmtIn U δ (StaticCodec.toCodec schedule sc)) →
-      ProbComp β) (event : β → Prop) :
-    Pr{let z ← (simulateQ (gameImpl ambientImpl
-          (historyImpl (StaticCodec.toCodec schedule sc))) program).run (start, {})
-       let filled ← completeHistoryState (StaticCodec.toCodec schedule sc) z.2.2
+    (kernel : α × (σ × TrackedWordState StmtIn U δ codec) → ProbComp β)
+    (event : β → Prop) :
+    Pr{let z ← (simulateQ (gameImpl ambientImpl (historyImpl codec)) program).run (start, {})
+       let filled ← completeHistoryState codec z.2.2
        let b ← (fun b => (b, z.2.2.table)) <$> kernel (z.1, (z.2.1, filled))}[
          event b.1 ∧ b.2.CollisionFree] ≤
-      Pr{let z ← (simulateQ (gameImpl ambientImpl (trackedTotalImpl
-            (StaticCodec.toCodec schedule sc)
-            (uniformWordSource (StaticCodec.toCodec schedule sc)))) program).run
-              (start, ⟨[], {}, ∅, false⟩)
+      Pr{let z ← (simulateQ (gameImpl ambientImpl (trackedTotalImpl codec
+            (uniformWordSource codec))) program).run (start, ⟨[], {}, ∅, false⟩)
          let b ← kernel z}[event b] := by
-  let codec := StaticCodec.toCodec schedule sc
-  let observe (z : α × (σ × HistoryState StmtIn U δ schedule.toProtocol)) : ProbComp β := do
+  let observe (z : α × (σ × HistoryState StmtIn U δ protocol)) : ProbComp β := do
     let filled ← completeHistoryState codec z.2.2
     kernel (z.1, (z.2.1, filled))
   have hLeft := stoppedHistoryGame_prEvent_bind_eq codec ambientImpl program (start, {})
     (by trivial) observe event
-  have hEq := stoppedHistoryGame_run_uniform_evalDistEq schedule sc haligned ambientImpl
-    program (start, ({} : HistoryState StmtIn U δ schedule.toProtocol))
-    (HistoryState.valid_empty schedule sc) (by trivial)
+  have hEq := stoppedHistoryGame_run_uniform_evalDistEq codec haligned ambientImpl
+    program (start, ({} : HistoryState StmtIn U δ protocol))
+    (HistoryState.valid_empty codec) (by trivial)
   rw [completeGameHistory_empty codec start, LawfulMonad.pure_bind] at hEq
   have hObs := (hEq.bind_left (fun z => OptionT.lift (kernel z))).prEvent_eq event
   have hRight := trackedNativeGame_prEvent_bind_le codec (uniformWordSource codec) ambientImpl
@@ -807,39 +795,36 @@ end Generic
 
 section Ideal
 
-variable [VCVCompatible StmtIn] [VCVCompatible U]
-  (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-
-
-local notation "C" => StaticCodec.toCodec schedule sc
+variable [VCVCompatible StmtIn] [VCVCompatible U] {protocol : ProtocolSpec}
+  (codec : Codec protocol U)
 
 /-- An ideal duplex-sponge event is bounded by the same event on collision-free history paths,
 plus the capacity collision error for its sponge queries. -/
 theorem prEvent_idealProgram_le_historyGame {α : Type}
     (world : StatefulOracle unifSpec ambient)
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α)
-    (q : Nat) (hq : (liftPublic (δ := δ) (codec := C) program).IsQueryBoundP
+    (q : Nat) (hq : (liftPublic (δ := δ) (codec := codec) program).IsQueryBoundP
       (hybridSpongeCounts (ι := ι) (StmtIn := StmtIn) (U := U) (δ := δ)
-        (protocol := schedule.toProtocol)) q) (P : α → Prop) :
+        (protocol := protocol)) q) (P : α → Prop) :
     Pr{let z ← (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle.experiment
         program}[P z] ≤
-      Pr{let z ← playGame world (historyImpl (δ := δ) C) {} program}[
+      Pr{let z ← playGame world (historyImpl (δ := δ) codec) {} program}[
         P z.1 ∧ z.2.table.CollisionFree] +
         (q : ℝ≥0∞) ^ 2 / (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U := by
-  let : DecidableEq (ChallengeNode plainRoles schedule.toProtocol) := Classical.decEq _
-  let history := playGame world (historyImpl (δ := δ) C) {} program
+  let : DecidableEq (ChallengeNode plainRoles protocol) := Classical.decEq _
+  let history := playGame world (historyImpl (δ := δ) codec) {} program
   have hlazy := (experiment_idealWorldWith_evalDistEq_lazy world program).prEvent_eq P
   simp only [prEvent_map] at hlazy
   refine (le_of_eq hlazy).trans ?_
-  have hsim := prEvent_playGame_lazy_le_simulator (δ := δ) C world program P
-  have hproj := playHistoryGame_evalDistEq_freshBlock C world program (δ := δ)
+  have hsim := prEvent_playGame_lazy_le_simulator (δ := δ) codec world program P
+  have hproj := playHistoryGame_evalDistEq_freshBlock codec world program (δ := δ)
   have hsim' := hproj.prEvent_eq (fun z => P z.1 ∨ ¬ z.2.CollisionFree)
   simp only [prEvent_map] at hsim'
   have hbad := hproj.prEvent_eq (fun z => ¬ z.2.CollisionFree)
-  have hword := (playGame_freshBlock_eq_playWordGame (δ := δ) C world program).prEvent_eq
+  have hword := (playGame_freshBlock_eq_playWordGame (δ := δ) codec world program).prEvent_eq
     (fun z => ¬ z.2.CollisionFree)
   simp only [prEvent_map] at hbad hword
-  have hcollision := prEvent_playWordGame_not_collisionFree_le C world (wordSampler C)
+  have hcollision := prEvent_playWordGame_not_collisionFree_le codec world (wordSampler codec)
     (liftPublic program) q hq
   have hsplit :
       Pr{let z ← history}[P z.1 ∨ ¬ z.2.table.CollisionFree] ≤

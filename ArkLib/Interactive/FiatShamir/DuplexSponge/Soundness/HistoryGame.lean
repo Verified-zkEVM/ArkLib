@@ -253,51 +253,48 @@ end Histories
 section ExecutionInvariant
 
 variable {ι σ α : Type} {ambient : OracleSpec ι}
-  (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-
 
 /-- The sampled table agrees with all recorded occurrences. When it is collision free, the
 word histories follow its permutation chains, use distinct keys and frontiers, and cover
 every first-block source query. -/
-def HistoryState.Valid (state : HistoryState StmtIn U δ schedule.toProtocol) : Prop :=
+def HistoryState.Valid (state : HistoryState StmtIn U δ protocol) : Prop :=
   state.occurrences.Records state.table ∧
     (state.table.CollisionFree →
-      HistoriesValid (StaticCodec.toCodec schedule sc) state.histories state.table ∧
-        HistoryKeysCover (StaticCodec.toCodec schedule sc) state.histories state.occurrences)
+      HistoriesValid codec state.histories state.table ∧
+        HistoryKeysCover codec state.histories state.occurrences)
 
 omit [∀ n, SampleableType (Vector U n)] in
 /-- Empty tables and histories satisfy the invariant. -/
 theorem HistoryState.valid_empty :
-    HistoryState.Valid schedule sc ({} : HistoryState StmtIn U δ schedule.toProtocol) :=
+    HistoryState.Valid codec ({} : HistoryState StmtIn U δ protocol) :=
   ⟨.nil, fun _ => ⟨HistoriesValid.nil _ [], HistoryKeysCover.nil _⟩⟩
 
 /-- The history game preserves the sampled-table relation and the collision-free invariant. -/
-theorem historyImpl_preservesInv (haligned : sc.ChallengesAligned) :
-    QueryImpl.PreservesInv (historyImpl (StaticCodec.toCodec schedule sc))
-      (HistoryState.Valid (StmtIn := StmtIn) (δ := δ) schedule sc) := by
+theorem historyImpl_preservesInv (haligned : codec.ChallengesAligned) :
+    QueryImpl.PreservesInv (historyImpl (StmtIn := StmtIn) (δ := δ) codec)
+      (HistoryState.Valid (StmtIn := StmtIn) (δ := δ) codec) := by
   intro q state hinv z hz
-  obtain ⟨hrecord, hocc, hh⟩ :=
-    historyStep_recorded (StaticCodec.toCodec schedule sc) q state z hz
+  obtain ⟨hrecord, hocc, hh⟩ := historyStep_recorded codec q state z hz
   refine ⟨hocc ▸ hinv.1.cons hrecord, fun hcf => ?_⟩
   have hprior : state.table.CollisionFree := by
     obtain ⟨newer, hnewer⟩ := hrecord.extends
     rw [hnewer] at hcf
     exact hcf.of_append
   rw [hh, hocc]
-  exact ⟨HistoriesValid.recorded_step schedule sc haligned (hinv.2 hprior).1 hinv.1 hrecord hcf,
-    HistoryKeysCover.recordHistory schedule sc haligned
+  exact ⟨HistoriesValid.recorded_step codec haligned (hinv.2 hprior).1 hinv.1 hrecord hcf,
+    HistoryKeysCover.recordHistory codec haligned
       (hinv.2 hprior).2 (hinv.2 hprior).1 hinv.1 hrecord hcf⟩
 
 /-- Every adaptive run from the empty state satisfies the history invariant. -/
-theorem historyImpl_run_valid (haligned : sc.ChallengesAligned)
+theorem historyImpl_run_valid (haligned : codec.ChallengesAligned)
     (ambientImpl : QueryImpl ambient (StateT σ ProbComp))
     (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) (start : σ) :
-    ∀ z ∈ support ((simulateQ (gameImpl ambientImpl (historyImpl (δ := δ)
-        (StaticCodec.toCodec schedule sc))) program).run (start, {})),
-      HistoryState.Valid schedule sc z.2.2 :=
+    ∀ z ∈ support ((simulateQ (gameImpl ambientImpl (historyImpl (δ := δ) codec))
+        program).run (start, {})),
+      HistoryState.Valid codec z.2.2 :=
   OracleComp.simulateQ_run_preservesInv _ _
-    (gameImpl_preservesInv ambientImpl (historyImpl_preservesInv schedule sc haligned))
-    program (start, {}) (HistoryState.valid_empty schedule sc)
+    (gameImpl_preservesInv ambientImpl (historyImpl_preservesInv codec haligned))
+    program (start, {}) (HistoryState.valid_empty codec)
 
 end ExecutionInvariant
 

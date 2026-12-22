@@ -117,39 +117,36 @@ end Replay
 section Cache
 
 variable [DecidableEq StmtIn] [VCVCompatible U] [∀ n, SampleableType (Vector U n)]
-  (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-
-
-local notation "C" => StaticCodec.toCodec schedule sc
+  (codec : Codec protocol U)
+  [DecidableEq (ChallengeNode plainRoles protocol)]
 
 private theorem completedWordView_eq_replay
-    (haligned : sc.ChallengesAligned)
-    (state : HistoryState StmtIn U δ schedule.toProtocol)
-    (hv : HistoryState.Valid schedule sc state) (hcf : state.table.CollisionFree)
-    (run : SoundnessView StmtIn U δ schedule.toProtocol)
+    (haligned : codec.ChallengesAligned)
+    (state : HistoryState StmtIn U δ protocol)
+    (hv : HistoryState.Valid codec state) (hcf : state.table.CollisionFree)
+    (run : SoundnessView StmtIn U δ protocol)
     (hreplay : simulateQ (spongeTableImpl state.table)
-      (completeFromStart schedule.toProtocol C run.1.1 run.1.2.1 run.1.2.2) = some run.2)
-    (filled : TrackedWordState StmtIn U δ C)
-    (hf : filled ∈ support (completeHistoryState C state))
-    (r : TranscriptAt plainRoles schedule.toProtocol run.1.2.2 × (Word C).QueryCache)
-    (hr : r ∈ support ((simulateQ (wordSampler C).withCaching
-      (wordViewProgram C run.1.1 run.1.2)).run filled.cache)) :
+      (completeFromStart protocol codec run.1.1 run.1.2.1 run.1.2.2) = some run.2)
+    (filled : TrackedWordState StmtIn U δ codec)
+    (hf : filled ∈ support (completeHistoryState codec state))
+    (r : TranscriptAt plainRoles protocol run.1.2.2 × (Word codec).QueryCache)
+    (hr : r ∈ support ((simulateQ (wordSampler codec).withCaching
+      (wordViewProgram codec run.1.1 run.1.2)).run filled.cache)) :
     r.1 = run.2.1 := by
   rw [completeHistoryState, _root_.support_map] at hf
   obtain ⟨cache, hc, rfl⟩ := hf
   have hinv := hv.2 hcf
-  have hrates := fillHistories_cacheRatesAgree schedule sc haligned hv.1 hcf hinv.1 hinv.2 hc
-  have hdecode := fillHistories_cacheDecodes C hinv.1.keys hc
-  have hle := cacheGrows_simulateQ (get := id) (wordSampler C).withCaching
+  have hrates := fillHistories_cacheRatesAgree codec haligned hv.1 hcf hinv.1 hinv.2 hc
+  have hdecode := fillHistories_cacheDecodes codec hinv.1.keys hc
+  have hle := cacheGrows_simulateQ (get := id) (wordSampler codec).withCaching
     (fun key => cacheGrows_withCaching key) _ cache.1 r hr
-  have hdec : CacheDecodes C r.2 :=
-    simulateQ_run_preservesInv (wordSampler C).withCaching (CacheDecodes C)
-      (fun _ _ h _ hz => (cacheDecodes_withCaching (wordSampler_decodes C) h hz).1)
+  have hdec : CacheDecodes codec r.2 :=
+    simulateQ_run_preservesInv (wordSampler codec).withCaching (CacheDecodes codec)
+      (fun _ _ h _ hz => (cacheDecodes_withCaching (wordSampler_decodes codec) h hz).1)
       _ cache.1 hdecode r hr
-  exact (verifierView_eq_of_cacheRatesAgree schedule sc haligned hrates hle hdec _ _ hreplay
+  exact (Codec.verifierView_eq_of_cacheRatesAgree codec haligned hrates hle hdec _ _ hreplay
     (QueryImpl.simulateQ_toPartialImpl_snd_of_mem_support_run_simulateQ_withCaching
-      (wordSampler C) _ hr)).symm
+      (wordSampler codec) _ hr)).symm
 
 private def runSoundnessDecision
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
@@ -163,25 +160,24 @@ private def runWordDecision
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (codec : Codec protocol U) (world : StatefulOracle unifSpec ambient)
     (stmt : StmtIn) (proof : Proof U δ protocol) (a : world.State)
-    (cache : (Word codec).QueryCache)
-    [DecidableEq (ChallengeNode plainRoles protocol)] :
+    (cache : (Word codec).QueryCache) :
     ProbComp (Option (StmtIn × StmtOut)) := do
   let v ← (simulateQ (wordSampler codec).withCaching (wordViewProgram codec stmt proof)).run cache
   runSoundnessDecision V world stmt proof v.1 a
 
 private theorem prEvent_historySoundness_eq_completed
-    (haligned : sc.ChallengesAligned) (world : StatefulOracle unifSpec ambient)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
+    (haligned : codec.ChallengesAligned) (world : StatefulOracle unifSpec ambient)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut)
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut)
     (start : world.State) (event : Option (StmtIn × StmtOut) → Prop) :
-    Pr{let z ← (simulateQ (gameImpl world.impl (historyImpl (δ := δ) C))
-      (dsfsSoundnessCore V C adv)).run (start, {})}[event z.1 ∧ z.2.2.table.CollisionFree] =
-    Pr{let z ← (simulateQ (gameImpl world.impl (historyImpl (δ := δ) C))
-          (soundnessPrefix C adv)).run (start, {})
-       let filled ← completeHistoryState C z.2.2
-       let verdict ← runWordDecision V C world z.1.1.1 z.1.1.2 z.2.1 filled.cache}[
+    Pr{let z ← (simulateQ (gameImpl world.impl (historyImpl (δ := δ) codec))
+      (dsfsSoundnessCore V codec adv)).run (start, {})}[event z.1 ∧ z.2.2.table.CollisionFree] =
+    Pr{let z ← (simulateQ (gameImpl world.impl (historyImpl (δ := δ) codec))
+          (soundnessPrefix codec adv)).run (start, {})
+       let filled ← completeHistoryState codec z.2.2
+       let verdict ← runWordDecision V codec world z.1.1.1 z.1.1.2 z.2.1 filled.cache}[
           event verdict ∧ z.2.2.table.CollisionFree] := by
   rw [dsfsSoundnessCore_eq_prefix, simulateQ_bind, StateT.run_bind]
   simp only [_root_.map_bind]
@@ -191,9 +187,9 @@ private theorem prEvent_historySoundness_eq_completed
   by_cases hcf : z.2.2.table.CollisionFree
   · simp only [hcf, and_true]
     let run := z.1
-    have hv := historyImpl_run_valid schedule sc haligned world.impl _ start z hz
-    have hr := soundnessPrefix_replay C adv world.impl (start, {}) z hz hv.1.queriesFresh hcf
-    rw [prEvent_bind_congr_of_support (completeHistoryState C z.2.2) _
+    have hv := historyImpl_run_valid codec haligned world.impl _ start z hz
+    have hr := soundnessPrefix_replay codec adv world.impl (start, {}) z hz hv.1.queriesFresh hcf
+    rw [prEvent_bind_congr_of_support (completeHistoryState codec z.2.2) _
       (fun _ => (fun verdict => event verdict) <$>
         runSoundnessDecision V world run.1.1 run.1.2 run.2.1 z.2.1)]
     · rw [OracleComp.prEvent_bind_const]
@@ -204,12 +200,12 @@ private theorem prEvent_historySoundness_eq_completed
         runSoundnessDecision V world run.1.1 run.1.2 run.2.1 z.2.1)]
       · rw [OracleComp.prEvent_bind_const]
       · intro r hw
-        rw [completedWordView_eq_replay schedule sc haligned z.2.2 hv hcf run hr filled hf r hw]
+        rw [completedWordView_eq_replay codec haligned z.2.2 hv hcf run hr filled hf r hw]
   · simp only [hcf, and_false]
     simp
 
 omit [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [VCVCompatible U]
-  [∀ n, SampleableType (Vector U n)] in
+  [DecidableEq (ChallengeNode plainRoles protocol)] [∀ n, SampleableType (Vector U n)] in
 private theorem runSoundnessDecision_eq
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient)
@@ -223,57 +219,58 @@ private theorem runSoundnessDecision_eq
 
 private theorem nativeSoundnessWord_eq_run
     (world : StatefulOracle unifSpec ambient)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) :
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
     (do
       let a ← world.init
-      let z ← (simulateQ (gameImpl world.impl (trackedTotalImpl C (uniformWordSource C)))
-        (soundnessPrefix C adv)).run (a, ⟨[], {}, ∅, false⟩)
-      runWordDecision V C world z.1.1.1 z.1.1.2 z.2.1 z.2.2.cache) =ᵈ
-    playNativeWordGame C world (wordSampler C) (nativeWordDirectProgram V C adv) := by
-  refine EvalDistEq.trans ?_ (playNativeWordGame_nativeWordDirect_eq_run C world
-    (wordSampler C) (uniformWordSource C) (fun _ => rfl) (fun _ => rfl) V adv).symm
+      let z ← (simulateQ (gameImpl world.impl (trackedTotalImpl codec (uniformWordSource codec)))
+        (soundnessPrefix codec adv)).run (a, ⟨[], {}, ∅, false⟩)
+      runWordDecision V codec world z.1.1.1 z.1.1.2 z.2.1 z.2.2.cache) =ᵈ
+    playNativeWordGame codec world (wordSampler codec) (nativeWordDirectProgram V codec adv) := by
+  refine EvalDistEq.trans ?_ (playNativeWordGame_nativeWordDirect_eq_run codec world
+    (wordSampler codec) (uniformWordSource codec) (fun _ => rfl) (fun _ => rfl) V adv).symm
   refine EvalDistEq.bind_right _ fun a => ?_
-  have hproject := simulateQ_trackedTotal_project (δ := δ) C (uniformWordSource C) world.impl
-    (soundnessPrefix C adv) (a, ⟨[], {}, ∅, false⟩)
+  have hproject := simulateQ_trackedTotal_project (δ := δ) codec (uniformWordSource codec)
+    world.impl (soundnessPrefix codec adv) (a, ⟨[], {}, ∅, false⟩)
   refine EvalDistEq.trans (my := do
-    let z ← (simulateQ (gameImpl world.impl (cachedTotalImpl C (uniformWordSource C)))
-      (soundnessPrefix C adv)).run (a, ({}, ∅))
-    runWordDecision V C world z.1.1.1 z.1.1.2 z.2.1 z.2.2.2) ?_ ?_
+    let z ← (simulateQ (gameImpl world.impl (cachedTotalImpl codec (uniformWordSource codec)))
+      (soundnessPrefix codec adv)).run (a, ({}, ∅))
+    runWordDecision V codec world z.1.1.1 z.1.1.2 z.2.1 z.2.2.2) ?_ ?_
   · simpa only [bind_map_left, Prod.map_fst, Prod.map_snd, id_eq] using
-      hproject.symm.bind_left (fun z => runWordDecision V C world z.1.1.1 z.1.1.2 z.2.1 z.2.2.2)
+      hproject.symm.bind_left (fun z =>
+        runWordDecision V codec world z.1.1.1 z.1.1.2 z.2.1 z.2.2.2)
   · simp only [soundnessPrefix, simulateQ_bind, StateT.run_bind, simulateQ_pure, StateT.run_pure,
       bind_assoc, LawfulMonad.pure_bind, runWordDecision]
     refine EvalDistEq.bind_right _ fun z => ?_
     obtain ⟨⟨stmt, proof, out⟩, state⟩ := z
-    have h := cachedTotalRun_erase C (wordSampler C) (uniformWordSource C)
-      (fun _ => rfl) (fun _ => rfl) world.impl (soundnessView C stmt proof)
-      (wordViewProgram C stmt proof) (fun v a => runSoundnessDecision V world stmt proof v a)
+    have h := cachedTotalRun_erase codec (wordSampler codec) (uniformWordSource codec)
+      (fun _ => rfl) (fun _ => rfl) world.impl (soundnessView codec stmt proof)
+      (wordViewProgram codec stmt proof) (fun v a => runSoundnessDecision V world stmt proof v a)
       state
     simpa only [runSoundnessDecision_eq, map_eq_pure_bind] using h
 
 /-- On collision-free executions, the soundness outcome of the history game is dominated by
 the concrete D2S adversary followed by the direct word verifier. -/
 theorem prEvent_historySoundness_le_nativeWordDirect
-    (haligned : sc.ChallengesAligned) (world : StatefulOracle unifSpec ambient)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
+    (haligned : codec.ChallengesAligned) (world : StatefulOracle unifSpec ambient)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
     (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut)
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut)
     (event : Option (StmtIn × StmtOut) → Prop) :
-    Pr{let z ← playGame world (historyImpl (δ := δ) C) {} (dsfsSoundnessCore V C adv)}[
+    Pr{let z ← playGame world (historyImpl (δ := δ) codec) {} (dsfsSoundnessCore V codec adv)}[
         event z.1 ∧ z.2.table.CollisionFree] ≤
-      Pr{let z ← playNativeWordGame C world (wordSampler C) (nativeWordDirectProgram V C adv)}[
-        event z] := by
-  rw [← (nativeSoundnessWord_eq_run schedule sc world V adv).prEvent_eq event]
+      Pr{let z ← playNativeWordGame codec world (wordSampler codec)
+          (nativeWordDirectProgram V codec adv)}[event z] := by
+  rw [← (nativeSoundnessWord_eq_run codec world V adv).prEvent_eq event]
   simp only [playGame, _root_.map_bind]
   refine prEvent_bind_mono_of_support _ _ _ fun a _ => ?_
-  have h := completedHistoryGame_prEvent_and_collisionFree_le (δ := δ) schedule sc haligned
-    world.impl (soundnessPrefix C adv) a (fun z =>
-      runWordDecision V C world z.1.1.1 z.1.1.2 z.2.1 z.2.2.cache) event
-  have he := prEvent_historySoundness_eq_completed schedule sc haligned world V adv a event
+  have h := completedHistoryGame_prEvent_and_collisionFree_le (δ := δ) codec haligned
+    world.impl (soundnessPrefix codec adv) a (fun z =>
+      runWordDecision V codec world z.1.1.1 z.1.1.2 z.2.1 z.2.2.cache) event
+  have he := prEvent_historySoundness_eq_completed codec haligned world V adv a event
   simp only [prEvent_norm, LawfulMonad.bind_pure_comp] at he h ⊢
   exact he.le.trans h
 

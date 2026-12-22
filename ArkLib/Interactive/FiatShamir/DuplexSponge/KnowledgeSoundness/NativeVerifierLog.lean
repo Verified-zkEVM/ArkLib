@@ -19,9 +19,9 @@ salted Fiat–Shamir verifier log.
 
 ## Main results
 
-* `StaticCodec.completeFromStart_loggedInputs` identifies the logged forward inputs with
+* `Codec.completeFromStart_loggedInputs` identifies the logged forward inputs with
   the permutation calls of the unit-level operations.
-* `StaticCodec.completeFromStart_firstSqueezeWordKeys` identifies the ordered keys recovered
+* `Codec.completeFromStart_firstSqueezeWordKeys` identifies the ordered keys recovered
   by BackTrack from that log.
 * `D2SQuery.trackedTotal_forward_replay` preserves all forward answers of a successful
   tracked execution, including the recorded log.
@@ -33,50 +33,52 @@ namespace Interactive.DuplexSponge
 
 open OracleSpec OracleComp Interaction PFunctor FreeM
 
-namespace StaticCodec
+namespace Codec
 
 variable {U : Type} [SpongeSize U] [SpongeUnit U]
 
 /-- Each verifier message starts at a permutation call in the chronological sponge execution.
 The selected calls occur in the same order as the verifier messages on the path. -/
 theorem exists_firstSqueezeInputs (impl : PartialSpongePermutation U) :
-    ∀ (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-      (path : Path schedule.toProtocol) (fresh : Bool)
+    ∀ {protocol : ProtocolSpec} (codec : Codec protocol U)
+      (path : Path protocol) (fresh : Bool)
       {sponge final : CanonicalDuplexSponge U} {made : List (CanonicalSpongeState U)},
-      sc.AlignedFrom fresh → (fresh = true → sponge.squeezePos = Fin.last _) →
-      (∀ node, 0 < (toCodec schedule sc).challengeSize node) →
-      runSpongeOps impl sponge (pathOps schedule sc path) = some (made, final) →
-      ∃ boundaries : List (ChallengeNode plainRoles schedule.toProtocol × CanonicalSpongeState U),
-        boundaries.map Prod.fst = schedule.pathNodes path ∧
+      Codec.AlignedFrom protocol fresh codec → (fresh = true → sponge.squeezePos = Fin.last _) →
+      (∀ node, 0 < codec.challengeSize node) →
+      runSpongeOps impl sponge (codec.pathOps path) = some (made, final) →
+      ∃ boundaries : List (ChallengeNode plainRoles protocol × CanonicalSpongeState U),
+        boundaries.map Prod.fst = pathNodes protocol path ∧
         (boundaries.map Prod.snd).Sublist made.reverse ∧
         ∀ p ∈ boundaries, ∃ calls reached,
-          runSpongeOps impl sponge (opsToChallenge schedule sc p.1) = some (calls, reached) ∧
+          runSpongeOps impl sponge (codec.opsToChallenge p.1) = some (calls, reached) ∧
           reached.state = p.2
-  | .done, .done, _, _, _, _, _, _, _, _, hrun => by
+  | .pure _, _, _, _, _, _, _, _, _, _, hrun => by
     cases hrun
     exact ⟨[], rfl, List.nil_sublist _, by simp⟩
-  | .message X tail, .message size encode _ _ _ next, ⟨move, path⟩, fresh, _, _, _, haligned,
+  | .liftBind (.message X) rest, codec, ⟨move, path⟩, fresh, _, _, _, haligned,
       hfresh, hpos, hrun => by
     obtain ⟨writes, mid, later, hwrite, htail, rfl⟩ := runSpongeOps_append_eq_some hrun
-    let child : ChallengeNode plainRoles tail.toProtocol →
-        ChallengeNode plainRoles (StaticProtocol.message X tail).toProtocol :=
-      fun node => ChallengeNode.child (roles := plainRoles) (a := PlainPos.message X)
-        (next := fun _ => tail.toProtocol) move node
-    have hmid : (fresh || decide (0 < size)) = true → mid.squeezePos = Fin.last _ := by
+    let child : ChallengeNode plainRoles (rest move) →
+        ChallengeNode plainRoles (.liftBind (.message X) rest) :=
+      ChallengeNode.child (roles := plainRoles) (next := rest) move
+    have hmid : (fresh || decide (0 < codec.messageSize ⟨.inl (), rfl⟩)) = true →
+        mid.squeezePos = Fin.last _ := by
       intro h
       apply runSpongeOps_write_squeezePos impl _ hwrite
-      by_cases hs : 0 < size
+      by_cases hs : 0 < codec.messageSize ⟨.inl (), rfl⟩
       · left
         intro hnil
         have hlen := congrArg List.length hnil
-        simp at hlen
-        omega
+        rw [Vector.length_toList, List.length_nil] at hlen
+        exact absurd hlen (Nat.ne_of_gt hs)
       · right
-        exact hfresh (by simpa [hs] using h)
-    obtain ⟨bs, hnodes, hsub, hreach⟩ := exists_firstSqueezeInputs impl tail next path
-      (fresh || decide (0 < size)) haligned hmid (fun node => hpos (child node)) htail
+        simp only [hs, decide_false, Bool.or_false] at h
+        exact hfresh h
+    obtain ⟨bs, hnodes, hsub, hreach⟩ := exists_firstSqueezeInputs impl (codec.child move) path
+      (fresh || decide (0 < codec.messageSize ⟨.inl (), rfl⟩)) (haligned move) hmid
+      (fun node => hpos (child node)) htail
     refine ⟨bs.map (fun p => (child p.1, p.2)), ?_, ?_, ?_⟩
-    · conv_rhs => change (tail.pathNodes path).map child
+    · conv_rhs => change (pathNodes (rest move) path).map child
       simpa only [List.map_map, Function.comp_def] using congrArg (List.map child) hnodes
     · simpa only [List.reverse_append, List.map_map, Function.comp_def]
         using hsub.trans (List.sublist_append_right writes.reverse later.reverse)
@@ -84,35 +86,34 @@ theorem exists_firstSqueezeInputs (impl : PartialSpongePermutation U) :
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
       obtain ⟨calls, reached, hrun, hr⟩ := hreach q hq
       exact ⟨calls ++ writes, reached, runSpongeOps_append_of_eq_some hwrite hrun, hr⟩
-  | .challenge C tail, .challenge size _ _ next, ⟨⟨⟩, path⟩, _, sponge, _, _, haligned,
+  | .liftBind (.challenge C) rest, codec, ⟨⟨⟩, path⟩, _, sponge, _, _, haligned,
       hfresh, hpos, hrun => by
     obtain ⟨reads, mid, later, hread, htail, rfl⟩ := runSpongeOps_append_eq_some hrun
-    let root : ChallengeNode plainRoles (StaticProtocol.challenge C tail).toProtocol :=
-      ⟨.inl (), rfl⟩
-    let child : ChallengeNode plainRoles tail.toProtocol →
-        ChallengeNode plainRoles (StaticProtocol.challenge C tail).toProtocol :=
-      ChallengeNode.child (roles := plainRoles) (a := PlainPos.challenge C)
-        (next := fun _ => tail.toProtocol) ()
-    have hsize : 0 < size := hpos root
+    let root : ChallengeNode plainRoles (.liftBind (.challenge C) rest) := ⟨.inl (), rfl⟩
+    let child : ChallengeNode plainRoles (rest ()) →
+        ChallengeNode plainRoles (.liftBind (.challenge C) rest) :=
+      ChallengeNode.child (roles := plainRoles) (next := rest) ()
+    have hsize : 0 < codec.challengeSize ⟨.inl (), rfl⟩ := hpos root
     have hfull := hfresh haligned.1
-    have hfirst : ∃ rest, reads.reverse = sponge.state :: rest := by
-      obtain ⟨count, rfl⟩ : ∃ count, size = count + 1 := ⟨size - 1, by omega⟩
-      rw [List.replicate_succ] at hread
-      obtain ⟨first, nextSponge, rest, hstep, _, rfl⟩ := runSpongeOps_cons_eq_some hread
+    have hfirst : ∃ rs, reads.reverse = sponge.state :: rs := by
+      obtain ⟨count, hcount⟩ : ∃ count, codec.challengeSize ⟨.inl (), rfl⟩ = count + 1 :=
+        ⟨codec.challengeSize ⟨.inl (), rfl⟩ - 1, by omega⟩
+      rw [hcount, List.replicate_succ] at hread
+      obtain ⟨first, nextSponge, rs, hstep, _, rfl⟩ := runSpongeOps_cons_eq_some hread
       simp only [spongeOpStep, hfull, Fin.val_last, ite_true] at hstep
       obtain ⟨_, _, heq⟩ := Option.map_eq_some_iff.mp hstep
       cases heq
-      exact ⟨rest.reverse, by simp⟩
-    obtain ⟨bs, hnodes, hsub, hreach⟩ := exists_firstSqueezeInputs impl tail next path
+      exact ⟨rs.reverse, by simp⟩
+    obtain ⟨bs, hnodes, hsub, hreach⟩ := exists_firstSqueezeInputs impl (codec.child ()) path
       false haligned.2 (fun hf => nomatch hf) (fun node => hpos (child node)) htail
     refine ⟨(root, sponge.state) :: bs.map (fun p => (child p.1, p.2)), ?_, ?_, ?_⟩
-    · conv_rhs => change root :: (tail.pathNodes path).map child
+    · conv_rhs => change root :: (pathNodes (rest ()) path).map child
       simpa only [List.map_cons, List.map_map, Function.comp_def] using
         congrArg (fun ns => root :: ns.map child) hnodes
-    · obtain ⟨rest, hfirst⟩ := hfirst
+    · obtain ⟨rs, hfirst⟩ := hfirst
       simp only [List.reverse_append, hfirst, List.cons_append, List.map_cons, List.map_map,
         Function.comp_def]
-      exact (hsub.trans (List.sublist_append_right rest later.reverse)).cons_cons _
+      exact (hsub.trans (List.sublist_append_right rs later.reverse)).cons_cons _
     · intro p hp
       rcases List.mem_cons.mp hp with rfl | hp
       · exact ⟨[], sponge, rfl, rfl⟩
@@ -133,14 +134,14 @@ def firstSqueezeWordKey {protocol : ProtocolSpec} (codec : Codec protocol U)
   | _ => none
 
 /-- On a collision-free run BackTrack emits a word key exactly at its honest first squeeze input. -/
-theorem firstSqueezeWordKey_eq_some_iff {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned) {occurrences table : SpongeTable StmtIn U}
+theorem firstSqueezeWordKey_eq_some_iff {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U)
+    (haligned : codec.ChallengesAligned) {occurrences table : SpongeTable StmtIn U}
     (hrecord : SpongeTable.Records occurrences table) (hcf : table.CollisionFree)
     (input : CanonicalSpongeState U) (key : StmtIn × Vector U δ ×
-      ChallengeNode plainRoles schedule.toProtocol) :
-    firstSqueezeWordKey (toCodec schedule sc) occurrences input = some key ↔
-      honestSqueezeInput (toCodec schedule sc) table ⟨key.1, key.2.1, key.2.2, 0⟩ = some input := by
+      ChallengeNode plainRoles protocol) :
+    firstSqueezeWordKey codec occurrences input = some key ↔
+      honestSqueezeInput codec table ⟨key.1, key.2.1, key.2.2, 0⟩ = some input := by
   constructor
   · intro h
     unfold firstSqueezeWordKey at h
@@ -149,7 +150,7 @@ theorem firstSqueezeWordKey_eq_some_iff {δ : Nat} (schedule : StaticProtocol)
       split at h
       · rename_i hzero
         cases h
-        have hh := honestSqueezeInput_of_backtrackSqueezeKey schedule sc haligned hrecord hcf
+        have hh := Codec.honestSqueezeInput_of_backtrackSqueezeKey codec haligned hrecord hcf
           input found hfound
         rcases found with ⟨stmt, salt, node, block⟩
         dsimp only at hzero
@@ -158,44 +159,44 @@ theorem firstSqueezeWordKey_eq_some_iff {δ : Nat} (schedule : StaticProtocol)
       · contradiction
     · contradiction
   · intro h
-    have hk := backtrackSqueezeKey_eq_of_records schedule sc haligned hcf hrecord _ input h
+    have hk := Codec.backtrackSqueezeKey_eq_of_records codec haligned hcf hrecord _ input h
     simp [firstSqueezeWordKey, hk]
 
 /-- BackTrack recovers the verifier's word keys in path order, with every path node emitted once. -/
-theorem firstSqueezeWordKeys_eq_pathNodes {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned) (hpos : ∀ node, 0 < (toCodec schedule sc).challengeSize node)
+theorem firstSqueezeWordKeys_eq_pathNodes {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U)
+    (haligned : codec.ChallengesAligned) (hpos : ∀ node, 0 < codec.challengeSize node)
     {occurrences table : SpongeTable StmtIn U} (hrecord : SpongeTable.Records occurrences table)
     (hcf : table.CollisionFree) (stmt : StmtIn) (salt : Vector U δ)
-    (path : Path schedule.toProtocol) (capacity : Vector U (SpongeSize.C U))
+    (path : Path protocol) (capacity : Vector U (SpongeSize.C U))
     (hcap : table.hashLookup stmt = some capacity) {final : CanonicalDuplexSponge U}
     {made : List (CanonicalSpongeState U)}
     (hrun : runSpongeOps table.partialPermutation (startSponge capacity)
-      (salt.toList.map .write ++ pathOps schedule sc path) = some (made, final)) :
-    made.reverse.filterMap (firstSqueezeWordKey (toCodec schedule sc) occurrences) =
-      (schedule.pathNodes path).map (fun node => (stmt, salt, node)) := by
+      (salt.toList.map .write ++ codec.pathOps path) = some (made, final)) :
+    made.reverse.filterMap (firstSqueezeWordKey codec occurrences) =
+      (pathNodes protocol path).map (fun node => (stmt, salt, node)) := by
   obtain ⟨saltMade, start, pathMade, hsalt, hpath, hmade⟩ := runSpongeOps_append_eq_some hrun
   have hfull := runSpongeOps_write_squeezePos _ _ hsalt (Or.inr rfl)
   obtain ⟨boundaries, hnodes, hsub, hreach⟩ := exists_firstSqueezeInputs table.partialPermutation
-    schedule sc path true haligned (fun _ => hfull) hpos hpath
-  let key := firstSqueezeWordKey (δ := δ) (toCodec schedule sc) occurrences
-  let withContext := fun (node : ChallengeNode plainRoles schedule.toProtocol) => (stmt, salt, node)
-  have hsound (p : ChallengeNode plainRoles schedule.toProtocol × CanonicalSpongeState U)
+    codec path true haligned (fun _ => hfull) hpos hpath
+  let key := firstSqueezeWordKey (δ := δ) codec occurrences
+  let withContext := fun (node : ChallengeNode plainRoles protocol) => (stmt, salt, node)
+  have hsound (p : ChallengeNode plainRoles protocol × CanonicalSpongeState U)
       (hp : p ∈ boundaries) : key p.2 = some (withContext p.1) := by
     obtain ⟨calls, reached, hrun, hstate⟩ := hreach p hp
-    refine (firstSqueezeWordKey_eq_some_iff schedule sc haligned hrecord hcf _ _).mpr ?_
-    apply (honestSqueezeInput_eq_some_iff schedule sc table _ _).mpr
+    refine (firstSqueezeWordKey_eq_some_iff codec haligned hrecord hcf _ _).mpr ?_
+    apply (Codec.honestSqueezeInput_eq_some_iff codec table _ _).mpr
     refine ⟨by simpa [withContext] using hpos p.1, capacity, calls ++ saltMade,
       reached, hcap, ?_, hstate⟩
-    simpa only [opsToKey, withContext, List.replicate_zero, List.append_nil] using
+    simpa only [Codec.opsToKey, withContext, List.replicate_zero, List.append_nil] using
       runSpongeOps_append_of_eq_some hsalt hrun
   have hfilter : (boundaries.map Prod.snd).filterMap key =
-      (schedule.pathNodes path).map withContext := by
+      (pathNodes protocol path).map withContext := by
     simp only [List.filterMap_map, Function.comp_def]
     have heq := List.filterMap_eq_map_iff_forall_eq_some.mpr (fun p hp => hsound p hp)
     rw [heq, ← hnodes, List.map_map]
     rfl
-  have hsub' : ((schedule.pathNodes path).map withContext).Sublist
+  have hsub' : ((pathNodes protocol path).map withContext).Sublist
       (made.reverse.filterMap key) := by
     have h := hsub.trans (List.sublist_append_right saltMade.reverse pathMade.reverse)
     rw [← List.reverse_append, ← hmade] at h
@@ -210,19 +211,19 @@ theorem firstSqueezeWordKeys_eq_pathNodes {δ : Nat} (schedule : StaticProtocol)
   have hkeyDistinct : (made.reverse.filterMap key).Nodup := hdistinct.filterMap (by
     intro x y k hx hy
     simp only [Option.mem_def] at hx hy
-    have hx' := (firstSqueezeWordKey_eq_some_iff schedule sc haligned hrecord hcf x k).mp hx
-    have hy' := (firstSqueezeWordKey_eq_some_iff schedule sc haligned hrecord hcf y k).mp hy
+    have hx' := (firstSqueezeWordKey_eq_some_iff codec haligned hrecord hcf x k).mp hx
+    have hy' := (firstSqueezeWordKey_eq_some_iff codec haligned hrecord hcf y k).mp hy
     exact Option.some.inj (hx'.symm.trans hy'))
   apply (hsub'.eq_of_length_le (hkeyDistinct.length_le_of_subset ?_)).symm
   intro k hk
   obtain ⟨input, hin, hk⟩ := List.mem_filterMap.mp hk
-  have hinput := (firstSqueezeWordKey_eq_some_iff schedule sc haligned hrecord hcf input k).mp hk
-  obtain ⟨node, hnode, hctx⟩ := exists_pathNode_of_mem_calls schedule sc haligned hcf hcap hrun
+  have hinput := (firstSqueezeWordKey_eq_some_iff codec haligned hrecord hcf input k).mp hk
+  obtain ⟨node, hnode, hctx⟩ := Codec.exists_pathNode_of_mem_calls codec hcf hcap hrun
     (List.mem_reverse.mp hin) hinput
   exact List.mem_map.mpr ⟨node, hnode, hctx.symm⟩
 
 
-end StaticCodec
+end Codec
 
 section PermutationInputs
 
@@ -319,45 +320,43 @@ private theorem runInputs_squeeze (impl : PartialSpongePermutation U) :
         cases hh : runInputs some impl (mid.squeeze len) <;> simp [mid] at hh ⊢
 
 private theorem runInputs_completeSponge (impl : PartialSpongePermutation U) :
-    ∀ (schedule : StaticProtocol) (sc : StaticCodec U schedule) (path : Path schedule.toProtocol)
+    ∀ {protocol : ProtocolSpec} (codec : Codec protocol U) (path : Path protocol)
       (sponge : CanonicalDuplexSponge U),
-      (runInputs some impl
-        (completeSponge schedule.toProtocol (StaticCodec.toCodec schedule sc) path sponge)).map
+      (runInputs some impl (completeSponge protocol codec path sponge)).map
         (fun r => (r.1, r.2.2)) =
-        runSpongeOps impl sponge (StaticCodec.pathOps schedule sc path)
-  | .done, .done, ⟨⟩, _ => rfl
-  | .message X tail, .message _ encode _ _ _ next, ⟨msg, path⟩, sponge => by
-      change (runInputs some impl (sponge.absorb (encode msg).toList >>= fun mid =>
-        completeSponge tail.toProtocol (StaticCodec.toCodec tail next) path mid >>= fun r =>
-          pure (TranscriptAt.prepend (a := .message X) (rest := fun _ => tail.toProtocol) msg
+        runSpongeOps impl sponge (codec.pathOps path)
+  | .pure _, _, ⟨⟩, _ => rfl
+  | .liftBind (.message X) rest, codec, ⟨msg, path⟩, sponge => by
+      change (runInputs some impl (sponge.absorb (codec.encode ⟨.inl (), rfl⟩ msg).toList >>=
+        fun mid => completeSponge (rest msg) (codec.child msg) path mid >>= fun r =>
+          pure (TranscriptAt.prepend (a := .message X) (rest := rest) msg
             r.1, r.2))).map (fun r => (r.1, r.2.2)) =
-        runSpongeOps impl sponge ((encode msg).toList.map .write ++
-          StaticCodec.pathOps tail next path)
+        runSpongeOps impl sponge ((codec.encode ⟨.inl (), rfl⟩ msg).toList.map .write ++
+          (codec.child msg).pathOps path)
       rw [runInputs_bind, runInputs_absorb, runSpongeOps_append]
-      cases runSpongeOps impl sponge ((encode msg).toList.map .write) with
+      cases runSpongeOps impl sponge ((codec.encode ⟨.inl (), rfl⟩ msg).toList.map .write) with
       | none => rfl
       | some mid =>
         simp only [Option.bind_some, runInputs_bind, runInputs_pure]
-        rw [← runInputs_completeSponge impl tail next path mid.2]
-        cases runInputs some impl (completeSponge tail.toProtocol
-          (StaticCodec.toCodec tail next) path mid.2) <;> simp
-  | .challenge C tail, .challenge size decode _ next, ⟨⟨⟩, path⟩, sponge => by
-      change (runInputs some impl (sponge.squeeze size >>= fun r =>
-        completeSponge tail.toProtocol (StaticCodec.toCodec tail next) path r.2 >>= fun t =>
+        rw [← runInputs_completeSponge impl (codec.child msg) path mid.2]
+        cases runInputs some impl (completeSponge (rest msg) (codec.child msg) path mid.2) <;> simp
+  | .liftBind (.challenge C) rest, codec, ⟨⟨⟩, path⟩, sponge => by
+      change (runInputs some impl (sponge.squeeze (codec.challengeSize ⟨.inl (), rfl⟩) >>= fun r =>
+        completeSponge (rest ()) (codec.child ()) path r.2 >>= fun t =>
           pure (f := OracleComp _)
-            (α := TranscriptAt plainRoles (StaticProtocol.challenge C tail).toProtocol ⟨⟨⟩, path⟩ ×
+            (α := TranscriptAt plainRoles (.liftBind (.challenge C) rest) ⟨⟨⟩, path⟩ ×
               CanonicalDuplexSponge U)
-            (TranscriptAt.prepend (a := .challenge C) (rest := fun _ => tail.toProtocol)
-              (decode r.1) t.1, t.2))).map (fun r => (r.1, r.2.2)) =
-        runSpongeOps impl sponge (List.replicate size .read ++ StaticCodec.pathOps tail next path)
+            (TranscriptAt.prepend (a := .challenge C) (rest := rest)
+              (codec.decode ⟨.inl (), rfl⟩ r.1) t.1, t.2))).map (fun r => (r.1, r.2.2)) =
+        runSpongeOps impl sponge (List.replicate (codec.challengeSize ⟨.inl (), rfl⟩) .read ++
+          (codec.child ()).pathOps path)
       rw [runInputs_bind, runSpongeOps_append, ← runInputs_squeeze]
-      cases runInputs some impl (sponge.squeeze size) with
+      cases runInputs some impl (sponge.squeeze (codec.challengeSize ⟨.inl (), rfl⟩)) with
       | none => rfl
       | some mid =>
         simp only [Option.bind_some, Option.map_some, runInputs_bind, runInputs_pure]
-        rw [← runInputs_completeSponge impl tail next path mid.2.2]
-        cases runInputs some impl (completeSponge tail.toProtocol
-          (StaticCodec.toCodec tail next) path mid.2.2) <;> simp
+        rw [← runInputs_completeSponge impl (codec.child ()) path mid.2.2]
+        cases runInputs some impl (completeSponge (rest ()) (codec.child ()) path mid.2.2) <;> simp
 
 variable {StmtIn : Type} [DecidableEq StmtIn] [DecidableEq U]
 
@@ -375,20 +374,20 @@ private theorem runInputs_liftPermutation (table : SpongeTable StmtIn U)
 
 /-- The verifier's chronological log of permutation inputs is precisely the execution of the
 salt and path operations. The statement-hash query is ignored by this projection. -/
-theorem StaticCodec.completeFromStart_loggedInputs {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) (table : SpongeTable StmtIn U)
-    (stmt : StmtIn) (salt : Vector U δ) (path : Path schedule.toProtocol)
-    {view : TranscriptAt plainRoles schedule.toProtocol path} {final : CanonicalDuplexSponge U}
+theorem Codec.completeFromStart_loggedInputs {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (table : SpongeTable StmtIn U)
+    (stmt : StmtIn) (salt : Vector U δ) (path : Path protocol)
+    {view : TranscriptAt plainRoles protocol path} {final : CanonicalDuplexSponge U}
     {log : (duplexSpongeForwardOracle StmtIn U).QueryLog}
-    (h : simulateQ (spongeTableImpl table) (completeFromStart schedule.toProtocol
-      (StaticCodec.toCodec schedule sc) stmt salt path).withQueryLog = some ((view, final), log)) :
+    (h : simulateQ (spongeTableImpl table) (completeFromStart protocol codec stmt salt path
+      ).withQueryLog = some ((view, final), log)) :
     ∃ capacity, table.hashLookup stmt = some capacity ∧
       runSpongeOps table.partialPermutation (startSponge capacity)
-          (salt.toList.map .write ++ StaticCodec.pathOps schedule sc path) =
+          (salt.toList.map .write ++ codec.pathOps path) =
         some ((log.filterMap fun entry => entry.1.elim (fun _ => none) some).reverse, final) := by
   let observe := Sum.elim (fun _ : StmtIn => none) (some : CanonicalSpongeState U → _)
   have hrun : runInputs observe (spongeTableImpl table)
-      (completeFromStart schedule.toProtocol (StaticCodec.toCodec schedule sc) stmt salt path) =
+      (completeFromStart protocol codec stmt salt path) =
       some ((log.filterMap fun entry => observe entry.1).reverse, view, final) := by
     simp [runInputs, h]
   have hs : runInputs observe (spongeTableImpl table)
@@ -417,7 +416,7 @@ theorem StaticCodec.completeFromStart_loggedInputs {δ : Nat} (schedule : Static
       rw [← liftComp_eq_liftM, runInputs_liftPermutation] at hrun
       rw [← runInputs_completeSponge] at *
       cases hpath : runInputs some table.partialPermutation
-        (completeSponge schedule.toProtocol (StaticCodec.toCodec schedule sc) path saltRun.2) with
+        (completeSponge protocol codec path saltRun.2) with
       | none => simp [hpath] at hrun
       | some pathRun =>
         simp only [hpath, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrun ⊢
@@ -425,22 +424,21 @@ theorem StaticCodec.completeFromStart_loggedInputs {δ : Nat} (schedule : Static
 
 /-- In the logged forward-oracle verifier, BackTrack emits exactly the path's word keys in
 chronological order. The collision-free sampled table is the verifier's final replay table. -/
-theorem StaticCodec.completeFromStart_firstSqueezeWordKeys {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
-    (hpos : ∀ node, 0 < (StaticCodec.toCodec schedule sc).challengeSize node)
+theorem Codec.completeFromStart_firstSqueezeWordKeys {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U)
+    (haligned : codec.ChallengesAligned)
+    (hpos : ∀ node, 0 < codec.challengeSize node)
     {occurrences table : SpongeTable StmtIn U} (hrecord : SpongeTable.Records occurrences table)
     (hcf : table.CollisionFree) (stmt : StmtIn) (salt : Vector U δ)
-    (path : Path schedule.toProtocol) {view : TranscriptAt plainRoles schedule.toProtocol path}
+    (path : Path protocol) {view : TranscriptAt plainRoles protocol path}
     {final : CanonicalDuplexSponge U} {log : (duplexSpongeForwardOracle StmtIn U).QueryLog}
-    (h : simulateQ (spongeTableImpl table) (completeFromStart schedule.toProtocol
-      (StaticCodec.toCodec schedule sc) stmt salt path).withQueryLog = some ((view, final), log)) :
+    (h : simulateQ (spongeTableImpl table) (completeFromStart protocol codec stmt salt path
+      ).withQueryLog = some ((view, final), log)) :
     log.filterMap (fun entry => entry.1.elim (fun _ => none)
-      (StaticCodec.firstSqueezeWordKey (StaticCodec.toCodec schedule sc) occurrences)) =
-      (schedule.pathNodes path).map (fun node => (stmt, salt, node)) := by
-  obtain ⟨capacity, hcap, hrun⟩ := completeFromStart_loggedInputs schedule sc table
-    stmt salt path h
-  have hkeys := firstSqueezeWordKeys_eq_pathNodes schedule sc haligned hpos hrecord hcf
+      (Codec.firstSqueezeWordKey codec occurrences)) =
+      (pathNodes protocol path).map (fun node => (stmt, salt, node)) := by
+  obtain ⟨capacity, hcap, hrun⟩ := completeFromStart_loggedInputs codec table stmt salt path h
+  have hkeys := firstSqueezeWordKeys_eq_pathNodes codec haligned hpos hrecord hcf
     stmt salt path capacity hcap hrun
   rw [List.reverse_reverse, List.filterMap_filterMap] at hkeys
   refine (List.filterMap_congr fun entry _ => ?_).trans hkeys
@@ -451,39 +449,36 @@ end PermutationInputs
 /-! ## Verifier log readout -/
 
 /-- The transcript's verifier-message entries have the same ordered nodes as its path. -/
-theorem StaticProtocol.challengeEntries_keys :
-    ∀ (schedule : StaticProtocol) (tr : Transcript schedule.toProtocol),
-      tr.challengeEntries.map Sigma.fst = schedule.pathNodes tr.path
-  | .done, _ => rfl
-  | .message X tail, ⟨move, subtree⟩ => by
+theorem challengeEntries_keys :
+    ∀ (protocol : ProtocolSpec) (tr : Transcript protocol),
+      tr.challengeEntries.map Sigma.fst = pathNodes protocol tr.path
+  | .pure _, _ => rfl
+  | .liftBind (.message X) rest, ⟨move, subtree⟩ => by
       let msg : X := move
-      let tr : Transcript tail.toProtocol := subtree
-      let child : ChallengeNode plainRoles tail.toProtocol →
-          ChallengeNode plainRoles (StaticProtocol.message X tail).toProtocol :=
-        fun node => ChallengeNode.child (roles := plainRoles) (a := PlainPos.message X)
-          (next := fun _ => tail.toProtocol) msg node
+      let tr : Transcript (rest msg) := subtree
+      let child : ChallengeNode plainRoles (rest msg) →
+          ChallengeNode plainRoles (.liftBind (.message X) rest) :=
+        ChallengeNode.child (roles := plainRoles) (next := rest) msg
       change (tr.challengeEntries.map (fun entry =>
           (⟨child entry.1, entry.2⟩ : Sigma (challengeSpec plainRoles
-            (StaticProtocol.message X tail).toProtocol)))).map Sigma.fst =
-          (tail.pathNodes tr.path).map child
+            (.liftBind (.message X) rest))))).map Sigma.fst =
+          (pathNodes (rest msg) tr.path).map child
       simpa only [List.map_map, Function.comp_def] using
-        congrArg (List.map child) (challengeEntries_keys tail tr)
-  | .challenge C tail, ⟨value, subtree⟩ => by
+        congrArg (List.map child) (challengeEntries_keys (rest msg) tr)
+  | .liftBind (.challenge C) rest, ⟨value, subtree⟩ => by
       let answer : C := value
-      let tr : Transcript tail.toProtocol := subtree
-      let root : ChallengeNode plainRoles (StaticProtocol.challenge C tail).toProtocol :=
-        ⟨.inl (), rfl⟩
-      let child : ChallengeNode plainRoles tail.toProtocol →
-          ChallengeNode plainRoles (StaticProtocol.challenge C tail).toProtocol :=
-        fun node => ChallengeNode.child (roles := plainRoles) (a := PlainPos.challenge C)
-          (next := fun _ => tail.toProtocol) () node
+      let tr : Transcript (rest ()) := subtree
+      let root : ChallengeNode plainRoles (.liftBind (.challenge C) rest) := ⟨.inl (), rfl⟩
+      let child : ChallengeNode plainRoles (rest ()) →
+          ChallengeNode plainRoles (.liftBind (.challenge C) rest) :=
+        ChallengeNode.child (roles := plainRoles) (next := rest) ()
       change ((⟨root, answer⟩ : Sigma (challengeSpec plainRoles
-          (StaticProtocol.challenge C tail).toProtocol)) :: tr.challengeEntries.map (fun entry =>
+          (.liftBind (.challenge C) rest))) :: tr.challengeEntries.map (fun entry =>
           (⟨child entry.1, entry.2⟩ : Sigma (challengeSpec plainRoles
-            (StaticProtocol.challenge C tail).toProtocol)))).map Sigma.fst =
-          root :: (tail.pathNodes tr.path).map child
+            (.liftBind (.challenge C) rest))))).map Sigma.fst =
+          root :: (pathNodes (rest ()) tr.path).map child
       simpa only [List.map_cons, List.map_map, Function.comp_def] using
-        congrArg (fun ns => root :: ns.map child) (challengeEntries_keys tail tr)
+        congrArg (fun ns => root :: ns.map child) (challengeEntries_keys (rest ()) tr)
 
 namespace TraceTransform
 
@@ -507,7 +502,7 @@ private theorem traceFromCache_taggedVerifierLog
     traceFromCache codec occurrences cache (taggedVerifierLog tag spongeLog decisionLog) =
       Option.map (· ++ decisionLog.map (fun entry => (tag, ⟨.inl entry.1, entry.2⟩)))
         ((spongeLog.filterMap fun entry => entry.1.elim (fun _ => none)
-            (StaticCodec.firstSqueezeWordKey (δ := δ) codec occurrences)).mapM fun key =>
+            (Codec.firstSqueezeWordKey (δ := δ) codec occurrences)).mapM fun key =>
           ((cache key).map Prod.fst).map fun answer =>
             ((tag, ⟨.inr key, answer⟩) :
               Tag × Sigma (ambient + targetSpec StmtIn U δ protocol))) := by
@@ -524,13 +519,13 @@ private theorem traceFromCache_taggedVerifierLog
     · exact ih
     · cases hk : backtrackSqueezeKey (δ := δ) codec occurrences input with
       | err => exact False.elim (hr.backtrackSqueezeKey_ne_err codec hcf input hk)
-      | noResult => simpa [taggedVerifierLog, traceFromCache, StaticCodec.firstSqueezeWordKey, hk]
+      | noResult => simpa [taggedVerifierLog, traceFromCache, Codec.firstSqueezeWordKey, hk]
           using ih
       | some key =>
         by_cases hb : key.block = 0
         · simp only [taggedVerifierLog, List.map_cons, List.cons_append, traceFromCache,
             hk, hb, ne_eq, not_true_eq_false, ↓reduceIte, List.filterMap_cons,
-            StaticCodec.firstSqueezeWordKey, Sum.elim_inr, List.mapM_cons]
+            Codec.firstSqueezeWordKey, Sum.elim_inr, List.mapM_cons]
           unfold taggedVerifierLog at ih
           rw [ih]
           cases cache (key.stmt, key.salt, key.node) with
@@ -538,7 +533,7 @@ private theorem traceFromCache_taggedVerifierLog
           | some value =>
             let readRest : Option (TaggedLog Tag (ambient + targetSpec StmtIn U δ protocol)) :=
               (rest.filterMap fun entry => entry.1.elim (fun _ => none)
-                (StaticCodec.firstSqueezeWordKey (δ := δ) codec occurrences)).mapM fun key =>
+                (Codec.firstSqueezeWordKey (δ := δ) codec occurrences)).mapM fun key =>
                 ((cache key).map Prod.fst).map fun answer => (tag, ⟨.inr key, answer⟩)
             let ambientEntries : TaggedLog Tag (ambient + targetSpec StmtIn U δ protocol) :=
               decisionLog.map fun entry => (tag, ⟨.inl entry.1, entry.2⟩)
@@ -550,35 +545,32 @@ private theorem traceFromCache_taggedVerifierLog
                 let tail ← readRest
                 pure (head :: tail)).map (· ++ ambientEntries)
             cases readRest <;> rfl
-        · simpa [taggedVerifierLog, traceFromCache, StaticCodec.firstSqueezeWordKey, hk, hb]
+        · simpa [taggedVerifierLog, traceFromCache, Codec.firstSqueezeWordKey, hk, hb]
             using ih
 
 /-- Read the verifier trace from the final word cache. If the cache agrees with the verifier
 view, the result lists the view's verifier messages in order, then its original ambient log. -/
 theorem traceFromCache_verifierLog
-    (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
-    (hpos : ∀ node, 0 < (StaticCodec.toCodec schedule sc).challengeSize node)
+    (codec : Codec protocol U)
+    (haligned : codec.ChallengesAligned)
+    (hpos : ∀ node, 0 < codec.challengeSize node)
     {occurrences table : SpongeTable StmtIn U} (hr : SpongeTable.Records occurrences table)
     (hcf : table.CollisionFree) (stmt : StmtIn) (salt : Vector U δ)
-    (path : Path schedule.toProtocol) {view : TranscriptAt plainRoles schedule.toProtocol path}
+    (path : Path protocol) {view : TranscriptAt plainRoles protocol path}
     {final : CanonicalDuplexSponge U} {spongeLog : (duplexSpongeForwardOracle StmtIn U).QueryLog}
-    (h : simulateQ (spongeTableImpl table) (completeFromStart schedule.toProtocol
-      (StaticCodec.toCodec schedule sc) stmt salt path).withQueryLog =
-        some ((view, final), spongeLog))
-    (cache : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache)
+    (h : simulateQ (spongeTableImpl table) (completeFromStart protocol codec stmt salt path
+      ).withQueryLog = some ((view, final), spongeLog))
+    (cache : (challengeWordSpec StmtIn U δ codec).QueryCache)
     (hcache : ∀ entry ∈ view.1.challengeEntries,
       (cache (stmt, salt, entry.1)).map Prod.fst = some entry.2)
     (tag : Tag) (decisionLog : ambient.QueryLog) :
-    traceFromCache (StaticCodec.toCodec schedule sc) occurrences cache
-      (taggedVerifierLog tag spongeLog decisionLog) =
+    traceFromCache codec occurrences cache (taggedVerifierLog tag spongeLog decisionLog) =
       some ((view.1.challengeEntries.map fun entry =>
         (tag, ⟨.inr (stmt, salt, entry.1), entry.2⟩)) ++
         decisionLog.map (fun entry => (tag, ⟨.inl entry.1, entry.2⟩))) := by
   rw [traceFromCache_taggedVerifierLog _ hr hcf,
-    StaticCodec.completeFromStart_firstSqueezeWordKeys schedule sc haligned hpos hr hcf
-      stmt salt path h]
-  have hnodes := schedule.challengeEntries_keys view.1
+    Codec.completeFromStart_firstSqueezeWordKeys codec haligned hpos hr hcf stmt salt path h]
+  have hnodes := challengeEntries_keys protocol view.1
   rw [view.2] at hnodes
   rw [← hnodes]
   simp only [List.mapM_map, Function.comp_def]
@@ -588,7 +580,7 @@ theorem traceFromCache_verifierLog
   | cons entry rest ih =>
     have hh : ((cache (stmt, salt, entry.1)).map Prod.fst).map (fun answer =>
         ((tag, ⟨.inr (stmt, salt, entry.1), answer⟩) :
-          Tag × Sigma (ambient + targetSpec StmtIn U δ schedule.toProtocol))) =
+          Tag × Sigma (ambient + targetSpec StmtIn U δ protocol))) =
       some (tag, ⟨.inr (stmt, salt, entry.1), entry.2⟩) := by
       rw [hcache entry List.mem_cons_self]
       rfl
@@ -601,38 +593,36 @@ theorem traceFromCache_verifierLog
 /-- The verifier slice of the translated trace is the salted Fiat–Shamir verifier log.
 The completed word cache supplies exactly the verifier-message answers of the sponge view. -/
 theorem saltedLog_traceFromCache_verifierLog
-    (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
-    (hpos : ∀ node, 0 < (StaticCodec.toCodec schedule sc).challengeSize node)
+    (codec : Codec protocol U)
+    (haligned : codec.ChallengesAligned)
+    (hpos : ∀ node, 0 < codec.challengeSize node)
     {occurrences table : SpongeTable StmtIn U} (hr : SpongeTable.Records occurrences table)
     (hcf : table.CollisionFree) (stmt : StmtIn) (salt : Vector U δ)
-    (path : Path schedule.toProtocol) {view : TranscriptAt plainRoles schedule.toProtocol path}
+    (path : Path protocol) {view : TranscriptAt plainRoles protocol path}
     {final : CanonicalDuplexSponge U} {spongeLog : (duplexSpongeForwardOracle StmtIn U).QueryLog}
-    (h : simulateQ (spongeTableImpl table) (completeFromStart schedule.toProtocol
-      (StaticCodec.toCodec schedule sc) stmt salt path).withQueryLog =
-        some ((view, final), spongeLog))
-    (cache : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache)
-    (hrates : CacheRatesAgree (StaticCodec.toCodec schedule sc) table cache)
-    (hdecode : CacheDecodes (StaticCodec.toCodec schedule sc) cache)
+    (h : simulateQ (spongeTableImpl table) (completeFromStart protocol codec stmt salt path
+      ).withQueryLog = some ((view, final), spongeLog))
+    (cache : (challengeWordSpec StmtIn U δ codec).QueryCache)
+    (hrates : CacheRatesAgree codec table cache)
+    (hdecode : CacheDecodes codec cache)
     (tag : Tag) (decisionLog : ambient.QueryLog) :
-    (traceFromCache (StaticCodec.toCodec schedule sc) occurrences cache
+    (traceFromCache codec occurrences cache
       (taggedVerifierLog tag spongeLog decisionLog)).map (saltedLog ∘ List.map Prod.snd) =
         some (FiatShamir.verifierLog stmt
-          (TranscriptAt.prepend (a := .message (Vector U δ))
-            (rest := fun _ => schedule.toProtocol) salt view) decisionLog) := by
+          (TranscriptAt.prepend (a := .message (Vector U δ)) (rest := fun _ => protocol) salt view)
+          decisionLog) := by
   have hreplay := congrArg (Option.map Prod.fst) h
   change Prod.fst <$> (simulateQ (spongeTableImpl table) _ : Option _) = _ at hreplay
-  have herase : Prod.fst <$> (completeFromStart schedule.toProtocol
-      (StaticCodec.toCodec schedule sc) stmt salt path).withQueryLog = _ :=
+  have herase : Prod.fst <$> (completeFromStart protocol codec stmt salt path).withQueryLog = _ :=
     loggingOracle.fst_map_run_simulateQ _
   rw [← simulateQ_map, herase] at hreplay
-  have hview := completeWith_of_cacheRatesAgree schedule sc haligned hpos table cache hrates
+  have hview := Codec.completeWith_of_cacheRatesAgree codec haligned hpos table cache hrates
     hdecode stmt salt path hreplay
   have hcache := (completeWith_eq_some_iff _ _ _ view).mp hview
-  rw [traceFromCache_verifierLog schedule sc haligned hpos hr hcf stmt salt path h
+  rw [traceFromCache_verifierLog codec haligned hpos hr hcf stmt salt path h
     cache hcache tag decisionLog]
   have hentries : (TranscriptAt.prepend (a := .message (Vector U δ))
-      (rest := fun _ => schedule.toProtocol) salt view).1.challengeEntries =
+      (rest := fun _ => protocol) salt view).1.challengeEntries =
     view.1.challengeEntries.map (ChallengeNode.liftEntry salt) := rfl
   simp only [Option.map_some, Function.comp_def, saltedLog, FiatShamir.verifierLog,
     hentries, QueryLog.inl, QueryLog.inr, List.map_append, List.map_map]

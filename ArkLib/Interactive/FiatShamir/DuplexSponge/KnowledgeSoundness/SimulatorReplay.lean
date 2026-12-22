@@ -989,16 +989,16 @@ recorded first boundary; it is not a new assumption on the adversary. -/
 theorem HistoriesCover.of_historyKeysCover
     {ι StmtIn U Tag : Type} {ambient : OracleSpec ι}
     [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] {δ : Nat}
-    (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    (haligned : sc.ChallengesAligned)
+    {protocol : ProtocolSpec} (codec : Codec protocol U)
+    [DecidableEq (ChallengeNode plainRoles protocol)]
+    (haligned : codec.ChallengesAligned)
     (log : TaggedLog Tag (ambient + duplexSpongeOracle StmtIn U))
     {table : SpongeTable StmtIn U} (hr : SpongeTable.Records (occurrenceTable log) table)
     (hcf : table.CollisionFree)
-    (histories : List (SqueezeHistory StmtIn U δ schedule.toProtocol))
-    (hvalid : ∀ history ∈ histories, history.Valid (StaticCodec.toCodec schedule sc) table)
-    (hcover : HistoryKeysCover (StaticCodec.toCodec schedule sc) histories (occurrenceTable log)) :
-    HistoriesCover (StaticCodec.toCodec schedule sc) (occurrenceTable log) log [] histories := by
+    (histories : List (SqueezeHistory StmtIn U δ protocol))
+    (hvalid : ∀ history ∈ histories, history.Valid codec table)
+    (hcover : HistoryKeysCover codec histories (occurrenceTable log)) :
+    HistoriesCover codec (occurrenceTable log) log [] histories := by
   intro entry he
   rcases entry with ⟨tag, ⟨q | stmt | input | output, answer⟩⟩
   · trivial
@@ -1010,7 +1010,7 @@ theorem HistoriesCover.of_historyKeysCover
     obtain ⟨history, hm, heq⟩ := List.mem_map.mp (hcover input answer hedge key hk hb)
     refine Or.inr ⟨history, hm, heq, ?_⟩
     have hfirst := (hvalid history hm).first
-    have hinput := StaticCodec.honestSqueezeInput_of_backtrackSqueezeKey schedule sc haligned
+    have hinput := Codec.honestSqueezeInput_of_backtrackSqueezeKey codec haligned
       hr hcf input key hk
     rcases key with ⟨stmt, salt, node, block⟩
     dsimp only at hb

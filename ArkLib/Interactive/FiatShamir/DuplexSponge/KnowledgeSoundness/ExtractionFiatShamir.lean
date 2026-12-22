@@ -8,7 +8,6 @@ module
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.KnowledgeSoundness.ExtractionBias
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.KnowledgeSoundness.ExtractionGames
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.KnowledgeSoundness.NativeProverLog
-public import ArkLib.Interactive.FiatShamir.DuplexSponge.StaticCodec
 public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 
 /-!

@@ -6,7 +6,6 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Budget
-public import ArkLib.Interactive.FiatShamir.DuplexSponge.StaticCodec
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.CollisionHazard
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.Defs
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.DirectVerifier
@@ -16,25 +15,18 @@ public import ArkLib.Security.DuplexSponge.Lookahead
 /-!
 # The sponge-query budget of the duplex-sponge verifier
 
-For a static codec, the DSFS verifier's sponge work does not depend on the proof: it makes one
-hash query, absorbs the `δ` salt units, and then absorbs or squeezes the fixed number of units of
-each move. An absorb or squeeze of `n` units makes at most `⌈n / R⌉` permutation calls.
-The verifier budget adds these bounds over the schedule, plus the salt absorption and the
-initial hash query.
-
-## Main definitions
-
-* `StaticCodec.permutationQueryCount`: the sum of `⌈size / R⌉` over the fixed encoded sizes
-  of the interaction's moves.
-* `StaticCodec.verifierQueryCount`: `1 + ⌈δ / R⌉ + permutationQueryCount`.
+For a codec satisfying `Codec.HasHonestBudget protocol codec H`, the DSFS verifier's sponge work
+is uniformly bounded across all proof paths: it makes one hash query, absorbs the `δ` salt units,
+and performs at most `H` permutation calls along the path. The total query budget is
+`verifierQueryBound U δ H = 1 + ⌈δ / R⌉ + H`.
 
 ## Main results
 
-* `completeFromStart_isTotalQueryBound`: the DSFS transcript completion makes at most
-  `verifierQueryCount` hash and permutation queries.
-* `isQueryBoundP_liftPublic_dsfsSoundnessCore`: an adversary with at most `Q` public sponge
-  queries, followed by the DSFS verifier, makes at most `Q + verifierQueryCount` sponge queries
-  in the hybrid interface.
+* `Codec.completeFromStart_isTotalQueryBound`: the DSFS transcript completion makes at most
+  `verifierQueryBound U δ H` hash and permutation queries.
+* `Codec.isQueryBoundP_liftPublic_dsfsSoundnessCore`: an adversary with at most `Q` public sponge
+  queries, followed by the DSFS verifier, makes at most `Q + verifierQueryBound U δ H` sponge
+  queries in the hybrid interface.
 -/
 
 @[expose] public section
@@ -69,52 +61,7 @@ theorem isTotalQueryBound_liftComp [MonadLiftT (OracleQuery spec) (OracleQuery s
 
 end Lifts
 
-namespace StaticCodec
-
-variable {U : Type} [SpongeSize U]
-
-/-- The sum of rate blocks for the fixed encoded sizes of the interaction's moves. -/
-def permutationQueryCount : {schedule : StaticProtocol} → StaticCodec U schedule → Nat
-  | _, .done => 0
-  | _, .message size _ _ _ _ next => Lookahead.numBlocks (U := U) size + next.permutationQueryCount
-  | _, .challenge size _ _ next => Lookahead.numBlocks (U := U) size + next.permutationQueryCount
-
-/-- A bound on the sponge queries of the DSFS verifier with salt length `δ`: one hash query,
-`⌈δ / R⌉` permutation calls to absorb the salt, and `sc.permutationQueryCount` for the moves. Each
-absorb and squeeze is rounded up separately, so the bound can exceed the exact
-count by at most one per move. -/
-def verifierQueryCount {schedule : StaticProtocol} (sc : StaticCodec U schedule) (δ : Nat) :
-    Nat :=
-  1 + Lookahead.numBlocks (U := U) δ + sc.permutationQueryCount
-
-end StaticCodec
-
 variable {U : Type} [SpongeUnit U] [SpongeSize U]
-
-omit [SpongeUnit U] in
-/-- Completing a static path makes at most `sc.permutationQueryCount` permutation calls. -/
-private theorem StaticCodec.hasHonestBudget_permutationQueryCount : {schedule : StaticProtocol} →
-    (sc : StaticCodec U schedule) →
-    Codec.HasHonestBudget schedule.toProtocol (StaticCodec.toCodec schedule sc)
-      sc.permutationQueryCount
-  | _, .done => trivial
-  | _, .message size _ _ _ _ next =>
-      ⟨Nat.le_add_right (rateBlocks U size) _, fun _ => by
-        have hsub : Lookahead.numBlocks (U := U) size + next.permutationQueryCount -
-            rateBlocks U size = next.permutationQueryCount := Nat.add_sub_cancel_left _ _
-        change Codec.HasHonestBudget _ (StaticCodec.toCodec _ next)
-          (Lookahead.numBlocks (U := U) size + next.permutationQueryCount - rateBlocks U size)
-        rw [hsub]
-        exact StaticCodec.hasHonestBudget_permutationQueryCount next⟩
-  | _, .challenge size _ _ next =>
-      ⟨Nat.le_add_right (rateBlocks U size) _, by
-        have hsub : Lookahead.numBlocks (U := U) size + next.permutationQueryCount -
-            rateBlocks U size = next.permutationQueryCount := Nat.add_sub_cancel_left _ _
-        change Codec.HasHonestBudget _ (StaticCodec.toCodec _ next)
-          (Lookahead.numBlocks (U := U) size + next.permutationQueryCount - rateBlocks U size)
-        rw [hsub]
-        exact StaticCodec.hasHonestBudget_permutationQueryCount next⟩
-
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
   {StmtOut : Type}
 
@@ -138,15 +85,6 @@ theorem Codec.completeFromStart_isTotalQueryBound (codec : Codec protocol U) {H 
       ((DuplexSponge.absorb_isTotalQueryBound_blocks _ salt.toList).mono
         (le_of_eq (by simp only [Vector.length_toList, rateBlocks])))) fun _ =>
     isTotalQueryBound_liftComp (completeSponge_isTotalQueryBound codec hBudget path _)
-
-/-- Static wrapper forwarding to `Codec.completeFromStart_isTotalQueryBound`. -/
-theorem completeFromStart_isTotalQueryBound (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) (stmt : StmtIn) (salt : Vector U δ)
-    (path : Path schedule.toProtocol) :
-    IsTotalQueryBound (completeFromStart schedule.toProtocol (StaticCodec.toCodec schedule sc)
-      stmt salt path) (sc.verifierQueryCount δ) :=
-  Codec.completeFromStart_isTotalQueryBound (StaticCodec.toCodec schedule sc)
-    (StaticCodec.hasHonestBudget_permutationQueryCount sc) stmt salt path
 
 omit [SpongeUnit U] in
 /-- Embedding a program in the hybrid interface turns its public sponge queries into the hybrid
@@ -209,21 +147,5 @@ theorem Codec.isQueryBoundP_liftPublic_dsfsSoundnessCore (codec : Codec protocol
   rw [← Nat.add_zero (verifierQueryBound U δ H)]
   refine isQueryBoundP_bind (isQueryBoundP_spongeView codec hBudget _ _) fun view _ => ?_
   exact isQueryBoundP_liftAmbientHybrid _
-
-/-- Static wrapper forwarding to `Codec.isQueryBoundP_liftPublic_dsfsSoundnessCore`. -/
-theorem isQueryBoundP_liftPublic_dsfsSoundnessCore (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule)
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) {Q : Nat}
-    (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
-      (U := U)) Q) :
-    (liftPublic (δ := δ) (codec := StaticCodec.toCodec schedule sc)
-      (dsfsSoundnessCore V (StaticCodec.toCodec schedule sc) adv)).IsQueryBoundP
-      (hybridSpongeCounts (ι := ι) (StmtIn := StmtIn) (U := U) (δ := δ)
-        (protocol := schedule.toProtocol)) (Q + sc.verifierQueryCount δ) :=
-  Codec.isQueryBoundP_liftPublic_dsfsSoundnessCore (StaticCodec.toCodec schedule sc)
-    (StaticCodec.hasHonestBudget_permutationQueryCount sc) V adv hQ
 
 end Interactive.DuplexSponge

@@ -8,7 +8,7 @@ module
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.DirectVerifier
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.Defs
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.TranslatedProver
-public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.PositionBias
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.DecoderBias
 public import VCVio.OracleComp.EvalDist.DiscreteTVDistBind
 public import VCVio.OracleComp.Constructions.UniformPreimage
 public import VCVio.OracleComp.QueryTracking.QueryBound.Weighted
@@ -872,91 +872,97 @@ theorem discreteTVDist_withCaching_run_le {ι : Type} {spec : OracleSpec.{0, 0} 
 section Budgets
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] {δ : Nat}
-  {schedule : StaticProtocol} [SampleableType U]
-  [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
+  {protocol : ProtocolSpec} [SampleableType U]
+  [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
 
-/-- Completing a path of a static schedule queries each challenge position at most once: draws
-within the bound of their positions give a completion within the sum of the bounds. -/
+/-- Completing a path queries each challenge node on that path at most once: draws within
+the bounds of their nodes give a completion within the sum of the bounds. -/
 private theorem isChargeBound_completeWith {ι' : Type} {spec : OracleSpec.{0, 0} ι'}
     (c : ι' → ℝ≥0) :
-    (schedule : StaticProtocol) → (path : Path schedule.toProtocol) →
-    (draw : (q : ChallengeNode plainRoles schedule.toProtocol) →
-      OracleComp spec (challengeSpec plainRoles schedule.toProtocol q)) →
-    (bound : Fin schedule.challengeCount → ℝ≥0) →
-    (∀ q, IsChargeBound (draw q) c (bound (schedule.challengePosition q))) →
-    IsChargeBound (completeWith schedule.toProtocol path draw) c (∑ i, bound i)
-  | .done, _, _, _, _ => isChargeBound_pure _
-  | .message _ tail, ⟨msg, path⟩, draw, bound, h =>
-      (isChargeBound_map_iff' _ _).2 <| isChargeBound_completeWith c tail path
-        (fun q => draw (ChallengeNode.child msg q)) bound fun q => h (ChallengeNode.child msg q)
-  | .challenge _ tail, ⟨⟨⟩, path⟩, draw, bound, h =>
-      (IsChargeBound.bind (h ⟨.inl ⟨⟩, rfl⟩) fun _ => (isChargeBound_map_iff' _ _).2 <|
-        isChargeBound_completeWith c tail path (fun q => draw (ChallengeNode.child () q))
-          (fun i => bound i.succ) fun q => h (ChallengeNode.child () q)).mono
-        (Fin.sum_univ_succ (n := tail.challengeCount) bound).symm.le
+    (protocol : ProtocolSpec) → (path : Path protocol) →
+    (draw : (q : ChallengeNode plainRoles protocol) →
+      OracleComp spec (challengeSpec plainRoles protocol q)) →
+    (bound : ChallengeNode plainRoles protocol → ℝ≥0) →
+    (∀ q, IsChargeBound (draw q) c (bound q)) →
+    IsChargeBound (completeWith protocol path draw) c
+      (∑ q ∈ challengeNodesOn plainRoles protocol path, bound q)
+  | .pure _, _, _, _, _ => by
+      rw [challengeNodesOn_pure]; simp only [Finset.sum_empty]
+      exact isChargeBound_pure _
+  | .liftBind (.message _) rest, ⟨msg, path⟩, draw, bound, h => by
+      rw [sum_challengeNodesOn_sender rfl]
+      exact (isChargeBound_map_iff' _ _).2 <| isChargeBound_completeWith c (rest msg) path
+        (fun q => draw (ChallengeNode.child msg q))
+        (fun q => bound (ChallengeNode.child msg q)) fun q => h (ChallengeNode.child msg q)
+  | .liftBind (.challenge _) rest, ⟨⟨⟩, path⟩, draw, bound, h => by
+      rw [sum_challengeNodesOn_receiver rfl]
+      exact IsChargeBound.bind (h ⟨.inl (), rfl⟩) fun _ => (isChargeBound_map_iff' _ _).2 <|
+        isChargeBound_completeWith c (rest ()) path
+          (fun q => draw (ChallengeNode.child () q))
+          (fun q => bound (ChallengeNode.child () q)) fun q => h (ChallengeNode.child () q)
 
-/-- The cost of a salted challenge node: the bias of its position in the source schedule. -/
-def saltedNodeCharge {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec) :
-    ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol) → ℝ≥0
+/-- The cost of a salted challenge node: the bias of the corresponding node in the source
+protocol. -/
+def saltedNodeCharge {codec : Codec protocol U} (bias : Codec.PathBias protocol codec) :
+    ChallengeNode plainRoles (saltedProtocol U δ protocol) → ℝ≥0
   | ⟨.inl (), _⟩ => 0
-  | ⟨.inr ⟨_, node⟩, h⟩ => bias.bound (schedule.challengePosition ⟨node, h⟩)
+  | ⟨.inr ⟨_, node⟩, h⟩ => bias.bound ⟨node, h⟩
 
 omit [SpongeSize U] in
-/-- Completing a salted path queries each challenge position of the source schedule at most
-once. -/
-theorem isChargeBound_complete_salted {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec) (stmt : StmtIn) :
-    (path : Path (saltedProtocol U δ schedule.toProtocol)) →
+/-- Completing a salted path queries each challenge node along the path at most once, within the
+shared allowance sum `bias.total`. -/
+theorem isChargeBound_complete_salted {codec : Codec protocol U}
+    (bias : Codec.PathBias protocol codec) (stmt : StmtIn) :
+    (path : Path (saltedProtocol U δ protocol)) →
     IsChargeBound (complete stmt path) (fun key => saltedNodeCharge bias key.2) bias.total
   | ⟨salt, path⟩ => by
-      let saltedChild (salt : Vector U δ) (q : ChallengeNode plainRoles schedule.toProtocol) :
-          ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol) :=
+      let saltedChild (salt : Vector U δ) (q : ChallengeNode plainRoles protocol) :
+          ChallengeNode plainRoles (saltedProtocol U δ protocol) :=
         ChallengeNode.child (roles := plainRoles) (a := .message (Vector U δ))
-          (next := fun _ => schedule.toProtocol) salt q
+          (next := fun _ => protocol) salt q
       refine (isChargeBound_map_iff' _ _).2 ?_
-      have := isChargeBound_completeWith
-        (spec := keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
-        (fun key : StmtIn × ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol) =>
-          saltedNodeCharge bias key.2) schedule path
+      have hcomp := isChargeBound_completeWith
+        (spec := keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
+        (fun key : StmtIn × ChallengeNode plainRoles (saltedProtocol U δ protocol) =>
+          saltedNodeCharge bias key.2) protocol path
         (fun q => keyByStatement stmt (saltedChild salt q)) bias.bound
         fun q => isChargeBound_query (stmt, saltedChild salt q) le_rfl
-      exact this
+      exact hcomp.mono (bias.covers.sum_path_le path)
 
 end Budgets
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U] {δ : Nat}
-  {schedule : StaticProtocol} [Fintype U] [SampleableType U]
-  [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
+  {protocol : ProtocolSpec} [Fintype U] [SampleableType U]
+  [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
   [∀ n, SampleableType (Vector U n)]
-  [∀ node : ChallengeNode plainRoles schedule.toProtocol,
-    SampleableType (Move plainRoles (node.val.position schedule.toProtocol))]
+  [∀ node : ChallengeNode plainRoles protocol,
+    SampleableType (Move plainRoles (node.val.position protocol))]
 
 omit [SpongeSize U] [SpongeUnit U] in
 /-- At one key, the word sampler and the challenge sampler differ by the decoder bias of the key's
-challenge position. -/
-theorem discreteTVDist_wordSampler_challengeSampler_le {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec)
-    (key : StmtIn × Vector U δ × ChallengeNode plainRoles schedule.toProtocol) :
+challenge node. -/
+theorem discreteTVDist_wordSampler_challengeSampler_le {codec : Codec protocol U}
+    (bias : Codec.PathBias protocol codec)
+    (key : StmtIn × Vector U δ × ChallengeNode plainRoles protocol) :
     discreteTVDist (wordSampler (StmtIn := StmtIn) (δ := δ) codec key)
-      (challengeSampler codec key) ≤ bias.bound (schedule.challengePosition key.2.2) := by
+      (challengeSampler codec key) ≤ bias.bound key.2.2 := by
   classical
   let ψ := codec.decode key.2.2
   have hψ : Function.Surjective ψ := codec.decode_surjective key.2.2
-  let K : Move plainRoles (key.2.2.val.position schedule.toProtocol) → ProbComp _ := fun a =>
+  let K : Move plainRoles (key.2.2.val.position protocol) → ProbComp _ := fun a =>
     (fun b => (a, b)) <$> UniformPreimage.sampleUniformPreimage ψ a
       (UniformPreimage.preimage_nonempty ψ hψ a)
   have hword : wordSampler (StmtIn := StmtIn) (δ := δ) codec key =ᵈ
       ((ψ <$> ($ᵗ (Vector U (codec.challengeSize key.2.2)))) >>= K) :=
     uniform_pair_evalDistEq ψ hψ
   have hchal : challengeSampler (StmtIn := StmtIn) (δ := δ) codec key =ᵈ
-      ($ᵗ (Move plainRoles (key.2.2.val.position schedule.toProtocol)) >>= K) :=
+      ($ᵗ (Move plainRoles (key.2.2.val.position protocol)) >>= K) :=
     EvalDistEq.bind_congr_of_support _ fun a _ => uniformElement_fiber_evalDistEq ψ hψ _ _ a
   rw [discreteTVDist.congr_evalDistEq hword hchal]
   refine (discreteTVDist.bind_le _ _ K).trans ?_
   rw [discreteTVDist.comm]
   refine (le_of_eq ?_).trans (bias.decode_isBiased key.2.2)
-  let : MeasurableSpace (Move plainRoles (key.2.2.val.position schedule.toProtocol)) := ⊤
+  let : MeasurableSpace (Move plainRoles (key.2.2.val.position protocol)) := ⊤
   let : MeasurableSpace (Vector U (codec.challengeSize key.2.2)) := ⊤
   refine discreteTVDist.congr_evalDistEq
     (EvalDistEq.of_evalDist_eq (SampleableType.evalDist_uniformSample_inst_irrel _ _))

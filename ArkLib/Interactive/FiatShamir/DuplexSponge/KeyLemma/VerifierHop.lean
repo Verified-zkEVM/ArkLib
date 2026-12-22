@@ -161,31 +161,29 @@ end SamplerSupport
 open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens D2SQuery
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeUnit U] [SpongeSize U]
-  {δ : Nat} {schedule : StaticProtocol}
+  {δ : Nat} {protocol : ProtocolSpec}
   [DecidableEq StmtIn] [DecidableEq U]
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
+  [DecidableEq (ChallengeNode plainRoles protocol)]
   [∀ n, SampleableType (Vector U n)]
 
-variable (sc : StaticCodec U schedule)
-local notation "C" => StaticCodec.toCodec schedule sc
-local notation "Word" => challengeWordSpec StmtIn U δ C
+variable (codec : Codec protocol U)
+local notation "Word" => challengeWordSpec StmtIn U δ codec
 local notation "Forward" => duplexSpongeForwardOracle StmtIn U
 local notation "Full" => unifSpec + (ambient + duplexSpongeOracle StmtIn U)
-local notation "Tracked" => TrackedWordState StmtIn U δ C
+local notation "Tracked" => TrackedWordState StmtIn U δ codec
 
 open TraceTransform
 
 section Replay
 
 variable {StmtOut : Type}
-  {ProverOut :
-    Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
 
 local notation "Adversary" =>
   AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-    (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut
+    (ProtocolSpec.narg (Proof U δ protocol)) ProverOut
 local notation "Answer" =>
-  (StmtIn × (proof : Proof U δ schedule.toProtocol) × ProverOut (Sigma.mk proof ()))
+  (StmtIn × (proof : Proof U δ protocol) × ProverOut (Sigma.mk proof ()))
 local notation "Init" => (TrackedWordState.mk [] {} ∅ false : Tracked)
 local notation "SpongeLog" => QueryLog (ambient + duplexSpongeOracle StmtIn U)
 
@@ -194,71 +192,72 @@ private def sampledLoggedProverRun
     (world : StatefulOracle.{0, 0, 0, 0} unifSpec ambient)
     (sampler : QueryImpl Word ProbComp) (adv : Adversary) (a : world.State) :
     ProbComp ((Answer × (Full).QueryLog) ×
-      LoggedTrackedState ambient StmtIn δ C world.State) :=
-  (simulateQ (trackedTotalLoggedImpl C world sampler) adv.nargProgram.withQueryLog).run
+      LoggedTrackedState ambient StmtIn δ codec world.State) :=
+  (simulateQ (trackedTotalLoggedImpl codec world sampler) adv.nargProgram.withQueryLog).run
     ((a, Init), [])
 
 /-- On a collision-free successful branch, the final word cache determines the verifier
 view, and reading the recorded rounds yields the canonical verifier log. -/
 private theorem nativeHybrid_readback
-    (haligned : sc.ChallengesAligned) (hpos : ∀ q, 0 < (C).challengeSize q)
+    (haligned : codec.ChallengesAligned) (hpos : ∀ q, 0 < codec.challengeSize q)
     (world : StatefulOracle.{0, 0, 0, 0} unifSpec ambient)
     (sampler : QueryImpl Word ProbComp)
-    (hsampler : ∀ q, support (sampler q) ⊆ support (wordSampler C q))
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (hsampler : ∀ q, support (sampler q) ⊆ support (wordSampler codec q))
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : Adversary) (a : world.State)
-    (p : (Answer × (Full).QueryLog) × LoggedTrackedState ambient StmtIn δ C world.State)
-    (hp : p ∈ support (sampledLoggedProverRun sc world sampler adv a))
-    (v : ((TranscriptAt plainRoles schedule.toProtocol p.1.1.2.1.2 × CanonicalDuplexSponge U) ×
+    (p : (Answer × (Full).QueryLog) × LoggedTrackedState ambient StmtIn δ codec world.State)
+    (hp : p ∈ support (sampledLoggedProverRun codec world sampler adv a))
+    (v : ((TranscriptAt plainRoles protocol p.1.1.2.1.2 × CanonicalDuplexSponge U) ×
       (Forward).QueryLog) × Tracked)
-    (hv : v ∈ support ((simulateQ (trackedTotalImpl C (rawCachedWordSource C sampler))
+    (hv : v ∈ support ((simulateQ (trackedTotalImpl codec (rawCachedWordSource codec sampler))
       (simulateQ forwardSpongeToFull
-        (completeFromStart schedule.toProtocol C p.1.1.1 p.1.1.2.1.1 p.1.1.2.1.2).withQueryLog)).run
+        (completeFromStart protocol codec p.1.1.1 p.1.1.2.1.1 p.1.1.2.1.2).withQueryLog)).run
       p.2.1.2))
     (d : (Option StmtOut × ambient.QueryLog) × world.State)
     (hd : d ∈ support ((simulateQ world.impl
       (V.verify p.1.1.1 v.1.1.1.1).run.withQueryLog).run p.2.1.1))
-    (hgood : traceExtractionGood sc v.2) :
+    (hgood : traceExtractionGood codec v.2) :
     let x := p.1.1
     let vl : SpongeLog := QueryLog.inr (v.1.2.map forwardSpongeLogEntry) ++ QueryLog.inl d.1.2
-    (completeWith schedule.toProtocol x.2.1.2
+    (completeWith protocol x.2.1.2
       (fun q => (v.2.cache (x.1, x.2.1.1, q)).map Prod.fst) = some v.1.1.1) ∧
-    (∀ k, (v.2.cache k).isSome ↔ k ∈ p.2.2.filterMap (sourceWordKey C) ++
-      (schedule.pathNodes x.2.1.2).map (fun q => (x.1, x.2.1.1, q))) ∧
+    (∀ k, (v.2.cache k).isSome ↔ k ∈ p.2.2.filterMap (sourceWordKey codec) ++
+      (pathNodes protocol x.2.1.2).map (fun q => (x.1, x.2.1.1, q))) ∧
     SpongeTable.Records (occurrenceTable (taggedPrefixLogs p.1.2 vl)) v.2.table ∧
-    (traceFromCache C (occurrenceTable (taggedPrefixLogs p.1.2 vl)) v.2.cache
+    (traceFromCache codec (occurrenceTable (taggedPrefixLogs p.1.2 vl)) v.2.cache
         (vl.map (false, ·))).map (saltedLog ∘ List.map Prod.snd) =
       some (FiatShamir.verifierLog x.1
         (TranscriptAt.prepend (a := .message (Vector U δ))
-          (rest := fun _ => schedule.toProtocol) x.2.1.1 v.1.1.1) d.1.2) := by
-  let : DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol)) :=
-    Classical.decEq _
+          (rest := fun _ => protocol) x.2.1.1 v.1.1.1) d.1.2) := by
+  let : DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol)) := Classical.decEq _
   dsimp only
   let x := p.1.1
   let vl : SpongeLog := QueryLog.inr (v.1.2.map forwardSpongeLogEntry) ++ QueryLog.inl d.1.2
   let log := taggedPrefixLogs p.1.2 vl
   obtain ⟨hcf, habort, hrecord⟩ := hgood
-  have hp' : p ∈ support (sampledLoggedProverRun sc world (wordSampler C) adv a) :=
-    support_simulateQ_run_mono _ _ (trackedTotalLoggedImpl_support C world sampler hsampler) _ _ hp
-  have hv' : v ∈ support ((simulateQ (trackedTotalImpl C (uniformWordSource C))
+  have hp' : p ∈ support (sampledLoggedProverRun codec world (wordSampler codec) adv a) :=
+    support_simulateQ_run_mono _ _ (trackedTotalLoggedImpl_support codec world sampler hsampler)
+      _ _ hp
+  have hv' : v ∈ support ((simulateQ (trackedTotalImpl codec (uniformWordSource codec))
       (simulateQ forwardSpongeToFull
-        (completeFromStart schedule.toProtocol C x.1 x.2.1.1 x.2.1.2).withQueryLog)).run
+        (completeFromStart protocol codec x.1 x.2.1.1 x.2.1.2).withQueryLog)).run
       p.2.1.2) :=
-    support_simulateQ_run_mono _ _ (trackedTotalImpl_support C sampler hsampler) _ _ hv
-  have hz := tracked_dsfsLoggedPrefix_mem_support_of_split world V C adv (a, Init) p v d hp' hv' hd
+    support_simulateQ_run_mono _ _ (trackedTotalImpl_support codec sampler hsampler) _ _ hv
+  have hz := tracked_dsfsLoggedPrefix_mem_support_of_split world V codec adv (a, Init) p v d
+    hp' hv' hd
   obtain ⟨history, hh, hvalid, htable, hocc, hfill⟩ :=
-    trackedTotalGame_good_mem_historyCompletion schedule sc haligned world.impl
-      (dsfsLoggedPrefix V C adv) a _ hz hcf habort
-  have hlog := stoppedHistoryImpl_run_dsfsLoggedPrefix_occurrences C world.impl V adv
+    trackedTotalGame_good_mem_historyCompletion codec haligned world.impl
+      (dsfsLoggedPrefix V codec adv) a _ hz hcf habort
+  have hlog := stoppedHistoryImpl_run_dsfsLoggedPrefix_occurrences codec world.impl V adv
     (a, {}) (by trivial) _ hh
   change history.occurrences = (occurrenceTable log) ++ [] at hlog
   rw [List.append_nil] at hlog
   have hhistoryCF : history.table.CollisionFree := htable.symm ▸ hcf
   obtain ⟨hvld, hcover⟩ := hvalid.2 hhistoryCF
-  have hrates : CacheRatesAgree C v.2.table v.2.cache := htable ▸
-    fillHistories_cacheRatesAgree schedule sc haligned hvalid.1 hhistoryCF hvld hcover hfill
-  have hdecode := fillHistories_cacheDecodes C hvld.keys hfill
-  obtain ⟨⟨newer, hnewer⟩, hle, habortMono⟩ := trackedTotal_uniform_forward_run_mono C _ _ hv'
+  have hrates : CacheRatesAgree codec v.2.table v.2.cache := htable ▸
+    fillHistories_cacheRatesAgree codec haligned hvalid.1 hhistoryCF hvld hcover hfill
+  have hdecode := fillHistories_cacheDecodes codec hvld.keys hfill
+  obtain ⟨⟨newer, hnewer⟩, hle, habortMono⟩ := trackedTotal_uniform_forward_run_mono codec _ _ hv'
   have hpreCF : p.2.1.2.table.CollisionFree := by
     rw [hnewer] at hcf
     exact hcf.of_append
@@ -267,51 +266,51 @@ private theorem nativeHybrid_readback
     · rfl
     · rw [habortMono he] at habort
       cases habort
-  have hpre := trackedLogged_good_run schedule sc haligned world (wordSampler C)
-    adv.nargProgram.withQueryLog ((a, Init), []) p (LoggedWrapperValid.empty schedule sc)
+  have hpre := trackedLogged_good_run codec haligned world (wordSampler codec)
+    adv.nargProgram.withQueryLog ((a, Init), []) p (LoggedWrapperValid.empty codec)
     hpreCF hpreAbort hp'
-  obtain ⟨_, _, hreplay⟩ := trackedTotal_forward_replay C (uniformWordSource C)
-    (completeFromStart schedule.toProtocol C x.1 x.2.1.1 x.2.1.2).withQueryLog p.2.1.2
+  obtain ⟨_, _, hreplay⟩ := trackedTotal_forward_replay codec (uniformWordSource codec)
+    (completeFromStart protocol codec x.1 x.2.1.1 x.2.1.2).withQueryLog p.2.1.2
     hpre.records hpre.fresh hv' habort hcf
   have hplain := congrArg (Option.map Prod.fst) hreplay
   change Prod.fst <$> (simulateQ (spongeTableImpl v.2.table) _ : Option _) = _ at hplain
   have herase : Prod.fst <$>
-      (completeFromStart schedule.toProtocol C x.1 x.2.1.1 x.2.1.2).withQueryLog = _ :=
+      (completeFromStart protocol codec x.1 x.2.1.1 x.2.1.2).withQueryLog = _ :=
     loggingOracle.fst_map_run_simulateQ _
   rw [← simulateQ_map, herase] at hplain
-  have hview := completeWith_of_cacheRatesAgree schedule sc haligned hpos v.2.table v.2.cache
+  have hview := Codec.completeWith_of_cacheRatesAgree codec haligned hpos v.2.table v.2.cache
     hrates hdecode x.1 x.2.1.1 x.2.1.2 hplain
   obtain ⟨translated, htrace, _, hcache⟩ :=
-    traceFromCache_fillHistories schedule sc haligned log history hvalid hhistoryCF hlog hfill
+    traceFromCache_fillHistories codec haligned log history hvalid hhistoryCF hlog hfill
   have hall : SpongeTable.Records (occurrenceTable log) v.2.table := by
     rw [← hlog, hocc]
     exact hrecord
   obtain ⟨pLog, vLog, hptrace, hvtrace, hsplit, hplog⟩ :=
-    trackedLogged_run_trace schedule sc haligned world (wordSampler C) adv.nargProgram
-      ((a, Init), []) p (LoggedWrapperValid.empty schedule sc) hpreCF hpreAbort hp'
+    trackedLogged_run_trace codec haligned world (wordSampler codec) adv.nargProgram
+      ((a, Init), []) p (LoggedWrapperValid.empty codec) hpreCF hpreAbort hp'
       (occurrenceTable log) newer (hnewer ▸ hall) (hnewer ▸ hcf) v.2.cache hle vl htrace
   have htag : vl.map (true, ·) = taggedVerifierLog true v.1.2 d.1.2 := by
     have hs := taggedPrefixLogs_split ([] : (Full).QueryLog) v.1.2 d.1.2
     exact hs
-  have hvlog := saltedLog_traceFromCache_verifierLog schedule sc haligned hpos
+  have hvlog := saltedLog_traceFromCache_verifierLog codec haligned hpos
     hall hcf x.1 x.2.1.1 x.2.1.2 hreplay v.2.cache hrates hdecode false d.1.2
-  have hpTag := traceFromCache_uniformTag C _ _ false _ hptrace
-  have hvTag := traceFromCache_uniformTag C _ _ true _ hvtrace
-  change decodedWordLog C p.2.2 = [] ++ pLog.map Prod.snd at hplog
+  have hpTag := traceFromCache_uniformTag codec _ _ false _ hptrace
+  have hvTag := traceFromCache_uniformTag codec _ _ true _ hvtrace
+  change decodedWordLog codec p.2.2 = [] ++ pLog.map Prod.snd at hplog
   rw [List.nil_append] at hplog
-  have hpkeys := translatedWordKeys_eq_sourceWordKeys C p.2.2 pLog hplog
+  have hpkeys := translatedWordKeys_eq_sourceWordKeys codec p.2.2 pLog hplog
   have hchallenge := (completeWith_eq_some_iff _ _ _ _).mp hview
-  have hvkeys := traceFromCache_verifierLog schedule sc haligned hpos
+  have hvkeys := traceFromCache_verifierLog codec haligned hpos
     hall hcf x.1 x.2.1.1 x.2.1.2 hreplay v.2.cache hchallenge true d.1.2
   rw [← htag, hvtrace] at hvkeys
   have hvkeys := Option.some.inj hvkeys
-  have htraceKeys : translated.filterMap translatedWordKey = p.2.2.filterMap (sourceWordKey C) ++
-        (schedule.pathNodes x.2.1.2).map (fun q => (x.1, x.2.1.1, q)) := by
+  have htraceKeys : translated.filterMap translatedWordKey = p.2.2.filterMap (sourceWordKey codec)
+        ++ (pathNodes protocol x.2.1.2).map (fun q => (x.1, x.2.1.1, q)) := by
     rw [hsplit, List.filterMap_append, hpkeys, hvkeys, verifierTrace_filterMap_wordKeys]
     congr 1
     simpa only [List.map_map, Function.comp_def] using
       congrArg (List.map (fun q => (x.1, x.2.1.1, q)))
-        ((schedule.challengeEntries_keys v.1.1.1.1).trans (congrArg _ v.1.1.1.2))
+        ((challengeEntries_keys protocol v.1.1.1.1).trans (congrArg _ v.1.1.1.2))
   have htc : translated = (pLog.map Prod.snd).map (false, ·) ++
       (vLog.map Prod.snd).map (true, ·) :=
     hsplit.trans (congrArg₂ List.append hpTag hvTag)
@@ -331,7 +330,7 @@ private theorem nativeHybrid_readback
       congr 1
       apply List.map_congr_left
       rintro ⟨stmt | input, ans⟩ _ <;> rfl
-    change (traceFromCache C (occurrenceTable log) v.2.cache (vl.map (false, ·))).map _ = _
+    change (traceFromCache codec (occurrenceTable log) v.2.cache (vl.map (false, ·))).map _ = _
     rw [hf]
     exact hvlog
 
@@ -340,40 +339,40 @@ end Replay
 section LoggedVerifier
 
 variable {StmtOut : Type}
-  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
+  {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
 local notation "Adversary" => AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-    (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut
+    (ProtocolSpec.narg (Proof U δ protocol)) ProverOut
 local notation "Answer" =>
-  (StmtIn × (proof : Proof U δ schedule.toProtocol) × ProverOut (Sigma.mk proof ()))
+  (StmtIn × (proof : Proof U δ protocol) × ProverOut (Sigma.mk proof ()))
 local notation "Init" => (TrackedWordState.mk [] {} ∅ false : Tracked)
 local notation "SpongeLog" => QueryLog (ambient + duplexSpongeOracle StmtIn U)
-local notation "Output" => KeyLemma.Output ambient StmtIn StmtOut U δ schedule.toProtocol ProverOut
+local notation "Output" => KeyLemma.Output ambient StmtIn StmtOut U δ protocol ProverOut
 local notation "LiftedLog" => QueryLog Full
-local notation "TrackedState" τ => LoggedTrackedState ambient StmtIn δ C τ
+local notation "TrackedState" τ => LoggedTrackedState ambient StmtIn δ codec τ
 
 private def verifierProgram
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (x : Answer) : OracleComp Full (Option StmtOut) :=
-  let tr : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) :=
-    ⟨x.2.1, ()⟩
-  liftComp (((Verifier.duplexSpongeFiatShamir V C δ).verify x.1 tr).run) Full
+  let tr : Transcript (ProtocolSpec.narg (Proof U δ protocol)) := ⟨x.2.1, ()⟩
+  liftComp (((Verifier.duplexSpongeFiatShamir V codec δ).verify x.1 tr).run) Full
 
 private theorem run_verifierProgram_withQueryLog_eq_split
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl Word ProbComp)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (x : Answer) (start : world.State × Tracked) :
-    let spongeImpl := trackedTotalImpl C (rawCachedWordSource C sampler)
-    (simulateQ (gameImpl world.impl spongeImpl) (verifierProgram sc V x).withQueryLog).run start =
+    let spongeImpl := trackedTotalImpl codec (rawCachedWordSource codec sampler)
+    (simulateQ (gameImpl world.impl spongeImpl) (verifierProgram codec V x).withQueryLog).run
+      start =
       (do
         let v ← (simulateQ spongeImpl (simulateQ forwardSpongeToFull
-          (completeFromStart schedule.toProtocol C x.1 x.2.1.1 x.2.1.2).withQueryLog)).run start.2
+          (completeFromStart protocol codec x.1 x.2.1.1 x.2.1.2).withQueryLog)).run start.2
         let d ← (simulateQ world.impl (V.verify x.1 v.1.1.1.1).run.withQueryLog).run start.1
         let log : SpongeLog := QueryLog.inr (v.1.2.map forwardSpongeLogEntry) ++ QueryLog.inl d.1.2
         pure ((d.1.1, QueryLog.inr log), (d.2, v.2))) := by
   intro impl
   unfold verifierProgram
   simp only [withQueryLog_liftComp_right, simulateQ_map, StateT.run_map]
-  rw [duplexSpongeFiatShamir_verify_run_eq_completeFromStart V C x.1 x.2.1,
+  rw [duplexSpongeFiatShamir_verify_run_eq_completeFromStart V codec x.1 x.2.1,
     withQueryLog_bind, withQueryLog_liftComp_right, withQueryLog_forwardSpongeToFull]
   simp only [withQueryLog_liftComp_left, liftComp_bind, liftComp_map, bind_map_left,
     Functor.map_map, Prod.map, id_eq, simulateQ_bind, StateT.run_bind]
@@ -393,20 +392,20 @@ private theorem run_verifierProgram_withQueryLog_eq_split
 
 private def nativeVerifierRun
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl Word ProbComp)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (x : Answer) (start : TrackedState(world.State)) :
     ProbComp ((Option StmtOut × LiftedLog) × TrackedState(world.State)) :=
-  (simulateQ (trackedTotalLoggedImpl C world sampler)
-    (verifierProgram sc V x).withQueryLog).run start
+  (simulateQ (trackedTotalLoggedImpl codec world sampler)
+    (verifierProgram codec V x).withQueryLog).run start
 
 private def nativeJointRun
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl Word ProbComp)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : Adversary) : ProbComp (((Answer × LiftedLog) × TrackedState(world.State)) ×
       ((Option StmtOut × LiftedLog) × TrackedState(world.State))) := do
   let a ← world.init
-  let p ← sampledLoggedProverRun sc world sampler adv a
-  let v ← nativeVerifierRun sc world sampler V p.1.1 (p.2.1, [])
+  let p ← sampledLoggedProverRun codec world sampler adv a
+  let v ← nativeVerifierRun codec world sampler V p.1.1 (p.2.1, [])
   pure (p, v)
 
 open TraceTransform
@@ -417,53 +416,52 @@ local notation "VerifierRun" w => (Option StmtOut × LiftedLog) × TrackedState 
 private def nativeJointObserve {σ : Type} (z : (ProverRun σ) × (VerifierRun σ)) : Option Output :=
   let p := z.1.1.1
   some ⟨p.1, p.2.1, p.2.2, z.2.1.1,
-    saltedLog (decodedWordLog C z.1.2.2), saltedLog (decodedWordLog C z.2.2.2)⟩
+    saltedLog (decodedWordLog codec z.1.2.2), saltedLog (decodedWordLog codec z.2.2.2)⟩
 
 private def verifierBad {σ : Type} (z : (ProverRun σ) × (VerifierRun σ)) : Prop :=
   ¬ z.2.2.1.2.table.CollisionFree ∨ z.2.2.1.2.aborted = true
 
 private theorem nativeVerifier_noAbort_readback
-    (haligned : sc.ChallengesAligned) (hpos : ∀ q, 0 < (C).challengeSize q)
-      (world : StatefulOracle unifSpec ambient)
+    (haligned : codec.ChallengesAligned) (hpos : ∀ q, 0 < codec.challengeSize q)
+    (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl Word ProbComp)
-    (hsampler : ∀ q, support (sampler q) ⊆ support (wordSampler C q))
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (hsampler : ∀ q, support (sampler q) ⊆ support (wordSampler codec q))
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : Adversary) (a : world.State)
     (p : ProverRun(world.State))
-    (hp : p ∈ support (sampledLoggedProverRun sc world sampler adv a))
+    (hp : p ∈ support (sampledLoggedProverRun codec world sampler adv a))
     (r : VerifierRun(world.State))
-    (hr : r ∈ support (nativeVerifierRun sc world sampler V p.1.1 (p.2.1, [])))
-    (hgood : ¬ verifierBad sc (p, r)) :
-    (traceFromCache C (occurrenceTable (taggedPrefixLogs p.1.2 r.1.2.publicQueries))
+    (hr : r ∈ support (nativeVerifierRun codec world sampler V p.1.1 (p.2.1, [])))
+    (hgood : ¬ verifierBad codec (p, r)) :
+    (traceFromCache codec (occurrenceTable (taggedPrefixLogs p.1.2 r.1.2.publicQueries))
       r.2.1.2.cache (r.1.2.publicQueries.map (false, ·))).map (saltedLog ∘ List.map Prod.snd) =
-      some (saltedLog (decodedWordLog C r.2.2)) := by
+      some (saltedLog (decodedWordLog codec r.2.2)) := by
   let x := p.1.1
   obtain ⟨hcf, habort⟩ := not_or.mp hgood
   have hcf := not_not.mp hcf
   have habort : r.2.1.2.aborted = false := Bool.eq_false_iff.mpr habort
   let p0 := (p.2.1, ([] : QueryLog (unifSpec + (ambient + Word))))
   obtain ⟨⟨newer, hnewer⟩, _, hpersist⟩ :=
-    trackedLogged_run_mono C world sampler _ p0 r hr
+    trackedLogged_run_mono codec world sampler _ p0 r hr
   have hpreCF : p.2.1.2.table.CollisionFree := by
     rw [hnewer] at hcf
     exact hcf.of_append
   have hpreAbort : p.2.1.2.aborted = false := Bool.eq_false_iff.mpr fun h => by
     rw [hpersist h] at habort
     contradiction
-  have hpre := trackedLogged_good_run schedule sc haligned world sampler
-    adv.nargProgram.withQueryLog ((a, Init), []) p (LoggedWrapperValid.empty schedule sc)
+  have hpre := trackedLogged_good_run codec haligned world sampler
+    adv.nargProgram.withQueryLog ((a, Init), []) p (LoggedWrapperValid.empty codec)
     hpreCF hpreAbort hp
-  have hpost := trackedLogged_good_run schedule sc haligned world sampler
-    (verifierProgram sc V x).withQueryLog p0 r hpre hcf habort hr
-  have hforget := trackedTotalLogged_forget_evalDistEq C world sampler
-    (verifierProgram sc V x).withQueryLog p0
+  have hpost := trackedLogged_good_run codec haligned world sampler
+    (verifierProgram codec V x).withQueryLog p0 r hpre hcf habort hr
+  have hforget := trackedTotalLogged_forget_evalDistEq codec world sampler
+    (verifierProgram codec V x).withQueryLog p0
   have hr' : (r.1, r.2.1) ∈ support
-      ((simulateQ (gameImpl world.impl (trackedTotalImpl C (rawCachedWordSource C
-          sampler))) (verifierProgram sc V x).withQueryLog).run p.2.1) := by
+      ((simulateQ (gameImpl world.impl (trackedTotalImpl codec (rawCachedWordSource codec
+          sampler))) (verifierProgram codec V x).withQueryLog).run p.2.1) := by
     rw [support_eq_of_evalDistEq hforget, _root_.support_map]
     exact ⟨r, hr, rfl⟩
-  rw [run_verifierProgram_withQueryLog_eq_split sc world sampler V x p.2.1]
-    at hr'
+  rw [run_verifierProgram_withQueryLog_eq_split codec world sampler V x p.2.1] at hr'
   simp only [mem_support_bind_iff, mem_support_pure_iff] at hr'
   obtain ⟨v, hv, d, hd, he⟩ := hr'
   let vl : SpongeLog := QueryLog.inr (v.1.2.map forwardSpongeLogEntry) ++ QueryLog.inl d.1.2
@@ -472,14 +470,14 @@ private theorem nativeVerifier_noAbort_readback
     simpa only [Function.comp_def, QueryLog.publicQueries, QueryLog.snd_inr] using
       congrArg (QueryLog.publicQueries ∘ Prod.snd ∘ Prod.fst) he
   obtain ⟨_, _, hrecords, hcanon⟩ :=
-    nativeHybrid_readback sc haligned hpos world sampler hsampler V adv a p hp v hv d hd
+    nativeHybrid_readback codec haligned hpos world sampler hsampler V adv a p hp v hv d hd
       ⟨hvstate ▸ hcf, hvstate ▸ habort, hvstate ▸ hpost.records⟩
   let all := occurrenceTable (taggedPrefixLogs p.1.2 r.1.2.publicQueries)
-  let trace := traceFromCache C all r.2.1.2.cache (r.1.2.publicQueries.map (false, ·))
+  let trace := traceFromCache codec all r.2.1.2.cache (r.1.2.publicQueries.map (false, ·))
   have hcanon' : trace.map (saltedLog ∘ List.map Prod.snd) =
       some (FiatShamir.verifierLog x.1
         (TranscriptAt.prepend (a := .message (Vector U δ))
-          (rest := fun _ => schedule.toProtocol) x.2.1.1 v.1.1.1) d.1.2) := by
+          (rest := fun _ => protocol) x.2.1.1 v.1.1.1) d.1.2) := by
     dsimp only [trace, all]
     rw [hvlog, ← hvstate]
     exact hcanon
@@ -491,14 +489,14 @@ private theorem nativeVerifier_noAbort_readback
     dsimp only [all]
     rw [hvlog, ← hvstate]
     exact hrecords
-  have htrace : traceFromCache C all r.2.1.2.cache
+  have htrace : traceFromCache codec all r.2.1.2.cache
       (r.1.2.publicQueries.map (false, ·) ++ ([] : SpongeLog).map (true, ·)) = some t := by
     simpa only [List.map_nil, List.append_nil] using ht
-  obtain ⟨pLog, vLog, hpt, _, _, hs⟩ := trackedLogged_run_trace schedule sc haligned world
-    sampler (verifierProgram sc V x) p0 r hpre hcf habort hr all []
+  obtain ⟨pLog, vLog, hpt, _, _, hs⟩ := trackedLogged_run_trace codec haligned world
+    sampler (verifierProgram codec V x) p0 r hpre hcf habort hr all []
     (by simpa only [List.nil_append] using hrec) (by simpa only [List.nil_append] using hcf)
     r.2.1.2.cache le_rfl [] htrace
-  change decodedWordLog C r.2.2 = [] ++ pLog.map Prod.snd at hs
+  change decodedWordLog codec r.2.2 = [] ++ pLog.map Prod.snd at hs
   rw [List.nil_append] at hs
   change trace = some pLog at hpt
   change trace.map _ = _
@@ -506,96 +504,97 @@ private theorem nativeVerifier_noAbort_readback
   rfl
 
 local notation "CanonicalLog" =>
-  QueryLog (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ schedule.toProtocol))
+  QueryLog (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
 
 private def verifierLogReadback {σ : Type} (p : ProverRun σ) (v : (Option StmtOut × LiftedLog) ×
     (σ × Tracked)) : CanonicalLog :=
   let entries := v.1.2.publicQueries.map (false, ·)
   let all := occurrenceTable (taggedPrefixLogs p.1.2 v.1.2.publicQueries)
-  ((traceFromCache C all v.2.2.cache entries).map (saltedLog ∘ List.map Prod.snd)).getD []
+  ((traceFromCache codec all v.2.2.cache entries).map (saltedLog ∘ List.map Prod.snd)).getD []
 
 private def canonicalWordVerifier
     (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl Word ProbComp)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (x : Answer) (plog : CanonicalLog) (a : world.State) (cache : (Word).QueryCache) :
     ProbComp (Option Output) := do
-  let v ← (simulateQ sampler.withCaching (wordViewProgram C x.1 x.2.1)).run cache
+  let v ← (simulateQ sampler.withCaching (wordViewProgram codec x.1 x.2.1)).run cache
   let d ← (simulateQ world.impl (V.verify x.1 v.1.1).run.withQueryLog).run a
   let view := TranscriptAt.prepend (a := .message (Vector U δ))
-    (rest := fun _ => schedule.toProtocol) x.2.1.1 v.1
+    (rest := fun _ => protocol) x.2.1.1 v.1
   pure (some ⟨x.1, x.2.1, x.2.2, d.1.1, plog, FiatShamir.verifierLog x.1 view d.1.2⟩)
 
 private theorem prEvent_nativeVerifier_good_le_canonical
-    (haligned : sc.ChallengesAligned) (hpos : ∀ q, 0 < (C).challengeSize q)
-      (world : StatefulOracle unifSpec ambient)
+    (haligned : codec.ChallengesAligned) (hpos : ∀ q, 0 < codec.challengeSize q)
+    (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl Word ProbComp)
-    (hsampler : ∀ q, support (sampler q) ⊆ support (wordSampler C q))
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (hsampler : ∀ q, support (sampler q) ⊆ support (wordSampler codec q))
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : Adversary) (a : world.State)
     (p : ProverRun(world.State))
-    (hp : p ∈ support (sampledLoggedProverRun sc world sampler adv a))
+    (hp : p ∈ support (sampledLoggedProverRun codec world sampler adv a))
     (event : Option Output → Prop) :
-    prEvent ((fun r => event (nativeJointObserve sc (p, r)) ∧ ¬verifierBad sc (p, r)) <$>
-      nativeVerifierRun sc world sampler V p.1.1 (p.2.1, [])) ≤
-    prEvent (event <$> canonicalWordVerifier sc world sampler V p.1.1
-      (saltedLog (decodedWordLog C p.2.2)) p.2.1.1 p.2.1.2.cache) := by
+    prEvent ((fun r => event (nativeJointObserve codec (p, r)) ∧ ¬verifierBad codec (p, r)) <$>
+      nativeVerifierRun codec world sampler V p.1.1 (p.2.1, [])) ≤
+    prEvent (event <$> canonicalWordVerifier codec world sampler V p.1.1
+      (saltedLog (decodedWordLog codec p.2.2)) p.2.1.1 p.2.1.2.cache) := by
   let x := p.1.1
-  let plog := saltedLog (decodedWordLog C p.2.2)
+  let plog := saltedLog (decodedWordLog codec p.2.2)
   let read (r : (Option StmtOut × LiftedLog) × (world.State × Tracked)) :=
-    some (⟨x.1, x.2.1, x.2.2, r.1.1, plog, verifierLogReadback sc p r⟩ : Output)
+    some (⟨x.1, x.2.1, x.2.2, r.1.1, plog, verifierLogReadback codec p r⟩ : Output)
   let candidate (r : (Option StmtOut × LiftedLog) × (world.State × Tracked)) :=
     event (read r) ∧ ¬(¬r.2.2.table.CollisionFree ∨ r.2.2.aborted = true)
-  let vRun := nativeVerifierRun sc world sampler V x (p.2.1, [])
+  let vRun := nativeVerifierRun codec world sampler V x (p.2.1, [])
   have hgoodEvent := prEvent_congr_of_support vRun
-    (fun r => event (nativeJointObserve sc (p, r)) ∧ ¬verifierBad sc (p, r))
+    (fun r => event (nativeJointObserve codec (p, r)) ∧ ¬verifierBad codec (p, r))
     (fun r => candidate (r.1, r.2.1)) (fun r hr => by
-      by_cases hg : ¬verifierBad sc (p, r)
-      · have he := nativeVerifier_noAbort_readback sc haligned hpos world sampler hsampler
+      by_cases hg : ¬verifierBad codec (p, r)
+      · have he := nativeVerifier_noAbort_readback codec haligned hpos world sampler hsampler
           V adv a p hp r hr hg
         dsimp only [candidate, read, verifierLogReadback, Prod.fst, Prod.snd]
         rw [he]
         rfl
-      · change (_ ∧ ¬verifierBad sc (p, r)) ↔ (_ ∧ ¬verifierBad sc (p, r))
+      · change (_ ∧ ¬verifierBad codec (p, r)) ↔ (_ ∧ ¬verifierBad codec (p, r))
         simp [hg])
   rw [hgoodEvent]
-  have hforget := (trackedTotalLogged_forget_evalDistEq C world sampler
-    (verifierProgram sc V x).withQueryLog (p.2.1, [])).prEvent_eq candidate
+  have hforget := (trackedTotalLogged_forget_evalDistEq codec world sampler
+    (verifierProgram codec V x).withQueryLog (p.2.1, [])).prEvent_eq candidate
   simp only [prEvent_map, Prod.map, id_eq] at hforget
   dsimp only [vRun, nativeVerifierRun]
-  rw [← hforget, run_verifierProgram_withQueryLog_eq_split sc world sampler V x]
-  let source := rawCachedWordSource C sampler
-  let keys := p.2.2.filterMap (sourceWordKey C) ++
-    (schedule.pathNodes x.2.1.2).map (fun q => (x.1, x.2.1.1, q))
+  rw [← hforget, run_verifierProgram_withQueryLog_eq_split codec world sampler V x]
+  let source := rawCachedWordSource codec sampler
+  let keys := p.2.2.filterMap (sourceWordKey codec) ++
+    (pathNodes protocol x.2.1.2).map (fun q => (x.1, x.2.1.1, q))
   have hkeys : ∀ k, (p.2.1.2.cache k).isSome ∨
-      k ∈ (schedule.pathNodes x.2.1.2).map (fun q => (x.1, x.2.1.1, q)) ↔ k ∈ keys := by
+      k ∈ (pathNodes protocol x.2.1.2).map (fun q => (x.1, x.2.1.1, q)) ↔ k ∈ keys := by
     intro k
-    rw [trackedTotalLogged_run_empty_cache_isSome_iff C world sampler _ a p hp]
+    rw [trackedTotalLogged_run_empty_cache_isSome_iff codec world sampler _ a p hp]
     exact List.mem_append.symm
-  let program := (completeFromStart schedule.toProtocol C x.1 x.2.1.1 x.2.1.2).withQueryLog
-  let phase (view : TranscriptAt plainRoles schedule.toProtocol x.2.1.2) :=
+  let program := (completeFromStart protocol codec x.1 x.2.1.1 x.2.1.2).withQueryLog
+  let phase (view : TranscriptAt plainRoles protocol x.2.1.2) :=
     (simulateQ world.impl (V.verify x.1 view.1).run.withQueryLog).run p.2.1.1
-  let make (v : TranscriptAt plainRoles schedule.toProtocol x.2.1.2)
+  let make (v : TranscriptAt plainRoles protocol x.2.1.2)
       (d : Option StmtOut × ambient.QueryLog) :=
     let view := TranscriptAt.prepend (a := .message (Vector U δ))
-      (rest := fun _ => schedule.toProtocol) x.2.1.1 v
+      (rest := fun _ => protocol) x.2.1.1 v
     some (⟨x.1, x.2.1, x.2.2, d.1, plog, FiatShamir.verifierLog x.1 view d.2⟩ : Output)
-  let G (view : TranscriptAt plainRoles schedule.toProtocol x.2.1.2) (_ : (Word).QueryCache) :=
+  let G (view : TranscriptAt plainRoles protocol x.2.1.2) (_ : (Word).QueryCache) :=
     (fun d => event (make view d.1)) <$> phase view
-  let L (v : ((TranscriptAt plainRoles schedule.toProtocol x.2.1.2 × CanonicalDuplexSponge U) ×
+  let L (v : ((TranscriptAt plainRoles protocol x.2.1.2 × CanonicalDuplexSponge U) ×
       (Forward).QueryLog) × Tracked) :=
     (fun d =>
       let log := QueryLog.inr (v.1.2.map forwardSpongeLogEntry) ++ QueryLog.inl d.1.2
       candidate ((d.1.1, QueryLog.inr log), (d.2, v.2))) <$> phase v.1.1.1
   simp only [canonicalWordVerifier, _root_.map_bind, LawfulApplicative.map_pure]
-  have hmain := prEvent_trackedVerifier_le_wordView sc world sampler x.1 x.2.1 p.2.1.1
+  have hmain := prEvent_trackedVerifier_le_wordView codec world sampler x.1 x.2.1 p.2.1.1
     p.2.1.2 keys hkeys program L G ?_
   · simpa only [L, G, phase, make, plog, program, map_eq_pure_bind, bind_assoc,
       LawfulMonad.pure_bind] using hmain
   intro v hv
   by_cases hg : v.2.table.CollisionFree ∧ v.2.aborted = false
-  · have hv' := support_simulateQ_run_mono _ _ (trackedTotalImpl_support C sampler hsampler) _ _ hv
-    obtain ⟨⟨newer, hnewer⟩, _, hpersist⟩ := trackedTotal_uniform_forward_run_mono C program
+  · have hv' := support_simulateQ_run_mono _ _ (trackedTotalImpl_support codec sampler hsampler)
+      _ _ hv
+    obtain ⟨⟨newer, hnewer⟩, _, hpersist⟩ := trackedTotal_uniform_forward_run_mono codec program
       p.2.1.2 hv'
     have hpreCF : p.2.1.2.table.CollisionFree := by
       have hf := hg.1
@@ -605,22 +604,22 @@ private theorem prEvent_nativeVerifier_good_le_canonical
       have he := hg.2
       rw [hpersist ha] at he
       contradiction
-    have hpre := trackedLogged_good_run schedule sc haligned world sampler
-      adv.nargProgram.withQueryLog ((a, Init), []) p (LoggedWrapperValid.empty schedule sc)
+    have hpre := trackedLogged_good_run codec haligned world sampler
+      adv.nargProgram.withQueryLog ((a, Init), []) p (LoggedWrapperValid.empty codec)
       hpreCF hpreAbort hp
-    obtain ⟨hrecord, _, _⟩ := trackedTotal_forward_replay C source program p.2.1.2
+    obtain ⟨hrecord, _, _⟩ := trackedTotal_forward_replay codec source program p.2.1.2
       hpre.records hpre.fresh hv hg.2 hg.1
-    have hgood : traceExtractionGood sc v.2 := ⟨hg.1, hg.2, hrecord⟩
+    have hgood : traceExtractionGood codec v.2 := ⟨hg.1, hg.2, hrecord⟩
     obtain ⟨d, hd⟩ := OracleComp.support_nonempty (phase v.1.1.1)
-    obtain ⟨hview, hcache, _, _⟩ := nativeHybrid_readback sc haligned hpos world sampler hsampler
+    obtain ⟨hview, hcache, _, _⟩ := nativeHybrid_readback codec haligned hpos world sampler hsampler
       V adv a p hp v hv d hd hgood
-    rw [run_wordViewAndCacheProgram_of_cached C sampler x.1 x.2.1 keys v.2.cache
+    rw [run_wordViewAndCacheProgram_of_cached codec sampler x.1 x.2.1 keys v.2.cache
       v.1.1.1 hview hcache, LawfulMonad.pure_bind]
     apply le_of_eq
     simp only [L, G]
     apply prEvent_congr_of_support
     intro d' hd'
-    obtain ⟨_, _, _, hlog⟩ := nativeHybrid_readback sc haligned hpos world sampler hsampler
+    obtain ⟨_, _, _, hlog⟩ := nativeHybrid_readback codec haligned hpos world sampler hsampler
       V adv a p hp v hv d' hd' hgood
     unfold candidate read verifierLogReadback make
     have hNotBad : ¬ (¬v.2.table.CollisionFree ∨ v.2.aborted = true) := by
@@ -637,29 +636,29 @@ private theorem prEvent_nativeVerifier_good_le_canonical
 
 private theorem prEvent_nativeJoint_bad_eq (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl Word ProbComp)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : Adversary) :
-    prEvent (verifierBad sc <$> nativeJointRun sc world sampler V adv) =
+    prEvent (verifierBad codec <$> nativeJointRun codec world sampler V adv) =
     prEvent (world.init >>= fun a =>
       (fun z => ¬z.2.2.table.CollisionFree ∨ z.2.2.aborted = true) <$>
-        (simulateQ (gameImpl world.impl (trackedTotalImpl C (rawCachedWordSource C sampler)))
-          (dsfsLoggedPrefix V C adv)).run (a, Init)) := by
-  let impl := trackedTotalImpl C (rawCachedWordSource C sampler)
+        (simulateQ (gameImpl world.impl (trackedTotalImpl codec
+          (rawCachedWordSource codec sampler))) (dsfsLoggedPrefix V codec adv)).run (a, Init)) := by
+  let impl := trackedTotalImpl codec (rawCachedWordSource codec sampler)
   let bad (s : Tracked) := ¬s.table.CollisionFree ∨ s.aborted = true
   let finish (p : (Answer × LiftedLog) × world.State × Tracked) : ProbComp Prop :=
     (fun r => bad r.2.2) <$> (simulateQ (gameImpl world.impl impl)
-      (verifierProgram sc V p.1.1).withQueryLog).run p.2
-  have hp (a : world.State) := (trackedTotalLogged_forget_evalDistEq C world sampler
+      (verifierProgram codec V p.1.1).withQueryLog).run p.2
+  have hp (a : world.State) := (trackedTotalLogged_forget_evalDistEq codec world sampler
     adv.nargProgram.withQueryLog ((a, Init), [])).bind_left finish
   have hv (p : ProverRun(world.State)) :
       finish (p.1, p.2.1) =ᵈ
         (fun r : VerifierRun(world.State) => bad r.2.1.2) <$>
-          nativeVerifierRun sc world sampler V p.1.1 (p.2.1, []) := by
-    have h := (trackedTotalLogged_forget_evalDistEq C world sampler
-      (verifierProgram sc V p.1.1).withQueryLog (p.2.1, [])).map (fun r => bad r.2.2)
+          nativeVerifierRun codec world sampler V p.1.1 (p.2.1, []) := by
+    have h := (trackedTotalLogged_forget_evalDistEq codec world sampler
+      (verifierProgram codec V p.1.1).withQueryLog (p.2.1, [])).map (fun r => bad r.2.2)
     simpa only [finish, nativeVerifierRun, impl, Functor.map_map, Function.comp_def,
       Prod.map, id_eq] using h
-  have he : (verifierBad sc <$> nativeJointRun sc world sampler V adv) =ᵈ
+  have he : (verifierBad codec <$> nativeJointRun codec world sampler V adv) =ᵈ
       (world.init >>= fun a => (simulateQ (gameImpl world.impl impl)
         adv.nargProgram.withQueryLog).run (a, Init) >>= finish) := by
     simp only [nativeJointRun, _root_.map_bind, LawfulApplicative.map_pure]
@@ -674,7 +673,7 @@ private theorem prEvent_nativeJoint_bad_eq (world : StatefulOracle unifSpec ambi
   have hr : (world.init >>= fun a => (simulateQ (gameImpl world.impl impl)
       adv.nargProgram.withQueryLog).run (a, Init) >>= finish) =
       (world.init >>= fun a => (fun z => bad z.2.2) <$>
-        (simulateQ (gameImpl world.impl impl) (dsfsLoggedPrefix V C adv)).run (a, Init)) := by
+        (simulateQ (gameImpl world.impl impl) (dsfsLoggedPrefix V codec adv)).run (a, Init)) := by
     apply bind_congr
     intro a
     rw [run_dsfsLoggedPrefix_eq_split]
@@ -694,8 +693,8 @@ private def partialProver (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl Word ProbComp) (adv : Adversary) (a : world.State) :
     ProbComp (PartialReply(world.State)) :=
   (fun z => z.1.1.map fun v => (v.1, v.2, z.2, z.1.2)) <$>
-    (simulateQ (cachedWordSourceImpl C world sampler)
-      (KeyLemma.proverWordPhase C adv).withQueryLog).run (a, ∅)
+    (simulateQ (cachedWordSourceImpl codec world sampler)
+      (KeyLemma.proverWordPhase codec adv).withQueryLog).run (a, ∅)
 
 private def projectProver {σ : Type} (p : ProverRun σ) : PartialReply σ :=
   if p.2.1.2.aborted then none else
@@ -704,32 +703,32 @@ private def projectProver {σ : Type} (p : ProverRun σ) : PartialReply σ :=
 private theorem sampledLoggedProverRun_evalDistEq_partial
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl Word ProbComp)
     (adv : Adversary) (a : world.State) :
-    projectProver sc <$> sampledLoggedProverRun sc world sampler adv a =ᵈ
-      partialProver sc world sampler adv a := by
+    projectProver codec <$> sampledLoggedProverRun codec world sampler adv a =ᵈ
+      partialProver codec world sampler adv a := by
   unfold projectProver sampledLoggedProverRun partialProver KeyLemma.proverWordPhase
   simpa only [List.nil_append] using
-    trackedTotalLogged_withQueryLog_partial_evalDistEq C world sampler adv.nargProgram
+    trackedTotalLogged_withQueryLog_partial_evalDistEq codec world sampler adv.nargProgram
       ((a, Init), []) rfl
 
 private def finishWordHybrid (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl Word ProbComp)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut) :
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut) :
     (PartialReply(world.State)) → ProbComp (Option Output)
   | none => pure none
   | some (x, w, s, plog) =>
-    (fun v => some ⟨x.1, x.2.1, x.2.2, v.1.1, saltedLog (decodedWordLog C plog),
-      saltedLog (decodedWordLog C v.1.2)⟩) <$>
-      (simulateQ (cachedWordSourceImpl C world sampler)
-        (KeyLemma.verifierWordPhase V C (some (x, w))).withQueryLog).run s
+    (fun v => some ⟨x.1, x.2.1, x.2.2, v.1.1, saltedLog (decodedWordLog codec plog),
+      saltedLog (decodedWordLog codec v.1.2)⟩) <$>
+      (simulateQ (cachedWordSourceImpl codec world sampler)
+        (KeyLemma.verifierWordPhase V codec (some (x, w))).withQueryLog).run s
 
 private theorem wordHybrid_eq_partialProver
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl Word ProbComp)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : Adversary) :
-    KeyLemma.wordHybrid world V C sampler adv = (do
+    KeyLemma.wordHybrid world V codec sampler adv = (do
       let a ← world.init
-      let p ← partialProver sc world sampler adv a
-      finishWordHybrid sc world sampler V p) := by
+      let p ← partialProver codec world sampler adv a
+      finishWordHybrid codec world sampler V p) := by
   unfold KeyLemma.wordHybrid wordLoggedPhases partialProver
   simp only [bind_map_left, _root_.map_bind, LawfulApplicative.map_pure]
   apply bind_congr
@@ -740,32 +739,32 @@ private theorem wordHybrid_eq_partialProver
 
 private def finishCanonical (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl Word ProbComp)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut) :
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut) :
     (PartialReply(world.State)) → ProbComp (Option Output)
   | none => pure none
-  | some (x, _, s, plog) => canonicalWordVerifier sc world sampler V x
-      (saltedLog (decodedWordLog C plog)) s.1 s.2
+  | some (x, _, s, plog) => canonicalWordVerifier codec world sampler V x
+      (saltedLog (decodedWordLog codec plog)) s.1 s.2
 
 private def canonicalWordGame (world : StatefulOracle unifSpec ambient)
     (sampler : QueryImpl Word ProbComp)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : Adversary) : ProbComp (Option Output) := do
   let a ← world.init
-  let p ← partialProver sc world sampler adv a
-  finishCanonical sc world sampler V p
+  let p ← partialProver codec world sampler adv a
+  finishCanonical codec world sampler V p
 
 private theorem canonicalWordGame_eq_directWordGameThen
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl Word ProbComp)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    (adv : Adversary) : canonicalWordGame sc world sampler V adv =
-      nativeWordGameThen C world sampler (KeyLemma.directWordProgram C V adv)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
+    (adv : Adversary) : canonicalWordGame codec world sampler V adv =
+      nativeWordGameThen codec world sampler (KeyLemma.directWordProgram codec V adv)
         (fun x _ _ => pure x) := by
   rw [KeyLemma.directWordGameThen_eq_run]
   unfold canonicalWordGame partialProver
   apply bind_congr
   intro a
-  have hproj : (D2SQuery.transform (δ := δ) C adv.nargProgram).run =
-      Option.map Prod.fst <$> KeyLemma.proverWordPhase C adv := by
+  have hproj : (D2SQuery.transform (δ := δ) codec adv.nargProgram).run =
+      Option.map Prod.fst <$> KeyLemma.proverWordPhase codec adv := by
     simp only [D2SQuery.transform, OptionT.run_map, KeyLemma.proverWordPhase]
   rw [hproj]
   simp only [withQueryLog_map, simulateQ_map, StateT.run_map, bind_map_left]
@@ -775,24 +774,24 @@ private theorem canonicalWordGame_eq_directWordGameThen
 
 private theorem prEvent_nativeVerifier_good_le_partial
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl Word ProbComp)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (p : ProverRun(world.State)) (hpa : p.2.1.2.aborted = false)
     (event : Option Output → Prop) :
-    prEvent ((fun r => event (nativeJointObserve sc (p, r)) ∧ ¬verifierBad sc (p, r)) <$>
-      nativeVerifierRun sc world sampler V p.1.1 (p.2.1, [])) ≤
-    prEvent (event <$> finishWordHybrid sc world sampler V (projectProver sc p)) := by
+    prEvent ((fun r => event (nativeJointObserve codec (p, r)) ∧ ¬verifierBad codec (p, r)) <$>
+      nativeVerifierRun codec world sampler V p.1.1 (p.2.1, [])) ≤
+    prEvent (event <$> finishWordHybrid codec world sampler V (projectProver codec p)) := by
   let x := p.1.1
-  let plog := saltedLog (decodedWordLog C p.2.2)
+  let plog := saltedLog (decodedWordLog codec p.2.2)
   let p0 := (p.2.1, ([] : QueryLog (unifSpec + (ambient + Word))))
   let output (d : Option StmtOut) (l : QueryLog (unifSpec + (ambient + Word))) :=
-    some (⟨x.1, x.2.1, x.2.2, d, plog, saltedLog (decodedWordLog C l)⟩ : Output)
+    some (⟨x.1, x.2.1, x.2.2, d, plog, saltedLog (decodedWordLog codec l)⟩ : Output)
   let condition (r : Option (Option StmtOut × D2SQuery.State StmtIn U ×
       (world.State × (Word).QueryCache) × QueryLog (unifSpec + (ambient + Word)))) :=
     match r with
     | none => False
     | some (d, _, _, l) => event (output d l)
-  have h := (trackedTotalLogged_withQueryLog_partial_evalDistEq C world sampler
-    (verifierProgram sc V x) p0 hpa).prEvent_eq condition
+  have h := (trackedTotalLogged_withQueryLog_partial_evalDistEq codec world sampler
+    (verifierProgram codec V x) p0 hpa).prEvent_eq condition
   simp only [prEvent_map] at h
   refine le_trans ?_ (le_trans h.le ?_)
   · unfold nativeVerifierRun
@@ -813,70 +812,71 @@ private theorem prEvent_nativeVerifier_good_le_partial
 
 private theorem prEvent_nativeJoint_good_le_finish
     (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl Word ProbComp)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : Adversary) (event : Option Output → Prop)
     (finish : (PartialReply(world.State)) → ProbComp (Option Output))
-    (hfinish : ∀ a p, p ∈ support (sampledLoggedProverRun sc world sampler adv a) →
+    (hfinish : ∀ a p, p ∈ support (sampledLoggedProverRun codec world sampler adv a) →
       p.2.1.2.aborted = false →
-      prEvent ((fun r => event (nativeJointObserve sc (p, r)) ∧ ¬verifierBad sc (p, r)) <$>
-        nativeVerifierRun sc world sampler V p.1.1 (p.2.1, [])) ≤
-      prEvent (event <$> finish (projectProver sc p))) :
-    prEvent ((fun r => event (nativeJointObserve sc r) ∧ ¬verifierBad sc r) <$>
-      nativeJointRun sc world sampler V adv) ≤
-    prEvent (world.init >>= fun a => partialProver sc world sampler adv a >>= fun p =>
+      prEvent ((fun r => event (nativeJointObserve codec (p, r)) ∧ ¬verifierBad codec (p, r)) <$>
+        nativeVerifierRun codec world sampler V p.1.1 (p.2.1, [])) ≤
+      prEvent (event <$> finish (projectProver codec p))) :
+    prEvent ((fun r => event (nativeJointObserve codec r) ∧ ¬verifierBad codec r) <$>
+      nativeJointRun codec world sampler V adv) ≤
+    prEvent (world.init >>= fun a => partialProver codec world sampler adv a >>= fun p =>
       event <$> finish p) := by
   let good (p : ProverRun(world.State)) (r : VerifierRun(world.State)) :=
-    event (nativeJointObserve sc (p, r)) ∧ ¬verifierBad sc (p, r)
+    event (nativeJointObserve codec (p, r)) ∧ ¬verifierBad codec (p, r)
   let phase (p : ProverRun(world.State)) :=
-    nativeVerifierRun sc world sampler V p.1.1 (p.2.1, [])
-  have hrun : (fun r => event (nativeJointObserve sc r) ∧ ¬verifierBad sc r) <$>
-      nativeJointRun sc world sampler V adv = (world.init >>= fun a =>
-        sampledLoggedProverRun sc world sampler adv a >>= fun p => good p <$> phase p) := by
+    nativeVerifierRun codec world sampler V p.1.1 (p.2.1, [])
+  have hrun : (fun r => event (nativeJointObserve codec r) ∧ ¬verifierBad codec r) <$>
+      nativeJointRun codec world sampler V adv = (world.init >>= fun a =>
+        sampledLoggedProverRun codec world sampler adv a >>= fun p => good p <$> phase p) := by
     simp only [nativeJointRun, map_eq_pure_bind, bind_assoc, LawfulMonad.pure_bind, good, phase]
   rw [hrun]
   refine prEvent_bind_mono_of_support world.init _ _ fun a _ => ?_
   let q (p : PartialReply(world.State)) := event <$> finish p
-  have he := ((sampledLoggedProverRun_evalDistEq_partial sc world sampler adv a).bind_left q)
+  have he := ((sampledLoggedProverRun_evalDistEq_partial codec world sampler adv a).bind_left q)
     |>.prEvent_eq id
   simp only [bind_map_left, LawfulFunctor.id_map] at he
   change prEvent (_ >>= fun p => good p <$> phase p) ≤ prEvent (_ >>= q)
   rw [← he]
-  refine prEvent_bind_mono_of_support (sampledLoggedProverRun sc world sampler adv a) _ _
+  refine prEvent_bind_mono_of_support (sampledLoggedProverRun codec world sampler adv a) _ _
     fun p hp => ?_
   by_cases hpa : p.2.1.2.aborted = true
   · have hz := prEvent_eq_zero_of_forall_mem_support (phase p) (good p) (fun r hr h => by
-      have hmono := (trackedLogged_run_mono C world sampler
-        (verifierProgram sc V p.1.1).withQueryLog (p.2.1, []) r hr).2.2
+      have hmono := (trackedLogged_run_mono codec world sampler
+        (verifierProgram codec V p.1.1).withQueryLog (p.2.1, []) r hr).2.2
       exact h.2 (Or.inr (hmono hpa)))
     rw [hz]
     exact zero_le
   · exact hfinish a p hp (Bool.eq_false_iff.mpr hpa)
 
 private theorem ofReal_discreteTVDist_wordHybrid_directWordGameThen_le_bad
-    (haligned : sc.ChallengesAligned) (hpos : ∀ q, 0 < (C).challengeSize q)
-      (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl Word ProbComp)
-    (hsampler : ∀ q, support (sampler q) ⊆ support (wordSampler C q))
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (haligned : codec.ChallengesAligned) (hpos : ∀ q, 0 < codec.challengeSize q)
+    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl Word ProbComp)
+    (hsampler : ∀ q, support (sampler q) ⊆ support (wordSampler codec q))
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : Adversary) :
-    ENNReal.ofReal (discreteTVDist (KeyLemma.wordHybrid world V C sampler adv)
-      (nativeWordGameThen C world sampler (KeyLemma.directWordProgram C V adv)
+    ENNReal.ofReal (discreteTVDist (KeyLemma.wordHybrid world V codec sampler adv)
+      (nativeWordGameThen codec world sampler (KeyLemma.directWordProgram codec V adv)
         (fun x _ _ => pure x))) ≤
-      prEvent (verifierBad sc <$> nativeJointRun sc world sampler V adv) := by
-  rw [wordHybrid_eq_partialProver, ← canonicalWordGame_eq_directWordGameThen sc world sampler V adv]
+      prEvent (verifierBad codec <$> nativeJointRun codec world sampler V adv) := by
+  rw [wordHybrid_eq_partialProver,
+    ← canonicalWordGame_eq_directWordGameThen codec world sampler V adv]
   refine KeyLemma.ofReal_discreteTVDist_le_of_common_good _ _
-    (nativeJointRun sc world sampler V adv) (nativeJointObserve sc) (verifierBad sc) ?_ ?_
+    (nativeJointRun codec world sampler V adv) (nativeJointObserve codec) (verifierBad codec) ?_ ?_
   · intro P
     simp only [_root_.map_bind]
-    exact prEvent_nativeJoint_good_le_finish sc world sampler V adv P
-      (finishWordHybrid sc world sampler V) fun _ p _ hpa =>
-        prEvent_nativeVerifier_good_le_partial sc world sampler V p hpa P
+    exact prEvent_nativeJoint_good_le_finish codec world sampler V adv P
+      (finishWordHybrid codec world sampler V) fun _ p _ hpa =>
+        prEvent_nativeVerifier_good_le_partial codec world sampler V p hpa P
   · intro P
     unfold canonicalWordGame
     simp only [_root_.map_bind]
-    refine prEvent_nativeJoint_good_le_finish sc world sampler V adv P
-      (finishCanonical sc world sampler V) fun a p hp hpa => ?_
+    refine prEvent_nativeJoint_good_le_finish codec world sampler V adv P
+      (finishCanonical codec world sampler V) fun a p hp hpa => ?_
     rw [projectProver, hpa]
-    exact prEvent_nativeVerifier_good_le_canonical sc haligned hpos world sampler hsampler
+    exact prEvent_nativeVerifier_good_le_canonical codec haligned hpos world sampler hsampler
       V adv a p hp P
 
 namespace KeyLemma
@@ -886,30 +886,32 @@ open scoped ENNReal
 /-- Replacing the wrapper verifier by the direct verifier changes the joint law only on a
 capacity collision or abort in the tracked wrapper run. -/
 theorem ofReal_discreteTVDist_wordHybrid_directWordGameThen_le [Fintype U]
-    (haligned : sc.ChallengesAligned) (hpos : ∀ q, 0 < (C).challengeSize q)
-      (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl Word ProbComp)
-    (hsampler : ∀ q, support (sampler q) ⊆ support (wordSampler C q))
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (haligned : codec.ChallengesAligned) (hpos : ∀ q, 0 < codec.challengeSize q)
+    {H : Nat} (hBudget : Codec.HasHonestBudget protocol codec H)
+    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl Word ProbComp)
+    (hsampler : ∀ q, support (sampler q) ⊆ support (wordSampler codec q))
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : Adversary) {Q : ℕ}
     (hQ : adv.nargProgram.IsQueryBoundP publicQueryCounts Q) :
-    ENNReal.ofReal (discreteTVDist (wordHybrid world V C sampler adv)
-      (nativeWordGameThen C world sampler (directWordProgram C V adv)
+    ENNReal.ofReal (discreteTVDist (wordHybrid world V codec sampler adv)
+      (nativeWordGameThen codec world sampler (directWordProgram codec V adv)
         (fun x _ _ => pure x))) ≤
-      ((Q + sc.verifierQueryCount δ : ℕ) : ENNReal) ^ 2 / (Fintype.card U : ENNReal) ^
+      ((Q + verifierQueryBound U δ H : ℕ) : ENNReal) ^ 2 / (Fintype.card U : ENNReal) ^
         SpongeSize.C U := by
-  refine (ofReal_discreteTVDist_wordHybrid_directWordGameThen_le_bad sc haligned hpos world
+  refine (ofReal_discreteTVDist_wordHybrid_directWordGameThen_le_bad codec haligned hpos world
     sampler hsampler V adv).trans ?_
-  rw [prEvent_nativeJoint_bad_eq sc world sampler V adv]
+  rw [prEvent_nativeJoint_bad_eq codec world sampler V adv]
   let f (a : world.State) : ProbComp Prop :=
     (fun z => ¬z.2.2.table.CollisionFree ∨ z.2.2.aborted = true) <$>
-      (simulateQ (gameImpl world.impl (trackedTotalImpl C (rawCachedWordSource C sampler)))
-        (dsfsLoggedPrefix V C adv)).run (a, Init)
+      (simulateQ (gameImpl world.impl (trackedTotalImpl codec (rawCachedWordSource codec sampler)))
+        (dsfsLoggedPrefix V codec adv)).run (a, Init)
   change prEvent (world.init >>= f) ≤ _
   have hb (a : world.State) : prEvent (f a) ≤
-      ((Q + sc.verifierQueryCount δ : ℕ) : ENNReal) ^ 2 / (Fintype.card U : ENNReal) ^
+      ((Q + verifierQueryBound U δ H : ℕ) : ENNReal) ^ 2 / (Fintype.card U : ENNReal) ^
         SpongeSize.C U := by
-    exact trackedTotalGame_bad_le C (rawCachedWordSource C sampler) (fun _ => rfl) world.impl
-      hpos (dsfsLoggedPrefix V C adv) _ (isQueryBoundP_dsfsLoggedPrefix sc V adv hQ) a
+    exact trackedTotalGame_bad_le codec (rawCachedWordSource codec sampler) (fun _ => rfl)
+      world.impl hpos (dsfsLoggedPrefix V codec adv) _
+      (isQueryBoundP_dsfsLoggedPrefix codec hBudget V adv hQ) a
   simpa only [LawfulFunctor.id_map] using
     prEvent_bind_le_of_forall_le (m := ProbComp) world.init f id (fun a => by
       simpa only [LawfulFunctor.id_map] using hb a)
@@ -917,22 +919,25 @@ theorem ofReal_discreteTVDist_wordHybrid_directWordGameThen_le [Fintype U]
 /-- The capacity-collision bound applies to the proof, verdict and
 both chronological logs jointly when moving from the wrapper to the canonical verifier. -/
 theorem ofReal_discreteTVDist_hyb3_hyb4_le [Fintype U]
-    [∀ node : ChallengeNode plainRoles schedule.toProtocol,
-      SampleableType (Move plainRoles (node.val.position schedule.toProtocol))]
-    [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ schedule.toProtocol))]
-    (haligned : sc.ChallengesAligned) (hpos : ∀ q, 0 < (C).challengeSize q)
-      [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
+    [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
+    (haligned : codec.ChallengesAligned) (hpos : ∀ q, 0 < codec.challengeSize q)
+    {H : Nat} (hBudget : Codec.HasHonestBudget protocol codec H)
+    [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
+    [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
     (world : StatefulOracle unifSpec ambient)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (adv : Adversary) {Q : ℕ}
     (hQ : adv.nargProgram.IsQueryBoundP publicQueryCounts Q) :
-    ENNReal.ofReal (discreteTVDist (hyb3 world V C adv) (hyb4 C world V adv)) ≤
-      ((Q + sc.verifierQueryCount δ : ℕ) : ENNReal) ^ 2 / (Fintype.card U : ENNReal) ^
+    ENNReal.ofReal (discreteTVDist (hyb3 world V codec adv) (hyb4 codec world V adv)) ≤
+      ((Q + verifierQueryBound U δ H : ℕ) : ENNReal) ^ 2 / (Fintype.card U : ENNReal) ^
         SpongeSize.C U := by
-  rw [discreteTVDist.congr_evalDistEq (hyb2_hyb3_evalDistEq world V C adv).symm
-    (hyb4_evalDistEq_directWord C world V adv)]
-  exact ofReal_discreteTVDist_wordHybrid_directWordGameThen_le sc haligned hpos world
-    (challengeSampler C) (challengeSampler_support_subset_wordSampler C) V adv hQ
+  let : ∀ node : ChallengeNode plainRoles protocol,
+      SampleableType (Move plainRoles (node.val.position protocol)) :=
+    ‹∀ q, SampleableType (challengeSpec plainRoles protocol q)›
+  rw [discreteTVDist.congr_evalDistEq (hyb2_hyb3_evalDistEq world V codec adv).symm
+    (hyb4_evalDistEq_directWord codec world V adv)]
+  exact ofReal_discreteTVDist_wordHybrid_directWordGameThen_le codec haligned hpos hBudget world
+    (challengeSampler codec) (challengeSampler_support_subset_wordSampler codec) V adv hQ
 
 end KeyLemma
 

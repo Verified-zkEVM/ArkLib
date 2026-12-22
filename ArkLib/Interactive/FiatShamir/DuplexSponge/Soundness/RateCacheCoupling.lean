@@ -844,20 +844,19 @@ def HistoryKeysCover (codec : Codec protocol U)
 
 /-- A cached first-block query already has a history. Inverse-first edges do not manufacture
 an unrecorded source word outside the existing capacity-collision event. -/
-theorem HistoryKeysCover.cached (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
-    {histories : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
+theorem HistoryKeysCover.cached (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
+    {histories : List (SqueezeHistory StmtIn U δ protocol)}
     {occurrences table : SpongeTable StmtIn U}
-    (hcover : HistoryKeysCover (StaticCodec.toCodec schedule sc) histories occurrences)
+    (hcover : HistoryKeysCover codec histories occurrences)
     (hrecord : SpongeTable.Records occurrences table) (hcf : table.CollisionFree)
-    (input output : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ schedule.toProtocol)
+    (input output : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ protocol)
     (hlookup : table.forwardLookup input = some output)
-    (hkey : backtrackSqueezeKey (StaticCodec.toCodec schedule sc) occurrences input = .some key)
+    (hkey : backtrackSqueezeKey codec occurrences input = .some key)
     (hblock : key.block = 0) :
     (key.stmt, key.salt, key.node) ∈ histories.map SqueezeHistory.key := by
-  have hinput := StaticCodec.honestSqueezeInput_of_backtrackSqueezeKey schedule sc haligned
+  have hinput := Codec.honestSqueezeInput_of_backtrackSqueezeKey codec haligned
     hrecord hcf input key hkey
-  have hedge := StaticCodec.honestSqueezeInput_forward_mem schedule sc hcf hinput hlookup
+  have hedge := Codec.honestSqueezeInput_forward_mem codec hcf hinput hlookup
   exact hcover input output (hrecord.sampled_sublist.subset hedge) key hkey hblock
 
 /-- No source queries need covering before the first occurrence. -/
@@ -868,23 +867,22 @@ theorem HistoryKeysCover.nil (codec : Codec protocol U) :
 
 /-- Extending the occurrence log only requires a history for the new first-block query.
 Older forward queries retain their classification outside a capacity collision. -/
-theorem HistoryKeysCover.recorded_step
-    (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
-    {histories nextHistories : List (SqueezeHistory StmtIn U δ schedule.toProtocol)}
+theorem HistoryKeysCover.recorded_step (codec : Codec protocol U)
+    (haligned : codec.ChallengesAligned)
+    {histories nextHistories : List (SqueezeHistory StmtIn U δ protocol)}
     {occurrences table next : SpongeTable StmtIn U} {entry : SpongeTableEntry StmtIn U}
-    (hcover : HistoryKeysCover (StaticCodec.toCodec schedule sc) histories occurrences)
+    (hcover : HistoryKeysCover codec histories occurrences)
     (hrecord : SpongeTable.Records occurrences table)
     (hstep : SpongeTable.Recorded table entry next) (hcf : next.CollisionFree)
     (hkeys : histories.map SqueezeHistory.key ⊆ nextHistories.map SqueezeHistory.key)
     (hnew : ∀ input output, entry = .forward input output →
-      ∀ key, backtrackSqueezeKey (StaticCodec.toCodec schedule sc) occurrences input = .some key →
+      ∀ key, backtrackSqueezeKey codec occurrences input = .some key →
         key.block = 0 → (key.stmt, key.salt, key.node) ∈ nextHistories.map SqueezeHistory.key) :
-    HistoryKeysCover (StaticCodec.toCodec schedule sc) nextHistories (entry :: occurrences) := by
+    HistoryKeysCover codec nextHistories (entry :: occurrences) := by
   intro input output hmem key hkey hblock
   rcases List.mem_cons.mp hmem with heq | hold
   · have hstep' : SpongeTable.Recorded table (.forward input output) next := heq ▸ hstep
-    have he := StaticCodec.backtrackSqueezeKey_recorded_forward (δ := δ) schedule sc
+    have he := Codec.backtrackSqueezeKey_recorded_forward (δ := δ) codec
       haligned hrecord hstep' (newer := []) (hrecord.cons hstep) hcf
     rw [he] at hkey
     exact hnew input output heq.symm key hkey hblock
@@ -895,11 +893,11 @@ theorem HistoryKeysCover.recorded_step
         ⟨.forward input output, hold, rfl⟩)
     have hc := SpongeTable.input_mem_capacities_of_forwardLookup
       (SpongeTable.forwardLookup_of_edge_mem hrecord.queriesFresh hcfBefore hp)
-    have hparsed := (StaticCodec.backtrackSqueezeKey_eq_some_iff_of_records schedule sc
+    have hparsed := (Codec.backtrackSqueezeKey_eq_some_iff_of_records codec
       haligned (hrecord.cons hstep) hcf input key).mp hkey
-    rw [StaticCodec.parseSqueezeKey_append schedule sc haligned
+    rw [Codec.parseSqueezeKey_append codec haligned
       (hrecord.cons hstep).queriesFresh hcf input hc] at hparsed
-    have hpast := (StaticCodec.backtrackSqueezeKey_eq_some_iff_of_records schedule sc
+    have hpast := (Codec.backtrackSqueezeKey_eq_some_iff_of_records codec
       haligned hrecord hcfBefore input key).mpr hparsed
     exact hkeys (hcover input output hold key hpast hblock)
 end

@@ -945,11 +945,9 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.NativeDirect
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.NativeHistorySupport
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.NativeQueryCoupling
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.NativeVerifierCoupling
-public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.PositionBias
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.RateCache
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.RateCacheCoupling
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.SpongeTable
-public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.StaticProtocol
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.TraceTransform
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.TranslatedProver
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.VerifierCoupling
@@ -957,7 +955,6 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.VerifierQuery
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.WordGameBound
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.WordGames
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.WordIntertwining
-public import ArkLib.Interactive.FiatShamir.DuplexSponge.StaticCodec
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.AbsorbTrace
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.CapacityForestBound

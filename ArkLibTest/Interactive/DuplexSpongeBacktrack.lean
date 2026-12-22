@@ -8,7 +8,6 @@ import ArkLib.Interactive.FiatShamir.DuplexSponge.KeyLemma.WordGames
 import ArkLib.Interactive.FiatShamir.DuplexSponge.KnowledgeSoundness.Extractor
 import ArkLib.Security.DuplexSponge.Lookahead
 import ArkLib.Security.DuplexSponge.RateOnlyCache
-import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.StaticProtocol
 
 /-! Concrete trace recovery with a partial salt block, malformed inputs, duplicate entries,
 inverse-query decoys and a verifier message spanning several rate blocks. -/
@@ -25,9 +24,10 @@ private instance : SpongeSize UInt8 where
 
 private abbrev Message := Vector UInt8 2
 private abbrev Reply := Vector UInt8 5
-private def schedule : StaticProtocol := .message Message (.challenge Reply .done)
+private def protocol : ProtocolSpec := .liftBind (.message Message) fun _ =>
+  .liftBind (.challenge Reply) fun _ => .pure ()
 
-private def codec : Codec schedule.toProtocol UInt8 where
+private def codec : Codec protocol UInt8 where
   messageSize _ := 2
   challengeSize _ := 5
   encode := fun ⟨node, h⟩ v =>
@@ -63,7 +63,7 @@ private def codec : Codec schedule.toProtocol UInt8 where
     | .inr ⟨_, .inl _⟩ => Function.surjective_id
     | .inr ⟨_, .inr ⟨⟨⟩, node⟩⟩ => nomatch node
 
-private def key (block : Nat) : SqueezeKey UInt8 UInt8 1 schedule.toProtocol :=
+private def key (block : Nat) : SqueezeKey UInt8 UInt8 1 protocol :=
   ⟨9, #v[7], ⟨.inr ⟨#v[11, 12], .inl ()⟩, rfl⟩, block⟩
 
 -- The first salt byte and first message byte share a rate block. The second message byte
@@ -189,7 +189,7 @@ run_cmd do
 /-! The complete trace transform retains source tags and ambient replies. Repeated first-squeeze
 queries emit repeated FS entries, but LookAhead's missing suffix is sampled only once. -/
 
-private def messageOfNode (node : ChallengeNode plainRoles schedule.toProtocol) : Message :=
+private def messageOfNode (node : ChallengeNode plainRoles protocol) : Message :=
   match node with
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨message, .inl _⟩, _⟩ => message
@@ -205,7 +205,7 @@ private theorem messageOfNode_injective : Function.Injective messageOfNode := by
     · nomatch b
   · nomatch a
 
-private instance : DecidableEq (ChallengeNode plainRoles schedule.toProtocol) := fun a b =>
+private instance : DecidableEq (ChallengeNode plainRoles protocol) := fun a b =>
   if h : messageOfNode a = messageOfNode b then isTrue (messageOfNode_injective h)
   else isFalse fun hab => h (congrArg messageOfNode hab)
 
@@ -221,15 +221,15 @@ private def taggedTrace :
    (true, ⟨.inr (.inr (.inl #v[12, 22, 30])), #v[41, 42, 50]⟩),
    (true, ⟨.inl (), (23 : Nat)⟩)]
 
-private def wordOfReply (node : ChallengeNode plainRoles schedule.toProtocol)
-    (reply : Move plainRoles (node.val.position schedule.toProtocol)) : List UInt8 :=
+private def wordOfReply (node : ChallengeNode plainRoles protocol)
+    (reply : Move plainRoles (node.val.position protocol)) : List UInt8 :=
   match node with
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => reply.toList
   | ⟨.inr ⟨_, .inr ⟨⟨⟩, node⟩⟩, _⟩ => nomatch node
 
 private def traceSummary (result : Option (TraceTransform.TaggedLog Bool
-    (Ambient + TraceTransform.targetSpec UInt8 UInt8 1 schedule.toProtocol))) :
+    (Ambient + TraceTransform.targetSpec UInt8 UInt8 1 protocol))) :
     Option (List (Bool × (Nat ⊕ (UInt8 × List UInt8 × List UInt8 × List UInt8)))) :=
   result.map fun log => log.map fun (tag, entry) => match entry with
     | ⟨.inl _, n⟩ => (tag, Sum.inl n)
@@ -263,7 +263,7 @@ run_cmd do
 /-! Exercise the complete extractor adapter, including the trace translator, log split,
 cache seeding and private sampling at a previously unseen source key. -/
 
-private abbrev Salted := saltedProtocol UInt8 1 schedule.toProtocol
+private abbrev Salted := saltedProtocol UInt8 1 protocol
 
 private def saltedKeyData (node : ChallengeNode plainRoles Salted) : Vector UInt8 1 × Message :=
   match node with
@@ -323,7 +323,7 @@ private def extractorWorld :
   | .inr (.inr (.inr (.inr _))) => fun count => (#v[0, 0, 0], (count.1, count.2 + 1))
 
 run_cmd do
-  let tr : Transcript (ProtocolSpec.narg (DuplexSponge.Proof UInt8 1 schedule.toProtocol)) :=
+  let tr : Transcript (ProtocolSpec.narg (DuplexSponge.Proof UInt8 1 protocol)) :=
     ⟨(#v[7], ⟨#v[11, 12], (), ()⟩), ()⟩
   let proveLog := taggedTrace.filterMap fun (tag, entry) => if tag then none else some entry
   let verifyLog := taggedTrace.filterMap fun (tag, entry) => if tag then some entry else none
@@ -338,7 +338,7 @@ retain both sides' actual queries, including the repeated source lookup and ambi
 
 private abbrev HybridPublic := unifSpec + (Ambient + duplexSpongeOracle UInt8 UInt8)
 private abbrev HybridSource := unifSpec + (Ambient + challengeWordSpec UInt8 UInt8 1 codec)
-private abbrev FixtureProof := DuplexSponge.Proof UInt8 1 schedule.toProtocol
+private abbrev FixtureProof := DuplexSponge.Proof UInt8 1 protocol
 
 private def hybridAdversary (abortProver : Bool) :
     AdaptiveProver (Ambient + duplexSpongeOracle UInt8 UInt8) UInt8
@@ -356,8 +356,7 @@ private def hybridAdversary (abortProver : Bool) :
       pure ()
     pure ⟨(#v[7], ⟨#v[11, 12], (), ()⟩), pure 37⟩
 
-private def rejectingVerifier :
-    Verifier Ambient schedule.toProtocol UInt8 Unit where
+private def rejectingVerifier : Verifier Ambient protocol UInt8 Unit where
   verify _ _ := OptionT.mk do
     let _ ← query (spec := Ambient) ()
     let _ ← query (spec := Ambient) ()

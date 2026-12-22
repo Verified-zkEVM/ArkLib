@@ -571,37 +571,36 @@ private theorem readLog_map_fst_of_cache {κ : Type} {wordSpec : OracleSpec κ}
 /-- A native uniform-source step's decoded word-log entries are the cache reads at precisely
 the first-block keys recovered from the final occurrence log. -/
 private theorem rawCachedWordSource_impl_log_from_final_log
-    (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
-    [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-    (sampler : QueryImpl (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)) ProbComp)
+    (codec : Codec protocol U)
+    (haligned : codec.ChallengesAligned)
+    [DecidableEq (ChallengeNode plainRoles protocol)]
+    (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
     (q : (duplexSpongeOracle StmtIn U).Domain)
     (state : State StmtIn U)
-    (cache : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache)
+    (cache : (challengeWordSpec StmtIn U δ codec).QueryCache)
     {table after newer all : SpongeTable StmtIn U}
     (hr : SpongeTable.Records state.table table) (hcf : table.CollisionFree)
-    (hp : PendingKeys (δ := δ) (StaticCodec.toCodec schedule sc) state.pending table)
+    (hp : PendingKeys (δ := δ) codec state.pending table)
     (answer : (duplexSpongeOracle StmtIn U).Range q) (next : State StmtIn U)
     (hstep : SpongeTable.Recorded table (SpongeTableEntry.ofQuery q answer) after)
     (hall : SpongeTable.Records all (newer ++ after))
     (hcfAll : SpongeTable.CollisionFree (newer ++ after))
-    (log : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc) + unifSpec).QueryLog)
-    (nextCache : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache)
-    (finalCache : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache)
+    (log : (challengeWordSpec StmtIn U δ codec + unifSpec).QueryLog)
+    (nextCache : (challengeWordSpec StmtIn U δ codec).QueryCache)
+    (finalCache : (challengeWordSpec StmtIn U δ codec).QueryCache)
     (hle : nextCache ≤ finalCache)
     (h : ((some (answer, next), log), nextCache) ∈ support
-      ((simulateQ (rawCachedWordSource (StaticCodec.toCodec schedule sc) sampler)
-        (((impl (StaticCodec.toCodec schedule sc) q).run state).run).withQueryLog).run cache)) :
+      ((simulateQ (rawCachedWordSource codec sampler)
+        (((impl codec q).run state).run).withQueryLog).run cache)) :
     log.fst = (match (generalizing := false) q with
       | .inr (.inl input) =>
-        match backtrackSqueezeKey (δ := δ) (StaticCodec.toCodec schedule sc) all input with
+        match backtrackSqueezeKey (δ := δ) codec all input with
         | .some key => if key.block = 0 then [(key.stmt, key.salt, key.node)] else []
         | _ => []
       | _ => []).filterMap (fun key => (finalCache key).map (Sigma.mk key)) := by
-  let codec := StaticCodec.toCodec schedule sc
   have hraw := mem_support_of_mem_support_simulateQ_run
     (rawCachedWordSource codec sampler) _ cache h
-  have hkeys := impl_queryKeys_from_final_log schedule sc haligned q state hr hcf hp
+  have hkeys := impl_queryKeys_from_final_log codec haligned q state hr hcf hp
     answer next hstep hall hcfAll log hraw
   have hcache (e) (he : e ∈ log.fst) : finalCache e.1 = some e.2 :=
     hle ((rawCachedWordSource_run_log_cache codec sampler _ cache _ h).2 e he)
@@ -677,23 +676,19 @@ theorem trackedLogged_run_mono (codec : Codec protocol U)
 
 section Recorded
 
-variable (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-local notation "CodecS" => StaticCodec.toCodec schedule sc
+variable (codec : Codec protocol U) [DecidableEq (ChallengeNode plainRoles protocol)]
 
 /-- The tracked table records every public occurrence after deduplicating sampled entries.
 Pending tails stay at exactly the positive verifier-message block they are to materialize. -/
-structure LoggedWrapperValid (state : TrackedWordState StmtIn U δ CodecS) : Prop where
+structure LoggedWrapperValid (state : TrackedWordState StmtIn U δ codec) : Prop where
   records : SpongeTable.Records state.wrapper.table state.table
   fresh : PendingFresh state.wrapper.pending state.table
-  keys : PendingKeys (δ := δ) CodecS state.wrapper.pending state.table
+  keys : PendingKeys (δ := δ) codec state.wrapper.pending state.table
 
-omit [∀ n, SampleableType (Vector U n)]
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)] in
+omit [∀ n, SampleableType (Vector U n)] [DecidableEq (ChallengeNode plainRoles protocol)] in
 /-- The empty native wrapper and cache satisfy the occurrence and pending-tail invariants. -/
 theorem LoggedWrapperValid.empty :
-    LoggedWrapperValid schedule sc (⟨[], {}, ∅, false⟩ :
-      TrackedWordState StmtIn U δ CodecS) :=
+    LoggedWrapperValid codec (⟨[], {}, ∅, false⟩ : TrackedWordState StmtIn U δ codec) :=
   ⟨.nil, PendingFresh.nil [], by simp [PendingKeys]⟩
 
 private theorem rawSupport_of_loggedSupport {κ β : Type} {spec : OracleSpec κ}
@@ -706,20 +701,20 @@ private theorem rawSupport_of_loggedSupport {κ β : Type} {spec : OracleSpec κ
 /-- On a successful collision-free sponge step, the concrete wrapper records its sampling
 operation and preserves the pending-key invariants. -/
 private theorem trackedLogged_good_sponge_step
-    (haligned : sc.ChallengesAligned)
-    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word CodecS) ProbComp)
+    (haligned : codec.ChallengesAligned)
+    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     (q : (duplexSpongeOracle StmtIn U).Domain)
-    (s : LoggedTrackedState ambient StmtIn δ CodecS world.State)
+    (s : LoggedTrackedState ambient StmtIn δ codec world.State)
     (z : (duplexSpongeOracle StmtIn U).Range q ×
-      LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (hi : LoggedWrapperValid schedule sc s.1.2)
+      LoggedTrackedState ambient StmtIn δ codec world.State)
+    (hi : LoggedWrapperValid codec s.1.2)
     (hgood : z.2.1.2.table.CollisionFree) (ha : z.2.1.2.aborted = false)
-    (hz : z ∈ support (((trackedTotalLoggedImpl CodecS world sampler) (.inr (.inr q))).run s)) :
-    LoggedWrapperValid schedule sc z.2.1.2 ∧
+    (hz : z ∈ support (((trackedTotalLoggedImpl codec world sampler) (.inr (.inr q))).run s)) :
+    LoggedWrapperValid codec z.2.1.2 ∧
       SpongeTable.Recorded s.1.2.table (SpongeTableEntry.ofQuery q z.1) z.2.1.2.table ∧
       z.2.1.2.wrapper.table = SpongeTableEntry.ofQuery q z.1 :: s.1.2.wrapper.table := by
   obtain ⟨⟨added, hadded⟩, _, hpersist⟩ :=
-    trackedLogged_step_mono CodecS world sampler (.inr (.inr q)) s z hz
+    trackedLogged_step_mono codec world sampler (.inr (.inr q)) s z hz
   have hb : s.1.2.aborted = false := by
     cases h : s.1.2.aborted
     · rfl
@@ -729,26 +724,26 @@ private theorem trackedLogged_good_sponge_step
     rw [hadded] at hgood
     exact hgood.of_append
   obtain ⟨_, ht, log, _, hraw⟩ :=
-    trackedTotalLogged_sponge_support CodecS world sampler q s z hb ha hz
+    trackedTotalLogged_sponge_support codec world sampler q s z hb ha hz
   have hu := rawSupport_of_loggedSupport _ _
     (mem_support_of_mem_support_simulateQ_run _ _ _ hraw)
   obtain ⟨hoc, nextTable, hstep, hp, hf⟩ :=
-    impl_records CodecS q s.1.2.wrapper s.1.2.table hi.records hc hi.fresh hu
+    impl_records codec q s.1.2.wrapper s.1.2.table hi.records hc hi.fresh hu
   have he := (recordSample_eq_of_recorded hstep).symm.trans ht.symm
   subst nextTable
-  exact ⟨⟨hp, hf hgood, impl_pendingKeys schedule sc haligned q s.1.2.wrapper hi.records
+  exact ⟨⟨hp, hf hgood, impl_pendingKeys codec haligned q s.1.2.wrapper hi.records
     hc hgood hi.keys hstep hu⟩, hstep, hoc⟩
 
 /-- Every step in a successful collision-free run preserves the concrete wrapper invariant. -/
-private theorem trackedLogged_good_step (haligned : sc.ChallengesAligned)
-    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word CodecS) ProbComp)
+private theorem trackedLogged_good_step (haligned : codec.ChallengesAligned)
+    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     (q : (PublicGame).Domain)
-    (s : LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (z : (PublicGame).Range q × LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (hi : LoggedWrapperValid schedule sc s.1.2)
+    (s : LoggedTrackedState ambient StmtIn δ codec world.State)
+    (z : (PublicGame).Range q × LoggedTrackedState ambient StmtIn δ codec world.State)
+    (hi : LoggedWrapperValid codec s.1.2)
     (hgood : z.2.1.2.table.CollisionFree) (ha : z.2.1.2.aborted = false)
-    (hz : z ∈ support (((trackedTotalLoggedImpl CodecS world sampler) q).run s)) :
-    LoggedWrapperValid schedule sc z.2.1.2 := by
+    (hz : z ∈ support (((trackedTotalLoggedImpl codec world sampler) q).run s)) :
+    LoggedWrapperValid codec z.2.1.2 := by
   rcases q with n | q | q
   · rw [trackedTotalLogged_coin_run, _root_.support_map] at hz
     obtain ⟨_, _, rfl⟩ := hz
@@ -756,19 +751,19 @@ private theorem trackedLogged_good_step (haligned : sc.ChallengesAligned)
   · rw [trackedTotalLogged_ambient_run, _root_.support_map] at hz
     obtain ⟨_, _, rfl⟩ := hz
     exact hi
-  · exact (trackedLogged_good_sponge_step schedule sc haligned world sampler q s z hi
+  · exact (trackedLogged_good_sponge_step codec haligned world sampler q s z hi
       hgood ha hz).1
 
 /-- The tracked native invariant holds at the end of any successful collision-free run. -/
-theorem trackedLogged_good_run (haligned : sc.ChallengesAligned)
-    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word CodecS) ProbComp)
+theorem trackedLogged_good_run (haligned : codec.ChallengesAligned)
+    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     {β : Type} (p : OracleComp PublicGame β)
-    (s : LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (z : β × LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (hi : LoggedWrapperValid schedule sc s.1.2)
+    (s : LoggedTrackedState ambient StmtIn δ codec world.State)
+    (z : β × LoggedTrackedState ambient StmtIn δ codec world.State)
+    (hi : LoggedWrapperValid codec s.1.2)
     (hgood : z.2.1.2.table.CollisionFree) (ha : z.2.1.2.aborted = false)
-    (hz : z ∈ support ((simulateQ (trackedTotalLoggedImpl CodecS world sampler) p).run s)) :
-    LoggedWrapperValid schedule sc z.2.1.2 := by
+    (hz : z ∈ support ((simulateQ (trackedTotalLoggedImpl codec world sampler) p).run s)) :
+    LoggedWrapperValid codec z.2.1.2 := by
   induction p using OracleComp.inductionOn generalizing s z with
   | pure x =>
     simp only [simulateQ_pure, StateT.run_pure, mem_support_pure_iff] at hz
@@ -777,7 +772,7 @@ theorem trackedLogged_good_run (haligned : sc.ChallengesAligned)
   | query_bind q next ih =>
     simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, mem_support_bind_iff] at hz
     obtain ⟨r, hr, hz⟩ := hz
-    obtain ⟨⟨newer, he⟩, _, hpersist⟩ := trackedLogged_run_mono CodecS world sampler _ r.2 z hz
+    obtain ⟨⟨newer, he⟩, _, hpersist⟩ := trackedLogged_run_mono codec world sampler _ r.2 z hz
     have hm : r.2.1.2.table.CollisionFree := by
       rw [he] at hgood
       exact hgood.of_append
@@ -786,7 +781,7 @@ theorem trackedLogged_good_run (haligned : sc.ChallengesAligned)
       · rfl
       · rw [hpersist h] at ha
         contradiction
-    have hvalid := trackedLogged_good_step schedule sc haligned world sampler q s r hi hm hb hr
+    have hvalid := trackedLogged_good_step codec haligned world sampler q s r hi hm hb hr
     exact ih r.1 r.2 z hvalid hgood ha hz
 
 
@@ -827,19 +822,19 @@ def sourceLogEntry (codec : Codec protocol U)
 
 /-- On a successful collision-free step, the chronological source log appends the entry
 obtained from the final logged boundaries and cached words. -/
-private theorem trackedLogged_step_readback (haligned : sc.ChallengesAligned)
-    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word CodecS) ProbComp)
+private theorem trackedLogged_step_readback (haligned : codec.ChallengesAligned)
+    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     (q : (PublicGame).Domain)
-    (s : LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (z : (PublicGame).Range q × LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (hi : LoggedWrapperValid schedule sc s.1.2)
+    (s : LoggedTrackedState ambient StmtIn δ codec world.State)
+    (z : (PublicGame).Range q × LoggedTrackedState ambient StmtIn δ codec world.State)
+    (hi : LoggedWrapperValid codec s.1.2)
     (hgood : z.2.1.2.table.CollisionFree) (ha : z.2.1.2.aborted = false)
-    (hz : z ∈ support (((trackedTotalLoggedImpl CodecS world sampler) q).run s))
+    (hz : z ∈ support (((trackedTotalLoggedImpl codec world sampler) q).run s))
     (all newer : SpongeTable StmtIn U)
     (hall : SpongeTable.Records all (newer ++ z.2.1.2.table))
     (hcf : (newer ++ z.2.1.2.table).CollisionFree)
-    (cache : (Word CodecS).QueryCache) (hle : z.2.1.2.cache ≤ cache) :
-    z.2.2.publicQueries = s.2.publicQueries ++ sourceLogEntry CodecS all cache ⟨q, z.1⟩ := by
+    (cache : (Word codec).QueryCache) (hle : z.2.1.2.cache ≤ cache) :
+    z.2.2.publicQueries = s.2.publicQueries ++ sourceLogEntry codec all cache ⟨q, z.1⟩ := by
   rcases q with n | q | q
   · rw [trackedTotalLogged_coin_run, _root_.support_map] at hz
     obtain ⟨_, _, rfl⟩ := hz
@@ -850,7 +845,7 @@ private theorem trackedLogged_step_readback (haligned : sc.ChallengesAligned)
     simp only [sourceLogEntry, QueryLog.publicQueries, QueryLog.snd_append]
     rfl
   · obtain ⟨⟨added, hadded⟩, _, hpersist⟩ :=
-      trackedLogged_step_mono CodecS world sampler (.inr (.inr q)) s z hz
+      trackedLogged_step_mono codec world sampler (.inr (.inr q)) s z hz
     have hb : s.1.2.aborted = false := by
       cases h : s.1.2.aborted
       · rfl
@@ -860,23 +855,23 @@ private theorem trackedLogged_step_readback (haligned : sc.ChallengesAligned)
       rw [hadded] at hgood
       exact hgood.of_append
     obtain ⟨_, _, log, hlog, hraw⟩ :=
-      trackedTotalLogged_sponge_support CodecS world sampler q s z hb ha hz
-    have hr := (trackedLogged_good_sponge_step schedule sc haligned world sampler q s z hi
+      trackedTotalLogged_sponge_support codec world sampler q s z hb ha hz
+    have hr := (trackedLogged_good_sponge_step codec haligned world sampler q s z hi
       hgood ha hz).2.1
-    have he := rawCachedWordSource_impl_log_from_final_log schedule sc haligned sampler q
+    have he := rawCachedWordSource_impl_log_from_final_log codec haligned sampler q
       s.1.2.wrapper s.1.2.cache hi.records hc hi.keys z.1 z.2.1.2.wrapper hr hall hcf log
       z.2.1.2.cache cache hle hraw
     rw [hlog]
     simp only [QueryLog.publicQueries, QueryLog.snd_append]
     change QueryLog.publicQueries s.2 ++ QueryLog.publicQueries
-      (show (Full CodecS).QueryLog from log.map (wrapperRouteEntry (ambient := ambient) CodecS)) =
-      QueryLog.publicQueries s.2 ++ sourceLogEntry CodecS all cache ⟨.inr (.inr q), z.1⟩
+      (show (Full codec).QueryLog from log.map (wrapperRouteEntry (ambient := ambient) codec)) =
+      QueryLog.publicQueries s.2 ++ sourceLogEntry codec all cache ⟨.inr (.inr q), z.1⟩
     rw [wrapperRouteEntry_publicQueries, he]
     congr 1
     rcases q with stmt | input | output
     · rfl
     · dsimp only [sourceLogEntry]
-      cases hk : backtrackSqueezeKey (δ := δ) CodecS all input with
+      cases hk : backtrackSqueezeKey (δ := δ) codec all input with
       | err => rfl
       | noResult => rfl
       | some key =>
@@ -887,21 +882,20 @@ private theorem trackedLogged_step_readback (haligned : sc.ChallengesAligned)
 
 /-- The actual emitted source log of a good adaptive run is the ordered readback from its
 complete original query log and final word cache, with repeated replies and ambient order. -/
-theorem trackedLogged_run_readback (haligned : sc.ChallengesAligned)
-    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word CodecS) ProbComp)
+theorem trackedLogged_run_readback (haligned : codec.ChallengesAligned)
+    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     {β : Type} (p : OracleComp PublicGame β)
-    (s : LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (z : (β × (PublicGame).QueryLog) × LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (hi : LoggedWrapperValid schedule sc s.1.2)
+    (s : LoggedTrackedState ambient StmtIn δ codec world.State)
+    (z : (β × (PublicGame).QueryLog) × LoggedTrackedState ambient StmtIn δ codec world.State)
+    (hi : LoggedWrapperValid codec s.1.2)
     (hgood : z.2.1.2.table.CollisionFree) (ha : z.2.1.2.aborted = false)
-    (hz : z ∈ support ((simulateQ (trackedTotalLoggedImpl CodecS world sampler)
+    (hz : z ∈ support ((simulateQ (trackedTotalLoggedImpl codec world sampler)
       p.withQueryLog).run s))
     (all newer : SpongeTable StmtIn U)
     (hall : SpongeTable.Records all (newer ++ z.2.1.2.table))
     (hcf : (newer ++ z.2.1.2.table).CollisionFree)
-    (cache : (Word CodecS).QueryCache) (hle : z.2.1.2.cache ≤ cache) :
-    z.2.2.publicQueries = s.2.publicQueries ++ z.1.2.flatMap
-      (sourceLogEntry CodecS all cache) := by
+    (cache : (Word codec).QueryCache) (hle : z.2.1.2.cache ≤ cache) :
+    z.2.2.publicQueries = s.2.publicQueries ++ z.1.2.flatMap (sourceLogEntry codec all cache) := by
   induction p using OracleComp.inductionOn generalizing s z with
   | pure x =>
     simp only [withQueryLog_pure, simulateQ_pure, StateT.run_pure, mem_support_pure_iff] at hz
@@ -913,7 +907,7 @@ theorem trackedLogged_run_readback (haligned : sc.ChallengesAligned)
       mem_support_bind_iff, _root_.support_map, Set.mem_image] at hz
     obtain ⟨mid, hmid, last, hlast, rfl⟩ := hz
     obtain ⟨⟨middle, he⟩, hcache, hpersist⟩ :=
-      trackedLogged_run_mono CodecS world sampler _ mid.2 last hlast
+      trackedLogged_run_mono codec world sampler _ mid.2 last hlast
     have hm : mid.2.1.2.table.CollisionFree := by
       rw [he] at hgood
       exact hgood.of_append
@@ -922,24 +916,24 @@ theorem trackedLogged_run_readback (haligned : sc.ChallengesAligned)
       · rfl
       · rw [hpersist h] at ha
         contradiction
-    have hvil := trackedLogged_good_step schedule sc haligned world sampler q s mid hi hm hb hmid
+    have hvil := trackedLogged_good_step codec haligned world sampler q s mid hi hm hb hmid
     have hext : newer ++ last.2.1.2.table = (newer ++ middle) ++ mid.2.1.2.table := by
       rw [he, List.append_assoc]
-    have hh := trackedLogged_step_readback schedule sc haligned world sampler q s mid hi
+    have hh := trackedLogged_step_readback codec haligned world sampler q s mid hi
       hm hb hmid all (newer ++ middle) (hext ▸ hall) (hext ▸ hcf) cache (hcache.trans hle)
     have ht := ih mid.1 mid.2 last hvil hgood ha hlast hall hcf hle
     simp only [Prod.map, id_eq, List.singleton_append, List.flatMap_cons]
     rw [ht, hh, List.append_assoc]
 
 /-- A successful step appends the original sponge occurrence once, including cache hits. -/
-private theorem trackedLogged_step_occurrences (haligned : sc.ChallengesAligned)
-    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word CodecS) ProbComp)
+private theorem trackedLogged_step_occurrences (haligned : codec.ChallengesAligned)
+    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     (q : (PublicGame).Domain)
-    (s : LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (z : (PublicGame).Range q × LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (hi : LoggedWrapperValid schedule sc s.1.2)
+    (s : LoggedTrackedState ambient StmtIn δ codec world.State)
+    (z : (PublicGame).Range q × LoggedTrackedState ambient StmtIn δ codec world.State)
+    (hi : LoggedWrapperValid codec s.1.2)
     (hgood : z.2.1.2.table.CollisionFree) (ha : z.2.1.2.aborted = false)
-    (hz : z ∈ support (((trackedTotalLoggedImpl CodecS world sampler) q).run s)) :
+    (hz : z ∈ support (((trackedTotalLoggedImpl codec world sampler) q).run s)) :
     z.2.1.2.wrapper.table = appendGameOccurrence s.1.2.wrapper.table ⟨q, z.1⟩ := by
   rcases q with n | q | q
   · rw [trackedTotalLogged_coin_run, _root_.support_map] at hz
@@ -948,19 +942,19 @@ private theorem trackedLogged_step_occurrences (haligned : sc.ChallengesAligned)
   · rw [trackedTotalLogged_ambient_run, _root_.support_map] at hz
     obtain ⟨_, _, rfl⟩ := hz
     rfl
-  · exact (trackedLogged_good_sponge_step schedule sc haligned world sampler q s z hi
+  · exact (trackedLogged_good_sponge_step codec haligned world sampler q s z hi
       hgood ha hz).2.2
 
 /-- The native wrapper's occurrence table is exactly the original public sponge log, newest
 first. -/
-theorem trackedLogged_run_occurrences (haligned : sc.ChallengesAligned)
-    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word CodecS) ProbComp)
+theorem trackedLogged_run_occurrences (haligned : codec.ChallengesAligned)
+    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     {β : Type} (p : OracleComp PublicGame β)
-    (s : LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (z : (β × (PublicGame).QueryLog) × LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (hi : LoggedWrapperValid schedule sc s.1.2)
+    (s : LoggedTrackedState ambient StmtIn δ codec world.State)
+    (z : (β × (PublicGame).QueryLog) × LoggedTrackedState ambient StmtIn δ codec world.State)
+    (hi : LoggedWrapperValid codec s.1.2)
     (hgood : z.2.1.2.table.CollisionFree) (ha : z.2.1.2.aborted = false)
-    (hz : z ∈ support ((simulateQ (trackedTotalLoggedImpl CodecS world sampler)
+    (hz : z ∈ support ((simulateQ (trackedTotalLoggedImpl codec world sampler)
       p.withQueryLog).run s)) (tag : Bool) :
     z.2.1.2.wrapper.table =
       TraceTransform.occurrenceTable (z.1.2.publicQueries.map (tag, ·)) ++ s.1.2.wrapper.table := by
@@ -976,7 +970,7 @@ theorem trackedLogged_run_occurrences (haligned : sc.ChallengesAligned)
       mem_support_bind_iff, _root_.support_map, Set.mem_image] at hz
     obtain ⟨mid, hmid, last, hlast, rfl⟩ := hz
     obtain ⟨⟨newer, he⟩, _, hpersist⟩ :=
-      trackedLogged_run_mono CodecS world sampler _ mid.2 last hlast
+      trackedLogged_run_mono codec world sampler _ mid.2 last hlast
     have hm : mid.2.1.2.table.CollisionFree := by
       rw [he] at hgood
       exact hgood.of_append
@@ -985,8 +979,8 @@ theorem trackedLogged_run_occurrences (haligned : sc.ChallengesAligned)
       · rfl
       · rw [hpersist h] at ha
         contradiction
-    have hvil := trackedLogged_good_step schedule sc haligned world sampler q s mid hi hm hb hmid
-    have heq := trackedLogged_step_occurrences schedule sc haligned world sampler q s mid hi
+    have hvil := trackedLogged_good_step codec haligned world sampler q s mid hi hm hb hmid
+    have heq := trackedLogged_step_occurrences codec haligned world sampler q s mid hi
       hm hb hmid
     have ht := ih mid.1 mid.2 last hvil hgood ha hlast
     simpa only [Prod.map, id_eq, List.singleton_append, List.foldl_cons, heq] using ht
@@ -1177,68 +1171,65 @@ theorem verifierTrace_filterMap_wordKeys {Tag : Type} (tag : Tag)
 
 section Trace
 
-variable (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-
-local notation "CodecS" => StaticCodec.toCodec schedule sc
+variable (codec : Codec protocol U) [DecidableEq (ChallengeNode plainRoles protocol)]
 
 /-- The recorded source log of a successful collision-free phase equals the decoded log from
 the same original query occurrences and the final cache. The tag identifies the phase. -/
-theorem trackedLogged_run_trace_readback (haligned : sc.ChallengesAligned)
-    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word CodecS) ProbComp)
+theorem trackedLogged_run_trace_readback (haligned : codec.ChallengesAligned)
+    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     {β Tag : Type} (p : OracleComp PublicGame β)
-    (s : LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (z : (β × (PublicGame).QueryLog) × LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (hi : LoggedWrapperValid schedule sc s.1.2)
+    (s : LoggedTrackedState ambient StmtIn δ codec world.State)
+    (z : (β × (PublicGame).QueryLog) × LoggedTrackedState ambient StmtIn δ codec world.State)
+    (hi : LoggedWrapperValid codec s.1.2)
     (hgood : z.2.1.2.table.CollisionFree) (ha : z.2.1.2.aborted = false)
-    (hz : z ∈ support ((simulateQ (trackedTotalLoggedImpl CodecS world sampler)
+    (hz : z ∈ support ((simulateQ (trackedTotalLoggedImpl codec world sampler)
       p.withQueryLog).run s))
     (all newer : SpongeTable StmtIn U)
     (hall : SpongeTable.Records all (newer ++ z.2.1.2.table))
     (hcf : (newer ++ z.2.1.2.table).CollisionFree)
-    (cache : (Word CodecS).QueryCache) (hle : z.2.1.2.cache ≤ cache)
+    (cache : (Word codec).QueryCache) (hle : z.2.1.2.cache ≤ cache)
     (tag : Tag) {translated : TraceTransform.TaggedLog Tag
-      (ambient + TraceTransform.targetSpec StmtIn U δ schedule.toProtocol)}
-    (htrace : TraceTransform.traceFromCache CodecS all cache
+      (ambient + TraceTransform.targetSpec StmtIn U δ protocol)}
+    (htrace : TraceTransform.traceFromCache codec all cache
       (z.1.2.publicQueries.map (tag, ·)) = some translated) :
-    decodedWordLog CodecS z.2.2 = decodedWordLog CodecS s.2 ++ translated.map Prod.snd := by
-  have hr := trackedLogged_run_readback schedule sc haligned world sampler p s z hi hgood ha hz
+    decodedWordLog codec z.2.2 = decodedWordLog codec s.2 ++ translated.map Prod.snd := by
+  have hr := trackedLogged_run_readback codec haligned world sampler p s z hi hgood ha hz
     all newer hall hcf cache hle
-  have hd := traceFromCache_eq_decoded_readback CodecS all cache _ htrace
+  have hd := traceFromCache_eq_decoded_readback codec all cache _ htrace
   rw [sourceLogEntry_flatMap_public] at hr
-  change z.2.2.publicQueries.map (decodedSourceEntry CodecS) =
-    s.2.publicQueries.map (decodedSourceEntry CodecS) ++ translated.map Prod.snd
+  change z.2.2.publicQueries.map (decodedSourceEntry codec) =
+    s.2.publicQueries.map (decodedSourceEntry codec) ++ translated.map Prod.snd
   rw [hr, hd, List.map_append, List.flatMap_map]
 
 /-- The actual source log of the native prover equals the prover part of the translated
 two-phase trace, even when backward scanning uses the final verifier-extended table. -/
-theorem trackedLogged_run_trace (haligned : sc.ChallengesAligned)
-    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word CodecS) ProbComp)
+theorem trackedLogged_run_trace (haligned : codec.ChallengesAligned)
+    (world : StatefulOracle unifSpec ambient) (sampler : QueryImpl (Word codec) ProbComp)
     {β : Type} (p : OracleComp PublicGame β)
-    (s : LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (z : (β × (PublicGame).QueryLog) × LoggedTrackedState ambient StmtIn δ CodecS world.State)
-    (hi : LoggedWrapperValid schedule sc s.1.2)
+    (s : LoggedTrackedState ambient StmtIn δ codec world.State)
+    (z : (β × (PublicGame).QueryLog) × LoggedTrackedState ambient StmtIn δ codec world.State)
+    (hi : LoggedWrapperValid codec s.1.2)
     (hgood : z.2.1.2.table.CollisionFree) (ha : z.2.1.2.aborted = false)
-    (hz : z ∈ support ((simulateQ (trackedTotalLoggedImpl CodecS world sampler)
+    (hz : z ∈ support ((simulateQ (trackedTotalLoggedImpl codec world sampler)
       p.withQueryLog).run s))
     (all newer : SpongeTable StmtIn U)
     (hall : SpongeTable.Records all (newer ++ z.2.1.2.table))
     (hcf : (newer ++ z.2.1.2.table).CollisionFree)
-    (cache : (Word CodecS).QueryCache) (hle : z.2.1.2.cache ≤ cache)
+    (cache : (Word codec).QueryCache) (hle : z.2.1.2.cache ≤ cache)
     (verifierLog : (ambient + duplexSpongeOracle StmtIn U).QueryLog)
     {translated : TraceTransform.TaggedLog Bool
-      (ambient + TraceTransform.targetSpec StmtIn U δ schedule.toProtocol)}
-    (htrace : TraceTransform.traceFromCache CodecS all cache
+      (ambient + TraceTransform.targetSpec StmtIn U δ protocol)}
+    (htrace : TraceTransform.traceFromCache codec all cache
       (z.1.2.publicQueries.map (false, ·) ++ verifierLog.map (true, ·)) = some translated) :
     ∃ prover verify,
-      TraceTransform.traceFromCache CodecS all cache
+      TraceTransform.traceFromCache codec all cache
         (z.1.2.publicQueries.map (false, ·)) = some prover ∧
-      TraceTransform.traceFromCache CodecS all cache (verifierLog.map (true, ·)) = some verify ∧
+      TraceTransform.traceFromCache codec all cache (verifierLog.map (true, ·)) = some verify ∧
       translated = prover ++ verify ∧
-      decodedWordLog CodecS z.2.2 = decodedWordLog CodecS s.2 ++ prover.map Prod.snd := by
-  obtain ⟨prover, verify, hp, hv, hsplit⟩ := traceFromCache_split CodecS all cache _ _ htrace
+      decodedWordLog codec z.2.2 = decodedWordLog codec s.2 ++ prover.map Prod.snd := by
+  obtain ⟨prover, verify, hp, hv, hsplit⟩ := traceFromCache_split codec all cache _ _ htrace
   refine ⟨prover, verify, hp, hv, hsplit, ?_⟩
-  exact trackedLogged_run_trace_readback schedule sc haligned world sampler p s z hi hgood ha hz
+  exact trackedLogged_run_trace_readback codec haligned world sampler p s z hi hgood ha hz
     all newer hall hcf cache hle false hp
 
 end Trace
