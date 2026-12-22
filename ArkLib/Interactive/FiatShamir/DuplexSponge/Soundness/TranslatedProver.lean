@@ -15,7 +15,7 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.D2SAlgo
 
 The last soundness hybrid runs the DSFS adversary against the simulator, whose challenge words
 come from `challengeSampler`, and then decides with the direct verifier. This game is the salted
-Fiat–Shamir soundness game of a translated prover.
+Fiat–Shamir soundness game of the translated prover `d2sProver`.
 
 The translated prover runs the DSFS adversary with its own copy of the simulator. It answers a
 challenge-word query on a cache miss by querying the keyed Fiat–Shamir oracle at the salted
@@ -282,93 +282,7 @@ end D2SAdversary
 
 /-! ## Lifted private coins -/
 
-/-- Lifted private coins make no query outside the coins summand on the right. -/
-private theorem isQueryBoundP_liftComp_right {κ α : Type} {spec : OracleSpec κ}
-    (count : κ ⊕ ℕ → Prop) [DecidablePred count] (hcount : ∀ n, ¬ count (.inr n))
-    (p : ProbComp α) : IsQueryBoundP (liftComp p (spec + unifSpec)) count 0 := by
-  induction p using OracleComp.inductionOn with
-  | pure a => simp
-  | query_bind n k ih =>
-    rw [liftComp_bind]
-    refine isQueryBoundP_bind_zero _ _ ?_ ih
-    rw [show liftComp (liftM (unifSpec.query n) : ProbComp _) (spec + unifSpec) =
-      liftM ((spec + unifSpec).query (.inr n)) from rfl]
-    simp [hcount n]
-
-/-- Lifted private coins make no keyed Fiat–Shamir query. -/
-private theorem isQueryBoundP_liftComp_fsKeyedCounts {α : Type} (p : ProbComp α) :
-    IsQueryBoundP (liftComp p FSSpec) fsKeyedCounts 0 := by
-  induction p using OracleComp.inductionOn with
-  | pure a => simp
-  | query_bind n k ih =>
-    rw [liftComp_bind]
-    refine isQueryBoundP_bind_zero _ _ ?_ ih
-    rw [show liftComp (liftM (unifSpec.query n) : ProbComp _) FSSpec =
-      liftM ((FSSpec).query (.inl n)) from rfl]
-    simp [fsKeyedCounts]
-
 /-! ## Block-oracle budgets of the simulator -/
-
-section SimulatorBudget
-
-variable [SpongeSize U] [SpongeUnit U] [∀ n, SampleableType (Vector U n)]
-
-/-- A challenge-word block makes one word query. -/
-private theorem isQueryBoundP_challengeWordBlock (codec : Codec protocol U)
-    (key : SqueezeKey StmtIn U δ protocol) :
-    IsQueryBoundP (challengeWordBlock codec key) (fun t => t.isLeft = true) 1 := by
-  unfold challengeWordBlock
-  refine isQueryBoundP_bind (n := 1) (m := 0)
-    ((isQueryBoundP_query_iff _ _ _).2 fun _ => Nat.one_pos) fun _ _ => ?_
-  exact isQueryBoundP_bind_zero _ _ (isQueryBoundP_liftComp_right _ (by simp) _)
-    fun _ => isQueryBoundP_pure _ _ _
-
-variable [DecidableEq StmtIn] [DecidableEq U]
-
-/-- One simulator step queries the block oracle at most once. -/
-private theorem isQueryBoundP_simulatorImpl (codec : Codec protocol U)
-    (q : (duplexSpongeOracle StmtIn U).Domain) (sim : SimulatorState StmtIn U δ protocol) :
-    IsQueryBoundP ((simulatorImpl codec q).run sim) (fun t => t.isLeft = true) 1 := by
-  have hu : ∀ n, IsQueryBoundP (simulatorUniform (StmtIn := StmtIn) (δ := δ)
-      (protocol := protocol) (U := U) n) (fun t => t.isLeft = true) 0 :=
-    fun n => isQueryBoundP_liftComp_right _ (by simp) _
-  have hfresh : ∀ n (k : Vector U n → SimulatorSource StmtIn U δ protocol
-      (CanonicalSpongeState U × SimulatorState StmtIn U δ protocol)),
-      (∀ x, IsQueryBoundP (k x) (fun t => t.isLeft = true) 0) →
-      IsQueryBoundP (simulatorUniform n >>= k) (fun t => t.isLeft = true) 1 :=
-    fun n k hk => (isQueryBoundP_bind_zero _ _ (hu n) hk).mono (Nat.zero_le _)
-  rcases q with stmt | input | output
-  · simp only [simulatorImpl, simulatorHash, StateT.run_bind, StateT.run_get,
-      LawfulMonad.pure_bind]
-    split
-    · simp
-    · simp only [StateT.run_bind, StateT.run_lift, StateT.run_set, StateT.run_pure, bind_assoc,
-        LawfulMonad.pure_bind]
-      exact (isQueryBoundP_bind_zero _ _ (hu _) fun _ => isQueryBoundP_pure _ _ _).mono
-        (Nat.zero_le _)
-  · simp only [simulatorImpl, simulatorForward, StateT.run_bind, StateT.run_get,
-      LawfulMonad.pure_bind]
-    split
-    · simp
-    · split
-      · simp only [StateT.run_bind, StateT.run_lift, StateT.run_set, StateT.run_pure, bind_assoc,
-          LawfulMonad.pure_bind]
-        refine isQueryBoundP_bind (n := 1) (m := 0)
-          ((isQueryBoundP_query_iff _ _ _).2 fun _ => Nat.one_pos) fun _ _ => ?_
-        exact isQueryBoundP_bind_zero _ _ (hu _) fun _ => isQueryBoundP_pure _ _ _
-      · simp only [StateT.run_bind, StateT.run_lift, StateT.run_set, StateT.run_pure, bind_assoc,
-          LawfulMonad.pure_bind]
-        exact hfresh _ _ fun _ => isQueryBoundP_pure _ _ _
-  · simp only [simulatorImpl, simulatorInverse, StateT.run_bind, StateT.run_get,
-      LawfulMonad.pure_bind]
-    split
-    · simp
-    · simp only [StateT.run_bind, StateT.run_lift, StateT.run_set, StateT.run_pure, bind_assoc,
-        LawfulMonad.pure_bind]
-      exact (isQueryBoundP_bind_zero _ _ (hu _) fun _ => isQueryBoundP_pure _ _ _).mono
-        (Nat.zero_le _)
-
-end SimulatorBudget
 
 /-! ## The translated prover -/
 
@@ -395,136 +309,9 @@ private theorem challengeSampler_apply [∀ n, SampleableType (Vector U n)] (cod
       let word ← preimageSample codec key.2.2 challenge
       pure (challengeWordAnswer codec key challenge word.1)) := rfl
 
-/-- The translated prover's challenge-word oracle: the challenge is the keyed Fiat–Shamir answer
-at the salted challenge node, and the word is a uniform preimage of it. -/
-noncomputable def translatedWord (codec : Codec protocol U) :
-    QueryImpl (challengeWordSpec StmtIn U δ codec) (OracleComp FSSpec) where
-  toFun key := do
-    let challenge ← query (spec := FSSpec) (.inr (.inr (key.1, saltedNode key.2.1 key.2.2)))
-    let word ← liftComp (preimageSample codec key.2.2 (challengeOfKeyed key challenge)) FSSpec
-    pure (challengeWordAnswer codec key (challengeOfKeyed key challenge) word.1)
-
 variable [DecidableEq StmtIn] [DecidableEq U] [DecidableEq (ChallengeNode plainRoles protocol)]
 
-/-- One step of the translated word cache makes at most one keyed query. -/
-private theorem isQueryBoundP_translatedWord_withCaching (codec : Codec protocol U)
-    (key : StmtIn × Vector U δ × ChallengeNode plainRoles protocol)
-    (cache : (challengeWordSpec StmtIn U δ codec).QueryCache) :
-    IsQueryBoundP (((translatedWord (ambient := ambient) codec).withCaching key).run cache)
-      fsKeyedCounts 1 := by
-  cases h : cache key with
-  | some u => rw [QueryImpl.withCaching_run_some _ h]; simp
-  | none =>
-    rw [QueryImpl.withCaching_run_none _ h, isQueryBoundP_map_iff]
-    refine isQueryBoundP_bind (n := 1) (m := 0)
-      ((isQueryBoundP_query_iff _ _ _).2 fun _ => Nat.one_pos) fun _ _ => ?_
-    exact isQueryBoundP_bind_zero _ _ (isQueryBoundP_liftComp_fsKeyedCounts _)
-      fun _ => isQueryBoundP_pure _ _ _
-
 variable [SpongeSize U] [SpongeUnit U] [∀ n, SampleableType (Vector U n)]
-
-/-- The translated prover's simulator source: blocks read from its cached word oracle. -/
-noncomputable def translatedSource (codec : Codec protocol U) :
-    QueryImpl (squeezeBlockSpec StmtIn U δ protocol + unifSpec)
-      (StateT (challengeWordSpec StmtIn U δ codec).QueryCache (OracleComp FSSpec)) where
-  toFun
-  | .inl key =>
-      let coins : QueryImpl unifSpec
-          (StateT (challengeWordSpec StmtIn U δ codec).QueryCache (OracleComp FSSpec)) :=
-        { toFun := fun n => StateT.lift (query (spec := FSSpec) (.inl n)) }
-      simulateQ ((translatedWord (StmtIn := StmtIn) (δ := δ) (ambient := ambient)
-        codec).withCaching + coins) (challengeWordBlock codec key)
-  | .inr n => StateT.lift (query (spec := FSSpec) (.inl n))
-
-/-- The translated prover's handler of the DSFS adversary's queries: private coins and ambient
-queries are forwarded, sponge queries go to its own simulator. -/
-noncomputable def translatedImpl (codec : Codec protocol U) :
-    QueryImpl (unifSpec + (ambient + duplexSpongeOracle StmtIn U))
-      (StateT (WordState StmtIn U δ codec) (OracleComp FSSpec)) where
-  toFun
-  | .inl n => StateT.lift (query (spec := FSSpec) (.inl n))
-  | .inr (.inl q) => StateT.lift (query (spec := FSSpec) (.inr (.inl q)))
-  | .inr (.inr q) => StateT.mk fun s => do
-      let ((answer, sim), cache) ←
-        (simulateQ (translatedSource codec) ((simulatorImpl codec q).run s.1)).run s.2
-      pure (answer, (sim, cache))
-
-/-- The translated salted Fiat–Shamir prover. Its chooser runs the whole DSFS adversary program
-against its own simulator and sends the DSFS proof `(salt, path)` as a salted path. It is
-noncomputable because of classical key equality and finite decoder-fiber enumeration. Key recovery
-runs BackTrack and the supplied message parser. -/
-noncomputable def translatedProver {ProverOut : Transcript
-      (ProtocolSpec.narg (Proof U δ protocol)) → Type}
-    (codec : Codec protocol U)
-    (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
-    AdaptiveProver (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)) StmtIn
-      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) (fun _ => Unit) where
-  State := Path (saltedProtocol U δ protocol)
-  choose := do
-    let (z, _) ← (simulateQ (translatedImpl codec) adv.nargProgram).run ({}, ∅)
-    pure (z.1, ⟨z.2.1.1, z.2.1.2⟩)
-  prover _ path := pure ⟨path, pure ()⟩
-
-/-! ## The keyed-query budget -/
-
-/-- A block of the translated source makes at most one keyed query. -/
-private theorem isQueryBoundP_translatedSource_block (codec : Codec protocol U)
-    (key : SqueezeKey StmtIn U δ protocol)
-    (cache : (challengeWordSpec StmtIn U δ codec).QueryCache) :
-    IsQueryBoundP ((translatedSource (ambient := ambient) codec (.inl key)).run cache)
-      fsKeyedCounts 1 := by
-  refine IsQueryBoundP.simulateQ_run_of_step (isQueryBoundP_challengeWordBlock codec key)
-    ?_ ?_ cache
-  · rintro (k | n) hk s
-    · exact isQueryBoundP_translatedWord_withCaching codec k s
-    · simp at hk
-  · rintro (k | n) hk s
-    · simp at hk
-    · change IsQueryBoundP ((fun u => (u, s)) <$> liftM ((FSSpec).query (.inl n))) _ _
-      simp [fsKeyedCounts]
-
-/-- One step of the translated prover's handler makes at most one keyed query, and none unless
-it answers a sponge query. -/
-theorem isQueryBoundP_translatedImpl (codec : Codec protocol U)
-    (t : (unifSpec + (ambient + duplexSpongeOracle StmtIn U)).Domain)
-    (s : WordState StmtIn U δ codec) :
-    IsQueryBoundP (((translatedImpl codec) t).run s) fsKeyedCounts
-      (if publicQueryCounts t then 1 else 0) := by
-  rcases t with n | q | q
-  · change IsQueryBoundP ((fun u => (u, s)) <$> liftM ((FSSpec).query (.inl n))) _ _
-    simp [fsKeyedCounts, publicQueryCounts]
-  · change IsQueryBoundP ((fun u => (u, s)) <$> liftM ((FSSpec).query (.inr (.inl q)))) _ _
-    simp [fsKeyedCounts, publicQueryCounts]
-  · simp only [publicQueryCounts]
-    change IsQueryBoundP ((simulateQ (translatedSource codec) ((simulatorImpl codec q).run s.1)).run
-      s.2 >>= _) _ _
-    refine isQueryBoundP_bind (n := 1) (m := 0) ?_ fun _ _ => isQueryBoundP_pure _ _ _
-    refine IsQueryBoundP.simulateQ_run_of_step (isQueryBoundP_simulatorImpl codec q s.1)
-      ?_ ?_ s.2
-    · rintro (k | n) hk c
-      · exact isQueryBoundP_translatedSource_block codec k c
-      · simp at hk
-    · rintro (k | n) hk c
-      · simp at hk
-      · change IsQueryBoundP ((fun u => (u, c)) <$> liftM ((FSSpec).query (.inl n))) _ _
-        simp [fsKeyedCounts]
-
-/-- The translated prover makes at most as many keyed queries as the DSFS adversary makes sponge
-queries. -/
-theorem translatedProver_isQueryBound
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
-    (codec : Codec protocol U)
-    (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) {Q : ℕ}
-    (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
-      (U := U)) Q) :
-    (translatedProver codec adv).nargProgram.IsQueryBoundP fsKeyedCounts Q := by
-  have hrun := hQ.simulateQ_run_StateT_of_step (impl := translatedImpl (δ := δ) codec)
-    (fun t s => isQueryBoundP_translatedImpl codec t s) ({}, ∅)
-  unfold AdaptiveProver.nargProgram translatedProver
-  simp only [bind_assoc, LawfulMonad.pure_bind]
-  exact (isQueryBoundP_bind (m := 0) hrun fun _ _ => by simp)
 
 end Translated
 
@@ -664,30 +451,6 @@ theorem fsGameImpl_run_keyed (key : StmtIn × ChallengeNode plainRoles (saltedPr
         ((keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)).randomOracle key).run cache :=
   rfl
 
-/-- Lifted private coins leave the game state unchanged. -/
-private theorem run_simulateQ_fsGameImpl_liftComp {α : Type} (p : ProbComp α)
-    (s : world.State × (keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)).QueryCache) :
-    (simulateQ (fsGameImpl world) (liftComp p FSSpec)).run s = (fun x => (x, s)) <$> p := by
-  induction p using OracleComp.inductionOn generalizing s with
-  | pure a => simp
-  | query_bind n k ih =>
-    rw [liftComp_bind, show liftComp (liftM (unifSpec.query n) : ProbComp _) FSSpec =
-      liftM ((FSSpec).query (.inl n)) from rfl]
-    simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, ih]
-    rw [fsGameImpl_run_coin, bind_map_left, _root_.map_bind]
-
-/-- Private coins forwarded by the translated prover, run in the Fiat–Shamir game. -/
-private theorem run_simulateQ_fsGameImpl_coin {τ : Type} (n : ℕ) (t : τ)
-    (s : world.State × (keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)).QueryCache) :
-    (simulateQ (fsGameImpl world)
-        ((StateT.lift (liftM ((FSSpec).query (.inl n))) :
-          StateT τ (OracleComp FSSpec) _).run t)).run s =
-      (fun u => ((u, t), s)) <$> (liftM (unifSpec.query n) : ProbComp _) := by
-  simp only [StateT.run_lift, simulateQ_bind, simulateQ_spec_query, simulateQ_pure,
-    StateT.run_bind]
-  rw [fsGameImpl_run_coin]
-  simp
-
 end FSGame
 
 /-! ## Routes into the hybrid interface -/
@@ -695,21 +458,6 @@ end FSGame
 section Routes
 
 variable [SpongeSize U]
-
-/-- The route of the DSFS adversary's public queries into the hybrid interface. -/
-def publicRoute (codec : Codec protocol U) :
-    QueryImpl (unifSpec + (ambient + duplexSpongeOracle StmtIn U))
-      (OracleComp (hybridSpec ambient StmtIn U δ codec)) :=
-  ⟨fun
-    | .inl n => query (spec := hybridSpec ambient StmtIn U δ codec) (.inl n)
-    | .inr (.inl q) => query (spec := hybridSpec ambient StmtIn U δ codec) (.inr (.inl q))
-    | .inr (.inr q) =>
-        query (spec := hybridSpec ambient StmtIn U δ codec) (.inr (.inr (.inl q)))⟩
-
-/-- `liftPublic` is the simulation by `publicRoute`. -/
-theorem liftPublic_eq (codec : Codec protocol U) {α : Type}
-    (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) :
-    liftPublic (codec := codec) (δ := δ) program = simulateQ (publicRoute codec) program := rfl
 
 /-- The route of the salted Fiat–Shamir verifier's queries into the hybrid interface, reading
 keyed challenges from the word oracle. -/
@@ -721,10 +469,6 @@ def directRoute (codec : Codec protocol U) :
     | .inr (.inr q) => simulateQ (⟨fun key =>
         query (spec := hybridSpec ambient StmtIn U δ codec) (.inr (.inr (.inr key)))⟩ :
           QueryImpl _ _) (saltedKeyRoute codec q)⟩
-
-private theorem liftDirect_eq (codec : Codec protocol U) {α : Type}
-    (program : OracleComp FSSpec α) :
-    liftDirect codec program = simulateQ (directRoute codec) program := rfl
 
 end Routes
 
@@ -740,112 +484,6 @@ variable [Fintype U] [∀ n, SampleableType (Vector U n)] [DecidableEq StmtIn] [
   [∀ node : ChallengeNode plainRoles protocol,
     SampleableType (Move plainRoles (node.val.position protocol))]
   (world : StatefulOracle unifSpec ambient)
-
-omit [∀ n, SampleableType (Vector U n)] [SpongeSize U] [SpongeUnit U] in
-/-- One query to the translated word cache, run in the Fiat–Shamir game from the keyed cache
-of its word cache, is a query to the cached challenge sampler. -/
-private theorem translatedWord_withCaching_evalDistEq (codec : Codec protocol U)
-    (key : StmtIn × Vector U δ × ChallengeNode plainRoles protocol)
-    (cache : (challengeWordSpec StmtIn U δ codec).QueryCache) (a : world.State) :
-    (simulateQ (fsGameImpl world)
-        (((translatedWord (ambient := ambient) codec).withCaching key).run cache)).run
-        (a, keyedCacheOf cache) =ᵈ
-      (fun z => ((z.1, z.2), (a, keyedCacheOf z.2))) <$>
-        ((challengeSampler codec).withCaching key).run cache := by
-  cases h : cache key with
-  | some u =>
-    rw [QueryImpl.withCaching_run_some _ h, QueryImpl.withCaching_run_some _ h]
-    simp
-  | none =>
-    have hk : keyedCacheOf cache (key.1, saltedNode key.2.1 key.2.2) = none := by
-      rw [keyedCacheOf_saltedNode, h]; rfl
-    rw [QueryImpl.withCaching_run_none _ h, QueryImpl.withCaching_run_none _ h]
-    simp only [translatedWord, challengeSampler_apply, simulateQ_map, simulateQ_bind,
-      simulateQ_HasQuery_query, StateT.run_map, StateT.run_bind]
-    rw [fsGameImpl_run_keyed, QueryImpl.withCaching_run_none _ hk]
-    simp only [uniformSampleImpl_apply, Prod.map_apply, id_eq, run_simulateQ_fsGameImpl_liftComp,
-      simulateQ_pure, StateT.run_pure, _root_.map_bind, bind_map_left,
-      LawfulApplicative.map_pure, keyedCacheOf_cacheQuery, challengeWordAnswer_fst]
-    exact bind_uniformSample_evalDistEq _ _ fun c => EvalDistEq.bind_right _ fun w =>
-      EvalDistEq.rfl
-
-/-- A block of the translated source, run in the Fiat–Shamir game, is a block of the cached
-challenge sampler. -/
-private theorem translatedSource_block_evalDistEq (codec : Codec protocol U)
-    (key : SqueezeKey StmtIn U δ protocol)
-    (cache : (challengeWordSpec StmtIn U δ codec).QueryCache) (a : world.State) :
-    (simulateQ (fsGameImpl world)
-        ((translatedSource (ambient := ambient) codec (.inl key)).run cache)).run
-        (a, keyedCacheOf cache) =ᵈ
-      (fun z => ((z.1, z.2), (a, keyedCacheOf z.2))) <$>
-        ((challengeWordSource codec (challengeSampler codec).withCaching (.inl key)).run
-          cache) := by
-  refine run_simulateQ_run_evalDistEq_of_step (fsGameImpl world)
-    ((translatedWord (ambient := ambient) codec).withCaching +
-      ({ toFun := fun n => StateT.lift (liftM ((FSSpec).query (.inl n))) } : QueryImpl unifSpec
-        (StateT (challengeWordSpec StmtIn U δ codec).QueryCache (OracleComp FSSpec))))
-    ((challengeSampler codec).withCaching +
-      ({ toFun := fun n => StateT.lift (liftM (unifSpec.query n)) } : QueryImpl unifSpec
-        (StateT (challengeWordSpec StmtIn U δ codec).QueryCache ProbComp)))
-    id (fun c => (a, keyedCacheOf c)) ?_ (challengeWordBlock codec key) cache
-  rintro (k | n) c
-  · exact translatedWord_withCaching_evalDistEq world codec k c a
-  · change (simulateQ (fsGameImpl world)
-        ((StateT.lift (liftM ((FSSpec).query (.inl n))) :
-          StateT _ (OracleComp FSSpec) _).run c)).run (a, keyedCacheOf c) =ᵈ _
-    rw [run_simulateQ_fsGameImpl_coin]
-    simp
-
-/-- A run of the translated source, in the Fiat–Shamir game, is a run of the cached challenge
-sampler's source. -/
-private theorem translatedSource_evalDistEq (codec : Codec protocol U) {β : Type}
-    (program : OracleComp (squeezeBlockSpec StmtIn U δ protocol + unifSpec) β)
-    (cache : (challengeWordSpec StmtIn U δ codec).QueryCache) (a : world.State) :
-    (simulateQ (fsGameImpl world)
-        ((simulateQ (translatedSource (ambient := ambient) codec) program).run cache)).run
-        (a, keyedCacheOf cache) =ᵈ
-      (fun z => ((z.1, z.2), (a, keyedCacheOf z.2))) <$>
-        (simulateQ (challengeWordSource codec (challengeSampler codec).withCaching) program).run
-          cache := by
-  refine run_simulateQ_run_evalDistEq_of_step (fsGameImpl world) _ _ id
-    (fun c => (a, keyedCacheOf c)) ?_ program cache
-  rintro (k | n) c
-  · exact translatedSource_block_evalDistEq world codec k c a
-  · change (simulateQ (fsGameImpl world)
-        ((StateT.lift (liftM ((FSSpec).query (.inl n))) :
-          StateT _ (OracleComp FSSpec) _).run c)).run (a, keyedCacheOf c) =ᵈ _
-    rw [run_simulateQ_fsGameImpl_coin]
-    simp [challengeWordSource]
-
-/-- One query of the translated prover's handler, in the Fiat–Shamir game, is the same query of
-the word hybrid. -/
-theorem translatedImpl_evalDistEq (codec : Codec protocol U)
-    (t : (unifSpec + (ambient + duplexSpongeOracle StmtIn U)).Domain)
-    (s : world.State × WordState StmtIn U δ codec) :
-    (simulateQ (fsGameImpl world) (((translatedImpl codec) t).run s.2)).run
-        (s.1, keyedCacheOf s.2.2) =ᵈ
-      (fun z => ((z.1, z.2.2), (z.2.1, keyedCacheOf z.2.2.2))) <$>
-        ((wordGameImpl codec world.impl (challengeSampler codec) ∘ₛ publicRoute codec) t).run
-          s := by
-  rcases t with n | q | q
-  · change (simulateQ (fsGameImpl world)
-        ((StateT.lift (liftM ((FSSpec).query (.inl n))) :
-          StateT _ (OracleComp FSSpec) _).run s.2)).run (s.1, keyedCacheOf s.2.2) =ᵈ _
-    rw [run_simulateQ_fsGameImpl_coin]
-    simp [publicRoute, wordGameImpl]
-  · change (simulateQ (fsGameImpl world)
-        ((StateT.lift (liftM ((FSSpec).query (.inr (.inl q)))) :
-          StateT _ (OracleComp FSSpec) _).run s.2)).run (s.1, keyedCacheOf s.2.2) =ᵈ _
-    simp only [StateT.run_lift, simulateQ_bind, simulateQ_spec_query, simulateQ_pure,
-      StateT.run_bind]
-    rw [fsGameImpl_run_ambient]
-    simp [publicRoute, wordGameImpl]
-  · change (simulateQ (fsGameImpl world)
-        ((simulateQ (translatedSource codec) ((simulatorImpl codec q).run s.2.1)).run s.2.2 >>=
-          fun x => pure (x.1.1, (x.1.2, x.2)))).run (s.1, keyedCacheOf s.2.2) =ᵈ _
-    simp only [simulateQ_bind, StateT.run_bind, simulateQ_pure]
-    refine ((translatedSource_evalDistEq world codec _ s.2.2 s.1).bind_left _).trans ?_
-    simp [publicRoute, wordGameImpl, simulatorWith]
 
 omit [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)] in
@@ -908,68 +546,6 @@ theorem directRoute_evalDistEq (codec : Codec protocol U)
     exact EvalDistEq.rfl
   · exact nomatch h
   · exact directRoute_keyed_evalDistEq world codec (stmt, salt, ⟨node, h⟩) s
-
-omit [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
-  [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
-  [∀ node : ChallengeNode plainRoles protocol,
-    SampleableType (Move plainRoles (node.val.position protocol))] in
-/-- The translated prover's program: the adversary run through the translated handler, sending
-the salted path of its proof. -/
-private theorem translatedProver_nargProgram
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
-    (codec : Codec protocol U)
-    (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
-    (translatedProver codec adv).nargProgram =
-      (simulateQ (translatedImpl codec) adv.nargProgram).run ({}, ∅) >>= fun z =>
-        pure (z.1.1, ⟨⟨z.1.2.1.1, z.1.2.1.2⟩, ()⟩) := by
-  simp [AdaptiveProver.nargProgram, translatedProver]
-
-/-- The word hybrid with the challenge sampler, running the adversary and the direct
-verifier, has the soundness outcome of the salted Fiat–Shamir game against the translated
-prover. -/
-theorem playWordGame_challenge_eq_fiatShamir {StmtOut : Type}
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
-    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
-    (codec : Codec protocol U)
-    (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut) :
-    Prod.fst <$> playWordGame codec world (challengeSampler codec)
-        (wordDirectProgram V codec adv) =ᵈ
-      NARG.Verifier.soundnessProgram (prependSaltVerifier (U := U) V δ).fiatShamir
-        (world.prod (.cached _)) (translatedProver codec adv) := by
-  unfold NARG.Verifier.soundnessProgram
-  rw [NARG.adaptiveRun_eq,
-    ProtocolSpec.narg.experiment_prod (world.prod (.cached _)) (.fresh _) PUnit.unit rfl,
-    ← StatefulOracle.experiment_map]
-  simp only [StatefulOracle.experiment, StatefulOracle.runGame, playWordGame, StatefulOracle.prod,
-    _root_.map_bind, bind_assoc, LawfulMonad.pure_bind, LawfulApplicative.map_pure,
-    StateT.run'_eq]
-  refine EvalDistEq.bind_right _ fun a => ?_
-  change _ =ᵈ Prod.fst <$> (simulateQ (fsGameImpl world) _).run
-    (a, (∅ : (keyedChallengeSpec StmtIn (saltedProtocol U δ protocol)).QueryCache))
-  rw [← keyedCacheOf_empty (codec := codec) (StmtIn := StmtIn) (δ := δ)]
-  simp only [wordDirectProgram, translatedProver_nargProgram, liftPublic_eq,
-    simulateQ_bind, simulateQ_pure, StateT.run_bind, StateT.run_pure, bind_assoc,
-    LawfulMonad.pure_bind, _root_.map_bind, ← QueryImpl.simulateQ_compose]
-  refine EvalDistEq.trans ?_ ((run_simulateQ_run_evalDistEq_of_step (fsGameImpl world)
-    (translatedImpl codec) (wordGameImpl codec world.impl (challengeSampler codec) ∘ₛ
-      publicRoute codec) (fun s => s.2) (fun s => (s.1, keyedCacheOf s.2.2))
-    (translatedImpl_evalDistEq world codec) adv.nargProgram (a, ({}, ∅))).bind_left _).symm
-  rw [bind_map_left]
-  refine EvalDistEq.bind_right _ fun z => ?_
-  dsimp only
-  unfold directDecide saltedDirectDecide
-  rw [liftDirect_eq, ← QueryImpl.simulateQ_compose]
-  have hdir := evalDistEq_map_run_simulateQ_eq_of_query_evalDistEq_map_eq (α := Option StmtOut)
-    (wordGameImpl codec world.impl (challengeSampler codec) ∘ₛ directRoute codec)
-    (fsGameImpl world) (fun s => (s.1, keyedCacheOf s.2.2))
-    (directRoute_evalDistEq (δ := δ) (StmtIn := StmtIn) world codec)
-  refine EvalDistEq.trans ?_ ((hdir _ z.2).bind_left _)
-  rw [bind_map_left]
-  refine EvalDistEq.bind_right _ fun w => ?_
-  rw [LawfulApplicative.map_pure]
-  exact EvalDistEq.rfl
 
 end Equivalence
 

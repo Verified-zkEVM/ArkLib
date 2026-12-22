@@ -11,16 +11,16 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.VerifierQuery
 /-!
 # The sponge-query budget of the DSFS extraction program
 
-The normal form `dsfsExtractionNormal` of the DSFS extraction program runs the logged adversary,
-the logged DSFS decision, the extractor's word sampling and the extraction tail. Logging does not
-change the queries, the word sampling uses only coins, and the tail makes no sponge query. So an
-adversary with at most `Q` public sponge queries gives an extraction program with at most
+The extraction program runs the logged adversary, the logged DSFS decision and the extractor.
+Logging does not change the queries, and the extractor makes no sponge query. So an adversary with
+at most `Q` public sponge queries gives an extraction program with at most
 `Q + verifierQueryCount` sponge queries, the same budget as the soundness core.
 
 ## Main statements
 
-* `isQueryBoundP_liftPublic_dsfsExtractionNormal`: the bound in the hybrid interface, as needed by
-  `prEvent_playWordGame_not_collisionFree_le`.
+* `isQueryBoundP_dsfsLoggedPrefix`: the bound for the logged adversary and decision.
+* `isQueryBoundP_liftPublic_d2sExtractionProgram`: the bound for the program with `d2sExtractor`,
+  in the hybrid interface.
 -/
 
 @[expose] public section
@@ -134,39 +134,6 @@ theorem isQueryBoundP_dsfsLoggedPrefix (sc : StaticCodec U schedule)
   exact (isQueryBoundP_map_iff _ _ _).mpr
     (isQueryBoundP_liftComp_public
       (isQueryBoundP_withQueryLog_duplexSpongeFiatShamir_decide sc V stmt proof))
-
-/-- The DSFS extraction program in normal form makes at most `Q + verifierQueryCount` public
-sponge queries when the adversary makes at most `Q`. -/
-private theorem isQueryBoundP_dsfsExtractionNormal (sc : StaticCodec U schedule)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) {Q : ℕ}
-    (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
-      (U := U)) Q) :
-    (dsfsExtractionNormal V (StaticCodec.toCodec schedule sc) D E adv).IsQueryBoundP
-      (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U))
-      (Q + sc.verifierQueryCount δ) := by
-  unfold dsfsExtractionNormal
-  rw [← Nat.add_zero (Q + sc.verifierQueryCount δ)]
-  refine isQueryBoundP_bind (isQueryBoundP_dsfsLoggedPrefix sc V adv hQ) fun d _ => ?_
-  rw [← Nat.add_zero 0]
-  refine isQueryBoundP_bind (isQueryBoundP_liftComp_zero _ fun t => id) fun words _ => ?_
-  exact isQueryBoundP_liftComp_zero _ fun t => by rcases t with t | t <;> exact id
-
-/-- **Query budget of the extraction program.** The lifted normal form of the DSFS extraction
-program makes at most `Q + verifierQueryCount` sponge queries in the hybrid interface when the
-adversary makes at most `Q` public sponge queries. -/
-theorem isQueryBoundP_liftPublic_dsfsExtractionNormal (sc : StaticCodec U schedule)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) {Q : ℕ}
-    (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn)
-      (U := U)) Q) :
-    (liftPublic (δ := δ) (codec := StaticCodec.toCodec schedule sc)
-        (dsfsExtractionNormal V (StaticCodec.toCodec schedule sc) D E adv)).IsQueryBoundP
-      (hybridSpongeCounts (ι := ι) (StmtIn := StmtIn) (U := U) (δ := δ)
-        (protocol := schedule.toProtocol)) (Q + sc.verifierQueryCount δ) :=
-  isQueryBoundP_liftPublic (isQueryBoundP_dsfsExtractionNormal D E sc V adv hQ)
 
 omit [∀ n, SampleableType (Vector U n)] in
 /-- The native extraction tail adds no public sponge query to the logged prefix. -/
