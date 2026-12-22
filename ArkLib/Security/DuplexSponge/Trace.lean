@@ -573,6 +573,22 @@ lemma isPermutationForwardFirst_eq_true_iff
           exact PermutationForwardFirst.not_cons_inv (StmtIn := StmtIn) rest
       · rw [ite_eq_right hnp, ih, PermutationForwardFirst.cons_of_ne hnp]
 
+/-- Appending later queries keeps the first direction of an already recorded pair.
+Only pairs absent from the prefix take their first direction from the suffix. -/
+theorem isPermutationForwardFirst_append (trace tail : DuplexSpongeTrace StmtIn U)
+    (input output : CanonicalSpongeState U) :
+    isPermutationForwardFirst (trace ++ tail) input output =
+      if (input, output) ∈ normalizedPermutationPairs trace then
+        isPermutationForwardFirst trace input output
+      else isPermutationForwardFirst tail input output := by
+  induction trace with
+  | nil => simp [normalizedPermutationPairs]
+  | cons entry trace ih =>
+    by_cases h : normalizedPermutationPair? entry = some (input, output)
+    · simp [List.cons_append, isPermutationForwardFirst, h, normalizedPermutationPairs_cons]
+    · simp [List.cons_append, isPermutationForwardFirst, h, normalizedPermutationPairs_cons, ih]
+
+
 /-! ### The forward-first sub-index of `tr_∇.p` -/
 
 section ForwardPermutationSubindex
