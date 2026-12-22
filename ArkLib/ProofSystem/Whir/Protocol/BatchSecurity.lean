@@ -75,7 +75,7 @@ def seedClaims {n : ℕ} (mode : BatchMode F Ch)
   | .count _ => cls
 
 omit [Fintype F] [DecidableEq F] [Fintype ι'] in
-/-- The arity check ensures that the seed stage accounts for every pending claim. -/
+/-- If the checks of the batch stage pass, `seedClaims` returns the pending claims. -/
 theorem seedClaims_eq (mode : BatchMode F Ch)
     (x : ReadStmt R × (readOracles F ι ι' k k').Data) (tr : OracleTranscript (batchStageSpec Ch))
     (h : ∀ chk ∈ ((batchStage (Bo := (wordSlot F ι k).bundle)
