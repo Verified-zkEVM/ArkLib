@@ -19,7 +19,7 @@ This module relates that index to the collision-free tables of the soundness gam
   chain, with its recorded inputs and outputs, from a collision-free table.
 * `SpongeTable.Records.scanRepresents` relates the backward-scan index of a full occurrence log
   to the sampled-answer table, retaining repeated and inverse queries.
-* `StaticCodec.honestSqueezeInput_of_append` shows that later collision-free samples cannot
+* `Codec.honestSqueezeInput_of_append` shows that later collision-free samples cannot
   create a new squeeze key at an already recorded input.
 * `SpongeTable.Records.backtrackSqueezeKey_ne_err` excludes backward-scan forks and cycles
   outside a capacity collision.
@@ -962,16 +962,16 @@ theorem runSpongeOps_eq_of_lookups {first second : PartialSpongePermutation U}
 
 /-- A later table cannot make an already recorded input into a new honest squeeze input.
 The collision condition rules out new anchors and predecessors at earlier capacities. -/
-theorem StaticCodec.honestSqueezeInput_of_append {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) {newer table : SpongeTable StmtIn U}
+theorem Codec.honestSqueezeInput_of_append {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) {newer table : SpongeTable StmtIn U}
     (hfresh : SpongeTable.QueriesFresh (newer ++ table))
     (hcf : SpongeTable.CollisionFree (newer ++ table))
-    {key : SqueezeKey StmtIn U δ schedule.toProtocol} {input : CanonicalSpongeState U}
-    (h : honestSqueezeInput (StaticCodec.toCodec schedule sc) (newer ++ table) key = some input)
+    {key : SqueezeKey StmtIn U δ protocol} {input : CanonicalSpongeState U}
+    (h : honestSqueezeInput codec (newer ++ table) key = some input)
     (hcap : input.capacitySegment ∈ table.capacities) :
-    honestSqueezeInput (StaticCodec.toCodec schedule sc) table key = some input := by
+    honestSqueezeInput codec table key = some input := by
   obtain ⟨hblock, capacity, calls, final, hhash, hrun, rfl⟩ :=
-    (StaticCodec.honestSqueezeInput_eq_some_iff schedule sc _ key input).mp h
+    (Codec.honestSqueezeInput_eq_some_iff codec _ key input).mp h
   have hstart : (startSponge capacity).state.capacitySegment = capacity :=
     CanonicalSpongeState.capacitySegment_startState capacity (SpongeSize.R_plus_C_eq_N U)
   have hchain : HonestSpongeChain (newer ++ table) key.stmt calls final.state.capacitySegment := by
@@ -985,12 +985,23 @@ theorem StaticCodec.honestSqueezeInput_of_append {δ : Nat} (schedule : StaticPr
   have heq := SpongeTable.hashLookup_append hfresh hinitial
   rw [hhash, Option.some.injEq] at heq
   subst initial
-  refine (StaticCodec.honestSqueezeInput_eq_some_iff schedule sc _ key _).mpr
+  refine (Codec.honestSqueezeInput_eq_some_iff codec _ key _).mpr
     ⟨hblock, capacity, calls, final, hinitial, ?_, rfl⟩
   apply runSpongeOps_eq_of_lookups _ hrun
   intro current hcurrent
   obtain ⟨output, houtput⟩ := hold.lookup_defined hcurrent
   exact houtput.trans (SpongeTable.forwardLookup_append hfresh hcf houtput).symm
+
+/-- Static wrapper forwarding to `Codec.honestSqueezeInput_of_append`. -/
+theorem StaticCodec.honestSqueezeInput_of_append {δ : Nat} (schedule : StaticProtocol)
+    (sc : StaticCodec U schedule) {newer table : SpongeTable StmtIn U}
+    (hfresh : SpongeTable.QueriesFresh (newer ++ table))
+    (hcf : SpongeTable.CollisionFree (newer ++ table))
+    {key : SqueezeKey StmtIn U δ schedule.toProtocol} {input : CanonicalSpongeState U}
+    (h : honestSqueezeInput (StaticCodec.toCodec schedule sc) (newer ++ table) key = some input)
+    (hcap : input.capacitySegment ∈ table.capacities) :
+    honestSqueezeInput (StaticCodec.toCodec schedule sc) table key = some input :=
+  Codec.honestSqueezeInput_of_append (StaticCodec.toCodec schedule sc) hfresh hcf h hcap
 
 end Interactive.DuplexSponge
 

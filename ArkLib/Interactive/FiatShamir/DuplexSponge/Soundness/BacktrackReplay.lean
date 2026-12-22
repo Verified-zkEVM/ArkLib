@@ -16,13 +16,13 @@ cursor replay to honest sponge operations; message parsing uses the codec's conc
 
 ## Main results
 
-* `StaticCodec.backtrackSqueezeKey_eq` proves that BackTrack and cursor replay recover an honest
-  verifier-message key under the existing alignment and collision-freedom assumptions.
-* `StaticCodec.backtrackSqueezeKey_eq_some_iff_of_records` identifies raw BackTrack on the
+* `Codec.backtrackSqueezeKey_eq` proves that BackTrack and cursor replay recover an honest
+  verifier-message key under alignment and collision-freedom assumptions.
+* `Codec.backtrackSqueezeKey_eq_some_iff_of_records` identifies raw BackTrack on the
   occurrence log with the checked parser on the sampled table, preserving repeated queries.
-* `StaticCodec.backtrackSqueezeKey_recorded_forward` identifies the final-log classification of
+* `Codec.backtrackSqueezeKey_recorded_forward` identifies the final-log classification of
   a forward query with its classification just before that query.
-* `StaticCodec.parseSqueezeKey_eq_some_iff` characterizes the checked parser by honest evaluation.
+* `Codec.parseSqueezeKey_eq_some_iff` characterizes the checked parser by honest evaluation.
   The parser runs the finite scan and the message decoder; it does not choose a key by existence.
 -/
 
@@ -33,67 +33,6 @@ namespace Interactive.DuplexSponge
 open OracleComp OracleSpec Interaction PFunctor FreeM Interaction.TwoParty.Lens
 
 variable {U : Type} [SpongeSize U] [SpongeUnit U]
-
-/-- A pending rate unit survives until the next permutation input, or until the final state
-when the execution makes no further permutation call. -/
-theorem runSpongeOps_pending_unit (impl : PartialSpongePermutation U)
-    (ops : List (SpongeOp U)) {sponge final : CanonicalDuplexSponge U}
-    {made : List (CanonicalSpongeState U)}
-    (hrun : runSpongeOps impl sponge ops = some (made, final))
-    {index : Nat} (hindex : index < sponge.absorbPos) (hN : index < SpongeSize.N U)
-    (hsqueeze : (sponge.squeezePos : Nat) = SpongeSize.R U)
-    {first : CanonicalSpongeState U}
-    (hfirst : (made.reverse ++ [final.state]).head? = some first) :
-    first[index] = sponge.state[index] := by
-  induction ops generalizing sponge made with
-  | nil =>
-    cases hrun
-    simp only [List.reverse_nil, List.nil_append, List.head?_cons, Option.some.injEq] at hfirst
-    subst first
-    rfl
-  | cons op ops ih =>
-    obtain ⟨stepMade, next, restMade, hstep, hrest, hmade⟩ := runSpongeOps_cons_eq_some hrun
-    cases op with
-    | write unit =>
-      by_cases hfull : (sponge.absorbPos : Nat) = SpongeSize.R U
-      · simp only [spongeOpStep, hfull, ite_true] at hstep
-        obtain ⟨output, _, heq⟩ := Option.map_eq_some_iff.mp hstep
-        cases heq
-        rw [hmade] at hfirst
-        simp only [List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
-          List.cons_append, List.head?_cons, Option.some.injEq] at hfirst
-        subst first
-        rfl
-      · simp only [spongeOpStep, hfull, ite_false, Option.some.injEq, Prod.mk.injEq] at hstep
-        obtain ⟨rfl, rfl⟩ := hstep
-        simp only [List.append_nil] at hmade
-        subst made
-        have hlt : (sponge.absorbPos : Nat) < SpongeSize.R U := by
-          have := sponge.absorbPos.isLt
-          omega
-        have hsucc : ((sponge.absorbPos + 1 : Fin (SpongeSize.R U + 1)) : Nat) =
-            sponge.absorbPos + 1 := Fin.val_add_one_of_lt (by
-              rw [Fin.lt_def, Fin.val_last]
-              exact hlt)
-        have h := ih hrest (by simp only [hsucc]; omega) (by simp) hfirst
-        exact h.trans (Vector.getElem_set_ne sponge.absorbPos_lt_N hN (by omega))
-    | read =>
-      simp only [spongeOpStep, hsqueeze, ite_true] at hstep
-      obtain ⟨output, _, heq⟩ := Option.map_eq_some_iff.mp hstep
-      cases heq
-      rw [hmade] at hfirst
-      simp only [List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
-        List.cons_append, List.head?_cons, Option.some.injEq] at hfirst
-      subst first
-      rfl
-    | permute =>
-      obtain ⟨output, _, heq⟩ := Option.map_eq_some_iff.mp hstep
-      cases heq
-      rw [hmade] at hfirst
-      simp only [List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
-        List.cons_append, List.head?_cons, Option.some.injEq] at hfirst
-      subst first
-      rfl
 
 namespace BacktrackReplay
 
@@ -578,48 +517,42 @@ theorem SpongeTable.Records.backtrack_consistent
       rw [List.getElem_dropLast]
       exact hlookup
 
-namespace StaticCodec
-
--- Recursive replay follows the constructors of both the static schedule and its node type.
-attribute [local implicit_reducible] StaticProtocol.toProtocol Interactive.Node
-  Interactive.Node.position Interaction.TwoParty.Lens.owner StaticCodec.toCodec
+namespace Codec
 
 variable [DecidableEq U]
 
 /-- Cursor replay recovers the exact verifier-message node and block of an honest execution.
 Prover-message branches are recovered using the concrete message parser's round-trip law. -/
 theorem recoverVerifierNode_eq (impl : PartialSpongePermutation U) :
-    ∀ (schedule : StaticProtocol) (sc : StaticCodec U schedule) (fresh : Bool)
-      (node : ChallengeNode plainRoles schedule.toProtocol) (block : Nat)
+    ∀ {protocol : ProtocolSpec} (codec : Codec protocol U) (fresh : Bool)
+      (node : ChallengeNode plainRoles protocol) (block : Nat)
       (replay : BacktrackReplay U) (final : CanonicalDuplexSponge U),
-      sc.AlignedFrom fresh → (fresh = true → replay.sponge.squeezePos = Fin.last _) →
-      block * SpongeSize.R U < (StaticCodec.toCodec schedule sc).challengeSize node →
-      replay.Records impl (opsToChallenge schedule sc node ++ List.replicate block .permute) final →
-      recoverVerifierNode schedule.toProtocol (StaticCodec.toCodec schedule sc) replay =
-        some (node, block)
-  | .done, .done, _, node, _, _, _, _, _, _, _ => node.val.elim
-  | .message _ _, .message _ _ _ _ _ _, _, ⟨.inl (), h⟩, _, _, _, _, _, _, _ => nomatch h
-  | .message X tail, .message size encode parse parse_encode encode_eq next, fresh,
-      ⟨.inr ⟨move, node⟩, hn⟩, block, replay, final, haligned, hfresh, hblock, hrecords => by
-      dsimp only [StaticProtocol.toProtocol, toCodec] at *
-      change recoverVerifierNode (.liftBind (.message X) (fun _ => tail.toProtocol))
-        (toCodec (.message X tail)
-          (.message size encode parse parse_encode encode_eq next)) replay =
-          some (⟨.inr ⟨move, node⟩, hn⟩, block)
-      have hrecorded : replay.Records impl ((encode move).toList.map .write ++
-          (opsToChallenge tail next ⟨node, hn⟩ ++ List.replicate block .permute)) final := by
-        change replay.Records impl (((encode move).toList.map .write ++
-          opsToChallenge tail next ⟨node, hn⟩) ++ List.replicate block .permute) final at hrecords
-        rwa [List.append_assoc] at hrecords
+      Codec.AlignedFrom protocol fresh codec →
+      (fresh = true → replay.sponge.squeezePos = Fin.last _) →
+      block * SpongeSize.R U < codec.challengeSize node →
+      replay.Records impl (Codec.opsToChallenge codec node ++ List.replicate block .permute) final →
+      recoverVerifierNode protocol codec replay = some (node, block)
+  | .pure _, _, _, node, _, _, _, _, _, _, _ => node.val.elim
+  | .liftBind (.message _) _, _, _, ⟨.inl (), h⟩, _, _, _, _, _, _, _ => nomatch h
+  | .liftBind (.message X) rest, codec, fresh, ⟨.inr ⟨move, node⟩, hn⟩, block, replay, final,
+      haligned, hfresh, hblock, hrecords => by
+      let msgNode : MessageNode (.liftBind (.message X) rest) := ⟨Sum.inl (), rfl⟩
+      have hrecorded : replay.Records impl
+          ((codec.encode msgNode move).toList.map .write ++
+            (Codec.opsToChallenge (codec.child move) ⟨node, hn⟩ ++
+              List.replicate block .permute)) final := by
+        simpa only [Codec.opsToChallenge, List.append_assoc] using hrecords
+      let size := codec.messageSize msgNode
       have habs : ∃ (decoded : Vector U size) (after : BacktrackReplay U),
-          replay.absorb size = some (decoded, after) ∧ decoded.toList = (encode move).toList ∧
-          after.Records impl (opsToChallenge tail next ⟨node, hn⟩ ++
+          replay.absorb size = some (decoded, after) ∧
+          decoded.toList = (codec.encode msgNode move).toList ∧
+          after.Records impl (Codec.opsToChallenge (codec.child move) ⟨node, hn⟩ ++
             List.replicate block .permute) final := by
-        have h := hrecorded.absorb (encode move).toList
+        have h := hrecorded.absorb (codec.encode msgNode move).toList
         rw [Vector.length_toList] at h
         exact h
       obtain ⟨decoded, after, habs, hdecoded, hafter⟩ := habs
-      have heq : decoded = encode move := Vector.toList_inj.mp hdecoded
+      have heq : decoded = codec.encode msgNode move := Vector.toList_inj.mp hdecoded
       subst decoded
       have hfull : (fresh || decide (0 < size)) = true → after.sponge.squeezePos = Fin.last _ := by
         intro h
@@ -628,111 +561,100 @@ theorem recoverVerifierNode_eq (impl : PartialSpongePermutation U) :
         · exact Or.inr hsize
         · simp only [hsize, decide_false, Bool.or_false] at h
           exact Or.inl (hfresh h)
-      have hrec := recoverVerifierNode_eq impl tail next _ ⟨node, hn⟩ block
-        after final haligned hfull hblock hafter
-      have hparse := (toCodec (.message X tail)
-        (.message size encode parse parse_encode encode_eq next)).parse_encode ⟨.inl (), rfl⟩ move
-      change recoverVerifierNode (.liftBind (.message X) (fun _ => tail.toProtocol))
-        (toCodec (.message X tail)
-          (.message size encode parse parse_encode encode_eq next)) replay = _
+      have hrec := recoverVerifierNode_eq impl (codec.child move) _ ⟨node, hn⟩ block
+        after final (haligned move) hfull hblock hafter
       rw [recoverVerifierNode.eq_def]
-      dsimp only [toCodec]
-      change BacktrackReplay.absorb
-        ((toCodec (.message X tail)
-          (.message size encode parse parse_encode encode_eq next)).messageSize ⟨.inl (), rfl⟩)
-        replay = some ((toCodec (.message X tail)
-          (.message size encode parse parse_encode encode_eq next)).encode
-          ⟨.inl (), rfl⟩ move, after) at habs
+      change (replay.absorb size >>= fun pair =>
+        codec.parse msgNode pair.1 >>= fun message =>
+        guard (codec.encode msgNode message = pair.1) >>= fun _ =>
+        recoverVerifierNode (rest message) (codec.child message) pair.2 >>= fun found =>
+          some ((⟨Sum.inr ⟨message, found.1.val⟩, found.1.property⟩ :
+            ChallengeNode plainRoles (.liftBind (.message X) rest)), found.2)) = _
       rw [habs]
-      simp only [Option.bind_eq_bind, Option.bind_some]
-      rw [hparse]
-      simp only [Option.bind_some, guard, ite_true, Option.pure_def]
-      change (recoverVerifierNode tail.toProtocol (toCodec tail next) after
-        >>= fun pair => some ((⟨.inr ⟨move, pair.1.val⟩, pair.1.property⟩ :
-          ChallengeNode plainRoles (ProtocolSpec.message X fun _ => tail.toProtocol)), pair.2)) = _
-      rw [hrec]
-      rfl
-  | .challenge C tail, .challenge size decode surj next, fresh, ⟨.inl (), hn⟩,
-      block, replay, final, haligned, hfresh, hblock, hrecords => by
-      dsimp only [StaticProtocol.toProtocol, toCodec] at *
+      simp only [Option.bind_eq_bind, Option.bind]
+      rw [codec.parse_encode msgNode move]
+      simp only [guard, ite_true, Option.pure_def, hrec]
+  | .liftBind (.challenge C) rest, codec, _, ⟨.inl (), _⟩, block, replay, final,
+      haligned, hfresh, hblock, hrecords => by
       obtain ⟨hinputs, hlen⟩ := hrecords.permute_inputs block
       have hfull := hfresh haligned.1
-      have hsq := BacktrackReplay.squeeze_unanswered size 0 replay hinputs (by
-        change block * SpongeSize.R U < size at hblock
-        simpa [hfull, hlen] using hblock)
+      have hsq := BacktrackReplay.squeeze_unanswered (codec.challengeSize ⟨.inl (), rfl⟩) 0 replay
+        hinputs (by simpa [hfull, hlen] using hblock)
       simp only [Nat.zero_add, hlen] at hsq
-      change recoverVerifierNode (.liftBind (.challenge C) (fun _ => tail.toProtocol))
-        (toCodec (.challenge C tail) (.challenge size decode surj next)) replay = _
       rw [recoverVerifierNode.eq_def]
-      dsimp only [toCodec]
-      have hsize : (toCodec (.challenge C tail) (.challenge size decode surj next)).challengeSize
-          ⟨.inl (), rfl⟩ = size := rfl
-      rw [hsize, hsq]
+      change (replay.squeeze (codec.challengeSize ⟨.inl (), rfl⟩) 0 >>= fun result =>
+        match result with
+        | .inl found => some ((⟨Sum.inl (), rfl⟩ :
+            ChallengeNode plainRoles (.liftBind (.challenge C) rest)), found)
+        | .inr after => recoverVerifierNode (rest ()) (codec.child ()) after >>= fun found =>
+            some ((⟨Sum.inr ⟨(), found.1.val⟩, found.1.property⟩ :
+              ChallengeNode plainRoles (.liftBind (.challenge C) rest)), found.2)) = _
+      rw [hsq]
       rfl
-  | .challenge C tail, .challenge size decode surj next, fresh,
-      ⟨.inr ⟨⟨⟩, node⟩, hn⟩, block, replay, final, haligned, _, hblock, hrecords => by
-      dsimp only [StaticProtocol.toProtocol, toCodec] at *
-      have hrecorded : replay.Records impl (List.replicate size .read ++
-          (opsToChallenge tail next ⟨node, hn⟩ ++ List.replicate block .permute)) final := by
-        change replay.Records impl ((List.replicate size .read ++
-          opsToChallenge tail next ⟨node, hn⟩) ++ List.replicate block .permute) final at hrecords
-        rwa [List.append_assoc] at hrecords
-      obtain ⟨after, hsq, hafter⟩ := hrecorded.squeeze size 0
-      have hrec := recoverVerifierNode_eq impl tail next false ⟨node, hn⟩ block
+  | .liftBind (.challenge C) rest, codec, _, ⟨.inr ⟨⟨⟩, node⟩, hn⟩, block, replay, final,
+      haligned, _, hblock, hrecords => by
+      have hrecorded : replay.Records impl
+          (List.replicate (codec.challengeSize ⟨.inl (), rfl⟩) .read ++
+            (Codec.opsToChallenge (codec.child ()) ⟨node, hn⟩ ++
+              List.replicate block .permute)) final := by
+        simpa only [Codec.opsToChallenge, List.append_assoc] using hrecords
+      obtain ⟨after, hsq, hafter⟩ := hrecorded.squeeze (codec.challengeSize ⟨.inl (), rfl⟩) 0
+      have hrec := recoverVerifierNode_eq impl (codec.child ()) false ⟨node, hn⟩ block
         after final haligned.2 (fun h => nomatch h) hblock hafter
-      change recoverVerifierNode (.liftBind (.challenge C) (fun _ => tail.toProtocol))
-        (toCodec (.challenge C tail) (.challenge size decode surj next)) replay = _
       rw [recoverVerifierNode.eq_def]
-      dsimp only [toCodec]
-      have hsize : (toCodec (.challenge C tail) (.challenge size decode surj next)).challengeSize
-          ⟨.inl (), rfl⟩ = size := rfl
-      rw [hsize, hsq]
-      change (recoverVerifierNode tail.toProtocol (toCodec tail next) after
-        >>= fun pair => some ((⟨.inr ⟨(), pair.1.val⟩, pair.1.property⟩ :
-          ChallengeNode plainRoles (ProtocolSpec.challenge C tail.toProtocol)), pair.2)) = _
-      rw [hrec]
-      rfl
+      change (replay.squeeze (codec.challengeSize ⟨.inl (), rfl⟩) 0 >>= fun result =>
+        match result with
+        | .inl found => some ((⟨Sum.inl (), rfl⟩ :
+            ChallengeNode plainRoles (.liftBind (.challenge C) rest)), found)
+        | .inr after => recoverVerifierNode (rest ()) (codec.child ()) after >>= fun found =>
+            some ((⟨Sum.inr ⟨(), found.1.val⟩, found.1.property⟩ :
+              ChallengeNode plainRoles (.liftBind (.challenge C) rest)), found.2)) = _
+      rw [hsq]
+      simp only [Option.bind_eq_bind, Option.bind_some, hrec]
 
 /-- Successful replay identifies an honest verifier-message boundary in the recorded table. -/
 theorem recoverVerifierNode_sound {StmtIn : Type} (table : SpongeTable StmtIn U) :
-    ∀ (schedule : StaticProtocol) (sc : StaticCodec U schedule) (fresh : Bool)
+    ∀ {protocol : ProtocolSpec} (codec : Codec protocol U) (fresh : Bool)
       (replay : BacktrackReplay U) (final : CanonicalSpongeState U)
-      (node : ChallengeNode plainRoles schedule.toProtocol) (block : Nat),
-      sc.AlignedFrom fresh → (fresh = true → replay.sponge.squeezePos = Fin.last _) →
+      (node : ChallengeNode plainRoles protocol) (block : Nat),
+      Codec.AlignedFrom protocol fresh codec →
+      (fresh = true → replay.sponge.squeezePos = Fin.last _) →
       replay.Consistent table.partialPermutation final →
-      recoverVerifierNode schedule.toProtocol (toCodec schedule sc) replay =
-        some (node, block) →
-      block * SpongeSize.R U < (toCodec schedule sc).challengeSize node ∧
+      recoverVerifierNode protocol codec replay = some (node, block) →
+      block * SpongeSize.R U < codec.challengeSize node ∧
         (runSpongeOps table.partialPermutation replay.sponge
-          (opsToChallenge schedule sc node ++ List.replicate block .permute)).map
+          (Codec.opsToChallenge codec node ++ List.replicate block .permute)).map
             (fun result => result.2.state) = some final
-  | .done, .done, _, _, _, node, _, _, _, _, _ => node.val.elim
-  | .message X tail, .message size encode parse _ _ next, fresh, replay, final,
-      node, block, haligned, hfresh, hconsistent, hnode => by
+  | .pure _, _, _, _, _, node, _, _, _, _, _ => node.val.elim
+  | .liftBind (.message X) rest, codec, fresh, replay, final, node, block,
+      haligned, hfresh, hconsistent, hnode => by
       rw [recoverVerifierNode.eq_def] at hnode
-      dsimp only [StaticProtocol.toProtocol, toCodec] at hnode
+      let msgNode : MessageNode (.liftBind (.message X) rest) := ⟨Sum.inl (), rfl⟩
+      let size := codec.messageSize msgNode
       change (replay.absorb size >>= fun pair =>
-        parse pair.1 >>= fun message =>
-        guard (encode message = pair.1) >>= fun _ =>
-        recoverVerifierNode tail.toProtocol (toCodec tail next) pair.2 >>=
-          fun found => some ((⟨.inr ⟨message, found.1.val⟩, found.1.property⟩ :
-            ChallengeNode plainRoles (ProtocolSpec.message X fun _ => tail.toProtocol)),
-            found.2)) = some (node, block) at hnode
+        codec.parse msgNode pair.1 >>= fun message =>
+        guard (codec.encode msgNode message = pair.1) >>= fun _ =>
+        recoverVerifierNode (rest message) (codec.child message) pair.2 >>= fun found =>
+          some ((⟨Sum.inr ⟨message, found.1.val⟩, found.1.property⟩ :
+            ChallengeNode plainRoles (.liftBind (.message X) rest)), found.2)) =
+        some (node, block) at hnode
       cases habs : replay.absorb size with
       | none => simp [habs] at hnode
       | some pair =>
         obtain ⟨encoded, after⟩ := pair
         simp only [habs, Option.bind_eq_bind, Option.bind_some] at hnode
-        cases hparse : parse encoded with
-        | none => simp [hparse] at hnode
+        cases hparse : codec.parse msgNode encoded with
+        | none =>
+          rw [hparse] at hnode
+          cases hnode
         | some message =>
-          simp only [hparse, Option.bind_some] at hnode
-          by_cases hencoded : encode message = encoded
+          rw [hparse] at hnode
+          simp only [Option.bind_some] at hnode
+          by_cases hencoded : codec.encode msgNode message = encoded
           · simp only [hencoded, guard, ite_true, Option.pure_def, Option.bind_some] at hnode
             obtain ⟨⟨child, childBlock⟩, hchild, heq⟩ := Option.bind_eq_some_iff.mp hnode
-            have heq : ((⟨.inr ⟨message, child.val⟩, child.property⟩ :
-                ChallengeNode plainRoles (ProtocolSpec.message X fun _ => tail.toProtocol)),
-                  childBlock) =
+            have heq : ((⟨Sum.inr ⟨message, child.val⟩, child.property⟩ :
+                ChallengeNode plainRoles (.liftBind (.message X) rest)), childBlock) =
                 (node, block) := Option.some.inj heq
             obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq
             obtain ⟨made, hrun, hafter⟩ := hconsistent.absorb size habs
@@ -744,36 +666,38 @@ theorem recoverVerifierNode_sound {StmtIn : Type} (table : SpongeTable StmtIn U)
               · exact Or.inr hsize
               · simp only [hsize, decide_false, Bool.or_false] at h
                 exact Or.inl (hfresh h)
-            obtain ⟨hbound, hresult⟩ := recoverVerifierNode_sound table tail next
-              _ after final child childBlock haligned hfull hafter hchild
+            obtain ⟨hbound, hresult⟩ := recoverVerifierNode_sound table (codec.child message)
+              _ after final child childBlock (haligned message) hfull hafter hchild
             refine ⟨hbound, ?_⟩
             change (runSpongeOps table.partialPermutation replay.sponge
-              (((encode message).toList.map .write ++ opsToChallenge tail next child) ++
+              (((codec.encode msgNode message).toList.map .write ++
+                Codec.opsToChallenge (codec.child message) child) ++
                 List.replicate childBlock .permute)).map _ = _
             rw [List.append_assoc, runSpongeOps_append, hencoded, hrun]
             simpa only [Option.bind_some, Option.map_map, Function.comp_def] using hresult
-          · simp [guard, hencoded] at hnode
-  | .challenge C tail, .challenge size decode surj next, fresh, replay, final,
-      node, block, haligned, hfresh, hconsistent, hnode => by
+          · simp only [guard, hencoded, ite_false] at hnode
+            change none = some _ at hnode
+            cases hnode
+  | .liftBind (.challenge C) rest, codec, _, replay, final, node, block,
+      haligned, hfresh, hconsistent, hnode => by
       rw [recoverVerifierNode.eq_def] at hnode
-      dsimp only [StaticProtocol.toProtocol, toCodec] at hnode
+      let size := codec.challengeSize ⟨.inl (), rfl⟩
       change (replay.squeeze size 0 >>= fun result => match result with
-        | .inl found => some ((⟨.inl (), rfl⟩ : ChallengeNode plainRoles
-            (ProtocolSpec.challenge C tail.toProtocol)), found)
-        | .inr after => recoverVerifierNode tail.toProtocol (toCodec tail next)
-            after >>= fun found => some ((⟨.inr ⟨(), found.1.val⟩,
-              found.1.property⟩ : ChallengeNode plainRoles
-                (ProtocolSpec.challenge C tail.toProtocol)), found.2)) =
-              some (node, block) at hnode
+        | .inl found => some ((⟨.inl (), rfl⟩ :
+            ChallengeNode plainRoles (.liftBind (.challenge C) rest)), found)
+        | .inr after => recoverVerifierNode (rest ()) (codec.child ()) after >>= fun found =>
+            some ((⟨.inr ⟨(), found.1.val⟩, found.1.property⟩ :
+              ChallengeNode plainRoles (.liftBind (.challenge C) rest)), found.2)) =
+        some (node, block) at hnode
       cases hsqueeze : replay.squeeze size 0 with
       | none => simp [hsqueeze] at hnode
       | some result =>
         simp only [hsqueeze, Option.bind_eq_bind, Option.bind_some] at hnode
         cases result with
         | inl found =>
-          have heq : ((⟨.inl (), rfl⟩ : ChallengeNode plainRoles
-              (ProtocolSpec.challenge C tail.toProtocol)), found) = (node, block) :=
-                Option.some.inj hnode
+          have heq : ((⟨.inl (), rfl⟩ :
+              ChallengeNode plainRoles (.liftBind (.challenge C) rest)), found) =
+              (node, block) := Option.some.inj hnode
           obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq
           obtain ⟨steps, hsteps, hiter, hbound⟩ := hconsistent.squeeze_boundary size 0 hsqueeze
           simp only [Nat.zero_add] at hsteps
@@ -786,16 +710,15 @@ theorem recoverVerifierNode_sound {StmtIn : Type} (table : SpongeTable StmtIn U)
         | inr after =>
           obtain ⟨⟨child, childBlock⟩, hchild, heq⟩ := Option.bind_eq_some_iff.mp hnode
           have heq : ((⟨.inr ⟨(), child.val⟩, child.property⟩ :
-              ChallengeNode plainRoles (ProtocolSpec.challenge C tail.toProtocol)), childBlock) =
+              ChallengeNode plainRoles (.liftBind (.challenge C) rest)), childBlock) =
               (node, block) := Option.some.inj heq
           obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq
           obtain ⟨made, hrun, hafter⟩ := hconsistent.squeeze_complete size 0 hsqueeze
-          obtain ⟨hbound, hresult⟩ := recoverVerifierNode_sound table tail next
-            false after final child childBlock haligned.2
-            (fun h => nomatch h) hafter hchild
+          obtain ⟨hbound, hresult⟩ := recoverVerifierNode_sound table (codec.child ())
+            false after final child childBlock haligned.2 (fun h => nomatch h) hafter hchild
           refine ⟨hbound, ?_⟩
           change (runSpongeOps table.partialPermutation replay.sponge
-            ((List.replicate size .read ++ opsToChallenge tail next child) ++
+            ((List.replicate size .read ++ Codec.opsToChallenge (codec.child ()) child) ++
               List.replicate childBlock .permute)).map _ = _
           rw [List.append_assoc, runSpongeOps_append, hrun]
           simpa only [Option.bind_some, Option.map_map, Function.comp_def] using hresult
@@ -804,22 +727,21 @@ variable {StmtIn : Type} [DecidableEq StmtIn]
 
 /-- The concrete parser recovers an honest key from a log that represents the sampled table.
 The log may retain repeated query occurrences; it need not itself be collision-free. -/
-theorem backtrackSqueezeKey_eq_of_represents {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
+theorem backtrackSqueezeKey_eq_of_represents {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
     {table : SpongeTable StmtIn U} (hcf : table.CollisionFree) (occurrences : SpongeTable StmtIn U)
     (hindex : SpongeTable.ScanRepresents table (SpongeTable.scanIndex occurrences))
     (hlen : table.length ≤ occurrences.length)
     (hhashes : ∀ stmt, occurrences.hashLookup stmt = table.hashLookup stmt)
-    (key : SqueezeKey StmtIn U δ schedule.toProtocol)
-    (input : CanonicalSpongeState U)
-    (hinput : honestSqueezeInput (toCodec schedule sc) table key = some input) :
-    backtrackSqueezeKey (toCodec schedule sc) occurrences input = .some key := by
+    (key : SqueezeKey StmtIn U δ protocol) (input : CanonicalSpongeState U)
+    (hinput : honestSqueezeInput codec table key = some input) :
+    backtrackSqueezeKey codec occurrences input = .some key := by
   obtain ⟨hblock, capacity, calls, final, hhash, hrun, hfinal⟩ :=
-    (honestSqueezeInput_eq_some_iff schedule sc table key input).mp hinput
+    (Codec.honestSqueezeInput_eq_some_iff codec table key input).mp hinput
   have hstart : (startSponge capacity).state.capacitySegment = capacity :=
     CanonicalSpongeState.capacitySegment_startState capacity (SpongeSize.R_plus_C_eq_N U)
   have hchain : HonestSpongeChain table key.stmt calls input.capacitySegment := by
-    have h := HonestSpongeChain.runSpongeOps (opsToKey schedule sc key)
+    have h := HonestSpongeChain.runSpongeOps (Codec.opsToKey codec key)
       (by rw [hstart]; exact .start hhash) hrun
     simpa only [List.append_nil, hfinal] using h
   obtain ⟨seq, hscan, hstmt, hinputs, houtputs⟩ :=
@@ -830,14 +752,14 @@ theorem backtrackSqueezeKey_eq_of_represents {δ : Nat} (schedule : StaticProtoc
   let replay : BacktrackReplay U := ⟨startSponge capacity, seq.inputState, seq.outputState⟩
   have hrecords : replay.Records table.partialPermutation
       (key.salt.toList.map .write ++
-        (opsToChallenge schedule sc key.node ++ List.replicate key.block .permute)) final := by
+        (Codec.opsToChallenge codec key.node ++ List.replicate key.block .permute)) final := by
     refine ⟨calls, ?_, ?_, houtputs⟩
-    · simpa only [opsToKey, List.append_assoc] using hrun
+    · simpa only [Codec.opsToKey, List.append_assoc] using hrun
     · simpa only [hfinal] using hinputs
   have habs : ∃ (salt : Vector U δ) (after : BacktrackReplay U),
       replay.absorb δ = some (salt, after) ∧ salt.toList = key.salt.toList ∧
       after.Records table.partialPermutation
-        (opsToChallenge schedule sc key.node ++ List.replicate key.block .permute) final := by
+        (Codec.opsToChallenge codec key.node ++ List.replicate key.block .permute) final := by
     have h := hrecords.absorb key.salt.toList
     rw [Vector.length_toList] at h
     exact h
@@ -846,15 +768,14 @@ theorem backtrackSqueezeKey_eq_of_represents {δ : Nat} (schedule : StaticProtoc
   subst salt
   have hfull : after.sponge.squeezePos = Fin.last _ :=
     BacktrackReplay.absorb_squeezePos habs (Or.inl rfl)
-  have hnode := recoverVerifierNode_eq table.partialPermutation schedule sc true key.node
+  have hnode := recoverVerifierNode_eq table.partialPermutation codec true key.node
     key.block after final haligned (fun _ => hfull) hblock hafter
-  have hparse : parseBacktrackChain (toCodec schedule sc) occurrences input seq = some key := by
+  have hparse : parseBacktrackChain codec occurrences input seq = some key := by
     unfold parseBacktrackChain
     rw [hstmt, hhashes, hhash]
     change (replay.absorb δ >>= fun result =>
-      recoverVerifierNode schedule.toProtocol (toCodec schedule sc) result.2 >>= fun found =>
-        some (⟨key.stmt, result.1, found.1, found.2⟩ :
-          SqueezeKey StmtIn U δ schedule.toProtocol)) = _
+      recoverVerifierNode protocol codec result.2 >>= fun found =>
+        some (⟨key.stmt, result.1, found.1, found.2⟩ : SqueezeKey StmtIn U δ protocol)) = _
     rw [habs]
     simp only [Option.bind_eq_bind, Option.bind_some]
     rw [hnode]
@@ -868,84 +789,79 @@ theorem backtrackSqueezeKey_eq_of_represents {δ : Nat} (schedule : StaticProtoc
 
 /-- Repeated occurrences preserve honest-key recovery. The execution invariant supplies
 the index, length and hash-lookup facts required by the finite backward scan. -/
-theorem backtrackSqueezeKey_eq_of_records {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned) {table occurrences : SpongeTable StmtIn U}
-    (hcf : table.CollisionFree) (hrecord : SpongeTable.Records occurrences table)
-    (key : SqueezeKey StmtIn U δ schedule.toProtocol) (input : CanonicalSpongeState U)
-    (hinput : honestSqueezeInput (toCodec schedule sc) table key = some input) :
-    backtrackSqueezeKey (toCodec schedule sc) occurrences input = .some key :=
-  backtrackSqueezeKey_eq_of_represents schedule sc haligned hcf occurrences
+theorem backtrackSqueezeKey_eq_of_records {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
+    {table occurrences : SpongeTable StmtIn U} (hcf : table.CollisionFree)
+    (hrecord : SpongeTable.Records occurrences table)
+    (key : SqueezeKey StmtIn U δ protocol) (input : CanonicalSpongeState U)
+    (hinput : honestSqueezeInput codec table key = some input) :
+    backtrackSqueezeKey codec occurrences input = .some key :=
+  backtrackSqueezeKey_eq_of_represents codec haligned hcf occurrences
     hrecord.scanRepresents hrecord.length_le hrecord.hashLookup_eq key input hinput
 
-/-- A key recovered during a prefix is recovered unchanged from the complete occurrence log.
-Later fresh queries preserve its honest evaluation, and the full log retains the original query
-directions needed by BackTrack. -/
-theorem backtrackSqueezeKey_eq_of_prefix {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned) {newer table occurrences : SpongeTable StmtIn U}
-    (hcf : (newer ++ table).CollisionFree)
+/-- A key recovered during a prefix is recovered unchanged from the complete occurrence log. -/
+theorem backtrackSqueezeKey_eq_of_prefix {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
+    {newer table occurrences : SpongeTable StmtIn U} (hcf : (newer ++ table).CollisionFree)
     (hrecord : SpongeTable.Records occurrences (newer ++ table))
-    (key : SqueezeKey StmtIn U δ schedule.toProtocol) (input : CanonicalSpongeState U)
-    (hkey : recoverSqueezeKey (toCodec schedule sc) table input = some key) :
-    backtrackSqueezeKey (toCodec schedule sc) occurrences input = .some key :=
-  backtrackSqueezeKey_eq_of_records schedule sc haligned hcf hrecord key input
+    (key : SqueezeKey StmtIn U δ protocol) (input : CanonicalSpongeState U)
+    (hkey : recoverSqueezeKey codec table input = some key) :
+    backtrackSqueezeKey codec occurrences input = .some key :=
+  backtrackSqueezeKey_eq_of_records codec haligned hcf hrecord key input
     (honestSqueezeInput_append _ hrecord.queriesFresh hcf
       (honestSqueezeInput_of_recoverSqueezeKey _ _ _ _ hkey))
 
 /-- The concrete backward scan and cursor replay recover every honest squeeze key outside a
 capacity collision. Alignment ensures that a verifier message begins at a new squeeze block. -/
-theorem backtrackSqueezeKey_eq {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned) {table : SpongeTable StmtIn U}
-    (hcf : table.CollisionFree) (key : SqueezeKey StmtIn U δ schedule.toProtocol)
-    (input : CanonicalSpongeState U)
-    (hinput : honestSqueezeInput (toCodec schedule sc) table key = some input) :
-    backtrackSqueezeKey (toCodec schedule sc) table input = .some key := by
-  exact backtrackSqueezeKey_eq_of_represents schedule sc haligned hcf table
+theorem backtrackSqueezeKey_eq {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
+    {table : SpongeTable StmtIn U} (hcf : table.CollisionFree)
+    (key : SqueezeKey StmtIn U δ protocol) (input : CanonicalSpongeState U)
+    (hinput : honestSqueezeInput codec table key = some input) :
+    backtrackSqueezeKey codec table input = .some key :=
+  backtrackSqueezeKey_eq_of_represents codec haligned hcf table
     (SpongeTable.scanIndex_represents hcf) le_rfl (fun _ => rfl) key input hinput
 
 /-- For an aligned codec and a collision-free table, the executable parser inverts honest
 sponge evaluation. The reverse direction runs BackTrack; it does not choose an existential key. -/
-theorem parseSqueezeKey_eq_some_iff {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned) {table : SpongeTable StmtIn U} (hcf : table.CollisionFree)
-    (input : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ schedule.toProtocol) :
-    parseSqueezeKey (toCodec schedule sc) table input = some key ↔
-      honestSqueezeInput (toCodec schedule sc) table key = some input := by
+theorem parseSqueezeKey_eq_some_iff {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
+    {table : SpongeTable StmtIn U} (hcf : table.CollisionFree)
+    (input : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ protocol) :
+    parseSqueezeKey codec table input = some key ↔
+      honestSqueezeInput codec table key = some input := by
   constructor
-  · exact honestSqueezeInput_of_recoverSqueezeKey (toCodec schedule sc) table input key
+  · exact honestSqueezeInput_of_recoverSqueezeKey codec table input key
   · intro hinput
-    have hscan := backtrackSqueezeKey_eq schedule sc haligned hcf key input hinput
+    have hscan := backtrackSqueezeKey_eq codec haligned hcf key input hinput
     simp [parseSqueezeKey, recoverSqueezeKey, recoverSqueezeKeyCandidate, hscan, hinput]
 
 /-- Once an input capacity has been recorded, later fresh queries cannot change the parser's
 answer outside a capacity collision. This includes preserving the absence of a parsed key. -/
-theorem parseSqueezeKey_append {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned) {newer table : SpongeTable StmtIn U}
+theorem parseSqueezeKey_append {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
+    {newer table : SpongeTable StmtIn U}
     (hfresh : SpongeTable.QueriesFresh (newer ++ table))
     (hcf : (newer ++ table).CollisionFree) (input : CanonicalSpongeState U)
     (hcap : input.capacitySegment ∈ table.capacities) :
-    parseSqueezeKey (δ := δ) (toCodec schedule sc) (newer ++ table) input =
-      parseSqueezeKey (toCodec schedule sc) table input := by
+    parseSqueezeKey (δ := δ) codec (newer ++ table) input =
+      parseSqueezeKey codec table input := by
   apply Option.ext
   intro key
-  rw [parseSqueezeKey_eq_some_iff schedule sc haligned hcf,
-    parseSqueezeKey_eq_some_iff schedule sc haligned hcf.of_append]
-  exact ⟨fun h => honestSqueezeInput_of_append schedule sc hfresh hcf h hcap,
+  rw [parseSqueezeKey_eq_some_iff codec haligned hcf,
+    parseSqueezeKey_eq_some_iff codec haligned hcf.of_append]
+  exact ⟨fun h => Codec.honestSqueezeInput_of_append codec hfresh hcf h hcap,
     honestSqueezeInput_append _ hfresh hcf⟩
 
 /-- A parsed backtracking certificate evaluates to its final input in the sampled table. -/
-theorem parseBacktrackChain_sound {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
+theorem parseBacktrackChain_sound {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
     {occurrences table : SpongeTable StmtIn U} (hrecord : SpongeTable.Records occurrences table)
     (hcf : table.CollisionFree) (input : CanonicalSpongeState U)
     (chain : DuplexSpongeFS.Backtrack.BacktrackSequence occurrences.toQueryLog input)
-    (key : SqueezeKey StmtIn U δ schedule.toProtocol)
-    (hparse : parseBacktrackChain (δ := δ) (toCodec schedule sc) occurrences input chain =
-      some key) :
-    honestSqueezeInput (toCodec schedule sc) table key = some input := by
+    (key : SqueezeKey StmtIn U δ protocol)
+    (hparse : parseBacktrackChain (δ := δ) codec occurrences input chain = some key) :
+    honestSqueezeInput codec table key = some input := by
   unfold parseBacktrackChain at hparse
   cases hhash : occurrences.hashLookup chain.stmt with
   | none => simp [hhash] at hparse
@@ -954,39 +870,39 @@ theorem parseBacktrackChain_sound {δ : Nat} (schedule : StaticProtocol)
     simp only [Option.bind_eq_bind, Option.bind_some] at hparse
     let replay : BacktrackReplay U := ⟨startSponge capacity, chain.inputState, chain.outputState⟩
     change (replay.absorb δ >>= fun pair =>
-      recoverVerifierNode schedule.toProtocol (toCodec schedule sc) pair.2 >>= fun found =>
-        some (⟨chain.stmt, pair.1, found.1, found.2⟩ :
-          SqueezeKey StmtIn U δ schedule.toProtocol)) = some key at hparse
+      recoverVerifierNode protocol codec pair.2 >>= fun found =>
+        some (⟨chain.stmt, pair.1, found.1, found.2⟩ : SqueezeKey StmtIn U δ protocol)) =
+      some key at hparse
     obtain ⟨⟨salt, after⟩, habs, hparse⟩ := Option.bind_eq_some_iff.mp hparse
     obtain ⟨⟨node, block⟩, hnode, heq⟩ := Option.bind_eq_some_iff.mp hparse
-    have heq : (⟨chain.stmt, salt, node, block⟩ : SqueezeKey StmtIn U δ schedule.toProtocol) =
-        key := Option.some.inj heq
+    have heq : (⟨chain.stmt, salt, node, block⟩ : SqueezeKey StmtIn U δ protocol) = key :=
+      Option.some.inj heq
     subst key
     have hconsistent : replay.Consistent table.partialPermutation input :=
       hrecord.backtrack_consistent hcf chain (startSponge capacity)
     obtain ⟨saltCalls, hrun, hafter⟩ := hconsistent.absorb δ habs
     have hfull : after.sponge.squeezePos = Fin.last _ :=
       BacktrackReplay.absorb_squeezePos habs (Or.inl rfl)
-    obtain ⟨hbound, hresult⟩ := recoverVerifierNode_sound table schedule sc true
+    obtain ⟨hbound, hresult⟩ := recoverVerifierNode_sound table codec true
       after input node block haligned (fun _ => hfull) hafter hnode
     have hmap : (runSpongeOps table.partialPermutation (startSponge capacity)
-        (opsToKey schedule sc ⟨chain.stmt, salt, node, block⟩)).map
+        (Codec.opsToKey codec ⟨chain.stmt, salt, node, block⟩)).map
           (fun result => result.2.state) = some input := by
-      rw [opsToKey, List.append_assoc, runSpongeOps_append, hrun]
+      rw [Codec.opsToKey, List.append_assoc, runSpongeOps_append, hrun]
       simpa only [Option.bind_some, Option.map_map, Function.comp_def] using hresult
     obtain ⟨⟨calls, final⟩, hrun, hfinal⟩ := Option.map_eq_some_iff.mp hmap
-    apply (honestSqueezeInput_eq_some_iff schedule sc table _ input).mpr
+    apply (Codec.honestSqueezeInput_eq_some_iff codec table _ input).mpr
     refine ⟨hbound, capacity, calls, final, ?_, hrun, hfinal⟩
     exact (hrecord.hashLookup_eq chain.stmt).symm.trans hhash
 
 /-- BackTrack cannot return a spurious key on a recorded, collision-free execution. -/
-theorem honestSqueezeInput_of_backtrackSqueezeKey {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned) {occurrences table : SpongeTable StmtIn U}
-    (hrecord : SpongeTable.Records occurrences table) (hcf : table.CollisionFree)
-    (input : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ schedule.toProtocol)
-    (hkey : backtrackSqueezeKey (toCodec schedule sc) occurrences input = .some key) :
-    honestSqueezeInput (toCodec schedule sc) table key = some input := by
+theorem honestSqueezeInput_of_backtrackSqueezeKey {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
+    {occurrences table : SpongeTable StmtIn U} (hrecord : SpongeTable.Records occurrences table)
+    (hcf : table.CollisionFree) (input : CanonicalSpongeState U)
+    (key : SqueezeKey StmtIn U δ protocol)
+    (hkey : backtrackSqueezeKey codec occurrences input = .some key) :
+    honestSqueezeInput codec table key = some input := by
   unfold backtrackSqueezeKey at hkey
   dsimp only at hkey
   split at hkey
@@ -997,32 +913,31 @@ theorem honestSqueezeInput_of_backtrackSqueezeKey {δ : Nat} (schedule : StaticP
     · cases hkey
     · rename_i found hparse
       cases hkey
-      exact parseBacktrackChain_sound schedule sc haligned hrecord hcf input chain key hparse
+      exact parseBacktrackChain_sound codec haligned hrecord hcf input chain key hparse
 
 /-- The raw parser on the occurrence log agrees with the checked parser on sampled answers. -/
-theorem backtrackSqueezeKey_eq_some_iff_of_records {δ : Nat} (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned) {occurrences table : SpongeTable StmtIn U}
-    (hrecord : SpongeTable.Records occurrences table) (hcf : table.CollisionFree)
-    (input : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ schedule.toProtocol) :
-    backtrackSqueezeKey (toCodec schedule sc) occurrences input = .some key ↔
-      parseSqueezeKey (toCodec schedule sc) table input = some key := by
-  rw [parseSqueezeKey_eq_some_iff schedule sc haligned hcf]
-  exact ⟨honestSqueezeInput_of_backtrackSqueezeKey schedule sc haligned hrecord hcf input key,
-    backtrackSqueezeKey_eq_of_records schedule sc haligned hcf hrecord key input⟩
-
+theorem backtrackSqueezeKey_eq_some_iff_of_records {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
+    {occurrences table : SpongeTable StmtIn U} (hrecord : SpongeTable.Records occurrences table)
+    (hcf : table.CollisionFree) (input : CanonicalSpongeState U)
+    (key : SqueezeKey StmtIn U δ protocol) :
+    backtrackSqueezeKey codec occurrences input = .some key ↔
+      parseSqueezeKey codec table input = some key := by
+  rw [parseSqueezeKey_eq_some_iff codec haligned hcf]
+  exact ⟨honestSqueezeInput_of_backtrackSqueezeKey codec haligned hrecord hcf input key,
+    backtrackSqueezeKey_eq_of_records codec haligned hcf hrecord key input⟩
 
 /-! ## Parsing queries from the final log -/
 
 variable {δ : Nat}
 
-private theorem honestSqueezeInput_anchor (schedule : StaticProtocol) (sc : StaticCodec U schedule)
+private theorem honestSqueezeInput_anchor {protocol : ProtocolSpec} (codec : Codec protocol U)
     {table : SpongeTable StmtIn U} (hcf : table.CollisionFree)
-    {key : SqueezeKey StmtIn U δ schedule.toProtocol} {input : CanonicalSpongeState U}
-    (h : honestSqueezeInput (toCodec schedule sc) table key = some input) :
+    {key : SqueezeKey StmtIn U δ protocol} {input : CanonicalSpongeState U}
+    (h : honestSqueezeInput codec table key = some input) :
     ∃ entry ∈ table, entry.sampledCapacity = input.capacitySegment := by
   obtain ⟨_, capacity, calls, final, hhash, hrun, rfl⟩ :=
-    (honestSqueezeInput_eq_some_iff schedule sc table key input).mp h
+    (Codec.honestSqueezeInput_eq_some_iff codec table key input).mp h
   have hstart : (startSponge capacity).state.capacitySegment = capacity :=
     CanonicalSpongeState.capacitySegment_startState capacity (SpongeSize.R_plus_C_eq_N U)
   have hchain : HonestSpongeChain table key.stmt (calls ++ []) final.state.capacitySegment :=
@@ -1032,14 +947,14 @@ private theorem honestSqueezeInput_anchor (schedule : StaticProtocol) (sc : Stat
 
 /-- A cached honest squeeze input was first sampled by a forward query. An inverse-created
 edge cannot lie on its hash-anchored execution outside a capacity collision. -/
-theorem honestSqueezeInput_forward_mem (schedule : StaticProtocol) (sc : StaticCodec U schedule)
+theorem honestSqueezeInput_forward_mem {protocol : ProtocolSpec} (codec : Codec protocol U)
     {table : SpongeTable StmtIn U} (hcf : table.CollisionFree)
-    {key : SqueezeKey StmtIn U δ schedule.toProtocol} {input output : CanonicalSpongeState U}
-    (h : honestSqueezeInput (toCodec schedule sc) table key = some input)
+    {key : SqueezeKey StmtIn U δ protocol} {input output : CanonicalSpongeState U}
+    (h : honestSqueezeInput codec table key = some input)
     (hlookup : table.forwardLookup input = some output) :
     .forward input output ∈ table := by
   obtain ⟨_, capacity, calls, final, hhash, hrun, rfl⟩ :=
-    (honestSqueezeInput_eq_some_iff schedule sc table key input).mp h
+    (Codec.honestSqueezeInput_eq_some_iff codec table key input).mp h
   have hstart : (startSponge capacity).state.capacitySegment = capacity :=
     CanonicalSpongeState.capacitySegment_startState capacity (SpongeSize.R_plus_C_eq_N U)
   have hchain : HonestSpongeChain table key.stmt (calls ++ []) final.state.capacitySegment :=
@@ -1048,56 +963,53 @@ theorem honestSqueezeInput_forward_mem (schedule : StaticProtocol) (sc : StaticC
 
 /-- Answering a forward query cannot create a new parsed key at its own input.
 The new output has a different capacity, and all older anchors remain unchanged. -/
-theorem parseSqueezeKey_forward_cons (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
+theorem parseSqueezeKey_forward_cons {protocol : ProtocolSpec} (codec : Codec protocol U)
+    (haligned : codec.ChallengesAligned)
     {table : SpongeTable StmtIn U} (input output : CanonicalSpongeState U)
     (hfresh : SpongeTable.QueriesFresh (.forward input output :: table))
     (hcf : SpongeTable.CollisionFree (.forward input output :: table)) :
-    parseSqueezeKey (δ := δ) (toCodec schedule sc) (.forward input output :: table) input =
-      parseSqueezeKey (toCodec schedule sc) table input := by
+    parseSqueezeKey (δ := δ) codec (.forward input output :: table) input =
+      parseSqueezeKey codec table input := by
   apply Option.ext
   intro key
-  rw [parseSqueezeKey_eq_some_iff schedule sc haligned hcf,
-    parseSqueezeKey_eq_some_iff schedule sc haligned hcf.2.2]
+  rw [parseSqueezeKey_eq_some_iff codec haligned hcf,
+    parseSqueezeKey_eq_some_iff codec haligned hcf.2.2]
   constructor
   · intro h
-    obtain ⟨entry, hmem, hcap⟩ := honestSqueezeInput_anchor schedule sc hcf h
+    obtain ⟨entry, hmem, hcap⟩ := honestSqueezeInput_anchor codec hcf h
     have hold : entry ∈ table := by
       rcases List.mem_cons.mp hmem with rfl | hold
       · exact False.elim (hcf.2.1 (List.mem_singleton.mpr hcap))
       · exact hold
     have hin : input.capacitySegment ∈ table.capacities :=
       SpongeTable.mem_capacities hold (hcap ▸ List.mem_cons_self ..)
-    exact honestSqueezeInput_of_append schedule sc (newer := [.forward input output])
+    exact Codec.honestSqueezeInput_of_append codec (newer := [.forward input output])
       hfresh hcf h hin
   · exact honestSqueezeInput_append _ (newer := [.forward input output]) hfresh hcf
 
 /-- A recorded forward occurrence preserves the parser at that query's input, whether its
 answer is newly sampled or cached. -/
-theorem parseSqueezeKey_recorded_forward (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
+theorem parseSqueezeKey_recorded_forward {protocol : ProtocolSpec} (codec : Codec protocol U)
+    (haligned : codec.ChallengesAligned)
     {table next : SpongeTable StmtIn U} {input output : CanonicalSpongeState U}
     (hstep : SpongeTable.Recorded table (.forward input output) next)
     (hfresh : next.QueriesFresh) (hcf : next.CollisionFree) :
-    parseSqueezeKey (δ := δ) (toCodec schedule sc) next input =
-      parseSqueezeKey (toCodec schedule sc) table input := by
+    parseSqueezeKey (δ := δ) codec next input = parseSqueezeKey codec table input := by
   cases hstep with
   | forward_cached => rfl
-  | forward_fresh => exact parseSqueezeKey_forward_cons schedule sc haligned input output hfresh hcf
+  | forward_fresh => exact parseSqueezeKey_forward_cons codec haligned input output hfresh hcf
 
 /-- BackTrack run on the final log classifies an earlier forward query exactly as it did just
 before that query. In particular, later entries cannot turn an omitted query into a source query. -/
-theorem backtrackSqueezeKey_recorded_forward (schedule : StaticProtocol)
-    (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
+theorem backtrackSqueezeKey_recorded_forward {protocol : ProtocolSpec} (codec : Codec protocol U)
+    (haligned : codec.ChallengesAligned)
     {before after newer past all : SpongeTable StmtIn U}
     (hpast : SpongeTable.Records past before)
     {input output : CanonicalSpongeState U}
     (hstep : SpongeTable.Recorded before (.forward input output) after)
     (hall : SpongeTable.Records all (newer ++ after))
     (hcf : SpongeTable.CollisionFree (newer ++ after)) :
-    backtrackSqueezeKey (δ := δ) (toCodec schedule sc) all input =
-      backtrackSqueezeKey (toCodec schedule sc) past input := by
+    backtrackSqueezeKey (δ := δ) codec all input = backtrackSqueezeKey codec past input := by
   have hafter := hpast.cons hstep
   have hcfAfter : after.CollisionFree := hcf.of_append
   have hcfBefore : before.CollisionFree := by
@@ -1108,21 +1020,21 @@ theorem backtrackSqueezeKey_recorded_forward (schedule : StaticProtocol)
     cases hstep with
     | forward_cached h => exact SpongeTable.input_mem_capacities_of_forwardLookup h
     | forward_fresh => exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
-  have hparser : parseSqueezeKey (δ := δ) (toCodec schedule sc) (newer ++ after) input =
-      parseSqueezeKey (toCodec schedule sc) before input :=
-    (parseSqueezeKey_append schedule sc haligned hall.queriesFresh hcf input hinput).trans
-      (parseSqueezeKey_recorded_forward schedule sc haligned hstep hafter.queriesFresh hcfAfter)
-  have hsome (key : SqueezeKey StmtIn U δ schedule.toProtocol) :
-      backtrackSqueezeKey (toCodec schedule sc) all input = .some key ↔
-        backtrackSqueezeKey (toCodec schedule sc) past input = .some key := by
-    rw [backtrackSqueezeKey_eq_some_iff_of_records schedule sc haligned hall hcf,
-      backtrackSqueezeKey_eq_some_iff_of_records schedule sc haligned hpast hcfBefore, hparser]
-  have hneAll := hall.backtrackSqueezeKey_ne_err (δ := δ) (toCodec schedule sc) hcf input
-  have hnePast := hpast.backtrackSqueezeKey_ne_err (δ := δ) (toCodec schedule sc) hcfBefore input
-  cases hleft : backtrackSqueezeKey (δ := δ) (toCodec schedule sc) all input with
+  have hparser : parseSqueezeKey (δ := δ) codec (newer ++ after) input =
+      parseSqueezeKey codec before input :=
+    (parseSqueezeKey_append codec haligned hall.queriesFresh hcf input hinput).trans
+      (parseSqueezeKey_recorded_forward codec haligned hstep hafter.queriesFresh hcfAfter)
+  have hsome (key : SqueezeKey StmtIn U δ protocol) :
+      backtrackSqueezeKey codec all input = .some key ↔
+        backtrackSqueezeKey codec past input = .some key := by
+    rw [backtrackSqueezeKey_eq_some_iff_of_records codec haligned hall hcf,
+      backtrackSqueezeKey_eq_some_iff_of_records codec haligned hpast hcfBefore, hparser]
+  have hneAll := hall.backtrackSqueezeKey_ne_err (δ := δ) codec hcf input
+  have hnePast := hpast.backtrackSqueezeKey_ne_err (δ := δ) codec hcfBefore input
+  cases hleft : backtrackSqueezeKey (δ := δ) codec all input with
   | err => exact False.elim (hneAll hleft)
   | noResult =>
-    cases hright : backtrackSqueezeKey (δ := δ) (toCodec schedule sc) past input with
+    cases hright : backtrackSqueezeKey (δ := δ) codec past input with
     | err => exact False.elim (hnePast hright)
     | noResult => rfl
     | some key =>
@@ -1130,6 +1042,107 @@ theorem backtrackSqueezeKey_recorded_forward (schedule : StaticProtocol)
       rw [hleft] at h
       cases h
   | some key => exact ((hsome key).mp hleft).symm
+
+end Codec
+
+namespace StaticCodec
+
+variable [DecidableEq U] {StmtIn : Type} [DecidableEq StmtIn]
+
+/-- Static wrapper forwarding to `Codec.backtrackSqueezeKey_eq`. -/
+theorem backtrackSqueezeKey_eq {δ : Nat} (schedule : StaticProtocol) (sc : StaticCodec U schedule)
+    (haligned : sc.ChallengesAligned) {table : SpongeTable StmtIn U} (hcf : table.CollisionFree)
+    (key : SqueezeKey StmtIn U δ schedule.toProtocol) (input : CanonicalSpongeState U)
+    (hinput : honestSqueezeInput (toCodec schedule sc) table key = some input) :
+    backtrackSqueezeKey (toCodec schedule sc) table input = .some key :=
+  Codec.backtrackSqueezeKey_eq (toCodec schedule sc) (toCodec_challengesAligned haligned)
+    hcf key input hinput
+
+/-- Static wrapper forwarding to `Codec.parseSqueezeKey_eq_some_iff`. -/
+theorem parseSqueezeKey_eq_some_iff {δ : Nat} (schedule : StaticProtocol)
+    (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
+    {table : SpongeTable StmtIn U} (hcf : table.CollisionFree)
+    (input : CanonicalSpongeState U) (key : SqueezeKey StmtIn U δ schedule.toProtocol) :
+    parseSqueezeKey (toCodec schedule sc) table input = some key ↔
+      honestSqueezeInput (toCodec schedule sc) table key = some input :=
+  Codec.parseSqueezeKey_eq_some_iff (toCodec schedule sc) (toCodec_challengesAligned haligned)
+    hcf input key
+
+/-- Static wrapper forwarding to `Codec.backtrackSqueezeKey_eq_some_iff_of_records`. -/
+theorem backtrackSqueezeKey_eq_some_iff_of_records {δ : Nat} (schedule : StaticProtocol)
+    (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
+    {occurrences table : SpongeTable StmtIn U} (hrecord : SpongeTable.Records occurrences table)
+    (hcf : table.CollisionFree) (input : CanonicalSpongeState U)
+    (key : SqueezeKey StmtIn U δ schedule.toProtocol) :
+    backtrackSqueezeKey (toCodec schedule sc) occurrences input = .some key ↔
+      parseSqueezeKey (toCodec schedule sc) table input = some key :=
+  Codec.backtrackSqueezeKey_eq_some_iff_of_records (toCodec schedule sc)
+    (toCodec_challengesAligned haligned) hrecord hcf input key
+
+/-- Static wrapper forwarding to `Codec.backtrackSqueezeKey_eq_of_prefix`. -/
+theorem backtrackSqueezeKey_eq_of_prefix {δ : Nat} (schedule : StaticProtocol)
+    (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
+    {newer table occurrences : SpongeTable StmtIn U} (hcf : (newer ++ table).CollisionFree)
+    (hrecord : SpongeTable.Records occurrences (newer ++ table))
+    (key : SqueezeKey StmtIn U δ schedule.toProtocol) (input : CanonicalSpongeState U)
+    (hkey : recoverSqueezeKey (toCodec schedule sc) table input = some key) :
+    backtrackSqueezeKey (toCodec schedule sc) occurrences input = .some key :=
+  Codec.backtrackSqueezeKey_eq_of_prefix (toCodec schedule sc) (toCodec_challengesAligned haligned)
+    hcf hrecord key input hkey
+
+/-- Static wrapper forwarding to `Codec.backtrackSqueezeKey_eq_of_records`. -/
+theorem backtrackSqueezeKey_eq_of_records {δ : Nat} (schedule : StaticProtocol)
+    (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
+    {table occurrences : SpongeTable StmtIn U} (hcf : table.CollisionFree)
+    (hrecord : SpongeTable.Records occurrences table)
+    (key : SqueezeKey StmtIn U δ schedule.toProtocol) (input : CanonicalSpongeState U)
+    (hinput : honestSqueezeInput (toCodec schedule sc) table key = some input) :
+    backtrackSqueezeKey (toCodec schedule sc) occurrences input = .some key :=
+  Codec.backtrackSqueezeKey_eq_of_records (toCodec schedule sc)
+    (toCodec_challengesAligned haligned) hcf hrecord key input hinput
+
+/-- Static wrapper forwarding to `Codec.backtrackSqueezeKey_recorded_forward`. -/
+theorem backtrackSqueezeKey_recorded_forward {δ : Nat} (schedule : StaticProtocol)
+    (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
+    {before after newer past all : SpongeTable StmtIn U}
+    (hpast : SpongeTable.Records past before) {input output : CanonicalSpongeState U}
+    (hstep : SpongeTable.Recorded before (.forward input output) after)
+    (hall : SpongeTable.Records all (newer ++ after))
+    (hcf : SpongeTable.CollisionFree (newer ++ after)) :
+    backtrackSqueezeKey (δ := δ) (toCodec schedule sc) all input =
+      backtrackSqueezeKey (toCodec schedule sc) past input :=
+  Codec.backtrackSqueezeKey_recorded_forward (toCodec schedule sc)
+    (toCodec_challengesAligned haligned) hpast hstep hall hcf
+
+/-- Static wrapper forwarding to `Codec.honestSqueezeInput_forward_mem`. -/
+theorem honestSqueezeInput_forward_mem {δ : Nat} (schedule : StaticProtocol)
+    (sc : StaticCodec U schedule) {table : SpongeTable StmtIn U} (hcf : table.CollisionFree)
+    {key : SqueezeKey StmtIn U δ schedule.toProtocol} {input output : CanonicalSpongeState U}
+    (h : honestSqueezeInput (toCodec schedule sc) table key = some input)
+    (hlookup : table.forwardLookup input = some output) :
+    .forward input output ∈ table :=
+  Codec.honestSqueezeInput_forward_mem (toCodec schedule sc) hcf h hlookup
+
+/-- Static wrapper forwarding to `Codec.honestSqueezeInput_of_backtrackSqueezeKey`. -/
+theorem honestSqueezeInput_of_backtrackSqueezeKey {δ : Nat} (schedule : StaticProtocol)
+    (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
+    {occurrences table : SpongeTable StmtIn U} (hrecord : SpongeTable.Records occurrences table)
+    (hcf : table.CollisionFree) (input : CanonicalSpongeState U)
+    (key : SqueezeKey StmtIn U δ schedule.toProtocol)
+    (hkey : backtrackSqueezeKey (toCodec schedule sc) occurrences input = .some key) :
+    honestSqueezeInput (toCodec schedule sc) table key = some input :=
+  Codec.honestSqueezeInput_of_backtrackSqueezeKey (toCodec schedule sc)
+    (toCodec_challengesAligned haligned) hrecord hcf input key hkey
+
+/-- Static wrapper forwarding to `Codec.parseSqueezeKey_append`. -/
+theorem parseSqueezeKey_append {δ : Nat} (schedule : StaticProtocol) (sc : StaticCodec U schedule)
+    (haligned : sc.ChallengesAligned) {newer table : SpongeTable StmtIn U}
+    (hfresh : SpongeTable.QueriesFresh (newer ++ table)) (hcf : (newer ++ table).CollisionFree)
+    (input : CanonicalSpongeState U) (hcap : input.capacitySegment ∈ table.capacities) :
+    parseSqueezeKey (δ := δ) (toCodec schedule sc) (newer ++ table) input =
+      parseSqueezeKey (toCodec schedule sc) table input :=
+  Codec.parseSqueezeKey_append (toCodec schedule sc) (toCodec_challengesAligned haligned)
+    hfresh hcf input hcap
 
 end StaticCodec
 

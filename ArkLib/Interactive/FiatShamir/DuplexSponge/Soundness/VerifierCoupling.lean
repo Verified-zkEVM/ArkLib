@@ -15,7 +15,7 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.WordIntertwin
 
 In the word game (`playWordGame`), the duplex-sponge simulator programs the forward answers at
 honest squeeze inputs from the cached challenge-word oracle. This file proves that, for a static
-codec with aligned challenges (`StaticCodec.ChallengesAligned`), the DSFS verifier's sponge view
+codec with aligned challenges (`Codec.ChallengesAligned`), the DSFS verifier's sponge view
 then equals the direct verifier's word view whenever the final sponge table is collision free.
 
 * `WordInvariant`: the invariant of the word-game state. Table entries are fresh, cached words
@@ -221,7 +221,7 @@ end NewEntry
 
 section HonestCons
 
-variable {δ : Nat} (schedule : StaticProtocol) (sc : StaticCodec U schedule)
+variable {δ : Nat} {protocol : ProtocolSpec} (codec : Codec protocol U)
 
 omit [DecidableEq StmtIn] [DecidableEq U] in
 /-- The sponge after the hash answer carries the answer as its capacity. -/
@@ -231,15 +231,15 @@ private theorem startSponge_capacitySegment (capacity : Vector U (SpongeSize.C U
 
 /-- Outside a collision, an honest squeeze input of a table with one new entry is an honest input
 of the older table, or carries the sampled capacity of the new hash or forward entry. -/
-private theorem StaticCodec.honestSqueezeInput_cons {entry : SpongeTableEntry StmtIn U}
+private theorem Codec.honestSqueezeInput_cons {entry : SpongeTableEntry StmtIn U}
     {table : SpongeTable StmtIn U} (hcf : SpongeTable.CollisionFree (entry :: table))
-    {key : SqueezeKey StmtIn U δ schedule.toProtocol} {input : CanonicalSpongeState U}
-    (h : honestSqueezeInput (StaticCodec.toCodec schedule sc) (entry :: table) key = some input) :
-    honestSqueezeInput (StaticCodec.toCodec schedule sc) table key = some input ∨
+    {key : SqueezeKey StmtIn U δ protocol} {input : CanonicalSpongeState U}
+    (h : honestSqueezeInput codec (entry :: table) key = some input) :
+    honestSqueezeInput codec table key = some input ∨
       (input.capacitySegment = entry.sampledCapacity ∧
         ∀ input' output', entry ≠ .inverse input' output') := by
   obtain ⟨hblock, capacity, calls, final, hhash, hrun, rfl⟩ :=
-    (StaticCodec.honestSqueezeInput_eq_some_iff schedule sc _ key input).mp h
+    (Codec.honestSqueezeInput_eq_some_iff codec _ key input).mp h
   rcases SpongeTable.hashLookup_cons_eq_some hhash with rfl | hold
   · have hinv : ∀ i o, (SpongeTableEntry.hash key.stmt capacity : SpongeTableEntry StmtIn U) ≠
         .inverse i o := fun _ _ h => by cases h
@@ -249,18 +249,18 @@ private theorem StaticCodec.honestSqueezeInput_cons {entry : SpongeTableEntry St
         (startSponge capacity).state.capacitySegment := by
       rw [startSponge_capacitySegment]; exact .start hold
     rcases runSpongeOps_cons_cases hcf _ hchain hrun with hrun' | hnew
-    · exact Or.inl ((StaticCodec.honestSqueezeInput_eq_some_iff schedule sc _ key _).mpr
+    · exact Or.inl ((Codec.honestSqueezeInput_eq_some_iff codec _ key _).mpr
         ⟨hblock, capacity, calls, final, hold, hrun', rfl⟩)
     · exact Or.inr hnew
 
 /-- Outside a collision, the capacity of an honest squeeze input is a capacity of the table. -/
-private theorem StaticCodec.honestSqueezeInput_capacity_mem {table : SpongeTable StmtIn U}
-    (hcf : table.CollisionFree) {key : SqueezeKey StmtIn U δ schedule.toProtocol}
+private theorem Codec.honestSqueezeInput_capacity_mem {table : SpongeTable StmtIn U}
+    (hcf : table.CollisionFree) {key : SqueezeKey StmtIn U δ protocol}
     {input : CanonicalSpongeState U}
-    (h : honestSqueezeInput (StaticCodec.toCodec schedule sc) table key = some input) :
+    (h : honestSqueezeInput codec table key = some input) :
     input.capacitySegment ∈ table.capacities := by
   obtain ⟨-, capacity, calls, final, hhash, hrun, rfl⟩ :=
-    (StaticCodec.honestSqueezeInput_eq_some_iff schedule sc _ key input).mp h
+    (Codec.honestSqueezeInput_eq_some_iff codec _ key input).mp h
   have hchain : HonestSpongeChain table key.stmt []
       (startSponge capacity).state.capacitySegment := by
     rw [startSponge_capacitySegment]; exact .start hhash
@@ -537,23 +537,23 @@ private theorem exists_programmed_of_freshSqueezeKey_eq_none {codec : Codec prot
   simp only [Bool.not_eq_true', List.any_eq_false, decide_eq_true_eq] at hp
   exact hp (fun entry hentry => hne entry hentry)
 
-variable (schedule : StaticProtocol) (sc : StaticCodec U schedule)
+variable {protocol : ProtocolSpec} (codec : Codec protocol U)
 
 /-- A step that adds one entry at a fresh query keeps the invariant, given what the step adds to
 the programmed list: agreement of the new programmed entries, and programming of every forward
 answer added at an honest input. -/
 private theorem WordInvariant.cons
-    {w w' : WordState StmtIn U δ (StaticCodec.toCodec schedule sc)}
-    (hw : WordInvariant (StaticCodec.toCodec schedule sc) w) {entry : SpongeTableEntry StmtIn U}
+    {w w' : WordState StmtIn U δ codec}
+    (hw : WordInvariant codec w) {entry : SpongeTableEntry StmtIn U}
     (htable : w'.1.table = entry :: w.1.table) (hfresh : entry.QueryFreshIn w.1.table)
     (hprog : ∀ e ∈ w.1.programmed, e ∈ w'.1.programmed) (hle : w.2 ≤ w'.2)
-    (hdec : CacheDecodes (StaticCodec.toCodec schedule sc) w'.2)
+    (hdec : CacheDecodes codec w'.2)
     (hnew : SpongeTable.CollisionFree (entry :: w.1.table) → ∀ e ∈ w'.1.programmed,
-      e ∉ w.1.programmed → ProgrammedAgrees (StaticCodec.toCodec schedule sc) w' e)
+      e ∉ w.1.programmed → ProgrammedAgrees codec w' e)
     (hcov : SpongeTable.CollisionFree (entry :: w.1.table) → ∀ key input output,
-      honestSqueezeInput (StaticCodec.toCodec schedule sc) w.1.table key = some input →
+      honestSqueezeInput codec w.1.table key = some input →
         entry = .forward input output → (key, output) ∈ w'.1.programmed) :
-    WordInvariant (StaticCodec.toCodec schedule sc) w' where
+    WordInvariant codec w' where
   queriesFresh := htable ▸ ⟨hfresh, hw.queriesFresh⟩
   decodes := hdec
   programmed hcf e he := by
@@ -569,7 +569,7 @@ private theorem WordInvariant.cons
     · exact hnew hcf e he hold
   covered hcf key input output hinput hlookup := by
     rw [htable] at hcf hinput hlookup
-    rcases StaticCodec.honestSqueezeInput_cons schedule sc hcf hinput with hold | ⟨hcap, hinv⟩
+    rcases Codec.honestSqueezeInput_cons codec hcf hinput with hold | ⟨hcap, hinv⟩
     · rcases SpongeTable.forwardLookup_cons_eq_some hlookup with hedge | hT
       · cases entry with
         | hash _ _ => simp [SpongeTableEntry.edge?] at hedge
@@ -580,46 +580,42 @@ private theorem WordInvariant.cons
         | inverse input' output' =>
           simp only [SpongeTableEntry.edge?, Option.some.injEq, Prod.mk.injEq] at hedge
           obtain ⟨rfl, rfl⟩ := hedge
-          exact (hcf.1 (StaticCodec.honestSqueezeInput_capacity_mem schedule sc hcf.2.2
-            hold)).elim
+          exact (hcf.1 (Codec.honestSqueezeInput_capacity_mem codec hcf.2.2 hold)).elim
       · exact hprog _ (hw.covered hcf.2.2 key input output hold hT)
     · exact (forwardLookup_cons_ne_of_capacity hcf hinv hcap hlookup).elim
 
 variable [∀ n, SampleableType (Vector U n)]
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-  {sampler : QueryImpl (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)) ProbComp}
+  [DecidableEq (ChallengeNode plainRoles protocol)]
+  {sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp}
 
 /-- **The sponge step.** A simulator step programmed from the cached word oracle keeps the
-invariant, for an aligned static codec and a sampler whose words decode to its challenges. -/
-theorem wordInvariant_simulatorStep
-    (haligned : sc.ChallengesAligned)
-    (hsampler : ∀ key, ∀ v ∈ support (sampler key),
-      (StaticCodec.toCodec schedule sc).decode key.2.2 v.2 = v.1)
+invariant, for an aligned codec and a sampler whose words decode to its challenges. -/
+theorem Codec.wordInvariant_simulatorStep
+    (haligned : codec.ChallengesAligned)
+    (hsampler : ∀ key, ∀ v ∈ support (sampler key), codec.decode key.2.2 v.2 = v.1)
     (q : (duplexSpongeOracle StmtIn U).Domain)
-    (w : WordState StmtIn U δ (StaticCodec.toCodec schedule sc))
-    (hw : WordInvariant (StaticCodec.toCodec schedule sc) w) :
-    ∀ z ∈ support ((simulatorWith (StaticCodec.toCodec schedule sc)
-      (challengeWordSource (StaticCodec.toCodec schedule sc) sampler.withCaching) q).run w),
-      WordInvariant (StaticCodec.toCodec schedule sc) z.2 := by
+    (w : WordState StmtIn U δ codec) (hw : WordInvariant codec w) :
+    ∀ z ∈ support ((simulatorWith codec
+      (challengeWordSource codec sampler.withCaching) q).run w),
+      WordInvariant codec z.2 := by
   intro z hz
-  have hcoins : ∀ n, (challengeWordSource (StaticCodec.toCodec schedule sc)
-      sampler.withCaching) (.inr n) = StateT.lift (query (spec := unifSpec) n) := fun _ => rfl
+  have hcoins : ∀ n, (challengeWordSource codec sampler.withCaching) (.inr n) =
+      StateT.lift (query (spec := unifSpec) n) := fun _ => rfl
   rcases q with stmt | input | output
   · rcases simulatorWith_hash_support _ _ hcoins stmt w hz with ⟨-, h⟩ | ⟨hfresh, h⟩
     · rw [h]; exact hw
     · rw [h]
-      exact hw.cons schedule sc rfl hfresh (fun _ he => he) le_rfl hw.decodes
+      exact hw.cons codec rfl hfresh (fun _ he => he) le_rfl hw.decodes
         (fun _ _ he hn => absurd he hn) (fun _ _ _ _ _ h => by cases h)
   · rcases simulatorWith_forward_support _ _ hcoins input w hz with ⟨-, h⟩ |
       ⟨hfresh, hkey, h⟩ | ⟨hfresh, key, hkey, rate, capacity, hrate, hout, h⟩
     · rw [h]; exact hw
     · rw [h]
-      refine hw.cons schedule sc rfl hfresh (fun _ he => he) le_rfl hw.decodes
+      refine hw.cons codec rfl hfresh (fun _ he => he) le_rfl hw.decodes
         (fun _ _ he hn => absurd he hn) ?_
       intro hcf key x y hx he
       cases he
-      have hparse := (StaticCodec.parseSqueezeKey_eq_some_iff schedule sc haligned hcf.2.2
-        input key).mpr hx
+      have hparse := (Codec.parseSqueezeKey_eq_some_iff codec haligned hcf.2.2 input key).mpr hx
       obtain ⟨e, he, rfl⟩ := exists_programmed_of_freshSqueezeKey_eq_none hkey hparse
       obtain ⟨⟨x', hx', hlookup⟩, -⟩ := hw.programmed hcf.2.2 e he
       rw [hx, Option.some.injEq] at hx'
@@ -629,13 +625,13 @@ theorem wordInvariant_simulatorStep
     · obtain ⟨hle, hdec, c, hc, hblock⟩ := challengeWordSource_block_support hsampler key
         hw.decodes hrate
       have hparse := parseSqueezeKey_of_freshSqueezeKey hkey
-      refine hw.cons schedule sc (entry := .forward input z.1) (by rw [h]) hfresh
+      refine hw.cons codec (entry := .forward input z.1) (by rw [h]) hfresh
         (fun e he => by rw [h]; exact .tail _ he)
         hle hdec ?_ ?_
       · intro hcf e he hn
         rw [h] at he
         rcases List.mem_cons.mp he with rfl | hold
-        · have hinput := (StaticCodec.parseSqueezeKey_eq_some_iff schedule sc haligned hcf.2.2
+        · have hinput := (Codec.parseSqueezeKey_eq_some_iff codec haligned hcf.2.2
             input key).mp hparse
           refine ⟨⟨input, ?_, ?_⟩, c, hc, fun i hi hs => ?_⟩
           · rw [h]
@@ -648,7 +644,7 @@ theorem wordInvariant_simulatorStep
         · exact absurd hold hn
       · intro hcf key' x y hx he
         cases he
-        have hparse' := (StaticCodec.parseSqueezeKey_eq_some_iff schedule sc haligned hcf.2.2
+        have hparse' := (Codec.parseSqueezeKey_eq_some_iff codec haligned hcf.2.2
           input key').mpr hx
         rw [hparse, Option.some.injEq] at hparse'
         subst hparse'
@@ -657,7 +653,7 @@ theorem wordInvariant_simulatorStep
   · rcases simulatorWith_inverse_support _ _ hcoins output w hz with ⟨-, h⟩ | ⟨hfresh, h⟩
     · rw [h]; exact hw
     · rw [h]
-      exact hw.cons schedule sc rfl hfresh (fun _ he => he) le_rfl hw.decodes
+      exact hw.cons codec rfl hfresh (fun _ he => he) le_rfl hw.decodes
         (fun _ _ he hn => absurd he hn) (fun _ _ _ _ _ h => by cases h)
 
 end Preservation
@@ -816,26 +812,22 @@ omit [DecidableEq StmtIn] [DecidableEq U] in
 /-- The sponge runner completes a path with the challenges of `draw` when, at every challenge
 node, `draw` returns the decoding of the units squeezed after the node's operations. -/
 private theorem completeSponge_completeWith (impl : PartialSpongePermutation U) :
-    ∀ (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-      (path : Path schedule.toProtocol) (sponge : CanonicalDuplexSponge U)
-      {view : TranscriptAt plainRoles schedule.toProtocol path} {final : CanonicalDuplexSponge U}
-      (draw : (q : ChallengeNode plainRoles schedule.toProtocol) →
-        Option (challengeSpec plainRoles schedule.toProtocol q)),
-      (∀ node made reached, runSpongeOps impl sponge (StaticCodec.opsToChallenge schedule sc node) =
+    ∀ {protocol : ProtocolSpec} (codec : Codec protocol U)
+      (path : Path protocol) (sponge : CanonicalDuplexSponge U)
+      {view : TranscriptAt plainRoles protocol path} {final : CanonicalDuplexSponge U}
+      (draw : (q : ChallengeNode plainRoles protocol) →
+        Option (challengeSpec plainRoles protocol q)),
+      (∀ node made reached, runSpongeOps impl sponge (Codec.opsToChallenge codec node) =
           some (made, reached) → ∀ encoded next,
-          simulateQ impl (reached.squeeze ((StaticCodec.toCodec schedule sc).challengeSize node)) =
-            some (encoded, next) →
-          draw node = some ((StaticCodec.toCodec schedule sc).decode node encoded)) →
-      simulateQ impl (completeSponge schedule.toProtocol (StaticCodec.toCodec schedule sc) path
-        sponge) = some (view, final) →
-      completeWith schedule.toProtocol path draw = some view
-  | .done, .done, ⟨⟩, sponge, ⟨⟨⟩, _⟩, final, draw, _, h => rfl
-  | .message X tail, .message size encode _ _ _ next, ⟨message, path⟩, sponge, view, final, draw,
-      hdraw, h => by
-    change simulateQ impl (sponge.absorb (encode message).toList >>= fun mid =>
-      completeSponge tail.toProtocol (StaticCodec.toCodec tail next) path mid >>= fun r =>
-        pure (TranscriptAt.prepend (a := .message X) (rest := fun _ => tail.toProtocol) message r.1,
-          r.2)) = _ at h
+          simulateQ impl (reached.squeeze (codec.challengeSize node)) = some (encoded, next) →
+          draw node = some (codec.decode node encoded)) →
+      simulateQ impl (completeSponge protocol codec path sponge) = some (view, final) →
+      completeWith protocol path draw = some view
+  | .pure _, _, ⟨⟩, _, ⟨⟨⟩, _⟩, _, _, _, _ => rfl
+  | .liftBind (.message X) rest, codec, ⟨message, path⟩, sponge, _, _, draw, hdraw, h => by
+    change simulateQ impl (sponge.absorb (codec.encode ⟨.inl (), rfl⟩ message).toList >>= fun mid =>
+      completeSponge (rest message) (codec.child message) path mid >>= fun r =>
+        pure (TranscriptAt.prepend (a := .message X) (rest := rest) message r.1, r.2)) = _ at h
     rw [simulateQ_bind] at h
     obtain ⟨mid, hmid, h⟩ := Option.bind_eq_some_iff.mp h
     rw [simulateQ_bind] at h
@@ -845,22 +837,21 @@ private theorem completeSponge_completeWith (impl : PartialSpongePermutation U) 
     rw [simulateQ_absorb] at hmid
     obtain ⟨⟨written, mid'⟩, hwrite, hmid'⟩ := Option.map_eq_some_iff.mp hmid
     cases hmid'
-    have hview := completeSponge_completeWith impl tail next path mid'
-      (childDraw plainRoles (.message X) (fun _ => tail.toProtocol) draw message)
+    have hview := completeSponge_completeWith impl (codec.child message) path mid'
+      (childDraw plainRoles (.message X) rest draw message)
       (fun node made reached hrun encoded nxt hsq =>
         hdraw (ChallengeNode.child message node) _ reached
           (runSpongeOps_append_of_eq_some hwrite hrun) encoded nxt hsq) hrec
-    exact congrArg (fun o => TranscriptAt.prepend (a := .message X)
-      (rest := fun _ => tail.toProtocol) message <$> o) hview
-  | .challenge C tail, .challenge size decode surj next, ⟨⟨⟩, path⟩, sponge, view, final, draw,
-      hdraw, h => by
-    change simulateQ impl (sponge.squeeze size >>= fun r =>
-      completeSponge tail.toProtocol (StaticCodec.toCodec tail next) path r.2 >>= fun t =>
+    exact congrArg (fun o => TranscriptAt.prepend (a := .message X) (rest := rest) message <$> o)
+      hview
+  | .liftBind (.challenge C) rest, codec, ⟨⟨⟩, path⟩, sponge, _, _, draw, hdraw, h => by
+    change simulateQ impl (sponge.squeeze (codec.challengeSize ⟨.inl (), rfl⟩) >>= fun r =>
+      completeSponge (rest ()) (codec.child ()) path r.2 >>= fun t =>
         pure (f := OracleComp _)
-          (α := TranscriptAt plainRoles (StaticProtocol.challenge C tail).toProtocol ⟨⟨⟩, path⟩ ×
+          (α := TranscriptAt plainRoles (.liftBind (.challenge C) rest) ⟨⟨⟩, path⟩ ×
             CanonicalDuplexSponge U)
-          ((TranscriptAt.prepend (a := .challenge C) (rest := fun _ => tail.toProtocol)
-            (decode r.1) t.1 :), t.2)) = _ at h
+          (TranscriptAt.prepend (a := .challenge C) (rest := rest)
+            (codec.decode ⟨.inl (), rfl⟩ r.1) t.1, t.2)) = _ at h
     rw [simulateQ_bind] at h
     obtain ⟨⟨encoded, mid⟩, hsq, h⟩ := Option.bind_eq_some_iff.mp h
     rw [simulateQ_bind] at h
@@ -868,21 +859,21 @@ private theorem completeSponge_completeWith (impl : PartialSpongePermutation U) 
     rw [simulateQ_pure] at hfin
     cases hfin
     have hroot := hdraw ⟨.inl (), rfl⟩ [] sponge rfl encoded mid hsq
-    have hreads := simulateQ_squeeze impl sponge size
+    have hreads := simulateQ_squeeze impl sponge (codec.challengeSize ⟨.inl (), rfl⟩)
     rw [hsq] at hreads
     obtain ⟨⟨readMade, mid'⟩, hreadRun, hmid⟩ := Option.map_eq_some_iff.mp hreads.symm
     cases hmid
-    have hview := completeSponge_completeWith impl tail next path mid
-      (childDraw plainRoles (.challenge C) (fun _ => tail.toProtocol) draw ())
+    have hview := completeSponge_completeWith impl (codec.child ()) path mid
+      (childDraw plainRoles (.challenge C) rest draw ())
       (fun node made reached hrun encoded' nxt hsq' =>
         hdraw (ChallengeNode.child (roles := plainRoles) (a := PlainPos.challenge C)
-          (next := fun _ => tail.toProtocol) (b := ()) node) _ reached
+          (next := rest) (b := ()) node) _ reached
           (runSpongeOps_append_of_eq_some hreadRun hrun) encoded' nxt hsq') hrec
-    change rootDraw plainRoles (.challenge C) (fun _ => tail.toProtocol) draw rfl >>= _ = _
-    rw [show rootDraw plainRoles (.challenge C) (fun _ => tail.toProtocol) draw rfl =
-      some (decode encoded) from hroot]
-    exact congrArg (fun o => TranscriptAt.prepend (a := .challenge C)
-      (rest := fun _ => tail.toProtocol) (decode encoded) <$> o) hview
+    change rootDraw plainRoles (.challenge C) rest draw rfl >>= _ = _
+    rw [show rootDraw plainRoles (.challenge C) rest draw rfl =
+      some (codec.decode ⟨.inl (), rfl⟩ encoded) from hroot]
+    exact congrArg (fun o => TranscriptAt.prepend (a := .challenge C) (rest := rest)
+      (codec.decode ⟨.inl (), rfl⟩ encoded) <$> o) hview
 
 /-- A replay of the verifier's sponge run against a table starts from the statement's hash answer,
 absorbs the salt, then completes the path through the table's forward answers. -/
@@ -927,6 +918,63 @@ def CacheRatesAgree {δ : Nat} {protocol : ProtocolSpec} (codec : Codec protocol
           (answerWord reply)[key.block * SpongeSize.R U + i]
 
 /-- Under rate agreement, a replayed nonempty squeeze gives exactly the cached word. -/
+theorem Codec.cached_word_of_squeeze_of_rates {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
+    {table : SpongeTable StmtIn U} {cache : (challengeWordSpec StmtIn U δ codec).QueryCache}
+    (hrates : CacheRatesAgree codec table cache)
+    {stmt : StmtIn} {salt : Vector U δ} {capacity : Vector U (SpongeSize.C U)}
+    {made₀ : List (CanonicalSpongeState U)} {sponge : CanonicalDuplexSponge U}
+    (hcap : table.hashLookup stmt = some capacity)
+    (hsalt : runSpongeOps table.partialPermutation (startSponge capacity)
+      (salt.toList.map .write) = some (made₀, sponge))
+    (node : ChallengeNode plainRoles protocol) {made : List (CanonicalSpongeState U)}
+    {reached : CanonicalDuplexSponge U}
+    (hops : runSpongeOps table.partialPermutation sponge
+      (Codec.opsToChallenge codec node) = some (made, reached))
+    {encoded : Vector U (codec.challengeSize node)} {next : CanonicalDuplexSponge U}
+    (hsq : simulateQ table.partialPermutation (reached.squeeze (codec.challengeSize node)) =
+      some (encoded, next))
+    (hpos : 0 < codec.challengeSize node) :
+    ∃ c, cache (stmt, salt, node) = some c ∧ answerWord c = encoded := by
+  have hlast : reached.squeezePos = Fin.last _ :=
+    Codec.runSpongeOps_opsToChallenge_squeezePos table.partialPermutation codec true node
+      haligned (fun _ => runSpongeOps_write_squeezePos _ _ hsalt (Or.inr rfl)) hops
+  have hunit : ∀ i (hi : i < codec.challengeSize node),
+      ∃ c, cache (stmt, salt, node) = some c ∧ encoded[i] = (answerWord c)[i] := by
+    intro i hi
+    have hget := simulateQ_squeeze_getElem table _ reached hsq i hi
+    obtain ⟨out, hout, hval⟩ := Option.map_eq_some_iff.mp hget
+    simp only [hlast, Fin.val_last, Nat.add_mod_left] at hout hval
+    rw [show (SpongeSize.R U + i) / SpongeSize.R U = i / SpongeSize.R U + 1 by
+      rw [Nat.add_comm, Nat.add_div_right _ (SpongeSize.R_pos U)]] at hout
+    change (iterateLookup table (i / SpongeSize.R U) reached.state).bind table.forwardLookup =
+      some out at hout
+    obtain ⟨input, hin, hfwd⟩ := Option.bind_eq_some_iff.mp hout
+    obtain ⟨⟨calls, final⟩, hperm, hstate⟩ := Option.map_eq_some_iff.mp
+      ((runSpongeOps_permute table (i / SpongeSize.R U) reached).trans hin)
+    let key : SqueezeKey StmtIn U δ protocol := ⟨stmt, salt, node, i / SpongeSize.R U⟩
+    have hblock : i / SpongeSize.R U * SpongeSize.R U < codec.challengeSize node :=
+      lt_of_le_of_lt (Nat.div_mul_le_self i _) hi
+    have hhonest : honestSqueezeInput codec table key = some input :=
+      (Codec.honestSqueezeInput_eq_some_iff codec table key input).mpr
+        ⟨hblock, capacity, _, final, hcap,
+          runSpongeOps_append_of_eq_some (runSpongeOps_append_of_eq_some hsalt hops) hperm,
+          hstate⟩
+    obtain ⟨c, hc, hagree⟩ := hrates key input out hhonest hfwd
+    have hidx : i / SpongeSize.R U * SpongeSize.R U + i % SpongeSize.R U = i := by
+      rw [Nat.mul_comm]; exact Nat.div_add_mod i _
+    refine ⟨c, hc, ?_⟩
+    rw [← hval, hagree (i % SpongeSize.R U) (Nat.mod_lt _ (SpongeSize.R_pos U))
+      (by rw [hidx]; exact hi)]
+    simp only [key, SqueezeKey.wordKey, hidx]
+  obtain ⟨c, hc, -⟩ := hunit 0 hpos
+  refine ⟨c, hc, Vector.ext fun i hi => ?_⟩
+  obtain ⟨c', hc', heq⟩ := hunit i hi
+  rw [hc] at hc'
+  cases hc'
+  exact heq.symm
+
+/-- Static wrapper forwarding to `Codec.cached_word_of_squeeze_of_rates`. -/
 theorem cached_word_of_squeeze_of_rates {δ : Nat} (schedule : StaticProtocol)
     (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
     {table : SpongeTable StmtIn U}
@@ -948,50 +996,55 @@ theorem cached_word_of_squeeze_of_rates {δ : Nat} (schedule : StaticProtocol)
         some (encoded, next))
     (hpos : 0 < (StaticCodec.toCodec schedule sc).challengeSize node) :
     ∃ c, cache (stmt, salt, node) = some c ∧ answerWord c = encoded := by
-  have hlast : reached.squeezePos = Fin.last _ :=
-    StaticCodec.runSpongeOps_opsToChallenge_squeezePos table.partialPermutation schedule sc
-      true node haligned (fun _ => runSpongeOps_write_squeezePos _ _ hsalt (Or.inr rfl)) hops
-  have hunit : ∀ i (hi : i < (StaticCodec.toCodec schedule sc).challengeSize node),
-      ∃ c, cache (stmt, salt, node) = some c ∧ encoded[i] = (answerWord c)[i] := by
-    intro i hi
-    have hget := simulateQ_squeeze_getElem table _ reached hsq i hi
-    obtain ⟨out, hout, hval⟩ := Option.map_eq_some_iff.mp hget
-    simp only [hlast, Fin.val_last, Nat.add_mod_left] at hout hval
-    rw [show (SpongeSize.R U + i) / SpongeSize.R U = i / SpongeSize.R U + 1 by
-      rw [Nat.add_comm, Nat.add_div_right _ (SpongeSize.R_pos U)]] at hout
-    change (iterateLookup table (i / SpongeSize.R U) reached.state).bind
-      table.forwardLookup =
-      some out at hout
-    obtain ⟨input, hin, hfwd⟩ := Option.bind_eq_some_iff.mp hout
-    obtain ⟨⟨calls, final⟩, hperm, hstate⟩ := Option.map_eq_some_iff.mp
-      ((runSpongeOps_permute table (i / SpongeSize.R U) reached).trans hin)
-    let key : SqueezeKey StmtIn U δ schedule.toProtocol := ⟨stmt, salt, node, i / SpongeSize.R U⟩
-    have hblock : i / SpongeSize.R U * SpongeSize.R U <
-        (StaticCodec.toCodec schedule sc).challengeSize node :=
-      lt_of_le_of_lt (Nat.div_mul_le_self i _) hi
-    have hhonest :
-        honestSqueezeInput (StaticCodec.toCodec schedule sc) table key = some input :=
-      (StaticCodec.honestSqueezeInput_eq_some_iff schedule sc table key input).mpr
-        ⟨hblock, capacity, _, final, hcap,
-          runSpongeOps_append_of_eq_some (runSpongeOps_append_of_eq_some hsalt hops) hperm,
-          hstate⟩
-    obtain ⟨c, hc, hagree⟩ := hrates key input out hhonest hfwd
-    have hidx : i / SpongeSize.R U * SpongeSize.R U + i % SpongeSize.R U = i := by
-      rw [Nat.mul_comm]; exact Nat.div_add_mod i _
-    refine ⟨c, hc, ?_⟩
-    rw [← hval, hagree (i % SpongeSize.R U) (Nat.mod_lt _ (SpongeSize.R_pos U))
-      (by rw [hidx]; exact hi)]
-    simp only [key, SqueezeKey.wordKey, hidx]
-  obtain ⟨c, hc, -⟩ := hunit 0 hpos
-  refine ⟨c, hc, Vector.ext fun i hi => ?_⟩
-  obtain ⟨c', hc', heq⟩ := hunit i hi
-  rw [hc] at hc'
-  cases hc'
-  exact heq.symm
+  have hops' : runSpongeOps table.partialPermutation sponge
+      (Codec.opsToChallenge (StaticCodec.toCodec schedule sc) node) = some (made, reached) := by
+    have hopsEq : ∀ (s : StaticProtocol) (c : StaticCodec U s)
+        (n : ChallengeNode plainRoles s.toProtocol),
+        StaticCodec.opsToChallenge s c n = Codec.opsToChallenge (StaticCodec.toCodec s c) n := by
+      intro s c n
+      induction s with
+      | done => exact n.val.elim
+      | message _ tail ih =>
+        cases c with
+        | message _ _ _ _ _ next =>
+          rcases n with ⟨⟨⟩ | ⟨m, n'⟩, h⟩
+          · exact nomatch h
+          · exact congrArg (_ ++ ·) (ih next ⟨n', h⟩)
+      | challenge _ tail ih =>
+        cases c with
+        | challenge _ _ _ next =>
+          rcases n with ⟨⟨⟩ | ⟨⟨⟩, n'⟩, h⟩
+          · rfl
+          · exact congrArg (_ ++ ·) (ih next ⟨n', h⟩)
+    rwa [← hopsEq schedule sc node]
+  exact Codec.cached_word_of_squeeze_of_rates (StaticCodec.toCodec schedule sc)
+    (StaticCodec.toCodec_challengesAligned haligned) hrates hcap hsalt node hops' hsq hpos
 
 /-- An aligned, nonempty verifier-message path replayed against the sponge table has the same
 view as completing the path from the cached verifier messages, when their words satisfy the
 rate-agreement invariant. -/
+theorem Codec.completeWith_of_cacheRatesAgree {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
+    (hpos : ∀ node, 0 < codec.challengeSize node) (table : SpongeTable StmtIn U)
+    (cache : (challengeWordSpec StmtIn U δ codec).QueryCache)
+    (hrates : CacheRatesAgree codec table cache) (hdecode : CacheDecodes codec cache)
+    (stmt : StmtIn) (salt : Vector U δ) (path : Path protocol)
+    {view : TranscriptAt plainRoles protocol path} {final : CanonicalDuplexSponge U}
+    (h : simulateQ (spongeTableImpl table) (completeFromStart protocol codec stmt salt path) =
+      some (view, final)) :
+    completeWith protocol path (fun node => (cache (stmt, salt, node)).map Prod.fst) =
+      some view := by
+  obtain ⟨capacity, _, sponge, hcap, hsalt, hcomplete⟩ :=
+    simulateQ_completeFromStart_eq_some table _ _ stmt salt path h
+  apply completeSponge_completeWith table.partialPermutation codec path sponge _ ?_ hcomplete
+  intro node made reached hops encoded next hsq
+  obtain ⟨reply, hreply, hword⟩ := Codec.cached_word_of_squeeze_of_rates codec haligned
+    hrates hcap hsalt node hops hsq (hpos node)
+  rw [hreply]
+  change some reply.1 = some (codec.decode node encoded)
+  exact congrArg some ((hdecode _ reply hreply).symm.trans (congrArg (codec.decode node) hword))
+
+/-- Static wrapper forwarding to `Codec.completeWith_of_cacheRatesAgree`. -/
 theorem completeWith_of_cacheRatesAgree {δ : Nat} (schedule : StaticProtocol)
     (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
     (hpos : ∀ node, 0 < (StaticCodec.toCodec schedule sc).challengeSize node)
@@ -1005,17 +1058,10 @@ theorem completeWith_of_cacheRatesAgree {δ : Nat} (schedule : StaticProtocol)
       (completeFromStart schedule.toProtocol (StaticCodec.toCodec schedule sc) stmt salt path) =
         some (view, final)) :
     completeWith schedule.toProtocol path (fun node => (cache (stmt, salt, node)).map Prod.fst) =
-      some view := by
-  obtain ⟨capacity, _, sponge, hcap, hsalt, hcomplete⟩ :=
-    simulateQ_completeFromStart_eq_some table _ _ stmt salt path h
-  apply completeSponge_completeWith table.partialPermutation schedule sc path sponge _ ?_ hcomplete
-  intro node made reached hops encoded next hsq
-  obtain ⟨reply, hreply, hword⟩ := cached_word_of_squeeze_of_rates schedule sc haligned
-    hrates hcap hsalt node hops hsq (hpos node)
-  rw [hreply]
-  change some reply.1 = some ((StaticCodec.toCodec schedule sc).decode node encoded)
-  exact congrArg some ((hdecode _ reply hreply).symm.trans
-    (congrArg ((StaticCodec.toCodec schedule sc).decode node) hword))
+      some view :=
+  Codec.completeWith_of_cacheRatesAgree (StaticCodec.toCodec schedule sc)
+    (StaticCodec.toCodec_challengesAligned haligned) hpos table cache hrates hdecode stmt salt
+    path h
 
 omit [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] in
 /-- A word view replayed from a cache completes the path with the cached challenges of the
@@ -1046,6 +1092,51 @@ theorem completeWith_of_wordViewProgram {δ : Nat} {protocol : ProtocolSpec}
 /-- Replaying an aligned verifier path gives the same view as reading its completed word cache.
 Rate agreement fixes each nonempty word. Empty words have a unique encoding, and the completed
 cache supplies their decoding. -/
+theorem Codec.verifierView_eq_of_cacheRatesAgree {δ : Nat} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) (haligned : codec.ChallengesAligned)
+    {table : SpongeTable StmtIn U}
+    {cache completed : (challengeWordSpec StmtIn U δ codec).QueryCache}
+    (hrates : CacheRatesAgree codec table cache)
+    (hle : cache ≤ completed) (hdec : CacheDecodes codec completed)
+    (stmt : StmtIn) (proof : Proof U δ protocol)
+    {vD vW : TranscriptAt plainRoles protocol proof.2} {final : CanonicalDuplexSponge U}
+    (hD : simulateQ (spongeTableImpl table)
+      (completeFromStart protocol codec stmt proof.1 proof.2) = some (vD, final))
+    (hW : simulateQ completed.toPartialImpl (wordViewProgram codec stmt proof) = some vW) :
+    vD = vW := by
+  obtain ⟨capacity, _, sponge, hcap, hsalt, hcomplete⟩ :=
+    simulateQ_completeFromStart_eq_some table _ _ stmt proof.1 proof.2 hD
+  have hwordRun := completeWith_of_wordViewProgram _ stmt proof hW
+  let draw : (q : ChallengeNode plainRoles protocol) →
+      Option (challengeSpec plainRoles protocol q) := fun q =>
+    some (match completed (stmt, proof.1, q) with
+      | some c => c.1
+      | none => codec.decode q (Vector.replicate _ 0))
+  have hsponge := completeSponge_completeWith table.partialPermutation codec proof.2
+    sponge draw (fun node made reached hops encoded next hsq => by
+      by_cases hpos : 0 < codec.challengeSize node
+      · obtain ⟨c, hc, hword⟩ :=
+          Codec.cached_word_of_squeeze_of_rates codec haligned hrates hcap hsalt node hops hsq hpos
+        have hc' := hle hc
+        simp only [draw, hc']
+        rw [← hdec _ c hc', ← hword]
+        rfl
+      · have hzero : ∀ other : Vector U (codec.challengeSize node), other = encoded :=
+          fun other => Vector.ext fun i hi => absurd hi (by omega)
+        simp only [draw]
+        cases hc : completed (stmt, proof.1, node) with
+        | some c =>
+          exact congrArg some ((hdec _ c hc).symm.trans
+            (congrArg (codec.decode node) (hzero (answerWord c))))
+        | none => rw [hzero (Vector.replicate _ 0)]; rfl) hcomplete
+  have hword : completeWith protocol proof.2 draw = some vW :=
+    (completeWith_eq_some_iff _ _ _ _).mpr fun e he => by
+      obtain ⟨c, hc, he'⟩ := Option.map_eq_some_iff.mp
+        ((completeWith_eq_some_iff _ _ _ _).mp hwordRun e he)
+      simp only [draw, hc, he']
+  exact Option.some.inj (hsponge.symm.trans hword)
+
+/-- Static wrapper forwarding to `Codec.verifierView_eq_of_cacheRatesAgree`. -/
 theorem verifierView_eq_of_cacheRatesAgree {δ : Nat} (schedule : StaticProtocol)
     (sc : StaticCodec U schedule) (haligned : sc.ChallengesAligned)
     {table : SpongeTable StmtIn U}
@@ -1059,38 +1150,9 @@ theorem verifierView_eq_of_cacheRatesAgree {δ : Nat} (schedule : StaticProtocol
         stmt proof.1 proof.2) = some (vD, final))
     (hW : simulateQ completed.toPartialImpl
       (wordViewProgram (StaticCodec.toCodec schedule sc) stmt proof) = some vW) :
-    vD = vW := by
-  obtain ⟨capacity, _, sponge, hcap, hsalt, hcomplete⟩ :=
-    simulateQ_completeFromStart_eq_some table _ _ stmt proof.1 proof.2 hD
-  have hwordRun := completeWith_of_wordViewProgram _ stmt proof hW
-  let draw : (q : ChallengeNode plainRoles schedule.toProtocol) →
-      Option (challengeSpec plainRoles schedule.toProtocol q) := fun q =>
-    some (match completed (stmt, proof.1, q) with
-      | some c => c.1
-      | none => (StaticCodec.toCodec schedule sc).decode q (Vector.replicate _ 0))
-  have hsponge := completeSponge_completeWith table.partialPermutation schedule sc proof.2
-    sponge draw (fun node made reached hops encoded next hsq => by
-      by_cases hpos : 0 < (StaticCodec.toCodec schedule sc).challengeSize node
-      · obtain ⟨c, hc, hword⟩ :=
-          cached_word_of_squeeze_of_rates schedule sc haligned hrates hcap hsalt node hops hsq hpos
-        have hc' := hle hc
-        simp only [draw, hc']
-        rw [← hdec _ c hc', ← hword]
-        rfl
-      · have hzero : ∀ other : Vector U ((StaticCodec.toCodec schedule sc).challengeSize node),
-            other = encoded := fun other => Vector.ext fun i hi => absurd hi (by omega)
-        simp only [draw]
-        cases hc : completed (stmt, proof.1, node) with
-        | some c =>
-          exact congrArg some ((hdec _ c hc).symm.trans
-            (congrArg ((StaticCodec.toCodec schedule sc).decode node) (hzero (answerWord c))))
-        | none => rw [hzero (Vector.replicate _ 0)]; rfl) hcomplete
-  have hword : completeWith schedule.toProtocol proof.2 draw = some vW :=
-    (completeWith_eq_some_iff _ _ _ _).mpr fun e he => by
-      obtain ⟨c, hc, he'⟩ := Option.map_eq_some_iff.mp
-        ((completeWith_eq_some_iff _ _ _ _).mp hwordRun e he)
-      simp only [draw, hc, he']
-  exact Option.some.inj (hsponge.symm.trans hword)
+    vD = vW :=
+  Codec.verifierView_eq_of_cacheRatesAgree (StaticCodec.toCodec schedule sc)
+    (StaticCodec.toCodec_challengesAligned haligned) hrates hle hdec stmt proof hD hW
 
 end Replay
 
@@ -1099,8 +1161,49 @@ end Replay
 section Coupling
 
 /-- **The deterministic coupling.** From a state satisfying the word invariant, the sponge view
-and the word view agree whenever the final table is collision free, for an aligned static codec
-and a sampler whose words decode to its challenges. -/
+and the word view agree whenever the final table is collision free, for an aligned codec and a
+sampler whose words decode to its challenges. -/
+theorem Codec.spongeView_eq_wordView {ι : Type} {ambient : OracleSpec ι} {δ : Nat}
+    [∀ n, SampleableType (Vector U n)] {protocol : ProtocolSpec} (codec : Codec protocol U)
+    [DecidableEq (ChallengeNode plainRoles protocol)] (haligned : codec.ChallengesAligned)
+    (world : StatefulOracle unifSpec ambient)
+    (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
+    (hsampler : ∀ key, ∀ v ∈ support (sampler key), codec.decode key.2.2 v.2 = v.1)
+    (s : world.State × WordState StmtIn U δ codec) (stmt : StmtIn) (proof : Proof U δ protocol)
+    (hs : WordInvariant codec s.2) :
+    ∀ z ∈ support ((simulateQ (wordGameImpl codec world.impl sampler)
+        (do
+          let vD ← spongeView codec stmt proof
+          let vW ← wordView codec stmt proof
+          pure (vD, vW))).run s),
+      z.2.2.1.table.CollisionFree → z.1.1 = z.1.2 := by
+  intro z hz hcf
+  simp only [simulateQ_bind, simulateQ_pure, StateT.run_bind, StateT.run_pure,
+    mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
+  obtain ⟨y, hy, y', hy', rfl⟩ := hz
+  rw [spongeView, run_liftSponge, _root_.support_map] at hy
+  obtain ⟨r, hr, rfl⟩ := hy
+  rw [wordView, run_liftWord, _root_.support_map] at hy'
+  obtain ⟨r', hr', rfl⟩ := hy'
+  rw [simulateQ_map, StateT.run_map, _root_.support_map] at hr
+  obtain ⟨⟨⟨vD, final⟩, w⟩, hp, rfl⟩ := hr
+  dsimp only at hcf hr' ⊢
+  have hinv : WordInvariant codec w :=
+    simulateQ_run_preservesInv _ _
+      (fun q w hw z hz => Codec.wordInvariant_simulatorStep codec haligned hsampler q w hw z hz)
+      _ s.2 hs _ hp
+  have hreplay := (simulatorRun_replay codec _ (fun _ => rfl) _ s.2 _ hp).2 hinv.queriesFresh hcf
+  have hle : w.2 ≤ r'.2 := cacheGrows_simulateQ (get := id) sampler.withCaching
+    (fun key => cacheGrows_withCaching key) _ w.2 r' hr'
+  have hdec : CacheDecodes codec r'.2 :=
+    simulateQ_run_preservesInv sampler.withCaching (CacheDecodes codec)
+      (fun _ _ hc _ hz => (cacheDecodes_withCaching hsampler hc hz).1) _ w.2 hinv.decodes r' hr'
+  refine Codec.verifierView_eq_of_cacheRatesAgree codec haligned ?_ hle hdec stmt proof hreplay
+    (QueryImpl.simulateQ_toPartialImpl_snd_of_mem_support_run_simulateQ_withCaching sampler _ hr')
+  intro key input output hinput hout
+  exact (hinv.programmed hcf _ (hinv.covered hcf key input output hinput hout)).2
+
+/-- Static wrapper forwarding to `Codec.spongeView_eq_wordView`. -/
 theorem spongeView_eq_wordView {ι : Type} {ambient : OracleSpec ι} {δ : Nat}
     [∀ n, SampleableType (Vector U n)] (schedule : StaticProtocol) (sc : StaticCodec U schedule)
     [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
@@ -1116,33 +1219,9 @@ theorem spongeView_eq_wordView {ι : Type} {ambient : OracleSpec ι} {δ : Nat}
           let vD ← spongeView (StaticCodec.toCodec schedule sc) stmt proof
           let vW ← wordView (StaticCodec.toCodec schedule sc) stmt proof
           pure (vD, vW))).run s),
-      z.2.2.1.table.CollisionFree → z.1.1 = z.1.2 := by
-  intro z hz hcf
-  simp only [simulateQ_bind, simulateQ_pure, StateT.run_bind, StateT.run_pure,
-    mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
-  obtain ⟨y, hy, y', hy', rfl⟩ := hz
-  rw [spongeView, run_liftSponge, _root_.support_map] at hy
-  obtain ⟨r, hr, rfl⟩ := hy
-  rw [wordView, run_liftWord, _root_.support_map] at hy'
-  obtain ⟨r', hr', rfl⟩ := hy'
-  rw [simulateQ_map, StateT.run_map, _root_.support_map] at hr
-  obtain ⟨⟨⟨vD, final⟩, w⟩, hp, rfl⟩ := hr
-  dsimp only at hcf hr' ⊢
-  have hinv : WordInvariant (StaticCodec.toCodec schedule sc) w :=
-    simulateQ_run_preservesInv _ _
-      (fun q w hw z hz => wordInvariant_simulatorStep schedule sc haligned hsampler q w hw z hz)
-      _ s.2 hs _ hp
-  have hreplay := (simulatorRun_replay (StaticCodec.toCodec schedule sc) _ (fun _ => rfl) _ s.2 _
-    hp).2 hinv.queriesFresh hcf
-  have hle : w.2 ≤ r'.2 := cacheGrows_simulateQ (get := id) sampler.withCaching
-    (fun key => cacheGrows_withCaching key) _ w.2 r' hr'
-  have hdec : CacheDecodes (StaticCodec.toCodec schedule sc) r'.2 :=
-    simulateQ_run_preservesInv sampler.withCaching (CacheDecodes (StaticCodec.toCodec schedule sc))
-      (fun _ _ hc _ hz => (cacheDecodes_withCaching hsampler hc hz).1) _ w.2 hinv.decodes r' hr'
-  refine verifierView_eq_of_cacheRatesAgree schedule sc haligned ?_ hle hdec stmt proof hreplay
-    (QueryImpl.simulateQ_toPartialImpl_snd_of_mem_support_run_simulateQ_withCaching sampler _ hr')
-  intro key input output hinput hout
-  exact (hinv.programmed hcf _ (hinv.covered hcf key input output hinput hout)).2
+      z.2.2.1.table.CollisionFree → z.1.1 = z.1.2 :=
+  Codec.spongeView_eq_wordView (StaticCodec.toCodec schedule sc)
+    (StaticCodec.toCodec_challengesAligned haligned) world sampler hsampler s stmt proof hs
 
 omit [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] in
 /-- The uniform word sampler returns the decoding of its word. -/
@@ -1156,9 +1235,33 @@ theorem wordSampler_decodes {δ : Nat} {protocol : ProtocolSpec}
     (mem_support_pure_iff (m := ProbComp) _ _).mp hv
   rfl
 
-/-- **Direct-verifier hop for aligned static codecs.** In the word game, the DSFS verifier may be
+/-- **Direct-verifier hop for aligned codecs.** In the word game, the DSFS verifier may be
 replaced by the direct verifier at the cost of a sponge-table collision, for any sampler whose words
 decode to its challenges. -/
+theorem Codec.prEvent_wordGame_le_direct_of_aligned {ι : Type} {ambient : OracleSpec ι} {δ : Nat}
+    [∀ n, SampleableType (Vector U n)] {StmtOut : Type} {protocol : ProtocolSpec}
+    (codec : Codec protocol U) [DecidableEq (ChallengeNode plainRoles protocol)]
+    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+    (haligned : codec.ChallengesAligned) (world : StatefulOracle unifSpec ambient)
+    (sampler : QueryImpl (challengeWordSpec StmtIn U δ codec) ProbComp)
+    (hsampler : ∀ key, ∀ v ∈ support (sampler key), codec.decode key.2.2 v.2 = v.1)
+    (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
+    (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
+      (ProtocolSpec.narg (Proof U δ protocol)) ProverOut)
+    (event : Option (StmtIn × StmtOut) → Prop) :
+    Pr{let z ← playWordGame codec world sampler (liftPublic (dsfsSoundnessCore V codec adv))}[
+        event z.1 ∨ ¬ z.2.1.table.CollisionFree] ≤
+      Pr{let z ← playWordGame codec world sampler (liftPublic (dsfsSoundnessCore V codec adv))}[
+        ¬ z.2.1.table.CollisionFree] +
+      Pr{let z ← playWordGame codec world sampler (wordDirectProgram V codec adv)}[event z.1] :=
+  prEvent_wordGame_le_direct _ world sampler V adv event
+    (WordInvariant codec) (wordInvariant_init _)
+    (Codec.wordInvariant_simulatorStep codec haligned hsampler)
+    (wordInvariant_word hsampler)
+    (fun s stmt proof hs => Codec.spongeView_eq_wordView codec haligned world sampler hsampler s
+      stmt proof hs)
+
+/-- Static wrapper forwarding to `Codec.prEvent_wordGame_le_direct_of_aligned`. -/
 theorem prEvent_wordGame_le_direct_of_aligned {ι : Type} {ambient : OracleSpec ι} {δ : Nat}
     [∀ n, SampleableType (Vector U n)] {StmtOut : Type} (schedule : StaticProtocol)
     (sc : StaticCodec U schedule)
@@ -1180,12 +1283,8 @@ theorem prEvent_wordGame_le_direct_of_aligned {ι : Type} {ambient : OracleSpec 
         ¬ z.2.1.table.CollisionFree] +
       Pr{let z ← playWordGame (StaticCodec.toCodec schedule sc) world sampler
             (wordDirectProgram V (StaticCodec.toCodec schedule sc) adv)}[event z.1] :=
-  prEvent_wordGame_le_direct _ world sampler V adv event
-    (WordInvariant (StaticCodec.toCodec schedule sc)) (wordInvariant_init _)
-    (wordInvariant_simulatorStep schedule sc haligned hsampler)
-    (wordInvariant_word hsampler)
-    (fun s stmt proof hs => spongeView_eq_wordView schedule sc haligned world sampler hsampler s
-      stmt proof hs)
+  Codec.prEvent_wordGame_le_direct_of_aligned (StaticCodec.toCodec schedule sc)
+    (StaticCodec.toCodec_challengesAligned haligned) world sampler hsampler V adv event
 
 end Coupling
 

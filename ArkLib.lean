@@ -932,11 +932,14 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.DirectVerifie
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.HistoryExecution
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.HistoryGame
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.HistoryReadout
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.HonestChain
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.HonestOps
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.HonestParse
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.HybridGames
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.LazyDomination
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.LazySponge
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.LazySpongeEquiv
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.LockstepInjectivity
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.NativeAdaptiveCoupling
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.NativeDirect
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.NativeHistorySupport
