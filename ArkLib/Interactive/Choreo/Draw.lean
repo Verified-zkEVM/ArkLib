@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Choreo.Repeat
+public import ArkLib.Interactive.Security.RoundByRound.BadEvents
 
 /-!
 # Challenge samplers of scripts (`Choreo.uniformDraw`)
@@ -51,6 +52,11 @@ that of `repeatDownProtocolSpec p n q` is `repeatDownNodes` of them. These are t
   samplers.
 * `Choreo.challengeQueryImpl_eq_uniformDraw`: the uniform handler `challengeQueryImpl oracleRoles p`
   is `⟨uniformDraw p⟩`, by definition.
+* `Choreo.uniform_next`, `Choreo.split_uniform`: uniform evidence at a challenge or an oracle
+  message is that constructor applied to evidence for the rest, and evidence for an appended
+  protocol is `UniformChallenges.append` of evidence for the parts.
+* `Choreo.bounded_append_uniform` combines bad-event bounds for two successive protocols
+  under any uniform draw.
 
 ## Implementation notes
 
@@ -334,6 +340,63 @@ theorem uniformDraw_repeatDownProtocolSpec (p : ℕ → OracleProtocolSpec) (n :
     uniformDraw (repeatDownProtocolSpec p n q) =
       repeatDownNodes n q (fun k => uniformDraw (p k)) (uniformDraw q) :=
   UniformChallenges.draw_repeatDown _ _ _
+
+/-- **Uniform evidence at a challenge or an oracle message** is the constructor of that move
+applied to evidence for the continuation. At a challenge it also records the `SampleableType`
+instance of the challenge type. -/
+theorem uniform_next : ∀ {p : OracleProtocolSpec} (u : UniformChallenges p),
+    match p, u with
+    | .liftBind (.challenge C) next, h =>
+      ∃ (inst : SampleableType C) (k : UniformChallenges (next ⟨⟩)),
+        h = @UniformChallenges.challenge C inst _ k
+    | .liftBind (.oracle X I) next, h =>
+      ∃ k : UniformChallenges (next ⟨⟩), h = .oracle X I k
+    | _, _ => True := by
+  intro p u
+  cases u with
+  | challenge C k => exact ⟨_, k, rfl⟩
+  | oracle X I k => exact ⟨k, rfl⟩
+  | _ => trivial
+
+/-- **Uniform evidence for an appended protocol splits** into evidence for the first protocol and
+evidence for the second after each path of the first (`UniformChallenges.append`). -/
+theorem split_uniform (p q : OracleProtocolSpec)
+    (u : UniformChallenges (p.append fun _ => q)) :
+    ∃ (v : UniformChallenges p) (w : FreeM.Path p → UniformChallenges q),
+      u = v.append (p₂ := fun _ => q) w := by
+  induction p with
+  | pure x => exact ⟨.done, fun _ => u, rfl⟩
+  | liftBind a next ih =>
+    cases a with
+    | message X =>
+      cases u with
+      | message _ k =>
+        choose v w hw using fun x => ih x (k x)
+        exact ⟨.message _ v, fun y => w y.1 y.2, congrArg (UniformChallenges.message X)
+          (funext hw)⟩
+    | oracle X I =>
+      obtain ⟨k, rfl⟩ := uniform_next u
+      obtain ⟨v, w, rfl⟩ := ih ⟨⟩ k
+      exact ⟨.oracle _ _ v, fun y => w y.2, rfl⟩
+    | challenge C =>
+      obtain ⟨inst, k, rfl⟩ := uniform_next u
+      obtain ⟨v, w, rfl⟩ := ih ⟨⟩ k
+      exact ⟨@UniformChallenges.challenge C inst _ v, fun y => w y.2, rfl⟩
+
+open scoped ENNReal in
+/-- Bounds for any uniform draws compose, even when the suffix draw depends on the path. -/
+theorem bounded_append_uniform {p q : OracleProtocolSpec}
+    {b : BadEventTree oracleRoles p} {c : OracleTranscript p → BadEventTree oracleRoles q}
+    {e : ChallengeNode oracleRoles p → ℝ≥0∞} {f : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (hb : ∀ u : UniformChallenges p, b.Bounded ⟨u.draw⟩ e)
+    (hc : ∀ tr (u : UniformChallenges q), (c tr).Bounded ⟨u.draw⟩ f)
+    (u : UniformChallenges (p.append fun _ => q)) :
+    (b.append (p₂ := fun _ => q) c).Bounded ⟨u.draw⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p (fun _ => q) e fun _ => f) := by
+  obtain ⟨v, w, rfl⟩ := split_uniform p q u
+  rw [UniformChallenges.draw_append]
+  exact BadEventTree.bounded_append b c ⟨v.draw⟩ (fun t => ⟨(w t).draw⟩) e (fun _ => f)
+    (hb v) fun t _ => hc t _
 
 end Choreo
 
