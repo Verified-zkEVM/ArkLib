@@ -13,7 +13,7 @@ public import ArkLib.ProofSystem.Whir.Protocol.SupportedFold
 
 The extractor restores the clear high coefficients before lifting through the folds.
 Direct transitions restrict the search to supported rows. Randomized transitions use the
-padding challenge to rule out spurious coefficients.
+padding challenge to exclude spurious coefficients.
 
 No instance uses overflow levels yet (see `ArkLib.ProofSystem.Whir.Protocol.Overflow`).
 

@@ -543,7 +543,7 @@ theorem close_secure : CloseSecurity close closeBounds zeroErrors.close where
 theorem secure : WhirSecurity config bounds zeroErrors :=
   ⟨⟨level_secure, trivial⟩, close_secure⟩
 
-/-- The fold and batch contribute at most two and one bad seeds respectively. -/
+/-- The fold contributes at most two bad seeds and the batch at most one. -/
 theorem error_lt_one : whirErrorSum config bounds zeroErrors < 1 := by
   change levelErrorSum level levelBounds (zeroErrors.levels 0) + 0 +
     closeErrorSum close closeBounds zeroErrors.close < 1

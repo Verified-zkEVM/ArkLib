@@ -15,7 +15,7 @@ public import ArkLib.Interactive.Choreo.KnowledgeToPlain
 
 The verifier retains the folding history while it samples the new word. At zero samples the
 candidate list already has at most one member. For a positive sample count, the block or
-sequence state function rules out two candidates satisfying all the sampled claims.
+sequence state function excludes two candidates that satisfy all the sampled claims.
 
 ## Main definitions
 

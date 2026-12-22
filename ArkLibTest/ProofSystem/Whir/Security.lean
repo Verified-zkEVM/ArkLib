@@ -477,6 +477,21 @@ example (msg : R.Msg) : splitLoopError R 1 errs (fun _ => 1)
 
 end OnePoint
 
+/-! ## Cutoff boundaries -/
+
+open scoped ENNReal in
+-- Equality belongs to the unmarked side. A larger conditional error is marked.
+example (δ r : ℝ≥0∞) (h : δ < r) :
+    let e : StageErrors := { foldErr := fun _ => 0, missErr := 0, cutoff := fun _ => some δ }
+    ¬ e.mark 0 δ ∧ e.mark 0 r :=
+  ⟨lt_irrefl δ, h⟩
+
+-- Zero is not a valid cutoff for a joint certificate, even with a zero error estimate.
+example :
+    let e : StageErrors := { foldErr := fun _ => 0, missErr := 0, cutoff := fun _ => some 0 }
+    ¬ (FoldingRound.scalar F17 (Fin 6) 1).McaEstimate dom17 0 1 4 e :=
+  fun h => (lt_irrefl _) h.1
+
 /-! ## Scalar and affine rounds on the six-point domain -/
 
 namespace SixPoint
@@ -1002,6 +1017,16 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.foldRoundKnowledgeStateFunction_extractAlong
+
+/-- info: 'Whir.prob_marked_le' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.prob_marked_le
+
+/-- info: 'Whir.splitRoundBadEvents_occurs' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Whir.splitRoundBadEvents_occurs
 
 /-- info: 'Whir.prob_unmarked_le' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
