@@ -56,7 +56,7 @@ code `C' : EvaluableCode F c' ι'`, and threshold `A'`.
 * **One stage, three statement maps.** The terminal proof uses the identity for `batchSeed`,
   zero padding for `batchSeedOfList` and `cls.get` for `batchSeedFor`. The input relation and
   bad event refer to the original pending claims. In list mode a bad seed must also pass the
-  arity check, which ensures that the indexed family includes every pending claim.
+  arity check, so the indexed family includes every pending claim.
 * **Reachability.** The bound of a schedule holds only for the reachable error vectors. The
   theorems take the hypothesis `hreach` that the error vector of every candidate is reachable. It
   holds for the schedules `power`, `independent` and `eqTensor`, whose `Reachable` is `True`.
