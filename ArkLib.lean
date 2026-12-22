@@ -1458,6 +1458,13 @@ public import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
 public import ArkLib.ProofSystem.Whir.OutOfDomainSample
 public import ArkLib.ProofSystem.Whir.PositionSampler
 public import ArkLib.ProofSystem.Whir.ProductEncoding
+public import ArkLib.ProofSystem.Whir.Stage
+public import ArkLib.ProofSystem.Whir.Stage.Commit
+public import ArkLib.ProofSystem.Whir.Stage.Final
+public import ArkLib.ProofSystem.Whir.Stage.Fold
+public import ArkLib.ProofSystem.Whir.Stage.Read
+public import ArkLib.ProofSystem.Whir.Stage.Sample
+public import ArkLib.ProofSystem.Whir.Stage.State
 public import ArkLib.ProofSystem.Whir.Weight
 public import ArkLib.Relation.Basic
 public import ArkLib.Relation.OracleBundle
