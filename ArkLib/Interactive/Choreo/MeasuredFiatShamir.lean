@@ -44,6 +44,15 @@ For a measured state function `M`, the program `M.plainSRProgram decodeProgram` 
 `StateRestoration/MeasuredOfRoundByRound` and `FiatShamir/MeasuredKnowledgeSoundness` do for plain
 verifiers. The number of moves and the number of challenges are counted on `p`.
 
+The local error bound belongs to the certified state function `K`. The measured implementation
+`M` may group the same work into different stages. The transfer uses `M.extractAlong =
+K.extractAlong` only to identify the completed extractor. Take `K := M.toKnowledgeStateFunction`
+and `agree := rfl` when one function has both certificates.
+
+The security theorems use an empty ambient oracle. The Fiat–Shamir transfer uses keyed challenges
+and counts every keyed query. Its budget charges one `readCost` per log lookup. The cost of
+searching for an entry and converting a transcript lies outside this accounting.
+
 FRI can use the transfer with `Fri.friMeasuredKnowledgeStateFunction`. An application must
 identify its leaf map on every transcript, supply a compatible decoder and prove the resource
 bounds for the measured conclusions.
@@ -354,10 +363,10 @@ theorem toPlain_fiatShamir_knowledgeSoundnessWith
     leaf hleaf decode hrel hcounts Q
 
 /-- **Measured state-restoration knowledge soundness of the plain verifier.** Under the premises of
-`toPlain_srKnowledgeSoundnessWith` for a measured state function `M` with stage budgets at most
-`rootBound`, `stepBound` and `leafBound`, let `decodeProgram` compute `decode` within
-`decodeBound stmt` on every transcript, and let every oracle transcript have at most `moves`
-moves. Then the extractor `M.plainSRExtractor decode` has the error of
+`toPlain_srKnowledgeSoundnessWith` for `K`, let `M` agree with `K` on completed extraction and have
+stage budgets at most `rootBound`, `stepBound` and `leafBound`. Let `decodeProgram` compute `decode`
+within `decodeBound stmt` on every transcript, and let every oracle transcript have at most `moves`
+moves. Then the extractor `K.plainSRExtractor decode` has the error of
 `toPlain_srKnowledgeSoundnessWith` at every query budget. It returns the run of
 `M.plainSRProgram decodeProgram`, and every completed path of that program costs at most
 `decodeBound stmt + (leafBound + moves • stepBound + rootBound)`. -/
@@ -371,12 +380,16 @@ theorem toPlain_srKnowledgeSoundnessWithResources {Kind : Type} [Finite Kind]
       WitOut stmt path}
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
+    (K : KnowledgeStateFunction oracleRoles p (StmtIn × In.Data) W (fun _ => WitIn)
+      (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      (fun stmt tr w => V.validAcceptance stmt tr {out | relOut stmt tr out w}))
     (M : MeasuredKnowledgeStateFunction Kind oracleRoles p (StmtIn × In.Data) W (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
       (fun stmt tr w => V.validAcceptance stmt tr {out | relOut stmt tr out w}))
-    (bounded : M.LocallyBounded ⟨uniformDraw p⟩ errorAt)
+    (agree : M.extractAlong = K.extractAlong)
+    (bounded : K.LocallyBounded ⟨uniformDraw p⟩ errorAt)
     (leaf : (stmt : StmtIn × In.Data) → (tr : OracleTranscript p) → W stmt tr → WitIn)
-    (hleaf : ∀ stmt tr w, M.extractAlong stmt tr w = some (leaf stmt tr w))
+    (hleaf : ∀ stmt tr w, K.extractAlong stmt tr w = some (leaf stmt tr w))
     {rootBound stepBound leafBound : Kind → ℕ}
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (decode : ∀ stmt (tr : Transcript p.toPlain), WitOut stmt tr.path →
@@ -391,20 +404,26 @@ theorem toPlain_srKnowledgeSoundnessWithResources {Kind : Type} [Finite Kind]
         relOut stmt (p.ofPlainTranscript tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     V.toPlain.srKnowledgeSoundnessWithResources (Out := Payload) world counts inputRelation
-      outputRelation statement witness readWitness (M.plainSRExtractor decode)
+      outputRelation statement witness readWitness (K.plainSRExtractor decode)
       (fun Q => Q * (⨆ c, errorAt c) +
         ⨆ path, ∑ c ∈ challengeNodesOn oracleRoles p path, errorAt c)
       (M.plainSRProgram decodeProgram)
       (fun _ stmt => decodeBound stmt + (leafBound + moves • stepBound + rootBound)) :=
-  ⟨fun Q => toPlain_srKnowledgeSoundnessWith V world M.toKnowledgeStateFunction bounded leaf hleaf
+  ⟨fun Q => toPlain_srKnowledgeSoundnessWith V world K bounded leaf hleaf
       decode hrel hcounts Q,
-    M.plainSRExtractor_realizedBy decodeProgram,
+    by
+      have same : K.plainSRExtractor (ambient := ([]ₒ : OracleSpec PEmpty.{1})) decode =
+          M.plainSRExtractor decode := by
+        unfold KnowledgeStateFunction.plainSRExtractor
+        rw [agree]
+      rw [same]
+      exact M.plainSRExtractor_realizedBy decodeProgram,
     fun stmt path view => (M.plainSRProgram_costAtMost decodeProgram budget hdecode hmoves stmt
       path view).costWithin _⟩
 
 /-- **Measured Fiat–Shamir knowledge soundness of the plain verifier.** Under the premises of
 `toPlain_srKnowledgeSoundnessWithResources` for the output witnesses that `D` decodes, and if every
-path of `p` meets at most `k` challenges, the extractor `(M.plainSRExtractor decode).toNARG` makes
+path of `p` meets at most `k` challenges, the extractor `(K.plainSRExtractor decode).toNARG` makes
 the Fiat–Shamir transform of `V.toPlain` knowledge sound with the same error at every query
 budget. It returns the run of `FiatShamir.extractorProgram readCost (M.plainSRProgram
 decodeProgram)`, and every completed path of that program costs at most
@@ -421,12 +440,16 @@ theorem toPlain_fiatShamir_knowledgeSoundnessWithResources {Kind : Type} [Finite
     (D : StmtIn × In.Data → Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path p.toPlain))
       (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       (OracleVerifier.Output StmtOut Out) DecodedWit)
+    (K : KnowledgeStateFunction oracleRoles p (StmtIn × In.Data) W (fun _ => WitIn)
+      (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      (fun stmt tr w => V.validAcceptance stmt tr {out | relOut stmt tr out w}))
     (M : MeasuredKnowledgeStateFunction Kind oracleRoles p (StmtIn × In.Data) W (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
       (fun stmt tr w => V.validAcceptance stmt tr {out | relOut stmt tr out w}))
-    (bounded : M.LocallyBounded ⟨uniformDraw p⟩ errorAt)
+    (agree : M.extractAlong = K.extractAlong)
+    (bounded : K.LocallyBounded ⟨uniformDraw p⟩ errorAt)
     (leaf : (stmt : StmtIn × In.Data) → (tr : OracleTranscript p) → W stmt tr → WitIn)
-    (hleaf : ∀ stmt tr w, M.extractAlong stmt tr w = some (leaf stmt tr w))
+    (hleaf : ∀ stmt tr w, K.extractAlong stmt tr w = some (leaf stmt tr w))
     {rootBound stepBound leafBound : Kind → ℕ}
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (decode : ∀ stmt (tr : Transcript p.toPlain), WitOut ⟨tr.path, ()⟩ →
@@ -443,7 +466,7 @@ theorem toPlain_fiatShamir_knowledgeSoundnessWithResources {Kind : Type} [Finite
     (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) (readCost : Kind → ℕ) :
     NARG.Verifier.knowledgeSoundnessWithResources V.toPlain.fiatShamir (world.prod (.cached _))
       counts inputRelation outputRelation D
-      (M.plainSRExtractor (WitOut := fun _ path => WitOut ⟨path, ()⟩) decode).toNARG
+      (K.plainSRExtractor (WitOut := fun _ path => WitOut ⟨path, ()⟩) decode).toNARG
       (fun Q => Q * (⨆ c, errorAt c) +
         ⨆ path, ∑ c ∈ challengeNodesOn oracleRoles p path, errorAt c)
       (FiatShamir.extractorProgram readCost
@@ -453,7 +476,7 @@ theorem toPlain_fiatShamir_knowledgeSoundnessWithResources {Kind : Type} [Finite
   V.toPlain.fiatShamir_knowledgeSoundnessWithResources_of_sr world counts inputRelation D
     (toPlain_srKnowledgeSoundnessWithResources (statement := FiatShamir.srClaim D)
       (witness := FiatShamir.srWitness D) (readWitness := FiatShamir.srReadOut D)
-      V world M bounded leaf hleaf budget decode decodeProgram hdecode hmoves hrel hcounts)
+      V world K M agree bounded leaf hleaf budget decode decodeProgram hdecode hmoves hrel hcounts)
     (fun _ => monotone_const) (fun _ _ => Nat.zero_le _) (fun _ => Nat.zero_le _)
     fun path => (OracleProtocolSpec.card_challengeNodesOn_pathOfPlain p path).trans_le (hcount _)
 
