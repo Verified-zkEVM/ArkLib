@@ -106,7 +106,7 @@ the cache unchanged (`complete_cached`). If the prover's public log covers the s
 completion returns the view read from the log (`complete_of_mem_support_logged_prover`). `Honest`
 shows that for an honest prover at a fixed input, the game's statement, transcript, prover output
 and verdict (`SROutcome.toOutcome`, which drops both query logs) have the distribution of the
-classical cached experiment (`Verifier.experiment_srGame_ofProverStrategy`).
+non-adaptive cached experiment (`Verifier.experiment_srGame_ofProverStrategy`).
 
 ## Not covered
 

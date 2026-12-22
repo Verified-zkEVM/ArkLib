@@ -197,12 +197,10 @@ example : Choreo.PerfectlyComplete batchStage
 
 example : (Choreo.oracleVerifier batchStage).rbrSoundness
     (familyLanguage (fun i => (R i).poly) H.points) (B.language H.points)
-    ⟨Choreo.uniformDraw (OracleProtocolSpec.challenge (Fin 2 → F) OracleProtocolSpec.done)⟩
     (fun _ => 1 / Fintype.card F) :=
   generatorBatch_rbrSoundness G _ B _ H.points (prob_dotProduct_affineSpaceGenerator_eq_zero_le 2)
 
 example : (Choreo.oracleVerifier (zeroTest B H)).rbrSoundness (B.language H.points) Set.univ
-    ⟨Choreo.uniformDraw (zeroTestProtocolSpec F H 4)⟩
     (fun _ => ((4 : ℕ) : ℝ≥0∞) / Fintype.card F) :=
   zeroTest_rbrSoundness B H cardH
 

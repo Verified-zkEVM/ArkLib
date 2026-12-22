@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Choreo.Draw
+public import ArkLib.Interactive.Choreo.KnowledgeToPlain
 public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 
 /-!
@@ -14,7 +14,7 @@ public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 A Choreo script states round-by-round knowledge soundness of its oracle verifier with the uniform
 sampler of its protocol `p`:
 ```text
-(oracleVerifier s).rbrKnowledgeSoundnessOfNodes relIn relOut ⟨uniformDraw p⟩ errorAt
+(oracleVerifier s).rbrKnowledgeSoundness relIn relOut errorAt
 ```
 The theorems that turn round-by-round knowledge soundness into state-restoration and Fiat–Shamir
 knowledge soundness are `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform` and
@@ -34,7 +34,7 @@ The oracle statement is, by definition, round-by-round knowledge soundness of th
   (`Choreo.challengeQueryImpl_toPlain`). For other instances they may be different programs. Both
   are uniform, and every event has the same probability under both
   (`Choreo.prEvent_challengeQueryImpl_toPlain`). Round-by-round knowledge soundness reads the
-  sampler only through such probabilities (`rbrKnowledgeSoundnessOfNodes_of_prEvent_eq`).
+  sampler only through such probabilities (`rbrKnowledgeSoundnessUsing_of_prEvent_eq`).
 * **The world.** The plain verifier `V.toPlain` queries no oracle. Its valid acceptance is
   therefore the same over every world for the empty spec with a nonempty state.
 
@@ -47,15 +47,17 @@ The oracle statement is, by definition, round-by-round knowledge soundness of th
 
 ## Main statements
 
-* `rbrKnowledgeSoundnessOfNodes_of_prEvent_eq`: round-by-round knowledge soundness moves between
+* `rbrKnowledgeSoundnessUsing_of_prEvent_eq`: round-by-round knowledge soundness moves between
   two samplers that give every event at every node the same probability.
 * `OracleProtocolSpec.card_challengeNodesOn_pathOfPlain`: a path of `p.toPlain` meets as many
   challenges as the path of `p` it comes from.
+* `OracleProtocolSpec.sum_challengeNodesOn_pathOfPlain`: the errors of the erased nodes along a
+  path of `p.toPlain` sum to the errors along the path of `p` it comes from.
 * `Choreo.challengeQueryImpl_toPlain`: with the instances that `HasUniformChallenges p` gives, the
   plain sampler of `p.toPlain` is `p.plainDrawImpl ⟨uniformDraw p⟩`.
 * `Choreo.prEvent_challengeQueryImpl_toPlain`: with any instances, the two samplers give every
   event the same probability.
-* `Choreo.toPlain_rbrKnowledgeSoundnessOfNodes`: round-by-round knowledge soundness of an oracle
+* `Choreo.toPlain_rbrKnowledgeSoundness`: round-by-round knowledge soundness of an oracle
   verifier with the uniform sampler gives that of its plain verifier, over every world, with the
   plain sampler and the errors of the erased nodes.
 * `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`: state-restoration knowledge soundness of
@@ -106,7 +108,7 @@ universe uA
 probabilities.** If the samplers `draw` and `draw'` give every event at every challenge node the
 same probability, round-by-round knowledge soundness with `draw` gives it with `draw'`, with the
 same knowledge state function and errors. -/
-theorem rbrKnowledgeSoundnessOfNodes_of_prEvent_eq {P : PFunctor.{uA, 0}}
+theorem rbrKnowledgeSoundnessUsing_of_prEvent_eq {P : PFunctor.{uA, 0}}
     {roles : PFunctor.Lens P rolePoly} {StmtIn : Type} {WitIn : StmtIn → Type}
     {protocol : FreeM P Unit} {W : StmtIn → Generic.Transcript roles protocol → Type}
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
@@ -115,18 +117,10 @@ theorem rbrKnowledgeSoundnessOfNodes_of_prEvent_eq {P : PFunctor.{uA, 0}}
     {ε : ChallengeNode roles protocol → ℝ≥0∞}
     (hdraw : ∀ c (event : challengeSpec roles protocol c → Prop),
       Pr{let x ← draw c}[event x] = Pr{let x ← draw' c}[event x])
-    (h : rbrKnowledgeSoundnessOfNodes roles protocol relIn validOutput draw ε) :
-    rbrKnowledgeSoundnessOfNodes roles protocol relIn validOutput draw' ε := by
-  have hmap : ∀ c {β : Type} (f : challengeSpec roles protocol c → β) (event : β → Prop),
-      Pr{let x ← f <$> draw c}[event x] = Pr{let x ← f <$> draw' c}[event x] := by
-    intro c β f event
-    rw [prEvent_map, prEvent_map]
-    exact hdraw c (fun x => event (f x))
+    (h : rbrKnowledgeSoundnessUsing roles protocol relIn validOutput draw ε) :
+    rbrKnowledgeSoundnessUsing roles protocol relIn validOutput draw' ε := by
   obtain ⟨F, hF⟩ := h
-  refine ⟨F, fun stmt a next pathPrefix h history => ?_⟩
-  refine le_of_eq_of_le ?_ (hF stmt a next pathPrefix h history)
-  simp only [prefixSampleAt_ofNodes, sampleAt]
-  exact (hmap (spineChallenge roles pathPrefix h) _ _).symm
+  exact ⟨F, F.locallyBounded_of_prEvent_eq hdraw hF⟩
 
 namespace OracleProtocolSpec
 
@@ -139,31 +133,48 @@ def pathOfPlain : (protocol : OracleProtocolSpec) → Path protocol.toPlain → 
   | .liftBind (.challenge _) next, ⟨_, path⟩ => ⟨⟨⟩, pathOfPlain (next ⟨⟩) path⟩
   | .liftBind (.oracle _ _) next, ⟨_, path⟩ => ⟨⟨⟩, pathOfPlain (next ⟨⟩) path⟩
 
+/-- The errors of the erased nodes along a path of `protocol.toPlain` sum to the errors along the
+path of `protocol` it comes from. -/
+theorem sum_challengeNodesOn_pathOfPlain {M : Type*} [AddCommMonoid M] :
+    (protocol : OracleProtocolSpec) → (path : Path protocol.toPlain) →
+    (ε : ChallengeNode oracleRoles protocol → M) →
+    ∑ c ∈ challengeNodesOn plainRoles protocol.toPlain path, ε c.erase =
+      ∑ c ∈ challengeNodesOn oracleRoles protocol (pathOfPlain protocol path), ε c
+  | .pure _, _, _ => rfl
+  | .liftBind (.message X) next, ⟨x, path⟩, ε =>
+    (sum_challengeNodesOn_sender (roles := plainRoles) (a := PlainPos.message _)
+      (next := fun x => toPlain (next x)) rfl
+      (fun c => ε (ChallengeNode.erase (protocol := .liftBind (.message X) next) c)) x path).trans
+      ((sum_challengeNodesOn_pathOfPlain (next x) path
+        (fun c => ε ⟨.inr ⟨x, c.val⟩, c.property⟩)).trans
+        (sum_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.message _)
+          (next := next) rfl ε x _).symm)
+  | .liftBind (.challenge C) next, ⟨_, path⟩, ε =>
+    (sum_challengeNodesOn_receiver (roles := plainRoles) (a := PlainPos.challenge _)
+      (next := fun _ => toPlain (next ⟨⟩)) rfl
+      (fun c => ε (ChallengeNode.erase (protocol := .liftBind (.challenge C) next) c)) ⟨⟩
+      path).trans
+      ((congrArg (ε ⟨.inl ⟨⟩, rfl⟩ + ·) (sum_challengeNodesOn_pathOfPlain (next ⟨⟩) path
+        (fun c => ε ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩))).trans
+        (sum_challengeNodesOn_receiver (roles := oracleRoles) (a := OraclePos.challenge _)
+          (next := next) rfl ε ⟨⟩ _).symm)
+  | .liftBind (.oracle X I) next, ⟨x, path⟩, ε =>
+    (sum_challengeNodesOn_sender (roles := plainRoles) (a := PlainPos.message _)
+      (next := fun _ => toPlain (next ⟨⟩)) rfl
+      (fun c => ε (ChallengeNode.erase (protocol := .liftBind (.oracle X I) next) c)) x path).trans
+      ((sum_challengeNodesOn_pathOfPlain (next ⟨⟩) path
+        (fun c => ε ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩)).trans
+        (sum_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.oracle _ _)
+          (next := next) rfl ε ⟨⟩ _).symm)
+
 /-- A path of `protocol.toPlain` meets as many challenge nodes as the path of `protocol` it comes
 from. -/
 theorem card_challengeNodesOn_pathOfPlain : (protocol : OracleProtocolSpec) →
     (path : Path protocol.toPlain) →
     (challengeNodesOn plainRoles protocol.toPlain path).card =
-      (challengeNodesOn oracleRoles protocol (pathOfPlain protocol path)).card
-  | .pure _, _ => rfl
-  | .liftBind (.message _) next, ⟨x, path⟩ =>
-    (card_challengeNodesOn_sender (roles := plainRoles) (a := PlainPos.message _)
-      (next := fun x => toPlain (next x)) rfl x path).trans
-      ((card_challengeNodesOn_pathOfPlain (next x) path).trans
-        (card_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.message _)
-          (next := next) rfl x _).symm)
-  | .liftBind (.challenge _) next, ⟨_, path⟩ =>
-    (card_challengeNodesOn_receiver (roles := plainRoles) (a := PlainPos.challenge _)
-      (next := fun _ => toPlain (next ⟨⟩)) rfl ⟨⟩ path).trans
-      ((congrArg (· + 1) (card_challengeNodesOn_pathOfPlain (next ⟨⟩) path)).trans
-        (card_challengeNodesOn_receiver (roles := oracleRoles) (a := OraclePos.challenge _)
-          (next := next) rfl ⟨⟩ _).symm)
-  | .liftBind (.oracle _ _) next, ⟨x, path⟩ =>
-    (card_challengeNodesOn_sender (roles := plainRoles) (a := PlainPos.message _)
-      (next := fun _ => toPlain (next ⟨⟩)) rfl x path).trans
-      ((card_challengeNodesOn_pathOfPlain (next ⟨⟩) path).trans
-        (card_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.oracle _ _)
-          (next := next) rfl ⟨⟩ _).symm)
+      (challengeNodesOn oracleRoles protocol (pathOfPlain protocol path)).card := by
+  intro protocol path
+  simpa using protocol.sum_challengeNodesOn_pathOfPlain path (fun _ => (1 : ℕ))
 
 end OracleProtocolSpec
 
@@ -237,7 +248,7 @@ instance HasUniformChallenges.sampleablePlain (p : OracleProtocolSpec) [h : HasU
 /-- **The plain sampler is the transported uniform sampler.** With the instances that
 `HasUniformChallenges p` gives (`HasUniformChallenges.sampleablePlain`), the sampler
 `challengeQueryImpl plainRoles p.toPlain` of the state-restoration and Fiat–Shamir theorems is
-`p.plainDrawImpl ⟨uniformDraw p⟩`, the sampler of `OracleVerifier.rbrKnowledgeSoundnessOfNodes`
+`p.plainDrawImpl ⟨uniformDraw p⟩`, the sampler of `OracleVerifier.rbrKnowledgeSoundnessUsing`
 with the uniform sampler of `p`. -/
 theorem challengeQueryImpl_toPlain (p : OracleProtocolSpec) [HasUniformChallenges p] :
     challengeQueryImpl plainRoles p.toPlain = p.plainDrawImpl ⟨uniformDraw p⟩ :=
@@ -270,7 +281,7 @@ the empty spec. The sampler is `challengeQueryImpl plainRoles p.toPlain`, and th
 plain challenge node is the error of the erased node. The output witnesses and the output relation
 read the oracle transcript of the plain transcript. This is the hypothesis of the state-restoration
 and Fiat–Shamir theorems for plain verifiers. -/
-theorem toPlain_rbrKnowledgeSoundnessOfNodes
+theorem toPlain_rbrKnowledgeSoundness
     {WitIn : (StmtIn × In.Data) → Type} {W : (StmtIn × In.Data) → OracleTranscript p → Type}
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
@@ -278,11 +289,11 @@ theorem toPlain_rbrKnowledgeSoundnessOfNodes
     {relOut : (stmt : StmtIn × In.Data) → (tr : OracleTranscript p) →
       OracleVerifier.Output StmtOut Out → W stmt tr → Prop}
     {errorAt : ChallengeNode oracleRoles p → ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundnessOfNodes relIn relOut ⟨uniformDraw p⟩ errorAt) :
-    V.toPlain.rbrKnowledgeSoundnessOfNodes world.impl relIn
+    (h : V.rbrKnowledgeSoundness relIn relOut errorAt) :
+    V.toPlain.rbrKnowledgeSoundness world.impl relIn
       (W := fun stmt tr => W stmt (p.ofPlainTranscript tr))
       (fun stmt tr out wit => relOut stmt (p.ofPlainTranscript tr) out wit)
-      (challengeQueryImpl plainRoles p.toPlain) (fun c => errorAt c.erase) := by
+      (fun c => errorAt c.erase) := by
   have hvalid : ∀ stmt tr outputLanguage,
       V.toPlain.validAcceptance world.impl stmt tr outputLanguage ↔
         V.toPlain.validAcceptance (σ := Unit) QueryImpl.empty stmt tr outputLanguage :=
@@ -291,9 +302,10 @@ theorem toPlain_rbrKnowledgeSoundnessOfNodes
         outputLanguage).trans
       (OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V _ stmt tr
         outputLanguage).symm
-  unfold Verifier.rbrKnowledgeSoundnessOfNodes Verifier.rbrKnowledgeSoundness
+  unfold Verifier.rbrKnowledgeSoundness Verifier.rbrKnowledgeSoundnessUsing
+    Verifier.rbrKnowledgeSoundnessPrefixDraw
   simp only [hvalid]
-  exact rbrKnowledgeSoundnessOfNodes_of_prEvent_eq
+  exact rbrKnowledgeSoundnessUsing_of_prEvent_eq
     (fun c event => (prEvent_challengeQueryImpl_toPlain p c event).symm) h
 
 end PlainVerifier
@@ -333,8 +345,7 @@ theorem srKnowledgeSoundness_of_rbrKnowledgeSoundness
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (Q : ℕ)
-    (h : V.rbrKnowledgeSoundnessOfNodes (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut
-      ⟨uniformDraw p⟩ errorAt)
+    (h : V.rbrKnowledgeSoundness (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut errorAt)
     (decode : ∀ stmt (tr : Transcript p.toPlain), WitOut stmt tr.path →
       Option (W stmt (p.ofPlainTranscript tr)))
     (hrel : ∀ stmt tr t w, V.validAcceptance stmt (p.ofPlainTranscript tr) {out | out = t} →
@@ -346,7 +357,7 @@ theorem srKnowledgeSoundness_of_rbrKnowledgeSoundness
     V.toPlain.srKnowledgeSoundness (Out := Payload) world counts inputRelation outputRelation
       statement witness readWitness Q ((Q + k : ℕ) * e) :=
   Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
-    (toPlain_rbrKnowledgeSoundnessOfNodes V world h) decode
+    (toPlain_rbrKnowledgeSoundness V world h) decode
     (fun stmt tr t w hacc hw => hrel stmt tr t w
       ((OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V _ stmt tr _).mp hacc) hw)
     hcounts (fun c => hε c.erase)
@@ -367,8 +378,7 @@ theorem fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
     (D : StmtIn × In.Data → Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path p.toPlain))
       (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       (OracleVerifier.Output StmtOut Out) DecodedWit)
-    (h : V.rbrKnowledgeSoundnessOfNodes (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut
-      ⟨uniformDraw p⟩ errorAt)
+    (h : V.rbrKnowledgeSoundness (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut errorAt)
     (decode : ∀ stmt (tr : Transcript p.toPlain), WitOut ⟨tr.path, ()⟩ →
       Option (W stmt (p.ofPlainTranscript tr)))
     (hrel : ∀ stmt tr t w, V.validAcceptance stmt (p.ofPlainTranscript tr) {out | out = t} →
@@ -380,7 +390,7 @@ theorem fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
     NARG.Verifier.knowledgeSoundness V.toPlain.fiatShamir (world.prod (.cached _)) counts
       inputRelation outputRelation D (fun q => (q + k : ℕ) * e) :=
   V.toPlain.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness world counts D
-    (toPlain_rbrKnowledgeSoundnessOfNodes V world h) decode
+    (toPlain_rbrKnowledgeSoundness V world h) decode
     (fun stmt tr t w hacc hw => hrel stmt tr t w
       ((OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V _ stmt tr _).mp hacc) hw)
     hcounts (fun c => hε c.erase)

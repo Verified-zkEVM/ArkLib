@@ -33,11 +33,11 @@ The batching round is round-by-round sound from `batchedProximityLanguage` to FR
   inequality `≤ δ`, and FRI's language uses the strict one. The complement of the closed event
   therefore lies inside the complement of the strict language.
 
-`Choreo.rbrSoundness_bind` composes the batching round with `fri_rbrSoundness`. The error is
+`Choreo.rbrSoundnessUsing_bind` composes the batching round with `fri_rbrSoundness`. The error is
 `caError G C δ δ` at the seed followed by FRI's errors (`batchedFriRbrError`). Every path meets the
 seed once and then follows a path of FRI, and the soundness error is
 `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`
-(`Choreo.soundness_of_rbrSoundness_le`).
+(`Choreo.nonAdaptiveSoundness_of_rbrSoundnessUsing_le`).
 
 ## Main definitions
 
@@ -53,7 +53,7 @@ seed once and then follows a path of FRI, and the soundness error is
   input language.
 * `Fri.batchedFri_rbrSoundness`: round-by-round soundness of `batchedFri` with errors
   `batchedFriRbrError`.
-* `Fri.batchedFri_soundness`: soundness of `batchedFri` with error
+* `Fri.batchedFri_nonAdaptiveSoundness`: soundness of `batchedFri` with error
   `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`.
 -/
 
@@ -152,10 +152,10 @@ at most `caError G C δ δ` (`prob_batchBad_le`), and a seed that is not bad lea
 (`combineWords_not_mem_proximityLanguage`). -/
 theorem batchRound_rbrSoundness :
     (oracleVerifier (batchRound G)).rbrSoundness (batchedProximityLanguage ω s d δ)
-      (proximityLanguage ω s d (δ : ℝ)) ⟨uniformDraw (batchProtocolSpec S)⟩
+      (proximityLanguage ω s d (δ : ℝ))
       (fun _ => caError G ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) :
         Submodule F (Fin (2 ^ n) → F)) : Set (Fin (2 ^ n) → F)) δ δ) := by
-  refine oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _ (batchBadEvents ω s d G δ)
+  refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _ (batchBadEvents ω s d G δ)
     (fun x hx => ⟨prob_batchBad_le ω s d G δ x.2 hx, fun _ _ => trivial⟩)
     fun x _ tr _ hout => ?_
   obtain ⟨⟨⟩, w⟩ := x
@@ -199,13 +199,13 @@ sampler of its protocol, is round-by-round sound for input words that are not jo
 the initial code. The error is `caError G C δ δ` at the seed and FRI's errors `friRbrError` at the
 later challenges (`batchedFriRbrError`). The output language is `Set.univ`. The batching round
 (`batchRound_rbrSoundness`) ends in FRI's input language `proximityLanguage`, and
-`Choreo.rbrSoundness_bind` composes it with `fri_rbrSoundness`. -/
+`Choreo.rbrSoundnessUsing_bind` composes it with `fri_rbrSoundness`. -/
 theorem batchedFri_rbrSoundness :
     (oracleVerifier (batchedFri ω s hs d l G)).rbrSoundness (batchedProximityLanguage ω s d δ)
-      Set.univ ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩
+      Set.univ
       (batchedFriRbrError ω s d l G θ δ) := by
-  rw [uniformDraw_append]
-  exact rbrSoundness_bind _ _ (batchRound_rbrSoundness ω s d G δ)
+  rw [Choreo.rbrSoundness_iff_uniformDraw, uniformDraw_append]
+  exact rbrSoundnessUsing_bind _ _ (batchRound_rbrSoundness ω s d G δ)
     (fri_rbrSoundness ω s hs d l θ δ)
 
 /-- **Soundness of batched FRI.** Suppose the input words are not jointly `δ`-close to the initial
@@ -214,15 +214,16 @@ probability at most `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal 
 The output language is `Set.univ`. The theorem holds for every generator `G`, radius `θ` and radius
 `δ`, with no hypothesis beyond the schedule fit `hs`. The bound is `batchedFri_rbrSoundness` summed
 along a path (`sum_challengeNodesOn_batchedFriRbrError_le`). -/
-theorem batchedFri_soundness :
-    (oracleVerifier (batchedFri ω s hs d l G)).soundness
+theorem batchedFri_nonAdaptiveSoundness :
+    (oracleVerifier (batchedFri ω s hs d l G)).nonAdaptiveSoundness
       (.ofStateless ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩)
       (batchedProximityLanguage ω s d δ) Set.univ
       (caError G ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) : Submodule F (Fin (2 ^ n) → F)) :
           Set (Fin (2 ^ n) → F)) δ δ +
         ∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) +
         ENNReal.ofReal (1 - min θ (δ : ℝ)) ^ l) :=
-  soundness_of_rbrSoundness_le (batchedFri_rbrSoundness ω s hs d l G θ δ) fun path =>
+  nonAdaptiveSoundness_of_rbrSoundnessUsing_le (batchedFri_rbrSoundness ω s hs d l G θ δ)
+    fun path =>
     (sum_challengeNodesOn_batchedFriRbrError_le ω s d l G θ δ path).trans_eq
       (add_assoc _ _ _).symm
 

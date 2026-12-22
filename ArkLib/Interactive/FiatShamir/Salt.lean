@@ -80,7 +80,7 @@ whose key is already in the cache. -/
 theorem Verifier.fiatShamir_soundness_ignoreSalt [Nonempty world.State] (Q : ℕ)
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage (challengeQueryImpl plainRoles p) ε)
+    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
     NARG.Verifier.soundness (V.ignoreSalt S).fiatShamir (world.prod (.cached _)) counts
@@ -112,7 +112,7 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt
     (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
       fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
-    (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles p) ε)
+    (bounded : F.LocallyBounded (challengeQueryImpl plainRoles p) ε)
     (decode : ∀ stmt (tr : Transcript (p.salt S)), WitOut ⟨tr.path, ()⟩ →
       Option (W stmt (Transcript.unsalt tr)))
     (hrel : ∀ stmt tr t w,
@@ -135,7 +135,7 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt
     (world := world) (inputRelation := inputRelation) (outputRelation := outputRelation)
     (statement := FiatShamir.srClaim D) (witness := FiatShamir.srWitness D)
     (readWitness := FiatShamir.srReadOut D) (WitOut := fun _ path => WitOut ⟨path, ()⟩)
-    _ (F.locallyBoundedOfNodes_ofInserted bounded _ _ ProtocolSpec.InsertBound.salt) decode hrel
+    _ (F.locallyBounded_ofInserted bounded _ _ ProtocolSpec.InsertBound.salt) decode hrel
     hcounts Q
   exact (V.ignoreSalt S).srKnowledgeSoundnessWith_mono world counts hs le_rfl
     (srError_le_uniform (fun c => hε c.unsalt)
@@ -157,8 +157,8 @@ theorem Verifier.fiatShamir_knowledgeSoundness_ignoreSalt [Nonempty world.State]
     {W : StmtIn → Transcript p → Type}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      relOut (challengeQueryImpl plainRoles p) ε)
+    (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      relOut ε)
     (decode : ∀ stmt (tr : Transcript (p.salt S)), WitOut ⟨tr.path, ()⟩ →
       Option (W stmt (Transcript.unsalt tr)))
     (hrel : ∀ stmt tr t w,

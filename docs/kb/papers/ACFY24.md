@@ -15,7 +15,7 @@ related_modules:
   - ArkLib/Data/CodingTheory/ProximityGap/Folding.lean
   - ArkLib/Data/CodingTheory/ProximityGap/Errors.lean
   - ArkLib/ProofSystem/Whir/Weight.lean
-  - ArkLib/ProofSystem/Whir/LaneCode.lean
+  - ArkLib/ProofSystem/Whir/EvaluableCode.lean
   - ArkLib/ProofSystem/Whir/ProductEncoding.lean
   - ArkLib/ProofSystem/Whir/Claim.lean
   - ArkLib/ProofSystem/Whir/Constrained.lean
@@ -28,8 +28,8 @@ related_modules:
 `ACFY24` is the ePrint reference for WHIR. ArkLib uses it in two places. The coding-theory layer
 holds the Reed-Solomon definitions, the list-decodability notions and the folding and
 proximity-gap development. `ArkLib/ProofSystem/Whir/` holds the data layer of the WHIR protocol,
-specialized to linear claims: lane codes, Reed-Solomon product encodings, executable weights and
-linear claims, with the read-back of the paper's constrained Reed-Solomon code. The design record
+specialized to linear claims: evaluable codes, Reed-Solomon product encodings, executable weights
+and linear claims, with the read-back of the paper's constrained Reed-Solomon code. The design record
 [D22](../../design/interaction-rebuild/D22-whir.md) plans the stages, the security proofs and the
 instances.
 
@@ -43,10 +43,10 @@ instances.
   [`ArkLib/Data/CodingTheory/ProximityGap/`](../../../ArkLib/Data/CodingTheory/ProximityGap/).
 - The data layer of WHIR for linear claims in `ArkLib/ProofSystem/Whir/`:
   [`Weight.lean`](../../../ArkLib/ProofSystem/Whir/Weight.lean) (executable multilinear weights),
-  [`LaneCode.lean`](../../../ArkLib/ProofSystem/Whir/LaneCode.lean) (lane codes, level words and
-  folding),
+  [`EvaluableCode.lean`](../../../ArkLib/ProofSystem/Whir/EvaluableCode.lean) (evaluable codes,
+  interleaved words and folding),
   [`ProductEncoding.lean`](../../../ArkLib/ProofSystem/Whir/ProductEncoding.lean) (Reed-Solomon
-  product encodings, including the paper's encoding `powLagrange`),
+  product encodings, including the paper's encoding `powMultilinear`),
   [`Claim.lean`](../../../ArkLib/ProofSystem/Whir/Claim.lean) (linear claims and their
   combination) and
   [`Constrained.lean`](../../../ArkLib/ProofSystem/Whir/Constrained.lean) (Definition 4.5's

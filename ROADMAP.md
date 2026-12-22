@@ -78,7 +78,7 @@ entry says so, the specification is not claimed to be executable.
   client. In the interaction layer, the
   Sum-check ([`Sumcheck/`](ArkLib/ProofSystem/Sumcheck/)):
   `Sumcheck.Summand.sumcheck_completeness`,
-  `Sumcheck.Summand.sumcheck_soundness` with error `k * (deg / |R|)`,
+  `Sumcheck.Summand.sumcheck_nonAdaptiveSoundness` with error `k * (deg / |R|)`,
   `Sumcheck.Summand.sumcheck_rbrSoundness` with error at most `deg / |R|` per challenge,
   and `Sumcheck.Summand.sumcheck_rbrKnowledgeSoundness` with the same errors. Checked
   Sum-check and the zero-check (`Summand.checkedSumcheck`, `Summand.zeroCheck`) have the same four
@@ -118,7 +118,7 @@ entry says so, the specification is not claimed to be executable.
 - **Spartan** ([`ProofSystem/Spartan/`](ArkLib/ProofSystem/Spartan/)): Spartan
   for R1CS on the interaction layer, written as one `protocol` block, `Spartan.spartan`, with
   `Spartan.spartan_perfectlyComplete`, `Spartan.spartan_rbrKnowledgeSoundness`,
-  `Spartan.spartan_soundness` and `Spartan.spartan_knowledgeSoundness`, the last two with error
+  `Spartan.spartan_nonAdaptiveSoundness` and `Spartan.spartan_nonAdaptiveKnowledgeSoundness`, the last two with error
   `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field. The knowledge-soundness extractor is
   `Spartan.spartanStraightLineExtractor`. The block takes power-of-two R1CS sizes. ArkLib
   deleted the legacy seven-stage oracle reduction (`Spartan.oracleReduction`).
@@ -127,8 +127,8 @@ entry says so, the specification is not claimed to be executable.
   relation `Plonk.wireRelation`, and `Plonk.plonkCircuit` for the circuit relation
   `Plonk.circuitRelation`. Over a finite field with `N` rows and uniform challenges:
   `Plonk.plonk_completeness`, with error `3N / |F|`; `Plonk.plonk_rbrKnowledgeSoundness`, with
-  the error of each challenge node; `Plonk.plonk_soundness` and
-  `Plonk.plonk_knowledgeSoundnessWith`, with error `(7N - 3) / |F|`; and the same theorems for
+  the error of each challenge node; `Plonk.plonk_nonAdaptiveSoundness` and
+  `Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith`, with error `(7N - 3) / |F|`; and the same theorems for
   `Plonk.plonkCircuit`. The prover, the verifier, the sampler and the extractors
   `Plonk.plonkExtractor` and `Plonk.plonkCircuitExtractor` are executable.
 - **Toy problem** ([`ProofSystem/ToyProblem/`](ArkLib/ProofSystem/ToyProblem/)):
@@ -182,8 +182,13 @@ entry says so, the specification is not claimed to be executable.
   a witness-sending stage (`SendWitness.lean`) and batched quotient zero tests.
 - **Fiat-Shamir**: the canonical transform, its completeness and security theorems, and the
   duplex-sponge construction with perfect completeness and a completeness-error bound for
-  protocols with nonzero completeness error
-  ([`OracleReduction/NARG/FiatShamir/`](ArkLib/OracleReduction/NARG/FiatShamir/)).
+  protocols with nonzero completeness error in the
+  [legacy layer](ArkLib/OracleReduction/NARG/FiatShamir/). The
+  [interaction-layer duplex-sponge compiler](ArkLib/Interactive/FiatShamir/DuplexSponge/)
+  runs over general protocol trees, preserves perfect completeness at fixed salt and
+  sponge oracles, satisfies single-proof adaptive zero knowledge adapted from
+  [CO25, Theorem 7.1] under its stated codec and stateless ambient-oracle conditions,
+  and adapts [CO25, Theorems 6.1 and 6.2] for static codecs.
 - **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
   soundness, round-by-round soundness, knowledge state functions and their composition, and
   state-restoration soundness and knowledge soundness on any protocol tree, with per-node errors
@@ -194,7 +199,7 @@ entry says so, the specification is not claimed to be executable.
   [`Fri/MeasuredKnowledge.lean`](ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean) defines
   `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that their composed
   program computes `extractAlong`, and bounds its cost.
-  `Fri.fri_classicalKnowledgeSoundnessWithResources` proves straight-line knowledge soundness of
+  `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources` proves straight-line knowledge soundness of
   FRI with that extractor and budget. No production protocol instantiates the
   state-restoration theorems yet. The old generic implementation that lived under
   `ArkLib/Interactive/Oracle/` was retired, and that path now holds current oracle modules; the
@@ -208,7 +213,7 @@ entry says so, the specification is not claimed to be executable.
   (`Interactive/Security/RoundByRound/MeasuredExtraction.lean`).
   Composition (`MeasuredStages.programAlong`) preserves the named extractor and sums its stage
   budgets. FRI's measured stages are the production client, and
-  `Fri.fri_classicalKnowledgeSoundnessWithResources` is FRI's end-to-end measured
+  `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources` is FRI's end-to-end measured
   knowledge-soundness theorem. State-restoration and Fiat–Shamir knowledge soundness have
   measured forms ([D23](docs/design/interaction-rebuild/D23-resource-indexed-security.md)),
   which FRI does not instantiate yet. The
@@ -242,8 +247,7 @@ entry says so, the specification is not claimed to be executable.
   through the BCS transform, and connect protocols to concrete opening arguments, Merkle
   commitments and Fiat-Shamir transcripts. The
   [compiler design](docs/design/04-oracle-elimination-compiler.md) and
-  [issue #627](https://github.com/Verified-zkEVM/ArkLib/issues/627) describe the approach. The
-  duplex-sponge security and zero-knowledge proofs remain to be formalized.
+  [issue #627](https://github.com/Verified-zkEVM/ArkLib/issues/627) describe the approach.
 - **Hachi recursion.** The recursive opening of [NOZ26] is not formalized, and an earlier
   unfinished implementation was removed. Any recursive opening would be new work; the
   [audit](docs/kb/audits/noz26-recursion-z-packing.md) records the obstacle.

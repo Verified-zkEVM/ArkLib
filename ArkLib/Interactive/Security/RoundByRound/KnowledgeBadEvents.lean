@@ -40,12 +40,16 @@ round computes a polynomial from the committed words at the end of the transcrip
 
 ## Main statements
 
-* `KnowledgeStateFunction.locallyBoundedOfNodes_ofBadEvents`: the bad-event state function is
-  locally bounded by the errors of bounded bad events.
-* `rbrKnowledgeSoundnessOfNodes_of_badEvents`: bounded bad events and a leaf map give
-  `Interactive.rbrKnowledgeSoundnessOfNodes`, with the state function `ofBadEvents`.
-* `Verifier.rbrKnowledgeSoundnessOfNodes_of_badEvents`,
-  `OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_badEvents`: the same for a plain verifier and
+* `KnowledgeStateFunction.boundedAt_ofBadEvents`,
+  `KnowledgeStateFunction.locallyBounded_ofBadEvents`: the bad-event state function is bounded
+  at every statement whose bad events are bounded, and locally bounded by the errors of bounded
+  bad events.
+* `KnowledgeStateFunction.extractAlong_ofBadEvents`: backward extraction returns the result of
+  the leaf map at the completed transcript.
+* `rbrKnowledgeSoundnessUsing_of_badEvents`: bounded bad events and a leaf map give
+  `Interactive.rbrKnowledgeSoundnessUsing`, with the state function `ofBadEvents`.
+* `Verifier.rbrKnowledgeSoundnessUsing_of_badEvents`,
+  `OracleVerifier.rbrKnowledgeSoundnessUsing_of_badEvents`: the same for a plain verifier and
   an oracle verifier.
 
 ## Implementation notes
@@ -54,7 +58,7 @@ round computes a polynomial from the committed words at the end of the transcrip
   after a challenge that is not bad. After a bad challenge the state of every witness is true, and
   no later challenge can make a bad step. `RBRKnowledgeTree.ofBadEvents` therefore asks for the
   bound only while some witness has a false state, and
-  `KnowledgeStateFunction.locallyBoundedOfNodes_ofBadEvents` only at prefixes on which no bad
+  `KnowledgeStateFunction.locallyBounded_ofBadEvents` only at prefixes on which no bad
   event has occurred.
 * **Two forms.** `KnowledgeStateFunction.ofBadEvents` names the state function with explicit
   maps, and the theorems of this file use it. Its witness type is `Wit` at every prefix by
@@ -289,10 +293,32 @@ def ofBadEvents (relIn : StmtIn → Wit → Prop)
   fullTranscript pathPrefix history stmt w h := (hterminal stmt _ w h).imp_right
     ((bad stmt).occursAt_complete pathPrefix history).mpr
 
-/-- **The bad-event state function is locally bounded** by the errors `ε` of bounded bad events.
-At a challenge, a witness can become true only if the challenge is bad at its node and no bad
+/-- **The bad-event state function is bounded at a statement** whose bad events are bounded by
+`ε`. At a challenge, a witness can become true only if the challenge is bad at its node and no bad
 event had occurred before, and `BadEventTree.prob_badAt_le` bounds that event. -/
-theorem locallyBoundedOfNodes_ofBadEvents (relIn : StmtIn → Wit → Prop)
+theorem boundedAt_ofBadEvents (relIn : StmtIn → Wit → Prop)
+    (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
+    {draw : QueryImpl (challengeSpec roles protocol) ProbComp}
+    {ε : ChallengeNode roles protocol → ℝ≥0∞}
+    (bad : StmtIn → BadEventTree roles protocol)
+    (leaf : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Wit)
+    (hterminal : ∀ stmt tr w, validOutput stmt tr w →
+      relIn stmt (leaf stmt tr w) ∨ (bad stmt).Occurs tr)
+    (stmt : StmtIn) (hbound : (bad stmt).Bounded draw ε) :
+    (ofBadEvents relIn validOutput bad leaf hterminal).BoundedAt draw ε stmt := by
+  intro a next pathPrefix h history
+  by_cases hocc : (bad stmt).OccursAt pathPrefix history
+  · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨_, hnot, _⟩ =>
+      hnot (.inr hocc)) zero_le
+  · refine le_trans (prEvent_mono _ _ _ fun ch ⟨w, hnot, hw⟩ => ?_)
+      ((bad stmt).prob_badAt_le hbound pathPrefix h history hocc)
+    rcases hw with hrel | hsnoc
+    · exact absurd (.inl hrel) hnot
+    · exact (((bad stmt).occursAt_snoc pathPrefix history ch).mp hsnoc).resolve_left hocc
+
+/-- **The bad-event state function is locally bounded** by the errors `ε` of bounded bad events
+(`boundedAt_ofBadEvents` at every statement). -/
+theorem locallyBounded_ofBadEvents (relIn : StmtIn → Wit → Prop)
     (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
     {draw : QueryImpl (challengeSpec roles protocol) ProbComp}
     {ε : ChallengeNode roles protocol → ℝ≥0∞}
@@ -301,16 +327,40 @@ theorem locallyBoundedOfNodes_ofBadEvents (relIn : StmtIn → Wit → Prop)
     (hbound : ∀ stmt, (bad stmt).Bounded draw ε)
     (hterminal : ∀ stmt tr w, validOutput stmt tr w →
       relIn stmt (leaf stmt tr w) ∨ (bad stmt).Occurs tr) :
-    (ofBadEvents relIn validOutput bad leaf hterminal).LocallyBoundedOfNodes draw ε := by
-  intro stmt a next pathPrefix h history
-  by_cases hocc : (bad stmt).OccursAt pathPrefix history
-  · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨_, hnot, _⟩ =>
-      hnot (.inr hocc)) zero_le
-  · refine le_trans (prEvent_mono _ _ _ fun ch ⟨w, hnot, hw⟩ => ?_)
-      ((bad stmt).prob_badAt_le (hbound stmt) pathPrefix h history hocc)
-    rcases hw with hrel | hsnoc
-    · exact absurd (.inl hrel) hnot
-    · exact (((bad stmt).occursAt_snoc pathPrefix history ch).mp hsnoc).resolve_left hocc
+    (ofBadEvents relIn validOutput bad leaf hterminal).LocallyBounded draw ε := fun stmt =>
+  boundedAt_ofBadEvents relIn validOutput bad leaf hterminal stmt (hbound stmt)
+
+/-- **The bad-event state function extracts with its leaf map.** Along every transcript, the
+backward extraction of `ofBadEvents relIn validOutput bad leaf hterminal` returns `some` of the
+leaf map at the output witness. -/
+theorem extractAlong_ofBadEvents (relIn : StmtIn → Wit → Prop)
+    (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
+    (bad : StmtIn → BadEventTree roles protocol)
+    (leaf : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Wit)
+    (hterminal : ∀ stmt tr w, validOutput stmt tr w →
+      relIn stmt (leaf stmt tr w) ∨ (bad stmt).Occurs tr)
+    (stmt : StmtIn) (tr : Generic.Transcript roles protocol) (w : W stmt tr) :
+    (ofBadEvents relIn validOutput bad leaf hterminal).extractAlong stmt tr w =
+      some (leaf stmt tr w) := by
+  let K := ofBadEvents relIn validOutput bad leaf hterminal
+  have aux (t : FreeM P Unit) (path : Cursor.Spine protocol t)
+      (hist : PartialTranscriptAt roles path) (rest : Generic.Transcript roles t)
+      (w : W stmt (PartialTranscriptAt.completeWith roles path hist rest)) :
+      K.extractFrom stmt path hist rest w =
+        leaf stmt (PartialTranscriptAt.completeWith roles path hist rest) w := by
+    induction t with
+    | pure => rfl
+    | lift_bind a next ih =>
+      obtain ⟨y, rest⟩ := rest
+      exact ih _ _ (PartialTranscriptAt.snoc roles path hist y) rest w
+  have key : ∀ (tr' : Generic.Transcript roles protocol) (_ : tr' = tr) (w' : W stmt tr'),
+      HEq w' w → leaf stmt tr' w' = leaf stmt tr w := by
+    rintro _ rfl w' hw
+    rw [eq_of_heq hw]
+  have e := PartialTranscriptAt.completeWith_root roles tr
+  exact congrArg some
+    ((aux protocol (.root protocol) ⟨⟩ tr (cast (congrArg (W stmt) e.symm) w)).trans
+      (key _ e _ (cast_heq _ _)))
 
 end KnowledgeStateFunction
 
@@ -322,7 +372,7 @@ Suppose also that a valid output witness `w` at a transcript `tr` gives the inpu
 `leaf stmt tr w`, for which `relIn` holds unless a bad event occurs on `tr`. Then the protocol is
 round-by-round knowledge sound with errors `ε`. The extractor carries the witness back unchanged
 through every move and applies `leaf` at the end of the transcript. -/
-theorem rbrKnowledgeSoundnessOfNodes_of_badEvents {P : PFunctor.{uA, 0}}
+theorem rbrKnowledgeSoundnessUsing_of_badEvents {P : PFunctor.{uA, 0}}
     (roles : PFunctor.Lens P rolePoly0) {StmtIn Wit : Type} {protocol : FreeM P Unit}
     {W : StmtIn → Generic.Transcript roles protocol → Type}
     (relIn : StmtIn → Wit → Prop)
@@ -334,17 +384,16 @@ theorem rbrKnowledgeSoundnessOfNodes_of_badEvents {P : PFunctor.{uA, 0}}
     (hbound : ∀ stmt, (bad stmt).Bounded draw ε)
     (hterminal : ∀ stmt tr w, validOutput stmt tr w →
       relIn stmt (leaf stmt tr w) ∨ (bad stmt).Occurs tr) :
-    rbrKnowledgeSoundnessOfNodes roles protocol (WitIn := fun _ => Wit) relIn validOutput draw
-      ε :=
+    rbrKnowledgeSoundnessUsing roles protocol (WitIn := fun _ => Wit) relIn validOutput draw ε :=
   ⟨.ofBadEvents relIn validOutput bad leaf hterminal,
-    KnowledgeStateFunction.locallyBoundedOfNodes_ofBadEvents relIn validOutput bad leaf hbound
+    KnowledgeStateFunction.locallyBounded_ofBadEvents relIn validOutput bad leaf hbound
       hterminal⟩
 
 /-- **Bad events give round-by-round knowledge soundness of a plain verifier.** Under the
-hypotheses of `rbrKnowledgeSoundnessOfNodes_of_badEvents`, with the valid output
+hypotheses of `rbrKnowledgeSoundnessUsing_of_badEvents`, with the valid output
 `V.validAcceptance` for the output relation `relOut`, `V` is round-by-round knowledge sound with
 errors `ε`. -/
-theorem Verifier.rbrKnowledgeSoundnessOfNodes_of_badEvents {ι σ : Type} [Nonempty σ]
+theorem Verifier.rbrKnowledgeSoundnessUsing_of_badEvents {ι σ : Type} [Nonempty σ]
     {StmtIn Wit : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     {W : StmtIn → Transcript protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -358,15 +407,15 @@ theorem Verifier.rbrKnowledgeSoundnessOfNodes_of_badEvents {ι σ : Type} [Nonem
     (hterminal : ∀ stmt tr w,
       V.validAcceptance impl stmt tr {stmtOut | relOut stmt tr stmtOut w} →
       relIn stmt (leaf stmt tr w) ∨ (bad stmt).Occurs tr) :
-    V.rbrKnowledgeSoundnessOfNodes impl (WitIn := fun _ => Wit) relIn relOut draw ε :=
-  Interactive.rbrKnowledgeSoundnessOfNodes_of_badEvents plainRoles relIn _ draw ε bad leaf hbound
+    V.rbrKnowledgeSoundnessUsing impl (WitIn := fun _ => Wit) relIn relOut draw ε :=
+  Interactive.rbrKnowledgeSoundnessUsing_of_badEvents plainRoles relIn _ draw ε bad leaf hbound
     hterminal
 
 /-- **Bad events give round-by-round knowledge soundness of an oracle verifier.** Under the
-hypotheses of `rbrKnowledgeSoundnessOfNodes_of_badEvents`, for inputs `x` (statement and input
+hypotheses of `rbrKnowledgeSoundnessUsing_of_badEvents`, for inputs `x` (statement and input
 oracle data) and with the valid output `V.validAcceptance` for the output relation `relOut`, `V`
 is round-by-round knowledge sound with errors `ε`. -/
-theorem OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_badEvents {protocol : OracleProtocolSpec}
+theorem OracleVerifier.rbrKnowledgeSoundnessUsing_of_badEvents {protocol : OracleProtocolSpec}
     {StmtIn StmtOut Wit : Type} {In Out : OracleBundle}
     {W : (StmtIn × In.Data) → OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
@@ -380,9 +429,9 @@ theorem OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_badEvents {protocol : Ora
     (hbound : ∀ x, (bad x).Bounded draw ε)
     (hterminal : ∀ x tr w, V.validAcceptance x tr {stmtOut | relOut x tr stmtOut w} →
       relIn x (leaf x tr w) ∨ (bad x).Occurs tr) :
-    V.rbrKnowledgeSoundnessOfNodes (WitIn := fun _ => Wit) relIn relOut draw ε :=
-  (V.rbrKnowledgeSoundnessOfNodes_iff_nodes relIn relOut draw ε).mpr
-    (Interactive.rbrKnowledgeSoundnessOfNodes_of_badEvents oracleRoles relIn _ draw ε bad leaf
+    V.rbrKnowledgeSoundnessUsing (WitIn := fun _ => Wit) relIn relOut draw ε :=
+  (V.rbrKnowledgeSoundnessUsing_iff relIn relOut draw ε).mpr
+    (Interactive.rbrKnowledgeSoundnessUsing_of_badEvents oracleRoles relIn _ draw ε bad leaf
       hbound hterminal)
 
 end Interactive
