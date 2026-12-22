@@ -1516,9 +1516,13 @@ public import ArkLib.ProofSystem.Whir.OutOfDomainSample
 public import ArkLib.ProofSystem.Whir.PositionSampler
 public import ArkLib.ProofSystem.Whir.ProductEncoding
 public import ArkLib.ProofSystem.Whir.Security
+public import ArkLib.ProofSystem.Whir.Security.Batch
 public import ArkLib.ProofSystem.Whir.Security.Candidates
 public import ArkLib.ProofSystem.Whir.Security.Commit
+public import ArkLib.ProofSystem.Whir.Security.Final
 public import ArkLib.ProofSystem.Whir.Security.Fold
+public import ArkLib.ProofSystem.Whir.Security.Positions
+public import ArkLib.ProofSystem.Whir.Security.Read
 public import ArkLib.ProofSystem.Whir.Security.Sample
 public import ArkLib.ProofSystem.Whir.Stage
 public import ArkLib.ProofSystem.Whir.Stage.Commit
