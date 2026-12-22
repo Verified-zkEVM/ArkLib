@@ -17,6 +17,9 @@ proof, dependent prover output, verifier verdict, and ordered public query logs 
 A prover abort returns `none`. The verifier retains the proof and logs on rejection, including
 when the wrapper in Hyb₁–Hyb₃ aborts during verification.
 
+This is a standalone formalization of the logged comparison. The zero-knowledge, soundness and
+knowledge-soundness theorems of the transformation do not depend on it.
+
 ## Main results
 
 * `hyb0_hyb4_tv_le`: the four steps of the logged hybrid comparison in CO25, Section 5.

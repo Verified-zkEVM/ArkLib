@@ -183,9 +183,10 @@ with the round-trip law that parsing an encoded message returns that message.
       do not vary with earlier prover messages. Soundness uses a set of input statements and
       a set of output statements. The input statement type is finite and inhabited because the
       ideal world samples the entire hash function.
-    \item Rate alignment replaces the codec nondegeneracy of the source. On schedules with
-      inhabited message types it follows from alternation and positive prover-message lengths,
-      matching the round conditions of \cite[Section~5]{CO25}.
+    \item Rate alignment is an extra hypothesis of the formalization. On schedules with
+      inhabited message types it follows from alternation, as in the round model of \cite{CO25},
+      together with positive encoded prover-message lengths, a condition that the source does not
+      state.
     \item The state-restoration games of the source are already salted, with a salt string at
       every round, and \cite[Theorem~6.1]{CO25} evaluates the state-restoration error at salt
       size \(\SaltLength\log|\Alphabet|\). Here the premise is state-restoration soundness of the
@@ -314,8 +315,8 @@ with the round-trip law that parsing an encoded message returns that message.
   \begin{itemize}
     \item Every verifier message has positive encoded length, so that the DSFS verifier queries the word
       of every verifier message and leaves the same word cache as the direct verifier. This is an
-      extra hypothesis of the formalization (not one of the nondegeneracy conditions of
-      \cite[Section~5]{CO25}). The soundness theorem allows zero encoded lengths.
+      extra hypothesis of the formalization, which \cite{CO25} does not state. The soundness
+      theorem allows zero encoded lengths.
     \item The theorem covers straight-line (non-rewinding) extractors only (the non-rewinding
       corollary of \cite[Theorem~6.2]{CO25}, rather than its rewinding case). The headline extractor
       \texttt{d2sExtractor} makes no public sponge query and forwards only \(E\)'s ambient queries,

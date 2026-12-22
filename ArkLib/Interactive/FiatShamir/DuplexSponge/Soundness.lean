@@ -41,9 +41,10 @@ with at most `Q` sponge queries, followed by the DSFS verifier with at most
 * **Finite statements.** `StmtIn` is finite and inhabited (`VCVCompatible`), because the ideal
   world samples the whole hash function eagerly.
 * **Alignment.** Every challenge starts at a full squeeze cursor (`StaticCodec.ChallengesAligned`).
-  On schedules with inhabited message types this follows from the round conditions
-  `NondegenerateRounds` (`StaticCodec.challengesAligned_of_nondegenerateRounds`), which match the
-  alternation and positive prover-message-length conditions of [CO25, Section 5].
+  This is an extra hypothesis of the formalization. On schedules with inhabited message types it
+  follows from `NondegenerateRounds` (`StaticCodec.challengesAligned_of_nondegenerateRounds`):
+  alternation, as in the paper's round model, together with positive encoded prover-message
+  lengths, a condition that [CO25] does not state.
 * **One salt.** The state-restoration games of [CO25, Definitions 3.12–3.14] are already salted:
   the prover chooses a salt string at every round, and Theorem 6.1 evaluates the state-restoration
   error at salt size `δ log |U|`. Here the premise is state-restoration soundness of

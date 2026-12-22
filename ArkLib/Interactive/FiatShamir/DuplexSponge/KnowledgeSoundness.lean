@@ -48,9 +48,9 @@ selected ambient queries via `ambientCounts`), the same decoder-bias term, and o
 
 * **Positive challenge lengths.** Every challenge occupies at least one unit (`hpos`), so that the
   DSFS verifier queries the word of every challenge node and leaves the same word cache as the
-  direct verifier. This is an extra hypothesis of the formalization (not one of the nondegeneracy
-  conditions of [CO25, Section 5]); the soundness theorem does not need it. It excludes only codecs
-  with zero-length challenge encodings.
+  direct verifier. This is an extra hypothesis of the formalization, which [CO25] does not state;
+  the soundness theorem does not need it. It excludes only codecs with zero-length challenge
+  encodings.
 * **Extractor interface and cost bounds.** Only straight-line (non-rewinding) extractors
   (`Extractor.StraightLine`) are formalized, covering the non-rewinding corollary of
   `[CO25, Theorem 6.2]` rather than its rewinding case. Moreover, `[CO25, Definition 3.6]` defines
