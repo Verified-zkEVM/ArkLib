@@ -76,6 +76,20 @@ def accepts (high : F17) : Bool :=
 #guard_msgs in
 #eval (List.ofFn folded, accepts (folded 2), accepts 0)
 
+-- The correction uses exactly the transmitted high entry, even when the working width is larger.
+example (wire : Fin 3 → F17) (cl : LinearClaim F17 2) :
+    ((closeLow stage (cl, wire)).eval word ⟨⟩).2.1.1 =
+      cl.correct stage.size (highPart wire) := rfl
+
+-- Coordinate two is on the wire. Coordinate three is restored to zero.
+/-- info: (4, 7) -/
+#guard_msgs in
+#eval
+  let corrected := fun i : Fin 4 =>
+    let cl : LinearClaim F17 2 := ⟨EvaluableWeight.coordinate i, 7⟩
+    ((closeLow stage (cl, ![0, 0, 3])).eval word ⟨⟩).2.1.1.value
+  (corrected 2, corrected 3)
+
 /-- Parameters for recovering the committed rows from the transmitted coefficients. -/
 def bounds : CloseBounds stage 5 where
   E := ProductEncoding.monomial dom17 2

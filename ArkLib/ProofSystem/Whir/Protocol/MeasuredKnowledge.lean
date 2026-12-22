@@ -620,33 +620,6 @@ def whirSRProgram : SRExtractor.Program whirAmbient (ExtractInput F D k n) (whir
   (whirMeasuredKnowledgeStateFunction W P mark hsec).plainSRProgram
     (decode := fun _ _ _ => some ()) fun _ _ => BudgetedProgram.ofFun _
 
-/-- The state-restoration extractor returns the result of its program. -/
-theorem whirSRExtractor_realizedBy :
-    (whirSRExtractor W P mark hsec (WitOut := WitOut)).RealizedBy
-      (whirSRProgram W P mark hsec) := by
-  have h : whirSRExtractor W P mark hsec (WitOut := WitOut) =
-      (whirMeasuredKnowledgeStateFunction W P mark hsec).plainSRExtractor
-        (fun _ _ _ => some ()) := by
-    unfold whirSRExtractor KnowledgeStateFunction.plainSRExtractor
-    rw [whirMeasured_extractAlong]
-  rw [h]
-  exact (whirMeasuredKnowledgeStateFunction W P mark hsec).plainSRExtractor_realizedBy _
-
-/-- On every completed view, every execution path of the program costs at most
-`whirMoveBudget W (whirMoves W)`: every transcript has at most `whirMoves W` moves
-(`length_completeSpine_le_whirMoves`). -/
-theorem whirSRProgram_costAtMost (x : ExtractInput F D k n)
-    (path : FreeM.Path (whirSpec W).toPlain)
-    (view : TranscriptAt plainRoles (whirSpec W).toPlain path) :
-    (whirSRProgram W P mark hsec (WitOut := WitOut) x path view).CostAtMost
-      (whirMoveBudget W (whirMoves W)) := by
-  refine ((whirMeasuredKnowledgeStateFunction W P mark hsec).plainSRProgram_costAtMost
-    (ambient := whirAmbient) (WitOut := WitOut) (decode := fun _ _ _ => some ())
-    (fun _ _ => BudgetedProgram.ofFun _) (budgetAtMost_whirMeasuredStages W P mark hsec)
-    (decodeBound := fun _ => 0) (fun _ _ => le_rfl) (length_completeSpine_le_whirMoves W)
-    x path view).mono ?_
-  exact (zero_add _).le
-
 end StateRestoration
 
 section FiatShamir
@@ -898,11 +871,24 @@ theorem whir_srKnowledgeSoundnessWithResources (W : WhirSpec F D k C)
       {z | whirInRel C k A z.1 z.2} outputRelation statement witness readWitness
       (whirSRExtractor W P es.mark hsec.terminal) (whirSRError W P es)
       (whirSRProgram W P es.mark hsec.terminal)
-      (fun _ _ => whirMoveBudget W (whirMoves W)) :=
-  ⟨fun Q => whir_srKnowledgeSoundnessWith W P es hsec houtRel world Q hcounts,
-    whirSRExtractor_realizedBy W P es.mark hsec.terminal,
-    fun x path view =>
-      (whirSRProgram_costAtMost W P es.mark hsec.terminal x path view).costWithin _⟩
+      (fun _ _ => whirMoveBudget W (whirMoves W)) := by
+  have hs := Choreo.toPlain_srKnowledgeSoundnessWithResources
+    (W := fun _ _ => Unit)
+    (inputRelation := {z | whirInRel C k A z.1 z.2}) (outputRelation := outputRelation)
+    (relOut := fun _ _ t w => whirOutRel W.close.terminalMode t w)
+    (errorAt := whirRbrError W P es) (counts := counts) (Payload := Payload) (WitOut := WitOut)
+    (statement := statement) (witness := witness) (readWitness := readWitness)
+    (oracleVerifier (whir W)) world (whirKnowledgeStateFunction W P es.mark hsec.terminal)
+    (whirMeasuredKnowledgeStateFunction W P es.mark hsec.terminal)
+    (whirMeasuredStages W P es.mark hsec.terminal).extract_eq
+    (whirKnowledgeStateFunction_locallyBounded W P es hsec) (whirExtract W P)
+    (whirKnowledgeStateFunction_extractAlong W P es.mark hsec.terminal)
+    (budgetAtMost_whirMeasuredStages W P es.mark hsec.terminal) (fun _ _ _ => some ())
+    (fun _ _ => BudgetedProgram.ofFun _) (decodeBound := fun _ => 0)
+    (fun _ _ => le_rfl) (length_completeSpine_le_whirMoves W)
+    (fun _ _ t w _ hz => ⟨(), rfl, houtRel (t, w) hz⟩) hcounts
+  simp only [zero_add] at hs
+  exact hs
 
 /-- **Measured Fiat–Shamir knowledge soundness of WHIR.** The extractor `whirFiatShamirExtractor`
 has error `whirSRError W P es Q` at every query budget `Q`. It returns the run of
@@ -930,16 +916,25 @@ theorem whir_fiatShamir_knowledgeSoundnessWithResources (W : WhirSpec F D k C)
       (world.prod (.cached _)) counts {z | whirInRel C k A z.1 z.2} outputRelation dec
       (whirFiatShamirExtractor W P es.mark hsec.terminal) (whirSRError W P es)
       (FiatShamir.extractorProgram readCost (whirSRProgram W P es.mark hsec.terminal))
-      (fun _ _ => whirChallenges W • readCost + whirMoveBudget W (whirMoves W)) :=
-  (oracleVerifier (whir W)).toPlain.fiatShamir_knowledgeSoundnessWithResources_of_sr
-    world counts {z | whirInRel C k A z.1 z.2} dec
-    (whir_srKnowledgeSoundnessWithResources W P es hsec houtRel
-      (statement := FiatShamir.srClaim dec) (witness := FiatShamir.srWitness dec)
-      (WitOut := fun _ path => WitOut ⟨path, ()⟩) (readWitness := FiatShamir.srReadOut dec)
-      world hcounts)
-    (fun _ => monotone_const) (fun _ => zero_le) zero_le fun path =>
-      (OracleProtocolSpec.card_challengeNodesOn_pathOfPlain (whirSpec W) path).trans_le
-        (card_challengeNodesOn_le_whirChallenges W _)
+      (fun _ _ => whirChallenges W • readCost + whirMoveBudget W (whirMoves W)) := by
+  have hs := Choreo.toPlain_fiatShamir_knowledgeSoundnessWithResources
+    (W := fun _ _ => Unit)
+    (inputRelation := {z | whirInRel C k A z.1 z.2}) (outputRelation := outputRelation)
+    (relOut := fun _ _ t w => whirOutRel W.close.terminalMode t w)
+    (errorAt := whirRbrError W P es) (counts := counts) (ProverOut := ProverOut)
+    (WitOut := WitOut) (oracleVerifier (whir W)) world dec
+    (whirKnowledgeStateFunction W P es.mark hsec.terminal)
+    (whirMeasuredKnowledgeStateFunction W P es.mark hsec.terminal)
+    (whirMeasuredStages W P es.mark hsec.terminal).extract_eq
+    (whirKnowledgeStateFunction_locallyBounded W P es hsec) (whirExtract W P)
+    (whirKnowledgeStateFunction_extractAlong W P es.mark hsec.terminal)
+    (budgetAtMost_whirMeasuredStages W P es.mark hsec.terminal) (fun _ _ _ => some ())
+    (fun _ _ => BudgetedProgram.ofFun _) (decodeBound := fun _ => 0)
+    (fun _ _ => le_rfl) (length_completeSpine_le_whirMoves W)
+    (fun _ _ t w _ hz => ⟨(), rfl, houtRel (t, w) hz⟩) hcounts
+    (card_challengeNodesOn_le_whirChallenges W) readCost
+  simp only [zero_add] at hs
+  exact hs
 
 end Transfers
 

@@ -30,6 +30,8 @@ binary-affine instances close with `TailMode.none` and `ℓ = 0`.
 ## Main statements
 
 * `Whir.CloseSpec.correct_rejoin` relates full-width correction to the transmitted high entries.
+* `Whir.closeLow_perfectlyComplete`: a true claim on the restored message gives a true
+  corrected claim on the low coefficients.
 * `Whir.closeEnd_perfectlyComplete`, `Whir.closeStage_perfectlyComplete` prove that honest
   messages pass every check.
 
@@ -322,22 +324,25 @@ def closePad : OracleScript (LinearClaim F (k + n)) (wordSlot F ι k).bundle
 abbrev closeMessageSpec : OracleProtocolSpec :=
   OracleProtocolSpec.message (Fin (2 ^ n + S.ℓ) → F) fun _ => OracleProtocolSpec.done
 
-/-- The prover sends the supported coefficients. The verifier restores the working polynomial. -/
+/-- The prover sends the first `2 ^ n + ℓ` coefficients of the working message. The output
+keeps them as sent, so the final correction reads only the transmitted high coefficients. -/
 def closeMessage : OracleScript (FoldStmt S.R S.p) (wordSlot F ι k).bundle
-    (FoldStmt S.R S.p × (Fin (2 ^ S.p) → F)) (wordSlot F ι k).bundle (closeMessageSpec S)
+    (FoldStmt S.R S.p × (Fin (2 ^ n + S.ℓ) → F)) (wordSlot F ι k).bundle (closeMessageSpec S)
     (Fin (2 ^ S.p) → F) (Fin (2 ^ S.p) → F) :=
   protocol
     input fs, oracles o, witness w
     prover sends msg : Fin (2 ^ n + S.ℓ) → F := w ∘ Fin.castLE S.size
-    output (fs, S.rejoin msg), oracles o
+    output (fs, msg), oracles o
 
-/-- After all column checks, the prover and verifier restrict to the low coefficients. -/
-def closeLow : OracleScript (LinearClaim F S.p × (Fin (2 ^ S.p) → F)) (wordSlot F ι k).bundle
+/-- Subtract the contribution of the `ℓ` transmitted high coefficients from the claim and keep
+the low coefficients. The weight is never evaluated on the zero padding. -/
+def closeLow : OracleScript (LinearClaim F S.p × (Fin (2 ^ n + S.ℓ) → F))
+    (wordSlot F ι k).bundle
     (LinearClaim F n × (Fin (2 ^ n) → F)) (wordSlot F ι k).bundle OracleProtocolSpec.done
     (Fin (2 ^ S.p) → F) (Fin (2 ^ n) → F) :=
   protocol
     input (cl, m), oracles o, witness w
-    output (S.correct m cl, S.low m), oracles o, witness S.low w
+    output (cl.correct S.size (highPart m), S.low (S.rejoin m)), oracles o, witness S.low w
 
 /-- **The protocol spec of the closing stage**: the folding loop, the final message, the
 positions, the read, the closing check, the optional Sum-check rounds and the terminal stage. -/
@@ -382,8 +387,8 @@ def closeStage (S : CloseSpec F k C) :
     run fm ← closeMessage S
     run sp ← positions S.order
     run rs ← fun sp => readColumnsWord S.R S.dom S.work k ⟨sp.1.1.history, sp.2, none, []⟩
-    run msg ← fun rs => closeCheck S.checkMode (rs.claims, fm.2)
-    run low ← fun msg => closeLow S (fm.1.claim, msg)
+    run _checked ← fun rs => closeCheck S.checkMode (rs.claims, S.rejoin fm.2)
+    run low ← fun _ => closeLow S (fm.1.claim, fm.2)
     run closeEnd S.terminalMode S.tailMode
 
 end Close
@@ -426,10 +431,12 @@ private theorem closeCheck_honest {O : OracleBundle} {n : ℕ}
   rintro ⟨⟨cls, msg⟩, o⟩ w ⟨hcls, hm, hw, hlen⟩
   cases mode with
   | direct =>
-    exact finalCheck_perfectlyComplete (B := O) (fun y _ v => y = m ∧ v = m)
+    simpa only [exists_const] using! finalCheck_perfectlyComplete (B := O)
+      (fun y _ v => y.2 = m ∧ v = m)
       ((cls, msg), o) w ⟨hcls, hm, hw⟩
   | batched B =>
-    exact finalCheckBatchedOfList_perfectlyComplete (O := O) B (fun y _ v => y = m ∧ v = m)
+    simpa only [exists_const] using! finalCheckBatchedOfList_perfectlyComplete (O := O) B
+      (fun y _ v => y.2 = m ∧ v = m)
       ((cls, msg), o) w ⟨hlen, hcls, hm, hw⟩
 
 /-- A true folded claim reduces to a true terminal claim on the same message. -/
@@ -469,30 +476,32 @@ private theorem closePad_honest {ι : Type} {k n : ℕ} {C : EvaluableCode F n �
   subst a
   exact ⟨rfl, rfl⟩
 
-/-- The sent prefix determines the honest working message. -/
+/-- The honest prover sends the prefix specified by the closing width. -/
 private theorem closeMessage_honest {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι}
     (S : CloseSpec F k C) (fs : FoldStmt S.R S.p) (f : (wordSlot F ι k).bundle.Data)
-    (m : Fin (2 ^ S.p) → F) (hm : ∀ i : Fin (2 ^ S.p), 2 ^ n + S.ℓ ≤ i.val → m i = 0) :
+    (m : Fin (2 ^ S.p) → F) :
     PerfectlyComplete (closeMessage S) {x | x = ((fs, f), m)}
-      {x | x = (((fs, m), f), m)} := by
+      {x | x = (((fs, m ∘ Fin.castLE S.size), f), m)} := by
   rintro ⟨s, o⟩ w h a ha
   cases h
   simp only [jointRun, closeMessage, withInputOracles, jointRunAux_send, liftUnif_pure,
     pure_bind, jointRunAux_finish, simulateQ_pure, mem_support_pure_iff] at ha
   subst a
-  exact ⟨rfl, by rw [CloseSpec.rejoin, extendZero_restrict _ _ hm]; rfl⟩
+  exact ⟨rfl, rfl⟩
 
-/-- The corrected claim holds on the prover's low coefficients. -/
-private theorem closeLow_honest {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι}
+/-- A true claim on the restored message gives a true claim on the low coefficients. -/
+theorem closeLow_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode F n ι}
     (S : CloseSpec F k C) (cl : LinearClaim F S.p) (f : (wordSlot F ι k).bundle.Data)
-    (m : Fin (2 ^ S.p) → F) (hm : cl.Holds m) :
-    PerfectlyComplete (closeLow S) {x | x = (((cl, m), f), m)}
+    (wire : Fin (2 ^ n + S.ℓ) → F) (m : Fin (2 ^ S.p) → F)
+    (hre : S.rejoin wire = m) (hm : cl.Holds m) :
+    PerfectlyComplete (closeLow S) {x | x = (((cl, wire), f), m)}
       {x | x.1.1.1.Holds x.1.1.2 ∧ x.1.1.2 = x.2} := by
   rintro ⟨s, o⟩ w h a ha
   cases h
   simp only [jointRun, closeLow, withInputOracles, jointRunAux_proverUpdate,
     liftUnif_pure, pure_bind, jointRunAux_finish, mem_support_pure_iff] at ha
   subst a
+  rw [← S.correct_rejoin, hre]
   exact ⟨rfl, (S.correct_iff _ _).mpr hm, rfl⟩
 
 /-- **Perfect completeness of the closing stage.** If the committed message satisfies the
@@ -518,13 +527,14 @@ theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode 
     exact ho.trans (extendZero_interleavedWord _ _ S.compatible k m).symm
   rintro fs f w ⟨hcl, hw, hlen₀, hf, -⟩
   rw [hE, hdom] at hf
-  refine PerfectlyComplete.bind_at (closeMessage_honest S fs f w
-    (fun i hi => support_zero_rows w hw i (h.headroom.trans hi))) rfl ?_
+  have hre : S.rejoin (w ∘ Fin.castLE S.size) = w :=
+    extendZero_restrict _ _ (fun i hi => support_zero_rows w hw i (h.headroom.trans hi))
+  refine PerfectlyComplete.bind_at (closeMessage_honest S fs f w) rfl ?_
   rintro s a v he
   cases he
   refine PerfectlyComplete.bind_at
       (positions_perfectlyComplete (B := (wordSlot F ι k).bundle) S.order
-    (fun x d v => x = (fs, w) ∧ d = f ∧ v = w)) ⟨rfl, rfl, rfl⟩ ?_
+    (fun x d v => x = (fs, w ∘ Fin.castLE S.size) ∧ d = f ∧ v = w)) ⟨rfl, rfl, rfl⟩ ?_
   rintro ⟨fm, pos⟩ d v ⟨⟨hs, hd, hv⟩, ch, hpos⟩
   dsimp only at hs hd hv hpos
   subst fm d v pos
@@ -537,12 +547,14 @@ theorem closeStage_perfectlyComplete {ι : Type} {k n : ℕ} {C : EvaluableCode 
   subst d v
   rw [hc₀, hp] at hcount
   refine PerfectlyComplete.bind_at (closeCheck_honest (O := (wordSlot F ι k).bundle)
-    S.checkMode w) (x := (rs.claims, w)) ⟨hcls, rfl, rfl, ?_⟩ ?_
+    S.checkMode w) (x := (rs.claims, S.rejoin (w ∘ Fin.castLE S.size)))
+    ⟨by rw [hre]; exact hcls, hre, rfl, ?_⟩ ?_
   · simpa only [hcount, List.length_nil, Nat.zero_add] using h.arity ch
   rintro msg d v ⟨hm, hv⟩
   dsimp only at hm hv
   subst msg v
-  refine PerfectlyComplete.bind_at (closeLow_honest S fs.claim d w hcl) rfl ?_
+  refine PerfectlyComplete.bind_at
+    (closeLow_perfectlyComplete S fs.claim d _ w hre hcl) rfl ?_
   exact fun a b c ha => closeEnd_perfectlyComplete (O := (wordSlot F ι k).bundle)
     S.terminalMode S.tailMode (a, b) c ha
 
