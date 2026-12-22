@@ -230,8 +230,8 @@ def finishClose (D : SmoothCosetFftDomain (k + n) F) (t : ℕ)
   protocol
     input fs
     run rs ← fun fs => readColumnsWord S.R S.dom S.work k ⟨fs.history, List.ofFn pos, none, []⟩
-    run m ← fun rs => closeCheck S.checkMode (rs.claims, S.rejoin msg)
-    run low ← fun m => closeLow S (fs.claim, m)
+    run _checked ← fun rs => closeCheck S.checkMode (rs.claims, S.rejoin msg)
+    run low ← fun _ => closeLow S (fs.claim, msg)
     run closeEnd S.terminalMode S.tailMode
 
 /-- Send the last message and draw the last positions before any reads. -/
@@ -1003,17 +1003,6 @@ private theorem resolve_honest (p : Plan F k n c s t) (D : SmoothCosetFftDomain 
   rw [eval_resolve]
   exact ⟨by simp only [logBefore, List.all_append, hchk, h1, Bool.and_self], h2, h3⟩
 
-private theorem closeLow_complete (D : SmoothCosetFftDomain (k + n) F) (t : ℕ)
-    (cl : LinearClaim F c) (f : (Word F n k).Data) (m : Msg F c) (hm : cl.Holds m) :
-    PerfectlyComplete (closeLow (acfy24CloseSpec (c := c) D t)) {x | x = (((cl, m), f), m)}
-      {x | x.1.1.1.Holds x.1.1.2 ∧ x.1.1.2 = x.2} := by
-  rintro ⟨s, o⟩ w h obs hobs
-  cases h
-  simp only [jointRun, closeLow, withInputOracles, jointRunAux_proverUpdate,
-    liftUnif_pure, pure_bind, jointRunAux_finish, mem_support_pure_iff] at hobs
-  subst obs
-  exact ⟨rfl, ((acfy24CloseSpec (c := c) D t).correct_iff _ _).mpr hm, rfl⟩
-
 /-- The reads and checks of the closing stage accept a consistent word and a true folded claim. -/
 private theorem finishClose_complete (D : SmoothCosetFftDomain (k + n) F) (t : ℕ)
     (pos : Fin t → Fin (2 ^ n)) (fs : FoldStmt (Round F n c) c) (w : (Word F n k).Data)
@@ -1034,12 +1023,13 @@ private theorem finishClose_complete (D : SmoothCosetFftDomain (k + n) F) (t : �
   dsimp only at hd hv
   subst d v
   refine PerfectlyComplete.bind_at (finalCheck_perfectlyComplete (B := Word F n k) (W := Msg F c)
-    (fun y _ v => y = m ∧ v = m)) (x := (rs.claims, (acfy24CloseSpec (c := c) D t).rejoin m))
+    (fun y _ v => y.2 = m ∧ v = m)) (x := (rs.claims, (acfy24CloseSpec (c := c) D t).rejoin m))
     ⟨by rw [hre]; exact hcls, hre, rfl⟩ ?_
-  rintro msg d v ⟨hm, hv⟩
+  rintro msg d v ⟨_, hm, hv⟩
   dsimp only at hm hv
   subst msg v
-  refine PerfectlyComplete.bind_at (closeLow_complete D t fs.claim d m hcl) rfl ?_
+  refine PerfectlyComplete.bind_at
+    (closeLow_perfectlyComplete (acfy24CloseSpec (c := c) D t) fs.claim d m m hre hcl) rfl ?_
   exact fun y d' v hy => closeEnd_perfectlyComplete (O := Word F n k)
     (acfy24CloseSpec (c := c) D t).terminalMode (acfy24CloseSpec (c := c) D t).tailMode
     (y, d') v hy
