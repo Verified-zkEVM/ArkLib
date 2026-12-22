@@ -149,17 +149,18 @@ theorem eval_finalCheck [DecidableEq F] {B : OracleBundle} {W : Type}
   rfl
 
 /-- **Perfect completeness of `finalCheck`.** If every pending claim holds on the message that the
-prover sent, the check passes. The invariant `inv` on the message, the oracle data and the prover's
-state passes through. -/
+prover sent, the check passes. The invariant may depend on the pending claims.
+The output relation remembers that some claims satisfied it with the returned message. -/
 theorem finalCheck_perfectlyComplete [DecidableEq F] {B : OracleBundle} {W : Type}
-    (inv : (Fin (2 ^ c) → F) → B.Data → W → Prop) :
+    (inv : (List (LinearClaim F c) × (Fin (2 ^ c) → F)) → B.Data → W → Prop) :
     Choreo.PerfectlyComplete (finalCheck (c := c) (F := F) (B := B) (W := W))
-      {x | AllHold x.1.1.1 x.1.1.2 ∧ inv x.1.1.2 x.1.2 x.2} {x | inv x.1.1 x.1.2 x.2} := by
+      {x | AllHold x.1.1.1 x.1.1.2 ∧ inv x.1.1 x.1.2 x.2}
+      {x | ∃ cls, inv (cls, x.1.1) x.1.2 x.2} := by
   rintro ⟨⟨cls, msg⟩, o⟩ w ⟨hcls, hi⟩ obs hobs
   simp only [jointRun, finalCheck, withInputOracles, jointRunAux_finish,
     mem_support_pure_iff] at hobs
   subst obs
-  exact ⟨by rw [decide_evalAll, decide_eq_true hcls]; rfl, hi⟩
+  exact ⟨by rw [decide_evalAll, decide_eq_true hcls]; rfl, cls, hi⟩
 
 /-- **The final check with a batching seed.** The input is exactly `t` pending claims, one for each
 coefficient of the schedule `B`, and the message. The verifier draws the seed `ρ` and checks that
@@ -188,21 +189,22 @@ theorem eval_finalCheckBatched [DecidableEq F] {O : OracleBundle} {W : Type} {C 
   rfl
 
 /-- **Perfect completeness of `finalCheckBatched`.** If every one of the `t` claims holds on the
-message, the combined check passes at every seed. The invariant `inv` on the message, the oracle
-data and the prover's state passes through. -/
+message, the combined check passes at every seed. The invariant may depend on the pending claims.
+The output relation remembers that some claims satisfied it with the returned message. -/
 theorem finalCheckBatched_perfectlyComplete [DecidableEq F] {O : OracleBundle} {W : Type}
     {C : Type} {t : ℕ} (B : BatchSchedule F C t)
-    (inv : (Fin (2 ^ c) → F) → O.Data → W → Prop) :
+    (inv : ((Fin t → LinearClaim F c) × (Fin (2 ^ c) → F)) → O.Data → W → Prop) :
     Choreo.PerfectlyComplete (finalCheckBatched (c := c) (O := O) (W := W) B)
-      {x | (∀ i, (x.1.1.1 i).Holds x.1.1.2) ∧ inv x.1.1.2 x.1.2 x.2}
-      {x | inv x.1.1 x.1.2 x.2} := by
+      {x | (∀ i, (x.1.1.1 i).Holds x.1.1.2) ∧ inv x.1.1 x.1.2 x.2}
+      {x | ∃ cls, inv (cls, x.1.1) x.1.2 x.2} := by
   rintro ⟨⟨cls, msg⟩, o⟩ w ⟨hcls, hi⟩ obs hobs
   simp only [jointRun, finalCheckBatched, withInputOracles,
     jointRunAux_challenge,
     jointRunAux_finish, simulateQ_pure, pure_bind, mem_support_bind_iff,
     mem_support_pure_iff] at hobs
   obtain ⟨ρ, -, rfl⟩ := hobs
-  exact ⟨by rw [decide_evalHolds, decide_eq_true (LinearClaim.holds_combine _ _ _ hcls)]; rfl, hi⟩
+  exact ⟨by rw [decide_evalHolds, decide_eq_true (LinearClaim.holds_combine _ _ _ hcls)]; rfl,
+    cls, hi⟩
 
 /-- **The batched final check on a list of claims.** The verifier first checks that the list
 fits the schedule. It then runs `finalCheckBatched` with zero claims past the end of the list.
@@ -229,20 +231,21 @@ theorem eval_finalCheckBatchedOfList [DecidableEq F] {O : OracleBundle} {W : Typ
   rfl
 
 /-- **Perfect completeness of `finalCheckBatchedOfList`.** If the claims fit the schedule and
-all hold on the message, both checks pass at every seed. The invariant `inv` on the message,
-the oracle data and the prover's state passes through. -/
+all hold on the message, both checks pass at every seed. The invariant may depend on the pending
+claims. The output relation remembers that some claims satisfied it with the returned message. -/
 theorem finalCheckBatchedOfList_perfectlyComplete [DecidableEq F] {O : OracleBundle} {W : Type}
     {C : Type} {t : ℕ} (B : BatchSchedule F C t)
-    (inv : (Fin (2 ^ c) → F) → O.Data → W → Prop) :
+    (inv : (List (LinearClaim F c) × (Fin (2 ^ c) → F)) → O.Data → W → Prop) :
     Choreo.PerfectlyComplete (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)
-      {x | x.1.1.1.length ≤ t ∧ AllHold x.1.1.1 x.1.1.2 ∧ inv x.1.1.2 x.1.2 x.2}
-      {x | inv x.1.1 x.1.2 x.2} := by
+      {x | x.1.1.1.length ≤ t ∧ AllHold x.1.1.1 x.1.1.2 ∧ inv x.1.1 x.1.2 x.2}
+      {x | ∃ cls, inv (cls, x.1.1) x.1.2 x.2} := by
   rintro ⟨⟨cls, msg⟩, o⟩ w ⟨hlen, hcls, hi⟩ obs hobs
   simp only [jointRun, finalCheckBatchedOfList, jointRunAux_check, decide_eq_true hlen,
     Bool.and_true, finalCheckBatched, withInputOracles, jointRunAux_challenge, jointRunAux_finish,
     simulateQ_pure, pure_bind, mem_support_bind_iff, mem_support_pure_iff] at hobs
   obtain ⟨ρ, -, rfl⟩ := hobs
-  exact ⟨by rw [decide_evalHolds, decide_eq_true (AllHold.combine_nth hcls (B.coeffs ρ))]; rfl, hi⟩
+  exact ⟨by rw [decide_evalHolds, decide_eq_true (AllHold.combine_nth hcls (B.coeffs ρ))]; rfl,
+    cls, hi⟩
 
 /-- **The batched final check for a given list of claims.** The input is the message. The check
 selects the schedule `B cls.length` for the length of `cls` before it builds the script, so the

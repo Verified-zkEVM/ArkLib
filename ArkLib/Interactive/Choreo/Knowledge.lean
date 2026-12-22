@@ -45,8 +45,8 @@ the two: the first step is knowledge sound, and the rest are sound.
   `Choreo.bindPathKnowledgeStateFunction_extractAlong` describe extraction across two scripts.
 * `Choreo.boundedAt_bindPathKnowledgeStateFunction`,
   `Choreo.boundedAt_bindKnowledgeStateFunction_uniform`: the bound of a composition at one
-  statement, from the bound of the first part there and of the second part at each claim that
-  the first part accepts.
+  statement. The suffix bound uses the intermediate claim from every prefix transcript,
+  including those on which a check fails.
 * `Choreo.locallyBounded_bindPathKnowledgeStateFunction`,
   `Choreo.locallyBounded_bindKnowledgeStateFunction`,
   `Choreo.locallyBounded_bindKnowledgeStateFunction_uniform`,
@@ -256,7 +256,8 @@ theorem locallyBounded_bindPathKnowledgeStateFunction {p₁ : OracleProtocolSpec
 
 /-- **The state function of `bindPath` is bounded at a statement** with the combined samplers and
 errors, if the state function of `s₁` is bounded at the statement and, after every first transcript
-`tr₁`, the state function of `s₂ tr₁.path` is bounded at the claim that `s₁` accepts. -/
+`tr₁`, the state function of `s₂ tr₁.path` is bounded at the intermediate claim computed by
+`s₁`, even when a prefix check fails. -/
 theorem boundedAt_bindPathKnowledgeStateFunction {p₁ : OracleProtocolSpec}
     {p₂ : Path p₁ → OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
@@ -506,8 +507,9 @@ theorem locallyBounded_bindKnowledgeStateFunction {p₁ p₂ : OracleProtocolSpe
     (fun _ => F₂) _ _ h₁ fun _ => h₂
 
 /-- **The state function of `bind` is bounded at a statement with uniform samplers**, if the state
-function of `s₁` is bounded at the statement and the state function of `s₂` is bounded at every
-claim that `s₁` accepts, each with any uniform sampler of its protocol. -/
+function of `s₁` is bounded at the statement and the state function of `s₂` is bounded at the
+intermediate claim from each prefix transcript, even if a check fails. Each bound must hold
+for every uniform sampler of its protocol. -/
 theorem boundedAt_bindKnowledgeStateFunction_uniform {p₁ p₂ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)

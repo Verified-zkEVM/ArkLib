@@ -788,8 +788,14 @@ example := batchSeedFor_perfectlyComplete (O := .empty) (C := fun _ => F17) sche
 example := finalMessage_perfectlyComplete (B := .empty) (c := 2) (F := F17)
   (fun cl _ m => cl = cl4 ∧ m = m4)
 
+example := finalCheck_perfectlyComplete (B := .empty) (W := Unit)
+  (fun x _ _ => x = (pend4, m4))
+
 example := finalCheckBatched_perfectlyComplete (O := .empty) (c := 2) (W := Unit)
-  (sched17 2) (fun m _ _ => m = m4)
+  (sched17 2) (fun x _ _ => x.1 0 = cl4 ∧ x.2 = m4)
+
+example := finalCheckBatchedOfList_perfectlyComplete (O := .empty) (W := Unit)
+  (sched17 2) (fun x _ _ => x = (pend4, m4))
 
 example := finalCheckBatchedFor_perfectlyComplete (O := .empty) (C := fun _ => F17) (W := Unit)
   sched17 pend4 (fun m _ _ => m = m4)

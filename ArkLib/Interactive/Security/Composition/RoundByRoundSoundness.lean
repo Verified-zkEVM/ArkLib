@@ -69,8 +69,8 @@ stage's input language `midInLang` may depend on the first transcript. In oracle
   composition using `OracleVerifier.Accepts`, proved with the state function
   `OracleVerifier.appendKnowledgeStateFunction` and its local bound
   `OracleVerifier.locallyBounded_appendKnowledgeStateFunction`. The bound at one statement,
-  `OracleVerifier.boundedAt_appendKnowledgeStateFunction`, needs the suffix bound only at the
-  accepted claims of that statement.
+  `OracleVerifier.boundedAt_appendKnowledgeStateFunction`, uses the suffix bound at the
+  intermediate claim computed on each prefix transcript, including failed prefixes.
 * `OracleVerifier.validAcceptance_append_split`: a valid output of the composed oracle verifier
   splits into an accepted prefix with the certified claim and a valid suffix output.
 * `StageChain.RbrSoundnessStages.rbrSoundnessUsing`,
@@ -871,7 +871,8 @@ def appendKnowledgeStateFunction
 
 /-- **The composed state function is bounded at a statement** with the combined draws and errors,
 if `F₁` is bounded at `stmt` and, after every first transcript `tr₁`, the state function
-`F₂ tr₁.path` is bounded at the accepted claim `acc₁.claim stmt tr₁`. -/
+`F₂ tr₁.path` is bounded at the intermediate claim `acc₁.claim stmt tr₁`. This claim is
+defined even when a prefix check fails. -/
 theorem boundedAt_appendKnowledgeStateFunction
     (F₁ : V₁.KnowledgeStateFunction relIn relOut₁)
     (F₂ : ∀ path, (V₂ path).KnowledgeStateFunction relMid (relOut₂ path))
