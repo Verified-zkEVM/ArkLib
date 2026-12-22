@@ -133,32 +133,6 @@ def pathOfPlain : (protocol : OracleProtocolSpec) → Path protocol.toPlain → 
   | .liftBind (.challenge _) next, ⟨_, path⟩ => ⟨⟨⟩, pathOfPlain (next ⟨⟩) path⟩
   | .liftBind (.oracle _ _) next, ⟨_, path⟩ => ⟨⟨⟩, pathOfPlain (next ⟨⟩) path⟩
 
-/-- A path of `protocol.toPlain` meets as many challenge nodes as the path of `protocol` it comes
-from. -/
-theorem card_challengeNodesOn_pathOfPlain : (protocol : OracleProtocolSpec) →
-    (path : Path protocol.toPlain) →
-    (challengeNodesOn plainRoles protocol.toPlain path).card =
-      (challengeNodesOn oracleRoles protocol (pathOfPlain protocol path)).card
-  | .pure _, _ => rfl
-  | .liftBind (.message _) next, ⟨x, path⟩ =>
-    (card_challengeNodesOn_sender (roles := plainRoles) (a := PlainPos.message _)
-      (next := fun x => toPlain (next x)) rfl x path).trans
-      ((card_challengeNodesOn_pathOfPlain (next x) path).trans
-        (card_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.message _)
-          (next := next) rfl x _).symm)
-  | .liftBind (.challenge _) next, ⟨_, path⟩ =>
-    (card_challengeNodesOn_receiver (roles := plainRoles) (a := PlainPos.challenge _)
-      (next := fun _ => toPlain (next ⟨⟩)) rfl ⟨⟩ path).trans
-      ((congrArg (· + 1) (card_challengeNodesOn_pathOfPlain (next ⟨⟩) path)).trans
-        (card_challengeNodesOn_receiver (roles := oracleRoles) (a := OraclePos.challenge _)
-          (next := next) rfl ⟨⟩ _).symm)
-  | .liftBind (.oracle _ _) next, ⟨x, path⟩ =>
-    (card_challengeNodesOn_sender (roles := plainRoles) (a := PlainPos.message _)
-      (next := fun _ => toPlain (next ⟨⟩)) rfl x path).trans
-      ((card_challengeNodesOn_pathOfPlain (next ⟨⟩) path).trans
-        (card_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.oracle _ _)
-          (next := next) rfl ⟨⟩ _).symm)
-
 /-- The errors of the erased nodes along a path of `protocol.toPlain` sum to the errors along the
 path of `protocol` it comes from. -/
 theorem sum_challengeNodesOn_pathOfPlain {M : Type*} [AddCommMonoid M] :
@@ -192,6 +166,15 @@ theorem sum_challengeNodesOn_pathOfPlain {M : Type*} [AddCommMonoid M] :
         (fun c => ε ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩)).trans
         (sum_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.oracle _ _)
           (next := next) rfl ε ⟨⟩ _).symm)
+
+/-- A path of `protocol.toPlain` meets as many challenge nodes as the path of `protocol` it comes
+from. -/
+theorem card_challengeNodesOn_pathOfPlain : (protocol : OracleProtocolSpec) →
+    (path : Path protocol.toPlain) →
+    (challengeNodesOn plainRoles protocol.toPlain path).card =
+      (challengeNodesOn oracleRoles protocol (pathOfPlain protocol path)).card := by
+  intro protocol path
+  simpa using protocol.sum_challengeNodesOn_pathOfPlain path (fun _ => (1 : ℕ))
 
 end OracleProtocolSpec
 
