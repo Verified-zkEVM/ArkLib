@@ -100,19 +100,8 @@ theorem badEventsKnowledgeStateFunction_extractAlong
     (x : StmtIn × In.Data) (tr : OracleTranscript p) (w : WitOut) :
     (badEventsKnowledgeStateFunction s relIn relOut bad leaf hterminal).extractAlong x tr w =
       some (leaf x tr w) := by
-  let K := badEventsKnowledgeStateFunction s relIn relOut bad leaf hterminal
-  have aux (t : OracleProtocolSpec) (path : Cursor.Spine p t)
-      (hist : PartialTranscriptAt oracleRoles path) (rest : OracleTranscript t) :
-      K.extractFrom x path hist rest w =
-        leaf x (PartialTranscriptAt.completeWith oracleRoles path hist rest) w := by
-    induction t with
-    | pure => rfl
-    | liftBind a next ih =>
-      obtain ⟨y, rest⟩ := rest
-      exact ih _ _ (PartialTranscriptAt.snoc oracleRoles path hist y) rest
-  have h := aux p (.root p) ⟨⟩ tr
-  rw [PartialTranscriptAt.completeWith_root] at h
-  exact congrArg some h
+  unfold badEventsKnowledgeStateFunction
+  rw [KnowledgeStateFunction.extractAlong_ofBadEvents]
 
 /-- **The bad-event state function of a script is locally bounded** by the errors `ε` of bounded
 bad events (`KnowledgeStateFunction.locallyBounded_ofBadEvents`). -/
