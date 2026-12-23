@@ -355,8 +355,11 @@ programs by one common step bound per move. The resource predicates they conclud
 `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`, are defined in
 [`Interactive/Security/MeasuredKnowledgeSoundness.lean`][measured-ks]; the stage programs are in
 [`Interactive/Security/RoundByRound/MeasuredExtraction.lean`][measured-stages]. The cost type `ω`
-of both predicates is a parameter, as in the state-restoration form. Their `mono` weakens the error
-and the budget, and `mapCost` maps them along a monotone additive map.
+of both predicates is a parameter, as in the state-restoration form. Their `mono` can increase the
+error and the budget. Their `mapCost` maps the prices and the budget along a monotone additive map,
+and keeps the extractor and the error. The budget bounds a sum of prices, which is a number of
+instructions only for suitable prices ([D23](interaction-rebuild/D23-resource-indexed-security.md),
+section 5).
 
 [measured-ks]: ../../ArkLib/Interactive/Security/MeasuredKnowledgeSoundness.lean
 [measured-stages]: ../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean

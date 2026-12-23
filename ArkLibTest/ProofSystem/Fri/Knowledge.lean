@@ -591,8 +591,14 @@ private def totalCost : ArithmeticCost →+ ℕ where
 private theorem totalCost_monotone : Monotone totalCost := fun a b h =>
   show ∑ kind, a kind ≤ ∑ kind, b kind from Finset.sum_le_sum fun kind _ => h kind
 
-/-- Change of cost model: the same extractor and error, with the total number of instructions
-bounded by the total of `extractCostBound`. -/
+/-- Every arithmetic instruction has total price one. The total of a charge is therefore the number
+of arithmetic instructions, and a new instruction with price `0` would fail this check. -/
+example {F : Type} (op : ArithmeticOp F) : totalCost (arithmeticCost op) = 1 := by
+  change (∑ kind : ArithmeticCostKind, if kind = op.costKind then 1 else 0) = 1
+  simp
+
+/-- Change of cost model: the same extractor and error, with the sum of the prices over all nine
+kinds bounded by the total of `extractCostBound`. -/
 example {ProverOut WitOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output (FinalStatement (ZMod 17) 1)

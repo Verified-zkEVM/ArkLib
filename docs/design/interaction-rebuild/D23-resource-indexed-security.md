@@ -177,12 +177,19 @@ composition and compare them.
 - **Change of cost model.** PolyFun's `MeasuredProgram.mapCost φ` maps every price by `φ`.
   `CostWithin.mapCost` pushes a size contract forward along a monotone additive map
   `φ : ω →+ ω'`, and `costWithin_pi_iff` and `costWithin_finsetSum` move between per-kind and
-  total counts. A measured form at `Kind → ℕ` therefore gives one at `ℕ` (total instructions) or
-  at any weighting of the kinds, with the budget mapped by `φ`.
+  total counts. For finitely many kinds, a measured form at `Kind → ℕ` therefore gives one at `ℕ`,
+  for the total or for any natural weighting of the kinds, with the budget mapped by `φ`. If each
+  instruction adds one to exactly its own kind, the total is the number of declared instructions.
+  For infinitely many kinds, no monotone additive map to `ℕ` gives every kind weight one. A sum
+  over finitely many selected kinds is still possible, and it does not count the others.
   `Verifier.srKnowledgeSoundnessWithResources.mapCost` and
   `NARG.Verifier.knowledgeSoundnessWithResources.mapCost` map a whole measured form along `φ`.
   `Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mapCost` and its oracle form do the same for
   the straight-line form.
+- **Prices and counts.** A budget bounds the sum of the declared prices on every completed path. It
+  bounds the number of instructions only if the prices are natural numbers that are at least one, or
+  under a similar lower bound. A price of `0` hides an instruction, and prices of opposite sign
+  cancel.
 - **PolyFun's cost language.** PolyFun's worst-case cost (`PFunctor.FreeM.cost`, in
   `Cost/Value.lean`) and its polynomial envelopes (`PolyCost`, `FamilyPolyCost`, in
   `Cost/Sized/Growth.lean`) use the same `MeasuredProgram` and `CostWithin`. A

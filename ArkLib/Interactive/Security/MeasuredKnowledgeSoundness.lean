@@ -21,7 +21,7 @@ extractor's result, and a budget on every execution path of each program.
 [ChiesaYogev2024] Definition 23.1.6 asks for an extractor `E` with error `κ` and extraction time
 `et(x)`. `Verifier.nonAdaptiveKnowledgeSoundnessWithResources` states the error for the named
 extractor `E` as `Verifier.nonAdaptiveKnowledgeSoundnessWith` does. In place of `et`, it bounds the
-declared instructions of a named program that computes what `E` returns.
+sum of the declared prices of a named program that computes what `E` returns.
 
 ## Main definitions
 
@@ -32,8 +32,8 @@ declared instructions of a named program that computes what `E` returns.
   queries and without reading the query logs.
 * `Verifier.nonAdaptiveKnowledgeSoundnessWithResources` and
   `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`: non-adaptive knowledge soundness for
-  a named extractor, a program family that realizes the extractor, and a count budget for every
-  execution path of each program.
+  a named extractor, a program family that realizes the extractor, and a budget for the prices on
+  every execution path of each program.
 
 ## Main statements
 
@@ -55,20 +55,29 @@ measured knowledge state function.
   output witness as its input. A program realizes only an extractor that ignores the query logs,
   draws no coins and makes no queries.
 * **The budget.** The budget is a cost of type `ω` for each statement and transcript. The type is a
-  parameter, as in the state-restoration form. Operation counts use `Kind → ℕ`, added and compared
+  parameter, as in the state-restoration form. Counts per kind use `Kind → ℕ`, added and compared
   pointwise, as in `MeasuredKnowledgeStateFunction`. A budget that grows with the transcript, such
   as one count per move, bounds extraction only together with a bound on the transcript.
-* **What is not charged.** The budget bounds the declared operations of the named programs,
+* **Prices and counts.** The budget bounds the sum of the declared prices on every completed path of
+  every view. It bounds the number of operations only with a further assumption on the prices. With
+  prices in `ℕ` that are all at least one, the budget bounds the number of operations, and with unit
+  prices the sum is that number. A price of `0` hides an operation. Prices of opposite sign cancel,
+  so a program with arbitrarily many operations can meet the budget `0`.
+* **What is not charged.** The budget bounds the declared prices of the named programs,
   under the accounting of `PFunctor.FreeM.MeasuredProgram`. It does not charge the selection of
   a program from the statement and the transcript, the program's view of its input, the answers
   to its operations or the code between them. It also does not charge the verifier's run that
   produces the transcript, or the output decoder, which reads the extractor's input from the
   prover's output before the extractor runs.
-* **Named programs.** Every function has a program with no operations and budget `0`
-  (`PFunctor.FreeM.MeasuredProgram.ofFun`). The statement "some program that realizes `E` costs
-  at most `B`" therefore adds nothing to knowledge soundness. The definitions here take the
-  program as an argument, and a cost bound is evidence only for that program and its stated
-  instruction set.
+* **Named programs.** Every function has a program with no operations
+  (`PFunctor.FreeM.MeasuredProgram.ofFun`). Its charge is `0`, and at a preordered cost type it
+  meets every budget `B` with `0 ≤ B`. For an extractor that some program family realizes, the
+  statement "some program that realizes `E` costs at most `B`" therefore adds nothing to knowledge
+  soundness when `0 ≤ B`. The definitions here take the program as an argument, and a cost bound is
+  evidence only for that program and its stated instruction set.
+* **Assumptions on the cost type.** The definitions need only `[Add ω] [Zero ω] [LE ω]`, and they
+  are meant for an ordered additive monoid. The comparison need not be reflexive at
+  this level of generality, and then even a program with no operations can fail the budget `0`.
 
 ## References
 
@@ -130,11 +139,13 @@ non-adaptively knowledge sound with error `ε` (`Verifier.nonAdaptiveKnowledgeSo
 returns the run of `program stmt tr` at every statement `stmt` and transcript `tr`, and every
 execution path of `program stmt tr` costs at most `budget stmt tr`.
 
-The budget counts the declared operations of `program` only. It does not charge the selection of
-the program from the statement and the transcript, the program's view of its input, the answers
+The budget bounds the sum of the declared prices of `program` only. It bounds the number of
+operations if the prices are natural numbers that are at least one. It does not charge the selection
+of the program from the statement and the transcript, the program's view of its input, the answers
 to its operations, the code between them, or the output decoder `D`, which runs before the
-extractor. Every extractor that ignores the logs and returns a pure value has a program with
-budget `0`. The statement is therefore evidence only for the named `program`. -/
+extractor. Every extractor that ignores the logs and returns a pure value has a program without
+operations. At a preordered cost type, that program meets every budget that is at least `0`. The
+statement is therefore evidence only for the named `program`. -/
 def Verifier.nonAdaptiveKnowledgeSoundnessWithResources [Add ω] [Zero ω] [LE ω]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
@@ -227,8 +238,9 @@ every input `stmt` and oracle transcript `tr`, and every execution path of `prog
 costs at most `budget stmt tr`. The input is a statement together with the data of the input
 oracles, and the oracle transcript contains the prover's oracle messages.
 
-The budget counts the declared operations of `program` only, with the exclusions of
-`Verifier.nonAdaptiveKnowledgeSoundnessWithResources`. -/
+The budget bounds the sum of the declared prices of `program` only, with the exclusions of
+`Verifier.nonAdaptiveKnowledgeSoundnessWithResources`. It bounds the number of operations under the
+same assumption on the prices. -/
 def nonAdaptiveKnowledgeSoundnessWithResources [Add ω] [Zero ω] [LE ω]
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
