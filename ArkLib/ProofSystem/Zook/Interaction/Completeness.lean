@@ -173,6 +173,33 @@ def roundRelation (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι 
         (x.1.1.1.2.1, fun i ↦ (x.1.1.2 i : R)) 0, x.2.2.1⟫ <• (x.1.1.1.2.2 : R) = x.1.1.1.1 }
 
 omit [DecidableEq M] in
+/-- The honest prover's state before the first round satisfies the round relation: the claim is
+the mask sum plus `ε` times the input claim. -/
+theorem roundRelation_zero
+    (h_d : 3 ≤ dₛ)
+    (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
+    (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M)
+    (μ : M) (st : St) (f : Fin (2 ^ K * ℓ + 2 ^ K * a) → R) (σ : Mask R K dₘ dₛ)
+    (seed : Rows R K r) (h_μ : ⟪slsla sl slₐ st 0, f⟫ = μ) (ε : Ch) :
+    (((((∑ b : BHypercube K, U σ m (b : Fin K → R)) + μ <• (ε : R), st, ε),
+        (Fin.elim0 : Fin 0 → Ch)), Enc_C_flat Enc_C f (flatRand σ seed)),
+      (⟨K, f, σ, seed⟩ : FoldedWitness R ℓ a dₘ dₛ r)) ∈ roundRelation Enc_C sl slₐ m 0 := by
+  obtain ⟨d, rfl⟩ : ∃ d, dₛ = d + 2 := ⟨dₛ - 2, by omega⟩
+  refine ⟨(Nat.zero_add K).symm, ?_, ?_⟩
+  · change fold 0 (splitRows (Nat.zero_add K).symm (Enc_C_flat Enc_C f (flatRand σ seed)))
+      (fun i ↦ ((Fin.elim0 : Fin 0 → Ch) i : R)) = Enc_C_flat Enc_C f (flatRand σ seed)
+    rw [fold_zero_splitRows]
+  · have h_form : slsla (⊙[0] (castForm (two_pow_split (Nat.zero_add K).symm ℓ) sl))
+        (⊙[0] (castForm (two_pow_split (Nat.zero_add K).symm a) slₐ))
+        (st, fun i ↦ ((Fin.elim0 : Fin 0 → Ch) i : R)) = slsla sl slₐ st := by
+      unfold slsla
+      rw [fixing_zero_castForm, fixing_zero_castForm]
+    have h_pre : (fun i ↦ ((Fin.elim0 : Fin 0 → Ch) i : R)) = (Fin.elim0 : Fin 0 → R) :=
+      funext fun i ↦ i.elim0
+    change Ψ 0 m _ (fun b ↦ s_b σ b) + ⟪_, f⟫ <• (ε : R) = _
+    rw [h_form, h_μ, h_pre, Ψ_s_b m _ _ fun i ↦ i.elim0, roundWeights_elim0, sum_U]
+
+omit [DecidableEq M] in
 /-- Perfect completeness of the mask round. -/
 theorem maskRound_perfectlyComplete
     (h_d : 3 ≤ dₛ)
@@ -181,8 +208,7 @@ theorem maskRound_perfectlyComplete
     PerfectlyComplete (maskRound (Ch := Ch) m)
       (exactRelation (Function.uncurry (Enc_C_flat' (k := K) Enc_C)) (slsla sl slₐ))
       (roundRelation Enc_C sl slₐ m 0) := by
-  obtain ⟨d, rfl⟩ : ∃ d, dₛ = d + 2 := ⟨dₛ - 2, by omega⟩
-  rintro ⟨⟨μ, st⟩, y⟩ ⟨f, rand⟩ ⟨h_y, h_μ⟩ obs h_obs
+  rintro ⟨⟨μ, st⟩, y⟩ w ⟨h_y, h_μ⟩ obs h_obs
   simp only [Choreo.jointRun, maskRound, withInputOracles, Choreo.jointRunAux_send,
     Choreo.jointRunAux_challenge, Choreo.jointRunAux_proverUpdate,
     Choreo.jointRunAux_finish, Choreo.liftUnif_pure, pure_bind, simulateQ_pure, support_bind,
@@ -190,33 +216,30 @@ theorem maskRound_perfectlyComplete
     Choreo.support_simulateQ_liftChalMessage, Choreo.support_drawRootChal, Set.mem_univ,
     true_and, VerifierComp.eval_monadPure] at h_obs
   obtain ⟨_, ⟨ε, rfl⟩, rfl⟩ := h_obs
-  change y = Enc_C_flat' Enc_C f rand at h_y
-  change ⟪slsla sl slₐ st 0, f⟫ = μ at h_μ
-  refine ⟨rfl, (Nat.zero_add K).symm, ?_, ?_⟩
-  · change fold 0 (splitRows (Nat.zero_add K).symm y) (fun i ↦ ((Fin.elim0 : Fin 0 → Ch) i : R)) =
-      Enc_C_flat Enc_C f (flatRand (witnessMask (f, rand)) (witnessSeed (f, rand)))
-    rw [fold_zero_splitRows]
-    exact h_y
-  · have h_form : slsla (⊙[0] (castForm (two_pow_split (Nat.zero_add K).symm ℓ) sl))
-        (⊙[0] (castForm (two_pow_split (Nat.zero_add K).symm a) slₐ))
-        (st, fun i ↦ ((Fin.elim0 : Fin 0 → Ch) i : R)) = slsla sl slₐ st := by
-      unfold slsla
-      rw [fixing_zero_castForm, fixing_zero_castForm]
-    have h_pre : (fun i ↦ ((Fin.elim0 : Fin 0 → Ch) i : R)) = (Fin.elim0 : Fin 0 → R) :=
-      funext fun i ↦ i.elim0
-    change Ψ 0 m _ (fun b ↦ s_b (witnessMask (f, rand)) b) + ⟪_, f⟫ <• (ε : R) = _
-    rw [h_form, h_μ, h_pre, Ψ_s_b m _ _ fun i ↦ i.elim0, roundWeights_elim0, sum_U]
+  change y = Enc_C_flat Enc_C w.1 (flatRand (witnessMask w) (witnessSeed w)) at h_y
+  subst h_y
+  exact ⟨rfl, roundRelation_zero h_d Enc_C sl slₐ m μ st w.1 (witnessMask w) (witnessSeed w)
+    h_μ ε⟩
 
-/-- Perfect completeness of sumcheck round `j`. -/
-theorem sumcheckRound_perfectlyComplete
+omit [DecidableEq M] in
+/-- One round of the honest sumcheck: the values of the honest round polynomial at `0` and `1`
+add up to the claim, and after the challenge `g` the folded state satisfies the round relation
+with the value of the polynomial at `g` as its claim. -/
+theorem roundRelation_succ
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)
     (h_d : 3 ≤ dₛ)
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r →ₗ[Rᵐᵒᵖ] (ι → «Σ»))
     (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M)
-    (j : ℕ) (h_j : j < K) :
-    PerfectlyComplete (sumcheckRound (ι := ι) («Σ» := «Σ») (Ch := Ch) m sl slₐ j)
-      (roundRelation Enc_C sl slₐ m j) (roundRelation Enc_C sl slₐ m (j + 1)) := by
-  rintro ⟨⟨⟨μ, st, ε⟩, γ⟩, y⟩ ⟨k, f, σ, seed⟩ ⟨h, h_fold, h_claim⟩ obs h_obs
+    (j : ℕ) (h_j : j < K) (μ : M) (st : St) (ε : Ch) (γ : Fin j → Ch)
+    (y : (interleavedSlot ι «Σ» (K + 0)).bundle.Data) (w : FoldedWitness R ℓ a dₘ dₛ r)
+    (h_w : ((((μ, st, ε), γ), y), w) ∈ roundRelation Enc_C sl slₐ m j) (g : Ch) :
+    UniPoly.eval (honestRoundPoly m sl slₐ st (ε : R) (fun i ↦ (γ i : R)) w) (0 : R) +
+        UniPoly.eval (honestRoundPoly m sl slₐ st (ε : R) (fun i ↦ (γ i : R)) w) (1 : R) = μ ∧
+      ((((UniPoly.eval (honestRoundPoly m sl slₐ st (ε : R) (fun i ↦ (γ i : R)) w) (g : R), st,
+          ε), (Fin.snoc γ g : Fin (j + 1) → Ch)), y), foldWitness (g : R) w) ∈
+        roundRelation Enc_C sl slₐ m (j + 1) := by
+  obtain ⟨k, f, σ, seed⟩ := w
+  obtain ⟨h, h_fold, h_claim⟩ := h_w
   obtain _ | k := k
   · change K = j + 0 at h
     omega
@@ -226,13 +249,6 @@ theorem sumcheckRound_perfectlyComplete
   have h_spec := honestStepPoly_spec h_d (two_pow_split h₁ ℓ) (two_pow_split rfl ℓ)
     (two_pow_split h₁ a) (two_pow_split rfl a) sl slₐ m st (ε : R) (fun i ↦ (γ i : R))
     (fun i ↦ h_central (γ i)) f σ
-  simp only [Choreo.jointRun, sumcheckRound, withInputOracles, Choreo.jointRunAux_send,
-    Choreo.jointRunAux_check, Choreo.jointRunAux_challenge, Choreo.jointRunAux_proverUpdate,
-    Choreo.jointRunAux_finish, Choreo.liftUnif_pure, pure_bind, simulateQ_pure, support_bind,
-    support_pure, Set.mem_iUnion, Set.mem_singleton_iff, exists_prop,
-    Choreo.support_simulateQ_liftChalMessage, Choreo.support_drawRootChal, Set.mem_univ,
-    true_and, VerifierComp.eval_monadPure] at h_obs
-  obtain ⟨_, ⟨g, rfl⟩, rfl⟩ := h_obs
   have h_poly : honestRoundPoly m sl slₐ st (ε : R) (fun i ↦ (γ i : R))
       (⟨k + 1, f, σ, seed⟩ : FoldedWitness R ℓ a dₘ dₛ r) =
       honestStepPoly (two_pow_split rfl ℓ) (two_pow_split rfl a) sl slₐ m st (ε : R)
@@ -242,9 +258,8 @@ theorem sumcheckRound_perfectlyComplete
       Fin.snoc (fun i ↦ (γ i : R)) (g : R) := by
     funext i
     refine Fin.lastCases ?_ (fun i ↦ ?_) i <;> simp
-  have h_sum := h_spec.1.trans h_claim
   rw [h_poly]
-  refine ⟨by simp [h_sum], h₁, ?_, ?_⟩
+  refine ⟨h_spec.1.trans h_claim, h₁, ?_, ?_⟩
   · change fold (j + 1) (splitRows h₁ y) (fun i ↦ ((Fin.snoc γ g : Fin (j + 1) → Ch) i : R)) =
       Enc_C_flat Enc_C (foldMsg f (g : R)) (flatRand (maskFix σ (g : R)) (foldRows seed (g : R)))
     rw [h_snoc, ← foldFlat_flatRand σ seed (g : R) (h_central g)]
@@ -255,6 +270,27 @@ theorem sumcheckRound_perfectlyComplete
         (fun c ↦ s_b (maskFix σ (g : R)) c) + _ <• (ε : R) = _
     rw [h_snoc]
     exact (h_spec.2 (g : R) (h_central g)).symm
+
+/-- Perfect completeness of sumcheck round `j`. -/
+theorem sumcheckRound_perfectlyComplete
+    (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)
+    (h_d : 3 ≤ dₛ)
+    (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r →ₗ[Rᵐᵒᵖ] (ι → «Σ»))
+    (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M)
+    (j : ℕ) (h_j : j < K) :
+    PerfectlyComplete (sumcheckRound (ι := ι) («Σ» := «Σ») (Ch := Ch) m sl slₐ j)
+      (roundRelation Enc_C sl slₐ m j) (roundRelation Enc_C sl slₐ m (j + 1)) := by
+  rintro ⟨⟨⟨μ, st, ε⟩, γ⟩, y⟩ w h_w obs h_obs
+  simp only [Choreo.jointRun, sumcheckRound, withInputOracles, Choreo.jointRunAux_send,
+    Choreo.jointRunAux_check, Choreo.jointRunAux_challenge, Choreo.jointRunAux_proverUpdate,
+    Choreo.jointRunAux_finish, Choreo.liftUnif_pure, pure_bind, simulateQ_pure, support_bind,
+    support_pure, Set.mem_iUnion, Set.mem_singleton_iff, exists_prop,
+    Choreo.support_simulateQ_liftChalMessage, Choreo.support_drawRootChal, Set.mem_univ,
+    true_and, VerifierComp.eval_monadPure] at h_obs
+  obtain ⟨_, ⟨g, rfl⟩, rfl⟩ := h_obs
+  obtain ⟨h_sum, h_next⟩ :=
+    roundRelation_succ h_central h_d Enc_C sl slₐ m j h_j μ st ε γ y w h_w g
+  exact ⟨by simp [h_sum], h_next⟩
 
 /-- The state of the honest sumcheck at its end: no variable is left, the folded word is the
 encoding of the folded message, and the output claim holds for it. -/
@@ -269,6 +305,23 @@ def outputRelation (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι
         (x.1.1.2.1.1.1, fun i ↦ (x.1.1.2.1.1.2 i : R)) 0, f⟫ <• (x.1.1.2.1.2 : R) = x.1.1.1 }
 
 omit [DecidableEq M] in
+/-- After the last round, the state of the honest sumcheck satisfies the output relation, with
+the fold of the word as the output oracle. -/
+theorem roundRelation_output
+    (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
+    (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M)
+    (μ : M) (st : St) (ε : Ch) (γ : Fin K → Ch)
+    (y : (interleavedSlot ι «Σ» (K + 0)).bundle.Data) (w : FoldedWitness R ℓ a dₘ dₛ r)
+    (h_w : ((((μ, st, ε), γ), y), w) ∈ roundRelation Enc_C sl slₐ m K) :
+    (((μ, ((st, γ), ε), (fun i ↦ (γ i : R), m)), fold K y fun i ↦ (γ i : R)), w) ∈
+      outputRelation Enc_C sl slₐ m := by
+  obtain ⟨k, f, σ, seed⟩ := w
+  obtain ⟨h, h_fold, h_claim⟩ := h_w
+  change K = K + k at h
+  obtain rfl : k = 0 := by omega
+  exact ⟨f, σ, seed, rfl, h_fold, h_claim⟩
+
+omit [DecidableEq M] in
 /-- Perfect completeness of the output step. -/
 theorem foldOutput_perfectlyComplete
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
@@ -276,14 +329,12 @@ theorem foldOutput_perfectlyComplete
     PerfectlyComplete (foldOutput (ι := ι) («Σ» := «Σ») (Ch := Ch) (ℓ := ℓ) (a := a) (dₛ := dₛ)
         (r := r) m)
       (roundRelation Enc_C sl slₐ m K) (outputRelation Enc_C sl slₐ m) := by
-  rintro ⟨⟨⟨μ, st, ε⟩, γ⟩, y⟩ ⟨k, f, σ, seed⟩ ⟨h, h_fold, h_claim⟩ obs h_obs
-  change K = K + k at h
-  obtain rfl : k = 0 := by omega
+  rintro ⟨⟨⟨μ, st, ε⟩, γ⟩, y⟩ w h_w obs h_obs
   simp only [Choreo.jointRun, foldOutput, withInputOracles, Choreo.jointRunAux_proverUpdate,
     Choreo.jointRunAux_finish, Choreo.liftUnif_pure, pure_bind, support_pure,
     Set.mem_singleton_iff, VerifierComp.eval_monadPure] at h_obs
   subst h_obs
-  exact ⟨rfl, f, σ, seed, rfl, h_fold, h_claim⟩
+  exact ⟨rfl, roundRelation_output Enc_C sl slₐ m μ st ε γ y w h_w⟩
 
 end Sumcheck
 
@@ -325,26 +376,25 @@ theorem plusMessage_apply {p : ℕ} (x : (Fin (ℓ + a + p) → R) × (Fin r →
   rfl
 
 omit [DecidableEq M] in
-/-- Perfect completeness of `toSwitch`. -/
-theorem toSwitch_perfectlyComplete
+/-- The state of the honest sumcheck at its end, read as a message of `C^{+p}` with its seed, is a
+witness of the exact relation of `C^{+p}` for the form `sl_sc` (the completeness paragraph of
+Construction 6.4 of [CFW26]). -/
+theorem outputRelation_exact
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
-    (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M) :
-    PerfectlyComplete (toSwitch (ι := ι) (w := w) (K := K) (ℓ := ℓ) (a := a) (dₘ := dₘ)
-        (dₛ := dₛ) (r := r) (M := M) (St := St) (Ch := Ch))
-      (outputRelation Enc_C sl slₐ m)
-      (exactRelation (plusEnc Enc_C) (sumcheckForm m sl slₐ)) := by
-  rintro ⟨x, y⟩ _ ⟨f, σ, seed, rfl, h_y, h_claim⟩ obs h_obs
-  simp only [Choreo.jointRun, toSwitch, withInputOracles, Choreo.jointRunAux_proverUpdate,
-    Choreo.jointRunAux_finish, Choreo.liftUnif_pure, pure_bind, support_pure,
-    Set.mem_singleton_iff, VerifierComp.eval_monadPure] at h_obs
-  subst h_obs
+    (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M)
+    (x : OutputStatement M St R Ch K dₘ) (y : (interleavedSlot ι (Fin w → M) 0).bundle.Data)
+    (wit : FoldedWitness R ℓ a dₘ dₛ r)
+    (h_w : ((x, y), wit) ∈ outputRelation Enc_C sl slₐ m) :
+    ((x, fun z ↦ y z Fin.elim0), plusWitness wit) ∈
+      exactRelation (plusEnc Enc_C) (sumcheckForm m sl slₐ) := by
+  obtain ⟨f, σ, seed, rfl, h_y, h_claim⟩ := h_w
   change y = Enc_C_flat Enc_C f (flatRand σ seed) at h_y
   have h_sym (n : ℕ) (g : Fin (2 ^ 0 * n) → R) :
       ((rowBlocks R 0 n).symm fun _ ↦ rowBlocks R 0 n g Fin.elim0) = g := by
     rw [show (fun _ : BHypercube 0 ↦ rowBlocks R 0 n g Fin.elim0) = rowBlocks R 0 n g from
       funext fun b ↦ by rw [Subsingleton.elim b Fin.elim0], Equiv.symm_apply_apply]
-  refine ⟨rfl, ?_, ?_⟩
+  refine ⟨?_, ?_⟩
   · change (fun z ↦ y z Fin.elim0) = plusEnc Enc_C (plusWitness ⟨0, f, σ, seed⟩)
     funext z
     rw [h_y, Enc_C_flat_eq]
@@ -366,6 +416,23 @@ theorem toSwitch_perfectlyComplete
       simp only [plusWitness, Fin.append_left, Fin.append_right]
       rw [h_sym, h_sym, Fin.append_castAdd_natAdd]
     rw [h_masks, h_f]
+
+omit [DecidableEq M] in
+/-- Perfect completeness of `toSwitch`. -/
+theorem toSwitch_perfectlyComplete
+    (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)
+    (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
+    (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M) :
+    PerfectlyComplete (toSwitch (ι := ι) (w := w) (K := K) (ℓ := ℓ) (a := a) (dₘ := dₘ)
+        (dₛ := dₛ) (r := r) (M := M) (St := St) (Ch := Ch))
+      (outputRelation Enc_C sl slₐ m)
+      (exactRelation (plusEnc Enc_C) (sumcheckForm m sl slₐ)) := by
+  rintro ⟨x, y⟩ wit h_w obs h_obs
+  simp only [Choreo.jointRun, toSwitch, withInputOracles, Choreo.jointRunAux_proverUpdate,
+    Choreo.jointRunAux_finish, Choreo.liftUnif_pure, pure_bind, support_pure,
+    Set.mem_singleton_iff, VerifierComp.eval_monadPure] at h_obs
+  subst h_obs
+  exact ⟨rfl, outputRelation_exact h_central Enc_C sl slₐ m x y wit h_w⟩
 
 /-- Perfect completeness is monotone in the output relation. -/
 theorem perfectlyComplete_mono {m : Mode} {In Out : OracleBundle} {StmtIn P Q StmtOut : Type}

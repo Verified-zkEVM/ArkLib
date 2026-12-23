@@ -1596,8 +1596,10 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Base
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Chain
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.CodeSwitch
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Encoding
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Honest
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Interleave
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Masking
+public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Protocol
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Stage
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Sumcheck
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.View
