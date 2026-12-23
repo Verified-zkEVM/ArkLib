@@ -9,7 +9,7 @@ public import ArkLib.Data.CodingTheory.ProximityGap.Folding.ListDecodability
 public import ArkLib.Data.CodingTheory.ProximityGap.Folding.Multilinear
 public import ArkLib.ProofSystem.Whir.Spec.Shared.Soundness
 
-/-! # WHIR: one sumcheck round (Claim 5.3 of [ACFY24b]) -/
+/-! # WHIR: one sumcheck round (Claim 5.3 of [ACFY24]) -/
 
 @[expose]
 public section
@@ -217,7 +217,7 @@ open ProximityGap BlockRelDistance ENNReal Finset
 
 variable {F : Type} [Field F] [DecidableEq F] [Fintype F] [SampleableType F] {n degZ degX : ℕ}
 
-/-- Sumcheck round (Claim 5.3 of [ACFY24b]). If `g` is `δ`-far from `CRS[F, L, d, ŵ, σ]`, the
+/-- Sumcheck round (Claim 5.3 of [ACFY24]). If `g` is `δ`-far from `CRS[F, L, d, ŵ, σ]`, the
 prover's message `h` passes the sumcheck test and `Fold(g, a)` is `δ`-close to
 `CRS[F, L², d - 1, ŵ(Z, a, ·), h(a)]` with probability at most `ε^fold` over `a`. -/
 theorem sumcheckRound_mass

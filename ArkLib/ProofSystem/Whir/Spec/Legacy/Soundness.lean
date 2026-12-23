@@ -63,7 +63,7 @@ end Definitions
 
 section Challenges
 
-/-- Sumcheck challenge (Theorem 5.2 items 1 and 4, Claim 5.3 of [ACFY24b]). -/
+/-- Sumcheck challenge (Theorem 5.2 items 1 and 4, Claim 5.3 of [ACFY24]). -/
 theorem sumcheck_challenge_spec
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (j : Fin num_vars)
@@ -121,7 +121,7 @@ theorem sumcheck_challenge_spec
   simp only [Fin.snoc_castSucc, Fin.snoc_last] at h_a
   exact h_a
 
-/-- Out-of-domain sample (Theorem 5.2 item 2, Lemma 4.25 of [ACFY24b]). -/
+/-- Out-of-domain sample (Theorem 5.2 item 2, Lemma 4.25 of [ACFY24]). -/
 theorem outOfDomain_challenge_spec
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (m : ℕ)
@@ -136,7 +136,7 @@ theorem outOfDomain_challenge_spec
   have : Inhabited F := ⟨0⟩
   exact prEvent_uniformSample_le_of_mass _ _ (oodCollision_mass domain m δ ℓ h_domain h_list f)
 
-/-- Shift queries and combination randomness (Theorem 5.2 item 3, Claim 5.4 of [ACFY24b]). -/
+/-- Shift queries and combination randomness (Theorem 5.2 item 3, Claim 5.4 of [ACFY24]). -/
 theorem shift_challenge_spec
     [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
@@ -184,7 +184,7 @@ theorem shift_challenge_spec
   exact h_w
 
 omit [Fintype F] [SampleableType F] in
-/-- Final queries (Theorem 5.2 item 5 of [ACFY24b]). -/
+/-- Final queries (Theorem 5.2 item 5 of [ACFY24]). -/
 theorem final_challenge_spec
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (k : Fin (num_vars + 1))
@@ -459,7 +459,7 @@ section RoundByRound
 variable {ι : Type} {oSpec : OracleSpec ι} {σ : Type}
   (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
 
-/-- Round-by-round soundness of the sumcheck step (Theorem 5.2 items 1 and 4 of [ACFY24b]). -/
+/-- Round-by-round soundness of the sumcheck step (Theorem 5.2 items 1 and 4 of [ACFY24]). -/
 theorem sumcheckReduction_rbrSoundness
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (k : Fin (num_vars + 1))
@@ -481,7 +481,7 @@ theorem sumcheckReduction_rbrSoundness
       (fun _ ↦ sumcheckError F degZ degX ℓ err) := by
   sorry
 
-/-- Round-by-round soundness of the fold step (Theorem 5.2 items 2 and 3 of [ACFY24b]). -/
+/-- Round-by-round soundness of the fold step (Theorem 5.2 items 2 and 3 of [ACFY24]). -/
 theorem foldReduction_rbrSoundness
     [Inhabited F] [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
@@ -553,7 +553,7 @@ theorem foldReduction_rbrSoundness
       · exact h_out
 
 omit [Fintype F] in
-/-- Round-by-round soundness of the final step (Theorem 5.2 item 5 of [ACFY24b]). -/
+/-- Round-by-round soundness of the final step (Theorem 5.2 item 5 of [ACFY24]). -/
 theorem reductionFinal_rbrSoundness
     [Inhabited F]
     (params : FoldingParams num_vars)
@@ -678,7 +678,7 @@ noncomputable def fullError
       finalError (params.num_queries params.num_whir_rounds) (δ params.num_whir_rounds)) ∘
     ChallengeIdx.sumEquiv.symm
 
-/-- Round-by-round soundness of WHIR (Theorem 5.2 of [ACFY24b]). -/
+/-- Round-by-round soundness of WHIR (Theorem 5.2 of [ACFY24]). -/
 theorem reductionFinalFull_rbrSoundness
     [Inhabited F] [NeZero degZ] [NeZero degX]
     (params : FoldingParams num_vars)
