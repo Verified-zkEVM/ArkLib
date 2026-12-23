@@ -411,8 +411,9 @@ queries.
 byte protocol with one message and one two-byte verifier message (rate `2`). `soundness` starts
 from a round-by-round certificate of the verifier without the salt. The knowledge-soundness and
 ambient-query theorems prove the state-restoration premise from a round-by-round certificate of
-the salted verifier. All obtain the error bound `3201/32768` at one sponge query. It also runs the codec, the salted verifier and the
-DSFS verifier. The module docstrings of `DuplexSponge/Soundness.lean` and
+the salted verifier. All obtain the error bound `3201/32768` at one sponge query. It also runs
+the codec, the salted verifier and the DSFS verifier.
+The module docstrings of `DuplexSponge/Soundness.lean` and
 `DuplexSponge/KnowledgeSoundness.lean` and the blueprint remarks
 `rem:dsfs_interaction_soundness_comparison` and
 `rem:dsfs_interaction_knowledge_soundness_comparison` list the differences from [CO25].

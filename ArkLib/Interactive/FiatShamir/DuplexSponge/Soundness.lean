@@ -73,7 +73,8 @@ The event comparison uses at most `Q` adversary sponge queries and
 * **Instances.** The caller supplies `SampleableType` for the challenge types of the protocol and
   of the salted protocol and `DecidableEq` for the challenge nodes of the salted protocol, which
   appear in the statement. The proof chooses `DecidableEq` for the challenge nodes of the protocol
-  classically.
+  classically. `Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness` and its uniform form
+  construct the salted samplers and node equality locally.
 
 ## References
 
@@ -221,6 +222,8 @@ theorem Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness
         ((Q + sc.verifierQueryCount δ : ℕ) : ℝ≥0∞) ^ 2 / (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U
          + Q * bias.max + bias.total) := by
   classical
+  let : ∀ c, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) c) :=
+    sampleableSaltedProtocol
   exact Verifier.duplexSpongeFiatShamir_soundness schedule sc haligned bias δ V world ambientCounts
     inputLanguage outputLanguage Q _ (srSoundness_prependSaltVerifier h fun _ => trivial)
 
@@ -247,6 +250,8 @@ theorem Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness_uniform
         ((Q + sc.verifierQueryCount δ : ℕ) : ℝ≥0∞) ^ 2 / (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U
          + Q * bias.max + bias.total) := by
   classical
+  let : ∀ c, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) c) :=
+    sampleableSaltedProtocol
   exact Verifier.duplexSpongeFiatShamir_soundness schedule sc haligned bias δ V world ambientCounts
     inputLanguage outputLanguage Q _
     (srSoundness_prependSaltVerifier_uniform h (fun _ => trivial) hε hcount)

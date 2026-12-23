@@ -84,8 +84,8 @@ and the witness interface changed, as the last items record.
   challenge, and `Verifier.srSoundness_ignoreSalt` and `Verifier.srKnowledgeSoundness_ignoreSalt`
   bound its game by the round-by-round errors of `p`. The one salt of duplex-sponge Fiat–Shamir,
   sent before the first move, has the soundness counterpart
-  `DuplexSponge.srSoundness_prependSaltVerifier`. The [Chiesa–Yogev note](../papers/ChiesaYogev2024.md)
-  compares these games with Definition 23.2.1.
+  `DuplexSponge.srSoundness_prependSaltVerifier`.
+  The [Chiesa–Yogev note](../papers/ChiesaYogev2024.md) compares these games with Definition 23.2.1.
 - **Measured extraction**
   (`MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform`, its
   `_withReadOut` form, `extractionProgram`). No state-restoration theorem replaces them: the

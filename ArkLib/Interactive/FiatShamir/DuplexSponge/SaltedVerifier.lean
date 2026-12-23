@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
+Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù, Alexander Hicks
 -/
 module
 
@@ -31,6 +31,8 @@ new salt at any query, and each salt starts a new game of `V`.
   soundness of `prependSaltVerifier V δ`, with the error of each node below the salt.
 * `srSoundness_prependSaltVerifier`, `srSoundness_prependSaltVerifier_uniform`:
   state-restoration soundness of `prependSaltVerifier V δ` from round-by-round soundness of `V`.
+
+Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
 
 @[expose] public section
@@ -47,13 +49,37 @@ def saltedProtocol (U : Type) (δ : Nat) (protocol : ProtocolSpec) : ProtocolSpe
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
   {StmtOut : Type}
 
+/-- The challenge node of the salted protocol that follows the salt `salt`. -/
+def saltedNode {δ : Nat} (salt : Vector U δ) (node : ChallengeNode plainRoles protocol) :
+    ChallengeNode plainRoles (saltedProtocol U δ protocol) :=
+  ChallengeNode.child (roles := plainRoles) (a := .message (Vector U δ))
+    (next := fun _ => protocol)
+    salt node
+
+@[simp]
+theorem firstMessage_saltedNode {δ : Nat} (salt : Vector U δ)
+    (node : ChallengeNode plainRoles protocol) : (saltedNode salt node).firstMessage = salt :=
+  rfl
+
+@[simp]
+theorem dropMessage_saltedNode {δ : Nat} (salt : Vector U δ)
+    (node : ChallengeNode plainRoles protocol) : (saltedNode salt node).dropMessage = node :=
+  rfl
+
+/-- Equal salted nodes have the same salt and the same source node. -/
+theorem saltedNode_injective {δ : Nat} {salt salt' : Vector U δ}
+    {node node' : ChallengeNode plainRoles protocol}
+    (h : saltedNode salt node = saltedNode salt' node') : salt = salt' ∧ node = node' :=
+  ⟨congrArg ChallengeNode.firstMessage h, congrArg ChallengeNode.dropMessage h⟩
+
 /-- Run the source verifier on the suffix following the public salt. -/
 def prependSaltVerifier (V : Interactive.Verifier ambient protocol StmtIn StmtOut) (δ : Nat) :
     Interactive.Verifier ambient (saltedProtocol U δ protocol) StmtIn StmtOut where
   verify stmt tr := V.verify stmt tr.2
 
 /-- Samplers for the challenges of the salted protocol, read off those of the protocol. -/
-instance sampleableSaltedProtocol [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
+@[instance_reducible]
+def sampleableSaltedProtocol [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
     {δ : Nat} (c : ChallengeNode plainRoles (saltedProtocol U δ protocol)) :
     SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) c) :=
   sampleablePrependMessage (X := Vector U δ) c

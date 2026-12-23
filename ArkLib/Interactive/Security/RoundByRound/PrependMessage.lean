@@ -41,7 +41,8 @@ not before its first challenge.
   the longer protocol with the errors `fun c => ε c.dropMessage`.
 * `srError_dropMessage_le`: the state-restoration error of these errors is at most that of `ε`.
 * `ChallengeNode.ext_firstMessage_dropMessage`: a challenge node is determined by its prepended
-  message and its node of `p`.
+  message and its node of `p`. `ChallengeNode.child` is the inverse of
+  `(ChallengeNode.firstMessage, ChallengeNode.dropMessage)`.
 
 Parts of this file were produced with Claude (Anthropic).
 -/
@@ -81,6 +82,27 @@ theorem ChallengeNode.ext_firstMessage_dropMessage
   simp only [ChallengeNode.dropMessage] at hn
   cases hn
   rfl
+
+/-- Dropping the message from the embedding `ChallengeNode.child x c` gives `c` back. -/
+@[simp]
+theorem ChallengeNode.dropMessage_child (x : X) (c : ChallengeNode plainRoles p) :
+    (ChallengeNode.child (roles := plainRoles) (a := .message X) (next := fun _ => p) x
+      c).dropMessage = c :=
+  rfl
+
+/-- The embedding `ChallengeNode.child x c` records the message `x`. -/
+@[simp]
+theorem ChallengeNode.firstMessage_child (x : X) (c : ChallengeNode plainRoles p) :
+    (ChallengeNode.child (roles := plainRoles) (a := .message X) (next := fun _ => p) x
+      c).firstMessage = x :=
+  rfl
+
+/-- A challenge node below the prepended message is the embedding of its node of `p`. -/
+theorem ChallengeNode.child_firstMessage_dropMessage
+    (c : ChallengeNode plainRoles (ProtocolSpec.message X fun _ => p)) :
+    ChallengeNode.child (roles := plainRoles) (a := .message X) (next := fun _ => p)
+      c.firstMessage c.dropMessage = c :=
+  ChallengeNode.ext_firstMessage_dropMessage rfl rfl
 
 /-- The challenge type at a node below the prepended message is the one at its node of `p`. -/
 theorem challengeSpec_dropMessage
@@ -167,11 +189,7 @@ theorem srError_dropMessage_le (Q : ℕ) (ε : ChallengeNode plainRoles p → �
     Q * (⨆ c : ChallengeNode plainRoles (ProtocolSpec.message X fun _ => p), ε c.dropMessage) +
         ⨆ path, ∑ c ∈ challengeNodesOn plainRoles (ProtocolSpec.message X fun _ => p) path,
           ε c.dropMessage ≤
-      Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c := by
-  gcongr
-  · exact iSup_le fun c => le_iSup ε c.dropMessage
-  · refine iSup_le fun path => ?_
-    rw [sum_challengeNodesOn_dropMessage]
-    exact le_iSup (fun path => ∑ c ∈ challengeNodesOn plainRoles p path, ε c) path.2
+      Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c :=
+  srBound_comap_le Q ε _ (fun path => path.2) (sum_challengeNodesOn_dropMessage ε)
 
 end Interactive

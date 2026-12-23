@@ -31,17 +31,16 @@ query logs.
 
 ## Paper map
 
-`srGame` is an unsalted tree variant of the state-restoration games of
-[ChiesaYogev2024, v1.2, Definitions 13.2.1 and 23.2.1] (IPs and IOPs) and
-[CO25, Definitions 3.12–3.14]. The cited games key each challenge by a prefix that includes a
-separate prover-chosen salt field per round. The prover may reuse a salt or choose it from earlier
-answers. There, two moves that differ only in salt can receive different answers. This game adds
-no salt: a key is an input statement and a challenge node. At a fixed input and fixed preceding
-prover messages, a salt outside the messages cannot change the key. A protocol can instead encode
-the salt in a prover message, and the salt then changes every later key. Intuitively, for the
-alternating tree of the cited protocol's messages and challenges, with the same inputs and
-alphabets and empty salts, the keys of the cited games and of this game correspond one to one.
-No result here proves that specialization.
+`srGame` models the state-restoration games of [ChiesaYogev2024, v1.2, Definitions 13.2.1
+and 23.2.1] and [CO25, Definitions 3.12–3.14] on a protocol tree. A key consists of the
+statement and the challenge node. Salts enter the key as prover messages. The protocol
+`p.salt S` inserts a salt before each challenge, while `DuplexSponge.saltedProtocol`
+prepends a single salt before the first move. Either choice records the salt in all later
+keys. The prover may reuse a salt or choose one using previous answers.
+
+`Verifier.srSoundness_ignoreSalt` and `DuplexSponge.srSoundness_prependSaltVerifier`
+derive bounds for the two schedules from round-by-round soundness of the source protocol.
+The game itself also accepts protocols with no salt messages.
 
 * `Notions` states soundness and knowledge soundness for this game, following
   [ChiesaYogev2024, v1.2, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.12–3.14]. The
@@ -110,9 +109,7 @@ non-adaptive cached experiment (`Verifier.experiment_srGame_ofProverStrategy`).
 
 ## Not covered
 
-* The game adds no salt of its own: a key is an input statement and a challenge node. A protocol
-  can carry salt in its prover messages, and the salt is then part of every later node. The
-  former game with a separate prover-chosen salt field per round has no dedicated theorem here.
+* The correspondence between protocol trees and the papers' indexed round games is informal.
 * Oracle verifiers enter through their plain image `OracleVerifier.toPlain`.
 * The notions of `Notions` and the theorems of `OfRoundByRound` bound probabilities only and
   place no resource bound on the extractor. `Measured` adds the cost-indexed form

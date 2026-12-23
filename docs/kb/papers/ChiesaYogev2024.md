@@ -72,8 +72,9 @@ source definitions, implemented results, proposed bridges and unanswered design 
   independent functions `rndᵢ`. A repeated key replays the cached answer, as a repeated query
   to `rndᵢ` does. The book's salts are bit strings of one size `s` in every round; `S c` may be
   any type. When every keyed prover query counts toward the budget `Q`, including a repeated
-  one (`hcounts`), `Q` plays the role of the move budget `t`. The bound `Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p
-  path, ε c` is at most `(Q + k) * e`, the form of Theorem 31.2.1 with `t = Q`. The final
+  one (`hcounts`), `Q` plays the role of the move budget `t`. The bound
+  `Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c` is at most
+  `(Q + k) * e`, the form of Theorem 31.2.1 with `t = Q`. The final
   transcript carries its salts. The verifier reads each challenge at the key of the final salted
   prefix, as in step 3 of the book's game. Differences remain: the Lean game allows dependent
   trees, puts no salt before a trailing prover message, and states no bound on the instance size.
@@ -83,7 +84,12 @@ source definitions, implemented results, proposed bridges and unanswered design 
   round-`j` salt `σⱼ` by `(rtⱼ, σⱼ)`, where `rtⱼ` is the round-`j` Merkle root. In Lean this is
   the game of `V.toPlain.ignoreSalt S'` with `S' c` the product of the root and salt types, so
   `Verifier.srSoundness_ignoreSalt` already bounds the target of that reduction.
-  [CO25](CO25.md) Definitions 3.12–3.14 also salt every round; DSFS uses one salt.
+  [CO25](CO25.md) Definitions 3.12–3.14 take a salt size for every round. CO25 writes one salt of
+  size `δ` as the salt sizes `(δ, 0, …, 0)` (the remark before Theorem 3.18), and Construction 3.17
+  keys round `i` by `(x, τ, α₁, …, αᵢ)`. That is the key of `saltedProtocol U δ p`, whose salt
+  precedes the first message. `DuplexSponge.srSoundness_prependSaltVerifier_uniform` gives the
+  `(t + k) · ε` form of Theorem 31.2.1 for this game. Theorem 3.18 of CO25 transfers the
+  state-restoration bound to canonical Fiat–Shamir. The comparison of key formats is informal.
 - `Verifier.srSoundness` and `Verifier.srKnowledgeSoundness` state soundness and knowledge
   soundness in `srGame`, and the module that proves them cites Definitions 13.2.1–13.2.3. The
   extractors differ. Definition 13.2.3 fixes one time-bounded extractor for all salt sizes,

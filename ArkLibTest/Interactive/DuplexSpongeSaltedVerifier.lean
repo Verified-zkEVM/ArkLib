@@ -29,6 +29,8 @@ open Interactive.DuplexSponge OracleComp OracleSpec Interaction PFunctor FreeM
   Interaction.TwoParty.Lens
 open scoped ENNReal
 
+attribute [local instance] sampleableSaltedProtocol
+
 /-! ## Keys
 
 The protocol `base` has one Boolean challenge. The salted protocol sends a salt of one Boolean
@@ -56,30 +58,26 @@ private instance : DecidableEq (ChallengeNode plainRoles salted) := by
 /-- The challenge node of `base`. -/
 private abbrev baseNode : ChallengeNode plainRoles base := ⟨.inl ⟨⟩, rfl⟩
 
-/-- The challenge node of `salted` after the salt `s`. -/
-private abbrev saltedNode (s : Vector Bool 1) : ChallengeNode plainRoles salted :=
-  ⟨.inr ⟨s, .inl ⟨⟩⟩, rfl⟩
-
 -- The node records its salt, and dropping the salt gives the node of `base`.
-example (s : Vector Bool 1) : (saltedNode s).firstMessage = s := rfl
-example (s : Vector Bool 1) : (saltedNode s).dropMessage = baseNode := rfl
+example (s : Vector Bool 1) : (saltedNode s baseNode).firstMessage = s := rfl
+example (s : Vector Bool 1) : (saltedNode s baseNode).dropMessage = baseNode := rfl
 
 -- The salt and the node of `base` determine the node.
 example (c : ChallengeNode plainRoles salted) (hn : c.dropMessage = baseNode) :
-    c = saltedNode c.firstMessage :=
+    c = saltedNode c.firstMessage baseNode :=
   ChallengeNode.ext_firstMessage_dropMessage rfl hn
 
 -- At a fixed statement, a different salt gives a different key.
-example : (((), saltedNode #v[false]) : Unit × ChallengeNode plainRoles salted) ≠
-    ((), saltedNode #v[true]) := by
+example : (((), saltedNode #v[false] baseNode) : Unit × ChallengeNode plainRoles salted) ≠
+    ((), saltedNode #v[true] baseNode) := by
   decide
 
 /-- Query the keyed random oracle at the keys of the salts `s₁` and `s₂`, and test whether the
 answers agree. -/
 private def answersAgree (s₁ s₂ : Vector Bool 1) :
     OracleComp (keyedChallengeSpec Unit salted) Bool := do
-  let a : Bool ← query (spec := keyedChallengeSpec Unit salted) ((), saltedNode s₁)
-  let b : Bool ← query (spec := keyedChallengeSpec Unit salted) ((), saltedNode s₂)
+  let a : Bool ← query (spec := keyedChallengeSpec Unit salted) ((), saltedNode s₁ baseNode)
+  let b : Bool ← query (spec := keyedChallengeSpec Unit salted) ((), saltedNode s₂ baseNode)
   return a == b
 
 /-- The probability that the cached random oracle, from an empty cache, gives equal answers. -/
