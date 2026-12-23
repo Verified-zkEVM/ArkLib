@@ -7,7 +7,7 @@ module
 
 public import ArkLib.Interactive.NonInteractive.Security
 public import PolyFun.PFunctor.Free.Cost.Sized
-import ArkLib.Interactive.Security.StateRestoration.Measured
+import ArkLib.ToVCVio.QueryBound
 
 /-!
 # Knowledge soundness of non-interactive reductions with a measured extractor

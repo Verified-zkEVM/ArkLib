@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Interactive.Security.StateRestoration.Notions
 public import PolyFun.PFunctor.Free.Cost.Sized
+import ArkLib.ToVCVio.QueryBound
 
 /-!
 # State-restoration knowledge soundness with a measured extractor
@@ -79,59 +80,6 @@ cost zero (`PFunctor.FreeM.MeasuredProgram.ofFun`).
 -/
 
 @[expose] public section
-
-namespace OracleComp
-
-open OracleSpec
-
-/-- A computation that makes at most `n` queries selected by `p` on every path leaves at most `n`
-such entries in its query log. -/
-theorem countQ_le_of_mem_support_withQueryLog {ι : Type} {spec : OracleSpec.{0, 0} ι} {α : Type}
-    {oa : OracleComp spec α} {p : ι → Prop} [DecidablePred p] {n : ℕ}
-    (hbound : IsQueryBoundP oa p n) {z : α × QueryLog spec} (hz : z ∈ support oa.withQueryLog) :
-    z.2.countQ p ≤ n := by
-  change z ∈ support (simulateQ loggingOracle oa).run at hz
-  induction oa using OracleComp.inductionOn generalizing n z with
-  | pure x =>
-    simp only [simulateQ_pure] at hz
-    obtain rfl := (mem_support_pure_iff _ _).mp hz
-    simp [QueryLog.countQ]
-  | query_bind t mx ih =>
-    rw [isQueryBoundP_query_bind_iff] at hbound
-    obtain ⟨hpos, hrest⟩ := hbound
-    rw [run_simulateQ_loggingOracle_query_bind, support_bind] at hz
-    simp only [Set.mem_iUnion, support_map] at hz
-    obtain ⟨u, _, z', hz', rfl⟩ := hz
-    have hz'' := ih u (hrest u) hz'
-    rw [QueryLog.countQ_cons]
-    by_cases ht : p t
-    · simp only [ht, ite_true, not_true_eq_false, false_or] at hz'' hpos ⊢
-      omega
-    · simpa only [ht, ite_false] using hz''
-
-end OracleComp
-
-namespace OracleSpec.QueryLog
-
-/-- The right portion of a log has at most as many entries selected by a predicate as the whole
-log has entries selected by its extension to the sum. -/
-theorem countQ_snd_le {ι₁ ι₂ : Type} {spec₁ : OracleSpec ι₁} {spec₂ : OracleSpec ι₂}
-    (log : QueryLog (spec₁ + spec₂)) (p : ι₁ ⊕ ι₂ → Prop) [DecidablePred p] :
-    QueryLog.countQ (QueryLog.snd log) (fun q => p (.inr q)) ≤ QueryLog.countQ log p := by
-  induction log with
-  | nil => simp [QueryLog.snd, QueryLog.countQ]
-  | cons e log ih =>
-    obtain ⟨t | t, u⟩ := e
-    · have hs : QueryLog.snd (⟨.inl t, u⟩ :: log : QueryLog (spec₁ + spec₂)) =
-          QueryLog.snd log := rfl
-      rw [hs, countQ_cons]
-      split_ifs <;> omega
-    · have hs : QueryLog.snd (⟨.inr t, u⟩ :: log : QueryLog (spec₁ + spec₂)) =
-          ⟨t, u⟩ :: QueryLog.snd log := rfl
-      rw [hs, countQ_cons, countQ_cons]
-      split_ifs <;> omega
-
-end OracleSpec.QueryLog
 
 namespace Interactive
 
