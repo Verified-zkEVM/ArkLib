@@ -42,6 +42,8 @@ not before its first challenge.
 * `srError_dropMessage_le`: the state-restoration error of these errors is at most that of `ε`.
 * `ChallengeNode.ext_firstMessage_dropMessage`: a challenge node is determined by its prepended
   message and its node of `p`.
+
+Parts of this file were produced with Claude (Anthropic).
 -/
 
 @[expose] public section

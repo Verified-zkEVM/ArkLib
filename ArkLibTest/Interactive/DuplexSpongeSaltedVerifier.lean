@@ -18,7 +18,10 @@ import VCVio.OracleComp.FinRatPMF
   replays the answer of a repeated key, and two different keys can still receive equal answers.
 * Sum-check: two rounds of Sum-check of degree one over `ZMod 17` are round-by-round sound with
   error `1/17` per round. Both the one salt of `prependSaltVerifier` and a salt before every
-  challenge (`Verifier.ignoreSalt`) give state-restoration error `(Q + 2)/17`. -/
+  challenge (`Verifier.ignoreSalt`) give state-restoration error `(Q + 2)/17`.
+
+Parts of this file were produced with Claude (Anthropic).
+-/
 
 namespace Interactive.Tests.DuplexSpongeSaltedVerifier
 
