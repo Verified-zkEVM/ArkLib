@@ -25,6 +25,7 @@ Default checks:
   - lake exe sumcheck-runtime
   - lake exe fri-extractor-runtime
   - lake exe plonk-runtime
+  - lake exe binius64-runtime scripts/binius64/smoke.jsonl
   - lake env lean --run on every ArkLibTest file that defines `main`
   - fail on non-`sorry` warnings under ArkLib/
   - ./scripts/test-retiredsweep.sh and lake exe retiredsweep --require-empty
@@ -146,6 +147,10 @@ lake exe fri-extractor-runtime
 echo ""
 echo "# Running PLONK protocol-block runtime checks"
 lake exe plonk-runtime
+
+echo ""
+echo "# Running Binius64 replay smoke check"
+lake exe binius64-runtime scripts/binius64/smoke.jsonl
 
 echo ""
 echo "# Running interpreted ArkLibTest runtime checks"

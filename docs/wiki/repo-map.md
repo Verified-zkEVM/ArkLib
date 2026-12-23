@@ -1190,6 +1190,34 @@ home_page/            site assets and assembled website root
   `Unrolled.fullError_sum_le_concrete` bounds the challenge-error sum by `Unrolled.concreteError`,
   retaining the folding coefficient `ϑ / (2^ϑ - 1)`. See the
   [consumer guide](ring-switching-consumers.md).
+- `ToCompPoly/Fields/Binary/AdditiveNTT/GaoMateer` owns the field-generic basis construction,
+  domain points, butterfly twiddles, and subspace-polynomial identities. It does not import
+  GHASH or any protocol, and is staged in `ToCompPoly/` for eventual upstreaming to
+  CompPoly alongside `NovelPolynomialBasis`. `ProofSystem/Binius/Binius64/Domain` specializes
+  this construction to the GHASH seed, extension degree (`ghashDegree`), coordinate order,
+  and uniform sampler (`sampleableGhash`). `Domain/TypedFold` identifies the array folds with
+  `BinaryBasefold.fold` and `BinaryBasefold.iteratedFold` on arbitrary oracle words.
+- `ProofSystem/RingSwitching/PrefixHead` provides the computable prefix-and-surplus
+  ring-switching head on `ArkLib.Interactive` for any finite field extension of degree
+  `2 ^ κ` with a `ComputableBasis`, sitting alongside the legacy `RingSwitching/Packing/`.
+- In `ProofSystem/Binius/Binius64/`, the code is organized into four primitive layers and
+  four protocol layers:
+  - Primitives: `Domain`, `Encoding` (CompPoly additive NTT, column metric, and witness
+    recovery), `CompressedSumcheck` (Boolean-grid degree-two specialization of
+    `Sumcheck.Codec.omitCoeff 2`, with `RoundMessage.evaluate_eq_omitCoeff`), and
+    `AdditiveFri` (array-based folding and query verification matching Binius64; its
+    interactive sibling is `ProofSystem/Binius/BinaryBasefold/Protocol`, which formalizes
+    DP24 Construction 4.12 using the `protocol` notation).
+  - Protocols: `Opening` (single-oracle product-sum opening, schedule, completeness,
+    `rbrKnowledgeSoundness`, and `nonAdaptiveKnowledgeSoundness`), `RingSwitch` (GHASH
+    instantiation of `RingSwitching.PrefixHead`, head block, and composed single-oracle
+    opening), `Batched` (relation batching, optional mask head, round preparation, and
+    batched opening proof with capped claim lists), and `PublicEvaluation` (public segment
+    on `OracleProtocolSpec`, with `rbrSoundness` and `nonAdaptiveSoundness` and a read-back
+    connection to the array verifier).
+  The shared unit-witness corollaries of round-by-round knowledge soundness are in
+  `ArkLib/Interactive/Security/Implications/UnitWitness`. The validation smoke replay runs
+  via `lake exe binius64-runtime scripts/binius64/smoke.jsonl`.
 
 - The ABF26 Section 6 toy IOP lives under `ProofSystem/ToyProblem/`. `Spec/` contains the
   domain-generic protocol and extraction theorems. `Impl/IRS.lean` supplies the computable

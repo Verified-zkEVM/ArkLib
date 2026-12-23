@@ -1291,6 +1291,7 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.FinalSumcheck
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.Fold
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.Fold.Protocol
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.Relay
+public import ArkLib.ProofSystem.Binius.Binius64
 public import ArkLib.ProofSystem.Binius.Binius64.AdditiveFri
 public import ArkLib.ProofSystem.Binius.Binius64.AdditiveFri.Batch
 public import ArkLib.ProofSystem.Binius.Binius64.AdditiveFri.Batch.Correctness
@@ -1382,6 +1383,12 @@ public import ArkLib.ProofSystem.Binius.Binius64.Opening.Schedule
 public import ArkLib.ProofSystem.Binius.Binius64.Opening.Soundness
 public import ArkLib.ProofSystem.Binius.Binius64.Opening.Spec
 public import ArkLib.ProofSystem.Binius.Binius64.Opening.SpecCorrectness
+public import ArkLib.ProofSystem.Binius.Binius64.PublicEvaluation.Completeness
+public import ArkLib.ProofSystem.Binius.Binius64.PublicEvaluation.Proofs.LocalSoundness
+public import ArkLib.ProofSystem.Binius.Binius64.PublicEvaluation.Protocol
+public import ArkLib.ProofSystem.Binius.Binius64.PublicEvaluation.Soundness
+public import ArkLib.ProofSystem.Binius.Binius64.PublicEvaluation.Spec
+public import ArkLib.ProofSystem.Binius.Binius64.PublicEvaluation.SpecCorrectness
 public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Collision
 public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Completeness
 public import ArkLib.ProofSystem.Binius.Binius64.RingSwitch.Head
