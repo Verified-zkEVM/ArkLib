@@ -19,8 +19,9 @@ preimages. The adversary and the direct verifier use this word oracle. The extra
 uses the final cache. The resulting distribution agrees with salted Fiat–Shamir extraction
 against `d2sProver` after `proofOutcome` converts the outcome to a DSFS outcome.
 
-The extractor uses the same keyed handler as the Fiat–Shamir game. Its cache only grows,
-so the challenges on the proof path keep their values when the extractor runs.
+For the same initial world state and cache, the extractor's keyed handler and the Fiat–Shamir
+game handler give the same output distribution. The game cache only grows, so the challenges
+on the proof path keep their values when the extractor runs.
 
 ## Main statements
 
@@ -74,7 +75,8 @@ section FiatShamirGame
 variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles (saltedProtocol U δ protocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
 
-/-- The extractor's keyed handler in the world is the Fiat–Shamir game handler. -/
+/-- Running a program with the extractor's keyed handler in the ambient world gives the same
+output distribution as running it with the Fiat–Shamir game handler. -/
 theorem run'_extractorKeyedImpl_evalDistEq (world : StatefulOracle unifSpec ambient)
     {α : Type}
     (prog : OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn
