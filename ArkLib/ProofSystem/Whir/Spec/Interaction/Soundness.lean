@@ -16,7 +16,19 @@ public import ArkLib.ProofSystem.Whir.Spec.Interaction.Protocol
 
 Round-by-round soundness of the computable WHIR scripts. The languages are `cRoundLanguage` and
 `cLanguage`, the preimages under `toSpec` of the languages of the specification, and the errors
-are those of Theorem 5.2 of [ACFY24b].
+are those of Theorem 5.2 of [ACFY24].
+
+## Correspondence with [ACFY24]
+
+* `sumcheckRound_rbrSoundness`: Theorem 5.2, items 1 and 4 of its proof.
+* `codeSwitch_rbrSoundness`: Theorem 5.2, items 2 and 3 of its proof.
+* `finalRound_rbrSoundness`: Theorem 5.2, item 5 of its proof.
+* `whir_rbrSoundness`: Theorem 5.2.
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
 -/
 
 @[expose]
@@ -103,7 +115,7 @@ noncomputable def codeSwitchError (log_order log_order' t m : ℕ) (δ ℓ : ℝ
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => (outOfDomainError F m ℓ : ℝ≥0)
   | _ => (shiftError F t δ ℓ : ℝ≥0)
 
-/-- Round-by-round soundness of sumcheck round `j` (Theorem 5.2 items 1 and 4 of [ACFY24b]). -/
+/-- Round-by-round soundness of sumcheck round `j`. -/
 theorem sumcheckRound_rbrSoundness
     (domain : Domain.SmoothCosetFftDomain log_order F)
     {k : Fin (num_vars + 1)} (j : Fin k) (δ ℓ err : ℝ≥0)
@@ -153,7 +165,7 @@ theorem foldOracle_rbrSoundness (domain : Domain.SmoothCosetFftDomain log_order 
   simp only [CStatement.toSpec, CWeightPolynomial.toSpec_fold] at h_out
   exact h_out
 
-/-- Round-by-round soundness of the code switch (Theorem 5.2 items 2 and 3 of [ACFY24b]). -/
+/-- Round-by-round soundness of the code switch. -/
 theorem codeSwitch_rbrSoundness [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F) {log_order' : ℕ}
     (domain' : Domain.SmoothCosetFftDomain log_order' F) (t : ℕ) (δ δ' ℓ : ℝ≥0)
@@ -189,7 +201,7 @@ theorem codeSwitch_rbrSoundness [NeZero degZ] [NeZero degX]
   exact Or.inr (Or.inl h_out)
 
 omit [Fintype F] [SampleableType F] in
-/-- Round-by-round soundness of the final round (Theorem 5.2 item 5 of [ACFY24b]). -/
+/-- Round-by-round soundness of the final round. -/
 theorem finalRound_rbrSoundness (domain : Domain.SmoothCosetFftDomain log_order F) (t : ℕ)
     (δ : ℝ≥0) (h_domain : num_vars ≤ log_order) :
     (oracleVerifier
@@ -316,8 +328,8 @@ theorem lastIteration_rbrSoundness (domain : Domain.SmoothCosetFftDomain log_ord
     (rbrSoundnessUsing_bind _ _ (foldOracle_rbrSoundness domain k δ h_domain)
       (finalRound_rbrSoundness (domain.subdomain k) t δ (by omega)))
 
-/-- Round-by-round soundness of WHIR (Theorem 5.2 of [ACFY24b]). The script is computable, and the
-languages are the preimages under `toSpec` of the languages of the specification. -/
+/-- Round-by-round soundness of WHIR. The script is computable, and the languages are the preimages
+under `toSpec` of the languages of the specification. -/
 theorem whir_rbrSoundness [NeZero degZ] [NeZero degX]
     (params : FoldingParams num_vars) (domains : Domains F params) (δ ℓ err : ℕ → ℝ≥0)
     (h_list : ∀ i ≤ params.num_whir_rounds, ∀ j < params.num_sumcheck_rounds i,

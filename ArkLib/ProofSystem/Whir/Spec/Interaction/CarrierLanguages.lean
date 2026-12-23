@@ -17,6 +17,17 @@ public import ArkLib.ProofSystem.Whir.Spec.Interaction.Languages
 `c*_challenge_spec` theorems are the bounds of `Languages.lean` stated on the carriers, with the
 verifier's checks as the scripts compute them. The out-of-domain bound
 `outOfDomain_challenge_spec` mentions only words and needs no carrier form.
+
+## Correspondence with [ACFY24]
+
+* `cSumcheck_challenge_spec`: Theorem 5.2, items 1 and 4 of its proof, and Claim 5.3.
+* `cShift_challenge_spec`: Theorem 5.2, item 3 of its proof, and Claim 5.4.
+* `cFinal_challenge_spec`: Theorem 5.2, item 5 of its proof.
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
 -/
 
 @[expose]
@@ -47,7 +58,7 @@ section Challenges
 
 variable [Fintype F] [SampleableType F]
 
-/-- Sumcheck challenge on carriers (Theorem 5.2 items 1 and 4, Claim 5.3 of [ACFY24b]). -/
+/-- Sumcheck challenge on carriers: the bound of `sumcheck_challenge_spec` for `cRoundLanguage`. -/
 theorem cSumcheck_challenge_spec
     (domain : Domain.SmoothCosetFftDomain log_order F) (j : ℕ) (δ ℓ err : ℝ≥0)
     (h_domain : num_vars ≤ log_order) (h_j : j < num_vars)
@@ -73,8 +84,8 @@ theorem cSumcheck_challenge_spec
   simp only [← evaluate_eq] at h_spec
   exact h_spec
 
-/-- Shift queries and combination randomness on carriers (Theorem 5.2 item 3, Claim 5.4 of
-[ACFY24b]). -/
+/-- Shift queries and combination randomness on carriers: the bound of `shift_challenge_spec` for
+`cLanguage`, `cRoundLanguage` and `cNextStatement`. -/
 theorem cShift_challenge_spec [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F) {log_order' : ℕ}
     (domain' : Domain.SmoothCosetFftDomain log_order' F) (t : ℕ) (δ δ' ℓ : ℝ≥0)
@@ -97,7 +108,8 @@ theorem cShift_challenge_spec [NeZero degZ] [NeZero degX]
     h_state h_ood
 
 omit [Fintype F] [SampleableType F] in
-/-- Final queries on carriers (Theorem 5.2 item 5 of [ACFY24b]). -/
+/-- Final queries on carriers: the bound of `final_challenge_spec` for `cLanguage` and
+`cFinalCheck`. -/
 theorem cFinal_challenge_spec (domain : Domain.SmoothCosetFftDomain log_order F) (t : ℕ)
     (δ : ℝ≥0) (h_domain : num_vars ≤ log_order)
     (statement : CStatement F num_vars degZ degX) (f : Fin (2 ^ log_order) → F)

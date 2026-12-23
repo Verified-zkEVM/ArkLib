@@ -8,7 +8,17 @@ module
 public import ArkLib.ProofSystem.Whir.Spec.Shared.FoldingParams
 public import ArkLib.ProofSystem.Whir.Spec.Interaction.Rounds
 
-/-! # WHIR as one `Choreo` script -/
+/-! # WHIR as one `Choreo` script
+
+## Correspondence with [ACFY24]
+
+* `whir`: Construction 5.1.
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
+-/
 
 @[expose]
 public section
@@ -89,7 +99,8 @@ def lastIteration
     run foldOracle domain k h_domain
     run finalRound (domain.subdomain k) t
 
-/-- WHIR (Construction 5.1 of [ACFY24b]) on the domains `Lᵢ`. -/
+/-- WHIR on the domains `Lᵢ`: one iteration from `Lᵢ` to `Lᵢ₊₁` for each
+`i < params.num_whir_rounds`, then the last iteration on the last domain. -/
 def whir
     [NeZero degZ] [NeZero degX]
     (params : FoldingParams num_vars)

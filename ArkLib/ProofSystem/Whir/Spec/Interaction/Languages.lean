@@ -15,8 +15,20 @@ public import ArkLib.ProofSystem.Whir.Spec.Shared.SumcheckRound
 `roundLanguage` and `language` are the sets of claims that are `δ`-close to the constrained
 Reed–Solomon code, after some sumcheck rounds and between iterations. The four `*_challenge_spec`
 theorems bound the probability that one verifier challenge moves a claim outside the language to a
-claim inside it (Theorem 5.2 of [ACFY24b]). They are stated on Mathlib polynomials and do not
+claim inside it (Theorem 5.2 of [ACFY24]). They are stated on Mathlib polynomials and do not
 depend on the scripts.
+
+## Correspondence with [ACFY24]
+
+* `sumcheck_challenge_spec`: Theorem 5.2, items 1 and 4 of its proof, and Claim 5.3.
+* `outOfDomain_challenge_spec`: Theorem 5.2, item 2 of its proof, and Lemma 4.25.
+* `shift_challenge_spec`: Theorem 5.2, item 3 of its proof, and Claim 5.4.
+* `final_challenge_spec`: Theorem 5.2, item 5 of its proof.
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
 -/
 
 @[expose]
@@ -107,7 +119,11 @@ section Challenges
 
 variable [Fintype F] [SampleableType F]
 
-/-- Sumcheck challenge (Theorem 5.2 items 1 and 4, Claim 5.3 of [ACFY24b]). -/
+/-- Sumcheck challenge. Let the Reed–Solomon code on `L^(2^j)` be `(δ, ℓ)`-list decodable, and let
+the code on `L^(2^(j+1))` have rate `ρ` with `δ < 1 - ρ` and mutual correlated agreement error at
+most `err` at `δ`. Take a claim outside `roundLanguage` after `j` rounds and a round polynomial `h`.
+With probability at most `sumcheckError F degZ degX ℓ err` over the challenge `a`, `h(0) + h(1)` is
+the target and the claim after the round, with target `h(a)`, is in `roundLanguage`. -/
 theorem sumcheck_challenge_spec
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (j : ℕ)
@@ -151,7 +167,9 @@ theorem sumcheck_challenge_spec
   simp only [Fin.snoc_castSucc, Fin.snoc_last] at h_a
   exact h_a
 
-/-- Out-of-domain sample (Theorem 5.2 item 2, Lemma 4.25 of [ACFY24b]). -/
+/-- Out-of-domain sample. If the Reed–Solomon code of degree less than `2 ^ m` on `L` is
+`(δ, ℓ)`-list decodable, then for every word `f` a uniform point `z` satisfies
+`OodCollision domain m f δ z` with probability at most `outOfDomainError F m ℓ`. -/
 theorem outOfDomain_challenge_spec
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (m : ℕ)
@@ -166,7 +184,11 @@ theorem outOfDomain_challenge_spec
   have : Inhabited F := ⟨0⟩
   exact prEvent_uniformSample_le_of_mass _ _ (oodCollision_mass domain m δ ℓ h_domain h_list f)
 
-/-- Shift queries and combination randomness (Theorem 5.2 item 3, Claim 5.4 of [ACFY24b]). -/
+/-- Shift queries and combination randomness. Let the Reed–Solomon code on `L'` be `(δ', ℓ)`-list
+decodable. Take a claim outside `language domain δ` and a word `g` on `L'` without an `OodCollision`
+at radius `δ'` at the out-of-domain point `z₀`. The claim on `g` with statement `nextStatement` is
+in `roundLanguage domain' δ' 0` with probability at most `shiftError F t δ ℓ` over the `t` queries
+and the combination randomness. -/
 theorem shift_challenge_spec
     [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
@@ -203,7 +225,8 @@ theorem shift_challenge_spec
   rwa [Utils.foldWeight_elim0, Domain.CosetFftDomain.subdomain_zero_eq_self] at h
 
 omit [Fintype F] [SampleableType F] in
-/-- Final queries (Theorem 5.2 item 5 of [ACFY24b]). -/
+/-- Final queries. For a claim outside `language` and every final polynomial `f̂`, `finalCheck`
+passes with probability at most `finalError` over the `t` queries. -/
 theorem final_challenge_spec
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (t : ℕ)

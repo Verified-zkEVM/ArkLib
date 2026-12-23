@@ -16,6 +16,15 @@ public import ArkLib.ProofSystem.Whir.Spec.Shared.SumcheckRound
 weighted sum has the claimed value. The `honest_*` theorems state that each move of the honest
 prover passes the verifier's check and keeps the relation. They are stated on Mathlib polynomials
 and do not depend on the scripts.
+
+## Correspondence with [ACFY24]
+
+* `honest_foldOracle`: Claim 4.15.
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
 -/
 
 @[expose]
@@ -120,7 +129,7 @@ theorem honest_sumcheckRound
     exact Sumcheck.Spec.SingleRound.relationRound_projected_output F num_vars (degZ + degX)
       (booleanDomain F) i ⟨statement.target, α⟩ p a
 
-/-- The fold of the honest word is the encoding of `f̂(α, ·)` (Claim 4.15 of [ACFY24b]). -/
+/-- The fold of the honest word is the encoding of `f̂(α, ·)`. -/
 theorem honest_foldOracle
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (k : Fin (num_vars + 1))

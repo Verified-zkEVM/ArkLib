@@ -14,6 +14,15 @@ public import ArkLib.ProofSystem.Whir.Spec.Interaction.Honest
 `cRoundRelation` and `cRelation` are the preimages of `roundRelation` and `relation` under
 `toSpec`. The `cHonest_*` theorems are the theorems of `Honest.lean` stated on the carriers, with
 the prover's moves as the scripts compute them.
+
+## Correspondence with [ACFY24]
+
+* `cHonest_foldOracle`: Claim 4.15.
+
+## References
+
+* [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *WHIR: Reed–Solomon Proximity Testing
+    with Super-Fast Verification*][ACFY24]
 -/
 
 @[expose]
@@ -56,8 +65,7 @@ theorem cHonest_sumcheckRound (domain : Domain.SmoothCosetFftDomain log_order F)
     ← evaluate_eq] at h
   exact h
 
-/-- The fold of the honest word is the encoding of `f̂(α, ·)`, on carriers (Claim 4.15 of
-[ACFY24b]). -/
+/-- The fold of the honest word is the encoding of `f̂(α, ·)`, on carriers. -/
 theorem cHonest_foldOracle (domain : Domain.SmoothCosetFftDomain log_order F)
     (k : Fin (num_vars + 1)) (h_domain : num_vars ≤ log_order)
     (statement : CStatement F num_vars degZ degX) (α : Fin k → F)
