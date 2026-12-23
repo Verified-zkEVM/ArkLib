@@ -174,9 +174,12 @@ it: `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`
 Fiat–Shamir transform of a plain verifier, with a cached keyed challenge oracle, from round-by-round
 knowledge soundness. `Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`
 (`ArkLib/Interactive/Choreo/FiatShamir.lean`) applies it to the oracle verifier of a script with
-uniform challenges, and a test applies it to two rounds of Sum-check. Two pieces remain, both
-intended, not existing. Concrete protocol clients (FRI, Basefold, Spartan) need a Choreo
-round-by-round knowledge theorem and a terminal witness relation and decoder for each protocol.
+uniform challenges, and a test applies it to two rounds of Sum-check. WHIR and Spartan have
+Fiat–Shamir knowledge theorems (`Whir.whir_fiatShamir_knowledgeSoundness`,
+`Spartan.spartan_fiatShamir_knowledgeSoundness`). Two pieces remain, both intended, not existing.
+FRI and Basefold have Choreo round-by-round knowledge theorems (`Fri.fri_rbrKnowledgeSoundness`,
+`Binius.BinaryBasefold.basefold_rbrKnowledgeSoundness`) and need their state-restoration and
+Fiat–Shamir instances.
 BCS needs a bridge that states its entropy, salt, replay, budget and loss assumptions. The
 [security chapter](03-adversarial-oracle-execution.md#5-state-restoration) specifies the targets.
 A causal query-trace interface and a reusable conditioning facade were not needed for the

@@ -200,8 +200,9 @@ entry says so, the specification is not claimed to be executable.
   `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that their composed
   program computes `extractAlong`, and bounds its cost.
   `Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources` proves straight-line knowledge soundness of
-  FRI with that extractor and budget. No production protocol instantiates the
-  state-restoration theorems yet. The old generic implementation that lived under
+  FRI with that extractor and budget. WHIR (`Whir.whir_srKnowledgeSoundnessWith`) and Spartan
+  (`Spartan.spartan_srKnowledgeSoundnessWith`) instantiate the state-restoration theorems.
+  The old generic implementation that lived under
   `ArkLib/Interactive/Oracle/` was retired, and that path now holds current oracle modules; the
   [migration list](docs/design/interaction-layer/migration-list.md) records its replacements. The
   [interaction-layer status page](docs/design/00-current-status.md) has the details.
