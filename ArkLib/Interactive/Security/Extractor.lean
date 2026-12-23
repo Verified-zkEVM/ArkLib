@@ -651,6 +651,25 @@ variable {StmtIn : Type} {protocol : OracleProtocolSpec}
 
 local notation "Full" => unifSpec + challengeSpec oracleRoles protocol
 
+/-- The decision of `V` with its queries to the input oracles and the oracle messages answered from
+`data`, together with the log of those queries in order and with repeats. The first component is
+`verifyWith` (`fst_verifyWithLog`), and the second is the decision log of `runWithLog`
+(`runWithLog_eq`). -/
+def verifyWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (stmt : StmtIn) (v : ViewTranscript protocol)
+    (data : (pathBundle inputOracles protocol v.path).Data) :
+    Option StmtOut × QueryLog (pathBundle inputOracles protocol v.path).spec :=
+  (simulateQ ((pathBundle inputOracles protocol v.path).answer data).withLogging
+    (V.verify stmt v).run).run
+
+/-- Forgetting the log of the logged decision gives `verifyWith`. -/
+theorem fst_verifyWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (stmt : StmtIn) (v : ViewTranscript protocol)
+    (data : (pathBundle inputOracles protocol v.path).Data) :
+    (V.verifyWithLog stmt v data).1 = V.verifyWith stmt v data :=
+  QueryImpl.fst_map_run_withLogging ((pathBundle inputOracles protocol v.path).answer data)
+    (V.verify stmt v).run
+
 /-- Execute an oracle verifier against a prover with private coins, and log the decision's queries
 to the input oracles and the oracle messages, in order and with repeats. The decision queries no
 other oracle. The prover's coins and the challenge draws are not logged.
@@ -670,10 +689,7 @@ def runWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOr
     (prover.simulate (QueryImpl.ofLift unifSpec (OracleComp Full)))
     (sampler oracleRoles protocol
       (QueryImpl.ofLift (challengeSpec oracleRoles protocol) (OracleComp Full)))
-    (fun view pathData => pure ((simulateQ
-      ((pathBundle inputOracles protocol view.path).answer pathData).withLogging
-      (V.verify stmt view).run).run :
-        Option StmtOut × QueryLog (pathBundle inputOracles protocol view.path).spec))
+    (fun view pathData => pure (V.verifyWithLog stmt view pathData))
 
 /-- `OracleVerifier.runWithLog` runs the interaction with private coins. It then runs the decision
 with its input and message queries answered from the data, and logs them. The result is the
@@ -703,20 +719,12 @@ theorem map_fst_runWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOrac
     (stmt : StmtIn) (data : inputOracles.Data)
     (prover : OracleProverStrategy unifSpec protocol ProverOut) :
     Sigma.fst <$> V.runWithLog stmt data prover = V.run stmt data prover := by
-  have hfst : ∀ (view : ViewTranscript protocol)
-      (pathData : (pathBundle inputOracles protocol view.path).Data),
-      ((simulateQ ((pathBundle inputOracles protocol view.path).answer pathData).withLogging
-        (V.verify stmt view).run).run :
-          Option StmtOut × QueryLog (pathBundle inputOracles protocol view.path).spec).1 =
-        V.verifyWith stmt view pathData :=
-    fun view pathData => QueryImpl.fst_map_run_withLogging
-      ((pathBundle inputOracles protocol view.path).answer pathData) (V.verify stmt view).run
   rw [runWithLog_eq, run_eq, _root_.map_bind]
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, _⟩ := r
   rw [LawfulApplicative.map_pure]
   dsimp only
-  erw [hfst (toView protocol tr) (data, viewMessages protocol tr)]
+  erw [V.fst_verifyWithLog stmt (toView protocol tr) (data, viewMessages protocol tr)]
 
 end Logged
 

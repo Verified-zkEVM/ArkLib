@@ -11,7 +11,7 @@ import ArkLib.Interactive.BCS.Merkle
 # Acceptance tests for the Merkle-backed interactive BCS transform
 
 The tests compile a two-round oracle proof with Merkle slots and run the compiled prover and
-verifier. The kernel checks every result by `decide` or `rfl`.
+verifier. The tests use kernel reduction and execute the compiled code.
 
 The source protocol sends a word `w₁ : Fin 4 → Bool`, then receives a challenge `c : Fin 4`, then
 sends a word `w₂ : Fin 2 → Fin 3`, a one-entry word `w₃ : Fin 1 → Bool` and a word
@@ -31,11 +31,12 @@ The checks are:
   and an opening read at another index. It rejects a missing answer in the second slot, a wrong
   value and a wrong root in the one-leaf slot, and swapped roots. It accepts a valid surplus
   opening, which it checks and never reads.
+* Replay distinguishes a mismatched input bit from a missing opening.
 * In a second protocol, two slots of equal length and alphabet hold equal data. Copying the batch
-  of the first slot into the second is rejected when the slots have different tags, and accepted
-  when they share a tag.
+  of the first slot into the second is rejected when the slots have different tags. With a shared
+  tag the roots are equal and the copy is the honest batch, so it is accepted.
 
-Parts of this file were produced with Claude (Anthropic).
+Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
 
 open OracleComp OracleSpec MerkleTreeHashing Interactive Interaction
@@ -76,10 +77,19 @@ abbrev S : Schedule :=
   .oracle (2 ^ 2) Bool (.challenge (Fin 4)
     (.oracle (2 ^ 1) (Fin 3) (.oracle (2 ^ 0) Bool (.oracle (2 ^ 1) Bool .done))))
 
-/-- Merkle slots over the digests `Y`, with tags `1` to `4` and depths `2`, `1`, `0` and `1`. -/
+/-- Depths and leaf encodings for the four slots. -/
+def slotData : S.MerkleData ℕ :=
+  (⟨2, rfl, ⟨Bool.toNat, by decide⟩⟩, ⟨1, rfl, ⟨Fin.val, Fin.val_injective⟩⟩,
+    ⟨0, rfl, ⟨Bool.toNat, by decide⟩⟩, ⟨1, rfl, ⟨Bool.toNat, by decide⟩⟩, ())
+
+/-- The challenge between the first and second commitments does not consume a tag. -/
 abbrev merkleSchemes (Y : Type) [DecidableEq Y] : Schemes (HashQuery ℕ ℕ ℕ Y) Y S :=
-  (merkleSlot 1 2 Bool.toNat (by decide), merkleSlot 2 1 Fin.val Fin.val_injective,
-    merkleSlot 3 0 Bool.toNat (by decide), merkleSlot 4 1 Bool.toNat (by decide), PUnit.unit)
+  Schemes.merkle Y S slotData 1
+
+example (Y : Type) [DecidableEq Y] : merkleSchemes Y =
+    (merkleSlot 1 2 Bool.toNat (by decide), merkleSlot 2 1 Fin.val Fin.val_injective,
+      merkleSlot 3 0 Bool.toNat (by decide), merkleSlot 4 1 Bool.toNat (by decide), PUnit.unit) :=
+  rfl
 
 /-- The Merkle slots over the symbolic digests. -/
 abbrev BS : Schemes Input D S := merkleSchemes D
@@ -210,6 +220,23 @@ example : verdict 0 (h0.1.1, h0.1.2.1, D.junk, h0.1.2.2.2) h0.2 = false := by
 example : verdict 0 (h0.1.2.1, h0.1.1, h0.1.2.2) h0.2 = false := by
   decide
 
+/-- A wrong value that the source decision accepts is rejected by the batch check alone. The
+batch of the first slot claims `w₁[0] = 0`, and the second slot opens `w₂[0] = 1` with its honest
+proof, taken from the honest run at the challenge `1`. Replayed on these answers, the source
+decision accepts, so only the check of the first slot can reject. -/
+example :
+    let a := honest 0
+    let b := honest 1
+    verdict 0 a.1 ((fun i => (a.2.1.1 i).map not, a.2.1.2), b.2.2.1, a.2.2.2) = false ∧
+      (replay S BS R.verifier () () ⟨(), ⟨(show Fin 4 from 0), ⟨(), ⟨(), ⟨(), ⟨⟩⟩⟩⟩⟩⟩
+        ((fun i => (a.2.1.1 i).map not, a.2.1.2), b.2.2.1, a.2.2.2)).join.isSome = true := by
+  decide
+
+/-- An altered path in the second slot, with the right value, is rejected. -/
+example : verdict 0 h0.1 (h0.2.1, ((h0.2.2.1.1, fun i => (h0.2.2.1.2 i).map fun p =>
+    ⟨(), p.path.map fun _ => (D.junk, D.junk)⟩), h0.2.2.2)) = false := by
+  decide
+
 /-- A valid surplus opening is checked and ignored: the honest terminal message at the challenge
 `0` with the openings of the challenge `2` added is accepted. -/
 example :
@@ -223,6 +250,22 @@ example :
 terminal message, that is `3` for the first slot, `2` for the second and `1` for the third. -/
 example : openingsCost S BS (honest 0).2 = 6 := by decide
 
+/-- Opening every slot costs at most `4 · 3 + 2 · 2 + 1 · 1 + 2 · 2` queries. -/
+example : maxOpeningsCost S BS = 21 := by decide
+
+example (tr : Transcript (targetProtocol S BS)) :
+    IsTotalQueryBound ((verifier S BS R.verifier).verify ((), ()) tr).run 21 :=
+  isTotalQueryBound_verify_maxOpeningsCost S BS R.verifier ((), ()) tr
+
+-- Exercise code generation as well as kernel reduction.
+run_cmd do
+  for c in List.finRange 4 do
+    let (roots, batch) := honest c
+    unless verdict c roots batch && openingsCost S BS batch == 6 do
+      throwError "unexpected verdict or query cost for challenge {c}"
+  if verdict 0 h0.1 (withSlot1 h0.2 (fun _ _ => none) (fun _ _ => none)) then
+    throwError "the verifier accepted a missing batch"
+
 /-- Merkle slots are perfectly complete, so the completeness theorem applies to the example over
 every finite digest type `Y`: the compiled reduction keeps the source error `ε`. -/
 example {Y : Type} [DecidableEq Y] [SampleableType Y]
@@ -232,10 +275,35 @@ example {Y : Type} [DecidableEq Y] [SampleableType Y]
     (ε : ENNReal) (h : R.completeness (.fresh _) Rin {o | (o.1.1, o.2) ∈ Rout} ε) :
     (reduction S (merkleSchemes Y) R).completeness
       ((StatefulOracle.cached (HashQuery ℕ ℕ ℕ Y →ₒ Y)).prod (.fresh _)) Rin Rout ε :=
-  reduction_completeness S (merkleSchemes Y) ⟨merkleSlot_perfectlyComplete _ _ _ _,
-    merkleSlot_perfectlyComplete _ _ _ _, merkleSlot_perfectlyComplete _ _ _ _,
-    merkleSlot_perfectlyComplete _ _ _ _, trivial⟩
+  reduction_completeness S (merkleSchemes Y) (Schemes.perfectlyComplete_merkle Y S slotData 1)
     R Rin Rout ε h
+
+/-! ### Replay with an input oracle -/
+
+/-- One input bit supplied in the clear. -/
+@[instance_reducible] def oneInput : OracleBundle :=
+  OracleBundle.ofIndexed (fun _ : Unit => Bool) fun _ => OracleInterface.instDefault
+
+/-- Compare the input bit with the entry of the first word selected by the challenge. -/
+def inputVerifier : OracleVerifier S.toOracle Unit Unit oneInput .empty where
+  verify _ v := match v with
+  | ⟨(), ⟨c, ⟨(), ⟨(), ⟨(), ⟨⟩⟩⟩⟩⟩⟩ =>
+    let E := (pathBundle oneInput S.toOracle ⟨(), ⟨(), ⟨(), ⟨(), ⟨(), ⟨⟩⟩⟩⟩⟩⟩).spec
+    OptionT.mk do
+      let b ← (liftM (E.query (.inl ⟨(), ()⟩)) : OracleComp E Bool)
+      let x ← (liftM (E.query (.inr (.inl c))) : OracleComp E Bool)
+      pure (if b == x then some () else none)
+  outputMap _ _ := OracleMap.toEmpty _
+
+/-- At challenge zero, the honest first entry is true. A mismatch gives a negative
+decision, while a missing entry prevents replay. -/
+def inputReplay (b : Bool) (t : T) : Option (Option Unit) :=
+  replay S BS inputVerifier () (fun _ => b)
+    ⟨(), ⟨(show Fin 4 from 0), ⟨(), ⟨(), ⟨(), ⟨⟩⟩⟩⟩⟩⟩ t
+
+example : inputReplay true h0.2 = some (some ()) := by decide
+example : inputReplay false h0.2 = some none := by decide
+example : inputReplay true (honest 1).2 = none := by decide
 
 /-! ### Copying a batch across slots -/
 
@@ -280,8 +348,8 @@ def copyVerdict (tag₁ tag₂ : ℕ) (copy : Bool) : Bool :=
 /-- With tags `1` and `2`, the honest run is accepted and the copied batch is rejected. -/
 example : copyVerdict 1 2 false = true ∧ copyVerdict 1 2 true = false := by decide
 
-/-- With one shared tag, the two trees are equal and the copied batch is accepted. The tag is
-what separates the slots. -/
+/-- With one shared tag, the two trees are equal, so the copied batch is the honest batch of the
+second slot and is accepted. -/
 example : copyVerdict 1 1 false = true ∧ copyVerdict 1 1 true = true := by decide
 
 end Interactive.BCS.MerkleTests

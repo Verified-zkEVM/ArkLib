@@ -28,6 +28,10 @@ only grows, so every commitment of the run is honest under the final `H` (`HashW
 the compiled verifier returns the source decision (`BCS.verify_honest`), which accepts with the
 source probability.
 
+`hashWorld_romHandler` exposes this agreement for any program in the same world.
+Its `HashWorld.agree` field lets a caller choose a function extending the final cache and
+recover both agreement with the initial cache and the result under that fixed function.
+
 ## Main statements
 
 * `BCS.reduction_completeness`: the compiled reduction is complete with the source error in the
@@ -80,7 +84,7 @@ variable (F : QueryImpl (unifSpec + (X →ₒ Y)) (StateT σ ProbComp)) (Ag : σ
 /-- The handler `F` passes coins through unchanged, and it answers hash queries consistently with
 every hash function `H` that agrees with its final state (`Ag`). Agreement with the final state
 implies agreement with every earlier state. -/
-private structure HashWorld : Prop where
+structure HashWorld : Prop where
   coin : ∀ {α : Type} (oa : ProbComp α) (st : σ),
     (simulateQ F (liftComp oa (unifSpec + (X →ₒ Y)))).run st = (fun a => (a, st)) <$> oa
   agree : ∀ {α : Type} (oa : OracleComp (unifSpec + (X →ₒ Y)) α) (st : σ),
@@ -262,8 +266,8 @@ section Rom
 variable [DecidableEq X] [SampleableType Y]
 
 /-- The hash function `H` agrees with every entry of the cache of the lazy random oracle. -/
-private def CacheAgrees (st : (X →ₒ Y).QueryCache × PUnit) (H : X → Y) : Prop :=
-  ∀ x u, st.1 x = some u → H x = u
+abbrev CacheAgrees (st : (X →ₒ Y).QueryCache × PUnit) (H : X → Y) : Prop :=
+  st.1.AgreesWithFn (QueryImpl.ofFn H)
 
 variable {κ : Type} {C : OracleSpec.{0, 0} κ} [∀ q, SampleableType (C q)]
 
@@ -275,7 +279,7 @@ noncomputable abbrev romWorld (c₀ : (X →ₒ Y).QueryCache) (C : OracleSpec.{
   (StatefulOracle.ofHandler (X →ₒ Y).randomOracle c₀).prod (.fresh C)
 
 /-- The handler of the compiled prover's coin and hash queries in the compiled experiment. -/
-private noncomputable def romHandler (c₀ : (X →ₒ Y).QueryCache) (C : OracleSpec.{0, 0} κ)
+noncomputable def romHandler (c₀ : (X →ₒ Y).QueryCache) (C : OracleSpec.{0, 0} κ)
     [∀ q, SampleableType (C q)] :
     QueryImpl (unifSpec + (X →ₒ Y)) (StateT ((X →ₒ Y).QueryCache × PUnit) ProbComp) :=
   ⟨fun q => simulateQ (romWorld c₀ C).withImports.impl
@@ -300,7 +304,7 @@ private theorem romHandler_inr (c₀ : (X →ₒ Y).QueryCache) (x : X)
   rfl
 
 /-- The lazy random oracle is a `HashWorld`, with agreement on the cache. -/
-private theorem hashWorld_romHandler (c₀ : (X →ₒ Y).QueryCache) :
+theorem hashWorld_romHandler (c₀ : (X →ₒ Y).QueryCache) :
     HashWorld (romHandler c₀ C) (CacheAgrees (X := X) (Y := Y)) where
   coin oa st := by
     induction oa using OracleComp.inductionOn with
@@ -335,25 +339,17 @@ private theorem hashWorld_romHandler (c₀ : (X →ₒ Y).QueryCache) :
             rcases hc : st.1 x with _ | u
             · erw [QueryImpl.withCaching_run_none _ hc, _root_.support_map] at ha
               obtain ⟨u, -, rfl⟩ := ha
-              refine ⟨fun y v hy => h1 y v ?_, h1 x u ?_⟩
+              refine ⟨fun {y v} hy => h1 ?_, h1 (t := x) ?_⟩
               · have : y ≠ x := by rintro rfl; rw [hc] at hy; cases hy
                 simpa [QueryCache.cacheQuery_of_ne _ _ this] using hy
               · simp
             · erw [QueryImpl.withCaching_run_some _ hc, support_pure] at ha
               cases ha
-              exact ⟨h1, h1 x u hc⟩
+              exact ⟨h1, h1 hc⟩
           refine ⟨key.1, (mem_support_bind_iff _ _ _).mpr ⟨H x, ?_, ?_⟩⟩
           · change H x ∈ support (pure (H x) : ProbComp Y)
             simp
           · rw [key.2]; exact h2
-
-omit [DecidableEq X] in
-/-- Every cache agrees with some hash function. -/
-private theorem exists_cacheAgrees (st : (X →ₒ Y).QueryCache × PUnit) :
-    ∃ H : X → Y, CacheAgrees st H := by
-  classical
-  have : Nonempty Y := inferInstance
-  exact ⟨fun x => (st.1 x).getD (Classical.arbitrary Y), fun x u h => by simp [h]⟩
 
 /-- An event that holds on every outcome has probability one. -/
 private theorem one_le_probFrom {σ α : Type} (st : σ) (x : StateT σ ProbComp α) (P : α → Prop)
@@ -551,7 +547,9 @@ theorem reduction_completeness_of_cache (s : Schedule) (B : Schemes X Y s)
   · intro tr o st' cm td hH hS
     rw [simulateQ_pure, LawfulMonad.pure_bind]
     refine one_le_probFrom _ _ _ fun z hz => ?_
-    obtain ⟨H, hA⟩ := exists_cacheAgrees z.2
+    obtain ⟨f, hf⟩ := z.2.1.exists_agreesWithFn
+    let H : X → Y := fun x => f x
+    have hA : CacheAgrees z.2 H := hf
     obtain ⟨hA', hz'⟩ := (hashWorld_romHandler c₀).agree _ _ z hz H hA
     have hHon := (hH H hA').2
     rw [VectorCommitment.simulateQ_fixedOracleImpl_liftComp, support_pure] at hz'

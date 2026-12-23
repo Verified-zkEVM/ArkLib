@@ -94,52 +94,6 @@ namespace Interactive
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
-/-! ### The logged decision -/
-
-namespace OracleVerifier
-
-variable {protocol : OracleProtocolSpec} {StmtIn StmtOut : Type}
-  {inputOracles outputOracles : OracleBundle}
-
-/-- The decision of `V` with its queries to the input oracles and the oracle messages answered from
-`data`, together with the log of those queries in order and with repeats. The first component is
-`verifyWith` (`fst_verifyWithLog`), and the second is the decision log of `runWithLog`
-(`runWithLog_eq_verifyWithLog`). -/
-def verifyWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
-    (stmt : StmtIn) (v : ViewTranscript protocol)
-    (data : (pathBundle inputOracles protocol v.path).Data) :
-    Option StmtOut × QueryLog (pathBundle inputOracles protocol v.path).spec :=
-  (simulateQ ((pathBundle inputOracles protocol v.path).answer data).withLogging
-    (V.verify stmt v).run).run
-
-/-- Forgetting the log of the logged decision gives `verifyWith`. -/
-theorem fst_verifyWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
-    (stmt : StmtIn) (v : ViewTranscript protocol)
-    (data : (pathBundle inputOracles protocol v.path).Data) :
-    (V.verifyWithLog stmt v data).1 = V.verifyWith stmt v data :=
-  QueryImpl.fst_map_run_withLogging ((pathBundle inputOracles protocol v.path).answer data)
-    (V.verify stmt v).run
-
-/-- The decision log of `runWithLog` is the log of `verifyWithLog` on the run's view and data. -/
-theorem runWithLog_eq_verifyWithLog {ProverOut : OracleTranscript protocol → Type}
-    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : OracleProverStrategy unifSpec protocol ProverOut) :
-    V.runWithLog stmt data prover = (do
-      let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol
-        (prover.simulate (QueryImpl.ofLift unifSpec
-          (OracleComp (unifSpec + challengeSpec oracleRoles protocol))))
-        (sampler oracleRoles protocol (QueryImpl.ofLift (challengeSpec oracleRoles protocol)
-          (OracleComp (unifSpec + challengeSpec oracleRoles protocol))))
-      let view := toView protocol tr
-      let pathData : (pathBundle inputOracles protocol view.path).Data :=
-        (data, viewMessages protocol tr)
-      let logged := V.verifyWithLog stmt view pathData
-      pure ⟨⟨tr, out, logged.1.map fun t => (t, (V.outputMap stmt view).f pathData)⟩,
-        logged.2⟩) :=
-  V.runWithLog_eq stmt data prover
-
-end OracleVerifier
-
 namespace BCS
 
 open DuplexSponge
@@ -187,6 +141,8 @@ structure SlotCommitment (X Y : Type) (len : ℕ) (Sym : Type) where
   vc : DetVectorCommitment X Y Sym Cm Td Pf len
   /-- A bound on the hash queries of the check, by the number of checked positions. -/
   checkCost : ℕ → ℕ
+  /-- A bound for more positions also covers a smaller batch. -/
+  checkCost_mono : Monotone checkCost
   /-- The check makes at most `checkCost` hash queries. -/
   isTotalQueryBound_check : ∀ (cm : Cm) (ans : PartialVec len Sym) (pf : Pf),
     IsTotalQueryBound (vc.check cm ans pf) (checkCost ans.dom.card)

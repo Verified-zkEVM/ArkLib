@@ -6,6 +6,8 @@ Authors: Alexander Hicks
 module
 
 public import ArkLib.Interactive.BCS.Transform
+public import VCVio.CryptoFoundations.VectorCommitment.NonadaptiveCheck
+import VCVio.OracleComp.MapLens
 public import VCVio.CryptoFoundations.MerkleTree.Salted.Defs
 
 /-!
@@ -13,6 +15,9 @@ public import VCVio.CryptoFoundations.MerkleTree.Salted.Defs
 
 This file instantiates a slot of the interactive BCS transform with VCVio's salted Merkle
 commitment `SaltedMerkle.scheme` at length `2 ^ d`, with trivial leaf salts (`Salt = Unit`).
+
+`Schemes.merkle` assigns consecutive natural numbers to oracle slots in schedule order.
+Public messages and challenges consume no tags.
 
 All slots share one hash oracle with domain `HashQuery Tag Tag L Y`, VCVio's role-tagged hash
 input. Each slot has a tag. A leaf query `HashQuery.leaf tag (code a)` hashes the entry `a` of the
@@ -107,26 +112,38 @@ theorem isTotalQueryBound_recheck {ι : Type} {spec : OracleSpec.{0, 0} ι}
       rw [QueryLog.recheckStep]
       exact (isTotalQueryBound_query_bind_iff).2 ⟨Nat.one_pos, fun _ => isQueryBound_pure _ _ _ _⟩
 
+/-- A non-adaptive vector commitment supplies both the cost function and its monotonicity.
+Lifting the check into the combined oracle preserves the number of queries. -/
+def SlotCommitment.ofNonadaptiveCheck {X Cm Td Pf : Type} {len : ℕ} [DecidableEq Y]
+    (vc : DetVectorCommitment X Y Sym Cm Td Pf len)
+    (check : vc.toVectorCommitment.NonadaptiveCheck) : SlotCommitment X Y len Sym where
+  Cm := Cm
+  Td := Td
+  Pf := Pf
+  vc := vc
+  checkCost := check.qVC
+  checkCost_mono := check.qVC_mono
+  isTotalQueryBound_check cm ans pf := by
+    have lift (oa : OracleComp (X →ₒ Y) Bool) (n : ℕ) :
+        IsTotalQueryBound (liftComp oa (unifSpec + (X →ₒ Y))) n ↔ IsTotalQueryBound oa n := by
+      rw [liftComp_add_right_eq_mapLens, isTotalQueryBound_mapLens_iff _ (fun _ =>
+        Function.surjective_id)]
+    rw [← lift]
+    change IsTotalQueryBound (vc.toVectorCommitment.check cm ans pf) _
+    rw [check.check_eq, lift]
+    cases h : check.log cm ans pf with
+    | none => exact isQueryBound_pure _ _ _ _
+    | some log => exact (isTotalQueryBound_recheck log).mono (check.length_le cm ans pf log h)
+
 variable [DecidableEq Tag] [DecidableEq L] [DecidableEq Y]
 
 /-- The salted Merkle commitment of the slot `tag` at length `2 ^ d`, with trivial leaf salts. Its
 commitment is the root, its trapdoor the salts and the labelled tree, and its batch proof one
 path per checked position. Its check costs `d + 1` hash queries per checked position. -/
 def merkleSlot (tag : Tag) (d : ℕ) (code : Sym → L) (hcode : Function.Injective code) :
-    SlotCommitment (HashQuery Tag Tag L Y) Y (2 ^ d) Sym where
-  Cm := Y
-  Td := SaltedMerkle.Td Y Unit d
-  Pf := SaltedMerkle.Pf Y Unit d
-  vc := SaltedMerkle.scheme (slotEncoding tag code hcode) d
-  checkCost k := k * (d + 1)
-  isTotalQueryBound_check rt ans pf := by
-    change IsTotalQueryBound ((SaltedMerkle.pairs (slotEncoding tag code hcode) d rt ans pf).elim
-      (pure false) QueryLog.recheck) _
-    cases h : SaltedMerkle.pairs (slotEncoding tag code hcode) d rt ans pf with
-    | none => exact isQueryBound_pure _ _ _ _
-    | some log =>
-        exact (isTotalQueryBound_recheck log).mono
-          (SaltedMerkle.length_pairs_le (slotEncoding tag code hcode) rt ans pf log h)
+    SlotCommitment (HashQuery Tag Tag L Y) Y (2 ^ d) Sym :=
+  SlotCommitment.ofNonadaptiveCheck (SaltedMerkle.scheme (slotEncoding tag code hcode) d)
+    (SaltedMerkle.nonadaptiveCheck (slotEncoding tag code hcode) d)
 
 /-- The vector commitment of a Merkle slot is `SaltedMerkle.scheme` with the slot's encoding. -/
 theorem merkleSlot_vc (tag : Tag) (d : ℕ) (code : Sym → L) (hcode : Function.Injective code) :
@@ -148,6 +165,45 @@ theorem isTotalQueryBound_merkleSlot_check (tag : Tag) (d : ℕ) (code : Sym →
     IsTotalQueryBound ((merkleSlot tag d code hcode).vc.check rt ans pf)
       (ans.dom.card * (d + 1)) :=
   (merkleSlot tag d code hcode).isTotalQueryBound_check rt ans pf
+
+/-! ### A Merkle commitment for every slot -/
+
+/-- A slot of length `len` has a perfect binary tree and an encoding into the common leaf type. -/
+structure MerkleParams (L : Type) (len : ℕ) (Sym : Type) where
+  /-- Depth of the perfect binary tree. -/
+  depth : ℕ
+  /-- The vector has one position per leaf. -/
+  length_eq : len = 2 ^ depth
+  /-- A lossless encoding of this slot's alphabet. -/
+  code : Sym ↪ L
+
+/-- One tree depth and alphabet encoding per oracle slot, in order. -/
+def Schedule.MerkleData (L : Type) : Schedule → Type
+  | .done => Unit
+  | .message _ tail | .challenge _ tail => tail.MerkleData L
+  | .oracle len A tail => MerkleParams L len A × tail.MerkleData L
+
+/-- Use the slot's position as its tag, starting at `start`. The public moves leave the
+index unchanged and every oracle slot advances it by one. -/
+def Schemes.merkle (Y : Type) [DecidableEq Y] {L : Type} [DecidableEq L] :
+    (s : Schedule) → s.MerkleData L → ℕ → Schemes (HashQuery ℕ ℕ L Y) Y s
+  | .done, _, _ => PUnit.unit
+  | .message _ tail, rest, start | .challenge _ tail, rest, start =>
+      merkle Y tail rest start
+  | .oracle _ _ tail, (⟨d, rfl, code⟩, rest), start =>
+      (merkleSlot start d code code.injective, merkle Y tail rest (start + 1))
+
+/-- The slots built by `Schemes.merkle` satisfy the commitment premise of
+`reduction_completeness`. -/
+theorem Schemes.perfectlyComplete_merkle (Y : Type) [DecidableEq Y] {L : Type} [DecidableEq L] :
+    ∀ (s : Schedule) (data : s.MerkleData L) (start : ℕ),
+      Schemes.PerfectlyComplete s (merkle Y s data start)
+  | .done, _, _ => trivial
+  | .message _ tail, rest, start | .challenge _ tail, rest, start =>
+      perfectlyComplete_merkle Y tail rest start
+  | .oracle _ _ tail, (⟨d, rfl, code⟩, rest), start =>
+      ⟨merkleSlot_perfectlyComplete start d code code.injective,
+        perfectlyComplete_merkle Y tail rest (start + 1)⟩
 
 end BCS
 

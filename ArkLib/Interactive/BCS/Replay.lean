@@ -6,6 +6,7 @@ Authors: Alexander Hicks
 module
 
 public import ArkLib.Interactive.BCS.Transform
+public import VCVio.OracleComp.QueryTracking.RandomOracle.CachePartial
 
 /-!
 # Replay and query bounds for the interactive BCS transform
@@ -24,14 +25,18 @@ The two replay directions hold for any program over a query interface whose answ
   gives the same result, including on adaptive reads (`simulateQ_eq_of_simulateQ_eq_some`).
   Soundness uses this direction.
 
+For an arbitrary transcript, `isTotalQueryBound_verify_maxOpeningsCost` charges the full
+length of every slot. On an honest run the tighter `readsCost` charges only the distinct
+positions read by the source decision.
+
 ## Main statements
 
 * `BCS.replay_honestOpenings`: with the honest terminal message for the decision's logged reads,
   the replay returns `some` of the source decision `OracleVerifier.verifyWith`.
 * `BCS.verifyWith_eq_of_replay_eq_some`: if the replay on a terminal message returns `some r`,
   the source decision returns `r` on every oracle data that agrees with the opened answers.
-* `BCS.checkOpenings_honestOpenings`: honest openings pass every check, for every list of reads,
-  under every fixed hash function at which the commitments are honest.
+* `BCS.evalWithAnswerFn_checkOpenings_honestOpenings`: honest openings pass every check
+  for any list of reads under a fixed hash function at which the commitments are honest.
 * `BCS.verify_honest`: under a fixed hash function, the compiled verifier on an honest transcript
   returns the source decision.
 * `BCS.isTotalQueryBound_verify`: the compiled verifier makes at most `openingsCost` hash queries,
@@ -63,18 +68,9 @@ function `f` that extends `g` runs `oa` to `r`. The program may choose each quer
 answers. -/
 theorem simulateQ_eq_of_simulateQ_eq_some (g : QueryImpl E Option) (f : QueryImpl E Id)
     (hfg : ∀ q u, g q = some u → f q = u) (oa : OracleComp E α) :
-    ∀ r, simulateQ g oa = some r → (simulateQ f oa : Id α) = r := by
-  induction oa using OracleComp.inductionOn with
-  | pure x => intro r h; exact Option.some.inj h
-  | query_bind t k ih =>
-      intro r h
-      simp only [simulateQ_bind, simulateQ_spec_query, Option.bind_eq_bind,
-        Option.bind_eq_some_iff] at h
-      obtain ⟨u, hu, hk⟩ := h
-      simp only [simulateQ_bind, simulateQ_spec_query]
-      change (simulateQ f (k (f t)) : Id α) = r
-      rw [hfg t u hu]
-      exact ih u r hk
+    ∀ r, simulateQ g oa = some r → (simulateQ f oa : Id α) = r := fun _ h =>
+  QueryCache.evalWithAnswerFn_eq_of_agreesWithFn (cache := QueryCache.ofFn fun q => g q)
+    (fun q u hq => hfg q u hq) oa h
 
 /-- If the partial answers `g` agree with the total answers `f` on every query of the run of `oa`
 under `f`, then `g` replays `oa` to the result of that run. -/
@@ -159,7 +155,8 @@ def Honest (H : X → Y) : (s : Schedule) → (B : Schemes X Y s) →
 
 /-- Honest openings pass every check under the hash function `H`, for every list of reads, when
 every scheme is perfectly complete and the commitments are honest under `H`. -/
-theorem checkOpenings_honestOpenings (H : X → Y) : (s : Schedule) → (B : Schemes X Y s) →
+theorem evalWithAnswerFn_checkOpenings_honestOpenings (H : X → Y) :
+    (s : Schedule) → (B : Schemes X Y s) →
     Schemes.PerfectlyComplete s B →
     (v : ViewTranscript s.toOracle) → (d : (oracleMessageBundle s.toOracle v.path).Data) →
     (cm : Commitments s B) → (td : Trapdoors s B) → Honest H s B v d cm td →
@@ -168,16 +165,16 @@ theorem checkOpenings_honestOpenings (H : X → Y) : (s : Schedule) → (B : Sch
       true
   | .done, _, _, _, _, _, _, _, _ => rfl
   | .message _ tail, B, hB, ⟨_, v⟩, d, cm, td, h, qs =>
-      checkOpenings_honestOpenings H tail B hB v d cm td h qs
+      evalWithAnswerFn_checkOpenings_honestOpenings H tail B hB v d cm td h qs
   | .oracle _ _ tail, B, hB, ⟨_, v⟩, d, cm, td, h, qs => by
       have h1 := hB.1 H d.1 (slotReads qs) _ h.1
-      have h2 := checkOpenings_honestOpenings H tail B.2 hB.2 v d.2 cm.2 td.2 h.2
+      have h2 := evalWithAnswerFn_checkOpenings_honestOpenings H tail B.2 hB.2 v d.2 cm.2 td.2 h.2
         (qs.filterMap Sum.getRight?)
       simp only [checkOpenings, honestOpenings, evalWithAnswerFn_bind, evalWithAnswerFn_pure]
       rw [Bool.and_eq_true]
       exact ⟨h1, h2⟩
   | .challenge _ tail, B, hB, ⟨_, v⟩, d, cm, td, h, qs =>
-      checkOpenings_honestOpenings H tail B hB v d cm td h qs
+      evalWithAnswerFn_checkOpenings_honestOpenings H tail B hB v d cm td h qs
 
 /-! ### Replay of the source decision -/
 
@@ -227,7 +224,7 @@ theorem verifyWith_eq_of_replay_eq_some (s : Schedule) (B : Schemes X Y s)
 
 /-- The compiled verifier under the fixed hash function `H`: the conjunction of the batch checks,
 then the replay. -/
-theorem verify_eval (H : X → Y) (s : Schedule) (B : Schemes X Y s)
+theorem evalWithAnswerFn_verify (H : X → Y) (s : Schedule) (B : Schemes X Y s)
     (V : OracleVerifier s.toOracle StmtIn StmtOut inputOracles .empty)
     (stmt : StmtIn × inputOracles.Data) (tr : Transcript (targetProtocol s B))
     (v : ViewTranscript s.toOracle) (cm : Commitments s B) (t : Openings s B)
@@ -253,8 +250,9 @@ theorem verify_honest (H : X → Y) (s : Schedule) (B : Schemes X Y s)
         (joinTranscript s B (toView s.toOracle tr) cm
           (honestTerminal s B V stmt.1 stmt.2 tr td))).run =
       V.verifyWith stmt.1 (toView s.toOracle tr) (stmt.2, viewMessages s.toOracle tr) := by
-  rw [verify_eval H s B V stmt _ _ cm _ (splitTranscript_joinTranscript s B _ cm _),
-    honestTerminal, checkOpenings_honestOpenings H s B hB _ _ cm td hH, ite_eq_left rfl]
+  rw [evalWithAnswerFn_verify H s B V stmt _ _ cm _ (splitTranscript_joinTranscript s B _ cm _),
+    honestTerminal, evalWithAnswerFn_checkOpenings_honestOpenings H s B hB _ _ cm td hH,
+    ite_eq_left rfl]
   exact congrArg Option.join (replay_honestOpenings s B V stmt.1 stmt.2 _ _ td)
 
 end Transform
@@ -289,6 +287,34 @@ theorem isTotalQueryBound_verify {StmtIn StmtOut : Type} {inputOracles : OracleB
       (replay s B V stmt.1 stmt.2 (splitTranscript s B tr).1
         (splitTranscript s B tr).2.2).join else none) 0 _ _
   simpa only [verifier, OptionT.run_mk, Nat.add_zero] using h
+
+/-- A uniform budget for `checkOpenings`. Charge each slot for opening the entire vector,
+including any positions that the source decision never reads. -/
+def maxOpeningsCost : (s : Schedule) → Schemes X Y s → ℕ
+  | .done, _ => 0
+  | .message _ tail, B => maxOpeningsCost tail B
+  | .oracle len _ tail, B => B.1.checkCost len + maxOpeningsCost tail B.2
+  | .challenge _ tail, B => maxOpeningsCost tail B
+
+/-- The budget of every terminal message is at most `maxOpeningsCost`. -/
+theorem openingsCost_le_maxOpeningsCost : (s : Schedule) → (B : Schemes X Y s) →
+    (t : Openings s B) → openingsCost s B t ≤ maxOpeningsCost s B
+  | .done, _, _ => le_rfl
+  | .message _ tail, B, t => openingsCost_le_maxOpeningsCost tail B t
+  | .oracle len _ tail, B, t => by
+      refine Nat.add_le_add (B.1.checkCost_mono ?_)
+        (openingsCost_le_maxOpeningsCost tail B.2 t.2)
+      simpa using Finset.card_le_univ t.1.1.dom
+  | .challenge _ tail, B, t => openingsCost_le_maxOpeningsCost tail B t
+
+/-- The compiled verifier makes at most `maxOpeningsCost` hash queries on every transcript. -/
+theorem isTotalQueryBound_verify_maxOpeningsCost {StmtIn StmtOut : Type}
+    {inputOracles : OracleBundle} (s : Schedule) (B : Schemes X Y s)
+    (V : OracleVerifier s.toOracle StmtIn StmtOut inputOracles .empty)
+    (stmt : StmtIn × inputOracles.Data) (tr : Transcript (targetProtocol s B)) :
+    IsTotalQueryBound ((verifier s B V).verify stmt tr).run (maxOpeningsCost s B) :=
+  (isTotalQueryBound_verify s B V stmt tr).mono
+    (openingsCost_le_maxOpeningsCost s B (splitTranscript s B tr).2.2)
 
 /-- On the honest terminal message, the hash query budget `openingsCost` is `readsCost`: in each
 slot, the check cost at the number of distinct positions read. -/
