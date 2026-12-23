@@ -82,8 +82,10 @@ preserves the completeness error.
 
 * [Chiesa, A. and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024],
   Version 1.2, Construction 24.1.1 (interactive BCS).
-* [Chiesa, Di, Hu and Zheng, *How to Prove Post-Quantum Security for Succinct Non-Interactive
-  Reductions*, ePrint 2025/2166](https://eprint.iacr.org/2025/2166), §3.5 (vector commitments).
+* VCVio, `VCVio.CryptoFoundations.VectorCommitment.Basic`, for the one-oracle model and the
+  `DetVectorCommitment` interface.
+
+Parts of this file were produced with Claude (Anthropic).
 -/
 
 @[expose] public section

@@ -19,8 +19,9 @@ input. Each slot has a tag. A leaf query `HashQuery.leaf tag (code a)` hashes th
 slot, encoded in the common leaf type `L` by an injective `code`. A node query
 `HashQuery.node tag l r` hashes two child digests. Leaf and node queries never coincide, and
 queries of slots with different tags never coincide (`slotEncoding_leaf_ne_node`,
-`slotEncoding_leaf_ne_leaf`, `slotEncoding_node_ne_node`). So an opening of one slot does not
-check against the root of a slot with another tag, even when the two slots hold equal data.
+`slotEncoding_leaf_ne_leaf`, `slotEncoding_node_ne_node`). The caller chooses the tags and must
+assign distinct tags to obtain this separation across slots. Distinct inputs may yield equal
+digests. These lemmas alone give no guarantee that a copied opening will fail verification.
 
 The tree hashes its leaves: a leaf digest is the hash of the tagged entry, not the entry itself.
 
@@ -42,6 +43,8 @@ code hcode) d` (`merkleSlot_vc`).
 * `BCS.merkleSlot_perfectlyComplete`: a Merkle slot is perfectly complete.
 * `BCS.isTotalQueryBound_merkleSlot_check`: a Merkle check makes at most `d + 1` hash queries per
   checked position: one leaf query and `d` node queries.
+
+Parts of this file were produced with Claude (Anthropic).
 -/
 
 @[expose] public section

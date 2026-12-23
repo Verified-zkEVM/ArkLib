@@ -38,6 +38,8 @@ The two replay directions hold for any program over a query interface whose answ
   the sum over the slots of the check cost at the number of answered positions.
 * `BCS.openingsCost_honestOpenings`: on the honest terminal message, that budget is the sum of
   the check costs at the numbers of distinct positions read (`readsCost`).
+
+Parts of this file were produced with Claude (Anthropic).
 -/
 
 @[expose] public section

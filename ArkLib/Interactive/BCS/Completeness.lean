@@ -39,6 +39,8 @@ source probability.
 The source completeness notion has no ambient oracle, so its world is `.fresh` challenges only.
 The output relation of the source is stated on `OracleVerifier.Output StmtOut .empty`, whose
 output oracle data is `Unit`; the hypothesis forgets it.
+
+Parts of this file were produced with Claude (Anthropic).
 -/
 
 @[expose] public section

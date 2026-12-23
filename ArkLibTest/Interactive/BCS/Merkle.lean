@@ -34,6 +34,8 @@ The checks are:
 * In a second protocol, two slots of equal length and alphabet hold equal data. Copying the batch
   of the first slot into the second is rejected when the slots have different tags, and accepted
   when they share a tag.
+
+Parts of this file were produced with Claude (Anthropic).
 -/
 
 open OracleComp OracleSpec MerkleTreeHashing Interactive Interaction
