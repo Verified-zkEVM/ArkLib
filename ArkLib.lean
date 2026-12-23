@@ -1589,6 +1589,7 @@ public import ArkLib.ProofSystem.Zook.Shared.Bounds
 public import ArkLib.ProofSystem.Zook.Shared.ClaimPoly
 public import ArkLib.ProofSystem.Zook.Shared.CodeSwitch
 public import ArkLib.ProofSystem.Zook.Shared.CodeSwitchBounds
+public import ArkLib.ProofSystem.Zook.Shared.CompPoly
 public import ArkLib.ProofSystem.Zook.Shared.Fold
 public import ArkLib.ProofSystem.Zook.Shared.HonestRound
 public import ArkLib.ProofSystem.Zook.Shared.Mask
