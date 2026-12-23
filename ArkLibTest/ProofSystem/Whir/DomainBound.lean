@@ -15,6 +15,9 @@ import ArkLib.ProofSystem.Whir.Spec.Legacy.Reduction
 2. The next word of a code switch may be on a domain other than that of the input word: here the
    input word is on a domain of size `2^2` and the next word is on a domain of size `2^3`.
 3. The domains `Lᵢ₊₁ = Lᵢ^(2^kᵢ)` are one family.
+
+The scripts of the interaction model compute on CompPoly carriers, so the examples on them are
+not `noncomputable`.
 -/
 
 open Whir.Spec Interactive.Choreo
@@ -25,17 +28,17 @@ example (params : FoldingParams 1) (domains : Domains F params) :
     domains.log_order 0 ≠ 0 :=
   fun h ↦ absurd (h ▸ domains.numVarsRec_le 0 : (1 : ℕ) ≤ 0) (by decide)
 
-noncomputable example {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
+example {degZ degX : ℕ} [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain 2 F) (domain' : Domain.SmoothCosetFftDomain 3 F)
     (t : ℕ) :
     OracleScript
-      (Statement F 1 degZ degX) (wordSlot F 2).bundle
-      (SumcheckStatement F 1 degZ degX 0) (wordSlot F 3).bundle
+      (CStatement F 1 degZ degX) (wordSlot F 2).bundle
+      (CSumcheckStatement F 1 degZ degX 0) (wordSlot F 3).bundle
       (codeSwitchProtocolSpec F 2 3 t)
-      (Witness F 1) (Witness F 1) :=
+      (CMultilinear F 1) (CMultilinear F 1) :=
   codeSwitch domain domain' t
 
-noncomputable example {num_vars log_order degZ degX : ℕ} [NeZero degZ] [NeZero degX]
+example {num_vars log_order degZ degX : ℕ} [NeZero degZ] [NeZero degX]
     (params : FoldingParams num_vars) (domain : Domain.SmoothCosetFftDomain log_order F)
     (h : num_vars ≤ log_order) :=
   whir (degZ := degZ) (degX := degX) params (Domains.ofSubdomains params domain h)

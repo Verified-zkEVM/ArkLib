@@ -1370,6 +1370,7 @@ public import ArkLib.ProofSystem.Sumcheck.EqFactored
 public import ArkLib.ProofSystem.Sumcheck.FinalEval
 public import ArkLib.ProofSystem.Sumcheck.Impl.IndexedProjection
 public import ArkLib.ProofSystem.Sumcheck.Impl.Representation
+public import ArkLib.ProofSystem.Sumcheck.Impl.SpecAgreement
 public import ArkLib.ProofSystem.Sumcheck.Loop
 public import ArkLib.ProofSystem.Sumcheck.Round
 public import ArkLib.ProofSystem.Sumcheck.Spec.General
@@ -1411,7 +1412,13 @@ public import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
 public import ArkLib.ProofSystem.Whir.OutOfDomainSample
 public import ArkLib.ProofSystem.Whir.PositionSampler
 public import ArkLib.ProofSystem.Whir.ProductEncoding
+public import ArkLib.ProofSystem.Whir.Spec.Interaction.Basic
+public import ArkLib.ProofSystem.Whir.Spec.Interaction.Carrier
+public import ArkLib.ProofSystem.Whir.Spec.Interaction.CarrierHonest
+public import ArkLib.ProofSystem.Whir.Spec.Interaction.CarrierLanguages
 public import ArkLib.ProofSystem.Whir.Spec.Interaction.Completeness
+public import ArkLib.ProofSystem.Whir.Spec.Interaction.Honest
+public import ArkLib.ProofSystem.Whir.Spec.Interaction.Languages
 public import ArkLib.ProofSystem.Whir.Spec.Interaction.Protocol
 public import ArkLib.ProofSystem.Whir.Spec.Interaction.Rounds
 public import ArkLib.ProofSystem.Whir.Spec.Interaction.Soundness

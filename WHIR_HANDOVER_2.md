@@ -9,6 +9,7 @@ before the branch goes to review.
 
 The interaction model is complete. `whir_rbrSoundness` (Theorem 5.2) and `whir_completeness`
 have no `sorry`, and `#print axioms` shows only `propext`, `Classical.choice` and `Quot.sound`.
+The seven scripts are computable `def`s on CompPoly carriers (`Interaction/Carrier.lean`).
 
 Seven `sorry`s remain, all in the legacy model:
 

@@ -51,7 +51,7 @@ abbrev whirProtocolSpec (params : FoldingParams num_vars) (domains : Domains F p
       (params.num_queries params.num_whir_rounds))
 
 /-- A WHIR iteration, from a word on `L` to a word on `L'`. -/
-noncomputable def iteration
+def iteration
     [NeZero degZ] [NeZero degX]
     (domain : Domain.SmoothCosetFftDomain log_order F)
     {log_order' : ℕ}
@@ -60,54 +60,54 @@ noncomputable def iteration
     (t : ℕ)
     (h_domain : num_vars ≤ log_order) :
     OracleScript
-      (SumcheckStatement F num_vars degZ degX 0) (wordSlot F log_order).bundle
-      (SumcheckStatement F (num_vars - k) degZ degX 0) (wordSlot F log_order').bundle
+      (CSumcheckStatement F num_vars degZ degX 0) (wordSlot F log_order).bundle
+      (CSumcheckStatement F (num_vars - k) degZ degX 0) (wordSlot F log_order').bundle
       (iterationProtocolSpec F log_order degZ degX log_order' k t)
-      (Witness F num_vars) (Witness F (num_vars - k)) :=
+      (CMultilinear F num_vars) (CMultilinear F (num_vars - k)) :=
   protocol
     input statement
-    repeat j < k, statement (SumcheckStatement F num_vars degZ degX j)
+    repeat j < k, statement (CSumcheckStatement F num_vars degZ degX j)
       run sumcheckRound j
     run foldOracle domain k h_domain
     run codeSwitch (domain.subdomain k) domain' t
 
 /-- The last WHIR iteration. -/
-noncomputable def lastIteration
+def lastIteration
     (domain : Domain.SmoothCosetFftDomain log_order F)
     (k : Fin (num_vars + 1))
     (t : ℕ)
     (h_domain : num_vars ≤ log_order) :
     OracleScript
-      (SumcheckStatement F num_vars degZ degX 0) (wordSlot F log_order).bundle
+      (CSumcheckStatement F num_vars degZ degX 0) (wordSlot F log_order).bundle
       Unit OracleBundle.empty
       (lastIterationProtocolSpec F log_order degZ degX num_vars k t)
-      (Witness F num_vars) (Witness F (num_vars - k)) :=
+      (CMultilinear F num_vars) (CMultilinear F (num_vars - k)) :=
   protocol
     input statement
-    repeat j < k, statement (SumcheckStatement F num_vars degZ degX j)
+    repeat j < k, statement (CSumcheckStatement F num_vars degZ degX j)
       run sumcheckRound j
     run foldOracle domain k h_domain
     run finalRound (domain.subdomain k) t
 
 /-- WHIR (Construction 5.1 of [ACFY24b]) on the domains `Lᵢ`. -/
-noncomputable def whir
+def whir
     [NeZero degZ] [NeZero degX]
     (params : FoldingParams num_vars)
     (domains : Domains F params) :
     OracleScript
-      (SumcheckStatement F num_vars degZ degX 0) (wordSlot F (domains.log_order 0)).bundle
+      (CSumcheckStatement F num_vars degZ degX 0) (wordSlot F (domains.log_order 0)).bundle
       Unit OracleBundle.empty
       (whirProtocolSpec degZ degX params domains)
-      (Witness F num_vars)
-      (Witness F
+      (CMultilinear F num_vars)
+      (CMultilinear F
         (numVarsRec num_vars params.num_sumcheck_rounds (params.num_whir_rounds + 1))) :=
   protocol
     input statement
     repeat i < params.num_whir_rounds,
         statement
-          (SumcheckStatement F (numVarsRec num_vars params.num_sumcheck_rounds i) degZ degX 0),
+          (CSumcheckStatement F (numVarsRec num_vars params.num_sumcheck_rounds i) degZ degX 0),
         oracles (wordSlot F (domains.log_order i)).bundle,
-        witness (Witness F (numVarsRec num_vars params.num_sumcheck_rounds i)),
+        witness (CMultilinear F (numVarsRec num_vars params.num_sumcheck_rounds i)),
         protocol
           iterationProtocolSpec F (domains.log_order i) degZ degX (domains.log_order (i + 1))
             (params.num_sumcheck_rounds i) (params.num_queries i)
