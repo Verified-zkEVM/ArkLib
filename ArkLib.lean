@@ -1573,6 +1573,8 @@ public import ArkLib.ProofSystem.Zook.Interaction.Base
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitch
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitchSoundness
 public import ArkLib.ProofSystem.Zook.Interaction.Completeness
+public import ArkLib.ProofSystem.Zook.Interaction.Knowledge
+public import ArkLib.ProofSystem.Zook.Interaction.KnowledgeGlue
 public import ArkLib.ProofSystem.Zook.Interaction.Protocol
 public import ArkLib.ProofSystem.Zook.Interaction.Stage
 public import ArkLib.ProofSystem.Zook.Interaction.Sumcheck
