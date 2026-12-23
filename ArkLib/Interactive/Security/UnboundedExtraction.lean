@@ -13,19 +13,23 @@ public import ArkLib.Interactive.Security.Soundness
 
 Non-adaptive knowledge soundness (`Verifier.nonAdaptiveKnowledgeSoundness`) asks for some
 straight-line extractor. Its interface assigns every extractor cost `0`, and the extractor may be
-noncomputable. This file shows what the notion then says: it is equivalent to *relation
-soundness*, the bound on the probability that the verifier accepts an input without a witness
-while the prover's output witness is valid.
+noncomputable. This file shows that the existence of such an extractor is equivalent to *relation
+soundness* with the same error. Relation soundness bounds the probability that the verifier accepts
+an input without a witness while the witness decoded from the prover's output is valid for the
+verifier's output statement.
 
 The extractor `Extractor.StraightLine.choose` ignores the run. It returns some witness for every
 statement that has one, by classical choice, and fails otherwise. On a statement with a witness it
 never fails. On a statement without a witness, its bad event is the event that the run is valid.
 
-Knowledge soundness therefore says something about extraction only for a named extractor with a
-cost bound. The measured notion `Verifier.nonAdaptiveKnowledgeSoundnessWithResources` names both,
-but it does not by itself establish efficient extraction. Relation soundness also gives that
-notion at budget `0`, for `Extractor.StraightLine.choose` and a program without operations
-(`ArkLibTest/Interactive/Security/UnboundedExtraction.lean`).
+The equivalence concerns the existential quantifier over extractors. A theorem for a named
+extractor (`Verifier.nonAdaptiveKnowledgeSoundnessWith`) still constrains what that extractor
+returns, without any cost bound. Efficiency is a separate matter: it needs an account of the
+computation that the named extractor performs. The measured notion
+`Verifier.nonAdaptiveKnowledgeSoundnessWithResources` names an extractor and a program, but it does
+not by itself establish efficient extraction. Relation soundness also gives that notion at budget
+`0`, for `Extractor.StraightLine.choose` and a program without operations.
+`ArkLibTest/Interactive/Security/UnboundedExtraction.lean` checks these points.
 
 ## Main definitions
 
@@ -41,11 +45,16 @@ notion at budget `0`, for `Extractor.StraightLine.choose` and a program without 
   gives relation soundness.
 * `Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness` and
   `OracleVerifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness`: the equivalence.
+* `Verifier.nonAdaptiveTranscriptOnly_knowledgeSoundness_iff_relationSoundness`: the same for
+  extractors that do not receive the query logs.
 
 ## Implementation notes
 
-The equivalence covers the non-adaptive straight-line interface. It does not cover the
-transcript-only, state-restoration or non-interactive interfaces.
+The equivalence covers the non-adaptive straight-line and transcript-only interfaces. It does not
+cover the state-restoration or non-interactive interfaces. The oracle form states relation
+soundness for the plain verifier `V.toPlain`.
+
+Parts of this file were produced with Claude Code (Anthropic).
 -/
 
 @[expose] public section
@@ -161,9 +170,10 @@ theorem Verifier.nonAdaptiveKnowledgeSoundnessWith_choose_of_relationSoundness
     rintro ⟨obs, extracted⟩ ⟨hvalid, -⟩
     exact ⟨hstmt, hvalid⟩
 
-/-- **Knowledge soundness without extractor cost is relation soundness.** With no bound on the
-extractor, non-adaptive straight-line knowledge soundness is equivalent to relation soundness with
-the same error. -/
+/-- **Knowledge soundness without extractor cost is relation soundness.** Some straight-line
+extractor, with no bound on its cost, makes `V` non-adaptively knowledge sound with error `ε` if and
+only if `V` has relation soundness with error `ε`. This does not hold for an arbitrary fixed
+extractor. -/
 theorem Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness :
     V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε embedding lawful
         injective ↔
@@ -173,10 +183,23 @@ theorem Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness :
     ⟨_, V.nonAdaptiveKnowledgeSoundnessWith_choose_of_relationSoundness oracle D embedding lawful
       injective h⟩⟩
 
+/-- `Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness` for transcript-only extractors:
+the classical choice extractor ignores the query logs. -/
+theorem Verifier.nonAdaptiveTranscriptOnly_knowledgeSoundness_iff_relationSoundness :
+    AdversaryModel.knowledgeSoundness _ inputRelation outputRelation (fun _ => D.judgement)
+        (nonAdaptiveTranscriptOnly WitIn V oracle D embedding lawful injective) ε ↔
+      (V.nonAdaptiveModel (ProverOut := ProverOut) oracle embedding lawful
+        injective).relationSoundness inputRelation outputRelation (fun _ => D.judgement) ε :=
+  ⟨fun ⟨_, h⟩ => AdversaryModel.relationSoundness_of_knowledgeSoundnessWith h, fun h =>
+    ⟨fun stmt _ _ => OptionT.mk (pure (inputRelation.chooseWitness stmt)),
+      V.nonAdaptiveKnowledgeSoundnessWith_choose_of_relationSoundness oracle D embedding lawful
+        injective h⟩⟩
+
 end Plain
 
-/-- For an oracle verifier, non-adaptive straight-line knowledge soundness without a bound on the
-extractor is equivalent to relation soundness of its plain verifier with the same error. -/
+/-- For an oracle verifier, non-adaptive knowledge soundness for some straight-line extractor, with
+no bound on its cost, is equivalent to relation soundness of its plain verifier with the same
+error. -/
 theorem OracleVerifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness
     {protocol : OracleProtocolSpec} {StmtIn WitIn StmtOut DecodedWit : Type}
     {inputOracles outputOracles : OracleBundle}

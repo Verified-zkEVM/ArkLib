@@ -541,7 +541,8 @@ ring switching, Hachi and others) use this layer; their status is on the public
   `Verifier.knowledgeSoundness_iff_relationSoundness` through the classical selector
   `Extractor.Straightline.choose` (#1364). In the interaction layer,
   `Interactive/Security/UnboundedExtraction.lean` proves the same for the non-adaptive
-  straight-line interface, for plain and oracle verifiers. `Security/Resources.lean` adds
+  straight-line interface, for plain and oracle verifiers, and for transcript-only extractors of
+  plain verifiers. `Security/Resources.lean` adds
   `Verifier.knowledgeSoundnessWithResources`, and FRI's
   `knowledgeSoundnessWithResources_extract` certifies operation counts for its named extractor
   (#1370).
