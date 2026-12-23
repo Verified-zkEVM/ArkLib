@@ -1,0 +1,138 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
+-/
+module
+
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Compiler
+public import ArkLib.Interactive.NonInteractive.ZeroKnowledge
+public import VCVio.OracleComp.Constructions.RandomPermutation.Conditioning
+
+/-!
+# Programmable duplex-sponge world
+
+The ideal world samples one hash function and one permutation. Installing a finite list of
+forward edges changes the permutation by swaps; inverse answers are then derived from the
+updated permutation. The world is the one used by adaptive NARG zero-knowledge games.
+-/
+
+@[expose] public section
+
+namespace Interactive.DuplexSponge
+
+open OracleComp OracleSpec
+
+/-- The finite forward edges supplied by a duplex-sponge simulator. -/
+abbrev PermutationProgram (U : Type) [SpongeUnit U] [SpongeSize U] :=
+  List (CanonicalSpongeState U × CanonicalSpongeState U)
+
+/-- Install a forward-edge program while retaining the sampled hash function.
+Under `PermutationConditioning.FreshProgram trace program`, installing the program in a uniform
+extension of `trace` gives a uniform extension of `trace ++ program`. The sources are distinct
+and fresh among exposed inputs. The targets are distinct and fresh among exposed outputs. -/
+def programmedRealization {StmtIn U : Type} [SpongeUnit U] [SpongeSize U] [DecidableEq U]
+    (realization : DuplexSpongeOracleFamily StmtIn U) (program : PermutationProgram U) :
+    DuplexSpongeOracleFamily StmtIn U :=
+  (realization.1, PermutationConditioning.install realization.2 program)
+
+/-- The sponge cursor after a positive-length programmed squeeze. -/
+def squeezePosAfterPositive {U : Type} [SpongeSize U] (len : Nat) (_hlen : 0 < len) :
+    Fin (SpongeSize.R U + 1) :=
+  ⟨(len - 1) % SpongeSize.R U + 1, by
+    have hmod := Nat.mod_lt (len - 1) (SpongeSize.R_pos U)
+    omega⟩
+
+/-- One programmed challenge consists of its final sponge state and forward edges. -/
+structure ProgramBlocksOutput (U : Type) [SpongeUnit U] [SpongeSize U] where
+  sponge : CanonicalDuplexSponge U
+  program : PermutationProgram U
+
+/-- Finish a programmed squeeze from the chronological list of full permutation replies. -/
+def finishProgram {U : Type} [SpongeUnit U] [SpongeSize U] (sponge : CanonicalDuplexSponge U)
+    (len : Nat) (states : List (CanonicalSpongeState U)) : ProgramBlocksOutput U where
+  sponge := if hlen : len = 0 then sponge else
+    { state := states.getLastD sponge.state
+      absorbPos := 0
+      squeezePos := squeezePosAfterPositive len (Nat.pos_of_ne_zero hlen) }
+  program := List.zip (sponge.state :: states) states
+
+/-- Construct the permutation edges after rate blocks and capacity segments have been sampled. -/
+def programBlocksFromSamples {U : Type} [SpongeUnit U] [SpongeSize U] {m len : Nat}
+    (sponge : CanonicalDuplexSponge U)
+    (rateBlocks : Vector (Vector U (SpongeSize.R U)) m)
+    (capacities : Vector (Vector U (SpongeSize.C U)) m) : ProgramBlocksOutput U :=
+  let states : Vector (CanonicalSpongeState U) m :=
+    Vector.ofFn fun j =>
+      (Vector.append (rateBlocks.get j) (capacities.get j)).cast
+        (by simp [SpongeSize.R_plus_C_eq_N])
+  finishProgram sponge len states.toList
+
+/-- Sample rate blocks for a programmed challenge, padding only the final partial block. -/
+def rateBlocksFromUnits {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [Nonempty U] :
+    (m : Nat) → List U →
+      ProbComp {blocks : List (Vector U (SpongeSize.R U)) // blocks.length = m}
+  | 0, _ => pure ⟨[], rfl⟩
+  | m + 1, units => do
+      let headUnits := units.take (SpongeSize.R U)
+      let restUnits := units.drop (SpongeSize.R U)
+      let block ←
+        if hFull : headUnits.length = SpongeSize.R U then
+          pure <| Vector.ofFn fun j => headUnits.get ⟨j.1, by rw [hFull]; exact j.2⟩
+        else do
+          let padLen := SpongeSize.R U - headUnits.length
+          let _ : SampleableType U := FinEnum.SampleableType U
+          let pad ← SampleableType.vector U padLen
+          let blockList := headUnits ++ pad.toList
+          have hTake : headUnits.length ≤ SpongeSize.R U :=
+            List.length_take_le (SpongeSize.R U) units
+          have hLen : blockList.length = SpongeSize.R U := by
+            simp [blockList, padLen, Nat.add_sub_of_le hTake]
+          pure <| Vector.ofFn fun j => blockList.get ⟨j.1, by rw [hLen]; exact j.2⟩
+      let ⟨tail, hTail⟩ ← rateBlocksFromUnits m restUnits
+      pure ⟨block :: tail, by simp [hTail]⟩
+
+/-- Executable block programming with independent uniform capacity segments.
+
+For `len > 0`, the construction assumes `sponge.squeezePos = Fin.last (SpongeSize.R U)`.
+Each block then begins with a fresh permutation call. The sampler fills the unused part of
+the final block uniformly. A squeeze reads any buffered rate units before its first
+call. In that case the programmed edges can disagree with the squeeze. -/
+def programBlocks {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [Nonempty U]
+    (len : Nat) (sponge : CanonicalDuplexSponge U) (encoded : Vector U len) :
+    ProbComp (ProgramBlocksOutput U) := do
+  let m := Nat.ceil ((len : ℚ) / SpongeSize.R U)
+  let ⟨blocks, hBlocks⟩ ← rateBlocksFromUnits m encoded.toList
+  let rateBlocks : Vector (Vector U (SpongeSize.R U)) m :=
+    ⟨blocks.toArray, by simpa using hBlocks⟩
+  let _ : SampleableType U := FinEnum.SampleableType U
+  let capacities ← SampleableType.vector (Vector U (SpongeSize.C U)) m
+  pure (programBlocksFromSamples (len := len) sponge rateBlocks capacities)
+
+/-- The public hash and permutation oracle in the NARG zero-knowledge game.
+`DuplexSpongeOracleFamily.sample` uses a noncomputable uniform sampler over permutations of the
+whole sponge state space. The simulator `zkSimulator` is executable. Installation uses swaps
+and preserves exposed answers under `PermutationConditioning.FreshProgram`. -/
+noncomputable def idealWorld (StmtIn U : Type) [SpongeUnit U] [SpongeSize U]
+    [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U] :
+    ProgrammableOracle (duplexSpongeOracle StmtIn U) where
+  toStatefulOracle := randomSpongeOracle StmtIn U
+  Program := PermutationProgram U
+  install program realization := some (programmedRealization realization program)
+
+/-- Carry an ambient world through the simulator game without modifying it during programming. -/
+def ambientWorld {ι : Type} {ambient : OracleSpec ι}
+    (world : StatefulOracle unifSpec ambient) : ProgrammableOracle ambient where
+  toStatefulOracle := world
+  Program := Unit
+  install _ state := some state
+
+/-- The game combines the source ambient world with the ideal duplex-sponge world. Noncomputable
+through `idealWorld`. -/
+noncomputable def idealWorldWith {ι StmtIn U : Type} {ambient : OracleSpec ι}
+    [SpongeUnit U] [SpongeSize U] [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U]
+    (world : StatefulOracle unifSpec ambient) :
+    ProgrammableOracle (ambient + duplexSpongeOracle StmtIn U) :=
+  (ambientWorld world).prod (idealWorld StmtIn U)
+
+end Interactive.DuplexSponge
