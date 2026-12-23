@@ -33,6 +33,10 @@ The event comparison uses at most `Q` adversary sponge queries and
 * `prEvent_soundnessProgram_duplexSpongeFiatShamir_le`: the event bound for one adversary.
 * `Verifier.duplexSpongeFiatShamir_soundness`: DSFS soundness from state-restoration soundness of
   the salted verifier.
+* `Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness`,
+  `Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness_uniform`: DSFS soundness from
+  round-by-round soundness of the verifier without the salt, through
+  `srSoundness_prependSaltVerifier`.
 
 ## Differences from [CO25, Theorem 6.1]
 
@@ -190,5 +194,61 @@ theorem Verifier.duplexSpongeFiatShamir_soundness
     (add_le_add_left (add_le_add_left (add_le_add_left hCanon _) _) _)
   rw [← NARG.Verifier.soundnessProgram_failureMass] at hDSFS
   exact hDSFS
+
+/-- **DSFS soundness from round-by-round soundness.** If `V` is round-by-round sound with node
+errors `ε` in `world`, the first term of `Verifier.duplexSpongeFiatShamir_soundness` is the
+state-restoration error `Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles _ path, ε c`
+of `V` on the protocol without the salt. The samplers of the salted protocol are those of
+`sampleableSaltedProtocol`. -/
+theorem Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness
+    (schedule : StaticProtocol)
+    [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
+    (sc : StaticCodec U schedule)
+    (haligned : sc.ChallengesAligned)
+    (bias : Codec.PositionBias schedule (StaticCodec.toCodec schedule sc)) (δ : Nat)
+    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
+    (ambientCounts : ι → Prop) [DecidablePred ambientCounts]
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut) (Q : ℕ)
+    {ε : ChallengeNode plainRoles schedule.toProtocol → ℝ≥0∞}
+    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε) :
+    (Verifier.duplexSpongeFiatShamir V (StaticCodec.toCodec schedule sc) δ).soundness
+      (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle
+      (publicQueryCountsWith (ι := ι) (StmtIn := StmtIn) (U := U) ambientCounts)
+      inputLanguage outputLanguage Q
+      ((Q * (⨆ c, ε c) +
+          ⨆ path, ∑ c ∈ challengeNodesOn plainRoles schedule.toProtocol path, ε c) +
+        ((Q + sc.verifierQueryCount δ : ℕ) : ℝ≥0∞) ^ 2 / (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U
+         + Q * bias.max + bias.total) := by
+  classical
+  exact Verifier.duplexSpongeFiatShamir_soundness schedule sc haligned bias δ V world ambientCounts
+    inputLanguage outputLanguage Q _ (srSoundness_prependSaltVerifier h fun _ => trivial)
+
+/-- `Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness` with node errors at most `e` and
+at most `k` challenges on each path: the first term is `(Q + k) * e`. -/
+theorem Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness_uniform
+    (schedule : StaticProtocol)
+    [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
+    (sc : StaticCodec U schedule)
+    (haligned : sc.ChallengesAligned)
+    (bias : Codec.PositionBias schedule (StaticCodec.toCodec schedule sc)) (δ : Nat)
+    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
+    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
+    (ambientCounts : ι → Prop) [DecidablePred ambientCounts]
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut) (Q k : ℕ) (e : ℝ≥0∞)
+    {ε : ChallengeNode plainRoles schedule.toProtocol → ℝ≥0∞}
+    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε) (hε : ∀ c, ε c ≤ e)
+    (hcount : ∀ path, (challengeNodesOn plainRoles schedule.toProtocol path).card ≤ k) :
+    (Verifier.duplexSpongeFiatShamir V (StaticCodec.toCodec schedule sc) δ).soundness
+      (idealWorldWith (StmtIn := StmtIn) (U := U) world).toStatefulOracle
+      (publicQueryCountsWith (ι := ι) (StmtIn := StmtIn) (U := U) ambientCounts)
+      inputLanguage outputLanguage Q
+      ((Q + k : ℕ) * e +
+        ((Q + sc.verifierQueryCount δ : ℕ) : ℝ≥0∞) ^ 2 / (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U
+         + Q * bias.max + bias.total) := by
+  classical
+  exact Verifier.duplexSpongeFiatShamir_soundness schedule sc haligned bias δ V world ambientCounts
+    inputLanguage outputLanguage Q _
+    (srSoundness_prependSaltVerifier_uniform h (fun _ => trivial) hε hcount)
 
 end Interactive.DuplexSponge

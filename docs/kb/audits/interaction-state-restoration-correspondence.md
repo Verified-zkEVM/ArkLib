@@ -79,9 +79,13 @@ and the witness interface changed, as the last items record.
 - **Scripted replay** (`run_scriptedProver`, `run_scriptedProver_of_mem_support`,
   `closedVerificationGame_eval_run`). No counterpart. The tree layer does not export a theorem
   that `OracleVerifier.run` on the completed transcript returns the same transcript and verdict.
-- **Salted keys.** No dedicated counterpart. Keys hold no salt of their own. A protocol that
-  sends a salt as a prover message gets salted keys from that message, but no theorem treats a
-  separate prover-chosen salt field per round.
+- **Salted keys.** Keys hold no salt of their own; a salt is a prover message. `p.salt S`
+  (`ArkLib/Interactive/ProtocolSpec/Salt.lean`) inserts a prover-chosen salt before every
+  challenge, and `Verifier.srSoundness_ignoreSalt` and `Verifier.srKnowledgeSoundness_ignoreSalt`
+  bound its game by the round-by-round errors of `p`. The one salt of duplex-sponge Fiat–Shamir,
+  sent before the first move, has the soundness counterpart
+  `DuplexSponge.srSoundness_prependSaltVerifier`. The [Chiesa–Yogev note](../papers/ChiesaYogev2024.md)
+  compares these games with Definition 23.2.1.
 - **Measured extraction**
   (`MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform`, its
   `_withReadOut` form, `extractionProgram`). No state-restoration theorem replaces them: the

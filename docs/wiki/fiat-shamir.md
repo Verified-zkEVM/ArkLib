@@ -347,6 +347,11 @@ counts hash, forward, inverse, and `ambientCounts`-selected ambient queries
 outside this budget.
 The error is `ε + (Q + L)² / |U|^C + Q * bias.max + bias.total`, where
 `L = StaticCodec.verifierQueryCount` bounds the verifier's sponge queries.
+`Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness` derives the
+premise from round-by-round soundness of `V` without the salt
+(`Interactive.DuplexSponge.srSoundness_prependSaltVerifier`). Then `ε` is
+`Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles _ path, ε c`, at most
+`(Q + k) * e` for node errors at most `e` and at most `k` challenges on each path.
 
 The protocol-independent trace index, BackTrack scan, LookAhead scan and pending rate cache live
 in `ArkLib/Security/DuplexSponge/{Trace,Backtrack,Lookahead,RateOnlyCache}.lean`.
@@ -403,9 +408,10 @@ decoys, conflicting predecessors, multi-block squeezing and rate-cache consumpti
 queries.
 
 `ArkLibTest/Interactive/DuplexSpongeFiatShamirSoundness.lean` instantiates both public theorems on a
-byte protocol with one message and one two-byte verifier message (rate `2`). It proves the
-state-restoration premises from their round-by-round counterparts and obtains the error bound
-`3201/32768` at one sponge query in both cases. It also runs the codec, the salted verifier and the
+byte protocol with one message and one two-byte verifier message (rate `2`). `soundness` starts
+from a round-by-round certificate of the verifier without the salt. The knowledge-soundness and
+ambient-query theorems prove the state-restoration premise from a round-by-round certificate of
+the salted verifier. All obtain the error bound `3201/32768` at one sponge query. It also runs the codec, the salted verifier and the
 DSFS verifier. The module docstrings of `DuplexSponge/Soundness.lean` and
 `DuplexSponge/KnowledgeSoundness.lean` and the blueprint remarks
 `rem:dsfs_interaction_soundness_comparison` and

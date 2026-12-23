@@ -237,86 +237,93 @@ private theorem sampleAt_challenge (salt : Vector UInt8 1) (m : UInt8) (h) :
   LawfulFunctor.id_map _
 
 
+/-- The unsalted protocol draws its challenge word uniformly. -/
+private theorem plain_sampleAt_challenge (m : UInt8) (h) :
+    sampleAt plainRoles (challengeQueryImpl plainRoles schedule.toProtocol) (.down m (.root _)) h =
+      ($ᵗ Word : ProbComp Word) :=
+  LawfulFunctor.id_map _
+
+/-- The verifier accepts only transcripts whose message is a square root of the statement or whose
+challenge is zero. -/
+private theorem plain_accepts_of_validAcceptance {σ : Type}
+    {impl : QueryImpl ambient (StateT σ ProbComp)} {x : UInt8}
+    {tr : Transcript schedule.toProtocol} {P : Set Unit}
+    (h : verifier.validAcceptance impl x tr P) :
+    (show UInt8 from tr.1) * (show UInt8 from tr.1) = x ∨ (show Word from tr.2.1) = zeroWord := by
+  rcases tr with ⟨m, c, ⟨⟩⟩
+  simp only [Verifier.validAcceptance, verifier] at h
+  split at h
+  · next hc => exact hc
+  · simp at h
+
 section RoundByRound
 
 variable {σ : Type} (impl : QueryImpl ambient (StateT σ ProbComp))
 
-/-- The statement has a square root before the message; after the message, the message is a
-square root; after the challenge, the message is a square root or the challenge is zero. -/
-private def state : StateFunction plainRoles salted UInt8 inputLanguage
-    (fun stmt tr => saltedVerifier.validAcceptance impl stmt tr
-      (Set.univ : Set Unit)) where
+/-- The round-by-round certificate of the verifier without the salt. The statement has a square
+root before the message; after the message, the message is a square root; after the challenge,
+the message is a square root or the challenge is zero. -/
+private def state : StateFunction plainRoles schedule.toProtocol UInt8 inputLanguage
+    (fun stmt tr => verifier.validAcceptance impl stmt tr (Set.univ : Set Unit)) where
   toFun {_} pathPrefix history x := match pathPrefix, history with
     | .root _, _ => x ∈ inputLanguage
-    | .down _ (.root _), _ => x ∈ inputLanguage
-    | .down _ (.down _ (.root _)), history =>
-      let root : UInt8 := history.2.1.1
+    | .down _ (.root _), history =>
+      let root : UInt8 := history.1.1
       root * root = x
-    | .down _ (.down _ (.down _ _)), history =>
-      let root : UInt8 := history.2.1.1
-      let challenge : Word := history.2.2.1.1
+    | .down _ (.down _ _), history =>
+      let root : UInt8 := history.1.1
+      let challenge : Word := history.2.1.1
       root * root = x ∨ challenge = zeroWord
   emptyTranscript _ h := h
   proverMove pathPrefix history x howner hnot m := by
     cases pathPrefix with
-    | root => exact hnot
+    | root => exact fun h => hnot ⟨m, h⟩
     | down _ tail =>
       cases tail with
-      | root => exact fun h => hnot ⟨m, h⟩
-      | down _ tail =>
-        cases tail with
-        | root => exact nomatch howner
-        | down _ tail => cases tail
+      | root => exact nomatch howner
+      | down _ tail => cases tail
   fullTranscript pathPrefix history x hnot := by
     cases pathPrefix with
     | down _ tail =>
       cases tail with
       | down _ tail =>
-        cases tail with
-        | down _ tail =>
-          cases tail
-          obtain ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨⟩⟩ := history
-          exact fun h => hnot (accepts_of_validAcceptance h)
+        cases tail
+        obtain ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨⟩⟩ := history
+        exact fun h => hnot (plain_accepts_of_validAcceptance h)
 
-/-- The challenge is zero with probability `1/65536`. -/
-private theorem salted_rbrSoundness [Nonempty σ] :
-    saltedVerifier.rbrSoundness impl inputLanguage (Set.univ : Set Unit)
-      (fun _ => 1 / 65536) := by
+/-- The verifier without the salt is round-by-round sound with error `1/65536`: the challenge is
+zero with that probability. -/
+private theorem rbrSoundness [Nonempty σ] :
+    verifier.rbrSoundness impl inputLanguage (Set.univ : Set Unit) (fun _ => 1 / 65536) := by
   refine ⟨state impl, ?_⟩
   intro x _ a next pathPrefix h history
   cases pathPrefix with
   | root => exact nomatch h
   | down _ tail =>
     cases tail with
-    | root => exact nomatch h
-    | down _ tail =>
-      cases tail with
-      | root =>
-        rw [sampleAt_challenge]
-        refine (prEvent_mono _ _ (fun c : Word => c = zeroWord) ?_).trans ?_
-        · rintro c ⟨hbefore, hafter⟩
-          exact hafter.resolve_left hbefore
-        · rw [SampleableType.prEvent_uniformSample_eq_singleton, card_Word]
-          norm_num
-      | down _ tail => cases tail
+    | root =>
+      rw [plain_sampleAt_challenge]
+      refine (prEvent_mono _ _ (fun c : Word => c = zeroWord) ?_).trans ?_
+      · rintro c ⟨hbefore, hafter⟩
+        exact hafter.resolve_left hbefore
+      · rw [SampleableType.prEvent_uniformSample_eq_singleton, card_Word]
+        norm_num
+    | down _ tail => cases tail
 
 end RoundByRound
 
-/-- The salted verifier is state-restoration sound with error `(Q + 1)/65536`. -/
-private theorem salted_srSoundness (world : StatefulOracle unifSpec ambient) (Q : ℕ) :
-    saltedVerifier.srSoundness world fsKeyedCounts inputLanguage Set.univ Q
-      ((Q + 1 : ℕ) * (1 / 65536)) := by
-  obtain ⟨st, _⟩ := OracleComp.support_nonempty world.init
-  let : Nonempty world.State := ⟨st⟩
-  exact Verifier.srSoundness_of_rbrSoundness_uniform (salted_rbrSoundness world.impl)
-    (fun _ => trivial) (fun _ => le_rfl) fun path => by
-      obtain ⟨_, _, _, ⟨⟩⟩ := path
-      exact le_of_eq rfl
+/-- Every path of the protocol meets one challenge. -/
+private theorem card_challengeNodesOn (path : Path schedule.toProtocol) :
+    (challengeNodesOn plainRoles schedule.toProtocol path).card ≤ 1 := by
+  obtain ⟨_, _, ⟨⟩⟩ := path
+  exact le_of_eq rfl
 
 /-! ## Soundness
 
-With one sponge query, the error is `2/65536` for the salted verifier, `(1 + 4)²/256` for a
-capacity collision, and zero for the decoder bias: `3201/32768` in total. -/
+The verifier without the salt is round-by-round sound with error `1/65536`.
+`Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness_uniform` lifts this certificate through
+the salt. With one sponge query, the error is `(1 + 1)/65536` for the salted verifier,
+`(1 + 4)²/256` for a capacity collision, and zero for the decoder bias: `3201/32768` in total. -/
 
 private theorem decode_bijective (node : ChallengeNode plainRoles schedule.toProtocol) :
     Function.Bijective ((StaticCodec.toCodec schedule sc).decode node) :=
@@ -360,8 +367,11 @@ theorem soundness (world : StatefulOracle unifSpec ambient) :
       (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
       (publicQueryCounts (ι := PEmpty) (StmtIn := UInt8) (U := UInt8)) inputLanguage
       Set.univ 1 (3201 / 32768) := by
-  have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) schedule sc aligned bias 1
-    verifier world (fun _ => False) inputLanguage Set.univ 1 _ (salted_srSoundness world 1)
+  obtain ⟨st, _⟩ := OracleComp.support_nonempty world.init
+  let : Nonempty world.State := ⟨st⟩
+  have h := Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness_uniform (StmtIn := UInt8)
+    schedule sc aligned bias 1 verifier world (fun _ => False) inputLanguage Set.univ 1 1
+    (1 / 65536) (rbrSoundness world.impl) (fun _ => le_rfl) card_challengeNodesOn
   rwa [error_eq] at h
 
 /-! ## Knowledge soundness

@@ -1,0 +1,175 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Alexander Hicks
+-/
+module
+
+public import ArkLib.Interactive.Security.Implications.RoundByRound
+public import ArkLib.Interactive.Security.RoundByRound.Insert
+
+/-!
+# Round-by-round soundness after a prepended prover message
+
+The protocol `ProtocolSpec.message X fun _ => p` sends one prover message of type `X` and then
+runs `p`. The rest of the protocol does not depend on the value of the message. If the accepting
+condition ignores that message, round-by-round soundness of `p` transfers to the longer protocol.
+Each challenge node keeps the error of the node of `p` below the message. The state function is
+the language before the message and the state function of `p` after it.
+
+A path of the longer protocol meets the challenges of its path through `p`, so the
+state-restoration error `Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c`
+does not grow.
+
+A challenge node of the longer protocol is determined by the prepended message and its node of
+`p`. The first message therefore separates the challenge keys of a state-restoration game: a
+different message gives a different key at the same node of `p`.
+
+Inserting messages before every challenge (`ArkLib.Interactive.Security.RoundByRound.Insert`)
+does not cover this case, because the prepended message comes before the first move of `p` and
+not before its first challenge.
+
+## Main definitions
+
+* `ChallengeNode.dropMessage`, `ChallengeNode.firstMessage`: the node of `p` and the prepended
+  message of a challenge node of the longer protocol.
+* `StateFunction.prependMessage`: the state function of the longer protocol.
+
+## Main statements
+
+* `rbrSoundness_prependMessage`: round-by-round soundness of `p` gives round-by-round soundness of
+  the longer protocol with the errors `fun c => ε c.dropMessage`.
+* `srError_dropMessage_le`: the state-restoration error of these errors is at most that of `ε`.
+* `ChallengeNode.ext_firstMessage_dropMessage`: a challenge node is determined by its prepended
+  message and its node of `p`.
+-/
+
+@[expose] public section
+
+namespace Interactive
+
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp
+open scoped ENNReal
+
+variable {X : Type} {p : ProtocolSpec}
+
+/-- The challenge node of `p` below the prepended message. -/
+def ChallengeNode.dropMessage :
+    ChallengeNode plainRoles (ProtocolSpec.message X fun _ => p) → ChallengeNode plainRoles p
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨_, n⟩, h⟩ => ⟨n, h⟩
+
+/-- The prepended message on the way to a challenge node. -/
+def ChallengeNode.firstMessage :
+    ChallengeNode plainRoles (ProtocolSpec.message X fun _ => p) → X
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨x, _⟩, _⟩ => x
+
+/-- A challenge node below the prepended message is determined by that message and its node
+of `p`. -/
+theorem ChallengeNode.ext_firstMessage_dropMessage
+    {c₁ c₂ : ChallengeNode plainRoles (ProtocolSpec.message X fun _ => p)}
+    (hx : c₁.firstMessage = c₂.firstMessage) (hn : c₁.dropMessage = c₂.dropMessage) :
+    c₁ = c₂ := by
+  rcases c₁ with ⟨_ | ⟨x₁, n₁⟩, h₁⟩
+  · exact nomatch h₁
+  rcases c₂ with ⟨_ | ⟨x₂, n₂⟩, h₂⟩
+  · exact nomatch h₂
+  cases hx
+  simp only [ChallengeNode.dropMessage] at hn
+  cases hn
+  rfl
+
+/-- The challenge type at a node below the prepended message is the one at its node of `p`. -/
+theorem challengeSpec_dropMessage
+    (c : ChallengeNode plainRoles (ProtocolSpec.message X fun _ => p)) :
+    challengeSpec plainRoles (ProtocolSpec.message X fun _ => p) c =
+      challengeSpec plainRoles p c.dropMessage :=
+  match c with
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨_, _⟩, _⟩ => rfl
+
+/-- Samplers for the challenges below the prepended message, read off those of `p`. -/
+@[instance_reducible]
+def sampleablePrependMessage [inst : ∀ c, SampleableType (challengeSpec plainRoles p c)]
+    (c : ChallengeNode plainRoles (ProtocolSpec.message X fun _ => p)) :
+    SampleableType (challengeSpec plainRoles (ProtocolSpec.message X fun _ => p) c) :=
+  (challengeSpec_dropMessage c) ▸ inst c.dropMessage
+
+section RoundByRound
+
+variable {StmtIn : Type} {language : Set StmtIn} {accepts : StmtIn → Transcript p → Prop}
+
+/-- The state function after a prepended prover message that the accepting condition ignores.
+Before the message it is membership in the language; after it, it is `F` on the rest of the
+transcript. -/
+def StateFunction.prependMessage (F : StateFunction plainRoles p StmtIn language accepts) :
+    StateFunction plainRoles (ProtocolSpec.message X fun _ => p) StmtIn language
+      (fun stmt tr => accepts stmt tr.2) where
+  toFun {_} pathPrefix history stmt := match pathPrefix, history with
+    | .root _, _ => stmt ∈ language
+    | .down _ tail, history => F.toFun tail history.2 stmt
+  emptyTranscript _ h := h
+  proverMove pathPrefix history stmt hs hn x := by
+    cases pathPrefix with
+    | root => exact fun h => hn (F.emptyTranscript stmt h)
+    | down b tail => exact F.proverMove tail history.2 stmt hs hn x
+  fullTranscript pathPrefix history stmt hn := by
+    cases pathPrefix with
+    | down b tail =>
+      obtain ⟨⟨x, rfl⟩, rest⟩ := history
+      exact F.fullTranscript tail rest stmt hn
+
+/-- **Round-by-round soundness survives a prepended prover message.** If the accepting condition
+ignores the message, each challenge node keeps the error of its node of `p`. The samplers of
+both protocols may be any instances. -/
+theorem rbrSoundness_prependMessage
+    [∀ c, SampleableType (challengeSpec plainRoles p c)]
+    [∀ c, SampleableType (challengeSpec plainRoles (ProtocolSpec.message X fun _ => p) c)]
+    {ε : ChallengeNode plainRoles p → ℝ≥0∞}
+    (h : rbrSoundness plainRoles p language accepts ε) :
+    rbrSoundness plainRoles (ProtocolSpec.message X fun _ => p) language
+      (fun stmt tr => accepts stmt tr.2) fun c => ε c.dropMessage := by
+  obtain ⟨F, hF⟩ := h
+  refine ⟨F.prependMessage, fun stmt hstmt a next pathPrefix hr history => ?_⟩
+  cases pathPrefix with
+  | root => exact nomatch hr
+  | down b tail =>
+    let E : Move plainRoles a → Prop := fun x => ¬ F.toFun tail history.2 stmt ∧
+      F.toFun (tail.comp (.down (plainRoles.toFunB a x) (.root _)))
+        (PartialTranscriptAt.snoc plainRoles tail history.2 x) stmt
+    refine le_of_eq_of_le ?_ (hF stmt hstmt a next tail hr history.2)
+    let i₁ : SampleableType (challengeSpec plainRoles (ProtocolSpec.message X fun _ => p)
+      (spineChallenge plainRoles (.down b tail) hr)) := inferInstance
+    let i₂ : SampleableType (challengeSpec plainRoles p (spineChallenge plainRoles tail hr)) :=
+      inferInstance
+    exact (prEvent_map _ _ E).trans ((@prEvent_uniformSample_cast _ _ i₁ i₂ rfl fun x =>
+      E (Eq.mp (congrArg (Move plainRoles) (spineNode_position tail)) x)).trans
+        (prEvent_map _ _ E).symm)
+
+end RoundByRound
+
+/-! ### Error bounds -/
+
+/-- The errors along a path below the prepended message are those along its path through `p`. -/
+theorem sum_challengeNodesOn_dropMessage (ε : ChallengeNode plainRoles p → ℝ≥0∞)
+    (path : Path (ProtocolSpec.message X fun _ => p)) :
+    ∑ c ∈ challengeNodesOn plainRoles (ProtocolSpec.message X fun _ => p) path, ε c.dropMessage =
+      ∑ c ∈ challengeNodesOn plainRoles p path.2, ε c :=
+  sum_challengeNodesOn_sender (roles := plainRoles) (a := PlainPos.message X)
+    (next := fun _ => p) rfl (fun c => ε c.dropMessage) path.1 path.2
+
+/-- The state-restoration error of the errors `fun c => ε c.dropMessage` is at most that of `ε`
+on `p`. -/
+theorem srError_dropMessage_le (Q : ℕ) (ε : ChallengeNode plainRoles p → ℝ≥0∞) :
+    Q * (⨆ c : ChallengeNode plainRoles (ProtocolSpec.message X fun _ => p), ε c.dropMessage) +
+        ⨆ path, ∑ c ∈ challengeNodesOn plainRoles (ProtocolSpec.message X fun _ => p) path,
+          ε c.dropMessage ≤
+      Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c := by
+  gcongr
+  · exact iSup_le fun c => le_iSup ε c.dropMessage
+  · refine iSup_le fun path => ?_
+    rw [sum_challengeNodesOn_dropMessage]
+    exact le_iSup (fun path => ∑ c ∈ challengeNodesOn plainRoles p path, ε c) path.2
+
+end Interactive
