@@ -96,12 +96,13 @@ home_page/            site assets and assembled website root
   [interaction-layer DSFS compiler](fiat-shamir.md#interaction-layer-duplex-sponge-compiler).
   The zero-knowledge simulator lives in `Simulator.lean` and `Programming.lean`, with the
   hybrid proofs under `ZeroKnowledge/`. The public theorems are in `ZeroKnowledge.lean`.
-  Their branchwise round and decoder conditions live in `Nondegeneracy.lean` and
-  `DecoderBias.lean`. The auxiliary soundness hybrids and protocol-dependent DSFS query
-  and trace transformations live in `Soundness/`. `StaticCodec.lean` describes the fixed
-  schedules used by the soundness analysis. `SaltedVerifier.lean` prepends the salt to
-  the source verifier. `Soundness.lean` and `KnowledgeSoundness.lean` state the adaptive
-  guarantees for static codecs. `KeyLemma.lean` contains the joint logged hybrid comparison.
+  Their branchwise decoder conditions live in `DecoderBias.lean`, and the optional
+  alignment conditions live in `Nondegeneracy.lean`. The auxiliary soundness hybrids and
+  protocol-dependent DSFS query and trace transformations live in `Soundness/`.
+  `RunSpec.lean` packs each run of verifier messages into one node for the soundness
+  analysis, and `RunSpecBridge.lean` relates the packed and original logs.
+  `SaltedVerifier.lean` prepends the salt to the source verifier. `Soundness.lean` and
+  `KnowledgeSoundness.lean` state the adaptive guarantees for arbitrary protocol trees. `KeyLemma.lean` contains the joint logged hybrid comparison.
   Extraction proofs live in `KnowledgeSoundness/`. The first zero-knowledge hybrid uses
   the lazy permutation trace in
   `ArkLib/Security/PermutationProgramming/PermutationTrace.lean` (built on `Conditioning.lean`).

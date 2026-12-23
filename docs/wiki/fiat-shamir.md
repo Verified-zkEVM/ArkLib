@@ -306,9 +306,10 @@ packages the single `Q`-independent simulator as `NARG.zeroKnowledge` (matching
 [CO25, Definition 7.4]). The theorem uses a stateless ambient handler
 (`StatefulOracle.ofStateless ambImpl`, which excludes stateful or programmable random-oracle IOPs
 such as BCS/WHIR/leanVM and multi-proof adaptive signing queries), an honest-verifier simulator, a
-uniform salt, and uniform decoder preimages. The codec must satisfy `NondegenerateRounds` along
-every branch and give a `Codec.PathBias` allowance for each verifier-message position reached on
-that branch (which `Codec.PathBias.ofCloseToUniform` constructs from nodewise
+uniform salt, and uniform decoder preimages. Any protocol schedule is allowed, including
+consecutive verifier messages and moves of encoded length zero: the simulator keeps an open rate
+buffer (`SpongeBuffer`) shared across such moves. The codec must give a `Codec.PathBias`
+allowance for each verifier-message position reached on every branch (which `Codec.PathBias.ofCloseToUniform` constructs from nodewise
 `Deserialize.CloseToUniform` L1 bounds by halving to total variation). The total error adds the
 honest-verifier error and the total decoder bias to the first-hybrid bound capped at one.
 
@@ -335,18 +336,22 @@ failure of the source simulator.
 `DuplexSponge/Soundness.lean`, is adapted from [CO25, Theorem 6.1].
 `Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith` and its `_of_sr`
 corollary, in `DuplexSponge/KnowledgeSoundness.lean`, are adapted from the straight-line case of
-[CO25, Theorem 6.2] (with no extractor running-time bound). Knowledge soundness also needs every
-verifier message to have positive encoded length. The proof uses a static codec
-(`Interactive.DuplexSponge.StaticCodec`) with rate-aligned verifier messages and a per-position
-decoder bias. The compiler itself takes a general protocol tree. The premise concerns the salted
+[CO25, Theorem 6.2] (with no extractor running-time bound). Both apply to every protocol tree
+and codec, with no alignment or positive-length condition. `Codec.HasMaxPosRunLen protocol codec k`
+bounds the positive-length verifier messages in a run separated only by zero-length prover
+messages. The proof packs each run into one node (`packCodec`), which is rate-aligned and has
+positive verifier-message lengths, and couples the packed game with the original verifier
+messages sampled lazily. The premise concerns the salted
 verifier `Interactive.DuplexSponge.prependSaltVerifier V δ`, which receives one salt as its first
 message, so the salt enters every verifier-message key. The source state-restoration games allow a
 salt at every round. The salted premise accounts for a prover searching over salts. One budget `Q`
 counts hash, forward, inverse, and `ambientCounts`-selected ambient queries
 (`Interactive.DuplexSponge.publicQueryCountsWith`). Private coins and uncounted ambient queries are
 outside this budget.
-The error is `ε + (Q + L)² / |U|^C + Q * bias.max + bias.total`, where
-`L = StaticCodec.verifierQueryCount` bounds the verifier's sponge queries.
+The premise budget is `max 1 (min R k) * Q` and the error is
+`ε + (Q + L)² / |U|^C + (min R k * Q) * bias.max + bias.total`, where
+`L = verifierQueryBound U δ H` bounds the verifier's sponge queries. The `_of_maxPosRunLen_le_one`
+and `_of_challengesAligned` corollaries recover budget `Q` and bias `Q * bias.max + bias.total`.
 
 The protocol-independent trace index, BackTrack scan, LookAhead scan and pending rate cache live
 in `ArkLib/Security/DuplexSponge/{Trace,Backtrack,Lookahead,RateOnlyCache}.lean`.
@@ -354,8 +359,8 @@ in `ArkLib/Security/DuplexSponge/{Trace,Backtrack,Lookahead,RateOnlyCache}.lean`
 against the interaction tree using `Codec.parse` and `Codec.parse_encode`.
 `Soundness/BacktrackChain.lean` proves recovery of the recorded permutation chain on collision-free
 sampled tables. `BacktrackReplay.lean` proves that replay recovers the salt, prover messages and
-verifier-message key. `StaticCodec.parseSqueezeKey_eq_some_iff` now follows from those algorithms,
-under the existing alignment assumption, and feeds the direct-verifier coupling.
+verifier-message key. `Codec.parseSqueezeKey_eq_some_iff` follows from those algorithms for
+rate-aligned codecs, such as the packed codec, and feeds the direct-verifier coupling.
 
 `Soundness/D2SQuery.lean` implements the rate-only query wrapper. `Soundness/D2SAlgo.lean`
 connects it to a memoized sampler that draws a uniform encoding of each keyed Fiat–Shamir reply.

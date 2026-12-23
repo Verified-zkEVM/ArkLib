@@ -3,17 +3,6 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
 \(\Alphabet\) with \(q=|\Alphabet|\), sponge rate \(\SpongeRate\) and capacity
 \(\SpongeCapacity\), and salt length \(\SaltLength\).
 
-\begin{definition}[Nondegenerate rounds]
-  \label{def:dsfs_interaction_nondegenerate}
-  Along every protocol branch, adjacent moves must belong to different parties and every
-  encoded prover message must have positive length. Either party may send the first or
-  last move. These conditions give a full rate cursor at each positive-length verifier
-  squeeze.
-  \lean{Interactive.DuplexSponge.NondegenerateRounds}
-  \leanok
-  \uses{def:dsfs_interaction_compiler}
-\end{definition}
-
 \begin{definition}[Decoder bias along a path]
   \label{def:dsfs_interaction_decoder_bias}
   One list of allowances \(\DSFSCodecBias{i}\) bounds the decoder bias along every protocol
@@ -31,15 +20,20 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
 \begin{definition}[Zero-knowledge simulator {\cite[adapted from Construction~7.5]{CO25}}]
   \label{def:dsfs_interaction_zk_simulator}
   Run the honest-verifier simulator on the instance. If it returns a view, sample a salt and
-  replay the transcript on its protocol branch. Absorb every encoded prover message. For each
-  verifier message, including a terminal one, check that a positive-length squeeze starts at an
-  exhausted squeeze cursor (returning \texttt{none} otherwise), draw a decoder preimage, and
-  program the forward permutation for its squeeze. Return the salt, the prover path, and the
-  permutation program. The simulated world installs the program before the distinguisher resumes.
-  Installation always succeeds and swaps permutation outputs so the installed map stays a
-  bijection. If the honest-verifier simulator fails or a positive-length squeeze is misaligned,
-  the compiled simulator returns \texttt{none}.
+  replay the transcript on its protocol branch with an open rate buffer of fewer than
+  \(\SpongeRate\) symbols. For each verifier message, draw a decoder preimage and append it to the
+  buffer. Each completed block of \(\SpongeRate\) symbols receives a fresh uniform capacity and
+  programs one forward permutation edge. Before a prover message of positive encoded length, and
+  at the end of the transcript, pad the open buffer with uniform symbols and a uniform capacity
+  and program its edge. Then absorb the prover message. A prover message of length zero leaves
+  the buffer open, so consecutive verifier messages can share a rate block. Return the salt, the
+  prover path, and the permutation program. The simulated world installs the program before the
+  distinguisher resumes. Installation always succeeds and swaps permutation outputs so the
+  installed map stays a bijection. The compiled simulator returns \texttt{none} only if the
+  honest-verifier simulator fails.
   \lean{Interactive.DuplexSponge.ChallengeSampler, Interactive.DuplexSponge.ChallengeSampler.uniform,
+    Interactive.DuplexSponge.SpongeBuffer, Interactive.DuplexSponge.pushBuffer,
+    Interactive.DuplexSponge.flushBuffer,
     Interactive.DuplexSponge.programmedRealization, Interactive.DuplexSponge.idealWorldWith,
     Interactive.DuplexSponge.zkSimulator}
   \leanok
@@ -105,16 +99,16 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
 \begin{lemma}[Programmed to simulated {\cite[adapted from Claims~7.9--7.11]{CO25}}]
   \label{lem:dsfs_interaction_second_hybrid}
   Suppose the reduction is honest-verifier zero knowledge with error \(\IPHVZKError\) in a
-  stateless ambient world. Suppose also that the rounds are nondegenerate, the codec has
-  decoder bias bounded along every branch, and the simulator samples a uniform decoder
-  preimage for each verifier message. Then the statistical distance between the programmed
+  stateless ambient world. Suppose also that the codec has decoder bias bounded along every
+  branch and the simulator samples a uniform decoder preimage for each verifier message. The
+  protocol may have any schedule. Then the statistical distance between the programmed
   honest game and the simulated experiment is at most
   \(\IPHVZKError+\sum_i\DSFSCodecBias{i}\).
   \lean{Interactive.DuplexSponge.ProgrammedHonestSponge.SamplesUniformPreimages,
     Interactive.DuplexSponge.ProgrammedHonestSponge.samplesUniformPreimages_uniform,
     Interactive.DuplexSponge.SecondHybrid.programmedHonestGame_tv_zkSimExp_le}
   \leanok
-  \uses{def:hvzk, def:dsfs_interaction_decoder_bias, def:dsfs_interaction_nondegenerate,
+  \uses{def:hvzk, def:dsfs_interaction_decoder_bias,
     def:dsfs_interaction_zk_simulator, lem:dsfs_interaction_first_hybrid}
 \end{lemma}
 \begin{proof}
@@ -144,7 +138,7 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
     Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge}
   \leanok
   \uses{def:dsfs_interaction_zk, def:dsfs_interaction_honest_budget,
-    def:dsfs_interaction_nondegenerate, def:dsfs_interaction_decoder_bias}
+    def:dsfs_interaction_decoder_bias}
 \end{theorem}
 \begin{proof}
   Apply the two hybrid bounds and the triangle inequality. The first statistical distance
@@ -203,9 +197,12 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
   (\Cref{thm:dsfs_interaction_zk_entropy});
   and (iv)~in \cite[\S7.2]{CO25}, \texttt{ProgramBlocks} steps~4 and~7 sample an extra padding
   block and reset the cursor to \(0\) when \(\SpongeRate \mid \ell_V(i)\), contradicting
-  \cite[Construction~3.3]{CO25}.
+  \cite[Construction~3.3]{CO25}. The simulator here keeps an open rate buffer and handles full
+  blocks directly.
 
-  Regarding scope, the honest budget includes the salt and all moves of the branch, and only the
+  Regarding scope, any protocol schedule is allowed, including consecutive verifier messages and
+  moves of encoded length zero. The honest budget includes the salt and all moves of the branch,
+  and only the
   chooser's forward and inverse permutation queries enter the error expression. The theorems use a
   uniform salt, uniform decoder preimages, a single-proof adaptive game, and a stateless ambient
   world (the source honest-verifier experiment starts with fresh ambient state, while the compiled
