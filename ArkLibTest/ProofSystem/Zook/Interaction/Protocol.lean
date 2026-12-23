@@ -3,7 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Julian Sutherland
 -/
-import ArkLib.ProofSystem.Zook.Interaction.Knowledge
+import ArkLib.ProofSystem.Zook.Interaction.ProtocolKnowledge
 import ArkLib.ProofSystem.Zook.ZeroKnowledge.Protocol
 import ArkLib.ProofSystem.Zook.Shared.CompPoly
 

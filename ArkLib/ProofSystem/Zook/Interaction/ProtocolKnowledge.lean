@@ -5,6 +5,7 @@ Authors: Julian Sutherland
 -/
 module
 
+public import ArkLib.ProofSystem.Zook.Interaction.BaseKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.StageKnowledge
 
 /-! # ZOOK: round-by-round knowledge soundness of the protocol
@@ -13,9 +14,10 @@ Theorem 10.2 of [CFW26]: ZOOK is round-by-round knowledge sound with relaxation
 `R̃^{δ₀}_{C_in,0, sl₀}` (`inputRelation`) and the errors `zookError`.
 
 The proof composes the knowledge soundness of the stages (Theorem 9.12) with that of the base
-case (Lemma 7.4). The extractor of a stage is that of `stage_rbrKnowledgeSoundness`, and the
-extractor of `toBase` is the identity. The extractor of the base case chooses a witness for now;
-the extractor of [CFW26] decodes the input word by erasure correction. -/
+case (Lemma 7.4). The extractors are those of [CFW26]: that of a stage is the extractor of
+`stage_rbrKnowledgeSoundness`, that of `toBase` is the identity, and that of the base case is
+`baseWitness`. The two that decode, `unfoldWitness` and `baseWitness`, are erasure correction on
+an agreement set; they are chosen, not computed, and the notion bounds no running time. -/
 
 @[expose] public section
 
@@ -51,27 +53,6 @@ theorem toBase_rbrKnowledgeSoundness
   rw [inputRelation_leftForm_rightForm]
   exact h_out
 
-variable [SampleableType ι] [SampleableType Ch]
-
-/-- Round-by-round knowledge soundness of the base case (Lemma 7.4 of [CFW26]). The base case
-outputs no claim, so its output relation is true. The extractor chooses a witness. -/
-theorem baseCase_rbrKnowledgeSoundness
-    [Finite Ch] [SampleableType R]
-    (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → «Σ»))
-    (sl : ⟨M{ℓ}|(St))
-    (δ : ℝ)
-    (h_inj : Function.Injective Enc_C)
-    (h_δ : δ < (Code.minRelHammingDistCode (Set.range Enc_C) : ℝ)) :
-    (oracleVerifier (baseCase (Ch := Ch) (t := t) Enc_C sl)).rbrKnowledgeSoundness
-      (relaxedRelation Enc_C sl δ) (fun _ _ _ (_ : Unit) ↦ True)
-      (baseCaseError R M «Σ» ι Ch (Set.range Enc_C) ℓ r t δ) := by
-  have h := baseCase_rbrSoundness (Ch := Ch) (t := t) Enc_C sl δ h_inj h_δ
-  rw [Choreo.rbrSoundness_iff_uniformDraw, relaxedLanguage_eq] at h
-  rw [Choreo.rbrKnowledgeSoundness_iff_uniformDraw]
-  refine rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing ?_
-  rwa [show {y : OracleVerifier.Output Unit OracleBundle.empty | ∃ _ : Unit, True} = Set.univ from
-    Set.eq_univ_of_forall fun _ ↦ ⟨(), trivial⟩]
-
 end Base
 
 section Protocol
@@ -87,7 +68,7 @@ variable {R M St₀ : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M] [Dec
 base case. The extractors of the combination randomness, of the code switch and of the steps
 without a challenge are explicit. The extractors of a sumcheck round and of the base case choose a
 witness. -/
-theorem zook_rbrKnowledgeSoundness_comp
+theorem zook_rbrKnowledgeSoundness
     [Finite Ch] [SampleableType R]
     (N : ℕ)
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)
