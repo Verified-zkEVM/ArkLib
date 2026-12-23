@@ -11,10 +11,10 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.BlockPool
 /-!
 # Joint completion of source words and pending rate tails
 
-**[CO25, §5.4–5.5]** The coupling records the outputs already returned for each verifier word.
-For a recorded rate prefix `b₀, …, bⱼ₋₁`, it samples the remaining `L − j` blocks once and uses
-that same suffix for both the source word and the pending rate tail. Permutation capacities
-are drawn only when their forward queries occur.
+The coupling records the outputs already returned for each verifier word.
+For a recorded rate prefix `b₀, …, bⱼ₋₁`, it samples the remaining `L − j` blocks once.
+The source word and the pending rate tail share that suffix. The wrapper samples each
+permutation capacity when it receives the corresponding forward query.
 
 These histories are proof data. `SqueezeHistory.Valid` ties each history to actual forward
 edges and an honest verifier-message boundary. It does not replace BackTrack or LookAhead in
@@ -33,6 +33,11 @@ the executable wrapper or extractor.
 * `SqueezeHistory.fill_advance` exposes one rate block while preserving the joint word law.
 * `fillHistories_wordCacheInputs` ties every reconstructed cache entry to an answered input.
 * `fillHistories_pending` locates each pending tail at its recorded frontier.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Sections 5.4–5.5.
 -/
 
 @[expose] public section

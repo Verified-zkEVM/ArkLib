@@ -897,70 +897,29 @@ private theorem biasedDecode_tv :
         Equiv.subtypeEquivRight fun v => by simp only [Bool.not_eq_true]
       rw [Fintype.card_congr hnf]
       omega
-    have htrue1 : 𝒟[$ᵗ Bool] {true} = ENNReal.ofReal (1 / 2 : ℝ) := by
-      rw [← prEvent_eq_evalDist_singleton, SampleableType.prEvent_uniformSample]
-      rw [show (Finset.univ.filter fun x : Bool => x = true).card = 1 from by decide]
-      simp only [Fintype.card_bool, Nat.cast_one, Nat.cast_ofNat]
-      rw [ENNReal.ofReal_div_of_pos (by norm_num)]
-      simp
-    have hfalse1 : 𝒟[$ᵗ Bool] {false} = ENNReal.ofReal (1 / 2 : ℝ) := by
-      rw [← prEvent_eq_evalDist_singleton, SampleableType.prEvent_uniformSample]
-      rw [show (Finset.univ.filter fun x : Bool => x = false).card = 1 from by decide]
-      simp only [Fintype.card_bool, Nat.cast_one, Nat.cast_ofNat]
-      rw [ENNReal.ofReal_div_of_pos (by norm_num)]
-      simp
-    have huniv1 : 𝒟[$ᵗ Bool] Set.univ = 1 := by
-      have hu : (Set.univ : Set Bool) = {b : Bool | True} := rfl
-      rw [hu, ← prEvent_eq_evalDist_of_discrete, SampleableType.prEvent_uniformSample]
-      simp only [Finset.filter_true, Finset.card_univ, Fintype.card_bool, Nat.cast_ofNat]
-      exact ENNReal.div_self (by norm_num) (by norm_num)
-    have htrue2 : 𝒟[biasedDecode <$> ($ᵗ Word)] {true} = ENNReal.ofReal (1 / 256 : ℝ) := by
-      rw [← prEvent_eq_evalDist_singleton, prEvent_map, SampleableType.prEvent_uniformSample]
-      rw [← Fintype.card_subtype (fun x : Word => biasedDecode x = true), hcount_t]
-      simp only [hword, Nat.cast_one, Nat.cast_ofNat]
-      rw [ENNReal.ofReal_div_of_pos (by norm_num)]
-      simp
-    have hfalse2 :
-        𝒟[biasedDecode <$> ($ᵗ Word)] {false} = ENNReal.ofReal (255 / 256 : ℝ) := by
-      rw [← prEvent_eq_evalDist_singleton, prEvent_map, SampleableType.prEvent_uniformSample]
-      rw [← Fintype.card_subtype (fun x : Word => biasedDecode x = false), hcount_f]
-      simp only [hword, Nat.cast_ofNat]
-      rw [ENNReal.ofReal_div_of_pos (by norm_num)]
-      simp
-    have huniv2 : 𝒟[biasedDecode <$> ($ᵗ Word)] Set.univ = 1 := by
-      have hu : (Set.univ : Set Bool) = {b : Bool | True} := rfl
-      rw [hu, ← prEvent_eq_evalDist_of_discrete, prEvent_map]
-      rw [SampleableType.prEvent_uniformSample]
-      simp only [Finset.filter_true, Finset.card_univ, hword, Nat.cast_ofNat]
-      exact ENNReal.div_self (by norm_num) (by norm_num)
-    have hdiff1 :
-        ENNReal.absDiff (ENNReal.ofReal (1 / 2 : ℝ)) (ENNReal.ofReal (1 / 256 : ℝ)) ≤
+    have hsingleton (b : Bool) :
+        ENNReal.absDiff (𝒟[$ᵗ Bool] {b}) (𝒟[biasedDecode <$> ($ᵗ Word)] {b}) ≤
           ENNReal.ofReal (127 / 256 : ℝ) := by
-      rw [ENNReal.absDiff_eq_max, max_le_iff, tsub_le_iff_right, tsub_le_iff_right]
-      constructor
-      · rw [← ENNReal.ofReal_add (by norm_num) (by norm_num)]
-        exact ENNReal.ofReal_le_ofReal (by norm_num)
-      · rw [← ENNReal.ofReal_add (by norm_num) (by norm_num)]
-        exact ENNReal.ofReal_le_ofReal (by norm_num)
-    have hdiff2 :
-        ENNReal.absDiff (ENNReal.ofReal (1 / 2 : ℝ)) (ENNReal.ofReal (255 / 256 : ℝ)) ≤
-          ENNReal.ofReal (127 / 256 : ℝ) := by
-      rw [ENNReal.absDiff_eq_max, max_le_iff, tsub_le_iff_right, tsub_le_iff_right]
-      constructor
-      · rw [← ENNReal.ofReal_add (by norm_num) (by norm_num)]
-        exact ENNReal.ofReal_le_ofReal (by norm_num)
-      · rw [← ENNReal.ofReal_add (by norm_num) (by norm_num)]
+      rw [← prEvent_eq_evalDist_singleton, ← prEvent_eq_evalDist_singleton, prEvent_map,
+        SampleableType.prEvent_uniformSample_eq_ofReal,
+        SampleableType.prEvent_uniformSample_eq_ofReal,
+        ← Fintype.card_subtype (fun v : Word => biasedDecode v = b), Fintype.card_bool,
+        hword, ENNReal.absDiff_le_iff]
+      have hone : (Finset.univ.filter fun x : Bool => x = b).card = 1 := by
+        cases b <;> decide
+      rw [hone]
+      cases b <;> simp only [hcount_t, hcount_f, Nat.cast_one, Nat.cast_ofNat] <;>
+        constructor <;> rw [← ENNReal.ofReal_add (by norm_num) (by norm_num)] <;>
         exact ENNReal.ofReal_le_ofReal (by norm_num)
     rcases em (true ∈ s.1) with ht | ht <;> rcases em (false ∈ s.1) with hf | hf
     · have huniv : s.1 = Set.univ := by ext b; cases b <;> simp [ht, hf]
-      rw [huniv, huniv1, huniv2]
-      simp
+      simp [huniv]
     · have hst : s.1 = {true} := by ext b; cases b <;> simp [ht, hf]
-      rw [hst, htrue1, htrue2]
-      exact hdiff1
+      rw [hst]
+      exact hsingleton true
     · have hsf : s.1 = {false} := by ext b; cases b <;> simp [ht, hf]
-      rw [hsf, hfalse1, hfalse2]
-      exact hdiff2
+      rw [hsf]
+      exact hsingleton false
     · have hemp : s.1 = ∅ := by ext b; cases b <;> simp [ht, hf]
       simp [hemp]
   exact (ENNReal.ofReal_le_ofReal_iff (by norm_num)).mp hle

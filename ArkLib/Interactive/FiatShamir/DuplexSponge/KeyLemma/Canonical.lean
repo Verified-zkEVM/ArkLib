@@ -21,6 +21,11 @@ and both public logs, including on verifier rejection.
 
 * `hyb4`: the logged canonical Fiat–Shamir experiment.
 * `hyb4_evalDistEq_words`: its joint law in the partial wrapper and direct word verifier.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Figure 4.
 -/
 
 @[expose] public section
@@ -109,7 +114,7 @@ variable [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
     SampleableType (Move plainRoles (node.val.position protocol))]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
 
-/-- **[CO25, Figure 4]** Run the partial `d2sAlgo` prover, then the salted
+/-- Run the partial `d2sAlgo` prover, then the salted
 Fiat–Shamir verifier on its proof using the same keyed cache. A prover abort skips the
 verifier. A completed run retains the verdict and the actual public queries of both phases. -/
 noncomputable def hyb4

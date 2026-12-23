@@ -22,6 +22,11 @@ The capacity collision estimate covers the adversary and verifier together.
 
 * `hyb0_hyb1_tv_le` bounds the distance between the ideal observation and the partial wrapper
   with cached uniform words.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Claim 5.21.
 -/
 
 @[expose] public section
@@ -379,7 +384,7 @@ private theorem prEvent_totalTrace_le_hyb1
               simpa only [hv, Option.bind_some, fromLogs] using h.2
 
 
-/-- **[CO25, Claim 5.21]** The first hybrid changes the joint observation by at most
+/-- The first hybrid changes the joint observation by at most
 `(Q + sc.verifierQueryCount δ)² / |U|^C`. Here `Q` bounds the adversary's sponge queries
 on every execution, and the additional queries are those of the compiled verifier. -/
 theorem hyb0_hyb1_tv_le
