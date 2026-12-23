@@ -1,0 +1,196 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Alexander Hicks
+-/
+module
+
+public import ArkLib.Interactive.Security.KnowledgeSoundness
+public import ArkLib.Interactive.Security.Soundness
+
+/-!
+# Straight-line knowledge soundness without extractor cost
+
+Non-adaptive knowledge soundness (`Verifier.nonAdaptiveKnowledgeSoundness`) asks for some
+straight-line extractor. Its interface assigns every extractor cost `0`, and the extractor may be
+noncomputable. This file shows what the notion then says: it is equivalent to *relation
+soundness*, the bound on the probability that the verifier accepts an input without a witness
+while the prover's output witness is valid.
+
+The extractor `Extractor.StraightLine.choose` ignores the run. It returns some witness for every
+statement that has one, by classical choice, and fails otherwise. On a statement with a witness it
+never fails. On a statement without a witness, its bad event is the event that the run is valid.
+
+Knowledge soundness therefore says something about extraction only for a named extractor with a
+cost bound. The measured notion `Verifier.nonAdaptiveKnowledgeSoundnessWithResources` names both,
+but it does not by itself establish efficient extraction. Relation soundness also gives that
+notion at budget `0`, for `Extractor.StraightLine.choose` and a program without operations
+(`ArkLibTest/Interactive/Security/UnboundedExtraction.lean`).
+
+## Main definitions
+
+* `AdversaryModel.relationSoundness`: every adversary makes the output valid on an input without a
+  witness with probability at most the error.
+* `Extractor.StraightLine.choose`: the extractor that selects a witness by classical choice.
+
+## Main statements
+
+* `AdversaryModel.relationSoundness_of_knowledgeSoundnessWith`: knowledge soundness gives relation
+  soundness with the same error, for every extraction interface.
+* `AdversaryModel.relationSoundness_of_soundness`: soundness for the languages of the two relations
+  gives relation soundness.
+* `Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness` and
+  `OracleVerifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness`: the equivalence.
+
+## Implementation notes
+
+The equivalence covers the non-adaptive straight-line interface. It does not cover the
+transcript-only, state-restoration or non-interactive interfaces.
+-/
+
+@[expose] public section
+
+namespace Interactive
+
+open Interaction
+
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec MeasureTheory
+open scoped ENNReal
+
+section General
+
+variable {StmtIn WitIn Outcome StmtOut WitOut : Type} {M : AdversaryModel StmtIn Outcome}
+  {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
+  {J : StmtIn → OutputJudgement Outcome StmtOut WitOut} {ε budget : ℝ≥0∞}
+
+/-- Relation soundness with error `ε`. For every adversary, the probability that the outcome has a
+valid output and the input statement is not in the language of `inputRelation` is at most `ε`. -/
+def AdversaryModel.relationSoundness (M : AdversaryModel StmtIn Outcome)
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × WitOut))
+    (J : StmtIn → OutputJudgement Outcome StmtOut WitOut) (ε : ℝ≥0∞) : Prop :=
+  ∀ adv, M.outcome adv {(stmt, obs) : StmtIn × Outcome |
+    stmt ∉ inputRelation.language ∧ (J stmt).valid outputRelation obs} ≤ ε
+
+/-- Knowledge soundness for any extractor, over any extraction interface, gives relation soundness
+with the same error. The experiment preserves the distribution of the outcome, and on an input
+without a witness every valid output is a bad event. -/
+theorem AdversaryModel.relationSoundness_of_knowledgeSoundnessWith
+    {I : ExtractionInterface M WitIn} {E : I.Ext}
+    (h : M.knowledgeSoundnessWith inputRelation outputRelation J I E ε budget) :
+    M.relationSoundness inputRelation outputRelation J ε := by
+  intro adv
+  obtain ⟨hmarginal, -, hbad⟩ := h adv
+  let : MeasurableSpace (StmtIn × Outcome) := ⊤
+  let : MeasurableSpace (StmtIn × Outcome × Option WitIn) := ⊤
+  rw [← hmarginal, Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top]
+  refine (measure_mono ?_).trans hbad
+  rintro ⟨stmt, obs, extracted⟩ ⟨hfalse, hvalid⟩
+  exact ⟨hvalid, fun wit _ => (Set.not_mem_language_iff _ _).mp hfalse wit⟩
+
+/-- Soundness for the languages of the two relations gives relation soundness with the same
+error, because a valid output statement is in the language of the output relation. -/
+theorem AdversaryModel.relationSoundness_of_soundness {verdict : Outcome → Option StmtOut}
+    (hverdict : ∀ stmt, (J stmt).verdict = verdict)
+    (h : M.soundness inputRelation.language outputRelation.language verdict ε) :
+    M.relationSoundness inputRelation outputRelation J ε := by
+  intro adv
+  let : MeasurableSpace (StmtIn × Outcome) := ⊤
+  refine (measure_mono ?_).trans (h adv)
+  rintro ⟨stmt, obs⟩ ⟨hfalse, stmtOut, haccept, wit, -, hrel⟩
+  exact ⟨hfalse, stmtOut, by rw [← hverdict stmt, haccept],
+    (Set.mem_language_iff _ _).mpr ⟨wit, hrel⟩⟩
+
+end General
+
+section Plain
+
+variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
+  {protocol : ProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
+  {ProverOut WitOut : Transcript protocol → Type}
+
+/-- The straight-line extractor that returns `Set.chooseWitness`: some witness of the input
+statement when it has one, and `none` otherwise. It ignores the transcript, the output witness and
+the logs. It is noncomputable and serves only to prove the equivalence with relation soundness. -/
+noncomputable def Extractor.StraightLine.choose (inputRelation : Set (StmtIn × WitIn)) :
+    Extractor.StraightLine ambient protocol StmtIn WitIn WitOut := fun stmt _ _ _ _ =>
+  OptionT.mk (pure (inputRelation.chooseWitness stmt))
+
+variable (V : Verifier verifierSpec protocol StmtIn StmtOut)
+  (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
+  {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
+  (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    StmtOut DecodedWit) {ε : ℝ≥0∞} (embedding : verifierSpec ⊂ₒ ambient)
+  (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding)
+  (injective : Function.Injective embedding.onQuery)
+
+/-- Relation soundness makes `Extractor.StraightLine.choose` a knowledge extractor with the same
+error. -/
+theorem Verifier.nonAdaptiveKnowledgeSoundnessWith_choose_of_relationSoundness
+    (h : (V.nonAdaptiveModel (ProverOut := ProverOut) oracle embedding lawful
+      injective).relationSoundness inputRelation outputRelation (fun _ => D.judgement) ε) :
+    V.nonAdaptiveKnowledgeSoundnessWith oracle inputRelation outputRelation D
+      (Extractor.StraightLine.choose inputRelation) ε embedding lawful injective := by
+  let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
+  let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
+  refine AdversaryModel.knowledgeSoundnessWith_ofFamily_iff.mpr fun stmt prover => ?_
+  have hmarginal := nonAdaptiveStraightLine_marginal WitIn V oracle D.reader
+    (Extractor.StraightLine.choose inputRelation) stmt prover embedding
+  refine ⟨hmarginal, le_rfl, ?_⟩
+  by_cases hstmt : stmt ∈ inputRelation.language
+  · -- The statement has a witness, and the extractor returns one on every valid run.
+    refine (evalDist.apply_eq_zero_of_disjoint_support _ MeasurableSpace.measurableSet_top
+      ?_).trans_le bot_le
+    rintro ⟨obs, extracted⟩ hz ⟨⟨stmtOut, haccept, wit, hwit, -⟩, hbad⟩
+    simp only [StatefulOracle.experiment, StatefulOracle.runGame, mem_support_bind_iff] at hz
+    obtain ⟨state, -, hz⟩ := hz
+    obtain ⟨-, -, hextract⟩ := mem_support_extractionGame V D.reader _ stmt prover embedding
+      (support_simulateQ_run'_subset _ _ state hz)
+    obtain ⟨_, _, hE⟩ := (hextract stmtOut haccept).2 (D.convert obs.1 stmtOut wit)
+      (congrArg (Option.map _) hwit)
+    simp only [Extractor.StraightLine.choose, OptionT.run_mk, support_pure,
+      Set.mem_singleton_iff] at hE
+    exact (Set.forall_mem_chooseWitness_notMem_iff _ _).mp (hE ▸ hbad) hstmt
+  · -- The statement has no witness, and the bad event implies that the run is valid.
+    have hsound := h (⟨stmt, prover⟩ : Σ _ : StmtIn, ProverStrategy _ _ _)
+    change (AdversaryModel.ofFamily (fun _ => ProverStrategy (unifSpec + ambient) protocol
+      ProverOut) _ _).outcome ⟨stmt, prover⟩ _ ≤ ε at hsound
+    rw [AdversaryModel.ofFamily_outcome_apply] at hsound
+    rw [← hmarginal, Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top]
+      at hsound
+    refine (measure_mono ?_).trans hsound
+    rintro ⟨obs, extracted⟩ ⟨hvalid, -⟩
+    exact ⟨hstmt, hvalid⟩
+
+/-- **Knowledge soundness without extractor cost is relation soundness.** With no bound on the
+extractor, non-adaptive straight-line knowledge soundness is equivalent to relation soundness with
+the same error. -/
+theorem Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness :
+    V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε embedding lawful
+        injective ↔
+      (V.nonAdaptiveModel (ProverOut := ProverOut) oracle embedding lawful
+        injective).relationSoundness inputRelation outputRelation (fun _ => D.judgement) ε :=
+  ⟨fun ⟨_, h⟩ => AdversaryModel.relationSoundness_of_knowledgeSoundnessWith h, fun h =>
+    ⟨_, V.nonAdaptiveKnowledgeSoundnessWith_choose_of_relationSoundness oracle D embedding lawful
+      injective h⟩⟩
+
+end Plain
+
+/-- For an oracle verifier, non-adaptive straight-line knowledge soundness without a bound on the
+extractor is equivalent to relation soundness of its plain verifier with the same error. -/
+theorem OracleVerifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness
+    {protocol : OracleProtocolSpec} {StmtIn WitIn StmtOut DecodedWit : Type}
+    {inputOracles outputOracles : OracleBundle}
+    {ProverOut WitOut : OracleTranscript protocol → Type}
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
+    {inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn)}
+    {outputRelation : Set (Output StmtOut outputOracles × DecodedWit)}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+      (Output StmtOut outputOracles) DecodedWit) {ε : ℝ≥0∞} :
+    V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε ↔
+      (V.toPlain.nonAdaptiveModel
+        (oracle.route (OracleProtocolSpec.routeChallenges protocol))).relationSoundness
+          inputRelation outputRelation (fun _ => D.toPlain.judgement) ε :=
+  V.toPlain.nonAdaptiveKnowledgeSoundness_iff_relationSoundness _ D.toPlain _ _ _
+
+end Interactive
