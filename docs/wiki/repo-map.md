@@ -105,6 +105,14 @@ home_page/            site assets and assembled website root
   Extraction proofs live in `KnowledgeSoundness/`. The first zero-knowledge hybrid uses
   the lazy permutation trace in
   `ArkLib/Security/PermutationProgramming/PermutationTrace.lean` (built on `Conditioning.lean`).
+  `BCS/` compiles an oracle reduction on a static schedule (`BCS.Schedule`) into a plain
+  reduction over one hash oracle: the interactive BCS transform. Each oracle slot has a VCVio
+  `DetVectorCommitment` (`BCS.SlotCommitment`), and one terminal message carries a partial
+  vector and a batch proof per slot. `Transform.lean` defines the prover, the verifier and the
+  logged decision `OracleVerifier.verifyWithLog`. `Replay.lean` proves both replay directions and
+  the verifier's hash query bound. `Completeness.lean` proves that the compiled reduction keeps the
+  source completeness error, and `Merkle.lean` instantiates the slots with VCVio's salted Merkle
+  tree under slot-tagged hash inputs. Its tests are in `ArkLibTest/Interactive/BCS/`.
 - `ProofSystem/Sumcheck/` contains the interaction-layer Sumcheck, which states
   Sumcheck as one `Choreo` round per variable at CompPoly carriers, over any summand.
   `Summand.lean` presents the summand by a public statement and oracles (`Summand`, with plain

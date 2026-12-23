@@ -628,6 +628,12 @@ proof. The other two parts of BCS already have homes:
   queries after the interaction). The legacy stub `ArkLib/OracleReduction/BCS/Basic.lean` and
   [design 04](../04-oracle-elimination-compiler.md) describe the same pipeline.
 
+`ArkLib/Interactive/BCS/` implements this design for vector oracles on a static schedule. The
+compiled verifier replays the decision against the opened answers (`BCS.replay`), and the honest
+prover opens the positions in the decision's log (`OracleVerifier.verifyWithLog`). It uses VCVio's
+`DetVectorCommitment` instead of `Commitment.Scheme`, because one terminal message opens a batch of
+positions per slot with one proof.
+
 **Polynomial and vector oracles.** A codeword entry is an evaluation of the polynomial, so a
 vector oracle is simulated exactly from a polynomial oracle by an `OracleMap`, whose `impl` is
 already monadic in the source oracle. The reverse is not a map: a cheating prover's vector can be

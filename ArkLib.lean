@@ -852,6 +852,7 @@ public import ArkLib.Data.Probability.MaxEventProbability
 public import ArkLib.Data.Probability.SubsetAgreement
 public import ArkLib.Data.Probability.Uniform
 public import ArkLib.Interactive.BCS.Completeness
+public import ArkLib.Interactive.BCS.Merkle
 public import ArkLib.Interactive.BCS.Replay
 public import ArkLib.Interactive.BCS.Transform
 public import ArkLib.Interactive.Choreo.AttachWitness
