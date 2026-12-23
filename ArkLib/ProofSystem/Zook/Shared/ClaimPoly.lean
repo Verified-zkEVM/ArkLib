@@ -26,8 +26,15 @@ the half `a` of the form with the half `a'` of the message, the polynomial is
 * `eval_claimStepPoly`: at a central challenge, `claimStepPoly` is the claim after the round.
 * `claimStepPoly_sum`: its values at `0` and `1` add up to the claim before the round.
 
-Together they are the message part of equation (8) of [CFW26], which `claim_step` states for a
-polynomial that is not computed.
+Together they give the two properties of the term of the message in the round polynomial of the
+proof of Lemma 6.6 of [CFW26]. `claim_step` states the same properties for the whole round
+polynomial, which it does not compute.
+
+## Correspondence with [CFW26]
+
+* `claimStepPoly`: Construction 6.4.
+* `eval_claimStepPoly`, `claimStepPoly_sum`: the term of the message that item 2 of the error bounds
+  in the proof of Lemma 6.6 adds to the polynomial of equation (8).
 
 ## References
 
@@ -138,8 +145,8 @@ theorem claimRoundPoly_sum (h₁ : 2 ^ (j + 1) * (2 ^ k * n) = N)
 
 variable {ℓ a dₛ : ℕ}
 
-/-- The round polynomial of the claim on the message (Construction 6.4 of [CFW26]): the sum of the
-round polynomials of the main and the auxiliary block, times `ε`. -/
+/-- The round polynomial of the claim on the message: the sum of the round polynomials of the main
+and the auxiliary block, times `ε`. -/
 def claimStepPoly {Nℓ Nₐ : ℕ} (hℓ₂ : 2 ^ j * (2 ^ (k + 1) * ℓ) = Nℓ)
     (hₐ₂ : 2 ^ j * (2 ^ (k + 1) * a) = Nₐ) (sl : ⟨M{Nℓ}|(St)) (slₐ : ⟨M{Nₐ}|(St)) (st : St)
     (ε : R) (γ : Fin j → R) (f : Fin (2 ^ (k + 1) * ℓ + 2 ^ (k + 1) * a) → R) : UniPoly M dₛ :=
@@ -163,7 +170,7 @@ theorem eval_claimStepPoly_eq {Nℓ Nₐ : ℕ} (h_d : 3 ≤ dₛ)
     (by rw [UniPoly.eval_add])
 
 /-- At a central challenge, the round polynomial of the claim is the claim on the folded message,
-with one more variable of the forms fixed (the message part of equation (8) of [CFW26]). -/
+with one more variable of the forms fixed. -/
 theorem eval_claimStepPoly {Nℓ Nₐ : ℕ} (h_d : 3 ≤ dₛ)
     (hℓ₁ : 2 ^ (j + 1) * (2 ^ k * ℓ) = Nℓ) (hℓ₂ : 2 ^ j * (2 ^ (k + 1) * ℓ) = Nℓ)
     (hₐ₁ : 2 ^ (j + 1) * (2 ^ k * a) = Nₐ) (hₐ₂ : 2 ^ j * (2 ^ (k + 1) * a) = Nₐ)
@@ -177,7 +184,7 @@ theorem eval_claimStepPoly {Nℓ Nₐ : ℕ} (h_d : 3 ≤ dₛ)
   simp only [innerProd_slsla, foldMsg, Fin.append_left, Fin.append_right]
 
 /-- The values of the round polynomial of the claim at `0` and `1` add up to the claim on the
-message (the message part of equation (8) of [CFW26]). -/
+message. -/
 theorem claimStepPoly_sum {Nℓ Nₐ : ℕ} (h_d : 3 ≤ dₛ)
     (hℓ₁ : 2 ^ (j + 1) * (2 ^ k * ℓ) = Nℓ) (hℓ₂ : 2 ^ j * (2 ^ (k + 1) * ℓ) = Nℓ)
     (hₐ₁ : 2 ^ (j + 1) * (2 ^ k * a) = Nₐ) (hₐ₂ : 2 ^ j * (2 ^ (k + 1) * a) = Nₐ)

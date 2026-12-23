@@ -21,6 +21,14 @@ During the sumcheck the prover's state is the folded message, the mask with its 
 fixed, and the folded seeds. `roundRelation` says that the fold of the word is their encoding and
 that the claim holds for them.
 
+## Correspondence with [CFW26]
+
+* `exactRelation`: Definition 5.7.
+* `honest_codeSwitch`: the completeness paragraph of Construction 9.9.
+* `outputRelation_exact`: the completeness paragraph of Construction 6.4.
+* `stage_perfectlyComplete`: Theorem 9.12.
+* `zook_perfectlyComplete`: Theorem 10.2.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -42,8 +50,7 @@ variable {R M «Σ» A ι St : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒ�
   [AddCommMonoid «Σ»] [Module Rᵐᵒᵖ «Σ»] [DecidableEq «Σ»]
   {ℓ r t n s : ℕ} {Ch : Set R}
 
-/-- The relation `R_{C,sl}` (Definition 5.7 of [CFW26]) with the message and the randomness as the
-witness. -/
+/-- The relation `R_{C,sl}` with the message and the randomness as the witness. -/
 def exactRelation (Enc_C : Encoding R n s ι A) (sl : ⟨M{n}|(St)) :
     Set (((M × St) × (ι → A)) × ((Fin n → R) × (Fin s → R))) :=
   { x | R_C_sl Enc_C sl x.1.1.1 x.1.1.2 x.1.2 x.2.1 x.2.2 }
@@ -99,8 +106,7 @@ theorem switchRand_switchMessage (x : (Fin ℓ → R) × (Fin r → R)) (ood : F
   funext i
   simp [switchRand, switchMessage]
 
-/-- The honest claim of the code switch (the completeness paragraph of Construction 9.9 of
-[CFW26]): the output form at the new message is the batched claim. -/
+/-- The honest claim of the code switch: the output form at the new message is the batched claim. -/
 theorem honest_codeSwitch
     (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
     (sl : ⟨M{ℓ}|(St))
@@ -406,8 +412,7 @@ theorem plusMessage_apply {p : ℕ} (x : (Fin (ℓ + a + p) → R) × (Fin r →
 
 omit [DecidableEq M] in
 /-- The state of the honest sumcheck at its end, read as a message of `C^{+p}` with its seed, is a
-witness of the exact relation of `C^{+p}` for the form `sl_sc` (the completeness paragraph of
-Construction 6.4 of [CFW26]). -/
+witness of the exact relation of `C^{+p}` for the form `sl_sc`. -/
 theorem outputRelation_exact
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
@@ -478,8 +483,8 @@ theorem innerProd_castForm {n n' : ℕ} (h : n' = n) (sl : ⟨M{n'}|(St)) (st : 
   subst h
   rfl
 
-/-- Perfect completeness of a stage (Theorem 9.12 of [CFW26]), from the relation of the
-interleaved code to the relation of the next one. -/
+/-- Perfect completeness of a stage, from the relation of the interleaved code to the relation of
+the next one. -/
 theorem stage_perfectlyComplete [SampleableType R]
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)
     (h_d : 3 ≤ dₛ)
@@ -557,7 +562,7 @@ theorem toBase_perfectlyComplete {«Σ» ι St : Type} [AddCommMonoid «Σ»] [M
   subst h_obs
   exact ⟨rfl, h_rel⟩
 
-/-- Perfect completeness of ZOOK (Theorem 10.2 of [CFW26]). -/
+/-- Perfect completeness of ZOOK. -/
 theorem zook_perfectlyComplete [SampleableType R]
     (N : ℕ)
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)

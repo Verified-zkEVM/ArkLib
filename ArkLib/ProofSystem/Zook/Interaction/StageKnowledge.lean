@@ -18,6 +18,10 @@ The proof composes the knowledge soundness of the sumcheck (Lemma 6.6) and of th
 the folded relation (`flatOfPlus`), and the message of the next interleaved code is the message of
 the code switch reindexed along `h_dim`.
 
+## Correspondence with [CFW26]
+
+* `stage_rbrKnowledgeSoundness`: Theorem 9.12, with the extractors of the paper.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -189,10 +193,10 @@ theorem stageSwitch_rbrKnowledgeSoundness
   rw [inputRelation_leftForm_rightForm] at h
   exact (relaxedRelation_castEncoding h_dim _ _ δ' y w).mpr h
 
-/-- Round-by-round knowledge soundness of a stage (Theorem 9.12 of [CFW26]), from the relation of
-the interleaved code to the relation of the next one. The extractors are those of [CFW26]: the
-identity at the combination randomness, erasure correction on the agreement set at a sumcheck
-round (`unfoldWitness`), and the blocks of the new message at the code switch. -/
+/-- Round-by-round knowledge soundness of a stage, from the relation of the interleaved code to the
+relation of the next one. The extractors are the identity at the combination randomness, erasure
+correction on the agreement set at a sumcheck round (`unfoldWitness`), and the blocks of the new
+message at the code switch. -/
 theorem stage_rbrKnowledgeSoundness
     [Finite Ch] [SampleableType R]
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)

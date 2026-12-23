@@ -18,6 +18,10 @@ The witness is the message and the randomness `(f, r)` of the old code. The hone
 the padding `r_ood` and the randomness `r'` of the new encoding, and its state becomes the message
 `(f, r, r_ood)` of the new code with `r'`.
 
+## Correspondence with [CFW26]
+
+* `codeSwitch`: Construction 9.9.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -54,8 +58,9 @@ abbrev codeSwitchProtocolSpec (Dood Dze : Type) (t tood : ℕ) : OracleProtocolS
       OracleProtocolSpec.message (Fin tood → M) fun _ ↦
         OracleProtocolSpec.challenge ((Fin t → ι) × Dze) OracleProtocolSpec.done
 
-/-- The code switch (Construction 9.9 of [CFW26]). The prover's state after the protocol is
-`next` of the new message and its randomness, so that another protocol can follow. -/
+/-- The code switch: the prover sends the new word and then the out-of-domain answers, and the
+verifier queries the old word at `t` positions and batches the claims. The prover's state after the
+protocol is `next` of the new message and its randomness, so that another protocol can follow. -/
 def codeSwitch
     [SampleableType R]
     (Enc_C' : Encoding R (ℓ + r + rood) r' ι' «Σ'»)

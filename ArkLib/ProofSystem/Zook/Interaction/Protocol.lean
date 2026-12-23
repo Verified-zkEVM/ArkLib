@@ -18,6 +18,10 @@ The base case runs on the interleaved code of stage `N`, with its columns as sym
 takes `K N = 0` there, and gives the last code no mask. Here every code has a mask of length
 `p dₘ dₛ`.
 
+## Correspondence with [CFW26]
+
+* `zook`, `zookError`, `zook_rbrSoundness`: Theorem 10.2.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -115,8 +119,8 @@ abbrev zookProtocolSpec (R M Ch : Type) (ι Dood Dze : ℕ → Type) (K ℓ a r 
     (baseProtocolSpec R M (BHypercube (K N) → Fin w → M) (ι N) Ch
       (2 ^ K N * ℓ N + 2 ^ K N * a N) (2 ^ K N * (p dₘ dₛ + r N)) (t N))
 
-/-- ZOOK (Theorem 10.2 of [CFW26]): `N` stages, each a zero-knowledge sumcheck and a code switch,
-then the base case on the last interleaved code. -/
+/-- ZOOK: `N` stages, each a zero-knowledge sumcheck and a code switch, then the base case on the
+last interleaved code. -/
 def zook
     [SampleableType R]
     (N : ℕ)
@@ -158,8 +162,7 @@ instance zookProtocolSpec.hasUniformChallenges (N : ℕ) :
     HasUniformChallenges (zookProtocolSpec R M Ch ι Dood Dze K ℓ a r dₘ dₛ w t tood N) :=
   inferInstance
 
-/-- The errors of ZOOK (Theorem 10.2 of [CFW26]): those of each stage, then those of the base
-case. -/
+/-- The errors of ZOOK: those of each stage, then those of the base case. -/
 noncomputable def zookError
     (N : ℕ)
     (Enc : ∀ i, MessageWithRandomness R (ℓ i) (a i) (p dₘ dₛ) (r i) →ₗ[Rᵐᵒᵖ] (ι i → Fin w → M))
@@ -174,8 +177,8 @@ noncomputable def zookError
       (Set.range (Enc_C_flatₗ (k := K N) (Enc N)))
       (2 ^ K N * ℓ N + 2 ^ K N * a N) (2 ^ K N * (p dₘ dₛ + r N)) (t N) (δ N))
 
-/-- Round-by-round soundness of ZOOK (Theorem 10.2 of [CFW26]). For `S₀ = slsla sl slₐ` the input
-language is `inputLanguage (Enc 0) sl slₐ (δ 0)`, by `leftForm_slsla` and `rightForm_slsla`. -/
+/-- Round-by-round soundness of ZOOK. For `S₀ = slsla sl slₐ` the input language is
+`inputLanguage (Enc 0) sl slₐ (δ 0)`, by `leftForm_slsla` and `rightForm_slsla`. -/
 theorem zook_rbrSoundness
     [Finite Ch] [SampleableType R]
     (N : ℕ)

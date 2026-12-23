@@ -38,6 +38,14 @@ of `Interaction/Protocol.lean`. It calls the prover's functions of the scripts
 to `Choreo.jointRun`. The witness of an execution holds the randomness as a mask and the seeds of
 the rows, and the witness of a script holds it as one vector; `maskSeed` is the bijection.
 
+## Correspondence with [CFW26]
+
+* `sumcheckClaim`: the tuple `u` in the proof of Lemma 6.5.
+* `sumcheck_exact`: Construction 6.4.
+* `stagePre`, `stagePre_valid`: Theorem 9.12.
+* `IsZKEncoding.masked`: Claims 3.24 and 3.26.
+* `zookExecution`, `zookSimulator`, `zookZKError`, `zookExecution_hvzk`: Theorem 10.2.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -59,7 +67,7 @@ variable {R M ι St : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M]
   {K ℓ a r dₘ d w : ℕ} {Ch : Set R}
 
 /-- The round polynomials of the claim on the message: those of the honest prover with the mask
-`0` (the tuple `u` in the proof of Lemma 6.5 of [CFW26]). -/
+`0`. -/
 def sumcheckClaim (m : Fin dₘ → M) (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St))
     (x : M × St) (f : Fin (2 ^ K * ℓ + 2 ^ K * a) → R) (ε : Ch) (γ : Fin K → Ch) :
     Fin K → UniPoly M (d + 2) :=
@@ -113,9 +121,9 @@ theorem sumcheckAns_eq_fold (x' : M × SumcheckState M St R Ch K dₘ)
     Fin.append_elim0 b
   simp only [sumcheckAns, fold, h_b]
 
-/-- **Completeness of the honest sumcheck** (Construction 6.4 of [CFW26]). On a true claim, the
-output statement, the fold of the input oracle and the folded state of the honest prover are in
-the exact relation of `C^{+p}` for the form `sl_sc`. -/
+/-- **Completeness of the honest sumcheck.** On a true claim, the output statement, the fold of the
+input oracle and the folded state of the honest prover are in the exact relation of `C^{+p}` for the
+form `sl_sc`. -/
 theorem sumcheck_exact
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c) (h_d : 1 ≤ d)
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ (d + 2)) r →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
@@ -170,9 +178,8 @@ variable {R M ι St Dood Dze N : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒ
   [SampleableType Ch] [SampleableType R] [SampleableType ι] [SampleableType Dood]
   [SampleableType Dze]
 
-/-- The honest execution of a stage of ZOOK up to the randomness of the next encoding
-(Theorem 9.12 of [CFW26]): the sumcheck with the transcript of the honest prover, then the code
-switch on its output. -/
+/-- The honest execution of a stage of ZOOK up to the randomness of the next encoding: the sumcheck
+with the transcript of the honest prover, then the code switch on its output. -/
 def stagePre (m : Fin dₘ → M) (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St))
     (toMsg : (Fin (ℓ + a + p dₘ (d + 2) + r + rood) → R) → N)
     (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + a + p dₘ (d + 2) + r + rood)) M)
@@ -198,8 +205,8 @@ theorem stageExecution_eq_fresh_stagePre {ι' «Σ'» Rn : Type} [SampleableType
       Execution.fresh (stagePre m sl slₐ toMsg zeood ze) enc :=
   Execution.comp_fresh _ _ _
 
-/-- **Completeness of a stage** (Theorem 9.12 of [CFW26]). On a true claim, the honest execution
-of a stage outputs a true claim: the output form at the output message is the output claim. -/
+/-- **Completeness of a stage.** On a true claim, the honest execution of a stage outputs a true
+claim: the output form at the output message is the output claim. -/
 theorem stagePre_valid
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c) (h_d : 1 ≤ d)
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ (d + 2)) r →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
@@ -233,8 +240,8 @@ section Masked
 variable {R «Σ» ι : Type} [Ring R] {k ℓ a dₘ d r t : ℕ}
   [SampleableType R] [SampleableType ι] [SampleableType (Rows R k r)]
 
-/-- The encoding of the input oracle of the sumcheck is zero-knowledge with error `2^k ζ`
-(Claims 3.24 and 3.26 of [CFW26]). -/
+/-- If `Enc_C` is zero-knowledge with `p` spare coordinates and error `ζ`, the encoding of the input
+oracle of the sumcheck is zero-knowledge with error `2^k ζ`. -/
 theorem IsZKEncoding.masked {Enc_C : MessageWithRandomness R ℓ a (p dₘ (d + 2)) r → ι → «Σ»}
     {sim : (Fin t → ι) → ProbComp (Fin t → «Σ»)} {ζ : ℝ}
     (h : IsZKEncoding
@@ -298,7 +305,7 @@ def zookLast
   (baseExecution (Enc_C_flatₗ (Enc i)) (zookForm m Enc h_dim zeood ze S₀ i)).comapWit
     fun wit ↦ (wit.1, flatRand wit.2.1 wit.2.2)
 
-/-- The honest execution of ZOOK (Theorem 10.2 of [CFW26]): `N` stages, then the base case. -/
+/-- The honest execution of ZOOK: `N` stages, then the base case. -/
 def zookExecution
     (N : ℕ) (m : Fin dₘ → M)
     (Enc : ∀ i, MessageWithRandomness R (ℓ i) (a i) (p dₘ (d + 2)) (r i) →ₗ[Rᵐᵒᵖ]
@@ -312,8 +319,8 @@ def zookExecution
   tailExecution (fun i ↦ maskedEnc (k := K i) (Enc i))
     (zookPre (Ch := Ch) m Enc h_dim zeood ze S₀) (zookLast (Ch := Ch) m Enc h_dim zeood ze S₀) N 0
 
-/-- The simulator of ZOOK (Theorem 10.2 of [CFW26]): the simulator of each stage for the
-distinguisher that runs the simulator of the rest, ending with the simulator of the base case. -/
+/-- The simulator of ZOOK: the simulator of each stage for the distinguisher that runs the simulator
+of the rest, ending with the simulator of the base case. -/
 def zookSimulator
     (N : ℕ) (m : Fin dₘ → M)
     (Enc : ∀ i, MessageWithRandomness R (ℓ i) (a i) (p dₘ (d + 2)) (r i) →ₗ[Rᵐᵒᵖ]
@@ -345,7 +352,8 @@ def zookSimulator
       (zookForm (Ch := Ch) m Enc h_dim zeood ze S₀ i) D)
     (fun _ ↦ Fin.elim0) (fun _ ↦ id) N 0
 
-/-- The error of the simulator of ZOOK (Theorem 10.2 of [CFW26]). -/
+/-- The error of the simulator of ZOOK: the sum over the stages `i < N` of
+`2^{K_i} ζ_i + 2^{K_{i+1}} ζ_{i+1} + ζ_{ze,i}`. -/
 def zookZKError (K : ℕ → ℕ) (ζ ζze : ℕ → ℝ) (N : ℕ) : ℝ :=
   ∑ i ∈ Finset.range N, (2 ^ K i * ζ i + (2 ^ K (i + 1) * ζ (i + 1) + ζze i))
 
@@ -361,13 +369,13 @@ theorem tailError_eq_sum (ζs : ℕ → ℝ) : ∀ n i : ℕ,
     rw [tailError, tailError_eq_sum ζs n (i + 1), Finset.sum_range_succ', add_comm]
     simp [add_assoc, add_comm 1]
 
-/-- **Zero knowledge of ZOOK** (Theorem 10.2 of [CFW26]). Let `m` generate `M` and let the
-challenges be central. For every stage `i < N`, let the batching zero-evader be central, let
-`Enc i` be zero-knowledge with `p` spare coordinates and error `ζ i`, and let the out-of-domain
-zero-evader be private with error `ζze i`. Let the interleaved encoding of the last code, under a
-uniform mask and uniform seeds, be zero-knowledge with error `2^{K_N} ζ_N`; it is so when `Enc N`
-is zero-knowledge with `p` spare coordinates and error `ζ_N` (`IsZKEncoding.masked`). On a fresh
-input with a true claim, the simulated view of `N` stages and the base case is at distance at most
+/-- **Zero knowledge of ZOOK.** Let `m` generate `M` and let the challenges be central. For every
+stage `i < N`, let the batching zero-evader be central, let `Enc i` be zero-knowledge with `p` spare
+coordinates and error `ζ i`, and let the out-of-domain zero-evader be private with error `ζze i`.
+Let the interleaved encoding of the last code, under a uniform mask and uniform seeds, be
+zero-knowledge with error `2^{K_N} ζ_N`; it is so when `Enc N` is zero-knowledge with `p` spare
+coordinates and error `ζ_N` (`IsZKEncoding.masked`). On a fresh input with a true claim, the
+simulated view of `N` stages and the base case is at distance at most
 `∑ᵢ (2^{Kᵢ} ζᵢ + 2^{Kᵢ₊₁} ζᵢ₊₁ + ζzeᵢ)` from the extended view. The simulator makes `t 0` uniform
 queries to the input oracle. -/
 theorem zookExecution_hvzk

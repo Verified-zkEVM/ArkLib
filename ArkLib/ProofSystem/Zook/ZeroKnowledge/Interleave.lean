@@ -14,6 +14,16 @@ Claims 3.24 and 3.26 of [CFW26]. If an encoding is zero-knowledge with `p` spare
 error `ζ`, then its `2^k`-interleaving is zero-knowledge with error `2^k ζ` for every choice of
 the masks of its rows. The simulator runs the simulator of the encoding once per row.
 
+## Correspondence with [CFW26]
+
+* `prodAns_tvDist_le`: the hybrid argument of Claim 3.24.
+* `rowsEnc`: Claim 3.26.
+* `rowsSim`: Claim 3.24.
+* `maskSeed`: the randomness of the interleaved encoding of Construction 6.4.
+* `Enc_C_flat'_eq_rowsEnc`: the interleaved encoding of Construction 6.4.
+* `IsZKEncoding.rows`: Claims 3.24 and 3.26.
+* `IsZKEncoding.flat'`: Claim 3.26, with the mask of Construction 6.4.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -41,8 +51,8 @@ def prodAns : (n : ℕ) → (Fin n → Q → ProbComp A) → Q → ProbComp (Fin
     let as ← prodAns n (fun i ↦ F i.succ) q
     pure (Fin.cons a as)
 
-/-- The hybrid argument of Claim 3.24 of [CFW26]. Replace `n` kernels on a common random input
-one at a time: the distances add up. -/
+/-- A hybrid argument. Replace `n` kernels on a common random input one at a time: the distances add
+up. -/
 theorem prodAns_tvDist_le (μ : ProbComp Q) :
     ∀ (n : ℕ) (F G : Fin n → Q → ProbComp A) (ζ : Fin n → ℝ),
       (∀ b, discreteTVDist (do let q ← μ; let a ← F b q; pure (q, a))
@@ -135,8 +145,8 @@ def rowMessage (f : Fin (2 ^ k * ℓ + 2 ^ k * a) → R) (s : Rows R k (p dₘ d
       (rowBlocks R k a (fun i ↦ f (Fin.natAdd _ i)) b))
     (s b)
 
-/-- The encoding of `(C^{+p})^{≡2^k}` (Claim 3.26 of [CFW26]): the masks of the rows are part of
-the message, and the seeds of the rows are the randomness. -/
+/-- The encoding of `(C^{+p})^{≡2^k}`: the masks of the rows are part of the message, and the seeds
+of the rows are the randomness. -/
 def rowsEnc (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ») :
     ((Fin (2 ^ k * ℓ + 2 ^ k * a) → R) × Rows R k (p dₘ dₛ)) × Rows R k r →
       ι → BHypercube k → «Σ» :=
@@ -153,21 +163,21 @@ theorem rowsEnc_apply (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r →
   change (equivAppend R ℓ a (p dₘ dₛ) r).symm _ = MessageWithRandomness.mk _ _ _ _
   simp [equivAppend, equivProd, rowMessage, Fin.appendEquiv]
 
-/-- The simulator of the interleaved encoding (Claim 3.24 of [CFW26]): one independent run of the
-simulator of the encoding for each row. -/
+/-- The simulator of the interleaved encoding: one independent run of the simulator of the encoding
+for each row. -/
 def rowsSim (sim : (Fin t → ι) → ProbComp (Fin t → «Σ»)) (Q : Fin t → ι) :
     ProbComp (Fin t → BHypercube k → «Σ») := do
   let a ← prodAns (2 ^ k) (fun _ ↦ sim) Q
   pure fun i b ↦ a (binaryOrder k b) i
 
 variable (R k dₘ dₛ r) in
-/-- The randomness of the interleaved encoding of Construction 6.4 of [CFW26] as a mask and the
-seeds of the rows. -/
+/-- The randomness of `Enc_C_flat'`, the interleaved encoding of the zero-knowledge sumcheck, as a
+mask and the seeds of the rows. -/
 def maskSeed : (Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R) ≃ Mask R k dₘ dₛ × Rows R k r :=
   (Fin.appendEquiv _ _).symm.trans ((blocks R (k + 1) (p dₘ dₛ)).prodCongr (rowBlocks R k r))
 
-/-- The interleaved encoding of Construction 6.4 of [CFW26] is the encoding of
-`(C^{+p})^{≡2^k}` whose rows have the masks that the mask `σ` determines. -/
+/-- The interleaved encoding of the zero-knowledge sumcheck is the encoding of `(C^{+p})^{≡2^k}`
+whose rows have the masks that the mask `σ` determines. -/
 theorem Enc_C_flat'_eq_rowsEnc (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
     (f : Fin (2 ^ k * ℓ + 2 ^ k * a) → R) (rand : Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R) :
     Enc_C_flat' Enc_C f rand = rowsEnc Enc_C
@@ -176,10 +186,9 @@ theorem Enc_C_flat'_eq_rowsEnc (Enc_C : MessageWithRandomness R ℓ a (p dₘ d�
 
 variable [SampleableType R] [SampleableType ι] [SampleableType (Rows R k r)]
 
-/-- **The interleaving of a zero-knowledge encoding with spare coordinates** (Claims 3.24 and
-3.26 of [CFW26]). If `Enc_C^{+p}` is zero-knowledge with error `ζ`, then for every message and
-every choice of the masks of the rows, the `2^k`-interleaved word under uniform seeds is
-zero-knowledge with error `2^k ζ`. -/
+/-- **The interleaving of a zero-knowledge encoding with spare coordinates.** If `Enc_C^{+p}` is
+zero-knowledge with error `ζ`, then for every message and every choice of the masks of the rows, the
+`2^k`-interleaved word under uniform seeds is zero-knowledge with error `2^k ζ`. -/
 theorem IsZKEncoding.rows {Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»}
     {sim : (Fin t → ι) → ProbComp (Fin t → «Σ»)} {ζ : ℝ}
     (h : IsZKEncoding (fun x : (Fin (ℓ + a + p dₘ dₛ) → R) × (Fin r → R) ↦ Enc_C (plusMessage x))
@@ -220,8 +229,8 @@ theorem IsZKEncoding.rows {Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r
   simpa only [encAnswers, simAnswers, bind_assoc, pure_bind, g] using
     h (rowMessage f s ((binaryOrder k).symm j))
 
-/-- **The interleaved encoding with structured masks is zero-knowledge** (Claim 3.26 of
-[CFW26]). The randomness is the mask `σ` of Construction 6.4 and the seeds of the rows. -/
+/-- **The interleaved encoding with structured masks is zero-knowledge.** The randomness is the mask
+`σ` of the zero-knowledge sumcheck and the seeds of the rows. -/
 theorem IsZKEncoding.flat' {Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»}
     {sim : (Fin t → ι) → ProbComp (Fin t → «Σ»)} {ζ : ℝ}
     (h : IsZKEncoding (fun x : (Fin (ℓ + a + p dₘ dₛ) → R) × (Fin r → R) ↦ Enc_C (plusMessage x))

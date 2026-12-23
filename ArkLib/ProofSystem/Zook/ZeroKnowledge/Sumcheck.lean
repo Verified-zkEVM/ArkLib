@@ -23,6 +23,11 @@ transcripts in [CFW26].
 
 The masking degree is `dₛ = d + 2`. The execution draws all the challenges at the start.
 
+## Correspondence with [CFW26]
+
+* `maskedEnc`, `sumcheckExecution`: Construction 6.4.
+* `sumcheckSimulator`, `sumcheckExecution_hvzk`: Lemma 6.5.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -98,8 +103,8 @@ challenges `γ` and the round polynomials. -/
 abbrev SumcheckView (k d : ℕ) : Type :=
   M × Ch × (Fin k → Ch) × (Fin k → UniPoly M (d + 2))
 
-/-- The encoding of the input oracle of the sumcheck (Construction 6.4 of [CFW26]): the masks of
-the rows are those of the mask `σ`, and the randomness is `σ` and the seeds of the rows. -/
+/-- The encoding of the input oracle of the sumcheck: the masks of the rows are those of the mask
+`σ`, and the randomness is `σ` and the seeds of the rows. -/
 def maskedEnc (Enc_C : MessageWithRandomness R ℓ a (p dₘ (d + 2)) r → ι → «Σ») :
     (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) × (Mask R k dₘ (d + 2) × Rows R k r) →
       ι → BHypercube k → «Σ» :=
@@ -114,10 +119,10 @@ def maskView (m : Fin dₘ → M) (σ : Mask R k dₘ (d + 2)) (ε : Ch) (γ : F
 
 variable [SampleableType Ch] [SampleableType ι]
 
-/-- The honest execution of the sumcheck (Construction 6.4 of [CFW26]). The round polynomials are
-those of the mask polynomial plus `claim`, the round polynomials of the claim on the message. The
-verifier makes no query; a query to the output oracle reads the input oracle at the same
-position. The output statement, the output witness and the output oracle are parameters. -/
+/-- The honest execution of the sumcheck. The round polynomials are those of the mask polynomial
+plus `claim`, the round polynomials of the claim on the message. The verifier makes no query; a
+query to the output oracle reads the input oracle at the same position. The output statement, the
+output witness and the output oracle are parameters. -/
 def sumcheckExecution (m : Fin dₘ → M)
     (claim : X → (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) → Ch → (Fin k → Ch) →
       Fin k → UniPoly M (d + 2))
@@ -136,10 +141,9 @@ def sumcheckExecution (m : Fin dₘ → M)
       witOut x w (maskView m w.2.1 ε γ (claim x w.1 ε γ)), y⟩
   ans := ans
 
-/-- The simulator of the sumcheck (Lemma 6.5 of [CFW26]). It samples the challenges and a mask,
-and sends the transcript of the mask polynomial plus `base`, round polynomials of the claim that
-it computes from the statement. It forwards the queries of the distinguisher to the input
-oracle. -/
+/-- The simulator of the sumcheck. It samples the challenges and a mask, and sends the transcript of
+the mask polynomial plus `base`, round polynomials of the claim that it computes from the statement.
+It forwards the queries of the distinguisher to the input oracle. -/
 def sumcheckSimulator [SampleableType R] (m : Fin dₘ → M)
     (base : X → Ch → (Fin k → Ch) → Fin k → UniPoly M (d + 2))
     (stmtOut : X → SumcheckView M Ch k d → X')
@@ -377,11 +381,11 @@ theorem sumcheck_transcript_tvDist_le (m : Fin dₘ → M)
     maskedEnc_eq Enc_C f σ seed Q
   simpa only [encAnswers, simAnswers, h_eq] using h_rows
 
-/-- **Zero knowledge of the sumcheck** (Lemma 6.5 of [CFW26]). Let `m` generate `M`, let the
-challenges be central, and let `Enc_C` be zero-knowledge with `p` spare coordinates and error `ζ`.
-On a fresh input, and for every distinguisher that makes `t` uniform queries, the simulated view
-is at distance at most `2^k ζ` from the extended view. The round polynomials `claim` of the honest
-prover and `base` of the simulator must be consistent with the same claim. -/
+/-- **Zero knowledge of the sumcheck.** Let `m` generate `M`, let the challenges be central, and let
+`Enc_C` be zero-knowledge with `p` spare coordinates and error `ζ`. On a fresh input, and for every
+distinguisher that makes `t` uniform queries, the simulated view is at distance at most `2^k ζ` from
+the extended view. The round polynomials `claim` of the honest prover and `base` of the simulator
+must be consistent with the same claim. -/
 theorem sumcheckExecution_hvzk (m : Fin dₘ → M)
     {simC : (Fin t → ι) → ProbComp (Fin t → «Σ»)} {ζ : ℝ}
     (h_m : ∀ θ : M, ∃ c : Fin dₘ → R, ∑ u, m u <• c u = θ)

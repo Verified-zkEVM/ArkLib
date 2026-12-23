@@ -15,6 +15,12 @@ ends with a claim on a word of the code `C^{+p}`, whose messages are a message a
 The code switch re-encodes that message, its seed and an out-of-domain pad in the next interleaved
 code, so a stage goes from the relation of one interleaved code to the relation of the next.
 
+## Correspondence with [CFW26]
+
+* `plusEnc`: Definition 3.25, as used in Theorem 9.12.
+* `sumcheckForm`: Theorem 6.3.
+* `stage`, `stageError`, `stage_rbrSoundness`: Theorem 9.12.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -104,14 +110,13 @@ def plusMessage {p : ℕ} :
   map_add' _ _ := rfl
   map_smul' _ _ := rfl
 
-/-- The encoding of `C^{+p}` (Theorem 9.12 of [CFW26]): the mask is part of the message, and the
-seed is the randomness. -/
+/-- The encoding of `C^{+p}`: the mask is part of the message, and the seed is the randomness. -/
 def plusEnc {p : ℕ} (Enc_C : MessageWithRandomness R ℓ a p r →ₗ[Rᵐᵒᵖ] (ι → «Σ»)) :
     (Fin (ℓ + a + p) → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → «Σ») :=
   Enc_C.comp plusMessage
 
-/-- The output linear form `sl_sc` of the sumcheck (Theorem 6.3 of [CFW26]) on the messages of
-`C^{+p}`: the fixed input forms times `ε` on the message, and the mask form on the mask. -/
+/-- The output linear form `sl_sc` of the sumcheck on the messages of `C^{+p}`: the fixed input
+forms times `ε` on the message, and the mask form on the mask. -/
 def sumcheckForm (m : Fin dₘ → M) (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) :
     ⟨M{ℓ + a + p dₘ dₛ}|(((St × (Fin K → Ch)) × Ch) × ((Fin K → R) × (Fin dₘ → M))) :=
   fun s ↦ Matrix.of fun _ ↦ Fin.append
@@ -333,10 +338,9 @@ abbrev stageProtocolSpec (Ch Dood Dze : Type) (K K' dₛ t tood : ℕ) : OracleP
     repeatProtocolSpec (fun _ ↦ roundProtocolSpec M Ch dₛ) K
       (codeSwitchProtocolSpec M (BHypercube K' → «Σ₂») ι ι' Dood Dze t tood)
 
-/-- A stage of ZOOK (Theorem 9.12 of [CFW26]): the zero-knowledge sumcheck on the interleaved
-code, then the code switch from `C^{+p}` to the next interleaved code. The message of the new code
-is the message of the code switch, reindexed along `h_dim`, and its randomness is a mask and the
-seeds of the rows. -/
+/-- A stage of ZOOK: the zero-knowledge sumcheck on the interleaved code, then the code switch from
+`C^{+p}` to the next interleaved code. The message of the new code is the message of the code
+switch, reindexed along `h_dim`, and its randomness is a mask and the seeds of the rows. -/
 def stage
     [SampleableType R]
     (m : Fin dₘ → M)
@@ -363,8 +367,7 @@ def stage
 variable [SampleableType Ch] [SampleableType ι] [SampleableType Dood] [SampleableType Dze]
 
 variable (M «Σ₂» ι ι' Dood Dze Ch) in
-/-- The errors of a stage (Theorem 9.12 of [CFW26]): those of the sumcheck, then those of the code
-switch. -/
+/-- The errors of a stage: those of the sumcheck, then those of the code switch. -/
 noncomputable def stageError (C : Set (ι → Fin w → M)) (C' : Set (ι' → BHypercube K' → «Σ₂»))
     (K dₛ t tood : ℕ) (δ δ' : ℝ) (εood εzero : ℝ≥0∞) :
     ChallengeNode oracleRoles (stageProtocolSpec M «Σ₂» ι ι' Ch Dood Dze K K' dₛ t tood) → ℝ≥0∞ :=
@@ -375,8 +378,8 @@ noncomputable def stageError (C : Set (ι → Fin w → M)) (C' : Set (ι' → B
     fun _ ↦ repeatNodes (M := fun _ ↦ ℝ≥0∞) K _ (fun j _ ↦ roundError M Ch C K dₛ δ j)
       (codeSwitchError M (BHypercube K' → «Σ₂») ι ι' Dood Dze C' t tood δ δ' εood εzero)
 
-/-- Round-by-round soundness of a stage (Theorem 9.12 of [CFW26]), from the relation of the
-interleaved code to the relation of the next one. -/
+/-- Round-by-round soundness of a stage, from the relation of the interleaved code to the relation
+of the next one. -/
 theorem stage_rbrSoundness
     [Finite Ch] [SampleableType R]
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)

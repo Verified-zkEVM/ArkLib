@@ -16,6 +16,10 @@ files, this is `R̃^{δ₀}_{C_in,0, sl₀}`; [CFW26] counts them from `1`. `inp
 relation with the message and the randomness of the rows as the witness. The theorem is
 `zook_rbrKnowledgeSoundness` in `Interaction/ProtocolKnowledge.lean`.
 
+## Correspondence with [CFW26]
+
+* `inputRelation`: Definition 5.7.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -37,8 +41,8 @@ section Relations
 variable {R M «Σ» ι St : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M]
   [DecidableEq «Σ»] [Fintype ι] [Nonempty ι] {K ℓ a dₘ dₛ r : ℕ}
 
-/-- The relaxed relation `R̃^δ_{C^{≡2^K}, sl}` of the interleaved code (Definition 5.7 of [CFW26]),
-with the message and the randomness of the rows as the witness. Every row has its own mask. -/
+/-- The relaxed relation `R̃^δ_{C^{≡2^K}, sl}` of the interleaved code, with the message and the
+randomness of the rows as the witness. Every row has its own mask. -/
 def inputRelation (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
     (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (δ : ℝ)
     (x : (M × St) × (interleavedSlot ι «Σ» (K + 0)).bundle.Data)

@@ -12,7 +12,13 @@ public import ArkLib.ProofSystem.Zook.Shared.PolyFun
 
 One sumcheck round fixes one interleaving variable. This file relates the objects before and after:
 the folded word (Definition 3.32 of [CFW26]), the folded message and its encoding (Lemma 3.34), and
-the claim, which is a polynomial in the challenge (equation (8)).
+the claim, which is a polynomial in the challenge (equation (8), plus the term of the message in the
+proof of Lemma 6.6).
+
+## Correspondence with [CFW26]
+
+* `claim_step`: the polynomial of equation (8) plus the term of the message, as in item 2 of the
+  error bounds in the proof of Lemma 6.6.
 
 ## References
 
@@ -321,7 +327,7 @@ theorem innerProd_slsla [AddCommMonoid M] [Module Rᵐᵒᵖ M] (sl : ⟨M{ℓ}|
   simp [slsla, innerProd, Fin.sum_univ_add]
 
 /-- The claim after one more round is a polynomial of degree below `dₛ` in the challenge, and its
-values at `0` and `1` add up to the claim before the round (equation (8) of [CFW26]). -/
+values at `0` and `1` add up to the claim before the round. -/
 theorem claim_step {Nℓ Nₐ : ℕ} (h_d : 3 ≤ dₛ)
     (hℓ₁ : 2 ^ (j + 1) * (2 ^ k * ℓ) = Nℓ) (hℓ₂ : 2 ^ j * (2 ^ (k + 1) * ℓ) = Nℓ)
     (hₐ₁ : 2 ^ (j + 1) * (2 ^ k * a) = Nₐ) (hₐ₂ : 2 ^ j * (2 ^ (k + 1) * a) = Nₐ)

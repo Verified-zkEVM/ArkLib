@@ -18,6 +18,14 @@ The extractor of the combination randomness is the identity (`maskWitness`), and
 output step translates the witness. `Interaction/SumcheckRoundKnowledge.lean` has the sumcheck
 round, whose extractor decodes, and the composition.
 
+## Correspondence with [CFW26]
+
+* `midRelation`: the state of Lemma 6.6.
+* `MaskBad`: Lemma 6.6, item 1 of the error bounds in its proof.
+* `maskWitness`: Lemma 6.6, the extractor of the combination randomness.
+* `mask_challenge_knowledge`, `maskRound_rbrKnowledgeSoundness`: Lemma 6.6, item 1 of the error
+  bounds in its proof.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -49,8 +57,8 @@ section Definitions
 variable (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
   (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M) (δ : ℝ)
 
-/-- The state of Lemma 6.6 of [CFW26] after `j` sumcheck rounds, as a relation: `relationMid` for
-the witness, whose codeword is its encoding. -/
+/-- The relation after `j` sumcheck rounds: `relationMid` for the witness, whose codeword is its
+encoding. -/
 def midRelation (j : ℕ)
     (x : RoundStatement M St Ch j × (interleavedSlot ι «Σ» (K + 0)).bundle.Data)
     (w : MidWitness R ℓ a (p dₘ dₛ) r) : Prop :=
@@ -93,8 +101,8 @@ theorem outputLanguage_eq :
   · rintro ⟨w, h⟩
     exact ⟨w.1, w.2, h⟩
 
-/-- The bad event of the combination randomness (Lemma 6.6 of [CFW26], item 1): a codeword close
-to the oracle has a wrong claim, and satisfies the combined claim at `ε`. -/
+/-- The bad event of the combination randomness: a codeword close to the oracle has a wrong claim,
+and satisfies the combined claim at `ε`. -/
 def MaskBad (μ : M) (st : St) (y : InterleavedWord ι «Σ» (K + 0)) (μt : M) (ε : Ch) : Prop :=
   ∃ (f : Fin (2 ^ K * ℓ + 2 ^ K * a) → R) (rand : Fin (2 ^ K * (p dₘ dₛ + r)) → R),
     δᵣ(y, Enc_C_flat Enc_C f rand) ≤ δ ∧ ⟪slsla sl slₐ st 0, f⟫ ≠ μ ∧
@@ -103,8 +111,8 @@ def MaskBad (μ : M) (st : St) (y : InterleavedWord ι «Σ» (K + 0)) (μt : M)
 
 end Definitions
 
-/-- The extractor of the combination randomness (Lemma 6.6 of [CFW26]): the identity on a witness
-with all `K` variables left. -/
+/-- The extractor of the combination randomness: the identity on a witness with all `K` variables
+left. -/
 def maskWitness {p : ℕ} (w : MidWitness R ℓ a p r) : FlatWitness R K ℓ a p r :=
   if h : w.1 = K then h ▸ w.2 else 0
 
@@ -115,9 +123,8 @@ variable [SampleableType Ch]
   (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M) (δ : ℝ)
 
 omit [DecidableEq M] [Nonempty ι] in
-/-- Combination randomness (Lemma 6.6 of [CFW26], item 1), for every input. A codeword of the list
-around `y` with a wrong claim satisfies the combined claim at a root of a nonzero polynomial of
-degree below `2` in `ε`. -/
+/-- Combination randomness, for every input. A codeword of the list around `y` with a wrong claim
+satisfies the combined claim at a root of a nonzero polynomial of degree below `2` in `ε`. -/
 theorem mask_challenge_knowledge
     [Finite Ch]
     (h_inj : Function.Injective Enc_C)
@@ -201,8 +208,7 @@ theorem inputRelation_maskWitness
   · exact Or.inr ⟨f, rand, h_dist, h_eq, h_sum⟩
 
 omit [DecidableEq M] in
-/-- Round-by-round knowledge soundness of the mask round (Lemma 6.6 of [CFW26], item 1). The
-extractor is the identity. -/
+/-- Round-by-round knowledge soundness of the mask round. The extractor is the identity. -/
 theorem maskRound_rbrKnowledgeSoundness
     [Finite Ch]
     (h_inj : Function.Injective Enc_C) :

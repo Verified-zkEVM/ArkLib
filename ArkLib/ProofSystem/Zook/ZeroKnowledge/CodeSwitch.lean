@@ -14,6 +14,11 @@ Lemma 9.10 of [CFW26]: the code switch of Construction 9.9 is honest-verifier ze
 every input, with error `ζ_C' + ζ_ze`, and it has fresh output. The simulator makes `t` uniform
 queries to the input oracle.
 
+## Correspondence with [CFW26]
+
+* `switchPre`, `switchExecution`: Construction 9.9.
+* `switchSimulator`, `switchExecution_hvzk`: Lemma 9.10.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -40,10 +45,9 @@ out-of-domain answers and the batching randomness. -/
 abbrev SwitchView (Dood Dze : Type) (tood : ℕ) : Type :=
   Dood × (Fin tood → M) × Dze
 
-/-- The code switch up to the randomness of the new encoding (Construction 9.9 of [CFW26]): the
-view, the queried positions, the output statement and the message of the new code. The map
-`toMsg` reads the message `(f, r, r_ood)` as a message of the new encoding, so that another
-reduction can follow. -/
+/-- The code switch up to the randomness of the new encoding: the view, the queried positions, the
+output statement and the message of the new code. The map `toMsg` reads the message `(f, r, r_ood)`
+as a message of the new encoding, so that another reduction can follow. -/
 def switchPre (toMsg : (Fin (ℓ + r + rood) → R) → N)
     (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + r + rood)) M)
     (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
@@ -58,8 +62,8 @@ def switchPre (toMsg : (Fin (ℓ + r + rood) → R) → N)
     ((switchClaims x.1 (zeood ρood ⋆ᵥ switchMessage wit ood) (fun i ↦ y (Q i)) ᵥ⋆ ze ρ) 0,
       switchState x.2 ρood Q ρ), toMsg (switchMessage wit ood))
 
-/-- The honest execution of the code switch (Construction 9.9 of [CFW26]). It has fresh output:
-the output oracle is the new word, whose randomness is used nowhere else. -/
+/-- The honest execution of the code switch. It has fresh output: the output oracle is the new word,
+whose randomness is used nowhere else. -/
 def switchExecution
     (Enc_C' : N × Rn → ι' → «Σ'») (toMsg : (Fin (ℓ + r + rood) → R) → N)
     (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + r + rood)) M)
@@ -83,9 +87,8 @@ def switchTail
   let o ← D.decide d p.1 p.2
   pure ((ρood, ys, ρ), (Q, fun i ↦ y (Q i)), p, o)
 
-/-- The simulator of the code switch (Lemma 9.10 of [CFW26]). It runs the simulator `simze` of the
-out-of-domain zero-evader and answers the queries of the distinguisher with the simulator `simC`
-of the new encoding. -/
+/-- The simulator of the code switch. It runs the simulator `simze` of the out-of-domain zero-evader
+and answers the queries of the distinguisher with the simulator `simC` of the new encoding. -/
 def switchSimulator
     (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
     (simze : ProbComp (Dood × (Fin tood → M)))
@@ -120,9 +123,10 @@ theorem switchTail_tvDist_le
   refine discreteTVDist.bind_bind_le_of_support _ _ _ _ fun d _ ↦ ?_
   exact discreteTVDist.bind_le _ _ _
 
-/-- **Zero knowledge of the code switch** (Lemma 9.10 of [CFW26]). On every input and for every
-distinguisher that makes `t'` uniform queries, the simulated view is at distance at most
-`ζ_C' + ζ_ze` from the extended view. -/
+/-- **Zero knowledge of the code switch.** Let the new encoding be zero-knowledge for `t'` queries
+with error `ζ_C'` and let the out-of-domain zero-evader be private with error `ζ_ze`. On every input
+and for every distinguisher that makes `t'` uniform queries, the simulated view is at distance at
+most `ζ_C' + ζ_ze` from the extended view. -/
 theorem switchExecution_hvzk
     (Enc_C' : N × Rn → ι' → «Σ'») (toMsg : (Fin (ℓ + r + rood) → R) → N)
     (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + r + rood)) M)

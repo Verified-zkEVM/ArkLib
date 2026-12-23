@@ -10,8 +10,13 @@ public import ArkLib.ProofSystem.Zook.Shared.Polynomial
 
 /-! # ZOOK: one sumcheck round, abstractly
 
-The probabilistic core of Lemma 6.6 of [CFW26], item 2, stated for an arbitrary additive code and
-an arbitrary function `T` from codewords and challenges to claims.
+The probabilistic core of item 2 of the error bounds in the proof of Lemma 6.6 of [CFW26], stated
+for an arbitrary additive code and an arbitrary function `T` from codewords and challenges to
+claims.
+
+## Correspondence with [CFW26]
+
+* `round_core`: Lemma 6.6, item 2 of the error bounds in its proof.
 
 ## References
 
@@ -93,10 +98,9 @@ def halfCandidates (C : Set (ι → A)) (δ : ℝ) (F₀ F₁ : ι → A) : Set 
   { c | c.1 ∈ C ∧ c.2 ∈ C ∧ ∃ S : Finset ι, (1 - δ) * Fintype.card ι ≤ S.card ∧
     ∀ x ∈ S, F₀ x = c.1 x ∧ F₁ x = c.2 x }
 
-/-- One sumcheck round, abstractly (Lemma 6.6 of [CFW26], item 2). A codeword close to the fold
-`F₀ · (1 - g) + F₁ · g` either witnesses a failure of mutual correlated agreement, or is the fold
-of a pair of codewords close to `(F₀, F₁)`, whose polynomial `q` then agrees with `h` at `g`
-although the two differ. -/
+/-- One sumcheck round, abstractly. A codeword close to the fold `F₀ · (1 - g) + F₁ · g` either
+witnesses a failure of mutual correlated agreement, or is the fold of a pair of codewords close to
+`(F₀, F₁)`, whose polynomial `q` then agrees with `h` at `g` although the two differ. -/
 theorem round_core
     (C : Set (ι → A)) (δ : ℝ)
     (F₀ F₁ : ι → A)

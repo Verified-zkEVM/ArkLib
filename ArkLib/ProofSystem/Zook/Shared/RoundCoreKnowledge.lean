@@ -9,12 +9,18 @@ public import ArkLib.ProofSystem.Zook.Shared.RoundCore
 
 /-! # ZOOK: one sumcheck round, abstractly, with its bad event
 
-The knowledge form of `round_core` (Lemma 6.6 of [CFW26], item 2). The bad event `RoundBad` does
-not mention a codeword close to the fold: mutual correlated agreement fails, or a candidate pair
-has a claim polynomial with a wrong sum that agrees with the prover's polynomial at the challenge.
-The event is bounded for every pair of halves (`prEvent_roundBad_le`). Outside the event, a
-codeword close to the fold with the right claim is the fold of a candidate pair with the right sum
-(`exists_halfCandidate_of_not_roundBad`).
+The knowledge form of `round_core` (item 2 of the error bounds in the proof of Lemma 6.6 of
+[CFW26]). The bad event `RoundBad` does not mention a codeword close to the fold: mutual correlated
+agreement fails, or a candidate pair has a claim polynomial with a wrong sum that agrees with the
+prover's polynomial at the challenge. The event is bounded for every pair of halves
+(`prEvent_roundBad_le`). Outside the event, a codeword close to the fold with the right claim is the
+fold of a candidate pair with the right sum (`exists_halfCandidate_of_not_roundBad`).
+
+## Correspondence with [CFW26]
+
+* `McaBad`: Definition 3.19.
+* `RoundBad`, `exists_halfCandidate_of_not_roundBad`: Lemma 6.6, item 2 of the error bounds in its
+  proof.
 
 ## References
 
@@ -37,9 +43,9 @@ variable {R M A ι : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M]
   [AddCommGroup A] [Module Rᵐᵒᵖ A] [Fintype ι]
   {Ch : Set R} {d : ℕ}
 
-/-- Mutual correlated agreement fails at `g` for the pair `(F₀, F₁ - F₀)` (Definition 3.19 of
-[CFW26]): the combination `F₀ + (F₁ - F₀) · g` agrees with a codeword on a large set on which one
-of the two words agrees with no codeword. -/
+/-- Mutual correlated agreement fails at `g` for the pair `(F₀, F₁ - F₀)`: the combination
+`F₀ + (F₁ - F₀) · g` agrees with a codeword on a large set on which one of the two words agrees with
+no codeword. -/
 def McaBad (C : Set (ι → A)) (δ : ℝ) (F₀ F₁ : ι → A) (g : Ch) : Prop :=
   let f : Fin 2 → ι → A := ![F₀, F₁ - F₀]
   ∃ S : Finset ι,
@@ -47,9 +53,9 @@ def McaBad (C : Set (ι → A)) (δ : ℝ) (F₀ F₁ : ι → A) (g : Ch) : Pro
     (∃ u ∈ C, ∀ x ∈ S, f 0 x + f 1 x <• (g : R) = u x) ∧
     (∃ i, ∀ u ∈ C, ∃ x ∈ S, f i x ≠ u x)
 
-/-- The bad event of one sumcheck round, abstractly (Lemma 6.6 of [CFW26], item 2). Mutual
-correlated agreement fails at `g`, or the prover's polynomial `h` has the sum `μ` and some
-candidate pair has a claim polynomial with a different sum that agrees with `h` at `g`. -/
+/-- The bad event of one sumcheck round, abstractly. Mutual correlated agreement fails at `g`, or
+the prover's polynomial `h` has the sum `μ` and some candidate pair has a claim polynomial with a
+different sum that agrees with `h` at `g`. -/
 def RoundBad (C : Set (ι → A)) (δ : ℝ) (F₀ F₁ : ι → A)
     (q : (ι → A) × (ι → A) → UniPoly M d) (h : UniPoly M d) (μ : M) (g : Ch) : Prop :=
   McaBad C δ F₀ F₁ g ∨ ∃ c ∈ halfCandidates C δ F₀ F₁,
@@ -94,8 +100,8 @@ theorem prEvent_roundBad_le [SampleableType Ch] [Finite Ch]
 
 /-- Outside the bad event of one sumcheck round, a codeword `u` that agrees with the fold
 `F₀ · (1 - g) + F₁ · g` on a large set `S` and whose claim is `h(g)` is the fold of a candidate
-pair. The halves of the pair agree with `F₀` and `F₁` on `S`, and its claim polynomial has the
-sum `μ` (Lemma 6.6 of [CFW26], item 2). -/
+pair. The halves of the pair agree with `F₀` and `F₁` on `S`, and its claim polynomial has the sum
+`μ`. -/
 theorem exists_halfCandidate_of_not_roundBad
     (C : Set (ι → A)) (δ : ℝ)
     (F₀ F₁ : ι → A)

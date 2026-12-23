@@ -28,6 +28,10 @@ same class if their answers lie in the same coset (`SameCoset`).
 
 This gives the bound `2^k ζ_C` of [CFW26], with no factor `2`.
 
+## Correspondence with [CFW26]
+
+* `tvDist_masked_le`: the statistical core of Lemma 6.5.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -138,10 +142,10 @@ theorem prEvent_not_sameCoset_le (α : G →+ W) (β : H →+ W) (c w : W) :
     rintro σ - ⟨r₀, h_r₀⟩
     exact h_w ⟨σ, r₀, h_r₀⟩
 
-/-- **Masked answers** (the statistical core of Lemma 6.5 of [CFW26]). The queries `q` are drawn
-from `μ`. For every mask `σ`, the answers `α q σ + c q + β q r` under a uniform seed `r` are at
-distance at most `ζ` from the output of `sim q`. Then replacing the mask in `out q σ` by an
-independent mask changes the distribution by at most `ζ`. -/
+/-- **Masked answers.** The queries `q` are drawn from `μ`. For every mask `σ`, the answers
+`α q σ + c q + β q r` under a uniform seed `r` are at distance at most `ζ` from the output of
+`sim q`. Then replacing the mask in `out q σ` by an independent mask changes the distribution by at
+most `ζ`. -/
 theorem tvDist_masked_le (μ : ProbComp Qt) (out : Qt → G → W → B) (α : Qt → G →+ W)
     (β : Qt → H →+ W) (c : Qt → W) (sim : Qt → ProbComp W) (ζ : ℝ)
     (h : ∀ σ : G, discreteTVDist

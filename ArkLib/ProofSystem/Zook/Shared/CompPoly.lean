@@ -25,6 +25,11 @@ multiplication on the right, so `UniPoly.eval h x = ∑ᵢ hᵢ * xⁱ`.
 None of the three needs `R` to be commutative: `Polynomial.eval x p` is `∑ᵢ pᵢ * xⁱ` over every
 semiring.
 
+## Correspondence with [CFW26]
+
+* `UniPoly.eval_eq_cpolynomial_eval`, `UniPoly.eval_eq_polynomial_eval`: the polynomials
+  `M_{<d}[X]` of Section 3.2 for `M = R`, as coefficient vectors.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -66,16 +71,16 @@ open CompPoly
 
 variable {R : Type} [Semiring R] [BEq R] [LawfulBEq R] {d : ℕ}
 
-/-- For `M = R`, the evaluation of a coefficient vector of `R_{<d}[X]` [CFW26] is the evaluation
-of the computable polynomial with these coefficients. The ring need not be commutative. -/
+/-- For `M = R`, the evaluation of a coefficient vector of `R_{<d}[X]` is the evaluation of the
+computable polynomial with these coefficients. The ring need not be commutative. -/
 theorem UniPoly.eval_eq_cpolynomial_eval (h : UniPoly R d) (x : R) :
     UniPoly.eval h x = (CPolynomial.ofFn h).eval x := by
   rw [CPolynomial.eval_ofFn]
   simp [UniPoly.eval]
 
-/-- For `M = R`, the evaluation of a coefficient vector of `R_{<d}[X]` [CFW26] is the evaluation
-of the Mathlib polynomial with these coefficients. The ring need not be commutative:
-`Polynomial.eval x p` is `∑ᵢ pᵢ * xⁱ`. -/
+/-- For `M = R`, the evaluation of a coefficient vector of `R_{<d}[X]` is the evaluation of the
+Mathlib polynomial with these coefficients. The ring need not be commutative: `Polynomial.eval x p`
+is `∑ᵢ pᵢ * xⁱ`. -/
 theorem UniPoly.eval_eq_polynomial_eval (h : UniPoly R d) (x : R) :
     UniPoly.eval h x = Polynomial.eval x (CPolynomial.ofFn h).toPoly := by
   rw [UniPoly.eval_eq_cpolynomial_eval, CPolynomial.eval_toPoly]

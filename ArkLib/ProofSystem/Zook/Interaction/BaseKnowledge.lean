@@ -18,6 +18,11 @@ codeword with `g + y · γ`, and decodes the input word `y` on this set. The bad
 `BaseBad` at the combination randomness and `SpotBad` at the spot checks. Both are bounded for
 every input, and outside them the extractor is correct (`relaxedRelation_baseWitness`).
 
+## Correspondence with [CFW26]
+
+* `baseWitness`: Lemma 7.4, the extractor of the combination randomness.
+* `relaxedRelation_baseWitness`, `baseCase_rbrKnowledgeSoundness`: Lemma 7.4.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -38,10 +43,9 @@ variable {R M «Σ» ι St : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ 
   [AddCommMonoid «Σ»] [Module Rᵐᵒᵖ «Σ»] [DecidableEq «Σ»] [Fintype ι] [Nonempty ι]
   {ℓ r t : ℕ} {Ch : Set R}
 
-/-- The extractor of the base case (Lemma 7.4 of [CFW26], combination randomness). Let `(f*, r*)`
-be the answer of the prover, and let `S` be the agreement set of its codeword with `g + y · γ`.
-The extractor returns a witness whose codeword agrees with the input word `y` on `S`. It returns
-the zero witness if there is none.
+/-- The extractor of the base case. Let `(f*, r*)` be the answer of the prover, and let `S` be the
+agreement set of its codeword with `g + y · γ`. The extractor returns a witness whose codeword
+agrees with the input word `y` on `S`. It returns the zero witness if there is none.
 
 This is erasure correction of `y` on the set `S`. The definition chooses the witness and does not
 compute it: an erasure-correction algorithm for the code would compute it. -/
@@ -54,12 +58,11 @@ noncomputable def baseWitness (Enc_C : Encoding R ℓ r ι «Σ») (y g : ι →
   else 0
 
 omit [DecidableEq M] in
-/-- The extractor of the base case is correct unless a bad event occurs (Lemma 7.4 of [CFW26]).
-Let the answer pass the target check and the spot checks at `Q`. If its codeword is far from
-`g + y · γ`, the bad event of the spot checks occurs. Otherwise the agreement set is large, and
-outside the bad event of the combination randomness some witness of the input claim has a
-codeword that agrees with `y` on this set. Below the minimum distance it is the witness that the
-extractor decodes. -/
+/-- The extractor of the base case is correct unless a bad event occurs. Let the answer pass the
+target check and the spot checks at `Q`. If its codeword is far from `g + y · γ`, the bad event of
+the spot checks occurs. Otherwise the agreement set is large, and outside the bad event of the
+combination randomness some witness of the input claim has a codeword that agrees with `y` on this
+set. Below the minimum distance it is the witness that the extractor decodes. -/
 theorem relaxedRelation_baseWitness
     (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → «Σ»)) (sl : ⟨M{ℓ}|(St)) (δ : ℝ)
     (h_inj : Function.Injective Enc_C)
@@ -94,9 +97,9 @@ theorem relaxedRelation_baseWitness
 
 variable [SampleableType ι] [SampleableType Ch]
 
-/-- Round-by-round knowledge soundness of the base case (Lemma 7.4 of [CFW26]), with the extractor
-`baseWitness`, which decodes the input word on the agreement set of the answer. The base case
-outputs no claim, so its output relation is true. -/
+/-- Round-by-round knowledge soundness of the base case, with the extractor `baseWitness`, which
+decodes the input word on the agreement set of the answer. The base case outputs no claim, so its
+output relation is true. -/
 theorem baseCase_rbrKnowledgeSoundness
     [Finite Ch] [SampleableType R]
     (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → «Σ»))

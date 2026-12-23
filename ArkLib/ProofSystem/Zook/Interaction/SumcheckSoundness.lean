@@ -16,6 +16,14 @@ public import ArkLib.ProofSystem.Zook.Shared.RoundCore
 Lemma 6.6 of [CFW26] for the script `sumcheck`. The languages come from `relationPre` and
 `relationMid` by quantifying over the witness.
 
+## Correspondence with [CFW26]
+
+* `inputLanguage`: Definition 5.7.
+* `midLanguage`: the state of Lemma 6.6.
+* `mask_challenge_spec`: Lemma 6.6, item 1 of the error bounds in its proof.
+* `round_challenge_spec`: Lemma 6.6, item 2 of the error bounds in its proof.
+* `sumcheckError`, `sumcheck_rbrSoundness`: Lemma 6.6.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -42,13 +50,12 @@ section Definitions
 variable (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
   (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M) (δ : ℝ)
 
-/-- The input language: some witness satisfies `relationPre` (Definition 5.7 of [CFW26]). -/
+/-- The input language: some witness satisfies `relationPre`. -/
 def inputLanguage :
     Set ((M × St) × (interleavedSlot ι «Σ» (K + 0)).bundle.Data) :=
   { x | ∃ f rand ybar, relationPre (k := K) Enc_C sl slₐ δ x.1.1 x.1.2 x.2 f rand ybar }
 
-/-- The language after `j` sumcheck rounds: some witness satisfies `relationMid`, the state of
-Lemma 6.6 of [CFW26]. -/
+/-- The language after `j` sumcheck rounds: some witness satisfies `relationMid`. -/
 def midLanguage (j : ℕ) :
     Set (RoundStatement M St Ch j × (interleavedSlot ι «Σ» (K + 0)).bundle.Data) :=
   { x | ∃ (k : ℕ) (h : K = j + k) (f : Fin (2 ^ k * ℓ + 2 ^ k * a) → R)
@@ -93,8 +100,8 @@ variable [SampleableType Ch]
   (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M) (δ : ℝ)
 
 omit [DecidableEq M] in
-/-- Combination randomness (Lemma 6.6 of [CFW26], item 1). A codeword of the list around `y` has
-`⟨sl(st), f⟩ ≠ μ`, so its condition is a nonzero polynomial of degree below `2` in `ε`. -/
+/-- Combination randomness. A codeword of the list around `y` has `⟨sl(st), f⟩ ≠ μ`, so its
+condition is a nonzero polynomial of degree below `2` in `ε`. -/
 theorem mask_challenge_spec
     [Finite Ch]
     (h_inj : Function.Injective Enc_C)
@@ -177,9 +184,9 @@ theorem mask_challenge_spec
 
 
 omit [DecidableEq M] in
-/-- Sumcheck challenge (Lemma 6.6 of [CFW26], item 2). A codeword close to the next fold either
-breaks mutual correlated agreement or is the fold of a codeword close to the current one, whose
-claim is a polynomial that differs from the prover's. -/
+/-- Sumcheck challenge. A codeword close to the next fold either breaks mutual correlated agreement
+or is the fold of a codeword close to the current one, whose claim is a polynomial that differs from
+the prover's. -/
 theorem round_challenge_spec
     [Finite Ch]
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)
@@ -372,7 +379,8 @@ variable [SampleableType Ch]
   (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M) (δ : ℝ)
 
 variable (M Ch) in
-/-- The errors of the zero-knowledge sumcheck (Lemma 6.6 of [CFW26]). -/
+/-- The round-by-round errors of the zero-knowledge sumcheck: `maskError` at the combination
+randomness and `roundError` at the challenge of round `j`. -/
 noncomputable def sumcheckError (C : Set (ι → «Σ»)) (K dₛ : ℕ) (δ : ℝ) :
     ChallengeNode oracleRoles (sumcheckProtocolSpec M Ch K dₛ) → ℝ≥0∞ :=
   combineDraw (m := fun _ ↦ ℝ≥0∞) oracleRoles (maskProtocolSpec M Ch)
@@ -381,7 +389,7 @@ noncomputable def sumcheckError (C : Set (ι → «Σ»)) (K dₛ : ℕ) (δ : �
     fun _ ↦ repeatNodes (M := fun _ ↦ ℝ≥0∞) K _ (fun j _ ↦ roundError M Ch C K dₛ δ j)
       (fun _ ↦ 0)
 
-/-- Round-by-round soundness of the zero-knowledge sumcheck (Lemma 6.6 of [CFW26]). -/
+/-- Round-by-round soundness of the zero-knowledge sumcheck. -/
 theorem sumcheck_rbrSoundness
     [Finite Ch]
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)

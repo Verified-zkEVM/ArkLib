@@ -27,6 +27,12 @@ row `0` is the exponent `0`, with `pow₀ = 1`, and row `e + 1` is the exponent 
 * `consistent_maskRounds`: the transcript is consistent.
 * `exists_maskRounds_eq`: every consistent transcript is the transcript of some columns.
 
+## Correspondence with [CFW26]
+
+* `Consistent`: the set `T_γ` of Lemma 6.2.
+* `consistent_maskRounds`: Lemma 6.2.
+* `exists_maskRounds_eq`: Lemma 6.2, item 2, on columns.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -180,15 +186,15 @@ def maskRounds : (k : ℕ) → (Fin (d + 1) → Fin (k + 1) → M) → (Fin d �
   | k + 1, A, g, γ => Fin.cons (maskRoundPoly k A g)
       (maskRounds k (fixCols A (γ 0)) (nextWeights g (γ 0)) (Fin.tail γ))
 
-/-- A consistent sumcheck transcript (the set `T_γ` of Lemma 6.2 of [CFW26]): the values of each
-round polynomial at `0` and `1` add up to the claim before the round, which is `μ` for the first
-round and the value of the previous round polynomial at its challenge afterwards. -/
+/-- A consistent sumcheck transcript: the values of each round polynomial at `0` and `1` add up to
+the claim before the round, which is `μ` for the first round and the value of the previous round
+polynomial at its challenge afterwards. -/
 def Consistent {D : ℕ} : (k : ℕ) → (Fin k → R) → M → (Fin k → UniPoly M D) → Prop
   | 0, _, _, _ => True
   | k + 1, γ, μ, h => UniPoly.eval (h 0) (0 : R) + UniPoly.eval (h 0) (1 : R) = μ ∧
       Consistent k (Fin.tail γ) (UniPoly.eval (h 0) (γ 0)) (Fin.tail h)
 
-/-- The sumcheck transcript of the mask polynomial is consistent (Lemma 6.2 of [CFW26]). -/
+/-- The sumcheck transcript of the mask polynomial is consistent. -/
 theorem consistent_maskRounds : ∀ (k : ℕ) (A : Fin (d + 1) → Fin (k + 1) → M) (g : Fin d → R)
     (γ : Fin k → R), (∀ i y, Commute (γ i) y) →
     Consistent k γ (maskTotal k A g) (maskRounds k A g γ)
@@ -233,10 +239,10 @@ theorem exists_leading (γ : R) : ∀ (n : ℕ) (t s : Fin n → M), ∃ c : Fin
     · rw [Fin.cons_succ, snoc_zero_succ, snoc_zero_succ, Fin.tail_cons]
       exact h_c' e'
 
-/-- **Every consistent transcript is the transcript of a mask** (Lemma 6.2 of [CFW26], item 2,
-on columns). The proof is by induction on the number of variables. The columns after the first
-challenge come from the induction hypothesis, and the leading coefficients of the columns are
-chosen so that the first round polynomial is the prescribed one. -/
+/-- **Every consistent transcript is the transcript of some columns.** The challenges are central.
+The proof is by induction on the number of variables. The columns after the first challenge come
+from the induction hypothesis, and the leading coefficients of the columns are chosen so that the
+first round polynomial is the prescribed one. -/
 theorem exists_maskRounds_eq : ∀ (k : ℕ) (g : Fin d → R) (γ : Fin k → R),
     (∀ i y, Commute (γ i) y) → ∀ (μ : M) (h : Fin k → UniPoly M (d + 2)), Consistent k γ μ h →
     ∃ A : Fin (d + 1) → Fin (k + 1) → M, maskTotal k A g = μ ∧ maskRounds k A g γ = h

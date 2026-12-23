@@ -29,6 +29,20 @@ variables fixed (`maskFix`) and through the power sums of `γ` (`roundWeights`).
 * `rowMasks_flatRand`, `foldFlat_flatRand`: the randomness `flatRand σ seed` has the masks
   `s_b(σ)`, and one fold of it is the randomness of the fixed mask and the folded seeds.
 
+## Correspondence with [CFW26]
+
+* `sum_U`: the mask sum of Construction 6.4.
+* `innerProd_slᵤ_s_hat`: Lemma 6.2, item 1, with a prefix.
+* `Ψ_s_b`: the sum `Ψ_j` of the proof of Lemma 6.6.
+* `maskStepPoly`: Construction 6.4.
+* `eval_maskStepPoly`: equation (8) for the table `v_b = s_b(σ)`, whose fold at `x` is the table of
+  the masks of `maskFix σ x` (`foldRows_s_b`). The round `j` of the paper is `j + 1` here.
+* `maskStepPoly_sum`: the identity `P_j(0) + P_j(1) = Ψ_{j-1}` after equation (8). The round `j` of
+  the paper is `j + 1` here, so the right-hand side is `Ψ_j`.
+* `flatRand`: Construction 6.4.
+* `interpretRandomness_eq_flatRand`: the randomness of Construction 6.4.
+* `foldFlat_flatRand`: Lemma 6.2, item 1, for one fold.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -60,7 +74,7 @@ theorem roundWeights_snoc (γ : Fin j → R) (x : R) :
   funext e
   simp [roundWeights, nextWeights, Fin.sum_univ_castSucc]
 
-/-- The mask sum of Construction 6.4 of [CFW26], `∑_b U_{σ,m}(b)`, from the columns of the mask. -/
+/-- The mask sum of the zero-knowledge sumcheck, `∑_b U_{σ,m}(b)`, from the columns of the mask. -/
 theorem sum_U (m : Fin dₘ → M) (σ : Mask R k dₘ (d + 2)) :
     ∑ b : BHypercube k, U σ m (b : Fin k → R) = maskTotal k (maskCols m σ) (0 : Fin d → R) := by
   rw [← sum_maskPolyAt]
@@ -93,8 +107,7 @@ theorem innerProd_slᵤ (m : Fin dₘ → M) (X : Fin k → R) (v : Fin (p dₘ 
   simp only [slᵤ, Matrix.of_apply, Equiv.symm_apply_apply]
 
 /-- The mask polynomial with the prefix `γ` fixed, at a central point `X`, is the pairing of the
-linear form `slᵤ` at `(γ, X)` with the vector `ŝ(X)` (Lemma 6.2 of [CFW26], item 1, with a
-prefix). -/
+linear form `slᵤ` at `(γ, X)` with the vector `ŝ(X)`. -/
 theorem innerProd_slᵤ_s_hat (m : Fin dₘ → M) (σ : Mask R k dₘ (d + 2)) (γ : Fin j → R)
     (h_γ : ∀ i y, Commute (γ i) y) (X : Fin k → R) (h_X : ∀ i y, Commute (X i) y) :
     ⟪slᵤ (j + k) dₘ (d + 2) (Fin.append γ X, m) 0, s_hat σ X⟫ =
@@ -121,8 +134,8 @@ theorem innerProd_slᵤ_s_hat (m : Fin dₘ → M) (σ : Mask R k dₘ (d + 2)) 
         unfold maskPolyAt
         exact Finset.sum_congr rfl fun u _ ↦ (h_sum _ _).symm
 
-/-- The sum `Ψ_j` of the proof of Lemma 6.6 of [CFW26] at the masks `s_b(σ)` of the rows is the
-total of the mask polynomial with the weights of the prefix. -/
+/-- For a central prefix `γ`, the sum `Ψ_j = ∑_b ⟨slᵤ((γ, b), m), v_b⟩` at the masks `v_b = s_b(σ)`
+of the rows is the total of the mask polynomial with the weights of the prefix. -/
 theorem Ψ_s_b (m : Fin dₘ → M) (σ : Mask R k dₘ (d + 2)) (γ : Fin j → R)
     (h_γ : ∀ i y, Commute (γ i) y) :
     Ψ j m γ (fun b ↦ s_b σ b) = maskTotal k (maskCols m σ) (roundWeights γ) := by
@@ -131,15 +144,15 @@ theorem Ψ_s_b (m : Fin dₘ → M) (σ : Mask R k dₘ (d + 2)) (γ : Fin j →
   exact Finset.sum_congr rfl fun b _ ↦
     innerProd_slᵤ_s_hat m σ γ h_γ _ fun i y ↦ Nat.cast_commute _ y
 
-/-- The round polynomial of the mask polynomial of the mask `σ` after the prefix `γ`
-(Construction 6.4 of [CFW26]). It is `0` for a masking degree below `2`. -/
+/-- The round polynomial of the mask polynomial of the mask `σ` after the prefix `γ`. It is `0` for
+a masking degree below `2`. -/
 def maskStepPoly : (dₛ : ℕ) → (Fin dₘ → M) → Mask R (k + 1) dₘ dₛ → (Fin j → R) → UniPoly M dₛ
   | d + 2, m, σ, γ => maskRoundPoly (d := d) k (maskCols m σ) (roundWeights γ)
   | _, _, _, _ => 0
 
 /-- The value of the round polynomial of the mask polynomial at a central challenge `x` is the sum
-`Ψ_{j+1}` at the prefix `(γ, x)` and the masks of the rows of the mask with its first variable
-fixed to `x` (the mask part of equation (8) of [CFW26]). -/
+`Ψ_{j+1}` at the prefix `(γ, x)` and the masks of the rows of the mask with its first variable fixed
+to `x`. -/
 theorem eval_maskStepPoly (h_d : 2 ≤ dₛ) (m : Fin dₘ → M) (σ : Mask R (k + 1) dₘ dₛ)
     (γ : Fin j → R) (h_γ : ∀ i y, Commute (γ i) y) (x : R) (h_x : ∀ y, Commute x y) :
     UniPoly.eval (maskStepPoly dₛ m σ γ) x =
@@ -155,8 +168,8 @@ theorem eval_maskStepPoly (h_d : 2 ≤ dₛ) (m : Fin dₘ → M) (σ : Mask R (
   rw [eval_maskRoundPoly _ _ _ h_x, ← maskCols_maskFix, ← roundWeights_snoc,
     Ψ_s_b m (maskFix σ x) (Fin.snoc γ x) h_snoc]
 
-/-- The values of the round polynomial of the mask polynomial at `0` and `1` add up to the sum
-`Ψ_j` at the prefix `γ` and the masks of the rows (the mask part of equation (8) of [CFW26]). -/
+/-- The values of the round polynomial of the mask polynomial at `0` and `1` add up to the sum `Ψ_j`
+at the prefix `γ` and the masks of the rows. -/
 theorem maskStepPoly_sum (h_d : 2 ≤ dₛ) (m : Fin dₘ → M) (σ : Mask R (k + 1) dₘ dₛ)
     (γ : Fin j → R) (h_γ : ∀ i y, Commute (γ i) y) :
     UniPoly.eval (maskStepPoly dₛ m σ γ) (0 : R) + UniPoly.eval (maskStepPoly dₛ m σ γ) (1 : R) =
@@ -168,11 +181,11 @@ theorem maskStepPoly_sum (h_d : 2 ≤ dₛ) (m : Fin dₘ → M) (σ : Mask R (k
     ← maskTotal_succ, Ψ_s_b m σ γ h_γ]
 
 /-- The randomness of the interleaved code whose rows have the masks `s_b(σ)` and the seeds
-`seed` (Construction 6.4 of [CFW26]). -/
+`seed`. -/
 def flatRand (σ : Mask R k dₘ dₛ) (seed : Rows R k r) : Fin (2 ^ k * (p dₘ dₛ + r)) → R :=
   (rowBlocks R k (p dₘ dₛ + r)).symm fun b ↦ Fin.append (s_b σ b) (seed b)
 
-/-- The randomness of Construction 6.4 of [CFW26], read as a mask and the seeds of the rows, is
+/-- The randomness of the zero-knowledge sumcheck, read as a mask and the seeds of the rows, is
 `flatRand` of this mask and these seeds. -/
 theorem interpretRandomness_eq_flatRand (rand : Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R) :
     interpretRandomness rand =
@@ -186,9 +199,8 @@ theorem rowMasks_flatRand (σ : Mask R k dₘ dₛ) (seed : Rows R k r) :
   funext b i
   simp [rowMasks, flatRand]
 
-/-- One fold of the randomness `flatRand σ seed` at a central `x` is the randomness of the mask
-with its first variable fixed to `x` and of the folded seeds (Lemma 6.2 of [CFW26], item 1, for
-one fold). -/
+/-- One fold of the randomness `flatRand σ seed` at a central `x` is the randomness of the mask with
+its first variable fixed to `x` and of the folded seeds. -/
 theorem foldFlat_flatRand (σ : Mask R (k + 1) dₘ dₛ) (seed : Rows R (k + 1) r) (x : R)
     (h_x : ∀ y, Commute x y) :
     foldFlat (flatRand σ seed) x = flatRand (maskFix σ x) (foldRows seed x) := by

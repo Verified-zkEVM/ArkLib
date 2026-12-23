@@ -21,6 +21,14 @@ codeword agrees with `g + y · γ` on a large set gives a witness whose codeword
 that set (`exists_witness_of_not_baseBad`). `SpotBad` is the event of the spot checks: the checks
 pass although the codeword of the answer is far from `g + y · γ` (`spot_challenge_knowledge`).
 
+## Correspondence with [CFW26]
+
+* `CombMcaBad`: Definition 3.19.
+* `CombBad`, `exists_halfCandidate_of_not_combMcaBad`, `exists_halfCandidate_of_not_combBad`,
+  `BaseBad`, `base_challenge_knowledge`, `exists_witness_of_not_baseBad`: Lemma 7.4, item 1 of the
+  error bounds in its proof.
+* `SpotBad`, `spot_challenge_knowledge`: Lemma 7.4, item 2 of the error bounds in its proof.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -42,9 +50,8 @@ variable {R M A ι : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M]
   [AddCommMonoid A] [Module Rᵐᵒᵖ A] [Fintype ι]
   {Ch : Set R}
 
-/-- Mutual correlated agreement fails at `γ` for the pair `(g, y)` (Definition 3.19 of [CFW26]):
-the combination `g + y · γ` agrees with a codeword on a large set on which one of the two words
-agrees with no codeword. -/
+/-- Mutual correlated agreement fails at `γ` for the pair `(g, y)`: the combination `g + y · γ`
+agrees with a codeword on a large set on which one of the two words agrees with no codeword. -/
 def CombMcaBad (C : Set (ι → A)) (δ : ℝ) (g y : ι → A) (γ : Ch) : Prop :=
   let f : Fin 2 → ι → A := ![g, y]
   ∃ S : Finset ι,
@@ -52,9 +59,9 @@ def CombMcaBad (C : Set (ι → A)) (δ : ℝ) (g y : ι → A) (γ : Ch) : Prop
     (∃ u ∈ C, ∀ x ∈ S, f 0 x + f 1 x <• (γ : R) = u x) ∧
     (∃ i, ∀ u ∈ C, ∃ x ∈ S, f i x ≠ u x)
 
-/-- The bad event of the combination step of the base case, abstractly (Lemma 7.4 of [CFW26],
-item 1). Mutual correlated agreement fails at `γ`, or some candidate pair `c` has an affine claim
-`c₀ c + c₁ c · γ` with a nonzero slope that vanishes at `γ`. -/
+/-- The bad event of the combination step of the base case, abstractly. Mutual correlated agreement
+fails at `γ`, or some candidate pair `c` has an affine claim `c₀ c + c₁ c · γ` with a nonzero slope
+that vanishes at `γ`. -/
 def CombBad (C : Set (ι → A)) (δ : ℝ) (g y : ι → A)
     (c₀ c₁ : (ι → A) × (ι → A) → M) (γ : Ch) : Prop :=
   CombMcaBad C δ g y γ ∨ ∃ c ∈ halfCandidates C δ g y, c₁ c ≠ 0 ∧ c₀ c + c₁ c <• (γ : R) = 0
@@ -90,7 +97,7 @@ theorem prEvent_combBad_le [SampleableType Ch] [Finite Ch]
 
 /-- Without a failure of mutual correlated agreement at `γ`, a codeword `u` that agrees with
 `g + y · γ` on a large set `S` is the combination of a candidate pair whose components agree with
-`g` and `y` on `S` (Lemma 7.4 of [CFW26], item 1). -/
+`g` and `y` on `S`. -/
 theorem exists_halfCandidate_of_not_combMcaBad
     (C : Set (ι → A)) (δ : ℝ)
     (g y : ι → A)
@@ -121,10 +128,9 @@ theorem exists_halfCandidate_of_not_combMcaBad
     rw [← h_agree x h_x]
     exact congrArg₂ (fun a b ↦ a + b <• (γ : R)) (h_0 x h_x) (h_1 x h_x)
 
-/-- Outside the bad event of the combination step, a codeword `u` that agrees with `g + y · γ` on
-a large set `S` is the combination of a candidate pair whose components agree with `g` and `y` on
-`S`, and whose affine claim vanishes at `γ` only if its slope is zero (Lemma 7.4 of [CFW26],
-item 1). -/
+/-- Outside the bad event of the combination step, a codeword `u` that agrees with `g + y · γ` on a
+large set `S` is the combination of a candidate pair whose components agree with `g` and `y` on `S`,
+and whose affine claim vanishes at `γ` only if its slope is zero. -/
 theorem exists_halfCandidate_of_not_combBad
     (C : Set (ι → A)) (δ : ℝ)
     (g y : ι → A)
@@ -154,10 +160,10 @@ variable {R M «Σ» ι St : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ 
   [AddCommMonoid «Σ»] [Module Rᵐᵒᵖ «Σ»] [DecidableEq «Σ»] [Fintype ι] [Nonempty ι]
   {ℓ r t : ℕ} {Ch : Set R}
 
-/-- The bad event of the combination randomness of the base case (Lemma 7.4 of [CFW26], item 1).
-Mutual correlated agreement fails at `γ` for the pair `(g, y)`, or a pair of codewords close to
-`(g, y)`, with messages `G` and `F`, has a wrong input claim `⟨sl(st), F⟩ ≠ μ` and satisfies the
-target equation `⟨sl(st), G⟩ + ⟨sl(st), F⟩ · γ = μ̃ + μ · γ`. -/
+/-- The bad event of the combination randomness of the base case. Mutual correlated agreement fails
+at `γ` for the pair `(g, y)`, or a pair of codewords close to `(g, y)`, with messages `G` and `F`,
+has a wrong input claim `⟨sl(st), F⟩ ≠ μ` and satisfies the target equation
+`⟨sl(st), G⟩ + ⟨sl(st), F⟩ · γ = μ̃ + μ · γ`. -/
 def BaseBad (Enc_C : Encoding R ℓ r ι «Σ») (sl : ⟨M{ℓ}|(St)) (δ : ℝ) (μ : M) (st : St)
     (y g : ι → «Σ») (μt : M) (γ : Ch) : Prop :=
   CombMcaBad (Set.range Enc_C) δ g y γ ∨
@@ -167,10 +173,10 @@ def BaseBad (Enc_C : Encoding R ℓ r ι «Σ») (sl : ⟨M{ℓ}|(St)) (δ : ℝ
       ⟪sl st 0, G.1⟫ + ⟪sl st 0, F.1⟫ <• (γ : R) = μt + μ <• (γ : R)
 
 omit [DecidableEq «Σ»] in
-/-- Combination randomness of the base case (Lemma 7.4 of [CFW26], item 1), for every input. The
-bad event has probability at most `baseError`: the candidate pairs are in the list around
-`(g, y)` of the code with two rows, and a pair with a wrong input claim satisfies the target
-equation at a root of a nonzero affine polynomial. -/
+/-- Combination randomness of the base case, for every input. The bad event has probability at most
+`baseError`: the candidate pairs are in the list around `(g, y)` of the code with two rows, and a
+pair with a wrong input claim satisfies the target equation at a root of a nonzero affine
+polynomial. -/
 theorem base_challenge_knowledge [SampleableType Ch] [Finite Ch]
     (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → «Σ»)) (sl : ⟨M{ℓ}|(St)) (δ : ℝ)
     (h_inj : Function.Injective Enc_C)
@@ -198,11 +204,10 @@ theorem base_challenge_knowledge [SampleableType Ch] [Finite Ch]
     · change claim (Enc_C G) - μt + (claim (Enc_C F) - μ) <• (γ : R) = 0
       rw [h_claim, h_claim, smul_sub, sub_add_sub_comm, h_t, sub_self]
 
-/-- Outside the bad event of the combination randomness, an answer that passes the target check
-and whose codeword agrees with `g + y · γ` on a large set `S` gives a witness of the input claim
-whose codeword agrees with `y` on `S` (Lemma 7.4 of [CFW26], item 1). Both `g` and `y` agree with
-codewords on `S`, the answer is the combination of their messages, and the target equation gives
-the input claim. -/
+/-- Outside the bad event of the combination randomness, an answer that passes the target check and
+whose codeword agrees with `g + y · γ` on a large set `S` gives a witness of the input claim whose
+codeword agrees with `y` on `S`. Both `g` and `y` agree with codewords on `S`, the answer is the
+combination of their messages, and the target equation gives the input claim. -/
 theorem exists_witness_of_not_baseBad
     (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → «Σ»)) (sl : ⟨M{ℓ}|(St)) (δ : ℝ)
     (h_inj : Function.Injective Enc_C)
@@ -231,18 +236,16 @@ theorem exists_witness_of_not_baseBad
   by_contra h_ne
   exact h_bad (Or.inr ⟨G, F, h_c, h_ne, h_t⟩)
 
-/-- The bad event of the spot checks of the base case (Lemma 7.4 of [CFW26], item 2): the target
-check and the spot checks pass at `Q` although the codeword of the answer is far from
-`g + y · γ`. -/
+/-- The bad event of the spot checks of the base case: the target check and the spot checks pass at
+`Q` although the codeword of the answer is far from `g + y · γ`. -/
 def SpotBad (Enc_C : Encoding R ℓ r ι «Σ») (sl : ⟨M{ℓ}|(St)) (δ : ℝ) (μ : M) (st : St)
     (y g : ι → «Σ») (μt : M) (γ : Ch) (ans : (Fin ℓ → R) × (Fin r → R)) (Q : Fin t → ι) : Prop :=
   ¬ (δᵣ(fun x ↦ g x + y x <• (γ : R), Enc_C ans) : ℝ) ≤ δ ∧
     ⟪sl st 0, ans.1⟫ = μt + μ <• (γ : R) ∧
     ∀ i, Enc_C ans (Q i) = g (Q i) + y (Q i) <• (γ : R)
 
-/-- Spot checks of the base case (Lemma 7.4 of [CFW26], item 2), for every input. The bad event
-has probability at most `(1 - δ)^t`: all `t` positions fall in the agreement set of two words
-that are far apart. -/
+/-- Spot checks of the base case, for every input. The bad event has probability at most
+`(1 - δ)^t`: all `t` positions fall in the agreement set of two words that are far apart. -/
 theorem spot_challenge_knowledge [SampleableType ι]
     (Enc_C : Encoding R ℓ r ι «Σ») (sl : ⟨M{ℓ}|(St)) (δ : ℝ)
     (μ : M) (st : St) (y g : ι → «Σ») (μt : M) (γ : Ch) (ans : (Fin ℓ → R) × (Fin r → R)) :

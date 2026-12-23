@@ -15,6 +15,10 @@ public import ArkLib.ProofSystem.Zook.Shared.CodeSwitchBounds
 Lemma 9.11 of [CFW26] for the script `codeSwitch`, between the languages of the relaxed relations
 `R̃^δ_{C,sl}` and `R̃^δ'_{C',sl'}`.
 
+## Correspondence with [CFW26]
+
+* `codeSwitchError`, `codeSwitch_rbrSoundness`: Lemma 9.11.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -60,17 +64,16 @@ theorem eval_codeSwitch
 variable [SampleableType ι] [SampleableType Dood] [SampleableType Dze]
 
 variable (M «Σ'» ι ι' Dood Dze) in
-/-- The errors of the code switch (Lemma 9.11 of [CFW26]): `Λ(C', δ')² / 2 · ε_ood` at the
-out-of-domain sample and `(1 - δ)^t + Λ(C', δ') · ε_zero` at the queries and the batching. -/
+/-- The errors of the code switch: `Λ(C', δ')² / 2 · ε_ood` at the out-of-domain sample and
+`(1 - δ)^t + Λ(C', δ') · ε_zero` at the queries and the batching. -/
 noncomputable def codeSwitchError (C' : Set (ι' → «Σ'»)) (t tood : ℕ) (δ δ' : ℝ)
     (εood εzero : ℝ≥0∞) :
     ChallengeNode oracleRoles (codeSwitchProtocolSpec M «Σ'» ι ι' Dood Dze t tood) → ℝ≥0∞
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => (Λ(C', δ') : ℝ≥0∞) ^ 2 / 2 * εood
   | _ => ENNReal.ofReal ((1 - δ) ^ t) + (Λ(C', δ') : ℝ≥0∞) * εzero
 
-/-- Round-by-round soundness of the code switch (Lemma 9.11 of [CFW26]). The honest prover
-encodes with `encP`, and the output language is that of the encoding `Enc_C'`: the verifier does
-not depend on either. -/
+/-- Round-by-round soundness of the code switch. The honest prover encodes with `encP`, and the
+output language is that of the encoding `Enc_C'`: the verifier does not depend on either. -/
 theorem codeSwitch_rbrSoundness
     [SampleableType R] {rP : ℕ}
     (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))

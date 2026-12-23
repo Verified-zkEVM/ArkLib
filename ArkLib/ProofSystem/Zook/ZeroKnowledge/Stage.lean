@@ -15,6 +15,10 @@ honest-verifier zero-knowledge on fresh inputs with error `2^k ζ_C + ζ_C' + ζ
 fresh output. It follows from Lemma 6.5, Lemma 9.10 and the composition theorem (Theorem 4.7): the
 code switch is zero-knowledge on every input, so the sumcheck need not have fresh output.
 
+## Correspondence with [CFW26]
+
+* `stageExecution`, `stageExecution_eq_fresh`, `stageExecution_hvzk`: Theorem 9.12.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -36,8 +40,7 @@ variable {R M ι ι' «Σ'» X St' Dood Dze N Rn S O : Type} [Ring R] [AddCommGr
   [SampleableType Dood] [SampleableType Dze] [SampleableType Rn]
   [SampleableType (Rows R k r)]
 
-/-- The honest execution of a stage (Theorem 9.12 of [CFW26]): the sumcheck, then the code switch
-on its output. -/
+/-- The honest execution of a stage: the sumcheck, then the code switch on its output. -/
 def stageExecution (m : Fin dₘ → M)
     (claim : X → (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) → Ch → (Fin k → Ch) →
       Fin k → UniPoly M (d + 2))
@@ -56,7 +59,7 @@ def stageExecution (m : Fin dₘ → M)
   (sumcheckExecution m claim stmtOut witOut ans).comp (switchExecution enc toMsg zeood ze)
 
 omit [SampleableType ι'] [SampleableType (Rows R k r)] in
-/-- A stage has fresh output (Theorem 9.12 of [CFW26]), because the code switch has. -/
+/-- A stage has fresh output, because the code switch has. -/
 theorem stageExecution_eq_fresh (m : Fin dₘ → M)
     (claim : X → (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) → Ch → (Fin k → Ch) →
       Fin k → UniPoly M (d + 2))
@@ -84,11 +87,11 @@ def stageSimulator (m : Fin dₘ → M)
   (sumcheckSimulator m base stmtOut ans (switchSimulator ze simze simC' D)).comp
     (b₂ := t) (V₁ := SumcheckView M Ch k d) (V₂ := SwitchView M Dood Dze tood) id
 
-/-- **Zero knowledge of a stage** (Theorem 9.12 of [CFW26]). Let `m` generate `M`, let the
-challenges be central, let `Enc_C` be zero-knowledge with `p` spare coordinates and error `ζ`, let
-the new encoding be zero-knowledge with error `ζ_C'` and let the out-of-domain zero-evader be
-private with error `ζ_ze`. On a fresh input, the simulated view of a stage is at distance at most
-`2^k ζ + (ζ_C' + ζ_ze)` from the extended view. -/
+/-- **Zero knowledge of a stage.** Let `m` generate `M`, let the challenges be central, let `Enc_C`
+be zero-knowledge with `p` spare coordinates and error `ζ`, let the new encoding be zero-knowledge
+with error `ζ_C'` and let the out-of-domain zero-evader be private with error `ζ_ze`. On a fresh
+input, the simulated view of a stage is at distance at most `2^k ζ + (ζ_C' + ζ_ze)` from the
+extended view. -/
 theorem stageExecution_hvzk (m : Fin dₘ → M)
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ (d + 2)) r →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
     {simC : (Fin t → ι) → ProbComp (Fin t → Fin w → M)} {ζ : ℝ}

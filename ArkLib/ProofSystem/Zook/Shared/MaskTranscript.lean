@@ -25,6 +25,14 @@ Fixing the first variable of `ŝ` to `x` gives the polynomial `ŝ` of the mask `
 * `exists_mask_of_consistent`: if `m` generates `M`, every consistent transcript is the transcript
   of some mask.
 
+## Correspondence with [CFW26]
+
+* `foldRows_s_b`: Lemma 6.2, item 1, for one fold. After `k` folds the table has the single entry
+  `∑ᵢ σᵢ · γᵢ₊₁ ⋯ γₖ` of the lemma.
+* `U_eq_maskPolyAt`: Definition 6.1.
+* `sum_maskPolyAt`, `eval_maskRoundPoly_maskCols`: Lemma 6.2.
+* `exists_mask_of_consistent`: Lemma 6.2, item 2.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -66,9 +74,8 @@ theorem s_hat_cons (σ : Mask R (k + 1) dₘ dₛ) (x : R) (X : Fin k → R) :
   abel
 
 omit [AddCommGroup M] [Module Rᵐᵒᵖ M] in
-/-- **The fold of the masks of the rows** (Lemma 6.2 of [CFW26], item 1, for one fold). Folding
-the table of the masks `s_b(σ)` at a central `x` gives the table of the masks of `maskFix σ x`.
-After `k` folds the table has the single entry `∑ᵢ σᵢ · γᵢ₊₁ ⋯ γₖ`. -/
+/-- **The fold of the masks of the rows.** Folding the table of the masks `s_b(σ)` at a central `x`
+gives the table of the masks of `maskFix σ x`. -/
 theorem foldRows_s_b (σ : Mask R (k + 1) dₘ dₛ) (x : R) (h_x : ∀ y, Commute x y) :
     foldRows (fun b ↦ s_b σ b) x = fun c ↦ s_b (maskFix σ x) c := by
   funext c ue
@@ -118,7 +125,7 @@ def maskPolyAt (σ : Mask R k dₘ (d + 2)) (m : Fin dₘ → M) (g : Fin d → 
   ∑ u, m u <• ∑ e : Fin (d + 1), s_hat σ X (finProdFinEquiv (u, e)) *
     (Fin.cases 1 (fun e' ↦ g e' + ∑ j, X j ^ (e'.val + 1)) e : R)
 
-/-- The mask polynomial of Definition 6.1 of [CFW26] is the case of an empty prefix. -/
+/-- The mask polynomial `U_{σ,m}` is `maskPolyAt` at the weights `0`, those of the empty prefix. -/
 theorem U_eq_maskPolyAt (σ : Mask R k dₘ (d + 2)) (m : Fin dₘ → M) (X : Fin k → R) :
     U σ m X = maskPolyAt σ m 0 X := by
   unfold U maskPolyAt
@@ -144,8 +151,8 @@ theorem maskPolyAt_cons (σ : Mask R (k + 1) dₘ (d + 2)) (m : Fin dₘ → M) 
   | zero => simp
   | succ e' => simp [nextWeights, Fin.sum_univ_succ, add_assoc]
 
-/-- **The total of the mask polynomial** (Lemma 6.2 of [CFW26]): the total computed from the
-columns is the sum of the mask polynomial over the hypercube. -/
+/-- **The total of the mask polynomial**: the total computed from the columns is the sum of the mask
+polynomial over the hypercube. -/
 theorem sum_maskPolyAt (m : Fin dₘ → M) : ∀ (k : ℕ) (σ : Mask R k dₘ (d + 2)) (g : Fin d → R),
     ∑ b : BHypercube k, maskPolyAt σ m g (b : Fin k → R) = maskTotal k (maskCols m σ) g
   | 0, σ, g => by
@@ -166,9 +173,9 @@ theorem sum_maskPolyAt (m : Fin dₘ → M) : ∀ (k : ℕ) (σ : Mask R k dₘ 
       maskCols_maskFix, Fin.val_zero, Nat.cast_zero, Fin.val_one, Nat.cast_one]
     exact (maskTotal_succ _ _).symm
 
-/-- **The round polynomial of the mask polynomial** (Lemma 6.2 of [CFW26]): at a central `x`, the
-round polynomial computed from the columns is the sum of the mask polynomial over the hypercube,
-with its first variable fixed to `x`. -/
+/-- **The round polynomial of the mask polynomial**: at a central `x`, the round polynomial computed
+from the columns is the sum of the mask polynomial over the hypercube, with its first variable fixed
+to `x`. -/
 theorem eval_maskRoundPoly_maskCols (m : Fin dₘ → M) (σ : Mask R (k + 1) dₘ (d + 2))
     (g : Fin d → R) (x : R) (h_x : ∀ y, Commute x y) :
     UniPoly.eval (maskRoundPoly k (maskCols m σ) g) x =
@@ -176,9 +183,9 @@ theorem eval_maskRoundPoly_maskCols (m : Fin dₘ → M) (σ : Mask R (k + 1) d�
   rw [eval_maskRoundPoly _ _ _ h_x, ← maskCols_maskFix, ← sum_maskPolyAt]
   exact Finset.sum_congr rfl fun b _ ↦ (maskPolyAt_cons σ m g x _).symm
 
-/-- **Every consistent transcript is the transcript of a mask** (Lemma 6.2 of [CFW26], item 2).
-If `m` generates `M` and the challenges are central, the map from masks to sumcheck transcripts of
-the mask polynomial is onto the consistent transcripts. -/
+/-- **Every consistent transcript is the transcript of a mask.** If `m` generates `M` and the
+challenges are central, the map from masks to sumcheck transcripts of the mask polynomial is onto
+the consistent transcripts. -/
 theorem exists_mask_of_consistent {m : Fin dₘ → M}
     (h_m : ∀ θ : M, ∃ c : Fin dₘ → R, ∑ u, m u <• c u = θ) (g : Fin d → R) (γ : Fin k → R)
     (h_γ : ∀ i y, Commute (γ i) y) (μ : M) (h : Fin k → UniPoly M (d + 2))

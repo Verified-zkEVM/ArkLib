@@ -10,7 +10,8 @@ public import ArkLib.ProofSystem.Zook.Shared.RoundCoreKnowledge
 
 /-! # ZOOK: knowledge soundness of a sumcheck round, and of the sumcheck
 
-Lemma 6.6 of [CFW26], item 2. The extractor `unfoldWitness` takes a witness after the challenge of
+The sumcheck rounds of Lemma 6.6 of [CFW26]: the extractor of a round and item 2 of the error
+bounds in its proof. The extractor `unfoldWitness` takes a witness after the challenge of
 round `j`, reads the agreement set of its codeword with the fold of the oracle, and decodes the
 fold before the challenge on this set. The bad event `RoundBadEvent` is `RoundBad` for the two
 halves of the fold before the challenge, with the claim polynomials of the candidate pairs
@@ -28,6 +29,15 @@ whose rows have their own masks: only its existence is proved (`claim_step`), an
 polynomial `honestStepPoly` is for the masks of the honest prover. `candidatePoly` chooses the
 witness of a pair of words. The three occur only in the extractors that decode and in the bad
 event of a round. No script calls them.
+
+## Correspondence with [CFW26]
+
+* `unfoldWitness`: Lemma 6.6, the extractor of a sumcheck round.
+* `claimPoly`: the polynomial of equation (8) plus the term of the message, as in item 2 of the
+  error bounds in the proof of Lemma 6.6.
+* `RoundBadEvent`, `round_challenge_knowledge`, `midRelation_unfoldWitness`,
+  `sumcheckRound_rbrKnowledgeSoundness`: Lemma 6.6, item 2 of the error bounds in its proof.
+* `sumcheck_rbrKnowledgeSoundness`: Lemma 6.6.
 
 ## References
 
@@ -68,11 +78,11 @@ theorem le_card_agreementSet {A : Type} [DecidableEq A] (u v : ι → A) (δ : �
   refine h_S.trans ?_
   exact_mod_cast Finset.card_le_card fun z h_z ↦ (mem_agreementSet u v z).mpr (h_agree z h_z)
 
-/-- The extractor of a sumcheck round (Lemma 6.6 of [CFW26], item 2). Let `⟨k, f', rand'⟩` be a
-witness after the challenge `g` of round `j`, and let `S` be the agreement set of its codeword
-with the fold of the oracle `y` at `(γ, g)`. The extractor returns a witness with `2 ^ (k + 1)`
-rows whose codeword agrees on `S` with the fold of `y` at `γ`. It returns the zero witness if
-there is none, or if the numbers of rows do not match.
+/-- The extractor of a sumcheck round. Let `⟨k, f', rand'⟩` be a witness after the challenge `g` of
+round `j`, and let `S` be the agreement set of its codeword with the fold of the oracle `y` at
+`(γ, g)`. The extractor returns a witness with `2 ^ (k + 1)` rows whose codeword agrees on `S` with
+the fold of `y` at `γ`. It returns the zero witness if there is none, or if the numbers of rows do
+not match.
 
 This is erasure correction of the fold of `y` at `γ` on the set `S`. The definition chooses the
 witness and does not compute it: an erasure-correction algorithm for the code would compute it. -/
@@ -99,8 +109,8 @@ variable (h_d : 3 ≤ dₛ) (j : ℕ) {k : ℕ} (h₁ : K = j + (k + 1))
   (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M)
   (st : St) (ε : R) (γ : Fin j → R)
 
-/-- The claim polynomial of a witness with `2 ^ (k + 1)` rows in round `j` (equation (8) of
-[CFW26]): a polynomial of degree below `dₛ` chosen from `claim_step`. -/
+/-- The claim polynomial of a witness with `2 ^ (k + 1)` rows in round `j`: a polynomial of degree
+below `dₛ` chosen from `claim_step`. -/
 noncomputable def claimPoly (f : Fin (2 ^ (k + 1) * ℓ + 2 ^ (k + 1) * a) → R)
     (rand : Fin (2 ^ (k + 1) * (p dₘ dₛ + r)) → R) : UniPoly M dₛ :=
   (claim_step h_d (two_pow_split (show K = j + 1 + k by omega) ℓ) (two_pow_split h₁ ℓ)
@@ -168,10 +178,10 @@ variable [SampleableType Ch]
   (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r →ₗ[Rᵐᵒᵖ] (ι → «Σ»))
   (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M) (δ : ℝ)
 
-/-- The bad event of sumcheck round `j` (Lemma 6.6 of [CFW26], item 2): `RoundBad` for the two
-halves of the fold of the oracle at `γ` and the claim polynomials of the candidate pairs. Mutual
-correlated agreement fails at `g` for the two halves, or a pair of codewords close to the halves
-has a claim polynomial with a wrong sum that agrees with the prover's polynomial `h` at `g`. -/
+/-- The bad event of sumcheck round `j`: `RoundBad` for the two halves of the fold of the oracle at
+`γ` and the claim polynomials of the candidate pairs. Mutual correlated agreement fails at `g` for
+the two halves, or a pair of codewords close to the halves has a claim polynomial with a wrong sum
+that agrees with the prover's polynomial `h` at `g`. -/
 def RoundBadEvent (h_d : 3 ≤ dₛ) (j : ℕ) {k : ℕ} (h₁ : K = j + (k + 1))
     (μ : M) (st : St) (ε : Ch) (γ : Fin j → Ch) (y : InterleavedWord ι «Σ» (K + 0))
     (h : UniPoly M dₛ) (g : Ch) : Prop :=
@@ -182,9 +192,9 @@ def RoundBadEvent (h_d : 3 ≤ dₛ) (j : ℕ) {k : ℕ} (h₁ : K = j + (k + 1)
     (candidatePoly h_d j h₁ sl slₐ m st (ε : R) (fun i ↦ (γ i : R)) Enc_C) h μ g
 
 omit [DecidableEq M] [DecidableEq «Σ»] in
-/-- Sumcheck challenge (Lemma 6.6 of [CFW26], item 2), for every input. The bad event of round
-`j` has probability at most `roundError`: the candidate pairs are the halves of the codewords in
-the list around the fold of the oracle. -/
+/-- Sumcheck challenge, for every input. The bad event of round `j` has probability at most
+`roundError`: the candidate pairs are the halves of the codewords in the list around the fold of the
+oracle. -/
 theorem round_challenge_knowledge
     [Finite Ch]
     (h_d : 3 ≤ dₛ) (j : ℕ) {k : ℕ} (h₁ : K = j + (k + 1))
@@ -217,12 +227,12 @@ theorem round_challenge_knowledge
   exact add_le_add le_rfl (mul_le_mul' h_list le_rfl)
 
 omit [DecidableEq M] [SampleableType Ch] in
-/-- The extractor of a sumcheck round is correct unless the bad event occurs (Lemma 6.6 of
-[CFW26], item 2). Let `w` be a witness of the state after the challenge `g`, for a polynomial `h`
-that passes the check `h(0) + h(1) = μ`. Outside the bad event both halves of the fold before the
-challenge agree with codewords on the agreement set of `w`. Their join is the codeword that the
-extractor decodes, its fold is the codeword of `w`, and its claim polynomial agrees with `h` at
-`g`, so its claim before the round is `μ`. -/
+/-- The extractor of a sumcheck round is correct unless the bad event occurs. Let `w` be a witness
+of the state after the challenge `g`, for a polynomial `h` that passes the check `h(0) + h(1) = μ`.
+Outside the bad event both halves of the fold before the challenge agree with codewords on the
+agreement set of `w`. Their join is the codeword that the extractor decodes, its fold is the
+codeword of `w`, and its claim polynomial agrees with `h` at `g`, so its claim before the round is
+`μ`. -/
 theorem midRelation_unfoldWitness
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)
     (h_inj : Function.Injective Enc_C)
@@ -330,9 +340,8 @@ theorem midRelation_unfoldWitness
   rw [candidatePoly_eq h_d j h₁ sl slₐ m st (ε : R) γR Enc_C h_inj c f rand h_enc]
   exact (claimPoly_sum h_d j h₁ sl slₐ m st (ε : R) γR f rand).symm
 
-/-- Round-by-round knowledge soundness of sumcheck round `j` (Lemma 6.6 of [CFW26], item 2), with
-the extractor `unfoldWitness`, which decodes the fold of the oracle on the agreement set of the
-witness after the challenge. -/
+/-- Round-by-round knowledge soundness of sumcheck round `j`, with the extractor `unfoldWitness`,
+which decodes the fold of the oracle on the agreement set of the witness after the challenge. -/
 theorem sumcheckRound_rbrKnowledgeSoundness
     [Finite Ch]
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)
@@ -371,7 +380,7 @@ variable [SampleableType Ch]
   (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r →ₗ[Rᵐᵒᵖ] (ι → «Σ»))
   (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M) (δ : ℝ)
 
-/-- Round-by-round knowledge soundness of the zero-knowledge sumcheck (Lemma 6.6 of [CFW26]). -/
+/-- Round-by-round knowledge soundness of the zero-knowledge sumcheck. -/
 theorem sumcheck_rbrKnowledgeSoundness
     [Finite Ch]
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)

@@ -24,6 +24,11 @@ the rounds (`finalClaim`). They iterate the functions of the script: `honestRoun
   polynomials are consistent with the claim, and the state after the rounds satisfies the round
   relation with the claim after the rounds.
 
+## Correspondence with [CFW26]
+
+* `honestRounds_eq_maskRounds_add`: the decomposition `τ = π_γ(σ) + u` in the proof of Lemma 6.5.
+* `roundRelation_honestRounds`: the completeness paragraph of Construction 6.4.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -109,9 +114,8 @@ def finalClaim {D : ℕ} : (n : ℕ) → M → (Fin n → R) → (Fin n → UniP
   | 0, μ, _, _ => μ
   | n + 1, _, γ, h => finalClaim n (UniPoly.eval (h 0) (γ 0)) (Fin.tail γ) (Fin.tail h)
 
-/-- **The honest round polynomials are those of the mask polynomial plus those of the mask `0`**
-(the decomposition `τ = π_γ(σ) + u` in the proof of Lemma 6.5 of [CFW26]). The seeds do not
-matter. -/
+/-- **The honest round polynomials are those of the mask polynomial plus those of the mask `0`.**
+The seeds do not matter. -/
 theorem honestRounds_eq_maskRounds_add {r' : ℕ} (m : Fin dₘ → M) (sl : ⟨M{2 ^ K * ℓ}|(St))
     (slₐ : ⟨M{2 ^ K * a}|(St)) (st : St) (ε : Ch) :
     ∀ (n j : ℕ) (_ : K = j + n) (γ' : Fin j → Ch) (f : Fin (2 ^ n * ℓ + 2 ^ n * a) → R)
@@ -140,10 +144,9 @@ theorem honestRounds_eq_maskRounds_add {r' : ℕ} (m : Fin dₘ → M) (sl : ⟨
       h_tail, h_head r σ seed, h_head r' 0 seed', maskCols_zero, maskRoundPoly_zero, zero_add]
     rfl
 
-/-- **The honest transcript** (the completeness paragraph of Construction 6.4 of [CFW26]). From a
-state that satisfies the round relation after `j` rounds, the round polynomials of the `n` rounds
-that remain are consistent with the claim, and the state after them satisfies the round relation
-with the claim after them. -/
+/-- **The honest transcript.** From a state that satisfies the round relation after `j` rounds, the
+round polynomials of the `n` rounds that remain are consistent with the claim, and the state after
+them satisfies the round relation with the claim after them. -/
 theorem roundRelation_honestRounds
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c) (h_d : 3 ≤ dₛ)
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r →ₗ[Rᵐᵒᵖ] (ι → «Σ»))

@@ -14,6 +14,11 @@ Lemma 7.3 of [CFW26]: the non-succinct protocol of Construction 7.2 is perfect h
 zero-knowledge on every input of `R_{C,sl}`, with a uniform-query simulator that makes `t` queries
 to the input oracle.
 
+## Correspondence with [CFW26]
+
+* `baseExecution`: Construction 7.2.
+* `baseSimulator`, `baseExecution_hvzk`: Lemma 7.3.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -40,9 +45,8 @@ and the answer `(f*, r*)`. -/
 abbrev BaseView (ℓ r t : ℕ) : Type :=
   Ch × (Fin t → «Σ») × M × ((Fin ℓ → R) × (Fin r → R))
 
-/-- The honest execution of the base case (Construction 7.2 of [CFW26]). The verifier queries the
-input oracle and the mask word at the same `t` uniform positions. The output relation is
-trivial. -/
+/-- The honest execution of the base case. The verifier queries the input oracle and the mask word
+at the same `t` uniform positions. The output relation is trivial. -/
 def baseExecution (Enc_C : Encoding R ℓ r ι «Σ») (sl : ⟨M{ℓ}|(St)) :
     Execution (M × St) ι «Σ» ((Fin ℓ → R) × (Fin r → R)) (BaseView R M «Σ» Ch ℓ r t) t
       Unit Unit Unit Unit Unit where
@@ -54,9 +58,8 @@ def baseExecution (Enc_C : Encoding R ℓ r ι «Σ») (sl : ⟨M{ℓ}|(St)) :
       Q, (), (), fun _ ↦ ()⟩
   ans _ _ := ()
 
-/-- The simulator of the base case (Lemma 7.3 of [CFW26]). It samples the combination randomness
-and the answer, and computes the mask claim and the queried values of the mask word from the
-checks of the verifier. -/
+/-- The simulator of the base case. It samples the combination randomness and the answer, and
+computes the mask claim and the queried values of the mask word from the checks of the verifier. -/
 def baseSimulator (Enc_C : Encoding R ℓ r ι «Σ») (sl : ⟨M{ℓ}|(St))
     (D : UniformQuery Unit Unit Unit t' S O) :
     UniformQuery (M × St) ι «Σ» t ((M × St) × Ch × ((Fin ℓ → R) × (Fin r → R)))
@@ -72,8 +75,8 @@ def baseSimulator (Enc_C : Encoding R ℓ r ι «Σ») (sl : ⟨M{ℓ}|(St))
     pure ((s.2.1, fun i ↦ Enc_C s.2.2 (Q i) - ay i <• (s.2.1 : R),
       ⟪sl s.1.2 0, s.2.2.1⟫ - s.1.1 <• (s.2.1 : R), s.2.2), (Qd, fun _ ↦ ()), o)
 
-/-- **Zero knowledge of the base case** (Lemma 7.3 of [CFW26]). On every input of `R_{C,sl}` and
-for every distinguisher, the simulated view has the distribution of the extended view. -/
+/-- **Zero knowledge of the base case.** On every input of `R_{C,sl}` and for every distinguisher,
+the simulated view has the distribution of the extended view. -/
 theorem baseExecution_hvzk
     (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → «Σ»)) (sl : ⟨M{ℓ}|(St))
     (D : UniformQuery Unit Unit Unit t' S O)

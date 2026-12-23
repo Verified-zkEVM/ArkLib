@@ -18,6 +18,11 @@ soundness (Lemma 7.4).
 The witness is the message and the randomness `(f, r)`. The honest prover samples the mask
 `(g, r')` and keeps it in its state.
 
+## Correspondence with [CFW26]
+
+* `baseCase`: Construction 7.2.
+* `baseCaseError`, `baseCase_rbrSoundness`: Lemma 7.4.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -48,7 +53,9 @@ abbrev baseProtocolSpec (Ch : Type) (ℓ r t : ℕ) : OracleProtocolSpec :=
         OracleProtocolSpec.message ((Fin ℓ → R) × (Fin r → R)) fun _ ↦
           OracleProtocolSpec.challenge (Fin t → ι) OracleProtocolSpec.done
 
-/-- The base case (Construction 7.2 of [CFW26]). -/
+/-- The base case: the prover sends the encoding of a fresh mask and its claim, then the mask plus
+the witness times the challenge `γ`. The verifier makes the target check and the spot checks at `t`
+positions. -/
 def baseCase
     [SampleableType R]
     (Enc_C : Encoding R ℓ r ι «Σ»)
@@ -94,15 +101,14 @@ theorem eval_baseCase
 variable [Fintype ι] [Nonempty ι] [SampleableType ι] [SampleableType Ch]
 
 variable (R M «Σ» ι Ch) in
-/-- The errors of the base case (Lemma 7.4 of [CFW26]):
-`ϵ_mca(C, δ) + Λ(C^{≡2}, δ) · ϵ_pil(C, 1, 2)` at the combination randomness and `(1 - δ)^t` at the
-spot checks. -/
+/-- The errors of the base case: `ϵ_mca(C, δ) + Λ(C^{≡2}, δ) · ϵ_pil(C, 1, 2)` at the combination
+randomness and `(1 - δ)^t` at the spot checks. -/
 noncomputable def baseCaseError (C : Set (ι → «Σ»)) (ℓ r t : ℕ) (δ : ℝ) :
     ChallengeNode oracleRoles (baseProtocolSpec R M «Σ» ι Ch ℓ r t) → ℝ≥0∞
   | ⟨.inr ⟨_, .inr ⟨_, .inl _⟩⟩, _⟩ => baseError M Ch C δ
   | _ => ENNReal.ofReal ((1 - δ) ^ t)
 
-/-- Round-by-round soundness of the base case (Lemma 7.4 of [CFW26]). -/
+/-- Round-by-round soundness of the base case. -/
 theorem baseCase_rbrSoundness
     [Finite Ch] [SampleableType R]
     (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → «Σ»))

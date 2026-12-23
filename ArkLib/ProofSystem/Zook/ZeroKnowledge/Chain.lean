@@ -20,6 +20,10 @@ inputs, and each of the stages maps valid inputs to valid outputs, then so is th
 sum of the errors (`tailExecution_hvzk`). The proof is the induction of [CFW26] from the last
 reduction backwards, by `HVZKOn.comp_fresh`.
 
+## Correspondence with [CFW26]
+
+* `tailExecution_hvzk`: the composition argument of Theorem 10.2.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -103,13 +107,12 @@ def tailError (ζs ζb : ℕ → ℝ) : ℕ → ℕ → ℝ
 
 variable [∀ i, SampleableType (Rn i)] [∀ i, SampleableType (ι i)] {S : Type}
 
-/-- **Zero knowledge of a chain** (the composition argument of Theorem 10.2 of [CFW26]). Take `n`
-stages from level `i`. Suppose that on valid fresh inputs the last reduction is honest-verifier
-zero-knowledge at level `i + n`, and each of the `n` stages is honest-verifier zero-knowledge for
-every distinguisher that makes as many queries as the simulator of the next level. Suppose that
-each of these stages maps valid inputs to valid outputs. Then the stages followed by the last
-reduction are honest-verifier zero-knowledge on valid fresh inputs, with the sum of the errors.
-Nothing is assumed of the other levels. -/
+/-- **Zero knowledge of a chain.** Take `n` stages from level `i`. Suppose that on valid fresh
+inputs the last reduction is honest-verifier zero-knowledge at level `i + n`, and each of the `n`
+stages is honest-verifier zero-knowledge for every distinguisher that makes as many queries as the
+simulator of the next level. Suppose that each of these stages maps valid inputs to valid outputs.
+Then the stages followed by the last reduction are honest-verifier zero-knowledge on valid fresh
+inputs, with the sum of the errors. Nothing is assumed of the other levels. -/
 theorem tailExecution_hvzk
     (enc : ∀ i, Msg i × Rn i → ι i → A i)
     (pre : ∀ i, X i → (ι i → A i) → Msg i × Rn i →

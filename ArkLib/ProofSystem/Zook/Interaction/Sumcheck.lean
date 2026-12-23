@@ -19,6 +19,10 @@ randomness is a mask `σ` and the seeds of the rows: the mask of the row `b` is 
 message and the seeds and fixes one variable of the mask (`FoldedWitness`). The honest round
 polynomial is `honestStepPoly`, so the scripts are computable.
 
+## Correspondence with [CFW26]
+
+* `MaskedWitness`, `honestRoundPoly`, `sumcheck`: Construction 6.4.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -47,8 +51,8 @@ def interleavedSlot (ι «Σ» : Type) (k : ℕ) : OracleSlot :=
 abbrev FlatWitness (R : Type) (k ℓ a p r : ℕ) : Type :=
   (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) × (Fin (2 ^ k * (p + r)) → R)
 
-/-- The message and the randomness of the interleaved code with `2 ^ k` rows, with the
-randomness read as a mask and the seeds of the rows (Construction 6.4 of [CFW26]). -/
+/-- The message and the randomness of the interleaved code with `2 ^ k` rows, with the randomness
+read as a mask and the seeds of the rows. -/
 abbrev MaskedWitness (R : Type) (k ℓ a dₘ dₛ r : ℕ) : Type :=
   (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) × (Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R)
 
@@ -108,9 +112,8 @@ def foldMap (γ : Fin k → R) :
 
 variable {Ch : Set R}
 
-/-- The honest round polynomial at round `j` of `k` (Construction 6.4 of [CFW26]):
-`honestStepPoly` on the folded state. It is `0` on a state whose number of variables left does not
-match the round. -/
+/-- The honest round polynomial at round `j` of `k`: `honestStepPoly` on the folded state. It is `0`
+on a state whose number of variables left does not match the round. -/
 def honestRoundPoly
     (m : Fin dₘ → M)
     (sl : ⟨M{2 ^ k * ℓ}|(St)) (slₐ : ⟨M{2 ^ k * a}|(St))
@@ -173,7 +176,8 @@ abbrev sumcheckProtocolSpec (Ch : Type) (k dₛ : ℕ) : OracleProtocolSpec :=
   (maskProtocolSpec M Ch).append fun _ ↦
     repeatProtocolSpec (fun _ ↦ roundProtocolSpec M Ch dₛ) k OracleProtocolSpec.done
 
-/-- The zero-knowledge sumcheck (Construction 6.4 of [CFW26]). -/
+/-- The zero-knowledge sumcheck: the mask sum and the combination randomness, then `k` sumcheck
+rounds, then the output claim on the virtual oracle `Fold(f, γ)`. -/
 def sumcheck
     (m : Fin dₘ → M)
     (sl : ⟨M{2 ^ k * ℓ}|(St)) (slₐ : ⟨M{2 ^ k * a}|(St)) :

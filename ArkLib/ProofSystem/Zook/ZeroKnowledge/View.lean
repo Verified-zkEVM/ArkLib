@@ -31,6 +31,18 @@ queries to the input oracle, and the distance between the views covers them.
 The number of queries of a distinguisher or a simulator is fixed, where [CFW26] allows any number
 up to a bound.
 
+## Correspondence with [CFW26]
+
+* `UniformQuery`: Definitions 4.9 and 4.10.
+* `ExtView`, `extView`: Definition 4.1.
+* `simView`: the condition of Definition 4.3 on the queries in the output of the simulator.
+* `HVZKOn`: Definition 4.3.
+* `Execution.comp`: Construction 4.8.
+* `UniformQuery.comp`, `HVZKOn.comp`: Theorem 4.7.
+* `freshInput`: Definition 4.2.
+* `Execution.fresh`: Definition 4.5.
+* `Execution.comp_fresh`, `HVZKOn.comp_fresh`: Theorem 4.7.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -70,18 +82,16 @@ structure Execution (X ι A W V : Type) (b : ℕ) (X' W' ι' U A' : Type) where
   ans : X' → U → A'
 
 /-- An algorithm that computes a state from a statement, makes `n` uniform queries to an oracle
-`ι → A`, and computes its output from the state, the queries and the answers. It is a
-uniform-query distinguisher (Definition 4.9 of [CFW26]) or the two algorithms of a uniform-query
-simulator (Definition 4.10). -/
+`ι → A`, and computes its output from the state, the queries and the answers. It is a uniform-query
+distinguisher or the two algorithms of a uniform-query simulator. -/
 structure UniformQuery (X ι A : Type) (n : ℕ) (S O : Type) where
   /-- The first algorithm: compute a state from the statement. -/
   init : X → ProbComp S
   /-- The second algorithm: compute the output from the state, the queries and the answers. -/
   decide : S → (Fin n → ι) → (Fin n → A) → ProbComp O
 
-/-- An extended view (Definition 4.1 of [CFW26]): the verifier's view, its queries to the input
-oracle with their answers, the queries of the distinguisher with the data under them, and the
-output of the distinguisher. -/
+/-- An extended view: the verifier's view, its queries to the input oracle with their answers, the
+queries of the distinguisher with the data under them, and the output of the distinguisher. -/
 abbrev ExtView (V ι A : Type) (b : ℕ) (ι' U : Type) (t : ℕ) (O : Type) : Type :=
   V × ((Fin b → ι) × (Fin b → A)) × ((Fin t → ι') × (Fin t → U)) × O
 
@@ -89,7 +99,7 @@ variable {X ι A W V : Type} {b : ℕ} {X' W' ι' U A' : Type} {t : ℕ} {S O T 
 
 namespace Execution
 
-/-- The `D`-extended view of an honest execution (Definition 4.1 of [CFW26]). -/
+/-- The `D`-extended view of an honest execution. -/
 def extView [SampleableType ι']
     (E : Execution X ι A W V b X' W' ι' U A') (D : UniformQuery X' ι' A' t S O)
     (x : X) (y : ι → A) (w : W) : ProbComp (ExtView V ι A b ι' U t O) := do
@@ -103,12 +113,11 @@ end Execution
 
 namespace UniformQuery
 
-/-- The output of a uniform-query simulator with oracle access to `y`. It makes `n` uniform
-queries. The queries of the verifier to the input oracle are the simulator's queries at the
-positions `sel`, so they are queries of the simulator with their answers, as Definition 4.3 of
-[CFW26] requires. A simulator may make more queries than the verifier: a query of the
-distinguisher to an output oracle that is computed from the input oracle is a query to the input
-oracle. -/
+/-- The output of a uniform-query simulator with oracle access to `y`. It makes `n` uniform queries.
+The queries of the verifier to the input oracle are the simulator's queries at the positions `sel`,
+so they are queries of the simulator with their answers, as honest-verifier zero knowledge requires.
+A simulator may make more queries than the verifier: a query of the distinguisher to an output
+oracle that is computed from the input oracle is a query to the input oracle. -/
 def simView [SampleableType ι] {n : ℕ}
     (Sim : UniformQuery X ι A n T (V × ((Fin t → ι') × (Fin t → U)) × O))
     (sel : Fin b → Fin n) (x : X) (y : ι → A) : ProbComp (ExtView V ι A b ι' U t O) := do
@@ -120,9 +129,9 @@ def simView [SampleableType ι] {n : ℕ}
 end UniformQuery
 
 /-- Honest-verifier zero knowledge for one distinguisher, one statement and one distribution of
-inputs (Definition 4.3 of [CFW26]): the extended view and the simulated view are at distance at
-most `ζ` when the oracle and the witness are drawn from `inp`. A fixed input is `inp = pure _`,
-and a fresh input draws the randomness of the witness uniformly. -/
+inputs: the extended view and the simulated view are at distance at most `ζ` when the oracle and the
+witness are drawn from `inp`. A fixed input is `inp = pure _`, and a fresh input draws the
+randomness of the witness uniformly. -/
 def HVZKOn [SampleableType ι] [SampleableType ι'] {n : ℕ}
     (E : Execution X ι A W V b X' W' ι' U A') (D : UniformQuery X' ι' A' t S O)
     (Sim : UniformQuery X ι A n T (V × ((Fin t → ι') × (Fin t → U)) × O))
@@ -157,7 +166,7 @@ reduction. -/
 abbrev CompView (V₁ ι₂ U₁ V₂ : Type) (b₂ : ℕ) : Type :=
   V₁ × ((Fin b₂ → ι₂) × (Fin b₂ → U₁)) × V₂
 
-/-- The composition of two reductions (Construction 4.8 of [CFW26]). -/
+/-- The composition of two reductions. -/
 def Execution.comp
     (E₁ : Execution X ι A W V₁ b₁ X₂ W₂ ι₂ U₁ A₂)
     (E₂ : Execution X₂ ι₂ A₂ W₂ V₂ b₂ X₃ W₃ ι₃ U₂ A₃) :
@@ -169,8 +178,8 @@ def Execution.comp
       e₁.queries, e₂.stmt, e₂.wit, e₂.under⟩
   ans := E₂.ans
 
-/-- The simulator of a composition (Theorem 4.7 of [CFW26]): the simulator of the first reduction
-for the distinguisher that runs the simulator of the second. -/
+/-- The simulator of a composition: the simulator of the first reduction for the distinguisher that
+runs the simulator of the second. -/
 def UniformQuery.comp
     (Sim₁ : UniformQuery X ι A n₁ T₁
       (V₁ × ((Fin n₂ → ι₂) × (Fin n₂ → U₁)) × (V₂ × ((Fin t → ι₃) × (Fin t → U₂)) × O)))
@@ -228,8 +237,8 @@ theorem Execution.assocView_extView
         Sim₂.simView sel₂ e₁.stmt (fun q ↦ E₁.ans e₁.stmt (e₁.under q)) := by
   simp [Execution.extView, UniformQuery.simView, assocView, map_bind]
 
-/-- **Composition of honest-verifier zero knowledge** (Theorem 4.7 of [CFW26]), when the second
-reduction is zero-knowledge on every output of the first. -/
+/-- **Composition of honest-verifier zero knowledge**, when the second reduction is zero-knowledge
+on every output of the first. -/
 theorem HVZKOn.comp
     {E₁ : Execution X ι A W V₁ b₁ X₂ W₂ ι₂ U₁ A₂}
     {E₂ : Execution X₂ ι₂ A₂ W₂ V₂ b₂ X₃ W₃ ι₃ U₂ A₃}
@@ -266,15 +275,15 @@ section Fresh
 
 variable {M' Rn : Type} [SampleableType Rn]
 
-/-- A fresh input (Definition 4.2 of [CFW26]) for an encoding `enc`: the oracle is the encoding of
-the message `m` under uniform randomness. -/
+/-- A fresh input for an encoding `enc`: the oracle is the encoding of the message `m` under uniform
+randomness. -/
 def freshInput (enc : M' × Rn → ι → A) (m : M') : ProbComp ((ι → A) × (M' × Rn)) := do
   let r ← $ᵗ Rn
   pure (enc (m, r), (m, r))
 
-/-- A reduction with fresh output (Definition 4.5 of [CFW26]). The output oracle is the proof
-string `enc (m, r)`. The randomness `r` is uniform and independent of the verifier's view, of the
-output statement and of the output message `m`, which `pre` computes. -/
+/-- A reduction with fresh output. The output oracle is the proof string `enc (m, r)`. The
+randomness `r` is uniform and independent of the verifier's view, of the output statement and of the
+output message `m`, which `pre` computes. -/
 def Execution.fresh
     (pre : X → (ι → A) → W → ProbComp (V × (Fin b → ι) × X' × M'))
     (enc : M' × Rn → ι' → A') : Execution X ι A W V b X' (M' × Rn) ι' A' A' where
@@ -291,8 +300,7 @@ section FreshComposition
 variable {X₂ M₂ Rn ι₂ A₂ V₁ V₂ X₃ W₃ ι₃ U₂ A₃ T₁ T₂ : Type} {b₁ b₂ n₁ n₂ : ℕ}
   [SampleableType Rn]
 
-/-- A composition whose second reduction has fresh output has fresh output (Theorem 4.7 of
-[CFW26]). -/
+/-- A composition whose second reduction has fresh output has fresh output. -/
 theorem Execution.comp_fresh {W₂ U₁ M₃ : Type}
     (E₁ : Execution X ι A W V₁ b₁ X₂ W₂ ι₂ U₁ A₂)
     (pre : X₂ → (ι₂ → A₂) → W₂ → ProbComp (V₂ × (Fin b₂ → ι₂) × X₃ × M₃))
@@ -334,9 +342,8 @@ theorem Execution.assocView_extView_fresh
         (freshInput enc a.2.2.2 >>= fun yw ↦ Sim₂.simView sel₂ a.2.2.1 yw.1) := by
   simp [Execution.extView, UniformQuery.simView, Execution.fresh, freshInput, assocView, map_bind]
 
-/-- **Composition of honest-verifier zero knowledge on fresh inputs** (Theorem 4.7 of [CFW26]).
-The first reduction has fresh output, and the second is zero-knowledge on the fresh inputs that
-the first produces. -/
+/-- **Composition of honest-verifier zero knowledge on fresh inputs.** The first reduction has fresh
+output, and the second is zero-knowledge on the fresh inputs that the first produces. -/
 theorem HVZKOn.comp_fresh
     {pre : X → (ι → A) → W → ProbComp (V₁ × (Fin b₁ → ι) × X₂ × M₂)}
     {enc : M₂ × Rn → ι₂ → A₂}

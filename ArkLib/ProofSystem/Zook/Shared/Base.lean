@@ -12,6 +12,13 @@ public import ArkLib.ProofSystem.Zook.Shared.CodeSwitchBounds
 Lemma 7.4 of [CFW26] as bounds on uniform draws: the combination randomness `γ` and the spot
 checks of the non-succinct protocol of Construction 7.2.
 
+## Correspondence with [CFW26]
+
+* `base_core`: Lemma 7.4, item 1 of the error bounds in its proof.
+* `BaseClose`: the state of Lemma 7.4 after the combination randomness.
+* `base_challenge_spec`: Lemma 7.4, item 1 of the error bounds in its proof.
+* `spot_challenge_spec`: Lemma 7.4, item 2 of the error bounds in its proof.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -33,10 +40,9 @@ variable {R M A ι : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M]
   [AddCommMonoid A] [Module Rᵐᵒᵖ A] [Fintype ι]
   {Ch : Set R} [SampleableType Ch] [Finite Ch]
 
-/-- The combination step of the base case, abstractly (Lemma 7.4 of [CFW26], item 1). A codeword
-close to `g + y · γ` either witnesses a failure of mutual correlated agreement, or is the
-combination of a pair of codewords close to `(g, y)`, whose claim is then a nonzero polynomial of
-degree below `2` in `γ`. -/
+/-- The combination step of the base case, abstractly. A codeword close to `g + y · γ` either
+witnesses a failure of mutual correlated agreement, or is the combination of a pair of codewords
+close to `(g, y)`, whose claim is then a nonzero polynomial of degree below `2` in `γ`. -/
 theorem base_core
     (C : Set (ι → A)) (δ : ℝ)
     (g y : ι → A)
@@ -171,8 +177,8 @@ theorem innerProd_add_smul (w : Fin ℓ → M) (G F : Fin ℓ → R) (γ : R) :
     ⟪w, G + F <• γ⟫ = ⟪w, G⟫ + ⟪w, F⟫ <• γ := by
   simp [innerProd, Finset.sum_add_distrib, Finset.smul_sum, add_smul, mul_smul]
 
-/-- The state of Lemma 7.4 of [CFW26] after the combination randomness: the answer of some prover
-encodes to a word close to `g + y · γ` and passes the target check. -/
+/-- The state of the base case after the combination randomness: the answer of some prover encodes
+to a word close to `g + y · γ` and passes the target check. -/
 def BaseClose (Enc_C : Encoding R ℓ r ι «Σ») (sl : ⟨M{ℓ}|(St)) (δ : ℝ) (μ : M) (st : St)
     (y g : ι → «Σ») (μt : M) (γ : Ch) : Prop :=
   ∃ fs rs, (δᵣ(fun x ↦ g x + y x <• (γ : R), Enc_C (fs, rs)) : ℝ) ≤ δ ∧
@@ -184,7 +190,9 @@ variable (M Ch) in
 noncomputable def baseError [SampleableType Ch] (C : Set (ι → «Σ»)) (δ : ℝ) : ℝ≥0∞ :=
   ϵ_mca Ch C δ + Λ(ic C (BHypercube 1), δ) * ϵ_pil M Ch 1 2
 
-/-- Combination randomness of the base case (Lemma 7.4 of [CFW26], item 1). -/
+/-- Combination randomness of the base case. Let the encoding be injective and let `δ` be below the
+minimum relative distance of the code. For an input outside the relaxed language, `BaseClose` holds
+at a uniform `γ` with probability at most `baseError`. -/
 theorem base_challenge_spec [SampleableType Ch] [Finite Ch]
     (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → «Σ»)) (sl : ⟨M{ℓ}|(St)) (δ : ℝ)
     (h_inj : Function.Injective Enc_C)
@@ -220,7 +228,8 @@ theorem base_challenge_spec [SampleableType Ch] [Finite Ch]
     rw [h_fs, innerProd_add_smul] at h_t
     rw [smul_sub, sub_add_sub_comm, h_t, sub_self]
 
-/-- Spot checks of the base case (Lemma 7.4 of [CFW26], item 2). -/
+/-- Spot checks of the base case. Without `BaseClose`, the target check and the `t` spot checks pass
+with probability at most `(1 - δ)^t`. -/
 theorem spot_challenge_spec [SampleableType ι]
     (Enc_C : Encoding R ℓ r ι «Σ») (sl : ⟨M{ℓ}|(St)) (δ : ℝ)
     (μ : M) (st : St) (y g : ι → «Σ») (μt : M) (γ : Ch) (ans : (Fin ℓ → R) × (Fin r → R))

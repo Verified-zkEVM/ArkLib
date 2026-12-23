@@ -14,6 +14,12 @@ The zero-knowledge property of an encoding (Definition 3.21 of [CFW26]) and the 
 zero-evader over `R` (Definition 9.2). Both name their simulator, and neither asks that it is
 efficient.
 
+## Correspondence with [CFW26]
+
+* `IsZKEncoding`: Definition 3.21.
+* `IsPrivateZeroEvader`: Definition 9.2.
+* `IsZKEncoding.comap`: Claim 3.26, item 1.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -45,17 +51,17 @@ def simAnswers [SampleableType ι] (sim : (Fin t → ι) → ProbComp (Fin t →
   let a ← sim Q
   pure (Q, a)
 
-/-- The zero-knowledge property of an encoding (Definition 3.21 of [CFW26]): for every message,
-the encoding under uniform randomness, read at `t` uniform positions, is at distance at most `ζ`
-from the output of `sim` on these positions. That the encoding is injective, linear and onto the
-code are separate hypotheses where they are needed. -/
+/-- The zero-knowledge property of an encoding: for every message, the encoding under uniform
+randomness, read at `t` uniform positions, is at distance at most `ζ` from the output of `sim` on
+these positions. That the encoding is injective, linear and onto the code are separate hypotheses
+where they are needed. -/
 def IsZKEncoding [SampleableType ι] [SampleableType Rn] (enc : Msg × Rn → ι → A) (t : ℕ)
     (sim : (Fin t → ι) → ProbComp (Fin t → A)) (ζ : ℝ) : Prop :=
   ∀ v : Msg, discreteTVDist (encAnswers enc t v) (simAnswers sim) ≤ ζ
 
-/-- A private zero-evader over `R` (Definition 9.2 of [CFW26]): the sample `ρ` and the product of
-`ze ρ` with a vector whose last `r` coordinates are uniform are at distance at most `ζ` from the
-output of `sim`, for every choice of the other coordinates. -/
+/-- A private zero-evader over `R`: the sample `ρ` and the product of `ze ρ` with a vector whose
+last `r` coordinates are uniform are at distance at most `ζ` from the output of `sim`, for every
+choice of the other coordinates. -/
 def IsPrivateZeroEvader [Semiring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M] [SampleableType D]
     [SampleableType R] (ze : D → Matrix (Fin t) (Fin (n + r)) M)
     (sim : ProbComp (D × (Fin t → M))) (ζ : ℝ) : Prop :=
@@ -78,9 +84,8 @@ theorem IsZKEncoding.comp_message [SampleableType Rn] {enc : Msg × Rn → ι �
     IsZKEncoding (fun x : Msg' × Rn ↦ enc (φ x.1, x.2)) t sim ζ :=
   fun v ↦ h (φ v)
 
-/-- Part of the message of a zero-knowledge encoding may be regarded as randomness (Claim 3.26 of
-[CFW26], item 1). The randomness `Rn` is read as a pair of a part `Mk` of the message and the
-randomness `Rn'` of the encoding. -/
+/-- Part of the message of a zero-knowledge encoding may be regarded as randomness. The randomness
+`Rn` is read as a pair of a part `Mk` of the message and the randomness `Rn'` of the encoding. -/
 theorem IsZKEncoding.comap [SampleableType Rn] [SampleableType Mk] [SampleableType Rn']
     {enc : (Msg × Mk) × Rn' → ι → A} (h : IsZKEncoding enc t sim ζ) (e : Rn ≃ Mk × Rn') :
     IsZKEncoding (fun x : Msg × Rn ↦ enc ((x.1, (e x.2).1), (e x.2).2)) t sim ζ := by

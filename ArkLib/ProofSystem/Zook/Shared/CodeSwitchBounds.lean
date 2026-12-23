@@ -15,6 +15,13 @@ Lemma 9.1 and Lemma 9.11 of [CFW26] as bounds on uniform draws: an out-of-domain
 the messages of the list, uniform queries catch a far word, and the batching randomness catches a
 nonzero discrepancy.
 
+## Correspondence with [CFW26]
+
+* `relaxedLanguage`: Definition 5.7.
+* `OodCollision`: the event `Coll(g, ρ_ood)` of Lemma 9.11.
+* `ood_challenge_spec`: Lemma 9.1.
+* `shift_challenge_spec`: Lemma 9.11, the final round.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -123,21 +130,22 @@ variable {R M «Σ'» A ι ι' St Dood Dze : Type} [Ring R] [AddCommGroup M] [Mo
   [Fintype ι] [Nonempty ι] [Fintype ι'] [Nonempty ι']
   {ℓ r rood r' w t tood n s : ℕ}
 
-/-- The language of the relaxed relation `R̃^δ_{C,sl}` (Definition 5.7 of [CFW26]): some witness
-satisfies it. -/
+/-- The language of the relaxed relation `R̃^δ_{C,sl}`: some witness satisfies it. -/
 def relaxedLanguage (Enc_C : Encoding R n s ι A) (sl : ⟨M{n}|(St)) (δ : ℝ) :
     Set ((M × St) × (ι → A)) :=
   { x | ∃ f rand ybar, R_tilde_C_sl Enc_C sl δ x.1.1 x.1.2 x.2 f rand ybar }
 
-/-- The event `Coll(g, ρ_ood)` of Lemma 9.11 of [CFW26]: two codewords of the list around `g`
-encode distinct messages with the same out-of-domain answers. -/
+/-- The event `Coll(g, ρ_ood)`: two codewords of the list around `g` encode distinct messages with
+the same out-of-domain answers. -/
 def OodCollision (Enc_C' : Encoding R n s ι' «Σ'») (zeood : Dood → Matrix (Fin tood) (Fin n) M)
     (δ' : ℝ) (g : ι' → «Σ'») (ρood : Dood) : Prop :=
   ∃ G G' rand rand', (δᵣ(g, Enc_C' (G, rand)) : ℝ) ≤ δ' ∧ (δᵣ(g, Enc_C' (G', rand')) : ℝ) ≤ δ' ∧
     G ≠ G' ∧ zeood ρood ⋆ᵥ G = zeood ρood ⋆ᵥ G'
 
 omit [DecidableEq M] [Nonempty ι'] in
-/-- Out-of-domain samples (Lemma 9.1 of [CFW26]). -/
+/-- Out-of-domain samples. If the encoding of `C'` is injective, a uniform sample `ρ_ood` of a
+zero-evader with error `ε_ood` satisfies `OodCollision` with probability at most
+`Λ(C', δ')² / 2 · ε_ood`. -/
 theorem ood_challenge_spec [SampleableType Dood]
     (Enc_C' : Encoding R n s ι' «Σ'») (zeood : Dood → Matrix (Fin tood) (Fin n) M)
     (δ' : ℝ) (εood : ℝ≥0∞)
@@ -165,9 +173,9 @@ theorem ood_challenge_spec [SampleableType Dood]
   refine le_trans (prEvent_mono _ _ _ fun ρood h_eq ↦ ?_) (h_ood (G - G') (sub_ne_zero.mpr h_ne))
   rw [lcMatVec_sub, h_eq, sub_self]
 
-/-- In-domain queries and batching (Lemma 9.11 of [CFW26], the final round). Without a collision,
-at most one message of the list matches the out-of-domain answers. Either its input codeword is
-far from `y` and the queries catch it, or a discrepancy is nonzero and the batching catches it. -/
+/-- In-domain queries and batching, the final round of the code switch. Without a collision, at most
+one message of the list matches the out-of-domain answers. Either its input codeword is far from `y`
+and the queries catch it, or a discrepancy is nonzero and the batching catches it. -/
 theorem shift_challenge_spec [SampleableType ι] [SampleableType Dze]
     (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
     (Enc_C' : Encoding R (ℓ + r + rood) r' ι' «Σ'»)

@@ -14,6 +14,14 @@ of the code-switching reduction (Theorem 9.8, Construction 9.9). The output form
 groups of rows with the coefficients `ze(ρ)`: the input form, the out-of-domain rows and the
 generator form at the queried positions.
 
+## Correspondence with [CFW26]
+
+* `generatorForm`: Definition 9.6.
+* `zeForm`: Definition 5.2.
+* `batchForm`: Definition 5.5.
+* `SwitchState`: Construction 9.9.
+* `switchForm`: Theorem 9.8.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -37,8 +45,8 @@ theorem lcVecMat_apply [Fintype Row] (vec : Row → M) (Z : Matrix Row Col R) (c
     (vec ᵥ⋆ Z) c = ∑ i, vec i <• Z i c := by
   simp [lcVecMat, Fintype.linearCombination_apply]
 
-/-- The generator form of an encoding (Definition 9.6 of [CFW26]): its value at `(x, j)` is the
-row of the generating matrix that computes coordinate `j` of the symbol at `x`. -/
+/-- The generator form of an encoding: its value at `(x, j)` is the row of the generating matrix
+that computes coordinate `j` of the symbol at `x`. -/
 def generatorForm (Enc_C : Encoding R ℓ r ι (Fin w → M)) : ⟨M{ℓ + r}|(ι × Fin w) :=
   fun xj ↦ Matrix.of fun _ ↦ Fin.append (fun i ↦ Enc_C (Pi.single i 1, 0) xj.1 xj.2)
     (fun i ↦ Enc_C (0, Pi.single i 1) xj.1 xj.2)
@@ -65,8 +73,8 @@ def switchRows (sl : ⟨M{ℓ}|(St)) (Enc_C : Encoding R ℓ r ι (Fin w → M))
     (fun q ↦ padForm rood (generatorForm Enc_C) (xs (finProdFinEquiv.symm q).1,
       (finProdFinEquiv.symm q).2) 0 c) i
 
-/-- The `ze`-linear form of a zero-evader over `R` (Definition 5.2 of [CFW26]): its state is the
-sample, and its value is the matrix. -/
+/-- The `ze`-linear form of a zero-evader over `R`: its state is the sample, and its value is the
+matrix. -/
 def zeForm {D : Type} (ze : D → Matrix (Fin s) (Fin n) M) : ⟨M{s × n}|(D) :=
   ze
 
@@ -84,15 +92,15 @@ def appendForm {S₁ S₂ : Type} {b₁ b₂ : ℕ} (F₁ : ⟨M{b₁ × n}|(S�
     ⟨M{(b₁ + b₂) × n}|(S₁ × S₂) :=
   fun st ↦ Matrix.of fun i c ↦ Fin.append (fun i ↦ F₁ st.1 i c) (fun i ↦ F₂ st.2 i c) i
 
-/-- The `ze`-batched linear form `ze[sl₁, …, sl_b]` (Definition 5.5 of [CFW26]), for the list of
-forms given as the rows of `F`: it maps `(st₁, …, st_b, ρ)` to `∑ᵢ slᵢ(stᵢ) · ze(ρ)ᵢ`. -/
+/-- The `ze`-batched linear form `ze[sl₁, …, sl_b]`, for the list of forms given as the rows of `F`:
+it maps `(st₁, …, st_b, ρ)` to `∑ᵢ slᵢ(stᵢ) · ze(ρ)ᵢ`. -/
 def batchForm {b : ℕ} (F : ⟨M{b × n}|(St)) (ze : Dze → Matrix (Fin b) (Fin 1) R) :
     ⟨M{n}|(St × Dze) :=
   fun st ↦ Matrix.of fun _ c ↦ ((fun i ↦ F st.1 i c) ᵥ⋆ ze st.2) 0
 
-/-- The state of the output form of the code switch (Construction 9.9 of [CFW26]): the input
-state, one out-of-domain sample for each out-of-domain row, one pair `(xᵢ, j)` of a queried
-position and a coordinate for each generator row, and the batching randomness. -/
+/-- The state of the output form of the code switch: the input state, one out-of-domain sample for
+each out-of-domain row, one pair `(xᵢ, j)` of a queried position and a coordinate for each generator
+row, and the batching randomness. -/
 abbrev SwitchState (St Dood ι Dze : Type) (t tood w : ℕ) : Type :=
   St × (Fin tood → Dood) × (Fin t × Fin w → ι × Fin w) × Dze
 
@@ -102,7 +110,7 @@ def switchState (st : St) (ρood : Dood) (xs : Fin t → ι) (ρ : Dze) :
     SwitchState St Dood ι Dze t tood w :=
   (st, fun _ ↦ ρood, fun ij ↦ (xs ij.1, ij.2), ρ)
 
-/-- The output linear form of the code switch (Theorem 9.8 of [CFW26]):
+/-- The output linear form of the code switch:
 `sl' = ze[0^{r + r_ood}(sl), (ze_ood,i)ᵢ, (0^{r_ood}(sl_C))ᵢⱼ]`. -/
 def switchForm (sl : ⟨M{ℓ}|(St)) (Enc_C : Encoding R ℓ r ι (Fin w → M))
     (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + r + rood)) M)

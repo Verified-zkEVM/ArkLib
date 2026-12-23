@@ -76,6 +76,10 @@ the input of the honest run lies in its relation.
 A check with `Lean.collectAxioms` confirms that the security theorems of ZOOK and the CompPoly
 bridge use no axiom beyond `propext`, `Classical.choice` and `Quot.sound`.
 
+## Correspondence with [CFW26]
+
+* `outputHolds`: Theorem 6.3.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -210,8 +214,8 @@ def verdict (m : Fin 1 → R) (sl slₐ : ⟨R{2 ^ 2 * 1}|(Unit)) (wit : MaskedW
     (μ : R) (ε γ₁ γ₂ : Ch) : Option R :=
   (run m sl slₐ wit μ ε γ₁ γ₂).2.2.map fun out ↦ out.1.1
 
-/-- The output claim of a run holds (Theorem 6.3 of [CFW26]): `μ'` is the value of the output
-form `sumcheckForm` at the message and the mask that the honest prover holds after the run. -/
+/-- The output claim of a run holds: `μ'` is the value of the output form `sumcheckForm` at the
+message and the mask that the honest prover holds after the run. -/
 def outputHolds (m : Fin 1 → R) (sl slₐ : ⟨R{2 ^ 2 * 1}|(Unit))
     (wit : MaskedWitness R 2 1 1 1 3 1) (μ : R) (ε γ₁ γ₂ : Ch) : Bool :=
   let out := run m sl slₐ wit μ ε γ₁ γ₂

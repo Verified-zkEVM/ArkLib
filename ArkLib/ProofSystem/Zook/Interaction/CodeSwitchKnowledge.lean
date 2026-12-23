@@ -20,6 +20,12 @@ blocks `(switchMain G, switchRand G)` of the message `G` of the new code. Its ba
 out-of-domain collision (`OodCollision`) and `ShiftBad`: a message of the list around the new word
 satisfies the batched claim, and its blocks are not a witness of the input relation.
 
+## Correspondence with [CFW26]
+
+* `relaxedRelation`: Definition 5.7.
+* `ShiftBad`, `shift_challenge_knowledge`: Lemma 9.11, the final round.
+* `codeSwitch_rbrKnowledgeSoundness`: Lemma 9.11.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -41,9 +47,8 @@ section Relations
 variable {R M A ι St : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M] [DecidableEq A]
   [Fintype ι] [Nonempty ι] {n s : ℕ}
 
-/-- The relaxed relation `R̃^δ_{C,sl}` (Definition 5.7 of [CFW26]) with the message and the
-randomness as the witness: the codeword of the witness is close to the word, and the message
-satisfies the claim. -/
+/-- The relaxed relation `R̃^δ_{C,sl}` with the message and the randomness as the witness: the
+codeword of the witness is close to the word, and the message satisfies the claim. -/
 def relaxedRelation (Enc_C : Encoding R n s ι A) (sl : ⟨M{n}|(St)) (δ : ℝ)
     (x : (M × St) × (ι → A)) (w : (Fin n → R) × (Fin s → R)) : Prop :=
   R_tilde_C_sl Enc_C sl δ x.1.1 x.1.2 x.2 w.1 w.2 (Enc_C w)
@@ -68,9 +73,8 @@ variable {R M «Σ'» ι ι' St Dood Dze : Type} [Ring R] [AddCommGroup M] [Modu
   [Fintype ι] [Nonempty ι] [Fintype ι'] [Nonempty ι']
   {ℓ r rood r' w t tood : ℕ}
 
-/-- The bad event of the queries and the batching (Lemma 9.11 of [CFW26], the final round): a
-witness of the output relation after the challenge `c`, whose message has blocks that are not a
-witness of the input relation. -/
+/-- The bad event of the queries and the batching: a witness of the output relation after the
+challenge `c`, whose message has blocks that are not a witness of the input relation. -/
 def ShiftBad (Enc_C : Encoding R ℓ r ι (Fin w → M))
     (Enc_C' : Encoding R (ℓ + r + rood) r' ι' «Σ'»)
     (sl : ⟨M{ℓ}|(St))
@@ -84,11 +88,10 @@ def ShiftBad (Enc_C : Encoding R ℓ r ι (Fin w → M))
       w' ∧
     ¬ relaxedRelation Enc_C sl δ ((μ, st), y) (switchMain w'.1, switchRand w'.1)
 
-/-- In-domain queries and batching (Lemma 9.11 of [CFW26], the final round), for every input.
-Without a collision, at most one message of the list matches the out-of-domain answers. If its
-blocks are not a witness of the input relation, either its claim differs from the input claim, or
-its input codeword is far from `y` and the queries catch it. A nonzero discrepancy is caught by
-the batching. -/
+/-- In-domain queries and batching, for every input. Without a collision, at most one message of the
+list matches the out-of-domain answers. If its blocks are not a witness of the input relation,
+either its claim differs from the input claim, or its input codeword is far from `y` and the queries
+catch it. A nonzero discrepancy is caught by the batching. -/
 theorem shift_challenge_knowledge [SampleableType ι] [SampleableType Dze]
     (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
     (Enc_C' : Encoding R (ℓ + r + rood) r' ι' «Σ'»)
@@ -172,9 +175,8 @@ variable {R M «Σ'» ι ι' St Dood Dze W' : Type} [Ring R] [AddCommGroup M] [M
   {ℓ r rood r' w t tood : ℕ}
   [SampleableType ι] [SampleableType Dood] [SampleableType Dze]
 
-/-- Round-by-round knowledge soundness of the code switch (Lemma 9.11 of [CFW26]). The extractor
-is that of [CFW26]: it returns the blocks `(switchMain G, switchRand G)` of the message `G` of a
-witness of the output relation. -/
+/-- Round-by-round knowledge soundness of the code switch. The extractor returns the blocks
+`(switchMain G, switchRand G)` of the message `G` of a witness of the output relation. -/
 theorem codeSwitch_rbrKnowledgeSoundness
     [SampleableType R] {rP : ℕ}
     (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))

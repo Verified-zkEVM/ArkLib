@@ -33,6 +33,10 @@ In a witness of the relaxation every row has its own mask and its own seed, as i
 Lemma 6.6 of [CFW26]: a malicious prover need not use the masks of Construction 6.4. The relation
 of completeness (`relationPreZK`) has the masks of Construction 6.4.
 
+## Correspondence with [CFW26]
+
+* `zook_rbrKnowledgeSoundness`: Theorem 10.2.
+
 ## References
 
 * [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
@@ -83,11 +87,11 @@ variable {R M St₀ : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M] [Dec
   [∀ i, Fintype (ι i)] [∀ i, Nonempty (ι i)] [∀ i, SampleableType (ι i)]
   [∀ i, SampleableType (Dood i)] [∀ i, SampleableType (Dze i)] [SampleableType Ch]
 
-/-- **Round-by-round knowledge soundness of ZOOK** (Theorem 10.2 of [CFW26]), with relaxation
-`R̃^{δ₀}_{C_in,0, sl₀}` and the errors of `zook_rbrSoundness`, by composition of the stages and the
-base case. The extractors of the combination randomness, of the code switch and of the steps
-without a challenge are explicit. The extractors of a sumcheck round and of the base case choose a
-witness. No extraction time is bounded. -/
+/-- **Round-by-round knowledge soundness of ZOOK**, with relaxation `R̃^{δ₀}_{C_in,0, sl₀}` and the
+errors of `zook_rbrSoundness`, by composition of the stages and the base case. The extractors of the
+combination randomness, of the code switch and of the steps without a challenge are explicit. The
+extractors of a sumcheck round and of the base case choose a witness. No extraction time is
+bounded. -/
 theorem zook_rbrKnowledgeSoundness
     [Finite Ch] [SampleableType R]
     (N : ℕ)
