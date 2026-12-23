@@ -18,7 +18,8 @@ An `Execution` is the honest run of an oracle reduction as a probabilistic compu
 what the verifier sees, the verifier's queries to the input oracle, the output statement and
 witness, and the data `under` from which each symbol of the output oracle is computed. A query to
 the output oracle at `q` reads `under q`, so the extended view records `under` at the queried
-positions.
+positions. An `Execution` is written down for each reduction: it is not derived from the `Choreo`
+script of the reduction.
 
 The number of queries of a distinguisher or a simulator is fixed, where [CFW26] allows any number
 up to a bound. -/

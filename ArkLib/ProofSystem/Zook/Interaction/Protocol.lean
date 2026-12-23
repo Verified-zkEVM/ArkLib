@@ -15,7 +15,8 @@ base case. The codes, their sizes and the sampling domains are families indexed 
 state of the claim and its linear form are built stage by stage (`zookState`, `zookForm`).
 
 The base case runs on the interleaved code of stage `N`, with its columns as symbols. The paper
-takes `K N = 0` there. -/
+takes `K N = 0` there, and gives the last code no mask. Here every code has a mask of length
+`p dₘ dₛ`. -/
 
 @[expose] public section
 

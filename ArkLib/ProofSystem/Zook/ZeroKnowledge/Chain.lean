@@ -15,10 +15,10 @@ fresh output from level `i` to level `i + 1`, and a last reduction with trivial 
 at any level.
 
 `tailExecution n i` is `n` stages from level `i`, followed by the last reduction at level
-`i + n`. If every stage and the last reduction are honest-verifier zero-knowledge on valid fresh
-inputs, and every stage maps valid inputs to valid outputs, then so is the tail, with the sum of
-the errors (`tailExecution_hvzk`). The proof is the induction of [CFW26] from the last reduction
-backwards, by `HVZKOn.comp_fresh`. -/
+`i + n`. If these stages and the last reduction are honest-verifier zero-knowledge on valid fresh
+inputs, and each of the stages maps valid inputs to valid outputs, then so is the tail, with the
+sum of the errors (`tailExecution_hvzk`). The proof is the induction of [CFW26] from the last
+reduction backwards, by `HVZKOn.comp_fresh`. -/
 
 @[expose] public section
 
@@ -97,12 +97,13 @@ def tailError (ζs ζb : ℕ → ℝ) : ℕ → ℕ → ℝ
 
 variable [∀ i, SampleableType (Rn i)] [∀ i, SampleableType (ι i)] {S : Type}
 
-/-- **Zero knowledge of a chain** (the composition argument of Theorem 10.2 of [CFW26]). Suppose
-that on valid fresh inputs the last reduction is honest-verifier zero-knowledge at every level,
-and every stage is honest-verifier zero-knowledge for every distinguisher that makes as many
-queries as the simulator of the next level. Suppose that every stage maps valid inputs to valid
-outputs. Then `n` stages followed by the last reduction are honest-verifier zero-knowledge on
-valid fresh inputs, with the sum of the errors. -/
+/-- **Zero knowledge of a chain** (the composition argument of Theorem 10.2 of [CFW26]). Take `n`
+stages from level `i`. Suppose that on valid fresh inputs the last reduction is honest-verifier
+zero-knowledge at level `i + n`, and each of the `n` stages is honest-verifier zero-knowledge for
+every distinguisher that makes as many queries as the simulator of the next level. Suppose that
+each of these stages maps valid inputs to valid outputs. Then the stages followed by the last
+reduction are honest-verifier zero-knowledge on valid fresh inputs, with the sum of the errors.
+Nothing is assumed of the other levels. -/
 theorem tailExecution_hvzk
     (enc : ∀ i, Msg i × Rn i → ι i → A i)
     (pre : ∀ i, X i → (ι i → A i) → Msg i × Rn i →
@@ -115,26 +116,29 @@ theorem tailExecution_hvzk
     (simB : ∀ i, UniformQuery (X i) (ι i) (A i) (q i) (Tb i)
       (Vb i × ((Fin td → Unit) × (Fin td → Unit)) × O))
     (selS : ∀ i, Fin (bs i) → Fin (q i)) (selB : ∀ i, Fin (bb i) → Fin (q i))
-    (Valid : ∀ i, X i → Msg i → Prop) (ζs ζb : ℕ → ℝ)
-    (h_last : ∀ i x m, Valid i x m →
-      HVZKOn (last i) D (simB i) (selB i) x (freshInput (enc i) m) (ζb i))
-    (h_stage : ∀ (i : ℕ) (S' O' : Type)
-      (D' : UniformQuery (X (i + 1)) (ι (i + 1)) (A (i + 1)) (q (i + 1)) S' O') (x : X i)
-      (m : Msg i), Valid i x m →
-      HVZKOn (Execution.fresh (pre i) (enc (i + 1))) D' (simS i S' O' D') (selS i) x
-        (freshInput (enc i) m) (ζs i))
-    (h_valid : ∀ i x m, Valid i x m → ∀ rnd, ∀ a ∈ support (pre i x (enc i (m, rnd)) (m, rnd)),
-      Valid (i + 1) a.2.2.1 a.2.2.2) :
-    ∀ (n i : ℕ) (x : X i) (m : Msg i), Valid i x m →
-      HVZKOn (tailExecution enc pre last n i) D (tailSimulator simS simB selS selB n i)
-        (tailSel selS selB n i) x (freshInput (enc i) m) (tailError ζs ζb n i)
-  | 0, i, x, m, h_x => h_last i x m h_x
-  | n + 1, i, x, m, h_x => by
-    refine HVZKOn.comp_fresh (h_stage i _ _ _ x m h_x) fun yw h_yw a h_a ↦ ?_
+    (Valid : ∀ i, X i → Msg i → Prop) (ζs ζb : ℕ → ℝ) :
+    ∀ (n i : ℕ),
+      (∀ j, j = i + n → ∀ x m, Valid j x m →
+        HVZKOn (last j) D (simB j) (selB j) x (freshInput (enc j) m) (ζb j)) →
+      (∀ j, i ≤ j → j < i + n → ∀ (S' O' : Type)
+        (D' : UniformQuery (X (j + 1)) (ι (j + 1)) (A (j + 1)) (q (j + 1)) S' O') (x : X j)
+        (m : Msg j), Valid j x m →
+        HVZKOn (Execution.fresh (pre j) (enc (j + 1))) D' (simS j S' O' D') (selS j) x
+          (freshInput (enc j) m) (ζs j)) →
+      (∀ j, i ≤ j → j < i + n → ∀ x m, Valid j x m → ∀ rnd,
+        ∀ a ∈ support (pre j x (enc j (m, rnd)) (m, rnd)), Valid (j + 1) a.2.2.1 a.2.2.2) →
+      ∀ (x : X i) (m : Msg i), Valid i x m →
+        HVZKOn (tailExecution enc pre last n i) D (tailSimulator simS simB selS selB n i)
+          (tailSel selS selB n i) x (freshInput (enc i) m) (tailError ζs ζb n i)
+  | 0, i, h_last, _, _, x, m, h_x => h_last i rfl x m h_x
+  | n + 1, i, h_last, h_stage, h_valid, x, m, h_x => by
+    refine HVZKOn.comp_fresh (h_stage i le_rfl (by omega) _ _ _ x m h_x) fun yw h_yw a h_a ↦ ?_
     simp only [freshInput, bind_pure_comp, support_map, Set.mem_image] at h_yw
     obtain ⟨rnd, -, rfl⟩ := h_yw
-    exact tailExecution_hvzk enc pre last D simS simB selS selB Valid ζs ζb h_last h_stage
-      h_valid n (i + 1) _ _ (h_valid i x m h_x rnd a h_a)
+    exact tailExecution_hvzk enc pre last D simS simB selS selB Valid ζs ζb n (i + 1)
+      (fun j h_j ↦ h_last j (by omega)) (fun j h₁ h₂ ↦ h_stage j (by omega) (by omega))
+      (fun j h₁ h₂ ↦ h_valid j (by omega) (by omega)) _ _
+      (h_valid i le_rfl (by omega) x m h_x rnd a h_a)
 
 end Chain
 
