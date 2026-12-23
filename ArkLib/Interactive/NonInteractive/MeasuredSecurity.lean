@@ -59,6 +59,8 @@ transcript are free. A cost bound is evidence only for a named program with stat
 * `NARG.Verifier.knowledgeSoundnessWithResources.knowledgeSoundnessWith`,
   `NARG.Verifier.knowledgeSoundnessWithResources.knowledgeSoundness`: forget the cost.
 * `NARG.Verifier.knowledgeSoundnessWithResources.mono`: a larger error and budget.
+* `NARG.Verifier.knowledgeSoundnessWithResources.mapCost`: prices and budget mapped along a
+  monotone additive map.
 * `NARG.nargProgram_countedQueries_le`: a prover within query budget `Q` leaves at most `Q` counted
   entries in its public log.
 * `NARG.Verifier.knowledgeSoundnessWithResources.charge_le`: on the inputs from a prover within
@@ -182,6 +184,19 @@ theorem mono [Add ω] [Zero ω] [Preorder ω]
   ⟨fun queryBound adv => ⟨(h.1 queryBound adv).1, (h.1 queryBound adv).2.1,
       (h.1 queryBound adv).2.2.trans (herror queryBound)⟩,
     h.2.1, fun stmt tr => (h.2.2 stmt tr).mono fun n => hbudget n stmt⟩
+
+/-- **Change of cost model.** Map every price of the program and the budget by a monotone additive
+map `φ`. The same extractor, with the same error, then meets the measured form at `ω'`. For
+example, the sum over a finite set of kinds of per-kind counts (a function from kinds to `ℕ`) gives
+a form at `ℕ`. If `φ` sends the cost of a kind to zero, the mapped form does not count the
+operations of that kind. -/
+theorem mapCost [AddMonoid ω] [Preorder ω] {ω' : Type} [AddMonoid ω'] [Preorder ω']
+    (h : V.knowledgeSoundnessWithResources world counts inputRelation outputRelation decoder E
+      error program budget)
+    (φ : ω →+ ω') (hφ : Monotone φ) :
+    V.knowledgeSoundnessWithResources world counts inputRelation outputRelation decoder E
+      error (fun stmt tr => (program stmt tr).mapCost φ) (fun n stmt => φ (budget n stmt)) :=
+  ⟨h.1, h.2.1, fun stmt tr => (h.2.2 stmt tr).mapCost φ hφ⟩
 
 /-- **The cost at a query budget.** Let the budget be monotone in the number of counted queries.
 Take a prover within query budget `Q` and an outcome of its logged program with statement `stmt`,
