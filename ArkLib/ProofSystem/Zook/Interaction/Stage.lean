@@ -266,8 +266,8 @@ abbrev SumcheckState (M St R Ch : Type) (K dₘ : ℕ) : Type :=
 
 /-- The state of the claim after a stage: the state after the sumcheck, the out-of-domain sample,
 the queried positions and the batching randomness. -/
-abbrev StageState (M St R Ch ι Dood Dze : Type) (K dₘ t : ℕ) : Type :=
-  SumcheckState M St R Ch K dₘ × Dood × (Fin t → ι) × Dze
+abbrev StageState (M St R Ch ι Dood Dze : Type) (K dₘ t tood w : ℕ) : Type :=
+  SwitchState (SumcheckState M St R Ch K dₘ) Dood ι Dze t tood w
 
 /-- The folded state of the sumcheck as a message of `C^{+p}` with its seed. A state with a
 variable left gives `0`. -/
@@ -341,7 +341,7 @@ noncomputable def stage
     (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R) :
     OracleScript
       (M × St) (interleavedSlot ι (Fin w → M) (K + 0)).bundle
-      (M × StageState M St R Ch ι Dood Dze K dₘ t) (interleavedSlot ι' «Σ₂» (K' + 0)).bundle
+      (M × StageState M St R Ch ι Dood Dze K dₘ t tood w) (interleavedSlot ι' «Σ₂» (K' + 0)).bundle
       (stageProtocolSpec M «Σ₂» ι ι' Ch Dood Dze K K' dₛ t tood)
       (FlatWitness R K ℓ a (p dₘ dₛ) r) (FlatWitness R K' ℓ' a' (p dₘ dₛ) r') :=
   protocol

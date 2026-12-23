@@ -176,7 +176,7 @@ theorem shift_challenge_spec [SampleableType ι] [SampleableType Dze]
     (h_x : ((μ, st), y) ∉ relaxedLanguage Enc_C sl δ)
     (h_coll : ¬ OodCollision Enc_C' zeood δ' g ρood) :
     Pr{let c ← $ᵗ ((Fin t → ι) × Dze)}[
-      (((switchClaims μ ys (fun i ↦ y (c.1 i)) ᵥ⋆ ze c.2) 0, (st, ρood, c.1, c.2)), g) ∈
+      (((switchClaims μ ys (fun i ↦ y (c.1 i)) ᵥ⋆ ze c.2) 0, switchState st ρood c.1 c.2), g) ∈
         relaxedLanguage Enc_C' (switchForm sl Enc_C zeood ze) δ'] ≤
       ENNReal.ofReal ((1 - δ) ^ t) + (Λ(Set.range Enc_C', δ') : ℝ≥0∞) * εzero := by
   classical
@@ -188,7 +188,7 @@ theorem shift_challenge_spec [SampleableType ι] [SampleableType Dze]
   let P : (Fin t → ι) → Prop := fun xs ↦
     ∃ G rand, (δᵣ(g, Enc_C' (G, rand)) : ℝ) ≤ δ' ∧ actual G xs = claimed xs
   have h_out : ∀ (xs : Fin t → ι) (ρ : Dze),
-      (((switchClaims μ ys (fun i ↦ y (xs i)) ᵥ⋆ ze ρ) 0, (st, ρood, xs, ρ)), g) ∈
+      (((switchClaims μ ys (fun i ↦ y (xs i)) ᵥ⋆ ze ρ) 0, switchState st ρood xs ρ), g) ∈
         relaxedLanguage Enc_C' (switchForm sl Enc_C zeood ze) δ' →
       ∃ G rand, (δᵣ(g, Enc_C' (G, rand)) : ℝ) ≤ δ' ∧
         ((actual G xs - claimed xs) ᵥ⋆ ze ρ) 0 = 0 := by

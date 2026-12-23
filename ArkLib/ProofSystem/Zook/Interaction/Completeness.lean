@@ -99,7 +99,7 @@ theorem honest_codeSwitch
     (h_central : ∀ ρ i (x : R), Commute (ze ρ i 0) x)
     (st : St) (x : (Fin ℓ → R) × (Fin r → R)) (ood : Fin rood → R) (ρood : Dood)
     (xs : Fin t → ι) (ρ : Dze) :
-    ⟪switchForm sl Enc_C zeood ze (st, ρood, xs, ρ) 0, switchMessage x ood⟫ =
+    ⟪switchForm sl Enc_C zeood ze (switchState st ρood xs ρ) 0, switchMessage x ood⟫ =
       (switchClaims ⟪sl st 0, x.1⟫ (zeood ρood ⋆ᵥ switchMessage x ood)
         (fun i ↦ Enc_C x (xs i)) ᵥ⋆ ze ρ) 0 := by
   rw [innerProd_switchForm _ _ _ _ h_central, innerProd_switchRows, switchMain_switchMessage,
@@ -462,7 +462,7 @@ theorem zook_perfectlyComplete [SampleableType R]
     (zeood i) (ze i) (h_central_ze i)
   simp only [slsla_leftForm_rightForm] at h_stage
   exact PerfectlyComplete.repeatUp (m := .oracle)
-    (T := fun i ↦ M × zookState M St₀ R Ch ι Dood Dze K dₘ t i)
+    (T := fun i ↦ M × zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i)
     (B := fun i ↦ (interleavedSlot (ι i) (Fin w → M) (K i + 0)).bundle)
     (W := fun i ↦ FlatWitness R (K i) (ℓ i) (a i) (p dₘ dₛ) (r i))
     (p := fun i ↦ stageProtocolSpec M (Fin w → M) (ι i) (ι (i + 1)) Ch (Dood i) (Dze i) (K i)

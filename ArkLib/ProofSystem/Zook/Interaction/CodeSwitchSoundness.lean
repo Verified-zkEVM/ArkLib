@@ -44,7 +44,8 @@ theorem eval_codeSwitch
     (μ : M) (st : St) (y : ι → Fin w → M) (g : ι' → «Σ'») (ρood : Dood) (ys : Fin tood → M)
     (c : (Fin t → ι) × Dze) :
     (codeSwitch (ι := ι) Enc_C' zeood ze next (μ, st)).eval y ⟨g, ρood, ys, c, ⟨⟩⟩ =
-      ([], ((switchClaims μ ys (fun i ↦ y (c.1 i)) ᵥ⋆ ze c.2) 0, (st, ρood, c.1, c.2)), g) := by
+      ([], ((switchClaims μ ys (fun i ↦ y (c.1 i)) ᵥ⋆ ze c.2) 0, switchState st ρood c.1 c.2),
+        g) := by
   simp only [codeSwitch, withInputOracles, Choreo.eval, VerifierComp.eval_monadBind,
     VerifierComp.eval_monadPure, List.append_nil]
   rw [VerifierComp.eval_ofFn_of_checks_eq_nil _ _ _ fun _ ↦ rfl]
@@ -83,7 +84,7 @@ theorem codeSwitch_rbrSoundness
       (fun ρood ↦ OodCollision Enc_C' zeood δ' g ρood)
       fun ρood ↦ .message fun ys ↦ .oracleChallenge
         (fun c ↦ (((switchClaims x.1.1 ys (fun i ↦ x.2 (c.1 i)) ᵥ⋆ ze c.2) 0,
-            (x.1.2, ρood, c.1, c.2)), g) ∈
+            switchState x.1.2 ρood c.1 c.2), g) ∈
           relaxedLanguage Enc_C' (switchForm sl Enc_C zeood ze) δ')
         fun _ ↦ .done)
     (fun x h_x ↦ by

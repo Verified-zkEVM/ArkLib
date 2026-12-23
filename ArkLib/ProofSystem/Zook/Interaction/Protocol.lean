@@ -71,11 +71,12 @@ variable {R M St₀ : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M] [Dec
 
 /-- The state of the claim before stage `i`: the input state, extended by the randomness of the
 stages before `i`. -/
-def zookState (M St₀ R Ch : Type) (ι Dood Dze : ℕ → Type) (K : ℕ → ℕ) (dₘ : ℕ) (t : ℕ → ℕ) :
+def zookState (M St₀ R Ch : Type) (ι Dood Dze : ℕ → Type) (K : ℕ → ℕ) (dₘ : ℕ)
+    (t tood : ℕ → ℕ) (w : ℕ) :
     ℕ → Type
   | 0 => St₀
-  | i + 1 => StageState M (zookState M St₀ R Ch ι Dood Dze K dₘ t i) R Ch (ι i) (Dood i) (Dze i)
-      (K i) dₘ (t i)
+  | i + 1 => StageState M (zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i) R Ch (ι i) (Dood i)
+      (Dze i) (K i) dₘ (t i) (tood i) w
 
 /-- The linear form of the claim before stage `i`, on the main and auxiliary blocks together. Each
 stage batches the form of the stage before with the out-of-domain rows and the generator form. -/
@@ -88,7 +89,7 @@ def zookForm
       Matrix (Fin (tood i)) (Fin (ℓ i + a i + p dₘ dₛ + r i + rood i)) M)
     (ze : ∀ i, Dze i → Matrix (Fin (1 + tood i + t i * w)) (Fin 1) R)
     (S₀ : ⟨M{2 ^ K 0 * ℓ 0 + 2 ^ K 0 * a 0}|(St₀)) :
-    (i : ℕ) → ⟨M{2 ^ K i * ℓ i + 2 ^ K i * a i}|(zookState M St₀ R Ch ι Dood Dze K dₘ t i)
+    (i : ℕ) → ⟨M{2 ^ K i * ℓ i + 2 ^ K i * a i}|(zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i)
   | 0 => S₀
   | i + 1 => castForm (h_dim i).symm
       (switchForm
@@ -129,7 +130,7 @@ noncomputable def zook
   protocol
     input statement
     repeat i < N,
-        statement (M × zookState M St₀ R Ch ι Dood Dze K dₘ t i),
+        statement (M × zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i),
         oracles (interleavedSlot (ι i) (Fin w → M) (K i + 0)).bundle,
         witness (FlatWitness R (K i) (ℓ i) (a i) (p dₘ dₛ) (r i)),
         protocol
@@ -200,7 +201,7 @@ theorem zook_rbrSoundness
         (Enc_C_flat_injective (Enc N) (h_inj N) h_eq).2)
       h_δ_base)
   exact rbrSoundness_repeatUp
-    (T := fun i ↦ M × zookState M St₀ R Ch ι Dood Dze K dₘ t i)
+    (T := fun i ↦ M × zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i)
     (B := fun i ↦ (interleavedSlot (ι i) (Fin w → M) (K i + 0)).bundle)
     (W := fun i ↦ FlatWitness R (K i) (ℓ i) (a i) (p dₘ dₛ) (r i))
     (p := fun i ↦ stageProtocolSpec M (Fin w → M) (ι i) (ι (i + 1)) Ch (Dood i) (Dze i) (K i)

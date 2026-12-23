@@ -58,7 +58,7 @@ def codeSwitch
     (next : (Fin (ℓ + r + rood) → R) × (Fin r' → R) → W') :
     OracleScript
       (M × St) (wordSlot ι (Fin w → M)).bundle
-      (M × (St × Dood × (Fin t → ι) × Dze)) (wordSlot ι' «Σ'»).bundle
+      (M × SwitchState St Dood ι Dze t tood w) (wordSlot ι' «Σ'»).bundle
       (codeSwitchProtocolSpec M «Σ'» ι ι' Dood Dze t tood)
       ((Fin ℓ → R) × (Fin r → R)) W' :=
   protocol
@@ -70,7 +70,7 @@ def codeSwitch
     prover sends ys : Fin tood → M := zeood ρood ⋆ᵥ wit.1
     verifier sends challenge c : (Fin t → ι) × Dze
     verifier queries vals i : Fin w → M := y (c.1 i) for i < t
-    output ((switchClaims μ ys vals ᵥ⋆ ze c.2) 0, (st, ρood, c.1, c.2)), oracles g,
+    output ((switchClaims μ ys vals ᵥ⋆ ze c.2) 0, switchState st ρood c.1 c.2), oracles g,
       witness next wit
 
 end Zook
