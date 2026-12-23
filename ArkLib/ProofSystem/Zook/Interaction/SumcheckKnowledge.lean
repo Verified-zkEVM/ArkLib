@@ -15,8 +15,8 @@ interleaved code with `2^k` rows, `K = j + k`, where every row has its own mask 
 
 The extractor of the combination randomness is the identity (`maskWitness`), and its bad event is
 `MaskBad`: a codeword close to the oracle has a wrong claim and satisfies the combined claim. The
-output step translates the witness. The extractor of a sumcheck round chooses a witness for now;
-the extractor of [CFW26] decodes the two halves of the fold by erasure correction. -/
+output step translates the witness. `Interaction/SumcheckRoundKnowledge.lean` has the sumcheck
+round, whose extractor decodes, and the composition. -/
 
 @[expose] public section
 
@@ -235,66 +235,7 @@ theorem foldOutput_rbrKnowledgeSoundness :
   obtain ⟨h_dist, h_sum⟩ := h_out
   exact ⟨(Nat.add_zero K).symm, rfl, h_dist, h_sum⟩
 
-/-- Round-by-round knowledge soundness of sumcheck round `j` (Lemma 6.6 of [CFW26], item 2). The
-extractor chooses a witness. -/
-theorem sumcheckRound_rbrKnowledgeSoundness
-    [Finite Ch]
-    (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)
-    (h_inj : Function.Injective Enc_C)
-    (h_δ : δ < (Code.minRelHammingDistCode (Set.range Enc_C) : ℝ))
-    (h_d : 3 ≤ dₛ)
-    (sl' : ⟨M{2 ^ K * ℓ}|(St)) (slₐ' : ⟨M{2 ^ K * a}|(St))
-    (j : ℕ)
-    (h_j : j < K) :
-    (oracleVerifier
-      (sumcheckRound (ι := ι) («Σ» := «Σ») (Ch := Ch) (dₛ := dₛ) (r := r) m sl' slₐ'
-        j)).rbrKnowledgeSoundness
-      (midRelation Enc_C sl slₐ m δ j) (fun _ _ ↦ midRelation Enc_C sl slₐ m δ (j + 1))
-      (fun _ ↦ roundError M Ch (Set.range Enc_C) K dₛ δ j) := by
-  have h := sumcheckRound_rbrSoundness Enc_C sl slₐ m δ h_central h_inj h_δ h_d sl' slₐ' j h_j
-  rw [Choreo.rbrSoundness_iff_uniformDraw, midLanguage_eq, midLanguage_eq] at h
-  have : Nonempty (MidWitness R ℓ a (p dₘ dₛ) r) := ⟨⟨0, 0⟩⟩
-  exact rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing h
-
 end Rounds
-
-section Protocol
-
-variable [SampleableType Ch]
-  (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r →ₗ[Rᵐᵒᵖ] (ι → «Σ»))
-  (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M) (δ : ℝ)
-
-/-- Round-by-round knowledge soundness of the zero-knowledge sumcheck (Lemma 6.6 of [CFW26]). -/
-theorem sumcheck_rbrKnowledgeSoundness
-    [Finite Ch]
-    (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)
-    (h_inj : Function.Injective Enc_C)
-    (h_δ : δ < (Code.minRelHammingDistCode (Set.range Enc_C) : ℝ))
-    (h_d : 3 ≤ dₛ)
-    (sl' : ⟨M{2 ^ K * ℓ}|(St)) (slₐ' : ⟨M{2 ^ K * a}|(St)) :
-    (oracleVerifier
-      (sumcheck (ι := ι) («Σ» := «Σ») (Ch := Ch) (dₛ := dₛ) (r := r) m sl'
-        slₐ')).rbrKnowledgeSoundness
-      (inputRelation Enc_C sl slₐ δ) (fun _ _ ↦ foldedRelation Enc_C sl slₐ m δ)
-      (sumcheckError M Ch (Set.range Enc_C) K dₛ δ) := by
-  rw [Choreo.rbrKnowledgeSoundness_iff_uniformDraw, uniformDraw_append]
-  exact rbrKnowledgeSoundnessUsing_bind _ _
-    (maskRound_rbrKnowledgeSoundness Enc_C sl slₐ m δ h_inj)
-    (rbrKnowledgeSoundness_repeatUp
-      (T := fun j ↦ RoundStatement M St Ch j)
-      (B := fun _ ↦ (interleavedSlot ι «Σ» (K + 0)).bundle)
-      (W := fun _ ↦ FoldedWitness R ℓ a dₘ dₛ r)
-      (p := fun _ ↦ roundProtocolSpec M Ch dₛ)
-      (Wit := fun _ ↦ MidWitness R ℓ a (p dₘ dₛ) r)
-      (relOut := foldedRelation Enc_C sl slₐ m δ)
-      K (fun j x ↦ sumcheckRound m sl' slₐ' j x) (fun x ↦ foldOutput m x)
-      (midRelation Enc_C sl slₐ m δ) (fun j _ ↦ roundError M Ch (Set.range Enc_C) K dₛ δ j)
-      (εTail := fun _ ↦ 0)
-      (fun j ↦ sumcheckRound_rbrKnowledgeSoundness Enc_C sl slₐ m δ h_central h_inj h_δ h_d sl'
-        slₐ' j j.isLt)
-      (foldOutput_rbrKnowledgeSoundness Enc_C sl slₐ m δ))
-
-end Protocol
 
 end Zook
 

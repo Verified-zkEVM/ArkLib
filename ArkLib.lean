@@ -1582,6 +1582,7 @@ public import ArkLib.ProofSystem.Zook.Interaction.Stage
 public import ArkLib.ProofSystem.Zook.Interaction.StageKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.Sumcheck
 public import ArkLib.ProofSystem.Zook.Interaction.SumcheckKnowledge
+public import ArkLib.ProofSystem.Zook.Interaction.SumcheckRoundKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.SumcheckSoundness
 public import ArkLib.ProofSystem.Zook.Shared.Base
 public import ArkLib.ProofSystem.Zook.Shared.Bounds
@@ -1597,6 +1598,7 @@ public import ArkLib.ProofSystem.Zook.Shared.MaskTranscript
 public import ArkLib.ProofSystem.Zook.Shared.PolyFun
 public import ArkLib.ProofSystem.Zook.Shared.Polynomial
 public import ArkLib.ProofSystem.Zook.Shared.RoundCore
+public import ArkLib.ProofSystem.Zook.Shared.RoundCoreKnowledge
 public import ArkLib.ProofSystem.Zook.SoundnessRelations
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Base
 public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Chain

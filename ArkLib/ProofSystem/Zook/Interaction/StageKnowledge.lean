@@ -6,7 +6,7 @@ Authors: Julian Sutherland
 module
 
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitchKnowledge
-public import ArkLib.ProofSystem.Zook.Interaction.SumcheckKnowledge
+public import ArkLib.ProofSystem.Zook.Interaction.SumcheckRoundKnowledge
 
 /-! # ZOOK: round-by-round knowledge soundness of a stage
 
@@ -184,9 +184,9 @@ theorem stageSwitch_rbrKnowledgeSoundness
   exact (relaxedRelation_castEncoding h_dim _ _ δ' y w).mpr h
 
 /-- Round-by-round knowledge soundness of a stage (Theorem 9.12 of [CFW26]), from the relation of
-the interleaved code to the relation of the next one. The extractors of the combination
-randomness, of the output step, of `toSwitch` and of the code switch are explicit. The extractor
-of a sumcheck round is that of `sumcheckRound_rbrKnowledgeSoundness`. -/
+the interleaved code to the relation of the next one. The extractors are those of [CFW26]: the
+identity at the combination randomness, erasure correction on the agreement set at a sumcheck
+round (`unfoldWitness`), and the blocks of the new message at the code switch. -/
 theorem stage_rbrKnowledgeSoundness
     [Finite Ch] [SampleableType R]
     (h_central : ∀ (c : Ch) (x : R), (c : R) * x = x * c)
