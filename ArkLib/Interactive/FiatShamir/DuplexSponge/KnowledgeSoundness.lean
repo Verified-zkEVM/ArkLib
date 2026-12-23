@@ -59,9 +59,8 @@ and decoder-bias terms.
 * **Concrete recovery and computability.** The headline extractor `d2sExtractor` (together with
   `TraceTransform.d2sTrace` and `parseSqueezeKey`) is computable in Lean: key recovery runs
   BackTrack and `Codec.parse`, whose round-trip law is an explicit interface requirement. The
-  internal reduction helpers (`dsfsExtractor`, `d2sProver`, `translatedProver`,
-  `translatedProverWithOutput`, and `uniformElement`) remain `noncomputable` due to classical key
-  equality and finite decoder-fiber enumeration.
+  translated prover `d2sProver` uses classical equality on challenge values and samples from
+  finite decoder fibers. It and the auxiliary sampler `uniformElement` remain `noncomputable`.
 * **Instances.** The caller supplies `DecidableEq` for the challenge nodes of the protocol and of
   the salted protocol. Both appear in the statement, since `d2sExtractor` takes them as
   instance arguments; the caller also supplies `SampleableType` for the challenge types.

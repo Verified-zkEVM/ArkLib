@@ -114,23 +114,6 @@ theorem isChargeBound_zero {α : Type} (oa : OracleComp spec α) {budget spent :
       have := ih u
       rwa [← add_zero spent] at this
 
-/-- Private coins lifted beside another oracle cost nothing when the coins are free. -/
-private theorem isChargeBound_liftComp_right {α : Type} (oa : ProbComp α)
-    {c : (spec + unifSpec).Domain → ℝ≥0} (hc : ∀ n, c (.inr n) = 0) {budget spent : ℝ≥0}
-    (h : spent ≤ budget) : IsChargeBound (liftComp oa (spec + unifSpec)) c budget spent :=
-  IsChargeBound.liftM _ (c := fun _ => 0)
-    (fun n => isChargeBound_query (spec := spec + unifSpec) (.inr n) (by simp [hc]))
-    (isChargeBound_zero oa h)
-
-/-- A lifted coin draw followed by programs within a budget stays within it. -/
-private theorem isChargeBound_liftComp_right_bind {α β : Type} (oa : ProbComp α)
-    (f : α → OracleComp (spec + unifSpec) β) {c : (spec + unifSpec).Domain → ℝ≥0}
-    (hc : ∀ n, c (.inr n) = 0) {budget spent : ℝ≥0} (hs : spent ≤ budget)
-    (hf : ∀ a, IsChargeBound (f a) c budget spent) :
-    IsChargeBound (liftComp oa (spec + unifSpec) >>= f) c budget spent :=
-  IsChargeBound.bind_of_le (isChargeBound_liftComp_right oa hc le_rfl) hs
-    fun a _ h => (hf a).mono_spent h
-
 end Charged
 
 /-! ## One word key -/
@@ -216,7 +199,6 @@ private theorem nested_project_evalDistEq
     (fun _ _ _ _ => rfl) program s t hs
   change _ =ᵈ (id <$> _) at h
   simpa only [LawfulFunctor.id_map] using h
-
 
 variable {StmtIn U : Type} {δ : Nat} {protocol : ProtocolSpec}
   [DecidableEq StmtIn] [DecidableEq U] [DecidableEq (ChallengeNode plainRoles protocol)]
@@ -651,7 +633,6 @@ private theorem codecKey_run (codec : Codec protocol U) (world : StatefulOracle 
     rw [bind_map_left]
     rfl
 
-
 omit [∀ node : ChallengeNode plainRoles protocol,
   SampleableType (Move plainRoles (node.val.position protocol))] in
 private theorem codecKey_support (codec : Codec protocol U)
@@ -894,14 +875,6 @@ variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] {δ : Nat
   {schedule : StaticProtocol} [SampleableType U]
   [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
 
-/-- The charge of a hybrid query: `bias.max` for a sponge query, the bias of the key's position
-for a word query, and nothing for private coins and world queries. -/
-def hybridCharge {codec : Codec schedule.toProtocol U} (bias : Codec.PositionBias schedule codec) :
-    (hybridSpec ambient StmtIn U δ codec).Domain → ℝ≥0 :=
-  Sum.elim (fun _ => 0) (Sum.elim (fun _ => 0)
-    (Sum.elim (fun _ => bias.max) fun key => bias.bound (schedule.challengePosition key.2.2)))
-
-
 /-- Completing a path of a static schedule queries each challenge position at most once: draws
 within the bound of their positions give a completion within the sum of the bounds. -/
 private theorem isChargeBound_completeWith {ι' : Type} {spec : OracleSpec.{0, 0} ι'}
@@ -950,64 +923,6 @@ theorem isChargeBound_complete_salted {codec : Codec schedule.toProtocol U}
         fun q => isChargeBound_query (stmt, saltedChild salt q) le_rfl
       exact this
 
-/-- The direct verifier reads each challenge position of the proof path at most once. -/
-private theorem isChargeBound_directDecide {StmtOut : Type} {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    (stmt : StmtIn) (proof : Proof U δ schedule.toProtocol) :
-    IsChargeBound (directDecide V codec stmt proof) (hybridCharge (ambient := ambient) bias)
-      bias.total := by
-  let keyedCharge : (unifSpec + (ambient + keyedChallengeSpec StmtIn
-      (saltedProtocol U δ schedule.toProtocol))).Domain → ℝ≥0 :=
-    Sum.elim (fun _ => 0) (Sum.elim (fun _ => 0) fun key => saltedNodeCharge bias key.2)
-  unfold directDecide saltedDirectDecide liftDirect
-  dsimp only
-  rw [liftComp_fiatShamir_verify]
-  refine isChargeBound_simulateQ (c := keyedCharge) (fun t => ?_) ?_
-  · rcases t with n | q | ⟨key, ⟨_ | ⟨salt, node⟩, h⟩⟩
-    · exact isChargeBound_query _ le_rfl
-    · exact isChargeBound_query _ le_rfl
-    · cases h
-    · refine isChargeBound_simulateQ
-        (c := fun key : StmtIn × Vector U δ × ChallengeNode plainRoles schedule.toProtocol =>
-          bias.bound (schedule.challengePosition key.2.2))
-        (fun _ => isChargeBound_query _ le_rfl) ?_
-      exact (isChargeBound_map_iff' _ _).2 (isChargeBound_query _ le_rfl)
-  · rw [← add_zero bias.total]
-    refine IsChargeBound.bind ?_ fun _ => ?_
-    · refine isChargeBound_simulateQ (c := fun key => saltedNodeCharge bias key.2)
-        (fun _ => isChargeBound_query _ le_rfl) ?_
-      exact isChargeBound_complete_salted bias stmt _
-    · exact isChargeBound_simulateQ (c := fun _ => 0)
-        (fun _ => isChargeBound_query _ le_rfl) (isChargeBound_zero _ le_rfl)
-
-/-- A program making at most `Q` counted public queries reaches the hybrid oracles within
-`Q * bias.max`: only its sponge queries are charged. -/
-theorem isChargeBound_liftPublic {α : Type} {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec)
-    (program : OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U)) α) (Q : ℕ)
-    (hQ : program.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q) :
-    IsChargeBound (liftPublic (δ := δ) (codec := codec) program)
-      (hybridCharge (ambient := ambient) bias) (Q * bias.max) := by
-  let scale : ℕ →+o ℝ≥0 :=
-    { toFun := fun n => n * bias.max
-      map_zero' := by simp
-      map_add' := fun a b => by push_cast; ring
-      monotone' := fun a b h => mul_le_mul_left (Nat.cast_le.2 h) _ }
-  have hscale : ∀ n, scale n = n * bias.max := fun _ => rfl
-  have hcount : IsChargeBound program (fun t =>
-      if publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U) t then bias.max else 0)
-      (Q * bias.max) := by
-    have h := (((isQueryBoundP_iff_isChargeBound _ _ _).1 hQ).map scale).mono_charge
-      (c' := fun t => if publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U) t
-        then bias.max else 0) fun t => by
-          by_cases ht : publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U) t <;>
-            simp [ht, hscale]
-    rwa [map_zero] at h
-  refine isChargeBound_simulateQ (fun t => ?_) hcount
-  rcases t with n | q | q <;>
-    exact isChargeBound_query _ (by simp [hybridCharge, publicQueryCounts])
-
 end Budgets
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι} [SpongeSize U] [SpongeUnit U] {δ : Nat}
@@ -1047,145 +962,5 @@ theorem discreteTVDist_wordSampler_challengeSampler_le {codec : Codec schedule.t
     (EvalDistEq.of_evalDist_eq (SampleableType.evalDist_uniformSample_inst_irrel _ _))
     (EvalDistEq.map_congr _ ?_)
   exact EvalDistEq.of_evalDist_eq (SampleableType.evalDist_uniformSample_inst_irrel _ _)
-
-/-! ## The simulator's block oracle -/
-
-variable [DecidableEq StmtIn] [DecidableEq U]
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)]
-
-/-- The charge of a block-oracle query: `m` for a block, nothing for private coins. -/
-def blockCharge (m : ℝ≥0) :
-    (squeezeBlockSpec StmtIn U δ schedule.toProtocol + unifSpec).Domain → ℝ≥0 :=
-  Sum.elim (fun _ => m) (fun _ => 0)
-
-/-- At one block query, the block sources of the two samplers differ by at most `bias.max`; at
-a private-coin query they agree. -/
-private theorem discreteTVDist_challengeWordSource_le {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec)
-    (t : (squeezeBlockSpec StmtIn U δ schedule.toProtocol + unifSpec).Domain)
-    (cache : (challengeWordSpec StmtIn U δ codec).QueryCache) :
-    discreteTVDist
-      ((challengeWordSource codec (wordSampler codec).withCaching t).run cache)
-      ((challengeWordSource codec (challengeSampler codec).withCaching t).run cache) ≤
-      blockCharge (StmtIn := StmtIn) (δ := δ) bias.max t := by
-  rcases t with key | n
-  · let wordCharge : (challengeWordSpec StmtIn U δ codec + unifSpec).Domain → ℝ≥0 :=
-      Sum.elim (fun _ => bias.max) (fun _ => 0)
-    refine discreteTVDist_simulateQ_run_le _ _ wordCharge (fun t c => ?_) _ ?_ cache
-    · rcases t with k | n
-      · simp only [QueryImpl.add_apply_inl, wordCharge, Sum.elim_inl]
-        exact discreteTVDist_withCaching_run_le _ _ _ _
-          ((discreteTVDist_wordSampler_challengeSampler_le bias k).trans
-            (by exact_mod_cast Finset.le_sup (f := bias.bound) (Finset.mem_univ _)))
-      · simp [wordCharge, discreteTVDist.self]
-    · refine IsChargeBound.bind_of_le (L := bias.max) (isChargeBound_query _ le_rfl) le_rfl
-        fun _ _ hs => ?_
-      exact IsChargeBound.bind_of_le (isChargeBound_liftComp_right _ (fun _ => rfl) hs)
-        le_rfl fun _ _ h => h
-  · simp [challengeWordSource, blockCharge, discreteTVDist.self]
-
-omit [Fintype U] [SampleableType U] [∀ node : ChallengeNode plainRoles schedule.toProtocol,
-    SampleableType (Move plainRoles (node.val.position schedule.toProtocol))]
-  [DecidableEq (ChallengeNode plainRoles schedule.toProtocol)] in
-/-- One simulator step queries the block oracle at most once. -/
-private theorem isChargeBound_simulatorImpl_run (codec : Codec schedule.toProtocol U)
-    (m : ℝ≥0)
-    (q : (duplexSpongeOracle StmtIn U).Domain)
-    (state : SimulatorState StmtIn U δ schedule.toProtocol) :
-    IsChargeBound ((simulatorImpl codec q).run state) (blockCharge (StmtIn := StmtIn) (δ := δ) m)
-      m := by
-  have hcoins : ∀ n, blockCharge (StmtIn := StmtIn) (U := U) (δ := δ) (schedule := schedule) m
-      (.inr n) = 0 := fun _ => rfl
-  rcases q with stmt | input | output
-  · simp only [simulatorImpl, simulatorHash, StateT.run_bind, StateT.run_get,
-      LawfulMonad.pure_bind]
-    split
-    · exact zero_le
-    · simp only [simulatorUniform, StateT.run_bind, StateT.run_lift, StateT.run_set,
-        StateT.run_pure, bind_assoc, LawfulMonad.pure_bind]
-      exact isChargeBound_liftComp_right_bind _ _ hcoins (zero_le) fun _ => zero_le
-  · simp only [simulatorImpl, simulatorForward, StateT.run_bind, StateT.run_get,
-      LawfulMonad.pure_bind]
-    split
-    · exact zero_le
-    · split
-      · simp only [simulatorUniform, StateT.run_bind, StateT.run_lift, StateT.run_set,
-          StateT.run_pure, bind_assoc, LawfulMonad.pure_bind]
-        refine IsChargeBound.bind_of_le (L := m) (isChargeBound_query _ le_rfl) le_rfl
-          fun _ _ hs => ?_
-        exact isChargeBound_liftComp_right_bind _ _ hcoins hs fun _ => hs
-      · simp only [simulatorUniform, StateT.run_bind, StateT.run_lift, StateT.run_set,
-          StateT.run_pure, bind_assoc, LawfulMonad.pure_bind]
-        exact isChargeBound_liftComp_right_bind _ _ hcoins (zero_le) fun _ => zero_le
-  · simp only [simulatorImpl, simulatorInverse, StateT.run_bind, StateT.run_get,
-      LawfulMonad.pure_bind]
-    split
-    · exact zero_le
-    · simp only [simulatorUniform, StateT.run_bind, StateT.run_lift, StateT.run_set,
-        StateT.run_pure, bind_assoc, LawfulMonad.pure_bind]
-      exact isChargeBound_liftComp_right_bind _ _ hcoins (zero_le) fun _ => zero_le
-
-/-! ## The word hybrid -/
-
-/-- One step of the two word hybrids differs by at most the charge of the query. -/
-theorem discreteTVDist_wordGameImpl_le {α : Type} {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec) (ambientImpl : QueryImpl ambient (StateT α ProbComp))
-    (t : (hybridSpec ambient StmtIn U δ codec).Domain) (s : α × WordState StmtIn U δ codec) :
-    discreteTVDist ((wordGameImpl codec ambientImpl (wordSampler codec) t).run s)
-      ((wordGameImpl codec ambientImpl (challengeSampler codec) t).run s) ≤
-      hybridCharge bias t := by
-  rcases t with n | q | q | key
-  · exact (discreteTVDist.self _).le.trans (by simp)
-  · exact (discreteTVDist.self _).le.trans (by simp)
-  · simp only [wordGameImpl, simulatorWith, StateT.run_mk, bind_assoc, LawfulMonad.pure_bind]
-    refine (discreteTVDist.bind_le _ _ _).trans ?_
-    exact discreteTVDist_simulateQ_run_le _ _ (blockCharge bias.max)
-      (fun t c => discreteTVDist_challengeWordSource_le bias t c) _
-      (isChargeBound_simulatorImpl_run codec bias.max q s.2.1) s.2.2
-  · simp only [wordGameImpl, StateT.run_mk]
-    refine (discreteTVDist.bind_le _ _ _).trans ?_
-    exact discreteTVDist_withCaching_run_le _ _ _ _
-      (discreteTVDist_wordSampler_challengeSampler_le bias key)
-
-/-- **Decoder-bias hop.** Replacing the word sampler by the challenge sampler in the
-direct-verifier word hybrid costs at most `Q * bias.max + bias.total`. -/
-theorem prEvent_wordDirect_word_le_challenge {StmtOut : Type}
-    {ProverOut : Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
-    {codec : Codec schedule.toProtocol U}
-    (bias : Codec.PositionBias schedule codec)
-    (world : StatefulOracle unifSpec ambient)
-    (V : Interactive.Verifier ambient schedule.toProtocol StmtIn StmtOut)
-    (adv : AdaptiveProver (ambient + duplexSpongeOracle StmtIn U) StmtIn
-      (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) ProverOut) (Q : ℕ)
-    (hQ : adv.nargProgram.IsQueryBoundP (publicQueryCounts (ι := ι) (StmtIn := StmtIn) (U := U)) Q)
-    (event : Option (StmtIn × StmtOut) → Prop) :
-    Pr{let z ← playWordGame codec world (wordSampler codec) (wordDirectProgram V codec adv)}[
-        event z.1] ≤
-      Pr{let z ← playWordGame codec world (challengeSampler codec)
-          (wordDirectProgram V codec adv)}[event z.1] +
-        Q * (bias.max : ℝ≥0∞) + (bias.total : ℝ≥0∞) := by
-  have hprog : IsChargeBound (wordDirectProgram V codec adv)
-      (hybridCharge (ambient := ambient) bias) (Q * bias.max + bias.total) := by
-    refine IsChargeBound.bind (isChargeBound_liftPublic bias _ Q hQ) fun x => ?_
-    obtain ⟨stmt, proof, _⟩ := x
-    exact (IsChargeBound.bind (B₂ := 0) (isChargeBound_directDecide bias V stmt proof) fun _ =>
-      isChargeBound_pure _).mono (add_zero _).le
-  have hTV : discreteTVDist
-      (playWordGame codec world (wordSampler codec) (wordDirectProgram V codec adv))
-      (playWordGame codec world (challengeSampler codec) (wordDirectProgram V codec adv)) ≤
-      ((Q * bias.max + bias.total : ℝ≥0) : ℝ) := by
-    refine discreteTVDist.bind_bind_le_of_forall_le _ _ _ (by positivity) fun a => ?_
-    refine (discreteTVDist.bind_le _ _ _).trans ?_
-    exact discreteTVDist_simulateQ_run_le _ _ (hybridCharge bias)
-      (discreteTVDist_wordGameImpl_le bias world.impl) _ hprog _
-  refine (prEvent_le_prEvent_add_ofReal_discreteTVDist _
-    (playWordGame codec world (challengeSampler codec) (wordDirectProgram V codec adv))
-    (fun z => event z.1)).trans ?_
-  rw [add_assoc]
-  gcongr
-  refine (ENNReal.ofReal_le_ofReal hTV).trans_eq ?_
-  rw [ENNReal.ofReal_coe_nnreal]
-  push_cast
-  rfl
 
 end Interactive.DuplexSponge

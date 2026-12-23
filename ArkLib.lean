@@ -920,7 +920,6 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.Backtrack
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.BacktrackChain
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.BacktrackReplay
-public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.BlockPool
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.CollisionHazard
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.D2SAlgo
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.D2SQuery

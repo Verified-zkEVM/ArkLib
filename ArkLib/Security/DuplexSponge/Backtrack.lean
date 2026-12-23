@@ -22,7 +22,6 @@ uses the direction of the first query to exclude these candidates before checkin
 ## Main definitions
 
 * `BacktrackSequence` certifies a chain's hash anchor, recorded edges and capacity linkage.
-* `BacktrackSequence.Index` records the first query occurrence supporting each edge.
 * `linearScanBackwards` performs the bounded predecessor scan.
 * `backtrackChain` builds the forward-first index and scans with fuel `trace.length + 1`.
 
@@ -80,8 +79,6 @@ structure BacktrackSequence (trace : QueryLog (duplexSpongeOracle StmtIn U))
   capacitySegment_input_ne_output : ∀ i : Fin outputState.length,
     inputState[i].capacitySegment ≠ outputState[i].capacitySegment
 
-noncomputable section
-
 /-- The flattened sequence of states: `[s_{in,0}, s_{out,0}, s_{in,1}, s_{out,1}, ..., s]`. -/
 def BacktrackSequence.flattenStateSequence
     {trace : QueryLog (duplexSpongeOracle StmtIn U)}
@@ -89,219 +86,7 @@ def BacktrackSequence.flattenStateSequence
     (seq : BacktrackSequence trace state) : List (CanonicalSpongeState U) :=
   (seq.inputState.zip seq.outputState).foldr (fun p acc => p.1 :: p.2 :: acc) [state]
 
-noncomputable def matchesEntry
-    (entry x : (t : (duplexSpongeOracle StmtIn U).Domain) ×
-      (duplexSpongeOracle StmtIn U).Range t) : Bool := by
-  classical
-  exact decide (x = entry)
-
-noncomputable def matchesEitherEntry
-    (entryA entryB x : (t : (duplexSpongeOracle StmtIn U).Domain) ×
-      (duplexSpongeOracle StmtIn U).Range t) : Bool := by
-  classical
-  exact decide (x = entryA ∨ x = entryB)
-
-/-- First-occurrence index of an entry in a trace. -/
-def firstOccurrenceIndex
-    (trace : QueryLog (duplexSpongeOracle StmtIn U))
-    (entry : (t : (duplexSpongeOracle StmtIn U).Domain) ×
-      (duplexSpongeOracle StmtIn U).Range t)
-    (hEntry : entry ∈ trace) : Fin trace.length := by
-  classical
-  exact ⟨trace.findIdx (matchesEntry entry), List.findIdx_lt_length_of_exists
-    ⟨entry, hEntry, by simp [matchesEntry]⟩⟩
-
-/-- First-occurrence index of EITHER entryA or entryB in a trace. -/
-def firstOccurrenceOfEither
-    (trace : QueryLog (duplexSpongeOracle StmtIn U))
-    (entryA entryB : (t : (duplexSpongeOracle StmtIn U).Domain) ×
-      (duplexSpongeOracle StmtIn U).Range t)
-    (hEntry : entryA ∈ trace ∨ entryB ∈ trace) : Fin trace.length := by
-  classical
-  exact ⟨trace.findIdx (matchesEitherEntry entryA entryB),
-    List.findIdx_lt_length_of_exists (by
-      rcases hEntry with hA | hB
-      · exact ⟨entryA, hA, by simp [matchesEitherEntry]⟩
-      · exact ⟨entryB, hB, by simp [matchesEitherEntry]⟩)⟩
-
-/-- **[CO25, Definition 5.4]** First-occurrence indices `(j_h; j₀, …, jₘ)` for one
-backtracking sequence. Indices are zero-based; `jₘ = trace.length` denotes the upcoming query. -/
-def BacktrackSequence.Index (trace : QueryLog (duplexSpongeOracle StmtIn U))
-    (state : CanonicalSpongeState U) (seq : BacktrackSequence trace state) :
-    Fin trace.length × (Fin seq.inputState.length → Fin (trace.length + 1)) := by
-    classical
-    have hInputStateNonempty : 0 < seq.inputState.length := by
-      rw [seq.inputState_length_eq_outputState_length_succ]
-      exact Nat.succ_pos _
-    let inputState0 : CanonicalSpongeState U := -- first permutation state after the hash query
-      seq.inputState[0]' hInputStateNonempty
-    -- Get first occurrence indices of queries
-    let firstHashQueryIdx : Fin trace.length :=
-      firstOccurrenceIndex (StmtIn := StmtIn) (U := U)
-        trace
-        ⟨.inl seq.stmt, (Vector.drop inputState0 (SpongeSize.R U))⟩
-        seq.hash_in_trace
-    -- tight occurence index function for inner permutation query pairs `(s_{in,i},s_{out,i})`
-    let permQueryIdxFunc : Fin seq.outputState.length → Fin trace.length := fun i =>
-      let inputIdx : Fin seq.inputState.length := ⟨i.1, by
-        have hi : i.1 < seq.outputState.length + 1 := Nat.lt_succ_of_lt i.2
-        rw [seq.inputState_length_eq_outputState_length_succ]; exact hi⟩
-      firstOccurrenceOfEither (trace := trace)
-        (entryA := ⟨.inr (.inl seq.inputState[inputIdx]), seq.outputState[i]⟩)
-        (entryB := ⟨.inr (.inr seq.outputState[i]), seq.inputState[inputIdx]⟩)
-        (hEntry := seq.permute_or_inv_in_trace (i := i))
-    -- simple utility for mapping indices from smaller Fin to larger Fin
-    let embedTraceFinIdx : Fin trace.length → Fin (trace.length + 1) :=
-      fun j => ⟨j.1, Nat.lt_succ_of_lt j.2⟩
-    exact (firstHashQueryIdx, fun (pairIdx: Fin (seq.inputState.length)) =>
-      if h : pairIdx.1 < seq.outputState.length then
-        embedTraceFinIdx (permQueryIdxFunc ⟨pairIdx.1, h⟩) -- inner pairs
-      else
-        ⟨trace.length, Nat.lt_succ_self trace.length⟩) -- last pair
-
-/-! ### First-occurrence / `Index` specification lemmas
-
-These expose what `BacktrackSequence.Index` computes: the hash-query index points at the hash
-anchor entry (and is the first such occurrence), and each permutation-step index points at one of
-the two query forms `(p, s_in, s_out)` / `(p⁻¹, s_out, s_in)` (and is the first occurrence of
-either form).  Downstream (Lemmas 5.12/5.14/5.16) these "first occurrence" facts are what place
-the representative into the base trace `tr̄`. -/
-
-section IndexSpec
-
-variable {trace : QueryLog (duplexSpongeOracle StmtIn U)}
-  {state : CanonicalSpongeState U}
-
-omit [SpongeUnit U] in
-/-- `firstOccurrenceIndex` indexes the given entry. -/
-lemma firstOccurrenceIndex_get
-    (entry : (t : (duplexSpongeOracle StmtIn U).Domain) ×
-      (duplexSpongeOracle StmtIn U).Range t) (hEntry : entry ∈ trace) :
-    trace.get (firstOccurrenceIndex trace entry hEntry) = entry := by
-  classical
-  rw [List.get_eq_getElem]
-  have h := of_decide_eq_true (List.findIdx_getElem (xs := trace)
-    (p := matchesEntry entry)
-    (w := (firstOccurrenceIndex trace entry hEntry).isLt))
-  with_unfolding_all exact h
-
-omit [SpongeUnit U] in
-/-- No earlier position than `firstOccurrenceIndex` carries the entry. -/
-lemma firstOccurrenceIndex_not_mem_take
-    (entry : (t : (duplexSpongeOracle StmtIn U).Domain) ×
-      (duplexSpongeOracle StmtIn U).Range t) (hEntry : entry ∈ trace) :
-    entry ∉ trace.take (firstOccurrenceIndex trace entry hEntry).val := by
-  classical
-  intro hmem
-  simpa [matchesEntry] using
-    (List.false_of_mem_take_findIdx (p := matchesEntry entry) hmem)
-
-omit [SpongeUnit U] in
-/-- `firstOccurrenceOfEither` indexes one of the two entries. -/
-lemma firstOccurrenceOfEither_get
-    (entryA entryB : (t : (duplexSpongeOracle StmtIn U).Domain) ×
-      (duplexSpongeOracle StmtIn U).Range t)
-    (hEntry : entryA ∈ trace ∨ entryB ∈ trace) :
-    trace.get (firstOccurrenceOfEither trace entryA entryB hEntry) = entryA ∨
-    trace.get (firstOccurrenceOfEither trace entryA entryB hEntry) = entryB := by
-  classical
-  rw [List.get_eq_getElem]
-  have h := of_decide_eq_true (List.findIdx_getElem (xs := trace)
-    (p := matchesEitherEntry entryA entryB)
-    (w := (firstOccurrenceOfEither trace entryA entryB hEntry).isLt))
-  with_unfolding_all exact h
-
-omit [SpongeUnit U] in
-/-- No earlier position than `firstOccurrenceOfEither` carries either entry. -/
-lemma firstOccurrenceOfEither_not_mem_take
-    (entryA entryB : (t : (duplexSpongeOracle StmtIn U).Domain) ×
-      (duplexSpongeOracle StmtIn U).Range t)
-    (hEntry : entryA ∈ trace ∨ entryB ∈ trace) :
-    entryA ∉ trace.take (firstOccurrenceOfEither trace entryA entryB hEntry).val ∧
-    entryB ∉ trace.take (firstOccurrenceOfEither trace entryA entryB hEntry).val := by
-  classical
-  constructor <;> intro hmem <;>
-    simpa [matchesEitherEntry] using
-      (List.false_of_mem_take_findIdx (p := matchesEitherEntry entryA entryB) hmem)
-
-omit [SpongeUnit U] in
-/-- The hash-query index `j_h` of a sequence indexes the hash anchor entry. -/
-lemma BacktrackSequence.Index_fst_get (seq : BacktrackSequence trace state)
-    (hpos : 0 < seq.inputState.length) :
-    trace.get (BacktrackSequence.Index trace state seq).1
-      = ⟨.inl seq.stmt, Vector.drop (seq.inputState[0]'hpos) (SpongeSize.R U)⟩ :=
-  firstOccurrenceIndex_get _ seq.hash_in_trace
-
-omit [SpongeUnit U] in
-/-- The hash anchor entry of a sequence does not occur before its `j_h` index. -/
-lemma BacktrackSequence.Index_fst_not_mem_take (seq : BacktrackSequence trace state)
-    (hpos : 0 < seq.inputState.length) :
-    (⟨.inl seq.stmt, Vector.drop (seq.inputState[0]'hpos) (SpongeSize.R U)⟩ :
-      duplexSpongeTraceEntry)
-        ∉ trace.take ((BacktrackSequence.Index trace state seq).1).val :=
-  firstOccurrenceIndex_not_mem_take _ seq.hash_in_trace
-
-omit [SpongeUnit U] in
-/-- The value of the permutation-step index reduces to the first occurrence of either query form. -/
-lemma BacktrackSequence.Index_snd_val (seq : BacktrackSequence trace state)
-    (i : Fin seq.outputState.length) (hi : (i : ℕ) < seq.inputState.length) :
-    ((BacktrackSequence.Index trace state seq).2 ⟨i.val, hi⟩).val
-      = (firstOccurrenceOfEither trace
-          ⟨.inr (.inl seq.inputState[i.val]), seq.outputState[i.val]⟩
-          ⟨.inr (.inr seq.outputState[i.val]), seq.inputState[i.val]⟩
-          (seq.permute_or_inv_in_trace i)).val := by
-  classical
-  simp only [BacktrackSequence.Index]
-  rw [dite_eq_left i.isLt]
-  rfl
-
-omit [SpongeUnit U] in
-/-- Each permutation-step index `j_ι` indexes one of the two query forms of the step. -/
-lemma BacktrackSequence.Index_snd_getElem? (seq : BacktrackSequence trace state)
-    (i : Fin seq.outputState.length) (hi : (i : ℕ) < seq.inputState.length) :
-    (trace)[((BacktrackSequence.Index trace state seq).2 ⟨i.val, hi⟩).val]?
-        = some ⟨.inr (.inl seq.inputState[i.val]), seq.outputState[i.val]⟩ ∨
-    (trace)[((BacktrackSequence.Index trace state seq).2 ⟨i.val, hi⟩).val]?
-        = some ⟨.inr (.inr seq.outputState[i.val]), seq.inputState[i.val]⟩ := by
-  classical
-  have hval := BacktrackSequence.Index_snd_val (trace := trace) (state := state) seq i hi
-  have hb : (firstOccurrenceOfEither trace
-      ⟨.inr (.inl seq.inputState[i.val]), seq.outputState[i.val]⟩
-      ⟨.inr (.inr seq.outputState[i.val]), seq.inputState[i.val]⟩
-      (seq.permute_or_inv_in_trace i)).val < trace.length :=
-    (firstOccurrenceOfEither trace _ _ (seq.permute_or_inv_in_trace i)).isLt
-  rcases firstOccurrenceOfEither_get (trace := trace)
-      ⟨.inr (.inl seq.inputState[i.val]), seq.outputState[i.val]⟩
-      ⟨.inr (.inr seq.outputState[i.val]), seq.inputState[i.val]⟩
-      (seq.permute_or_inv_in_trace i) with h | h <;>
-    rw [List.get_eq_getElem] at h
-  · exact Or.inl (by rw [hval, List.getElem?_eq_getElem hb, h])
-  · exact Or.inr (by rw [hval, List.getElem?_eq_getElem hb, h])
-
-omit [SpongeUnit U] in
-/-- Past the last permutation step, the index function returns `|trace|` (the "current state"
-sentinel). -/
-lemma BacktrackSequence.Index_snd_eq_length (seq : BacktrackSequence trace state)
-    {k : ℕ} (hk : seq.outputState.length ≤ k) (hki : k < seq.inputState.length) :
-    ((BacktrackSequence.Index trace state seq).2 ⟨k, hki⟩).val = trace.length := by
-  classical
-  simp only [BacktrackSequence.Index]
-  rw [dite_eq_right (by omega)]
-
-omit [SpongeUnit U] in
-/-- Neither query form of step `ι` occurs before its `j_ι` index. -/
-lemma BacktrackSequence.Index_snd_not_mem_take (seq : BacktrackSequence trace state)
-    (i : Fin seq.outputState.length) (hi : (i : ℕ) < seq.inputState.length) :
-    (⟨.inr (.inl seq.inputState[i.val]), seq.outputState[i.val]⟩ : duplexSpongeTraceEntry)
-        ∉ trace.take ((BacktrackSequence.Index trace state seq).2 ⟨i.val, hi⟩).val ∧
-    (⟨.inr (.inr seq.outputState[i.val]), seq.inputState[i.val]⟩ : duplexSpongeTraceEntry)
-        ∉ trace.take ((BacktrackSequence.Index trace state seq).2 ⟨i.val, hi⟩).val := by
-  rw [BacktrackSequence.Index_snd_val]
-  exact firstOccurrenceOfEither_not_mem_take _ _ (seq.permute_or_inv_in_trace i)
-
-end IndexSpec
-
-/-- **[CO25, Definition 5.3]** Supplied finite family `S_BT(tr, s)` of hash-anchored
+/-- Supplied finite family `S_BT(tr, s)` of hash-anchored
 backtracking sequences ending at `s`. Distinct members with the same statement form an
 antichain under sublist inclusion of their flattened states. This internal condition does
 not assert global maximality or enumerate all valid sequences; the family may be empty. -/
@@ -337,25 +122,6 @@ lemma BacktrackSequence.ext
   subst hstmt; subst hin; subst hout
   rfl
 
-/-- **[CO25, Definition 5.4]** Index list payload attached to one sequence. -/
-abbrev BacktrackIndexList
-    (trace : QueryLog (duplexSpongeOracle StmtIn U))
-    {state : CanonicalSpongeState U}
-    (seq : BacktrackSequence trace state) :=
-  Fin trace.length × (Fin seq.inputState.length → Fin (trace.length + 1))
-
-open Classical in
-/-- **[CO25, Definition 5.4]** `J_BT(tr,s)` — the image of `S_BT(tr,s)` under
-`BacktrackSequence.Index`. Every sequence in `S_BT` is paired with its unique index list; no
-sequence is omitted. -/
-def J_BT
-    {trace : QueryLog (duplexSpongeOracle StmtIn U)}
-    {state : CanonicalSpongeState U}
-    (family : BacktrackSequenceFamily trace state) :
-    Finset (Sigma fun seq : BacktrackSequence trace state => BacktrackIndexList trace seq) :=
-  family.seqFamily.image (fun seq => ⟨seq, BacktrackSequence.Index trace state seq⟩)
-
-end
 end CoreDefinitions
 
 section BacktrackProcedure
