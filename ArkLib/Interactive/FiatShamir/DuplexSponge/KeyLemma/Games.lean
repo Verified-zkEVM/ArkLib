@@ -10,16 +10,20 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.KnowledgeSoundness.Extr
 /-!
 # Logged games for the duplex-sponge Fiat–Shamir main lemma
 
-The games observe the chosen statement, the salted proof and adversary output, the
-verifier verdict, and the two chronological query logs in the salted Fiat–Shamir
-interface. An outer `none` represents a prover abort. A verifier rejection retains
-the proof and the logs.
+Each game records the chosen statement, salted proof, adversary output and verifier verdict.
+It also records both chronological query logs in the salted Fiat–Shamir interface.
+An outer `none` represents a prover abort. A verifier rejection retains the proof and the logs.
 
 ## Main definitions
 
 * `Output`: the common observation, with the prover and verifier tags represented
   by separate fields.
 * `hyb0`: the ideal duplex-sponge experiment followed by the concrete D2STrace.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Figure 4.
 -/
 
 @[expose] public section
@@ -120,7 +124,7 @@ theorem isQueryBoundP_hyb0Program {schedule : StaticProtocol}
 
 variable [VCVCompatible StmtIn] [VCVCompatible U]
 
-/-- **[CO25, Figure 4]** Run the DSFS experiment and translate its complete tagged log.
+/-- Run the DSFS experiment and translate its complete tagged log.
 The adversary is a total adaptive prover, so the outer abort branch is unreachable. -/
 noncomputable def hyb0
     (world : StatefulOracle unifSpec ambient)

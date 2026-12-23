@@ -21,6 +21,11 @@ monitor from that point onward.
 
 * `zkRealExp_tv_programmedHonestGame_le_fullSalt` bounds the first transition by
   `min 1 (Q / |U|^δ + (Q + H)² / |U|^C)`.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Claims 7.6 and 7.7.
 -/
 
 @[expose] public section
@@ -176,7 +181,7 @@ variable {ι StmtIn U Output : Type} {ambient : OracleSpec ι}
 noncomputable local instance : SampleableType (CanonicalSpongeState U) :=
   SampleableType.ofFintype _
 
-/-- **[CO25, Claims 7.6 and 7.7]** The first transition uses the entire salt. The chooser
+/-- The first transition uses the entire salt. The chooser
 contributes `Q² / |U|^C` for the forest, the monitored honest execution contributes
 `H (2Q + H) / |U|^C`, and a replay of the initial programming input costs `Q / |U|^δ`. -/
 theorem zkRealExp_tv_programmedHonestGame_le_fullSalt

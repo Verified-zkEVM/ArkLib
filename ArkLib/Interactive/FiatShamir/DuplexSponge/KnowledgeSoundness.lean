@@ -11,23 +11,21 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.KnowledgeSoundness.Nati
 /-!
 # Knowledge soundness of duplex-sponge Fiat–Shamir
 
-The DSFS verifier `Verifier.duplexSpongeFiatShamir V codec δ` of a static codec is knowledge sound
-in the ideal duplex-sponge world whenever the salted Fiat–Shamir verifier
-`(prependSaltVerifier V δ).fiatShamir` is knowledge sound. The DSFS extractor is
-`d2sExtractor codec E`, built from the salted Fiat–Shamir extractor `E`. For an adversary with
-at most `Q` sponge queries, followed by the DSFS verifier with at most
-`L = sc.verifierQueryCount δ` sponge queries, the hybrids of the extraction program compose as
-follows:
+Given a straight-line extractor `E` for the salted Fiat–Shamir verifier
+`(prependSaltVerifier V δ).fiatShamir`, the DSFS verifier uses `d2sExtractor codec E`.
+The event comparison allows `Q` adversary sponge queries and
+`L = sc.verifierQueryCount δ` verifier sponge queries.
 
-1. the ideal game is bounded by the concrete D2S game with the readout of the tagged logs,
-   plus the capacity collision term `(Q + L)² / |U|^C` (`prEvent_idealExtraction_le_native`);
-2. the concrete D2S prover and direct verifier retain their actual query logs on the uniform
-   word source, and the canonical extractor runs from the same ambient state and cache
-   (`prEvent_trackedExtraction_le_nativeWordGame`);
-3. switching to uniform verifier messages with uniform decoder preimages costs
-   `Q * bias.max + bias.total` (`prEvent_nativeWordGameThen_word_le_challenge`);
-4. the last game is salted Fiat–Shamir extraction against `d2sProver`, with at most `Q` keyed
-   queries (`nativeWordGameThen_challenge_eq_fiatShamirExtraction`, `d2sProver_isQueryBound`).
+1. `prEvent_idealExtraction_le_native` bounds the ideal event probability by the concrete
+   game probability plus the capacity collision term `(Q + L)² / |U|^C`.
+2. The prover and direct verifier retain their logs in the uniform word game. The canonical
+   extractor starts with the same ambient state and cache
+   (`prEvent_trackedExtraction_le_nativeWordGame`).
+3. `prEvent_nativeWordGameThen_word_le_challenge` switches to uniform verifier messages and
+   uniform decoder preimages at cost `Q * bias.max + bias.total`.
+4. `nativeWordGameThen_challenge_eq_fiatShamirExtraction` identifies the final game with
+   salted Fiat–Shamir extraction against `d2sProver`. The prover makes at most `Q` keyed
+   queries (`d2sProver_isQueryBound`).
 
 ## Main results
 
@@ -39,31 +37,25 @@ follows:
 
 ## Differences from [CO25, Theorem 6.2]
 
-The differences listed in the module docstring of `DuplexSponge/Soundness.lean` for
-[CO25, Theorem 6.1] apply here too: a static codec with output statement type and output
-relation independent of the transcript, a finite inhabited statement type, rate alignment, one
-salt in the premise, one budget `Q` for hash, forward and inverse queries (optionally including
-selected ambient queries via `ambientCounts`), the same decoder-bias term, and one collision term
-`(Q + L)² / |U|^C` in a one-sided event bound. In addition:
+As in `DuplexSponge/Soundness.lean`, the codec is static and rate-aligned. The statement type
+is finite and inhabited. The output statement type and output relation are independent of
+the transcript. Both results use a single salt, the same query budget and the same collision
+and decoder-bias terms.
 
-* **Positive challenge lengths.** Every challenge occupies at least one unit (`hpos`), so that the
-  DSFS verifier queries the word of every challenge node and leaves the same word cache as the
-  direct verifier. This is an extra hypothesis of the formalization, which [CO25] does not state;
-  the soundness theorem does not need it. It excludes only codecs with zero-length challenge
-  encodings.
-* **Extractor interface and cost bounds.** Only straight-line (non-rewinding) extractors
-  (`Extractor.StraightLine`) are formalized, covering the non-rewinding corollary of
-  `[CO25, Theorem 6.2]` rather than its rewinding case. Moreover, `[CO25, Definition 3.6]` defines
-  a deterministic extractor receiving only the instance, proof, and prover trace without `tr_V`,
-  whereas `[CO25, Construction 6.3]` passes the verifier trace `tr_V` to the extractor as well;
-  our interface follows Construction 6.3 (`proveLog` and `verifyLog`, plus private coins used to
-  complete words from the rate units in the trace). Regarding extractor cost: `d2sExtractor` makes
-  zero sponge queries (`isQueryBoundP_liftPublic_d2sExtractionProgram`, so the full extraction
-  program uses at most `Q + sc.verifierQueryCount δ` sponge queries), and `extractorKeyedImpl`
-  forwards only the ambient queries of `E`; however, `NARG.Verifier.knowledgeSoundnessWith` is an
-  unmeasured notion with no extractor running-time or resource-cost bound (unlike
-  `knowledgeSoundnessWithResources`), and no standalone ambient-query or private-coin bound lemma
-  is stated for `d2sExtractor`.
+* **Positive challenge lengths.** Each challenge occupies at least one unit (`hpos`).
+  Under alignment, this gives a squeeze call for every challenge on the proof path.
+  The proof uses those calls to match the final word cache of the direct verifier on
+  collision-free runs. This hypothesis is specific to the knowledge proof.
+  Neither [CO25] nor the soundness theorem requires it.
+* **Extractor interface.** The result covers the straight-line case of [CO25, Theorem 6.2].
+  Definition 3.6 gives the deterministic extractor only the instance, proof and prover trace.
+  Our interface follows Construction 6.3 by passing both the prover and verifier logs.
+  The extractor also uses private coins to complete words from the recorded rate units.
+* **Cost.** `d2sExtractor` makes no sponge queries. The entire extraction program makes at
+  most `Q + sc.verifierQueryCount δ` sponge queries
+  (`isQueryBoundP_liftPublic_d2sExtractionProgram`). The keyed implementation forwards only
+  ambient queries of `E`. The conclusion uses `NARG.Verifier.knowledgeSoundnessWith`, which
+  leaves running time, ambient queries and private coins unbounded.
 * **Concrete recovery and computability.** The headline extractor `d2sExtractor` (together with
   `TraceTransform.d2sTrace` and `parseSqueezeKey`) is computable in Lean: key recovery runs
   BackTrack and `Codec.parse`, whose round-trip law is an explicit interface requirement. The
@@ -99,11 +91,10 @@ variable {schedule : StaticProtocol} {δ : Nat}
     Transcript (ProtocolSpec.narg (Proof U δ schedule.toProtocol)) → Type}
   {WitIn DecodedWit : Type}
 
-/-- For an adversary with at most `Q` public sponge queries, the probability of any event of the
-DSFS extraction program with the extractor `d2sExtractor codec E` in the ideal world is at most the
-probability of the transported event in salted Fiat–Shamir extraction against the concrete
-D2S prover, plus the collision term `(Q + L)² / |U|^C` and the decoder bias
-`Q * bias.max + bias.total`, where `L = sc.verifierQueryCount δ`. -/
+/-- Suppose the adversary makes at most `Q` public sponge queries. Compare any event under
+`d2sExtractor codec E` with its transport to salted Fiat–Shamir extraction against the D2S
+prover. Its probability increases by at most `(Q + L)² / |U|^C + Q * bias.max + bias.total`
+when passing to DSFS, where `L = sc.verifierQueryCount δ`. -/
 theorem prEvent_extractionProgram_duplexSpongeFiatShamir_le
     (sc : StaticCodec U schedule)
     (haligned : sc.ChallengesAligned)
@@ -158,18 +149,17 @@ end EventBound
 
 /-- **Knowledge soundness of duplex-sponge Fiat–Shamir.**
 
-Let `sc` be a static codec whose challenges are rate-aligned (`sc.ChallengesAligned`) and occupy
-at least one unit each (`hpos`), with decoder bias at most `bias.bound i` at each challenge
-position `i`. Suppose the salted Fiat–Shamir verifier `(prependSaltVerifier V δ).fiatShamir` is
-knowledge sound in the Fiat–Shamir world `world.prod (.cached _)` with extractor `E`, decoder
-`saltedDecoder (D stmt)` and error `ε`, against provers making at most `Q` queries counted by
-`fsKeyedCountsWith ambientCounts` (keyed challenge queries together with selected ambient queries).
-Then the DSFS verifier `Verifier.duplexSpongeFiatShamir V codec δ` is knowledge
-sound in the ideal duplex-sponge world `idealWorldWith world` with decoder `D` and extractor
-`d2sExtractor codec E`, against adversaries making at most `Q` queries counted by
-`publicQueryCountsWith ambientCounts` (hash, permutation, and selected ambient queries),
-with error `ε + (Q + L)² / |U|^C + Q * bias.max + bias.total`, where
-`L = sc.verifierQueryCount δ` bounds the sponge queries of the verifier.
+Assume rate alignment (`sc.ChallengesAligned`), positive challenge lengths (`hpos`) and decoder
+bias at most `bias.bound i` at each challenge position `i`. Suppose the salted Fiat–Shamir
+verifier has knowledge error `ε` in `world.prod (.cached _)` with extractor `E` and decoder
+`saltedDecoder (D stmt)`. Its prover budget is `Q` queries counted by
+`fsKeyedCountsWith ambientCounts`.
+
+In `idealWorldWith world`, the DSFS verifier uses decoder `D` and extractor `d2sExtractor codec E`.
+Its knowledge error is at most `ε + (Q + L)² / |U|^C + Q * bias.max + bias.total`, where
+`L = sc.verifierQueryCount δ` bounds the verifier's sponge queries. The adversary may make at
+most `Q` queries counted by `publicQueryCountsWith ambientCounts`. Both budgets include the
+same selected ambient queries.
 
 The extractor runs D2STrace on the tagged prover and verifier logs. BackTrack recovers the
 verifier-message keys, and LookAhead completes the corresponding words with private coins.

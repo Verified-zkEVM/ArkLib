@@ -14,6 +14,16 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.TraceTransfor
 /-!
 # The duplex-sponge knowledge extractor
 
+`d2sExtractor` translates the tagged prover and verifier logs with `TraceTransform.d2sTrace`
+and runs the salted Fiat–Shamir extractor on the translated logs.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Section 6.2.
+
+## Proofs and transcripts
+
 A DSFS proof `(salt, path)` is the salted Fiat–Shamir path `⟨salt, path⟩`. Prover outputs,
 witness types and output decoders transport along this identification (`proofTranscript`,
 `saltedTranscript`, `saltedFamily`).
@@ -113,7 +123,7 @@ variable [SpongeSize U] [SpongeUnit U] [DecidableEq U]
   [DecidableEq (ChallengeNode plainRoles protocol)] [SampleableType U]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ protocol) q)]
 
-/-- **[CO25, §6.2]** Translate the tagged prover and verifier logs with D2STrace, then run the
+/-- Translate the tagged prover and verifier logs with D2STrace, then run the
 canonical FS extractor. BackTrack recovers verifier-message keys; LookAhead completes their
 encoded replies with private coins. The source extractor receives the translated logs in order
 and queries the recovered cache, drawing fresh uniform replies only at missing keys.
