@@ -851,6 +851,9 @@ public import ArkLib.Data.Probability.MarkedFraction
 public import ArkLib.Data.Probability.MaxEventProbability
 public import ArkLib.Data.Probability.SubsetAgreement
 public import ArkLib.Data.Probability.Uniform
+public import ArkLib.Interactive.BCS.Completeness
+public import ArkLib.Interactive.BCS.Replay
+public import ArkLib.Interactive.BCS.Transform
 public import ArkLib.Interactive.Choreo.AttachWitness
 public import ArkLib.Interactive.Choreo.Basic
 public import ArkLib.Interactive.Choreo.BindLaws
