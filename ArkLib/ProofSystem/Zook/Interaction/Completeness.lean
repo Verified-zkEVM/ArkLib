@@ -173,6 +173,29 @@ def roundRelation (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι 
         (x.1.1.1.2.1, fun i ↦ (x.1.1.2 i : R)) 0, x.2.2.1⟫ <• (x.1.1.1.2.2 : R) = x.1.1.1.1 }
 
 omit [DecidableEq M] in
+/-- The round relation is `relationMid` at distance `0`, for the randomness `flatRand σ seed` of
+the prover's mask and seeds and for the codeword that encodes the folded message with it. -/
+theorem mem_roundRelation_iff_relationMid [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
+    (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
+    (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St)) (m : Fin dₘ → M) (j : ℕ)
+    (x : (RoundStatement M St Ch j × (interleavedSlot ι «Σ» (K + 0)).bundle.Data) ×
+      FoldedWitness R ℓ a dₘ dₛ r) :
+    x ∈ roundRelation Enc_C sl slₐ m j ↔ ∃ h : K = j + x.2.1,
+      relationMid Enc_C j (castForm (two_pow_split h ℓ) sl) (castForm (two_pow_split h a) slₐ) m 0
+        x.1.1.1.1 x.1.1.1.2.1 (x.1.1.1.2.2 : R) (fun i ↦ (x.1.1.2 i : R)) (splitRows h x.1.2)
+        x.2.2.1 (flatRand x.2.2.2.1 x.2.2.2.2)
+        (Enc_C_flat Enc_C x.2.2.1 (flatRand x.2.2.2.1 x.2.2.2.2)) := by
+  refine exists_congr fun h ↦ ?_
+  have h_dist (u v : InterleavedWord ι «Σ» x.2.1) :
+      (Code.relHammingDist u v : ℝ) ≤ 0 ↔ u = v := by
+    rw [(show (0 : ℝ) ≤ Code.relHammingDist u v by positivity).ge_iff_eq']
+    simp [Code.relHammingDist]
+  unfold relationMid
+  rw [rowMasks_flatRand, h_dist]
+  exact (and_iff_right rfl).symm
+
+
+omit [DecidableEq M] in
 /-- The honest prover's state before the first round satisfies the round relation: the claim is
 the mask sum plus `ε` times the input claim. -/
 theorem roundRelation_zero
