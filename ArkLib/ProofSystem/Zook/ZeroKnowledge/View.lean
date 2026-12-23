@@ -21,6 +21,13 @@ the output oracle at `q` reads `under q`, so the extended view records `under` a
 positions. An `Execution` is written down for each reduction: it is not derived from the `Choreo`
 script of the reduction.
 
+In a composition, the queries of the second verifier to the intermediate oracle are part of the
+view (`CompView`), with the data under them. When the intermediate oracle is computed from the
+input oracle, [CFW26] counts these queries among the queries to the input oracle, which a
+simulator must answer from that oracle (Definition 4.3). `simView` asks this only of the
+verifier's own queries to the input oracle. The simulator of the sumcheck does forward the induced
+queries to the input oracle, and the distance between the views covers them.
+
 The number of queries of a distinguisher or a simulator is fixed, where [CFW26] allows any number
 up to a bound.
 
