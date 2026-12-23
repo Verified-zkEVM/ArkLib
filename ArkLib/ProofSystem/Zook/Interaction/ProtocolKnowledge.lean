@@ -11,13 +11,27 @@ public import ArkLib.ProofSystem.Zook.Interaction.StageKnowledge
 /-! # ZOOK: round-by-round knowledge soundness of the protocol
 
 Theorem 10.2 of [CFW26]: ZOOK is round-by-round knowledge sound with relaxation
-`R̃^{δ₀}_{C_in,0, sl₀}` (`inputRelation`) and the errors `zookError`.
+`R̃^{δ₀}_{C_in,0, sl₀}` (`inputRelation`, with the levels counted from `0`) and the errors
+`zookError`.
 
 The proof composes the knowledge soundness of the stages (Theorem 9.12) with that of the base
 case (Lemma 7.4). The extractors are those of [CFW26]: that of a stage is the extractor of
 `stage_rbrKnowledgeSoundness`, that of `toBase` is the identity, and that of the base case is
 `baseWitness`. The two that decode, `unfoldWitness` and `baseWitness`, are erasure correction on
-an agreement set; they are chosen, not computed, and the notion bounds no running time. -/
+an agreement set; they are chosen, not computed.
+
+## What the statement says
+
+The notion of the interaction layer asks that some extractor exists and bounds no running time,
+so the extraction time of Theorem 10.2 is not formalised. A statement of this form also follows
+from `zook_rbrSoundness`, with an extractor that chooses a witness. That the extractors are those
+of [CFW26] is a property of the proof. It is in the lemmas on the extractors
+(`inputRelation_maskWitness`, `midRelation_unfoldWitness`, `relaxedRelation_baseWitness`) and in
+the bounds on the bad events for every input (the `*_challenge_knowledge` lemmas).
+
+In a witness of the relaxation every row has its own mask and its own seed, as in the proof of
+Lemma 6.6 of [CFW26]: a malicious prover need not use the masks of Construction 6.4. The relation
+of completeness (`relationPreZK`) has the masks of Construction 6.4. -/
 
 @[expose] public section
 
@@ -67,7 +81,7 @@ variable {R M St₀ : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ M] [Dec
 `R̃^{δ₀}_{C_in,0, sl₀}` and the errors of `zook_rbrSoundness`, by composition of the stages and the
 base case. The extractors of the combination randomness, of the code switch and of the steps
 without a challenge are explicit. The extractors of a sumcheck round and of the base case choose a
-witness. -/
+witness. No extraction time is bounded. -/
 theorem zook_rbrKnowledgeSoundness
     [Finite Ch] [SampleableType R]
     (N : ℕ)

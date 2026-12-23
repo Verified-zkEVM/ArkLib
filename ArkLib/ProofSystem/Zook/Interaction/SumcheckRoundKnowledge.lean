@@ -17,7 +17,17 @@ halves of the fold before the challenge, with the claim polynomials of the candi
 (`candidatePoly`). The event is bounded by `roundError` for every input
 (`round_challenge_knowledge`), and outside it the extractor is correct
 (`midRelation_unfoldWitness`). `sumcheck_rbrKnowledgeSoundness` composes the mask round, the
-rounds and the output step. -/
+rounds and the output step.
+
+## Definitions that are not computed
+
+`unfoldWitness` chooses the decoded witness; an erasure-correction algorithm for the code would
+compute it. `agreementSet` decides the equality of two symbols classically, so that the statements
+on the extractors fix no decision procedure. `claimPoly` chooses the round polynomial of a witness
+whose rows have their own masks: only its existence is proved (`claim_step`), and the explicit
+polynomial `honestStepPoly` is for the masks of the honest prover. `candidatePoly` chooses the
+witness of a pair of words. The three occur only in the extractors that decode and in the bad
+event of a round. No script calls them. -/
 
 @[expose] public section
 

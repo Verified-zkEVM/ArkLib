@@ -10,10 +10,11 @@ public import ArkLib.ProofSystem.Zook.Interaction.Protocol
 
 /-! # ZOOK: the relation of round-by-round knowledge soundness
 
-Theorem 10.2 of [CFW26] states round-by-round knowledge soundness with relaxation
-`R̃^{δ₁}_{C_in,1, sl₀}`. `inputRelation` is this relation with the message and the randomness of
-the rows as the witness. The theorem is `zook_rbrKnowledgeSoundness` in
-`Interaction/ProtocolKnowledge.lean`. -/
+Theorem 10.2 of [CFW26] states round-by-round knowledge soundness with the relaxed relation of
+the first interleaved code as the relaxation. With the levels counted from `0`, as in these
+files, this is `R̃^{δ₀}_{C_in,0, sl₀}`; [CFW26] counts them from `1`. `inputRelation` is this
+relation with the message and the randomness of the rows as the witness. The theorem is
+`zook_rbrKnowledgeSoundness` in `Interaction/ProtocolKnowledge.lean`. -/
 
 @[expose] public section
 
