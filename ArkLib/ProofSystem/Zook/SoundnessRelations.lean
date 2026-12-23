@@ -2,6 +2,26 @@ module
 
 public import ArkLib.ProofSystem.Zook.Defs
 
+/-! # ZOOK: the relations of the zero-knowledge sumcheck
+
+The relations of the interleaved code in [CFW26]: `relationPre` before the zero-knowledge sumcheck,
+`relationMid` after `j` of its rounds, and `relationPreZK`, the exact relation with the masks of the
+honest prover. Messages and randomness are flat vectors, which `rowBlocks` reads as rows. The mask
+of `relationPreZK` is read by `blocks`.
+
+## Correspondence with [CFW26]
+
+* `relationPre`: Definition 5.7, for the interleaved code. Theorem 10.2 writes messages and linear
+  forms as pairs, which are flattened here.
+* `relationMid`: the conditions of the state function at round `j` of the sumcheck in the proof of
+  Lemma 6.6, without the checks on the round polynomials.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
+
 @[expose] public section
 
 namespace Whir
@@ -143,22 +163,9 @@ section Relations
 
 variable [Semiring R] [AddCommMonoid M] [Module Rᵐᵒᵖ M] {ι «Σ» : Type} {k dₘ dₛ r : ℕ}
 
-/--
-`def relationPre`
-`    (domain : Domain.SmoothCosetFftDomain log_order F)`
-`    (num_vars : ℕ)`
-`    (δ : ℝ≥0) :`
-`    Set ((Statement F num_vars degZ degX × ∀ i, OracleStatementPre domain i) ×`
-`         WitnessPreSumcheck F num_vars) :=`
-`  { ⟨⟨statement, oracleStatement⟩, _⟩ |`
-`    δᵣ(OracleStatement.codewordWord domain (oracleStatement .CodeWord), code domain statement) ≤ δ`
-`}`
-
-We introduce the main relation that we use in this work. -
-Definition 5.7 (Rδ C,sl)
-
-NB 10.2. writes everything in pairs, so we flatten to use in `R_tilde_C_sl`.
--/
+/-- The relaxed relation `R̃^δ_{C^{≡2^k}, sl}` of the interleaved code with `2^k` rows, for linear
+forms `sl` on the main blocks and `slₐ` on the auxiliary blocks: `R_tilde_C_sl` for the flat
+interleaved encoding `Enc_C_flat` and the form `slsla sl slₐ`. -/
 def relationPre [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
   (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ») -- row encoding `Enc_{Cᵢ}`
   (sl : ⟨M{2 ^ k * ℓ}|(St)) -- linear form for main

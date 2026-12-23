@@ -5,6 +5,49 @@ public import ArkLib.Data.CodingTheory.InterleavedCode
 public import ArkLib.Data.CodingTheory.ListDecodability
 public import ArkLib.Data.Probability.Instances
 
+/-! # ZOOK: definitions
+
+The definitions of [CFW26] behind the statement of Theorem 10.2 and the zero-knowledge sumcheck of
+Section 6: additive codes and their encodings, succinct linear forms, zero-evaders, interleaved
+encodings and folds, the mask polynomial and the sum `Ψ` of its form, the relations `R_C_sl` and
+`R_tilde_C_sl`, and the error terms.
+
+## Correspondence with [CFW26]
+
+* `RSigmaAdditiveCode`: Definitions 3.12 and 3.13, with the code as its image, a submodule.
+* `Enc_C`: the encoding of Definition 3.21, a linear equivalence onto the code, without the
+  zero-knowledge condition. Its messages and randomness have the four blocks of Theorem 10.2.
+* `SuccinctLinearForm`: Definition 5.1.
+* `IsZeroEvaderR`: Definition 3.5.
+* `IsZeroEvaderM`: Definition 3.6. The product `vᵀ · ze(ρ)` is `ᵥ⋆`, which takes the vector on the
+  left.
+* `interleavedEncoding`: Definition 3.31, the case `K = 2^k` of Claim 3.24. The block length `m` is
+  `|ι|`.
+* `fold`: Definition 3.32. The proof of Lemma 6.6 writes `f^{(j)}` for `Fold(f, γ^{(j)})`.
+* `fixing`: Definition 5.6, in its extension to the widths `2^i · ℓ`. Definition 5.6 applies `Fold`
+  to a row and writes the sum out. Here the row is read as an interleaved word with positions
+  `Fin ℓ` and `i` variables, and `fold` fixes all of them. The blocks of the row are in the binary
+  order (`binaryOrder`) of Definitions 2.6 and 3.31.
+* `p`, `Mask`, `s_hat`, `pow_e`, `U`, `slᵤ`: Definition 6.1.
+* `s_b`: Construction 6.4.
+* `interleavedEncoding'`: the rows `Enc_C(f_b, (s_b, r_b))` of the interleaved encoding in
+  Construction 6.4, with the main and auxiliary blocks of Theorem 10.2. Every row has its own mask,
+  as for the witnesses in the proof of Lemma 6.6. Construction 6.4 takes the masks of the rows from
+  one mask `σ` (`s_b`).
+* `R_C_sl`, `R_tilde_C_sl`: Definition 5.7.
+* `Ψ`: the proof of Lemma 6.6.
+* `ϵ_pil`: Definition 3.7.
+* `ϵ_mca`: Definition 3.19, for the function `PG : γ ↦ (1, γ)`. Theorem 10.2 does not name the
+  function, and the function `γ ↦ (1 - γ, γ)` has the same error.
+* `ic`: Definition 3.16.
+* `Λ(C, δ)`: Definition 3.17.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
+
 @[expose] public section
 
 namespace Whir
@@ -46,10 +89,8 @@ So we need:
 
 section
 
-/--
-Re 1.
-- (R,Σ)-additive code (seems to be just the `ModuleCode`, see defs 3.12, 3.13)
--/
+/-- An `(R, Σ)`-additive code with positions `ι`: a submodule of the words `ι → Σ`, where `Σ` is a
+right `R`-module. -/
 abbrev RSigmaAdditiveCode (ι R «Σ» : Type) [Semiring R] [AddCommMonoid «Σ»] [Module Rᵐᵒᵖ «Σ»] :=
   ModuleCode ι Rᵐᵒᵖ «Σ»
 
@@ -93,10 +134,8 @@ def equivAppend (R : Type) (ℓ a p r : ℕ) :
 
 end
 
-/--
-Re 2.
-- 'injective R-module homomorphism... with (computable) inverse'
--/
+/-- An encoding of the additive code `C`: an `R`-linear equivalence from the messages with
+randomness onto the code. -/
 abbrev Enc_C (ℓ a p r : ℕ) (C : RSigmaAdditiveCode ι R «Σ») :=
   MessageWithRandomness R ℓ a p r ≃ₗ[Rᵐᵒᵖ] C
 
@@ -120,10 +159,7 @@ So we need:
    (the notation ⟨Mℓ| is the case t = 1)
 -/
 
-/--
-Re Definition 5.1.
-- 'a map from a state st to a matrix sl(st) ∈ Mt×ℓ'
--/
+/-- A succinct linear form: a map from a state to a `t × ℓ` matrix over `M`. -/
 abbrev SuccinctLinearForm (St : Type) (t ℓ : ℕ) (M : Type) :=
   St → Matrix (Fin t) (Fin ℓ) M
 
@@ -164,9 +200,8 @@ def lcMatVec [Fintype Col] (W : Matrix Row Col M) (vec : Col → R) : Row → M 
 
 scoped infixl:73 " ⋆ᵥ " => lcMatVec
 
-/--
-Definition 3.5. A zero-evader over R
--/
+/-- A zero-evader over `R` with error `ε`: for every nonzero vector `v` over `R`, the matrix of a
+uniform sample `ρ` maps `v` to `0` with probability at most `ε`. -/
 def IsZeroEvaderR (R : Type) [Semiring R] [Module Rᵐᵒᵖ M] [SampleableType D]
                   (ze : D → Matrix (Fin t) (Fin ℓ) M) (ε : ℝ≥0∞) : Prop :=
   ∀ v : Fin ℓ → R, v ≠ 0 → Pr{let ρ ←$ᵗ D}[ze ρ ⋆ᵥ v = 0] ≤ ε
@@ -176,11 +211,9 @@ def lcVecMat [Fintype Row] (vec : Row → M) (Z : Matrix Row Col R) : Col → M 
 
 scoped infixl:73 " ᵥ⋆ " => lcVecMat
 
-/--
-Definition 3.6. A zero-evader over M
-
-- NB: I didn't forget to transpose, see `ᵥ⋆`.
--/
+/-- A zero-evader over `M` with error `ε`: for every nonzero vector `v` over `M`, the product
+`v ᵥ⋆ ze ρ` of the row vector `v` with the matrix of a uniform sample `ρ` is `0` with probability at
+most `ε`. -/
 def IsZeroEvaderM (M : Type) [AddCommMonoid M] [Module Rᵐᵒᵖ M] [SampleableType D]
                   (ze : D → Matrix (Fin ℓ) (Fin t) R) (ε : ℝ≥0∞) : Prop :=
   ∀ v : Fin ℓ → M, v ≠ 0 → Pr{let ρ ←$ᵗ D}[v ᵥ⋆ ze ρ = 0] ≤ ε
@@ -205,15 +238,9 @@ abbrev Encoding (R : Type) (ℓ r : ℕ) (ι «Σ» : Type) : Type := (Fin ℓ �
 
 abbrev Rows (R : Type) (k n : ℕ) : Type := BHypercube k → Fin n → R
 
-/--
-Definition 3.31. (we need C≡2ki encoding, which is... a special case I guess for
-the general thing in Claim 3.24 which gives a more general definition?)
-
-- NB the definition is fine without the binary order nonsense for now. We can choose one
-  if we need to in the future.
-
-- `m` is just `|ι|`, not relevant for the def but we'll need `Finite ι` (or stronger) somewhere
--/
+/-- The `2^k`-interleaved encoding: row `b` of the word is the encoding of row `b` of the message
+with row `b` of the randomness. The rows are indexed by `{0,1}^k`, so no order of the rows is
+chosen. -/
 def interleavedEncoding (Enc_C : Encoding R ℓ r ι «Σ»)
                         (rows : Rows R k ℓ)
                         (rand : Rows R k r) :
@@ -260,28 +287,14 @@ Oh my god why did they hide this?
 def eq {n : ℕ} (X Y : Fin n → R) : R :=
   (List.ofFn fun i ↦ X i * Y i + (1 - X i) * (1 - Y i)).prod
 
-/--
-Definition 3.32.
-
-- f⁽ʲ⁾ = Fold(f, γ(j))
--/
+/-- The interleaved fold of `f` at `γ`, which fixes the first `i` interleaving variables:
+`Fold(f, γ)(z)(c) = ∑_{b ∈ {0,1}^i} f(z)(b, c) · eq(b, γ)`. -/
 def fold [AddCommMonoid «Σ»] [Module Rᵐᵒᵖ «Σ»]
   (i : ℕ) (f : InterleavedWord ι «Σ» (i + k)) (γ : Fin i → R) : InterleavedWord ι «Σ» k :=
   fun z c ↦ ∑ b : BHypercube i, f z (Fin.append b c) <• eq (b : Fin i → R) γ
 
-/--
-Definition 5.6.
-
-- NB ths looks wobbly, because the paper is slightly misaligning the call to `fold`. I could
-  technically write out the explicit form again like they do in the paper in 5.6, but this is fine.
-  Just set `k := 0` and reduce `InterleavedWord` to `ι → (Fin 0 → Fin 2) → «Σ»`.
-
-- We index by `Fin`, so we need an order. I am choosing the order that paper refers
-  to as binaryOrder occasionally (e.g. defs 2.6, 3.31).
-
-  I don't know if it has to be this order, but surely if I choose consistently,
-  I can't break anything, right...?
--/
+/-- The `i`-fixing linear form `⊙[i] sl`: at `(st, γ)`, every row of `sl st`, read as `2^i` blocks
+of length `ℓ` in binary order, is folded at `γ`. -/
 def fixing [AddCommMonoid M] [Module Rᵐᵒᵖ M]
   (i : ℕ) (sl : ⟨M{t × 2 ^ i * ℓ}|(St)) : ⟨M{t × ℓ}|(St × (Fin i → R)) :=
   fun (st, γ) ↦
@@ -334,15 +347,14 @@ def slᵤ (k dₘ dₛ : ℕ) : ⟨M{p dₘ dₛ}|((Fin k → R) × (Fin dₘ �
 
 end MaskPolynomial
 
-/--
-Construction 6.4.
--/
+/-- The mask of row `b` of the interleaved code: the values at `b` of the polynomials `ŝ` of the
+mask `σ`. -/
 def s_b (σ : Mask R k dₘ dₛ) (b : BHypercube k) : Fin (p dₘ dₛ) → R :=
   s_hat σ b
 
-/--
-... whose randomness is interpreted as in Construciton 6.4.... (somewhat unnecessary)
--/
+/-- The interleaved encoding of an encoding whose messages have a main and an auxiliary block and
+whose randomness has a mask and a seed: row `b` is the encoding of
+`(main b, aux b, s b, seed b)`. -/
 def interleavedEncoding' {a : ℕ}
                          (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r → ι → «Σ»)
                          (main : Rows R k ℓ)
@@ -387,9 +399,8 @@ def R_tilde_C_sl [Fintype ι] [Nonempty ι] [DecidableEq «Σ»]
                  (ybar : ι → «Σ») : Prop :=
   δᵣ(y, ybar) ≤ δ ∧ R_C_sl Enc_C sl μ st ybar f rand
 
-/--
-in Lemma 6.6
--/
+/-- The sum `Ψ_j(γ, v) = ∑_{b ∈ {0,1}^k} ⟨slᵤ((γ, b), m), v_b⟩` of the mask form over the rows `v_b`
+of a table of masks, after `j` challenges `γ`. -/
 def Ψ (j : ℕ) (m : Fin dₘ → M) (γ : Fin j → R) (v : Rows R k (p dₘ dₛ)) : M :=
   ∑ b : BHypercube k, ⟪slᵤ (j + k) dₘ dₛ (Fin.append γ b, m) 0, v b⟫
 
@@ -410,18 +421,18 @@ Can't even Π because no commutativity...
 def eval {n d : ℕ} (P : (Fin n → Fin d) → M) (τ : Fin n → R) : M :=
   ∑ e, P e <• (List.finRange n |>.map (fun j ↦ τ j ^ (e j : ℕ)) |>.prod)
 
-/--
-Definition 3.7.
--/
+/-- The polynomial-identity error of `C` over `M`: the supremum, over the nonzero polynomials over
+`M` in `n` variables of degree below `d` in each, of the probability that the polynomial vanishes at
+a uniform point of `Cⁿ`. -/
 noncomputable def ϵ_pil (M : Type) [AddCommMonoid M] [Module Rᵐᵒᵖ M]
                         (C : Set R) [SampleableType C] (n d : ℕ) : ℝ≥0∞ :=
   ⨆ (p : (Fin n → Fin d) → M) (_ : p ≠ 0),
     Pr{let τ ←$ᵗ (Fin n → C)}[eval p (fun j ↦ (τ j : R)) = 0]
 
-/--
-Definition 3.19. - I simply fix the PG here to `γ ↦ (1, γ)` (I chose arbitrarily, because:
-'hese two have the same error,...'), because 10.2. doesn't even bother to fill it in anyway.
--/
+/-- The mutual correlated agreement error of the code `C` at distance `δ`, for the combinations
+`f₀ + f₁ · γ` with `γ` uniform in `Ch`. It is the supremum, over the pairs `(f₀, f₁)`, of the
+probability that the combination agrees with a codeword on a set of at least `(1 - δ) · |ι|`
+positions on which `f₀` or `f₁` agrees with no codeword. -/
 noncomputable def ϵ_mca [Fintype ι] (Ch : Set R) [SampleableType Ch] (C : Set (ι → M))
                         (δ : ℝ) : ℝ≥0∞ :=
   ⨆ f : Fin 2 → ι → M,
@@ -432,17 +443,15 @@ noncomputable def ϵ_mca [Fintype ι] (Ch : Set R) [SampleableType Ch] (C : Set 
         (∃ i, ∀ u ∈ C, ∃ x ∈ S, f i x ≠ u x)
     ]
 
-/--
-Definition 3.16.
--/
+/-- The interleaved code of `C` with rows indexed by `κ`: the words all of whose rows are codewords
+of `C`. -/
 abbrev ic (C : Set (ι → M)) (κ : Type) : Set (ι → κ → M) :=
   Code.interleavedCodeSet C
 
 section
 
-/--
-Definition 3.17.
--/
+/-- The worst-case list size `Λ(C, δ)` of the code `C`: the supremum, over the words, of the number
+of codewords of `C` within relative Hamming distance `δ`. -/
 scoped notation "Λ(" C ", " δ ")" => Code.Lambda C δ
 
 /-
