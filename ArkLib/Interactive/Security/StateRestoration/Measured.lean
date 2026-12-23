@@ -279,7 +279,8 @@ theorem mono [Add ω] [Zero ω] [Preorder ω]
 /-- **Change of cost model.** Map every price of the program and the budget by a monotone additive
 map `φ`. The same extractor, with the same error, then meets the measured form at `ω'`. For
 example, the sum over a finite set of kinds of per-kind counts (a function from kinds to `ℕ`) gives
-a form at `ℕ`. -/
+a form at `ℕ`. If `φ` sends the cost of a kind to zero, the mapped form does not count the
+operations of that kind. -/
 theorem mapCost [AddMonoid ω] [Preorder ω] {ω' : Type} [AddMonoid ω'] [Preorder ω']
     (h : V.srKnowledgeSoundnessWithResources world counts inputRelation outputRelation statement
       witness readWitness E error program budget)
