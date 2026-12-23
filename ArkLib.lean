@@ -1571,13 +1571,17 @@ public import ArkLib.ProofSystem.Whir.Weight
 public import ArkLib.ProofSystem.Zook.Defs
 public import ArkLib.ProofSystem.Zook.Interaction.Base
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitch
+public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitchKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.CodeSwitchSoundness
 public import ArkLib.ProofSystem.Zook.Interaction.Completeness
 public import ArkLib.ProofSystem.Zook.Interaction.Knowledge
 public import ArkLib.ProofSystem.Zook.Interaction.KnowledgeGlue
 public import ArkLib.ProofSystem.Zook.Interaction.Protocol
+public import ArkLib.ProofSystem.Zook.Interaction.ProtocolKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.Stage
+public import ArkLib.ProofSystem.Zook.Interaction.StageKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.Sumcheck
+public import ArkLib.ProofSystem.Zook.Interaction.SumcheckKnowledge
 public import ArkLib.ProofSystem.Zook.Interaction.SumcheckSoundness
 public import ArkLib.ProofSystem.Zook.Shared.Base
 public import ArkLib.ProofSystem.Zook.Shared.Bounds
