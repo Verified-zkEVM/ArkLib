@@ -12,7 +12,13 @@ public import ArkLib.ProofSystem.Zook.Shared.Bounds
 The generator form of an encoding (Definition 9.6 of [CFW26]) and the output linear form and claim
 of the code-switching reduction (Theorem 9.8, Construction 9.9). The output form batches three
 groups of rows with the coefficients `ze(ρ)`: the input form, the out-of-domain rows and the
-generator form at the queried positions. -/
+generator form at the queried positions.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

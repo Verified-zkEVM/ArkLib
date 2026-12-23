@@ -11,7 +11,13 @@ public import ArkLib.ProofSystem.Zook.Defs
 
 The mask `σ` of Construction 6.4 of [CFW26] determines the masks `s_b(σ) = ŝ(b)` of the rows of
 an interleaved word. This map is injective: at the point `b` whose coordinates from `i₀` on are
-`1`, the mask of the row is the sum of the `σ i` with `i₀ ≤ i`. -/
+`1`, the mask of the row is the sum of the `σ i` with `i₀ ≤ i`.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

@@ -24,6 +24,11 @@ Fixing the first variable of `ŝ` to `x` gives the polynomial `ŝ` of the mask `
   from the columns are the sums of the mask polynomial over the hypercube.
 * `exists_mask_of_consistent`: if `m` generates `M`, every consistent transcript is the transcript
   of some mask.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
 -/
 
 @[expose] public section

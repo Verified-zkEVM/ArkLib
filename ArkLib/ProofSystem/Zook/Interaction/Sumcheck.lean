@@ -17,7 +17,13 @@ The honest prover's witness is the message and the randomness of the interleaved
 randomness is a mask `σ` and the seeds of the rows: the mask of the row `b` is `s_b(σ)`
 (`MaskedWitness`). Its state is the message, the mask and the seeds, and each round folds the
 message and the seeds and fixes one variable of the mask (`FoldedWitness`). The honest round
-polynomial is `honestStepPoly`, so the scripts are computable. -/
+polynomial is `honestStepPoly`, so the scripts are computable.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

@@ -16,7 +16,13 @@ the claims with the coefficients `ze(ρ)`.
 
 The witness is the message and the randomness `(f, r)` of the old code. The honest prover samples
 the padding `r_ood` and the randomness `r'` of the new encoding, and its state becomes the message
-`(f, r, r_ood)` of the new code with `r'`. -/
+`(f, r, r_ood)` of the new code with `r'`.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

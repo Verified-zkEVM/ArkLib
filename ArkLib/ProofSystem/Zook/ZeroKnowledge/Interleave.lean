@@ -12,7 +12,13 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Encoding
 
 Claims 3.24 and 3.26 of [CFW26]. If an encoding is zero-knowledge with `p` spare coordinates and
 error `ζ`, then its `2^k`-interleaving is zero-knowledge with error `2^k ζ` for every choice of
-the masks of its rows. The simulator runs the simulator of the encoding once per row. -/
+the masks of its rows. The simulator runs the simulator of the encoding once per row.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

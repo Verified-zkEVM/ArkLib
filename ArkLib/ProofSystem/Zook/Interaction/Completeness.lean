@@ -19,7 +19,13 @@ randomness of the interleaved code is a mask and the seeds of the rows, as in Co
 
 During the sumcheck the prover's state is the folded message, the mask with its first variables
 fixed, and the folded seeds. `roundRelation` says that the fold of the word is their encoding and
-that the claim holds for them. -/
+that the claim holds for them.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

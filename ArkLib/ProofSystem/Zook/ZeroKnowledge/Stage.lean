@@ -13,7 +13,13 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Sumcheck
 Theorem 9.12 of [CFW26], the zero-knowledge part: the sumcheck followed by the code switch is
 honest-verifier zero-knowledge on fresh inputs with error `2^k ζ_C + ζ_C' + ζ_ze`, and it has
 fresh output. It follows from Lemma 6.5, Lemma 9.10 and the composition theorem (Theorem 4.7): the
-code switch is zero-knowledge on every input, so the sumcheck need not have fresh output. -/
+code switch is zero-knowledge on every input, so the sumcheck need not have fresh output.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

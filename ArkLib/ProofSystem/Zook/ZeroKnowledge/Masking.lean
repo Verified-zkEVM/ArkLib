@@ -27,6 +27,11 @@ same class if their answers lie in the same coset (`SameCoset`).
   (`prEvent_not_sameCoset_le`), which the real answers never do.
 
 This gives the bound `2^k ζ_C` of [CFW26], with no factor `2`.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
 -/
 
 @[expose] public section

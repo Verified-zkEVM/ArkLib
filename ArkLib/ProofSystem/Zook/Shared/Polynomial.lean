@@ -10,7 +10,13 @@ public import ArkLib.ProofSystem.Zook.Defs
 /-! # ZOOK: univariate polynomials with coefficients in a module
 
 `M_{<d}[X]` of [CFW26] is the type of coefficient vectors `Fin d → M`. A polynomial is evaluated at
-a ring element through the right action. -/
+a ring element through the right action.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

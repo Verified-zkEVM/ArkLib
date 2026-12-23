@@ -10,7 +10,13 @@ public import ArkLib.ProofSystem.Zook.Shared.CodeSwitchBounds
 /-! # ZOOK: the soundness bounds of the base case
 
 Lemma 7.4 of [CFW26] as bounds on uniform draws: the combination randomness `γ` and the spot
-checks of the non-succinct protocol of Construction 7.2. -/
+checks of the non-succinct protocol of Construction 7.2.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

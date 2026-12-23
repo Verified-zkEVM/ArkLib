@@ -36,7 +36,13 @@ zero knowledge of `Enc N` under uniform randomness, as [CFW26] does.
 of `Interaction/Protocol.lean`. It calls the prover's functions of the scripts
 (`honestRoundPoly`, `foldWitness`), but it is not derived from the script: no theorem relates it
 to `Choreo.jointRun`. The witness of an execution holds the randomness as a mask and the seeds of
-the rows, and the witness of a script holds it as one vector; `maskSeed` is the bijection. -/
+the rows, and the witness of a script holds it as one vector; `maskSeed` is the bijection.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

@@ -19,7 +19,13 @@ to `(g, y)` has a wrong input claim and satisfies the target equation at `γ`
 (`base_challenge_knowledge`). Outside `BaseBad`, an answer that passes the target check and whose
 codeword agrees with `g + y · γ` on a large set gives a witness whose codeword agrees with `y` on
 that set (`exists_witness_of_not_baseBad`). `SpotBad` is the event of the spot checks: the checks
-pass although the codeword of the answer is far from `g + y · γ` (`spot_challenge_knowledge`). -/
+pass although the codeword of the answer is far from `g + y · γ` (`spot_challenge_knowledge`).
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

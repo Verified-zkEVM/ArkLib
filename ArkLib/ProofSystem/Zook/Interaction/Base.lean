@@ -16,7 +16,13 @@ Construction 7.2 of [CFW26], the non-succinct protocol for `R_{C,sl}`, and its r
 soundness (Lemma 7.4).
 
 The witness is the message and the randomness `(f, r)`. The honest prover samples the mask
-`(g, r')` and keeps it in its state. -/
+`(g, r')` and keeps it in its state.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

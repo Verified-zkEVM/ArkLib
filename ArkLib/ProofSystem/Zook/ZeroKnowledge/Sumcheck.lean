@@ -21,7 +21,13 @@ samples a mask of its own and uses a consistent part `base` that it computes fro
 By Lemma 6.2 the two transcripts have the same distribution, which is uniform over the consistent
 transcripts in [CFW26].
 
-The masking degree is `dₛ = d + 2`. The execution draws all the challenges at the start. -/
+The masking degree is `dₛ = d + 2`. The execution draws all the challenges at the start.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

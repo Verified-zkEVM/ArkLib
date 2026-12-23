@@ -11,7 +11,13 @@ public import ArkLib.ProofSystem.Zook.Shared.Polynomial
 
 Over a ring that need not be commutative, a function such as `x ↦ c · x · s` is a polynomial in
 `x` only where `x` commutes with `s`. `PolyFun d F` says that `F` agrees with a polynomial of
-degree less than `d` at every central point, which covers the challenges of [CFW26]. -/
+degree less than `d` at every central point, which covers the challenges of [CFW26].
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

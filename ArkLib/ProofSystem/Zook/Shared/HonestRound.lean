@@ -14,7 +14,13 @@ The honest prover of Construction 6.4 of [CFW26] sends `ĥ_j(X) = ∑_b H(γ, X,
 `H = U_{σ,m} + ⟨⊙ᵏ sl(st, ·), f(·)⟩ · ε`. Its coefficients are those of the round polynomial of the
 mask polynomial (`maskStepPoly`) plus those of the round polynomial of the claim on the message
 (`claimStepPoly`). `honestStepPoly_spec` is equation (8) of [CFW26] for it: it has the properties
-that `claim_step` states for a polynomial that is not computed. -/
+that `claim_step` states for a polynomial that is not computed.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

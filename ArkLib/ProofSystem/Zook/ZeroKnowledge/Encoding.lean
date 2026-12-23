@@ -12,7 +12,13 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.View
 
 The zero-knowledge property of an encoding (Definition 3.21 of [CFW26]) and the privacy of a
 zero-evader over `R` (Definition 9.2). Both name their simulator, and neither asks that it is
-efficient. -/
+efficient.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

@@ -11,7 +11,13 @@ public import ArkLib.ProofSystem.Zook.Shared.Polynomial
 /-! # ZOOK: one sumcheck round, abstractly
 
 The probabilistic core of Lemma 6.6 of [CFW26], item 2, stated for an arbitrary additive code and
-an arbitrary function `T` from codewords and challenges to claims. -/
+an arbitrary function `T` from codewords and challenges to claims.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

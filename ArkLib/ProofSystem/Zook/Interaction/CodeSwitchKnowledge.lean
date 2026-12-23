@@ -18,7 +18,13 @@ Lemma 9.11 of [CFW26] for the script `codeSwitch`, between the relaxed relations
 The extractor is that of [CFW26]: from a witness `(G, r')` of the output relation it returns the
 blocks `(switchMain G, switchRand G)` of the message `G` of the new code. Its bad events are an
 out-of-domain collision (`OodCollision`) and `ShiftBad`: a message of the list around the new word
-satisfies the batched claim, and its blocks are not a witness of the input relation. -/
+satisfies the batched claim, and its blocks are not a witness of the input relation.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

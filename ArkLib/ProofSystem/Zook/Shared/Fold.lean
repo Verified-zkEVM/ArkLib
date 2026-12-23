@@ -12,7 +12,13 @@ public import ArkLib.ProofSystem.Zook.Shared.PolyFun
 
 One sumcheck round fixes one interleaving variable. This file relates the objects before and after:
 the folded word (Definition 3.32 of [CFW26]), the folded message and its encoding (Lemma 3.34), and
-the claim, which is a polynomial in the challenge (equation (8)). -/
+the claim, which is a polynomial in the challenge (equation (8)).
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

@@ -16,7 +16,13 @@ interleaved code to the relation of the next (`inputRelation`), with the errors 
 The proof composes the knowledge soundness of the sumcheck (Lemma 6.6) and of the code switch
 (Lemma 9.11). Between them, `toSwitch` reads a message of `C^{+p}` with its seed as a witness of
 the folded relation (`flatOfPlus`), and the message of the next interleaved code is the message of
-the code switch reindexed along `h_dim`. -/
+the code switch reindexed along `h_dim`.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

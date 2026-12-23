@@ -13,7 +13,13 @@ public import ArkLib.ProofSystem.Zook.Shared.CodeSwitchBounds
 /-! # ZOOK: round-by-round soundness of the code switch
 
 Lemma 9.11 of [CFW26] for the script `codeSwitch`, between the languages of the relaxed relations
-`R̃^δ_{C,sl}` and `R̃^δ'_{C',sl'}`. -/
+`R̃^δ_{C,sl}` and `R̃^δ'_{C',sl'}`.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

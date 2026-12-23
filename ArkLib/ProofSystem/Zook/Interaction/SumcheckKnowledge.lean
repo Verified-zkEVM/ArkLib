@@ -16,7 +16,13 @@ interleaved code with `2^k` rows, `K = j + k`, where every row has its own mask 
 The extractor of the combination randomness is the identity (`maskWitness`), and its bad event is
 `MaskBad`: a codeword close to the oracle has a wrong claim and satisfies the combined claim. The
 output step translates the witness. `Interaction/SumcheckRoundKnowledge.lean` has the sumcheck
-round, whose extractor decodes, and the composition. -/
+round, whose extractor decodes, and the composition.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

@@ -18,7 +18,13 @@ at any level.
 `i + n`. If these stages and the last reduction are honest-verifier zero-knowledge on valid fresh
 inputs, and each of the stages maps valid inputs to valid outputs, then so is the tail, with the
 sum of the errors (`tailExecution_hvzk`). The proof is the induction of [CFW26] from the last
-reduction backwards, by `HVZKOn.comp_fresh`. -/
+reduction backwards, by `HVZKOn.comp_fresh`.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

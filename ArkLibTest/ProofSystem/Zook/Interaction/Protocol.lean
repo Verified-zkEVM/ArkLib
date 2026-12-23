@@ -75,6 +75,11 @@ the input of the honest run lies in its relation.
 
 A check with `Lean.collectAxioms` confirms that the security theorems of ZOOK and the CompPoly
 bridge use no axiom beyond `propext`, `Classical.choice` and `Quot.sound`.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
 -/
 
 namespace Whir.Zook.ProtocolTest

@@ -31,7 +31,13 @@ the bounds on the bad events for every input (the `*_challenge_knowledge` lemmas
 
 In a witness of the relaxation every row has its own mask and its own seed, as in the proof of
 Lemma 6.6 of [CFW26]: a malicious prover need not use the masks of Construction 6.4. The relation
-of completeness (`relationPreZK`) has the masks of Construction 6.4. -/
+of completeness (`relationPreZK`) has the masks of Construction 6.4.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

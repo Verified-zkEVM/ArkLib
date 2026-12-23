@@ -22,7 +22,13 @@ the rounds (`finalClaim`). They iterate the functions of the script: `honestRoun
   of Lemma 6.5 of [CFW26].
 * `roundRelation_honestRounds`: from a state that satisfies the round relation, the round
   polynomials are consistent with the claim, and the state after the rounds satisfies the round
-  relation with the claim after the rounds. -/
+  relation with the claim after the rounds.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

@@ -23,7 +23,13 @@ multiplication on the right, so `UniPoly.eval h x = ∑ᵢ hᵢ * xⁱ`.
   computable polynomial.
 
 None of the three needs `R` to be commutative: `Polynomial.eval x p` is `∑ᵢ pᵢ * xⁱ` over every
-semiring. -/
+semiring.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

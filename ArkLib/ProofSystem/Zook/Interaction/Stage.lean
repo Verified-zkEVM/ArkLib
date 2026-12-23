@@ -13,7 +13,13 @@ public import ArkLib.ProofSystem.Zook.Interaction.SumcheckSoundness
 Theorem 9.12 of [CFW26]: the zero-knowledge sumcheck followed by the code switch. The sumcheck
 ends with a claim on a word of the code `C^{+p}`, whose messages are a message and a mask of `C`.
 The code switch re-encodes that message, its seed and an out-of-domain pad in the next interleaved
-code, so a stage goes from the relation of one interleaved code to the relation of the next. -/
+code, so a stage goes from the relation of one interleaved code to the relation of the next.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

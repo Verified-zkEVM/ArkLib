@@ -14,7 +14,13 @@ not mention a codeword close to the fold: mutual correlated agreement fails, or 
 has a claim polynomial with a wrong sum that agrees with the prover's polynomial at the challenge.
 The event is bounded for every pair of halves (`prEvent_roundBad_le`). Outside the event, a
 codeword close to the fold with the right claim is the fold of a candidate pair with the right sum
-(`exists_halfCandidate_of_not_roundBad`). -/
+(`exists_halfCandidate_of_not_roundBad`).
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

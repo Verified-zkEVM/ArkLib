@@ -16,7 +16,13 @@ state of the claim and its linear form are built stage by stage (`zookState`, `z
 
 The base case runs on the interleaved code of stage `N`, with its columns as symbols. The paper
 takes `K N = 0` there, and gives the last code no mask. Here every code has a mask of length
-`p dₘ dₛ`. -/
+`p dₘ dₛ`.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

@@ -13,7 +13,13 @@ public import ArkLib.ProofSystem.Zook.Shared.RoundCore
 
 Lemma 9.1 and Lemma 9.11 of [CFW26] as bounds on uniform draws: an out-of-domain sample separates
 the messages of the list, uniform queries catch a far word, and the batching randomness catches a
-nonzero discrepancy. -/
+nonzero discrepancy.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

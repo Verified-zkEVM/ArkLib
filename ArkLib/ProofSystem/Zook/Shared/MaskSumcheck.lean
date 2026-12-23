@@ -26,6 +26,11 @@ row `0` is the exponent `0`, with `pow₀ = 1`, and row `e + 1` is the exponent 
   the variable to `x`, and its values at `0` and `1` add up to the total.
 * `consistent_maskRounds`: the transcript is consistent.
 * `exists_maskRounds_eq`: every consistent transcript is the transcript of some columns.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
 -/
 
 @[expose] public section

@@ -28,6 +28,11 @@ variables fixed (`maskFix`) and through the power sums of `γ` (`roundWeights`).
   the sum `Ψ_j` before the round.
 * `rowMasks_flatRand`, `foldFlat_flatRand`: the randomness `flatRand σ seed` has the masks
   `s_b(σ)`, and one fold of it is the randomness of the fixed mask and the folded seeds.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
 -/
 
 @[expose] public section

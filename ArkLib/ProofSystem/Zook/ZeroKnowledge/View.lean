@@ -22,7 +22,13 @@ positions. An `Execution` is written down for each reduction: it is not derived 
 script of the reduction.
 
 The number of queries of a distinguisher or a simulator is fixed, where [CFW26] allows any number
-up to a bound. -/
+up to a bound.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

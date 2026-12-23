@@ -12,7 +12,13 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.View
 
 Lemma 7.3 of [CFW26]: the non-succinct protocol of Construction 7.2 is perfect honest-verifier
 zero-knowledge on every input of `R_{C,sl}`, with a uniform-query simulator that makes `t` queries
-to the input oracle. -/
+to the input oracle.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

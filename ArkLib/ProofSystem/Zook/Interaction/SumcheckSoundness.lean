@@ -14,7 +14,13 @@ public import ArkLib.ProofSystem.Zook.Shared.RoundCore
 /-! # ZOOK: round-by-round soundness of the zero-knowledge sumcheck
 
 Lemma 6.6 of [CFW26] for the script `sumcheck`. The languages come from `relationPre` and
-`relationMid` by quantifying over the witness. -/
+`relationMid` by quantifying over the witness.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

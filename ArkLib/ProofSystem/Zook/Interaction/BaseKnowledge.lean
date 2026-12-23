@@ -16,7 +16,13 @@ Lemma 7.4 of [CFW26] for the script `baseCase`, with the extractor of [CFW26]. T
 `baseWitness` reads the answer `(f*, r*)` from the transcript, takes the agreement set of its
 codeword with `g + y · γ`, and decodes the input word `y` on this set. The bad events are
 `BaseBad` at the combination randomness and `SpotBad` at the spot checks. Both are bounded for
-every input, and outside them the extractor is correct (`relaxedRelation_baseWitness`). -/
+every input, and outside them the extractor is correct (`relaxedRelation_baseWitness`).
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

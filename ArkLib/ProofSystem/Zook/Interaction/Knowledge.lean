@@ -14,7 +14,13 @@ Theorem 10.2 of [CFW26] states round-by-round knowledge soundness with the relax
 the first interleaved code as the relaxation. With the levels counted from `0`, as in these
 files, this is `R̃^{δ₀}_{C_in,0, sl₀}`; [CFW26] counts them from `1`. `inputRelation` is this
 relation with the message and the randomness of the rows as the witness. The theorem is
-`zook_rbrKnowledgeSoundness` in `Interaction/ProtocolKnowledge.lean`. -/
+`zook_rbrKnowledgeSoundness` in `Interaction/ProtocolKnowledge.lean`.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

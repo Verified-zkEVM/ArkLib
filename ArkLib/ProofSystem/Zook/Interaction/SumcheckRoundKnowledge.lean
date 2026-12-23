@@ -27,7 +27,13 @@ on the extractors fix no decision procedure. `claimPoly` chooses the round polyn
 whose rows have their own masks: only its existence is proved (`claim_step`), and the explicit
 polynomial `honestStepPoly` is for the masks of the honest prover. `candidatePoly` chooses the
 witness of a pair of words. The three occur only in the extractors that decode and in the bad
-event of a round. No script calls them. -/
+event of a round. No script calls them.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

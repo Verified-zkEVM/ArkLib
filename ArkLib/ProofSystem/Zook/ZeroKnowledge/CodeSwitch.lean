@@ -12,7 +12,13 @@ public import ArkLib.ProofSystem.Zook.ZeroKnowledge.Encoding
 
 Lemma 9.10 of [CFW26]: the code switch of Construction 9.9 is honest-verifier zero-knowledge on
 every input, with error `ζ_C' + ζ_ze`, and it has fresh output. The simulator makes `t` uniform
-queries to the input oracle. -/
+queries to the input oracle.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 

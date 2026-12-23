@@ -27,7 +27,13 @@ the half `a` of the form with the half `a'` of the message, the polynomial is
 * `claimStepPoly_sum`: its values at `0` and `1` add up to the claim before the round.
 
 Together they are the message part of equation (8) of [CFW26], which `claim_step` states for a
-polynomial that is not computed. -/
+polynomial that is not computed.
+
+## References
+
+* [Chiesa, A., Fenzi, G., and Weissenberg, G., *Zero-Knowledge IOPPs for Constrained
+    Interleaved Codes*][CFW26]
+-/
 
 @[expose] public section
 
