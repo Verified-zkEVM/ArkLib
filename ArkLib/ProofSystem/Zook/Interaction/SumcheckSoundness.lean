@@ -393,7 +393,7 @@ theorem sumcheck_rbrSoundness
     (rbrSoundness_repeatUp
       (T := fun j ↦ RoundStatement M St Ch j)
       (B := fun _ ↦ (interleavedSlot ι «Σ» (K + 0)).bundle)
-      (W := fun _ ↦ FoldedWitness R ℓ a (p dₘ dₛ) r)
+      (W := fun _ ↦ FoldedWitness R ℓ a dₘ dₛ r)
       (p := fun _ ↦ roundProtocolSpec M Ch dₛ)
       K (fun j x ↦ sumcheckRound m sl' slₐ' j x) (fun x ↦ foldOutput m x)
       (midLanguage Enc_C sl slₐ m δ) (fun j _ ↦ roundError M Ch (Set.range Enc_C) K dₛ δ j)

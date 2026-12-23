@@ -62,21 +62,24 @@ noncomputable def codeSwitchError (C' : Set (ι' → «Σ'»)) (t tood : ℕ) (�
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => (Λ(C', δ') : ℝ≥0∞) ^ 2 / 2 * εood
   | _ => ENNReal.ofReal ((1 - δ) ^ t) + (Λ(C', δ') : ℝ≥0∞) * εzero
 
-/-- Round-by-round soundness of the code switch (Lemma 9.11 of [CFW26]). -/
+/-- Round-by-round soundness of the code switch (Lemma 9.11 of [CFW26]). The honest prover
+encodes with `encP`, and the output language is that of the encoding `Enc_C'`: the verifier does
+not depend on either. -/
 theorem codeSwitch_rbrSoundness
-    [SampleableType R]
+    [SampleableType R] {rP : ℕ}
     (Enc_C : (Fin ℓ → R) × (Fin r → R) →ₗ[Rᵐᵒᵖ] (ι → Fin w → M))
     (Enc_C' : Encoding R (ℓ + r + rood) r' ι' «Σ'»)
+    (encP : Encoding R (ℓ + r + rood) rP ι' «Σ'»)
     (sl : ⟨M{ℓ}|(St))
     (zeood : Dood → Matrix (Fin tood) (Fin (ℓ + r + rood)) M)
     (ze : Dze → Matrix (Fin (1 + tood + t * w)) (Fin 1) R)
-    (next : (Fin (ℓ + r + rood) → R) × (Fin r' → R) → W')
+    (next : (Fin (ℓ + r + rood) → R) × (Fin rP → R) → W')
     (δ δ' : ℝ) (εood εzero : ℝ≥0∞)
     (h_inj' : Function.Injective Enc_C')
     (h_central : ∀ ρ i (x : R), Commute (ze ρ i 0) x)
     (h_ood : IsZeroEvaderR R zeood εood)
     (h_ze : IsZeroEvaderM M ze εzero) :
-    (oracleVerifier (codeSwitch (ι := ι) (St := St) Enc_C' zeood ze next)).rbrSoundness
+    (oracleVerifier (codeSwitch (ι := ι) (St := St) encP zeood ze next)).rbrSoundness
       (relaxedLanguage Enc_C sl δ) (relaxedLanguage Enc_C' (switchForm sl Enc_C zeood ze) δ')
       (codeSwitchError M «Σ'» ι ι' Dood Dze (Set.range Enc_C') t tood δ δ' εood εzero) := by
   refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _
@@ -96,7 +99,7 @@ theorem codeSwitch_rbrSoundness
     fun x _ tr _ h_out ↦ ?_
   obtain ⟨⟨μ, st⟩, y⟩ := x
   obtain ⟨g, ρood, ys, c, ⟨⟩⟩ := tr
-  rw [eval_codeSwitch Enc_C' zeood ze next] at h_out
+  rw [eval_codeSwitch encP zeood ze next] at h_out
   exact Or.inr (Or.inl h_out)
 
 end Rounds

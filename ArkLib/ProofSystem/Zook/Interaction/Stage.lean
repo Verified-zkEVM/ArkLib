@@ -269,15 +269,14 @@ the queried positions and the batching randomness. -/
 abbrev StageState (M St R Ch ι Dood Dze : Type) (K dₘ t tood w : ℕ) : Type :=
   SwitchState (SumcheckState M St R Ch K dₘ) Dood ι Dze t tood w
 
-/-- The folded state of the sumcheck as a message of `C^{+p}` with its seed. A state with a
-variable left gives `0`. -/
-def plusWitness {p : ℕ} : FoldedWitness R ℓ a p r → (Fin (ℓ + a + p) → R) × (Fin r → R)
-  | ⟨0, w⟩ =>
+/-- The folded state of the sumcheck as a message of `C^{+p}` with its seed: the message, the mask
+of the only row, and its seed. A state with a variable left gives `0`. -/
+def plusWitness : FoldedWitness R ℓ a dₘ dₛ r → (Fin (ℓ + a + p dₘ dₛ) → R) × (Fin r → R)
+  | ⟨0, f, σ, seed⟩ =>
     (Fin.append
-      (Fin.append (rowBlocks R 0 ℓ (fun i ↦ w.1 (Fin.castAdd _ i)) Fin.elim0)
-        (rowBlocks R 0 a (fun i ↦ w.1 (Fin.natAdd _ i)) Fin.elim0))
-      (fun i ↦ rowBlocks R 0 (p + r) w.2 Fin.elim0 (Fin.castAdd r i)),
-      fun i ↦ rowBlocks R 0 (p + r) w.2 Fin.elim0 (Fin.natAdd p i))
+      (Fin.append (rowBlocks R 0 ℓ (fun i ↦ f (Fin.castAdd _ i)) Fin.elim0)
+        (rowBlocks R 0 a (fun i ↦ f (Fin.natAdd _ i)) Fin.elim0))
+      (s_b σ Fin.elim0), seed Fin.elim0)
   | ⟨_ + 1, _⟩ => 0
 
 /-- The output of the sumcheck read as an input of the code switch on `C^{+p}`. -/
@@ -286,7 +285,7 @@ def toSwitch :
       (OutputStatement M St R Ch K dₘ) (interleavedSlot ι (Fin w → M) 0).bundle
       (M × SumcheckState M St R Ch K dₘ) (wordSlot ι (Fin w → M)).bundle
       OracleProtocolSpec.done
-      (FoldedWitness R ℓ a (p dₘ dₛ) r) ((Fin (ℓ + a + p dₘ dₛ) → R) × (Fin r → R)) :=
+      (FoldedWitness R ℓ a dₘ dₛ r) ((Fin (ℓ + a + p dₘ dₛ) → R) × (Fin r → R)) :=
   protocol
     input x, oracles f, witness wit
     output x, oracles unitRowsMap.comp f, witness plusWitness wit
@@ -330,8 +329,9 @@ abbrev stageProtocolSpec (Ch Dood Dze : Type) (K K' dₛ t tood : ℕ) : OracleP
 
 /-- A stage of ZOOK (Theorem 9.12 of [CFW26]): the zero-knowledge sumcheck on the interleaved
 code, then the code switch from `C^{+p}` to the next interleaved code. The message of the new code
-is the message of the code switch, reindexed along `h_dim`. -/
-noncomputable def stage
+is the message of the code switch, reindexed along `h_dim`, and its randomness is a mask and the
+seeds of the rows. -/
+def stage
     [SampleableType R]
     (m : Fin dₘ → M)
     (sl : ⟨M{2 ^ K * ℓ}|(St)) (slₐ : ⟨M{2 ^ K * a}|(St))
@@ -343,7 +343,7 @@ noncomputable def stage
       (M × St) (interleavedSlot ι (Fin w → M) (K + 0)).bundle
       (M × StageState M St R Ch ι Dood Dze K dₘ t tood w) (interleavedSlot ι' «Σ₂» (K' + 0)).bundle
       (stageProtocolSpec M «Σ₂» ι ι' Ch Dood Dze K K' dₛ t tood)
-      (FlatWitness R K ℓ a (p dₘ dₛ) r) (FlatWitness R K' ℓ' a' (p dₘ dₛ) r') :=
+      (MaskedWitness R K ℓ a dₘ dₛ r) (MaskedWitness R K' ℓ' a' dₘ dₛ r') :=
   protocol
     input statement
     run maskRound m
@@ -351,7 +351,7 @@ noncomputable def stage
       run sumcheckRound m sl slₐ j
     run foldOutput m
     run toSwitch
-    run codeSwitch (castEncoding h_dim (Function.uncurry (Enc_C_flat Enc_C₂))) zeood ze
+    run codeSwitch (castEncoding h_dim (Function.uncurry (Enc_C_flat' Enc_C₂))) zeood ze
       (fun x ↦ (fun i ↦ x.1 (Fin.cast h_dim.symm i), x.2))
 
 variable [SampleableType Ch] [SampleableType ι] [SampleableType Dood] [SampleableType Dze]
@@ -400,6 +400,7 @@ theorem stage_rbrSoundness
         (ic (Set.range Enc_C₂) (BHypercube K')) K dₛ t tood δ δ' εood εzero) := by
   have h_cs := codeSwitch_rbrSoundness (plusEnc Enc_C)
     (castEncoding h_dim (Function.uncurry (Enc_C_flat Enc_C₂)))
+    (castEncoding h_dim (Function.uncurry (Enc_C_flat' Enc_C₂)))
     (sumcheckForm (Ch := Ch) m sl slₐ) zeood ze
     (fun x ↦ (fun i ↦ x.1 (Fin.cast h_dim.symm i), x.2)) δ δ' εood εzero
     (castEncoding_injective h_dim _ fun x x' h_eq ↦
@@ -413,11 +414,11 @@ theorem stage_rbrSoundness
   have h_loop := rbrSoundness_repeatUp
       (T := fun j ↦ RoundStatement M St Ch j)
       (B := fun _ ↦ (interleavedSlot ι (Fin w → M) (K + 0)).bundle)
-      (W := fun _ ↦ FoldedWitness R ℓ a (p dₘ dₛ) r)
+      (W := fun _ ↦ FoldedWitness R ℓ a dₘ dₛ r)
       (p := fun _ ↦ roundProtocolSpec M Ch dₛ)
       K (fun j x ↦ sumcheckRound m sl' slₐ' j x)
       (fun x ↦ (foldOutput m x).bind fun y ↦ (toSwitch y).bind fun z ↦
-        codeSwitch (castEncoding h_dim (Function.uncurry (Enc_C_flat Enc_C₂))) zeood ze
+        codeSwitch (castEncoding h_dim (Function.uncurry (Enc_C_flat' Enc_C₂))) zeood ze
           (fun x ↦ (fun i ↦ x.1 (Fin.cast h_dim.symm i), x.2)) z)
       (midLanguage Enc_C sl slₐ m δ) (fun j _ ↦ roundError M Ch (Set.range Enc_C) K dₛ δ j)
       (fun j ↦ sumcheckRound_rbrSoundness Enc_C sl slₐ m δ h_central h_inj h_δ h_d sl' slₐ' j

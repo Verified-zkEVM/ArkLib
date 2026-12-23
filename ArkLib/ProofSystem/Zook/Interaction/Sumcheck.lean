@@ -6,16 +6,18 @@ Authors: Julian Sutherland
 module
 
 public import ArkLib.Interactive.Choreo.Notation
-public import ArkLib.ProofSystem.Zook.Shared.Fold
+public import ArkLib.ProofSystem.Zook.Shared.HonestRound
 
 /-! # ZOOK: the zero-knowledge sumcheck as a `Choreo` script
 
 Construction 6.4 of [CFW26]: the mask sum and the combination randomness, `k` sumcheck rounds,
 and the output claim on the virtual oracle `Fold(f, γ)`.
 
-The prover's state is the message and the randomness of the interleaved code. Each round folds it
-once (`FoldedWitness`). The honest round polynomial is `stepPoly`, which is chosen, not computed, so
-the scripts that send it are noncomputable. -/
+The honest prover's witness is the message and the randomness of the interleaved code, and the
+randomness is a mask `σ` and the seeds of the rows: the mask of the row `b` is `s_b(σ)`
+(`MaskedWitness`). Its state is the message, the mask and the seeds, and each round folds the
+message and the seeds and fixes one variable of the mask (`FoldedWitness`). The honest round
+polynomial is `honestStepPoly`, so the scripts are computable. -/
 
 @[expose] public section
 
@@ -39,15 +41,32 @@ def interleavedSlot (ι «Σ» : Type) (k : ℕ) : OracleSlot :=
 abbrev FlatWitness (R : Type) (k ℓ a p r : ℕ) : Type :=
   (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) × (Fin (2 ^ k * (p + r)) → R)
 
-/-- The prover's state during the sumcheck: the number `k` of variables left, and the message and
-the randomness folded down to `2 ^ k` rows. -/
-abbrev FoldedWitness (R : Type) (ℓ a p r : ℕ) : Type :=
-  Σ k, FlatWitness R k ℓ a p r
+/-- The message and the randomness of the interleaved code with `2 ^ k` rows, with the
+randomness read as a mask and the seeds of the rows (Construction 6.4 of [CFW26]). -/
+abbrev MaskedWitness (R : Type) (k ℓ a dₘ dₛ r : ℕ) : Type :=
+  (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) × (Fin ((k + 1) * p dₘ dₛ + 2 ^ k * r) → R)
+
+/-- The mask of a witness. -/
+def witnessMask (w : MaskedWitness R k ℓ a dₘ dₛ r) : Mask R k dₘ dₛ :=
+  blocks R (k + 1) (p dₘ dₛ) fun i ↦ w.2 (Fin.castAdd _ i)
+
+/-- The seeds of the rows of a witness. -/
+def witnessSeed (w : MaskedWitness R k ℓ a dₘ dₛ r) : Rows R k r :=
+  rowBlocks R k r fun i ↦ w.2 (Fin.natAdd _ i)
+
+/-- The prover's state during the sumcheck: the number `k` of variables left, the folded message,
+the mask with the first variables fixed, and the folded seeds. -/
+abbrev FoldedWitness (R : Type) (ℓ a dₘ dₛ r : ℕ) : Type :=
+  Σ k, (Fin (2 ^ k * ℓ + 2 ^ k * a) → R) × Mask R k dₘ dₛ × Rows R k r
+
+/-- The prover's state before the first round. -/
+abbrev initWitness (w : MaskedWitness R k ℓ a dₘ dₛ r) : FoldedWitness R ℓ a dₘ dₛ r :=
+  ⟨k, w.1, witnessMask w, witnessSeed w⟩
 
 /-- One fold of the prover's state. A state with no variable left is unchanged. -/
-def foldWitness {p : ℕ} (g : R) : FoldedWitness R ℓ a p r → FoldedWitness R ℓ a p r
+def foldWitness (g : R) : FoldedWitness R ℓ a dₘ dₛ r → FoldedWitness R ℓ a dₘ dₛ r
   | ⟨0, w⟩ => ⟨0, w⟩
-  | ⟨k + 1, w⟩ => ⟨k, foldMsg w.1 g, foldFlat w.2 g⟩
+  | ⟨k + 1, f, σ, seed⟩ => ⟨k, foldMsg f g, maskFix σ g, foldRows seed g⟩
 
 variable (M St) in
 /-- The claim after `j` sumcheck rounds: the current sum `μ⁽ʲ⁾`, the state of the linear form,
@@ -83,38 +102,36 @@ def foldMap (γ : Fin k → R) :
 
 variable {Ch : Set R}
 
-/-- The honest round polynomial at round `j` of `k`: `stepPoly` on the folded state. It is `0` on
-a state whose number of variables left does not match the round. -/
-noncomputable def honestRoundPoly
+/-- The honest round polynomial at round `j` of `k` (Construction 6.4 of [CFW26]):
+`honestStepPoly` on the folded state. It is `0` on a state whose number of variables left does not
+match the round. -/
+def honestRoundPoly
     (m : Fin dₘ → M)
     (sl : ⟨M{2 ^ k * ℓ}|(St)) (slₐ : ⟨M{2 ^ k * a}|(St))
     (st : St) (ε : R) {j : ℕ} (γ : Fin j → R) :
-    FoldedWitness R ℓ a (p dₘ dₛ) r → UniPoly M dₛ
+    FoldedWitness R ℓ a dₘ dₛ r → UniPoly M dₛ
   | ⟨0, _⟩ => 0
-  | ⟨k' + 1, w⟩ =>
+  | ⟨k' + 1, f, σ, _⟩ =>
     if h : k = j + (k' + 1) then
-      stepPoly
-        (two_pow_split (K := k) (j := j + 1) (k := k') (by omega) ℓ) (two_pow_split h ℓ)
-        (two_pow_split (K := k) (j := j + 1) (k := k') (by omega) a) (two_pow_split h a)
-        sl slₐ m st ε γ w.1 w.2
+      honestStepPoly (two_pow_split h ℓ) (two_pow_split h a) sl slₐ m st ε γ f σ
     else 0
 
-/-- The mask sum and the combination randomness. -/
+/-- The mask sum `∑_b U_{σ,m}(b)` and the combination randomness. -/
 def maskRound
     (m : Fin dₘ → M) :
     OracleScript
       (M × St) (interleavedSlot ι «Σ» (k + 0)).bundle
       (RoundStatement M St Ch 0) (interleavedSlot ι «Σ» (k + 0)).bundle
       (maskProtocolSpec M Ch)
-      (FlatWitness R k ℓ a (p dₘ dₛ) r) (FoldedWitness R ℓ a (p dₘ dₛ) r) :=
+      (MaskedWitness R k ℓ a dₘ dₛ r) (FoldedWitness R ℓ a dₘ dₛ r) :=
   protocol
     input (μ, st), oracles f, witness w
-    prover sends μt : M := Ψ 0 m (Fin.elim0 : Fin 0 → R) (rowMasks w.2)
+    prover sends μt : M := ∑ b : BHypercube k, U (witnessMask w) m (b : Fin k → R)
     verifier sends challenge ε : Ch
-    output ((μt + μ <• (ε : R), st, ε), Fin.elim0), oracles f, witness ⟨k, w⟩
+    output ((μt + μ <• (ε : R), st, ε), Fin.elim0), oracles f, witness initWitness w
 
 /-- Sumcheck round `j`. -/
-noncomputable def sumcheckRound
+def sumcheckRound
     (m : Fin dₘ → M)
     (sl : ⟨M{2 ^ k * ℓ}|(St)) (slₐ : ⟨M{2 ^ k * a}|(St))
     (j : ℕ) :
@@ -122,7 +139,7 @@ noncomputable def sumcheckRound
       (RoundStatement M St Ch j) (interleavedSlot ι «Σ» (k + 0)).bundle
       (RoundStatement M St Ch (j + 1)) (interleavedSlot ι «Σ» (k + 0)).bundle
       (roundProtocolSpec M Ch dₛ)
-      (FoldedWitness R ℓ a (p dₘ dₛ) r) (FoldedWitness R ℓ a (p dₘ dₛ) r) :=
+      (FoldedWitness R ℓ a dₘ dₛ r) (FoldedWitness R ℓ a dₘ dₛ r) :=
   protocol
     input ((μ, st, ε), γ), oracles f, witness w
     prover sends h : UniPoly M dₛ :=
@@ -138,7 +155,7 @@ def foldOutput
       (RoundStatement M St Ch k) (interleavedSlot ι «Σ» (k + 0)).bundle
       (OutputStatement M St R Ch k dₘ) (interleavedSlot ι «Σ» 0).bundle
       OracleProtocolSpec.done
-      (FoldedWitness R ℓ a (p dₘ dₛ) r) (FoldedWitness R ℓ a (p dₘ dₛ) r) :=
+      (FoldedWitness R ℓ a dₘ dₛ r) (FoldedWitness R ℓ a dₘ dₛ r) :=
   protocol
     input ((μ, st, ε), γ), oracles f, witness w
     output (μ, ((st, γ), ε), (fun i ↦ (γ i : R), m)),
@@ -151,14 +168,14 @@ abbrev sumcheckProtocolSpec (Ch : Type) (k dₛ : ℕ) : OracleProtocolSpec :=
     repeatProtocolSpec (fun _ ↦ roundProtocolSpec M Ch dₛ) k OracleProtocolSpec.done
 
 /-- The zero-knowledge sumcheck (Construction 6.4 of [CFW26]). -/
-noncomputable def sumcheck
+def sumcheck
     (m : Fin dₘ → M)
     (sl : ⟨M{2 ^ k * ℓ}|(St)) (slₐ : ⟨M{2 ^ k * a}|(St)) :
     OracleScript
       (M × St) (interleavedSlot ι «Σ» (k + 0)).bundle
       (OutputStatement M St R Ch k dₘ) (interleavedSlot ι «Σ» 0).bundle
       (sumcheckProtocolSpec M Ch k dₛ)
-      (FlatWitness R k ℓ a (p dₘ dₛ) r) (FoldedWitness R ℓ a (p dₘ dₛ) r) :=
+      (MaskedWitness R k ℓ a dₘ dₛ r) (FoldedWitness R ℓ a dₘ dₛ r) :=
   protocol
     input statement
     run maskRound m

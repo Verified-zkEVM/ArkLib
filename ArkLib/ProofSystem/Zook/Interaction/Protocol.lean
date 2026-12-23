@@ -34,24 +34,25 @@ variable {R M «Σ» ι St : Type} [Ring R] [AddCommGroup M] [Module Rᵐᵒᵖ 
   {K ℓ a r dₘ dₛ : ℕ}
 
 /-- The claim on an interleaved code read as a claim on a plain code whose symbols are the
-columns. -/
-def toBase {W : Type} :
+columns. The honest prover's randomness, a mask and the seeds of the rows, becomes the randomness
+of the rows. -/
+def toBase :
     OracleScript
       (M × St) (interleavedSlot ι «Σ» (K + 0)).bundle
       (M × St) (wordSlot ι (BHypercube K → «Σ»)).bundle
       OracleProtocolSpec.done
-      W W :=
+      (MaskedWitness R K ℓ a dₘ dₛ r) (FlatWitness R K ℓ a (p dₘ dₛ) r) :=
   protocol
     input x, oracles f, witness wit
-    output x, oracles f, witness wit
+    output x, oracles f, witness (wit.1, interpretRandomness wit.2)
 
 omit [DecidableEq M] in
 /-- Round-by-round soundness of `toBase`, which has no challenge. -/
-theorem toBase_rbrSoundness {W : Type}
+theorem toBase_rbrSoundness
     (Enc_C : MessageWithRandomness R ℓ a (p dₘ dₛ) r →ₗ[Rᵐᵒᵖ] (ι → «Σ»))
     (S : ⟨M{2 ^ K * ℓ + 2 ^ K * a}|(St)) (δ : ℝ) :
-    (oracleVerifier (toBase (ι := ι) («Σ» := «Σ») (M := M) (St := St) (K := K)
-      (W := W))).rbrSoundness
+    (oracleVerifier (toBase (R := R) (ι := ι) («Σ» := «Σ») (M := M) (St := St) (K := K)
+      (ℓ := ℓ) (a := a) (dₘ := dₘ) (dₛ := dₛ) (r := r))).rbrSoundness
       (inputLanguage Enc_C (leftForm S) (rightForm S) δ)
       (relaxedLanguage (Enc_C_flatₗ Enc_C) S δ)
       (fun _ ↦ 0) := by
@@ -109,7 +110,7 @@ abbrev zookProtocolSpec (R M Ch : Type) (ι Dood Dze : ℕ → Type) (K ℓ a r 
 
 /-- ZOOK (Theorem 10.2 of [CFW26]): `N` stages, each a zero-knowledge sumcheck and a code switch,
 then the base case on the last interleaved code. -/
-noncomputable def zook
+def zook
     [SampleableType R]
     (N : ℕ)
     (m : Fin dₘ → M)
@@ -124,7 +125,7 @@ noncomputable def zook
       (M × St₀) (interleavedSlot (ι 0) (Fin w → M) (K 0 + 0)).bundle
       Unit OracleBundle.empty
       (zookProtocolSpec R M Ch ι Dood Dze K ℓ a r dₘ dₛ w t tood N)
-      (FlatWitness R (K 0) (ℓ 0) (a 0) (p dₘ dₛ) (r 0))
+      (MaskedWitness R (K 0) (ℓ 0) (a 0) dₘ dₛ (r 0))
       (FlatWitness R (K N) (ℓ N) (a N) (p dₘ dₛ) (r N) ×
         FlatWitness R (K N) (ℓ N) (a N) (p dₘ dₛ) (r N)) :=
   protocol
@@ -132,7 +133,7 @@ noncomputable def zook
     repeat i < N,
         statement (M × zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i),
         oracles (interleavedSlot (ι i) (Fin w → M) (K i + 0)).bundle,
-        witness (FlatWitness R (K i) (ℓ i) (a i) (p dₘ dₛ) (r i)),
+        witness (MaskedWitness R (K i) (ℓ i) (a i) dₘ dₛ (r i)),
         protocol
           stageProtocolSpec M (Fin w → M) (ι i) (ι (i + 1)) Ch (Dood i) (Dze i) (K i)
             (K (i + 1)) dₛ (t i) (tood i)
@@ -203,7 +204,7 @@ theorem zook_rbrSoundness
   exact rbrSoundness_repeatUp
     (T := fun i ↦ M × zookState M St₀ R Ch ι Dood Dze K dₘ t tood w i)
     (B := fun i ↦ (interleavedSlot (ι i) (Fin w → M) (K i + 0)).bundle)
-    (W := fun i ↦ FlatWitness R (K i) (ℓ i) (a i) (p dₘ dₛ) (r i))
+    (W := fun i ↦ MaskedWitness R (K i) (ℓ i) (a i) dₘ dₛ (r i))
     (p := fun i ↦ stageProtocolSpec M (Fin w → M) (ι i) (ι (i + 1)) Ch (Dood i) (Dze i) (K i)
       (K (i + 1)) dₛ (t i) (tood i))
     N

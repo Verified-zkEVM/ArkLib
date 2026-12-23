@@ -345,45 +345,6 @@ theorem claim_step {Nℓ Nₐ : ℕ} (h_d : 3 ≤ dₛ)
   simp only [smul_add]
   abel
 
-open Classical in
-/-- The honest round polynomial: a polynomial of degree below `dₛ` whose values at `0` and `1` add
-up to the claim before the round, and whose value at a central challenge is the claim after it.
-It exists by `claim_step`, and it is chosen, not computed. -/
-noncomputable def stepPoly {Nℓ Nₐ : ℕ}
-    (hℓ₁ : 2 ^ (j + 1) * (2 ^ k * ℓ) = Nℓ) (hℓ₂ : 2 ^ j * (2 ^ (k + 1) * ℓ) = Nℓ)
-    (hₐ₁ : 2 ^ (j + 1) * (2 ^ k * a) = Nₐ) (hₐ₂ : 2 ^ j * (2 ^ (k + 1) * a) = Nₐ)
-    (sl : ⟨M{Nℓ}|(St)) (slₐ : ⟨M{Nₐ}|(St)) (m : Fin dₘ → M) (st : St) (ε : R) (γ : Fin j → R)
-    (f : Fin (2 ^ (k + 1) * ℓ + 2 ^ (k + 1) * a) → R)
-    (rand : Fin (2 ^ (k + 1) * (p dₘ dₛ + r)) → R) : UniPoly M dₛ :=
-  if h : ∃ q : UniPoly M dₛ,
-      q.eval (0 : R) + q.eval (1 : R) = Ψ j m γ (rowMasks rand) +
-        ⟪slsla (⊙[j] (castForm hℓ₂ sl)) (⊙[j] (castForm hₐ₂ slₐ)) (st, γ) 0, f⟫ <• ε ∧
-      ∀ x : R, (∀ y, Commute x y) → q.eval x =
-        Ψ (j + 1) m (Fin.snoc γ x) (rowMasks (foldFlat rand x)) +
-          ⟪slsla (⊙[j + 1] (castForm hℓ₁ sl)) (⊙[j + 1] (castForm hₐ₁ slₐ)) (st, Fin.snoc γ x) 0,
-            foldMsg f x⟫ <• ε
-  then h.choose else 0
-
-theorem stepPoly_spec {Nℓ Nₐ : ℕ} (h_d : 3 ≤ dₛ)
-    (hℓ₁ : 2 ^ (j + 1) * (2 ^ k * ℓ) = Nℓ) (hℓ₂ : 2 ^ j * (2 ^ (k + 1) * ℓ) = Nℓ)
-    (hₐ₁ : 2 ^ (j + 1) * (2 ^ k * a) = Nₐ) (hₐ₂ : 2 ^ j * (2 ^ (k + 1) * a) = Nₐ)
-    (sl : ⟨M{Nℓ}|(St)) (slₐ : ⟨M{Nₐ}|(St)) (m : Fin dₘ → M) (st : St) (ε : R) (γ : Fin j → R)
-    (f : Fin (2 ^ (k + 1) * ℓ + 2 ^ (k + 1) * a) → R)
-    (rand : Fin (2 ^ (k + 1) * (p dₘ dₛ + r)) → R) :
-    (stepPoly hℓ₁ hℓ₂ hₐ₁ hₐ₂ sl slₐ m st ε γ f rand).eval (0 : R) +
-        (stepPoly hℓ₁ hℓ₂ hₐ₁ hₐ₂ sl slₐ m st ε γ f rand).eval (1 : R) =
-      Ψ j m γ (rowMasks rand) +
-        ⟪slsla (⊙[j] (castForm hℓ₂ sl)) (⊙[j] (castForm hₐ₂ slₐ)) (st, γ) 0, f⟫ <• ε ∧
-    ∀ x : R, (∀ y, Commute x y) →
-      (stepPoly hℓ₁ hℓ₂ hₐ₁ hₐ₂ sl slₐ m st ε γ f rand).eval x =
-        Ψ (j + 1) m (Fin.snoc γ x) (rowMasks (foldFlat rand x)) +
-          ⟪slsla (⊙[j + 1] (castForm hℓ₁ sl)) (⊙[j + 1] (castForm hₐ₁ slₐ)) (st, Fin.snoc γ x) 0,
-            foldMsg f x⟫ <• ε := by
-  have h := claim_step h_d hℓ₁ hℓ₂ hₐ₁ hₐ₂ sl slₐ m st ε γ f rand
-  unfold stepPoly
-  rw [dite_eq_left h]
-  exact h.choose_spec
-
 end Mask
 
 end Zook

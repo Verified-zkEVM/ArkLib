@@ -1579,10 +1579,13 @@ public import ArkLib.ProofSystem.Zook.Interaction.Sumcheck
 public import ArkLib.ProofSystem.Zook.Interaction.SumcheckSoundness
 public import ArkLib.ProofSystem.Zook.Shared.Base
 public import ArkLib.ProofSystem.Zook.Shared.Bounds
+public import ArkLib.ProofSystem.Zook.Shared.ClaimPoly
 public import ArkLib.ProofSystem.Zook.Shared.CodeSwitch
 public import ArkLib.ProofSystem.Zook.Shared.CodeSwitchBounds
 public import ArkLib.ProofSystem.Zook.Shared.Fold
+public import ArkLib.ProofSystem.Zook.Shared.HonestRound
 public import ArkLib.ProofSystem.Zook.Shared.Mask
+public import ArkLib.ProofSystem.Zook.Shared.MaskStep
 public import ArkLib.ProofSystem.Zook.Shared.MaskSumcheck
 public import ArkLib.ProofSystem.Zook.Shared.MaskTranscript
 public import ArkLib.ProofSystem.Zook.Shared.PolyFun
