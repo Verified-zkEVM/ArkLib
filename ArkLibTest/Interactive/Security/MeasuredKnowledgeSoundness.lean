@@ -105,7 +105,7 @@ theorem signedProgram_costAtMost_zero (n : ℕ) : (signedProgram n).CostAtMost 0
     norm_num
 
 /-- The whole contract at error `0` and budget `0`, for a program with `2 * n` operations. -/
-theorem signed_nonAdaptiveKnowledgeSoundnessWithResources (n : ℕ) :
+theorem signedProgram_knowledgeSoundness (n : ℕ) :
     acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle Set.univ Set.univ unitDecoder
       unitExtractor 0 (fun _ _ => signedProgram n) (fun _ _ => (0 : ℤ)) := by
   let : MeasurableSpace (Outcome plainRoles ProtocolSpec.done (fun _ => Unit) Unit ×
@@ -132,7 +132,7 @@ theorem signed_nonAdaptiveKnowledgeSoundnessWithResources (n : ℕ) :
 example (n : ℕ) : acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle Set.univ Set.univ
     unitDecoder unitExtractor 1 (fun _ _ => (signedProgram n).mapCost (AddMonoidHom.mulLeft 3))
     (fun _ _ => (8 : ℤ)) :=
-  ((signed_nonAdaptiveKnowledgeSoundnessWithResources n).mapCost (AddMonoidHom.mulLeft (3 : ℤ))
+  ((signedProgram_knowledgeSoundness n).mapCost (AddMonoidHom.mulLeft (3 : ℤ))
     fun _ _ h => mul_le_mul_of_nonneg_left h (by decide)).mono zero_le_one fun _ _ => by simp
 
 end Signed
@@ -206,10 +206,10 @@ theorem not_exists_total (φ : (ℕ → ℕ) →+ ℕ) (hφ : Monotone φ)
   exact Nat.not_succ_le_self _ ((hsum _).symm.trans_le (hφ hle))
 
 /--
-info: 'Interactive.MeasuredKnowledgeSoundnessTests.signed_nonAdaptiveKnowledgeSoundnessWithResources'
+info: 'Interactive.MeasuredKnowledgeSoundnessTests.signedProgram_knowledgeSoundness'
 depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms signed_nonAdaptiveKnowledgeSoundnessWithResources
+#print axioms signedProgram_knowledgeSoundness
 
 end Interactive.MeasuredKnowledgeSoundnessTests
