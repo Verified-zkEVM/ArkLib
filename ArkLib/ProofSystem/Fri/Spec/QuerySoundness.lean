@@ -6,6 +6,7 @@ Authors: Alexander Hicks
 
 module
 
+public import ArkLib.Data.Probability.Distinct
 public import ArkLib.ProofSystem.Fri.Spec.Execution
 
 /-!
@@ -13,6 +14,9 @@ public import ArkLib.ProofSystem.Fri.Spec.Execution
 
 We apply the agreement argument to the actual committed oracle history and executable
 local checks. The tradeoff threshold is independent of the input's distance, as in [GMW25].
+
+For a uniform subset of initial indices, the comparison with independent draws
+gives the same upper bound under the same history hypotheses.
 
 ## References
 
@@ -107,5 +111,18 @@ theorem query_checks_soundness
   have h := ENNReal.ofReal_le_ofReal
     (acceptingQueries_density_le s d hs o α θ δ hsafe hdegree hdist)
   simpa [ENNReal.ofReal_div_of_pos, show (0 : ℝ) < 2 ^ n by positivity] using h
+
+/-- The fixed-history query bound for a uniform subset of initial positions. -/
+theorem distinct_query_checks_soundness
+    (hs : (∑ j, (s j).val) ≤ n) (o : ∀ j, FinalOracleStatement s ω j)
+    (α : FinalStatement F k) (θ δ : ℝ) (t : ℕ)
+    [SampleableType {z : Finset (Fin (2 ^ n)) // z.card = t}] (hsafe : SafeHistory s d o α θ)
+    (hdegree : (finalPolynomial s o).natDegree < d.val)
+    (hdist : ∀ u ∈ code ω (2 ^ (∑ j, (s j).val) * d.val),
+      δ ≤ (Code.relHammingDist (initialWord s o) u : ℝ)) :
+    Pr{let z ← $ᵗ {z : Finset (Fin (2 ^ n)) // z.card = t}}[
+      z.val ⊆ acceptingQueries s hs o α] ≤ ENNReal.ofReal (1 - min θ δ) ^ t :=
+  (Probability.prob_uniform_subset_le_pi (acceptingQueries s hs o α) t).trans
+    (query_checks_soundness s d hs o α θ δ t hsafe hdegree hdist)
 
 end Fri.Spec

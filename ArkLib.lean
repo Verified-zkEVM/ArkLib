@@ -843,6 +843,7 @@ public import ArkLib.Data.Polynomial.Trivariate
 public import ArkLib.Data.Polynomial.UniversalHenselNumerator
 public import ArkLib.Data.Polynomial.UniversalHenselNumerator.Bounds
 public import ArkLib.Data.Probability.Combinatorial
+public import ArkLib.Data.Probability.Distinct
 public import ArkLib.Data.Probability.FiniteChernoff
 public import ArkLib.Data.Probability.FiniteEntropy
 public import ArkLib.Data.Probability.Instances
