@@ -181,6 +181,8 @@ composition and compare them.
   at any weighting of the kinds, with the budget mapped by `φ`.
   `Verifier.srKnowledgeSoundnessWithResources.mapCost` and
   `NARG.Verifier.knowledgeSoundnessWithResources.mapCost` map a whole measured form along `φ`.
+  `Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mapCost` and its oracle form do the same for
+  the straight-line form.
 - **PolyFun's cost language.** PolyFun's worst-case cost (`PFunctor.FreeM.cost`, in
   `Cost/Value.lean`) and its polynomial envelopes (`PolyCost`, `FamilyPolyCost`, in
   `Cost/Sized/Growth.lean`) use the same `MeasuredProgram` and `CostWithin`. A
