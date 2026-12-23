@@ -170,7 +170,7 @@ theorem fri_nonAdaptiveKnowledgeSoundnessWithResources
     (locallyBounded_friKnowledgeStateFunction ω s hs d l θ δ _)
     (budgetAtMost_friMeasuredStages ω s hs d l θ δ _) D (fun _ tr (_ : WitOut tr) => some ())
     (fun _ _ => BudgetedProgram.ofFun _) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩).mono
-    fun _ _ => le_of_eq (by simp [BudgetedProgram.ofFun])
+    le_rfl fun _ _ => le_of_eq (by simp [BudgetedProgram.ofFun])
 
 /-- **Knowledge soundness of FRI with a measured extractor, closed-form error.** The statement of
 `fri_nonAdaptiveKnowledgeSoundnessWithResources` holds with the error
@@ -189,9 +189,7 @@ theorem fri_nonAdaptiveKnowledgeSoundnessWithResources_le
       (friStraightLineExtractor ω s hs d l θ δ)
       (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l)
       (friStraightLineProgram ω s hs d l θ δ) (fun _ _ => extractCostBound n s d d) :=
-  have h := fri_nonAdaptiveKnowledgeSoundnessWithResources ω s hs d l θ δ outputRelation D
-  ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1
-      (iSup_le (sum_challengeNodesOn_friRbrError_le ω s d l θ δ)),
-    h.2⟩
+  (fri_nonAdaptiveKnowledgeSoundnessWithResources ω s hs d l θ δ outputRelation D).mono
+    (iSup_le (sum_challengeNodesOn_friRbrError_le ω s d l θ δ)) fun _ _ => le_rfl
 
 end Fri

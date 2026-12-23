@@ -525,9 +525,8 @@ theorem whir_nonAdaptiveKnowledgeSoundnessWithResources_le (W : WhirSpec F D k C
       (whirErrorSum W P es)
       (whirStraightLineProgram W P es.mark hsec.terminal)
       (fun _ tr => whirExtractCostBound W tr) :=
-  have h := whir_nonAdaptiveKnowledgeSoundnessWithResources W P es hsec
-    outputRelation houtRel dec
-  ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1 (iSup_le (whirRbrError_sum_le W P es)), h.2⟩
+  (whir_nonAdaptiveKnowledgeSoundnessWithResources W P es hsec outputRelation houtRel dec).mono
+    (iSup_le (whirRbrError_sum_le W P es)) fun _ _ => le_rfl
 
 /-! ## The state-restoration error -/
 

@@ -976,10 +976,10 @@ theorem binaryAffine_nonAdaptiveKnowledgeSoundnessWithResources (P : BinaryAffin
       (whirStraightLineProgram (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal)
       (fun _ tr => whirExtractCostBound (binaryAffineWhirSpec P) tr) :=
-  have h' := whir_nonAdaptiveKnowledgeSoundnessWithResources_le (binaryAffineWhirSpec P)
+  (whir_nonAdaptiveKnowledgeSoundnessWithResources_le (binaryAffineWhirSpec P)
     (binaryAffineBounds P Ain cs) (binaryAffineErrors P Ain cs)
-    (binaryAffineSecure_whirSecurity P h) outputRelation houtRel dec
-  ⟨AdversaryModel.knowledgeSoundnessWith_mono h'.1 (binaryAffineWhirErrorSum_le P Ain cs), h'.2⟩
+    (binaryAffineSecure_whirSecurity P h) outputRelation houtRel dec).mono
+    (binaryAffineWhirErrorSum_le P Ain cs) fun _ _ => le_rfl
 
 omit [SampleableType F] [CharP F 2] in
 /-- **The state-restoration error of binary-field affine WHIR.** At query budget `Q`, the error

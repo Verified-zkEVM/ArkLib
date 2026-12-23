@@ -56,6 +56,8 @@ model for oracle verifiers, so `OracleVerifier.knowledgeSoundness` is not define
 
 `AdversaryModel.knowledgeSoundness` chooses one extractor before the adversary.
 `AdversaryModel.knowledgeSoundnessWith` requires all three conditions for every adversary.
+`AdversaryModel.knowledgeSoundnessWith_mono` and `AdversaryModel.knowledgeSoundness_mono` keep
+both for every larger error.
 `AdversaryModel.ofFamily` and `ExtractionInterface.ofFamily` give the fixed-statement case.
 `AdversaryModel.knowledgeSoundnessWith_ofFamily_iff` recovers the per-statement bound from these
 constructors.
@@ -132,6 +134,28 @@ def AdversaryModel.knowledgeSoundness {StmtIn WitIn Outcome StmtOut WitOut : Typ
     (I : ExtractionInterface M WitIn) (ε : ℝ≥0∞)
     (budget : ℝ≥0∞ := 0) : Prop :=
   ∃ E : I.Ext, M.knowledgeSoundnessWith inputRelation outputRelation J I E ε budget
+
+section Mono
+
+variable {StmtIn WitIn Outcome StmtOut WitOut : Type} {M : AdversaryModel StmtIn Outcome}
+  {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
+  {J : StmtIn → OutputJudgement Outcome StmtOut WitOut} {I : ExtractionInterface M WitIn}
+  {ε ε' budget : ℝ≥0∞}
+
+/-- Knowledge soundness for one extractor with error `ε` holds with every larger error. -/
+theorem AdversaryModel.knowledgeSoundnessWith_mono {E : I.Ext}
+    (h : M.knowledgeSoundnessWith inputRelation outputRelation J I E ε budget) (hε : ε ≤ ε') :
+    M.knowledgeSoundnessWith inputRelation outputRelation J I E ε' budget :=
+  fun adv => ⟨(h adv).1, (h adv).2.1, (h adv).2.2.trans hε⟩
+
+/-- Knowledge soundness with error `ε` holds with every larger error. -/
+theorem AdversaryModel.knowledgeSoundness_mono
+    (h : M.knowledgeSoundness inputRelation outputRelation J I ε budget) (hε : ε ≤ ε') :
+    M.knowledgeSoundness inputRelation outputRelation J I ε' budget :=
+  let ⟨E, hE⟩ := h
+  ⟨E, knowledgeSoundnessWith_mono hE hε⟩
+
+end Mono
 
 /-- In a tagged model, each extraction experiment must preserve its fixed-statement outcome
 distribution and satisfy the cost bound. The bad-event bound applies to each statement.
