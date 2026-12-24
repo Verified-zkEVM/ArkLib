@@ -10,6 +10,7 @@ public import ArkLib.Interactive.Oracle.Message
 public import ArkLib.Interactive.Oracle.Prover
 public import ArkLib.Relation.OracleBundle
 public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
+public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 
 /-!
 # Oracle verifiers
@@ -138,6 +139,31 @@ def OracleVerifier.verifyWith {protocol : OracleProtocolSpec} {StmtIn : Type} {S
     (v : ViewTranscript protocol) (data : (pathBundle inputOracles protocol v.path).Data) :
     Option StmtOut :=
   simulateQ ((pathBundle inputOracles protocol v.path).answer data) (V.verify stmt v).run
+
+namespace OracleVerifier
+
+variable {StmtIn StmtOut : Type} {protocol : OracleProtocolSpec}
+  {inputOracles outputOracles : OracleBundle}
+
+/-- The decision of `V` with its queries to the input oracles and the oracle messages answered from
+`data`, together with the log of those queries in order and with repeats. The first component is
+`verifyWith` (`fst_verifyWithLog`), and the second records the queries and answers. -/
+def verifyWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (stmt : StmtIn) (v : ViewTranscript protocol)
+    (data : (pathBundle inputOracles protocol v.path).Data) :
+    Option StmtOut × OracleSpec.QueryLog (pathBundle inputOracles protocol v.path).spec :=
+  (simulateQ ((pathBundle inputOracles protocol v.path).answer data).withLogging
+    (V.verify stmt v).run).run
+
+/-- Forgetting the log of the logged decision gives `verifyWith`. -/
+theorem fst_verifyWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (stmt : StmtIn) (v : ViewTranscript protocol)
+    (data : (pathBundle inputOracles protocol v.path).Data) :
+    (V.verifyWithLog stmt v data).1 = V.verifyWith stmt v data :=
+  QueryImpl.fst_map_run_withLogging ((pathBundle inputOracles protocol v.path).answer data)
+    (V.verify stmt v).run
+
+end OracleVerifier
 
 /-- Answering the queries of the decision from `data` in any lawful monad returns the value
 `verifyWith` of the decision on that data. -/

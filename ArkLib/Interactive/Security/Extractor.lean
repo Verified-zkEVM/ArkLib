@@ -670,10 +670,7 @@ def runWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOr
     (prover.simulate (QueryImpl.ofLift unifSpec (OracleComp Full)))
     (sampler oracleRoles protocol
       (QueryImpl.ofLift (challengeSpec oracleRoles protocol) (OracleComp Full)))
-    (fun view pathData => pure ((simulateQ
-      ((pathBundle inputOracles protocol view.path).answer pathData).withLogging
-      (V.verify stmt view).run).run :
-        Option StmtOut × QueryLog (pathBundle inputOracles protocol view.path).spec))
+    (fun view pathData => pure (V.verifyWithLog stmt view pathData))
 
 /-- `OracleVerifier.runWithLog` runs the interaction with private coins. It then runs the decision
 with its input and message queries answered from the data, and logs them. The result is the
@@ -689,9 +686,7 @@ theorem runWithLog_eq (V : OracleVerifier protocol StmtIn StmtOut inputOracles
   let view := toView protocol tr
   let pathData : (pathBundle inputOracles protocol view.path).Data :=
     (data, viewMessages protocol tr)
-  let logged : Option StmtOut × QueryLog (pathBundle inputOracles protocol view.path).spec :=
-    (simulateQ ((pathBundle inputOracles protocol view.path).answer pathData).withLogging
-      (V.verify stmt view).run).run
+  let logged := V.verifyWithLog stmt view pathData
   pure ⟨⟨tr, out, logged.1.map fun t => (t, (V.outputMap stmt view).f pathData)⟩,
     logged.2⟩) := by
   simp only [runWithLog, executeWith, _root_.map_bind, bind_map_left, LawfulApplicative.map_pure]
@@ -703,20 +698,12 @@ theorem map_fst_runWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOrac
     (stmt : StmtIn) (data : inputOracles.Data)
     (prover : OracleProverStrategy unifSpec protocol ProverOut) :
     Sigma.fst <$> V.runWithLog stmt data prover = V.run stmt data prover := by
-  have hfst : ∀ (view : ViewTranscript protocol)
-      (pathData : (pathBundle inputOracles protocol view.path).Data),
-      ((simulateQ ((pathBundle inputOracles protocol view.path).answer pathData).withLogging
-        (V.verify stmt view).run).run :
-          Option StmtOut × QueryLog (pathBundle inputOracles protocol view.path).spec).1 =
-        V.verifyWith stmt view pathData :=
-    fun view pathData => QueryImpl.fst_map_run_withLogging
-      ((pathBundle inputOracles protocol view.path).answer pathData) (V.verify stmt view).run
   rw [runWithLog_eq, run_eq, _root_.map_bind]
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, _⟩ := r
   rw [LawfulApplicative.map_pure]
   dsimp only
-  erw [hfst (toView protocol tr) (data, viewMessages protocol tr)]
+  erw [V.fst_verifyWithLog stmt (toView protocol tr) (data, viewMessages protocol tr)]
 
 end Logged
 

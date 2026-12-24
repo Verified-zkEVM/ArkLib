@@ -414,10 +414,7 @@ def runWithQueriesByMove (V : OracleVerifier protocol StmtIn StmtOut inputOracle
       (@logMove _ Full protocol) (@embedAfterMove protocol) id .counterpart
       (sampler oracleRoles protocol
         (QueryImpl.ofLift (challengeSpec oracleRoles protocol) (OracleComp Full))))
-    (fun view pathData => pure ((simulateQ
-      ((pathBundle inputOracles protocol view.path).answer pathData).withLogging
-      (V.verify stmt view).run).run :
-        Option StmtOut × QueryLog (pathBundle inputOracles protocol view.path).spec))
+    (fun view pathData => pure (V.verifyWithLog stmt view pathData))
 
 end OracleVerifier
 end Interactive
