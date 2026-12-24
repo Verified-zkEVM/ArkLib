@@ -16,6 +16,14 @@ table with `ones` on coordinate 0 and with `bitSum` on coordinate 1, so the mask
 linear claim. This file defines the two weights: the all-ones weight, whose multilinear extension
 is the constant `1`, and the bit-sum weight, whose multilinear extension is `∑ i, r i`.
 
+The two factors are multilinear, so the product of the multilinear extensions is the mask
+polynomial at every point, not only on the cube. For a higher masking degree the factors
+`X₁ ^ e + ⋯ + X_k ^ e` take the values of `bitSum` on the cube, because `x ^ e = x` for a Boolean
+`x` and `e ≥ 1`, and they differ from its multilinear extension off the cube.
+
+The weights apply to every mask table. An honest prover computes the table from the coefficients
+`σ` of [CFW26, Definition 6.1]. This file does not define that map.
+
 ## Main definitions
 
 * `Whir.EvaluableWeight.ones F n`: the weight that is `1` on every point of the cube.

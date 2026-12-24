@@ -16,14 +16,17 @@ a set `seed` of message coordinates that the prover fills with uniform values. A
 `C` is `t`-query hiding relative to `seed` when, on any `t` positions, the codewords of
 seed-supported messages realise every view.
 
-This property implies the hiding condition of a strong `t`-query zero-knowledge encoding with
-error `0` [CFW26, Definition 3.21]. On any `t` positions the seed columns span every view. So by
-`exists_translation` the view of a message under a uniform seed does not depend on the message.
-No probabilistic statement is proved in this file.
+Over a finite field and with a uniform seed, this property gives the condition on viewing
+distributions of a strong `t`-query zero-knowledge encoding with error `0`
+[CFW26, Definition 3.21]. By `exists_translation`, a translation of the seed carries the view of
+one message on `t` positions to the view of any other message. So both views have the same
+distribution. No probabilistic statement is proved in this file. Definition 3.21 also asks for an
+encoder that is injective with the code as its image, for an efficient inverse and for an
+efficient simulator. This file states none of the three.
 
 The monomial Reed–Solomon encoding is `t`-query hiding for the window of `t` seed coefficients
-`s ≤ j < s + t`. The case `s = 0` is the Reed–Solomon encoding of [CFW26, Lemma 3.29]. The case
-`s > 0` needs a domain that avoids `0`.
+`s ≤ j < s + t`. The case `s = 0` is the hiding condition of the Reed–Solomon encoding of
+[CFW26, Lemma 3.29]. The case `s > 0` needs a domain that avoids `0`.
 
 ## Main definitions
 
