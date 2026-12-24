@@ -59,10 +59,10 @@ measured knowledge state function.
   pointwise, as in `MeasuredKnowledgeStateFunction`. A budget that grows with the transcript, such
   as one count per move, bounds extraction only together with a bound on the transcript.
 * **Prices and counts.** The budget bounds the sum of the declared prices on every completed path of
-  every view. It bounds the number of operations only with a further assumption on the prices. With
-  prices in `ℕ` that are all at least one, the budget bounds the number of operations, and with unit
-  prices the sum is that number. A price of `0` hides an operation. Prices of opposite sign cancel,
-  so a program with arbitrarily many operations can meet the budget `0`.
+  every view. It bounds the number of operations if `ω` is a counting cost type
+  (`PFunctor.CountCost`), such as `ℕ` or `Kind → ℕ` with finitely many kinds, and no price is `0`
+  (`PFunctor.FreeM.Path.length_le_total`). A price of `0` hides an operation. Prices of opposite
+  sign cancel, so a program with arbitrarily many operations can meet the budget `0`.
 * **What is not charged.** The budget bounds the declared prices of the named programs,
   under the accounting of `PFunctor.FreeM.MeasuredProgram`. It does not charge the selection of
   a program from the statement and the transcript, the program's view of its input, the answers
@@ -70,14 +70,14 @@ measured knowledge state function.
   produces the transcript, or the output decoder, which reads the extractor's input from the
   prover's output before the extractor runs.
 * **Named programs.** Every function has a program with no operations
-  (`PFunctor.FreeM.MeasuredProgram.ofFun`). Its charge is `0`, and at a preordered cost type it
-  meets every budget `B` with `0 ≤ B`. For an extractor that some program family realizes, the
+  (`PFunctor.FreeM.MeasuredProgram.ofFun`). Its charge is `0`, so it meets every budget `B` with
+  `0 ≤ B`. For an extractor that some program family realizes, the
   statement "some program that realizes `E` costs at most `B`" therefore adds nothing to knowledge
   soundness when `0 ≤ B`. The definitions here take the program as an argument, and a cost bound is
   evidence only for that program and its stated instruction set.
 * **Assumptions on the cost type.** The definitions need only `[Add ω] [Zero ω] [LE ω]`, and they
-  are meant for an ordered additive monoid. The comparison need not be reflexive at
-  this level of generality, and then even a program with no operations can fail the budget `0`.
+  are meant for an ordered additive monoid. At this level of generality `0 ≤ 0` can fail, and then
+  a program with no operations fails the budget `0`.
 
 ## References
 
@@ -140,12 +140,12 @@ returns the run of `program stmt tr` at every statement `stmt` and transcript `t
 execution path of `program stmt tr` costs at most `budget stmt tr`.
 
 The budget bounds the sum of the declared prices of `program` only. It bounds the number of
-operations if the prices are natural numbers that are at least one. It does not charge the selection
-of the program from the statement and the transcript, the program's view of its input, the answers
-to its operations, the code between them, or the output decoder `D`, which runs before the
-extractor. Every extractor that ignores the logs and returns a pure value has a program without
-operations. At a preordered cost type, that program meets every budget that is at least `0`. The
-statement is therefore evidence only for the named `program`. -/
+operations if `ω` is a counting cost type (`PFunctor.CountCost`) and no price is `0`. It does not
+charge the selection of the program from the statement and the transcript, the program's view of its
+input, the answers to its operations, the code between them, or the output decoder `D`, which runs
+before the extractor. Every extractor that ignores the logs and returns a pure value has a program
+without operations, which meets every budget that is at least `0`. The statement is therefore
+evidence only for the named `program`. -/
 def Verifier.nonAdaptiveKnowledgeSoundnessWithResources [Add ω] [Zero ω] [LE ω]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))

@@ -54,8 +54,9 @@ eight-point coset `3 * ⟨2⟩`, with two binary folds, final degree bound `1`, 
    item 8 whose guard passes, charges exactly the instructions of `extractProgram` there, and
    fits the budget `extractCostBound 3 schedule 1 1`. When the guard fails it returns `some 0`
    with no instruction. `fri_nonAdaptiveKnowledgeSoundnessWithResources_le` instantiates on the
-   fixture at the parameters of item 7, with the closed-form error. The new statements depend
-   only on the standard axioms.
+   fixture at the parameters of item 7, with the closed-form error. Its `mapCost` bounds the sum of
+   the prices over all nine kinds, and every arithmetic instruction has total price one. The new
+   statements depend only on the standard axioms.
 -/
 
 /--

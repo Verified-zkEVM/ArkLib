@@ -211,8 +211,9 @@ operation-count bounds. To derive a size-based efficiency claim, specify the inp
 and budget envelope independently of the program's measured cost and prove the required growth
 bound; an input index alone supplies neither.
 
-Public operation-count security contracts require `[Finite Kind]` and fix `Kind → ℕ` with
-pointwise ordinary addition and order. They bound each coordinate; a scalar total or price is a
+The legacy operation-count security contracts require `[Finite Kind]` and fix `Kind → ℕ` with
+pointwise ordinary addition and order. The predicates of the interaction layer take any cost type,
+and are operation-count contracts only at such a counting type. Per-kind counts bound each coordinate; a scalar total or price is a
 separate derived step. Scalar counts can use `Unit → ℕ`. Empty `Kind` records no resources, and
 zero charges still record no work. Generic measured stages and VCVio's weighted algebra allow
 other additive valuations, including signed, maximum or saturating models; those are not raw

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alexander Hicks
 -/
 import ArkLib.Interactive.Security.MeasuredKnowledgeSoundness
-import PolyFun.PFunctor.Free.Path.Charge
+import PolyFun.PFunctor.Free.Cost.Count
 
 /-!
 # What a budget of the straight-line measured form bounds
@@ -15,14 +15,16 @@ fix what a budget says at different cost types.
 1. **Prices can cancel.** With prices `1` and `-1` in `ℤ`, one named extractor meets the whole
    contract at error and budget `0`, for a program with exactly `2 * n` operations and every `n`.
    The same game exercises `mono` and `mapCost` for a plain verifier.
-2. **Natural prices of at least one count operations.** The budget then bounds the length of every
-   completed path.
-3. **The budget covers every path.** A program whose own run costs one does not meet the budget `1`
-   when another permitted answer leads to a path that costs two.
-4. **A budget of zero needs an ordered cost type.** Without a reflexive comparison, a program with
-   no operations can fail the budget `0`. At `ℤ` it fails the budget `-1`.
-5. **Totals need finitely many kinds.** No monotone additive map from `ℕ → ℕ` to `ℕ` gives weight
-   one to every kind.
+2. **Nonzero prices at a counting cost type count operations.** With finitely many kinds and no
+   price `0`, the budget bounds the length of every completed path.
+3. **The budget covers every path.** The contract rejects the budget `1` for a program whose own run
+   costs one, because another permitted answer leads to a path that costs two. The extractor and
+   its error are the ones of item 1. The contract also rejects a program that does not compute the
+   extractor, at every budget.
+4. **A program with no operations can fail a budget.** It fails the budget `0` at a cost type where
+   `0 ≤ 0` is false, and the budget `-1` at `ℤ`.
+5. **No total with unit weights on all count vectors over `ℕ`.** No monotone additive map from
+   `ℕ → ℕ` to `ℕ` gives weight one to every kind.
 
 Parts of this file were produced with Claude Code (Anthropic).
 -/
@@ -135,45 +137,64 @@ example (n : ℕ) : acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle 
   ((signedProgram_knowledgeSoundness n).mapCost (AddMonoidHom.mulLeft (3 : ℤ))
     fun _ _ h => mul_le_mul_of_nonneg_left h (by decide)).mono zero_le_one fun _ _ => by simp
 
-end Signed
-
-/-! ## Prices that count operations -/
-
-/-- If every price is at least one, the budget bounds the number of operations on every completed
-path of every view. -/
-theorem length_le_of_costAtMost {Input Result : Type} (M : MeasuredProgram Input Result ℕ)
-    (hprice : ∀ op, 1 ≤ M.cost op) {budget : ℕ} (h : M.CostAtMost budget) (v : M.View)
-    (p : Path (M.program v)) : Path.length (M.program v) p ≤ budget := by
-  suffices ∀ (x : FreeM ⟨M.Op, M.spec v⟩ Result) (q : Path x),
-      Path.length x q ≤ Path.charge M.cost x q from (this _ p).trans (h v p)
-  intro x
-  induction x with
-  | pure _ => exact fun _ => le_rfl
-  | lift_bind op rest ih =>
-    intro q
-    change Path.length (rest q.1) q.2 + 1 ≤ M.cost op + Path.charge M.cost (rest q.1) q.2
-    have := ih q.1 q.2
-    have := hprice op
-    omega
-
 /-! ## Paths that the run does not take -/
 
 /-- A program that stops after one operation on its own answer, and makes a second operation on the
 other answer. -/
-def branching : MeasuredProgram Unit Unit ℕ where
+def branching : MeasuredProgram Unit (Option Unit) ℕ where
   View := Unit
   view := id
   Op := Unit
   spec _ _ := Bool
-  program _ := .liftBind () fun again => if again then .liftBind () fun _ => pure () else pure ()
+  program _ := .liftBind () fun again =>
+    if again then .liftBind () fun _ => pure (some ()) else pure (some ())
   answer _ _ := false
   cost _ := 1
 
+/-- The program's own run costs one. -/
 example : Path.charge branching.cost (branching.program ())
     (Path.ofHandler (branching.answer ()) _) = 1 := rfl
 
-theorem not_branching_costAtMost_one : ¬ branching.CostAtMost 1 := fun h =>
-  (show ¬ (2 : ℕ) ≤ 1 by decide) (h () ⟨true, ⟨true, ⟨⟩⟩⟩)
+/-- The program realizes `unitExtractor`, so only the budget can fail below. -/
+theorem unitExtractor_realizedBy_branching :
+    unitExtractor.RealizedBy (fun _ _ => branching) := by
+  rintro _ _ ⟨⟩ _ _
+  rfl
+
+/-- **Rejected case.** The contract fails at budget `1`, although the program computes the extractor
+and its own run costs one. -/
+theorem not_branching_knowledgeSoundness :
+    ¬ acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle Set.univ Set.univ unitDecoder
+      unitExtractor 0 (fun _ _ => branching) (fun _ _ => 1) := fun h =>
+  (show ¬ (2 : ℕ) ≤ 1 by decide) (h.2.2 () ⟨⟩ () ⟨true, ⟨true, ⟨⟩⟩⟩)
+
+/-- The contract holds for the same program at budget `2`. -/
+example : acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle Set.univ Set.univ unitDecoder
+    unitExtractor 0 (fun _ _ => branching) (fun _ _ => 2) :=
+  ⟨(signedProgram_knowledgeSoundness 0).1, unitExtractor_realizedBy_branching, by
+    rintro _ _ _ ⟨_ | _, p⟩
+    · exact (by decide : (1 : ℕ) ≤ 2)
+    · exact le_refl (2 : ℕ)⟩
+
+/-- **Rejected case.** The contract fails for a program that does not compute the extractor, at every
+budget. -/
+theorem not_knowledgeSoundness_of_not_realizedBy (budget : ℕ) :
+    ¬ acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle Set.univ Set.univ unitDecoder
+      unitExtractor 0 (fun _ _ => MeasuredProgram.ofFun fun _ => none) (fun _ _ => budget) := by
+  intro h
+  have hrun := congrArg support (h.2.1 () ⟨⟩ () [] [])
+  simp [unitExtractor, MeasuredProgram.run, MeasuredProgram.ofFun] at hrun
+
+end Signed
+
+/-! ## Prices that count operations -/
+
+/-- With finitely many kinds and no price `0`, the total of the budget bounds the number of
+operations on every completed path of every view. -/
+example {Kind Input Result : Type} [Fintype Kind] (M : MeasuredProgram Input Result (Kind → ℕ))
+    (hprice : ∀ op, M.cost op ≠ 0) {budget : Kind → ℕ} (h : M.CostAtMost budget) (v : M.View)
+    (p : Path (M.program v)) : Path.length (M.program v) p ≤ ∑ kind, budget kind := by
+  simpa using Path.length_le_total hprice (h v p)
 
 /-! ## The budget zero and the order of the cost type -/
 
