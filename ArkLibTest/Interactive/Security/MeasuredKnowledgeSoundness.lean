@@ -176,8 +176,8 @@ example : acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle Set.univ S
     · exact (by decide : (1 : ℕ) ≤ 2)
     · exact le_refl (2 : ℕ)⟩
 
-/-- **Rejected case.** The contract fails for a program that does not compute the extractor, at every
-budget. -/
+/-- **Rejected case.** The contract fails for a program that does not compute the extractor, at
+every budget. -/
 theorem not_knowledgeSoundness_of_not_realizedBy (budget : ℕ) :
     ¬ acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle Set.univ Set.univ unitDecoder
       unitExtractor 0 (fun _ _ => MeasuredProgram.ofFun fun _ => none) (fun _ _ => budget) := by
