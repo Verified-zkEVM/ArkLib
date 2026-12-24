@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Interactive.NonInteractive.Security
 public import PolyFun.PFunctor.Free.Cost.Sized
+import ArkLib.Interactive.Security.StateRestoration.Measured
 
 /-!
 # Knowledge soundness of non-interactive reductions with a measured extractor
@@ -33,10 +34,12 @@ only.
 The budget `budget : ℕ → StmtIn → ω` takes a number of counted prover queries and the input
 statement. The cost contract is PolyFun's sized contract `MeasuredProgram.CostWithin`: on every
 input, every completed path of the program costs at most `budget n stmt`, where `n` is the number
-of entries of the prover's log that the counting predicate selects (`NARG.countedQueries`). This
-file does not prove that the log the adaptive game passes to the extractor has at most `Q` counted
-entries for a prover within query budget `Q`. The state-restoration game has that bound
-(`srGame_countedQueries_le`).
+of entries of the prover's log that the counting predicate selects (`NARG.countedQueries`). A
+prover within query budget `Q` leaves at most `Q` such entries in the public log of every outcome
+of its program (`NARG.nargProgram_countedQueries_le`). The adaptive game passes that log to the
+extractor. Let the budget be monotone in its first argument. Then the program costs at most
+`budget Q stmt` on every input that the game passes to the extractor of such a prover
+(`NARG.Verifier.knowledgeSoundnessWithResources.charge_le`).
 
 ## What is not charged
 
@@ -56,6 +59,12 @@ transcript are free. A cost bound is evidence only for a named program with stat
 * `NARG.Verifier.knowledgeSoundnessWithResources.knowledgeSoundnessWith`,
   `NARG.Verifier.knowledgeSoundnessWithResources.knowledgeSoundness`: forget the cost.
 * `NARG.Verifier.knowledgeSoundnessWithResources.mono`: a larger error and budget.
+* `NARG.Verifier.knowledgeSoundnessWithResources.mapCost`: prices and budget mapped along a
+  monotone additive map.
+* `NARG.nargProgram_countedQueries_le`: a prover within query budget `Q` leaves at most `Q` counted
+  entries in its public log.
+* `NARG.Verifier.knowledgeSoundnessWithResources.charge_le`: on the inputs from a prover within
+  query budget `Q`, a monotone budget at `Q` bounds the cost.
 -/
 
 @[expose] public section
@@ -94,6 +103,19 @@ namespace NARG
 prover's coins do not appear in its log. -/
 def countedQueries (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (log : QueryLog ambient) : ℕ :=
   log.countQ fun q => counts (.inr q)
+
+/-- Let a prover make at most `Q` counted queries on every path. Then the public part of the log
+of every outcome of its program has at most `Q` counted entries. `NARG.extractionProgram`
+passes this public log to the extractor, and `NARG.adaptiveExtractionGame_eq` identifies the game
+of `NARG.Verifier.knowledgeSoundnessWith` with that program, its queries routed through
+`QueryImpl.proverWithCoins`. -/
+theorem nargProgram_countedQueries_le {counts : ℕ ⊕ ι → Prop} [DecidablePred counts] {Q : ℕ}
+    {adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut}
+    (hadv : IsQueryBoundP adv.nargProgram counts Q)
+    {z : (StmtIn × (proof : ProofType) × ProverOut ⟨proof, ()⟩) × QueryLog (unifSpec + ambient)}
+    (hz : z ∈ support adv.nargProgram.withQueryLog) :
+    countedQueries counts z.2.publicQueries ≤ Q :=
+  (QueryLog.countQ_snd_le z.2 counts).trans (countQ_le_of_mem_support_withQueryLog hadv hz)
 
 namespace Verifier
 
@@ -162,6 +184,38 @@ theorem mono [Add ω] [Zero ω] [Preorder ω]
   ⟨fun queryBound adv => ⟨(h.1 queryBound adv).1, (h.1 queryBound adv).2.1,
       (h.1 queryBound adv).2.2.trans (herror queryBound)⟩,
     h.2.1, fun stmt tr => (h.2.2 stmt tr).mono fun n => hbudget n stmt⟩
+
+/-- **Change of cost model.** Map every price of the program and the budget by a monotone additive
+map `φ`. The same extractor, with the same error, then meets the measured form at `ω'`. For
+example, the sum over a finite set of kinds of per-kind counts (a function from kinds to `ℕ`) gives
+a form at `ℕ`. If `φ` sends the cost of a kind to zero, the mapped form does not count the
+operations of that kind. -/
+theorem mapCost [AddMonoid ω] [Preorder ω] {ω' : Type} [AddMonoid ω'] [Preorder ω']
+    (h : V.knowledgeSoundnessWithResources world counts inputRelation outputRelation decoder E
+      error program budget)
+    (φ : ω →+ ω') (hφ : Monotone φ) :
+    V.knowledgeSoundnessWithResources world counts inputRelation outputRelation decoder E
+      error (fun stmt tr => (program stmt tr).mapCost φ) (fun n stmt => φ (budget n stmt)) :=
+  ⟨h.1, h.2.1, fun stmt tr => (h.2.2 stmt tr).mapCost φ hφ⟩
+
+/-- **The cost at a query budget.** Let the budget be monotone in the number of counted queries.
+Take a prover within query budget `Q` and an outcome of its logged program with statement `stmt`,
+proof `proof` and log `log`. Run the program at that statement and transcript on the public part
+of the log, with any output witness and any verifier log. Every completed path then costs at most
+`budget Q stmt`. -/
+theorem charge_le [Add ω] [Zero ω] [Preorder ω]
+    (h : V.knowledgeSoundnessWithResources world counts inputRelation outputRelation decoder E
+      error program budget)
+    (hmono : ∀ stmt, Monotone fun n => budget n stmt) {Q : ℕ}
+    {adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut}
+    (hadv : IsQueryBoundP adv.nargProgram counts Q) {stmt : StmtIn} {proof : ProofType}
+    {proverOut : ProverOut ⟨proof, ()⟩} {log : QueryLog (unifSpec + ambient)}
+    (hz : ((stmt, ⟨proof, proverOut⟩), log) ∈ support adv.nargProgram.withQueryLog)
+    (out : WitOut ⟨proof, ()⟩) (verifyLog : QueryLog ambient) :
+    let M := program stmt ⟨proof, ()⟩
+    ∀ p : Path (M.program (M.view (out, log.publicQueries, verifyLog))),
+      Path.charge M.cost _ p ≤ budget Q stmt := fun p =>
+  (h.2.2 stmt ⟨proof, ()⟩ _ p).trans (hmono stmt (nargProgram_countedQueries_le hadv hz))
 
 end knowledgeSoundnessWithResources
 

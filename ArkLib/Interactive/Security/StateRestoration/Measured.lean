@@ -36,8 +36,9 @@ in every outcome of the game (`srGame_countedQueries_le`). For a budget monotone
 argument, the program therefore costs at most `budget Q stmt` on every input that the game passes
 to the extractor of such a prover (`Verifier.srKnowledgeSoundnessWithResources.charge_le`).
 
-The cost type `ω` is a parameter. Operation counts use `Kind → ℕ`. A change of cost model maps the
-program's prices with `MeasuredProgram.mapCost`.
+The cost type `ω` is a parameter. Operation counts use `Kind → ℕ`. For a monotone additive map
+`φ`, a change of cost model maps the program's prices with `MeasuredProgram.mapCost φ` and the
+budget by `φ` (`Verifier.srKnowledgeSoundnessWithResources.mapCost`).
 
 ## What is not charged
 
@@ -65,6 +66,8 @@ cost zero (`PFunctor.FreeM.MeasuredProgram.ofFun`).
 * `Verifier.srKnowledgeSoundnessWithResources.knowledgeSoundnessWith` and
   `Verifier.srKnowledgeSoundnessWithResources.knowledgeSoundness`: forget the cost.
 * `Verifier.srKnowledgeSoundnessWithResources.mono`: a larger error and budget.
+* `Verifier.srKnowledgeSoundnessWithResources.mapCost`: prices and budget mapped along a monotone
+  additive map.
 * `srGame_countedQueries_le`: a prover within query budget `Q` leaves at most `Q` counted entries
   in its public log.
 * `Verifier.srKnowledgeSoundnessWithResources.charge_le`: on the game's inputs, a monotone budget
@@ -272,6 +275,20 @@ theorem mono [Add ω] [Zero ω] [Preorder ω]
   ⟨fun queryBound => V.srKnowledgeSoundnessWith_mono world counts (h.1 queryBound) le_rfl
       (herror queryBound),
     h.2.1, fun stmt path view => (h.2.2 stmt path view).mono fun n => hbudget n stmt⟩
+
+/-- **Change of cost model.** Map every price of the program and the budget by a monotone additive
+map `φ`. The same extractor, with the same error, then meets the measured form at `ω'`. For
+example, the sum over a finite set of kinds of per-kind counts (a function from kinds to `ℕ`) gives
+a form at `ℕ`. If `φ` sends the cost of a kind to zero, the mapped form does not count the
+operations of that kind. -/
+theorem mapCost [AddMonoid ω] [Preorder ω] {ω' : Type} [AddMonoid ω'] [Preorder ω']
+    (h : V.srKnowledgeSoundnessWithResources world counts inputRelation outputRelation statement
+      witness readWitness E error program budget)
+    (φ : ω →+ ω') (hφ : Monotone φ) :
+    V.srKnowledgeSoundnessWithResources world counts inputRelation outputRelation statement
+      witness readWitness E error (fun stmt path view => (program stmt path view).mapCost φ)
+      (fun n stmt => φ (budget n stmt)) :=
+  ⟨h.1, h.2.1, fun stmt path view => (h.2.2 stmt path view).mapCost φ hφ⟩
 
 /-- **The cost at a query budget.** Let the budget be monotone in the number of counted queries.
 For a prover within query budget `Q` and every outcome `obs` of its game, every completed path of
