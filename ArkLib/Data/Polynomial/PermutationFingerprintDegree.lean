@@ -53,7 +53,7 @@ theorem totalDegree_prod_add_C_sub_prod_le (s : Finset U) (W : U → R)
     · simpa using (totalDegree_mul (C (W u)) _).trans (by simpa using hprod)
     · by_cases hs : s = ∅
       · simp [hs]
-      · have hcard : 0 < s.card := Finset.card_pos.mpr (Finset.nonempty_iff_ne_empty.mpr hs)
+      · have hcard : 0 < s.card := Finset.card_pos.mpr (Finset.ne_empty_iff_nonempty.mp hs)
         exact (totalDegree_mul _ _).trans (by have := ih hps; omega)
 
 /-- Permuting the labels cancels the top degree of the two affine products. -/

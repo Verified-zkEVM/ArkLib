@@ -83,8 +83,8 @@ theorem valMinAbs_natAbs_coeff_rep_le {β : ℕ} {a : Rq Φ}
     (h : Rq.lInftyNorm Φ a ≤ β) (k : ℕ) :
     ((((cyclotomicPresentation Φ).rep a).toPoly).coeff k).valMinAbs.natAbs ≤ β := by
   by_cases hk : k < Φ.φ.natDegree
-  · have hcoeff : ((cyclotomicPresentation Φ).rep a).toPoly.coeff k = a.1.coeff k :=
-      (CPolynomial.coeff_toPoly a.1 k).symm
+  · have hcoeff : ((cyclotomicPresentation Φ).rep a).toPoly.coeff k = a.val.coeff k :=
+      (CPolynomial.coeff_toPoly a.val k).symm
     rw [hcoeff]
     exact Rq.valMinAbs_natAbs_coeff_le_of_lInftyNorm_le Φ h hk
   · have hzero : ((cyclotomicPresentation Φ).rep a).toPoly.coeff k = 0 := by

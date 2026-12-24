@@ -114,8 +114,8 @@ private theorem syntheticFold_toPoly (p : CPolynomial F) (x : F) :
     rw [CPolynomial.monic_toPoly_iff, hfactor]
     exact Polynomial.monic_X_sub_C x
   rw [← hfactor, ← CPolynomial.divByMonic_toPoly_eq_divByMonic p _ hmonic,
-    ← CPolynomial.divByLinearFactor_eq_divByMonic, CPolynomial.divByLinearFactor,
-    List.foldl_reverse, CPolynomial.ofArray_toPoly]
+    ← CPolynomial.divByLinearFactor_eq_divByMonic, CPolynomial.divByLinearFactor]
+  simp only [List.foldl_reverse, CPolynomial.ofArray_toPoly]
   rfl
 
 private def nodalStep {m : ℕ} (nodes : Array F) (i : Fin m) (p : Raw F) : Raw F :=

@@ -747,7 +747,7 @@ theorem isSubspaceDesign_frsCode_sub_one
   -- A basis of `B`, viewed as a family of low-degree polynomials.
   set bas : Module.Basis (Fin σ) F ↥B := (Module.finBasis F ↥B).reindex (finCongr hrkB) with hbas
   set P : Fin σ → Polynomial F := fun j => ((bas j : ↥B) : Polynomial F) with hPdef
-  have hPdeg : ∀ j, P j ∈ Polynomial.degreeLT F k := fun j => ((hBmem _).mp (bas j).2).1
+  have hPdeg : ∀ j, P j ∈ Polynomial.degreeLT F k := fun j => ((hBmem _).mp (bas j).property).1
   have hPind : LinearIndependent F P :=
     bas.linearIndependent.map' B.subtype (Submodule.ker_subtype B)
   -- The folded Wronskian of that basis.
@@ -1009,7 +1009,7 @@ theorem isSubspaceDesign_umCode_sub_one
     (Module.finBasis F ↥B).reindex (finCongr hrkB) with hbas
   set P : Fin σ → Polynomial F := fun j => ((bas j : ↥B) : Polynomial F) with hPdef
   have hPdeg : ∀ j, P j ∈ Polynomial.degreeLT F k :=
-    fun j => ((hBmem _).mp (bas j).2).1
+    fun j => ((hBmem _).mp (bas j).property).1
   have hPnatDegree : ∀ j, (P j).natDegree < k :=
     fun j => ReedSolomon.natDegree_lt_of_mem_degreeLT (hPdeg j)
   set W := Polynomial.classicalWronskian σ P with hWdef

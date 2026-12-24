@@ -112,7 +112,7 @@ theorem exists_prescribed_symbolic_weightedSupport_certificate {F : Type*} [Fiel
               totalJetDegree_le := ?_
               specialization_sound := ?_ }⟩
     · intro u
-      by_cases hu : u = 0 <;> simp [MvPolynomial.coeff_one, hu, eq_comm]
+      by_cases hu : u = 0 <;> simp [MvPolynomial.coeff_one, hu]
     · intro u hu
       simp only [MvPolynomial.support_one, Finset.mem_singleton] at hu
       subst u

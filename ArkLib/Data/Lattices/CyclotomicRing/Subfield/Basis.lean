@@ -51,7 +51,7 @@ def Xpow (Φ : CyclotomicModulus R) [IsCyclotomic Φ] (i : ℕ) : Rq Φ :=
 /-- For `i < 2^α` (below the modulus degree), `X^i` is already reduced, so its `j`-th coefficient
 is the Kronecker delta `[j = i]`. -/
 theorem Xpow_coeff_of_lt (α : ℕ) {i : ℕ} (hi : i < 2 ^ α) (j : ℕ) :
-    (Xpow (powTwoCyclotomic (R := R) α) i).1.coeff j = if j = i then (1 : R) else 0 := by
+    (Xpow (powTwoCyclotomic (R := R) α) i).val.coeff j = if j = i then (1 : R) else 0 := by
   have h2 : (0 : ℕ) < 2 ^ α := pow_pos (by norm_num) α
   have hself : (powTwoCyclotomic (R := R) α).reduce (CompPoly.CPolynomial.monomial i 1)
       = CompPoly.CPolynomial.monomial i 1 := by
@@ -73,7 +73,7 @@ theorem galoisAut_Xpow (α m : ℕ) {i : ℕ} (hi : i < 2 ^ α) :
   have hi' : i < (powTwoCyclotomic (R := R) α).φ.natDegree := by
     rwa [powTwoCyclotomic_natDegree]
   have key : (∑ kk ∈ range (powTwoCyclotomic (R := R) α).φ.natDegree,
-      CompPoly.CPolynomial.monomial (kk * m) ((Xpow (powTwoCyclotomic α) i).1.coeff kk))
+      CompPoly.CPolynomial.monomial (kk * m) ((Xpow (powTwoCyclotomic α) i).val.coeff kk))
       = CompPoly.CPolynomial.monomial (i * m) (1 : R) := by
     rw [Finset.sum_eq_single_of_mem i (Finset.mem_range.mpr hi')
         (fun kk _ hkk => by
@@ -171,7 +171,7 @@ signed coefficient permutation underlying the Eq. 7 fixed-subring analysis. -/
 theorem galoisAut_eq_sum (Φ : CyclotomicModulus R) [IsCyclotomic Φ] (m : ℕ) (x : Rq Φ) :
     galoisAut Φ m x
       = ∑ k ∈ range Φ.φ.natDegree,
-          Rq.mk Φ (CompPoly.CPolynomial.monomial (k * m) (x.1.coeff k)) := by
+          Rq.mk Φ (CompPoly.CPolynomial.monomial (k * m) (x.val.coeff k)) := by
   unfold galoisAut
   rw [Rq.mk_sum]
 
@@ -267,14 +267,14 @@ omit [DecidableEq R] in
 /-- A reduced representative of `Rq (powTwoCyclotomic α)` has vanishing coefficients at and above
 the modulus degree `2^α`. The power-of-two special case of `Rq.coeff_eq_zero_of_natDegree_le`. -/
 theorem coeff_eq_zero_of_le (α : ℕ) (a : Rq (powTwoCyclotomic (R := R) α)) {k : ℕ}
-    (hk : 2 ^ α ≤ k) : a.1.coeff k = 0 :=
+    (hk : 2 ^ α ≤ k) : a.val.coeff k = 0 :=
   Rq.coeff_eq_zero_of_natDegree_le _ a (by rw [powTwoCyclotomic_natDegree]; exact hk)
 
 /-- **`Rq` is in bijection with its coefficient vectors** `Fin (2^α) → R`: a reduced
 representative is determined by its `2^α` low coefficients. -/
 def Rq.powTwoCoeffEquiv (α : ℕ) :
     Rq (powTwoCyclotomic (R := R) α) ≃ (Fin (2 ^ α) → R) where
-  toFun a i := a.1.coeff i.val
+  toFun a i := a.val.coeff i.val
   invFun c := Rq.ofFinCoeff (powTwoCyclotomic α) (2 ^ α)
     (fun j => if h : j < 2 ^ α then c ⟨j, h⟩ else 0)
   left_inv a := by
@@ -288,7 +288,7 @@ def Rq.powTwoCoeffEquiv (α : ℕ) :
   right_inv c := by
     funext i
     change (Rq.ofFinCoeff (powTwoCyclotomic α) (2 ^ α)
-      (fun j => if h : j < 2 ^ α then c ⟨j, h⟩ else 0)).1.coeff i.val = c i
+      (fun j => if h : j < 2 ^ α then c ⟨j, h⟩ else 0)).val.coeff i.val = c i
     rw [Rq.ofFinCoeff_coeff _ _ (le_of_eq (powTwoCyclotomic_toPoly_degree α).symm),
       ite_eq_left i.isLt, dite_eq_left i.isLt]
 
@@ -391,7 +391,7 @@ theorem mem_fixed_symm (α κ : ℕ) {e : ℕ} (hdvd : 2 ^ (α - κ - 1) ∣ e) 
 
 /-- The `j`-th coefficient of the reduced `c·X^i` (for `i < d`) is `c·[j = i]`. -/
 theorem mk_monomial_coeff_lt (α : ℕ) {i : ℕ} (hi : i < 2 ^ α) (c : R) (j : ℕ) :
-    (Rq.mk (powTwoCyclotomic α) (CompPoly.CPolynomial.monomial i c)).1.coeff j
+    (Rq.mk (powTwoCyclotomic α) (CompPoly.CPolynomial.monomial i c)).val.coeff j
       = if j = i then c else 0 := by
   have hself : (powTwoCyclotomic (R := R) α).reduce (CompPoly.CPolynomial.monomial i c)
       = CompPoly.CPolynomial.monomial i c := by
@@ -407,7 +407,7 @@ theorem mk_monomial_coeff_lt (α : ℕ) {i : ℕ} (hi : i < 2 ^ α) (c : R) (j :
 coefficient of the reduced `c·X^m` is `(-1)^{m/d}·c` at the folded position `p = m mod d`, and `0`
 elsewhere — the sign records how many times the exponent wrapped past `X^d = -1`. -/
 theorem mk_monomial_coeff_full (α m : ℕ) (c : R) (p : ℕ) :
-    (Rq.mk (powTwoCyclotomic (R := R) α) (CompPoly.CPolynomial.monomial m c)).1.coeff p
+    (Rq.mk (powTwoCyclotomic (R := R) α) (CompPoly.CPolynomial.monomial m c)).val.coeff p
       = if p = m % 2 ^ α then (-1 : R) ^ (m / 2 ^ α) * c else 0 := by
   have hmod : m % 2 ^ α < 2 ^ α := Nat.mod_lt _ (by positivity)
   rw [mk_monomial_fold]
@@ -422,7 +422,7 @@ theorem mk_monomial_coeff_full (α m : ℕ) (c : R) (p : ℕ) :
 `p ≠ f mod d`. Proved by folding `X^f = (-1)^{f/d}·X^{f mod d}` and casing on the parity of `f/d`
 (so the sign is literally `±1`), avoiding any product-coefficient evaluation. -/
 theorem Xpow_coeff_eq_zero_of_ne (α f p : ℕ) (hne : p ≠ f % 2 ^ α) :
-    (Xpow (powTwoCyclotomic (R := R) α) f).1.coeff p = 0 := by
+    (Xpow (powTwoCyclotomic (R := R) α) f).val.coeff p = 0 := by
   have hmod : f % 2 ^ α < 2 ^ α := Nat.mod_lt _ (by positivity)
   rw [Xpow, mk_monomial_fold]
   rcases Nat.even_or_odd (f / 2 ^ α) with he | ho
@@ -444,10 +444,10 @@ the `(p+d-e)`-th coefficient (one wrap past `X^d = -1`, `p < e`). This is the on
 needs the ring's multiplication; everything downstream is coefficient bookkeeping. -/
 theorem Xpow_mul_coeff (α e : ℕ) (he : e < 2 ^ α) (x : Rq (powTwoCyclotomic (R := R) α))
     {p : ℕ} (hp : p < 2 ^ α) :
-    (x * Xpow (powTwoCyclotomic α) e).1.coeff p
-      = if e ≤ p then x.1.coeff (p - e) else - x.1.coeff (p + 2 ^ α - e) := by
+    (x * Xpow (powTwoCyclotomic α) e).val.coeff p
+      = if e ≤ p then x.val.coeff (p - e) else - x.val.coeff (p + 2 ^ α - e) := by
   have hexp : x = ∑ k ∈ Finset.range (2 ^ α),
-      Rq.mk (powTwoCyclotomic α) (CompPoly.CPolynomial.monomial k (x.1.coeff k)) := by
+      Rq.mk (powTwoCyclotomic α) (CompPoly.CPolynomial.monomial k (x.val.coeff k)) := by
     conv_lhs => rw [← galoisAut_one_eq α x]
     rw [galoisAut_eq_sum]
     simp only [_root_.mul_one, powTwoCyclotomic_natDegree]
@@ -498,7 +498,7 @@ theorem mul_conjExp_mod (α : ℕ) {e : ℕ} (he0 : 0 < e) (he : e < 2 ^ α) :
 `(σ_{-1}(X^e)).coeff p = 0` (its only coefficient sits at `d - e > d/2`). -/
 theorem conjAut_Xpow_coeff_low (α : ℕ) {e p : ℕ} (he0 : 0 < e)
     (he : e < 2 ^ (α - 1)) (hp : p < 2 ^ (α - 1)) :
-    (conjAut α (Xpow (powTwoCyclotomic (R := R) α) e)).1.coeff p = 0 := by
+    (conjAut α (Xpow (powTwoCyclotomic (R := R) α) e)).val.coeff p = 0 := by
   rcases Nat.eq_zero_or_pos α with rfl | hα
   · simp at he
     omega
@@ -527,7 +527,7 @@ position `(d/2k)·s`. The two basis exponents of `v_j` are `(d/2k)·j` (degree `
 conjugate (degree `> d/2`); only the former can equal `(d/2k)·s < d/2`, except at `j=0` where the
 conjugate coincides (giving the doubling). -/
 theorem vElt_coeff (α κ : ℕ) (hκ : κ + 1 ≤ α) (j s : Fin (2 ^ κ)) :
-    (vElt α κ j).val.1.coeff (2 ^ (α - κ - 1) * (s : ℕ))
+    (vElt α κ j).val.val.coeff (2 ^ (α - κ - 1) * (s : ℕ))
       = if s = j then (if (j : ℕ) = 0 then (2 : R) else 1) else 0 := by
   have hα : 1 ≤ α := by omega
   have hhalf : (2 : ℕ) ^ (α - 1) = 2 ^ (α - κ - 1) * 2 ^ κ := by rw [← pow_add]; congr 1; omega
@@ -569,7 +569,7 @@ otherwise `+1` at `p = (d/2k)·j`, `-1` at the complementary position `p = d - (
 elsewhere. This extends `vElt_coeff` (which only covers the positions `(d/2k)·s`) to all positions,
 pinning down the *support* of `v_j` — at most two nonzero coefficients. -/
 theorem vElt_coeff_full (α κ : ℕ) (hκ : κ + 1 ≤ α) (j : Fin (2 ^ κ)) {p : ℕ} :
-    (vElt α κ j).val.1.coeff p
+    (vElt α κ j).val.val.coeff p
       = if (j : ℕ) = 0 then (if p = 0 then (2 : R) else 0)
         else if p = 2 ^ (α - κ - 1) * (j : ℕ) then 1
              else if p = 2 ^ α - 2 ^ (α - κ - 1) * (j : ℕ) then -1 else 0 := by

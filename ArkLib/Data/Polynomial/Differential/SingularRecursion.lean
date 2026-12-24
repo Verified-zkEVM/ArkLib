@@ -125,17 +125,17 @@ polynomial. -/
 def SingularBoundedSolution.toSeparantSolution {Q : DifferentialPolynomial F d}
     {s : Fin (d + 1)} {D : ℕ} (P : SingularBoundedSolution Q s D) :
     BoundedSolution (separant Q s) D :=
-  ⟨P.1.1, P.2⟩
+  ⟨P.val.val, P.property⟩
 
 /-- The underlying bounded solution of a singular solution. -/
 def SingularBoundedSolution.toBoundedSolution {Q : DifferentialPolynomial F d}
     {s : Fin (d + 1)} {D : ℕ} (P : SingularBoundedSolution Q s D) : BoundedSolution Q D :=
-  P.1
+  P.val
 
 /-- The underlying bounded solution of a regular-branch solution. -/
 def RegularBranchBoundedSolution.toBoundedSolution {Q : DifferentialPolynomial F d}
     {s : Fin (d + 1)} {D : ℕ} (P : RegularBranchBoundedSolution Q s D) : BoundedSolution Q D :=
-  P.1
+  P.val
 
 /-- Sort a bounded solution by whether it also solves the separant equation. -/
 def boundedSolutionBranch (Q : DifferentialPolynomial F d) (s : Fin (d + 1)) (D : ℕ)
@@ -159,10 +159,10 @@ the Hasse jet of `P` at `center` is regular for `Q` in `Y_s`. -/
 theorem RegularBranchBoundedSolution.isRegularJet_of_eval_ne_zero
     {Q : DifferentialPolynomial F d} {s : Fin (d + 1)} {D : ℕ}
     (P : RegularBranchBoundedSolution Q s D) (center : F)
-    (hcenter : (differentialSpecialization (separant Q s) P.1.polynomial).eval center ≠ 0) :
-    IsRegularJet Q s center (polynomialJet center P.1.polynomial) := by
+    (hcenter : (differentialSpecialization (separant Q s) P.val.polynomial).eval center ≠ 0) :
+    IsRegularJet Q s center (polynomialJet center P.val.polynomial) := by
   constructor
-  · rw [← eval_differentialSpecialization, P.1.equation, eval_zero]
+  · rw [← eval_differentialSpecialization, P.val.equation, eval_zero]
   · rwa [← eval_differentialSpecialization]
 
 /-! ### Equations with no active jet -/

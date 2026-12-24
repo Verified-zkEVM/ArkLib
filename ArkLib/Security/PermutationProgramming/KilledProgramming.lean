@@ -88,7 +88,7 @@ omit [Fintype α] [DecidableEq α] [SampleableType α] in
 theorem Tables.original_compatible (t : Tables α)
     (hc : Nonempty (Extensions t.combined)) : Nonempty (Extensions t.original) := by
   obtain ⟨p⟩ := hc
-  exact ⟨⟨p.1, fun e he => p.2 e (List.mem_append_left _ he)⟩⟩
+  exact ⟨⟨p.val, fun e he => p.property e (List.mem_append_left _ he)⟩⟩
 
 /-- Real normal-query transition, including the updated original table. Incompatible states
 are assigned zero mass; they are unreachable from compatible states. -/
@@ -341,7 +341,7 @@ omit [Fintype α] [DecidableEq α] [SampleableType α] in
 theorem good_of_recordNormal (t : Tables α) (q : (permutationOracle α).Domain)
     (a : (permutationOracle α).Range q) (h : Good (t.recordNormal q a)) : Good t := by
   obtain ⟨⟨p⟩, hf⟩ := h
-  refine ⟨⟨⟨p.1, fun e he => p.2 e (List.mem_append_left _ he)⟩⟩, ?_⟩
+  refine ⟨⟨⟨p.val, fun e he => p.property e (List.mem_append_left _ he)⟩⟩, ?_⟩
   exact (fresh_program_record_normal_iff t.original t.programmed _).mp hf |>.1
 
 omit [Fintype α] [DecidableEq α] [SampleableType α] in

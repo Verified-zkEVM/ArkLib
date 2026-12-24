@@ -88,7 +88,7 @@ theorem fixedBasisMap_injective (α κ : ℕ) (h2 : (2 : ZMod q) ≠ 0) (hκ : �
       = if s = j then w else 0 := by
     intro j
     rw [hD]
-    change (vElt (R := ZMod q) α κ j).val.1.coeff (2 ^ (α - κ - 1) * (s : ℕ))
+    change (vElt (R := ZMod q) α κ j).val.val.coeff (2 ^ (α - κ - 1) * (s : ℕ))
       = if s = j then w else 0
     rw [vElt_coeff α κ hκ]
     by_cases hsj : s = j <;> simp [hsj, hw_def]
@@ -134,7 +134,7 @@ whose elements is supported — by `vElt_coeff_full` — on the two multiples `(
 theorem fixedSubring_coeff_eq_zero (α κ : ℕ) (h2 : (2 : ZMod q) ≠ 0) (hk : 2 * 2 ^ κ ∣ 2 ^ α)
     (x : fixedSubring (R := ZMod q) α (2 ^ κ)) {p : ℕ}
     (hdvd : ¬ (2 ^ (α - κ - 1) ∣ p)) :
-    (x : Rq (powTwoCyclotomic (R := ZMod q) α)).1.coeff p = 0 := by
+    (x : Rq (powTwoCyclotomic (R := ZMod q) α)).val.coeff p = 0 := by
   have hκ : κ + 1 ≤ α := succ_le_of_two_mul_two_pow_dvd hk
   have hbij : Function.Bijective (fixedBasisMap q α κ) := by
     rw [Fintype.bijective_iff_injective_and_card]
@@ -148,7 +148,7 @@ theorem fixedSubring_coeff_eq_zero (α κ : ℕ) (h2 : (2 : ZMod q) ≠ 0) (hk :
   rw [← hc, fixedBasisMap, map_sum]
   refine Finset.sum_eq_zero (fun s _ => ?_)
   rw [map_nsmul]
-  change (c s).val • (vElt α κ s).val.1.coeff p = _
+  change (c s).val • (vElt α κ s).val.val.coeff p = _
   rw [vElt_coeff_full α κ hκ s]
   have hdvd2 : 2 ^ (α - κ - 1) ∣ 2 ^ α := pow_dvd_pow 2 (by omega)
   have hz : (if (s : ℕ) = 0 then (if p = 0 then (2 : ZMod q) else 0)

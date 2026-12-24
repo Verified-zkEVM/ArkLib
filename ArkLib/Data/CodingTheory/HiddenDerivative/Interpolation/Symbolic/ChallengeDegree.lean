@@ -112,7 +112,7 @@ theorem unscaledLocalSubstitution_mem_restrictJointDegree {center received : R[X
     (hjet : ∀ j : Fin d, u (localY j) ≤ v (some j.succ)) {B : ℕ}
     {Q : DifferentialPolynomial R[X] d} (hQ : Q ∈ restrictJointDegree (R := R) v B) :
     unscaledLocalSubstitution d center received Q ∈ restrictJointDegree (R := R) u B :=
-  bind₁_mem_restrictJointDegree
+  aeval_mem_restrictJointDegree
     (unscaledLocalImage_mem_restrictJointDegree hcenter hX hreceived hE hcorr hjet) hQ
 
 /-- The low-contact projection keeps some coefficients and zeroes the others, so it preserves

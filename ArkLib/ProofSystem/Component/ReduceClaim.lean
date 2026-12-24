@@ -178,7 +178,7 @@ theorem verifier_rbrKnowledgeSoundness (hRel : ∀ stmtIn witOut,
     (verifier oSpec mapStmt).rbrKnowledgeSoundness init impl relIn relOut 0 := by
   refine ⟨_, _, knowledgeStateFunction relIn relOut hRel, ?_⟩
   simp only [ProtocolSpec.ChallengeIdx]
-  exact fun _ i => Fin.elim0 i.1
+  exact fun _ i => Fin.elim0 i.val
 
 /-- The `ReduceClaim` verifier is pure: it deterministically returns `mapStmt stmt`. This discharges
 the deterministic-left hypothesis of the CWSS binary append. -/

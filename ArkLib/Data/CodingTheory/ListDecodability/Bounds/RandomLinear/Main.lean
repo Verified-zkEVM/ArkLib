@@ -210,12 +210,12 @@ theorem random_linear_contains_list (q : ℕ) (hq : 2 ≤ q) (δ : ℝ) (hδ0 : 
       Code.Lambda ((pcCode m H : Submodule F (ι → F)) : Set (ι → F)) δ < ((L : ℕ) : ℕ∞)} ≤
       Nat.card {H : Fin m → Module.Dual F (ι → F) //
         ∀ M ∈ rowOrbit M₀, ¬ ∀ i, Function.swap M i ∈ pcCode m H} := by
-    refine Nat.card_le_card_of_injective (fun H => ⟨H.1, ?_⟩) ?_
+    refine Nat.card_le_card_of_injective (fun H => ⟨H.val, ?_⟩) ?_
     · intro M hM hall
       obtain ⟨z', hz'⟩ := exists_center_of_mem_rowOrbit hM _ z hz
-      have := lambda_ge_of_contains δ hδ0.le (pcCode m H.1) M
+      have := lambda_ge_of_contains δ hδ0.le (pcCode m H.val) M
         (linearIndependent_cols_of_mem_rowOrbit hM hli) hall z' hz'
-      exact absurd (lt_of_le_of_lt this H.2) (lt_irrefl _)
+      exact absurd (lt_of_le_of_lt this H.property) (lt_irrefl _)
     · intro a b hab
       have := congrArg Subtype.val hab
       exact Subtype.ext this

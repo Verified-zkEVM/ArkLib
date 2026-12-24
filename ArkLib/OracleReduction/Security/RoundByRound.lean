@@ -173,11 +173,11 @@ def rbrExtractionFailureEvent {WitMid : Fin (n + 1) → Type}
     (kSF : (m : Fin (n + 1)) → StmtIn → Transcript m pSpec → WitMid m → Prop)
     (extractor : Extractor.RoundByRound oSpec StmtIn WitIn WitOut pSpec WitMid)
     (i : pSpec.ChallengeIdx) (stmtIn : StmtIn)
-    (transcript : Transcript i.1.castSucc pSpec) (challenge : pSpec.Challenge i) : Prop :=
-  ∃ witMid : WitMid i.1.succ,
-    ¬ kSF i.1.castSucc stmtIn transcript
-      (extractor.extractMid i.1 stmtIn (transcript.concat challenge) witMid) ∧
-    kSF i.1.succ stmtIn (transcript.concat challenge) witMid
+    (transcript : Transcript i.val.castSucc pSpec) (challenge : pSpec.Challenge i) : Prop :=
+  ∃ witMid : WitMid i.val.succ,
+    ¬ kSF i.val.castSucc stmtIn transcript
+      (extractor.extractMid i.val stmtIn (transcript.concat challenge) witMid) ∧
+    kSF i.val.succ stmtIn (transcript.concat challenge) witMid
 
 namespace Verifier
 
@@ -365,14 +365,14 @@ theorem StateFunction.toKnowledgeStateFunctionOfRel_failure [Nonempty WitIn]
     {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)}
     {verifier : Verifier oSpec StmtIn StmtOut pSpec}
     (S : verifier.StateFunction init impl relIn.language relOut.language)
-    (i : pSpec.ChallengeIdx) (stmt : StmtIn) (tr : Transcript i.1.castSucc pSpec)
+    (i : pSpec.ChallengeIdx) (stmt : StmtIn) (tr : Transcript i.val.castSucc pSpec)
     (challenge : pSpec.Challenge i)
     (h : rbrExtractionFailureEvent (oSpec := oSpec) (WitOut := WitOut)
       (S.toKnowledgeStateFunctionOfRel init impl).toFun
       (Extractor.RoundByRound.ofRelation relIn)
       i stmt tr challenge) :
-    stmt ∉ relIn.language ∧ ¬ S.toFun i.1.castSucc stmt tr ∧
-      S.toFun i.1.succ stmt (tr.concat challenge) := by
+    stmt ∉ relIn.language ∧ ¬ S.toFun i.val.castSucc stmt tr ∧
+      S.toFun i.val.succ stmt (tr.concat challenge) := by
   classical
   obtain ⟨w, hprev, hnext⟩ := h
   simp only [toKnowledgeStateFunctionOfRel,
@@ -387,7 +387,7 @@ theorem StateFunction.toKnowledgeStateFunctionOfRel_failure [Nonempty WitIn]
   have hlang : stmt ∉ relIn.language := fun h => hnex ((Set.mem_language_iff _ _).1 h)
   refine ⟨hlang, ?_, hnext.resolve_right hnex⟩
   intro hstate
-  by_cases hz : i.1.castSucc = 0
+  by_cases hz : i.val.castSucc = 0
   · have hzero : ∀ (k : Fin (n + 1)) (tr : Transcript k pSpec),
         k = 0 → S.toFun k stmt tr → stmt ∈ relIn.language := by
       intro k tr hk
@@ -467,10 +467,10 @@ def rbrSoundness (langIn : Set StmtIn) (langOut : Set StmtOut)
   ∃ stateFunction : verifier.StateFunction init impl langIn langOut,
   ∀ stmtIn ∉ langIn,
   ∀ i : pSpec.ChallengeIdx,
-  ∀ transcript : Transcript i.1.castSucc pSpec,
+  ∀ transcript : Transcript i.val.castSucc pSpec,
     Pr{let challenge ← $ᵗ (pSpec.Challenge i)}[
-      ¬ stateFunction i.1.castSucc stmtIn transcript ∧
-        stateFunction i.1.succ stmtIn (transcript.concat challenge)] ≤ rbrSoundnessError i
+      ¬ stateFunction i.val.castSucc stmtIn transcript ∧
+        stateFunction i.val.succ stmtIn (transcript.concat challenge)] ≤ rbrSoundnessError i
 
 /-- **Round-by-round knowledge soundness** with respect to input relation `relIn`, output relation
 `relOut`, and error `rbrKnowledgeError`: there are an intermediate-witness family, a round-by-round
@@ -493,12 +493,12 @@ def rbrKnowledgeSoundness (relIn : Set (StmtIn × WitIn))
   ∃ kSF : verifier.KnowledgeStateFunction init impl relIn relOut extractor,
   ∀ stmtIn : StmtIn,
   ∀ i : pSpec.ChallengeIdx,
-  ∀ transcript : Transcript i.1.castSucc pSpec,
+  ∀ transcript : Transcript i.val.castSucc pSpec,
     Pr{let challenge ← $ᵗ (pSpec.Challenge i)}[
       ∃ witMid,
-        ¬ kSF i.1.castSucc stmtIn transcript
-          (extractor.extractMid i.1 stmtIn (transcript.concat challenge) witMid) ∧
-          kSF i.1.succ stmtIn (transcript.concat challenge) witMid] ≤ rbrKnowledgeError i
+        ¬ kSF i.val.castSucc stmtIn transcript
+          (extractor.extractMid i.val stmtIn (transcript.concat challenge) witMid) ∧
+          kSF i.val.succ stmtIn (transcript.concat challenge) witMid] ≤ rbrKnowledgeError i
 
 /-- `rbrKnowledgeSoundness` for one exact intermediate-witness family, extractor, and
 knowledge state function. Unlike `rbrKnowledgeSoundness`, these objects remain visible in the
@@ -515,12 +515,12 @@ def rbrKnowledgeSoundnessWith
     (rbrKnowledgeError : pSpec.ChallengeIdx → ℝ≥0) : Prop :=
   ∀ stmtIn : StmtIn,
   ∀ i : pSpec.ChallengeIdx,
-  ∀ transcript : Transcript i.1.castSucc pSpec,
+  ∀ transcript : Transcript i.val.castSucc pSpec,
     Pr{let challenge ← $ᵗ (pSpec.Challenge i)}[
       ∃ witMid,
-        ¬ kSF i.1.castSucc stmtIn transcript
-          (extractor.extractMid i.1 stmtIn (transcript.concat challenge) witMid) ∧
-          kSF i.1.succ stmtIn (transcript.concat challenge) witMid] ≤ rbrKnowledgeError i
+        ¬ kSF i.val.castSucc stmtIn transcript
+          (extractor.extractMid i.val stmtIn (transcript.concat challenge) witMid) ∧
+          kSF i.val.succ stmtIn (transcript.concat challenge) witMid] ≤ rbrKnowledgeError i
 
 /-- The existential round-by-round knowledge contract is exactly existence of the corresponding
 extractor-specific contract. -/
@@ -719,7 +719,7 @@ lemma Verifier.id_rbrSoundness {lang : Set Statement} :
     (Verifier.id : Verifier oSpec Statement _ _).rbrSoundness init impl lang lang 0 := by
   refine ⟨Verifier.StateFunction.id init impl, ?_⟩
   intro _ _ i
-  exact Fin.elim0 i.1
+  exact Fin.elim0 i.val
 
 /-- The round-by-round extractor for the identity / trivial verifier, which just returns the
   input witness. -/
@@ -761,7 +761,7 @@ lemma Verifier.id_rbrKnowledgeSoundness {rel : Set (Statement × Witness)} :
       init impl rel rel 0 := by
   refine ⟨_, _, Verifier.KnowledgeStateFunction.id init impl, ?_⟩
   intro stmtIn i
-  exact Fin.elim0 i.1
+  exact Fin.elim0 i.val
 
 /-- The identity / trivial oracle verifier is perfectly round-by-round knowledge sound. -/
 @[simp]

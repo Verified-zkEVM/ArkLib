@@ -719,7 +719,7 @@ noncomputable def witnessCandidateSet [Fintype F] (k r D e : ℕ) (ωs : Fin n �
   match computeGsWitness (n := n) k D r ωs f with
   | Option.some w =>
     (polynomialsDegreeLt F k).filter fun p ↦
-      isQRootRaw k D w.1 (polyToRaw p k) && decide (Δ₀(f, p.eval ∘ ωs) ≤ e)
+      isQRootRaw k D w.val (polyToRaw p k) && decide (Δ₀(f, p.eval ∘ ωs) ≤ e)
   | Option.none => ∅
 
 /-- Every element of `witnessCandidateSet` has degree `< k` and distance `≤ e`. -/
@@ -760,7 +760,7 @@ private lemma witness_candidate_set_witness_vanishes [Fintype F] {k r D e : ℕ}
       rw [Finset.mem_filter] at hp
       obtain ⟨_, hcond⟩ := hp
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
-      exact ⟨w.1, w.2, hcond.1, fun i ↦ isWitnessC_imp_eval_zero_at_points hr w.2 i⟩
+      exact ⟨w.val, w.property, hcond.1, fun i ↦ isWitnessC_imp_eval_zero_at_points hr w.property i⟩
 
 /--
 Noncomputable candidate specification inspired by Guruswami–Sudan.
@@ -901,7 +901,7 @@ lemma guruswami_sudan_for_proximity_gap_existence
   obtain ⟨w, _⟩ :=
     (hasWitnessC_eq_true_iff_exists_output (n := n) k
       (proximityGapDegreeBound (n := n) k m) m ωs f).1 hw
-  exact ⟨w.1, w.2⟩
+  exact ⟨w.val, w.property⟩
 
 /-- Strengthened existence: when the witness check passes and `m > 0`, the extracted
     witness additionally satisfies pointwise evaluation vanishing at every interpolation
@@ -1005,7 +1005,7 @@ theorem existence_of_numVars_gt_numConstraints (k n m D : ℕ) (ωs : Fin n ↪ 
   · -- ne_zero
     have h_inj : Function.Injective (coeffsToPoly (F := F) k D) := by
       have : Function.Injective (linearCombination F
-        (fun p : weightBoundIndices k D ↦ monomial (F := F) p.1.1 p.1.2)) :=
+        (fun p : weightBoundIndices k D ↦ monomial (F := F) p.val.1 p.val.2)) :=
         linearIndependent_monomials.comp _ (fun p q h ↦ by aesop)
       exact this.comp (LinearEquiv.injective _)
     exact fun h ↦ hc_ne <| h_inj <| by simpa using h
@@ -1025,7 +1025,7 @@ theorem existence_of_numVars_gt_numConstraints (k n m D : ℕ) (ωs : Fin n ↪ 
     apply rootMultiplicity_ge_of_shift_zero
     · have h_inj : Function.Injective (coeffsToPoly (F := F) k D) := by
         have : Function.Injective (linearCombination F
-          (fun p : weightBoundIndices k D ↦ monomial (F := F) p.1.1 p.1.2)) :=
+          (fun p : weightBoundIndices k D ↦ monomial (F := F) p.val.1 p.val.2)) :=
           linearIndependent_monomials.comp _ (fun p q h ↦ by aesop)
         exact this.comp (LinearEquiv.injective _)
       exact fun h ↦ hc_ne <| h_inj <| by simpa using h

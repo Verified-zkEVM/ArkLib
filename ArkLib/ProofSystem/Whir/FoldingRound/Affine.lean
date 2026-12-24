@@ -128,7 +128,7 @@ def MulX.Spec (X : MulX F c) (E : ProductEncoding F c ι) : Prop :=
 `w + 1` and drops the top entry, so it truncates a message that has no headroom. -/
 def MulX.monomial (F : Type u) [Field F] (c : ℕ) : MulX F c where
   mulX :=
-    { toFun := fun m w => if h : w.val = 0 then 0 else m ⟨w.val - 1, by have := w.2; omega⟩
+    { toFun := fun m w => if h : w.val = 0 then 0 else m ⟨w.val - 1, by have := w.isLt; omega⟩
       map_add' := fun m m' => by
         funext w
         simp only [Pi.add_apply]

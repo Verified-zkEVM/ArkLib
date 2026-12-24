@@ -58,13 +58,13 @@ computed by Horner's rule. -/
 instance instOracleInterface : OracleInterface (DegreeLT F d) where
   Query := F
   spec := F →ₒ F
-  answer p z := evalHorner z p.1
+  answer p z := evalHorner z p.val
 
 /-- The answer of a polynomial of degree less than `d` to the query `z` is the value at `z` of its
 Mathlib view. -/
 theorem answer_eq_eval [BEq F] [LawfulBEq F] (p : DegreeLT F d) (z : F) :
     OracleInterface.answer p z = (p.toPoly : F[X]).eval z := by
-  change evalHorner z p.1 = _
+  change evalHorner z p.val = _
   rw [eval_horner_eq_eval, eval_eq_eval_toPoly]
 
 end CompPoly.CPolynomial.DegreeLT

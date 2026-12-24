@@ -76,10 +76,10 @@ def canonChalLog (stmt : Statement) (m : pSpec.Messages) (j : Fin (n + 1))
       match hDir : pSpec.dir i with
       | .V_to_P =>
         ih (show pSpec.ChallengesUpTo i.castSucc from
-          ChallengesUpTo.take (k := i.succ) (Fin.last i.1).castSucc cs) ++
+          ChallengesUpTo.take (k := i.succ) (Fin.last i.val).castSucc cs) ++
           [canonChalEntry stmt m i hDir (ChallengesUpTo.last cs hDir)]
       | .P_to_V => ih (show pSpec.ChallengesUpTo i.castSucc from
-          ChallengesUpTo.take (k := i.succ) (Fin.last i.1).castSucc cs))
+          ChallengesUpTo.take (k := i.succ) (Fin.last i.val).castSucc cs))
     j cs
 
 /-- The canonical derivation log after appending a challenge round. -/
@@ -114,7 +114,7 @@ lemma canonChalLog_extend (stmt : Statement) (m : pSpec.Messages)
 /-- Logging a right-summand (challenge-oracle) query in the sum ambient records the
 `Sum.inr` entry. -/
 lemma withQueryLog_getChallengeSR_inr
-    (i : pSpec.ChallengeIdx) (input : Statement × pSpec.MessagesUpTo i.1.castSucc) :
+    (i : pSpec.ChallengeIdx) (input : Statement × pSpec.MessagesUpTo i.val.castSucc) :
     (getChallengeSR (oSpec := oSpec) i input).withQueryLog
       = getChallengeSR (oSpec := oSpec) i input >>= fun u =>
           pure (u, [⟨Sum.inr ⟨i, input⟩, u⟩]) := by
@@ -198,8 +198,8 @@ variable [DecidableEq Statement] [∀ i, DecidableEq (pSpec.Message i)]
 lemma lookup?_canonChalLog (stmt : Statement)
     (m : pSpec.Messages) (j : Fin (n + 1)) (cs : pSpec.ChallengesUpTo j)
     (r : pSpec.ChallengeIdx) :
-    (canonChalLog stmt m j cs).lookup? ⟨r, (stmt, m.take r.1.castSucc)⟩
-      = if h : r.1.1 < j.1 then some (ChallengesUpTo.getAt cs r h) else none := by
+    (canonChalLog stmt m j cs).lookup? ⟨r, (stmt, m.take r.val.castSucc)⟩
+      = if h : r.val.val < j.val then some (ChallengesUpTo.getAt cs r h) else none := by
   induction j using Fin.induction with
   | zero =>
     rw [show canonChalLog stmt m 0 cs = [] from rfl]
@@ -215,11 +215,11 @@ lemma lookup?_canonChalLog (stmt : Statement)
           = canonChalLog stmt m i.castSucc from rfl]
       rw [QueryLog.lookup?_append, ih]
       simp only [Fin.val_castSucc, Fin.val_succ]
-      by_cases hlt : r.1.1 < i.1
+      by_cases hlt : r.val.val < i.val
       · rw [dite_eq_left hlt, dite_eq_left (by omega)]
         rfl
       · rw [dite_eq_right hlt]
-        by_cases heq : r.1.1 = i.1
+        by_cases heq : r.val.val = i.val
         · -- the appended entry answers exactly the round-`i` key
           rcases r with ⟨r1, hr⟩
           obtain rfl : r1 = i := Fin.ext heq
@@ -235,7 +235,7 @@ lemma lookup?_canonChalLog (stmt : Statement)
           rw [QueryLog.lookup?_cons]
           rw [dite_eq_right (fun hkey => heq (by
             have := congrArg (fun d : (srVerifierMessageOracle Statement pSpec).Domain =>
-              d.1.1.1) hkey
+              d.1.val.val) hkey
             simpa only [canonChalEntry] using this.symm))]
           rfl
     · -- message round `i`: the log is unchanged, and `r ≠ i` since `r` is a challenge round
@@ -245,12 +245,12 @@ lemma lookup?_canonChalLog (stmt : Statement)
           = canonChalLog stmt m i.castSucc from rfl]
       rw [ih]
       simp only [Fin.val_castSucc, Fin.val_succ]
-      have hne : r.1.1 ≠ i.1 := by
+      have hne : r.val.val ≠ i.val := by
         intro hval
         obtain ⟨r1, hr⟩ := r
         obtain rfl : r1 = i := Fin.ext hval
         exact absurd (hr.symm.trans hDir) (by simp)
-      by_cases hlt : r.1.1 < i.1
+      by_cases hlt : r.val.val < i.val
       · rw [dite_eq_left hlt, dite_eq_left (by omega)]
         rfl
       · rw [dite_eq_right hlt, dite_eq_right (by omega)]
@@ -267,18 +267,18 @@ bound is established by this definition. -/
 def Messages.challengesOfLog (stmt : Statement) (m : pSpec.Messages)
     (log : QueryLog (srVerifierMessageOracle Statement pSpec)) :
     pSpec.Challenges :=
-  fun i => (log.lookup? ⟨i, (stmt, m.take i.1.castSucc)⟩).getD (default : pSpec.Challenge i)
+  fun i => (log.lookup? ⟨i, (stmt, m.take i.val.castSucc)⟩).getD (default : pSpec.Challenge i)
 
 /-- **Exactness of the reconstruction**: reading the challenges off the canonical derivation
 log recovers exactly the derived challenge tuple. -/
 lemma Messages.challengesOfLog_canonChalLog (stmt : Statement) (m : pSpec.Messages)
     (cs : pSpec.ChallengesUpTo ⟨n, Nat.lt_succ_self n⟩) :
     Messages.challengesOfLog stmt m (canonChalLog stmt m ⟨n, Nat.lt_succ_self n⟩ cs)
-      = (show pSpec.Challenges from fun r => cs ⟨⟨r.1.1, r.1.2⟩, r.2⟩) := by
+      = (show pSpec.Challenges from fun r => cs ⟨⟨r.val.val, r.val.isLt⟩, r.property⟩) := by
   funext r
   change ((canonChalLog stmt m _ cs).lookup? _).getD _ = _
   rw [lookup?_canonChalLog]
-  rw [dite_eq_left (by exact r.1.2)]
+  rw [dite_eq_left (by exact r.val.isLt)]
   unfold ChallengesUpTo.getAt
   rfl
 
@@ -288,13 +288,13 @@ lemma Messages.challengesOfLog_append_canonChalLog (stmt : Statement) (m : pSpec
     (cs : pSpec.ChallengesUpTo ⟨n, Nat.lt_succ_self n⟩)
     (earlier later : QueryLog (srVerifierMessageOracle Statement pSpec))
     (hEarlier : ∀ r : pSpec.ChallengeIdx,
-      earlier.lookup? ⟨r, (stmt, m.take r.1.castSucc)⟩ = none) :
+      earlier.lookup? ⟨r, (stmt, m.take r.val.castSucc)⟩ = none) :
     Messages.challengesOfLog stmt m
       (earlier ++ (canonChalLog stmt m ⟨n, Nat.lt_succ_self n⟩ cs ++ later))
-      = (show pSpec.Challenges from fun r => cs ⟨⟨r.1.1, r.1.2⟩, r.2⟩) := by
+      = (show pSpec.Challenges from fun r => cs ⟨⟨r.val.val, r.val.isLt⟩, r.property⟩) := by
   funext r
   simp only [Messages.challengesOfLog, QueryLog.lookup?_append, hEarlier r, lookup?_canonChalLog,
-    dite_eq_left r.1.2]
+    dite_eq_left r.val.isLt]
   rfl
 
 end Reconstruction
@@ -310,7 +310,7 @@ variable {ι : Type} {oSpec : OracleSpec ι} {StmtIn : Type}
 
 private theorem simulateQ_getChallengeSR {m : Type → Type} [Monad m] [LawfulMonad m]
     (impl : QueryImpl (oSpec + srVerifierMessageOracle StmtIn pSpec) m)
-    (i : pSpec.ChallengeIdx) (input : StmtIn × pSpec.MessagesUpTo i.1.castSucc) :
+    (i : pSpec.ChallengeIdx) (input : StmtIn × pSpec.MessagesUpTo i.val.castSucc) :
     simulateQ impl (getChallengeSR i input) = impl (.inr ⟨i, input⟩) :=
   simulateQ_spec_query _ _
 
@@ -404,7 +404,7 @@ lemma simulateQ_deriveTranscriptSR_of_table {μ : Type → Type} [Monad μ] [Law
   let tr := MessagesUpTo.transcriptOfTable (k := Fin.last n) messages stmt table
   have hm : tr.toMessagesUpTo = messages := by
     funext i
-    exact MessagesUpTo.transcriptOfTable_message _ _ _ i.1 i.2
+    exact MessagesUpTo.transcriptOfTable_message _ _ _ i.val i.property
   have replay := simulateQ_deriveTranscriptSRAux handler tr stmt state (j := Fin.last n)
   rw [hm] at replay
   apply replay

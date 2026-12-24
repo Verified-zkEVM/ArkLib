@@ -60,6 +60,137 @@ section Bucketing
 variable {ι : Type} [Fintype ι] [Nonempty ι] [DecidableEq ι]
 variable {F : Type} [Field F] [Fintype F] [SampleableType F] [DecidableEq F]
 
+omit [DecidableEq ι] [Field F] [Fintype F] [SampleableType F] in
+/-- If `v` is at relative distance at least `δ` from `u`, then a set of at least `(1 - δ) * |ι|`
+coordinates on which `u` and `v` agree is the set of all such coordinates. -/
+private lemma eq_filter_agree_of_le_relHammingDist {u v : ι → F} {S : Finset ι} {δ : ℝ≥0}
+    (hS : (S.card : ℝ≥0) ≥ (1 - δ) * Fintype.card ι)
+    (hSsub : S ⊆ Finset.filter (fun c => v c = u c) Finset.univ)
+    (hfar : (δᵣ(u, v) : ℝ≥0) ≥ δ) :
+    S = Finset.filter (fun c => v c = u c) Finset.univ := by
+  have hfilter_card : (Finset.filter (fun c => v c = u c) Finset.univ).card =
+      Fintype.card ι - hammingDist u v := by
+    have h_compl := Finset.card_filter_add_card_filter_not
+      (s := Finset.univ) (p := fun c => v c = u c)
+    simp only [Finset.card_univ] at h_compl
+    have : (Finset.filter (fun c => ¬v c = u c) Finset.univ).card = hammingDist u v := by
+      unfold hammingDist
+      congr with c
+      exact not_congr eq_comm
+    omega
+  refine Finset.eq_of_subset_of_card_le hSsub ?_
+  rw [hfilter_card]
+  have h_ham_le : hammingDist u v ≤ Fintype.card ι := hammingDist_le_card_fintype
+  -- Both bounds are compared in `ℝ`, where subtraction is not truncated.
+  suffices h : (Fintype.card ι - hammingDist u v : ℤ) ≤ S.card by omega
+  suffices h_real :
+      (Fintype.card ι : ℝ) - (hammingDist u v : ℝ) ≤ (S.card : ℝ) by
+    exact_mod_cast h_real
+  have hn_pos : (0 : ℝ) < Fintype.card ι := by exact_mod_cast Fintype.card_pos
+  have h_ham_real : (δ : ℝ) * (Fintype.card ι : ℝ) ≤ (hammingDist u v : ℝ) := by
+    have h_ge : (δ : ℝ) ≤ (hammingDist u v : ℝ) / (Fintype.card ι : ℝ) := by
+      calc (δ : ℝ)
+          ≤ ((δᵣ(u, v) : ℝ≥0) : ℝ) := by exact_mod_cast hfar.le
+        _ = ((hammingDist u v / Fintype.card ι : ℚ≥0) : ℝ) := by rfl
+        _ = (hammingDist u v : ℝ) / (Fintype.card ι : ℝ) := by
+            push_cast; norm_cast
+    exact (le_div_iff₀ hn_pos).1 h_ge
+  have h_sx_real := real_card_ge_of_nnreal hS
+  linarith only [h_sx_real, h_ham_real]
+
+omit [Nonempty ι] [DecidableEq ι] [SampleableType F] in
+/-- If `u₀`, but not every point of `u₀ + span dirs`, agrees on `D'` with a codeword of `V`, then
+the points that do form an affine space whose direction is strictly smaller than `span dirs`. -/
+private lemma exists_affineFinset_mem_iff_exists_agree
+    {k : ℕ} (V : Submodule F (ι → F)) {u₀ v₀ : ι → F} (dirs : Fin k → ι → F) (D' : Finset ι)
+    (hv₀_mem : v₀ ∈ V) (hv₀_agree : ∀ c ∈ D', v₀ c = u₀ c)
+    (h_ne : ∃ x ∈ affineFinset u₀ dirs, ¬∃ w ∈ V, ∀ c ∈ D', w c = x c) :
+    ∃ (m : ℕ) (dirs' : Fin m → ι → F),
+      (∀ x, x ∈ affineFinset u₀ dirs' ↔
+        x ∈ affineFinset u₀ dirs ∧ ∃ w ∈ V, ∀ c ∈ D', w c = x c) ∧
+      (Submodule.span F (Finset.univ.image dirs' : Set (ι → F)) :
+        Submodule F (ι → F)) <
+      Submodule.span F (Finset.univ.image dirs : Set (ι → F)) := by
+  classical
+  let π : (ι → F) →ₗ[F] (↑D' → F) := {
+    toFun := fun f i => f i.val
+    map_add' := fun _ _ => funext fun _ => rfl
+    map_smul' := fun _ _ => funext fun _ => rfl
+  }
+  let span_dirs := Submodule.span F (Finset.univ.image dirs : Set (ι → F))
+  let W := span_dirs ⊓ Submodule.comap π (Submodule.map π V)
+  -- Extract basis of W, produce dirs'
+  let m := Module.finrank F ↥W
+  let bW := Module.finBasis F ↥W
+  let dirs' : Fin m → ι → F := fun i => ((bW i : ↥W) : ι → F)
+  -- span(dirs') = W: basis of W spans W via subtype inclusion
+  have h_span_eq : Submodule.span F (Finset.univ.image dirs' : Set (ι → F)) = W := by
+    apply le_antisymm
+    · apply Submodule.span_le.mpr
+      intro x hx
+      obtain ⟨i, _, rfl⟩ := Finset.mem_image.mp hx
+      exact (bW i).property
+    · intro x hx
+      have h := bW.sum_repr ⟨x, hx⟩
+      apply_fun Subtype.val at h
+      simp only [AddSubmonoidClass.coe_finsetSum, SetLike.val_smul] at h
+      rw [← h]
+      exact Submodule.sum_mem _ fun i _ =>
+        Submodule.smul_mem _ _ (Submodule.subset_span
+          (Finset.mem_image.mpr ⟨i, Finset.mem_univ _, rfl⟩))
+  have h_eq : ∀ x, x ∈ affineFinset u₀ dirs' ↔
+      x ∈ affineFinset u₀ dirs ∧ ∃ w ∈ V, ∀ c ∈ D', w c = x c := by
+    intro x
+    simp only [affineFinset, h_span_eq, Finset.mem_image, Set.mem_toFinset]
+    constructor
+    · rintro ⟨d, ⟨hd_span, hd_comap⟩, rfl⟩
+      refine ⟨⟨d, hd_span, rfl⟩, ?_⟩
+      have hd_comap' : π d ∈ Submodule.map π V := hd_comap
+      rw [Submodule.mem_map] at hd_comap'
+      obtain ⟨w', hw', hπeq⟩ := hd_comap'
+      refine ⟨w' + v₀, V.add_mem hw' hv₀_mem, ?_⟩
+      intro c hc
+      have h1 : w' c = d c := congr_fun hπeq ⟨c, hc⟩
+      simp only [Pi.add_apply]
+      rw [h1, hv₀_agree c hc, add_comm]
+    · rintro ⟨⟨d, hd, rfl⟩, w, hw, hD⟩
+      refine ⟨d, ⟨hd, ?_⟩, rfl⟩
+      change π d ∈ Submodule.map π V
+      rw [Submodule.mem_map]
+      refine ⟨w - v₀, V.sub_mem hw hv₀_mem, ?_⟩
+      ext ⟨c, hc⟩
+      simp only [π, LinearMap.coe_mk, AddHom.coe_mk, Pi.sub_apply]
+      rw [hD c hc, hv₀_agree c hc]
+      simp
+  -- W < span_dirs, since some point of `u₀ + span dirs` is left out
+  have hW_lt : W < span_dirs := by
+    rw [lt_iff_le_and_ne]
+    refine ⟨inf_le_left, fun h_eq_W => ?_⟩
+    obtain ⟨x, hx, hx_agree⟩ := h_ne
+    refine hx_agree ((h_eq x).1 ?_).2
+    have h_sub_eq := h_span_eq.trans h_eq_W
+    simpa only [affineFinset, h_sub_eq] using hx
+  exact ⟨m, dirs', h_eq, h_span_eq ▸ hW_lt⟩
+
+omit [Nonempty ι] [DecidableEq ι] [SampleableType F] in
+/-- If `u₀` and more than `|F| ^ (dim (span dirs) - 1)` points of `u₀ + span dirs` each agree on
+`D'` with some codeword of `V`, then every point of `u₀ + span dirs` does. -/
+private lemma exists_agree_of_pow_lt_card
+    {k : ℕ} (V : Submodule F (ι → F)) {u₀ v₀ : ι → F} (dirs : Fin k → ι → F) (D' : Finset ι)
+    (hv₀_mem : v₀ ∈ V) (hv₀_agree : ∀ c ∈ D', v₀ c = u₀ c) {B : Finset (ι → F)}
+    (hB : ∀ x ∈ B, x ∈ affineFinset u₀ dirs ∧ ∃ w ∈ V, ∀ c ∈ D', w c = x c)
+    (hB_card : Fintype.card F ^ (Module.finrank F
+      ↥(Submodule.span F (Finset.univ.image dirs : Set (ι → F))) - 1) < B.card) :
+    ∀ x ∈ affineFinset u₀ dirs, ∃ w ∈ V, ∀ c ∈ D', w c = x c := by
+  by_contra! h_ne
+  obtain ⟨m, dirs', h_mem, h_proper⟩ := exists_affineFinset_mem_iff_exists_agree V dirs D'
+    hv₀_mem hv₀_agree (by push Not; exact h_ne)
+  have h_le := proper_affine_sub_card_le dirs (affineFinset u₀ dirs')
+    ⟨m, u₀, dirs', rfl, h_proper⟩
+  have h_sub := Finset.card_le_card (fun x hx => (h_mem x).2 (hB x hx) :
+    B ⊆ affineFinset u₀ dirs')
+  omega
+
 omit [DecidableEq ι] [SampleableType F] in
 /-- BCIKS20 §6.3 bucketing: given an affine subspace U whose elements are all δ-close
 to a linear code V, there exist a codeword v₀ and agreement set D' of size ≥ (1-δ)|ι|
@@ -113,44 +244,14 @@ theorem bucket_exists_common_codeword
     intro x hx
     exact (hv_x x hx 0).2
   -- Step B: Bucket U by pickCW, pigeonhole for dominant bucket.
-  -- h_list_bound needs δᵣ(u₀, v) ≤ δ. This is relHammingDist (ℚ≥0) vs δ (ℝ≥0).
-  -- Agreement on ≥ (1-δ)|ι| coords ⟹ disagreement on ≤ δ|ι| coords ⟹ relHammingDist ≤ δ.
+  -- Agreement with u₀ on ≥ (1-δ)|ι| coordinates bounds the distance, as h_list_bound needs.
   have h_cw_close : ∀ x (hx : x ∈ U_fin), δᵣ(u₀, pickCW x hx) ≤ δ := by
     intro x hx
-    have h_agree := h_cw_agree x hx
-    have h_agree_size := hS_x x hx
-    -- hammingDist ≤ |ι| - |S_x|
-    have h_filter_card : (S_x x hx).card ≤
-        (Finset.filter (fun c => u₀ c = pickCW x hx c) Finset.univ).card := by
-      apply Finset.card_le_card; intro c hc
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at h_agree hc ⊢
-      exact (Finset.mem_filter.mp (h_agree hc)).2.symm
-    have h_compl : (Finset.filter (fun c => ¬u₀ c = pickCW x hx c) Finset.univ).card =
-        Fintype.card ι - (Finset.filter (fun c => u₀ c = pickCW x hx c) Finset.univ).card := by
-      have := Finset.card_filter_add_card_filter_not
-          (s := Finset.univ) (p := fun c => u₀ c = pickCW x hx c)
-      simp only [Finset.card_univ] at this
-      omega
-    have h_ham : hammingDist u₀ (pickCW x hx) ≤ Fintype.card ι - (S_x x hx).card := by
-      simp only [hammingDist]; rw [h_compl]; omega
-    have h_sx_le : (S_x x hx).card ≤ Fintype.card ι := Finset.card_le_univ _
-    -- Work in ℝ to avoid NNReal subtraction issues.
-    -- Goal: δᵣ(u₀, pickCW x hx) ≤ δ, i.e., relHammingDist ≤ δ
-    -- relHammingDist = ham / |ι|. Suffices ham ≤ δ * |ι|.
-    -- Lift to ℝ via NNReal.coe_le_coe and work there.
-    suffices h : (hammingDist u₀ (pickCW x hx) : ℝ) ≤ (δ : ℝ) * (Fintype.card ι : ℝ) by
-      unfold relHammingDist
-      -- Goal: ↑(↑ham / ↑|ι| : ℚ≥0) ≤ δ in ℝ≥0
-      -- Convert via NNReal.coe_le_coe and ℝ
-      apply NNReal.coe_le_coe.mp
-      push_cast
-      have hn : (0 : ℝ) < Fintype.card ι := by exact_mod_cast Fintype.card_pos
-      exact (div_le_iff₀ hn).mpr h
-    calc (hammingDist u₀ (pickCW x hx) : ℝ)
-        ≤ (Fintype.card ι : ℝ) - ((S_x x hx).card : ℝ) := by exact_mod_cast h_ham
-      _ ≤ (δ : ℝ) * (Fintype.card ι : ℝ) := by
-          have h2 := real_card_ge_of_nnreal h_agree_size
-          linarith only [h2]
+    have h_agree : ∀ c ∈ S_x x hx, u₀ c = pickCW x hx c := fun c hc =>
+      (Finset.mem_filter.mp (h_cw_agree x hx hc)).2.symm
+    exact (Code.relCloseToWord_iff_exists_agreementCols u₀ (pickCW x hx) δ).2
+      ⟨S_x x hx, (Code.relDist_floor_bound_iff_complement_bound _ _ δ).2 (hS_x x hx),
+        fun c => ⟨h_agree c, fun hne hc => hne (h_agree c hc)⟩⟩
   have h_cw_bound : closeWords.card < Fintype.card F := by
     apply h_list_bound u₀
     intro v hv
@@ -238,182 +339,33 @@ theorem bucket_exists_common_codeword
     simp only [Finset.mem_filter, Finset.mem_univ, true_and]
     have := Finset.mem_filter.mp (h_cw_agree x₀ hx₀ hc)
     rw [← hpick₀]; exact this.2
-  have h_restrict : ∀ x ∈ U_fin, ∃ w ∈ (V : Set (ι → F)),
-      D' ⊆ Finset.filter (fun c => w c = x c) Finset.univ := by
-    let B_v₀ := U_fin.filter (fun x => ∃ w ∈ (V : Set (ι → F)),
-        D' ⊆ Finset.filter (fun c => w c = x c) Finset.univ)
-    have h_bucket_sub : ∀ x (hx : x ∈ U_fin), pickCW x hx = v₀ → x ∈ B_v₀ := by
-      intro x hx hpick
-      simp only [B_v₀, Finset.mem_filter]
-      refine ⟨hx, v₀ + v_x x hx 1, V.add_mem hv₀_mem (hv_x x hx 1).1, ?_⟩
-      -- hδ_exact forces δᵣ(u₀, v₀) = δ, making {c | v₀ c = u₀ c} have exact size (1-δ)|ι|.
-      -- Since S_x ⊆ {c | v₀ c = u₀ c} and |S_x| ≥ (1-δ)|ι| = |{c | v₀ c = u₀ c}|,
-      -- S_x = {c | v₀ c = u₀ c} ⊇ D'. Then (v₀ + v_x 1) agrees with x on S_x ⊇ D'.
-      have hSx_sub_filter : S_x x hx ⊆ Finset.filter (fun c => v₀ c = u₀ c) Finset.univ := by
-        have h := h_cw_agree x hx; rw [hpick] at h; exact h
-      have hv₀_close : δᵣ(u₀, v₀) ≤ δ := by rw [← hpick]; exact h_cw_close x hx
-      have hv₀_far : (δᵣ(u₀, v₀) : ℝ≥0) ≥ δ := hδ_exact v₀ hv₀_mem hv₀_close
-      have hv₀_eq : (δᵣ(u₀, v₀) : ℝ≥0) = δ := le_antisymm hv₀_close hv₀_far
-      -- S_x = {c | v₀ c = u₀ c} because both have the same cardinality
-      have hfilter_card : (Finset.filter (fun c => v₀ c = u₀ c) Finset.univ).card =
-          Fintype.card ι - hammingDist u₀ v₀ := by
-        have h_compl := Finset.card_filter_add_card_filter_not
-          (s := Finset.univ) (p := fun c => v₀ c = u₀ c)
-        simp only [Finset.card_univ] at h_compl
-        have : (Finset.filter (fun c => ¬v₀ c = u₀ c) Finset.univ).card = hammingDist u₀ v₀ := by
-          unfold hammingDist
-          congr with c
-          exact not_congr eq_comm
-        omega
-      have hSx_eq_filter : S_x x hx = Finset.filter (fun c => v₀ c = u₀ c) Finset.univ :=
-        Finset.eq_of_subset_of_card_le hSx_sub_filter (by
-          rw [hfilter_card]
-          -- Use the existing h_cw_close proof pattern (L896-928) for NNReal arithmetic.
-          -- Filter card = |ι| - ham. |S_x| ≥ (1-δ)|ι|. ham = δ*|ι| from hv₀_eq.
-          -- So filter card = (1-δ)|ι| ≤ |S_x|.
-          have h_ham_le : hammingDist u₀ v₀ ≤ Fintype.card ι := hammingDist_le_card_fintype
-          -- Extract |S_x| bound in ℕ via ℝ detour
-          suffices h : (Fintype.card ι - hammingDist u₀ v₀ : ℤ) ≤ (S_x x hx).card by omega
-          -- Work in ℝ: from hv₀_eq get ham = δ*|ι|, from hS_x get |S_x| ≥ (1-δ)*|ι|.
-          suffices h_real :
-              (Fintype.card ι : ℝ) - (hammingDist u₀ v₀ : ℝ) ≤ ((S_x x hx).card : ℝ) by
-            exact_mod_cast h_real
-          -- Step 1: Extract ham = δ * |ι| in ℝ from hv₀_eq
-          have hn_pos : (0 : ℝ) < Fintype.card ι := by exact_mod_cast Fintype.card_pos
-          have h_ham_real : (δ : ℝ) * (Fintype.card ι : ℝ) ≤ (hammingDist u₀ v₀ : ℝ) := by
-            -- hv₀_eq : (δᵣ(u₀, v₀) : ℝ≥0) = δ, i.e. (ham/|ι| : ℚ≥0) cast to ℝ≥0 = δ
-            -- Cast both sides to ℝ: (ham/|ι|) = δ in ℝ, multiply by |ι|.
-            have h_ge : (δ : ℝ) ≤ (hammingDist u₀ v₀ : ℝ) / (Fintype.card ι : ℝ) := by
-              calc (δ : ℝ)
-                  ≤ ((δᵣ(u₀, v₀) : ℝ≥0) : ℝ) := by exact_mod_cast hv₀_far.le
-                _ = ((hammingDist u₀ v₀ / Fintype.card ι : ℚ≥0) : ℝ) := by rfl
-                _ = (hammingDist u₀ v₀ : ℝ) / (Fintype.card ι : ℝ) := by
-                    push_cast; norm_cast
-            exact (le_div_iff₀ hn_pos).1 h_ge
-          -- Step 2: Extract |S_x| ≥ (1-δ)*|ι| in ℝ
-          have h_sx_real := real_card_ge_of_nnreal (hS_x x hx)
-          -- Step 3: Combine
-          linarith only [h_sx_real, h_ham_real])
-      -- D' ⊆ {c | v₀ c = u₀ c} = S_x, so D' ⊆ S_x
-      have hD'_sub_Sx : D' ⊆ S_x x hx := hSx_eq_filter ▸ hD'_sub_filter
-      intro c hc
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Pi.add_apply]
-      have hc_Sx := hD'_sub_Sx hc
-      have hcD' := (Finset.mem_filter.mp (hD'_sub_filter hc)).2
-      have h1 : v_x x hx 1 c = (finMapTwoWords u₀ (x - u₀)) 1 c :=
-        (Finset.mem_filter.mp ((hv_x x hx 1).2 hc_Sx)).2
-      simp only [finMapTwoWords] at h1
-      rw [hcD', h1, Pi.sub_apply]; ring
-    -- B_v₀ is affine: it's {x ∈ U | x|_{D'} ∈ V|_{D'}}, preimage of linear sub under affine map.
-    have h_Bv0_affine : B_v₀ ≠ U_fin →
-        ∃ (m : ℕ) (u₀' : ι → F) (dirs' : Fin m → ι → F),
-          B_v₀ = affineFinset u₀' dirs' ∧
-          (Submodule.span F (Finset.univ.image dirs' : Set (ι → F)) :
-            Submodule F (ι → F)) <
-          Submodule.span F (Finset.univ.image dirs : Set (ι → F)) := by
-      intro h_ne
-      let π : (ι → F) →ₗ[F] (↑D' → F) := {
-        toFun := fun f i => f i.1
-        map_add' := fun _ _ => funext fun _ => rfl
-        map_smul' := fun _ _ => funext fun _ => rfl
-      }
-      let span_dirs := Submodule.span F (Finset.univ.image dirs : Set (ι → F))
-      let W := span_dirs ⊓ Submodule.comap π (Submodule.map π V)
-      -- Extract basis of W, produce dirs'
-      let m := Module.finrank F ↥W
-      let bW := Module.finBasis F ↥W
-      let dirs' : Fin m → ι → F := fun i => ((bW i : ↥W) : ι → F)
-      -- span(dirs') = W: basis of W spans W via subtype inclusion
-      have h_span_eq : Submodule.span F (Finset.univ.image dirs' : Set (ι → F)) = W := by
-        apply le_antisymm
-        · apply Submodule.span_le.mpr
-          intro x hx
-          obtain ⟨i, _, rfl⟩ := Finset.mem_image.mp hx
-          exact (bW i).2
-        · intro x hx
-          have h := bW.sum_repr ⟨x, hx⟩
-          apply_fun Subtype.val at h
-          simp only [AddSubmonoidClass.coe_finsetSum, SetLike.val_smul] at h
-          rw [← h]
-          exact Submodule.sum_mem _ fun i _ =>
-            Submodule.smul_mem _ _ (Submodule.subset_span
-              (Finset.mem_image.mpr ⟨i, Finset.mem_univ _, rfl⟩))
-      -- v₀ agrees with u₀ on D'
-      have hv₀_agree : ∀ c ∈ D', v₀ c = u₀ c := fun c hc =>
-        (Finset.mem_filter.mp (hD'_sub_filter hc)).2
-      -- B_v₀ = affineFinset u₀ dirs'  (both equal W.toFinset.image (· + u₀))
-      have h_eq : B_v₀ = affineFinset u₀ dirs' := by
-        simp only [affineFinset, h_span_eq]
-        ext x
-        simp only [B_v₀, Finset.mem_filter, Finset.mem_image, Set.mem_toFinset]
-        constructor
-        · rintro ⟨hxU, w, hw, hD⟩
-          refine ⟨x - u₀, ?_, by abel⟩
-          refine ⟨?_, ?_⟩
-          · -- x - u₀ ∈ span_dirs
-            have hxU' := hxU
-            simp only [U_fin, affineFinset, Finset.mem_image, Set.mem_toFinset] at hxU'
-            obtain ⟨d, hd, hxd⟩ := hxU'
-            have : x - u₀ = d := by rw [← hxd]; abel
-            rw [this]; exact hd
-          · -- x - u₀ ∈ comap π (map π V)
-            change π (x - u₀) ∈ Submodule.map π V
-            rw [Submodule.mem_map]
-            refine ⟨w - v₀, V.sub_mem hw hv₀_mem, ?_⟩
-            ext ⟨c, hc⟩
-            have hcD := hD hc
-            simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hcD
-            simp only [π, LinearMap.coe_mk, AddHom.coe_mk, Pi.sub_apply]
-            rw [hcD, hv₀_agree c hc]
-        · rintro ⟨d, ⟨hd_span, hd_comap⟩, rfl⟩
-          constructor
-          · simp only [U_fin, affineFinset, Finset.mem_image, Set.mem_toFinset]
-            exact ⟨d, hd_span, rfl⟩
-          · have hd_comap' : π d ∈ Submodule.map π V := hd_comap
-            rw [Submodule.mem_map] at hd_comap'
-            obtain ⟨w', hw', hπeq⟩ := hd_comap'
-            refine ⟨w' + v₀, V.add_mem hw' hv₀_mem, ?_⟩
-            intro c hc
-            simp only [Finset.mem_filter, Finset.mem_univ, true_and, Pi.add_apply]
-            have h1 : w' c = d c := congr_fun hπeq ⟨c, hc⟩
-            rw [h1, hv₀_agree c hc, add_comm]
-      -- W < span_dirs (from B_v₀ ≠ U_fin)
-      have hW_lt : W < span_dirs := by
-        rw [lt_iff_le_and_ne]
-        refine ⟨inf_le_left, fun h_eq_W => h_ne ?_⟩
-        suffices h : affineFinset u₀ dirs' = affineFinset u₀ dirs by
-          rwa [h_eq]
-        ext x
-        simp only [affineFinset, Finset.mem_image, Set.mem_toFinset]
-        have h_sub_eq : Submodule.span F (↑(image dirs' univ) : Set (ι → F)) =
-            Submodule.span F (↑(image dirs univ) : Set (ι → F)) :=
-          h_span_eq.trans h_eq_W
-        constructor
-        · rintro ⟨d, hd, rfl⟩
-          exact ⟨d, h_sub_eq ▸ hd, rfl⟩
-        · rintro ⟨d, hd, rfl⟩
-          exact ⟨d, h_sub_eq ▸ hd, rfl⟩
-      exact ⟨m, u₀, dirs', h_eq, h_span_eq ▸ hW_lt⟩
-    -- |B_v₀| > |F|^{r-1}: dominant bucket ⊆ B_v₀ via h_bucket_sub.
-    have h_Bv0_big : Fintype.card F ^ (Module.finrank F
-        ↥(Submodule.span F (Finset.univ.image dirs : Set (ι → F))) - 1) < B_v₀.card := by
-      calc Fintype.card F ^ (Module.finrank F
-              ↥(Submodule.span F (Finset.univ.image dirs : Set (ι → F))) - 1)
-          < (bucketsFin i₀).card := h_big
-        _ ≤ B_v₀.card := by
-            apply Finset.card_le_card
-            intro x hx
-            simp only [bucketsFin, Finset.mem_filter] at hx
-            obtain ⟨hx_U, hx_mem, hpick⟩ := hx
-            exact h_bucket_sub x hx_U hpick
-    have h_Bv0_eq_U : B_v₀ = U_fin := by
-      by_contra h_ne
-      obtain ⟨m, u₀', dirs', h_eq, h_proper⟩ := h_Bv0_affine h_ne
-      have := proper_affine_sub_card_le dirs B_v₀ ⟨m, u₀', dirs', h_eq, h_proper⟩
-      omega
+  have hv₀_agree : ∀ c ∈ D', v₀ c = u₀ c := fun c hc =>
+    (Finset.mem_filter.mp (hD'_sub_filter hc)).2
+  have h_bucket_sub : ∀ x (hx : x ∈ U_fin), pickCW x hx = v₀ → ∃ w ∈ V, ∀ c ∈ D', w c = x c := by
+    intro x hx hpick
+    refine ⟨v₀ + v_x x hx 1, V.add_mem hv₀_mem (hv_x x hx 1).1, ?_⟩
+    -- hδ_exact forces δᵣ(u₀, v₀) ≥ δ, so S_x is all of {c | v₀ c = u₀ c} ⊇ D'.
+    -- Then (v₀ + v_x 1) agrees with x on S_x ⊇ D'.
+    have hSx_sub_filter : S_x x hx ⊆ Finset.filter (fun c => v₀ c = u₀ c) Finset.univ := by
+      have h := h_cw_agree x hx; rw [hpick] at h; exact h
+    have hv₀_close : δᵣ(u₀, v₀) ≤ δ := by rw [← hpick]; exact h_cw_close x hx
+    have hv₀_far : (δᵣ(u₀, v₀) : ℝ≥0) ≥ δ := hδ_exact v₀ hv₀_mem hv₀_close
+    have hSx_eq_filter : S_x x hx = Finset.filter (fun c => v₀ c = u₀ c) Finset.univ :=
+      eq_filter_agree_of_le_relHammingDist (hS_x x hx) hSx_sub_filter hv₀_far
+    have hD'_sub_Sx : D' ⊆ S_x x hx := hSx_eq_filter ▸ hD'_sub_filter
+    intro c hc
+    have hc_Sx := hD'_sub_Sx hc
+    have h1 : v_x x hx 1 c = (finMapTwoWords u₀ (x - u₀)) 1 c :=
+      (Finset.mem_filter.mp ((hv_x x hx 1).2 hc_Sx)).2
+    simp only [finMapTwoWords] at h1
+    rw [Pi.add_apply, hv₀_agree c hc, h1, Pi.sub_apply]; ring
+  -- The dominant bucket has more than |F|^{r-1} points, so every point of U agrees on D'.
+  have h_restrict : ∀ x ∈ U_fin, ∃ w ∈ V, ∀ c ∈ D', w c = x c := by
+    refine exists_agree_of_pow_lt_card V dirs D' hv₀_mem hv₀_agree (B := bucketsFin i₀) ?_ h_big
     intro x hx
-    have : x ∈ B_v₀ := h_Bv0_eq_U ▸ hx
-    exact (Finset.mem_filter.mp this).2
+    simp only [bucketsFin, Finset.mem_filter] at hx
+    obtain ⟨hx_U, hx_mem, hpick⟩ := hx
+    exact ⟨hx_U, h_bucket_sub x hx_U hpick⟩
   -- Step D: take v₀ and D'. For directions, use h_restrict at u₀ + dirs j.
   refine ⟨v₀, D', hv₀_mem, hD'_size, hD'_sub_filter, ?_⟩
   · intro j
@@ -424,9 +376,7 @@ theorem bucket_exists_common_codeword
     refine ⟨w - v₀, V.sub_mem hw_mem hv₀_mem, ?_⟩
     intro c hc
     simp only [Finset.mem_filter, Finset.mem_univ, true_and, Pi.sub_apply]
-    have hw_c := Finset.mem_filter.mp (hw_agree hc) |>.2
-    have hv₀_c : v₀ c = u₀ c := (Finset.mem_filter.mp (hD'_sub_filter hc)).2
-    rw [hw_c, hv₀_c, Pi.add_apply, add_sub_cancel_left]
+    rw [hw_agree c hc, hv₀_agree c hc, Pi.add_apply, add_sub_cancel_left]
 
 end Bucketing
 
@@ -762,6 +712,177 @@ lemma exists_gs_multiplicity {deg : ℕ} {domain : ι ↪ F} {δ : ℝ≥0}
       rw [hgs0]
       linarith only [hδ_real, show (0 : ℝ) ≤ s from by positivity]
 
+omit [DecidableEq ι] [Fintype F] [SampleableType F] in
+/-- If `1 < |ι|`, then the relative distance from an injective word `w` to the constant word with
+value `w i₀` is greater than `1 - √(1 / |ι|)`, because they agree only at `i₀`. -/
+private lemma one_sub_sqrtRate_one_lt_relHammingDist {domain : ι ↪ F} {w v : ι → F}
+    (hcard : 1 < Fintype.card ι) (hw_inj : Function.Injective w) {i₀ : ι}
+    (hv : ∀ j, v j = w i₀) :
+    1 - ReedSolomon.sqrtRate 1 domain < (δᵣ(w, v) : ℝ≥0) := by
+  classical
+  by_contra hle
+  have hdisagree : ∀ j, j ≠ i₀ → w j ≠ v j := by
+    intro j hne
+    rw [hv j]
+    intro heq; exact hne (hw_inj heq)
+  have hdist_ge : hammingDist w v ≥ Fintype.card ι - 1 := by
+    unfold hammingDist
+    calc (Finset.univ.filter (fun i => w i ≠ v i)).card
+        ≥ ((Finset.univ).erase i₀).card := by
+          apply Finset.card_le_card; intro j hj
+          simp only [Finset.mem_erase, Finset.mem_univ] at hj
+          exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hdisagree j hj.1⟩
+      _ = Fintype.card ι - 1 := by
+          rw [Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ]
+  have hdist_lt_n : hammingDist w v < Fintype.card ι := by
+    unfold hammingDist
+    calc (Finset.univ.filter (fun i => w i ≠ v i)).card
+        < Finset.univ.card := Finset.card_lt_card
+          (Finset.filter_ssubset.mpr ⟨i₀, Finset.mem_univ _, by simp [hv i₀]⟩)
+      _ = Fintype.card ι := Finset.card_univ
+  have hdist_eq : hammingDist w v = Fintype.card ι - 1 :=
+    le_antisymm (by omega) hdist_ge
+  -- Chain in ℝ: (n-1)/n = δᵣ ≤ 1 - sqrtRate ⟹ sqrtRate ≤ 1/n.
+  -- But sqrtRate = √(1/n) > 1/n. Contradiction.
+  have hsqrt_le_one : ReedSolomon.sqrtRate 1 domain ≤ 1 :=
+    ReedSolomon.sqrtRate_le_one 1 domain
+  have h_add_le : (δᵣ(w, v) : ℝ≥0) + ReedSolomon.sqrtRate 1 domain ≤ 1 :=
+    (le_tsub_iff_right hsqrt_le_one).mp (not_lt.mp hle)
+  have h_add_real : (δᵣ(w, v) : ℝ) + (ReedSolomon.sqrtRate 1 domain : ℝ) ≤ 1 := by
+    have h_cast : ((δᵣ(w, v) : ℝ≥0) : ℝ) = (δᵣ(w, v) : ℝ) := rfl
+    rw [← h_cast]
+    exact_mod_cast h_add_le
+  have hn_pos : (0 : ℝ) < Fintype.card ι := by positivity
+  have hrel_val : (δᵣ(w, v) : ℝ) = (Fintype.card ι - 1 : ℝ) / Fintype.card ι := by
+    unfold relHammingDist; rw [hdist_eq]
+    have hn_ne : (Fintype.card ι : ℚ≥0) ≠ 0 :=
+      Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+    rw [NNRat.cast_div, NNRat.cast_natCast, NNRat.cast_natCast]
+    congr 1
+    rw [Nat.cast_sub (by omega : 1 ≤ Fintype.card ι), Nat.cast_one]
+  have hsqrt_le_inv : (ReedSolomon.sqrtRate 1 domain : ℝ) ≤
+      1 / Fintype.card ι := by
+    have h : (Fintype.card ι - 1 : ℝ) / Fintype.card ι =
+        1 - 1 / Fintype.card ι := by rw [_root_.sub_div, div_self (ne_of_gt hn_pos)]
+    linarith only [hrel_val, h_add_real, h]
+  -- sqrtRate = √(1/n) > 1/n since 0 < 1/n < 1.
+  have hs_eq : (ReedSolomon.sqrtRate 1 domain : ℝ) =
+      Real.sqrt ((1 : ℝ) / Fintype.card ι) := by
+    simp only [ReedSolomon.sqrtRate]; rw [Real.coe_sqrt]; congr 1
+    have : NeZero (1 : ℕ) := ⟨by omega⟩
+    have hdim := ReedSolomon.dim_eq_deg_of_le (α := domain) (n := 1)
+      (by omega : 1 ≤ Fintype.card ι)
+    rw [LinearCode.rate, hdim]; simp [LinearCode.length]
+  have hinv_pos : (0 : ℝ) < 1 / Fintype.card ι := one_div_pos.2 hn_pos
+  have hinv_lt_one : (1 : ℝ) / Fintype.card ι < 1 :=
+    (div_lt_one hn_pos).2 (by exact_mod_cast hcard)
+  have hsqrt_gt_inv : 1 / (Fintype.card ι : ℝ) <
+      (ReedSolomon.sqrtRate 1 domain : ℝ) := by
+    rw [hs_eq]
+    refine (Real.lt_sqrt hinv_pos.le).2 ?_
+    rw [sq]
+    exact mul_lt_of_lt_one_left hinv_pos hinv_lt_one
+  linarith only [hsqrt_le_inv, hsqrt_gt_inv]
+
+omit [DecidableEq ι] [SampleableType F] in
+/-- Below the Johnson radius of the constant code, fewer than `|F|` constant words are `δ`-close to
+a given word `w`. -/
+private lemma rs_listDecoding_card_lt_field_of_deg_one {domain : ι ↪ F} {δ : ℝ≥0}
+    (hcard : 1 < Fintype.card ι) (hδ : δ < 1 - ReedSolomon.sqrtRate 1 domain)
+    (w : ι → F) (closeWords : Finset (ι → F))
+    (hclose : ∀ v ∈ closeWords, v ∈ ReedSolomon.code domain 1 ∧ δᵣ(w, v) ≤ δ) :
+    closeWords.card < Fintype.card F := by
+  classical
+  have hconst : ∀ v ∈ closeWords, ∃ c : F, ∀ i, v i = c := by
+    intro v hv
+    obtain ⟨p, hp_deg, hp_eval⟩ := ReedSolomon.mem_code_iff_eval.1 (hclose v hv).1
+    have hp : p = Polynomial.C (p.coeff 0) :=
+      Polynomial.eq_C_of_degree_le_zero (Order.lt_succ_iff.mp (by exact_mod_cast hp_deg))
+    refine ⟨p.coeff 0, fun i => ?_⟩
+    rw [← hp_eval i, hp, Polynomial.eval_C, Polynomial.coeff_C_zero]
+  choose! value hvalue using hconst
+  have hinj : Set.InjOn value closeWords := fun v₁ hv₁ v₂ hv₂ h =>
+    funext fun i => by rw [hvalue v₁ hv₁ i, hvalue v₂ hv₂ i, h]
+  -- The value of a close constant word occurs in `w`: otherwise the distance is 1 > δ.
+  have hc_in_range : ∀ v ∈ closeWords, value v ∈ Finset.image w Finset.univ := by
+    intro v hv
+    by_contra hc
+    simp only [Finset.mem_image, Finset.mem_univ, true_and, not_exists] at hc
+    have hdist_all : ∀ i, w i ≠ v i := fun i => by rw [hvalue v hv i]; exact hc i
+    have hdist_eq : hammingDist w v = Fintype.card ι := by
+      simp [hammingDist, Finset.filter_true_of_mem (fun i _ => hdist_all i)]
+    have hrel : relHammingDist w v = 1 := by
+      simp only [relHammingDist, hdist_eq]
+      exact div_self (Nat.cast_ne_zero.mpr Fintype.card_ne_zero)
+    have hle : (1 : ℝ≥0) ≤ δ := by
+      have := (hclose v hv).2; rw [hrel] at this; exact_mod_cast this
+    exact absurd (lt_of_lt_of_le hδ tsub_le_self) (not_lt.mpr hle)
+  have hcard_le_range : closeWords.card ≤ (Finset.image w Finset.univ).card :=
+    Finset.card_le_card_of_injOn value hc_in_range hinj
+  have hrange_le : (Finset.image w Finset.univ).card ≤ Fintype.card ι :=
+    (Finset.card_image_le).trans (by simp)
+  have hn_le : Fintype.card ι ≤ Fintype.card F :=
+    Fintype.card_le_of_injective domain domain.injective
+  refine lt_of_le_of_ne (hcard_le_range.trans (hrange_le.trans hn_le)) fun hfull => ?_
+  -- With `|F|` close words, `w` is injective, so it is far from every constant word.
+  have hw_inj : Function.Injective w := by
+    rw [← Set.injOn_univ, ← Finset.coe_univ, ← Finset.card_image_iff, Finset.card_univ]
+    omega
+  obtain ⟨v, hv⟩ : closeWords.Nonempty := Finset.card_pos.1 (hfull ▸ Fintype.card_pos)
+  obtain ⟨i₀, -, hi₀⟩ := Finset.mem_image.1 (hc_in_range v hv)
+  have hfar := one_sub_sqrtRate_one_lt_relHammingDist (domain := domain) hcard hw_inj
+    fun j => (hvalue v hv j).trans hi₀.symm
+  have hv_dist : (δᵣ(w, v) : ℝ≥0) ≤ δ := (hclose v hv).2
+  exact (hδ.trans hfar).not_ge hv_dist
+
+omit [DecidableEq ι] [Fintype F] [SampleableType F] in
+/-- If `δ` is at most the unique-decoding radius `(1 - ρ) / 2` of a Reed-Solomon code of rate `ρ`,
+then at most one codeword is `δ`-close to a given word `w`. -/
+private lemma rs_listDecoding_card_le_one {deg : ℕ} [NeZero deg] {domain : ι ↪ F} {δ : ℝ≥0}
+    (hdeg_le : deg ≤ Fintype.card ι)
+    (hJ : δ ≤ (1 - (LinearCode.rate (ReedSolomon.code domain deg) : ℝ≥0)) / 2)
+    (w : ι → F) (closeWords : Finset (ι → F))
+    (hclose : ∀ v ∈ closeWords, v ∈ ReedSolomon.code domain deg ∧ δᵣ(w, v) ≤ δ) :
+    closeWords.card ≤ 1 := by
+  refine Finset.card_le_one_iff.mpr fun {v₁ v₂} hv₁ hv₂ => ?_
+  have hv₁_code := (hclose v₁ hv₁).1
+  have hv₂_code := (hclose v₂ hv₂).1
+  have hv₁_dist := (hclose v₁ hv₁).2
+  have hv₂_dist := (hclose v₂ hv₂).2
+  have hrelUDR : Code.relativeUniqueDecodingRadius (ι := ι) (F := F)
+      (C := (ReedSolomon.code domain deg : Set (ι → F))) =
+      ((1 : ℝ≥0) - ↑deg / ↑(Fintype.card ι)) / 2 :=
+    ReedSolomon.relativeUniqueDecodingRadius_RS_eq hdeg_le
+  have hrate_eq : (LinearCode.rate (ReedSolomon.code domain deg) : ℝ≥0) =
+      (↑deg : ℝ≥0) / ↑(Fintype.card ι) := by
+    have hdim := ReedSolomon.dim_eq_deg_of_le (α := domain) (n := deg) hdeg_le
+    simp [LinearCode.rate, hdim, LinearCode.length]
+  rw [hrate_eq] at hJ
+  rw [← hrelUDR] at hJ
+  have h_v₁_le : (hammingDist w v₁ : ℝ≥0) / (Fintype.card ι : ℝ≥0) ≤
+      Code.relativeUniqueDecodingRadius
+        (C := (ReedSolomon.code domain deg : Set (ι → F))) := by
+    calc (hammingDist w v₁ : ℝ≥0) / (Fintype.card ι : ℝ≥0)
+        = ((δᵣ(w, v₁) : ℚ≥0) : ℝ≥0) := by
+          simp [relHammingDist, NNRat.cast_div, NNRat.cast_natCast]
+      _ ≤ (δ : ℝ≥0) := by exact_mod_cast hv₁_dist
+      _ ≤ _ := hJ
+  have h_v₂_le : (hammingDist w v₂ : ℝ≥0) / (Fintype.card ι : ℝ≥0) ≤
+      Code.relativeUniqueDecodingRadius
+        (C := (ReedSolomon.code domain deg : Set (ι → F))) := by
+    calc (hammingDist w v₂ : ℝ≥0) / (Fintype.card ι : ℝ≥0)
+        = ((δᵣ(w, v₂) : ℚ≥0) : ℝ≥0) := by
+          simp [relHammingDist, NNRat.cast_div, NNRat.cast_natCast]
+      _ ≤ (δ : ℝ≥0) := by exact_mod_cast hv₂_dist
+      _ ≤ _ := hJ
+  have hudr₁ : hammingDist w v₁ ≤ Code.uniqueDecodingRadius
+      (C := (ReedSolomon.code domain deg : Set (ι → F))) :=
+    (Code.dist_le_UDR_iff_relDist_le_relUDR _ _).2 h_v₁_le
+  have hudr₂ : hammingDist w v₂ ≤ Code.uniqueDecodingRadius
+      (C := (ReedSolomon.code domain deg : Set (ι → F))) :=
+    (Code.dist_le_UDR_iff_relDist_le_relUDR _ _).2 h_v₂_le
+  exact eq_of_le_uniqueDecodingRadius _ w hv₁_code hv₂_code hudr₁ hudr₂
+
 omit [DecidableEq ι] [SampleableType F] in
 theorem rs_listDecoding_card_lt_field {deg : ℕ} {domain : ι ↪ F} {δ : ℝ≥0}
     (hδ : δ < 1 - ReedSolomon.sqrtRate deg domain)
@@ -795,7 +916,7 @@ theorem rs_listDecoding_card_lt_field {deg : ℕ} {domain : ι ↪ F} {δ : ℝ�
   -- Injectivity: if choosePoly v₁ = choosePoly v₂, then
   -- v₁ = evalOnPoints(choosePoly v₁) = evalOnPoints(choosePoly v₂) = v₂.
   have hinj : ∀ (a₁ a₂ : closeWords),
-      choosePoly a₁.1 a₁.2 = choosePoly a₂.1 a₂.2 → a₁ = a₂ := by
+      choosePoly a₁.val a₁.property = choosePoly a₂.val a₂.property → a₁ = a₂ := by
     intro ⟨v₁, hv₁⟩ ⟨v₂, hv₂⟩ h
     apply Subtype.ext; change v₁ = v₂
     calc v₁ = ReedSolomon.evalOnPoints domain (choosePoly v₁ hv₁) := (heval v₁ hv₁).symm
@@ -807,14 +928,7 @@ theorem rs_listDecoding_card_lt_field {deg : ℕ} {domain : ι ↪ F} {δ : ℝ�
   -- Case split: deg ≤ 1 is trivial (code too small), deg ≥ 2 uses GS.
   by_cases hdeg : 1 < deg
   case neg =>
-    -- deg ≤ 1: code ⊆ (degreeLT F deg).map evalOnPoints, dim ≤ deg ≤ 1.
-    -- closeWords.card ≤ polys.card, and polys injects into degreeLT F deg.
-    -- degreeLT F 0 = ⊥, degreeLT F 1 has dim 1, so |code| ≤ |F|^1 = |F|.
-    -- But we need strict <. For deg = 0, code = {0}, card ≤ 1 < |F|.
-    -- For deg = 1, polys ⊆ degreeLT F 1 = constants, |polys| ≤ |F|.
-    -- We use: polys.card = closeWords.card, and polys ⊆ F (as constant polys).
-    -- Actually: closeWords.card = polys.card ≤ (degreeLT F deg).card.
-    -- For deg = 0: degreeLT F 0 = ⊥, so code = {0}, closeWords ⊆ {0}.
+    -- For deg = 0 the code is {0}; for deg = 1 it consists of the constant words.
     push Not at hdeg
     interval_cases deg
     · -- deg = 0: code α 0 = ⊥, so closeWords ⊆ {0}, card ≤ 1 < |F|.
@@ -824,245 +938,16 @@ theorem rs_listDecoding_card_lt_field {deg : ℕ} {domain : ι ↪ F} {δ : ℝ�
         Finset.card_le_one_iff.mpr (fun hx hy => (hcode_triv _ hx).trans (hcode_triv _ hy).symm)
       linarith only [this,
         Fintype.one_lt_card_iff_nontrivial.mpr (Field.toNontrivial : Nontrivial F)]
-    · -- deg = 1: each poly has degree < 1, so is constant: p = C(p.coeff 0).
-      -- Inject closeWords into F via coeff 0. Strict < follows from injectivity.
-      have hinj_F : ∀ (v₁ : ι → F) (hv₁ : v₁ ∈ closeWords)
-          (v₂ : ι → F) (hv₂ : v₂ ∈ closeWords),
-          (choosePoly v₁ hv₁).coeff 0 = (choosePoly v₂ hv₂).coeff 0 → v₁ = v₂ := by
-        intro v₁ hv₁ v₂ hv₂ hcoeff
-        have h1 := ((Submodule.mem_map).mp ((hclose v₁ hv₁).1)).choose_spec.1
-        have h2 := ((Submodule.mem_map).mp ((hclose v₂ hv₂).1)).choose_spec.1
-        have hp1 : choosePoly v₁ hv₁ = Polynomial.C ((choosePoly v₁ hv₁).coeff 0) := by
-          apply Polynomial.eq_C_of_degree_le_zero
-          rw [Polynomial.mem_degreeLT] at h1
-          exact Order.lt_succ_iff.mp (by exact_mod_cast h1)
-        have hp2 : choosePoly v₂ hv₂ = Polynomial.C ((choosePoly v₂ hv₂).coeff 0) := by
-          apply Polynomial.eq_C_of_degree_le_zero
-          rw [Polynomial.mem_degreeLT] at h2
-          exact Order.lt_succ_iff.mp (by exact_mod_cast h2)
-        have : choosePoly v₁ hv₁ = choosePoly v₂ hv₂ := by rw [hp1, hp2, hcoeff]
-        calc v₁ = evalOnPoints domain (choosePoly v₁ hv₁) := (heval v₁ hv₁).symm
-          _ = evalOnPoints domain (choosePoly v₂ hv₂) := by rw [this]
-          _ = v₂ := heval v₂ hv₂
-      -- Each close codeword v is constant: v = fun i => (choosePoly v hv).coeff 0.
-      -- Show each close constant c must appear in range(w) (otherwise dist = 1 > δ).
-      have hv_const : ∀ (v : ι → F) (hv : v ∈ closeWords) (i : ι),
-          v i = (choosePoly v hv).coeff 0 := by
-        intro v hv i
-        have hmem := ((Submodule.mem_map).mp ((hclose v hv).1)).choose_spec.1
-        have hp : choosePoly v hv = Polynomial.C ((choosePoly v hv).coeff 0) := by
-          apply Polynomial.eq_C_of_degree_le_zero
-          rw [Polynomial.mem_degreeLT] at hmem
-          exact Order.lt_succ_iff.mp (by exact_mod_cast hmem)
-        have h := congr_fun (heval v hv) i
-        simp only [ReedSolomon.evalOnPoints, LinearMap.coe_mk, AddHom.coe_mk] at h
-        rw [hp, Polynomial.eval_C] at h
-        exact h.symm
-      -- closeWords.card ≤ |range(w)|: inject closeWords → range(w) via coeff 0
-      -- Every close constant c must be in range(w)
-      have hsqrt_pos : (0 : ℝ≥0) < ReedSolomon.sqrtRate 1 domain :=
-        ReedSolomon.sqrtRate_pos (by simp)
-      have hc_in_range : ∀ (v : ι → F) (hv : v ∈ closeWords),
-          (choosePoly v hv).coeff 0 ∈ Finset.image w Finset.univ := by
-        intro v hv
-        by_contra hc
-        simp only [Finset.mem_image, Finset.mem_univ, true_and, not_exists] at hc
-        have hdist_all : ∀ i, w i ≠ v i := fun i => by rw [hv_const v hv i]; exact hc i
-        have hdist_eq : hammingDist w v = Fintype.card ι := by
-          simp [hammingDist, Finset.filter_true_of_mem (fun i _ => hdist_all i)]
-        have hrel : relHammingDist w v = 1 := by
-          simp only [relHammingDist, hdist_eq]
-          exact div_self (Nat.cast_ne_zero.mpr Fintype.card_ne_zero)
-        have hle : (1 : ℝ≥0) ≤ δ := by
-          have := (hclose v hv).2; rw [hrel] at this; exact_mod_cast this
-        exact absurd (lt_of_lt_of_le hδ tsub_le_self) (not_lt.mpr hle)
-      -- closeWords.card ≤ |image w univ| ≤ card ι
-      have hcard_le_range : closeWords.card ≤ (Finset.image w Finset.univ).card := by
-        let img := closeWords.attach.image (fun ⟨v, hv⟩ => (choosePoly v hv).coeff 0)
-        have himg_card : img.card = closeWords.card := by
-          rw [Finset.card_image_of_injective]
-          · exact Finset.card_attach
-          · intro ⟨v₁, hv₁⟩ ⟨v₂, hv₂⟩ h
-            exact Subtype.ext (hinj_F v₁ hv₁ v₂ hv₂ h)
-        have himg_sub : img ⊆ Finset.image w Finset.univ := by
-          intro c hc
-          rw [Finset.mem_image] at hc
-          obtain ⟨⟨v, hv⟩, _, rfl⟩ := hc
-          exact hc_in_range v hv
-        rw [← himg_card]
-        exact Finset.card_le_card himg_sub
-      have hrange_le : (Finset.image w Finset.univ).card ≤ Fintype.card ι :=
-        (Finset.card_image_le).trans (by simp)
-      -- card ι ≤ card F (from domain injective)
-      have hn_le : Fintype.card ι ≤ Fintype.card F :=
-        Fintype.card_le_of_injective domain domain.injective
-      -- If card ι < card F, done
-      by_cases hn_eq : Fintype.card ι = Fintype.card F
-      · -- card ι = card F. If closeWords nonempty, derive contradiction.
-        -- w maps ι to F. range(w) ⊆ F with |range| ≤ |ι| = |F|.
-        -- Each close codeword is const_c with c ∈ range(w).
-        -- Since each const_c is constant, agreement with w at position i iff w(i) = c.
-        -- Sum over all c in range of |agree_c| = |ι| = n.
-        -- If closeWords is nonempty, pick v ∈ closeWords. v = const_c.
-        -- δᵣ(w, v) ≤ δ ≤ 1 - sqrtRate.
-        -- For deg = 1: sqrtRate = √(1/n). So δ ≤ 1 - 1/√n.
-        -- hammingDist(w, v) = n - |{i : w i = c}|
-        -- |{i : w i = c}| ≤ n, and we need to show δᵣ gives contradiction.
-        -- Since |range(w)| ≤ n = |F|, and each c in range has |agree_c| ≥ 1,
-        -- if |range(w)| = |F| = n, each agree = 1, so hammingDist = n-1.
-        -- δᵣ = (n-1)/n. Need (n-1)/n > 1 - 1/√n. Equiv to 1/√n > 1/n. True for n ≥ 2.
-        -- If |range(w)| < |F| = n, some c ∉ range so closeWords doesn't map to it,
-        -- but range(w).card < n = |F| and closeWords.card ≤ range.card < |F|. Done.
-        by_cases hrange_full : (Finset.image w Finset.univ).card = Fintype.card F
-        · -- range(w) = F, so |range| = n = |F|.
-          -- Every position gives a distinct value, so w is injective.
-          -- Then each agreement set has size ≤ n / |F| = 1.
-          -- Pick any v ∈ closeWords (if empty, 0 < |F| is trivial).
-          by_cases hempty : closeWords = ∅
-          · simp [hempty]
-          · -- closeWords nonempty, range(w) = F, n = |F|. Derive contradiction.
-            -- w is injective: card(image w univ) = card(univ) implies InjOn
-            have hw_inj : Function.Injective w := by
-              rw [← Set.injOn_univ]
-              have h : (Finset.image w (Finset.univ : Finset ι)).card =
-                  (Finset.univ : Finset ι).card := by
-                simp [hrange_full, hn_eq]
-              rwa [← Finset.coe_univ, ← Finset.card_image_iff]
-            exfalso
-            obtain ⟨v, hv⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
-            -- v is constant, c ∈ range(w). w injective gives exactly 1 agreement.
-            have hc_range := hc_in_range v hv
-            simp only [Finset.mem_image, Finset.mem_univ, true_and] at hc_range
-            obtain ⟨i₀, hi₀⟩ := hc_range
-            -- All j ≠ i₀ disagree: w j ≠ v j (v is constant (choosePoly v hv).coeff 0)
-            have hdisagree : ∀ j, j ≠ i₀ → w j ≠ v j := by
-              intro j hne
-              rw [hv_const v hv j]
-              intro heq; exact hne (hw_inj (heq.trans hi₀.symm))
-            -- hammingDist ≥ n - 1
-            have hdist_ge : hammingDist w v ≥ Fintype.card ι - 1 := by
-              unfold hammingDist
-              calc (Finset.univ.filter (fun i => w i ≠ v i)).card
-                  ≥ ((Finset.univ).erase i₀).card := by
-                    apply Finset.card_le_card; intro j hj
-                    simp only [Finset.mem_erase, Finset.mem_univ] at hj
-                    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hdisagree j hj.1⟩
-                _ = Fintype.card ι - 1 := by
-                    rw [Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ]
-            -- hammingDist = n means all disagree → δᵣ = 1 → same contradiction as hc_in_range
-            -- hammingDist = n - 1 means δᵣ = (n-1)/n
-            -- But actually: just need hammingDist ≥ n - 1 and n ≥ 2.
-            -- δᵣ = hammingDist/n ≥ (n-1)/n
-            -- Need (n-1)/n > 1 - sqrtRate (in ℝ≥0).
-            -- sqrtRate = √(rate), rate = dim/n. For deg = 1: dim ≥ 1, rate ≥ 1/n.
-            -- sqrtRate ≥ 1/√n. And (n-1)/n = 1 - 1/n.
-            -- 1 - 1/n > 1 - 1/√n ⟺ 1/√n > 1/n ⟺ n > √n ⟺ n ≥ 2. ✓
-            -- Cast to ℝ and derive contradiction.
-            -- hammingDist = n - 1 (w injective, exactly one agreement at i₀)
-            have hi₀_agree : w i₀ = v i₀ := by rw [hv_const v hv i₀]; exact hi₀
-            have hdist_lt_n : hammingDist w v < Fintype.card ι := by
-              unfold hammingDist
-              calc (Finset.univ.filter (fun i => w i ≠ v i)).card
-                  < Finset.univ.card := Finset.card_lt_card
-                    (Finset.filter_ssubset.mpr ⟨i₀, Finset.mem_univ _, by simp [hi₀_agree]⟩)
-                _ = Fintype.card ι := Finset.card_univ
-            have hdist_eq : hammingDist w v = Fintype.card ι - 1 :=
-              le_antisymm (by omega) hdist_ge
-            -- Chain in ℝ: (n-1)/n ≤ δᵣ ≤ δ, δ + sqrtRate ≤ 1 ⟹ sqrtRate ≤ 1/n.
-            -- But √(rate) > rate ≥ 1/n ⟹ sqrtRate > 1/n. Contradiction.
-            have hv_dist' : (δᵣ(w, v) : ℝ≥0) ≤ δ := (hclose v hv).2
-            have hsqrt_le_one : ReedSolomon.sqrtRate 1 domain ≤ 1 :=
-              ReedSolomon.sqrtRate_le_one 1 domain
-            have h_add_le : δ + ReedSolomon.sqrtRate 1 domain ≤ 1 :=
-              (le_tsub_iff_right hsqrt_le_one).mp (le_of_lt hδ)
-            have h_add_real : (δ : ℝ) + (ReedSolomon.sqrtRate 1 domain : ℝ) ≤ 1 := by
-              exact_mod_cast h_add_le
-            have hrel_le_delta : (δᵣ(w, v) : ℝ) ≤ (δ : ℝ) := by exact_mod_cast hv_dist'
-            have hn_pos : (0 : ℝ) < Fintype.card ι := by positivity
-            have hrel_val : (δᵣ(w, v) : ℝ) = (Fintype.card ι - 1 : ℝ) / Fintype.card ι := by
-              unfold relHammingDist; rw [hdist_eq]
-              have hn_ne : (Fintype.card ι : ℚ≥0) ≠ 0 :=
-                Nat.cast_ne_zero.mpr Fintype.card_ne_zero
-              rw [NNRat.cast_div, NNRat.cast_natCast, NNRat.cast_natCast]
-              congr 1
-              rw [Nat.cast_sub (by omega : 1 ≤ Fintype.card ι), Nat.cast_one]
-            have hsqrt_le_inv : (ReedSolomon.sqrtRate 1 domain : ℝ) ≤
-                1 / Fintype.card ι := by
-              have h : (Fintype.card ι - 1 : ℝ) / Fintype.card ι =
-                  1 - 1 / Fintype.card ι := by rw [_root_.sub_div, div_self (ne_of_gt hn_pos)]
-              linarith only [hrel_val, hrel_le_delta, h_add_real, h]
-            -- sqrtRate = √(1/n) > 1/n since 0 < 1/n < 1.
-            have hs_eq : (ReedSolomon.sqrtRate 1 domain : ℝ) =
-                Real.sqrt ((1 : ℝ) / Fintype.card ι) := by
-              simp only [ReedSolomon.sqrtRate]; rw [Real.coe_sqrt]; congr 1
-              have : NeZero (1 : ℕ) := ⟨by omega⟩
-              have hdim := ReedSolomon.dim_eq_deg_of_le (α := domain) (n := 1)
-                (by omega : 1 ≤ Fintype.card ι)
-              rw [LinearCode.rate, hdim]; simp [LinearCode.length]
-            have hinv_pos : (0 : ℝ) < 1 / Fintype.card ι := one_div_pos.2 hn_pos
-            have hinv_lt_one : (1 : ℝ) / Fintype.card ι < 1 :=
-              (div_lt_one hn_pos).2 (by exact_mod_cast (show 1 < Fintype.card ι by omega))
-            have hsqrt_gt_inv : 1 / (Fintype.card ι : ℝ) <
-                (ReedSolomon.sqrtRate 1 domain : ℝ) := by
-              rw [hs_eq]
-              refine (Real.lt_sqrt hinv_pos.le).2 ?_
-              rw [sq]
-              exact mul_lt_of_lt_one_left hinv_pos hinv_lt_one
-            linarith only [hsqrt_le_inv, hsqrt_gt_inv]
-        · -- range(w).card < |F|
-          calc closeWords.card ≤ (Finset.image w Finset.univ).card := hcard_le_range
-            _ < Fintype.card F := by omega
-      · -- card ι < card F
-        calc closeWords.card
-            ≤ (Finset.image w Finset.univ).card := hcard_le_range
-          _ ≤ Fintype.card ι := hrange_le
-          _ < Fintype.card F := by omega
+    · exact rs_listDecoding_card_lt_field_of_deg_one (by omega) hδ w closeWords hclose
   case pos =>
   -- Split on UD vs Johnson regime
   by_cases hJ : (1 - (LinearCode.rate (ReedSolomon.code domain deg) : ℝ≥0)) / 2 < δ
   swap
   · -- UD regime: δ ≤ (1-ρ)/2. Unique decoding gives at most 1 close codeword.
     push Not at hJ
+    have : NeZero deg := ⟨by omega⟩
     have hcard_le_one : closeWords.card ≤ 1 :=
-      Finset.card_le_one_iff.mpr fun {v₁ v₂} hv₁ hv₂ => by
-      have hv₁_code := (hclose v₁ hv₁).1
-      have hv₂_code := (hclose v₂ hv₂).1
-      have hv₁_dist := (hclose v₁ hv₁).2
-      have hv₂_dist := (hclose v₂ hv₂).2
-      have : NeZero deg := ⟨by omega⟩
-      have hrelUDR : Code.relativeUniqueDecodingRadius (ι := ι) (F := F)
-          (C := (ReedSolomon.code domain deg : Set (ι → F))) =
-          ((1 : ℝ≥0) - ↑deg / ↑(Fintype.card ι)) / 2 :=
-        ReedSolomon.relativeUniqueDecodingRadius_RS_eq (by omega)
-      have hrate_eq : (LinearCode.rate (ReedSolomon.code domain deg) : ℝ≥0) =
-          (↑deg : ℝ≥0) / ↑(Fintype.card ι) := by
-        have hdim := ReedSolomon.dim_eq_deg_of_le (α := domain) (n := deg) (by omega)
-        simp [LinearCode.rate, hdim, LinearCode.length]
-      rw [hrate_eq] at hJ
-      rw [← hrelUDR] at hJ
-      have h_v₁_le : (hammingDist w v₁ : ℝ≥0) / (Fintype.card ι : ℝ≥0) ≤
-          Code.relativeUniqueDecodingRadius
-            (C := (ReedSolomon.code domain deg : Set (ι → F))) := by
-        calc (hammingDist w v₁ : ℝ≥0) / (Fintype.card ι : ℝ≥0)
-            = ((δᵣ(w, v₁) : ℚ≥0) : ℝ≥0) := by
-              simp [relHammingDist, NNRat.cast_div, NNRat.cast_natCast]
-          _ ≤ (δ : ℝ≥0) := by exact_mod_cast hv₁_dist
-          _ ≤ _ := hJ
-      have h_v₂_le : (hammingDist w v₂ : ℝ≥0) / (Fintype.card ι : ℝ≥0) ≤
-          Code.relativeUniqueDecodingRadius
-            (C := (ReedSolomon.code domain deg : Set (ι → F))) := by
-        calc (hammingDist w v₂ : ℝ≥0) / (Fintype.card ι : ℝ≥0)
-            = ((δᵣ(w, v₂) : ℚ≥0) : ℝ≥0) := by
-              simp [relHammingDist, NNRat.cast_div, NNRat.cast_natCast]
-          _ ≤ (δ : ℝ≥0) := by exact_mod_cast hv₂_dist
-          _ ≤ _ := hJ
-      have hudr₁ : hammingDist w v₁ ≤ Code.uniqueDecodingRadius
-          (C := (ReedSolomon.code domain deg : Set (ι → F))) :=
-        (Code.dist_le_UDR_iff_relDist_le_relUDR _ _).2 h_v₁_le
-      have hudr₂ : hammingDist w v₂ ≤ Code.uniqueDecodingRadius
-          (C := (ReedSolomon.code domain deg : Set (ι → F))) :=
-        (Code.dist_le_UDR_iff_relDist_le_relUDR _ _).2 h_v₂_le
-      exact eq_of_le_uniqueDecodingRadius _ w hv₁_code hv₂_code hudr₁ hudr₂
+      rs_listDecoding_card_le_one (by omega) hJ w closeWords hclose
     linarith only [hcard_le_one,
       Fintype.one_lt_card_iff_nontrivial.mpr (Field.toNontrivial : Nontrivial F)]
   -- Johnson regime: use Guruswami-Sudan with parameterized multiplicity m.

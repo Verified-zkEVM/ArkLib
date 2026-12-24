@@ -201,7 +201,7 @@ theorem add_pow_le_pow_mul_exp (n : ℕ) {W y : ℝ} (hW : 0 < W) (hWy : 0 ≤ W
     rwa [mul_add, mul_div_cancel₀ _ hW.ne', mul_one, add_comm y] at h
   calc
     (W + y) ^ n ≤ (W * exp (y / W)) ^ n := pow_le_pow_left₀ hWy hbase n
-    _ = W ^ n * exp (n * (y / W)) := by rw [mul_pow, ← exp_nat_mul]
+    _ = W ^ n * exp (n * (y / W)) := by rw [mul_pow, ← exp_natCast_mul]
 
 end Real
 

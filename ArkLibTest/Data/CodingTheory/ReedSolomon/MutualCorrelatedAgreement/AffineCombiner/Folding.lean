@@ -235,17 +235,17 @@ example : #{c : Fin 2 → Fin 2 | c 0 = 0 ∨ Fin.tail c 0 = 0} ≤ 1 * 2 + 2 :=
 #print axioms ReedSolomon.badFoldingRoundError_le_one
 
 /-- info: 'Fin.evens_interleave' depends on axioms:
-[propext, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Fin.evens_interleave
 
 /-- info: 'Fin.odds_interleave' depends on axioms:
-[propext, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Fin.odds_interleave
 
 /-- info: 'Fin.exists_eq_evens_or_eq_odds' depends on axioms:
-[propext, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Fin.exists_eq_evens_or_eq_odds
 

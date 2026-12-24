@@ -56,7 +56,7 @@ theorem seqCompose_rbrKnowledgeSoundnessWith_of_guarded {m : ℕ}
         letI ij := seqComposeChallengeIdxToSigma combinedIdx
         ε ij.1 ij.2) := by
   induction m with
-  | zero => exact fun _ i => Fin.elim0 i.1
+  | zero => exact fun _ i => Fin.elim0 i.val
   | succ m ih =>
     have htail := ih (Stmt ∘ Fin.succ) (Wit ∘ Fin.succ) (fun i => rel i.succ)
       (fun i => V i.succ) (fun i => G i.succ) (fun i => E i.succ) (fun i => K i.succ)

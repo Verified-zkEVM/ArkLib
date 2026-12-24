@@ -83,7 +83,7 @@ private def legacyAdversary
     _root_.Reduction.NARGZKAdversary spec StmtIn W Proof (Option Output)
       (fun x w => (x, w) ∈ valid) where
   State := adv.State
-  choose := (fun c => (⟨c.1.1, c.1.2⟩, c.2)) <$> adv.choose
+  choose := (fun c => (⟨c.1.val, c.1.property⟩, c.2)) <$> adv.choose
   distinguish state proof := some <$> adv.distinguish state proof
 
 private theorem legacyAdversary_bound

@@ -72,7 +72,7 @@ No declaration under `ArkLib/` depends on `sorryAx`; `lake exe axiomsweep --chec
 ## Supported baseline
 
 The exact dependency revisions are in [`lake-manifest.json`](../../lake-manifest.json) and the
-toolchain in [`lean-toolchain`](../../lean-toolchain); the supported Lean version is `v4.36.0`.
+toolchain in [`lean-toolchain`](../../lean-toolchain); the supported Lean version is `v4.37.0`.
 
 | Repository | Role |
 |---|---|

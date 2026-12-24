@@ -30,7 +30,7 @@ the number of exponents.
 
 * `mul_mem_restrictWeightAtMost`, `pow_mem_restrictWeightAtMost`: weight bounds add under
   products.
-* `bind₁_mem_restrictWeightAtMost`: substitution preserves weight bounds when each generator image
+* `aeval_mem_restrictWeightAtMost`: substitution preserves weight bounds when each generator image
   is bounded by the weight of its variable.
 * `degreeOf_le_div_of_mem_restrictWeightAtMost`: a natural-number weight bound `a` bounds the
   degree in a variable of positive weight `w i` by `a / w i`.
@@ -138,14 +138,14 @@ theorem prod_mem_restrictWeightAtMost [IsOrderedAddMonoid M] {ι : Type*} {w : �
 /-- Substitution preserves weight bounds: if the image of each source variable `i` has
 `v`-weight at most `w i`, then a polynomial of `w`-weight at most `a` is sent to a polynomial of
 `v`-weight at most `a`. -/
-theorem bind₁_mem_restrictWeightAtMost [IsOrderedAddMonoid M] {w : σ → M} {v : τ → M} {a : M}
+theorem aeval_mem_restrictWeightAtMost [IsOrderedAddMonoid M] {w : σ → M} {v : τ → M} {a : M}
     {f : σ → MvPolynomial τ R} {p : MvPolynomial σ R}
     (hf : ∀ i, f i ∈ restrictWeightAtMost (R := R) v (w i))
     (hp : p ∈ restrictWeightAtMost (R := R) w a) :
-    bind₁ f p ∈ restrictWeightAtMost (R := R) v a := by
+    aeval f p ∈ restrictWeightAtMost (R := R) v a := by
   rw [p.as_sum, map_sum]
   refine Submodule.sum_mem _ fun e he => ?_
-  rw [bind₁_monomial, ← smul_eq_C_mul]
+  rw [aeval_monomial, algebraMap_eq, Finsupp.prod, ← smul_eq_C_mul]
   refine Submodule.smul_mem _ _
     (restrictWeightAtMost_mono v (mem_restrictWeightAtMost.mp hp e he) ?_)
   have hprod := prod_mem_restrictWeightAtMost (R := R) (w := v) e.support
@@ -184,10 +184,10 @@ theorem restrictSupport_finite {s : Set (σ →₀ ℕ)} (hs : s.Finite) :
 `monomial e 1`. -/
 @[simp]
 theorem coe_basisRestrictSupport_apply (s : Set (σ →₀ ℕ)) (e : s) :
-    (basisRestrictSupport R s e : MvPolynomial σ R) = monomial e.1 1 := by
+    (basisRestrictSupport R s e : MvPolynomial σ R) = monomial e.val 1 := by
   change AddMonoidAlgebra.ofCoeff (R := R) (M := σ →₀ ℕ)
       (↑((Finsupp.supportedEquivFinsupp (M := R) (R := R) s).symm (Finsupp.single e 1))) =
-    monomial e.1 1
+    monomial e.val 1
   rw [Finsupp.supportedEquivFinsupp_symm_single]
   rfl
 

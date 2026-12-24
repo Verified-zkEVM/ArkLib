@@ -187,7 +187,7 @@ theorem q_dvd_l2NormSq_of_not_isUnit (hq5 : q % 8 = 5) {c : Rq Φ} (hc : ¬ IsUn
     obtain ⟨r, hr⟩ := exists_sq_eq_neg_one_of_mod_eight_eq_five (q := q) hq5
     set g1 : (ZMod q)[X] := X ^ (2 ^ (α - 1)) - C r with hg1
     set g2 : (ZMod q)[X] := X ^ (2 ^ (α - 1)) + C r with hg2
-    set ct : (ZMod q)[X] := c.1.toPoly with hct
+    set ct : (ZMod q)[X] := c.val.toPoly with hct
     have hmul : g1 * g2 = (powTwoCyclotomic (R := ZMod q) α).φ.toPoly := by
       rw [hg1, hg2, powTwoCyclotomic_splits_of_sq_eq_neg_one α hr hα, phi_toPoly]
     have hirr1 : Irreducible g1 := by
@@ -237,7 +237,7 @@ theorem q_dvd_l2NormSq_of_not_isUnit (hq5 : q % 8 = 5) {c : Rq Φ} (hc : ¬ IsUn
         linear_combination h0
       have hctdeg : ct.natDegree < 2 ^ α := by
         have hlt : ct.degree < (powTwoCyclotomic (R := ZMod q) α).φ.toPoly.degree :=
-          (powTwoCyclotomic (R := ZMod q) α).degree_toPoly_lt_of_reduced c.2
+          (powTwoCyclotomic (R := ZMod q) α).degree_toPoly_lt_of_reduced c.property
         rw [phi_toPoly] at hlt
         have hnd : ((X : (ZMod q)[X]) ^ (2 ^ α) + 1).natDegree = 2 ^ α := by compute_degree!
         have hφne : ((X : (ZMod q)[X]) ^ (2 ^ α) + 1) ≠ 0 := by
@@ -270,14 +270,14 @@ theorem q_dvd_l2NormSq_of_not_isUnit (hq5 : q % 8 = 5) {c : Rq Φ} (hc : ¬ IsUn
         rw [hdim] at hli
         exact hli
       set a : ℕ → ZMod q := fun k ↦ ct.coeff k with ha
-      have hcoeff_eq : ∀ k, c.1.coeff k = a k := by
+      have hcoeff_eq : ∀ k, c.val.coeff k = a k := by
         intro k; rw [ha, hct, CompPoly.CPolynomial.coeff_toPoly]
       have hdvdj : ∀ j, j < 2 ^ (α - 1) →
           (q : ℤ) ∣ ((a j).valMinAbs ^ 2 + (a (2 ^ (α - 1) + j)).valMinAbs ^ 2) := by
         intro j hj
         exact dvd_sq_add_sq α hα ζ s hζ hs hindep a hsum j hj
       have hsumeq : (Rq.l2NormSq Φ c : ℤ)
-          = ∑ k ∈ Finset.range (2 ^ α), ((c.1.coeff k).valMinAbs ^ 2 : ℤ) := by
+          = ∑ k ∈ Finset.range (2 ^ α), ((c.val.coeff k).valMinAbs ^ 2 : ℤ) := by
         unfold Rq.l2NormSq
         rw [phi_natDegree, Nat.cast_sum]
         apply Finset.sum_congr rfl
@@ -287,12 +287,12 @@ theorem q_dvd_l2NormSq_of_not_isUnit (hq5 : q % 8 = 5) {c : Rq Φ} (hc : ¬ IsUn
       have hpow : 2 ^ α = 2 ^ (α - 1) + 2 ^ (α - 1) := by
         rw [← two_mul, ← pow_succ']; congr 1; omega
       rw [hsumeq, hpow, Finset.sum_range_add]
-      have hpair : (∑ j ∈ Finset.range (2 ^ (α - 1)), ((c.1.coeff j).valMinAbs ^ 2 : ℤ))
+      have hpair : (∑ j ∈ Finset.range (2 ^ (α - 1)), ((c.val.coeff j).valMinAbs ^ 2 : ℤ))
           + ∑ j ∈ Finset.range (2 ^ (α - 1)),
-              ((c.1.coeff (2 ^ (α - 1) + j)).valMinAbs ^ 2 : ℤ)
+              ((c.val.coeff (2 ^ (α - 1) + j)).valMinAbs ^ 2 : ℤ)
           = ∑ j ∈ Finset.range (2 ^ (α - 1)),
-              ((c.1.coeff j).valMinAbs ^ 2
-                + (c.1.coeff (2 ^ (α - 1) + j)).valMinAbs ^ 2 : ℤ) := by
+              ((c.val.coeff j).valMinAbs ^ 2
+                + (c.val.coeff (2 ^ (α - 1) + j)).valMinAbs ^ 2 : ℤ) := by
         rw [← Finset.sum_add_distrib]
       rw [hpair]
       apply Finset.dvd_sum
@@ -311,23 +311,23 @@ reduced (degree `< deg φ`), so the underlying polynomial is `0`. -/
 theorem Rq.eq_zero_of_l2NormSq_eq_zero {c : Rq Φ} (h : Rq.l2NormSq Φ c = 0) : c = 0 := by
   unfold Rq.l2NormSq at h
   -- Each centered coefficient below `deg φ` is zero.
-  have hlt : ∀ k, k < (powTwoCyclotomic (R := ZMod q) α).φ.natDegree → c.1.coeff k = 0 := by
+  have hlt : ∀ k, k < (powTwoCyclotomic (R := ZMod q) α).φ.natDegree → c.val.coeff k = 0 := by
     intro k hk
-    have hsq : (c.1.coeff k).valMinAbs.natAbs ^ 2 = 0 :=
+    have hsq : (c.val.coeff k).valMinAbs.natAbs ^ 2 = 0 :=
       (Finset.sum_eq_zero_iff.mp h) k (Finset.mem_range.mpr hk)
-    have hz0 : (c.1.coeff k).valMinAbs.natAbs = 0 := (Nat.pow_eq_zero.mp hsq).1
+    have hz0 : (c.val.coeff k).valMinAbs.natAbs = 0 := (Nat.pow_eq_zero.mp hsq).1
     rw [← ZMod.valMinAbs_eq_zero, ← Int.natAbs_eq_zero]
     exact hz0
   -- Hence the underlying polynomial is `0` (coeffs below `deg φ` by the above, coeffs at or
   -- above `deg φ` by reducedness).
-  have htoP : c.1.toPoly = 0 := by
+  have htoP : c.val.toPoly = 0 := by
     ext k : 2
     rw [Polynomial.coeff_zero]
     by_cases hk : k < (powTwoCyclotomic (R := ZMod q) α).φ.natDegree
     · rw [← CompPoly.CPolynomial.coeff_toPoly]; exact hlt k hk
     · rw [not_lt] at hk
-      have hdeg : c.1.toPoly.degree < (powTwoCyclotomic (R := ZMod q) α).φ.toPoly.degree :=
-        (powTwoCyclotomic (R := ZMod q) α).degree_toPoly_lt_of_reduced c.2
+      have hdeg : c.val.toPoly.degree < (powTwoCyclotomic (R := ZMod q) α).φ.toPoly.degree :=
+        (powTwoCyclotomic (R := ZMod q) α).degree_toPoly_lt_of_reduced c.property
       have hmonic : (powTwoCyclotomic (R := ZMod q) α).φ.toPoly.Monic := IsCyclotomic.monic
       have hφne : (powTwoCyclotomic (R := ZMod q) α).φ.toPoly ≠ 0 := hmonic.ne_zero
       have hdegφ : (powTwoCyclotomic (R := ZMod q) α).φ.toPoly.degree
@@ -336,7 +336,7 @@ theorem Rq.eq_zero_of_l2NormSq_eq_zero {c : Rq Φ} (h : Rq.l2NormSq Φ c = 0) : 
       have hle' : (powTwoCyclotomic (R := ZMod q) α).φ.toPoly.degree ≤ (k : WithBot ℕ) := by
         rw [hdegφ]; exact_mod_cast hk
       exact Polynomial.coeff_eq_zero_of_degree_lt (lt_of_lt_of_le hdeg hle')
-  have hc1 : c.1 = 0 := (CompPoly.CPolynomial.toPoly_eq_zero_iff c.1).mp htoP
+  have hc1 : c.val = 0 := (CompPoly.CPolynomial.toPoly_eq_zero_iff c.val).mp htoP
   exact Subtype.ext (by rw [Rq.zero_val]; exact hc1)
 
 omit [NeZero q] in

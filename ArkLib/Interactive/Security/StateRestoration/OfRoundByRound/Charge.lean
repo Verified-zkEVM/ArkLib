@@ -298,10 +298,10 @@ theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient StmtIn protocol
       Pr{let u ← $ᵗ keyedChallengeSpec StmtIn protocol key}[bad key (Function.update table key u)]
         ≤ ε key.2)
     (htrace : ∀ (obs : RunOutcome) (table : AnswerTable StmtIn protocol),
-      (∀ entry ∈ obs.view.1.challengeEntries, table (obs.stmt, entry.1) = entry.2) →
-      (∀ t, obs.verdict = some t → V.validAcceptance world.impl obs.stmt obs.view.1
+      (∀ entry ∈ obs.view.val.challengeEntries, table (obs.stmt, entry.1) = entry.2) →
+      (∀ t, obs.verdict = some t → V.validAcceptance world.impl obs.stmt obs.view.val
         {out | out = t}) →
-      event obs → ∃ entry ∈ obs.view.1.challengeEntries, bad (obs.stmt, entry.1) table) :
+      event obs → ∃ entry ∈ obs.view.val.challengeEntries, bad (obs.stmt, entry.1) table) :
     Pr{let obs ← (world.prod (.cached _)).experiment (srGame V adv)}[event obs] ≤ bound := by
   let p : OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) RunOutcome :=
     srGame V adv

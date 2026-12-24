@@ -431,7 +431,7 @@ info: 'Whir.BatchSchedule.power_evasionProbBound' depends on axioms:
 
 /--
 info: 'Whir.BatchSchedule.power_coeffs_eq_generator' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.BatchSchedule.power_coeffs_eq_generator

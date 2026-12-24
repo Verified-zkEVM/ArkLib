@@ -82,7 +82,7 @@ def translateToUImage (d : ℕ) (center received : R) : JetVariable d → LocalP
 /-- The first local change of variables, which introduces the auxiliary variable `U`. -/
 def translateToU (d : ℕ) (center received : R) :
     DifferentialPolynomial R d →ₐ[R] LocalPolynomial R d :=
-  bind₁ (translateToUImage d center received)
+  aeval (translateToUImage d center received)
 
 /-- Generator images of `rewriteUToE`: `U ↦ E + localJetSum d`, fixing `T` and every `Y_j`. -/
 def rewriteUToEImage (d : ℕ) : LocalVariable d → LocalPolynomial R d
@@ -93,7 +93,7 @@ def rewriteUToEImage (d : ℕ) : LocalVariable d → LocalPolynomial R d
 /-- The second local change of variables, which rewrites `U` as the error `E` plus the visible
 jet sum. -/
 def rewriteUToE (d : ℕ) : LocalPolynomial R d →ₐ[R] LocalPolynomial R d :=
-  bind₁ (rewriteUToEImage d)
+  aeval (rewriteUToEImage d)
 
 /-- Generator images of the complete unscaled local substitution. -/
 def unscaledLocalImage (d : ℕ) (center received : R) : JetVariable d → LocalPolynomial R d
@@ -104,7 +104,7 @@ def unscaledLocalImage (d : ℕ) (center received : R) : JetVariable d → Local
 /-- The complete unscaled local substitution. Its error variable `E` appears only as `T E`. -/
 def unscaledLocalSubstitution (d : ℕ) (center received : R) :
     DifferentialPolynomial R d →ₐ[R] LocalPolynomial R d :=
-  bind₁ (unscaledLocalImage d center received)
+  aeval (unscaledLocalImage d center received)
 
 /-- The unscaled substitution sends `X` to `center + T`. -/
 @[simp]
@@ -135,8 +135,8 @@ theorem unscaledLocalSubstitution_eq_rewrite_comp_translate (d : ℕ) (center re
   · simp [translateToU, translateToUImage, rewriteUToE, rewriteUToEImage, localT]
   · refine Fin.cases ?_ (fun i => ?_) j
     · simp only [unscaledLocalSubstitution_Y_zero, AlgHom.coe_comp, Function.comp_apply,
-        translateToU, translateToUImage, bind₁_X_right, Fin.cases_zero, map_add, map_mul,
-        rewriteUToE, rewriteUToEImage, bind₁_C_right, localT, localU, localE, localAux]
+        translateToU, translateToUImage, aeval_X, Fin.cases_zero, map_add, map_mul,
+        rewriteUToE, rewriteUToEImage, algHom_C, algebraMap_eq, localT, localU, localE, localAux]
       have hcorrection : X (none : LocalVariable d) * localJetSum (R := R) d =
           localCorrection (R := R) d := by
         simpa [localT] using T_mul_localJetSum (R := R) d

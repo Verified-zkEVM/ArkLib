@@ -333,7 +333,7 @@ lemma relCloseToCode_iff_relCloseToCodeword_of_minDist [DecidableEq F]
       -- `⊤ ≤ ↑e` is only true if `↑e = ⊤`, so this is a contradiction.
       simp only [top_le_iff, ENNReal.coe_ne_top] at h_dist_le_e
     · -- Case 2: C is non-empty
-      have hC_nonempty : Set.Nonempty C := Set.nonempty_iff_ne_empty.mpr hC_empty
+      have hC_nonempty : Set.Nonempty C := Set.ne_empty_iff_nonempty.mp hC_empty
       have hC_nonempty_instance : Nonempty C := Set.Nonempty.to_subtype hC_nonempty
       obtain ⟨v, hv, hdist⟩ := exists_relClosest_codeword_of_Nonempty_Code C u
       refine ⟨v, hv, ?_⟩

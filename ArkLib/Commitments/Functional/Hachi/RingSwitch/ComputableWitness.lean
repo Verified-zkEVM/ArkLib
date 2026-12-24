@@ -71,7 +71,7 @@ already-computable `cRowSum` (`RingSwitch/Reduction.lean`) minus the canonical r
 `yᵢ`; the division is CompPoly's `divByMonic`, which the monic modulus licenses. -/
 def cQuotient (s : RlinStatement Φ n μ) (z : ArkLib.Lattices.PolyVec (Rq Φ) μ) (i : Fin n) :
     CPolynomial (ZMod q) :=
-  (cRowSum Φ s z i - (s.yvec i).1).divByMonic Φ.φ
+  (cRowSum Φ s z i - (s.yvec i).val).divByMonic Φ.φ
 
 omit [NeZero q] in
 /-- **Agreement of the computable quotient with the presentation's.** Chains CompPoly's division

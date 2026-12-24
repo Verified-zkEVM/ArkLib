@@ -52,7 +52,7 @@ theorem exists_weighted_affine_agreement_of_prob_gt_mcaError [DecidableEq ι]
     {l deg : ℕ} (domain : ι ↪ F) (μ : ι → Set.Icc (0 : ℚ) 1)
     (u : Fin (l + 2) → ι → F) (α : ℝ)
     (hprob : Pr{let y ← $ᵗ ↥(Affine.affineSubspaceAtOrigin (F := F)
-      (u 0) (Fin.tail u))}[agree_set μ y.1 (finCarrier domain deg) ≥ α] >
+      (u 0) (Fin.tail u))}[agree_set μ y.val (finCarrier domain deg) ≥ α] >
       mcaError (AffineSpaceGenerator F (l + 1)) (ReedSolomon.code domain deg) (1 - α)) :
     ∃ T : Finset ι, ∃ v : Fin (l + 2) → ι → F,
       (∀ i, v i ∈ ReedSolomon.code domain deg) ∧
@@ -287,11 +287,11 @@ theorem weighted_correlated_agreement_over_affine_spaces [DecidableEq ι]
     letI sqrtRate := ReedSolomon.sqrtRate deg domain
     (hα : sqrtRate < α) →
     (hα₁ : α < 1) →
-    (_hμ : ∀ i, ∃ n : ℤ, (μ i).1 = (n : ℚ) / (M : ℚ)) →
+    (_hμ : ∀ i, ∃ n : ℤ, (μ i).val = (n : ℚ) / (M : ℚ)) →
     letI ε := ProximityGap.errorBound (1 - α) deg domain
     letI pr :=
       Pr{let y ← $ᵗ ↥(Affine.affineSubspaceAtOrigin (F := F) (u 0) (Fin.tail u))}[
-        agree_set μ y.1 (finCarrier domain deg) ≥ α]
+        agree_set μ y.val (finCarrier domain deg) ≥ α]
     pr > ε →
     pr ≥ ENNReal.ofReal (
       ((M * Fintype.card ι + 1) : ℝ) / (Fintype.card F : ℝ)
@@ -327,7 +327,7 @@ theorem weighted_correlated_agreement_over_affine_spaces [DecidableEq ι]
   · have hMpos : 0 < M := by
       by_contra hM
       have hMzero : M = 0 := by omega
-      have hzero (i : ι) : (μ i).1 = 0 := by
+      have hzero (i : ι) : (μ i).val = 0 := by
         obtain ⟨r, hr⟩ := hμ i
         simpa [hMzero] using hr
       have hagree (w : ι → F) : agree_set μ w (finCarrier domain deg) = 0 := by
@@ -335,7 +335,7 @@ theorem weighted_correlated_agreement_over_affine_spaces [DecidableEq ι]
         rw [← hc]
         simp [agree, hzero]
       have hpzero : Pr{let y ← $ᵗ ↥(Affine.affineSubspaceAtOrigin (F := F)
-          (u 0) (Fin.tail u))}[agree_set μ y.1 (finCarrier domain deg) ≥ α] = 0 := by
+          (u 0) (Fin.tail u))}[agree_set μ y.val (finCarrier domain deg) ≥ α] = 0 := by
         apply prEvent_eq_zero_of_forall_not
         intro y hy
         rw [hagree] at hy
@@ -426,7 +426,7 @@ theorem weighted_correlated_agreement_over_affine_spaces' [DecidableEq ι]
     letI sqrtRate := ReedSolomon.sqrtRate deg domain
     letI pr :=
       Pr{let y ← $ᵗ ↥(Affine.affineSubspaceAtOrigin (F := F) (u 0) (Fin.tail u))}[
-        agree_set μ y.1 (finCarrier domain deg) ≥ α]
+        agree_set μ y.val (finCarrier domain deg) ≥ α]
     (hα : sqrtRate * (1 + 1 / (2 * m : ℝ)) ≤ α) →
     letI numeratorl : ℝ := (1 + 1 / (2 * m : ℝ)) ^ 7 * m ^ 7 * (Fintype.card ι) ^ 2
     letI denominatorl : ℝ := (3 * sqrtRate ^ 3) * Fintype.card F
@@ -552,7 +552,7 @@ lemma list_agreement_on_curve_implies_correlated_agreement_bound
       rw [Finset.sum_eq_single i] at hcoeff
       · simpa using hcoeff
       · intro j _ hji
-        simp only [ite_eq_right (fun hval => hji (Fin.ext hval))]
+        simp only [ite_eq_right (fun hval => hji (Fin.ext hval).symm)]
       · simp
     exact sub_eq_zero.mp this
   have agreementPoints_card {x : ι} (hx : x ∉ common) :
@@ -573,8 +573,8 @@ lemma list_agreement_on_curve_implies_correlated_agreement_bound
     apply Finset.sum_congr rfl
     intro i _
     simp only [Pi.smul_apply, hx' i]
-  have weight_nonneg (x : ι) : 0 ≤ (μ x).1 := (μ x).property.1
-  have weight_le_one (x : ι) : (μ x).1 ≤ 1 := (μ x).property.2
+  have weight_nonneg (x : ι) : 0 ≤ (μ x).val := (μ x).property.1
+  have weight_le_one (x : ι) : (μ x).val ≤ 1 := (μ x).property.2
   have hsum_lower :
       (S'.card : ℝ) * (α : ℝ) ≤
         ∑ z ∈ S', agree μ
@@ -591,7 +591,7 @@ lemma list_agreement_on_curve_implies_correlated_agreement_bound
           (fun x => Curve.polynomialCurveEval u z x)
           (fun x => Curve.polynomialCurveEval v z x) =
         1 / (Fintype.card ι : ℝ) *
-          ∑ x : ι, (agreementPoints x).card * (μ x).1 := by
+          ∑ x : ι, (agreementPoints x).card * (μ x).val := by
     simp only [agree]
     rw [← Finset.mul_sum]
     congr 1
@@ -603,21 +603,21 @@ lemma list_agreement_on_curve_implies_correlated_agreement_bound
     rw [← Finset.sum_filter]
     simp [agreementPoints, nsmul_eq_mul, mul_comm]
   have hweighted_upper :
-      (∑ x : ι, ((agreementPoints x).card : ℚ) * (μ x).1) ≤
-        (S'.card : ℚ) * (∑ x ∈ common, (μ x).1) +
+      (∑ x : ι, ((agreementPoints x).card : ℚ) * (μ x).val) ≤
+        (S'.card : ℚ) * (∑ x ∈ common, (μ x).val) +
           (l + 1 : ℚ) * Fintype.card ι := by
     calc
-      (∑ x : ι, ((agreementPoints x).card : ℚ) * (μ x).1) =
-          (∑ x ∈ common, ((agreementPoints x).card : ℚ) * (μ x).1) +
+      (∑ x : ι, ((agreementPoints x).card : ℚ) * (μ x).val) =
+          (∑ x ∈ common, ((agreementPoints x).card : ℚ) * (μ x).val) +
             ∑ x ∈ Finset.univ.filter (fun x => x ∉ common),
-              ((agreementPoints x).card : ℚ) * (μ x).1 := by
+              ((agreementPoints x).card : ℚ) * (μ x).val := by
         simpa only [Finset.filter_mem_eq_inter, Finset.univ_inter] using
           (Finset.sum_filter_add_sum_filter_not
             (s := Finset.univ) (p := fun x => x ∈ common)
-            (f := fun x => ((agreementPoints x).card : ℚ) * (μ x).1)).symm
-      _ ≤ (S'.card : ℚ) * (∑ x ∈ common, (μ x).1) +
+            (f := fun x => ((agreementPoints x).card : ℚ) * (μ x).val)).symm
+      _ ≤ (S'.card : ℚ) * (∑ x ∈ common, (μ x).val) +
             (l + 1 : ℚ) *
-              (∑ x ∈ Finset.univ.filter (fun x => x ∉ common), (μ x).1) := by
+              (∑ x ∈ Finset.univ.filter (fun x => x ∉ common), (μ x).val) := by
         apply add_le_add
         · rw [Finset.mul_sum]
           apply Finset.sum_le_sum
@@ -629,12 +629,12 @@ lemma list_agreement_on_curve_implies_correlated_agreement_bound
           exact mul_le_mul_of_nonneg_right
             (by exact_mod_cast agreementPoints_card (Finset.mem_filter.mp hx).2)
             (weight_nonneg x)
-      _ ≤ (S'.card : ℚ) * (∑ x ∈ common, (μ x).1) +
+      _ ≤ (S'.card : ℚ) * (∑ x ∈ common, (μ x).val) +
             (l + 1 : ℚ) * Fintype.card ι := by
         apply add_le_add_right
         apply mul_le_mul_of_nonneg_left _ (by positivity)
         calc
-          (∑ x ∈ Finset.univ.filter (fun x => x ∉ common), (μ x).1) ≤
+          (∑ x ∈ Finset.univ.filter (fun x => x ∉ common), (μ x).val) ≤
               ∑ _x ∈ Finset.univ.filter (fun x => x ∉ common), (1 : ℚ) := by
             apply Finset.sum_le_sum
             intro i _
@@ -644,8 +644,8 @@ lemma list_agreement_on_curve_implies_correlated_agreement_bound
               (Finset.filter_subset _ _) (fun _ _ _ => by positivity)
           _ = Fintype.card ι := by simp
   have hweighted_upper_real :
-      ((∑ x : ι, ((agreementPoints x).card : ℚ) * (μ x).1 : ℚ) : ℝ) ≤
-        (S'.card : ℝ) * ((∑ x ∈ common, (μ x).1 : ℚ) : ℝ) +
+      ((∑ x : ι, ((agreementPoints x).card : ℚ) * (μ x).val : ℚ) : ℝ) ≤
+        (S'.card : ℝ) * ((∑ x ∈ common, (μ x).val : ℚ) : ℝ) +
           (l + 1 : ℝ) * Fintype.card ι := by
     exact_mod_cast hweighted_upper
   have hn_pos : (0 : ℝ) < Fintype.card ι := by positivity
@@ -658,9 +658,9 @@ lemma list_agreement_on_curve_implies_correlated_agreement_bound
             (fun x => Curve.polynomialCurveEval u z x)
             (fun x => Curve.polynomialCurveEval v z x) := hsum_lower
       _ = 1 / (Fintype.card ι : ℝ) *
-          ((∑ x : ι, ((agreementPoints x).card : ℚ) * (μ x).1 : ℚ) : ℝ) := hsum_eq
+          ((∑ x : ι, ((agreementPoints x).card : ℚ) * (μ x).val : ℚ) : ℝ) := hsum_eq
       _ ≤ 1 / (Fintype.card ι : ℝ) *
-          ((S'.card : ℝ) * ((∑ x ∈ common, (μ x).1 : ℚ) : ℝ) +
+          ((S'.card : ℝ) * ((∑ x ∈ common, (μ x).val : ℚ) : ℝ) +
             (l + 1 : ℝ) * Fintype.card ι) :=
         mul_le_mul_of_nonneg_left hweighted_upper_real (by positivity)
       _ = (S'.card : ℝ) * mu_set μ common + (l + 1 : ℝ) := by
@@ -715,7 +715,7 @@ lemma sufficiently_large_list_agreement_on_curve_implies_correlated_agreement
     {μ : ι → Set.Icc (0 : ℚ) 1}
     {α : ℝ≥0}
     {M : ℕ}
-    (hμ : ∀ i, ∃ n : ℤ, (μ i).1 = (n : ℚ) / (M : ℚ))
+    (hμ : ∀ i, ∃ n : ℤ, (μ i).val = (n : ℚ) / (M : ℚ))
     {v : Fin (l + 2) → ι → F}
     {S' : Finset F}
     (hS'_card₁ : S'.card ≥ (M * Fintype.card ι + 1) * (l + 1)) :
@@ -727,7 +727,7 @@ lemma sufficiently_large_list_agreement_on_curve_implies_correlated_agreement
   classical
   intro hS'_agree
   by_cases hMzero : M = 0
-  · have hweights_zero (i : ι) : (μ i).1 = 0 := by
+  · have hweights_zero (i : ι) : (μ i).val = 0 := by
       obtain ⟨n, hn⟩ := hμ i
       simpa [hMzero] using hn
     obtain ⟨z, hz⟩ := Finset.card_pos.mp (show 0 < S'.card by

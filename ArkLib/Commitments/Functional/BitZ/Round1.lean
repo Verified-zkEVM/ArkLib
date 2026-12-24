@@ -155,7 +155,7 @@ theorem natAbs_coeff_claimPoly_le {a : ι₁ → MvPolynomial (Fin k) ℤ}
     ((claimPoly a b f μ').coeff s).natAbs ≤
       2 * (D + k).choose k * Fintype.card (ι₁ × ι₂) * N ^ 2 := by
   unfold claimPoly
-  rw [coeff_sub]
+  rw [AddMonoidAlgebra.coeff_sub]
   refine (Int.natAbs_sub_le _ _).trans ?_
   calc _ ≤ _ + _ := Nat.add_le_add (natAbs_coeff_honestMessage_le hf ha haN hbN s) (hμN s)
     _ = _ := by ring

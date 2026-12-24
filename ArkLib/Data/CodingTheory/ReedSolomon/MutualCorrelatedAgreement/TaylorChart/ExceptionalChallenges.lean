@@ -101,7 +101,7 @@ theorem finite_symbolicTaylorChart_badChallenges_card_le [DecidableEq F] [Decida
   by_cases hempty : challenges = ∅
   · rw [hempty, Finset.card_empty, Nat.cast_zero]
     positivity
-  obtain ⟨z, hz⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+  obtain ⟨z, hz⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   have hAn : A ≤ n := (hagree z hz).trans (by
     simpa using Finset.card_le_univ (polynomialAgreementSet
       (domain.trans ⟨iota, iota.injective⟩)

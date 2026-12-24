@@ -301,8 +301,8 @@ formalize that box faithfully (`InSb`) and prove that the paper's exact output r
 verifier checks in Eq. (20) (`(ŵ, t̂, ẑ) ∈ S_b`). -/
 def InSb (β : ℕ) (a : Rq Φ) : Prop :=
   ∀ k, k < Φ.φ.natDegree →
-    -((β / 2 : ℕ) : ℤ) ≤ (a.1.coeff k).valMinAbs ∧
-      (a.1.coeff k).valMinAbs ≤ (((β + 1) / 2 : ℕ) : ℤ) - 1
+    -((β / 2 : ℕ) : ℤ) ≤ (a.val.coeff k).valMinAbs ∧
+      (a.val.coeff k).valMinAbs ≤ (((β + 1) / 2 : ℕ) : ℤ) - 1
 
 /-- Vector version of `InSb`: every entry lies in the box `S_β`. -/
 def vecInSb (β : ℕ) {cols : ℕ} (z : PolyVec (Rq Φ) cols) : Prop := ∀ i, InSb Φ β (z i)

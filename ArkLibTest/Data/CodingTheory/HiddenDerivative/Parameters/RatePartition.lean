@@ -184,7 +184,7 @@ private theorem candidateWeightBudget :
     800000 ≤ partitionWeightBudget 1 2 20 100000 := by
   have hlog : Real.log 120 < 5 := by
     rw [Real.log_lt_iff_lt_exp (by norm_num)]
-    have hexp5 : Real.exp 5 = Real.exp 1 ^ 5 := by rw [← Real.exp_nat_mul]; norm_num
+    have hexp5 : Real.exp 5 = Real.exp 1 ^ 5 := by rw [← Real.exp_natCast_mul]; norm_num
     have hexp : (27 / 10 : ℝ) < Real.exp 1 := by
       have := Real.exp_one_gt_d9
       norm_num at this ⊢
@@ -220,7 +220,7 @@ private theorem candidateFiniteRatio : 1 < partitionFiniteRatio 1 2 20 100000 :=
     dsimp only [lambda] at hlambda ⊢
     nlinarith
   have hexp3 : Real.exp 3 < 27 := by
-    rw [show Real.exp 3 = Real.exp 1 ^ 3 by rw [← Real.exp_nat_mul]; norm_num]
+    rw [show Real.exp 3 = Real.exp 1 ^ 3 by rw [← Real.exp_natCast_mul]; norm_num]
     calc
       Real.exp 1 ^ 3 < 3 ^ 3 := by gcongr; exact Real.exp_one_lt_three
       _ = 27 := by norm_num

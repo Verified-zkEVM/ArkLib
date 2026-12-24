@@ -36,8 +36,8 @@ private theorem fixed_transcript (P : _root_.Prover ambient StmtIn W T U pSpec)
     (stmt : StmtIn) (wit : W) (c : pSpec.Challenges) (k : Fin (n + 1))
     (z : pSpec.Transcript k × P.PrvState k)
     (hz : z ∈ support (simulateQ (fixedChallengeImpl c) (P.runToRound k stmt wit)))
-    (q : pSpec.ChallengeIdx) (hq : q.1.val < k.val) :
-    HEq (z.1 ⟨q.1.val, hq⟩) (c q) := by
+    (q : pSpec.ChallengeIdx) (hq : q.val.val < k.val) :
+    HEq (z.1 ⟨q.val.val, hq⟩) (c q) := by
   induction k using Fin.induction with
   | zero => exact (Nat.not_lt_zero _ hq).elim
   | succ j ih =>
@@ -48,8 +48,8 @@ private theorem fixed_transcript (P : _root_.Prover ambient StmtIn W T U pSpec)
       simp only [simulateQ_bind, simulateQ_pure, mem_support_bind_iff,
         support_pure, Set.mem_singleton_iff] at hz
       obtain ⟨prev, hp, msg, _, rfl⟩ := hz
-      have hne : q.1 ≠ j := fun he => by simp [← he, q.2] at hd
-      have hlt : q.1.val < j.val := by
+      have hne : q.val ≠ j := fun he => by simp [← he, q.property] at hd
+      have hlt : q.val.val < j.val := by
         have := Fin.val_ne_of_ne hne
         exact Nat.lt_of_le_of_ne (Nat.le_of_lt_succ hq) this
       exact (Transcript.concat_apply_lt _ _ _ hlt hq).trans (ih prev hp hlt)
@@ -58,7 +58,7 @@ private theorem fixed_transcript (P : _root_.Prover ambient StmtIn W T U pSpec)
       simp only [simulateQ_bind, simulateQ_fixed_challenge, simulateQ_pure,
         mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
       obtain ⟨prev, hp, _, rfl, _, _, rfl⟩ := hz
-      by_cases he : q.1.val = j.val
+      by_cases he : q.val.val = j.val
       · have hidx : q = ⟨j, hd⟩ := Subtype.ext (Fin.ext he)
         subst q
         exact Transcript.concat_apply_last _ _ _ rfl _
@@ -89,7 +89,7 @@ private theorem fixed_view (impl : QueryImpl ambient ProbComp)
   apply bind_congr_of_forall_mem_support
   intro z hz
   have h : z.1.challenges = c := funext fun q => eq_of_heq
-    (fixed_transcript P stmt wit c _ z (support_simulateQ_subset _ _ hz) q q.1.isLt)
+    (fixed_transcript P stmt wit c _ z (support_simulateQ_subset _ _ hz) q q.val.isLt)
   rw [← h]
   exact congrArg (fun tr => (pure (f tr) : ProbComp β))
     ((FullTranscript.equivMessagesChallenges (pSpec := pSpec)).left_inv z.1)

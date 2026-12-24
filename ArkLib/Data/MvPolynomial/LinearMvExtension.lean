@@ -40,8 +40,8 @@ variable {F : Type*} [CommSemiring F] {m : ℕ}
 
 /-- The exponent vector consisting of the lowest `m` binary digits of `i`. -/
 def bitExpo (i : ℕ) : (Fin m) →₀ ℕ :=
-  { support := Finset.univ.filter fun j => Nat.testBit i j.1
-    toFun := fun j => if Nat.testBit i j.1 then 1 else 0
+  { support := Finset.univ.filter fun j => Nat.testBit i j.val
+    toFun := fun j => if Nat.testBit i j.val then 1 else 0
     mem_support_toFun := by intro j; simp }
 
 /-- Expand each exponent of a univariate polynomial of degree below `2^m` into binary digits,
@@ -68,7 +68,7 @@ lemma linearMvExtension_smul {c : F} {p : Polynomial.degreeLT F (2 ^ m)} :
         Finset.smul_sum])
 
 lemma bitExpo_apply (i : ℕ) (j : Fin m) :
-    (bitExpo i : Fin m →₀ ℕ) j = if Nat.testBit i j.1 then 1 else 0 := by
+    (bitExpo i : Fin m →₀ ℕ) j = if Nat.testBit i j.val then 1 else 0 := by
   rfl
 
 lemma bitExpo_le_one (i : ℕ) (j : Fin m) :
@@ -122,14 +122,14 @@ noncomputable def powAlgHom :
    aeval fun j => Polynomial.X ^ (2 ^ (j : ℕ))
 
 lemma powAlgHom_of_restrict_degree_natDegree {p : MvPolynomial.restrictDegree (Fin m) F 1} :
-    (powAlgHom p.1).natDegree ≤ (2 ^ m - 1) := by
+    (powAlgHom p.val).natDegree ≤ (2 ^ m - 1) := by
   have h_monomial_deg : ∀ d ∈ p.val.support, (∑ j : Fin m, d j * 2 ^ j.val) ≤ 2 ^ m - 1 := by
     have h_deg {d} (hd : d ∈ p.val.support) :
       (∑ j : Fin m, d j * 2 ^ j.val) ≤ ∑ j : Fin m, 2 ^ j.val := by
       have h_deg {j : Fin m} : d j ≤ 1 := by
-        have := p.2
+        have := p.property
         simp_all only [restrictDegree, mem_support_iff, ne_eq, ge_iff_le]
-        have := p.2
+        have := p.property
         rw [mem_restrictDegree] at this
         exact this d (by aesop) j
       exact Finset.sum_le_sum fun i _ ↦ mul_le_of_le_one_left (Nat.zero_le _) h_deg
@@ -292,7 +292,7 @@ lemma powContraction_linearMvExtensionLMap
     (p : Polynomial.degreeLT F (2 ^ m)) :
     powContraction.comp linearMvExtensionLMap p = p := by
   have hnat : (p : Polynomial F).natDegree < 2 ^ m := by
-    have hdeg := Polynomial.mem_degreeLT.mp p.2
+    have hdeg := Polynomial.mem_degreeLT.mp p.property
     by_cases hp : (p : Polynomial F) = 0
     · simp [hp]
     · exact (Polynomial.natDegree_lt_iff_degree_lt hp).mpr hdeg

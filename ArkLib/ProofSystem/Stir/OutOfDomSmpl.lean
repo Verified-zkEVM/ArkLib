@@ -55,8 +55,8 @@ noncomputable def listDecodingCollisionProbability
                                     ∀ i : Fin s,
                                     let uPoly := toPolynomialLT u
                                     let uPoly' := toPolynomialLT u'
-                                    (uPoly : F[X]).eval (r i).1
-                                      = (uPoly' : F[X]).eval (r i).1
+                                    (uPoly : F[X]).eval (r i).val
+                                      = (uPoly' : F[X]).eval (r i).val
                                     ]
 
 /-- **Single-point collision bound.** For two distinct codewords `u ≠ u'` of `code φ degree`, a
@@ -66,7 +66,7 @@ probability at most `(degree - 1) / (|𝔽| - |ι|)`: the difference polynomial 
 lemma single_coord_bound (φ : ι ↪ F) {degree : ℕ} (u u' : code φ degree)
     [Nonempty ↥(domainComplement φ)] (hne : u.val ≠ u'.val) :
     Pr{let x ← $ᵗ ↥(domainComplement φ)}[
-        (toPolynomial u).eval x.1 = (toPolynomial u').eval x.1 ]
+        (toPolynomial u).eval x.val = (toPolynomial u').eval x.val ]
       ≤ ((degree : ENNReal) - 1) / ((Fintype.card F : ENNReal) - Fintype.card ι) := by
   classical
   set p := toPolynomial u - toPolynomial u' with hp_def
@@ -87,13 +87,13 @@ lemma single_coord_bound (φ : ι ↪ F) {degree : ℕ} (u u' : code φ degree)
   have hnat_le : p.natDegree ≤ degree - 1 := by omega
   have h_filter_le :
       (Finset.univ.filter (fun x : ↥(domainComplement φ) =>
-          (toPolynomial u).eval x.1 = (toPolynomial u').eval x.1)).card ≤ degree - 1 := by
+          (toPolynomial u).eval x.val = (toPolynomial u').eval x.val)).card ≤ degree - 1 := by
     have hmap : (Finset.univ.filter (fun x : ↥(domainComplement φ) =>
-          (toPolynomial u).eval x.1 = (toPolynomial u').eval x.1)).card
+          (toPolynomial u).eval x.val = (toPolynomial u').eval x.val)).card
             ≤ p.roots.toFinset.card := by
-      apply Finset.card_le_card_of_injOn (fun x => x.1)
+      apply Finset.card_le_card_of_injOn (fun x => x.val)
       · intro x hx
-        have hx2 : (toPolynomial u).eval x.1 = (toPolynomial u').eval x.1 :=
+        have hx2 : (toPolynomial u).eval x.val = (toPolynomial u').eval x.val :=
           (Finset.mem_filter.mp hx).2
         simp only [Finset.mem_coe, Multiset.mem_toFinset]
         rw [Polynomial.mem_roots hp_ne, Polynomial.IsRoot.def, hp_def, Polynomial.eval_sub,
@@ -117,7 +117,7 @@ lemma single_coord_bound (φ : ι ↪ F) {degree : ℕ} (u u' : code φ degree)
   rw [ENNReal.natCast_sub]
   gcongr
   calc ((Finset.univ.filter (fun x : ↥(domainComplement φ) =>
-          (toPolynomial u).eval x.1 = (toPolynomial u').eval x.1)).card : ENNReal)
+          (toPolynomial u).eval x.val = (toPolynomial u').eval x.val)).card : ENNReal)
         ≤ ((degree - 1 : ℕ) : ENNReal) := by exact_mod_cast h_filter_le
     _ = (degree : ENNReal) - 1 := by rw [ENNReal.natCast_sub, Nat.cast_one]
 
@@ -127,7 +127,7 @@ samples: two distinct codewords agree on *all* `s` points with probability at mo
 lemma pair_agree_bound (φ : ι ↪ F) {degree s : ℕ} (u u' : code φ degree)
     [Nonempty ↥(domainComplement φ)] (hne : u.val ≠ u'.val) :
     Pr{let r ← $ᵗ (Fin s → ↥(domainComplement φ))}[
-        ∀ i, (toPolynomial u).eval (r i).1 = (toPolynomial u').eval (r i).1 ]
+        ∀ i, (toPolynomial u).eval (r i).val = (toPolynomial u').eval (r i).val ]
       ≤ (((degree : ENNReal) - 1) / ((Fintype.card F : ENNReal) - Fintype.card ι)) ^ s := by
   classical
   -- The agreement event is membership in a fixed finset of out-of-domain points, so the `s`
@@ -135,13 +135,13 @@ lemma pair_agree_bound (φ : ι ↪ F) {degree s : ℕ} (u u' : code φ degree)
   have hsingle := single_coord_bound φ u u' hne
   rw [SampleableType.prEvent_uniformSample] at hsingle
   calc Pr{let r ← $ᵗ (Fin s → ↥(domainComplement φ))}[
-          ∀ i, (toPolynomial u).eval (r i).1 = (toPolynomial u').eval (r i).1 ]
+          ∀ i, (toPolynomial u).eval (r i).val = (toPolynomial u').eval (r i).val ]
       = Pr{let r ← $ᵗ (Fin s → ↥(domainComplement φ))}[
           ∀ i, r i ∈ Finset.univ.filter (fun x : ↥(domainComplement φ) =>
-            (toPolynomial u).eval x.1 = (toPolynomial u').eval x.1) ] :=
+            (toPolynomial u).eval x.val = (toPolynomial u').eval x.val) ] :=
         prEvent_congr _ _ _ (fun r => by simp)
     _ = _ := Probability.prob_uniform_pi_mem_finset_eq _ s
-    _ ≤ _ := pow_le_pow_left' hsingle s
+    _ ≤ _ := pow_le_pow_left hsingle s
 
 /-- **Out-of-domain sampling, first inequality** — the first of the two displayed bounds of
 Lemma 4.5 of [ACFY24stir].
@@ -167,10 +167,10 @@ lemma out_of_dom_smpl_1
   set T : Finset (Finset ↥(code φ degree)) := ball.powersetCard 2 with hT
   set PT : Finset ↥(code φ degree) → (Fin s → ↥(domainComplement φ)) → Prop :=
     fun t r => ∃ a b : code φ degree, t = {a, b} ∧ a.val ≠ b.val ∧
-      ∀ i, (toPolynomial a).eval (r i).1 = (toPolynomial b).eval (r i).1 with hPT
+      ∀ i, (toPolynomial a).eval (r i).val = (toPolynomial b).eval (r i).val with hPT
   unfold listDecodingCollisionProbability
   -- Every collision witness `(u, u')` yields the two-element subset `{u, u'} ⊆ ball`.
-  refine le_trans (prEvent_mono _ _ (fun r => ∃ t : ↥T, PT t.1 r) ?himpl) ?_
+  refine le_trans (prEvent_mono _ _ (fun r => ∃ t : ↥T, PT t.val r) ?himpl) ?_
   case himpl =>
     rintro r ⟨u, u', hne, hu, hu', hagree⟩
     have hu_ball : u ∈ ball := by
@@ -186,15 +186,15 @@ lemma out_of_dom_smpl_1
       · rw [Finset.card_pair huu']
     exact ⟨⟨{u, u'}, htmem⟩, u, u', rfl, hne, hagree⟩
   -- Union bound over the two-element subsets, then bound each term and count the subsets.
-  refine le_trans (prEvent_exists_le _ (fun t : ↥T => PT t.1)) ?_
+  refine le_trans (prEvent_exists_le _ (fun t : ↥T => PT t.val)) ?_
   have hterm : ∀ t : ↥T,
-      Pr{let r ← $ᵗ (Fin s → ↥(domainComplement φ))}[PT t.1 r] ≤ X ^ s := by
+      Pr{let r ← $ᵗ (Fin s → ↥(domainComplement φ))}[PT t.val r] ≤ X ^ s := by
     intro t
-    obtain ⟨htsub, htcard⟩ := Finset.mem_powersetCard.mp t.2
+    obtain ⟨htsub, htcard⟩ := Finset.mem_powersetCard.mp t.property
     obtain ⟨a, b, hab, htab⟩ := Finset.card_eq_two.mp htcard
     have hne_ab : a.val ≠ b.val := fun h => hab (Subtype.ext h)
     refine le_trans (prEvent_mono _ _
-      (fun r => ∀ i, (toPolynomial a).eval (r i).1 = (toPolynomial b).eval (r i).1) ?_)
+      (fun r => ∀ i, (toPolynomial a).eval (r i).val = (toPolynomial b).eval (r i).val) ?_)
       (hX ▸ pair_agree_bound φ a b hne_ab)
     rintro r ⟨a', b', heq', hne', hagree'⟩
     have heq : ({a, b} : Finset ↥(code φ degree)) = {a', b'} := htab ▸ heq'
@@ -261,7 +261,7 @@ lemma out_of_dom_smpl_2
         rw [pow_two]
         apply mul_le_mul' (by rfl)
         exact tsub_le_self
-      · apply pow_le_pow_left'
+      · apply pow_le_pow_left
         apply ENNReal.div_le_div_right
         exact tsub_le_self
 

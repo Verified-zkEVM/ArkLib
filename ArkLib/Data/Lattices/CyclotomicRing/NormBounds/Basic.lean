@@ -105,16 +105,16 @@ variable [Fact (Nat.Prime q)] [BEq (ZMod q)] [LawfulBEq (ZMod q)]
 /-- Centered squared-`ℓ₂` norm of a ring element: `Σₖ |cₖ|²` over the centered
 representatives of its coefficients (summed over the degree range of the modulus). -/
 def Rq.l2NormSq (a : Rq Φ) : ℕ :=
-  ∑ k ∈ Finset.range Φ.φ.natDegree, (a.1.coeff k).valMinAbs.natAbs ^ 2
+  ∑ k ∈ Finset.range Φ.φ.natDegree, (a.val.coeff k).valMinAbs.natAbs ^ 2
 
 /-- Centered `ℓ₁` norm of a ring element: `Σₖ |cₖ|` over the centered representatives. -/
 def Rq.l1Norm (a : Rq Φ) : ℕ :=
-  ∑ k ∈ Finset.range Φ.φ.natDegree, (a.1.coeff k).valMinAbs.natAbs
+  ∑ k ∈ Finset.range Φ.φ.natDegree, (a.val.coeff k).valMinAbs.natAbs
 
 /-- Centered `ℓ∞` norm of a ring element: `maxₖ |cₖ|` over the centered representatives
 of its coefficients (over the degree range of the modulus). -/
 def Rq.lInftyNorm (a : Rq Φ) : ℕ :=
-  (Finset.range Φ.φ.natDegree).sup (fun k => (a.1.coeff k).valMinAbs.natAbs)
+  (Finset.range Φ.φ.natDegree).sup (fun k => (a.val.coeff k).valMinAbs.natAbs)
 
 /-- Centered squared-`ℓ₂` norm of a vector: the sum of entrywise norms. -/
 def vecL2NormSq {cols : ℕ} (z : PolyVec (Rq Φ) cols) : ℕ :=
@@ -143,8 +143,8 @@ centered absolute value at most the `ℓ∞` norm. The elimination counterpart o
 introductions used throughout this file. -/
 theorem Rq.valMinAbs_natAbs_coeff_le_of_lInftyNorm_le {B : ℕ} {a : Rq Φ}
     (h : Rq.lInftyNorm Φ a ≤ B) {k : ℕ} (hk : k < Φ.φ.natDegree) :
-    ((a.1.coeff k).valMinAbs).natAbs ≤ B :=
-  le_trans (Finset.le_sup (f := fun k => ((a.1.coeff k).valMinAbs).natAbs)
+    ((a.val.coeff k).valMinAbs).natAbs ≤ B :=
+  le_trans (Finset.le_sup (f := fun k => ((a.val.coeff k).valMinAbs).natAbs)
     (Finset.mem_range.mpr hk)) h
 
 omit [NeZero q] [IsCyclotomic Φ] in
@@ -158,14 +158,14 @@ omit [NeZero q] [IsCyclotomic Φ] in
 absolute value at most the bound. -/
 theorem Rq.valMinAbs_natAbs_coeff_le_of_vecLInftyNorm_le {cols B : ℕ} {z : PolyVec (Rq Φ) cols}
     (h : vecLInftyNorm Φ z ≤ B) (i : Fin cols) {k : ℕ} (hk : k < Φ.φ.natDegree) :
-    (((z i).1.coeff k).valMinAbs).natAbs ≤ B :=
+    (((z i).val.coeff k).valMinAbs).natAbs ≤ B :=
   Rq.valMinAbs_natAbs_coeff_le_of_lInftyNorm_le Φ
     (Rq.lInftyNorm_le_of_vecLInftyNorm_le Φ h i) hk
 
 omit [NeZero q] in
 /-- The underlying polynomial of `1 : Rq Φ` is the constant `1` (no reduction occurs, as
 `deg 1 = 0 < deg φ`). -/
-theorem Rq.one_val (h : 1 ≤ Φ.φ.natDegree) : (1 : Rq Φ).1 = 1 := by
+theorem Rq.one_val (h : 1 ≤ Φ.φ.natDegree) : (1 : Rq Φ).val = 1 := by
   change Φ.reduce 1 = 1
   apply Φ.reduce_eq_self_of_degree_lt
   rw [CompPoly.CPolynomial.toPoly_one, Polynomial.degree_one]
@@ -230,17 +230,18 @@ theorem Rq.l2NormSq_sub_le (a b : Rq Φ) :
   unfold Rq.l2NormSq
   rw [← Finset.sum_add_distrib, Finset.mul_sum]
   refine Finset.sum_le_sum (fun k _ => ?_)
-  have hcoeff : (a - b).1.coeff k = a.1.coeff k - b.1.coeff k := by
+  have hcoeff : (a - b).val.coeff k = a.val.coeff k - b.val.coeff k := by
     rw [Rq.sub_val, CompPoly.CPolynomial.coeff_sub]
   rw [hcoeff]
-  have htri := valMinAbs_sub_natAbs_le (a.1.coeff k) (b.1.coeff k)
-  have htriZ : ((a.1.coeff k - b.1.coeff k).valMinAbs.natAbs : ℤ)
-      ≤ (a.1.coeff k).valMinAbs.natAbs + (b.1.coeff k).valMinAbs.natAbs := by exact_mod_cast htri
-  have key : ((a.1.coeff k - b.1.coeff k).valMinAbs.natAbs : ℤ) ^ 2
-      ≤ 2 * (((a.1.coeff k).valMinAbs.natAbs : ℤ) ^ 2
-        + ((b.1.coeff k).valMinAbs.natAbs : ℤ) ^ 2) := by
-    nlinarith [htriZ, Int.natCast_nonneg (a.1.coeff k - b.1.coeff k).valMinAbs.natAbs,
-      sq_nonneg (((a.1.coeff k).valMinAbs.natAbs : ℤ) - (b.1.coeff k).valMinAbs.natAbs)]
+  have htri := valMinAbs_sub_natAbs_le (a.val.coeff k) (b.val.coeff k)
+  have htriZ : ((a.val.coeff k - b.val.coeff k).valMinAbs.natAbs : ℤ)
+      ≤ (a.val.coeff k).valMinAbs.natAbs +
+        (b.val.coeff k).valMinAbs.natAbs := by exact_mod_cast htri
+  have key : ((a.val.coeff k - b.val.coeff k).valMinAbs.natAbs : ℤ) ^ 2
+      ≤ 2 * (((a.val.coeff k).valMinAbs.natAbs : ℤ) ^ 2
+        + ((b.val.coeff k).valMinAbs.natAbs : ℤ) ^ 2) := by
+    nlinarith [htriZ, Int.natCast_nonneg (a.val.coeff k - b.val.coeff k).valMinAbs.natAbs,
+      sq_nonneg (((a.val.coeff k).valMinAbs.natAbs : ℤ) - (b.val.coeff k).valMinAbs.natAbs)]
   exact_mod_cast key
 
 omit [NeZero q] in
@@ -266,17 +267,17 @@ theorem Rq.lInftyNorm_sub_le (a b : Rq Φ) :
     Rq.lInftyNorm Φ (a - b) ≤ Rq.lInftyNorm Φ a + Rq.lInftyNorm Φ b := by
   unfold Rq.lInftyNorm
   refine Finset.sup_le (fun k hk => ?_)
-  have hcoeff : (a - b).1.coeff k = a.1.coeff k - b.1.coeff k := by
+  have hcoeff : (a - b).val.coeff k = a.val.coeff k - b.val.coeff k := by
     rw [Rq.sub_val, CompPoly.CPolynomial.coeff_sub]
   rw [hcoeff]
-  calc (a.1.coeff k - b.1.coeff k).valMinAbs.natAbs
-      ≤ (a.1.coeff k).valMinAbs.natAbs + (b.1.coeff k).valMinAbs.natAbs :=
+  calc (a.val.coeff k - b.val.coeff k).valMinAbs.natAbs
+      ≤ (a.val.coeff k).valMinAbs.natAbs + (b.val.coeff k).valMinAbs.natAbs :=
         valMinAbs_sub_natAbs_le _ _
-    _ ≤ (Finset.range Φ.φ.natDegree).sup (fun k => (a.1.coeff k).valMinAbs.natAbs)
-          + (Finset.range Φ.φ.natDegree).sup (fun k => (b.1.coeff k).valMinAbs.natAbs) :=
+    _ ≤ (Finset.range Φ.φ.natDegree).sup (fun k => (a.val.coeff k).valMinAbs.natAbs)
+          + (Finset.range Φ.φ.natDegree).sup (fun k => (b.val.coeff k).valMinAbs.natAbs) :=
         add_le_add
-          (Finset.le_sup (f := fun k => (a.1.coeff k).valMinAbs.natAbs) hk)
-          (Finset.le_sup (f := fun k => (b.1.coeff k).valMinAbs.natAbs) hk)
+          (Finset.le_sup (f := fun k => (a.val.coeff k).valMinAbs.natAbs) hk)
+          (Finset.le_sup (f := fun k => (b.val.coeff k).valMinAbs.natAbs) hk)
 
 omit [NeZero q] in
 /-- **`ℓ∞` subtraction bound.** The `ℓ∞` norm of a difference of two vectors, each within
@@ -306,7 +307,7 @@ theorem Rq.l1Norm_sub_le (a b : Rq Φ) : ‖a - b‖₁ ≤ ‖a‖₁ + ‖b‖
   unfold Rq.l1Norm
   rw [← Finset.sum_add_distrib]
   refine Finset.sum_le_sum (fun k _ => ?_)
-  have hcoeff : (a - b).1.coeff k = a.1.coeff k - b.1.coeff k := by
+  have hcoeff : (a - b).val.coeff k = a.val.coeff k - b.val.coeff k := by
     rw [Rq.sub_val, CompPoly.CPolynomial.coeff_sub]
   rw [hcoeff]
   exact valMinAbs_sub_natAbs_le _ _
@@ -320,28 +321,29 @@ reduced (degree `< deg φ`), so the underlying polynomial is `0`. -/
 theorem Rq.eq_zero_of_l1Norm_eq_zero {x : Rq Φ} (h : ‖x‖₁ = 0) : x = 0 := by
   unfold Rq.l1Norm at h
   -- Each centered coefficient below `deg φ` is zero.
-  have hlt : ∀ k, k < Φ.φ.natDegree → x.1.coeff k = 0 := by
+  have hlt : ∀ k, k < Φ.φ.natDegree → x.val.coeff k = 0 := by
     intro k hk
-    have hz0 : (x.1.coeff k).valMinAbs.natAbs = 0 :=
+    have hz0 : (x.val.coeff k).valMinAbs.natAbs = 0 :=
       (Finset.sum_eq_zero_iff.mp h) k (Finset.mem_range.mpr hk)
     rw [← ZMod.valMinAbs_eq_zero, ← Int.natAbs_eq_zero]
     exact hz0
   -- Hence the underlying polynomial is `0` (coeffs below `deg φ` by the above, coeffs at or
   -- above `deg φ` by reducedness).
-  have htoP : x.1.toPoly = 0 := by
+  have htoP : x.val.toPoly = 0 := by
     ext k : 2
     rw [Polynomial.coeff_zero]
     by_cases hk : k < Φ.φ.natDegree
     · rw [← CompPoly.CPolynomial.coeff_toPoly]; exact hlt k hk
     · rw [not_lt] at hk
-      have hdeg : x.1.toPoly.degree < Φ.φ.toPoly.degree := Φ.degree_toPoly_lt_of_reduced x.2
+      have hdeg : x.val.toPoly.degree < Φ.φ.toPoly.degree :=
+        Φ.degree_toPoly_lt_of_reduced x.property
       have hφne : Φ.φ.toPoly ≠ 0 := (IsCyclotomic.monic (Φ := Φ)).ne_zero
       have hdegφ : Φ.φ.toPoly.degree = (Φ.φ.natDegree : WithBot ℕ) := by
         rw [Polynomial.degree_eq_natDegree hφne, CompPoly.CPolynomial.natDegree_toPoly]
       have hle' : Φ.φ.toPoly.degree ≤ (k : WithBot ℕ) := by
         rw [hdegφ]; exact_mod_cast hk
       exact Polynomial.coeff_eq_zero_of_degree_lt (lt_of_lt_of_le hdeg hle')
-  have hx1 : x.1 = 0 := (CompPoly.CPolynomial.toPoly_eq_zero_iff x.1).mp htoP
+  have hx1 : x.val = 0 := (CompPoly.CPolynomial.toPoly_eq_zero_iff x.val).mp htoP
   exact Subtype.ext (by rw [Rq.zero_val]; exact hx1)
 
 omit [NeZero q] in
@@ -358,11 +360,11 @@ centered coefficients contributes at most `‖x‖∞²`. -/
 theorem Rq.l2NormSq_le_natDegree_mul_lInftyNorm_sq (x : Rq Φ) :
     ‖x‖₂² ≤ Φ.φ.natDegree * (Rq.lInftyNorm Φ x) ^ 2 := by
   unfold Rq.l2NormSq
-  calc ∑ k ∈ Finset.range Φ.φ.natDegree, (x.1.coeff k).valMinAbs.natAbs ^ 2
+  calc ∑ k ∈ Finset.range Φ.φ.natDegree, (x.val.coeff k).valMinAbs.natAbs ^ 2
       ≤ ∑ _k ∈ Finset.range Φ.φ.natDegree, (Rq.lInftyNorm Φ x) ^ 2 :=
         Finset.sum_le_sum fun k hk =>
           Nat.pow_le_pow_left
-            (Finset.le_sup (f := fun k => (x.1.coeff k).valMinAbs.natAbs) hk) 2
+            (Finset.le_sup (f := fun k => (x.val.coeff k).valMinAbs.natAbs) hk) 2
     _ = Φ.φ.natDegree * (Rq.lInftyNorm Φ x) ^ 2 := by
         rw [Finset.sum_const, Finset.card_range, smul_eq_mul]
 
@@ -420,11 +422,11 @@ theorem vecLInftyNorm_sum_le_card_mul {ι : Type*} {cols K : ℕ} (s : Finset ι
   unfold vecLInftyNorm Rq.lInftyNorm
   refine Finset.sup_le fun j _ => Finset.sup_le fun k hk => ?_
   have happ : (∑ i ∈ s, v i) j = ∑ i ∈ s, v i j := Finset.sum_apply j s v
-  have hcoeff : ((∑ i ∈ s, v i) j).1.coeff k = ∑ i ∈ s, ((v i) j).1.coeff k := by
+  have hcoeff : ((∑ i ∈ s, v i) j).val.coeff k = ∑ i ∈ s, ((v i) j).val.coeff k := by
     rw [happ, ← Rq.coeffHom_apply Φ k, map_sum]
     simp only [Rq.coeffHom_apply]
   rw [hcoeff]
-  exact valMinAbs_natAbs_sum_le_card_mul s (fun i => ((v i) j).1.coeff k)
+  exact valMinAbs_natAbs_sum_le_card_mul s (fun i => ((v i) j).val.coeff k)
     (fun i hi => Rq.valMinAbs_natAbs_coeff_le_of_vecLInftyNorm_le Φ (h i hi) j
       (Finset.mem_range.mp hk))
 

@@ -153,12 +153,12 @@ theorem factorial_mul_lower (q : ℕ) (hq : 1 < q) {β : Type} [Fintype β] (c :
       rw [← hnS]; field_simp
     rw [this, Real.exp_sub, Real.exp_sum]
     congr 1
-    · rw [Real.exp_nat_mul, Real.exp_log hnR]
+    · rw [Real.exp_natCast_mul, Real.exp_log hnR]
     · refine Finset.prod_congr rfl fun b _ => ?_
       rcases Nat.eq_zero_or_pos (c b) with h | h
       · simp [h]
       · have : (0 : ℝ) < c b := by exact_mod_cast h
-        rw [Real.exp_nat_mul, Real.exp_log this]
+        rw [Real.exp_natCast_mul, Real.exp_log this]
   have hprod : ∏ b, ((c b).factorial : ℝ) ≤
       (Real.exp 1 * (n + 1)) ^ Fintype.card β * (∏ b, ((c b : ℝ) ^ c b)) / Real.exp 1 ^ n := by
     calc ∏ b, ((c b).factorial : ℝ)

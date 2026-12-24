@@ -225,7 +225,7 @@ private theorem near_capacity_field_le (c : ℝ≥0) {n k q : ℕ} (hn : 3 ≤ n
     (n : ℝ) + 2 * k * (n : ℝ) ^ (c : ℝ) ≤ q := by
   have hn0 : (3 : ℝ) ≤ n := by exact_mod_cast hn
   have hk' : (k : ℝ) ≤ n := by exact_mod_cast hk
-  have hone : (1 : ℝ) ≤ (n : ℝ) ^ (c : ℝ) := Real.one_le_rpow (by linarith) c.2
+  have hone : (1 : ℝ) ≤ (n : ℝ) ^ (c : ℝ) := Real.one_le_rpow (by linarith) c.val_nonneg
   rw [Real.rpow_add (by linarith), Real.rpow_two] at hq
   linarith [mul_le_mul_of_nonneg_right hk' (by linarith : (0 : ℝ) ≤ (n : ℝ) ^ (c : ℝ)),
     mul_le_mul_of_nonneg_left hone (by linarith : (0 : ℝ) ≤ n),

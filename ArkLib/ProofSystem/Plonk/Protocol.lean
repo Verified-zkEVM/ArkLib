@@ -195,8 +195,8 @@ private theorem eval_bind_oracle {c : Choreo.OracleScope} {Mid Out : OracleBundl
 private theorem eval_plonk_batch (x : Fin ix.ℓ → F) (a : Wires ix) (βγ : F × F)
     (Z : CPolynomial.DegreeLT F ix.N) (α : F) (t : QuotientPoly ix) (ζ : F) :
     (plonk ix x).eval () (plonkTranscript ix a βγ Z α t ζ) =
-      ([⟨"quotient", decide (((plonkBatch ix).poly ((x, βγ), α) (((), a), Z)).1.eval ζ =
-        t.1.eval ζ * (ζ ^ ix.N - 1))⟩], (), ()) := by
+      ([⟨"quotient", decide (((plonkBatch ix).poly ((x, βγ), α) (((), a), Z)).val.eval ζ =
+        t.val.eval ζ * (ζ ^ ix.N - 1))⟩], (), ()) := by
   simp only [plonk_eq_bind, plonkTranscript]
   rw [eval_bind_oracle (Choreo.attachWitness (wireInterface ix) x) (plonkAfterWitness ix) ()
     ⟨a, ⟨⟩⟩, Choreo.eval_attachWitness, plonkAfterWitness_eq_bind]
@@ -235,10 +235,11 @@ theorem eval_plonk (x : Fin ix.ℓ → F) (a : Wires ix) (β γ : F)
     (Z : CPolynomial.DegreeLT F ix.N) (α : F) (t : QuotientPoly ix) (ζ : F) :
     (plonk ix x).eval () (plonkTranscript ix a (β, γ) Z α t ζ) =
       ([⟨"quotient", decide (
-        gateValue ix x ζ (fun c => (a c).1.eval ζ) +
-          α * permValue ix β γ ζ (fun c => (a c).1.eval ζ) (Z.1.eval ζ) (Z.1.eval (ix.ω * ζ)) +
-          α ^ 2 * boundaryValue ix ζ (Z.1.eval ζ) =
-        t.1.eval ζ * (ζ ^ ix.N - 1))⟩], (), ()) := by
+        gateValue ix x ζ (fun c => (a c).val.eval ζ) +
+          α * permValue ix β γ ζ (fun c => (a c).val.eval ζ) (Z.val.eval ζ)
+            (Z.val.eval (ix.ω * ζ)) +
+          α ^ 2 * boundaryValue ix ζ (Z.val.eval ζ) =
+        t.val.eval ζ * (ζ ^ ix.N - 1))⟩], (), ()) := by
   rw [eval_plonk_batch]
   erw [eval_plonkBatch_poly]
 
@@ -258,11 +259,11 @@ theorem eval_plonk_residuals (x : Fin ix.ℓ → F) (a : Wires ix) (β γ : F)
       (accumulatorNumerator a' ix.labels.multiplier β γ)
       (accumulatorDenominator a'
         (Plonk.permutationPolynomials ix.domain ix.prepared ix.labels.label) β γ)
-      Z.1.toPoly
-    let bnd := CyclicAccumulator.boundaryResidual ix.domain ix.N_pos Z.1.toPoly
+      Z.val.toPoly
+    let bnd := CyclicAccumulator.boundaryResidual ix.domain ix.N_pos Z.val.toPoly
     (plonk ix x).eval () (plonkTranscript ix a (β, γ) Z α t ζ) =
       ([⟨"quotient", decide ((gate + α • perm + α ^ 2 • bnd).eval ζ =
-        t.1.toPoly.eval ζ * (ζ ^ ix.N - 1))⟩], (), ()) := by
+        t.val.toPoly.eval ζ * (ζ ^ ix.N - 1))⟩], (), ()) := by
   intro a' gate perm bnd
   rw [eval_plonk_batch, CPolynomial.eval_toPoly, CPolynomial.eval_toPoly, plonkBatch_toPoly]
   simp only [Fin.sum_univ_three, plonkResiduals_zero, plonkResiduals_one, plonkResiduals_two,

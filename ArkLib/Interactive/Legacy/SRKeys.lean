@@ -79,7 +79,7 @@ def srPrefixEquiv (pSpec : _root_.ProtocolSpec n) (j : Fin n) :
 def srMessagesFrom : (k m : ℕ) → (h : k + m = n) →
     pSpec.MessagesUpTo ⟨k, by omega⟩ →
     (c : ChallengeNode plainRoles (suffix pSpec k m h)) →
-    pSpec.MessagesUpTo (challengeRound k m h c).1.castSucc
+    pSpec.MessagesUpTo (challengeRound k m h c).val.castSucc
   | _, 0, _, _, c => c.val.elim
   | _k, _m + 1, _, pre, ⟨.inl _, _⟩ => pre
   | k, m + 1, _, pre, ⟨.inr ⟨x, c⟩, hc⟩ =>
@@ -100,7 +100,7 @@ private theorem srRound_le : (k m : ℕ) → (h : k + m = n) →
 
 private def srPrefixRestrict (k : ℕ) (i : Fin (n + 1)) (h : k ≤ i.val)
     (messages : pSpec.MessagesUpTo i) : pSpec.MessagesUpTo ⟨k, by omega⟩ :=
-  fun j => messages ⟨j.1.castLE h, j.2⟩
+  fun j => messages ⟨j.val.castLE h, j.property⟩
 
 /-- Recover a challenge node in a suffix and the messages before the suffix. -/
 @[no_expose] def srNodeFrom : (k m : ℕ) → (h : k + m = n) →

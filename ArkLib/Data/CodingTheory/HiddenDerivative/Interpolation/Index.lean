@@ -235,7 +235,7 @@ def exactInterpolationPolynomial [CommSemiring R] (hdD : d < D) :
 theorem exactInterpolationRepr_apply [CommSemiring R] (hdD : d < D)
     (Q : exactInterpolationSpace R D A d m M W hdD)
     (u : ExactInterpolationIndex D A d m M W hdD) :
-    exactInterpolationRepr hdD Q u = Q.1.coeff u.1 :=
+    exactInterpolationRepr hdD Q u = Q.val.coeff u.val :=
   rfl
 
 /-- A single coefficient reconstructs the corresponding monomial. -/
@@ -243,12 +243,12 @@ theorem exactInterpolationRepr_apply [CommSemiring R] (hdD : d < D)
 theorem exactInterpolationPolynomial_single [CommSemiring R] (hdD : d < D)
     (u : ExactInterpolationIndex D A d m M W hdD) (a : R) :
     (exactInterpolationPolynomial hdD (Finsupp.single u a) : DifferentialPolynomial R d) =
-      MvPolynomial.monomial u.1 a := by
+      MvPolynomial.monomial u.val a := by
   change AddMonoidAlgebra.ofCoeff
       (↑((Finsupp.supportedEquivFinsupp
         (↑(exactInterpolationExponents D A d m M W hdD) :
           Set (JetVariable d →₀ ℕ))).symm (Finsupp.single u a))) =
-    MvPolynomial.monomial u.1 a
+    MvPolynomial.monomial u.val a
   rw [Finsupp.supportedEquivFinsupp_symm_single]
   rfl
 
@@ -266,7 +266,7 @@ theorem exactInterpolationCoefficientEvaluator_single [CommSemiring R] [AddCommM
     [Module R V] (hdD : d < D) (eval : DifferentialPolynomial R d →ₗ[R] V)
     (u : ExactInterpolationIndex D A d m M W hdD) (a : R) :
     exactInterpolationCoefficientEvaluator hdD eval (Finsupp.single u a) =
-      eval (MvPolynomial.monomial u.1 a) := by
+      eval (MvPolynomial.monomial u.val a) := by
   simp [exactInterpolationCoefficientEvaluator]
 
 /-! ### Degree bounds -/

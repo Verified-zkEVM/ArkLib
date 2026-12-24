@@ -50,9 +50,9 @@ private def evaluationEmbedding {ι F : Type*} [Field F] [Fintype ι] {messageDi
     apply Subtype.ext
     apply Polynomial.eq_of_degrees_lt_of_eval_index_eq Finset.univ domain.injective.injOn
     · simpa only [Finset.card_univ] using
-        (Polynomial.mem_degreeLT.mp p.2).trans_le (Nat.cast_le.mpr hMessageDim)
+        (Polynomial.mem_degreeLT.mp p.property).trans_le (Nat.cast_le.mpr hMessageDim)
     · simpa only [Finset.card_univ] using
-        (Polynomial.mem_degreeLT.mp p'.2).trans_le (Nat.cast_le.mpr hMessageDim)
+        (Polynomial.mem_degreeLT.mp p'.property).trans_le (Nat.cast_le.mpr hMessageDim)
     · intro i _
       exact congrFun hEvaluation i
 
@@ -71,7 +71,7 @@ private lemma agreeingPolynomials_encard_le_Lambda {ι F : Type*} [Field F]
       intro p _ q _ heval
       exact embedding.injective heval) (by
       intro p _
-      exact ReedSolomon.evalOnPoints_mem_code_of_degree_lt (Polynomial.mem_degreeLT.mp p.2))
+      exact ReedSolomon.evalOnPoints_mem_code_of_degree_lt (Polynomial.mem_degreeLT.mp p.property))
   simpa [agreeingPolynomials] using h
 
 /-- The finite message-polynomial enumeration induced by its coefficient vectors. -/

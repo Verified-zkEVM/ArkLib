@@ -266,7 +266,7 @@ theorem degree_toPoly_nodeInterpolant_le (ν : Fin (deg + 1) → Node R) (v : Fi
   by_cases hinf : inftyNodes ν = ∅
   · rw [hinf, Finset.sum_empty, Polynomial.C_0, zero_mul, Polynomial.natDegree_zero]
     exact Nat.zero_le _
-  · have hpos := (Finset.nonempty_iff_ne_empty.mpr hinf).card_pos
+  · have hpos := (Finset.ne_empty_iff_nonempty.mp hinf).card_pos
     refine (Polynomial.natDegree_C_mul_le _ _).trans ?_
     rw [Lagrange.natDegree_nodal]
     omega

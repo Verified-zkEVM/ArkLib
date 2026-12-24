@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Data.Polynomial.BinaryTraceQuotient
+public import Mathlib.Algebra.GroupWithZero.Units.Equiv
 public import Mathlib.Algebra.CharP.CharAndCard
 
 /-!
@@ -107,7 +108,7 @@ lemma binaryTraceQuotient_agreement_card {m : ℕ} (hcard : Fintype.card F = 2 ^
   have : CharP F 2 := charP_of_card_eq_prime_pow hcard
   -- Multiplication by s² permutes the field and preserves the trace-fiber count.
   have himage : Function.Bijective (fun x : F ↦ s ^ 2 * x) := by
-    exact (Equiv.mulLeft₀ (s ^ 2) (pow_ne_zero 2 hs)).bijective
+    exact mulLeft_bijective₀ (s ^ 2) (pow_ne_zero 2 hs)
   let traceSet := Finset.univ.filter fun y : F ↦ binaryTrace m y = 1
   have hcard_trace : traceSet.card = Fintype.card F / 2 := by
     simpa [traceSet, binaryTraceFiber] using binaryTraceFiber_one_card (F := F) hcard

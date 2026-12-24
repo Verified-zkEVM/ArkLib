@@ -30,7 +30,7 @@ local notation "World" => ambient + keyedChallengeSpec StmtIn protocol
 def FiatShamir.verifierLog (stmt : StmtIn) {path : Path protocol}
     (view : TranscriptAt plainRoles protocol path) (decision : QueryLog ambient) : QueryLog World :=
   let entries : QueryLog (keyedChallengeSpec StmtIn protocol) :=
-    view.1.challengeEntries.map fun e => ⟨(stmt, e.1), e.2⟩
+    view.val.challengeEntries.map fun e => ⟨(stmt, e.1), e.2⟩
   entries.inr ++ decision.inl
 
 private theorem lookup_of_mem_nodup {κ : Type} {spec : OracleSpec κ} [DecidableEq κ]
@@ -76,7 +76,7 @@ private theorem log_completeWith {κ : Type} {spec : OracleSpec κ} (protocol : 
     (entry : Sigma (challengeSpec plainRoles protocol) → Sigma spec)
     (single : ∀ q, (draw q).withQueryLog = (fun a => (a, [entry ⟨q, a⟩])) <$> draw q) :
     (completeWith protocol path' draw).withQueryLog =
-      (fun v => (v, v.1.challengeEntries.map entry)) <$> completeWith protocol path' draw := by
+      (fun v => (v, v.val.challengeEntries.map entry)) <$> completeWith protocol path' draw := by
   induction protocol using FreeM.rec with
   | pure u => cases path'; rfl
   | liftBind a rest ih =>
@@ -107,7 +107,7 @@ private theorem log_completeWith {κ : Type} {spec : OracleSpec κ} (protocol : 
 /-- Logging completion records exactly the challenge entries of the returned view in path order. -/
 theorem FiatShamir.withQueryLog_complete (stmt : StmtIn) (path : Path protocol) :
     (complete stmt path).withQueryLog =
-      (fun v => (v, v.1.challengeEntries.map fun e =>
+      (fun v => (v, v.val.challengeEntries.map fun e =>
         (⟨(stmt, e.1), e.2⟩ : Sigma (keyedChallengeSpec StmtIn protocol)))) <$> complete stmt
           path := by
   apply log_completeWith

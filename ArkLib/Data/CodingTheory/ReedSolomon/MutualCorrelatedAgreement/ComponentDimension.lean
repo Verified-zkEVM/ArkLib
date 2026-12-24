@@ -15,6 +15,7 @@ public import ArkLib.ToMathlib.RingTheory.MvPolynomial.AwayPresentation
 public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
 public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.DimensionSensitiveIncidence
 public import Mathlib.RingTheory.Localization.FractionRing
+public import Mathlib.RingTheory.MvPolynomial.Tower
 /-!
 # Dimensions of retained Taylor-chart components
 
@@ -236,7 +237,7 @@ theorem fixedCoefficientEvaluation_mem_ker_chartCoefficientMap_of_exponent
     (hhigh : ∀ l : Fin K, k ≤ l.val →
       commonTaylorNumerator center Q τ l.val ∈ P) :
     fixedCoefficientEvaluation k (α - center) y ∈
-      RingHom.ker (chartCoefficientMap center Q K k hkK P (τ := τ)).toRingHom := by
+      RingHom.ker (RingHomClass.toRingHom (chartCoefficientMap center Q K k hkK P (τ := τ))) := by
   let s := initialJetSeparant center Q
   let g : ChartRing r E →ₐ[E] ChartAway P s :=
     (IsScalarTower.toAlgHom E (ChartRing r E ⧸ P) _).comp (Ideal.Quotient.mkₐ E P)
@@ -273,7 +274,7 @@ theorem chart_prime_affineHilbertPolynomial_natDegree_le_of_agreements_of_expone
       intro hz
       exact hs (Ideal.Quotient.eq_zero_iff_mem.mp hz)
     let Φ := chartCoefficientMap center Q K k hkK P (τ := τ)
-    let J : Ideal (MvPolynomial (Fin k) E) := RingHom.ker Φ.toRingHom
+    let J : Ideal (MvPolynomial (Fin k) E) := RingHom.ker (RingHomClass.toRingHom Φ)
     let β : Fin c ↪ E :=
       ⟨fun i ↦ α i - center, fun i j hij ↦ α.injective (sub_left_injective hij)⟩
     have heval (i : Fin c) : fixedCoefficientEvaluation k (β i) (y i) ∈ J := by
@@ -310,7 +311,7 @@ theorem chart_dimensionSensitive_component_of_exponent
   dsimp only
   let s := initialJetSeparant center Q
   let Φ := chartCoefficientMap center Q K k hkK P (τ := τ)
-  let J : Ideal (MvPolynomial (Fin k) E) := RingHom.ker Φ.toRingHom
+  let J : Ideal (MvPolynomial (Fin k) E) := RingHom.ker (RingHomClass.toRingHom Φ)
   let β : Fin n ↪ E :=
     ⟨fun i ↦ α i - center, fun i j hij ↦ α.injective (sub_left_injective hij)⟩
   have heval (i : Fin n)
@@ -525,7 +526,7 @@ theorem polynomialCoefficientEvaluation_mem_ker_sourceCoefficientMap_of_exponent
     (hhigh : ∀ l : Fin K, k ≤ l.val →
       jointCommonTaylorNumerator center Q τ l ∈ P) :
     polynomialCoefficientEvaluation k (α - center) received ∈
-      RingHom.ker (sourceCoefficientMap center Q K k hkK P (τ := τ)).toRingHom := by
+      RingHom.ker (RingHomClass.toRingHom (sourceCoefficientMap center Q K k hkK P (τ := τ))) := by
   let s := jointInitialJetSeparant center Q
   let g : SourceRing r E →ₐ[E] SourceAway P s :=
     (IsScalarTower.toAlgHom E (SourceRing r E ⧸ P) _).comp (Ideal.Quotient.mkₐ E P)
@@ -566,7 +567,7 @@ theorem
     intro h
     exact hs (Ideal.Quotient.eq_zero_iff_mem.mp h)
   let Φ := sourceCoefficientMap center Q K k hkK P (τ := τ)
-  let J : Ideal (MvPolynomial (Option (Fin k)) E) := RingHom.ker Φ.toRingHom
+  let J : Ideal (MvPolynomial (Option (Fin k)) E) := RingHom.ker (RingHomClass.toRingHom Φ)
   let β : Fin c ↪ E :=
     ⟨fun i ↦ α i - center, fun i j hij ↦ α.injective (sub_left_injective hij)⟩
   have heval (i : Fin c) :
@@ -606,7 +607,7 @@ theorem symbolicSourcePolynomial_dimensionSensitive_component_of_exponent
     jointTaylorAgreementEquation center Q K τ (Polynomial.C (α i)) (received i)
   let s := jointInitialJetSeparant center Q
   let Φ := sourceCoefficientMap center Q K k hkK P (τ := τ)
-  let J : Ideal (MvPolynomial (Option (Fin k)) E) := RingHom.ker Φ.toRingHom
+  let J : Ideal (MvPolynomial (Option (Fin k)) E) := RingHom.ker (RingHomClass.toRingHom Φ)
   have hregular : IsLeftRegular (Ideal.Quotient.mk P s) := by
     rw [isLeftRegular_iff_isRegular]
     apply isRegular_iff_ne_zero.mpr

@@ -301,7 +301,7 @@ private noncomputable def tinyCurveCertificate :
   let Q : DifferentialPolynomial ℚ[X] 1 := MvPolynomial.X (some (0 : Fin 2))
   refine ⟨Q, ?_, ?_, ?_⟩
   · intro u
-    by_cases hu : Finsupp.single (some (0 : Fin 2)) 1 = u
+    by_cases hu : u = Finsupp.single (some (0 : Fin 2)) 1
     · simp [Q, MvPolynomial.coeff_X, hu]
     · simp [Q, MvPolynomial.coeff_X, hu]
   · intro u hu

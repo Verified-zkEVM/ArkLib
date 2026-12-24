@@ -65,7 +65,7 @@ theorem coeff_taylor_centeredCoefficientPrefix (center : R) (c : ℕ → R) (K i
     · simp
     · intro j _ hj
       rw [coeff_monomial, Finsupp.single_apply, ite_eq_right]
-      exact fun h ↦ hj (Fin.ext h)
+      exact fun h ↦ hj (Fin.ext h.symm)
     · simp
   · rw [ite_eq_right hi]
     apply Finset.sum_eq_zero

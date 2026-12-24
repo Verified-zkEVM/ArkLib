@@ -50,7 +50,7 @@ def Verifier.fiatShamir (V : Verifier ambient protocol StmtIn StmtOut) :
     let path := ProtocolSpec.narg.pathEquiv proof.path
     let route := QueryImpl.id' (ambient + keyedChallengeSpec StmtIn protocol)
     let completed ← simulateQ route.restrictRight (complete stmt path)
-    simulateQ route.restrictLeft (V.verify stmt completed.1).run
+    simulateQ route.restrictLeft (V.verify stmt completed.val).run
 
 /-- Compile a reduction by running its prover against the keyed challenge oracle and sending
 the resulting path. The prover then outputs the source prover's statement and witness. -/
@@ -77,7 +77,7 @@ theorem liftComp_fiatShamir_verify (V : Verifier ambient protocol StmtIn StmtOut
       (do
         let completed ← simulateQ QueryImpl.challengeWithCoins
           (complete stmt (ProtocolSpec.narg.pathEquiv proof.path))
-        simulateQ QueryImpl.verifierWithCoins (V.verify stmt completed.1).run) := by
+        simulateQ QueryImpl.verifierWithCoins (V.verify stmt completed.val).run) := by
   let route := QueryImpl.ofLift (ambient + keyedChallengeSpec StmtIn protocol)
     (OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)))
   change simulateQ route (_ >>= _) = _
@@ -119,7 +119,7 @@ private theorem runStage_fiatShamir_replay {Out : Type}
     (simulateQ (world.prod (.cached _)).withImports.impl (do
       let ⟨tr, out, _⟩ ← FiatShamir.runProver stmt p
       let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt tr.path)
-      let verdict ← simulateQ QueryImpl.verifierWithCoins (V.verify stmt view.1).run
+      let verdict ← simulateQ QueryImpl.verifierWithCoins (V.verify stmt view.val).run
       pure (FiatShamir.ofOutcome ⟨tr, out, verdict⟩))).run state =
     (simulateQ (world.prod (.cached _)).withImports.impl
       (FiatShamir.ofOutcome <$> keyRunByStatement stmt (V.runWithCoins stmt p))).run state := by
@@ -144,7 +144,7 @@ theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient protocol S
         let ⟨tr, out, _⟩ ← FiatShamir.runProver stmt p
         let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt tr.path)
         let verdict ← simulateQ QueryImpl.verifierWithCoins
-          (R.verifier.verify stmt view.1).run
+          (R.verifier.verify stmt view.val).run
         pure (FiatShamir.ofOutcome ⟨tr, out, verdict⟩)) := by
       rw [Reduction.runOutcome, NARG.Verifier.runWithCoins_eq,
         ProtocolSpec.narg.experiment_prod keyed (.fresh _) PUnit.unit rfl]

@@ -78,7 +78,7 @@ theorem verifier_rbrKnowledgeSoundness {σ : Type} (init : ProbComp σ)
       toFun_empty := fun _ _ h => h
       toFun_next := fun m => Fin.elim0 m
       toFun_full := fun s tr _ h => ?_ },
-    fun _ i => Fin.elim0 i.1⟩
+    fun _ i => Fin.elim0 i.val⟩
   obtain ⟨-, hp⟩ := (guardedForm (L := L) (ℓ' := ℓ')).check_and_of_prEvent_pos h
   have hacc : ((guardedForm (L := L) (ℓ' := ℓ')).out s tr).1 = true := by
     revert hp

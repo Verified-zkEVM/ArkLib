@@ -119,7 +119,7 @@ theorem id_knowledgeSoundnessWith (init : ProbComp σ)
     ⟨fun _ _ => true, fun s _ => s, fun _ _ => rfl⟩
   rw [G.knowledgeSoundnessWith_iff]
   intro Aux stmt aux P
-  rw [ENNReal.coe_zero, le_zero_iff]
+  rw [ENNReal.coe_zero, nonpos_iff_eq_zero]
   apply prEvent_eq_zero_of_forall_not
   rintro z ⟨_, hf, hr⟩
   exact hf z.1.2.2 rfl hr

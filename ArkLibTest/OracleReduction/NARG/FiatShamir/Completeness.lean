@@ -32,8 +32,8 @@ def prover {ι : Type} {oSpec : OracleSpec ι} : Prover oSpec Unit Unit Unit Uni
   input := fun _ => ()
   sendMessage := fun i _ => by
     have hfalse : False := by
-      have hi : i.1 = 0 := Fin.fin_one_eq_zero _
-      have h := i.2
+      have hi : i.val = 0 := Fin.fin_one_eq_zero _
+      have h := i.property
       simp [hi, spec] at h
     exact hfalse.elim
   receiveChallenge := fun _ _ => pure (fun _ => ())
@@ -136,15 +136,15 @@ private def statefulProtocol : InteractiveProtocol bitSpec Unit Unit spec where
 def emptyPayloadEquiv : FiatShamirNARGString spec UInt8 0 ≃ Vector UInt8 0 where
   toFun p := p.1
   invFun salt := (salt, fun i => by
-    have hi := i.2
-    have hz := Fin.fin_one_eq_zero i.1
+    have hi := i.property
+    have hz := Fin.fin_one_eq_zero i.val
     simp [spec, hz] at hi)
   left_inv p := by
     apply Prod.ext
     · rfl
     · funext i
-      have hi := i.2
-      have hz := Fin.fin_one_eq_zero i.1
+      have hi := i.property
+      have hz := Fin.fin_one_eq_zero i.val
       simp [spec, hz] at hi
   right_inv _ := rfl
 

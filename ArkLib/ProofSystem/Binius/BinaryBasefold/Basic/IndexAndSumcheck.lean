@@ -153,7 +153,7 @@ lemma oraclePosition_mul_blockSize_lt_rounds (ℓ ϑ : ℕ) [NeZero ϑ] [NeZero 
     ∀ j: Fin (toOutCodewordsCount ℓ ϑ i), j.val * ϑ < ℓ := by
   intro j
   unfold toOutCodewordsCount
-  have h_j_lt : j.val < i.val / ϑ + if i.val < ℓ then 1 else 0 := j.2
+  have h_j_lt : j.val < i.val / ϑ + if i.val < ℓ then 1 else 0 := j.isLt
   have h_j_mul_ϑ_lt := oraclePosition_mul_blockSize_le_frontier ℓ ϑ i j
   calc
     ↑j * ϑ ≤ if ↑i < ℓ then ↑i else ℓ - ϑ := by omega

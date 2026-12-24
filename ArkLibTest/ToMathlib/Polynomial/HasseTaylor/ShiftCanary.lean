@@ -33,8 +33,7 @@ example : normalizedBackwardTaylorError (1 : ℤ) (X ^ 2) 1 = -X := by
   ext n
   by_cases hn : n = 1
   · simp [coeff_divX, coeff_X_pow, coeff_X, hn]
-  · have hn' : 1 ≠ n := Ne.symm hn
-    simp [coeff_divX, coeff_X_pow, coeff_X, hn, hn']
+  · simp [coeff_divX, coeff_X_pow, coeff_X, hn]
 
 private theorem hasseDeriv_one_X_cube {R : Type*} [CommRing R] :
     hasseDeriv 1 (X ^ 3 : R[X]) = C 3 * X ^ 2 := by

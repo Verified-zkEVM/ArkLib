@@ -65,7 +65,7 @@ def globalPointTranslationImage (d : ℕ) (center received : R) :
 `(center, received)`. -/
 def globalPointTranslation (center received : R) :
     DifferentialPolynomial R d →ₐ[R] DifferentialPolynomial R d :=
-  bind₁ (globalPointTranslationImage d center received)
+  aeval (globalPointTranslationImage d center received)
 
 /-- `globalPointTranslation center received` sends `X` to `center + X`. -/
 @[simp]
@@ -131,7 +131,7 @@ theorem globalPointTranslation_mem_restrictWeightAtMost {M : Type*} [AddCommMono
     (hY₀ : 0 ≤ w (some 0)) (center received : R) {a : M} {Q : DifferentialPolynomial R d}
     (hQ : Q ∈ restrictWeightAtMost (R := R) w a) :
     globalPointTranslation center received Q ∈ restrictWeightAtMost (R := R) w a := by
-  refine bind₁_mem_restrictWeightAtMost (fun v => ?_) hQ
+  refine aeval_mem_restrictWeightAtMost (fun v => ?_) hQ
   rcases v with _ | j
   · exact add_mem (C_mem_restrictWeightAtMost w hX _) (X_mem_restrictWeightAtMost w _ le_rfl)
   · refine Fin.cases ?_ (fun i => ?_) j

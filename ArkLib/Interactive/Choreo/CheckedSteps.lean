@@ -386,9 +386,9 @@ theorem card_sampleBadChallenge_le_of_unit {C : Type} [Finite C]
       ⟨fun ⟨_, ⟨⟩, hw, _⟩ => hw hin⟩
     simp
   · refine le_trans ?_ (h hin)
-    refine Nat.card_le_card_of_injective (fun c => ⟨c.1, ?_⟩)
+    refine Nat.card_le_card_of_injective (fun c => ⟨c.val, ?_⟩)
       fun _ _ he => Subtype.ext (congrArg Subtype.val he :)
-    obtain ⟨⟨⟩, _, hw⟩ := c.2
+    obtain ⟨⟨⟩, _, hw⟩ := c.property
     exact hw
 
 variable {C : Type} {check : StmtIn → Bool} {f : StmtIn → C → StmtOut}
@@ -671,18 +671,19 @@ def _root_.Interactive.KnowledgeStateFunction.decodeFirst
     match pathPrefix, history with
     | .root _, _ => F.Witness stmt (.root _) ⟨⟩
     | .down _ tail, history =>
-      F.Witness stmt (.down (dec stmt history.1.1) tail) ⟨⟨dec stmt history.1.1, rfl⟩, history.2⟩
+      F.Witness stmt (.down (dec stmt history.1.val) tail)
+        ⟨⟨dec stmt history.1.val, rfl⟩, history.2⟩
   toFun stmt {_} pathPrefix history :=
     match pathPrefix, history with
     | .root _, _ => F.toFun stmt (.root _) ⟨⟩
     | .down _ tail, history =>
-      F.toFun stmt (.down (dec stmt history.1.1) tail) ⟨⟨dec stmt history.1.1, rfl⟩, history.2⟩
+      F.toFun stmt (.down (dec stmt history.1.val) tail) ⟨⟨dec stmt history.1.val, rfl⟩, history.2⟩
   extractRoot := F.extractRoot
   extractStep stmt {_ _} pathPrefix history x :=
     match pathPrefix, history, x with
     | .root _, _, m' => F.extractStep stmt (.root _) ⟨⟩ (dec stmt m')
     | .down _ tail, history, x =>
-      F.extractStep stmt (.down (dec stmt history.1.1) tail) ⟨⟨dec stmt history.1.1, rfl⟩,
+      F.extractStep stmt (.down (dec stmt history.1.val) tail) ⟨⟨dec stmt history.1.val, rfl⟩,
         history.2⟩ x
   extractLeaf stmt pathPrefix history := by
     rcases pathPrefix with _ | ⟨_, tail⟩
@@ -693,7 +694,7 @@ def _root_.Interactive.KnowledgeStateFunction.decodeFirst
     match pathPrefix, history, x with
     | .root _, _, m' => F.proverMove (.root _) ⟨⟩ stmt hsender (dec stmt m')
     | .down _ tail, history, x =>
-      F.proverMove (.down (dec stmt history.1.1) tail) ⟨⟨dec stmt history.1.1, rfl⟩, history.2⟩
+      F.proverMove (.down (dec stmt history.1.val) tail) ⟨⟨dec stmt history.1.val, rfl⟩, history.2⟩
         stmt hsender x
   fullTranscript pathPrefix history stmt w hv := by
     rcases pathPrefix with _ | ⟨_, tail⟩

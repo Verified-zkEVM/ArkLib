@@ -53,7 +53,7 @@ variable [BEq R] [LawfulBEq R] (Φ : CyclotomicModulus R) [IsCyclotomic Φ]
 omit [IsCyclotomic Φ] in
 /-- Canonical representatives are injective: `Rq` elements with equal representative
 polynomials are equal. -/
-theorem val_toPoly_injective : Function.Injective (fun a : Rq Φ => a.1.toPoly) := by
+theorem val_toPoly_injective : Function.Injective (fun a : Rq Φ => a.val.toPoly) := by
   intro a b h
   exact Subtype.ext (toPoly_injective h)
 
@@ -67,17 +67,17 @@ reduction. -/
 
 /-- Coset law for addition. -/
 theorem modulus_dvd_toPoly_add_sub (a b : Rq Φ) :
-    Φ.φ.toPoly ∣ (a + b).1.toPoly - (a.1.toPoly + b.1.toPoly) := by
-  have h : Φ.quotientHom ((a + b).1) = Φ.quotientHom (a.1 + b.1) := by
-    rw [show (a + b).1 = Φ.reduce (a.1 + b.1) from rfl, quotientHom_reduce]
+    Φ.φ.toPoly ∣ (a + b).val.toPoly - (a.val.toPoly + b.val.toPoly) := by
+  have h : Φ.quotientHom ((a + b).val) = Φ.quotientHom (a.val + b.val) := by
+    rw [show (a + b).val = Φ.reduce (a.val + b.val) from rfl, quotientHom_reduce]
   rw [quotientHom_apply, quotientHom_apply, toPoly_add] at h
   rwa [Ideal.Quotient.eq, modIdeal, Ideal.mem_span_singleton] at h
 
 /-- Coset law for multiplication. -/
 theorem modulus_dvd_toPoly_mul_sub (a b : Rq Φ) :
-    Φ.φ.toPoly ∣ (a * b).1.toPoly - a.1.toPoly * b.1.toPoly := by
-  have h : Φ.quotientHom ((a * b).1) = Φ.quotientHom (a.1 * b.1) := by
-    rw [show (a * b).1 = Φ.reduce (a.1 * b.1) from rfl, quotientHom_reduce]
+    Φ.φ.toPoly ∣ (a * b).val.toPoly - a.val.toPoly * b.val.toPoly := by
+  have h : Φ.quotientHom ((a * b).val) = Φ.quotientHom (a.val * b.val) := by
+    rw [show (a * b).val = Φ.reduce (a.val * b.val) from rfl, quotientHom_reduce]
   rw [quotientHom_apply, quotientHom_apply, toPoly_mul] at h
   rwa [Ideal.Quotient.eq, modIdeal, Ideal.mem_span_singleton] at h
 

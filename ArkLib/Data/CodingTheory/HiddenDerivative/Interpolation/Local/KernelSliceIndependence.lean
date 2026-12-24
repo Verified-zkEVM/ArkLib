@@ -208,7 +208,7 @@ theorem exhibitedKernelFamilyMap_injective (m M W : ℕ) :
         (by simpa only [map_mul, map_pow, map_zero] using
           congrArg (optionEquivLeft R (Fin d)) hG)
     exact Subtype.ext (eq_zero_of_localTCoefficient_zero_eq_zero
-      (fun e he => tDegree_eq_zero_of_mem_kernelSliceSourceSpace G.2 he) h0)
+      (fun e he => tDegree_eq_zero_of_mem_kernelSliceSourceSpace G.property he) h0)
 
 /-- The family map, as a map into the kernel of the intermediate constraint map. The hypothesis
 `0 < d` is the one of `intermediateConstraintMap_boundedExhibitedKernelMap_eq_zero`. -/

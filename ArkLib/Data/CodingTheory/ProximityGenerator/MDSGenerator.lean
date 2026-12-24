@@ -161,7 +161,8 @@ lemma card_filter_dotProduct_eq_zero_le_of_isMDSGenerator {S : Type} [Fintype S]
     (Finset.univ.filter fun x => G x ⬝ᵥ v = 0).card ≤ Fintype.card ℓ - 1 := by
   have hinj : Function.Injective (M_G G).mulVec :=
     Matrix.mulVec_injective_iff.mpr <| linearIndependent_iff_card_eq_finrank_span.mpr <| by
-      rw [Set.finrank, ← Matrix.rank_eq_finrank_span_cols]; exact hdim.symm
+      rw [Set.finrank, Matrix.finrank_span_range_col, rank_eq_dim_fromColGenMat]
+      exact hdim.symm
   have hne : (M_G G).mulVec v ≠ 0 := fun h => hv (hinj (h.trans (Matrix.mulVec_zero _).symm))
   have hdist : Code.dist (LinearCode.fromColGenMat (M_G G)).carrier
       = Fintype.card S - Fintype.card ℓ + 1 := by rw [← hdim]; exact hG
@@ -221,14 +222,14 @@ lemma card_filter_sum_smul_eq_le_of_isMDSGenerator {S : Type} [Fintype S]
   obtain ⟨f⟩ := Function.Embedding.nonempty_of_card_le (α := ℓ)
     (β := (Finset.univ.filter fun x => ∑ j, G x j • v j = ∑ j, G x j • w j))
     (by rw [Fintype.card_coe]; omega)
-  have hf : Function.Injective fun k => (f k).1 := Subtype.val_injective.comp f.injective
-  set M : Matrix ℓ ℓ F := Matrix.of fun k j => G (f k).1 j with hM
+  have hf : Function.Injective fun k => (f k).val := Subtype.val_injective.comp f.injective
+  set M : Matrix ℓ ℓ F := Matrix.of fun k j => G (f k).val j with hM
   have hNM : M⁻¹ * M = 1 := Matrix.nonsing_inv_mul M
     ((Matrix.isUnit_iff_isUnit_det M).mp (isUnit_of_isMDSGenerator G hG hdim hf))
   refine hvw (funext fun j => ?_)
   rw [← sum_smul_sum_smul_eq_of_mul_eq_one hNM v j, ← sum_smul_sum_smul_eq_of_mul_eq_one hNM w j]
   refine Finset.sum_congr rfl fun k _ => ?_
-  have hk := (Finset.mem_filter.mp (f k).2).2
+  have hk := (Finset.mem_filter.mp (f k).property).2
   simp only [hM, Matrix.of_apply]
   rw [hk]
 
@@ -351,8 +352,8 @@ lemma card_filter_isMCA_le_of_isMDSGenerator {S : Type} [Fintype S] [DecidableEq
   choose! T c hc hTc hcT hTbad using hbad
   obtain ⟨f⟩ := Function.Embedding.nonempty_of_card_le (α := ℓ) (β := B)
     (by rw [Fintype.card_coe]; omega)
-  set xs : ℓ → S := fun k => (f k).1
-  have hxsB : ∀ k, xs k ∈ B := fun k => (f k).2
+  set xs : ℓ → S := fun k => (f k).val
+  have hxsB : ∀ k, xs k ∈ B := fun k => (f k).property
   set Tc : Finset ι := Finset.univ.biUnion fun k => (T (xs k))ᶜ
   have hTc_card : Tc.card ≤ L * e :=
     (Finset.card_biUnion_le_card_mul _ _ _ fun k _ => hTc _ (hxsB k)).trans_eq
@@ -382,7 +383,7 @@ lemma card_filter_isMCA_le_of_isMDSGenerator {S : Type} [Fintype S] [DecidableEq
     by_contra! hnone
     obtain ⟨j, hj⟩ := hTbad x hx
     exact hj ((mem_projectedCodeSubmod_iff MC (T x) _).mpr ⟨cs j, hcs_mem j, funext fun i =>
-      congrFun (not_not.mp (mt Code.mem_disagreementCols.mpr (hnone i.1 i.2))) j⟩)
+      congrFun (not_not.mp (mt Code.mem_disagreementCols.mpr (hnone i.val i.property))) j⟩)
   have hα : B.card ≤ E.card * r :=
     (Finset.card_le_card fun x hx => by
       obtain ⟨i, hiT, hiE⟩ := hE_of_bad x hx
@@ -423,7 +424,7 @@ lemma mcaError_le_mdsMCAError_of_lt {S : Type} [Fintype S] [SampleableType S]
       ⟨Finset.univ.filter fun x => IsMCA G MC x U γ, ?_,
         fun x hx h => hx (Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩)⟩).trans_eq ?_
   · rw [mul_comm (Fintype.card ι : ℝ), ← Nat.cast_pred (by omega)]
-    exact_mod_cast card_filter_isMCA_le_of_isMDSGenerator G hG hdim MC U γ.2.1 hγ
+    exact_mod_cast card_filter_isMCA_le_of_isMDSGenerator G hG hdim MC U γ.property.1 hγ
   · simp only [mdsMCAError, ite_eq_left hγ, mul_div_assoc]
     rfl
 
@@ -486,7 +487,7 @@ lemma isMaxCADomain_inf_of_isMDSGenerator {S : Type} [Fintype S] [DecidableEq F]
   obtain ⟨cs, hcs_mem, hU_cs, -⟩ := exists_codewordSpan_of_isMDSGenerator G hG hdim MC U hxs
     hc fun k i hi => (hcT k).1 i (hA₀sub k hi)
   refine ⟨fun j => (mem_projectedCodeSubmod_iff MC A₀ _).mpr
-      ⟨cs j, hcs_mem j, funext fun i => hU_cs j i.1 i.2⟩,
+      ⟨cs j, hcs_mem j, funext fun i => hU_cs j i.val i.property⟩,
     fun B hB hA₀B => Finset.le_inf fun k _ => ?_⟩
   obtain ⟨c', hc', hc'B⟩ := projectedCode_linearCombination MC B U (G (xs k)) fun j =>
     (mem_projectedCodeSubmod_iff MC B _).mp (hB j)
@@ -547,8 +548,9 @@ lemma sum_card_sdiff_le_pred_mul_card_compl_of_isMDSGenerator {S : Type}
       (by rw [Fintype.card_coe]; omega)
     have heq := inf_isMaxAgreementDomain_eq_of_isMDSGenerator G hG hdim MC U hxs hA₀ hcard hB
       hA₀B (Subtype.val_injective.comp f.injective)
-    have hpinf : p ∈ Finset.univ.inf fun k => B ((f k).1) :=
-      Finset.mem_inf.mpr fun k _ => ((Finset.mem_bipartiteBelow (fun t q => q ∈ B t)).mp (f k).2).2
+    have hpinf : p ∈ Finset.univ.inf fun k => B ((f k).val) :=
+      Finset.mem_inf.mpr fun k _ =>
+        ((Finset.mem_bipartiteBelow (fun t q => q ∈ B t)).mp (f k).property).2
     exact Finset.mem_compl.mp hp (heq ▸ hpinf)
   have hsdiff : ∀ t, B t \ A₀ = (A₀ᶜ).bipartiteAbove (fun t q => q ∈ B t) t := fun t => by
     ext p
@@ -669,7 +671,7 @@ lemma card_le_of_ssubset_isMaxAgreementDomain_of_isMDSGenerator {S : Type}
     omega
   have h := card_le_pred_mul_card_compl_of_isMDSGenerator G hG hdim MC U
     (τ := {x // x ∈ Bad}) (xs := Subtype.val) Subtype.val_injective hA₀ hcard
-    (B := fun t => T t.1) (fun t => hT t.1 t.2) (fun t => hsub t.1 t.2)
+    (B := fun t => T t.val) (fun t => hT t.val t.property) (fun t => hsub t.val t.property)
   rw [Fintype.card_coe] at h
   rify [hℓ] at h
   have hcompl : ((A₀ᶜ).card : ℝ) ≤ Fintype.card ι * (1 - α) := by
@@ -715,8 +717,8 @@ lemma card_mul_le_of_forall_not_subset_of_isMDSGenerator {S : Type} [Fintype S]
     calc 2 * (L * (L - 1) / 2) ≤ L * (L - 1) := Nat.mul_div_le _ _
       _ ≤ L * (L + 1) := Nat.mul_le_mul_left _ (by omega)
   obtain ⟨ys, hys, hgood⟩ := Finset.exists_injective_two_mul_card_filter_lt_card_inf_inter
-    (β := {x // x ∈ Bad}) (κ := ℓ) (fun x => T x.1) (μ := n * β) (θ := n * ρ) (η := η)
-    (by positivity) (by positivity) (fun x => hlarge x.1 x.2)
+    (β := {x // x ∈ Bad}) (κ := ℓ) (fun x => T x.val) (μ := n * β) (θ := n * ρ) (η := η)
+    (by positivity) (by positivity) (fun x => hlarge x.val x.property)
     (by
       calc (n : ℝ) ^ L * (n * ρ + n * η) = (n : ℝ) ^ (L + 1) * (ρ + η) := by ring
         _ ≤ (n : ℝ) ^ (L + 1) * β ^ (L + 1) := mul_le_mul_of_nonneg_left hpow (by positivity)
@@ -724,9 +726,9 @@ lemma card_mul_le_of_forall_not_subset_of_isMDSGenerator {S : Type} [Fintype S]
     (by rw [Fintype.card_coe]
         exact lt_of_le_of_lt (by exact_mod_cast hchoose) hN2)
   rw [Fintype.card_coe] at hgood
-  have hxs : Function.Injective fun i => (ys i).1 := Subtype.val_injective.comp hys
-  have hTxs : ∀ i, IsMaxAgreementDomain MC (fun k => ∑ j, G (ys i).1 j • U j k) (T (ys i).1) :=
-    fun i => hT _ (ys i).2
+  have hxs : Function.Injective fun i => (ys i).val := Subtype.val_injective.comp hys
+  have hTxs : ∀ i, IsMaxAgreementDomain MC (fun k => ∑ j, G (ys i).val j • U j k) (T (ys i).val) :=
+    fun i => hT _ (ys i).property
   have hmiss : ∀ X : Finset ι, (n : ℝ) * ρ < X.card → (Xᶜ).card < Code.minDist MC.carrier := by
     intro X hX
     have h : ((Xᶜ).card : ℝ) < Code.minDist MC.carrier := by
@@ -734,47 +736,48 @@ lemma card_mul_le_of_forall_not_subset_of_isMDSGenerator {S : Type} [Fintype S]
       linarith
     exact_mod_cast h
   set Good := Finset.univ.filter fun x : {x // x ∈ Bad} =>
-    (n : ℝ) * ρ < (((Finset.univ.inf fun i => T (ys i).1) ∩ T x.1).card : ℝ)
+    (n : ℝ) * ρ < (((Finset.univ.inf fun i => T (ys i).val) ∩ T x.val).card : ℝ)
   obtain ⟨x₀, hx₀⟩ := Finset.card_pos.mp (Nat.cast_pos.mp (by linarith : (0 : ℝ) < Good.card))
-  have hAcompl : ((Finset.univ.inf fun i => T (ys i).1)ᶜ).card < Code.minDist MC.carrier := by
+  have hAcompl : ((Finset.univ.inf fun i => T (ys i).val)ᶜ).card < Code.minDist MC.carrier := by
     refine hmiss _ (lt_of_lt_of_le (Finset.mem_filter.mp hx₀).2 ?_)
     exact_mod_cast Finset.card_le_card Finset.inter_subset_left
-  have hAmax : IsMaxCADomain MC U (Finset.univ.inf fun i => T (ys i).1) :=
+  have hAmax : IsMaxCADomain MC U (Finset.univ.inf fun i => T (ys i).val) :=
     isMaxCADomain_inf_of_isMDSGenerator G hG hdim MC U hxs hTxs hAcompl
-  have hAsmall : ((Finset.univ.inf fun i => T (ys i).1).card : ℝ) < n * α := by
+  have hAsmall : ((Finset.univ.inf fun i => T (ys i).val).card : ℝ) < n * α := by
     by_contra! h
     have i₀ : ℓ := Classical.choice (Fintype.card_pos_iff.mp (by omega))
-    exact hB2 _ (ys i₀).2 _ hAmax h (Finset.inf_le (Finset.mem_univ i₀))
-  set Cnt := Bad.filter fun x => (Finset.univ.inf fun i => T (ys i).1) ⊆ T x
+    exact hB2 _ (ys i₀).property _ hAmax h (Finset.inf_le (Finset.mem_univ i₀))
+  set Cnt := Bad.filter fun x => (Finset.univ.inf fun i => T (ys i).val) ⊆ T x
   have hGoodCnt : Good.card ≤ Cnt.card := by
-    refine Finset.card_le_card_of_injOn (fun x => x.1) (fun x hx => ?_)
+    refine Finset.card_le_card_of_injOn (fun x => x.val) (fun x hx => ?_)
       (Subtype.val_injective.injOn)
-    refine Finset.mem_filter.mpr ⟨x.2, ?_⟩
-    exact subset_isMaxAgreementDomain_of_isMDSGenerator G hG hdim MC U hxs hTxs (hT x.1 x.2)
+    refine Finset.mem_filter.mpr ⟨x.property, ?_⟩
+    exact subset_isMaxAgreementDomain_of_isMDSGenerator G hG hdim MC U hxs hTxs
+      (hT x.val x.property)
       (hmiss _ (Finset.mem_filter.mp hx).2)
       ((mem_projectedCodeSubmod_iff MC _ _).mpr <| projectedCode_linearCombination MC _ U
-        (G x.1) fun j => (mem_projectedCodeSubmod_iff MC _ _).mp (hAmax.prop j))
+        (G x.val) fun j => (mem_projectedCodeSubmod_iff MC _ _).mp (hAmax.prop j))
       (by rwa [Finset.inter_self])
-  have hwA : (Finset.univ.inf fun i => T (ys i).1).card ≤ ⌈(n : ℝ) * β⌉₊ := by
+  have hwA : (Finset.univ.inf fun i => T (ys i).val).card ≤ ⌈(n : ℝ) * β⌉₊ := by
     exact_mod_cast hAsmall.le.trans
       ((mul_le_mul_of_nonneg_left hαβ.le hnR.le).trans (Nat.le_ceil _))
   have hcnt := (Finset.card_nsmul_le_sum (Finset.univ : Finset {x // x ∈ Cnt})
-      (fun t => (T t.1 \ Finset.univ.inf fun i => T (ys i).1).card)
-      (⌈(n : ℝ) * β⌉₊ - (Finset.univ.inf fun i => T (ys i).1).card)
+      (fun t => (T t.val \ Finset.univ.inf fun i => T (ys i).val).card)
+      (⌈(n : ℝ) * β⌉₊ - (Finset.univ.inf fun i => T (ys i).val).card)
       (fun t _ => (Nat.sub_le_sub_right
-        (Nat.ceil_le.mpr (hlarge t.1 (Finset.mem_filter.mp t.2).1)) _).trans
+        (Nat.ceil_le.mpr (hlarge t.val (Finset.mem_filter.mp t.property).1)) _).trans
         (Finset.le_card_sdiff _ _))).trans
     (sum_card_sdiff_le_pred_mul_card_compl_of_isMDSGenerator G hG hdim MC U
       (τ := {x // x ∈ Cnt}) (xs := Subtype.val) Subtype.val_injective hAmax hAcompl
-      (B := fun t => T t.1) (fun t => hT t.1 (Finset.mem_filter.mp t.2).1)
-      (fun t => (Finset.mem_filter.mp t.2).2))
+      (B := fun t => T t.val) (fun t => hT t.val (Finset.mem_filter.mp t.property).1)
+      (fun t => (Finset.mem_filter.mp t.property).2))
   rw [smul_eq_mul, Finset.card_univ, Fintype.card_coe] at hcnt
   simp only [show Fintype.card ℓ = L from rfl] at hcnt
   rify [hwA, (le_trans one_le_two hℓ : 1 ≤ L)] at hcnt
   have hwR : (n : ℝ) * (β - α)
-      ≤ (⌈(n : ℝ) * β⌉₊ : ℝ) - (Finset.univ.inf fun i => T (ys i).1).card := by
+      ≤ (⌈(n : ℝ) * β⌉₊ : ℝ) - (Finset.univ.inf fun i => T (ys i).val).card := by
     linarith [Nat.le_ceil ((n : ℝ) * β)]
-  have hcomplR : (((Finset.univ.inf fun i => T (ys i).1)ᶜ).card : ℝ) ≤ n := by
+  have hcomplR : (((Finset.univ.inf fun i => T (ys i).val)ᶜ).card : ℝ) ≤ n := by
     exact_mod_cast Finset.card_le_univ _
   have hCntβ : (Cnt.card : ℝ) * (β - α) ≤ (L : ℝ) - 1 := by
     nlinarith [hcnt, mul_le_mul_of_nonneg_left hwR (Nat.cast_nonneg Cnt.card),
@@ -816,7 +819,7 @@ lemma card_filter_isMCA_le_of_isMDSGenerator_of_le_one_sub {S : Type} [Fintype S
         _ ≤ T.card := by exact_mod_cast Finset.card_le_card hT₀T
     · obtain ⟨c, hc, hcT⟩ := (mem_projectedCodeSubmod_iff MC T _).mp hjT
       exact (mem_projectedCodeSubmod_iff MC T₀ _).mpr
-        ⟨c, hc, funext fun i => congrFun hcT ⟨i.1, hT₀T i.2⟩⟩
+        ⟨c, hc, funext fun i => congrFun hcT ⟨i.val, hT₀T i.property⟩⟩
   choose! Tx hTmax hTlarge hTbad using hext
   set Large := Finset.univ.filter fun A₀ : Finset ι =>
     IsMaxCADomain MC U A₀ ∧ (n : ℝ) * α ≤ A₀.card
@@ -902,7 +905,7 @@ theorem isMCAGenerator_of_isMDSGenerator {S : Type} [Fintype S]
     have hnR : (0 : ℝ) < n := by exact_mod_cast Fintype.card_pos
     have hρ : 0 ≤ ρ := by linarith
     have hlt1 : ρ + η < 1 :=
-      one_sub_add_lt_one_of_le_one_sub_rpow δ η γ L hη.1 γ.2.1 (not_lt.mp hγ) hup
+      one_sub_add_lt_one_of_le_one_sub_rpow δ η γ L hη.1 γ.property.1 (not_lt.mp hγ) hup
     have hb : 0 < ρ + η := by linarith [hη.1]
     have hα0 : 0 ≤ α := Real.rpow_nonneg hb.le _
     have hα1 : α ≤ 1 := Real.rpow_le_one hb.le hlt1.le (by positivity)

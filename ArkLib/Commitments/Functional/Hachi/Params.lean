@@ -411,7 +411,7 @@ theorem innerSISSolutionAtProfile_valid
       have h0 := congrFun h 0
       have h10 : (1 : Rq 𝓜(hachiQ, hachiAlpha)) = 0 := by
         simpa only [twoColumnVectorAtProfile, ↓reduceIte, Pi.zero_apply] using h0
-      have hc := congrArg (fun x : Rq 𝓜(hachiQ, hachiAlpha) => x.1.coeff 0) h10
+      have hc := congrArg (fun x : Rq 𝓜(hachiQ, hachiAlpha) => x.val.coeff 0) h10
       rw [Rq.one_val _ (Nat.succ_le_of_lt ringDim_pos), Rq.zero_val,
         CompPoly.CPolynomial.coeff_one, CompPoly.CPolynomial.coeff_zero] at hc
       norm_num at hc

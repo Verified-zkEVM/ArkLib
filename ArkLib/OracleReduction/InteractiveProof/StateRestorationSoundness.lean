@@ -994,7 +994,8 @@ private theorem runWithLog_toNARGKnowledgeVerifier
     (toNARGKnowledgeVerifier V).runWithLog x proof =
       (do
         let cs ← chalTupleUpTo (oSpec := oSpec) x proof.1 ⟨n, Nat.lt_succ_self n⟩
-        let tr := FullTranscript.ofMessagesChallenges proof.1 (fun r => cs ⟨⟨r.1.1, r.1.2⟩, r.2⟩)
+        let tr := FullTranscript.ofMessagesChallenges proof.1
+          (fun r => cs ⟨⟨r.val.val, r.val.isLt⟩, r.property⟩)
         let result ← liftComp (V.run x.1 tr).run.withQueryLog
           (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec)
         return (result.1.map (·, proof.2),
@@ -1004,7 +1005,8 @@ private theorem runWithLog_toNARGKnowledgeVerifier
       (do
         let cs ← chalTupleUpTo (oSpec := oSpec) x proof.1 ⟨n, Nat.lt_succ_self n⟩
         pure (show pSpec.FullTranscript from
-          FullTranscript.ofMessagesChallenges proof.1 (fun r => cs ⟨⟨r.1.1, r.1.2⟩, r.2⟩),
+          FullTranscript.ofMessagesChallenges proof.1
+            (fun r => cs ⟨⟨r.val.val, r.val.isLt⟩, r.property⟩),
           QueryLog.inr (canonChalLog x proof.1 ⟨n, Nat.lt_succ_self n⟩ cs))) :=
     logged_deriveTranscriptSRAux_eq (oSpec := oSpec) x proof.1 ⟨n, Nat.lt_succ_self n⟩
   simp only [NARG.Verifier.runWithLog, toNARGKnowledgeVerifier, toNARGVerifier,
@@ -1030,7 +1032,7 @@ private theorem toNARGExtractor_canonLog
         QueryLog.inl logV)).run =
       liftPublicLeft (E x.1 x.2 proof.2
         (FullTranscript.ofMessagesChallenges proof.1
-          (fun r => cs ⟨⟨r.1.1, r.1.2⟩, r.2⟩)) logP logV).run := by
+          (fun r => cs ⟨⟨r.val.val, r.val.isLt⟩, r.property⟩)) logP logV).run := by
   simp [toNARGExtractor, QueryLog.snd_append, QueryLog.fst_append,
     Messages.challengesOfLog_canonChalLog]
 
@@ -1054,7 +1056,8 @@ theorem knowledgeSoundnessExperiment_toNARG
       messages.deriveTranscriptSR (oSpec := oSpec) x = (do
         let cs ← chalTupleUpTo (oSpec := oSpec) x messages ⟨n, Nat.lt_succ_self n⟩
         pure (show pSpec.FullTranscript from
-          FullTranscript.ofMessagesChallenges messages (fun r => cs ⟨⟨r.1.1, r.1.2⟩, r.2⟩))) :=
+          FullTranscript.ofMessagesChallenges messages
+            (fun r => cs ⟨⟨r.val.val, r.val.isLt⟩, r.property⟩))) :=
     Messages.deriveTranscriptSR_eq_chalTupleUpTo x messages
   simp only [knowledgeSoundnessExperiment, adaptiveNARGKnowledgeSoundnessExp,
     runWithLog_toNARGKnowledgeVerifier, AdaptiveGame.runWithExtractor,

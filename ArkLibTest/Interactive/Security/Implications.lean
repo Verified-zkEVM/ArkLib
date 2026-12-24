@@ -527,9 +527,9 @@ def twoState : StateFunction plainRoles twoChallenges Bool
       twoOutput.language) where
   toFun {_} pathPrefix history stmt := match pathPrefix, history with
     | .root _, _ => stmt = true
-    | .down _ (.root _), history => (stmt || isZero history.1.1) = true
-    | .down _ (.down _ _), history => (stmt || isZero history.1.1 ||
-      isZero history.2.1.1) = true
+    | .down _ (.root _), history => (stmt || isZero history.1.val) = true
+    | .down _ (.down _ _), history => (stmt || isZero history.1.val ||
+      isZero history.2.1.val) = true
   emptyTranscript _ h := (Set.mem_language_iff _ _).mpr ⟨(), h⟩
   proverMove pathPrefix _ _ h := by
     cases pathPrefix with
@@ -702,7 +702,7 @@ abbrev ambient : OracleSpec Unit := Unit →ₒ Bool
 /-- The second challenge is the negation of the first, without changing the protocol spec. -/
 def draws : PrefixChallengePrograms plainRoles ambient protocolSpec
   | _, _, .root _, _, _ => ambient.query ()
-  | _, _, .down _ (.root _), _, history => pure (!history.1.1)
+  | _, _, .down _ (.root _), _, history => pure (!history.1.val)
   | _, _, .down _ (.down _ tail), _, _ => nomatch tail
 
 /-- A focal strategy that observes both challenges and returns a unit output. -/
@@ -732,7 +732,7 @@ def state : StateFunction plainRoles protocolSpec Bool {b | b = true}
   toFun {_} pathPrefix history stmt := match pathPrefix, history with
     | .root _, _ => stmt = true
     | .down _ (.root _), _ => stmt = true
-    | .down _ (.down _ _), history => (stmt || same history.1.1 history.2.1.1) = true
+    | .down _ (.down _ _), history => (stmt || same history.1.val history.2.1.val) = true
   emptyTranscript _ h := h
   proverMove pathPrefix _ _ h := by
     cases pathPrefix with
@@ -797,7 +797,7 @@ abbrev spec : OracleSpec Unit := Unit →ₒ Bool
 /-- The full-prefix draw sends the oracle bit as the challenge. -/
 def copyOracle : PrefixChallengePrograms oracleRoles spec protocolSpec
   | _, _, .root _, h, _ => nomatch h
-  | _, _, .down _ (.root _), _, history => pure history.1.1
+  | _, _, .down _ (.root _), _, history => pure history.1.val
   | _, _, .down _ (.down _ tail), _, _ => nomatch tail
 
 /-- The prover sends the oracle bit `b`, then observes the challenge. -/

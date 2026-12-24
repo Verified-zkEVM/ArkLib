@@ -20,12 +20,12 @@ linter.style.header = false
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio"
-rev = "a67dc14a18c8fb0327b8d23d7207652d5f318c29"
+rev = "907f0085882136ccdf1b122d90341e451ec148ce"
 
 [[require]]
 name = "CompPoly"
 git = "https://github.com/Verified-zkEVM/CompPoly"
-rev = "ab99722d732540d50314d07589c202266ed0b845"
+rev = "565d0759ea4a8e6541f833fa170937f22390bf00"
 
 [[lean_lib]]
 name = "ArkLibLintPlugin"

@@ -58,8 +58,8 @@ theorem initialOracle_combinedOracle (cs : S)
 
 /-- Evaluation commutes with the honest polynomial combination. -/
 theorem eval_combinedWitness (cs : S) (ps : Witness F s d m) (x : F) :
-    (combinedWitness s d m G cs ps).1.eval x =
-      ∑ i, G cs i * (ps i).1.eval x := by
+    (combinedWitness s d m G cs ps).val.eval x =
+      ∑ i, G cs i * (ps i).val.eval x := by
   simp [combinedWitness]
 
 /-- Every challenge preserves the radius and the common agreement set, with the exact
@@ -72,18 +72,18 @@ theorem combined_mem_outputRelation
       outputRelation s d δ := by
   obtain ⟨S, hS, hagree⟩ := hin
   change ∀ i, ∀ z ∈ S,
-    stmt.2 i ⟨ω z, CosetFftDomain.mem_toFinset_self⟩ = (ps i).1.eval (ω z) at hagree
+    stmt.2 i ⟨ω z, CosetFftDomain.mem_toFinset_self⟩ = (ps i).val.eval (ω z) at hagree
   apply Fri.Spec.mem_inputRelation_of_relHammingDist_le
   have hclose : Code.relHammingDist
       (fun z ↦ Fri.Spec.initialOracle s (Fin.elim0, combinedOracle s m G cs stmt.2)
         (Fri.Spec.initialQuery z))
-      (fun z ↦ (combinedWitness s d m G cs ps).1.eval (ω z)) ≤ δ := by
+      (fun z ↦ (combinedWitness s d m G cs ps).val.eval (ω z)) ≤ δ := by
     apply (Code.relCloseToWord_iff_exists_agreementCols _ _ δ).2
     refine ⟨S, (Code.relDist_floor_bound_iff_complement_bound _ _ δ).2 hS, ?_⟩
     intro z
     have hz : z ∈ S →
         Fri.Spec.initialOracle s (Fin.elim0, combinedOracle s m G cs stmt.2)
-          (Fri.Spec.initialQuery z) = (combinedWitness s d m G cs ps).1.eval (ω z) :=
+          (Fri.Spec.initialQuery z) = (combinedWitness s d m G cs ps).val.eval (ω z) :=
       fun hz ↦ by
       rw [initialOracle_combinedOracle, eval_combinedWitness]
       simp only [inputWords]
@@ -108,7 +108,7 @@ instance : (batchVerifier (ω := ω) s m G).toVerifier.IsPure :=
 theorem mem_inputLanguage_of_jointAgreement (δ : ℝ≥0)
     (stmt : Unit × ∀ j, OracleStatement m ω j)
     (h : Code.jointAgreement
-      ((ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).1) * d)).carrier) δ
+      ((ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).val) * d)).carrier) δ
       (inputWords m stmt.2)) :
     stmt ∈ (inputRelation (ω := ω) s d m δ).language := by
   classical
@@ -139,18 +139,18 @@ theorem close_of_mem_outputLanguage
       (outputRelation (ω := ω) s d δ).language) :
     Code.relDistFromCode (∑ i, G cs i • inputWords m os i)
       ((ReedSolomon.code (ω : Fin (2 ^ n) ↪ F)
-        (2 ^ (∑ i, (s i).1) * d)).carrier) ≤ δ := by
+        (2 ^ (∑ i, (s i).val) * d)).carrier) ≤ δ := by
   obtain ⟨p, hp⟩ := (Set.mem_language_iff _ _).mp h
   have hprox := Fri.Spec.relHammingDist_le_of_mem_inputRelation s d δ
     (Fin.elim0, combinedOracle s m G cs os) p hp
-  have heval : (fun z ↦ p.1.eval (ω z)) ∈
-      ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).1) * d) := by
+  have heval : (fun z ↦ p.val.eval (ω z)) ∈
+      ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).val) * d) := by
     apply ReedSolomon.mem_code_iff_eval.mpr
-    refine ⟨p.1.toPoly, ?_, ?_⟩
-    · have hd := (CompPoly.CPolynomial.degreeLT_toPoly.mp p.2)
+    refine ⟨p.val.toPoly, ?_, ?_⟩
+    · have hd := (CompPoly.CPolynomial.degreeLT_toPoly.mp p.property)
       simpa [Fri.Spec.Witness, Polynomial.mem_degreeLT, finRangeTo] using hd
     · intro z
-      exact (CompPoly.CPolynomial.eval_toPoly (ω z) p.1).symm
+      exact (CompPoly.CPolynomial.eval_toPoly (ω z) p.val).symm
   apply (Code.relCloseToCode_iff_relCloseToCodeword_of_minDist _ δ).2
   refine ⟨_, heval, ?_⟩
   have hf : (fun z ↦ Fri.Spec.initialOracle s (Fin.elim0, combinedOracle s m G cs os)
@@ -222,7 +222,7 @@ batch reaches the FRI input language, at every radius. -/
 theorem batching_error
     (δ ε : ℝ≥0)
     (hε : ProximityGap.caError G
-      (ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).1) * d)).carrier δ δ ≤ ε)
+      (ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).val) * d)).carrier δ δ ≤ ε)
     (stmt : Unit × ∀ j, OracleStatement m ω j)
     (hnot : stmt ∉ (inputRelation (ω := ω) s d m δ).language) :
     Pr{let cs ← $ᵗ S}[
@@ -266,7 +266,7 @@ messages; the only transition is the uniformly sampled seed. -/
 theorem round_soundness
     (δ ε : ℝ≥0)
     (hε : ProximityGap.caError G
-      (ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).1) * d)).carrier δ δ ≤ ε)
+      (ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).val) * d)).carrier δ δ ≤ ε)
     {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     (batchVerifier (ω := ω) s m G).toVerifier.rbrSoundness init impl
       (inputRelation s d m δ).language (outputRelation s d δ).language
@@ -294,14 +294,14 @@ theorem round_soundness
 theorem soundness
     (δ ε : ℝ≥0)
     (hε : ProximityGap.caError G
-      (ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).1) * d)).carrier δ δ ≤ ε)
+      (ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).val) * d)).carrier δ δ ≤ ε)
     {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     (batchVerifier (ω := ω) s m G).soundness init impl
       (inputRelation s d m δ).language (outputRelation s d δ).language
       (ε) := by
   let : Unique (batchSpec S).ChallengeIdx :=
     { default := ⟨0, rfl⟩
-      uniq := fun j ↦ Subtype.ext (Fin.eq_zero j.1) }
+      uniq := fun j ↦ Subtype.ext (Fin.eq_zero j.val) }
   have h := (batchPureForm (ω := ω) s m G).toGuardedForm.soundness_of_rbrSoundness
     (round_soundness s d m G δ ε hε init impl)
   simpa only [OracleVerifier.soundness, Finset.sum_const, Finset.card_univ,
@@ -312,14 +312,14 @@ omit [SampleableType S] in
 /-- affineSpace specialization of `batching_error`, with the BCIKS20 error. -/
 theorem batching_error_affineSpace [Fintype F] [SampleableType F]
     (δ : ℝ≥0)
-    (hδ : δ < 1 - ReedSolomon.sqrtRate (2 ^ (∑ i, (s i).1) * d)
+    (hδ : δ < 1 - ReedSolomon.sqrtRate (2 ^ (∑ i, (s i).val) * d)
       (ω : Fin (2 ^ n) ↪ F))
     (stmt : Unit × ∀ j, OracleStatement m ω j)
     (hnot : stmt ∉ (inputRelation (ω := ω) s d m δ).language) :
     Pr{let cs ← $ᵗ (Fin m → F)}[
       (Fin.elim0, combinedOracle s m (CoreDefinitions.AffineSpaceGenerator F m) cs stmt.2) ∈
         (outputRelation (ω := ω) s d δ).language] ≤
-      (ProximityGap.errorBound δ (2 ^ (∑ i, (s i).1) * d)
+      (ProximityGap.errorBound δ (2 ^ (∑ i, (s i).val) * d)
         (ω : Fin (2 ^ n) ↪ F) : ℝ≥0) := by
   exact batching_error s d m (CoreDefinitions.AffineSpaceGenerator F m) δ _
     (ProximityGap.caError_affineSpace_le m (by positivity) hδ) stmt hnot
@@ -327,40 +327,40 @@ omit [SampleableType S] in
 /-- affineSpace specialization of `round_soundness`, with the BCIKS20 error. -/
 theorem round_soundness_affineSpace [Fintype F] [SampleableType F]
     (δ : ℝ≥0)
-    (hδ : δ < 1 - ReedSolomon.sqrtRate (2 ^ (∑ i, (s i).1) * d)
+    (hδ : δ < 1 - ReedSolomon.sqrtRate (2 ^ (∑ i, (s i).val) * d)
       (ω : Fin (2 ^ n) ↪ F))
     {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     (batchVerifier (ω := ω) s m
       (CoreDefinitions.AffineSpaceGenerator F m)).toVerifier.rbrSoundness
       init impl
       (inputRelation s d m δ).language (outputRelation s d δ).language
-      (fun _ ↦ ProximityGap.errorBound δ (2 ^ (∑ i, (s i).1) * d) (ω : Fin (2 ^ n) ↪ F)) := by
+      (fun _ ↦ ProximityGap.errorBound δ (2 ^ (∑ i, (s i).val) * d) (ω : Fin (2 ^ n) ↪ F)) := by
   exact round_soundness s d m (CoreDefinitions.AffineSpaceGenerator F m) δ _
     (ProximityGap.caError_affineSpace_le m (by positivity) hδ) init impl
 omit [SampleableType S] in
 /-- affineSpace specialization of `soundness`, with the BCIKS20 error. -/
 theorem soundness_affineSpace [Fintype F] [SampleableType F]
     (δ : ℝ≥0)
-    (hδ : δ < 1 - ReedSolomon.sqrtRate (2 ^ (∑ i, (s i).1) * d)
+    (hδ : δ < 1 - ReedSolomon.sqrtRate (2 ^ (∑ i, (s i).val) * d)
       (ω : Fin (2 ^ n) ↪ F))
     {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     (batchVerifier (ω := ω) s m (CoreDefinitions.AffineSpaceGenerator F m)).soundness init impl
       (inputRelation s d m δ).language (outputRelation s d δ).language
-      (ProximityGap.errorBound δ (2 ^ (∑ i, (s i).1) * d) (ω : Fin (2 ^ n) ↪ F)) := by
+      (ProximityGap.errorBound δ (2 ^ (∑ i, (s i).val) * d) (ω : Fin (2 ^ n) ↪ F)) := by
   exact soundness s d m (CoreDefinitions.AffineSpaceGenerator F m) δ _
     (ProximityGap.caError_affineSpace_le m (by positivity) hδ) init impl
 omit [SampleableType S] in
 /-- powers specialization of `batching_error`, with the BCIKS20 error. -/
 theorem batching_error_powers [Fintype F] [SampleableType F]
     (δ : ℝ≥0)
-    (hδ : δ < 1 - ReedSolomon.sqrtRate (2 ^ (∑ i, (s i).1) * d)
+    (hδ : δ < 1 - ReedSolomon.sqrtRate (2 ^ (∑ i, (s i).val) * d)
       (ω : Fin (2 ^ n) ↪ F))
     (stmt : Unit × ∀ j, OracleStatement m ω j)
     (hnot : stmt ∉ (inputRelation (ω := ω) s d m δ).language) :
     Pr{let cs ← $ᵗ F}[
       (Fin.elim0, combinedOracle s m (CoreDefinitions.univariatePowersGenerator F m) cs stmt.2) ∈
         (outputRelation (ω := ω) s d δ).language] ≤
-      (m * ProximityGap.errorBound δ (2 ^ (∑ i, (s i).1) * d)
+      (m * ProximityGap.errorBound δ (2 ^ (∑ i, (s i).val) * d)
         (ω : Fin (2 ^ n) ↪ F) : ℝ≥0) := by
   exact batching_error s d m (CoreDefinitions.univariatePowersGenerator F m) δ _
     (ProximityGap.caError_powers_le m (by positivity) hδ) stmt hnot
@@ -368,26 +368,26 @@ omit [SampleableType S] in
 /-- powers specialization of `round_soundness`, with the BCIKS20 error. -/
 theorem round_soundness_powers [Fintype F] [SampleableType F]
     (δ : ℝ≥0)
-    (hδ : δ < 1 - ReedSolomon.sqrtRate (2 ^ (∑ i, (s i).1) * d)
+    (hδ : δ < 1 - ReedSolomon.sqrtRate (2 ^ (∑ i, (s i).val) * d)
       (ω : Fin (2 ^ n) ↪ F))
     {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     (batchVerifier (ω := ω) s m
       (CoreDefinitions.univariatePowersGenerator F m)).toVerifier.rbrSoundness
       init impl
       (inputRelation s d m δ).language (outputRelation s d δ).language
-      (fun _ ↦ m * ProximityGap.errorBound δ (2 ^ (∑ i, (s i).1) * d) (ω : Fin (2 ^ n) ↪ F)) := by
+      (fun _ ↦ m * ProximityGap.errorBound δ (2 ^ (∑ i, (s i).val) * d) (ω : Fin (2 ^ n) ↪ F)) := by
   exact round_soundness s d m (CoreDefinitions.univariatePowersGenerator F m) δ _
     (ProximityGap.caError_powers_le m (by positivity) hδ) init impl
 omit [SampleableType S] in
 /-- powers specialization of `soundness`, with the BCIKS20 error. -/
 theorem soundness_powers [Fintype F] [SampleableType F]
     (δ : ℝ≥0)
-    (hδ : δ < 1 - ReedSolomon.sqrtRate (2 ^ (∑ i, (s i).1) * d)
+    (hδ : δ < 1 - ReedSolomon.sqrtRate (2 ^ (∑ i, (s i).val) * d)
       (ω : Fin (2 ^ n) ↪ F))
     {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     (batchVerifier (ω := ω) s m (CoreDefinitions.univariatePowersGenerator F m)).soundness init impl
       (inputRelation s d m δ).language (outputRelation s d δ).language
-      (m * ProximityGap.errorBound δ (2 ^ (∑ i, (s i).1) * d) (ω : Fin (2 ^ n) ↪ F)) := by
+      (m * ProximityGap.errorBound δ (2 ^ (∑ i, (s i).val) * d) (ω : Fin (2 ^ n) ↪ F)) := by
   exact soundness s d m (CoreDefinitions.univariatePowersGenerator F m) δ _
     (ProximityGap.caError_powers_le m (by positivity) hδ) init impl
 
@@ -399,7 +399,7 @@ using the proved affine-line MCA bound and additive tensor composition. -/
 theorem round_soundness_multilinear [Fintype F] [SampleableType F] (t : ℕ)
     (δ : ℝ≥0)
     (hδ : δ ≤ Code.relativeUniqueDecodingRadius
-      (ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).1) * d)).carrier)
+      (ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).val) * d)).carrier)
     {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     (batchVerifier (ω := ω) s (2 ^ t - 1)
       (CoreDefinitions.multilinearBatchGenerator F t)).toVerifier.rbrSoundness
@@ -415,7 +415,7 @@ using the proved affine-line MCA bound and additive tensor composition. -/
 theorem soundness_multilinear [Fintype F] [SampleableType F] (t : ℕ)
     (δ : ℝ≥0)
     (hδ : δ ≤ Code.relativeUniqueDecodingRadius
-      (ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).1) * d)).carrier)
+      (ReedSolomon.code (ω : Fin (2 ^ n) ↪ F) (2 ^ (∑ i, (s i).val) * d)).carrier)
     {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     (batchVerifier (ω := ω) s (2 ^ t - 1)
       (CoreDefinitions.multilinearBatchGenerator F t)).soundness init impl

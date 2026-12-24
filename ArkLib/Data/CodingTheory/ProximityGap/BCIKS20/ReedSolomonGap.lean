@@ -187,7 +187,7 @@ theorem proximity_gap_RSCodes {k t : ℕ} [NeZero k] {deg : ℕ} {domain : ι �
       have hPr_aff :
           Pr{let y ← ($ᵗ ↥(Affine.affineSubspaceAtOrigin (F := F)
             (u' 0) (Fin.tail u')))}[
-            δᵣ(y.1, (ReedSolomon.code domain deg : Set (ι → F))) ≤ δ] >
+            δᵣ(y.val, (ReedSolomon.code domain deg : Set (ι → F))) ≤ δ] >
           (errorBound δ deg domain : ℝ≥0) := by
         have hcase_code : (errorBound δ deg domain : ℝ≥0) <
             Pr{let x ← $ᵗ S}[δᵣ(x.val,
@@ -208,7 +208,7 @@ theorem proximity_gap_RSCodes {k t : ℕ} [NeZero k] {deg : ℕ} {domain : ι �
           Fintype.card_of_bijective e.bijective
         have hfilt : (Finset.univ.filter (fun (y : ↥(Affine.affineSubspaceAtOrigin
             (F := F) (u' 0) (Fin.tail u'))) =>
-            δᵣ(y.1, (ReedSolomon.code domain deg : Set (ι → F))) ≤ δ)).card =
+            δᵣ(y.val, (ReedSolomon.code domain deg : Set (ι → F))) ≤ δ)).card =
           (Finset.univ.filter (fun (x : ↥S) =>
             δᵣ(x.val, (ReedSolomon.code domain deg : Set (ι → F))) ≤ δ)).card :=
           Finset.card_bij (fun a _ => e a)
@@ -218,7 +218,7 @@ theorem proximity_gap_RSCodes {k t : ℕ} [NeZero k] {deg : ℕ} {domain : ι �
             (fun a₁ _ a₂ _ h => e.injective h)
             (fun b hb => ⟨e.symm b, by
               simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hb ⊢
-              have hval : (e.symm b).1 = b.1 := by
+              have hval : (e.symm b).val = b.val := by
                 have h := congrArg Subtype.val (e.apply_symm_apply b)
                 simpa only [e, Set.equivOfEq_apply] using h
               rw [hval]

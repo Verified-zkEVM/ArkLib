@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import Batteries.Tactic.Lint.Misc
+import Batteries.Linter.Misc
 
 /-! Rejected syntax fixtures for the ArkLib source-policy plugin. -/
 

@@ -573,10 +573,10 @@ index, is its value at any component index the combined index's round splits int
 theorem apply_seqComposeChallengeIdxToSigma {m : ℕ} {n : Fin m → ℕ}
     {pSpec : ∀ i, ProtocolSpec (n i)} {α : Sort*}
     (f : (i : Fin m) → (pSpec i).ChallengeIdx → α) (k : (seqCompose pSpec).ChallengeIdx)
-    (a : Fin m) (b : (pSpec a).ChallengeIdx) (h : Fin.splitSum k.1 = ⟨a, b.1⟩) :
+    (a : Fin m) (b : (pSpec a).ChallengeIdx) (h : Fin.splitSum k.val = ⟨a, b.val⟩) :
     f (seqComposeChallengeIdxToSigma k).1 (seqComposeChallengeIdxToSigma k).2 = f a b := by
   have key : ∀ (s : (i : Fin m) × Fin (n i)) (hs : (pSpec s.1).dir s.2 = .V_to_P),
-      s = ⟨a, b.1⟩ → f s.1 ⟨s.2, hs⟩ = f a b := by
+      s = ⟨a, b.val⟩ → f s.1 ⟨s.2, hs⟩ = f a b := by
     rintro s hs rfl
     rfl
   exact key _ _ h
@@ -598,10 +598,10 @@ theorem apply_seqComposeChallengeIdxToSigma_eq_sumElim {m : ℕ} {n : Fin (m + 1
     (pSpec₂ := seqCompose fun i => pSpec i.succ)).surjective k
   rcases k with i | k
   · simp only [Function.comp_apply, Equiv.symm_apply_apply, Sum.elim_inl]
-    exact apply_seqComposeChallengeIdxToSigma f _ 0 i (Fin.splitSum_embedSum (n := n) 0 i.1)
+    exact apply_seqComposeChallengeIdxToSigma f _ 0 i (Fin.splitSum_embedSum (n := n) 0 i.val)
   · simp only [Function.comp_apply, Equiv.symm_apply_apply, Sum.elim_inr]
     refine apply_seqComposeChallengeIdxToSigma f _ _ _ ?_
-    have h := Fin.splitSum_embedSum (n := n) (Fin.splitSum k.1).1.succ (Fin.splitSum k.1).2
+    have h := Fin.splitSum_embedSum (n := n) (Fin.splitSum k.val).1.succ (Fin.splitSum k.val).2
     rw [Fin.embedSum_succ_succ, Fin.embedSum_splitSum] at h
     exact h
 

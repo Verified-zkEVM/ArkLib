@@ -42,7 +42,7 @@ def liftF (f : Fin n → α) : ℕ → α :=
   by taking the obvious injection.
 -/
 def liftF' (f : ℕ → α) : Fin n → α :=
-  fun m ↦ f m.1
+  fun m ↦ f m.val
 
 open Fin (liftF' liftF)
 

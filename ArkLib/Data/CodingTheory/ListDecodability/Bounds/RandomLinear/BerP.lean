@@ -125,7 +125,7 @@ theorem entQ_add_mul_ber_ge_pstar {q : ℕ} (hq : 2 ≤ q) (hF : Fintype.card F 
       entQ q (prodLaw b) V + entQ q (prodLaw b) Z := by
     refine entQ_pair_eq_add_of_disjoint q b hb (P := (J' : Set I)) (Q := {i₀, a}) ?_ ?_ ?_
     · intro x y hxy
-      exact funext fun i => hxy i i.2
+      exact funext fun i => hxy i i.property
     · intro x y hxy
       exact Prod.ext (hxy i₀ (by simp)) (hxy a (by simp))
     · rw [Set.disjoint_left]
@@ -145,9 +145,9 @@ theorem entQ_add_mul_ber_ge_pstar {q : ℕ} (hq : 2 ≤ q) (hF : Fintype.card F 
       rw [Nat.cast_sub hd]; simp
     rw [← hc]; exact this
   let f : (J → F) → F × (J' → F) := fun y =>
-    (y ⟨i₀, hi₀⟩, fun i => y ⟨i, Finset.mem_of_mem_erase i.2⟩)
+    (y ⟨i₀, hi₀⟩, fun i => y ⟨i, Finset.mem_of_mem_erase i.property⟩)
   let g : F × (J' → F) → (J → F) := fun u i =>
-    if h : (i : I) = i₀ then u.1 else u.2 ⟨i, Finset.mem_erase.2 ⟨h, i.2⟩⟩
+    if h : (i : I) = i₀ then u.1 else u.2 ⟨i, Finset.mem_erase.2 ⟨h, i.property⟩⟩
   have hinv := entQ_eq_of_inverse (q := q) hbp hq1
     (fun ω (i : J) => ω i + w i * ω a) f g (by
       intro ω
@@ -189,7 +189,7 @@ theorem entQ_add_mul_ber_ge_sub_errEnt {q : ℕ} (hq : 2 ≤ q) (hF : Fintype.ca
       entQ q (prodLaw b) v + entQ q (prodLaw b) α := by
     refine entQ_pair_eq_add_of_disjoint q b hb (P := (J : Set I)) (Q := {a}) ?_ ?_ ?_
     · intro x y hxy
-      exact funext fun i => hxy i i.2
+      exact funext fun i => hxy i i.property
     · intro x y hxy
       exact hxy a (by simp)
     · rw [Set.disjoint_left]

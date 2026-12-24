@@ -136,7 +136,7 @@ private def extraction :
   extract _ _ view _ proverLog decisionLog := do
     let some b := proverLog.snd.lookup? ((), chooserNode) | failure
     let some true := decisionLog.lookup? () | failure
-    return (b, view.1.2.1)
+    return (b, view.val.2.1)
 
 private def compiledExtractor :
     Extractor.StraightLine (StmtIn := Unit) keyedSpec (ProtocolSpec.narg (Path protocolSpec))

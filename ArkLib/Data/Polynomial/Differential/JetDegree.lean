@@ -305,7 +305,6 @@ theorem pderiv_initialJetEquation (center : R) (Q : DifferentialPolynomial R r)
     simp only [initialJetEquation, separant] at hP
     cases i with
     | none =>
-      simp only [aeval_eq_bind₁] at hP
       simp [initialJetEquation, separant, hP]
     | some i =>
       simp only [initialJetEquation, separant, map_mul, MvPolynomial.aeval_X,

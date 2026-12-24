@@ -67,6 +67,59 @@ private theorem span_singleton_ne_top_of_aeval_eq_zero {σ : Type*}
   exact not_isUnit_zero hevalunit
 
 
+/-- A joint initial-jet equation has jet-variable degree at most the jet total degree of its
+differential polynomial. -/
+private theorem degreeOf_jointInitialJetEquation_le {h b : ℕ} (center : E)
+    (Q : DifferentialPolynomial E[X] 0) (hheight : CoeffNatDegreeLE Q h)
+    (hjet : jetTotalDegree Q ≤ b) :
+    (jointInitialJetEquation center Q).degreeOf (some 0) ≤ b := by
+  apply MvPolynomial.degreeOf_le_iff.mpr
+  intro u hu
+  have hrectangle : jointInitialJetEquation center Q ∈ restrictBidegree (Fin 1) E h b := by
+    simpa only [jointInitialJetEquation] using
+      initialJetEquation_mem_restrictBidegree center Q h b hheight hjet
+  have hjetDegree : (jointInitialJetEquation center Q).weightedTotalDegree
+      (fun v : Option (Fin 1) ↦ v.elim 0 fun _ ↦ 1) ≤ b :=
+    (mem_restrictBidegree_iff_weightedTotalDegree_le.mp hrectangle).2
+  exact (Finsupp.le_weight (fun v : Option (Fin 1) ↦ v.elim 0 fun _ ↦ 1) (by decide) u).trans
+    ((MvPolynomial.le_weightedTotalDegree
+      (fun v : Option (Fin 1) ↦ v.elim 0 fun _ ↦ 1) hu).trans hjetDegree)
+
+open Classical in
+/-- Agreement of a Frobenius witness with the received power-batched word at `A` domain points
+makes the joint Taylor agreement equations vanish at `A` of them. -/
+private theorem card_le_ncard_jointTaylorAgreement_of_frobeniusChart {p e K τ A : ℕ}
+    (domain : Fin n ↪ F) (values : Fin (ℓ + 1) → Fin n → F) (ι : F →+* E)
+    (roots : Fin n → E) (center : E) (Q : DifferentialPolynomial E[X] 0)
+    (z : E) (witness : E[X]) (x : Option (Fin 1) → E)
+    (hroots : ∀ i, roots i ^ (p ^ e) = ι (domain i))
+    (hcut : ∀ alpha : E, ∀ curve : E[X],
+      aeval x (jointTaylorAgreementEquation center Q K τ (Polynomial.C alpha) curve) = 0 ↔
+        witness.eval (alpha ^ (p ^ e)) = curve.eval z)
+    (hagree : A ≤ (polynomialAgreementSet (domain.trans ⟨ι, ι.injective⟩)
+      (powerBatchedWord (fun t i ↦ ι (values t i)) (z ^ (p ^ e))) witness).card) :
+    A ≤ {i | aeval x (jointTaylorAgreementEquation center Q K τ
+      (Polynomial.C (roots i))
+      (frobeniusPowerCoordinate (p ^ e) (fun t ↦ ι (values t i)))) = 0}.ncard := by
+  let domainE := domain.trans ⟨ι, ι.injective⟩
+  let received := powerBatchedWord (fun t i ↦ ι (values t i)) (z ^ (p ^ e))
+  have hsubset : (polynomialAgreementSet domainE received witness : Set (Fin n)) ⊆
+      {i | aeval x (jointTaylorAgreementEquation center Q K τ (Polynomial.C (roots i))
+        (frobeniusPowerCoordinate (p ^ e) (fun t ↦ ι (values t i)))) = 0} := by
+    intro i hi
+    have hi' := (mem_polynomialAgreementSet domainE received witness i).mp hi
+    apply (hcut (roots i) (frobeniusPowerCoordinate (p ^ e) (fun t ↦ ι (values t i)))).mpr
+    rw [hroots]
+    simpa only [domainE, received, Function.Embedding.trans_apply,
+      Function.Embedding.coeFn_mk, Polynomial.eval_map,
+      Polynomial.eval₂_at_apply, frobeniusPowerCoordinate_eval,
+      powerBatchedWord, pow_mul] using hi'
+  calc
+    A ≤ (polynomialAgreementSet domainE received witness).card := hagree
+    _ = (polynomialAgreementSet domainE received witness : Set (Fin n)).ncard :=
+      (Set.ncard_coe_finset _).symm
+    _ ≤ _ := Set.ncard_le_ncard hsubset
+
 open Classical in
 /-- A finite family of regular Frobenius witnesses with at least `A` agreements and no exact
 power agreement satisfies the off-graph incidence bound at threshold `L`, plus the retained-tuple
@@ -212,51 +265,15 @@ theorem finite_frobeniusPowerRegularBadChallenges_card_le [IsAlgClosed E]
     · intro x hx
       obtain ⟨z, hz, rfl⟩ := Finset.mem_image.mp hx
       have hzc := (Finset.mem_filter.mp hz).1
-      let domainE := domain.trans ⟨ι, ι.injective⟩
-      let received := powerBatchedWord (fun t i ↦ ι (values t i)) (z ^ (p ^ e))
-      have hsubset :
-          (polynomialAgreementSet domainE received (witness z) : Set (Fin n)) ⊆
-            {i | aeval (point z) (jointTaylorAgreementEquation center Q K τ
-              (Polynomial.C (roots i))
-              (frobeniusPowerCoordinate (p ^ e) (fun t ↦ ι (values t i)))) = 0} := by
-        intro i hi
-        have hi' := (mem_polynomialAgreementSet domainE received (witness z) i).mp hi
-        apply ((hchart z hzc).2.2.2 (roots i)
-          (frobeniusPowerCoordinate (p ^ e) (fun t ↦ ι (values t i)))).mpr
-        rw [hroots]
-        simpa only [domainE, received, Function.Embedding.trans_apply,
-          Function.Embedding.coeFn_mk, Polynomial.eval_map,
-          Polynomial.eval₂_at_apply, frobeniusPowerCoordinate_eval,
-          powerBatchedWord, pow_mul] using hi'
-      have hcard :
-          (polynomialAgreementSet domainE received (witness z)).card =
-            (polynomialAgreementSet domainE received (witness z) : Set (Fin n)).ncard :=
-        (Set.ncard_coe_finset _).symm
-      calc
-        A ≤ (polynomialAgreementSet domainE received (witness z)).card := hagree z hzc
-        _ = (polynomialAgreementSet domainE received (witness z) : Set (Fin n)).ncard := hcard
-        _ ≤ _ := Set.ncard_le_ncard hsubset
+      exact card_le_ncard_jointTaylorAgreement_of_frobeniusChart domain values ι roots center Q
+        z (witness z) (point z) hroots (hchart z hzc).2.2.2 (hagree z hzc)
   have htuplecount : tuples.card ≤ b := by
     calc
       tuples.card ≤ fullTuples.card := Finset.card_filter_le _ _
       _ ≤ (jointInitialJetEquation center Q).degreeOf (some 0) :=
         frobeniusRetainedPowerTupleFamily_card_le
           domain values ι roots center Q p e τ hroots hK hKk hτ
-      _ ≤ b := by
-        apply MvPolynomial.degreeOf_le_iff.mpr
-        intro u hu
-        have hrectangle :
-            jointInitialJetEquation center Q ∈ restrictBidegree (Fin 1) E h b := by
-          simpa only [jointInitialJetEquation] using
-            initialJetEquation_mem_restrictBidegree center Q h b hheight hjet
-        have hjetDegree :
-            (jointInitialJetEquation center Q).weightedTotalDegree
-              (fun v : Option (Fin 1) ↦ v.elim 0 fun _ ↦ 1) ≤ b :=
-          (mem_restrictBidegree_iff_weightedTotalDegree_le.mp hrectangle).2
-        exact (Finsupp.le_weight (fun v : Option (Fin 1) ↦ v.elim 0 fun _ ↦ 1)
-            (by decide) u).trans
-          ((MvPolynomial.le_weightedTotalDegree
-            (fun v : Option (Fin 1) ↦ v.elim 0 fun _ ↦ 1) hu).trans hjetDegree)
+      _ ≤ b := degreeOf_jointInitialJetEquation_le center Q hheight hjet
   have hpowinj : Function.Injective (fun z : E ↦ z ^ (p ^ e)) := by
     intro z y hzy
     apply iterateFrobenius_inj E p e

@@ -81,7 +81,7 @@ theorem natDegree_affineHilbertPolynomial_le_card_sub_of_isUnit_det [Finite σ] 
     (affineHilbertPolynomial I).natDegree ≤ Nat.card σ - Fintype.card ι := by
   classical
   let q := Ideal.Quotient.mkₐ k I
-  let x : ↥(Set.range v)ᶜ → MvPolynomial σ k ⧸ I := fun i ↦ q (X i.1)
+  let x : ↥(Set.range v)ᶜ → MvPolynomial σ k ⧸ I := fun i ↦ q (X i.val)
   let B := Algebra.adjoin k (Set.range x)
   have hsupp : ∀ f ∈ supported k (Set.range v)ᶜ, q f ∈ B := by
     intro f hf

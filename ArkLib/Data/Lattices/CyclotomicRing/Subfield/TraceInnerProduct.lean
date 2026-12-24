@@ -242,7 +242,8 @@ theorem traceH_psi_mul_conj (α k : ℕ) (h2 : (2 : R) ≠ 0)
     unfold psi
     rw [map_sum]
     refine Finset.sum_congr rfl (fun q _ => ?_)
-    rw [map_mul, ((mem_fixedSubring_iff α (2 ^ κ) _).mp (b q).2).1, conjAut, galoisRingHom_apply,
+    rw [map_mul, ((mem_fixedSubring_iff α (2 ^ κ) _).mp (b q).property).1, conjAut,
+      galoisRingHom_apply,
       galoisAut_Xpow' α (conjExp α) _ (conjExp_odd α)]
   -- Rewrite each summand in place via `Finset.sum_congr`; the coefficient `↑(a p)·↑(b q)` arises
   -- from `mul_mem`/`traceH_smul_fixed`, so it is never written as a `coe * coe` product (which
@@ -252,7 +253,8 @@ theorem traceH_psi_mul_conj (α k : ℕ) (h2 : (2 : R) ≠ 0)
   rw [Finset.sum_mul_sum]
   simp only [traceH_sum]
   rw [Finset.sum_congr rfl (fun p _ => Finset.sum_congr rfl (fun q _ => by
-    rw [mul_mul_mul_comm, ← Xpow_add, traceH_smul_fixed α (2 ^ κ) (mul_mem (a p).2 (b q).2),
+    rw [mul_mul_mul_comm, ← Xpow_add, traceH_smul_fixed α (2 ^ κ)
+      (mul_mem (a p).property (b q).property),
       traceH_kernel α κ h2 hκ p q]))]
   simp only [mul_ite, mul_zero, Finset.sum_ite_eq, Finset.mem_univ, ite_true, mul_smul_comm,
     mul_one]

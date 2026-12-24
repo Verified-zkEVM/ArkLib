@@ -58,7 +58,7 @@ def OracleStatement (ω : SmoothCosetFftDomain n F) : Fin (m + 1) → Type :=
     iso to Mathlib's `Polynomial`. -/
 @[reducible]
 def Witness (F : Type) [Zero F] {k : ℕ} (s : Fin (k + 1) → ℕ+) (d : ℕ+) (m : ℕ) :=
-  Fin (m + 1) → CompPoly.CPolynomial.degreeLT (R := F) (2 ^ (∑ i, (s i).1) * d)
+  Fin (m + 1) → CompPoly.CPolynomial.degreeLT (R := F) (2 ^ (∑ i, (s i).val) * d)
 
 instance : ∀ j, OracleInterface (OracleStatement m ω j) :=
   fun _ => inferInstance
@@ -74,7 +74,7 @@ here keeps the virtual-oracle implementation independent of proof terms in the
 two subtype presentations. -/
 def initialDomainPoint (j : Fin 1)
     (v : (ω.subdomain
-      (∑ j' ∈ finRangeTo (k + 1) j.1, s j')).toFinset) : ω.toFinset := by
+      (∑ j' ∈ finRangeTo (k + 1) j.val, s j')).toFinset) : ω.toFinset := by
   rcases j with ⟨j, hj⟩
   have hj0 : j = 0 := by omega
   subst j
@@ -97,7 +97,7 @@ def inputRelation (δ : ℝ≥0) :
     Set ((Unit × (∀ j, OracleStatement m ω j)) × Witness F s d m) :=
   {sw | ∃ S : Finset (Fin (2 ^ n)),
     (1 - δ) * Fintype.card (Fin (2 ^ n)) ≤ S.card ∧
-    ∀ i, ∀ z ∈ S, sw.1.2 i (ω.equivToFinset z) = (sw.2 i).1.eval (ω z)}
+    ∀ i, ∀ z ∈ S, sw.1.2 i (ω.equivToFinset z) = (sw.2 i).val.eval (ω z)}
 
 /-- The batching output relation is exactly the initial FRI relation at the same radius. -/
 def outputRelation (δ : ℝ≥0) :=
@@ -150,13 +150,13 @@ theorem simulateQ_queryInput
 def combinedWitness (cs : S) (ps : Witness F s d m) :
     Fri.Spec.Witness F s d (0 : Fin (k + 2)) :=
   let q : CompPoly.CPolynomial F :=
-    ∑ i, CompPoly.CPolynomial.C (G cs i) * (ps i).1
+    ∑ i, CompPoly.CPolynomial.C (G cs i) * (ps i).val
   ⟨
     q, by
       unfold Fri.Spec.Witness
       simp only [Fin.coe_ofNat_eq_mod, Nat.zero_mod]
       rw [CompPoly.CPolynomial.degreeLT_toPoly]
-      change ((∑ i, CompPoly.CPolynomial.C (G cs i) * (ps i).1) :
+      change ((∑ i, CompPoly.CPolynomial.C (G cs i) * (ps i).val) :
         CompPoly.CPolynomial F).toPoly ∈ _
       rw [CompPoly.CPolynomial.toPoly_sum]
       simp only [CompPoly.CPolynomial.toPoly_mul, CompPoly.CPolynomial.C_toPoly]
@@ -164,7 +164,7 @@ def combinedWitness (cs : S) (ps : Witness F s d m) :
       apply Submodule.sum_mem
       intro i _
       rw [← Polynomial.smul_eq_C_mul]
-      exact Submodule.smul_mem _ _ (CompPoly.CPolynomial.degreeLT_toPoly.mp (ps i).2)
+      exact Submodule.smul_mem _ _ (CompPoly.CPolynomial.degreeLT_toPoly.mp (ps i).property)
   ⟩
 
 /-- The batching round oracle prover. -/

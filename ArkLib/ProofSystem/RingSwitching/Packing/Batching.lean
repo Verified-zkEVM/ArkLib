@@ -174,8 +174,8 @@ def gammaPowers (e : ℕ) : BatchingStrategy C (Fin e) where
       · rw [MvPolynomial.coeff_C_mul, MvPolynomial.coeff_X_pow]
         simp
       · intro u _ hu
-        have hne' : Finsupp.single (0 : Fin 1) (u : ℕ) ≠ Finsupp.single 0 (u₀ : ℕ) :=
-          fun h => hu (Fin.val_injective (Finsupp.single_injective _ h))
+        have hne' : Finsupp.single (0 : Fin 1) (u₀ : ℕ) ≠ Finsupp.single 0 (u : ℕ) :=
+          fun h => hu (Fin.val_injective (Finsupp.single_injective _ h)).symm
         rw [MvPolynomial.coeff_C_mul, MvPolynomial.coeff_X_pow, ite_eq_right hne', mul_zero]
       · simp
     have hf_ne : f ≠ 0 := fun h0 => sub_ne_zero_of_ne hu₀ (by rw [← hcoeff, h0]; simp)

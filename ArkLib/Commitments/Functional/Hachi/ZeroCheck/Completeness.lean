@@ -220,7 +220,8 @@ lemma nestedZeroCheckReduction_run_support {TCom Wit : Type}
   refine (OracleComp.Necessary.wp_iff_forall_support _ _).mp ?_
   set_option experimental.vcgen true in
     vcgen [OracleComp.Necessary.Spec.ofSupport (Prover.run _ _ _)]
-  exact ⟨pr.1, by rw [← nestedZeroCheckProver_output_of_mem_support Φ m₀ m₁ X w pr ‹_›]; rfl⟩
+  rename_i tr _ _ h
+  exact ⟨tr, by rw [← nestedZeroCheckProver_output_of_mem_support Φ m₀ m₁ X w _ h]; rfl⟩
 
 omit [NeZero q] [IsCyclotomic Φ] [BEq F] [LawfulBEq F] in
 /-- **Perfect completeness of the zero-check (Hachi Figure 5).** An honest prover holding a witness

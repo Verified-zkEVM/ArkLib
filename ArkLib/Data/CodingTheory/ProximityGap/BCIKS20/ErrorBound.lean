@@ -39,7 +39,7 @@ noncomputable def errorBound (δ : ℝ≥0) (deg : ℕ) (domain : ι ↪ F) : �
     Fintype.card ι / Fintype.card F
   else if δ ∈ Set.Ioo ((1 - ρ) / 2) (1 - ρ.sqrt) then
     letI m := min (1 - ρ.sqrt - δ) (ρ.sqrt / 20)
-    ⟨(deg ^ 2 : ℝ≥0) / ((2 * m) ^ 7 * (Fintype.card F : ℝ)), by positivity⟩
+    NNReal.mk ((deg ^ 2 : ℝ≥0) / ((2 * m) ^ 7 * (Fintype.card F : ℝ))) (by positivity)
   else
     0
 
@@ -53,11 +53,11 @@ theorem errorBound_eq_johnson {deg : ℕ} {domain : ι ↪ F} {δ : ℝ≥0}
       ((1 - (LinearCode.rate (ReedSolomon.code domain deg) : ℝ≥0)) / 2)
       (1 - NNReal.sqrt (LinearCode.rate (ReedSolomon.code domain deg) : ℝ≥0))) :
     errorBound δ deg domain =
-      ⟨(deg ^ 2 : ℝ≥0) /
+      NNReal.mk ((deg ^ 2 : ℝ≥0) /
         ((2 * min
           (1 - NNReal.sqrt (LinearCode.rate (ReedSolomon.code domain deg) : ℝ≥0) - δ)
           (NNReal.sqrt (LinearCode.rate (ReedSolomon.code domain deg) : ℝ≥0) / 20)) ^ 7 *
-          (Fintype.card F : ℝ)), by positivity⟩ := by
+          (Fintype.card F : ℝ))) (by positivity) := by
   unfold errorBound
   rw [ite_eq_right (fun h ↦ (not_le_of_gt hδ.1) h.2), ite_eq_left hδ]
 

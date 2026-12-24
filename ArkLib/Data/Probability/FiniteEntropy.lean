@@ -418,9 +418,9 @@ private theorem sum_prodLaw_mul_eq_split (b : I → A → ℝ) (p : I → Prop) 
   rw [prodLaw, ← Fintype.prod_subtype_mul_prod_subtype p]
   congr 1
   · refine Finset.prod_congr rfl fun i _ => ?_
-    simp [Equiv.piEquivPiSubtypeProd_symm_apply, i.2]
+    simp [Equiv.piEquivPiSubtypeProd_symm_apply, i.property]
   · refine Finset.prod_congr rfl fun i _ => ?_
-    simp [Equiv.piEquivPiSubtypeProd_symm_apply, i.2]
+    simp [Equiv.piEquivPiSubtypeProd_symm_apply, i.property]
 
 omit [DecidableEq A] in
 private theorem sum_prodLaw_mul_mul_of_disjoint (b : I → A → ℝ) (hb : ∀ i, IsProbWeight (b i))

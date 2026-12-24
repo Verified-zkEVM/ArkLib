@@ -172,8 +172,8 @@ private theorem det_suffixSumMatrix (n : ℕ) : (suffixSumMatrix n).det = 1 := b
 
 /-- The suffix-sum map as a measurable equivalence. -/
 private noncomputable def suffixSumEquiv (n : ℕ) : (Fin n → ℝ) ≃ᵐ (Fin n → ℝ) :=
-  let e := LinearMap.equivOfDetNeZero (Matrix.toLin' (suffixSumMatrix n))
-    (by rw [LinearMap.det_toLin', det_suffixSumMatrix]; exact one_ne_zero)
+  let e := LinearMap.equivOfDetNeZero (suffixSumMatrix n).mulVecLin
+    (by rw [Matrix.det_mulVecLin, det_suffixSumMatrix]; exact one_ne_zero)
   { toEquiv := e.toEquiv
     measurable_toFun := (LinearMap.continuous_on_pi e.toLinearMap).measurable
     measurable_invFun := (LinearMap.continuous_on_pi e.symm.toLinearMap).measurable }
@@ -187,9 +187,9 @@ private theorem measurePreserving_suffixSumEquiv (n : ℕ) :
     MeasurePreserving (suffixSumEquiv n) volume volume := by
   refine ⟨(suffixSumEquiv n).measurable, ?_⟩
   have hdet : (suffixSumMatrix n).det ≠ 0 := by rw [det_suffixSumMatrix]; exact one_ne_zero
-  have hfun : ⇑(suffixSumEquiv n) = ⇑(Matrix.toLin' (suffixSumMatrix n)) := by
+  have hfun : ⇑(suffixSumEquiv n) = ⇑(suffixSumMatrix n).mulVecLin := by
     funext u
-    rw [suffixSumEquiv_apply, Matrix.toLin'_apply]
+    rw [suffixSumEquiv_apply, Matrix.mulVecLin_apply]
     funext i
     rw [suffixSumMatrix_mulVec]
   rw [hfun, Real.map_matrix_volume_pi_eq_smul_volume_pi hdet, det_suffixSumMatrix]
