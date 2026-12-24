@@ -125,17 +125,24 @@ private def messageOf (tr : Transcript salted) : UInt8 := tr.2.1
 /-- The challenge word of a salted transcript. -/
 private def challengeOf (tr : Transcript salted) : Word := tr.2.2.1
 
-/-- The salted verifier accepts only transcripts whose message is a square root of the statement
-or whose challenge is zero. -/
-private theorem accepts_of_validAcceptance {σ : Type} {impl : QueryImpl ambient (StateT σ ProbComp)}
-    {x : UInt8} {tr : Transcript salted} {P : Set Unit}
-    (h : saltedVerifier.validAcceptance impl x tr P) :
-    messageOf tr * messageOf tr = x ∨ challengeOf tr = zeroWord := by
-  rcases tr with ⟨salt, m, c, ⟨⟩⟩
-  simp only [Verifier.validAcceptance, saltedVerifier, prependSaltVerifier, verifier] at h
+/-- The verifier accepts only transcripts whose message is a square root of the statement or whose
+challenge is zero. -/
+private theorem plain_accepts_of_validAcceptance {σ : Type}
+    {impl : QueryImpl ambient (StateT σ ProbComp)} {x : UInt8}
+    {tr : Transcript schedule.toProtocol} {P : Set Unit}
+    (h : verifier.validAcceptance impl x tr P) :
+    (show UInt8 from tr.1) * (show UInt8 from tr.1) = x ∨ (show Word from tr.2.1) = zeroWord := by
+  rcases tr with ⟨m, c, ⟨⟩⟩
+  simp only [Verifier.validAcceptance, verifier] at h
   split at h
   · next hc => exact hc
   · simp at h
+
+private theorem accepts_of_validAcceptance {σ : Type} {impl : QueryImpl ambient (StateT σ ProbComp)}
+    {x : UInt8} {tr : Transcript salted} {P : Set Unit}
+    (h : saltedVerifier.validAcceptance impl x tr P) :
+    messageOf tr * messageOf tr = x ∨ challengeOf tr = zeroWord :=
+  plain_accepts_of_validAcceptance h
 
 /-! ## Runtime evidence
 
@@ -236,25 +243,11 @@ private theorem sampleAt_challenge (salt : Vector UInt8 1) (m : UInt8) (h) :
       ($ᵗ Word : ProbComp Word) :=
   LawfulFunctor.id_map _
 
-
 /-- The unsalted protocol draws its challenge word uniformly. -/
 private theorem plain_sampleAt_challenge (m : UInt8) (h) :
     sampleAt plainRoles (challengeQueryImpl plainRoles schedule.toProtocol) (.down m (.root _)) h =
       ($ᵗ Word : ProbComp Word) :=
   LawfulFunctor.id_map _
-
-/-- The verifier accepts only transcripts whose message is a square root of the statement or whose
-challenge is zero. -/
-private theorem plain_accepts_of_validAcceptance {σ : Type}
-    {impl : QueryImpl ambient (StateT σ ProbComp)} {x : UInt8}
-    {tr : Transcript schedule.toProtocol} {P : Set Unit}
-    (h : verifier.validAcceptance impl x tr P) :
-    (show UInt8 from tr.1) * (show UInt8 from tr.1) = x ∨ (show Word from tr.2.1) = zeroWord := by
-  rcases tr with ⟨m, c, ⟨⟩⟩
-  simp only [Verifier.validAcceptance, verifier] at h
-  split at h
-  · next hc => exact hc
-  · simp at h
 
 section RoundByRound
 
@@ -532,26 +525,23 @@ private def ambientVerifier :
 private abbrev saltedAmbientVerifier := prependSaltVerifier (U := UInt8) ambientVerifier 1
 
 private theorem ambient_accepts {σ : Type} {impl : QueryImpl AmbientOracle (StateT σ ProbComp)}
-    {x : UInt8} {tr : Transcript salted} {P : Set Unit}
-    (h : saltedAmbientVerifier.validAcceptance impl x tr P) :
-    challengeOf tr = zeroWord := by
-  rcases tr with ⟨salt, m, c, ⟨⟩⟩
-  simp only [Verifier.validAcceptance, saltedAmbientVerifier, prependSaltVerifier,
-    ambientVerifier] at h
+    {x : UInt8} {tr : Transcript schedule.toProtocol} {P : Set Unit}
+    (h : ambientVerifier.validAcceptance impl x tr P) :
+    (show Word from tr.2.1) = zeroWord := by
+  rcases tr with ⟨m, c, ⟨⟩⟩
+  simp only [Verifier.validAcceptance, ambientVerifier] at h
   split at h
   · next hc => exact hc
   · simp at h
 
 private def ambientState {σ : Type} (impl : QueryImpl AmbientOracle (StateT σ ProbComp)) :
-    StateFunction plainRoles salted UInt8 (∅ : Set UInt8)
-      (fun stmt tr => saltedAmbientVerifier.validAcceptance impl stmt tr
-        (Set.univ : Set Unit)) where
+    StateFunction plainRoles schedule.toProtocol UInt8 (∅ : Set UInt8)
+      (fun stmt tr => ambientVerifier.validAcceptance impl stmt tr (Set.univ : Set Unit)) where
   toFun {_} pathPrefix history _ := match pathPrefix, history with
     | .root _, _ => False
     | .down _ (.root _), _ => False
-    | .down _ (.down _ (.root _)), _ => False
-    | .down _ (.down _ (.down _ _)), history =>
-      let challenge : Word := history.2.2.1.1
+    | .down _ (.down _ _), history =>
+      let challenge : Word := history.2.1.1
       challenge = zeroWord
   emptyTranscript _ h := h
   proverMove pathPrefix _ _ howner hnot _ := by
@@ -559,25 +549,20 @@ private def ambientState {σ : Type} (impl : QueryImpl AmbientOracle (StateT σ 
     | root => exact hnot
     | down _ tail =>
       cases tail with
-      | root => exact hnot
-      | down _ tail =>
-        cases tail with
-        | root => exact nomatch howner
-        | down _ tail => cases tail
+      | root => exact nomatch howner
+      | down _ tail => cases tail
   fullTranscript pathPrefix history _ hnot := by
     cases pathPrefix with
     | down _ tail =>
       cases tail with
       | down _ tail =>
-        cases tail with
-        | down _ tail =>
-          cases tail
-          obtain ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨⟩⟩ := history
-          exact fun h => hnot (ambient_accepts h)
+        cases tail
+        obtain ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨⟩⟩ := history
+        exact fun h => hnot (ambient_accepts h)
 
 private theorem ambient_rbrSoundness {σ : Type} [Nonempty σ]
     (impl : QueryImpl AmbientOracle (StateT σ ProbComp)) :
-    saltedAmbientVerifier.rbrSoundness impl (∅ : Set UInt8) (Set.univ : Set Unit)
+    ambientVerifier.rbrSoundness impl (∅ : Set UInt8) (Set.univ : Set Unit)
       (fun _ => 1 / 65536) := by
   refine ⟨ambientState impl, ?_⟩
   intro _ _ _ _ pathPrefix h _
@@ -585,37 +570,26 @@ private theorem ambient_rbrSoundness {σ : Type} [Nonempty σ]
   | root => exact nomatch h
   | down _ tail =>
     cases tail with
-    | root => exact nomatch h
-    | down _ tail =>
-      cases tail with
-      | root =>
-        rw [sampleAt_challenge]
-        refine (prEvent_mono _ _ (fun c : Word => c = zeroWord) ?_).trans ?_
-        · rintro c ⟨_, hafter⟩
-          exact hafter
-        · rw [SampleableType.prEvent_uniformSample_eq_singleton, card_Word]
-          norm_num
-      | down _ tail => cases tail
+    | root =>
+      rw [plain_sampleAt_challenge]
+      refine (prEvent_mono _ _ (fun c : Word => c = zeroWord) ?_).trans ?_
+      · rintro c ⟨_, hafter⟩
+        exact hafter
+      · rw [SampleableType.prEvent_uniformSample_eq_singleton, card_Word]
+        norm_num
+    | down _ tail => cases tail
 
-private theorem ambient_srSoundness (world : StatefulOracle unifSpec AmbientOracle) (Q : ℕ) :
-    saltedAmbientVerifier.srSoundness world (fsKeyedCountsWith ambientCountsAll)
-      (∅ : Set UInt8) Set.univ Q ((Q + 1 : ℕ) * (1 / 65536)) := by
-  obtain ⟨st, _⟩ := OracleComp.support_nonempty world.init
-  let : Nonempty world.State := ⟨st⟩
-  exact Verifier.srSoundness_of_rbrSoundness_uniform (ambient_rbrSoundness world.impl)
-    (fun _ => trivial) (fun _ => le_rfl) fun path => by
-      obtain ⟨_, _, _, ⟨⟩⟩ := path
-      exact le_of_eq rfl
-
-/-- Instantiate `Verifier.duplexSpongeFiatShamir_soundness` with non-trivial `ambientCounts`. -/
+/-- Lift the unsalted certificate while counting every ambient query. -/
 theorem soundness_withAmbient (world : StatefulOracle unifSpec AmbientOracle) :
     (Verifier.duplexSpongeFiatShamir ambientVerifier (StaticCodec.toCodec schedule sc) 1).soundness
       (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
       (publicQueryCountsWith (ι := Unit) (StmtIn := UInt8) (U := UInt8) ambientCountsAll)
       (∅ : Set UInt8) Set.univ 1 (3201 / 32768) := by
-  have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) schedule sc aligned bias 1
-    ambientVerifier world ambientCountsAll (∅ : Set UInt8) Set.univ 1 _
-    (ambient_srSoundness world 1)
+  obtain ⟨st, _⟩ := OracleComp.support_nonempty world.init
+  let : Nonempty world.State := ⟨st⟩
+  have h := Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness_uniform (StmtIn := UInt8)
+    schedule sc aligned bias 1 ambientVerifier world ambientCountsAll (∅ : Set UInt8) Set.univ 1 1
+    (1 / 65536) (ambient_rbrSoundness world.impl) (fun _ => le_rfl) card_challengeNodesOn
   rwa [error_eq] at h
 
 private def ambientKnowledge {σ : Type} (impl : QueryImpl AmbientOracle (StateT σ ProbComp)) :
@@ -644,7 +618,7 @@ private def ambientKnowledge {σ : Type} (impl : QueryImpl AmbientOracle (StateT
         cases tail with
         | root => exact nomatch howner
         | down _ tail => cases tail
-  fullTranscript pathPrefix history _ _ hvalid := by
+  fullTranscript pathPrefix history x _ hvalid := by
     cases pathPrefix with
     | down _ tail =>
       cases tail with
@@ -653,7 +627,7 @@ private def ambientKnowledge {σ : Type} (impl : QueryImpl AmbientOracle (StateT
         | down _ tail =>
           cases tail
           obtain ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨⟩⟩ := history
-          exact ambient_accepts hvalid
+          exact ambient_accepts (x := x) hvalid
 
 private theorem ambient_knowledge_bounded {σ : Type}
     (impl : QueryImpl AmbientOracle (StateT σ ProbComp)) :

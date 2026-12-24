@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
+Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù, Alexander Hicks
 -/
 module
 
@@ -79,6 +79,8 @@ The event comparison uses at most `Q` adversary sponge queries and
 ## References
 
 * [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
+
+Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
 
 @[expose] public section

@@ -33,14 +33,11 @@ query logs.
 
 `srGame` models the state-restoration games of [ChiesaYogev2024, v1.2, Definitions 13.2.1
 and 23.2.1] and [CO25, Definitions 3.12–3.14] on a protocol tree. A key consists of the
-statement and the challenge node. Salts enter the key as prover messages. The protocol
-`p.salt S` inserts a salt before each challenge, while `DuplexSponge.saltedProtocol`
-prepends a single salt before the first move. Either choice records the salt in all later
-keys. The prover may reuse a salt or choose one using previous answers.
-
-`Verifier.srSoundness_ignoreSalt` and `DuplexSponge.srSoundness_prependSaltVerifier`
-derive bounds for the two schedules from round-by-round soundness of the source protocol.
-The game itself also accepts protocols with no salt messages.
+statement and the challenge node. Salts enter the key as prover messages. One schedule
+inserts a salt before each challenge. The other prepends a single salt before the first move.
+Both record each salt in all later keys. The prover may reuse a salt or choose one using previous
+answers. Both schedules admit bounds from round-by-round soundness of the source protocol.
+The game also accepts protocols with no salt messages.
 
 * `Notions` states soundness and knowledge soundness for this game, following
   [ChiesaYogev2024, v1.2, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.12–3.14]. The

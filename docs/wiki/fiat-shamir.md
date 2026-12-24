@@ -408,10 +408,10 @@ decoys, conflicting predecessors, multi-block squeezing and rate-cache consumpti
 queries.
 
 `ArkLibTest/Interactive/DuplexSpongeFiatShamirSoundness.lean` instantiates both public theorems on a
-byte protocol with one message and one two-byte verifier message (rate `2`). `soundness` starts
-from a round-by-round certificate of the verifier without the salt. The knowledge-soundness and
-ambient-query theorems prove the state-restoration premise from a round-by-round certificate of
-the salted verifier. All obtain the error bound `3201/32768` at one sponge query. It also runs
+byte protocol with one message and one two-byte verifier message (rate `2`). Both `soundness` and
+`soundness_withAmbient` start from unsalted round-by-round certificates. The latter counts every
+ambient query. The knowledge-soundness examples use salted round-by-round certificates.
+All four examples obtain the error bound `3201/32768` at query budget one. The test also runs
 the codec, the salted verifier and the DSFS verifier.
 The module docstrings of `DuplexSponge/Soundness.lean` and
 `DuplexSponge/KnowledgeSoundness.lean` and the blueprint remarks

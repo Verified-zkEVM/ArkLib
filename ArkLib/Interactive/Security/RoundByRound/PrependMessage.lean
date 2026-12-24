@@ -33,10 +33,12 @@ not before its first challenge.
 
 * `ChallengeNode.dropMessage`, `ChallengeNode.firstMessage`: the node of `p` and the prepended
   message of a challenge node of the longer protocol.
-* `StateFunction.prependMessage`: the state function of the longer protocol.
+* `ChallengeNode.dropSender` and `StateFunction.prependMove`: transport challenge nodes and the
+  state function for a fixed continuation under any role assignment.
 
 ## Main statements
 
+* `rbrSoundness_prependSender`: the generic lift across an ignored sender move.
 * `rbrSoundness_prependMessage`: round-by-round soundness of `p` gives round-by-round soundness of
   the longer protocol with the errors `fun c => ε c.dropMessage`.
 * `srError_dropMessage_le`: the state-restoration error of these errors is at most that of `ε`.
@@ -44,7 +46,7 @@ not before its first challenge.
   message and its node of `p`. `ChallengeNode.child` is the inverse of
   `(ChallengeNode.firstMessage, ChallengeNode.dropMessage)`.
 
-Parts of this file were produced with Claude (Anthropic).
+Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
 
 @[expose] public section
@@ -54,13 +56,79 @@ namespace Interactive
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 open scoped ENNReal
 
+universe u
+
+section Sender
+
+variable {P : PFunctor.{u, 0}} {roles : PFunctor.Lens P rolePoly0}
+  {a₀ : P.A} {protocol : FreeM P Unit}
+
+variable {StmtIn : Type} {language : Set StmtIn}
+  {accepts : StmtIn → Generic.Transcript roles protocol → Prop}
+
+/-- Remove a sender node whose branches all continue with the same protocol. -/
+def ChallengeNode.dropSender (c : ChallengeNode roles (FreeM.liftBind a₀ fun _ => protocol))
+    (hs : owner roles a₀ = .sender) : ChallengeNode roles protocol :=
+  match c with
+  | ⟨.inl _, h⟩ => nomatch hs.symm.trans h
+  | ⟨.inr ⟨_, n⟩, h⟩ => ⟨n, h⟩
+
+/-- The state function after a move ignored by the accepting condition.
+At the root it tests membership in the language. Below the root it uses `F` on the suffix. -/
+def StateFunction.prependMove (a₀ : P.A)
+    (F : StateFunction roles protocol StmtIn language accepts) :
+    StateFunction roles (FreeM.liftBind a₀ fun _ => protocol) StmtIn language
+      (fun stmt tr => accepts stmt tr.2) where
+  toFun {_} pathPrefix history stmt := match pathPrefix, history with
+    | .root _, _ => stmt ∈ language
+    | .down _ tail, history => F.toFun tail history.2 stmt
+  emptyTranscript _ h := h
+  proverMove pathPrefix history stmt hs hn x := by
+    cases pathPrefix with
+    | root => exact fun h => hn (F.emptyTranscript stmt h)
+    | down b tail => exact F.proverMove tail history.2 stmt hs hn x
+  fullTranscript pathPrefix history stmt hn := by
+    cases pathPrefix with
+    | down b tail =>
+      obtain ⟨⟨_, rfl⟩, rest⟩ := history
+      exact F.fullTranscript tail rest stmt hn
+
+/-- **Round-by-round soundness survives a prepended prover message.** If the accepting condition
+ignores the message, each challenge node keeps the error of its node of `protocol`. The samplers of
+both protocols may be any instances. -/
+theorem rbrSoundness_prependSender (hs : owner roles a₀ = .sender)
+    [∀ c, SampleableType (challengeSpec roles protocol c)]
+    [∀ c, SampleableType (challengeSpec roles (FreeM.liftBind a₀ fun _ => protocol) c)]
+    {ε : ChallengeNode roles protocol → ℝ≥0∞}
+    (h : rbrSoundness roles protocol language accepts ε) :
+    rbrSoundness roles (FreeM.liftBind a₀ fun _ => protocol) language
+      (fun stmt tr => accepts stmt tr.2) fun c => ε (c.dropSender hs) := by
+  obtain ⟨F, hF⟩ := h
+  refine ⟨F.prependMove a₀, fun stmt hstmt a next pathPrefix hr history => ?_⟩
+  cases pathPrefix with
+  | root => exact nomatch hs.symm.trans hr
+  | down b tail =>
+    let E : Move roles a → Prop := fun x => ¬ F.toFun tail history.2 stmt ∧
+      F.toFun (tail.comp (.down (roles.toFunB a x) (.root _)))
+        (PartialTranscriptAt.snoc roles tail history.2 x) stmt
+    refine le_of_eq_of_le ?_ (hF stmt hstmt a next tail hr history.2)
+    let i₁ : SampleableType (challengeSpec roles (FreeM.liftBind a₀ fun _ => protocol)
+      (spineChallenge roles (.down b tail) hr)) := inferInstance
+    let i₂ : SampleableType (challengeSpec roles protocol (spineChallenge roles tail hr)) :=
+      inferInstance
+    exact (prEvent_map _ _ E).trans ((@prEvent_uniformSample_cast _ _ i₁ i₂ rfl fun x =>
+      E (Eq.mp (congrArg (Move roles) (spineNode_position tail)) x)).trans
+        (prEvent_map _ _ E).symm)
+
+end Sender
+
 variable {X : Type} {p : ProtocolSpec}
 
 /-- The challenge node of `p` below the prepended message. -/
-def ChallengeNode.dropMessage :
-    ChallengeNode plainRoles (ProtocolSpec.message X fun _ => p) → ChallengeNode plainRoles p
-  | ⟨.inl _, h⟩ => nomatch h
-  | ⟨.inr ⟨_, n⟩, h⟩ => ⟨n, h⟩
+def ChallengeNode.dropMessage
+    (c : ChallengeNode plainRoles (ProtocolSpec.message X fun _ => p)) :
+    ChallengeNode plainRoles p :=
+  ChallengeNode.dropSender (a₀ := PlainPos.message X) c rfl
 
 /-- The prepended message on the way to a challenge node. -/
 def ChallengeNode.firstMessage :
@@ -79,7 +147,7 @@ theorem ChallengeNode.ext_firstMessage_dropMessage
   rcases c₂ with ⟨_ | ⟨x₂, n₂⟩, h₂⟩
   · exact nomatch h₂
   cases hx
-  simp only [ChallengeNode.dropMessage] at hn
+  simp only [ChallengeNode.dropMessage, ChallengeNode.dropSender] at hn
   cases hn
   rfl
 
@@ -124,52 +192,19 @@ section RoundByRound
 
 variable {StmtIn : Type} {language : Set StmtIn} {accepts : StmtIn → Transcript p → Prop}
 
-/-- The state function after a prepended prover message that the accepting condition ignores.
-Before the message it is membership in the language; after it, it is `F` on the rest of the
-transcript. -/
-def StateFunction.prependMessage (F : StateFunction plainRoles p StmtIn language accepts) :
-    StateFunction plainRoles (ProtocolSpec.message X fun _ => p) StmtIn language
-      (fun stmt tr => accepts stmt tr.2) where
-  toFun {_} pathPrefix history stmt := match pathPrefix, history with
-    | .root _, _ => stmt ∈ language
-    | .down _ tail, history => F.toFun tail history.2 stmt
-  emptyTranscript _ h := h
-  proverMove pathPrefix history stmt hs hn x := by
-    cases pathPrefix with
-    | root => exact fun h => hn (F.emptyTranscript stmt h)
-    | down b tail => exact F.proverMove tail history.2 stmt hs hn x
-  fullTranscript pathPrefix history stmt hn := by
-    cases pathPrefix with
-    | down b tail =>
-      obtain ⟨⟨x, rfl⟩, rest⟩ := history
-      exact F.fullTranscript tail rest stmt hn
-
 /-- **Round-by-round soundness survives a prepended prover message.** If the accepting condition
 ignores the message, each challenge node keeps the error of its node of `p`. The samplers of
 both protocols may be any instances. -/
 theorem rbrSoundness_prependMessage
     [∀ c, SampleableType (challengeSpec plainRoles p c)]
-    [∀ c, SampleableType (challengeSpec plainRoles (ProtocolSpec.message X fun _ => p) c)]
+    [i : ∀ c, SampleableType (challengeSpec plainRoles (ProtocolSpec.message X fun _ => p) c)]
     {ε : ChallengeNode plainRoles p → ℝ≥0∞}
     (h : rbrSoundness plainRoles p language accepts ε) :
     rbrSoundness plainRoles (ProtocolSpec.message X fun _ => p) language
       (fun stmt tr => accepts stmt tr.2) fun c => ε c.dropMessage := by
-  obtain ⟨F, hF⟩ := h
-  refine ⟨F.prependMessage, fun stmt hstmt a next pathPrefix hr history => ?_⟩
-  cases pathPrefix with
-  | root => exact nomatch hr
-  | down b tail =>
-    let E : Move plainRoles a → Prop := fun x => ¬ F.toFun tail history.2 stmt ∧
-      F.toFun (tail.comp (.down (plainRoles.toFunB a x) (.root _)))
-        (PartialTranscriptAt.snoc plainRoles tail history.2 x) stmt
-    refine le_of_eq_of_le ?_ (hF stmt hstmt a next tail hr history.2)
-    let i₁ : SampleableType (challengeSpec plainRoles (ProtocolSpec.message X fun _ => p)
-      (spineChallenge plainRoles (.down b tail) hr)) := inferInstance
-    let i₂ : SampleableType (challengeSpec plainRoles p (spineChallenge plainRoles tail hr)) :=
-      inferInstance
-    exact (prEvent_map _ _ E).trans ((@prEvent_uniformSample_cast _ _ i₁ i₂ rfl fun x =>
-      E (Eq.mp (congrArg (Move plainRoles) (spineNode_position tail)) x)).trans
-        (prEvent_map _ _ E).symm)
+  let : ∀ c, SampleableType
+      (challengeSpec plainRoles (FreeM.liftBind (PlainPos.message X) fun _ => p) c) := i
+  exact rbrSoundness_prependSender (a₀ := PlainPos.message X) rfl h
 
 end RoundByRound
 
@@ -190,6 +225,7 @@ theorem srError_dropMessage_le (Q : ℕ) (ε : ChallengeNode plainRoles p → �
         ⨆ path, ∑ c ∈ challengeNodesOn plainRoles (ProtocolSpec.message X fun _ => p) path,
           ε c.dropMessage ≤
       Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c :=
-  srBound_comap_le Q ε _ (fun path => path.2) (sum_challengeNodesOn_dropMessage ε)
+  srError_comap_le Q ε _ (fun path => path.2) fun path =>
+    (sum_challengeNodesOn_dropMessage ε path).le
 
 end Interactive

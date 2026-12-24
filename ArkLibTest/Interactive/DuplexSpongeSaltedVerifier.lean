@@ -117,9 +117,6 @@ private noncomputable abbrev plainVerifier := (oracleVerifier (Sc.sumcheck ![0, 
 private instance : DecidableEq ((ZMod 17 × Sc.Stmt 2) × (Sc.Oracle 2).Data) :=
   inferInstanceAs (DecidableEq ((ZMod 17 × Unit) × Input (ZMod 17) 1 2))
 
-private noncomputable instance : DecidableEq (ChallengeNode plainRoles sumcheckTwo.toPlain) :=
-  Classical.decEq _
-
 /-- The plain verifier is round-by-round sound in every world. Round-by-round knowledge soundness
 of the oracle verifier passes to the plain verifier (`toPlain_rbrKnowledgeSoundness`) and then
 gives round-by-round soundness. -/

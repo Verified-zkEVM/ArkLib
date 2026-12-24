@@ -67,10 +67,13 @@ theorem dropMessage_saltedNode {δ : Nat} (salt : Vector U δ)
   rfl
 
 /-- Equal salted nodes have the same salt and the same source node. -/
-theorem saltedNode_injective {δ : Nat} {salt salt' : Vector U δ}
-    {node node' : ChallengeNode plainRoles protocol}
-    (h : saltedNode salt node = saltedNode salt' node') : salt = salt' ∧ node = node' :=
-  ⟨congrArg ChallengeNode.firstMessage h, congrArg ChallengeNode.dropMessage h⟩
+theorem saltedNode_inj {δ : Nat} {salt salt' : Vector U δ}
+    {node node' : ChallengeNode plainRoles protocol} :
+    saltedNode salt node = saltedNode salt' node' ↔ salt = salt' ∧ node = node' := by
+  constructor
+  · exact fun h => ⟨congrArg ChallengeNode.firstMessage h, congrArg ChallengeNode.dropMessage h⟩
+  · rintro ⟨rfl, rfl⟩
+    rfl
 
 /-- Run the source verifier on the suffix following the public salt. -/
 def prependSaltVerifier (V : Interactive.Verifier ambient protocol StmtIn StmtOut) (δ : Nat) :

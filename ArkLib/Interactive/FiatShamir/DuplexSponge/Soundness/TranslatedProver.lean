@@ -370,7 +370,7 @@ theorem keyedCacheOf_cacheQuery [DecidableEq StmtIn] [DecidableEq U]
           (saltedProtocol U δ protocol)) ≠ (key.1, saltedNode key.2.1 key.2.2) := by
         intro hk
         obtain ⟨hs, hk'⟩ := Prod.mk.inj hk
-        obtain ⟨h1, h2⟩ := saltedNode_injective hk'
+        obtain ⟨h1, h2⟩ := saltedNode_inj.mp hk'
         exact heq (by rw [hs, h1, h2])
       have hne' := Function.update_of_ne hne (some answer.1) (keyedCacheOf cache).toFn
       simp only [QueryCache.cacheQuery, QueryCache.ofFn_apply]
