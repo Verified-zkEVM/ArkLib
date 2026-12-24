@@ -71,6 +71,8 @@ noncomputable still has a computable verifier, by writing its public script dire
 * `Choreo.Public.oracleVerifier_verifyWith_eq`, `Choreo.Public.oracleVerifier_decisionOn_eq`,
   `Choreo.Public.oracleVerifier_validAcceptance_iff`: the same characterization for the oracle
   verifier, with the output oracle data.
+* `Choreo.Public.oracleAccepts_claim`: the claim of the acceptance certificate is the output of
+  `eval`.
 
 ## Implementation notes
 
@@ -467,6 +469,18 @@ def oracleAccepts {In Out : OracleBundle} {StmtIn StmtOut : Type} {p : OraclePro
       ((s stmt).compile v (OracleMap.fst In _) (OracleMap.snd In _))).symm.trans h
     split_ifs at h'
     exact (Option.some.inj h').symm
+
+/-- **The claim of `oracleAccepts s` is the output of `eval`.** On input `x` and a full transcript
+`tr`, the claimed statement and output oracle data are those of `(s x.1).eval x.2 tr`, whether or
+not the checks hold. -/
+theorem oracleAccepts_claim {In Out : OracleBundle} {StmtIn StmtOut : Type}
+    {p : OracleProtocolSpec} (s : StmtIn → Public .oracle (.base In) Out StmtOut p)
+    (x : StmtIn × In.Data) (tr : OracleTranscript p) :
+    (oracleAccepts s).claim x tr = (((s x.1).eval x.2 tr).2.1, ((s x.1).eval x.2 tr).2.2) :=
+  Prod.ext
+    (congrArg Prod.snd ((s x.1).eval_compile tr (OracleMap.fst In _) (OracleMap.snd In _)
+      (x.2, viewMessages p tr) rfl))
+    ((s x.1).outputMap_f tr (OracleMap.fst In _) (OracleMap.snd In _) (x.2, viewMessages p tr) rfl)
 
 /-- **The oracle verifier on a full transcript.** On input oracle data `inData` and full
 transcript `tr`, `oracleVerifier s` accepts exactly when every check of `eval` holds, and then

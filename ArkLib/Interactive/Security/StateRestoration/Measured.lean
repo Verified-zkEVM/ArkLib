@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Interactive.Security.StateRestoration.Notions
 public import PolyFun.PFunctor.Free.Cost.Sized
+import ArkLib.ToVCVio.QueryBound
 
 /-!
 # State-restoration knowledge soundness with a measured extractor
@@ -36,8 +37,9 @@ in every outcome of the game (`srGame_countedQueries_le`). For a budget monotone
 argument, the program therefore costs at most `budget Q stmt` on every input that the game passes
 to the extractor of such a prover (`Verifier.srKnowledgeSoundnessWithResources.charge_le`).
 
-The cost type `ω` is a parameter. Operation counts use `Kind → ℕ`. A change of cost model maps the
-program's prices with `MeasuredProgram.mapCost`.
+The cost type `ω` is a parameter. Operation counts use `Kind → ℕ`. For a monotone additive map
+`φ`, a change of cost model maps the program's prices with `MeasuredProgram.mapCost φ` and the
+budget by `φ` (`Verifier.srKnowledgeSoundnessWithResources.mapCost`).
 
 ## What is not charged
 
@@ -65,6 +67,8 @@ cost zero (`PFunctor.FreeM.MeasuredProgram.ofFun`).
 * `Verifier.srKnowledgeSoundnessWithResources.knowledgeSoundnessWith` and
   `Verifier.srKnowledgeSoundnessWithResources.knowledgeSoundness`: forget the cost.
 * `Verifier.srKnowledgeSoundnessWithResources.mono`: a larger error and budget.
+* `Verifier.srKnowledgeSoundnessWithResources.mapCost`: prices and budget mapped along a monotone
+  additive map.
 * `srGame_countedQueries_le`: a prover within query budget `Q` leaves at most `Q` counted entries
   in its public log.
 * `Verifier.srKnowledgeSoundnessWithResources.charge_le`: on the game's inputs, a monotone budget
@@ -76,59 +80,6 @@ cost zero (`PFunctor.FreeM.MeasuredProgram.ofFun`).
 -/
 
 @[expose] public section
-
-namespace OracleComp
-
-open OracleSpec
-
-/-- A computation that makes at most `n` queries selected by `p` on every path leaves at most `n`
-such entries in its query log. -/
-theorem countQ_le_of_mem_support_withQueryLog {ι : Type} {spec : OracleSpec.{0, 0} ι} {α : Type}
-    {oa : OracleComp spec α} {p : ι → Prop} [DecidablePred p] {n : ℕ}
-    (hbound : IsQueryBoundP oa p n) {z : α × QueryLog spec} (hz : z ∈ support oa.withQueryLog) :
-    z.2.countQ p ≤ n := by
-  change z ∈ support (simulateQ loggingOracle oa).run at hz
-  induction oa using OracleComp.inductionOn generalizing n z with
-  | pure x =>
-    simp only [simulateQ_pure] at hz
-    obtain rfl := (mem_support_pure_iff _ _).mp hz
-    simp [QueryLog.countQ]
-  | query_bind t mx ih =>
-    rw [isQueryBoundP_query_bind_iff] at hbound
-    obtain ⟨hpos, hrest⟩ := hbound
-    rw [run_simulateQ_loggingOracle_query_bind, support_bind] at hz
-    simp only [Set.mem_iUnion, support_map] at hz
-    obtain ⟨u, _, z', hz', rfl⟩ := hz
-    have hz'' := ih u (hrest u) hz'
-    rw [QueryLog.countQ_cons]
-    by_cases ht : p t
-    · simp only [ht, ite_true, not_true_eq_false, false_or] at hz'' hpos ⊢
-      omega
-    · simpa only [ht, ite_false] using hz''
-
-end OracleComp
-
-namespace OracleSpec.QueryLog
-
-/-- The right portion of a log has at most as many entries selected by a predicate as the whole
-log has entries selected by its extension to the sum. -/
-theorem countQ_snd_le {ι₁ ι₂ : Type} {spec₁ : OracleSpec ι₁} {spec₂ : OracleSpec ι₂}
-    (log : QueryLog (spec₁ + spec₂)) (p : ι₁ ⊕ ι₂ → Prop) [DecidablePred p] :
-    QueryLog.countQ (QueryLog.snd log) (fun q => p (.inr q)) ≤ QueryLog.countQ log p := by
-  induction log with
-  | nil => simp [QueryLog.snd, QueryLog.countQ]
-  | cons e log ih =>
-    obtain ⟨t | t, u⟩ := e
-    · have hs : QueryLog.snd (⟨.inl t, u⟩ :: log : QueryLog (spec₁ + spec₂)) =
-          QueryLog.snd log := rfl
-      rw [hs, countQ_cons]
-      split_ifs <;> omega
-    · have hs : QueryLog.snd (⟨.inr t, u⟩ :: log : QueryLog (spec₁ + spec₂)) =
-          ⟨t, u⟩ :: QueryLog.snd log := rfl
-      rw [hs, countQ_cons, countQ_cons]
-      split_ifs <;> omega
-
-end OracleSpec.QueryLog
 
 namespace Interactive
 
@@ -272,6 +223,20 @@ theorem mono [Add ω] [Zero ω] [Preorder ω]
   ⟨fun queryBound => V.srKnowledgeSoundnessWith_mono world counts (h.1 queryBound) le_rfl
       (herror queryBound),
     h.2.1, fun stmt path view => (h.2.2 stmt path view).mono fun n => hbudget n stmt⟩
+
+/-- **Change of cost model.** Map every price of the program and the budget by a monotone additive
+map `φ`. The same extractor, with the same error, then meets the measured form at `ω'`. For
+example, the sum over a finite set of kinds of per-kind counts (a function from kinds to `ℕ`) gives
+a form at `ℕ`. If `φ` sends the cost of a kind to zero, the mapped form does not count the
+operations of that kind. -/
+theorem mapCost [AddMonoid ω] [Preorder ω] {ω' : Type} [AddMonoid ω'] [Preorder ω']
+    (h : V.srKnowledgeSoundnessWithResources world counts inputRelation outputRelation statement
+      witness readWitness E error program budget)
+    (φ : ω →+ ω') (hφ : Monotone φ) :
+    V.srKnowledgeSoundnessWithResources world counts inputRelation outputRelation statement
+      witness readWitness E error (fun stmt path view => (program stmt path view).mapCost φ)
+      (fun n stmt => φ (budget n stmt)) :=
+  ⟨h.1, h.2.1, fun stmt path view => (h.2.2 stmt path view).mapCost φ hφ⟩
 
 /-- **The cost at a query budget.** Let the budget be monotone in the number of counted queries.
 For a prover within query budget `Q` and every outcome `obs` of its game, every completed path of

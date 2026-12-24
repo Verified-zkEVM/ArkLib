@@ -28,11 +28,13 @@ evaluator. Each constructor states its evaluator, and its cost depends on the in
 * `Whir.EvaluableWeight F n`: a table of length `2 ^ n` with an evaluator `eval` of its
   multilinear extension.
 * `Whir.EvaluableWeight.inner W m`: the inner product `∑ j, W.table j * m j`.
+* `Whir.EvaluableWeight.evalInner` computes the inner product using the evaluator.
 * Constructors of evaluable weights: `0`, `+`, `•`, `EvaluableWeight.sum`, `dense`, `eq`,
   `powEq` and `EvaluableWeight.partialEvalLow`.
 
 ## Main statements
 
+* `Whir.EvaluableWeight.evalInner_eq` identifies this computation with the table sum.
 * `Whir.tableEval_bitsOf`: on a point of the cube, `tableEval` reads the table.
 * `Whir.tableEval_partialEvalLow`: fixing the lowest variable to `a` and evaluating at `r` is
   evaluating at `Fin.cons a r`.
@@ -165,6 +167,15 @@ namespace EvaluableWeight
 /-- The inner product `∑ j, W.table j * m j` of the weight `W` with the message `m`. -/
 def inner (W : EvaluableWeight F n) (m : Fin (2 ^ n) → F) : F :=
   ∑ j, W.table j * m j
+
+/-- Compute the inner product by evaluating the weight at each Boolean point. -/
+def evalInner (W : EvaluableWeight F n) (m : Fin (2 ^ n) → F) : F :=
+  ∑ j, W.eval (bitsOf j) * m j
+
+/-- Evaluating on the cube gives the same inner product as reading the table. -/
+theorem evalInner_eq (W : EvaluableWeight F n) (m : Fin (2 ^ n) → F) :
+    W.evalInner m = W.inner m := by
+  simp only [evalInner, W.eval_eq, tableEval_bitsOf, inner]
 
 /-- The zero weight. -/
 instance : Zero (EvaluableWeight F n) where

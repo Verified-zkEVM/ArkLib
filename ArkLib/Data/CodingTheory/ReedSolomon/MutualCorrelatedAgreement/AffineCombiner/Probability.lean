@@ -43,6 +43,8 @@ The [paper page](../../../../../../docs/kb/papers/CWYZ26.md) gives the statement
 * `ReedSolomon.exists_isScalarExceptional_zero_iff_isProjectionBad` and
   `ReedSolomon.exists_isScalarExceptional_zero_iff_isMCA`: scalar event equivalences.
 * `ReedSolomon.scalarMcaError_zero_eq_mcaError`: scalar error equality at a matching threshold.
+* `ReedSolomon.mcaError_affineLine_le_of_agreement` compares the error at threshold `A` with
+  the error at any radius requiring at most `A` agreements.
 * `ReedSolomon.le_mcaError_affineLine_of_ceil_eq`: the lower bound `(1 + n - A) / q`.
 
 ## References
@@ -207,6 +209,17 @@ theorem scalarMcaError_zero_eq_mcaError (domain : ι ↪ F) (d A : ℕ) (δ : �
       fin_cases j <;> simp
     rw [hU, ← hprob]
     exact le_iSup_of_le (U 0, U 1) le_rfl
+
+omit [DecidableEq F] [Fintype F] in
+/-- On a nonempty domain of size `n`, agreement on `A` coordinates corresponds to radius
+`1 - A / n`. If radius `δ` requires at most `A` agreements, its affine-line MCA error bounds
+the error at that threshold. -/
+theorem mcaError_affineLine_le_of_agreement (domain : ι ↪ F) (k : ℕ) {A : ℕ} {δ : ℝ}
+    (hn : 0 < Fintype.card ι) (hA : (1 - δ) * Fintype.card ι ≤ A) :
+    mcaError (AffineLineGenerator F) (code domain k) (1 - (A : ℝ) / Fintype.card ι) ≤
+      mcaError (AffineLineGenerator F) (code domain k) δ := by
+  have hn' : (0 : ℝ) < Fintype.card ι := by exact_mod_cast hn
+  exact mcaError_mono _ _ (sub_le_comm.mp ((le_div_iff₀ hn').mpr hA))
 
 omit [DecidableEq F] in
 /-- If `d + 1 < A ≤ n` and `⌈n (1 - δ)⌉₊ = A`, the affine-line MCA error for
