@@ -992,6 +992,7 @@ public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 public import ArkLib.Interactive.FiatShamir.MeasuredKnowledgeSoundness
 public import ArkLib.Interactive.FiatShamir.Salt
 public import ArkLib.Interactive.FiatShamir.Soundness
+public import ArkLib.Interactive.HashWorld
 public import ArkLib.Interactive.Legacy.Execution
 public import ArkLib.Interactive.Legacy.LiftContext
 public import ArkLib.Interactive.Legacy.OracleAppend
@@ -1748,6 +1749,7 @@ public import ArkLib.ToMathlib.RingTheory.PowerSeries.SimpleRoot
 public import ArkLib.ToMathlib.RingTheory.Radical.Representative
 public import ArkLib.ToMathlib.Set.Finite
 public import ArkLib.ToVCVio.AcceptedScan
+public import ArkLib.ToVCVio.NonadaptiveCheck
 public import ArkLib.ToVCVio.PairingDLog
 public import ArkLib.ToVCVio.QueryBound
 

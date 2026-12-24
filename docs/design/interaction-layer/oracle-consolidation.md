@@ -629,10 +629,14 @@ proof. The other two parts of BCS already have homes:
   [design 04](../04-oracle-elimination-compiler.md) describe the same pipeline.
 
 `ArkLib/Interactive/BCS/` implements this design for vector oracles on a static schedule. The
-compiled verifier replays the decision against the opened answers (`BCS.replay`), and the honest
-prover opens the positions in the decision's log (`OracleVerifier.verifyWithLog`). It uses VCVio's
-`DetVectorCommitment` instead of `Commitment.Scheme`, because one terminal message opens a batch of
-positions per slot with one proof.
+honest prover opens the positions in the decision log (`OracleVerifier.verifyWithLog`).
+The verifier runs `BCS.checkedReplay` before hashing. It rejects missing answers and compares
+each answer domain with the distinct positions in the replay log. Only a successful replay
+with matching domains reaches the batch checks. VCVio's `DetVectorCommitment` checks one
+batch per slot in place of the individual path checks in the sketch above.
+For a depth-`d` Merkle slot with at most `q` distinct reads, the verifier makes at most
+`q * (d + 1)` hash queries, even on malformed transcripts. Comparing the answer domains
+can still scan whole vectors. A bounded terminal representation remains part of #1747.
 
 **Polynomial and vector oracles.** A codeword entry is an evaluation of the polynomial, so a
 vector oracle is simulated exactly from a polynomial oracle by an `OracleMap`, whose `impl` is

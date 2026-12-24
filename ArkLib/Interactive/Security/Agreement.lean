@@ -211,7 +211,7 @@ theorem runWithLog_eq_of_verify_eq {protocol : OracleProtocolSpec}
     (stmt : StmtIn) (data : inputOracles.Data) {ProverOut : OracleTranscript protocol → Type}
     (p : OracleProverStrategy unifSpec protocol ProverOut) :
     V.runWithLog stmt data p = V'.runWithLog stmt data p := by
-  simp only [runWithLog_eq]
+  simp only [runWithLog_eq, verifyWithLog]
   refine bind_congr fun r => ?_
   rw [hd, ho]
 

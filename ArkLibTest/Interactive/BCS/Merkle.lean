@@ -22,15 +22,15 @@ again, then `w₃[0]`. It never reads `w₄`.
 The hash function maps each hash input to a symbolic digest with the same structure. It is
 injective, so two inputs collide only when they are equal. The prover's coins are all `0`.
 
-The checks are:
+## Checks
 
 * The honest run is accepted at every challenge. It opens one position in each of the first
   three slots and none in the fourth.
 * The verifier rejects a missing answer with its proof, a missing proof, a wrong value and an
   altered path. It rejects an opening moved to another index, with a wrong and with a right value,
   and an opening read at another index. It rejects a missing answer in the second slot, a wrong
-  value and a wrong root in the one-leaf slot, and swapped roots. It accepts a valid surplus
-  opening, which it checks and never reads.
+  value and a wrong root in the one-leaf slot, and swapped roots. It rejects valid surplus
+  openings without a hash query.
 * Replay distinguishes a mismatched input bit from a missing opening.
 * In a second protocol, two slots of equal length and alphabet hold equal data. Copying the batch
   of the first slot into the second is rejected when the slots have different tags. With a shared
@@ -77,18 +77,31 @@ abbrev S : Schedule :=
   .oracle (2 ^ 2) Bool (.challenge (Fin 4)
     (.oracle (2 ^ 1) (Fin 3) (.oracle (2 ^ 0) Bool (.oracle (2 ^ 1) Bool .done))))
 
+/-- Discard the unique salt when encoding symbols for the deterministic examples. -/
+def unitCode {A : Type} (f : A → ℕ) (hf : Function.Injective f) : A × Unit ↪ ℕ :=
+  ⟨fun p => f p.1, fun _ _ h => Prod.ext (hf h) (Subsingleton.elim _ _)⟩
+
+/-- A schedule with genuine random leaf salts also discharges the commitment premise. -/
+example : Schemes.PerfectlyComplete (.oracle 2 Bool .done)
+    (Schemes.merkle Bool (.oracle 2 Bool .done)
+      (L := Bool × Bool) (Salt := Bool) (⟨1, rfl, Function.Embedding.refl _⟩, ()) 0) :=
+  Schemes.perfectlyComplete_merkle Bool (.oracle 2 Bool .done)
+    (L := Bool × Bool) (Salt := Bool) (⟨1, rfl, Function.Embedding.refl _⟩, ()) 0
+
 /-- Depths and leaf encodings for the four slots. -/
-def slotData : S.MerkleData ℕ :=
-  (⟨2, rfl, ⟨Bool.toNat, by decide⟩⟩, ⟨1, rfl, ⟨Fin.val, Fin.val_injective⟩⟩,
-    ⟨0, rfl, ⟨Bool.toNat, by decide⟩⟩, ⟨1, rfl, ⟨Bool.toNat, by decide⟩⟩, ())
+def slotData : S.MerkleData ℕ Unit :=
+  (⟨2, rfl, unitCode Bool.toNat (by decide)⟩, ⟨1, rfl, unitCode Fin.val Fin.val_injective⟩,
+    ⟨0, rfl, unitCode Bool.toNat (by decide)⟩, ⟨1, rfl, unitCode Bool.toNat (by decide)⟩, ())
 
 /-- The challenge between the first and second commitments does not consume a tag. -/
 abbrev merkleSchemes (Y : Type) [DecidableEq Y] : Schemes (HashQuery ℕ ℕ ℕ Y) Y S :=
   Schemes.merkle Y S slotData 1
 
 example (Y : Type) [DecidableEq Y] : merkleSchemes Y =
-    (merkleSlot 1 2 Bool.toNat (by decide), merkleSlot 2 1 Fin.val Fin.val_injective,
-      merkleSlot 3 0 Bool.toNat (by decide), merkleSlot 4 1 Bool.toNat (by decide), PUnit.unit) :=
+    (merkleSlot 1 2 (unitCode Bool.toNat (by decide)),
+      merkleSlot 2 1 (unitCode Fin.val Fin.val_injective),
+      merkleSlot 3 0 (unitCode Bool.toNat (by decide)),
+      merkleSlot 4 1 (unitCode Bool.toNat (by decide)), PUnit.unit) :=
   rfl
 
 /-- The Merkle slots over the symbolic digests. -/
@@ -175,7 +188,11 @@ example : verdict 0 h0.1 (withSlot1 h0.2 (fun _ _ => none) (fun _ _ => none)) = 
 example : verdict 0 h0.1 (withSlot1 h0.2 (fun _ a => a) (fun _ _ => none)) = false := by
   decide
 
-/-- A wrong value is rejected. -/
+/-- A proof for a position with no answer fails the batch check even if replay ignores it. -/
+example : verdict 0 h0.1 (withSlot1 h0.2 (fun _ a => a)
+    (fun i a => if i = 1 then h0.2.1.2 0 else a)) = false := by decide
+
+/-- Flipping the first bit redirects the next read to an unopened position. -/
 example : verdict 0 h0.1 (withSlot1 h0.2 (fun _ a => a.map not) (fun _ p => p)) = false := by
   decide
 
@@ -205,7 +222,7 @@ example : verdict 3 h0.1 h0.2 = false := by
 example : verdict 0 h0.1 (h0.2.1, ((fun _ => none, fun _ => none), h0.2.2.2)) = false := by
   decide
 
-/-- A wrong value in the one-leaf slot is rejected. -/
+/-- The source decision rejects a false bit in the one-leaf slot. -/
 example : verdict 0 h0.1
     (h0.2.1, h0.2.2.1, ((fun i => (h0.2.2.2.1.1 i).map not, h0.2.2.2.1.2), h0.2.2.2.2)) =
       false := by
@@ -237,13 +254,12 @@ example : verdict 0 h0.1 (h0.2.1, ((h0.2.2.1.1, fun i => (h0.2.2.1.2 i).map fun 
     ⟨(), p.path.map fun _ => (D.junk, D.junk)⟩), h0.2.2.2)) = false := by
   decide
 
-/-- A valid surplus opening is checked and ignored: the honest terminal message at the challenge
-`0` with the openings of the challenge `2` added is accepted. -/
+/-- The extra opening at position 2 is valid but the decision reads only position 0. -/
 example :
     let a := honest 0
     let b := honest 2
     verdict 0 a.1 ((fun i => (a.2.1.1 i).or (b.2.1.1 i), fun i => (a.2.1.2 i).or (b.2.1.2 i)),
-      a.2.2) = true := by
+      a.2.2) = false := by
   decide
 
 /-- The compiled verifier makes at most `(d + 1)` hash queries per opened position. On the honest
@@ -266,17 +282,53 @@ run_cmd do
   if verdict 0 h0.1 (withSlot1 h0.2 (fun _ _ => none) (fun _ _ => none)) then
     throwError "the verifier accepted a missing batch"
 
-/-- Merkle slots are perfectly complete, so the completeness theorem applies to the example over
-every finite digest type `Y`: the compiled reduction keeps the source error `ε`. -/
-example {Y : Type} [DecidableEq Y] [SampleableType Y]
-    [∀ q, SampleableType (challengeSpec oracleRoles S.toOracle q)]
-    [∀ q, SampleableType (challengeSpec plainRoles (targetProtocol S (merkleSchemes Y)) q)]
-    (Rin : Set ((Unit × OracleBundle.empty.Data) × Unit)) (Rout : Set (Unit × Unit))
-    (ε : ENNReal) (h : R.completeness (.fresh _) Rin {o | (o.1.1, o.2) ∈ Rout} ε) :
+/-- Both challenge families come from the single draw in the source schedule. -/
+def samplers : S.Samplers := (inferInstanceAs (SampleableType (Fin 4)), ())
+
+local instance : ∀ q, SampleableType (challengeSpec oracleRoles S.toOracle q) :=
+  S.sourceSamplers samplers
+
+local instance (Y : Type) [DecidableEq Y] :
+    ∀ q, SampleableType (challengeSpec plainRoles (targetProtocol S (merkleSchemes Y)) q) :=
+  S.targetSamplers (Openings S (merkleSchemes Y)) (merkleSchemes Y) samplers
+
+/-- The source reduction accepts for all four challenges. -/
+theorem source_complete : R.completeness (.fresh _) Set.univ Set.univ 0 := by
+  let _ : MeasurableSpace (Outcome oracleRoles S.toOracle
+    (fun _ => OracleVerifier.Output Unit .empty × Unit) (OracleVerifier.Output Unit .empty)) := ⊤
+  rintro ⟨⟨⟩, ⟨⟩⟩ ⟨⟩ _
+  dsimp only
+  rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
+  · simp
+  · intro obs hobs
+    have hm := StatefulOracle.support_experiment_subset _ _ hobs
+    let E := unifSpec + challengeSpec oracleRoles S.toOracle
+    let q : E.Domain := .inr ⟨.inr ⟨(), .inl ()⟩, rfl⟩
+    let tr (c : Fin 4) : OracleTranscript S.toOracle :=
+      ⟨![true, false, false, true], c, ![1, 2], ![true], ![false, true], ()⟩
+    rw [OracleReduction.runOutcome, OracleVerifier.run_eq] at hm
+    obtain ⟨⟨t, out, u⟩, ht, hobs'⟩ := (mem_support_bind_iff _ _ _).mp hm
+    have ha : ∃ c : Fin 4, t = tr c := by
+      change (⟨t, out, u⟩ : (_ : OracleTranscript S.toOracle) ×
+        ((Unit × OracleBundle.empty.Data) × Unit) × Unit) ∈
+        support ((liftM (E.query q) : OracleComp E (Fin 4)) >>= fun c =>
+          pure ⟨tr c, (((), ()), ()), ()⟩) at ht
+      obtain ⟨c, _, hc⟩ := (mem_support_bind_iff _ _ _).mp ht
+      rw [mem_support_pure_iff] at hc
+      exact ⟨c, congrArg Sigma.fst hc⟩
+    obtain ⟨c, rfl⟩ := ha
+    rw [mem_support_pure_iff] at hobs'
+    subst obs
+    rcases out with ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩⟩
+    refine OutputJudgement.ofPair_honest_iff.mpr ⟨((), ()), ?_, rfl, Set.mem_univ _⟩
+    fin_cases c <;> rfl
+
+/-- The compiled example has zero completeness error without assumed challenge samplers. -/
+example {Y : Type} [DecidableEq Y] [SampleableType Y] :
     (reduction S (merkleSchemes Y) R).completeness
-      ((StatefulOracle.cached (HashQuery ℕ ℕ ℕ Y →ₒ Y)).prod (.fresh _)) Rin Rout ε :=
+      ((StatefulOracle.cached (HashQuery ℕ ℕ ℕ Y →ₒ Y)).prod (.fresh _)) Set.univ Set.univ 0 :=
   reduction_completeness S (merkleSchemes Y) (Schemes.perfectlyComplete_merkle Y S slotData 1)
-    R Rin Rout ε h
+    R Set.univ Set.univ 0 source_complete
 
 /-! ### Replay with an input oracle -/
 
@@ -312,7 +364,8 @@ abbrev S₂ : Schedule := .oracle (2 ^ 1) Bool (.oracle (2 ^ 1) Bool .done)
 
 /-- Merkle slots with tags `tag₁` and `tag₂`. -/
 abbrev BS₂ (tag₁ tag₂ : ℕ) : Schemes Input D S₂ :=
-  (merkleSlot tag₁ 1 Bool.toNat (by decide), merkleSlot tag₂ 1 Bool.toNat (by decide), PUnit.unit)
+  (merkleSlot tag₁ 1 (unitCode Bool.toNat (by decide)),
+    merkleSlot tag₂ 1 (unitCode Bool.toNat (by decide)), PUnit.unit)
 
 /-- The decision reads position `0` of both words and accepts when they agree. -/
 def decision₂ (v : ViewTranscript S₂.toOracle) :
@@ -351,5 +404,58 @@ example : copyVerdict 1 2 false = true ∧ copyVerdict 1 2 true = false := by de
 /-- With one shared tag, the two trees are equal, so the copied batch is the honest batch of the
 second slot and is accepted. -/
 example : copyVerdict 1 1 false = true ∧ copyVerdict 1 1 true = true := by decide
+
+/-! ### One read from a 16-entry slot -/
+
+/-- Run a verifier with the hash function `hash`, counting hash queries. -/
+def runCount {α : Type} (oa : OracleComp (Input →ₒ D) α) : α × ℕ :=
+  (simulateQ (⟨fun x => do modify (· + 1); pure (hash x)⟩ :
+    QueryImpl (Input →ₒ D) (StateM ℕ)) oa).run 0
+
+abbrev S₃ : Schedule := .oracle (2 ^ 4) (Fin 16) .done
+
+abbrev BS₃ : Schemes Input D S₃ := (merkleSlot 7 4 (unitCode Fin.val Fin.val_injective), PUnit.unit)
+
+/-- Reads position `0` only. -/
+def V₃ : OracleVerifier S₃.toOracle Unit Unit .empty .empty where
+  verify _ v := match v with
+  | ⟨(), ⟨⟩⟩ =>
+    let E := (pathBundle .empty S₃.toOracle ⟨(), ⟨⟩⟩).spec
+    OptionT.mk do
+      let b ← (liftM (E.query (.inr (.inl (show Fin (2 ^ 4) from 0)))) : OracleComp E (Fin 16))
+      pure (if b = 0 then some () else none)
+  outputMap _ _ := OracleMap.toEmpty _
+
+def w₃ : Fin (2 ^ 4) → Fin 16 := fun i => i
+
+def com : D × SaltedMerkle.Td D Unit 4 := run (BS₃.1.vc.commit w₃)
+
+def openAt (Q : Finset (Fin (2 ^ 4))) : Openings S₃ BS₃ :=
+  ((PartialVec.restrict w₃ Q, BS₃.1.vc.opening Q com.2), ())
+
+def verdictCount (t : Openings S₃ BS₃) : Bool × ℕ :=
+  let r := runCount ((verifier S₃ BS₃ V₃).verify ((), ())
+    (joinTranscript S₃ BS₃ ⟨(), ⟨⟩⟩ (com.1, ()) t)).run
+  (r.1.isSome, r.2)
+
+/-- Exact opening, surplus answers and a missing answer, respectively. -/
+example : verdictCount (openAt {0}) = (true, 5) := by decide
+example : verdictCount (openAt Finset.univ) = (false, 0) := by decide
+example : verdictCount (openAt ∅) = (false, 0) := by decide
+
+/-- The public budget holds for every transcript, regardless of the supplied answers. -/
+example (tr : Transcript (targetProtocol S₃ BS₃)) :
+    IsTotalQueryBound ((verifier S₃ BS₃ V₃).verify ((), ()) tr).run 5 := by
+  refine isTotalQueryBound_verify_reads S₃ BS₃ V₃ ((), ()) (1, ()) ?_ tr
+  rintro ⟨⟨⟩, ⟨⟩⟩ z hz
+  let E := (pathBundle .empty S₃.toOracle ⟨(), ⟨⟩⟩).spec
+  let q : E.Domain := .inr (.inl (show Fin (2 ^ 4) from 0))
+  change z ∈ support ((liftM (E.query q) : OracleComp E (Fin 16)) >>= fun b =>
+    pure ((if b = 0 then some () else none), [⟨q, b⟩])) at hz
+  obtain ⟨b, _, hb⟩ := (mem_support_bind_iff _ _ _).mp hz
+  rw [mem_support_pure_iff] at hb
+  subst z
+  change (slotReads [.inl (0 : Fin 16)] (β := Empty)).card ≤ 1 ∧ True
+  exact ⟨by decide, trivial⟩
 
 end Interactive.BCS.MerkleTests

@@ -651,25 +651,6 @@ variable {StmtIn : Type} {protocol : OracleProtocolSpec}
 
 local notation "Full" => unifSpec + challengeSpec oracleRoles protocol
 
-/-- The decision of `V` with its queries to the input oracles and the oracle messages answered from
-`data`, together with the log of those queries in order and with repeats. The first component is
-`verifyWith` (`fst_verifyWithLog`), and the second is the decision log of `runWithLog`
-(`runWithLog_eq`). -/
-def verifyWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
-    (stmt : StmtIn) (v : ViewTranscript protocol)
-    (data : (pathBundle inputOracles protocol v.path).Data) :
-    Option StmtOut × QueryLog (pathBundle inputOracles protocol v.path).spec :=
-  (simulateQ ((pathBundle inputOracles protocol v.path).answer data).withLogging
-    (V.verify stmt v).run).run
-
-/-- Forgetting the log of the logged decision gives `verifyWith`. -/
-theorem fst_verifyWithLog (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
-    (stmt : StmtIn) (v : ViewTranscript protocol)
-    (data : (pathBundle inputOracles protocol v.path).Data) :
-    (V.verifyWithLog stmt v data).1 = V.verifyWith stmt v data :=
-  QueryImpl.fst_map_run_withLogging ((pathBundle inputOracles protocol v.path).answer data)
-    (V.verify stmt v).run
-
 /-- Execute an oracle verifier against a prover with private coins, and log the decision's queries
 to the input oracles and the oracle messages, in order and with repeats. The decision queries no
 other oracle. The prover's coins and the challenge draws are not logged.
@@ -705,9 +686,7 @@ theorem runWithLog_eq (V : OracleVerifier protocol StmtIn StmtOut inputOracles
   let view := toView protocol tr
   let pathData : (pathBundle inputOracles protocol view.path).Data :=
     (data, viewMessages protocol tr)
-  let logged : Option StmtOut × QueryLog (pathBundle inputOracles protocol view.path).spec :=
-    (simulateQ ((pathBundle inputOracles protocol view.path).answer pathData).withLogging
-      (V.verify stmt view).run).run
+  let logged := V.verifyWithLog stmt view pathData
   pure ⟨⟨tr, out, logged.1.map fun t => (t, (V.outputMap stmt view).f pathData)⟩,
     logged.2⟩) := by
   simp only [runWithLog, executeWith, _root_.map_bind, bind_map_left, LawfulApplicative.map_pure]

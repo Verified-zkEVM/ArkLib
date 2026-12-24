@@ -109,10 +109,14 @@ home_page/            site assets and assembled website root
   reduction over one hash oracle: the interactive BCS transform. Each oracle slot has a VCVio
   `DetVectorCommitment` (`BCS.SlotCommitment`), and one terminal message carries a partial
   vector and a batch proof per slot. The prover in `Transform.lean` uses the logged decision
-  `OracleVerifier.verifyWithLog` from `Security/Extractor.lean`. `Replay.lean` proves both replay
-  directions and gives a uniform verifier query bound. `Completeness.lean` proves that the compiled
-  reduction keeps the source error and exposes the final-cache agreement via `HashWorld`.
-  `Schemes.merkle` in `Merkle.lean` assigns a distinct tag to each Merkle slot.
+  `OracleVerifier.verifyWithLog` from `Oracle/Verifier.lean`. The verifier checks that the
+  answer domains match the replay log before hashing. `Replay.lean` bounds hash queries by
+  the distinct reads in each slot on every transcript. `ToVCVio/NonadaptiveCheck.lean`
+  derives the cost of checking a batch from its prescribed log.
+  `Completeness.lean` uses the final-cache agreement in `Interactive/HashWorld.lean` to
+  prove that the compiled reduction keeps the source error. In `Merkle.lean`,
+  `Schemes.merkle` starts at the caller's tag and advances it once per oracle slot.
+  It accepts sampleable leaf salts, including `Unit`.
   The tests are in `ArkLibTest/Interactive/BCS/`.
 - `ProofSystem/Sumcheck/` contains the interaction-layer Sumcheck, which states
   Sumcheck as one `Choreo` round per variable at CompPoly carriers, over any summand.

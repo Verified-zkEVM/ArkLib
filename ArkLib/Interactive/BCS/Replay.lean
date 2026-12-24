@@ -20,17 +20,21 @@ The two replay directions hold for any program over a query interface whose answ
 (`QueryImpl E Option`):
 
 * If the partial answers contain every query of the run with total answers, the replay returns
-  the result of that run (`simulateQ_eq_some_of_log`). Completeness uses this direction.
+  its result and log (`simulateQ_withQueryLog_eq_some_of_log`). Completeness uses this fact.
 * If the replay returns a result, every total answer function that extends the partial answers
   gives the same result, including on adaptive reads (`simulateQ_eq_of_simulateQ_eq_some`).
   Soundness uses this direction.
 
-For an arbitrary transcript, `isTotalQueryBound_verify_maxOpeningsCost` charges the full
-length of every slot. On an honest run the tighter `readsCost` charges only the distinct
-positions read by the source decision.
+The verifier hashes only after the answer domains match the decision log. A bound on distinct
+reads in each slot therefore bounds the hash queries on every transcript, even when a prover
+submits extra openings. This budget counts hash queries. Scanning a partial vector to compare
+domains can still take time proportional to the length of the slot.
 
 ## Main statements
 
+* `BCS.replay_honestTerminal`: honest replay recovers the verdict on the source transcript.
+* `BCS.isTotalQueryBound_verify_reads`: sum the check costs at the source read budgets.
+* `BCS.isTotalQueryBound_verify_maxOpeningsCost`: a fallback that charges the entire vectors.
 * `BCS.replay_honestOpenings`: with the honest terminal message for the decision's logged reads,
   the replay returns `some` of the source decision `OracleVerifier.verifyWith`.
 * `BCS.verifyWith_eq_of_replay_eq_some`: if the replay on a terminal message returns `some r`,
@@ -44,7 +48,7 @@ positions read by the source decision.
 * `BCS.openingsCost_honestOpenings`: on the honest terminal message, that budget is the sum of
   the check costs at the numbers of distinct positions read (`readsCost`).
 
-Parts of this file were produced with Claude (Anthropic).
+Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
 
 @[expose] public section
@@ -74,10 +78,11 @@ theorem simulateQ_eq_of_simulateQ_eq_some (g : QueryImpl E Option) (f : QueryImp
 
 /-- If the partial answers `g` agree with the total answers `f` on every query of the run of `oa`
 under `f`, then `g` replays `oa` to the result of that run. -/
-theorem simulateQ_eq_some_of_log (g : QueryImpl E Option) (f : QueryImpl E Id)
+theorem simulateQ_withQueryLog_eq_some_of_log (g : QueryImpl E Option) (f : QueryImpl E Id)
     (oa : OracleComp E α) :
     (∀ e ∈ ((simulateQ f.withLogging oa).run : α × QueryLog E).2, g e.1 = some (f e.1)) →
-    simulateQ g oa = some (simulateQ f oa : Id α) := by
+    simulateQ g oa.withQueryLog =
+      some ((simulateQ f.withLogging oa).run : α × QueryLog E) := by
   induction oa using OracleComp.inductionOn with
   | pure x => intro _; rfl
   | query_bind t k ih =>
@@ -87,13 +92,33 @@ theorem simulateQ_eq_some_of_log (g : QueryImpl E Option) (f : QueryImpl E Id)
             ⟨t, f t⟩ :: ((simulateQ f.withLogging (k (f t))).run : α × QueryLog E).2) := by
         simp [simulateQ_bind, QueryImpl.withLogging]
         rfl
-      rw [hrun] at h
+      rw [hrun] at h ⊢
       have h0 := h ⟨t, f t⟩ (by simp)
       have hk := ih (f t) (fun e he => h e (by simp [he]))
-      simp only [simulateQ_bind, simulateQ_spec_query, Option.bind_eq_bind]
+      rw [withQueryLog, ← OracleSpec.loggingOracle, run_simulateQ_loggingOracle_query_bind,
+        simulateQ_bind, simulateQ_spec_query]
       dsimp only at h0
       rw [h0]
-      exact hk
+      simp only [Option.bind_eq_bind, Option.bind_some, simulateQ_map]
+      rw [withQueryLog, ← OracleSpec.loggingOracle] at hk
+      rw [hk]
+      rfl
+
+/-- Every successful partial execution gives an outcome of the original program. -/
+theorem mem_support_of_simulateQ_eq_some (g : QueryImpl E Option) (oa : OracleComp E α)
+    {r : α} (h : simulateQ g oa = some r) : r ∈ support oa := by
+  induction oa using OracleComp.inductionOn with
+  | pure x =>
+    rw [simulateQ_pure] at h
+    cases h
+    simp
+  | query_bind t k ih =>
+    rw [simulateQ_bind, simulateQ_spec_query] at h
+    cases e : g t with
+    | none => rw [e] at h; contradiction
+    | some u =>
+      rw [e] at h
+      exact (mem_support_bind_iff _ _ _).mpr ⟨u, by simp, ih u h⟩
 
 end Replay
 
@@ -182,6 +207,60 @@ section Transform
 
 variable {StmtIn StmtOut : Type} {inputOracles : OracleBundle}
 
+/-- Honest openings answer exactly the distinct reads in each slot. -/
+theorem exactDomains_honestOpenings : (s : Schedule) → (B : Schemes X Y s) →
+    (v : ViewTranscript s.toOracle) → (d : (oracleMessageBundle s.toOracle v.path).Data) →
+    (td : Trapdoors s B) → (qs : List (oracleMessageBundle s.toOracle v.path).Query) →
+    exactDomains s B v (honestOpenings s B v d td qs) qs = true
+  | .done, _, _, _, _, _ => rfl
+  | .message _ tail, B, ⟨_, v⟩, d, td, qs => exactDomains_honestOpenings tail B v d td qs
+  | .oracle _ _ tail, B, ⟨_, v⟩, d, td, qs => by
+      simp only [honestOpenings, exactDomains, PartialVec.dom_restrict, decide_true,
+        Bool.true_and, exactDomains_honestOpenings tail B.2 v d.2 td.2]
+  | .challenge _ tail, B, ⟨_, v⟩, d, td, qs => exactDomains_honestOpenings tail B v d td qs
+
+/-- The logged replay returns both the source result and its exact log. -/
+private theorem logged_honestOpenings (s : Schedule) (B : Schemes X Y s)
+    (V : OracleVerifier s.toOracle StmtIn StmtOut inputOracles .empty) (stmt : StmtIn)
+    (data : inputOracles.Data) (v : ViewTranscript s.toOracle)
+    (d : (oracleMessageBundle s.toOracle v.path).Data) (td : Trapdoors s B) :
+    simulateQ (replayImpl s B data v
+      (honestOpenings s B v d td (messageReads (V.verifyWithLog stmt v (data, d)).2)))
+      (V.verify stmt v).run.withQueryLog = some (V.verifyWithLog stmt v (data, d)) := by
+  refine simulateQ_withQueryLog_eq_some_of_log _ _ _ ?_
+  rintro ⟨q | q, u⟩ he
+  · rfl
+  · exact openedAnswers_honestOpenings s B v d td _ q
+      (List.mem_filterMap.mpr ⟨.inr q, List.mem_map.mpr ⟨_, he, rfl⟩, rfl⟩)
+
+/-- Removing the log recovers the ordinary replay. -/
+private theorem replay_eq_map (s : Schedule) (B : Schemes X Y s)
+    (V : OracleVerifier s.toOracle StmtIn StmtOut inputOracles .empty) (stmt : StmtIn)
+    (data : inputOracles.Data) (v : ViewTranscript s.toOracle) (t : Openings s B) :
+    replay s B V stmt data v t = Prod.fst <$>
+      simulateQ (replayImpl s B data v t) (V.verify stmt v).run.withQueryLog := by
+  rw [← simulateQ_map, withQueryLog, ← OracleSpec.loggingOracle,
+    loggingOracle.fst_map_run_simulateQ]
+  rfl
+
+/-- A successful checked replay also succeeds without the domain check. -/
+theorem replay_of_checkedReplay (s : Schedule) (B : Schemes X Y s)
+    (V : OracleVerifier s.toOracle StmtIn StmtOut inputOracles .empty) (stmt : StmtIn)
+    (data : inputOracles.Data) (v : ViewTranscript s.toOracle) (t : Openings s B)
+    {out : StmtOut} (h : checkedReplay s B V stmt data v t = some out) :
+    replay s B V stmt data v t = some (some out) := by
+  rw [replay_eq_map]
+  unfold checkedReplay at h
+  cases he : simulateQ (replayImpl s B data v t) (V.verify stmt v).run.withQueryLog with
+  | none => rw [he] at h; contradiction
+  | some p =>
+    rcases p with ⟨result, log⟩
+    rw [he] at h
+    simp only [Option.bind_eq_bind, Option.bind_some] at h
+    split at h
+    · rw [h]; rfl
+    · contradiction
+
 /-- **Honest replay.** On the honest terminal message for the decision's logged reads, the replay
 returns `some` of the source decision on the honest data. Repeated and adaptive reads are
 answered from the one entry opened at each position. -/
@@ -192,11 +271,8 @@ theorem replay_honestOpenings (s : Schedule) (B : Schemes X Y s)
     replay s B V stmt data v
         (honestOpenings s B v d td (messageReads (V.verifyWithLog stmt v (data, d)).2)) =
       some (V.verifyWith stmt v (data, d)) := by
-  refine simulateQ_eq_some_of_log _ _ _ ?_
-  rintro ⟨q | q, u⟩ he
-  · rfl
-  · exact openedAnswers_honestOpenings s B v d td _ q
-      (List.mem_filterMap.mpr ⟨.inr q, List.mem_map.mpr ⟨_, he, rfl⟩, rfl⟩)
+  rw [replay_eq_map, logged_honestOpenings]
+  exact congrArg some (V.fst_verifyWithLog stmt v (data, d))
 
 /-- The honest terminal message of `honestTerminal` replays to the source decision. -/
 theorem replay_honestTerminal (s : Schedule) (B : Schemes X Y s)
@@ -222,8 +298,8 @@ theorem verifyWith_eq_of_replay_eq_some (s : Schedule) (B : Schemes X Y s)
   · exact Option.some.inj hq
   · exact hagree q u hq
 
-/-- The compiled verifier under the fixed hash function `H`: the conjunction of the batch checks,
-then the replay. -/
+/-- The compiled verifier under the fixed hash function `H`: the checked replay succeeds
+exactly when the verifier returns its result, provided all batches verify. -/
 theorem evalWithAnswerFn_verify (H : X → Y) (s : Schedule) (B : Schemes X Y s)
     (V : OracleVerifier s.toOracle StmtIn StmtOut inputOracles .empty)
     (stmt : StmtIn × inputOracles.Data) (tr : Transcript (targetProtocol s B))
@@ -231,11 +307,11 @@ theorem evalWithAnswerFn_verify (H : X → Y) (s : Schedule) (B : Schemes X Y s)
     (hs : splitTranscript s B tr = (v, cm, t)) :
     evalWithAnswerFn (QueryImpl.ofFn H) ((verifier s B V).verify stmt tr).run =
       if evalWithAnswerFn (QueryImpl.ofFn H) (checkOpenings s B cm t) then
-        (replay s B V stmt.1 stmt.2 v t).join else none := by
-  simp only [verifier, OptionT.run_mk]
-  generalize splitTranscript s B tr = p at hs
-  subst hs
-  rw [evalWithAnswerFn_bind, evalWithAnswerFn_pure]
+        checkedReplay s B V stmt.1 stmt.2 v t else none := by
+  simp only [verifier, OptionT.run_mk, hs]
+  cases checkedReplay s B V stmt.1 stmt.2 v t with
+  | none => simp [evalWithAnswerFn_pure]
+  | some out => rw [evalWithAnswerFn_bind, evalWithAnswerFn_pure]
 
 /-- **Honest verification.** Fix the hash function `H`. Assume that the schemes are perfectly
 complete and that the commitments are honest under `H`. Then the compiled verifier accepts the
@@ -253,7 +329,10 @@ theorem verify_honest (H : X → Y) (s : Schedule) (B : Schemes X Y s)
   rw [evalWithAnswerFn_verify H s B V stmt _ _ cm _ (splitTranscript_joinTranscript s B _ cm _),
     honestTerminal, evalWithAnswerFn_checkOpenings_honestOpenings H s B hB _ _ cm td hH,
     ite_eq_left rfl]
-  exact congrArg Option.join (replay_honestOpenings s B V stmt.1 stmt.2 _ _ td)
+  unfold checkedReplay
+  rw [logged_honestOpenings]
+  simp only [Option.bind_eq_bind, Option.bind_some, exactDomains_honestOpenings, ↓reduceIte]
+  exact V.fst_verifyWithLog _ _ _
 
 end Transform
 
@@ -280,13 +359,92 @@ theorem isTotalQueryBound_verify {StmtIn StmtOut : Type} {inputOracles : OracleB
     (stmt : StmtIn × inputOracles.Data) (tr : Transcript (targetProtocol s B)) :
     IsTotalQueryBound ((verifier s B V).verify stmt tr).run
       (openingsCost s B (splitTranscript s B tr).2.2) := by
-  have h := isTotalQueryBound_bind
-    (isTotalQueryBound_checkOpenings s B (splitTranscript s B tr).2.1
-      (splitTranscript s B tr).2.2)
-    fun ok => isQueryBound_pure (spec := X →ₒ Y) (if ok then
-      (replay s B V stmt.1 stmt.2 (splitTranscript s B tr).1
-        (splitTranscript s B tr).2.2).join else none) 0 _ _
-  simpa only [verifier, OptionT.run_mk, Nat.add_zero] using h
+  simp only [verifier, OptionT.run_mk]
+  cases checkedReplay s B V stmt.1 stmt.2 (splitTranscript s B tr).1
+      (splitTranscript s B tr).2.2 with
+  | none => exact isQueryBound_pure _ _ _ _
+  | some out =>
+    have h := isTotalQueryBound_bind
+      (isTotalQueryBound_checkOpenings s B (splitTranscript s B tr).2.1
+        (splitTranscript s B tr).2.2)
+      fun ok => isQueryBound_pure (spec := X →ₒ Y) (if ok then some out else none) 0 _ _
+    simpa only [Nat.add_zero] using h
+
+/-- One bound on the number of distinct reads for each oracle slot. -/
+def Schedule.ReadBudgets : Schedule → Type
+  | .done => Unit
+  | .message _ tail | .challenge _ tail => tail.ReadBudgets
+  | .oracle _ _ tail => ℕ × tail.ReadBudgets
+
+/-- The read set in each slot fits the corresponding budget. Repetitions count once. -/
+def ReadsWithin : (s : Schedule) → s.ReadBudgets → (v : ViewTranscript s.toOracle) →
+    List (oracleMessageBundle s.toOracle v.path).Query → Prop
+  | .done, _, _, _ => True
+  | .message _ tail, q, ⟨_, v⟩, qs => ReadsWithin tail q v qs
+  | .oracle _ _ tail, q, ⟨_, v⟩, qs =>
+      (slotReads qs).card ≤ q.1 ∧ ReadsWithin tail q.2 v (qs.filterMap Sum.getRight?)
+  | .challenge _ tail, q, ⟨_, v⟩, qs => ReadsWithin tail q v qs
+
+/-- Sum the costs of checking the permitted number of positions in each slot. -/
+def readBudgetCost : (s : Schedule) → Schemes X Y s → s.ReadBudgets → ℕ
+  | .done, _, _ => 0
+  | .message _ tail, B, q | .challenge _ tail, B, q => readBudgetCost tail B q
+  | .oracle _ _ tail, B, q => B.1.checkCost q.1 + readBudgetCost tail B.2 q.2
+
+/-- When domains match, the source read budgets cover the submitted answers. -/
+theorem openingsCost_le_readBudgetCost : (s : Schedule) → (B : Schemes X Y s) →
+    (q : s.ReadBudgets) → (v : ViewTranscript s.toOracle) → (t : Openings s B) →
+    (qs : List (oracleMessageBundle s.toOracle v.path).Query) →
+    exactDomains s B v t qs = true → ReadsWithin s q v qs →
+    openingsCost s B t ≤ readBudgetCost s B q
+  | .done, _, _, _, _, _, _, _ => le_rfl
+  | .message _ tail, B, q, ⟨_, v⟩, t, qs, he, hr =>
+      openingsCost_le_readBudgetCost tail B q v t qs he hr
+  | .oracle _ _ tail, B, q, ⟨_, v⟩, t, qs, he, hr => by
+      simp only [exactDomains, Bool.and_eq_true, decide_eq_true_eq] at he
+      rw [openingsCost, readBudgetCost, he.1]
+      exact Nat.add_le_add (B.1.checkCost_mono hr.1)
+        (openingsCost_le_readBudgetCost tail B.2 q.2 v t.2 _ he.2 hr.2)
+  | .challenge _ tail, B, q, ⟨_, v⟩, t, qs, he, hr =>
+      openingsCost_le_readBudgetCost tail B q v t qs he hr
+
+/-- The compiled verifier makes no hash queries on a failed checked replay. -/
+theorem isTotalQueryBound_verify_of_reject {StmtIn StmtOut : Type} {inputOracles : OracleBundle}
+    (s : Schedule) (B : Schemes X Y s)
+    (V : OracleVerifier s.toOracle StmtIn StmtOut inputOracles .empty)
+    (stmt : StmtIn × inputOracles.Data) (tr : Transcript (targetProtocol s B))
+    (h : checkedReplay s B V stmt.1 stmt.2 (splitTranscript s B tr).1
+      (splitTranscript s B tr).2.2 = none) :
+    IsTotalQueryBound ((verifier s B V).verify stmt tr).run 0 := by
+  simp only [verifier, OptionT.run_mk, h]
+  exact isQueryBound_pure _ _ _ _
+
+/-- A bound on the distinct positions of every source decision log gives a hash budget on
+every compiled transcript. No premise concerns the size or validity of the submitted batches. -/
+theorem isTotalQueryBound_verify_reads {StmtIn StmtOut : Type} {inputOracles : OracleBundle}
+    (s : Schedule) (B : Schemes X Y s)
+    (V : OracleVerifier s.toOracle StmtIn StmtOut inputOracles .empty)
+    (stmt : StmtIn × inputOracles.Data) (q : s.ReadBudgets)
+    (h : ∀ v, ∀ z ∈ support (V.verify stmt.1 v).run.withQueryLog,
+      ReadsWithin s q v (messageReads z.2))
+    (tr : Transcript (targetProtocol s B)) :
+    IsTotalQueryBound ((verifier s B V).verify stmt tr).run (readBudgetCost s B q) := by
+  let r := splitTranscript s B tr
+  by_cases hp : checkedReplay s B V stmt.1 stmt.2 r.1 r.2.2 = none
+  · exact (isTotalQueryBound_verify_of_reject s B V stmt tr hp).mono (Nat.zero_le _)
+  refine (isTotalQueryBound_verify s B V stmt tr).mono ?_
+  unfold checkedReplay at hp
+  cases he : simulateQ (replayImpl s B stmt.2 r.1 r.2.2) (V.verify stmt.1 r.1).run.withQueryLog with
+  | none => rw [he] at hp; exact (hp rfl).elim
+  | some z =>
+    rw [he] at hp
+    rcases z with ⟨result, log⟩
+    simp only [Option.bind_eq_bind, Option.bind_some] at hp
+    split at hp
+    · next hd =>
+      exact openingsCost_le_readBudgetCost s B q r.1 r.2.2 _ hd
+        (h r.1 _ (mem_support_of_simulateQ_eq_some _ _ he))
+    · exact (hp rfl).elim
 
 /-- A uniform budget for `checkOpenings`. Charge each slot for opening the entire vector,
 including any positions that the source decision never reads. -/

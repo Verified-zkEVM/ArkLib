@@ -5,12 +5,12 @@ Authors: Alexander Hicks
 -/
 module
 
-public import ArkLib.Interactive.Security.Extractor
+public import ArkLib.Interactive.Oracle.Verifier
+public import ArkLib.ToVCVio.NonadaptiveCheck
 public import ArkLib.Interactive.Reduction
 public import ArkLib.Interactive.Oracle.Reduction
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.StaticProtocol
 public import VCVio.CryptoFoundations.VectorCommitment.Completeness
-public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 /-!
 # The interactive BCS transform
@@ -19,9 +19,9 @@ The interactive BCS transform compiles an interactive oracle reduction into an i
 reduction over a hash oracle `X →ₒ Y`. The prover commits to each oracle message when it would send
 it, and sends the commitment in the clear. After the last challenge, the prover sends one more
 message: for each oracle slot, the answers that the verifier reads, with a batch opening proof.
-The verifier checks each batch against the commitment of its slot. It then runs the decision of
-the source verifier and answers each oracle query from the checked answers. The terminal message
-adds no challenge.
+The verifier replays the source decision and compares the answer domains with the logged
+reads. Only then does it check each batch against its commitment. The terminal message adds
+no challenge.
 
 ## Source protocols
 
@@ -53,9 +53,9 @@ all of them. `ArkLib.Interactive.BCS.Merkle` instantiates every slot with a salt
 The terminal message has the type `Openings s B`: one partial vector and one batch proof per
 slot. The type depends only on the schedule and the commitment schemes, not on challenges or
 answers. The honest prover opens, in each slot, the distinct positions that the decision reads
-(`honestOpenings`). A repeated read uses one entry. The verifier rejects when a batch check fails,
-and when the decision reads a position for which no answer is present. A valid answer at a position
-that the decision never reads is checked and then ignored.
+(`honestOpenings`). A repeated read uses one entry. Missing answers stop the replay. Extra answers
+fail the domain check. Neither case requires hashing. The verifier also rejects if any batch
+proof fails or the source decision rejects.
 
 ## Main definitions
 
@@ -65,7 +65,9 @@ that the decision never reads is checked and then ignored.
 * `BCS.Commitments`, `BCS.Trapdoors`, `BCS.Openings`: the commitments, the trapdoors and the
   terminal message of one run.
 * `BCS.targetSchedule`, `BCS.targetProtocol`: the compiled protocol, a `StaticProtocol`.
-* `OracleVerifier.verifyWithLog`: the source decision on given data, with the log of its reads.
+* `BCS.SlotCommitment.ofNonadaptiveCheck`: package the prescribed log of a vector commitment.
+* `Schedule.sourceSamplers` and `Schedule.targetSamplers`: draw from the same challenge types.
+* `BCS.checkedReplay`: require the exact answer domains before hashing.
 * `BCS.honestOpenings`: the honest terminal message for a list of reads, and
   `BCS.honestTerminal`: the honest terminal message of a source run.
 * `BCS.checkOpenings`: the check of every batch against the commitment of its slot, with its hash
@@ -85,7 +87,7 @@ preserves the completeness error.
 * VCVio, `VCVio.CryptoFoundations.VectorCommitment.Basic`, for the one-oracle model and the
   `DetVectorCommitment` interface.
 
-Parts of this file were produced with Claude (Anthropic).
+Parts of this file were produced with Claude (Anthropic) and Codex (OpenAI).
 -/
 
 @[expose] public section
@@ -139,13 +141,39 @@ structure SlotCommitment (X Y : Type) (len : ℕ) (Sym : Type) where
   Pf : Type
   /-- The vector commitment. -/
   vc : DetVectorCommitment X Y Sym Cm Td Pf len
-  /-- A bound on the hash queries of the check, by the number of checked positions. -/
-  checkCost : ℕ → ℕ
-  /-- A bound for more positions also covers a smaller batch. -/
-  checkCost_mono : Monotone checkCost
-  /-- The check makes at most `checkCost` hash queries. -/
-  isTotalQueryBound_check : ∀ (cm : Cm) (ans : PartialVec len Sym) (pf : Pf),
-    IsTotalQueryBound (vc.check cm ans pf) (checkCost ans.dom.card)
+  /-- Equality of digests used to recheck the prescribed log. -/
+  decEq : DecidableEq Y
+  /-- The prescribed log and its monotone query budget. -/
+  check : letI := decEq; vc.toVectorCommitment.NonadaptiveCheck
+
+namespace SlotCommitment
+
+variable {X Y Sym : Type} {len : ℕ}
+
+/-- Package a vector commitment with its nonadaptive check. -/
+def ofNonadaptiveCheck {Cm Td Pf : Type} [DecidableEq Y]
+    (vc : DetVectorCommitment X Y Sym Cm Td Pf len)
+    (check : vc.toVectorCommitment.NonadaptiveCheck) : SlotCommitment X Y len Sym :=
+  ⟨Cm, Td, Pf, vc, inferInstance, check⟩
+
+/-- The prescribed bound on hash queries for a batch of a given size. -/
+abbrev checkCost (S : SlotCommitment X Y len Sym) : ℕ → ℕ :=
+  letI := S.decEq
+  S.check.qVC
+
+/-- A larger batch budget covers a smaller batch. -/
+theorem checkCost_mono (S : SlotCommitment X Y len Sym) : Monotone S.checkCost := by
+  let _ := S.decEq
+  exact S.check.qVC_mono
+
+/-- The slot inherits the query bound of the prescribed log. -/
+theorem isTotalQueryBound_check (S : SlotCommitment X Y len Sym)
+    (cm : S.Cm) (ans : PartialVec len Sym) (pf : S.Pf) :
+    IsTotalQueryBound (S.vc.check cm ans pf) (S.checkCost ans.dom.card) := by
+  let _ := S.decEq
+  exact S.vc.isTotalQueryBound_check S.check cm ans pf
+
+end SlotCommitment
 
 /-- One commitment scheme for each oracle slot of a schedule, in schedule order. -/
 def Schemes (X Y : Type) : Schedule → Type 1
@@ -198,6 +226,35 @@ def targetSchedule (T : Type) : (s : Schedule) → Schemes X Y s → StaticProto
 /-- The compiled protocol spec, ending with the terminal message `Openings s B`. -/
 abbrev targetProtocol (s : Schedule) (B : Schemes X Y s) : ProtocolSpec :=
   (targetSchedule (Openings s B) s B).toProtocol
+
+/-- Samplers for the challenge types of a schedule, independent of the prover messages. -/
+def Schedule.Samplers : Schedule → Type
+  | .done => Unit
+  | .message _ tail | .oracle _ _ tail => tail.Samplers
+  | .challenge C tail => SampleableType C × tail.Samplers
+
+/-- Sample a source challenge using the sampler at its position in the schedule. -/
+@[instance_reducible]
+def Schedule.sourceSamplers : (s : Schedule) → s.Samplers →
+    ∀ c, SampleableType (challengeSpec oracleRoles s.toOracle c)
+  | .done, _, ⟨n, _⟩ => nomatch n
+  | .message _ _, _, ⟨.inl _, h⟩ | .oracle _ _ _, _, ⟨.inl _, h⟩ => nomatch h
+  | .message _ tail, i, ⟨.inr ⟨_, n⟩, h⟩ => tail.sourceSamplers i ⟨n, h⟩
+  | .oracle _ _ tail, i, ⟨.inr ⟨_, n⟩, h⟩ => tail.sourceSamplers i ⟨n, h⟩
+  | .challenge _ _, i, ⟨.inl _, _⟩ => i.1
+  | .challenge _ tail, i, ⟨.inr ⟨_, n⟩, h⟩ => tail.sourceSamplers i.2 ⟨n, h⟩
+
+/-- Commitments and the terminal message add no draws. Reuse the schedule's samplers. -/
+@[instance_reducible]
+def Schedule.targetSamplers (T : Type) : (s : Schedule) → (B : Schemes X Y s) → s.Samplers →
+    ∀ c, SampleableType (challengeSpec plainRoles (targetSchedule T s B).toProtocol c)
+  | .done, _, _, ⟨.inl _, h⟩ => nomatch h
+  | .done, _, _, ⟨.inr ⟨_, n⟩, _⟩ => nomatch n
+  | .message _ _, _, _, ⟨.inl _, h⟩ | .oracle _ _ _, _, _, ⟨.inl _, h⟩ => nomatch h
+  | .message _ tail, B, i, ⟨.inr ⟨_, n⟩, h⟩ => tail.targetSamplers T B i ⟨n, h⟩
+  | .oracle _ _ tail, B, i, ⟨.inr ⟨_, n⟩, h⟩ => tail.targetSamplers T B.2 i ⟨n, h⟩
+  | .challenge _ _, _, i, ⟨.inl _, _⟩ => i.1
+  | .challenge _ tail, B, i, ⟨.inr ⟨_, n⟩, h⟩ => tail.targetSamplers T B i.2 ⟨n, h⟩
 
 /-- Run a source prover strategy and commit to each oracle message when it is sent. After the last
 move, `finish` computes the terminal message and the output from the source transcript, the
@@ -273,6 +330,16 @@ def honestOpenings : (s : Schedule) → (B : Schemes X Y s) → (v : ViewTranscr
         honestOpenings tail B.2 v d.2 td.2 (qs.filterMap Sum.getRight?))
   | .challenge _ tail, B, ⟨_, v⟩, d, td, qs => honestOpenings tail B v d td qs
 
+/-- Compare every answer domain with the distinct positions read in its slot. -/
+def exactDomains : (s : Schedule) → (B : Schemes X Y s) → (v : ViewTranscript s.toOracle) →
+    Openings s B → List (oracleMessageBundle s.toOracle v.path).Query → Bool
+  | .done, _, _, _, _ => true
+  | .message _ tail, B, ⟨_, v⟩, t, qs => exactDomains tail B v t qs
+  | .oracle _ _ tail, B, ⟨_, v⟩, t, qs =>
+      decide (t.1.1.dom = slotReads qs) &&
+        exactDomains tail B.2 v t.2 (qs.filterMap Sum.getRight?)
+  | .challenge _ tail, B, ⟨_, v⟩, t, qs => exactDomains tail B v t qs
+
 /-- Answer the decision's oracle message queries from the terminal message. A read of a position
 without an answer returns `none`. -/
 def openedAnswers : (s : Schedule) → (B : Schemes X Y s) → (v : ViewTranscript s.toOracle) →
@@ -337,16 +404,26 @@ def replay (s : Schedule) (B : Schemes X Y s)
     Option (Option StmtOut) :=
   simulateQ (replayImpl s B data v t) (V.verify stmt v).run
 
-/-- The compiled verifier. It checks every batch against the commitment of its slot, then
-replays the source decision on the checked answers. It rejects when a check fails, when the
-decision reads a position without an answer, and when the source decision rejects. -/
+/-- Replay once with logging. Refuse surplus answers before making any hash query. -/
+def checkedReplay (s : Schedule) (B : Schemes X Y s)
+    (V : OracleVerifier s.toOracle StmtIn StmtOut inputOracles .empty) (stmt : StmtIn)
+    (data : inputOracles.Data) (v : ViewTranscript s.toOracle) (t : Openings s B) :
+    Option StmtOut := do
+  let (result, log) ← simulateQ (replayImpl s B data v t) (V.verify stmt v).run.withQueryLog
+  if exactDomains s B v t (messageReads log) then result else none
+
+/-- Replay the decision and compare the domains before checking the batch proofs.
+A failed replay, a source rejection or a domain mismatch costs no hash queries. -/
 def verifier (s : Schedule) (B : Schemes X Y s)
     (V : OracleVerifier s.toOracle StmtIn StmtOut inputOracles .empty) :
     Verifier (X →ₒ Y) (targetProtocol s B) (StmtIn × inputOracles.Data) StmtOut where
   verify stmt tr := OptionT.mk do
     let r := splitTranscript s B tr
-    let ok ← checkOpenings s B r.2.1 r.2.2
-    pure (if ok then (replay s B V stmt.1 stmt.2 r.1 r.2.2).join else none)
+    match checkedReplay s B V stmt.1 stmt.2 r.1 r.2.2 with
+    | none => pure none
+    | some out =>
+      let ok ← checkOpenings s B r.2.1 r.2.2
+      pure (if ok then some out else none)
 
 /-- The honest terminal message of a source run: run the decision on the honest data, log its
 reads, and open the distinct positions read in each slot. -/
