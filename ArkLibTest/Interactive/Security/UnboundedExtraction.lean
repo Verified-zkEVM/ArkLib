@@ -5,6 +5,7 @@ Authors: Alexander Hicks
 -/
 import ArkLib.Interactive.Security.MeasuredKnowledgeSoundness
 import ArkLib.Interactive.Security.UnboundedExtraction
+import ArkLibTest.Interactive.Choreo.Extraction
 
 /-!
 # Knowledge soundness without extractor cost
@@ -17,18 +18,24 @@ Relation soundness gives the whole measured contract
 a named extractor and program with a reviewed instruction set. It does not by itself establish
 efficient extraction.
 
+## Uses of the equivalence
+
+Soundness for the languages of the two relations gives knowledge soundness for a plain verifier over
+any protocol. Two rounds of Sum-check over `ZMod 17` give an oracle verifier with moves and
+challenges, and relation soundness with error `2 / 17`.
+
 ## A concrete game
 
-The second part fixes one game: no moves, a verifier that always accepts, and a decoder that returns
+The last part fixes one game: no moves, a verifier that always accepts, and a decoder that returns
 a constant witness. It checks both sides of the equivalence and what the equivalence does not say.
 
 * On an input without a witness, an accepted run with a valid decoded witness makes knowledge
-  soundness false for every error below one. A missing or invalid decoded witness makes it true at
-  error `0`.
+  soundness false for every error below one, also for transcript-only extractors. A missing or
+  invalid decoded witness makes it true at error `0`.
 * Soundness for the output language is stronger than relation soundness.
 * On an input with a witness, the choice extractor meets the measured contract at error and budget
-  `0`. An extractor that always fails is not a knowledge extractor at error `0` for the same game.
-  A named extractor is therefore constrained without any cost bound.
+  `0`. An extractor that always fails is not a knowledge extractor for the same game at any error
+  below one. A named extractor is therefore constrained without any cost bound.
 
 Parts of this file were produced with Claude Code (Anthropic).
 -/
@@ -86,6 +93,49 @@ depends on axioms: [propext, Classical.choice, Quot.sound]
 #guard_msgs (whitespace := lax) in
 #print axioms Verifier.nonAdaptiveTranscriptOnly_knowledgeSoundness_iff_relationSoundness
 
+/-! ## Uses of the equivalence -/
+
+/-- Soundness for the languages of the two relations gives knowledge soundness for some
+straight-line extractor, for every decoder. -/
+theorem nonAdaptiveKnowledgeSoundness_of_nonAdaptiveSoundness
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
+    {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+      StmtOut DecodedWit) {ε : ℝ≥0∞}
+    (h : V.nonAdaptiveSoundness oracle inputRelation.language outputRelation.language ε) :
+    V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε :=
+  (V.nonAdaptiveKnowledgeSoundness_iff_relationSoundness oracle D _ _ _).mpr
+    (AdversaryModel.relationSoundness_of_soundness (fun _ => rfl) (h ProverOut))
+
+section Sumcheck
+
+open Interactive.Choreo Choreo.ExtractionTests Choreo.KnowledgeTests Choreo.FiatShamirTests
+  Sumcheck
+
+local instance : Fact (Nat.Prime 17) := ⟨by decide⟩
+
+/-- Two rounds of Sum-check over `ZMod 17`: relation soundness of the plain verifier, with error
+`2 / 17`. -/
+example {ProverOut : OracleTranscript sumcheckTwo → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (WitOut := fun _ => Unit)
+      (OracleVerifier.Output (ZMod 17 × Unit) ((oracleSummand (ZMod 17) 1).Oracle 0)) Unit) :
+    ((oracleVerifier ((oracleSummand (ZMod 17) 1).sumcheck ![0, 1] 2)).toPlain.nonAdaptiveModel
+      ((StatefulOracle.ofStateless ⟨uniformDraw sumcheckTwo⟩).route
+        (OracleProtocolSpec.routeChallenges sumcheckTwo))).relationSoundness
+      {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 2}
+      {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0}
+      (fun _ => D.toPlain.judgement) (2 / 17) :=
+  (OracleVerifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness
+    (oracleVerifier ((oracleSummand (ZMod 17) 1).sumcheck ![0, 1] 2))
+    (.ofStateless ⟨uniformDraw sumcheckTwo⟩) D
+    (inputRelation := {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 2})
+    (outputRelation := {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0})).mp
+    (sumcheck_nonAdaptiveKnowledgeSoundness D)
+
+end Sumcheck
+
 /-! ## A concrete game -/
 
 section Concrete
@@ -118,12 +168,14 @@ def constDecoder (decoded : Option Bool) : Extractor.OutputDecoder (roles := pla
 /-- The relation whose only witness is `true`. It is used for the input and for the output. -/
 def onlyTrue : Set (Unit × Bool) := {pair | pair.2 = true}
 
+/-- The non-adaptive model of `acceptAll` for provers with output in `Bool`. -/
 noncomputable abbrev model :=
   acceptAll.nonAdaptiveModel (ProverOut := fun _ => Bool) oracle
 
 /-- The outcome of the prover that returns `false`. The verifier accepts it. -/
 def accepted : Obs := ⟨⟨⟩, false, some ()⟩
 
+/-- The prover that returns `false`, at the only input statement. -/
 def constProver : Σ _ : Unit, ProverStrategy (unifSpec + ([]ₒ : OracleSpec PEmpty))
     ProtocolSpec.done (fun _ => Bool) := ⟨(), pure false⟩
 
@@ -147,6 +199,16 @@ theorem not_knowledgeSoundness_of_valid {ε : ℝ≥0∞} (hε : ε < 1) :
   refine not_le_of_gt hε (Eq.trans_le (model_outcome_constProver ?_).symm hle)
   exact ⟨(Set.not_mem_language_iff _ _).mpr fun wit => wit.elim, (), rfl, true, rfl, rfl⟩
 
+/-- The same rejected case for transcript-only extractors. -/
+theorem not_transcriptOnly_knowledgeSoundness_of_valid {ε : ℝ≥0∞} (hε : ε < 1) :
+    ¬ AdversaryModel.knowledgeSoundness _ (∅ : Set (Unit × Empty)) onlyTrue
+      (fun _ => (constDecoder (some true)).judgement)
+      (nonAdaptiveTranscriptOnly Empty acceptAll oracle (constDecoder (some true))) ε := fun h =>
+  not_knowledgeSoundness_of_valid hε
+    ((acceptAll.nonAdaptiveKnowledgeSoundness_iff_relationSoundness oracle _ _ _ _).mpr
+      ((acceptAll.nonAdaptiveTranscriptOnly_knowledgeSoundness_iff_relationSoundness oracle _ _ _
+        _).mp h))
+
 /-- **Accepted case.** The game is the same, but the decoded witness is missing or invalid.
 Knowledge soundness then holds with error `0`. -/
 theorem knowledgeSoundness_of_not_valid {decoded : Option Bool} (hdecoded : decoded ≠ some true) :
@@ -164,13 +226,13 @@ example := knowledgeSoundness_of_not_valid (decoded := none) (by decide)
 example := knowledgeSoundness_of_not_valid (decoded := some false) (by decide)
 
 /-- Relation soundness does not give soundness for the output language. Without a decoded witness
-the game has relation soundness with error `0`. The output statement is in the output language, so
-language soundness fails. -/
-theorem not_soundness_of_language :
+the game has relation soundness with error `0` (`knowledgeSoundness_of_not_valid`). The output
+statement is in the output language, so language soundness fails for every error below one. -/
+theorem not_soundness_of_language {ε : ℝ≥0∞} (hε : ε < 1) :
     ¬ model.soundness (∅ : Set (Unit × Empty)).language onlyTrue.language
-      (constDecoder none).judgement.verdict 0 := by
+      (constDecoder none).judgement.verdict ε := by
   intro h
-  refine not_le_of_gt (zero_lt_one (α := ℝ≥0∞))
+  refine not_le_of_gt hε
     (Eq.trans_le (model_outcome_constProver ?_).symm (h constProver))
   exact ⟨(Set.not_mem_language_iff _ _).mpr fun wit => wit.elim, (), rfl,
     (Set.mem_language_iff _ _).mpr ⟨true, rfl⟩⟩
@@ -201,17 +263,17 @@ example : acceptAll.nonAdaptiveKnowledgeSoundnessWithResources oracle onlyTrue o
 def failing : Extractor.StraightLine ([]ₒ : OracleSpec PEmpty) ProtocolSpec.done Unit Bool
     (fun _ => Unit) := fun _ _ _ _ _ => OptionT.mk (pure none)
 
-/-- **A named extractor is constrained without a cost bound.** For the same game, relations and
-error, the extractor that always fails is not a knowledge extractor. -/
-theorem not_knowledgeSoundnessWith_failing :
+/-- **A named extractor is constrained without a cost bound.** For the same game and relations,
+the extractor that always fails is not a knowledge extractor at any error below one. -/
+theorem not_knowledgeSoundnessWith_failing {ε : ℝ≥0∞} (hε : ε < 1) :
     ¬ acceptAll.nonAdaptiveKnowledgeSoundnessWith oracle onlyTrue onlyTrue
-      (constDecoder (some true)) failing 0 := by
+      (constDecoder (some true)) failing ε := by
   intro h
   let : MeasurableSpace (Obs × Option Bool) := ⊤
   have hbad := (AdversaryModel.knowledgeSoundnessWith_ofFamily_iff.mp h () (pure false)).2.2
-  change 𝒟[(pure (accepted, none) : ProbComp (Obs × Option Bool))] _ ≤ 0 at hbad
+  change 𝒟[(pure (accepted, none) : ProbComp (Obs × Option Bool))] _ ≤ ε at hbad
   rw [evalDist_pure, Measure.dirac_apply_of_mem] at hbad
-  · exact not_le_of_gt (zero_lt_one (α := ℝ≥0∞)) hbad
+  · exact not_le_of_gt hε hbad
   · exact ⟨⟨(), rfl, true, rfl, rfl⟩, fun _ h => nomatch h⟩
 
 end Concrete

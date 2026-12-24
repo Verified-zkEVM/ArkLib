@@ -51,7 +51,8 @@ not by itself establish efficient extraction. Relation soundness also gives that
 ## Implementation notes
 
 The equivalence covers the non-adaptive straight-line and transcript-only interfaces. It does not
-cover the state-restoration or non-interactive interfaces. The oracle form states relation
+cover the adaptive (`Security/Adaptive.lean`), state-restoration or non-interactive interfaces. The
+oracle form states relation
 soundness for the plain verifier `V.toPlain`.
 
 Parts of this file were produced with Claude Code (Anthropic).
@@ -150,10 +151,8 @@ theorem Verifier.nonAdaptiveKnowledgeSoundnessWith_choose_of_relationSoundness
     refine (evalDist.apply_eq_zero_of_disjoint_support _ MeasurableSpace.measurableSet_top
       ?_).trans_le bot_le
     rintro ⟨obs, extracted⟩ hz ⟨⟨stmtOut, haccept, wit, hwit, -⟩, hbad⟩
-    simp only [StatefulOracle.experiment, StatefulOracle.runGame, mem_support_bind_iff] at hz
-    obtain ⟨state, -, hz⟩ := hz
     obtain ⟨-, -, hextract⟩ := mem_support_extractionGame V D.reader _ stmt prover embedding
-      (support_simulateQ_run'_subset _ _ state hz)
+      (oracle.support_experiment_subset _ hz)
     obtain ⟨_, _, hE⟩ := (hextract stmtOut haccept).2 (D.convert obs.1 stmtOut wit)
       (congrArg (Option.map _) hwit)
     simp only [Extractor.StraightLine.choose, OptionT.run_mk, support_pure,
