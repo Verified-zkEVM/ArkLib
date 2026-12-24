@@ -52,17 +52,44 @@ source definitions, implemented results, proposed bridges and unanswered design 
 - [Legacy transcript-tree extraction](../../../ArkLib/OracleReduction/Security/TranscriptTree/Composition.lean)
   contains reusable mathematical composition results, distinct from an efficient tree-finding
   algorithm with black-box prover access.
-- The [state-restoration game][sr-game] (`srGame`) is an unsalted tree variant of the IP game
-  of Definition 13.2.1 and the IOP game of Definition 23.2.1, on arbitrary protocol specs. Both
-  cited games key each challenge by a prefix that includes a separate prover-chosen salt field
-  per round. The prover may reuse a salt or choose it from earlier answers, and two moves that
-  differ only in salt can receive different answers there. `srGame` adds no salt: a key is an
-  input statement and a challenge node. At a fixed input and fixed preceding prover messages, a
-  salt outside the messages cannot change the key. A salt encoded in a prover message changes
-  every later key. On the alternating tree of the cited protocol's messages and challenges, with
-  a fixed number of rounds, the same inputs and alphabets, and empty salts, the keys correspond
-  one to one, but no theorem proves that `srGame` specializes to the cited games.
-  [CO25](CO25.md) Definitions 3.12–3.14 are salted in the same way.
+- The [state-restoration game][sr-game] (`srGame`) is a tree variant of the IP game of
+  Definition 13.2.1 and the IOP game of Definition 23.2.1, on arbitrary protocol specs. A key is
+  an input statement and a challenge node. The node records the prover messages before the
+  challenge but not the earlier challenges. `srGame` has no salt field of its own. A salt is a
+  prover message, and it changes every later key. Two protocol transforms add salts:
+  - `p.salt S` ([salted protocol][salt-spec], [salted game][salt-sr]) inserts a salt of type
+    `S c` right before each challenge node `c`. `Verifier.srSoundness_ignoreSalt` and
+    `Verifier.srKnowledgeSoundness_ignoreSalt` bound its game by the round-by-round errors of
+    `p`.
+  - `saltedProtocol U δ p` ([DSFS salt][dsfs-salt]) sends one salt before the first move.
+    `DuplexSponge.srSoundness_prependSaltVerifier` bounds its game by the round-by-round errors
+    of `p`.
+
+  On a fixed alternating schedule with `k` rounds, the game of `V.ignoreSalt S` specializes
+  Definition 23.2.1 as follows. The key of the round-`i` challenge is the instance and the
+  node after `Π₁, σ₁, …, Πᵢ, σᵢ`, which is the book's query `(x, (Π₁, …, Πᵢ), (σ₁, …, σᵢ))`
+  to `rndᵢ`. The depth of the node identifies `i`, so one keyed oracle plays the role of the
+  independent functions `rndᵢ`. A repeated key replays the cached answer, as a repeated query
+  to `rndᵢ` does. The book's salts are bit strings of one size `s` in every round; `S c` may be
+  any type. When every keyed prover query counts toward the budget `Q`, including a repeated
+  one (`hcounts`), `Q` plays the role of the move budget `t`. The bound
+  `Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c` is at most
+  `(Q + k) * e`, the form of Theorem 31.2.1 with `t = Q`. The final
+  transcript carries its salts. The verifier reads each challenge at the key of the final salted
+  prefix, as in step 3 of the book's game. Differences remain: the Lean game allows dependent
+  trees, puts no salt before a trailing prover message, and states no bound on the instance size.
+  No theorem proves the specialization.
+
+  Construction 25.2.6 reduces the IP game of interactive BCS to this IOP game. It replaces the
+  round-`j` salt `σⱼ` by `(rtⱼ, σⱼ)`, where `rtⱼ` is the round-`j` Merkle root. In Lean this is
+  the game of `V.toPlain.ignoreSalt S'` with `S' c` the product of the root and salt types, so
+  `Verifier.srSoundness_ignoreSalt` already bounds the target of that reduction.
+  [CO25](CO25.md) Definitions 3.12–3.14 take a salt size for every round. CO25 writes one salt of
+  size `δ` as the salt sizes `(δ, 0, …, 0)` (the remark before Theorem 3.18), and Construction 3.17
+  keys round `i` by `(x, τ, α₁, …, αᵢ)`. That is the key of `saltedProtocol U δ p`, whose salt
+  precedes the first message. `DuplexSponge.srSoundness_prependSaltVerifier_uniform` gives the
+  `(t + k) · ε` form of Theorem 31.2.1 for this game. Theorem 3.18 of CO25 transfers the
+  state-restoration bound to canonical Fiat–Shamir. The comparison of key formats is informal.
 - `Verifier.srSoundness` and `Verifier.srKnowledgeSoundness` state soundness and knowledge
   soundness in `srGame`, and the module that proves them cites Definitions 13.2.1–13.2.3. The
   extractors differ. Definition 13.2.3 fixes one time-bounded extractor for all salt sizes,
@@ -79,21 +106,23 @@ source definitions, implemented results, proposed bridges and unanswered design 
   under its `factors` premise. Whenever decoding succeeds and the verifier accepts with an output
   related to the decoded witness, backward extraction must equal a given function of the
   statement and the prover messages alone.
-- No theorem treats a game with a separate prover-chosen salt field per round. The fixed-round
-  module that modeled salted moves for oracle protocols was removed on December 12, 2026. It
-  extracted backward along the transcript and proved, for its own game, the probability bound that
-  corresponds to Theorem 31.3.1. It did not prove the extractor's running time, which
-  Definition 23.2.3 requires. Its closed-oracle variant, in which the verifier's output includes
-  output oracle data, has a partial counterpart: oracle verifiers enter the tree game through
-  `OracleVerifier.toPlain`, and `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` covers oracle
-  protocols with uniform challenges and no world oracle. The [correspondence note][sr-note]
-  records both.
+- The fixed-round module that modeled salted moves for oracle protocols was removed on
+  December 12, 2026. It extracted backward along the transcript and proved, for its own game, the
+  probability bound that corresponds to Theorem 31.3.1. It did not prove the extractor's running
+  time, which Definition 23.2.3 requires. Its closed-oracle variant, in which the verifier's
+  output includes output oracle data, has a partial counterpart: oracle verifiers enter the tree
+  game through `OracleVerifier.toPlain`, and `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`
+  covers oracle protocols with uniform challenges and no world oracle. The
+  [correspondence note][sr-note] records both.
 
 - The [design roadmap](../../design/05-roadmap.md) lists the remaining interaction-layer work.
 
 [sr-game]: ../../../ArkLib/Interactive/Security/StateRestoration/Game.lean
 [sr-thm]: ../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean
 [sr-note]: ../audits/interaction-state-restoration-correspondence.md
+[salt-spec]: ../../../ArkLib/Interactive/ProtocolSpec/Salt.lean
+[salt-sr]: ../../../ArkLib/Interactive/Security/StateRestoration/Salt.lean
+[dsfs-salt]: ../../../ArkLib/Interactive/FiatShamir/DuplexSponge/SaltedVerifier.lean
 
 ## Known Divergences From ArkLib
 

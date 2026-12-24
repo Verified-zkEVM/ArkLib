@@ -114,11 +114,8 @@ theorem toPlain_srError_le (p : OracleProtocolSpec) (ε : ChallengeNode oracleRo
     Q * (⨆ c : ChallengeNode plainRoles p.toPlain, ε c.erase) +
         ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p.toPlain path, ε c.erase ≤
       Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn oracleRoles p path, ε c :=
-  add_le_add (mul_le_mul_right
-    (iSup_le fun c : ChallengeNode plainRoles p.toPlain => le_iSup ε c.erase) _)
-    (iSup_le fun path => (p.sum_challengeNodesOn_pathOfPlain path ε).le.trans
-      (le_iSup (fun path => ∑ c ∈ challengeNodesOn oracleRoles p path, ε c)
-        (p.pathOfPlain path)))
+  srError_comap_le Q ε (fun c => c.erase) p.pathOfPlain
+    fun path => (p.sum_challengeNodesOn_pathOfPlain path ε).le
 
 /-- **The oracle error is at most `(Q + k) * e`** when every node error is at most `e` and every
 path of `p` meets at most `k` challenges. -/

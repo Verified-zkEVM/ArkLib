@@ -78,18 +78,6 @@ abbrev fsKeyedCounts (q : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles
     (saltedProtocol U δ protocol)))) : Prop :=
   fsKeyedCountsWith (fun _ => False) q
 
-/-- The challenge node of the salted protocol that follows the salt `salt`. -/
-def saltedNode (salt : Vector U δ) (node : ChallengeNode plainRoles protocol) :
-    ChallengeNode plainRoles (saltedProtocol U δ protocol) :=
-  ⟨.inr ⟨salt, node.1⟩, node.2⟩
-
-private theorem saltedNode_injective {salt salt' : Vector U δ}
-    {node node' : ChallengeNode plainRoles protocol}
-    (h : saltedNode salt node = saltedNode salt' node') : salt = salt' ∧ node = node' := by
-  have h' := Sum.inr.inj (congrArg Subtype.val h)
-  obtain ⟨rfl, h''⟩ := Sigma.mk.inj_iff.mp h'
-  exact ⟨rfl, Subtype.ext (eq_of_heq h'')⟩
-
 /-- A keyed Fiat–Shamir answer at a salted challenge node, read as a challenge of the source
 protocol. -/
 def challengeOfKeyed (key : StmtIn × Vector U δ × ChallengeNode plainRoles protocol)
@@ -382,7 +370,7 @@ theorem keyedCacheOf_cacheQuery [DecidableEq StmtIn] [DecidableEq U]
           (saltedProtocol U δ protocol)) ≠ (key.1, saltedNode key.2.1 key.2.2) := by
         intro hk
         obtain ⟨hs, hk'⟩ := Prod.mk.inj hk
-        obtain ⟨h1, h2⟩ := saltedNode_injective hk'
+        obtain ⟨h1, h2⟩ := saltedNode_inj.mp hk'
         exact heq (by rw [hs, h1, h2])
       have hne' := Function.update_of_ne hne (some answer.1) (keyedCacheOf cache).toFn
       simp only [QueryCache.cacheQuery, QueryCache.ofFn_apply]

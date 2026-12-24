@@ -893,6 +893,24 @@ theorem iSup_sum_challengeNodesOn_le_nsmul {ε : ChallengeNode roles protocol �
     rw [Finset.sum_const]
     exact nsmul_le_nsmul_left zero_le (hcount path)
 
+/-- Pulling node errors back along a map of challenge nodes does not increase the
+state-restoration bound `Q * (⨆ c, ε c) + ⨆ path, ∑ ε c`, if every path sum of the pulled-back
+errors is bounded by the corresponding path sum of `ε`. The protocols may use different
+functors and roles. -/
+theorem srError_comap_le {P' : PFunctor.{v, 0}} {roles' : PFunctor.Lens P' rolePoly0}
+    {protocol' : FreeM P' Unit} (Q : ℕ)
+    (ε : ChallengeNode roles protocol → ℝ≥0∞)
+    (f : ChallengeNode roles' protocol' → ChallengeNode roles protocol)
+    (g : Path protocol' → Path protocol)
+    (hsum : ∀ path, ∑ c ∈ challengeNodesOn roles' protocol' path, ε (f c) ≤
+      ∑ c ∈ challengeNodesOn roles protocol (g path), ε c) :
+    Q * (⨆ c, ε (f c)) + ⨆ path, ∑ c ∈ challengeNodesOn roles' protocol' path, ε (f c) ≤
+      Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c := by
+  gcongr
+  · exact iSup_le fun c => le_iSup ε (f c)
+  · exact iSup_le fun path => (hsum path).trans
+      (le_iSup (fun path => ∑ c ∈ challengeNodesOn roles protocol path, ε c) (g path))
+
 end PathBounds
 
 section Plain
