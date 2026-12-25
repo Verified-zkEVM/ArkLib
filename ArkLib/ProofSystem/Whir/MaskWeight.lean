@@ -24,6 +24,9 @@ polynomial at every point, not only on the cube. For a higher masking degree the
 The weights apply to every mask table. An honest prover computes the table from the coefficients
 `σ` of [CFW26, Definition 6.1]. This file does not define that map.
 
+The [paper page](../../../docs/kb/papers/CFW26.md) records the correspondence with [CFW26] and the
+gaps.
+
 ## Main definitions
 
 * `Whir.EvaluableWeight.ones F n`: the weight that is `1` on every point of the cube.

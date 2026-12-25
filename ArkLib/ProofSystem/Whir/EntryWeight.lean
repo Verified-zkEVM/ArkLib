@@ -15,6 +15,9 @@ A level message `m : Fin (2 ^ (k + c)) → F` splits into `2 ^ k` rows of length
 message that reads entry `j` of every row through `A`. So a claim can weigh one coordinate of
 every row, for example a mask coordinate of a level of zero-knowledge WHIR [CFW26].
 
+The [paper page](../../../docs/kb/papers/CFW26.md) records the correspondence with [CFW26] and the
+gaps.
+
 ## Main definitions
 
 * `Whir.EvaluableWeight.atEntry A j`: the weight that is `A.table u` at row `u`, entry `j`, and

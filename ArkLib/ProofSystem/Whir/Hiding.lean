@@ -14,7 +14,7 @@ public import Mathlib.LinearAlgebra.Lagrange
 A hiding encoding appends randomness to the message. Here the randomness lives on a seed lane:
 a set `seed` of message coordinates that the prover fills with uniform values. An evaluable code
 `C` is `t`-query hiding relative to `seed` when, on any `t` positions, the codewords of
-seed-supported messages realise every view.
+seed-supported messages realize every view.
 
 Over a finite field and with a uniform seed, this property gives the condition on viewing
 distributions of a strong `t`-query zero-knowledge encoding with error `0`
@@ -28,10 +28,13 @@ The monomial Reed–Solomon encoding is `t`-query hiding for the window of `t` s
 `s ≤ j < s + t`. The case `s = 0` is the hiding condition of the Reed–Solomon encoding of
 [CFW26, Lemma 3.29]. The case `s > 0` needs a domain that avoids `0`.
 
+The [paper page](../../../docs/kb/papers/CFW26.md) records the correspondence with [CFW26] and the
+gaps.
+
 ## Main definitions
 
 * `Whir.EvaluableCode.QueryHiding C seed t`: on any `t` positions, a seed-supported message
-  realises every view.
+  realizes every view.
 * `Whir.windowSeed c s t`: the coefficients `s ≤ j < s + t`.
 
 ## Main statements
@@ -113,8 +116,8 @@ def windowSeed (c s t : ℕ) : Finset (Fin (2 ^ c)) :=
 
 namespace ProductEncoding
 
-/-- The monomial encoding is `t`-query hiding for the window of `t` coefficients starting at
-`s`, when `s = 0` or the domain avoids `0`. -/
+/-- If the window `s ≤ j < s + t` fits in the `2 ^ c` coefficients, and `s = 0` or the domain avoids
+`0`, the monomial encoding is `t`-query hiding for that window. -/
 theorem monomial_queryHiding {F : Type*} [Field F] {ι : Type*} (dom : ι ↪ F) (c s t : ℕ)
     (hst : s + t ≤ 2 ^ c) (h0 : s = 0 ∨ ∀ x, dom x ≠ 0) :
     (monomial dom c).toEvaluableCode.QueryHiding (windowSeed c s t) t := by

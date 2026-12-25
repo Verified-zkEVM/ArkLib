@@ -146,7 +146,7 @@ Four reasons support lanes over a randomness argument:
 index (`rows`), and the payload is the low subcube of a row. So the payload entries of all rows
 are the indices below `2 ^ (k + c₀)`, and a caller's `EvaluableWeight F (k + c₀)` extends to the
 level along `k + c₀ ≤ k + c` with the existing constructor of `Protocol/Overflow.lean`.
-`OverflowSpec.padClaims` extends a claim in the same way. The extended weight has three
+The first claim of `OverflowSpec.padClaims` is this extension. The extended weight has three
 properties:
 
 - Its table is the caller's weight on the payload lane of every row, and zero on the auxiliary,
@@ -742,10 +742,10 @@ when its input relation grows or its output relation shrinks.
 
 1. **The list holds messages of the support-bounded code.** Candidates are messages with
    `RowsSupportLT k n`. They need an encoder that is injective on that support, which holds for
-   `monomial` when `n ≤ |ι|`. `ProductEncoding.enc_injective` assumes `2 ^ c ≤ |ι|`, which can
-   fail when the container `2 ^ c` is larger than the domain. The list bounds of
-   `Security/Candidates.lean` take an encoder that is injective on all messages. Their forms for
-   the support-bounded list, at the degree `n - 1`, are lemmas to add, with the injectivity on the
+   `monomial` when `n ≤ |ι|`. `ProductEncoding.enc_injective` assumes `2 ^ c ≤ |ι|`, which can fail
+   when the container `2 ^ c` is larger than the domain. The list bounds of
+   `Security/Candidates.lean` take an encoder that is injective on all messages. Their forms for the
+   support-bounded list, at the degree `n - 1`, are lemmas to add, with the injectivity on the
    support (`monomial_enc_injOn_support`, intended).
 2. **The mask batch is one more challenge.** If a candidate violates the running claim, at most one
    `ε` makes it satisfy the combined claim. This is `BatchSchedule.power F 2` on the claims mask,
@@ -753,9 +753,9 @@ when its input relation grows or its output relation shrinks.
    of the interleaved code. This is the first error term of Theorem 6.3.
 3. **Out-of-domain samples separate projections, and the position bound uses one old row.** After
    the sample, and outside its collision event, the surviving candidates agree on the payload,
-   auxiliary and pad lanes. They may differ on the new mask and seed lanes (Lemma 9.1 and
-   Lemma 2.13). So the invariant after the
-   sample is "one projection", not "one candidate". Four statements carry it.
+   auxiliary and pad lanes. They may differ on the new mask and seed lanes (Lemma 9.1 and Lemma
+   2.13). So the invariant after the sample is "one projection", not "one candidate". Four
+   statements carry it.
 
    - The collision bound is relative to a projection `π`. With `π = id` it is D22's
      `CollisionBound`. The relative form is `CollisionBoundOn` (intended). Its list form keeps the
@@ -1028,12 +1028,13 @@ exact support relation of completeness.
 Sections 3.3 and 5.1 give the message and the coins of a hiding level at the input of a masked fold
 and at the output of a code switch.
 
-A reduction has *fresh output* for `Φ` when two conditions hold (Definition 4.5). First, its
-output oracles are oracle messages of its prover. This is the predicate `SentOutput`: on accepted
-data, a query to an output oracle makes exactly one query, to an oracle message, and the logged
-entry is a function of the query and its answer. Second, a fresh draw of the output coins leaves
-the joint law of five components of the accepted prefix unchanged: transcript, decision log,
-output statement, output message and output coins.
+A reduction has *fresh output* for `Φ` when two conditions hold (Definition 4.5). First, its output
+oracles are oracle messages of its prover. This is the predicate `SentOutput`: on accepted data, a
+query to an output oracle makes exactly one query, to an oracle message, and the logged entry is
+determined by the prefix view, the query and its answer. The prefix view is needed. The entry of a
+suffix can depend on its input statement, which the prefix decision computes from the data. Second,
+a fresh draw of the output coins leaves the joint law of five components of the accepted prefix
+unchanged: transcript, decision log, output statement, output message and output coins.
 
 ```lean
 -- intended, not existing
@@ -1050,7 +1051,8 @@ def FreshOutputLaw (inputs : Set (StmtIn × InputLaw inputOracles WitIn))
 ```
 
 `freshRecord` runs the honest prefix on the input law and reads the message and the coins of the
-prover's output with `Φ.split`. It is `none` on a rejection, and when `split` finds no coins.
+prover's output with `Φ.split`. It is `none` on a rejection, and when `split` finds no coins. The
+law says nothing about such runs, and `hcomplete` (6.6) excludes them in the composition theorem.
 Definition 4.5 ranges over every input of the relation. The law here ranges over the input laws
 `inputs`, which is what the composition theorem uses. `redraw` replaces the coins by a uniform draw
 from `Φ.Coins r.stmtOut r.msg`. Freshness is stated on the prefix view, before any distinguisher
@@ -1071,13 +1073,15 @@ bound `b`, run on a distinguisher, is again a distinguisher in `D≤b` (Claim 4.
 
 Definition 4.9 is stated for one oracle with a finite set of positions. An `OracleBundle` may be a
 sum of oracles with arbitrary query types. The class is therefore a predicate on distinguishers over
-a bundle whose oracles each have a finite, sampleable position type. The predicate says that at
-every path the distinguisher has the form: choose the counts from its own randomness alone, draw
-that many uniform positions per oracle, query them, and compute the output from the statement, its
-randomness, the positions and the answers. The same predicate on simulators gives Definition 4.10.
-The counts must not depend on the statement: the proof of Lemma 6.5 fixes them with the randomness
-of the distinguisher, and the simulator of Lemma 9.10 draws the positions before the output
-statement exists.
+a bundle whose oracles each have a finite, sampleable position type. The predicate says that the
+distinguisher has this form: choose the counts from its own randomness alone, the same at every
+path, draw that many uniform positions per oracle, query them, and compute the output from the path,
+the statement, its randomness, the positions and the answers. The same predicate on simulators gives
+Definition 4.10. For the family `S₂ path` of suffix simulators (6.6), the counts are also the same
+at every prefix path. The counts depend neither on the path, which holds the plain messages of the
+prover, nor on the statement. The proof of Lemma 6.5 fixes them with the randomness of the
+distinguisher, and the simulator of Lemma 9.10 draws the positions before the path and the output
+statement exist.
 
 This class needs the direct output map of 4.2. A query to the output oracle of a reduction makes one
 query at the same position, to the word that the output stands for, and the reads that a decision
@@ -1227,13 +1231,13 @@ with acceptance on the law.
   `OracleComp.runLog_simulateQ`, and the output log by the log law.
 
 The second form of Theorem 4.7 is `hvzkOn_append_of_everyInput`. It replaces `Φ`, `hfresh` and
-`hsent` by a relation `relMid`, and the suffix is zero knowledge on `pointInputs relMid`. The
-prefix then needs no fresh output, and its output oracles may be virtual. This form matters for a
-level. The masked Sum-check has no fresh output, since its output oracle is its input word, which
-its prover does not send (4.1). The
-code switch is zero knowledge for every input (Lemma 9.10), so the two compose (Theorem 9.12).
-`freshOutput_append` states the third part of Theorem 4.7: if every suffix has fresh output on
-`pointInputs relMid`, the composition has fresh output on `inputs`.
+`hsent` by a relation `relMid`, and the suffix is zero knowledge on `pointInputs relMid`. The prefix
+then needs no fresh output, and its output oracles may be virtual. This form matters for a level.
+The masked Sum-check has no fresh output, since its output oracle is its input word, which its
+prover does not send (4.1). The code switch is zero knowledge for every input (Lemma 9.10), so the
+two compose (Theorem 9.12). `freshOutput_append` states the third part of Theorem 4.7. It assumes
+the log law and a prefix that is perfectly complete on the input laws, into `relMid`. If every
+suffix has fresh output on `pointInputs relMid`, the composition then has fresh output on `inputs`.
 
 The theorems are to be proved once for `append`, and then along stage chains. The target
 statement for the Reed–Solomon instance is perfect zero knowledge on fresh inputs with `t₁`
@@ -1445,7 +1449,7 @@ Z5, Z4 with Z6 to Z8, and Z9.
   encodings that are hiding in the strong form, would need its own form of Claim 4.11. The
   composition theorem has the class as a parameter, so it would not change.
 - **Several out-of-domain samples.** Section 3.5 covers one sample. Definition 9.2 and Lemma 9.4
-  are general, as item C4 of issue #1753 asks.
+  cover any number of samples. No PR of section 9 covers more than one.
 - **Rework 8.** The order of this work and D12's rework 8 is open. Section 6.7 states the
   constraint.
 
