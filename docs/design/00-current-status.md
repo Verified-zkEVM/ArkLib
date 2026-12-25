@@ -539,7 +539,10 @@ ring switching, Hachi and others) use this layer; their status is on the public
   `Nonempty WitIn ∨ IsEmpty (StmtIn × FullTranscript pSpec × WitOut)` (#1396).
 - **Unbounded and measured extraction.** `Security/UnboundedExtraction.lean` proves
   `Verifier.knowledgeSoundness_iff_relationSoundness` through the classical selector
-  `Extractor.Straightline.choose` (#1364). `Security/Resources.lean` adds
+  `Extractor.Straightline.choose` (#1364). In the interaction layer,
+  `Interactive/Security/UnboundedExtraction.lean` proves the same for the non-adaptive
+  straight-line interface, for plain and oracle verifiers. It does not cover the
+  adaptive notion. `Security/Resources.lean` adds
   `Verifier.knowledgeSoundnessWithResources`, and FRI's
   `knowledgeSoundnessWithResources_extract` certifies operation counts for its named extractor
   (#1370).
