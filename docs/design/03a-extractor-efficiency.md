@@ -211,8 +211,9 @@ operation-count bounds. To derive a size-based efficiency claim, specify the inp
 and budget envelope independently of the program's measured cost and prove the required growth
 bound; an input index alone supplies neither.
 
-Public operation-count security contracts require `[Finite Kind]` and fix `Kind → ℕ` with
-pointwise ordinary addition and order. They bound each coordinate; a scalar total or price is a
+The legacy operation-count security contracts require `[Finite Kind]` and fix `Kind → ℕ` with
+pointwise ordinary addition and order. The predicates of the interaction layer take any cost type,
+and are operation-count contracts only at such a counting type. Per-kind counts bound each coordinate; a scalar total or price is a
 separate derived step. Scalar counts can use `Unit → ℕ`. Empty `Kind` records no resources, and
 zero charges still record no work. Generic measured stages and VCVio's weighted algebra allow
 other additive valuations, including signed, maximum or saturating models; those are not raw
@@ -354,7 +355,12 @@ programs by one common step bound per move. The resource predicates they conclud
 `Verifier.nonAdaptiveKnowledgeSoundnessWithResources` and
 `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`, are defined in
 [`Interactive/Security/MeasuredKnowledgeSoundness.lean`][measured-ks]; the stage programs are in
-[`Interactive/Security/RoundByRound/MeasuredExtraction.lean`][measured-stages].
+[`Interactive/Security/RoundByRound/MeasuredExtraction.lean`][measured-stages]. The cost type `ω`
+of both predicates is a parameter, as in the state-restoration form. Their `mono` can increase the
+error and the budget. Their `mapCost` maps the prices and the budget along a monotone additive map,
+and keeps the extractor and the error. The budget bounds a sum of prices, which is a number of
+instructions only for suitable prices ([D23](interaction-rebuild/D23-resource-indexed-security.md),
+section 5).
 
 [measured-ks]: ../../ArkLib/Interactive/Security/MeasuredKnowledgeSoundness.lean
 [measured-stages]: ../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean

@@ -756,7 +756,7 @@ The proof of `plonk_nonAdaptiveKnowledgeSoundnessWith` opens the existential and
    `OptionT.mk (pure (some tr.1))` by the extractor equation. By function extensionality it equals
    `plonkExtractor ix`.
 4. Bound the error by `(7N − 3) / |F|` with `sum_plonkError_le` and
-   `AdversaryModel.knowledgeSoundnessWith_mono` (`:340`).
+   `AdversaryModel.knowledgeSoundnessWith_mono` (`Security/KnowledgeSoundness.lean`).
 
 `plonk_nonAdaptiveKnowledgeSoundness` follows by exhibiting `plonkExtractor ix`.
 

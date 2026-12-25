@@ -166,7 +166,8 @@ program with coin operations (follow-up 5).
 
 ## 5. The cost parameter
 
-The cost type `ω` of every measured form in section 4 is a parameter. The definitions need
+The cost type `ω` of the straight-line form and of every measured form in section 4 is a parameter.
+The definitions need
 `[Add ω] [Zero ω] [LE ω]`; the transfers need an ordered additive monoid
 (`[AddCommMonoid ω] [PartialOrder ω] [IsOrderedAddMonoid ω]`), because they add budgets along a
 composition and compare them.
@@ -177,10 +178,21 @@ composition and compare them.
 - **Change of cost model.** PolyFun's `MeasuredProgram.mapCost φ` maps every price by `φ`.
   `CostWithin.mapCost` pushes a size contract forward along a monotone additive map
   `φ : ω →+ ω'`, and `costWithin_pi_iff` and `costWithin_finsetSum` move between per-kind and
-  total counts. A measured form at `Kind → ℕ` therefore gives one at `ℕ` (total instructions) or
-  at any weighting of the kinds, with the budget mapped by `φ`.
+  total counts. For finitely many kinds, a measured form at `Kind → ℕ` therefore gives one at `ℕ`,
+  for the total or for any natural weighting of the kinds, with the budget mapped by `φ`. If each
+  instruction adds one to exactly its own kind, the total is the number of declared instructions.
+  For infinitely many kinds, no monotone additive map from `Kind → ℕ` to `ℕ` gives every kind
+  weight one. A sum over finitely many selected kinds does not count the others. Finitely supported
+  counts, `Kind →₀ ℕ`, have a total for every type of kinds.
   `Verifier.srKnowledgeSoundnessWithResources.mapCost` and
   `NARG.Verifier.knowledgeSoundnessWithResources.mapCost` map a whole measured form along `φ`.
+  `Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mapCost` and its oracle form do the same for
+  the straight-line form.
+- **Prices and counts.** A budget bounds the sum of the declared prices on every completed path. It
+  bounds the number of instructions if `ω` is a counting cost type (PolyFun's `PFunctor.CountCost`)
+  and no price is `0`, by `PFunctor.FreeM.Path.length_le_total`. Examples are `ℕ`, `Kind →₀ ℕ`, and
+  `Kind → ℕ` with finitely many kinds. A price of `0` hides an instruction, and prices of opposite
+  sign cancel.
 - **PolyFun's cost language.** PolyFun's worst-case cost (`PFunctor.FreeM.cost`, in
   `Cost/Value.lean`) and its polynomial envelopes (`PolyCost`, `FamilyPolyCost`, in
   `Cost/Sized/Growth.lean`) use the same `MeasuredProgram` and `CostWithin`. A
@@ -293,7 +305,9 @@ These go on issue #1769.
    per-entry scan of the log can be charged.
 7. **Change of cost model** (done). `Verifier.srKnowledgeSoundnessWithResources.mapCost` and
    `NARG.Verifier.knowledgeSoundnessWithResources.mapCost` map each measured form along a
-   monotone additive map `φ`, from `CostWithin.mapCost`. They keep the extractor and the error,
+   monotone additive map `φ`, from `CostWithin.mapCost`.
+   `Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mapCost` and its oracle form do so for the
+   straight-line form. They keep the extractor and the error,
    map every price of the program with `MeasuredProgram.mapCost φ` and map the budget by `φ`.
 8. **Adversary cost classes.** Implement section 6 and restate functional-commitment binding over
    a cost class, after D12's rework 7.

@@ -54,8 +54,9 @@ eight-point coset `3 * ⟨2⟩`, with two binary folds, final degree bound `1`, 
    item 8 whose guard passes, charges exactly the instructions of `extractProgram` there, and
    fits the budget `extractCostBound 3 schedule 1 1`. When the guard fails it returns `some 0`
    with no instruction. `fri_nonAdaptiveKnowledgeSoundnessWithResources_le` instantiates on the
-   fixture at the parameters of item 7, with the closed-form error. The new statements depend
-   only on the standard axioms.
+   fixture at the parameters of item 7, with the closed-form error. Its `mapCost` bounds the sum of
+   the prices over all nine kinds, and every arithmetic instruction has total price one. The new
+   statements depend only on the standard axioms.
 -/
 
 /--
@@ -581,6 +582,40 @@ example {ProverOut WitOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) �
       (fun _ _ => extractCostBound 3 schedule 1 1) :=
   fri_nonAdaptiveKnowledgeSoundnessWithResources_le domain schedule scheduleFits 1 8 (1 / 8)
     (5 / 16) Set.univ D
+
+/-- The total of a vector of instruction counts, over all nine kinds. -/
+private def totalCost : ArithmeticCost →+ ℕ where
+  toFun cost := ∑ kind, cost kind
+  map_zero' := by simp
+  map_add' _ _ := Finset.sum_add_distrib
+
+private theorem totalCost_monotone : Monotone totalCost := fun a b h =>
+  show ∑ kind, a kind ≤ ∑ kind, b kind from Finset.sum_le_sum fun kind _ => h kind
+
+/-- Every arithmetic instruction has total price one. The total of a charge is therefore the number
+of arithmetic instructions, and a new instruction with price `0` would fail this check. -/
+example {F : Type} (op : ArithmeticOp F) : totalCost (arithmeticCost op) = 1 := by
+  change (∑ kind : ArithmeticCostKind, if kind = op.costKind then 1 else 0) = 1
+  simp
+
+/-- Change of cost model: the same extractor and error, with the sum of the prices over all nine
+kinds bounded by the total of `extractCostBound`. -/
+example {ProverOut WitOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (WitOut := WitOut) (OracleVerifier.Output (FinalStatement (ZMod 17) 1)
+        (historySlot (ZMod 17) 1).bundle) Unit) :
+    OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources
+      (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8))
+      (.ofStateless ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 8)⟩)
+      {z | proximityRelation domain schedule 1 (5 / 16) z.1 z.2} Set.univ D
+      (friStraightLineExtractor domain schedule scheduleFits 1 8 (1 / 8) (5 / 16))
+      (∑ j, (foldingError (ω := domain) schedule 1 (1 / 8) j : ℝ≥0∞) +
+        ENNReal.ofReal (1 - min (1 / 8 : ℝ) (5 / 16)) ^ 8)
+      (fun stmt tr => (friStraightLineProgram domain schedule scheduleFits 1 8 (1 / 8) (5 / 16)
+        stmt tr).mapCost totalCost)
+      (fun _ _ => ∑ kind, extractCostBound 3 schedule 1 1 kind) :=
+  (fri_nonAdaptiveKnowledgeSoundnessWithResources_le domain schedule scheduleFits 1 8 (1 / 8)
+    (5 / 16) Set.univ D).mapCost totalCost totalCost_monotone
 
 open PFunctor FreeM in
 /-- **An error below one.** With `θ = 1 / 8`, `δ = 5 / 16` and `l = 8` queries, the errors
