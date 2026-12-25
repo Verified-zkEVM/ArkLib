@@ -47,12 +47,16 @@ Two forms of one implication derive plain (not round-by-round) knowledge soundne
 round-by-round theorems. A test applies `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`
 to two rounds of Sum-check. `Spartan.spartan_nonAdaptiveKnowledgeSoundness` applies
 `OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`, the form with a
-named extractor, to the whole protocol. What remains open: no protocol under `ArkLib/ProofSystem/`
-instantiates the state-restoration certificates, and no protocol other than FRI
-(`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`) proves measured straight-line knowledge
-soundness. There is no interaction-layer rewinding extractor. The state-restoration and
-Fiat–Shamir knowledge theorems have measured forms ([below](#interaction-layer-security)), which no
-protocol instantiates yet. The interaction-layer state-restoration game adds no salt of its own,
+named extractor, to the whole protocol. WHIR (`Whir.whir_srKnowledgeSoundnessWith`) and Spartan
+(`Spartan.spartan_srKnowledgeSoundnessWith`) instantiate the state-restoration certificates, each
+with a Fiat–Shamir form. FRI (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`) and WHIR
+(`Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources`) prove measured straight-line knowledge
+soundness. What remains open: there is no interaction-layer rewinding extractor. The
+state-restoration and Fiat–Shamir knowledge theorems have measured forms
+([below](#interaction-layer-security)), which WHIR instantiates
+(`Whir.whir_srKnowledgeSoundnessWithResources`,
+`Whir.whir_fiatShamir_knowledgeSoundnessWithResources`). The interaction-layer state-restoration
+game adds no salt of its own,
 and the former game with a separate prover-chosen salt field per round has no dedicated theorem
 now (see
 [below](#interaction-layer-security)).
@@ -497,7 +501,12 @@ of the oracle statement (`hrel`). Every keyed challenge query must count toward 
 world and the cache of the keyed challenge oracle, and the theorem builds that cache itself.
 `ArkLibTest/Interactive/Choreo/FiatShamir.lean` applies both corollaries to a toy `protocol`
 block, and the Fiat–Shamir corollary to two rounds of Sum-check over `ZMod 17`, with error
-`1 / 17` at each challenge. No protocol under `ArkLib/ProofSystem/` applies them yet.
+`1 / 17` at each challenge. No protocol under `ArkLib/ProofSystem/` applies these two
+corollaries. WHIR and Spartan apply the forms with a named extractor,
+`Choreo.toPlain_srKnowledgeSoundnessWith` and `Choreo.toPlain_fiatShamir_knowledgeSoundnessWith`
+(`ArkLib/Interactive/Choreo/MeasuredFiatShamir.lean`), in `Whir.whir_srKnowledgeSoundnessWith`,
+`Whir.whir_fiatShamir_knowledgeSoundnessWith`, `Spartan.spartan_srKnowledgeSoundnessWith` and
+`Spartan.spartan_fiatShamir_knowledgeSoundnessWith`.
 `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`
 (`ArkLib/Interactive/Choreo/Extraction.lean`) turns the same round-by-round statement into
 non-adaptive straight-line knowledge soundness of the oracle verifier itself, with every challenge
@@ -514,13 +523,15 @@ through state restoration (`Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowled
 `ArkLib/Interactive/FiatShamir/KnowledgeSoundness.lean`). Record
 [D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes the
 rewinding design. The former state-restoration game with a separate prover-chosen salt field per
-round has no dedicated theorem now. The measured state-restoration form
-(`Verifier.srKnowledgeSoundnessWithResources`) has no protocol instance yet. No protocol under
-`ArkLib/ProofSystem/` instantiates the state-restoration certificates yet, and FRI
-(`Fri.friMeasuredKnowledgeStateFunction`) is the only protocol with measured extraction
+round has no dedicated theorem now. WHIR instantiates the measured state-restoration form
+(`Verifier.srKnowledgeSoundnessWithResources`) in `Whir.whir_srKnowledgeSoundnessWithResources`.
+Spartan instantiates the state-restoration certificates without the measured form
+(`Spartan.spartan_srKnowledgeSoundnessWith`). FRI (`Fri.friMeasuredKnowledgeStateFunction`) and
+WHIR (`Whir.whirMeasuredKnowledgeStateFunction`) are the protocols with measured extraction
 stages; the other clients are the acceptance examples. FRI has an end-to-end measured
-straight-line theorem (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`). The Choreo
-state-restoration theorem has no measured form yet. Probability bounds use small moves
+straight-line theorem (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`).
+`Choreo.toPlain_srKnowledgeSoundnessWithResources` is the measured form of the Choreo
+state-restoration theorem. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 `Security/RoundByRound/Prefix.lean` records. The [design roadmap](05-roadmap.md) lists this work.
 

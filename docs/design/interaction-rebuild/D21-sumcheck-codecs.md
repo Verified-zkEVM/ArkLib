@@ -76,12 +76,12 @@ The consumers inside ArkLib are these.
   runs `(residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m` and
   `(batchedSummand R pp).sumcheck ![0, 1] pp.ℓ_n`. Its proofs unfold `sumcheckProtocolSpec R (2 + 1)`
   and use the loop's read-back theorems. Its error is `(4ℓ_m + 2ℓ_n + 1) / |R|`.
-  `Spartan.sum_spartanError_le` (`Spartan/Security.lean:184-186`) bounds the errors along
+  `Spartan.sum_spartanError_le` (`Spartan/Security.lean:191-193`) bounds the errors along
   every path by this value, and `Spartan.spartan_nonAdaptiveSoundness`
-  (`Spartan/Security.lean:339-343`) states soundness with it. Both write the bound out.
+  (`Spartan/Security.lean:428-432`) states soundness with it. Both write the bound out.
   `Spartan.totalError` (`ArkLib/ProofSystem/Spartan/Error.lean:21`) defines the same value in
   `ℝ≥0`, and the two agree after coercion: the proof of `sum_spartanError_le` rewrites the bound
-  as `Spartan.totalError` (`Spartan/Security.lean:176-177`). The legacy Spartan, which also
+  as `Spartan.totalError` (`Spartan/Security.lean:183-184`). The legacy Spartan, which also
   used it, was deleted in #1775.
 - **The zero-check** (`zeroCheck`, `Checked.lean:318`) draws an eq point, runs the loop over
   `eqWeighted`, and checks the final claim. Its error is `n / |R| + n (degG + 1) / |R|`.
@@ -867,7 +867,7 @@ transcript and statements:
   for `eqFactored`.
 - The error ledger becomes `ℓ_m + 2ℓ_m + 1 + 2ℓ_n`, that is `(3ℓ_m + 2ℓ_n + 1) / |R|` (derived,
   section 11). PR 3b either gives it its own expression or changes `Spartan.totalError`, whose
-  only user is now the error proof of the Spartan script (`Spartan/Security.lean:176-177`).
+  only user is now the error proof of the Spartan script (`Spartan/Security.lean:183-184`).
 
 ### 6.3 Binding order (PR 4)
 
