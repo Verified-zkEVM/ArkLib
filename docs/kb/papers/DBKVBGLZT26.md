@@ -12,6 +12,9 @@ related_modules:
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean
+  - ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean
+  - ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean
+  - ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean
   - ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean
@@ -42,6 +45,31 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   below every prefix form a star of that block. `BlockCWSSStructure` gives every challenge round a
   layout, with the tree shape `BlockCWSSStructure.toShape`, the leaf count `treeSize` and the
   error sum `knowledgeError`.
+- **Lemma 7.3 and Theorem 7.4 (quotient-free checking).** The
+  [residue kernel](../../../ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean)
+  reduces each shifted multiplier before evaluation. Equation (118) accounts for
+  the wrap sign. The Lean proofs use dimensions `d = 2^α`. The kernel identity and
+  recurrence hold in any commutative ring with a ring homomorphism from the coefficient
+  field. With the quotient of the actual matrix product, the lifted defect
+  equals the reduced residual at every point, even for a false target. The
+  [soundness theorem](../../../ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean)
+  bounds the probability that all residuals vanish at a shared point. With a nonzero
+  residual and dimensions at most `D`, at most `D - 1` points pass. For nonempty `S`,
+  `uniform_error_le` bounds the passing fraction by `(D - 1) / |S|`. For empty `S`,
+  both sides are zero in Lean. The sampling theorem `pr_vanishes_le` requires a
+  sampleable set. For a uniform field point and `s` independent batching coordinates,
+  `pr_batch_eq_zero_le_of_mixed` gives `(D - 1 + s) / |F|` as in (122). Here `F` is
+  the challenge field. The caller supplies the reduced rows, a common coefficient
+  embedding and the slot map. Other slots may hold scalar residuals or padding.
+  The executable `batchValue` agrees with the equality weights in `BatchingRule.eqFold`.
+  Constructing the witness layout in (121) and proving the fused sum-check remain open.
+- **Lemma C.1 (residue kernel recurrence).**
+  [`kernelTable`](../../../ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean)
+  evaluates the multiplier by Horner's method, then computes each successive weight
+  from the previous weight and one coefficient. For degree `d = 2^α` the scan produces
+  all `d` weights in order. Equations (262) and (263) require no division, so the
+  table also works at zero and at roots of the modulus. The proofs identify the
+  entries with the reduced shifts in Lemma 7.3. They do not count field operations.
 - **Lemma 10.13 (interpolation on a nested tree).** `MvPolynomial.NestedEvaluationTree` has an
   arity per level, and `Rewinding.VecTree.toNested` and `Rewinding.VecTree.eq_zero_of_vanishes`
   read the challenge tree of a VCVio rewinding finder as such a tree and give its zero test.
