@@ -180,11 +180,11 @@ view of its set of positions. This is the condition on the two viewing distribut
 form of Definition 3.21, with error 0. The simulator of that condition encodes the zero message with
 a uniform seed and reads the queried positions.
 
-**What Definition 3.21 asks in addition.** The definition also asks for an encoder that is
-injective with the code as its image, for an inverse that runs in polynomial time, and for a
-simulator that runs in polynomial time. `QueryHiding` gives none of the three. Injectivity on the
-support-bounded rows holds when `n ≤ |ι|` (5.2, item 1). This record states no running times, as
-D23 owns cost classes.
+**What Definition 3.21 asks in addition.** The definition also asks for an encoder that is injective
+with the code as its image, for an inverse that runs in polynomial time, and for a simulator that
+runs in polynomial time. `QueryHiding` gives none of the three. For `monomial`, the encoder is
+injective on the support-bounded rows when `n ≤ |ι|` (5.2, item 1). This record states no running
+times, as D23 owns cost classes.
 
 The Reed–Solomon instance is
 `Whir.ProductEncoding.monomial_queryHiding dom c s t`: the `monomial` encoding hides `t` queries
@@ -241,14 +241,14 @@ j₁)`. After `k` folds the weight on the mask lane is `(1, γ₁ + ⋯ + γ_k)`
 1, that describes the folded mask in terms of `σ` is not needed in this reading.
 
 **Masking degree.** The record fixes masking degree 3. At a higher degree the mask polynomial has
-factors `X₁ ^ e + ⋯ + X_k ^ e` with `e ≥ 2`. On Boolean inputs `X ^ e = X` for `e ≥ 1`, so the
-table of every such factor is the table of `bitSum`, and the sum over the cube stays linear in the
-mask table (`powSum_table`, intended). The polynomial differs off the cube: over `ZMod 17`, at the
-point `2`, the factor `X ^ 2` is `4` and the multilinear extension of its table is `2`
+factors `X₁ ^ e + ⋯ + X_k ^ e` with `e ≥ 2`. On Boolean inputs `X ^ e = X` for `e ≥ 1`, so the table
+of every such factor is the table of `bitSum`, and the sum over the cube stays linear in the mask
+table (`powSum_table`, intended). The polynomial differs off the cube: over `ZMod 17`, at the point
+`2`, the factor `X ^ 2` is `4` and the multilinear extension of its table is `2`
 (`powSum_ne_tableEval`, intended). A Sum-check round evaluates its polynomial off the cube. At
-degree 3 the weight and the mask coordinates are multilinear, so the unchanged round of
-`foldRound scalar` sends the round polynomials of `U^σ`. Above degree 3 it does not, and the
-round needs polynomials of the masking degree.
+degree 3 the weight and the mask coordinates are multilinear, so the unchanged round of `foldRound
+scalar` sends the round polynomials of `U^σ`. Above degree 3 it does not, and the round needs
+polynomials of every degree below the masking degree.
 
 **The mask table is computed from `σ`.** The honest prover does not draw one mask per row. It
 draws `σ = (σ₀, …, σ_k)` with two coordinates each, and sets the mask of row `u` from the
@@ -515,26 +515,27 @@ into the view. This record requires a *direct output map* of every reduction of 
 - The reads of the decision stay in the decision.
 
 The map that `Choreo.oracleVerifier` compiles is not direct for a level. `Choreo.Public.outputMap`
-(`Interactive/Choreo/Public.lean`) runs the query program of every `verifierRun` step again
-before it answers (`OracleMap.bind`). The notation guide (`Choreo/Notation.lean`, implementation
-notes) states which lines become such a step: every `run` line before the last one. The table
-gives the queries of the test level of `ArkLibTest/ProofSystem/Whir/Protocol.lean` on an honest
-run, by source. "old" is a query to the input word and "message" a query to a word of the prover.
+(`Interactive/Choreo/Public.lean`) runs the query program of every `verifierRun` step again before
+it answers (`OracleMap.bind`). The notation guide (`Choreo/Notation.lean`, implementation notes)
+states which lines become such a step: every `run` line that is not the last line of its block, and
+every query or check before a later move. The table gives the queries of the test level of
+`ArkLibTest/ProofSystem/Whir/Protocol.lean` on an honest run, by source. "old" is a query to the
+input word and "message" a query to a word of the prover.
 
 | Verifier | Decision | One output query |
 |---|---|---|
 | `levelStep` | old, old, old | old, old, old, message |
 | `levelStepDeferredRead` | old, old, old | old, old, old, message |
-| Reads and combination in one script on the last `run` line | old, old, old | message |
+| Reads and combination in one script on a `run` line that ends the block | old, old, old | message |
 | Two such levels under `Choreo.bind` | old ×3, message ×3 | old, old, old, message |
 | `levelStep` with the output map replaced | old, old, old | message |
 | Two levels with replaced maps under `OracleVerifier.append` | old ×3, message ×3 | message |
 
-With the compiled map, each later query to the new word costs `tᵢ` more reads of the old word,
-which exceeds the `tᵢ` reads of Construction 9.9. A script with all reads on its last `run` line
-has a direct map by itself. `Choreo.bind` with a next script turns its decision into a
-`verifierRun` step, and the reads return (fourth row). The decision of this record is therefore
-that the code switch carries its own output map.
+With the compiled map, each later query to the new word costs `tᵢ` more reads of the old word, which
+exceeds the `tᵢ` reads of Construction 9.9. A script that ends in a `run` line, with all reads in
+the script of that line, has a direct map by itself. `Choreo.bind` with a next script turns its
+decision into a `verifierRun` step, and the reads return (fourth row). The decision of this record
+is therefore that the code switch carries its own output map.
 
 ```lean
 -- intended, not existing
@@ -586,9 +587,9 @@ its randomness:
 4. The verifier draws positions, checks `⟪W, f*⟫ = μ̃ + γ · μ`, and checks that the encoding of
    `(f*, ρ*)` equals `v(x) + γ · u(x)` at each position `x`.
 
-The construction takes a word without row bits. The final step therefore runs after a folding
-loop, on the statement of the loop: the word `u` of step 1 is the virtual fold of the last
-committed word. This is the point where `closeStage` (`Protocol/Close.lean`) runs `closeMessage`.
+The construction takes a word without row bits. The final step therefore runs after a folding loop,
+on the statement of the loop: the word `u` is the virtual fold of the last committed word. This is
+the point where `closeStage` (`Protocol/Close.lean`) runs `closeMessage`.
 
 Step 2 is not `batchSeed`. That stage combines claims about one word. Here `γ` combines two
 words, as batched FRI does. The combination is an `OracleMap`, built from two maps.
@@ -648,7 +649,8 @@ direct output map of `zkSwitch` after `suffixRoute` as its output map. Levels, a
 and the close, compose in the same way. The types fit: `maskedFold` ends in `FoldStmt R c` with the
 old word and the folded message, which is the input of `zkSwitch`, and `zkSwitch` ends in a claim on
 the new message with the new word, which is the input of the next `maskedFold`. The last word has no
-row bits, so the close starts from its claim `cl` with an empty history, `⟨cl, []⟩`.
+row bits, so the close starts from its claim `cl` with an empty history, `⟨cl, []⟩`, after a cast of
+the claim and the message along `0 + c = c`.
 
 The script that runs `maskedFold` and `zkSwitch` under `Choreo.bind` is `zkLevel` (intended). It has
 the same moves, and its compiled output map is not direct (4.2). An instance that is given as a
@@ -719,9 +721,9 @@ inputs are the image of the coins under blind claims. For each statement and bod
 claim, every coin is valid, and the fresh law draws the coins uniformly.
 
 The exact support relation is strictly larger than the fresh inputs when `k ≥ 2` and the level has a
-mask lane (3.3; `exists_support_not_message`, intended). So "uniform over the valid randomness"
-(Definition 4.2) means uniform over the coins. It does not mean uniform over the mask and seed lanes
-of the support-bounded messages, which would give another law of the mask column.
+mask lane (3.3; `exists_support_not_message`, intended). So the uniform law on `R[x, m]` (Definition
+4.2) means the uniform law on the coins. It is not the uniform law on the mask and seed lanes of the
+support-bounded messages, which would give another law of the mask column.
 
 The boundaries are caller to fold, fold to code switch, code switch to fold, code switch to close,
 and fold to close, each with the `n`, `δ` and claim of its level. The coins differ by boundary. At
@@ -729,14 +731,15 @@ the input of a masked fold they are `σ` and the row seeds. At the output of the
 committed and the folded mask is part of the message. At the output of the code switch they are the
 new seeds, with the new `σ` at a masked level, and the pad is auxiliary message (3.4).
 
-This record takes `C_n` at every boundary. Two reductions compose when the input relation of
-the second is contained in the output relation of the first. If the fold rounds were proved for
-the code of all `2 ^ c` coefficients, the code switch would have to deliver that larger relation.
-Its candidates could then differ on the new unused lane, which no out-of-domain weight sees, and
-every error would be that of a code of rate up to `2n / |ι|`. With `C_n` throughout, the fold
-rounds use D22's properties at `d = n - 1` (3.1), and the close needs the support check of 4.3.
-Stages proved apart from each other also need two monotonicity lemmas: a reduction stays sound
-when its input relation grows or its output relation shrinks.
+This record takes `C_n` at every boundary. For knowledge soundness, two reductions compose when the
+input relation of the second is contained in the output relation of the first. For completeness the
+inclusion is the other way. If the fold rounds were proved for the code of all `2 ^ c` coefficients,
+the code switch would have to deliver that larger relation. Its candidates could then differ on the
+new unused lane, which no out-of-domain weight sees, and every error would be that of a code of rate
+up to `2n / |ι|`. With `C_n` throughout, the fold rounds use D22's properties at `d = n - 1` (3.1),
+and the close needs the support check of 4.3. Stages proved apart from each other also need two
+monotonicity lemmas: a reduction stays sound when its input relation grows or its output relation
+shrinks.
 
 ### 5.2 Changes to the invariant
 
@@ -752,9 +755,9 @@ when its input relation grows or its output relation shrinks.
    running, with evasion bound 1, and its lemma has error `Λ · 1 / |F|`, where `Λ` is the list size
    of the interleaved code. This is the first error term of Theorem 6.3.
 3. **Out-of-domain samples separate projections, and the position bound uses one old row.** After
-   the sample, and outside its collision event, the surviving candidates agree on the payload,
-   auxiliary and pad lanes. They may differ on the new mask and seed lanes (Lemma 9.1 and Lemma
-   2.13). So the invariant after the sample is "one projection", not "one candidate". Four
+   the sample, and outside its collision event, the surviving candidates agree on the payload and
+   auxiliary lanes, the pad included. They may differ on the new mask and seed lanes (Lemma 9.1 and
+   Lemma 2.13). So the invariant after the sample is "one projection", not "one candidate". Four
    statements carry it.
 
    - The collision bound is relative to a projection `π`. With `π = id` it is D22's
@@ -834,12 +837,12 @@ plain reductions, and its simulator receives the whole input statement. `OracleV
 statement is the input statement paired with the input oracle data, and its transcript carries
 every oracle message in full.
 
-The plain notion through `toPlain` therefore gives the input word to the simulator. It says
-nothing about hiding that word. The exact support relation of a hiding level (5.1) shows this.
-Its encoder is injective on the support (5.2), so the statement and the word determine the
-witness. `Reduction.hvzk_of_uniqueWitness` then gives error 0, whatever the protocol sends. The
-same bound holds for a prover that sends its witness in the clear, so it carries no information
-about the protocol.
+The plain notion through `toPlain` therefore gives the input word to the simulator. It says nothing
+about hiding that word. The exact support relation of a hiding level (5.1) shows this. For
+`monomial` with `n ≤ |ι|`, its encoder is injective on the support (5.2), so the statement and the
+word determine the witness. `Reduction.hvzk_of_uniqueWitness` then gives error 0, whatever the
+protocol sends. The same bound holds for a prover that sends its witness in the clear, so it carries
+no information about the protocol.
 
 A second gap is specific to reductions. [CFW26], Section 2.3, gives two reductions that are each
 zero knowledge for the view of their own verifier, while their composition reveals the witness.
@@ -949,8 +952,10 @@ structure ValidFor (S : OracleSimulator protocol StmtIn inputOracles StmtOut out
 
 - **Distance.** `honestViewOn` draws the oracle data and the witness from the law and runs the
   honest experiment of 6.2. `simulatedOn` draws from the same law and answers the simulator's
-  queries from the data. The honest view is tagged `some`, so a failing simulator is charged for
-  the failure, as for `hvzk`.
+  queries from the data. For a law that is not a point law the two sides draw the data
+  independently. The condition compares the laws of the views, not the views together with the data.
+  The honest view is tagged `some`, so a failing simulator is charged for the failure, as for
+  `hvzk`.
 - **Budget.** `IsQueryBoundP` bounds the queries to the input oracles on every path of the
   program, and so on every run, the failing ones included. The bound cannot be limited to the
   successful runs. The composition runs a simulator as a distinguisher of the prefix (6.6). The
@@ -1029,12 +1034,13 @@ Sections 3.3 and 5.1 give the message and the coins of a hiding level at the inp
 and at the output of a code switch.
 
 A reduction has *fresh output* for `Φ` when two conditions hold (Definition 4.5). First, its output
-oracles are oracle messages of its prover. This is the predicate `SentOutput`: on accepted data, a
-query to an output oracle makes exactly one query, to an oracle message, and the logged entry is
-determined by the prefix view, the query and its answer. The prefix view is needed. The entry of a
-suffix can depend on its input statement, which the prefix decision computes from the data. Second,
-a fresh draw of the output coins leaves the joint law of five components of the accepted prefix
-unchanged: transcript, decision log, output statement, output message and output coins.
+oracles are oracle messages of its prover. The predicate `SentOutput` states this through queries,
+so it says nothing about output data that no query reveals: on accepted data, a query to an output
+oracle makes exactly one query, to an oracle message, and the logged entry is determined by the
+prefix view, the query and its answer. The prefix view is needed. The entry of a suffix can depend
+on its input statement, which the prefix decision computes from the data. Second, a fresh draw of
+the output coins leaves the joint law of five components of the accepted prefix unchanged:
+transcript, decision log, output statement, output message and output coins.
 
 ```lean
 -- intended, not existing
@@ -1067,9 +1073,9 @@ The encodings of 3.2 hide a bounded number of positions. So the distinguisher cl
 uniform-query class `D≤t` (Definition 4.9): a distinguisher fixes a number `t' ≤ t` of queries from
 its own randomness, receives the answers at `t'` uniform positions, and computes its output. A
 uniform-query simulator makes its input queries in the same way (Definition 4.10). The uniform-query
-predicate, stated below, bounds the count of a simulator by `b` at every statement and on every run,
-while the budget of 6.3 covers only the statements of `inputs`. So a uniform-query simulator with
-bound `b`, run on a distinguisher, is again a distinguisher in `D≤b` (Claim 4.11).
+predicate, described below, bounds the count of a simulator by `b` at every statement and on every
+run, while the budget of 6.3 covers only the statements of `inputs`. So a uniform-query simulator
+with bound `b`, run on a distinguisher, is again a distinguisher in `D≤b` (Claim 4.11).
 
 Definition 4.9 is stated for one oracle with a finite set of positions. An `OracleBundle` may be a
 sum of oracles with arbitrary query types. The class is therefore a predicate on distinguishers over
@@ -1235,9 +1241,11 @@ The second form of Theorem 4.7 is `hvzkOn_append_of_everyInput`. It replaces `Φ
 then needs no fresh output, and its output oracles may be virtual. This form matters for a level.
 The masked Sum-check has no fresh output, since its output oracle is its input word, which its
 prover does not send (4.1). The code switch is zero knowledge for every input (Lemma 9.10), so the
-two compose (Theorem 9.12). `freshOutput_append` states the third part of Theorem 4.7. It assumes
-the log law and a prefix that is perfectly complete on the input laws, into `relMid`. If every
-suffix has fresh output on `pointInputs relMid`, the composition then has fresh output on `inputs`.
+two compose (Theorem 9.12). `freshOutput_append` states the third part of Theorem 4.7 as two facts
+with separate hypotheses. The log law and `SentOutput` of every suffix give `SentOutput` of the
+composition. A prefix that is perfectly complete on the input laws, into `relMid`, and
+`FreshOutputLaw` of every suffix on `pointInputs relMid` give `FreshOutputLaw` of the composition on
+`inputs`.
 
 The theorems are to be proved once for `append`, and then along stage chains. The target
 statement for the Reed–Solomon instance is perfect zero knowledge on fresh inputs with `t₁`
@@ -1376,7 +1384,7 @@ asymptotic cost claims are not part of the Lean statement.
 |---|---|---|
 | Z1 | This record, `QueryHiding` with the `monomial` instance, the mask weight | `main` |
 | Z2 | Sections 6.2 to 6.5: the two views and their honest experiments, simulators with the three validity conditions, `hvzkOn`, `FreshInputs`, fresh output as a joint law, the uniform-query predicate, the two implications between `hvzkOn` and `hvzk` (6.7), and the two reductions of [CFW26], Section 2.3, as tests | `main` |
-| Z3 | The three theorems of 6.6 on `OracleReduction.append`, for a named composed simulator, and along stage chains, Claim 4.11 and the uniform-query predicate of the composed simulator, and the log law `LogAgrees` beside `OutputCompatibility`. Two tests: a repeated address keeps its order and repetition, and a map with an extra discarded read satisfies `agrees` and fails the log law | Z2 |
+| Z3 | The three theorems of 6.6 on `OracleReduction.append`, the two zero-knowledge theorems for a named composed simulator, and along stage chains, Claim 4.11 and the uniform-query predicate of the composed simulator, and the log law `LogAgrees` beside `OutputCompatibility`. Two tests: a repeated address keeps its order and repetition, and a map with an extra discarded read satisfies `agrees` and fails the log law | Z2 |
 | Z4 | Lane layouts, the mask table of `σ` with its injectivity, the coins and the message of a level, the lane map of 3.4 with its projection, the payload extension through `zeroExtend`, the weight of a read on the new message, the restricted point weight, the private out-of-domain sample with its privacy law (error 0) and its collision bound relative to the body (Lemmas 9.4 and 9.5), the three relations of 5.1 with the two monotonicity lemmas, injectivity and list bounds on the support, the one-projection forms of the position definitions with their bound and the joint node (5.2), query hiding as a statement about distributions, rows and columns | Z1 |
 | Z5 | The masked Sum-check: completeness on the exact support relation, round-by-round knowledge soundness of `maskedFold` on the relaxed relation, with the lemma of the mask batch and the lift, the extractor and the bad event at the support bound (5.2), uniformity of the mask transcript for a uniform `σ` (Lemma 6.2, item 2), zero knowledge on fresh inputs, whose claims are blind to the coins (5.1), with a named uniform-query simulator (`hvzkOnWith`) | Z2, Z4 |
 | Z6 | The zero-knowledge code switch `zkSwitch`, with `commitLane`, `LinearClaim.transport` and `combineOnce`: completeness on the exact support relation and into the fresh inputs of the next level (`hcomplete`, 6.6), the round-by-round lemmas of section 5, the direct output map as an `OutputReplacement` with its agreement proof, the transfer of completeness and soundness to the verifier with that map, a `readCounts`-style test, zero knowledge with a named uniform-query simulator (`hvzkOnWith`), fresh output | Z3, Z4, #1843 item 2 |
@@ -1426,11 +1434,11 @@ Z5, Z4 with Z6 to Z8, and Z9.
 9. **Zero knowledge.** The view has two layers. The prefix view holds the view transcript, the
    decision log and the output statement. The extended view adds the log and the result of a
    distinguisher with access to the output oracles. Logs keep order, repetitions and answers. Inputs
-   are laws built from coins, and fresh output is an equality of joint laws on the accepted prefix
-   view. One simulator serves all input laws and distinguishers, and its query budget holds on every
-   run. Composition has error `ζ₁ stmt (sWise S₂ D) + η₂ D`. It assumes a perfectly complete prefix
-   and the log law for the composed output map. The class of distinguishers is a parameter, and WHIR
-   uses uniform queries.
+   are laws built from coins, and fresh output asks for output oracles that the prover sent and for
+   an equality of joint laws on the accepted prefix view. One simulator serves all input laws and
+   distinguishers, and its query budget holds on every run. Composition has error `ζ₁ stmt (sWise S₂
+   D) + η₂ D`. It assumes a perfectly complete prefix and the log law for the composed output map.
+   The class of distinguishers is a parameter, and WHIR uses uniform queries.
 10. **Scope.** Fields only. The Fiat–Shamir step is separate work, with one shared Merkle oracle
     that no simulator programs (6.7).
 

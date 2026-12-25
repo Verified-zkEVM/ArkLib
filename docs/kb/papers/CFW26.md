@@ -71,9 +71,9 @@ issue is #1753.
   none of the three. `ProductEncoding.enc_injective` and `ProductEncoding.range_enc` give the
   first for all `2 ^ c` coefficients when `2 ^ c ≤ |ι|`. ArkLib does not yet have it for the rows
   below a support bound, and it states no running time.
-- `monomial_queryHiding` takes the seed in any window of `t` coefficients, `s ≤ j < s + t`. Lemma
-  3.29 is the case `s = 0`. For `s > 0` the theorem assumes a domain that avoids `0`, a hypothesis
-  the paper does not need.
+- `monomial_queryHiding` takes the seed in any window of `t` coefficients, `s ≤ j < s + t`. The
+  case `s = 0` is the hiding condition of Lemma 3.29. For `s > 0` the theorem assumes a domain that
+  avoids `0`, a hypothesis the paper does not need.
 - The paper gives an encoding a separate randomness argument. ArkLib keeps one message vector and
   marks coordinates as lanes (design record D24, section 3.1).
 - `maskWeight` covers masking degree 3 with scalars in a commutative ring. Section 10.1 is the case
