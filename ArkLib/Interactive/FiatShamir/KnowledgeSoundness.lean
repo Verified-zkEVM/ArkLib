@@ -72,7 +72,7 @@ theorem FiatShamir.liftComp_logged_verify (V : Verifier ambient protocol StmtIn 
       (do
         let path := ProtocolSpec.narg.pathEquiv proof.path
         let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt path)
-        let z ← simulateQ QueryImpl.verifierWithCoins (V.verify stmt view.1).run.withQueryLog
+        let z ← simulateQ QueryImpl.verifierWithCoins (V.verify stmt view.val).run.withQueryLog
         pure (z.1, verifierLog stmt view z.2)) := by
   let route := QueryImpl.ofLift World (OracleComp (unifSpec + World))
   have left {A : Type} (x : OracleComp ambient A) :

@@ -193,7 +193,7 @@ def viewChallenge (j : Fin n) : (d : Direction) → (hd : pSpec.dir j = d) → d
 
 /-- The challenges in a verifier view. -/
 def viewChallenges (v : ViewTranscript (oracleProtocol pSpec)) : pSpec.Challenges :=
-  fun i => viewChallenge i.1 _ rfl i.2 (viewEquiv pSpec v i.1)
+  fun i => viewChallenge i.val _ rfl i.property (viewEquiv pSpec v i.val)
 
 
 /-! ### Messages on the oracle bundle of a path -/
@@ -205,34 +205,35 @@ def liftRight (a b : OracleBundle) : QueryImpl b.spec (OracleComp (a.sum b).spec
 omit Oₘ in
 /-- A message round `i` at or after a challenge round `j` lies strictly after `j`. -/
 theorem lt_of_challenge {j : Fin n} (hd : pSpec.dir j = .V_to_P) (i : pSpec.MessageIdx)
-    (hi : j.val ≤ i.1.val) : j.val < i.1.val := by
+    (hi : j.val ≤ i.val.val) : j.val < i.val.val := by
   refine Nat.lt_of_le_of_ne hi fun h => ?_
-  have := i.2
-  rw [show i.1 = j from Fin.ext h.symm, hd] at this
+  have := i.property
+  rw [show i.val = j from Fin.ext h.symm, hd] at this
   cases this
 
 /-- Read message `i` at the node of round `j`, or from the rest of the path. -/
 def readMsgNode (j : Fin n) (rest : OracleProtocolSpec)
     (recur : (path' : Path rest) → (oracleMessageBundle rest path').Data → (i : pSpec.MessageIdx) →
-      j.val < i.1.val → pSpec.Message i) :
+      j.val < i.val.val → pSpec.Message i) :
     (d : Direction) → (hd : pSpec.dir j = d) →
     (path' : Path (FreeM.liftBind (oraclePos pSpec j d hd) (fun _ => rest))) →
-    (oracleMessageBundle _ path').Data → (i : pSpec.MessageIdx) → j.val ≤ i.1.val → pSpec.Message i
+    (oracleMessageBundle _ path').Data → (i : pSpec.MessageIdx) → j.val ≤ i.val.val →
+      pSpec.Message i
   | .P_to_V, _, ⟨_, path'⟩, x, i, hi =>
-    if hij : i.1.val = j.val then cast (congrArg pSpec.«Type» (Fin.ext hij).symm) x.1
+    if hij : i.val.val = j.val then cast (congrArg pSpec.«Type» (Fin.ext hij).symm) x.1
     else recur path' x.2 i (by omega)
   | .V_to_P, hd, ⟨_, path'⟩, x, i, hi => recur path' x i (lt_of_challenge hd i hi)
 
 /-- Query message `i` at the node of round `j`, or in the rest of the path. -/
 def queryMsgNode (j : Fin n) (rest : OracleProtocolSpec)
-    (recur : (path' : Path rest) → (i : pSpec.MessageIdx) → j.val < i.1.val →
+    (recur : (path' : Path rest) → (i : pSpec.MessageIdx) → j.val < i.val.val →
       (q : (Oₘ i).Query) → OracleComp (oracleMessageSpec rest path') ((Oₘ i).Response q)) :
     (d : Direction) → (hd : pSpec.dir j = d) →
     (path' : Path (FreeM.liftBind (oraclePos pSpec j d hd) (fun _ => rest))) →
-    (i : pSpec.MessageIdx) → j.val ≤ i.1.val → (q : (Oₘ i).Query) →
+    (i : pSpec.MessageIdx) → j.val ≤ i.val.val → (q : (Oₘ i).Query) →
     OracleComp (oracleMessageSpec _ path') ((Oₘ i).Response q)
   | .P_to_V, hd, ⟨b, path'⟩, i, hi, q =>
-    if hij : i.1.val = j.val then
+    if hij : i.val.val = j.val then
       match i, (Subtype.ext (Fin.ext hij) : i = ⟨j, hd⟩), q with
       | _, rfl, q => liftM ((oracleMessageSpec
           (FreeM.liftBind (oraclePos pSpec j .P_to_V hd) (fun _ => rest)) ⟨b, path'⟩).query
@@ -244,8 +245,8 @@ def queryMsgNode (j : Fin n) (rest : OracleProtocolSpec)
 `readMsgNode` at the node of round `j`. -/
 theorem simulateQ_queryMsgNode_eq (j : Fin n) (rest : OracleProtocolSpec)
     (read : (path' : Path rest) → (oracleMessageBundle rest path').Data → (i : pSpec.MessageIdx) →
-      j.val < i.1.val → pSpec.Message i)
-    (query : (path' : Path rest) → (i : pSpec.MessageIdx) → j.val < i.1.val →
+      j.val < i.val.val → pSpec.Message i)
+    (query : (path' : Path rest) → (i : pSpec.MessageIdx) → j.val < i.val.val →
       (q : (Oₘ i).Query) → OracleComp (oracleMessageSpec rest path') ((Oₘ i).Response q))
     (simulateQ_query_eq : ∀ path' x i hi q, simulateQ ((oracleMessageBundle rest path').answer x)
       (query path' i hi q) = (Oₘ i).answer (read path' x i hi) q) :
@@ -254,7 +255,7 @@ theorem simulateQ_queryMsgNode_eq (j : Fin n) (rest : OracleProtocolSpec)
           (queryMsgNode j rest query d hd path' i hi q) =
         (Oₘ i).answer (readMsgNode j rest read d hd path' x i hi) q
   | .P_to_V, hd, ⟨b, path'⟩, x, i, hi, q => by
-    by_cases hij : i.1.val = j.val
+    by_cases hij : i.val.val = j.val
     · obtain ⟨⟨iv, hiv⟩, i2⟩ := i
       simp only at hij
       subst hij
@@ -268,17 +269,17 @@ theorem simulateQ_queryMsgNode_eq (j : Fin n) (rest : OracleProtocolSpec)
 
 /-- Read message `i` from the oracle data of a path through the tree from round `k`. -/
 def readMsg : (k m : ℕ) → (h : k + m = n) → (path' : Path (oracleSuffix pSpec k m h)) →
-    (oracleMessageBundle _ path').Data → (i : pSpec.MessageIdx) → k ≤ i.1.val → pSpec.Message i
-  | k, 0, h, _, _, i, hi => absurd i.1.isLt (by omega)
+    (oracleMessageBundle _ path').Data → (i : pSpec.MessageIdx) → k ≤ i.val.val → pSpec.Message i
+  | k, 0, h, _, _, i, hi => absurd i.val.isLt (by omega)
   | k, m + 1, h, path', x, i, hi =>
     readMsgNode ⟨k, by omega⟩ (oracleSuffix pSpec (k + 1) m (by omega))
       (fun path' x i hi => readMsg (k + 1) m (by omega) path' x i hi) _ rfl path' x i hi
 
 /-- Query message `i` in the oracle bundle of a path through the tree from round `k`. -/
 def queryMsg : (k m : ℕ) → (h : k + m = n) → (path' : Path (oracleSuffix pSpec k m h)) →
-    (i : pSpec.MessageIdx) → k ≤ i.1.val → (q : (Oₘ i).Query) →
+    (i : pSpec.MessageIdx) → k ≤ i.val.val → (q : (Oₘ i).Query) →
     OracleComp (oracleMessageSpec _ path') ((Oₘ i).Response q)
-  | k, 0, h, _, i, hi, _ => absurd i.1.isLt (by omega)
+  | k, 0, h, _, i, hi, _ => absurd i.val.isLt (by omega)
   | k, m + 1, h, path', i, hi, q =>
     queryMsgNode ⟨k, by omega⟩ (oracleSuffix pSpec (k + 1) m (by omega))
       (fun path' i hi q => queryMsg (k + 1) m (by omega) path' i hi q) _ rfl path' i hi q
@@ -288,11 +289,11 @@ the message that `readMsg` reads. -/
 theorem simulateQ_queryMsg_eq : (k m : ℕ) → (h : k + m = n) → (path' : Path (oracleSuffix pSpec k m
     h))
     →
-    (x : (oracleMessageBundle _ path').Data) → (i : pSpec.MessageIdx) → (hi : k ≤ i.1.val) →
+    (x : (oracleMessageBundle _ path').Data) → (i : pSpec.MessageIdx) → (hi : k ≤ i.val.val) →
     (q : (Oₘ i).Query) →
     simulateQ ((oracleMessageBundle _ path').answer x) (queryMsg k m h path' i hi q) =
       (Oₘ i).answer (readMsg k m h path' x i hi) q
-  | k, 0, h, _, _, i, hi, _ => absurd i.1.isLt (by omega)
+  | k, 0, h, _, _, i, hi, _ => absurd i.val.isLt (by omega)
   | k, m + 1, h, path', x, i, hi, q =>
     simulateQ_queryMsgNode_eq ⟨k, by omega⟩ (oracleSuffix pSpec (k + 1) m (by omega)) _ _
       (fun path' x i hi q => simulateQ_queryMsg_eq (k + 1) m (by omega) path' x i hi q)

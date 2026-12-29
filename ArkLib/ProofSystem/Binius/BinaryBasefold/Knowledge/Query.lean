@@ -230,7 +230,7 @@ theorem prob_closingBadEvent_le (hbasis : ∀ j : Fin d, β j = β' j) (r : Fin 
       simp only [ClosingBadEvent, hs, true_and, A, Finset.mem_filter, Finset.mem_univ]]
     rw [Probability.prob_uniform_pi_mem_finset_eq, closingError,
       ← coe_queryRbrKnowledgeErrorSingleRepetition]
-    refine pow_le_pow_left' ?_ γ
+    refine pow_le_pow_left ?_ γ
     rw [← SampleableType.prEvent_uniformSample]
     exact hone
   · rw [prEvent_congr _ _ (fun _ => False) fun _ => by simp only [ClosingBadEvent, hs, false_and],

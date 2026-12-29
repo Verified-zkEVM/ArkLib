@@ -255,7 +255,7 @@ theorem boundedSolution_card_le_separantChainStageSum
         intro left right heq
         apply Subtype.ext
         exact Subtype.ext
-          (congrArg (fun solution : BoundedSolution (separant current s) D => solution.1) heq)
+          (congrArg (fun solution : BoundedSolution (separant current s) D => solution.val) heq)
       have hnextCard : nextRoots.card = singularRoots.card := by
         change (singularRoots.attach.image nextMap).card = singularRoots.card
         rw [Finset.card_image_of_injective _ hnextInjective, Finset.card_attach]

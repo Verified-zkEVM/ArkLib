@@ -78,7 +78,7 @@ def rateBlocksFromUnits {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [No
       let restUnits := units.drop (SpongeSize.R U)
       let block ←
         if hFull : headUnits.length = SpongeSize.R U then
-          pure <| Vector.ofFn fun j => headUnits.get ⟨j.1, by rw [hFull]; exact j.2⟩
+          pure <| Vector.ofFn fun j => headUnits.get ⟨j.val, by rw [hFull]; exact j.isLt⟩
         else do
           let padLen := SpongeSize.R U - headUnits.length
           let _ : SampleableType U := FinEnum.SampleableType U
@@ -88,7 +88,7 @@ def rateBlocksFromUnits {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [No
             List.length_take_le (SpongeSize.R U) units
           have hLen : blockList.length = SpongeSize.R U := by
             simp [blockList, padLen, Nat.add_sub_of_le hTake]
-          pure <| Vector.ofFn fun j => blockList.get ⟨j.1, by rw [hLen]; exact j.2⟩
+          pure <| Vector.ofFn fun j => blockList.get ⟨j.val, by rw [hLen]; exact j.isLt⟩
       let ⟨tail, hTail⟩ ← rateBlocksFromUnits m restUnits
       pure ⟨block :: tail, by simp [hTail]⟩
 

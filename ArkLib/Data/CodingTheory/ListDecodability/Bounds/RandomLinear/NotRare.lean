@@ -91,7 +91,7 @@ theorem block_entropy_lower {I F : Type} [Fintype I] [DecidableEq I] [Field F] [
       intro ω
       funext r
       have hr : (r : I) ∈ S := by
-        obtain ⟨hrT, hr0⟩ := Finset.mem_filter.1 r.2
+        obtain ⟨hrT, hr0⟩ := Finset.mem_filter.1 r.property
         exact Finset.mem_union_left _ (Finset.mem_filter.2 ⟨hT hrT, not_not.1 hr0⟩)
       simp only [Y₁, φ, Z, hr, ite_true]
       exact congrArg _ (Finset.sum_congr rfl fun a' ha' => by simp [hαS a' ha'])
@@ -113,7 +113,7 @@ theorem block_entropy_lower {I F : Type} [Fintype I] [DecidableEq I] [Field F] [
       · intro x y h
         funext r
         simp only [Vv]
-        rw [h r (Set.mem_insert_of_mem _ r.2), h a (Set.mem_insert _ _)]
+        rw [h r (Set.mem_insert_of_mem _ r.property), h a (Set.mem_insert _ _)]
       · intro x y h
         funext i
         simp only [Z]
@@ -122,10 +122,10 @@ theorem block_entropy_lower {I F : Type} [Fintype I] [DecidableEq I] [Field F] [
         · rfl
     have hpeel := entQ_peel hμ hq1 Y₁ Vv Z φ ψ hY hind
     let f : (T → F) → (T' → F) × (J → F) := fun y =>
-      (fun r => y ⟨r.1, hT'T r.2⟩, fun r => y ⟨r.1, hJT r.2⟩)
+      (fun r => y ⟨r.val, hT'T r.property⟩, fun r => y ⟨r.val, hJT r.property⟩)
     let g : (T' → F) × (J → F) → (T → F) := fun x r =>
-      if h : W r a ≠ 0 then x.2 ⟨r.1, Finset.mem_filter.2 ⟨r.2, h⟩⟩
-      else x.1 ⟨r.1, Finset.mem_filter.2 ⟨r.2, h⟩⟩
+      if h : W r a ≠ 0 then x.2 ⟨r.val, Finset.mem_filter.2 ⟨r.property, h⟩⟩
+      else x.1 ⟨r.val, Finset.mem_filter.2 ⟨r.property, h⟩⟩
     have hfg := entQ_eq_of_inverse hμ hq1
       (fun ω (r : T) => ω r + ∑ a' ∈ insert a αs, W r a' * ω a') f g (by
         intro ω
@@ -136,7 +136,7 @@ theorem block_entropy_lower {I F : Type} [Fintype I] [DecidableEq I] [Field F] [
       funext ω
       refine Prod.ext ?_ ?_
       · funext r
-        have h0 : W r a = 0 := not_not.1 (Finset.mem_filter.1 r.2).2
+        have h0 : W r a = 0 := not_not.1 (Finset.mem_filter.1 r.property).2
         simp [f, Y₁, Finset.sum_insert haαs, h0]
       · funext r
         have hs : ∑ x ∈ αs, W r x * (if x ∈ S then ω x else 0) = ∑ x ∈ αs, W r x * ω x :=
@@ -250,7 +250,7 @@ theorem entQ_badLaw_mulVec_lower (q : ℕ) (hq : 2 ≤ q) (p : ℝ) (hp0 : 0 < p
   have hfg := entQ_eq_of_inverse hμ hq1 Y f g (by
     intro ω
     funext v
-    obtain ⟨r, -, hr⟩ := Finset.mem_image.1 v.2
+    obtain ⟨r, -, hr⟩ := Finset.mem_image.1 v.property
     have h : ∃ r', e r' = (v : Option (Fin L)) := ⟨r, hr⟩
     simp only [g, f]
     split_ifs

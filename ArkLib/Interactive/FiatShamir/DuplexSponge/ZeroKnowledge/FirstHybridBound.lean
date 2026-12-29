@@ -69,17 +69,17 @@ private theorem uniformSalt_prefix_guess_le (δ k budget : Nat) (hk : k ≤ δ)
   classical
   let E := {salt : Vector U δ // salt.toList.take k ∈ guesses}
   let f : E → (↑guesses × Vector U (δ - k)) :=
-    fun salt => (⟨salt.1.toList.take k, salt.2⟩, salt.1.drop k)
+    fun salt => (⟨salt.val.toList.take k, salt.property⟩, salt.val.drop k)
   have hf : Function.Injective f := by
     intro a b hab
-    have hp : a.1.toList.take k = b.1.toList.take k :=
+    have hp : a.val.toList.take k = b.val.toList.take k :=
       congrArg (fun z => z.1.val) hab
-    have hd : a.1.toList.drop k = b.1.toList.drop k := by
+    have hd : a.val.toList.drop k = b.val.toList.drop k := by
       have hh := congrArg (fun z => z.2.toList) hab
       simpa only [f, Vector.toList_drop] using hh
     apply Subtype.ext
     apply Vector.toList_inj.mp
-    rw [← List.take_append_drop k a.1.toList, ← List.take_append_drop k b.1.toList,
+    rw [← List.take_append_drop k a.val.toList, ← List.take_append_drop k b.val.toList,
       hp, hd]
   have hcard : Fintype.card E ≤ budget * Fintype.card U ^ (δ - k) := by
     have hh := Fintype.card_le_of_injective f hf
@@ -161,7 +161,7 @@ theorem prEvent_bind_le_of_outputs {α β : Type} (mx : ProbComp α) (g : α →
 private theorem isQueryBoundP_map_query {κ β : Type} {spec : OracleSpec κ} {p : κ → Prop}
     [DecidablePred p] {t : κ} {n : ℕ} (f : spec.Range t → β) (h : p t → 0 < n) :
     (f <$> (liftM (spec.query t) : OracleComp spec _)).IsQueryBoundP p n :=
-  (isQueryBound_map_iff _ _ _ _ _).mpr ((isQueryBoundP_query_iff p t n).mpr h)
+  (isQueryBoundP_map_iff (p := p) _ _ _).mpr ((isQueryBoundP_query_iff p t n).mpr h)
 
 /-- A mapped single call satisfies a call predicate that its call satisfies. -/
 private theorem allQueriesSatisfy_map_query {κ β : Type} {spec : OracleSpec κ} {P : κ → Prop}
@@ -214,7 +214,7 @@ private theorem good_of_programmed_nil {S : Type} (h : CapacityMonitor.History S
     (hp : h.programmed = []) : KilledMass.Good (EagerTable.tables h) := by
   refine ⟨?_, ⟨?_, ?_, ?_, ?_⟩⟩
   · obtain ⟨p⟩ := h.compatible
-    exact ⟨⟨p.1, fun e he => p.2 e (by simpa [EagerTable.tables] using he)⟩⟩
+    exact ⟨⟨p.val, fun e he => p.property e (by simpa [EagerTable.tables] using he)⟩⟩
   · simp [EagerTable.tables, hp]
   · simp [EagerTable.tables, hp]
   · intro edge he

@@ -331,7 +331,7 @@ info: 'Interactive.KnowledgeStateFunction.plainBadEvents_bounded' depends on axi
 
 /--
 info: 'Interactive.KnowledgeStateFunction.extractAlong_ofBadEvents' depends on axioms:
-[propext]
+[propext, Classical.choice]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Interactive.KnowledgeStateFunction.extractAlong_ofBadEvents
@@ -456,7 +456,7 @@ info: 'Interactive.srError_le_uniform' depends on axioms:
 
 /--
 info: 'Interactive.Choreo.badEventsKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Interactive.Choreo.badEventsKnowledgeStateFunction_extractAlong

@@ -688,7 +688,7 @@ lemma coeff_sum_monomial {m : ℕ} (a : Fin m → Polynomial F) (k : ℕ) :
       simp only [Polynomial.coeff_monomial_apply]
       rw [ite_eq_right]
       intro h
-      exact ht (Fin.ext h)
+      exact ht (Fin.ext h.symm)
     rw [Finset.sum_eq_single (⟨k, hk⟩ : Fin m) hsingle (by simp), dite_eq_left hk]
     simp
   · rw [dite_eq_right hk]

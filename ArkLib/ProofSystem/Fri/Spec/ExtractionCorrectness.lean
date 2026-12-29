@@ -229,7 +229,7 @@ private theorem interpolateSelection_eq_some (hs : (∑ j, (s j).val) ≤ n)
     (state : Selection s o (foldingDegree s d 0))
     (hvalid : state.Valid s o (acceptedList s o α hs (List.finRange (2 ^ n)))) :
     ∃ p, (profile s o α (interpolateSelection s d o α state)).1 = some p ∧
-      ∀ z ∈ acceptingQueries s hs o α, p.1.eval (ω z) = initialWord s o z := by
+      ∀ z ∈ acceptingQueries s hs o α, p.val.eval (ω z) = initialWord s o z := by
   let p := CPolynomial.CLagrange.interpolate Finset.univ
     (fun j : Fin (foldingDegree s d 0) ↦ state.nodes[j.val]?.getD 0)
     (fun j : Fin (foldingDegree s d 0) ↦ state.values[j.val]?.getD 0)
@@ -265,7 +265,7 @@ theorem extractHistory_eq_some_of_safeHistory (hs : (∑ j, (s j).val) ≤ n)
     (hlarge : (2 ^ n : ℝ) * (1 - θ) ≤ (acceptingQueries s hs o α).card)
     (hcard : 2 ^ (∑ j, (s j).val) * d.val ≤ (acceptingQueries s hs o α).card) :
     ∃ p, extractHistory s d hs o α = some p ∧
-      ∀ z ∈ acceptingQueries s hs o α, p.1.eval (ω z) = initialWord s o z := by
+      ∀ z ∈ acceptingQueries s hs o α, p.val.eval (ω z) = initialWord s o z := by
   obtain ⟨input, hinput⟩ := prepareInputs_eq_some s d o α hdegree
   unfold extractHistory extractProgram
   rw [profile_bind]
@@ -295,12 +295,12 @@ theorem extractHistory_eq_some_of_density (hs : (∑ j, (s j).val) ≤ n)
     (hrate : τ ≤ 1 - (2 ^ (∑ j, (s j).val) * d.val : ℕ) / (2 ^ n : ℝ))
     (hlarge : (2 ^ n : ℝ) * (1 - τ) ≤ (acceptingQueries s hs o α).card) :
     ∃ p, extractHistory s d hs o α = some p ∧
-      (Code.relHammingDist (initialWord s o) (fun z ↦ p.1.eval (ω z)) : ℝ) ≤ τ := by
+      (Code.relHammingDist (initialWord s o) (fun z ↦ p.val.eval (ω z)) : ℝ) ≤ τ := by
   have hcard := interpolationDimension_le_card_acceptingQueries s d hs o α τ hrate hlarge
   have hlift : (2 ^ n : ℝ) * (1 - θ) ≤ (acceptingQueries s hs o α).card :=
     (mul_le_mul_of_nonneg_left (sub_le_sub_left hτ 1) (by positivity)).trans hlarge
   obtain ⟨p, hp, hagree⟩ := extractHistory_eq_some_of_safeHistory s d hs o α θ hsafe
     hdegree hlift hcard
-  exact ⟨p, hp, relHammingDist_le_of_agree_acceptingQueries s hs o α p.1 τ hlarge hagree⟩
+  exact ⟨p, hp, relHammingDist_le_of_agree_acceptingQueries s hs o α p.val τ hlarge hagree⟩
 
 end Fri.Spec.Extractor

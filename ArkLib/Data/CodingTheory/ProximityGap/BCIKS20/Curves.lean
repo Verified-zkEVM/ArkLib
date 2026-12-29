@@ -274,69 +274,52 @@ theorem large_agreement_set_on_line_implies_correlated_agreement {deg : ℕ}
   refine ⟨hcoeffs_univ, v, fun i => (hv i).1, hcurve_close, ?_⟩
   exact_mod_cast le_trans (by exact_mod_cast hbad_nat) (Nat.floor_le (by positivity))
 
-omit [SampleableType F] in
+/-- The degree condition of `polishchuk_spielman` for `n` evaluation points and `s` curve parameters
+holds when `2 * e + deg ≤ n` and `l * n < s`. -/
+private theorem curve_degree_ratios_add_lt_one {n e deg l s : ℕ} (hn : 0 < n)
+    (he2 : 2 * e + deg ≤ n) (hs : l * n < s) :
+    ((e + deg - 1 : ℕ) : ℚ) / (n : ℚ) + ((l * (e + 1) : ℕ) : ℚ) / (s : ℚ) < 1 := by
+  have hnq : (0 : ℚ) < (n : ℚ) := by exact_mod_cast hn
+  have hSq : (0 : ℚ) < (s : ℚ) := by exact_mod_cast (Nat.zero_le _).trans_lt hs
+  have hA : ((e + deg - 1 : ℕ) : ℚ) / (n : ℚ) ≤ ((n - e - 1 : ℕ) : ℚ) / (n : ℚ) := by
+    refine div_le_div_of_nonneg_right ?_ (le_of_lt hnq)
+    exact_mod_cast (show e + deg - 1 ≤ n - e - 1 by omega)
+  have hB : ((l * (e + 1) : ℕ) : ℚ) / (s : ℚ) < ((e + 1 : ℕ) : ℚ) / (n : ℚ) := by
+    rw [div_lt_div_iff₀ hSq hnq]
+    have hmul : l * (e + 1) * n < (e + 1) * s := by
+      rw [show l * (e + 1) * n = (e + 1) * (l * n) by ring]
+      exact Nat.mul_lt_mul_of_pos_left hs (by omega)
+    have h1 : ((l * (e + 1) : ℕ) : ℚ) * (n : ℚ) = ((l * (e + 1) * n : ℕ) : ℚ) := by
+      push_cast; ring
+    have h2 : ((e + 1 : ℕ) : ℚ) * (s : ℚ) = ((e + 1) * s : ℕ) := by
+      push_cast; ring
+    rw [h1, h2]
+    exact_mod_cast hmul
+  have hC : ((n - e - 1 : ℕ) : ℚ) / (n : ℚ) + ((e + 1 : ℕ) : ℚ) / (n : ℚ) = 1 := by
+    rw [← add_div]
+    have h0 : ((n - e - 1 : ℕ) : ℚ) + ((e + 1 : ℕ) : ℚ) = (n : ℚ) := by
+      have h1 : n - e - 1 + (e + 1) = n := by omega
+      conv_rhs => rw [← h1, Nat.cast_add]
+    rw [h0, div_self (ne_of_gt hnq)]
+  linarith
+
+omit [Fintype F] [SampleableType F] in
 open CurveBW in
-/-- Theorem 6.1 of [BCIKS20], in the unique-decoding regime.
-
-For `l + 1` words, if more than `n * l` parameters give a curve point `δ`-close to the
-fixed Reed-Solomon code, then every parameter is close. Moreover, the curve is close to
-a curve whose coefficients are Reed-Solomon codewords, and the two coefficient stacks
-differ on at most `δ * n` coordinates.
-
-The Reed-Solomon code and its actual relative unique-decoding radius are explicit here.
-They are load-bearing assumptions: replacing the code by an arbitrary finite set and
-leaving the rate unconstrained makes the statement false. -/
-theorem large_agreement_set_on_curve_implies_correlated_agreement {l deg : ℕ}
-    (hdeg_pos : 0 < deg)
-    {domain : Fin n ↪ F}
-    {δ : ℝ≥0}
+/-- If more than `l * n` points of the curve through `u` are `δ`-close to the code, some `P` with
+`degreeX P < deg` is `curveParamPoly u j` at `X = domain j` for all but `⌊δ * n⌋` of the `j`. -/
+private theorem exists_bivariate_evalX_eq_curveParamPoly {l deg : ℕ} [NeZero deg]
+    {domain : Fin n ↪ F} {δ : ℝ≥0} (hdeg_le : deg ≤ n)
     (hδ : δ ≤ Code.relativeUniqueDecodingRadius
       (ReedSolomon.code domain deg : Set (Fin n → F)))
-    {u : Fin (l + 1) → Fin n → F}
-    (hS : n * l < (coeffs_of_close_proximity_curve (F := F) δ u
-      (ReedSolomon.toFinset domain deg)).card) :
-    coeffs_of_close_proximity_curve (F := F) δ u
-        (ReedSolomon.toFinset domain deg) = Finset.univ ∧
-      ∃ v : Fin (l + 1) → Fin n → F,
-        (∀ i, v i ∈ ReedSolomon.code domain deg) ∧
-        (∀ z,
-          δᵣ(Curve.polynomialCurveEval (F := F) (A := F) u z,
-            Curve.polynomialCurveEval (F := F) (A := F) v z) ≤ δ) ∧
-        ({ x : Fin n | ∃ i, u i x ≠ v i x } : Finset _).card ≤ δ * n := by
+    {u : Fin (l + 1) → Fin n → F} {S : Finset F} (hScard : l * n < S.card)
+    (hSclose : ∀ z ∈ S, δᵣ(Curve.polynomialCurveEval (F := F) (A := F) u z,
+      (ReedSolomon.code domain deg : Set (Fin n → F))) ≤ δ) :
+    ∃ P : Polynomial (Polynomial F), Polynomial.Bivariate.degreeX P < deg ∧
+      ∃ J : Finset (Fin n), n - Nat.floor (δ * n) ≤ J.card ∧
+        ∀ j ∈ J, Polynomial.Bivariate.evalX (domain j) P = curveParamPoly u j := by
   classical
-  by_cases hdeg_le : deg ≤ n
-  on_goal 2 =>
-    have htop : ReedSolomon.code domain deg = ⊤ := by
-      apply Submodule.eq_top_of_finrank_eq
-      simpa [LinearCode.dim] using
-        (ReedSolomon.dim_eq_card_of_lt (α := domain) (by simpa using Nat.lt_of_not_ge hdeg_le))
-    have hmem (w : Fin n → F) : w ∈ ReedSolomon.code domain deg := by simp [htop]
-    have hclose (w : Fin n → F) :
-        δᵣ(w, (ReedSolomon.code domain deg : Set (Fin n → F))) ≤ δ := by
-      simpa using (Code.relDistFromCode_le_relDist_to_mem w w (hmem w)).trans
-        (show (Code.relHammingDist w w : ENNReal) ≤ δ by
-          simp [Code.relHammingDist, ← ENNReal.coe_nnratCast])
-    refine ⟨?_, u, fun i ↦ hmem (u i), fun z ↦ by simp [Code.relHammingDist], ?_⟩
-    · ext z
-      simp only [coeffs_of_close_proximity_curve, Set.mem_toFinset, Set.mem_ofPred_eq,
-        Finset.mem_univ, iff_true]
-      simpa [ReedSolomon.toFinset, ReedSolomon.RScodeSet] using
-        hclose (Curve.polynomialCurveEval u z)
-    · simp
-  have : NeZero deg := ⟨by omega⟩
-  set S : Finset F := coeffs_of_close_proximity_curve (F := F) δ u
-    (ReedSolomon.toFinset domain deg) with hSdef
-  set e : ℕ := Nat.floor (δ * n) with he
-  have hset : (ReedSolomon.toFinset domain deg : Set (Fin n → F)) =
-      (ReedSolomon.code domain deg : Set (Fin n → F)) := by
-    simp [ReedSolomon.toFinset, ReedSolomon.RScodeSet]
-  have hSmem : ∀ z : F, z ∈ S ↔ δᵣ(Curve.polynomialCurveEval (F := F) (A := F) u z,
-      (ReedSolomon.code domain deg : Set (Fin n → F))) ≤ δ := by
-    intro z
-    simp only [S, coeffs_of_close_proximity_curve, Set.mem_toFinset, Set.mem_ofPred_eq, hset]
-  have hScard : l * n < S.card := by
-    rw [hSdef]
-    simpa [Nat.mul_comm] using hS
+  have hdeg_pos : 0 < deg := NeZero.pos deg
+  set e : ℕ := Nat.floor (δ * n)
   have hSpos : 0 < S.card := lt_of_le_of_lt (Nat.zero_le _) hScard
   -- arithmetic consequences of the unique decoding radius
   have hBW : 2 * e < n - deg + 1 := by
@@ -357,7 +340,7 @@ theorem large_agreement_set_on_curve_implies_correlated_agreement {l deg : ℕ}
     intro r
     have h := curveBWMatrix_det_submatrix_eq_zero (l := l) (deg := deg) (domain := domain)
       (δ := δ) (u := u) (S := S) hdeg_pos (by simpa [e] using he1) hScard
-      (fun z hz => (hSmem z).1 hz) r
+      (fun z hz => hSclose z hz) r
     simpa [e] using h
   -- Step 2: a kernel vector over `F[Y]` with controlled degrees.
   obtain ⟨a, b, ha0, hadeg, hbdeg, hker⟩ :=
@@ -373,7 +356,7 @@ theorem large_agreement_set_on_curve_implies_correlated_agreement {l deg : ℕ}
       p.2.card ≤ e ∧ ∀ x, x ∉ p.2 → (curveParamPoly u x).eval z = p.1.eval (domain x) := by
     intro z hz
     obtain ⟨q, B, h1, h2, h3⟩ :=
-      exists_close_poly (deg := deg) (domain := domain) (δ := δ) ((hSmem z).1 hz)
+      exists_close_poly (deg := deg) (domain := domain) (δ := δ) (hSclose z hz)
     exact ⟨(q, B), h1, by simpa [e] using h2, fun x hx => by
       rw [curveParamPoly_eval]; exact h3 x hx⟩
   let qfun : F → Polynomial F := fun z =>
@@ -437,31 +420,7 @@ theorem large_agreement_set_on_curve_implies_correlated_agreement {l deg : ℕ}
       exact hcol i
   have hle1 : (1 : ℚ) > ((e + deg - 1 : ℕ) : ℚ) / ((⟨n, hnpos⟩ : ℕ+) : ℚ) +
       ((l * (e + 1) : ℕ) : ℚ) / ((⟨S.card, hSpos⟩ : ℕ+) : ℚ) := by
-    have hnq : (0 : ℚ) < (n : ℚ) := by exact_mod_cast hnpos
-    have hSq : (0 : ℚ) < (S.card : ℚ) := by exact_mod_cast hSpos
-    change (1 : ℚ) > ((e + deg - 1 : ℕ) : ℚ) / (n : ℚ) +
-      ((l * (e + 1) : ℕ) : ℚ) / (S.card : ℚ)
-    have hA : ((e + deg - 1 : ℕ) : ℚ) / (n : ℚ) ≤ ((n - e - 1 : ℕ) : ℚ) / (n : ℚ) := by
-      refine div_le_div_of_nonneg_right ?_ (le_of_lt hnq)
-      exact_mod_cast (show e + deg - 1 ≤ n - e - 1 by omega)
-    have hB : ((l * (e + 1) : ℕ) : ℚ) / (S.card : ℚ) < ((e + 1 : ℕ) : ℚ) / (n : ℚ) := by
-      rw [div_lt_div_iff₀ hSq hnq]
-      have hmul : l * (e + 1) * n < (e + 1) * S.card := by
-        rw [show l * (e + 1) * n = (e + 1) * (l * n) by ring]
-        exact Nat.mul_lt_mul_of_pos_left hScard (by omega)
-      have h1 : ((l * (e + 1) : ℕ) : ℚ) * (n : ℚ) = ((l * (e + 1) * n : ℕ) : ℚ) := by
-        push_cast; ring
-      have h2 : ((e + 1 : ℕ) : ℚ) * (S.card : ℚ) = ((e + 1) * S.card : ℕ) := by
-        push_cast; ring
-      rw [h1, h2]
-      exact_mod_cast hmul
-    have hC : ((n - e - 1 : ℕ) : ℚ) / (n : ℚ) + ((e + 1 : ℕ) : ℚ) / (n : ℚ) = 1 := by
-      rw [← add_div]
-      have h0 : ((n - e - 1 : ℕ) : ℚ) + ((e + 1 : ℕ) : ℚ) = (n : ℚ) := by
-        have h1 : n - e - 1 + (e + 1) = n := by omega
-        conv_rhs => rw [← h1, Nat.cast_add]
-      rw [h0, div_self (ne_of_gt hnq)]
-    linarith
+    exact curve_degree_ratios_add_lt_one hnpos he2 hScard
   have hbx_ge : e + deg - 1 ≥ e := by omega
   have hby_ge : l * (e + 1) ≥ l * e := Nat.mul_le_mul_left l (by omega)
   obtain ⟨P, hBA, hPdegX, hPdegY, ⟨Q_x, hQx_card, hQx_sub, hQx_eval⟩, _⟩ :=
@@ -470,7 +429,6 @@ theorem large_agreement_set_on_curve_implies_correlated_agreement {l deg : ℕ}
       (h_bx_ge_ax := hbx_ge) (h_by_ge_ay := hby_ge)
       (A := bivariateOf a) (B := bivariateOf b) hA_ne hdegXA hdegXB hdegYA hdegYB
       P_x P_y quot_x quot_y hPxcard hPycard hquot_x hquot_y hle1
-  -- Step 6: read off the code words.
   let J : Finset (Fin n) := Q_x.preimage domain domain.injective.injOn
   have hJcard : n - e ≤ J.card := by
     have himg : J.map domain = Q_x := by
@@ -487,28 +445,134 @@ theorem large_agreement_set_on_curve_implies_correlated_agreement {l deg : ℕ}
         _ = Q_x.card := by rw [himg]
     have hQx' : n - e ≤ Q_x.card := by simpa using hQx_card
     omega
-  have hPdegX' : Polynomial.Bivariate.degreeX P ≤ deg - 1 := by
-    have h1 : e + deg - 1 - e = deg - 1 := by omega
-    rw [← h1]
-    exact hPdegX
+  refine ⟨P, by omega, J, hJcard, fun j hj => ?_⟩
+  have h1 := hQx_eval (domain j) (Finset.mem_preimage.1 hj)
+  have h2 : quot_y (domain j) = curveParamPoly u j := by
+    simp [quot_y, Function.leftInverse_invFun domain.injective j]
+  rwa [h2] at h1
+
+omit [Fintype F] [SampleableType F] in
+/-- If two stacks `u` and `v` agree on a set `J` of at least `n - ⌊δ * n⌋` coordinates, then the
+curves through them are `δ`-close at every parameter. -/
+private theorem relHammingDist_polynomialCurveEval_le_of_agree {l : ℕ} {δ : ℝ≥0}
+    {u v : Fin (l + 1) → Fin n → F} {J : Finset (Fin n)}
+    (hJcard : n - Nat.floor (δ * n) ≤ J.card) (hJagree : ∀ j ∈ J, ∀ i, u i j = v i j) (z : F) :
+    δᵣ(Curve.polynomialCurveEval (F := F) (A := F) u z,
+      Curve.polynomialCurveEval (F := F) (A := F) v z) ≤ δ := by
+  have hagree_all : ∀ j ∈ J,
+      Curve.polynomialCurveEval (F := F) (A := F) u z j =
+        Curve.polynomialCurveEval (F := F) (A := F) v z j := by
+    intro j hj
+    simp only [Curve.polynomialCurveEval, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+    exact Finset.sum_congr rfl fun i _ => by rw [hJagree j hj i]
+  rw [Code.relCloseToWord_iff_exists_agreementCols]
+  refine ⟨J, ?_, ?_⟩
+  · simpa using hJcard
+  · intro colIdx
+    constructor
+    · intro hcol
+      exact hagree_all colIdx hcol
+    · intro hne hcol
+      exact hne (hagree_all colIdx hcol)
+
+omit [NeZero n] [Field F] [Fintype F] [SampleableType F] in
+/-- If two stacks `u` and `v` agree on a set `J` of at least `n - ⌊δ * n⌋` coordinates, then they
+differ on at most `δ * n` coordinates. -/
+private theorem card_exists_ne_le_of_agree {l : ℕ} {δ : ℝ≥0}
+    {u v : Fin (l + 1) → Fin n → F} {J : Finset (Fin n)}
+    (hJcard : n - Nat.floor (δ * n) ≤ J.card) (hJagree : ∀ j ∈ J, ∀ i, u i j = v i j) :
+    ({ x : Fin n | ∃ i, u i x ≠ v i x } : Finset _).card ≤ δ * n := by
+  have hbad_subset : ({ x : Fin n | ∃ i, u i x ≠ v i x } : Finset _) ⊆
+      (Finset.univ : Finset (Fin n)) \ J := by
+    intro x hx
+    simp only [Finset.mem_sdiff, Finset.mem_univ, true_and]
+    rintro hxJ
+    obtain ⟨i, hi⟩ := Finset.mem_filter.1 hx |>.2
+    exact hi (hJagree x hxJ i)
+  have hbad_card : ({ x : Fin n | ∃ i, u i x ≠ v i x } : Finset _).card ≤ Nat.floor (δ * n) := by
+    have h1 := Finset.card_le_card hbad_subset
+    have h2 : ((Finset.univ : Finset (Fin n)) \ J).card = n - J.card := by
+      rw [Finset.card_sdiff, Finset.inter_univ, Finset.card_univ, Fintype.card_fin]
+    rw [h2] at h1
+    omega
+  calc (({ x : Fin n | ∃ i, u i x ≠ v i x } : Finset _).card : ℝ≥0)
+      ≤ (Nat.floor (δ * n) : ℝ≥0) := by exact_mod_cast hbad_card
+    _ ≤ δ * n := Nat.floor_le (by positivity)
+
+omit [SampleableType F] in
+open CurveBW in
+/-- Theorem 6.1 of [BCIKS20], in the unique-decoding regime.
+
+For `l + 1` words, if more than `n * l` parameters give a curve point `δ`-close to the
+fixed Reed-Solomon code, then every parameter is close. Moreover, the curve is close to
+a curve whose coefficients are Reed-Solomon codewords, and the two coefficient stacks
+differ on at most `δ * n` coordinates.
+
+The Reed-Solomon code and its actual relative unique-decoding radius are explicit here.
+They are load-bearing assumptions: replacing the code by an arbitrary finite set and
+leaving the rate unconstrained makes the statement false. -/
+theorem large_agreement_set_on_curve_implies_correlated_agreement {l deg : ℕ}
+    (hdeg_pos : 0 < deg)
+    {domain : Fin n ↪ F}
+    {δ : ℝ≥0}
+    (hδ : δ ≤ Code.relativeUniqueDecodingRadius
+      (ReedSolomon.code domain deg : Set (Fin n → F)))
+    {u : Fin (l + 1) → Fin n → F}
+    (hS : n * l < (coeffs_of_close_proximity_curve (F := F) δ u
+      (ReedSolomon.toFinset domain deg)).card) :
+    coeffs_of_close_proximity_curve (F := F) δ u
+        (ReedSolomon.toFinset domain deg) = Finset.univ ∧
+      ∃ v : Fin (l + 1) → Fin n → F,
+        (∀ i, v i ∈ ReedSolomon.code domain deg) ∧
+        (∀ z,
+          δᵣ(Curve.polynomialCurveEval (F := F) (A := F) u z,
+            Curve.polynomialCurveEval (F := F) (A := F) v z) ≤ δ) ∧
+        ({ x : Fin n | ∃ i, u i x ≠ v i x } : Finset _).card ≤ δ * n := by
+  classical
+  by_cases hdeg_le : deg ≤ n
+  on_goal 2 =>
+    have htop : ReedSolomon.code domain deg = ⊤ := by
+      apply Submodule.eq_top_of_finrank_eq
+      simpa [LinearCode.dim] using
+        (ReedSolomon.dim_eq_card_of_lt (α := domain) (by simpa using Nat.lt_of_not_ge hdeg_le))
+    have hmem (w : Fin n → F) : w ∈ ReedSolomon.code domain deg := by simp [htop]
+    have hclose (w : Fin n → F) :
+        δᵣ(w, (ReedSolomon.code domain deg : Set (Fin n → F))) ≤ δ := by
+      simpa using (Code.relDistFromCode_le_relDist_to_mem w w (hmem w)).trans
+        (show (Code.relHammingDist w w : ENNReal) ≤ δ by
+          simp [Code.relHammingDist, ← ENNReal.coe_nnratCast])
+    refine ⟨?_, u, fun i ↦ hmem (u i), fun z ↦ by simp [Code.relHammingDist], ?_⟩
+    · ext z
+      simp only [coeffs_of_close_proximity_curve, Set.mem_toFinset, Set.mem_ofPred_eq,
+        Finset.mem_univ, iff_true]
+      simpa [ReedSolomon.toFinset, ReedSolomon.RScodeSet] using
+        hclose (Curve.polynomialCurveEval u z)
+    · simp
+  have : NeZero deg := ⟨by omega⟩
+  set S : Finset F := coeffs_of_close_proximity_curve (F := F) δ u
+    (ReedSolomon.toFinset domain deg) with hSdef
+  have hset : (ReedSolomon.toFinset domain deg : Set (Fin n → F)) =
+      (ReedSolomon.code domain deg : Set (Fin n → F)) := by
+    simp [ReedSolomon.toFinset, ReedSolomon.RScodeSet]
+  have hSmem : ∀ z : F, z ∈ S ↔ δᵣ(Curve.polynomialCurveEval (F := F) (A := F) u z,
+      (ReedSolomon.code domain deg : Set (Fin n → F))) ≤ δ := by
+    intro z
+    simp only [S, coeffs_of_close_proximity_curve, Set.mem_toFinset, Set.mem_ofPred_eq, hset]
+  have hScard : l * n < S.card := by
+    rw [hSdef]
+    simpa [Nat.mul_comm] using hS
+  obtain ⟨P, hPdegX, J, hJcard, hPeval⟩ :=
+    exists_bivariate_evalX_eq_curveParamPoly hdeg_le hδ hScard fun z hz => (hSmem z).1 hz
+  -- The codewords are the evaluations of the coefficients of `P`.
   let v : Fin (l + 1) → Fin n → F := fun i j => (P.coeff (i : ℕ)).eval (domain j)
   have hv_mem : ∀ i, v i ∈ ReedSolomon.code domain deg := by
     intro i
-    have hcoeff_deg : (P.coeff (i : ℕ)).natDegree < deg := by
-      have h1 : (P.coeff (i : ℕ)).natDegree ≤ deg - 1 :=
-        (Polynomial.Bivariate.coeff_natDegree_le_degreeX P (i : ℕ)).trans hPdegX'
-      omega
     exact ReedSolomon.mem_code_of_polynomial_of_natDegree_lt_of_eval (P.coeff (i : ℕ))
-      hcoeff_deg (fun j => rfl)
+      ((Polynomial.Bivariate.coeff_natDegree_le_degreeX P (i : ℕ)).trans_lt hPdegX)
+      (fun j => rfl)
   have hJagree : ∀ j ∈ J, ∀ i, u i j = v i j := by
     intro j hj i
-    have hx : domain j ∈ Q_x := Finset.mem_preimage.1 hj
-    have hev : Polynomial.Bivariate.evalX (domain j) P = curveParamPoly u j := by
-      have h1 := hQx_eval (domain j) hx
-      have h2 : quot_y (domain j) = curveParamPoly u j := by
-        simp [quot_y, Function.leftInverse_invFun domain.injective j]
-      rwa [h2] at h1
-    have hcoeff := congrArg (fun p : Polynomial F => p.coeff (i : ℕ)) hev
+    have hcoeff := congrArg (fun p : Polynomial F => p.coeff (i : ℕ)) (hPeval j hj)
     rw [Polynomial.Bivariate.evalX_eq_map, Polynomial.coeff_map, Polynomial.coe_evalRingHom]
       at hcoeff
     have hc : (curveParamPoly u j).coeff (i : ℕ) = u i j := by
@@ -518,17 +582,11 @@ theorem large_agreement_set_on_curve_implies_correlated_agreement {l deg : ℕ}
       · intro t _ ht
         rw [Polynomial.C_mul_X_pow_eq_monomial, Polynomial.coeff_monomial_apply, ite_eq_right]
         intro h
-        exact ht (Fin.ext h)
+        exact ht (Fin.ext h.symm)
       · intro h
         exact absurd (Finset.mem_univ i) h
     rw [hc] at hcoeff
     exact hcoeff.symm
-  have hagree_all : ∀ j ∈ J, ∀ z : F,
-      Curve.polynomialCurveEval (F := F) (A := F) u z j =
-        Curve.polynomialCurveEval (F := F) (A := F) v z j := by
-    intro j hj z
-    simp only [Curve.polynomialCurveEval, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
-    exact Finset.sum_congr rfl fun i _ => by rw [hJagree j hj i]
   have hcurve_mem : ∀ z : F, Curve.polynomialCurveEval (F := F) (A := F) v z ∈
       ReedSolomon.code domain deg := by
     intro z
@@ -536,51 +594,16 @@ theorem large_agreement_set_on_curve_implies_correlated_agreement {l deg : ℕ}
         ∑ i : Fin (l + 1), z ^ (i : ℕ) • v i := rfl
     rw [hmem]
     exact Submodule.sum_mem _ fun i _ => Submodule.smul_mem _ _ (hv_mem i)
-  have hcurve_close : ∀ z : F,
-      δᵣ(Curve.polynomialCurveEval (F := F) (A := F) u z,
-        Curve.polynomialCurveEval (F := F) (A := F) v z) ≤ δ := by
-    intro z
-    rw [Code.relCloseToWord_iff_exists_agreementCols]
-    refine ⟨J, ?_, ?_⟩
-    · have h1 : Nat.floor (δ * ↑(Fintype.card (Fin n))) = e := by
-        rw [he]
-        congr 1
-        simp
-      rw [h1]
-      simpa using hJcard
-    · intro colIdx
-      constructor
-      · intro hcol
-        exact hagree_all colIdx hcol z
-      · intro hne hcol
-        exact hne (hagree_all colIdx hcol z)
-  refine ⟨?_, v, hv_mem, hcurve_close, ?_⟩
-  · apply Finset.eq_univ_of_forall
-    intro z
-    rw [hSmem z]
-    have hcode := Code.relDistFromCode_le_relDist_to_mem
-      (u := Curve.polynomialCurveEval (F := F) (A := F) u z)
-      (C := (ReedSolomon.code domain deg : Set (Fin n → F)))
-      (v := Curve.polynomialCurveEval (F := F) (A := F) v z) (hcurve_mem z)
-    exact le_trans hcode (by exact_mod_cast hcurve_close z)
-  · have hbad_subset : ({ x : Fin n | ∃ i, u i x ≠ v i x } : Finset _) ⊆
-        (Finset.univ : Finset (Fin n)) \ J := by
-      intro x hx
-      simp only [Finset.mem_sdiff, Finset.mem_univ, true_and]
-      rintro hxJ
-      obtain ⟨i, hi⟩ := Finset.mem_filter.1 hx |>.2
-      exact hi (hJagree x hxJ i)
-    have hbad_card : ({ x : Fin n | ∃ i, u i x ≠ v i x } : Finset _).card ≤ e := by
-      have h1 := Finset.card_le_card hbad_subset
-      have h2 : ((Finset.univ : Finset (Fin n)) \ J).card = n - J.card := by
-        rw [Finset.card_sdiff, Finset.inter_univ, Finset.card_univ, Fintype.card_fin]
-      rw [h2] at h1
-      omega
-    calc (({ x : Fin n | ∃ i, u i x ≠ v i x } : Finset _).card : ℝ≥0)
-        ≤ (e : ℝ≥0) := by exact_mod_cast hbad_card
-      _ ≤ δ * n := by
-          rw [he]
-          exact Nat.floor_le (by positivity)
+  have hcurve_close := relHammingDist_polynomialCurveEval_le_of_agree hJcard hJagree
+  refine ⟨?_, v, hv_mem, hcurve_close, card_exists_ne_le_of_agree hJcard hJagree⟩
+  apply Finset.eq_univ_of_forall
+  intro z
+  rw [hSmem z]
+  have hcode := Code.relDistFromCode_le_relDist_to_mem
+    (u := Curve.polynomialCurveEval (F := F) (A := F) u z)
+    (C := (ReedSolomon.code domain deg : Set (Fin n → F)))
+    (v := Curve.polynomialCurveEval (F := F) (A := F) v z) (hcurve_mem z)
+  exact le_trans hcode (by exact_mod_cast hcurve_close z)
 
 omit [DecidableEq F] in
 /-- Uniform sampling turns a strict probability bound into a strict cardinality bound. -/

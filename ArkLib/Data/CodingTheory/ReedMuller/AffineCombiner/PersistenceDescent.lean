@@ -91,7 +91,7 @@ private theorem map_affineRatioMatrix {E : Type*} [Field E] (φ : K →+* E)
 private theorem totalDegree_affineRatioNumerator_le {S : Finset (Fin k →₀ ℕ)} {d : ℕ}
     (hS : ∀ m ∈ S, m.degree ≤ d) (c : S ⊕ Fin (k + 1) → K) :
     (affineRatioNumerator c).totalDegree ≤ d :=
-  (totalDegree_finsetSum_le fun m _ ↦ (totalDegree_monomial_le _ _).trans (hS m m.2))
+  (totalDegree_finsetSum_le fun m _ ↦ (totalDegree_monomial_le _ _).trans (hS m m.property))
 
 private theorem affineRatioNumerator_coeff (H : MvPolynomial (Fin k) K) (v : Fin (k + 1) → K) :
     affineRatioNumerator (S := H.support) (Sum.elim (fun m ↦ H.coeff m) v) = H := by

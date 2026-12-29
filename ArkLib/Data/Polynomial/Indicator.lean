@@ -64,7 +64,7 @@ lemma indicator_eq_1_of_neg_empty_empty_of_pos_nonempty
     {pos : Finset F}
   (h_pos : pos.Nonempty) :
   indicator pos ∅ = 1 := by
-  rw [Finset.nonempty_iff_ne_empty] at h_pos
+  rw [← Finset.ne_empty_iff_nonempty] at h_pos
   apply Polynomial.eq_of_degree_sub_lt_of_eval_finset_eq (pos ∪ ∅) _ _
   · apply lt_of_le_of_lt (Polynomial.degree_sub_le _ _) (max_lt _ _)
     · unfold indicator

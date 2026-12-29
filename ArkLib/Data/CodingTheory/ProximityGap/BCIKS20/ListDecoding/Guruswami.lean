@@ -300,13 +300,13 @@ private def SymbolicGSConstraintIndex (n m : ℕ) (A : Finset (ℕ × ℕ)) :=
   Fin n × (GuruswamiSudan.constraintIndices m) × Fin (symbolicYSum A + 1)
 
 private abbrev SymbolicGSIndex (A : Finset (ℕ × ℕ)) :=
-  Σ p : {q // q ∈ A}, Fin (symbolicYSum A - p.1.2 + 1)
+  Σ p : {q // q ∈ A}, Fin (symbolicYSum A - p.val.2 + 1)
 
 private noncomputable def symbolicGSBasis {F : Type} [Field F]
     {A : Finset (ℕ × ℕ)} (q : SymbolicGSIndex A) :
     Polynomial (Polynomial (Polynomial F)) :=
-  Polynomial.monomial q.1.1.2
-    (Polynomial.monomial q.1.1.1 (Polynomial.monomial q.2.1 1))
+  Polynomial.monomial q.1.val.2
+    (Polynomial.monomial q.1.val.1 (Polynomial.monomial q.2.val 1))
 
 private theorem symbolicGSBasis_shift_coeff_formula {F : Type} [Field F]
     {A : Finset (ℕ × ℕ)} (q : SymbolicGSIndex A)
@@ -314,9 +314,9 @@ private theorem symbolicGSBasis_shift_coeff_formula {F : Type} [Field F]
     ((Polynomial.Bivariate.shift (symbolicGSBasis (F := F) q)
       (Polynomial.C x)
       (Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁)).coeff t).coeff s =
-    Polynomial.monomial q.2.1
-      (x ^ (q.1.1.1 - s) * (q.1.1.1.choose s : F) * (q.1.1.2.choose t : F)) *
-      (Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁) ^ (q.1.1.2 - t) := by
+    Polynomial.monomial q.2.val
+      (x ^ (q.1.val.1 - s) * (q.1.val.1.choose s : F) * (q.1.val.2.choose t : F)) *
+      (Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁) ^ (q.1.val.2 - t) := by
   classical
   unfold symbolicGSBasis Polynomial.Bivariate.shift
   rw [Polynomial.monomial_comp, Polynomial.map_mul, Polynomial.map_C,
@@ -327,17 +327,17 @@ private theorem symbolicGSBasis_shift_coeff_formula {F : Type} [Field F]
   rw [Polynomial.coe_compRingHom_apply, symbolicInnerMonomial_shift_coeff]
   rw [← Polynomial.C_eq_natCast]
   calc
-    Polynomial.monomial q.2.1
-        (x ^ (q.1.1.1 - s) * (q.1.1.1.choose s : F)) *
-        ((Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁) ^ (q.1.1.2 - t) *
-          Polynomial.C (q.1.1.2.choose t : F)) =
-      (Polynomial.monomial q.2.1
-        (x ^ (q.1.1.1 - s) * (q.1.1.1.choose s : F)) *
-          Polynomial.C (q.1.1.2.choose t : F)) *
-        (Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁) ^ (q.1.1.2 - t) := by ring
-    _ = Polynomial.monomial q.2.1
-        (x ^ (q.1.1.1 - s) * (q.1.1.1.choose s : F) * (q.1.1.2.choose t : F)) *
-        (Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁) ^ (q.1.1.2 - t) := by
+    Polynomial.monomial q.2.val
+        (x ^ (q.1.val.1 - s) * (q.1.val.1.choose s : F)) *
+        ((Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁) ^ (q.1.val.2 - t) *
+          Polynomial.C (q.1.val.2.choose t : F)) =
+      (Polynomial.monomial q.2.val
+        (x ^ (q.1.val.1 - s) * (q.1.val.1.choose s : F)) *
+          Polynomial.C (q.1.val.2.choose t : F)) *
+        (Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁) ^ (q.1.val.2 - t) := by ring
+    _ = Polynomial.monomial q.2.val
+        (x ^ (q.1.val.1 - s) * (q.1.val.1.choose s : F) * (q.1.val.2.choose t : F)) *
+        (Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁) ^ (q.1.val.2 - t) := by
       rw [Polynomial.monomial_mul_C]
 
 private theorem symbolicGSBasis_shift_coeff_natDegree_le {F : Type} [Field F]
@@ -346,27 +346,27 @@ private theorem symbolicGSBasis_shift_coeff_natDegree_le {F : Type} [Field F]
     (((Polynomial.Bivariate.shift (symbolicGSBasis (F := F) q)
       (Polynomial.C x)
       (Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁)).coeff t).coeff s).natDegree ≤
-      q.2.1 + q.1.1.2 := by
+      q.2.val + q.1.val.2 := by
   rw [symbolicGSBasis_shift_coeff_formula]
   have hL : (Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁).natDegree ≤ 1 := by
     rw [show Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁ =
       Polynomial.C y₁ * Polynomial.X + Polynomial.C y₀ by ring]
     exact Polynomial.natDegree_linear_le
-  have hpow := Polynomial.natDegree_pow_le_of_le (q.1.1.2 - t) hL
+  have hpow := Polynomial.natDegree_pow_le_of_le (q.1.val.2 - t) hL
   have hmono := Polynomial.natDegree_monomial_le
-    (m := q.2.1)
-    (x ^ (q.1.1.1 - s) * (q.1.1.1.choose s : F) * (q.1.1.2.choose t : F))
+    (m := q.2.val)
+    (x ^ (q.1.val.1 - s) * (q.1.val.1.choose s : F) * (q.1.val.2.choose t : F))
   calc
-    (Polynomial.monomial q.2.1
-        (x ^ (q.1.1.1 - s) * (q.1.1.1.choose s : F) * (q.1.1.2.choose t : F)) *
-      (Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁) ^ (q.1.1.2 - t)).natDegree
-        ≤ (Polynomial.monomial q.2.1
-          (x ^ (q.1.1.1 - s) * (q.1.1.1.choose s : F) * (q.1.1.2.choose t : F))).natDegree +
-          ((Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁) ^ (q.1.1.2 - t)).natDegree :=
+    (Polynomial.monomial q.2.val
+        (x ^ (q.1.val.1 - s) * (q.1.val.1.choose s : F) * (q.1.val.2.choose t : F)) *
+      (Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁) ^ (q.1.val.2 - t)).natDegree
+        ≤ (Polynomial.monomial q.2.val
+          (x ^ (q.1.val.1 - s) * (q.1.val.1.choose s : F) * (q.1.val.2.choose t : F))).natDegree +
+          ((Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁) ^ (q.1.val.2 - t)).natDegree :=
       Polynomial.natDegree_mul_le
-    _ ≤ q.2.1 + (q.1.1.2 - t) := by
+    _ ≤ q.2.val + (q.1.val.2 - t) := by
       exact add_le_add hmono (by simpa only [mul_one] using hpow)
-    _ ≤ q.2.1 + q.1.1.2 := by omega
+    _ ≤ q.2.val + q.1.val.2 := by omega
 
 private noncomputable instance symbolicGSConstraintIndexFintype (n m : ℕ)
     (A : Finset (ℕ × ℕ)) : Fintype (SymbolicGSConstraintIndex n m A) := by
@@ -386,19 +386,19 @@ private theorem symbolicGSConstraintIndex_card (n m : ℕ) (A : Finset (ℕ × �
 open scoped BigOperators in
 private theorem symbolicGSIndex_card_sum (A : Finset (ℕ × ℕ)) :
     Fintype.card (SymbolicGSIndex A) =
-      ∑ p : {q // q ∈ A}, (symbolicYSum A - p.1.2 + 1) := by
+      ∑ p : {q // q ∈ A}, (symbolicYSum A - p.val.2 + 1) := by
   classical
   simpa only [Fintype.card_fin] using
     (Fintype.card_sigma :
-      Fintype.card (Σ p : {q // q ∈ A}, Fin (symbolicYSum A - p.1.2 + 1)) =
-        ∑ p : {q // q ∈ A}, Fintype.card (Fin (symbolicYSum A - p.1.2 + 1)))
+      Fintype.card (Σ p : {q // q ∈ A}, Fin (symbolicYSum A - p.val.2 + 1)) =
+        ∑ p : {q // q ∈ A}, Fintype.card (Fin (symbolicYSum A - p.val.2 + 1)))
 
 private noncomputable def symbolicGSPolyLinearMap {F : Type} [Field F]
     (A : Finset (ℕ × ℕ)) : (SymbolicGSIndex A → F) →ₗ[F]
       Polynomial (Polynomial (Polynomial F)) :=
   Finsupp.linearCombination F (fun q : SymbolicGSIndex A =>
-    Polynomial.monomial q.1.1.2
-      (Polynomial.monomial q.1.1.1 (Polynomial.monomial q.2.1 1))) ∘ₗ
+    Polynomial.monomial q.1.val.2
+      (Polynomial.monomial q.1.val.1 (Polynomial.monomial q.2.val 1))) ∘ₗ
     (Finsupp.linearEquivFunOnFinite F F (SymbolicGSIndex A)).symm.toLinearMap
 
 private noncomputable def symbolicGSConstraintMap {F : Type} [Field F]
@@ -408,7 +408,7 @@ private noncomputable def symbolicGSConstraintMap {F : Type} [Field F]
     symbolicGSEvalConstraint
       (Polynomial.C (ωs q.1))
       (Polynomial.C (u₀ q.1) + Polynomial.X * Polynomial.C (u₁ q.1))
-      q.2.1.1.1 q.2.1.1.2 q.2.2 ∘ₗ
+      q.2.1.val.1 q.2.1.val.2 q.2.2 ∘ₗ
     symbolicGSPolyLinearMap (F := F) A)
 
 private structure SymbolicGSKernelWitness {F : Type} [Field F]
@@ -429,7 +429,7 @@ private theorem symbolicGSConstraintMap_apply {F : Type} [Field F]
       ((((Polynomial.Bivariate.shift (symbolicGSPoly (F := F) A c)
         (Polynomial.C (ωs q.1))
         (Polynomial.C (u₀ q.1) + Polynomial.X * Polynomial.C (u₁ q.1))).coeff
-          q.2.1.1.2).coeff q.2.1.1.1).coeff q.2.2) := by
+          q.2.1.val.2).coeff q.2.1.val.1).coeff q.2.2) := by
   rfl
 
 private theorem symbolicGSPolyMultiplicityBridge {F : Type} [Field F] [DecidableEq F]
@@ -467,8 +467,8 @@ private theorem symbolicGSPoly_eq_sum {F : Type} [Field F]
     (A : Finset (ℕ × ℕ)) (c : SymbolicGSIndex A → F) :
     symbolicGSPoly (F := F) A c =
       ∑ q : SymbolicGSIndex A, c q •
-        Polynomial.monomial q.1.1.2
-          (Polynomial.monomial q.1.1.1 (Polynomial.monomial q.2.1 1)) := by
+        Polynomial.monomial q.1.val.2
+          (Polynomial.monomial q.1.val.1 (Polynomial.monomial q.2.val 1)) := by
   unfold symbolicGSPoly symbolicGSPolyLinearMap
   rw [Finsupp.linearCombination_eq_fintype_linearCombination,
     Fintype.linearCombination_apply]
@@ -478,42 +478,42 @@ private theorem symbolicGSPoly_coeff_pair {F : Type} [Field F]
     (A : Finset (ℕ × ℕ)) (c : SymbolicGSIndex A → F) (i j : ℕ) :
     ((symbolicGSPoly (F := F) A c).coeff j).coeff i =
       ∑ q : SymbolicGSIndex A,
-        if q.1.1 = (i, j) then Polynomial.monomial q.2.1 (c q) else 0 := by
+        if q.1.val = (i, j) then Polynomial.monomial q.2.val (c q) else 0 := by
   classical
   rw [symbolicGSPoly_eq_sum]
   rw [Polynomial.finsetSum_coeff, Polynomial.finsetSum_coeff]
   apply Finset.sum_congr rfl
   intro q hq
-  by_cases hp : q.1.1 = (i, j)
-  · have hi : q.1.1.1 = i := congrArg Prod.fst hp
-    have hj : q.1.1.2 = j := congrArg Prod.snd hp
+  by_cases hp : q.1.val = (i, j)
+  · have hi : q.1.val.1 = i := congrArg Prod.fst hp
+    have hj : q.1.val.2 = j := congrArg Prod.snd hp
     simp [
       Polynomial.smul_monomial, hp]
-  · have hcases : q.1.1.2 ≠ j ∨ q.1.1.1 ≠ i := by
+  · have hcases : q.1.val.2 ≠ j ∨ q.1.val.1 ≠ i := by
       by_contra h
       push Not at h
       exact hp (Prod.ext h.2 h.1)
     rcases hcases with hj | hi
     · simp [hj, hp]
-    · by_cases hj : q.1.1.2 = j
+    · by_cases hj : q.1.val.2 = j
       · simp [hi, hj, hp]
       · simp [hj, hp]
 
 open scoped BigOperators in
 private theorem symbolicGSPoly_coeff_index {F : Type} [Field F]
     (A : Finset (ℕ × ℕ)) (c : SymbolicGSIndex A → F) (q : SymbolicGSIndex A) :
-    ((((symbolicGSPoly (F := F) A c).coeff q.1.1.2).coeff q.1.1.1).coeff q.2.1) =
+    ((((symbolicGSPoly (F := F) A c).coeff q.1.val.2).coeff q.1.val.1).coeff q.2.val) =
       c q := by
   classical
   rw [symbolicGSPoly_coeff_pair]
   change (∑ r ∈ Finset.univ,
-    (if r.1.1 = q.1.1 then Polynomial.monomial r.2.1 (c r) else 0)).coeff q.2.1 = c q
+    (if r.1.val = q.1.val then Polynomial.monomial r.2.val (c r) else 0)).coeff q.2.val = c q
   rw [Polynomial.finsetSum_coeff]
   rw [Finset.sum_eq_single q]
   · simp []
   · intro r hr hrq
-    by_cases hp : r.1.1 = q.1.1
-    · have hz : r.2.1 ≠ q.2.1 := by
+    by_cases hp : r.1.val = q.1.val
+    · have hz : r.2.val ≠ q.2.val := by
         intro hz
         apply hrq
         rcases r with ⟨rp, rh⟩
@@ -542,7 +542,7 @@ private theorem symbolicGSPoly_coeff_ne_zero_mem {F : Type} [Field F]
   intro heq
   apply hp
   rw [← heq]
-  exact q.1.2
+  exact q.1.property
 
 private theorem symbolicGSPoly_ne_zero {F : Type} [Field F]
     (A : Finset (ℕ × ℕ)) (c : SymbolicGSIndex A → F) (hc : c ≠ 0) :
@@ -562,20 +562,21 @@ private theorem symbolicGSPoly_shift_coeff_eq_sum {F : Type} [Field F]
     ((Polynomial.Bivariate.shift (symbolicGSPoly (F := F) A c) x y).coeff t).coeff s =
       ∑ q : SymbolicGSIndex A, c q •
         ((Polynomial.Bivariate.shift
-          (Polynomial.monomial q.1.1.2
-            (Polynomial.monomial q.1.1.1 (Polynomial.monomial q.2.1 1))) x y).coeff t).coeff s := by
+          (Polynomial.monomial q.1.val.2
+            (Polynomial.monomial q.1.val.1
+              (Polynomial.monomial q.2.val 1))) x y).coeff t).coeff s := by
   ext d
   change symbolicGSEvalConstraint x y s t d (symbolicGSPoly (F := F) A c) = _
   rw [symbolicGSPoly_eq_sum, map_sum]
   simp only [map_smul]
   change (∑ q : SymbolicGSIndex A,
       c q • symbolicGSEvalConstraint x y s t d
-        (Polynomial.monomial q.1.1.2
-          (Polynomial.monomial q.1.1.1 (Polynomial.monomial q.2.1 1)))) =
+        (Polynomial.monomial q.1.val.2
+          (Polynomial.monomial q.1.val.1 (Polynomial.monomial q.2.val 1)))) =
     (∑ q ∈ Finset.univ, c q •
       ((Polynomial.Bivariate.shift
-        (Polynomial.monomial q.1.1.2
-          (Polynomial.monomial q.1.1.1 (Polynomial.monomial q.2.1 1)))
+        (Polynomial.monomial q.1.val.2
+          (Polynomial.monomial q.1.val.1 (Polynomial.monomial q.2.val 1)))
             x y).coeff t).coeff s).coeff d
   rw [Polynomial.finsetSum_coeff]
   rfl
@@ -882,20 +883,20 @@ private theorem symbolicGSIndex_card_closed (A : Finset (ℕ × ℕ)) :
       A.card * (symbolicYSum A + 1) := by
   classical
   rw [symbolicGSIndex_card_sum]
-  have hsum : (∑ p : {q // q ∈ A}, p.1.2) = symbolicYSum A := by
+  have hsum : (∑ p : {q // q ∈ A}, p.val.2) = symbolicYSum A := by
     rw [Finset.sum_coe_sort_eq_attach, Finset.sum_attach]
     rfl
   calc
-    (∑ p : {q // q ∈ A}, (symbolicYSum A - p.1.2 + 1)) + symbolicYSum A
-        = (∑ p : {q // q ∈ A}, (symbolicYSum A - p.1.2 + 1)) +
-            ∑ p : {q // q ∈ A}, p.1.2 := by rw [hsum]
+    (∑ p : {q // q ∈ A}, (symbolicYSum A - p.val.2 + 1)) + symbolicYSum A
+        = (∑ p : {q // q ∈ A}, (symbolicYSum A - p.val.2 + 1)) +
+            ∑ p : {q // q ∈ A}, p.val.2 := by rw [hsum]
     _ = ∑ p : {q // q ∈ A},
-          ((symbolicYSum A - p.1.2 + 1) + p.1.2) := by
+          ((symbolicYSum A - p.val.2 + 1) + p.val.2) := by
       rw [← Finset.sum_add_distrib]
     _ = ∑ p : {q // q ∈ A}, (symbolicYSum A + 1) := by
       apply Finset.sum_congr rfl
       intro p hp
-      have hle := symbolic_snd_le_ySum A p.2
+      have hle := symbolic_snd_le_ySum A p.property
       omega
     _ = A.card * (symbolicYSum A + 1) := by
       simp
@@ -939,9 +940,9 @@ private theorem exists_symbolicGSKernelWitness {F : Type} [Field F]
   exact hc
 
 private theorem symbolicGSIndex_z_add_y_le (A : Finset (ℕ × ℕ)) (q : SymbolicGSIndex A) :
-    q.2.1 + q.1.1.2 ≤ symbolicYSum A := by
-  have hy := symbolic_snd_le_ySum A q.1.2
-  have hz := q.2.2
+    q.2.val + q.1.val.2 ≤ symbolicYSum A := by
+  have hy := symbolic_snd_le_ySum A q.1.property
+  have hz := q.2.isLt
   omega
 
 open scoped BigOperators in
@@ -953,15 +954,15 @@ private theorem symbolicGSPoly_coeff_natDegree_add_le_of_mem {F : Type} [Field F
   rw [symbolicGSPoly_coeff_pair]
   have hjB := symbolic_snd_le_ySum A hp
   have hdeg : (∑ q : SymbolicGSIndex A,
-      if q.1.1 = (i, j) then Polynomial.monomial q.2.1 (c q) else 0).natDegree ≤
+      if q.1.val = (i, j) then Polynomial.monomial q.2.val (c q) else 0).natDegree ≤
       symbolicYSum A - j := by
     apply Polynomial.natDegree_sum_le_of_forall_le
     intro q hq
-    by_cases heq : q.1.1 = (i, j)
+    by_cases heq : q.1.val = (i, j)
     · rw [ite_eq_left heq]
       have hbudget := symbolicGSIndex_z_add_y_le A q
-      have hj : q.1.1.2 = j := congrArg Prod.snd heq
-      have hmono := Polynomial.natDegree_monomial_le (m := q.2.1) (c q)
+      have hj : q.1.val.2 = j := congrArg Prod.snd heq
+      have hmono := Polynomial.natDegree_monomial_le (m := q.2.val) (c q)
       omega
     · rw [ite_eq_right heq]
       simp only [Polynomial.natDegree_zero]
@@ -1006,17 +1007,17 @@ private theorem symbolicGSPoly_shift_coeff_natDegree_le {F : Type} [Field F]
   intro q hq
   calc
     (c q • ((Polynomial.Bivariate.shift
-      (Polynomial.monomial q.1.1.2
-        (Polynomial.monomial q.1.1.1 (Polynomial.monomial q.2.1 1)))
+      (Polynomial.monomial q.1.val.2
+        (Polynomial.monomial q.1.val.1 (Polynomial.monomial q.2.val 1)))
       (Polynomial.C x)
       (Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁)).coeff t).coeff s).natDegree
       ≤ (((Polynomial.Bivariate.shift
-        (Polynomial.monomial q.1.1.2
-          (Polynomial.monomial q.1.1.1 (Polynomial.monomial q.2.1 1)))
+        (Polynomial.monomial q.1.val.2
+          (Polynomial.monomial q.1.val.1 (Polynomial.monomial q.2.val 1)))
         (Polynomial.C x)
         (Polynomial.C y₀ + Polynomial.X * Polynomial.C y₁)).coeff t).coeff s).natDegree :=
         Polynomial.natDegree_smul_le _ _
-    _ ≤ q.2.1 + q.1.1.2 :=
+    _ ≤ q.2.val + q.1.val.2 :=
       symbolicGSBasis_shift_coeff_natDegree_le q x y₀ y₁ s t
     _ ≤ symbolicYSum A := symbolicGSIndex_z_add_y_le A q
 

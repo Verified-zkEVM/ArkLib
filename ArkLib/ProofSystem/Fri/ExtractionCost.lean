@@ -386,7 +386,9 @@ def extractProgram (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F) (q : C
   let zs ← scanProgram ω s hs d w α q
   let p ← Arithmetic.interpolateNodal (zs.val.map fun z => ω z).toArray
     (zs.val.map fun z => w 0 (ω z)).toArray zs.val.length
-  pure ⟨p.val, by rw [p.property, extractPolynomial, profileArithmetic_certified_fst, zs.property]⟩
+  pure ⟨p.val, by
+    rw [p.property, zs.property]
+    exact (profileArithmetic_certified_val _).symm⟩
 
 /-- The extractor program returns `extractPolynomial ω s hs d w α q`. -/
 theorem profileArithmetic_extractProgram_fst (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F)
@@ -493,11 +495,11 @@ has at most `e` coefficients, the measured program of `extractProgram` realizes
 `extractCostBound n s d e`. -/
 def extractBudgetedProgram (e : ℕ) :
     BudgetedProgram
-      (fun x : ExtractorInput F k e => extractPolynomial ω s hs d x.1.1 x.1.2.1 x.1.2.2)
+      (fun x : ExtractorInput F k e => extractPolynomial ω s hs d x.val.1 x.val.2.1 x.val.2.2)
       ArithmeticCost :=
-  arithmeticBudgetedProgram _ (fun x => extractProgram ω s hs d x.1.1 x.1.2.1 x.1.2.2)
+  arithmeticBudgetedProgram _ (fun x => extractProgram ω s hs d x.val.1 x.val.2.1 x.val.2.2)
     (extractCostBound n s d e)
-    fun x => profileArithmetic_extractProgram_le ω s hs d x.1.1 x.1.2.1 x.1.2.2 x.2
+    fun x => profileArithmetic_extractProgram_le ω s hs d x.val.1 x.val.2.1 x.val.2.2 x.property
 
 /-- The budget of `extractBudgetedProgram` is `extractCostBound n s d e`. -/
 @[simp]

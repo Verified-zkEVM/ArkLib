@@ -45,7 +45,7 @@ theorem good_of_invariant (h : CapacityMonitor.History S) (capacity : S → C)
     PermutationProgramming.KilledMass.Good (tables h) := by
   refine ⟨?_, ?_⟩
   · obtain ⟨p⟩ := h.compatible
-    exact ⟨⟨p.1, fun e he => p.2 e (by simpa [tables] using he)⟩⟩
+    exact ⟨⟨p.val, fun e he => p.property e (by simpa [tables] using he)⟩⟩
   · have hf := hinv.programFresh
     refine ⟨?_, ?_, ?_, ?_⟩
     · simpa only [tables, List.map_reverse, List.nodup_reverse] using hf.sourcesNodup
@@ -150,8 +150,8 @@ private theorem mixedJointLaw {β : Type}
     𝒟[PermutationTrace.lazyRunWith (traceAuxImpl auxImpl)
       (simulateQ traceRoute program.withQueryLog) trace] =
     𝒟[uniformExtensions trace.edges trace.compatible >>= fun p =>
-      (fun z => (z, p.1)) <$> PermutationTrace.eagerRunWith (traceAuxImpl auxImpl)
-        p.1 (simulateQ traceRoute program.withQueryLog) trace.edges]) := by
+      (fun z => (z, p.val)) <$> PermutationTrace.eagerRunWith (traceAuxImpl auxImpl)
+        p.val (simulateQ traceRoute program.withQueryLog) trace.edges]) := by
   exact PermutationTrace.lazyRunWith_eq_eagerRunWith _ _ _
 
 end Interactive.DuplexSponge.EagerTable
@@ -354,9 +354,9 @@ theorem hybrid_table_eq_lazy (auxImpl : QueryImpl aux ProbComp)
   calc
     _ = 𝒟[project <$> (uniformExtensions PermutationTrace.emptyTrace.edges
         PermutationTrace.emptyTrace.compatible >>= fun p =>
-        (fun z => (z, p.1)) <$>
+        (fun z => (z, p.val)) <$>
           PermutationTrace.eagerRunWith (EagerTable.traceAuxImpl auxImpl)
-            p.1 (simulateQ EagerTable.traceRoute program.withQueryLog)
+            p.val (simulateQ EagerTable.traceRoute program.withQueryLog)
             PermutationTrace.emptyTrace.edges)] := hproject.evalDist_eq
     _ = 𝒟[($ᵗ (Equiv.Perm S)) >>= fun p =>
         (simulateQ (Endpoints.withAuxTotal auxImpl (Endpoints.eagerHybridImpl p)) program).run

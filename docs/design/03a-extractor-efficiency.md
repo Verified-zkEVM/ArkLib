@@ -231,8 +231,8 @@ responses; use the latter when an interpreted environment is essential, with an 
 Do not introduce a third cost-bound predicate. An adapter from FRI's deterministic `profile`
 should prove equality to the chosen VCVio instrumentation before transporting its bounds.
 
-Retain finite coordinate vectors such as FRI's `CostKind → ℕ`; `CostModel` already supports
-them. `ResourceProfile ℕ Capability` is useful when separating intrinsic work from calls to
+Retain finite coordinate vectors such as FRI's `CostKind → ℕ`; VCVio's charge functions
+`spec.Domain → ω` already support them, since `ω` may be a vector type. `ResourceProfile ℕ Capability` is useful when separating intrinsic work from calls to
 external capabilities. It need not replace every existing vector. If capabilities are substituted,
 use `ResourceProfile.instantiate` and prove the bound for the actual handler programs. Its
 algebraic substitution identity alone does not price a handler or establish its semantics.

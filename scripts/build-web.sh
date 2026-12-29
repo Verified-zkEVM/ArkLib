@@ -6,6 +6,9 @@ echo "Fetching Cache..."
 lake exe cache get
 
 echo "Building Blueprint Declaration Environment..."
+# When many modules fetch the lint plugin at once, Lake can link it several times in parallel, and
+# one link can fail (leanprover/lean4#16874). Building it alone first avoids the race.
+lake build ArkLibLintPlugin:shared
 lake build ArkLibBlueprint
 
 # doc-gen4 and checkdecls are required by the separate docbuild package, which requires ArkLib

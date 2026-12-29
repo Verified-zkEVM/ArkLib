@@ -126,7 +126,7 @@ theorem firstOrder_finite_agreement_solutions_card_le_sharp
   · simp only [hSempty, Finset.card_empty, Nat.cast_zero]
     positivity
   have hAn : A ≤ n := by
-    obtain ⟨P, hP⟩ := Finset.nonempty_iff_ne_empty.mpr hSempty
+    obtain ⟨P, hP⟩ := Finset.ne_empty_iff_nonempty.mp hSempty
     have hbound := Set.ncard_le_card
       ({i : Fin n | P.eval (domain i) = received i} : Set (Fin n))
     simpa only [Nat.card_fin] using (hS P hP).2.trans hbound

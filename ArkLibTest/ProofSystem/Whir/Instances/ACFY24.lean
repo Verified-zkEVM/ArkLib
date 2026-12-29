@@ -590,21 +590,21 @@ end WhirACFY24Test
 
 /--
 info: 'Whir.FiberChart.fiberIdx_fiberBase_fiberPos' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.FiberChart.fiberIdx_fiberBase_fiberPos
 
 /--
 info: 'Whir.FiberChart.fiberBase_fiberIdx' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.FiberChart.fiberBase_fiberIdx
 
 /--
 info: 'Whir.FiberChart.fiberPos_fiberIdx' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.FiberChart.fiberPos_fiberIdx
@@ -981,7 +981,8 @@ info: 'Whir.FiberChart.columnPairIdx_lt' depends on axioms:
 #print axioms Whir.FiberChart.columnPairIdx_lt
 
 /--
-info: 'Whir.FiberChart.columnPoint_lt' depends on axioms: [propext, Quot.sound]
+info: 'Whir.FiberChart.columnPoint_lt' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.FiberChart.columnPoint_lt
@@ -1051,7 +1052,7 @@ info: 'Whir.ACFY24.Plan.preview_weight' depends on axioms:
 
 /--
 info: 'Whir.ACFY24.scalarFoldValue_coeffs' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.ACFY24.scalarFoldValue_coeffs

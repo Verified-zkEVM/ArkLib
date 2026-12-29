@@ -39,15 +39,15 @@ variable {α : Type*} [Fintype α]
 private noncomputable def embeddingMapUnivEquiv {n : ℕ} (S : Finset α) :
     {f : Fin n ↪ α // univ.map f = S} ≃ (Fin n ≃ S) where
   toFun f := Equiv.ofBijective
-    (fun i ↦ ⟨f.1 i, (congrArg (f.1 i ∈ ·) f.2).mp (mem_map_of_mem _ (mem_univ i))⟩)
-    ⟨fun _ _ h ↦ f.1.injective (congrArg Subtype.val h), fun y ↦ by
-      obtain ⟨i, -, hi⟩ := mem_map.mp ((congrArg (y.1 ∈ ·) f.2).mpr y.2)
+    (fun i ↦ ⟨f.val i, (congrArg (f.val i ∈ ·) f.property).mp (mem_map_of_mem _ (mem_univ i))⟩)
+    ⟨fun _ _ h ↦ f.val.injective (congrArg Subtype.val h), fun y ↦ by
+      obtain ⟨i, -, hi⟩ := mem_map.mp ((congrArg (y.val ∈ ·) f.property).mpr y.property)
       exact ⟨i, Subtype.ext hi⟩⟩
   invFun e := ⟨e.toEmbedding.trans (Function.Embedding.subtype (· ∈ S)), by
     ext x
     simp only [mem_map, mem_univ, true_and, Function.Embedding.trans_apply,
       Equiv.coe_toEmbedding, Function.Embedding.subtype_apply]
-    exact ⟨fun ⟨i, hi⟩ ↦ hi ▸ (e i).2, fun hx ↦ ⟨e.symm ⟨x, hx⟩, by simp⟩⟩⟩
+    exact ⟨fun ⟨i, hi⟩ ↦ hi ▸ (e i).property, fun hx ↦ ⟨e.symm ⟨x, hx⟩, by simp⟩⟩⟩
   left_inv _ := Subtype.ext (Function.Embedding.ext fun _ ↦ rfl)
   right_inv _ := Equiv.ext fun _ ↦ rfl
 
@@ -67,7 +67,7 @@ theorem card_filter_embedding_map_univ (n : ℕ) (P : Finset α → Prop) [Decid
       (f := fun f ↦ (⟨univ.map f, by simp⟩ : {S : Finset α // #S = n}))
       fun f hf ↦ by simpa using hf,
     sum_const_nat (m := n !) fun S hS ↦ ?_, mul_comm]
-  rw [← card_filter_embedding_map_univ_eq_factorial S.2, filter_filter]
+  rw [← card_filter_embedding_map_univ_eq_factorial S.property, filter_filter]
   refine congrArg Finset.card (filter_congr fun f _ ↦ ?_)
   rw [Subtype.ext_iff]
   exact ⟨And.right, fun h ↦ ⟨by rw [h]; exact (mem_filter.mp hS).2, h⟩⟩

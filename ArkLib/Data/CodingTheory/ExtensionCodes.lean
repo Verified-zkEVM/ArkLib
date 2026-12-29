@@ -458,7 +458,7 @@ theorem extensionCode_eq_span {ι : Type*}
     intro v hv
     obtain ⟨n, f, g, hsum⟩ := Submodule.mem_span_set'.1 hv
     have hg : ∀ t, ∃ c ∈ (C_B : Set (ι → B)), (algebraMap B F) ∘ c = (g t : ι → F) :=
-      fun t ↦ (g t).2
+      fun t ↦ (g t).property
     choose a ha hga using hg
     intro j
     have hcoord : (fun i ↦ P.coord j (v i)) = ∑ t : Fin n, (P.coord j (f t)) • a t := by

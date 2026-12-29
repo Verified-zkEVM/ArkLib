@@ -37,27 +37,27 @@ direction, and append the normalized edge. No freshness premise is required. Non
 `sampleExtensions`. -/
 noncomputable def lazyImpl : QueryImpl ((α →ₒ α) + (α →ₒ α)) (StateT (Trace α) ProbComp) where
   toFun q := StateT.mk fun t =>
-    (fun p => (permutationOracleImpl p.1 q, record t q p)) <$> sampleExtensions t
+    (fun p => (permutationOracleImpl p.val q, record t q p)) <$> sampleExtensions t
 
 /-! ## Explicit fresh-answer samplers -/
 
 /-- The unused output space of the reversed trace is the original unused input space. -/
 def reversedUnusedEquiv (t : List (α × α)) :
     UnusedOutputs (t.map Prod.swap) ≃ UnusedInputs t where
-  toFun x := ⟨x.1, fun e he => x.2 e.swap (List.mem_map.mpr ⟨e, he, rfl⟩)⟩
-  invFun x := ⟨x.1, by
+  toFun x := ⟨x.val, fun e he => x.property e.swap (List.mem_map.mpr ⟨e, he, rfl⟩)⟩
+  invFun x := ⟨x.val, by
     intro e he
     obtain ⟨original, horiginal, rfl⟩ := List.mem_map.mp he
-    exact x.2 original horiginal⟩
+    exact x.property original horiginal⟩
   left_inv _ := rfl
   right_inv _ := rfl
 
 /-- A fresh inverse query as a fresh forward query to the reversed trace. -/
 def reversedInput (t : Trace α) (y : UnusedOutputs t.edges) :
-    UnusedInputs (t.edges.map Prod.swap) := ⟨y.1, by
+    UnusedInputs (t.edges.map Prod.swap) := ⟨y.val, by
   intro e he
   obtain ⟨original, horiginal, rfl⟩ := List.mem_map.mp he
-  exact y.2 original horiginal⟩
+  exact y.property original horiginal⟩
 
 /-- A fresh inverse answer must be an unused input. -/
 def inverseAnswer (t : Trace α) (y : UnusedOutputs t.edges) (p : Extensions t.edges) :
@@ -155,7 +155,7 @@ noncomputable def lazyRunWith (aux : QueryImpl spec ProbComp) {β : Type}
     ProbComp ((β × List (α × α)) × Equiv.Perm α) :=
   (simulateQ (lazyImplWith aux) oa).run t >>= fun bt =>
     uniformExtensions bt.2.edges bt.2.compatible >>= fun p =>
-      pure ((bt.1, bt.2.edges), p.1)
+      pure ((bt.1, bt.2.edges), p.val)
 
 /-- Exact adaptive eager/lazy equality in the presence of an auxiliary probabilistic oracle.
 No independence is assumed for exposed answers; only the sampler specified by the handlers is
@@ -164,7 +164,7 @@ theorem lazyRunWith_eq_eagerRunWith (aux : QueryImpl spec ProbComp) {β : Type}
     (oa : OracleComp (((α →ₒ α) + (α →ₒ α)) + spec) β) (t : Trace α) :
     (letI : MeasurableSpace ((β × List (α × α)) × Equiv.Perm α) := ⊤
     𝒟[lazyRunWith aux oa t] = 𝒟[uniformExtensions t.edges t.compatible >>=
-      fun p => (fun z => (z, p.1)) <$> eagerRunWith aux p.1 oa t.edges]) := by
+      fun p => (fun z => (z, p.val)) <$> eagerRunWith aux p.val oa t.edges]) := by
   let : MeasurableSpace ((β × List (α × α)) × Equiv.Perm α) := ⊤
   induction oa using OracleComp.inductionOn generalizing t with
   | pure b =>
@@ -177,10 +177,11 @@ theorem lazyRunWith_eq_eagerRunWith (aux : QueryImpl spec ProbComp) {β : Type}
           ((liftM (OracleSpec.query (Sum.inl q)) :
             OracleComp (((α →ₒ α) + (α →ₒ α)) + spec) _) >>= f) t =
           uniformExtensions t.edges t.compatible >>= fun p =>
-            lazyRunWith aux (f (permutationOracleImpl p.1 q)) (record t q p) := by
+            lazyRunWith aux (f (permutationOracleImpl p.val q)) (record t q p) := by
         simp only [lazyRunWith, simulateQ_bind, StateT.run_bind, simulateQ_spec_query,
           lazyImplWith, lazyImpl, sampleExtensions, StateT.run_mk, bind_map_left, bind_assoc]
-      rw [hlazy, evalDist_bind_congr _ _ _ fun p => ih (permutationOracleImpl p.1 q) (record t q p)]
+      rw [hlazy, evalDist_bind_congr _ _ _ fun p =>
+        ih (permutationOracleImpl p.val q) (record t q p)]
       refine (bind_uniformExtensions_record t q (fun r p =>
         (fun z => (z, p)) <$> eagerRunWith aux p (f r) (edge q r :: t.edges))).trans ?_
       refine evalDist_bind_congr _ _ _ fun p => ?_

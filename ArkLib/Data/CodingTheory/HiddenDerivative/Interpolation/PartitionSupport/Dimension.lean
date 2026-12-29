@@ -108,7 +108,7 @@ theorem partitionSupportAreaSlotExponent_eligible {D d W : ℕ} {L : ℝ}
     (partitionSourceExponent p.2.exponents.1 p.2.exponents.2 p.1.val)
   rw [partitionSupportEligible_partitionSourceExponent_iff]
   constructor
-  · exact (mem_natWeightedSimplex (fun i : Fin d => Nat.succ_ne_zero i.val)).mp p.1.2
+  · exact (mem_natWeightedSimplex (fun i : Fin d => Nat.succ_ne_zero i.val)).mp p.1.property
   · push_cast at hslot ⊢
     nlinarith
 

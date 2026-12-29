@@ -51,17 +51,17 @@ open Domain
 variable {F : Type} [NonBinaryField F] [DecidableEq F]
 variable {n : ℕ}
 variable {k : ℕ} (s : Fin (k + 1) → ℕ+) (d : ℕ+)
-variable (domain_size_cond : (2 ^ (∑ i, (s i).1)) * d ≤ 2 ^ n) (i : Fin k)
+variable (domain_size_cond : (2 ^ (∑ i, (s i).val)) * d ≤ 2 ^ n) (i : Fin k)
 variable {ω : SmoothCosetFftDomain n F}
 
 /-! ## Statements, witnesses, and oracle interfaces -/
 
 lemma round_bound {n k : ℕ} {s : Fin (k + 1) → ℕ+} {d : ℕ+}
-    (domain_size_cond : (2 ^ (∑ i, (s i).1)) * d ≤ 2 ^ n) :
-  (∑ i, (s i).1) ≤ n := by
-    have : 2 ^ (∑ i, (s i).1) ≤ 2 ^ n :=
+    (domain_size_cond : (2 ^ (∑ i, (s i).val)) * d ≤ 2 ^ n) :
+  (∑ i, (s i).val) ≤ n := by
+    have : 2 ^ (∑ i, (s i).val) ≤ 2 ^ n :=
       le_of_mul_le_of_one_le_left domain_size_cond
-        (Nat.zero_lt_of_ne_zero (Nat.ne_zero_of_lt d.2))
+        (Nat.zero_lt_of_ne_zero (Nat.ne_zero_of_lt d.property))
     rw [Nat.pow_le_pow_iff_right (by decide)] at this
     exact this
 
@@ -80,7 +80,7 @@ def OracleStatement {F : Type} [Field F] [DecidableEq F]
     (ω : SmoothCosetFftDomain n F)
   (i : Fin (k + 1)) : Fin (i.val + 1) → Type :=
   fun j ↦
-    (ω.subdomain (∑ j' ∈ finRangeTo (k + 1) j.1, s j')).toFinset
+    (ω.subdomain (∑ j' ∈ finRangeTo (k + 1) j.val, s j')).toFinset
     → F
 
 /-- The committed oracle words followed by the explicitly transmitted final polynomial. -/
@@ -89,9 +89,9 @@ def FinalOracleStatement
     {F : Type} [Field F] [DecidableEq F]
   (ω : SmoothCosetFftDomain n F) : Fin (k + 2) → Type :=
   fun j ↦
-    if j.1 = k + 1
+    if j.val = k + 1
     then CompPoly.CPolynomial F
-    else ((ω.subdomain (∑ j' ∈ finRangeTo _ j.1, (s j').1)).toFinset → F)
+    else ((ω.subdomain (∑ j' ∈ finRangeTo _ j.val, (s j').val)).toFinset → F)
 
 /-- Read the explicitly transmitted final polynomial from a completed oracle transcript. -/
 def finalPolynomial (o : ∀ j, FinalOracleStatement s ω j) : CompPoly.CPolynomial F :=
@@ -106,12 +106,12 @@ def initialQuery (z : Fin (2 ^ n)) : (ω.subdomain 0).toFinset :=
 def Witness (F : Type) [NonBinaryField F] {k : ℕ}
     (s : Fin (k + 1) → ℕ+) (d : ℕ+) (i : Fin (k + 2)) :=
   CompPoly.CPolynomial.degreeLT (R := F)
-      (2 ^ ((∑ j', (s j').1) - (∑ j' ∈ finRangeTo _ i.1, (s j').1)) * d)
+      (2 ^ ((∑ j', (s j').val) - (∑ j' ∈ finRangeTo _ i.val, (s j').val)) * d)
 
 lemma witness_lift {F : Type} [NonBinaryField F] [DecidableEq F]
     {k : ℕ} {s : Fin (k + 1) → ℕ+} {d : ℕ+} {p : CompPoly.CPolynomial F} {α : F} {i : Fin (k + 1)} :
     p ∈ Witness F s d i.castSucc →
-      CompPoly.CPolynomial.FoldingPolynomial.cpolyFold p (2 ^ (s i).1) α ∈
+      CompPoly.CPolynomial.FoldingPolynomial.cpolyFold p (2 ^ (s i).val) α ∈
         Witness F s d i.succ := by
   intro deg_bound
   unfold Witness at deg_bound ⊢
@@ -125,23 +125,23 @@ lemma witness_lift {F : Type} [NonBinaryField F] [DecidableEq F]
   by_cases h : q = 0
   · rw [h, FoldingPolynomial.polyFold_zero_eq_zero, degree_zero]
     exact WithBot.bot_lt_coe _
-  · by_cases h' : FoldingPolynomial.polyFold q (2 ^ (s i).1) α = 0
+  · by_cases h' : FoldingPolynomial.polyFold q (2 ^ (s i).val) α = 0
     · rw [h', degree_zero]
       exact WithBot.bot_lt_coe _
     · erw [Polynomial.degree_eq_natDegree h, WithBot.coe_lt_coe] at deg_bound
       erw [Polynomial.degree_eq_natDegree h', WithBot.coe_lt_coe]
       norm_cast at deg_bound ⊢
       have hlt : Nat.instPreorder.toLT = instLTNat := rfl
-      have : 2 ^ (s i).1 > 0 := by
+      have : 2 ^ (s i).val > 0 := by
         simp only [gt_iff_lt, Nat.ofNat_pos, pow_pos]
       apply lt_of_le_of_lt FoldingPolynomial.polyFold_natDegree_le
       rw [hlt]
       have arith {a b c : ℕ} (h : b ≥ c) (h' : a ≤ c) : a + (b - c) = b - (c - a) := by
         rw [Nat.sub_sub_right b h', Nat.sub_add_comm h, Nat.add_comm]
-      change q.natDegree / 2 ^ (s i).1 <
-        2 ^ ((∑ j', (s j').1) - ∑ j' ∈ finRangeTo (k + 1) (i.1 + 1), (s j').1) * d
+      change q.natDegree / 2 ^ (s i).val <
+        2 ^ ((∑ j', (s j').val) - ∑ j' ∈ finRangeTo (k + 1) (i.val + 1), (s j').val) * d
       rw [Nat.div_lt_iff_lt_mul this]
-      rw [mul_comm _ (2 ^ (s i).1), ← mul_assoc, ← pow_add, arith]
+      rw [mul_comm _ (2 ^ (s i).val), ← mul_assoc, ← pow_add, arith]
       · convert deg_bound
         rw [sum_finRangeTo_add_one]
         simp
@@ -151,15 +151,15 @@ lemma witness_lift {F : Type} [NonBinaryField F] [DecidableEq F]
       · apply Finset.single_le_sum (f := fun j ↦ ↑(s j)) (fun _ _ => Nat.zero_le _)
         simp only [finRangeTo, List.mem_toFinset]
         apply List.mem_take_iff_getElem.mpr
-        use i.1
+        use i.val
         use
           (by
-            have := i.2
+            have := i.isLt
             simp only [List.length_finRange, Nat.add_min_add_right, gt_iff_lt]
-            by_cases h : i.1 = 0
+            by_cases h : i.val = 0
             · rw [h]
               simp
-            · have : 1 ≤ i.1 := by omega
+            · have : 1 ≤ i.val := by omega
               refine (Nat.sub_lt_iff_lt_add this).mp ?_
               rw [Nat.lt_min]
               omega
@@ -172,20 +172,19 @@ instance {i : Fin (k + 1)} : ∀ j, OracleInterface (OracleStatement s ω i j) :
 instance finalOracleStatementInterface :
   ∀ j, OracleInterface (FinalOracleStatement s ω j) := fun j ↦
   { Query :=
-      if j = k + 1 then Unit else (ω.subdomain (∑ j' ∈ finRangeTo _ j.1, s j')).toFinset
+      if j = k + 1 then Unit else (ω.subdomain (∑ j' ∈ finRangeTo _ j.val, s j')).toFinset
     spec := fun _ ↦ if j = k + 1 then CompPoly.CPolynomial F else F
     answer := fun stmt q ↦
       if h : j = k + 1 then
         let st : CompPoly.CPolynomial F := cast (by simp [FinalOracleStatement, h]) stmt
         cast (by simp [h]) st
       else
-        let st : (ω.subdomain (∑ j' ∈ finRangeTo _ j.1, s j')).toFinset
+        let st : (ω.subdomain (∑ j' ∈ finRangeTo _ j.val, s j')).toFinset
           → F :=
           cast (by {
             simp [FinalOracleStatement, h]
-            rfl
           }) stmt
-        let pt : (ω.subdomain (∑ j' ∈ finRangeTo _ j.1, s j')).toFinset :=
+        let pt : (ω.subdomain (∑ j' ∈ finRangeTo _ j.val, s j')).toFinset :=
           cast (by {
             simp [h]
           }) q
@@ -193,11 +192,11 @@ instance finalOracleStatementInterface :
 
 @[simp]
 lemma range_lem₁ {i : Fin (k + 1)} (q) :
-    [FinalOracleStatement s ω]ₒ.Range ⟨⟨i.1, Nat.lt_succ_of_lt i.2⟩, q⟩ = F := by
+    [FinalOracleStatement s ω]ₒ.Range ⟨⟨i.val, Nat.lt_succ_of_lt i.isLt⟩, q⟩ = F := by
   unfold OracleSpec.Range FinalOracleStatement OracleInterface.toOracleSpec
   unfold OracleInterface.Query OracleInterface.Response
   unfold finalOracleStatementInterface
-  simp [Nat.ne_of_lt i.2]
+  simp [Nat.ne_of_lt i.isLt]
 
 @[simp]
 lemma range_lem₂ (q) :
@@ -210,7 +209,7 @@ lemma range_lem₂ (q) :
 @[simp]
 lemma query_lem (j) :
     (finalOracleStatementInterface (ω := ω) s j).Query =
-      if j = k + 1 then Unit else (ω.subdomain (∑ j' ∈ finRangeTo _ j.1, s j')).toFinset := by
+      if j = k + 1 then Unit else (ω.subdomain (∑ j' ∈ finRangeTo _ j.val, s j')).toFinset := by
   unfold finalOracleStatementInterface
   rfl
 
@@ -226,7 +225,7 @@ def inputRelation (δ : ℝ≥0) :
         (Statement F i.castSucc × (∀ j, OracleStatement s ω i.castSucc j)) ×
         Witness F s d i.castSucc.castSucc
       ) := {sw | Code.relHammingDist (sw.1.2 (Fin.last i.val))
-        (fun x ↦ sw.2.1.eval x.1) ≤ δ}
+        (fun x ↦ sw.2.val.eval x.val) ≤ δ}
 
 /-- The latest oracle word after non-final folding round `i` is within relative Hamming
 distance `δ` of the output degree-bounded witness polynomial's evaluations on its domain. -/
@@ -236,7 +235,7 @@ def outputRelation (δ : ℝ≥0) :
         (Statement F i.succ × (∀ j, OracleStatement s ω i.succ j)) ×
         Witness F s d i.succ.castSucc
       ) := {sw | Code.relHammingDist (sw.1.2 (Fin.last (i.val + 1)))
-        (fun x ↦ sw.2.1.eval x.1) ≤ δ}
+        (fun x ↦ sw.2.val.eval x.val) ≤ δ}
 
 /-- Each round of the FRI protocol begins with the verifier sending a random field element as the
   challenge to the prover, and ends with the prover sending an oracle to
@@ -248,7 +247,7 @@ def pSpec : ProtocolSpec 2 :=
     !v[.V_to_P, .P_to_V],
     !v[
         F,
-        (ω.subdomain (∑ j' ∈ finRangeTo (k + 1) (i.1 + 1), (s j').1)).toFinset → F
+        (ω.subdomain (∑ j' ∈ finRangeTo (k + 1) (i.val + 1), (s j').val)).toFinset → F
       ]
   ⟩
 
@@ -296,7 +295,7 @@ noncomputable instance [Finite F] {i : Fin k} :
 def appendFoldOracle
     (o : ∀ j, OracleStatement s ω i.castSucc j) (p : CompPoly.CPolynomial F) :
     ∀ j, OracleStatement s ω i.succ j :=
-  fun j ↦ if h : j.1 < i.1 + 1 then o ⟨j.1, h⟩ else fun x ↦ p.eval x.1
+  fun j ↦ if h : j.val < i.val + 1 then o ⟨j.val, h⟩ else fun x ↦ p.eval x.val
 
 /-- Appending a folded word preserves every previously committed oracle, including the
 latest one. In particular, round zero preserves the input oracle. -/
@@ -311,7 +310,7 @@ theorem appendFoldOracle_castSucc
 @[simp]
 theorem appendFoldOracle_last
     (o : ∀ j, OracleStatement s ω i.castSucc j) (p : CompPoly.CPolynomial F) :
-    appendFoldOracle s i o p (Fin.last (i.val + 1)) = fun x ↦ p.eval x.1 := by
+    appendFoldOracle s i o p (Fin.last (i.val + 1)) = fun x ↦ p.eval x.val := by
   simp [appendFoldOracle]
   rfl
 
@@ -334,15 +333,15 @@ def foldProver :
   sendMessage
   | ⟨0, h⟩ => nomatch h
   | ⟨1, _⟩ => fun ⟨⟨chals, o⟩, p⟩ ↦
-    pure ⟨fun x ↦ p.1.eval x.1, ⟨⟨chals, o⟩, p⟩⟩
+    pure ⟨fun x ↦ p.val.eval x.val, ⟨⟨chals, o⟩, p⟩⟩
 
   receiveChallenge
   | ⟨0, _⟩ => fun ⟨⟨chals, o⟩, p⟩ ↦ pure <|
     fun (α : F) ↦
       ⟨
         ⟨Fin.append chals (fun (_ : Fin 1) => α), o⟩,
-        ⟨CompPoly.CPolynomial.FoldingPolynomial.cpolyFold p.1 (2 ^ (s i.castSucc).1) α,
-          witness_lift p.2⟩
+        ⟨CompPoly.CPolynomial.FoldingPolynomial.cpolyFold p.val (2 ^ (s i.castSucc).val) α,
+          witness_lift p.property⟩
       ⟩
   | ⟨1, h⟩ => nomatch h
 
@@ -350,7 +349,7 @@ def foldProver :
     ⟨
       ⟨
         chals,
-        appendFoldOracle s i o p.1
+        appendFoldOracle s i o p.val
       ⟩,
       p
     ⟩
@@ -368,7 +367,7 @@ def foldVerifier :
       fun j ↦
         if h : j.val = (i.val + 1)
         then Sum.inr ⟨1, by simp⟩
-        else Sum.inl ⟨j.val, by have := Nat.lt_succ_iff_lt_or_eq.mp j.2; aesop⟩,
+        else Sum.inl ⟨j.val, by have := Nat.lt_succ_iff_lt_or_eq.mp j.isLt; aesop⟩,
       by intros _; aesop
     ⟩
     hEq := by
@@ -422,7 +421,7 @@ def inputRelation (δ : ℝ≥0) :
         ) ×
         Witness F s d (Fin.last k).castSucc
       ) := {sw | Code.relHammingDist (sw.1.2 (Fin.last k))
-        (fun x ↦ sw.2.1.eval x.1) ≤ δ}
+        (fun x ↦ sw.2.val.eval x.val) ≤ δ}
 
 /-- Proximity of the transmitted final polynomial's evaluations to the final witness.
 The witness type enforces the final degree bound. These stage relations describe proximity;
@@ -433,9 +432,9 @@ def outputRelation (δ : ℝ≥0) :
         (FinalStatement F k × ∀ j, FinalOracleStatement s ω j) ×
         Witness F s d (Fin.last (k + 1))
       ) := {sw | Code.relHammingDist
-        (fun x : (ω.subdomain (∑ j, (s j).1)).toFinset ↦
-          (finalPolynomial s sw.1.2).eval x.1)
-        (fun x ↦ sw.2.1.eval x.1) ≤ δ}
+        (fun x : (ω.subdomain (∑ j, (s j).val)).toFinset ↦
+          (finalPolynomial s sw.1.2).eval x.val)
+        (fun x ↦ sw.2.val.eval x.val) ≤ δ}
 
 /-- One field challenge followed by a polynomial message. -/
 @[reducible]
@@ -499,7 +498,7 @@ def finalFoldProver :
   sendMessage
   | ⟨0, h⟩ => nomatch h
   | ⟨1, _⟩ => fun ⟨⟨chals, o⟩, p⟩ ↦
-    pure ⟨p.1, ⟨⟨chals, o⟩, p⟩⟩
+    pure ⟨p.val, ⟨⟨chals, o⟩, p⟩⟩
 
   receiveChallenge
   | ⟨0, _⟩ => fun ⟨⟨chals, o⟩, p⟩ ↦ pure <|
@@ -507,10 +506,10 @@ def finalFoldProver :
       ⟨
         ⟨Fin.vappend chals !v[α], o⟩,
         ⟨
-          CompPoly.CPolynomial.FoldingPolynomial.cpolyFold p.1 (2 ^ (s (Fin.last k)).1) α, by
-            change CompPoly.CPolynomial.FoldingPolynomial.cpolyFold p.1
-              (2 ^ (s (Fin.last k)).1) α ∈ Witness F s d (Fin.last k).succ
-            exact witness_lift p.2
+          CompPoly.CPolynomial.FoldingPolynomial.cpolyFold p.val (2 ^ (s (Fin.last k)).val) α, by
+            change CompPoly.CPolynomial.FoldingPolynomial.cpolyFold p.val
+              (2 ^ (s (Fin.last k)).val) α ∈ Witness F s d (Fin.last k).succ
+            exact witness_lift p.property
         ⟩
       ⟩
   | ⟨1, h⟩ => nomatch h
@@ -521,14 +520,14 @@ def finalFoldProver :
         chals,
         fun j ↦ by
           unfold FinalOracleStatement
-          if h : j.1 = k + 1
+          if h : j.val = k + 1
           then
             simp_all only [↓reduceIte]
             obtain ⟨val, property⟩ := p
             exact val
           else
           rw [ite_eq_right h]
-          exact o ⟨j.1, Nat.lt_of_le_of_ne (Fin.is_le j) h⟩
+          exact o ⟨j.val, Nat.lt_of_le_of_ne (Fin.is_le j) h⟩
       ⟩,
       p
     ⟩
@@ -555,7 +554,7 @@ def finalFoldVerifier :
       fun j ↦
         if h : j.val = (k + 1)
         then Sum.inr ⟨1, by simp⟩
-        else Sum.inl ⟨j.val, by have := Nat.lt_succ_iff_lt_or_eq.mp j.2; aesop⟩,
+        else Sum.inl ⟨j.val, by have := Nat.lt_succ_iff_lt_or_eq.mp j.isLt; aesop⟩,
       by intros _; aesop
     ⟩
     hEq := by
@@ -598,7 +597,6 @@ def finalFoldVerifier :
         congr 1
         case e_1 =>
           simp only [FinalOracleStatement, h, ↓reduceIte, finRangeTo]
-          rfl
         case e_2 => simp only [h, ↓reduceIte]
         case e_3 =>
           refine Function.hfunext (by simp [h]) ?_
@@ -668,7 +666,7 @@ instance : ∀ j, OracleInterface ((pSpec (ω := ω) l).Message j) := fun j ↦
 
 instance : ∀ j, OracleInterface ((pSpec (ω := ω) l).Challenge j) := fun j ↦ by
     unfold Challenge
-    rw [Fin.fin_one_eq_zero j.1]
+    rw [Fin.fin_one_eq_zero j.val]
     exact OracleInterface.instFunction
 
 noncomputable instance : ∀ j, Inhabited ((pSpec (ω := ω) l).Challenge j) := by
@@ -720,17 +718,16 @@ def queryProver :
 def queryCodeword (k : ℕ) (s : Fin (k + 1) → ℕ+) {i : Fin (k + 1)}
     (w :
         (ω.subdomain
-          (∑ j' ∈ finRangeTo (k + 1) i.1, (s j').1)).toFinset) :
+          (∑ j' ∈ finRangeTo (k + 1) i.val, (s j').val)).toFinset) :
     OracleComp [FinalOracleStatement s ω]ₒ F :=
   liftM (cast (β := OracleQuery [FinalOracleStatement s ω]ₒ F)
     (by simp only [range_lem₁])
     (OracleSpec.query
       (show [FinalOracleStatement s ω]ₒ.Domain from
-        ⟨⟨i.1, by omega⟩,
+        ⟨⟨i.val, by omega⟩,
           cast (by
             unfold OracleInterface.Query finalOracleStatementInterface
-            simp only [Nat.ne_of_lt i.2, ↓reduceIte]
-            congr 3) w⟩)))
+            simp only [Nat.ne_of_lt i.isLt, ↓reduceIte]) w⟩)))
 
 /-- Read the final polynomial from the retained oracle history. -/
 def getConst (k : ℕ) (s : Fin (k + 1) → ℕ+) :
@@ -744,8 +741,8 @@ def getConst (k : ℕ) (s : Fin (k + 1) → ℕ+) :
 /-- Project an initial-domain query to the input domain of folding round `i`. -/
 def queryPoint (i : Fin (k + 1))
     (x : (ω.subdomain 0).toFinset) :
-    (ω.subdomain (∑ j ∈ finRangeTo (k + 1) i.val, (s j).1)).toFinset :=
-  ⟨x.val ^ (2 ^ (∑ j ∈ finRangeTo (k + 1) i.val, (s j).1)),
+    (ω.subdomain (∑ j ∈ finRangeTo (k + 1) i.val, (s j).val)).toFinset :=
+  ⟨x.val ^ (2 ^ (∑ j ∈ finRangeTo (k + 1) i.val, (s j).val)),
     CosetFftDomainClass.pow_mem_subdomain_of_mem_subdomain_0_toFinset
       x.property⟩
 
@@ -754,10 +751,10 @@ open FftDomain in
 open CosetFftDomainClass in
 /-- The complete folding block queried at one projected position. The ordering is the
 existing FFT-domain enumeration used by the executable verifier. -/
-def queryBlock (k_le_n : (∑ j, (s j).1) ≤ n) (i : Fin (k + 1))
+def queryBlock (k_le_n : (∑ j, (s j).val) ≤ n) (i : Fin (k + 1))
     (x : (ω.subdomain 0).toFinset) :
-    List (ω.subdomain (∑ j ∈ finRangeTo (k + 1) i.val, (s j).1)).toFinset :=
-  (ω.toFftDomain.subdomain (n - (s i).1)).toList.map fun r ↦
+    List (ω.subdomain (∑ j ∈ finRangeTo (k + 1) i.val, (s j).val)).toFinset :=
+  (ω.toFftDomain.subdomain (n - (s i).val)).toList.map fun r ↦
     ⟨r.val * (queryPoint s i x).val, by
       rw [CosetFftDomainClass.mem_toFinset_iff_mem]
       apply mem_subdomain_of_mem_fft_subdomain_of_mem_subdomain (i := n - s i)
@@ -767,7 +764,6 @@ def queryBlock (k_le_n : (∑ j, (s j).1) ≤ n) (i : Fin (k + 1))
         calc
           _ = ∑ j ∈ finRangeTo (k + 1) (i.val + 1), (s j).val := by
             rw [sum_finRangeTo_add_one]
-            rfl
           _ ≤ ∑ j, (s j).val := Finset.sum_le_sum_of_subset (by simp)
           _ ≤ n := k_le_n
       · exact FftDomain.mem_toFinset_iff_mem.mp r.property
@@ -787,7 +783,7 @@ def queryNext (p : CompPoly.CPolynomial F)
   else pure (p.eval ((queryPoint s i x).val ^ (2 ^ (s (Fin.last k)).val)))
 
 /-- Check one folding transition by interpolating the queried block at challenge `α`. -/
-def checkRound (k_le_n : (∑ j, (s j).1) ≤ n) (p : CompPoly.CPolynomial F)
+def checkRound (k_le_n : (∑ j, (s j).val) ≤ n) (p : CompPoly.CPolynomial F)
     (α : F) (i : Fin (k + 1)) (x : (ω.subdomain 0).toFinset) :
     OracleComp [FinalOracleStatement s ω]ₒ Bool := do
   let pts ← (queryBlock s k_le_n i x).mapM fun q ↦ do
@@ -798,7 +794,7 @@ def checkRound (k_le_n : (∑ j, (s j).1) ≤ n) (p : CompPoly.CPolynomial F)
 
 /-- The query verifier's computational core only reads the committed oracle history.
 Both loops short-circuit on the first failed local check. -/
-def verifyQueries (k_le_n : (∑ j', (s j').1) ≤ n) (l : ℕ)
+def verifyQueries (k_le_n : (∑ j', (s j').val) ≤ n) (l : ℕ)
     (prevChallenges : FinalStatement F k) (xs : Fin l → (ω.subdomain 0).toFinset) :
     OptionT (OracleComp [FinalOracleStatement s ω]ₒ) (FinalStatement F k) := do
     let p ← getConst (ω := ω) k s
@@ -808,7 +804,7 @@ def verifyQueries (k_le_n : (∑ j', (s j').1) ≤ n) (l : ℕ)
     pure prevChallenges
 
 /-- Run every local folding check along each independently sampled initial-domain query. -/
-def queryVerifier (k_le_n : (∑ j', (s j').1) ≤ n) (l : ℕ) :
+def queryVerifier (k_le_n : (∑ j', (s j').val) ≤ n) (l : ℕ) :
     OracleVerifier []ₒ
       (FinalStatement F k) (FinalOracleStatement s ω)
       (FinalStatement F k) (FinalOracleStatement s ω)

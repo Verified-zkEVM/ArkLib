@@ -144,7 +144,7 @@ theorem closeCodewordsRel_eq_eval_image_agreeingPolynomials
       hdelta hn _ _).mp hDistance
   · rintro ⟨message, hAgreement, rfl⟩
     refine ⟨ReedSolomon.evalOnPoints_mem_code_of_degree_lt
-      (Polynomial.mem_degreeLT.mp message.2), ?_⟩
+      (Polynomial.mem_degreeLT.mp message.property), ?_⟩
     exact (relHammingDist_le_capacityRadius_iff_capacityAgreementThreshold_le
       hdelta hn _ _).mpr hAgreement
 
