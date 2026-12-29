@@ -137,13 +137,6 @@ example : points.card ≤ 7 :=
   card_le_of_exists_not_holds (RingHom.id F).injective bounded passing
     ⟨false, small_false⟩ degree_bound
 
-example : (3 : ℚ) / 17 ≤ 7 / 17 ∧ (7 : ℚ) / 17 < 1 := by
-  have h := ratio_le_of_exists_not_holds (RingHom.id F).injective bounded passing
-    ⟨false, small_false⟩ degree_bound
-  rw [show points.card = 3 by decide, ZMod.card] at h
-  change ((3 : ℕ) : ℚ) / (17 : ℕ) ≤ ((7 : ℕ) : ℚ) / (17 : ℕ) at h
-  exact ⟨by simpa only [Nat.cast_ofNat] using h, by norm_num⟩
-
 open scoped ProbabilityTheory
 
 private instance : SampleableType F := inferInstanceAs (SampleableType (Fin 17))

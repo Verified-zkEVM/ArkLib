@@ -115,16 +115,6 @@ theorem card_le_of_exists_not_holds (hφ : Function.Injective φ)
   exact (card_le_of_not_holds hφ (hρ j) hs hj).trans (Nat.sub_le_sub_right
     (Nat.mul_le_mul_left 2 (hD j)) 1)
 
-/-- Under uniform sampling from a finite field, any set of passing points has probability
-at most $(2D-1)/|F|$ if a row fails and all modulus degrees are at most $D$. -/
-theorem ratio_le_of_exists_not_holds [Fintype F] (hφ : Function.Injective φ)
-    (hρ : ∀ j, (ρ j).natDegree < (rows j).degree)
-    (hs : ∀ a ∈ s, Passes rows ρ φ a) (h : ∃ j, ¬ (rows j).Holds)
-    {D : ℕ} (hD : ∀ j, (rows j).degree ≤ D) :
-    (s.card : ℚ) / Fintype.card F ≤ ((2 * D - 1 : ℕ) : ℚ) / Fintype.card F :=
-  div_le_div_of_nonneg_right (Nat.cast_le.mpr
-    (card_le_of_exists_not_holds hφ hρ hs h hD)) (Nat.cast_nonneg _)
-
 open scoped ProbabilityTheory
 
 /-- For a uniformly sampled point, a false row bounds the probability that every row passes
