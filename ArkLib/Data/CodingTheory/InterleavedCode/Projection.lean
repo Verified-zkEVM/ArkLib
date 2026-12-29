@@ -153,7 +153,7 @@ theorem exists_rowFunctional_forall_notMem (C : ModuleCode ι F A) (U : ℓ → 
     · refine Submodule.exists_forall_notMem_of_card_le s _ hp ?_
       rwa [ENat.card_eq_coe_natCard F, Nat.cast_le] at hs
     · obtain ⟨l, hl⟩ := Submodule.exists_forall_notMem_of_forall_ne_top
-        (fun x : s ↦ goodRowFunctionals C U (T x)) fun x ↦ hp x x.2
+        (fun x : s ↦ goodRowFunctionals C U (T x)) fun x ↦ hp x x.property
       exact ⟨l, fun x hx ↦ hl ⟨x, hx⟩⟩
   exact ⟨l, fun x hx ↦ not_forall.mp fun h ↦ hl x hx ((mem_goodRowFunctionals_iff C U _ l).mpr h)⟩
 

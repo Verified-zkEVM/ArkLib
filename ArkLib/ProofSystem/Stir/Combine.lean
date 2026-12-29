@@ -532,13 +532,13 @@ theorem combine_theorem
     simp only [card_empty, CharP.cast_eq_zero, hempty, mul_zero, ge_iff_le, Std.le_refl,
       empty_subset, and_true, true_and]
     rw [Fintype.card_eq_zero_iff] at hempty
-    exists (fun i j => False.elim <| hempty.1 j)
+    exists (fun i j => False.elim <| hempty.false j)
     intro i
     simp only [ReedSolomon.code, Submodule.mem_map]
     exists 0
     simp only [zero_mem, map_zero, true_and]
     ext j
-    exact (False.elim <| hempty.1 j)
+    exact (False.elim <| hempty.false j)
   · generalize htotal: total_terms dstar degs = total
     rw [Fintype.card_eq_zero_iff, not_isEmpty_iff] at hempty
     rcases total with _ | total

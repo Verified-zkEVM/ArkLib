@@ -120,7 +120,7 @@ private theorem X_none_affineDimension_zero {J : Ideal R}
 
 /-- On one variable, the bidegree pullback degree bounds the single point on `X none = 0`. -/
 example : (1 : ℚ) ≤ affineDegree
-    ((Ideal.span {(X none : R)}).comap (bidegreeMap Empty ℚ 1 1)) := by
+    ((Ideal.span {(X none : R)}).comap (RingHomClass.toRingHom (bidegreeMap Empty ℚ 1 1))) := by
   have h := MvPolynomial.bidegreeHypersurface_incidence_off_excluded_sharp
     (F := ℚ) (σ := Empty) (a := 1) (b := 1) (n := 0) (A := 0) (L := 0)
     (ha := by norm_num) (hb := by norm_num) (hLA := by norm_num)
@@ -144,7 +144,7 @@ example : (1 : ℚ) ≤ affineDegree
 
 /-- The sharp estimate also applies when `A > n`; then a nonempty point set is impossible. -/
 example : (0 : ℚ) ≤ affineDegree
-    ((Ideal.span {(X none : R)}).comap (bidegreeMap Empty ℚ 1 1)) *
+    ((Ideal.span {(X none : R)}).comap (RingHomClass.toRingHom (bidegreeMap Empty ℚ 1 1))) *
       (((0 - 0 + 1 : ℕ) : ℚ) / ((1 - 0 + 1 : ℕ) : ℚ)) ^
         (affineHilbertPolynomial (Ideal.span {(X none : R)})).natDegree := by
   have h := MvPolynomial.bidegreeHypersurface_incidence_off_excluded_sharp
@@ -166,7 +166,7 @@ example : (0 : ℚ) ≤ affineDegree
 
 /-- The hybrid bound also counts this point, whose hypersurface has affine dimension zero. -/
 example : (1 : ℚ) ≤ affineDegree
-    ((Ideal.span {(X none : R)}).comap (bidegreeMap Empty ℚ 1 1)) := by
+    ((Ideal.span {(X none : R)}).comap (RingHomClass.toRingHom (bidegreeMap Empty ℚ 1 1))) := by
   have h := MvPolynomial.bidegreeHypersurface_incidence_off_excluded_hybrid
     (F := ℚ) (σ := Empty) (a := 1) (b := 1) (n := 0) (A := 0) (L := 0) (k := 0)
     (ha := by norm_num) (hb := by norm_num) (hLA := by norm_num) (hkA := by norm_num)

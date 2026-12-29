@@ -107,14 +107,14 @@ def accumulatorFactors :
       Plonk.GrandProduct.denominator_toPoly]
     exact (degree_accumulatorDenominator_le _ _ _ _).trans_lt
       (by exact_mod_cast Nat.lt_succ_self _)⟩
-  frame := {q | Polynomial.ZeroOn ix.points (gateResidual ix q.1.1 q.2.2).1.toPoly}
+  frame := {q | Polynomial.ZeroOn ix.points (gateResidual ix q.1.1 q.2.2).val.toPoly}
 
 /-- **The claims after the copy fingerprint.** A claim is a statement `(x, (β, γ))` with the wire
 oracle data `((), a)`. It lies in the language when the gate residual with public input `x`
 vanishes on `H` and the two fingerprint products agree on `H`:
 `∏_{h ∈ H} N_βγ(h) = ∏_{h ∈ H} Q_βγ(h)`. -/
 def fingerprintLanguage : Set (FingerprintStmt ix × (WireBundle ix).Data) :=
-  {q | Polynomial.ZeroOn ix.points (gateResidual ix q.1.1 q.2.2).1.toPoly ∧
+  {q | Polynomial.ZeroOn ix.points (gateResidual ix q.1.1 q.2.2).val.toPoly ∧
     ∏ h ∈ ix.points,
         (Plonk.GrandProduct.numerator ix.ω ix.hω ix.labels q.2.2 q.1.2.1 q.1.2.2).toPoly.eval h =
       ∏ h ∈ ix.points,

@@ -360,8 +360,8 @@ def ChallengeNode.appendEquiv {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P ro
       rw [Node.position_appendEquiv]
       rcases Node.appendEquiv protocol₁ protocol₂ n with m | x <;> rfl).trans
   (Equiv.subtypeSum.trans (Equiv.sumCongr (Equiv.refl _)
-    { toFun := fun x => ⟨x.1.1, x.1.2, x.2⟩
-      invFun := fun x => ⟨⟨x.1, x.2.1⟩, x.2.2⟩
+    { toFun := fun x => ⟨x.val.1, x.val.2, x.property⟩
+      invFun := fun x => ⟨⟨x.1, x.2.val⟩, x.2.property⟩
       left_inv := fun _ => rfl
       right_inv := fun _ => rfl }))
 

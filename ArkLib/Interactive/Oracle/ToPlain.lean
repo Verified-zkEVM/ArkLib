@@ -241,8 +241,8 @@ end ProtocolSpec
 `protocol.toPlain` comes from. It forgets the values of the oracle messages before the node. -/
 def ChallengeNode.erase {protocol : OracleProtocolSpec}
     (c : ChallengeNode plainRoles protocol.toPlain) : ChallengeNode oracleRoles protocol :=
-  ⟨OracleProtocolSpec.eraseNode protocol c.1,
-    (OracleProtocolSpec.owner_position_eraseNode protocol c.1).trans c.2⟩
+  ⟨OracleProtocolSpec.eraseNode protocol c.val,
+    (OracleProtocolSpec.owner_position_eraseNode protocol c.val).trans c.property⟩
 
 namespace OracleProtocolSpec
 
@@ -252,7 +252,7 @@ def plainDraw {m : Type → Type v} : (protocol : OracleProtocolSpec) →
     ((c : ChallengeNode oracleRoles protocol) → m (challengeSpec oracleRoles protocol c)) →
     (c : ChallengeNode plainRoles protocol.toPlain) →
       m (challengeSpec plainRoles protocol.toPlain c)
-  | .pure _, _, c => c.1.elim
+  | .pure _, _, c => c.val.elim
   | .liftBind (.message _) _, _, ⟨.inl _, h⟩ => nomatch h
   | .liftBind (.message _) next, draw, ⟨.inr ⟨x, n⟩, h⟩ =>
     plainDraw (next x) (fun c => draw ⟨.inr ⟨x, c.val⟩, c.property⟩) ⟨n, h⟩
@@ -533,7 +533,7 @@ theorem plainDraw_map {m : Type → Type v} {n : Type → Type v'} (F : {α : Ty
     (draw : (c : ChallengeNode oracleRoles protocol) → m (challengeSpec oracleRoles protocol c)) →
     (c : ChallengeNode plainRoles protocol.toPlain) →
     plainDraw protocol (fun c => F (draw c)) c = F (plainDraw protocol draw c)
-  | .pure _, _, c => c.1.elim
+  | .pure _, _, c => c.val.elim
   | .liftBind (.message _) _, _, ⟨.inl _, h⟩ => nomatch h
   | .liftBind (.message _) next, draw, ⟨.inr ⟨x, node⟩, h⟩ =>
     @plainDraw_map m n F (next x) (fun c => draw ⟨.inr ⟨x, c.val⟩, c.property⟩) ⟨node, h⟩

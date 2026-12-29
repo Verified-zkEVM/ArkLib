@@ -81,7 +81,7 @@ elementary symmetric sums `e_i(S) = ∑_{A ⊆ S, |A| = i} ∏_{α ∈ A} α` eq
 all `i ≤ c`. Including `i = 0` records `lam 0 = 1` for nonempty families. -/
 def IsUsefulFamilyWith (H : Finset F) (khat c : ℕ) (𝒮 : Finset (Finset F))
     (lam : ℕ → F) : Prop :=
-  ∀ S ∈ 𝒮, S ⊆ H ∧ S.card = khat ∧ ∀ i ≤ c, S.1.esymm i = lam i
+  ∀ S ∈ 𝒮, S ⊆ H ∧ S.card = khat ∧ ∀ i ≤ c, S.val.esymm i = lam i
 
 /-- A family is `(H, k̂, c)`-useful if its members share the first `c` elementary symmetric
 sums. -/
@@ -99,7 +99,7 @@ vanishing polynomial `V_S(Y) = ∏_{α ∈ S} (Y - α)` decomposes as
 `V_S = ∑_{i=0}^{c} (-1)^i λ_i Y^{k̂-i} + p_S` with `deg p_S ≤ k̂ - c - 1`.
 Mathlib's `Multiset.prod_X_sub_X_eq_sum_esymm` (Vieta) provides the full expansion. -/
 theorem prod_X_sub_C_eq_leadingPart_add_remainder {S : Finset F} {khat c : ℕ} {lam : ℕ → F}
-    (hcard : S.card = khat) (hesymm : ∀ i ≤ c, S.1.esymm i = lam i) :
+    (hcard : S.card = khat) (hesymm : ∀ i ≤ c, S.val.esymm i = lam i) :
     ∃ p : F[X], p.degree ≤ ((khat - c - 1 : ℕ) : WithBot ℕ) ∧
       ∏ α ∈ S, (X - C α) = leadingPart khat c lam + p := by
   classical
@@ -113,12 +113,12 @@ theorem prod_X_sub_C_eq_leadingPart_add_remainder {S : Finset F} {khat c : ℕ} 
     rw [← Finset.sum_subset hrange]
     · apply Finset.sum_congr rfl
       intro i hi
-      have hcard' : S.1.card = khat := hcard
+      have hcard' : S.val.card = khat := hcard
       rw [map_mul, map_pow, map_neg, map_one, mul_assoc, hcard',
         hesymm i (by have := Finset.mem_range.mp hi; omega)]
     · intro i hi hnot
       have hci : i ≤ c := by have := Finset.mem_range.mp hi; omega
-      have hsi : S.1.card < i := by
+      have hsi : S.val.card < i := by
         have : ¬ i < S.card + 1 := by simpa only [Finset.mem_range] using hnot
         change S.card < i
         omega
@@ -128,19 +128,19 @@ theorem prod_X_sub_C_eq_leadingPart_add_remainder {S : Finset F} {khat c : ℕ} 
   -- Full Vieta expansion of the vanishing polynomial, with each summand in
   -- `C _ * X ^ _` normal form.
   have hV : ∏ α ∈ S, (X - C α)
-      = ∑ j ∈ Finset.range (S.card + 1), C ((-1) ^ j * S.1.esymm j) * X ^ (S.card - j) := by
+      = ∑ j ∈ Finset.range (S.card + 1), C ((-1) ^ j * S.val.esymm j) * X ^ (S.card - j) := by
     rw [Finset.prod_eq_multiset_prod, Multiset.prod_X_sub_X_eq_sum_esymm]
     exact Finset.sum_congr rfl fun j _ => by
       rw [map_mul, map_pow, map_neg, map_one, mul_assoc]; exact rfl
   -- Split the range at `c + 1`.
-  have hsplit : ∑ j ∈ Finset.range (S.card + 1), C ((-1) ^ j * S.1.esymm j) * X ^ (S.card - j)
-      = (∑ j ∈ Finset.range (c + 1), C ((-1) ^ j * S.1.esymm j) * X ^ (S.card - j))
+  have hsplit : ∑ j ∈ Finset.range (S.card + 1), C ((-1) ^ j * S.val.esymm j) * X ^ (S.card - j)
+      = (∑ j ∈ Finset.range (c + 1), C ((-1) ^ j * S.val.esymm j) * X ^ (S.card - j))
         + ∑ j ∈ Finset.Ico (c + 1) (S.card + 1),
-            C ((-1) ^ j * S.1.esymm j) * X ^ (S.card - j) := by
+            C ((-1) ^ j * S.val.esymm j) * X ^ (S.card - j) := by
     rw [Finset.range_eq_Ico, Finset.range_eq_Ico,
       ← Finset.sum_Ico_consecutive _ (Nat.zero_le (c + 1)) (by omega)]
   refine ⟨∑ j ∈ Finset.Ico (c + 1) (S.card + 1),
-      C ((-1) ^ j * S.1.esymm j) * X ^ (S.card - j), ?_, ?_⟩
+      C ((-1) ^ j * S.val.esymm j) * X ^ (S.card - j), ?_, ?_⟩
   · refine (Polynomial.degree_sum_le _ _).trans (Finset.sup_le fun j hj => ?_)
     refine (Polynomial.degree_C_mul_X_pow_le _ _).trans ?_
     have hj' := Finset.mem_Ico.mp hj
@@ -423,7 +423,7 @@ theorem usefulFamily_list_lower_bound (domain : ι ↪ F) [Finite F] {d h khat c
 omit [Fintype ι] [Nonempty ι] [DecidableEq ι] [Fintype F] [DecidableEq F] in
 /-- The first elementary symmetric sum of a finite set is its sum:
 `e₁(S) = ∑_{α ∈ S} α`. -/
-private lemma esymm_one_eq_sum (S : Finset F) : S.1.esymm 1 = ∑ α ∈ S, α := by
+private lemma esymm_one_eq_sum (S : Finset F) : S.val.esymm 1 = ∑ α ∈ S, α := by
   classical
   rw [Multiset.esymm, Multiset.powersetCard_one, Multiset.map_map]
   simp only [Function.comp_apply, Multiset.prod_singleton]
@@ -581,7 +581,7 @@ theorem sumSet_card_div_le_epsCa [SampleableType F] (domain : ι ↪ F) {d h kha
     obtain ⟨hSH, hScard⟩ := h𝒮 S hSmem
     -- The `(H, k̂, 1)`-useful structure of `{S}` with `λ = (1, γ)`.
     set lam : ℕ → F := fun i => if i = 0 then 1 else ∑ α ∈ S, α with hlam
-    have hesymm : ∀ i ≤ 1, S.1.esymm i = lam i := by
+    have hesymm : ∀ i ≤ 1, S.val.esymm i = lam i := by
       intro i hi
       interval_cases i
       · simp [Multiset.esymm, hlam]
@@ -842,7 +842,7 @@ lemma exists_neg_transversal {H : Finset F} (hneg : ∀ y ∈ H, -y ∈ H)
 
 omit [Fintype F] [DecidableEq F] in
 /-- The degree-`0` elementary symmetric function is `1`. -/
-private lemma esymm_zero_eq_one (S : Finset F) : S.1.esymm 0 = 1 := by
+private lemma esymm_zero_eq_one (S : Finset F) : S.val.esymm 0 = 1 := by
   simp [Multiset.esymm]
 
 omit [DecidableEq ι] [Fintype F] in

@@ -157,7 +157,7 @@ theorem one_sub_completenessError {k : ℕ} (s : Fin (k + 1) → ℕ+) (δ : ℝ
 theorem completenessError_mono {k : ℕ} (s : Fin (k + 1) → ℕ+) (l : ℕ) :
     Monotone (fun δ ↦ completenessError s δ l) := by
   intro δ ε h
-  exact tsub_le_tsub_left (pow_le_pow_left' (tsub_le_tsub_left
+  exact tsub_le_tsub_left (pow_le_pow_left (tsub_le_tsub_left
     (min_le_min_left 1 (mul_le_mul_of_nonneg_left h zero_le)) 1) l) 1
 
 /-- The clean-query density lies in the unit interval. -/
@@ -196,7 +196,7 @@ theorem cleanFirstQueries_pow_le_prob_uniform_queries (ω : SmoothCosetFftDomain
     (((cleanFirstQueries ω r f g).card : ℝ≥0∞) / 2 ^ n) ^ l ≤
       Pr{let zs ← $ᵗ (Fin l → Fin (2 ^ n))}[∀ j, zs j ∈ A] := by
   rw [Probability.prob_uniform_pi_mem_finset_eq]
-  apply pow_le_pow_left'
+  apply pow_le_pow_left
   simp only [Fintype.card_fin, Nat.cast_pow, Nat.cast_ofNat]
   gcongr
 
@@ -214,7 +214,7 @@ theorem one_sub_completenessError_le_prob_uniform_queries {k : ℕ}
           rw [← ENNReal.coe_one, ← ENNReal.coe_sub, one_sub_completenessError]
     _ ≤ (((cleanFirstQueries ω (s 0).val f g).card : ℝ≥0∞) / 2 ^ n) ^ l := by
       rw [ENNReal.coe_pow]
-      apply pow_le_pow_left'
+      apply pow_le_pow_left
       have h := one_sub_min_le_cleanFirstQueries_density ω (s 0).val f g δ hδ
       simpa using (ENNReal.coe_le_coe.mpr h)
     _ ≤ _ := cleanFirstQueries_pow_le_prob_uniform_queries ω (s 0).val f g A hA l

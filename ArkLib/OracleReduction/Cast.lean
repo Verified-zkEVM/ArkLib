@@ -415,9 +415,9 @@ theorem cast_rbrKnowledgeSoundness (ε : pSpec₁.ChallengeIdx → ℝ≥0)
   intro stmtIn i transcript
   have heq := SampleableType.prEvent_uniformSample_inst_irrel (inst₂ i) (inst₁ i)
     (fun challenge => ∃ witMid,
-      ¬ kSF.toFun i.1.castSucc stmtIn transcript
-        (extractor.extractMid i.1 stmtIn (transcript.concat challenge) witMid) ∧
-      kSF.toFun i.1.succ stmtIn (transcript.concat challenge) witMid)
+      ¬ kSF.toFun i.val.castSucc stmtIn transcript
+        (extractor.extractMid i.val stmtIn (transcript.concat challenge) witMid) ∧
+      kSF.toFun i.val.succ stmtIn (transcript.concat challenge) witMid)
   exact heq.le.trans (hbound stmtIn i transcript)
 
 end Verifier

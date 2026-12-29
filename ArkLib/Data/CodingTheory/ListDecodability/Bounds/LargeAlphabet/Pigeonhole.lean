@@ -217,7 +217,7 @@ theorem balanced_center_from_far_family
   obtain ⟨J, hJcard, hcommon⟩ :=
     common_disagreement_intersection ℓ hℓ p hp M hM S hScard
   let e : Fin ℓ ≃ J := (Finset.equivFinOfCardEq hJcard).symm
-  let sel : Fin ℓ → Fin M := fun k => (e k).1
+  let sel : Fin ℓ → Fin M := fun k => (e k).val
   have hselinj : Function.Injective sel := by
     intro i j hij
     apply e.injective
@@ -230,7 +230,7 @@ theorem balanced_center_from_far_family
     ext i
     constructor
     · intro hi k
-      have hik := hi (sel k) (e k).2
+      have hik := hi (sel k) (e k).property
       exact (Finset.mem_filter.mp hik).2
     · intro hi j hj
       let q : J := ⟨j, hj⟩
@@ -415,7 +415,7 @@ theorem many_restriction_alternatives
         ∃ z ∈ hC.toFinset, z ≠ c ∧ ∀ i ∈ S, z i = c i).card := by
   classical
   let code : Finset (ι → A) := hC.toFinset
-  let restrict : (ι → A) → (S → A) := fun c i => c i.1
+  let restrict : (ι → A) → (S → A) := fun c i => c i.val
   have hcodecard : code.card = C.ncard := by
     rw [← Set.ncard_coe_finset, hC.coe_toFinset]
   have himage : (code.image restrict).card ≤
@@ -446,7 +446,7 @@ theorem many_restriction_alternatives
     · rintro ⟨z, hz, hne, hagree⟩
       refine ⟨z, hz, hne, ?_⟩
       funext i
-      exact hagree i.1 i.2
+      exact hagree i.val i.property
   rw [hfilter] at hmulti
   simpa only [code, hcodecard] using hmulti
 
@@ -569,7 +569,7 @@ theorem deterministic_pigeonhole_bound :
   have hgoodNonempty : good.Nonempty := by
     apply Finset.card_pos.mp
     exact hprodPos.trans_le hlargeFiber
-  let restrictZero : Finset ι → (blocks.zero → A) := fun S i => alt S i.1
+  let restrictZero : Finset ι → (blocks.zero → A) := fun S i => alt S i.val
   have hrestrictImage : (good.image restrictZero).card ≤
       Fintype.card A ^ params.dZero := by
     calc

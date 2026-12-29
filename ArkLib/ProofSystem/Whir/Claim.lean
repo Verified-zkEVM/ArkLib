@@ -18,6 +18,8 @@ combination is the same combination of the errors.
 
 ## Main definitions
 
+* `Whir.AllHold` means that every claim in a list holds on the same message.
+
 * `Whir.LinearClaim F n`: a weight and a claimed value.
 * `Whir.LinearClaim.Holds cl m`: the claim holds on `m`.
 * `Whir.LinearClaim.error cl m`: the error `cl.weight.inner m - cl.value`.
@@ -90,5 +92,14 @@ theorem holds_combine (γ : Fin t → F) (cls : Fin t → LinearClaim F n) (m : 
   exact Finset.sum_eq_zero fun i _ => by rw [(holds_iff_error_eq_zero _ _).mp (h i), mul_zero]
 
 end LinearClaim
+
+/-- Every claim of the list holds on the message `m`. -/
+def AllHold (cls : List (LinearClaim F n)) (m : Fin (2 ^ n) → F) : Prop :=
+  ∀ cl ∈ cls, cl.Holds m
+
+/-- A list of claims that all hold is decidable when equality in `F` is. -/
+instance [DecidableEq F] (cls : List (LinearClaim F n)) (m : Fin (2 ^ n) → F) :
+    Decidable (AllHold cls m) :=
+  inferInstanceAs (Decidable (∀ cl ∈ cls, cl.Holds m))
 
 end Whir

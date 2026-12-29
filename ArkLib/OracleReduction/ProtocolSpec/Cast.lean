@@ -77,7 +77,7 @@ namespace MessageIdx
 
 /-- Casting a message index across an equality of `ProtocolSpec`s. -/
 protected def cast (i : MessageIdx pSpec₁) : MessageIdx pSpec₂ :=
-  ⟨Fin.cast hn i.1, by simp [← hSpec, ProtocolSpec.cast, i.property]⟩
+  ⟨Fin.cast hn i.val, by simp [← hSpec, ProtocolSpec.cast, i.property]⟩
 
 @[simp]
 theorem cast_id : MessageIdx.cast (Eq.refl n₁) rfl = (id : pSpec₁.MessageIdx → _) := rfl
@@ -115,7 +115,7 @@ namespace ChallengeIdx
 
 /-- Casting a challenge index across an equality of `ProtocolSpec`s. -/
 protected def cast (i : ChallengeIdx pSpec₁) : ChallengeIdx pSpec₂ :=
-  ⟨Fin.cast hn i.1, by simp [← hSpec, ProtocolSpec.cast, i.property]⟩
+  ⟨Fin.cast hn i.val, by simp [← hSpec, ProtocolSpec.cast, i.property]⟩
 
 @[simp]
 theorem cast_id : ChallengeIdx.cast (Eq.refl n₁) rfl = (id : pSpec₁.ChallengeIdx → _) := rfl
