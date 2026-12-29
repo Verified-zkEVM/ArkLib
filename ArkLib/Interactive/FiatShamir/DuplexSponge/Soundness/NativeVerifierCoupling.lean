@@ -59,7 +59,7 @@ private def soundnessDecision
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
     (stmt : StmtIn) (proof : Proof U δ protocol) (view : TranscriptAt plainRoles protocol proof.2) :
     OracleComp ambient (Option (StmtIn × StmtOut)) :=
-  Option.map (stmt, ·) <$> (V.verify stmt view.1).run
+  Option.map (stmt, ·) <$> (V.verify stmt view.val).run
 
 private theorem dsfsSoundnessCore_eq_prefix
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)
@@ -83,7 +83,7 @@ private theorem dsfsSoundnessCore_eq_prefix
     liftComp_liftComp (spec₁ := ambient)
       (spec₂ := ambient + duplexSpongeOracle StmtIn U) (spec₃ := Public)
       (i₁₂ := inferInstance) (i₂₃ := inferInstance) (i₁₃ := inferInstance)
-      (fun _ => rfl) ((V.verify stmt v.1).run)
+      (fun _ => rfl) ((V.verify stmt v.val).run)
   change ((liftComp (liftComp (soundnessView codec stmt proof)
     (ambient + duplexSpongeOracle StmtIn U)) Public) >>= _) = _
   rw [hS]
@@ -217,7 +217,7 @@ private theorem runSoundnessDecision_eq
     (view : TranscriptAt plainRoles protocol proof.2) (a : world.State) :
     runSoundnessDecision V world stmt proof view a =
       Option.map (stmt, ·) <$>
-        (simulateQ world.impl (V.verify stmt view.1).run).run' a := by
+        (simulateQ world.impl (V.verify stmt view.val).run).run' a := by
   simp only [runSoundnessDecision, soundnessDecision, StateT.run'_eq, simulateQ_map, StateT.run_map,
     Functor.map_map]
 

@@ -87,11 +87,11 @@ consequence of this one identity, and it holds at the level of the *bare* digit 
 (`DigitDecomposition`) and bounded (`BoundedDigitDecomposition`) decompositions share it. -/
 theorem gadgetDecomposeFun_coeff {rows digits : ℕ} (digit : ZMod q → Fin digits → ZMod q)
     (x : PolyVec (Rq Φ) rows) (j : Fin (rows * digits)) {k : ℕ} (hk : k < Φ.φ.natDegree) :
-    (gadgetDecomposeFun Φ digit x j).1.coeff k =
-      digit ((x (finProdFinEquiv.symm j).1).1.coeff k) (finProdFinEquiv.symm j).2 := by
+    (gadgetDecomposeFun Φ digit x j).val.coeff k =
+      digit ((x (finProdFinEquiv.symm j).1).val.coeff k) (finProdFinEquiv.symm j).2 := by
   rw [show gadgetDecomposeFun Φ digit x j =
       Rq.ofFinCoeff Φ Φ.φ.natDegree (fun k =>
-        digit ((x (finProdFinEquiv.symm j).1).1.coeff k) (finProdFinEquiv.symm j).2) from rfl,
+        digit ((x (finProdFinEquiv.symm j).1).val.coeff k) (finProdFinEquiv.symm j).2) from rfl,
     Rq.ofFinCoeff_coeff Φ _ (Rq.phi_natDegree_le_degree Φ) k, ite_eq_left hk]
 
 omit [NeZero q] in
@@ -100,8 +100,8 @@ corresponding digit of the corresponding input coefficient. -/
 theorem gadgetDecompose_coeff {base : ZMod q} {rows digits : ℕ}
     (dd : DigitDecomposition base digits) (x : PolyVec (Rq Φ) rows) (j : Fin (rows * digits))
     {k : ℕ} (hk : k < Φ.φ.natDegree) :
-    (gadgetDecompose Φ dd x j).1.coeff k =
-      dd.digit ((x (finProdFinEquiv.symm j).1).1.coeff k) (finProdFinEquiv.symm j).2 :=
+    (gadgetDecompose Φ dd x j).val.coeff k =
+      dd.digit ((x (finProdFinEquiv.symm j).1).val.coeff k) (finProdFinEquiv.symm j).2 :=
   gadgetDecomposeFun_coeff Φ dd.digit x j hk
 
 omit [Fact (Nat.Prime q)] [BEq (ZMod q)] [LawfulBEq (ZMod q)] in
@@ -261,8 +261,8 @@ theorem gadgetDecomposeFun_coeff_valMinAbs_mem_of_digit_mem {digits rows : ℕ}
     (hdd : ∀ (c : ZMod q) (e : Fin digits),
       lo ≤ (digit c e).valMinAbs ∧ (digit c e).valMinAbs ≤ hi)
     (x : PolyVec (Rq Φ) rows) (j : Fin (rows * digits)) {k : ℕ} (hk : k < Φ.φ.natDegree) :
-    lo ≤ ((gadgetDecomposeFun Φ digit x j).1.coeff k).valMinAbs ∧
-      ((gadgetDecomposeFun Φ digit x j).1.coeff k).valMinAbs ≤ hi := by
+    lo ≤ ((gadgetDecomposeFun Φ digit x j).val.coeff k).valMinAbs ∧
+      ((gadgetDecomposeFun Φ digit x j).val.coeff k).valMinAbs ≤ hi := by
   rw [gadgetDecomposeFun_coeff Φ _ x j hk]
   exact hdd _ _
 
@@ -273,8 +273,8 @@ theorem gadgetDecompose_coeff_valMinAbs_mem_of_digit_mem {base : ZMod q} {digits
     (hdd : ∀ (c : ZMod q) (e : Fin digits),
       lo ≤ (dd.digit c e).valMinAbs ∧ (dd.digit c e).valMinAbs ≤ hi)
     (x : PolyVec (Rq Φ) rows) (j : Fin (rows * digits)) {k : ℕ} (hk : k < Φ.φ.natDegree) :
-    lo ≤ ((gadgetDecompose Φ dd x j).1.coeff k).valMinAbs ∧
-      ((gadgetDecompose Φ dd x j).1.coeff k).valMinAbs ≤ hi :=
+    lo ≤ ((gadgetDecompose Φ dd x j).val.coeff k).valMinAbs ∧
+      ((gadgetDecompose Φ dd x j).val.coeff k).valMinAbs ≤ hi :=
   gadgetDecomposeFun_coeff_valMinAbs_mem_of_digit_mem Φ dd.digit hdd x j hk
 
 omit [NeZero q] in
@@ -286,8 +286,8 @@ theorem boundedGadgetDecompose_coeff_valMinAbs_mem_of_digit_mem {base : ZMod q}
     (hdd : ∀ (c : ZMod q) (e : Fin digits),
       lo ≤ (bdd.digit c e).valMinAbs ∧ (bdd.digit c e).valMinAbs ≤ hi)
     (x : PolyVec (Rq Φ) rows) (j : Fin (rows * digits)) {k : ℕ} (hk : k < Φ.φ.natDegree) :
-    lo ≤ ((bdd.gadgetDecompose Φ x j).1.coeff k).valMinAbs ∧
-      ((bdd.gadgetDecompose Φ x j).1.coeff k).valMinAbs ≤ hi :=
+    lo ≤ ((bdd.gadgetDecompose Φ x j).val.coeff k).valMinAbs ∧
+      ((bdd.gadgetDecompose Φ x j).val.coeff k).valMinAbs ≤ hi :=
   gadgetDecomposeFun_coeff_valMinAbs_mem_of_digit_mem Φ bdd.digit hdd x j hk
 
 omit [NeZero q] in
@@ -333,7 +333,7 @@ theorem gadgetDecompose_l2NormSq_le_of_digit_le {base : ZMod q} {digits rows γ 
     ‖gadgetDecompose Φ dd x j‖₂² ≤ Φ.φ.natDegree * γ ^ 2 := by
   unfold Rq.l2NormSq
   calc ∑ k ∈ Finset.range Φ.φ.natDegree,
-        ((gadgetDecompose Φ dd x j).1.coeff k).valMinAbs.natAbs ^ 2
+        ((gadgetDecompose Φ dd x j).val.coeff k).valMinAbs.natAbs ^ 2
       ≤ ∑ _k ∈ Finset.range Φ.φ.natDegree, γ ^ 2 := by
         refine Finset.sum_le_sum (fun k hk => ?_)
         rw [gadgetDecompose_coeff Φ _ x j (Finset.mem_range.mp hk)]
@@ -375,41 +375,41 @@ digit decompositions. -/
 theorem gadgetMul_zmod_coeff_natAbs_le {b rows digits : ℕ} {γ : ℕ}
     (v : PolyVec (Rq Φ) (rows * digits))
     (hv : vecLInftyNorm Φ v ≤ γ) (i : Fin rows) {k : ℕ} (hk : k < Φ.φ.natDegree) :
-    ((gadgetMul Φ (b : ZMod q) v i).1.coeff k).valMinAbs.natAbs
+    ((gadgetMul Φ (b : ZMod q) v i).val.coeff k).valMinAbs.natAbs
       ≤ (∑ u ∈ Finset.range digits, b ^ u) * γ := by
   -- the coefficient of the gadget product is the digit-weighted sum of block coefficients
-  have hcoeff : (gadgetMul Φ (b : ZMod q) v i).1.coeff k
-      = ∑ e : Fin digits, (b : ZMod q) ^ (e : ℕ) * (v (finProdFinEquiv (i, e))).1.coeff k := by
+  have hcoeff : (gadgetMul Φ (b : ZMod q) v i).val.coeff k
+      = ∑ e : Fin digits, (b : ZMod q) ^ (e : ℕ) * (v (finProdFinEquiv (i, e))).val.coeff k := by
     rw [gadgetMul_apply Φ (b : ZMod q) v i, ← Rq.coeffHom_apply Φ k, map_sum]
     simp only [Rq.coeffHom_apply]
     exact Finset.sum_congr rfl fun e _ => Rq.constRq_mul_coeff Φ (Nat.one_le_of_lt hk) _ _ k
   -- the explicit integer representative of that coefficient
   have hrep : ((∑ e : Fin digits,
-        (b : ℤ) ^ (e : ℕ) * ((v (finProdFinEquiv (i, e))).1.coeff k).valMinAbs : ℤ) : ZMod q)
-      = (gadgetMul Φ (b : ZMod q) v i).1.coeff k := by
+        (b : ℤ) ^ (e : ℕ) * ((v (finProdFinEquiv (i, e))).val.coeff k).valMinAbs : ℤ) : ZMod q)
+      = (gadgetMul Φ (b : ZMod q) v i).val.coeff k := by
     rw [hcoeff, Int.cast_sum]
     refine Finset.sum_congr rfl fun e _ => ?_
     rw [Int.cast_mul, Int.cast_pow, Int.cast_natCast, ZMod.coe_valMinAbs]
   -- entrywise range bound from the ℓ∞ hypothesis
   have hentry : ∀ e : Fin digits,
-      ((v (finProdFinEquiv (i, e))).1.coeff k).valMinAbs.natAbs ≤ γ := fun e =>
-    calc ((v (finProdFinEquiv (i, e))).1.coeff k).valMinAbs.natAbs
+      ((v (finProdFinEquiv (i, e))).val.coeff k).valMinAbs.natAbs ≤ γ := fun e =>
+    calc ((v (finProdFinEquiv (i, e))).val.coeff k).valMinAbs.natAbs
         ≤ Rq.lInftyNorm Φ (v (finProdFinEquiv (i, e))) :=
-          Finset.le_sup (f := fun k => ((v (finProdFinEquiv (i, e))).1.coeff k).valMinAbs.natAbs)
+          Finset.le_sup (f := fun k => ((v (finProdFinEquiv (i, e))).val.coeff k).valMinAbs.natAbs)
             (Finset.mem_range.mpr hk)
       _ ≤ vecLInftyNorm Φ v :=
           Finset.le_sup (f := fun j => Rq.lInftyNorm Φ (v j)) (Finset.mem_univ _)
       _ ≤ γ := hv
   -- minimality of the centered representative + triangle over the integer representative
-  calc ((gadgetMul Φ (b : ZMod q) v i).1.coeff k).valMinAbs.natAbs
+  calc ((gadgetMul Φ (b : ZMod q) v i).val.coeff k).valMinAbs.natAbs
       ≤ (∑ e : Fin digits,
-          (b : ℤ) ^ (e : ℕ) * ((v (finProdFinEquiv (i, e))).1.coeff k).valMinAbs).natAbs :=
+          (b : ℤ) ^ (e : ℕ) * ((v (finProdFinEquiv (i, e))).val.coeff k).valMinAbs).natAbs :=
         valMinAbs_natAbs_le _ hrep
     _ ≤ ∑ e : Fin digits,
-          ((b : ℤ) ^ (e : ℕ) * ((v (finProdFinEquiv (i, e))).1.coeff k).valMinAbs).natAbs :=
+          ((b : ℤ) ^ (e : ℕ) * ((v (finProdFinEquiv (i, e))).val.coeff k).valMinAbs).natAbs :=
         Int.natAbs_sum_le _ _
     _ = ∑ e : Fin digits,
-          b ^ (e : ℕ) * ((v (finProdFinEquiv (i, e))).1.coeff k).valMinAbs.natAbs := by
+          b ^ (e : ℕ) * ((v (finProdFinEquiv (i, e))).val.coeff k).valMinAbs.natAbs := by
         refine Finset.sum_congr rfl fun e _ => ?_
         rw [Int.natAbs_mul, Int.natAbs_pow, Int.natAbs_natCast]
     _ ≤ ∑ e : Fin digits, b ^ (e : ℕ) * γ :=

@@ -78,7 +78,7 @@ theorem coeff_fingerprintPoly (t : Vector R m) (i : Fin m) :
     simp only [Finsupp.mem_support_iff, Finsupp.single_apply]
     simp only [ne_eq, ite_eq_right_iff, one_ne_zero, imp_false, not_not]
     intro h
-    exact absurd h.symm hj
+    exact absurd h hj
   · simp
 
 /-- The constant coefficient is zero. -/

@@ -290,7 +290,7 @@ noncomputable def completed (auxImpl : QueryImpl aux ProbComp) {β : Type}
   let z ← (simulateQ (LazyTable.logImpl auxImpl) program.withQueryLog).run
     (PermutationTrace.emptyTrace, [])
   let p ← uniformExtensions z.2.1.edges z.2.1.compatible
-  pure (z, p.1)
+  pure (z, p.val)
 
 /-- Erasing the augmented history after completion recovers the exact lazy trace law. -/
 private theorem completed_trace_marginal (auxImpl : QueryImpl aux ProbComp) {β : Type}

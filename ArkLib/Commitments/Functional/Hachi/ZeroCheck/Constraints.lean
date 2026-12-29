@@ -147,7 +147,7 @@ def wTable (φF : ZMod q →+* F) (b : ℕ) (w : LiftedWitness Φ μ n) :
     let idx : ℕ := (finFunctionFinEquiv pt : Fin (2 ^ m₀))
     let d : ℕ := Φ.φ.natDegree
     if hz : idx / d < μ then
-      φF ((w.z ⟨idx / d, hz⟩).1.coeff (idx % d))
+      φF ((w.z ⟨idx / d, hz⟩).val.coeff (idx % d))
     else if hr : idx / d - μ < n * rhoDigitCount q b then
       φF ((rhoDigits Φ b (w.ρ ⟨(idx / d - μ) / rhoDigitCount q b,
               Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm])⟩)
@@ -182,7 +182,7 @@ noncomputable def hAlphaEvals (φF : ZMod q →+* F) (b : ℕ) (s : RlinStatemen
   fun pt =>
     if h : ((finFunctionFinEquiv pt : Fin (2 ^ m₁)) : ℕ) < n then
       cEvalAt φF α (cRowSum Φ s w.z ⟨_, h⟩)
-        - cEvalAt φF α (s.yvec ⟨_, h⟩).1
+        - cEvalAt φF α (s.yvec ⟨_, h⟩).val
         - cEvalAt φF α Φ.φ * ∑ u : Fin (rhoDigitCount q b),
             φF ((b : ZMod q) ^ (u : ℕ))
               * evalAt φF α (rhoDigits Φ b (w.ρ ⟨_, h⟩) (u : ℕ)).toPoly
@@ -195,7 +195,7 @@ constraints of `relLift`. -/
 theorem hAlphaEvals_rowPoint (φF : ZMod q →+* F) (b : ℕ) (s : RlinStatement Φ n μ) (α : F)
     (w : LiftedWitness Φ μ n) (hn : n ≤ 2 ^ m₁) (i : Fin n) :
     hAlphaEvals Φ m₁ φF b s α w (rowPoint m₁ hn i) =
-      cEvalAt φF α (cRowSum Φ s w.z i) - cEvalAt φF α (s.yvec i).1
+      cEvalAt φF α (cRowSum Φ s w.z i) - cEvalAt φF α (s.yvec i).val
         - cEvalAt φF α Φ.φ * ∑ u : Fin (rhoDigitCount q b),
             φF ((b : ZMod q) ^ (u : ℕ))
               * evalAt φF α (rhoDigits Φ b (w.ρ i) (u : ℕ)).toPoly := by
@@ -386,7 +386,7 @@ theorem wTable_zRow (φF : ZMod q →+* F) (b : ℕ) (w : LiftedWitness Φ μ n)
     (i : Fin μ) {k : ℕ} (hk : k < Φ.φ.natDegree)
     (hlt : Φ.φ.natDegree * (i : ℕ) + k < 2 ^ m₀) :
     wTable Φ m₀ φF b w (finFunctionFinEquiv.symm ⟨Φ.φ.natDegree * (i : ℕ) + k, hlt⟩) =
-      φF ((w.z i).1.coeff k) := by
+      φF ((w.z i).val.coeff k) := by
   have hdiv : (Φ.φ.natDegree * (i : ℕ) + k) / Φ.φ.natDegree = (i : ℕ) := by
     rw [Nat.mul_add_div (Nat.zero_lt_of_lt hk), Nat.div_eq_of_lt hk, Nat.add_zero]
   have hmod : (Φ.φ.natDegree * (i : ℕ) + k) % Φ.φ.natDegree = k := by
@@ -521,7 +521,7 @@ Only public data enters (`s.M`, `Φ.φ`, `α`, `b`), which is what makes the Fig
 verifier-computable: the prover supplies `w̃`, the verifier supplies `M̃_α`. -/
 def mAlphaTilde (φF : ZMod q →+* F) (b : ℕ) (s : RlinStatement Φ n μ) (α : F) (i : Fin n)
     (u : ℕ) : F :=
-  if hu : u < μ then cEvalAt φF α (s.M i ⟨u, hu⟩).1
+  if hu : u < μ then cEvalAt φF α (s.M i ⟨u, hu⟩).val
   else if u < μ + n * rhoDigitCount q b ∧ (u - μ) / rhoDigitCount q b = (i : ℕ) then
     -cEvalAt φF α Φ.φ * φF ((b : ZMod q) ^ ((u - μ) % rhoDigitCount q b))
   else 0
@@ -556,7 +556,7 @@ the public right-hand side `yᵢ(α)`. `H_α`'s Boolean table is exactly this at
 def alphaDefect (φF : ZMod q →+* F) (b : ℕ) (s : RlinStatement Φ n μ) (α : F)
     (hμn : (μ + n * rhoDigitCount q b) * Φ.φ.natDegree ≤ 2 ^ m₀) (T : (Fin m₀ → Fin 2) → F)
     (i : Fin n) : F :=
-  alphaContract Φ m₀ φF b s α hμn T i - cEvalAt φF α (s.yvec i).1
+  alphaContract Φ m₀ φF b s α hμn T i - cEvalAt φF α (s.yvec i).val
 
 omit [NeZero q] [IsCyclotomic Φ] [BEq (ZMod q)] [LawfulBEq (ZMod q)]
   [BEq F] [LawfulBEq F] in
@@ -577,7 +577,7 @@ theorem wTable_wTablePoint_z (φF : ZMod q →+* F) (b : ℕ) (w : LiftedWitness
     (hμn : (μ + n * rhoDigitCount q b) * Φ.φ.natDegree ≤ 2 ^ m₀)
     {u : Fin (μ + n * rhoDigitCount q b)} {j : Fin μ} (hj : (u : ℕ) = (j : ℕ))
     (ℓ : Fin Φ.φ.natDegree) :
-    wTable Φ m₀ φF b w (wTablePoint Φ m₀ b hμn u ℓ) = φF ((w.z j).1.coeff (ℓ : ℕ)) := by
+    wTable Φ m₀ φF b w (wTablePoint Φ m₀ b hμn u ℓ) = φF ((w.z j).val.coeff (ℓ : ℕ)) := by
   have hlt : Φ.φ.natDegree * (j : ℕ) + (ℓ : ℕ) < 2 ^ m₀ := by
     have hj' := j.isLt
     have hl := ℓ.isLt
@@ -629,12 +629,12 @@ theorem alphaDefect_wTable (φF : ZMod q →+* F) (b : ℕ) (hb : 1 < b) (s : Rl
     (α : F) (w : LiftedWitness Φ μ n) (hd : 0 < Φ.φ.natDegree)
     (hμn : (μ + n * rhoDigitCount q b) * Φ.φ.natDegree ≤ 2 ^ m₀) (i : Fin n) :
     alphaDefect Φ m₀ φF b s α hμn (wTable Φ m₀ φF b w) i =
-      cEvalAt φF α (cRowSum Φ s w.z i) - cEvalAt φF α (s.yvec i).1
+      cEvalAt φF α (cRowSum Φ s w.z i) - cEvalAt φF α (s.yvec i).val
         - cEvalAt φF α Φ.φ * evalAt φF α (w.ρ i).toPoly := by
   -- Column contraction (`α̃`): a reduced representative is its `d` coefficients against `α^ℓ`.
-  have hzcol : ∀ j : Fin μ, cEvalAt φF α (w.z j).1
-      = ∑ ℓ : Fin Φ.φ.natDegree, φF ((w.z j).1.coeff (ℓ : ℕ)) * α ^ (ℓ : ℕ) := fun j => by
-    rw [cEvalAt_eq_sum_range φF α (Φ.natDegree_lt_of_reduced hd (w.z j).2)]
+  have hzcol : ∀ j : Fin μ, cEvalAt φF α (w.z j).val
+      = ∑ ℓ : Fin Φ.φ.natDegree, φF ((w.z j).val.coeff (ℓ : ℕ)) * α ^ (ℓ : ℕ) := fun j => by
+    rw [cEvalAt_eq_sum_range φF α (Φ.natDegree_lt_of_reduced hd (w.z j).property)]
     exact (Fin.sum_univ_eq_sum_range _ _).symm
   -- The same column contraction for a quotient *digit*: `rhoDigits` truncates at `d`.
   have hrcol : ∀ (i' : Fin n) (u : ℕ), evalAt φF α (rhoDigits Φ b (w.ρ i') u).toPoly
@@ -648,7 +648,7 @@ theorem alphaDefect_wTable (φF : ZMod q →+* F) (b : ℕ) (hb : 1 < b) (s : Rl
     exact Finset.sum_congr rfl fun ℓ _ => by rw [CPolynomial.coeff_toPoly]
   -- Row contraction (`M̃_α`'s `z` block): the public matrix against the witness entries.
   have hrow : cEvalAt φF α (cRowSum Φ s w.z i)
-      = ∑ j : Fin μ, cEvalAt φF α (s.M i j).1 * cEvalAt φF α (w.z j).1 := by
+      = ∑ j : Fin μ, cEvalAt φF α (s.M i j).val * cEvalAt φF α (w.z j).val := by
     rw [cEvalAt_cRowSum_eq_evalAt, rowSum_eq_sum_toPoly, _root_.map_sum]
     exact Finset.sum_congr rfl fun j _ => by
       rw [_root_.map_mul, ← cEvalAt_eq_evalAt_toPoly, ← cEvalAt_eq_evalAt_toPoly]
@@ -660,13 +660,13 @@ theorem alphaDefect_wTable (φF : ZMod q →+* F) (b : ℕ) (hb : 1 < b) (s : Rl
         wTable Φ m₀ φF b w
           (wTablePoint Φ m₀ b hμn (Fin.castAdd (n * rhoDigitCount q b) j) ℓ) *
         alphaTilde α (ℓ : ℕ))
-      = cEvalAt φF α (s.M i j).1 * cEvalAt φF α (w.z j).1 := by
+      = cEvalAt φF α (s.M i j).val * cEvalAt φF α (w.z j).val := by
     intro j
     have hjv : ((Fin.castAdd (n * rhoDigitCount q b) j :
         Fin (μ + n * rhoDigitCount q b)) : ℕ) = (j : ℕ) := rfl
     have hM : mAlphaTilde Φ φF b s α i
         ((Fin.castAdd (n * rhoDigitCount q b) j : Fin (μ + n * rhoDigitCount q b)) : ℕ)
-        = cEvalAt φF α (s.M i j).1 := by
+        = cEvalAt φF α (s.M i j).val := by
       unfold mAlphaTilde
       exact dite_eq_left j.isLt
     rw [hzcol j, Finset.mul_sum]
@@ -891,7 +891,7 @@ def zcTargetAlpha (φF : ZMod q →+* F) (s : RlinStatement Φ n μ) (α : F)
   ∑ i : Fin n, (if hi : (i : ℕ) < 2 ^ m₁ then
     (∏ j : Fin m₁,
       if (finFunctionFinEquiv.symm ⟨(i : ℕ), hi⟩) j = 1 then τ₁ j else 1 - τ₁ j) *
-        cEvalAt φF α (s.yvec i).1
+        cEvalAt φF α (s.yvec i).val
     else 0)
 
 /-- Partial sum of `H` over the trailing cube coordinates: `hypercubeSum H i cs =
@@ -1368,7 +1368,7 @@ theorem sum_sumcheckPolyAlpha (φF : ZMod q →+* F) (b : ℕ) (hb : 1 < b) (s :
   rw [hL]
   simp only [hAlphaML, eval_MLE_eq_sum, hAlphaEvals, zcTargetAlpha]
   rw [sum_cube_rowIndexed m₁ τ₁ (fun i => cEvalAt φF α (cRowSum Φ s w.z i)
-      - cEvalAt φF α (s.yvec i).1 - cEvalAt φF α Φ.φ *
+      - cEvalAt φF α (s.yvec i).val - cEvalAt φF α Φ.φ *
         ∑ u : Fin (rhoDigitCount q b), φF ((b : ZMod q) ^ (u : ℕ))
           * evalAt φF α (rhoDigits Φ b (w.ρ i) (u : ℕ)).toPoly),
     ← Finset.sum_add_distrib]

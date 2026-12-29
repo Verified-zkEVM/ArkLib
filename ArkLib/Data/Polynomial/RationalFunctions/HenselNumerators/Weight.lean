@@ -498,6 +498,95 @@ private lemma interior_weight_arith {t dY D j Pw Pe Pc E1 wb ΛW Λξ G : ℕ}
     _ = 1 + (t + 2) * ΛW + (2 * t + 1) * Λξ + t * G := by
           rw [hE1, hΛξ]; ring
 
+/-- Suppose that the parts `l i` add up to at most `t + 1`, and that each is at most `t`. Then their
+Hensel exponents add up to at most `2t`, and the sum of the `l i - 1` is at most `t`. This sum is
+less than `t` if the parts add up to exactly `t + 1`: then at least two of them are nonzero. -/
+private lemma sum_henselDenominatorExponent_le_and_sum_sub_one_le
+    {s : Finset ℕ} {l : ℕ → ℕ} {t : ℕ}
+    (hle : ∀ i ∈ s, l i ≤ t) (hsum : ∑ i ∈ s, l i ≤ t + 1) :
+    ∑ i ∈ s, henselDenominatorExponent (l i) ≤ 2 * t ∧ ∑ i ∈ s, (l i - 1) ≤ t ∧
+      (∑ i ∈ s, l i = t + 1 → ∑ i ∈ s, (l i - 1) + 1 ≤ t) := by
+  -- `S` counts the nonzero parts
+  set S : ℕ := ∑ i ∈ s, (if l i = 0 then 0 else 1) with hSdef
+  have h2b : 2 * ∑ i ∈ s, l i = ∑ i ∈ s, henselDenominatorExponent (l i) + S := by
+    rw [hSdef, Finset.mul_sum, ← Finset.sum_add_distrib]
+    exact Finset.sum_congr rfl fun i _ => by
+      unfold henselDenominatorExponent; split <;> omega
+  have hbS : ∑ i ∈ s, l i ≤ t * S := by
+    rw [hSdef, Finset.mul_sum]
+    refine Finset.sum_le_sum fun i hi => ?_
+    split
+    · next h => rw [h]; simp
+    · next h => rw [Nat.mul_one]; exact hle i hi
+  -- each part spends `lᵢ - 1` of the correction and `1` of the nonzero count, out of `lᵢ`
+  have hPcS : ∑ i ∈ s, (l i - 1) + S ≤ ∑ i ∈ s, l i := by
+    rw [hSdef, ← Finset.sum_add_distrib]
+    exact Finset.sum_le_sum fun i _ => by split <;> omega
+  rcases Nat.lt_or_ge (∑ i ∈ s, l i) (t + 1) with hlt | hge
+  · exact ⟨by omega, by omega, by omega⟩
+  · have hS : 2 ≤ S := by
+      by_contra h; push Not at h; interval_cases S <;> omega
+    exact ⟨by omega, by omega, by omega⟩
+
+/-- The sharp weights of the numerators with indices `l i` add up to one unit per index, plus the
+charges for `W`, for `ξ` and for the correction. -/
+private lemma sum_numeratorShapeSharp (R : F[X][X][Y]) (H : F[X][Y]) (D : ℕ) (s : Finset ℕ)
+    (l : ℕ → ℕ) :
+    ∑ i ∈ s, numeratorShapeSharp R H D (l i) =
+      s.card + (∑ i ∈ s, (l i + 1)) * (D - Bivariate.natDegreeY H) +
+        (∑ i ∈ s, henselDenominatorExponent (l i)) *
+          ((Bivariate.natDegreeY R - 1) * (D - Bivariate.natDegreeY H + 1)) +
+        (∑ i ∈ s, (l i - 1)) * (D - Bivariate.natDegreeY R) := by
+  simp only [numeratorShapeSharp]
+  rw [Finset.sum_add_distrib, Finset.sum_add_distrib, Finset.sum_add_distrib, ← Finset.sum_mul,
+    ← Finset.sum_mul, ← Finset.sum_mul, Finset.card_eq_sum_ones]
+
+/-- If each `a (l i)`, cleared by its own powers of `W` and `eta`, has its sharp weight, then the
+product of the `a (l i)`, cleared by the product of these powers, has the sum of those weights. -/
+private lemma regularWeightLe_prod_mul_pow_sum_mul_pow_sum
+    {R : F[X][X][Y]} {H : F[X][Y]} {hH : 0 < H.natDegree} {D : ℕ}
+    (hD_H : Bivariate.totalDegree H ≤ D) {W eta : 𝕃 H} {a : ℕ → 𝕃 H} {s : Finset ℕ} {l : ℕ → ℕ}
+    (ha : ∀ i ∈ s, RegularWeightLe hH
+      (a (l i) * (W ^ (l i + 1) * eta ^ henselDenominatorExponent (l i))) D
+      (numeratorShapeSharp R H D (l i))) :
+    RegularWeightLe hH
+      ((∏ i ∈ s, a (l i)) *
+        (W ^ (∑ i ∈ s, (l i + 1)) * eta ^ (∑ i ∈ s, henselDenominatorExponent (l i)))) D
+      (s.card + (∑ i ∈ s, (l i + 1)) * (D - Bivariate.natDegreeY H) +
+        (∑ i ∈ s, henselDenominatorExponent (l i)) *
+          ((Bivariate.natDegreeY R - 1) * (D - Bivariate.natDegreeY H + 1)) +
+        (∑ i ∈ s, (l i - 1)) * (D - Bivariate.natDegreeY R)) := by
+  rw [← sum_numeratorShapeSharp, ← Finset.prod_pow_eq_pow_sum, ← Finset.prod_pow_eq_pow_sum,
+    ← Finset.prod_mul_distrib, ← Finset.prod_mul_distrib]
+  exact RegularWeightLe.prod _ _ _ hD_H ha
+
+/-- The leading `Z`-coefficient of `R(x₀,·,Z)` lifts to a multiple `W * c` of the leading
+coefficient of `H`, and the cofactor `c` has degree at most `D - dY`. -/
+private lemma exists_coeff_zero_liftCoeffToPowerSeries_eq_leadingCoeff_mul
+    {x₀ : F} {R : F[X][X][Y]} {H : F[X][Y]} (hHyp : Hypotheses x₀ R H) (hH : 0 < H.natDegree)
+    {D : ℕ} (hD_Rx0 : D ≥ Bivariate.totalDegree (Bivariate.evalX (Polynomial.C x₀) R)) :
+    ∃ c : F[X],
+      PowerSeries.coeff 0 (liftCoeffToPowerSeries x₀ H (R.coeff R.natDegree)) =
+        liftToFunctionField (H := H) H.leadingCoeff * liftToFunctionField (H := H) c ∧
+      c.natDegree ≤ D - Bivariate.natDegreeY R := by
+  obtain ⟨c, hc⟩ : H.leadingCoeff ∣ (Bivariate.evalX (Polynomial.C x₀) R).coeff R.natDegree :=
+    leadingCoeff_dvd_evalX_coeff_natDegree hHyp
+  have hcoeff_eq : (R.coeff R.natDegree).eval (Polynomial.C x₀) =
+      (Bivariate.evalX (Polynomial.C x₀) R).coeff R.natDegree := by
+    simp [Bivariate.evalX_eq_map, Polynomial.coeff_map]
+  refine ⟨c, ?_, ?_⟩
+  · rw [PowerSeries.coeff_zero_eq_constantCoeff_apply, constantCoeff_liftCoeffToPowerSeries,
+      hcoeff_eq, hc, map_mul]
+  · -- `W * c` is a coefficient of `R(x₀,·,Z)`
+    by_cases hc0 : c = 0
+    · rw [hc0]; simp
+    · have hW_ne : H.leadingCoeff ≠ 0 :=
+        Polynomial.leadingCoeff_ne_zero.mpr (Polynomial.ne_zero_of_natDegree_gt hH)
+      have hne : (Bivariate.evalX (Polynomial.C x₀) R).coeff R.natDegree ≠ 0 := by
+        rw [hc]; exact mul_ne_zero hW_ne hc0
+      exact (Polynomial.natDegree_le_of_dvd (Dvd.intro_left _ hc.symm) hne).trans
+        (natDegree_coeff_le_of_totalDegree_le _ hD_Rx0 R.natDegree)
+
 -- The `Finset.finsuppAntidiag` case split below expands one `PowerSeries.coeff` of a
 -- `d`-fold product into a sum over compositions, and each summand carries a `RegularWeightLe`
 -- certificate assembled from seven `.mul`/`.pow`/`.sum` steps. The arithmetic is split into
@@ -553,7 +642,6 @@ lemma henselClearedTerm_weight (x₀ : F) (R : F[X][X][Y]) (H : F[X][Y])
   have hjle : j ≤ R.natDegree := by rw [Finset.mem_range] at hj; omega
   have hdH_le_R : Bivariate.natDegreeY H ≤ Bivariate.natDegreeY R :=
     natDegree_H_le_natDegree_R_of_hypotheses hHyp
-  have hdY : Bivariate.natDegreeY R = R.natDegree := rfl
   -- distribute coeff_mul and coeff_pow into a sum over (p, l)
   rw [PowerSeries.coeff_mul, Finset.sum_mul]
   apply RegularWeightLe.sum _ _
@@ -577,80 +665,23 @@ lemma henselClearedTerm_weight (x₀ : F) (R : F[X][X][Y]) (H : F[X][Y])
   · -- Case B: all parts ≤ t.
     push Not at hbig
     have hle : ∀ i ∈ Finset.range j, l i ≤ t := hbig
-    -- product-clearing weight: ∏ αtrunc(l i) · W^Pw · eta^Pe  has weight ≤ ∑ sharp(l i)
     set Pw : ℕ := (∑ i ∈ Finset.range j, (l i + 1)) with hPwdef
     set Pe : ℕ := (∑ i ∈ Finset.range j, henselDenominatorExponent (l i)) with hPedef
     set E1 : ℕ := henselDenominatorExponent (t + 1) - 1 with hE1def
     have hPweq : Pw = p.2 + j := by rw [hPwdef, Finset.sum_add_distrib, hbsum]; simp
-    have hprodW : RegularWeightLe hH
-        ((∏ i ∈ Finset.range j, αtrunc (l i)) * (W ^ Pw * eta ^ Pe)) D
-        (∑ i ∈ Finset.range j, numeratorShapeSharp R H D (l i)) := by
-      rw [hPwdef, hPedef, ← Finset.prod_pow_eq_pow_sum, ← Finset.prod_pow_eq_pow_sum,
-        ← Finset.prod_mul_distrib, ← Finset.prod_mul_distrib]
-      refine RegularWeightLe.prod _ _ _ hD_H ?_
-      intro i hi
-      have := ihNum (l i) (hle i hi)
-      -- rearrange W^(l i+1)*eta^e to match
-      have hrw : αtrunc (l i) * (W ^ (l i + 1) * eta ^ henselDenominatorExponent (l i)) =
-          αtrunc (l i) * (W ^ (l i + 1) * eta ^ henselDenominatorExponent (l i)) := rfl
-      rw [hWdef, hetadef] at this ⊢
-      exact this
-    -- `S1` counts the nonzero parts; `Pc` is the correction budget the parts consume
-    set S1 : ℕ := (∑ i ∈ Finset.range j, (if l i = 0 then 0 else 1)) with hS1def
+    -- `Pc` is the correction budget the parts consume
     set Pc : ℕ := (∑ i ∈ Finset.range j, (l i - 1)) with hPcdef
     set G : ℕ := D - Bivariate.natDegreeY R with hGdef
-    have h2b : 2 * p.2 = Pe + S1 := by
-      rw [hPedef, hS1def, ← hbsum, Finset.mul_sum, ← Finset.sum_add_distrib]
-      exact Finset.sum_congr rfl fun i _ => by
-        unfold henselDenominatorExponent; split <;> omega
-    have hbS1 : p.2 ≤ t * S1 := by
-      rw [← hbsum, hS1def, Finset.mul_sum]
-      refine Finset.sum_le_sum fun i hi => ?_
-      split
-      · next h => rw [h]; simp
-      · next h => rw [Nat.mul_one]; exact hle i hi
-    -- each part spends `lᵢ - 1` of the correction and `1` of the nonzero count, out of `lᵢ`
-    have hPcS1 : Pc + S1 ≤ p.2 := by
-      rw [hPcdef, hS1def, ← hbsum, ← Finset.sum_add_distrib]
-      refine Finset.sum_le_sum fun i _ => ?_
-      split
-      · next h => omega
-      · next h => omega
-    -- no nonzero parts means no correction is consumed at all
-    have hS1zero : S1 = 0 → Pc = 0 := by
-      intro h0
-      have hsum0 : (∑ i ∈ Finset.range j, (if l i = 0 then 0 else 1)) = 0 := by
-        rw [← hS1def]; exact h0
-      rw [hPcdef]
-      refine Finset.sum_eq_zero fun i hi => ?_
-      have hi0 := Finset.sum_eq_zero_iff.mp hsum0 i hi
-      by_cases hli : l i = 0
-      · omega
-      · rw [ite_eq_right hli] at hi0; omega
-    -- so the parts never consume more correction than the `t` available at `t+1`
-    have hPc_le : Pc ≤ t := by
-      rcases Nat.eq_zero_or_pos S1 with hS0 | hS1pos
-      · have := hS1zero hS0; omega
-      · omega
-    -- the eta exponent bound Pe ≤ E1 = 2t
     have hE1val : E1 = 2 * t := henselDenominatorExponent_succ_sub_one t
-    have hPe_le : Pe ≤ E1 := by
-      rw [hE1val]
-      rcases Nat.lt_or_ge p.2 (t + 1) with hbt | hbt
-      · omega
-      · have hS1ge : 2 ≤ S1 := by
-          by_contra h; push Not at h; interval_cases S1 <;> omega
-        omega
-    -- sharp-sum identity: ∑ sharp(l i) = j + Pw*ΛW + Pe*Λξ + Pc*G
-    have hsharpSum : (∑ i ∈ Finset.range j, numeratorShapeSharp R H D (l i)) =
-        j + Pw * ΛW + Pe * Λξ + Pc * G := by
-      have hexpand : ∀ i, numeratorShapeSharp R H D (l i) =
-          1 + (l i + 1) * ΛW + henselDenominatorExponent (l i) * Λξ + (l i - 1) * G := by
-        intro i; rw [numeratorShapeSharp, hΛWdef, hΛξdef, hGdef]
-      simp only [hexpand]
-      rw [Finset.sum_add_distrib, Finset.sum_add_distrib, Finset.sum_add_distrib]
-      rw [Finset.sum_const, Finset.card_range, smul_eq_mul, Nat.mul_one]
-      rw [← Finset.sum_mul, ← Finset.sum_mul, ← Finset.sum_mul, ← hPwdef, ← hPedef, ← hPcdef]
+    obtain ⟨hPe_two_mul, hPc_le, hPc_lt_of_eq⟩ :=
+      sum_henselDenominatorExponent_le_and_sum_sub_one_le hle (by omega)
+    have hPe_le : Pe ≤ E1 := hPe_two_mul.trans hE1val.ge
+    -- product-clearing weight: ∏ αtrunc(l i) · W^Pw · eta^Pe  has weight ≤ ∑ sharp(l i)
+    have hprodW : RegularWeightLe hH
+        ((∏ i ∈ Finset.range j, αtrunc (l i)) * (W ^ Pw * eta ^ Pe)) D
+        (j + Pw * ΛW + Pe * Λξ + Pc * G) := by
+      simpa only [Finset.card_range] using
+        regularWeightLe_prod_mul_pow_sum_mul_pow_sum hD_H fun i hi => ihNum (l i) (hle i hi)
     -- W exponent budget (NON-boundary): wb = (t+2)+(d-2).
     -- E1 leftover: eta^(E1 - Pe).
     -- coefficient weight ≤ totalDegree (R.coeff j) ≤ D - j
@@ -687,47 +718,20 @@ lemma henselClearedTerm_weight (x₀ : F) (R : F[X][X][Y]) (H : F[X][Y])
       -- The resulting deficit is exactly `c.natDegree`, and it is paid by the correction term of
       -- `numeratorShapeSharp`: this branch forces `p.2 = t+1` split into parts each `≤ t`, hence at
       -- least two nonzero parts, so the parts consume at most `Pc ≤ t-1` of the correction while
-      -- the target provides `t`, leaving `(S₁-1)·G ≥ G = D - dY ≥ c.natDegree`.  See the
+      -- the target provides `t`, leaving at least `G = D - dY ≥ c.natDegree`.  See the
       -- docstring of `numeratorShapeSharp` for why the paper's uncorrected form is not provable
       -- here.
       obtain ⟨hb2, hjd', hd2⟩ := hbdry
       have hp1 : p.1 = 0 := by omega
-      -- at least two nonzero parts, since each part is `≤ t` but they sum to `t+1`
-      have hS1ge : 2 ≤ S1 := by
-        by_contra h
-        push Not at h
-        interval_cases S1 <;> omega
-      have hPc_lt : Pc + 1 ≤ t := by omega
+      have hPc_lt : Pc + 1 ≤ t := hPc_lt_of_eq (hbsum.trans hb2)
       -- the boundary coefficient is `W * c`
-      have hdvd : H.leadingCoeff ∣ (Bivariate.evalX (Polynomial.C x₀) R).coeff R.natDegree :=
-        leadingCoeff_dvd_evalX_coeff_natDegree hHyp
-      obtain ⟨c, hc⟩ := hdvd
-      have hcoeff_eq : (R.coeff R.natDegree).eval (Polynomial.C x₀) =
-          (Bivariate.evalX (Polynomial.C x₀) R).coeff R.natDegree := by
-        simp [Bivariate.evalX_eq_map, Polynomial.coeff_map]
-      have hW_ne : H.leadingCoeff ≠ 0 :=
-        Polynomial.leadingCoeff_ne_zero.mpr (Polynomial.ne_zero_of_natDegree_gt hH)
-      -- `c.natDegree ≤ G = D - dY`, since `W * c` is a coefficient of `R(x₀,·,Z)`
-      have hc_deg : c.natDegree ≤ G := by
-        rw [hGdef]
-        by_cases hc0 : c = 0
-        · rw [hc0]; simp
-        · have hne : (Bivariate.evalX (Polynomial.C x₀) R).coeff R.natDegree ≠ 0 := by
-            rw [hc]; exact mul_ne_zero hW_ne hc0
-          have hle' : c.natDegree ≤
-              ((Bivariate.evalX (Polynomial.C x₀) R).coeff R.natDegree).natDegree := by
-            refine Polynomial.natDegree_le_of_dvd ?_ hne
-            exact hc ▸ Dvd.intro_left _ rfl
-          have hbound : ((Bivariate.evalX (Polynomial.C x₀) R).coeff R.natDegree).natDegree ≤
-              D - R.natDegree :=
-            natDegree_coeff_le_of_totalDegree_le _ hD_Rx0 R.natDegree
-          rw [hdY]; omega
+      obtain ⟨c, hc, hc_deg⟩ :=
+        exists_coeff_zero_liftCoeffToPowerSeries_eq_leadingCoeff_mul hHyp hH hD_Rx0
       -- rewrite the coefficient factor as `W * lift c`
       have hcoeff_split :
           PowerSeries.coeff p.1 (liftCoeffToPowerSeries x₀ H (R.coeff j)) =
             W * liftToFunctionField (H := H) c := by
-        rw [hp1, hjd', PowerSeries.coeff_zero_eq_constantCoeff_apply,
-          constantCoeff_liftCoeffToPowerSeries, hcoeff_eq, hc, map_mul, hWdef]
+        rw [hp1, hjd', hc]
       -- the freed `W` completes `W^Pw`, so the parts certificate applies verbatim
       have hPweq' : Pw = t + 1 + R.natDegree := by rw [hPweq, hb2, hjd']
       have hreassoc :
@@ -762,7 +766,7 @@ lemma henselClearedTerm_weight (x₀ : F) (R : F[X][X][Y]) (H : F[X][Y])
         (RegularWeightLe.mul hD_H
           ((regularWeightLe_liftToFunctionField hH c).mono hc_deg) hprodW)
         (hRWLeta.pow hD_H _)).mono ?_
-      rw [hsharpSum, numeratorShapeSharp_succ]
+      rw [numeratorShapeSharp_succ]
       exact boundary_weight_arith hjd' hPweq' hE1val hPe_le hPc_lt hd2 rfl
     · -- NON-BOUNDARY: budget Pw ≤ (t+2)+(d-2) covers everything.
       have hbudget : Pw ≤ (t + 1 + 1) + (R.natDegree - 2) := by
@@ -796,7 +800,7 @@ lemma henselClearedTerm_weight (x₀ : F) (R : F[X][X][Y]) (H : F[X][Y])
         (RegularWeightLe.mul hD_H (hcoeffW.mono htd_le) hprodW)
         (RegularWeightLe.mul hD_H (hRWLW.pow hD_H _) (hRWLeta.pow hD_H _))).mono ?_
       -- weight: (D-j) + (j + Pw*ΛW + Pe*Λξ) + ((wb-Pw)*ΛW + (E1-Pe)*Λξ) ≤ sharp(t+1)
-      rw [hsharpSum, numeratorShapeSharp_succ]
+      rw [numeratorShapeSharp_succ]
       exact interior_weight_arith hjD hkey hRdeg rfl hbudget hE1val hPe_le hPc_le rfl
 
 

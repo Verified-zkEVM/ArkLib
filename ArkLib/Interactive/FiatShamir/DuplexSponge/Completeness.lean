@@ -119,7 +119,7 @@ private theorem simulateQ_fixed_verify {δ : Nat}
         (unifSpec + (ambient + duplexSpongeOracle StmtIn U))) =
       liftComp (V.verify stmt
         (evalWithAnswerFn (fixedForwardImpl f.realizationAnswer)
-          (completeSponge protocol codec payload.2 (fixedSpongeStart f stmt payload.1))).1.1).run
+          (completeSponge protocol codec payload.2 (fixedSpongeStart f stmt payload.1))).1.val).run
         (unifSpec + ambient) := by
   have h :
       simulateQ (runRouting (ambient := ambient) f)

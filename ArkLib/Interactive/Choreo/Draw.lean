@@ -202,7 +202,7 @@ theorem evalDist_draw {p : OracleProtocolSpec} (u : UniformChallenges p)
     [MeasurableSingletonClass (challengeSpec oracleRoles p c)] :
     𝒟[u.draw c] = ProbabilityTheory.uniformOn Set.univ := by
   induction u with
-  | done => exact c.1.elim
+  | done => exact c.val.elim
   | message X next ih =>
     rcases c with ⟨_ | ⟨x, n⟩, h⟩
     · exact nomatch h

@@ -342,20 +342,20 @@ def whirLevelsMeasuredStages {D Df : FinDomain}
     let S₂ := whirLevelsMeasuredStages rest Ps.1 Ps.2.2 (mark ∘ Nat.succ) hs.2
     let h₁ := budgetAtMost_levelStepMeasuredStages L Ps.2.1 (mark 0) hs.1
     let hs' := OracleVerifier.AppendSeamAtMost.of_budgetAtMost (oracleAccepts (levelStep L))
-      h₁ (fun _ => S₂.2)
+      h₁ (fun _ => S₂.property)
     ⟨MeasuredReadback.bind (levelStep L) (whirLevels rest)
-        (levelStepMeasuredStages L Ps.2.1 (mark 0) hs.1) S₂.1 _ hs',
-      (budgetAtMost_bindMeasuredStages (levelStep L) (whirLevels rest) (hseam := hs') h₁ S₂.2
-        (add_zero _).le le_self_add).mono (add_zero _).le le_rfl le_rfl⟩
+        (levelStepMeasuredStages L Ps.2.1 (mark 0) hs.1) S₂.val _ hs',
+      (budgetAtMost_bindMeasuredStages (levelStep L) (whirLevels rest) (hseam := hs') h₁
+        S₂.property (add_zero _).le le_self_add).mono (add_zero _).le le_rfl le_rfl⟩
   | .overflow L rest, _, Ps, mark, hs =>
     let S₂ := whirLevelsMeasuredStages rest Ps.1 Ps.2.2 (mark ∘ Nat.succ) hs.2
     let h₁ := budgetAtMost_overflowStepMeasuredStages L Ps.2.1 (mark 0) hs.1
     let hs' := OracleVerifier.AppendSeamAtMost.of_budgetAtMost (oracleAccepts (overflowStep L))
-      h₁ (fun _ => S₂.2)
+      h₁ (fun _ => S₂.property)
     ⟨MeasuredReadback.bind (overflowStep L) (whirLevels rest)
-        (overflowStepMeasuredStages L Ps.2.1 (mark 0) hs.1) S₂.1 _ hs',
-      (budgetAtMost_bindMeasuredStages (overflowStep L) (whirLevels rest) (hseam := hs') h₁ S₂.2
-        (add_zero _).le le_self_add).mono (add_zero _).le le_rfl le_rfl⟩
+        (overflowStepMeasuredStages L Ps.2.1 (mark 0) hs.1) S₂.val _ hs',
+      (budgetAtMost_bindMeasuredStages (overflowStep L) (whirLevels rest) (hseam := hs') h₁
+        S₂.property (add_zero _).le le_self_add).mono (add_zero _).le le_rfl le_rfl⟩
 
 variable {D : FinDomain} {k n : ℕ} {C : EvaluableCode F n D.carrier} {A : ℕ}
 
@@ -365,10 +365,10 @@ def whirMeasuredStages (W : WhirSpec F D k C) (P : WhirBounds W A)
     (mark : Marks) (hsec : WhirTerminal W P) :
     MeasuredReadback (whirKnowledgeStateFunction W P mark hsec) :=
   MeasuredReadback.bind (whirLevels W.levels) (closeStage W.close)
-    (whirLevelsMeasuredStages W.levels A P.levels (mark ∘ Nat.succ) hsec.levels).1
+    (whirLevelsMeasuredStages W.levels A P.levels (mark ∘ Nat.succ) hsec.levels).val
     (closeStageMeasuredStages W.close P.close (mark 0) hsec.close) _
     (OracleVerifier.AppendSeamAtMost.of_budgetAtMost (oracleAccepts (whirLevels W.levels))
-      (whirLevelsMeasuredStages W.levels A P.levels (mark ∘ Nat.succ) hsec.levels).2
+      (whirLevelsMeasuredStages W.levels A P.levels (mark ∘ Nat.succ) hsec.levels).property
       (fun _ => budgetAtMost_closeStageMeasuredStages W.close P.close (mark 0) hsec.close))
 
 /-- Each root or step charges at most the sum of all level searches. The leaf charges for
@@ -391,9 +391,9 @@ theorem budgetAtMost_whirMeasuredStages (W : WhirSpec F D k C) (P : WhirBounds W
       (foldExtractCost W.close.R.loss (Fintype.card W.Df.carrier) W.close.p true W.kf) :=
   (budgetAtMost_bindMeasuredStages (whirLevels W.levels) (closeStage W.close)
     (hseam := OracleVerifier.AppendSeamAtMost.of_budgetAtMost (oracleAccepts (whirLevels W.levels))
-      (whirLevelsMeasuredStages W.levels A P.levels (mark ∘ Nat.succ) hsec.levels).2
+      (whirLevelsMeasuredStages W.levels A P.levels (mark ∘ Nat.succ) hsec.levels).property
       (fun _ => budgetAtMost_closeStageMeasuredStages W.close P.close (mark 0) hsec.close))
-    (whirLevelsMeasuredStages W.levels A P.levels (mark ∘ Nat.succ) hsec.levels).2
+    (whirLevelsMeasuredStages W.levels A P.levels (mark ∘ Nat.succ) hsec.levels).property
     (budgetAtMost_closeStageMeasuredStages W.close P.close (mark 0) hsec.close)
     (by simp) zero_le).mono (by simp) le_rfl le_rfl
 
@@ -606,9 +606,9 @@ theorem run_whirSRExtractor (x : ExtractInput F D k n) (path : FreeM.Path (whirS
     (verifyLog : QueryLog whirAmbient) :
     ((whirSRExtractor W P mark hsec (WitOut := WitOut)).extract
       x path view out proverLog verifyLog).run =
-      pure (some (whirExtract W P x ((whirSpec W).ofPlainTranscript view.1) ())) :=
+      pure (some (whirExtract W P x ((whirSpec W).ofPlainTranscript view.val) ())) :=
   congrArg pure (whirKnowledgeStateFunction_extractAlong W P mark hsec x
-    ((whirSpec W).ofPlainTranscript view.1) ())
+    ((whirSpec W).ofPlainTranscript view.val) ())
 
 /-- **The program of the state-restoration extractor of WHIR**: the program of the completed-view
 extractor of `whirMeasuredKnowledgeStateFunction` (`MeasuredKnowledgeStateFunction.plainSRProgram`)
@@ -645,7 +645,7 @@ theorem run_whirFiatShamirExtractor (x : ExtractInput F D k n)
     (h : completeFromLog x path verifyLog = some view) :
     (whirFiatShamirExtractor W P mark hsec (WitOut := WitOut)
       x ⟨path, ()⟩ out proverLog verifyLog).run =
-      pure (some (whirExtract W P x ((whirSpec W).ofPlainTranscript view.1) ())) := by
+      pure (some (whirExtract W P x ((whirSpec W).ofPlainTranscript view.val) ())) := by
   simp only [whirFiatShamirExtractor, SRExtractor.toNARG, h]
   exact run_whirSRExtractor W P mark hsec (WitOut := fun _ path => WitOut ⟨path, ()⟩)
     x path view out proverLog verifyLog.fst

@@ -91,7 +91,7 @@ theorem projectionVerifier_rbrKnowledgeSoundness {σ : Type} (init : ProbComp σ
       (fun _ => 0) := by
   apply (Verifier.rbrKnowledgeSoundness_iff_exists_with init impl _ _ _ _).mpr
   exact ⟨_, projectionExtractor M Context, projectionKnowledgeStateFunction M Context init impl,
-    fun _ i => Fin.elim0 i.1⟩
+    fun _ i => Fin.elim0 i.val⟩
 
 /-- Honest contextual evaluation claims project to honest opening inputs. -/
 theorem projectionReduction_perfectCompleteness {σ : Type} (init : ProbComp σ)

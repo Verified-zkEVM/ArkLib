@@ -409,7 +409,7 @@ def coinState : StateFunction plainRoles coin Bool
       anyOutput.language) where
   toFun {_} pathPrefix history stmt := match pathPrefix, history with
     | .root _, _ => stmt = true
-    | .down _ _, history => (stmt || (history.1.1 : Bool)) = true
+    | .down _ _, history => (stmt || (history.1.val : Bool)) = true
   emptyTranscript _ h := (Set.mem_language_iff _ _).mpr ⟨(), h⟩
   proverMove pathPrefix _ _ h := by
     cases pathPrefix with
@@ -535,10 +535,10 @@ def coinKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Unit
       coinVerifier.validAcceptance tick stmt tr Set.univ) where
   Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Unit
-    | .down _ _, history => {b : Bool // b = history.1.1}
+    | .down _ _, history => {b : Bool // b = history.1.val}
   toFun stmt {_} pathPrefix history _ := match pathPrefix, history with
     | .root _, _ => stmt = true
-    | .down _ _, history => (stmt || (history.1.1 : Bool)) = true
+    | .down _ _, history => (stmt || (history.1.val : Bool)) = true
   extractRoot _ _ := some ()
   extractStep _ {_ _} pathPrefix _ _ _ := by
     cases pathPrefix with
@@ -548,7 +548,7 @@ def coinKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Unit
     cases pathPrefix with
     | down _ tail =>
       cases tail
-      exact ⟨history.1.1, rfl⟩
+      exact ⟨history.1.val, rfl⟩
   emptyTranscript _ _ h := ⟨_, rfl, h⟩
   proverMove pathPrefix _ _ h := by
     cases pathPrefix with
@@ -713,10 +713,10 @@ def payloadKnowledge : KnowledgeStateFunction plainRoles payloadMsg Nat (fun _ =
       payloadVerifier.validAcceptance tick stmt tr Set.univ) where
   Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Nat
-    | .down _ _, history => Fin ((show Nat from history.1.1) + 1)
+    | .down _ _, history => Fin ((show Nat from history.1.val) + 1)
   toFun stmt {_} pathPrefix history w := match pathPrefix, history, w with
     | .root _, _, w => w ≤ stmt
-    | .down _ _, history, _ => (show Nat from history.1.1) = stmt
+    | .down _ _, history, _ => (show Nat from history.1.val) = stmt
   extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ _ w := by
     cases pathPrefix with

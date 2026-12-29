@@ -204,15 +204,15 @@ def plainSumcheckVerifier (R : Type) [CommRing R] [DecidableEq R] (deg : ℕ) :
   verify stmt tr := OptionT.mk (pure (
     let g := tr.1
     let r := tr.2.1
-    if g.1.eval 0 + g.1.eval 1 = stmt.2 then some (stmt.1, r, g.1.eval r) else none))
+    if g.val.eval 0 + g.val.eval 1 = stmt.2 then some (stmt.1, r, g.val.eval r) else none))
 
 /-- Input language: `f(0) + f(1) = claim`. -/
 def plainInLang (R : Type) [CommRing R] (deg : ℕ) : Set (R⦃≤ deg⦄[X] × R) :=
-  {x | x.1.1.eval 0 + x.1.1.eval 1 = x.2}
+  {x | x.1.val.eval 0 + x.1.val.eval 1 = x.2}
 
 /-- Output language: `f(r) = val`. -/
 def plainOutLang (R : Type) [CommRing R] (deg : ℕ) : Set (R⦃≤ deg⦄[X] × R × R) :=
-  {y | y.1.1.eval y.2.1 = y.2.2}
+  {y | y.1.val.eval y.2.1 = y.2.2}
 
 /-- Uniform challenge draw for `plainPolyProtocolSpec`. -/
 def plainUniformDraw (R : Type) [Semiring R] [SampleableType R] (deg : ℕ) :
@@ -235,28 +235,28 @@ theorem plainSumcheckVerifier_rbrSoundnessUsing {R : Type} [Field R] [Fintype R]
   rintro ⟨f, claim⟩ hnotIn
   refine .plainMessageKeep fun g => ?_
   let bad : R → Prop := fun r =>
-    g.1.eval 0 + g.1.eval 1 = claim ∧ f.1.eval r = g.1.eval r
+    g.val.eval 0 + g.val.eval 1 = claim ∧ f.val.eval r = g.val.eval r
   refine .plainChallenge bad ?_ fun r => .done ?_
   · intro _
     change Pr{let r ← $ᵗ R}[bad r] ≤ _
-    by_cases hsum : g.1.eval 0 + g.1.eval 1 = claim
-    · have hne : f.1 - g.1 ≠ 0 := by
+    by_cases hsum : g.val.eval 0 + g.val.eval 1 = claim
+    · have hne : f.val - g.val ≠ 0 := by
         intro hz
-        have heq : f.1 = g.1 := sub_eq_zero.mp hz
-        exact hnotIn (by change f.1.eval 0 + f.1.eval 1 = claim; rw [heq, hsum])
-      have hdeg : (f.1 - g.1).natDegree ≤ deg :=
+        have heq : f.val = g.val := sub_eq_zero.mp hz
+        exact hnotIn (by change f.val.eval 0 + f.val.eval 1 = claim; rw [heq, hsum])
+      have hdeg : (f.val - g.val).natDegree ≤ deg :=
         le_trans (Polynomial.natDegree_sub_le _ _)
-          (max_le (Polynomial.mem_degreeLE.mp f.2 |> Polynomial.natDegree_le_of_degree_le)
-                  (Polynomial.mem_degreeLE.mp g.2 |> Polynomial.natDegree_le_of_degree_le))
-      have hsub : ∀ r : R, bad r → r ∈ (f.1 - g.1).roots.toFinset := by
+          (max_le (Polynomial.mem_degreeLE.mp f.property |> Polynomial.natDegree_le_of_degree_le)
+                  (Polynomial.mem_degreeLE.mp g.property |> Polynomial.natDegree_le_of_degree_le))
+      have hsub : ∀ r : R, bad r → r ∈ (f.val - g.val).roots.toFinset := by
         intro r ⟨_, hr⟩
         simp only [Multiset.mem_toFinset, Polynomial.mem_roots hne,
           Polynomial.IsRoot.def, Polynomial.eval_sub, sub_eq_zero]
         exact hr
       calc Pr{let r ← $ᵗ R}[bad r]
-          ≤ Pr{let r ← $ᵗ R}[r ∈ (f.1 - g.1).roots.toFinset] :=
+          ≤ Pr{let r ← $ᵗ R}[r ∈ (f.val - g.val).roots.toFinset] :=
               prEvent_mono _ _ _ hsub
-        _ = ((f.1 - g.1).roots.toFinset.card : ℝ≥0∞) / Fintype.card R := by
+        _ = ((f.val - g.val).roots.toFinset.card : ℝ≥0∞) / Fintype.card R := by
             rw [SampleableType.prEvent_uniformSample, Finset.filter_mem_eq_inter,
               Finset.univ_inter]
         _ ≤ (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
@@ -273,7 +273,7 @@ theorem plainSumcheckVerifier_rbrSoundnessUsing {R : Type} [Field R] [Fintype R]
     simp only [simulateQ_pure, StateT.run_pure, support_pure,
       Set.mem_singleton_iff, Prod.mk.injEq] at hsup
     obtain ⟨hsome, _⟩ := hsup
-    by_cases hsum : g.1.eval 0 + g.1.eval 1 = claim
+    by_cases hsum : g.val.eval 0 + g.val.eval 1 = claim
     · simp only [hsum, ↓reduceIte, Option.some.injEq] at hsome
       rcases hsome with ⟨rfl, rfl, rfl⟩
       exact hnotBad ⟨hsum, hout⟩
@@ -288,12 +288,12 @@ def runPlainSumcheckVerifierZMod5 (stmt : (ZMod 5)⦃≤ 1⦄[X] × ZMod 5)
   simulateQ (QueryImpl.empty : QueryImpl []ₒ Id)
     (((plainSumcheckVerifier (ZMod 5) 1).verify stmt tr).run)
 
-example (g : (ZMod 5)⦃≤ 1⦄[X]) (r : ZMod 5) (h : g.1.eval 0 + g.1.eval 1 = 0) :
+example (g : (ZMod 5)⦃≤ 1⦄[X]) (r : ZMod 5) (h : g.val.eval 0 + g.val.eval 1 = 0) :
     (runPlainSumcheckVerifierZMod5 (g, 0) ⟨g, ⟨r, ⟨⟩⟩⟩).isSome = true := by
   simp [runPlainSumcheckVerifierZMod5, plainSumcheckVerifier, h]
   rfl
 
-example (g : (ZMod 5)⦃≤ 1⦄[X]) (r : ZMod 5) (h : g.1.eval 0 + g.1.eval 1 ≠ 0) :
+example (g : (ZMod 5)⦃≤ 1⦄[X]) (r : ZMod 5) (h : g.val.eval 0 + g.val.eval 1 ≠ 0) :
     runPlainSumcheckVerifierZMod5 (g, 0) ⟨g, ⟨r, ⟨⟩⟩⟩ = none := by
   simp [runPlainSumcheckVerifierZMod5, plainSumcheckVerifier, h]
   rfl

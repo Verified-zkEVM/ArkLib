@@ -53,7 +53,7 @@ example : ![1, 2, 5] ∉ code domain 2 := by
 
 /-- At `k = 3 = n` the parity-check matrix has no rows, so every word is a codeword. -/
 example (f : Fin 3 → ℚ) : f ∈ code domain 3 :=
-  (mem_code_iff_checkMatrix_mulVec_eq_zero domain).2 (funext fun i ↦ absurd i.2 (by simp))
+  (mem_code_iff_checkMatrix_mulVec_eq_zero domain).2 (funext fun i ↦ absurd i.isLt (by simp))
 
 /-- The column multipliers on the points `0, 1, 2` are `(1/2, -1, 1/2)`. -/
 private lemma nodalWeight_domain :

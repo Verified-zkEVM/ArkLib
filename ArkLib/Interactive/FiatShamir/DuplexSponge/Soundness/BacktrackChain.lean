@@ -676,7 +676,7 @@ private theorem normalizedPairs_toQueryLog (table : SpongeTable StmtIn U) :
   unfold normalizedPermutationPairs toQueryLog
   rw [List.filterMap_map, List.filterMap_reverse]
   congr 1
-  apply List.filterMap_congr
+  apply List.filterMap_congr rfl
   intro entry _
   cases entry <;> rfl
 

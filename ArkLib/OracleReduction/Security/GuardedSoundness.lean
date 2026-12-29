@@ -145,9 +145,9 @@ theorem soundness_of_rbrSoundness_of_full
     {V : Verifier oSpec StmtIn StmtOut pSpec} {ε : pSpec.ChallengeIdx → ℝ≥0}
     (S : V.StateFunction init impl langIn langOut)
     (hbound : ∀ stmt ∉ langIn, ∀ i : pSpec.ChallengeIdx,
-      ∀ tr : Transcript i.1.castSucc pSpec,
+      ∀ tr : Transcript i.val.castSucc pSpec,
       Pr{let c ← $ᵗ (pSpec.Challenge i)}[
-        ¬ S i.1.castSucc stmt tr ∧ S i.1.succ stmt (tr.concat c)] ≤ ε i)
+        ¬ S i.val.castSucc stmt tr ∧ S i.val.succ stmt (tr.concat c)] ≤ ε i)
     (hfull : ∀ stmt tr, ¬ S (Fin.last n) stmt tr → ∀ s : σ,
       Pr{let out ← OptionT.mk ((simulateQ impl (V.run stmt tr)).run' s)}[
         out ∈ langOut] = 0) :

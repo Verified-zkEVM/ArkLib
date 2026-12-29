@@ -121,7 +121,7 @@ private theorem toPlainAdversary_queryingForgery :
 private theorem queryingForgery_queryBound :
     IsQueryBoundP (toPlainAdversary queryingForgery ⟨⟩) (fun t => t.isRight = true) 1 := by
   rw [toPlainAdversary_queryingForgery, hashCall, bind_assoc]
-  exact (isQueryBoundP_query_bind_iff _ _ _ _).2 ⟨Or.inr Nat.one_pos, fun _ => trivial⟩
+  exact (isQueryBoundP_query_bind_iff _ _ _ _).2 ⟨Or.inr Nat.one_pos, fun _ => by simp⟩
 
 /-- A bound of zero hash queries is false for `queryingForgery`. -/
 example : ¬ IsQueryBoundP (toPlainAdversary queryingForgery ⟨⟩) (fun t => t.isRight = true) 0 := by

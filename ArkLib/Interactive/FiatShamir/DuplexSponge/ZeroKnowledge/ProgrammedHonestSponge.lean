@@ -201,7 +201,7 @@ theorem simulatedSponge_evalDistEq (impl : QueryImpl (unifSpec + ambient) ProbCo
       absorb_squeezePos p _ sponge (Or.inl hne) next hnext
     have h := (simulatedSponge_evalDistEq impl p (rest step.1) (codec.child step.1)
       (sampler.child step.1) step.2 (fun c => draw ⟨.inr ⟨step.1, c.val⟩, c.property⟩)
-      next (halt step.1).2 (fun node => hpos ⟨.inr ⟨step.1, node.1⟩, node.2⟩)
+      next (halt step.1).2 (fun node => hpos ⟨.inr ⟨step.1, node.val⟩, node.property⟩)
       (fun _ => hnextPos)).bind_left
       (fun r => (pure (Option.map (fun r => ((⟨step.1, r.1⟩ : Path (ProtocolSpec.message X rest)),
         r.2)) r) : ProbComp _))
@@ -226,7 +226,7 @@ theorem simulatedSponge_evalDistEq (impl : QueryImpl (unifSpec + ambient) ProbCo
     refine EvalDistEq.bind_right _ fun output => ?_
     have h := (simulatedSponge_evalDistEq impl p (rest ()) (codec.child ()) (sampler.child ())
       (continuations challenge) (fun c => draw ⟨.inr ⟨(), c.val⟩, c.property⟩)
-      output.sponge halt.2 (fun node => hpos ⟨.inr ⟨(), node.1⟩, node.2⟩)
+      output.sponge halt.2 (fun node => hpos ⟨.inr ⟨(), node.val⟩, node.property⟩)
       (fun hstart => (halt.1 hstart).elim)).bind_left
       (fun r => (pure (Option.map (fun r =>
         ((⟨⟨⟩, r.1⟩ : Path (.liftBind (.challenge C) rest : ProtocolSpec)),

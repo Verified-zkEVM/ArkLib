@@ -46,7 +46,7 @@ theorem exists_mem_iteratedRetainedCutFamily_of_mem_zeroLocus
     {s : MvPolynomial σ k} {cuts : List (MvPolynomial σ k)} {x : σ → K}
     (hxP : x ∈ zeroLocus K P) (hxs : aeval x s ≠ 0) (hcuts : ∀ f ∈ cuts, aeval x f = 0) :
     ∃ Q ∈ Ideal.iteratedRetainedCutFamily Ps s cuts, P ≤ Q ∧ x ∈ zeroLocus K Q := by
-  have : (RingHom.ker (aeval (R := k) x)).IsPrime := RingHom.ker_isPrime _
+  have : (RingHom.ker (RingHomClass.toRingHom (aeval (R := k) x))).IsPrime := RingHom.ker_isPrime _
   obtain ⟨Q, hQ, hPQ, hQx⟩ := Ideal.exists_mem_iteratedRetainedCutFamily_le hP
     (mem_zeroLocus_iff_le_ker_aeval.mp hxP) (mt RingHom.mem_ker.mp hxs)
     (fun f hf ↦ RingHom.mem_ker.mpr (hcuts f hf))

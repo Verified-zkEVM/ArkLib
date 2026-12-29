@@ -603,8 +603,8 @@ interleave `MC ^⋈ κ`: the tuple `g` corresponds to the interleaved word whose
 def moduleInterleavedCodeEquiv {F : Type*} [Semiring F] {A : Type*} [AddCommMonoid A]
     [Module F A] {ι : Type*} (MC : ModuleCode ι F A) (κ : Type*) :
     (κ → MC) ≃ₗ[F] (MC ^⋈ κ) where
-  toFun g := ⟨fun i k => (g k : ι → A) i, fun k => (g k).2⟩
-  invFun V := fun k => ⟨fun i => V.val i k, V.2 k⟩
+  toFun g := ⟨fun i k => (g k : ι → A) i, fun k => (g k).property⟩
+  invFun V := fun k => ⟨fun i => V.val i k, V.property k⟩
   left_inv g := by funext k; exact Subtype.ext rfl
   right_inv V := by apply Subtype.ext; funext i k; rfl
   map_add' g g' := by apply Subtype.ext; funext i k; rfl

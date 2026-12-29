@@ -32,7 +32,7 @@ open Finset MvPolynomial
 private theorem X_one_sub_C_sub_one_ne_zero (a : ZMod 3) :
     (X 1 - C a - 1 : MvPolynomial (Fin 2) (ZMod 3)) ≠ 0 := fun h ↦ by
   have h1 := congrArg (fun q ↦ q.coeff (Finsupp.single 1 1)) h
-  simp [coeff_X, coeff_C, coeff_one, (Finsupp.single_ne_zero.mpr one_ne_zero).symm] at h1
+  simp [coeff_X, coeff_C, coeff_one] at h1
 
 /-- The degree of `X 1 - X 0 - 1` in `X 1` is `1`. -/
 private theorem degreeOf_X_one_sub_X_zero_sub_one :
@@ -42,8 +42,7 @@ private theorem degreeOf_X_one_sub_X_zero_sub_one :
   refine le_of_eq_of_le ?_ (monomial_le_degreeOf 1 (m := Finsupp.single 1 1) ?_)
   · simp
   · rw [mem_support_iff]
-    simp [coeff_X, coeff_one, Finsupp.single_eq_single_iff,
-      (Finsupp.single_ne_zero.mpr one_ne_zero).symm]
+    simp [coeff_X, coeff_one, Finsupp.single_eq_single_iff]
 
 /-- For `X 1 - X 0 - 1` and `I = {1}`, three pairs with distinct coordinates are counted, and
 `3 * (3 - 1) = (X 1 - X 0 - 1).degreeOf 1 * (#univ).descFactorial 2`. -/

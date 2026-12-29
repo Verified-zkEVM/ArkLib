@@ -723,6 +723,63 @@ lemma oracleVerifier_verify_simulateQ_eq_pure
   exact simulateQ_pure _ (some PUnit.unit)
 
 omit [Fintype ι] [DecidableEq ι] [Fintype F] [Fintype A] in
+/-- If the prover's message `msgs ⟨1, rfl⟩` fails the linear constraint for the challenge `γ`, then
+the simulated verifier body rejects: it is the computation `pure none`. -/
+private lemma oracleVerifier_verify_simulateQ_eq_pure_none_of_sum_ne
+    (encode : (Fin k → F) → (ι → A))
+    (oStmt : (i : Fin 2) → OracleStatement ι A i)
+    (msgs : (j : (pSpec (ι := ι) (F := F) k t).MessageIdx) →
+      (pSpec (ι := ι) (F := F) k t).Message j)
+    (stmt1 : Fin k → F) (mu1 mu2 : F) (γ : F) (xs : Fin t → ι)
+    (hReject : ∑ j, (msgs ⟨1, rfl⟩) j * stmt1 j ≠ mu1 + γ * mu2) :
+    simulateQ (OracleInterface.simOracle2 emptySpec0 oStmt msgs)
+      (do
+        let g : Fin k → F ← liftM (queryMessage (ι := ι) (F := F) (k := k) (t := t))
+        guard (∑ j, g j * stmt1 j = mu1 + γ * mu2)
+        (fun _ ↦ ()) <$>
+          forIn (List.finRange t) PUnit.unit fun j _ ↦ do
+            let f₀ : A ← liftM (queryOracleStatement (ι := ι) (A := A) 0 (xs j))
+            let f₁ : A ← liftM (queryOracleStatement (ι := ι) (A := A) 1 (xs j))
+            (fun _ ↦ ForInStep.yield PUnit.unit) <$>
+              guard (encode g (xs j) = f₀ + γ • f₁) :
+        OptionT (OracleComp (emptySpec0 + ([OracleStatement ι A]ₒ +
+            [(pSpec (ι := ι) (F := F) k t).Message]ₒ))) Unit)
+      = pure none := by
+  -- Bridge the `g`-query, resolve it by defeq, then fail on the linear-constraint guard.
+  rw [show (liftM (queryMessage (ι := ι) (F := F) (k := k) (t := t)) :
+        OptionT (OracleComp ([]ₒ + ([OracleStatement ι A]ₒ +
+          [(pSpec (ι := ι) (F := F) k t).Message]ₒ))) (Fin k → F))
+      = OptionT.lift (liftM (queryMessage (ι := ι) (F := F) (k := k) (t := t)) :
+          OracleComp ([]ₒ + ([OracleStatement ι A]ₒ +
+            [(pSpec (ι := ι) (F := F) k t).Message]ₒ)) (Fin k → F)) from
+        (OracleComp.monadLift_liftM_OptionT _).symm]
+  simp only [map_eq_bind_pure_comp, simulateQ_optionT_bind, simulateQ_optionT_lift,
+    queryMessage, OracleInterface.simOracle2, QueryImpl.addLift_def]
+  conv_lhs =>
+    enter [1, 1]
+    change (QueryImpl.liftTarget (OracleComp []ₒ) (QueryImpl.id []ₒ) +
+        QueryImpl.liftTarget (OracleComp []ₒ)
+          ((OracleInterface.simOracle0 (OracleStatement ι A) oStmt).add
+            (OracleInterface.simOracle0 (pSpec (ι := ι) (F := F) k t).Message msgs)))
+      (Sum.inr (Sum.inr (⟨⟨1, rfl⟩, id ()⟩ :
+        [(pSpec (ι := ι) (F := F) k t).Message]ₒ.Domain)))
+    rw [show (QueryImpl.liftTarget (OracleComp []ₒ) (QueryImpl.id []ₒ) +
+        QueryImpl.liftTarget (OracleComp []ₒ)
+          ((OracleInterface.simOracle0 (OracleStatement ι A) oStmt).add
+            (OracleInterface.simOracle0 (pSpec (ι := ι) (F := F) k t).Message msgs)))
+      (Sum.inr (Sum.inr (⟨⟨1, rfl⟩, id ()⟩ :
+        [(pSpec (ι := ι) (F := F) k t).Message]ₒ.Domain)))
+      = (pure (msgs ⟨1, rfl⟩) : OracleComp []ₒ (Fin k → F)) from rfl]
+  rw [show (OptionT.lift (pure (msgs ⟨1, rfl⟩)) : OptionT (OracleComp []ₒ) (Fin k → F))
+      = (pure (msgs ⟨1, rfl⟩) : OptionT (OracleComp []ₒ) (Fin k → F)) from rfl, pure_bind]
+  rw [show (guard (∑ j, msgs ⟨1, rfl⟩ j * stmt1 j = mu1 + γ * mu2) :
+        OptionT (OracleComp ([]ₒ + ([OracleStatement ι A]ₒ +
+          [(pSpec (ι := ι) (F := F) k t).Message]ₒ))) PUnit)
+      = failure from by simp only [guard, ite_eq_right hReject]]
+  rw [simulateQ_optionT_failure, failure_bind]
+  rfl
+
+omit [Fintype ι] [DecidableEq ι] [Fintype F] [Fintype A] in
 /-- Two-sided (`ite`) companion of `oracleVerifier_verify_simulateQ_eq_pure`: the simulated verifier
 body is the **deterministic** computation `pure (some ())` when both accept conditions
 hold for the supplied challenge `γ`, prover message `msgs ⟨1, rfl⟩`, and spot-check positions
@@ -917,39 +974,8 @@ lemma oracleVerifier_verify_simulateQ_eq_pure_ite
         failure_bind]
   case neg =>
     rw [ite_eq_right (fun hc ↦ h1 hc.1)]
-    -- Bridge the `g`-query, resolve it by defeq, then fail on the linear-constraint guard.
-    rw [show (liftM (queryMessage (ι := ι) (F := F) (k := k) (t := t)) :
-          OptionT (OracleComp ([]ₒ + ([OracleStatement ι A]ₒ +
-            [(pSpec (ι := ι) (F := F) k t).Message]ₒ))) (Fin k → F))
-        = OptionT.lift (liftM (queryMessage (ι := ι) (F := F) (k := k) (t := t)) :
-            OracleComp ([]ₒ + ([OracleStatement ι A]ₒ +
-              [(pSpec (ι := ι) (F := F) k t).Message]ₒ)) (Fin k → F)) from
-          (OracleComp.monadLift_liftM_OptionT _).symm]
-    simp only [map_eq_bind_pure_comp, simulateQ_optionT_bind, simulateQ_optionT_lift,
-      queryMessage, OracleInterface.simOracle2, QueryImpl.addLift_def]
-    conv_lhs =>
-      enter [1, 1]
-      change (QueryImpl.liftTarget (OracleComp []ₒ) (QueryImpl.id []ₒ) +
-          QueryImpl.liftTarget (OracleComp []ₒ)
-            ((OracleInterface.simOracle0 (OracleStatement ι A) oStmt).add
-              (OracleInterface.simOracle0 (pSpec (ι := ι) (F := F) k t).Message msgs)))
-        (Sum.inr (Sum.inr (⟨⟨1, rfl⟩, id ()⟩ :
-          [(pSpec (ι := ι) (F := F) k t).Message]ₒ.Domain)))
-      rw [show (QueryImpl.liftTarget (OracleComp []ₒ) (QueryImpl.id []ₒ) +
-          QueryImpl.liftTarget (OracleComp []ₒ)
-            ((OracleInterface.simOracle0 (OracleStatement ι A) oStmt).add
-              (OracleInterface.simOracle0 (pSpec (ι := ι) (F := F) k t).Message msgs)))
-        (Sum.inr (Sum.inr (⟨⟨1, rfl⟩, id ()⟩ :
-          [(pSpec (ι := ι) (F := F) k t).Message]ₒ.Domain)))
-        = (pure (msgs ⟨1, rfl⟩) : OracleComp []ₒ (Fin k → F)) from rfl]
-    rw [show (OptionT.lift (pure (msgs ⟨1, rfl⟩)) : OptionT (OracleComp []ₒ) (Fin k → F))
-        = (pure (msgs ⟨1, rfl⟩) : OptionT (OracleComp []ₒ) (Fin k → F)) from rfl, pure_bind]
-    rw [show (guard (∑ j, msgs ⟨1, rfl⟩ j * stmt1 j = mu1 + γ * mu2) :
-          OptionT (OracleComp ([]ₒ + ([OracleStatement ι A]ₒ +
-            [(pSpec (ι := ι) (F := F) k t).Message]ₒ))) PUnit)
-        = failure from by simp only [guard, ite_eq_right h1]]
-    rw [simulateQ_optionT_failure, failure_bind]
-    rfl
+    exact oracleVerifier_verify_simulateQ_eq_pure_none_of_sum_ne (k := k) (t := t)
+      encode oStmt msgs stmt1 mu1 mu2 γ xs h1
 
 omit [Fintype ι] [DecidableEq ι] [Fintype F] [Fintype A] in
 /-- The executable C6.2 oracle verifier, after routing its oracle and message queries, is exactly
@@ -1353,7 +1379,7 @@ lemma spotcheck_round_game_bound
     exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hacc.2 j).symm⟩
   · refine le_trans (prob_uniform_pi_mem_finset_le S₀ t) ?_
     rw [ENNReal.coe_pow]
-    refine pow_le_pow_left' ?_ t
+    refine pow_le_pow_left ?_ t
     rw [show ((S₀.card : ENNReal)) = ((S₀.card : ℝ≥0) : ENNReal) from
         (ENNReal.coe_natCast _).symm,
       show ((Fintype.card ι : ENNReal)) =
@@ -1382,7 +1408,7 @@ theorem oracleVerifier_rbrKnowledgeSoundness
       init impl (outputRelationFor k (encode : (Fin k → F) → (ι → A)) δ)
       (Set.univ : Set ((OutputStatement × ∀ i, OutputOracleStatement i) ×
         OutputWitness))
-      (fun i ↦ if i.1 = 0 then certifiedGammaError C δ else (1 - δ) ^ t) := by
+      (fun i ↦ if i.val = 0 then certifiedGammaError C δ else (1 - δ) ^ t) := by
   let _ := Fintype.ofFinite A
   unfold Verifier.rbrKnowledgeSoundness
   refine ⟨rbrWitMid (F := F) k,

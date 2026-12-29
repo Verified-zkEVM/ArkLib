@@ -113,7 +113,7 @@ def compileView (protocol : ProtocolSpec) {δ : Nat} (codec : Codec protocol U)
       | .inl q => query (spec := unifSpec + (ambient + duplexSpongeOracle StmtIn U)) (.inl q)
       | .inr q => query (spec := unifSpec + (ambient + duplexSpongeOracle StmtIn U))
           (.inr (.inr (.inr (.inl q))))⟩ : QueryImpl _ _)
-    (compileTranscriptSponge protocol codec sampler view.2.1.1 sponge) | return none
+    (compileTranscriptSponge protocol codec sampler view.2.1.val sponge) | return none
   pure (some ((salt, view.1), program))
 
 /-- The adaptive-NARG simulator: sample an honest-verifier view, then compile it into a

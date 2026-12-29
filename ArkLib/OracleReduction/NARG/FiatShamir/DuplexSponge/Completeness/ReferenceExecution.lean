@@ -137,7 +137,7 @@ def restoreSponge (i : Fin (n + 1)) :
   Fin.induction
     (zero := fun _ sponge => pure sponge)
     (succ := fun j previous messages sponge => do
-      let sponge ← previous (fun k => messages ⟨k.1.castSucc, k.2⟩) sponge
+      let sponge ← previous (fun k => messages ⟨k.val.castSucc, k.property⟩) sponge
       if hd : p.dir j = .P_to_V then
         if HasLaterVerifierMessage p j then pure sponge
         else
@@ -172,7 +172,7 @@ private lemma restoreSponge_succ (j : Fin n) (messages : p.MessagesUpTo j.succ)
     (sponge : CanonicalDuplexSponge U) :
     restoreSponge j.succ messages sponge = (do
       let sponge ← restoreSponge j.castSucc
-        (fun k => messages ⟨k.1.castSucc, k.2⟩) sponge
+        (fun k => messages ⟨k.val.castSucc, k.property⟩) sponge
       if hd : p.dir j = .P_to_V then
         if HasLaterVerifierMessage p j then pure sponge else
           sponge.absorb ((Codec.instSerializeMessage ⟨j, hd⟩).serialize
@@ -182,10 +182,10 @@ private lemma restoreSponge_succ (j : Fin n) (messages : p.MessagesUpTo j.succ)
 omit [SpongeSize U] in
 private lemma prefix_concat (j : Fin n) (hd : p.dir j = .P_to_V)
     (messages : p.MessagesUpTo j.castSucc) (msg : p.Message ⟨j, hd⟩) :
-    (fun k : p.MessageIdxUpTo j.castSucc => (messages.concat hd msg) ⟨k.1.castSucc, k.2⟩) =
+    (fun k : p.MessageIdxUpTo j.castSucc => (messages.concat hd msg) ⟨k.val.castSucc, k.property⟩) =
       messages := by
   funext k
-  exact MessagesUpTo.concat_apply_castSucc messages hd msg k.1 k.2
+  exact MessagesUpTo.concat_apply_castSucc messages hd msg k.val k.property
 
 private lemma restoreSponge_concat (j : Fin n) (hd : p.dir j = .P_to_V)
     (messages : p.MessagesUpTo j.castSucc) (msg : p.Message ⟨j, hd⟩)
@@ -202,10 +202,10 @@ private lemma restoreSponge_concat (j : Fin n) (hd : p.dir j = .P_to_V)
 omit [SpongeSize U] in
 private lemma prefix_extend (j : Fin n) (hd : p.dir j = .V_to_P)
     (messages : p.MessagesUpTo j.castSucc) :
-    (fun k : p.MessageIdxUpTo j.castSucc => (messages.extend hd) ⟨k.1.castSucc, k.2⟩) =
+    (fun k : p.MessageIdxUpTo j.castSucc => (messages.extend hd) ⟨k.val.castSucc, k.property⟩) =
       messages := by
   funext k
-  exact MessagesUpTo.extend_apply_castSucc messages hd k.1 k.2
+  exact MessagesUpTo.extend_apply_castSucc messages hd k.val k.property
 
 private lemma restoreSponge_extend (j : Fin n) (hd : p.dir j = .V_to_P)
     (messages : p.MessagesUpTo j.castSucc) (sponge : CanonicalDuplexSponge U) :
@@ -222,7 +222,7 @@ private lemma restoreSponge_eq_pure (i : Fin (n + 1)) (messages : p.MessagesUpTo
   | zero => rfl
   | succ j ih =>
     rw [restoreSponge_succ]
-    have hPrefix := ih (fun k => messages ⟨k.1.castSucc, k.2⟩)
+    have hPrefix := ih (fun k => messages ⟨k.val.castSucc, k.property⟩)
       (fun k hk hd => h k
         (by simp only [Fin.val_castSucc] at hk; simp only [Fin.val_succ]; omega) hd)
     simp only [hPrefix, pure_bind]

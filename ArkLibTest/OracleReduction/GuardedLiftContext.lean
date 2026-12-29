@@ -199,7 +199,7 @@ theorem composedError_transport
     (ε : (i : Fin 2) → (componentProtocol i).ChallengeIdx → ℝ≥0)
     (i : Fin 2) (j : (componentProtocol i).ChallengeIdx) :
     composedError ε (sigmaChallengeIdxToSeqCompose i j) = ε i j :=
-  ProtocolSpec.apply_seqComposeChallengeIdxToSigma ε _ i j (Fin.splitSum_embedSum i j.1)
+  ProtocolSpec.apply_seqComposeChallengeIdxToSigma ε _ i j (Fin.splitSum_embedSum i j.val)
 
 abbrev taggedError : (i : Fin 2) → (componentProtocol i).ChallengeIdx → ℝ≥0 :=
   fun i _ => i.val + 1

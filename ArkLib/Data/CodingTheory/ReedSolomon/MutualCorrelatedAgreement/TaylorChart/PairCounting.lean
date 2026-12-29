@@ -418,7 +418,7 @@ theorem admissibleChartPairs_card_le [DecidableEq F] [IsAlgClosed E]
   by_cases hempty : pairs = ∅
   · rw [hempty, Finset.card_empty, Nat.cast_zero]
     split_ifs <;> positivity
-  obtain ⟨pair, hp⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+  obtain ⟨pair, hp⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   have hLn : L ≤ n := (hpairs pair hp).common.trans (by
     simpa using Finset.card_le_univ (commonPolynomialAgreementSet domain f g pair.1 pair.2))
   by_cases hk : k = 0

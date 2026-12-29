@@ -459,6 +459,7 @@ private theorem butterfly_partial (D : SmoothCosetFftDomain (k + n) F)
     have : NeZero (k + n) := ⟨by omega⟩
     rw [CosetFftDomain.subdomain_subdomain_one] at hl
     rw [butterfly]
+    dsimp only
     rw [ih (by omega) _ (butterflyLeft i) hi, ih (by omega) _ _ hr', hneg, ← hl]
     exact partialPoint_step hm α (CosetFftDomainClass.ne_zero _ _)
       (CosetFftDomainClass.domain_implies_2_ne_0 D) _
