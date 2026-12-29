@@ -134,7 +134,7 @@ example : advantage (α := one) view short (fun s ↦ Prod.snd <$> timed s) ≤ 
     rw [wp_uniformFin]
     simp
   refine (advantage_le_div_add_sum (α := one) view short timed 1 (by decide) _ hT).trans ?_
-  apply add_le_of_nonpos_right
+  rw [← advantage_eq_sum]
   have hzero : advantage (α := one) view short (timeout timed 1) = 0 := by
     unfold advantage experiment timeout timed
     simp only [bind_assoc, pure_bind]
@@ -143,6 +143,6 @@ example : advantage (α := one) view short (fun s ↦ Prod.snd <$> timed s) ≤ 
     apply prEvent_bind_eq_of_forall_eq _ (by simp)
     intro i
     by_cases h : i = 0 <;> simp [h, successTag]
-  exact ((Prefix.advantage_eq_sum one one cols fit short (timeout timed 1)).symm.trans hzero).le
+  simp [hzero]
 
 end ArkLibTest.PrefixGame
