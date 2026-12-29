@@ -28,10 +28,9 @@ abbrev PermutationProgram (U : Type) [SpongeUnit U] [SpongeSize U] :=
   List (CanonicalSpongeState U × CanonicalSpongeState U)
 
 /-- Install a forward-edge program while retaining the sampled hash function.
-Preserving prior exposed answers and the uniform extension law requires
-`PermutationConditioning.FreshProgram trace program`: the programmed edges must have
-distinct sources not occurring in the exposed trace and distinct targets not occurring
-in the exposed trace. -/
+Under `PermutationConditioning.FreshProgram trace program`, installing the program in a uniform
+extension of `trace` gives a uniform extension of `trace ++ program`. The sources are distinct
+and fresh among exposed inputs. The targets are distinct and fresh among exposed outputs. -/
 def programmedRealization {StmtIn U : Type} [SpongeUnit U] [SpongeSize U] [DecidableEq U]
     (realization : DuplexSpongeOracleFamily StmtIn U) (program : PermutationProgram U) :
     DuplexSpongeOracleFamily StmtIn U :=
@@ -79,7 +78,7 @@ def rateBlocksFromUnits {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [No
       let restUnits := units.drop (SpongeSize.R U)
       let block ←
         if hFull : headUnits.length = SpongeSize.R U then
-          pure <| Vector.ofFn fun j => headUnits.get ⟨j.1, by rw [hFull]; exact j.2⟩
+          pure <| Vector.ofFn fun j => headUnits.get ⟨j.val, by rw [hFull]; exact j.isLt⟩
         else do
           let padLen := SpongeSize.R U - headUnits.length
           let _ : SampleableType U := FinEnum.SampleableType U
@@ -89,16 +88,16 @@ def rateBlocksFromUnits {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [No
             List.length_take_le (SpongeSize.R U) units
           have hLen : blockList.length = SpongeSize.R U := by
             simp [blockList, padLen, Nat.add_sub_of_le hTake]
-          pure <| Vector.ofFn fun j => blockList.get ⟨j.1, by rw [hLen]; exact j.2⟩
+          pure <| Vector.ofFn fun j => blockList.get ⟨j.val, by rw [hLen]; exact j.isLt⟩
       let ⟨tail, hTail⟩ ← rateBlocksFromUnits m restUnits
       pure ⟨block :: tail, by simp [hTail]⟩
 
 /-- Executable block programming with independent uniform capacity segments.
 
-Precondition: `sponge.squeezePos = Fin.last (SpongeSize.R U) ∨ len = 0`, i.e., every positive
-squeeze starts at an exhausted squeeze cursor so each chunk begins with a fresh permutation call
-and the final partial block can be padded uniformly. Otherwise the programmed edges mismatch the
-sponge's remaining buffered rate units. -/
+For `len > 0`, the construction assumes `sponge.squeezePos = Fin.last (SpongeSize.R U)`.
+Each block then begins with a fresh permutation call. The sampler fills the unused part of
+the final block uniformly. A squeeze reads any buffered rate units before its first
+call. In that case the programmed edges can disagree with the squeeze. -/
 def programBlocks {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [Nonempty U]
     (len : Nat) (sponge : CanonicalDuplexSponge U) (encoded : Vector U len) :
     ProbComp (ProgramBlocksOutput U) := do
@@ -110,11 +109,10 @@ def programBlocks {U : Type} [SpongeUnit U] [SpongeSize U] [FinEnum U] [Nonempty
   let capacities ← SampleableType.vector (Vector U (SpongeSize.C U)) m
   pure (programBlocksFromSamples (len := len) sponge rateBlocks capacities)
 
-/-- The public hash/permutation oracle in the NARG zero-knowledge game. Noncomputable:
-`DuplexSpongeOracleFamily.sample` draws a uniform permutation of the whole sponge state space, for
-which there is no executable sampler. The simulator `zkSimulator` itself is executable.
-`install program realization` mutates the permutation by swaps and preserves exposed trace
-distribution only under `PermutationConditioning.FreshProgram`. -/
+/-- The public hash and permutation oracle in the NARG zero-knowledge game.
+`DuplexSpongeOracleFamily.sample` uses a noncomputable uniform sampler over permutations of the
+whole sponge state space. The simulator `zkSimulator` is executable. Installation uses swaps
+and preserves exposed answers under `PermutationConditioning.FreshProgram`. -/
 noncomputable def idealWorld (StmtIn U : Type) [SpongeUnit U] [SpongeSize U]
     [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U] :
     ProgrammableOracle (duplexSpongeOracle StmtIn U) where

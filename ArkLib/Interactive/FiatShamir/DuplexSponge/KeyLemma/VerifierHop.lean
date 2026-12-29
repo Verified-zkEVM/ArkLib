@@ -26,6 +26,11 @@ retains the statement, proof, prover output, verdict, and both chronological pub
 * `ofReal_discreteTVDist_wordHybrid_directWordGameThen_le` bounds the verifier hop for any
   word sampler supported by uniform encoded words.
 * `ofReal_discreteTVDist_hyb3_hyb4_le` gives the joint bound for Hyb₃ and Hyb₄.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Claim 5.24.
 -/
 
 @[expose] public section
@@ -73,12 +78,13 @@ private theorem challengeSampler_support_subset_wordSampler [Fintype U]
   obtain ⟨decision, _, word, _, he⟩ := hz
   have heq := eq_of_mem_support_pure he
   subst z
-  change (decision, word.1) ∈ support (($ᵗ (Vector U (codec.challengeSize q.2.2)) : ProbComp _) >>=
-    fun w => pure (codec.decode q.2.2 w, w))
+  change (decision, word.val) ∈ support
+    (($ᵗ (Vector U (codec.challengeSize q.2.2)) : ProbComp _) >>=
+      fun w => pure (codec.decode q.2.2 w, w))
   rw [mem_support_bind_iff]
-  refine ⟨word.1, ?_, ?_⟩
+  refine ⟨word.val, ?_, ?_⟩
   · exact mem_support_uniformSample _
-  · rw [word.2]
+  · rw [word.property]
     simp
 
 private theorem withCaching_support_mono {κ : Type} {spec : OracleSpec κ} [DecidableEq κ]
@@ -212,7 +218,7 @@ private theorem nativeHybrid_readback
       p.2.1.2))
     (d : (Option StmtOut × ambient.QueryLog) × world.State)
     (hd : d ∈ support ((simulateQ world.impl
-      (V.verify p.1.1.1 v.1.1.1.1).run.withQueryLog).run p.2.1.1))
+      (V.verify p.1.1.1 v.1.1.1.val).run.withQueryLog).run p.2.1.1))
     (hgood : traceExtractionGood sc v.2) :
     let x := p.1.1
     let vl : SpongeLog := QueryLog.inr (v.1.2.map forwardSpongeLogEntry) ++ QueryLog.inl d.1.2
@@ -306,7 +312,7 @@ private theorem nativeHybrid_readback
     congr 1
     simpa only [List.map_map, Function.comp_def] using
       congrArg (List.map (fun q => (x.1, x.2.1.1, q)))
-        ((schedule.challengeEntries_keys v.1.1.1.1).trans (congrArg _ v.1.1.1.2))
+        ((schedule.challengeEntries_keys v.1.1.1.val).trans (congrArg _ v.1.1.1.property))
   have htc : translated = (pLog.map Prod.snd).map (false, ·) ++
       (vLog.map Prod.snd).map (true, ·) :=
     hsplit.trans (congrArg₂ List.append hpTag hvTag)
@@ -362,7 +368,7 @@ private theorem run_verifierProgram_withQueryLog_eq_split
       (do
         let v ← (simulateQ spongeImpl (simulateQ forwardSpongeToFull
           (completeFromStart schedule.toProtocol C x.1 x.2.1.1 x.2.1.2).withQueryLog)).run start.2
-        let d ← (simulateQ world.impl (V.verify x.1 v.1.1.1.1).run.withQueryLog).run start.1
+        let d ← (simulateQ world.impl (V.verify x.1 v.1.1.1.val).run.withQueryLog).run start.1
         let log : SpongeLog := QueryLog.inr (v.1.2.map forwardSpongeLogEntry) ++ QueryLog.inl d.1.2
         pure ((d.1.1, QueryLog.inr log), (d.2, v.2))) := by
   intro impl
@@ -516,7 +522,7 @@ private def canonicalWordVerifier
     (x : Answer) (plog : CanonicalLog) (a : world.State) (cache : (Word).QueryCache) :
     ProbComp (Option Output) := do
   let v ← (simulateQ sampler.withCaching (wordViewProgram C x.1 x.2.1)).run cache
-  let d ← (simulateQ world.impl (V.verify x.1 v.1.1).run.withQueryLog).run a
+  let d ← (simulateQ world.impl (V.verify x.1 v.1.val).run.withQueryLog).run a
   let view := TranscriptAt.prepend (a := .message (Vector U δ))
     (rest := fun _ => schedule.toProtocol) x.2.1.1 v.1
   pure (some ⟨x.1, x.2.1, x.2.2, d.1.1, plog, FiatShamir.verifierLog x.1 view d.1.2⟩)
@@ -569,7 +575,7 @@ private theorem prEvent_nativeVerifier_good_le_canonical
     exact List.mem_append.symm
   let program := (completeFromStart schedule.toProtocol C x.1 x.2.1.1 x.2.1.2).withQueryLog
   let phase (view : TranscriptAt plainRoles schedule.toProtocol x.2.1.2) :=
-    (simulateQ world.impl (V.verify x.1 view.1).run.withQueryLog).run p.2.1.1
+    (simulateQ world.impl (V.verify x.1 view.val).run.withQueryLog).run p.2.1.1
   let make (v : TranscriptAt plainRoles schedule.toProtocol x.2.1.2)
       (d : Option StmtOut × ambient.QueryLog) :=
     let view := TranscriptAt.prepend (a := .message (Vector U δ))
@@ -909,7 +915,7 @@ theorem ofReal_discreteTVDist_wordHybrid_directWordGameThen_le [Fintype U]
     prEvent_bind_le_of_forall_le (m := ProbComp) world.init f id (fun a => by
       simpa only [LawfulFunctor.id_map] using hb a)
 
-/-- **[CO25, Claim 5.24]** The capacity-collision bound applies to the proof, verdict and
+/-- The capacity-collision bound applies to the proof, verdict and
 both chronological logs jointly when moving from the wrapper to the canonical verifier. -/
 theorem ofReal_discreteTVDist_hyb3_hyb4_le [Fintype U]
     [∀ node : ChallengeNode plainRoles schedule.toProtocol,

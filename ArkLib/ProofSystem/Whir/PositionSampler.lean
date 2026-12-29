@@ -229,7 +229,7 @@ sample is its elements. Exactly `s` distinct positions are read, and a miss has 
 most `(|good| / |ι|) ^ s`. The challenge space is empty when `s > |ι|`. -/
 def subset (ι : Type*) [Fintype ι] (s : ℕ) :
     PositionSampler ι (powersetCard s (univ : Finset ι) : Finset (Finset ι)) where
-  sample := fun c => c.1.val
+  sample := fun c => c.val.val
   queries := s
   miss := densityPow ι s
 
@@ -285,7 +285,7 @@ theorem subset_miss_le (s : ℕ) (good : Finset ι) :
 
 /-- `subset` obeys the sampler miss bound. -/
 theorem subset_missBound (s : ℕ) : (subset ι s).MissBound where
-  card_sample_le := fun c => (mem_powersetCard.mp c.2).2.le
+  card_sample_le := fun c => (mem_powersetCard.mp c.property).2.le
   miss_le := subset_miss_le s
 
 /-! ## Full enumeration -/

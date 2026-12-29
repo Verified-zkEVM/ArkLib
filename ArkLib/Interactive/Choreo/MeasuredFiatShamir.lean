@@ -149,9 +149,9 @@ def plainSRExtractor
     (decode : ∀ x (tr : Transcript p.toPlain), WitOut x tr.path →
       Option (W x (p.ofPlainTranscript tr))) :
     SRExtractor ambient X p.toPlain Wit WitOut where
-  extract x _ view out _ _ := OptionT.mk (pure ((decode x view.1
-    (cast (congrArg (WitOut x) view.2.symm) out)).bind
-      (K.extractAlong x (p.ofPlainTranscript view.1))))
+  extract x _ view out _ _ := OptionT.mk (pure ((decode x view.val
+    (cast (congrArg (WitOut x) view.property.symm) out)).bind
+      (K.extractAlong x (p.ofPlainTranscript view.val))))
 
 /-- The completed-view extractor of `K` returns, without queries, the decoded output witness
 extracted along the oracle transcript of the view. -/
@@ -163,8 +163,8 @@ theorem run_plainSRExtractor
     (out : WitOut x path) (proverLog : QueryLog (ambient + keyedChallengeSpec X p.toPlain))
     (verifierLog : QueryLog ambient) :
     ((K.plainSRExtractor decode).extract x path view out proverLog verifierLog).run =
-      pure ((decode x view.1 (cast (congrArg (WitOut x) view.2.symm) out)).bind
-        (K.extractAlong x (p.ofPlainTranscript view.1))) :=
+      pure ((decode x view.val (cast (congrArg (WitOut x) view.property.symm) out)).bind
+        (K.extractAlong x (p.ofPlainTranscript view.val))) :=
   rfl
 
 /-- **The completed-view extractor of the plain state function is `K.plainSRExtractor`.** The plain
@@ -208,12 +208,12 @@ def plainSRBudgetedProgram
     (decodeProgram : ∀ x tr, BudgetedProgram (decode x tr) (Kind → ℕ)) (x : X)
     (path : Path p.toPlain) (view : TranscriptAt plainRoles p.toPlain path) :
     BudgetedProgram (fun y : SRExtractor.ProgramInput ambient X p.toPlain WitOut x path =>
-      (decode x view.1 (cast (congrArg (WitOut x) view.2.symm) y.1)).bind
-        (M.extractAlong x (p.ofPlainTranscript view.1))) (Kind → ℕ) :=
-  (((M.stages.programAlong x (p.ofPlainTranscript view.1)).optionBind
-    fun _ => Nat.zero_le _).comp (decodeProgram x view.1)).contramap
+      (decode x view.val (cast (congrArg (WitOut x) view.property.symm) y.1)).bind
+        (M.extractAlong x (p.ofPlainTranscript view.val))) (Kind → ℕ) :=
+  (((M.stages.programAlong x (p.ofPlainTranscript view.val)).optionBind
+    fun _ => Nat.zero_le _).comp (decodeProgram x view.val)).contramap
     fun y : SRExtractor.ProgramInput ambient X p.toPlain WitOut x path =>
-      cast (congrArg (WitOut x) view.2.symm) y.1
+      cast (congrArg (WitOut x) view.property.symm) y.1
 
 /-- The program of the completed-view extractor of `M` on the plain protocol
 (`plainSRBudgetedProgram`). -/
@@ -249,8 +249,8 @@ theorem plainSRProgram_costAtMost
     (M.plainSRProgram (ambient := ambient) decodeProgram x path view).CostAtMost
       (decodeBound x + (leafBound + moves • stepBound + rootBound)) :=
   (M.plainSRBudgetedProgram decodeProgram x path view).costAtMost.mono
-    (add_le_add (hdecode x view.1)
-      ((M.stages.programAlong_budget_le budget x (p.ofPlainTranscript view.1)).trans
+    (add_le_add (hdecode x view.val)
+      ((M.stages.programAlong_budget_le budget x (p.ofPlainTranscript view.val)).trans
         (add_le_add
           (add_le_add le_rfl (nsmul_le_nsmul_left (fun _ => Nat.zero_le _) (hmoves _)))
           le_rfl)))

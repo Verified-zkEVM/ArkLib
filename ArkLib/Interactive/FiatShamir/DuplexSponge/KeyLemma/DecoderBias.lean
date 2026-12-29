@@ -14,6 +14,11 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.KeyLemma.WordGames
 ## Main results
 
 * `hyb1_hyb2_tv_le`: the sampler comparison for full public logs, including aborting runs.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Claim 5.22.
 -/
 
 @[expose] public section
@@ -63,7 +68,7 @@ private theorem loggedProgram_isQueryBound
     exact (isQueryBoundP_congr_pred
       (by rintro (coin | ambientQuery | spongeQuery) <;> rfl)).mp hlift
 
-/-- **[CO25, Claim 5.22]** Swapping the word sampler pays at most the maximum decoder
+/-- Swapping the word sampler pays at most the maximum decoder
 bias per sponge query. -/
 theorem hyb1_hyb2_tv_le [Fintype U] [SampleableType U]
     [∀ q, SampleableType (challengeSpec plainRoles schedule.toProtocol q)]

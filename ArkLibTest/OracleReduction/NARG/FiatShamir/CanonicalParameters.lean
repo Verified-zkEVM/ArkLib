@@ -28,25 +28,25 @@ abbrev proof : Proof spec Unit Unit !p[] :=
   { prover :=
       { PrvState := fun _ => Unit
         input := fun _ => ()
-        sendMessage := fun i => i.1.elim0
-        receiveChallenge := fun i => i.1.elim0
+        sendMessage := fun i => i.val.elim0
+        receiveChallenge := fun i => i.val.elim0
         output := fun _ => pure (true, ()) }
     verifier := { verify := fun _ _ => pure true } }
 
 instance : Codec !p[] UInt8 where
-  proverMessageSize i := i.1.elim0
-  verifierMessageSize i := i.1.elim0
-  encode i := i.1.elim0
-  decode i := i.1.elim0
-  encode_injective i := i.1.elim0
-  decode_surjective i := i.1.elim0
+  proverMessageSize i := i.val.elim0
+  verifierMessageSize i := i.val.elim0
+  encode i := i.val.elim0
+  decode i := i.val.elim0
+  encode_injective i := i.val.elim0
+  decode_surjective i := i.val.elim0
 
 /-- Count draws, using their index to distinguish successive sampled salts. -/
 def saltImpl : QueryImpl spec (StateT Nat Id) where
   toFun _ count := (Vector.replicate 2 (UInt8.ofNat count), count + 1)
 
 def verifierMessageImpl : QueryImpl (canonicalFSOracle Unit !p[] UInt8 2) (StateT Nat Id) where
-  toFun key := key.1.1.elim0
+  toFun key := key.1.val.elim0
 
 def canonicalImpl : QueryImpl (spec + canonicalFSOracle Unit !p[] UInt8 2) (StateT Nat Id) :=
   QueryImpl.addLift saltImpl verifierMessageImpl

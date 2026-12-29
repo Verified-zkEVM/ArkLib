@@ -6,15 +6,14 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.RateCache
-public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.BlockPool
 
 /-!
 # Joint completion of source words and pending rate tails
 
-**[CO25, §5.4–5.5]** The coupling records the outputs already returned for each verifier word.
-For a recorded rate prefix `b₀, …, bⱼ₋₁`, it samples the remaining `L − j` blocks once and uses
-that same suffix for both the source word and the pending rate tail. Permutation capacities
-are drawn only when their forward queries occur.
+The coupling records the outputs already returned for each verifier word.
+For a recorded rate prefix `b₀, …, bⱼ₋₁`, it samples the remaining `L − j` blocks once.
+The source word and the pending rate tail share that suffix. The wrapper samples each
+permutation capacity when it receives the corresponding forward query.
 
 These histories are proof data. `SqueezeHistory.Valid` ties each history to actual forward
 edges and an honest verifier-message boundary. It does not replace BackTrack or LookAhead in
@@ -33,6 +32,11 @@ the executable wrapper or extractor.
 * `SqueezeHistory.fill_advance` exposes one rate block while preserving the joint word law.
 * `fillHistories_wordCacheInputs` ties every reconstructed cache entry to an answered input.
 * `fillHistories_pending` locates each pending tail at its recorded frontier.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Sections 5.4–5.5.
 -/
 
 @[expose] public section
@@ -149,50 +153,6 @@ def SqueezeHistory.fill (history : SqueezeHistory StmtIn U δ protocol) :
     (completed.1.flatMap Vector.toList).getD i.val 0)
   pure (word, completed.2.map (fun tail => ⟨history.frontier, tail⟩))
 
-
-section PoolCompletion
-
-variable [DecidableEq StmtIn] [DecidableEq U]
-  [DecidableEq (ChallengeNode plainRoles protocol)]
-
-/-- Read the full word and its undelivered suffix from a completed block pool. The pool keeps
-rate blocks, not unsampled permutation capacities. -/
-def SqueezeHistory.poolReadout (history : SqueezeHistory StmtIn U δ protocol)
-    (blocks : List (Vector U (SpongeSize.R U))) :
-    Vector U (codec.challengeSize history.key.2.2) × Option (RateOnlyCacheEntry (U := U)) :=
-  (Vector.ofFn (fun i => (blocks.flatMap Vector.toList).getD i.val 0),
-    (RateOnlyTail.ofBlocks? (blocks.drop history.outputs.length)).map
-      (fun tail => ⟨history.frontier, tail⟩))
-
-/-- The joint word/tail completion is the readout of the original block-pool extension.
-Only the representation of a verifier-message key has changed to `ChallengeNode`; the
-prefix-completion argument is independent of the Interactive framework. -/
-theorem SqueezeHistory.fill_evalDistEq_pool (history : SqueezeHistory StmtIn U δ protocol)
-    (pool : BlockPool (StmtIn × Vector U δ × ChallengeNode plainRoles protocol)
-      (Vector U (SpongeSize.R U)))
-    (hpool : pool history.key = history.outputs.map CanonicalSpongeState.rateSegment) :
-    history.fill codec =ᵈ (do
-      let completed ← (BlockPool.extend history.key
-        (history.outputs.length + history.remaining)).run pool
-      pure (history.poolReadout codec completed.1)) := by
-  have h := (BlockPool.extend_run_evalDistEq_vector history.key
-    (history.outputs.length + history.remaining) pool).bind_left
-      (fun completed => (pure (history.poolReadout codec completed.1) : ProbComp _))
-  symm
-  refine h.trans ?_
-  have hcount : history.outputs.length + history.remaining - (pool history.key).length =
-      history.remaining := by rw [hpool, List.length_map]; omega
-  rw [hcount]
-  simp only [hpool, bind_assoc, LawfulMonad.pure_bind,
-    SqueezeHistory.fill, RateOnlyTail.complete, SqueezeHistory.poolReadout]
-  refine EvalDistEq.bind_right _ fun suffix => ?_
-  have hdrop : ((history.outputs.map CanonicalSpongeState.rateSegment) ++ suffix.toList).drop
-      history.outputs.length = suffix.toList := by
-    simp
-  rw [hdrop]
-
-end PoolCompletion
-
 /-- A history has a pending tail exactly when at least one block remains. -/
 theorem SqueezeHistory.fill_pending_some (history : SqueezeHistory StmtIn U δ protocol)
     {word : Vector U (codec.challengeSize history.key.2.2)}
@@ -250,7 +210,6 @@ theorem SqueezeHistory.fill_advance (history : SqueezeHistory StmtIn U δ protoc
     congr 1
     funext completed
     simp [observe, SqueezeHistory.frontier]
-
 
 /-! ## Creating a word history -/
 
@@ -398,7 +357,6 @@ theorem fillHistories_key {histories : List (SqueezeHistory StmtIn U δ protocol
       (t' := key) (codec.decode history.key.2.2 word, word)).trans
         (by rw [ih hcache]; simp only [List.map_cons, List.mem_cons])
 
-
 /-- Expose one word completion first, without changing the source cache or pending order.
 The selected key is absent from the preceding histories, so its cache insertion commutes. -/
 theorem fillHistories_middle (pre post : List (SqueezeHistory StmtIn U δ protocol))
@@ -446,7 +404,6 @@ theorem fillHistories_cache_select (pre post : List (SqueezeHistory StmtIn U δ 
   have h := (fillHistories_middle codec pre post history hkey).map Prod.fst
   rw [fillHistories_append codec pre post]
   simpa only [map_eq_pure_bind, bind_assoc, LawfulMonad.pure_bind] using h
-
 
 /-- The reconstructed cache contains only words with an answered first squeeze input. -/
 theorem fillHistories_wordCacheInputs
@@ -580,7 +537,6 @@ theorem SqueezeHistory.fill_materialize (history : SqueezeHistory StmtIn U δ pr
       simp only [Option.map_some, observe]
       rw [materializePoppedRateOnlyTail_rest entry.stateIn entry.tail rest.2 capacity]
   · rfl
-
 
 /-- Consuming a pending history exposes one uniform rate and advances only that history.
 The law retains the complete source cache, including every other word. -/

@@ -476,7 +476,7 @@ section solution
 
 /-- The linear map from the space of coefficients to polynomials. -/
 noncomputable def coeffsToPoly (k D : ℕ) : ((weightBoundIndices k D) → F) →ₗ[F] F[X][Y] :=
-  linearCombination F (fun p : weightBoundIndices k D ↦ monomial p.1.1 p.1.2) ∘ₗ
+  linearCombination F (fun p : weightBoundIndices k D ↦ monomial p.val.1 p.val.2) ∘ₗ
     (linearEquivFunOnFinite F F (weightBoundIndices k D)).symm.toLinearMap
 
 /-- The linear map evaluating the (s,t)-th derivative coefficient at (x,y). -/
@@ -488,7 +488,7 @@ noncomputable def evalConstraint (x y : F) (s t : ℕ) : F[X][Y] →ₗ[F] F whe
 /-- The linear map representing the system of linear equations. -/
 noncomputable def constraintMap (k n m : ℕ) (ωs : Fin n ↪ F) (f : Fin n → F) (D : ℕ) :
   ((weightBoundIndices k D) → F) →ₗ[F] (Fin n → constraintIndices m → F) where
-  toFun c i st := evalConstraint (ωs i) (f i) st.1.1 st.1.2 (coeffsToPoly k D c)
+  toFun c i st := evalConstraint (ωs i) (f i) st.val.1 st.val.2 (coeffsToPoly k D c)
   map_add' c d := by simp +zetaDelta at *; rfl
   map_smul' a c := by unfold evalConstraint coeffsToPoly; aesop
 
@@ -572,7 +572,7 @@ lemma polySol_ne_zero :
     (proximity_gap_degree_bound k n m)) := by
       have : Function.Injective (linearCombination F
         (fun p : weightBoundIndices k (proximity_gap_degree_bound k n m) ↦
-          monomial (F := F) p.1.1 p.1.2)) :=
+          monomial (F := F) p.val.1 p.val.2)) :=
         linearIndependent_monomials.comp _ (fun _ _ h ↦ Subtype.ext h)
       exact this.comp (LinearEquiv.injective _)
     exact fun h ↦ this.1 <| h_inj <| h.trans (map_zero _).symm
@@ -647,15 +647,15 @@ lemma natWeightedDegree_smul_le {F : Type} [Semiring F] (a : F) (p : F[X][Y]) (u
 lemma natWeightedDegree_coeffsToPoly_le (k D : ℕ) (c : (weightBoundIndices k D) → F) :
     natWeightedDegree (coeffsToPoly k D c) 1 (k - 1) ≤ D := by
   have h : coeffsToPoly k D c =
-      ∑ p : weightBoundIndices k D, c p • monomial (F := F) p.1.1 p.1.2 := by
-    simp only [coeffsToPoly, LinearMap.coe_comp, LinearEquiv.coe_coe, Function.comp_apply,
+      ∑ p : weightBoundIndices k D, c p • monomial (F := F) p.val.1 p.val.2 := by
+    simp only [coeffsToPoly, LinearMap.coe_comp, LinearEquiv.coe_toLinearMap, Function.comp_apply,
       linearCombination_apply, zero_smul, implies_true, sum_fintype, univ_eq_attach,
       linearEquivFunOnFinite_symm_apply]
   rw [h]
   refine (natWeightedDegree_sum_le _ _ _ _).trans (Finset.sup_le fun p _ ↦ ?_)
   refine (natWeightedDegree_smul_le _ _ _ _).trans ?_
   rw [natWeightedDegree_monomial_eq, one_mul]
-  exact (mem_filter.mp p.2).2
+  exact (mem_filter.mp p.property).2
 
 /-- The solved polynomial has weighted degree at most the proximity gap degree bound. -/
 lemma polySol_weightedDegree_le :

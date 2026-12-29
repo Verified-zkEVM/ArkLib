@@ -11,21 +11,22 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.VerifierQuery
 /-!
 # Soundness of duplex-sponge Fiat–Shamir
 
-The DSFS verifier `Verifier.duplexSpongeFiatShamir V codec δ` of a static codec is sound in the
-ideal duplex-sponge world whenever the salted verifier `prependSaltVerifier V δ` is
-state-restoration sound. The hybrids compose as follows, for the soundness core of an adversary
-with at most `Q` sponge queries, followed by the DSFS verifier with at most
-`L = sc.verifierQueryCount δ` sponge queries:
+For a static codec, state-restoration soundness of `prependSaltVerifier V δ` implies soundness
+of `Verifier.duplexSpongeFiatShamir V codec δ` in the ideal duplex-sponge world.
 
-1. the ideal sponge is bounded by the collision-free sampled history game, plus the capacity
-   collision term `(Q + L)² / |U|^C` (`prEvent_idealProgram_le_historyGame`);
-2. completed word histories reproduce the verification view on collision-free paths, so the
-   native D2S wrapper and direct word verifier dominate the same event
-   (`prEvent_historySoundness_le_nativeWordDirect`);
-3. sampling uniform challenges with uniform decoder preimages costs
-   `Q * bias.max + bias.total` (`prEvent_nativeWordDirect_word_le_challenge`);
-4. the last game is the salted Fiat–Shamir game against `d2sProver` with at most `Q` keyed queries
-   (`playNativeWordGame_challenge_eq_fiatShamir`, `d2sProver_isQueryBound`).
+The event comparison uses at most `Q` adversary sponge queries and
+`L = sc.verifierQueryCount δ` verifier sponge queries. It has four steps.
+
+1. `prEvent_idealProgram_le_historyGame` bounds the ideal event probability by the history
+   game probability plus the capacity collision term `(Q + L)² / |U|^C`.
+2. On collision-free paths, completed word histories reproduce the verification view.
+   `prEvent_historySoundness_le_nativeWordDirect` bounds the event probability by that of the
+   native wrapper with the direct word verifier.
+3. `prEvent_nativeWordDirect_word_le_challenge` switches to uniform challenges and uniform
+   decoder preimages at cost `Q * bias.max + bias.total`.
+4. `playNativeWordGame_challenge_eq_fiatShamir` identifies the final game with salted
+   Fiat–Shamir against `d2sProver`. The prover makes at most `Q` keyed queries
+   (`d2sProver_isQueryBound`).
 
 ## Main results
 
@@ -40,40 +41,31 @@ with at most `Q` sponge queries, followed by the DSFS verifier with at most
   statement type and the output language are independent of the transcript.
 * **Finite statements.** `StmtIn` is finite and inhabited (`VCVCompatible`), because the ideal
   world samples the whole hash function eagerly.
-* **Alignment.** Every challenge starts at a full squeeze cursor (`StaticCodec.ChallengesAligned`).
-  This is an extra hypothesis of the formalization. On schedules with inhabited message types it
-  follows from `NondegenerateRounds` (`StaticCodec.challengesAligned_of_nondegenerateRounds`):
-  alternation, as in the paper's round model, together with positive encoded prover-message
-  lengths, a condition that [CO25] does not state.
-* **One salt.** The state-restoration games of [CO25, Definitions 3.12–3.14] are already salted:
-  the prover chooses a salt string at every round, and Theorem 6.1 evaluates the state-restoration
-  error at salt size `δ log |U|`. Here the premise is state-restoration soundness of
-  `prependSaltVerifier V δ` at the one salt length `δ`, whose salt is one prover message before
-  the first move and so enters the key of every challenge. A premise on `V` without a salt would not
-  suffice. Let the statement type be a singleton and let the verifier of a one-challenge protocol
-  accept iff a uniform bit is `0`. Then the state-restoration error of `V` is `1/2` at every
-  budget, while a DSFS prover that tries `Q` salts succeeds with probability about `1 - 2^(-Q)`.
-* **Budget.** As in the source, one budget `Q` counts hash, forward and inverse queries together
-  (`publicQueryCounts`, the source's `t = t_h + t_p + t_p⁻¹`), and
-  `publicQueryCountsWith ambientCounts` allows callers to count selected queries to the ambient
-  oracle `ambient` alongside sponge queries and keyed Fiat–Shamir queries
-  (`fsKeyedCountsWith ambientCounts`). Private coins (and uncounted ambient queries) are not
-  budgeted. The decoder-bias term `Q * bias.max + bias.total` is the source's.
-* **Collision term.** The bound is a one-sided bound on an event, not the statistical-distance main
-  lemma of the source, and it has one collision term `(Q + L)² / |U|^C` with
-  `L = sc.verifierQueryCount δ = 1 + ⌈δ / R⌉ + L'`, where `L'` is the sum of the message and
-  challenge blocks `⌈size / R⌉`. The main lemma of the source has the collision term
-  `(7t² + 28(L' + 1)t + 14(L' + 1)² - 3t - 13(L' + 1)) / (2|U|^C)`, and Theorem 6.1 states the
-  simpler `25t² / |U|^C`. Without salt blocks (`L = L' + 1`) and with `t = Q ≥ 1`, the term here
-  is at most the main-lemma term, and whenever `L ≤ 4Q` (for instance at `t = L = 2`, where
-  `(2 + 2)² = 16 ≤ 25 · 2² = 100`) it is at most `25Q² / |U|^C`, whereas `(Q + L)² > 25Q²` when
-  `L > 4Q`. The count `L` includes the `⌈δ / R⌉` salt-absorption calls of the verifier, which the
-  source's count of verifier queries does not list. This comparison uses the March 27, 2026 revision
-  of [CO25] (ePrint 2025/536).
+* **Alignment.** `StaticCodec.ChallengesAligned` requires a prover message of positive encoded
+  length between successive challenges. Each challenge therefore starts with an exhausted
+  squeeze cursor. On schedules with inhabited messages,
+  `StaticCodec.challengesAligned_of_nondegenerateRounds` derives alignment from alternation
+  and positive encoded prover-message lengths. The paper assumes alternation. The length
+  and alignment hypotheses belong to this formalization.
+* **One salt.** In [CO25, Definitions 3.12–3.14] the prover chooses a salt in every round.
+  Here `prependSaltVerifier V δ` takes one salt before the first move. Every challenge key
+  includes that salt. Changing it lets a prover query distinct keys for the same statement
+  and protocol path. The state-restoration premise therefore covers the salted verifier.
+* **Budget.** `publicQueryCountsWith ambientCounts` charges the adversary for hash queries,
+  permutation queries in either direction and selected ambient queries. The reduction
+  charges keyed Fiat–Shamir queries and the same ambient queries to that budget
+  (`fsKeyedCountsWith ambientCounts`). Private coins are free. The decoder-bias term is
+  `Q * bias.max + bias.total`.
+* **Collision term.** The one-sided event comparison pays `(Q + L)² / |U|^C` once.
+  The verifier budget `L` includes one hash, `⌈δ / R⌉` salt blocks and `⌈size / R⌉` blocks
+  per message and challenge. The salt blocks are absent from the paper's verifier count.
+  The collision term here is at most the printed `25Q² / |U|^C` exactly when `L ≤ 4Q`.
+  The [CO25 notes](https://github.com/Verified-zkEVM/ArkLib/blob/main/docs/kb/papers/CO25.md)
+  compare the two estimates.
 * **Concrete recovery.** `Codec.parse` supplies the prover-message decoder and its
-  round-trip law. The reduction runs BackTrack and cursor replay to recover each key. It remains
-  noncomputable in Lean because of classical key equality and finite decoder-fiber enumeration;
-  no running-time bound is claimed.
+  round-trip law. The reduction runs BackTrack and cursor replay to recover each key. The translated
+  prover uses classical equality on challenge values and a noncomputable sampler for finite
+  decoder fibers. The theorem gives no running-time bound.
 * **Instances.** The caller supplies `SampleableType` for the challenge types of the protocol and
   of the salted protocol and `DecidableEq` for the challenge nodes of the salted protocol, which
   appear in the statement. The proof chooses `DecidableEq` for the challenge nodes of the protocol
@@ -102,10 +94,10 @@ variable {schedule : StaticProtocol} {δ : Nat}
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol U δ schedule.toProtocol) q)]
   [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
 
-/-- For an adversary with at most `Q` public sponge queries, the probability of any event of the
-DSFS soundness outcome in the ideal world is at most its probability in the salted Fiat–Shamir
-game against the concrete D2S prover, plus the collision term `(Q + L)² / |U|^C` and decoder
-bias `Q * bias.max + bias.total`, where `L = sc.verifierQueryCount δ`. -/
+/-- Suppose the adversary makes at most `Q` public sponge queries. Compare any DSFS outcome
+event in the ideal world with the same event against the D2S prover in salted Fiat–Shamir.
+Its probability increases by at most `(Q + L)² / |U|^C + Q * bias.max + bias.total` when
+passing from salted Fiat–Shamir to DSFS, where `L = sc.verifierQueryCount δ`. -/
 theorem prEvent_soundnessProgram_duplexSpongeFiatShamir_le
     (sc : StaticCodec U schedule)
     (haligned : sc.ChallengesAligned)
@@ -150,19 +142,14 @@ end EventBound
 
 /-- **Soundness of duplex-sponge Fiat–Shamir.**
 
-Let `sc` be a static codec whose challenges are rate-aligned (`sc.ChallengesAligned`), with
-decoder bias at most `bias.bound i` at each challenge position `i`. If the salted verifier
-`prependSaltVerifier V δ` is state-restoration sound with error `ε` against provers making at
-most `Q` queries counted by `fsKeyedCountsWith ambientCounts` (keyed challenge queries together with
-selected ambient queries), then the DSFS verifier `Verifier.duplexSpongeFiatShamir V codec δ` is
-sound in the ideal duplex-sponge world `idealWorldWith world` against adversaries making at most
-`Q` queries counted by `publicQueryCountsWith ambientCounts` (hash, permutation, and selected
-ambient queries), with error
-`ε + (Q + L)² / |U|^C + Q * bias.max + bias.total`, where `L = sc.verifierQueryCount δ` bounds
-the sponge queries of the verifier: one hash query, `⌈δ / R⌉` calls for the salt and
-`⌈size / R⌉` calls for each message and challenge.
+Assume `sc.ChallengesAligned` and decoder bias at most `bias.bound i` at each challenge
+position `i`. Suppose `prependSaltVerifier V δ` has state-restoration soundness error `ε`
+for provers making at most `Q` queries counted by `fsKeyedCountsWith ambientCounts`.
 
-The differences from the source theorem are listed in the module docstring. -/
+In `idealWorldWith world`, the DSFS verifier then has soundness error at most
+`ε + (Q + L)² / |U|^C + Q * bias.max + bias.total`. Here `L = sc.verifierQueryCount δ`
+bounds the verifier's sponge queries. The adversary may make at most `Q` queries counted by
+`publicQueryCountsWith ambientCounts`. Both budgets include the same selected ambient queries. -/
 theorem Verifier.duplexSpongeFiatShamir_soundness
     (schedule : StaticProtocol)
     [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]

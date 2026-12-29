@@ -153,7 +153,7 @@ def parseBacktrackChain (codec : Codec protocol U)
   let (node, block) ← recoverVerifierNode protocol codec next
   pure ⟨chain.stmt, salt, node, block⟩
 
-/-- **[CO25, §5.2]** Scan backwards and parse the recovered chain. Conflicting predecessors
+/-- Scan backwards and parse the recovered chain. Conflicting predecessors
 remain an error, distinct from finding no parseable verifier-message boundary. -/
 def backtrackSqueezeKey (codec : Codec protocol U)
     (table : SpongeTable StmtIn U) (input : CanonicalSpongeState U) :

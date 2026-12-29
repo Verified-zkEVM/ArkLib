@@ -481,15 +481,16 @@ theorem viewChallenge_decodeFrom : (k m : ℕ) → (h : k + m = n) →
     (preV : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ (viewSpec pSpec)) →
       (pre : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
     (tr : OracleTranscript (oracleSuffix pSpec k m h)) → (i : pSpec.ChallengeIdx) →
-    k ≤ i.1.val →
-    viewChallenge i.1 _ rfl i.2 (decodeFrom viewRoles (oracleRound pSpec) (fun _ => Equiv.refl _)
-        k m h preV (Generic.Transcript.mapMoves eraseOracle tr) i.1) =
+    k ≤ i.val.val →
+    viewChallenge i.val _ rfl i.property (decodeFrom viewRoles (oracleRound pSpec)
+      (fun _ => Equiv.refl _)
+        k m h preV (Generic.Transcript.mapMoves eraseOracle tr) i.val) =
       decodeFrom oracleRoles (oracleRound pSpec) (fun j => oracleMoveEquiv pSpec j _ rfl)
-        k m h pre tr i.1
-  | k, 0, h, _, _, _, i, hi => absurd i.1.isLt (by omega)
+        k m h pre tr i.val
+  | k, 0, h, _, _, _, i, hi => absurd i.val.isLt (by omega)
   | k, m + 1, h, preV, pre, ⟨d, tr⟩, i, hi => by
     rw [mapMoves_chain_succ]
-    by_cases hik : i.1.val = k
+    by_cases hik : i.val.val = k
     · obtain ⟨⟨iv, hiv⟩, hdir⟩ := i
       simp only at hik
       subst hik
@@ -507,21 +508,21 @@ theorem viewChallenges_toView (tr : OracleTranscript (oracleProtocol pSpec)) :
 theorem readMsgNode_decode (j : Fin n) (D : Direction) (hD : pSpec.dir j = D)
     (rest : OracleProtocolSpec)
     (recur : (path' : Path rest) → (oracleMessageBundle rest path').Data → (i : pSpec.MessageIdx) →
-      j.val < i.1.val → pSpec.Message i)
+      j.val < i.val.val → pSpec.Message i)
     (x : Move oracleRoles (oraclePos pSpec j D hD)) (tr : OracleTranscript rest)
     (T : FullTranscript pSpec) (hhead : T j = oracleMoveEquiv pSpec j D hD x)
     (hrec : ∀ i hi,
-      recur tr.path (oracleMessages rest tr) i hi = T i.1) :
+      recur tr.path (oracleMessages rest tr) i hi = T i.val) :
     ∀ i hi, readMsgNode j rest recur D hD
         (Generic.Transcript.path (roles := oracleRoles) (s := (.liftBind (oraclePos pSpec j D hD)
           fun _ => rest))
           ⟨x, tr⟩)
         (oracleMessages (.liftBind (oraclePos pSpec j D hD) fun _ => rest) ⟨x, tr⟩) i hi =
-          T i.1 := by
+          T i.val := by
   cases D with
   | P_to_V =>
     intro i hi
-    by_cases hij : i.1.val = j.val
+    by_cases hij : i.val.val = j.val
     · obtain ⟨⟨iv, hiv⟩, hdir⟩ := i
       obtain ⟨jv, hjv⟩ := j
       simp only at hij
@@ -534,11 +535,11 @@ theorem readMsgNode_decode (j : Fin n) (D : Direction) (hD : pSpec.dir j = D)
 theorem readMsg_decodeFrom : (k m : ℕ) → (h : k + m = n) →
     (pre : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
     (tr : OracleTranscript (oracleSuffix pSpec k m h)) → (i : pSpec.MessageIdx) →
-    (hi : k ≤ i.1.val) →
+    (hi : k ≤ i.val.val) →
     readMsg k m h tr.path (oracleMessages _ tr) i hi =
       decodeFrom oracleRoles (oracleRound pSpec) (fun j => oracleMoveEquiv pSpec j _ rfl)
-        k m h pre tr i.1
-  | k, 0, h, _, _, i, hi => absurd i.1.isLt (by omega)
+        k m h pre tr i.val
+  | k, 0, h, _, _, i, hi => absurd i.val.isLt (by omega)
   | k, m + 1, h, pre, ⟨x, tr⟩, i, hi =>
     readMsgNode_decode ⟨k, by omega⟩ _ rfl _ _ x tr _
       (decodeFrom_succ_self oracleRoles (oracleRound pSpec) _ k m h pre x tr)

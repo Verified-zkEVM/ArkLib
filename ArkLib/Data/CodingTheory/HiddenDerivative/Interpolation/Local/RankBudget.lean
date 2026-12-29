@@ -114,7 +114,7 @@ theorem sum_contactThreshold_mul_exp_le_slots (s m : ℕ) {x B : ℝ} (hx : 0 < 
       ring
     have hexp : Real.exp (x * ((m - 1 - j : ℕ) + B)) =
         Real.exp (x * (m + B)) * Real.exp (-x) ^ (j + 1) := by
-      rw [← Real.exp_nat_mul, ← Real.exp_add, hcast]
+      rw [← Real.exp_natCast_mul, ← Real.exp_add, hcast]
       congr 1
       ring
     rw [contactThreshold, heq, hexp]

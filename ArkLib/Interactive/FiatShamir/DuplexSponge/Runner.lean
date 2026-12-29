@@ -35,13 +35,13 @@ def completeSponge : (protocol : ProtocolSpec) → (codec : Codec protocol U) �
     let root : MessageNode (.liftBind (.message X) rest) := ⟨.inl (), rfl⟩
     let next ← sponge.absorb (codec.encode root message).toList
     let (view, final) ← completeSponge (rest message) (codec.child message) path next
-    pure (⟨⟨message, view.1⟩, congrArg (Sigma.mk message) view.2⟩, final)
+    pure (⟨⟨message, view.val⟩, congrArg (Sigma.mk message) view.property⟩, final)
   | .liftBind (.challenge C) rest, codec, ⟨⟨⟩, path⟩, sponge => do
     let root : ChallengeNode plainRoles (.liftBind (.challenge C) rest) := ⟨.inl (), rfl⟩
     let (encoded, next) ← sponge.squeeze (codec.challengeSize root)
     let challenge := codec.decode root encoded
     let (view, final) ← completeSponge (rest ()) (codec.child ()) path next
-    pure (⟨⟨challenge, view.1⟩, congrArg (Sigma.mk ()) view.2⟩, final)
+    pure (⟨⟨challenge, view.val⟩, congrArg (Sigma.mk ()) view.property⟩, final)
 
 /-- Initialize from the statement hash, absorb the proof salt, then complete the path. -/
 def completeFromStart {StmtIn : Type} {δ : Nat} (protocol : ProtocolSpec)

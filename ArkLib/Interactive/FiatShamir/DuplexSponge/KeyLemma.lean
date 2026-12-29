@@ -12,8 +12,8 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.KeyLemma.VerifierHop
 /-!
 # The duplex-sponge Fiat–Shamir main lemma
 
-The experiments compare the same joint observation throughout: the chosen statement, salted
-proof, dependent prover output, verifier verdict, and ordered public query logs of both phases.
+Each experiment records the chosen statement, salted proof, dependent prover output and
+verifier verdict. The observation also includes the ordered public query logs of both phases.
 A prover abort returns `none`. The verifier retains the proof and logs on rejection, including
 when the wrapper in Hyb₁–Hyb₃ aborts during verification.
 
@@ -22,8 +22,13 @@ knowledge-soundness theorems of the transformation do not depend on it.
 
 ## Main results
 
-* `hyb0_hyb4_tv_le`: the four steps of the logged hybrid comparison in CO25, Section 5.
+* `hyb0_hyb4_tv_le`: the four steps of the logged hybrid comparison.
 * `dsfs_canonicalFS_tv_le`: the endpoint comparison with a per-position decoder-bias sum.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Section 5.
 -/
 
 @[expose] public section
@@ -63,7 +68,7 @@ private theorem ofReal_triangle {α : Type} (x y z : ProbComp α) :
       ENNReal.ofReal (discreteTVDist x y) + ENNReal.ofReal (discreteTVDist y z) :=
   (ENNReal.ofReal_le_ofReal (discreteTVDist.triangle _ _ _)).trans ENNReal.ofReal_add_le
 
-/-- **[CO25, Section 5]** The four logged hybrids compare the ideal duplex-sponge game with
+/-- The four logged hybrids compare the ideal duplex-sponge game with
 salted canonical Fiat–Shamir. With `N = Q + sc.verifierQueryCount δ`, the first and last
 steps each cost `N² / |U|^C`. Resampling the wrapper's word replies costs at most
 `N * bias.max`. Moving to salted Fiat–Shamir keys preserves the distribution exactly. -/

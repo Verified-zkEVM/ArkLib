@@ -35,14 +35,14 @@ variable {α : Type}
 /-- Repair a sample outside a predicate using an independent sample satisfying it, retaining
 information to reverse the repair. -/
 def repairSubtypeEquiv (P : α → Prop) [DecidablePred P] : α × Subtype P ≃ Subtype P × α where
-  toFun := fun z => if h : P z.1 then (⟨z.1, h⟩, z.2.1) else (z.2, z.1)
-  invFun := fun z => if h : P z.2 then (z.1.1, ⟨z.2, h⟩) else (z.2, z.1)
+  toFun := fun z => if h : P z.1 then (⟨z.1, h⟩, z.2.val) else (z.2, z.1)
+  invFun := fun z => if h : P z.2 then (z.1.val, ⟨z.2, h⟩) else (z.2, z.1)
   left_inv := by
     rintro ⟨a, b⟩
-    by_cases ha : P a <;> simp [ha, b.2]
+    by_cases ha : P a <;> simp [ha, b.property]
   right_inv := by
     rintro ⟨b, a⟩
-    by_cases ha : P a <;> simp [ha, b.2]
+    by_cases ha : P a <;> simp [ha, b.property]
 
 /-- Keeping a uniform sample when it satisfies `P`, otherwise resampling uniformly on `P`,
 has exactly the uniform law on `P`. The repair bijection proves the law without counting. -/
@@ -77,15 +77,15 @@ The repair coupling proves this directly, without subtracting cardinalities. -/
 theorem prEvent_uniformSubtype_le_of_contains_complement [SampleableType α]
     (R : α → Prop) [SampleableType (Subtype R)]
     (T : α → Prop) (hT : ∀ a, ¬ R a → T a) :
-    Pr{let y ← $ᵗ (Subtype R)}[T y.1] ≤ Pr{let a ← $ᵗ α}[T a] := by
+    Pr{let y ← $ᵗ (Subtype R)}[T y.val] ≤ Pr{let a ← $ᵗ α}[T a] := by
   classical
   let : MeasurableSpace (Subtype R) := ⊤
   have hrepair := (evalDistEq_iff_evalDist_eq.mpr (evalDist_repair_subtype R)).prEvent_eq
-    (fun y : Subtype R => T y.1)
+    (fun y : Subtype R => T y.val)
   rw [← hrepair]
   have hbound := prEvent_bind_mono_of_forall_le ($ᵗ α)
     (fun a => if h : R a then (pure ⟨a, h⟩ : ProbComp (Subtype R)) else $ᵗ (Subtype R))
-    (fun a => (pure a : ProbComp α)) (fun y => T y.1) T (by
+    (fun a => (pure a : ProbComp α)) (fun y => T y.val) T (by
       intro a
       by_cases ha : R a
       · simp [ha]

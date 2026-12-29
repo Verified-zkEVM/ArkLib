@@ -220,7 +220,7 @@ theorem compileView_fixed (ambImpl : QueryImpl ambient ProbComp)
       let sponge0 ← simulateQ (fixedHash hash) (DuplexSponge.start stmt)
       let sponge ← simulateQ (fixedPermutation p) (sponge0.absorb salt.toList)
       let some program ← simulateQ (QueryImpl.id' unifSpec + fixedPermutation p)
-        (compileTranscriptSponge protocol codec sampler view.2.1.1 sponge) | return none
+        (compileTranscriptSponge protocol codec sampler view.2.1.val sponge) | return none
       pure (some ((salt, view.1), program))) := by
   have hhash : ∀ {α : Type} (x : OracleComp (StmtIn →ₒ Vector U (SpongeSize.C U)) α),
       simulateQ (fixedImpl ambImpl hash p) (simulateQ
@@ -277,7 +277,7 @@ def simulatedCore (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id
   let sponge0 ← simulateQ (fixedHash hash) (DuplexSponge.start stmt)
   let sponge ← simulateQ (fixedPermutation p) (sponge0.absorb salt.toList)
   let some program ← simulateQ (QueryImpl.id' unifSpec + fixedPermutation p)
-    (compileTranscriptSponge protocol codec sampler view.2.1.1 sponge) | return none
+    (compileTranscriptSponge protocol codec sampler view.2.1.val sponge) | return none
   pure (some ((salt, view.1), program))
 
 omit [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U] in

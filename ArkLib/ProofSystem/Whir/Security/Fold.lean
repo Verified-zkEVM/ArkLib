@@ -177,7 +177,7 @@ variable {F : Type} [Field F] {c : ℕ}
 /-- **Every message has rows below `2 ^ c`.** A row has `2 ^ c` entries, so its support is below
 `2 ^ c`. With `d + 1 = 2 ^ c`, every message satisfies `RowsSupportLT k (d + 1)`. -/
 theorem rowsSupportLT_two_pow (k : ℕ) (m : Fin (2 ^ (k + c)) → F) : RowsSupportLT k (2 ^ c) m :=
-  fun _ w hw => absurd w.2 (Nat.not_lt.mpr hw)
+  fun _ w hw => absurd w.isLt (Nat.not_lt.mpr hw)
 
 end Degrees
 
@@ -717,7 +717,7 @@ noncomputable def foldChalError (ε : ℝ≥0∞) (L : ℕ) : ℝ≥0∞ :=
 `foldChalError R (e.main i) (L i)` at the challenge. -/
 noncomputable def splitRoundError (e : StageErrors) (L : ℕ → ℕ) (i : ℕ) :
     ChallengeNode oracleRoles (foldRoundSpec R) → ℝ≥0∞ :=
-  fun nd => if nd.1 matches .inl _ then e.pre i else foldChalError R (e.main i) (L i)
+  fun nd => if nd.val matches .inl _ then e.pre i else foldChalError R (e.main i) (L i)
 
 /-- The total error of round `i` on every transcript. -/
 noncomputable def splitRoundSum (e : StageErrors) (L : ℕ → ℕ) (i : ℕ) : ℝ≥0∞ :=

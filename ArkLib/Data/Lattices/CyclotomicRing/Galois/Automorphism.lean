@@ -63,12 +63,12 @@ the modulus; since `X^d = -1`, this is the signed coefficient permutation. It is
 automorphism only when `i` is a unit modulo the conductor (`i` odd, for the power-of-two ring);
 the bare action is defined for all `i`. -/
 def galoisAut (i : ℕ) (a : Rq Φ) : Rq Φ :=
-  Rq.mk Φ (∑ k ∈ range Φ.φ.natDegree, monomial (k * i) (a.1.coeff k))
+  Rq.mk Φ (∑ k ∈ range Φ.φ.natDegree, monomial (k * i) (a.val.coeff k))
 
 @[simp] theorem galoisAut_zero (i : ℕ) : galoisAut Φ i 0 = 0 := by
   unfold galoisAut
   have : ∀ k ∈ range Φ.φ.natDegree,
-      (monomial (k * i) ((0 : Rq Φ).1.coeff k) : CPolynomial R) = 0 := by
+      (monomial (k * i) ((0 : Rq Φ).val.coeff k) : CPolynomial R) = 0 := by
     intro k _
     rw [Rq.zero_val, CompPoly.CPolynomial.coeff_zero, monomial_eq_zero]
   rw [Finset.sum_congr rfl this, Finset.sum_const_zero]
@@ -89,14 +89,14 @@ theorem galoisAut_map_one (α i : ℕ) : galoisAut (powTwoCyclotomic (R := R) α
   have h2 : (0 : ℕ) < 2 ^ α := pow_pos (by norm_num) α
   have hpos : 0 < (powTwoCyclotomic (R := R) α).φ.natDegree := by
     rw [powTwoCyclotomic_natDegree]; exact h2
-  have hone : (1 : Rq (powTwoCyclotomic (R := R) α)).1 = (1 : CPolynomial R) := by
+  have hone : (1 : Rq (powTwoCyclotomic (R := R) α)).val = (1 : CPolynomial R) := by
     change (powTwoCyclotomic (R := R) α).reduce 1 = 1
     refine CyclotomicModulus.reduce_eq_self_of_degree_lt _ ?_
     rw [CompPoly.CPolynomial.toPoly_one, Polynomial.degree_one, powTwoCyclotomic_toPoly,
       ← Polynomial.C_1, Polynomial.degree_X_pow_add_C h2 (1 : R)]
     exact_mod_cast h2
   have hcoeff : ∀ k,
-      (1 : Rq (powTwoCyclotomic (R := R) α)).1.coeff k = if k = 0 then (1 : R) else 0 :=
+      (1 : Rq (powTwoCyclotomic (R := R) α)).val.coeff k = if k = 0 then (1 : R) else 0 :=
     fun k => by rw [hone]; exact CompPoly.CPolynomial.coeff_one k
   have hm : (monomial 0 (1 : R) : CPolynomial R) = 1 :=
     CompPoly.CPolynomial.eq_iff_coeff.mpr fun j => by
@@ -163,7 +163,7 @@ omit [DecidableEq R] in
 theorem galoisAutₛ_toQuotient (α i : ℕ) (hi : Odd i) (a : Rq (powTwoCyclotomic (R := R) α)) :
     galoisAutₛ α i hi a.toQuotient
       = Ideal.Quotient.mk _
-          (Polynomial.aeval (Polynomial.X ^ i : Polynomial R) a.1.toPoly) := by
+          (Polynomial.aeval (Polynomial.X ^ i : Polynomial R) a.val.toPoly) := by
   rw [Rq.toQuotient, quotientHom_apply, galoisAutₛ_mk]
 
 /-! ## Soundness bridge -/
@@ -173,12 +173,12 @@ reduction) equals `aeval (X^i)` of the underlying polynomial. Both sides are
 `∑_{k<d} X^{ki}·a_k`. -/
 theorem galoisAut_sum_toPoly_eq_aeval (α i : ℕ) (a : Rq (powTwoCyclotomic (R := R) α)) :
     (∑ k ∈ range (powTwoCyclotomic (R := R) α).φ.natDegree,
-        CompPoly.CPolynomial.monomial (k * i) (a.1.coeff k)).toPoly
-      = Polynomial.aeval (Polynomial.X ^ i : Polynomial R) a.1.toPoly := by
+        CompPoly.CPolynomial.monomial (k * i) (a.val.coeff k)).toPoly
+      = Polynomial.aeval (Polynomial.X ^ i : Polynomial R) a.val.toPoly := by
   rw [toPoly_sum,
-    show a.1.toPoly = ∑ k ∈ range (powTwoCyclotomic (R := R) α).φ.natDegree,
-        Polynomial.monomial k (a.1.toPoly.coeff k)
-      from a.1.toPoly.as_sum_range' _ (Rq.natDegree_val_toPoly_lt α a),
+    show a.val.toPoly = ∑ k ∈ range (powTwoCyclotomic (R := R) α).φ.natDegree,
+        Polynomial.monomial k (a.val.toPoly.coeff k)
+      from a.val.toPoly.as_sum_range' _ (Rq.natDegree_val_toPoly_lt α a),
     map_sum]
   refine Finset.sum_congr rfl (fun k _ => ?_)
   rw [monomial_toPoly, coeff_toPoly]
@@ -250,7 +250,7 @@ theorem mk_aeval_X_pow_periodic (α n : ℕ) (p : Polynomial R) :
 (unlike `galoisAut_toQuotient`, no oddness is needed — this routes through `aeval` directly). -/
 theorem galoisAut_aeval_toQuotient (α n : ℕ) (a : Rq (powTwoCyclotomic (R := R) α)) :
     (galoisAut (powTwoCyclotomic α) n a).toQuotient
-      = Ideal.Quotient.mk _ (Polynomial.aeval (Polynomial.X ^ n : Polynomial R) a.1.toPoly) := by
+      = Ideal.Quotient.mk _ (Polynomial.aeval (Polynomial.X ^ n : Polynomial R) a.val.toPoly) := by
   rw [galoisAut, Rq.toQuotient_mk, quotientHom_apply]
   exact congrArg _ (galoisAut_sum_toPoly_eq_aeval α n a)
 

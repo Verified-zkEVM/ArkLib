@@ -294,7 +294,8 @@ lemma map_monicize_eq_monicizeRatFunc (H : F[X][Y]) : (monicize H).map univPolyH
             (RingHom.comp Polynomial.C univPolyHom) ((fun i => H.coeff i) H.natDegree)))
     simp only [monicize, hdeg, ↓reduceIte, coeff_natDegree, map_mul, map_pow,
       Polynomial.map_add, Polynomial.map_pow, map_X]
-    rw [monicizeRatFunc, hEval, Finset.sum_range_succ, mul_add, Finset.mul_sum, Polynomial.map_sum]
+    simp only [monicizeRatFunc]
+    rw [hEval, Finset.sum_range_succ, mul_add, Finset.mul_sum, Polynomial.map_sum]
     have hsum :
         ∑ i ∈ Finset.range H.natDegree,
           ((RingHom.comp Polynomial.C univPolyHom) ((fun i => H.coeff i) H.natDegree) ^
@@ -541,7 +542,7 @@ lemma natDegree_monicize {H : F[X][Y]} (hH : 0 < H.natDegree) :
 quotient. -/
 noncomputable def piZLift {H : F[X][Y]} (z : F) (root : rationalRoot (monicize H) z) :
     F[X][Y] →+* F :=
-  Polynomial.evalEvalRingHom z root.1
+  Polynomial.evalEvalRingHom z root.val
 
 /-- The substitution `Z ↦ z`, `T ↦ t_z` as a ring homomorphism `𝒪 H →+* F`.  It descends to the
 quotient because `(t_z, z)` is a root of `H̃`, so `H̃` lies in the kernel.  This is the analogue for
@@ -553,7 +554,7 @@ noncomputable def piZ {H : F[X][Y]} (z : F) (root : rationalRoot (monicize H) z)
     rw [Ideal.mem_span_singleton] at ha
     obtain ⟨c, rfl⟩ := ha
     simp only [piZLift, map_mul]
-    rw [show (Polynomial.evalEvalRingHom z root.1) (monicize H) = 0 from root.2]
+    rw [show (Polynomial.evalEvalRingHom z root.val) (monicize H) = 0 from root.property]
     ring)
 
 /-- The canonical representative of an element of `F[X][Y]` inside the ring of regular elements

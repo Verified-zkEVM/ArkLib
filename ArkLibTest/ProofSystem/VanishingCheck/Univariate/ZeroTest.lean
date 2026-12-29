@@ -111,13 +111,15 @@ def bad₂ : CPolynomial.DegreeLT F 5 :=
 -- `good₁` and `good₂` vanish on their domains, and `bad₁` and `bad₂` do not.
 /-- info: (true, false, true, false) -/
 #guard_msgs in
-#eval (decide (∀ x ∈ D₁.points, good₁.1.eval x = 0), decide (∀ x ∈ D₁.points, bad₁.1.eval x = 0),
-  decide (∀ x ∈ D₂.points, good₂.1.eval x = 0), decide (∀ x ∈ D₂.points, bad₂.1.eval x = 0))
+#eval (decide (∀ x ∈ D₁.points, good₁.val.eval x = 0),
+  decide (∀ x ∈ D₁.points, bad₁.val.eval x = 0),
+  decide (∀ x ∈ D₂.points, good₂.val.eval x = 0),
+  decide (∀ x ∈ D₂.points, bad₂.val.eval x = 0))
 
 -- The honest quotient of `good₂ = 8 (X ^ 4 - 1)` is the constant `8`.
 /-- info: true -/
 #guard_msgs in
-#eval (List.finRange 13).all fun i => (P.quotient D₂ () good₂).1.eval (i.val : F) == 8
+#eval (List.finRange 13).all fun i => (P.quotient D₂ () good₂).val.eval (i.val : F) == 8
 
 /-! ### Honest runs -/
 

@@ -14,12 +14,13 @@ public import VCVio.OracleComp.QueryTracking.QueryLog
 /-!
 # The duplex-to-standard oracle wrapper
 
-**[CO25, §5.4]** `D2SQuery` answers hash and permutation queries while querying an encoded
+`D2SQuery` answers hash and permutation queries while querying an encoded
 verifier-message oracle at boundaries recovered by BackTrack. Its pending cache contains rate
-blocks only: each capacity is sampled when the corresponding forward query arrives.
+blocks only. The wrapper samples each capacity when the corresponding forward query arrives.
 
-A cached rate tail takes precedence over BackTrack. Otherwise a conflicting backward chain aborts;
-a parseable first squeeze input queries the verifier-message oracle even when its permutation
+The paper runs BackTrack before consulting the cache [CO25, §5.4, Item 4(a)–(c)].
+ArkLib consumes a pending rate tail first. On a cache miss, a conflicting backward chain aborts.
+A parseable first squeeze input queries the verifier-message oracle even when its permutation
 answer is already recorded. This preserves repeated source-query occurrences for trace translation.
 
 ## Main definitions
@@ -34,6 +35,11 @@ answer is already recorded. This preserves repeated source-query occurrences for
   with uniform blocks and their word prefix, preserving both wrapper and source states.
 * `D2SQuery.transform_isQueryBound` bounds source queries by the original sponge-query budget,
   on every branch, including an aborting branch.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Section 5.4, Item 4.
 -/
 
 @[expose] public section
@@ -159,7 +165,7 @@ def programForward (codec : Codec protocol U) (input : CanonicalSpongeState U)
       set { state with table := .forward input output :: state.table, pending }
       pure output
 
-/-- **[CO25, §5.4, Item 4]** Consume scheduled rate tails first. On a cache miss, BackTrack
+/-- Consume scheduled rate tails first. On a cache miss, BackTrack
 recovers the first permutation input of a verifier message, or directs an ordinary lookup.
 A conflicting backward chain aborts. -/
 def forward (codec : Codec protocol U)

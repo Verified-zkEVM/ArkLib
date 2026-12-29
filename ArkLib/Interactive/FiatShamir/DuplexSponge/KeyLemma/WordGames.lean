@@ -20,6 +20,11 @@ bridge. All three games return the same type of observation.
 
 * `hyb2_hyb3_evalDistEq` identifies the joint observation of both phases under the two key
   representations.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25],
+  Claim 5.23.
 -/
 
 @[expose] public section
@@ -152,7 +157,7 @@ noncomputable def hyb3 (world : StatefulOracle unifSpec ambient)
       (canonicalLoggedPhases codec (proverWordPhase codec adv) (verifierWordPhase V codec)
         [])).run (a, ∅)
 
-/-- **[CO25, Claim 5.23]** Reindexing the word oracle preserves the joint observation of the
+/-- Reindexing the word oracle preserves the joint observation of the
 two phases, including abort, proof, verdict, and ordered logs. -/
 theorem hyb2_hyb3_evalDistEq (world : StatefulOracle unifSpec ambient)
     (V : Interactive.Verifier ambient protocol StmtIn StmtOut)

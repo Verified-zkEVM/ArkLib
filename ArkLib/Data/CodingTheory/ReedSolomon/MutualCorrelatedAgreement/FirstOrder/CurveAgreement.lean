@@ -79,6 +79,53 @@ private theorem jetPrefixPresentation_specialization
     rw [map_separant]
     exact mappedPres.differentialSpecialization_separant_equation P
 
+/-- Nonvanishing of the binomial coefficients transports along the embedding of the base field. -/
+private theorem natCast_choose_ne_zero_of_map {F E : Type*} [Field F] [Field E] {K : ℕ}
+    (iota : F →+* E) (hbin : ∀ r ≤ 1, ∀ i, r < i → i < K → (i.choose r : F) ≠ 0)
+    (r : ℕ) (hr : r ≤ 1) : ∀ i, r < i → i < K → (i.choose r : E) ≠ 0 := by
+  intro i hi hiK hzero
+  apply hbin r hr i hi hiK
+  apply iota.injective
+  simpa only [map_natCast, map_zero] using hzero
+
+open Classical in
+/-- A stage bound for the presented equation gives exact power agreement for a curve that solves
+the stage equation regularly and agrees with the received word on the index set. -/
+private theorem hasExactPowerAgreement_of_jetPrefixPresentation {F E : Type u}
+    [Field F] [Field E] {n ell k A : ℕ}
+    {stageQ : DifferentialPolynomial F[X] 1} {stage : Fin 2}
+    (pres : JetPrefixPresentation stageQ stage)
+    (domain : Fin n ↪ F) (values : Fin (ell + 1) → Fin n → F) (iota : F →+* E)
+    (z : E) (P : E[X]) (indices : Finset (Fin n))
+    (hgoodStage : ∀ P : E[X], P.degree < k →
+      A ≤ (polynomialAgreementSet (domain.trans ⟨iota, iota.injective⟩)
+        (powerBatchedWord (fun t i ↦ iota (values t i)) z) P).card →
+      differentialSpecialization (MvPolynomial.map (Polynomial.evalRingHom z)
+        (MvPolynomial.map (Polynomial.mapRingHom iota) pres.equation)) P = 0 →
+      differentialSpecialization (separant (MvPolynomial.map (Polynomial.evalRingHom z)
+        (MvPolynomial.map (Polynomial.mapRingHom iota) pres.equation))
+        (Fin.last stage.val)) P ≠ 0 →
+      @HasExactPowerAgreement F E (Fin n) _ _ _ (Classical.decEq F) (Classical.decEq E)
+        ell domain values iota k z P)
+    (hdegree : P.degree < k) (hagree : A ≤ indices.card)
+    (hvalues : ∀ i ∈ indices, P.eval (iota (domain i)) =
+      (powerBatchedCoordinate fun t ↦ values t i).eval₂ iota z)
+    (hsolution : differentialSpecialization
+      (MvPolynomial.map (Polynomial.eval₂RingHom iota z) stageQ) P = 0)
+    (hseparant : differentialSpecialization
+      (separant (MvPolynomial.map (Polynomial.eval₂RingHom iota z) stageQ) stage) P ≠ 0) :
+    @HasExactPowerAgreement F E (Fin n) _ _ _ (Classical.decEq F) (Classical.decEq E)
+      ell domain values iota k z P := by
+  apply hgoodStage P hdegree
+  · refine hagree.trans (Finset.card_le_card ?_)
+    intro i hi
+    simp only [polynomialAgreementSet, Finset.mem_filter, Finset.mem_univ, true_and]
+    rw [← eval₂_powerBatchedCoordinate_eq_powerBatchedWord values iota z i]
+    exact hvalues i hi
+  · exact (jetPrefixPresentation_specialization pres iota z P).1.trans hsolution
+  · rw [(jetPrefixPresentation_specialization pres iota z P).2]
+    exact hseparant
+
 /-- A finite first-order curve certificate gives an extension-field exceptional set bounded by
 the cap-sensitive polynomial-curve envelope. -/
 theorem exists_extensionExceptional_firstOrderCurve_of_certificate_of_exponent
@@ -161,11 +208,8 @@ theorem exists_extensionExceptional_firstOrderCurve_of_certificate_of_exponent
           (chain.natDegree_coeff_le_of_mem cert.challengeDegree_le hstage) u
       have hheight : MvPolynomial.CoeffNatDegreeLE equation h := by
         exact MvPolynomial.CoeffNatDegreeLE.map_coefficients iota pres.equation hcoeff
-      have hbinExtended : ∀ i, 0 < i → i < K → (i.choose 0 : E) ≠ 0 := by
-        intro i hi hiK hzero
-        apply hbin 0 (by omega) i hi hiK
-        apply iota.injective
-        simpa only [map_natCast, map_zero] using hzero
+      have hbinExtended : ∀ i, 0 < i → i < K → (i.choose 0 : E) ≠ 0 :=
+        natCast_choose_ne_zero_of_map iota hbin 0 (by omega)
       obtain ⟨exceptional, hcard, hgoodStage⟩ :=
         exists_exceptional_regularPowerBatchedAgreement_sharp_of_exponent
           domain values iota equation K k L A (jetTotalDegree stageQ) h τ hτ0 hτpos
@@ -180,37 +224,8 @@ theorem exists_extensionExceptional_firstOrderCurve_of_certificate_of_exponent
           dimensionSensitiveIncidenceProduct]
         ring_nf
       · intro z hz indices P hdegree hagree hvalues hsolution hseparant
-        have hgoodClassical :
-            @HasExactPowerAgreement F E (Fin n) _ _ _ (Classical.decEq F)
-              (Classical.decEq E) ell domain values iota k z P := by
-          apply hgoodStage z hz P hdegree
-          · apply hagree.trans
-            apply Finset.card_le_card
-            intro i hi
-            simp only [polynomialAgreementSet, Finset.mem_filter, Finset.mem_univ, true_and]
-            rw [← eval₂_powerBatchedCoordinate_eq_powerBatchedWord values iota z i]
-            exact hvalues i hi
-          · change differentialSpecialization
-              (MvPolynomial.map (Polynomial.evalRingHom z)
-                (MvPolynomial.map (Polynomial.mapRingHom iota) pres.equation)) P = 0
-            exact (jetPrefixPresentation_specialization pres iota z P).1.trans hsolution
-          · change differentialSpecialization
-              (separant
-                (MvPolynomial.map (Polynomial.evalRingHom z)
-                  (MvPolynomial.map (Polynomial.mapRingHom iota) pres.equation))
-                (Fin.last 0)) P ≠ 0
-            have hpresSep :
-                differentialSpecialization
-                    (separant
-                      (MvPolynomial.map (Polynomial.evalRingHom z)
-                        (MvPolynomial.map (Polynomial.mapRingHom iota) pres.equation))
-                      (Fin.last 0)) P =
-                  differentialSpecialization
-                    (separant (MvPolynomial.map (Polynomial.eval₂RingHom iota z) stageQ)
-                      (0 : Fin 2)) P := by
-              simpa using (jetPrefixPresentation_specialization pres iota z P).2
-            rw [hpresSep]
-            exact hseparant
+        have hgoodClassical := hasExactPowerAgreement_of_jetPrefixPresentation pres domain
+          values iota z P indices (hgoodStage z hz) hdegree hagree hvalues hsolution hseparant
         have hdecEqE : decEqE = Classical.decEq E := Subsingleton.elim _ _
         rw [← hdecEqE] at hgoodClassical
         exact hgoodClassical
@@ -241,11 +256,8 @@ theorem exists_extensionExceptional_firstOrderCurve_of_certificate_of_exponent
         have hpresDegree : jetDegree pres.equation (1 : Fin 2) = jetDegree stageQ 1 := by
           simpa using pres.jetDegree_equation_last
         exact hmap.trans_eq hpresDegree
-      have hbinExtended : ∀ i, 1 < i → i < K → (i.choose 1 : E) ≠ 0 := by
-        intro i hi hiK hzero
-        apply hbin 1 (by omega) i hi hiK
-        apply iota.injective
-        simpa only [map_natCast, map_zero] using hzero
+      have hbinExtended : ∀ i, 1 < i → i < K → (i.choose 1 : E) ≠ 0 :=
+        natCast_choose_ne_zero_of_map iota hbin 1 le_rfl
       have hheight : MvPolynomial.CoeffNatDegreeLE
           (MvPolynomial.map (Polynomial.mapRingHom iota) pres.equation) h := by
         apply MvPolynomial.CoeffNatDegreeLE.map_coefficients iota pres.equation
@@ -270,37 +282,8 @@ theorem exists_extensionExceptional_firstOrderCurve_of_certificate_of_exponent
           firstOrderCurveDirectRatio]
         ring_nf
       · intro z hz indices P hdegree hagree hvalues hsolution hseparant
-        have hgoodClassical :
-            @HasExactPowerAgreement F E (Fin n) _ _ _ (Classical.decEq F)
-              (Classical.decEq E) ell domain values iota k z P := by
-          apply hgoodStage z hz P hdegree
-          · apply hagree.trans
-            apply Finset.card_le_card
-            intro i hi
-            simp only [polynomialAgreementSet, Finset.mem_filter, Finset.mem_univ, true_and]
-            rw [← eval₂_powerBatchedCoordinate_eq_powerBatchedWord values iota z i]
-            exact hvalues i hi
-          · change differentialSpecialization
-              (MvPolynomial.map (Polynomial.evalRingHom z)
-                (MvPolynomial.map (Polynomial.mapRingHom iota) pres.equation)) P = 0
-            exact (jetPrefixPresentation_specialization pres iota z P).1.trans hsolution
-          · change differentialSpecialization
-              (separant
-                (MvPolynomial.map (Polynomial.evalRingHom z)
-                  (MvPolynomial.map (Polynomial.mapRingHom iota) pres.equation))
-                (Fin.last 1)) P ≠ 0
-            have hpresSep :
-                differentialSpecialization
-                    (separant
-                      (MvPolynomial.map (Polynomial.evalRingHom z)
-                        (MvPolynomial.map (Polynomial.mapRingHom iota) pres.equation))
-                      (Fin.last 1)) P =
-                  differentialSpecialization
-                    (separant (MvPolynomial.map (Polynomial.eval₂RingHom iota z) stageQ)
-                      (1 : Fin 2)) P := by
-              simpa using (jetPrefixPresentation_specialization pres iota z P).2
-            rw [hpresSep]
-            exact hseparant
+        have hgoodClassical := hasExactPowerAgreement_of_jetPrefixPresentation pres domain
+          values iota z P indices (hgoodStage z hz) hdegree hagree hvalues hsolution hseparant
         have hdecEqE : decEqE = Classical.decEq E := Subsingleton.elim _ _
         rw [← hdecEqE] at hgoodClassical
         exact hgoodClassical

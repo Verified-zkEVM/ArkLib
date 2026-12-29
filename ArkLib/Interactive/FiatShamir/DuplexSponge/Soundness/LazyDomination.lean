@@ -220,7 +220,7 @@ private theorem prEvent_freshBlockSource_inl_run_bind (key : SqueezeKey StmtIn U
   exact congrArg prEvent (h (β := (squeezeBlockSpec StmtIn U δ protocol + unifSpec).Range
     (.inl key)) ($ᵗ Vector U (SpongeSize.R U)) k)
 
-/-! ## Domination of the lazy oracle by the simulator -/
+/-! ## Domination of the simulator by the lazy oracle -/
 
 variable [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U]
 

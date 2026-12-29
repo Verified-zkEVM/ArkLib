@@ -123,7 +123,7 @@ theorem unscaledLocalSubstitution_mem_restrictWeightAtMost
     (center received : R) {a : M} {Q : DifferentialPolynomial R d}
     (hQ : Q ∈ restrictWeightAtMost v a) :
     unscaledLocalSubstitution d center received Q ∈ restrictWeightAtMost w a :=
-  bind₁_mem_restrictWeightAtMost
+  aeval_mem_restrictWeightAtMost
     (unscaledLocalImage_mem_restrictWeightAtMost hX₀ hX hY₀ hE hcorr hjet center received) hQ
 
 end Transport

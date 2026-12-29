@@ -912,7 +912,6 @@ theorem simulateQ_completeFromStart_eq_some {δ : Nat} (table : SpongeTable Stmt
   obtain ⟨⟨made, sponge'⟩, hrun, rfl⟩ := Option.map_eq_some_iff.mp hsponge
   exact ⟨capacity, made, _, by simpa using hcap, hrun, h⟩
 
-
 /-- At an honest squeeze input, the in-range rate units of its answer agree with the cached
 word of the verifier message. -/
 def CacheRatesAgree {δ : Nat} {protocol : ProtocolSpec} (codec : Codec protocol U)
@@ -990,33 +989,6 @@ theorem cached_word_of_squeeze_of_rates {δ : Nat} (schedule : StaticProtocol)
   cases hc'
   exact heq.symm
 
-
-/-- Outside a collision, the units squeezed at a challenge node of a replayed run are the cached
-challenge word of the node's key, for an aligned static codec under the word invariant. -/
-theorem cached_word_of_squeeze {δ : Nat} (schedule : StaticProtocol) (sc : StaticCodec U schedule)
-    (haligned : sc.ChallengesAligned)
-    {w : WordState StmtIn U δ (StaticCodec.toCodec schedule sc)}
-    (hw : WordInvariant (StaticCodec.toCodec schedule sc) w) (hcf : w.1.table.CollisionFree)
-    {stmt : StmtIn} {salt : Vector U δ} {capacity : Vector U (SpongeSize.C U)}
-    {made₀ : List (CanonicalSpongeState U)} {sponge : CanonicalDuplexSponge U}
-    (hcap : w.1.table.hashLookup stmt = some capacity)
-    (hsalt : runSpongeOps w.1.table.partialPermutation (startSponge capacity)
-      (salt.toList.map .write) = some (made₀, sponge))
-    (node : ChallengeNode plainRoles schedule.toProtocol) {made : List (CanonicalSpongeState U)}
-    {reached : CanonicalDuplexSponge U}
-    (hops : runSpongeOps w.1.table.partialPermutation sponge
-      (StaticCodec.opsToChallenge schedule sc node) = some (made, reached))
-    {encoded : Vector U ((StaticCodec.toCodec schedule sc).challengeSize node)}
-    {next : CanonicalDuplexSponge U}
-    (hsq : simulateQ w.1.table.partialPermutation
-      (reached.squeeze ((StaticCodec.toCodec schedule sc).challengeSize node)) =
-        some (encoded, next))
-    (hpos : 0 < (StaticCodec.toCodec schedule sc).challengeSize node) :
-    ∃ c, w.2 (stmt, salt, node) = some c ∧ answerWord c = encoded := by
-  refine cached_word_of_squeeze_of_rates schedule sc haligned ?_ hcap hsalt node hops hsq hpos
-  intro key input output hinput hout
-  exact (hw.programmed hcf _ (hw.covered hcf key input output hinput hout)).2
-
 /-- An aligned, nonempty verifier-message path replayed against the sponge table has the same
 view as completing the path from the cached verifier messages, when their words satisfy the
 rate-agreement invariant. -/
@@ -1071,7 +1043,6 @@ theorem completeWith_of_wordViewProgram {δ : Nat} {protocol : ProtocolSpec}
   refine Eq.trans ?_ (simulateQ_map cache.toPartialImpl _ _).symm
   exact congrArg (Option.map Prod.fst) (simulateQ_spec_query cache.toPartialImpl _).symm
 
-
 /-- Replaying an aligned verifier path gives the same view as reading its completed word cache.
 Rate agreement fixes each nonempty word. Empty words have a unique encoding, and the completed
 cache supplies their decoding. -/
@@ -1120,7 +1091,6 @@ theorem verifierView_eq_of_cacheRatesAgree {δ : Nat} (schedule : StaticProtocol
         ((completeWith_eq_some_iff _ _ _ _).mp hwordRun e he)
       simp only [draw, hc, he']
   exact Option.some.inj (hsponge.symm.trans hword)
-
 
 end Replay
 
@@ -1173,7 +1143,6 @@ theorem spongeView_eq_wordView {ι : Type} {ambient : OracleSpec ι} {δ : Nat}
     (QueryImpl.simulateQ_toPartialImpl_snd_of_mem_support_run_simulateQ_withCaching sampler _ hr')
   intro key input output hinput hout
   exact (hinv.programmed hcf _ (hinv.covered hcf key input output hinput hout)).2
-
 
 omit [SpongeSize U] [SpongeUnit U] [DecidableEq StmtIn] [DecidableEq U] in
 /-- The uniform word sampler returns the decoding of its word. -/

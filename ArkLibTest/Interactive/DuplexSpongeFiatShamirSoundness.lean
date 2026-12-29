@@ -250,11 +250,11 @@ private def state : StateFunction plainRoles salted UInt8 inputLanguage
     | .root _, _ => x ∈ inputLanguage
     | .down _ (.root _), _ => x ∈ inputLanguage
     | .down _ (.down _ (.root _)), history =>
-      let root : UInt8 := history.2.1.1
+      let root : UInt8 := history.2.1.val
       root * root = x
     | .down _ (.down _ (.down _ _)), history =>
-      let root : UInt8 := history.2.1.1
-      let challenge : Word := history.2.2.1.1
+      let root : UInt8 := history.2.1.val
+      let challenge : Word := history.2.2.1.val
       root * root = x ∨ challenge = zeroWord
   emptyTranscript _ h := h
   proverMove pathPrefix history x howner hnot m := by
@@ -397,11 +397,11 @@ private def knowledge : KnowledgeStateFunction plainRoles salted UInt8 (fun _ _ 
     | .root _, _ => w * w = x
     | .down _ (.root _), _ => w * w = x
     | .down _ (.down _ (.root _)), history =>
-      let root : UInt8 := history.2.1.1
+      let root : UInt8 := history.2.1.val
       root * root = x
     | .down _ (.down _ (.down _ _)), history =>
-      let root : UInt8 := history.2.1.1
-      let challenge : Word := history.2.2.1.1
+      let root : UInt8 := history.2.1.val
+      let challenge : Word := history.2.2.1.val
       root * root = x ∨ challenge = zeroWord
   extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ m w := by
@@ -541,7 +541,7 @@ private def ambientState {σ : Type} (impl : QueryImpl AmbientOracle (StateT σ 
     | .down _ (.root _), _ => False
     | .down _ (.down _ (.root _)), _ => False
     | .down _ (.down _ (.down _ _)), history =>
-      let challenge : Word := history.2.2.1.1
+      let challenge : Word := history.2.2.1.val
       challenge = zeroWord
   emptyTranscript _ h := h
   proverMove pathPrefix _ _ howner hnot _ := by
@@ -618,7 +618,7 @@ private def ambientKnowledge {σ : Type} (impl : QueryImpl AmbientOracle (StateT
     | .down _ (.root _), _ => False
     | .down _ (.down _ (.root _)), _ => False
     | .down _ (.down _ (.down _ _)), history =>
-      let challenge : Word := history.2.2.1.1
+      let challenge : Word := history.2.2.1.val
       challenge = zeroWord
   extractRoot _ _ := some ()
   extractStep _ {_ _} _ _ _ _ := ()
