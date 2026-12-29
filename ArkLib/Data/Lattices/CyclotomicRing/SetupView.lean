@@ -62,7 +62,7 @@ def replace (s : Fin N → R)
 
 /-- The coefficient at column `j` and degree `k` has offset `j * 2 ^ α + k` within its row. -/
 theorem read_coeff (s : Fin N → R) (i : Fin rows) (j : Fin cols) (k : Fin (2 ^ α)) :
-    (read α rows cols fit s i j).1.coeff k.val =
+    (read α rows cols fit s i j).val.coeff k.val =
       s ⟨(i.val * cols + j.val) * 2 ^ α + k.val, by
         have h := (finProdFinEquiv (finProdFinEquiv (i, j), k)).isLt.trans_le fit
         simpa [finProdFinEquiv, Nat.mul_comm, Nat.add_comm] using h⟩ := by

@@ -30,7 +30,7 @@ example (s : Fin 4 → ZMod 5) :
     read 1 1 1 (by decide) s 0 0 = read 1 1 2 (by decide) s 0 0 := by
   apply (Rq.powTwoCoeffEquiv 1).injective
   funext k
-  change (read 1 1 1 _ s 0 0).1.coeff k.val = (read 1 1 2 _ s 0 0).1.coeff k.val
+  change (read 1 1 1 _ s 0 0).val.coeff k.val = (read 1 1 2 _ s 0 0).val.coeff k.val
   rw [read_coeff, read_coeff]
   rfl
 
