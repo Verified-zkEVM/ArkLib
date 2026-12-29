@@ -94,6 +94,17 @@ home_page/            site assets and assembled website root
   `FiatShamir/DuplexSponge/` compiles general protocol specifications into salted non-interactive
   reductions. `Completeness.lean` covers fixed salt and sponge oracles. See the
   [interaction-layer DSFS compiler](fiat-shamir.md#interaction-layer-duplex-sponge-compiler).
+  The zero-knowledge simulator lives in `Simulator.lean` and `Programming.lean`, with the
+  hybrid proofs under `ZeroKnowledge/`. The public theorems are in `ZeroKnowledge.lean`.
+  Their branchwise round and decoder conditions live in `Nondegeneracy.lean` and
+  `DecoderBias.lean`. The auxiliary soundness hybrids and protocol-dependent DSFS query
+  and trace transformations live in `Soundness/`. `StaticCodec.lean` describes the fixed
+  schedules used by the soundness analysis. `SaltedVerifier.lean` prepends the salt to
+  the source verifier. `Soundness.lean` and `KnowledgeSoundness.lean` state the adaptive
+  guarantees for static codecs. `KeyLemma.lean` contains the joint logged hybrid comparison.
+  Extraction proofs live in `KnowledgeSoundness/`. The first zero-knowledge hybrid uses
+  the lazy permutation trace in
+  `ArkLib/Security/PermutationProgramming/PermutationTrace.lean` (built on `Conditioning.lean`).
 - `ProofSystem/Sumcheck/` contains the interaction-layer Sumcheck, which states
   Sumcheck as one `Choreo` round per variable at CompPoly carriers, over any summand.
   `Summand.lean` presents the summand by a public statement and oracles (`Summand`, with plain
@@ -145,7 +156,8 @@ home_page/            site assets and assembled website root
   target when both handlers need lifting into a third monad. The lemmas `QueryImpl.add_lift_right`
   and `QueryImpl.add_lift_left` normalize the inferred lifts for existing sum lemmas.
   `DuplexSponge/` holds the ideal overwrite-duplex sponge and the hash and permutation oracles
-  shared by both DSFS compilers.
+  shared by both DSFS compilers. It also owns the protocol-independent trace index, BackTrack
+  and LookAhead scans, and pending rate cache.
   These modules import neither interaction layer. The `NARG.lean` and `ZeroKnowledge.lean` tests
   in `ArkLibTest/NonInteractiveArgument/` exercise this boundary, and
   `ArkLibTest/OracleReduction/NARG/Adapter.lean` tests the adapters.

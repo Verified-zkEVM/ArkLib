@@ -35,6 +35,14 @@ are the overflow coefficients, and the commit stage sends them. For the monomial
 a fold drops no coefficient as long as the rows stay below `2 ^ c - growth` (`RowsSupportLT`).
 Linear claims weigh whichever coefficients their weights cover.
 
+The `k` rounds of a level fold its `k` row bits. Their challenges form a history, oldest first,
+and the oldest challenge folds the lowest row bit. `foldList` folds a column by a history and
+`foldMsgs` folds a message. Under the completeness identity at every round, folding the columns
+of the interleaved word gives the encoding of the folded message (`consistent_interleavedWord`).
+For the scalar fold, `foldList` and `foldMsgs` are the folds `foldColumn` and `foldRows` of the
+data layer, and the identity is `EvaluableCode.foldColumn_interleavedWord`
+(`FoldingRound/Scalar.lean`).
+
 ## Main definitions
 
 * `Whir.FoldingRound F ι c`: the data of a folding round. All fields are computable, and the
@@ -50,6 +58,9 @@ Linear claims weigh whichever coefficients their weights cover.
 * `Whir.FoldingRound.NonExceptionalWitnessLift`: outside the exceptional challenges, a candidate
   close to the folded word is the fold of a row tuple close to the received word.
 * `Whir.FoldingRound.SecurityProperties`: the security properties together.
+* `Whir.FoldingRound.foldList`: a column folded by a list of challenges, oldest first.
+* `Whir.FoldingRound.foldMsgs`: a message folded by a list of challenges, oldest first.
+* `Whir.FoldingRound.Consistent`: a word whose columns fold to the encoding of a message.
 * `Whir.ofRows`, `Whir.castMessageBits`, `Whir.partialInner`: reindexing helpers shared by the
   instances.
 
@@ -57,6 +68,9 @@ Linear claims weigh whichever coefficients their weights cover.
 
 * `Whir.ofRows_rows`: `ofRows` inverts `rows`.
 * `Whir.FoldingRound.McaBound.mono`: a bound with error `ε` is a bound with any larger error.
+* `Whir.FoldingRound.consistent_interleavedWord`: under `Complete` at every round and the
+  headroom for `k` rounds, folding the columns of the interleaved word gives the encoding of the
+  folded message.
 
 ## References
 
@@ -371,6 +385,73 @@ structure SecurityProperties [Fintype F] [Fintype ι] [DecidableEq F] (E : Produ
   mca : ∀ j d A, R.McaBound E.dom j d A (ε j d A)
   /-- Soundness of the non-exceptional challenges at every round, degree and threshold. -/
   nonExceptionalWitnessLift : ∀ j d A, R.NonExceptionalWitnessLift E.dom j d A
+
+/-! ## Folding by a list of challenges -/
+
+/-- A column of row values folded by the challenges of a list, oldest first, at the position with
+field value `z`. Each challenge folds the lowest row bit with `foldColumn`, and the result is the
+value of the one row left. If the list is longer or shorter than the row bits, the result is
+junk. An honest transcript has as many challenges as row bits. -/
+def foldList (z : F) : List (R.PreChal × R.Chal) → {n : ℕ} → (Fin (2 ^ n) → F) → F
+  | [], n, col => col ⟨0, Nat.two_pow_pos n⟩
+  | _ :: _, 0, col => col ⟨0, Nat.two_pow_pos 0⟩
+  | p :: hs, _ + 1, col => foldList z hs (R.foldColumn p.1 p.2 z col)
+
+/-- A message with `k` row bits folded by the challenges of a list, oldest first. Each challenge
+folds the lowest row bit with `foldMessage`, and the result is the message with no row bits. If
+the list is longer or shorter than `k`, the result is junk. An honest transcript has `k`
+challenges. -/
+def foldMsgs : List (R.PreChal × R.Chal) → {k : ℕ} → (Fin (2 ^ (k + c)) → F) → Fin (2 ^ c) → F
+  | [], k, m => fun w =>
+      m ⟨w.val, w.2.trans_le (Nat.pow_le_pow_right two_pos (Nat.le_add_left c k))⟩
+  | _ :: _, 0, m => fun w =>
+      m ⟨w.val, w.2.trans_le (Nat.pow_le_pow_right two_pos (Nat.le_add_left c 0))⟩
+  | p :: hs, k + 1, m =>
+      foldMsgs hs (R.foldMessage p.1 p.2 (m ∘ Fin.cast (two_pow_succ_add_comm k c)))
+
+/-- The word `f` is consistent with the message `m` under the challenges `hist`: folding the column
+of `f` at every position `x` by `hist`, with `dom x` as the field value of `x`, gives the encoding
+of `m` under the evaluable code `C` at `x`. This is the relation between the old word and the
+folded message after a folding loop. The code need not be a product encoding. -/
+def Consistent (dom : ι → F) (C : EvaluableCode F c ι) (hist : List (R.PreChal × R.Chal))
+    {k : ℕ} (f : ι → Fin (2 ^ k) → F) (m : Fin (2 ^ c) → F) : Prop :=
+  ∀ x, R.foldList (dom x) hist (f x) = C.enc m x
+
+/-- **The folded word reads as the encoding of the folded message.** Take `k` row bits, a message
+`m` whose rows are below `D`, and the row bound with room for `k` rounds of growth. Folding the
+columns of the honest interleaved word by `k` challenges gives the encoding of the message folded
+by the same challenges, at every position. This is the relation that the read phase of WHIR
+assumes between the old word and the folded message. For the scalar fold it holds for every
+message and every evaluable code (`FoldingRound.scalar_consistent_interleavedWord`). -/
+theorem consistent_interleavedWord (E : ProductEncoding F c ι) (hC : ∀ j, R.Complete E j)
+    (hist : List (R.PreChal × R.Chal)) (k D : ℕ) (hlen : hist.length = k)
+    (hD : D + k * R.growth ≤ 2 ^ c) (m : Fin (2 ^ (k + c)) → F) (hm : RowsSupportLT k D m) :
+    R.Consistent E.dom E.toEvaluableCode hist (E.toEvaluableCode.interleavedWord k m)
+      (R.foldMsgs hist m) := by
+  induction hist generalizing k D with
+  | nil =>
+    subst k
+    intro x
+    rw [foldList, EvaluableCode.interleavedWord]
+    have hrow : rows 0 m ⟨0, Nat.two_pow_pos 0⟩ = R.foldMsgs [] m := by
+      funext w
+      simp [rows, foldMsgs]
+    exact congrArg (fun v => E.toEvaluableCode.enc v x) hrow
+  | cons p hist ih =>
+    cases k with
+    | zero => simp at hlen
+    | succ j =>
+      have hrest : D + R.growth + j * R.growth ≤ 2 ^ c := by
+        rw [Nat.succ_mul] at hD
+        omega
+      have hstep : D + R.growth ≤ 2 ^ c := by omega
+      let m' := m ∘ Fin.cast (two_pow_succ_add_comm j c)
+      have hcol := (hC j).column p.1 p.2 m' D hstep hm
+      have hrows := (hC j).headroom p.1 p.2 m' D hstep hm
+      intro x
+      rw [foldList, foldMsgs]
+      exact (congrArg (R.foldList (E.dom x) hist) (hcol x)).trans
+        (ih j _ (by simpa using hlen) hrest _ hrows x)
 
 end FoldingRound
 
