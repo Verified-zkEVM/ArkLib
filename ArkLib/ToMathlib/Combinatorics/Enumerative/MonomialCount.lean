@@ -129,9 +129,9 @@ theorem card_filter_forall_not_le_degreeLEFinset (B : Finset (σ →₀ ℕ)) (N
     (#{e ∈ degreeLEFinset σ N | ∀ b ∈ B, ¬b ≤ e} : ℤ) =
       ∑ T ∈ B.powerset, (-1 : ℤ) ^ #T * #{e ∈ degreeLEFinset σ N | T.sup id ≤ e} := by
   classical
-  let cone : (σ →₀ ℕ) → Finset (degreeLEFinset σ N) := fun b ↦ {e | b ≤ e.1}
+  let cone : (σ →₀ ℕ) → Finset (degreeLEFinset σ N) := fun b ↦ {e | b ≤ e.val}
   have hinf : ∀ (T : Finset (σ →₀ ℕ)) (e : degreeLEFinset σ N),
-      e ∈ T.inf cone ↔ ∀ b ∈ T, b ≤ e.1 := by
+      e ∈ T.inf cone ↔ ∀ b ∈ T, b ≤ e.val := by
     intro T e
     induction T using Finset.induction_on with
     | empty => simp
@@ -139,7 +139,7 @@ theorem card_filter_forall_not_le_degreeLEFinset (B : Finset (σ →₀ ℕ)) (N
       rw [inf_insert, mem_inter, ih]
       simp [cone]
   have hinf_compl : ∀ e : degreeLEFinset σ N,
-      e ∈ B.inf (fun b ↦ (cone b)ᶜ) ↔ ∀ b ∈ B, ¬b ≤ e.1 := by
+      e ∈ B.inf (fun b ↦ (cone b)ᶜ) ↔ ∀ b ∈ B, ¬b ≤ e.val := by
     intro e
     induction B using Finset.induction_on with
     | empty => simp
@@ -147,15 +147,15 @@ theorem card_filter_forall_not_le_degreeLEFinset (B : Finset (σ →₀ ℕ)) (N
       rw [inf_insert, mem_inter, ih, mem_compl]
       simp [cone]
   have hcard : ∀ p : (σ →₀ ℕ) → Prop, ∀ s : Finset (degreeLEFinset σ N), [DecidablePred p] →
-      (∀ e, e ∈ s ↔ p e.1) → #s = #{e ∈ degreeLEFinset σ N | p e} := by
+      (∀ e, e ∈ s ↔ p e.val) → #s = #{e ∈ degreeLEFinset σ N | p e} := by
     intro p s _ hs
     rw [← card_attach (s := {e ∈ degreeLEFinset σ N | p e})]
-    refine card_bij (fun e he ↦ ⟨e.1, mem_filter.mpr ⟨e.2, (hs e).mp he⟩⟩)
+    refine card_bij (fun e he ↦ ⟨e.val, mem_filter.mpr ⟨e.property, (hs e).mp he⟩⟩)
       (fun _ _ ↦ mem_attach _ _) (fun a _ b _ h ↦ Subtype.ext
-        (congrArg (fun x : {x // x ∈ {e ∈ degreeLEFinset σ N | p e}} ↦ x.1) h)) ?_
+        (congrArg (fun x : {x // x ∈ {e ∈ degreeLEFinset σ N | p e}} ↦ x.val) h)) ?_
     intro e _
-    obtain ⟨he, hp⟩ := mem_filter.mp e.2
-    exact ⟨⟨e.1, he⟩, (hs _).mpr hp, rfl⟩
+    obtain ⟨he, hp⟩ := mem_filter.mp e.property
+    exact ⟨⟨e.val, he⟩, (hs _).mpr hp, rfl⟩
   rw [← hcard _ _ hinf_compl, inclusion_exclusion_card_inf_compl]
   refine Finset.sum_congr rfl fun T _ ↦ ?_
   rw [hcard _ _ fun e ↦ (hinf T e).trans Finset.sup_le_iff.symm]

@@ -100,17 +100,17 @@ omit [Fintype ι] [DecidableEq ι] [Fintype F] [DecidableEq F] in
 private theorem pcCode_eq_of_dualAnnihilator [Finite ι] {m : ℕ} (C : Submodule F (ι → F))
     (hW : Module.finrank F C.dualAnnihilator = m)
     (s : {s : Fin m → C.dualAnnihilator // LinearIndependent F s}) :
-    LinearIndependent F (fun i => (s.1 i : Module.Dual F (ι → F))) ∧
-      pcCode m (fun i => (s.1 i : Module.Dual F (ι → F))) = C := by
-  have hli : LinearIndependent F (fun i => (s.1 i : Module.Dual F (ι → F))) :=
-    (linearIndependent_subtype_coe_iff C.dualAnnihilator s.1).1 s.2
+    LinearIndependent F (fun i => (s.val i : Module.Dual F (ι → F))) ∧
+      pcCode m (fun i => (s.val i : Module.Dual F (ι → F))) = C := by
+  have hli : LinearIndependent F (fun i => (s.val i : Module.Dual F (ι → F))) :=
+    (linearIndependent_subtype_coe_iff C.dualAnnihilator s.val).1 s.property
   have := Fintype.ofFinite ι
   refine ⟨hli, ?_⟩
-  have hle : Submodule.span F (Set.range fun i => (s.1 i : Module.Dual F (ι → F))) ≤
+  have hle : Submodule.span F (Set.range fun i => (s.val i : Module.Dual F (ι → F))) ≤
       C.dualAnnihilator := by
     rw [Submodule.span_le]
     rintro _ ⟨i, rfl⟩
-    exact (s.1 i).2
+    exact (s.val i).property
   have heq := Submodule.eq_of_le_of_finrank_eq hle
     (by rw [finrank_span_eq_card hli, Fintype.card_fin, hW])
   rw [pcCode_eq_dualCoannihilator, heq, Subspace.dualAnnihilator_dualCoannihilator_eq]
@@ -127,10 +127,10 @@ theorem card_fiber_pcCode (m : ℕ) (C : Submodule F (ι → F))
     omega
   let e : {H : Fin m → Module.Dual F (ι → F) // LinearIndependent F H ∧ pcCode m H = C} ≃
       {s : Fin m → C.dualAnnihilator // LinearIndependent F s} :=
-    { toFun := fun H => ⟨fun i => ⟨H.1 i, (le_pcCode_iff m C H.1).1 H.2.2.ge i⟩,
-        (linearIndependent_subtype_coe_iff C.dualAnnihilator _).2 H.2.1⟩
+    { toFun := fun H => ⟨fun i => ⟨H.val i, (le_pcCode_iff m C H.val).1 H.property.2.ge i⟩,
+        (linearIndependent_subtype_coe_iff C.dualAnnihilator _).2 H.property.1⟩
       invFun := fun s =>
-        ⟨fun i => (s.1 i : Module.Dual F (ι → F)), pcCode_eq_of_dualAnnihilator C hW s⟩
+        ⟨fun i => (s.val i : Module.Dual F (ι → F)), pcCode_eq_of_dualAnnihilator C hW s⟩
       left_inv := fun H => rfl
       right_inv := fun s => rfl }
   have : Finite C.dualAnnihilator := Module.finite_of_finite F
@@ -207,15 +207,16 @@ private theorem card_linIndep_pc_eq (Q : Submodule F (ι → F) → Prop) (k m :
   have hfin : Finite (Module.Dual F (ι → F)) := Module.finite_of_finite F
   let f : {H : Fin m → Module.Dual F (ι → F) // LinearIndependent F H ∧ Q (pcCode m H)} →
       {C : Submodule F (ι → F) // Module.finrank F C = k ∧ Q C} := fun H =>
-    ⟨pcCode m H.1, by have := finrank_pcCode H.1 H.2.1; omega, H.2.2⟩
+    ⟨pcCode m H.val, by have := finrank_pcCode H.val H.property.1; omega, H.property.2⟩
   have hfib : ∀ c : {C : Submodule F (ι → F) // Module.finrank F C = k ∧ Q C},
       Nat.card {a // f a = c} =
         ∏ i : Fin m, (Fintype.card F ^ m - Fintype.card F ^ (i : ℕ)) := by
     intro c
-    rw [← card_fiber_pcCode m c.1 (by have := c.2.1; omega)]
+    rw [← card_fiber_pcCode m c.val (by have := c.property.1; omega)]
     refine Nat.card_congr
-      { toFun := fun a => ⟨a.1.1, a.1.2.1, congrArg Subtype.val a.2⟩
-        invFun := fun H => ⟨⟨H.1, H.2.1, by rw [H.2.2]; exact c.2.2⟩, Subtype.ext H.2.2⟩
+      { toFun := fun a => ⟨a.val.val, a.val.property.1, congrArg Subtype.val a.property⟩
+        invFun := fun H => ⟨⟨H.val, H.property.1, by rw [H.property.2]; exact c.property.2⟩,
+          Subtype.ext H.property.2⟩
         left_inv := fun a => rfl
         right_inv := fun H => rfl }
   have : Fintype {C : Submodule F (ι → F) // Module.finrank F C = k ∧ Q C} :=
@@ -241,13 +242,13 @@ theorem ncard_subspace_le_of_pc (P : Submodule F (ι → F) → Prop) (k m : ℕ
   have hq2 : 2 ≤ Fintype.card F := Fintype.one_lt_card
   have hgpos : 0 < g := by
     refine Finset.prod_pos fun i _ => Nat.sub_pos_of_lt ?_
-    exact Nat.pow_lt_pow_right hq2 i.2
+    exact Nat.pow_lt_pow_right hq2 i.isLt
   have h1 := card_linIndep_pc_eq P k m hkm
   have h2 := card_linIndep_pc_eq (ι := ι) (F := F) (fun _ => True) k m hkm
   have h3 := card_linIndep_ge (ι := ι) (F := F) k m hk hkm
   have h4 : Nat.card {H : Fin m → Module.Dual F (ι → F) // LinearIndependent F H ∧
       P (pcCode m H)} ≤ Nat.card {H : Fin m → Module.Dual F (ι → F) // P (pcCode m H)} :=
-    Nat.card_le_card_of_injective (fun H => ⟨H.1, H.2.2⟩) fun a b h =>
+    Nat.card_le_card_of_injective (fun H => ⟨H.val, H.property.2⟩) fun a b h =>
       Subtype.ext (Subtype.mk.inj h)
   have h2' : Nat.card {H : Fin m → Module.Dual F (ι → F) // LinearIndependent F H} =
       g * {C : Submodule F (ι → F) | Module.finrank F C = k}.ncard := by

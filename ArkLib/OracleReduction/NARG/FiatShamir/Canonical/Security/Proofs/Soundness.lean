@@ -165,7 +165,7 @@ lemma fsSRDelegatingExtractor_canonical {Salt : Type} [VCVCompatible Salt]
         ++ QueryLog.inl tr_V) =
       E x π.1 ()
         (FullTranscript.ofMessagesChallenges π.2
-          (fun r => cs ⟨⟨r.1.1, r.1.2⟩, r.2⟩)) tr_P tr_V := by
+          (fun r => cs ⟨⟨r.val.val, r.val.isLt⟩, r.property⟩)) tr_P tr_V := by
   unfold fsSRDelegatingExtractor
   rw [QueryLog.snd_append, QueryLog.snd_inr, QueryLog.snd_inl, List.append_nil]
   rw [QueryLog.fst_append, QueryLog.fst_inr, QueryLog.fst_inl, List.nil_append]

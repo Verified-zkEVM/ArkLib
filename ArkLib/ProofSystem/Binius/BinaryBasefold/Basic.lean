@@ -376,6 +376,95 @@ private lemma monomialToNovelCoeffs_polynomialFromNovelCoeffsF₂
     (𝔽q := 𝔽q) (β := β) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (coeffs := coeffs)]
   exact AdditiveNTT.novelToMonomial_monomialToNovel_inverse 𝔽q β ℓ (by omega) coeffs
 
+omit h_β₀_eq_1 in
+/-- If `f` is within the unique-decoding radius of the codeword that encodes `P₀`, then the
+Berlekamp-Welch decoder recovers `P₀` from the values of `f` on the initial domain. -/
+private lemma decoder_eq_some_of_pairUniqueDecodingClose
+    (f : sDomain 𝔽q β h_ℓ_add_R_rate (0 : Fin r) → L) (P₀ : L[X]_(2 ^ ℓ))
+    (h_close : PairUniqueDecodingClose 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (i := 0) (f := f)
+      (g := polyToOracleFunc 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (domainIdx := 0) (P := P₀))) :
+    BerlekampWelch.decoder
+      (Δ₀(f, (↑(code 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (0 : Fin r)) :
+        Set (sDomain 𝔽q β h_ℓ_add_R_rate (0 : Fin r) → L)))).toNat (2 ^ ℓ)
+      (fun j => ((decoderDomainEquiv 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) 0).symm j).val)
+      (fun j => f ((decoderDomainEquiv 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) 0).symm j)) =
+      some (↑P₀ : Polynomial L) := by
+  classical
+  let domain_size := Fintype.card (sDomain 𝔽q β h_ℓ_add_R_rate ⟨0, by omega⟩)
+  let domain_to_fin : (sDomain 𝔽q β h_ℓ_add_R_rate) ⟨0, by omega⟩ ≃ Fin domain_size :=
+    decoderDomainEquiv 𝔽q β 0
+  let ωs : Fin domain_size → L := fun j => (domain_to_fin.symm j).val
+  let f_vals : Fin domain_size → L := fun j => f (domain_to_fin.symm j)
+  let g₀ := polyToOracleFunc 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+    (domainIdx := (0 : Fin r)) (P := P₀)
+  let C₀ := (↑(code 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (0 : Fin r)) :
+    Set ((sDomain 𝔽q β h_ℓ_add_R_rate) (0 : Fin r) → L))
+  have h_domain_size : domain_size = 2 ^ (ℓ + 𝓡) := by
+    dsimp [domain_size]
+    change Fintype.card (sDomain 𝔽q β h_ℓ_add_R_rate (0 : Fin r)) = 2 ^ (ℓ + 𝓡)
+    rw [sDomain_card 𝔽q β h_ℓ_add_R_rate
+      (i := (0 : Fin r))
+      (h_i := lt_rounds_add_rate_of_le_rounds (𝓡 := 𝓡) (x := 0) (Nat.zero_le ℓ)), hF₂.out]
+    simp
+  have h_g₀_mem : g₀ ∈ C₀ := by
+    dsimp [g₀, C₀]
+    exact (polynomialCodeword 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+      (i := (0 : Fin r))  P₀).property
+  have : Nonempty C₀ := ⟨⟨g₀, h_g₀_mem⟩⟩
+  have : NeZero ‖C₀‖₀ := by
+    refine ⟨?_⟩
+    have h_code_distance : ‖C₀‖₀ = 2 ^ (ℓ + 𝓡) - 2 ^ ℓ + 1 := by
+      dsimp [C₀]
+      exact codeDistance_eq 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+        (i := (0 : Fin r)) (h_i := Nat.zero_le ℓ)
+    rw [h_code_distance]
+    omega
+  have h_close_udr :
+      Δ₀(f, g₀) ≤ Code.uniqueDecodingRadius (C := C₀) := by
+    dsimp [g₀, C₀] at h_close ⊢
+    rw [Code.UDRClose_iff_two_mul_proximity_lt_d_UDR (C := C₀)]
+    exact h_close
+  have h_pick_eq :
+      (Code.pickClosestCodeword_of_Nonempty_Code C₀ f : C₀) = ⟨g₀, h_g₀_mem⟩ := by
+    exact Code.pickClosestCodeword_eq_of_le_uniqueDecodingRadius
+      (C := C₀) (u := f) h_g₀_mem h_close_udr
+  have h_dist_eq :
+      Δ₀(f, C₀) = (Δ₀(f, g₀) : ENat) := by
+    rw [Code.distFromPickClosestCodeword_of_Nonempty_Code (C := C₀) (u := f)]
+    rw [h_pick_eq]
+  have h_dist_eq_nat : (Δ₀(f, C₀)).toNat = Δ₀(f, g₀) := by
+    rw [h_dist_eq]
+    simp
+  change BerlekampWelch.decoder (Δ₀(f, C₀)).toNat (2 ^ ℓ) ωs f_vals = some (↑P₀ : Polynomial L)
+  apply BerlekampWelch.decoder_eq_some
+  · have h_le :
+        2 * (Δ₀(f, C₀)).toNat ≤ domain_size - 2 ^ ℓ := by
+      rw [h_dist_eq_nat]
+      have h_close' := h_close
+      dsimp [PairUniqueDecodingClose, g₀] at h_close'
+      rw [codeDistance_eq 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+        (i := (0 : Fin r)) (h_i := Nat.zero_le ℓ)] at h_close'
+      rw [h_domain_size]
+      exact Nat.le_of_lt_succ h_close'
+    exact Nat.lt_succ_of_le h_le
+  · rw [h_domain_size]
+    exact Nat.pow_le_pow_right (by omega) (Nat.le_add_right ℓ 𝓡)
+  · exact Function.Injective.comp Subtype.val_injective (Equiv.injective domain_to_fin.symm)
+  · exact natDegree_lt_of_mem_degreeLT P₀.property
+  · have h_functions_eq :
+        (fun a => Polynomial.eval a (↑P₀ : Polynomial L)) ∘ ωs = g₀ ∘ domain_to_fin.symm := by
+      ext j
+      simp only [Function.comp_apply, ωs, g₀]
+      rfl
+    rw [h_functions_eq]
+    calc
+      hammingDist f_vals (g₀ ∘ domain_to_fin.symm)
+          ≤ hammingDist f g₀ := by
+            apply hammingDist_comp_le_of_injective f g₀ domain_to_fin.symm
+            exact Equiv.injective domain_to_fin.symm
+      _ = (Δ₀(f, C₀)).toNat := by
+            exact h_dist_eq_nat.symm
+
 /-- For index 0, `extractMlp 0 f = some tpoly` iff `f` is pair-UDR-close to the oracle function
 of the multilinear polynomial `tpoly` (i.e. the polynomial-as-oracle from novel coeffs of tpoly).
 Forward: decoder succeeds only when within UDR. Backward: within UDR the decoded codeword
@@ -451,82 +540,11 @@ lemma extractMlp_eq_some_iff_pairUniqueDecodingClose
       (domainIdx := (0 : Fin r)) (P := P₀)
     let C₀ := (↑(code 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (0 : Fin r)) :
       Set ((sDomain 𝔽q β h_ℓ_add_R_rate) (0 : Fin r) → L))
-    have h_domain_size : domain_size = 2 ^ (ℓ + 𝓡) := by
-      dsimp [domain_size]
-      change Fintype.card (sDomain 𝔽q β h_ℓ_add_R_rate (0 : Fin r)) = 2 ^ (ℓ + 𝓡)
-      rw [sDomain_card 𝔽q β h_ℓ_add_R_rate
-        (i := (0 : Fin r))
-        (h_i := lt_rounds_add_rate_of_le_rounds (𝓡 := 𝓡) (x := 0) (Nat.zero_le ℓ)), hF₂.out]
-      simp
-    have h_g₀_mem : g₀ ∈ C₀ := by
-      dsimp [g₀, C₀]
-      exact (polynomialCodeword 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-        (i := (0 : Fin r))  P₀).property
-    have : Nonempty C₀ := ⟨⟨g₀, h_g₀_mem⟩⟩
-    have : NeZero ‖C₀‖₀ := by
-      refine ⟨?_⟩
-      have h_code_distance : ‖C₀‖₀ = 2 ^ (ℓ + 𝓡) - 2 ^ ℓ + 1 := by
-        dsimp [C₀]
-        exact codeDistance_eq 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-          (i := (0 : Fin r)) (h_i := Nat.zero_le ℓ)
-      rw [h_code_distance]
-      omega
-    have h_close_udr :
-        Δ₀(f, g₀) ≤ Code.uniqueDecodingRadius (C := C₀) := by
-      dsimp [g₀, C₀] at h_close ⊢
-      rw [Code.UDRClose_iff_two_mul_proximity_lt_d_UDR (C := C₀)]
-      exact h_close
-    have h_pick_eq :
-        (Code.pickClosestCodeword_of_Nonempty_Code C₀ f : C₀) = ⟨g₀, h_g₀_mem⟩ := by
-      exact Code.pickClosestCodeword_eq_of_le_uniqueDecodingRadius
-        (C := C₀) (u := f) h_g₀_mem h_close_udr
-    have h_dist_eq :
-        Δ₀(f, C₀) = (Δ₀(f, g₀) : ENat) := by
-      rw [Code.distFromPickClosestCodeword_of_Nonempty_Code (C := C₀) (u := f)]
-      rw [h_pick_eq]
-    have h_dist_eq_nat : (Δ₀(f, C₀)).toNat = Δ₀(f, g₀) := by
-      rw [h_dist_eq]
-      simp
-    have h_P₀_natDegree_lt : (↑P₀ : Polynomial L).natDegree < 2 ^ ℓ := by
-      by_cases hP₀_zero : (↑P₀ : Polynomial L) = 0
-      · rw [hP₀_zero, Polynomial.natDegree_zero]
-        exact pow_pos (by decide : 0 < 2) _
-      · have hP₀_deg_lt : (↑P₀ : Polynomial L).degree < 2 ^ ℓ := by
-          have hP₀_mem : (↑P₀ : Polynomial L) ∈ L[X]_(2 ^ ℓ) := P₀.property
-          rw [Polynomial.mem_degreeLT] at hP₀_mem
-          exact hP₀_mem
-        exact (Polynomial.natDegree_lt_iff_degree_lt (p := (↑P₀ : Polynomial L))
-          (n := 2 ^ ℓ) (hp := hP₀_zero)).2 hP₀_deg_lt
+    have h_P₀_natDegree_lt : (↑P₀ : Polynomial L).natDegree < 2 ^ ℓ :=
+      natDegree_lt_of_mem_degreeLT P₀.property
     have h_decoder_succeeds :
-        BerlekampWelch.decoder (Δ₀(f, C₀)).toNat (2 ^ ℓ) ωs f_vals = some (↑P₀ : Polynomial L) := by
-      apply BerlekampWelch.decoder_eq_some
-      · have h_le :
-            2 * (Δ₀(f, C₀)).toNat ≤ domain_size - 2 ^ ℓ := by
-          rw [h_dist_eq_nat]
-          have h_close' := h_close
-          dsimp [PairUniqueDecodingClose, g₀] at h_close'
-          rw [codeDistance_eq 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-            (i := (0 : Fin r)) (h_i := Nat.zero_le ℓ)] at h_close'
-          rw [h_domain_size]
-          exact Nat.le_of_lt_succ h_close'
-        exact Nat.lt_succ_of_le h_le
-      · rw [h_domain_size]
-        exact Nat.pow_le_pow_right (by omega) (Nat.le_add_right ℓ 𝓡)
-      · exact Function.Injective.comp Subtype.val_injective (Equiv.injective domain_to_fin.symm)
-      · exact h_P₀_natDegree_lt
-      · have h_functions_eq :
-            (fun a => Polynomial.eval a (↑P₀ : Polynomial L)) ∘ ωs = g₀ ∘ domain_to_fin.symm := by
-          ext j
-          simp only [Function.comp_apply, ωs, g₀]
-          rfl
-        rw [h_functions_eq]
-        calc
-          hammingDist f_vals (g₀ ∘ domain_to_fin.symm)
-              ≤ hammingDist f g₀ := by
-                apply hammingDist_comp_le_of_injective f g₀ domain_to_fin.symm
-                exact Equiv.injective domain_to_fin.symm
-          _ = (Δ₀(f, C₀)).toNat := by
-                exact h_dist_eq_nat.symm
+        BerlekampWelch.decoder (Δ₀(f, C₀)).toNat (2 ^ ℓ) ωs f_vals = some (↑P₀ : Polynomial L) :=
+      decoder_eq_some_of_pairUniqueDecodingClose 𝔽q β f P₀ h_close
     have h_not_invalid :
         ¬((↑P₀ : Polynomial L).natDegree ≥ 2 ^ ℓ ∨
           ¬PairUniqueDecodingClose 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)

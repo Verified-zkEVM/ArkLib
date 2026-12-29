@@ -214,8 +214,8 @@ variable (oSpec pSpec) in
 /-- The state of a translated prover before round `i`: the remaining strategy on the suffix
 tree. -/
 def TranslState (Out : Type) (i : Fin (n + 1)) : Type :=
-  Σ' (m : ℕ) (h : i.1 + m = n),
-    Interactive.ProverStrategy oSpec (suffix pSpec i.1 m h) (fun _ => Out)
+  Σ' (m : ℕ) (h : i.val + m = n),
+    Interactive.ProverStrategy oSpec (suffix pSpec i.val m h) (fun _ => Out)
 
 /-- View the slot of round `j` at the node of direction `D`. -/
 def toSlot (j : Fin n) {A : Type} : (D : Direction) → pSpec.dir j = D →
@@ -226,8 +226,8 @@ def toSlot (j : Fin n) {A : Type} : (D : Direction) → pSpec.dir j = D →
   | _, rfl, x => x
 
 /-- The first slot of a remaining strategy, continuing in the translated state. -/
-def nextSlot {Out : Type} (j : Fin n) (m : ℕ) (h : j.1 + (m + 1) = n)
-    (q : Interactive.ProverStrategy oSpec (suffix pSpec j.1 (m + 1) h) (fun _ => Out)) :
+def nextSlot {Out : Type} (j : Fin n) (m : ℕ) (h : j.val + (m + 1) = n)
+    (q : Interactive.ProverStrategy oSpec (suffix pSpec j.val (m + 1) h) (fun _ => Out)) :
     OracleComp oSpec (Choice .focal (owner plainRoles (plainRound pSpec j))
       (Move plainRoles (plainRound pSpec j)) (fun _ => TranslState oSpec pSpec Out j.succ)) :=
   Choice.map .focal _ (fun _ next => ⟨m, by simp only [Fin.val_succ]; omega, next⟩) <$> q
@@ -255,8 +255,8 @@ variable {StmtIn StmtOut WitOut : Type}
 first slot of `q`. -/
 theorem roundSlot_translate
     (p : Interactive.ProverStrategy oSpec (protocol pSpec) (fun _ => StmtOut × WitOut))
-    (j : Fin n) (D : Direction) (hD : pSpec.dir j = D) (m : ℕ) (h : j.1 + (m + 1) = n)
-    (q : Interactive.ProverStrategy oSpec (suffix pSpec j.1 (m + 1) h)
+    (j : Fin n) (D : Direction) (hD : pSpec.dir j = D) (m : ℕ) (h : j.val + (m + 1) = n)
+    (q : Interactive.ProverStrategy oSpec (suffix pSpec j.val (m + 1) h)
       (fun _ => StmtOut × WitOut)) :
     roundSlot (translate (StmtIn := StmtIn) p) j D hD ⟨m + 1, h, q⟩ =
       toSlot j D hD (nextSlot j m h q) := by
@@ -944,10 +944,10 @@ theorem rbrSoundnessUsing_of_legacyWith (hacc : L.AcceptanceAgrees impl V acc) (
     (langOut : Set StmtOut) (ε : pSpec.ChallengeIdx → ℝ≥0)
     (S : V.StateFunction init impl langIn langOut) (hS : StateTerminalCertificate S)
     (h : ∀ stmtIn ∉ langIn, ∀ i : pSpec.ChallengeIdx,
-      ∀ tr : _root_.ProtocolSpec.Transcript i.1.castSucc
+      ∀ tr : _root_.ProtocolSpec.Transcript i.val.castSucc
       pSpec,
       Pr{let c ← $ᵗ (pSpec.Challenge i)}[
-        ¬ S i.1.castSucc stmtIn tr ∧ S i.1.succ stmtIn (tr.concat c)] ≤ ε i) :
+        ¬ S i.val.castSucc stmtIn tr ∧ S i.val.succ stmtIn (tr.concat c)] ≤ ε i) :
     Interactive.rbrSoundnessUsing L.l L.protocol
       langIn (acc langOut)
       (L.challengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))

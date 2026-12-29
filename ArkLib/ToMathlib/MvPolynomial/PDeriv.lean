@@ -110,7 +110,7 @@ theorem degreeOf_pderiv_le_sub_one (i : σ) (p : MvPolynomial σ R) :
   rw [degreeOf_le_iff]
   intro m hm
   have hle := monomial_le_degreeOf i (add_single_one_mem_support_of_mem_support_pderiv hm)
-  simp only [Finsupp.add_apply, Finsupp.single_eq_same] at hle
+  simp only [add_apply, Finsupp.single_eq_same] at hle
   omega
 
 /-- Partial differentiation in any variable does not increase the degree in any variable `j`,
@@ -121,7 +121,7 @@ theorem degreeOf_pderiv_le (i j : σ) (p : MvPolynomial σ R) :
   intro m hm
   refine le_trans ?_
     (monomial_le_degreeOf j (add_single_one_mem_support_of_mem_support_pderiv hm))
-  simp only [Finsupp.add_apply]
+  simp only [add_apply]
   omega
 
 /-- The coefficient of `m - single i 1` in `pderiv i p` is the coefficient of `m` in `p` times the

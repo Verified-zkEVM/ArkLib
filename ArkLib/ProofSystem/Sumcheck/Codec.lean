@@ -78,12 +78,14 @@ The design and the plan of later codecs and rules are in
 
 namespace Sumcheck
 
+universe u
+
 open Sumcheck.Impl.Representation (Message evaluate evaluate_ofFn evaluate_monomial)
 
 /-- **A node of a round rule**: a point `x` of `R`, where a polynomial takes its value `g(x)`, or
 `∞`, where a polynomial of degree at most `deg` takes its coefficient of `X ^ deg` (`evalNode`).
 The constructor is `infty`, since `inf` names the lattice operation in Mathlib. -/
-inductive Node (R : Type) where
+inductive Node (R : Type u) where
   /-- The point `x` of `R`. -/
   | pt (x : R)
   /-- The point at infinity. -/
@@ -92,7 +94,7 @@ inductive Node (R : Type) where
 
 section Semiring
 
-variable {R : Type} [CommSemiring R] {deg : ℕ}
+variable {R : Type u} [CommSemiring R] {deg : ℕ}
 
 /-- **The value of `g` at a node**: `g(x)` at the point `x`, and the coefficient of `X ^ deg` at
 `∞`. The value at `∞` depends on the degree bound `deg`, not only on the polynomial. -/
@@ -127,7 +129,7 @@ end Semiring
 
 /-- **A round rule with `m` terms**: the linear identity `∑ i, weight i * g(node i) = t` that the
 verifier checks on the round polynomial `g` against the claim `t` (`Rule.apply`). -/
-structure Rule (R : Type) (m : ℕ) where
+structure Rule (R : Type u) (m : ℕ) where
   /-- The node of each term. -/
   node : Fin m → Node R
   /-- The weight of each term. -/
@@ -135,7 +137,7 @@ structure Rule (R : Type) (m : ℕ) where
 
 namespace Rule
 
-variable {R : Type} [CommSemiring R] {deg m d : ℕ}
+variable {R : Type u} [CommSemiring R] {deg m d : ℕ}
 
 /-- **The left side of the rule's identity** at the polynomial `g`:
 `∑ i, weight i * g(node i)`. -/
@@ -213,7 +215,7 @@ end Rule
 
 namespace Rule
 
-variable {R : Type} [CommRing R] {deg : ℕ}
+variable {R : Type u} [CommRing R] {deg : ℕ}
 
 /-- **Gruen's rule at `α`**: the identity `(1 − α) g(0) + α g(1) = t`, with the nodes `0` and `1`
 and the weights `1 − α` and `α`. It is the rule of a round of the Gruen summand
@@ -248,9 +250,9 @@ the message `encode g` that the honest prover sends for the round polynomial `g`
 polynomial `decode ρ t msg` that the verifier reads from the message `msg`. The decoder may use
 the rule `ρ` that the verifier checks and the claim `t`. A compressed codec needs both to recover
 the coefficient it omits. -/
-structure Codec (R : Type) [CommSemiring R] (deg : ℕ) where
+structure Codec (R : Type u) [CommSemiring R] (deg : ℕ) where
   /-- The type of round messages. -/
-  Msg : Type
+  Msg : Type u
   /-- The honest message for the round polynomial. -/
   encode : Message R deg → Msg
   /-- The polynomial that the verifier reads from a message, given the rule and the claim. -/
@@ -260,7 +262,7 @@ namespace Codec
 
 section Semiring
 
-variable {R : Type} [CommSemiring R] {deg m : ℕ}
+variable {R : Type u} [CommSemiring R] {deg m : ℕ}
 
 /-- **The codec is lawful for the rule `ρ`**: it recovers every polynomial `g` from its honest
 message and its true claim `ρ.apply g`. This law suffices for perfect completeness of a round
@@ -303,7 +305,7 @@ end Semiring
 
 section OmitCoeff
 
-variable {R : Type} [CommRing R] [DecidableEq R] {deg m : ℕ}
+variable {R : Type u} [CommRing R] [DecidableEq R] {deg m : ℕ}
 
 /-- **The codec that omits the coefficient of `X ^ j`.** The prover sends the other `deg`
 coefficients, in order. The verifier recovers the omitted coefficient from the claim `t` and the

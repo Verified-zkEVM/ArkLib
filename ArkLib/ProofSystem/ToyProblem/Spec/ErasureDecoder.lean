@@ -54,7 +54,7 @@ uses Mathlib's explicit finite-sum linear equivalence, not `Classical.choose`.  
 noncomputable only because Mathlib's `Polynomial` semiring instance is noncomputable;
 the executable encoder and decoder below do not call it. -/
 noncomputable def rsPolynomial (k : ℕ) (m : Fin k → F) : Polynomial F :=
-  ((Polynomial.degreeLTEquiv F k).symm m).1
+  ((Polynomial.degreeLTEquiv F k).symm m).val
 
 omit [DecidableEq F] [BEq F] [LawfulBEq F] in
 @[simp]
@@ -65,7 +65,7 @@ theorem rsPolynomial_coeff (k : ℕ) (m : Fin k → F) (j : Fin k) :
 omit [DecidableEq F] [BEq F] [LawfulBEq F] in
 theorem rsPolynomial_degree_lt (k : ℕ) (m : Fin k → F) :
     (rsPolynomial k m).degree < k := by
-  exact Polynomial.mem_degreeLT.mp ((Polynomial.degreeLTEquiv F k).symm m).2
+  exact Polynomial.mem_degreeLT.mp ((Polynomial.degreeLTEquiv F k).symm m).property
 
 /-- Scalar Reed--Solomon evaluation encoder on an arbitrary finite injective domain. -/
 def rsEncoder (k : ℕ) (domain : ι ↪ F) : (Fin k → F) →ₗ[F] (ι → F) :=

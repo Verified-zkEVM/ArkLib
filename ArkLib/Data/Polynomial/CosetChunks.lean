@@ -123,7 +123,7 @@ omit hc hm in
 theorem point_injective {i : ℕ} (hi : i < c) :
     Function.Injective fun t : Fin m => point s w c i t := by
   intro a b h
-  have := hw.pow_inj (point_lt hi a.2) (point_lt hi b.2)
+  have := hw.pow_inj (point_lt hi a.isLt) (point_lt hi b.isLt)
     (mul_left_cancel₀ hs h)
   exact Fin.ext (Nat.eq_of_mul_eq_mul_left (Nat.zero_lt_of_lt hi) (by omega))
 

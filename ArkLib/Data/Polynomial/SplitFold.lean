@@ -51,24 +51,24 @@ def splitNth (f : 𝔽[X]) (n : ℕ) (i : Fin n) : 𝔽[X] :=
   if hn : n = 0 then f else -- unreachable: `Fin 0` is uninhabited
   AddMonoidAlgebra.ofCoeff
     ⟨
-      Finset.filterMap (fun x ↦ if x % n = i.1 then .some (x / n) else .none)
+      Finset.filterMap (fun x ↦ if x % n = i.val then .some (x / n) else .none)
       f.support
       (fun a a' b ↦ by
         have := Nat.div_add_mod' a n
         have := Nat.div_add_mod' a' n
         aesop),
-      fun e ↦ f.coeff (e * n + i.1),
+      fun e ↦ f.coeff (e * n + i.val),
       fun a ↦ by
         simp only [Finset.mem_filterMap, mem_support_iff, ne_eq, Option.ite_none_right_eq_some,
           Option.some.injEq]
         constructor
         · rintro ⟨a', g⟩
-          have : a' = a * n + i.1 := by
+          have : a' = a * n + i.val := by
             have := Nat.div_add_mod' a' n
             aesop
           aesop
         · intros h
-          exists (a * n + i.1)
+          exists (a * n + i.val)
           have {a b : ℕ} : (a * n + b) / n = a + (b / n) := by
             have := Nat.zero_lt_of_ne_zero hn
             have := Nat.mod_lt b this
@@ -80,13 +80,13 @@ def splitNth (f : 𝔽[X]) (n : ℕ) (i : Fin n) : 𝔽[X] :=
 private noncomputable def splitNthNoncomputable (f : 𝔽[X]) (n : ℕ) (i : Fin n) : 𝔽[X] :=
   if n = 0 then f else
   ∑ k ∈ f.support,
-    if k % n = i.1 then Polynomial.C (f.coeff k) * Polynomial.X ^ (k / n) else 0
+    if k % n = i.val then Polynomial.C (f.coeff k) * Polynomial.X ^ (k / n) else 0
 
 @[simp]
 private lemma splitNthNoncomputable_of_neZero {f : 𝔽[X]} {n : ℕ} [inst : NeZero n] {i : Fin n} :
   splitNthNoncomputable f n i =
     ∑ k ∈ f.support,
-      if k % n = i.1 then Polynomial.C (f.coeff k) * Polynomial.X ^ (k / n) else 0 := by
+      if k % n = i.val then Polynomial.C (f.coeff k) * Polynomial.X ^ (k / n) else 0 := by
   have := inst.out
   aesop (add simp splitNthNoncomputable)
 
@@ -94,33 +94,33 @@ private lemma splitNthNoncomputable_of_neZero {f : 𝔽[X]} {n : ℕ} [inst : Ne
   is the coefficient of `f` at position `e * n + i`. -/
 @[simp]
 lemma splitNth_coeff {n : ℕ} {f : 𝔽[X]} (i : Fin n) (m : ℕ) :
-    (splitNth f n i).coeff m = f.coeff (m * n + i.1) := by
+    (splitNth f n i).coeff m = f.coeff (m * n + i.val) := by
   aesop
     (add unsafe [cases Fin])
     (add simp splitNth)
 
 @[simp]
 private lemma splitNthNoncomputable_coeff {n : ℕ} {f : 𝔽[X]} (i : Fin n) (m : ℕ) :
-    (splitNthNoncomputable f n i).coeff m = f.coeff (m * n + i.1) := by
+    (splitNthNoncomputable f n i).coeff m = f.coeff (m * n + i.val) := by
   by_cases! hn : n ≠ 0
   · simp only [splitNthNoncomputable, hn, ↓reduceIte, finsetSum_coeff]
-    have hi : i.1 < n := i.2
-    have hdiv : (m * n + i.1) / n = m := by
+    have hi : i.val < n := i.isLt
+    have hdiv : (m * n + i.val) / n = m := by
       rw [mul_comm, Nat.mul_add_div (Nat.pos_of_ne_zero hn), Nat.div_eq_of_lt hi, Nat.add_zero]
-    have hmod : (m * n + i.1) % n = i.1 := by
+    have hmod : (m * n + i.val) % n = i.val := by
       rw [mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt hi]
     have key : ∀ k ∈ f.support,
-        (if k % n = i.1 then Polynomial.C (f.coeff k) * Polynomial.X ^ (k / n) else 0).coeff m
-          = if k = m * n + i.1 then f.coeff k else 0 := by
+        (if k % n = i.val then Polynomial.C (f.coeff k) * Polynomial.X ^ (k / n) else 0).coeff m
+          = if k = m * n + i.val then f.coeff k else 0 := by
       intro k hk
       have hdm : n * (k / n) + k % n = k := Nat.div_add_mod k n
-      by_cases h : k % n = i.1
+      by_cases h : k % n = i.val
       · simp only [h, ite_true]
         rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
         by_cases hm : m = k / n <;> grind
       · aesop
     rw [Finset.sum_congr rfl key]
-    by_cases hmem : m * n + i.1 ∈ f.support <;>
+    by_cases hmem : m * n + i.val ∈ f.support <;>
       aesop (add simp [Finset.sum_eq_single,
                        Finset.sum_eq_zero,
                        Polynomial.mem_support_iff])
@@ -136,7 +136,7 @@ private lemma splitNth_eq_splitNthNoncomputable {n : ℕ} {f : 𝔽[X]} :
 lemma eq_sum_splitNth (n : ℕ) [inst : NeZero n] (f : 𝔽[X]) :
     f =
       ∑ i : Fin n,
-        (Polynomial.X ^ i.1) *
+        (Polynomial.X ^ i.val) *
           Polynomial.eval₂ Polynomial.C (Polynomial.X ^ n) (splitNth f n i) := by
   rw [splitNth_eq_splitNthNoncomputable]
   have hn : 0 < n := Nat.pos_of_ne_zero inst.out
@@ -145,12 +145,12 @@ lemma eq_sum_splitNth (n : ℕ) [inst : NeZero n] (f : 𝔽[X]) :
   rw [Finset.sum_comm]
   apply Finset.sum_congr rfl
   intro k hk
-  have hstep : ∀ i : Fin n, X ^ i.1 * eval₂ C (X ^ n)
-      (if k % n = i.1 then C (f.coeff k) * X ^ (k / n) else 0)
-      = if k % n = i.1 then C (f.coeff k) * X ^ k else (0 : 𝔽[X]) := fun i ↦ by
+  have hstep : ∀ i : Fin n, X ^ i.val * eval₂ C (X ^ n)
+      (if k % n = i.val then C (f.coeff k) * X ^ (k / n) else 0)
+      = if k % n = i.val then C (f.coeff k) * X ^ k else (0 : 𝔽[X]) := fun i ↦ by
     have := Nat.div_add_mod k n
-    have : X ^ i.1 * (C (f.coeff k) * X ^ (n * (k / n))) =
-      C (f.coeff k) * X ^ (i.1 + n * (k / n)) := by ring
+    have : X ^ i.val * (C (f.coeff k) * X ^ (n * (k / n))) =
+      C (f.coeff k) * X ^ (i.val + n * (k / n)) := by ring
     aesop
       (add simp [eval₂_mul, eval₂_C, eval₂_X_pow])
       (add unsafe (by rw [← pow_mul]))

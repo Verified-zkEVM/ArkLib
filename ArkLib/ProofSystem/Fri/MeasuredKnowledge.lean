@@ -85,8 +85,12 @@ to the final polynomial and to its length is not charged in `ExtractionCost.lean
   (`KnowledgeStateFunction.weakenInput`), which is the same relation.
 * **End to end.** `MeasuredKnowledgeSoundness.lean` proves straight-line knowledge soundness of
   `fri` with the extractor of this state function and this budget
-  (`fri_nonAdaptiveKnowledgeSoundnessWithResources`). A state-restoration knowledge theorem with
-  them is intended, not existing. The Choreo state-restoration theorem has no measured form yet.
+  (`fri_nonAdaptiveKnowledgeSoundnessWithResources`). The measured state-restoration and
+  Fiat–Shamir transfer for oracle verifiers is
+  `Choreo.toPlain_srKnowledgeSoundnessWithResources` and
+  `Choreo.toPlain_fiatShamir_knowledgeSoundnessWithResources`
+  (`ArkLib.Interactive.Choreo.MeasuredFiatShamir`). WHIR instantiates it
+  (`Whir.whir_srKnowledgeSoundnessWithResources`). FRI does not instantiate it yet.
 
 ## References
 

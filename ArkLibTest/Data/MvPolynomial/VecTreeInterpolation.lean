@@ -42,7 +42,7 @@ def tree : VecTree (fun _ : Fin 2 => ZMod 5) k where
 theorem k_pos : ∀ i, 0 < k i := fun i => by fin_cases i <;> decide
 
 theorem lt_five (r : Fin 2) (a : Fin (k r)) : (a : ℕ) < 5 :=
-  lt_of_lt_of_le a.2 (by fin_cases r <;> decide)
+  lt_of_lt_of_le a.isLt (by fin_cases r <;> decide)
 
 theorem tree_isStructured : tree.IsStructured fun _ ch => Function.Injective ch := by
   intro p r a b hab
@@ -99,8 +99,8 @@ example :
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro q r a b hab
     obtain rfl : r = 0 := Subsingleton.elim _ _
-    have ha : (a : ℕ) < 5 := by have := a.2; simp at this; omega
-    have hb : (b : ℕ) < 5 := by have := b.2; simp at this; omega
+    have ha : (a : ℕ) < 5 := by have := a.isLt; simp at this; omega
+    have hb : (b : ℕ) < 5 := by have := b.isLt; simp at this; omega
     exact Fin.ext (natCast_inj ha hb (by simpa [VecTree.siblings, t] using hab))
   · calc p.degreeOf 0 ≤ (X 0 : MvPolynomial (Fin 1) (ZMod 5)).degreeOf 0 +
           (X 0 + C 4 : MvPolynomial (Fin 1) (ZMod 5)).degreeOf 0 := degreeOf_mul_le _ _ _
@@ -112,7 +112,7 @@ example :
       _ = 2 := by norm_num
   · intro path
     have : ((path 0 : ℕ) : ZMod 5) = 0 ∨ ((path 0 : ℕ) : ZMod 5) = 1 := by
-      have h := (path 0).2
+      have h := (path 0).isLt
       simp only [Matrix.cons_val_fin_one] at h
       interval_cases hx : (path 0 : ℕ) <;> simp
     rcases this with h | h

@@ -908,7 +908,7 @@ theorem oracleVerifier_rbrKnowledgeSoundnessWith_rbrExtractor
       (rbrWitMid (F := F) k)
       (rbrExtractor k s t hdvd domain)
       (rbrKnowledgeStateFunction k s t hdvd domain δ init impl)
-      (fun i ↦ if i.1 = 0 then certifiedGammaError k s domain δ
+      (fun i ↦ if i.val = 0 then certifiedGammaError k s domain δ
         else (1 - δ) ^ t) := by
   classical
   unfold Verifier.rbrKnowledgeSoundnessWith
@@ -954,7 +954,7 @@ theorem oracleVerifier_rbrKnowledgeSoundness
       init impl (Spec.outputRelationFor k (encoder k s hdvd domain) δ)
       (Set.univ : Set ((Spec.OutputStatement ×
         ∀ i, Spec.OutputOracleStatement i) × Spec.OutputWitness))
-      (fun i ↦ if i.1 = 0 then certifiedGammaError k s domain δ
+      (fun i ↦ if i.val = 0 then certifiedGammaError k s domain δ
         else (1 - δ) ^ t) := by
   classical
   rw [Verifier.rbrKnowledgeSoundness_iff_exists_with]
