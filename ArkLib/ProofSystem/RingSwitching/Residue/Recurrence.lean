@@ -38,14 +38,14 @@ local notation "Φ" => powTwoCyclotomic (R := R) α
 
 /-- The unshifted weight evaluates the representative of `A` at `a`. -/
 theorem kernel_zero (A : Rq Φ) :
-    kernel φ a A 0 = evalAt φ a A.1.toPoly := by
+    kernel φ a A 0 = evalAt φ a A.val.toPoly := by
   have h : Xpow Φ 0 = 1 := by simpa using Xpow_mul Φ 1 0
   rw [kernel, Fin.val_zero, h, mul_one]
 
 /-- The next shift wraps exactly the coefficient at index `2 ^ α - 1 - j`. -/
 theorem kernel_succ (A : Rq Φ) {j : ℕ} (hj : j + 1 < 2 ^ α) :
     kernel φ a A ⟨j + 1, hj⟩ = a * kernel φ a A ⟨j, by omega⟩ -
-      (a ^ (2 ^ α) + 1) * φ (A.1.coeff (2 ^ α - 1 - j)) := by
+      (a ^ (2 ^ α) + 1) * φ (A.val.coeff (2 ^ α - 1 - j)) := by
   symm
   rw [sub_eq_iff_comm, kernel, kernel, mul_comm A, mul_comm A, evalAt_mul, evalAt_mul,
     Finset.mul_sum, ← Finset.sum_sub_distrib]
@@ -68,8 +68,8 @@ theorem kernel_succ (A : Rq Φ) {j : ℕ} (hj : j + 1 < 2 ^ α) :
 def kernelTable (A : Rq Φ) : List F :=
   let d := 2 ^ α
   let factor := a ^ d + 1
-  let coeffs := List.ofFn fun j : Fin (d - 1) => φ (A.1.coeff (d - 1 - j.val))
-  coeffs.scanl (fun k c => a * k - factor * c) (A.1.eval₂Horner φ a)
+  let coeffs := List.ofFn fun j : Fin (d - 1) => φ (A.val.coeff (d - 1 - j.val))
+  coeffs.scanl (fun k c => a * k - factor * c) (A.val.eval₂Horner φ a)
 
 omit [DecidableEq R] in
 /-- There is one weight for every coefficient of a reduced witness. -/
@@ -103,8 +103,8 @@ theorem kernelTable_eq_ofFn (A : Rq Φ) :
 omit [DecidableEq R] in
 /-- The dot product of the witness coefficients and the table evaluates the reduced product. -/
 theorem evalAt_mul_eq_sum_zipWith_kernelTable (A W : Rq Φ) :
-    evalAt φ a (A * W).1.toPoly =
-      (List.zipWith (· * ·) (List.ofFn fun j : Fin (2 ^ α) => φ (W.1.coeff j))
+    evalAt φ a (A * W).val.toPoly =
+      (List.zipWith (· * ·) (List.ofFn fun j : Fin (2 ^ α) => φ (W.val.coeff j))
         (kernelTable φ a A)).sum := by
   classical
   rw [evalAt_mul, ← List.sum_ofFn, kernelTable_eq_ofFn]

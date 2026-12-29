@@ -45,7 +45,7 @@ private def rows : ∀ i, Rq (powTwoCyclotomic (R := ZMod 17) (α i))
       decide⟩
 
 private theorem eval_cubic (a : ZMod 17) :
-    evalAt (RingHom.id _) a (rows true).1.toPoly = a ^ 3 + a := by
+    evalAt (RingHom.id _) a (rows true).val.toPoly = a ^ 3 + a := by
   simp [rows, toPoly_add, toPoly_pow, X_toPoly, evalAt_apply]
 
 private theorem rejects_one : ¬ Vanishes (RingHom.id _) rows 1 := by
@@ -153,7 +153,7 @@ private def testRows (a : K) (j : Fin 1 → Fin 2) : K :=
 example :
     Pr{let y ← batch testRows}[y = 0] ≤ (4 : ℝ≥0∞) / 17 ∧ (4 : ℝ≥0∞) / 17 < 1 := by
   have hvalue (a : K) :
-      evalAt (RingHom.id K) a multiplier.1.toPoly = a ^ 3 - a := by
+      evalAt (RingHom.id K) a multiplier.val.toPoly = a ^ 3 - a := by
     rw [multiplier, Rq.sub_val, CompPoly.CPolynomial.toPoly_sub, map_sub,
       evalAt_Xpow (α := 2) _ _ (by decide), evalAt_Xpow (α := 2) _ _ (by decide)]
     simp

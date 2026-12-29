@@ -52,7 +52,7 @@ variable {R F ι : Type*} [Field R] [BEq R] [LawfulBEq R] [Field F] {α : ι →
 
 /-- All reduced residuals vanish at the same challenge `a` after mapping coefficients by `φ`. -/
 def Vanishes (φ : R →+* F) (z : ∀ i, Rq (powTwoCyclotomic (R := R) (α i))) (a : F) : Prop :=
-  ∀ i, evalAt φ a (z i).1.toPoly = 0
+  ∀ i, evalAt φ a (z i).val.toPoly = 0
 
 variable {φ : R →+* F} {z : ∀ i, Rq (powTwoCyclotomic (R := R) (α i))} {S : Finset F}
 
@@ -170,7 +170,7 @@ theorem pr_batch_eq_zero_le_of_mixed {R ι : Type*} [Field R] [BEq R] [LawfulBEq
     {α : ι → ℕ} {D : ℕ} (φ : R →+* F) (z : ∀ i, Rq (powTwoCyclotomic (R := R) (α i)))
     (hd : ∀ i, 2 ^ α i ≤ D) (hz : ∃ i, z i ≠ 0)
     (table : F → (Fin s → Fin 2) → F) (slot : ι → Fin s → Fin 2)
-    (hslot : ∀ a i, table a (slot i) = evalAt φ a (z i).1.toPoly) :
+    (hslot : ∀ a i, table a (slot i) = evalAt φ a (z i).val.toPoly) :
     Pr{let y ← batch table}[y = 0] ≤ ((D - 1 + s : ℕ) : ℝ≥0∞) / Fintype.card F := by
   refine pr_batch_eq_zero_le_of_card fun S hS ↦ card_le (φ := φ) hd hz ?_
   intro a ha i
@@ -185,8 +185,8 @@ theorem pr_batch_eq_zero_le {R : Type*} [Field R] [BEq R] [LawfulBEq R] [Decidab
     (Y : Rq (powTwoCyclotomic (R := R) α)) (hne : ∑ o, A o * W o ≠ Y)
     (table : F → (Fin s → Fin 2) → F) (i : Fin s → Fin 2)
     (hi : ∀ a, table a i =
-      (∑ o, ∑ j : Fin (2 ^ α), kernel φ a (A o) j * φ ((W o).1.coeff j)) -
-        evalAt φ a Y.1.toPoly) :
+      (∑ o, ∑ j : Fin (2 ^ α), kernel φ a (A o) j * φ ((W o).val.coeff j)) -
+        evalAt φ a Y.val.toPoly) :
     Pr{let y ← batch table}[y = 0] ≤ ((2 ^ α - 1 + s : ℕ) : ℝ≥0∞) / Fintype.card F := by
   apply pr_batch_eq_zero_le_of_card
   intro S hS

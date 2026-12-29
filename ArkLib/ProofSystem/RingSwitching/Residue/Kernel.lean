@@ -59,18 +59,18 @@ local notation "Φ" => powTwoCyclotomic (R := R) α
 /-- The weight of coefficient `j` evaluates the reduced shift of `A` through the
 noncomputable polynomial view `toPoly`. -/
 noncomputable def kernel (A : Rq Φ) (j : Fin (2 ^ α)) : F :=
-  evalAt φ a (A * Xpow Φ j).1.toPoly
+  evalAt φ a (A * Xpow Φ j).val.toPoly
 
 private noncomputable def representative : Rq Φ →+ Polynomial R where
-  toFun x := x.1.toPoly
+  toFun x := x.val.toPoly
   map_zero' := by rw [Rq.zero_val, CPolynomial.toPoly_zero]
   map_add' x y := by rw [Rq.add_val, CPolynomial.toPoly_add]
 
 private theorem expansion (W : Rq Φ) :
-    W = ∑ j : Fin (2 ^ α), Rq.constRq Φ (W.1.coeff j) * Xpow Φ j := by
+    W = ∑ j : Fin (2 ^ α), Rq.constRq Φ (W.val.coeff j) * Xpow Φ j := by
   apply (Rq.powTwoCoeffEquiv α).injective
   funext k
-  change W.1.coeff k = Rq.coeffHom Φ k (∑ j : Fin (2 ^ α), _)
+  change W.val.coeff k = Rq.coeffHom Φ k (∑ j : Fin (2 ^ α), _)
   have hd : 0 < (Φ).φ.natDegree := by rw [powTwoCyclotomic_natDegree]; positivity
   rw [map_sum]
   rw [Finset.sum_eq_single k]
@@ -83,9 +83,9 @@ private theorem expansion (W : Rq Φ) :
 
 omit [DecidableEq R] in
 private theorem evalAt_const_mul (c : R) (x : Rq Φ) :
-    evalAt φ a (Rq.constRq Φ c * x).1.toPoly = φ c * evalAt φ a x.1.toPoly := by
+    evalAt φ a (Rq.constRq Φ c * x).val.toPoly = φ c * evalAt φ a x.val.toPoly := by
   have hd : 0 < (Φ).φ.natDegree := by rw [powTwoCyclotomic_natDegree]; positivity
-  have h : (Rq.constRq Φ c * x).1.toPoly = Polynomial.C c * x.1.toPoly := by
+  have h : (Rq.constRq Φ c * x).val.toPoly = Polynomial.C c * x.val.toPoly := by
     ext k
     rw [Polynomial.coeff_C_mul, ← CPolynomial.coeff_toPoly, ← CPolynomial.coeff_toPoly,
       Rq.constRq_mul_coeff _ hd]
@@ -94,7 +94,7 @@ private theorem evalAt_const_mul (c : R) (x : Rq Φ) :
 
 /-- Each coefficient of `W` contributes its value times the corresponding residue kernel. -/
 theorem evalAt_mul (A W : Rq Φ) :
-    evalAt φ a (A * W).1.toPoly = ∑ j : Fin (2 ^ α), φ (W.1.coeff j) * kernel φ a A j := by
+    evalAt φ a (A * W).val.toPoly = ∑ j : Fin (2 ^ α), φ (W.val.coeff j) * kernel φ a A j := by
   change evalAt φ a (representative (A * W)) = _
   conv_lhs => rw [expansion W, Finset.mul_sum, map_sum, map_sum]
   refine Finset.sum_congr rfl fun j _ => ?_
@@ -104,9 +104,9 @@ theorem evalAt_mul (A W : Rq Φ) :
 /-- Summing the kernel checks over occurrences and subtracting the target evaluation gives
 the evaluation of the ring residual. -/
 theorem evalAt_sum_mul_sub {ι : Type*} [Fintype ι] (A W : ι → Rq Φ) (Y : Rq Φ) :
-    evalAt φ a ((∑ c, A c * W c) - Y).1.toPoly =
-      (∑ c, ∑ j : Fin (2 ^ α), kernel φ a (A c) j * φ ((W c).1.coeff j)) -
-        evalAt φ a Y.1.toPoly := by
+    evalAt φ a ((∑ c, A c * W c) - Y).val.toPoly =
+      (∑ c, ∑ j : Fin (2 ^ α), kernel φ a (A c) j * φ ((W c).val.coeff j)) -
+        evalAt φ a Y.val.toPoly := by
   change evalAt φ a (representative ((∑ c, A c * W c) - Y)) = _
   rw [map_sub, map_sub, map_sum, map_sum]
   congr 1
@@ -115,8 +115,8 @@ theorem evalAt_sum_mul_sub {ι : Type*} [Fintype ι] (A W : ι → Rq Φ) (Y : R
 
 /-- Evaluating a monomial below the modulus degree gives the ordinary power. -/
 theorem evalAt_Xpow {i : ℕ} (hi : i < 2 ^ α) :
-    evalAt φ a (Xpow Φ i).1.toPoly = a ^ i := by
-  have h : (Xpow Φ i).1.toPoly = Polynomial.X ^ i := by
+    evalAt φ a (Xpow Φ i).val.toPoly = a ^ i := by
+  have h : (Xpow Φ i).val.toPoly = Polynomial.X ^ i := by
     ext k
     rw [← CPolynomial.coeff_toPoly, Xpow_coeff_of_lt α hi, Polynomial.coeff_X_pow]
   rw [h, evalAt_apply]
@@ -141,9 +141,9 @@ theorem kernel_Xpow (s j : Fin (2 ^ α)) :
 theorem kernel_eq_sum_sub_sum (A : Rq Φ) (j : Fin (2 ^ α)) :
     kernel φ a A j =
       (∑ s : Fin (2 ^ α) with s.val + j.val < 2 ^ α,
-        φ (A.1.coeff s) * a ^ (s.val + j.val)) -
+        φ (A.val.coeff s) * a ^ (s.val + j.val)) -
       ∑ s : Fin (2 ^ α) with 2 ^ α ≤ s.val + j.val,
-        φ (A.1.coeff s) * a ^ (s.val + j.val - 2 ^ α) := by
+        φ (A.val.coeff s) * a ^ (s.val + j.val - 2 ^ α) := by
   rw [kernel, mul_comm, evalAt_mul, Finset.sum_filter, Finset.sum_filter, ← Finset.sum_sub_distrib]
   refine Finset.sum_congr rfl fun s _ => ?_
   rw [show kernel φ a (Xpow Φ j) s = kernel φ a (Xpow Φ s) j by

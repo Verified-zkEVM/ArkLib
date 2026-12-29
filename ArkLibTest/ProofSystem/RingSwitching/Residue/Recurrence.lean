@@ -35,9 +35,9 @@ private def multiplier : Rq Φ := Rq.mk Φ (CPolynomial.ofArray #[1, 3, 5, 7])
 #guard_msgs in
 #eval
   let W := Rq.mk Φ (CPolynomial.ofArray #[1, 2, 3, 4])
-  let coeffs := List.ofFn fun j : Fin (2 ^ 2) => W.1.coeff j
+  let coeffs := List.ofFn fun j : Fin (2 ^ 2) => W.val.coeff j
   let weights := kernelTable (RingHom.id K) 3 multiplier
-  ((List.zipWith (· * ·) coeffs weights).sum, (multiplier * W).1.evalHorner 3)
+  ((List.zipWith (· * ·) coeffs weights).sum, (multiplier * W).val.evalHorner 3)
 
 /-- info: [10, 16, 14, 8] -/
 #guard_msgs in
