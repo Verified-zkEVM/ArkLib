@@ -140,7 +140,10 @@ def Balanced (b : Base) (w : E) : Prop :=
 theorem Balanced.map_iff {R S : Type} [CommRing R] [CommRing S] (b : Base)
     (φ : R →+* S) (hφ : Function.Injective φ) (x : R) :
     Balanced b (φ x) ↔ Balanced b x := by
-  simp only [Balanced, ← hφ.eq_iff, map_natCast, map_neg, map_add, map_one]
+  unfold Balanced
+  refine exists_congr fun j ↦ and_congr_right fun _ ↦ or_congr ?_ ?_
+  · rw [← map_natCast φ j, hφ.eq_iff]
+  · rw [← map_natCast φ j, ← map_one φ, ← map_add φ, ← map_neg φ, hφ.eq_iff]
 
 variable {n : ℕ}
 
