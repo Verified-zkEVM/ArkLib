@@ -112,7 +112,7 @@ lemma not_zero_mem :
 @[simp]
 lemma ne_zero_dep [Fintype ι] [DecidableEq F] (x : ω) :
     x.val ≠ 0 := fun contra ↦ by
-  have := x.2
+  have := x.property
   simp_all
 
 /-- The finset of elements of a coset FFT domain is inhabited.

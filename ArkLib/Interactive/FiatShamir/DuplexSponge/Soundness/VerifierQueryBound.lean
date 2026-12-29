@@ -49,15 +49,13 @@ variable {ι κ α : Type} {spec : OracleSpec ι} {superSpec : OracleSpec κ}
 
 /-- Mapping the output preserves a total query bound. -/
 private theorem isTotalQueryBound_map {β : Type} {oa : OracleComp spec α} {n : Nat} (f : α → β)
-    (h : IsTotalQueryBound oa n) : IsTotalQueryBound (f <$> oa) n := by
-  rw [map_eq_bind_pure_comp]
-  exact isTotalQueryBound_bind (n₂ := 0) h fun _ => trivial
+    (h : IsTotalQueryBound oa n) : IsTotalQueryBound (f <$> oa) n :=
+  (isTotalQueryBound_map_iff _ _ _).mpr h
 
 /-- A single query makes one query. -/
 theorem isTotalQueryBound_liftM_query (t : spec.Domain) :
     IsTotalQueryBound (liftM (spec.query t) : OracleComp spec _) 1 := by
-  rw [← _root_.bind_pure (liftM (spec.query t) : OracleComp spec _)]
-  exact isTotalQueryBound_query_bind_iff.mpr ⟨Nat.one_pos, fun _ => trivial⟩
+  simp
 
 /-- Lifting along a query-level inclusion preserves a total query bound. -/
 theorem isTotalQueryBound_liftComp [MonadLiftT (OracleQuery spec) (OracleQuery superSpec)]
@@ -96,20 +94,20 @@ private theorem completeSponge_isTotalQueryBound : {schedule : StaticProtocol} �
     (sponge : CanonicalDuplexSponge U) →
     IsTotalQueryBound (completeSponge schedule.toProtocol (StaticCodec.toCodec schedule sc) path
       sponge) (sc.permutationQueryCount)
-  | _, .done, _, _ => trivial
+  | _, .done, _, _ => isTotalQueryBound_pure _ _
   | _, .message size encode _ _ _ next, ⟨message, path⟩, sponge => by
     simp only [StaticCodec.permutationQueryCount]
     refine isTotalQueryBound_bind ((DuplexSponge.absorb_isTotalQueryBound_blocks sponge _).mono
       (le_of_eq (by rw [Vector.length_toList]; rfl))) fun next' => ?_
     rw [← Nat.add_zero (next.permutationQueryCount)]
     exact isTotalQueryBound_bind (completeSponge_isTotalQueryBound next path next') fun _ =>
-      (trivial : IsTotalQueryBound (pure _) 0)
+      isTotalQueryBound_pure _ _
   | _, .challenge size decode _ next, ⟨⟨⟩, path⟩, sponge => by
     simp only [StaticCodec.permutationQueryCount]
     refine isTotalQueryBound_bind (DuplexSponge.squeeze_isTotalQueryBound_blocks _ _) fun z => ?_
     rw [← Nat.add_zero (next.permutationQueryCount)]
     exact isTotalQueryBound_bind (completeSponge_isTotalQueryBound next path z.2) fun _ =>
-      (trivial : IsTotalQueryBound (pure _) 0)
+      isTotalQueryBound_pure _ _
 
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : ProtocolSpec}
   {StmtOut : Type}
@@ -118,7 +116,7 @@ variable {ι StmtIn : Type} {ambient : OracleSpec ι} {δ : Nat} {protocol : Pro
 private theorem start_isTotalQueryBound {α : Type} (a : α) :
     IsTotalQueryBound (DuplexSponge.start (U := U) (C := CanonicalSpongeState U) a) 1 := by
   unfold DuplexSponge.start
-  exact isTotalQueryBound_query_bind_iff.mpr ⟨Nat.one_pos, fun _ => trivial⟩
+  exact isTotalQueryBound_query_bind_iff.mpr ⟨Nat.one_pos, fun _ => isTotalQueryBound_pure _ _⟩
 
 /-- The DSFS transcript completion makes at most `verifierQueryCount` sponge queries. -/
 theorem completeFromStart_isTotalQueryBound (schedule : StaticProtocol)

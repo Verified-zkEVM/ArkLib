@@ -81,13 +81,13 @@ private theorem simulatedCore_swap {δ : Nat}
       let sponge0 ← simulateQ (hashImpl hash) (DuplexSponge.start stmt)
       let sponge ← simulateQ (fixedForward p) (sponge0.absorb salt.toList)
       let some view ← viewSimulator stmt | return none
-      let some program ← compileFixed p protocol codec sampler view.2.1.1 sponge | return none
+      let some program ← compileFixed p protocol codec sampler view.2.1.val sponge | return none
       pure (some ((salt, view.1), program))) := by
   let finish (salt : Vector U δ) (sponge : CanonicalDuplexSponge U)
       (view : Option (HonestVerifierView ambient protocol)) :
       ProbComp (Option (Proof U δ protocol × PermutationProgram U)) := do
     let some view := view | return none
-    let some program ← compileFixed p protocol codec sampler view.2.1.1 sponge | return none
+    let some program ← compileFixed p protocol codec sampler view.2.1.val sponge | return none
     pure (some ((salt, view.1), program))
   refine EvalDistEq.trans (my := (viewSimulator stmt >>= fun view => do
     let salt ← uniformSalt (U := U) δ
@@ -127,7 +127,7 @@ private theorem leadingSponge_tv_le (ambImpl : QueryImpl ambient ProbComp)
             (R.prover stmt wit) sponge
           pure (some ((salt, r.1), r.2) : Option (Proof U δ protocol × PermutationProgram U)))
       (do let some view ← viewSimulator stmt | return none
-          let some program ← compileFixed p protocol codec sampler view.2.1.1 sponge | return none
+          let some program ← compileFixed p protocol codec sampler view.2.1.val sponge | return none
           pure (some ((salt, view.1), program))) ≤
       discreteTVDist (some <$> R.honestVerifierView (StatefulOracle.ofStateless ambImpl) stmt wit)
         (viewSimulator stmt) + bias.total := by
@@ -157,7 +157,7 @@ private theorem leadingSponge_tv_le (ambImpl : QueryImpl ambient ProbComp)
         ProbComp (Option (Proof U δ protocol × PermutationProgram U)) :=
       match view with
       | none => pure none
-      | some v => kernel v.2.1.1
+      | some v => kernel v.2.1.val
     have hleft : (simulatedSponge impl p protocol codec sampler (R.prover stmt wit) draw
         sponge >>= wrap) =ᵈ
         ((some <$> R.honestVerifierView (StatefulOracle.ofStateless ambImpl) stmt wit) >>=
@@ -182,7 +182,8 @@ private theorem leadingSponge_tv_le (ambImpl : QueryImpl ambient ProbComp)
         using hproj.symm
     have hright :
         (do let some view ← viewSimulator stmt | return none
-            let some program ← compileFixed p protocol codec sampler view.2.1.1 sponge | return none
+            let some program ← compileFixed p protocol codec sampler view.2.1.val sponge
+              | return none
             pure (some ((salt, view.1), program))) = viewSimulator stmt >>= finish := by
       apply bind_congr
       intro view

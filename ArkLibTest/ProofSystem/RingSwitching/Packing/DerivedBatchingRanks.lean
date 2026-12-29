@@ -61,9 +61,9 @@ theorem source_nonconstant (a : data.P) : source.val ≠ C a := by
   intro h
   have hlinear : (data.unpack source 0).val.coeff (Finsupp.single 0 1) = 1 := by
     rw [show data.unpack source = components from data.unpack_packedMLE components]
-    simp [components, affine_coeff, zero_ne_single]
+    simp [components, affine_coeff]
   rw [data.unpack_coeff, h] at hlinear
-  simp [coeff_C, zero_ne_single] at hlinear
+  simp [coeff_C] at hlinear
 
 theorem honest : ((claims, r), data.unpack source) ∈ data.openingClaimRel 1 := by
   rw [show data.unpack source = components from data.unpack_packedMLE components]

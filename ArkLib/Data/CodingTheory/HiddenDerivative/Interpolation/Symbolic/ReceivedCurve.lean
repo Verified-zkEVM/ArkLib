@@ -83,7 +83,7 @@ theorem exists_primitive_interpolant_of_rank_le (m ℓ ν : ℕ) (centers : ι �
   have hrankM : (M.map φ).rank ≤ s :=
     (rank_map_supportedLocalConstraintMatrix φ m _ _ _).le.trans hrank
   have hdeg : ∀ i j, (M i j).natDegree ≤ ℓ * ν := fun i j =>
-    (natDegree_localConstraintMatrix_le m ℓ centers received hreceived columns i.1 j).trans
+    (natDegree_localConstraintMatrix_le m ℓ centers received hreceived columns i.val j).trans
       (Nat.mul_le_mul_left ℓ (hy₀ j))
   obtain ⟨v, hv, hMv, hvdeg, hspan⟩ :=
     Matrix.exists_primitive_ne_zero_mulVec_eq_zero_degreeLT_of_rank_le M hdeg φ hφ hrankM hs

@@ -320,7 +320,7 @@ lemma length_flatten_vector_toList (blocks : List (Vector U (SpongeSize.R U))) :
       simp [ih, Nat.right_distrib, Nat.add_comm]
 
 def takeVector (n : Nat) (xs : List U) (h : n ≤ xs.length) : Vector U n :=
-  Vector.ofFn (fun j => xs[j.1]'(Nat.lt_of_lt_of_le j.2 h))
+  Vector.ofFn (fun j => xs[j.val]'(Nat.lt_of_lt_of_le j.isLt h))
 
 omit [SpongeSize U] [SpongeUnit U] [DecidableEq U] in
 /-- Taking a vector retains the same prefix as `List.take`. -/
@@ -645,7 +645,7 @@ variable [SampleableType U]
 omit [SpongeUnit U] [SpongeSize U] [DecidableEq U] in
 /-- The concrete unit sampler used by LookAhead gives a uniform vector. -/
 theorem sampleArrayExact_vector_evalDistEq (length : Nat) :
-    (fun xs : {xs : Array U // xs.size = length} => (⟨xs.1, xs.2⟩ : Vector U length)) <$>
+    (fun xs : {xs : Array U // xs.size = length} => (⟨xs.val, xs.property⟩ : Vector U length)) <$>
       simulateQ (⟨fun _ => $ᵗ U⟩ : QueryImpl (Unit →ₒ U) ProbComp)
         (sampleArrayExact (U := U) length) =ᵈ ($ᵗ (Vector U length)) := by
   induction length with
@@ -717,7 +717,7 @@ theorem sampleVerifierMessageFromSequence_evalDistEq
         let fresh ← $ᵗ (List.Vector (Vector U (SpongeSize.R U))
           (numBlocks (U := U) length - seq.outputState.length))
         pure (Vector.ofFn fun i : Fin length =>
-          ((seq.outputState.map CanonicalSpongeState.rateSegment ++ fresh.1).flatMap
+          ((seq.outputState.map CanonicalSpongeState.rateSegment ++ fresh.val).flatMap
             Vector.toList).getD i.val 0)) := by
   unfold sampleVerifierMessageFromSequence
   dsimp only
@@ -747,7 +747,7 @@ theorem lookAhead_evalDistEq_of_chain (table : T)
         let fresh ← $ᵗ (List.Vector (Vector U (SpongeSize.R U))
           (numBlocks (U := U) length - outputs.length))
         pure (DuplexSpongeFS.ExperimentOutput.some (Vector.ofFn fun i : Fin length =>
-          ((outputs.map CanonicalSpongeState.rateSegment ++ fresh.1).flatMap
+          ((outputs.map CanonicalSpongeState.rateSegment ++ fresh.val).flatMap
             Vector.toList).getD i.val 0))) := by
   obtain ⟨seq, hscan, houtputs⟩ :=
     linearScanForwards_of_chain table input outputs _ hne hlen hchain hstop

@@ -59,7 +59,7 @@ theorem psi_summand_coeff_eq_zero_of_ne_mod (α κ : ℕ) (h2 : (2 : ZMod q) ≠
     {p : ℕ} (hp : p < 2 ^ α) (j : Fin (2 ^ α / 2 ^ κ))
     (hne : p % 2 ^ (α - κ - 1) ≠ (j : ℕ) % 2 ^ (α - κ - 1)) :
     ((a j : Rq (powTwoCyclotomic (R := ZMod q) α))
-      * Xpow (powTwoCyclotomic α) (packExp α (2 ^ κ) (j : ℕ))).1.coeff p = 0 := by
+      * Xpow (powTwoCyclotomic α) (packExp α (2 ^ κ) (j : ℕ))).val.coeff p = 0 := by
   have hκ : κ + 1 ≤ α := succ_le_of_two_mul_two_pow_dvd hk
   rw [Xpow_mul_coeff α (packExp α (2 ^ κ) (j : ℕ)) (packExp_lt α κ hk j)
     (a j : Rq (powTwoCyclotomic (R := ZMod q) α)) hp]
@@ -96,9 +96,9 @@ theorem coeff_psi_abs_le_two_vecCInfNorm (α κ : ℕ) (h2 : (2 : ZMod q) ≠ 0)
     (hk : 2 * 2 ^ κ ∣ 2 ^ α) {β : ℕ}
     (a : Fin (2 ^ α / 2 ^ κ) → fixedSubring (R := ZMod q) α (2 ^ κ))
     (ha : (zmodCenteredView q).vecCInfNorm
-      (fun i => ((a i : Rq (powTwoCyclotomic (R := ZMod q) α))).1) ≤ β)
+      (fun i => ((a i : Rq (powTwoCyclotomic (R := ZMod q) α))).val) ≤ β)
     {p : ℕ} :
-    (ZMod.valMinAbs ((psi α (2 ^ κ) a).1.coeff p)).natAbs ≤ 2 * β := by
+    (ZMod.valMinAbs ((psi α (2 ^ κ) a).val.coeff p)).natAbs ≤ 2 * β := by
   by_cases hp : p < 2 ^ α
   · have hM0 : 0 < 2 ^ (α - κ - 1) := by positivity
     have hκ : κ + 1 ≤ α := succ_le_of_two_mul_two_pow_dvd hk
@@ -109,18 +109,19 @@ theorem coeff_psi_abs_le_two_vecCInfNorm (α κ : ℕ) (h2 : (2 : ZMod q) ≠ 0)
       rw [← hfac, Nat.mul_div_cancel_left _ (by positivity : 0 < 2 ^ κ)]
     have hbound : ∀ (i : Fin (2 ^ α / 2 ^ κ)) (pos : ℕ),
         (ZMod.valMinAbs
-          ((a i : Rq (powTwoCyclotomic (R := ZMod q) α)).1.coeff pos)).natAbs ≤ β := by
+          ((a i : Rq (powTwoCyclotomic (R := ZMod q) α)).val.coeff pos)).natAbs ≤ β := by
       intro i pos
       have hv := ha
       rw [CenteredCoeffView.vecCInfNorm] at hv
-      have hi : (Finset.range ((a i : Rq (powTwoCyclotomic (R := ZMod q) α)).1).size).sup
-          ((zmodCenteredView q).absCoeff (a i : Rq (powTwoCyclotomic (R := ZMod q) α)).1) ≤ β := by
+      have hi : (Finset.range ((a i : Rq (powTwoCyclotomic (R := ZMod q) α)).val).size).sup
+          ((zmodCenteredView q).absCoeff
+            (a i : Rq (powTwoCyclotomic (R := ZMod q) α)).val) ≤ β := by
         rw [← CenteredCoeffView.cInfNorm]
         exact le_trans (Finset.le_sup (f := fun i => (zmodCenteredView q).cInfNorm
-          ((a i : Rq (powTwoCyclotomic (R := ZMod q) α)).1)) (Finset.mem_univ i)) hv
-      by_cases hpos : pos < ((a i : Rq (powTwoCyclotomic (R := ZMod q) α)).1).size
+          ((a i : Rq (powTwoCyclotomic (R := ZMod q) α)).val)) (Finset.mem_univ i)) hv
+      by_cases hpos : pos < ((a i : Rq (powTwoCyclotomic (R := ZMod q) α)).val).size
       · exact le_trans (Finset.le_sup (f := (zmodCenteredView q).absCoeff
-          (a i : Rq (powTwoCyclotomic (R := ZMod q) α)).1) (Finset.mem_range.mpr hpos)) hi
+          (a i : Rq (powTwoCyclotomic (R := ZMod q) α)).val) (Finset.mem_range.mpr hpos)) hi
       · rw [CompPoly.CPolynomial.coeff_eq_zero_of_size_le _ (Nat.le_of_not_gt hpos),
           ZMod.valMinAbs_zero]
         exact Nat.zero_le _
@@ -129,8 +130,8 @@ theorem coeff_psi_abs_le_two_vecCInfNorm (α κ : ℕ) (h2 : (2 : ZMod q) ≠ 0)
     set j₂ : Fin (2 ^ α / 2 ^ κ) := ⟨2 ^ (α - κ - 1) + p % 2 ^ (α - κ - 1), by omega⟩ with hj2
     set t : Fin (2 ^ α / 2 ^ κ) → ZMod q := fun j =>
       ((a j : Rq (powTwoCyclotomic (R := ZMod q) α))
-        * Xpow (powTwoCyclotomic α) (packExp α (2 ^ κ) (j : ℕ))).1.coeff p with ht_def
-    have hsum : (psi α (2 ^ κ) a).1.coeff p = ∑ j, t j := by
+        * Xpow (powTwoCyclotomic α) (packExp α (2 ^ κ) (j : ℕ))).val.coeff p with ht_def
+    have hsum : (psi α (2 ^ κ) a).val.coeff p = ∑ j, t j := by
       unfold psi; rw [← Rq.coeffHom_apply, map_sum]; simp only [ht_def, Rq.coeffHom_apply]
     have hjne : j₁ ≠ j₂ := by simp only [hj1, hj2, Ne, Fin.mk.injEq]; omega
     have hwit : ∀ j : Fin (2 ^ α / 2 ^ κ),
@@ -154,7 +155,7 @@ theorem coeff_psi_abs_le_two_vecCInfNorm (α κ : ℕ) (h2 : (2 : ZMod q) ≠ 0)
       split_ifs
       · exact hbound j _
       · rw [ZMod.natAbs_valMinAbs_neg]; exact hbound j _
-    have hpair : (psi α (2 ^ κ) a).1.coeff p = t j₁ + t j₂ := by
+    have hpair : (psi α (2 ^ κ) a).val.coeff p = t j₁ + t j₂ := by
       rw [hsum, ← Finset.sum_subset (Finset.subset_univ {j₁, j₂}) (fun j _ hj => hzero j hj),
         Finset.sum_pair hjne]
     rw [hpair]
@@ -180,12 +181,12 @@ which only oddness is needed here). -/
 theorem cInfNorm_psi_le (α κ : ℕ) (h2 : (2 : ZMod q) ≠ 0) (hk : 2 * 2 ^ κ ∣ 2 ^ α) {β : ℕ}
     (a : Fin (2 ^ α / 2 ^ κ) → fixedSubring (R := ZMod q) α (2 ^ κ))
     (ha : (zmodCenteredView q).vecCInfNorm
-      (fun i => ((a i : Rq (powTwoCyclotomic (R := ZMod q) α))).1) ≤ β) :
-    (zmodCenteredView q).cInfNorm (psi α (2 ^ κ) a).1 ≤ 2 * β := by
+      (fun i => ((a i : Rq (powTwoCyclotomic (R := ZMod q) α))).val) ≤ β) :
+    (zmodCenteredView q).cInfNorm (psi α (2 ^ κ) a).val ≤ 2 * β := by
   rw [CenteredCoeffView.cInfNorm]
   apply Finset.sup_le
   intro p _
-  change (ZMod.valMinAbs ((psi α (2 ^ κ) a).1.coeff p)).natAbs ≤ 2 * β
+  change (ZMod.valMinAbs ((psi α (2 ^ κ) a).val.coeff p)).natAbs ≤ 2 * β
   exact coeff_psi_abs_le_two_vecCInfNorm q α κ h2 hk a ha
 
 end ArkLib.Lattices.CyclotomicModulus

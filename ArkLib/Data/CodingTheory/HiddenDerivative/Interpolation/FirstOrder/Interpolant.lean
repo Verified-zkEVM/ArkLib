@@ -88,7 +88,7 @@ theorem finrank_firstOrderLocalConstraintAt_le (center received : F) :
           (exactLocalConstraintAt (A := A + 2 * μ) (M := M) (W := 0)
             (by omega : 1 < D + 2) m center received) := by
       rintro _ ⟨Q, rfl⟩
-      exact ⟨⟨Q.1, hle Q.2⟩, rfl⟩
+      exact ⟨⟨Q.val, hle Q.property⟩, rfl⟩
     exact (Submodule.finrank_mono hrange).trans
       (finrank_exactLocalConstraintAt_le_certifiedEnlargedRankBound Nat.one_pos _ _ _)
 
@@ -104,7 +104,7 @@ def firstOrderGlobalConstraintMap (centers received : ι → F) :
 theorem firstOrderGlobalConstraintMap_apply (centers received : ι → F)
     (Q : firstOrderSpace F D A m M μ) (i : ι) :
     firstOrderGlobalConstraintMap centers received Q i =
-      localConstraintAt m (centers i) (received i) Q.1 :=
+      localConstraintAt m (centers i) (received i) Q.val :=
   rfl
 
 /-- The constraints at all points of a finite received word have rank at most
@@ -132,7 +132,7 @@ theorem exists_nonzero_firstOrder_interpolant [Fintype ι] (centers received : �
     (by
       rw [finrank_firstOrderSpace_eq_card]
       exact (finrank_firstOrderGlobalConstraintMap_le centers received).trans_lt hdim)
-  exact ⟨Q.1, fun h => hQ0 (Subtype.ext h), Q.2, fun i => congrFun hQ i⟩
+  exact ⟨Q.val, fun h => hQ0 (Subtype.ext h), Q.property, fun i => congrFun hQ i⟩
 
 /-- For `0 < D`, if `card ι * certifiedEnlargedRankBound 1 m M 0` is below
 `firstOrderDimensionCount D A m M μ`, some nonzero polynomial in the first-order space satisfies

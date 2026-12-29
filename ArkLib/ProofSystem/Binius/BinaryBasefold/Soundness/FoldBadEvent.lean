@@ -183,6 +183,83 @@ private theorem fin_fun_heq_of_cast {m n : ℕ} (h : m = n)
   funext i
   simpa using hfg i
 
+omit [SampleableType L] [DecidableEq 𝔽q] in
+/-- The challenge of round `i` does not affect an earlier block, which has already received all of
+its challenges: if the incremental bad event of the block exists after the challenge, it existed
+before. -/
+private lemma incrementalBadEventAtBlock_castSucc_of_succ (i : Fin ℓ)
+    (oStmt : ∀ j, OracleStatement 𝔽q β (ϑ := ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) i.castSucc j)
+    (challenges : Fin i.val → L) (r_i' : L) (j : Fin (toOutCodewordsCount ℓ ϑ i.castSucc))
+    (h_old : j.val + 1 < toOutCodewordsCount ℓ ϑ i.castSucc)
+    (hj : IncrementalBadEventAtBlock 𝔽q β i.succ
+      (OracleFrontierIndex.mkFromStmtIdxCastSuccOfSucc i) oStmt (Fin.snoc challenges r_i') j) :
+    IncrementalBadEventAtBlock 𝔽q β i.castSucc
+      (OracleFrontierIndex.mkFromStmtIdx i.castSucc) oStmt challenges j := by
+  unfold IncrementalBadEventAtBlock at hj ⊢
+  dsimp at hj ⊢
+  have h_k_full : j.val * ϑ + ϑ ≤ i.val := by
+    exact oracle_block_k_next_le_i (ℓ := ℓ) (ϑ := ϑ) (i := i.castSucc) (j := j) (hj := h_old)
+  have hk_after : min ϑ (i.val + 1 - j.val * ϑ) = ϑ := by
+    omega
+  have hk_before : min ϑ (i.val - j.val * ϑ) = ϑ := by
+    omega
+  let afterSlice : Fin ϑ → L := fun cId =>
+    Fin.snoc (α := fun _ => L) challenges r_i'
+      ⟨j.val * ϑ + cId.val, by
+        have h_idx_lt : j.val * ϑ + cId.val < i.val := by
+          exact lt_of_lt_of_le (Nat.add_lt_add_left cId.isLt (j.val * ϑ)) h_k_full
+        exact lt_trans h_idx_lt (Nat.lt_succ_self i.val)⟩
+  let beforeSlice : Fin ϑ → L := fun cId =>
+    challenges
+      ⟨j.val * ϑ + cId.val, by
+        exact lt_of_lt_of_le (Nat.add_lt_add_left cId.isLt (j.val * ϑ)) h_k_full⟩
+  have h_challenges : afterSlice = beforeSlice := by
+    have h_slice :=
+      getFoldingChallenges_init_succ_eq (r := r) (L := L) (𝓡 := 𝓡) (ϑ := ϑ)
+        (i := i) (j := j) (challenges := Fin.snoc challenges r_i')
+        (h := h_k_full)
+    simp at h_slice
+    exact h_slice.symm
+  let blockStart : Fin r := ⟨j.val * ϑ, by
+    exact lt_r_of_lt_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+      (oraclePositionToDomainIndex (ℓ := ℓ) (ϑ := ϑ) j).isLt⟩
+  let blockDest : Fin r := ⟨j.val * ϑ + ϑ, by
+    exact lt_r_of_le_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+      (oracle_index_add_steps_le_ℓ ℓ ϑ (i := i.castSucc) (j := j))⟩
+  have hj_after_full :
+      IncrementalFoldingBadEvent 𝔽q β
+        (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+        (block_start_idx := blockStart)
+        (k := ϑ)
+        (h_k_le := le_rfl)
+        (midIdx := blockDest)
+        (destIdx := blockDest)
+        (h_midIdx := rfl)
+        (h_destIdx := rfl)
+        (h_destIdx_le := oracle_index_add_steps_le_ℓ ℓ ϑ (i := i.castSucc) (j := j))
+        (f_block_start := oStmt j)
+        (r_challenges := afterSlice) := by
+    refine (incrementalFoldingBadEvent_congr 𝔽q β blockStart
+      (hmid := by apply Fin.ext; dsimp [blockDest]; omega) (hk := hk_after)
+      (h_k_le := Nat.min_le_left _ _) (h_k_le' := le_rfl)
+      (h_midIdx := _) (h_midIdx' := _)
+      (h_destIdx := _) (h_destIdx_le := _) (f := _) (rs := _) (rs' := _)
+      (hrs := ?_)).mp hj
+    apply fin_fun_heq_of_cast hk_after
+    intro cId
+    dsimp [afterSlice]
+  have hj_before_full := hj_after_full
+  rw [h_challenges] at hj_before_full
+  refine (incrementalFoldingBadEvent_congr 𝔽q β blockStart
+    (hmid := by apply Fin.ext; dsimp [blockDest]; omega) (hk := hk_before)
+    (h_k_le := Nat.min_le_left _ _) (h_k_le' := le_rfl)
+      (h_midIdx := _) (h_midIdx' := _)
+    (h_destIdx := _) (h_destIdx_le := _) (f := _) (rs := _) (rs' := _)
+    (hrs := ?_)).mpr hj_before_full
+  apply fin_fun_heq_of_cast hk_before
+  intro cId
+  dsimp [beforeSlice]
+
 omit [SampleableType L] in
 omit [DecidableEq 𝔽q] in
 /-- If the incremental bad event exists after the fold step's challenge but the challenge did not
@@ -203,71 +280,8 @@ lemma hasIncrementalBadEvent_of_not_foldStepFreshBadEvent (i : Fin ℓ)
   unfold HasIncrementalBadEvent at h_bad_after ⊢
   rcases h_bad_after with ⟨j, hj⟩
   by_cases h_old : j.val + 1 < toOutCodewordsCount ℓ ϑ i.castSucc
-  · refine ⟨j, ?_⟩
-    have hj_copy := hj
-    dsimp at hj_copy ⊢
-    have h_k_full : j.val * ϑ + ϑ ≤ i.val := by
-      exact oracle_block_k_next_le_i (ℓ := ℓ) (ϑ := ϑ) (i := i.castSucc) (j := j) (hj := h_old)
-    have hk_after : min ϑ (i.val + 1 - j.val * ϑ) = ϑ := by
-      omega
-    have hk_before : min ϑ (i.val - j.val * ϑ) = ϑ := by
-      omega
-    let afterSlice : Fin ϑ → L := fun cId =>
-      Fin.snoc (α := fun _ => L) stmtOStmtIn.1.challenges r_i'
-        ⟨j.val * ϑ + cId.val, by
-          have h_idx_lt : j.val * ϑ + cId.val < i.val := by
-            exact lt_of_lt_of_le (Nat.add_lt_add_left cId.isLt (j.val * ϑ)) h_k_full
-          exact lt_trans h_idx_lt (Nat.lt_succ_self i.val)⟩
-    let beforeSlice : Fin ϑ → L := fun cId =>
-      stmtOStmtIn.1.challenges
-        ⟨j.val * ϑ + cId.val, by
-          exact lt_of_lt_of_le (Nat.add_lt_add_left cId.isLt (j.val * ϑ)) h_k_full⟩
-    have h_challenges : afterSlice = beforeSlice := by
-      have h_slice :=
-        getFoldingChallenges_init_succ_eq (r := r) (L := L) (𝓡 := 𝓡) (ϑ := ϑ)
-          (i := i) (j := j) (challenges := Fin.snoc stmtOStmtIn.1.challenges r_i')
-          (h := h_k_full)
-      simp at h_slice
-      exact h_slice.symm
-    let blockStart : Fin r := ⟨j.val * ϑ, by
-      exact lt_r_of_lt_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-        (oraclePositionToDomainIndex (ℓ := ℓ) (ϑ := ϑ) j).isLt⟩
-    let blockDest : Fin r := ⟨j.val * ϑ + ϑ, by
-      exact lt_r_of_le_ℓ (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-        (oracle_index_add_steps_le_ℓ ℓ ϑ (i := i.castSucc) (j := j))⟩
-    have hj_after_full :
-        IncrementalFoldingBadEvent 𝔽q β
-          (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-          (block_start_idx := blockStart)
-          (k := ϑ)
-          (h_k_le := le_rfl)
-          (midIdx := blockDest)
-          (destIdx := blockDest)
-          (h_midIdx := rfl)
-          (h_destIdx := rfl)
-          (h_destIdx_le := oracle_index_add_steps_le_ℓ ℓ ϑ (i := i.castSucc) (j := j))
-          (f_block_start := stmtOStmtIn.2 j)
-          (r_challenges := afterSlice) := by
-      refine (incrementalFoldingBadEvent_congr 𝔽q β blockStart
-        (hmid := by apply Fin.ext; dsimp [blockDest]; omega) (hk := hk_after)
-        (h_k_le := Nat.min_le_left _ _) (h_k_le' := le_rfl)
-        (h_midIdx := _) (h_midIdx' := _)
-        (h_destIdx := _) (h_destIdx_le := _) (f := _) (rs := _) (rs' := _)
-        (hrs := ?_)).mp hj_copy
-      apply fin_fun_heq_of_cast hk_after
-      intro cId
-      dsimp [afterSlice]
-    have hj_before_full := hj_after_full
-    rw [h_challenges] at hj_before_full
-    refine (incrementalFoldingBadEvent_congr 𝔽q β blockStart
-      (hmid := by apply Fin.ext; dsimp [blockDest]; omega) (hk := hk_before)
-      (h_k_le := Nat.min_le_left _ _) (h_k_le' := le_rfl)
-        (h_midIdx := _) (h_midIdx' := _)
-      (h_destIdx := _) (h_destIdx_le := _) (f := _) (rs := _) (rs' := _)
-      (hrs := ?_)).mpr hj_before_full
-    apply fin_fun_heq_of_cast hk_before
-    intro cId
-    dsimp [beforeSlice]
+  · exact ⟨j, incrementalBadEventAtBlock_castSucc_of_succ 𝔽q β i stmtOStmtIn.2
+      stmtOStmtIn.1.challenges r_i' j h_old hj⟩
   · refine ⟨j, ?_⟩
     have hj_copy := hj
     dsimp at hj_copy ⊢

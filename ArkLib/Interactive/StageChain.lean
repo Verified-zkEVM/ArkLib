@@ -371,10 +371,10 @@ def StatementFree.certify {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut
       {e : c.Compatibility // ∀ stmt, (c.verifier e).outputMap stmt = StatementFree.map c m}
   | .nil _, _ => ⟨⟨⟩, fun _ => rfl⟩
   | .cons _ V _ rest, m =>
-    ⟨⟨fun path => (certify (rest path) (m.2.2 path)).1,
+    ⟨⟨fun path => (certify (rest path) (m.2.2 path)).val,
       OracleVerifier.OutputCompatibility.ofStatementFree V _ m.1 m.2.1
         (fun path => StatementFree.map (rest path) (m.2.2 path))
-        fun path => (certify (rest path) (m.2.2 path)).2⟩, fun _ => rfl⟩
+        fun path => (certify (rest path) (m.2.2 path)).property⟩, fun _ => rfl⟩
 
 /-- The compatibility evidence of statement-free stage maps. -/
 abbrev StatementFree.compatibility {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
@@ -382,7 +382,7 @@ abbrev StatementFree.compatibility {StmtIn : Type} {inputOracles : OracleBundle}
     {c : StageChain StmtIn inputOracles StmtOut outputOracles}
     (m : c.StatementFree) :
     c.Compatibility :=
-  (StatementFree.certify c m).1
+  (StatementFree.certify c m).val
 
 /-- With statement-free stage maps, the composed output map does not read the input statement. -/
 theorem StatementFree.outputMap_eq {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
@@ -390,7 +390,7 @@ theorem StatementFree.outputMap_eq {StmtIn : Type} {inputOracles : OracleBundle}
     {c : StageChain StmtIn inputOracles StmtOut outputOracles}
     (m : c.StatementFree)
     (stmt : StmtIn) : (c.verifier m.compatibility).outputMap stmt = StatementFree.map c m :=
-  (StatementFree.certify c m).2 stmt
+  (StatementFree.certify c m).property stmt
 
 section CompositionLemmas
 

@@ -44,7 +44,7 @@ example : (sentPrefix true).2.1 = (sentPrefix false).2.1 := rfl
 example : sent true ≠ sent false := by
   intro h
   exact Bool.noConfusion
-    (congrArg (fun moves : PartialTranscriptAt oracleRoles afterSend => moves.1.1) h)
+    (congrArg (fun moves : PartialTranscriptAt oracleRoles afterSend => moves.1.val) h)
 
 example : sentPrefix true ≠ sentPrefix false := by
   intro h
@@ -92,7 +92,7 @@ example : Path emptySend := ⟨⟨⟩, ⟨⟩⟩
 -- Prefix 6, restated: no partial transcript crosses the `Empty` send; no full transcript exists.
 example (moves : PartialTranscriptAt oracleRoles
     (.down ⟨⟩ (.root _) : Cursor.Spine emptySend (.pure ⟨⟩))) : False :=
-  moves.1.1.elim
+  moves.1.val.elim
 
 example (tr : OracleTranscript emptySend) : False := tr.1.elim
 
@@ -109,7 +109,7 @@ example : full.length = 2 := rfl
 example : PartialTranscriptAt.complete oracleRoles full fullMoves = ⟨true, (2 : Fin 3), ⟨⟩⟩ := rfl
 
 -- Prefix 8, restated: the complete partial transcript starts with the hidden oracle message `true`.
-example : fullMoves.1.1 = true := rfl
+example : fullMoves.1.val = true := rfl
 
 /-- The prefix protocol that ends immediately after the oracle send, before the public choice. -/
 def oraclePrefix : OracleProtocolSpec :=

@@ -122,7 +122,7 @@ theorem sum_affineHilbertFunction_le_iInf [Finite σ] [Fintype ι]
     intro x
     simp only [Φ, separatorMap, LinearMap.sum_apply, LinearMap.comp_apply]
     refine Submodule.sum_mem _ fun i _ ↦ ?_
-    obtain ⟨p, hp, hpx⟩ := mem_quotientDegreeLE.mp (x i).2
+    obtain ⟨p, hp, hpx⟩ := mem_quotientDegreeLE.mp (x i).property
     simp only [LinearMap.proj_apply, Submodule.subtype_apply, ← hpx, mulQuotient_mk]
     refine mk_mem_quotientDegreeLE ((totalDegree_mul _ _).trans ?_)
     have := hdeg i
@@ -136,13 +136,13 @@ theorem sum_affineHilbertFunction_le_iInf [Finite σ] [Fintype ι]
     simp only [Φ, separatorMap, LinearMap.sum_apply, LinearMap.comp_apply,
       map_sum, map_zero] at hfac
     rw [Finset.sum_eq_single i] at hfac
-    · obtain ⟨p, -, hpx⟩ := mem_quotientDegreeLE.mp (x i).2
+    · obtain ⟨p, -, hpx⟩ := mem_quotientDegreeLE.mp (x i).property
       simp only [LinearMap.proj_apply, Submodule.subtype_apply, ← hpx, mulQuotient_mk,
         Ideal.Quotient.factor_mk, map_mul] at hfac
       simp only [Pi.zero_apply, ZeroMemClass.coe_zero, ← hpx]
       exact hreg i (hfac.trans (mul_zero _).symm)
     · intro j _ hji
-      obtain ⟨p, -, hpx⟩ := mem_quotientDegreeLE.mp (x j).2
+      obtain ⟨p, -, hpx⟩ := mem_quotientDegreeLE.mp (x j).property
       simp only [LinearMap.proj_apply, Submodule.subtype_apply, ← hpx, mulQuotient_mk,
         Ideal.Quotient.factor_mk]
       exact Ideal.Quotient.eq_zero_iff_mem.mpr ((I i).mul_mem_right _ (hmem j i hji))
@@ -256,14 +256,14 @@ theorem sum_coeff_affineHilbertPolynomial_minimalPrimes_le [Finite σ]
     rw [← Ideal.sInf_minimalPrimes]
     exact le_antisymm
       (le_sInf fun Q hQ ↦ iInf_le_of_le ⟨Q, Ideal.mem_minimalPrimesFinset.mpr hQ⟩ le_rfl)
-      (le_iInf fun Q ↦ sInf_le (Ideal.mem_minimalPrimesFinset.mp Q.2))
+      (le_iInf fun Q ↦ sInf_le (Ideal.mem_minimalPrimesFinset.mp Q.property))
   have hraddeg : (affineHilbertPolynomial J.radical).natDegree ≤ d := by
     rwa [natDegree_affineHilbertPolynomial_radical]
   have hcomp := sum_coeff_affineHilbertPolynomial_le_iInf
     (P := fun Q : J.minimalPrimesFinset ↦ (Q : Ideal (MvPolynomial σ k)))
-    (fun Q ↦ (Ideal.mem_minimalPrimesFinset.mp Q.2).isPrime)
-    (fun Q R hQR ↦ Ideal.not_le_of_mem_minimalPrimes (Ideal.mem_minimalPrimesFinset.mp Q.2)
-      (Ideal.mem_minimalPrimesFinset.mp R.2) (Subtype.coe_injective.ne hQR))
+    (fun Q ↦ (Ideal.mem_minimalPrimesFinset.mp Q.property).isPrime)
+    (fun Q R hQR ↦ Ideal.not_le_of_mem_minimalPrimes (Ideal.mem_minimalPrimesFinset.mp Q.property)
+      (Ideal.mem_minimalPrimesFinset.mp R.property) (Subtype.coe_injective.ne hQR))
     (hrad ▸ hraddeg)
   rw [hrad, Finset.sum_coe_sort J.minimalPrimesFinset
     (fun Q ↦ (affineHilbertPolynomial Q).coeff d)] at hcomp

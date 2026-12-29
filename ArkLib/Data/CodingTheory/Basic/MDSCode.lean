@@ -72,7 +72,7 @@ lemma vecMul_injective_of_rank_eq [Field F] {G : Matrix (Fin k) (Fin n) F} (hran
     Function.Injective (G.vecMulLinear) := by
   have h_injective : Module.finrank F (LinearMap.range (G.vecMulLinear)) = k := by
     rw [show G.vecMulLinear = Matrix.mulVecLin G.transpose from ?_]
-    · rw [← Matrix.rank, Matrix.rank_transpose, hrank];
+    · rw [Matrix.finrank_range_mulVecLin, Matrix.rank_transpose, hrank]
     · ext
       simp only [LinearMap.coe_comp, LinearMap.coe_single, Function.comp_apply,
         LinearMap.flip_apply, vecMulBilin_apply, vecMul, single_dotProduct, one_mul,

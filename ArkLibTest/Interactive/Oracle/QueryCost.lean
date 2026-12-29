@@ -28,22 +28,22 @@ namespace Interactive.QueryCostTests
 open Interactive.RoutedAccessTests
 
 /-- Raw charges on the composed bundle: 1 for the prefix oracle, 3 for the suffix oracle. -/
-def rawCost : CostModel rawBundle.spec Nat := ⟨fun q => match q with
+def rawCost : rawBundle.spec.Domain → Nat := fun q => match q with
   | .inl ⟨i, _⟩ => i.elim
   | .inr (.inl _) => 1
-  | .inr (.inr _) => 3⟩
+  | .inr (.inr _) => 3
 
 /-- Source charges on the suffix bundle: 2 for the export, 3 for the suffix's own oracle. -/
-def sourceCost : CostModel suffixBundle.spec Nat := ⟨fun q => match q with
+def sourceCost : suffixBundle.spec.Domain → Nat := fun q => match q with
   | .inl _ => 2
-  | .inr _ => 3⟩
+  | .inr _ => 3
 
 -- QueryBounds 1, restated: the route is `suffixRoute` of `OracleVerifier.append`. Each routed
 -- query costs at most its source charge. The export expands to two prefix-oracle queries of cost
 -- 1, and the fresh query is the suffix-oracle query of cost 3.
 /-- Routing each suffix query costs at most its assigned source charge. -/
 theorem route_cost (v : ViewTranscript combined) (q : suffixBundle.spec.Domain) :
-    WorstCaseCostBound ((route v).impl q) rawCost (sourceCost.queryCost q) := by
+    WorstCaseCostBound ((route v).impl q) rawCost (sourceCost q) := by
   rcases q with ⟨⟨⟩, q⟩ | (q | i)
   · cases q
     change WorstCaseCostBound (do
@@ -134,18 +134,18 @@ namespace Interactive.QueryCostTests
 open Interactive.HiddenBitFixture Interactive.HiddenBitAccessTests
 
 /-- Charges on the prefix bundle: 2 per input query. -/
-def inputCost : CostModel firstBundle.spec Nat := ⟨fun _ => 2⟩
+def inputCost : firstBundle.spec.Domain → Nat := fun _ => 2
 
 /-- The runtime's import charge. -/
-def importCost : CostModel coinSpec Nat := ⟨fun _ => 1⟩
+def importCost : coinSpec.Domain → Nat := fun _ => 1
 
 /-- Suffix charges: 2 per export query. -/
-def suffixCost (path : Path bitSecond) : CostModel (pathBundle bits bitSecond path).spec Nat :=
-  ⟨fun _ => 2⟩
+def suffixCost (path : Path bitSecond) : (pathBundle bits bitSecond path).spec.Domain → Nat :=
+  fun _ => 2
 
 /-- Raw charges on the composed bundle: 2 per input query. -/
-def bitRawCost (path : Path bitCombined) : CostModel (pathBundle bits bitCombined path).spec Nat :=
-  ⟨fun _ => 2⟩
+def bitRawCost (path : Path bitCombined) : (pathBundle bits bitCombined path).spec.Domain → Nat :=
+  fun _ => 2
 
 -- RuntimeQueryBounds 1, cost part, restated: the export, a map over the prefix bundle, costs at
 -- most 2.

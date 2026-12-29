@@ -979,7 +979,7 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #guard_msgs in
 #print axioms Whir.oodSeq_rbrKnowledgeSoundness
 
-/-- info: 'Whir.rowsSupportLT_two_pow' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Whir.rowsSupportLT_two_pow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.rowsSupportLT_two_pow
 
@@ -1049,7 +1049,9 @@ example : (fun (_ : Fin 6) (_ : Fin (2 ^ 0)) => (0 : F17)) ≠
 #print axioms Whir.foldLoop_rbrKnowledgeSoundness
 
 /-- info: 'Interactive.Choreo.badEventsKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, Quot.sound] -/
+[propext,
+ Classical.choice,
+ Quot.sound] -/
 #guard_msgs in
 #print axioms Interactive.Choreo.badEventsKnowledgeStateFunction_extractAlong
 

@@ -227,7 +227,7 @@ theorem prob_queryKnowledgeBad_le (x : FinalStatement F k × (Fin (k + 1) → F 
       simp only [S, acceptingSet, Finset.mem_filter, Finset.mem_univ, true_and]
       exact ⟨fun h => h.1, fun h => ⟨h, hrel⟩⟩]
     rw [Probability.prob_uniform_pi_mem_finset_eq]
-    refine pow_le_pow_left' ?_ l
+    refine pow_le_pow_left ?_ l
     have h := ENNReal.ofReal_le_ofReal
       (card_acceptingSet_div_le ω s hs d θ δ x.2 x.1.1 x.1.2 (not_exists.mp hsafe)
         (not_not.mp hq) hfar)

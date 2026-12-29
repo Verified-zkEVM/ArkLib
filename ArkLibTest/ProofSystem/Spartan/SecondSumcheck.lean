@@ -205,15 +205,15 @@ example : ((5, start), restricted) ∉ H.language ![0, 1] 2 := fun h =>
 
 /-- The malformed input `[0, 0]` with both column variables left is not a statement: with two
 variables left, the list of column challenges is empty. -/
-example (s : H.Stmt 2) : s.2.2.1 ≠ [0, 0] := fun h => by
-  have hlen := s.2.2.2
+example (s : H.Stmt 2) : s.2.2.val ≠ [0, 0] := fun h => by
+  have hlen := s.2.2.property
   rw [h] at hlen
   exact absurd hlen (by decide)
 
 /-- No statement has more than `ℓ_n = 2` column variables left. -/
 example : IsEmpty (H.Stmt 3) :=
   ⟨fun s => by
-    have hlen := s.2.2.2
+    have hlen := s.2.2.property
     change _ + 3 = 2 at hlen
     omega⟩
 
