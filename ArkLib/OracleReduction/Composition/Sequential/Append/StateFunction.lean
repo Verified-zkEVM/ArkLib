@@ -155,10 +155,10 @@ private lemma transcript_snd_apply {k : Fin (m + n + 1)}
     (T : (pSpec₁ ++ₚ pSpec₂).Transcript k) (i : ℕ) (hi : i < k.val - m) (hi' : m + i < k.val) :
     HEq (T.snd ⟨i, hi⟩) (T ⟨m + i, hi'⟩) := cast_heq _ _
 
-/-- A message at or after the boundary leaves the first protocol's part of the transcript
-unchanged. -/
-private lemma concat_fst_apply_heq {j : Fin (m + n)} (hj : m ≤ j.val)
-    (tr : (pSpec₁ ++ₚ pSpec₂).Transcript j.castSucc) (msg : (pSpec₁ ++ₚ pSpec₂).«Type» j)
+/-- Appending a message leaves the first protocol's part of the transcript unchanged at the indices
+it already had, those below `min j m`. -/
+private lemma concat_fst_apply_heq {j : Fin (m + n)}
+    (tr :(pSpec₁ ++ₚ pSpec₂).Transcript j.castSucc) (msg : (pSpec₁ ++ₚ pSpec₂).«Type» j)
     (i : Fin m) (h1 : i.val < min ((j.succ : Fin (m + n + 1)) : ℕ) m)
     (h2 : i.val < min ((j.castSucc : Fin (m + n + 1)) : ℕ) m) :
     HEq ((Transcript.concat msg tr).fst ⟨i.val, h1⟩) (tr.fst ⟨i.val, h2⟩) :=
@@ -397,7 +397,7 @@ def StateFunction.append
         have h0 : (pSpec₁ ++ₚ pSpec₂).«Type» j = Fin.vappend pSpec₁.«Type» pSpec₂.«Type» j := rfl
         rw [h0, Fin.vappend_right_of_not_lt _ _ j (by omega), hzm]
       -- The first protocol's half of the transcript is unchanged by the new message.
-      have hTr := concat_fst_apply_heq (by omega) tr msg
+      have hTr := concat_fst_apply_heq tr msg
       rw [dite_eq_left (show ((j.castSucc : Fin (m + n + 1)) : ℕ) ≤ m by omega)] at hnot
       -- `S₁` rejects the completed first half.  This is the shared ingredient: it rules out the
       -- new `S₁` disjunct, and through `verify_notMem_of_not_toFun` it starts `S₂` off false.
@@ -450,7 +450,7 @@ def StateFunction.append
         have h0 : (pSpec₁ ++ₚ pSpec₂).«Type» j = Fin.vappend pSpec₁.«Type» pSpec₂.«Type» j := rfl
         rw [h0, Fin.vappend_right_of_not_lt _ _ j (by omega)]
       -- The first protocol's half of the transcript is unchanged by the new message.
-      have hTr := concat_fst_apply_heq (by omega) tr msg
+      have hTr := concat_fst_apply_heq tr msg
       rw [dite_eq_right (show ¬ ((j.castSucc : Fin (m + n + 1)) : ℕ) ≤ m by omega)] at hnot
       intro hgoal
       rw [dite_eq_right (show ¬ ((j.succ : Fin (m + n + 1)) : ℕ) ≤ m by omega)] at hgoal
@@ -634,7 +634,7 @@ theorem StateFunction.append_transition_right
     idx.succ stmt (tr.concat msg) at hgoal
   dsimp only [StateFunction.append] at hgoal
   rw [dite_eq_right (show ¬ idx.succ.val ≤ m by omega)] at hgoal
-  have hTr := concat_fst_apply_heq (by omega) tr msg
+  have hTr := concat_fst_apply_heq tr msg
   replace hgoal := hgoal.resolve_left (fun hc => hS₁ (stateFunction_toFun_heq S₁ rfl rfl
     (heq_of_eq (funext fun i => eq_of_heq (hTr i _ _))) hc))
   have hSnd : HEq ((Transcript.concat msg tr).snd)
