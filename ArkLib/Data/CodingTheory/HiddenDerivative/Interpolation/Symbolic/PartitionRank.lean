@@ -76,7 +76,7 @@ theorem localConstraintCoordinates_rank_le_of_derivative_weight {F : Type*} [Fie
   have hdim : Module.finrank F V = s.card := by
     rw [← Fintype.card_coe]
     exact Module.finrank_eq_card_basis b
-  rw [Matrix.rank_eq_finrank_span_cols]
+  rw [← Matrix.finrank_span_range_col]
   have hspan : Submodule.span F (Set.range M.col) ≤ V.map f := by
     apply Submodule.span_le.mpr
     rintro _ ⟨j, rfl⟩
@@ -91,10 +91,10 @@ theorem localConstraintCoordinates_rank_le_of_derivative_weight {F : Type*} [Fie
     · ext row
       change f (localConstraintAt m center received (polynomials j)) row = M row j
       change (projectLowContact m (unscaledLocalSubstitution d center received
-        (polynomials j))).coeff row.1 =
-          (unscaledLocalSubstitution d center received (polynomials j)).coeff row.1
+        (polynomials j))).coeff row.val =
+          (unscaledLocalSubstitution d center received (polynomials j)).coeff row.val
       rw [coeff_projectLowContact]
-      simp [row.2]
+      simp [row.property]
   exact (Submodule.finrank_mono hspan).trans
     ((Submodule.finrank_map_le f V).trans
       (hdim.le.trans (card_localDerivativeExponents_le d m W)))

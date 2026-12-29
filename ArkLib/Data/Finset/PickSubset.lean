@@ -82,7 +82,7 @@ lemma card_pick_subset {s : Finset α} {n : ℕ} :
           (add safe (by omega))
           (add simp [min_def])
       · exact Classical.choose_spec h |> fun h' ↦ by aesop
-    · simp_all only [nonempty_iff_ne_empty, ne_eq, sdiff_eq_empty_iff_subset, Decidable.not_not]
+    · simp_all only [not_nonempty_iff_eq_empty, sdiff_eq_empty_iff_subset]
       have := Finset.card_le_card h
       aesop (add safe (by omega))
 
@@ -98,7 +98,7 @@ lemma nonempty_pick_subset_of_nonempty_of_ne {s : Finset α} {n : ℕ}
   (pickSubset s n).Nonempty := by
   have h_card : (pickSubset s n).card ≠ 0 := by
     aesop
-  rw [Finset.nonempty_iff_ne_empty]
+  rw [← Finset.ne_empty_iff_nonempty]
   grind
 
 /-- If the target cardinality `n` exceeds or is equal to the cardinality

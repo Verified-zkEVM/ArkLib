@@ -315,28 +315,28 @@ end WhirProtocolTest.AffineOverflow
 
 /--
 info: 'Whir.extendZero_restrict' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.extendZero_restrict
 
 /--
 info: 'Whir.rows_extendZero' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.rows_extendZero
 
 /--
 info: 'Whir.extendZero_support' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.extendZero_support
 
 /--
 info: 'Whir.support_zero_rows' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.support_zero_rows

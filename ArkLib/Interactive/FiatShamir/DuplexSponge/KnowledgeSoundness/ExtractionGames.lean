@@ -120,7 +120,7 @@ theorem dsfsLoggedPrefix_eq_split
           (completeFromStart protocol codec z.1 z.2.1.1 z.2.1.2).withQueryLog)
         (ambient + duplexSpongeOracle StmtIn U))
         (unifSpec + (ambient + duplexSpongeOracle StmtIn U))
-      let (d, dlog) ← liftComp (liftComp (V.verify z.1 view.1.1).run.withQueryLog
+      let (d, dlog) ← liftComp (liftComp (V.verify z.1 view.1.val).run.withQueryLog
         (ambient + duplexSpongeOracle StmtIn U))
         (unifSpec + (ambient + duplexSpongeOracle StmtIn U))
       pure ((z, log),
@@ -151,7 +151,7 @@ theorem run_dsfsLoggedPrefix_eq_split {α σ : Type}
       let proof := a.1.1.2.1
       let s ← (simulateQ spongeImpl (simulateQ forwardSpongeToFull
         (completeFromStart protocol codec stmt proof.1 proof.2).withQueryLog)).run a.2.2
-      let d ← (simulateQ ambientImpl (V.verify stmt s.1.1.1.1).run.withQueryLog).run a.2.1
+      let d ← (simulateQ ambientImpl (V.verify stmt s.1.1.1.val).run.withQueryLog).run a.2.1
       let decisionLog := QueryLog.inr (s.1.2.map forwardSpongeLogEntry) ++ QueryLog.inl d.1.2
       pure ((a.1, (d.1.1, decisionLog)), (d.2, s.2))) := by
   rw [dsfsLoggedPrefix_eq_split]
@@ -200,7 +200,7 @@ theorem run_tracked_dsfsLoggedPrefix_evalDistEq
         let s ← (simulateQ spongeImpl (simulateQ forwardSpongeToFull
           (completeFromStart protocol codec stmt proof.1 proof.2).withQueryLog)).run a.2.1.2
         let d ← (simulateQ world.impl
-          (V.verify stmt s.1.1.1.1).run.withQueryLog).run a.2.1.1
+          (V.verify stmt s.1.1.1.val).run.withQueryLog).run a.2.1.1
         let decisionLog := QueryLog.inr (s.1.2.map forwardSpongeLogEntry) ++ QueryLog.inl d.1.2
         pure (((a.1, (d.1.1, decisionLog)), (d.2, s.2)), a.2.2)) := by
   intro spongeImpl
@@ -230,7 +230,7 @@ theorem tracked_dsfsLoggedPrefix_mem_support_of_split
       (simulateQ forwardSpongeToFull (completeFromStart protocol codec p.1.1.1
         p.1.1.2.1.1 p.1.1.2.1.2).withQueryLog)).run p.2.1.2))
     (hd : d ∈ support ((simulateQ world.impl
-      (V.verify p.1.1.1 s.1.1.1.1).run.withQueryLog).run p.2.1.1)) :
+      (V.verify p.1.1.1 s.1.1.1.val).run.withQueryLog).run p.2.1.1)) :
     ((p.1, (d.1.1, QueryLog.inr (s.1.2.map forwardSpongeLogEntry) ++ QueryLog.inl d.1.2)),
       (d.2, s.2)) ∈ support ((simulateQ
         (gameImpl world.impl (trackedTotalImpl codec (uniformWordSource codec)))

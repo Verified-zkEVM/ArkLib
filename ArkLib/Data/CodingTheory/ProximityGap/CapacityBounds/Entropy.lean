@@ -244,8 +244,8 @@ private theorem rsAgreementPairCount_eq_pow_proof
       {w : ι → F // w ∈ rsAgreementSpace domain k E ∧
         w ∈ rsAgreementSpace domain k E'} ≃
       ↥(rsAgreementSpace domain k E ⊓ rsAgreementSpace domain k E') :=
-    { toFun := fun w => ⟨w.1, Submodule.mem_inf.mpr w.2⟩
-      invFun := fun w => ⟨w.1, Submodule.mem_inf.mp w.2⟩
+    { toFun := fun w => ⟨w.val, Submodule.mem_inf.mpr w.property⟩
+      invFun := fun w => ⟨w.val, Submodule.mem_inf.mp w.property⟩
       left_inv := by intro w; rfl
       right_inv := by intro w; rfl }
   calc

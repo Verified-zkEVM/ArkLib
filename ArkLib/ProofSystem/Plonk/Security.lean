@@ -163,7 +163,7 @@ the values of the wire polynomials on `H` satisfy the copy constraints of the pr
 constants (`Plonk.Assembly.prepared_wireAt_eq`). -/
 theorem wireRelation_iff (x : Fin ix.ℓ → F) (a : Wires ix) :
     wireRelation ix (x, ()) a ↔
-      Polynomial.ZeroOn ix.points (gateResidual ix x a).1.toPoly ∧
+      Polynomial.ZeroOn ix.points (gateResidual ix x a).val.toPoly ∧
         ix.prepared.CopyConstraintsSatisfied
           (polynomialOccurrences ix.domain fun c => (a c).toPoly) := by
   rw [wireRelation, ← GrandProduct.wires_eq_toPoly,
@@ -202,7 +202,7 @@ theorem prob_mem_fingerprintLanguage_le (x : Fin ix.ℓ → F) (a : Wires ix)
     Pr{let βγ ← $ᵗ (F × F)}[((x, βγ), ((), a)) ∈ fingerprintLanguage ix] ≤
       ((3 * ix.N - 1 : ℕ) : ℝ≥0∞) / Fintype.card F := by
   rw [wireRelation_iff] at h
-  by_cases hgate : Polynomial.ZeroOn ix.points (gateResidual ix x a).1.toPoly
+  by_cases hgate : Polynomial.ZeroOn ix.points (gateResidual ix x a).val.toPoly
   · have hcopy : ¬ ix.prepared.CopyConstraintsSatisfied
         (polynomialOccurrences ix.domain fun c => (a c).toPoly) := fun hc => h ⟨hgate, hc⟩
     refine (prEvent_mono _ _ _ fun βγ hβγ =>
@@ -250,10 +250,10 @@ product of `accumulatorFactors ix` does: the two are negations of each other
 (`permResidual_toPoly`). -/
 private theorem zeroOn_permResidual_iff (s : FingerprintStmt ix) (a : Wires ix)
     (Z : CPolynomial.DegreeLT F ix.N) :
-    Polynomial.ZeroOn ix.points (permResidual ix s.2.1 s.2.2 a Z).1.toPoly ↔
+    Polynomial.ZeroOn ix.points (permResidual ix s.2.1 s.2.2 a Z).val.toPoly ↔
       Polynomial.ZeroOn ix.points (CyclicAccumulator.recurrenceResidual ix.ω
-        ((accumulatorFactors ix).num s ((), a)).1.toPoly
-        ((accumulatorFactors ix).den s ((), a)).1.toPoly Z.1.toPoly) := by
+        ((accumulatorFactors ix).num s ((), a)).val.toPoly
+        ((accumulatorFactors ix).den s ((), a)).val.toPoly Z.val.toPoly) := by
   simp only [permResidual_toPoly, accumulatorFactors, Plonk.GrandProduct.numerator_toPoly,
     Plonk.GrandProduct.denominator_toPoly, GrandProduct.wires_eq_toPoly, Polynomial.ZeroOn,
     Polynomial.eval_neg, neg_eq_zero]
@@ -262,8 +262,8 @@ private theorem zeroOn_permResidual_iff (s : FingerprintStmt ix) (a : Wires ix)
 (`CyclicAccumulator.vanishes_boundaryResidual_iff`): the first row sits at `ω ^ 0 = 1`. -/
 private theorem zeroOn_boundary_iff (Z : CPolynomial.DegreeLT F ix.N) :
     Polynomial.ZeroOn ix.points
-        (Plonk.GrandProduct.boundary ix.ω ix.hω ix.two_le Z).1.toPoly ↔
-      Z.1.toPoly.eval 1 = 1 := by
+        (Plonk.GrandProduct.boundary ix.ω ix.hω ix.two_le Z).val.toPoly ↔
+      Z.val.toPoly.eval 1 = 1 := by
   rw [Plonk.GrandProduct.boundary_toPoly, ← EvaluationDomain.vanishes_iff_zeroOn,
     CyclicAccumulator.vanishes_boundaryResidual_iff, EvaluationDomain.primitiveRoot_node,
     pow_zero]

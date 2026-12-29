@@ -316,13 +316,13 @@ section RateBlocks
 def blockVector {m : ℕ}
     (blocks : {blocks : List (Vector U (SpongeSize.R U)) // blocks.length = m}) :
     Vector (Vector U (SpongeSize.R U)) m :=
-  ⟨blocks.1.toArray, by simp [blocks.2]⟩
+  ⟨blocks.val.toArray, by simp [blocks.property]⟩
 
 omit [SpongeUnit U] [VCVCompatible U] [FinEnum U] [Nonempty U] in
 /-- The vector wrapper retains exactly the sampled rate-block list. -/
 @[simp] private theorem blockVector_toList {m : ℕ}
     (blocks : {blocks : List (Vector U (SpongeSize.R U)) // blocks.length = m}) :
-    (blockVector blocks).toList = blocks.1 := by
+    (blockVector blocks).toList = blocks.val := by
   simp [blockVector]
 
 omit [SpongeUnit U] [VCVCompatible U] [FinEnum U] [Nonempty U] in
@@ -384,7 +384,7 @@ private theorem rateBlocksVector_partial (m len : ℕ) (head : Vector U len)
     rw [List.drop_of_length_le (by simpa using hlen.le)]
     congr 1
     funext blocks
-    rw [blockVector_cons _ _ blocks.2]
+    rw [blockVector_cons _ _ blocks.property]
     simp only [Vector.insertIdx_zero]
     congr 2
     ext j

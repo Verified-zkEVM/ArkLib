@@ -121,11 +121,12 @@ theorem ker_aeval_le_radical_of_principalOpen_subset_range [IsAlgClosed K] [Fini
     (hs : IsLeftRegular (Ideal.Quotient.mk I s)) (w : σ → MvPolynomial τ k)
     (hrange : ∀ x : σ → K, x ∈ zeroLocus K I → aeval x s ≠ 0 →
       ∃ t : τ → K, x = fun i ↦ aeval t (w i)) :
-    RingHom.ker (aeval w : MvPolynomial σ k →ₐ[k] MvPolynomial τ k) ≤ I.radical := by
+    RingHom.ker (RingHomClass.toRingHom (aeval (R := k) w)) ≤ I.radical := by
   intro p hp
   refine mem_radical_of_forall_principalOpen (K := K) hs fun x hx hxs ↦ ?_
   obtain ⟨t, rfl⟩ := hrange x hx hxs
-  rw [← comp_aeval_apply, RingHom.mem_ker.mp hp, map_zero]
+  have hp : aeval w p = 0 := RingHom.mem_ker.mp hp
+  rw [← comp_aeval_apply, hp, map_zero]
 
 /-- **Dimension of a parametrized principal open subset.** Let `K` be an algebraically closed
 extension of `k`, let the class of `s` be a non-zero-divisor modulo `I`, and suppose every point
@@ -148,14 +149,14 @@ theorem natDegree_affineHilbertPolynomial_le_of_principalOpen_subset_range [IsAl
     (affineHilbertPolynomial I).natDegree ≤ Nat.card τ := by
   let g : MvPolynomial σ k →ₐ[k] MvPolynomial τ k ⧸ (⊥ : Ideal (MvPolynomial τ k)) :=
     (Ideal.Quotient.mkₐ k ⊥).comp (aeval w)
-  have hJ : RingHom.ker g ≤ I.radical := fun p hp ↦
+  have hJ : RingHom.ker (RingHomClass.toRingHom g) ≤ I.radical := fun p hp ↦
     ker_aeval_le_radical_of_principalOpen_subset_range hs w hrange <| by
-      rw [RingHom.mem_ker] at hp ⊢
-      exact (Ideal.mem_bot).mp (Ideal.Quotient.eq_zero_iff_mem.mp hp)
+      have hp : Ideal.Quotient.mk ⊥ (aeval w p) = 0 := RingHom.mem_ker.mp hp
+      exact RingHom.mem_ker.mpr (Ideal.mem_bot.mp (Ideal.Quotient.eq_zero_iff_mem.mp hp))
   calc (affineHilbertPolynomial I).natDegree
       = (affineHilbertPolynomial I.radical).natDegree :=
         (natDegree_affineHilbertPolynomial_radical I).symm
-    _ ≤ (affineHilbertPolynomial (RingHom.ker g)).natDegree :=
+    _ ≤ (affineHilbertPolynomial (RingHom.ker (RingHomClass.toRingHom g))).natDegree :=
         natDegree_affineHilbertPolynomial_le_of_le hJ
     _ ≤ (affineHilbertPolynomial (⊥ : Ideal (MvPolynomial τ k))).natDegree :=
         natDegree_affineHilbertPolynomial_le_of_injective _ (Ideal.kerLiftAlg_injective g)

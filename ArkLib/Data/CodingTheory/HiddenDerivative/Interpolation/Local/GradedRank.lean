@@ -88,7 +88,7 @@ jet degree `t` to one homogeneous of local jet degree `t`. -/
 theorem unscaledLocalSubstitution_isWeightedHomogeneous (center : R)
     {Q : DifferentialPolynomial R d} {t : ℕ} (hQ : Q.IsWeightedHomogeneous jetDegreeWeight t) :
     (unscaledLocalSubstitution d center 0 Q).IsWeightedHomogeneous (localJetDegreeWeight d) t :=
-  hQ.bind₁ (unscaledLocalImage_isWeightedHomogeneous center)
+  hQ.aeval (unscaledLocalImage_isWeightedHomogeneous center)
 
 /-- With received value zero, the local constraint map sends a polynomial homogeneous of jet
 degree `t` to one homogeneous of local jet degree `t`: the low-contact projection only deletes

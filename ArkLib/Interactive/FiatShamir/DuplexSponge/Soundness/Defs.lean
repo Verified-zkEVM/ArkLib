@@ -87,7 +87,7 @@ noncomputable def challengeSampler (codec : Codec protocol U)
     let challenge ← $ᵗ (Move plainRoles (key.2.2.val.position protocol))
     let word ← @uniformElement {word // codec.decode key.2.2 word = challenge} _
       ((codec.decode_surjective key.2.2 challenge).elim fun word h => ⟨⟨word, h⟩⟩)
-    pure (challenge, word.1)
+    pure (challenge, word.val)
 
 end Samplers
 

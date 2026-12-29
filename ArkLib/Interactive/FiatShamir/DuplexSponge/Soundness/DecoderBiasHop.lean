@@ -136,7 +136,7 @@ private theorem uniform_pair_evalDistEq [SampleableType B] :
 /-- A uniform element of a fiber, for any enumeration of it, is the uniform preimage sampler. -/
 private theorem uniformElement_fiber_evalDistEq (fin : ∀ a, Fintype {b // ψ b = a})
     (ne : ∀ a, Nonempty {b // ψ b = a}) (a : A) :
-    (do let w ← @uniformElement {b // ψ b = a} (fin a) (ne a); pure (a, w.1) :
+    (do let w ← @uniformElement {b // ψ b = a} (fin a) (ne a); pure (a, w.val) :
         ProbComp (A × B)) =ᵈ
       ((fun b => (a, b)) <$>
         UniformPreimage.sampleUniformPreimage ψ a (UniformPreimage.preimage_nonempty ψ hψ a)) := by

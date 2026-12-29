@@ -60,7 +60,7 @@ theorem simulateQ_completeWith {ι : Type} {spec : OracleSpec ι}
 
 private def viewEntries {protocol : ProtocolSpec} {path : Path protocol}
     (view : TranscriptAt plainRoles protocol path) :=
-  Generic.Transcript.challengeEntries view.1
+  Generic.Transcript.challengeEntries view.val
 
 private theorem challengeEntries_completeWith {m : Type → Type} [Monad m] [LawfulMonad m]
     (protocol : ProtocolSpec) (path : Path protocol)
@@ -158,7 +158,7 @@ private theorem completeWith_run_of_replay {protocol : ProtocolSpec} {σ : Type}
   · intro ⟨view, st⟩ ⟨other, st'⟩ hz
     obtain ⟨hentries, hstate⟩ := Prod.mk.inj hz
     exact Prod.ext (Subtype.ext (transcript_eq_of_path_eq_of_challengeEntries_eq
-      (view.2.trans other.2.symm) hentries)) hstate
+      (view.property.trans other.property.symm) hentries)) hstate
   · rw [← StateT.run_map, challengeEntries_completeWith, h]
     exact (LawfulApplicative.map_pure _ _).symm
 
@@ -167,7 +167,7 @@ a defined draw with the same value. -/
 theorem completeWith_eq_some_iff (protocol : ProtocolSpec) (path : Path protocol)
     (draw : (q : ChallengeNode plainRoles protocol) → Option (challengeSpec plainRoles protocol q))
     (view : TranscriptAt plainRoles protocol path) :
-    completeWith protocol path draw = some view ↔ ∀ e ∈ view.1.challengeEntries, draw e.1 = some
+    completeWith protocol path draw = some view ↔ ∀ e ∈ view.val.challengeEntries, draw e.1 = some
       e.2 := by
   constructor
   · intro h
@@ -218,7 +218,7 @@ theorem complete_cache_hits {StmtIn : Type} {protocol : ProtocolSpec} [Decidable
     (so : QueryImpl (keyedChallengeSpec StmtIn protocol) ProbComp)
     (cache : (keyedChallengeSpec StmtIn protocol).QueryCache) (z)
     (hz : z ∈ support ((simulateQ so.withCaching (complete stmt path)).run cache)) :
-    ∀ e ∈ z.1.1.challengeEntries, z.2 (stmt, e.1) = some e.2 := by
+    ∀ e ∈ z.1.val.challengeEntries, z.2 (stmt, e.1) = some e.2 := by
   have hp := QueryImpl.simulateQ_toPartialImpl_snd_of_mem_support_run_simulateQ_withCaching
     so _ hz
   rw [complete, simulateQ_completeWith] at hp
@@ -404,7 +404,7 @@ theorem complete_of_challengeEntries_mem_log {Out : StmtIn → Path protocol →
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       prover.withQueryLog).run state))
     (view : TranscriptAt plainRoles protocol z.1.1.2.1)
-    (covered : ∀ e ∈ view.1.challengeEntries,
+    (covered : ∀ e ∈ view.val.challengeEntries,
       (⟨(z.1.1.1, e.1), e.2⟩ : (q : StmtIn × ChallengeNode plainRoles protocol)
         × keyedChallengeSpec StmtIn protocol q) ∈
         z.1.2.publicQueries.snd) :

@@ -342,7 +342,7 @@ theorem lookAhead_evalDistEq_of_recorded_chain [SampleableType U]
         let fresh ← $ᵗ (List.Vector (Vector U (SpongeSize.R U))
           (Lookahead.numBlocks (U := U) length - outputs.length))
         pure (ExperimentOutput.some (Vector.ofFn fun i : Fin length =>
-          ((outputs.map CanonicalSpongeState.rateSegment ++ fresh.1).flatMap
+          ((outputs.map CanonicalSpongeState.rateSegment ++ fresh.val).flatMap
             Vector.toList).getD i.val 0))) := by
   apply Lookahead.lookAhead_evalDistEq_of_chain _ input outputs length hne hlen
   · exact hchain.imp fun _ _ hfwd =>
@@ -372,7 +372,7 @@ theorem lookupOrLookAhead_evalDistEq_of_recorded_chain [SampleableType U]
         let fresh ← $ᵗ (List.Vector (Vector U (SpongeSize.R U))
           (Lookahead.numBlocks (U := U) (codec.challengeSize key.2.2) - outputs.length))
         let word := Vector.ofFn fun i : Fin (codec.challengeSize key.2.2) =>
-          ((outputs.map CanonicalSpongeState.rateSegment ++ fresh.1).flatMap
+          ((outputs.map CanonicalSpongeState.rateSegment ++ fresh.val).flatMap
             Vector.toList).getD i.val 0
         pure (some (word, (List.concat memo ⟨key, word⟩)))) := by
   have hlook := lookAhead_evalDistEq_of_recorded_chain hrecords hcf input outputs

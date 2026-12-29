@@ -48,7 +48,7 @@ theorem map_prime_principalOpenData_of_surjective
     ((le_sup_right : Ideal.span {gl} ≤ RingHom.ker φ ⊔ Ideal.span {gl})
       (Ideal.subset_span (Set.mem_singleton _)))
   have hprime : (Q.map φ).IsPrime :=
-    @Ideal.map_isPrime_of_surjective R S (R →+* S) _ _ _ _ φ hφ Q hQ hkerQ
+    Ideal.map_isPrime_of_surjective (H := hQ) hφ hkerQ
   have hcomap : (Q.map φ).comap φ = Q := by
     rw [Ideal.comap_map_of_surjective φ hφ Q]
     apply sup_eq_left.mpr

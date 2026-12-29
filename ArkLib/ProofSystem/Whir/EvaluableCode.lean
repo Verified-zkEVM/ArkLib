@@ -86,8 +86,8 @@ end EvaluableCode
 theorem row_index_lt (u : Fin (2 ^ k)) (w : Fin (2 ^ c)) :
     u.val + 2 ^ k * w.val < 2 ^ (k + c) := by
   rw [pow_add]
-  have hw : w.val + 1 ≤ 2 ^ c := w.2
-  calc u.val + 2 ^ k * w.val < 2 ^ k + 2 ^ k * w.val := by have := u.2; omega
+  have hw : w.val + 1 ≤ 2 ^ c := w.isLt
+  calc u.val + 2 ^ k * w.val < 2 ^ k + 2 ^ k * w.val := by have := u.isLt; omega
     _ = 2 ^ k * (w.val + 1) := by ring
     _ ≤ 2 ^ k * 2 ^ c := Nat.mul_le_mul_left _ hw
 

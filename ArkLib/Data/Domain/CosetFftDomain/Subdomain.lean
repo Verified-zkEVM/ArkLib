@@ -596,7 +596,7 @@ def twoNthRootAux (n i : ℕ) (ω : SmoothCosetFftDomain n F) (x : F) (fuel : �
 
 /-- Finds a `2 ^ i`th root of `x`. -/
 def twoNthRoot {n i : ℕ} {ω : SmoothCosetFftDomain n F} (x : ω.subdomain i) : ω :=
-  twoNthRootAux n i ω x.1 (2 ^ n)
+  twoNthRootAux n i ω x.val (2 ^ n)
 
 private lemma twoNthRootAux_correct {n i : ℕ} {ω : SmoothCosetFftDomain n F}
   (x : F) (fuel : ℕ) (hfuel : fuel ≤ 2 ^ n)

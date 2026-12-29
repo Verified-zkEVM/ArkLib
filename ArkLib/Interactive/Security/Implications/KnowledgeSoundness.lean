@@ -144,7 +144,7 @@ def SeenAlong : {protocol t : FreeM P Unit} → (pathPrefix : Cursor.Spine proto
     PartialTranscriptAt roles pathPrefix → BadMoves roles protocol → Prop
   | _, _, .root _, _, _ => False
   | _, _, .down (a := a) _ tail, history, bad =>
-    (owner roles a = .receiver ∧ history.1.1 ∈ bad (.root _) ⟨⟩) ∨
+    (owner roles a = .receiver ∧ history.1.val ∈ bad (.root _) ⟨⟩) ∨
       SeenAlong tail history.2 (BadMoves.below roles bad history.1)
 
 /-- No move is seen on the empty prefix. -/
@@ -158,7 +158,7 @@ theorem seenAlong_down {a : P.A} {next : P.B a → FreeM P Unit} {t : FreeM P Un
     (tail : Cursor.Spine (next b) t) (history : PartialTranscriptAt roles (.down b tail))
     (bad : BadMoves roles (.liftBind a next)) :
     SeenAlong roles (.down b tail) history bad ↔
-      (owner roles a = .receiver ∧ history.1.1 ∈ bad (.root _) ⟨⟩) ∨
+      (owner roles a = .receiver ∧ history.1.val ∈ bad (.root _) ⟨⟩) ∨
         SeenAlong roles tail history.2 (BadMoves.below roles bad history.1) := Iff.rfl
 
 /-- Extending a prefix by a move `x` adds the case that `x` is a bad receiver move. -/

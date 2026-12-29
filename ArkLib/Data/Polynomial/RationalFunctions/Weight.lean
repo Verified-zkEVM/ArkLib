@@ -673,7 +673,7 @@ omit [IsDomain F] in
 /-- The rational substitution `piZ` can be computed on the canonical representative. -/
 lemma piZ_eq_eval_canonicalRepOf𝒪 {H : F[X][Y]} (hH : 0 < H.natDegree)
     (z : F) (root : rationalRoot (monicize H) z) (β : 𝒪 H) :
-    (piZ z root) β = Polynomial.evalEvalRingHom z root.1 (canonicalRepOf𝒪 hH β) := by
+    (piZ z root) β = Polynomial.evalEvalRingHom z root.val (canonicalRepOf𝒪 hH β) := by
   conv_lhs => rw [← mk_canonicalRepOf𝒪 hH β]
   rfl
 
