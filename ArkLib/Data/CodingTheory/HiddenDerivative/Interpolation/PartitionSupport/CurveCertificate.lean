@@ -49,7 +49,7 @@ def partitionSupportColumns {D d W : ℕ} {L : ℝ} (hD : 0 < D) :
 theorem partitionSupportColumns_exponent {D d W : ℕ} {L : ℝ} (hD : 0 < D)
     (j : Fin (Fintype.card ↥(partitionSupportExponents D d W L hD))) :
     (partitionSupportColumns (d := d) (W := W) (L := L) hD j).exponent =
-      ((Fintype.equivFin ↥(partitionSupportExponents D d W L hD)).symm j).1 := by
+      ((Fintype.equivFin ↥(partitionSupportExponents D d W L hD)).symm j).val := by
   exact SourceColumn.exponent_enumerate _ _
 
 /-- The selected source columns are pairwise distinct. -/

@@ -610,7 +610,7 @@ private lemma exists_affine_image_card_le [SampleableType F] (T : Finset (F × F
     have hpq : ((x : F × F).1, (x : F × F).2) ≠ ((y : F × F).1, (y : F × F).2) := by
       simpa using (fun h ↦ hxy (Subtype.ext h) : (x : F × F) ≠ (y : F × F))
     simp only [hg']
-    have hcard := affine_collision_card_le_one (hμ₂' x x.2) (hμ₂' y y.2) hpq
+    have hcard := affine_collision_card_le_one (hμ₂' x x.property) (hμ₂' y y.property) hpq
     simpa only [Nat.cast_one, one_div] using
       (SampleableType.prEvent_uniformSample_le_div_iff _ (c := 1)).2 hcard
   obtain ⟨φ, hφ_supp, hφ_card⟩ :=
@@ -908,7 +908,7 @@ theorem exists_winningSetFor_ncard_ge_of_lambda_lt_card {k : ℕ} [SampleableTyp
       obtain ⟨s, _, hsab⟩ := hab
       -- `m = ↑s` is a message pair in `Smsg`; extract its agreement set `S'`.
       set m : (Fin k → F) × (Fin k → F) := (s : (Fin k → F) × (Fin k → F)) with hm
-      have hmSmsg : m ∈ Smsg := s.2
+      have hmSmsg : m ∈ Smsg := s.property
       rw [hSmsg, Finset.mem_filter] at hmSmsg
       obtain ⟨S', hS'card, hS'ag⟩ :=
         (encStack_mem_closeCodewordsRel_iff enc C hC m).mp hmSmsg.2

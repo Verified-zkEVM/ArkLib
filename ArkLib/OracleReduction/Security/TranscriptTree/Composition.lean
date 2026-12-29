@@ -396,13 +396,13 @@ def peelMsgAux : {ρ : Fin (m + 1)} → {T : ChallengeTree pSpec₁ arity₁ ρ}
 `peelMsgAux` dropped to its underlying path). -/
 def peelMsg {k : Fin m} {h : pSpec₁.dir k = .P_to_V} {msg : pSpec₁.Message ⟨k, h⟩}
     {child : ChallengeTree pSpec₁ arity₁ k.succ} (p : LeafPath (.msgNode k h msg child)) :
-    LeafPath child := (peelMsgAux p k h msg child rfl HEq.rfl).1
+    LeafPath child := (peelMsgAux p k h msg child rfl HEq.rfl).val
 
 /-- A `LeafPath` at a message node is `.msg` of its peel. -/
 theorem peelMsg_spec {k : Fin m} {h : pSpec₁.dir k = .P_to_V} {msg : pSpec₁.Message ⟨k, h⟩}
     {child : ChallengeTree pSpec₁ arity₁ k.succ} (p : LeafPath (.msgNode k h msg child)) :
     p = @LeafPath.msg _ _ _ k h msg child (peelMsg p) :=
-  eq_of_heq (peelMsgAux p k h msg child rfl HEq.rfl).2
+  eq_of_heq (peelMsgAux p k h msg child rfl HEq.rfl).property
 
 /-- Peel the branch index and child path from a `LeafPath` at a challenge node, bundled with the
 reconstruction `p = .chal j p'`. Non-recursive, like `peelMsgAux`. -/
@@ -434,7 +434,7 @@ def chalPeel {k : Fin m} {h : pSpec₁.dir k = .V_to_P}
     {children : Fin (arity₁ ⟨k, h⟩) → ChallengeTree pSpec₁ arity₁ k.succ}
     (p : LeafPath (.chalNode k h challenges children)) :
     (j : Fin (arity₁ ⟨k, h⟩)) × LeafPath (children j) :=
-  (chalPeelAux p k h challenges children rfl HEq.rfl).1
+  (chalPeelAux p k h challenges children rfl HEq.rfl).val
 
 /-- A `LeafPath` at a challenge node is `.chal` of its peeled index and child path. -/
 theorem chalPeel_spec {k : Fin m} {h : pSpec₁.dir k = .V_to_P}
@@ -442,7 +442,7 @@ theorem chalPeel_spec {k : Fin m} {h : pSpec₁.dir k = .V_to_P}
     {children : Fin (arity₁ ⟨k, h⟩) → ChallengeTree pSpec₁ arity₁ k.succ}
     (p : LeafPath (.chalNode k h challenges children)) :
     p = @LeafPath.chal _ _ _ k h challenges children (chalPeel p).1 (chalPeel p).2 :=
-  eq_of_heq (chalPeelAux p k h challenges children rfl HEq.rfl).2
+  eq_of_heq (chalPeelAux p k h challenges children rfl HEq.rfl).property
 
 /-- A `LeafPath` at a leaf tree is `.leaf`. Direct `cases`/`match` fails the dependent-elimination
 round equation (`m = ↑m'`), so route via `LeafPath.rec`, discharging the message/challenge branches

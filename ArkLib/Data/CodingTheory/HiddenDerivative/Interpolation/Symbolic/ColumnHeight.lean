@@ -73,7 +73,7 @@ theorem exists_primitive_interpolant_of_column_height (m ℓ h : ℕ) (centers :
   obtain ⟨v, hv, hMv, hvdeg, hspan⟩ :=
     Matrix.exists_primitive_ne_zero_mulVec_eq_zero_column_degreeLT_of_rank_le M
       (fun j => ℓ * (columns j).y₀) h
-      (fun i j => natDegree_localConstraintMatrix_le m ℓ centers received hreceived columns i.1 j)
+      (fun i j => natDegree_localConstraintMatrix_le m ℓ centers received hreceived columns i.val j)
       φ hφ hrankM hsurplus
   refine ⟨v, hv, hvdeg, hspan,
     fun ψ => SourceColumn.map_interpolant_ne_zero hcolumns ψ

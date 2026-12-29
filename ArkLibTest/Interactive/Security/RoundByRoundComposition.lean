@@ -55,7 +55,7 @@ def plainGuessState (R : Type) [DecidableEq R] :
   toFun {_} pathPrefix history stmt := match pathPrefix with
     | .root _ => stmt = true
     | .down _ (.root _) => stmt = true
-    | .down _ (.down _ (.root _)) => (stmt || decide (history.1.1 = history.2.1.1)) = true
+    | .down _ (.down _ (.root _)) => (stmt || decide (history.1.val = history.2.1.val)) = true
   emptyTranscript _ h := h
   proverMove pathPrefix _ _ ho hfalse _ := by
     cases pathPrefix with
@@ -96,7 +96,7 @@ theorem plainGuess_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R] [Sam
   | down b tail =>
       cases tail with
       | root =>
-          let x : R := history.1.1
+          let x : R := history.1.val
           have hsample :
               sampleAt plainRoles (plainGuessDraw R) (.down b (.root _)) hr =
                 ($ᵗ R : ProbComp R) :=
@@ -139,7 +139,7 @@ def rejectingPlainState (R : Type) [DecidableEq R] :
   toFun {_} pathPrefix history stmt := match pathPrefix with
     | .root _ => stmt = true
     | .down _ (.root _) => stmt = true
-    | .down _ (.down _ (.root _)) => (stmt || decide (history.1.1 = history.2.1.1)) = true
+    | .down _ (.down _ (.root _)) => (stmt || decide (history.1.val = history.2.1.val)) = true
   emptyTranscript _ h := h
   proverMove pathPrefix _ _ ho hfalse _ := by
     cases pathPrefix with
@@ -178,7 +178,7 @@ theorem rejectingPlain_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R] 
   | down b tail =>
       cases tail with
       | root =>
-          let x : R := history.1.1
+          let x : R := history.1.val
           have hsample :
               sampleAt plainRoles (plainGuessDraw R) (.down b (.root _)) hr =
                 ($ᵗ R : ProbComp R) :=
@@ -285,7 +285,7 @@ def oracleGuessState (R : Type) [DecidableEq R] :
   toFun {_} pathPrefix history stmt := match pathPrefix with
     | .root _ => stmt.1 = true
     | .down _ (.root _) => stmt.1 = true
-    | .down _ (.down _ (.root _)) => (stmt.1 || decide (history.1.1 = history.2.1.1)) = true
+    | .down _ (.down _ (.root _)) => (stmt.1 || decide (history.1.val = history.2.1.val)) = true
   emptyTranscript _ h := h
   proverMove pathPrefix _ _ ho hfalse _ := by
     cases pathPrefix with
@@ -329,7 +329,7 @@ theorem oracleGuess_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R] [Sa
   | down b tail =>
       cases tail with
       | root =>
-          let x : R := history.1.1
+          let x : R := history.1.val
           have hsample :
               sampleAt oracleRoles ⟨oracleGuessDraw R⟩ (.down b (.root _)) hr =
                 ($ᵗ R : ProbComp R) :=
@@ -436,7 +436,7 @@ def oracleGuessKS (R : Type) [DecidableEq R] :
     | .root _ => stmt.1 = true ∧ w = true
     | .down _ (.root _) => stmt.1 = true ∧ w = true
     | .down _ (.down _ (.root _)) =>
-        (stmt.1 || decide (history.1.1 = history.2.1.1)) = true ∧ w = true
+        (stmt.1 || decide (history.1.val = history.2.1.val)) = true ∧ w = true
   extractRoot _ w := some w
   extractStep _ {_ _} _ _ _ w := w
   extractLeaf _ _ _ w := w
@@ -481,7 +481,7 @@ theorem oracleGuess_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [Decidable
   | down b tail =>
       cases tail with
       | root =>
-          let x : R := history.1.1
+          let x : R := history.1.val
           have hsample :
               sampleAt oracleRoles ⟨oracleGuessDraw R⟩ (.down b (.root _)) hr =
                 ($ᵗ R : ProbComp R) :=
@@ -585,7 +585,7 @@ def taggedGuessKS (R : Type) [DecidableEq R] {WitIn W : Type}
     | .root _ => stmt.1.1 = true ∧ b = stmt.1.2
     | .down _ (.root _) => stmt.1.1 = true ∧ b = stmt.1.2
     | .down _ (.down _ (.root _)) =>
-        (stmt.1.1 || decide (history.1.1 = history.2.1.1)) = true ∧ b = stmt.1.2
+        (stmt.1.1 || decide (history.1.val = history.2.1.val)) = true ∧ b = stmt.1.2
   extractRoot _ b := some (mkIn b)
   extractStep _ {_ _} _ _ _ b := b
   extractLeaf _ _ _ w := outTag w
@@ -637,7 +637,7 @@ theorem taggedGuess_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [Decidable
   | down b tail =>
       cases tail with
       | root =>
-          let x : R := history.1.1
+          let x : R := history.1.val
           have hsample :
               sampleAt oracleRoles ⟨oracleGuessDraw R⟩ (.down b (.root _)) hr =
                 ($ᵗ R : ProbComp R) :=

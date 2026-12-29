@@ -113,19 +113,17 @@ theorem optionEquivRight_coeff_coeff
     simp only [coeff_monomial]
     split_ifs with hmd him
     · subst m
-      have hnone : d none = i := by
+      have hnone : i = d none := by
         simpa using congrArg (fun e : Option σ →₀ ℕ ↦ e none) him
-      rw [Polynomial.coeff_monomial_apply, ite_eq_left_of_eq_true _ _ (eq_true hnone)]
+      rw [Polynomial.coeff_monomial_apply, ite_eq_left hnone]
     · subst m
-      rw [Polynomial.coeff_monomial_apply, ite_eq_right_of_eq_false _ _ (eq_false ?_)]
-      intro hnone
-      apply him
-      rw [← hnone]
-      exact (Finsupp.optionElim_some d).symm
+      rw [Polynomial.coeff_monomial_apply, ite_eq_right]
+      rintro rfl
+      exact him (Finsupp.optionElim_some d)
     · exfalso
       apply hmd
       rename_i hEq
-      rw [hEq]
+      rw [← hEq]
       simp
     · simp
 

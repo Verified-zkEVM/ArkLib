@@ -9,7 +9,7 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.Codec
 public import ArkLib.OracleReduction.NARG.FiatShamir.DecoderBias
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.TaggedExecution
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Nondegeneracy
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Sponge
+public import ArkLib.Security.DuplexSponge.Sponge
 public import ArkLib.OracleReduction.Prelude
 public import ArkLib.OracleReduction.Security.ChallengePresampling
 public import VCVio.EvalDist.EvalDistEq
@@ -631,7 +631,7 @@ private theorem run_iid_armed
     exact hInitial sponge hSponge
   | succ i _ =>
     have hDir : pSpec.dir i = .P_to_V :=
-      hnd.dir_pred_eq_P_to_V j.2 (by simpa using hj) i.isLt
+      hnd.dir_pred_eq_P_to_V j.property (by simpa using hj) i.isLt
     simp only [TaggedExecution.run, Fin.induction_succ, simulateQ_bind, mem_support_bind_iff] at h
     obtain ⟨previous, _, hRound⟩ := h
     unfold TaggedExecution.round at hRound

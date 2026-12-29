@@ -72,7 +72,7 @@ private theorem verifyQueries_probability_le_of_density
         (QueryRound.verifyQueries s hs l α xs).run).run ≠ none] ≤
       ENNReal.ofReal (1 - τ) ^ l := by
   rw [verifyQueries_probability_eq]
-  apply pow_le_pow_left' _ l
+  apply pow_le_pow_left _ l
   have h := ENNReal.ofReal_le_ofReal hdensity
   simpa [ENNReal.ofReal_div_of_pos, show (0 : ℝ) < 2 ^ n by positivity] using h
 
@@ -279,7 +279,7 @@ private theorem knowledge_soundness_with_of_history_extractor
         (acceptingQueries s (round_bound hdom) (queryHistory s l f tr)
           (queryFoldChallenges s l tr)).card →
       ∃ p ∈ e f tr, (Code.relHammingDist (fun z ↦ f (initialQuery z))
-        (fun z ↦ p.1.eval (ω z)) : ℝ) ≤ δ)
+        (fun z ↦ p.val.eval (ω z)) : ℝ) ≤ δ)
     {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl emptySpec0 (StateT σ ProbComp)) :
     (reduction k (ω := ω) s d hdom l).verifier.toVerifier.knowledgeSoundnessWith init impl
@@ -291,7 +291,7 @@ private theorem knowledge_soundness_with_of_history_extractor
       (tr : (pSpec k (ω := ω) s l).Transcript
         (queryChallenge (ω := ω) s l).val.castSucc) ↦
     ∀ p ∈ e f tr, ¬ (Code.relHammingDist (fun z ↦ f (initialQuery z))
-      (fun z ↦ p.1.eval (ω z)) : ℝ) ≤ δ
+      (fun z ↦ p.val.eval (ω z)) : ℝ) ≤ δ
   let E := fun (stmt : Statement F (0 : Fin (k + 1)) ×
       ∀ j, OracleStatement s ω 0 j) (tr : (pSpec k (ω := ω) s l).FullTranscript) ↦
     queryBad s d l (round_bound hdom) (initialOracle s stmt)

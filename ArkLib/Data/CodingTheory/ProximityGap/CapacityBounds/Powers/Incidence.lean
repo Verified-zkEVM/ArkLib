@@ -136,7 +136,7 @@ noncomputable def powers_bad_witness_of_bad_seed_subtype
     (x : {x : F // x ∈ B}) :
     PowersBadWitness C k U (powers_bad_seed_embedding B x) δ := by
   apply powers_bad_witness_of_is_mca
-  exact (hB x.1).mp x.2
+  exact (hB x.val).mp x.property
 
 open scoped BigOperators in
 private theorem powers_bad_witness_w_eq_interpolated_of_eq_on_large_finset
@@ -339,7 +339,7 @@ theorem powers_collision_tuple_card_le
       (Fintype.card S) ^ t := by
   classical
   let C := {xs : Fin (t + 1) → S // xs i = xs j}
-  let f : C → (Fin t → S) := fun xs => Fin.removeNth j xs.1
+  let f : C → (Fin t → S) := fun xs => Fin.removeNth j xs.val
   have hf : Function.Injective f := by
     intro x y hxy
     apply Subtype.ext
@@ -347,13 +347,13 @@ theorem powers_collision_tuple_card_le
     by_cases hp : p = j
     · subst p
       obtain ⟨z, hz⟩ := Fin.exists_succAbove_eq hij
-      have hi : x.1 i = y.1 i := by
+      have hi : x.val i = y.val i := by
         have hzxy := congrFun hxy z
         simpa [f, Fin.removeNth, hz] using hzxy
       calc
-        x.1 j = x.1 i := x.2.symm
-        _ = y.1 i := hi
-        _ = y.1 j := y.2
+        x.val j = x.val i := x.property.symm
+        _ = y.val i := hi
+        _ = y.val j := y.property
     · obtain ⟨z, hz⟩ := Fin.exists_succAbove_eq hp
       have hzxy := congrFun hxy z
       simpa [f, Fin.removeNth, hz] using hzxy

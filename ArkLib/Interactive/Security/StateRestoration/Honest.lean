@@ -337,7 +337,7 @@ theorem Verifier.runStage_complete_then_verify
         (sampler plainRoles protocol QueryImpl.challengeWithCoins))
       let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (Generic.Transcript.path tr))
       let verdict ← simulateQ QueryImpl.verifierWithCoins
-        ((V.liftWorld embedding).verify stmt view.1).run
+        ((V.liftWorld embedding).verify stmt view.val).run
       pure (pack tr out view verdict))).run state =
     (simulateQ (world.prod (.cached _)).withImports.impl
       ((fun obs : Outcome plainRoles protocol ProverOut StmtOut =>
@@ -377,16 +377,16 @@ types it. -/
 def SRProver.ofTranscriptProverStrategy {Payload : Transcript protocol' → Type} (stmt : StmtIn)
     (p : ProverStrategy (unifSpec + ambient) protocol' Payload) :
     SRProver ambient StmtIn protocol' (fun _ path => (view : TranscriptAt plainRoles protocol' path)
-      × Payload view.1) :=
+      × Payload view.val) :=
   SRProver.ofProverStrategy
-    (Out := fun _ path => (view : TranscriptAt plainRoles protocol' path) × Payload view.1) stmt
+    (Out := fun _ path => (view : TranscriptAt plainRoles protocol' path) × Payload view.val) stmt
     (Strategy.mapOutput (fun tr output => ⟨⟨tr, rfl⟩, output⟩) p)
 
 /-- Keep the input statement, transcript, prover output and verdict of a state-restoration run. -/
 def SROutcome.toOutcome (result : SROutcome ambient StmtIn protocol' Out StmtOut) :
     (stmt : StmtIn) × Outcome plainRoles protocol' (fun tr => Out stmt tr.path) StmtOut :=
-  ⟨result.stmt, result.view.1,
-    cast (congrArg (Out result.stmt) result.view.2.symm) result.proverOut,
+  ⟨result.stmt, result.view.val,
+    cast (congrArg (Out result.stmt) result.view.property.symm) result.proverOut,
     result.verdict⟩
 
 private theorem simulateQ_withQueryLog_bind_fst {ι₀ ι₁ α β : Type}
@@ -409,15 +409,15 @@ private theorem map_srGame_ofProverStrategy (V : Verifier verifierSpec protocol'
           (sampler plainRoles protocol' QueryImpl.challengeWithCoins))
       let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (Generic.Transcript.path tr))
       let verdict ← simulateQ QueryImpl.verifierWithCoins
-        ((V.liftWorld embedding).verify stmt view.1).run
-      pure ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out, verdict⟩) := by
+        ((V.liftWorld embedding).verify stmt view.val).run
+      pure ⟨stmt, view.val, cast (congrArg (Out stmt) view.property.symm) out, verdict⟩) := by
   let finish (z : (stmt : StmtIn) × (path : Path protocol') × Out stmt path) :
       OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol'))
         ((stmt : StmtIn) × Outcome plainRoles protocol' (fun tr => Out stmt tr.path) StmtOut) := do
     let view ← simulateQ QueryImpl.challengeWithCoins (complete z.1 z.2.1)
-    let decision := ((V.liftWorld embedding).verify z.1 view.1).run
+    let decision := ((V.liftWorld embedding).verify z.1 view.val).run
     let ⟨verdict, _⟩ ← simulateQ QueryImpl.verifierWithCoins decision.withQueryLog
-    pure ⟨z.1, view.1, cast (congrArg (Out z.1) view.2.symm) z.2.2, verdict⟩
+    pure ⟨z.1, view.val, cast (congrArg (Out z.1) view.property.symm) z.2.2, verdict⟩
   simp only [srGame, _root_.map_bind, LawfulApplicative.map_pure, SROutcome.toOutcome]
   change ((SRProver.ofProverStrategy stmt p).withQueryLog >>= fun z => finish z.1) = _
   have dropLog : ((SRProver.ofProverStrategy stmt p).withQueryLog >>= fun z => finish z.1) =
@@ -429,10 +429,10 @@ private theorem map_srGame_ofProverStrategy (V : Verifier verifierSpec protocol'
   dsimp only
   apply bind_congr
   intro view
-  let decision := ((V.liftWorld embedding).verify stmt view.1).run
+  let decision := ((V.liftWorld embedding).verify stmt view.val).run
   let pack (verdict : Option StmtOut) :
       (stmt : StmtIn) × Outcome plainRoles protocol' (fun tr => Out stmt tr.path) StmtOut :=
-    ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out, verdict⟩
+    ⟨stmt, view.val, cast (congrArg (Out stmt) view.property.symm) out, verdict⟩
   exact simulateQ_withQueryLog_bind_fst QueryImpl.verifierWithCoins decision
     (fun v => pure (pack v))
 
@@ -472,7 +472,7 @@ theorem Verifier.runStage_srGame_ofProverStrategy
     (α := (stmt' : StmtIn) × Outcome plainRoles protocol' (fun tr => Out stmt' tr.path) StmtOut)
       world stmt p state
     (fun _ out view verdict =>
-      ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out, verdict⟩) embedding
+      ⟨stmt, view.val, cast (congrArg (Out stmt) view.property.symm) out, verdict⟩) embedding
 
 /-- Running state restoration on the messages of an interactive prover gives the same joint
 distribution of statement and outcome as running that prover with cached challenges at the fixed
@@ -511,7 +511,7 @@ theorem Verifier.experiment_srGame_ofTranscriptProverStrategy {Payload : Transcr
         (world.prod (.cached _)).experiment (V.runWithCoins stmt p embedding) := by
   unfold SRProver.ofTranscriptProverStrategy
   have agreement := V.experiment_srGame_ofProverStrategy
-    (Out := fun _ path => (view : TranscriptAt plainRoles protocol' path) × Payload view.1) world
+    (Out := fun _ path => (view : TranscriptAt plainRoles protocol' path) × Payload view.val) world
     stmt (Strategy.mapOutput (fun tr out => ⟨⟨tr, rfl⟩, out⟩) p) embedding
   erw [agreement, runWithCoins_mapOutput, StatefulOracle.experiment_map, Functor.map_map]
 

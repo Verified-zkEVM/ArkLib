@@ -231,8 +231,8 @@ responses; use the latter when an interpreted environment is essential, with an 
 Do not introduce a third cost-bound predicate. An adapter from FRI's deterministic `profile`
 should prove equality to the chosen VCVio instrumentation before transporting its bounds.
 
-Retain finite coordinate vectors such as FRI's `CostKind → ℕ`; `CostModel` already supports
-them. `ResourceProfile ℕ Capability` is useful when separating intrinsic work from calls to
+Retain finite coordinate vectors such as FRI's `CostKind → ℕ`; VCVio's charge functions
+`spec.Domain → ω` already support them, since `ω` may be a vector type. `ResourceProfile ℕ Capability` is useful when separating intrinsic work from calls to
 external capabilities. It need not replace every existing vector. If capabilities are substituted,
 use `ResourceProfile.instantiate` and prove the bound for the actual handler programs. Its
 algebraic substitution identity alone does not price a handler or establish its semantics.
@@ -315,10 +315,11 @@ view, on the converted output witness and both query logs. The predicate
   has `n` counted queries (`MeasuredProgram.CostWithin`).
 
 The cost type `ω` is a parameter: PolyFun's cost language and a change of cost model
-(`MeasuredProgram.mapCost`) instantiate it. `srGame_countedQueries_le` shows that the prover log of
-every supported outcome of a `Q`-bounded prover has at most `Q` counted queries. With it, for a
-budget monotone in the number of counted queries, `charge_le` bounds the cost by `budget Q stmt`
-on the game's outcomes.
+(`MeasuredProgram.mapCost`) instantiate it. `Verifier.srKnowledgeSoundnessWithResources.mapCost`
+maps the predicate along a monotone additive map. `srGame_countedQueries_le` shows that the prover
+log of every supported outcome of a `Q`-bounded prover has at most `Q` counted queries. With it,
+for a budget monotone in the number of counted queries, `charge_le` bounds the cost by
+`budget Q stmt` on the game's outcomes.
 
 `Security/StateRestoration/MeasuredOfRoundByRound.lean` proves the predicate from a measured
 knowledge state function `M`:
@@ -341,7 +342,9 @@ that `budget` is monotone in `n` and nonnegative at `n = 0`, and that `0 ≤ rea
 to a read is the log's entry, found without charge. The per-entry charge therefore counts reads, not
 the search for an entry. The corollary
 `Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` combines both
-steps. [D23](interaction-rebuild/D23-resource-indexed-security.md) records the design.
+steps. `NARG.Verifier.knowledgeSoundnessWithResources.mapCost` maps the NARG predicate along a
+monotone additive map. [D23](interaction-rebuild/D23-resource-indexed-security.md) records the
+design.
 
 **Current straight-line extraction.** For straight-line extraction outside state restoration,
 `Security/Implications/MeasuredKnowledgeSoundness.lean` is the current measured result:

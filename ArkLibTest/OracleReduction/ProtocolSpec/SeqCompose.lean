@@ -50,7 +50,7 @@ theorem chals_type : ∀ (k : ℕ) (i : Fin (len k)), (chals k).Type i = Fin 7
 /-- The challenges' defaults of `chals k`, by the instance of `++ₚ` at every round. -/
 @[instance_reducible]
 def chalsDefault : (k : ℕ) → ∀ i, Inhabited ((chals k).Challenge i)
-  | 0 => fun i => i.1.elim0
+  | 0 => fun i => i.val.elim0
   | k + 1 => instInhabitedChallengeAppend (pSpec₁ := chal) (pSpec₂ := chals k)
       (h₂ := chalsDefault k)
 

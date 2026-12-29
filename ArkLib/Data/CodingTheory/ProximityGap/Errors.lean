@@ -253,7 +253,7 @@ theorem caError_affineSpace_eq (C : Set (ι → A)) (k : ℕ) (δ_fld δ_int : �
       ⨆ u : WordStack A (Fin (k + 1)) ι,
         if jointProximity C (u := u) δ_int then (0 : ENNReal)
         else Pr{let y ← $ᵗ ↥(Affine.affineSubspaceAtOrigin (F := F) (u 0) (Fin.tail u))}[
-          δᵣ(y.1, C) ≤ δ_fld] := by
+          δᵣ(y.val, C) ≤ δ_fld] := by
   unfold caError
   congr 1
   funext u
@@ -716,6 +716,259 @@ private lemma line_close_of_isMCA_affineLine
       have := congr_fun hproj ⟨i, hi⟩
       exact hne (by simpa [projectedWord, AffineLineGenerator] using this)
 
+omit [SampleableType F] [Nonempty ι] in
+/-- Let `c` be two codewords that differ from the rows of `u` in at most `⌊δ n⌋` positions, where
+`2 ⌊δ n⌋` is below the minimum distance. If mutual correlated agreement fails for `u` at `γ`
+(`IsMCA`), then the combinations of `u` and of `c` at `γ` agree in a position where the pairs `u`
+and `c` differ. -/
+private lemma exists_mem_pairErrors_of_isMCA_affineLine
+    (C : LinearCode ι F) {u c : Fin 2 → ι → F} {δ : ℝ≥0} (hc : ∀ j, c j ∈ C)
+    (hE : (pairErrors u c).card ≤ Nat.floor (δ * Fintype.card ι))
+    (hud : 2 * Nat.floor (δ * Fintype.card ι) < Code.dist (C : Set (ι → F))) {γ : F}
+    (h : IsMCA (AffineLineGenerator F) C γ u (δ : ℝ)) :
+    ∃ i ∈ pairErrors u c, (u 0 i - c 0 i) + γ * (u 1 i - c 1 i) = 0 := by
+  classical
+  set e := Nat.floor (δ * Fintype.card ι)
+  obtain ⟨T, hT, hcomb, hfail⟩ := h
+  rw [LinearCode.mem_projectedCodeSubmod_iff] at hcomb
+  obtain ⟨w, hw, hproj⟩ := hcomb
+  have hcγ : c 0 + γ • c 1 ∈ C := C.add_mem (hc 0) (C.smul_mem γ (hc 1))
+  have hTnat : Fintype.card ι - T.card ≤ e := by
+    apply Nat.le_floor
+    rw [← NNReal.coe_le_coe, NNReal.coe_natCast, Nat.cast_sub (Finset.card_le_univ T)]
+    push_cast
+    linarith
+  have huw : Δ₀(u 0 + γ • u 1, w) ≤ e := by
+    rw [hammingDist_eq_disagreementCols_card]
+    calc
+      (disagreementCols (u 0 + γ • u 1) w).card ≤ Tᶜ.card := by
+        apply Finset.card_le_card
+        intro i hi
+        rw [Finset.mem_compl]
+        intro hiT
+        have heq := congr_fun hproj ⟨i, hiT⟩
+        exact (mem_disagreementCols.mp hi) (by
+          simpa [projectedWord, AffineLineGenerator] using heq)
+      _ = Fintype.card ι - T.card := Finset.card_compl T
+      _ ≤ e := hTnat
+  have huc : Δ₀(u 0 + γ • u 1, c 0 + γ • c 1) ≤ e := by
+    rw [hammingDist_eq_disagreementCols_card]
+    apply le_trans (Finset.card_le_card (t := pairErrors u c) ?_) hE
+    intro i hi
+    simp only [mem_disagreementCols, Pi.add_apply, Pi.smul_apply] at hi
+    by_contra hiE
+    simp only [pairErrors, Finset.mem_union, mem_disagreementCols, not_or] at hiE
+    exact hi (by simp [of_not_not hiE.1, of_not_not hiE.2])
+  have hw_eq : w = c 0 + γ • c 1 := by
+    apply Code.eq_of_lt_dist hw hcγ
+    calc
+      Δ₀(w, c 0 + γ • c 1) ≤
+          Δ₀(w, u 0 + γ • u 1) + Δ₀(u 0 + γ • u 1, c 0 + γ • c 1) :=
+        hammingDist_triangle _ _ _
+      _ ≤ e + e := by simpa [hammingDist_comm] using Nat.add_le_add huw huc
+      _ < Code.dist (C : Set (ι → F)) := by omega
+  have hnsub : ¬ T ⊆ (pairErrors u c)ᶜ := by
+    intro hsub
+    obtain ⟨j, hj⟩ := hfail
+    apply hj
+    rw [LinearCode.mem_projectedCodeSubmod_iff]
+    refine ⟨c j, hc j, ?_⟩
+    funext i
+    have hiE : (i : ι) ∉ pairErrors u c := Finset.mem_compl.mp (hsub i.property)
+    simp only [pairErrors, Finset.mem_union, mem_disagreementCols, not_or] at hiE
+    fin_cases j
+    · simp [projectedWord, of_not_not hiE.1]
+    · simp [projectedWord, of_not_not hiE.2]
+  rw [Finset.not_subset] at hnsub
+  obtain ⟨i, hiT, hiE⟩ := hnsub
+  refine ⟨i, Finset.notMem_compl.mp hiE, ?_⟩
+  have heq := congr_fun hproj ⟨i, hiT⟩
+  have hline : u 0 i + γ * u 1 i = w i := by
+    simpa [projectedWord, AffineLineGenerator] using heq
+  rw [hw_eq] at hline
+  have hline' : u 0 i + γ * u 1 i = c 0 i + γ * c 1 i := by
+    simpa [Pi.add_apply, Pi.smul_apply] using hline
+  linear_combination hline'
+
+omit [SampleableType F] [Nonempty ι] in
+/-- Let `c` be two codewords that differ from the rows of `u` in at most `⌊δ n⌋` positions, where
+`2 ⌊δ n⌋` is below the minimum distance. Then mutual correlated agreement fails for `u` (`IsMCA`) at
+no more scalars than there are positions where `u` and `c` differ. -/
+private lemma card_le_card_pairErrors_of_isMCA_affineLine
+    (C : LinearCode ι F) {u c : Fin 2 → ι → F} {δ : ℝ≥0} (hc : ∀ j, c j ∈ C)
+    (hE : (pairErrors u c).card ≤ Nat.floor (δ * Fintype.card ι))
+    (hud : 2 * Nat.floor (δ * Fintype.card ι) < Code.dist (C : Set (ι → F))) {B : Finset F}
+    (hB : ∀ γ ∈ B, IsMCA (AffineLineGenerator F) C γ u (δ : ℝ)) :
+    B.card ≤ (pairErrors u c).card := by
+  choose f hfE hfcancel using fun γ : B =>
+    exists_mem_pairErrors_of_isMCA_affineLine C hc hE hud (hB γ γ.property)
+  have hfinj : Function.Injective f := by
+    intro γ γ' hff
+    have hγ := hfcancel γ
+    have hγ' := hfcancel γ'
+    rw [hff] at hγ
+    have hpair := hfE γ'
+    simp only [pairErrors, Finset.mem_union, mem_disagreementCols] at hpair
+    have hnonzero : u 1 (f γ') - c 1 (f γ') ≠ 0 := by
+      intro hz
+      rw [hz, mul_zero, add_zero] at hγ'
+      have h0 : u 0 (f γ') = c 0 (f γ') := sub_eq_zero.mp hγ'
+      rcases hpair with h0' | h1'
+      · exact h0' h0
+      · exact h1' (sub_eq_zero.mp hz)
+    apply Subtype.ext
+    apply (mul_left_cancel₀ hnonzero)
+    linear_combination hγ - hγ'
+  let fE : B → pairErrors u c := fun γ => ⟨f γ, hfE γ⟩
+  have hfEinj : Function.Injective fE := fun γ γ' h => hfinj (congrArg Subtype.val h)
+  calc
+    B.card = Fintype.card B := (Fintype.card_coe B).symm
+    _ ≤ Fintype.card (pairErrors u c) := Fintype.card_le_of_injective fE hfEinj
+    _ = (pairErrors u c).card := Fintype.card_coe _
+
+omit [SampleableType F] [Nonempty ι] in
+/-- Let `B` be a nonempty set of at most `e` scalars, where `e` is less than the block length. Then
+there are two words `v`, and a shift `β` of the scalars, with these properties: `v` and `c` differ
+in exactly `e + 1` positions, each row of `v` differs from that of `c` in at most `e` positions, and
+so do the combinations of `v` and of `c` at the scalar `γ - β`, for each `γ` in `B`. -/
+private lemma exists_card_pairErrors_eq_succ_and_hammingDist_le
+    (c : Fin 2 → ι → F) {B : Finset F} (hB : B.Nonempty) {e : ℕ} (hBcard : B.card ≤ e)
+    (he : e < Fintype.card ι) :
+    ∃ (v : Fin 2 → ι → F) (β : F), (pairErrors v c).card = e + 1 ∧ (∀ j, Δ₀(v j, c j) ≤ e) ∧
+      ∀ γ ∈ B, Δ₀(v 0 + (γ - β) • v 1, c 0 + (γ - β) • c 1) ≤ e := by
+  classical
+  obtain ⟨β, hβ⟩ := hB
+  let βB : B := ⟨β, hβ⟩
+  obtain ⟨K, _hKuniv, hKcard⟩ :=
+    Finset.exists_subset_card_eq (s := (Finset.univ : Finset ι)) (Nat.succ_le_of_lt he)
+  have hEmbCard : Fintype.card B ≤ Fintype.card K := by
+    rw [Fintype.card_coe, Fintype.card_coe, hKcard]
+    exact hBcard.trans (Nat.le_succ e)
+  let emb : B ↪ K := (Function.Embedding.nonempty_of_card_le hEmbCard).some
+  let assigned (i : ι) : Prop := ∃ γ : B, (emb γ).val = i
+  let slope (i : ι) : F := if h : assigned i then (Classical.choose h).val - β else 0
+  have hembK (γ : B) : (emb γ).val ∈ K := (emb γ).property
+  have hslope (γ : B) : slope (emb γ).val = γ.val - β := by
+    simp only [slope]
+    split
+    next h =>
+      have heq : Classical.choose h = γ := by
+        apply emb.injective
+        apply Subtype.ext
+        exact Classical.choose_spec h
+      rw [heq]
+    next h => exact (h ⟨γ, rfl⟩).elim
+  let v : Fin 2 → ι → F := fun j i =>
+    if hi : i ∈ K then
+      if j = 0 then c 0 i + if assigned i then -slope i else 1
+      else c 1 i + if assigned i then 1 else 0
+    else c j i
+  have hpairV : pairErrors v c = K := by
+    ext i
+    by_cases hiK : i ∈ K
+    · by_cases hiA : assigned i <;> simp [pairErrors, v, hiK, hiA, one_ne_zero]
+    · simp [pairErrors, v, hiK]
+  have hrow1 : Δ₀(v 1, c 1) ≤ e := by
+    rw [hammingDist_eq_disagreementCols_card]
+    let R := Finset.univ.image fun γ : B => (emb γ).val
+    apply le_trans (Finset.card_le_card (t := R) ?_) ?_
+    · intro i hi
+      simp only [mem_disagreementCols] at hi
+      have hiK : i ∈ K := by
+        by_contra hiK
+        simp [v, hiK] at hi
+      have hiA : assigned i := by
+        by_contra hiA
+        simp [v, hiK, hiA] at hi
+      obtain ⟨γ, hγ⟩ := hiA
+      exact Finset.mem_image.mpr ⟨γ, Finset.mem_univ _, hγ⟩
+    · calc
+        R.card ≤ B.card := by
+          dsimp only [R]
+          simpa using (Finset.card_image_le :
+            ((Finset.univ : Finset B).image fun γ : B => (emb γ).val).card ≤
+              (Finset.univ : Finset B).card)
+        _ ≤ e := hBcard
+  have hrow0 : Δ₀(v 0, c 0) ≤ e := by
+    rw [hammingDist_eq_disagreementCols_card]
+    apply le_trans (Finset.card_le_card (t := K.erase (emb βB).val) ?_) ?_
+    · intro i hi
+      simp only [mem_disagreementCols] at hi
+      have hiK : i ∈ K := by
+        by_contra hiK
+        simp [v, hiK] at hi
+      rw [Finset.mem_erase]
+      refine ⟨?_, hiK⟩
+      intro hiβ
+      subst i
+      have hiA : assigned (emb βB).val := ⟨βB, rfl⟩
+      have hs : slope (emb βB).val = 0 := by simpa [βB] using hslope βB
+      simp [v, hembK βB, hiA, hs] at hi
+    · rw [Finset.card_erase_of_mem (hembK βB), hKcard]
+      omega
+  refine ⟨v, β, hpairV ▸ hKcard, Fin.forall_fin_two.mpr ⟨hrow0, hrow1⟩, fun γ' hγ' => ?_⟩
+  let γ : B := ⟨γ', hγ'⟩
+  let x := γ.val - β
+  let iγ := (emb γ).val
+  have hiγK : iγ ∈ K := hembK γ
+  have hiγA : assigned iγ := ⟨γ, rfl⟩
+  change Δ₀(v 0 + x • v 1, c 0 + x • c 1) ≤ e
+  rw [hammingDist_eq_disagreementCols_card]
+  apply le_trans (Finset.card_le_card (t := K.erase iγ) ?_) ?_
+  · intro i hi
+    simp only [mem_disagreementCols] at hi
+    rw [Finset.mem_erase]
+    refine ⟨?_, ?_⟩
+    · intro hii
+      subst i
+      apply hi
+      have hv0 : v 0 iγ = c 0 iγ - x := by
+        simp [v, hiγK, hiγA, iγ, x, hslope γ]
+        ring
+      have hv1 : v 1 iγ = c 1 iγ + 1 := by
+        simp [v, hiγK, hiγA]
+      simp only [Pi.add_apply, Pi.smul_apply, hv0, hv1]
+      ring
+    · by_contra hiK
+      simp [v, hiK] at hi
+  · rw [Finset.card_erase_of_mem hiγK, hKcard]
+    omega
+
+omit [SampleableType F] in
+/-- Let `c` be two codewords, where `2 ⌊δ n⌋` is below the minimum distance. If each row of `v`
+differs from that of `c` in at most `⌊δ n⌋` positions, but the pairs `v` and `c` differ in more than
+`⌊δ n⌋` positions, then `v` is not jointly `δ`-close to the code. -/
+private lemma not_jointProximity_of_lt_card_pairErrors
+    (C : LinearCode ι F) {v c : Fin 2 → ι → F} {δ : ℝ≥0} (hc : ∀ j, c j ∈ C)
+    (hud : 2 * Nat.floor (δ * Fintype.card ι) < Code.dist (C : Set (ι → F)))
+    (hrow : ∀ j, Δ₀(v j, c j) ≤ Nat.floor (δ * Fintype.card ι))
+    (hcard : Nat.floor (δ * Fintype.card ι) < (pairErrors v c).card) :
+    ¬ jointProximity (C := (C : Set (ι → F))) (u := v) δ := by
+  classical
+  set e := Nat.floor (δ * Fintype.card ι)
+  intro hvJoint
+  obtain ⟨d, hd, hdE⟩ :=
+    (jointProximity_iff_exists_pairErrors_le C v δ).mp hvJoint
+  have hvd (j : Fin 2) : Δ₀(v j, d j) ≤ e := by
+    rw [hammingDist_eq_disagreementCols_card]
+    apply le_trans (Finset.card_le_card (t := pairErrors v d) ?_) hdE
+    intro i hi
+    simp only [mem_disagreementCols] at hi
+    fin_cases j
+    · exact Finset.mem_union_left _ (mem_disagreementCols.mpr hi)
+    · exact Finset.mem_union_right _ (mem_disagreementCols.mpr hi)
+  have hdc : d = c := by
+    funext j
+    apply Code.eq_of_lt_dist (hd j) (hc j)
+    calc
+      Δ₀(d j, c j) ≤ Δ₀(d j, v j) + Δ₀(v j, c j) :=
+        hammingDist_triangle _ _ _
+      _ ≤ e + e := by
+        simpa [hammingDist_comm] using Nat.add_le_add (hvd j) (hrow j)
+      _ < Code.dist (C : Set (ι → F)) := by omega
+  subst d
+  omega
+
 omit [Nonempty ι] in
 open Classical in
 /-- Below half the relative minimum distance, affine-line MCA is at most correlated agreement. -/
@@ -734,9 +987,7 @@ theorem mcaError_le_epsCa_of_two_mul_lt_dist
     exact_mod_cast hnR
   let : Nonempty ι := Fintype.card_pos_iff.mp hn
   let e := Nat.floor (δ * Fintype.card ι)
-  have hdist_eq : Code.dist (C : Set (ι → F)) = Code.minDist (C : Set (ι → F)) :=
-    Code.dist_eq_minDist (C : Set (ι → F))
-  have hud : 2 * e < Code.minDist (C : Set (ι → F)) := by
+  have hud : 2 * e < Code.dist (C : Set (ι → F)) := by
     have heR : (e : ℝ) ≤ (δ : ℝ) * Fintype.card ι := by
       exact_mod_cast Nat.floor_le (mul_nonneg δ.coe_nonneg (Nat.cast_nonneg _))
     have htwoR : ((2 * e : ℕ) : ℝ) < (Code.dist (C : Set (ι → F)) : ℝ) := by
@@ -745,19 +996,10 @@ theorem mcaError_le_epsCa_of_two_mul_lt_dist
         _ ≤ 2 * ((δ : ℝ) * Fintype.card ι) := by gcongr
         _ = 2 * (δ : ℝ) * Fintype.card ι := by ring
         _ < (Code.dist (C : Set (ι → F)) : ℝ) := h_udr
-    have htwoNat : 2 * e < Code.dist (C : Set (ι → F)) := by
-      exact_mod_cast htwoR
-    rwa [hdist_eq] at htwoNat
-  have hdle : Code.minDist (C : Set (ι → F)) ≤ Fintype.card ι := by
-    rw [← hdist_eq]
-    exact Code.dist_le_card (C : Set (ι → F))
+    exact_mod_cast htwoR
+  have hdle : Code.dist (C : Set (ι → F)) ≤ Fintype.card ι :=
+    Code.dist_le_card (C : Set (ι → F))
   have he_lt_n : e < Fintype.card ι := by omega
-  have hδ_lt_one : δ < 1 := by
-    have hnpos : (0 : ℝ) < Fintype.card ι := by exact_mod_cast Fintype.card_pos
-    have hdistleR : (Code.minDist (C : Set (ι → F)) : ℝ) ≤ Fintype.card ι := by
-      exact_mod_cast hdle
-    rw [hdist_eq] at h_udr
-    exact_mod_cast (by nlinarith : (δ : ℝ) < 1)
   unfold mcaError
   refine iSup_le fun u => ?_
   have fold_probability_le_epsCa_of_not_jointProximity
@@ -773,228 +1015,20 @@ theorem mcaError_le_epsCa_of_two_mul_lt_dist
     change (pairErrors u c).card ≤ e at hE
     let B := Finset.univ.filter fun γ : F =>
       IsMCA (AffineLineGenerator F) C γ u (δ : ℝ)
-    have hcancel : ∀ γ ∈ B, ∃ i ∈ pairErrors u c,
-        (u 0 i - c 0 i) + γ * (u 1 i - c 1 i) = 0 := by
-      intro γ hγ
-      have hmca : IsMCA (AffineLineGenerator F) C γ u (δ : ℝ) :=
-        (Finset.mem_filter.mp hγ).2
-      obtain ⟨T, hT, hcomb, hfail⟩ := hmca
-      rw [LinearCode.mem_projectedCodeSubmod_iff] at hcomb
-      obtain ⟨w, hw, hproj⟩ := hcomb
-      have hcγ : c 0 + γ • c 1 ∈ C := C.add_mem (hc 0) (C.smul_mem γ (hc 1))
-      have hTnat : Fintype.card ι - e ≤ T.card := by
-        apply (relDist_floor_bound_iff_complement_bound _ _ _).mpr
-        rw [← NNReal.coe_le_coe, NNReal.coe_mul, NNReal.coe_sub hδ_lt_one.le]
-        push_cast
-        nlinarith
-      have huw : Δ₀(u 0 + γ • u 1, w) ≤ e := by
-        rw [hammingDist_eq_disagreementCols_card]
-        calc
-          (disagreementCols (u 0 + γ • u 1) w).card ≤ Tᶜ.card := by
-            apply Finset.card_le_card
-            intro i hi
-            rw [Finset.mem_compl]
-            intro hiT
-            have heq := congr_fun hproj ⟨i, hiT⟩
-            exact (mem_disagreementCols.mp hi) (by
-              simpa [projectedWord, AffineLineGenerator] using heq)
-          _ = Fintype.card ι - T.card := Finset.card_compl T
-          _ ≤ e := by omega
-      have huc : Δ₀(u 0 + γ • u 1, c 0 + γ • c 1) ≤ e := by
-        rw [hammingDist_eq_disagreementCols_card]
-        apply le_trans (Finset.card_le_card (t := pairErrors u c) ?_) hE
-        intro i hi
-        simp only [mem_disagreementCols, Pi.add_apply, Pi.smul_apply] at hi
-        by_contra hiE
-        simp only [pairErrors, Finset.mem_union, mem_disagreementCols, not_or] at hiE
-        exact hi (by simp [of_not_not hiE.1, of_not_not hiE.2])
-      have hw_eq : w = c 0 + γ • c 1 := by
-        apply Code.eq_of_lt_dist hw hcγ
-        calc
-          Δ₀(w, c 0 + γ • c 1) ≤
-              Δ₀(w, u 0 + γ • u 1) + Δ₀(u 0 + γ • u 1, c 0 + γ • c 1) :=
-            hammingDist_triangle _ _ _
-          _ ≤ e + e := by simpa [hammingDist_comm] using Nat.add_le_add huw huc
-          _ < Code.dist (C : Set (ι → F)) := by rw [hdist_eq]; omega
-      have hnsub : ¬ T ⊆ (pairErrors u c)ᶜ := by
-        intro hsub
-        obtain ⟨j, hj⟩ := hfail
-        apply hj
-        rw [LinearCode.mem_projectedCodeSubmod_iff]
-        refine ⟨c j, hc j, ?_⟩
-        funext i
-        have hiE : (i : ι) ∉ pairErrors u c := Finset.mem_compl.mp (hsub i.property)
-        simp only [pairErrors, Finset.mem_union, mem_disagreementCols, not_or] at hiE
-        fin_cases j
-        · simp [projectedWord, of_not_not hiE.1]
-        · simp [projectedWord, of_not_not hiE.2]
-      rw [Finset.not_subset] at hnsub
-      obtain ⟨i, hiT, hiE⟩ := hnsub
-      refine ⟨i, Finset.notMem_compl.mp hiE, ?_⟩
-      have heq := congr_fun hproj ⟨i, hiT⟩
-      have hline : u 0 i + γ * u 1 i = w i := by
-        simpa [projectedWord, AffineLineGenerator] using heq
-      rw [hw_eq] at hline
-      have hline' : u 0 i + γ * u 1 i = c 0 i + γ * c 1 i := by
-        simpa [Pi.add_apply, Pi.smul_apply] using hline
-      linear_combination hline'
-    choose f hfE hfcancel using fun γ : B => hcancel γ γ.property
-    have hfinj : Function.Injective f := by
-      intro γ γ' hff
-      have hγ := hfcancel γ
-      have hγ' := hfcancel γ'
-      rw [hff] at hγ
-      have hpair := hfE γ'
-      simp only [pairErrors, Finset.mem_union, mem_disagreementCols] at hpair
-      have hnonzero : u 1 (f γ') - c 1 (f γ') ≠ 0 := by
-        intro hz
-        rw [hz, mul_zero, add_zero] at hγ'
-        have h0 : u 0 (f γ') = c 0 (f γ') := sub_eq_zero.mp hγ'
-        rcases hpair with h0' | h1'
-        · exact h0' h0
-        · exact h1' (sub_eq_zero.mp hz)
-      apply Subtype.ext
-      apply (mul_left_cancel₀ hnonzero)
-      linear_combination hγ - hγ'
-    have hBcard : B.card ≤ e := by
-      let fE : B → pairErrors u c := fun γ => ⟨f γ, hfE γ⟩
-      have hfEinj : Function.Injective fE := fun γ γ' h => hfinj (congrArg Subtype.val h)
-      calc
-        B.card = Fintype.card B := (Fintype.card_coe B).symm
-        _ ≤ Fintype.card (pairErrors u c) := Fintype.card_le_of_injective fE hfEinj
-        _ = (pairErrors u c).card := Fintype.card_coe _
-        _ ≤ e := hE
+    have hBcard : B.card ≤ e :=
+      (card_le_card_pairErrors_of_isMCA_affineLine C hc hE hud
+        fun γ hγ => (Finset.mem_filter.mp hγ).2).trans hE
     by_cases hBne : B.Nonempty
-    · obtain ⟨β, hβ⟩ := hBne
-      let βB : B := ⟨β, hβ⟩
-      have hKle : e + 1 ≤ Fintype.card ι := by omega
-      obtain ⟨K, _hKuniv, hKcard⟩ :=
-        Finset.exists_subset_card_eq (s := (Finset.univ : Finset ι)) hKle
-      have hEmbCard : Fintype.card B ≤ Fintype.card K := by
-        rw [Fintype.card_coe, Fintype.card_coe, hKcard]
-        exact hBcard.trans (Nat.le_succ e)
-      let emb : B ↪ K := (Function.Embedding.nonempty_of_card_le hEmbCard).some
-      let assigned (i : ι) : Prop := ∃ γ : B, (emb γ).1 = i
-      let slope (i : ι) : F := if h : assigned i then (Classical.choose h).1 - β else 0
-      have hembK (γ : B) : (emb γ).1 ∈ K := (emb γ).2
-      have hslope (γ : B) : slope (emb γ).1 = γ.1 - β := by
-        simp only [slope]
-        split
-        next h =>
-          have heq : Classical.choose h = γ := by
-            apply emb.injective
-            apply Subtype.ext
-            exact Classical.choose_spec h
-          rw [heq]
-        next h => exact (h ⟨γ, rfl⟩).elim
-      let v : Fin 2 → ι → F := fun j i =>
-        if hi : i ∈ K then
-          if j = 0 then c 0 i + if assigned i then -slope i else 1
-          else c 1 i + if assigned i then 1 else 0
-        else c j i
-      have hpairV : pairErrors v c = K := by
-        ext i
-        by_cases hiK : i ∈ K
-        · by_cases hiA : assigned i <;> simp [pairErrors, v, hiK, hiA, one_ne_zero]
-        · simp [pairErrors, v, hiK]
-      have hrow1 : Δ₀(v 1, c 1) ≤ e := by
-        rw [hammingDist_eq_disagreementCols_card]
-        let R := Finset.univ.image fun γ : B => (emb γ).1
-        apply le_trans (Finset.card_le_card (t := R) ?_) ?_
-        · intro i hi
-          simp only [mem_disagreementCols] at hi
-          have hiK : i ∈ K := by
-            by_contra hiK
-            simp [v, hiK] at hi
-          have hiA : assigned i := by
-            by_contra hiA
-            simp [v, hiK, hiA] at hi
-          obtain ⟨γ, hγ⟩ := hiA
-          exact Finset.mem_image.mpr ⟨γ, Finset.mem_univ _, hγ⟩
-        · calc
-            R.card ≤ B.card := by
-              dsimp only [R]
-              simpa using (Finset.card_image_le :
-                ((Finset.univ : Finset B).image fun γ : B => (emb γ).1).card ≤
-                  (Finset.univ : Finset B).card)
-            _ ≤ e := hBcard
-      have hrow0 : Δ₀(v 0, c 0) ≤ e := by
-        rw [hammingDist_eq_disagreementCols_card]
-        apply le_trans (Finset.card_le_card (t := K.erase (emb βB).1) ?_) ?_
-        · intro i hi
-          simp only [mem_disagreementCols] at hi
-          have hiK : i ∈ K := by
-            by_contra hiK
-            simp [v, hiK] at hi
-          rw [Finset.mem_erase]
-          refine ⟨?_, hiK⟩
-          intro hiβ
-          subst i
-          have hiA : assigned (emb βB).1 := ⟨βB, rfl⟩
-          have hs : slope (emb βB).1 = 0 := by simpa [βB] using hslope βB
-          simp [v, hembK βB, hiA, hs] at hi
-        · rw [Finset.card_erase_of_mem (hembK βB), hKcard]
-          omega
-      have hvNotJoint : ¬ jointProximity (C := (C : Set (ι → F))) (u := v) δ := by
-        intro hvJoint
-        obtain ⟨d, hd, hdE⟩ :=
-          (jointProximity_iff_exists_pairErrors_le C v δ).mp hvJoint
-        change (pairErrors v d).card ≤ e at hdE
-        have hvd (j : Fin 2) : Δ₀(v j, d j) ≤ e := by
-          rw [hammingDist_eq_disagreementCols_card]
-          apply le_trans (Finset.card_le_card (t := pairErrors v d) ?_) hdE
-          intro i hi
-          simp only [mem_disagreementCols] at hi
-          fin_cases j
-          · exact Finset.mem_union_left _ (mem_disagreementCols.mpr hi)
-          · exact Finset.mem_union_right _ (mem_disagreementCols.mpr hi)
-        have hdc : d = c := by
-          funext j
-          apply Code.eq_of_lt_dist (hd j) (hc j)
-          calc
-            Δ₀(d j, c j) ≤ Δ₀(d j, v j) + Δ₀(v j, c j) :=
-              hammingDist_triangle _ _ _
-            _ ≤ e + e := by
-              have hcj : Δ₀(v j, c j) ≤ e := by
-                fin_cases j
-                · exact hrow0
-                · exact hrow1
-              simpa [hammingDist_comm] using Nat.add_le_add (hvd j) hcj
-            _ < Code.dist (C : Set (ι → F)) := by rw [hdist_eq]; omega
-        subst d
-        rw [hpairV] at hdE
-        omega
-      have hcloseV (γ : B) :
-          δᵣ(v 0 + (γ.1 - β) • v 1, (C : Set (ι → F))) ≤ (δ : ENNReal) := by
-        let x := γ.1 - β
-        let iγ := (emb γ).1
-        have hiγK : iγ ∈ K := hembK γ
-        have hiγA : assigned iγ := ⟨γ, rfl⟩
-        have hdist : Δ₀(v 0 + x • v 1, c 0 + x • c 1) ≤ e := by
-          rw [hammingDist_eq_disagreementCols_card]
-          apply le_trans (Finset.card_le_card (t := K.erase iγ) ?_) ?_
-          · intro i hi
-            simp only [mem_disagreementCols] at hi
-            rw [Finset.mem_erase]
-            refine ⟨?_, ?_⟩
-            · intro hii
-              subst i
-              apply hi
-              have hv0 : v 0 iγ = c 0 iγ - x := by
-                simp [v, hiγK, hiγA, iγ, x, hslope γ]
-                ring
-              have hv1 : v 1 iγ = c 1 iγ + 1 := by
-                simp [v, hiγK, hiγA]
-              simp only [Pi.add_apply, Pi.smul_apply, hv0, hv1]
-              ring
-            · by_contra hiK
-              simp [v, hiK] at hi
-          · rw [Finset.card_erase_of_mem hiγK, hKcard]
-            omega
+    · obtain ⟨v, β, hvc, hrow, hline⟩ :=
+        exists_card_pairErrors_eq_succ_and_hammingDist_le c hBne hBcard he_lt_n
+      have hvNotJoint : ¬ jointProximity (C := (C : Set (ι → F))) (u := v) δ :=
+        not_jointProximity_of_lt_card_pairErrors C hc hud hrow (by omega)
+      have hcloseV (γ : F) (hγ : γ ∈ B) :
+          δᵣ(v 0 + (γ - β) • v 1, (C : Set (ι → F))) ≤ (δ : ENNReal) := by
         rw [relCloseToCode_iff_relCloseToCodeword_of_minDist]
-        refine ⟨c 0 + x • c 1, C.add_mem (hc 0) (C.smul_mem x (hc 1)), ?_⟩
+        refine ⟨c 0 + (γ - β) • c 1, C.add_mem (hc 0) (C.smul_mem _ (hc 1)), ?_⟩
         rw [pairRelDist_le_iff_pairDist_le]
-        exact hdist
+        exact hline γ hγ
       calc
         Pr{let γ ← $ᵗ F}[IsMCA (AffineLineGenerator F) C γ u (δ : ℝ)] ≤
             Pr{let x ← $ᵗ F}[δᵣ(v 0 + x • v 1, (C : Set (ι → F))) ≤ δ] := by
@@ -1014,7 +1048,7 @@ theorem mcaError_le_epsCa_of_two_mul_lt_dist
               intro x hx
               obtain ⟨γ, hγB, rfl⟩ := Finset.mem_image.mp hx
               rw [Finset.mem_filter]
-              exact ⟨Finset.mem_univ _, hcloseV ⟨γ, hγB⟩⟩)
+              exact ⟨Finset.mem_univ _, hcloseV γ hγB⟩)
         _ ≤ epsCa (F := F) (C : Set (ι → F)) δ δ :=
           fold_probability_le_epsCa_of_not_jointProximity v hvNotJoint
     · have hBempty : B = ∅ := Finset.not_nonempty_iff_eq_empty.mp hBne

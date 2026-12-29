@@ -5,7 +5,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Sponge
+public import ArkLib.Security.DuplexSponge.Sponge
 public import VCVio.OracleComp.QueryTracking.QueryBound
 
 /-!
@@ -79,7 +79,7 @@ lemma isTotalQueryBound_absorb (sponge : DuplexSponge U C) (ls : List U) :
   have hRpos : 0 < (SpongeSize.R U) := Nat.pos_of_ne_zero (NeZero.ne (SpongeSize.R U))
   have hone : 1 % ((SpongeSize.R U) + 1) = 1 := Nat.mod_eq_of_lt (by omega)
   induction ls generalizing sponge with
-  | nil => exact trivial
+  | nil => simp [DuplexSponge.absorb]
   | cons x xs ih =>
       rw [DuplexSponge.absorb, List.length_cons, duplexOpQueryCount]
       by_cases h : (sponge.absorbPos : ℕ) = (SpongeSize.R U)
@@ -110,7 +110,7 @@ lemma isTotalQueryBound_squeeze (sponge : DuplexSponge U C) (len : ℕ) :
   have hRpos : 0 < (SpongeSize.R U) := Nat.pos_of_ne_zero (NeZero.ne (SpongeSize.R U))
   have hone : 1 % ((SpongeSize.R U) + 1) = 1 := Nat.mod_eq_of_lt (by omega)
   induction len generalizing sponge with
-  | zero => exact trivial
+  | zero => simp [DuplexSponge.squeeze]
   | succ n ih =>
       rw [DuplexSponge.squeeze, DuplexSponge.squeezeOne, duplexOpQueryCount]
       by_cases h : (sponge.squeezePos : ℕ) = (SpongeSize.R U)
@@ -118,13 +118,13 @@ lemma isTotalQueryBound_squeeze (sponge : DuplexSponge U C) (len : ℕ) :
         refine isTotalQueryBound_query_bind_iff.mpr ⟨by omega, fun u => ?_⟩
         refine (isTotalQueryBound_bind
           (n₁ := duplexOpQueryCount (SpongeSize.R U) 1 n) (n₂ := 0) ?_
-          fun _ => (show IsTotalQueryBound (pure _) 0 from trivial)).mono (by omega)
+          fun _ => isTotalQueryBound_pure _ _).mono (by omega)
         simpa [hone] using ih (sponge := {
           state := u, absorbPos := 0, squeezePos := (0 : Fin ((SpongeSize.R U) + 1)) + 1 })
       · simp only [h, ite_false, pure_bind]
         refine (isTotalQueryBound_bind
           (n₁ := duplexOpQueryCount (SpongeSize.R U) ((sponge.squeezePos : ℕ) + 1) n) (n₂ := 0) ?_
-          fun _ => (show IsTotalQueryBound (pure _) 0 from trivial)).mono (by omega)
+          fun _ => isTotalQueryBound_pure _ _).mono (by omega)
         have hlt : sponge.squeezePos < Fin.last (SpongeSize.R U) := by
           rw [Fin.lt_def, Fin.val_last]
           omega

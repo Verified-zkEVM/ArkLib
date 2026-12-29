@@ -162,12 +162,6 @@ private theorem X_none_mem_restrictCappedBidegree :
   rw [mem_restrictCappedBidegree, support_X]
   simp [Finsupp.some_single_none]
 
-private theorem span_X_none_ne_top :
-    Ideal.span {(X none : MvPolynomial (Option (Fin 2)) ℚ)} ≠ ⊤ := by
-  rw [Ne, Ideal.span_singleton_eq_top]
-  intro h
-  simpa using h.map constantCoeff
-
 private theorem natDegree_zero_of_all_variables_mem
     {J : Ideal (MvPolynomial (Option (Fin 2)) ℚ)}
     (hvars : ∀ i, (X i : MvPolynomial (Option (Fin 2)) ℚ) ∈ J) :
@@ -217,7 +211,7 @@ example :
     (ha := by norm_num) (hb := by norm_num) (hc := by norm_num)
     (hLA := by norm_num) (hkA := by norm_num)
     (g := X none) (s := 1)
-    (hg0 := X_ne_zero _) (hproper := span_X_none_ne_top)
+    (hg0 := X_ne_zero _)
     (hg := X_none_mem_restrictCappedBidegree)
     (hgAB := X_none_mem_restrictCappedBidegree)
     (hs := by

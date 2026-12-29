@@ -44,7 +44,9 @@ coefficients against the powers of the point (`evaluate_eq_sum_coeff`).
 
 namespace Sumcheck.Impl.Representation
 
-variable (R : Type) [CommSemiring R] (deg : ℕ)
+universe u
+
+variable (R : Type u) [CommSemiring R] (deg : ℕ)
 
 /-- A bounded computable univariate polynomial, including the zero polynomial. -/
 abbrev Message := {p : CompPoly.CPolynomial R // p.degree ≤ (deg : WithBot ℕ)}

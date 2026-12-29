@@ -50,11 +50,11 @@ open FoldingContext in
 /-- One step of lemma 4.15 from [ACFY24]. -/
 lemma foldWord_eq_evalOnPoints_powAlgHom [FoldingContext 1 d n] {α : F}
     {g : F⦃≤ 1⦄[X (Fin d)]}
-  (hf : f = evalOnPoints domain (powAlgHom g.1)) :
+  (hf : f = evalOnPoints domain (powAlgHom g.val)) :
   foldWord domain f 1 α =
     evalOnPoints
       (domain.subdomain 1)
-      (powAlgHom (g.1.aeval (fun i ↦
+      (powAlgHom (g.val.aeval (fun i ↦
           if h : i = 0 then C α else MvPolynomial.X (⟨i.val - 1, by omega⟩ : Fin (d - 1))))) := by
   subst hf
   have hchar := domain_implies_char_ne_2 domain
@@ -99,36 +99,40 @@ private lemma aeval_substFun_comp {k : ℕ} [NeZero (n - k)] (γ : Fin (k + 1) �
 private lemma aeval_split_mem {n : ℕ} [NeZero n] {R : Type} [Field R]
   (hchar : ¬CharP R 2)
   (p : R⦃≤ 1⦄[X (Fin n)]) (α : R) :
-  p.1.aeval
+  p.val.aeval
     (fun i ↦ if h : i = 0 then C α else (MvPolynomial.X ⟨i.val - 1, by omega⟩ : R[X (Fin (n - 1))]))
       ∈ restrictDegree (Fin (n - 1)) R 1 := by
   rw [even_and_odd_eval hchar]
-  exact Submodule.add_mem _ (even_pred p).2
-    (by rw [MvPolynomial.C_mul']; exact Submodule.smul_mem _ _ (odd_pred p).2)
+  exact Submodule.add_mem _ (even_pred p).property
+    (by rw [MvPolynomial.C_mul']; exact Submodule.smul_mem _ _ (odd_pred p).property)
 
 omit [DecidableEq F] in
 private lemma aeval_substFun_mem {gg : F⦃≤ 1⦄[X (Fin n)]}
   (hchar : ¬CharP F 2) :
   ∀ (m : ℕ), m ≤ n → ∀ (β : Fin m → F),
-    MvPolynomial.aeval (substFun m β) gg.1 ∈ MvPolynomial.restrictDegree (Fin (n - m)) F 1 := by
+    MvPolynomial.aeval (substFun m β) gg.val ∈ MvPolynomial.restrictDegree (Fin (n - m)) F 1 := by
   intro m
   induction m with
   | zero =>
     intro hm β
-    have : (substFun (n := n) 0 β) = MvPolynomial.X := by aesop
-    aesop
+    have hsubst : substFun (n := n) 0 β = MvPolynomial.X := by aesop
+    have hself : MvPolynomial.aeval (substFun (n := n) 0 β) gg.val = gg.val := by
+      rw [hsubst]
+      exact MvPolynomial.aeval_X_left_apply _
+    rw [hself]
+    exact gg.property
   | succ m ih =>
     intro hm β
     have : NeZero (n - m) := ⟨by omega⟩
-    have hq : MvPolynomial.aeval (substFun m (fun j ↦ β ⟨j.val, by omega⟩)) gg.1 ∈
+    have hq : MvPolynomial.aeval (substFun m (fun j ↦ β ⟨j.val, by omega⟩)) gg.val ∈
       MvPolynomial.restrictDegree (Fin (n - m)) F 1 := ih (by omega) _
     have hmem :
-        (MvPolynomial.aeval (substFun m (fun j ↦ β ⟨j.val, by omega⟩)) gg.1).aeval
+        (MvPolynomial.aeval (substFun m (fun j ↦ β ⟨j.val, by omega⟩)) gg.val).aeval
           (fun i : Fin (n - m) ↦ if h : i = 0 then MvPolynomial.C (β ⟨m, by omega⟩)
             else MvPolynomial.X (⟨i.val - 1, by omega⟩ : Fin (n - m - 1)))
           ∈ MvPolynomial.restrictDegree (Fin (n - m - 1)) F 1 :=
       aeval_split_mem hchar ⟨_, hq⟩ (β ⟨m, by omega⟩)
-    rw [←aeval_substFun_comp (k := m) β gg.1]
+    rw [←aeval_substFun_comp (k := m) β gg.val]
     exact hmem
 
 open FoldingContext in
@@ -137,22 +141,26 @@ open FoldingContext in
   for the interated folding of codewords. -/
 theorem iteratedFoldWord_eq_evalOnPoints_powAlgHom [FoldingContext k d n]
     {α : Fin k → F} {g : F⦃≤ 1⦄[X (Fin d)]}
-  (hf : f = evalOnPoints domain (powAlgHom g.1)) :
+  (hf : f = evalOnPoints domain (powAlgHom g.val)) :
   iteratedFoldWord domain f k α =
       evalOnPoints
         (domain.subdomain k)
-        (powAlgHom (g.1.aeval (fun i ↦
+        (powAlgHom (g.val.aeval (fun i ↦
           if h : i.val < k then C (α ⟨i.val, h⟩) else MvPolynomial.X
             (⟨i.val - k, by omega⟩ : Fin (d - k))))) := by
   suffices H : ∀ (k : ℕ), k ≤ d → ∀ (α : Fin k → F),
       iteratedFoldWord domain f k α
-        = evalOnPoints (domain.subdomain k) (powAlgHom (g.1.aeval (substFun k α))) by
+        = evalOnPoints (domain.subdomain k) (powAlgHom (g.val.aeval (substFun k α))) by
     exact H k (by grind) α
   intro k
   induction k with
   | zero =>
     intro _ α
-    have : substFun (n := d) 0 α = MvPolynomial.X := by aesop
+    have hsubst : substFun (n := d) 0 α = MvPolynomial.X := by aesop
+    have hself : MvPolynomial.aeval (substFun (n := d) 0 α) g.val = g.val := by
+      rw [hsubst]
+      exact MvPolynomial.aeval_X_left_apply _
+    rw [hself]
     aesop
   | succ k ih =>
     intro hk' α
