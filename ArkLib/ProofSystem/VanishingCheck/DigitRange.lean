@@ -18,8 +18,17 @@ The alphabet is the image of the integer interval in the field, so the result al
 applies when distinct digits coincide in small characteristic.
 
 A degree-bounded polynomial represents the range sum in Sum-check if its Boolean
-evaluations agree with the weighted residuals. Over a prime field, vanishing on a
-distinct evaluation tree bounds the centered integer representative of each entry.
+evaluations agree with the weighted residuals.
+
+## Main results
+
+* `balanced_of_vanishes` shows that vanishing on a distinct evaluation tree forces
+  every table entry to be balanced.
+* `Balanced.map_iff` shows that an injective ring homomorphism preserves and reflects
+  membership in the balanced alphabet.
+* `valMinAbs_natAbs_le_of_vanishes_map` bounds the centered magnitude of each prime-field
+  digit by half the base when the challenges lie in an extension field.
+  `valMinAbs_natAbs_le_of_vanishes` specializes this bound to prime-field challenges.
 
 ## References
 
@@ -127,6 +136,12 @@ theorem paired_sub_paired (w j : E) :
 def Balanced (b : Base) (w : E) : Prop :=
   ∃ j : ℕ, j < b.size / 2 ∧ (w = (j : E) ∨ w = -((j : E) + 1))
 
+/-- An injective ring homomorphism preserves and reflects balancedness. -/
+theorem Balanced.map_iff {R S : Type} [CommRing R] [CommRing S] (b : Base)
+    (φ : R →+* S) (hφ : Function.Injective φ) (x : R) :
+    Balanced b (φ x) ↔ Balanced b x := by
+  simp only [Balanced, ← hφ.eq_iff, map_natCast, map_neg, map_add, map_one]
+
 variable {n : ℕ}
 
 /-- Interpolate the table of residuals, multiplying the factors at each Boolean index. -/
@@ -208,6 +223,17 @@ theorem Balanced.valMinAbs_natAbs_le {q : ℕ} {b : Base} {x : ZMod q} (h : Bala
   · exact (ArkLib.Lattices.CyclotomicModulus.valMinAbs_natAbs_le (-↑(j + 1 : ℕ)) (by simp)).trans
       (by simpa only [Int.natAbs_neg, Int.natAbs_natCast] using Nat.succ_le_of_lt hj)
 
+/-- Vanishing on a distinct tree over an extension field bounds the centered digits
+of the original prime-field table. -/
+theorem valMinAbs_natAbs_le_of_vanishes_map {q : ℕ} [Fact (Nat.Prime q)] {F : Type} [Field F]
+    {U : Type*} {d : ℕ} (b : Base) (φ : ZMod q →+* F) (table : (Fin n → Fin 2) → ZMod q)
+    (loc : U × Fin d → Fin n → Fin 2) (tree : NestedEvaluationTree F n (fun _ ↦ 2))
+    (hd : tree.IsDistinct) (hv : tree.Vanishes (rangeSum b (φ ∘ table))) :
+    ∀ u a, (table (loc (u, a))).valMinAbs.natAbs ≤ b.size / 2 := by
+  intro u a
+  have h := balanced_of_vanishes b (φ ∘ table) tree hd hv (loc (u, a))
+  exact ((Balanced.map_iff b φ φ.injective (table (loc (u, a)))).mp h).valMinAbs_natAbs_le
+
 /-- Vanishing on a distinct tree bounds the centered digits read through any index map.
 Multiple digit positions may read the same entry. -/
 theorem valMinAbs_natAbs_le_of_vanishes {q : ℕ} [Fact (Nat.Prime q)] {U : Type*} {d : ℕ}
@@ -215,6 +241,6 @@ theorem valMinAbs_natAbs_le_of_vanishes {q : ℕ} [Fact (Nat.Prime q)] {U : Type
     (tree : NestedEvaluationTree (ZMod q) n (fun _ ↦ 2)) (hd : tree.IsDistinct)
     (hv : tree.Vanishes (rangeSum b table)) :
     ∀ u a, (table (loc (u, a))).valMinAbs.natAbs ≤ b.size / 2 :=
-  fun u a ↦ (balanced_of_vanishes b table tree hd hv (loc (u, a))).valMinAbs_natAbs_le
+  valMinAbs_natAbs_le_of_vanishes_map b (RingHom.id (ZMod q)) table loc tree hd hv
 
 end VanishingCheck.DigitRange

@@ -5,6 +5,7 @@ Authors: Nico Arqueros
 -/
 
 import ArkLib.ProofSystem.VanishingCheck.DigitRange
+import Mathlib.FieldTheory.Finite.GaloisField
 
 /-!
 # Balanced digit range check examples
@@ -66,7 +67,20 @@ example : ∀ x, Balanced .b4 (edges x) :=
   balanced_of_vanishes .b4 edges tree distinct vanishes
 
 example : ∀ u : Fin 2, ∀ _ : Fin 3, (edges (fun _ ↦ u)).valMinAbs.natAbs ≤ 2 :=
-  valMinAbs_natAbs_le_of_vanishes .b4 edges (fun ua _ ↦ ua.1) tree distinct vanishes
+  valMinAbs_natAbs_le_of_vanishes .b4 edges (fun ua _ ↦ ua.fst) tree distinct vanishes
+
+example : Balanced .b4 (algebraMap F (GaloisField 11 2) (-2)) := by
+  let φ := algebraMap F (GaloisField 11 2)
+  apply (Balanced.map_iff .b4 φ φ.injective (-2)).mpr
+  rw [← residual_eq_zero_iff]
+  decide
+
+example (table : (Fin 1 → Fin 2) → F)
+    (t : NestedEvaluationTree (GaloisField 11 2) 1 (fun _ ↦ 2)) (hd : t.IsDistinct)
+    (hv : t.Vanishes (rangeSum .b4 (algebraMap F (GaloisField 11 2) ∘ table))) :
+    ∀ u : Fin 2, ∀ _ : Fin 3, (table (fun _ ↦ u)).valMinAbs.natAbs ≤ 2 :=
+  valMinAbs_natAbs_le_of_vanishes_map .b4 (algebraMap F (GaloisField 11 2)) table
+    (fun ua _ ↦ ua.fst) t hd hv
 
 example : (edges (fun _ ↦ 0)).valMinAbs = -2 ∧ (edges (fun _ ↦ 1)).valMinAbs = 1 := by
   decide
@@ -114,8 +128,8 @@ example :
   refine ⟨?_, ?_, outside_invalid⟩
   · intro i
     fin_cases i <;> rw [NestedEvaluationTree.Vanishes] <;> decide
-  · intro hd
-    exact (by decide : (0 : Fin 2) ≠ 1) (hd.1 rfl)
+  · rintro ⟨hinj, _⟩
+    exact (by decide : (0 : Fin 2) ≠ 1) (hinj rfl)
 
 noncomputable local instance : SampleableType F := SampleableType.ofFintype _
 
