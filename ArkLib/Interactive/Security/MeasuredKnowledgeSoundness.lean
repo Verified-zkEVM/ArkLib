@@ -77,7 +77,7 @@ measured knowledge state function.
   evidence only for that program and its stated instruction set.
 * **Assumptions on the cost type.** The definitions need only `[Add ω] [Zero ω] [LE ω]`, and they
   are meant for an ordered additive monoid. At this level of generality `0 ≤ 0` can fail, and then
-  a program with no operations fails the budget `0`.
+  a program with no operations can fail the budget `0`.
 
 ## References
 
