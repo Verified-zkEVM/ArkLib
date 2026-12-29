@@ -158,11 +158,12 @@ private lemma transcript_snd_apply {k : Fin (m + n + 1)}
 /-- Appending a message leaves the first protocol's part of the transcript unchanged at the indices
 it already had, those below `min j m`. -/
 private lemma concat_fst_apply_heq {j : Fin (m + n)}
-    (tr :(pSpec₁ ++ₚ pSpec₂).Transcript j.castSucc) (msg : (pSpec₁ ++ₚ pSpec₂).«Type» j)
+    (tr : (pSpec₁ ++ₚ pSpec₂).Transcript j.castSucc) (msg : (pSpec₁ ++ₚ pSpec₂).«Type» j)
     (i : Fin m) (h1 : i.val < min ((j.succ : Fin (m + n + 1)) : ℕ) m)
     (h2 : i.val < min ((j.castSucc : Fin (m + n + 1)) : ℕ) m) :
-    HEq ((Transcript.concat msg tr).fst ⟨i.val, h1⟩) (tr.fst ⟨i.val, h2⟩) :=
-  ((transcript_fst_apply _ i.val h1 (by omega)).trans
+    HEq ((Transcript.concat msg tr).fst ⟨i.val, h1⟩) (tr.fst ⟨i.val, h2⟩) := by
+  have hcs : ((j.castSucc : Fin (m + n + 1)) : ℕ) = j.val := rfl
+  exact ((transcript_fst_apply _ i.val h1 (by omega)).trans
     (Transcript.concat_apply_lt tr msg i.val (by omega) (by omega))).trans
       (transcript_fst_apply tr i.val h2 (by omega)).symm
 
