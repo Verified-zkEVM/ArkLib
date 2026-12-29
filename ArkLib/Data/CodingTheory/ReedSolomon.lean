@@ -667,7 +667,7 @@ lemma toPolynomial_evalWord_of_degree_lt
 
 lemma toPolynomial_eval_at_domain
     {c : ReedSolomon.code domain deg} {i : ι} :
-  (toPolynomial c).eval (domain i) = c.1 i :=
+  (toPolynomial c).eval (domain i) = c.val i :=
   Lagrange.eval_interpolate_at_node _ domain.injective.injOn (Finset.mem_univ i)
 
 omit [DecidableEq ι] in

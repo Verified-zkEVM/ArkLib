@@ -98,7 +98,7 @@ lemma support_polynomialOfCoeffs : (polynomialOfCoeffs coeffs).support =
 
 @[simp]
 lemma eval_polynomialsOfCoeffs {α : F} :
-    (polynomialOfCoeffs coeffs).eval α = ∑ x ∈ {i | coeffs i ≠ 0}, coeffs x * α ^ x.1 := by
+    (polynomialOfCoeffs coeffs).eval α = ∑ x ∈ {i | coeffs i ≠ 0}, coeffs x * α ^ x.val := by
   simp [eval_eq_sum, sum_def, Fin.liftF]
 
 @[simp]

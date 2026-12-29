@@ -638,7 +638,7 @@ theorem not_terminalOutRel_deferred :
 #print axioms Whir.batchSeedFor_rbrKnowledgeSoundness
 
 /-- info: 'Whir.finalMessageKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, Quot.sound] -/
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Whir.finalMessageKnowledgeStateFunction_extractAlong
 

@@ -528,14 +528,14 @@ theorem routedSuffix_eq (guess revealed : Bool) :
   rfl
 
 /-- Every bundle query costs 2. -/
-def bundleQueryCost {I : Type} (spec : OracleSpec I) : CostModel spec Nat := ⟨fun _ => 2⟩
+def bundleQueryCost {I : Type} (spec : OracleSpec I) : spec.Domain → Nat := fun _ => 2
 
 /-- The routed suffix decision may query only the input oracle. -/
 def rawAllowed (path : FreeM.Path bitCombined) : (combinedBundle path).Domain → Prop :=
   fun q => q = .inl ⟨(), ()⟩
 
 /-- Each setup sample costs 1. -/
-def importCost : CostModel coinSpec Nat := ⟨fun _ => 1⟩
+def importCost : coinSpec.Domain → Nat := fun _ => 1
 
 /-- Each export query makes one input query, of cost 2. -/
 theorem export_budget (v : ViewTranscript bitFirst) (q) :

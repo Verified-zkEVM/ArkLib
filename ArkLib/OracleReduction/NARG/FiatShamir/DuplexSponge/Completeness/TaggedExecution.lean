@@ -376,7 +376,7 @@ theorem coins_bound {A : Type} (oa : ProbComp A) :
       (fun q => permutationQuery q = true) 0 := by
   apply simulateQ_zero
   intro q
-  exact ⟨Or.inl (by change ¬(false = true); decide), fun _ => trivial⟩
+  exact (isQueryBoundP_query_iff _ _ _).mpr (by simp [permutationQuery])
 
 omit [SpongeUnit U] [VCVCompatible U] in
 /-- Arbitrarily many hash queries use no permutation budget. -/
@@ -384,7 +384,7 @@ theorem hash_bound {A : Type} (oa : OracleComp (StmtIn →ₒ Vector U (SpongeSi
     IsQueryBoundP (hash (U := U) oa) (fun q => permutationQuery q = true) 0 := by
   apply simulateQ_zero
   intro q
-  exact ⟨Or.inl (by change ¬(false = true); decide), fun _ => trivial⟩
+  exact (isQueryBoundP_query_iff _ _ _).mpr (by simp [permutationQuery])
 
 omit [SpongeUnit U] [VCVCompatible U] in
 /-- The normal tag preserves an ordinary forward-oracle query bound. -/
@@ -396,7 +396,7 @@ theorem normal_bound {A : Type}
   unfold normal
   apply simulateQ_bound _ _ ?_ oa bound h
   intro q
-  exact ⟨Or.inr (by decide), fun _ => trivial⟩
+  exact (isQueryBoundP_query_iff _ _ _).mpr (by simp)
 
 omit [SpongeUnit U] [VCVCompatible U] in
 /-- The squeezing tag preserves an ordinary forward-oracle query bound. -/
@@ -408,7 +408,7 @@ theorem special_bound {A : Type}
   unfold special
   apply simulateQ_bound _ _ ?_ oa bound h
   intro q
-  exact ⟨Or.inr (by decide), fun _ => trivial⟩
+  exact (isQueryBoundP_query_iff _ _ _).mpr (by simp)
 
 omit [SpongeUnit U] [SpongeSize U] [VCVCompatible U] in
 /-- A prover round costs the encoded prover message length. -/
@@ -566,8 +566,8 @@ theorem reindex_bound {A : Type} (oa : OracleComp (TaggedExecution.spec StmtIn U
   intro q
   rcases q with q | ((q | q) | q)
   all_goals
-    refine ⟨?_, fun _ => trivial⟩
-    simp [permutationQuery, TaggedBounds.permutationQuery, OracleSpec.query]
+    apply (isQueryBoundP_query_iff _ _ _).mpr
+    simp [permutationQuery, TaggedBounds.permutationQuery]
 
 omit [SpongeUnit U] in
 /-- Reindexing preserves the real interpretation exactly. -/

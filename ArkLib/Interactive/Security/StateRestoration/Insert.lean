@@ -158,8 +158,8 @@ def srExtractorOfInserted
     (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
       WitOut stmt tr.path → Option (W stmt (Transcript.original π tr))) :
     SRExtractor ambient StmtIn (p.insertMessages S Ch) WitIn WitOut where
-  extract stmt _ view out _ _ := OptionT.mk (pure (F.extractOfInserted π decode stmt view.1
-    (cast (congrArg (WitOut stmt) view.2.symm) out)))
+  extract stmt _ view out _ _ := OptionT.mk (pure (F.extractOfInserted π decode stmt view.val
+    (cast (congrArg (WitOut stmt) view.property.symm) out)))
 
 /-- The state-restoration extractor of `F.insertMessages hF π gate H` is
 `F.srExtractorOfInserted π decode`. -/

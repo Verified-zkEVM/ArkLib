@@ -55,27 +55,27 @@ theorem differentialSpecialization_eq_zero_of_agreeingPolynomial
     (hQspace : Q ∈ exactInterpolationSpace F D A d m M W hdD)
     (hconstraints : ∀ i, SatisfiesLocalConstraints m (domain i) (received i) Q)
     (p : agreeingPolynomials domain messageDim A received) :
-    differentialSpecialization Q (p.1 : F[X]) = 0 := by
+    differentialSpecialization Q (p.val : F[X]) = 0 := by
   classical
   let agreementIndices : Finset index :=
-    Finset.univ.filter fun i => (p.1 : F[X]).eval (domain i) = received i
-  have hAmbient : (p.1 : F[X]) ∈ Polynomial.degreeLT F (D + 1) :=
-    Polynomial.degreeLT_mono hmessageDim p.1.property
+    Finset.univ.filter fun i => (p.val : F[X]).eval (domain i) = received i
+  have hAmbient : (p.val : F[X]) ∈ Polynomial.degreeLT F (D + 1) :=
+    Polynomial.degreeLT_mono hmessageDim p.val.property
   let _ : NeZero (D + 1) := ⟨Nat.succ_ne_zero D⟩
-  have hDegree : (p.1 : F[X]).natDegree ≤ D :=
+  have hDegree : (p.val : F[X]).natDegree ≤ D :=
     Nat.lt_succ_iff.mp (ReedSolomon.natDegree_lt_of_mem_degreeLT hAmbient)
   have hAgreementCard : A ≤ agreementIndices.card := by
     have hp := p.property
-    change A ≤ Code.agree (ReedSolomon.evalOnPoints domain p.1) received at hp
+    change A ≤ Code.agree (ReedSolomon.evalOnPoints domain p.val) received at hp
     unfold Code.agree at hp
     change A ≤ agreementIndices.card at hp
     exact hp
   have hAgreements : ∀ i ∈ agreementIndices,
-      (p.1 : F[X]).eval (domain i) = received i := by
+      (p.val : F[X]).eval (domain i) = received i := by
     intro i hi
     exact (Finset.mem_filter.mp hi).2
   exact differentialSpecialization_eq_zero_of_mem_exactInterpolationSpace_of_agreements
-    hdD domain received agreementIndices hQspace hconstraints (p.1 : F[X]) hDegree
+    hdD domain received agreementIndices hQspace hconstraints (p.val : F[X]) hDegree
     domain.injective.injOn hAgreementCard hAgreements
 
 /-- Embed every message polynomial with enough agreements into the bounded solutions of an exact
@@ -99,7 +99,7 @@ theorem agreeingPolynomialsToBoundedSolution_polynomial
     (hconstraints : ∀ i, SatisfiesLocalConstraints m (domain i) (received i) Q)
     (p : agreeingPolynomials domain messageDim A received) :
     ((agreeingPolynomialsToBoundedSolution hmessageDim hdD domain received hQspace
-      hconstraints p).polynomial : F[X]) = (p.1 : F[X]) := by
+      hconstraints p).polynomial : F[X]) = (p.val : F[X]) := by
   exact solutionEmbeddingOf_polynomial Q hmessageDim
     (fun p => differentialSpecialization_eq_zero_of_agreeingPolynomial hmessageDim hdD
       domain received hQspace hconstraints p) p
@@ -122,7 +122,7 @@ theorem agreeingPolynomialToBoundedSolution_polynomial
     (hconstraints : ∀ i, SatisfiesLocalConstraints m (domain i) (received i) Q)
     (p : agreeingPolynomials domain messageDim A received) :
     (agreeingPolynomialToBoundedSolution hmessageDim hdD domain received hQspace
-      hconstraints p).polynomial = (p.1 : F[X]) :=
+      hconstraints p).polynomial = (p.val : F[X]) :=
   agreeingPolynomialsToBoundedSolution_polynomial hmessageDim hdD domain received hQspace
     hconstraints p
 
@@ -133,7 +133,7 @@ theorem exists_boundedSolution_polynomial_eq
     (hQspace : Q ∈ exactInterpolationSpace F D A d m M W hdD)
     (hconstraints : ∀ i, SatisfiesLocalConstraints m (domain i) (received i) Q)
     (p : agreeingPolynomials domain messageDim A received) :
-    ∃ solution : BoundedSolution Q D, solution.polynomial = (p.1 : F[X]) :=
+    ∃ solution : BoundedSolution Q D, solution.polynomial = (p.val : F[X]) :=
   ⟨agreeingPolynomialToBoundedSolution hmessageDim hdD domain received hQspace hconstraints p,
     agreeingPolynomialToBoundedSolution_polynomial hmessageDim hdD domain received hQspace
       hconstraints p⟩

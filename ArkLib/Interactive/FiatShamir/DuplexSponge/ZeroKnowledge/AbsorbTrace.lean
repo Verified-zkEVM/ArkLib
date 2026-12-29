@@ -399,7 +399,7 @@ theorem card_prefixCandidates_le (trace : List (S × S)) (capacity : S → C) (r
     (hcandidates : ∀ x ∈ candidates, PrefixCandidate trace capacity rate root (encode x)) :
     candidates.card ≤ trace.length := by
   classical
-  choose suffix input output hmem htrace using fun x : candidates => hcandidates x.1 x.2
+  choose suffix input output hmem htrace using fun x : candidates => hcandidates x.val x.property
   let targets := (trace.map Prod.fst).toFinset
   let endpoint : candidates → targets := fun x => ⟨input x,
     List.mem_toFinset.mpr (List.mem_map.mpr ⟨(input x, output x), hmem x, rfl⟩)⟩

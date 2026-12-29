@@ -14,7 +14,7 @@ public import Mathlib.Algebra.MvPolynomial.Monad
 
 This file collects lemmas about how the basic `MvPolynomial` operations interact with
 `MvPolynomial.restrictDegree`, plus a "fix first `v` variables" helper. Fixing the first `v`
-variables is the substitution `fixFirstVariablesSubst` (`fixFirstVariablesOfMQP_eq_bind₁`), with
+variables is the substitution `fixFirstVariablesSubst` (`fixFirstVariablesOfMQP_eq_aeval`), with
 evaluation form `eval_fixFirstVariablesOfMQP` and one-step composition
 `fixFirstVariablesOfMQP_succ`.
 
@@ -36,8 +36,8 @@ variable {L : Type*} [CommSemiring L] (ℓ : ℕ)
 /-- The original index of a variable that survives after fixing the first `v` variables. -/
 def fixFirstVariablesOfMQP_survivingIndex (v : Fin (ℓ + 1)) : Fin (ℓ - v) → Fin ℓ :=
   fun i => ⟨v + i, by
-    have hi := i.2
-    have hv := v.2
+    have hi := i.isLt
+    have hv := v.isLt
     omega⟩
 
 /-- Fixes the **first** `v` variables of a `ℓ`-variate multivariate polynomial, leaving variables
@@ -93,9 +93,9 @@ noncomputable def fixFirstVariablesSubst (v : Fin (ℓ + 1)) (challenges : Fin v
   else X ⟨j.val - v, by omega⟩
 
 /-- Fixing the first `v` variables is the substitution `fixFirstVariablesSubst`. -/
-theorem fixFirstVariablesOfMQP_eq_bind₁ (v : Fin (ℓ + 1)) (H : MvPolynomial (Fin ℓ) L)
+theorem fixFirstVariablesOfMQP_eq_aeval (v : Fin (ℓ + 1)) (H : MvPolynomial (Fin ℓ) L)
     (challenges : Fin v → L) :
-    fixFirstVariablesOfMQP ℓ v H challenges = bind₁ (fixFirstVariablesSubst v challenges) H := by
+    fixFirstVariablesOfMQP ℓ v H challenges = aeval (fixFirstVariablesSubst v challenges) H := by
   have hX : ∀ j : Fin ℓ, fixFirstVariablesOfMQP ℓ v (X j) challenges =
       fixFirstVariablesSubst v challenges j := by
     intro j
@@ -120,7 +120,7 @@ theorem fixFirstVariablesOfMQP_eq_bind₁ (v : Fin (ℓ + 1)) (H : MvPolynomial 
   induction H using MvPolynomial.induction_on with
   | C a =>
     unfold fixFirstVariablesOfMQP
-    simp only [rename_C, sumAlgEquiv_C_inl, map_C, eval_C, bind₁_C_right]
+    simp only [sumAlgEquiv_C_inl, map_C, eval_C, algHom_C, algebraMap_eq]
   | add p q hp hq =>
     have h_add : fixFirstVariablesOfMQP ℓ v (p + q) challenges =
         fixFirstVariablesOfMQP ℓ v p challenges + fixFirstVariablesOfMQP ℓ v q challenges := by
@@ -132,7 +132,7 @@ theorem fixFirstVariablesOfMQP_eq_bind₁ (v : Fin (ℓ + 1)) (H : MvPolynomial 
         fixFirstVariablesOfMQP ℓ v p challenges * fixFirstVariablesOfMQP ℓ v (X j) challenges := by
       unfold fixFirstVariablesOfMQP
       simp only [map_mul]
-    rw [h_mul, hp, hX, map_mul, bind₁_X_right]
+    rw [h_mul, hp, hX, map_mul, aeval_X]
 
 /-- Evaluating a polynomial with its first `v` variables fixed is evaluating the original at the
 concatenation of the fixed values and the evaluation point. -/
@@ -141,9 +141,9 @@ theorem eval_fixFirstVariablesOfMQP (v : Fin (ℓ + 1)) (H : MvPolynomial (Fin �
     eval x (fixFirstVariablesOfMQP ℓ v H challenges) =
       eval (fun j => if hj : j.val < v.val then challenges ⟨j.val, hj⟩
         else x ⟨j.val - v, by omega⟩) H := by
-  rw [fixFirstVariablesOfMQP_eq_bind₁]
+  rw [fixFirstVariablesOfMQP_eq_aeval]
   change eval₂Hom (RingHom.id L) x _ = _
-  rw [eval₂Hom_bind₁]
+  rw [map_aeval, algebraMap_eq, eval₂Hom_comp_C]
   refine congrArg (fun f => eval₂Hom (RingHom.id L) f H) (funext fun j => ?_)
   change eval x _ = _
   unfold fixFirstVariablesSubst
@@ -192,12 +192,12 @@ theorem fixFirstVariablesOfMQP_succ (i : Fin ℓ) (H : MvPolynomial (Fin ℓ) L)
     rename (Fin.cast h) (fixFirstVariablesOfMQP (ℓ - i) ⟨1, by omega⟩
         (fixFirstVariablesOfMQP ℓ ⟨i, by omega⟩ H challenges) (fun _ => c)) =
       fixFirstVariablesOfMQP ℓ ⟨i + 1, by omega⟩ H (Fin.snoc challenges c) := by
-  simp only [fixFirstVariablesOfMQP_eq_bind₁, bind₁_bind₁, rename_bind₁]
-  refine congrArg (fun f => bind₁ f H) (funext fun j => ?_)
+  simp only [fixFirstVariablesOfMQP_eq_aeval, comp_aeval_apply]
+  refine congrArg (fun f => aeval f H) (funext fun j => ?_)
   unfold fixFirstVariablesSubst
   by_cases hj : j.val < i.val
   · have hj' : j.val < i.val + 1 := by omega
-    simp only [hj, hj', ↓reduceDIte, bind₁_C_right]
+    simp only [hj, hj', ↓reduceDIte, algHom_C, algebraMap_eq]
     congr 1
     have : (⟨j.val, hj'⟩ : Fin (i.val + 1)) = Fin.castSucc ⟨j.val, hj⟩ := rfl
     rw [this, Fin.snoc_castSucc]
@@ -205,13 +205,13 @@ theorem fixFirstVariablesOfMQP_succ (i : Fin ℓ) (H : MvPolynomial (Fin ℓ) L)
     · have hj' : j.val < i.val + 1 := by omega
       have h0 : (⟨j.val - i.val, by omega⟩ : Fin (ℓ - i)) = ⟨0, by omega⟩ := Fin.ext (by
         simp only; omega)
-      simp only [hj, hj', ↓reduceDIte, bind₁_X_right, h0, Nat.lt_one_iff, rename_C]
+      simp only [hj, hj', ↓reduceDIte, aeval_X, h0, Nat.lt_one_iff, rename_C]
       congr 1
       have : (⟨j.val, hj'⟩ : Fin (i.val + 1)) = Fin.last i.val := Fin.ext hji
       rw [this, Fin.snoc_last]
     · have hj' : ¬ j.val < i.val + 1 := by omega
       have hpos : ¬ j.val - i.val < 1 := by omega
-      simp only [hj, hj', ↓reduceDIte, bind₁_X_right, hpos, rename_X]
+      simp only [hj, hj', ↓reduceDIte, aeval_X, hpos, rename_X]
       congr 1
 
 end Substitution

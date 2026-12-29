@@ -284,9 +284,9 @@ private theorem single_not_mem_initialCode (j : Fin (2 ^ 3)) {e : ZMod 17} (he :
     by_contra hne
     rw [initialDegree, ← Polynomial.natDegree_lt_iff_degree_lt hne] at hp
     refine hne (Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero p
-      (ι := {z : Fin (2 ^ 3) // z ≠ j}) (f := fun z ↦ domain z.1)
+      (ι := {z : Fin (2 ^ 3) // z ≠ j}) (f := fun z ↦ domain z.val)
       (fun a b hab ↦ Subtype.ext (CosetFftDomain.injective hab)) (fun z ↦ ?_) ?_)
-    · exact (hev z.1).trans (by simp [z.2])
+    · exact (hev z.val).trans (by simp [z.property])
     · rw [Fintype.card_subtype_compl, Fintype.card_fin, Fintype.card_unique]
       omega
   have := hev j
@@ -563,9 +563,9 @@ private theorem eq_zero_of_vanish_off_two {u : Fin (2 ^ 3) → ZMod 17} (hu : u 
     by_contra hne
     rw [initialDegree, ← Polynomial.natDegree_lt_iff_degree_lt hne] at hp
     refine hne (Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero p
-      (ι := {z : Fin (2 ^ 3) // z ≠ j ∧ z ≠ c}) (f := fun z ↦ domain z.1)
+      (ι := {z : Fin (2 ^ 3) // z ≠ j ∧ z ≠ c}) (f := fun z ↦ domain z.val)
       (fun a b hab ↦ Subtype.ext (CosetFftDomain.injective hab))
-      (fun z ↦ (hev z.1).trans (h z.1 z.2.1 z.2.2)) ?_)
+      (fun z ↦ (hev z.val).trans (h z.val z.property.1 z.property.2)) ?_)
     have hfilter : (Finset.univ.filter fun z : Fin (2 ^ 3) ↦ z ≠ j ∧ z ≠ c) = ({j, c})ᶜ := by
       ext z
       simp

@@ -124,7 +124,7 @@ theorem exists_nonzero_global_interpolant_of_rank_lt
         ∀ i, SatisfiesLocalConstraints m (centers i) (received i) Q := by
   obtain ⟨v, hv0, hvker⟩ :=
     exists_nonzero_global_interpolation_coefficients_of_rank_lt hdD centers received hrank
-  refine ⟨exactInterpolationPolynomial hdD v, ?_, (exactInterpolationPolynomial hdD v).2,
+  refine ⟨exactInterpolationPolynomial hdD v, ?_, (exactInterpolationPolynomial hdD v).property,
     fun i => ?_⟩
   · rw [Ne, ZeroMemClass.coe_eq_zero, LinearEquiv.map_eq_zero_iff]
     exact hv0

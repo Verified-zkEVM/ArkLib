@@ -405,7 +405,7 @@ theorem coeffNatDegreeLE_rationalTaylorNumeratorOver (center : F)
           (-MvPolynomial.C (algebraMap F (Polynomial F) ((l.choose r : F)⁻¹)) :
             MvPolynomial (Fin (r + 1)) (Polynomial F)) 0 := by
         intro m
-        rw [coeff_neg, coeff_C]
+        rw [AddMonoidAlgebra.coeff_neg, neg_apply, coeff_C]
         split_ifs <;> simp
       have hm := hc.mul hd
       have he : 2 * (l - r) - 1 = (2 * (l - r) - 2) + 1 := by omega

@@ -111,7 +111,7 @@ def Verifier.duplexSpongeFiatShamirForward (V : Verifier ambient protocol StmtIn
     let route := QueryImpl.id' (ambient + duplexSpongeForwardOracle StmtIn U)
     let (view, _) ← simulateQ route.restrictRight
       (completeFromStart protocol codec stmt payload.1 payload.2)
-    simulateQ route.restrictLeft (V.verify stmt view.1).run
+    simulateQ route.restrictLeft (V.verify stmt view.val).run
 
 /-- Expose the same verifier in the full public hash and forward/inverse permutation
 interface used by adversaries. The verifier itself never queries the inverse slot. -/

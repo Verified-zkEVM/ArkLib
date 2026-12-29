@@ -350,14 +350,14 @@ theorem rationalVanishingSet_subset_resultant_roots {H : F[X][Y]} (hH : 0 < H.na
   rcases hz with ⟨root, hβ⟩
   let p : F[X][Y] := canonicalRepOf𝒪 hH β
   let q : F[X][Y] := monicize H
-  have hp : (p.map (Polynomial.evalRingHom z)).eval root.1 = 0 := by
+  have hp : (p.map (Polynomial.evalRingHom z)).eval root.val = 0 := by
     have h := piZ_eq_eval_canonicalRepOf𝒪 hH z root β
     rw [h] at hβ
     rw [Polynomial.map_evalRingHom_eval]
     simpa [p, Polynomial.coe_evalEvalRingHom] using hβ
-  have hq : (q.map (Polynomial.evalRingHom z)).eval root.1 = 0 := by
+  have hq : (q.map (Polynomial.evalRingHom z)).eval root.val = 0 := by
     rw [Polynomial.map_evalRingHom_eval]
-    exact root.2
+    exact root.property
   have hqmonic : (q.map (Polynomial.evalRingHom z)).Monic := by
     exact (monicize_monic H hH).map (Polynomial.evalRingHom z)
   have hn : (q.map (Polynomial.evalRingHom z)).natDegree = q.natDegree := by
@@ -380,7 +380,7 @@ theorem embedding_eq_zero_of_weight_eq_bot {H : F[X][Y]} (hH : 0 < H.natDegree) 
   have hp : p = 0 := by
     by_contra hp_ne
     have hsup : p.support.Nonempty := by
-      rw [Finset.nonempty_iff_ne_empty]
+      rw [← Finset.ne_empty_iff_nonempty]
       intro h_empty
       exact hp_ne (Polynomial.support_eq_empty.mp h_empty)
     rcases hsup with ⟨n, hn⟩

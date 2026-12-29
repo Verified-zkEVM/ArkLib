@@ -105,7 +105,7 @@ theorem exists_ne_zero_satisfiesLocalConstraints_of_derivative_weight {F ι : Ty
       _ = Fintype.card ι * localDerivativeCoordinateBudget d m W := by simp
       _ < Module.finrank F S := hdim
   obtain ⟨Q, hQ, hlocal⟩ := LinearMap.exists_ne_zero_of_sum_finrank_range_lt φ hsum
-  exact ⟨Q.1, fun h => hQ (Subtype.ext h), Q.2, hlocal⟩
+  exact ⟨Q.val, fun h => hQ (Subtype.ext h), Q.property, hlocal⟩
 
 /-- If the number of partition-support eligible exponents exceeds `card ι` times the local
 coordinate budget `localDerivativeCoordinateBudget d m W`, the partition support space contains a

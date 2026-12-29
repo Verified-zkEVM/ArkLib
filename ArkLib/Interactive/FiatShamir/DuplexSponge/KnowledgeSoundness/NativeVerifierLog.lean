@@ -443,7 +443,7 @@ theorem StaticCodec.completeFromStart_firstSqueezeWordKeys {δ : Nat} (schedule 
   have hkeys := firstSqueezeWordKeys_eq_pathNodes schedule sc haligned hpos hrecord hcf
     stmt salt path capacity hcap hrun
   rw [List.reverse_reverse, List.filterMap_filterMap] at hkeys
-  refine (List.filterMap_congr fun entry _ => ?_).trans hkeys
+  refine (List.filterMap_congr rfl fun entry _ => ?_).trans hkeys
   rcases entry with ⟨q | q, answer⟩ <;> rfl
 
 end PermutationInputs
@@ -567,22 +567,22 @@ theorem traceFromCache_verifierLog
       (StaticCodec.toCodec schedule sc) stmt salt path).withQueryLog =
         some ((view, final), spongeLog))
     (cache : (challengeWordSpec StmtIn U δ (StaticCodec.toCodec schedule sc)).QueryCache)
-    (hcache : ∀ entry ∈ view.1.challengeEntries,
+    (hcache : ∀ entry ∈ view.val.challengeEntries,
       (cache (stmt, salt, entry.1)).map Prod.fst = some entry.2)
     (tag : Tag) (decisionLog : ambient.QueryLog) :
     traceFromCache (StaticCodec.toCodec schedule sc) occurrences cache
       (taggedVerifierLog tag spongeLog decisionLog) =
-      some ((view.1.challengeEntries.map fun entry =>
+      some ((view.val.challengeEntries.map fun entry =>
         (tag, ⟨.inr (stmt, salt, entry.1), entry.2⟩)) ++
         decisionLog.map (fun entry => (tag, ⟨.inl entry.1, entry.2⟩))) := by
   rw [traceFromCache_taggedVerifierLog _ hr hcf,
     StaticCodec.completeFromStart_firstSqueezeWordKeys schedule sc haligned hpos hr hcf
       stmt salt path h]
-  have hnodes := schedule.challengeEntries_keys view.1
-  rw [view.2] at hnodes
+  have hnodes := schedule.challengeEntries_keys view.val
+  rw [view.property] at hnodes
   rw [← hnodes]
   simp only [List.mapM_map, Function.comp_def]
-  generalize view.1.challengeEntries = entries at hcache ⊢
+  generalize view.val.challengeEntries = entries at hcache ⊢
   induction entries with
   | nil => rfl
   | cons entry rest ih =>
@@ -632,8 +632,8 @@ theorem saltedLog_traceFromCache_verifierLog
   rw [traceFromCache_verifierLog schedule sc haligned hpos hr hcf stmt salt path h
     cache hcache tag decisionLog]
   have hentries : (TranscriptAt.prepend (a := .message (Vector U δ))
-      (rest := fun _ => schedule.toProtocol) salt view).1.challengeEntries =
-    view.1.challengeEntries.map (ChallengeNode.liftEntry salt) := rfl
+      (rest := fun _ => schedule.toProtocol) salt view).val.challengeEntries =
+    view.val.challengeEntries.map (ChallengeNode.liftEntry salt) := rfl
   simp only [Option.map_some, Function.comp_def, saltedLog, FiatShamir.verifierLog,
     hentries, QueryLog.inl, QueryLog.inr, List.map_append, List.map_map]
   rfl

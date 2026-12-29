@@ -64,7 +64,7 @@ private theorem canonicalLoggedDecision_eq
     canonicalLoggedDecision V stmt proof = (do
       let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (saltedPath proof))
       let decision ← simulateQ QueryImpl.verifierWithCoins
-        ((prependSaltVerifier (U := U) V δ).verify stmt view.1).run.withQueryLog
+        ((prependSaltVerifier (U := U) V δ).verify stmt view.val).run.withQueryLog
       pure (decision.1, FiatShamir.verifierLog stmt view decision.2)) := by
   unfold canonicalLoggedDecision
   exact FiatShamir.liftComp_logged_verify (prependSaltVerifier V δ) _ _
@@ -84,7 +84,7 @@ private theorem simulateQ_nativeDirectRoute_canonicalLoggedDecision_eq
     (stmt : StmtIn) (proof : Proof U δ protocol) :
     simulateQ (nativeDirectRoute codec) (canonicalLoggedDecision V stmt proof) = (do
       let view ← liftComp (wordViewProgram codec stmt proof) (Words codec)
-      let z ← liftComp (V.verify stmt view.1).run.withQueryLog (Words codec)
+      let z ← liftComp (V.verify stmt view.val).run.withQueryLog (Words codec)
       pure (z.1, FiatShamir.verifierLog stmt
         (TranscriptAt.prepend (a := .message (Vector U δ)) (rest := fun _ => protocol)
           proof.1 view) z.2)) := by
@@ -171,7 +171,7 @@ private theorem canonicalLoggedDecision_run_evalDistEq_words
       (a, keyedCacheOf cache) =ᵈ (do
       let v ← (simulateQ (challengeSampler codec).withCaching
         (wordViewProgram codec stmt proof)).run cache
-      let z ← (simulateQ world.impl (V.verify stmt v.1.1).run.withQueryLog).run a
+      let z ← (simulateQ world.impl (V.verify stmt v.1.val).run.withQueryLog).run a
       let view := TranscriptAt.prepend (a := .message (Vector U δ)) (rest := fun _ => protocol)
         proof.1 v.1
       pure ((z.1.1, FiatShamir.verifierLog stmt view z.1.2), (z.2, keyedCacheOf v.2))) := by
@@ -200,7 +200,7 @@ theorem hyb4_evalDistEq_words
       | some x => do
         let v ← (simulateQ (challengeSampler codec).withCaching
           (wordViewProgram codec x.1 x.2.1)).run p.2.2
-        let d ← (simulateQ world.impl (V.verify x.1 v.1.1).run.withQueryLog).run p.2.1
+        let d ← (simulateQ world.impl (V.verify x.1 v.1.val).run.withQueryLog).run p.2.1
         let view := TranscriptAt.prepend (a := .message (Vector U δ)) (rest := fun _ => protocol)
           x.2.1.1 v.1
         pure (some ⟨x.1, x.2.1, x.2.2, d.1.1, saltedLog (decodedWordLog codec p.1.2),
@@ -269,7 +269,7 @@ theorem directWordGameThen_eq_run
       | some x => do
         let v ← (simulateQ sampler.withCaching
           (wordViewProgram codec x.1 x.2.1)).run p.2.2
-        let d ← (simulateQ world.impl (V.verify x.1 v.1.1).run.withQueryLog).run p.2.1
+        let d ← (simulateQ world.impl (V.verify x.1 v.1.val).run.withQueryLog).run p.2.1
         let view := TranscriptAt.prepend (a := .message (Vector U δ)) (rest := fun _ => protocol)
           x.2.1.1 v.1
         pure (some ⟨x.1, x.2.1, x.2.2, d.1.1, saltedLog (decodedWordLog codec p.1.2),

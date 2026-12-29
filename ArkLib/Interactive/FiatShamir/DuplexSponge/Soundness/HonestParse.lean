@@ -126,7 +126,7 @@ theorem challengesAligned_of_nondegenerateRounds : ∀ {schedule : StaticProtoco
   | _, .message size _ _ _ _ next, ⟨⟨x⟩, hinh⟩, ⟨halt, hpos⟩ => by
       have hsize : 0 < size := hpos ⟨.inl (), rfl⟩
       have htail := challengesAligned_of_nondegenerateRounds next hinh
-        ⟨(halt x).2, fun node => hpos ⟨.inr ⟨x, node.1⟩, node.2⟩⟩
+        ⟨(halt x).2, fun node => hpos ⟨.inr ⟨x, node.val⟩, node.property⟩⟩
       simpa [ChallengesAligned, AlignedFrom] using htail
   | _, .challenge _ _ _ .done, _, _ => ⟨rfl, trivial⟩
   | _, .challenge _ _ _ (.challenge _ _ _ _), _, ⟨halt, _⟩ => (halt.1 trivial).elim
@@ -134,7 +134,7 @@ theorem challengesAligned_of_nondegenerateRounds : ∀ {schedule : StaticProtoco
       have hsize : 0 < size := hpos ⟨.inr ⟨⟨⟩, .inl ()⟩, rfl⟩
       have htail := challengesAligned_of_nondegenerateRounds next hinh
         ⟨(halt.2 x).2,
-          fun node => hpos ⟨.inr ⟨⟨⟩, .inr ⟨x, node.1⟩⟩, node.2⟩⟩
+          fun node => hpos ⟨.inr ⟨⟨⟩, .inr ⟨x, node.val⟩⟩, node.property⟩⟩
       refine ⟨rfl, ?_⟩
       simpa [ChallengesAligned, AlignedFrom, hsize] using htail
 

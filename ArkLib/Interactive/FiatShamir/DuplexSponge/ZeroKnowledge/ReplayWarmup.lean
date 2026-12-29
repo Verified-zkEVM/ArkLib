@@ -67,10 +67,11 @@ private theorem normal_run_trace (auxImpl : QueryImpl aux (StateT σ ProbComp))
     simp only [CapacityMonitor.step, support_map, Set.mem_image] at hw
     obtain ⟨p, _, rfl⟩ := hw
     obtain ⟨hsub, hprog, log, hlog, htrace⟩ := ih _ _ _ _ hz
-    refine ⟨fun _ he => hsub (List.mem_cons_of_mem _ he), hprog, ⟨input, p.1 input⟩ :: log, ?_, ?_⟩
+    refine ⟨fun _ he => hsub (List.mem_cons_of_mem _ he), hprog,
+      ⟨input, p.val input⟩ :: log, ?_, ?_⟩
     · simp only [withQueryLog_bind, withQueryLog_query, bind_pure_comp, support_map,
         Set.mem_image, mem_support_bind_iff]
-      exact ⟨⟨p.1 input, [⟨input, p.1 input⟩]⟩, ⟨p.1 input, by simp, rfl⟩,
+      exact ⟨⟨p.val input, [⟨input, p.val input⟩]⟩, ⟨p.val input, by simp, rfl⟩,
         (z.1, log), hlog, rfl⟩
     · intro edge he
       simp only [forwardEdges, List.map_cons, List.mem_cons] at he
@@ -146,7 +147,7 @@ private theorem normal_status (auxImpl : QueryImpl aux (StateT σ ProbComp))
     cases hflag
   · simp only [CapacityMonitor.step, support_map, Set.mem_image] at hw
     obtain ⟨p, _, rfl⟩ := hw
-    by_cases hr : (x, p.1 x) ∈ h.original
+    by_cases hr : (x, p.val x) ∈ h.original
     · refine Or.inr (Or.inl ⟨fun e he => ?_, hprog⟩)
       rcases List.mem_cons.mp he with rfl | hm
       · exact htrace hr

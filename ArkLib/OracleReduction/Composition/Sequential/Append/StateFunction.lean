@@ -155,6 +155,40 @@ private lemma transcript_snd_apply {k : Fin (m + n + 1)}
     (T : (pSpec₁ ++ₚ pSpec₂).Transcript k) (i : ℕ) (hi : i < k.val - m) (hi' : m + i < k.val) :
     HEq (T.snd ⟨i, hi⟩) (T ⟨m + i, hi'⟩) := cast_heq _ _
 
+/-- A message at or after the boundary leaves the first protocol's part of the transcript
+unchanged. -/
+private lemma concat_fst_apply_heq {j : Fin (m + n)} (hj : m ≤ j.val)
+    (tr : (pSpec₁ ++ₚ pSpec₂).Transcript j.castSucc) (msg : (pSpec₁ ++ₚ pSpec₂).«Type» j)
+    (i : Fin m) (h1 : i.val < min ((j.succ : Fin (m + n + 1)) : ℕ) m)
+    (h2 : i.val < min ((j.castSucc : Fin (m + n + 1)) : ℕ) m) :
+    HEq ((Transcript.concat msg tr).fst ⟨i.val, h1⟩) (tr.fst ⟨i.val, h2⟩) :=
+  ((transcript_fst_apply _ i.val h1 (by omega)).trans
+    (Transcript.concat_apply_lt tr msg i.val (by omega) (by omega))).trans
+      (transcript_fst_apply tr i.val h2 (by omega)).symm
+
+/-- A message at round `m + k` becomes the last message, at round `k`, of the second protocol's part
+of the transcript. Here `T` is that part of the transcript before the message. -/
+private lemma concat_snd_heq {j : Fin (m + n)} {k : Fin n} (hjk : j.val = m + k.val)
+    (tr : (pSpec₁ ++ₚ pSpec₂).Transcript j.castSucc) (msg : (pSpec₁ ++ₚ pSpec₂).«Type» j)
+    (T : pSpec₂.Transcript k.castSucc)
+    (hT : ∀ (i : ℕ) (hi : i < k.val) (hi' : m + i < j.val), HEq (T ⟨i, hi⟩) (tr ⟨m + i, hi'⟩))
+    (htype : (pSpec₁ ++ₚ pSpec₂).«Type» j = pSpec₂.«Type» k) :
+    HEq (Transcript.concat msg tr).snd (Transcript.concat (cast htype msg) T) := by
+  have hsc : ((j.succ : Fin (m + n + 1)) : ℕ) = j.val + 1 := rfl
+  refine Transcript.heq_ext (k := ⟨((j.succ : Fin (m + n + 1)) : ℕ) - m, by omega⟩)
+    (k' := k.succ) (show ((j.succ : Fin (m + n + 1)) : ℕ) - m = k.val + 1 by omega) ?_
+  intro i hi hi'
+  have hi2 : i < k.val + 1 := hi'
+  rcases Nat.lt_or_ge i k.val with hij | hij
+  · exact ((transcript_snd_apply (Transcript.concat msg tr) i hi (by omega)).trans
+      (Transcript.concat_apply_lt tr msg (m + i) (by omega) (by omega))).trans
+        ((Transcript.concat_apply_lt T (cast htype msg) i hij hi').trans
+          (hT i hij (by omega))).symm
+  · exact ((transcript_snd_apply (Transcript.concat msg tr) i hi (by omega)).trans
+      (Transcript.concat_apply_last tr msg (m + i) (by omega) (by omega))).trans
+        ((Transcript.concat_apply_last T (cast htype msg) i (by omega) hi').trans
+          (cast_heq _ _)).symm
+
 /-- A state function's value only depends on the round index, statement, and transcript up to
 (heterogeneous) equality. -/
 private lemma stateFunction_toFun_heq {ι : Type} {oSpec : OracleSpec ι} {StmtIn StmtOut : Type}
@@ -363,13 +397,7 @@ def StateFunction.append
         have h0 : (pSpec₁ ++ₚ pSpec₂).«Type» j = Fin.vappend pSpec₁.«Type» pSpec₂.«Type» j := rfl
         rw [h0, Fin.vappend_right_of_not_lt _ _ j (by omega), hzm]
       -- The first protocol's half of the transcript is unchanged by the new message.
-      have hTr : ∀ (i : Fin m) (h1 : i.val < min ((j.succ : Fin (m + n + 1)) : ℕ) m)
-          (h2 : i.val < min ((j.castSucc : Fin (m + n + 1)) : ℕ) m),
-          HEq ((Transcript.concat msg tr).fst ⟨i.val, h1⟩) (tr.fst ⟨i.val, h2⟩) := by
-        intro i h1 h2
-        exact ((transcript_fst_apply _ i.val h1 (by omega)).trans
-          (Transcript.concat_apply_lt tr msg i.val (by omega) (by omega))).trans
-            (transcript_fst_apply tr i.val h2 (by omega)).symm
+      have hTr := concat_fst_apply_heq (by omega) tr msg
       rw [dite_eq_left (show ((j.castSucc : Fin (m + n + 1)) : ℕ) ≤ m by omega)] at hnot
       -- `S₁` rejects the completed first half.  This is the shared ingredient: it rules out the
       -- new `S₁` disjunct, and through `verify_notMem_of_not_toFun` it starts `S₂` off false.
@@ -402,16 +430,9 @@ def StateFunction.append
             (heq_of_eq (funext fun i => Fin.elim0 i)) hc))
       -- The second protocol's half of the new transcript is exactly its single new message.
       have hSnd : HEq ((Transcript.concat msg tr).snd)
-          (Transcript.concat (cast htype₂ msg) (fun i => Fin.elim0 i)) := by
-        refine Transcript.heq_ext (k := ⟨((j.succ : Fin (m + n + 1)) : ℕ) - m, by omega⟩)
-          (k' := (⟨0, hn⟩ : Fin n).succ)
-          (show ((j.succ : Fin (m + n + 1)) : ℕ) - m = 0 + 1 by omega) ?_
-        intro i hi hi'
-        obtain rfl : i = 0 := by have : i < 0 + 1 := hi'; omega
-        exact ((transcript_snd_apply (Transcript.concat msg tr) 0 hi (by omega)).trans
-          (Transcript.concat_apply_last tr msg (m + 0) (by omega) (by omega))).trans
-            ((Transcript.concat_apply_last _ (cast htype₂ msg) 0 rfl hi').trans
-              (cast_heq _ _)).symm
+          (Transcript.concat (cast htype₂ msg) (fun i => Fin.elim0 i)) :=
+        concat_snd_heq (k := ⟨0, hn⟩) (by omega) tr msg _
+          (fun i hi _ => absurd hi (Nat.not_lt_zero i)) htype₂
       refine S₂.toFun_next ⟨0, hn⟩ hDir₂ _ _ h0 (cast htype₂ msg)
         (stateFunction_toFun_heq S₂
           (Fin.ext (show ((j.succ : Fin (m + n + 1)) : ℕ) - m = 0 + 1 by omega))
@@ -429,13 +450,7 @@ def StateFunction.append
         have h0 : (pSpec₁ ++ₚ pSpec₂).«Type» j = Fin.vappend pSpec₁.«Type» pSpec₂.«Type» j := rfl
         rw [h0, Fin.vappend_right_of_not_lt _ _ j (by omega)]
       -- The first protocol's half of the transcript is unchanged by the new message.
-      have hTr : ∀ (i : Fin m) (h1 : i.val < min ((j.succ : Fin (m + n + 1)) : ℕ) m)
-          (h2 : i.val < min ((j.castSucc : Fin (m + n + 1)) : ℕ) m),
-          HEq ((Transcript.concat msg tr).fst ⟨i.val, h1⟩) (tr.fst ⟨i.val, h2⟩) := by
-        intro i h1 h2
-        exact ((transcript_fst_apply _ i.val h1 (by omega)).trans
-          (Transcript.concat_apply_lt tr msg i.val (by omega) (by omega))).trans
-            (transcript_fst_apply tr i.val h2 (by omega)).symm
+      have hTr := concat_fst_apply_heq (by omega) tr msg
       rw [dite_eq_right (show ¬ ((j.castSucc : Fin (m + n + 1)) : ℕ) ≤ m by omega)] at hnot
       intro hgoal
       rw [dite_eq_right (show ¬ ((j.succ : Fin (m + n + 1)) : ℕ) ≤ m by omega)] at hgoal
@@ -445,22 +460,9 @@ def StateFunction.append
           (heq_of_eq (funext fun i => eq_of_heq (hTr i _ _))) hc)))
       -- The second protocol's half gains exactly the new message at its last position.
       have hSnd : HEq ((Transcript.concat msg tr).snd)
-          (Transcript.concat (cast htype₂ msg) tr.snd) := by
-        refine Transcript.heq_ext (k := ⟨((j.succ : Fin (m + n + 1)) : ℕ) - m, by omega⟩)
-          (k' := (⟨j.val - m, hkn⟩ : Fin n).succ) ?_ ?_
-        · change ((j.succ : Fin (m + n + 1)) : ℕ) - m = j.val - m + 1
-          omega
-        intro i hi hi'
-        have hi2 : i < j.val - m + 1 := hi'
-        rcases Nat.lt_or_ge i (j.val - m) with hij | hij
-        · exact ((transcript_snd_apply (Transcript.concat msg tr) i hi (by omega)).trans
-            (Transcript.concat_apply_lt tr msg (m + i) (by omega) (by omega))).trans
-              ((Transcript.concat_apply_lt tr.snd (cast htype₂ msg) i hij hi').trans
-                (transcript_snd_apply tr i hij (by omega))).symm
-        · exact ((transcript_snd_apply (Transcript.concat msg tr) i hi (by omega)).trans
-            (Transcript.concat_apply_last tr msg (m + i) (by omega) (by omega))).trans
-              ((Transcript.concat_apply_last tr.snd (cast htype₂ msg) i
-                (by change i = j.val - m; omega) hi').trans (cast_heq _ _)).symm
+          (Transcript.concat (cast htype₂ msg) tr.snd) :=
+        concat_snd_heq (k := ⟨j.val - m, hkn⟩) (show j.val = m + (j.val - m) by omega) tr msg _
+          (transcript_snd_apply tr) htype₂
       have hnot₂ : ¬ S₂.toFun (⟨j.val - m, hkn⟩ : Fin n).castSucc
           (verify stmt fun i => tr.fst ⟨i.val,
             show i.val < min ((j.castSucc : Fin (m + n + 1)) : ℕ) m by have := i.isLt; omega⟩)
@@ -632,30 +634,12 @@ theorem StateFunction.append_transition_right
     idx.succ stmt (tr.concat msg) at hgoal
   dsimp only [StateFunction.append] at hgoal
   rw [dite_eq_right (show ¬ idx.succ.val ≤ m by omega)] at hgoal
-  have hTr : ∀ (i : Fin m) (h1 : i.val < min idx.succ.val m)
-      (h2 : i.val < min idx.castSucc.val m),
-      HEq ((Transcript.concat msg tr).fst ⟨i.val, h1⟩) (tr.fst ⟨i.val, h2⟩) := by
-    intro i h1 h2
-    exact ((transcript_fst_apply _ i.val h1 (by omega)).trans
-      (Transcript.concat_apply_lt tr msg i.val (by omega) (by omega))).trans
-        (transcript_fst_apply tr i.val h2 (by omega)).symm
+  have hTr := concat_fst_apply_heq (by omega) tr msg
   replace hgoal := hgoal.resolve_left (fun hc => hS₁ (stateFunction_toFun_heq S₁ rfl rfl
     (heq_of_eq (funext fun i => eq_of_heq (hTr i _ _))) hc))
   have hSnd : HEq ((Transcript.concat msg tr).snd)
-      (Transcript.concat (cast (append_Type_natAdd j) msg) T₂) := by
-    refine Transcript.heq_ext (k := ⟨idx.succ.val - m, by omega⟩)
-      (k' := j.succ) (show idx.succ.val - m = j.val + 1 by omega) ?_
-    intro i hi hi'
-    have hi2 : i < j.val + 1 := hi'
-    rcases Nat.lt_or_ge i j.val with hij | hij
-    · exact ((transcript_snd_apply (Transcript.concat msg tr) i hi (by omega)).trans
-        (Transcript.concat_apply_lt tr msg (m + i) (by omega) (by omega))).trans
-          ((Transcript.concat_apply_lt T₂ (cast (append_Type_natAdd j) msg) i hij hi').trans
-            (cast_heq _ _)).symm
-    · exact ((transcript_snd_apply (Transcript.concat msg tr) i hi (by omega)).trans
-        (Transcript.concat_apply_last tr msg (m + i) (by omega) (by omega))).trans
-          ((Transcript.concat_apply_last T₂ (cast (append_Type_natAdd j) msg) i
-            (by omega) hi').trans (cast_heq _ _)).symm
+      (Transcript.concat (cast (append_Type_natAdd j) msg) T₂) :=
+    concat_snd_heq hidx tr msg T₂ (fun _ _ _ => cast_heq _ _) (append_Type_natAdd j)
   exact stateFunction_toFun_heq S₂ (Fin.ext (show idx.succ.val - m = j.val + 1 by omega))
     (congrArg (verify stmt) (funext fun i => eq_of_heq (hTr i _ _))) hSnd hgoal
 

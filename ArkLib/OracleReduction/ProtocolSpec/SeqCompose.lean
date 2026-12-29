@@ -252,10 +252,10 @@ theorem append_fst_snd (T : FullTranscript (pSpec₁ ++ₚ pSpec₂)) :
 end FullTranscript
 
 def MessageIdx.inl (i : MessageIdx pSpec₁) : MessageIdx (pSpec₁ ++ₚ pSpec₂) :=
-  ⟨Fin.castAdd n i.1, by simpa only [Fin.vappend_eq_append, Fin.append_left] using i.2⟩
+  ⟨Fin.castAdd n i.val, by simpa only [Fin.vappend_eq_append, Fin.append_left] using i.property⟩
 
 def MessageIdx.inr (i : MessageIdx pSpec₂) : MessageIdx (pSpec₁ ++ₚ pSpec₂) :=
-  ⟨Fin.natAdd m i.1, by simpa only [Fin.vappend_eq_append, Fin.append_right] using i.2⟩
+  ⟨Fin.natAdd m i.val, by simpa only [Fin.vappend_eq_append, Fin.append_right] using i.property⟩
 
 @[simps!]
 def MessageIdx.sumEquiv :
@@ -278,10 +278,10 @@ def MessageIdx.sumEquiv :
     congr; omega
 
 def ChallengeIdx.inl (i : ChallengeIdx pSpec₁) : ChallengeIdx (pSpec₁ ++ₚ pSpec₂) :=
-  ⟨Fin.castAdd n i.1, by simpa only [Fin.vappend_eq_append, Fin.append_left] using i.2⟩
+  ⟨Fin.castAdd n i.val, by simpa only [Fin.vappend_eq_append, Fin.append_left] using i.property⟩
 
 def ChallengeIdx.inr (i : ChallengeIdx pSpec₂) : ChallengeIdx (pSpec₁ ++ₚ pSpec₂) :=
-  ⟨Fin.natAdd m i.1, by simpa only [Fin.vappend_eq_append, Fin.append_right] using i.2⟩
+  ⟨Fin.natAdd m i.val, by simpa only [Fin.vappend_eq_append, Fin.append_right] using i.property⟩
 
 /-- Restrict challenges for an appended protocol to its first component. -/
 def Challenges.fst (challenges : (pSpec₁ ++ₚ pSpec₂).Challenges) : pSpec₁.Challenges :=
@@ -520,14 +520,14 @@ across `++ₚ`; it is `append_Type_castAdd` at the underlying round index, since
 is `Fin.castAdd` on rounds. -/
 theorem challenge_append_inl (i : ChallengeIdx pSpec₁) :
     (pSpec₁ ++ₚ pSpec₂).Challenge (ChallengeIdx.inl i) = pSpec₁.Challenge i :=
-  append_Type_castAdd (pSpec₁ := pSpec₁) (pSpec₂ := pSpec₂) i.1
+  append_Type_castAdd (pSpec₁ := pSpec₁) (pSpec₂ := pSpec₂) i.val
 
 /-- The challenge type of an appended protocol at a right-injected challenge index agrees with the
 challenge type of the right component. Dually to `challenge_append_inl`, this is
 `append_Type_natAdd` at the underlying round index. -/
 theorem challenge_append_inr (i : ChallengeIdx pSpec₂) :
     (pSpec₁ ++ₚ pSpec₂).Challenge (ChallengeIdx.inr i) = pSpec₂.Challenge i :=
-  append_Type_natAdd (pSpec₁ := pSpec₁) (pSpec₂ := pSpec₂) i.1
+  append_Type_natAdd (pSpec₁ := pSpec₁) (pSpec₂ := pSpec₂) i.val
 
 /-- The challenge oracles of the left component embed into those of the appended protocol,
 by reindexing along `ChallengeIdx.inl`. -/
@@ -570,9 +570,9 @@ instance disjointSubSpec_challenge_append_left_right :
   disjointSubSpecOfChallengeReindex _ (challenge_append_inl (pSpec₂ := pSpec₂))
     _ (challenge_append_inr (pSpec₁ := pSpec₁)) <| by
       intro i i' h
-      have hv := congrArg (fun (j : ChallengeIdx (pSpec₁ ++ₚ pSpec₂)) => (j.1 : ℕ)) h
+      have hv := congrArg (fun (j : ChallengeIdx (pSpec₁ ++ₚ pSpec₂)) => (j.val : ℕ)) h
       simp only [ChallengeIdx.inl, ChallengeIdx.inr, Fin.val_castAdd, Fin.val_natAdd] at hv
-      have := i.1.isLt
+      have := i.val.isLt
       omega
 
 /-- `disjointSubSpec_challenge_append_left_right` with the two components swapped, matching
@@ -654,16 +654,16 @@ section SeqCompose
 
 def sigmaChallengeIdxToSeqCompose {m : ℕ} {n : Fin m → ℕ} {pSpec : ∀ i, ProtocolSpec (n i)}
     (i : Fin m) (j : (pSpec i).ChallengeIdx) : (seqCompose pSpec).ChallengeIdx :=
-  ⟨Fin.embedSum i j.1, by simp [j.property]⟩
+  ⟨Fin.embedSum i j.val, by simp [j.property]⟩
 
 def seqComposeChallengeIdxToSigma {m : ℕ} {n : Fin m → ℕ} {pSpec : ∀ i, ProtocolSpec (n i)}
     (k : (seqCompose pSpec).ChallengeIdx) : (i : Fin m) × (pSpec i).ChallengeIdx :=
-  let ij := Fin.splitSum k.1
+  let ij := Fin.splitSum k.val
   ⟨ij.1, ⟨ij.2, by
     simp only [ij]
     have := k.property
     simp only [seqCompose_dir] at this
-    have hk : k.1 = Fin.embedSum ij.1 ij.2 := by simp [ij]
+    have hk : k.val = Fin.embedSum ij.1 ij.2 := by simp [ij]
     simp only [hk, Fin.vflatten_embedSum] at this
     exact this⟩⟩
 
@@ -677,7 +677,7 @@ theorem seqCompose_challenge_eq {m : ℕ} {n : Fin m → ℕ} {pSpec : ∀ i, Pr
         (seqComposeChallengeIdxToSigma i).2 := by
   unfold ProtocolSpec.Challenge seqComposeChallengeIdxToSigma
   simp only [seqCompose_type]
-  conv_lhs => rw [← Fin.embedSum_splitSum i.1]
+  conv_lhs => rw [← Fin.embedSum_splitSum i.val]
   rw [Fin.vflatten_embedSum]
 
 /-- The equivalence between the challenge indices of the individual protocols and the challenge
@@ -690,7 +690,7 @@ def seqComposeChallengeEquiv {m : ℕ} {n : Fin m → ℕ} (pSpec : ∀ i, Proto
   left_inv := by
     intro ⟨i, j⟩
     simp only [seqComposeChallengeIdxToSigma, sigmaChallengeIdxToSeqCompose]
-    rw! (castMode := .all) [Fin.splitSum_embedSum i j.1]
+    rw! (castMode := .all) [Fin.splitSum_embedSum i j.val]
     rfl
   right_inv := by intro; simp [seqComposeChallengeIdxToSigma, sigmaChallengeIdxToSeqCompose]
 
@@ -707,16 +707,16 @@ theorem sum_seqComposeChallengeIdxToSigma {m : ℕ} {n : Fin m → ℕ}
 
 def sigmaMessageIdxToSeqCompose {m : ℕ} {n : Fin m → ℕ} {pSpec : ∀ i, ProtocolSpec (n i)}
     (i : Fin m) (j : (pSpec i).MessageIdx) : (seqCompose pSpec).MessageIdx :=
-  ⟨Fin.embedSum i j.1, by simp [j.property]⟩
+  ⟨Fin.embedSum i j.val, by simp [j.property]⟩
 
 def seqComposeMessageIdxToSigma {m : ℕ} {n : Fin m → ℕ} {pSpec : ∀ i, ProtocolSpec (n i)}
     (k : (seqCompose pSpec).MessageIdx) : (i : Fin m) × (pSpec i).MessageIdx :=
-  let ij := Fin.splitSum k.1
+  let ij := Fin.splitSum k.val
   ⟨ij.1, ⟨ij.2, by
     simp only [ij]
     have := k.property
     simp only [seqCompose_dir] at this
-    have hk : k.1 = Fin.embedSum ij.1 ij.2 := by simp [ij]
+    have hk : k.val = Fin.embedSum ij.1 ij.2 := by simp [ij]
     simp only [hk, Fin.vflatten_embedSum] at this
     exact this⟩⟩
 
@@ -729,7 +729,7 @@ def seqComposeMessageEquiv {m : ℕ} {n : Fin m → ℕ} {pSpec : ∀ i, Protoco
   left_inv := by
     intro ⟨i, j⟩
     simp only [seqComposeMessageIdxToSigma, sigmaMessageIdxToSeqCompose]
-    rw! (castMode := .all) [Fin.splitSum_embedSum i j.1]
+    rw! (castMode := .all) [Fin.splitSum_embedSum i j.val]
     rfl
   right_inv := by intro; simp [seqComposeMessageIdxToSigma, sigmaMessageIdxToSeqCompose]
 
