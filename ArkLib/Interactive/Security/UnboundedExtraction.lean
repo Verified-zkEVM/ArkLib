@@ -15,8 +15,8 @@ Non-adaptive knowledge soundness (`Verifier.nonAdaptiveKnowledgeSoundness`) asks
 straight-line extractor. Its interface assigns every extractor cost `0`, and the extractor may be
 noncomputable. This file shows that the existence of such an extractor is equivalent to *relation
 soundness* with the same error. Relation soundness bounds the probability that the verifier accepts
-an input without a witness while the witness decoded from the prover's output is valid for the
-verifier's output statement.
+an input without a witness while the decoder returns a valid witness for the verifier's accepted
+output statement.
 
 The extractor `Extractor.StraightLine.choose` ignores the run. It returns some witness for every
 statement that has one, by classical choice, and fails otherwise. On a statement with a witness it

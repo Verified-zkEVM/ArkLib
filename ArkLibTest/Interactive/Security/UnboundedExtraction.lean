@@ -238,8 +238,8 @@ theorem not_soundness_of_language {ε : ℝ≥0∞} (hε : ε < 1) :
     (Set.mem_language_iff _ _).mpr ⟨true, rfl⟩⟩
 
 /-- A rejected run is not valid, whatever the decoder returns. -/
-example (output : Bool) :
-    ¬ (constDecoder (some true)).judgement.valid onlyTrue (⟨⟨⟩, output, none⟩ : Obs) := by
+example (decoded : Option Bool) (output : Bool) :
+    ¬ (constDecoder decoded).judgement.valid onlyTrue (⟨⟨⟩, output, none⟩ : Obs) := by
   rintro ⟨_, h, _⟩
   nomatch h
 
