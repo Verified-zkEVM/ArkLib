@@ -69,7 +69,7 @@ example {F A : Type*} [Field F] [CommRing A] [IsDomain A] [Algebra F A] {d : ℕ
   have : FaithfulSMul (MvPolynomial (Fin d) F) A :=
     (faithfulSMul_iff_algebraMap_injective _ A).mpr hinj
   have hh : (Q.under (MvPolynomial (Fin d) F)).height = 1 := height_under_eq_one Q hQ
-  refine ⟨comap_isPrime _ Q, ne_bot_of_height_eq_one hh, hh,
+  refine ⟨comap_isPrime Q _, ne_bot_of_height_eq_one hh, hh,
     exists_prime_under_eq_span_singleton Q hQ, quotientMap_injective, ?_⟩
   refine RingHom.Finite.of_comp_finite
     (f := Quotient.mk (Q.comap (g : MvPolynomial (Fin d) F →+* A))) ?_

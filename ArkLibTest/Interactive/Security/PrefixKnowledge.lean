@@ -29,14 +29,14 @@ abbrev twoBits : ProtocolSpec :=
 /-- The first bit is uniform; the second is the complement of the actual first bit. -/
 def draw : PrefixDraw plainRoles ProbComp twoBits
   | _, _, .root _, _, _ => $ᵗ Bool
-  | _, _, .down _ (.root _), _, history => pure (!history.1.1)
+  | _, _, .down _ (.root _), _, history => pure (!history.1.val)
 
 /-- Knowledge holds only at the full prefix at the leaf, when the two bits coincide. -/
 def predicate : {t : FreeM PlainPoly PUnit} →
     (pathPrefix : Cursor.Spine twoBits t) → PartialTranscriptAt plainRoles pathPrefix → Prop
   | _, .root _, _ => False
   | _, .down _ (.root _), _ => False
-  | _, .down _ (.down _ (.root _)), history => history.2.1.1 = history.1.1
+  | _, .down _ (.down _ (.root _)), history => history.2.1.val = history.1.val
 
 /-- Every backward map is the identity on unit witnesses. -/
 def certificate : KnowledgeStateFunction plainRoles twoBits Unit
@@ -128,7 +128,7 @@ def leakyDraw : PrefixDraw oracleRoles ProbComp oracleThenBit := fun pathPrefix 
   | root => exact nomatch h
   | down _ tail =>
     cases tail with
-    | root => exact (pure history.1.1 : ProbComp Bool)
+    | root => exact (pure history.1.val : ProbComp Bool)
     | down _ tail => cases tail
 
 -- The full-prefix draw separates the two executions.

@@ -146,7 +146,7 @@ def standardQuotientEquiv (I : Ideal (MvPolynomial σ k)) :
     m.standardSpace I ≃ₗ[k] MvPolynomial σ k ⧸ I :=
   LinearEquiv.ofBijective ((Ideal.Quotient.mkₐ k I).toLinearMap.domRestrict (m.standardSpace I))
     ⟨fun p q hpq ↦ Subtype.ext
-        (m.eq_of_mem_standardSpace_of_sub_mem p.2 q.2 (Ideal.Quotient.eq.mp hpq)),
+        (m.eq_of_mem_standardSpace_of_sub_mem p.property q.property (Ideal.Quotient.eq.mp hpq)),
       fun x ↦ by
         obtain ⟨p, rfl⟩ := Ideal.Quotient.mk_surjective x
         obtain ⟨q, hq, hpq, _⟩ := m.exists_mem_standardSpace_sub_mem I p
@@ -201,13 +201,13 @@ def standardDegreeLEEquiv (hm : ∀ a b : σ →₀ ℕ, a ≼[m] b → a.degree
   LinearEquiv.ofBijective
     (((Ideal.Quotient.mkₐ k I).toLinearMap.domRestrict _).codRestrict (quotientDegreeLE I N)
       fun p ↦ mk_mem_quotientDegreeLE
-        (mem_restrictSupport_standardExponents_degree_le_iff.mp p.2).2)
+        (mem_restrictSupport_standardExponents_degree_le_iff.mp p.property).2)
     ⟨fun p q hpq ↦ Subtype.ext (m.eq_of_mem_standardSpace_of_sub_mem
-        (mem_restrictSupport_standardExponents_degree_le_iff.mp p.2).1
-        (mem_restrictSupport_standardExponents_degree_le_iff.mp q.2).1
+        (mem_restrictSupport_standardExponents_degree_le_iff.mp p.property).1
+        (mem_restrictSupport_standardExponents_degree_le_iff.mp q.property).1
         (Ideal.Quotient.eq.mp (congrArg Subtype.val hpq))),
       fun x ↦ by
-        obtain ⟨p, hp, hpx⟩ := mem_quotientDegreeLE.mp x.2
+        obtain ⟨p, hp, hpx⟩ := mem_quotientDegreeLE.mp x.property
         obtain ⟨q, hq, hpq, hdeg⟩ := m.exists_mem_standardSpace_sub_mem I p
         refine ⟨⟨q, mem_restrictSupport_standardExponents_degree_le_iff.mpr
           ⟨hq, (totalDegree_le_of_degree_le hm hdeg).trans hp⟩⟩, Subtype.ext ?_⟩

@@ -112,7 +112,7 @@ theorem pureChallengeSlots_append (P₁ : _root_.Prover oSpec StmtIn₁ W₁ Stm
 /-- The identity prover has no challenge slots. -/
 theorem pureChallengeSlots_id {StmtIn W : Type} :
     PureChallengeSlots (_root_.Prover.id : _root_.Prover oSpec StmtIn W StmtIn W !p[]) :=
-  fun i => Fin.elim0 i.1
+  fun i => Fin.elim0 i.val
 
 /-- Lifting a legacy prover to an outer context keeps its challenge slots `pure`. -/
 theorem pureChallengeSlots_liftContext {n : ℕ} {pSpec : _root_.ProtocolSpec n}

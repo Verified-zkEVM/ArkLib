@@ -510,7 +510,7 @@ theorem card_le_of_firstOrderHighTaylorCuts_of_agreement_capped [IsAlgClosed F]
   · subst S
     simp only [Finset.card_empty, Nat.cast_zero]
     positivity
-  obtain ⟨x₀, hx₀⟩ := Finset.nonempty_iff_ne_empty.mpr hempty
+  obtain ⟨x₀, hx₀⟩ := Finset.ne_empty_iff_nonempty.mp hempty
   have hB : rationalTaylorCutDegreeBound Q τ ≤ b := by
     simp only [rationalTaylorCutDegreeBound]
     calc

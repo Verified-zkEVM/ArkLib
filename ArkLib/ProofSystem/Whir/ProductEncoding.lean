@@ -57,6 +57,9 @@ Three instances are used in practice:
   degree `2 ^ c` on its domain.
 * `Whir.ProductEncoding.enc_injective`: on a domain of at least `2 ^ c` points, the encoder is
   injective.
+* `Whir.ProductEncoding.eq_of_enc_eqOn`: any `2 ^ c` positions determine a message.
+* `Whir.ProductEncoding.agree_le`: two distinct codewords agree on at most `2 ^ c - 1`
+  positions.
 * `Whir.ProductEncoding.interleavedWord_mem_code`: every row of an interleaved word is a
   Reed–Solomon codeword.
 * `Whir.ProductEncoding.monomial_enc_apply`, `powMultilinear_enc_apply`,
@@ -260,6 +263,30 @@ theorem enc_injective [Fintype ι] (h : 2 ^ c ≤ Fintype.card ι) :
   have hdim : Module.finrank F (ReedSolomon.code E.dom (2 ^ c)) = 2 ^ c :=
     ReedSolomon.dim_eq_deg_of_le h
   exact Submodule.finrank_eq_zero.mp (by omega)
+
+/-- **Any `2 ^ c` positions determine a message.** Two messages whose codewords agree on a set
+of at least `2 ^ c` positions are equal. This is `enc_injective` for the product encoding
+restricted to that set. -/
+theorem eq_of_enc_eqOn {U : Finset ι} (hU : 2 ^ c ≤ U.card) {m₁ m₂ : Fin (2 ^ c) → F}
+    (h : ∀ x ∈ U, E.toEvaluableCode.enc m₁ x = E.toEvaluableCode.enc m₂ x) : m₁ = m₂ := by
+  let E' : ProductEncoding F c U :=
+    ⟨⟨fun x => E.dom x, E.dom.injective.comp Subtype.val_injective⟩,
+      E.factor, E.coeff, E.factor_poly, E.coeff_det⟩
+  exact E'.enc_injective (by rwa [Fintype.card_coe]) (funext fun x => h x x.property)
+
+/-- **Two distinct codewords agree on at most `2 ^ c - 1` positions.** Agreement on `2 ^ c`
+positions determines the message (`eq_of_enc_eqOn`). -/
+theorem agree_le [Fintype ι] [DecidableEq F] {u v : ι → F}
+    (hu : u ∈ Set.range E.toEvaluableCode.enc) (hv : v ∈ Set.range E.toEvaluableCode.enc)
+    (hne : u ≠ v) : Code.agree u v ≤ 2 ^ c - 1 := by
+  obtain ⟨m₁, rfl⟩ := hu
+  obtain ⟨m₂, rfl⟩ := hv
+  by_contra! h
+  let U : Finset ι :=
+    Finset.univ.filter fun x => E.toEvaluableCode.enc m₁ x = E.toEvaluableCode.enc m₂ x
+  have hU : 2 ^ c - 1 < U.card := h
+  exact hne (congrArg E.toEvaluableCode.enc
+    (E.eq_of_enc_eqOn (U := U) (by omega) fun x hx => (Finset.mem_filter.mp hx).2))
 
 /-- Every row of the interleaved word of a product encoding is a Reed–Solomon codeword. -/
 theorem interleavedWord_mem_code (k : ℕ) (m : Fin (2 ^ (k + c)) → F) (u : Fin (2 ^ k)) :

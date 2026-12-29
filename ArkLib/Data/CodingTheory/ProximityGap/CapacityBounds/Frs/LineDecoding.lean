@@ -426,7 +426,7 @@ private theorem lineAgreementSeeds_card_le_kernel_finrank_add_two
     constructor
     · intro hx
       rcases hx with ⟨y, hy, rfl⟩
-      refine ⟨y.2, LinearMap.mem_ker.mpr ?_⟩
+      refine ⟨y.property, LinearMap.mem_ker.mpr ?_⟩
       exact LinearMap.mem_ker.mp hy
     · rintro ⟨hxB, hxp⟩
       refine ⟨⟨x, hxB⟩, LinearMap.mem_ker.mpr ?_, rfl⟩

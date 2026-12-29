@@ -302,7 +302,7 @@ theorem mono (hP : CoeffNatDegreeLE P a) (h : a ≤ b) : CoeffNatDegreeLE P b :=
 theorem add (hP : CoeffNatDegreeLE P a) (hQ : CoeffNatDegreeLE Q a) :
     CoeffNatDegreeLE (P + Q) a := by
   intro m
-  rw [AddMonoidAlgebra.coeff_add, Finsupp.add_apply]
+  rw [AddMonoidAlgebra.coeff_add, add_apply]
   exact (Polynomial.natDegree_add_le _ _).trans (max_le (hP m) (hQ m))
 
 /-- Coefficient degree bounds add under products. -/
