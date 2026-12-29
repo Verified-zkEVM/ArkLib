@@ -24,7 +24,8 @@ for its `μ + 1` terms.
   subtraction is zero.
 * Row: for fixed `t`, the summand `min (m - s) (gradedSourceCount D A m M s t)` of
   `gradedRankBound` is zero, increasing, constant or decreasing on six intervals of `s` whose ends
-  are explicit (`gradedRankBound_eq_pieces`).
+  are explicit. `gradedRankBoundClosed` sums the six pieces, and `gradedRankBoundClosed_eq`
+  proves that it equals `gradedRankBound`.
 
 ## Main results
 

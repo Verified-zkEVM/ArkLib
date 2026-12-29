@@ -9,10 +9,10 @@ import ArkLib.Data.CodingTheory.ProximityGap.GrandChallenges.SlotClosedForm
 /-!
 # Regression cases for the closed slot counts
 
-* Row: at `(D, A, m, M) = (2, 2, 2, 2)` and `t ≤ 3`, each of the six intervals of
-  `gradedRankBound_eq_pieces` is nonempty for some `t`, the branch condition of
-  `gradedSourceCount` fails for some `s < m` (at `t = 3`), and `t > M` (at `t = 3`). The closed
-  form agrees with `gradedRankBound` at every such `t`.
+* Row: at `(D, A, m, M) = (2, 2, 2, 2)` and `t ≤ 3`, each of the six intervals of `s`
+  summed by `gradedRankBoundClosed` (see `gradedRankBoundClosed_eq`) is nonempty for some
+  `t`, the branch condition of `gradedSourceCount` fails for some `s < m` (at `t = 3`), and
+  `t > M` (at `t = 3`). The closed form agrees with `gradedRankBound` at every such `t`.
 * Height: at `(D, A, m, M, μ, ℓ, h) = (3, 2, 2, 2, 5, 1, 3)`, the subtraction `m * A + b - D * t`
   is truncated for `t ≥ 2` (partly at `t = 2`) and `h + 1 - ℓ * t` is truncated at `t = 5`.
 * Slot inequality: the certificate parameters of the `CertificateWitnesses` acceptance case
