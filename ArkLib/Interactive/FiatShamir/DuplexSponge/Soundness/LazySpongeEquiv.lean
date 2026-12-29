@@ -212,8 +212,8 @@ omit [Fintype StmtIn] [Fintype U] in
 /-- A realization extending a table extends the table after recording its own answer. -/
 private theorem SpongeTable.nonempty_recordAnswer {table : SpongeTable StmtIn U}
     (r : TableExtensions table) (q : (duplexSpongeOracle StmtIn U).Domain) :
-    Nonempty (TableExtensions (table.recordAnswer q (r.1.answer q))) :=
-  ⟨⟨r.1, (SpongeTable.extends_recordAnswer_iff r.2 q r.1).2 ⟨r.2, rfl⟩⟩⟩
+    Nonempty (TableExtensions (table.recordAnswer q (r.val.answer q))) :=
+  ⟨⟨r.val, (SpongeTable.extends_recordAnswer_iff r.property q r.val).2 ⟨r.property, rfl⟩⟩⟩
 
 /-- Resampling a uniform extension of the recorded table keeps the joint law of the answer and
 the realization. -/
@@ -222,30 +222,30 @@ private theorem bind_uniformTableExtension_record (table : SpongeTable StmtIn U)
     {β : Type} [MeasurableSpace β]
     (k : (duplexSpongeOracle StmtIn U).Range q → SpongeRealization StmtIn U → ProbComp β) :
     𝒟[uniformTableExtension table h >>= fun r =>
-      uniformTableExtension (table.recordAnswer q (r.1.answer q))
-        (SpongeTable.nonempty_recordAnswer r q) >>= fun r' => k (r.1.answer q) r'.1] =
-    𝒟[uniformTableExtension table h >>= fun r => k (r.1.answer q) r.1] := by
+      uniformTableExtension (table.recordAnswer q (r.val.answer q))
+        (SpongeTable.nonempty_recordAnswer r q) >>= fun r' => k (r.val.answer q) r'.val] =
+    𝒟[uniformTableExtension table h >>= fun r => k (r.val.answer q) r.val] := by
   classical
-  let observe := fun r : TableExtensions table => r.1.answer q
+  let observe := fun r : TableExtensions table => r.val.answer q
   let := h
   let := SampleableType.ofFintype (TableExtensions table)
-  refine Eq.trans ?_ (UniformPreimage.bind_uniform_fiber_observe observe (fun a r => k a r.1))
+  refine Eq.trans ?_ (UniformPreimage.bind_uniform_fiber_observe observe (fun a r => k a r.val))
   refine evalDist_bind_congr _ _ _ fun r => ?_
   let fiberEquiv : UniformPreimage.Preimage observe (observe r) ≃
-      TableExtensions (table.recordAnswer q (r.1.answer q)) :=
-    { toFun := fun u => ⟨u.1.1, (SpongeTable.extends_recordAnswer_iff r.2 q u.1.1).2
-        ⟨u.1.2, u.2⟩⟩
+      TableExtensions (table.recordAnswer q (r.val.answer q)) :=
+    { toFun := fun u => ⟨u.val.val, (SpongeTable.extends_recordAnswer_iff r.property q u.val.val).2
+        ⟨u.val.property, u.property⟩⟩
       invFun := fun u =>
-        ⟨⟨u.1, ((SpongeTable.extends_recordAnswer_iff r.2 q u.1).1 u.2).1⟩,
-          ((SpongeTable.extends_recordAnswer_iff r.2 q u.1).1 u.2).2⟩
+        ⟨⟨u.val, ((SpongeTable.extends_recordAnswer_iff r.property q u.val).1 u.property).1⟩,
+          ((SpongeTable.extends_recordAnswer_iff r.property q u.val).1 u.property).2⟩
       left_inv := fun _ => rfl
       right_inv := fun _ => rfl }
   let := UniformPreimage.preimage_apply_nonempty observe r
   let := SpongeTable.nonempty_recordAnswer r q
   let := SampleableType.ofFintype (UniformPreimage.Preimage observe (observe r))
-  let := SampleableType.ofFintype (TableExtensions (table.recordAnswer q (r.1.answer q)))
+  let := SampleableType.ofFintype (TableExtensions (table.recordAnswer q (r.val.answer q)))
   have h := SampleableType.map_uniformSample_evalDistEq_of_bijective fiberEquiv.bijective
-  have h := h.bind_left (fun u => k (observe r) u.1)
+  have h := h.bind_left (fun u => k (observe r) u.val)
   simpa only [fiberEquiv, Equiv.coe_fn_mk, uniformTableExtension, uniformElement,
     UniformPreimage.sampleUniformPreimage, bind_map_left] using h.evalDist_eq.symm
 
@@ -272,29 +272,29 @@ private theorem map_fst_uniformElement_equiv {A B C : Type} [Fintype A] [Nonempt
 private theorem map_hash_uniformTableExtension [∀ n, SampleableType (Vector U n)]
     (table : SpongeTable StmtIn U) (h : Nonempty (TableExtensions table)) (stmt : StmtIn)
     (hfresh : table.hashLookup stmt = none) :
-    (fun r => r.1.1 stmt) <$> uniformTableExtension table h =ᵈ
+    (fun r => r.val.1 stmt) <$> uniformTableExtension table h =ᵈ
       ($ᵗ (Vector U (SpongeSize.C U))) := by
   classical
   have hupdate (r : TableExtensions table) (value : Vector U (SpongeSize.C U)) :
-      table.Extends (Function.update r.1.1 stmt value, r.1.2) := by
-    refine ⟨fun entry hmem => ?_, r.2.2⟩
+      table.Extends (Function.update r.val.1 stmt value, r.val.2) := by
+    refine ⟨fun entry hmem => ?_, r.property.2⟩
     cases entry with
     | hash stmt' value' =>
       have hne : stmt' ≠ stmt := by
         rintro rfl
         exact SpongeTable.hash_not_mem_of_hashLookup hfresh value' hmem
-      simpa [SpongeTableEntry.HashAgrees, Function.update_of_ne hne] using r.2.1 _ hmem
+      simpa [SpongeTableEntry.HashAgrees, Function.update_of_ne hne] using r.property.1 _ hmem
     | forward => trivial
     | inverse => trivial
   let base := Classical.choice h
-  let fixed := base.1.1 stmt
-  let : Nonempty {r : TableExtensions table // r.1.1 stmt = fixed} := ⟨⟨base, rfl⟩⟩
-  let : SampleableType {r : TableExtensions table // r.1.1 stmt = fixed} :=
+  let fixed := base.val.1 stmt
+  let : Nonempty {r : TableExtensions table // r.val.1 stmt = fixed} := ⟨⟨base, rfl⟩⟩
+  let : SampleableType {r : TableExtensions table // r.val.1 stmt = fixed} :=
     SampleableType.ofFintype _
   let e : TableExtensions table ≃
-      Vector U (SpongeSize.C U) × {r : TableExtensions table // r.1.1 stmt = fixed} :=
-    { toFun := fun r => (r.1.1 stmt, ⟨⟨_, hupdate r fixed⟩, by simp⟩)
-      invFun := fun p => ⟨_, hupdate p.2.1 p.1⟩
+      Vector U (SpongeSize.C U) × {r : TableExtensions table // r.val.1 stmt = fixed} :=
+    { toFun := fun r => (r.val.1 stmt, ⟨⟨_, hupdate r fixed⟩, by simp⟩)
+      invFun := fun p => ⟨_, hupdate p.2.val p.1⟩
       left_inv := fun r => by ext <;> simp
       right_inv := fun p => by
         obtain ⟨value, ⟨⟨⟨f, perm⟩, hr⟩, hfixed⟩⟩ := p
@@ -305,17 +305,18 @@ private theorem map_hash_uniformTableExtension [∀ n, SampleableType (Vector U 
 /-- The permutation of a uniform extension is a uniform extension of the recorded edges. -/
 private theorem map_perm_uniformTableExtension (table : SpongeTable StmtIn U)
     (h : Nonempty (TableExtensions table)) :
-    (fun r => (⟨r.1.2, r.2.2⟩ : Extensions table.edges)) <$> uniformTableExtension table h =ᵈ
-      uniformExtensions table.edges (h.map fun r => ⟨r.1.2, r.2.2⟩) := by
+    (fun r => (⟨r.val.2, r.property.2⟩ : Extensions table.edges)) <$>
+      uniformTableExtension table h =ᵈ
+      uniformExtensions table.edges (h.map fun r => ⟨r.val.2, r.property.2⟩) := by
   classical
   let Hashes := {f : StmtIn → Vector U (SpongeSize.C U) // ∀ entry ∈ table, entry.HashAgrees f}
-  let : Nonempty Hashes := h.map fun r => ⟨r.1.1, r.2.1⟩
-  let : Nonempty (Extensions table.edges) := h.map fun r => ⟨r.1.2, r.2.2⟩
+  let : Nonempty Hashes := h.map fun r => ⟨r.val.1, r.property.1⟩
+  let : Nonempty (Extensions table.edges) := h.map fun r => ⟨r.val.2, r.property.2⟩
   let : SampleableType Hashes := SampleableType.ofFintype _
   let : SampleableType (Extensions table.edges) := SampleableType.ofFintype _
   let e : TableExtensions table ≃ Extensions table.edges × Hashes :=
-    { toFun := fun r => (⟨r.1.2, r.2.2⟩, ⟨r.1.1, r.2.1⟩)
-      invFun := fun p => ⟨(p.2.1, p.1.1), p.2.2, p.1.2⟩
+    { toFun := fun r => (⟨r.val.2, r.property.2⟩, ⟨r.val.1, r.property.1⟩)
+      invFun := fun p => ⟨(p.2.val, p.1.val), p.2.property, p.1.property⟩
       left_inv := fun _ => rfl
       right_inv := fun _ => rfl }
   refine (map_fst_uniformElement_equiv e).trans ?_
@@ -329,11 +330,11 @@ private theorem map_forward_uniformTableExtension (table : SpongeTable StmtIn U)
     (h : Nonempty (TableExtensions table)) (input : CanonicalSpongeState U)
     (hfresh : table.forwardLookup input = none) :
     haveI : Nonempty (UnusedOutputs table.edges) := unusedOutputs_nonempty table.edges
-      ⟨input, SpongeTable.unused_of_forwardLookup hfresh⟩ (h.map fun r => ⟨r.1.2, r.2.2⟩)
-    (fun r => r.1.2 input) <$> uniformTableExtension table h =ᵈ
+      ⟨input, SpongeTable.unused_of_forwardLookup hfresh⟩ (h.map fun r => ⟨r.val.2, r.property.2⟩)
+    (fun r => r.val.2 input) <$> uniformTableExtension table h =ᵈ
       Subtype.val <$> uniformElement (UnusedOutputs table.edges) := by
   let x : UnusedInputs table.edges := ⟨input, SpongeTable.unused_of_forwardLookup hfresh⟩
-  let hE : Nonempty (Extensions table.edges) := h.map fun r => ⟨r.1.2, r.2.2⟩
+  let hE : Nonempty (Extensions table.edges) := h.map fun r => ⟨r.val.2, r.property.2⟩
   have h1 := ((map_perm_uniformTableExtension table h).map (answer table.edges x)).map
     Subtype.val
   simp only [Functor.map_map] at h1
@@ -352,13 +353,13 @@ private theorem map_inverse_uniformTableExtension (table : SpongeTable StmtIn U)
     (h : Nonempty (TableExtensions table)) (output : CanonicalSpongeState U)
     (hfresh : table.inverseLookup output = none) :
     haveI : Nonempty (UnusedInputs table.edges) :=
-      (h.map fun r => ⟨r.1.2, r.2.2⟩).map (RandomPermutation.inverseAnswer
-        ⟨table.edges, h.map fun r => ⟨r.1.2, r.2.2⟩⟩
+      (h.map fun r => ⟨r.val.2, r.property.2⟩).map (RandomPermutation.inverseAnswer
+        ⟨table.edges, h.map fun r => ⟨r.val.2, r.property.2⟩⟩
         ⟨output, SpongeTable.unused_of_inverseLookup hfresh⟩)
-    (fun r => r.1.2.symm output) <$> uniformTableExtension table h =ᵈ
+    (fun r => r.val.2.symm output) <$> uniformTableExtension table h =ᵈ
       Subtype.val <$> uniformElement (UnusedInputs table.edges) := by
   let trace : RandomPermutation.Trace (CanonicalSpongeState U) :=
-    ⟨table.edges, h.map fun r => ⟨r.1.2, r.2.2⟩⟩
+    ⟨table.edges, h.map fun r => ⟨r.val.2, r.property.2⟩⟩
   let y : UnusedOutputs trace.edges := ⟨output, SpongeTable.unused_of_inverseLookup hfresh⟩
   have h1 := ((map_perm_uniformTableExtension table h).map
     (RandomPermutation.inverseAnswer trace y)).map Subtype.val
@@ -376,13 +377,13 @@ private theorem lazySpongeImpl_run_evalDistEq [∀ n, SampleableType (Vector U n
     (table : SpongeTable StmtIn U) (h : Nonempty (TableExtensions table))
     (q : (duplexSpongeOracle StmtIn U).Domain) :
     (lazySpongeImpl q).run table =ᵈ
-      (fun r => (r.1.answer q, table.recordAnswer q (r.1.answer q))) <$>
+      (fun r => (r.val.answer q, table.recordAnswer q (r.val.answer q))) <$>
         uniformTableExtension table h := by
   rcases q with stmt | input | output
   · cases hl : table.hashLookup stmt with
     | some value =>
-      have hans : ∀ r : TableExtensions table, r.1.1 stmt = value := fun r =>
-        r.2.1 _ (SpongeTable.hash_mem_of_hashLookup hl)
+      have hans : ∀ r : TableExtensions table, r.val.1 stmt = value := fun r =>
+        r.property.1 _ (SpongeTable.hash_mem_of_hashLookup hl)
       simpa [lazySpongeImpl, lazyHash, hl, SpongeTable.recordAnswer, SpongeRealization.answer,
         hans] using (EvalDistEq.map_const (uniformTableExtension table h) (value, table)).symm
     | none =>
@@ -393,8 +394,8 @@ private theorem lazySpongeImpl_run_evalDistEq [∀ n, SampleableType (Vector U n
         using hmarg.symm
   · cases hl : table.forwardLookup input with
     | some output =>
-      have hans : ∀ r : TableExtensions table, r.1.2 input = output := fun r =>
-        r.2.2 _ (SpongeTable.mem_edges_of_forwardLookup hl)
+      have hans : ∀ r : TableExtensions table, r.val.2 input = output := fun r =>
+        r.property.2 _ (SpongeTable.mem_edges_of_forwardLookup hl)
       simpa [lazySpongeImpl, lazyForward, hl, SpongeTable.recordAnswer,
         SpongeRealization.answer, hans] using
         (EvalDistEq.map_const (uniformTableExtension table h) (output, table)).symm
@@ -403,7 +404,7 @@ private theorem lazySpongeImpl_run_evalDistEq [∀ n, SampleableType (Vector U n
         (fun output => (output, SpongeTableEntry.forward input output :: table))
       rw [Functor.map_map] at hmarg
       have hne : Nonempty (UnusedOutputs table.edges) := unusedOutputs_nonempty table.edges
-        ⟨input, SpongeTable.unused_of_forwardLookup hl⟩ (h.map fun r => ⟨r.1.2, r.2.2⟩)
+        ⟨input, SpongeTable.unused_of_forwardLookup hl⟩ (h.map fun r => ⟨r.val.2, r.property.2⟩)
       have hrun : (lazySpongeImpl (.inr (.inl input))).run table =
           (fun output => (output, SpongeTableEntry.forward input output :: table)) <$>
             (Subtype.val <$> uniformElement (UnusedOutputs table.edges)) := by
@@ -412,8 +413,8 @@ private theorem lazySpongeImpl_run_evalDistEq [∀ n, SampleableType (Vector U n
       simpa [SpongeTable.recordAnswer, SpongeRealization.answer, hl] using hmarg.symm
   · cases hl : table.inverseLookup output with
     | some input =>
-      have hans : ∀ r : TableExtensions table, r.1.2.symm output = input := fun r =>
-        r.1.2.symm_apply_eq.mpr (r.2.2 _ (SpongeTable.mem_edges_of_inverseLookup hl)).symm
+      have hans : ∀ r : TableExtensions table, r.val.2.symm output = input := fun r =>
+        r.val.2.symm_apply_eq.mpr (r.property.2 _ (SpongeTable.mem_edges_of_inverseLookup hl)).symm
       simpa [lazySpongeImpl, lazyInverse, hl, SpongeTable.recordAnswer,
         SpongeRealization.answer, hans] using
         (EvalDistEq.map_const (uniformTableExtension table h) (input, table)).symm
@@ -422,8 +423,8 @@ private theorem lazySpongeImpl_run_evalDistEq [∀ n, SampleableType (Vector U n
         (fun input => (input, SpongeTableEntry.inverse input output :: table))
       rw [Functor.map_map] at hmarg
       have hne : Nonempty (UnusedInputs table.edges) :=
-        (h.map fun r => ⟨r.1.2, r.2.2⟩).map (RandomPermutation.inverseAnswer
-          ⟨table.edges, h.map fun r => ⟨r.1.2, r.2.2⟩⟩
+        (h.map fun r => ⟨r.val.2, r.property.2⟩).map (RandomPermutation.inverseAnswer
+          ⟨table.edges, h.map fun r => ⟨r.val.2, r.property.2⟩⟩
           ⟨output, SpongeTable.unused_of_inverseLookup hl⟩)
       have hrun : (lazySpongeImpl (.inr (.inr output))).run table =
           (fun input => (input, SpongeTableEntry.inverse input output :: table)) <$>
@@ -444,7 +445,7 @@ open scoped Classical in
 noncomputable def finalRealization (table : SpongeTable StmtIn U) :
     ProbComp (Option (SpongeRealization StmtIn U)) :=
   if h : Nonempty (TableExtensions table) then
-    (fun r => some r.1) <$> uniformTableExtension table h
+    (fun r => some r.val) <$> uniformTableExtension table h
   else pure none
 
 variable {ι : Type} {ambient : OracleSpec ι}
@@ -482,7 +483,7 @@ private theorem lazy_run_extension_evalDist [∀ n, SampleableType (Vector U n)]
       (fun r => (z.1, z.2.1, r)) <$> finalRealization z.2.2] =
     𝒟[uniformTableExtension table h >>= fun r =>
       (simulateQ (gameImpl ambientImpl DuplexSpongeOracleFamily.answer) oa).run
-        (a, r.1.family) >>= fun z => pure (z.1, z.2.1, some r.1)]) := by
+        (a, r.val.family) >>= fun z => pure (z.1, z.2.1, some r.val)]) := by
   let : MeasurableSpace (α × σ × Option (SpongeRealization StmtIn U)) := ⊤
   induction oa using OracleComp.inductionOn generalizing a table with
   | pure x =>
@@ -512,7 +513,7 @@ variable {ι : Type} {ambient : OracleSpec ι}
 /-- The ideal oracle distribution samples the family of a uniform realization. -/
 private theorem sample_evalDistEq_uniformTableExtension [VCVCompatible StmtIn] [VCVCompatible U]
     (h : Nonempty (TableExtensions ([] : SpongeTable StmtIn U))) :
-    (fun r => r.1.family) <$> uniformTableExtension [] h =ᵈ
+    (fun r => r.val.family) <$> uniformTableExtension [] h =ᵈ
       DuplexSpongeOracleFamily.sample StmtIn U := by
   let : SampleableType (StmtIn → Vector U (SpongeSize.C U)) :=
     SampleableType.piOfFintype fun _ : StmtIn => Vector U (SpongeSize.C U)

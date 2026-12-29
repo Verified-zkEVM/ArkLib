@@ -625,7 +625,7 @@ info: 'Whir.FoldingRound.consistent_interleavedWord' depends on axioms:
 
 /--
 info: 'Whir.scalarMsgEquivOmitCoeffOne' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.scalarMsgEquivOmitCoeffOne

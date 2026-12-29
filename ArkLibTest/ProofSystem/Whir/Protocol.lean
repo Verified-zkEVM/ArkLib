@@ -1401,7 +1401,7 @@ theorem padded_reachable (x : LinearClaim F17 (0 + 1) × (wordSlot F17 D6.carrie
     stage.checkMode.Reachable (closePrefixClaims stage x tf ch tr) msg := by
   change (LinearClaim.nth ((closePrefixClaims stage x tf ch tr).take 2) 1).error msg = 0
   cases tr
-  rw [closePrefixClaims, readColumnsWord, eval_readColumns]
+  simp only [closePrefixClaims, readColumnsWord]
   change (LinearClaim.zero : LinearClaim F17 1).error msg = 0
   simp [LinearClaim.error, LinearClaim.zero]
 

@@ -34,8 +34,8 @@ appended logs (`QueryLog.countQ_append`).
 
 The bundle query indices, the responses, the results, the oracle data and the
 cost type lie in `Type`. ArkLib's universe policy puts all data there (design record D2,
-`docs/design/interaction-rebuild/D2-ownership-and-universes.md`). VCVio's `CostModel`,
-`costDist`, `WorstCaseCostBound` and `WorstCaseCostBound.simulateQ` are universe-polymorphic since
+`docs/design/interaction-rebuild/D2-ownership-and-universes.md`). VCVio's `costDist`,
+`WorstCaseCostBound` and `WorstCaseCostBound.simulateQ` are universe-polymorphic since
 VCVio PR #1220 (https://github.com/Verified-zkEVM/VCVio/pull/1220), and this theorem instantiates
 them at `Type`. A caller at a larger universe can prove a bound on each completed path with
 PolyFun's universe-polymorphic `PFunctor.FreeM.Path.charge_liftM_le_of_forall`.
@@ -59,10 +59,10 @@ theorem OracleMap.worstCaseCost_simulateQ {α ω : Type}
     {In : OracleBundle} {Out : OracleBundle}
     [AddCommMonoid ω] [Preorder ω] [IsOrderedAddMonoid ω]
     (route : OracleMap In Out) {program : OracleComp Out.spec α}
-    {sourceCost : CostModel Out.spec ω}
-    {targetCost : CostModel In.spec ω} {budget : ω}
+    {sourceCost : Out.spec.Domain → ω}
+    {targetCost : In.spec.Domain → ω} {budget : ω}
     (hprogram : WorstCaseCostBound program sourceCost budget)
-    (hroute : ∀ q, WorstCaseCostBound (route.impl q) targetCost (sourceCost.queryCost q)) :
+    (hroute : ∀ q, WorstCaseCostBound (route.impl q) targetCost (sourceCost q)) :
     WorstCaseCostBound (simulateQ route.impl program) targetCost budget :=
   hprogram.simulateQ _ hroute
 

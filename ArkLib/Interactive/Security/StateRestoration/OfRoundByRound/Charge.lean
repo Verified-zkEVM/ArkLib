@@ -161,7 +161,7 @@ theorem prEvent_cached_le_of_bad_queries (world : StatefulOracle unifSpec ambien
     (program : OracleComp (unifSpec + (ambient + keyed)) α) (error : D → ℝ≥0∞)
     (B : ℝ≥0∞)
     (hbound : WorstCaseCostBound program
-      ⟨Sum.elim (fun _ => 0) (Sum.elim (fun _ => 0) error)⟩ B)
+      (Sum.elim (fun _ => 0) (Sum.elim (fun _ => 0) error)) B)
     (event : α → Prop) (bad : D → (∀ q, keyed q) → Prop)
     (hbad : ∀ t g, Pr{let u ← $ᵗ (keyed t)}[bad t (Function.update g t u)] ≤ error t)
     (htrace : ∀ st g (z : α × world.State × keyed.QueryCache),
@@ -191,7 +191,7 @@ def srQueryWeight (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) :
   Sum.elim (fun _ => 0) (Sum.elim (fun _ => 0) (fun key => ε key.2))
 
 private theorem completeWith_cost {κ : Type} {spec : OracleSpec κ}
-    (cost : CostModel spec ℝ≥0∞) (protocol : ProtocolSpec) (path : Path protocol)
+    (cost : spec.Domain → ℝ≥0∞) (protocol : ProtocolSpec) (path : Path protocol)
     (draw : (c : ChallengeNode plainRoles protocol) → OracleComp spec (challengeSpec plainRoles
       protocol c))
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
@@ -218,7 +218,7 @@ private theorem completeWith_cost {κ : Type} {spec : OracleSpec κ}
 
 private theorem complete_cost
     (stmt : StmtIn) (path : Path protocol) (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) :
-    WorstCaseCostBound (complete stmt path) ⟨fun key => ε key.2⟩
+    WorstCaseCostBound (complete stmt path) (fun key => ε key.2)
       (∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) :=
   completeWith_cost _ protocol path _ ε fun c =>
     worstCaseCostBound_query (spec := keyedChallengeSpec StmtIn protocol) (stmt, c) _
@@ -232,7 +232,7 @@ theorem srGame_worstCaseCostBound (V : Verifier ambient protocol StmtIn StmtOut)
     [DecidablePred counts]
     (hcounts : ∀ key, counts (.inr (.inr key))) {Q : ℕ} (hadv : IsQueryBoundP adv counts Q)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) :
-    WorstCaseCostBound (srGame V adv) ⟨srQueryWeight ε⟩
+    WorstCaseCostBound (srGame V adv) (srQueryWeight ε)
       (Q * (⨆ c, ε c) +
         ⨆ path, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
   unfold srGame
@@ -244,7 +244,7 @@ theorem srGame_worstCaseCostBound (V : Verifier ambient protocol StmtIn StmtOut)
   apply (((isQueryBoundP_withQueryLog_iff adv counts Q).mpr hadv).worstCaseCostBound hweight).bind
   rintro ⟨⟨stmt, path, out⟩, log⟩
   have hcomplete := (complete_cost stmt path ε).simulateQ
-    (targetCost := ⟨srQueryWeight (ι := ι) ε⟩) QueryImpl.challengeWithCoins fun key =>
+    (targetCost := srQueryWeight (ι := ι) ε) QueryImpl.challengeWithCoins fun key =>
       worstCaseCostBound_query (spec := unifSpec + (ambient + keyedChallengeSpec StmtIn protocol))
         (.inr (.inr key)) _
   refine (hcomplete.bind (B := 0) fun view => ?_).mono (by
@@ -252,7 +252,7 @@ theorem srGame_worstCaseCostBound (V : Verifier ambient protocol StmtIn StmtOut)
     exact le_iSup (fun path => ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) path)
   rw [← map_eq_pure_bind, worstCaseCostBound_map_iff]
   have hzero : ∀ {α : Type} (program : OracleComp ambient α),
-      WorstCaseCostBound program ⟨fun _ => (0 : ℝ≥0∞)⟩ 0 := by
+      WorstCaseCostBound program (fun _ => (0 : ℝ≥0∞)) 0 := by
     intro α program path'
     exact (Path.charge_const_zero program path').le
   exact (hzero _).simulateQ QueryImpl.verifierWithCoins fun q =>
@@ -306,9 +306,8 @@ theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient StmtIn protocol
   let p : OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) RunOutcome :=
     srGame V adv
   let error : StmtIn × ChallengeNode plainRoles protocol → ℝ≥0∞ := fun key => ε key.2
-  let costModel : CostModel (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) ℝ≥0∞ :=
-    ⟨srQueryWeight ε⟩
-  have hcost : WorstCaseCostBound p costModel bound := srGame_worstCaseCostBound V adv hcounts hq ε
+  have hcost : WorstCaseCostBound p (srQueryWeight ε) bound :=
+    srGame_worstCaseCostBound V adv hcounts hq ε
   refine StatefulOracle.prEvent_cached_le_of_bad_queries
     (keyed := keyedChallengeSpec StmtIn protocol) world p error bound hcost event bad hbad ?_
   intro st table z hz he

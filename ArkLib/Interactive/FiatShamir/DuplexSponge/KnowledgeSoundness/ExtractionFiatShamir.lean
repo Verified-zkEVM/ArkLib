@@ -233,11 +233,11 @@ private theorem directDecision_eq
     (codec : Codec protocol U) (stmt : StmtIn) (proof : Proof U δ protocol) :
     (do
       let view ← wordView codec stmt proof
-      liftAmbientHybrid codec (V.verify stmt view.1).run.withQueryLog) =
+      liftAmbientHybrid codec (V.verify stmt view.val).run.withQueryLog) =
     Prod.snd <$> simulateQ (directRoute codec) (do
       let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (saltedPath proof))
       let z ← simulateQ QueryImpl.verifierWithCoins
-        ((prependSaltVerifier (U := U) V δ).verify stmt view.1).run.withQueryLog
+        ((prependSaltVerifier (U := U) V δ).verify stmt view.val).run.withQueryLog
       pure (view, z)) := by
   simp only [simulateQ_bind, simulateQ_pure, _root_.map_bind, LawfulApplicative.map_pure,
     wordView, wordViewProgram, liftWord, simulateQ_map, bind_map_left]
@@ -267,11 +267,11 @@ private theorem directDecision_evalDistEq (world : StatefulOracle unifSpec ambie
     Prod.map id (fun s => (s.1, keyedCacheOf s.2.2)) <$>
         (simulateQ (wordGameImpl codec world.impl (challengeSampler codec)) (do
           let view ← wordView codec stmt proof
-          liftAmbientHybrid codec (V.verify stmt view.1).run.withQueryLog)).run s =ᵈ
+          liftAmbientHybrid codec (V.verify stmt view.val).run.withQueryLog)).run s =ᵈ
       (fun p => (p.1.2, p.2)) <$> (simulateQ (fsGameImpl (U := U) (δ := δ) world) (do
         let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (saltedPath proof))
         let z ← simulateQ QueryImpl.verifierWithCoins
-          ((prependSaltVerifier (U := U) V δ).verify stmt view.1).run.withQueryLog
+          ((prependSaltVerifier (U := U) V δ).verify stmt view.val).run.withQueryLog
         pure (view, z))).run (s.1, keyedCacheOf s.2.2) := by
   rw [directDecision_eq, simulateQ_map, StateT.run_map, Functor.map_map,
     ← QueryImpl.simulateQ_compose]
@@ -299,7 +299,7 @@ private theorem nativeDirectDecision_evalDistEq (world : StatefulOracle unifSpec
       (fun p => (p.1.2, p.2)) <$> (simulateQ (fsGameImpl (U := U) (δ := δ) world) (do
         let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (saltedPath proof))
         let z ← simulateQ QueryImpl.verifierWithCoins
-          ((prependSaltVerifier (U := U) V δ).verify stmt view.1).run.withQueryLog
+          ((prependSaltVerifier (U := U) V δ).verify stmt view.val).run.withQueryLog
         pure (view, z))).run (s.1, keyedCacheOf s.2) := by
   refine EvalDistEq.trans ?_ (directDecision_evalDistEq world V codec stmt proof
     (s.1, ({}, s.2)))
@@ -363,7 +363,7 @@ theorem nativeWordGameThen_nativeDirectExtractionPost_evalDistEq
           (D2SQuery.transformTotal codec adv.nargProgram).withQueryLog).run (a, ∅)
         let x := p.1.1
         let v ← (simulateQ sampler.withCaching (wordViewProgram codec x.1 x.2.1)).run p.2.2
-        let d ← (simulateQ world.impl (V.verify x.1 v.1.1).run.withQueryLog).run p.2.1
+        let d ← (simulateQ world.impl (V.verify x.1 v.1.val).run.withQueryLog).run p.2.1
         keyedExtractionTail D E world x (saltedLog (decodedWordLog codec p.1.2))
           d.1 (d.2, keyedCacheOf v.2)) := by
   simp only [nativeWordGameThen, nativeDirectLoggedPrefix, simulateQ_bind, StateT.run_bind,
@@ -406,7 +406,7 @@ theorem nativeWordGameThen_challenge_eq_fiatShamirExtraction
     let d ← (simulateQ (fsGameImpl (U := U) (δ := δ) world) (do
       let view ← simulateQ QueryImpl.challengeWithCoins (complete x.1 (saltedPath x.2.1))
       let z ← simulateQ QueryImpl.verifierWithCoins
-        ((prependSaltVerifier (U := U) V δ).verify x.1 view.1).run.withQueryLog
+        ((prependSaltVerifier (U := U) V δ).verify x.1 view.val).run.withQueryLog
       pure (view, z))).run p.2
     keyedExtractionTail D E world x p.1.2 d.1.2 d.2
   have hProve := (d2sProgram_logged_evalDistEq codec world adv.nargProgram a).symm.bind_left next

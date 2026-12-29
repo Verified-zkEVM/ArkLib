@@ -403,9 +403,9 @@ the list is longer or shorter than `k`, the result is junk. An honest transcript
 challenges. -/
 def foldMsgs : List (R.PreChal × R.Chal) → {k : ℕ} → (Fin (2 ^ (k + c)) → F) → Fin (2 ^ c) → F
   | [], k, m => fun w =>
-      m ⟨w.val, w.2.trans_le (Nat.pow_le_pow_right two_pos (Nat.le_add_left c k))⟩
+      m ⟨w.val, w.isLt.trans_le (Nat.pow_le_pow_right two_pos (Nat.le_add_left c k))⟩
   | _ :: _, 0, m => fun w =>
-      m ⟨w.val, w.2.trans_le (Nat.pow_le_pow_right two_pos (Nat.le_add_left c 0))⟩
+      m ⟨w.val, w.isLt.trans_le (Nat.pow_le_pow_right two_pos (Nat.le_add_left c 0))⟩
   | p :: hs, k + 1, m =>
       foldMsgs hs (R.foldMessage p.1 p.2 (m ∘ Fin.cast (two_pow_succ_add_comm k c)))
 

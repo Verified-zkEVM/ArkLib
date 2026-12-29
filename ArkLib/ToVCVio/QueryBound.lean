@@ -40,7 +40,7 @@ theorem OracleComp.IsQueryBoundP.worstCaseCostBound {ι α : Type} {spec : Oracl
     {program : OracleComp spec α} {counts : ι → Prop} [DecidablePred counts]
     {Q : ℕ} (bounded : IsQueryBoundP program counts Q) {weight : ι → ENNReal} {cap : ENNReal}
     (hweight : ∀ q, weight q ≤ if counts q then cap else 0) :
-    WorstCaseCostBound program ⟨weight⟩ (Q * cap) := by
+    WorstCaseCostBound program weight (Q * cap) := by
   let scale : ℕ →+o ENNReal :=
     { toFun := fun n => n * cap
       map_zero' := by simp

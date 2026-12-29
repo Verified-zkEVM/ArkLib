@@ -494,7 +494,7 @@ theorem nativeDirectDecide_eq {StmtOut : Type}
     (codec : Codec protocol U) (stmt : StmtIn) (proof : Proof U δ protocol) :
     nativeDirectDecide V codec stmt proof =
       (liftComp (wordViewProgram codec stmt proof) (Words codec) >>= fun view =>
-        liftComp (V.verify stmt view.1).run (Words codec)) := by
+        liftComp (V.verify stmt view.val).run (Words codec)) := by
   simp only [nativeDirectDecide, saltedDirectDecide, Interactive.Verifier.fiatShamir,
     OptionT.run_mk, liftComp_bind, simulateQ_bind, wordViewProgram, liftComp_map,
     bind_map_left]
@@ -572,7 +572,7 @@ theorem run_nativeDirectDecide_wordView {StmtOut : Type}
       (nativeDirectDecide V codec stmt proof)).run' (a, cache) =
     (do
       let view ← (simulateQ sampler.withCaching (wordViewProgram codec stmt proof)).run cache
-      (simulateQ world.impl (V.verify stmt view.1.1).run).run' a) := by
+      (simulateQ world.impl (V.verify stmt view.1.val).run).run' a) := by
   simp only [nativeDirectDecide_eq, simulateQ_bind, StateT.run'_eq, StateT.run_bind,
     run_cachedWordSource_lift_word, run_cachedWordSource_lift_ambient, bind_map_left,
     _root_.map_bind, Functor.map_map]
@@ -655,7 +655,7 @@ theorem playNativeWordGame_nativeWordDirect_eq_run {StmtOut : Type}
       let stmt := z.1.1
       let proof := z.1.2.1
       let view ← (simulateQ sampler.withCaching (wordViewProgram codec stmt proof)).run z.2.2.2
-      let verdict ← (simulateQ world.impl (V.verify stmt view.1.1).run).run' z.2.1
+      let verdict ← (simulateQ world.impl (V.verify stmt view.1.val).run).run' z.2.1
       pure (verdict.map (stmt, ·))) := by
   simp only [playNativeWordGame, nativeWordDirectProgram, simulateQ_bind, StateT.run_bind,
     StateT.run'_eq, _root_.map_bind, simulateQ_pure, StateT.run_pure,
@@ -720,7 +720,7 @@ theorem nativeDirectDecide_withQueryLog_eq {StmtOut : Type}
     (codec : Codec protocol U) (stmt : StmtIn) (proof : Proof U δ protocol) :
     (nativeDirectDecide V codec stmt proof).withQueryLog = (do
       let view ← liftComp (wordViewProgram codec stmt proof).withQueryLog (Words codec)
-      let decision ← liftComp (V.verify stmt view.1.1).run.withQueryLog (Words codec)
+      let decision ← liftComp (V.verify stmt view.1.val).run.withQueryLog (Words codec)
       pure (decision.1, QueryLog.inr (QueryLog.inr view.2) ++
         QueryLog.inr (QueryLog.inl decision.2))) := by
   simp only [nativeDirectDecide_eq, withQueryLog_bind, withQueryLog_lift_words,
@@ -743,7 +743,7 @@ theorem run_nativeDirectDecide_withQueryLog_eq {StmtOut : Type}
       (nativeDirectDecide V codec stmt proof).withQueryLog).run (a, cache) = (do
       let v ← (simulateQ sampler.withCaching (wordViewProgram codec stmt proof).withQueryLog).run
         cache
-      let d ← (simulateQ world.impl (V.verify stmt v.1.1.1).run.withQueryLog).run a
+      let d ← (simulateQ world.impl (V.verify stmt v.1.1.val).run.withQueryLog).run a
       pure ((d.1.1, QueryLog.inr (QueryLog.inr v.1.2) ++
         QueryLog.inr (QueryLog.inl d.1.2)), (d.2, v.2))) := by
   simp only [nativeDirectDecide_withQueryLog_eq, simulateQ_bind, StateT.run_bind,
@@ -763,7 +763,7 @@ theorem run_nativeDirectDecide_ambientLog_eq {StmtOut : Type}
     (simulateQ (cachedWordSourceImpl codec world sampler)
       (nativeDirectDecide V codec stmt proof).withQueryLog).run (a, cache) = (do
       let v ← (simulateQ sampler.withCaching (wordViewProgram codec stmt proof)).run cache
-      let d ← (simulateQ world.impl (V.verify stmt v.1.1).run.withQueryLog).run a
+      let d ← (simulateQ world.impl (V.verify stmt v.1.val).run.withQueryLog).run a
       pure (d.1, (d.2, v.2))) := by
   rw [run_nativeDirectDecide_withQueryLog_eq]
   simp only [_root_.map_bind, LawfulApplicative.map_pure, QueryLog.publicQueries,

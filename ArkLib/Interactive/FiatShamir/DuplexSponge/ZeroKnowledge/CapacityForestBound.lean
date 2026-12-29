@@ -74,13 +74,13 @@ theorem lazyImpl_forestFailure_le (split : S ≃ R × C) (rate : S → List U)
       let : MeasurableSpace (UnusedOutputs t.edges) := ⊤
       have law := (evalDistEq_iff_evalDist_eq.mpr
         (map_answer_uniformExtensions t.edges input t.compatible)).prEvent_eq
-        (fun y => cap y.1 ∈ seen)
+        (fun y => cap y.val ∈ seen)
       rw [prEvent_map] at law
       refine (prEvent_mono _ _ _ (fun p hp => ?_)).trans
         (law.le.trans ((probEvent_uniformUnusedOutputs_capacity_le split t.edges input
           t.compatible seen ?_).trans hcard))
       · by_contra hfresh
-        exact hp (forest_cons_of_freshAnswer split rate t.edges x (p.1 x) forest hfresh)
+        exact hp (forest_cons_of_freshAnswer split rate t.edges x (p.val x) forest hfresh)
       · intro e he
         by_contra hfresh
         exact (notMem_forbiddenCapacities_iff.mp hfresh).2 e he |>.2 rfl
@@ -88,7 +88,7 @@ theorem lazyImpl_forestFailure_le (split : S ≃ R × C) (rate : S → List U)
       obtain ⟨e, he, heq⟩ := fresh
       refine (prEvent_eq_zero_of_forall_mem_support _ _ ?_).trans_le zero_le
       intro p _ hbad
-      have hfun := p.2 e he
+      have hfun := p.property e he
       exact hbad (forest.cons_of_mem (by simpa only [heq, hfun] using he))
   | inr y =>
     let seen := forbiddenCapacities t.edges cap y
@@ -105,13 +105,13 @@ theorem lazyImpl_forestFailure_le (split : S ≃ R × C) (rate : S → List U)
       let : MeasurableSpace (UnusedInputs trace.edges) := ⊤
       have law := (evalDistEq_iff_evalDist_eq.mpr
         (map_inverseAnswer_uniformExtensions trace output)).prEvent_eq
-        (fun x => cap x.1 ∈ seen)
+        (fun x => cap x.val ∈ seen)
       rw [prEvent_map] at law
       refine (prEvent_mono _ _ _ (fun p hp => ?_)).trans
         (law.le.trans ((probEvent_uniformUnusedInputs_capacity_le split trace output
           seen ?_).trans hcard))
       · by_contra hfresh
-        exact hp (forest_cons_of_freshInverseAnswer split rate t.edges (p.1.symm y)
+        exact hp (forest_cons_of_freshInverseAnswer split rate t.edges (p.val.symm y)
           y forest hfresh)
       · intro e he
         by_contra hfresh
@@ -120,8 +120,8 @@ theorem lazyImpl_forestFailure_le (split : S ≃ R × C) (rate : S → List U)
       obtain ⟨e, he, heq⟩ := fresh
       refine (prEvent_eq_zero_of_forall_mem_support _ _ ?_).trans_le zero_le
       intro p _ hbad
-      have hfun : p.1.symm y = e.1 :=
-        p.1.symm_apply_eq.mpr ((p.2 e he).trans heq.symm).symm
+      have hfun : p.val.symm y = e.1 :=
+        p.val.symm_apply_eq.mpr ((p.property e he).trans heq.symm).symm
       apply hbad
       apply forest.cons_of_mem
       rw [hfun, heq]
