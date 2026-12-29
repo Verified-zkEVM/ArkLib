@@ -30,12 +30,12 @@ theorem OracleSpec.QueryLog.isTotalQueryBound_recheck {ι : Type} {spec : Oracle
   rw [QueryLog.recheck]
   generalize true = acc
   induction log generalizing acc with
-  | nil => exact isQueryBound_pure _ _ _ _
+  | nil => exact isTotalQueryBound_pure _ _
   | cons p log ih =>
       rw [List.foldlM_cons, List.length_cons, Nat.add_comm]
       refine isTotalQueryBound_bind ?_ ih
       rw [QueryLog.recheckStep]
-      exact (isTotalQueryBound_query_bind_iff).2 ⟨Nat.one_pos, fun _ => isQueryBound_pure _ _ _ _⟩
+      exact (isTotalQueryBound_query_bind_iff).2 ⟨Nat.one_pos, fun _ => isTotalQueryBound_pure _ _⟩
 
 /-- A commitment with a nonadaptive check makes at most `qVC` hash queries on each batch. -/
 theorem DetVectorCommitment.isTotalQueryBound_check {X Y Sym Cm Td Pf : Type} {len : ℕ}
@@ -50,5 +50,5 @@ theorem DetVectorCommitment.isTotalQueryBound_check {X Y Sym Cm Td Pf : Type} {l
   change IsTotalQueryBound (vc.toVectorCommitment.check cm ans pf) _
   rw [check.check_eq, lift]
   cases h : check.log cm ans pf with
-  | none => exact isQueryBound_pure _ _ _ _
+  | none => exact isTotalQueryBound_pure _ _
   | some log => exact (log.isTotalQueryBound_recheck).mono (check.length_le cm ans pf log h)

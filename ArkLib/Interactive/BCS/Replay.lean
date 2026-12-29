@@ -342,12 +342,12 @@ end Transform
 theorem isTotalQueryBound_checkOpenings : (s : Schedule) → (B : Schemes X Y s) →
     (cm : Commitments s B) → (t : Openings s B) →
     IsTotalQueryBound (checkOpenings s B cm t) (openingsCost s B t)
-  | .done, _, _, _ => trivial
+  | .done, _, _, _ => isTotalQueryBound_pure _ _
   | .message _ tail, B, cm, t => isTotalQueryBound_checkOpenings tail B cm t
   | .oracle _ _ tail, B, cm, t => by
       have h := isTotalQueryBound_bind (B.1.isTotalQueryBound_check cm.1 t.1.1 t.1.2)
         fun b => isTotalQueryBound_bind (isTotalQueryBound_checkOpenings tail B.2 cm.2 t.2)
-          fun b' => isQueryBound_pure (spec := X →ₒ Y) (b && b') 0 _ _
+          fun b' => isTotalQueryBound_pure (spec := X →ₒ Y) (b && b') 0
       simpa only [checkOpenings, openingsCost, Nat.add_zero] using h
   | .challenge _ tail, B, cm, t => isTotalQueryBound_checkOpenings tail B cm t
 
@@ -362,12 +362,12 @@ theorem isTotalQueryBound_verify {StmtIn StmtOut : Type} {inputOracles : OracleB
   simp only [verifier, OptionT.run_mk]
   cases checkedReplay s B V stmt.1 stmt.2 (splitTranscript s B tr).1
       (splitTranscript s B tr).2.2 with
-  | none => exact isQueryBound_pure _ _ _ _
+  | none => exact isTotalQueryBound_pure _ _
   | some out =>
     have h := isTotalQueryBound_bind
       (isTotalQueryBound_checkOpenings s B (splitTranscript s B tr).2.1
         (splitTranscript s B tr).2.2)
-      fun ok => isQueryBound_pure (spec := X →ₒ Y) (if ok then some out else none) 0 _ _
+      fun ok => isTotalQueryBound_pure (spec := X →ₒ Y) (if ok then some out else none) 0
     simpa only [Nat.add_zero] using h
 
 /-- One bound on the number of distinct reads for each oracle slot. -/
@@ -417,7 +417,7 @@ theorem isTotalQueryBound_verify_of_reject {StmtIn StmtOut : Type} {inputOracles
       (splitTranscript s B tr).2.2 = none) :
     IsTotalQueryBound ((verifier s B V).verify stmt tr).run 0 := by
   simp only [verifier, OptionT.run_mk, h]
-  exact isQueryBound_pure _ _ _ _
+  exact isTotalQueryBound_pure _ _
 
 /-- A bound on the distinct positions of every source decision log gives a hash budget on
 every compiled transcript. No premise concerns the size or validity of the submitted batches. -/
