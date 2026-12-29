@@ -173,7 +173,7 @@ def TranscriptAt.prepend {a : PlainPos} {rest : PlainPoly.B a → ProtocolSpec}
     (move : Move plainRoles a) {path : Path (rest (plainRoles.toFunB a move))}
     (tail : TranscriptAt plainRoles (rest (plainRoles.toFunB a move)) path) :
     TranscriptAt plainRoles (.liftBind a rest) ⟨plainRoles.toFunB a move, path⟩ :=
-  ⟨⟨move, tail.1⟩, congrArg (Sigma.mk (plainRoles.toFunB a move)) tail.2⟩
+  ⟨⟨move, tail.val⟩, congrArg (Sigma.mk (plainRoles.toFunB a move)) tail.property⟩
 
 /-- Fill a path with challenges drawn by the given computation at each challenge node. -/
 def completeWith {m : Type → Type} [Monad m] :
@@ -230,7 +230,7 @@ def srGame (V : Verifier verifierSpec protocol StmtIn StmtOut) (adv : SRProver a
   let ⟨⟨stmt, path, out⟩, queries⟩ ← adv.withQueryLog
   let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt path)
   let ⟨verdict, verifyLog⟩ ← simulateQ QueryImpl.verifierWithCoins
-    ((V.liftWorld embedding).verify stmt view.1).run.withQueryLog
+    ((V.liftWorld embedding).verify stmt view.val).run.withQueryLog
   return ⟨stmt, path, view, out, verdict, queries.publicQueries, verifyLog⟩
 
 /-- A straight-line extractor takes the statement, selected path, completed transcript, converted

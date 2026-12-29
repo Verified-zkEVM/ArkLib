@@ -44,6 +44,8 @@ its stage's error. The proofs glue the two knowledge state functions with
   `KnowledgeStateFunction.restrictOutput` requires stronger valid outputs, and
   `KnowledgeStateFunction.weakenInput` accepts a weaker input relation. Each keeps the local bound
   of the state function it restricts.
+* **Bounds per statement.** `KnowledgeStateFunction.BoundedAt.append` composes bounds at one
+  statement, as `KnowledgeStateFunction.LocallyBounded.append` does for all statements.
 * **Extraction through restrictions.** `KnowledgeStateFunction.extractAlong_comap` reads the
   extractor of a pulled-back state function as the extractor of the original one, at the image
   statement and with the input map applied. `KnowledgeStateFunction.extractAlong_weakenInput`
@@ -340,6 +342,32 @@ theorem LocallyBounded.append
   simpa only [combinePrefixDraw_ofNodes (draw₂ := fun path => draw₂ path),
     combinePrefixError_ofNodes] using
     (LocallyBoundedPrefixDraw.append seam h₁ h₂)
+
+/-- Bounds at one statement indexed by challenge node compose: if the prefix state function is
+bounded at `stmt` and every suffix state function is bounded at `stmt`, the composite is bounded at
+`stmt` by `combineDraw` of the errors. This is `LocallyBounded.append` for one statement. -/
+theorem BoundedAt.append
+    {F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid}
+    {F₂ : (tr₁ : Generic.Transcript roles protocol₁) →
+      KnowledgeStateFunction roles (protocol₂ tr₁.path) StmtIn
+      (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
+        (fun stmt => Wmid stmt tr₁)
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt
+        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) w)}
+    (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit)
+    {draw₁ : QueryImpl (challengeSpec roles protocol₁) ProbComp}
+    {draw₂ : (path : Path protocol₁) → QueryImpl (challengeSpec roles (protocol₂ path)) ProbComp}
+    {ε₁ : ChallengeNode roles protocol₁ → ℝ≥0∞}
+    {ε₂ : (path : Path protocol₁) → ChallengeNode roles (protocol₂ path) → ℝ≥0∞}
+    (stmt : StmtIn) (h₁ : F₁.BoundedAt draw₁ ε₁ stmt)
+    (h₂ : ∀ tr₁, (F₂ tr₁).BoundedAt (draw₂ tr₁.path) (ε₂ tr₁.path) stmt) :
+    (append F₁ F₂ seam).BoundedAt ⟨combineDraw roles protocol₁ protocol₂ draw₁ fun
+      path => draw₂ path⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) roles protocol₁ protocol₂ ε₁ ε₂) stmt := by
+  simpa only [combinePrefixDraw_ofNodes (draw₂ := fun path => draw₂ path),
+    combinePrefixError_ofNodes] using
+    (BoundedAtPrefixDraw.append F₁ F₂ seam _ _ _ _ stmt h₁ h₂)
 
 end security
 

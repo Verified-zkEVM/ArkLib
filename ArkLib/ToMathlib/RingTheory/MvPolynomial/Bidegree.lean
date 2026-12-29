@@ -72,11 +72,11 @@ variable (σ) in
 with pairs of an integer at most `a` and an exponent vector on `σ` of degree at most `b`. -/
 def bidegreeExponentsEquiv (a b : ℕ) :
     bidegreeExponents σ a b ≃ Set.Iic a × {e : σ →₀ ℕ | e.degree ≤ b} where
-  toFun m := (⟨m.1 none, m.2.1⟩, ⟨m.1.some, m.2.2⟩)
-  invFun p := ⟨p.2.1.optionElim p.1.1, by
+  toFun m := (⟨m.val none, m.property.1⟩, ⟨m.val.some, m.property.2⟩)
+  invFun p := ⟨p.2.val.optionElim p.1.val, by
     rw [mem_bidegreeExponents, Finsupp.optionElim_apply_none, Finsupp.some_optionElim]
-    exact ⟨p.1.2, p.2.2⟩⟩
-  left_inv m := Subtype.ext (Finsupp.optionElim_some m.1)
+    exact ⟨p.1.property, p.2.property⟩⟩
+  left_inv m := Subtype.ext (Finsupp.optionElim_some m.val)
   right_inv p := Prod.ext (Subtype.ext (Finsupp.optionElim_apply_none _ _))
     (Subtype.ext (Finsupp.some_optionElim _ _))
 
@@ -164,12 +164,12 @@ variable (σ R) in
 most `(a, b)` that sends the variable of `m` to the monomial of exponent `m`. -/
 def bidegreeMap (a b : ℕ) :
     MvPolynomial (bidegreeExponents σ a b) R →ₐ[R] MvPolynomial (Option σ) R :=
-  aeval fun m ↦ monomial m.1 1
+  aeval fun m ↦ monomial m.val 1
 
 /-- `bidegreeMap` sends the variable of `m` to the monomial of exponent `m`. -/
 @[simp]
 theorem bidegreeMap_X {a b : ℕ} (m : bidegreeExponents σ a b) :
-    bidegreeMap σ R a b (X m) = monomial m.1 1 :=
+    bidegreeMap σ R a b (X m) = monomial m.val 1 :=
   aeval_X _ _
 
 /-- For positive `a` and `b`, the variables `none` and `some i` are coordinates of `bidegreeMap`,
@@ -197,7 +197,7 @@ most `(a * N, b * N)`. -/
 theorem bidegreeMap_mem_restrictBidegree {a b N : ℕ}
     {P : MvPolynomial (bidegreeExponents σ a b) R} (hP : P.totalDegree ≤ N) :
     bidegreeMap σ R a b P ∈ restrictBidegree σ R (a * N) (b * N) := by
-  have key (w : Option σ → ℕ) (c : ℕ) (hw : ∀ m : bidegreeExponents σ a b, m.1.weight w ≤ c) :
+  have key (w : Option σ → ℕ) (c : ℕ) (hw : ∀ m : bidegreeExponents σ a b, m.val.weight w ≤ c) :
       (bidegreeMap σ R a b P).weightedTotalDegree w ≤ c * N := by
     refine (weightedTotalDegree_aeval_le_of_le (fun _ ↦ c) w _ P fun m ↦ ?_).trans ?_
     · exact (Finset.sup_le fun d hd ↦ by
@@ -209,13 +209,13 @@ theorem bidegreeMap_mem_restrictBidegree {a b N : ℕ}
       rw [hd']
       exact Nat.mul_le_mul_left c ((le_totalDegree hd).trans hP)
   rw [mem_restrictBidegree_iff_weightedTotalDegree_le]
-  exact ⟨key _ a fun m ↦ by simpa using m.2.1, key _ b fun m ↦ by simpa using m.2.2⟩
+  exact ⟨key _ a fun m ↦ by simpa using m.property.1, key _ b fun m ↦ by simpa using m.property.2⟩
 
 /-- The preimage under `bidegreeMap` of a polynomial of bidegree at most `(a, b)` that replaces
 each monomial by the variable of its exponent. -/
 def bidegreeLift {a b : ℕ} (P : MvPolynomial (Option σ) R) (hP : P ∈ restrictBidegree σ R a b) :
     MvPolynomial (bidegreeExponents σ a b) R :=
-  ∑ m : P.support, C (P.coeff m) * X ⟨m, hP m.2⟩
+  ∑ m : P.support, C (P.coeff m) * X ⟨m, hP m.property⟩
 
 /-- `bidegreeLift` is a preimage under `bidegreeMap`. -/
 theorem bidegreeMap_bidegreeLift {a b : ℕ} (P : MvPolynomial (Option σ) R)

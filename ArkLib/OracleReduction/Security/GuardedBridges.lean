@@ -44,9 +44,9 @@ variable {σ : Type} {init : ProbComp σ} {impl : QueryImpl oSpec (StateT σ Pro
 /-- The extraction failure at a challenge, expressed on its completed prefix. -/
 def KnowledgeStateFunction.extractionBadEvent
     (K : V.KnowledgeStateFunction init impl relIn relOut E)
-    (i : pSpec.ChallengeIdx) (stmt : StmtIn) (tr : pSpec.Transcript i.1.succ) : Prop :=
-  ∃ w, ¬ K i.1.castSucc stmt (Fin.init tr) (E.extractMid i.1 stmt tr w) ∧
-    K i.1.succ stmt tr w
+    (i : pSpec.ChallengeIdx) (stmt : StmtIn) (tr : pSpec.Transcript i.val.succ) : Prop :=
+  ∃ w, ¬ K i.val.castSucc stmt (Fin.init tr) (E.extractMid i.val stmt tr w) ∧
+    K i.val.succ stmt tr w
 
 /-- In the absence of a bad challenge, a valid intermediate witness folds to a valid input. -/
 theorem KnowledgeStateFunction.foldPrefix_mem_of_no_badEvent
@@ -71,7 +71,7 @@ theorem KnowledgeStateFunction.foldPrefix_mem_of_no_badEvent
       · simp only [Fin.val_castSucc] at hi
         apply hbad
         refine Or.inr ⟨i, by simp only [Fin.val_succ]; omega, ?_⟩
-        rw [← htr, Transcript.restrict_concat (show i.1.succ.val ≤ j.val by
+        rw [← htr, Transcript.restrict_concat (show i.val.succ.val ≤ j.val by
           simp only [Fin.val_succ]; omega)]
         exact hb
     have hstep : K j.castSucc stmt prev (E.extractMid j stmt tr w) := by
@@ -113,7 +113,7 @@ theorem GuardedForm.knowledgeSoundnessWith_of_rbrKnowledgeSoundnessWith
     have hinit (c : pSpec.Challenge i) : Fin.init (tr.concat c) = tr := by
       funext j
       exact Fin.snoc_castSucc
-        (α := fun k : Fin (i.1.val + 1) ↦ pSpec.«Type» ⟨k.val, by omega⟩) c tr j
+        (α := fun k : Fin (i.val.val + 1) ↦ pSpec.«Type» ⟨k.val, by omega⟩) c tr j
     simpa only [KnowledgeStateFunction.extractionBadEvent, hinit] using h stmt i tr
 
 /-- Existential ordinary knowledge soundness from an exact round-by-round certificate. -/

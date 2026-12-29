@@ -105,14 +105,14 @@ Its inverse is translation by `(-center, -received)`. -/
 def weightedSupportPointTranslation (hD : 0 < D) (center received : R) :
     weightedSupportSpace R D d W L hD ≃ₗ[R] weightedSupportSpace R D d W L hD where
   toFun Q := ⟨globalPointTranslation center received Q,
-    globalPointTranslation_mem_weightedSupportSpace hD center received Q.2⟩
+    globalPointTranslation_mem_weightedSupportSpace hD center received Q.property⟩
   invFun Q := ⟨globalPointTranslation (-center) (-received) Q,
-    globalPointTranslation_mem_weightedSupportSpace hD (-center) (-received) Q.2⟩
+    globalPointTranslation_mem_weightedSupportSpace hD (-center) (-received) Q.property⟩
   left_inv Q := Subtype.ext <|
-    AlgHom.congr_fun (globalPointTranslation_neg_comp center received) Q.1
+    AlgHom.congr_fun (globalPointTranslation_neg_comp center received) Q.val
   right_inv Q := Subtype.ext <| by
     simpa only [neg_neg, AlgHom.comp_apply, AlgHom.id_apply] using
-      AlgHom.congr_fun (globalPointTranslation_neg_comp (-center) (-received)) Q.1
+      AlgHom.congr_fun (globalPointTranslation_neg_comp (-center) (-received)) Q.val
   map_add' Q P := by ext; simp
   map_smul' a Q := by ext; simp
 
@@ -122,7 +122,7 @@ applied to `Q`. -/
 theorem coe_weightedSupportPointTranslation_apply (hD : 0 < D) (center received : R)
     (Q : weightedSupportSpace R D d W L hD) :
     (weightedSupportPointTranslation hD center received Q : DifferentialPolynomial R d) =
-      globalPointTranslation center received Q.1 :=
+      globalPointTranslation center received Q.val :=
   rfl
 
 /-! ### Point independence of the ranks -/
@@ -139,7 +139,7 @@ theorem finrank_range_weightedSupportLocalConstraint_eq_zero {F : Type*} [Field 
   have hmap : weightedSupportLocalConstraint (d := d) (W := W) (L := L) m hD center received =
       (weightedSupportLocalConstraint m hD 0 0).comp
         (weightedSupportPointTranslation hD center received).toLinearMap :=
-    LinearMap.ext fun Q => localConstraintAt_eq_zero_globalPointTranslation center received Q.1
+    LinearMap.ext fun Q => localConstraintAt_eq_zero_globalPointTranslation center received Q.val
   rw [hmap, LinearMap.range_comp_of_range_eq_top _ (LinearEquiv.range _)]
 
 /-- The coordinate form of `weightedSupportLocalConstraint`: the vector of coefficients of
@@ -165,7 +165,7 @@ theorem finrank_range_weightedSupportLocalCoordinateConstraint_eq_zero {F : Type
     refine LinearMap.ext fun Q => ?_
     simp only [weightedSupportLocalCoordinateConstraint, localConstraintCoordinatesAt,
       LinearMap.comp_apply, LinearMap.domRestrict_apply, AlgHom.toLinearMap_apply,
-      LinearEquiv.coe_coe, coe_weightedSupportPointTranslation_apply]
+      LinearEquiv.coe_toLinearMap, coe_weightedSupportPointTranslation_apply]
     rw [← AlgHom.comp_apply, unscaledLocalSubstitution_comp_globalPointTranslation, add_zero,
       add_zero]
   rw [hmap, LinearMap.range_comp_of_range_eq_top _ (LinearEquiv.range _)]
@@ -190,7 +190,7 @@ entry at `(row, column)` is coordinate `row` of `localConstraintCoordinatesAt` a
 theorem weightedSupportLocalCoordinateMatrix_apply (m : ℕ) (hD : 0 < D) (center received : R)
     (row : LowContactIndex d m) (column : ↥(weightedSupportExponents D d W L hD)) :
     weightedSupportLocalCoordinateMatrix m hD center received row column =
-      localConstraintCoordinatesAt m center received (monomial column.1 1) row := by
+      localConstraintCoordinatesAt m center received (monomial column.val 1) row := by
   simp only [weightedSupportLocalCoordinateMatrix, weightedSupportLocalCoordinateConstraint,
     weightedSupportSpaceBasis, Matrix.of_apply, LinearMap.domRestrict_apply]
   exact congrArg (fun p => localConstraintCoordinatesAt m center received p row)
@@ -228,7 +228,7 @@ theorem rank_weightedSupportLocalCoordinateMatrix_le_actual {F : Type*} [Field F
         (weightedSupportLocalConstraint m hD center received) := by
     refine LinearMap.ext fun Q => funext fun row => ?_
     simp [weightedSupportLocalCoordinateConstraint, localConstraintCoordinatesAt,
-      weightedSupportLocalConstraint, localConstraintAt, lowContactCoefficients, row.2]
+      weightedSupportLocalConstraint, localConstraintAt, lowContactCoefficients, row.property]
   rw [rank_weightedSupportLocalCoordinateMatrix, hcomp, LinearMap.range_comp]
   exact Submodule.finrank_map_le _ _
 

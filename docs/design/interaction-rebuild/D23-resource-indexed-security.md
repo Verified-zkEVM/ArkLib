@@ -67,8 +67,8 @@ def KnowledgeWithResources (E : Ext) (error : ℕ → ℝ≥0∞)
 `Key` is what selects the program: the statement, path and completed view for state
 restoration, the statement and proof for a NARG. Selecting the program is free, as in every
 measured contract of [the extractor-efficiency chapter](../03a-extractor-efficiency.md). The
-target API gives each form three lemmas. Section 4 proves all three for state restoration and
-the first two for the NARG form, whose charge bound is follow-up 1:
+target API gives each form three lemmas. Section 4 proves all three for state restoration and for
+the NARG form:
 
 - **forget**: the probability statement at each `Q`, and the existential notion;
 - **mono**: a larger error and a larger budget;
@@ -104,8 +104,8 @@ size of an input is the number of counted queries in the prover's log.
 `srGame_countedQueries_le` shows that this number is at most `Q` on every supported outcome of a
 `Q`-bounded prover. For a budget monotone in the number of counted queries, `charge_le` turns
 the size bound into the bound `budget Q stmt` on those outcomes. The forget lemmas are
-`knowledgeSoundnessWith`, `knowledgeSoundness` and `exists_forall_knowledgeSoundnessWith`;
-`mono` weakens the error and the budget.
+`knowledgeSoundnessWith`, `knowledgeSoundness` and `exists_forall_knowledgeSoundnessWith`.
+`mono` weakens the error and the budget, and `mapCost` changes the cost model (section 5).
 
 **Transfer from round-by-round knowledge.** `StateRestoration/MeasuredOfRoundByRound.lean`
 starts from a measured knowledge state function `M`, a terminal decoder `decode` and a budgeted
@@ -127,6 +127,8 @@ does not grow with `Q`, because the program reads no log. The `_uniform` form ha
 **Fiat–Shamir.** `NonInteractive/MeasuredSecurity.lean` defines the NARG form
 `NARG.Verifier.knowledgeSoundnessWithResources` for a straight-line extractor and an
 `Extractor.StraightLine.LogProgram`, with the same three parts.
+`NARG.nargProgram_countedQueries_le` and `NARG.Verifier.knowledgeSoundnessWithResources.charge_le`
+are the NARG counterparts of `srGame_countedQueries_le` and the state-restoration `charge_le`.
 `FiatShamir/MeasuredKnowledgeSoundness.lean` then proves:
 
 - `FiatShamir.viewProgram readCost stmt path` reads the completed view from the verifier's log
@@ -176,8 +178,9 @@ composition and compare them.
   `CostWithin.mapCost` pushes a size contract forward along a monotone additive map
   `φ : ω →+ ω'`, and `costWithin_pi_iff` and `costWithin_finsetSum` move between per-kind and
   total counts. A measured form at `Kind → ℕ` therefore gives one at `ℕ` (total instructions) or
-  at any weighting of the kinds, with the budget mapped by `φ`. A lemma that maps a whole
-  `srKnowledgeSoundnessWithResources` along `φ` is follow-up 7.
+  at any weighting of the kinds, with the budget mapped by `φ`.
+  `Verifier.srKnowledgeSoundnessWithResources.mapCost` and
+  `NARG.Verifier.knowledgeSoundnessWithResources.mapCost` map a whole measured form along `φ`.
 - **PolyFun's cost language.** PolyFun's worst-case cost (`PFunctor.FreeM.cost`, in
   `Cost/Value.lean`) and its polynomial envelopes (`PolyCost`, `FamilyPolyCost`, in
   `Cost/Sized/Growth.lean`) use the same `MeasuredProgram` and `CostWithin`. A
@@ -273,10 +276,11 @@ running-time claim needs the [execution contract](../03b-extractor-execution.md)
 
 These go on issue #1769.
 
-1. **Game-side query count for NARG.** Prove for the adaptive NARG game what
-   `srGame_countedQueries_le` proves for `srGame`: the prover log of every supported outcome of a
-   `Q`-bounded prover has at most `Q` counted queries. Then add the `charge_le` lemma for
-   `NARG.Verifier.knowledgeSoundnessWithResources`.
+1. **Game-side query count for NARG** (done). `NARG.nargProgram_countedQueries_le` bounds by `Q`
+   the counted entries of the public log of every outcome of a `Q`-bounded prover's program, as
+   `srGame_countedQueries_le` does for `srGame`.
+   `NARG.Verifier.knowledgeSoundnessWithResources.charge_le` bounds the program's cost by
+   `budget Q stmt` on those logs.
 2. **Measured transfers for #1807.** Once #1807 merges, add the measured forms of section 7.
 3. **Measured FRI.** Apply the theorems of section 4 to `Fri.friMeasuredKnowledgeStateFunction`
    for state-restoration and Fiat–Shamir knowledge of FRI.
@@ -287,8 +291,10 @@ These go on issue #1769.
    oracles, with programs whose operations include those draws.
 6. **Log-length charges.** A variant whose size measure also counts the verifier's log, so that a
    per-entry scan of the log can be charged.
-7. **Change of cost model.** Map `srKnowledgeSoundnessWithResources` and the NARG form along a
-   monotone additive map, from `CostWithin.mapCost`.
+7. **Change of cost model** (done). `Verifier.srKnowledgeSoundnessWithResources.mapCost` and
+   `NARG.Verifier.knowledgeSoundnessWithResources.mapCost` map each measured form along a
+   monotone additive map `φ`, from `CostWithin.mapCost`. They keep the extractor and the error,
+   map every price of the program with `MeasuredProgram.mapCost φ` and map the budget by `φ`.
 8. **Adversary cost classes.** Implement section 6 and restate functional-commitment binding over
    a cost class, after D12's rework 7.
 9. **Per-kind move counts and path-dependent budgets.** Let the budget depend on the path, or on

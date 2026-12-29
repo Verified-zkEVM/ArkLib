@@ -1,0 +1,214 @@
+This section concerns the interaction-layer compiler of \Cref{def:dsfs_interaction_compiler}.
+Fix a reduction over a protocol tree with ambient oracles, a codec over a finite alphabet
+\(\Alphabet\) with \(q=|\Alphabet|\), sponge rate \(\SpongeRate\) and capacity
+\(\SpongeCapacity\), and salt length \(\SaltLength\).
+
+\begin{definition}[Nondegenerate rounds]
+  \label{def:dsfs_interaction_nondegenerate}
+  Along every protocol branch, adjacent moves must belong to different parties and every
+  encoded prover message must have positive length. Either party may send the first or
+  last move. These conditions give a full rate cursor at each positive-length verifier
+  squeeze.
+  \lean{Interactive.DuplexSponge.NondegenerateRounds}
+  \leanok
+  \uses{def:dsfs_interaction_compiler}
+\end{definition}
+
+\begin{definition}[Decoder bias along a path]
+  \label{def:dsfs_interaction_decoder_bias}
+  One list of allowances \(\DSFSCodecBias{i}\) bounds the decoder bias along every protocol
+  branch. At verifier-message position \(i\), the allowance bounds the statistical distance
+  between a uniform verifier message and the decoding of a uniform encoding at that node.
+  A branch can end before all allowances have been used. The total bound is
+  \(\sum_i\DSFSCodecBias{i}\).
+  \lean{Interactive.DuplexSponge.Codec.PathBias,
+    Interactive.DuplexSponge.Codec.PathBias.total,
+    Interactive.DuplexSponge.Codec.PathBias.ofCloseToUniform}
+  \leanok
+  \uses{def:dsfs_codec, def:dsfs_decoder_bias, def:dsfs_interaction_compiler}
+\end{definition}
+
+\begin{definition}[Zero-knowledge simulator {\cite[adapted from Construction~7.5]{CO25}}]
+  \label{def:dsfs_interaction_zk_simulator}
+  Run the honest-verifier simulator on the instance. If it returns a view, sample a salt and
+  replay the transcript on its protocol branch. Absorb every encoded prover message. For each
+  verifier message, including a terminal one, check that a positive-length squeeze starts at an
+  exhausted squeeze cursor (returning \texttt{none} otherwise), draw a decoder preimage, and
+  program the forward permutation for its squeeze. Return the salt, the prover path, and the
+  permutation program. The simulated world installs the program before the distinguisher resumes.
+  Installation always succeeds and swaps permutation outputs so the installed map stays a
+  bijection. If the honest-verifier simulator fails or a positive-length squeeze is misaligned,
+  the compiled simulator returns \texttt{none}.
+  \lean{Interactive.DuplexSponge.ChallengeSampler, Interactive.DuplexSponge.ChallengeSampler.uniform,
+    Interactive.DuplexSponge.programmedRealization, Interactive.DuplexSponge.idealWorldWith,
+    Interactive.DuplexSponge.zkSimulator}
+  \leanok
+  \uses{def:dsfs_interaction_compiler, def:dsfs_oracle_distribution}
+\end{definition}
+
+\begin{definition}[Adaptive zero knowledge of the compiled reduction]
+  \label{def:dsfs_interaction_zk}
+  The chooser selects a statement and a witness in the input relation. The real experiment runs
+  the compiled prover and its terminal computation, then gives the proof to the distinguisher.
+  The simulated experiment supplies the simulator's proof and installs its oracle program.
+  A simulated failure gives the experiment result \texttt{none}. Zero knowledge with error
+  \(\varepsilon\) bounds the statistical distance between the two distributions by
+  \(\varepsilon\) for each distinguisher within the query budget. The chooser and, for each
+  proof, the combined two stages make at most \(\PublicOracleQueryBound\) forward or inverse
+  permutation queries. Hash queries, ambient queries and private coins are outside this budget.
+  \lean{Interactive.DuplexSponge.uniformSalt, Interactive.DuplexSponge.publicPermutationQuery,
+    Interactive.NARG.zkProofProgram, Interactive.NARG.zeroKnowledgeWith}
+  \leanok
+  \uses{def:dsfs_interaction_zk_simulator, def:adaptive_zk}
+\end{definition}
+
+\begin{definition}[Honest permutation budget]
+  \label{def:dsfs_interaction_honest_budget}
+  An encoded move of length \(\ell\) contributes at most
+  \(\lceil\ell/\SpongeRate\rceil\) permutation calls. Suppose \(H_0\) bounds the sum of
+  these costs along every branch of the source protocol, including all verifier messages.
+  Then the compiled prover makes at most \(H=\lceil\SaltLength/\SpongeRate\rceil+H_0\)
+  permutation calls. The codec specifies each encoded length at its node, so the costs and
+  their sum can vary with the branch.
+  \lean{Interactive.DuplexSponge.Codec.HasHonestBudget, Interactive.DuplexSponge.rateBlocks,
+    Interactive.DuplexSponge.HonestBudget.runProverFromStartTagged_bound}
+  \leanok
+  \uses{def:dsfs_interaction_compiler}
+\end{definition}
+
+\begin{lemma}[Real to programmed {\cite[adapted from Claims~7.6--7.8]{CO25}}]
+  \label{lem:dsfs_interaction_first_hybrid}
+  In the programmed honest game, new permutation calls during a squeeze receive fresh uniform
+  states. The game installs the resulting edges before the distinguisher's second stage.
+  Suppose the salt is uniform, the chooser makes at most \(\PublicOracleQueryBound\) public
+  permutation queries, and the honest prover makes at most \(H\) permutation calls. Then the
+  statistical distance between the real and programmed honest games is at most
+  \[
+    \frac{\PublicOracleQueryBound}{q^{\min\{\SaltLength,\SpongeRate\}}}
+      +\frac{H(2\PublicOracleQueryBound+H)}{q^{\SpongeCapacity}}.
+  \]
+  \lean{Interactive.DuplexSponge.FirstHybrid.programmedHonestGame,
+    Interactive.DuplexSponge.FirstHybridBound.zkRealExp_tv_programmedHonestGame_le_bound}
+  \leanok
+  \uses{def:dsfs_interaction_zk, def:dsfs_interaction_honest_budget, def:counted_queries}
+\end{lemma}
+\begin{proof}
+  The two games agree except on a salt-prefix hit or a capacity collision. A chooser edge
+  matching the first honest permutation input fixes the first
+  \(\min\{\SaltLength,\SpongeRate\}\) salt symbols. The chooser has at most
+  \(\PublicOracleQueryBound\) such candidates. For a fresh answer after \(j\) honest calls,
+  there are at most \(2(\PublicOracleQueryBound+j)+1\) forbidden capacities. Summing over
+  the honest calls gives \(H(2\PublicOracleQueryBound+H)/q^{\SpongeCapacity}\).
+  \leanok
+\end{proof}
+
+\begin{lemma}[Programmed to simulated {\cite[adapted from Claims~7.9--7.11]{CO25}}]
+  \label{lem:dsfs_interaction_second_hybrid}
+  Suppose the reduction is honest-verifier zero knowledge with error \(\IPHVZKError\) in a
+  stateless ambient world. Suppose also that the rounds are nondegenerate, the codec has
+  decoder bias bounded along every branch, and the simulator samples a uniform decoder
+  preimage for each verifier message. Then the statistical distance between the programmed
+  honest game and the simulated experiment is at most
+  \(\IPHVZKError+\sum_i\DSFSCodecBias{i}\).
+  \lean{Interactive.DuplexSponge.ProgrammedHonestSponge.SamplesUniformPreimages,
+    Interactive.DuplexSponge.ProgrammedHonestSponge.samplesUniformPreimages_uniform,
+    Interactive.DuplexSponge.SecondHybrid.programmedHonestGame_tv_zkSimExp_le}
+  \leanok
+  \uses{def:hvzk, def:dsfs_interaction_decoder_bias, def:dsfs_interaction_nondegenerate,
+    def:dsfs_interaction_zk_simulator, lem:dsfs_interaction_first_hybrid}
+\end{lemma}
+\begin{proof}
+  Resampling a uniform encoding uniformly within its decoder fiber preserves its law.
+  Replacing decoded messages by uniform verifier messages costs the corresponding
+  allowances along the branch. Replacing the honest view by the simulated view costs the
+  honest-verifier error. The compiled simulator reads the transcript from a successful view
+  and propagates failure. The honest-verifier distance already charges such failures.
+  \leanok
+\end{proof}
+
+\begin{theorem}[Adaptive zero knowledge {\cite[adapted from Theorem~7.1]{CO25}}]
+  \label{thm:dsfs_interaction_zero_knowledge}
+  Under the hypotheses of \Cref{lem:dsfs_interaction_second_hybrid}, the compiled reduction
+  with a uniform salt of length \(\SaltLength\) is adaptively zero knowledge with the
+  simulator of \Cref{def:dsfs_interaction_zk_simulator} against
+  \(\PublicOracleQueryBound\) public permutation queries. Its error is
+  \[
+    \min\left\{1,\frac{\PublicOracleQueryBound}{q^{\min\{\SaltLength,\SpongeRate\}}}
+      +\frac{H(2\PublicOracleQueryBound+H)}{q^{\SpongeCapacity}}\right\}
+    +\IPHVZKError+\sum_i\DSFSCodecBias{i},
+  \]
+  where \(H\) is the honest budget of \Cref{def:dsfs_interaction_honest_budget}.
+  \lean{Interactive.DuplexSponge.zeroKnowledgeError,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge}
+  \leanok
+  \uses{def:dsfs_interaction_zk, def:dsfs_interaction_honest_budget,
+    def:dsfs_interaction_nondegenerate, def:dsfs_interaction_decoder_bias}
+\end{theorem}
+\begin{proof}
+  Apply the two hybrid bounds and the triangle inequality. The first statistical distance
+  is also bounded by one.
+  \uses{lem:dsfs_interaction_first_hybrid, lem:dsfs_interaction_second_hybrid}
+  \leanok
+\end{proof}
+
+\begin{theorem}[Adaptive zero knowledge with a full-salt or first-message bound]
+  \label{thm:dsfs_interaction_zk_entropy}
+  Under the hypotheses of \Cref{thm:dsfs_interaction_zero_knowledge}, let
+  \(Q=\PublicOracleQueryBound\) and use the honest budget \(H\). A second bound on the
+  first hybrid is
+  \[
+    \min\left\{1,\frac{Q}{q^{\SaltLength}}+\frac{(Q+H)^2}{q^{\SpongeCapacity}}\right\}.
+  \]
+  The full-salt theorem takes the smaller of this bound and the first-block estimate.
+
+  For an empty salt, suppose the protocol starts with a prover message and every value of
+  that first message has probability at most \(\mu\) on each related statement and
+  witness. The first-hybrid bound in this case is
+  \[
+    \min\left\{1,Q\mu+\frac{(Q+H)^2}{q^{\SpongeCapacity}}\right\}.
+  \]
+  Both theorems use the same simulator and add \(\IPHVZKError+\sum_i\DSFSCodecBias{i}\).
+  \lean{Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge_fullSalt,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge_firstMessageBound}
+  \leanok
+  \uses{thm:dsfs_interaction_zero_knowledge, lem:dsfs_interaction_second_hybrid}
+\end{theorem}
+\begin{proof}
+  Except for capacity collisions, the chooser's permutation trace forms a forest. If the first
+  programmed squeeze reuses an input from this trace before a fresh permutation call, that
+  input fixes at most one complete salt. With empty salt it fixes at most one complete encoding
+  of the first prover message. The chooser trace therefore gives at most \(Q\) candidates.
+  Capacity collisions cost \(Q^2/q^{\SpongeCapacity}\) in the chooser and
+  \(H(2Q+H)/q^{\SpongeCapacity}\) in the honest phase. The programmed-to-simulated bound is
+  \Cref{lem:dsfs_interaction_second_hybrid}.
+  \leanok
+\end{proof}
+
+\begin{remark}[Comparison with {\cite[Theorem~7.1]{CO25}} and paper errata resolved]
+  \label{rem:dsfs_interaction_zk_comparison}
+  The formalization resolves four errata in the March~27, 2026 ePrint text:
+  (i)~\cite[Theorem~7.1]{CO25} prints \(\max_i \DSFSCodecBias{i}\), whereas
+  \cite[Claim~7.10]{CO25} proves the sum \(\sum_i \DSFSCodecBias{i}\) (the maximum is false for
+  repeated biased rounds);
+  (ii)~\cite[Claim~7.6]{CO25} prints a collision term that vanishes at \(Q = 0\), whereas honest
+  capacity collisions still occur at \(Q = 0\) and contribute \(H(2Q+H)/q^{\SpongeCapacity}\);
+  (iii)~\cite[Claim~7.7, Case~2]{CO25} claims salt-guessing error \(Q/q^{\min\{\SaltLength, \SpongeCapacity\}}\)
+  without a capacity-collision term, whereas multi-block salt chains require charging capacity
+  collisions---formalized here via two provable variants, the first-block bound
+  (\Cref{thm:dsfs_interaction_zero_knowledge}) and the full-salt forest bound
+  (\Cref{thm:dsfs_interaction_zk_entropy});
+  and (iv)~in \cite[\S7.2]{CO25}, \texttt{ProgramBlocks} steps~4 and~7 sample an extra padding
+  block and reset the cursor to \(0\) when \(\SpongeRate \mid \ell_V(i)\), contradicting
+  \cite[Construction~3.3]{CO25}.
+
+  Regarding scope, the honest budget includes the salt and all moves of the branch, and only the
+  chooser's forward and inverse permutation queries enter the error expression. The theorems use a
+  uniform salt, uniform decoder preimages, a single-proof adaptive game, and a stateless ambient
+  world (the source honest-verifier experiment starts with fresh ambient state, while the compiled
+  prover shares its ambient world with the distinguisher). All bounds are concrete for one fixed
+  configuration.
+\end{remark}

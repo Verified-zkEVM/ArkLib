@@ -77,7 +77,7 @@ def weightedSupportColumns (hD : 0 < D) :
 theorem weightedSupportColumns_exponent (hD : 0 < D)
     (j : Fin (Fintype.card (↥(weightedSupportExponents D d W L hD)))) :
     (weightedSupportColumns (d := d) (W := W) (L := L) hD j).exponent =
-      ((Fintype.equivFin (↥(weightedSupportExponents D d W L hD))).symm j).1 := by
+      ((Fintype.equivFin (↥(weightedSupportExponents D d W L hD))).symm j).val := by
   exact SourceColumn.exponent_enumerate _ _
 
 /-- Different indices enumerate different weighted-support columns. -/
@@ -125,7 +125,7 @@ theorem localConstraintBlock_eq_weightedSupportSubmatrix
 /-- Every mapped point block of a received polynomial curve has rank at most the source-field
 actual local rank. -/
 theorem localConstraintBlock_rank_le_base_actual
-    [Fintype κ] (hD : 0 < D) (centers : ι → F) (received : ι → F[X])
+    [Finite κ] (hD : 0 < D) (centers : ι → F) (received : ι → F[X])
     (columns : κ → SourceColumn d)
     (hband : ∀ j, WeightedSupportEligible D d W L (columns j).exponent) (i : ι) :
     Matrix.rank (fun row j => algebraMap F[X] (RatFunc F)
@@ -174,7 +174,7 @@ theorem receivedLine_block_rank_le_base_actual {n N : ℕ}
 
 /-- The symbolic curve matrix has rank at most the number of received points times the rank of
 the weighted-support local constraint map over the base field. -/
-theorem localConstraintMatrix_rank_le_weightedSupport [Fintype ι] [Fintype κ]
+theorem localConstraintMatrix_rank_le_weightedSupport [Fintype ι] [Finite κ]
     (hD : 0 < D) (centers : ι → F) (received : ι → F[X])
     (columns : κ → SourceColumn d)
     (hband : ∀ j, WeightedSupportEligible D d W L (columns j).exponent) :

@@ -71,13 +71,13 @@ private lemma numberOfClosePts_le_natCard_close_scalars
       Nat.card {r : F // Δ₀(u + r • v, (ReedSolomon.code α deg : Set (ι → F))) ≤ e} := by
   rw [number_of_close_pts_eq_nat_card]
   refine Nat.card_le_card_of_surjective
-    (fun r ↦ ⟨u + r.1 • v,
-      (Affine.mem_affineLineAtOrigin_iff (F := F) (origin := u) (direction := v) _).2 ⟨r.1, rfl⟩,
-      r.2⟩) ?_
+    (fun r ↦ ⟨u + r.val • v,
+      (Affine.mem_affineLineAtOrigin_iff (F := F) (origin := u) (direction := v) _).2 ⟨r.val, rfl⟩,
+      r.property⟩) ?_
   intro x
   obtain ⟨r, hr⟩ :=
-    (Affine.mem_affineLineAtOrigin_iff (F := F) (origin := u) (direction := v) x.1).1 x.2.1
-  exact ⟨⟨r, hr ▸ x.2.2⟩, Subtype.ext hr.symm⟩
+    (Affine.mem_affineLineAtOrigin_iff (F := F) (origin := u) (direction := v) x.val).1 x.property.1
+  exact ⟨⟨r, hr ▸ x.property.2⟩, Subtype.ext hr.symm⟩
 
 /-- Core of Lemma 4.4: if more than `‖C‖₀` scalars `r` put `u + r • v` within distance `e` of
 the linear code `C`, and `3e < ‖C‖₀`, then `u` and `v` agree with codewords outside a common set
@@ -100,20 +100,20 @@ private lemma exists_codewords_agree_of_many_close_scalars
     omega
   obtain ⟨r0, -, r1, -, hr01⟩ := Finset.one_lt_card.mp huniv_one_lt
   -- Decode each good scalar to a codeword and a disagreement set of size at most `e`.
-  have h_close_codeword (r : RS) : ∃ c ∈ C, Δ₀(u + r.1 • v, c) ≤ e :=
-    (Code.closeToCode_iff_closeToCodeword_of_minDist (u := u + r.1 • v) (C := C) (e := e)).1
-      r.2
+  have h_close_codeword (r : RS) : ∃ c ∈ C, Δ₀(u + r.val • v, c) ≤ e :=
+    (Code.closeToCode_iff_closeToCodeword_of_minDist (u := u + r.val • v) (C := C) (e := e)).1
+      r.property
   choose c hc_mem hc_dist using h_close_codeword
   have h_disagree (r : RS) :
-      ∃ D : Finset ι, D.card ≤ e ∧ ∀ j, j ∉ D → (u + r.1 • v) j = c r j :=
-    (Code.closeToWord_iff_exists_possibleDisagreeCols (u := u + r.1 • v) (v := c r) (e := e)).1
+      ∃ D : Finset ι, D.card ≤ e ∧ ∀ j, j ∉ D → (u + r.val • v) j = c r j :=
+    (Code.closeToWord_iff_exists_possibleDisagreeCols (u := u + r.val • v) (v := c r) (e := e)).1
       (hc_dist r)
   choose E hE_card hE_agree using h_disagree
-  have hE_agree' (r : RS) (j : ι) (hj : j ∉ E r) : u j + r.1 * v j = c r j :=
+  have hE_agree' (r : RS) (j : ι) (hj : j ∉ E r) : u j + r.val * v j = c r j :=
     hE_agree r j hj
   -- The direction codeword `w` and the base codeword `cBase`, read off from `r0` and `r1`.
-  let w : ι → F := (r1.1 - r0.1)⁻¹ • (c r1 - c r0)
-  let cBase : ι → F := c r0 - r0.1 • w
+  let w : ι → F := (r1.val - r0.val)⁻¹ • (c r1 - c r0)
+  let cBase : ι → F := c r0 - r0.val • w
   have hw_mem : w ∈ CRS := CRS.smul_mem _ (CRS.sub_mem (hc_mem r1) (hc_mem r0))
   have hcBase_mem : cBase ∈ CRS := CRS.sub_mem (hc_mem r0) (CRS.smul_mem _ hw_mem)
   have h_base (j : ι) (h0 : j ∉ E r0) (h1 : j ∉ E r1) : u j = cBase j ∧ v j = w j := by
@@ -125,7 +125,7 @@ private lemma exists_codewords_agree_of_many_close_scalars
     ring
   -- Every decoded codeword lies on the line `cBase + r • w`: the two codewords agree outside
   -- `E r0 ∪ E r1 ∪ E r`, which has fewer than `‖C‖₀` elements.
-  have h_codeword_eq (r : RS) : c r = cBase + r.1 • w := by
+  have h_codeword_eq (r : RS) : c r = cBase + r.val • w := by
     refine Code.eq_of_lt_dist (C := C) (hc_mem r) (CRS.add_mem hcBase_mem (CRS.smul_mem _ hw_mem))
       (lt_of_le_of_lt (hamming_dist_le_of_subset_disagree (E r0 ∪ E r1 ∪ E r) fun j hj ↦ ?_) ?_)
     · by_contra hU
@@ -140,7 +140,7 @@ private lemma exists_codewords_agree_of_many_close_scalars
       have := hE_card r1
       have := hE_card r
       omega
-  have h_line (r : RS) (j : ι) (hj : j ∉ E r) : u j + r.1 * v j = cBase j + r.1 * w j := by
+  have h_line (r : RS) (j : ι) (hj : j ∉ E r) : u j + r.val * v j = cBase j + r.val * w j := by
     rw [hE_agree' r j hj, h_codeword_eq r]
     rfl
   -- The global disagreement set where `u` or `v` fail to match `cBase`/`w`.

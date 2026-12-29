@@ -133,7 +133,7 @@ theorem IsWeaklyPartitionConnected.exists_isGenericZeroPattern [DecidableEq ι]
       IsGenericZeroPattern (Fintype.card ι - k) fun ℓ ↦ {i | f ℓ ∉ H i} := by
   by_cases hk : k ≤ Fintype.card ι
   swap
-  · exact ⟨fun ℓ ↦ absurd ℓ.2 (by omega), fun I hI ↦ absurd hI.choose.2 (by omega)⟩
+  · exact ⟨fun ℓ ↦ absurd ℓ.isLt (by omega), fun I hI ↦ absurd hI.choose.isLt (by omega)⟩
   obtain ⟨δ, hsum, hδ⟩ := h.exists_sum_add_eq_card hH hk
   obtain ⟨f, hf⟩ := exists_card_filter_mem_eq_sum δ (m := Fintype.card ι - k) (by omega)
   refine ⟨f, fun I hI ↦ ?_⟩

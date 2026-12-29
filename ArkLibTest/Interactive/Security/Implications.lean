@@ -378,7 +378,8 @@ example (init : ProbComp Nat) (Q : ℕ) :
 The state function of `challengeVerdict_rbrKnowledgeSoundness` with uncharged stages, and a
 decoder that charges one instruction, instantiate
 `Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform`: one extractor has
-error `0` at every query budget, and every path of its program costs one instruction.
+error `0` at every query budget, and every path of its program costs one instruction. Evaluating
+the per-kind counts at the one kind maps the form to `ℕ`.
 -/
 
 /-- The state function of `challengeVerdict_rbrKnowledgeSoundness`, with uncharged stages. -/
@@ -432,7 +433,7 @@ private def tickDecodeBudgeted : BudgetedProgram (fun w : Unit => some w) (Unit 
 /-- The extractor of `challengeVerdictState` is measured SR knowledge sound for
 `challengeVerdict` with error `0` at every query budget, and every completed path of its program
 costs at most one instruction: the decoder's. -/
-example (init : ProbComp Nat) :
+private theorem challengeVerdict_srKnowledgeSoundnessWithResources (init : ProbComp Nat) :
     challengeVerdict.srKnowledgeSoundnessWithResources (StatefulOracle.mk _ init tick)
       coinCounts unitRelation challengeOutput (Out := fun _ _ => Unit) SROutcome.verdict
       (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ())
@@ -456,6 +457,24 @@ example (init : ProbComp Nat) :
         rw [support_pure, Set.mem_singleton_iff] at hrun
         exact ⟨(), rfl, Option.some.inj (congrArg Prod.fst hrun)⟩) (fun _ => trivial)
       (fun _ => le_rfl) coin_card
+
+/-- The evaluation of the per-kind counts at the one kind maps the measured form to `ℕ`, the
+total number of instructions. With the same extractor, every completed path of the mapped program
+costs at most one instruction. -/
+example (init : ProbComp Nat) :
+    challengeVerdict.srKnowledgeSoundnessWithResources (StatefulOracle.mk _ init tick)
+      coinCounts unitRelation challengeOutput (Out := fun _ _ => Unit) SROutcome.verdict
+      (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ())
+      (challengeVerdictState.srExtractor fun _ _ w => some w) (fun _ => 0)
+      (fun stmt path view => (challengeVerdictState.srProgram (fun _ _ => tickDecodeBudgeted)
+        stmt path view).mapCost (Pi.evalAddMonoidHom (fun _ : Unit => ℕ) ()))
+      (fun _ _ => 1) :=
+  (challengeVerdict_srKnowledgeSoundnessWithResources init).mapCost _ fun _ _ h => h ()
+
+/-- info: 'Interactive.Verifier.srKnowledgeSoundnessWithResources.mapCost' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Verifier.srKnowledgeSoundnessWithResources.mapCost
 
 /-! ### A two-challenge protocol
 
@@ -508,9 +527,9 @@ def twoState : StateFunction plainRoles twoChallenges Bool
       twoOutput.language) where
   toFun {_} pathPrefix history stmt := match pathPrefix, history with
     | .root _, _ => stmt = true
-    | .down _ (.root _), history => (stmt || isZero history.1.1) = true
-    | .down _ (.down _ _), history => (stmt || isZero history.1.1 ||
-      isZero history.2.1.1) = true
+    | .down _ (.root _), history => (stmt || isZero history.1.val) = true
+    | .down _ (.down _ _), history => (stmt || isZero history.1.val ||
+      isZero history.2.1.val) = true
   emptyTranscript _ h := (Set.mem_language_iff _ _).mpr ⟨(), h⟩
   proverMove pathPrefix _ _ h := by
     cases pathPrefix with
@@ -683,7 +702,7 @@ abbrev ambient : OracleSpec Unit := Unit →ₒ Bool
 /-- The second challenge is the negation of the first, without changing the protocol spec. -/
 def draws : PrefixChallengePrograms plainRoles ambient protocolSpec
   | _, _, .root _, _, _ => ambient.query ()
-  | _, _, .down _ (.root _), _, history => pure (!history.1.1)
+  | _, _, .down _ (.root _), _, history => pure (!history.1.val)
   | _, _, .down _ (.down _ tail), _, _ => nomatch tail
 
 /-- A focal strategy that observes both challenges and returns a unit output. -/
@@ -713,7 +732,7 @@ def state : StateFunction plainRoles protocolSpec Bool {b | b = true}
   toFun {_} pathPrefix history stmt := match pathPrefix, history with
     | .root _, _ => stmt = true
     | .down _ (.root _), _ => stmt = true
-    | .down _ (.down _ _), history => (stmt || same history.1.1 history.2.1.1) = true
+    | .down _ (.down _ _), history => (stmt || same history.1.val history.2.1.val) = true
   emptyTranscript _ h := h
   proverMove pathPrefix _ _ h := by
     cases pathPrefix with
@@ -778,7 +797,7 @@ abbrev spec : OracleSpec Unit := Unit →ₒ Bool
 /-- The full-prefix draw sends the oracle bit as the challenge. -/
 def copyOracle : PrefixChallengePrograms oracleRoles spec protocolSpec
   | _, _, .root _, h, _ => nomatch h
-  | _, _, .down _ (.root _), _, history => pure history.1.1
+  | _, _, .down _ (.root _), _, history => pure history.1.val
   | _, _, .down _ (.down _ tail), _, _ => nomatch tail
 
 /-- The prover sends the oracle bit `b`, then observes the challenge. -/

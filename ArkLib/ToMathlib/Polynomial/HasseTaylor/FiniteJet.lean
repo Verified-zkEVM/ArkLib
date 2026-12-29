@@ -157,7 +157,7 @@ theorem hasseDeriv_mem_degreeLT_sub {d k : ℕ} {p : R[X]} (hp : p ∈ degreeLT 
 /-- The `k`-th Hasse derivative as a degree-lowering linear map on strict-degree submodules. -/
 def hasseDerivDegreeLT (d k : ℕ) : degreeLT R d →ₗ[R] degreeLT R (d - k) :=
   (hasseDeriv k).domRestrict (degreeLT R d) |>.codRestrict
-    (degreeLT R (d - k)) fun p ↦ hasseDeriv_mem_degreeLT_sub p.2
+    (degreeLT R (d - k)) fun p ↦ hasseDeriv_mem_degreeLT_sub p.property
 
 @[simp]
 theorem hasseDerivDegreeLT_apply_coe (d k : ℕ) (p : degreeLT R d) :

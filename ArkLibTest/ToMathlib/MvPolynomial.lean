@@ -704,8 +704,7 @@ example : #{x ∈ Fintype.piFinset fun _ : Fin 2 ↦ (univ : Finset (ZMod 3)) |
     refine le_of_eq_of_le ?_ (le_totalDegree (s := Finsupp.single 0 1) ?_)
     · simp
     · rw [mem_support_iff]
-      simp [coeff_X, coeff_one, Finsupp.single_eq_single_iff,
-        (Finsupp.single_ne_zero.mpr one_ne_zero).symm]
+      simp [coeff_X, coeff_one, Finsupp.single_eq_single_iff]
   rw [hcount, le_antisymm hle hge, card_univ, ZMod.card]
   rfl
 
@@ -727,7 +726,7 @@ example :
 example :
     (X (some 0) * X none : MvPolynomial (Option (Fin 1)) ℚ) ∈
       supportWeightLE (Finsupp.weight (fun i : Option (Fin 1) ↦ i.elim 0 (fun _ ↦ 1)))
-        (Finsupp.applyAddHom none) := by
+        (FunLike.evalAddMonoidHom (Option (Fin 1) →₀ ℕ) none) := by
   rw [X, X, monomial_mul_monomial, one_mul]
   exact monomial_mem_supportWeightLE _ _ _ _ (by simp)
 
@@ -735,17 +734,17 @@ example :
 
 /-- Substituting `X 0 ^ 2` for `X 0` gives the computed allowance `2`. -/
 example :
-    SupportWeightOffset (Finsupp.applyAddHom (0 : Fin 1))
+    SupportWeightOffset (FunLike.evalAddMonoidHom (Fin 1 →₀ ℕ) (0 : Fin 1))
       (0 : (Fin 1 →₀ ℕ) →+ ℕ) 2 (X 0 ^ 2 : MvPolynomial (Fin 1) ℚ) := by
   have h := supportWeightOffset_aeval
-    (Finsupp.applyAddHom (0 : Fin 1)) (0 : (Fin 1 →₀ ℕ) →+ ℕ)
+    (FunLike.evalAddMonoidHom (Fin 1 →₀ ℕ) (0 : Fin 1)) (0 : (Fin 1 →₀ ℕ) →+ ℕ)
     (fun _ : Fin 1 ↦ 2) (fun _ : Fin 1 ↦ (X 0 ^ 2 : MvPolynomial (Fin 1) ℚ))
     (by
       intro i
       fin_cases i
       simpa only [X_pow_eq_monomial] using
         SupportWeightOffset.monomial (Finsupp.single (0 : Fin 1) 2) (1 : ℚ)
-          (by simp [Finsupp.applyAddHom]))
+          (by simp))
     (X 0 : MvPolynomial (Fin 1) ℚ)
   have hdeg : weightedTotalDegree (fun _ : Fin 1 ↦ 2) (X 0 : MvPolynomial (Fin 1) ℚ) = 2 := by
     simp [weightedTotalDegree, support_X, Finsupp.weight_single]
@@ -753,11 +752,13 @@ example :
 
 /-- `X 0 ^ 3 * X 1` has allowance `2`, and no smaller allowance. -/
 example :
-    SupportWeightOffset (Finsupp.applyAddHom 0) (Finsupp.applyAddHom 1) 2
+    SupportWeightOffset (FunLike.evalAddMonoidHom (ℕ →₀ ℕ) 0)
+      (FunLike.evalAddMonoidHom (ℕ →₀ ℕ) 1) 2
         (monomial (Finsupp.single 0 3 + Finsupp.single 1 1) (1 : ℚ)) ∧
-      ¬ SupportWeightOffset (Finsupp.applyAddHom 0) (Finsupp.applyAddHom 1) 1
+      ¬ SupportWeightOffset (FunLike.evalAddMonoidHom (ℕ →₀ ℕ) 0)
+        (FunLike.evalAddMonoidHom (ℕ →₀ ℕ) 1) 1
         (monomial (Finsupp.single 0 3 + Finsupp.single 1 1) (1 : ℚ)) := by
-  refine ⟨SupportWeightOffset.monomial _ _ (by simp [Finsupp.applyAddHom]), fun h ↦ ?_⟩
+  refine ⟨SupportWeightOffset.monomial _ _ (by simp), fun h ↦ ?_⟩
   have := h (Finsupp.single 0 3 + Finsupp.single 1 1) (by simp)
   simp at this
 

@@ -309,11 +309,11 @@ def firstState : KnowledgeStateFunction oracleRoles firstProtocolSpec Stmt (fun 
     Nat) (fun _ _ => False) validMid where
   Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Nat
-    | .down _ _, history => Fin (payload history.1.1 + 1)
+    | .down _ _, history => Fin (payload history.1.val + 1)
   toFun _ {_} pathPrefix history _ := match pathPrefix, history with
     | .root _, _ => False
     | .down _ (.root _), _ => False
-    | .down _ (.down _ _), history => bit history.2.1.1 = true
+    | .down _ (.down _ _), history => bit history.2.1.val = true
   extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ _ w := by
     cases pathPrefix with
@@ -786,7 +786,7 @@ def challengeCertificate : KnowledgeStateFunction plainRoles challengeProtocolSp
       {t | t = bitClaim tr.1}) where
   Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Unit
-    | .down _ _, history => Fin (bitClaim history.1.1 + 1)
+    | .down _ _, history => Fin (bitClaim history.1.val + 1)
   toFun _ {_} _ _ _ := True
   extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ _ _ := by

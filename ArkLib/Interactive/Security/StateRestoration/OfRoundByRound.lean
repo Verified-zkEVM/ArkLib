@@ -91,9 +91,9 @@ omit [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
 private theorem validAcceptance_of_verdict {stmt : StmtIn} {path : Path protocol}
     (view : TranscriptAt plainRoles protocol path)
     {t : StmtOut} {outputLanguage : Set StmtOut}
-    (h : V.validAcceptance world.impl stmt view.1
+    (h : V.validAcceptance world.impl stmt view.val
       {out | out = t})
-    (ht : t ∈ outputLanguage) : V.validAcceptance world.impl stmt view.1 outputLanguage := by
+    (ht : t ∈ outputLanguage) : V.validAcceptance world.impl stmt view.val outputLanguage := by
   obtain ⟨tr, rfl⟩ := view
   obtain ⟨st, t', final, hv, rfl⟩ := (V.validAcceptance_iff_support ..).mp h
   exact (V.validAcceptance_iff_support ..).mpr ⟨st, _, final, hv, ht⟩
@@ -129,14 +129,13 @@ theorem Verifier.srSoundness_of_rbrSoundness [Nonempty world.State]
   rw [← StatefulOracle.experiment_map] at hprob
   exact hprob
 
-omit [DecidableEq (ChallengeNode plainRoles protocol)] [∀ q, SampleableType (challengeSpec
-    plainRoles protocol
-    q)] in
-/-- If each node error is at most `e` and at most `k` challenge nodes lie on each path,
-the state-restoration tree bound is at most `(Q + k) * e`. -/
-theorem srError_le_uniform (hε : ∀ c, ε c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
-    bound ≤ (Q + k : ℕ) * e := by
+/-- For any assignment of roles, if each node error is at most `e` and at most `k` challenge
+nodes lie on each path, the state-restoration tree bound is at most `(Q + k) * e`. -/
+theorem srError_le_uniform.{uA} {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
+    {protocol : FreeM P Unit} {ε : ChallengeNode roles protocol → ℝ≥0∞}
+    (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn roles protocol path).card ≤ k) :
+    Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c ≤
+      (Q + k : ℕ) * e := by
   rw [Nat.cast_add, add_mul]
   exact add_le_add (mul_le_mul_right (iSup_le hε) _) (by
     simpa only [nsmul_eq_mul] using iSup_sum_challengeNodesOn_le_nsmul hε hcount)
@@ -171,8 +170,8 @@ def KnowledgeStateFunction.srExtractor
     (F : KnowledgeStateFunction plainRoles protocol StmtIn W (fun _ => WitIn) relIn validOutput)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr)) :
     SRExtractor ambient StmtIn protocol WitIn WitOut where
-  extract stmt _ view out _ _ := OptionT.mk (pure ((decode stmt view.1
-    (cast (congrArg (WitOut stmt) view.2.symm) out)).bind (F.extractAlong stmt view.1)))
+  extract stmt _ view out _ _ := OptionT.mk (pure ((decode stmt view.val
+    (cast (congrArg (WitOut stmt) view.property.symm) out)).bind (F.extractAlong stmt view.val)))
 
 /-- An extractor that agrees with the optional backwards extraction on valid acceptances
 achieves the state-restoration bound. -/
@@ -186,8 +185,8 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
     (answer : (obs : RunOutcome) → WitOut obs.stmt obs.path → Option WitIn)
     (hrun : ∀ obs out, (E.extract obs.stmt obs.path obs.view out obs.adversaryLog
       obs.verifierLog).run = pure (answer obs out))
-    (agree : ∀ (obs : RunOutcome) out (w : W obs.stmt obs.view.1), let tr := obs.view.1
-      decode obs.stmt tr (cast (congrArg (WitOut obs.stmt) obs.view.2.symm) out) = some w →
+    (agree : ∀ (obs : RunOutcome) out (w : W obs.stmt obs.view.val), let tr := obs.view.val
+      decode obs.stmt tr (cast (congrArg (WitOut obs.stmt) obs.view.property.symm) out) = some w →
       V.validAcceptance world.impl obs.stmt tr {t | relOut obs.stmt tr t w} →
       answer obs out = F.extractAlong obs.stmt tr w)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
@@ -259,9 +258,9 @@ theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
       witness readWitness (F.srExtractor decode) Q
       (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
   refine srKnowledgeSoundnessWith_of_agreement F bounded decode hrel (F.srExtractor decode)
-    (fun obs out => (decode obs.stmt obs.view.1
-      (cast (congrArg (WitOut obs.stmt) obs.view.2.symm) out)).bind
-        (F.extractAlong obs.stmt obs.view.1)) (fun _ _ => rfl) ?_ hcounts
+    (fun obs out => (decode obs.stmt obs.view.val
+      (cast (congrArg (WitOut obs.stmt) obs.view.property.symm) out)).bind
+        (F.extractAlong obs.stmt obs.view.val)) (fun _ _ => rfl) ?_ hcounts
   intro obs out w
   dsimp only
   intro hd _
