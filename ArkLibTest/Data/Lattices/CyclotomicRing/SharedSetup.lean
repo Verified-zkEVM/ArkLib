@@ -4,7 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Nico Arqueros
 -/
 import ArkLib.Data.Lattices.CyclotomicRing.SharedSetup
-import ArkLib.Data.Lattices.CyclotomicRing.SetupView
 import Mathlib.Algebra.Field.ZMod
 import VCVio.OracleComp.RunIO
 
@@ -69,14 +68,17 @@ private abbrev F := ZMod 5
 private abbrev Setup := Fin 4 → F
 private abbrev Cell := Rq (powTwoCyclotomic (R := F) 1)
 
-local instance : SampleableType Cell := SampleableType.ofEquiv (Rq.powTwoCoeffEquiv 1).symm
+local instance : SampleableType Cell := Prefix.instSampleableTypeRq 1
 
 private def cols (i : Bool) : ℕ := if i then 2 else 1
 private abbrev one (_ : Bool) : ℕ := 1
 private abbrev Tail (i : Bool) := Fin (4 - one i * cols i * 2 ^ one i) → F
 
+private theorem fit (i : Bool) : one i * cols i * 2 ^ one i ≤ 4 := by
+  cases i <;> decide
+
 private def view (i : Bool) : Setup ≃ PolyMatrix Cell (one i) (cols i) × Tail i :=
-  SetupView.split (one i) (one i) (cols i) (by cases i <;> decide)
+  Prefix.view one one cols fit i
 
 private def unitVector : (i : Bool) → PolyVec Cell (cols i)
   | false => ![1]
@@ -103,7 +105,8 @@ example :
     ∑ i, ModuleSIS.advantage _ (one i) (cols i) (short i)
       (solver (α := one) view finder i) =
     ((Finset.univ.filter fun s => (chosen s).isSome).card : ℝ≥0∞) / 625 := by
-  rw [← advantage_eq_sum (α := one) view short finder]
+  refine (Prefix.advantage_eq_sum one one cols fit short finder).symm.trans ?_
+  change advantage (α := one) view short finder = _
   simp only [advantage, experiment, finder, prEvent_norm]
   rw [SampleableType.prEvent_uniformSample]
   simp only [Setup, F, Fintype.card_pi, ZMod.card, Finset.prod_const, Finset.card_univ,
@@ -131,7 +134,7 @@ example : advantage (α := one) view short (fun s ↦ Prod.snd <$> timed s) ≤ 
     rw [wp_uniformFin]
     simp
   refine (advantage_le_div_add_sum (α := one) view short timed 1 (by decide) _ hT).trans ?_
-  rw [← advantage_eq_sum]
+  apply add_le_of_nonpos_right
   have hzero : advantage (α := one) view short (timeout timed 1) = 0 := by
     unfold advantage experiment timeout timed
     simp only [bind_assoc, pure_bind]
@@ -140,6 +143,6 @@ example : advantage (α := one) view short (fun s ↦ Prod.snd <$> timed s) ≤ 
     apply prEvent_bind_eq_of_forall_eq _ (by simp)
     intro i
     by_cases h : i = 0 <;> simp [h, successTag]
-  simp [hzero]
+  exact ((Prefix.advantage_eq_sum one one cols fit short (timeout timed 1)).symm.trans hzero).le
 
 end ArkLibTest.PrefixGame

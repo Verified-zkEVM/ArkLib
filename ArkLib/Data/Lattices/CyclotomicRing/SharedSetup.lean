@@ -5,6 +5,7 @@ Authors: Nico Arqueros
 -/
 module
 
+public import ArkLib.Data.Lattices.CyclotomicRing.SetupView
 public import ArkLib.Data.Lattices.ModuleSIS
 public import VCVio.EvalDist.ProbabilityBounds
 public import VCVio.ProgramLogic.NotationCore
@@ -20,6 +21,8 @@ reported time use noncomputable measure evaluation.
 For arbitrary such splits, we prove the probability bounds of [DBKVBGLZT26],
 Lemma 10.20(i)–(ii), equations (168) and (169). The timeout filters completed runs by
 their reported time. It neither interrupts execution nor bounds the solver's running time.
+
+The `Prefix` namespace specializes the reduction to Akita's prefix layout in equation (35).
 
 ## References
 
@@ -170,3 +173,52 @@ theorem advantage_le_div_add_sum (t : ℕ) (ht : 0 < t) (T : ℝ≥0∞)
   exact lt_of_not_ge fun h ↦ hloss (by simpa [h] using hwin)
 
 end ArkLib.Lattices.SharedSetup
+
+namespace ArkLib.Lattices.SharedSetup.Prefix
+
+open CyclotomicModulus
+
+variable {ι R : Type} [Field R] [DecidableEq R] {N : ℕ}
+variable (α rows cols : ι → ℕ) (fit : ∀ i, rows i * cols i * 2 ^ α i ≤ N)
+
+/-- Akita's prefix layout splits the same setup into a matrix and its unused suffix for each
+tag. The prefixes may overlap. -/
+abbrev view (i : ι) := SetupView.split (R := R) (α i) (rows i) (cols i) (fit i)
+
+variable [SampleableType R]
+
+/-- Sample a matrix entry by drawing its coefficients uniformly and independently. -/
+scoped instance instSampleableTypeRq (a : ℕ) :
+    SampleableType (Rq (powTwoCyclotomic (R := R) a)) :=
+  SampleableType.ofEquiv (Rq.powTwoCoeffEquiv a).symm
+
+variable [DecidableEq ι]
+variable (isShort : ∀ i, ModuleSIS.Solution (powTwoCyclotomic (R := R) (α i)) (cols i) → Bool)
+variable (finder : (Fin N → R) → ProbComp (Output R α cols))
+
+/-- In the prefix layout, the solver for tag `i` wins with exactly the probability that the
+finder wins with that tag. -/
+theorem prEvent_eq_moduleSIS_advantage (i : ι) :
+    Pr{let tag ← experiment (view α rows cols fit) isShort finder}[tag = some i] =
+      ModuleSIS.advantage _ (rows i) (cols i) (isShort i)
+        (solver (view α rows cols fit) finder i) :=
+  SharedSetup.prEvent_eq_moduleSIS_advantage (view α rows cols fit) isShort finder i
+
+variable [Fintype ι]
+
+/-- In the prefix layout, the finder's advantage is the sum of the solver advantages. -/
+theorem advantage_eq_sum :
+    advantage (view α rows cols fit) isShort finder =
+      ∑ i, ModuleSIS.advantage _ (rows i) (cols i) (isShort i)
+        (solver (view α rows cols fit) finder i) :=
+  SharedSetup.advantage_eq_sum (view α rows cols fit) isShort finder
+
+/-- In the prefix layout, the finder's advantage is at most the sum of the bounds on the
+individual solver advantages. -/
+theorem advantage_le_sum (bound : ι → ℝ≥0∞)
+    (h : ∀ i, ModuleSIS.advantage _ (rows i) (cols i) (isShort i)
+      (solver (view α rows cols fit) finder i) ≤ bound i) :
+    advantage (view α rows cols fit) isShort finder ≤ ∑ i, bound i :=
+  SharedSetup.advantage_le_sum (view α rows cols fit) isShort finder bound h
+
+end ArkLib.Lattices.SharedSetup.Prefix
