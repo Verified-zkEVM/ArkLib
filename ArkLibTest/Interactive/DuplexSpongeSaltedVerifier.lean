@@ -96,8 +96,7 @@ run_cmd do
 
 /-! ## Sum-check
 
-Two rounds of Sum-check of degree one over `ZMod 17`, with the sum `0 + 1` of a summand over the
-domain `![0, 1]`. -/
+Two rounds of Sum-check of degree one over `ZMod 17`, with the sum over `{0,1}²`. -/
 
 section Sumcheck
 

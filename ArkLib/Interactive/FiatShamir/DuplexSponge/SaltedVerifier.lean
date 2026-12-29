@@ -23,7 +23,8 @@ and `(Q + k) * e` when every node error is at most `e` and every path has at mos
 challenges. The bound assumes that every keyed prover query counts toward the budget `Q`,
 including a query whose key is already in the cache. The premise is round-by-round soundness of
 `V`. State-restoration soundness of `V` alone is a weaker premise here: the prover can choose a
-new salt at any query, and each salt starts a new game of `V`.
+new salt at any query. Distinct salts select disjoint sets of challenge keys. The game keeps
+the same world, cache and query budget across salts.
 
 ## Main statements
 
@@ -50,7 +51,8 @@ variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec
   {StmtOut : Type}
 
 /-- The challenge node of the salted protocol that follows the salt `salt`. -/
-def saltedNode {δ : Nat} (salt : Vector U δ) (node : ChallengeNode plainRoles protocol) :
+def saltedNode {δ : Nat} {protocol : ProtocolSpec} (salt : Vector U δ)
+    (node : ChallengeNode plainRoles protocol) :
     ChallengeNode plainRoles (saltedProtocol U δ protocol) :=
   ChallengeNode.child (roles := plainRoles) (a := .message (Vector U δ))
     (next := fun _ => protocol)
@@ -67,7 +69,7 @@ theorem dropMessage_saltedNode {δ : Nat} (salt : Vector U δ)
   rfl
 
 /-- Equal salted nodes have the same salt and the same source node. -/
-theorem saltedNode_inj {δ : Nat} {salt salt' : Vector U δ}
+theorem saltedNode_inj {δ : Nat} {protocol : ProtocolSpec} {salt salt' : Vector U δ}
     {node node' : ChallengeNode plainRoles protocol} :
     saltedNode salt node = saltedNode salt' node' ↔ salt = salt' ∧ node = node' := by
   constructor

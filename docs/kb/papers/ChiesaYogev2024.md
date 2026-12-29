@@ -84,10 +84,12 @@ source definitions, implemented results, proposed bridges and unanswered design 
   round-`j` salt `σⱼ` by `(rtⱼ, σⱼ)`, where `rtⱼ` is the round-`j` Merkle root. In Lean this is
   the game of `V.toPlain.ignoreSalt S'` with `S' c` the product of the root and salt types, so
   `Verifier.srSoundness_ignoreSalt` already bounds the target of that reduction.
-  [CO25](CO25.md) Definitions 3.12–3.14 take a salt size for every round. CO25 writes one salt of
-  size `δ` as the salt sizes `(δ, 0, …, 0)` (the remark before Theorem 3.18), and Construction 3.17
-  keys round `i` by `(x, τ, α₁, …, αᵢ)`. That is the key of `saltedProtocol U δ p`, whose salt
-  precedes the first message. `DuplexSponge.srSoundness_prependSaltVerifier_uniform` gives the
+  [CO25](CO25.md) Definitions 3.12–3.14 take a salt size for every round. In the remark before
+  Theorem 3.18, CO25 writes the salt sizes for one `δ`-bit salt as `(δ, 0, …, 0)`.
+  Construction 3.17 keys round `i` by `(x, τ, α₁, …, αᵢ)`. In `saltedProtocol U δ p`, the prover
+  sends `δ` symbols from `U` before the first message. The salt lengths match for `U = Bool`.
+  For a byte alphabet, `δ` symbols carry `8δ` bits.
+  `DuplexSponge.srSoundness_prependSaltVerifier_uniform` gives the
   `(t + k) · ε` form of Theorem 31.2.1 for this game. Theorem 3.18 of CO25 transfers the
   state-restoration bound to canonical Fiat–Shamir. The comparison of key formats is informal.
 - `Verifier.srSoundness` and `Verifier.srKnowledgeSoundness` state soundness and knowledge
