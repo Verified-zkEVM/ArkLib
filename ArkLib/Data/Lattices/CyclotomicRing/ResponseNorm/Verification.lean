@@ -78,7 +78,7 @@ accepts exactly the claims satisfying `ValidClaim`. -/
 theorem checkDirect_iff_validClaim {s : ZMod q}
     (hD : ∀ u a, (w u a).valMinAbs.natAbs ≤ B a)
     (hcoeff : ∀ i k, (recompose b (fun u a ↦ (w u a).valMinAbs) (i, k) : ZMod q) =
-      (z i).1.coeff k.val)
+      (z i).val.coeff k.val)
     (hschedule : directBound (Fintype.card (Fin cols × Fin Φ.φ.natDegree)) b B < q)
     (hsum : s = ∑ u, (∑ a : Fin d, (b : ZMod q) ^ a.val * w u a) ^ 2) :
     checkDirect s Eresp Smax = true ↔ ValidClaim b z w Eresp Smax := by
@@ -102,7 +102,7 @@ theorem checkExpanded_iff_validClaim [DecidableEq T]
     (segment : Fin cols × Fin Φ.φ.natDegree → T) {p : T → Fin d → Fin d → ZMod q}
     (hD : ∀ u a, (w u a).valMinAbs.natAbs ≤ B a)
     (hcoeff : ∀ i k, (recompose b (fun u a ↦ (w u a).valMinAbs) (i, k) : ZMod q) =
-      (z i).1.coeff k.val)
+      (z i).val.coeff k.val)
     (hshort : ∀ t a a', a ≤ a' →
       2 * ((Finset.univ.filter fun u ↦ segment u = t).card * B a * B a') < q)
     (hclaim : ∀ t a a', a ≤ a' →

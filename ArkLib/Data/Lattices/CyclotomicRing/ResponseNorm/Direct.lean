@@ -106,7 +106,7 @@ variable [Fact (Nat.Prime q)] [BEq (ZMod q)] [LawfulBEq (ZMod q)]
 account for every coefficient of every entry of the vector, including zero coefficients. -/
 theorem vecL2NormSq_le_energy (z : PolyVec (Rq Φ) cols)
     (digits : Fin cols × Fin Φ.φ.natDegree → Fin d → ℤ)
-    (hcoeff : ∀ i k, (recompose b digits (i, k) : ZMod q) = (z i).1.coeff k.val) :
+    (hcoeff : ∀ i k, (recompose b digits (i, k) : ZMod q) = (z i).val.coeff k.val) :
     (vecL2NormSq Φ z : ℤ) ≤ energy b digits := by
   rw [energy_eq_natCast, Int.ofNat_le, Fintype.sum_prod_type]
   refine Finset.sum_le_sum fun i _ => ?_
@@ -117,7 +117,7 @@ theorem vecL2NormSq_le_energy (z : PolyVec (Rq Φ) cols)
 /-- A decoded energy claim bounds the centered norm once integer reconstruction succeeds. -/
 theorem vecL2NormSq_le_of_energy_eq (z : PolyVec (Rq Φ) cols)
     (digits : Fin cols × Fin Φ.φ.natDegree → Fin d → ℤ)
-    (hcoeff : ∀ i k, (recompose b digits (i, k) : ZMod q) = (z i).1.coeff k.val)
+    (hcoeff : ∀ i k, (recompose b digits (i, k) : ZMod q) = (z i).val.coeff k.val)
     (heq : energy b digits = (Eresp : ℤ)) :
     vecL2NormSq Φ z ≤ Eresp :=
   Int.ofNat_le.mp ((vecL2NormSq_le_energy z digits hcoeff).trans_eq heq)
