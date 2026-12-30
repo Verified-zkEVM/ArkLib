@@ -338,6 +338,16 @@ def UniqueCandidateRel (C : EvaluableCode F c ι) (k A : ℕ)
   {q | q ∈ CandidateRel C k A word claims ∧
     ∀ m', (q.1, m') ∈ CandidateRel C k A word claims → m' = q.2}
 
+@[simp]
+theorem mem_UniqueCandidateRel_iff (C : EvaluableCode F c ι) (k A : ℕ)
+    (word : S × B.Data → ι → Fin (2 ^ k) → F)
+    (claims : S × B.Data → List (LinearClaim F (k + c)))
+    (x : S × B.Data) (m : Fin (2 ^ (k + c)) → F) :
+    (x, m) ∈ UniqueCandidateRel C k A word claims ↔
+      (x, m) ∈ CandidateRel C k A word claims ∧
+        ∀ m', (x, m') ∈ CandidateRel C k A word claims → m' = m :=
+  Iff.rfl
+
 /-- A unique candidate is a candidate. -/
 theorem UniqueCandidateRel.candidateRel {C : EvaluableCode F c ι} {k A : ℕ}
     {word : S × B.Data → ι → Fin (2 ^ k) → F}

@@ -135,6 +135,13 @@ def oodInRel (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop) :
     Set ((List (LinearClaim F (k + c)) × B.Data) × (Fin (2 ^ (k + c)) → F)) :=
   {q | keep q.1.2 q.2 ∧ AllHold q.1.1 q.2}
 
+omit [Fintype F] [DecidableEq F] in
+@[simp]
+theorem mem_oodInRel_iff (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop)
+    (x : List (LinearClaim F (k + c)) × B.Data) (m : Fin (2 ^ (k + c)) → F) :
+    (x, m) ∈ oodInRel keep ↔ keep x.2 m ∧ AllHold x.1 m :=
+  Iff.rfl
+
 /-- The set of output pairs for a sampling stage. Either the message is a candidate
 for the word that satisfies the pending claims and `keep`, or two distinct candidates satisfy
 the pending claims (`MultiCandidate`). In the second case a challenge collision is a bad event. -/
@@ -143,6 +150,15 @@ def oodOutRel (C : EvaluableCode F c ι) (k A : ℕ) (word : B.Data → ι → F
     Set ((List (LinearClaim F (k + c)) × B.Data) × (Fin (2 ^ (k + c)) → F)) :=
   {q | (q ∈ CandidateRel C k A (fun y => word y.2) (fun y => y.1) ∧ keep q.1.2 q.2) ∨
     MultiCandidate C k A (fun y => word y.2) (fun y => y.1) q.1}
+
+@[simp]
+theorem mem_oodOutRel_iff (C : EvaluableCode F c ι) (k A : ℕ)
+    (word : B.Data → ι → Fin (2 ^ k) → F) (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop)
+    (x : List (LinearClaim F (k + c)) × B.Data) (m : Fin (2 ^ (k + c)) → F) :
+    (x, m) ∈ oodOutRel C k A word keep ↔
+      ((x, m) ∈ CandidateRel C k A (fun y => word y.2) (fun y => y.1) ∧ keep x.2 m) ∨
+        MultiCandidate C k A (fun y => word y.2) (fun y => y.1) x :=
+  Iff.rfl
 
 /-- **A collision at `z`.** Two distinct members of the list `L` agree on all weights that the
 challenge `z` selects. -/
@@ -302,7 +318,8 @@ def oodStepUniqueKnowledgeStateFunction (hidx : CoversIdx idx) :
   (oodStepKnowledgeStateFunction P idx C A word (fun o m => m ∈ candidates C k A (word o))
     hidx).restrictOutput
     fun _ _ _ ⟨out, hdecision, hout⟩ =>
-      ⟨out, hdecision, Or.inl ⟨hout.1, hout.1.1⟩⟩
+      let hc := UniqueCandidateRel.candidateRel hout
+      ⟨out, hdecision, Or.inl ⟨hc, hc.1⟩⟩
 
 /-- **The extractor of `oodStep` for a unique candidate is the identity**: along every transcript
 it returns the output witness. -/
@@ -479,7 +496,8 @@ def oodBlockUniqueKnowledgeStateFunction (hidx : CoversIdx idx) :
   (oodBlockKnowledgeStateFunction P s idx C A word (fun o m => m ∈ candidates C k A (word o))
     hidx).restrictOutput
     fun _ _ _ ⟨out, hdecision, hout⟩ =>
-      ⟨out, hdecision, Or.inl ⟨hout.1, hout.1.1⟩⟩
+      let hc := UniqueCandidateRel.candidateRel hout
+      ⟨out, hdecision, Or.inl ⟨hc, hc.1⟩⟩
 
 /-- **The extractor of `oodBlock` for a unique candidate is the identity**: along every transcript
 it returns the output witness. -/
@@ -579,6 +597,14 @@ and `oodOutRel` after the first step. -/
 def oodSeqRel (i : ℕ) :
     Set ((List (LinearClaim F (k + c)) × B.Data) × (Fin (2 ^ (k + c)) → F)) :=
   if i = 0 then oodInRel keep else oodOutRel C k A word keep
+
+@[simp]
+theorem mem_oodSeqRel_iff (i : ℕ) (x : List (LinearClaim F (k + c)) × B.Data)
+    (m : Fin (2 ^ (k + c)) → F) :
+    (x, m) ∈ oodSeqRel C A word keep i ↔
+      if i = 0 then (x, m) ∈ oodInRel keep else (x, m) ∈ oodOutRel C k A word keep := by
+  unfold oodSeqRel
+  split <;> rfl
 
 /-- At boundary `0` the relation is `oodInRel`. -/
 theorem oodSeqRel_of_eq_zero {i : ℕ} (hi : i = 0) :
@@ -701,7 +727,8 @@ def oodSeqUniqueKnowledgeStateFunction (s : ℕ) (hidx : CoversIdx idx) :
     (oodSeqKnowledgeStateFunction P idx C A word (fun o m => m ∈ candidates C k A (word o))
       (s + 1) (Nat.succ_pos s) hidx).restrictOutput
       fun _ _ _ ⟨out, hdecision, hout⟩ =>
-        ⟨out, hdecision, Or.inl ⟨hout.1, hout.1.1⟩⟩
+        let hc := UniqueCandidateRel.candidateRel hout
+        ⟨out, hdecision, Or.inl ⟨hc, hc.1⟩⟩
 
 /-- **The extractor of `oodSeq` for a unique candidate is the identity**: along every transcript it
 returns the output witness, for every number of steps `s`. -/

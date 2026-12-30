@@ -323,11 +323,28 @@ def workingRel :
       (fun y => L.R.foldList (L.E.dom y) q.1.1.history (q.1.2 y)) q.2 ∧
     RowsSupportLT 0 (L.support L.padding 0) (castMsg (Nat.zero_add L.p).symm q.2)}
 
+omit [Fintype F] [DecidableEq ι] [Fintype ι'] in
+@[simp]
+theorem mem_workingRel_iff (x : FoldStmt L.R L.p × (wordSlot F ι k).bundle.Data)
+    (m : Fin (2 ^ L.p) → F) :
+    (x, m) ∈ workingRel L P ↔
+      x.1.claim.Holds m ∧ CloseTo L.E.toEvaluableCode (P.thr 0)
+        (fun y => L.R.foldList (L.E.dom y) x.1.history (x.2 y)) m ∧
+        RowsSupportLT 0 (L.support L.padding 0) (castMsg (Nat.zero_add L.p).symm m) :=
+  Iff.rfl
+
 /-- The set of pairs that keep the folded statement and oracle data and restore the
 implicit zeros after the transmitted prefix before testing the working claim. -/
 def bufferRel :
     Set ((FoldStmt L.R L.p × (wordSlot F ι k).bundle.Data) × (Fin (2 ^ (k' + c') + ℓ) → F)) :=
   (fun q => (q.1, extendZero q.2)) ⁻¹' workingRel L P
+
+omit [Fintype F] [DecidableEq ι] [Fintype ι'] in
+@[simp]
+theorem mem_bufferRel_iff (x : FoldStmt L.R L.p × (wordSlot F ι k).bundle.Data)
+    (m : Fin (2 ^ (k' + c') + ℓ) → F) :
+    (x, m) ∈ bufferRel L P ↔ (x, extendZero m) ∈ workingRel L P :=
+  Iff.rfl
 
 private def afterSplit (hs : ∃ e, OverflowSecurity L P e)
     (r : FoldStmt L.R L.p × (Fin ℓ → F)) :=
@@ -426,6 +443,14 @@ theorem overflowSuffixKnowledgeStateFunction_boundedAt (e : StageErrors)
 private def padInput (Ain : ℕ) :
     Set ((LinearClaim F (k + L.p) × (wordSlot F ι k).bundle.Data) × (Fin (2 ^ (k + L.p)) → F)) :=
   {q | q ∈ wordRel L.E.toEvaluableCode k Ain ∧ RowsSupportLT k (L.support L.padding k) q.2}
+
+omit [DecidableEq ι] [Fintype ι'] in
+@[simp]
+private theorem mem_padInput_iff (Ain : ℕ)
+    (x : LinearClaim F (k + L.p) × (wordSlot F ι k).bundle.Data) (m : Fin (2 ^ (k + L.p)) → F) :
+    (x, m) ∈ padInput L Ain ↔
+      (x, m) ∈ wordRel L.E.toEvaluableCode k Ain ∧ RowsSupportLT k (L.support L.padding k) m :=
+  Iff.rfl
 
 private def padIdentity (A : ℕ) :=
   badEventsKnowledgeStateFunction (overflowPad L)

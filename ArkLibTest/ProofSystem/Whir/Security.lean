@@ -779,6 +779,12 @@ example :
   commit_rbrKnowledgeSoundness («X» := Bool) (W := Bool) (B := OracleBundle.empty)
     E1.toEvaluableCode 0 boolCommitRel
 
+/-- The new word imposes no restriction on the Boolean statement or witness. -/
+example (b : Bool) (o : Fin 6 → Fin (2 ^ 0) → F17) (w : Bool) :
+    ((b, ((), o)), w) ∈
+      commitOutRel (B := OracleBundle.empty) (F := F17) (ι' := Fin 6) 0 boolCommitRel ↔ w = b :=
+  Iff.rfl
+
 /-- The extractor returns `true` even when the prover commits to the zero word. -/
 example :
     (commitKnowledgeStateFunction («X» := Bool) (W := Bool) (B := OracleBundle.empty)
