@@ -73,16 +73,15 @@ most `(Q + k) · e` (`srError_le_uniform`).
 
 Round-by-round knowledge soundness, for the same world implementation and challenge sampler,
 gives the same bound for knowledge soundness
-(`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`) under one more premise. Three maps act
-on the prover's output. The optional payload reader `witness` reads a decoded witness from the
-prover's payload. `readWitness` converts a decoded witness into the extractor's witness type
-`WitOut`. The terminal decoder `decode` turns a value of `WitOut` into an optional terminal
-witness of the knowledge state function. The compatibility premise `hrel` asks: for every
-statement, transcript, output `t` that the verifier accepts from some world state, and external
-witness `w` with `(t, w)` in the output relation, `decode` succeeds on `readWitness` of `w` and
-gives a witness that satisfies the terminal relation `relOut` with `t`. The premise covers every
-such `w`, not only the witnesses that the payload reader returns. The theorem's extractor decodes
-the converted witness and extracts backwards along the completed transcript. Extraction preserves
+(`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`) under one more premise. Two maps act
+on the prover's output. The optional payload reader `witness` reads a decoded witness of type
+`DecodedWit` from the prover's payload. The terminal decoder `decode` turns a decoded witness into
+an optional terminal witness of the knowledge state function. The compatibility premise `hrel`
+asks: for every statement, transcript, output `t` that the verifier accepts from some world state,
+and external witness `w` with `(t, w)` in the output relation, `decode` succeeds on `w` and gives
+a witness that satisfies the terminal relation `relOut` with `t`. The premise covers every such
+`w`, not only the witnesses that the payload reader returns. The theorem's extractor applies
+`decode` to the decoded witness and extracts backwards along the completed transcript. Extraction preserves
 the joint distribution of the input and the outcome. It fails when the extractor returns `none`
 or returns a witness whose pair with the input is not in the input relation.
 
@@ -233,25 +232,25 @@ def srGame (V : Verifier verifierSpec protocol StmtIn StmtOut) (adv : SRProver a
     ((V.liftWorld embedding).verify stmt view.val).run.withQueryLog
   return ⟨stmt, path, view, out, verdict, queries.publicQueries, verifyLog⟩
 
-/-- A straight-line extractor takes the statement, selected path, completed transcript, converted
-output witness (the result of `readWitness`) and both public query logs. It may draw private
-coins and query the world and keyed challenge cache before returning an optional input witness.
-The interface places no bound on time or queries. -/
+/-- A straight-line extractor takes the statement, selected path, completed transcript, decoded
+output witness of type `DecodedWit` and both public query logs. It may draw private coins and
+query the world and keyed challenge cache before returning an optional input witness. The
+interface places no bound on time or queries. -/
 structure SRExtractor {ι : Type} (ambient' : OracleSpec ι) (StmtIn : Type) (protocol : ProtocolSpec)
-    (WitIn : Type) (WitOut : StmtIn → Path protocol → Type) where
+    (WitIn DecodedWit : Type) where
   /-- Extract an optional input witness from the completed run. -/
   extract : (stmt : StmtIn) → (path : Path protocol) → TranscriptAt plainRoles protocol path →
-    WitOut stmt path → QueryLog (ambient' + keyedChallengeSpec StmtIn protocol) →
+    DecodedWit → QueryLog (ambient' + keyedChallengeSpec StmtIn protocol) →
     QueryLog ambient' →
     OptionT (OracleComp (unifSpec + (ambient' + keyedChallengeSpec StmtIn protocol))) WitIn
 
-variable {WitIn : Type} {WitOut : StmtIn → Path protocol → Type}
+variable {WitIn DecodedWit : Type}
 
 /-- Build a query-free extractor from a pure function of the input statement, selected path
 and prover's public query log. The function returns an optional input witness. -/
 def SRExtractor.ofDeterministic
     (f : (stmt : StmtIn) → Path protocol → QueryLog (ambient + keyedChallengeSpec StmtIn protocol) →
-      Option WitIn) : SRExtractor ambient StmtIn protocol WitIn WitOut where
+      Option WitIn) : SRExtractor ambient StmtIn protocol WitIn DecodedWit where
   extract stmt path _ _ trace _ := OptionT.mk (pure (f stmt path trace))
 
 /-- A deterministic extractor returns its answer without making any queries. -/
@@ -259,7 +258,7 @@ def SRExtractor.ofDeterministic
     (f : (stmt : StmtIn) → Path protocol → QueryLog (ambient + keyedChallengeSpec StmtIn protocol) →
       Option WitIn) (stmt : StmtIn) (path : Path protocol)
     (view : TranscriptAt plainRoles protocol path)
-    (out : WitOut stmt path) (trace : QueryLog (ambient + keyedChallengeSpec StmtIn protocol))
+    (out : DecodedWit) (trace : QueryLog (ambient + keyedChallengeSpec StmtIn protocol))
     (verifyLog : QueryLog ambient) :
     ((SRExtractor.ofDeterministic f).extract stmt path view out trace verifyLog).run =
       pure (f stmt path trace) := rfl
