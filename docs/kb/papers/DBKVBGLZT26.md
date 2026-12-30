@@ -9,9 +9,15 @@ source_metadata: ../sources/DBKVBGLZT26/metadata.yml
 status: seeded
 related_modules:
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/SetupView.lean
+  - ArkLib/Data/Lattices/CyclotomicRing/SharedSetup.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
+  - ArkLib/ProofSystem/VanishingCheck/DigitRange.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean
+  - ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean
+  - ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean
+  - ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean
   - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Direct.lean
   - ArkLib/Data/Lattices/CyclotomicRing/ResponseNorm/Expanded.lean
@@ -19,6 +25,8 @@ related_modules:
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean
   - ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean
   - ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean
+  - ArkLib/ProofSystem/RingSwitching/Lift/MixedDegree.lean
+  - ArkLib/ProofSystem/RingSwitching/Lift/PowerLadder.lean
 ---
 
 # DBKVBGLZT26
@@ -56,15 +64,60 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   below every prefix form a star of that block. `BlockCWSSStructure` gives every challenge round a
   layout, with the tree shape `BlockCWSSStructure.toShape`, the leaf count `treeSize` and the
   error sum `knowledgeError`.
+- **Lemma 7.3 and Theorem 7.4 (quotient-free checking).** The
+  [residue kernel](../../../ArkLib/ProofSystem/RingSwitching/Residue/Kernel.lean)
+  reduces each shifted multiplier before evaluation. Equation (118) accounts for
+  the wrap sign. The Lean proofs use dimensions `d = 2^α`. The kernel identity and
+  recurrence hold in any commutative ring with a ring homomorphism from the coefficient
+  field. With the quotient of the actual matrix product, the lifted defect
+  equals the reduced residual at every point, even for a false target. The
+  [soundness theorem](../../../ArkLib/ProofSystem/RingSwitching/Residue/Soundness.lean)
+  bounds the probability that all residuals vanish at a shared point. With a nonzero
+  residual and dimensions at most `D`, at most `D - 1` points pass. For nonempty `S`,
+  `uniform_error_le` bounds the passing fraction by `(D - 1) / |S|`. For empty `S`,
+  both sides are zero in Lean. The sampling theorem `pr_vanishes_le` requires a
+  sampleable set. For a uniform field point and `s` independent batching coordinates,
+  `pr_batch_eq_zero_le_of_mixed` gives `(D - 1 + s) / |F|` as in (122). Here `F` is
+  the challenge field. The caller supplies the reduced rows, a common coefficient
+  embedding and the slot map. Other slots may hold scalar residuals or padding.
+  The executable `batchValue` agrees with the equality weights in `BatchingRule.eqFold`.
+  Constructing the witness layout in (121) and proving the fused sum-check remain open.
+- **Lemma C.1 (residue kernel recurrence).**
+  [`kernelTable`](../../../ArkLib/ProofSystem/RingSwitching/Residue/Recurrence.lean)
+  evaluates the multiplier by Horner's method, then computes each successive weight
+  from the previous weight and one coefficient. For degree `d = 2^α` the scan produces
+  all `d` weights in order. Equations (262) and (263) require no division, so the
+  table also works at zero and at roots of the modulus. The proofs identify the
+  entries with the reduced shifts in Lemma 7.3. They do not count field operations.
 - **Lemma 10.13 (interpolation on a nested tree).** `MvPolynomial.NestedEvaluationTree` has an
   arity per level, and `Rewinding.VecTree.toNested` and `Rewinding.VecTree.eq_zero_of_vanishes`
   read the challenge tree of a VCVio rewinding finder as such a tree and give its zero test.
   `Layout.isTree_iff_vecTree` reads a tree of a layout as a structured `Rewinding.VecTree`.
+- **Lemma 7.1 (mixed-dimension ring switch).** The
+  [mixed-degree lift](../../../ArkLib/ProofSystem/RingSwitching/Lift/MixedDegree.lean)
+  uses a common coefficient ring and one embedding into the evaluation field. Each row has
+  its own presentation, degree and quotient. Honest quotients work at every point for true
+  rows. If a row of degree `d` is false, all rows can pass together at most `2d − 1` points,
+  provided each quotient is fixed before the challenge and has degree below its modulus.
+  The VCVio event bound is `(2D − 1)/|F|` for a common degree bound `D`. For a fixed
+  `LiftedWitness`, the same argument bounds the points passing `checkAt` for a false equation.
+  The [power ladder](../../../ArkLib/ProofSystem/RingSwitching/Lift/PowerLadder.lean) gives
+  the prefix formula in part (3) for widths that are powers of two. The caller still supplies
+  the commitment, shared witness addresses and batching protocol.
 
 ## Main ArkLib Touchpoints
 
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean)
   defines blocks and layouts, with the special layouts and their arities.
+- [`SetupView.split`](../../../ArkLib/Data/Lattices/CyclotomicRing/SetupView.lean) implements (35). Matrix
+  entries occupy a prefix in row-major order, with consecutive coefficients per entry.
+  Replacing a prefix with a fresh uniform matrix preserves the joint law of overlapping views.
+  [`SharedSetup.advantage_eq_sum`](../../../ArkLib/Data/Lattices/CyclotomicRing/SharedSetup.lean)
+  proves the probability claim of Lemma 10.20(i), equation (168), for any family of splits
+  into a matrix and a tail. One successful tag per run gives equality for the constructed
+  solvers. With expected reported cost at most `T`, discarding outputs above a positive
+  threshold `t` adds at most `T / t` once across all tags, as in (169). This bounds the
+  probability loss. A strict time limit, embedding cost and seed expansion remain open.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean)
   defines the structure with a layout per round, and maps the homogeneous structure of
   [`FMN24`](FMN24.md) into it with the same tree shape (`CWSSStructure.toBlock_toShape`). The
@@ -74,6 +127,17 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   (`Verifier.coordinateWiseSpecialSoundWith_toBlock_iff`).
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean)
   reads a tree of a layout as a structured `Rewinding.VecTree`.
+- [Digit range](../../../ArkLib/ProofSystem/VanishingCheck/DigitRange.lean) pairs the
+  roots of the balanced alphabet as in (79). Products are evaluated at Boolean
+  positions before interpolation. For (80), one invalid digit bounds the passing
+  probability by the number of variables divided by the field size. When (80) holds on
+  every path and the two branches at each node have distinct labels, interpolation
+  gives the pointwise range statement in Lemma 10.37(i). For a sum-check input whose
+  Boolean evaluations are the weighted residuals, membership in `Sumcheck.sumcheckLang`
+  is equivalent to the claimed value of the range sum.
+  Under the same hypotheses over a prime field, each selected centered
+  digit has absolute value at most half the alphabet size. The individual sum-check stages
+  and their extraction costs remain open.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean)
   relates a block to VCVio's block finder: a family of `1 + ∑ u, (k u - 1)` points is a star
   exactly when its image is a block star (`isBlockSpecialSoundFamily_iff_isBlockSpecialSound`),
