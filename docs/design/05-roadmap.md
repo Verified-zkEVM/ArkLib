@@ -250,8 +250,9 @@ does not give this equation, since the root map may return `none`, so a FRI proo
 that its oracle state function extracts on every transcript. With that equation and the
 output-validity premise, `Choreo.toPlain_srKnowledgeSoundnessWithResources`
 (`Choreo/MeasuredFiatShamir.lean`) gives the measured transfer. The cost proof can then run the
-original oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured stages. The world
-and sampler facts are already public (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
+original oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured stages.
+The world and sampler facts are already public
+(`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
 `Choreo.prEvent_challengeQueryImpl_toPlain`). Legacy tree/escape resource scoping is another
 priority; obtaining a tree and producing an escape remain separate from processing it.
 
