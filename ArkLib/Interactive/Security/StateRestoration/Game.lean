@@ -52,10 +52,11 @@ The game also accepts protocols with no salt messages.
   [ChiesaYogev2024, v1.2, Theorems 31.2.1 and 31.3.1] with `t = Q`. The bounds correspond, but
   no result here derives the cited theorems from them. The deterministic extractor of
   `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_of_factors` has the
-  prover-message form of [ChiesaYogev2024, v1.2, Construction 31.3.2]. It needs the premise
-  `factors`: whenever decoding succeeds and the verifier validly accepts with an output related to
-  the decoded witness, backward extraction equals a given function of the statement and the prover
-  messages. A path that carries salts in its prover messages exposes them to that function.
+  prover-message form of [ChiesaYogev2024, v1.2, Construction 31.3.2]. Its premise `factors`
+  requires backward extraction to equal a given function of the statement and prover messages
+  for every statement, transcript and witness `w` for which the verifier can accept some `t`
+  from some world state with `(t, w) ∈ outputRelation`. A path that carries salts in its prover
+  messages exposes them to that function.
 
 ## Main theorem
 
@@ -69,15 +70,11 @@ most `(Q + k) · e` (`srError_le_uniform`).
 
 Round-by-round knowledge soundness, for the same world implementation and challenge sampler,
 gives the same bound for knowledge soundness
-(`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`) under one more premise. Two maps act
-on the prover's output. The optional payload reader `witness` reads a decoded witness of type
-`DecodedWit` from the prover's payload. The terminal decoder `decode` turns a decoded witness into
-an optional terminal witness of the knowledge state function. The compatibility premise `hrel`
-asks: for every statement, transcript, output `t` that the verifier accepts from some world state,
-and external witness `w` with `(t, w)` in the output relation, `decode` succeeds on `w` and gives
-a witness that satisfies the terminal relation `relOut` with `t`. The premise covers every such
-`w`, not only the witnesses that the payload reader returns. The theorem's extractor applies
-`decode` to the decoded witness and extracts backwards along the completed transcript.
+(`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`). The optional payload reader
+`witness` reads a witness `out` of type `DecodedWit` from the prover's payload. The game and the
+knowledge state function `F` share the output relation. If the verifier accepts `t` and
+`(t, out)` belongs to that relation, then `out` is a valid terminal witness. The extractor
+`F.srExtractor` runs `F.extractAlong stmt view.val out` along the completed transcript.
 Extraction preserves the joint distribution of the input and the outcome. It fails when the
 extractor returns `none` or a witness whose pair with the input is not in the input relation.
 

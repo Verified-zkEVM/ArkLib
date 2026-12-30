@@ -542,18 +542,21 @@ def taggedGuessChain (R : Type) [DecidableEq R] [SampleableType R] :
 
 /-- The input relation, with witnesses in `Bool × ℕ`: the flag is set and the witness is the tag
 with `1`. -/
-abbrev guessRelIn : OracleVerifier.Output (Bool × Bool) OracleBundle.empty → Bool × ℕ → Prop :=
-  fun stmt w => stmt.1.1 = true ∧ w = (stmt.1.2, 1)
+abbrev guessRelIn : Set (OracleVerifier.Output (Bool × Bool) OracleBundle.empty ×
+    (Bool × ℕ)) :=
+  {p | p.1.1.1 = true ∧ p.2 = (p.1.1.2, 1)}
 
 /-- The intermediate relation, with witnesses in `Option Bool`: the flag is set and the witness is
 `some` of the tag. -/
-abbrev guessRelMid : OracleVerifier.Output (Bool × Bool) OracleBundle.empty → Option Bool → Prop :=
-  fun out w => out.1.1 = true ∧ w = some out.1.2
+abbrev guessRelMid : Set (OracleVerifier.Output (Bool × Bool) OracleBundle.empty ×
+    (Option Bool)) :=
+  {p | p.1.1.1 = true ∧ p.2 = some p.1.1.2}
 
 /-- The output relation, with witnesses in `Bool × Unit`: the flag is set and the witness is the
 tag with `()`. -/
-abbrev guessRelOut : OracleVerifier.Output (Bool × Bool) OracleBundle.empty → Bool × Unit → Prop :=
-  fun out w => out.1.1 = true ∧ w = (out.1.2, ())
+abbrev guessRelOut : Set (OracleVerifier.Output (Bool × Bool) OracleBundle.empty ×
+    (Bool × Unit)) :=
+  {p | p.1.1.1 = true ∧ p.2 = (p.1.1.2, ())}
 
 /-- The knowledge stages of the `Fin 2` game, from `guessRelIn` to `guessRelMid`, with error
 `1 / |Fin 2|` at its challenge. -/
@@ -587,8 +590,7 @@ by `StageChain.RbrKnowledgeStages.rbrKnowledgeSoundnessUsing_append`. The witnes
 `Bool × ℕ` to `Option Bool` at the seam and to `Bool × Unit` at the end. -/
 theorem guessFin2Fin3_rbrKnowledgeSoundnessUsing :
     guessFin2Fin3.verifier.rbrKnowledgeSoundnessUsing
-      (WitIn := fun _ => Bool × ℕ) (W := fun _ _ => Bool × Unit)
-      (fun stmt w => guessRelIn stmt w) (fun _ _ out w => guessRelOut out w)
+      guessRelIn guessRelOut
       ⟨guessFin2Fin3.chain.draw⟩ (guessFin2Stages.append guessFin3Stages).error :=
   StageChain.RbrKnowledgeStages.rbrKnowledgeSoundnessUsing_append guessFin2Stages guessFin3Stages
     guessFin2Fin3.compatibility

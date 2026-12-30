@@ -305,11 +305,11 @@ sound by `Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`, and
 `Choreo.rbrKnowledgeSoundness_repeatDown` composes the rounds. -/
 theorem sumcheckWith_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith D C n)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ S.language D n) (fun _ _ out (_ : Unit) => out ∈ S.language D 0)
+      (S.language D n).unitRelation (S.language D 0).unitRelation
       (C.sumcheckRbrError n) :=
   Choreo.rbrKnowledgeSoundness_repeatDown (T := fun k => R × S.Stmt k) (B := S.Oracle)
     (W := fun _ => Unit) (p := fun _ => C.roundProtocolSpec) (Wit := fun _ => Unit) n
-    (fun k => S.roundWith D C k) (S.sumcheckWith D C 0) (fun k c _ => c ∈ S.language D k) _
+    (fun k => S.roundWith D C k) (S.sumcheckWith D C 0) (fun k => (S.language D k).unitRelation) _
     (fun k => Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
       (S.roundWith_rbrSoundness D C k))
     (Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing (S.sumcheck_zero_rbrSoundness D))

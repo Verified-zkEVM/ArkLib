@@ -453,7 +453,7 @@ theorem embedOracleVerifier_rbrKnowledgeSoundnessUsing [Nonempty σ] (init : Pro
     (h : V.rbrKnowledgeSoundness init impl relIn relOut ε) :
     Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing
       (embedOracleVerifier V)
-      (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
+      relIn relOut
       (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
   (Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing_iff _ _ _ _ _).2
@@ -473,7 +473,7 @@ theorem rbrKnowledgeSoundness_of_embedOracleVerifier [Nonempty σ] [Nonempty Wit
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (h : Interactive.OracleVerifier.rbrKnowledgeSoundnessUsing
       (embedOracleVerifier V)
-      (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
+      relIn relOut
       (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrKnowledgeSoundness init impl relIn relOut ε :=

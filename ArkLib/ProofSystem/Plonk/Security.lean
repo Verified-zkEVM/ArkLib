@@ -501,8 +501,8 @@ theorem plonk_extractAlong :
 `plonkError ix`, when `F` is finite and the challenges are uniform. The theorem forgets the
 extractor equation of `plonk_extractAlong`. -/
 theorem plonk_rbrKnowledgeSoundness :
-    (oracleVerifier (plonk ix)).rbrKnowledgeSoundness (wireRelation ix)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ)
+    (oracleVerifier (plonk ix)).rbrKnowledgeSoundness {q | wireRelation ix q.1 q.2}
+      Set.univ.unitRelation
       (plonkError ix) := by
   obtain ⟨K, hK, -⟩ := plonk_extractAlong ix
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff _ _ _ _ _).mpr ⟨K, hK⟩
@@ -536,7 +536,7 @@ output relation `plonkOutputRelation` and the error `(7N - 3) / |F|`.
 
 The proof applies
 `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing` to `K`
-with the decoder map that returns `()`, rewrites its extractor with the extraction equation, and
+with the unit decoder, rewrites its extractor with the extraction equation, and
 bounds the path sums of `plonkError ix` with `sum_plonkError_le`. -/
 theorem nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong {WitIn : Type}
     {V : OracleVerifier (plonkProtocolSpec ix) (Fin ix.ℓ → F) Unit OracleBundle.empty
@@ -554,14 +554,14 @@ theorem nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong {WitIn : Type
       (fun stmt tr _ => OptionT.mk (pure (some (e stmt tr))))
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
-    (outputRelation := plonkOutputRelation) (relOut := fun _ _ out (_ : Unit) => out ∈ Set.univ)
+    (V := V) (inputRelation := inputRelation) (outputRelation := plonkOutputRelation)
     K hK (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
-    (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩
-  have hE : K.oracleStraightLineExtractor (DecodedWit := Unit) (fun _ _ _ => some ()) =
+  have hE : K.oracleStraightLineExtractor =
       fun stmt tr _ => OptionT.mk (pure (some (e stmt tr))) := by
     funext stmt tr out
-    simp only [KnowledgeStateFunction.oracleStraightLineExtractor, Option.bind_some, hext]
-  rw [hE, OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff] at h
+    cases out
+    simp only [KnowledgeStateFunction.oracleStraightLineExtractor, hext]
+  erw [hE, OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff] at h
   rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff]
   exact AdversaryModel.knowledgeSoundnessWithExtractor_mono h (iSup_le (sum_plonkError_le ix))
 

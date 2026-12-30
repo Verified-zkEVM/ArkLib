@@ -542,33 +542,30 @@ namespace OracleVerifier
 variable {StmtIn StmtOut : Type} {protocol : OracleProtocolSpec}
   {inputOracles outputOracles : OracleBundle}
 
-/-- A knowledge state function for the oracle verifier `V` on the oracle protocol: its valid
-output witnesses at a transcript `tr` are those `w` for which `V` may accept `tr` with an output
-`out` satisfying `relOut stmt tr out w`. This is the state function that
-`rbrKnowledgeSoundnessUsing_iff` asks for. -/
-abbrev KnowledgeStateFunction {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+/-- A knowledge state function for the oracle verifier `V` on the oracle protocol, from the input
+relation `inputRelation` to the output relation `outputRelation`. The input witness type `WitIn`
+and the output witness type `WitOut` are fixed. Its valid output witnesses at a transcript `tr` are
+those `w` for which `V` may accept `tr` with an output `t` such that `(t, w)` is in
+`outputRelation`. This is the state function that `rbrKnowledgeSoundnessUsing_iff` asks for. -/
+abbrev KnowledgeStateFunction {WitIn WitOut : Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
-    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop) : Type 1 :=
-  Interactive.KnowledgeStateFunction oracleRoles protocol (StmtIn × inputOracles.Data) W WitIn
-    relIn (fun stmt tr w => V.validAcceptance stmt tr {out | relOut stmt tr out w})
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut)) : Type 1 :=
+  Interactive.KnowledgeStateFunction oracleRoles protocol (StmtIn × inputOracles.Data)
+    (fun _ _ => WitOut) (fun _ => WitIn) (fun stmt w => (stmt, w) ∈ inputRelation)
+    (fun stmt tr w => V.validAcceptance stmt tr {t | (t, w) ∈ outputRelation})
 
 /-- Round-by-round knowledge soundness of an oracle verifier, with a node draw and a node error,
 is the existence of a locally bounded knowledge state function for it. -/
-theorem rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+theorem rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded {WitIn WitOut : Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
-    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    V.rbrKnowledgeSoundnessUsing relIn relOut draw ε ↔
-      ∃ F : V.KnowledgeStateFunction relIn relOut, F.LocallyBounded draw ε :=
-  V.rbrKnowledgeSoundnessUsing_iff relIn relOut draw ε
+    V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε ↔
+      ∃ F : V.KnowledgeStateFunction inputRelation outputRelation, F.LocallyBounded draw ε :=
+  V.rbrKnowledgeSoundnessUsing_iff inputRelation outputRelation draw ε
 
 end OracleVerifier
 

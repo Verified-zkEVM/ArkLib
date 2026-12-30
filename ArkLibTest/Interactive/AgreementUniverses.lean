@@ -9,8 +9,8 @@ import ArkLib.Interactive.Legacy.OracleKnowledge
 /-! # Agreement clients
 
 Agreement transports runs and security statements between verifiers with the same decisions and
-outputs. Knowledge witnesses depend on the statement and transcript. The security definitions
-take their data in `Type`, so every argument here does.
+outputs. Knowledge relations are sets of statement-witness pairs. The security definitions take
+their data in `Type`, so every argument here does.
 -/
 
 open PFunctor FreeM Interactive Interaction Interactive.OracleVerifier OracleComp
@@ -37,12 +37,9 @@ example (h : Agrees V V')
       V'.rbrSoundnessUsing inputLanguage outputLanguage draw ε :=
   h.rbrSoundnessUsing_iff inputLanguage outputLanguage draw ε
 
-example {WitIn : (StmtIn × (∀ i, A i)) → Type}
-    {W : (StmtIn × (∀ i, A i)) → OracleTranscript protocol → Type}
-    (h : Agrees V V')
-    (relIn : (stmt : StmtIn × (∀ i, A i)) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
+example {WitIn WitOut : Type} (h : Agrees V V')
+    (relIn : Set ((StmtIn × (∀ i, A i)) × WitIn))
+    (relOut : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ENNReal) :
     V.rbrKnowledgeSoundnessUsing relIn relOut draw ε ↔
@@ -54,11 +51,11 @@ example {WitIn : (StmtIn × (∀ i, A i)) → Type}
   (inputOracles := .ofIndexed A O) (outputOracles := outputOracles)
 
 section KnowledgeCast
-variable {WitIn : (StmtIn × (∀ i, A i)) → Type}
-  {W : (StmtIn × (∀ i, A i)) → OracleTranscript protocol → Type}
+variable {WitIn WitOut : Type}
 
 #check OracleVerifier.rbrKnowledgeSoundnessUsing_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
-  (inputOracles := .ofIndexed A O) (outputOracles := outputOracles) (WitIn := WitIn) (W := W)
+  (inputOracles := .ofIndexed A O) (outputOracles := outputOracles)
+  (WitIn := WitIn) (WitOut := WitOut)
 end KnowledgeCast
 section LegacyOutputs
 variable {J T : Type} {B : J → Type} {Oₒ : ∀ j, OracleInterface (B j)}

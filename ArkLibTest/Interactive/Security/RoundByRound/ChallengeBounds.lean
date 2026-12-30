@@ -68,11 +68,9 @@ def orStep : OracleScript Bool OracleBundle.empty Bool OracleBundle.empty bitSpe
 
 /-- Knowledge soundness of `orStep` at error `1 / |Bool|` gives it at error `1`. -/
 example
-    (h : (oracleVerifier orStep).rbrKnowledgeSoundness (fun x w => (x, w) ∈ trueRel)
-      (fun _ _ o w => (o, w) ∈ trueRel)
+    (h : (oracleVerifier orStep).rbrKnowledgeSoundness trueRel trueRel
       (fun _ => (1 : ℝ≥0∞) / (Nat.card Bool : ℝ≥0∞))) :
-    (oracleVerifier orStep).rbrKnowledgeSoundness (fun x w => (x, w) ∈ trueRel)
-      (fun _ _ o w => (o, w) ∈ trueRel) (fun _ => 1) :=
+    (oracleVerifier orStep).rbrKnowledgeSoundness trueRel trueRel (fun _ => 1) :=
   OracleVerifier.rbrKnowledgeSoundnessUsing_mono h fun _ => by
     rw [one_div, ← SampleableType.prEvent_uniformSample_eq_singleton_natCard true]
     exact prEvent_le_one _
@@ -88,8 +86,7 @@ full output relation, on a transcript with no challenge. So it is not knowledge 
 example (draw : QueryImpl (challengeSpec oracleRoles natSpec) ProbComp)
     (ε : ChallengeNode oracleRoles natSpec → ℝ≥0∞) :
     ¬ (oracleVerifier openStep).rbrKnowledgeSoundnessUsing
-      (fun (_ : ℕ × OracleBundle.empty.Data) (_ : Unit) => False)
-      (fun _ _ _ (_ : Unit) => True) draw ε :=
+      (∅ : Set (_ × Unit)) (Set.univ : Set (_ × Unit)) draw ε :=
   OracleVerifier.not_rbrKnowledgeSoundnessUsing_of_noChallenge (0, ()) (fun _ h => h)
     ⟨(7 : ℕ), ⟨⟩⟩ () (by
       rw [openStep, oracleVerifier_validAcceptance_iff, eval_sendChecked]

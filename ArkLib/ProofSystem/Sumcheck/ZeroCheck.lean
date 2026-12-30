@@ -482,8 +482,8 @@ vanishes on the cube for the claim `g`, and a valid output is a true final claim
 `G.eqWeighted` with `Choreo.rbrKnowledgeSoundnessUsing_bind`. -/
 theorem zeroCheckReduction_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheckReduction n)).rbrKnowledgeSoundness
-      (fun g (_ : Unit) => g ∈ G.zeroCheckLanguage n)
-      (fun _ _ out (_ : Unit) => out ∈ G.eqWeighted.language ![0, 1] 0)
+      (G.zeroCheckLanguage n).unitRelation
+      (G.eqWeighted.language ![0, 1] 0).unitRelation
       (zeroCheckReductionRbrError R degG n) := by
   have h := Choreo.rbrKnowledgeSoundnessUsing_bind (G.drawEqPoint n)
     (G.eqWeighted.sumcheck ![0, 1] n)

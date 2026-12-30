@@ -24,6 +24,8 @@ read the statement, the prover's trace and the proof or final messages
 ([CO25, Definitions 3.6 and 3.14]) in the straight-line case. The rewinding case also gives
 the extractor the verifier's challenges and black-box access to the prover.
 
+The round-by-round implication uses the same sets of statement–witness pairs for both games.
+The extractor runs backwards along the completed transcript from the witness the game supplies.
 The statements here bound probabilities only and place no resource bound on the extractor.
 `MeasuredKnowledgeSoundness` gives the measured form: when the SR extractor runs a measured
 program, `E.toNARG` runs a named program that also charges each challenge read from the verifier
@@ -292,29 +294,19 @@ theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (inputRelation : S
 
 /-- Round-by-round knowledge soundness gives one Fiat–Shamir extractor with error
 `(Q + k) * e` at every budget `Q` when all keyed challenge queries count, each round has error
-at most `e`, and every path has at most `k` challenges. On valid acceptance,
-every valid compiled output witness must decode to a valid source output witness
-([ChiesaYogev2024, v1.2, Theorem 31.3.1]). -/
+at most `e`, and every path has at most `k` challenges. The input and output relations are those
+of the source verifier ([ChiesaYogev2024, v1.2, Theorem 31.3.1]). -/
 theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.State]
-    {inputRelation : Set (StmtIn × WitIn)} (D : Decoder) {W : StmtIn → Transcript
-      protocol → Type}
-    {relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W stmt tr
-      → Prop}
+    {inputRelation : Set (StmtIn × WitIn)} (D : Decoder)
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      relOut ε)
-    (decode : ∀ stmt (tr : Transcript protocol), DecodedWit → Option (W stmt tr))
-    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr w = some d ∧ relOut stmt tr t d)
+    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
     NARG.Verifier.knowledgeSoundness V.fiatShamir (world.prod (.cached _)) counts inputRelation
       outputRelation D
       (fun q => (q + k : ℕ) * e) := by
   obtain ⟨F, bounded⟩ := h
-  let E : SRExtractor ambient StmtIn protocol WitIn DecodedWit :=
-    F.srExtractor decode
+  let E : SRExtractor ambient StmtIn protocol WitIn DecodedWit := F.srExtractor
   refine ⟨E.toNARG, fun q => ?_⟩
   apply (V.fiatShamir_knowledgeSoundnessWithExtractor_iff_sr world counts q
     inputRelation D E.toNARG _).mpr
@@ -322,7 +314,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness [Nonempt
   have hs := Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness (V := V)
     (world := world) (inputRelation := inputRelation) (outputRelation := outputRelation)
     (statement := FiatShamir.srClaim D) (witness := FiatShamir.srWitness D)
-    F bounded decode hrel hcounts q
+    F bounded hcounts q
   exact V.srKnowledgeSoundnessWithExtractor_mono world counts hs le_rfl
     (srError_le_uniform hε hcount)
 

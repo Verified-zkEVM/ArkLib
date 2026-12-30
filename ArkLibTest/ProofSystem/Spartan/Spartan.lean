@@ -218,8 +218,8 @@ example : ∃ E : KnowledgeStateFunction oracleRoles (spartanProtocolSpec F pp)
     ∀ stmt tr, E.extractAlong stmt tr () = some (spartanExtract tr) :=
   spartan_extractAlong F pp
 
-example : (Choreo.oracleVerifier (spartan F pp)).rbrKnowledgeSoundness (r1csRelation F pp)
-    (fun _ _ out (_ : Unit) => out ∈ Set.univ)
+example : (Choreo.oracleVerifier (spartan F pp)).rbrKnowledgeSoundness
+    {q | r1csRelation F pp q.1 q.2} Set.univ.unitRelation
     (spartanError F pp) :=
   spartan_rbrKnowledgeSoundness F pp
 

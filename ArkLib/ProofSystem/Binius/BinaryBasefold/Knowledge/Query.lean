@@ -53,9 +53,8 @@ consistency hypothesis. `hasIncrementalBadEvent_legacyOracles_iff`, with the leg
 ## Implementation notes
 
 * **The output relation.** `basefold` outputs `()` with no oracles. The output relation holds
-  everywhere, and the output language is `Set.univ`, as in FRI's `queryRound_rbrSoundness`. The
-  relation has the form `fun _ _ => relOut` with `relOut := fun _ _ => True` that the composition
-  lemmas take.
+  everywhere. The output language is `Set.univ`, as in FRI's `queryRound_rbrSoundness`, and the
+  composition lemmas use `Set.univ.unitRelation`.
 * **The legacy index.** The legacy statements place block `j` at `j · ϑ`, and the relations at
   `ϑ · j`. A private adapter of the legacy `incrementalFoldingBadEvent_congr` transports the legacy
   incremental bad event along equal index values.
@@ -266,7 +265,7 @@ closing steps are round-by-round knowledge sound from `finalKnowledgeRel r`, who
 theorem closingSteps_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) (γ : ℕ) :
     (oracleVerifier (closingSteps β (k := k) r R γ)).rbrKnowledgeSoundness
-      (finalKnowledgeRel 𝔽q β' hrate r) (fun _ _ _ (_ : Unit) => True)
+      {q | finalKnowledgeRel 𝔽q β' hrate r q.1 q.2} Set.univ.unitRelation
       (fun _ => closingError R γ) :=
   Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
     (closingSteps_rbrSoundness 𝔽q β' hrate β hbasis r γ)

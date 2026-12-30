@@ -54,16 +54,16 @@ and the witness interface changed, as the last items record.
   `KnowledgeStateFunction.srExtractor`,
   `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness` gives the same
   `Q * sup + sup` bound, and `srError_le_uniform` weakens it to `(Q + k) * e`.
-- **Witness and decoder.** The removed theorems allowed an input witness type that depends on
-  the statement, and their output relation could inspect the selected input, the transcript and
-  the raw witness. The tree knowledge notion fixes one `WitIn : Type`, an input relation on pairs
-  of a statement and a `WitIn`, and an external relation on the output statement and a decoded
-  witness. The extractor returns an optional `WitIn`. A fixture whose input witness type depends
-  on the statement must encode it in a fixed carrier, for example a dependent pair of a statement
-  and a witness, and adapt the input relation and the root map `extractRoot` of its knowledge
-  state function. A new decoder cannot do this: the decoder returns an optional terminal witness
-  of type `W stmt tr`. Decoder changes serve only output witnesses, and the decoder must succeed,
-  with a related result, on every related supported acceptance.
+- **Witness types and relations.** The removed theorems allowed an input witness type that
+  depends on the statement. Their output relation could inspect the selected input, the
+  transcript and the raw witness. In the tree game, `Verifier.srKnowledgeSoundness` fixes
+  `WitIn` and `DecodedWit` and uses sets of statement-witness pairs. The extractor returns an
+  optional `WitIn`. A fixture with statement-dependent input witnesses must encode them in a
+  fixed type, for example a dependent pair of a statement and a witness, and adapt the input
+  relation and the root map `extractRoot`. In
+  `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness`, the game and the
+  knowledge state function share `outputRelation`. The payload reader supplies a witness of
+  type `DecodedWit` directly to `KnowledgeStateFunction.srExtractor` for backward extraction.
 - **Verifier-free bounds** (`restoredExecution_knowledge_soundness` and
   `restoredExecution_knowledge_soundness_nonuniform`). The removed theorems also bounded, with no
   verifier, the event that an arbitrary terminal validity predicate `validOutput` holds and

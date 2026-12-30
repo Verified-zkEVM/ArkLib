@@ -273,8 +273,8 @@ round-by-round soundness of `combineClaims`
 theorem batchedSumcheck_rbrKnowledgeSoundness (G : Generator Seed ℓ R) (n : ℕ) {ε : ℝ≥0∞}
     (hG : ∀ v : ℓ → R, v ≠ 0 → Pr{let σ ← $ᵗ Seed}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (Choreo.oracleVerifier (batchedSumcheck S D G n)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ Batching.claimsLanguage (gridSum S D n))
-      (fun _ _ out (_ : Unit) => out ∈ (sumOf S).language D 0)
+      (Batching.claimsLanguage (gridSum S D n)).unitRelation
+      ((sumOf S).language D 0).unitRelation
       (batchedSumcheckRbrError R deg Seed n ε) := by
   have h₁ := Batching.combineClaims_rbrSoundness (gridSum S D n) G hG
   rw [combinedLanguage_gridSum] at h₁

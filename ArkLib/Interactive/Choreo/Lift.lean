@@ -695,26 +695,27 @@ establish outer input validity for every terminal witness. This holds when input
 the component, or when inner validity implies the condition on it. Otherwise the carried
 component needs a type that certifies its condition, or a reconstruction from the public input. -/
 theorem liftContext_rbrKnowledgeSoundnessUsing
-    {OuterWitIn : OuterIn × In.Data → Type} {InnerWitIn : InnerIn × In'.Data → Type}
-    {OuterWitOut : OuterIn × In.Data → OracleTranscript p → Type}
-    {InnerWitOut : InnerIn × In'.Data → OracleTranscript p → Type}
+    {OuterWitIn InnerWitIn OuterWitOut InnerWitOut : Type}
     (s : InnerIn → Choreo .oracle (.base In') Out P Q InnerOut p)
     (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q)
-    [∀ stmt, Nonempty (InnerWitIn ((L.toOracleStatementLens p Out).toStatementLens.proj stmt))]
-    (witOutProj : ∀ x tr, OuterWitOut x tr →
-      InnerWitOut ((L.toOracleStatementLens p Out).toStatementLens.proj x) tr)
-    (witInLift : ∀ x tr, OuterWitOut x tr →
-      InnerWitIn ((L.toOracleStatementLens p Out).toStatementLens.proj x) → OuterWitIn x)
-    {relInO : (stmt : OuterIn × In.Data) → OuterWitIn stmt → Prop}
-    {relInI : (stmt : InnerIn × In'.Data) → InnerWitIn stmt → Prop}
-    {relOutO : (stmt : OuterIn × In.Data) → (tr : OracleTranscript p) →
-      OracleVerifier.Output OuterOut Out → OuterWitOut stmt tr → Prop}
-    {relOutI : (stmt : InnerIn × In'.Data) → (tr : OracleTranscript p) →
-      OracleVerifier.Output InnerOut Out → InnerWitOut stmt tr → Prop}
+    [hWit : Nonempty (OuterIn × In.Data → InnerWitIn)]
+    (witOutProj : OuterIn × In.Data → OracleTranscript p →
+      OuterWitOut → InnerWitOut)
+    (witInLift : OuterIn × In.Data → OracleTranscript p →
+      OuterWitOut → InnerWitIn → OuterWitIn)
+    {relInO : Set ((OuterIn × In.Data) × OuterWitIn)}
+    {relInI : Set ((InnerIn × In'.Data) × InnerWitIn)}
+    {relOutO : Set (OracleVerifier.Output OuterOut Out × OuterWitOut)}
+    {relOutI : Set (OracleVerifier.Output InnerOut Out × InnerWitOut)}
     {draw : QueryImpl (challengeSpec oracleRoles p) ProbComp}
     {ε : ChallengeNode oracleRoles p → ℝ≥0∞}
-    (hlens : ((L.toOracleStatementLens p Out).toExtractorLens witOutProj witInLift).IsKnowledgeSound
-      relInO relInI relOutO relOutI (oracleVerifier s).Compatible)
+    (hlens : ((L.toOracleStatementLens p Out).toExtractorLens
+      (OuterWitIn := fun _ => OuterWitIn) (InnerWitIn := fun _ => InnerWitIn)
+      (OuterWitOut := fun _ _ => OuterWitOut) (InnerWitOut := fun _ _ => InnerWitOut)
+      witOutProj witInLift).IsKnowledgeSound
+      (fun x w => (x, w) ∈ relInO) (fun x w => (x, w) ∈ relInI)
+      (fun _ _ t w => (t, w) ∈ relOutO) (fun _ _ t w => (t, w) ∈ relOutI)
+      (oracleVerifier s).Compatible)
     (h : (oracleVerifier s).rbrKnowledgeSoundnessUsing relInI relOutI draw ε) :
     (oracleVerifier (liftContext s L)).rbrKnowledgeSoundnessUsing relInO relOutO draw ε :=
   ((oracleVerifier_liftContext_agrees s L).rbrKnowledgeSoundnessUsing_iff _ _ draw ε).mpr

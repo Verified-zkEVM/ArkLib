@@ -286,8 +286,7 @@ soundness, for `Nat` witnesses and `init := pure ()`. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (StateT Unit ProbComp))
     (relIn relOut : Set (Nat × Nat)) (ε : twoWay.ChallengeIdx → ℝ≥0) :
     Verifier.rbrKnowledgeSoundnessUsing (embedVerifier lastIfTrue) impl
-        (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
-        (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
+        relIn relOut (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
         (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) ↔
       lastIfTrue.rbrKnowledgeSoundness (pure ()) impl relIn relOut ε :=
   rbrKnowledgeSoundness_iff (pure ()) impl lastIfTrue relIn relOut ε
@@ -331,8 +330,7 @@ soundness from `init := pure false`, through the guarded certificates. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (StateT Bool ProbComp))
     (relIn relOut : Set (Nat × Nat)) (ε : twoWay.ChallengeIdx → ℝ≥0) :
     Verifier.rbrKnowledgeSoundnessUsing (embedVerifier lastIfTrue) impl
-        (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
-        (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
+        relIn relOut (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
         (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) ↔
       lastIfTrue.rbrKnowledgeSoundness (pure false) impl relIn relOut ε :=
   rbrKnowledgeSoundness_iff (pure false) impl lastIfTrue relIn relOut ε

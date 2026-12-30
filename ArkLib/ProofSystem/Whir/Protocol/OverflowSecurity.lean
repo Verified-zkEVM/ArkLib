@@ -303,9 +303,10 @@ private theorem overflow_reply (mode : ReplyMode)
 values is exactly the position relation for the virtual word. -/
 def overflowReadKnowledgeStateFunction (fs : FoldStmt L.R L.p) (high : Fin ℓ → F) (A' : ℕ) :=
   badEventsKnowledgeStateFunction (overflowRead L fs high)
-    (readInRel (B := readOracles F ι ι' k k') (readOnlyRound F ι (k' + c')) C' A' (fun y => y.2.2)
-      L.lowCode (overflowVirtual L fs high))
-    (readOutRel (readOnlyRound F ι (k' + c')) C' A' (fun y => y.2.2))
+    {q | readInRel (B := readOracles F ι ι' k k') (readOnlyRound F ι (k' + c')) C' A'
+      (fun y => y.2.2) L.lowCode (overflowVirtual L fs high) q.1 q.2}
+    {q | readOutRel (B := readOracles F ι ι' k k') (readOnlyRound F ι (k' + c')) C' A'
+      (fun y => y.2.2) q.1 q.2}
     (fun _ => .done) (fun _ _ w => w)
     fun x tr w _ hout => by
       obtain ⟨⟩ := tr
@@ -343,9 +344,8 @@ satisfies the original folded claim. -/
       readPhase k (readOnlyRound F ι (k' + c')) L.lowCode L.replyMode
         L.ood L.oodIdx L.oodMode L.order
         (overflowRead L r.1 r.2) L.batchMode (L.start r.1 r.2)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
-      (fun x w => bufferRel L P (x.1.1, x.2.1) (Fin.append w x.1.2))
-      (fun _ _ => wordRel C' k' Aout) := by
+      {q | bufferRel L P (q.1.1.1, q.1.2.1) (Fin.append q.2 q.1.1.2)}
+      {q | wordRel C' k' Aout q.1 q.2} := by
   refine (KnowledgeStateFunction.comapFamily (afterSplit L P hs)
     (fun x : (FoldStmt L.R L.p × (Fin ℓ → F)) × (readOracles F ι ι' k k').Data => x.1)
     (fun x => (L.start x.1.1 x.1.2, x.2))).weakenInput ?_
@@ -426,12 +426,16 @@ private def padInput (Ain : ℕ) (x : LinearClaim F (k + L.p) × (wordSlot F ι 
   wordRel L.E.toEvaluableCode k Ain x v ∧ RowsSupportLT k (L.support L.padding k) v
 
 private def padIdentity (A : ℕ) :=
-  badEventsKnowledgeStateFunction (overflowPad L) (wordRel C₀ k A) (wordRel C₀ k A)
+  badEventsKnowledgeStateFunction (overflowPad L)
+    {q | wordRel C₀ k A q.1 q.2}
+    {q | wordRel C₀ k A q.1 q.2}
     (fun _ => .done) (fun _ _ w => w) (fun _ _ _ _ h => Or.inl h)
 
 private def prepareState (hs : ∃ e, OverflowSecurity L P e) :=
-  badEventsKnowledgeStateFunction (prepareFold L L.padding) (wordRel C₀ k Ain)
-    (padInput (Ain := Ain) L) (fun x => paddingEvents L Ain x L.padding) (fun _ _ => L.trim)
+  badEventsKnowledgeStateFunction (prepareFold L L.padding)
+    {q | wordRel C₀ k Ain q.1 q.2}
+    {q | padInput (Ain := Ain) L q.1 q.2}
+    (fun x => paddingEvents L Ain x L.padding) (fun _ _ => L.trim)
     fun x tr v _ hout => by
       obtain ⟨_, h⟩ := hs
       rw [eval_prepareFold] at hout
@@ -441,7 +445,7 @@ private def supportedState [LinearOrder ι] (mark : ℕ → ℝ≥0∞ → Prop)
     (hs : ∃ e, OverflowSecurity L P e) :=
   badEventsKnowledgeStateFunction
     (fun cl => foldLoop (B := (wordSlot F ι k).bundle) L.R k ⟨cl, []⟩)
-    (padInput (Ain := Ain) L) (workingRel L P)
+    {q | padInput (Ain := Ain) L q.1 q.2} {q | workingRel L P q.1 q.2}
     (fun x => foldLoopBadEvents L.R L.E P.estimates.d P.thr L.E.dom mark k (⟨x.1, []⟩, x.2))
     (fun x => supportedLoopExtract L.R L.E P.thr L.E.dom (L.support L.padding) k (⟨x.1, []⟩, x.2))
     fun x tr w _ hout => by
@@ -452,7 +456,9 @@ private def supportedState [LinearOrder ι] (mark : ℕ → ℝ≥0∞ → Prop)
           h.lift h.threshold x tr w hout.1 hout.2.1 hout.2.2 hb
 
 private def bufferState :=
-  badEventsKnowledgeStateFunction (overflowBuffer L) (workingRel L P) (bufferRel L P)
+  badEventsKnowledgeStateFunction (overflowBuffer L)
+    {q | workingRel L P q.1 q.2}
+    {q | bufferRel L P q.1 q.2}
     (fun _ => .done) (fun _ _ w => extendZero w) (fun _ _ _ _ h => Or.inl h)
 
 /-- The state function composes preparation, supported folding, the split commitment
@@ -460,8 +466,8 @@ and the shared read phase with high coefficients removed from every column claim
 @[no_expose] def overflowStepKnowledgeStateFunction [LinearOrder ι] (mark : ℕ → ℝ≥0∞ → Prop)
     (hsec : ∃ e, OverflowSecurity L P e) :
     (oracleVerifier (overflowStep L)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F) (wordRel C₀ k Ain)
-      (fun _ _ => wordRel C' k' Aout) :=
+      {q | wordRel C₀ k Ain q.1 q.2}
+      {q | wordRel C' k' Aout q.1 q.2} :=
   bindKnowledgeStateFunction (overflowPad L) _ (padIdentity L Ain) <|
   bindKnowledgeStateFunction (prepareFold L L.padding) _ (prepareState L P hsec) <|
   bindKnowledgeStateFunction (fun cl => foldLoop L.R k ⟨cl, []⟩) _
@@ -540,8 +546,8 @@ theorem overflowStepKnowledgeStateFunction_locallyBounded [LinearOrder ι]
 /-- Round-by-round knowledge soundness for the split commitment and corrected reads. -/
 theorem overflowStep_rbrKnowledgeSoundness [LinearOrder ι] [HasUniformChallenges (overflowSpec L)]
     (e : StageErrors) (hsec : OverflowSecurity L P e) :
-    (oracleVerifier (overflowStep L)).rbrKnowledgeSoundness (wordRel C₀ k Ain)
-      (fun _ _ => wordRel C' k' Aout) (overflowRbrError L P e) := by
+    (oracleVerifier (overflowStep L)).rbrKnowledgeSoundness {q | wordRel C₀ k Ain q.1 q.2}
+      {q | wordRel C' k' Aout q.1 q.2} (overflowRbrError L P e) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨overflowStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩,
       overflowStepKnowledgeStateFunction_locallyBounded L P e hsec⟩

@@ -470,8 +470,8 @@ def oracleGuessKS (R : Type) [DecidableEq R] :
 theorem oracleGuess_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [DecidableEq R]
     [SampleableType R] :
     (oracleGuessVerifier R).rbrKnowledgeSoundnessUsing
-      (WitIn := fun _ => Bool) (W := fun _ _ => Bool)
-      (fun stmt w => stmt.1 = true ∧ w = true) (fun _ _ out w => out.1 = true ∧ w = true)
+      {q : _ × Bool | q.1.1 = true ∧ q.2 = true}
+      {q : _ × Bool | q.1.1 = true ∧ q.2 = true}
       ⟨oracleGuessDraw R⟩ (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞)) := by
   rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff]
   refine ⟨oracleGuessKS R, ?_⟩
@@ -506,15 +506,14 @@ theorem oracleGuess_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [Decidable
 
 private theorem rbrKnowledgeStages_ofFinThen_error_const {StmtOut : Type}
     {outputOracles : OracleBundle} {Wfin : Type}
-    {relFin : OracleVerifier.Output StmtOut outputOracles → Wfin → Prop} (c : ℝ≥0∞) :
+    {relFin : Set (OracleVerifier.Output StmtOut outputOracles × Wfin)} (c : ℝ≥0∞) :
     ∀ (n : ℕ) {S : Fin (n + 1) → Type} {B : Fin (n + 1) → OracleBundle}
       (st : (i : Fin n) → StageChain.UniformStage S B i)
       (W : Fin (n + 1) → Type)
-      (R : (i : Fin (n + 1)) → OracleVerifier.Output (S i) (B i) → W i → Prop)
+      (R : (i : Fin (n + 1)) → Set (OracleVerifier.Output (S i) (B i) × W i))
       (hks : ∀ i : Fin n,
         (st i).verifier.rbrKnowledgeSoundnessUsing
-          (WitIn := fun _ => W i.castSucc) (W := fun _ _ => W i.succ)
-          (fun stmt w => R i.castSucc stmt w) (fun _ _ out w => R i.succ out w)
+          (R i.castSucc) (R i.succ)
           ⟨(st i).draw⟩ (fun _ => c))
       (tail : StageChain.Composed (S (Fin.last n)) (B (Fin.last n)) StmtOut outputOracles)
       (tailK : StageChain.RbrKnowledgeStages relFin tail.chain (W (Fin.last n)) (R (Fin.last n))),
@@ -535,20 +534,20 @@ private theorem rbrKnowledgeStages_ofFinThen_error_const {StmtOut : Type}
 theorem guessIteratedChain_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [DecidableEq R]
     [SampleableType R] (n : ℕ) :
     (guessIteratedChain R n).verifier.rbrKnowledgeSoundnessUsing
-      (WitIn := fun _ => Bool) (W := fun _ _ => Bool)
-      (fun stmt w => stmt.1 = true ∧ w = true) (fun _ _ out w => out.1 = true ∧ w = true)
+      {q : _ × Bool | q.1.1 = true ∧ q.2 = true}
+      {q : _ × Bool | q.1.1 = true ∧ q.2 = true}
       ⟨(guessIteratedChain R n).chain.draw⟩
       (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞)) := by
-  let K : StageChain.RbrKnowledgeStages (fun out w => out.1 = true ∧ w = true)
-      (guessIteratedChain R n).chain Bool (fun out w => out.1 = true ∧ w = true) :=
+  let K : StageChain.RbrKnowledgeStages {q : _ × Bool | q.1.1 = true ∧ q.2 = true}
+      (guessIteratedChain R n).chain Bool {q : _ × Bool | q.1.1 = true ∧ q.2 = true} :=
     StageChain.RbrKnowledgeStages.ofFinThen n (guessUniformStage R n)
-      (fun _ => Bool) (fun _ out w => out.1 = true ∧ w = true)
+      (fun _ => Bool) (fun _ => {q | q.1.1 = true ∧ q.2 = true})
       (fun _ _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞))
       (fun _ => oracleGuess_rbrKnowledgeSoundnessUsing)
       (.nil OracleBundle.empty) .nil
   have herror : K.error = fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞) :=
     rbrKnowledgeStages_ofFinThen_error_const ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞) n
-      (guessUniformStage R n) (fun _ => Bool) (fun _ out w => out.1 = true ∧ w = true)
+      (guessUniformStage R n) (fun _ => Bool) (fun _ => {q | q.1.1 = true ∧ q.2 = true})
       (fun _ => oracleGuess_rbrKnowledgeSoundnessUsing) (.nil OracleBundle.empty) .nil
       (by ext ch; exact ch.val.elim)
   have h := K.composed (guessIteratedChain R n)
@@ -625,9 +624,8 @@ theorem taggedGuess_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [Decidable
     (relOut : Bool → W → Prop) (outTag : W → Bool)
     (houtTag : ∀ b w, relOut b w → outTag w = b) :
     (taggedGuessVerifier R).rbrKnowledgeSoundnessUsing
-      (WitIn := fun _ => WitIn) (W := fun _ _ => W)
-      (fun stmt w => stmt.1.1 = true ∧ relIn stmt.1.2 w)
-      (fun _ _ out w => out.1.1 = true ∧ relOut out.1.2 w)
+      {q | q.1.1.1 = true ∧ relIn q.1.1.2 q.2}
+      {q | q.1.1.1 = true ∧ relOut q.1.1.2 q.2}
       ⟨oracleGuessDraw R⟩ (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞)) := by
   rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff]
   refine ⟨taggedGuessKS R mkIn relIn hmkIn relOut outTag houtTag, ?_⟩
@@ -660,42 +658,90 @@ theorem taggedGuess_rbrKnowledgeSoundnessUsing {R : Type} [Fintype R] [Decidable
               simp [one_div]
       | down _ tail' => cases tail'
 
-/-- Two-stage heterogeneous `OracleVerifier.rbrKnowledgeSoundnessUsing_append` test with distinct
+-- Keep the protocols abstract while checking the two witness maps.
+private theorem appendTagged {p₁ p₂ : OracleProtocolSpec}
+    (V₁ : OracleVerifier p₁ (Bool × Bool) (Bool × Bool) OracleBundle.empty OracleBundle.empty)
+    (V₂ : OracleVerifier p₂ (Bool × Bool) (Bool × Bool) OracleBundle.empty OracleBundle.empty)
+    (compatible : V₁.OutputCompatibility (fun _ => V₂)) (acc : V₁.Accepts)
+    {draw₁ : QueryImpl (challengeSpec oracleRoles p₁) ProbComp}
+    {draw₂ : QueryImpl (challengeSpec oracleRoles p₂) ProbComp}
+    {ε₁ : ChallengeNode oracleRoles p₁ → ℝ≥0∞}
+    {ε₂ : ChallengeNode oracleRoles p₂ → ℝ≥0∞}
+    (h₁ : V₁.rbrKnowledgeSoundnessUsing
+      {q : _ × (Bool × ℕ) | q.1.1.1 = true ∧ q.2 = (q.1.1.2, 1)}
+      {q : _ × (ℕ × Bool) | q.1.1.1 = true ∧ q.2 = (1, q.1.1.2)} draw₁ ε₁)
+    (h₂ : V₂.rbrKnowledgeSoundnessUsing
+      {q : _ × Option Bool | q.1.1.1 = true ∧ q.2 = some q.1.1.2}
+      {q : _ × (Bool × Unit) | q.1.1.1 = true ∧ q.2 = (q.1.1.2, ())} draw₂ ε₂) :
+    (V₁.append (fun _ => V₂) compatible).rbrKnowledgeSoundnessUsing
+      {q : _ × (Bool × ℕ) | q.1.1.1 = true ∧ q.2 = (q.1.1.2, 1)}
+      {q : _ × (Bool × ℕ × Unit) | q.1.1.1 = true ∧ q.2 = (q.1.1.2, 1, ())}
+      ⟨combineDraw oracleRoles p₁ (fun _ => p₂) draw₁ (fun _ => draw₂)⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p₁ (fun _ => p₂) ε₁ (fun _ => ε₂)) := by
+  rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff] at h₁ h₂ ⊢
+  let gate := fun tr₁ stmt => V₁.validAcceptance stmt tr₁ {y | y = acc.claim stmt tr₁}
+  refine Interactive.rbrKnowledgeSoundnessUsing_append oracleRoles
+    (protocol₁ := p₁) (protocol₂ := fun _ => p₂)
+    (draw₁ := draw₁) (draw₂ := fun _ => draw₂) (ε₁ := ε₁) (ε₂ := fun _ => ε₂)
+    (relMid := fun tr₁ stmt w => gate tr₁ stmt ∧ ∃ v : Option Bool,
+      ((acc.claim stmt tr₁).1.1 = true ∧ v = some (acc.claim stmt tr₁).1.2) ∧
+      (1, v.getD false) = w) h₁ ?_ ?_
+  · intro tr₁
+    obtain ⟨F, hF⟩ := h₂
+    refine ⟨(F.comap (fun stmt => acc.claim stmt tr₁) (fun _ v => (1, v.getD false))
+      (fun _ _ w => (w.1, w.2.2))
+      (W' := fun _ _ => Bool × ℕ × Unit) (WitIn' := fun _ => ℕ × Bool)
+      (validOutput' := fun stmt tr₂ w => (V₁.append (fun _ => V₂) compatible).validAcceptance stmt
+        (Generic.Transcript.append p₁ (fun _ => p₂) tr₁ tr₂)
+        {out | out.1.1 = true ∧ w = (out.1.2, 1, ())}) ?_).condition (gate tr₁) ?_,
+      fun stmt => KnowledgeStateFunction.BoundedAt.condition (hF (acc.claim stmt tr₁))⟩
+    · intro stmt tr₂ w h
+      obtain ⟨out, ho, ht, hw⟩ :=
+        (V₁.validAcceptance_append_split (fun _ => V₂) compatible acc _ stmt tr₁ tr₂ h).2
+      exact ⟨out, ho, ht, by rw [hw]⟩
+    · intro stmt tr₂ w h
+      exact ⟨(V₁.validAcceptance_append_split (fun _ => V₂) compatible acc _ stmt tr₁ tr₂ h).1, h⟩
+  · rintro tr₁ stmt _ ⟨hg, v, ⟨ht, rfl⟩, rfl⟩
+    obtain ⟨_, ha, rfl⟩ := hg
+    exact ⟨_, ha, ht, rfl⟩
+
+private def taggedCompatibility (R₁ R₂ : Type) [DecidableEq R₁] [DecidableEq R₂] :
+    (taggedGuessVerifier R₁).OutputCompatibility (fun _ => taggedGuessVerifier R₂) :=
+  OracleVerifier.OutputCompatibility.ofQueried _ _
+    (fun stmt v => (taggedGuessAccepts R₁).outQ stmt (Generic.Transcript.split _ _ v).1)
+    (fun stmt v => (taggedGuessAccepts R₁).out stmt (Generic.Transcript.split _ _ v).1)
+    (fun _ _ _ => (taggedGuessAccepts R₁).simulateQ_outQ _ _ _)
+    (fun _ _ _ _ h => (taggedGuessAccepts R₁).accepted _ _ _ _ h)
+
+/-- Two-stage heterogeneous `Interactive.rbrKnowledgeSoundnessUsing_append` test with distinct
 challenge types, four distinct witness types (`Bool × ℕ`, `ℕ × Bool`, `Option Bool`,
 `Bool × ℕ × Unit`), statement-dependent non-constant witness relations, and non-identity witness
 maps. -/
 theorem twoStageDistinct_rbrKnowledgeSoundnessUsing {R₁ R₂ : Type} [Fintype R₁] [Fintype R₂]
     [DecidableEq R₁] [DecidableEq R₂] [SampleableType R₁] [SampleableType R₂] :
     ((taggedGuessVerifier R₁).append (fun _ => taggedGuessVerifier R₂)
-        (OracleVerifier.OutputCompatibility.ofQueried _ _
-          (fun stmt v => (taggedGuessAccepts R₁).outQ stmt (Generic.Transcript.split _ _ v).1)
-          (fun stmt v => (taggedGuessAccepts R₁).out stmt (Generic.Transcript.split _ _ v).1)
-          (fun _ _ _ => (taggedGuessAccepts R₁).simulateQ_outQ _ _ _)
-          (fun _ _ _ _ h =>
-            (taggedGuessAccepts R₁).accepted _ _ _ _ h))).rbrKnowledgeSoundnessUsing
-      (WitIn := fun _ => Bool × ℕ) (W := fun _ _ => Bool × ℕ × Unit)
-      (fun stmt w => stmt.1.1 = true ∧ w = (stmt.1.2, 1))
-      (fun _ _ out w => out.1.1 = true ∧ w = (out.1.2, 1, ()))
+        (taggedCompatibility R₁ R₂)).rbrKnowledgeSoundnessUsing
+      {q : _ × (Bool × ℕ) | q.1.1.1 = true ∧ q.2 = (q.1.1.2, 1)}
+      {q : _ × (Bool × ℕ × Unit) | q.1.1.1 = true ∧ q.2 = (q.1.1.2, 1, ())}
       ⟨combineDraw oracleRoles (oracleGuessProtocolSpec R₁) (fun _ => oracleGuessProtocolSpec R₂)
         (oracleGuessDraw R₁) (fun _ => oracleGuessDraw R₂)⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (oracleGuessProtocolSpec R₁)
         (fun _ => oracleGuessProtocolSpec R₂)
         (fun _ => ((1 : ℝ≥0) / Fintype.card R₁ : ℝ≥0∞))
-        (fun _ _ => ((1 : ℝ≥0) / Fintype.card R₂ : ℝ≥0∞))) :=
-  OracleVerifier.rbrKnowledgeSoundnessUsing_append
-    (Wmid := fun _ _ => ℕ × Bool) (WitIn₂ := fun _ => Option Bool)
-    (W₂ := fun _ _ _ => Bool × Unit)
-    (taggedGuessVerifier R₁) (fun _ => taggedGuessVerifier R₂) _ (taggedGuessAccepts R₁)
-    (relOut₁ := fun _ _ out w => out.1.1 = true ∧ w = (1, out.1.2))
-    (relMid := fun out w => out.1.1 = true ∧ w = some out.1.2)
-    (relOut₂ := fun _ _ _ out w => out.1.1 = true ∧ w = (out.1.2, ()))
-    (fun _ _ w => (1, w.getD false)) (fun _ _ _ w => (w.1, w.2.2))
-    (taggedGuess_rbrKnowledgeSoundnessUsing (fun b => (b, 1)) (fun b w => w = (b, 1))
-      (fun _ => rfl) (fun b w => w = (1, b)) Prod.snd (fun _ _ h => congrArg Prod.snd h))
-    (fun _ => taggedGuess_rbrKnowledgeSoundnessUsing some (fun b w => w = some b)
-      (fun _ => rfl) (fun b w => w = (b, ())) Prod.fst (fun _ _ h => congrArg Prod.fst h))
-    (fun _ _ w h => ⟨h.1, by simp [h.2]⟩)
-    (fun _ _ _ _ w h => ⟨h.1, by simp [h.2]⟩)
+        (fun _ _ => ((1 : ℝ≥0) / Fintype.card R₂ : ℝ≥0∞))) := by
+  have h₁ := taggedGuess_rbrKnowledgeSoundnessUsing (R := R₁)
+    (WitIn := Bool × ℕ) (W := ℕ × Bool)
+    (fun b => (b, 1)) (fun b w => w = (b, 1)) (fun _ => rfl)
+    (fun b w => w = (1, b)) Prod.snd (fun _ _ h => congrArg Prod.snd h)
+  have h₂ := taggedGuess_rbrKnowledgeSoundnessUsing (R := R₂)
+    (WitIn := Option Bool) (W := Bool × Unit)
+    some (fun b w => w = some b) (fun _ => rfl)
+    (fun b w => w = (b, ())) Prod.fst (fun _ _ h => congrArg Prod.fst h)
+  exact appendTagged (taggedGuessVerifier R₁) (taggedGuessVerifier R₂)
+    (taggedCompatibility R₁ R₂) (taggedGuessAccepts R₁)
+    (draw₁ := ⟨oracleGuessDraw R₁⟩) (draw₂ := ⟨oracleGuessDraw R₂⟩)
+    (ε₁ := fun _ => ((1 : ℝ≥0) / Fintype.card R₁ : ℝ≥0∞))
+    (ε₂ := fun _ => ((1 : ℝ≥0) / Fintype.card R₂ : ℝ≥0∞)) h₁ h₂
 
 /-- Concrete `Fin 2` then `Fin 3` instantiation of `twoStageDistinct_rbrKnowledgeSoundnessUsing`,
 checking the distinct error bounds `1 / 2 < 1` and `1 / 3 < 1` at the two challenge nodes. -/
@@ -709,17 +755,9 @@ noncomputable def twoStageFin2Fin3Error :
 
 theorem twoStageFin2Fin3_rbrKnowledgeSoundnessUsing :
     ((taggedGuessVerifier (Fin 2)).append (fun _ => taggedGuessVerifier (Fin 3))
-        (OracleVerifier.OutputCompatibility.ofQueried _ _
-          (fun stmt v =>
-            (taggedGuessAccepts (Fin 2)).outQ stmt (Generic.Transcript.split _ _ v).1)
-          (fun stmt v =>
-            (taggedGuessAccepts (Fin 2)).out stmt (Generic.Transcript.split _ _ v).1)
-          (fun _ _ _ => (taggedGuessAccepts (Fin 2)).simulateQ_outQ _ _ _)
-          (fun _ _ _ _ h =>
-            (taggedGuessAccepts (Fin 2)).accepted _ _ _ _ h))).rbrKnowledgeSoundnessUsing
-      (WitIn := fun _ => Bool × ℕ) (W := fun _ _ => Bool × ℕ × Unit)
-      (fun stmt w => stmt.1.1 = true ∧ w = (stmt.1.2, 1))
-      (fun _ _ out w => out.1.1 = true ∧ w = (out.1.2, 1, ()))
+        (taggedCompatibility (Fin 2) (Fin 3))).rbrKnowledgeSoundnessUsing
+      {q : _ × (Bool × ℕ) | q.1.1.1 = true ∧ q.2 = (q.1.1.2, 1)}
+      {q : _ × (Bool × ℕ × Unit) | q.1.1.1 = true ∧ q.2 = (q.1.1.2, 1, ())}
       ⟨combineDraw oracleRoles (oracleGuessProtocolSpec (Fin 2))
         (fun _ => oracleGuessProtocolSpec (Fin 3))
         (oracleGuessDraw (Fin 2)) (fun _ => oracleGuessDraw (Fin 3))⟩

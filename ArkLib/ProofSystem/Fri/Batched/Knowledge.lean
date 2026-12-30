@@ -209,7 +209,7 @@ combined word makes the seed bad (`batchBad_of_proximityRelation`), with probabi
 `caError G C δ δ` (`prob_batchKnowledgeBad_le`). -/
 theorem batchRound_rbrKnowledgeSoundness :
     (oracleVerifier (batchRound G)).rbrKnowledgeSoundness
-      (batchedProximityRelation ω s d δ) (fun _ _ => proximityRelation ω s d (δ : ℝ))
+      {q | batchedProximityRelation ω s d δ q.1 q.2} {q | proximityRelation ω s d (δ : ℝ) q.1 q.2}
       (fun _ => caError G ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) :
         Submodule F (Fin (2 ^ n) → F)) : Set (Fin (2 ^ n) → F)) δ δ) := by
   refine oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
@@ -237,10 +237,10 @@ At the batching round it ignores the polynomial that FRI's extractor returns for
 and decodes the input words (`batchRound_rbrKnowledgeSoundness`).
 `Choreo.rbrKnowledgeSoundnessUsing_bind` composes the two rounds. -/
 theorem batchedFri_rbrKnowledgeSoundness {WitOut : Type}
-    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
-      Prop) :
+    (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
+      WitOut)) :
     (oracleVerifier (batchedFri ω s hs d l G)).rbrKnowledgeSoundness
-      (batchedProximityRelation ω s d δ) (fun _ _ => relOut)
+      {q | batchedProximityRelation ω s d δ q.1 q.2} relOut
       (batchedFriRbrError ω s d l G θ δ) := by
   rw [Choreo.rbrKnowledgeSoundness_iff_uniformDraw, uniformDraw_append]
   exact rbrKnowledgeSoundnessUsing_bind _ _ (batchRound_rbrKnowledgeSoundness ω s d G δ)

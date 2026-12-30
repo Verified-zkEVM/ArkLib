@@ -52,11 +52,11 @@ variable {F : Type} [Field F] [Fintype F] [DecidableEq F] {ι ι' : Type}
 symbols. The positions relation depends only on the pending claims and history. -/
 def replyStageKnowledgeStateFunction :
     (oracleVerifier (replyStage (R := R) (B := readOracles F ι ι' k k') C replyMode)
-      ).KnowledgeStateFunction (W := fun _ _ => (Fin (2 ^ (k' + c')) → F))
-      (positionsOutRel (X := ReadStmt R) D k' A' (fun y => y.2.2) (fun y => y.1.claims) C
-        (fun y => V y.1.history y.2))
-      (fun _ _ => readInRel (B := readOracles F ι ι' k k') R D A' (fun y => y.2.2) C
-        (fun y => V y.1.history y.2)) := by
+      ).KnowledgeStateFunction
+      {q | positionsOutRel (X := ReadStmt R) (B := readOracles F ι ι' k k') D k' A'
+        (fun y => y.2.2) (fun y => y.1.claims) C (fun y => V y.1.history y.2) q.1 q.2}
+      {q | readInRel (B := readOracles F ι ι' k k') R D A' (fun y => y.2.2) C
+        (fun y => V y.1.history y.2) q.1 q.2} := by
   cases replyMode with
   | none =>
     exact badEventsKnowledgeStateFunction (replyStage (R := R) C .none) _ _
@@ -143,18 +143,17 @@ def readPhase :
 
 variable (hi : 0 < mode.samples → CoversIdx idx)
   (hu : mode.samples = 0 → ∀ g, (candidates D k' A' g).card ≤ 1)
-  (K : (oracleVerifier read).KnowledgeStateFunction (W := fun _ _ => (Fin (2 ^ (k' + c')) → F))
-    (readInRel (B := readOracles F ι ι' k k') R D A' (fun y => y.2.2) C
-        (fun y => V y.1.history y.2))
-    (fun _ _ => readOutRel (B := readOracles F ι ι' k k') R D A' (fun y => y.2.2)))
+  (K : (oracleVerifier read).KnowledgeStateFunction
+      {q | readInRel (B := readOracles F ι ι' k k') R D A' (fun y => y.2.2) C
+        (fun y => V y.1.history y.2) q.1 q.2}
+      {q | readOutRel (B := readOracles F ι ι' k k') R D A' (fun y => y.2.2) q.1 q.2})
 
 /-- The sample stage establishes the position relation. The reply adapter retains the claims,
 and the column proof establishes the input relation of the selected batch schedule. -/
 def readPhaseKnowledgeStateFunction :
     (oracleVerifier (readPhase k R C replyMode S idx mode order read batchMode)
-      ).KnowledgeStateFunction (W := fun _ _ => (Fin (2 ^ (k' + c')) → F))
-      (sampleInput R C A V)
-      (fun _ _ => batchOutRel (O := (wordSlot F ι' k').bundle) D k' A' (fun y => y.2)) :=
+      ).KnowledgeStateFunction {q | sampleInput R C A V q.1 q.2}
+      {q | batchOutRel (O := (wordSlot F ι' k').bundle) D k' A' (fun y => y.2) q.1 q.2} :=
   bindKnowledgeStateFunction (oodStage S idx mode) _
     (oodStageKnowledgeStateFunction R C A V S idx D A' (fun y => y.2) mode hi
       (fun h o => hu h o.2)) <|

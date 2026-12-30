@@ -140,16 +140,15 @@ end mono
 at any node errors `ε'` with `ε c ≤ ε' c` at every challenge node `c` once it holds at `ε`. -/
 theorem OracleVerifier.rbrKnowledgeSoundnessUsing_mono {StmtIn StmtOut : Type}
     {protocol : OracleProtocolSpec} {inputOracles outputOracles : OracleBundle}
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+    {WitIn : Type}
+    {WitOut : Type}
     {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
-    {relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop}
-    {relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop}
+    {inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn)}
+    {outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut)}
     {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
     {ε ε' : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundnessUsing relIn relOut draw ε) (hε : ∀ c, ε c ≤ ε' c) :
-    V.rbrKnowledgeSoundnessUsing relIn relOut draw ε' := by
+    (h : V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε) (hε : ∀ c, ε c ≤ ε' c) :
+    V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε' := by
   rw [V.rbrKnowledgeSoundnessUsing_iff] at h ⊢
   exact Interactive.rbrKnowledgeSoundnessUsing_mono h hε
 
@@ -260,23 +259,22 @@ end noChallenge
 /-- **No round-by-round knowledge soundness of an oracle verifier at any error.** Let the input
 `stmt` (statement and input oracle data) have no input witness, and let the verifier `V` accept
 some oracle transcript `tr` with no challenge node, with an output `out` related to an output
-witness `w` by `relOut`. Then `V` is not round-by-round knowledge sound from `relIn` to `relOut`,
-for every node draw and every node error. -/
+witness `w` by `outputRelation`. Then no draw or error makes `V` round-by-round knowledge
+sound from `inputRelation` to `outputRelation`. -/
 theorem OracleVerifier.not_rbrKnowledgeSoundnessUsing_of_noChallenge {StmtIn StmtOut : Type}
     {protocol : OracleProtocolSpec} {inputOracles outputOracles : OracleBundle}
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+    {WitIn : Type}
+    {WitOut : Type}
     {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
-    {relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop}
-    {relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop}
+    {inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn)}
+    {outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut)}
     {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
     {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (stmt : StmtIn × inputOracles.Data) (hin : ∀ wit, ¬ relIn stmt wit)
-    (tr : OracleTranscript protocol) (w : W stmt tr)
-    (hacc : V.validAcceptance stmt tr {out | relOut stmt tr out w})
+    (stmt : StmtIn × inputOracles.Data) (hin : ∀ wit, (stmt, wit) ∉ inputRelation)
+    (tr : OracleTranscript protocol) (w : WitOut)
+    (hacc : V.validAcceptance stmt tr {out | (out, w) ∈ outputRelation})
     (hno : challengeNodesOn oracleRoles protocol tr.path = ∅) :
-    ¬ V.rbrKnowledgeSoundnessUsing relIn relOut draw ε := by
+    ¬ V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε := by
   rw [V.rbrKnowledgeSoundnessUsing_iff]
   exact Interactive.not_rbrKnowledgeSoundnessUsing_of_noChallenge stmt hin tr w hacc hno
 

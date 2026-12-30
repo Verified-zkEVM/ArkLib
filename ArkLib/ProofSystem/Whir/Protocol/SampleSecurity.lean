@@ -112,7 +112,8 @@ def sampleAgreement (fs : FoldStmt R (k' + c')) (o : O.Data) :=
 /-- The history map identifies the sampling and position relations. -/
 private def restoreKnowledge (fs : FoldStmt R (k' + c')) :=
   badEventsKnowledgeStateFunction (restoreHistory (O := O) R fs)
-    (oodOutRel D k' A' word (sampleAgreement R C A V fs)) (sampleOutput R C A V D A' word)
+    {q | oodOutRel D k' A' word (sampleAgreement R C A V fs) q.1 q.2}
+    {q | sampleOutput R C A V D A' word q.1 q.2}
     (fun _ => .done) (fun _ _ w => w) (fun _ _ _ _ h => .inl h)
 
 section Adapter
@@ -120,16 +121,16 @@ section Adapter
 variable {p : OracleProtocolSpec}
   (s : OracleScript (List (LinearClaim F (k' + c'))) O (List (LinearClaim F (k' + c'))) O p
     (Fin (2 ^ (k' + c')) → F) (Fin (2 ^ (k' + c')) → F))
-  (K : ∀ fs, (oracleVerifier s).KnowledgeStateFunction (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
-    (oodInRel (B := O) (k := k') (c := c') (sampleAgreement R C A V fs))
-    (fun _ _ => oodOutRel D k' A' word (sampleAgreement R C A V fs)))
+  (K : ∀ fs, (oracleVerifier s).KnowledgeStateFunction
+      {q | oodInRel (B := O) (k := k') (c := c') (sampleAgreement R C A V fs) q.1 q.2}
+      {q | oodOutRel D k' A' word (sampleAgreement R C A V fs) q.1 q.2})
 
 /-- Select the sampling state function at the input history. -/
 private def withHistory :
     (oracleVerifier fun fs : FoldStmt R (k' + c') =>
       (s [fs.claim]).bind (restoreHistory R fs)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
-      (sampleInput R C A V) (fun _ _ => sampleOutput R C A V D A' word) :=
+      {q | sampleInput R C A V q.1 q.2}
+      {q | sampleOutput R C A V D A' word q.1 q.2} :=
   (KnowledgeStateFunction.comapFamily
     (fun fs => bindKnowledgeStateFunction s (restoreHistory R fs) (K fs)
       (restoreKnowledge R C A V D A' word fs))
@@ -167,7 +168,7 @@ end Adapter
 private def noSamples (mode : OodMode) (h : mode.samples = 0)
     (hu : ∀ o, (candidates D k' A' (word o)).card ≤ 1) :=
   badEventsKnowledgeStateFunction (oodStage (B := O) (R := R) S idx mode)
-    (sampleInput R C A V) (sampleOutput R C A V D A' word)
+    {q | sampleInput R C A V q.1 q.2} {q | sampleOutput R C A V D A' word q.1 q.2}
     (fun _ => BadEventTree.none _) (fun _ _ w => w) fun x tr w _ hout => by
       have he : ((oodStage (B := O) S idx mode x.1).eval x.2 tr).2 =
           (⟨x.1.history, [], none, [x.1.claim]⟩, x.2) := by
@@ -194,8 +195,8 @@ variable (mode : OodMode) (hi : 0 < mode.samples → CoversIdx idx)
 retains the history that defines the virtual old word. -/
 @[no_expose] def oodStageKnowledgeStateFunction :
     (oracleVerifier (oodStage (B := O) (R := R) S idx mode)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
-      (sampleInput R C A V) (fun _ _ => sampleOutput R C A V D A' word) := by
+      {q | sampleInput R C A V q.1 q.2}
+      {q | sampleOutput R C A V D A' word q.1 q.2} := by
   cases mode with
   | none => exact noSamples R C A V S idx D A' word .none rfl (hu rfl)
   | block s =>

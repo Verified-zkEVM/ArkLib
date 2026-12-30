@@ -926,7 +926,8 @@ local instance g256Sampleable : SampleableType (ConcreteBTField 3) :=
 The node errors sum to less than one on every path. -/
 theorem rbrLevel256 :
     (oracleVerifier (binaryAffineWhir levelParams256)).rbrKnowledgeSoundness
-      (whirInRel domain256.code 1 6) (fun _ _ => whirOutRel .direct)
+      {q | whirInRel domain256.code 1 6 q.1 q.2}
+      {q | whirOutRel .direct q.1 q.2}
       (whirRbrError (binaryAffineWhirSpec levelParams256)
         (binaryAffineBounds levelParams256 6 levelCerts256)
         (binaryAffineErrors levelParams256 6 levelCerts256)) ∧

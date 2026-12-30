@@ -245,8 +245,8 @@ language of plain Sum-check and the errors of `oracleSummandRev_sumcheck_rbrSoun
 `sumcheck_rbrKnowledgeSoundness` with `language_oracleSummandRev`. -/
 theorem oracleSummandRev_sumcheck_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier ((oracleSummandRev R deg).sumcheck D n)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ (oracleSummand R deg).language D n)
-      (fun _ _ out (_ : Unit) => out ∈ (oracleSummand R deg).language D 0)
+      ((oracleSummand R deg).language D n).unitRelation
+      ((oracleSummand R deg).language D 0).unitRelation
       (sumcheckRbrError R deg n) := by
   have h := (oracleSummandRev R deg).sumcheck_rbrKnowledgeSoundness D n
   rwa [language_oracleSummandRev, language_oracleSummandRev] at h

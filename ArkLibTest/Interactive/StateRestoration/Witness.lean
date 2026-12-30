@@ -297,40 +297,43 @@ private def challenge (tr : Transcript protocolSpec) : Bool := tr.1
 private def acceptTrue : Verifier emptySpec protocolSpec Unit Unit where
   verify _ tr := OptionT.mk (pure (if challenge tr = true then some () else none))
 
-private abbrev Witness (_ : Unit) (tr : Transcript protocolSpec) :=
-  { _u : Unit // challenge tr = true }
-
-private def decodeRBR (stmt : Unit) (tr : Transcript protocolSpec) (_ : Unit) :
-    Option (Witness stmt tr) :=
-  if h : challenge tr = true then some ⟨(), h⟩ else none
-
 private abbrev unitRelation : Set (Unit × Unit) := Set.univ
 
-private def relOut (stmt : Unit) (tr : Transcript protocolSpec) (_ : Unit)
-    (_ : Witness stmt tr) : Prop := True
+/-- Leaf extraction records the challenge. Root extraction succeeds only for `true`. -/
+private def challengeState :
+    KnowledgeStateFunction plainRoles protocolSpec Unit (fun _ _ => Unit) (fun _ => Unit)
+      (fun x w => (x, w) ∈ unitRelation)
+      (fun x tr w => acceptTrue.validAcceptance world.impl x tr {t | (t, w) ∈ unitRelation}) where
+  Witness _ {_} _ _ := Bool
+  toFun _ {_} _ _ w := w = true
+  extractRoot _ b := if b then some () else none
+  extractStep _ {_ _} _ _ _ w := w
+  extractLeaf _ path history _ := challenge (PartialTranscriptAt.complete plainRoles path history)
+  emptyTranscript _ _ h := ⟨(), by simp [h], trivial⟩
+  proverMove _ _ _ _ _ _ h := h
+  fullTranscript path history stmt _ h := by
+    let tr := PartialTranscriptAt.complete plainRoles path history
+    obtain ⟨st, verdict, final, hrun, _⟩ :=
+      (acceptTrue.validAcceptance_iff_support world.impl stmt tr _).mp h
+    change (some verdict, final) ∈ support
+      (pure ((if challenge tr = true then some () else none), st) : ProbComp _) at hrun
+    change challenge tr = true
+    by_contra hfalse
+    simp [hfalse] at hrun
 
 private theorem rbr :
-    acceptTrue.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ unitRelation)
-      relOut (fun _ => 0) := by
-  refine ⟨{
-    Witness := fun _ {_} _ _ => Unit
-    toFun := fun _ {_} _ _ _ => True
-    extractRoot := fun _ _ => some ()
-    extractStep := fun _ {_ _} _ _ _ _ => ()
-    extractLeaf := fun _ _ _ _ => ()
-    emptyTranscript := fun _ _ _ => ⟨(), rfl, trivial⟩
-    proverMove := fun {_ _} _ _ _ _ _ _ _ => trivial
-    fullTranscript := fun _ _ _ _ _ => trivial }, ?_⟩
+    acceptTrue.rbrKnowledgeSoundness world.impl unitRelation unitRelation (fun _ => 0) := by
+  refine ⟨challengeState, ?_⟩
   intros
-  simp
+  simp [challengeState]
 
 /-- On the rejecting view, the completed-view extractor returns no witness. -/
 example :
-    ((rbr.choose.srExtractor (ambient := emptySpec) (DecodedWit := Unit) decodeRBR).extract
+    ((challengeState.srExtractor (ambient := emptySpec)).extract
       () _ (⟨⟨false, ()⟩, rfl⟩) () [] []).run = pure none := rfl
 
 /-- The verifier that accepts only challenge `true` has zero SR knowledge error at every budget
-with a decoder that succeeds at challenge `true`. -/
+with the unit output witness. -/
 example (Q : ℕ) :
     acceptTrue.srKnowledgeSoundness (Out := fun _ _ => Unit) world counts unitRelation
       unitRelation SROutcome.verdict (fun _ _ _ _ w => some w)
@@ -339,17 +342,7 @@ example (Q : ℕ) :
     (world := world) (counts := counts) (inputRelation := unitRelation)
     (outputRelation := unitRelation) (Out := fun _ _ => Unit)
     (DecodedWit := Unit) (Q := Q) (statement := SROutcome.verdict)
-    (witness := fun _ _ _ _ w => some w) rbr decodeRBR
-    (by
-      intro stmt tr t w h _
-      obtain ⟨st, verdict, final, hrun, rfl⟩ :=
-        (acceptTrue.validAcceptance_iff_support world.impl stmt tr _).mp h
-      change (some verdict, final) ∈ support
-        (pure ((if challenge tr = true then some () else none), st) : ProbComp _) at hrun
-      rw [support_pure, Set.mem_singleton_iff] at hrun
-      cases hb : challenge tr with
-      | false => simp [hb] at hrun
-      | true => exact ⟨⟨(), hb⟩, by simp [decodeRBR, hb], trivial⟩)
+    (witness := fun _ _ _ _ w => some w) rbr
     (fun _ => trivial)
 
 end Coin

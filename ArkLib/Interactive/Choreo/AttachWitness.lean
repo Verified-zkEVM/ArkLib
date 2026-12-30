@@ -142,7 +142,7 @@ theorem attachWitness_rbrKnowledgeSoundnessUsing
       (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done))
       ProbComp) :
     (oracleVerifier (attachWitness (StmtIn := StmtIn) (In := In) I)).rbrKnowledgeSoundnessUsing
-      rel (fun _ _ out (_ : Unit) => out ∈ L) draw 0 :=
+      {q | rel q.1 q.2} L.unitRelation draw 0 :=
   RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _
     (attachWitnessCert I hL draw 0)
 

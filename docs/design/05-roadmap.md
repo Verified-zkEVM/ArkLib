@@ -60,11 +60,10 @@ port a protocol.
    (`Security/Implications/KnowledgeSoundness.lean`) gives straight-line knowledge soundness, with
    the state function's backward maps as the extractor. It takes
    `OracleVerifier.rbrKnowledgeSoundnessUsing` with a draw and an error per challenge node.
-   It also needs a decoder compatible with the output relation, namely a map `decode` from the
-   prover's output witness to an output witness of the state function, and the hypothesis `hrel`.
-   `hrel` asks that `decode` gives a valid output witness whenever the verifier accepts and the
-   output decoder reads a related witness from the prover's output. With stage programs
-   (`MeasuredKnowledgeStateFunction`) and a budgeted program for `decode`,
+   State the input and output relations as sets of statement-witness pairs. The output decoder
+   returns a witness of the state function's output type. The extractor runs the backward maps
+   directly on that witness, and the game checks the same output relation. With stage programs
+   (`MeasuredKnowledgeStateFunction`),
    `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/MeasuredKnowledgeSoundness.lean`) also bounds the operation counts of
    that extractor. The client should name such stage programs.
@@ -247,9 +246,12 @@ supplies `KnowledgeStateFunction.toPlain`, `locallyBounded_toPlain` and `extract
 `toPlain` needs a leaf map `leaf` with `K.extractAlong x tr w = some (leaf x tr w)` for every
 input, transcript and output witness (`hleaf`), rejected transcripts included. Local boundedness
 does not give this equation, since the root map may return `none`, so a FRI proof has to show
-that its oracle state function extracts on every transcript. With that equation and the
-output-validity premise, `Choreo.toPlain_srKnowledgeSoundnessWithResources`
-(`Choreo/MeasuredFiatShamir.lean`) gives the measured transfer. The cost proof can then run the
+that its oracle state function extracts on every transcript. With that equation,
+`Choreo.toPlain_srKnowledgeSoundnessWithResources` (`Choreo/MeasuredFiatShamir.lean`) gives the
+measured transfer. Its other premises are the agreement of the measured and the plain extractor
+(`agree`), local boundedness, the stage budget, the move bound and the keyed-query counting
+proof. It takes no output-validity premise: the state functions and the game share one output
+relation. The cost proof can then run the
 original oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured stages.
 The world and sampler facts are already public
 (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,

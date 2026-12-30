@@ -280,7 +280,8 @@ version is at commit
 with the same error and fresh uniform challenges. The extractor
 `spartanStraightLineExtractor` returns `spartanExtract tr`. The proof applies
 `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing` to the
-state function of `spartan_extractAlong`.
+state function of `spartan_extractAlong` with its output witness pulled back to the decoder's
+witness type. The extractor ignores that witness.
 
 Sumcheck on the interaction layer is the Sumcheck in
 [`ArkLib/ProofSystem/Sumcheck/`](../../ArkLib/ProofSystem/Sumcheck/), which
@@ -406,6 +407,14 @@ partial transcript and a backward map to each move. The map takes a witness afte
 to a witness before it. The leaf and step maps are total, and the root map can return `none`.
 The definition places no computational restriction on these maps.
 
+The generic forms in `Interactive` allow the input witness type to depend on the statement
+and the output witness type to depend on the statement and transcript. Verifiers and scripts
+use fixed witness types and relations `inputRelation : Set (StmtIn × WitIn)` and
+`outputRelation : Set (StmtOut × WitOut)`. For an oracle verifier, each statement includes
+its oracle data. A valid output witness `w` requires acceptance with some statement `t`
+such that `(t, w) ∈ outputRelation`. Sequential stages share one relation `midRelation` at
+their boundary. A language `L` gives the relation `L.unitRelation` with witness type `Unit`.
+
 `rbrKnowledgeSoundnessUsing` requires a state function that bounds the probability of a bad
 challenge at every receiver prefix. The challenge node determines the draw and the error.
 The set of bad challenges can depend on the full partial transcript.
@@ -420,15 +429,13 @@ round-by-round knowledge soundness implies non-adaptive straight-line knowledge 
 `WithExtractor` forms for a given state function). As in
 `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`, the error is the supremum over protocol
 paths of the sum of the node errors along each path. The extractor
-(`KnowledgeStateFunction.straightLineExtractor`, `oracleStraightLineExtractor`) decodes the
-prover's output witness and runs the backward maps of the state function along the transcript,
-with no rewinding, coins or queries. It is computable when the backward maps and the map `decode`
-are. The forms that start from the existential round-by-round statement supply no executable state
-function. Like every non-adaptive straight-line extractor it has cost `0` in the non-adaptive game. The
-measured form below bounds its operation counts for a state function with stage programs. The map `decode` turns the decoded output witness into an output witness of the state
-function. The hypothesis `hrel` asks that the result is valid whenever the verifier accepts the
-output statement, the output decoder reads the witness from the prover's output, and the witness
-is in the output relation.
+(`KnowledgeStateFunction.straightLineExtractor`, `oracleStraightLineExtractor`) runs the backward
+maps along the transcript from the witness that the output decoder returns for the accepted
+statement. The state function and the knowledge game use the same output relation and witness
+type. The extractor uses no rewinding, coins or queries. It is computable when the backward
+maps are. The existential round-by-round hypothesis alone supplies no executable state function.
+The non-adaptive game assigns the straight-line extractor cost `0`. The measured form below
+bounds its operation counts given programs for the stages.
 
 **State restoration.** The game (`srGame`, `Security/StateRestoration/Game.lean`) runs on any
 plain protocol spec. A restoration key is an input statement and a challenge node, which fixes the
@@ -441,10 +448,9 @@ completed view. `Verifier.srSoundness_of_rbrSoundness` and
 supremum of the node errors plus the supremum over paths of the sum of the node errors along the
 path, when the budget `Q` counts every keyed query. Their `_uniform` forms give `(Q + k) * e` for
 node errors at most `e` and at most `k` challenges per path. The knowledge extractor
-(`KnowledgeStateFunction.srExtractor`) decodes the output witness and runs the named backward
-maps along the completed transcript. The knowledge theorems also need the decoder premise
-`hrel`: every external witness related to an accepted output must decode to a witness that
-satisfies the terminal relation. The game adds no salt of its own. A protocol can carry salt in
+(`KnowledgeStateFunction.srExtractor`) runs the backward maps along the completed transcript
+from the witness that the game supplies. The game checks the same output relation as the state
+function. The game adds no salt of its own. A protocol can carry salt in
 its prover messages, and the salt is then part of every later key. The game is an unsalted tree
 variant of the salted games that the [paper page](../kb/papers/ChiesaYogev2024.md) compares it
 with. Those games give each round a separate salt field that the prover chooses. No theorem proves
@@ -478,15 +484,14 @@ these programs charge, and
 cost bound (`Verifier.nonAdaptiveKnowledgeSoundnessWithResources`). The extractor returns the run of
 a named measured program for each input statement and transcript. Every execution path of that
 program costs at most a budget. `Implications/MeasuredKnowledgeSoundness.lean` proves it
-for the straight-line extractor of a locally bounded `MeasuredKnowledgeStateFunction` and a
-budgeted program for `decode`. The program decodes the output witness and runs
-`MeasuredStages.programAlong`, and its budget is the decoding budget plus the leaf bound, the step
-bound once per move and the root bound. The error is the one of the classical theorem. The budget
-does not charge the choice of the program from the statement and transcript, the verifier's run
-or the output decoder `D`.
+for the straight-line extractor of a locally bounded `MeasuredKnowledgeStateFunction`.
+The extractor runs `MeasuredStages.programAlong` directly on the output witness. Its budget
+is the leaf bound plus the step bound once per move and the root bound.
+The classical and measured theorems give the same error. The budget excludes the choice
+of program from the statement and transcript, the verifier's run and the output decoder `D`.
 The [accounting boundary](03a-extractor-efficiency.md#proof-and-accounting-boundary) applies to all
-these certificates. The [native composition priorities](05-roadmap.md#native-resource-composition)
-own the remaining client and resource-closure work.
+these certificates. The [roadmap](05-roadmap.md#native-resource-composition) lists the
+remaining work on clients and resource bounds.
 
 **Scripts.** `ArkLib/Interactive/Choreo/FiatShamir.lean` connects the Choreo knowledge API to
 state restoration and Fiat–Shamir. A script states round-by-round knowledge soundness of its
@@ -496,14 +501,14 @@ soundness of the plain verifier `V.toPlain` over every world for the empty spec,
 `challengeQueryImpl plainRoles p.toPlain`. `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`
 and `Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` then give state-restoration
 and Fiat–Shamir knowledge soundness of `V.toPlain` with error `(Q + k) * e`, where `e` bounds the
-node errors and `k` bounds the challenges on a path. They apply when two conditions hold. The
-decoder must turn every valid decoded output witness of an accepted output into an output witness
-of the oracle statement (`hrel`). Every keyed challenge query must count toward the budget
+node errors and `k` bounds the challenges on a path. Both theorems use the oracle verifier's
+input and output relations. Every keyed challenge query must count toward the budget
 (`hcounts`). The Fiat–Shamir game runs over `world.prod (.cached _)`, the product of the ambient
 world and the cache of the keyed challenge oracle, and the theorem builds that cache itself.
 `ArkLibTest/Interactive/Choreo/FiatShamir.lean` applies both corollaries to a toy `protocol`
 block, and the Fiat–Shamir corollary to two rounds of Sum-check over `ZMod 17`, with error
-`1 / 17` at each challenge. No protocol under `ArkLib/ProofSystem/` applies them yet.
+`1 / 17` at each challenge. WHIR uses the versions with a specified extractor in
+`ArkLib/ProofSystem/Whir/Protocol/MeasuredKnowledge.lean`.
 `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`
 (`ArkLib/Interactive/Choreo/Extraction.lean`) turns the same round-by-round statement into
 non-adaptive straight-line knowledge soundness of the oracle verifier itself, with every challenge
@@ -514,19 +519,20 @@ and runs the extractor of the toy block's first step on concrete transcripts.
 measured state function, and the test instantiates it for the first step with named stage
 programs.
 
+FRI and WHIR both have measured straight-line extractors
+(`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources` and
+`Whir.whir_nonAdaptiveKnowledgeSoundnessWithResources`). WHIR also applies the script theorems
+in `Choreo/MeasuredFiatShamir.lean` to bound the cost of state restoration
+(`whir_srKnowledgeSoundnessWithResources`) and Fiat–Shamir extraction
+(`whir_fiatShamir_knowledgeSoundnessWithResources`).
+
 **Open.** There is no interaction-layer rewinding extractor and no BCS bridge from state
 restoration. Fiat–Shamir knowledge soundness follows from round-by-round knowledge soundness
 through state restoration (`Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` in
 `ArkLib/Interactive/FiatShamir/KnowledgeSoundness.lean`). Record
 [D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes the
 rewinding design. The former state-restoration game with a separate prover-chosen salt field per
-round has no dedicated theorem now. The measured state-restoration form
-(`Verifier.srKnowledgeSoundnessWithResources`) has no protocol instance yet. No protocol under
-`ArkLib/ProofSystem/` instantiates the state-restoration certificates yet, and FRI
-(`Fri.friMeasuredKnowledgeStateFunction`) is the only protocol with measured extraction
-stages; the other clients are the acceptance examples. FRI has an end-to-end measured
-straight-line theorem (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`). The Choreo
-state-restoration theorem has no measured form yet. Probability bounds use small moves
+round has no dedicated theorem now. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 `Security/RoundByRound/Prefix.lean` records. The [design roadmap](05-roadmap.md) lists this work.
 

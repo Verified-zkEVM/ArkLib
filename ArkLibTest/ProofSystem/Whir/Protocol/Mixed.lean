@@ -173,7 +173,8 @@ theorem split_secure : OverflowSecurity split splitBounds splitErrors where
 word to the one-point word. -/
 theorem split_rbrKnowledgeSoundness :
     (oracleVerifier (overflowStep split)).rbrKnowledgeSoundness
-      (wordRel Overflow.E.toEvaluableCode 1 2) (fun _ _ => wordRel OnePoint.code 0 1)
+      {q | wordRel Overflow.E.toEvaluableCode 1 2 q.1 q.2}
+      {q | wordRel OnePoint.code 0 1 q.1 q.2}
       (overflowRbrError split splitBounds splitErrors) :=
   overflowStep_rbrKnowledgeSoundness split splitBounds splitErrors split_secure
 

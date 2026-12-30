@@ -579,11 +579,9 @@ example (n : Move oracleRoles (.oracle Nat OracleInterface.instDefault))
 -- Disposition KC-068.
 /-- The prefix verifier is round-by-round knowledge sound with error one. -/
 theorem first_rbrKnowledgeSoundnessUsing :
-    OracleVerifier.rbrKnowledgeSoundnessUsing firstVerifier
-    (fun _ (_ : Nat) => False)
-      (fun _ tr z (_ : MidWitness tr) => z.1 = true) firstDraw (fun _ => 1) :=
-  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff ..).2
-    ⟨firstState, fun _ _ _ _ _ _ => prEvent_le_one _⟩
+    rbrKnowledgeSoundnessUsing oracleRoles firstProtocolSpec (StmtIn := Stmt)
+      (fun _ (_ : Nat) => False) validMid firstDraw (fun _ => 1) :=
+  ⟨firstState, fun _ _ _ _ _ _ => prEvent_le_one _⟩
 
 -- Disposition KC-120, KC-131.
 /-- Every suffix state function is locally bounded with error one. -/
@@ -610,17 +608,14 @@ example : compositeState.LocallyBounded
 -- Disposition KC-135, KC-303.
 /-- The appended verifier is round-by-round knowledge sound with the combined errors. -/
 theorem composed_rbrKnowledgeSoundnessUsing :
-    OracleVerifier.rbrKnowledgeSoundnessUsing composed (fun
-    _ (_ : Nat) => False)
-      (fun _ tr z (_ : OutWitness tr) => z.1 = true)
+    rbrKnowledgeSoundnessUsing oracleRoles combined (StmtIn := Stmt)
+      (fun _ (_ : Nat) => False) validOutput
       ⟨combineDraw oracleRoles firstProtocolSpec suffix firstDraw fun path' => secondDraw path'⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocolSpec suffix (fun _ => 1)
         (fun _ _ => 1)) :=
-  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff ..).2
-    (rbrKnowledgeSoundnessUsing_append oracleRoles
-      ((OracleVerifier.rbrKnowledgeSoundnessUsing_iff ..).1 first_rbrKnowledgeSoundnessUsing)
-      second_rbrKnowledgeSoundnessUsing
-      (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h))
+  rbrKnowledgeSoundnessUsing_append oracleRoles first_rbrKnowledgeSoundnessUsing
+    second_rbrKnowledgeSoundnessUsing
+    (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h)
 
 /-- The suffix state function over the suffix statement, a Boolean claim, after the prefix
 transcript `tr₁`; its witness carriers read the prefix oracle message. -/
@@ -672,16 +667,14 @@ def suffixState (tr₁ : OracleTranscript firstProtocolSpec) :
 -- Disposition KC-135.
 /-- The appended verifier is knowledge sound from a suffix stated over its own statement. -/
 example :
-    OracleVerifier.rbrKnowledgeSoundnessUsing composed (fun
-    _ (_ : Nat) => False)
-      (fun _ tr z (_ : OutWitness tr) => z.1 = true)
+    rbrKnowledgeSoundnessUsing oracleRoles combined (StmtIn := Stmt)
+      (fun _ (_ : Nat) => False) validOutput
       ⟨combineDraw oracleRoles firstProtocolSpec suffix firstDraw fun path => secondDraw path⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocolSpec suffix (fun _ => 1)
         (fun _ _ => 1)) :=
-  (OracleVerifier.rbrKnowledgeSoundnessUsing_iff ..).2 <|
   rbrKnowledgeSoundnessUsing_append_of_mid oracleRoles (T := fun _ => Bool)
     (fun _ tr₁ => bit tr₁.2.1)
-    ((OracleVerifier.rbrKnowledgeSoundnessUsing_iff ..).1 first_rbrKnowledgeSoundnessUsing)
+    first_rbrKnowledgeSoundnessUsing
     (fun tr₁ => ⟨suffixState tr₁, fun _ _ _ _ _ _ => prEvent_le_one _⟩)
     (fun _ _ w => w) (fun _ _ _ w => w)
     (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h)
@@ -713,28 +706,52 @@ def indexedCertificate : KnowledgeStateFunction plainRoles indexedProtocolSpec N
   fullTranscript _ _ _ _ _ := trivial
 
 /-- The standalone verifier theorem quantifies statement-indexed input and output witnesses. -/
-theorem indexed_standalone : Verifier.rbrKnowledgeSoundnessUsing indexedVerifier impl
-    (fun n (_ : Fin (n + 1)) => True) (fun n _ _ (w : Fin (n + 1)) => w.val ≤ n)
-    indexedDraw (fun _ => 0) :=
+theorem indexed_standalone :
+    rbrKnowledgeSoundnessUsing plainRoles indexedProtocolSpec (StmtIn := Nat)
+      (fun n (_ : Fin (n + 1)) => True)
+      (fun n tr (w : Fin (n + 1)) => indexedVerifier.validAcceptance impl n tr
+        (Set.ofPred fun _ => w.val ≤ n))
+      indexedDraw (fun _ => 0) :=
   ⟨indexedCertificate, fun _ _ _ pathPrefix => nomatch pathPrefix⟩
 
 /-- Verifier composition uses the suffix's standalone theorem at its own statement and witness
 family. Both witness maps are identities in the carrier selected by the statement. -/
 theorem indexed_composed :
-    Verifier.rbrKnowledgeSoundnessUsing
-      (indexedVerifier.append (fun _ => indexedVerifier)) impl (fun n (_ : Fin (n + 1)) => True)
-    (fun n _ _ (w : Fin (n + 1)) => w.val ≤ n)
+    rbrKnowledgeSoundnessUsing plainRoles
+      (indexedProtocolSpec.append (fun _ => indexedProtocolSpec)) (StmtIn := Nat)
+      (fun n (_ : Fin (n + 1)) => True)
+      (fun n tr (w : Fin (n + 1)) =>
+        (indexedVerifier.append (fun _ => indexedVerifier)).validAcceptance impl n tr
+          (Set.ofPred fun _ => w.val ≤ n))
     ⟨combineDraw plainRoles indexedProtocolSpec (fun _ => indexedProtocolSpec) indexedDraw
       (fun _ => indexedDraw)⟩
     (combineDraw (m := fun _ => ℝ≥0∞) plainRoles indexedProtocolSpec (fun _ => indexedProtocolSpec)
       (fun _ => 0) (fun _ _ => 0)) := by
-  apply Verifier.rbrKnowledgeSoundnessUsing_append_of_pure indexedVerifier
-    (fun _ => indexedVerifier)
-    impl (fun n _ => n) (fun _ _ => rfl) (fun _ _ w => w) (fun _ _ _ w => w)
-    indexed_standalone (fun _ => indexed_standalone)
-  · intro n tr w _
-    exact Nat.le_of_lt_succ w.isLt
-  · exact fun _ _ _ _ _ _ _ h => h
+  apply rbrKnowledgeSoundnessUsing_append_of_mid plainRoles (T := fun _ => Nat)
+    (protocol₁ := indexedProtocolSpec) (protocol₂ := fun _ => indexedProtocolSpec)
+    (fun n _ => n) indexed_standalone (fun _ => indexed_standalone)
+    (fun _ _ w => w) (fun _ _ _ w => w)
+  · intro tr n w _
+    rw [Verifier.validAcceptance_iff_support]
+    exact ⟨(), n, (), by simp [indexedVerifier], Nat.le_of_lt_succ w.isLt⟩
+  · intro n tr₁ tr₂ w h
+    obtain ⟨_, _, _, _, _, _, _, _, _, hw⟩ := indexedVerifier.validAcceptance_append
+      (fun _ => indexedVerifier) impl n tr₁ tr₂ _ h
+    rw [Verifier.validAcceptance_iff_support]
+    exact ⟨(), n, (), by simp [indexedVerifier], hw⟩
+
+-- The public composition uses the same set of pairs on both sides of the seam.
+example {A B C : Type} (input : Set (Nat × A)) (mid : Set (Nat × B)) (output : Set (Nat × C))
+    (h₁ : indexedVerifier.rbrKnowledgeSoundnessUsing impl input mid indexedDraw 0)
+    (h₂ : indexedVerifier.rbrKnowledgeSoundnessUsing impl mid output indexedDraw 0) :
+    (indexedVerifier.append (fun _ => indexedVerifier)).rbrKnowledgeSoundnessUsing impl
+      input output
+      ⟨combineDraw plainRoles indexedProtocolSpec (fun _ => indexedProtocolSpec) indexedDraw
+        (fun _ => indexedDraw)⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) plainRoles indexedProtocolSpec
+        (fun _ => indexedProtocolSpec) 0 (fun _ => 0)) :=
+  Verifier.rbrKnowledgeSoundnessUsing_append_of_pure indexedVerifier (fun _ => indexedVerifier)
+    impl (fun n _ => n) (fun _ _ => rfl) h₁ (fun _ => h₂)
 
 /-- One Boolean challenge. -/
 abbrev challengeProtocolSpec : ProtocolSpec := .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
@@ -779,27 +796,38 @@ def challengeCertificate : KnowledgeStateFunction plainRoles challengeProtocolSp
 
 /-- The challenge verifier is round-by-round knowledge sound with error zero. -/
 theorem challenge_standalone :
-    Verifier.rbrKnowledgeSoundnessUsing challengeVerifier impl
+    rbrKnowledgeSoundnessUsing plainRoles challengeProtocolSpec (StmtIn := Unit)
       (fun _ (_ : Unit) => True)
-      (fun _ tr t (_ : Fin (bitClaim tr.1 + 1)) => t = bitClaim tr.1)
+      (fun stmt tr (_ : Fin (bitClaim tr.1 + 1)) =>
+        challengeVerifier.validAcceptance impl stmt tr {t | t = bitClaim tr.1})
       challengeDraw (fun _ => 0) :=
   ⟨challengeCertificate, fun _ a _ _ _ _ => by simp [challengeCertificate]⟩
 
 /-- Verifier composition with an actual challenge. The challenge selects the middle claim, and
 the suffix witness carrier `Fin (n + 1)` at that claim is the prefix output witness carrier. -/
 theorem challenge_composed :
-    Verifier.rbrKnowledgeSoundnessUsing
-      (challengeVerifier.append (fun _ => indexedVerifier)) impl (fun _ (_ : Unit) => True)
-      (fun _ tr _ (w : Fin (bitClaim tr.1 + 1)) => w.val ≤ bitClaim tr.1)
+    rbrKnowledgeSoundnessUsing plainRoles
+      (challengeProtocolSpec.append (fun _ => indexedProtocolSpec)) (StmtIn := Unit)
+      (fun _ (_ : Unit) => True)
+      (fun stmt tr (w : Fin (bitClaim tr.1 + 1)) =>
+        (challengeVerifier.append (fun _ => indexedVerifier)).validAcceptance impl stmt tr
+          (Set.ofPred fun _ => w.val ≤ bitClaim tr.1))
       ⟨combineDraw plainRoles challengeProtocolSpec (fun _ => indexedProtocolSpec) challengeDraw
         (fun _ => indexedDraw)⟩
       (combineDraw (m := fun _ => ℝ≥0∞) plainRoles challengeProtocolSpec
         (fun _ => indexedProtocolSpec) (fun _ => 0) (fun _ _ => 0)) := by
-  apply Verifier.rbrKnowledgeSoundnessUsing_append_of_pure challengeVerifier
-    (fun _ => indexedVerifier) impl (fun _ tr => bitClaim tr.1) (fun _ _ => rfl)
-    (fun _ _ w => w) (fun _ _ _ w => w) challenge_standalone (fun _ => indexed_standalone)
-  · exact fun _ _ _ _ => rfl
-  · exact fun _ _ _ _ _ _ _ h => h
+  apply rbrKnowledgeSoundnessUsing_append_of_mid plainRoles (T := fun _ => Nat)
+    (protocol₁ := challengeProtocolSpec) (protocol₂ := fun _ => indexedProtocolSpec)
+    (fun _ tr => bitClaim tr.1) challenge_standalone (fun _ => indexed_standalone)
+    (fun _ _ w => w) (fun _ _ _ w => w)
+  · intro tr stmt w _
+    rw [Verifier.validAcceptance_iff_support]
+    exact ⟨(), bitClaim tr.1, (), by simp [challengeVerifier], rfl⟩
+  · intro stmt tr₁ tr₂ w h
+    obtain ⟨_, _, _, _, _, _, _, _, _, hw⟩ := challengeVerifier.validAcceptance_append
+      (fun _ => indexedVerifier) impl stmt tr₁ tr₂ _ h
+    rw [Verifier.validAcceptance_iff_support]
+    exact ⟨(), bitClaim tr₁.1, (), by simp [indexedVerifier], hw⟩
 
 /-- The composite draw samples the only challenge uniformly. -/
 example : combineDraw plainRoles challengeProtocolSpec (fun _ => indexedProtocolSpec) challengeDraw

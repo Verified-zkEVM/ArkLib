@@ -196,8 +196,8 @@ returns `()` (`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`). -/
 theorem generatorBatch_rbrKnowledgeSoundness [SampleableType S] (H : Finset F) {ε : ℝ≥0∞}
     (hG : ∀ v : Fin k → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (oracleVerifier (generatorBatch G polys B hB)).rbrKnowledgeSoundness
-      (fun q (_ : Unit) => q ∈ familyLanguage polys H)
-      (fun _ _ out (_ : Unit) => out ∈ B.language H)
+      (familyLanguage polys H).unitRelation
+      (B.language H).unitRelation
       (fun _ => ε) :=
   Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
     (generatorBatch_rbrSoundness G polys B hB H hG)

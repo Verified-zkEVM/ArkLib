@@ -114,8 +114,8 @@ theorem tailError_sum_le [Fintype F] (t : TailMode F n) (path : FreeM.Path (tail
 private def closeTerminal (mode : TerminalMode) :
     (oracleVerifier
       (terminal (c := n) (F := F) (B := O) (W := Fin (2 ^ n) → F) mode)).KnowledgeStateFunction
-      (W := fun _ _ => Unit) (fun x (_ : Unit) => x.1.1.Holds x.1.2)
-        (fun _ _ => whirOutRel mode) :=
+      {q : (LinearClaim F n × (Fin (2 ^ n) → F)) × O.Data | q.1.1.Holds q.1.2}.unitRelation
+      {q | whirOutRel mode q.1 q.2} :=
   ((terminalKnowledgeStateFunction (B := O) (F := F) (c := n) mode
     (fun _ _ _ (_ : Unit) => True)).weakenInput
       (relIn' := fun x _ => x.1.1.Holds x.1.2) (fun _ _ h => h.2)).restrictOutput
@@ -129,9 +129,8 @@ variable (T : TailBridge F n)
 private def closeTail :
     (oracleVerifier
       (tail (T.publicSummand O) T.grid T.codec T.rounds (Fin (2 ^ n) → F))).KnowledgeStateFunction
-      (W := fun _ _ => Unit)
-        (fun x (_ : Unit) => x ∈ (T.publicSummand O).language T.grid T.rounds)
-        (fun _ _ y _ => y ∈ (T.publicSummand O).language T.grid 0) :=
+      ((T.publicSummand O).language T.grid T.rounds).unitRelation
+      ((T.publicSummand O).language T.grid 0).unitRelation :=
   (tailKnowledgeStateFunction (T.publicSummand O) T.grid T.codec T.rounds).restrictOutput
     fun x tr w h => by
       unfold tail at h
@@ -143,9 +142,8 @@ private def closeFinish (mode : TerminalMode) (m : Fin (2 ^ n) → F) :
     (oracleVerifier fun y : F × (T.publicSummand O).Stmt 0 =>
       terminal (B := O) (W := Fin (2 ^ n) → F) mode
         (T.finish m ((y.1, y.2.1), y.2.2), m)).KnowledgeStateFunction
-      (W := fun _ _ => Unit)
-        (fun x (_ : Unit) => x ∈ (T.publicSummand O).language T.grid 0)
-        (fun _ _ => whirOutRel mode) :=
+      ((T.publicSummand O).language T.grid 0).unitRelation
+      {q | whirOutRel mode q.1 q.2} :=
   (KnowledgeStateFunction.comapFamily (fun _ : Unit =>
     closeTerminal (O := O) (F := F) (n := n) mode) (fun _ => ())
     (fun x : (F × (T.publicSummand O).Stmt 0) × O.Data =>
@@ -157,7 +155,8 @@ end Sumcheck
 /-- The optional Sum-check reduces the corrected claim to the terminal claim. -/
 @[no_expose] def closeEndKnowledgeStateFunction (mode : TerminalMode) : (t : TailMode F n) →
     (oracleVerifier (closeEnd (O := O) mode t)).KnowledgeStateFunction
-      (W := fun _ _ => Unit) (fun x (_ : Unit) => x.1.1.Holds x.1.2) (fun _ _ => whirOutRel mode)
+      {q : (LinearClaim F n × (Fin (2 ^ n) → F)) × O.Data | q.1.1.Holds q.1.2}.unitRelation
+      {q | whirOutRel mode q.1 q.2}
   | .none => closeTerminal mode
   | @TailMode.sumcheck _ _ _ _ _ T =>
     (KnowledgeStateFunction.comapFamily (fun m : Fin (2 ^ n) → F =>
@@ -435,9 +434,8 @@ variable {F : Type} [Field F] [DecidableEq F] {n : ℕ} {O : OracleBundle}
 /-- Both closing checks use the original list of pending claims in the input relation. -/
 private def checkState : (mode : CheckMode F) →
     (oracleVerifier (closeCheck (O := O) (c := n) mode)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ n) → F)
-      (finalCheckInRel fun _ _ (_ : Fin (2 ^ n) → F) => holds)
-      (fun _ _ => finalCheckOutRel fun _ _ _ => holds)
+      {q | (finalCheckInRel fun _ _ (_ : Fin (2 ^ n) → F) => holds) q.1 q.2}
+      {q | (finalCheckOutRel fun _ _ (_ : Fin (2 ^ n) → F) => holds) q.1 q.2}
   | .direct => finalCheckKnowledgeStateFunction (fun _ _ _ => holds)
   | @CheckMode.batched _ _ _ _ _ B =>
     finalCheckBatchedOfListKnowledgeStateFunction B (fun _ _ _ => holds)
@@ -466,7 +464,7 @@ private theorem checkState_bounded (mode : CheckMode F)
     let Q := fun (_ : Fin (2 ^ n) → F) (_ : O.Data) (_ : Fin (2 ^ n) → F) => holds
     exact boundedAt_badEventsKnowledgeStateFunction
       (finalCheckBatchedOfList (O := O) (W := Fin (2 ^ n) → F) B)
-      (finalCheckBatchedOfListInRel Q) (finalCheckOutRel Q)
+      {q | finalCheckBatchedOfListInRel Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2}
       (finalCheckBatchedOfListBadEvents B) (fun _ _ w => w)
       (finalCheckBatchedOfList_knowledgeTerminal B Q) x
       ⟨prob_finalCheckBatchedOfListBad_le (O := O) B hz _ hr, fun _ _ => trivial⟩
@@ -500,7 +498,9 @@ private def foldedRel (x : FoldStmt S.R S.p × (wordSlot F ι k).bundle.Data)
 
 /-- Trimming a supported working witness recovers the committed rows. -/
 private def padState :=
-  badEventsKnowledgeStateFunction (closePad S) (wordRel C k A) (paddedRel (A := A) S)
+  badEventsKnowledgeStateFunction (closePad S)
+    {q | wordRel C k A q.1 q.2}
+    {q | paddedRel (A := A) S q.1 q.2}
     (fun _ => .done) (fun _ _ v => S.trim v)
     fun x _ v _ h => Or.inl (close_trim_word S x.1 x.2 v h.1 h.2)
 
@@ -509,7 +509,7 @@ private def foldState [LinearOrder ι] (mark : ℕ → ℝ≥0∞ → Prop)
     (hsec : ∃ e, CloseSecurity S P e) :=
   badEventsKnowledgeStateFunction
     (fun cl => foldLoop (B := (wordSlot F ι k).bundle) S.R k ⟨cl, []⟩)
-    (paddedRel (A := A) S) (foldedRel S P)
+    {q | paddedRel (A := A) S q.1 q.2} {q | foldedRel S P q.1 q.2}
     (fun x => foldLoopBadEvents S.R P.E P.estimates.d P.thr S.dom mark k (⟨x.1, []⟩, x.2))
     (fun x => supportedLoopExtract S.R P.E P.thr S.dom S.support k (⟨x.1, []⟩, x.2))
     fun x tr w _ hout => by
@@ -526,7 +526,9 @@ def closeSentRel (x : ClosePair S × (wordSlot F ι k).bundle.Data) (_ : Unit) :
 
 /-- The prover sends the supported coefficients. The extractor restores the trailing zeros. -/
 private def messageState :=
-  badEventsKnowledgeStateFunction (closeMessage S) (foldedRel S P) (closeSentRel S P)
+  badEventsKnowledgeStateFunction (closeMessage S)
+    {q | foldedRel S P q.1 q.2}
+    {q | closeSentRel S P q.1 q.2}
     (fun _ => .message fun _ => .done) (fun _ tr _ => S.rejoin tr.1) fun _ tr _ _ h => by
       refine Or.inl ⟨h.1, h.2, ?_⟩
       simp only [CloseSpec.support, zero_mul, Nat.sub_zero]
@@ -544,9 +546,10 @@ private def positionState :=
   badEventsKnowledgeStateFunction
     (positions (X := ClosePair S) (B := (wordSlot F ι k).bundle) (W := Fin (2 ^ S.p) → F)
       S.order)
-    (fun x (_ : Unit) => fm.1.claim.Holds (S.rejoin fm.2) ∧
-      CloseTo S.work (P.thr 0) (closeVirtualWord S x.1.1.history x.2) (S.rejoin fm.2))
-    (sampledRel S fm)
+    {q : ClosePair S × (wordSlot F ι k).bundle.Data | fm.1.claim.Holds (S.rejoin fm.2) ∧
+      CloseTo S.work (P.thr 0) (closeVirtualWord S q.1.1.history q.2)
+        (S.rejoin fm.2)}.unitRelation
+    {q | sampledRel S fm q.1 q.2}
     (fun x => closePositionsBadEvents S.order S.work (P.thr 0)
       (closeVirtualWord S x.1.1.history x.2) (S.rejoin fm.2))
     (fun _ _ _ => ()) fun _ tr _ _ h => by
@@ -560,20 +563,19 @@ private def readState :=
   badEventsKnowledgeStateFunction
     (fun sp : ClosePair S × List ι => readColumnsWord (W := Fin (2 ^ S.p) → F)
       S.R S.dom S.work k ⟨sp.1.1.history, sp.2, none, []⟩)
-    (sampledRel S fm)
-    (fun y (_ : Fin (2 ^ S.p) → F) =>
-        AllHold y.1.claims (S.rejoin fm.2) ∧ fm.1.claim.Holds (S.rejoin fm.2))
+    {q | sampledRel S fm q.1 q.2}
+    {q : _ × (Fin (2 ^ S.p) → F) |
+      AllHold q.1.1.claims (S.rejoin fm.2) ∧ fm.1.claim.Holds (S.rejoin fm.2)}
     (fun _ => .done) (fun _ _ w => w) fun x _ _ _ h =>
       Or.inl ⟨h.2, close_agree S x.1.1.1.history x.2 x.1.2 (S.rejoin fm.2) h.1⟩
 
 private def readCheckState :
     (oracleVerifier fun rs : ReadStmt S.R =>
       closeCheck (O := (wordSlot F ι k).bundle) S.checkMode
-        (rs.claims, S.rejoin fm.2)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ S.p) → F)
-      (fun y (_ : Fin (2 ^ S.p) → F) =>
-        AllHold y.1.claims (S.rejoin fm.2) ∧ fm.1.claim.Holds (S.rejoin fm.2))
-      (fun _ _ _ _ => fm.1.claim.Holds (S.rejoin fm.2)) :=
+        (rs.claims, S.rejoin fm.2)).KnowledgeStateFunction (WitOut := Fin (2 ^ S.p) → F)
+      {q : _ × (Fin (2 ^ S.p) → F) |
+        AllHold q.1.1.claims (S.rejoin fm.2) ∧ fm.1.claim.Holds (S.rejoin fm.2)}
+      {_q | fm.1.claim.Holds (S.rejoin fm.2)} :=
   KnowledgeStateFunction.comapFamily
     (fun _ : Unit => checkState (O := (wordSlot F ι k).bundle) (n := S.p)
       (fm.1.claim.Holds (S.rejoin fm.2)) S.checkMode) (fun _ => ())
@@ -582,8 +584,9 @@ private def readCheckState :
 /-- The corrected low claim recovers the full claim before the final check. -/
 private def lowState :=
   badEventsKnowledgeStateFunction (fun _ : Fin (2 ^ S.p) → F => closeLow S (fm.1.claim, fm.2))
-    (fun _ (_ : Fin (2 ^ S.p) → F) => fm.1.claim.Holds (S.rejoin fm.2))
-    (fun y (_ : Unit) => y.1.1.Holds y.1.2)
+    {_q : _ × (Fin (2 ^ S.p) → F) | fm.1.claim.Holds (S.rejoin fm.2)}
+    {q : (LinearClaim F n × (Fin (2 ^ n) → F)) × (wordSlot F ι k).bundle.Data |
+      q.1.1.Holds q.1.2}.unitRelation
     (fun _ => .done) (fun _ _ _ => S.rejoin fm.2) fun _ _ _ _ h => by
       apply Or.inl
       apply (S.correct_iff _ _).mp
@@ -612,10 +615,11 @@ def closeSuffixWith (fm : ClosePair S) :
     run closeEnd S.terminalMode S.tailMode
 
 private def fixedSuffixState :
-    (oracleVerifier (closeSuffixWith S fm)).KnowledgeStateFunction (W := fun _ _ => Unit)
-      (fun x (_ : Unit) => fm.1.claim.Holds (S.rejoin fm.2) ∧
-        CloseTo S.work (P.thr 0) (closeVirtualWord S x.1.1.history x.2) (S.rejoin fm.2))
-      (fun _ _ => whirOutRel S.terminalMode) :=
+    (oracleVerifier (closeSuffixWith S fm)).KnowledgeStateFunction
+      {q : ClosePair S × (wordSlot F ι k).bundle.Data | fm.1.claim.Holds (S.rejoin fm.2) ∧
+        CloseTo S.work (P.thr 0) (closeVirtualWord S q.1.1.history q.2)
+          (S.rejoin fm.2)}.unitRelation
+      {q | whirOutRel S.terminalMode q.1 q.2} :=
     bindKnowledgeStateFunction (positions S.order) _ (positionState S P fm) <|
     bindKnowledgeStateFunction
       (fun sp : ClosePair S × List ι => readColumnsWord S.R S.dom S.work k
@@ -638,8 +642,8 @@ def closeSuffix :
 
 /-- The final checks establish the claim and closeness of the message sent after folding. -/
 @[no_expose] def closeSuffixKnowledgeStateFunction :
-    (oracleVerifier (closeSuffix S)).KnowledgeStateFunction (W := fun _ _ => Unit)
-      (closeSentRel S P) (fun _ _ => whirOutRel S.terminalMode) :=
+    (oracleVerifier (closeSuffix S)).KnowledgeStateFunction {q | closeSentRel S P q.1 q.2}
+      {q | whirOutRel S.terminalMode q.1 q.2} :=
   KnowledgeStateFunction.comapFamily (fixedSuffixState S P)
     (fun x : ClosePair S × (wordSlot F ι k).bundle.Data => x.1) id
 
@@ -673,8 +677,8 @@ and verification of its columns and final claim. -/
 @[no_expose] def closeStageKnowledgeStateFunction [LinearOrder ι] (S : CloseSpec F k C)
     (P : CloseBounds S A) (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, CloseSecurity S P e) :
     (oracleVerifier (closeStage S)).KnowledgeStateFunction
-      (W := fun _ _ => Unit) (wordRel C k A)
-      (fun _ _ => whirOutRel S.terminalMode) :=
+      {q | wordRel C k A q.1 q.2}
+      {q | whirOutRel S.terminalMode q.1 q.2} :=
   bindKnowledgeStateFunction (closePad S) _ (padState (A := A) S) <|
   bindKnowledgeStateFunction (fun cl => foldLoop S.R k ⟨cl, []⟩) _
     (foldState S P mark hsec) <|

@@ -120,8 +120,8 @@ before the rounds of block `b + 1`, with error `0`. The extraction is the identi
 witness `t`. -/
 theorem commitTail_rbrKnowledgeSoundness (β : ℕ → L) (r : Fin (ϑ * (k + 1)) → L) (b : ℕ) :
     (oracleVerifier (commitTail β (ϑ := ϑ) (k := k) b))
-      |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r b ϑ)
-        (fun _ _ => roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0)
+      |>.rbrKnowledgeSoundness {q | roundKnowledgeRel 𝔽q β' hrate β r b ϑ q.1 q.2}
+        {q | roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0 q.1 q.2}
         0 := by
   refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
   obtain ⟨⟨s, r'⟩, w⟩ := x

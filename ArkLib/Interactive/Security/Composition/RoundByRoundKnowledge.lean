@@ -380,7 +380,14 @@ variable {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM 
     → W stmt tr → Prop}
 
 /-- Round-by-round knowledge soundness composes when each suffix input relation implies the
-prefix output relation. Each challenge node keeps the draw and error of its stage. -/
+prefix output relation. Each challenge node keeps the draw and error of its stage.
+
+Use `rbrKnowledgeSoundnessUsing_append_of_mid` for explicit witness maps when `mid` computes
+the suffix statement. If the prefix can reject, adapt the suffix state function with
+`KnowledgeStateFunction.comap` to map the statement and witnesses. Then use
+`KnowledgeStateFunction.condition` to require prefix acceptance in the middle relation before
+applying `rbrKnowledgeSoundnessUsing_append`. See `appendTagged` in
+`ArkLibTest/Interactive/Security/RoundByRoundComposition.lean:683–705`. -/
 theorem rbrKnowledgeSoundnessUsing_append
     {draw₁ : QueryImpl (challengeSpec roles protocol₁) ProbComp}
     {draw₂ : (path : Path protocol₁) → QueryImpl (challengeSpec roles (protocol₂ path)) ProbComp}
@@ -483,33 +490,19 @@ theorem Verifier.validAcceptance_append {ι σ : Type} {StmtIn : Type}
   rw [Generic.Transcript.split_append] at hp'
   exact hp'
 
-/-- `V₁.append V₂` is round-by-round knowledge sound when `V₁` and every `V₂` are, and every
-supported accepted result of `V₁`'s decision is the intermediate statement `mid stmt tr₁`. The
-prefix decision may make ambient queries. The suffix hypothesis concerns only the suffix verifier
-and its own output relation. -/
+/-- `V₁.append V₂` is round-by-round knowledge sound from `inputRelation` to `outputRelation` when
+`V₁` is from `inputRelation` to `midRelation`, every `V₂ path` is from `midRelation` to
+`outputRelation`, and every supported accepted result of `V₁`'s decision is the intermediate
+statement `mid stmt tr₁`. The prefix decision may make ambient queries. -/
 theorem Verifier.rbrKnowledgeSoundnessUsing_append {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι}
     {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
-    {StmtOut : Type} {U : Type}
-    {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
-    {WitIn₂ : (tr₁ : Transcript protocol₁) →
-      StmtOut → Type}
-    {W : StmtIn → Transcript (protocol₁.append protocol₂) → Type}
-    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut →
-      Transcript (protocol₂ tr₁.path) → Type}
+    {StmtOut : Type} {U : Type} {WitIn WitMid WitOut : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) StmtOut U)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut
-    → Wmid stmt tr → Prop}
-    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut) → WitIn₂ tr₁ t →
-      Prop}
-    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut) →
-      (tr₂ : Transcript (protocol₂ tr₁.path)) →
-      U → W₂ tr₁ t tr₂ → Prop}
-    {relOut : (stmt : StmtIn) → (tr : Transcript (protocol₁.append protocol₂)) →
-      U → W stmt tr → Prop}
+    {inputRelation : Set (StmtIn × WitIn)} {midRelation : Set (StmtOut × WitMid)}
+    {outputRelation : Set (U × WitOut)}
     {draw₁ : QueryImpl (challengeSpec plainRoles protocol₁) ProbComp}
     {draw₂ : (path : Path protocol₁) → QueryImpl (challengeSpec plainRoles (protocol₂ path))
       ProbComp}
@@ -520,78 +513,56 @@ theorem Verifier.rbrKnowledgeSoundnessUsing_append {ι σ : Type} [Nonempty σ] 
       (some t, final) ∈ support ((simulateQ impl
         (V₁.verify stmt tr).run).run state) →
       t = mid stmt tr)
-    (midWitness : ∀ stmt tr₁, WitIn₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
-    (outWitness : ∀ stmt tr₁ tr₂,
-      W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) → W₂ tr₁ (mid stmt tr₁) tr₂)
-    (h₁ : Verifier.rbrKnowledgeSoundnessUsing V₁
-    impl relIn relOut₁ draw₁ ε₁)
-    (h₂ : ∀ tr₁, Verifier.rbrKnowledgeSoundnessUsing
-      (V₂ tr₁.path) impl (relMid tr₁) (relOut₂ tr₁) (draw₂ tr₁.path)
-      (ε₂ tr₁.path))
-    (glue : ∀ stmt tr₁ w, relMid tr₁ (mid stmt tr₁) w →
-      relOut₁ stmt tr₁ (mid stmt tr₁) (midWitness stmt tr₁ w))
-    (hout : ∀ stmt tr₁ tr₂ out original w, HEq out original →
-      relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) original w →
-      relOut₂ tr₁ (mid stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w)) :
-    Verifier.rbrKnowledgeSoundnessUsing (V₁.append V₂)
-    impl relIn relOut
+    (h₁ : V₁.rbrKnowledgeSoundnessUsing impl inputRelation midRelation draw₁ ε₁)
+    (h₂ : ∀ path, (V₂ path).rbrKnowledgeSoundnessUsing impl midRelation outputRelation
+      (draw₂ path) (ε₂ path)) :
+    (V₁.append V₂).rbrKnowledgeSoundnessUsing impl inputRelation outputRelation
       ⟨combineDraw plainRoles protocol₁ protocol₂ draw₁ fun path => draw₂ path⟩
       (combineDraw (m := fun _ => ℝ≥0∞) plainRoles protocol₁ protocol₂ ε₁ ε₂) := by
-  let valid := fun stmt tr w =>
-    (V₁.append V₂).validAcceptance impl stmt tr {out | relOut stmt tr out w}
+  let valid := fun stmt tr (w : WitOut) =>
+    (V₁.append V₂).validAcceptance impl stmt tr {out | (out, w) ∈ outputRelation}
   let gate := fun tr₁ stmt => V₁.validAcceptance impl stmt tr₁ {t | t = mid stmt tr₁}
   have decompose : ∀ stmt tr₁ tr₂ w,
       valid stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) w → gate tr₁ stmt ∧
       (V₂ tr₁.path).validAcceptance impl
         (mid stmt tr₁) tr₂
-        {out | relOut₂ tr₁ (mid stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w)} := by
+        {out | (out, w) ∈ outputRelation} := by
     intro stmt tr₁ tr₂ w h
     obtain ⟨state, t, between, out, final, original, hp, hs, he, ho⟩ :=
       V₁.validAcceptance_append V₂ impl stmt tr₁ tr₂ _ h
     obtain rfl := accepted stmt tr₁ state t between hp
     exact ⟨(Verifier.validAcceptance_iff_support ..).mpr ⟨state, _, between, hp, rfl⟩,
       (Verifier.validAcceptance_iff_support ..).mpr
-        ⟨between, out, final, hs, hout stmt tr₁ tr₂ out original w he ho⟩⟩
+        ⟨between, out, final, hs, (eq_of_heq he).symm ▸ ho⟩⟩
   apply Interactive.rbrKnowledgeSoundnessUsing_append plainRoles h₁
     (relMid := fun tr₁ stmt w => gate tr₁ stmt ∧
-      ∃ v, relMid tr₁ (mid stmt tr₁) v ∧ midWitness stmt tr₁ v = w)
+      ∃ v, (mid stmt tr₁, v) ∈ midRelation ∧ v = w)
   · intro tr₁
-    obtain ⟨F, hF⟩ := h₂ tr₁
-    let G := F.comap (fun stmt => mid stmt tr₁) (fun stmt => midWitness stmt tr₁)
-      (fun stmt tr₂ => outWitness stmt tr₁ tr₂)
+    obtain ⟨F, hF⟩ := h₂ tr₁.path
+    let G := F.comap (WitIn' := fun _ => WitMid) (W' := fun _ _ => WitOut)
+      (fun stmt => mid stmt tr₁) (fun _ w => w)
+      (fun _ _ w => w)
       (fun stmt tr₂ w h => (decompose stmt tr₁ tr₂ w h).2)
     exact ⟨G.condition (gate tr₁) (fun stmt tr₂ w h => ⟨(decompose stmt tr₁ tr₂ w h).1, h⟩),
       fun stmt => KnowledgeStateFunction.BoundedAt.condition (hF (mid stmt tr₁))⟩
   · rintro tr₁ stmt w ⟨hg, v, hv, rfl⟩
     obtain ⟨state, t, final, hp, ht⟩ := (Verifier.validAcceptance_iff_support ..).mp hg
     exact (Verifier.validAcceptance_iff_support ..).mpr
-      ⟨state, t, final, hp, ht.symm ▸ glue stmt tr₁ v hv⟩
+      ⟨state, t, final, hp, ht.symm ▸ hv⟩
 
-/-- `V₁.append V₂` is round-by-round knowledge sound when `V₁` and every `V₂` are, and `V₁`'s
-decision returns the intermediate statement `mid stmt tr₁` without effects. -/
+/-- `V₁.append V₂` is round-by-round knowledge sound from `inputRelation` to `outputRelation` when
+`V₁` is from `inputRelation` to `midRelation`, every `V₂ path` is from `midRelation` to
+`outputRelation`, and `V₁`'s decision returns the intermediate statement `mid stmt tr₁` without
+effects. -/
 theorem Verifier.rbrKnowledgeSoundnessUsing_append_of_pure {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι}
     {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
-    {StmtOut : Type} {U : Type}
-    {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
-    {WitIn₂ : (tr₁ : Transcript protocol₁) →
-      StmtOut → Type}
-    {W : StmtIn → Transcript (protocol₁.append protocol₂) → Type}
-    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut →
-      Transcript (protocol₂ tr₁.path) → Type}
+    {StmtOut : Type} {U : Type} {WitIn WitMid WitOut : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) StmtOut U)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut
-    → Wmid stmt tr → Prop}
-    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut) → WitIn₂ tr₁ t →
-      Prop}
-    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut) →
-      (tr₂ : Transcript (protocol₂ tr₁.path)) →
-      U → W₂ tr₁ t tr₂ → Prop}
-    {relOut : (stmt : StmtIn) → (tr : Transcript (protocol₁.append protocol₂)) →
-      U → W stmt tr → Prop}
+    {inputRelation : Set (StmtIn × WitIn)} {midRelation : Set (StmtOut × WitMid)}
+    {outputRelation : Set (U × WitOut)}
     {draw₁ : QueryImpl (challengeSpec plainRoles protocol₁) ProbComp}
     {draw₂ : (path : Path protocol₁) → QueryImpl (challengeSpec plainRoles (protocol₂ path))
       ProbComp}
@@ -599,26 +570,13 @@ theorem Verifier.rbrKnowledgeSoundnessUsing_append_of_pure {ι σ : Type} [Nonem
     {ε₂ : (path : Path protocol₁) → ChallengeNode plainRoles (protocol₂ path) → ℝ≥0∞}
     (mid : (stmt : StmtIn) → (tr₁ : Transcript protocol₁) → StmtOut)
     (decision : ∀ stmt tr, V₁.verify stmt tr = pure (mid stmt tr))
-    (midWitness : ∀ stmt tr₁, WitIn₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
-    (outWitness : ∀ stmt tr₁ tr₂,
-      W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) → W₂ tr₁ (mid stmt tr₁) tr₂)
-    (h₁ : Verifier.rbrKnowledgeSoundnessUsing V₁
-    impl relIn relOut₁ draw₁ ε₁)
-    (h₂ : ∀ tr₁, Verifier.rbrKnowledgeSoundnessUsing
-      (V₂ tr₁.path) impl (relMid tr₁) (relOut₂ tr₁) (draw₂ tr₁.path)
-      (ε₂ tr₁.path))
-    (glue : ∀ stmt tr₁ w, relMid tr₁ (mid stmt tr₁) w →
-      relOut₁ stmt tr₁ (mid stmt tr₁) (midWitness stmt tr₁ w))
-    (hout : ∀ stmt tr₁ tr₂ out original w, HEq out original →
-      relOut stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) original w →
-      relOut₂ tr₁ (mid stmt tr₁) tr₂ out (outWitness stmt tr₁ tr₂ w)) :
-    Verifier.rbrKnowledgeSoundnessUsing (V₁.append V₂)
-    impl relIn relOut
+    (h₁ : V₁.rbrKnowledgeSoundnessUsing impl inputRelation midRelation draw₁ ε₁)
+    (h₂ : ∀ path, (V₂ path).rbrKnowledgeSoundnessUsing impl midRelation outputRelation
+      (draw₂ path) (ε₂ path)) :
+    (V₁.append V₂).rbrKnowledgeSoundnessUsing impl inputRelation outputRelation
       ⟨combineDraw plainRoles protocol₁ protocol₂ draw₁ fun path => draw₂ path⟩
       (combineDraw (m := fun _ => ℝ≥0∞) plainRoles protocol₁ protocol₂ ε₁ ε₂) := by
-  apply Verifier.rbrKnowledgeSoundnessUsing_append V₁ V₂ impl mid _ midWitness
-    outWitness
-    h₁ h₂ glue hout
+  refine Verifier.rbrKnowledgeSoundnessUsing_append V₁ V₂ impl mid ?_ h₁ h₂
   intro stmt tr state t final h
   rw [decision] at h
   simp only [OptionT.run_pure, simulateQ_pure, StateT.run_pure, _root_.support_pure,

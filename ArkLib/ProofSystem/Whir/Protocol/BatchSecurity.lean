@@ -99,10 +99,9 @@ the level's batching script implies acceptance of this stage after projecting th
 def seedOnRead (mode : BatchMode F Ch) :
     (oracleVerifier (batchStage (Bo := (wordSlot F ι k).bundle)
       (Bn := (wordSlot F ι' k').bundle) (R := R) mode)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
-      (batchInRel (S := ReadStmt R) (O := readOracles F ι ι' k k') C' k' Aout (fun y => y.2.2)
-        (fun y => seedClaims mode y.1.claims))
-      (fun _ _ => batchOutRel (O := (wordSlot F ι' k').bundle) C' k' Aout (fun y => y.2)) := by
+      {q | batchInRel (S := ReadStmt R) (O := readOracles F ι ι' k k') C' k' Aout (fun y => y.2.2)
+        (fun y => seedClaims mode y.1.claims) q.1 q.2}
+      {q | batchOutRel (O := (wordSlot F ι' k').bundle) C' k' Aout (fun y => y.2) q.1 q.2} := by
   cases mode with
   | ofList B =>
     let K := batchSeedOfListKnowledgeStateFunction (O := (wordSlot F ι' k').bundle)
@@ -138,16 +137,15 @@ and its combined claim. In exact mode the arity check justifies the change of cl
 def batchStageKnowledgeStateFunction (mode : BatchMode F Ch) :
     (oracleVerifier (batchStage (Bo := (wordSlot F ι k).bundle)
       (Bn := (wordSlot F ι' k').bundle) (R := R) mode)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
-      (readOutRel (B := readOracles F ι ι' k k') R C' Aout (fun y => y.2.2))
-      (fun _ _ => batchOutRel (O := (wordSlot F ι' k').bundle) C' k' Aout (fun y => y.2)) := by
+      {q | readOutRel (B := readOracles F ι ι' k k') R C' Aout (fun y => y.2.2) q.1 q.2}
+      {q | batchOutRel (O := (wordSlot F ι' k').bundle) C' k' Aout (fun y => y.2) q.1 q.2} := by
   refine ((seedOnRead k R C' Aout mode).condition
     (fun x => seedClaims mode x.1.claims = x.1.claims) ?_).weakenInput ?_
   · intro x tr w h
     exact ⟨seedClaims_eq k R mode x tr ((oracleVerifier_validAcceptance_iff _ _ _ _ _).mp h).1, h⟩
   · rintro x w ⟨heq, h⟩
     rw [readOutRel_eq_batchInRel]
-    simp only [batchInRel, CandidateRel, heq] at h ⊢
+    simp only [Set.mem_ofPred_eq, batchInRel, CandidateRel, heq] at h ⊢
     exact h
 
 /-- The verifier projects its oracle data, while the extractor keeps the message. -/

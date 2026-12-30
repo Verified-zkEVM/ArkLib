@@ -42,10 +42,11 @@ relation that forgets the new word.
 
 ## Implementation notes
 
-* **Relations.** For `commit` the output relation is `fun out w => rel (out.1, out.2.1) w`. The
-  output statement is the input statement, and `out.2.1` is the old oracle data. For
-  `commitOverflow` it is `fun out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2)`. The output
-  statement is the input statement with the high part `out.1.2`.
+* **Relations.** Both stages start from the set `{q | rel q.1 q.2}`. For `commit`, an output pair
+  `(out, w)` belongs to the output relation if `rel (out.1, out.2.1) w` holds. The output
+  statement is the input statement, and `out.2.1` is the old oracle data. For `commitOverflow`,
+  the condition is `rel (out.1.1, out.2.1) (Fin.append w out.1.2)`. The output statement pairs
+  the input statement with the high part `out.1.2`.
 * **Leaf of the overflow stage.** The leaf is `fun _ tr w => Fin.append w tr.2.1`, built from the
   clear message of the transcript. Positive overflow, `0 < ℓ`, needs the clear high part to rebuild
   the witness: the output witness has `2 ^ (k' + c')` coefficients and the input witness has `ℓ`
@@ -98,14 +99,15 @@ theorem append_lowPart_highPart {n ℓ : ℕ} (m : Fin (n + ℓ) → F) :
 /-- **The state function of `commit`**: the bad-event state function with no bad event. It carries
 the witness back unchanged. The witness type `W` is arbitrary: it can be the prover's message, a
 message paired with auxiliary evidence, or `Unit` for a relation on the statement alone. The input
-relation `rel` holds at the witness, and the output relation `fun out w => rel (out.1, out.2.1) w`
-asks the same of the output witness at the statement and the old oracle data. -/
+relation contains the pairs that satisfy `rel`. The output relation contains `(out, w)` exactly
+when `rel (out.1, out.2.1) w` holds at the statement and the old oracle data. -/
 def commitKnowledgeStateFunction {X : Type} {B : OracleBundle} {W : Type}
     (C' : EvaluableCode F c' ι') (k' : ℕ) (rel : X × B.Data → W → Prop) :
     (oracleVerifier (commit (B := B) C' k')).KnowledgeStateFunction
-      (W := fun _ _ => W) rel (fun _ _ out w => rel (out.1, out.2.1) w) :=
-  badEventsKnowledgeStateFunction (commit (B := B) C' k') rel
-    (fun out w => rel (out.1, out.2.1) w) (fun _ => .oracle fun _ => .done) (fun _ _ w => w)
+      {q | rel q.1 q.2} {q | rel (q.1.1, q.1.2.1) q.2} :=
+  badEventsKnowledgeStateFunction (commit (B := B) C' k')
+    {q | rel q.1 q.2}
+    {q | rel (q.1.1, q.1.2.1) q.2} (fun _ => .oracle fun _ => .done) (fun _ _ w => w)
     (fun _ _ _ _ h => Or.inl h)
 
 /-- **The extractor of `commit`** is the identity: along every transcript it returns the output
@@ -118,12 +120,12 @@ theorem commitKnowledgeStateFunction_extractAlong {X : Type} {B : OracleBundle} 
   rw [badEventsKnowledgeStateFunction_extractAlong]
 
 /-- **Round-by-round knowledge soundness of `commit`**, from any relation `rel` on any witness
-type `W` to the relation `fun out w => rel (out.1, out.2.1) w`, with the uniform sampler and error
+type `W` to `{q | rel (q.1.1, q.1.2.1) q.2}`, with the uniform sampler and error
 `0`. The stage has no challenge and no check, and the extractor is the identity. -/
 theorem commit_rbrKnowledgeSoundness {X : Type} {B : OracleBundle} {W : Type}
     (C' : EvaluableCode F c' ι') (k' : ℕ) (rel : X × B.Data → W → Prop) :
-    (oracleVerifier (commit (B := B) C' k')).rbrKnowledgeSoundness rel
-      (fun _ _ out w => rel (out.1, out.2.1) w)
+    (oracleVerifier (commit (B := B) C' k')).rbrKnowledgeSoundness {q | rel q.1 q.2}
+      {q | rel (q.1.1, q.1.2.1) q.2}
       (fun _ => 0) := by
   refine (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨commitKnowledgeStateFunction C' k' rel, ?_⟩
@@ -134,17 +136,19 @@ theorem commit_rbrKnowledgeSoundness {X : Type} {B : OracleBundle} {W : Type}
 /-! ## The commit stage with overflow -/
 
 /-- **The state function of `commitOverflow`**: the bad-event state function with no bad event.
-The output relation is `fun out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2)`: the output
-witness `w` is the low part, and the clear high part `out.1.2` completes it to the message that
-`rel` is asked of. The leaf appends the high part of the transcript to the output witness. -/
+An output pair `(out, w)` belongs to the output relation if
+`rel (out.1.1, out.2.1) (Fin.append w out.1.2)` holds. The leaf appends the clear high part
+`out.1.2` to the low part `w` to recover the message. -/
 def commitOverflowKnowledgeStateFunction {X : Type} {B : OracleBundle}
     (C' : EvaluableCode F c' ι') (k' ℓ : ℕ)
     (rel : X × B.Data → (Fin (2 ^ (k' + c') + ℓ) → F) → Prop) :
     (oracleVerifier (commitOverflow (B := B) C' k' ℓ)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F) rel
-      (fun _ _ out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2)) :=
-  badEventsKnowledgeStateFunction (commitOverflow (B := B) C' k' ℓ) rel
-    (fun out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2))
+      (WitOut := Fin (2 ^ (k' + c')) → F)
+      {q | rel q.1 q.2}
+      {q | rel (q.1.1.1, q.1.2.1) (Fin.append q.2 q.1.1.2)} :=
+  badEventsKnowledgeStateFunction (commitOverflow (B := B) C' k' ℓ)
+    {q | rel q.1 q.2}
+    {q | rel (q.1.1.1, q.1.2.1) (Fin.append q.2 q.1.1.2)}
     (fun _ => .oracle fun _ => .message fun _ => .done) (fun _ tr w => Fin.append w tr.2.1)
     (fun _ _ _ _ h => Or.inl h)
 
@@ -171,13 +175,13 @@ theorem commitOverflowKnowledgeStateFunction_extractAlong_honest {X : Type} {B :
   exact congrArg some (append_lowPart_highPart m)
 
 /-- **Round-by-round knowledge soundness of `commitOverflow`**, from any relation `rel` on the
-message to the relation `fun out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2)`, with the
+message to `{q | rel (q.1.1.1, q.1.2.1) (Fin.append q.2 q.1.1.2)}`, with the
 uniform sampler and error `0`. The stage has no challenge and no check. -/
 theorem commitOverflow_rbrKnowledgeSoundness {X : Type} {B : OracleBundle}
     (C' : EvaluableCode F c' ι') (k' ℓ : ℕ)
     (rel : X × B.Data → (Fin (2 ^ (k' + c') + ℓ) → F) → Prop) :
-    (oracleVerifier (commitOverflow (B := B) C' k' ℓ)).rbrKnowledgeSoundness rel
-      (fun _ _ out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2))
+    (oracleVerifier (commitOverflow (B := B) C' k' ℓ)).rbrKnowledgeSoundness {q | rel q.1 q.2}
+      {q | rel (q.1.1.1, q.1.2.1) (Fin.append q.2 q.1.1.2)}
       (fun _ => 0) := by
   refine (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨commitOverflowKnowledgeStateFunction C' k' ℓ rel, ?_⟩

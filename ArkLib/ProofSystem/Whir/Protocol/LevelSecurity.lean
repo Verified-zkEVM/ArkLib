@@ -578,8 +578,8 @@ private def ordinaryLoop :=
 which identifies the last partial fold with the column used by the read stage. -/
 @[no_expose] def levelFoldKnowledgeStateFunction :
     (oracleVerifier fun cl => foldLoop (B := (wordSlot F ι k).bundle) L.R k ⟨cl, []⟩
-      ).KnowledgeStateFunction (W := fun _ _ => Fin (2 ^ (k' + c')) → F) (wordRel C₀ k Ain)
-        (fun _ _ => sampleInput L.R C₀ (P.thr 0) (foldedColumn L)) := by
+      ).KnowledgeStateFunction {q | wordRel C₀ k Ain q.1 q.2}
+      {q | sampleInput L.R C₀ (P.thr 0) (foldedColumn L) q.1 q.2} := by
   refine ((KnowledgeStateFunction.comapFamily (fun _ : Unit => ordinaryLoop L P mark hs)
     (fun _ : LinearClaim F (k + (k' + c')) × (wordSlot F ι k).bundle.Data => ())
     (fun x => (⟨x.1, []⟩, x.2))).weakenInput ?_).restrictOutput ?_
@@ -642,8 +642,8 @@ to the new one. The commitment retains the folded claim and the old oracle. -/
     (L : LevelSpec F k k' C₀ C') (P : LevelBounds L Ain Aout)
     (mark : ℕ → ℝ≥0∞ → Prop) (hsec : ∃ e, LevelSecurity L P e) :
     (oracleVerifier (levelStep L)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F) (wordRel C₀ k Ain)
-      (fun _ _ => wordRel C' k' Aout) :=
+      {q | wordRel C₀ k Ain q.1 q.2}
+      {q | wordRel C' k' Aout q.1 q.2} :=
   bindKnowledgeStateFunction (fun cl => foldLoop L.R k ⟨cl, []⟩) _
     (levelFoldKnowledgeStateFunction L P mark hsec) <|
   bindKnowledgeStateFunction (commit C' k') _
@@ -737,8 +737,8 @@ its local bound. -/
 theorem levelStep_rbrKnowledgeSoundness [LinearOrder ι] (L : LevelSpec F k k' C₀ C')
     [HasUniformChallenges (levelSpec L)] (P : LevelBounds L Ain Aout)
     (e : StageErrors) (hsec : LevelSecurity L P e) :
-    (oracleVerifier (levelStep L)).rbrKnowledgeSoundness (wordRel C₀ k Ain)
-      (fun _ _ => wordRel C' k' Aout) (levelRbrError L P e) := by
+    (oracleVerifier (levelStep L)).rbrKnowledgeSoundness {q | wordRel C₀ k Ain q.1 q.2}
+      {q | wordRel C' k' Aout q.1 q.2} (levelRbrError L P e) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨levelStepKnowledgeStateFunction L P e.mark ⟨e, hsec⟩,
       levelStepKnowledgeStateFunction_locallyBounded L P e hsec⟩

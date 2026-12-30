@@ -384,7 +384,7 @@ theorem rbrKnowledgeSoundnessUsing_liftContext
     {validI : (y : SI) → (tr : Generic.Transcript roles protocol) → WI y tr → Prop}
     {draw : QueryImpl (challengeSpec roles protocol) ProbComp}
     {ε : ChallengeNode roles protocol → ℝ≥0∞}
-    (proj : SO → SI) [∀ x, Nonempty (WinI (proj x))]
+    (proj : SO → SI) [nonemptyWitness : ∀ x, Nonempty (WinI (proj x))]
     (witOutProj : ∀ x tr, WO x tr → WI (proj x) tr)
     (witInLift : ∀ x tr, WO x tr → WinI (proj x) → WinO x)
     (hlift : ∀ x, ∀ tr wo v, relInI (proj x) v → relInO x (witInLift x tr wo v))
@@ -586,27 +586,27 @@ same draw and error. The inner input witness type at each projected statement is
 the lens's second disjunct, which makes every lifted inner witness valid, supplies an outer
 witness. -/
 theorem Verifier.liftContext_rbrKnowledgeSoundnessUsing [Nonempty σ]
-    {OuterWitIn : OuterIn → Type} {InnerWitIn : InnerIn → Type}
-    {OuterWitOut : OuterIn → Transcript protocol → Type}
-    {InnerWitOut : InnerIn → Transcript protocol → Type}
-    (lens : ExtractorLens plainRoles protocol OuterIn InnerIn OuterOut InnerOut OuterWitIn
-      InnerWitIn
-      OuterWitOut InnerWitOut)
-    [∀ stmt, Nonempty (InnerWitIn (lens.stmt.proj stmt))]
+    {OuterWitIn InnerWitIn OuterWitOut InnerWitOut : Type}
+    (lens : ExtractorLens plainRoles protocol OuterIn InnerIn OuterOut InnerOut
+      (fun _ => OuterWitIn) (fun _ => InnerWitIn)
+      (fun _ _ => OuterWitOut) (fun _ _ => InnerWitOut))
+    [hWit : Nonempty (OuterIn → InnerWitIn)]
     (V : Verifier ambient protocol InnerIn InnerOut) (impl : QueryImpl ambient (StateT σ ProbComp))
-    {relInO : (stmt : OuterIn) → OuterWitIn stmt → Prop}
-    {relInI : (stmt : InnerIn) → InnerWitIn stmt → Prop}
-    {relOutO : (stmt : OuterIn) → (tr : Transcript protocol) → OuterOut →
-      OuterWitOut stmt tr → Prop}
-    {relOutI : (stmt : InnerIn) → (tr : Transcript protocol) → InnerOut →
-      InnerWitOut stmt tr → Prop}
+    {relInO : Set (OuterIn × OuterWitIn)}
+    {relInI : Set (InnerIn × InnerWitIn)}
+    {relOutO : Set (OuterOut × OuterWitOut)}
+    {relOutI : Set (InnerOut × InnerWitOut)}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
-    (hlens : lens.IsKnowledgeSound relInO relInI relOutO relOutI
+    (hlens : lens.IsKnowledgeSound
+      (fun x w => (x, w) ∈ relInO) (fun x w => (x, w) ∈ relInI)
+      (fun _ _ t w => (t, w) ∈ relOutO) (fun _ _ t w => (t, w) ∈ relOutI)
       V.Compatible)
     (h : V.rbrKnowledgeSoundnessUsing impl relInI relOutI draw ε) :
     (V.liftContext lens.stmt).rbrKnowledgeSoundnessUsing impl relInO relOutO draw ε := by
-  refine rbrKnowledgeSoundnessUsing_liftContext lens.stmt.proj lens.witOutProj lens.witInLift
+  refine rbrKnowledgeSoundnessUsing_liftContext
+    (nonemptyWitness := fun x => hWit.map (fun f => f x))
+    lens.stmt.proj lens.witOutProj lens.witInLift
     hlens.lift_knowledgeSound (fun x tr wo hacc => ?_) h
   rw [Verifier.validAcceptance_liftContext, Verifier.validAcceptance_iff_support] at hacc
   obtain ⟨state, t, final, hmem, hout⟩ := hacc
