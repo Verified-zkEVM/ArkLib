@@ -158,12 +158,13 @@ omit [Fintype F] [SampleableType F] in
 /-- If a word `H` of `RS(k)` is `δ`-close to `c` and its polynomial has value `z` at `α`, then
 `(c - z) / (x - α)` is `(δ + 2 / n)`-close to `RS(k)`. -/
 private theorem relDistFromCode_quotientStack_le {domain : ι ↪ F} {k : ℕ} (hk : 0 < k) {δ : ℝ}
-    (hδ : 0 ≤ δ) {c : ι → F} (α : F) {H : ReedSolomon.code domain k}
+    {c : ι → F} (α : F) {H : ReedSolomon.code domain k}
     (hrel : (δᵣ(c, H.val) : ℝ) ≤ δ) :
     δᵣ(quotientStack domain c α 0 +
         (ReedSolomon.toPolynomial H).eval α • quotientStack domain c α 1,
       (ReedSolomon.code domain k : Set (ι → F))) ≤
         (((δ + 2 / Fintype.card ι).toNNReal : NNReal) : ENNReal) := by
+  have hδ : 0 ≤ δ := le_trans (by positivity) hrel
   obtain ⟨v, hv, hdist⟩ := exists_mem_code_hammingDist_quotientStack_le hk c α H
   rw [Code.relCloseToCode_iff_relCloseToCodeword_of_minDist]
   refine ⟨v, hv, ?_⟩
@@ -308,9 +309,6 @@ theorem rs_Lambda_le_card_of_epsCa_lt
   classical
   by_contra hΛ
   obtain ⟨c, L, hLcard, hLclose⟩ := exists_card_lt_of_lt_Lambda (lt_of_not_ge hΛ)
-  have hδ : 0 ≤ δ := by
-    obtain ⟨H, hH⟩ := Finset.card_pos.mp (Nat.zero_lt_of_lt hLcard)
-    exact le_trans (by positivity) (hLclose H hH)
   let n := Fintype.card ι
   have hn : 0 < n := by simp [n]
   have hklt : k < n := by
@@ -337,7 +335,7 @@ theorem rs_Lambda_le_card_of_epsCa_lt
         (((δ + 2 / Fintype.card ι).toNNReal : NNReal) : ENNReal) := by
     intro z hz
     obtain ⟨H, hHL, rfl⟩ := Finset.mem_image.mp hz
-    exact relDistFromCode_quotientStack_le hkpos hδ α (hLclose H hHL)
+    exact relDistFromCode_quotientStack_le hkpos α (hLclose H hHL)
   have hnotjoint : ¬ jointProximity
       (ReedSolomon.code domain k : Set (ι → F)) (u := u) δ_int :=
     not_jointProximity_quotientStack hkpos _hδ_int c α

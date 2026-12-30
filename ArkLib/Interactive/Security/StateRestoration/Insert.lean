@@ -117,12 +117,8 @@ theorem srBound_insertMessages_le {p : ProtocolSpec} {S Ch : ChallengeNode plain
     (Q : ℕ) (ε : ChallengeNode plainRoles p → ℝ≥0∞) :
     Q * (⨆ c : ChallengeNode plainRoles (p.insertMessages S Ch), ε c.original) +
         ⨆ path, ∑ c ∈ challengeNodesOn plainRoles (p.insertMessages S Ch) path, ε c.original ≤
-      Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c := by
-  gcongr
-  · exact iSup_le fun c => le_iSup ε c.original
-  · refine iSup_le fun path => ?_
-    rw [sum_challengeNodesOn_insertMessages]
-    exact le_iSup (fun path => ∑ c ∈ challengeNodesOn plainRoles p path, ε c) (Path.original path)
+      Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c :=
+  srError_comap_le Q ε _ Path.original fun path => (sum_challengeNodesOn_insertMessages path ε).le
 
 /-! ### The extractor -/
 
