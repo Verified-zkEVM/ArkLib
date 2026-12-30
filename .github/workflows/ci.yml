@@ -237,6 +237,12 @@ jobs:
             cp .lake/build/arklib-module-times.json "$MODULE_TIMES_BASE"
           fi
 
+      # When many modules fetch the lint plugin at once, Lake can link it several times in
+      # parallel, and one link can fail (leanprover/lean4#16874). Building it alone first avoids
+      # the race. Keep this before every first `lake build` in a job.
+      - name: Build the lint plugin
+        run: lake build ArkLibLintPlugin:shared
+
       - name: Time library build
         run: |
           bash scripts/build_timing_report.sh run library_build "$BUILD_TIMING_RESULTS" -- \
@@ -468,6 +474,10 @@ jobs:
 
       - name: Fetch dependency cache
         run: lake exe cache get
+
+      # See the step of the same name in the `build` job (leanprover/lean4#16874).
+      - name: Build the lint plugin
+        run: lake build ArkLibLintPlugin:shared
 
       # `build` saves its cache before building `ArkLibBlueprint`, so that root is built here.
       - name: Build the library and blueprint declaration environment
