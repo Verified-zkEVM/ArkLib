@@ -40,15 +40,14 @@ local instance : DiscreteMeasurableSpace Unit := ⟨fun _ => MeasurableSpace.mea
 private def output : Set (Unit × Bool) := {x | x.2 = false}
 
 private def decoder : Extractor.OutputDecoder (roles := plainRoles) (protocol := zero)
-    (ProverOut := fun _ => Bool) (WitOut := fun _ => Bool) Unit Bool where
+    (ProverOut := fun _ => Bool) Unit Bool where
   claim _ _ := some ()
   witness obs _ _ := some obs.2.1
-  convert _ _ := id
 
 private def tagged : Σ _ : Unit, ProverStrategy (unifSpec + empty) zero (fun _ => Bool) :=
   ⟨(), pure false⟩
 
-private def extractor : Extractor.StraightLine empty zero Unit Unit (fun _ => Bool) :=
+private def extractor : Extractor.StraightLine empty zero Unit Unit Bool :=
   fun _ _ b _ _ => OptionT.mk (pure (if b then some () else none))
 
 private def observed : RunOutcome := ⟨⟨⟩, false, some ()⟩
@@ -59,7 +58,7 @@ private theorem valid_observed : decoder.judgement.valid output observed :=
   ⟨(), rfl, false, rfl, rfl⟩
 
 private theorem extract_adaptive :
-    oracle.experiment (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
+    oracle.experiment (verifier.adaptiveExtractionGame (fun _ => decoder.witness) extractor
       (AdaptiveProver.ofProverStrategy tagged)) = pure ((), observed, none) :=
   rfl
 
@@ -70,7 +69,7 @@ private def bad : Set (Unit × RunOutcome × Option Unit) :=
 private theorem adaptive_bad_mass :
     letI : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤
     𝒟[oracle.experiment
-      (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
+      (verifier.adaptiveExtractionGame (fun _ => decoder.witness) extractor
         (AdaptiveProver.ofProverStrategy tagged))]
       bad = 1 := by
   let : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤
@@ -85,7 +84,7 @@ example :
   have hbad := (h (AdaptiveProver.ofProverStrategy tagged)).2.2
   let : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤
   change 𝒟[oracle.experiment
-    (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
+    (verifier.adaptiveExtractionGame (fun _ => decoder.witness) extractor
         (AdaptiveProver.ofProverStrategy tagged))]
     bad ≤ 0 at hbad
   simp only [adaptive_bad_mass, nonpos_iff_eq_zero, one_ne_zero] at hbad
@@ -100,16 +99,16 @@ example :
   let : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤
   let : MeasurableSpace (RunOutcome × Option Unit) := ⊤
   change (𝒟[oracle.experiment
-    (extractionGame verifier decoder.reader extractor tagged.1 tagged.2)]).map (Prod.mk tagged.1)
+    (extractionGame verifier decoder.witness extractor tagged.1 tagged.2)]).map (Prod.mk tagged.1)
     bad ≤ 0 at hbad
   have experiment_eq := verifier.adaptiveStraightLineOn_ofProverStrategy_experiment world
-    (fun _ => decoder.reader)
+    (fun _ => decoder.witness)
     extractor tagged (SubSpec.identity empty)
   change 𝒟[oracle.experiment
-    (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
+    (verifier.adaptiveExtractionGame (fun _ => decoder.witness) extractor
         (AdaptiveProver.ofProverStrategy tagged))] =
     (𝒟[oracle.experiment
-      (extractionGame verifier decoder.reader extractor tagged.1 tagged.2)]).map
+      (extractionGame verifier decoder.witness extractor tagged.1 tagged.2)]).map
       (Prod.mk tagged.1) at experiment_eq
   simp only [← experiment_eq, adaptive_bad_mass, nonpos_iff_eq_zero, one_ne_zero] at hbad
 

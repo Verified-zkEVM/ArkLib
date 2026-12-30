@@ -116,20 +116,20 @@ section Plain
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
   {protocol : ProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
-  {ProverOut WitOut : Transcript protocol → Type}
+  {ProverOut : Transcript protocol → Type}
 
 /-- The straight-line extractor that returns `Set.chooseWitness`: some witness of the input
 statement when it has one, and `none` otherwise. It ignores the transcript, the output witness and
 the logs. It is noncomputable and serves only to prove the equivalence with relation soundness. -/
 noncomputable def Extractor.StraightLine.choose (inputRelation : Set (StmtIn × WitIn)) :
-    Extractor.StraightLine ambient protocol StmtIn WitIn WitOut := fun stmt _ _ _ _ =>
+    Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit := fun stmt _ _ _ _ =>
   OptionT.mk (pure (inputRelation.chooseWitness stmt))
 
 variable (V : Verifier verifierSpec protocol StmtIn StmtOut)
   (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
   {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
-  (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
-    StmtOut DecodedWit) {ε : ℝ≥0∞} (embedding : verifierSpec ⊂ₒ ambient)
+  (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) StmtOut DecodedWit)
+  {ε : ℝ≥0∞} (embedding : verifierSpec ⊂ₒ ambient)
   (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding)
   (injective : Function.Injective embedding.onQuery)
 
@@ -143,7 +143,7 @@ theorem Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_choose_of_relationSo
   let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
   let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
   refine AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff.mpr fun stmt prover => ?_
-  have hmarginal := nonAdaptiveStraightLine_marginal WitIn V oracle D.reader
+  have hmarginal := nonAdaptiveStraightLine_marginal WitIn V oracle D.witness
     (Extractor.StraightLine.choose inputRelation) stmt prover embedding
   refine ⟨hmarginal, le_rfl, ?_⟩
   by_cases hstmt : stmt ∈ inputRelation.language
@@ -151,10 +151,9 @@ theorem Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_choose_of_relationSo
     refine (evalDist.apply_eq_zero_of_disjoint_support _ MeasurableSpace.measurableSet_top
       ?_).trans_le bot_le
     rintro ⟨obs, extracted⟩ hz ⟨⟨stmtOut, haccept, wit, hwit, -⟩, hbad⟩
-    obtain ⟨-, -, hextract⟩ := mem_support_extractionGame V D.reader _ stmt prover embedding
+    obtain ⟨-, -, hextract⟩ := mem_support_extractionGame V D.witness _ stmt prover embedding
       (oracle.support_experiment_subset _ hz)
-    obtain ⟨_, _, hE⟩ := (hextract stmtOut haccept).2 (D.convert obs.1 stmtOut wit)
-      (congrArg (Option.map _) hwit)
+    obtain ⟨_, _, hE⟩ := (hextract stmtOut haccept).2 wit hwit
     simp only [Extractor.StraightLine.choose, OptionT.run_mk, support_pure,
       Set.mem_singleton_iff] at hE
     exact (Set.forall_mem_chooseWitness_notMem_iff _ _).mp (hE ▸ hbad) hstmt
@@ -202,12 +201,12 @@ error. -/
 theorem OracleVerifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness
     {protocol : OracleProtocolSpec} {StmtIn WitIn StmtOut DecodedWit : Type}
     {inputOracles outputOracles : OracleBundle}
-    {ProverOut WitOut : OracleTranscript protocol → Type}
+    {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     {inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn)}
     {outputRelation : Set (Output StmtOut outputOracles × DecodedWit)}
-    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (Output StmtOut outputOracles) DecodedWit) {ε : ℝ≥0∞} :
     V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε ↔
       (V.toPlain.nonAdaptiveModel

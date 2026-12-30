@@ -83,17 +83,14 @@ def soundness (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut) (query
         ProverOut counts queryBound => adv.val))
       inputLanguage outputLanguage (fun obs => obs.2.2) ε
 
-variable {WitOut : Transcript (ProtocolSpec.narg ProofType) → Type}
-
 /-- For each adaptive prover within the query budget, `E` preserves the joint distribution of the
 statement and outcome. The probability of a valid output witness decoded for
 that statement and no valid extracted input witness is at most `ε`. The extractor can use private
 coins, query the shared world and read both parties' public logs. -/
 def knowledgeSoundnessWithExtractor
     (decoder : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut)
       StmtOut DecodedWit)
-    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn DecodedWit)
     (ε : ℝ≥0∞) : Prop :=
   Interactive.Verifier.knowledgeSoundnessWithExtractor V world
     (fun adv : BoundedProver ambient StmtIn ProofType ProverOut counts queryBound => adv.val)
@@ -103,7 +100,7 @@ def knowledgeSoundnessWithExtractor
 The existential imposes no computational resource bound on the extractor. -/
 def knowledgeSoundness
     (decoder : StmtIn →
-      Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+      Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
         StmtOut DecodedWit)
     (error : ℕ → ℝ≥0∞) : Prop :=
   ∃ E, ∀ queryBound, knowledgeSoundnessWithExtractor V world counts inputRelation outputRelation
@@ -123,11 +120,10 @@ def proofKnowledgeSoundnessWithExtractor
     (V : NARG.Verifier ambient StmtIn ProofType Unit)
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
     {WitIn : Type} (inputRelation : Set (StmtIn × WitIn)) (queryBound : ℕ)
-    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn (fun _ => Unit))
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn Unit)
     (ε : ℝ≥0∞) : Prop :=
   knowledgeSoundnessWithExtractor (ProverOut := fun _ => Unit) V world counts inputRelation
-    proofOutput
-    queryBound (fun _ => ⟨fun _ _ => some (), fun _ _ _ => some (), fun _ _ _ => ()⟩) E ε
+    proofOutput queryBound (fun _ => ⟨fun _ _ => some (), fun _ _ _ => some ()⟩) E ε
 
 /-- One straight-line extractor meets the given error bound on unit-output proofs at every
 adversary query budget. The existential imposes no computational resource bound on the extractor. -/

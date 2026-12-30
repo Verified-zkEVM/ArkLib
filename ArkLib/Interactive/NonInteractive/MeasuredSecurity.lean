@@ -79,18 +79,19 @@ transcript, a program from the output witness, the prover's log and the verifier
 optional input witness. The selection of the program from the statement and transcript is not
 charged. -/
 abbrev Extractor.StraightLine.LogProgram {ι : Type} (ambient : OracleSpec.{0, 0} ι)
-    (protocol : ProtocolSpec) (StmtIn WitIn : Type) (WitOut : Transcript protocol → Type)
+    (protocol : ProtocolSpec) (StmtIn WitIn : Type) (DecodedWit : Type)
     (ω : Type) : Type 1 :=
-  (stmt : StmtIn) → (tr : Transcript protocol) →
-    MeasuredProgram (WitOut tr × QueryLog ambient × QueryLog ambient) (Option WitIn) ω
+  StmtIn → Transcript protocol →
+    MeasuredProgram (DecodedWit × QueryLog ambient × QueryLog ambient) (Option WitIn) ω
 
 /-- The straight-line extractor `E` returns, as a pure computation, the run of
 `program stmt tr` on the output witness and both logs. Such an extractor draws no coins and makes
 no queries. -/
 def Extractor.StraightLine.RealizedByLogProgram {ι : Type} {ambient : OracleSpec ι}
-    {protocol : ProtocolSpec} {StmtIn WitIn : Type} {WitOut : Transcript protocol → Type}
-    {ω : Type} (E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut)
-    (program : Extractor.StraightLine.LogProgram ambient protocol StmtIn WitIn WitOut ω) : Prop :=
+    {protocol : ProtocolSpec} {StmtIn WitIn : Type} {DecodedWit : Type}
+    {ω : Type} (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit)
+    (program : Extractor.StraightLine.LogProgram ambient protocol StmtIn WitIn DecodedWit ω) :
+    Prop :=
   ∀ stmt tr out (proveLog verifyLog : QueryLog ambient),
     (E stmt tr out proveLog verifyLog).run = pure ((program stmt tr).run (out, proveLog, verifyLog))
 
@@ -124,7 +125,6 @@ variable {StmtOut : Type}
   (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
   {WitIn DecodedWit : Type} (inputRelation : Set (StmtIn × WitIn))
   (outputRelation : Set (StmtOut × DecodedWit))
-  {WitOut : Transcript (ProtocolSpec.narg ProofType) → Type}
 
 /-- **Knowledge soundness with a measured extractor.** One straight-line extractor `E` works for
 every query budget `Q` with error `error Q`, as in `NARG.Verifier.knowledgeSoundnessWithExtractor`.
@@ -135,11 +135,11 @@ is the number of counted entries of the prover's log (`NARG.countedQueries`).
 The budget covers the declared operations of the program and nothing else. -/
 def knowledgeSoundnessWithResources {ω : Type} [Add ω] [Zero ω] [LE ω]
     (decoder : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) StmtOut DecodedWit)
-    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
+      StmtOut DecodedWit)
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn DecodedWit)
     (error : ℕ → ℝ≥0∞)
     (program : Extractor.StraightLine.LogProgram ambient (ProtocolSpec.narg ProofType) StmtIn
-      WitIn WitOut ω)
+      WitIn DecodedWit ω)
     (budget : ℕ → StmtIn → ω) : Prop :=
   (∀ queryBound, V.knowledgeSoundnessWithExtractor world counts inputRelation outputRelation
     queryBound decoder E (error queryBound)) ∧
@@ -151,11 +151,11 @@ namespace knowledgeSoundnessWithResources
 
 variable {V world counts inputRelation outputRelation} {ω : Type}
   {decoder : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
-    (WitOut := WitOut) StmtOut DecodedWit}
-  {E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut}
+    StmtOut DecodedWit}
+  {E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn DecodedWit}
   {error error' : ℕ → ℝ≥0∞}
   {program : Extractor.StraightLine.LogProgram ambient (ProtocolSpec.narg ProofType) StmtIn
-    WitIn WitOut ω}
+    WitIn DecodedWit ω}
   {budget budget' : ℕ → StmtIn → ω}
 
 /-- Forgetting the cost leaves knowledge soundness for the same extractor at each query budget. -/
@@ -211,7 +211,7 @@ theorem charge_le [Add ω] [Zero ω] [Preorder ω]
     (hadv : IsQueryBoundP adv.nargProgram counts Q) {stmt : StmtIn} {proof : ProofType}
     {proverOut : ProverOut ⟨proof, ()⟩} {log : QueryLog (unifSpec + ambient)}
     (hz : ((stmt, ⟨proof, proverOut⟩), log) ∈ support adv.nargProgram.withQueryLog)
-    (out : WitOut ⟨proof, ()⟩) (verifyLog : QueryLog ambient) :
+    (out : DecodedWit) (verifyLog : QueryLog ambient) :
     let M := program stmt ⟨proof, ()⟩
     ∀ p : Path (M.program (M.view (out, log.publicQueries, verifyLog))),
       Path.charge M.cost _ p ≤ budget Q stmt := fun p =>

@@ -300,7 +300,7 @@ private abbrev Extracted := Nat × Nat × Reply × Bool × Nat
 
 private def sourceExtractor :
     Extractor.StraightLine (Ambient + keyedChallengeSpec UInt8 Salted)
-      (ProtocolSpec.narg (Path Salted)) UInt8 Extracted (fun _ => Unit) :=
+      (ProtocolSpec.narg (Path Salted)) UInt8 Extracted Unit :=
   fun _ _ _ proveLog verifyLog => do
     let cached : Reply ← query (spec := unifSpec + (Ambient + keyedChallengeSpec UInt8 Salted))
       (.inr (.inr (9, saltedNode #v[7] (key 0).node)))
@@ -328,7 +328,7 @@ run_cmd do
   let proveLog := taggedTrace.filterMap fun (tag, entry) => if tag then none else some entry
   let verifyLog := taggedTrace.filterMap fun (tag, entry) => if tag then some entry else none
   let (result, calls) := (simulateQ extractorWorld
-    ((d2sExtractor (WitOut := fun _ => Unit) codec sourceExtractor
+    ((d2sExtractor (DecodedWit := Unit) codec sourceExtractor
       9 tr () proveLog verifyLog).run)).run (0, 0)
   unless result == some (2, 2, #v[41, 42, 61, 62, 0], true, 99) && calls == (7, 0) do
     throwError "D2S extractor log/cache mismatch or sponge query: {repr result}, {calls}"

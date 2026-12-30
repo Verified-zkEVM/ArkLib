@@ -117,10 +117,9 @@ theorem Verifier.srSoundness_withGrinding_of_le_bits [Nonempty world.State]
   Verifier.srSoundness_withGrinding_uniform h hcounts (fun c => mul_le_mul' (hε c) (hpass c))
     hcount
 
-variable {Out WitOut : StmtIn → Path (p.withGrinding g Nonce) → Type}
+variable {Out : StmtIn → Path (p.withGrinding g Nonce) → Type}
   {W : StmtIn → Transcript p → Type} {WitIn DecodedWit : Type}
   {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
-  {readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path}
   {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
   {statement : (obs : SROutcome ambient StmtIn (p.withGrinding g Nonce) Out StmtOut) →
     Option StmtOut}
@@ -146,15 +145,15 @@ theorem Verifier.srKnowledgeSoundnessWithExtractor_withGrinding
       fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
     (bounded : F.LocallyBounded (challengeQueryImpl plainRoles p) ε)
     (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.dropGrinding tr)))
+      DecodedWit → Option (W stmt (Transcript.dropGrinding tr)))
     (hrel : ∀ stmt tr t w,
       (V.withGrinding g Nonce).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.dropGrinding tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     (V.withGrinding g Nonce).srKnowledgeSoundnessWithExtractor (Out := Out) world counts
-      inputRelation outputRelation statement witness readWitness
+      inputRelation outputRelation statement witness
       (F.srExtractorOfInserted (fun _ x => x.2) decode) Q
       (Q * (⨆ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true]) +
         ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path,
@@ -178,15 +177,15 @@ theorem Verifier.srKnowledgeSoundness_withGrinding [Nonempty world.State]
     (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut ε)
     (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.dropGrinding tr)))
+      DecodedWit → Option (W stmt (Transcript.dropGrinding tr)))
     (hrel : ∀ stmt tr t w,
       (V.withGrinding g Nonce).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.dropGrinding tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     (V.withGrinding g Nonce).srKnowledgeSoundness (Out := Out) world counts inputRelation
-      outputRelation statement witness readWitness Q
+      outputRelation statement witness Q
       (Q * (⨆ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true]) +
         ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path,
           ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true]) := by
@@ -202,17 +201,17 @@ theorem Verifier.srKnowledgeSoundness_withGrinding_uniform [Nonempty world.State
     (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut ε)
     (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.dropGrinding tr)))
+      DecodedWit → Option (W stmt (Transcript.dropGrinding tr)))
     (hrel : ∀ stmt tr t w,
       (V.withGrinding g Nonce).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.dropGrinding tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key)))
     (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
     (V.withGrinding g Nonce).srKnowledgeSoundness (Out := Out) world counts inputRelation
-      outputRelation statement witness readWitness Q ((Q + k : ℕ) * e) :=
+      outputRelation statement witness Q ((Q + k : ℕ) * e) :=
   V.srKnowledgeSoundness_ofInserted_uniform h _ _ prEvent_pass_and_le decode hrel hcounts hε
     hcount
 
@@ -225,18 +224,18 @@ theorem Verifier.srKnowledgeSoundness_withGrinding_of_le_bits [Nonempty world.St
     (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut ε)
     (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.dropGrinding tr)))
+      DecodedWit → Option (W stmt (Transcript.dropGrinding tr)))
     (hrel : ∀ stmt tr t w,
       (V.withGrinding g Nonce).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.dropGrinding tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hpass : ∀ c, Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤
       ((2 : ℝ≥0∞) ^ bits)⁻¹)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
     (V.withGrinding g Nonce).srKnowledgeSoundness (Out := Out) world counts inputRelation
-      outputRelation statement witness readWitness Q
+      outputRelation statement witness Q
       ((Q + k : ℕ) * (e * ((2 : ℝ≥0∞) ^ bits)⁻¹)) :=
   Verifier.srKnowledgeSoundness_withGrinding_uniform h decode hrel hcounts
     (fun c => mul_le_mul' (hε c) (hpass c)) hcount

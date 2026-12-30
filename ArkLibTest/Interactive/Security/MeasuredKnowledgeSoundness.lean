@@ -53,14 +53,12 @@ def oracle : StatefulOracle unifSpec
 def acceptAll : Verifier ([]ₒ : OracleSpec PEmpty) ProtocolSpec.done Unit Unit where
   verify _ _ := pure ()
 
-def unitDecoder : Extractor.OutputDecoder (roles := plainRoles) (protocol := ProtocolSpec.done)
-    (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) Unit Unit where
-  claim _ _ := none
-  witness _ _ _ := some ()
-  convert _ _ _ := ()
+abbrev unitDecoder : Extractor.OutputDecoder (roles := plainRoles) (protocol := ProtocolSpec.done)
+    (ProverOut := fun _ => Unit) Unit Unit :=
+  Extractor.OutputDecoder.unit
 
 def unitExtractor : Extractor.StraightLine ([]ₒ : OracleSpec PEmpty) ProtocolSpec.done Unit Unit
-    (fun _ => Unit) := fun _ _ _ _ _ => OptionT.mk (pure (some ()))
+    Unit := fun _ _ _ _ _ => OptionT.mk (pure (some ()))
 
 /-- `n` pairs of operations. -/
 def pairs : ℕ → FreeM ⟨Bool, fun _ => Unit⟩ (Option Unit)
@@ -113,17 +111,16 @@ theorem signedProgram_knowledgeSoundness (n : ℕ) :
   let : MeasurableSpace (Outcome plainRoles ProtocolSpec.done (fun _ => Unit) Unit ×
     Option Unit) := ⊤
   refine ⟨AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff.mpr fun stmt prover =>
-    ⟨nonAdaptiveStraightLine_marginal Unit acceptAll oracle unitDecoder.reader unitExtractor stmt
+    ⟨nonAdaptiveStraightLine_marginal Unit acceptAll oracle unitDecoder.witness unitExtractor stmt
       prover (SubSpec.identity _), le_rfl, ?_⟩, ?_, fun _ _ => signedProgram_costAtMost_zero n⟩
   · refine (evalDist.apply_eq_zero_of_disjoint_support _ MeasurableSpace.measurableSet_top
       ?_).trans_le bot_le
     rintro ⟨obs, extracted⟩ hz ⟨⟨stmtOut, haccept, wit, hwit, -⟩, hbad⟩
     simp only [StatefulOracle.experiment, StatefulOracle.runGame, mem_support_bind_iff] at hz
     obtain ⟨state, -, hz⟩ := hz
-    obtain ⟨-, -, hextract⟩ := mem_support_extractionGame acceptAll unitDecoder.reader
+    obtain ⟨-, -, hextract⟩ := mem_support_extractionGame acceptAll unitDecoder.witness
       unitExtractor stmt prover (SubSpec.identity _) (support_simulateQ_run'_subset _ _ state hz)
-    obtain ⟨_, _, hE⟩ := (hextract stmtOut haccept).2 (unitDecoder.convert obs.1 stmtOut wit)
-      (congrArg (Option.map _) hwit)
+    obtain ⟨_, _, hE⟩ := (hextract stmtOut haccept).2 wit hwit
     simp only [unitExtractor, OptionT.run_mk, support_pure, Set.mem_singleton_iff] at hE
     exact hbad () (by rw [hE]; simp) trivial
   · rintro _ _ ⟨⟩ _ _

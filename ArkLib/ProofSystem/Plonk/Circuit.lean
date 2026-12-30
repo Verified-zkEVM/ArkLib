@@ -162,7 +162,7 @@ circuit witness `circuitWitness ix x tr.1` from the wire table of round 1. It ig
 prover's output and draws no coins. -/
 def plonkCircuitExtractor :
     Extractor.OracleStraightLine (plonkProtocolSpec ix) ((Fin ix.ℓ → F) × OracleBundle.empty.Data)
-      (Fin (ix.m - ix.ℓ) → F) (fun _ => Unit) :=
+      (Fin (ix.m - ix.ℓ) → F) Unit :=
   fun stmt tr _ => OptionT.mk (pure (some (circuitWitness ix stmt.1 tr.1)))
 
 /-- **The verifier of the circuit reduction is the verifier of PLONK.** The verifier projection
@@ -276,7 +276,8 @@ the knowledge state function of `plonk_circuit_extractAlong`. -/
 theorem plonk_circuit_nonAdaptiveKnowledgeSoundnessWithExtractor :
     (oracleVerifier (plonkCircuit ix)).nonAdaptiveKnowledgeSoundnessWithExtractor
       (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
-      {q | circuitRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
+      {q | circuitRelation ix q.1 q.2} plonkOutputRelation
+      (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
       (plonkCircuitExtractor ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   obtain ⟨K, hK, hext⟩ := plonk_circuit_extractAlong ix
@@ -289,7 +290,8 @@ theorem plonk_circuit_nonAdaptiveKnowledgeSoundnessWithExtractor :
 theorem plonk_circuit_nonAdaptiveKnowledgeSoundness :
     (oracleVerifier (plonkCircuit ix)).nonAdaptiveKnowledgeSoundness
       (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
-      {q | circuitRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
+      {q | circuitRelation ix q.1 q.2} plonkOutputRelation
+      (Extractor.OutputDecoder.unit (ProverOut := fun _ => Unit))
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   (OracleVerifier.nonAdaptiveKnowledgeSoundness_iff _ _ _ _ _ _).mpr
     ⟨_, (OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff _ _ _ _ _ _ _).mp
