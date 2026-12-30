@@ -328,12 +328,11 @@ theorem toy_toPlain_nonAdaptiveKnowledgeSoundness
     {ProverOut : Transcript (toyProtocolSpec F).toPlain → Type}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output (F × F) (Committed F)) Unit) :
-    (oracleVerifier (toy (F := F))).toPlain.nonAdaptiveKnowledgeSoundness
-      (world.prod (.ofStateless (challengeQueryImpl plainRoles (toyProtocolSpec F).toPlain)))
+    (oracleVerifier (toy (F := F))).toPlain.nonAdaptiveKnowledgeSoundness world
       {z | squareRel z.1 z.2} outLang.unitRelation D 0 :=
   AdversaryModel.knowledgeSoundness_mono
     (Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform (k := 1) (e := 0)
-      (toPlain_rbrKnowledgeSoundness _ world toy_rbrKnowledgeSoundness_uniform)
+      (world := world) (toPlain_rbrKnowledgeSoundness _ world toy_rbrKnowledgeSoundness_uniform)
       D
       (fun c => toy_error_le c.erase)
       (fun path => (OracleProtocolSpec.card_challengeNodesOn_pathOfPlain _ path).trans_le

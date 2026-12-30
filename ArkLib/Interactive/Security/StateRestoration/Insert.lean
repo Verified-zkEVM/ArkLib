@@ -177,7 +177,7 @@ theorem srExtractor_ofInserted {σ StmtOut : Type} {V : Verifier ambient p StmtI
     {ε' : ChallengeNode plainRoles (p.insertMessages S Ch) → ℝ≥0∞}
     (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => DecodedWit) (fun _ => WitIn)
       (fun stmt w => (stmt, w) ∈ inputRelation)
-      fun stmt tr w => V.validAcceptance impl stmt tr {t | (t, w) ∈ outputRelation})
+      fun stmt tr w => V.validAcceptanceWithImpl impl stmt tr {t | (t, w) ∈ outputRelation})
     (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (check : ∀ c, Ch c → Bool)
     (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε') :
@@ -212,7 +212,7 @@ probability at most `ε c`. Then `V.ofInserted π check` is state-restoration so
 over the nodes and paths of `p`, when every keyed prover query counts toward the budget `Q`,
 including a query whose key is already in the cache. -/
 theorem Verifier.srSoundness_ofInserted [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
@@ -230,7 +230,7 @@ theorem Verifier.srSoundness_ofInserted [Nonempty world.State]
 the error of `Verifier.srSoundness_ofInserted` is at most `(Q + k) * e`. Every keyed prover query
 counts toward `Q`, including a query whose key is already in the cache. -/
 theorem Verifier.srSoundness_ofInserted_uniform [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
@@ -267,7 +267,7 @@ backwards along the original transcript. It takes no error bound, and it equals 
 theorem Verifier.srKnowledgeSoundnessWithExtractor_ofInserted
     (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => DecodedWit) (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      fun stmt tr w => V.validAcceptance world.impl stmt tr {t | (t, w) ∈ outputRelation})
+      fun stmt tr w => V.validAcceptance world stmt tr {t | (t, w) ∈ outputRelation})
     (bounded : F.LocallyBounded (challengeQueryImpl plainRoles p) ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
@@ -294,7 +294,7 @@ over the nodes and paths of `p`, when every keyed prover query counts toward `Q`
 query whose key is already in the cache. The extractor runs backwards along the
 original transcript. -/
 theorem Verifier.srKnowledgeSoundness_ofInserted [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
@@ -312,7 +312,7 @@ theorem Verifier.srKnowledgeSoundness_ofInserted [Nonempty world.State]
 the error of `Verifier.srKnowledgeSoundness_ofInserted` is at most `(Q + k) * e`. Every keyed prover
 query counts toward `Q`, including a query whose key is already in the cache. -/
 theorem Verifier.srKnowledgeSoundness_ofInserted_uniform [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (hπ : ∀ c (E : challengeSpec plainRoles p c → Prop),
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →

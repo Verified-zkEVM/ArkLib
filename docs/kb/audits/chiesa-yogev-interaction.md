@@ -209,9 +209,11 @@ discrepancy with CY. It does not resolve the all-input knowledge definition. Als
 terminal law still executes a verifier from fresh initialization; a native effectful theorem
 must refer to the actual retained runtime state. The runtime results of
 [`CompositionSoundness`][runtime-soundness] (`Verifier.append_soundness_runtime`,
-`OracleVerifier.append_soundness_runtime`) follow the latter discipline. The native
-`validAcceptance` asks for positive acceptance probability from some ambient state, so the leaf
-obligations cover every state the run may retain.
+`OracleVerifier.append_soundness_runtime`) follow the latter discipline. For a plain verifier,
+`V.validAcceptance world stmt tr M` holds if the verifier can accept an output in `M` with
+positive probability from some state in `world.State`. The verifier uses `world.impl`, and the
+state need not lie in the support of `world.init`. The leaf obligations therefore cover every
+state that the run may retain.
 
 The pinned VCVio already provides [`RoundByRound.GameFamily`][vc-rbr] with context-dependent
 sampling, `IsBounded` and an event-probability characterization. The interaction layer's

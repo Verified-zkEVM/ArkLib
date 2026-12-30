@@ -194,8 +194,9 @@ theorem rbrKnowledgeSoundness_withGrinding {StmtIn : Type} {WitIn : StmtIn → T
 
 /-! ### Verifiers -/
 
-variable {ι σ : Type} [Nonempty σ] {ambient : OracleSpec ι} {StmtIn StmtOut : Type}
-  {V : Verifier ambient p StmtIn StmtOut} {impl : QueryImpl ambient (StateT σ ProbComp)}
+variable {ι : Type} {ambient : OracleSpec ι} {StmtIn StmtOut : Type}
+  {V : Verifier ambient p StmtIn StmtOut}
+  {world : StatefulOracle unifSpec ambient} [Nonempty world.State]
 
 /-- **Round-by-round soundness of the verifier with grinding.** If `V` is round-by-round sound
 with uniform challenges and error `ε c` at each challenge node `c`, then `V.withGrinding g Nonce`
@@ -203,8 +204,8 @@ is round-by-round sound with error `ε c.original` times the pass probability of
 each challenge node `c` of `p.withGrinding g Nonce`. -/
 theorem Verifier.rbrSoundness_withGrinding {inputLanguage : Set StmtIn}
     {outputLanguage : Set StmtOut}
-    (h : V.rbrSoundness impl inputLanguage outputLanguage ε) :
-    (V.withGrinding g Nonce).rbrSoundness impl inputLanguage outputLanguage
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε) :
+    (V.withGrinding g Nonce).rbrSoundness world inputLanguage outputLanguage
       fun c => ε c.original *
         Pr{let w ← $ᵗ (g c.original).Word}[(g c.original).pass w = true] :=
   V.rbrSoundnessUsing_ofInserted h _ _ ProtocolSpec.InsertBound.withGrinding
@@ -216,8 +217,8 @@ At each challenge node `c` the error is `ε c.original` times the pass probabili
 (`KnowledgeStateFunction.extractAlong_ofInserted`). -/
 theorem Verifier.rbrKnowledgeSoundness_withGrinding {WitIn WitOut : Type}
     {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
-    (h : V.rbrKnowledgeSoundness impl inputRelation outputRelation ε) :
-    (V.withGrinding g Nonce).rbrKnowledgeSoundness impl inputRelation outputRelation
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε) :
+    (V.withGrinding g Nonce).rbrKnowledgeSoundness world inputRelation outputRelation
       fun c => ε c.original *
         Pr{let w ← $ᵗ (g c.original).Word}[(g c.original).pass w = true] :=
   V.rbrKnowledgeSoundnessUsing_ofInserted h _ _ ProtocolSpec.InsertBound.withGrinding

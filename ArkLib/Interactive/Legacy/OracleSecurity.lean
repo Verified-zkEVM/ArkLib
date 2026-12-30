@@ -365,7 +365,8 @@ theorem oracleNonAdaptiveSoundness_iff [∀ i, SampleableType (pSpec.Challenge i
     refine le_of_eq_of_le (evalDist_experiment_embedOracleVerifier_run_coins world ch
       V stmt.1 stmt.2 adv _) ?_
     have hs := (nonAdaptiveSoundness_iff world V.toVerifier langIn langOut ε).mpr h
-    rw [Interactive.Verifier.nonAdaptiveSoundness_iff] at hs
+    rw [Interactive.Verifier.nonAdaptiveSoundnessUsing,
+      Interactive.Verifier.nonAdaptiveSoundness_iff] at hs
     have h' := hs (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr)) stmt hstmt
       (toPlainFrom .focal 0 n (Nat.zero_add n) (Generic.ProverStrategy.simulate
         (QueryImpl.ofLift unifSpec (OracleComp (unifSpec + emptySpec0))) adv))

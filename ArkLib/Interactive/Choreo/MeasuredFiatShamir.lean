@@ -279,7 +279,7 @@ theorem toPlain_srKnowledgeSoundnessWithExtractor
       outputRelation statement witness K.plainSRExtractor Q
       (Q * (⨆ c, errorAt c) + ⨆ path, ∑ c ∈ challengeNodesOn oracleRoles p path, errorAt c) := by
   rw [← K.toPlain_srExtractor leaf hleaf
-    (fun stmt tr w => V.toPlain.validAcceptance world.impl stmt tr {t | (t, w) ∈ outputRelation})
+    (fun stmt tr w => V.toPlain.validAcceptance world stmt tr {t | (t, w) ∈ outputRelation})
     (fun stmt tr w h =>
       (OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V world.impl stmt tr _).mp h)]
   refine V.toPlain.srKnowledgeSoundnessWithExtractor_mono world counts ?_ le_rfl

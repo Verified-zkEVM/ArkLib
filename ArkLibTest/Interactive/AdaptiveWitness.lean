@@ -78,7 +78,7 @@ private theorem adaptive_bad_mass :
 
 /-- The fixed extractor fails zero-error adaptive knowledge soundness on the valid payload. -/
 example :
-    ¬ verifier.knowledgeSoundnessWithExtractor world id input output (fun _ => decoder)
+    ¬ verifier.knowledgeSoundnessWithExtractor world input output id (fun _ => decoder)
       extractor 0 := by
   intro h
   have hbad := (h (AdaptiveProver.ofProverStrategy tagged)).2.2
@@ -92,7 +92,7 @@ example :
 /-- The fixed extractor also fails zero-error non-adaptive knowledge soundness on the valid
 payload of the tagged prover. -/
 example :
-    ¬ verifier.nonAdaptiveKnowledgeSoundnessWithExtractor oracle input output decoder
+    ¬ verifier.nonAdaptiveKnowledgeSoundnessWithExtractor world input output decoder
       extractor 0 := by
   intro h
   have hbad := (h tagged).2.2

@@ -82,7 +82,7 @@ over the nodes and paths of `p`, where `δ c = Pr[(g c).pass w]` is the probabil
 word of the check `g c` passes. Every keyed prover query counts toward the budget `Q`, including
 a query whose key is already in the cache. -/
 theorem Verifier.srSoundness_withGrinding [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     (V.withGrinding g Nonce).srSoundness world counts inputLanguage outputLanguage Q
       (Q * (⨆ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true]) +
@@ -95,7 +95,7 @@ at every challenge node of `p` and at most `k` challenge nodes on every path of 
 `V.withGrinding g Nonce` is state-restoration sound with error `(Q + k) * e`. Every keyed prover
 query counts toward `Q`, including a query whose key is already in the cache. -/
 theorem Verifier.srSoundness_withGrinding_uniform [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key)))
     (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
@@ -109,7 +109,7 @@ most `k` challenge nodes on every path of `p`, the verifier `V.withGrinding g No
 state-restoration sound with error `(Q + k) * (e * (2 ^ bits)⁻¹)`. Every keyed prover query counts
 toward `Q`, including a query whose key is already in the cache. -/
 theorem Verifier.srSoundness_withGrinding_of_le_bits [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hpass : ∀ c, Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤
       ((2 : ℝ≥0∞) ^ bits)⁻¹)
@@ -142,7 +142,7 @@ grinding. It takes no error bound (`KnowledgeStateFunction.srExtractorOfInserted
 theorem Verifier.srKnowledgeSoundnessWithExtractor_withGrinding
     (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => DecodedWit) (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      fun stmt tr w => V.validAcceptance world.impl stmt tr {t | (t, w) ∈ outputRelation})
+      fun stmt tr w => V.validAcceptance world stmt tr {t | (t, w) ∈ outputRelation})
     (bounded : F.LocallyBounded (challengeQueryImpl plainRoles p) ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     (V.withGrinding g Nonce).srKnowledgeSoundnessWithExtractor (Out := Out) world counts
@@ -164,7 +164,7 @@ where `δ c = Pr[(g c).pass w]` is the pass probability of the check `g c`, when
 query counts toward `Q`, including a query whose key is already in the cache.
 The extractor runs backwards along the transcript without grinding. -/
 theorem Verifier.srKnowledgeSoundness_withGrinding [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     (V.withGrinding g Nonce).srKnowledgeSoundness (Out := Out) world counts inputRelation
       outputRelation statement witness Q
@@ -180,7 +180,7 @@ every path of `p`, the error of `Verifier.srKnowledgeSoundness_withGrinding` is 
 `(Q + k) * e`. Every keyed prover query counts toward `Q`, including a query whose key is already
 in the cache. -/
 theorem Verifier.srKnowledgeSoundness_withGrinding_uniform [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (hcounts : ∀ key, counts (.inr (.inr key)))
     (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
@@ -195,7 +195,7 @@ and a pass probability `Pr[(g c).pass w]` of at most `(2 ^ bits)⁻¹` at every 
 `Verifier.srKnowledgeSoundness_withGrinding` is at most `(Q + k) * (e * (2 ^ bits)⁻¹)`. Every keyed
 prover query counts toward `Q`, including a query whose key is already in the cache. -/
 theorem Verifier.srKnowledgeSoundness_withGrinding_of_le_bits [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hpass : ∀ c, Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤
       ((2 : ℝ≥0∞) ^ bits)⁻¹)

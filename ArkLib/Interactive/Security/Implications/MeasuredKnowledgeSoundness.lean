@@ -123,7 +123,7 @@ variable {world : StatefulOracle unifSpec ambient} {V : Verifier ambient protoco
 
 local notation "MeasuredKState" => MeasuredKnowledgeStateFunction Kind plainRoles protocol StmtIn
   (fun _ _ => DecodedWit) (fun _ => WitIn) (fun stmt wit => (stmt, wit) ∈ inputRelation)
-  (fun stmt tr wit => V.validAcceptance world.impl stmt tr
+  (fun stmt tr wit => V.validAcceptance world stmt tr
     (Set.ofPred fun t => (t, wit) ∈ outputRelation))
 
 /-- A locally bounded `M` makes `V` non-adaptively knowledge sound against `world` between the
@@ -135,7 +135,7 @@ theorem Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSound
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit) :
-    V.nonAdaptiveKnowledgeSoundnessWithResources (world.prod (.ofStateless draw)) inputRelation
+    V.nonAdaptiveKnowledgeSoundnessWithResourcesUsing world draw inputRelation
       outputRelation D M.straightLineExtractor
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c)
       (fun stmt tr => (M.straightLineProgram stmt tr).program)
@@ -154,11 +154,12 @@ theorem Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSound
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit)
     (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
-    V.nonAdaptiveKnowledgeSoundnessWithResources (world.prod (.ofStateless draw)) inputRelation
+    V.nonAdaptiveKnowledgeSoundnessWithResourcesUsing world draw inputRelation
       outputRelation D M.straightLineExtractor (k • e)
       (fun stmt tr => (M.straightLineProgram stmt tr).program)
       (fun _ tr => leafBound + (completeSpine plainRoles tr).length • stepBound + rootBound) :=
-  (nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing M bounded budget D).mono
+  Verifier.nonAdaptiveKnowledgeSoundnessWithResources.mono
+    (nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing M bounded budget D)
     (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
     fun _ _ => le_rfl
 

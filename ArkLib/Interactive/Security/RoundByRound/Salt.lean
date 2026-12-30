@@ -95,16 +95,17 @@ theorem rbrKnowledgeSoundness_salt {StmtIn : Type} {WitIn : StmtIn → Type}
   exact rbrKnowledgeSoundnessUsing_insertMessages h _ _
     ProtocolSpec.InsertBound.salt
 
-variable {ι σ : Type} [Nonempty σ] {ambient : OracleSpec ι} {StmtIn StmtOut : Type}
-  {V : Verifier ambient p StmtIn StmtOut} {impl : QueryImpl ambient (StateT σ ProbComp)}
+variable {ι : Type} {ambient : OracleSpec ι} {StmtIn StmtOut : Type}
+  {V : Verifier ambient p StmtIn StmtOut}
+  {world : StatefulOracle unifSpec ambient} [Nonempty world.State]
 
 /-- **Round-by-round soundness of the verifier that ignores the salts.** If `V` is round-by-round
 sound with uniform challenges and error `ε c` at each challenge node `c`, then `V.ignoreSalt S` is
 round-by-round sound with error `ε c.unsalt` at each challenge node `c` of `p.salt S`. -/
 theorem Verifier.rbrSoundness_ignoreSalt {inputLanguage : Set StmtIn}
     {outputLanguage : Set StmtOut}
-    (h : V.rbrSoundness impl inputLanguage outputLanguage ε) :
-    (V.ignoreSalt S).rbrSoundness impl inputLanguage outputLanguage
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε) :
+    (V.ignoreSalt S).rbrSoundness world inputLanguage outputLanguage
       fun c => ε c.unsalt :=
   V.rbrSoundnessUsing_ofInserted h _ _ ProtocolSpec.InsertBound.salt
 
@@ -114,8 +115,8 @@ then `V.ignoreSalt S` is round-by-round knowledge sound between the same relatio
 (`KnowledgeStateFunction.extractAlong_ofInserted`). -/
 theorem Verifier.rbrKnowledgeSoundness_ignoreSalt {WitIn WitOut : Type}
     {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
-    (h : V.rbrKnowledgeSoundness impl inputRelation outputRelation ε) :
-    (V.ignoreSalt S).rbrKnowledgeSoundness impl inputRelation outputRelation
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε) :
+    (V.ignoreSalt S).rbrKnowledgeSoundness world inputRelation outputRelation
       fun c => ε c.unsalt :=
   V.rbrKnowledgeSoundnessUsing_ofInserted h _ _
     ProtocolSpec.InsertBound.salt

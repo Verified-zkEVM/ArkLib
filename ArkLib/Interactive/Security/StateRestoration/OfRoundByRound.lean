@@ -90,9 +90,9 @@ omit [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
 private theorem validAcceptance_of_verdict {stmt : StmtIn} {path : Path protocol}
     (view : TranscriptAt plainRoles protocol path)
     {t : StmtOut} {outputLanguage : Set StmtOut}
-    (h : V.validAcceptance world.impl stmt view.val
+    (h : V.validAcceptance world stmt view.val
       {out | out = t})
-    (ht : t ∈ outputLanguage) : V.validAcceptance world.impl stmt view.val outputLanguage := by
+    (ht : t ∈ outputLanguage) : V.validAcceptance world stmt view.val outputLanguage := by
   obtain ⟨tr, rfl⟩ := view
   obtain ⟨st, t', final, hv, rfl⟩ := (V.validAcceptance_iff_support ..).mp h
   exact (V.validAcceptance_iff_support ..).mpr ⟨st, _, final, hv, ht⟩
@@ -102,7 +102,7 @@ the supremum of the node errors plus the supremum of their sums along completion
 The budget `Q` counts every keyed query. The prover may choose its input after querying
 the cache. -/
 theorem Verifier.srSoundness_of_rbrSoundness [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     V.srSoundness world counts inputLanguage outputLanguage Q bound := by
   obtain ⟨F, bounded⟩ := h
@@ -142,7 +142,7 @@ theorem srError_le_uniform.{uA} {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P 
 /-- With node error at most `e` and at most `k` challenges per path, the SR soundness error
 is at most `(Q + k) * e`. -/
 theorem Verifier.srSoundness_of_rbrSoundness_uniform [Nonempty world.State]
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage ε)
+    (h : V.rbrSoundness world inputLanguage outputLanguage ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
     V.srSoundness world counts inputLanguage outputLanguage Q ((Q + k : ℕ) * e) :=
@@ -157,7 +157,7 @@ variable {WitIn DecodedWit : Type}
 
 local notation "KState" => KnowledgeStateFunction plainRoles protocol StmtIn
   (fun _ _ => DecodedWit) (fun _ => WitIn) (fun stmt wit => (stmt, wit) ∈ inputRelation)
-  (fun stmt tr wit => V.validAcceptance world.impl stmt tr
+  (fun stmt tr wit => V.validAcceptance world stmt tr
     (Set.ofPred fun t => (t, wit) ∈ outputRelation))
 
 /-- The extractor runs backwards from the decoded output witness along the completed
@@ -180,7 +180,7 @@ private theorem srKnowledgeSoundnessWithExtractor_of_agreement (F : KState)
     (hrun : ∀ obs out, (E.extract obs.stmt obs.path obs.view out obs.adversaryLog
       obs.verifierLog).run = pure (answer obs out))
     (agree : ∀ (obs : RunOutcome) w,
-      V.validAcceptance world.impl obs.stmt obs.view.val {t | (t, w) ∈ outputRelation} →
+      V.validAcceptance world obs.stmt obs.view.val {t | (t, w) ∈ outputRelation} →
       answer obs w = F.extractAlong obs.stmt obs.view.val w)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     V.srKnowledgeSoundnessWithExtractor (Out := Out) world counts inputRelation outputRelation
@@ -220,7 +220,7 @@ private theorem srKnowledgeSoundnessWithExtractor_of_agreement (F : KState)
     change witness stmt tr.path ⟨tr, rfl⟩ verdict out = some w at hw
     let obs : RunOutcome := ⟨stmt, tr.path, ⟨tr, rfl⟩, out, some verdict, queries,
       checked⟩
-    have hleaf : V.validAcceptance world.impl stmt tr {t | (t, w) ∈ outputRelation} :=
+    have hleaf : V.validAcceptance world stmt tr {t | (t, w) ∈ outputRelation} :=
       validAcceptance_of_verdict (V := V) (world := world) (stmt := stmt)
         (outputLanguage := {t | (t, w) ∈ outputRelation}) obs.view (accepts verdict rfl) related
     apply F.exists_badKey table hit w hleaf
@@ -251,7 +251,7 @@ certifies state-restoration knowledge soundness. At each budget `Q`, the error b
 theorem Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_of_factors
     (F : KState) (bounded : F.LocallyBounded (challengeQueryImpl plainRoles protocol) ε)
     (f : (stmt : StmtIn) → Path protocol → Option WitIn)
-    (factors : ∀ stmt tr w, V.validAcceptance world.impl stmt tr {t | (t, w) ∈ outputRelation} →
+    (factors : ∀ stmt tr w, V.validAcceptance world stmt tr {t | (t, w) ∈ outputRelation} →
       f stmt tr.path = F.extractAlong stmt tr w)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     V.srKnowledgeSoundnessWithExtractor (Out := Out) world counts inputRelation outputRelation
@@ -268,7 +268,7 @@ state-restoration knowledge soundness between the same relations. At budget `Q`,
 is `Q` times the supremum of the node errors plus the supremum of their sums along completion
 paths. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     V.srKnowledgeSoundness (Out := Out) world counts inputRelation outputRelation statement witness
       Q bound := by
@@ -279,7 +279,7 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.S
 /-- With at most `k` challenges on any path and error at most `e` per node, the SR knowledge
 error is at most `(Q + k) * e`. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
+    (h : V.rbrKnowledgeSoundness world inputRelation outputRelation ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
     V.srKnowledgeSoundness (Out := Out) world counts inputRelation outputRelation statement witness

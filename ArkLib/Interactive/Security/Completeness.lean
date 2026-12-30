@@ -34,11 +34,11 @@ For a proof with `ε = 0` this is the book's definition. The legacy layer also d
 * **One run.** `Reduction.runOutcome` gives the honest prover private coins and returns an
   `Outcome` with the transcript, the prover's output and the verdict. The verdict `none` records
   rejection.
-* **The probability.** A plain reduction uses one oracle for ambient and challenge queries.
-  Use `world.prod (.fresh _)` for independent uniform challenges. An oracle reduction has no
-  ambient oracle. `OracleReduction.completeness` draws fresh uniform challenges,
-  `completenessUsing` takes a draw and `completenessWithOracle` takes a stateful challenge oracle.
-  A failed run contributes no mass to the completeness event.
+* **The probability.** `R.completeness world` draws fresh uniform challenges.
+  `R.completenessUsing world draw` runs the experiment with `world.prod (.ofStateless draw)`.
+  Use `R.completenessWithOracle oracle` when ambient and challenge queries share state.
+  Oracle reductions take no ambient oracle, so the draw or challenge oracle follows the
+  reduction directly. A failed run contributes no mass to the completeness event.
 * **The event.** `OutputJudgement.honest` for `OutputJudgement.ofPair`: the verdict is
   `some x'`, the prover outputs `(x', w')`, and `(x', w') ∈ outputRelation`.
 * **The bound.** `1 - ε ≤ Pr[event]` with `ε : ℝ≥0∞`, where subtraction stops at `0`.
@@ -153,7 +153,8 @@ with `stmtOut' = stmtOut`, and `(stmtOut, witOut) ∈ outputRelation`.
 
 `oracle` specifies the initial state and answers both ambient and challenge queries. Answering a
 private coin query uses a uniform draw and leaves the oracle state unchanged. -/
-abbrev Reduction.completeness {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
+abbrev Reduction.completenessWithOracle {ι : Type} {ambient : OracleSpec ι}
+    {protocol : ProtocolSpec}
     {StmtIn WitIn StmtOut WitOut : Type}
     (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
@@ -163,8 +164,30 @@ abbrev Reduction.completeness {ι : Type} {ambient : OracleSpec ι} {protocol : 
   Interactive.completeness inputRelation outputRelation OutputJudgement.ofPair
     (fun stmt wit => 𝒟[oracle.experiment (R.runOutcome stmt wit)]) ε
 
+/-- Completeness with challenge draw `draw`. -/
+abbrev Reduction.completenessUsing {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
+    {StmtIn WitIn StmtOut WitOut : Type}
+    (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
+    (world : StatefulOracle unifSpec ambient)
+    (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × WitOut))
+    (ε : ℝ≥0∞) : Prop :=
+  R.completenessWithOracle (world.prod (.ofStateless draw))
+    inputRelation outputRelation ε
+
+/-- Completeness with fresh uniform challenges. -/
+abbrev Reduction.completeness {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
+    {StmtIn WitIn StmtOut WitOut : Type}
+    [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
+    (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
+    (world : StatefulOracle unifSpec ambient)
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × WitOut))
+    (ε : ℝ≥0∞) : Prop :=
+  R.completenessUsing world (challengeQueryImpl plainRoles protocol)
+    inputRelation outputRelation ε
+
 /-- Completeness of an oracle reduction `R` in the non-adaptive model, with error `ε`. It is
-`Reduction.completeness` with two changes.
+`Reduction.completenessWithOracle` with two changes.
 
 * An input statement is a pair `(x, d)` of a statement `x : StmtIn` and input oracle data
   `d : inputOracles.Data`. The honest prover receives both, and the verifier queries `d` through
@@ -211,14 +234,15 @@ abbrev OracleReduction.completeness
     (ε : ℝ≥0∞) : Prop :=
   R.completenessUsing (challengeQueryImpl oracleRoles protocol) inputRelation outputRelation ε
 
-/-- `Reduction.completeness` with error `ε` implies it with any larger error. -/
+/-- `Reduction.completenessWithOracle` with error `ε` implies it with any larger error. -/
 theorem Reduction.completeness_mono {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtIn WitIn StmtOut WitOut : Type}
     {R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut}
     {oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol)}
     {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
-    {ε ε' : ℝ≥0∞} (h : R.completeness oracle inputRelation outputRelation ε) (hε : ε ≤ ε') :
-    R.completeness oracle inputRelation outputRelation ε' :=
+    {ε ε' : ℝ≥0∞} (h : R.completenessWithOracle oracle inputRelation outputRelation ε)
+      (hε : ε ≤ ε') :
+    R.completenessWithOracle oracle inputRelation outputRelation ε' :=
   fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h stmt wit hrel)
 
 /-- `OracleReduction.completenessWithOracle` with error `ε` implies it with any larger error. -/

@@ -445,12 +445,12 @@ theorem Verifier.validAcceptance_ofInserted {ι σ : Type} {ambient : OracleSpec
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : StmtIn)
     (tr : Transcript (p.insertMessages S Ch)) (outputLanguage : Set StmtOut) :
-    (V.ofInserted π check).validAcceptance impl stmt tr outputLanguage ↔
+    (V.ofInserted π check).validAcceptanceWithImpl impl stmt tr outputLanguage ↔
       Transcript.Gates (fun c x => check c x = true) tr ∧
-        V.validAcceptance impl stmt (Transcript.original π tr) outputLanguage := by
+        V.validAcceptanceWithImpl impl stmt (Transcript.original π tr) outputLanguage := by
   rw [← Transcript.checkGates_iff]
   by_cases hc : tr.checkGates check = true
-  · simp only [Verifier.validAcceptance, Verifier.ofInserted, hc, ite_true, true_and]
+  · simp only [Verifier.validAcceptanceWithImpl, Verifier.ofInserted, hc, ite_true, true_and]
   · simp only [Verifier.validAcceptance_iff_support, Verifier.ofInserted, hc, ite_false,
       false_and, iff_false, Bool.false_eq_true]
     rintro ⟨state, stmtOut, final, hmem, -⟩
@@ -459,20 +459,20 @@ theorem Verifier.validAcceptance_ofInserted {ι σ : Type} {ambient : OracleSpec
 /-- **Round-by-round soundness of the verifier after inserting prover messages.** If `V` is
 round-by-round sound, then `V.ofInserted π check` is round-by-round sound for the gates
 `check c x = true`, with draws and errors that satisfy `ProtocolSpec.InsertBound`. -/
-theorem Verifier.rbrSoundnessUsing_ofInserted {ι σ : Type} [Nonempty σ] {ambient : OracleSpec ι}
+theorem Verifier.rbrSoundnessUsing_ofInserted {ι : Type} {ambient : OracleSpec ι}
     {StmtIn StmtOut : Type} {V : Verifier ambient p StmtIn StmtOut}
-    {impl : QueryImpl ambient (StateT σ ProbComp)} {inputLanguage : Set StmtIn}
-    {outputLanguage : Set StmtOut} (h : V.rbrSoundnessUsing impl inputLanguage outputLanguage draw
+    {world : StatefulOracle unifSpec ambient} [Nonempty world.State] {inputLanguage : Set StmtIn}
+    {outputLanguage : Set StmtOut} (h : V.rbrSoundnessUsing world draw inputLanguage outputLanguage
       ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε') :
-    (V.ofInserted π check).rbrSoundnessUsing impl inputLanguage outputLanguage draw' ε' := by
+    (V.ofInserted π check).rbrSoundnessUsing world draw' inputLanguage outputLanguage ε' := by
   have heq : (fun stmt (tr : Transcript (p.insertMessages S Ch)) =>
-      (V.ofInserted π check).validAcceptance impl stmt tr outputLanguage) =
+      (V.ofInserted π check).validAcceptance world stmt tr outputLanguage) =
       fun stmt tr => Transcript.Gates (fun c x => check c x = true) tr ∧
-        V.validAcceptance impl stmt (Transcript.original π tr) outputLanguage := by
+        V.validAcceptance world stmt (Transcript.original π tr) outputLanguage := by
     funext stmt tr
-    exact propext (V.validAcceptance_ofInserted π check impl stmt tr outputLanguage)
+    exact propext (V.validAcceptance_ofInserted π check world.impl stmt tr outputLanguage)
   change Interactive.rbrSoundnessUsing plainRoles _ inputLanguage _ draw' ε'
   rw [heq]
   exact rbrSoundnessUsing_insertMessages h π _ H
@@ -490,13 +490,13 @@ the original verifier's acceptance on the projected transcript
 def ofInserted
     (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => WitOut) (fun _ => WitIn)
       (fun stmt w => (stmt, w) ∈ inputRelation)
-      fun stmt tr w => V.validAcceptance impl stmt tr {t | (t, w) ∈ outputRelation})
+      fun stmt tr w => V.validAcceptanceWithImpl impl stmt tr {t | (t, w) ∈ outputRelation})
     (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (check : ∀ c, Ch c → Bool)
     (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε') :
     KnowledgeStateFunction plainRoles (p.insertMessages S Ch) StmtIn
       (fun _ _ => WitOut) (fun _ => WitIn) (fun stmt w => (stmt, w) ∈ inputRelation)
-      fun stmt tr w => (V.ofInserted π check).validAcceptance impl stmt tr
+      fun stmt tr w => (V.ofInserted π check).validAcceptanceWithImpl impl stmt tr
         {t | (t, w) ∈ outputRelation} :=
   RBRKnowledgeCert.toKnowledgeStateFunction (fun stmt w => (stmt, w) ∈ inputRelation) _ fun stmt =>
     F.insertMessagesCert hF π _ H stmt fun tr _ h =>
@@ -507,7 +507,7 @@ protocol with probability at most `ε' c`. -/
 theorem locallyBounded_ofInserted
     (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => WitOut) (fun _ => WitIn)
       (fun stmt w => (stmt, w) ∈ inputRelation)
-      fun stmt tr w => V.validAcceptance impl stmt tr {t | (t, w) ∈ outputRelation})
+      fun stmt tr w => V.validAcceptanceWithImpl impl stmt tr {t | (t, w) ∈ outputRelation})
     (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (check : ∀ c, Ch c → Bool)
     (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε') :
@@ -522,7 +522,7 @@ with `F` along `Transcript.original π tr`, from the same output witness. -/
 theorem extractAlong_ofInserted
     (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => WitOut) (fun _ => WitIn)
       (fun stmt w => (stmt, w) ∈ inputRelation)
-      fun stmt tr w => V.validAcceptance impl stmt tr {t | (t, w) ∈ outputRelation})
+      fun stmt tr w => V.validAcceptanceWithImpl impl stmt tr {t | (t, w) ∈ outputRelation})
     (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (check : ∀ c, Ch c → Bool)
     (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε')
@@ -539,15 +539,16 @@ end KnowledgeStateFunction
 knowledge sound between the same relations for draws and errors satisfying
 `ProtocolSpec.InsertBound`. The extractor runs on the original transcript
 (`KnowledgeStateFunction.extractAlong_ofInserted`). -/
-theorem Verifier.rbrKnowledgeSoundnessUsing_ofInserted {ι σ : Type} [Nonempty σ]
+theorem Verifier.rbrKnowledgeSoundnessUsing_ofInserted {ι : Type}
     {ambient : OracleSpec ι} {StmtIn StmtOut WitIn WitOut : Type}
-    {V : Verifier ambient p StmtIn StmtOut} {impl : QueryImpl ambient (StateT σ ProbComp)}
+    {V : Verifier ambient p StmtIn StmtOut}
+      {world : StatefulOracle unifSpec ambient} [Nonempty world.State]
     {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
-    (h : V.rbrKnowledgeSoundnessUsing impl inputRelation outputRelation draw ε)
+    (h : V.rbrKnowledgeSoundnessUsing world draw inputRelation outputRelation ε)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c) (check : ∀ c, Ch c → Bool)
     (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε') :
-    (V.ofInserted π check).rbrKnowledgeSoundnessUsing impl
-      inputRelation outputRelation draw' ε' := by
+    (V.ofInserted π check).rbrKnowledgeSoundnessUsing world draw'
+      inputRelation outputRelation ε' := by
   obtain ⟨F, hF⟩ := h
   exact ⟨F.ofInserted hF π check H, F.locallyBounded_ofInserted hF π check H⟩
 

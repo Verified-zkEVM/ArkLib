@@ -28,10 +28,9 @@ states the reduction form as `Verifier.soundness` in `ArkLib/OracleReduction/Sec
 The unqualified `Verifier.soundness` (`Security/Adaptive.lean`) is the adaptive notion: the
 prover chooses the statement with private coins and world queries before it interacts.
 `Verifier.nonAdaptiveSoundness_of_soundness` shows that adaptive soundness with the world oracle
-`world` and the identity embedding of the verifier's oracles implies non-adaptive soundness with
-the same error for the oracle `world.prod (.fresh _)`, which pairs `world` with fresh uniform
-challenges. Non-adaptive soundness takes any joint oracle for world and challenge queries, and the
-implication covers only this one. For example, a verifier that accepts a false statement exactly
+`world` implies non-adaptive soundness with the same error and fresh uniform challenges.
+The implication need not hold for an arbitrary joint oracle. For example, a verifier
+that accepts a false statement exactly
 when its challenge bit is zero is adaptively sound with error ½. For a challenge oracle that always
 returns zero, it is not non-adaptively sound with any error below 1.
 
@@ -45,10 +44,10 @@ returns zero, it is not non-adaptively sound with any error below 1.
   an adaptive model the adversary chooses the statement. The non-adaptive model uses
   `AdversaryModel.ofFamily` to tag each prover strategy with its fixed input. The prover can use
   private state. The verifier-level definitions quantify over every prover output type.
-* **The challenges.** A plain verifier takes an oracle for ambient and challenge queries, such
-  as `world.prod (.fresh _)`. For oracle verifiers, `OracleVerifier.nonAdaptiveSoundness` draws
-  fresh uniform challenges. Use `nonAdaptiveSoundnessUsing` for a supplied draw and
-  `nonAdaptiveSoundnessWithOracle` for a stateful challenge oracle.
+* **The challenges.** `V.nonAdaptiveSoundness world` draws fresh uniform challenges.
+  `V.nonAdaptiveSoundnessUsing world draw` pairs the ambient oracle with a supplied draw.
+  `V.nonAdaptiveSoundnessWithOracle oracle` allows both kinds of query to share state.
+  For an oracle verifier, omit `world`. Its stateful oracle handles only challenges.
 * **The event.** For the statement `stmt` and the outcome `obs`, the event is
   `stmt ∉ inputLanguage ∧ ∃ stmtOut, verdict obs = some stmtOut ∧ stmtOut ∈ outputLanguage`.
   Rejection gives verdict `none`, and a failed run contributes no mass.
@@ -75,7 +74,7 @@ queries no oracle. `OracleVerifier.nonAdaptiveSoundness_iff_nonAdaptiveModel` st
 soundness for the runs of the oracle verifier itself. ArkLib has no adaptive model for oracle
 verifiers, so `OracleVerifier.soundness` is not defined. Oracle `validAcceptance` reads the
 decision of `V` as a value, and `toPlain_validAcceptance_iff` shows that it is
-`Verifier.validAcceptance` for `V.toPlain` under every implementation of the empty spec.
+`Verifier.validAcceptanceWithImpl` for `V.toPlain` over any nonempty state of the empty spec.
 
 ## References
 
@@ -179,14 +178,12 @@ def Verifier.validAcceptanceWithHandler {m : Type → Type v} [Monad m] [EvalDis
 for the non-adaptive model `V.nonAdaptiveModel oracle`, for every prover output type `ProverOut`.
 Each prover receives a fixed input statement. This is the textbook definition [ChiesaYogev2024,
 Definition 13.1.2]. `Verifier.soundness` (`Security/Adaptive.lean`) lets the prover choose the
-statement. With the identity embedding of the verifier's oracles, it implies this notion with the
-same error for the oracle `world.prod (.fresh _)`, which pairs its world oracle `world` with fresh
-uniform challenges (`Verifier.nonAdaptiveSoundness_of_soundness`). ArkLib proves no implication
-for other oracles.
+statement. It implies this bound for fresh uniform challenges over the same ambient oracle
+(`Verifier.nonAdaptiveSoundness_of_soundness`).
 
 The oracle answers world and challenge queries. Every prover can also draw uniform private
 coins. -/
-abbrev Verifier.nonAdaptiveSoundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+abbrev Verifier.nonAdaptiveSoundnessWithOracle {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
@@ -196,6 +193,28 @@ abbrev Verifier.nonAdaptiveSoundness {ι : Type} {StmtIn : Type} {ambient : Orac
   (V.nonAdaptiveModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
     (fun obs => obs.2.2) ε
 
+/-- Non-adaptive soundness with challenge draw `draw`. -/
+abbrev Verifier.nonAdaptiveSoundnessUsing {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+    {protocol : ProtocolSpec} {StmtOut : Type}
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (world : StatefulOracle unifSpec ambient)
+    (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
+    (ε : ℝ≥0∞) : Prop :=
+  V.nonAdaptiveSoundnessWithOracle (world.prod (.ofStateless draw))
+    inputLanguage outputLanguage ε
+
+/-- Non-adaptive soundness with fresh uniform challenges. -/
+abbrev Verifier.nonAdaptiveSoundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+    {protocol : ProtocolSpec} {StmtOut : Type}
+    [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (world : StatefulOracle unifSpec ambient)
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
+    (ε : ℝ≥0∞) : Prop :=
+  V.nonAdaptiveSoundnessUsing world (challengeQueryImpl plainRoles protocol)
+    inputLanguage outputLanguage ε
+
 /-- Non-adaptive soundness bounds the outcome distribution separately for every statement outside
 the input language. -/
 theorem Verifier.nonAdaptiveSoundness_iff {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
@@ -204,7 +223,7 @@ theorem Verifier.nonAdaptiveSoundness_iff {ι : Type} {StmtIn : Type} {ambient :
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) :
-    V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
+    V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε ↔
       ∀ (ProverOut : Transcript protocol → Type),
         letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
         ∀ stmt ∉ inputLanguage,
@@ -213,10 +232,24 @@ theorem Verifier.nonAdaptiveSoundness_iff {ι : Type} {StmtIn : Type} {ambient :
               {⟨_, _, decision⟩ : Outcome plainRoles protocol ProverOut StmtOut |
                 ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage} ≤
               ε := by
-  unfold Verifier.nonAdaptiveSoundness
+  unfold Verifier.nonAdaptiveSoundnessWithOracle
   apply forall_congr'
   intro ProverOut
   exact AdversaryModel.soundness_ofFamily_iff
+
+/-- For any joint ambient and challenge oracle, non-adaptive soundness holds at every larger
+error. -/
+theorem Verifier.nonAdaptiveSoundnessWithOracle_mono {ι StmtIn StmtOut : Type}
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec}
+    {V : Verifier ambient protocol StmtIn StmtOut}
+    {oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol)}
+    {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut} {ε ε' : ℝ≥0∞}
+    (h : V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε)
+    (hε : ε ≤ ε') :
+    V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε' := by
+  rw [Verifier.nonAdaptiveSoundness_iff] at h ⊢
+  intro ProverOut stmt hlang prover
+  exact (h ProverOut stmt hlang prover).trans hε
 
 /-- Non-adaptive soundness is equivalent to `nonAdaptiveSoundnessWithRun` for the verifier lifted
 past the private coin slot, when the interpretation reassociates the run's queries before
@@ -228,7 +261,7 @@ theorem Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun {ι : Type
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) :
-    V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε ↔
+    V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε ↔
       (V.liftWorld (ambient := unifSpec + ambient) inferInstance).nonAdaptiveSoundnessWithRun
         (fun program => oracle.experiment program.reassocRight)
         inputLanguage outputLanguage ε := by
@@ -248,7 +281,7 @@ theorem Verifier.nonAdaptiveSoundnessWithRun_of_nonAdaptiveSoundness {ι : Type}
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞)
-    (h : V.nonAdaptiveSoundness oracle inputLanguage outputLanguage ε) :
+    (h : V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε) :
     V.nonAdaptiveSoundnessWithRun (fun program => oracle.experiment (liftComp program _))
       inputLanguage outputLanguage ε := by
   intro ProverOut stmt hfalse p
@@ -262,9 +295,9 @@ theorem Verifier.nonAdaptiveSoundnessWithRun_of_nonAdaptiveSoundness {ι : Type}
 /-! ### Valid acceptance at a completed transcript
 
 Round-by-round soundness looks at a completed transcript and asks whether the verifier may
-accept it with a valid output. `Verifier.validAcceptance` states this event when the ambient
-oracles keep a state of type `σ`. `OracleVerifier.validAcceptance`, at the end of the file, states
-it for an oracle verifier, whose decision queries no oracle. -/
+accept it with a valid output. `Verifier.validAcceptance world` uses the handler `world.impl`.
+The underlying `Verifier.validAcceptanceWithImpl` also applies to handlers with no initializer.
+`OracleVerifier.validAcceptance` describes a decision that makes no ambient queries. -/
 
 open OracleSpec Interaction Interaction.TwoParty.Lens MeasureTheory
 
@@ -273,8 +306,8 @@ open OracleSpec Interaction Interaction.TwoParty.Lens MeasureTheory
 "May" means: for some ambient state, the decision accepts with such an output with positive
 probability. The state is existential because the interaction before the decision may have left
 the ambient oracles in any state. -/
-def Verifier.validAcceptance {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol :
-    ProtocolSpec}
+def Verifier.validAcceptanceWithImpl {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+    {protocol : ProtocolSpec}
     {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : StmtIn) (tr : Transcript
       protocol)
@@ -285,19 +318,27 @@ def Verifier.validAcceptance {ι σ : Type} {StmtIn : Type} {ambient : OracleSpe
       ProbComp (Option StmtOut))]
         {decision | ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage}
 
-/-- `validAcceptance` holds exactly when, from some ambient state, an accepting result with a
-valid output lies in the support of the decision. -/
+/-- The verifier can accept from some state of the ambient oracle. This state need not
+occur in the support of the initial distribution. -/
+abbrev Verifier.validAcceptance {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+    {protocol : ProtocolSpec} {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
+    (world : StatefulOracle unifSpec ambient) (stmt : StmtIn) (tr : Transcript protocol)
+    (outputLanguage : Set StmtOut) : Prop :=
+  V.validAcceptanceWithImpl world.impl stmt tr outputLanguage
+
+/-- `validAcceptanceWithImpl` holds if and only if the support of the decision from some
+ambient state contains an accepting result with a valid output. -/
 theorem Verifier.validAcceptance_iff_support {ι σ : Type} {StmtIn : Type}
     {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type} (V : Verifier
       ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (stmt : StmtIn) (tr : Transcript protocol)
     (outputLanguage : Set StmtOut) :
-    V.validAcceptance impl stmt tr outputLanguage ↔
+    V.validAcceptanceWithImpl impl stmt tr outputLanguage ↔
       ∃ state stmtOut final, (some stmtOut, final) ∈ support
         ((simulateQ impl (V.verify stmt tr).run).run state) ∧ stmtOut ∈ outputLanguage := by
   let : MeasurableSpace (Option StmtOut) := ⊤
-  unfold Verifier.validAcceptance
+  unfold Verifier.validAcceptanceWithImpl
   simp only [← prEvent_eq_evalDist _ _ measurable_from_top, prEvent_pos_iff,
     StateT.run'_eq, _root_.support_map, Set.mem_image]
   constructor
@@ -306,17 +347,17 @@ theorem Verifier.validAcceptance_iff_support {ι σ : Type} {StmtIn : Type}
   · rintro ⟨state, t, final, hr, ht⟩
     exact ⟨state, some t, ⟨(some t, final), hr, rfl⟩, t, rfl, ht⟩
 
-/-- `validAcceptance` is `validAcceptanceWithRun` run from some ambient state. -/
+/-- `validAcceptanceWithImpl` is `validAcceptanceWithRun` run from some ambient state. -/
 theorem Verifier.validAcceptance_iff_validAcceptanceWithRun {ι σ : Type} {StmtIn : Type}
     {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : StmtIn) (tr : Transcript
       protocol)
     (outputLanguage : Set StmtOut) :
-    V.validAcceptance impl stmt tr outputLanguage ↔
+    V.validAcceptanceWithImpl impl stmt tr outputLanguage ↔
       ∃ state : σ, V.validAcceptanceWithRun impl (fun x => x.run' state)
         outputLanguage stmt tr := by
-  unfold Verifier.validAcceptance Verifier.validAcceptanceWithRun
+  unfold Verifier.validAcceptanceWithImpl Verifier.validAcceptanceWithRun
   dsimp only
   let : MeasurableSpace (Option StmtOut) := ⊤
   exact exists_congr fun state => by rw [prEvent_eq_evalDist_of_discrete]
@@ -333,7 +374,8 @@ the challenge query of `V` at the erased node (`ChallengeNode.erase`).
 
 The lemmas `nonAdaptiveSoundness_iff` and `nonAdaptiveSoundness_iff_nonAdaptiveModel` state
 non-adaptive soundness for the runs of `V` itself. Valid acceptance reads the decision of `V` as a
-value, and `toPlain_validAcceptance_iff` relates it to `Verifier.validAcceptance` for `V.toPlain`.
+value, and `toPlain_validAcceptance_iff` relates it to
+`Verifier.validAcceptanceWithImpl` for `V.toPlain`.
 -/
 
 namespace OracleProtocolSpec
@@ -359,7 +401,7 @@ variable {σ : Type} {StmtIn : Type} {protocol : OracleProtocolSpec}
   {outputOracles : OracleBundle}
 
 /-- Non-adaptive soundness of an oracle verifier against every prover:
-`Verifier.nonAdaptiveSoundness` for `V.toPlain`, with the challenge at each plain node drawn by
+`Verifier.nonAdaptiveSoundnessWithOracle` for `V.toPlain`. Each plain node gets its challenge from
 `oracle` at the erased node. Each prover receives a fixed input. `nonAdaptiveSoundness_iff`
 states it for the runs of `V`. -/
 abbrev nonAdaptiveSoundnessWithOracle
@@ -368,7 +410,8 @@ abbrev nonAdaptiveSoundnessWithOracle
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) : Prop :=
-  V.toPlain.nonAdaptiveSoundness (oracle.route (OracleProtocolSpec.routeChallenges protocol))
+  V.toPlain.nonAdaptiveSoundnessWithOracle
+    (oracle.route (OracleProtocolSpec.routeChallenges protocol))
     inputLanguage outputLanguage ε
 
 /-- Non-adaptive soundness of the oracle verifier with the supplied challenge draw `draw`. -/
@@ -470,7 +513,8 @@ theorem nonAdaptiveSoundness_iff_nonAdaptiveModel
 with its queries to the input oracles and to the prover's oracle messages answered from the input
 data `stmt.2` and the messages in `tr`, accepts with an output in `outputLanguage`. The decision
 queries no other oracle, so this is a statement about one value. `toPlain_validAcceptance_iff`
-relates it to `Verifier.validAcceptance` for `V.toPlain`. -/
+relates it to
+`Verifier.validAcceptanceWithImpl` for `V.toPlain`. -/
 def validAcceptance (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol)
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) : Prop :=
@@ -496,7 +540,7 @@ theorem validAcceptance_iff_verifyWith
     exact ⟨_, by rw [ht]; rfl, hL⟩
 
 /-- For every nonempty state type `σ` and every implementation `impl` of the empty spec,
-`Verifier.validAcceptance` of the plain verifier `V.toPlain` at the plain transcript of `tr` is
+`Verifier.validAcceptanceWithImpl` of `V.toPlain` at the plain transcript of `tr` is
 `validAcceptance` of `V` at `tr`. The plain decision queries no oracle, so neither `impl` nor the
 state matters. -/
 theorem toPlain_validAcceptance_iff [Nonempty σ]
@@ -504,7 +548,7 @@ theorem toPlain_validAcceptance_iff [Nonempty σ]
     (impl : QueryImpl []ₒ (StateT σ ProbComp))
     (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol)
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) :
-    V.toPlain.validAcceptance impl stmt (protocol.toPlainTranscript tr) outputLanguage ↔
+    V.toPlain.validAcceptanceWithImpl impl stmt (protocol.toPlainTranscript tr) outputLanguage ↔
       V.validAcceptance stmt tr outputLanguage := by
   rw [Verifier.validAcceptance_iff_support, toPlain_verify,
     OracleProtocolSpec.ofPlainTranscript_toPlainTranscript]

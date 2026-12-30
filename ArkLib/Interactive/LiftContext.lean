@@ -434,8 +434,8 @@ theorem Verifier.validAcceptance_liftContext
     (lens : StatementLens protocol OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient protocol InnerIn InnerOut) (impl : QueryImpl ambient (StateT σ ProbComp))
     (stmt : OuterIn) (tr : Transcript protocol) (outerOutputLanguage : Set OuterOut) :
-    (V.liftContext lens).validAcceptance impl stmt tr outerOutputLanguage ↔
-      V.validAcceptance impl (lens.proj stmt) tr
+    (V.liftContext lens).validAcceptanceWithImpl impl stmt tr outerOutputLanguage ↔
+      V.validAcceptanceWithImpl impl (lens.proj stmt) tr
         {t | lens.lift stmt tr.path t ∈ outerOutputLanguage} := by
   rw [Verifier.validAcceptance_iff_support, Verifier.validAcceptance_iff_support]
   simp only [Verifier.liftContext, OptionT.run_map, simulateQ_map, StateT.run_map,
@@ -498,8 +498,9 @@ theorem Verifier.liftContext_nonAdaptiveSoundness
     {ε : ℝ≥0∞}
     (hlens : lens.IsSound outerLanguage innerLanguage outerOutputLanguage innerOutputLanguage
       V.Compatible)
-    (h : V.nonAdaptiveSoundness oracle innerLanguage innerOutputLanguage ε) :
-    (V.liftContext lens).nonAdaptiveSoundness oracle outerLanguage outerOutputLanguage ε := by
+    (h : V.nonAdaptiveSoundnessWithOracle oracle innerLanguage innerOutputLanguage ε) :
+    (V.liftContext lens).nonAdaptiveSoundnessWithOracle oracle
+      outerLanguage outerOutputLanguage ε := by
   rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun] at h ⊢
   intro ProverOut stmt hlang p
   have hlangI := hlens.proj_sound stmt hlang
@@ -533,8 +534,8 @@ theorem Reduction.liftContext_completeness
       ((OutputJudgement.ofPair (roles := plainRoles) (protocol := protocol)).honest outputO)
       ((OutputJudgement.ofPair (roles := plainRoles) (protocol := protocol)).honest outputI)
       R.verifier.Compatible)
-    (h : R.completeness oracle inputI outputI ε) :
-    (R.liftContext lens).completeness oracle inputO outputO ε := by
+    (h : R.completenessWithOracle oracle inputI outputI ε) :
+    (R.liftContext lens).completenessWithOracle oracle inputO outputO ε := by
   let : MeasurableSpace
     (Outcome plainRoles protocol (fun _ => OuterStmtOut × OuterWitOut) OuterStmtOut) := ⊤
   let : MeasurableSpace
@@ -562,9 +563,10 @@ theorem Reduction.liftContext_completeness
 
 /-- Round-by-round soundness lifts along a sound statement lens, with the same draw and
 error. -/
-theorem Verifier.liftContext_rbrSoundnessUsing [Nonempty σ]
+theorem Verifier.liftContext_rbrSoundnessUsing
     (lens : StatementLens protocol OuterIn InnerIn OuterOut InnerOut)
-    (V : Verifier ambient protocol InnerIn InnerOut) (impl : QueryImpl ambient (StateT σ ProbComp))
+    (V : Verifier ambient protocol InnerIn InnerOut)
+    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     {outerLanguage : Set OuterIn} {innerLanguage : Set InnerIn}
     {outerOutputLanguage : Set OuterOut}
     {innerOutputLanguage : Set InnerOut}
@@ -572,26 +574,28 @@ theorem Verifier.liftContext_rbrSoundnessUsing [Nonempty σ]
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
     (hlens : lens.IsSound outerLanguage innerLanguage outerOutputLanguage innerOutputLanguage
       V.Compatible)
-    (h : V.rbrSoundnessUsing impl innerLanguage innerOutputLanguage draw ε) :
-    (V.liftContext lens).rbrSoundnessUsing impl outerLanguage outerOutputLanguage draw ε := by
+    (h : V.rbrSoundnessUsing world draw innerLanguage innerOutputLanguage ε) :
+    (V.liftContext lens).rbrSoundnessUsing world draw outerLanguage outerOutputLanguage ε := by
   refine rbrSoundnessUsing_liftContext lens.proj hlens.proj_sound (fun x tr hlang hacc => ?_) h
+  unfold Verifier.validAcceptance at hacc ⊢
   rw [Verifier.validAcceptance_liftContext, Verifier.validAcceptance_iff_support] at hacc
   rw [Verifier.validAcceptance_iff_support]
   obtain ⟨state, t, final, hmem, hout⟩ := hacc
   exact ⟨state, t, final, hmem, hlens.lift_sound x _ t hlang
-    (V.compatible_of_mem_support_simulateQ impl _ tr hmem) hout⟩
+    (V.compatible_of_mem_support_simulateQ world.impl _ tr hmem) hout⟩
 
 /-- Round-by-round knowledge soundness lifts along a knowledge-sound extractor lens, with the
 same draw and error. The inner input witness type at each projected statement is nonempty so that
 the lens's second disjunct, which makes every lifted inner witness valid, supplies an outer
 witness. -/
-theorem Verifier.liftContext_rbrKnowledgeSoundnessUsing [Nonempty σ]
+theorem Verifier.liftContext_rbrKnowledgeSoundnessUsing
     {OuterWitIn InnerWitIn OuterWitOut InnerWitOut : Type}
     (lens : ExtractorLens plainRoles protocol OuterIn InnerIn OuterOut InnerOut
       (fun _ => OuterWitIn) (fun _ => InnerWitIn)
       (fun _ _ => OuterWitOut) (fun _ _ => InnerWitOut))
     [hWit : Nonempty (OuterIn → InnerWitIn)]
-    (V : Verifier ambient protocol InnerIn InnerOut) (impl : QueryImpl ambient (StateT σ ProbComp))
+    (V : Verifier ambient protocol InnerIn InnerOut)
+    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     {relInO : Set (OuterIn × OuterWitIn)}
     {relInI : Set (InnerIn × InnerWitIn)}
     {relOutO : Set (OuterOut × OuterWitOut)}
@@ -602,16 +606,17 @@ theorem Verifier.liftContext_rbrKnowledgeSoundnessUsing [Nonempty σ]
       (fun x w => (x, w) ∈ relInO) (fun x w => (x, w) ∈ relInI)
       (fun _ _ t w => (t, w) ∈ relOutO) (fun _ _ t w => (t, w) ∈ relOutI)
       V.Compatible)
-    (h : V.rbrKnowledgeSoundnessUsing impl relInI relOutI draw ε) :
-    (V.liftContext lens.stmt).rbrKnowledgeSoundnessUsing impl relInO relOutO draw ε := by
+    (h : V.rbrKnowledgeSoundnessUsing world draw relInI relOutI ε) :
+    (V.liftContext lens.stmt).rbrKnowledgeSoundnessUsing world draw relInO relOutO ε := by
   refine rbrKnowledgeSoundnessUsing_liftContext
     (nonemptyWitness := fun x => hWit.map (fun f => f x))
     lens.stmt.proj lens.witOutProj lens.witInLift
     hlens.lift_knowledgeSound (fun x tr wo hacc => ?_) h
+  unfold Verifier.validAcceptance at hacc ⊢
   rw [Verifier.validAcceptance_liftContext, Verifier.validAcceptance_iff_support] at hacc
   obtain ⟨state, t, final, hmem, hout⟩ := hacc
   refine (hlens.proj_knowledgeSound x tr t wo
-    (V.compatible_of_mem_support_simulateQ impl _ tr hmem) hout).imp (fun hI => ?_) id
+    (V.compatible_of_mem_support_simulateQ world.impl _ tr hmem) hout).imp (fun hI => ?_) id
   rw [Verifier.validAcceptance_iff_support]
   exact ⟨state, t, final, hmem, hI⟩
 

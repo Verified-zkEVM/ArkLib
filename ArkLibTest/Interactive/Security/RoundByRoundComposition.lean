@@ -50,7 +50,7 @@ def plainGuessDraw (R : Type) [SampleableType R] :
 
 def plainGuessState (R : Type) [DecidableEq R] :
     StateFunction plainRoles (plainGuessProtocolSpec R) Bool {b | b = true}
-      (fun stmt tr => (plainGuessVerifier R).validAcceptance (σ := Unit) QueryImpl.empty
+      (fun stmt tr => (plainGuessVerifier R).validAcceptanceWithImpl (σ := Unit) QueryImpl.empty
         stmt tr {b | b = true}) where
   toFun {_} pathPrefix history stmt := match pathPrefix with
     | .root _ => stmt = true
@@ -84,9 +84,9 @@ def plainGuessState (R : Type) [DecidableEq R] :
                 exact hfalse hout'
 
 theorem plainGuess_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R] [SampleableType R] :
-    (plainGuessVerifier R).rbrSoundnessUsing (σ := Unit) QueryImpl.empty {b | b = true}
-      {b | b = true}
-      (plainGuessDraw R) (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞)) := by
+    (plainGuessVerifier R).rbrSoundnessUsing ⟨Unit, pure (), QueryImpl.empty⟩
+      (plainGuessDraw R) {b | b = true} {b | b = true}
+      (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞)) := by
   refine ⟨plainGuessState R, ?_⟩
   intro stmt hnot a next pathPrefix hr history
   have hstmt : stmt = false := by
@@ -113,15 +113,16 @@ theorem plainGuess_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R] [Sam
 
 theorem plainTwoStage_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R] [SampleableType R] :
     ((plainGuessVerifier R).append (fun _ => plainGuessVerifier R)).rbrSoundnessUsing
-      (σ := Unit) QueryImpl.empty {b | b = true} {b | b = true}
+      ⟨Unit, pure (), QueryImpl.empty⟩
       ⟨combineDraw plainRoles (plainGuessProtocolSpec R) (fun _ => plainGuessProtocolSpec R)
         (plainGuessDraw R) (fun _ => plainGuessDraw R)⟩
+      {b | b = true} {b | b = true}
       (combineDraw (m := fun _ => ℝ≥0∞) plainRoles (plainGuessProtocolSpec R)
         (fun _ => plainGuessProtocolSpec R)
         (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞))
         (fun _ _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞))) :=
   Verifier.rbrSoundnessUsing_append_of_pure (plainGuessVerifier R) (fun _ => plainGuessVerifier R)
-    QueryImpl.empty (fun stmt tr => stmt || decide (tr.1 = tr.2.1))
+    ⟨Unit, pure (), QueryImpl.empty⟩ (fun stmt tr => stmt || decide (tr.1 = tr.2.1))
     (fun _ _ => rfl) plainGuess_rbrSoundnessUsing (fun _ => plainGuess_rbrSoundnessUsing)
     (fun _ _ h => h)
 
@@ -134,8 +135,8 @@ def rejectingPlainVerifier (R : Type) [DecidableEq R] :
 
 def rejectingPlainState (R : Type) [DecidableEq R] :
     StateFunction plainRoles (plainGuessProtocolSpec R) Bool {b | b = true}
-      (fun stmt tr => (rejectingPlainVerifier R).validAcceptance (σ := Unit) QueryImpl.empty
-        stmt tr {b | b = true}) where
+      (fun stmt tr => (rejectingPlainVerifier R).validAcceptanceWithImpl
+        (σ := Unit) QueryImpl.empty stmt tr {b | b = true}) where
   toFun {_} pathPrefix history stmt := match pathPrefix with
     | .root _ => stmt = true
     | .down _ (.root _) => stmt = true
@@ -167,8 +168,9 @@ def rejectingPlainState (R : Type) [DecidableEq R] :
                     Set.mem_singleton_iff, Prod.mk.injEq, reduceCtorEq, false_and] at hsup
 
 theorem rejectingPlain_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R] [SampleableType R] :
-    (rejectingPlainVerifier R).rbrSoundnessUsing (σ := Unit) QueryImpl.empty {b | b = true}
-      {b | b = true} (plainGuessDraw R) (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞)) := by
+    (rejectingPlainVerifier R).rbrSoundnessUsing ⟨Unit, pure (), QueryImpl.empty⟩
+      (plainGuessDraw R) {b | b = true} {b | b = true}
+      (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞)) := by
   refine ⟨rejectingPlainState R, ?_⟩
   intro stmt hnot a next pathPrefix hr history
   have hstmt : stmt = false := by
@@ -198,15 +200,16 @@ even though its designated intermediate claim `mid _ _ := true` always lies in `
 theorem rejectingTwoStage_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq R]
     [SampleableType R] :
     ((rejectingPlainVerifier R).append (fun _ => rejectingPlainVerifier R)).rbrSoundnessUsing
-      (σ := Unit) QueryImpl.empty {b | b = true} {b | b = true}
+      ⟨Unit, pure (), QueryImpl.empty⟩
       ⟨combineDraw plainRoles (plainGuessProtocolSpec R) (fun _ => plainGuessProtocolSpec R)
         (plainGuessDraw R) (fun _ => plainGuessDraw R)⟩
+      {b | b = true} {b | b = true}
       (combineDraw (m := fun _ => ℝ≥0∞) plainRoles (plainGuessProtocolSpec R)
         (fun _ => plainGuessProtocolSpec R)
         (fun _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞))
         (fun _ _ => ((1 : ℝ≥0) / Fintype.card R : ℝ≥0∞))) := by
   refine Verifier.rbrSoundnessUsing_append (rejectingPlainVerifier R)
-    (fun _ => rejectingPlainVerifier R) QueryImpl.empty (fun _ _ => true) ?_
+    (fun _ => rejectingPlainVerifier R) ⟨Unit, pure (), QueryImpl.empty⟩ (fun _ _ => true) ?_
     rejectingPlain_rbrSoundnessUsing (fun _ => rejectingPlain_rbrSoundnessUsing) (fun _ _ h => h)
   intro stmt tr state t final h
   simp only [rejectingPlainVerifier] at h
@@ -221,7 +224,8 @@ theorem rejectingTwoStage_rbrSoundnessUsing {R : Type} [Fintype R] [DecidableEq 
 example :
     let tr₁ : Transcript (plainGuessProtocolSpec Bool) := ⟨true, ⟨true, ()⟩⟩
     let tr₂ : Transcript (plainGuessProtocolSpec Bool) := ⟨true, ⟨true, ()⟩⟩
-    ((rejectingPlainVerifier Bool).append (fun _ => rejectingPlainVerifier Bool)).validAcceptance
+    ((rejectingPlainVerifier Bool).append
+        (fun _ => rejectingPlainVerifier Bool)).validAcceptanceWithImpl
       (σ := Unit) QueryImpl.empty false
       (Generic.Transcript.append (plainGuessProtocolSpec Bool)
         (fun _ => plainGuessProtocolSpec Bool) tr₁ tr₂)
@@ -238,7 +242,7 @@ example :
     let tr₁ : Transcript (plainGuessProtocolSpec Bool) := ⟨true, ⟨false, ()⟩⟩
     let tr₂ : Transcript (plainGuessProtocolSpec Bool) := ⟨true, ⟨true, ()⟩⟩
     ¬ ((rejectingPlainVerifier Bool).append
-        (fun _ => rejectingPlainVerifier Bool)).validAcceptance
+        (fun _ => rejectingPlainVerifier Bool)).validAcceptanceWithImpl
       (σ := Unit) QueryImpl.empty false
       (Generic.Transcript.append (plainGuessProtocolSpec Bool)
         (fun _ => plainGuessProtocolSpec Bool) tr₁ tr₂)

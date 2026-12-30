@@ -316,7 +316,8 @@ decoder or extractor on plain transcripts. Non-adaptive soundness, non-adaptive 
 soundness, and the round-by-round notions of an oracle verifier are defined through
 `OracleVerifier.toPlain`. `OracleVerifier.validAcceptance` reads `V.decisionOn` directly as a value
 (`validAcceptance_iff_verifyWith`), and `toPlain_validAcceptance_iff` equates it to
-`Verifier.validAcceptance` for `V.toPlain`. Lemmas that state the oracle notions directly end in
+`Verifier.validAcceptanceWithImpl` for `V.toPlain` over the empty oracle specification with
+a nonempty state type. Lemmas that state the oracle notions directly end in
 `_iff` (`nonAdaptiveSoundness_iff`, `rbrSoundnessUsing_iff`,
 `nonAdaptiveKnowledgeSoundness_iff`).
 Lemmas that compare the conditions on the two protocols end in `_toPlain_iff`
@@ -355,13 +356,13 @@ and extraction interfaces always carry a qualifier.
   `Verifier.knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness`.
 - **Adaptive implies non-adaptive, under sufficient conditions.** Both implications keep the
   error `ε`, and their non-adaptive side pairs the world oracle with fresh uniform challenges.
-  `Verifier.nonAdaptiveSoundness_of_soundness` uses the identity embedding of the verifier's
-  oracles. `Verifier.nonAdaptiveKnowledgeSoundness_of_knowledgeSoundness` assumes the adaptive
-  notion for every adaptive prover and a decoder that does not depend on the statement, and it
-  needs a lawful, injective embedding. These conditions are sufficient, not necessary:
+  `Verifier.nonAdaptiveSoundness_of_soundness` and
+  `Verifier.nonAdaptiveKnowledgeSoundness_of_knowledgeSoundness` use the same ambient oracle
+  specification on both sides. The knowledge implication assumes security against every
+  adaptive prover and a decoder that does not depend on the statement.
+  Security against a smaller class of provers also suffices.
   `Verifier.knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness` gives the
-  non-adaptive knowledge notion from the adaptive one stated only for tagged pure choosers, a
-  smaller class than every adaptive prover, and
+  non-adaptive knowledge notion from the adaptive one for tagged pure choosers, and
   `Verifier.soundness_adaptiveModelOn_ofProverStrategy_iff_nonAdaptiveModel` does the same for
   soundness at a fixed prover output type. ArkLib proves no implication from a non-adaptive
   notion to an adaptive one for the full class of adaptive provers.
@@ -382,15 +383,55 @@ meaning.
 
 | Suffix | The caller supplies | Examples |
 | --- | --- | --- |
-| None | Default challenge draw for oracle notions | `OracleReduction.completeness` |
+| None | Uniform challenges by default | `Reduction.completeness`, `OracleReduction.completeness` |
 | `Using` | A draw for each challenge node | `OracleVerifier.nonAdaptiveSoundnessUsing` |
-| `WithOracle` | A stateful challenge oracle | `OracleReduction.completenessWithOracle` |
+| `WithOracle` | A stateful oracle for the experiment | `Reduction.completenessWithOracle` |
+| `WithImpl` | An ambient query implementation | `Verifier.validAcceptanceWithImpl` |
 | `WithExtractor` | A named extractor | `Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor`, `Verifier.srKnowledgeSoundnessWithExtractor`, `NARG.Verifier.knowledgeSoundnessWithExtractor` |
 | `WithResources` | A named extractor, the measured program that it runs and a cost budget | `Verifier.nonAdaptiveKnowledgeSoundnessWithResources`, `Verifier.srKnowledgeSoundnessWithResources` |
 | `WithSimulator` | A named simulator | `Reduction.hvzkWithSimulator`, `NARG.zeroKnowledgeWithSimulator` |
 | `WithHandler` | A handler for ambient and challenge queries during the full interaction | `Verifier.nonAdaptiveSoundnessWithHandler` |
 | `WithHandler` | A handler that answers only ambient queries when the verifier checks a completed transcript | `Verifier.validAcceptanceWithHandler` |
 | `WithRun` | A map that runs the verifier's computation in a monad with a probability semantics | `Verifier.nonAdaptiveSoundnessWithRun`, `Verifier.validAcceptanceWithRun` |
+
+### Choosing challenges for plain reductions and verifiers
+
+A plain reduction or verifier takes `world : StatefulOracle unifSpec ambient` for ambient
+queries. The verifier must use the same specification `ambient`. If it uses a smaller
+specification, lift it first, as in `(V.liftWorld embedding).soundness world L M ε`.
+The execution and extraction interfaces also support explicit embeddings.
+
+Completeness, non-adaptive security and round-by-round security use
+`challengeQueryImpl plainRoles protocol` for fresh uniform challenges by default. Append
+`Using` to the full name to supply a draw after `world`. For completeness and non-adaptive
+security, the resulting experiment runs over `world.prod (.ofStateless draw)`. To share state
+between ambient and challenge queries, use `WithOracle` with a single stateful oracle on
+`ambient + challengeSpec plainRoles protocol`. Only the default forms need a
+`SampleableType` instance at every challenge node.
+
+```lean
+R.completeness world I O ε
+V.nonAdaptiveSoundness world L M ε
+V.nonAdaptiveSoundnessUsing world draw L M ε
+V.nonAdaptiveSoundnessWithOracle oracle L M ε
+V.nonAdaptiveKnowledgeSoundnessWithResourcesUsing world draw I O D E ε program budget
+V.rbrSoundnessUsing world draw L M err
+```
+
+Round-by-round notions require `[Nonempty world.State]`. The transcript fixes the challenges
+at a leaf. There, `V.validAcceptance world stmt tr M` means that from some state in
+`world.State`, the verifier accepts an output in `M` with positive probability. The state
+need not occur under `world.init`. The underlying predicate
+`V.validAcceptanceWithImpl impl stmt tr M` takes a handler without requiring an initializer.
+Use it with `impl := world.impl` for `Verifier.validAcceptance_iff_support` and
+`Verifier.validAcceptance_iff_validAcceptanceWithRun`.
+
+Adaptive security, state restoration and honest-verifier zero knowledge use uniform challenges.
+In `V.knowledgeSoundness world I O prover D ε`, the prover family follows the two relations.
+State restoration takes the query-counting predicate immediately after the world, as in
+`V.srSoundness world counts L M Q ε`. The game caches challenges by statement and node.
+For honest-verifier zero knowledge, use `R.hvzk world I error` or supply a simulator in
+`R.hvzkWithSimulator world I simulator error`.
 
 ### Choosing challenges for oracle reductions and verifiers
 
@@ -415,12 +456,12 @@ Round-by-round soundness takes a node error function `err`, as in
 argument order. For example, `V.nonAdaptiveKnowledgeSoundnessWithResourcesUsing draw I O D E ε
 program budget` takes the decoder `D` and extractor `E` after both relations `I` and `O` and before
 the error `ε`. The projection, monotonicity and cost lemmas in
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources` apply to all three challenge sources.
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources` and
+`Verifier.nonAdaptiveKnowledgeSoundnessWithResources` apply to all three challenge sources. Use
+the qualified theorem name for `mono` or `mapCost` when Lean cannot resolve field notation.
 
-For plain reductions and verifiers, `Reduction.completeness`, `Verifier.nonAdaptiveSoundness`
-and `Verifier.nonAdaptiveKnowledgeSoundness` take a joint oracle for ambient and challenge
-queries. Operations such as `completeWith`, `verifyWith`, `runWithCoins` and `extractWith` are
-outside the naming rule for security notions.
+Operations such as `completeWith`, `verifyWith`, `runWithCoins` and `extractWith` are outside
+the naming rule for security notions.
 
 ## Round-by-round security names
 
@@ -564,9 +605,10 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | Choreo combinators `rbrSoundness_repeatUp_uniform`, and the other `_uniform` combinators | `rbrSoundness_repeatUp`, and so on |
 | Unfolding `nonAdaptiveKnowledgeSoundnessWithOracle` | `nonAdaptiveKnowledgeSoundness_iff` |
 | Unfolding the stateful named-extractor form | `nonAdaptiveKnowledgeSoundnessWithExtractor_iff` |
-| Fixed-statement models, interfaces and knowledge notions with the prefix `classical` | The same names with the prefix `nonAdaptive` |
+| Fixed-statement models and interfaces with `classical` | Use the prefix `nonAdaptive` |
+| Knowledge notions with `classical` | Use `nonAdaptive` and match the challenge source below |
 | Theorems about the `classical` resource notion | Theorems in `nonAdaptiveKnowledgeSoundnessWithResources` for both verifier types |
-| `Verifier.soundness` (statement fixed) | `Verifier.nonAdaptiveSoundness` |
+| `Verifier.soundness` (statement fixed) | `nonAdaptiveSoundnessWithOracle` for any joint oracle |
 | `Verifier.soundnessUsing` | `Verifier.nonAdaptiveSoundnessWithRun` |
 | `Verifier.soundnessWith` | `Verifier.nonAdaptiveSoundnessWithHandler` |
 | `OracleVerifier.soundness` (statement fixed) | `nonAdaptiveSoundnessWithOracle` for any oracle |
@@ -580,7 +622,7 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | `Verifier.knowledgeSoundness_adaptiveStraightLineOn_ofProverStrategy_iff` | `Verifier.knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness` |
 | `Verifier.nonAdaptiveSoundnessWith`, `validAcceptanceWith` (a query handler) | `Verifier.nonAdaptiveSoundnessWithHandler`, `validAcceptanceWithHandler` |
 | `Verifier.nonAdaptiveSoundnessUsing`, `validAcceptanceUsing` (a run map) | `Verifier.nonAdaptiveSoundnessWithRun`, `validAcceptanceWithRun` |
-| Plain knowledge soundness with a named extractor | Use the suffix `WithExtractor` |
+| Plain verifier with a named extractor | Add `WithExtractor` before any challenge suffix |
 | `Reduction.hvzkWith`, `NARG.zeroKnowledgeWith`, and the theorems named after them | `Reduction.hvzkWithSimulator`, `NARG.zeroKnowledgeWithSimulator`, and so on |
 
 **Oracle reductions and verifiers.** Start with `OracleReduction.completeness`,
@@ -604,12 +646,32 @@ The following equivalences in `OracleVerifier` have the `WithOracle` form on the
 - `nonAdaptiveKnowledgeSoundnessWithExtractor_iff` starts with
   `nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle`.
 
-**Plain verifiers and related theorem names.** Apply these substitutions to the notions and
-their theorems.
+**Plain reductions and verifiers.** For completeness and fixed-statement security, preserve
+the challenge source. Start with `Reduction.completeness`, `Verifier.nonAdaptiveSoundness` or
+`Verifier.nonAdaptiveKnowledgeSoundness`. For a named extractor, replace
+`nonAdaptiveKnowledgeSoundnessWith` with `nonAdaptiveKnowledgeSoundnessWithExtractor`.
+For a measured extractor, use `nonAdaptiveKnowledgeSoundnessWithResources`. Then choose the
+full name and arguments for the experiment.
 
-- In `Verifier`, replace `nonAdaptiveKnowledgeSoundnessWith` with
-  `nonAdaptiveKnowledgeSoundnessWithExtractor` and `srKnowledgeSoundnessWith` with
-  `srKnowledgeSoundnessWithExtractor`.
+- For an arbitrary joint oracle on `ambient + challengeSpec plainRoles protocol`, append
+  `WithOracle` and pass the oracle intact, as in `V.nonAdaptiveSoundnessWithOracle oracle L M ε`.
+- For `world.prod (.ofStateless draw)`, append `Using` and pass `world draw`, as in
+  `V.nonAdaptiveKnowledgeSoundnessWithExtractorUsing world draw I O D E ε`.
+- Only for fresh uniform challenges, use the default form with the ambient oracle alone,
+  as in `R.completeness world I O ε` or `V.nonAdaptiveSoundness world L M ε`.
+
+If `e` embeds the verifier's oracle specification into `ambient`, apply `Verifier.liftWorld`
+first. For example, with a joint oracle, write
+`(V.liftWorld e).nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle oracle I O D E ε`.
+Omit the trailing embedding and the proofs of lawfulness and injectivity from the public call.
+
+Import `ArkLib.Interactive.Security.Soundness` for fixed-statement soundness. If the prover
+chooses the statement, import `ArkLib.Interactive.Security.Adaptive` and use
+`V.soundness world L M ε`.
+
+**Related extractor names.** Apply these substitutions to the notions and their theorems.
+
+- In `Verifier`, replace `srKnowledgeSoundnessWith` with `srKnowledgeSoundnessWithExtractor`.
 - In `AdversaryModel`, the adaptive `Verifier` API and `NARG.Verifier`, replace
   `knowledgeSoundnessWith` with `knowledgeSoundnessWithExtractor`.
 - Replace `proofKnowledgeSoundnessWith` with `proofKnowledgeSoundnessWithExtractor`.
@@ -620,11 +682,6 @@ their theorems.
   `classicalKnowledgeSoundnessWithResources` namespace replace its `knowledgeSoundnessWith` with
   `nonAdaptiveKnowledgeSoundnessWithExtractor` and its `knowledgeSoundness` with
   `nonAdaptiveKnowledgeSoundness`.
-
-The unqualified `Verifier.soundness` now lives in `ArkLib/Interactive/Security/Adaptive.lean`. A
-file that imports only `Security/Soundness.lean` and used the old fixed-statement
-`Verifier.soundness` either switches to `Verifier.nonAdaptiveSoundness` or imports
-`Security/Adaptive.lean` for the adaptive notion.
 
 For virtual oracles, rename old `mapSource` uses to `substSource` before renaming `rebase` to
 `mapSource`. Apply the same substitutions to associated theorem names and explicit `Tree` named arguments

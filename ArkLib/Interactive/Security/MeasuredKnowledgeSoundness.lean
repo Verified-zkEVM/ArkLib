@@ -33,9 +33,10 @@ bounds the sum of the declared prices of a named program that computes what `E` 
 * `Verifier.nonAdaptiveKnowledgeSoundnessWithResources` and
   `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`: non-adaptive knowledge soundness for
   a named extractor, a program family that realizes the extractor, and a budget for the prices on
-  every execution path of each program. The oracle form draws fresh uniform challenges.
-  Append `Using` for a supplied draw or `WithOracle` for a stateful challenge oracle. The
-  projections, `mono` and `mapCost` apply to all three forms.
+  every execution path of each program. Both forms draw fresh uniform challenges.
+  For a plain verifier, pass `world` after `V`. Append `Using` for a supplied draw or `WithOracle`
+  for a stateful oracle that also handles ambient queries in the plain case. The projections,
+  `mono` and `mapCost` apply to all three forms.
 
 ## Main statements
 
@@ -132,13 +133,13 @@ end Extractor
 
 section NonAdaptivePlain
 
-variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
+variable {ι : Type} {ambient : OracleSpec ι}
   {protocol : ProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
   {ProverOut : Transcript protocol → Type} {ω : Type}
 
 /-- **Knowledge soundness with a measured extractor.** The straight-line extractor `E` makes `V`
 non-adaptively knowledge sound with error `ε`
-(`Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor`), `E` returns the run of `program stmt tr` at
+(`Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle`). It runs `program stmt tr` at
 every statement `stmt` and transcript `tr`, and every execution path of `program stmt tr` costs at
 most `budget stmt tr`.
 
@@ -149,64 +150,86 @@ input, the answers to its operations, the code between them, or the output decod
 before the extractor. Every extractor that ignores the logs and returns a pure value has a program
 without operations, which meets every budget that is at least `0`. The statement is therefore
 evidence only for the named `program`. -/
-def Verifier.nonAdaptiveKnowledgeSoundnessWithResources [Add ω] [Zero ω] [LE ω]
-    (V : Verifier verifierSpec protocol StmtIn StmtOut)
+def Verifier.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle [Add ω] [Zero ω] [LE ω]
+    (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit)
     (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit) (ε : ℝ≥0∞)
     (program : Extractor.StraightLineProgram plainRoles protocol StmtIn WitIn DecodedWit ω)
-    (budget : StmtIn → Transcript protocol → ω)
-    (embedding : verifierSpec ⊂ₒ ambient := by
-      first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
-      first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
-    (injective : Function.Injective embedding.onQuery := by
-      first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    Prop :=
-  V.nonAdaptiveKnowledgeSoundnessWithExtractor oracle inputRelation outputRelation D E ε embedding
-      lawful injective ∧
+    (budget : StmtIn → Transcript protocol → ω) : Prop :=
+  V.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle oracle
+    inputRelation outputRelation D E ε ∧
     E.RealizedBy program ∧ ∀ stmt tr, (program stmt tr).CostAtMost (budget stmt tr)
+
+/-- Knowledge soundness for a measured extractor with challenge draw `draw`. -/
+abbrev Verifier.nonAdaptiveKnowledgeSoundnessWithResourcesUsing [Add ω] [Zero ω] [LE ω]
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (world : StatefulOracle unifSpec ambient)
+    (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
+      StmtOut DecodedWit)
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit) (ε : ℝ≥0∞)
+    (program : Extractor.StraightLineProgram plainRoles protocol StmtIn WitIn DecodedWit ω)
+    (budget : StmtIn → Transcript protocol → ω) : Prop :=
+  V.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle (world.prod (.ofStateless draw))
+    inputRelation outputRelation D E ε program budget
+
+/-- Knowledge soundness for a measured extractor with fresh uniform challenges. -/
+abbrev Verifier.nonAdaptiveKnowledgeSoundnessWithResources [Add ω] [Zero ω] [LE ω]
+    [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (world : StatefulOracle unifSpec ambient)
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
+      StmtOut DecodedWit)
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit) (ε : ℝ≥0∞)
+    (program : Extractor.StraightLineProgram plainRoles protocol StmtIn WitIn DecodedWit ω)
+    (budget : StmtIn → Transcript protocol → ω) : Prop :=
+  V.nonAdaptiveKnowledgeSoundnessWithResourcesUsing world (challengeQueryImpl plainRoles protocol)
+    inputRelation outputRelation D E ε program budget
 
 namespace Verifier.nonAdaptiveKnowledgeSoundnessWithResources
 
-variable {V : Verifier verifierSpec protocol StmtIn StmtOut}
+variable {V : Verifier ambient protocol StmtIn StmtOut}
   {oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol)}
   {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
   {D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
     StmtOut DecodedWit}
   {E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit} {ε : ℝ≥0∞}
   {program : Extractor.StraightLineProgram plainRoles protocol StmtIn WitIn DecodedWit ω}
-  {budget : StmtIn → Transcript protocol → ω} {embedding : verifierSpec ⊂ₒ ambient}
-  {lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding}
-  {injective : Function.Injective embedding.onQuery}
+  {budget : StmtIn → Transcript protocol → ω}
 
 /-- Knowledge soundness with a measured extractor gives knowledge soundness for the same
 extractor. -/
 theorem nonAdaptiveKnowledgeSoundnessWithExtractor [Add ω] [Zero ω] [LE ω]
-    (h : V.nonAdaptiveKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
-      program budget embedding lawful injective) :
-    V.nonAdaptiveKnowledgeSoundnessWithExtractor oracle inputRelation outputRelation D E ε embedding
-      lawful injective :=
+    (h : V.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle oracle
+      inputRelation outputRelation D E ε
+      program budget) :
+    V.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle oracle
+      inputRelation outputRelation D E ε :=
   h.1
 
 /-- Knowledge soundness with a measured extractor gives knowledge soundness. -/
 theorem nonAdaptiveKnowledgeSoundness [Add ω] [Zero ω] [LE ω]
-    (h : V.nonAdaptiveKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
-      program budget embedding lawful injective) :
-    V.nonAdaptiveKnowledgeSoundness oracle inputRelation outputRelation D ε embedding lawful
-      injective :=
+    (h : V.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle oracle
+      inputRelation outputRelation D E ε
+      program budget) :
+    V.nonAdaptiveKnowledgeSoundnessWithOracle oracle inputRelation outputRelation D ε :=
   ⟨E, h.1⟩
 
 /-- Knowledge soundness with a measured extractor holds for every larger error and budget. -/
 theorem mono [Add ω] [Zero ω] [Preorder ω]
-    (h : V.nonAdaptiveKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
-      program budget embedding lawful injective)
+    (h : V.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle oracle
+      inputRelation outputRelation D E ε
+      program budget)
     {ε' : ℝ≥0∞} {budget' : StmtIn → Transcript protocol → ω} (herror : ε ≤ ε')
     (hbudget : ∀ stmt tr, budget stmt tr ≤ budget' stmt tr) :
-    V.nonAdaptiveKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε'
-      program budget' embedding lawful injective :=
+    V.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle oracle
+      inputRelation outputRelation D E ε'
+      program budget' :=
   ⟨AdversaryModel.knowledgeSoundnessWithExtractor_mono h.1 herror, h.2.1,
     fun stmt tr => (h.2.2 stmt tr).mono (hbudget stmt tr)⟩
 
@@ -214,12 +237,13 @@ theorem mono [Add ω] [Zero ω] [Preorder ω]
 map `φ`. The same extractor, with the same error, then meets the measured form at `ω'`. The map
 may send a price to `0`, and the mapped form then does not count that operation. -/
 theorem mapCost [AddMonoid ω] [Preorder ω] {ω' : Type} [AddMonoid ω'] [Preorder ω']
-    (h : V.nonAdaptiveKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
-      program budget embedding lawful injective)
+    (h : V.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle oracle
+      inputRelation outputRelation D E ε
+      program budget)
     (φ : ω →+ ω') (hφ : Monotone φ) :
-    V.nonAdaptiveKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
-      (fun stmt tr => (program stmt tr).mapCost φ) (fun stmt tr => φ (budget stmt tr)) embedding
-      lawful injective :=
+    V.nonAdaptiveKnowledgeSoundnessWithResourcesWithOracle oracle
+      inputRelation outputRelation D E ε
+      (fun stmt tr => (program stmt tr).mapCost φ) (fun stmt tr => φ (budget stmt tr)) :=
   ⟨h.1, h.2.1, fun stmt tr v p =>
     (Path.charge_map_addMonoidHom φ (c := (program stmt tr).cost) _ p).trans_le
       (hφ (h.2.2 stmt tr v p))⟩

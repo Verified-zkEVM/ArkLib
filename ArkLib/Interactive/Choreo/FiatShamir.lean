@@ -191,7 +191,7 @@ theorem toPlain_validAcceptance_iff_ofPlainTranscript {σ : Type} [Nonempty σ]
     (impl : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) (StateT σ ProbComp))
     (stmt : StmtIn × In.Data) (tr : Transcript protocol.toPlain)
     (outputLanguage : Set (OracleVerifier.Output StmtOut Out)) :
-    V.toPlain.validAcceptance impl stmt tr outputLanguage ↔
+    V.toPlain.validAcceptanceWithImpl impl stmt tr outputLanguage ↔
       V.validAcceptance stmt (protocol.ofPlainTranscript tr) outputLanguage := by
   conv_lhs => rw [← protocol.toPlainTranscript_ofPlainTranscript tr]
   exact toPlain_validAcceptance_iff V impl stmt _ outputLanguage
@@ -289,18 +289,18 @@ theorem toPlain_rbrKnowledgeSoundness
     {outputRelation : Set (OracleVerifier.Output StmtOut Out × WitOut)}
     {errorAt : ChallengeNode oracleRoles p → ℝ≥0∞}
     (h : V.rbrKnowledgeSoundness inputRelation outputRelation errorAt) :
-    V.toPlain.rbrKnowledgeSoundness world.impl inputRelation outputRelation
+    V.toPlain.rbrKnowledgeSoundness world inputRelation outputRelation
       (fun c => errorAt c.erase) := by
   have hvalid : ∀ stmt tr outputLanguage,
-      V.toPlain.validAcceptance world.impl stmt tr outputLanguage ↔
-        V.toPlain.validAcceptance (σ := Unit) QueryImpl.empty stmt tr outputLanguage :=
+      V.toPlain.validAcceptanceWithImpl world.impl stmt tr outputLanguage ↔
+        V.toPlain.validAcceptanceWithImpl (σ := Unit) QueryImpl.empty stmt tr outputLanguage :=
     fun stmt tr outputLanguage =>
       (OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V _ stmt tr
         outputLanguage).trans
       (OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V _ stmt tr
         outputLanguage).symm
   unfold Verifier.rbrKnowledgeSoundness Verifier.rbrKnowledgeSoundnessUsing
-  simp only [hvalid]
+  simp only [Verifier.validAcceptance, hvalid]
   exact rbrKnowledgeSoundnessUsing_of_prEvent_eq
     (fun c event => (prEvent_challengeQueryImpl_toPlain p c event).symm) h
 

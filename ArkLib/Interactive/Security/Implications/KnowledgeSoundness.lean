@@ -71,8 +71,8 @@ error.
   hold for every output decoder.
 * **The world.** For a plain verifier the non-adaptive experiment `world.prod (.ofStateless draw)`
   answers the ambient queries with the world `world` and draws every challenge fresh from `draw`.
-  Round-by-round knowledge soundness is stated over `world.impl`, and both notions therefore
-  judge acceptance over the same world. An oracle verifier queries only its input and message
+  Round-by-round knowledge soundness takes the same `world` and uses `world.impl` to check
+  acceptance from any state. An oracle verifier queries only its input and message
   oracles, and its non-adaptive experiment `.ofStateless draw` has no world.
 * **The prefix event.** The union bound of `Implications/RoundByRound.lean` needs a family of
   prefix events whose first flip at each challenge has probability at most the node error. The
@@ -348,7 +348,7 @@ private theorem Verifier.validAcceptance_of_mem_support
     {st : σ} {t : StmtOut} {outputLanguage : Set StmtOut}
     (h : some t ∈ support ((simulateQ impl (V.verify stmt tr).run).run' st))
     (ht : t ∈ outputLanguage) :
-    V.validAcceptance impl stmt tr outputLanguage := by
+    V.validAcceptanceWithImpl impl stmt tr outputLanguage := by
   rw [StateT.run'_eq, _root_.support_map] at h
   obtain ⟨⟨verdict, final⟩, hz, hv⟩ := h
   cases hv
@@ -372,7 +372,7 @@ theorem Verifier.prEvent_experiment_le_of_escape
         ε (spineChallenge plainRoles pathPrefix h))
     (stmt : StmtIn) (event : Outcome plainRoles protocol ProverOut StmtOut → Prop)
     (escape : ∀ tr out verdict,
-      (∀ t, verdict = some t → V.validAcceptance world.impl stmt tr {t}) →
+      (∀ t, verdict = some t → V.validAcceptance world stmt tr {t}) →
       event ⟨tr, out, verdict⟩ → EscapeAlong plainRoles protocol G tr)
     (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut) :
     Pr{let obs ← (world.prod (.ofStateless draw)).experiment (V.runWithCoins stmt prover)}[
@@ -410,7 +410,7 @@ variable {world : StatefulOracle unifSpec ambient} {V : Verifier ambient protoco
 
 local notation "KState" => KnowledgeStateFunction plainRoles protocol StmtIn
   (fun _ _ => DecodedWit) (fun _ => WitIn) (fun stmt wit => (stmt, wit) ∈ inputRelation)
-  (fun stmt tr wit => V.validAcceptance world.impl stmt tr
+  (fun stmt tr wit => V.validAcceptance world stmt tr
     (Set.ofPred fun t => (t, wit) ∈ outputRelation))
 
 /-- **Round-by-round knowledge soundness implies knowledge soundness, for one extractor.** Let `F`
@@ -423,16 +423,12 @@ theorem Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSound
     (F : KState) (bounded : F.LocallyBounded draw ε)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit) :
-    V.nonAdaptiveKnowledgeSoundnessWithExtractor (world.prod (.ofStateless draw)) inputRelation
+    V.nonAdaptiveKnowledgeSoundnessWithExtractorUsing world draw inputRelation
       outputRelation D F.straightLineExtractor
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
-  simp only [Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor, nonAdaptiveStraightLine,
-    Verifier.nonAdaptiveModel, AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
+  refine (V.nonAdaptiveKnowledgeSoundnessWithExtractor_iff (world.prod (.ofStateless draw))
+    inputRelation outputRelation D F.straightLineExtractor _).mpr ?_
   intro stmt prover
-  have marginal := nonAdaptiveStraightLine_marginal WitIn V (world.prod (.ofStateless draw))
-    D.witness F.straightLineExtractor stmt prover
-  refine ⟨?_, le_rfl, ?_⟩
-  · exact marginal
   let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
   have runEq : extractionGame V D.witness F.straightLineExtractor stmt prover =
       (fun obs => (obs, F.extractOutcome D stmt obs)) <$> V.runWithCoins stmt prover := by
@@ -462,10 +458,10 @@ drawn by `draw` and error `ε c` at each node `c`, then for every output decoder
 non-adaptively knowledge sound between the same relations against `world` with challenges drawn by
 `draw`. The error is the supremum over paths of the protocol spec of the summed node errors. -/
 theorem Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing [Nonempty world.State]
-    (h : V.rbrKnowledgeSoundnessUsing world.impl inputRelation outputRelation draw ε)
+    (h : V.rbrKnowledgeSoundnessUsing world draw inputRelation outputRelation ε)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit) :
-    V.nonAdaptiveKnowledgeSoundness (world.prod (.ofStateless draw)) inputRelation outputRelation D
+    V.nonAdaptiveKnowledgeSoundnessUsing world draw inputRelation outputRelation D
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
   obtain ⟨F, bounded⟩ := h
   exact ⟨F.straightLineExtractor,
@@ -476,11 +472,11 @@ challenge nodes, round-by-round knowledge soundness implies non-adaptive knowled
 error `k • e`. -/
 theorem Verifier.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing_uniform
     [Nonempty world.State] {e : ℝ≥0∞} {k : ℕ}
-    (h : V.rbrKnowledgeSoundnessUsing world.impl inputRelation outputRelation draw ε)
+    (h : V.rbrKnowledgeSoundnessUsing world draw inputRelation outputRelation ε)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       StmtOut DecodedWit)
     (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
-    V.nonAdaptiveKnowledgeSoundness (world.prod (.ofStateless draw)) inputRelation outputRelation D
+    V.nonAdaptiveKnowledgeSoundnessUsing world draw inputRelation outputRelation D
       (k • e) :=
   AdversaryModel.knowledgeSoundness_mono
     (nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundnessUsing h D)

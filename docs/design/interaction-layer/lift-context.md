@@ -155,6 +155,12 @@ parameter, so the plain and oracle transfers share them.
 | `ContextLens.IsComplete` | `proj_complete`: a valid outer input pair projects to a valid inner input pair. `lift_complete`: a compatible honest inner outcome lifts to an honest outer outcome. | completeness at the same error, so perfect completeness |
 | `ExtractorLens.IsKnowledgeSound` | `lift_knowledgeSound`: a valid inner input witness lifts to a valid outer one. `proj_knowledgeSound`: a compatible accepted outer output witness projects to a valid inner one, or every inner input witness lifts to a valid outer one. | round-by-round knowledge soundness |
 
+The plain transfers `Reduction.liftContext_completeness` and
+`Verifier.liftContext_nonAdaptiveSoundness` use the `WithOracle` forms with the same joint
+oracle on both sides. The plain round-by-round transfers keep `world` and `draw` fixed and
+require `[Nonempty world.State]`. Their leaf proofs use `Verifier.validAcceptance_liftContext`
+at `world.impl`. This lemma relates the `validAcceptanceWithImpl` predicates for any handler.
+
 The generic transfers for `Interactive.rbrSoundnessUsing` and
 `Interactive.rbrKnowledgeSoundnessUsing` preserve the draw and error at each challenge node.
 They require a statement map and an implication between the leaf acceptance predicates.

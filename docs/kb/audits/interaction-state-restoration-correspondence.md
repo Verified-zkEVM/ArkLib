@@ -75,7 +75,8 @@ and the witness interface changed, as the last items record.
 - **Closed-oracle game** (`closedVerificationGame`). Partial: `OracleVerifier.toPlain` outputs
   the accepted statement with the data of the output oracles, and
   `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` gives `(Q + k) * e` for it, with
-  uniform challenges and no world oracle. No game runs an oracle verifier natively.
+  uniform challenges over any `world` for the empty oracle specification with
+  `[Nonempty world.State]`. No game runs an oracle verifier natively.
 - **Scripted replay** (`run_scriptedProver`, `run_scriptedProver_of_mem_support`,
   `closedVerificationGame_eval_run`). No counterpart. The tree layer does not export a theorem
   that `OracleVerifier.run` on the completed transcript returns the same transcript and verdict.

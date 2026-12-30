@@ -100,10 +100,12 @@ def plainFoldDraw [SampleableType F] (d : ℕ) :
 `r = 0`, since for `r ≠ 0` the extracted `r⁻¹ • (q - p₀)` takes the values `v₁`. -/
 theorem plainFold_rbrKnowledgeSoundnessUsing [Fintype F] [SampleableType F] :
     (Choreo.verifier (plainFoldChoreo F dom (d := d))).rbrKnowledgeSoundnessUsing
-      (σ := Unit) QueryImpl.empty {q | plainFoldRelIn F dom q.1 q.2}
-      (plainFoldRelOut F (d := d))
-      (plainFoldDraw F d) (fun _ => (Fintype.card F : ℝ≥0∞)⁻¹) := by
-  refine RBRKnowledgeCert.verifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ _ ?_
+      ⟨Unit, pure (), QueryImpl.empty⟩ (plainFoldDraw F d)
+      {q | plainFoldRelIn F dom q.1 q.2} (plainFoldRelOut F (d := d))
+      (fun _ => (Fintype.card F : ℝ≥0∞)⁻¹) := by
+  refine RBRKnowledgeCert.verifier_rbrKnowledgeSoundnessUsing
+    (Choreo.verifier (plainFoldChoreo F dom (d := d)))
+    ⟨Unit, pure (), QueryImpl.empty⟩ _ _ _ _ ?_
   rintro ⟨p₀, v₁⟩
   refine .ofTree <| .plainChallenge (fun _ => Fin (d + 1) → F)
     (fun r q => ∀ i, evalCoeffs q (dom i) = evalCoeffs p₀ (dom i) + r * v₁ i)
@@ -116,7 +118,8 @@ theorem plainFold_rbrKnowledgeSoundnessUsing [Fintype F] [SampleableType F] :
     rintro c ⟨w, hnot, hw⟩
     by_contra hc
     exact hnot fun i => evalCoeffs_extract hc (hw i)
-  · obtain ⟨hchecks, _⟩ := (Choreo.verifier_validAcceptance_iff _ _ _ _ _).mp hacc
+  · obtain ⟨hchecks, _⟩ :=
+      (Choreo.verifier_validAcceptance_iff (σ := Unit) _ QueryImpl.empty _ _ _).mp hacc
     exact of_decide_eq_true (hchecks _ (List.mem_cons_self ..))
 
 end PlainFold

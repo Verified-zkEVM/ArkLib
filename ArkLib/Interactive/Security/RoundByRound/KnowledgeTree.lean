@@ -560,19 +560,20 @@ theorem toRbrKnowledgeSoundnessUsing {StmtIn : Type} {WitIn : StmtIn → Type}
 /-- A family of certificates for a plain verifier `V`, with output validity
 `V.validAcceptance` for the set of pairs `outputRelation`, proves
 `Verifier.rbrKnowledgeSoundnessUsing`. -/
-theorem verifier_rbrKnowledgeSoundnessUsing {ι σ : Type} [Nonempty σ] {StmtIn : Type}
+theorem verifier_rbrKnowledgeSoundnessUsing {ι : Type} {StmtIn : Type}
     {WitIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     {WitOut : Type}
-    (V : Verifier ambient protocol StmtIn StmtOut) (impl : QueryImpl ambient (StateT σ ProbComp))
+    (V : Verifier ambient protocol StmtIn StmtOut)
+      (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     (inputRelation : Set (StmtIn × WitIn))
     (outputRelation : Set (StmtOut × WitOut))
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
     (build : ∀ stmt, RBRKnowledgeCert plainRoles protocol WitIn
       (fun w => (stmt, w) ∈ inputRelation) (fun _ => WitOut)
-      (fun tr w => V.validAcceptance impl stmt tr {stmtOut | (stmtOut, w) ∈ outputRelation})
+      (fun tr w => V.validAcceptance world stmt tr {stmtOut | (stmtOut, w) ∈ outputRelation})
       draw ε) :
-    V.rbrKnowledgeSoundnessUsing impl inputRelation outputRelation draw ε :=
+    V.rbrKnowledgeSoundnessUsing world draw inputRelation outputRelation ε :=
   toRbrKnowledgeSoundnessUsing (fun stmt w => (stmt, w) ∈ inputRelation) _
     draw ε build
 
