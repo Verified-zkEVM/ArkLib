@@ -409,8 +409,8 @@ The definition places no computational restriction on these maps.
 `rbrKnowledgeSoundnessUsing` requires a state function that bounds the probability of a bad
 challenge at every receiver prefix. The challenge node determines the draw and the error.
 The set of bad challenges can depend on the full partial transcript.
-`rbrKnowledgeSoundness` uses fresh uniform challenges. `KnowledgeStateFunction.LocallyBounded.append`
-combines the bounds of two stages and preserves each node's draw and error.
+`rbrKnowledgeSoundness` uses fresh uniform challenges.
+`KnowledgeStateFunction.LocallyBounded.append` combines the bounds of two stages and preserves each node's draw and error.
 
 **Straight-line extraction.** `Security/Implications/KnowledgeSoundness.lean` proves that
 round-by-round knowledge soundness implies non-adaptive straight-line knowledge soundness
