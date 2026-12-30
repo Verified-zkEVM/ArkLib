@@ -563,8 +563,11 @@ For knowledge soundness, apply these substitutions to the notions and their theo
   `knowledgeSoundnessWith` with `knowledgeSoundnessWithExtractor`.
 - Replace `proofKnowledgeSoundnessWith` with `proofKnowledgeSoundnessWithExtractor`.
 - In the `nonAdaptiveKnowledgeSoundnessWithResources` namespace of both `Verifier` and
-  `OracleVerifier`, replace `knowledgeSoundnessWith` with
-  `nonAdaptiveKnowledgeSoundnessWithExtractor` and `knowledgeSoundness` with
+  `OracleVerifier`, replace `nonAdaptiveKnowledgeSoundnessWith` with
+  `nonAdaptiveKnowledgeSoundnessWithExtractor`; the existential theorem
+  `nonAdaptiveKnowledgeSoundness` keeps its name. Callers migrating from the older
+  `classicalKnowledgeSoundnessWithResources` namespace replace its `knowledgeSoundnessWith` with
+  `nonAdaptiveKnowledgeSoundnessWithExtractor` and its `knowledgeSoundness` with
   `nonAdaptiveKnowledgeSoundness`.
 
 The unqualified `Verifier.soundness` now lives in `ArkLib/Interactive/Security/Adaptive.lean`. A
