@@ -441,7 +441,6 @@ end Coin
 #print axioms Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding
 #print axioms coin_fiatShamir_soundness_withGrinding
 #print axioms coin_fiatShamir_knowledgeSoundnessWith_withGrinding
-#print axioms OracleComp.AcceptedScan.prEvent_searchKeys_eq_none
 #print axioms Verifier.withGrinding_powWord_zero_verify
 #print axioms KnowledgeStateFunction.srExtractor_ofInserted
 #print axioms FiatShamir.prEvent_searchNonce_eq_none
