@@ -229,10 +229,9 @@ theorem Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSound
       (fun stmt tr => (M.straightLineProgram decodeProgram stmt tr).program)
       (fun stmt tr => (decodeProgram stmt tr).budget +
         (leafBound + (completeSpine plainRoles tr).length • stepBound + rootBound)) :=
-  have h := nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing M bounded
-    budget D decode decodeProgram hrel
-  ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1 (iSup_sum_challengeNodesOn_le_nsmul hε hcount),
-    h.2⟩
+  (nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing M bounded budget D
+    decode decodeProgram hrel).mono (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
+    fun _ _ => le_rfl
 
 end Plain
 
@@ -326,10 +325,9 @@ theorem nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing
       (fun stmt tr => (M.straightLineProgram decodeProgram stmt tr).program)
       (fun stmt tr => (decodeProgram stmt tr).budget +
         (leafBound + (completeSpine oracleRoles tr).length • stepBound + rootBound)) :=
-  have h := nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing M bounded
-    budget D decode decodeProgram hrel
-  ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1 (iSup_sum_challengeNodesOn_le_nsmul hε hcount),
-    h.2⟩
+  (nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing M bounded budget D
+    decode decodeProgram hrel).mono (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
+    fun _ _ => le_rfl
 
 end OracleVerifier
 

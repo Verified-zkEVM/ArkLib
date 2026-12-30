@@ -62,7 +62,18 @@ so the reverse direction needs no additional theorem premise. An interpreter wit
 probability mass would need the corresponding losslessness condition: otherwise extraction could
 hide part of the valid-output event by losing mass.
 
-This relation-aware equivalence does not identify the contract with `Verifier.soundness`.
+The interaction layer has the same result in
+[`Interactive/Security/UnboundedExtraction.lean`](../../ArkLib/Interactive/Security/UnboundedExtraction.lean):
+`Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness`, with an oracle-verifier form and a
+form for transcript-only extractors. It covers the non-adaptive interfaces, and not the adaptive,
+state-restoration or non-interactive ones. The equivalence concerns the existence of an extractor.
+A theorem for a named extractor still constrains what it returns. The test file
+[`ArkLibTest/Interactive/Security/UnboundedExtraction.lean`](../../ArkLibTest/Interactive/Security/UnboundedExtraction.lean)
+derives the whole measured contract at budget `0` from relation soundness, for the classical
+selector and a program without operations. It also gives a game in which that selector succeeds and
+another named extractor fails.
+
+The legacy relation-aware equivalence does not identify the contract with `Verifier.soundness`.
 That definition tests membership in an output *language* and quantifies over arbitrary output
 witness types; the knowledge game fixes `WitOut` and tests `relOut` on the witness actually
 supplied. `Verifier.relationSoundness_of_soundness` gives the language-to-relation implication.
@@ -169,7 +180,7 @@ complete-execution work below; see the roadmap.
 `knowledgeSoundnessWithResources` in `ArkLib/OracleReduction/Security/Resources.lean` packages
 the existing game for a named `E` with a named `MeasuredProgram` `P` and budget `B : Kind → ℕ`.
 The program contains its view, instructions, deterministic answers and charges; these are not
-separate arguments to the security contract. Public count contracts require `[Finite Kind]`.
+separate arguments to the security contract.
 For an uncharged `view` from the extractor's inputs `x` to the program's view `v`, the current
 obligations are schematically
 
@@ -211,9 +222,11 @@ operation-count bounds. To derive a size-based efficiency claim, specify the inp
 and budget envelope independently of the program's measured cost and prove the required growth
 bound; an input index alone supplies neither.
 
-Public operation-count security contracts require `[Finite Kind]` and fix `Kind → ℕ` with
-pointwise ordinary addition and order. They bound each coordinate; a scalar total or price is a
-separate derived step. Scalar counts can use `Unit → ℕ`. Empty `Kind` records no resources, and
+The legacy contracts use `Kind → ℕ` with pointwise addition and order for any `Kind`, including
+`ℕ`. They bound each coordinate separately. In the interaction layer,
+`MeasuredKnowledgeStateFunction` requires `[Finite Kind]`, which lets us sum the counts over
+all kinds to derive a scalar total. The generic measured predicates also accept other cost types.
+Scalar counts can use `Unit → ℕ`. Empty `Kind` records no resources, and
 zero charges still record no work. Generic measured stages and VCVio's weighted algebra allow
 other additive valuations, including signed, maximum or saturating models; those are not raw
 operation counts.
@@ -354,7 +367,12 @@ programs by one common step bound per move. The resource predicates they conclud
 `Verifier.nonAdaptiveKnowledgeSoundnessWithResources` and
 `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources`, are defined in
 [`Interactive/Security/MeasuredKnowledgeSoundness.lean`][measured-ks]; the stage programs are in
-[`Interactive/Security/RoundByRound/MeasuredExtraction.lean`][measured-stages].
+[`Interactive/Security/RoundByRound/MeasuredExtraction.lean`][measured-stages]. The cost type `ω`
+of both predicates is a parameter, as in the state-restoration form. Their `mono` can increase the
+error and the budget. Their `mapCost` maps the prices and the budget along a monotone additive map,
+and keeps the extractor and the error. The budget bounds a sum of prices, which is a number of
+instructions only for suitable prices ([D23](interaction-rebuild/D23-resource-indexed-security.md),
+section 5).
 
 [measured-ks]: ../../ArkLib/Interactive/Security/MeasuredKnowledgeSoundness.lean
 [measured-stages]: ../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean
