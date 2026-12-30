@@ -100,10 +100,10 @@ private def decode (_ : Unit) (_ : Transcript protocol.toPlain) (input : Option 
 private def evaluate (word : Bool) (input : Option Nat) : Option Nat × Nat :=
   let tr : Transcript protocol.toPlain := ⟨word, (2 : Fin 3), ()⟩
   let view : TranscriptAt plainRoles protocol.toPlain tr.path := ⟨tr, rfl⟩
-  let program := measured.plainSRProgram (ambient := ambient) (WitOut := fun _ _ => Option Nat)
+  let program := measured.plainSRProgram (ambient := ambient) (DecodedWit := Option Nat)
     (decode := decode) (fun x t => charged 3 (decode x t)) () tr.path view
   let args : SRExtractor.ProgramInput ambient Unit protocol.toPlain
-    (fun _ _ => Option Nat) () tr.path := (input, [], [])
+    (Option Nat) () tr.path := (input, [], [])
   let prepared := program.view args
   let executed := program.program prepared
   (program.run args, (Path.charge program.cost executed
@@ -146,29 +146,29 @@ variable [SampleableType F]
     ChallengeNode plainRoles (toyProtocolSpec F).toPlain)) → Prop} [DecidablePred counts]
 
 -- The accepted output contains a square root. The challenge never causes a bad event.
--- This test charges only the single challenge lookup. Witness conversions are free.
+-- This test charges only the single challenge lookup. Terminal decoding is free.
 example
     {ProverOut : Transcript (ProtocolSpec.narg (FreeM.Path (toyProtocolSpec F).toPlain)) → Type}
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (D : F × OracleBundle.empty.Data → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (FreeM.Path (toyProtocolSpec F).toPlain)) (roles := plainRoles)
-      (ProverOut := ProverOut) (WitOut := fun _ => Unit)
+      (ProverOut := ProverOut)
       (OracleVerifier.Output (F × F) (Committed F)) Unit)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     NARG.Verifier.knowledgeSoundnessWithResources
       (oracleVerifier (toy (F := F))).toPlain.fiatShamir (world.prod (.cached _))
       counts {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D
-      (cert.plainSRExtractor (WitOut := fun _ _ => Unit) (fun _ _ _ => some ())).toNARG
+      (cert.plainSRExtractor (DecodedWit := Unit) (fun _ _ _ => some ())).toNARG
       (fun _ => 0)
       (FiatShamir.extractorProgram (fun (_ : Unit) => 1)
-        (measuredToy.plainSRProgram (WitOut := fun _ _ => Unit) (decode := fun _ _ _ => some ())
+        (measuredToy.plainSRProgram (DecodedWit := Unit) (decode := fun _ _ _ => some ())
           (fun _ _ => BudgetedProgram.ofFun _)))
       (fun _ _ _ => 1) := by
   have hs := toPlain_fiatShamir_knowledgeSoundnessWithResources
     (W := fun _ _ => Unit) (counts := counts) (errorAt := 0)
     (inputRelation := {z | squareRel z.1 z.2}) (outputRelation := {z | z.1 ∈ outLang})
     (relOut := fun _ _ out _ => out ∈ outLang)
-    (WitOut := fun _ => Unit) (oracleVerifier (toy (F := F))) world D cert measuredToy rfl
+    (DecodedWit := Unit) (oracleVerifier (toy (F := F))) world D cert measuredToy rfl
     (locallyBounded_badEventsKnowledgeStateFunction toy squareRel
       (fun out (_ : Unit) => out ∈ outLang) (fun _ => BadEventTree.none _) root
       (fun _ => BadEventTree.bounded_none _) (by

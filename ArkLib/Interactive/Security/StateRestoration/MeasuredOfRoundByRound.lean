@@ -34,7 +34,7 @@ on every input. The budget depends on the statement only. It does not grow with 
 
 * `MeasuredKnowledgeStateFunction.srBudgetedProgram` and
   `MeasuredKnowledgeStateFunction.srProgram`: the program of the completed-view extractor at a
-  statement, path and view. It runs `decodeProgram` on the converted output witness, then the
+  statement, path and view. It runs `decodeProgram` on the decoded output witness, then the
   stage programs `M.stages.programAlong` along the completed transcript.
 
 ## Main statements
@@ -60,8 +60,7 @@ on every input. The budget depends on the statement only. It does not grow with 
   of rounds depends on a prover message may not.
 * **What is free.** The budget counts the declared operations of `decodeProgram` and of the stage
   programs. Everything that `RoundByRound/MeasuredExtraction` and
-  `Implications/MeasuredKnowledgeSoundness` exclude is free here as well, including the cast of
-  the output witness along the view's path equation.
+  `Implications/MeasuredKnowledgeSoundness` exclude is free here as well.
 -/
 
 @[expose] public section
@@ -72,37 +71,36 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp
 open scoped ENNReal
 
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
-  {Out WitOut : StmtIn → Path protocol → Type} {W : StmtIn → Transcript protocol → Type}
+  {Out : StmtIn → Path protocol → Type} {W : StmtIn → Transcript protocol → Type}
   {WitIn DecodedWit : Type} {Kind : Type} [Finite Kind]
 
 namespace MeasuredKnowledgeStateFunction
 
 variable {relIn : StmtIn → WitIn → Prop} {validOutput : ∀ stmt tr, W stmt tr → Prop}
-  {decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr)}
+  {decode : ∀ stmt tr, DecodedWit → Option (W stmt tr)}
 
 /-- The budgeted program of the completed-view extractor at the statement `stmt`, path `path` and
-view `view`. It converts the output witness along the path equation of `view`, runs
-`decodeProgram stmt view.1`, and then the stage programs along `view.1`. It returns `none` without
-running the stage programs if decoding fails. Both logs are ignored. -/
+view `view`. It runs `decodeProgram stmt view.1` on the output witness, then runs the stage
+programs along `view.1`. If decoding fails, it returns `none` without running the stage programs.
+It ignores both logs. -/
 def srBudgetedProgram
     (M : MeasuredKnowledgeStateFunction Kind plainRoles protocol StmtIn W (fun _ => WitIn) relIn
       validOutput)
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ)) (stmt : StmtIn)
     (path : Path protocol) (view : TranscriptAt plainRoles protocol path) :
-    BudgetedProgram (fun x : SRExtractor.ProgramInput ambient StmtIn protocol WitOut stmt path =>
-      (decode stmt view.val (cast (congrArg (WitOut stmt) view.property.symm) x.1)).bind
-        (M.extractAlong stmt view.val)) (Kind → ℕ) :=
+    BudgetedProgram
+      (fun x : SRExtractor.ProgramInput ambient StmtIn protocol DecodedWit stmt path =>
+        (decode stmt view.val x.1).bind (M.extractAlong stmt view.val)) (Kind → ℕ) :=
   (((M.stages.programAlong stmt view.val).optionBind fun _ => Nat.zero_le _).comp
     (decodeProgram stmt view.val)).contramap
-    fun x : SRExtractor.ProgramInput ambient StmtIn protocol WitOut stmt path =>
-      cast (congrArg (WitOut stmt) view.property.symm) x.1
+    fun x : SRExtractor.ProgramInput ambient StmtIn protocol DecodedWit stmt path => x.1
 
 /-- The program of the completed-view extractor of `M` (`srBudgetedProgram`). -/
 def srProgram
     (M : MeasuredKnowledgeStateFunction Kind plainRoles protocol StmtIn W (fun _ => WitIn) relIn
       validOutput)
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ)) :
-    SRExtractor.Program ambient StmtIn protocol WitIn WitOut (Kind → ℕ) :=
+    SRExtractor.Program ambient StmtIn protocol WitIn DecodedWit (Kind → ℕ) :=
   fun stmt path view => (M.srBudgetedProgram decodeProgram stmt path view).program
 
 /-- The budget of the completed-view program is the decoding budget plus the budget of the stage
@@ -157,7 +155,6 @@ variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
   {counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop} [DecidablePred counts]
   {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
   {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
-  {readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path}
   {relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W stmt tr → Prop}
   {statement : (obs : SROutcome ambient StmtIn protocol Out StmtOut) → Option StmtOut}
   {witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut → Out stmt path →
@@ -183,16 +180,16 @@ theorem Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
     (M : MeasuredKState)
     (bounded : M.LocallyBounded (challengeQueryImpl plainRoles protocol) ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
-    (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
+    (decode : ∀ stmt tr, DecodedWit → Option (W stmt tr))
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))
     (hdecode : ∀ stmt tr, (decodeProgram stmt tr).budget ≤ decodeBound stmt)
     (hmoves : ∀ tr : Transcript protocol, (completeSpine plainRoles tr).length ≤ moves)
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧ relOut stmt tr t d)
+      ∃ d, decode stmt tr w = some d ∧ relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     V.srKnowledgeSoundnessWithResources (Out := Out) world counts inputRelation outputRelation
-      statement witness readWitness (M.srExtractor decode)
+      statement witness (M.srExtractor decode)
       (fun Q => Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c)
       (M.srProgram decodeProgram)
       (fun _ stmt => decodeBound stmt + (leafBound + moves • stepBound + rootBound)) :=
@@ -209,17 +206,17 @@ theorem Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_unif
     {e : ℝ≥0∞} {k : ℕ} (M : MeasuredKState)
     (bounded : M.LocallyBounded (challengeQueryImpl plainRoles protocol) ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
-    (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
+    (decode : ∀ stmt tr, DecodedWit → Option (W stmt tr))
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))
     (hdecode : ∀ stmt tr, (decodeProgram stmt tr).budget ≤ decodeBound stmt)
     (hmoves : ∀ tr : Transcript protocol, (completeSpine plainRoles tr).length ≤ moves)
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧ relOut stmt tr t d)
+      ∃ d, decode stmt tr w = some d ∧ relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
     V.srKnowledgeSoundnessWithResources (Out := Out) world counts inputRelation outputRelation
-      statement witness readWitness (M.srExtractor decode) (fun Q => (Q + k : ℕ) * e)
+      statement witness (M.srExtractor decode) (fun Q => (Q + k : ℕ) * e)
       (M.srProgram decodeProgram)
       (fun _ stmt => decodeBound stmt + (leafBound + moves • stepBound + rootBound)) :=
   (srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness M bounded budget decode

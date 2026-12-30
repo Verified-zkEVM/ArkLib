@@ -307,18 +307,18 @@ example (init : ProbComp Nat) (Q : ℕ) :
       boolRelation anyOutput
       (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Option Nat) Nat =>
         obs.verdict)
-      (fun _ _ _ _ out => out) (fun _ _ _ _ => ()) Q ((Q + 1) * (1 / 2)) := by
+      (fun _ _ _ _ out => out) Q ((Q + 1) * (1 / 2)) := by
   have hrbr := coin_rbrKnowledgeSoundnessUsing
   rw [coin_draw_eq_uniform] at hrbr
   simpa only [Nat.cast_add, Nat.cast_one] using
     Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
       (V := coinVerifier) (world := ⟨_, init, tick⟩) (inputRelation := boolRelation)
         (outputRelation := anyOutput)
-      (counts := coinCounts) (Q := Q) (k := 1) (WitOut := fun _ _ => Unit)
+      (counts := coinCounts) (Q := Q) (k := 1)
       (statement := fun obs : SROutcome counter Bool SecurityTests.coin
         (fun _ _ => Option Nat) Nat => obs.verdict)
-      (witness := fun _ _ _ _ out => out) (readWitness := fun _ _ _ _ => ())
-      hrbr (fun _ _ w => some w) (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial)
+      (witness := fun _ _ _ _ out => out)
+      hrbr (fun _ _ _ => some ()) (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial)
       (fun _ => le_rfl) coin_card
 
 private def challengeVerdict : Verifier counter SecurityTests.coin Bool Bool where
@@ -356,14 +356,14 @@ example (init : ProbComp Nat) (Q : ℕ) :
       unitRelation challengeOutput
       (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Unit) Bool =>
         obs.verdict)
-      (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) Q 0 := by
+      (fun _ _ _ _ _ => some ()) Q 0 := by
   simpa only [mul_zero] using
     Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
       (world := ⟨_, init, tick⟩) (counts := coinCounts) (inputRelation := unitRelation)
       (outputRelation := challengeOutput) (Out := fun _ _ => Unit)
-      (WitOut := fun _ _ => Unit) (Q := Q) (k := 1)
+      (Q := Q) (k := 1)
       (statement := SROutcome.verdict) (witness := fun _ _ _ _ _ => some ())
-      (readWitness := fun _ _ _ _ => ()) challengeVerdict_rbrKnowledgeSoundness
+      challengeVerdict_rbrKnowledgeSoundness
       (fun _ _ w => some w) (by
         intro stmt tr t w h _
         obtain ⟨st, verdict, final, hrun, rfl⟩ :=
@@ -436,17 +436,17 @@ costs at most one instruction: the decoder's. -/
 private theorem challengeVerdict_srKnowledgeSoundnessWithResources (init : ProbComp Nat) :
     challengeVerdict.srKnowledgeSoundnessWithResources (StatefulOracle.mk _ init tick)
       coinCounts unitRelation challengeOutput (Out := fun _ _ => Unit) SROutcome.verdict
-      (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ())
+      (fun _ _ _ _ _ => some ())
       (challengeVerdictState.srExtractor fun _ _ w => some w) (fun _ => 0)
       (challengeVerdictState.srProgram fun _ _ => tickDecodeBudgeted) (fun _ _ => 1) := by
   simpa only [mul_zero, smul_zero, add_zero, zero_add] using
     Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform
       (world := ⟨_, init, tick⟩) (counts := coinCounts) (inputRelation := unitRelation)
       (outputRelation := challengeOutput) (Out := fun _ _ => Unit)
-      (WitOut := fun _ _ => Unit) (k := 1) (e := 0) (moves := 1)
+      (k := 1) (e := 0) (moves := 1)
       (decodeBound := fun _ => 1)
       (statement := SROutcome.verdict) (witness := fun _ _ _ _ _ => some ())
-      (readWitness := fun _ _ _ _ => ()) challengeVerdictState challengeVerdictState_bounded
+      challengeVerdictState challengeVerdictState_bounded
       (KnowledgeStateFunction.MeasuredStages.zero_budgetAtMost _) (fun _ _ w => some w)
       (fun _ _ => tickDecodeBudgeted) (fun _ _ => le_rfl)
       (by rintro ⟨_, ⟨⟩⟩; exact le_rfl) (by
@@ -464,7 +464,7 @@ costs at most one instruction. -/
 example (init : ProbComp Nat) :
     challengeVerdict.srKnowledgeSoundnessWithResources (StatefulOracle.mk _ init tick)
       coinCounts unitRelation challengeOutput (Out := fun _ _ => Unit) SROutcome.verdict
-      (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ())
+      (fun _ _ _ _ _ => some ())
       (challengeVerdictState.srExtractor fun _ _ w => some w) (fun _ => 0)
       (fun stmt path view => (challengeVerdictState.srProgram (fun _ _ => tickDecodeBudgeted)
         stmt path view).mapCost (Pi.evalAddMonoidHom (fun _ : Unit => ℕ) ()))

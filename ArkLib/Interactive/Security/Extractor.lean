@@ -326,6 +326,21 @@ def Extractor.OutputDecoder.judgement {P : PFunctor.{uA, 0}} {roles : PFunctor.L
     OutputJudgement (Outcome roles protocol ProverOut StmtOut) StmtOut DecodedWit :=
   OutputJudgement.ofOutcome D.claim D.witness
 
+/-- For the universal output relation, the unit decoder judges an outcome valid exactly when
+the verifier accepts. -/
+theorem Extractor.OutputDecoder.unit_judgement_valid_univ_iff {P : PFunctor.{uA, 0}}
+    {roles : PFunctor.Lens P rolePoly} {protocol : FreeM P PUnit}
+    {ProverOut : Generic.Transcript roles protocol → Type} {StmtOut : Type}
+    (obs : Outcome roles protocol ProverOut StmtOut) :
+    (OutputDecoder.unit (ProverOut := ProverOut)).judgement.valid Set.univ obs ↔
+      obs.2.2.isSome := by
+  constructor
+  · rintro ⟨stmt, h, -⟩
+    exact Option.isSome_iff_exists.2 ⟨stmt, h⟩
+  · intro h
+    obtain ⟨stmt, hs⟩ := Option.isSome_iff_exists.1 h
+    exact ⟨stmt, hs, (), rfl, Set.mem_univ _⟩
+
 /-- Run `V` with logging and return the outcome with the optional input witness. After acceptance
 and successful decoding, give `E` the transcript, decoded output witness and both world query logs.
 The input witness is `none` if the verifier rejects, decoding fails or extraction fails. -/

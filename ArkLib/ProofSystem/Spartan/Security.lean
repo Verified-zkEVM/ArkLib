@@ -262,10 +262,10 @@ and it returns this table whenever the extraction game calls it. The game calls 
 verifier accepts and the output decoder returns an output witness.
 `Spartan.spartan_nonAdaptiveKnowledgeSoundness` bounds the probability of the runs in which this
 happens and the returned table fails `r1csRelation`. -/
-def spartanStraightLineExtractor {WitOut : OracleTranscript (spartanProtocolSpec R pp) → Type} :
+def spartanStraightLineExtractor {DecodedWit : Type} :
     Extractor.OracleStraightLine (spartanProtocolSpec R pp)
       (R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data)
-      (R1CS.Witness R pp.toSizeR1CS) WitOut :=
+      (R1CS.Witness R pp.toSizeR1CS) DecodedWit :=
   fun _ tr _ => OptionT.mk (pure (some (spartanExtract tr)))
 
 end Extractor
@@ -402,9 +402,9 @@ knowledge state function of `spartan_extractAlong`, with the output-witness deco
 the implication is therefore `spartanStraightLineExtractor`. The path sums of `spartanError` are at
 most the error by `sum_spartanError_le`. -/
 theorem spartan_nonAdaptiveKnowledgeSoundness
-    {ProverOut WitOut : OracleTranscript (spartanProtocolSpec R pp) → Type} {DecodedWit : Type}
+    {ProverOut : OracleTranscript (spartanProtocolSpec R pp) → Type} {DecodedWit : Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (OracleVerifier.Output Unit OracleBundle.empty) DecodedWit) :
+      (OracleVerifier.Output Unit OracleBundle.empty) DecodedWit) :
     (Choreo.oracleVerifier (spartan R pp)).nonAdaptiveKnowledgeSoundnessWithExtractor
       (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩)
       {q | r1csRelation R pp q.1 q.2} Set.univ D (spartanStraightLineExtractor R pp)
@@ -415,7 +415,7 @@ theorem spartan_nonAdaptiveKnowledgeSoundness
     (outputRelation := Set.univ) (relOut := fun _ _ out (_ : Unit) => out ∈ Set.univ) F hF D
     (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩
   have hE : F.oracleStraightLineExtractor (fun _ _ _ => some ()) =
-      spartanStraightLineExtractor R pp (WitOut := WitOut) := by
+      spartanStraightLineExtractor R pp (DecodedWit := DecodedWit) := by
     funext stmt tr out
     simp [KnowledgeStateFunction.oracleStraightLineExtractor, spartanStraightLineExtractor, hext]
   rw [hE, OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff] at h

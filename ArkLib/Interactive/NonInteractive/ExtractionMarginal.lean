@@ -29,8 +29,8 @@ open scoped ENNReal
 
 variable {ι StmtIn ProofType : Type} {ambient : OracleSpec ι}
   {StmtOut : Type}
-  {ProverOut WitOut : Transcript (ProtocolSpec.narg ProofType) → Type}
-  {WitIn : Type}
+  {ProverOut : Transcript (ProtocolSpec.narg ProofType) → Type}
+  {WitIn DecodedWit : Type}
 
 local notation "RunOutcome" => Outcome plainRoles (ProtocolSpec.narg ProofType) ProverOut StmtOut
 
@@ -56,9 +56,9 @@ private def loggedRun (V : NARG.Verifier ambient StmtIn ProofType StmtOut)
 private def extractAfter
     (reader : StmtIn → Extractor.OutputReader
       (roles := plainRoles) (protocol := ProtocolSpec.narg ProofType)
-      (ProverOut := ProverOut) (WitOut := WitOut)
+      (ProverOut := ProverOut) (DecodedWit := DecodedWit)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn DecodedWit)
     (a : StmtIn × RunOutcome × (QueryLog (unifSpec + ambient) × QueryLog ambient)) :
     OracleComp (unifSpec + ambient) (Option WitIn) :=
   match h : a.2.1.2.2 with
@@ -72,9 +72,9 @@ private theorem observation_map_extractionProgram
     (V : NARG.Verifier ambient StmtIn ProofType StmtOut)
     (reader : StmtIn → Extractor.OutputReader
       (roles := plainRoles) (protocol := ProtocolSpec.narg ProofType)
-      (ProverOut := ProverOut) (WitOut := WitOut)
+      (ProverOut := ProverOut) (DecodedWit := DecodedWit)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn DecodedWit)
     (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut) :
     ExtractionInterface.observation <$> NARG.extractionProgram V reader E adv =
       loggedRun V adv >>= fun a =>
@@ -113,9 +113,9 @@ theorem NARG.Verifier.experiment_adaptiveExtractionGame_marginal
     (world : StatefulOracle unifSpec ambient)
     (reader : StmtIn → Extractor.OutputReader
       (roles := plainRoles) (protocol := ProtocolSpec.narg ProofType)
-      (ProverOut := ProverOut) (WitOut := WitOut)
+      (ProverOut := ProverOut) (DecodedWit := DecodedWit)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn DecodedWit)
     (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut) :
     letI : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
     letI : MeasurableSpace (StmtIn × RunOutcome) := ⊤
@@ -142,9 +142,9 @@ theorem NARG.Verifier.experiment_adaptiveExtractionGame_bad_eq
     (inputRelation : Set (StmtIn × WitIn))
     (reader : StmtIn → Extractor.OutputReader
       (roles := plainRoles) (protocol := ProtocolSpec.narg ProofType)
-      (ProverOut := ProverOut) (WitOut := WitOut)
+      (ProverOut := ProverOut) (DecodedWit := DecodedWit)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn WitOut)
+    (E : Extractor.StraightLine ambient (ProtocolSpec.narg ProofType) StmtIn WitIn DecodedWit)
     (adv : AdaptiveProver ambient StmtIn (ProtocolSpec.narg ProofType) ProverOut)
     (valid : StmtIn → RunOutcome → Prop) :
     letI : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤

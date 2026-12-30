@@ -335,27 +335,25 @@ Then the plain verifier `V.toPlain` is state-restoration knowledge sound over `w
 `decode` must turn every valid decoded output witness of an accepted output into an output witness
 of `relOut` at the oracle transcript (`hrel`). -/
 theorem srKnowledgeSoundness_of_rbrKnowledgeSoundness
-    {Payload WitOut : (StmtIn × In.Data) → Path p.toPlain → Type}
+    {Payload : (StmtIn × In.Data) → Path p.toPlain → Type}
     {statement : SROutcome ([]ₒ : OracleSpec PEmpty.{1}) (StmtIn × In.Data) p.toPlain Payload
       (OracleVerifier.Output StmtOut Out) → Option (OracleVerifier.Output StmtOut Out)}
     {witness : ∀ stmt path, TranscriptAt plainRoles p.toPlain path →
       OracleVerifier.Output StmtOut Out → Payload stmt path → Option DecodedWit}
-    {readWitness : ∀ stmt path, OracleVerifier.Output StmtOut Out → DecodedWit →
-      WitOut stmt path}
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (Q : ℕ)
     (h : V.rbrKnowledgeSoundness (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut errorAt)
-    (decode : ∀ stmt (tr : Transcript p.toPlain), WitOut stmt tr.path →
+    (decode : ∀ stmt (tr : Transcript p.toPlain), DecodedWit →
       Option (W stmt (p.ofPlainTranscript tr)))
     (hrel : ∀ stmt tr t w, V.validAcceptance stmt (p.ofPlainTranscript tr) {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (p.ofPlainTranscript tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, errorAt c ≤ e)
     (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) :
     V.toPlain.srKnowledgeSoundness (Out := Payload) world counts inputRelation outputRelation
-      statement witness readWitness Q ((Q + k : ℕ) * e) :=
+      statement witness Q ((Q + k : ℕ) * e) :=
   Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
     (toPlain_rbrKnowledgeSoundness V world h) decode
     (fun stmt tr t w hacc hw => hrel stmt tr t w
@@ -372,18 +370,18 @@ k) * e` at every budget `Q`. All keyed challenge queries must count toward the b
 `decode` must turn every valid output witness that `D` decodes from an accepted proof into an output
 witness of `relOut` at the oracle transcript (`hrel`). -/
 theorem fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
-    {ProverOut WitOut : Transcript (ProtocolSpec.narg (Path p.toPlain)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (Path p.toPlain)) → Type}
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (D : StmtIn × In.Data → Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path p.toPlain))
-      (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+      (roles := plainRoles) (ProverOut := ProverOut)
       (OracleVerifier.Output StmtOut Out) DecodedWit)
     (h : V.rbrKnowledgeSoundness (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut errorAt)
-    (decode : ∀ stmt (tr : Transcript p.toPlain), WitOut ⟨tr.path, ()⟩ →
+    (decode : ∀ stmt (tr : Transcript p.toPlain), DecodedWit →
       Option (W stmt (p.ofPlainTranscript tr)))
     (hrel : ∀ stmt tr t w, V.validAcceptance stmt (p.ofPlainTranscript tr) {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (p.ofPlainTranscript tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, errorAt c ≤ e)
     (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) :

@@ -166,7 +166,7 @@ private theorem output_map {P : PFunctor.{0, 0}} {α β : Type} (f : α → β) 
 /-! ### The program of the Fiat–Shamir extractor -/
 
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
-  {WitIn : Type} {WitOut : Transcript (ProtocolSpec.narg (Path protocol)) → Type}
+  {WitIn : Type} {DecodedWit : Type}
 
 local notation "World" => ambient + keyedChallengeSpec StmtIn protocol
 local notation "compiled" => ProtocolSpec.narg (Path protocol)
@@ -190,7 +190,7 @@ def readView (protocol : ProtocolSpec) (path : Path protocol) :
 world portion of the verifier's log. -/
 abbrev srInput (stmt : StmtIn) (path : Path protocol) :=
   (_ : TranscriptAt plainRoles protocol path) ×
-    SRExtractor.ProgramInput ambient StmtIn protocol (fun _ path => WitOut ⟨path, ()⟩) stmt path
+    SRExtractor.ProgramInput ambient StmtIn protocol DecodedWit stmt path
 
 variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
 
@@ -199,9 +199,9 @@ the verifier's log with one read per challenge node, at price `readCost` each. T
 read at node `q` is the verifier log's entry at `(stmt, q)`, if any. On success, return the view
 with the output witness, the prover's log and the world portion of the verifier's log. -/
 def viewProgram {ω : Type} (readCost : ω) (stmt : StmtIn) (path : Path protocol) :
-    MeasuredProgram (WitOut ⟨path, ()⟩ × QueryLog World × QueryLog World)
-      (Option (srInput (ambient := ambient) (WitOut := WitOut) stmt path)) ω where
-  View := WitOut ⟨path, ()⟩ × QueryLog World × QueryLog World
+    MeasuredProgram (DecodedWit × QueryLog World × QueryLog World)
+      (Option (srInput (ambient := ambient) (DecodedWit := DecodedWit) stmt path)) ω where
+  View := DecodedWit × QueryLog World × QueryLog World
   view := id
   Op := ChallengeNode plainRoles protocol
   spec _ q := Option (challengeSpec plainRoles protocol q)
@@ -212,7 +212,7 @@ def viewProgram {ω : Type} (readCost : ω) (stmt : StmtIn) (path : Path protoco
 
 /-- The reading program returns the view that `completeFromLog` reads from the verifier's log. -/
 theorem run_viewProgram {ω : Type} (readCost : ω) (stmt : StmtIn) (path : Path protocol)
-    (x : WitOut ⟨path, ()⟩ × QueryLog World × QueryLog World) :
+    (x : DecodedWit × QueryLog World × QueryLog World) :
     (viewProgram readCost stmt path).run x =
       (completeFromLog stmt path x.2.2).map
         fun view => ⟨view, (x.1, x.2.1, QueryLog.fst x.2.2)⟩ := by
@@ -239,9 +239,8 @@ theorem run_viewProgram {ω : Type} (readCost : ω) (stmt : StmtIn) (path : Path
 with `viewProgram`, then run the SR program `program` at that view. Return `none` if an entry is
 missing. -/
 def extractorProgram {ω : Type} (readCost : ω)
-    (program : SRExtractor.Program ambient StmtIn protocol WitIn
-      (fun _ path => WitOut ⟨path, ()⟩) ω) :
-    Extractor.StraightLine.LogProgram World compiled StmtIn WitIn WitOut ω
+    (program : SRExtractor.Program ambient StmtIn protocol WitIn DecodedWit ω) :
+    Extractor.StraightLine.LogProgram World compiled StmtIn WitIn DecodedWit ω
   | stmt, ⟨path, ()⟩ =>
     (MeasuredProgram.sigma fun view => program stmt path view).optionBind.comp
       (viewProgram readCost stmt path)
@@ -253,9 +252,8 @@ variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
 /-- If the SR extractor `E` returns the run of `program`, its Fiat–Shamir translation returns the
 run of `FiatShamir.extractorProgram readCost program`. -/
 theorem SRExtractor.toNARG_realizedByLogProgram {ω : Type}
-    {E : SRExtractor ambient StmtIn protocol WitIn (fun _ path => WitOut ⟨path, ()⟩)}
-    {program : SRExtractor.Program ambient StmtIn protocol WitIn
-      (fun _ path => WitOut ⟨path, ()⟩) ω}
+    {E : SRExtractor ambient StmtIn protocol WitIn DecodedWit}
+    {program : SRExtractor.Program ambient StmtIn protocol WitIn DecodedWit ω}
     (h : E.RealizedBy program) (readCost : ω) :
     E.toNARG.RealizedByLogProgram (FiatShamir.extractorProgram readCost program) := by
   rintro stmt ⟨path, ⟨⟩⟩ out proveLog verifyLog
@@ -288,7 +286,7 @@ costs at most `k • readCost`. -/
 theorem viewProgram_costAtMost {readCost : ω} (hread : 0 ≤ readCost) {k : ℕ}
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) (stmt : StmtIn)
     (path : Path protocol) :
-    (viewProgram (ambient := ambient) (WitOut := WitOut) readCost stmt path).CostAtMost
+    (viewProgram (ambient := ambient) (DecodedWit := DecodedWit) readCost stmt path).CostAtMost
       (k • readCost) := fun _ p =>
   (Path.charge_pullMap _ _ p).trans_le ((charge_readView_le hread path _).trans
     (nsmul_le_nsmul_left hread (hcount path)))
@@ -296,7 +294,7 @@ theorem viewProgram_costAtMost {readCost : ω} (hread : 0 ≤ readCost) {k : ℕ
 /-- The number of counted prover queries in an optional SR input, `0` when it is absent. -/
 def srInputSize (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop)
     [DecidablePred counts] {stmt : StmtIn} {path : Path protocol} :
-    Option (srInput (ambient := ambient) (WitOut := WitOut) stmt path) → ℕ
+    Option (srInput (ambient := ambient) (DecodedWit := DecodedWit) stmt path) → ℕ
   | none => 0
   | some y => SRExtractor.countedQueries counts y.2.2.1
 
@@ -306,7 +304,7 @@ A present view comes with the prover's log unchanged, and an absent one has size
 theorem viewProgram_outputWithin
     (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop)
     [DecidablePred counts] (readCost : ω) (stmt : StmtIn) (path : Path protocol) :
-    (viewProgram (ambient := ambient) (WitOut := WitOut) readCost stmt path).OutputWithin
+    (viewProgram (ambient := ambient) (DecodedWit := DecodedWit) readCost stmt path).OutputWithin
       (fun x => NARG.countedQueries counts x.2.1) (srInputSize counts) id := fun x p => by
   have key : ∀ o : Option (TranscriptAt plainRoles protocol path),
       srInputSize counts (o.map fun view =>
@@ -325,11 +323,11 @@ end FiatShamir
 variable [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
   (world : StatefulOracle unifSpec ambient) (V : Verifier ambient protocol StmtIn StmtOut)
   (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop) [DecidablePred counts]
-  {ProverOut : Transcript (ProtocolSpec.narg (Path protocol)) → Type} {DecodedWit : Type}
+  {ProverOut : Transcript (ProtocolSpec.narg (Path protocol)) → Type}
   {outputRelation : Set (StmtOut × DecodedWit)}
 
 local notation "Decoder" => StmtIn → Extractor.OutputDecoder (protocol := compiled)
-    (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut) StmtOut DecodedWit
+    (roles := plainRoles) (ProverOut := ProverOut) StmtOut DecodedWit
 
 /-- **Measured state-restoration knowledge soundness gives measured Fiat–Shamir knowledge
 soundness.** Let `E` meet `Verifier.srKnowledgeSoundnessWithResources` with the translated
@@ -343,13 +341,12 @@ counted entries. -/
 theorem Verifier.fiatShamir_knowledgeSoundnessWithResources_of_sr
     {ω : Type} [AddCommMonoid ω] [PartialOrder ω] [IsOrderedAddMonoid ω]
     (inputRelation : Set (StmtIn × WitIn)) (D : Decoder)
-    {E : SRExtractor ambient StmtIn protocol WitIn (fun _ path => WitOut ⟨path, ()⟩)}
+    {E : SRExtractor ambient StmtIn protocol WitIn DecodedWit}
     {error : ℕ → ℝ≥0∞}
-    {program : SRExtractor.Program ambient StmtIn protocol WitIn
-      (fun _ path => WitOut ⟨path, ()⟩) ω}
+    {program : SRExtractor.Program ambient StmtIn protocol WitIn DecodedWit ω}
     {budget : ℕ → StmtIn → ω}
     (h : V.srKnowledgeSoundnessWithResources world counts inputRelation outputRelation
-      (FiatShamir.srClaim D) (FiatShamir.srWitness D) (FiatShamir.srReadOut D) E error program
+      (FiatShamir.srClaim D) (FiatShamir.srWitness D) E error program
       budget)
     (hmono : ∀ stmt, Monotone fun n => budget n stmt) (hzero : ∀ stmt, 0 ≤ budget 0 stmt)
     {readCost : ω} (hread : 0 ≤ readCost) {k : ℕ}
@@ -397,21 +394,20 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSound
         V.validAcceptance world.impl stmt tr (Set.ofPred fun t => relOut stmt tr t wit)))
     (bounded : M.LocallyBounded (challengeQueryImpl plainRoles protocol) ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
-    (decode : ∀ stmt (tr : Transcript protocol), WitOut ⟨tr.path, ()⟩ → Option (W stmt tr))
+    (decode : ∀ stmt (tr : Transcript protocol), DecodedWit → Option (W stmt tr))
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))
     (hdecode : ∀ stmt tr, (decodeProgram stmt tr).budget ≤ decodeBound stmt)
     (hmoves : ∀ tr : Transcript protocol, (completeSpine plainRoles tr).length ≤ moves)
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k)
     (readCost : Kind → ℕ) :
     NARG.Verifier.knowledgeSoundnessWithResources V.fiatShamir (world.prod (.cached _)) counts
       inputRelation outputRelation D
-      ((M.srExtractor (ambient := ambient) (WitOut := fun _ path => WitOut ⟨path, ()⟩)
-        decode).toNARG)
+      (M.srExtractor (ambient := ambient) decode).toNARG
       (fun Q => (Q + k : ℕ) * e)
       (FiatShamir.extractorProgram readCost (M.srProgram decodeProgram))
       (fun _ stmt => k • readCost +
@@ -419,7 +415,7 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithResources_of_rbrKnowledgeSound
   V.fiatShamir_knowledgeSoundnessWithResources_of_sr world counts inputRelation D
     (Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform
       (statement := FiatShamir.srClaim D) (witness := FiatShamir.srWitness D)
-      (WitOut := fun _ path => WitOut ⟨path, ()⟩) M bounded budget decode decodeProgram hdecode
+      M bounded budget decode decodeProgram hdecode
       hmoves hrel hcounts hε hcount)
     (fun _ => monotone_const) (fun _ _ => Nat.zero_le _) (fun _ => Nat.zero_le _) hcount
 

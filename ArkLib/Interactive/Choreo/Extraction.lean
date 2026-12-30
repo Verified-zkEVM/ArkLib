@@ -74,7 +74,7 @@ namespace Choreo
 variable {p : OracleProtocolSpec} [HasUniformChallenges p]
   {StmtIn StmtOut : Type} {In Out : OracleBundle}
   {WitIn DecodedWit : Type} {W : (StmtIn × In.Data) → OracleTranscript p → Type}
-  {ProverOut WitOut : OracleTranscript p → Type}
+  {ProverOut : OracleTranscript p → Type}
   {inputRelation : Set ((StmtIn × In.Data) × WitIn)}
   {outputRelation : Set (OracleVerifier.Output StmtOut Out × DecodedWit)}
   {relOut : (stmt : StmtIn × In.Data) → (tr : OracleTranscript p) →
@@ -91,12 +91,12 @@ and that is related to the output, into an output witness of `relOut` at the ora
 theorem nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (OracleVerifier.Output StmtOut Out) DecodedWit)
+      (OracleVerifier.Output StmtOut Out) DecodedWit)
     (h : V.rbrKnowledgeSoundness (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut errorAt)
-    (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
+    (decode : ∀ stmt tr, DecodedWit → Option (W stmt tr))
     (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
       D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d)
+      ∃ d, decode stmt tr w = some d ∧ relOut stmt tr t d)
     (hε : ∀ c, errorAt c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) :
     V.nonAdaptiveKnowledgeSoundness (.ofStateless ⟨uniformDraw p⟩) inputRelation outputRelation D
       (k • e) :=
@@ -120,17 +120,17 @@ bound. -/
 theorem nonAdaptiveKnowledgeSoundnessWithResources_of_locallyBounded
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (OracleVerifier.Output StmtOut Out) DecodedWit)
+      (OracleVerifier.Output StmtOut Out) DecodedWit)
     (M : MeasuredKnowledgeStateFunction Kind oracleRoles p (StmtIn × In.Data) W (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
       (fun stmt tr wit => V.validAcceptance stmt tr (Set.ofPred fun t => relOut stmt tr t wit)))
     (bounded : M.LocallyBounded ⟨uniformDraw p⟩ errorAt)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
-    (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
+    (decode : ∀ stmt tr, DecodedWit → Option (W stmt tr))
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))
     (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
       D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d)
+      ∃ d, decode stmt tr w = some d ∧ relOut stmt tr t d)
     (hε : ∀ c, errorAt c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) :
     V.nonAdaptiveKnowledgeSoundnessWithResources (.ofStateless ⟨uniformDraw p⟩) inputRelation
       outputRelation D (M.oracleStraightLineExtractor decode) (k • e)

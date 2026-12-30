@@ -105,10 +105,9 @@ theorem Verifier.srSoundness_ignoreSalt_uniform [Nonempty world.State]
       ((Q + k : ℕ) * e) :=
   V.srSoundness_ofInserted_uniform h _ _ salt_uniform hcounts hε hcount
 
-variable {Out WitOut : StmtIn → Path (p.salt S) → Type}
+variable {Out : StmtIn → Path (p.salt S) → Type}
   {W : StmtIn → Transcript p → Type} {WitIn DecodedWit : Type}
   {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
-  {readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path}
   {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
   {statement : (obs : SROutcome ambient StmtIn (p.salt S) Out StmtOut) → Option StmtOut}
   {witness : ∀ stmt path, TranscriptAt plainRoles (p.salt S) path → StmtOut →
@@ -132,15 +131,15 @@ theorem Verifier.srKnowledgeSoundnessWithExtractor_ignoreSalt
       fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
     (bounded : F.LocallyBounded (challengeQueryImpl plainRoles p) ε)
     (decode : ∀ stmt (tr : Transcript (p.salt S)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.unsalt tr)))
+      DecodedWit → Option (W stmt (Transcript.unsalt tr)))
     (hrel : ∀ stmt tr t w,
       (V.ignoreSalt S).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.unsalt tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     (V.ignoreSalt S).srKnowledgeSoundnessWithExtractor (Out := Out) world counts inputRelation
-      outputRelation statement witness readWitness
+      outputRelation statement witness
       (F.srExtractorOfInserted (fun _ x => x) decode) Q
       (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c) :=
   V.srKnowledgeSoundnessWithExtractor_ofInserted F bounded _ _ salt_uniform decode hrel hcounts Q
@@ -160,15 +159,15 @@ theorem Verifier.srKnowledgeSoundness_ignoreSalt [Nonempty world.State]
     (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut ε)
     (decode : ∀ stmt (tr : Transcript (p.salt S)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.unsalt tr)))
+      DecodedWit → Option (W stmt (Transcript.unsalt tr)))
     (hrel : ∀ stmt tr t w,
       (V.ignoreSalt S).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.unsalt tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     (V.ignoreSalt S).srKnowledgeSoundness (Out := Out) world counts inputRelation
-      outputRelation statement witness readWitness Q
+      outputRelation statement witness Q
       (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c) := by
   obtain ⟨F, bounded⟩ := h
   exact ⟨_, V.srKnowledgeSoundnessWithExtractor_ignoreSalt F bounded decode hrel hcounts Q⟩
@@ -181,16 +180,16 @@ theorem Verifier.srKnowledgeSoundness_ignoreSalt_uniform [Nonempty world.State]
     (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut ε)
     (decode : ∀ stmt (tr : Transcript (p.salt S)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.unsalt tr)))
+      DecodedWit → Option (W stmt (Transcript.unsalt tr)))
     (hrel : ∀ stmt tr t w,
       (V.ignoreSalt S).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.unsalt tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
     (V.ignoreSalt S).srKnowledgeSoundness (Out := Out) world counts inputRelation
-      outputRelation statement witness readWitness Q ((Q + k : ℕ) * e) :=
+      outputRelation statement witness Q ((Q + k : ℕ) * e) :=
   V.srKnowledgeSoundness_ofInserted_uniform h _ _ salt_uniform decode hrel hcounts hε hcount
 
 end Interactive

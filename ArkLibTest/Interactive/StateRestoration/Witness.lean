@@ -56,7 +56,7 @@ example : judgement.witness (obs false true) false rfl = none := rfl
 private def prover (b : Bool) : SRProver emptySpec Unit s (fun _ _ => Bool) :=
   pure ⟨(), (), b⟩
 
-private def failExtract : SRExtractor emptySpec Unit s Unit (fun _ _ => Unit) :=
+private def failExtract : SRExtractor emptySpec Unit s Unit ((t : Bool) × OutputWitness t) :=
   .ofDeterministic fun _ _ _ => none
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
@@ -72,7 +72,7 @@ private abbrev input : Set (Unit × Unit) := ∅
 
 private def game (b : Bool) :=
   (world.prod (.cached _)).experiment
-    (srExtractionGame verifier decode (fun _ _ _ _ => ()) failExtract (prover b))
+    (srExtractionGame verifier decode failExtract (prover b))
 
 private theorem game_eq (b : Bool) : game b = pure ((), obs true b, none) := rfl
 
@@ -167,11 +167,11 @@ example : observed <$>
 example : (fun obs : Record => (obs.path.1, obs.verdict.map Sigma.fst)) <$>
     srGame branchVerifier (bounded true).val = pure (true, some true) := rfl
 
-example (E : SRExtractor emptySpec Unit protocolSpec Unit Payload)
+example (E : SRExtractor emptySpec Unit protocolSpec Unit Unit)
     (h : branchVerifier.srKnowledgeSoundnessWithExtractor world counts input branchOutput claim
-      branchDecode (fun _ _ _ w => w) E 0 0) :
+      branchDecode E 0 0) :
     branchVerifier.srKnowledgeSoundness world counts input branchOutput claim branchDecode
-      (fun _ _ _ w => w) 0 0 :=
+      0 0 :=
   ⟨E, h⟩
 
 end Branch
@@ -225,14 +225,14 @@ private def prover (payload : Bool) : SRProver emptySpec Unit protocolSpec Paylo
   pure ⟨(), ⟨(), ()⟩, payload⟩
 
 private def failExtract :
-    SRExtractor emptySpec Unit protocolSpec Unit (fun _ _ => Unit) :=
+    SRExtractor emptySpec Unit protocolSpec Unit Bool :=
   .ofDeterministic fun _ _ _ => none
 
 private abbrev Result := Unit × Record × Option Unit
 
 private def game (adv : SRProver emptySpec Unit protocolSpec Payload) : ProbComp Result :=
   (world.prod (.cached _)).experiment
-    (srExtractionGame accept decode (fun _ _ _ _ => ()) failExtract adv)
+    (srExtractionGame accept decode failExtract adv)
 
 private def bad (z : Result) : Prop :=
   judgement.valid output z.2.1 ∧ ∀ w ∈ z.2.2, (z.1, w) ∉ input
@@ -244,13 +244,13 @@ private theorem game_eq (payload : Bool) :
   change Fin 2 at answer
   fin_cases answer <;> rfl
 
-private def returnBit : SRExtractor emptySpec Unit protocolSpec Bool Payload where
+private def returnBit : SRExtractor emptySpec Unit protocolSpec Bool Bool where
   extract _ _ _ bit _ _ := OptionT.mk (pure (some bit))
 
 /-- With payload `false`, extraction returns the challenge from the same completion. -/
 example :
     (world.prod (.cached _)).experiment
-        (srExtractionGame accept decode (fun _ _ _ bit => bit) returnBit (prover false)) =
+        (srExtractionGame accept decode returnBit (prover false)) =
       (fun b => ((), obs false b, some b)) <$> ($ᵗ Bool : ProbComp Bool) := by
   apply congrArg (OracleComp.queryBind (spec := unifSpec) (α := Unit × Record × Option Bool) 1)
   funext answer
@@ -270,7 +270,7 @@ private theorem bad_probability (payload : Bool) :
 /-- At budget zero, one half is the sharp SR knowledge error for the failing extractor. -/
 example (ε : ℝ≥0∞) :
     accept.srKnowledgeSoundnessWithExtractor world counts input output
-      (SROutcome.verdict : Record → _) decode (fun _ _ _ _ => ()) failExtract 0 ε ↔ 1 / 2 ≤ ε := by
+      (SROutcome.verdict : Record → _) decode failExtract 0 ε ↔ 1 / 2 ≤ ε := by
   let : MeasurableSpace Result := ⊤
   have hbad : MeasurableSet {z : Result | bad z} := MeasurableSpace.measurableSet_top
   have hmeasure (adv : SRProver emptySpec Unit protocolSpec Payload) :
@@ -282,7 +282,7 @@ example (ε : ℝ≥0∞) :
     change 𝒟[game (prover false)] {z | bad z} ≤ ε at hb
     rwa [hmeasure, bad_probability] at hb
   · intro hε adv
-    refine ⟨accept.srExtractionInterface_marginal world counts 0 decode (fun _ _ _ _ => ())
+    refine ⟨accept.srExtractionInterface_marginal world counts 0 decode
       failExtract adv, le_rfl, ?_⟩
     change 𝒟[game adv.val] {z | bad z} ≤ ε
     rw [hmeasure]
@@ -329,7 +329,7 @@ private theorem rbr :
 
 /-- On the rejecting view, the completed-view extractor returns no witness. -/
 example :
-    ((rbr.choose.srExtractor (ambient := emptySpec) (WitOut := fun _ _ => Unit) decodeRBR).extract
+    ((rbr.choose.srExtractor (ambient := emptySpec) (DecodedWit := Unit) decodeRBR).extract
       () _ (⟨⟨false, ()⟩, rfl⟩) () [] []).run = pure none := rfl
 
 /-- The verifier that accepts only challenge `true` has zero SR knowledge error at every budget
@@ -337,12 +337,12 @@ with a decoder that succeeds at challenge `true`. -/
 example (Q : ℕ) :
     acceptTrue.srKnowledgeSoundness (Out := fun _ _ => Unit) world counts unitRelation
       unitRelation SROutcome.verdict (fun _ _ _ _ w => some w)
-      (fun _ _ _ w => w) Q 0 := by
+      Q 0 := by
   simpa using Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
     (world := world) (counts := counts) (inputRelation := unitRelation)
     (outputRelation := unitRelation) (Out := fun _ _ => Unit)
-    (WitOut := fun _ _ => Unit) (Q := Q) (statement := SROutcome.verdict)
-    (witness := fun _ _ _ _ w => some w) (readWitness := fun _ _ _ w => w) rbr decodeRBR
+    (DecodedWit := Unit) (Q := Q) (statement := SROutcome.verdict)
+    (witness := fun _ _ _ _ w => some w) rbr decodeRBR
     (by
       intro stmt tr t w h _
       obtain ⟨st, verdict, final, hrun, rfl⟩ :=

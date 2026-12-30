@@ -208,7 +208,7 @@ result of the extractor. The extractors of PLONK draw no coins, and the empty li
 coin they might draw. -/
 def extractOnVerdict {W α : Type}
     (E : Extractor.OracleStraightLine (plonkProtocolSpec ix) ((Fin 1 → F) × OracleBundle.empty.Data)
-      W (fun _ => Unit))
+      W Unit)
     (tr : OracleTranscript (plonkProtocolSpec ix)) (verdict : Option α) : Option W :=
   match verdict with
   | none => none
@@ -395,7 +395,7 @@ run_cmd do
       ``Plonk.plonk_completeOutside, ``Plonk.plonkBadEvents_bounded,
       ``Plonk.sum_plonkCompletenessError_le, ``Plonk.plonk_completeness,
       ``Plonk.nonAdaptiveKnowledgeSoundnessWithExtractor_of_extractAlong,
-      ``Plonk.plonkDecoder_judgement_valid_iff,
+      ``Interactive.Extractor.OutputDecoder.unit_judgement_valid_univ_iff,
       ``Plonk.plonk_nonAdaptiveKnowledgeSoundnessWithExtractor,
       ``Plonk.plonk_nonAdaptiveKnowledgeSoundness,
       ``Plonk.exists_wireRelation_iff, ``Plonk.oracleVerifier_plonkCircuit,

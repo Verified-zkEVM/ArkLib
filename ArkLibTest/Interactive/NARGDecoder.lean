@@ -19,10 +19,9 @@ private abbrev output : Set (Unit × Unit) := Set.univ
 
 private def decoder (stmt : Bool) :
     Extractor.OutputDecoder (roles := plainRoles) (protocol := protocolSpec)
-      (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) Unit Unit where
+      (ProverOut := fun _ => Unit) Unit Unit where
   claim _ _ := some ()
   witness _ _ _ := if stmt then some () else none
-  convert _ _ := id
 
 private def verifier : NARG.Verifier emptySpec Bool Unit Unit where
   verify _ _ := pure ()
@@ -48,7 +47,7 @@ private theorem valid_iff (stmt : Bool) :
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
-private def failExtract : Extractor.StraightLine emptySpec protocolSpec Bool Unit (fun _ => Unit) :=
+private def failExtract : Extractor.StraightLine emptySpec protocolSpec Bool Unit Unit :=
   fun _ _ _ _ _ => failure
 
 /-- The zero-query prover on the true input forces an extraction failure of probability one. -/
@@ -59,7 +58,7 @@ example : ¬ NARG.Verifier.knowledgeSoundnessWithExtractor verifier world (fun _
   let _ : MeasurableSpace
     (Bool × Outcome plainRoles protocolSpec (fun _ => Unit) Unit × Option Unit) := ⊤
   let game := (world.prod (.fresh _)).experiment
-    (verifier.adaptiveExtractionGame (fun x => (decoder x).reader) failExtract (adversary true))
+    (verifier.adaptiveExtractionGame (fun x => (decoder x).witness) failExtract (adversary true))
   change 𝒟[game] {z | (decoder z.1).judgement.valid output z.2.1 ∧
     ∀ w ∈ z.2.2, (z.1, w) ∉ input} ≤ 0 at bound
   have hgame : game = pure (true, observed, none) := rfl
@@ -67,14 +66,14 @@ example : ¬ NARG.Verifier.knowledgeSoundnessWithExtractor verifier world (fun _
   · exact one_ne_zero (le_antisymm bound zero_le)
   · exact ⟨(valid_iff true).2 rfl, by simp⟩
 
-private def extract : Extractor.StraightLine emptySpec protocolSpec Bool Unit (fun _ => Unit) :=
+private def extract : Extractor.StraightLine emptySpec protocolSpec Bool Unit Unit :=
   fun _ _ _ _ _ => pure ()
 
 /-- Both statements give the same proof, payload and accepting verdict. The extraction game
 returns a witness exactly when the chooser supplies the true statement. -/
 example (stmt : Bool) :
     (world.prod (.fresh _)).experiment
-      (verifier.adaptiveExtractionGame (fun x => (decoder x).reader) extract (adversary stmt)) =
+      (verifier.adaptiveExtractionGame (fun x => (decoder x).witness) extract (adversary stmt)) =
       pure (stmt, observed, if stmt then some () else none) := by
   cases stmt <;> rfl
 
@@ -83,7 +82,7 @@ private abbrev RunOutcome := Outcome plainRoles protocolSpec (fun _ => Unit) Uni
 private theorem observation_adaptiveExtractionGame
     (adv : AdaptiveProver emptySpec Bool protocolSpec (fun _ => Unit)) :
     ExtractionInterface.observation <$>
-      verifier.adaptiveExtractionGame (fun stmt => (decoder stmt).reader) extract adv =
+      verifier.adaptiveExtractionGame (fun stmt => (decoder stmt).witness) extract adv =
       verifier.adaptiveRun adv := by
   unfold Verifier.adaptiveExtractionGame Verifier.adaptiveRun
   rw [_root_.map_bind]
@@ -106,7 +105,7 @@ example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWithExtractor verifier 
   let _ : MeasurableSpace (Bool × RunOutcome) := ⊤
   let _ : MeasurableSpace (Bool × RunOutcome × Option Unit) := ⊤
   let oracle := world.prod (.fresh (challengeSpec plainRoles protocolSpec))
-  let program := verifier.adaptiveExtractionGame (fun stmt => (decoder stmt).reader) extract adv
+  let program := verifier.adaptiveExtractionGame (fun stmt => (decoder stmt).witness) extract adv
   change @MeasureTheory.Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
         𝒟[oracle.experiment program] =
       𝒟[oracle.experiment (verifier.adaptiveRun adv)] ∧
@@ -127,7 +126,7 @@ example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWithExtractor verifier 
     rintro ⟨⟨t, ht, wit, hwit, _⟩, hfail⟩
     cases stmt
     · contradiction
-    · have h := mem_support_extractionGame verifier (decoder true).reader
+    · have h := mem_support_extractionGame verifier (decoder true).witness
           (fun x tr out proveLog verifyLog => extract x tr out (log ++ proveLog) verifyLog)
           true (adv.prover true state) (h := hresult)
       obtain ⟨_, _, hw⟩ := h

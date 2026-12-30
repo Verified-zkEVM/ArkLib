@@ -131,7 +131,7 @@ namespace KnowledgeStateFunction
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {p : ProtocolSpec}
   {S Ch : ChallengeNode plainRoles p → Type} {W : StmtIn → Transcript p → Type} {WitIn : Type}
   {relIn : StmtIn → WitIn → Prop} {validOutput : ∀ stmt tr, W stmt tr → Prop}
-  {WitOut : StmtIn → Path (p.insertMessages S Ch) → Type}
+  {DecodedWit : Type}
 
 /-- **Extraction after inserting prover messages.** Decode the output witness `out` of a run of
 `p.insertMessages S Ch` on the completed transcript `tr`, then run `F` backwards along the
@@ -142,8 +142,8 @@ def extractOfInserted
     (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn) relIn validOutput)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.original π tr)))
-    (stmt : StmtIn) (tr : Transcript (p.insertMessages S Ch)) (out : WitOut stmt tr.path) :
+      DecodedWit → Option (W stmt (Transcript.original π tr)))
+    (stmt : StmtIn) (tr : Transcript (p.insertMessages S Ch)) (out : DecodedWit) :
     Option WitIn :=
   (decode stmt tr out).bind (F.extractAlong stmt (Transcript.original π tr))
 
@@ -156,10 +156,10 @@ def srExtractorOfInserted
     (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn) relIn validOutput)
     (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.original π tr))) :
-    SRExtractor ambient StmtIn (p.insertMessages S Ch) WitIn WitOut where
-  extract stmt _ view out _ _ := OptionT.mk (pure (F.extractOfInserted π decode stmt view.val
-    (cast (congrArg (WitOut stmt) view.property.symm) out)))
+      DecodedWit → Option (W stmt (Transcript.original π tr))) :
+    SRExtractor ambient StmtIn (p.insertMessages S Ch) WitIn DecodedWit where
+  extract stmt _ view out _ _ :=
+    OptionT.mk (pure (F.extractOfInserted π decode stmt view.val out))
 
 /-- The state-restoration extractor of `F.insertMessages hF π gate H` is
 `F.srExtractorOfInserted π decode`. -/
@@ -172,7 +172,7 @@ theorem srExtractor_insertMessages
     (hF : F.LocallyBounded draw ε) (π : ∀ c, Ch c → challengeSpec plainRoles p c)
     (gate : ∀ c, Ch c → Prop) (H : ProtocolSpec.InsertBound π gate draw ε draw' ε')
     (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.original π tr))) :
+      DecodedWit → Option (W stmt (Transcript.original π tr))) :
     (F.insertMessages hF π gate H).srExtractor (ambient := ambient) decode =
       F.srExtractorOfInserted π decode := by
   have h (stmt : StmtIn) : (F.insertMessages hF π gate H).extractAlong stmt =
@@ -195,7 +195,7 @@ theorem srExtractor_ofInserted {σ StmtOut : Type} {V : Verifier ambient p StmtI
     (check : ∀ c, Ch c → Bool)
     (H : ProtocolSpec.InsertBound π (fun c x => check c x = true) draw ε draw' ε')
     (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.original π tr))) :
+      DecodedWit → Option (W stmt (Transcript.original π tr))) :
     (F.ofInserted hF π check H).srExtractor (ambient := ambient) decode =
       F.srExtractorOfInserted π decode := by
   have h (stmt : StmtIn) : (F.ofInserted hF π check H).extractAlong stmt =
@@ -261,10 +261,9 @@ theorem Verifier.srSoundness_ofInserted_uniform [Nonempty world.State]
     (V.srSoundness_ofInserted h π check hπ hcounts) le_rfl
     (srError_le_uniform (Q := Q) hε hcount)
 
-variable {Out WitOut : StmtIn → Path (p.insertMessages S Ch) → Type}
+variable {Out : StmtIn → Path (p.insertMessages S Ch) → Type}
   {W : StmtIn → Transcript p → Type} {WitIn DecodedWit : Type}
   {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
-  {readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path}
   {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
   {statement : (obs : SROutcome ambient StmtIn (p.insertMessages S Ch) Out StmtOut) →
     Option StmtOut}
@@ -295,15 +294,15 @@ theorem Verifier.srKnowledgeSoundnessWithExtractor_ofInserted
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
         Pr{let x ← $ᵗ (Ch c)}[check c x = true ∧ E (π c x)] ≤ ε' c)
     (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.original π tr)))
+      DecodedWit → Option (W stmt (Transcript.original π tr)))
     (hrel : ∀ stmt tr t w,
       (V.ofInserted π check).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.original π tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     (V.ofInserted π check).srKnowledgeSoundnessWithExtractor (Out := Out) world counts inputRelation
-      outputRelation statement witness readWitness (F.srExtractorOfInserted π decode) Q
+      outputRelation statement witness (F.srExtractorOfInserted π decode) Q
       (Q * (⨆ c, ε' c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε' c) := by
   rw [← F.srExtractor_ofInserted bounded π check (ProtocolSpec.InsertBound.of_uniform hπ)]
   exact (V.ofInserted π check).srKnowledgeSoundnessWithExtractor_mono world counts
@@ -332,15 +331,15 @@ theorem Verifier.srKnowledgeSoundness_ofInserted [Nonempty world.State]
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
         Pr{let x ← $ᵗ (Ch c)}[check c x = true ∧ E (π c x)] ≤ ε' c)
     (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.original π tr)))
+      DecodedWit → Option (W stmt (Transcript.original π tr)))
     (hrel : ∀ stmt tr t w,
       (V.ofInserted π check).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.original π tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     (V.ofInserted π check).srKnowledgeSoundness (Out := Out) world counts inputRelation
-      outputRelation statement witness readWitness Q
+      outputRelation statement witness Q
       (Q * (⨆ c, ε' c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε' c) := by
   obtain ⟨F, bounded⟩ := h
   exact ⟨_,
@@ -358,16 +357,16 @@ theorem Verifier.srKnowledgeSoundness_ofInserted_uniform [Nonempty world.State]
       Pr{let y ← $ᵗ (challengeSpec plainRoles p c)}[E y] ≤ ε c →
         Pr{let x ← $ᵗ (Ch c)}[check c x = true ∧ E (π c x)] ≤ ε' c)
     (decode : ∀ stmt (tr : Transcript (p.insertMessages S Ch)),
-      WitOut stmt tr.path → Option (W stmt (Transcript.original π tr)))
+      DecodedWit → Option (W stmt (Transcript.original π tr)))
     (hrel : ∀ stmt tr t w,
       (V.ofInserted π check).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.original π tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε' c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
     (V.ofInserted π check).srKnowledgeSoundness (Out := Out) world counts inputRelation
-      outputRelation statement witness readWitness Q ((Q + k : ℕ) * e) :=
+      outputRelation statement witness Q ((Q + k : ℕ) * e) :=
   (V.ofInserted π check).srKnowledgeSoundness_mono world counts
     (V.srKnowledgeSoundness_ofInserted h π check hπ decode hrel hcounts) le_rfl
     (srError_le_uniform (Q := Q) hε hcount)

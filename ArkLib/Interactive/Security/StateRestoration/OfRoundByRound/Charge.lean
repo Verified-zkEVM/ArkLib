@@ -272,7 +272,7 @@ variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} 
   {V : Verifier ambient protocol StmtIn StmtOut} {world : StatefulOracle unifSpec ambient}
   {inputLanguage : Set StmtIn}
   {outputLanguage : Set StmtOut}
-  {Out WitOut : StmtIn → Path protocol → Type}
+  {Out : StmtIn → Path protocol → Type}
   {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {Q k : ℕ} {e : ℝ≥0∞}
   [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
   [∀ q, SampleableType (challengeSpec plainRoles protocol q)]

@@ -48,7 +48,7 @@ No result here proves that specialization.
   extractors differ. The book fixes one time-bounded extractor for all salt sizes, instance
   bounds, query budgets and deterministic provers. `Verifier.srKnowledgeSoundness` allows a
   different extractor at each budget, places no time bound on it, and gives it the completed
-  view, the converted output witness and both query logs.
+  view, the decoded output witness and both query logs.
 * `OfRoundByRound` proves that round-by-round soundness implies state-restoration soundness, and
   the same for knowledge soundness, with the round-by-round argument of [CCHLRRW19]. The
   round-by-round premise uses the game's world implementation and the uniform challenge sampler.
@@ -81,9 +81,9 @@ asks: for every statement, transcript, output `t` that the verifier accepts from
 and external witness `w` with `(t, w)` in the output relation, `decode` succeeds on `w` and gives
 a witness that satisfies the terminal relation `relOut` with `t`. The premise covers every such
 `w`, not only the witnesses that the payload reader returns. The theorem's extractor applies
-`decode` to the decoded witness and extracts backwards along the completed transcript. Extraction preserves
-the joint distribution of the input and the outcome. It fails when the extractor returns `none`
-or returns a witness whose pair with the input is not in the input relation.
+`decode` to the decoded witness and extracts backwards along the completed transcript.
+Extraction preserves the joint distribution of the input and the outcome. It fails when the
+extractor returns `none` or a witness whose pair with the input is not in the input relation.
 
 ## Reading order
 

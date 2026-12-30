@@ -113,12 +113,12 @@ def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
     {roles : PFunctor.Lens P rolePoly} {protocol : FreeM P PUnit}
     {ProverOut : Generic.Transcript roles protocol → Type} {StmtOut WitOut : Type}
     (readStatement : ∀ tr, ProverOut tr → Option StmtOut)
-    (readWitness : ∀ obs : Outcome roles protocol ProverOut StmtOut, ∀ t,
+    (witness : ∀ obs : Outcome roles protocol ProverOut StmtOut, ∀ t,
       obs.2.2 = some t → Option WitOut) :
     OutputJudgement (Outcome roles protocol ProverOut StmtOut) StmtOut WitOut where
   verdict obs := obs.2.2
   proverStatement obs := readStatement obs.1 obs.2.1
-  witness := readWitness
+  witness := witness
 
 /-- The verifier accepts with an output statement `stmt`, and `stmt` with the outcome's output
 witness is in the relation `R`. `AdversaryModel.knowledgeSoundness` bounds the probability that

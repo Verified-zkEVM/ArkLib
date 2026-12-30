@@ -939,12 +939,12 @@ On transcript `tr`, each execution costs at most
 `whirExtractCostBound (acfy24WhirSpec P) tr` in the WHIR arithmetic cost model. -/
 theorem acfy24_nonAdaptiveKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACFY24Params F k c n)
     (cs : ACFY24Cert P) (h : cs.Secure)
-    {ProverOut WitOut : OracleTranscript (whirSpec (acfy24WhirSpec P)) → Type}
+    {ProverOut : OracleTranscript (whirSpec (acfy24WhirSpec P)) → Type}
     {DecodedWit : Type}
     (outputRelation : Set (ExtractOutput (acfy24WhirSpec P) × DecodedWit))
     (houtRel : ∀ z ∈ outputRelation, whirOutRel (acfy24WhirSpec P).close.terminalMode z.1 ())
     (dec : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut) (ExtractOutput (acfy24WhirSpec P)) DecodedWit) :
+      (ExtractOutput (acfy24WhirSpec P)) DecodedWit) :
     (oracleVerifier (acfy24Whir P)).nonAdaptiveKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (whirSpec (acfy24WhirSpec P))⟩)
       {z | whirInRel (foldedCode P.domain c) k cs.thr z.1 z.2} outputRelation dec
@@ -992,14 +992,11 @@ theorem acfy24_srKnowledgeSoundnessWithResources {k c n : ℕ} (P : ACFY24Params
       Option (ExtractOutput (acfy24WhirSpec P))}
     {witness : ∀ stmt path, TranscriptAt plainRoles (whirSpec (acfy24WhirSpec P)).toPlain path →
       ExtractOutput (acfy24WhirSpec P) → Payload stmt path → Option DecodedWit}
-    {WitOut : ExtractInput F ⟨Fin (2 ^ n)⟩ k c → FreeM.Path (whirSpec (acfy24WhirSpec P)).toPlain →
-      Type}
-    {readWitness : ∀ stmt path, ExtractOutput (acfy24WhirSpec P) → DecodedWit → WitOut stmt path}
     (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     (oracleVerifier (acfy24Whir P)).toPlain.srKnowledgeSoundnessWithResources
       (Out := Payload) world counts {z | whirInRel (foldedCode P.domain c) k cs.thr z.1 z.2}
-      outputRelation statement witness readWitness
+      outputRelation statement witness
       (whirSRExtractor (acfy24WhirSpec P) (acfy24WhirBounds P cs)
         (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal)
       (whirSRError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs))
@@ -1021,13 +1018,13 @@ theorem acfy24_fiatShamir_knowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k
     {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F ⟨Fin (2 ^ n)⟩ k c ×
       ChallengeNode plainRoles (whirSpec (acfy24WhirSpec P)).toPlain)) → Prop}
     [DecidablePred counts]
-    {ProverOut WitOut :
+    {ProverOut :
       Transcript (ProtocolSpec.narg (FreeM.Path (whirSpec (acfy24WhirSpec P)).toPlain)) → Type}
     (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
     (dec : ExtractInput F ⟨Fin (2 ^ n)⟩ k c →
       Extractor.OutputDecoder
         (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec (acfy24WhirSpec P)).toPlain))
-        (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+        (roles := plainRoles) (ProverOut := ProverOut)
         (ExtractOutput (acfy24WhirSpec P)) DecodedWit)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     NARG.Verifier.knowledgeSoundness (oracleVerifier (acfy24Whir P)).toPlain.fiatShamir
@@ -1051,13 +1048,13 @@ theorem acfy24_fiatShamir_knowledgeSoundnessWithResources
     {counts : ℕ ⊕ (PEmpty.{1} ⊕ (ExtractInput F ⟨Fin (2 ^ n)⟩ k c ×
       ChallengeNode plainRoles (whirSpec (acfy24WhirSpec P)).toPlain)) → Prop}
     [DecidablePred counts]
-    {ProverOut WitOut :
+    {ProverOut :
       Transcript (ProtocolSpec.narg (FreeM.Path (whirSpec (acfy24WhirSpec P)).toPlain)) → Type}
     (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
     (dec : ExtractInput F ⟨Fin (2 ^ n)⟩ k c →
       Extractor.OutputDecoder
         (protocol := ProtocolSpec.narg (FreeM.Path (whirSpec (acfy24WhirSpec P)).toPlain))
-        (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+        (roles := plainRoles) (ProverOut := ProverOut)
         (ExtractOutput (acfy24WhirSpec P)) DecodedWit)
     (hcounts : ∀ key, counts (.inr (.inr key))) (readCost : ArithmeticCost) :
     NARG.Verifier.knowledgeSoundnessWithResources (oracleVerifier (acfy24Whir P)).toPlain.fiatShamir

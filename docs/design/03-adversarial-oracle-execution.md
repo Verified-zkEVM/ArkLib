@@ -325,9 +325,9 @@ queries inside the game.
   over paths of the sum of `ε` along the path.
 - The knowledge theorems also take the decoder compatibility premise `hrel`. Take any statement
   and transcript, any output `t` that the verifier accepts from some world state, and any
-  external witness `w` with `(t, w)` in the output relation. Then `decode` must succeed on the
-  converted witness `readWitness … t w` and return a terminal witness that satisfies `relOut`
-  with `t`. The premise covers every such `w`, not only the witnesses that the payload reader
+  external witness `w` with `(t, w)` in the output relation. Then `decode` must succeed on `w`
+  and return a terminal witness that satisfies `relOut` with `t`.
+  The premise covers every such `w`, not only the witnesses that the payload reader
   returns. Round-by-round knowledge soundness and the query bound alone do not suffice, because
   the output relation is independent of the terminal relation of the knowledge state function.
 - The `_uniform` versions: if every `ε c ≤ e` and every path has at most `k` challenge nodes, the
@@ -340,8 +340,9 @@ The interaction-layer Fiat–Shamir transform has its bridge:
 derive its soundness and knowledge soundness from these theorems. The knowledge theorem states
 that one extractor works at every budget with the uniform bound. It builds that extractor inside
 its proof, as `E.toNARG` for the completed-view extractor `E`, and concludes an existential. It
-takes the same decoder premise, with `FiatShamir.srReadOut` as the conversion. The legacy
-Fiat–Shamir transform, with one salt string, is treated separately in the legacy layer.
+takes the same compatibility premise. The terminal decoder acts directly on the witness that
+`FiatShamir.srWitness` reads from the compiled proof's payload. The legacy layer treats the
+Fiat–Shamir transform with one salt string separately.
 Still open: rewinding knowledge soundness
 ([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)) and the bridge to BCS, which are
 tracked in the [roadmap](05-roadmap.md#rewinding-and-compiled-protocol-security).

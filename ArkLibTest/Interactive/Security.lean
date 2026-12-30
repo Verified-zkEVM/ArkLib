@@ -226,7 +226,7 @@ def loggedVerifier : Verifier service zero Unit Nat where
     let n ← liftM (service.query 6)
     pure n
 
-def loggedExtractor : Extractor.StraightLine service zero Unit Nat (fun _ => Nat) :=
+def loggedExtractor : Extractor.StraightLine service zero Unit Nat Nat :=
   fun _ _ out proverLog verifierLog => do
     let n ← liftM (service.query 9)
     pure (out + proverLog.length + verifierLog.length + n)
@@ -275,7 +275,7 @@ def oracleProver : OracleProverStrategy unifSpec tree (fun _ => Nat) :=
   pure ⟨fun n => n + 5, pure 7⟩
 
 def oracleExtractor : Extractor.OracleStraightLine tree
-    (Unit × emptyFamily.Data) Nat (fun _ => Nat) :=
+    (Unit × emptyFamily.Data) Nat Nat :=
   fun _ _ out => pure out
 
 def oracleHandler :
@@ -786,9 +786,8 @@ theorem payloadKnowledge_extract (n : Nat) (w : Fin (n + 1)) :
 
 /-! ### A transcript-dependent output witness in straight-line extraction
 
-The prover sends `n` and outputs an index `w : Fin (n + 1)`. The game reads that output with the
-identity `readWitness` into the carrier `BoundedIndex`, and the extractor receives it at its own
-transcript.
+The prover sends `n` and outputs an index `w : Fin (n + 1)`. The reader pairs the payload with
+the index so the extractor receives both in a fixed type.
 -/
 
 /-- Sends `n` and outputs the index `w`, whose type depends on the message. -/
@@ -796,10 +795,10 @@ def payloadProver (n : Nat) (w : Fin (n + 1)) :
     ProverStrategy (unifSpec + counter) payloadMsg BoundedIndex :=
   pure ⟨sendPayload n, pure w⟩
 
-/-- Returns the value of the transcript-indexed output witness. -/
+/-- The extractor returns the value of the index paired with the payload. -/
 def payloadExtractor :
-    Extractor.StraightLine counter payloadMsg Nat Nat BoundedIndex :=
-  fun _ _ w _ _ => pure w.val
+    Extractor.StraightLine counter payloadMsg Nat Nat ((n : Nat) × Fin (n + 1)) :=
+  fun _ _ w _ _ => pure w.2.val
 
 /-- Answers every ambient query with zero; the payload protocol has no challenge. -/
 def payloadHandler : QueryImpl (unifSpec + (counter + challengeSpec plainRoles payloadMsg)) Id where
@@ -809,17 +808,19 @@ def payloadHandler : QueryImpl (unifSpec + (counter + challengeSpec plainRoles p
   | .inr (.inr ⟨.inl _, h⟩) => nomatch h
   | .inr (.inr ⟨.inr ⟨_, i⟩, _⟩) => i.elim
 
-/-- On the accepting run with payload `7`, the extractor receives every prover output
-`w : Fin 8` itself and returns its value. -/
+/-- On the accepting run with payload `7`, the extractor receives the payload paired with
+each prover output `w : Fin 8` and returns its value. -/
 theorem payload_extractionGame (w : Fin 8) :
-    simulateQ payloadHandler (extractionGame payloadVerifier (fun obs _ _ => some obs.2.1)
+    simulateQ payloadHandler (extractionGame payloadVerifier
+      (fun obs _ _ => some ⟨payloadOf obs.1, obs.2.1⟩)
       payloadExtractor 7 (payloadProver 7 w)) = ((⟨⟨sendPayload 7, ⟨⟩⟩, w, some 7⟩, some w.val) :
         Outcome plainRoles payloadMsg BoundedIndex Nat × Option Nat) :=
   rfl
 
 run_cmd do
   let (obs, extracted) := simulateQ payloadHandler
-    (extractionGame payloadVerifier (fun obs _ _ => some obs.2.1)
+    (extractionGame payloadVerifier
+      (fun obs _ _ => some ⟨payloadOf obs.1, obs.2.1⟩)
       payloadExtractor 7 (payloadProver 7 5))
   unless obs.2.2 == some 7 && extracted == some 5 do
     throwError "the accepting payload run lost the dependent output witness"
@@ -902,15 +903,14 @@ def coinInput : Set (Bool × (Bool × Nat)) := {x | (x.1 || x.2.1) = true}
 
 /-- The payload is the claimed output and its witness. The extractor reads the same number. -/
 def coinDecoder : Extractor.OutputDecoder (roles := plainRoles) (protocol := coin)
-    (ProverOut := fun _ => Nat) (WitOut := fun _ => Nat) Nat Nat where
+    (ProverOut := fun _ => Nat) Nat Nat where
   claim _ n := some n
   witness obs _ _ := some obs.2.1
-  convert _ _ n := n
 
 /-- The prover's numeric payload is the witness at any accepted statement. -/
 def coinReadWitness : Extractor.OutputReader (roles := plainRoles) (protocol := coin)
-    (ProverOut := fun _ => Nat) (WitOut := fun _ => Nat) (StmtOut := Nat) :=
-  coinDecoder.reader
+    (ProverOut := fun _ => Nat) (DecodedWit := Nat) (StmtOut := Nat) :=
+  coinDecoder.witness
 
 /-- Judge a coin outcome against `anyOutput`: the prover's output is its claimed statement,
 and serves as its witness. -/
@@ -920,12 +920,12 @@ def coinJudgement :
 
 /-- Reads the challenge from the transcript and the sizes of both participant logs. -/
 def coinLoggedExtractor :
-    Extractor.StraightLine counter coin Bool (Bool × Nat) (fun _ => Nat) :=
+    Extractor.StraightLine counter coin Bool (Bool × Nat) Nat :=
   fun _ tr _ proveLog verifyLog => pure (tr.1, proveLog.length + verifyLog.length)
 
 /-- Reads the challenge and the prover output from the transcript alone. -/
 def coinTranscriptExtractor :
-    Extractor.TranscriptOnly counter coin Bool (Bool × Nat) (fun _ => Nat) :=
+    Extractor.TranscriptOnly counter coin Bool (Bool × Nat) Nat :=
   fun _ tr out => pure (tr.1, out)
 
 theorem accepted_of_mem_support (stmt : Bool)
@@ -946,7 +946,7 @@ theorem accepted_of_mem_support (stmt : Bool)
 
 /-- An extractor that returns the transcript's challenge bit never misses a witness in the
 fixed-statement extraction game. -/
-theorem bad_eq_zero (E : Extractor.StraightLine counter coin Bool (Bool × Nat) (fun _ => Nat))
+theorem bad_eq_zero (E : Extractor.StraightLine counter coin Bool (Bool × Nat) Nat)
     (hE : ∀ stmt tr out proveLog verifyLog, ∀ w ∈ support (E stmt tr out proveLog verifyLog).run,
       ∃ n, w = some ((tr.1 : Bool), n))
     (stmt : Bool) (adv : ProverStrategy (unifSpec + counter) coin (fun _ => Nat)) :

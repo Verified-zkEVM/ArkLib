@@ -24,9 +24,9 @@ and runs the salted Fiat–Shamir extractor on the translated logs.
 
 ## Proofs and transcripts
 
-A DSFS proof `(salt, path)` is the salted Fiat–Shamir path `⟨salt, path⟩`. Prover outputs,
-witness types and output decoders transport along this identification (`proofTranscript`,
-`saltedTranscript`, `saltedFamily`).
+A DSFS proof `(salt, path)` is the salted Fiat–Shamir path `⟨salt, path⟩`. The maps
+`proofTranscript` and `saltedTranscript` identify the two transcripts. The decoder reads the
+prover's output through `saltedFamily` and passes the decoded witness to `E` unchanged.
 
 `d2sExtractor codec E` turns a straight-line extractor `E` for salted Fiat–Shamir into a
 straight-line extractor for DSFS. It makes no sponge queries.
@@ -131,11 +131,11 @@ and queries the recovered cache, drawing fresh uniform replies only at missing k
 A failed trace translation returns `none`. This extractor makes no public sponge query. -/
 def d2sExtractor (codec : Codec protocol U)
     {WitIn : Type}
-    {WitOut : Transcript (ProtocolSpec.narg (Proof U δ protocol)) → Type}
+    {DecodedWit : Type}
     (E : Extractor.StraightLine (ambient + keyedChallengeSpec StmtIn (saltedProtocol U δ protocol))
-      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn (saltedFamily WitOut)) :
+      (ProtocolSpec.narg (Path (saltedProtocol U δ protocol))) StmtIn WitIn DecodedWit) :
     Extractor.StraightLine (ambient + duplexSpongeOracle StmtIn U)
-      (ProtocolSpec.narg (Proof U δ protocol)) StmtIn WitIn WitOut :=
+      (ProtocolSpec.narg (Proof U δ protocol)) StmtIn WitIn DecodedWit :=
   fun stmt tr out proveLog verifyLog => OptionT.mk do
     let tagged := proveLog.map (false, ·) ++ verifyLog.map (true, ·)
     let unitSampler : QueryImpl (Unit →ₒ U) ProbComp := ⟨fun _ => $ᵗ U⟩

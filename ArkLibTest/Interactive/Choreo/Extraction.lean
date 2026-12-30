@@ -74,17 +74,16 @@ theorem commitKnowledge_bounded :
 /-- The output decoder of the first step: no claim, and the output witness `()` for every accepted
 output. -/
 def unitDecoder : Extractor.OutputDecoder (roles := oracleRoles) (protocol := commitProtocolSpec F)
-    (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
+    (ProverOut := fun _ => Unit)
     (OracleVerifier.Output F (Committed F)) Unit where
   claim _ _ := none
   witness _ _ _ := some ()
-  convert _ _ _ := ()
 
 /-- The straight-line extractor of `commitKnowledge`, which decodes every output witness to
 `()`. -/
 abbrev commitExtractor :
     Extractor.OracleStraightLine (commitProtocolSpec F) (F × OracleBundle.empty.Data) F
-      (fun _ => Unit) :=
+      Unit :=
   (commitKnowledge (F := F)).oracleStraightLineExtractor fun _ _ _ => some ()
 
 /-- The transcript in which the prover sends `w`. -/
@@ -144,7 +143,7 @@ claims in `committedLang`. -/
 theorem commitStep_nonAdaptiveKnowledgeSoundnessWithExtractor
     {ProverOut : OracleTranscript (commitProtocolSpec F) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := fun _ => Unit) (OracleVerifier.Output F (Committed F)) Unit) :
+      (OracleVerifier.Output F (Committed F)) Unit) :
     (oracleVerifier (commitStep (F := F))).nonAdaptiveKnowledgeSoundnessWithExtractor
       (.ofStateless ⟨uniformDraw (commitProtocolSpec F)⟩) {z | squareRel z.1 z.2}
       {z | z.1 ∈ committedLang} D commitExtractor 0 := by
@@ -226,7 +225,7 @@ def commitDecodeProgram (_ : F × OracleBundle.empty.Data)
 /-- The program that `commitExtractor` runs at a statement and transcript. -/
 abbrev commitProgram :
     Extractor.StraightLineProgram oracleRoles (commitProtocolSpec F) (F × OracleBundle.empty.Data) F
-      (fun _ => Unit) (Instr → ℕ) :=
+      Unit (Instr → ℕ) :=
   fun stmt tr => ((commitMeasured (F := F)).straightLineProgram commitDecodeProgram stmt tr).program
 
 /-- The budget of the measured Choreo theorem for the first step: the decoding budget, plus the
@@ -252,7 +251,7 @@ def failingDecodeProgram (_ : F × OracleBundle.empty.Data)
 /-- The program of `commitMeasured` with the failing decoder `failingDecodeProgram`. -/
 abbrev failingProgram :
     Extractor.StraightLineProgram oracleRoles (commitProtocolSpec F) (F × OracleBundle.empty.Data) F
-      (fun _ => Unit) (Instr → ℕ) :=
+      Unit (Instr → ℕ) :=
   fun stmt tr =>
     ((commitMeasured (F := F)).straightLineProgram failingDecodeProgram stmt tr).program
 
@@ -300,7 +299,7 @@ that program costs at most `commitBudget`. -/
 theorem commitStep_nonAdaptiveKnowledgeSoundnessWithResources
     {ProverOut : OracleTranscript (commitProtocolSpec F) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := fun _ => Unit) (OracleVerifier.Output F (Committed F)) Unit) :
+      (OracleVerifier.Output F (Committed F)) Unit) :
     (oracleVerifier (commitStep (F := F))).nonAdaptiveKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (commitProtocolSpec F)⟩) {z | squareRel z.1 z.2}
       {z | z.1 ∈ committedLang} D commitExtractor 0 commitProgram commitBudget := by
@@ -324,7 +323,7 @@ every challenge drawn uniformly, with error `0`, from `squareRel` to the claims 
 theorem toy_nonAdaptiveKnowledgeSoundness
     {ProverOut : OracleTranscript (toyProtocolSpec F) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := fun _ => Unit) (OracleVerifier.Output (F × F) (Committed F)) Unit) :
+      (OracleVerifier.Output (F × F) (Committed F)) Unit) :
     (oracleVerifier (toy (F := F))).nonAdaptiveKnowledgeSoundness
       (.ofStateless ⟨uniformDraw (toyProtocolSpec F)⟩) {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D
       0 :=
@@ -343,7 +342,7 @@ theorem toy_toPlain_nonAdaptiveKnowledgeSoundness
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     {ProverOut : Transcript (toyProtocolSpec F).toPlain → Type}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
-      (WitOut := fun _ => Unit) (OracleVerifier.Output (F × F) (Committed F)) Unit) :
+      (OracleVerifier.Output (F × F) (Committed F)) Unit) :
     (oracleVerifier (toy (F := F))).toPlain.nonAdaptiveKnowledgeSoundness
       (world.prod (.ofStateless (challengeQueryImpl plainRoles (toyProtocolSpec F).toPlain)))
       {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D 0 :=
@@ -381,7 +380,6 @@ language. -/
 theorem sumcheck_nonAdaptiveKnowledgeSoundness
     {ProverOut : OracleTranscript sumcheckTwo → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := fun _ => Unit)
       (OracleVerifier.Output (ZMod 17 × Unit) ((oracleSummand (ZMod 17) 1).Oracle 0)) Unit) :
     (oracleVerifier ((oracleSummand (ZMod 17) 1).sumcheck ![0, 1] 2)).nonAdaptiveKnowledgeSoundness
       (.ofStateless ⟨uniformDraw sumcheckTwo⟩)

@@ -377,9 +377,9 @@ private noncomputable instance : DecidableEq (ChallengeNode plainRoles schedule.
 /-- The DSFS output decoder: the accepted unit statement has the unit witness. -/
 private abbrev decoder (_ : UInt8) : Extractor.OutputDecoder (roles := plainRoles)
     (protocol := ProtocolSpec.narg (DuplexSponge.Proof UInt8 1 schedule.toProtocol))
-    (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
+    (ProverOut := fun _ => Unit)
     Unit Unit :=
-  ⟨fun _ _ => some (), fun _ _ _ => some (), fun _ _ _ => ()⟩
+  ⟨fun _ _ => some (), fun _ _ _ => some ()⟩
 
 section RoundByRoundKnowledge
 
@@ -466,14 +466,14 @@ end RoundByRoundKnowledge
 /-- The completed-view extractor of the knowledge state function. -/
 private noncomputable abbrev srExtractor (world : StatefulOracle unifSpec ambient) :=
   (knowledge world.impl).srExtractor (ambient := ambient)
-    (WitOut := fun _ path => saltedFamily (fun _ => Unit) ⟨path, ()⟩) fun _ _ _ => some ()
+    (DecodedWit := Unit) fun _ _ _ => some ()
 
 /-- The salted verifier is state-restoration knowledge sound with error `(Q + 1)/65536`. -/
 private theorem salted_srKnowledgeSoundness (world : StatefulOracle unifSpec ambient) (Q : ℕ) :
     saltedVerifier.srKnowledgeSoundnessWithExtractor world fsKeyedCounts input output
       (FiatShamir.srClaim fun x => saltedDecoder (decoder x))
       (FiatShamir.srWitness fun x => saltedDecoder (decoder x))
-      (FiatShamir.srReadOut fun x => saltedDecoder (decoder x)) (srExtractor world) Q
+      (srExtractor world) Q
       ((Q + 1 : ℕ) * (1 / 65536)) :=
   saltedVerifier.srKnowledgeSoundnessWithExtractor_mono world fsKeyedCounts
     (Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness
@@ -668,7 +668,7 @@ private theorem ambient_knowledge_bounded {σ : Type}
 
 private noncomputable abbrev ambientSrExtractor (world : StatefulOracle unifSpec AmbientOracle) :=
   (ambientKnowledge world.impl).srExtractor (ambient := AmbientOracle)
-    (WitOut := fun _ path => saltedFamily (fun _ => Unit) ⟨path, ()⟩) fun _ _ _ => some ()
+    (DecodedWit := Unit) fun _ _ _ => some ()
 
 private theorem ambient_srKnowledgeSoundness (world : StatefulOracle unifSpec AmbientOracle)
     (Q : ℕ) :
@@ -676,7 +676,6 @@ private theorem ambient_srKnowledgeSoundness (world : StatefulOracle unifSpec Am
       (fsKeyedCountsWith ambientCountsAll) (∅ : Set (UInt8 × Unit)) output
       (FiatShamir.srClaim fun x => saltedDecoder (decoder x))
       (FiatShamir.srWitness fun x => saltedDecoder (decoder x))
-      (FiatShamir.srReadOut fun x => saltedDecoder (decoder x))
       (ambientSrExtractor world) Q ((Q + 1 : ℕ) * (1 / 65536)) :=
   saltedAmbientVerifier.srKnowledgeSoundnessWithExtractor_mono world
     (fsKeyedCountsWith ambientCountsAll)

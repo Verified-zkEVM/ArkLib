@@ -173,16 +173,15 @@ witness `()` on every accepted run, and passes `()` to the extractor. With this 
 calls the extractor on every accepting run. -/
 def unitDecoder : Extractor.OutputDecoder (roles := oracleRoles)
     (protocol := spartanProtocolSpec F pp)
-    (ProverOut := ProverOut) (WitOut := fun _ => Unit)
+    (ProverOut := ProverOut)
     (OracleVerifier.Output Unit OracleBundle.empty) Unit where
   claim _ out := some out.1
   witness _ _ _ := some ()
-  convert _ _ _ := ()
 
 /-- Run the straight-line extractor of Spartan on the instance and the transcript of the run
 with the witness `w`. It draws no coins, and the handler `coins` is never asked. -/
 def straightLineExtract (w : R1CS.Witness F pp.toSizeR1CS) : Option (List F) :=
-  (simulateQ coins (spartanStraightLineExtractor F pp (WitOut := fun _ => Unit)
+  (simulateQ coins (spartanStraightLineExtractor F pp (DecodedWit := Unit)
     (x, encodeMatrices M) (run w).1 ()).run).map fun z => List.ofFn (z : Fin 2 → F)
 
 -- The straight-line extractor returns the table of the first message on both runs: `(3, 9)` on

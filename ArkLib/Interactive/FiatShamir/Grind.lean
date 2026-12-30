@@ -135,7 +135,7 @@ theorem Verifier.fiatShamir_soundness_withGrinding_of_le_bits [Nonempty world.St
   V.fiatShamir_soundness_withGrinding world counts Q h hcounts
     (fun c => mul_le_mul' (hε c) (hpass c)) hcount
 
-variable {ProverOut WitOut : Transcript (ProtocolSpec.narg (Path (p.withGrinding g Nonce))) → Type}
+variable {ProverOut : Transcript (ProtocolSpec.narg (Path (p.withGrinding g Nonce))) → Type}
   {WitIn DecodedWit : Type} {outputRelation : Set (StmtOut × DecodedWit)}
 
 /-- **Fiat–Shamir knowledge soundness with grinding, with the extractor.** Let `F` be a knowledge
@@ -152,7 +152,7 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (Path (p.withGrinding g Nonce))) (roles := plainRoles)
-      (ProverOut := ProverOut) (WitOut := WitOut) StmtOut DecodedWit)
+      (ProverOut := ProverOut) StmtOut DecodedWit)
     {W : StmtIn → Transcript p → Type}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
@@ -160,20 +160,19 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
       fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
     (bounded : F.LocallyBounded (challengeQueryImpl plainRoles p) ε)
-    (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), WitOut ⟨tr.path, ()⟩ →
+    (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), DecodedWit →
       Option (W stmt (Transcript.dropGrinding tr)))
     (hrel : ∀ stmt tr t w,
       (V.withGrinding g Nonce).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.dropGrinding tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key)))
     (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) (Q : ℕ) :
     NARG.Verifier.knowledgeSoundnessWithExtractor (V.withGrinding g Nonce).fiatShamir
       (world.prod (.cached _)) counts inputRelation outputRelation Q D
-      (F.srExtractorOfInserted (fun _ x => x.2)
-        (WitOut := fun _ path => WitOut ⟨path, ()⟩) decode).toNARG ((Q + k : ℕ) * e) := by
+      (F.srExtractorOfInserted (fun _ x => x.2) decode).toNARG ((Q + k : ℕ) * e) := by
   apply ((V.withGrinding g Nonce).fiatShamir_knowledgeSoundness_iff_sr world counts Q
     inputRelation D _ _).mpr
   rw [SRExtractor.toSR_toNARG, ← F.srExtractor_ofInserted (S := Nonce)
@@ -182,8 +181,7 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding
   have hs := Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness
     (V := V.withGrinding g Nonce) (world := world) (inputRelation := inputRelation)
     (outputRelation := outputRelation) (statement := FiatShamir.srClaim D)
-    (witness := FiatShamir.srWitness D) (readWitness := FiatShamir.srReadOut D)
-    (WitOut := fun _ path => WitOut ⟨path, ()⟩) _
+    (witness := FiatShamir.srWitness D) _
     (F.locallyBounded_ofInserted bounded _ _ ProtocolSpec.InsertBound.withGrinding) decode
     hrel hcounts Q
   exact (V.withGrinding g Nonce).srKnowledgeSoundnessWithExtractor_mono world counts hs le_rfl
@@ -204,18 +202,18 @@ theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding [Nonempty world.Stat
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (Path (p.withGrinding g Nonce))) (roles := plainRoles)
-      (ProverOut := ProverOut) (WitOut := WitOut) StmtOut DecodedWit)
+      (ProverOut := ProverOut) StmtOut DecodedWit)
     {W : StmtIn → Transcript p → Type}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
     (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut ε)
-    (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), WitOut ⟨tr.path, ()⟩ →
+    (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), DecodedWit →
       Option (W stmt (Transcript.dropGrinding tr)))
     (hrel : ∀ stmt tr t w,
       (V.withGrinding g Nonce).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.dropGrinding tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key)))
     (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
@@ -236,18 +234,18 @@ theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding_of_le_bits [Nonempty
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (Path (p.withGrinding g Nonce))) (roles := plainRoles)
-      (ProverOut := ProverOut) (WitOut := WitOut) StmtOut DecodedWit)
+      (ProverOut := ProverOut) StmtOut DecodedWit)
     {W : StmtIn → Transcript p → Type}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k bits : ℕ} {e : ℝ≥0∞}
     (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut ε)
-    (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), WitOut ⟨tr.path, ()⟩ →
+    (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), DecodedWit →
       Option (W stmt (Transcript.dropGrinding tr)))
     (hrel : ∀ stmt tr t w,
       (V.withGrinding g Nonce).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
+      ∃ d, decode stmt tr w = some d ∧
         relOut stmt (Transcript.dropGrinding tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hpass : ∀ c, Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤

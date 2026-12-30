@@ -68,7 +68,7 @@ source definitions, implemented results, proposed bridges and unanswered design 
   extractors differ. Definition 13.2.3 fixes one time-bounded extractor for all salt sizes,
   instance bounds, budgets and deterministic provers. `Verifier.srKnowledgeSoundness` allows a
   different extractor at each budget, places no time bound on it, and gives it the completed
-  view, the converted output witness and both query logs.
+  view, the decoded output witness and both query logs.
 - The [round-by-round module][sr-thm] proves, for `srGame`, bounds of the form of Theorems
   31.2.1 and 31.3.1 with `t = Q` (`Verifier.srSoundness_of_rbrSoundness_uniform`,
   `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`), and a finer bound with
