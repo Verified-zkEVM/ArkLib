@@ -144,7 +144,7 @@ round-by-round error charged to each challenge of that line, where $q = |\mathbb
 \begin{theorem}[Knowledge soundness]
     \label{thm:spartan_knowledge_soundness}
     \lean{Spartan.spartanStraightLineExtractor, Spartan.spartan_nonAdaptiveKnowledgeSoundness,
-      Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing}
+      Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing}
     \leanok
     \uses{thm:spartan_rbr}
     Under the assumptions of Theorem~\ref{thm:spartan_rbr}, the Spartan verifier is knowledge
@@ -159,7 +159,7 @@ round-by-round error charged to each challenge of that line, where $q = |\mathbb
     probability at most the error. A decoder that returns an output witness on every accepted run
     gives the bound on every accepting run whose first-message table does not satisfy the
     instance. The proof applies the interaction-layer theorem
-    \texttt{Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWith\_of\_rbrKnowledgeSoundnessUsing}
+    \texttt{Interactive.OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor\_of\_rbrKnowledgeSoundnessUsing}
     to the knowledge state function of Theorem~\ref{thm:spartan_rbr}, whose extractor returns
     this witness table, and bounds the path sums as in Theorem~\ref{thm:spartan_nonAdaptiveSoundness}.
 \end{theorem}

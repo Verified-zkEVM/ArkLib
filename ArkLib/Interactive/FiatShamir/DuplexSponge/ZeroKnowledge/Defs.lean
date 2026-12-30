@@ -13,7 +13,7 @@ public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 
 The uniform salt `uniformSalt` and the predicate `publicPermutationQuery`, which selects the
 public permutation queries that the zero-knowledge query bound counts. The zero-knowledge
-statement, [CO25, Definition 7.4], is `Interactive.NARG.zeroKnowledgeWith` for the compiled
+statement, [CO25, Definition 7.4], is `Interactive.NARG.zeroKnowledgeWithSimulator` for the compiled
 reduction and the simulator `zkSimulator`.
 
 ## References

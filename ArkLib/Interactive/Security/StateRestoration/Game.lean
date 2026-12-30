@@ -55,7 +55,7 @@ No result here proves that specialization.
   For a fixed number of rounds the error bounds have the form of those of
   [ChiesaYogev2024, v1.2, Theorems 31.2.1 and 31.3.1] with `t = Q`. The bounds correspond, but
   no result here derives the cited theorems from them. The deterministic extractor of
-  `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors` has the
+  `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_of_factors` has the
   prover-message form of [ChiesaYogev2024, v1.2, Construction 31.3.2]. It needs the premise
   `factors`: whenever decoding succeeds and the verifier validly accepts with an output related to
   the decoded witness, backward extraction equals a given function of the statement and the prover

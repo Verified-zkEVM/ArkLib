@@ -399,18 +399,18 @@ info: 'Interactive.MeasuredKnowledgeStateFunction.plainSRProgram_costAtMost' dep
 #print axioms Interactive.MeasuredKnowledgeStateFunction.plainSRProgram_costAtMost
 
 /--
-info: 'Interactive.Choreo.toPlain_srKnowledgeSoundnessWith' depends on axioms:
+info: 'Interactive.Choreo.toPlain_srKnowledgeSoundnessWithExtractor' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Interactive.Choreo.toPlain_srKnowledgeSoundnessWith
+#print axioms Interactive.Choreo.toPlain_srKnowledgeSoundnessWithExtractor
 
 /--
-info: 'Interactive.Choreo.toPlain_fiatShamir_knowledgeSoundnessWith' depends on axioms:
+info: 'Interactive.Choreo.toPlain_fiatShamir_knowledgeSoundnessWithExtractor' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Interactive.Choreo.toPlain_fiatShamir_knowledgeSoundnessWith
+#print axioms Interactive.Choreo.toPlain_fiatShamir_knowledgeSoundnessWithExtractor
 
 /--
 info: 'Interactive.Choreo.toPlain_srKnowledgeSoundnessWithResources' depends on axioms:

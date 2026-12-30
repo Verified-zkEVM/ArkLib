@@ -106,10 +106,10 @@ local notation "readWitness" => (fun _ _ _ => id)
 /-- For an empty-world Boolean verifier with unit output witness, keyed knowledge soundness
 with `E` at `Q` is equivalent to bounding the extraction failure probability by `ε` for
 every prover within `Q`. -/
-theorem srKnowledgeSoundnessWith_iff_program
+theorem srKnowledgeSoundnessWithExtractor_iff_program
     (relation : Set (StmtIn × W)) (E : SRExtractor []ₒ StmtIn protocol W
       (fun _ _ => Unit)) :
-    V.srKnowledgeSoundnessWith (Out := Out) srEmptyWorld counts relation
+    V.srKnowledgeSoundnessWithExtractor (Out := Out) srEmptyWorld counts relation
       AcceptRelation SROutcome.verdict witness readWitness E Q ε ↔
       ∀ adv : SRProver []ₒ StmtIn protocol Out, IsQueryBoundP adv counts Q →
         Pr{let z ← ((srEmptyWorld.prod (.cached _)).experiment
@@ -200,7 +200,7 @@ theorem srSoundness_of_legacy_unbounded
 provers within budget `Q` gives a fixed keyed extractor with the same guarantee. The output
 decoder always returns the unit witness. The embedded extractor reads the statement, salt,
 completed transcript and move log. -/
-theorem srKnowledgeSoundnessWith_of_legacy
+theorem srKnowledgeSoundnessWithExtractor_of_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
     (hInit : SamplesRandomFunction init)
     (V : IP.Verifier StmtIn pSpec)
@@ -209,10 +209,10 @@ theorem srKnowledgeSoundnessWith_of_legacy
     (h : ∀ P : IP.SRProver StmtIn pSpec (Salt := Salt),
       P.IsQueryBoundP (publicQuerySelector legacyCounts) Q →
         IP.srKnowledgeSoundnessFailureProb init relation V E P ≤ ε) :
-    (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
+    (embedSaltedVerifier Salt V).srKnowledgeSoundnessWithExtractor (Out := Out)
       srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
       SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) (embedSRExtractor E) Q ε := by
-  apply (srKnowledgeSoundnessWith_iff_program _ _ _ _ relation (embedSRExtractor E)).mpr
+  apply (srKnowledgeSoundnessWithExtractor_iff_program _ _ _ _ relation (embedSRExtractor E)).mpr
   intro adv hAdv
   rw [srKnowledgeFailure_eq_legacy init hInit]
   exact h (lowerSRProver adv) (lowerSRProver_bound adv hAdv)
@@ -220,7 +220,7 @@ theorem srKnowledgeSoundnessWith_of_legacy
 /-- A legacy reduction bound for the IP acceptance relation and the reduction form of `E`
 implies keyed knowledge soundness with the embedded `E` at the same budget and error under
 uniform challenge sampling. -/
-theorem srKnowledgeSoundnessWith_of_legacyReduction
+theorem srKnowledgeSoundnessWithExtractor_of_legacyReduction
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
     (hInit : SamplesRandomFunction init)
     (V : IP.Verifier StmtIn pSpec)
@@ -228,10 +228,10 @@ theorem srKnowledgeSoundnessWith_of_legacyReduction
       (ε : ENNReal)
     (h : _root_.Verifier.StateRestoration.knowledgeSoundnessQueryBoundedWithExtractor
       init IP.emptyImpl relation IP.acceptRelation V E.toReduction legacyCounts Q ε) :
-    (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
+    (embedSaltedVerifier Salt V).srKnowledgeSoundnessWithExtractor (Out := Out)
       srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
       SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) (embedSRExtractor E) Q ε := by
-  apply srKnowledgeSoundnessWith_of_legacy init hInit V relation E Q ε
+  apply srKnowledgeSoundnessWithExtractor_of_legacy init hInit V relation E Q ε
   intro P hP
   apply h P.toReduction
   simpa only [IP.SRProver.toReduction, isQueryBoundP_map_iff] using hP
@@ -251,7 +251,8 @@ theorem srKnowledgeSoundness_of_legacy
       srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
       SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) Q ε := by
   obtain ⟨E, hE⟩ := h
-  exact ⟨embedSRExtractor E, srKnowledgeSoundnessWith_of_legacy init hInit V relation E Q ε hE⟩
+  exact ⟨embedSRExtractor E,
+    srKnowledgeSoundnessWithExtractor_of_legacy init hInit V relation E Q ε hE⟩
 
 /-- If one legacy IP extractor achieves `error Q` at every budget `Q`, one keyed extractor
 achieves those bounds under uniform challenge sampling. -/
@@ -265,12 +266,12 @@ theorem srKnowledgeSoundness_uniform_of_legacy
         P.IsQueryBoundP (publicQuerySelector legacyCounts) Q →
           IP.srKnowledgeSoundnessFailureProb init relation V E P ≤ error Q) :
     ∃ E : SRExtractor []ₒ StmtIn Tree W (fun _ _ => Unit), ∀ Q,
-      (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
+      (embedSaltedVerifier Salt V).srKnowledgeSoundnessWithExtractor (Out := Out)
         srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
         SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) E Q (error Q) := by
   obtain ⟨E, hE⟩ := h
   exact ⟨embedSRExtractor E, fun Q =>
-    srKnowledgeSoundnessWith_of_legacy init hInit V relation E Q _ (hE Q)⟩
+    srKnowledgeSoundnessWithExtractor_of_legacy init hInit V relation E Q _ (hE Q)⟩
 
 end Uniform
 

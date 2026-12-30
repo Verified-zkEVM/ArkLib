@@ -307,13 +307,14 @@ private def coinGroundDecoder :
 /-- **Fiat–Shamir knowledge soundness of the coin verifier with grinding.** At one counted prover
 query, the extractor built from `coinKnowledge` meets the error `1 / 2` for the concrete decoder
 `coinGroundDecoder`. -/
-theorem coin_fiatShamir_knowledgeSoundnessWith_withGrinding :
-    NARG.Verifier.knowledgeSoundnessWith (coinVerifier.withGrinding coinCheck coinNonce).fiatShamir
-      (counterWorld.prod (.cached _)) (fun _ => True) boolRelation anyOutput 1
+theorem coin_fiatShamir_knowledgeSoundnessWithExtractor_withGrinding :
+    NARG.Verifier.knowledgeSoundnessWithExtractor
+      (coinVerifier.withGrinding coinCheck coinNonce).fiatShamir (counterWorld.prod (.cached _))
+      (fun _ => True) boolRelation anyOutput 1
       (fun _ => coinGroundDecoder)
       (coinKnowledge.srExtractorOfInserted (fun _ x => x.2) (WitOut := fun _ _ => Unit)
         fun _ _ _ => some ()).toNARG (1 / 2) := by
-  have h := coinVerifier.fiatShamir_knowledgeSoundnessWith_withGrinding counterWorld
+  have h := coinVerifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding counterWorld
     (fun _ => True) (fun _ => coinGroundDecoder) (inputRelation := boolRelation)
     (outputRelation := anyOutput) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
     coinKnowledge coinKnowledge_locallyBounded_uniform
@@ -360,7 +361,7 @@ def coinGroundExtract (tr : Transcript coinGround) : Option Unit :=
   coinKnowledge.extractOfInserted (fun _ x => x.2) (WitOut := fun _ _ => Unit)
     (fun _ _ _ => some ()) false tr ()
 
-/-- The Fiat–Shamir extractor of `coin_fiatShamir_knowledgeSoundnessWith_withGrinding`. -/
+/-- The Fiat–Shamir extractor of `coin_fiatShamir_knowledgeSoundnessWithExtractor_withGrinding`. -/
 def coinGroundExtractor : Extractor.StraightLine (counter + keyedChallengeSpec Bool coinGround)
     (ProtocolSpec.narg (Path coinGround)) Bool Unit (fun _ => Unit) :=
   (coinKnowledge.srExtractorOfInserted (fun _ x => x.2) (WitOut := fun _ _ => Unit)
@@ -414,7 +415,7 @@ def coinXorExtractor : Extractor.StraightLine (counter + keyedChallengeSpec Bool
       (FiatShamir.verifierLog false ⟨tr₂, rfl⟩ [])),
     runQueryFree (coinXorExtractor false ⟨tr₁.path, ()⟩ false [] [])]
 
--- The extractor of `coin_fiatShamir_knowledgeSoundnessWith_withGrinding` runs as well.
+-- The extractor of `coin_fiatShamir_knowledgeSoundnessWithExtractor_withGrinding` runs as well.
 /-- info: (some PUnit.unit, some (some PUnit.unit), some none) -/
 #guard_msgs in
 #eval
@@ -438,9 +439,9 @@ end Coin
 #print axioms Verifier.srKnowledgeSoundness_withGrinding
 #print axioms Verifier.fiatShamir_soundness_withGrinding
 #print axioms Verifier.fiatShamir_knowledgeSoundness_withGrinding
-#print axioms Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding
+#print axioms Verifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding
 #print axioms coin_fiatShamir_soundness_withGrinding
-#print axioms coin_fiatShamir_knowledgeSoundnessWith_withGrinding
+#print axioms coin_fiatShamir_knowledgeSoundnessWithExtractor_withGrinding
 #print axioms OracleComp.AcceptedScan.prEvent_searchKeys_eq_none
 #print axioms Verifier.withGrinding_powWord_zero_verify
 #print axioms KnowledgeStateFunction.srExtractor_ofInserted

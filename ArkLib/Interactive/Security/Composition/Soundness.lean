@@ -1186,7 +1186,7 @@ theorem Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness {protocol�
           outputLanguage ε₂) :
     (V₁.append V₂).nonAdaptiveSoundness (world.prod (.ofStateless challenges)) inputLanguage
       outputLanguage (ε₁ + ε₂) := by
-  rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing] at hprefix ⊢
+  rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun] at hprefix ⊢
   intro ProverOut stmt hfalse prover
   have horder := (hreorder stmt hfalse ProverOut prover).prEvent_eq
     (fun v => ∃ u, v = some u ∧ u ∈ outputLanguage)
@@ -1219,7 +1219,7 @@ theorem Verifier.append_nonAdaptiveSoundness_of_nonAdaptiveSoundness {protocol�
     | some t =>
       rw [Verifier.onAccept_run_some]
       have h := hsuffix tr₁.path state.1
-      rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessUsing] at h
+      rw [Verifier.nonAdaptiveSoundness_iff_nonAdaptiveSoundnessWithRun] at h
       exact h _ t (fun hl => hnot ⟨t, rfl, hl⟩) next
 
 /-- With a prefix decision that makes no ambient query, composition soundness for

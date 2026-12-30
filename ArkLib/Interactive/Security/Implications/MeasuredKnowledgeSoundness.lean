@@ -182,7 +182,7 @@ Let `M` be a measured knowledge state function of `V` over the world `world` who
 at each node `c` have probability at most `ε c` under `draw`, and whose stage budgets are at most
 `rootBound`, `stepBound` and `leafBound`. Let `decodeProgram` compute `decode`, and let `decode`
 satisfy the condition `hrel` of
-`Verifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`. Then `V` is
+`Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing`. Then `V` is
 non-adaptively knowledge sound against `world` with challenges drawn by `draw` and the extractor
 `M.straightLineExtractor decode`, with error the supremum over paths of the protocol spec
 of the summed node errors. The extractor returns the run of
@@ -205,8 +205,8 @@ theorem Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSound
       (fun stmt tr => (M.straightLineProgram decodeProgram stmt tr).program)
       (fun stmt tr => (decodeProgram stmt tr).budget +
         (leafBound + (completeSpine plainRoles tr).length • stepBound + rootBound)) :=
-  ⟨nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing M.toKnowledgeStateFunction
-      bounded D decode hrel,
+  ⟨nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
+      M.toKnowledgeStateFunction bounded D decode hrel,
     M.straightLineExtractor_realizedBy decodeProgram,
     M.straightLineProgram_costAtMost decodeProgram budget⟩
 
@@ -231,8 +231,8 @@ theorem Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSound
         (leafBound + (completeSpine plainRoles tr).length • stepBound + rootBound)) :=
   have h := nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing M bounded
     budget D decode decodeProgram hrel
-  ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1 (iSup_sum_challengeNodesOn_le_nsmul hε hcount),
-    h.2⟩
+  ⟨AdversaryModel.knowledgeSoundnessWithExtractor_mono h.1
+    (iSup_sum_challengeNodesOn_le_nsmul hε hcount), h.2⟩
 
 end Plain
 
@@ -276,8 +276,8 @@ with a measured extractor.** Let `M` be a measured knowledge state function of t
 `V` whose bad challenges at each node `c` have probability at most `ε c` under `draw`, and whose
 stage budgets are at most `rootBound`, `stepBound` and `leafBound`. Let `decodeProgram` compute
 `decode`, and let `decode` satisfy the condition `hrel` of
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`. Then `V` is
-non-adaptively knowledge sound with challenges drawn by `draw` and the extractor
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing`. Then `V`
+is non-adaptively knowledge sound with challenges drawn by `draw` and the extractor
 `M.oracleStraightLineExtractor decode`, with error the supremum over paths of the protocol spec of
 the summed node errors. The extractor returns the run of
 `M.straightLineProgram decodeProgram stmt tr`, and every execution path of that program costs at
@@ -299,8 +299,8 @@ theorem OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledg
       (fun stmt tr => (M.straightLineProgram decodeProgram stmt tr).program)
       (fun stmt tr => (decodeProgram stmt tr).budget +
         (leafBound + (completeSpine oracleRoles tr).length • stepBound + rootBound)) :=
-  ⟨nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing M.toKnowledgeStateFunction
-      bounded D decode hrel,
+  ⟨nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
+      M.toKnowledgeStateFunction bounded D decode hrel,
     M.oracleStraightLineExtractor_realizedBy decodeProgram,
     M.straightLineProgram_costAtMost decodeProgram budget⟩
 
@@ -328,8 +328,8 @@ theorem nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing
         (leafBound + (completeSpine oracleRoles tr).length • stepBound + rootBound)) :=
   have h := nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing M bounded
     budget D decode decodeProgram hrel
-  ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1 (iSup_sum_challengeNodesOn_le_nsmul hε hcount),
-    h.2⟩
+  ⟨AdversaryModel.knowledgeSoundnessWithExtractor_mono h.1
+    (iSup_sum_challengeNodesOn_le_nsmul hε hcount), h.2⟩
 
 end OracleVerifier
 

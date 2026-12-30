@@ -75,10 +75,11 @@ source definitions, implemented results, proposed bridges and unanswered design 
   per-node errors. The bounds correspond to the cited theorems, but no theorem derives the
   cited theorems from them. The knowledge theorems also need a compatibility premise `hrel` on
   the terminal decoder. A deterministic extractor of the prover-message form of Construction
-  31.3.2 is covered by `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors`
-  under its `factors` premise. Whenever decoding succeeds and the verifier accepts with an output
-  related to the decoded witness, backward extraction must equal a given function of the
-  statement and the prover messages alone.
+  31.3.2 is covered by
+  `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness_of_factors` under its
+  `factors` premise. Whenever decoding succeeds and the verifier accepts with an output related to
+  the decoded witness, backward extraction must equal a given function of the statement and the
+  prover messages alone.
 - No theorem treats a game with a separate prover-chosen salt field per round. The fixed-round
   module that modeled salted moves for oracle protocols was removed on December 12, 2026. It
   extracted backward along the transcript and proved, for its own game, the probability bound that

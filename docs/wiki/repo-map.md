@@ -315,9 +315,9 @@ home_page/            site assets and assembled website root
   (`Plonk.plonk_rbrSoundness`), soundness with error `(7N - 3) / |F|` (`Plonk.plonk_nonAdaptiveSoundness`),
   round-by-round knowledge soundness (`Plonk.plonk_rbrKnowledgeSoundness`) and knowledge
   soundness with the straight-line extractor `Plonk.plonkExtractor`
-  (`Plonk.plonk_nonAdaptiveKnowledgeSoundnessWith`) by composing the theorems of the stages.
-  `Completeness.lean` proves completeness with error `3N / |F|` (`Plonk.plonk_completeness`) by
-  composing the completeness of the stages outside the bad fingerprint challenges.
+  (`Plonk.plonk_nonAdaptiveKnowledgeSoundnessWithExtractor`) by composing the theorems of the
+  stages. `Completeness.lean` proves completeness with error `3N / |F|` (`Plonk.plonk_completeness`)
+  by composing the completeness of the stages outside the bad fingerprint challenges.
   `Circuit.lean` defines the reduction `Plonk.plonkCircuit`, whose prover computes the wire table
   from the private assignment. It proves completeness, soundness and knowledge soundness of
   `Plonk.plonkCircuit` for the circuit relation `Plonk.circuitRelation`. Its extractor

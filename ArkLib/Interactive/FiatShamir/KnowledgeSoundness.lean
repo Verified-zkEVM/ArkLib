@@ -250,10 +250,10 @@ decoded witness on acceptance. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (inputRelation : Set (StmtIn × WitIn))
     (D : Decoder)
     (E : Extractor.StraightLine World compiled StmtIn WitIn WitOut) (ε : ℝ≥0∞) :
-    NARG.Verifier.knowledgeSoundnessWith V.fiatShamir (world.prod (.cached _))
+    NARG.Verifier.knowledgeSoundnessWithExtractor V.fiatShamir (world.prod (.cached _))
         counts inputRelation outputRelation Q D E ε ↔
-      V.srKnowledgeSoundnessWith world counts inputRelation outputRelation (FiatShamir.srClaim D)
-        (FiatShamir.srWitness D) (FiatShamir.srReadOut D) E.toSR Q ε := by
+      V.srKnowledgeSoundnessWithExtractor world counts inputRelation outputRelation
+        (FiatShamir.srClaim D) (FiatShamir.srWitness D) (FiatShamir.srReadOut D) E.toSR Q ε := by
   constructor
   · intro h adv
     let n := adv.val.toNARG (ProverOut := ProverOut) (fun _ _ => id)
@@ -281,7 +281,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (inputRelation : S
     (D : Decoder) (error : ℕ → ℝ≥0∞) :
     NARG.Verifier.knowledgeSoundness V.fiatShamir (world.prod (.cached _))
         counts inputRelation outputRelation D error ↔
-      ∃ E, ∀ q, V.srKnowledgeSoundnessWith world counts inputRelation outputRelation
+      ∃ E, ∀ q, V.srKnowledgeSoundnessWithExtractor world counts inputRelation outputRelation
         (FiatShamir.srClaim D)
         (FiatShamir.srWitness D) (FiatShamir.srReadOut D) E q (error q) := by
   constructor
@@ -325,11 +325,12 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness [Nonempt
   refine ⟨E.toNARG, fun q => ?_⟩
   apply (V.fiatShamir_knowledgeSoundness_iff_sr world counts q inputRelation D E.toNARG _).mpr
   rw [SRExtractor.toSR_toNARG]
-  have hs := Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (V := V)
+  have hs := Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness (V := V)
     (world := world) (inputRelation := inputRelation) (outputRelation := outputRelation)
       (statement := FiatShamir.srClaim D)
     (witness := FiatShamir.srWitness D) (readWitness := FiatShamir.srReadOut D)
     (WitOut := fun _ path => WitOut ⟨path, ()⟩) F bounded decode hrel hcounts q
-  exact V.srKnowledgeSoundnessWith_mono world counts hs le_rfl (srError_le_uniform hε hcount)
+  exact V.srKnowledgeSoundnessWithExtractor_mono world counts hs le_rfl
+    (srError_le_uniform hε hcount)
 
 end Interactive

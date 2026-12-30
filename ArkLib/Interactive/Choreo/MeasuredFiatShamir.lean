@@ -29,10 +29,11 @@ query budget `Q` it makes `V.toPlain` state-restoration knowledge sound with err
 Q * (⨆ c, errorAt c) + ⨆ path, ∑ c ∈ challengeNodesOn oracleRoles p path, errorAt c
 ```
 
-(`Choreo.toPlain_srKnowledgeSoundnessWith`). Its Fiat–Shamir form makes the compiled verifier
-knowledge sound with the same error (`Choreo.toPlain_fiatShamir_knowledgeSoundnessWith`). The proof
-applies the theorem for plain verifiers to the plain state function `K.toPlain`
-(`Choreo/KnowledgeToPlain`), whose completed-view extractor is `K.plainSRExtractor decode`
+(`Choreo.toPlain_srKnowledgeSoundnessWithExtractor`). Its Fiat–Shamir form makes the compiled
+verifier knowledge sound with the same error
+(`Choreo.toPlain_fiatShamir_knowledgeSoundnessWithExtractor`). The proof applies the theorem for
+plain verifiers to the plain state function `K.toPlain` (`Choreo/KnowledgeToPlain`), whose
+completed-view extractor is `K.plainSRExtractor decode`
 (`KnowledgeStateFunction.toPlain_srExtractor`). That theorem gives the same expression on
 `p.toPlain` with the errors of the erased nodes, which is at most the expression above
 (`OracleProtocolSpec.toPlain_srError_le`).
@@ -73,9 +74,9 @@ bounds for the measured conclusions.
 * `MeasuredKnowledgeStateFunction.plainSRExtractor_realizedBy` and
   `MeasuredKnowledgeStateFunction.plainSRProgram_costAtMost`: the extractor returns the run of its
   program, and the program costs at most the decoding bound plus the stage bounds.
-* `Choreo.toPlain_srKnowledgeSoundnessWith`,
-  `Choreo.toPlain_fiatShamir_knowledgeSoundnessWith`: state-restoration and Fiat–Shamir knowledge
-  soundness of the plain verifier with the named extractor and the error above.
+* `Choreo.toPlain_srKnowledgeSoundnessWithExtractor`,
+  `Choreo.toPlain_fiatShamir_knowledgeSoundnessWithExtractor`: state-restoration and Fiat–Shamir
+  knowledge soundness of the plain verifier with the named extractor and the error above.
 * `Choreo.toPlain_srKnowledgeSoundnessWithResources`,
   `Choreo.toPlain_fiatShamir_knowledgeSoundnessWithResources`: the same with the cost of the
   extractor.
@@ -284,7 +285,7 @@ Then the extractor `K.plainSRExtractor decode` makes the plain verifier `V.toPla
 state-restoration knowledge sound over `world` at query budget `Q`, with error `Q` times the
 largest node error plus the largest sum of node errors along a path of `p`. All keyed challenge
 queries must count toward the budget. -/
-theorem toPlain_srKnowledgeSoundnessWith
+theorem toPlain_srKnowledgeSoundnessWithExtractor
     {Payload WitOut : (StmtIn × In.Data) → Path p.toPlain → Type}
     {statement : SROutcome ([]ₒ : OracleSpec PEmpty.{1}) (StmtIn × In.Data) p.toPlain Payload
       (OracleVerifier.Output StmtOut Out) → Option (OracleVerifier.Output StmtOut Out)}
@@ -307,8 +308,8 @@ theorem toPlain_srKnowledgeSoundnessWith
       ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
         relOut stmt (p.ofPlainTranscript tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
-    V.toPlain.srKnowledgeSoundnessWith (Out := Payload) world counts inputRelation outputRelation
-      statement witness readWitness (K.plainSRExtractor decode) Q
+    V.toPlain.srKnowledgeSoundnessWithExtractor (Out := Payload) world counts inputRelation
+      outputRelation statement witness readWitness (K.plainSRExtractor decode) Q
       (Q * (⨆ c, errorAt c) + ⨆ path, ∑ c ∈ challengeNodesOn oracleRoles p path, errorAt c) := by
   rw [← K.toPlain_srExtractor leaf hleaf
     (fun stmt tr w => V.toPlain.validAcceptance world.impl stmt tr
@@ -316,9 +317,9 @@ theorem toPlain_srKnowledgeSoundnessWith
     (fun stmt tr w h =>
       (OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V world.impl stmt tr _).mp h)
     decode]
-  refine V.toPlain.srKnowledgeSoundnessWith_mono world counts ?_ le_rfl
+  refine V.toPlain.srKnowledgeSoundnessWithExtractor_mono world counts ?_ le_rfl
     (p.toPlain_srError_le errorAt Q)
-  exact Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+  exact Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness
     (relOut := fun stmt tr t w => relOut stmt (p.ofPlainTranscript tr) t w) _
     (KnowledgeStateFunction.locallyBounded_of_prEvent_eq _
       (fun c event => (prEvent_challengeQueryImpl_toPlain p c event).symm)
@@ -329,10 +330,10 @@ theorem toPlain_srKnowledgeSoundnessWith
     hcounts Q
 
 /-- **Fiat–Shamir knowledge soundness of the plain verifier with a named extractor.** Under the
-premises of `toPlain_srKnowledgeSoundnessWith` for the output witnesses that `D` decodes, the
-extractor `(K.plainSRExtractor decode).toNARG` makes the Fiat–Shamir transform of `V.toPlain`
+premises of `toPlain_srKnowledgeSoundnessWithExtractor` for the output witnesses that `D` decodes,
+the extractor `(K.plainSRExtractor decode).toNARG` makes the Fiat–Shamir transform of `V.toPlain`
 knowledge sound at query budget `Q` with the same error. -/
-theorem toPlain_fiatShamir_knowledgeSoundnessWith
+theorem toPlain_fiatShamir_knowledgeSoundnessWithExtractor
     {ProverOut WitOut : Transcript (ProtocolSpec.narg (Path p.toPlain)) → Type}
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
@@ -352,22 +353,22 @@ theorem toPlain_fiatShamir_knowledgeSoundnessWith
       ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
         relOut stmt (p.ofPlainTranscript tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
-    NARG.Verifier.knowledgeSoundnessWith V.toPlain.fiatShamir (world.prod (.cached _)) counts
-      inputRelation outputRelation Q D
+    NARG.Verifier.knowledgeSoundnessWithExtractor V.toPlain.fiatShamir (world.prod (.cached _))
+      counts inputRelation outputRelation Q D
       (K.plainSRExtractor (WitOut := fun _ path => WitOut ⟨path, ()⟩) decode).toNARG
       (Q * (⨆ c, errorAt c) + ⨆ path, ∑ c ∈ challengeNodesOn oracleRoles p path, errorAt c) := by
   apply (V.toPlain.fiatShamir_knowledgeSoundness_iff_sr world counts Q inputRelation D _ _).mpr
   rw [SRExtractor.toSR_toNARG]
-  exact toPlain_srKnowledgeSoundnessWith (statement := FiatShamir.srClaim D)
+  exact toPlain_srKnowledgeSoundnessWithExtractor (statement := FiatShamir.srClaim D)
     (witness := FiatShamir.srWitness D) (readWitness := FiatShamir.srReadOut D) V world K bounded
     leaf hleaf decode hrel hcounts Q
 
 /-- **Measured state-restoration knowledge soundness of the plain verifier.** Under the premises of
-`toPlain_srKnowledgeSoundnessWith` for `K`, let `M` agree with `K` on completed extraction and have
-stage budgets at most `rootBound`, `stepBound` and `leafBound`. Let `decodeProgram` compute `decode`
-within `decodeBound stmt` on every transcript, and let every oracle transcript have at most `moves`
-moves. Then the extractor `K.plainSRExtractor decode` has the error of
-`toPlain_srKnowledgeSoundnessWith` at every query budget. It returns the run of
+`toPlain_srKnowledgeSoundnessWithExtractor` for `K`, let `M` agree with `K` on completed extraction
+and have stage budgets at most `rootBound`, `stepBound` and `leafBound`. Let `decodeProgram` compute
+`decode` within `decodeBound stmt` on every transcript, and let every oracle transcript have at most
+`moves` moves. Then the extractor `K.plainSRExtractor decode` has the error of
+`toPlain_srKnowledgeSoundnessWithExtractor` at every query budget. It returns the run of
 `M.plainSRProgram decodeProgram`, and every completed path of that program costs at most
 `decodeBound stmt + (leafBound + moves • stepBound + rootBound)`. -/
 theorem toPlain_srKnowledgeSoundnessWithResources {Kind : Type} [Finite Kind]
@@ -409,7 +410,7 @@ theorem toPlain_srKnowledgeSoundnessWithResources {Kind : Type} [Finite Kind]
         ⨆ path, ∑ c ∈ challengeNodesOn oracleRoles p path, errorAt c)
       (M.plainSRProgram decodeProgram)
       (fun _ stmt => decodeBound stmt + (leafBound + moves • stepBound + rootBound)) :=
-  ⟨fun Q => toPlain_srKnowledgeSoundnessWith V world K bounded leaf hleaf
+  ⟨fun Q => toPlain_srKnowledgeSoundnessWithExtractor V world K bounded leaf hleaf
       decode hrel hcounts Q,
     by
       have same : K.plainSRExtractor (ambient := ([]ₒ : OracleSpec PEmpty.{1})) decode =

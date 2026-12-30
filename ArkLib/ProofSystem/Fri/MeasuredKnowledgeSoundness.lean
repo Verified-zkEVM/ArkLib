@@ -190,7 +190,7 @@ theorem fri_nonAdaptiveKnowledgeSoundnessWithResources_le
       (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l)
       (friStraightLineProgram ω s hs d l θ δ) (fun _ _ => extractCostBound n s d d) :=
   have h := fri_nonAdaptiveKnowledgeSoundnessWithResources ω s hs d l θ δ outputRelation D
-  ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1
+  ⟨AdversaryModel.knowledgeSoundnessWithExtractor_mono h.1
       (iSup_le (sum_challengeNodesOn_friRbrError_le ω s d l θ δ)),
     h.2⟩
 

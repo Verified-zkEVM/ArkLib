@@ -145,7 +145,7 @@ example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ Prob
   perfect_completeness schedule 1 domain_bound 1 init impl
 
 example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    (reduction (ω := domain) 0 schedule 1 domain_bound 1).verifier.knowledgeSoundnessWith
+    (reduction (ω := domain) 0 schedule 1 domain_bound 1).verifier.knowledgeSoundnessWithExtractor
       init impl (inputRelation 0 schedule 1 (1 / 4))
       (outputRelation 0 schedule 1 (1 / 4))
       (Extractor.extract schedule 1 (round_bound domain_bound) 1) (55 / 68) := by

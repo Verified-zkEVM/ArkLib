@@ -28,10 +28,11 @@ Two kinds of target theorem appear below:
   `runPrefixChallenges` followed by an explicit final continuation. Its premise `final` states
   that positive probability of the final event implies the state certificate's acceptance
   predicate. The caller proves this link.
-- **Verifier methods.** For plain verifiers, the theorems concluding `Verifier.nonAdaptiveSoundnessUsing` or
-  `Verifier.nonAdaptiveSoundnessWith` use `Verifier.run` with node-indexed draws. For oracle verifiers, which
-  have no ambient oracle, `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` (and its `_tsum` and
-  `_uniform` corollaries) conclude classical `OracleVerifier.nonAdaptiveSoundness` over a challenge-only
+- **Verifier methods.** For plain verifiers, the theorems concluding
+  `Verifier.nonAdaptiveSoundnessWithRun` or `Verifier.nonAdaptiveSoundnessWithHandler` use
+  `Verifier.run` with node-indexed draws. For oracle verifiers, which have no ambient oracle,
+  `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` (and its `_tsum` and `_uniform`
+  corollaries) conclude classical `OracleVerifier.nonAdaptiveSoundness` over a challenge-only
   oracle. They prove the link from the verifier's final decision.
 
 ## Soundness.lean
@@ -147,12 +148,13 @@ leaves that set. The port does not state the frozen certificate in Lean.
 
 `FreshChallenges` is stronger than frozen encoded freshness because it fixes raw marginals at
 all histories reaching a node. It remains a convenient specialization. The [raw-marginal
-bridge][action-marginals], `prEvent_run_state_le` and the plain `Verifier.nonAdaptiveSoundnessUsing` implications
-support that case. `FreshChallengesAt` additionally quantifies every ambient state. This is a
-sufficient condition for arbitrary stateful handlers, not an equivalence with frozen freshness.
-The non-adaptive wrappers introduce no such caller premise: [freshChallengesAt_addLift][fresh-state]
-proves it for a separate challenge draw. The general prefix-dependent runner needs neither raw
-node equality nor a bound for an unrelated history/state pair.
+bridge][action-marginals], `prEvent_run_state_le` and the plain
+`Verifier.nonAdaptiveSoundnessWithRun` implications support that case. `FreshChallengesAt`
+additionally quantifies every ambient state. This is a sufficient condition for arbitrary stateful
+handlers, not an equivalence with frozen freshness. The non-adaptive wrappers introduce no such
+caller premise: [freshChallengesAt_addLift][fresh-state] proves it for a separate challenge draw.
+The general prefix-dependent runner needs neither raw node equality nor a bound for an unrelated
+history/state pair.
 
 ## Finite ranks, probability semantics and classical specializations
 
@@ -172,16 +174,18 @@ instance is needed. Optional prover actions and final computations can lose mass
 quantifier and permits dependent model result types. The [ordinary-import example][test-model]
 retains the frozen rank-indexed error and equal-rank premise.
 
-For plain verifiers, `Verifier.nonAdaptiveSoundnessWith` specializes `Verifier.nonAdaptiveSoundnessUsing` by
-`simulateQ handler`, and the [plain soundness bridge][plain-bridge] specializes the same interface
-by the **whole** `experiment init impl draw`, which samples `init` once and threads the resulting
-state across all queries. The [plain acceptance bridge][plain-acc] retains `∃ state`, then evaluates
-the decision from that state. Oracle verifiers no longer take an ambient oracle or expose
-`nonAdaptiveSoundnessUsing`/`nonAdaptiveSoundnessWith`: their `OracleVerifier.validAcceptance` reads the decision directly
-as a value (`validAcceptance_iff_verifyWith`), and `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`
-targets non-adaptive soundness over a challenge-only `StatefulOracle.ofStateless draw`. Bundle answers
-and the oracle output map remain those of the fixed transcript. The non-adaptive implication wrappers
-use the generic implication without a separate run-to-decision or acceptance proof.
+For plain verifiers, `Verifier.nonAdaptiveSoundnessWithHandler` specializes
+`Verifier.nonAdaptiveSoundnessWithRun` by `simulateQ handler`, and the [plain soundness
+bridge][plain-bridge] specializes the same interface by the **whole** `experiment init impl draw`,
+which samples `init` once and threads the resulting state across all queries. The [plain acceptance
+bridge][plain-acc] retains `∃ state`, then evaluates the decision from that state. Oracle verifiers
+no longer take an ambient oracle or expose
+`nonAdaptiveSoundnessWithRun`/`nonAdaptiveSoundnessWithHandler`: their
+`OracleVerifier.validAcceptance` reads the decision directly as a value
+(`validAcceptance_iff_verifyWith`), and `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing`
+targets non-adaptive soundness over a challenge-only `StatefulOracle.ofStateless draw`. Bundle
+answers and the oracle output map remain those of the fixed transcript. The non-adaptive implication
+wrappers use the generic implication without a separate run-to-decision or acceptance proof.
 
 Statements, input indices, input queries and output queries lie in `Type`, as record D2's
 universe policy requires. At the pinned target, acceptance and soundness take path-indexed

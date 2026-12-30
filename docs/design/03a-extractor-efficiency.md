@@ -134,13 +134,14 @@ It may draw coins and query the world and the keyed challenge oracle. The defini
 a knowledge state function nor a terminal decoder, and it permits a different extractor at each
 budget. Without a cost bound, this existential statement is the notion's content.
 
-`Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` gives a sufficient construction. It
-takes a knowledge state function with the local bound, a terminal decoder with the compatibility
-premise `hrel` and the counting premise `hcounts`. It then certifies the same query-free extractor
-`F.srExtractor decode` at every budget. That extractor decodes the output witness and applies the
-backward maps along the completed transcript. The notion does not require this extractor. For
-example, if one fixed input witness is valid for every input, the constant extractor that returns
-it has error zero, even when a proposed terminal decoder returns `none` on every valid output.
+`Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness` gives a sufficient
+construction. It takes a knowledge state function with the local bound, a terminal decoder with the
+compatibility premise `hrel` and the counting premise `hcounts`. It then certifies the same
+query-free extractor `F.srExtractor decode` at every budget. That extractor decodes the output
+witness and applies the backward maps along the completed transcript. The notion does not require
+this extractor. For example, if one fixed input witness is valid for every input, the constant
+extractor that returns it has error zero, even when a proposed terminal decoder returns `none` on
+every valid output.
 
 Efficient extraction also needs the cost of extraction together with replay and simulation of the
 restoration oracle. `Verifier.srKnowledgeSoundnessWithResources` supplies the first part as an
@@ -308,7 +309,7 @@ Statement-indexed bounds asserted neither a growth rate nor one uniform executab
 view, on the converted output witness and both query logs. The predicate
 `Verifier.srKnowledgeSoundnessWithResources` asks for three things:
 
-- the extractor `E` meets `srKnowledgeSoundnessWith` at every query budget `Q`, with error
+- the extractor `E` meets `srKnowledgeSoundnessWithExtractor` at every query budget `Q`, with error
   `error Q`;
 - `E` returns the run of the program on every input (`SRExtractor.RealizedBy`);
 - every completed path of the program costs at most `budget n stmt` on an input whose prover log

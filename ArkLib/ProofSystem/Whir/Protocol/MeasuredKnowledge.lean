@@ -68,9 +68,9 @@ declared read price covers one lookup, independent of the log size.
   extractor, with the error given by the path sums and by `whirErrorSum`.
 * `Whir.whirSRError_le_uniform`, `Whir.whirSRError_le_errorSum`, `Whir.whirSRError_zero_le`:
   bounds on the state-restoration error.
-* `Whir.whir_srKnowledgeSoundnessWith`, `Whir.whir_fiatShamir_knowledgeSoundnessWith`:
-  state-restoration and Fiat–Shamir knowledge soundness for the named extractors, with error
-  `whirSRError`.
+* `Whir.whir_srKnowledgeSoundnessWithExtractor`,
+  `Whir.whir_fiatShamir_knowledgeSoundnessWithExtractor`: state-restoration and Fiat–Shamir
+  knowledge soundness for the named extractors, with error `whirSRError`.
 * `Whir.whir_srKnowledgeSoundness_uniform`, `Whir.whir_fiatShamir_knowledgeSoundness_uniform`: the
   same with error `(Q + whirChallenges W) * e`.
 * `Whir.whir_srKnowledgeSoundnessWithResources` and
@@ -81,7 +81,7 @@ declared read price covers one lookup, independent of the log size.
 * **The Fiat–Shamir model.** The Fiat–Shamir results use the keyed lazy random oracle
   (`keyedChallengeSpec`), with no salt and no grinding. This is not the duplex sponge of leanVM.
   A duplex-sponge compiler starts from the state-restoration error of the source verifier, which
-  `whir_srKnowledgeSoundnessWith` provides.
+  `whir_srKnowledgeSoundnessWithExtractor` provides.
 * **Output witness.** The extractor reads the sent message from the transcript and ignores the
   output witness, so the state function has the output witness `Unit`. Every output witness
   decodes to `()` for free. The output relation of the verifier must imply `whirOutRel`, which in
@@ -492,7 +492,7 @@ theorem whir_nonAdaptiveKnowledgeSoundnessWithResources (W : WhirSpec F D k C)
         ∑ c ∈ challengeNodesOn oracleRoles (whirSpec W) path, whirRbrError W P es c)
       (whirStraightLineProgram W P es.mark hsec.terminal)
       (fun _ tr => whirExtractCostBound W tr) :=
-  ⟨OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing
+  ⟨OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
     (V := oracleVerifier (whir W)) (inputRelation := {z | whirInRel C k A z.1 z.2})
     (outputRelation := outputRelation)
     (relOut := fun _ _ t w => whirOutRel W.close.terminalMode t w)
@@ -527,7 +527,8 @@ theorem whir_nonAdaptiveKnowledgeSoundnessWithResources_le (W : WhirSpec F D k C
       (fun _ tr => whirExtractCostBound W tr) :=
   have h := whir_nonAdaptiveKnowledgeSoundnessWithResources W P es hsec
     outputRelation houtRel dec
-  ⟨AdversaryModel.knowledgeSoundnessWith_mono h.1 (iSup_le (whirRbrError_sum_le W P es)), h.2⟩
+  ⟨AdversaryModel.knowledgeSoundnessWithExtractor_mono h.1 (iSup_le (whirRbrError_sum_le W P es)),
+      h.2⟩
 
 /-! ## The state-restoration error -/
 
@@ -535,8 +536,8 @@ section Error
 
 /-- **The state-restoration error of WHIR** at query budget `Q`: `Q` times the largest node error
 `whirRbrError`, plus the largest sum of node errors along a path of `whirSpec W`. It is the error
-of `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` for the node errors
-`whirRbrError`, read on the oracle protocol (`Choreo.toPlain_srKnowledgeSoundnessWith`).
+of `Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness` for the node errors
+`whirRbrError`, read on the oracle protocol (`Choreo.toPlain_srKnowledgeSoundnessWithExtractor`).
 `whirSRError_le_uniform` and `whirSRError_le_errorSum` bound it. -/
 noncomputable def whirSRError (W : WhirSpec F D k C) (P : WhirBounds W A) (es : WhirErrors)
     (Q : ℕ) : ℝ≥0∞ :=
@@ -675,8 +676,10 @@ open OracleSpec
 challenges, the extractor `whirSRExtractor` makes the plain verifier of `whir W` state-restoration
 knowledge sound from `whirInRel` to every output relation that implies `whirOutRel`, at every
 query budget `Q`, with error `whirSRError W P es Q`. All keyed challenge queries must count toward
-the budget. This is `Choreo.toPlain_srKnowledgeSoundnessWith` for `whirKnowledgeStateFunction`. -/
-theorem whir_srKnowledgeSoundnessWith (W : WhirSpec F D k C) [HasUniformChallenges (whirSpec W)]
+the budget. This is `Choreo.toPlain_srKnowledgeSoundnessWithExtractor` for
+`whirKnowledgeStateFunction`. -/
+theorem whir_srKnowledgeSoundnessWithExtractor (W : WhirSpec F D k C)
+    [HasUniformChallenges (whirSpec W)]
     [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
     [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
     [DecidableEq (ExtractInput F D k n)]
@@ -693,10 +696,10 @@ theorem whir_srKnowledgeSoundnessWith (W : WhirSpec F D k C) [HasUniformChalleng
     {readWitness : ∀ stmt path, ExtractOutput W → DecodedWit → WitOut stmt path}
     (world : StatefulOracle unifSpec whirAmbient) [Nonempty world.State]
     (Q : ℕ) (hcounts : ∀ key, counts (.inr (.inr key))) :
-    (oracleVerifier (whir W)).toPlain.srKnowledgeSoundnessWith (Out := Payload) world counts
-      {z | whirInRel C k A z.1 z.2} outputRelation statement witness readWitness
+    (oracleVerifier (whir W)).toPlain.srKnowledgeSoundnessWithExtractor (Out := Payload) world
+      counts {z | whirInRel C k A z.1 z.2} outputRelation statement witness readWitness
       (whirSRExtractor W P es.mark hsec.terminal) Q (whirSRError W P es Q) := by
-  have hs := Choreo.toPlain_srKnowledgeSoundnessWith (W := fun _ _ => Unit)
+  have hs := Choreo.toPlain_srKnowledgeSoundnessWithExtractor (W := fun _ _ => Unit)
     (inputRelation := {z | whirInRel C k A z.1 z.2}) (outputRelation := outputRelation)
     (relOut := fun _ _ t w => whirOutRel W.close.terminalMode t w)
     (errorAt := whirRbrError W P es) (counts := counts) (Payload := Payload) (WitOut := WitOut)
@@ -728,7 +731,7 @@ theorem whir_srKnowledgeSoundness (W : WhirSpec F D k C) [HasUniformChallenges (
     (oracleVerifier (whir W)).toPlain.srKnowledgeSoundness (Out := Payload) world counts
       {z | whirInRel C k A z.1 z.2} outputRelation statement witness (fun _ _ _ _ => ()) Q
       (whirSRError W P es Q) :=
-  ⟨_, whir_srKnowledgeSoundnessWith W P es hsec houtRel world Q hcounts⟩
+  ⟨_, whir_srKnowledgeSoundnessWithExtractor W P es hsec houtRel world Q hcounts⟩
 
 /-- **State-restoration knowledge soundness of WHIR with a uniform node bound.** If every node
 error is at most `e`, the statement of `whir_srKnowledgeSoundness` holds with error
@@ -761,8 +764,8 @@ theorem whir_srKnowledgeSoundness_uniform (W : WhirSpec F D k C)
 /-- **Fiat–Shamir knowledge soundness of WHIR with the named extractor.** The extractor
 `whirFiatShamirExtractor` makes the Fiat–Shamir transform of the plain verifier knowledge sound at
 every query budget `Q`, with error `whirSRError W P es Q`. This is
-`Choreo.toPlain_fiatShamir_knowledgeSoundnessWith` for `whirKnowledgeStateFunction`. -/
-theorem whir_fiatShamir_knowledgeSoundnessWith (W : WhirSpec F D k C)
+`Choreo.toPlain_fiatShamir_knowledgeSoundnessWithExtractor` for `whirKnowledgeStateFunction`. -/
+theorem whir_fiatShamir_knowledgeSoundnessWithExtractor (W : WhirSpec F D k C)
     [HasUniformChallenges (whirSpec W)]
     [∀ c, SampleableType (challengeSpec plainRoles (whirSpec W).toPlain c)]
     [DecidableEq (ChallengeNode plainRoles (whirSpec W).toPlain)]
@@ -779,10 +782,10 @@ theorem whir_fiatShamir_knowledgeSoundnessWith (W : WhirSpec F D k C)
         (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
         (ExtractOutput W) DecodedWit)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
-    NARG.Verifier.knowledgeSoundnessWith (oracleVerifier (whir W)).toPlain.fiatShamir
+    NARG.Verifier.knowledgeSoundnessWithExtractor (oracleVerifier (whir W)).toPlain.fiatShamir
       (world.prod (.cached _)) counts {z | whirInRel C k A z.1 z.2} outputRelation Q dec
       (whirFiatShamirExtractor W P es.mark hsec.terminal) (whirSRError W P es Q) := by
-  have hs := Choreo.toPlain_fiatShamir_knowledgeSoundnessWith (W := fun _ _ => Unit)
+  have hs := Choreo.toPlain_fiatShamir_knowledgeSoundnessWithExtractor (W := fun _ _ => Unit)
     (inputRelation := {z | whirInRel C k A z.1 z.2}) (outputRelation := outputRelation)
     (relOut := fun _ _ t w => whirOutRel W.close.terminalMode t w)
     (errorAt := whirRbrError W P es) (counts := counts) (ProverOut := ProverOut)
@@ -815,7 +818,7 @@ theorem whir_fiatShamir_knowledgeSoundness (W : WhirSpec F D k C)
     NARG.Verifier.knowledgeSoundness (oracleVerifier (whir W)).toPlain.fiatShamir
       (world.prod (.cached _)) counts {z | whirInRel C k A z.1 z.2} outputRelation dec
       (whirSRError W P es) :=
-  ⟨_, whir_fiatShamir_knowledgeSoundnessWith W P es hsec houtRel world dec hcounts⟩
+  ⟨_, whir_fiatShamir_knowledgeSoundnessWithExtractor W P es hsec houtRel world dec hcounts⟩
 
 /-- **Fiat–Shamir knowledge soundness of WHIR with a uniform node bound.** If every node error is
 at most `e`, the statement of `whir_fiatShamir_knowledgeSoundness` holds with error
@@ -842,7 +845,8 @@ theorem whir_fiatShamir_knowledgeSoundness_uniform (W : WhirSpec F D k C)
       (world.prod (.cached _)) counts {z | whirInRel C k A z.1 z.2} outputRelation dec
       (fun Q => (Q + whirChallenges W : ℕ) * e) :=
   ⟨_, fun Q adv =>
-    have h := whir_fiatShamir_knowledgeSoundnessWith W P es hsec houtRel world dec hcounts Q adv
+    have h := whir_fiatShamir_knowledgeSoundnessWithExtractor W P es hsec houtRel world dec hcounts
+      Q adv
     ⟨h.1, h.2.1, h.2.2.trans (whirSRError_le_uniform W P es hε Q)⟩⟩
 
 /-- **Measured state-restoration knowledge soundness of WHIR.** The extractor `whirSRExtractor` has

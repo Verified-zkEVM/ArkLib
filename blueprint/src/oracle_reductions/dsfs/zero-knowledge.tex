@@ -57,7 +57,7 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
   proof, the combined two stages make at most \(\PublicOracleQueryBound\) forward or inverse
   permutation queries. Hash queries, ambient queries and private coins are outside this budget.
   \lean{Interactive.DuplexSponge.uniformSalt, Interactive.DuplexSponge.publicPermutationQuery,
-    Interactive.NARG.zkProofProgram, Interactive.NARG.zeroKnowledgeWith}
+    Interactive.NARG.zkProofProgram, Interactive.NARG.zeroKnowledgeWithSimulator}
   \leanok
   \uses{def:dsfs_interaction_zk_simulator, def:adaptive_zk}
 \end{definition}
@@ -139,8 +139,8 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
   \]
   where \(H\) is the honest budget of \Cref{def:dsfs_interaction_honest_budget}.
   \lean{Interactive.DuplexSponge.zeroKnowledgeError,
-    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_of_chooserBound,
-    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_of_chooserBound,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator,
     Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge}
   \leanok
   \uses{def:dsfs_interaction_zk, def:dsfs_interaction_honest_budget,
@@ -170,9 +170,9 @@ Fix a reduction over a protocol tree with ambient oracles, a codec over a finite
     \min\left\{1,Q\mu+\frac{(Q+H)^2}{q^{\SpongeCapacity}}\right\}.
   \]
   Both theorems use the same simulator and add \(\IPHVZKError+\sum_i\DSFSCodecBias{i}\).
-  \lean{Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt,
+  \lean{Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_fullSalt,
     Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge_fullSalt,
-    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWithSimulator_firstMessageBound,
     Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledge_firstMessageBound}
   \leanok
   \uses{thm:dsfs_interaction_zero_knowledge, lem:dsfs_interaction_second_hybrid}

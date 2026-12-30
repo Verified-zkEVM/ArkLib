@@ -46,10 +46,10 @@ straight-line knowledge sound with that extractor and budget
 Two forms of one implication derive plain (not round-by-round) knowledge soundness from the
 round-by-round theorems. A test applies `Choreo.nonAdaptiveKnowledgeSoundness_of_rbrKnowledgeSoundness`
 to two rounds of Sum-check. `Spartan.spartan_nonAdaptiveKnowledgeSoundness` applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing`, the form with a
-named extractor, to the whole protocol. What remains open: no protocol under `ArkLib/ProofSystem/`
-instantiates the state-restoration certificates, and no protocol other than FRI
-(`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`) proves measured straight-line knowledge
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing`, the form
+with a named extractor, to the whole protocol. What remains open: no protocol under
+`ArkLib/ProofSystem/` instantiates the state-restoration certificates, and no protocol other than
+FRI (`Fri.fri_nonAdaptiveKnowledgeSoundnessWithResources`) proves measured straight-line knowledge
 soundness. There is no interaction-layer rewinding extractor. The state-restoration and
 Fiat–Shamir knowledge theorems have measured forms ([below](#interaction-layer-security)), which no
 protocol instantiates yet. The interaction-layer state-restoration game adds no salt of its own,
@@ -279,8 +279,8 @@ version is at commit
 `spartan_nonAdaptiveKnowledgeSoundness` proves non-adaptive knowledge soundness of the new Spartan with the
 same error and fresh uniform challenges. Its extractor `spartanStraightLineExtractor` returns
 `spartanExtract tr`. The proof applies
-`OracleVerifier.nonAdaptiveKnowledgeSoundnessWith_of_rbrKnowledgeSoundnessUsing` to the state function
-of `spartan_extractAlong`.
+`OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing` to the
+state function of `spartan_extractAlong`.
 
 Sumcheck on the interaction layer is the Sumcheck in
 [`ArkLib/ProofSystem/Sumcheck/`](../../ArkLib/ProofSystem/Sumcheck/), which
