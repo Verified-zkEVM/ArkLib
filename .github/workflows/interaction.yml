@@ -77,6 +77,12 @@ jobs:
       - name: Fetch dependency cache
         run: lake exe cache get
 
+      # When many modules fetch the lint plugin at once, Lake can link it several times in
+      # parallel, and one link can fail (leanprover/lean4#16874). Building it alone first avoids
+      # the race.
+      - name: Build the lint plugin
+        run: lake build ArkLibLintPlugin:shared
+
       - name: Compile production and acceptance modules
         shell: bash
         run: |
