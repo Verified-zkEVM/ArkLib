@@ -439,7 +439,7 @@ private instance : SampleableType (ZMod 17) := inferInstanceAs (SampleableType (
 `θ = 1 / 4` and `δ = 1 / 2`, and the output relation `Set.univ`. -/
 example :
     (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 2)).rbrKnowledgeSoundness
-      {q | proximityRelation domain schedule 1 (1 / 2) q.1 q.2}
+      (proximityRelation domain schedule 1 (1 / 2))
       (Set.univ : Set (_ × Unit))
       (friRbrError domain schedule 1 2 (1 / 4) (1 / 2)) :=
   fri_rbrKnowledgeSoundness domain schedule scheduleFits 1 2 (1 / 4) (1 / 2) _
@@ -480,7 +480,7 @@ private theorem natDegree_p₀ : p₀.natDegree < 2 ^ (∑ j, (schedule j : ℕ)
   exact this.trans_lt (by simp [schedule])
 
 /-- At radius `5 / 16`, the cubic `p₀` is a witness for the changed word. -/
-example : proximityRelation domain schedule 1 (5 / 16) (Fin.elim0, oneChange) p₀ := by
+example : ((Fin.elim0, oneChange), p₀) ∈ proximityRelation domain schedule 1 (5 / 16) := by
   refine ⟨natDegree_p₀, ?_⟩
   change ((Code.relHammingDist (fun z ↦ oneChange 0 (domain z))
     (fun z ↦ p₀.eval (domain z)) : ℚ≥0) : ℝ) < 5 / 16
@@ -488,7 +488,7 @@ example : proximityRelation domain schedule 1 (5 / 16) (Fin.elim0, oneChange) p�
   norm_num
 
 /-- At radius exactly `1 / 8` the relation is strict, and `p₀` is not a witness. -/
-example : ¬ proximityRelation domain schedule 1 (1 / 8) (Fin.elim0, oneChange) p₀ := by
+example : ((Fin.elim0, oneChange), p₀) ∉ proximityRelation domain schedule 1 (1 / 8) := by
   rintro ⟨-, h⟩
   change ((Code.relHammingDist (fun z ↦ oneChange 0 (domain z))
     (fun z ↦ p₀.eval (domain z)) : ℚ≥0) : ℝ) < 1 / 8 at h
@@ -559,7 +559,7 @@ example : ENNReal.ofReal (1 - min (1 / 8 : ℝ) (5 / 16)) ^ 8 = ENNReal.ofReal (
 `θ = 1 / 8`, `δ = 5 / 16` and `l = 8`. -/
 example :
     (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8)).rbrKnowledgeSoundness
-      {q | proximityRelation domain schedule 1 (5 / 16) q.1 q.2}
+      (proximityRelation domain schedule 1 (5 / 16))
       (Set.univ : Set (_ × Unit))
       (friRbrError domain schedule 1 8 (1 / 8) (5 / 16)) :=
   fri_rbrKnowledgeSoundness domain schedule scheduleFits 1 8 (1 / 8) (5 / 16) _
@@ -575,7 +575,7 @@ example {ProverOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type
     OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources
       (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8))
       (.ofStateless ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 8)⟩)
-      {z | proximityRelation domain schedule 1 (5 / 16) z.1 z.2} Set.univ D
+      (proximityRelation domain schedule 1 (5 / 16)) Set.univ D
       (friStraightLineExtractor domain schedule scheduleFits 1 8 (1 / 8) (5 / 16))
       (∑ j, (foldingError (ω := domain) schedule 1 (1 / 8) j : ℝ≥0∞) +
         ENNReal.ofReal (1 - min (1 / 8 : ℝ) (5 / 16)) ^ 8)
@@ -607,7 +607,7 @@ example {ProverOut : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 8) → Type
     OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources
       (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8))
       (.ofStateless ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 8)⟩)
-      {z | proximityRelation domain schedule 1 (5 / 16) z.1 z.2} Set.univ D
+      (proximityRelation domain schedule 1 (5 / 16)) Set.univ D
       (friStraightLineExtractor domain schedule scheduleFits 1 8 (1 / 8) (5 / 16))
       (∑ j, (foldingError (ω := domain) schedule 1 (1 / 8) j : ℝ≥0∞) +
         ENNReal.ofReal (1 - min (1 / 8 : ℝ) (5 / 16)) ^ 8)

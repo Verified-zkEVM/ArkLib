@@ -192,6 +192,12 @@ open Fri (historySlot)
 /-- The test field `GF(2^8)`, CompPoly's packed binary tower field at level `3`. -/
 abbrev L := BT8
 
+-- A block checks the first word against the same witness that gives the honest claim.
+example (G : Set ((L → L) × Input L 1 3)) (s : L) (r : Fin 3 → L) (r' : Fin 2 → L)
+    (w : Fin 2 → L → L) :
+    ((s, r'), w) ∈ blockLanguage r G 2 1 ↔ ∃ t, (w 0, t) ∈ G ∧ s = honestClaim r t r' :=
+  Set.mem_language_iff (claimWitnessRel r (firstWordRel G 1) 2) ((s, r'), w)
+
 /-- The elements of `GF(2^8)` as the numbers below `256`, by their bit patterns. -/
 def bt8Equiv : Fin 256 ≃ L where
   toFun i := ofNat 3 i

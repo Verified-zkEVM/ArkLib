@@ -92,9 +92,8 @@ variable {n k : ℕ} (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+)
 abbrev friStraightLineMeasured :
     MeasuredKnowledgeStateFunction ArithmeticCostKind oracleRoles (friProtocolSpec F n k l)
       ((Fin 0 → F) × (historySlot F 0).bundle.Data) (fun _ _ => Unit) (fun _ => CPolynomial F)
-      (proximityRelation ω s d δ)
-      (fun stmt tr _ => (oracleVerifier (fri ω s hs d l)).validAcceptance stmt tr
-        {_out | True}) :=
+      (fun x p => (x, p) ∈ proximityRelation ω s d δ)
+      (fun stmt tr _ => (oracleVerifier (fri ω s hs d l)).validAcceptance stmt tr Set.univ) :=
   friMeasuredKnowledgeStateFunction ω s hs d l θ δ (WitOut := Unit) Set.univ
 
 /-- FRI ignores the output witness. Its measured stages therefore apply to any output relation. -/
@@ -103,15 +102,16 @@ def friMeasuredForOutput {DecodedWit : Type}
       Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle × DecodedWit)) :
     MeasuredKnowledgeStateFunction ArithmeticCostKind oracleRoles (friProtocolSpec F n k l)
       ((Fin 0 → F) × (historySlot F 0).bundle.Data) (fun _ _ => DecodedWit)
-      (fun _ => CPolynomial F) (proximityRelation ω s d δ)
+      (fun _ => CPolynomial F) (fun x p => (x, p) ∈ proximityRelation ω s d δ)
       (fun stmt tr w => (oracleVerifier (fri ω s hs d l)).validAcceptance stmt tr
-        {out | (out, w) ∈ outputRelation}) :=
+        (outputLanguageForWitness outputRelation w)) :=
   let M := friStraightLineMeasured ω s hs d l θ δ
   let S := M.stages.comap (W' := fun _ _ => DecodedWit) (WitIn' := fun _ => CPolynomial F)
     (validOutput' := fun stmt tr w => (oracleVerifier (fri ω s hs d l)).validAcceptance
-      stmt tr {out | (out, w) ∈ outputRelation})
+      stmt tr (outputLanguageForWitness outputRelation w))
     id (fun _ w => w) (fun _ _ _ => ()) fun _ _ _ ⟨t, ht, _⟩ => ⟨t, ht, trivial⟩
-  ⟨_, S.weakenInput (relIn' := proximityRelation ω s d δ) fun _ _ ⟨_, hv, rfl⟩ => hv⟩
+  ⟨_, S.weakenInput (relIn' := fun x p => (x, p) ∈ proximityRelation ω s d δ)
+    fun _ _ ⟨_, hv, rfl⟩ => hv⟩
 
 /-- The straight-line extractor ignores the output witness and returns the polynomial that
 the guarded leaf computes from the final statement and the committed words. -/
@@ -168,7 +168,7 @@ theorem fri_nonAdaptiveKnowledgeSoundnessWithResources
       DecodedWit) :
     (oracleVerifier (fri ω s hs d l)).nonAdaptiveKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
-      {z | proximityRelation ω s d δ z.1 z.2} outputRelation D
+      (proximityRelation ω s d δ) outputRelation D
       (friStraightLineExtractor ω s hs d l θ δ)
       (⨆ path : Path (friProtocolSpec F n k l),
         ∑ c ∈ challengeNodesOn oracleRoles (friProtocolSpec F n k l) path,
@@ -178,7 +178,7 @@ theorem fri_nonAdaptiveKnowledgeSoundnessWithResources
       DecodedWit)) :=
     OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing
       (V := oracleVerifier (fri ω s hs d l))
-      (inputRelation := {z | proximityRelation ω s d δ z.1 z.2}) (outputRelation := R)
+      (inputRelation := proximityRelation ω s d δ) (outputRelation := R)
       (friMeasuredForOutput ω s hs d l θ δ R)
       (locallyBounded_friKnowledgeStateFunction ω s hs d l θ δ (WitOut := Unit) Set.univ)
       (KnowledgeStateFunction.MeasuredStages.BudgetAtMost.weakenInput
@@ -201,7 +201,7 @@ theorem fri_nonAdaptiveKnowledgeSoundnessWithResources_le
       DecodedWit) :
     (oracleVerifier (fri ω s hs d l)).nonAdaptiveKnowledgeSoundnessWithResources
       (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
-      {z | proximityRelation ω s d δ z.1 z.2} outputRelation D
+      (proximityRelation ω s d δ) outputRelation D
       (friStraightLineExtractor ω s hs d l θ δ)
       (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l)
       (friStraightLineProgram ω s hs d l θ δ) (fun _ _ => extractCostBound n s d d) :=
