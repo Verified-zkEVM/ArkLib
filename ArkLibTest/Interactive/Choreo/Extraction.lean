@@ -71,13 +71,12 @@ theorem commitKnowledge_bounded :
 
 /-! ### 2. The extractor, computed -/
 
-/-- The output decoder of the first step: no claim, and the output witness `()` for every accepted
-output. -/
-def unitDecoder : Extractor.OutputDecoder (roles := oracleRoles) (protocol := commitProtocolSpec F)
-    (ProverOut := fun _ => Unit)
-    (OracleVerifier.Output F (Committed F)) Unit where
-  claim _ _ := none
-  witness _ _ _ := some ()
+/-- The output decoder of the first step: `Extractor.OutputDecoder.unit`, which makes no claim and
+decodes `()` from every accepted output. -/
+abbrev unitDecoder : Extractor.OutputDecoder (roles := oracleRoles)
+    (protocol := commitProtocolSpec F) (ProverOut := fun _ => Unit)
+    (OracleVerifier.Output F (Committed F)) Unit :=
+  Extractor.OutputDecoder.unit
 
 /-- The straight-line extractor of `commitKnowledge`, which decodes every output witness to
 `()`. -/

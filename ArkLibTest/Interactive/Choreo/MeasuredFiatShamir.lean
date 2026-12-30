@@ -102,8 +102,8 @@ private def evaluate (word : Bool) (input : Option Nat) : Option Nat × Nat :=
   let view : TranscriptAt plainRoles protocol.toPlain tr.path := ⟨tr, rfl⟩
   let program := measured.plainSRProgram (ambient := ambient) (DecodedWit := Option Nat)
     (decode := decode) (fun x t => charged 3 (decode x t)) () tr.path view
-  let args : SRExtractor.ProgramInput ambient Unit protocol.toPlain
-    (Option Nat) () tr.path := (input, [], [])
+  let args : SRExtractor.ProgramInput ambient Unit protocol.toPlain (Option Nat) :=
+    (input, [], [])
   let prepared := program.view args
   let executed := program.program prepared
   (program.run args, (Path.charge program.cost executed

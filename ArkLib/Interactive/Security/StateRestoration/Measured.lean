@@ -91,9 +91,9 @@ section Program
 variable {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type) (protocol : ProtocolSpec)
   (WitIn : Type) (DecodedWit : Type)
 
-/-- At every statement and path, the SR extractor program takes the decoded output witness,
-the prover's public log and the verifier's log. -/
-abbrev SRExtractor.ProgramInput (_stmt : StmtIn) (_path : Path protocol) : Type :=
+/-- The input of an SR extractor program: the decoded output witness, the prover's public log and
+the verifier's log. -/
+abbrev SRExtractor.ProgramInput : Type :=
   DecodedWit × QueryLog (ambient + keyedChallengeSpec StmtIn protocol) × QueryLog ambient
 
 /-- A measured program for an SR extractor: for each input statement, selected path and completed
@@ -101,7 +101,7 @@ view, a program from the decoded output witness and both logs to an optional inp
 selection of the program from the statement, path and view is not charged. -/
 abbrev SRExtractor.Program (ω : Type) : Type 1 :=
   (stmt : StmtIn) → (path : Path protocol) → TranscriptAt plainRoles protocol path →
-    MeasuredProgram (SRExtractor.ProgramInput ambient StmtIn protocol DecodedWit stmt path)
+    MeasuredProgram (SRExtractor.ProgramInput ambient StmtIn protocol DecodedWit)
       (Option WitIn) ω
 
 variable {ambient StmtIn protocol WitIn DecodedWit}

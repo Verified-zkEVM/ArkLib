@@ -366,9 +366,9 @@ theorem srKnowledgeSoundness_of_rbrKnowledgeSoundness
 sampler.** Let the oracle verifier `V` of `p` be round-by-round knowledge sound with the uniform
 sampler of `p` and node errors at most `e`, and let every path of `p` meet at most `k` challenges.
 Then the Fiat–Shamir transform of the plain verifier `V.toPlain` has one extractor with error `(Q +
-k) * e` at every budget `Q`. All keyed challenge queries must count toward the budget. The decoder
-`decode` must turn every valid output witness that `D` decodes from an accepted proof into an output
-witness of `relOut` at the oracle transcript (`hrel`). -/
+k) * e` at every budget `Q`. All keyed challenge queries must count toward the budget. For every
+accepted output `t` and every `w` with `(t, w)` in `outputRelation`, the decoder `decode` must turn
+`w` into an output witness of `relOut` at the oracle transcript (`hrel`). -/
 theorem fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
     {ProverOut : Transcript (ProtocolSpec.narg (Path p.toPlain)) → Type}
     (V : OracleVerifier p StmtIn StmtOut In Out)

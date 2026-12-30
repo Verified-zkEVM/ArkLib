@@ -89,11 +89,11 @@ def srBudgetedProgram
     (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ)) (stmt : StmtIn)
     (path : Path protocol) (view : TranscriptAt plainRoles protocol path) :
     BudgetedProgram
-      (fun x : SRExtractor.ProgramInput ambient StmtIn protocol DecodedWit stmt path =>
+      (fun x : SRExtractor.ProgramInput ambient StmtIn protocol DecodedWit =>
         (decode stmt view.val x.1).bind (M.extractAlong stmt view.val)) (Kind → ℕ) :=
   (((M.stages.programAlong stmt view.val).optionBind fun _ => Nat.zero_le _).comp
     (decodeProgram stmt view.val)).contramap
-    fun x : SRExtractor.ProgramInput ambient StmtIn protocol DecodedWit stmt path => x.1
+    fun x : SRExtractor.ProgramInput ambient StmtIn protocol DecodedWit => x.1
 
 /-- The program of the completed-view extractor of `M` (`srBudgetedProgram`). -/
 def srProgram

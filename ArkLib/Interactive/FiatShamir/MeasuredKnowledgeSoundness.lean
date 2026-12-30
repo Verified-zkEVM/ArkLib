@@ -188,9 +188,9 @@ def readView (protocol : ProtocolSpec) (path : Path protocol) :
 
 /-- The SR input that `SRExtractor.toNARG` passes on: the output witness, the prover's log and the
 world portion of the verifier's log. -/
-abbrev srInput (stmt : StmtIn) (path : Path protocol) :=
+abbrev srInput (path : Path protocol) :=
   (_ : TranscriptAt plainRoles protocol path) ×
-    SRExtractor.ProgramInput ambient StmtIn protocol DecodedWit stmt path
+    SRExtractor.ProgramInput ambient StmtIn protocol DecodedWit
 
 variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
 
@@ -200,7 +200,8 @@ read at node `q` is the verifier log's entry at `(stmt, q)`, if any. On success,
 with the output witness, the prover's log and the world portion of the verifier's log. -/
 def viewProgram {ω : Type} (readCost : ω) (stmt : StmtIn) (path : Path protocol) :
     MeasuredProgram (DecodedWit × QueryLog World × QueryLog World)
-      (Option (srInput (ambient := ambient) (DecodedWit := DecodedWit) stmt path)) ω where
+      (Option (srInput (ambient := ambient) (StmtIn := StmtIn) (DecodedWit := DecodedWit)
+        path)) ω where
   View := DecodedWit × QueryLog World × QueryLog World
   view := id
   Op := ChallengeNode plainRoles protocol
@@ -293,8 +294,9 @@ theorem viewProgram_costAtMost {readCost : ω} (hread : 0 ≤ readCost) {k : ℕ
 
 /-- The number of counted prover queries in an optional SR input, `0` when it is absent. -/
 def srInputSize (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop)
-    [DecidablePred counts] {stmt : StmtIn} {path : Path protocol} :
-    Option (srInput (ambient := ambient) (DecodedWit := DecodedWit) stmt path) → ℕ
+    [DecidablePred counts] {path : Path protocol} :
+    Option (srInput (ambient := ambient) (StmtIn := StmtIn) (DecodedWit := DecodedWit) path) →
+      ℕ
   | none => 0
   | some y => SRExtractor.countedQueries counts y.2.2.1
 
@@ -308,7 +310,7 @@ theorem viewProgram_outputWithin
       (fun x => NARG.countedQueries counts x.2.1) (srInputSize counts) id := fun x p => by
   have key : ∀ o : Option (TranscriptAt plainRoles protocol path),
       srInputSize counts (o.map fun view =>
-        (⟨view, (x.1, x.2.1, QueryLog.fst x.2.2)⟩ : srInput stmt path)) ≤
+        (⟨view, (x.1, x.2.1, QueryLog.fst x.2.2)⟩ : srInput (StmtIn := StmtIn) path)) ≤
         NARG.countedQueries counts x.2.1 := by
     rintro (_ | view)
     · exact Nat.zero_le _

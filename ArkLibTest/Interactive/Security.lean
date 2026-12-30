@@ -923,7 +923,7 @@ def coinLoggedExtractor :
     Extractor.StraightLine counter coin Bool (Bool × Nat) Nat :=
   fun _ tr _ proveLog verifyLog => pure (tr.1, proveLog.length + verifyLog.length)
 
-/-- Reads the challenge and the prover output from the transcript alone. -/
+/-- Returns the transcript's challenge bit and the decoded output witness. -/
 def coinTranscriptExtractor :
     Extractor.TranscriptOnly counter coin Bool (Bool × Nat) Nat :=
   fun _ tr out => pure (tr.1, out)

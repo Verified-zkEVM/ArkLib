@@ -7,15 +7,12 @@ import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
 
 /-! State-restoration tests for witness decoding that can fail or use completed challenges.
 
-Output statement types are plain since the PR that made verifier outputs plain, and relations
-are sets of statement-witness pairs. The first output relation had a witness type that depended
-on the statement (`Bool` after `true`, `Empty` after `false`). It now uses the tagged witness type
-`(t : Bool) × OutputWitness t` and requires the tag to equal the statement, which keeps the same
-valid pairs. The other relations had one witness type and are now plain sets. In
-`Branch`, the output statement type used to depend on the prover's Boolean (`Unit` after `true`,
-`Empty` after `false`). It is now the tagged type `(b : Bool) × BranchTarget b`, which keeps the
-same runs: the `true` branch accepts with `⟨true, ()⟩`, and the `false` branch has no statement
-to accept. A new example checks that the tag of the accepted statement is the path's Boolean. -/
+Relations are sets of statement-witness pairs. The first output relation uses the tagged witness
+type `(t : Bool) × OutputWitness t`, where `OutputWitness true` is `Bool` and `OutputWitness false`
+is `Empty`, and requires the tag to equal the statement. The other relations have one witness
+type. In `Branch`, the output statement has the tagged type `(b : Bool) × BranchTarget b`: the
+`true` branch accepts with `⟨true, ()⟩`, and the `false` branch has no statement to accept. An
+example checks that the tag of the accepted statement is the path's Boolean. -/
 
 namespace Interactive.Tests.SRWitness
 

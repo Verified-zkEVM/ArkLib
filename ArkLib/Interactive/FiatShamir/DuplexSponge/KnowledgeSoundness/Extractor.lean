@@ -25,8 +25,9 @@ and runs the salted Fiat–Shamir extractor on the translated logs.
 ## Proofs and transcripts
 
 A DSFS proof `(salt, path)` is the salted Fiat–Shamir path `⟨salt, path⟩`. The maps
-`proofTranscript` and `saltedTranscript` identify the two transcripts. The decoder reads the
-prover's output through `saltedFamily` and passes the decoded witness to `E` unchanged.
+`proofTranscript` and `saltedTranscript` identify the two transcripts, and `saltedFamily`
+reindexes the prover's output type along them. When the log translation succeeds, `d2sExtractor`
+passes the decoded witness to `E` unchanged.
 
 `d2sExtractor codec E` turns a straight-line extractor `E` for salted Fiat–Shamir into a
 straight-line extractor for DSFS. It makes no sponge queries.
