@@ -426,14 +426,9 @@ theorem Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSound
     V.nonAdaptiveKnowledgeSoundnessWithExtractorUsing world draw inputRelation
       outputRelation D F.straightLineExtractor
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
-  simp only [Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing,
-    Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle, nonAdaptiveStraightLine,
-    Verifier.nonAdaptiveModel, AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
+  refine (V.nonAdaptiveKnowledgeSoundnessWithExtractor_iff (world.prod (.ofStateless draw))
+    inputRelation outputRelation D F.straightLineExtractor _).mpr ?_
   intro stmt prover
-  have marginal := nonAdaptiveStraightLine_marginal WitIn V (world.prod (.ofStateless draw))
-    D.witness F.straightLineExtractor stmt prover
-  refine ⟨?_, le_rfl, ?_⟩
-  · exact marginal
   let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
   have runEq : extractionGame V D.witness F.straightLineExtractor stmt prover =
       (fun obs => (obs, F.extractOutcome D stmt obs)) <$> V.runWithCoins stmt prover := by

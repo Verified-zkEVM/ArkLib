@@ -564,26 +564,18 @@ theorem nonAdaptiveKnowledgeSoundnessWithExtractor_iff (world : StatefulOracle u
       (V.liftOracles (targetSpec := unifSpec + oSpec)).knowledgeSoundnessWith
         world.init world.withImports.impl relIn relOut
         (combinedExtractor E) ε := by
-  simp only [Interactive.Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing,
-    Interactive.Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle,
-    nonAdaptiveStraightLine, Interactive.Verifier.nonAdaptiveModel,
-    AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
+  refine ((embedVerifier V).nonAdaptiveKnowledgeSoundnessWithExtractor_iff
+    (world.prod (.ofStateless
+      (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
+    relIn relOut knowledgeOutputDecoder (liftExtractor E) ε).trans ?_
   constructor
   · intro h Aux stmt aux P
     dsimp only
     rw [legacy_exec_run]
     have hp := prEvent_legacy_knowledge world V E relIn relOut stmt aux P
     rw [StatefulOracle.experiment_prod_ofStateless] at hp
-    exact le_of_eq_of_le hp (h stmt (embedProver P stmt aux)).2.2
+    exact le_of_eq_of_le hp (h stmt (embedProver P stmt aux))
   · intro h stmt adv
-    have hm := nonAdaptiveStraightLine_marginal (ambient := oSpec) (verifierSpec := oSpec)
-      (ProverOut := fun _ => StmtOut × WitOut) (DecodedWit := WitOut)
-      WitIn (embedVerifier V)
-      (world.prod (.ofStateless
-        (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-      Interactive.Extractor.OutputReader.ofPair (liftExtractor E) stmt adv
-      (OracleSpec.SubSpec.identity _)
-    refine ⟨hm, le_rfl, ?_⟩
     have h' := h PUnit stmt ⟨⟩ (translate adv)
     dsimp only at h'
     rw [legacy_exec_run] at h'

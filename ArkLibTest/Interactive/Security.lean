@@ -971,16 +971,11 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin Bool (Bool × Nat) 
 /-- The logged extractor certifies non-adaptive knowledge soundness with zero error. -/
 example : coinVerifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing counterWorld draw
     coinInput anyOutput coinDecoder coinLoggedExtractor 0 := by
-  unfold Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorUsing
-    Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle Verifier.nonAdaptiveModel
-    nonAdaptiveStraightLine
-  rw [AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
+  refine (coinVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff coinOracle
+    coinInput anyOutput coinDecoder coinLoggedExtractor 0).mpr ?_
   intro stmt adv
-  exact ⟨nonAdaptiveStraightLine_marginal (Bool × Nat) coinVerifier coinOracle
-    coinReadWitness coinLoggedExtractor stmt adv (OracleSpec.SubSpec.identity counter),
-    le_refl _,
-    (bad_eq_zero coinLoggedExtractor
-      (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le⟩
+  exact (bad_eq_zero coinLoggedExtractor
+    (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le
 
 /-- The transcript-only extractor certifies the same bound without either log. -/
 example : coinModel.knowledgeSoundnessWithExtractor coinInput anyOutput (fun _ => coinJudgement)

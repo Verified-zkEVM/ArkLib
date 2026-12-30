@@ -1105,11 +1105,10 @@ theorem Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_tsum {ι : Type} {Stm
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
     (h : V.rbrSoundnessUsing world draw inputLanguage outputLanguage ε) :
     V.nonAdaptiveSoundnessUsing world draw inputLanguage outputLanguage
-      (∑' c, ε c) := by
-  have hs := nonAdaptiveSoundness_of_rbrSoundnessUsing (world := world) h
-  rw [Verifier.nonAdaptiveSoundnessUsing, Verifier.nonAdaptiveSoundness_iff] at hs ⊢
-  intro ProverOut stmt hlang p
-  exact (hs ProverOut stmt hlang p).trans (iSup_sum_challengeNodesOn_le_tsum ε)
+      (∑' c, ε c) :=
+  Verifier.nonAdaptiveSoundnessWithOracle_mono
+    (nonAdaptiveSoundness_of_rbrSoundnessUsing h)
+    (iSup_sum_challengeNodesOn_le_tsum ε)
 
 /-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
 challenge nodes, round-by-round soundness implies soundness with error `k • e`. -/
@@ -1124,11 +1123,10 @@ theorem Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing_uniform {ι : Type} {
     (h : V.rbrSoundnessUsing world draw inputLanguage outputLanguage ε) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
     V.nonAdaptiveSoundnessUsing world draw inputLanguage outputLanguage
-      (k • e) := by
-  have hs := nonAdaptiveSoundness_of_rbrSoundnessUsing (world := world) h
-  rw [Verifier.nonAdaptiveSoundnessUsing, Verifier.nonAdaptiveSoundness_iff] at hs ⊢
-  intro ProverOut stmt hlang p
-  exact (hs ProverOut stmt hlang p).trans (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
+      (k • e) :=
+  Verifier.nonAdaptiveSoundnessWithOracle_mono
+    (nonAdaptiveSoundness_of_rbrSoundnessUsing h)
+    (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
 
 end Plain
 

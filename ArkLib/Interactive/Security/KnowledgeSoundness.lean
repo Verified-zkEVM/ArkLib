@@ -289,6 +289,34 @@ abbrev Verifier.nonAdaptiveKnowledgeSoundness
   V.nonAdaptiveKnowledgeSoundnessUsing world (challengeQueryImpl plainRoles protocol)
     inputRelation outputRelation D ε
 
+/-- A fixed straight-line extractor gives non-adaptive knowledge soundness exactly when, for
+each statement and prover, the probability of a valid decoded output with no valid extracted
+input witness is at most `ε`. The extraction game preserves the outcome distribution and the
+straight-line interface assigns zero cost. -/
+theorem Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
+      StmtOut DecodedWit)
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn DecodedWit) (ε : ℝ≥0∞) :
+    V.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle oracle
+      inputRelation outputRelation D E ε ↔
+      ∀ stmt (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut),
+        letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
+        𝒟[oracle.experiment (extractionGame V D.witness E stmt prover)]
+          {(obs, extracted) | D.judgement.valid outputRelation obs ∧
+            ∀ wit ∈ extracted, (stmt, wit) ∉ inputRelation} ≤ ε := by
+  simp only [Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle,
+    nonAdaptiveStraightLine, Verifier.nonAdaptiveModel,
+    AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff]
+  constructor
+  · exact fun h stmt prover => (h stmt prover).2.2
+  · intro h stmt prover
+    have hm := nonAdaptiveStraightLine_marginal WitIn V oracle D.witness E stmt prover
+      (OracleSpec.SubSpec.identity ambient)
+    exact ⟨hm, le_rfl, h stmt prover⟩
+
 /-- Lifting a verifier preserves knowledge soundness for each fixed extractor. The runs and
 extraction experiments agree for every statement and prover, including their marginals. -/
 theorem Verifier.nonAdaptiveKnowledgeSoundnessWithExtractorWithOracle_liftWorld_iff

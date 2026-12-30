@@ -237,6 +237,20 @@ theorem Verifier.nonAdaptiveSoundness_iff {ι : Type} {StmtIn : Type} {ambient :
   intro ProverOut
   exact AdversaryModel.soundness_ofFamily_iff
 
+/-- For any joint ambient and challenge oracle, non-adaptive soundness holds at every larger
+error. -/
+theorem Verifier.nonAdaptiveSoundnessWithOracle_mono {ι StmtIn StmtOut : Type}
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec}
+    {V : Verifier ambient protocol StmtIn StmtOut}
+    {oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol)}
+    {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut} {ε ε' : ℝ≥0∞}
+    (h : V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε)
+    (hε : ε ≤ ε') :
+    V.nonAdaptiveSoundnessWithOracle oracle inputLanguage outputLanguage ε' := by
+  rw [Verifier.nonAdaptiveSoundness_iff] at h ⊢
+  intro ProverOut stmt hlang prover
+  exact (h ProverOut stmt hlang prover).trans hε
+
 /-- Non-adaptive soundness is equivalent to `nonAdaptiveSoundnessWithRun` for the verifier lifted
 past the private coin slot, when the interpretation reassociates the run's queries before
 evaluating the experiment of the non-adaptive model. -/

@@ -395,10 +395,7 @@ theorem agreeTest_nonAdaptiveSoundness
     agreeErr
     agreeBad (fun x _ => agreeBad_bounded x)
     fun x _ tr hchecks hout => agreeBad_occurs x tr hchecks hout
-  unfold Verifier.nonAdaptiveSoundnessUsing at hs ⊢
-  rw [Verifier.nonAdaptiveSoundness_iff] at hs ⊢
-  intro ProverOut stmt hlang p
-  exact (hs ProverOut stmt hlang p).trans iSup_sum_agreeErr_le
+  exact Verifier.nonAdaptiveSoundnessWithOracle_mono hs iSup_sum_agreeErr_le
 
 end Agree
 
