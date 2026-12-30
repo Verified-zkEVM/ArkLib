@@ -85,9 +85,10 @@ noncomputable def oodStageError {n : ℕ} {Chal Idx : Type} [Fintype Chal]
 
 variable [Fintype ι] [DecidableEq F]
 
-/-- The folded claim holds and the folded word agrees with the witness on at least `A` points. -/
-def sampleInput (x : FoldStmt R (k' + c') × O.Data) (w : Fin (2 ^ (k' + c')) → F) : Prop :=
-  CloseTo C A (V x.1.history x.2) w ∧ x.1.claim.Holds w
+/-- The set of pairs whose witness satisfies the folded claim and agrees with the folded
+word on at least `A` points. -/
+def sampleInput : Set ((FoldStmt R (k' + c') × O.Data) × (Fin (2 ^ (k' + c')) → F)) :=
+  {q | CloseTo C A (V q.1.1.history q.1.2) q.2 ∧ q.1.1.claim.Holds q.2}
 
 /-- Restore the fold history on the sampled list of claims. -/
 private def restoreHistory (fs : FoldStmt R (k' + c')) :
@@ -100,8 +101,8 @@ private def restoreHistory (fs : FoldStmt R (k' + c')) :
 variable [Fintype F] [Fintype ι']
   (D : EvaluableCode F c' ι') (A' : ℕ) (word : O.Data → ι' → Fin (2 ^ k') → F)
 
-/-- The position sampler tests agreement with the word determined by the retained history. -/
-def sampleOutput : ReadStmt R × O.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
+/-- The set of pairs for the position sampler, using the word from the retained history. -/
+def sampleOutput : Set ((ReadStmt R × O.Data) × (Fin (2 ^ (k' + c')) → F)) :=
   positionsInRel (X := ReadStmt R) (B := O) D k' A' (fun y => word y.2)
     (fun y => y.1.claims) C A (fun y => V y.1.history y.2)
 
@@ -112,8 +113,8 @@ def sampleAgreement (fs : FoldStmt R (k' + c')) (o : O.Data) :=
 /-- The history map identifies the sampling and position relations. -/
 private def restoreKnowledge (fs : FoldStmt R (k' + c')) :=
   badEventsKnowledgeStateFunction (restoreHistory (O := O) R fs)
-    {q | oodOutRel D k' A' word (sampleAgreement R C A V fs) q.1 q.2}
-    {q | sampleOutput R C A V D A' word q.1 q.2}
+    (oodOutRel D k' A' word (sampleAgreement R C A V fs))
+    (sampleOutput R C A V D A' word)
     (fun _ => .done) (fun _ _ w => w) (fun _ _ _ _ h => .inl h)
 
 section Adapter
@@ -122,15 +123,15 @@ variable {p : OracleProtocolSpec}
   (s : OracleScript (List (LinearClaim F (k' + c'))) O (List (LinearClaim F (k' + c'))) O p
     (Fin (2 ^ (k' + c')) → F) (Fin (2 ^ (k' + c')) → F))
   (K : ∀ fs, (oracleVerifier s).KnowledgeStateFunction
-      {q | oodInRel (B := O) (k := k') (c := c') (sampleAgreement R C A V fs) q.1 q.2}
-      {q | oodOutRel D k' A' word (sampleAgreement R C A V fs) q.1 q.2})
+      (oodInRel (B := O) (k := k') (c := c') (sampleAgreement R C A V fs))
+      (oodOutRel D k' A' word (sampleAgreement R C A V fs)))
 
 /-- Select the sampling state function at the input history. -/
 private def withHistory :
     (oracleVerifier fun fs : FoldStmt R (k' + c') =>
       (s [fs.claim]).bind (restoreHistory R fs)).KnowledgeStateFunction
-      {q | sampleInput R C A V q.1 q.2}
-      {q | sampleOutput R C A V D A' word q.1 q.2} :=
+      (sampleInput R C A V)
+      (sampleOutput R C A V D A' word) :=
   (KnowledgeStateFunction.comapFamily
     (fun fs => bindKnowledgeStateFunction s (restoreHistory R fs) (K fs)
       (restoreKnowledge R C A V D A' word fs))
@@ -168,7 +169,7 @@ end Adapter
 private def noSamples (mode : OodMode) (h : mode.samples = 0)
     (hu : ∀ o, (candidates D k' A' (word o)).card ≤ 1) :=
   badEventsKnowledgeStateFunction (oodStage (B := O) (R := R) S idx mode)
-    {q | sampleInput R C A V q.1 q.2} {q | sampleOutput R C A V D A' word q.1 q.2}
+    (sampleInput R C A V) (sampleOutput R C A V D A' word)
     (fun _ => BadEventTree.none _) (fun _ _ w => w) fun x tr w _ hout => by
       have he : ((oodStage (B := O) S idx mode x.1).eval x.2 tr).2 =
           (⟨x.1.history, [], none, [x.1.claim]⟩, x.2) := by
@@ -195,8 +196,8 @@ variable (mode : OodMode) (hi : 0 < mode.samples → CoversIdx idx)
 retains the history that defines the virtual old word. -/
 @[no_expose] def oodStageKnowledgeStateFunction :
     (oracleVerifier (oodStage (B := O) (R := R) S idx mode)).KnowledgeStateFunction
-      {q | sampleInput R C A V q.1 q.2}
-      {q | sampleOutput R C A V D A' word q.1 q.2} := by
+      (sampleInput R C A V)
+      (sampleOutput R C A V D A' word) := by
   cases mode with
   | none => exact noSamples R C A V S idx D A' word .none rfl (hu rfl)
   | block s =>

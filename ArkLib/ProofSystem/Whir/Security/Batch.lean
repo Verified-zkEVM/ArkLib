@@ -98,18 +98,32 @@ section Relations
 variable {S : Type} (C' : EvaluableCode F c' ι') (k' A' : ℕ)
   (gword : S × O.Data → ι' → Fin (2 ^ k') → F)
 
-/-- The candidate satisfies every pending claim. The accessor reads the claims from a vector,
-a list with an arity check or a fixed list. -/
+/-- The set of input pairs whose candidate satisfies every pending claim. The accessor
+reads the claims from a vector, a list with an arity check or a fixed list. -/
 def batchInRel (pending : S × O.Data → List (LinearClaim F (k' + c'))) :
-    S × O.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
+    Set ((S × O.Data) × (Fin (2 ^ (k' + c')) → F)) :=
   CandidateRel C' k' A' gword pending
 
-/-- **The output relation of a batching stage.** The message is a candidate for the new word that
-satisfies the combined claim, the statement of the output. It has no `MultiCandidate` disjunct. The
-accessor `gword'` reads the new word at the output statement. -/
+@[simp]
+theorem mem_batchInRel_iff (pending : S × O.Data → List (LinearClaim F (k' + c')))
+    (x : S × O.Data) (m : Fin (2 ^ (k' + c')) → F) :
+    (x, m) ∈ batchInRel C' k' A' gword pending ↔
+      m ∈ candidates C' k' A' (gword x) ∧ AllHold (pending x) m :=
+  Iff.rfl
+
+/-- The set of output pairs whose message is a candidate for the new word and satisfies
+the combined claim. `gword'` reads the new word at the output statement. -/
 def batchOutRel (gword' : LinearClaim F (k' + c') × O.Data → ι' → Fin (2 ^ k') → F) :
-    LinearClaim F (k' + c') × O.Data → (Fin (2 ^ (k' + c')) → F) → Prop :=
+    Set ((LinearClaim F (k' + c') × O.Data) × (Fin (2 ^ (k' + c')) → F)) :=
   CandidateRel C' k' A' gword' (fun y => [y.1])
+
+@[simp]
+theorem mem_batchOutRel_iff
+    (gword' : LinearClaim F (k' + c') × O.Data → ι' → Fin (2 ^ k') → F)
+    (x : LinearClaim F (k' + c') × O.Data) (m : Fin (2 ^ (k' + c')) → F) :
+    (x, m) ∈ batchOutRel C' k' A' gword' ↔
+      m ∈ candidates C' k' A' (gword' x) ∧ AllHold [x.1] m :=
+  Iff.rfl
 
 /-- **The output relation of the read stage is the input relation of the batching stage.** With the
 pending claims `fun y => y.1.claims` of the read statement, the two relations unfold to the same
@@ -189,13 +203,15 @@ include hgword in
 /-- Outside the bad event, a witness for the combined claim satisfies the original claims. -/
 theorem mappedBatchSeed_knowledgeTerminal (x : S × O.Data)
     (tr : OracleTranscript (batchSeedSpec C)) (w : Fin (2 ^ (k' + c')) → F)
-    (hout : batchOutRel C' k' A' gword'
-      ((batchSeed (O := O) (W := Fin (2 ^ (k' + c')) → F) B (family x.1)).eval x.2 tr).2 w) :
-    batchInRel C' k' A' gword (fun y => pending y.1) x w ∨
+    (hout :
+      (((batchSeed (O := O) (W := Fin (2 ^ (k' + c')) → F) B (family x.1)).eval
+        x.2 tr).2, w) ∈
+      batchOutRel C' k' A' gword') :
+    (x, w) ∈ batchInRel C' k' A' gword (fun y => pending y.1) ∨
       (mappedBatchSeedBadEvents B C' k' A' pending family gword x).Occurs tr := by
   obtain ⟨ρ, ⟨⟩⟩ := tr
   rw [eval_batchSeed] at hout
-  simp only [batchOutRel, CandidateRel, hgword x.1 x.2 ρ] at hout
+  simp only [mem_batchOutRel_iff, hgword x.1 x.2 ρ] at hout
   have hcb := hout.2 _ (List.mem_singleton_self _)
   rcases allHold_or_combinedBad (pending := pending x.1) hout.1 hcb with hall | hbad
   · exact Or.inl ⟨hout.1, hall⟩
@@ -207,12 +223,12 @@ def mappedBatchSeedKnowledgeStateFunction (hgword : ∀ s o ρ,
     gword' (LinearClaim.combine (B.coeffs ρ) (family s), o) = gword (s, o)) :
     (oracleVerifier (fun s => batchSeed (O := O) (W := Fin (2 ^ (k' + c')) → F) B
       (family s))).KnowledgeStateFunction
-      {q | batchInRel C' k' A' gword (fun y => pending y.1) q.1 q.2}
-      {q | batchOutRel C' k' A' gword' q.1 q.2} :=
+      (batchInRel C' k' A' gword (fun y => pending y.1))
+      (batchOutRel C' k' A' gword') :=
   badEventsKnowledgeStateFunction
     (fun s => batchSeed (O := O) (W := Fin (2 ^ (k' + c')) → F) B (family s))
-    {q | batchInRel C' k' A' gword (fun y => pending y.1) q.1 q.2}
-    {q | batchOutRel C' k' A' gword' q.1 q.2}
+    (batchInRel C' k' A' gword (fun y => pending y.1))
+    (batchOutRel C' k' A' gword')
     (mappedBatchSeedBadEvents B C' k' A' pending family gword) (fun _ _ w => w)
     fun x tr w _ => mappedBatchSeed_knowledgeTerminal B C' k' A' pending family gword gword'
       hgword x tr w
@@ -259,11 +275,11 @@ theorem batchSeed_knowledgeTerminal
     (hgword : batchSeedWordCompat B k' gword gword')
     (x : (Fin t → LinearClaim F (k' + c')) × O.Data)
     (tr : OracleTranscript (batchSeedSpec C)) (w : Fin (2 ^ (k' + c')) → F)
-    (hout : batchOutRel C' k' A' gword'
-      (((batchSeed (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B x.1).eval x.2 tr).2.1,
-        ((batchSeed (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B x.1).eval x.2
-          tr).2.2) w) :
-    batchInRel C' k' A' gword (fun y => List.ofFn y.1) x w ∨
+    (hout :
+      (((batchSeed (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B x.1).eval
+        x.2 tr).2, w) ∈
+      batchOutRel C' k' A' gword') :
+    (x, w) ∈ batchInRel C' k' A' gword (fun y => List.ofFn y.1) ∨
       (batchSeedBadEvents B C' k' A' gword x).Occurs tr :=
   mappedBatchSeed_knowledgeTerminal B C' k' A' List.ofFn id gword gword' hgword x tr w hout
 
@@ -273,8 +289,8 @@ def batchSeedKnowledgeStateFunction
     (hgword : batchSeedWordCompat B k' gword gword') :
     (oracleVerifier
       (batchSeed (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B)).KnowledgeStateFunction
-      {q | batchInRel C' k' A' gword (fun y => List.ofFn y.1) q.1 q.2}
-      {q | batchOutRel C' k' A' gword' q.1 q.2} :=
+      (batchInRel C' k' A' gword (fun y => List.ofFn y.1))
+      (batchOutRel C' k' A' gword') :=
   mappedBatchSeedKnowledgeStateFunction B C' k' A' List.ofFn id gword gword' hgword
 
 /-- **The extractor of `batchSeed` is the identity**: along every transcript it returns the output
@@ -329,8 +345,8 @@ theorem batchSeed_rbrKnowledgeSoundness (hB : B.IsZeroEvading) {L : ℕ}
     (oracleVerifier
       (batchSeed (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F)
         B)).rbrKnowledgeSoundness
-      {q | batchInRel C' k' A' gword (fun y => List.ofFn y.1) q.1 q.2}
-      {q | batchOutRel C' k' A' gword' q.1 q.2}
+      (batchInRel C' k' A' gword (fun y => List.ofFn y.1))
+      (batchOutRel C' k' A' gword')
       (fun _ => batchError B L) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨batchSeedKnowledgeStateFunction B C' k' A' gword gword' hgword,
@@ -368,12 +384,11 @@ theorem batchSeedOfList_knowledgeTerminal
     (tr : OracleTranscript (batchSeedSpec C)) (w : Fin (2 ^ (k' + c')) → F)
     (hchk : ∀ chk ∈ ((batchSeedOfList (O := O) (W := Fin (2 ^ (k' + c')) → F) B x.1).eval
       x.2 tr).1, chk.holds = true)
-    (hout : batchOutRel C' k' A' gword'
-      (((batchSeedOfList (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B x.1).eval x.2
-          tr).2.1,
-        ((batchSeedOfList (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B x.1).eval x.2
-          tr).2.2) w) :
-    batchInRel C' k' A' gword (fun y => y.1) x w ∨
+    (hout :
+      (((batchSeedOfList (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B x.1).eval
+        x.2 tr).2, w) ∈
+      batchOutRel C' k' A' gword') :
+    (x, w) ∈ batchInRel C' k' A' gword (fun y => y.1) ∨
       (batchSeedOfListBadEvents B C' k' A' gword x).Occurs tr := by
   obtain ⟨ρ, ⟨⟩⟩ := tr
   have hlen : x.1.length ≤ t := of_decide_eq_true (hchk _ List.mem_cons_self)
@@ -388,12 +403,12 @@ def batchSeedOfListKnowledgeStateFunction
     (oracleVerifier
       (batchSeedOfList (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F)
         B)).KnowledgeStateFunction
-      {q | batchInRel C' k' A' gword (fun y => y.1) q.1 q.2}
-      {q | batchOutRel C' k' A' gword' q.1 q.2} :=
+      (batchInRel C' k' A' gword (fun y => y.1))
+      (batchOutRel C' k' A' gword') :=
   badEventsKnowledgeStateFunction
     (batchSeedOfList (O := O) (W := Fin (2 ^ (k' + c')) → F) B)
-    {q | batchInRel C' k' A' gword (fun y => y.1) q.1 q.2}
-    {q | batchOutRel C' k' A' gword' q.1 q.2}
+    (batchInRel C' k' A' gword (fun y => y.1))
+    (batchOutRel C' k' A' gword')
     (batchSeedOfListBadEvents B C' k' A' gword) (fun _ _ w => w)
     (batchSeedOfList_knowledgeTerminal B C' k' A' gword gword' hgword)
 
@@ -454,8 +469,8 @@ theorem batchSeedOfList_rbrKnowledgeSoundness (hB : B.IsZeroEvading) {L : ℕ}
     (oracleVerifier
       (batchSeedOfList (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F)
         B)).rbrKnowledgeSoundness
-      {q | batchInRel C' k' A' gword (fun y => y.1) q.1 q.2}
-      {q | batchOutRel C' k' A' gword' q.1 q.2}
+      (batchInRel C' k' A' gword (fun y => y.1))
+      (batchOutRel C' k' A' gword')
       (fun _ => batchError B L) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨batchSeedOfListKnowledgeStateFunction B C' k' A' gword gword' hgword,
@@ -492,12 +507,11 @@ theorem batchSeedFor_knowledgeTerminal
     (hgword : batchSeedForWordCompat B k' cls gword gword')
     (x : Unit × O.Data)
     (tr : OracleTranscript (batchSeedSpec (C cls.length))) (w : Fin (2 ^ (k' + c')) → F)
-    (hout : batchOutRel C' k' A' gword'
-      (((batchSeedFor (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B cls x.1).eval x.2
-          tr).2.1,
-        ((batchSeedFor (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B cls x.1).eval x.2
-          tr).2.2) w) :
-    batchInRel C' k' A' gword (fun _ => cls) x w ∨
+    (hout :
+      (((batchSeedFor (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F) B cls x.1).eval
+        x.2 tr).2, w) ∈
+      batchOutRel C' k' A' gword') :
+    (x, w) ∈ batchInRel C' k' A' gword (fun _ => cls) ∨
       (batchSeedForBadEvents B C' k' A' cls gword x).Occurs tr :=
   mappedBatchSeed_knowledgeTerminal (B cls.length) C' k' A' (fun _ => cls) (fun _ => cls.get)
     gword gword' (fun _ => hgword) x tr w hout
@@ -509,8 +523,8 @@ def batchSeedForKnowledgeStateFunction
     (oracleVerifier
       (batchSeedFor (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F)
         B cls)).KnowledgeStateFunction
-      {q | batchInRel C' k' A' gword (fun _ => cls) q.1 q.2}
-      {q | batchOutRel C' k' A' gword' q.1 q.2} :=
+      (batchInRel C' k' A' gword (fun _ => cls))
+      (batchOutRel C' k' A' gword') :=
   mappedBatchSeedKnowledgeStateFunction (B cls.length) C' k' A' (fun _ => cls) (fun _ => cls.get)
     gword gword' (fun _ => hgword)
 
@@ -560,8 +574,8 @@ theorem batchSeedFor_rbrKnowledgeSoundness (hB : (B cls.length).IsZeroEvading) {
     (oracleVerifier
       (batchSeedFor (n := k' + c') (O := O) (W := Fin (2 ^ (k' + c')) → F)
         B cls)).rbrKnowledgeSoundness
-      {q | batchInRel C' k' A' gword (fun _ => cls) q.1 q.2}
-      {q | batchOutRel C' k' A' gword' q.1 q.2}
+      (batchInRel C' k' A' gword (fun _ => cls))
+      (batchOutRel C' k' A' gword')
       (fun _ => batchError (B cls.length) L) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨batchSeedForKnowledgeStateFunction B C' k' A' cls gword gword' hgword,

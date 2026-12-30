@@ -184,11 +184,11 @@ def whirLevelsKnowledgeStateFunction
     (Ls : Levels F D k C Df kf Cf) → (Ain : ℕ) → (Ps : Ls.Bounds Ain) →
       Marks → Ls.Terminal Ain Ps →
       (oracleVerifier (whirLevels Ls)).KnowledgeStateFunction
-        {q | wordRel C k Ain q.1 q.2}
-        {q | wordRel Cf kf (Ls.outThr Ain Ps) q.1 q.2}
+        (wordRel C k Ain)
+        (wordRel Cf kf (Ls.outThr Ain Ps))
   | .nil C, Ain, _, _, _ =>
-    badEventsKnowledgeStateFunction (whirLevels (.nil C)) {q | wordRel C k Ain q.1 q.2}
-      {q | wordRel C k Ain q.1 q.2}
+    badEventsKnowledgeStateFunction (whirLevels (.nil C)) (wordRel C k Ain)
+      (wordRel C k Ain)
       (fun _ => .done) (fun _ _ w => w) fun _ _ _ _ hout => Or.inl hout
   | .cons L rest, _, Ps, mark, hs =>
     bindKnowledgeStateFunction (levelStep L) (whirLevels rest)
@@ -363,8 +363,8 @@ def whirExtract (W : WhirSpec F D k C) (P : WhirBounds W A)
 stage. -/
 def whirKnowledgeStateFunction (W : WhirSpec F D k C) (P : WhirBounds W A)
     (mark : Marks) (hsec : WhirTerminal W P) :
-    (oracleVerifier (whir W)).KnowledgeStateFunction {q | whirInRel C k A q.1 q.2}
-      {q | whirOutRel W.close.terminalMode q.1 q.2} :=
+    (oracleVerifier (whir W)).KnowledgeStateFunction (whirInRel C k A)
+      (whirOutRel W.close.terminalMode) :=
   bindKnowledgeStateFunction (whirLevels W.levels) (closeStage W.close)
     (whirLevelsKnowledgeStateFunction W.levels A P.levels
       (mark ∘ Nat.succ) hsec.levels)
@@ -430,8 +430,8 @@ derived from the named state function `whirKnowledgeStateFunction` and its local
 path the errors sum to at most `whirErrorSum` (`whirRbrError_sum_le`). -/
 theorem whir_rbrKnowledgeSoundness (W : WhirSpec F D k C) [HasUniformChallenges (whirSpec W)]
     (P : WhirBounds W A) (es : WhirErrors) (hsec : WhirSecurity W P es) :
-    (oracleVerifier (whir W)).rbrKnowledgeSoundness {q | whirInRel C k A q.1 q.2}
-      {q | whirOutRel W.close.terminalMode q.1 q.2}
+    (oracleVerifier (whir W)).rbrKnowledgeSoundness (whirInRel C k A)
+      (whirOutRel W.close.terminalMode)
       (whirRbrError W P es) := by
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨whirKnowledgeStateFunction W P es.mark hsec.terminal,
