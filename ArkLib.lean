@@ -708,6 +708,8 @@ public import ArkLib.Data.Lattices.CyclotomicRing.Norms
 public import ArkLib.Data.Lattices.CyclotomicRing.PowTwo
 public import ArkLib.Data.Lattices.CyclotomicRing.QuotientLift
 public import ArkLib.Data.Lattices.CyclotomicRing.Rq
+public import ArkLib.Data.Lattices.CyclotomicRing.SetupView
+public import ArkLib.Data.Lattices.CyclotomicRing.SharedSetup
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Basis
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Bijectivity
@@ -1400,6 +1402,8 @@ public import ArkLib.ProofSystem.Plonk.Residuals
 public import ArkLib.ProofSystem.Plonk.Security
 public import ArkLib.ProofSystem.RingSwitching.Basic
 public import ArkLib.ProofSystem.RingSwitching.Lift
+public import ArkLib.ProofSystem.RingSwitching.Lift.MixedDegree
+public import ArkLib.ProofSystem.RingSwitching.Lift.PowerLadder
 public import ArkLib.ProofSystem.RingSwitching.Lift.Presentation
 public import ArkLib.ProofSystem.RingSwitching.Lift.Reduction
 public import ArkLib.ProofSystem.RingSwitching.Packing
@@ -1505,6 +1509,7 @@ public import ArkLib.ProofSystem.ToyProblem.Spec.ErasureDecoder
 public import ArkLib.ProofSystem.ToyProblem.Spec.General
 public import ArkLib.ProofSystem.ToyProblem.Spec.KnowledgeSoundness
 public import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
+public import ArkLib.ProofSystem.VanishingCheck.DigitRange
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.GeneratorBatch
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.GrandProduct
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.Residual
