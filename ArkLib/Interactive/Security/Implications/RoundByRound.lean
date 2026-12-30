@@ -27,10 +27,10 @@ Each such challenge has probability at most its error.
 * `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` proves `Verifier.nonAdaptiveSoundness` for
   plain verifiers. `OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` proves
   `OracleVerifier.nonAdaptiveSoundness` for oracle verifiers. The error is
-  `⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c`, where `roles` is `plainRoles` for a plain
-  verifier and `oracleRoles` for an oracle verifier. A protocol may branch on the prover's messages.
-  The sum therefore runs over the challenge nodes of one path of the protocol spec, and the bound
-  takes the worst path.
+  `⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c`, where `roles` is `plainRoles` for a
+  plain verifier and `oracleRoles` for an oracle verifier. A protocol may branch on the prover's
+  messages. The sum therefore runs over the challenge nodes of one path of the protocol spec, and
+  the bound takes the worst path.
 * The `_tsum` forms bound this by the sum of all node errors, and the `_uniform` forms by
   `k • e` when every node error is at most `e` and every path has at most `k` challenges.
 * `card_challengeNodesOn_append` splits the challenge count of a path through an appended
