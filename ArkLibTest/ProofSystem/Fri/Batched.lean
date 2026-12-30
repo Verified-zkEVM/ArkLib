@@ -506,7 +506,7 @@ example : (Choreo.oracleVerifier (bfri 8)).nonAdaptiveSoundness
 `δ`, the honest polynomials witness `batchedProximityRelation` for the honest words. Each has
 degree less than `4`, and the stack of their evaluations is the stack of the honest words. -/
 private theorem honest_batchedProximityRelation (δ : ℝ≥0) :
-    batchedProximityRelation domain schedule 1 δ ((), words polys) polys :=
+    (((), words polys), polys) ∈ batchedProximityRelation domain schedule 1 δ :=
   ⟨fun i ↦ by
     rw [initialDegree]
     exact polys_natDegree_lt i,
@@ -517,8 +517,8 @@ open scoped ENNReal NNReal in
 queries, radii `θ = δ = 1 / 16` and the universal relation with unit witnesses. The errors are those
 of `batchedFri_rbrSoundness`. -/
 example : (Choreo.oracleVerifier (bfri 8)).rbrKnowledgeSoundness
-    {q | batchedProximityRelation domain schedule 1 (1 / 16) q.1 q.2}
-      (Set.univ : Set (_ × Unit))
+    (batchedProximityRelation domain schedule 1 (1 / 16))
+    (Set.univ : Set (_ × Unit))
     (batchedFriRbrError domain schedule 1 8 gen (1 / 16) (1 / 16)) :=
   batchedFri_rbrKnowledgeSoundness domain schedule scheduleFits 1 8 gen (1 / 16) (1 / 16) _
 
@@ -612,7 +612,7 @@ private theorem corruptedWords_not_mem_language_eighth :
 
 -- Both words changed at the point `3`: the joint distance is `1 / 8`, and the honest polynomials
 -- witness the input relation at the closed radius `1 / 8`.
-example : batchedProximityRelation domain schedule 1 (1 / 8) ((), corruptedWords 3 3) polys :=
+example : (((), corruptedWords 3 3), polys) ∈ batchedProximityRelation domain schedule 1 (1 / 8) :=
   ⟨fun i ↦ by
     rw [initialDegree]
     exact polys_natDegree_lt i,
@@ -626,8 +626,9 @@ example : batchedProximityRelation domain schedule 1 (1 / 8) ((), corruptedWords
 -- Word `0` changed at the point `2` and word `1` at the point `3`: each word is at distance
 -- `1 / 8` from its honest word, but the joint distance is `2 / 8`. No family of polynomials
 -- witnesses the input relation at `1 / 8`. The proof goes through `batchedProximityLanguage_eq`.
-example : ¬ ∃ ps, batchedProximityRelation domain schedule 1 (1 / 8) ((), corruptedWords 2 3) ps :=
-  fun hex ↦ corruptedWords_not_mem_language_eighth
-    ((batchedProximityLanguage_eq domain schedule 1 (1 / 8)).symm ▸ hex)
+example : ¬ ∃ ps,
+    (((), corruptedWords 2 3), ps) ∈ batchedProximityRelation domain schedule 1 (1 / 8) := by
+  rw [← Set.mem_language_iff, ← batchedProximityLanguage_eq]
+  exact corruptedWords_not_mem_language_eighth
 
 end Fri.BatchedTest

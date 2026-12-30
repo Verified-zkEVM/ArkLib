@@ -201,12 +201,12 @@ commitment blocks in front. `Choreo.rbrKnowledgeSoundnessUsing_comap` and
 -/
 theorem basefold_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j) (γ : ℕ) :
     (oracleVerifier (basefold β (ϑ := ϑ) (k := k) R γ)).rbrKnowledgeSoundness
-      {q | knowledgeRel 𝔽q β' hrate β q.1 q.2} Set.univ.unitRelation
+      (knowledgeRel 𝔽q β' hrate β) Set.univ.unitRelation
       (basefoldKnowledgeError L ϑ k R γ) := by
   -- for a fixed `r`: the last block, then the closing steps
   have htail (r : Fin (ϑ * (k + 1)) → L) :
       (oracleVerifier fun y => (finalBlock β r y).bind (closingSteps β (k := k) r R γ))
-        |>.rbrKnowledgeSoundness {q | roundKnowledgeRel 𝔽q β' hrate β r k 0 q.1 q.2}
+        |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r k 0)
           Set.univ.unitRelation
           (finalClosingKnowledgeError L ϑ k R γ) := by
     rw [Choreo.rbrKnowledgeSoundness_iff_uniformDraw, uniformDraw_append]
@@ -221,10 +221,10 @@ theorem basefold_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j) (�
     (fun x : L × (Fin (ϑ * (k + 1)) → L) => ((x.1, ![]) : L × (Fin (ϑ * 0) → L))) (hloop r)
   -- `basefold` reads `r` from its input
   have h := Choreo.rbrKnowledgeSoundnessUsing_param _ Prod.snd hfix
-  have hin : knowledgeRel 𝔽q β' hrate β = fun x t =>
-      roundKnowledgeRel 𝔽q β' hrate β x.1.2 0 0 ((x.1.1, ![]), x.2) t := by
-    funext x t
-    exact propext (roundKnowledgeRel_zero_iff 𝔽q β' hrate β x.1.2 x.1.1 ![] x.2 t).symm
+  have hin : knowledgeRel 𝔽q β' hrate β = initialRoundKnowledgeRel 𝔽q β' hrate β := by
+    apply Set.ext
+    rintro ⟨x, t⟩
+    exact (roundKnowledgeRel_zero_iff 𝔽q β' hrate β x.1.2 x.1.1 ![] x.2 t).symm
   rw [hin, basefold_eq_repeatUp_closingSteps]
   exact h
 

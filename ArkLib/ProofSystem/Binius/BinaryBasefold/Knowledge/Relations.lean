@@ -285,17 +285,25 @@ section Relations
 
 variable (β : ℕ → L)
 
-/-- **The input relation of round-by-round knowledge soundness of Binary Basefold** (D18,
-section 7.1): on the claim `s`, the evaluation point `r` and the input word `f⁽⁰⁾`, the witness
-`t` has `s = t(r)`, and `f⁽⁰⁾` is close to the commitment of `t` (`CloseToCommitment`). It is
-weaker than the input relation of completeness, `inputRel β`, which asks
-`f⁽⁰⁾ = encode β t`. -/
+/-- **The input relation of Binary Basefold** (D18, section 7.1) is the set of pairs of an
+input `((s, r), w)` and a witness `t` such that `s = t(r)` and the word `w 0` is close to the
+commitment of `t` (`CloseToCommitment`). The input relation of completeness, `inputRel β`,
+requires the stronger condition `w 0 = encode β t`. -/
 def knowledgeRel :
-    (L × (Fin (ϑ * (k + 1)) → L)) × (Fin 1 → L → L) → Input L 1 (ϑ * (k + 1)) → Prop :=
-  fun x t => x.1.1 = t.val.eval x.1.2 ∧ CloseToCommitment 𝔽q β' hrate β (x.2 0) t
+    Set (((L × (Fin (ϑ * (k + 1)) → L)) × (Fin 1 → L → L)) × Input L 1 (ϑ * (k + 1))) :=
+  {q | q.1.1.1 = q.2.val.eval q.1.1.2 ∧ CloseToCommitment 𝔽q β' hrate β (q.1.2 0) q.2}
 
-/-- **The relation before round `j` of block `b`** (D18, section 7.2), on the claim `s`, the
-challenges `r'` and the words `w = (f⁽⁰⁾, f⁽ϑ⁾, …, f⁽ϑᵇ⁾)`, for the evaluation point `r`:
+omit [Fact (Fintype.card 𝔽q = 2)] [Fact (β' 0 = 1)] [NeZero R] in
+@[simp]
+theorem mem_knowledgeRel_iff (x : (L × (Fin (ϑ * (k + 1)) → L)) × (Fin 1 → L → L))
+    (t : Input L 1 (ϑ * (k + 1))) :
+    (x, t) ∈ knowledgeRel 𝔽q β' hrate β ↔
+      x.1.1 = t.val.eval x.1.2 ∧ CloseToCommitment 𝔽q β' hrate β (x.2 0) t :=
+  Iff.rfl
+
+/-- **The relation before round `j` of block `b`** (D18, section 7.2) is the set of pairs of a
+statement `((s, r'), w)` and a witness `t` satisfying the following condition for evaluation point
+`r`, challenges `r'` and words `w = (f⁽⁰⁾, f⁽ϑ⁾, …, f⁽ϑᵇ⁾)`.
 
   `Bad ∨ (s = honestClaim r t r' ∧ Close f⁽⁰⁾ t ∧ Consistent)`.
 
@@ -303,26 +311,52 @@ challenges `r'` and the words `w = (f⁽⁰⁾, f⁽ϑ⁾, …, f⁽ϑᵇ⁾)`, 
 `FoldingConsistent`. Before round `0` of block `0` it is `knowledgeRel`
 (`roundKnowledgeRel_zero_iff`). -/
 def roundKnowledgeRel (r : Fin (ϑ * (k + 1)) → L) (b j : ℕ) :
-    (L × (Fin (ϑ * b + j) → L)) × (Fin (b + 1) → L → L) → Input L 1 (ϑ * (k + 1)) → Prop :=
-  fun x t => HasFoldingBadEvent 𝔽q β' hrate b j x.1.2 x.2 ∨
-    (x.1.1 = honestClaim r t x.1.2 ∧ CloseToCommitment 𝔽q β' hrate β (x.2 0) t ∧
-      FoldingConsistent 𝔽q β' hrate b j x.1.2 x.2)
+    Set (((L × (Fin (ϑ * b + j) → L)) × (Fin (b + 1) → L → L)) × Input L 1 (ϑ * (k + 1))) :=
+  {q | HasFoldingBadEvent 𝔽q β' hrate b j q.1.1.2 q.1.2 ∨
+    (q.1.1.1 = honestClaim r q.2 q.1.1.2 ∧ CloseToCommitment 𝔽q β' hrate β (q.1.2 0) q.2 ∧
+      FoldingConsistent 𝔽q β' hrate b j q.1.1.2 q.1.2)}
 
-/-- **The relation after the final value `c`** (D18, section 7.2), on the final claim `s'`, all
-`ℓ = ϑ(k + 1)` challenges `r'`, the value `c` and the words `w = (f⁽⁰⁾, …, f⁽ϑᵏ⁾)`, with witness
-`Unit`:
+@[simp]
+theorem mem_roundKnowledgeRel_iff (r : Fin (ϑ * (k + 1)) → L) (b j : ℕ)
+    (x : (L × (Fin (ϑ * b + j) → L)) × (Fin (b + 1) → L → L)) (t : Input L 1 (ϑ * (k + 1))) :
+    (x, t) ∈ roundKnowledgeRel 𝔽q β' hrate β r b j ↔
+      HasFoldingBadEvent 𝔽q β' hrate b j x.1.2 x.2 ∨
+        (x.1.1 = honestClaim r t x.1.2 ∧ CloseToCommitment 𝔽q β' hrate β (x.2 0) t ∧
+          FoldingConsistent 𝔽q β' hrate b j x.1.2 x.2) :=
+  Iff.rfl
+
+/-- The set of input pairs at the start of block zero. Read the evaluation point from the input
+and keep the claim, the word and the witness, starting with an empty challenge history. -/
+def initialRoundKnowledgeRel :
+    Set (((L × (Fin (ϑ * (k + 1)) → L)) × (Fin 1 → L → L)) × Input L 1 (ϑ * (k + 1))) :=
+  {q | (((q.1.1.1, ![]), q.1.2), q.2) ∈ roundKnowledgeRel 𝔽q β' hrate β q.1.1.2 0 0}
+
+/-- **The language after the final value `c`** (D18, section 7.2) consists of the final claims
+`s'`, challenges `r'` of length `ℓ = ϑ(k + 1)`, values `c` and words `w = (f⁽⁰⁾, …, f⁽ϑᵏ⁾)`
+that satisfy the following condition.
 
   `Bad ∨ (s' = eq̃(r, r') · c ∧ Consistent ∧ word k is compliant with the constant c)`.
 
 `Bad` and `Consistent` are those of block `k` after its `ϑ` challenges, and the last conjunct is
 the compliance of block `k` with the constant word `c`. Together the last two are the legacy
 `FinalSumcheckOracleConsistent`. -/
-def finalKnowledgeRel (r : Fin (ϑ * (k + 1)) → L) :
-    (L × (Fin (ϑ * (k + 1)) → L) × L) × (Fin (k + 1) → L → L) → Unit → Prop :=
-  fun x _ => HasFoldingBadEvent 𝔽q β' hrate k ϑ x.1.2.1 x.2 ∨
+def finalKnowledgeLanguage (r : Fin (ϑ * (k + 1)) → L) :
+    Set ((L × (Fin (ϑ * (k + 1)) → L) × L) × (Fin (k + 1) → L → L)) :=
+  {x | HasFoldingBadEvent 𝔽q β' hrate k ϑ x.1.2.1 x.2 ∨
     (x.1.1 = eqTilde r x.1.2.1 * x.1.2.2 ∧ FoldingConsistent 𝔽q β' hrate k ϑ x.1.2.1 x.2 ∧
       BlockCompliant 𝔽q β' hrate k (x.2 (Fin.last k)) (fun _ => x.1.2.2)
-        (challengeSlice x.1.2.1 (ϑ * k) ϑ le_rfl))
+        (challengeSlice x.1.2.1 (ϑ * k) ϑ le_rfl))}
+
+/-- The set of pairs of a statement in `finalKnowledgeLanguage` and the unit witness. -/
+def finalKnowledgeRel (r : Fin (ϑ * (k + 1)) → L) :
+    Set (((L × (Fin (ϑ * (k + 1)) → L) × L) × (Fin (k + 1) → L → L)) × Unit) :=
+  (finalKnowledgeLanguage 𝔽q β' hrate r).unitRelation
+
+@[simp]
+theorem mem_finalKnowledgeRel_iff (r : Fin (ϑ * (k + 1)) → L)
+    (x : (L × (Fin (ϑ * (k + 1)) → L) × L) × (Fin (k + 1) → L → L)) (u : Unit) :
+    (x, u) ∈ finalKnowledgeRel 𝔽q β' hrate r ↔ x ∈ finalKnowledgeLanguage 𝔽q β' hrate r :=
+  Iff.rfl
 
 /-- **The relation before round `0` of block `0` is `knowledgeRel`** (D18, section 7.2). No
 challenge has been drawn: no block has a bad event (`not_blockBadEvent_zero`), no block is
@@ -330,9 +364,10 @@ completed, and the honest claim with no challenges is `t(r)` (`honestClaim_zero`
 later block is different: it can have completed blocks and folding bad events. -/
 theorem roundKnowledgeRel_zero_iff (r : Fin (ϑ * (k + 1)) → L) (s : L) (r' : Fin 0 → L)
     (w : Fin 1 → L → L) (t : Input L 1 (ϑ * (k + 1))) :
-    roundKnowledgeRel 𝔽q β' hrate β r 0 0 ((s, r'), w) t ↔
-      knowledgeRel 𝔽q β' hrate β ((s, r), w) t := by
-  simp only [roundKnowledgeRel, knowledgeRel, HasFoldingBadEvent, FoldingConsistent,
+    (((s, r'), w), t) ∈ roundKnowledgeRel 𝔽q β' hrate β r 0 0 ↔
+      (((s, r), w), t) ∈ knowledgeRel 𝔽q β' hrate β := by
+  refine (mem_roundKnowledgeRel_iff 𝔽q β' hrate β r 0 0 ((s, r'), w) t).trans ?_
+  simp only [mem_knowledgeRel_iff, HasFoldingBadEvent, FoldingConsistent,
     IsEmpty.exists_iff, IsEmpty.forall_iff, false_or, and_true, honestClaim_zero]
   exact or_iff_right (not_blockBadEvent_zero 𝔽q β' hrate _ _ _)
 

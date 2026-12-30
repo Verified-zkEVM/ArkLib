@@ -123,8 +123,8 @@ def guardedExtract (x : FinalStatement F k × (Fin (k + 1) → F → F)) : CPoly
 /-- **The guard does not change `finalRelation`.** If `q` has more than `d` coefficients, its
 degree is at least `d`, and `finalRelation` holds at every polynomial. -/
 theorem finalRelation_guardedExtract_iff (x : FinalStatement F k × (Fin (k + 1) → F → F)) :
-    finalRelation ω s d θ δ x (guardedExtract ω s hs d x) ↔
-      finalRelation ω s d θ δ x (extractPolynomial ω s hs d x.2 x.1.1 x.1.2) := by
+    (x, guardedExtract ω s hs d x) ∈ finalRelation ω s d θ δ ↔
+      (x, extractPolynomial ω s hs d x.2 x.1.1 x.1.2) ∈ finalRelation ω s d θ δ := by
   unfold guardedExtract
   split_ifs with h
   · rfl
@@ -160,9 +160,8 @@ theorem guardedExtractProgram_budget_le (WitOut : Type)
 theorem foldRound_knowledgeTerminalNat (i : Fin k) (x : (Fin i → F) × (Fin (i + 1) → F → F))
     (tr : OracleTranscript (foldProtocolSpec F)) (p : CPolynomial F)
     (_ : ∀ chk ∈ ((foldRound s i x.1).eval x.2 tr).1, chk.holds = true)
-    (hout : boundaryRelationNat ω s d θ δ (i + 1)
-      (((foldRound s i x.1).eval x.2 tr).2.1, ((foldRound s i x.1).eval x.2 tr).2.2) p) :
-    boundaryRelationNat ω s d θ δ i x p ∨ (foldBadEvents ω s d θ i x).Occurs tr := by
+    (hout : (((foldRound s i x.1).eval x.2 tr).2, p) ∈ boundaryRelationNat ω s d θ δ (i + 1)) :
+    (x, p) ∈ boundaryRelationNat ω s d θ δ i ∨ (foldBadEvents ω s d θ i x).Occurs tr := by
   rw [boundaryRelationNat_of_lt ω s d θ δ (i + 1) (by omega)] at hout
   rw [boundaryRelationNat_of_lt ω s d θ δ i (by omega)]
   exact foldRound_knowledgeTerminal ω s d θ δ i x tr p hout
@@ -171,9 +170,8 @@ theorem foldRound_knowledgeTerminalNat (i : Fin k) (x : (Fin i → F) × (Fin (i
 theorem finalFold_knowledgeTerminalNat (x : (Fin k → F) × (Fin (k + 1) → F → F))
     (tr : OracleTranscript (finalProtocolSpec F)) (p : CPolynomial F)
     (hchecks : ∀ chk ∈ ((finalFold s d x.1).eval x.2 tr).1, chk.holds = true)
-    (hout : finalRelation ω s d θ δ
-      (((finalFold s d x.1).eval x.2 tr).2.1, ((finalFold s d x.1).eval x.2 tr).2.2) p) :
-    boundaryRelationNat ω s d θ δ k x p ∨ (finalBadEvents ω s d θ x).Occurs tr := by
+    (hout : (((finalFold s d x.1).eval x.2 tr).2, p) ∈ finalRelation ω s d θ δ) :
+    (x, p) ∈ boundaryRelationNat ω s d θ δ k ∨ (finalBadEvents ω s d θ x).Occurs tr := by
   rw [boundaryRelationNat_of_lt ω s d θ δ k (by omega)]
   exact finalFold_knowledgeTerminal ω s d θ δ x tr p hchecks hout
 
@@ -184,7 +182,7 @@ theorem queryRound_knowledgeTerminalGuarded {WitOut : Type}
     (tr : OracleTranscript (queryProtocolSpec n l)) (w : WitOut)
     (hchecks : ∀ chk ∈ ((queryRound ω s hs l x.1).eval x.2 tr).1, chk.holds = true)
     (_ : (((queryRound ω s hs l x.1).eval x.2 tr).2, w) ∈ relOut) :
-    finalRelation ω s d θ δ x (guardedExtract ω s hs d x) ∨
+    (x, guardedExtract ω s hs d x) ∈ finalRelation ω s d θ δ ∨
       (queryKnowledgeBadEvents ω s hs d l θ δ x).Occurs tr :=
   (queryRound_knowledgeTerminal ω s hs d l θ δ x tr hchecks).imp_left
     (finalRelation_guardedExtract_iff ω s hs d θ δ x).mpr
@@ -194,22 +192,22 @@ theorem queryRound_knowledgeTerminalGuarded {WitOut : Type}
 the polynomial. -/
 def foldRoundKnowledgeStateFunction (i : Fin k) :
     (oracleVerifier (foldRound s i)).KnowledgeStateFunction
-      {q | boundaryRelationNat ω s d θ δ i q.1 q.2}
-      {q | boundaryRelationNat ω s d θ δ (i + 1) q.1 q.2} :=
+      (boundaryRelationNat ω s d θ δ i)
+      (boundaryRelationNat ω s d θ δ (i + 1)) :=
   badEventsKnowledgeStateFunction (foldRound s i)
-    {q | boundaryRelationNat ω s d θ δ i q.1 q.2}
-    {q | boundaryRelationNat ω s d θ δ (i + 1) q.1 q.2} (foldBadEvents ω s d θ i) (fun _ _ p => p)
+    (boundaryRelationNat ω s d θ δ i)
+    (boundaryRelationNat ω s d θ δ (i + 1)) (foldBadEvents ω s d θ i) (fun _ _ p => p)
     (foldRound_knowledgeTerminalNat ω s d θ δ i)
 
 /-- **The state function of the final fold**, from `boundaryRelationNat k` to `finalRelation`: the
 bad-event state function of `finalBadEvents`, whose leaf keeps the polynomial. -/
 def finalFoldKnowledgeStateFunction :
     (oracleVerifier (finalFold s d)).KnowledgeStateFunction
-      {q | boundaryRelationNat ω s d θ δ k q.1 q.2}
-      {q | finalRelation ω s d θ δ q.1 q.2} :=
+      (boundaryRelationNat ω s d θ δ k)
+      (finalRelation ω s d θ δ) :=
   badEventsKnowledgeStateFunction (finalFold s d)
-    {q | boundaryRelationNat ω s d θ δ k q.1 q.2}
-    {q | finalRelation ω s d θ δ q.1 q.2} (finalBadEvents ω s d θ) (fun _ _ p => p)
+    (boundaryRelationNat ω s d θ δ k)
+    (finalRelation ω s d θ δ) (finalBadEvents ω s d θ) (fun _ _ p => p)
     (finalFold_knowledgeTerminalNat ω s d θ δ)
 
 /-- **The state function of the query round**, from `finalRelation` to any output relation: the
@@ -218,10 +216,10 @@ def queryRoundKnowledgeStateFunction {WitOut : Type}
     (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
       WitOut)) :
     (oracleVerifier (queryRound ω s hs l)).KnowledgeStateFunction
-      {q | finalRelation ω s d θ δ q.1 q.2}
+      (finalRelation ω s d θ δ)
       relOut :=
   badEventsKnowledgeStateFunction (queryRound ω s hs l)
-    {q | finalRelation ω s d θ δ q.1 q.2}
+    (finalRelation ω s d θ δ)
     relOut
     (queryKnowledgeBadEvents ω s hs d l θ δ) (fun x _ _ => guardedExtract ω s hs d x)
     (queryRound_knowledgeTerminalGuarded ω s hs d l θ δ relOut)
@@ -232,7 +230,7 @@ def finalQueryKnowledgeStateFunction {WitOut : Type}
     (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
       WitOut)) :
     (oracleVerifier fun x => (finalFold s d x).bind (queryRound ω s hs l)).KnowledgeStateFunction
-      {q | boundaryRelationNat ω s d θ δ k q.1 q.2} relOut :=
+      (boundaryRelationNat ω s d θ δ k) relOut :=
   bindKnowledgeStateFunction _ _ (finalFoldKnowledgeStateFunction ω s d θ δ)
     (queryRoundKnowledgeStateFunction ω s hs d l θ δ relOut)
 
@@ -244,7 +242,7 @@ def friKnowledgeStateFunction {WitOut : Type}
     (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
       WitOut)) :
     (oracleVerifier (fri ω s hs d l)).KnowledgeStateFunction
-      {q | proximityRelation ω s d δ q.1 q.2}
+      (proximityRelation ω s d δ)
       relOut :=
   KnowledgeStateFunction.weakenInput
     (repeatUpKnowledgeStateFunction (T := fun i => Fin i → F)
@@ -252,7 +250,7 @@ def friKnowledgeStateFunction {WitOut : Type}
       (p := fun _ => foldProtocolSpec F) (Wit := fun _ => CPolynomial F)
       (outputRelation := relOut) k
       (fun i x => foldRound s i x) (fun x => (finalFold s d x).bind (queryRound ω s hs l))
-      (fun i => {q | boundaryRelationNat ω s d θ δ i q.1 q.2})
+      (boundaryRelationNat ω s d θ δ)
       (fun i => foldRoundKnowledgeStateFunction ω s d θ δ i)
       (finalQueryKnowledgeStateFunction ω s hs d l θ δ relOut))
     fun x p h => by
@@ -307,7 +305,7 @@ theorem locallyBounded_friKnowledgeStateFunction {WitOut : Type}
       (p := fun _ => foldProtocolSpec F) (Wit := fun _ => CPolynomial F)
       (outputRelation := relOut) k
       (fun i x => foldRound s i x) (fun x => (finalFold s d x).bind (queryRound ω s hs l))
-      (fun i => {q | boundaryRelationNat ω s d θ δ i q.1 q.2})
+      (boundaryRelationNat ω s d θ δ)
       (Fbody := foldRoundKnowledgeStateFunction ω s d θ δ)
       (Ftail := finalQueryKnowledgeStateFunction ω s hs d l θ δ relOut)
       (fun i _ => foldingError (ω := ω) s d θ i.castSucc) hfold htail stmt)
@@ -406,11 +404,17 @@ def friMeasuredStages {WitOut : Type}
       (W := fun _ => CPolynomial F) (p := fun _ => foldProtocolSpec F)
       (Wit := fun _ => CPolynomial F) (outputRelation := relOut) k (fun i x => foldRound s i x)
       (fun x => (finalFold s d x).bind (queryRound ω s hs l))
-      (fun i => {q | boundaryRelationNat ω s d θ δ i q.1 q.2})
+      (boundaryRelationNat ω s d θ δ)
       (fun i => foldRoundMeasuredStages ω s d θ δ i)
       (finalQueryMeasuredStages ω s hs d l θ δ relOut)
       (budgetAtMost_foldRoundMeasuredStages ω s d θ δ)
       (budgetAtMost_finalQueryMeasuredStages ω s hs d l θ δ relOut)) _
+
+/-- The output language for a fixed witness `w`. The preimage keeps the whole verifier output
+and pairs it with `w` to test membership in `relOut`. -/
+def outputLanguageForWitness {Out WitOut : Type} (relOut : Set (Out × WitOut)) (w : WitOut) :
+    Set Out :=
+  (fun out => (out, w)) ⁻¹' relOut
 
 /-- **The measured knowledge state function of `fri`**: `friKnowledgeStateFunction` with the stage
 programs `friMeasuredStages`, as a `MeasuredKnowledgeStateFunction` over the kinds of arithmetic
@@ -420,9 +424,9 @@ def friMeasuredKnowledgeStateFunction {WitOut : Type}
       WitOut)) :
     MeasuredKnowledgeStateFunction ArithmeticCostKind oracleRoles (friProtocolSpec F n k l)
       ((Fin 0 → F) × (historySlot F 0).bundle.Data) (fun _ _ => WitOut) (fun _ => CPolynomial F)
-      (proximityRelation ω s d δ)
+      (fun x p => (x, p) ∈ proximityRelation ω s d δ)
       (fun stmt tr w => (oracleVerifier (fri ω s hs d l)).validAcceptance stmt tr
-        {out | (out, w) ∈ relOut}) where
+        (outputLanguageForWitness relOut w)) where
   toKnowledgeStateFunction := friKnowledgeStateFunction ω s hs d l θ δ relOut
   stages := friMeasuredStages ω s hs d l θ δ relOut
 

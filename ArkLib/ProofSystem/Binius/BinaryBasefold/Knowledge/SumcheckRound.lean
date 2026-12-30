@@ -175,7 +175,7 @@ def roundStateAfterChallenge (r : Fin (ϑ * (k + 1)) → L) (b j : ℕ)
     (x : (L × (Fin (ϑ * b + j) → L)) × (Fin (b + 1) → L → L)) (h : Message L 2) (y : L)
     (t : Input L 1 (ϑ * (k + 1))) : Prop :=
   evaluate L 2 h 0 + evaluate L 2 h 1 = x.1.1 ∧
-    roundKnowledgeRel 𝔽q β' hrate β r b (j + 1) ((evaluate L 2 h y, Fin.snoc x.1.2 y), x.2) t
+    (((evaluate L 2 h y, Fin.snoc x.1.2 y), x.2), t) ∈ roundKnowledgeRel 𝔽q β' hrate β r b (j + 1)
 
 omit [SampleableType L] in
 /-- **A bad challenge outside the fresh folding bad event.** Suppose the witness `t` gives the
@@ -214,8 +214,8 @@ the witness `t`. -/
 theorem sumcheckRound_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) {b j : ℕ} (hb : b ≤ k) (hj : j < ϑ) :
     (oracleVerifier (sumcheckRound r (ϑ * b + j) (B := (historySlot L b).bundle)))
-      |>.rbrKnowledgeSoundness {q | roundKnowledgeRel 𝔽q β' hrate β r b j q.1 q.2}
-        {q | roundKnowledgeRel 𝔽q β' hrate β r b (j + 1) q.1 q.2}
+      |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r b j)
+        (roundKnowledgeRel 𝔽q β' hrate β r b (j + 1))
         (roundKnowledgeError L (ϑ * (k + 1)) R ϑ b) := by
   have hi : ϑ * b + j < ϑ * (k + 1) := by have := blockEnd_le (ϑ := ϑ) hb; omega
   refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
