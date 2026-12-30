@@ -60,8 +60,6 @@ error.
 * `Verifier.prEvent_experiment_le_of_escape`: the union bound for the non-adaptive experiment of a
   plain verifier, for any prefix event whose first flip at each challenge is bounded by the node
   error.
-* `AdversaryModel.knowledgeSoundnessWithExtractor_mono` and
-  `AdversaryModel.knowledgeSoundness_mono`: knowledge soundness holds with every larger error.
 
 ## Implementation notes
 
@@ -329,31 +327,6 @@ theorem escapeAlong_of_extractOutcome
     exact hwit
 
 end KnowledgeStateFunction
-
-/-! ### Monotonicity in the error -/
-
-section Mono
-
-variable {StmtIn WitIn Outcome StmtOut WitOut : Type} {M : AdversaryModel StmtIn Outcome}
-  {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
-  {J : StmtIn → OutputJudgement Outcome StmtOut WitOut} {I : ExtractionInterface M WitIn}
-  {ε ε' budget : ℝ≥0∞}
-
-/-- Knowledge soundness for one extractor with error `ε` holds with every larger error. -/
-theorem AdversaryModel.knowledgeSoundnessWithExtractor_mono {E : I.Ext}
-    (h : M.knowledgeSoundnessWithExtractor inputRelation outputRelation J I E ε budget)
-    (hε : ε ≤ ε') :
-    M.knowledgeSoundnessWithExtractor inputRelation outputRelation J I E ε' budget :=
-  fun adv => ⟨(h adv).1, (h adv).2.1, (h adv).2.2.trans hε⟩
-
-/-- Knowledge soundness with error `ε` holds with every larger error. -/
-theorem AdversaryModel.knowledgeSoundness_mono
-    (h : M.knowledgeSoundness inputRelation outputRelation J I ε budget) (hε : ε ≤ ε') :
-    M.knowledgeSoundness inputRelation outputRelation J I ε' budget :=
-  let ⟨E, hE⟩ := h
-  ⟨E, knowledgeSoundnessWithExtractor_mono hE hε⟩
-
-end Mono
 
 /-! ### Plain verifiers -/
 
