@@ -833,7 +833,7 @@ the chart of `f` exactly when the claim holds on the message and the smooth code
 message agrees with `f` on at least `A` fibers. -/
 theorem whirInRel_fiberWord_iff (D : SmoothCosetFftDomain (k + n) F) (A : ℕ)
     (cl : LinearClaim F (k + c)) (f : Fin (2 ^ (k + n)) → F) (m : Fin (2 ^ (k + c)) → F) :
-    whirInRel (foldedCode D c) k A (cl, fiberWord D f) m ↔
+    ((cl, fiberWord D f), m) ∈ whirInRel (foldedCode D c) k A ↔
       cl.Holds m ∧ A ≤ fiberAgreement ((smoothCode D (k + c)).enc m) f := by
   rw [whirInRel_iff, ← fiberWord_enc D]
   exact and_congr_right fun _ => by rw [← card_agree_fiberWord]
@@ -844,7 +844,7 @@ constrained Reed–Solomon code of the claim and agrees with `f` on at least `A`
 theorem whirInRel_fiberWord_iff_constrained (D : SmoothCosetFftDomain (k + n) F) (hc : c ≤ n)
     (A : ℕ) (cl : LinearClaim F (k + c)) (f : Fin (2 ^ (k + n)) → F)
     (m : Fin (2 ^ (k + c)) → F) :
-    whirInRel (foldedCode D c) k A (cl, fiberWord D f) m ↔
+    ((cl, fiberWord D f), m) ∈ whirInRel (foldedCode D c) k A ↔
       (smoothCode D (k + c)).enc m ∈
           ReedSolomon.constrainedCode D (k + c) (linearWeightPoly cl.weight) cl.value ∧
         A ≤ fiberAgreement ((smoothCode D (k + c)).enc m) f := by
@@ -861,9 +861,10 @@ the chart of `f` has a witness exactly when some word of the constrained Reed–
 claim agrees with `f` on at least `A` fibers. -/
 theorem exists_whirInRel_iff (D : SmoothCosetFftDomain (k + n) F) (hc : c ≤ n) (A : ℕ)
     (cl : LinearClaim F (k + c)) (f : Fin (2 ^ (k + n)) → F) :
-    (∃ m, whirInRel (foldedCode D c) k A (cl, fiberWord D f) m) ↔
+    (cl, fiberWord D f) ∈ (whirInRel (foldedCode D c) k A).language ↔
       ∃ g ∈ ReedSolomon.constrainedCode D (k + c) (linearWeightPoly cl.weight) cl.value,
         A ≤ fiberAgreement g f := by
+  rw [Set.mem_language_iff]
   constructor
   · rintro ⟨m, hm⟩
     exact ⟨_, ((whirInRel_fiberWord_iff_constrained D hc A cl f m).1 hm)⟩
@@ -876,7 +877,7 @@ at threshold `2 ^ n` on the chart of `f` has a witness exactly when `f` lies in 
 Reed–Solomon code of the claim. -/
 theorem exists_whirInRel_full_iff (D : SmoothCosetFftDomain (k + n) F) (hc : c ≤ n)
     (cl : LinearClaim F (k + c)) (f : Fin (2 ^ (k + n)) → F) :
-    (∃ m, whirInRel (foldedCode D c) k (2 ^ n) (cl, fiberWord D f) m) ↔
+    (cl, fiberWord D f) ∈ (whirInRel (foldedCode D c) k (2 ^ n)).language ↔
       f ∈ ReedSolomon.constrainedCode D (k + c) (linearWeightPoly cl.weight) cl.value := by
   rw [exists_whirInRel_iff D hc]
   constructor
@@ -891,22 +892,29 @@ theorem exists_whirInRel_full_iff (D : SmoothCosetFftDomain (k + n) F) (hc : c �
   · intro hf
     exact ⟨f, hf, by simp [fiberAgreement]⟩
 
-/-- **The input relation of WHIR on the smooth domain.** The smooth codeword of the message lies
+/-- The set of WHIR input pairs on the smooth domain. The smooth codeword of the message lies
 in the constrained Reed–Solomon code of the claim. Its block distance `Δ_b` from the smooth word
 `x.2` ([ACFY24], Definition 4.17, with `k` row bits) is at most `2 ^ n - A`, written as
 `A + Δ_b ≤ 2 ^ n`. -/
 def SmoothRel (D : SmoothCosetFftDomain (k + n) F) (c A : ℕ) :
-    LinearClaim F (k + c) × (Fin (2 ^ (k + n)) → F) → (Fin (2 ^ (k + c)) → F) → Prop :=
-  fun x m => (smoothCode D (k + c)).enc m ∈
-      ReedSolomon.constrainedCode D (k + c) (linearWeightPoly x.1.weight) x.1.value ∧
-    A + BlockRelDistance.blockDistance k D ((smoothCode D (k + c)).enc m) x.2 ≤ 2 ^ n
+    Set ((LinearClaim F (k + c) × (Fin (2 ^ (k + n)) → F)) × (Fin (2 ^ (k + c)) → F)) :=
+  {q | (smoothCode D (k + c)).enc q.2 ∈
+      ReedSolomon.constrainedCode D (k + c) (linearWeightPoly q.1.1.weight) q.1.1.value ∧
+    A + BlockRelDistance.blockDistance k D ((smoothCode D (k + c)).enc q.2) q.1.2 ≤ 2 ^ n}
+
+/-- The set of input pairs that keep the claim and message and read the interleaved
+oracle as a smooth word. -/
+def smoothWordRel (D : SmoothCosetFftDomain (k + n) F) (c A : ℕ) :
+    Set ((LinearClaim F (k + c) × (wordSlot F (Fin (2 ^ n)) k).bundle.Data) ×
+      (Fin (2 ^ (k + c)) → F)) :=
+  (fun q => ((q.1.1, smoothWord D q.1.2), q.2)) ⁻¹' SmoothRel D c A
 
 /-- **The input relation of WHIR is the smooth relation** read through the chart: for `c ≤ n`,
 `whirInRel` holds on an interleaved word exactly when `SmoothRel` holds on its smooth word. -/
 theorem whirInRel_iff_smoothRel (D : SmoothCosetFftDomain (k + n) F) (hc : c ≤ n) (A : ℕ)
     (x : LinearClaim F (k + c) × (wordSlot F (Fin (2 ^ n)) k).bundle.Data)
     (m : Fin (2 ^ (k + c)) → F) :
-    whirInRel (foldedCode D c) k A x m ↔ SmoothRel D c A (x.1, smoothWord D x.2) m := by
+    (x, m) ∈ whirInRel (foldedCode D c) k A ↔ ((x.1, smoothWord D x.2), m) ∈ SmoothRel D c A := by
   obtain ⟨cl, o⟩ := x
   have h := whirInRel_fiberWord_iff_constrained D hc A cl (smoothWord D o) m
   rw [fiberWord_smoothWord] at h

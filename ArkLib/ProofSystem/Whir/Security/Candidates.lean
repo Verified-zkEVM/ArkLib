@@ -300,15 +300,24 @@ section Relations
 
 variable [Fintype F] [Fintype ι] [DecidableEq F] {S : Type} {B : OracleBundle}
 
-/-- **The candidate relation.** The message `m` is a candidate for the word of the input, with
+/-- The set of pairs `(x, m)` where the message is a candidate for the input word with
 threshold `A`, and every pending claim of the input holds on `m`. The word `word x` and the claims
 `claims x` are read from the statement and the oracle data `x`, so the same relation serves a word
 read through an oracle map and the virtual word of a level. -/
 def CandidateRel (C : EvaluableCode F c ι) (k A : ℕ)
     (word : S × B.Data → ι → Fin (2 ^ k) → F)
     (claims : S × B.Data → List (LinearClaim F (k + c))) :
-    S × B.Data → (Fin (2 ^ (k + c)) → F) → Prop :=
-  fun x m => m ∈ candidates C k A (word x) ∧ AllHold (claims x) m
+    Set ((S × B.Data) × (Fin (2 ^ (k + c)) → F)) :=
+  {q | q.2 ∈ candidates C k A (word q.1) ∧ AllHold (claims q.1) q.2}
+
+@[simp]
+theorem mem_CandidateRel_iff (C : EvaluableCode F c ι) (k A : ℕ)
+    (word : S × B.Data → ι → Fin (2 ^ k) → F)
+    (claims : S × B.Data → List (LinearClaim F (k + c)))
+    (x : S × B.Data) (m : Fin (2 ^ (k + c)) → F) :
+    (x, m) ∈ CandidateRel C k A word claims ↔
+      m ∈ candidates C k A (word x) ∧ AllHold (claims x) m :=
+  Iff.rfl
 
 /-- **Two candidates at one input.** At the input `x`, two distinct messages are candidates for the
 word with threshold `A` that satisfy every pending claim (`CandidateRel`). Its negation says that
@@ -317,23 +326,24 @@ def MultiCandidate (C : EvaluableCode F c ι) (k A : ℕ)
     (word : S × B.Data → ι → Fin (2 ^ k) → F)
     (claims : S × B.Data → List (LinearClaim F (k + c)))
     (x : S × B.Data) : Prop :=
-  ∃ m₁ m₂, m₁ ≠ m₂ ∧ CandidateRel C k A word claims x m₁ ∧ CandidateRel C k A word claims x m₂
+  ∃ m₁ m₂, m₁ ≠ m₂ ∧ (x, m₁) ∈ CandidateRel C k A word claims ∧
+    (x, m₂) ∈ CandidateRel C k A word claims
 
-/-- **The unique candidate.** The message `m` is a candidate for the word of the input `x` with
-threshold `A` that satisfies every pending claim, and every other message with these properties
-equals `m`. -/
+/-- The set of pairs `(x, m)` where `m` is the unique candidate at threshold `A` for
+the word of `x` that satisfies every pending claim. -/
 def UniqueCandidateRel (C : EvaluableCode F c ι) (k A : ℕ)
     (word : S × B.Data → ι → Fin (2 ^ k) → F)
     (claims : S × B.Data → List (LinearClaim F (k + c))) :
-    S × B.Data → (Fin (2 ^ (k + c)) → F) → Prop :=
-  fun x m => CandidateRel C k A word claims x m ∧ ∀ m', CandidateRel C k A word claims x m' → m' = m
+    Set ((S × B.Data) × (Fin (2 ^ (k + c)) → F)) :=
+  {q | q ∈ CandidateRel C k A word claims ∧
+    ∀ m', (q.1, m') ∈ CandidateRel C k A word claims → m' = q.2}
 
 /-- A unique candidate is a candidate. -/
 theorem UniqueCandidateRel.candidateRel {C : EvaluableCode F c ι} {k A : ℕ}
     {word : S × B.Data → ι → Fin (2 ^ k) → F}
     {claims : S × B.Data → List (LinearClaim F (k + c))} {x : S × B.Data}
-    {m : Fin (2 ^ (k + c)) → F} (h : UniqueCandidateRel C k A word claims x m) :
-    CandidateRel C k A word claims x m :=
+    {m : Fin (2 ^ (k + c)) → F} (h : (x, m) ∈ UniqueCandidateRel C k A word claims) :
+    (x, m) ∈ CandidateRel C k A word claims :=
   h.1
 
 /-- **More claims mean fewer candidates.** Suppose every message that satisfies the claims

@@ -105,23 +105,22 @@ variable {F : Type} [Field F] {c : ℕ}
 
 section Message
 
-variable {X : Type} {B : OracleBundle} (rel : X × B.Data → (Fin (2 ^ c) → F) → Prop)
+variable {X : Type} {B : OracleBundle} (rel : Set ((X × B.Data) × (Fin (2 ^ c) → F)))
 
-/-- **The output relation of `finalMessage`.** The relation `rel` holds at the statement and the
-oracle data of the output, with the message that the prover sent as the witness. The output witness
-is not read. -/
+/-- The set of output pairs for `finalMessage`. Keep the original statement and oracle
+data and use the sent message as the witness for `rel`. The output witness is ignored. -/
 def finalMessageOutRel :
-    (X × (Fin (2 ^ c) → F)) × B.Data → (Fin (2 ^ c) → F) → Prop :=
-  fun out _ => rel (out.1.1, out.2) out.1.2
+    Set (((X × (Fin (2 ^ c) → F)) × B.Data) × (Fin (2 ^ c) → F)) :=
+  (fun q => ((q.1.1.1, q.1.2), q.1.1.2)) ⁻¹' rel
 
 /-- **The state function of `finalMessage`**, from `rel` to `finalMessageOutRel rel`: the bad-event
 state function with no bad event, whose leaf is the clear message of the transcript. -/
 def finalMessageKnowledgeStateFunction :
     (oracleVerifier (finalMessage (c := c) (F := F) (B := B) (X := X))).KnowledgeStateFunction
-      {q | rel q.1 q.2} {q | finalMessageOutRel rel q.1 q.2} :=
+      rel (finalMessageOutRel rel) :=
   badEventsKnowledgeStateFunction (finalMessage (c := c) (F := F) (B := B) (X := X))
-    {q | rel q.1 q.2}
-    {q | finalMessageOutRel rel q.1 q.2} (fun _ => .message fun _ => .done) (fun _ tr _ => tr.1)
+    rel
+    (finalMessageOutRel rel) (fun _ => .message fun _ => .done) (fun _ tr _ => tr.1)
     (fun _ _ _ _ h => Or.inl h)
 
 omit [Field F] in
@@ -139,7 +138,7 @@ theorem finalMessageKnowledgeStateFunction_locallyBounded :
     KnowledgeStateFunction.LocallyBounded (finalMessageKnowledgeStateFunction rel)
       ⟨uniformDraw (finalMessageSpec F c)⟩ (fun _ => 0) :=
   locallyBounded_badEventsKnowledgeStateFunction
-    (finalMessage (c := c) (F := F) (B := B) (X := X)) {q | rel q.1 q.2}
+    (finalMessage (c := c) (F := F) (B := B) (X := X)) rel
       _ (fun _ => .message fun _ => .done) _
     (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
 
@@ -149,7 +148,7 @@ statement and the message to `finalMessageOutRel rel`, with the uniform sampler 
 extractor returns the clear message of the transcript. -/
 theorem finalMessage_rbrKnowledgeSoundness :
     (oracleVerifier (finalMessage (c := c) (F := F) (B := B) (X := X))).rbrKnowledgeSoundness
-      {q | rel q.1 q.2} {q | finalMessageOutRel rel q.1 q.2}
+      rel (finalMessageOutRel rel)
       (fun _ => 0) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨finalMessageKnowledgeStateFunction rel,
@@ -162,17 +161,16 @@ end Message
 section Check
 
 variable [DecidableEq F] {B : OracleBundle} {W : Type}
-  (Q : (Fin (2 ^ c) → F) → B.Data → W → Prop)
+  (Q : Set (((Fin (2 ^ c) → F) × B.Data) × W))
 
-/-- **The input relation of `finalCheck`.** Every pending claim holds on the message, and the
-relation `Q` holds on the message, the oracle data and the prover's state. -/
-def finalCheckInRel : (List (LinearClaim F c) × (Fin (2 ^ c) → F)) × B.Data → W → Prop :=
-  fun x w => AllHold x.1.1 x.1.2 ∧ Q x.1.2 x.2 w
+/-- The set of pairs where every pending claim holds on the message and the message,
+oracle data and witness belong to `Q`. -/
+def finalCheckInRel : Set (((List (LinearClaim F c) × (Fin (2 ^ c) → F)) × B.Data) × W) :=
+  {q | AllHold q.1.1.1 q.1.1.2 ∧ ((q.1.1.2, q.1.2), q.2) ∈ Q}
 
-/-- **The output relation of `finalCheck`.** The relation `Q` holds at the output message and the
-oracle data. -/
-def finalCheckOutRel : (Fin (2 ^ c) → F) × B.Data → W → Prop :=
-  fun out w => Q out.1 out.2 w
+/-- The set `Q` of output statement-witness pairs after the claim checks. -/
+def finalCheckOutRel : Set (((Fin (2 ^ c) → F) × B.Data) × W) :=
+  Q
 
 /-- **The bad events of the closing checks that draw no challenge**: none. -/
 def finalCheckBadEvents : BadEventTree oracleRoles finalCheckSpec :=
@@ -186,10 +184,9 @@ theorem finalCheck_knowledgeTerminal (x : (List (LinearClaim F c) × (Fin (2 ^ c
     (tr : OracleTranscript finalCheckSpec) (w : W)
     (hchk : ∀ chk ∈ ((finalCheck (c := c) (F := F) (B := B) (W := W) x.1).eval x.2 tr).1,
       chk.holds = true)
-    (hout : finalCheckOutRel Q
-      (((finalCheck (c := c) (F := F) (B := B) (W := W) x.1).eval x.2 tr).2.1,
-        ((finalCheck (c := c) (F := F) (B := B) (W := W) x.1).eval x.2 tr).2.2) w) :
-    finalCheckInRel Q x w ∨ finalCheckBadEvents.Occurs tr := by
+    (hout : (((finalCheck (c := c) (F := F) (B := B) (W := W) x.1).eval x.2 tr).2, w) ∈
+      finalCheckOutRel Q) :
+    (x, w) ∈ finalCheckInRel Q ∨ finalCheckBadEvents.Occurs tr := by
   obtain ⟨⟩ := tr
   obtain ⟨⟨cls, m⟩, o⟩ := x
   rw [eval_finalCheck] at hchk hout
@@ -199,10 +196,10 @@ theorem finalCheck_knowledgeTerminal (x : (List (LinearClaim F c) × (Fin (2 ^ c
 bad-event state function with no bad event, whose leaf is the identity. -/
 def finalCheckKnowledgeStateFunction :
     (oracleVerifier (finalCheck (c := c) (F := F) (B := B) (W := W))).KnowledgeStateFunction
-      {q | finalCheckInRel Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2} :=
+      (finalCheckInRel Q) (finalCheckOutRel Q) :=
   badEventsKnowledgeStateFunction (finalCheck (c := c) (F := F) (B := B) (W := W))
-    {q | finalCheckInRel Q q.1 q.2}
-    {q | finalCheckOutRel Q q.1 q.2} (fun _ => finalCheckBadEvents) (fun _ _ w => w)
+    (finalCheckInRel Q)
+    (finalCheckOutRel Q) (fun _ => finalCheckBadEvents) (fun _ _ w => w)
     fun x tr w hchk hout => finalCheck_knowledgeTerminal Q x tr w hchk hout
 
 /-- **The extractor of `finalCheck` is the identity**: along every transcript it returns the output
@@ -227,7 +224,7 @@ theorem finalCheckKnowledgeStateFunction_locallyBounded :
 of the input relation, and the extractor is the identity. -/
 theorem finalCheck_rbrKnowledgeSoundness :
     (oracleVerifier (finalCheck (c := c) (F := F) (B := B) (W := W))).rbrKnowledgeSoundness
-      {q | finalCheckInRel Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2}
+      (finalCheckInRel Q) (finalCheckOutRel Q)
       (fun _ => 0) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨finalCheckKnowledgeStateFunction Q,
@@ -240,13 +237,13 @@ end Check
 section Batched
 
 variable [DecidableEq F] {O : OracleBundle} {W : Type} {C : Type} {t : ℕ}
-  (B : BatchSchedule F C t) (Q : (Fin (2 ^ c) → F) → O.Data → W → Prop)
+  (B : BatchSchedule F C t) (Q : Set (((Fin (2 ^ c) → F) × O.Data) × W))
 
-/-- **The input relation of `finalCheckBatched`.** Every one of the `t` pending claims holds on the
-message, and `Q` holds on the message, the oracle data and the prover's state. -/
+/-- The set of pairs where all `t` claims hold on the message and the message,
+oracle data and witness belong to `Q`. -/
 def finalCheckBatchedInRel :
-    ((Fin t → LinearClaim F c) × (Fin (2 ^ c) → F)) × O.Data → W → Prop :=
-  fun x w => AllHold (List.ofFn x.1.1) x.1.2 ∧ Q x.1.2 x.2 w
+    Set ((((Fin t → LinearClaim F c) × (Fin (2 ^ c) → F)) × O.Data) × W) :=
+  {q | AllHold (List.ofFn q.1.1.1) q.1.1.2 ∧ ((q.1.1.2, q.1.2), q.2) ∈ Q}
 
 /-- **The bad events of `finalCheckBatched`**, at the input `x`. The seed `ρ` is bad when the
 message fails a pending claim and satisfies the combined claim of `ρ`. -/
@@ -265,10 +262,9 @@ theorem finalCheckBatched_knowledgeTerminal
     (tr : OracleTranscript (batchSeedSpec C)) (w : W)
     (hchk : ∀ chk ∈ ((finalCheckBatched (c := c) (O := O) (W := W) B x.1).eval x.2 tr).1,
       chk.holds = true)
-    (hout : finalCheckOutRel Q
-      (((finalCheckBatched (c := c) (O := O) (W := W) B x.1).eval x.2 tr).2.1,
-        ((finalCheckBatched (c := c) (O := O) (W := W) B x.1).eval x.2 tr).2.2) w) :
-    finalCheckBatchedInRel Q x w ∨ (finalCheckBatchedBadEvents B x).Occurs tr := by
+    (hout : (((finalCheckBatched (c := c) (O := O) (W := W) B x.1).eval x.2 tr).2, w) ∈
+      finalCheckOutRel Q) :
+    (x, w) ∈ finalCheckBatchedInRel Q ∨ (finalCheckBatchedBadEvents B x).Occurs tr := by
   obtain ⟨ρ, ⟨⟩⟩ := tr
   obtain ⟨⟨cls, m⟩, o⟩ := x
   rw [eval_finalCheckBatched] at hchk hout
@@ -281,10 +277,10 @@ theorem finalCheckBatched_knowledgeTerminal
 the identity. -/
 def finalCheckBatchedKnowledgeStateFunction :
     (oracleVerifier (finalCheckBatched (c := c) (O := O) (W := W) B)).KnowledgeStateFunction
-      {q | finalCheckBatchedInRel Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2} :=
+      (finalCheckBatchedInRel Q) (finalCheckOutRel Q) :=
   badEventsKnowledgeStateFunction (finalCheckBatched (c := c) (O := O) (W := W) B)
-    {q | finalCheckBatchedInRel Q q.1 q.2}
-    {q | finalCheckOutRel Q q.1 q.2} (finalCheckBatchedBadEvents B)
+    (finalCheckBatchedInRel Q)
+    (finalCheckOutRel Q) (finalCheckBatchedBadEvents B)
     (fun _ _ w => w) fun x tr w hchk hout =>
       finalCheckBatched_knowledgeTerminal B Q x tr w hchk hout
 
@@ -328,7 +324,7 @@ theorem finalCheckBatched_rbrKnowledgeSoundness (hB : B.IsZeroEvading)
       B.Reachable fun i => (cls i).error msg) :
     (oracleVerifier
       (finalCheckBatched (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundness
-      {q | finalCheckBatchedInRel Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2}
+      (finalCheckBatchedInRel Q) (finalCheckOutRel Q)
       (fun _ => evasionError B) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨finalCheckBatchedKnowledgeStateFunction B Q,
@@ -341,12 +337,12 @@ end Batched
 section BatchedOfList
 
 variable [DecidableEq F] {O : OracleBundle} {W : Type} {C : Type} {t : ℕ}
-  (B : BatchSchedule F C t) (Q : (Fin (2 ^ c) → F) → O.Data → W → Prop)
+  (B : BatchSchedule F C t) (Q : Set (((Fin (2 ^ c) → F) × O.Data) × W))
 
-/-- **The input relation of `finalCheckBatchedOfList`.** Every claim of the list holds on the
-message, and `Q` holds on the message, the oracle data and the prover's state. -/
+/-- The set of pairs where every listed claim holds on the message and the message,
+oracle data and witness belong to `Q`. -/
 def finalCheckBatchedOfListInRel :
-    (List (LinearClaim F c) × (Fin (2 ^ c) → F)) × O.Data → W → Prop :=
+    Set (((List (LinearClaim F c) × (Fin (2 ^ c) → F)) × O.Data) × W) :=
   finalCheckInRel Q
 
 /-- A seed is bad if the list fits the schedule and the message fails a claim of the list
@@ -366,10 +362,9 @@ theorem finalCheckBatchedOfList_knowledgeTerminal
     (tr : OracleTranscript (batchSeedSpec C)) (w : W)
     (hchk : ∀ chk ∈ ((finalCheckBatchedOfList (c := c) (O := O) (W := W) B x.1).eval x.2 tr).1,
       chk.holds = true)
-    (hout : finalCheckOutRel Q
-      (((finalCheckBatchedOfList (c := c) (O := O) (W := W) B x.1).eval x.2 tr).2.1,
-        ((finalCheckBatchedOfList (c := c) (O := O) (W := W) B x.1).eval x.2 tr).2.2) w) :
-    finalCheckBatchedOfListInRel Q x w ∨ (finalCheckBatchedOfListBadEvents B x).Occurs tr := by
+    (hout : (((finalCheckBatchedOfList (c := c) (O := O) (W := W) B x.1).eval x.2 tr).2, w) ∈
+      finalCheckOutRel Q) :
+    (x, w) ∈ finalCheckBatchedOfListInRel Q ∨ (finalCheckBatchedOfListBadEvents B x).Occurs tr := by
   obtain ⟨ρ, ⟨⟩⟩ := tr
   obtain ⟨⟨cls, m⟩, o⟩ := x
   rw [eval_finalCheckBatchedOfList] at hchk hout
@@ -382,10 +377,10 @@ theorem finalCheckBatchedOfList_knowledgeTerminal
 `finalCheckOutRel Q`, with the identity leaf. -/
 def finalCheckBatchedOfListKnowledgeStateFunction :
     (oracleVerifier (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)).KnowledgeStateFunction
-      {q | finalCheckBatchedOfListInRel Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2} :=
+      (finalCheckBatchedOfListInRel Q) (finalCheckOutRel Q) :=
   badEventsKnowledgeStateFunction (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)
-    {q | finalCheckBatchedOfListInRel Q q.1 q.2}
-    {q | finalCheckOutRel Q q.1 q.2} (finalCheckBatchedOfListBadEvents B)
+    (finalCheckBatchedOfListInRel Q)
+    (finalCheckOutRel Q) (finalCheckBatchedOfListBadEvents B)
     (fun _ _ w => w) fun x tr w hchk hout =>
       finalCheckBatchedOfList_knowledgeTerminal B Q x tr w hchk hout
 
@@ -432,7 +427,7 @@ theorem finalCheckBatchedOfList_rbrKnowledgeSoundness (hB : B.IsZeroEvading)
       (msg : Fin (2 ^ c) → F), B.Reachable fun i => (LinearClaim.nth cls i).error msg) :
     (oracleVerifier
       (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundness
-      {q | finalCheckBatchedOfListInRel Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2}
+      (finalCheckBatchedOfListInRel Q) (finalCheckOutRel Q)
       (fun _ => evasionError B) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨finalCheckBatchedOfListKnowledgeStateFunction B Q,
@@ -446,12 +441,11 @@ section BatchedFor
 
 variable [DecidableEq F] {O : OracleBundle} {W : Type} {C : ℕ → Type}
   (B : ∀ t, BatchSchedule F (C t) t) (cls : List (LinearClaim F c))
-  (Q : (Fin (2 ^ c) → F) → O.Data → W → Prop)
+  (Q : Set (((Fin (2 ^ c) → F) × O.Data) × W))
 
-/-- **The input relation of `finalCheckBatchedFor`.** Every claim of the fixed list `cls` holds on
-the message, and `Q` holds on the message, the oracle data and the prover's state. -/
-def finalCheckBatchedForInRel : (Fin (2 ^ c) → F) × O.Data → W → Prop :=
-  fun x w => AllHold cls x.1 ∧ Q x.1 x.2 w
+/-- The set of pairs in `Q` whose message satisfies the fixed list `cls`. -/
+def finalCheckBatchedForInRel : Set (((Fin (2 ^ c) → F) × O.Data) × W) :=
+  {q | AllHold cls q.1.1 ∧ q ∈ Q}
 
 /-- **The bad events of `finalCheckBatchedFor`**, at the input `x`. The seed `ρ` of the schedule
 `B cls.length` is bad when the message fails a claim of `cls` and satisfies the combined claim. -/
@@ -467,10 +461,10 @@ theorem finalCheckBatchedFor_knowledgeTerminal (x : (Fin (2 ^ c) → F) × O.Dat
     (tr : OracleTranscript (batchSeedSpec (C cls.length))) (w : W)
     (hchk : ∀ chk ∈ ((finalCheckBatchedFor (c := c) (O := O) (W := W) B cls x.1).eval x.2 tr).1,
       chk.holds = true)
-    (hout : finalCheckOutRel Q
-      (((finalCheckBatchedFor (c := c) (O := O) (W := W) B cls x.1).eval x.2 tr).2.1,
-        ((finalCheckBatchedFor (c := c) (O := O) (W := W) B cls x.1).eval x.2 tr).2.2) w) :
-    finalCheckBatchedForInRel cls Q x w ∨ (finalCheckBatchedForBadEvents B cls x).Occurs tr := by
+    (hout : (((finalCheckBatchedFor (c := c) (O := O) (W := W) B cls x.1).eval x.2 tr).2, w) ∈
+      finalCheckOutRel Q) :
+    (x, w) ∈ finalCheckBatchedForInRel cls Q ∨
+      (finalCheckBatchedForBadEvents B cls x).Occurs tr := by
   obtain ⟨ρ, ⟨⟩⟩ := tr
   obtain ⟨m, o⟩ := x
   rw [eval_finalCheckBatchedFor] at hchk hout
@@ -483,10 +477,10 @@ theorem finalCheckBatchedFor_knowledgeTerminal (x : (Fin (2 ^ c) → F) × O.Dat
 def finalCheckBatchedForKnowledgeStateFunction :
     (oracleVerifier
       (finalCheckBatchedFor (c := c) (O := O) (W := W) B cls)).KnowledgeStateFunction
-      {q | finalCheckBatchedForInRel cls Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2} :=
+      (finalCheckBatchedForInRel cls Q) (finalCheckOutRel Q) :=
   badEventsKnowledgeStateFunction (finalCheckBatchedFor (c := c) (O := O) (W := W) B cls)
-    {q | finalCheckBatchedForInRel cls Q q.1 q.2}
-    {q | finalCheckOutRel Q q.1 q.2} (finalCheckBatchedForBadEvents B cls)
+    (finalCheckBatchedForInRel cls Q)
+    (finalCheckOutRel Q) (finalCheckBatchedForBadEvents B cls)
     (fun _ _ w => w) fun x tr w hchk hout =>
       finalCheckBatchedFor_knowledgeTerminal B cls Q x tr w hchk hout
 
@@ -529,7 +523,7 @@ theorem finalCheckBatchedFor_rbrKnowledgeSoundness (hB : (B cls.length).IsZeroEv
     (hreach : ∀ msg : Fin (2 ^ c) → F, (B cls.length).Reachable fun i => (cls.get i).error msg) :
     (oracleVerifier
       (finalCheckBatchedFor (c := c) (O := O) (W := W) B cls)).rbrKnowledgeSoundness
-      {q | finalCheckBatchedForInRel cls Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2}
+      (finalCheckBatchedForInRel cls Q) (finalCheckOutRel Q)
       (fun _ => evasionError (B cls.length)) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨finalCheckBatchedForKnowledgeStateFunction B cls Q,
@@ -686,21 +680,24 @@ end Tail
 section Terminal
 
 variable [DecidableEq F] {B : OracleBundle} {W : Type} (mode : TerminalMode)
-  (Q : LinearClaim F c → (Fin (2 ^ c) → F) → B.Data → W → Prop)
+  (Q : Set (((LinearClaim F c × (Fin (2 ^ c) → F)) × B.Data) × W))
 
-/-- **The input relation of `terminal`.** The relation `Q` holds on the claim, the message, the
-oracle data and the prover's state, and the claim holds on the message. -/
-def terminalInRel : (LinearClaim F c × (Fin (2 ^ c) → F)) × B.Data → W → Prop :=
-  fun x w => Q x.1.1 x.1.2 x.2 w ∧ x.1.1.Holds x.1.2
+/-- The set of pairs in `Q` whose claim holds on the message. -/
+def terminalInRel : Set (((LinearClaim F c × (Fin (2 ^ c) → F)) × B.Data) × W) :=
+  {q | q ∈ Q ∧ q.1.1.1.Holds q.1.1.2}
 
-/-- **The output relation of `terminal`.** In the deferred mode the verifier does not check the
-claim, so the output relation asks `Q` and that the claim holds on the message. In the direct mode
-the verifier has checked the claim, so the output relation asks `Q` only. -/
-def terminalOutRel : (LinearClaim F c × (Fin (2 ^ c) → F)) × B.Data → W → Prop :=
-  fun out w =>
-    match mode with
-    | .direct => Q out.1.1 out.1.2 out.2 w
-    | .deferred => Q out.1.1 out.1.2 out.2 w ∧ out.1.1.Holds out.1.2
+omit [DecidableEq F] in
+@[simp]
+theorem mem_terminalInRel_iff (x : (LinearClaim F c × (Fin (2 ^ c) → F)) × B.Data) (w : W) :
+    (x, w) ∈ terminalInRel Q ↔ (x, w) ∈ Q ∧ x.1.1.Holds x.1.2 :=
+  Iff.rfl
+
+/-- The set of output pairs in `Q`. Deferred verification also requires the claim to
+hold on the message. Direct verification has already checked it. -/
+def terminalOutRel : Set (((LinearClaim F c × (Fin (2 ^ c) → F)) × B.Data) × W) :=
+  match mode with
+  | .direct => Q
+  | .deferred => terminalInRel Q
 
 /-- **The terminal condition of `terminal`.** If every check holds and the output witness satisfies
 `terminalOutRel`, then it satisfies `terminalInRel`. In the deferred mode the output relation is the
@@ -709,10 +706,9 @@ theorem terminal_knowledgeTerminal (x : (LinearClaim F c × (Fin (2 ^ c) → F))
     (tr : OracleTranscript finalCheckSpec) (w : W)
     (hchk : ∀ chk ∈ ((terminal (c := c) (F := F) (B := B) (W := W) mode x.1).eval x.2 tr).1,
       chk.holds = true)
-    (hout : terminalOutRel mode Q
-      (((terminal (c := c) (F := F) (B := B) (W := W) mode x.1).eval x.2 tr).2.1,
-        ((terminal (c := c) (F := F) (B := B) (W := W) mode x.1).eval x.2 tr).2.2) w) :
-    terminalInRel Q x w ∨ finalCheckBadEvents.Occurs tr := by
+    (hout : (((terminal (c := c) (F := F) (B := B) (W := W) mode x.1).eval x.2 tr).2, w) ∈
+      terminalOutRel mode Q) :
+    (x, w) ∈ terminalInRel Q ∨ finalCheckBadEvents.Occurs tr := by
   obtain ⟨⟩ := tr
   obtain ⟨⟨cl, m⟩, o⟩ := x
   left
@@ -728,10 +724,10 @@ theorem terminal_knowledgeTerminal (x : (LinearClaim F c × (Fin (2 ^ c) → F))
 bad-event state function with no bad event, whose leaf is the identity. -/
 def terminalKnowledgeStateFunction :
     (oracleVerifier (terminal (c := c) (F := F) (B := B) (W := W) mode)).KnowledgeStateFunction
-      {q | terminalInRel Q q.1 q.2} {q | terminalOutRel mode Q q.1 q.2} :=
+      (terminalInRel Q) (terminalOutRel mode Q) :=
   badEventsKnowledgeStateFunction (terminal (c := c) (F := F) (B := B) (W := W) mode)
-    {q | terminalInRel Q q.1 q.2}
-    {q | terminalOutRel mode Q q.1 q.2} (fun _ => finalCheckBadEvents) (fun _ _ w => w)
+    (terminalInRel Q)
+    (terminalOutRel mode Q) (fun _ => finalCheckBadEvents) (fun _ _ w => w)
     fun x tr w hchk hout => terminal_knowledgeTerminal mode Q x tr w hchk hout
 
 /-- **The extractor of `terminal` is the identity.** -/
@@ -756,7 +752,7 @@ theorem terminalKnowledgeStateFunction_locallyBounded :
 theorem terminal_rbrKnowledgeSoundness :
     (oracleVerifier
       (terminal (c := c) (F := F) (B := B) (W := W) mode)).rbrKnowledgeSoundness
-      {q | terminalInRel Q q.1 q.2} {q | terminalOutRel mode Q q.1 q.2}
+      (terminalInRel Q) (terminalOutRel mode Q)
       (fun _ => 0) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨terminalKnowledgeStateFunction mode Q,
