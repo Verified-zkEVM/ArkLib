@@ -211,7 +211,7 @@ two hypotheses of `prob_all_queryChecks_le`, which bounds one point by `1/2 + 1/
 `γ` points are independent (`Probability.prob_uniform_pi_mem_finset_eq`). -/
 theorem prob_closingBadEvent_le (hbasis : ∀ j : Fin d, β j = β' j) (r : Fin (ϑ * (k + 1)) → L)
     (γ : ℕ) (x : (L × (Fin (ϑ * (k + 1)) → L) × L) × (Fin (k + 1) → L → L))
-    (hx : ¬ finalKnowledgeRel 𝔽q β' hrate r x ()) :
+    (hx : (x, ()) ∉ finalKnowledgeRel 𝔽q β' hrate r) :
     Pr{let v ← $ᵗ (Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2)}[ClosingBadEvent β r R γ x v] ≤
       closingError R γ := by
   classical
@@ -244,7 +244,7 @@ check of the query phase (`eval_closingSteps`), which is the bad event `ClosingB
 theorem closingSteps_rbrSoundness (hbasis : ∀ j : Fin d, β j = β' j) (r : Fin (ϑ * (k + 1)) → L)
     (γ : ℕ) :
     (oracleVerifier (closingSteps β (k := k) r R γ)).rbrSoundness
-      {x | finalKnowledgeRel 𝔽q β' hrate r x ()} Set.univ
+      (finalKnowledgeLanguage 𝔽q β' hrate r) Set.univ
       (fun _ => closingError R γ) := by
   refine oracleVerifier_rbrSoundnessUsing_of_badEvents _ _ _ _ _ (closingBadEvents β r R γ)
     (fun x hx => ⟨prob_closingBadEvent_le 𝔽q β' hrate β hbasis r γ x hx, fun _ _ => trivial⟩)
@@ -265,7 +265,7 @@ closing steps are round-by-round knowledge sound from `finalKnowledgeRel r`, who
 theorem closingSteps_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) (γ : ℕ) :
     (oracleVerifier (closingSteps β (k := k) r R γ)).rbrKnowledgeSoundness
-      {q | finalKnowledgeRel 𝔽q β' hrate r q.1 q.2} Set.univ.unitRelation
+      (finalKnowledgeRel 𝔽q β' hrate r) Set.univ.unitRelation
       (fun _ => closingError R γ) :=
   Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
     (closingSteps_rbrSoundness 𝔽q β' hrate β hbasis r γ)

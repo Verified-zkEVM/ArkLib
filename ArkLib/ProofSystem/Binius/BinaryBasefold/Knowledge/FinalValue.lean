@@ -301,8 +301,9 @@ gives `honestClaim r t r' = eq̃(r, r') · t(r') = s`. -/
 theorem roundKnowledgeRel_decodeCommitment_of_finalKnowledgeRel
     (hbasis : ∀ j : Fin d, β j = β' j) (r : Fin (ϑ * (k + 1)) → L) (s : L)
     (r' : Fin (ϑ * k + ϑ) → L) (c : L) (w : Fin (k + 1) → L → L)
-    (h : finalKnowledgeRel 𝔽q β' hrate r ((s, r', c), w) ()) :
-    roundKnowledgeRel 𝔽q β' hrate β r k ϑ ((s, r'), w) (decodeCommitment 𝔽q β' hrate β (w 0)) := by
+    (h : (((s, r', c), w), ()) ∈ finalKnowledgeRel 𝔽q β' hrate r) :
+    (((s, r'), w), decodeCommitment 𝔽q β' hrate β (w 0)) ∈
+      roundKnowledgeRel 𝔽q β' hrate β r k ϑ := by
   rcases h with hbad | ⟨hs, hcons, hlast⟩
   · exact .inl hbad
   · obtain ⟨t, hclose, hc⟩ :=
@@ -320,12 +321,12 @@ extractor decodes the input word `w 0` (`decodeCommitment`). -/
 theorem finalTail_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) :
     (oracleVerifier (finalTail β (ϑ := ϑ) (k := k)))
-      |>.rbrKnowledgeSoundness {q | roundKnowledgeRel 𝔽q β' hrate β r k ϑ q.1 q.2}
-        {q | finalKnowledgeRel 𝔽q β' hrate r q.1 q.2} 0 := by
+      |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r k ϑ)
+        (finalKnowledgeRel 𝔽q β' hrate r) 0 := by
   refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
   obtain ⟨⟨s, r'⟩, w⟩ := x
   refine .ofTree <| .message (fun _ => Unit)
-    (fun c _ => finalKnowledgeRel 𝔽q β' hrate r ((s, r', c), w) ())
+    (fun c u => (((s, r', c), w), u) ∈ finalKnowledgeRel 𝔽q β' hrate r)
     (fun _ _ => decodeCommitment 𝔽q β' hrate β (w 0)) ?_ fun c => .done id ?_
   · -- the relation after the final value gives the relation before it, with the decoded witness
     intro c _ h

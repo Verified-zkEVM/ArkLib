@@ -102,19 +102,24 @@ def ProximityWitness (f : F → F) (p : CPolynomial F) : Prop :=
   p.natDegree < 2 ^ (∑ j, (s j : ℕ)) * (d : ℕ) ∧
     (Code.relHammingDist (fun z => f (ω z)) (fun z => p.eval (ω z)) : ℝ) < δ
 
-/-- **The input relation of FRI.** The polynomial `p` is a close polynomial
-(`ProximityWitness`) for the input word `x.2 0`. The statement, the empty list of challenges,
-plays no role. Its language is `proximityLanguage` (`proximityLanguage_eq`). -/
-def proximityRelation (x : (Fin 0 → F) × (historySlot F 0).bundle.Data) (p : CPolynomial F) :
-    Prop :=
-  ProximityWitness ω s d δ (x.2 0) p
+/-- **The input relation of FRI** is the set of pairs `(x, p)` where `p` is a close polynomial
+(`ProximityWitness`) for the input word `x.2 0`. The empty list of challenges plays no role.
+Its language is `proximityLanguage` (`proximityLanguage_eq`). -/
+def proximityRelation : Set (((Fin 0 → F) × (historySlot F 0).bundle.Data) × CPolynomial F) :=
+  {q | ProximityWitness ω s d δ (q.1.2 0) q.2}
+
+@[simp]
+theorem mem_proximityRelation_iff (x : (Fin 0 → F) × (historySlot F 0).bundle.Data)
+    (p : CPolynomial F) :
+    (x, p) ∈ proximityRelation ω s d δ ↔ ProximityWitness ω s d δ (x.2 0) p :=
+  Iff.rfl
 
 /-- **The language of the input relation** is `proximityLanguage`: a word is `δ`-close to the
 initial code exactly when it has a close polynomial. -/
 theorem proximityLanguage_eq :
-    proximityLanguage ω s d δ = {x | ∃ p, proximityRelation ω s d δ x p} := by
+    proximityLanguage ω s d δ = (proximityRelation ω s d δ).language := by
   ext x
-  simp only [proximityLanguage, proximityRelation, ProximityWitness, Set.mem_ofPred_eq]
+  rw [Set.mem_language_iff]
   constructor
   · rintro ⟨u, hu, hlt⟩
     obtain ⟨P, hP, hPu⟩ := mem_code_iff_eval_of_ne_zero.1 hu
@@ -131,41 +136,57 @@ theorem proximityLanguage_eq :
     exact mem_code_of_polynomial_of_natDegree_lt_of_eval p.toPoly
       (by rwa [← CPolynomial.natDegree_toPoly]) fun z => CPolynomial.eval_toPoly _ _
 
-/-- **The relation at boundary `i`.** Here `x.1` is the list of challenges and `x.2` is the
-history of `i + 1` words. The polynomial `p` is a close polynomial for the input word `x.2 0`, or
-some fold `j < i` was bad for its word `x.2 j` and its challenge `x.1 j`. Its language is
-`boundaryLanguage i`, and at boundary `0` it is `proximityRelation` (`boundaryRelation_zero`). -/
-def boundaryRelation (i : Fin (k + 1)) (x : (Fin i → F) × (Fin (i + 1) → F → F))
-    (p : CPolynomial F) : Prop :=
-  ProximityWitness ω s d δ (x.2 0) p ∨
-    ∃ j : Fin i, FoldBad ω s d θ (Fin.castLE i.isLt.le j) (x.2 j.castSucc) (x.1 j)
+/-- **The relation at boundary `i`** is the set of pairs `(x, p)` where `p` is a close polynomial
+for the input word `x.2 0` or some fold `j < i` was bad for its word `x.2 j` and challenge `x.1 j`.
+Here `x.1` lists the challenges and `x.2` is the history of `i + 1` words. The language is
+`boundaryLanguage i`. At `i = 0` the relation is `proximityRelation` (`boundaryRelation_zero`). -/
+def boundaryRelation (i : Fin (k + 1)) :
+    Set (((Fin i → F) × (Fin (i + 1) → F → F)) × CPolynomial F) :=
+  {q | ProximityWitness ω s d δ (q.1.2 0) q.2 ∨
+    ∃ j : Fin i, FoldBad ω s d θ (Fin.castLE i.isLt.le j) (q.1.2 j.castSucc) (q.1.1 j)}
+
+@[simp]
+theorem mem_boundaryRelation_iff (i : Fin (k + 1)) (x : (Fin i → F) × (Fin (i + 1) → F → F))
+    (p : CPolynomial F) :
+    (x, p) ∈ boundaryRelation ω s d θ δ i ↔ ProximityWitness ω s d δ (x.2 0) p ∨
+      ∃ j : Fin i, FoldBad ω s d θ (Fin.castLE i.isLt.le j) (x.2 j.castSucc) (x.1 j) :=
+  Iff.rfl
 
 /-- At boundary `0` no fold has happened, and the relation is `proximityRelation`. -/
 theorem boundaryRelation_zero :
     boundaryRelation ω s d θ δ 0 = proximityRelation ω s d δ := by
-  funext x p
-  simp only [boundaryRelation, proximityRelation, eq_iff_iff]
+  apply Set.ext
+  rintro ⟨x, p⟩
+  rw [mem_boundaryRelation_iff]
   exact or_iff_left fun ⟨j, _⟩ => absurd j.isLt (by simp)
 
-/-- **The boundary relation, indexed by `ℕ`**: `boundaryRelation ω s d θ δ i` for `i ≤ k`, and
-every pair after it. The composition theorem `Choreo.rbrKnowledgeSoundness_repeatUp`
+/-- **The boundary relation, indexed by `ℕ`**, is the set of pairs in `boundaryRelation ω s d θ δ i`
+for `i ≤ k` and the universal set thereafter. The theorem `Choreo.rbrKnowledgeSoundness_repeatUp`
 indexes the relations of a loop by `ℕ`. Only the boundaries `0, …, k` occur in FRI
 (`boundaryRelationNat_of_lt`). -/
-def boundaryRelationNat (i : ℕ) : (Fin i → F) × (Fin (i + 1) → F → F) → CPolynomial F → Prop :=
-  if h : i < k + 1 then boundaryRelation ω s d θ δ ⟨i, h⟩ else fun _ _ => True
+def boundaryRelationNat (i : ℕ) :
+    Set (((Fin i → F) × (Fin (i + 1) → F → F)) × CPolynomial F) :=
+  if h : i < k + 1 then boundaryRelation ω s d θ δ ⟨i, h⟩ else Set.univ
 
 /-- At a boundary `i ≤ k`, the `ℕ`-indexed relation is `boundaryRelation ω s d θ δ i`. -/
 theorem boundaryRelationNat_of_lt (i : ℕ) (h : i < k + 1) :
     boundaryRelationNat ω s d θ δ i = boundaryRelation ω s d θ δ ⟨i, h⟩ :=
   dite_eq_left h
 
-/-- **The relation after the final fold.** Here `x.1.1` is the list of challenges, `x.1.2` is the
-final polynomial and `x.2` is the history of `k + 1` words. The polynomial `p` is a close
-polynomial for the input word, or some fold `j ≤ k` was bad for its word and its challenge, or
-the final polynomial has degree at least `d`. Its language is `finalLanguage`. -/
-def finalRelation (x : FinalStatement F k × (Fin (k + 1) → F → F)) (p : CPolynomial F) : Prop :=
-  ProximityWitness ω s d δ (x.2 0) p ∨ (∃ j, FoldBad ω s d θ j (x.2 j) (x.1.1 j)) ∨
-    ¬ x.1.2.natDegree < (d : ℕ)
+/-- **The relation after the final fold** is the set of pairs `(x, p)` where `p` is close to the
+input word, some fold `j ≤ k` was bad, or the final polynomial has degree at least `d`.
+Here `x.1.1` lists the challenges, `x.1.2` is the final polynomial and `x.2` is the history of
+`k + 1` words. The language is `finalLanguage`. -/
+def finalRelation : Set ((FinalStatement F k × (Fin (k + 1) → F → F)) × CPolynomial F) :=
+  {q | ProximityWitness ω s d δ (q.1.2 0) q.2 ∨
+    (∃ j, FoldBad ω s d θ j (q.1.2 j) (q.1.1.1 j)) ∨ ¬ q.1.1.2.natDegree < (d : ℕ)}
+
+@[simp]
+theorem mem_finalRelation_iff (x : FinalStatement F k × (Fin (k + 1) → F → F))
+    (p : CPolynomial F) :
+    (x, p) ∈ finalRelation ω s d θ δ ↔ ProximityWitness ω s d δ (x.2 0) p ∨
+      (∃ j, FoldBad ω s d θ j (x.2 j) (x.1.1 j)) ∨ ¬ x.1.2.natDegree < (d : ℕ) :=
+  Iff.rfl
 
 /-! ### The query bound -/
 
@@ -201,7 +222,7 @@ the extracted polynomial `extractPolynomial ω s hs d w α q`. -/
 def queryKnowledgeBadEvents (x : FinalStatement F k × (Fin (k + 1) → F → F)) :
     BadEventTree oracleRoles (queryProtocolSpec n l) :=
   .oracleChallenge (fun zs => (∀ m i, foldConsistent ω s hs x.2 x.1.1 x.1.2 (zs m) i = true) ∧
-    ¬ finalRelation ω s d θ δ x (extractPolynomial ω s hs d x.2 x.1.1 x.1.2)) fun _ => .done
+    (x, extractPolynomial ω s hs d x.2 x.1.1 x.1.2) ∉ finalRelation ω s d θ δ) fun _ => .done
 
 variable [SampleableType F]
 
@@ -212,15 +233,15 @@ If `finalRelation` holds at the extracted polynomial, the event is empty. Otherw
 `card_acceptingSet_div_le` bounds the fraction of positions that pass. -/
 theorem prob_queryKnowledgeBad_le (x : FinalStatement F k × (Fin (k + 1) → F → F)) :
     Pr{let zs ← $ᵗ (Fin l → Fin (2 ^ n))}[(∀ m i, foldConsistent ω s hs x.2 x.1.1 x.1.2 (zs m) i =
-      true) ∧ ¬ finalRelation ω s d θ δ x (extractPolynomial ω s hs d x.2 x.1.1 x.1.2)] ≤
+      true) ∧ (x, extractPolynomial ω s hs d x.2 x.1.1 x.1.2) ∉ finalRelation ω s d θ δ] ≤
       ENNReal.ofReal (1 - min θ δ) ^ l := by
   classical
-  by_cases hrel : finalRelation ω s d θ δ x (extractPolynomial ω s hs d x.2 x.1.1 x.1.2)
+  by_cases hrel : (x, extractPolynomial ω s hs d x.2 x.1.1 x.1.2) ∈ finalRelation ω s d θ δ
   · rw [prEvent_congr _ _ (fun _ => False) fun zs => by simp only [hrel, not_true_eq_false,
       and_false], prEvent_const_of_not _ not_false]
     exact zero_le
   · have hparts := hrel
-    simp only [finalRelation, not_or] at hparts
+    simp only [mem_finalRelation_iff, not_or] at hparts
     obtain ⟨hfar, hsafe, hq⟩ := hparts
     let S := acceptingSet ω s hs x.2 x.1.1 x.1.2
     rw [prEvent_congr _ _ (fun zs => ∀ m, zs m ∈ S) fun zs => by
@@ -243,9 +264,8 @@ close before it, since the input word is unchanged, and a bad fold after the rou
 before it or the round's own bad challenge. -/
 theorem foldRound_knowledgeTerminal (i : Fin k) (x : (Fin i → F) × (Fin (i + 1) → F → F))
     (tr : OracleTranscript (foldProtocolSpec F)) (p : CPolynomial F)
-    (hout : boundaryRelation ω s d θ δ i.succ
-      (((foldRound s i x.1).eval x.2 tr).2.1, ((foldRound s i x.1).eval x.2 tr).2.2) p) :
-    boundaryRelation ω s d θ δ i.castSucc x p ∨ (foldBadEvents ω s d θ i x).Occurs tr := by
+    (hout : (((foldRound s i x.1).eval x.2 tr).2, p) ∈ boundaryRelation ω s d θ δ i.succ) :
+    (x, p) ∈ boundaryRelation ω s d θ δ i.castSucc ∨ (foldBadEvents ω s d θ i x).Occurs tr := by
   obtain ⟨α, w⟩ := x
   obtain ⟨β, g, ⟨⟩⟩ := tr
   change ProximityWitness ω s d δ (Fin.snoc (α := fun _ => F → F) w g 0) p ∨
@@ -267,8 +287,8 @@ theorem foldRound_knowledgeTerminal (i : Fin k) (x : (Fin i → F) × (Fin (i + 
 keeps the polynomial, and `foldRound_knowledgeTerminal` gives the terminal condition. -/
 theorem foldRound_rbrKnowledgeSoundness (i : Fin k) :
     (oracleVerifier (foldRound s i)).rbrKnowledgeSoundness
-      {q | boundaryRelation ω s d θ δ i.castSucc q.1 q.2}
-      {q | boundaryRelation ω s d θ δ i.succ q.1 q.2}
+      (boundaryRelation ω s d θ δ i.castSucc)
+      (boundaryRelation ω s d θ δ i.succ)
       (fun _ => foldingError (ω := ω) s d θ i.castSucc) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (foldBadEvents ω s d θ i)
     (fun _ _ p => p) (fun _ => ⟨prob_foldBad_le ω s d θ i.castSucc _, fun _ _ _ => trivial⟩)
@@ -281,9 +301,8 @@ or the round's challenge is bad (`finalBadEvents`). -/
 theorem finalFold_knowledgeTerminal (x : (Fin k → F) × (Fin (k + 1) → F → F))
     (tr : OracleTranscript (finalProtocolSpec F)) (p : CPolynomial F)
     (hchecks : ∀ chk ∈ ((finalFold s d x.1).eval x.2 tr).1, chk.holds = true)
-    (hout : finalRelation ω s d θ δ
-      (((finalFold s d x.1).eval x.2 tr).2.1, ((finalFold s d x.1).eval x.2 tr).2.2) p) :
-    boundaryRelation ω s d θ δ (Fin.last k) x p ∨ (finalBadEvents ω s d θ x).Occurs tr := by
+    (hout : (((finalFold s d x.1).eval x.2 tr).2, p) ∈ finalRelation ω s d θ δ) :
+    (x, p) ∈ boundaryRelation ω s d θ δ (Fin.last k) ∨ (finalBadEvents ω s d θ x).Occurs tr := by
   obtain ⟨α, w⟩ := x
   obtain ⟨β, q, ⟨⟩⟩ := tr
   rw [eval_finalFold] at hchecks hout
@@ -305,7 +324,7 @@ theorem finalFold_knowledgeTerminal (x : (Fin k → F) × (Fin (k + 1) → F →
 polynomial, and `finalFold_knowledgeTerminal` gives the terminal condition. -/
 theorem finalFold_rbrKnowledgeSoundness :
     (oracleVerifier (finalFold s d)).rbrKnowledgeSoundness
-      {q | boundaryRelation ω s d θ δ (Fin.last k) q.1 q.2} {q | finalRelation ω s d θ δ q.1 q.2}
+      (boundaryRelation ω s d θ δ (Fin.last k)) (finalRelation ω s d θ δ)
       (fun _ => foldingError (ω := ω) s d θ (Fin.last k)) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _ (finalBadEvents ω s d θ)
     (fun _ _ p => p)
@@ -319,9 +338,9 @@ omit [SampleableType F] in
 theorem queryRound_knowledgeTerminal (x : FinalStatement F k × (Fin (k + 1) → F → F))
     (tr : OracleTranscript (queryProtocolSpec n l))
     (hchecks : ∀ chk ∈ ((queryRound ω s hs l x.1).eval x.2 tr).1, chk.holds = true) :
-    finalRelation ω s d θ δ x (extractPolynomial ω s hs d x.2 x.1.1 x.1.2) ∨
+    (x, extractPolynomial ω s hs d x.2 x.1.1 x.1.2) ∈ finalRelation ω s d θ δ ∨
       (queryKnowledgeBadEvents ω s hs d l θ δ x).Occurs tr := by
-  by_cases hrel : finalRelation ω s d θ δ x (extractPolynomial ω s hs d x.2 x.1.1 x.1.2)
+  by_cases hrel : (x, extractPolynomial ω s hs d x.2 x.1.1 x.1.2) ∈ finalRelation ω s d θ δ
   · exact .inl hrel
   obtain ⟨⟨α, q⟩, w⟩ := x
   obtain ⟨zs, ⟨⟩⟩ := tr
@@ -341,7 +360,7 @@ theorem queryRound_rbrKnowledgeSoundness {WitOut : Type}
     (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
       WitOut)) :
     (oracleVerifier (queryRound ω s hs l)).rbrKnowledgeSoundness
-      {q | finalRelation ω s d θ δ q.1 q.2} relOut
+      (finalRelation ω s d θ δ) relOut
       (fun _ => ENNReal.ofReal (1 - min θ δ) ^ l) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (queryKnowledgeBadEvents ω s hs d l θ δ)
@@ -367,13 +386,13 @@ front. -/
 theorem fri_rbrKnowledgeSoundness {WitOut : Type}
     (relOut : Set (OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle ×
       WitOut)) :
-    (oracleVerifier (fri ω s hs d l)).rbrKnowledgeSoundness {q | proximityRelation ω s d δ q.1 q.2}
+    (oracleVerifier (fri ω s hs d l)).rbrKnowledgeSoundness (proximityRelation ω s d δ)
       relOut (friRbrError ω s d l θ δ) := by
   have h := rbrKnowledgeSoundness_repeatUp (T := fun i => Fin i → F)
     (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
     (p := fun _ => foldProtocolSpec F) (Wit := fun _ => CPolynomial F) (outputRelation := relOut) k
     (fun i x => foldRound s i x) (fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y)
-    (fun i => {q | boundaryRelationNat ω s d θ δ i q.1 q.2})
+    (boundaryRelationNat ω s d θ δ)
     (fun i _ => foldingError (ω := ω) s d θ i.castSucc)
     (εTail := finalQueryError ω s d l θ δ)
     (fun i => by
