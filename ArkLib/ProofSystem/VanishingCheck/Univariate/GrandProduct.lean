@@ -258,8 +258,8 @@ nonzero on `H`, every honest run accepts. The output claim carries the honest ac
 lies in `G.outLanguage ω N H` (`GrandProduct.honestAccumulator_mem_outLanguage`). -/
 theorem grandProduct_perfectlyComplete (hN : 0 < N) :
     PerfectlyComplete (G.grandProduct ω hω)
-      {x | x.1 ∈ G.honestInLanguage (rootsOfUnityPoints ω hω)}
-      {x | x.1 ∈ G.outLanguage ω N (rootsOfUnityPoints ω hω)} := by
+      (G.honestInLanguage (rootsOfUnityPoints ω hω)).unitRelation
+      (G.outLanguage ω N (rootsOfUnityPoints ω hω)).unitRelation := by
   rintro ⟨s, o⟩ w hrel obs hobs
   simp only [Choreo.jointRun, GrandProduct.grandProduct, Choreo.withInputOracles,
     Choreo.jointRunAux_sendOracle, Choreo.jointRunAux_finish, Choreo.liftUnif_pure,
