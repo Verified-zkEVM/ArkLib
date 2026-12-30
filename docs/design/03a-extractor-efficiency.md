@@ -62,7 +62,18 @@ so the reverse direction needs no additional theorem premise. An interpreter wit
 probability mass would need the corresponding losslessness condition: otherwise extraction could
 hide part of the valid-output event by losing mass.
 
-This relation-aware equivalence does not identify the contract with `Verifier.soundness`.
+The interaction layer has the same result in
+[`Interactive/Security/UnboundedExtraction.lean`](../../ArkLib/Interactive/Security/UnboundedExtraction.lean):
+`Verifier.nonAdaptiveKnowledgeSoundness_iff_relationSoundness`, with an oracle-verifier form and a
+form for transcript-only extractors. It covers the non-adaptive interfaces, and not the adaptive,
+state-restoration or non-interactive ones. The equivalence concerns the existence of an extractor.
+A theorem for a named extractor still constrains what it returns. The test file
+[`ArkLibTest/Interactive/Security/UnboundedExtraction.lean`](../../ArkLibTest/Interactive/Security/UnboundedExtraction.lean)
+derives the whole measured contract at budget `0` from relation soundness, for the classical
+selector and a program without operations. It also gives a game in which that selector succeeds and
+another named extractor fails.
+
+The legacy relation-aware equivalence does not identify the contract with `Verifier.soundness`.
 That definition tests membership in an output *language* and quantifies over arbitrary output
 witness types; the knowledge game fixes `WitOut` and tests `relOut` on the witness actually
 supplied. `Verifier.relationSoundness_of_soundness` gives the language-to-relation implication.
