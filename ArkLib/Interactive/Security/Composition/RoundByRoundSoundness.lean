@@ -781,12 +781,11 @@ theorem appendSuffixKnowledgeStateFunction_seam
     (h : (appendSuffixKnowledgeStateFunction V₁ V₂ compatible acc₁ F₂ tr₁).toFun stmt (.root _) ⟨⟩
       w) :
     ∃ wit, (appendSuffixKnowledgeStateFunction V₁ V₂ compatible acc₁ F₂ tr₁).extractRoot stmt w =
-      some wit ∧ V₁.validAcceptance stmt tr₁ {t | (t, wit) ∈ midRelation} :=
-  by
-    obtain ⟨wit, he, hg, hv⟩ :=
-      (appendSuffixKnowledgeStateFunction V₁ V₂ compatible acc₁ F₂ tr₁).emptyTranscript stmt w h
-    obtain ⟨y, hy, rfl⟩ := hg
-    exact ⟨wit, he, acc₁.claim stmt tr₁, hy, hv⟩
+      some wit ∧ V₁.validAcceptance stmt tr₁ {t | (t, wit) ∈ midRelation} := by
+  obtain ⟨wit, he, hg, hv⟩ :=
+    (appendSuffixKnowledgeStateFunction V₁ V₂ compatible acc₁ F₂ tr₁).emptyTranscript stmt w h
+  obtain ⟨y, hy, rfl⟩ := hg
+  exact ⟨wit, he, acc₁.claim stmt tr₁, hy, hv⟩
 
 /-- **The knowledge state function of a composed oracle verifier.** From a state function `F₁` of
 `V₁`, from `inputRelation` to `midRelation`, and state functions `F₂ path` of `V₂ path`, from
