@@ -503,16 +503,24 @@ about the protocol that the others hide.
 
 **Agreement transfers security.** `Interactive.OracleVerifier.Agrees V V'`
 (`Security/Agreement.lean`) says that two oracle verifiers on the same protocol tree decide the
-same way on every input statement, input oracle data and full transcript: both reject, or both
-accept with the same output statement and the same output oracle data. Agreeing verifiers satisfy
-the same security notions in the same experiment: `Agrees.completeness_iff`,
-`Agrees.oracleVerifier_nonAdaptiveSoundness_iff` for `OracleVerifier.nonAdaptiveSoundness`,
-`Agrees.nonAdaptiveKnowledgeSoundness_iff` for the non-adaptive straight-line interface with a fixed output
-decoder, `Agrees.rbrSoundnessUsing_iff` and `Agrees.rbrKnowledgeSoundnessUsing_iff`.
-`Agrees.nonAdaptiveSoundness_iff` concerns the non-adaptive model with a fixed verdict function. Each theorem
-fixes the experiment on both sides: the languages or relations, the challenge oracle or sampler,
-and the error, and `Agrees.completeness_iff` also fixes the honest prover. `OracleVerifier.cast`
-transports a verifier along an equality of protocol trees and keeps its security
+same way on every input statement, input oracle data and full transcript. Both reject or both
+accept with the same output statement and the same output oracle data. Each agreement theorem
+fixes the languages or relations, challenge source and error on both sides.
+
+- `Agrees.oracleVerifier_nonAdaptiveSoundness_iff` compares
+  `OracleVerifier.nonAdaptiveSoundnessWithOracle` for each stateful oracle.
+  `OracleVerifier.nonAdaptiveSoundness` is its uniform instance. `Agrees.nonAdaptiveSoundness_iff`
+  compares the non-adaptive models for a fixed verdict function.
+- `Agrees.nonAdaptiveKnowledgeSoundness_iff` compares `nonAdaptiveKnowledgeSoundnessWithOracle`
+  for the same output decoder.
+- `Agrees.completeness_iff` fixes the honest prover family.
+  `Agrees.oracleReduction_completeness_iff` compares `OracleReduction.completenessWithOracle`
+  for the same honest prover.
+- `Agrees.rbrSoundnessUsing_iff` and `Agrees.rbrKnowledgeSoundnessUsing_iff` transfer the
+  round-by-round notions for a given draw.
+
+`OracleVerifier.cast` transports a verifier along an equality of protocol trees and preserves
+its security
 (`nonAdaptiveSoundness_cast`, `rbrSoundnessUsing_cast`, `rbrKnowledgeSoundnessUsing_cast`).
 `nonAdaptiveSoundness_cast` uses the verifier's own verdict in the non-adaptive model.
 These theorems transport the challenge

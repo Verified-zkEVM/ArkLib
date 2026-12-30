@@ -94,8 +94,10 @@ stage's input language `midInLang` may depend on the first transcript. In oracle
 
 `StageChain.Composed.append c₁ c₂` has the whole chain `c₁` as its first stage. So the `append`
 of stage certificates is `cons` with the composed certificate of `c₁`, and a protocol built from
-several stages and chains gets its certificate by `cons` and `append` part by part, then
-`rbrSoundnessUsing`, `nonAdaptiveSoundness` or `rbrKnowledgeSoundnessUsing` once for the whole.
+several stages and chains gets its certificate by `cons` and `append` part by part. Apply
+`rbrSoundnessUsing`, `nonAdaptiveSoundness` or `rbrKnowledgeSoundnessUsing` once to the whole
+certificate. In particular, `StageChain.RbrSoundnessStages.nonAdaptiveSoundness` proves
+`c.verifier.nonAdaptiveSoundnessUsing ⟨c.chain.draw⟩` for the draw stored in the chain.
 
 At the generic role-assignment level (`roles : PFunctor.Lens P rolePoly0`), `StateFunction.append`
 switches from the prefix state function `F₁` to the transcript-indexed suffix state function

@@ -371,11 +371,9 @@ theorem nonAdaptiveSoundness_of_rbrSoundnessUsing_le
     {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞} {E : ℝ≥0∞}
     (h : V.rbrSoundnessUsing draw inputLanguage outputLanguage ε)
     (hE : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c ≤ E) :
-    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage E := by
-  have hs := OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing h
-  rw [OracleVerifier.nonAdaptiveSoundnessUsing, OracleVerifier.nonAdaptiveSoundness_iff] at hs ⊢
-  intro ProverOut stmt hlang prover
-  exact (hs ProverOut stmt hlang prover).trans (iSup_le hE)
+    V.nonAdaptiveSoundnessUsing draw inputLanguage outputLanguage E :=
+  OracleVerifier.nonAdaptiveSoundnessWithOracle_mono
+    (OracleVerifier.nonAdaptiveSoundness_of_rbrSoundnessUsing h) (iSup_le hE)
 
 variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocolSpec}
   {Out : OracleBundle} {R : Type}
