@@ -186,7 +186,7 @@ private theorem step_invariant (hProg : h1.programmed = [])
           simp only [CapacityMonitor.step, support_map, Set.mem_image] at hw
           obtain ⟨p, _, rfl⟩ := hw
           exact HonestFreshness.firstNormal hProg
-            (by intro he; exact hSource (x, p.1 x) he rfl) _ hNoHit
+            (by intro he; exact hSource (x, p.val x) he rfl) _ hNoHit
       | program =>
           simp only [CapacityMonitor.step, support_map, Set.mem_image] at hw
           obtain ⟨y, _, rfl⟩ := hw

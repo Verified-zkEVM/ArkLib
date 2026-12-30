@@ -113,7 +113,7 @@ theorem challenges_append_fst {m k : ℕ} {p₁ : _root_.ProtocolSpec m} {p₂ :
   funext i
   refine eq_of_heq ((cast_heq _ _).trans ?_)
   exact (FullTranscript.fst_apply_heq _ _).symm.trans
-    (heq_of_eq (congrFun (FullTranscript.append_fst A B) i.1))
+    (heq_of_eq (congrFun (FullTranscript.append_fst A B) i.val))
 
 /-- The second-part challenges of an appended transcript are those of its second part. -/
 theorem challenges_append_snd {m k : ℕ} {p₁ : _root_.ProtocolSpec m} {p₂ : _root_.ProtocolSpec k}
@@ -122,6 +122,6 @@ theorem challenges_append_snd {m k : ℕ} {p₁ : _root_.ProtocolSpec m} {p₂ :
   funext i
   refine eq_of_heq ((cast_heq _ _).trans ?_)
   exact (FullTranscript.snd_apply_heq _ _).symm.trans
-    (heq_of_eq (congrFun (FullTranscript.append_snd A B) i.1))
+    (heq_of_eq (congrFun (FullTranscript.append_snd A B) i.val))
 
 end Interactive.Legacy

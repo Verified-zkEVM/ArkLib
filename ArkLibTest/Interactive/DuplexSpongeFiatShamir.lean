@@ -461,17 +461,17 @@ run_cmd do
 
 /-- A zero-round simulated view has an empty path and no programmed edges. -/
 private def emptyCodec : DuplexSponge.Codec ProtocolSpec.done UInt8 where
-  messageSize node := nomatch node.1
-  challengeSize node := nomatch node.1
-  encode node := nomatch node.1
-  parse node := nomatch node.1
-  parse_encode node := nomatch node.1
-  encode_of_parse_eq_some node := nomatch node.1
-  decode node := nomatch node.1
-  decode_surjective node := nomatch node.1
+  messageSize node := nomatch node.val
+  challengeSize node := nomatch node.val
+  encode node := nomatch node.val
+  parse node := nomatch node.val
+  parse_encode node := nomatch node.val
+  encode_of_parse_eq_some node := nomatch node.val
+  decode node := nomatch node.val
+  decode_surjective node := nomatch node.val
 
 private def emptySampler : ChallengeSampler ProtocolSpec.done emptyCodec where
-  sample node := nomatch node.1
+  sample node := nomatch node.val
 
 private def emptyViewSimulator : HonestVerifierSimulator ambient Unit ProtocolSpec.done :=
   fun _ =>
@@ -887,7 +887,7 @@ private theorem biasedDecode_tv :
             apply Subtype.ext
             ext i hi
             obtain rfl : i = 0 := by omega
-            have hv := v.2
+            have hv := v.property
             simp only [biasedDecode, decide_eq_true_eq] at hv
             exact congrArg UInt8.toNat hv }
       exact Fintype.card_unique
@@ -911,16 +911,16 @@ private theorem biasedDecode_tv :
       cases b <;> simp only [hcount_t, hcount_f, Nat.cast_one, Nat.cast_ofNat] <;>
         constructor <;> rw [← ENNReal.ofReal_add (by norm_num) (by norm_num)] <;>
         exact ENNReal.ofReal_le_ofReal (by norm_num)
-    rcases em (true ∈ s.1) with ht | ht <;> rcases em (false ∈ s.1) with hf | hf
-    · have huniv : s.1 = Set.univ := by ext b; cases b <;> simp [ht, hf]
+    rcases em (true ∈ s.val) with ht | ht <;> rcases em (false ∈ s.val) with hf | hf
+    · have huniv : s.val = Set.univ := by ext b; cases b <;> simp [ht, hf]
       simp [huniv]
-    · have hst : s.1 = {true} := by ext b; cases b <;> simp [ht, hf]
+    · have hst : s.val = {true} := by ext b; cases b <;> simp [ht, hf]
       rw [hst]
       exact hsingleton true
-    · have hsf : s.1 = {false} := by ext b; cases b <;> simp [ht, hf]
+    · have hsf : s.val = {false} := by ext b; cases b <;> simp [ht, hf]
       rw [hsf]
       exact hsingleton false
-    · have hemp : s.1 = ∅ := by ext b; cases b <;> simp [ht, hf]
+    · have hemp : s.val = ∅ := by ext b; cases b <;> simp [ht, hf]
       simp [hemp]
   exact (ENNReal.ofReal_le_ofReal_iff (by norm_num)).mp hle
 

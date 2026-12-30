@@ -77,14 +77,14 @@ variable {ι StmtIn U : Type} {ambient : OracleSpec ι}
   [SpongeUnit U] [SpongeSize U] [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U]
   [FinEnum U] [Nonempty U]
 
-/-- The first-block error bound for `Q` chooser queries. Here `H` is the total honest
+/-- The first-block error bound for `Q` chooser queries. Here `T` is the total honest
 permutation budget, including salt absorption. The bound caps the sum of the salt-guessing and
 capacity-collision terms at one, then adds the honest-verifier simulation error and the total
 decoder bias. The real-valued bound is noncomputable. -/
-noncomputable def zeroKnowledgeError (U : Type) [SpongeSize U] [Fintype U] (δ Q H : Nat)
+noncomputable def zeroKnowledgeError (U : Type) [SpongeSize U] [Fintype U] (δ Q T : Nat)
     (hvzkError bias : ℝ≥0) : ℝ :=
   min 1 ((Q : ℝ) / (Fintype.card U : ℝ) ^ (min δ (SpongeSize.R U)) +
-    ((H * (2 * Q + H) : ℕ) : ℝ) / (Fintype.card U : ℝ) ^ (SpongeSize.C U)) +
+    ((T * (2 * Q + T) : ℕ) : ℝ) / (Fintype.card U : ℝ) ^ (SpongeSize.C U)) +
     hvzkError + bias
 
 /-- Chooser-only form of `Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith`: the distinguisher's
@@ -288,11 +288,11 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledge_firstMessageBound
 end FirstMessage
 
 /-- The smaller of the first-block and full-salt adaptive zero-knowledge bounds.
-Here `H` includes the permutation calls for absorbing the salt. -/
+Here `T` is the total honest permutation budget, including salt absorption. -/
 noncomputable def fullSaltZeroKnowledgeError (U : Type) [SpongeSize U] [Fintype U]
-    (δ Q H : Nat) (hvzkError bias : ℝ≥0) : ℝ :=
-  min (zeroKnowledgeError U δ Q H hvzkError bias)
-    (min 1 ((Q : ℝ) / (Fintype.card U : ℝ) ^ δ + ((Q + H : ℕ) : ℝ) ^ 2 /
+    (δ Q T : Nat) (hvzkError bias : ℝ≥0) : ℝ :=
+  min (zeroKnowledgeError U δ Q T hvzkError bias)
+    (min 1 ((Q : ℝ) / (Fintype.card U : ℝ) ^ δ + ((Q + T : ℕ) : ℝ) ^ 2 /
       (Fintype.card U : ℝ) ^ (SpongeSize.C U)) + hvzkError + bias)
 
 /-- Adaptive zero knowledge with the full-salt bound. On a collision-free chooser trace,

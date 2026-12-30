@@ -134,7 +134,7 @@ theorem mem_relLift_of_relBatched (K : LiftCom (LiftedWitness Φ μ n) (liftShor
     rw [cEvalAt_cRowSum_eq_evalAt, rowSum_eq_sum_toPoly]
     simp only [Presentation.rowSum, cyclotomicPresentation]
   have hy : evalAt φF X.2.2 ((cyclotomicPresentation Φ).rep (X.1.yvec i)).toPoly
-      = cEvalAt φF X.2.2 (X.1.yvec i).1 := (cEvalAt_eq_evalAt_toPoly _ _ _).symm
+      = cEvalAt φF X.2.2 (X.1.yvec i).val := (cEvalAt_eq_evalAt_toPoly _ _ _).symm
   have hmod : evalAt φF X.2.2 (cyclotomicPresentation Φ).modulus.toPoly
       = cEvalAt φF X.2.2 Φ.φ := (cEvalAt_eq_evalAt_toPoly _ _ _).symm
   -- The row entry's quotient term is the digit recombination `∑_u b^u · rᵢ,ᵤ(α)`;
@@ -227,7 +227,7 @@ theorem hAlpha_eq_zero_of_rows (φF : ZMod q →+* F) (b : ℕ) (hb : 1 < b)
         rw [cEvalAt_cRowSum_eq_evalAt, rowSum_eq_sum_toPoly]
         simp only [Presentation.rowSum, cyclotomicPresentation]
       have hy : evalAt φF α ((cyclotomicPresentation Φ).rep (s.yvec ⟨_, hlt⟩)).toPoly
-          = cEvalAt φF α (s.yvec ⟨_, hlt⟩).1 := (cEvalAt_eq_evalAt_toPoly _ _ _).symm
+          = cEvalAt φF α (s.yvec ⟨_, hlt⟩).val := (cEvalAt_eq_evalAt_toPoly _ _ _).symm
       have hmod : evalAt φF α (cyclotomicPresentation Φ).modulus.toPoly
           = cEvalAt φF α Φ.φ := (cEvalAt_eq_evalAt_toPoly _ _ _).symm
       rw [hrow, hy, hmod, rhoDigits_evalAt Φ φF α hb hd (w.ρ ⟨_, hlt⟩) (w.hρ _)] at hi

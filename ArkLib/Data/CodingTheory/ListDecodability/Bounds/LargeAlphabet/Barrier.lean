@@ -213,7 +213,7 @@ theorem sparse_power_budget (m W k : ℕ) :
         Nat.choose_le_pow (2 ^ (m / W)) W
       _ = 2 ^ ((m / W) * W) := by rw [pow_mul]
       _ ≤ 2 ^ m :=
-        pow_le_pow_right' (by omega) (Nat.div_mul_le_self m W)
+        pow_le_pow_right (by omega) (Nat.div_mul_le_self m W)
   · exact Nat.choose_le_two_pow m k
 
 theorem sparse_bad_coefficient_lt_one
@@ -311,7 +311,7 @@ theorem sparse_growth_budget (W : ℕ) :
       W = Nat.choose W 1 := (Nat.choose_one_right W).symm
       _ ≤ 2 ^ W := Nat.choose_le_two_pow W 1
       _ ≤ 2 ^ (k - k / 2) :=
-        pow_le_pow_right' (by omega) hWrem
+        pow_le_pow_right (by omega) hWrem
   calc
     W * Nat.ceil ((2 : ℝ) ^
         ((1 / (8 * (W : ℝ))) * m)) ≤
@@ -484,7 +484,7 @@ theorem sparse_rounded_setup
     calc
       W = Nat.choose W 1 := (Nat.choose_one_right W).symm
       _ ≤ 2 ^ W := Nat.choose_le_two_pow W 1
-      _ ≤ 2 ^ (m / W) := pow_le_pow_right' (by omega) hdiv
+      _ ≤ 2 ^ (m / W) := pow_le_pow_right (by omega) hdiv
   have hsm : s * m ≤ a * W := by
     simpa only [a] using hExp m hmExp
   exact ⟨hmpos, haPos, hab, hbm, habSub, hbSub, hWT, hsm⟩
@@ -648,8 +648,8 @@ theorem unused_coordinates_equiv_fin :
   dsimp
   let used := blocks.zero ∪ Finset.univ.biUnion blocks.other
   let ecomp : {i : ι // i ∈ usedᶜ} ≃ {i : ι // i ∉ used} :=
-    { toFun := fun x => ⟨x.1, by simpa only [Finset.mem_compl] using x.2⟩
-      invFun := fun x => ⟨x.1, by simpa only [Finset.mem_compl] using x.2⟩
+    { toFun := fun x => ⟨x.val, by simpa only [Finset.mem_compl] using x.property⟩
+      invFun := fun x => ⟨x.val, by simpa only [Finset.mem_compl] using x.property⟩
       left_inv := by intro x; rfl
       right_inv := by intro x; rfl }
   exact ⟨(Finset.equivFinOfCardEq (Finset.card_compl used)).symm.trans ecomp⟩

@@ -94,7 +94,7 @@ theorem honestTranscript_ofStateless (ambImpl : QueryImpl ambient ProbComp)
     {StmtIn WitIn StmtOut WitOut : Type}
     (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
     (stmt : StmtIn) (wit : WitIn) :
-    ((fun view : HonestVerifierView ambient protocol => view.2.1.1) <$>
+    ((fun view : HonestVerifierView ambient protocol => view.2.1.val) <$>
         R.honestVerifierView (StatefulOracle.ofStateless ambImpl) stmt wit) =ᵈ
       interact (QueryImpl.id' unifSpec + ambImpl) protocol (R.prover stmt wit)
         fun c => $ᵗ (challengeSpec plainRoles protocol c) := by

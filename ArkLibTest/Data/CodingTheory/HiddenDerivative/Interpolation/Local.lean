@@ -77,7 +77,7 @@ example :
   rw [ite_eq_left hcontact]
   simp only [eq_intCast, Int.cast_ofNat, Nat.reduceAdd, Fin.isValue, map_add, map_X,
     unscaledLocalSubstitution_X, unscaledLocalSubstitution_Y_zero,
-    AddMonoidAlgebra.coeff_add, Finsupp.coe_add, Pi.add_apply, coeff_C, coeff_zero_X,
+    AddMonoidAlgebra.coeff_add, FunLike.coe_add, Pi.add_apply, coeff_C, coeff_zero_X,
     add_zero]
   have hprod :
       ((X (localT 1) * X (localE 1) : LocalPolynomial ℚ 1).coeff 0) = 0 := by

@@ -81,7 +81,7 @@ abbrev fsKeyedCounts (q : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles
 /-- The challenge node of the salted protocol that follows the salt `salt`. -/
 def saltedNode (salt : Vector U δ) (node : ChallengeNode plainRoles protocol) :
     ChallengeNode plainRoles (saltedProtocol U δ protocol) :=
-  ⟨.inr ⟨salt, node.1⟩, node.2⟩
+  ⟨.inr ⟨salt, node.val⟩, node.property⟩
 
 private theorem saltedNode_injective {salt salt' : Vector U δ}
     {node node' : ChallengeNode plainRoles protocol}
@@ -303,7 +303,7 @@ private theorem challengeSampler_apply [∀ n, SampleableType (Vector U n)] (cod
     challengeSampler codec key = (do
       let challenge ← $ᵗ (Move plainRoles (key.2.2.val.position protocol))
       let word ← preimageSample codec key.2.2 challenge
-      pure (challengeWordAnswer codec key challenge word.1)) := rfl
+      pure (challengeWordAnswer codec key challenge word.val)) := rfl
 
 end Preimage
 
@@ -367,7 +367,7 @@ theorem keyedCacheOf_cacheQuery [DecidableEq StmtIn] [DecidableEq U]
   rcases t with ⟨stmt, ⟨⟨⟩ | ⟨salt, node⟩, h⟩⟩
   · have hne : ((stmt, ⟨.inl (), h⟩) : StmtIn × ChallengeNode plainRoles
         (saltedProtocol U δ protocol)) ≠ (key.1, saltedNode key.2.1 key.2.2) := fun heq =>
-      nomatch congrArg (fun k => k.2.1) heq
+      nomatch congrArg (fun k => k.2.val) heq
     simp only [QueryCache.cacheQuery, QueryCache.ofFn_apply, Function.update_of_ne hne]
     rfl
   · by_cases heq : ((stmt, salt, ⟨node, h⟩) :

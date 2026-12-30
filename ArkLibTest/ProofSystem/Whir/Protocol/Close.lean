@@ -270,7 +270,7 @@ info: 'WhirProtocolTest.AffineClose.complete' depends on axioms:
 
 /--
 info: 'Whir.extendZero_last' depends on axioms:
-[propext, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.extendZero_last

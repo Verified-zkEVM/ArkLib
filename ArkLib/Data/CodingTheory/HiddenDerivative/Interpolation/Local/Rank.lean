@@ -65,7 +65,7 @@ def translatedExactLocalTruncation {R : Type*} [CommRing R] (hdD : d < D) (m : �
       translatedLocalTruncation m center received Q ∈ S) :
     exactInterpolationSpace R D A d m M W hdD →ₗ[R] S :=
   ((translatedLocalTruncation m center received).domRestrict
-    (exactInterpolationSpace R D A d m M W hdD)).codRestrict S fun Q => hS Q.1 Q.2
+    (exactInterpolationSpace R D A d m M W hdD)).codRestrict S fun Q => hS Q.val Q.property
 
 /-- The exact local constraint map factors through any space `S` that contains the translated
 truncations of the exact interpolation space. -/
