@@ -215,8 +215,9 @@ obligations cover every state the run may retain.
 
 The pinned VCVio already provides [`RoundByRound.GameFamily`][vc-rbr] with context-dependent
 sampling, `IsBounded` and an event-probability characterization. The interaction layer's
-[round-by-round module][native-rbr] does not use it. It defines its own prefix draws
-(`PrefixDraw`, `sampleAt`) and bounds the local event at every fixed prefix.
+[round-by-round module][native-rbr] does not use it. It draws each challenge from a draw indexed
+by challenge nodes: `sampleAt` queries the draw at the node `spineChallenge` of the prefix. It
+bounds the local event at every fixed prefix.
 
 One state-law subtlety remains. The native `StateFunction.emptyTranscript` law requires only that a true
 root state implies the language, so the state may be true at the root
