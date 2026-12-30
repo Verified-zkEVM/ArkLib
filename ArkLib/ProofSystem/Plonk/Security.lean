@@ -82,6 +82,7 @@ labeled permutation fingerprint for a uniform pair
   of PLONK. On acceptance, `plonkDecoder ix` returns the unit witness, and `plonkOutputRelation`
   imposes no further condition.
 * `Plonk.hasUniformChallenges_plonkProtocolSpec`: the challenges of PLONK are uniform.
+* `Plonk.plonkChallenges`: the number of challenges on a path.
 
 ## Main statements
 
@@ -96,6 +97,9 @@ labeled permutation fingerprint for a uniform pair
 * `Plonk.plonk_rbrSoundness`: round-by-round soundness of PLONK, from the public inputs that have
   a wire table in `wireRelation ix`.
 * `Plonk.sum_plonkError_le`: the errors along a path sum to `(7N - 3) / |F|`.
+* `Plonk.plonkError_le`: every node error is at most `max (3N - 1) (4 (N - 1)) / |F|`.
+* `Plonk.card_challengeNodesOn_le_plonkChallenges`: every path meets at most `plonkChallenges`
+  challenges.
 * `Plonk.plonk_nonAdaptiveSoundness`: soundness with error `(7N - 3) / |F|`.
 * `Plonk.plonk_extractAlong`: a locally bounded knowledge state function from `wireRelation ix`
   whose extractor returns the wire table of round 1, `tr.1`.
@@ -377,7 +381,48 @@ theorem sum_plonkError_le (path : Path (plonkProtocolSpec ix)) :
     zero_add]
   exact sum_plonkAfterWitnessError_le ix _
 
+omit [DecidableEq F] in
+/-- **A bound on every node error of PLONK.** Every challenge node has error at most
+`max (3N - 1) (4 (N - 1)) / |F|`. The errors at `(β, γ)` and `ζ` are the two arguments of the
+maximum, and the error `2 / |F|` at `α` is at most `(3N - 1) / |F|`, since `1 ≤ N`. -/
+theorem plonkError_le (c : ChallengeNode oracleRoles (plonkProtocolSpec ix)) :
+    plonkError ix c ≤
+      ((((max (3 * ix.N - 1) (4 * (ix.N - 1)) : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
+  have hle {k M : ℕ} (h : k ≤ M) :
+      (k : ℝ≥0∞) / Fintype.card F ≤ (((M : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
+    rw [ENNReal.coe_div (Nat.cast_ne_zero.mpr Fintype.card_ne_zero), ENNReal.coe_natCast,
+      ENNReal.coe_natCast]
+    exact ENNReal.div_le_div_right (Nat.cast_le.mpr h) _
+  have hα : (2 : ℝ≥0∞) / Fintype.card F ≤
+      ((((max (3 * ix.N - 1) (4 * (ix.N - 1)) : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
+    have h := hle (k := 2) (M := max (3 * ix.N - 1) (4 * (ix.N - 1)))
+      (by have := ix.N_pos; omega)
+    rwa [Nat.cast_ofNat] at h
+  refine combineDraw_le oracleRoles _ _ _ _ (fun _ => bot_le) (fun _ => ?_) c
+  refine combineDraw_le oracleRoles _ _ _ _ (fun _ => hle (le_max_left _ _)) (fun _ => ?_)
+  refine combineDraw_le oracleRoles _ _ _ _ (fun _ => bot_le) (fun _ => ?_)
+  exact combineDraw_le oracleRoles _ _ _ _ (fun _ => hα) fun _ _ => hle (le_max_right _ _)
+
 end Error
+
+/-! ### The challenges -/
+
+section Counts
+
+/-- **The challenges of PLONK**: `(β, γ)`, `α` and `ζ`. Every path of `plonkProtocolSpec ix`
+meets at most this many challenges (`card_challengeNodesOn_le_plonkChallenges`). -/
+def plonkChallenges : ℕ :=
+  3
+
+omit [DecidableEq F] in
+/-- **Every path of PLONK meets at most `plonkChallenges` challenges**: the oracle messages `a`,
+`Z` and `t` have none, and `(β, γ)`, `α` and `ζ` one each. This is the challenge count of the
+uniform form of the state-restoration error. -/
+theorem card_challengeNodesOn_le_plonkChallenges (path : Path (plonkProtocolSpec ix)) :
+    (challengeNodesOn oracleRoles (plonkProtocolSpec ix) path).card ≤ plonkChallenges :=
+  le_rfl
+
+end Counts
 
 /-! ### Round-by-round soundness -/
 
