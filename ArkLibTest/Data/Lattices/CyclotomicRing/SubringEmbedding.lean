@@ -1,0 +1,175 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: XC0R
+-/
+import ArkLib.Data.Lattices.CyclotomicRing.SubringEmbedding
+import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Basis
+
+/-!
+# The subring embedding from $\mathbb{Z}_{17}[Y]/(Y^2+1)$ into $\mathbb{Z}_{17}[X]/(X^8+1)$
+
+The map $Y \mapsto X^4$ evaluated on small elements: coefficients move to the positions divisible
+by $4$, an inverse pair maps to an inverse pair, the unit $Y$ maps to the unit $X^4$, and the
+three centered norms of $3 + 15Y$ agree with those of its image. For $\beta = \alpha$ the map is
+the identity. For $\beta > \alpha$ the map $Y \mapsto X$ from $\mathbb{Z}_{17}[Y]/(Y^8+1)$ to
+$\mathbb{Z}_{17}[X]/(X^2+1)$ is not multiplicative, so the hypothesis $\beta \le \alpha$ of
+`subringEmbedding_mul` cannot be dropped.
+
+Parts of this file were produced with Claude (Anthropic).
+-/
+
+namespace SubringEmbeddingTest
+
+open ArkLib.Lattices.CyclotomicModulus
+
+local instance : Fact (Nat.Prime 17) := ⟨by decide⟩
+
+/-- The element $a + bY$ of $\mathbb{Z}_{17}[Y]/(Y^2+1)$. -/
+private def lin (a b : ZMod 17) : Rq (powTwoCyclotomic (R := ZMod 17) 1) :=
+  (Rq.powTwoCoeffEquiv 1).symm ![a, b]
+
+/-- The coefficients of an element of $\mathbb{Z}_{17}[X]/(X^{2^\alpha}+1)$, as natural numbers
+below $17$. -/
+private def coeffs {α : ℕ} (x : Rq (powTwoCyclotomic (R := ZMod 17) α)) : List ℕ :=
+  List.ofFn fun j : Fin (2 ^ α) => (x.val.coeff j).val
+
+/-- info: [3, 0, 0, 0, 5, 0, 0, 0] -/
+#guard_msgs in
+#eval coeffs (subringEmbedding 1 3 (lin 3 5))
+
+/-- info: [3, 0, 0, 0, 5, 0, 0, 0] -/
+#guard_msgs in
+#eval coeffs (subringEmbeddingHom (by decide : 1 ≤ 3) (lin 3 5))
+
+/-! ### Units -/
+
+/-- info: [1, 0] -/
+#guard_msgs in
+#eval coeffs (lin 1 1 * lin 9 8)
+
+/-- info: [1, 0, 0, 0, 0, 0, 0, 0] -/
+#guard_msgs in
+#eval coeffs (subringEmbedding 1 3 (lin 1 1) * subringEmbedding 1 3 (lin 9 8))
+
+/-- info: [0, 0, 0, 0, 1, 0, 0, 0] -/
+#guard_msgs in
+#eval coeffs (subringEmbedding 1 3 (Xpow (powTwoCyclotomic (R := ZMod 17) 1) 1))
+
+/-- $Y$ is a unit of $\mathbb{Z}_{17}[Y]/(Y^2+1)$, with inverse $Y^3$. -/
+private theorem isUnit_Xpow_one : IsUnit (Xpow (powTwoCyclotomic (R := ZMod 17) 1) 1) :=
+  isUnit_iff_exists_inv.mpr ⟨Xpow _ 3, by
+    rw [← Xpow_add, show 1 + 3 = 2 ^ (1 + 1) by norm_num, Xpow_conductor]⟩
+
+example : IsUnit (subringEmbedding 1 3 (Xpow (powTwoCyclotomic (R := ZMod 17) 1) 1)) :=
+  isUnit_subringEmbedding (by decide) isUnit_Xpow_one
+
+-- The unit statement over any coefficient field `E`, for example an extension field of `ZMod q`.
+example {E : Type*} [Field E] [BEq E] [LawfulBEq E] [DecidableEq E]
+    {c : Rq (powTwoCyclotomic (R := E) 1)} (hc : IsUnit c) : IsUnit (subringEmbedding 1 3 c) :=
+  isUnit_subringEmbedding (by decide) hc
+
+/-! ### Norms of $3 + 15Y$, whose centered coefficients are $3$ and $-2$ -/
+
+/-- info: [5, 13, 3] -/
+#guard_msgs in
+#eval [Rq.l1Norm _ (lin 3 15), Rq.l2NormSq _ (lin 3 15), Rq.lInftyNorm _ (lin 3 15)]
+
+/-- info: [5, 13, 3] -/
+#guard_msgs in
+#eval [Rq.l1Norm _ (subringEmbedding 1 3 (lin 3 15)),
+  Rq.l2NormSq _ (subringEmbedding 1 3 (lin 3 15)),
+  Rq.lInftyNorm _ (subringEmbedding 1 3 (lin 3 15))]
+
+example : Rq.l1Norm _ (subringEmbedding 1 3 (lin 3 15)) = Rq.l1Norm _ (lin 3 15) :=
+  Rq.l1Norm_subringEmbedding (by decide) _
+
+example : Rq.l2NormSq _ (subringEmbedding 1 3 (lin 3 15)) = Rq.l2NormSq _ (lin 3 15) :=
+  Rq.l2NormSq_subringEmbedding (by decide) _
+
+example : Rq.lInftyNorm _ (subringEmbedding 1 3 (lin 3 15)) = Rq.lInftyNorm _ (lin 3 15) :=
+  Rq.lInftyNorm_subringEmbedding (by decide) _
+
+/-! ### Equal dimensions and a larger source dimension -/
+
+/-- info: [3, 5] -/
+#guard_msgs in
+#eval coeffs (subringEmbedding 1 1 (lin 3 5))
+
+example : subringEmbedding 1 1 (lin 3 5) = lin 3 5 := subringEmbedding_self _
+
+/-! Without `β ≤ α` the map is not multiplicative: in $\mathbb{Z}_{17}[Y]/(Y^8+1)$,
+$Y^4 \cdot Y^4 = -1$, whose image is $-1$, while $Y^4$ maps to $X^4 = 1$ in
+$\mathbb{Z}_{17}[X]/(X^2+1)$. -/
+
+/-- The element $Y^4$ of $\mathbb{Z}_{17}[Y]/(Y^8+1)$. -/
+private def bigY4 : Rq (powTwoCyclotomic (R := ZMod 17) 3) :=
+  Xpow (powTwoCyclotomic (R := ZMod 17) 3) 4
+
+/-- info: [16, 0] -/
+#guard_msgs in
+#eval coeffs (subringEmbedding 3 1 (bigY4 * bigY4))
+
+/-- info: [1, 0] -/
+#guard_msgs in
+#eval coeffs (subringEmbedding 3 1 bigY4 * subringEmbedding 3 1 bigY4)
+
+/-! ### Axioms -/
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.subringEmbedding_mul' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms subringEmbedding_mul
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.subringEmbedding_coeff' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms subringEmbedding_coeff
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.subringEmbedding_injective' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms subringEmbedding_injective
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.subringEmbedding_self' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms subringEmbedding_self
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.isUnit_subringEmbedding' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms isUnit_subringEmbedding
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.Rq.l1Norm_subringEmbedding' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rq.l1Norm_subringEmbedding
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.Rq.l2NormSq_subringEmbedding' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rq.l2NormSq_subringEmbedding
+
+/--
+info: 'ArkLib.Lattices.CyclotomicModulus.Rq.lInftyNorm_subringEmbedding' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rq.lInftyNorm_subringEmbedding
+
+end SubringEmbeddingTest
