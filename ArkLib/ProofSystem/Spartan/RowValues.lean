@@ -213,8 +213,8 @@ honest message `rowValuesAt pp x o` passes the check
 (`mem_language_zero_eqWeighted_residualSummand_iff`), and the output claim holds by definition. -/
 theorem rowValues_perfectlyComplete :
     Choreo.PerfectlyComplete (rowValues R pp)
-      {q | q.1 ∈ (residualSummand R pp).eqWeighted.language ![0, 1] 0}
-      {q | q.1 ∈ rowValuesLanguage R pp} := by
+      ((residualSummand R pp).eqWeighted.language ![0, 1] 0).unitRelation
+      (rowValuesLanguage R pp).unitRelation := by
   rintro ⟨⟨t, x, c, τ⟩, o⟩ ⟨⟩ hrel obs hobs
   have hcheck := (mem_language_zero_eqWeighted_residualSummand_iff t x c τ o).mp hrel
   simp only [Choreo.jointRun, rowValues, Choreo.withInputOracles] at hobs
@@ -251,8 +251,8 @@ theorem rowValues_rbrSoundness :
 true row values, the output claim about the batched summand holds for every `ρ`
 (`mem_language_batchedSummand_iff_rowValuesAt`). -/
 theorem batch_perfectlyComplete :
-    Choreo.PerfectlyComplete (batch R pp) {q | q.1 ∈ rowValuesLanguage R pp}
-      {q | q.1 ∈ (batchedSummand R pp).language ![0, 1] pp.ℓ_n} := by
+    Choreo.PerfectlyComplete (batch R pp) (rowValuesLanguage R pp).unitRelation
+      ((batchedSummand R pp).language ![0, 1] pp.ℓ_n).unitRelation := by
   rintro ⟨⟨x, v⟩, o⟩ ⟨⟩ hrel obs hobs
   simp only [Choreo.jointRun, batch, Choreo.withInputOracles, Choreo.jointRunAux_challenge,
     Choreo.jointRunAux_finish, pure_bind, simulateQ_pure, support_bind, support_pure,

@@ -157,23 +157,29 @@ def accHandle :
 
 variable [DecidableEq F]
 
-/-- **The input relation of PLONK.** The wire table `a` satisfies the prepared circuit with
-public input `x`: the gate residual `q_L a₀ + q_R a₁ + q_O a₂ + q_M a₀ a₁ + q_C + PI(x)` vanishes
-on `H`, and the values of the wire polynomials on `H` respect the copy constraints of the
-prepared circuit (`Plonk.PolynomialRelation`). The claim has no input oracle. -/
-def wireRelation (q : (Fin ix.ℓ → F) × OracleBundle.empty.Data) (a : Wires ix) : Prop :=
-  PolynomialRelation ix.domain ix.cs ix.hℓ q.1 fun c => (a c).toPoly
+/-- **The input relation of PLONK** is the set of pairs `((x, ()), a)` where the wire table
+`a` satisfies the prepared circuit with public input `x`. The gate residual
+`q_L a₀ + q_R a₁ + q_O a₂ + q_M a₀ a₁ + q_C + PI(x)` vanishes on `H`, and the values of the
+wire polynomials on `H` respect the copy constraints (`Plonk.PolynomialRelation`). -/
+def wireRelation : Set (((Fin ix.ℓ → F) × OracleBundle.empty.Data) × Wires ix) :=
+  {q | PolynomialRelation ix.domain ix.cs ix.hℓ q.1.1 fun c => (q.2 c).toPoly}
+
+/-- Membership in the wire relation tests the three wire polynomials on the public input. -/
+@[simp] theorem mem_wireRelation_iff (q : (Fin ix.ℓ → F) × OracleBundle.empty.Data)
+    (a : Wires ix) :
+    (q, a) ∈ wireRelation ix ↔ PolynomialRelation ix.domain ix.cs ix.hℓ q.1 fun c => (a c).toPoly :=
+  Iff.rfl
 
 /-- **The claims after round 1.** A claim is a public input `x` with the oracle data `((), a)`,
 where `a` is the wire table that the prover sent. It lies in the language when `a` satisfies the
 input relation with public input `x`. -/
 def wireLanguage : Set ((Fin ix.ℓ → F) × (WireBundle ix).Data) :=
-  {q | wireRelation ix (q.1, ()) q.2.2}
+  (fun q => ((q.1, ()), q.2.2)) ⁻¹' wireRelation ix
 
 /-- A claim `(x, ((), a))` lies in `wireLanguage ix` exactly when the wire table `a` satisfies
 `wireRelation ix` with public input `x`. -/
 theorem mem_wireLanguage (x : Fin ix.ℓ → F) (a : Wires ix) :
-    (x, ((), a)) ∈ wireLanguage ix ↔ wireRelation ix (x, ()) a :=
+    (x, ((), a)) ∈ wireLanguage ix ↔ ((x, ()), a) ∈ wireRelation ix :=
   Iff.rfl
 
 end Plonk

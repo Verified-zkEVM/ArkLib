@@ -89,8 +89,9 @@ input claim `(x, ())`, the prover sends `a` and the claim `(x, ((), a))` lies in
 `wireLanguage ix` (`Choreo.attachWitness_perfectlyComplete`). -/
 theorem attachWires_perfectlyComplete :
     PerfectlyComplete (attachWitness (StmtIn := Fin ix.ℓ → F) (In := OracleBundle.empty)
-      (wireInterface ix)) {q | wireRelation ix q.1 q.2} {q | q.1 ∈ wireLanguage ix} :=
-  attachWitness_perfectlyComplete fun _ _ _ h => h
+      (wireInterface ix)) (wireRelation ix) (wireLanguage ix).unitRelation :=
+  attachWitness_perfectlyComplete (rel := fun stmt a => (stmt, a) ∈ wireRelation ix)
+    (L := wireLanguage ix) fun _ _ _ h => h
 
 /-- **The bad event of the copy fingerprint** at the claim `q = (x, ((), a))`: the challenges
 `(β, γ)` make a factor `a_c(h) + β S_σc(h) + γ` of the denominator zero at a point `h` of `H`
@@ -111,8 +112,8 @@ language of the grand product of `accumulatorFactors ix` on `H`:
 * the denominator has no zero on `H`, since no factor vanishes
   (`Plonk.accumulatorDenominator_ne_zero`). -/
 theorem copyFingerprint_completeOutside :
-    CompleteOutside (copyFingerprint ix) {q | q.1 ∈ wireLanguage ix}
-      {q | q.1 ∈ (accumulatorFactors ix).honestInLanguage ix.points}
+    CompleteOutside (copyFingerprint ix) (wireLanguage ix).unitRelation
+      ((accumulatorFactors ix).honestInLanguage ix.points).unitRelation
       (fingerprintBadEvents ix) := by
   rintro ⟨x, d, a⟩ w hrel obs hobs hclean
   simp only [Choreo.jointRun, copyFingerprint, Choreo.withInputOracles,
@@ -144,8 +145,8 @@ accumulator gives a claim in which the three residuals of PLONK vanish on `H`. T
 `grandProduct_outLanguage_eq`. -/
 theorem plonkGrandProduct_perfectlyComplete :
     PerfectlyComplete ((accumulatorFactors ix).grandProduct ix.ω ix.hω)
-      {q | q.1 ∈ (accumulatorFactors ix).honestInLanguage ix.points}
-      {q | q.1 ∈ VanishingCheck.Univariate.familyLanguage (plonkResiduals ix) ix.points} := by
+      ((accumulatorFactors ix).honestInLanguage ix.points).unitRelation
+      (VanishingCheck.Univariate.familyLanguage (plonkResiduals ix) ix.points).unitRelation := by
   have h := VanishingCheck.Univariate.grandProduct_perfectlyComplete (accumulatorFactors ix)
     (ω := ix.ω) (hω := ix.hω) ix.N_pos
   rwa [grandProduct_outLanguage_eq] at h
@@ -156,8 +157,8 @@ theorem plonkGrandProduct_perfectlyComplete :
 theorem plonkPowerBatch_perfectlyComplete :
     PerfectlyComplete (VanishingCheck.Univariate.powerBatch (plonkResiduals ix) (plonkBatch ix)
         (plonkBatch_toPoly ix))
-      {q | q.1 ∈ VanishingCheck.Univariate.familyLanguage (plonkResiduals ix) ix.points}
-      {q | q.1 ∈ (plonkBatch ix).language ix.points} :=
+      (VanishingCheck.Univariate.familyLanguage (plonkResiduals ix) ix.points).unitRelation
+      ((plonkBatch ix).language ix.points).unitRelation :=
   VanishingCheck.Univariate.generatorBatch_perfectlyComplete _ _ _ _ ix.points
 
 /-- **The zero test of PLONK is perfectly complete**
@@ -165,7 +166,7 @@ theorem plonkPowerBatch_perfectlyComplete :
 honest quotient passes the check at every `ζ`. -/
 theorem plonkZeroTest_perfectlyComplete :
     PerfectlyComplete (VanishingCheck.Univariate.zeroTest (plonkBatch ix) ix.subgroupDomain)
-      {q | q.1 ∈ (plonkBatch ix).language ix.points} Set.univ :=
+      ((plonkBatch ix).language ix.points).unitRelation Set.univ :=
   VanishingCheck.Univariate.zeroTest_perfectlyComplete (plonkBatch ix) ix.subgroupDomain
 
 end Stages
@@ -190,7 +191,7 @@ def plonkBadEvents (q : (Fin ix.ℓ → F) × OracleBundle.empty.Data) :
 output. The copy fingerprint (`copyFingerprint_completeOutside`) is followed by the perfectly
 complete grand product, power batch and zero test. -/
 theorem plonkAfterWitness_completeOutside :
-    CompleteOutside (plonkAfterWitness ix) {q | q.1 ∈ wireLanguage ix} Set.univ
+    CompleteOutside (plonkAfterWitness ix) (wireLanguage ix).unitRelation Set.univ
       (plonkAfterWitnessBadEvents ix) := by
   rw [plonkAfterWitness_eq_bind]
   exact (copyFingerprint_completeOutside ix).bind
@@ -201,7 +202,7 @@ theorem plonkAfterWitness_completeOutside :
 /-- **PLONK is complete outside its bad events**, from `wireRelation ix` to every output. Round 1
 (`attachWires_perfectlyComplete`) is followed by `plonkAfterWitness_completeOutside`. -/
 theorem plonk_completeOutside :
-    CompleteOutside (plonk ix) {q | wireRelation ix q.1 q.2} Set.univ (plonkBadEvents ix) := by
+    CompleteOutside (plonk ix) (wireRelation ix) Set.univ (plonkBadEvents ix) := by
   rw [plonk_eq_bind]
   exact (attachWires_perfectlyComplete ix).completeOutside.bind
     (plonkAfterWitness_completeOutside ix)
@@ -276,7 +277,7 @@ The proof applies `Choreo.CompleteOutside.completeness` to `plonk_completeOutsid
 `sum_plonkCompletenessError_le`. -/
 theorem plonk_completeness :
     (oracleReduction (plonk ix)).completeness (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
-      {q | wireRelation ix q.1 q.2} Set.univ
+      (wireRelation ix) Set.univ
       ((((3 * ix.N : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   OracleReduction.completeness_mono
     ((plonk_completeOutside ix).completeness fun stmt _ _ => plonkBadEvents_bounded ix stmt)
