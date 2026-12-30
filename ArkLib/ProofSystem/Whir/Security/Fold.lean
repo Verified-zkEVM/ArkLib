@@ -863,6 +863,15 @@ def foldLoopOutRel (A : ℕ) (word : FoldStmt R (0 + c) × B.Data → ι → Fin
   (fun q => ((q.1.1.cast (Nat.zero_add c).symm, q.1.2), castMsg (Nat.zero_add c).symm q.2)) ⁻¹'
     foldRel R E 0 A word
 
+@[simp]
+theorem mem_foldLoopOutRel_iff (A : ℕ)
+    (word : FoldStmt R (0 + c) × B.Data → ι → Fin (2 ^ 0) → F)
+    (x : OracleVerifier.Output (FoldStmt R c) B) (m : Fin (2 ^ c) → F) :
+    (x, m) ∈ foldLoopOutRel R E A word ↔
+      ((x.1.cast (Nat.zero_add c).symm, x.2), castMsg (Nat.zero_add c).symm m) ∈
+        foldRel R E 0 A word :=
+  Iff.rfl
+
 /-- **The errors of the folding loop**: the errors `splitRoundError R e L j` of round `j`, and
 none for the tail. -/
 noncomputable def splitLoopError (k : ℕ) (e : StageErrors) (L : ℕ → ℕ) :

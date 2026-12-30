@@ -62,6 +62,12 @@ abbrev whirInRel (C : EvaluableCode F n ι) (k A : ℕ) :
     Set ((LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data) × (Fin (2 ^ (k + n)) → F)) :=
   wordRel C k A
 
+@[simp]
+theorem mem_whirInRel_iff (C : EvaluableCode F n ι) (k A : ℕ)
+    (x : LinearClaim F (k + n) × (wordSlot F ι k).bundle.Data) (m : Fin (2 ^ (k + n)) → F) :
+    (x, m) ∈ whirInRel C k A ↔ (x, m) ∈ wordRel C k A :=
+  Iff.rfl
+
 /-- **The input relation unfolds** to the claim and the agreement: the claim holds on the message,
 and the interleaved encoding of the message agrees with the committed word on at least `A`
 positions. -/
@@ -80,6 +86,13 @@ transcript. -/
 def whirOutRel {B : OracleBundle} (mode : TerminalMode) :
     Set (((LinearClaim F n × (Fin (2 ^ n) → F)) × B.Data) × Unit) :=
   terminalOutRel mode Set.univ
+
+omit [Fintype F] [DecidableEq F] in
+@[simp]
+theorem mem_whirOutRel_iff {B : OracleBundle} (mode : TerminalMode)
+    (x : (LinearClaim F n × (Fin (2 ^ n) → F)) × B.Data) (w : Unit) :
+    (x, w) ∈ whirOutRel mode ↔ (x, w) ∈ terminalOutRel mode Set.univ :=
+  Iff.rfl
 
 end Relations
 
@@ -501,6 +514,14 @@ private def paddedRel :
     Set ((LinearClaim F (k + S.p) × (wordSlot F ι k).bundle.Data) × (Fin (2 ^ (k + S.p)) → F)) :=
   {q | q ∈ wordRel S.work k A ∧ RowsSupportLT k (S.support k) q.2}
 
+omit [DecidableEq ι] in
+@[simp]
+private theorem mem_paddedRel_iff
+    (x : LinearClaim F (k + S.p) × (wordSlot F ι k).bundle.Data) (m : Fin (2 ^ (k + S.p)) → F) :
+    (x, m) ∈ paddedRel (A := A) S ↔
+      (x, m) ∈ wordRel S.work k A ∧ RowsSupportLT k (S.support k) m :=
+  Iff.rfl
+
 /-- The set of folded pairs whose message satisfies the claim, is close to the virtual
 word and fits in the sent prefix. -/
 private def foldedRel :
@@ -508,6 +529,15 @@ private def foldedRel :
   {q | q.1.1.claim.Holds q.2 ∧
     CloseTo S.work (P.thr 0) (closeVirtualWord S q.1.1.history q.1.2) q.2 ∧
     RowsSupportLT 0 (S.support 0) (castMsg (Nat.zero_add _).symm q.2)}
+
+omit [Fintype F] [DecidableEq ι] in
+@[simp]
+private theorem mem_foldedRel_iff
+    (x : FoldStmt S.R S.p × (wordSlot F ι k).bundle.Data) (m : Fin (2 ^ S.p) → F) :
+    (x, m) ∈ foldedRel S P ↔
+      x.1.claim.Holds m ∧ CloseTo S.work (P.thr 0) (closeVirtualWord S x.1.history x.2) m ∧
+        RowsSupportLT 0 (S.support 0) (castMsg (Nat.zero_add S.p).symm m) :=
+  Iff.rfl
 
 /-- Trimming a supported working witness recovers the committed rows. -/
 private def padState :=
@@ -542,6 +572,12 @@ and closeness test. -/
 def closeSentRel : Set ((ClosePair S × (wordSlot F ι k).bundle.Data) × Unit) :=
   {x : ClosePair S × (wordSlot F ι k).bundle.Data | x ∈ closeSuffixLanguage S P x.1}.unitRelation
 
+omit [Fintype F] [DecidableEq ι] in
+@[simp]
+theorem mem_closeSentRel_iff (x : ClosePair S × (wordSlot F ι k).bundle.Data) (w : Unit) :
+    (x, w) ∈ closeSentRel S P ↔ x ∈ closeSuffixLanguage S P x.1 :=
+  Iff.rfl
+
 /-- The prover sends the supported coefficients. The extractor restores the trailing zeros. -/
 private def messageState :=
   badEventsKnowledgeStateFunction (closeMessage S)
@@ -560,6 +596,15 @@ private def sampledRel :
     Set (((ClosePair S × List ι) × (wordSlot F ι k).bundle.Data) × (Fin (2 ^ S.p) → F)) :=
   {q | fm.1.claim.Holds (S.rejoin fm.2) ∧
     ∀ p ∈ q.1.1.2, S.work.enc (S.rejoin fm.2) p = closeVirtualWord S q.1.1.1.1.history q.1.2 p}
+
+omit [Fintype F] [Fintype ι] [DecidableEq ι] in
+@[simp]
+private theorem mem_sampledRel_iff
+    (x : (ClosePair S × List ι) × (wordSlot F ι k).bundle.Data) (m : Fin (2 ^ S.p) → F) :
+    (x, m) ∈ sampledRel S fm ↔
+      fm.1.claim.Holds (S.rejoin fm.2) ∧
+        ∀ p ∈ x.1.2, S.work.enc (S.rejoin fm.2) p = closeVirtualWord S x.1.1.1.history x.2 p :=
+  Iff.rfl
 
 /-- The set of read pairs that keep the pending claims, oracle data and witness and
 supply the published message to the final check. -/

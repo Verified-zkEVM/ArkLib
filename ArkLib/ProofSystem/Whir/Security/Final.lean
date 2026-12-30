@@ -113,6 +113,13 @@ def finalMessageOutRel :
     Set (((X × (Fin (2 ^ c) → F)) × B.Data) × (Fin (2 ^ c) → F)) :=
   (fun q => ((q.1.1.1, q.1.2), q.1.1.2)) ⁻¹' rel
 
+omit [Field F] in
+@[simp]
+theorem mem_finalMessageOutRel_iff (x : (X × (Fin (2 ^ c) → F)) × B.Data)
+    (w : Fin (2 ^ c) → F) :
+    (x, w) ∈ finalMessageOutRel rel ↔ ((x.1.1, x.2), x.1.2) ∈ rel :=
+  Iff.rfl
+
 /-- **The state function of `finalMessage`**, from `rel` to `finalMessageOutRel rel`: the bad-event
 state function with no bad event, whose leaf is the clear message of the transcript. -/
 def finalMessageKnowledgeStateFunction :
@@ -168,9 +175,22 @@ oracle data and witness belong to `Q`. -/
 def finalCheckInRel : Set (((List (LinearClaim F c) × (Fin (2 ^ c) → F)) × B.Data) × W) :=
   {q | AllHold q.1.1.1 q.1.1.2 ∧ ((q.1.1.2, q.1.2), q.2) ∈ Q}
 
+omit [DecidableEq F] in
+@[simp]
+theorem mem_finalCheckInRel_iff (x : (List (LinearClaim F c) × (Fin (2 ^ c) → F)) × B.Data)
+    (w : W) :
+    (x, w) ∈ finalCheckInRel Q ↔ AllHold x.1.1 x.1.2 ∧ ((x.1.2, x.2), w) ∈ Q :=
+  Iff.rfl
+
 /-- The set `Q` of output statement-witness pairs after the claim checks. -/
 def finalCheckOutRel : Set (((Fin (2 ^ c) → F) × B.Data) × W) :=
   Q
+
+omit [Field F] [DecidableEq F] in
+@[simp]
+theorem mem_finalCheckOutRel_iff (x : (Fin (2 ^ c) → F) × B.Data) (w : W) :
+    (x, w) ∈ finalCheckOutRel Q ↔ (x, w) ∈ Q :=
+  Iff.rfl
 
 /-- **The bad events of the closing checks that draw no challenge**: none. -/
 def finalCheckBadEvents : BadEventTree oracleRoles finalCheckSpec :=
@@ -244,6 +264,14 @@ oracle data and witness belong to `Q`. -/
 def finalCheckBatchedInRel :
     Set ((((Fin t → LinearClaim F c) × (Fin (2 ^ c) → F)) × O.Data) × W) :=
   {q | AllHold (List.ofFn q.1.1.1) q.1.1.2 ∧ ((q.1.1.2, q.1.2), q.2) ∈ Q}
+
+omit [DecidableEq F] in
+@[simp]
+theorem mem_finalCheckBatchedInRel_iff
+    (x : ((Fin t → LinearClaim F c) × (Fin (2 ^ c) → F)) × O.Data) (w : W) :
+    (x, w) ∈ finalCheckBatchedInRel Q ↔
+      AllHold (List.ofFn x.1.1) x.1.2 ∧ ((x.1.2, x.2), w) ∈ Q :=
+  Iff.rfl
 
 /-- **The bad events of `finalCheckBatched`**, at the input `x`. The seed `ρ` is bad when the
 message fails a pending claim and satisfies the combined claim of `ρ`. -/
@@ -344,6 +372,13 @@ oracle data and witness belong to `Q`. -/
 def finalCheckBatchedOfListInRel :
     Set (((List (LinearClaim F c) × (Fin (2 ^ c) → F)) × O.Data) × W) :=
   finalCheckInRel Q
+
+omit [DecidableEq F] in
+@[simp]
+theorem mem_finalCheckBatchedOfListInRel_iff
+    (x : (List (LinearClaim F c) × (Fin (2 ^ c) → F)) × O.Data) (w : W) :
+    (x, w) ∈ finalCheckBatchedOfListInRel Q ↔ (x, w) ∈ finalCheckInRel Q :=
+  Iff.rfl
 
 /-- A seed is bad if the list fits the schedule and the message fails a claim of the list
 but satisfies the combined claim. Oversized lists fail the arity check at every seed. -/
@@ -446,6 +481,12 @@ variable [DecidableEq F] {O : OracleBundle} {W : Type} {C : ℕ → Type}
 /-- The set of pairs in `Q` whose message satisfies the fixed list `cls`. -/
 def finalCheckBatchedForInRel : Set (((Fin (2 ^ c) → F) × O.Data) × W) :=
   {q | AllHold cls q.1.1 ∧ q ∈ Q}
+
+omit [DecidableEq F] in
+@[simp]
+theorem mem_finalCheckBatchedForInRel_iff (x : (Fin (2 ^ c) → F) × O.Data) (w : W) :
+    (x, w) ∈ finalCheckBatchedForInRel cls Q ↔ AllHold cls x.1 ∧ (x, w) ∈ Q :=
+  Iff.rfl
 
 /-- **The bad events of `finalCheckBatchedFor`**, at the input `x`. The seed `ρ` of the schedule
 `B cls.length` is bad when the message fails a claim of `cls` and satisfies the combined claim. -/
@@ -698,6 +739,15 @@ def terminalOutRel : Set (((LinearClaim F c × (Fin (2 ^ c) → F)) × B.Data) �
   match mode with
   | .direct => Q
   | .deferred => terminalInRel Q
+
+omit [DecidableEq F] in
+@[simp]
+theorem mem_terminalOutRel_iff (x : (LinearClaim F c × (Fin (2 ^ c) → F)) × B.Data) (w : W) :
+    (x, w) ∈ terminalOutRel mode Q ↔
+      match mode with
+      | .direct => (x, w) ∈ Q
+      | .deferred => (x, w) ∈ terminalInRel Q := by
+  cases mode <;> rfl
 
 /-- **The terminal condition of `terminal`.** If every check holds and the output witness satisfies
 `terminalOutRel`, then it satisfies `terminalInRel`. In the deferred mode the output relation is the

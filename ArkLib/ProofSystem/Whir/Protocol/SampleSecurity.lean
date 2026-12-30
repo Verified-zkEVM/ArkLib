@@ -90,6 +90,11 @@ word on at least `A` points. -/
 def sampleInput : Set ((FoldStmt R (k' + c') × O.Data) × (Fin (2 ^ (k' + c')) → F)) :=
   {q | CloseTo C A (V q.1.1.history q.1.2) q.2 ∧ q.1.1.claim.Holds q.2}
 
+@[simp]
+theorem mem_sampleInput_iff (x : FoldStmt R (k' + c') × O.Data) (m : Fin (2 ^ (k' + c')) → F) :
+    (x, m) ∈ sampleInput R C A V ↔ CloseTo C A (V x.1.history x.2) m ∧ x.1.claim.Holds m :=
+  Iff.rfl
+
 /-- Restore the fold history on the sampled list of claims. -/
 private def restoreHistory (fs : FoldStmt R (k' + c')) :
     OracleScript (List (LinearClaim F (k' + c'))) O (ReadStmt R) O OracleProtocolSpec.done
@@ -105,6 +110,13 @@ variable [Fintype F] [Fintype ι']
 def sampleOutput : Set ((ReadStmt R × O.Data) × (Fin (2 ^ (k' + c')) → F)) :=
   positionsInRel (X := ReadStmt R) (B := O) D k' A' (fun y => word y.2)
     (fun y => y.1.claims) C A (fun y => V y.1.history y.2)
+
+@[simp]
+theorem mem_sampleOutput_iff (x : ReadStmt R × O.Data) (m : Fin (2 ^ (k' + c')) → F) :
+    (x, m) ∈ sampleOutput R C A V D A' word ↔
+      (x, m) ∈ positionsInRel D k' A' (fun y => word y.2) (fun y => y.1.claims)
+        C A (fun y => V y.1.history y.2) :=
+  Iff.rfl
 
 /-- The property preserved by sampling at a fixed history. -/
 def sampleAgreement (fs : FoldStmt R (k' + c')) (o : O.Data) :=
