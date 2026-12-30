@@ -56,6 +56,8 @@ model for oracle verifiers, so `OracleVerifier.knowledgeSoundness` is not define
 
 `AdversaryModel.knowledgeSoundness` chooses one extractor before the adversary.
 `AdversaryModel.knowledgeSoundnessWithExtractor` requires all three conditions for every adversary.
+`AdversaryModel.knowledgeSoundnessWithExtractor_mono` and `AdversaryModel.knowledgeSoundness_mono`
+keep both for every larger error.
 `AdversaryModel.ofFamily` and `ExtractionInterface.ofFamily` give the fixed-statement case.
 `AdversaryModel.knowledgeSoundnessWithExtractor_ofFamily_iff` recovers the per-statement bound from
 these constructors.
@@ -79,9 +81,10 @@ The book's definitions also bound the extractor's running time `et`.
 transcript and return a valid input witness whenever one exists. For that extractor the bad
 event consists of valid outputs on false statements. Efficient extraction needs a
 separate resource bound on the same extractor.
-`Security/MeasuredKnowledgeSoundness.lean` states that bound next to the knowledge game:
-`Verifier.nonAdaptiveKnowledgeSoundnessWithResources` asks that the extractor return the run of a
-named measured program whose operation counts fit a budget.
+`Security/MeasuredKnowledgeSoundness.lean` states that bound next to the knowledge game.
+`Verifier.nonAdaptiveKnowledgeSoundnessWithResources` requires the extractor to return the run of a
+named measured program. The budget bounds the sum of declared prices on every completed path.
+See D23 §5 for the conditions under which the budget also bounds the number of operations.
 `RoundByRound/MeasuredExtraction.lean` attaches stage programs and budgets to round-by-round
 extraction, with the limits its module doc lists.
 
@@ -132,6 +135,29 @@ def AdversaryModel.knowledgeSoundness {StmtIn WitIn Outcome StmtOut WitOut : Typ
     (I : ExtractionInterface M WitIn) (ε : ℝ≥0∞)
     (budget : ℝ≥0∞ := 0) : Prop :=
   ∃ E : I.Ext, M.knowledgeSoundnessWithExtractor inputRelation outputRelation J I E ε budget
+
+section Mono
+
+variable {StmtIn WitIn Outcome StmtOut WitOut : Type} {M : AdversaryModel StmtIn Outcome}
+  {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
+  {J : StmtIn → OutputJudgement Outcome StmtOut WitOut} {I : ExtractionInterface M WitIn}
+  {ε ε' budget : ℝ≥0∞}
+
+/-- Knowledge soundness for one extractor with error `ε` holds with every larger error. -/
+theorem AdversaryModel.knowledgeSoundnessWithExtractor_mono {E : I.Ext}
+    (h : M.knowledgeSoundnessWithExtractor inputRelation outputRelation J I E ε budget)
+    (hε : ε ≤ ε') :
+    M.knowledgeSoundnessWithExtractor inputRelation outputRelation J I E ε' budget :=
+  fun adv => ⟨(h adv).1, (h adv).2.1, (h adv).2.2.trans hε⟩
+
+/-- Knowledge soundness with error `ε` holds with every larger error. -/
+theorem AdversaryModel.knowledgeSoundness_mono
+    (h : M.knowledgeSoundness inputRelation outputRelation J I ε budget) (hε : ε ≤ ε') :
+    M.knowledgeSoundness inputRelation outputRelation J I ε' budget :=
+  let ⟨E, hE⟩ := h
+  ⟨E, knowledgeSoundnessWithExtractor_mono hE hε⟩
+
+end Mono
 
 /-- In a tagged model, each extraction experiment must preserve its fixed-statement outcome
 distribution and satisfy the cost bound. The bad-event bound applies to each statement.
