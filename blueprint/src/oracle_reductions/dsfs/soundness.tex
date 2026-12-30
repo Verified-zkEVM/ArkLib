@@ -175,6 +175,32 @@ with the round-trip law that parsing an encoded message returns that message.
   \leanok
 \end{proof}
 
+\begin{corollary}[DSFS from round-by-round soundness]
+  \label{cor:dsfs_interaction_rbr_soundness}
+  Keep the codec and query assumptions of \Cref{thm:dsfs_interaction_soundness}.
+  Suppose the ambient state type is inhabited and the unsalted verifier has round-by-round
+  soundness with error \(\varepsilon(c)\) at each challenge node \(c\).
+  For one initial salt the same conclusion holds with
+  \[
+    \IPSRSoundnessError =
+      \PublicOracleQueryBound\cdot\sup_c\varepsilon(c)
+      + \sup_{\pi}\sum_{c\in C(\pi)}\varepsilon(c),
+  \]
+  where \(C(\pi)\) lists the challenge nodes on an unsalted path \(\pi\).
+  If each path contains at most \(k\) challenges and every node error is at most \(e\),
+  one may use \((\PublicOracleQueryBound+k)e\) instead.
+  \lean{Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness,
+    Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_soundness_of_rbrSoundness_uniform}
+  \leanok
+  \uses{thm:dsfs_interaction_soundness}
+\end{corollary}
+\begin{proof}
+  The initial prover message adds no challenge. Dropping it preserves each local error
+  and the sum along each path. Apply the round-by-round to state-restoration bound,
+  counting every keyed query, including cache hits. Then apply \Cref{thm:dsfs_interaction_soundness}.
+  \leanok
+\end{proof}
+
 \begin{remark}[Comparison with {\cite[Theorem~6.1]{CO25}}]
   \label{rem:dsfs_interaction_soundness_comparison}
   \Cref{thm:dsfs_interaction_soundness} differs from \cite[Theorem~6.1]{CO25} as follows.
