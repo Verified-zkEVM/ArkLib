@@ -341,8 +341,12 @@ and extraction interfaces always carry a qualifier.
 | Adversary model | `Verifier.adaptiveModel`, `adaptiveModelOn` | `Verifier.nonAdaptiveModel`, `OracleVerifier.nonAdaptiveModel` |
 | Extraction interface | `Verifier.adaptiveStraightLine`, `adaptiveStraightLineOn` | `nonAdaptiveStraightLine`, `nonAdaptiveTranscriptOnly`, `OracleVerifier.nonAdaptiveStraightLine` |
 | Soundness | `Verifier.soundness` | `Verifier.nonAdaptiveSoundness`, `nonAdaptiveSoundnessWithRun`, `nonAdaptiveSoundnessWithHandler`, `OracleVerifier.nonAdaptiveSoundness` |
-| Knowledge soundness | `Verifier.knowledgeSoundness`, `knowledgeSoundnessWithExtractor` | `Verifier.nonAdaptiveKnowledgeSoundness`, `nonAdaptiveKnowledgeSoundnessWithExtractor`, `nonAdaptiveKnowledgeSoundnessWithResources`, and the `OracleVerifier` forms |
+| Knowledge soundness | `Verifier.knowledgeSoundness` | `Verifier.nonAdaptiveKnowledgeSoundness`, `OracleVerifier.nonAdaptiveKnowledgeSoundness` |
 
+- **The caller can supply an extractor.** The adaptive form is
+  `Verifier.knowledgeSoundnessWithExtractor`. Both `Verifier` and `OracleVerifier` offer
+  `nonAdaptiveKnowledgeSoundnessWithExtractor` for a fixed statement and
+  `nonAdaptiveKnowledgeSoundnessWithResources` for a measured extractor.
 - **A theorem name follows its statement.** A theorem that states or assumes a non-adaptive notion
   carries `nonAdaptive` in its name, as in `Fri.fri_nonAdaptiveSoundness`,
   `Verifier.nonAdaptiveSoundness_of_rbrSoundnessUsing` and
@@ -384,7 +388,8 @@ meaning.
 | `WithExtractor` | A named extractor | `Verifier.nonAdaptiveKnowledgeSoundnessWithExtractor`, `Verifier.srKnowledgeSoundnessWithExtractor`, `NARG.Verifier.knowledgeSoundnessWithExtractor` |
 | `WithResources` | A named extractor, the measured program that it runs and a cost budget | `Verifier.nonAdaptiveKnowledgeSoundnessWithResources`, `Verifier.srKnowledgeSoundnessWithResources` |
 | `WithSimulator` | A named simulator | `Reduction.hvzkWithSimulator`, `NARG.zeroKnowledgeWithSimulator` |
-| `WithHandler` | A query handler that answers the ambient and challenge queries | `Verifier.nonAdaptiveSoundnessWithHandler`, `Verifier.validAcceptanceWithHandler` |
+| `WithHandler` | A handler for ambient and challenge queries during the full interaction | `Verifier.nonAdaptiveSoundnessWithHandler` |
+| `WithHandler` | A handler that answers only ambient queries when the verifier checks a completed transcript | `Verifier.validAcceptanceWithHandler` |
 | `WithRun` | A map that runs the verifier's computation in a monad with a probability semantics | `Verifier.nonAdaptiveSoundnessWithRun`, `Verifier.validAcceptanceWithRun` |
 
 The non-adaptive notions without a suffix, such as `Verifier.nonAdaptiveSoundness` and
@@ -542,20 +547,32 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | Choreo combinators `rbrSoundness_repeatUp_uniform`, and the other `_uniform` combinators | `rbrSoundness_repeatUp`, and so on |
 | Unfolding `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor`, `nonAdaptiveKnowledgeSoundness` | `nonAdaptiveKnowledgeSoundnessWithExtractor_iff`, `nonAdaptiveKnowledgeSoundness_iff` |
 | Fixed-statement models, interfaces and knowledge notions with the prefix `classical` | The same names with the prefix `nonAdaptive` |
-| The theorems `knowledgeSoundnessWith` and `knowledgeSoundness` about the `classical` resource notion, for `Verifier` and `OracleVerifier` | `nonAdaptiveKnowledgeSoundnessWithResources.nonAdaptiveKnowledgeSoundnessWithExtractor`, `.nonAdaptiveKnowledgeSoundness` |
+| Theorems about the `classical` resource notion | Theorems in `nonAdaptiveKnowledgeSoundnessWithResources` for both verifier types |
 | `Verifier.soundness`, `OracleVerifier.soundness` (statement fixed), `soundnessUsing`, `soundnessWith` | `nonAdaptiveSoundness`, `nonAdaptiveSoundnessWithRun`, `nonAdaptiveSoundnessWithHandler` |
 | `Verifier.adaptiveKnowledgeSoundness`, `adaptiveKnowledgeSoundnessWith` | `Verifier.knowledgeSoundness`, `knowledgeSoundnessWithExtractor` |
 | Theorems about a fixed-statement notion, such as `fri_soundness` and `soundness_of_rbrSoundnessUsing` | `fri_nonAdaptiveSoundness`, `nonAdaptiveSoundness_of_rbrSoundnessUsing`, and so on |
 | `Verifier.append_soundness_of_standalone`, `_of_evalDistEq`, `_of_pure`, `_of_stateless` | `Verifier.append_nonAdaptiveSoundness_of_standalone` and the same suffixes |
-| `Legacy.knowledgeSoundnessWith_iff`, `knowledgeSoundness_iff`, `knowledgeSoundnessWith_of_legacy`, `knowledgeSoundness_of_legacy` | `Legacy.nonAdaptiveKnowledgeSoundnessWithExtractor_iff`, and so on |
+| `Legacy.knowledgeSoundnessWith_iff`, `knowledgeSoundness_iff`, and their `_of_legacy` forms | `Legacy.nonAdaptiveKnowledgeSoundnessWithExtractor_iff`, and so on |
 | `Legacy.oracleKnowledgeSoundnessWith_iff`, `oracleKnowledgeSoundness_iff`, and their `_of_legacy` forms | `Legacy.oracleNonAdaptiveKnowledgeSoundnessWithExtractor_iff`, and so on |
 | `Legacy.knowledgeSoundness_cast` | `Legacy.nonAdaptiveKnowledgeSoundness_cast` |
 | `Verifier.soundness_adaptiveModelOn_ofProverStrategy_iff` | `Verifier.soundness_adaptiveModelOn_ofProverStrategy_iff_nonAdaptiveModel` |
 | `Verifier.knowledgeSoundness_adaptiveStraightLineOn_ofProverStrategy_iff` | `Verifier.knowledgeSoundness_ofProverStrategy_iff_nonAdaptiveKnowledgeSoundness` |
 | `Verifier.nonAdaptiveSoundnessWith`, `validAcceptanceWith` (a query handler) | `Verifier.nonAdaptiveSoundnessWithHandler`, `validAcceptanceWithHandler` |
 | `Verifier.nonAdaptiveSoundnessUsing`, `validAcceptanceUsing` (a run map) | `Verifier.nonAdaptiveSoundnessWithRun`, `validAcceptanceWithRun` |
-| `nonAdaptiveKnowledgeSoundnessWith`, `srKnowledgeSoundnessWith`, `AdversaryModel.knowledgeSoundnessWith`, the adaptive `Verifier.knowledgeSoundnessWith`, `NARG.Verifier.knowledgeSoundnessWith`, `proofKnowledgeSoundnessWith`, and the theorems named after them | The same names with `WithExtractor` in place of `With` |
+| Knowledge soundness with a named extractor and theorems about it | Use the suffix `WithExtractor` |
 | `Reduction.hvzkWith`, `NARG.zeroKnowledgeWith`, and the theorems named after them | `Reduction.hvzkWithSimulator`, `NARG.zeroKnowledgeWithSimulator`, and so on |
+
+For knowledge soundness, apply these substitutions to the notions and their theorems.
+
+- Replace `nonAdaptiveKnowledgeSoundnessWith` with `nonAdaptiveKnowledgeSoundnessWithExtractor`
+  and `srKnowledgeSoundnessWith` with `srKnowledgeSoundnessWithExtractor`.
+- In `AdversaryModel`, the adaptive `Verifier` API and `NARG.Verifier`, replace
+  `knowledgeSoundnessWith` with `knowledgeSoundnessWithExtractor`.
+- Replace `proofKnowledgeSoundnessWith` with `proofKnowledgeSoundnessWithExtractor`.
+- In the `nonAdaptiveKnowledgeSoundnessWithResources` namespace of both `Verifier` and
+  `OracleVerifier`, replace `knowledgeSoundnessWith` with
+  `nonAdaptiveKnowledgeSoundnessWithExtractor` and `knowledgeSoundness` with
+  `nonAdaptiveKnowledgeSoundness`.
 
 The unqualified `Verifier.soundness` now lives in `ArkLib/Interactive/Security/Adaptive.lean`. A
 file that imports only `Security/Soundness.lean` and used the old fixed-statement

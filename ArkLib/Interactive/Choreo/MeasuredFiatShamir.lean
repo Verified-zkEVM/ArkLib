@@ -351,7 +351,8 @@ theorem toPlain_fiatShamir_knowledgeSoundnessWithExtractor
       counts inputRelation outputRelation Q D
       (K.plainSRExtractor decode).toNARG
       (Q * (⨆ c, errorAt c) + ⨆ path, ∑ c ∈ challengeNodesOn oracleRoles p path, errorAt c) := by
-  apply (V.toPlain.fiatShamir_knowledgeSoundness_iff_sr world counts Q inputRelation D _ _).mpr
+  apply (V.toPlain.fiatShamir_knowledgeSoundnessWithExtractor_iff_sr world counts Q
+    inputRelation D _ _).mpr
   rw [SRExtractor.toSR_toNARG]
   exact toPlain_srKnowledgeSoundnessWithExtractor (statement := FiatShamir.srClaim D)
     (witness := FiatShamir.srWitness D) V world K bounded
