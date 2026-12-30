@@ -200,7 +200,7 @@ example :
 /-- Round-by-round knowledge soundness of the loop with two rounds, with `Unit` witnesses. -/
 example :
     (Choreo.oracleVerifier (S.sumcheck D 2)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ S.language D 2) (fun _ _ out (_ : Unit) => out ∈ S.language D 0)
+      (S.language D 2).unitRelation (S.language D 0).unitRelation
       (sumcheckRbrError F 1 2) :=
   S.sumcheck_rbrKnowledgeSoundness D 2
 
@@ -222,7 +222,7 @@ example :
 /-- Round-by-round knowledge soundness of checked Sum-check with two rounds. -/
 example :
     (Choreo.oracleVerifier (S.checkedSumcheck D E 2)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ S.language D 2) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
+      (S.language D 2).unitRelation Set.univ.unitRelation
       (checkedSumcheckRbrError F 1 2) :=
   S.checkedSumcheck_rbrKnowledgeSoundness D E 2
 
@@ -280,7 +280,7 @@ instance : Choreo.HasUniformChallenges (zeroCheckProtocolSpec F 2 2) :=
 /-- Round-by-round knowledge soundness of the zero-check with two variables. -/
 example :
     (Choreo.oracleVerifier (G.zeroCheck EG 2)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ G.zeroCheckLanguage 2) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
+      (G.zeroCheckLanguage 2).unitRelation Set.univ.unitRelation
       (zeroCheckRbrError F 2 2) :=
   G.zeroCheck_rbrKnowledgeSoundness EG 2
 

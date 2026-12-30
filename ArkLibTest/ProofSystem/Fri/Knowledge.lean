@@ -354,10 +354,10 @@ private def measuredRun (θ δ : ℝ) (v : ZMod 17 → ZMod 17)
     (tr : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 2)) :
     Bool × Option (CPolynomial (ZMod 17)) × Bool :=
   let M := (friMeasuredStages domain schedule scheduleFits 1 2 θ δ
-    (fun _ (_ : Unit) => True)).programAlong (friInput v) tr
+    (Set.univ : Set (_ × Unit))).programAlong (friInput v) tr
   let r := M.program.run ()
   (r == (friKnowledgeStateFunction domain schedule scheduleFits 1 2 θ δ
-      (fun _ (_ : Unit) => True)).extractAlong (friInput v) tr (),
+      (Set.univ : Set (_ × Unit))).extractAlong (friInput v) tr (),
     r,
     costKinds.all fun kind =>
       runCharge M.program () kind ≤ M.budget kind ∧ M.budget kind ≤ budget kind)
@@ -381,7 +381,7 @@ private def inputChangedAtOne : ZMod 17 → ZMod 17 := changedAt [1] 0
 #guard_msgs in
 #eval [(word₀ 0, finalWords), (inputChangedAtOne, changedAt [1])].map fun (v, w) =>
   let M := (friMeasuredStages domain schedule scheduleFits 1 2 0 0
-    (fun _ (_ : Unit) => True)).programAlong (friInput v)
+    (Set.univ : Set (_ × Unit))).programAlong (friInput v)
       (friTranscript (finalWords 1) finalStmt.2 ![0, 5])
   costKinds.map (runCharge M.program ()) == costKinds.map (extractRun w).2
 
@@ -393,7 +393,7 @@ private def inputChangedAtOne : ZMod 17 → ZMod 17 := changedAt [1] 0
   let tr := friTranscript (finalWords 1) CPolynomial.X ![0, 5]
   let r := measuredRun 0 0 (word₀ 0) tr
   let M := (friMeasuredStages domain schedule scheduleFits 1 2 0 0
-    (fun _ (_ : Unit) => True)).programAlong (friInput (word₀ 0)) tr
+    (Set.univ : Set (_ × Unit))).programAlong (friInput (word₀ 0)) tr
   ((CPolynomial.X : CPolynomial (ZMod 17)).val.size == 2, r.1, r.2.1 == some 0,
     costKinds.all fun kind => runCharge M.program () kind = 0)
 
@@ -416,8 +416,7 @@ private def straightLine (v : ZMod 17 → ZMod 17)
   (P.run () == some p₀, costKinds.all fun kind => runCharge P () kind ≤ budget kind)
 
 -- When the guard passes, the program of the straight-line extractor charges exactly the
--- instructions of `extractProgram` on the words of the transcript: decoding and every other stage
--- are free.
+-- instructions of `extractProgram` on the words of the transcript. Every other stage is free.
 /-- info: [true, true] -/
 #guard_msgs in
 #eval [(word₀ 0, finalWords), (inputChangedAtOne, changedAt [1])].map fun (v, w) =>
@@ -437,10 +436,11 @@ private def straightLine (v : ZMod 17 → ZMod 17)
 private instance : SampleableType (ZMod 17) := inferInstanceAs (SampleableType (Fin 17))
 
 /-- Round-by-round knowledge soundness of the verifier of `fri` on the fixture, with two queries,
-`θ = 1 / 4` and `δ = 1 / 2`, and the output relation `True`. -/
+`θ = 1 / 4` and `δ = 1 / 2`, and the output relation `Set.univ`. -/
 example :
     (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 2)).rbrKnowledgeSoundness
-      (proximityRelation domain schedule 1 (1 / 2)) (fun _ _ _ (_ : Unit) => True)
+      {q | proximityRelation domain schedule 1 (1 / 2) q.1 q.2}
+      (Set.univ : Set (_ × Unit))
       (friRbrError domain schedule 1 2 (1 / 4) (1 / 2)) :=
   fri_rbrKnowledgeSoundness domain schedule scheduleFits 1 2 (1 / 4) (1 / 2) _
 
@@ -559,7 +559,8 @@ example : ENNReal.ofReal (1 - min (1 / 8 : ℝ) (5 / 16)) ^ 8 = ENNReal.ofReal (
 `θ = 1 / 8`, `δ = 5 / 16` and `l = 8`. -/
 example :
     (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8)).rbrKnowledgeSoundness
-      (proximityRelation domain schedule 1 (5 / 16)) (fun _ _ _ (_ : Unit) => True)
+      {q | proximityRelation domain schedule 1 (5 / 16) q.1 q.2}
+      (Set.univ : Set (_ × Unit))
       (friRbrError domain schedule 1 8 (1 / 8) (5 / 16)) :=
   fri_rbrKnowledgeSoundness domain schedule scheduleFits 1 8 (1 / 8) (5 / 16) _
 

@@ -469,7 +469,6 @@ end RoundByRoundKnowledge
 /-- The completed-view extractor of the knowledge state function. -/
 private noncomputable abbrev srExtractor (world : StatefulOracle unifSpec ambient) :=
   (knowledge world.impl).srExtractor (ambient := ambient)
-    (DecodedWit := Unit) fun _ _ _ => some ()
 
 /-- The salted verifier is state-restoration knowledge sound with error `(Q + 1)/65536`. -/
 private theorem salted_srKnowledgeSoundness (world : StatefulOracle unifSpec ambient) (Q : ℕ) :
@@ -480,8 +479,8 @@ private theorem salted_srKnowledgeSoundness (world : StatefulOracle unifSpec amb
       ((Q + 1 : ℕ) * (1 / 65536)) :=
   saltedVerifier.srKnowledgeSoundnessWithExtractor_mono world fsKeyedCounts
     (Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness
-      (relOut := fun _ _ _ _ => True) (knowledge world.impl)
-      (knowledge_bounded world.impl) _ (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩)
+      (outputRelation := output) (knowledge world.impl)
+      (knowledge_bounded world.impl)
       (fun _ => trivial) Q)
     le_rfl (srError_le_uniform (fun _ => le_rfl) fun path => by
       obtain ⟨_, _, _, ⟨⟩⟩ := path
@@ -652,7 +651,6 @@ private theorem ambient_knowledge_bounded {σ : Type}
 
 private noncomputable abbrev ambientSrExtractor (world : StatefulOracle unifSpec AmbientOracle) :=
   (ambientKnowledge world.impl).srExtractor (ambient := AmbientOracle)
-    (DecodedWit := Unit) fun _ _ _ => some ()
 
 private theorem ambient_srKnowledgeSoundness (world : StatefulOracle unifSpec AmbientOracle)
     (Q : ℕ) :
@@ -664,8 +662,8 @@ private theorem ambient_srKnowledgeSoundness (world : StatefulOracle unifSpec Am
   saltedAmbientVerifier.srKnowledgeSoundnessWithExtractor_mono world
     (fsKeyedCountsWith ambientCountsAll)
     (Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness
-      (relOut := fun _ _ _ _ => True) (ambientKnowledge world.impl)
-      (ambient_knowledge_bounded world.impl) _ (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩)
+      (outputRelation := output) (ambientKnowledge world.impl)
+      (ambient_knowledge_bounded world.impl)
       (fun _ => trivial) Q)
     le_rfl (srError_le_uniform (fun _ => le_rfl) fun path => by
       obtain ⟨_, _, _, ⟨⟩⟩ := path

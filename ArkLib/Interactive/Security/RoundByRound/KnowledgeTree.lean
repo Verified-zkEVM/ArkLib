@@ -558,39 +558,42 @@ theorem toRbrKnowledgeSoundnessUsing {StmtIn : Type} {WitIn : StmtIn → Type}
     (build stmt).tree.stateAt_challengeBound pathPrefix h history⟩
 
 /-- A family of certificates for a plain verifier `V`, with output validity
-`V.validAcceptance` for the output relation `relOut`, proves
+`V.validAcceptance` for the set of pairs `outputRelation`, proves
 `Verifier.rbrKnowledgeSoundnessUsing`. -/
 theorem verifier_rbrKnowledgeSoundnessUsing {ι σ : Type} [Nonempty σ] {StmtIn : Type}
-    {WitIn : StmtIn → Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
-    {W : StmtIn → Transcript protocol → Type}
+    {WitIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
+    {WitOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W stmt tr → Prop)
+    (inputRelation : Set (StmtIn × WitIn))
+    (outputRelation : Set (StmtOut × WitOut))
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
-    (build : ∀ stmt, RBRKnowledgeCert plainRoles protocol (WitIn stmt) (relIn stmt) (W stmt)
-      (fun tr w => V.validAcceptance impl stmt tr {stmtOut | relOut stmt tr stmtOut w})
+    (build : ∀ stmt, RBRKnowledgeCert plainRoles protocol WitIn
+      (fun w => (stmt, w) ∈ inputRelation) (fun _ => WitOut)
+      (fun tr w => V.validAcceptance impl stmt tr {stmtOut | (stmtOut, w) ∈ outputRelation})
       draw ε) :
-    V.rbrKnowledgeSoundnessUsing impl relIn relOut draw ε :=
-  toRbrKnowledgeSoundnessUsing relIn _ draw ε build
+    V.rbrKnowledgeSoundnessUsing impl inputRelation outputRelation draw ε :=
+  toRbrKnowledgeSoundnessUsing (fun stmt w => (stmt, w) ∈ inputRelation) _
+    draw ε build
 
 /-- A family of certificates for an oracle verifier `V`, with output validity
-`V.validAcceptance` for the output relation `relOut`, proves
+`V.validAcceptance` for the set of pairs `outputRelation`, proves
 `OracleVerifier.rbrKnowledgeSoundnessUsing`. -/
 theorem oracleVerifier_rbrKnowledgeSoundnessUsing {protocol : OracleProtocolSpec}
-    {StmtIn StmtOut : Type} {In Out : OracleBundle} {WitIn : (StmtIn × In.Data) → Type}
-    {W : (StmtIn × In.Data) → OracleTranscript protocol → Type}
+    {StmtIn StmtOut : Type} {In Out : OracleBundle} {WitIn : Type}
+    {WitOut : Type}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
-    (relIn : (stmt : StmtIn × In.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × In.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut Out → W stmt tr → Prop)
+    (inputRelation : Set ((StmtIn × In.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut Out × WitOut))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
-    (build : ∀ stmt, RBRKnowledgeCert oracleRoles protocol (WitIn stmt) (relIn stmt) (W stmt)
-      (fun tr w => V.validAcceptance stmt tr {stmtOut | relOut stmt tr stmtOut w}) draw ε) :
-    V.rbrKnowledgeSoundnessUsing relIn relOut draw ε := by
+    (build : ∀ stmt, RBRKnowledgeCert oracleRoles protocol WitIn
+      (fun w => (stmt, w) ∈ inputRelation) (fun _ => WitOut)
+      (fun tr w => V.validAcceptance stmt tr {stmtOut | (stmtOut, w) ∈ outputRelation}) draw ε) :
+    V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε := by
   rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff]
-  exact toRbrKnowledgeSoundnessUsing relIn _ draw ε build
+  exact toRbrKnowledgeSoundnessUsing (fun stmt w => (stmt, w) ∈ inputRelation) _
+    draw ε build
 
 end RBRKnowledgeCert
 

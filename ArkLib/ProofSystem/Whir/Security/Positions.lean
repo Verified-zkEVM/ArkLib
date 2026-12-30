@@ -226,13 +226,12 @@ bad-event state function of `positionsBadEvents`, whose leaf is the identity. -/
 def positionsKnowledgeStateFunction :
     (oracleVerifier
       (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F)
-      (positionsInRel C' k' A' gword claims C₀ A vword)
-      (fun _ _ => positionsOutRel C' k' A' gword claims C₀ vword) :=
+      {q | positionsInRel C' k' A' gword claims C₀ A vword q.1 q.2}
+      {q | positionsOutRel C' k' A' gword claims C₀ vword q.1 q.2} :=
   badEventsKnowledgeStateFunction
     (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)
-    (positionsInRel C' k' A' gword claims C₀ A vword)
-    (positionsOutRel C' k' A' gword claims C₀ vword)
+    {q | positionsInRel C' k' A' gword claims C₀ A vword q.1 q.2}
+    {q | positionsOutRel C' k' A' gword claims C₀ vword q.1 q.2}
     (positionsBadEvents O C' k' A' gword claims C₀ A vword) (fun _ _ w => w)
     fun x tr w _ hout =>
       positions_knowledgeTerminal O C' k' A' gword claims C₀ A vword x tr w hout
@@ -295,8 +294,8 @@ theorem positions_rbrKnowledgeSoundness {ε : ℝ≥0∞}
     (hmiss : ∀ good : Finset ι, good.card < A → (S.missCount good : ℝ≥0∞) / Fintype.card C ≤ ε) :
     (oracleVerifier
       (positions (X := X) (B := B) (W := Fin (2 ^ (k' + c')) → F) O)).rbrKnowledgeSoundness
-      (positionsInRel C' k' A' gword claims C₀ A vword)
-      (fun _ _ => positionsOutRel C' k' A' gword claims C₀ vword)
+      {q | positionsInRel C' k' A' gword claims C₀ A vword q.1 q.2}
+      {q | positionsOutRel C' k' A' gword claims C₀ vword q.1 q.2}
       (fun _ => ε) :=
   oracleVerifier_rbrKnowledgeSoundnessUsing_of_badEvents _ _ _ _ _
     (positionsBadEvents O C' k' A' gword claims C₀ A vword) (fun _ _ w => w)
@@ -313,14 +312,15 @@ section Reply
 variable {c : ℕ} (C₀ : EvaluableCode F c ι) (rel : List ι × B.Data → (Fin (2 ^ c) → F) → Prop)
 
 /-- **The state function of `reply`**: the bad-event state function with no bad event. The input
-relation is `rel`, and the output relation `fun out w => rel (out.1.1, out.2) w` asks the same of
+relation is `{q | rel q.1 q.2}`. The output relation `{q | rel (q.1.1.1, q.1.2) q.2}` tests
 the positions and the oracle data of the output. The announced symbols `out.1.2` are dropped. The
 extractor is the identity. -/
 def replyKnowledgeStateFunction :
     (oracleVerifier (reply (B := B) C₀)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ c) → F) rel (fun _ _ out w => rel (out.1.1, out.2) w) :=
-  badEventsKnowledgeStateFunction (reply (B := B) C₀) rel
-    (fun out w => rel (out.1.1, out.2) w) (fun _ => .message fun _ => .done) (fun _ _ w => w)
+      {q | rel q.1 q.2} {q | rel (q.1.1.1, q.1.2) q.2} :=
+  badEventsKnowledgeStateFunction (reply (B := B) C₀)
+    {q | rel q.1 q.2}
+    {q | rel (q.1.1.1, q.1.2) q.2} (fun _ => .message fun _ => .done) (fun _ _ w => w)
     (fun _ _ _ _ h => Or.inl h)
 
 /-- **The extractor of `reply` is the identity**: along every transcript it returns the output
@@ -335,15 +335,15 @@ The stage has no challenge. -/
 theorem replyKnowledgeStateFunction_locallyBounded :
     KnowledgeStateFunction.LocallyBounded (replyKnowledgeStateFunction C₀ rel)
       ⟨uniformDraw (replySpec F)⟩ (fun _ => 0) :=
-  locallyBounded_badEventsKnowledgeStateFunction (reply (B := B) C₀) rel _
+  locallyBounded_badEventsKnowledgeStateFunction (reply (B := B) C₀) {q | rel q.1 q.2} _
     (fun _ => .message fun _ => .done) _ (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
 
 /-- **Round-by-round knowledge soundness of `reply`**, from any relation `rel` on the positions to
 the relation that forgets the announced symbols, with the uniform sampler and error `0`. The stage
 has no challenge and no check, and the extractor is the identity. -/
 theorem reply_rbrKnowledgeSoundness :
-    (oracleVerifier (reply (B := B) C₀)).rbrKnowledgeSoundness rel
-      (fun _ _ out w => rel (out.1.1, out.2) w) (fun _ => 0) :=
+    (oracleVerifier (reply (B := B) C₀)).rbrKnowledgeSoundness {q | rel q.1 q.2}
+      {q | rel (q.1.1.1, q.1.2) q.2} (fun _ => 0) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨replyKnowledgeStateFunction C₀ rel,
       replyKnowledgeStateFunction_locallyBounded C₀ rel⟩

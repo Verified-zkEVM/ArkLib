@@ -276,10 +276,10 @@ theorem S1_miss_le : ∀ good : Finset (Fin 6), good.card < 3 →
 example :
     (Choreo.oracleVerifier (positions (X := Unit) (B := OracleBundle.empty)
       (W := Fin (2 ^ (0 + 1)) → F17) O1)).rbrKnowledgeSoundness
-      (positionsInRel E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => []) E1.toEvaluableCode 3
-        (fun _ => vw))
-      (fun _ _ => positionsOutRel E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => [])
-        E1.toEvaluableCode (fun _ => vw))
+      {q | positionsInRel E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => []) E1.toEvaluableCode 3
+        (fun _ => vw) q.1 q.2}
+      {q | positionsOutRel E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => [])
+        E1.toEvaluableCode (fun _ => vw) q.1 q.2}
       (fun _ => ENNReal.ofReal (((2 / 6 : ℚ)) : ℝ)) :=
   positions_rbrKnowledgeSoundness O1 E1.toEvaluableCode 0 4 (fun _ => w) (fun _ => [])
     E1.toEvaluableCode 3 (fun _ => vw) S1_miss_le
@@ -298,8 +298,8 @@ theorem batchError_power : batchError (BatchSchedule.power F17 2) 1 =
 example :
     (Choreo.oracleVerifier (batchSeed (n := 0 + 1) (O := OracleBundle.empty)
       (W := Fin (2 ^ (0 + 1)) → F17) (BatchSchedule.power F17 2))).rbrKnowledgeSoundness
-      (batchInRel E1.toEvaluableCode 0 4 (fun _ => w) (fun y => List.ofFn y.1))
-      (fun _ _ => batchOutRel E1.toEvaluableCode 0 4 (fun _ => w))
+      {q | batchInRel E1.toEvaluableCode 0 4 (fun _ => w) (fun y => List.ofFn y.1) q.1 q.2}
+      {q | batchOutRel E1.toEvaluableCode 0 4 (fun _ => w) q.1 q.2}
       (fun _ => batchError (BatchSchedule.power F17 2) 1) :=
   batchSeed_rbrKnowledgeSoundness (BatchSchedule.power F17 2) E1.toEvaluableCode 0 4
     (fun _ => w) (fun _ => w) (BatchSchedule.power_isZeroEvading 2)

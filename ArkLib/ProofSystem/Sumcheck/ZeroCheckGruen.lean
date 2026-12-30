@@ -394,8 +394,8 @@ round-by-round soundness of `drawEqFactoredPoint`
 -/
 theorem gruenZeroCheckReduction_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.gruenZeroCheckReduction C n)).rbrKnowledgeSoundness
-      (fun g (_ : Unit) => g ∈ G.zeroCheckLanguage n)
-      (fun _ _ out (_ : Unit) => out ∈ G.eqFactored.language 0)
+      (G.zeroCheckLanguage n).unitRelation
+      (G.eqFactored.language 0).unitRelation
       (C.gruenZeroCheckReductionRbrError n) := by
   have h := Choreo.rbrKnowledgeSoundnessUsing_bind (G.drawEqFactoredPoint n)
     (G.eqFactored.sumcheckWith C n)
@@ -523,7 +523,7 @@ theorem gruenZeroCheck_nonAdaptiveSoundness (n : ℕ) :
 when `G` vanishes on the cube for the claim `g`, and every output is valid. -/
 theorem gruenZeroCheck_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.gruenZeroCheck C E n)).rbrKnowledgeSoundness
-      (fun g (_ : Unit) => g ∈ G.zeroCheckLanguage n) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
+      (G.zeroCheckLanguage n).unitRelation Set.univ.unitRelation
       (C.gruenZeroCheckRbrError n) := by
   have h₁ := G.gruenZeroCheckReduction_rbrKnowledgeSoundness C n
   rw [WeightedSummand.language_zero] at h₁

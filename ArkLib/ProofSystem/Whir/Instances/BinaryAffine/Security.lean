@@ -890,8 +890,9 @@ theorem binaryAffineExtract_eq_whirExtract (P : BinaryAffineParams F k N) (Ain :
 /-- The computable knowledge state function uses the joint marking predicate only in proofs. -/
 def binaryAffineKnowledgeStateFunction [CharP F 2] (P : BinaryAffineParams F k N)
     (Ain : ℕ) (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs) :
-    (oracleVerifier (binaryAffineWhir P)).KnowledgeStateFunction (W := fun _ _ => Unit)
-      (whirInRel N.code k Ain) (fun _ _ => whirOutRel P.close.terminalMode) :=
+    (oracleVerifier (binaryAffineWhir P)).KnowledgeStateFunction
+      {q | whirInRel N.code k Ain q.1 q.2}
+      {q | whirOutRel P.close.terminalMode q.1 q.2} :=
   whirKnowledgeStateFunction (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
     (binaryAffineErrors P Ain cs).mark (binaryAffineSecure_whirSecurity P h).terminal
 
@@ -944,8 +945,9 @@ from `binaryAffineErrors`. Along every path these errors sum to at most
 `binaryAffineErrorSum` (`binaryAffineRbrError_sum_le`). -/
 theorem binaryAffine_rbrKnowledgeSoundness (P : BinaryAffineParams F k N) (Ain : ℕ)
     (cs : BinaryAffineCerts P) (h : BinaryAffineSecure P Ain cs) :
-    (oracleVerifier (binaryAffineWhir P)).rbrKnowledgeSoundness (whirInRel N.code k Ain)
-      (fun _ _ => whirOutRel P.close.terminalMode)
+    (oracleVerifier (binaryAffineWhir P)).rbrKnowledgeSoundness
+      {q | whirInRel N.code k Ain q.1 q.2}
+      {q | whirOutRel P.close.terminalMode q.1 q.2}
       (whirRbrError (binaryAffineWhirSpec P) (binaryAffineBounds P Ain cs)
         (binaryAffineErrors P Ain cs)) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr

@@ -289,8 +289,8 @@ extractor returns `()` (`Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing`
 theorem grandProduct_rbrKnowledgeSoundnessUsing
     (draw : QueryImpl (challengeSpec oracleRoles (grandProductProtocolSpec F N)) ProbComp) :
     (oracleVerifier (G.grandProduct ω hω)).rbrKnowledgeSoundnessUsing
-      (fun q (_ : Unit) => q ∈ G.inLanguage (rootsOfUnityPoints ω hω))
-      (fun _ _ out (_ : Unit) => out ∈ G.outLanguage ω N (rootsOfUnityPoints ω hω)) draw 0 :=
+      (G.inLanguage (rootsOfUnityPoints ω hω)).unitRelation
+      (G.outLanguage ω N (rootsOfUnityPoints ω hω)).unitRelation draw 0 :=
   Choreo.rbrKnowledgeSoundnessUsing_of_rbrSoundnessUsing
     (grandProduct_rbrSoundnessUsing G ω hω draw)
 

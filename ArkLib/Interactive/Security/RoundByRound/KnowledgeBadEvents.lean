@@ -389,49 +389,47 @@ theorem rbrKnowledgeSoundnessUsing_of_badEvents {P : PFunctor.{uA, 0}}
     KnowledgeStateFunction.locallyBounded_ofBadEvents relIn validOutput bad leaf hbound
       hterminal⟩
 
-/-- **Bad events give round-by-round knowledge soundness of a plain verifier.** Under the
-hypotheses of `rbrKnowledgeSoundnessUsing_of_badEvents`, with the valid output
-`V.validAcceptance` for the output relation `relOut`, `V` is round-by-round knowledge sound with
-errors `ε`. -/
+/-- A plain verifier is round-by-round knowledge sound between the two sets of pairs if
+the leaf map extracts a related input witness from every valid output outside the bounded
+bad events. -/
 theorem Verifier.rbrKnowledgeSoundnessUsing_of_badEvents {ι σ : Type} [Nonempty σ]
     {StmtIn Wit : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
-    {W : StmtIn → Transcript protocol → Type}
+    {WitOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (relIn : StmtIn → Wit → Prop)
-    (relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W stmt tr → Prop)
+    (inputRelation : Set (StmtIn × Wit))
+    (outputRelation : Set (StmtOut × WitOut))
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
     (bad : StmtIn → BadEventTree plainRoles protocol)
-    (leaf : (stmt : StmtIn) → (tr : Transcript protocol) → W stmt tr → Wit)
+    (leaf : (stmt : StmtIn) → (tr : Transcript protocol) → WitOut → Wit)
     (hbound : ∀ stmt, (bad stmt).Bounded draw ε)
     (hterminal : ∀ stmt tr w,
-      V.validAcceptance impl stmt tr {stmtOut | relOut stmt tr stmtOut w} →
-      relIn stmt (leaf stmt tr w) ∨ (bad stmt).Occurs tr) :
-    V.rbrKnowledgeSoundnessUsing impl (WitIn := fun _ => Wit) relIn relOut draw ε :=
-  Interactive.rbrKnowledgeSoundnessUsing_of_badEvents plainRoles relIn _ draw ε bad leaf hbound
+      V.validAcceptance impl stmt tr {stmtOut | (stmtOut, w) ∈ outputRelation} →
+      (stmt, leaf stmt tr w) ∈ inputRelation ∨ (bad stmt).Occurs tr) :
+    V.rbrKnowledgeSoundnessUsing impl inputRelation outputRelation draw ε :=
+  Interactive.rbrKnowledgeSoundnessUsing_of_badEvents plainRoles
+    (fun stmt w => (stmt, w) ∈ inputRelation) _ draw ε bad leaf hbound
     hterminal
 
-/-- **Bad events give round-by-round knowledge soundness of an oracle verifier.** Under the
-hypotheses of `rbrKnowledgeSoundnessUsing_of_badEvents`, for inputs `x` (statement and input
-oracle data) and with the valid output `V.validAcceptance` for the output relation `relOut`, `V`
-is round-by-round knowledge sound with errors `ε`. -/
+/-- An oracle verifier is round-by-round knowledge sound if the leaf map extracts a related
+input witness from every valid output outside the bounded bad events. Each statement in the
+input and output relations includes its oracle data. -/
 theorem OracleVerifier.rbrKnowledgeSoundnessUsing_of_badEvents {protocol : OracleProtocolSpec}
     {StmtIn StmtOut Wit : Type} {In Out : OracleBundle}
-    {W : (StmtIn × In.Data) → OracleTranscript protocol → Type}
+    {WitOut : Type}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
-    (relIn : StmtIn × In.Data → Wit → Prop)
-    (relOut : (x : StmtIn × In.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut Out → W x tr → Prop)
+    (inputRelation : Set ((StmtIn × In.Data) × Wit))
+    (outputRelation : Set (OracleVerifier.Output StmtOut Out × WitOut))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
     (bad : StmtIn × In.Data → BadEventTree oracleRoles protocol)
-    (leaf : (x : StmtIn × In.Data) → (tr : OracleTranscript protocol) → W x tr → Wit)
+    (leaf : (x : StmtIn × In.Data) → (tr : OracleTranscript protocol) → WitOut → Wit)
     (hbound : ∀ x, (bad x).Bounded draw ε)
-    (hterminal : ∀ x tr w, V.validAcceptance x tr {stmtOut | relOut x tr stmtOut w} →
-      relIn x (leaf x tr w) ∨ (bad x).Occurs tr) :
-    V.rbrKnowledgeSoundnessUsing (WitIn := fun _ => Wit) relIn relOut draw ε :=
-  (V.rbrKnowledgeSoundnessUsing_iff relIn relOut draw ε).mpr
-    (Interactive.rbrKnowledgeSoundnessUsing_of_badEvents oracleRoles relIn _ draw ε bad leaf
-      hbound hterminal)
+    (hterminal : ∀ x tr w, V.validAcceptance x tr {stmtOut | (stmtOut, w) ∈ outputRelation} →
+      (x, leaf x tr w) ∈ inputRelation ∨ (bad x).Occurs tr) :
+    V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε :=
+  (V.rbrKnowledgeSoundnessUsing_iff inputRelation outputRelation draw ε).mpr
+    (Interactive.rbrKnowledgeSoundnessUsing_of_badEvents oracleRoles
+      (fun stmt w => (stmt, w) ∈ inputRelation) _ draw ε bad leaf hbound hterminal)
 
 end Interactive

@@ -118,9 +118,10 @@ def finalMessageOutRel :
 state function with no bad event, whose leaf is the clear message of the transcript. -/
 def finalMessageKnowledgeStateFunction :
     (oracleVerifier (finalMessage (c := c) (F := F) (B := B) (X := X))).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ c) → F) rel (fun _ _ => finalMessageOutRel rel) :=
-  badEventsKnowledgeStateFunction (finalMessage (c := c) (F := F) (B := B) (X := X)) rel
-    (finalMessageOutRel rel) (fun _ => .message fun _ => .done) (fun _ tr _ => tr.1)
+      {q | rel q.1 q.2} {q | finalMessageOutRel rel q.1 q.2} :=
+  badEventsKnowledgeStateFunction (finalMessage (c := c) (F := F) (B := B) (X := X))
+    {q | rel q.1 q.2}
+    {q | finalMessageOutRel rel q.1 q.2} (fun _ => .message fun _ => .done) (fun _ tr _ => tr.1)
     (fun _ _ _ _ h => Or.inl h)
 
 omit [Field F] in
@@ -138,7 +139,8 @@ theorem finalMessageKnowledgeStateFunction_locallyBounded :
     KnowledgeStateFunction.LocallyBounded (finalMessageKnowledgeStateFunction rel)
       ⟨uniformDraw (finalMessageSpec F c)⟩ (fun _ => 0) :=
   locallyBounded_badEventsKnowledgeStateFunction
-    (finalMessage (c := c) (F := F) (B := B) (X := X)) rel _ (fun _ => .message fun _ => .done) _
+    (finalMessage (c := c) (F := F) (B := B) (X := X)) {q | rel q.1 q.2}
+      _ (fun _ => .message fun _ => .done) _
     (fun _ _ => trivial) fun _ _ _ _ h => Or.inl h
 
 omit [Field F] in
@@ -147,7 +149,7 @@ statement and the message to `finalMessageOutRel rel`, with the uniform sampler 
 extractor returns the clear message of the transcript. -/
 theorem finalMessage_rbrKnowledgeSoundness :
     (oracleVerifier (finalMessage (c := c) (F := F) (B := B) (X := X))).rbrKnowledgeSoundness
-      rel (fun _ _ => finalMessageOutRel rel)
+      {q | rel q.1 q.2} {q | finalMessageOutRel rel q.1 q.2}
       (fun _ => 0) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨finalMessageKnowledgeStateFunction rel,
@@ -197,9 +199,10 @@ theorem finalCheck_knowledgeTerminal (x : (List (LinearClaim F c) × (Fin (2 ^ c
 bad-event state function with no bad event, whose leaf is the identity. -/
 def finalCheckKnowledgeStateFunction :
     (oracleVerifier (finalCheck (c := c) (F := F) (B := B) (W := W))).KnowledgeStateFunction
-      (W := fun _ _ => W) (finalCheckInRel Q) (fun _ _ => finalCheckOutRel Q) :=
+      {q | finalCheckInRel Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2} :=
   badEventsKnowledgeStateFunction (finalCheck (c := c) (F := F) (B := B) (W := W))
-    (finalCheckInRel Q) (finalCheckOutRel Q) (fun _ => finalCheckBadEvents) (fun _ _ w => w)
+    {q | finalCheckInRel Q q.1 q.2}
+    {q | finalCheckOutRel Q q.1 q.2} (fun _ => finalCheckBadEvents) (fun _ _ w => w)
     fun x tr w hchk hout => finalCheck_knowledgeTerminal Q x tr w hchk hout
 
 /-- **The extractor of `finalCheck` is the identity**: along every transcript it returns the output
@@ -224,7 +227,7 @@ theorem finalCheckKnowledgeStateFunction_locallyBounded :
 of the input relation, and the extractor is the identity. -/
 theorem finalCheck_rbrKnowledgeSoundness :
     (oracleVerifier (finalCheck (c := c) (F := F) (B := B) (W := W))).rbrKnowledgeSoundness
-      (finalCheckInRel Q) (fun _ _ => finalCheckOutRel Q)
+      {q | finalCheckInRel Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2}
       (fun _ => 0) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨finalCheckKnowledgeStateFunction Q,
@@ -278,9 +281,10 @@ theorem finalCheckBatched_knowledgeTerminal
 the identity. -/
 def finalCheckBatchedKnowledgeStateFunction :
     (oracleVerifier (finalCheckBatched (c := c) (O := O) (W := W) B)).KnowledgeStateFunction
-      (W := fun _ _ => W) (finalCheckBatchedInRel Q) (fun _ _ => finalCheckOutRel Q) :=
+      {q | finalCheckBatchedInRel Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2} :=
   badEventsKnowledgeStateFunction (finalCheckBatched (c := c) (O := O) (W := W) B)
-    (finalCheckBatchedInRel Q) (finalCheckOutRel Q) (finalCheckBatchedBadEvents B)
+    {q | finalCheckBatchedInRel Q q.1 q.2}
+    {q | finalCheckOutRel Q q.1 q.2} (finalCheckBatchedBadEvents B)
     (fun _ _ w => w) fun x tr w hchk hout =>
       finalCheckBatched_knowledgeTerminal B Q x tr w hchk hout
 
@@ -324,7 +328,7 @@ theorem finalCheckBatched_rbrKnowledgeSoundness (hB : B.IsZeroEvading)
       B.Reachable fun i => (cls i).error msg) :
     (oracleVerifier
       (finalCheckBatched (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundness
-      (finalCheckBatchedInRel Q) (fun _ _ => finalCheckOutRel Q)
+      {q | finalCheckBatchedInRel Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2}
       (fun _ => evasionError B) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨finalCheckBatchedKnowledgeStateFunction B Q,
@@ -378,9 +382,10 @@ theorem finalCheckBatchedOfList_knowledgeTerminal
 `finalCheckOutRel Q`, with the identity leaf. -/
 def finalCheckBatchedOfListKnowledgeStateFunction :
     (oracleVerifier (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)).KnowledgeStateFunction
-      (W := fun _ _ => W) (finalCheckBatchedOfListInRel Q) (fun _ _ => finalCheckOutRel Q) :=
+      {q | finalCheckBatchedOfListInRel Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2} :=
   badEventsKnowledgeStateFunction (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)
-    (finalCheckBatchedOfListInRel Q) (finalCheckOutRel Q) (finalCheckBatchedOfListBadEvents B)
+    {q | finalCheckBatchedOfListInRel Q q.1 q.2}
+    {q | finalCheckOutRel Q q.1 q.2} (finalCheckBatchedOfListBadEvents B)
     (fun _ _ w => w) fun x tr w hchk hout =>
       finalCheckBatchedOfList_knowledgeTerminal B Q x tr w hchk hout
 
@@ -427,7 +432,7 @@ theorem finalCheckBatchedOfList_rbrKnowledgeSoundness (hB : B.IsZeroEvading)
       (msg : Fin (2 ^ c) → F), B.Reachable fun i => (LinearClaim.nth cls i).error msg) :
     (oracleVerifier
       (finalCheckBatchedOfList (c := c) (O := O) (W := W) B)).rbrKnowledgeSoundness
-      (finalCheckBatchedOfListInRel Q) (fun _ _ => finalCheckOutRel Q)
+      {q | finalCheckBatchedOfListInRel Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2}
       (fun _ => evasionError B) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨finalCheckBatchedOfListKnowledgeStateFunction B Q,
@@ -478,9 +483,10 @@ theorem finalCheckBatchedFor_knowledgeTerminal (x : (Fin (2 ^ c) → F) × O.Dat
 def finalCheckBatchedForKnowledgeStateFunction :
     (oracleVerifier
       (finalCheckBatchedFor (c := c) (O := O) (W := W) B cls)).KnowledgeStateFunction
-      (W := fun _ _ => W) (finalCheckBatchedForInRel cls Q) (fun _ _ => finalCheckOutRel Q) :=
+      {q | finalCheckBatchedForInRel cls Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2} :=
   badEventsKnowledgeStateFunction (finalCheckBatchedFor (c := c) (O := O) (W := W) B cls)
-    (finalCheckBatchedForInRel cls Q) (finalCheckOutRel Q) (finalCheckBatchedForBadEvents B cls)
+    {q | finalCheckBatchedForInRel cls Q q.1 q.2}
+    {q | finalCheckOutRel Q q.1 q.2} (finalCheckBatchedForBadEvents B cls)
     (fun _ _ w => w) fun x tr w hchk hout =>
       finalCheckBatchedFor_knowledgeTerminal B cls Q x tr w hchk hout
 
@@ -523,7 +529,7 @@ theorem finalCheckBatchedFor_rbrKnowledgeSoundness (hB : (B cls.length).IsZeroEv
     (hreach : ∀ msg : Fin (2 ^ c) → F, (B cls.length).Reachable fun i => (cls.get i).error msg) :
     (oracleVerifier
       (finalCheckBatchedFor (c := c) (O := O) (W := W) B cls)).rbrKnowledgeSoundness
-      (finalCheckBatchedForInRel cls Q) (fun _ _ => finalCheckOutRel Q)
+      {q | finalCheckBatchedForInRel cls Q q.1 q.2} {q | finalCheckOutRel Q q.1 q.2}
       (fun _ => evasionError (B cls.length)) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨finalCheckBatchedForKnowledgeStateFunction B cls Q,
@@ -548,7 +554,7 @@ Sum-check loop `S.sumcheckWith D C n` (`tail_eq_sumcheckWith`), so the knowledge
 applies with the same relations, the uniform sampler, and the errors `C.sumcheckRbrError n`. -/
 theorem tail_rbrKnowledgeSoundness (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) (n : ℕ) :
     (Choreo.oracleVerifier (tail S D C n)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ S.language D n) (fun _ _ out (_ : Unit) => out ∈ S.language D 0)
+      (S.language D n).unitRelation (S.language D 0).unitRelation
       (C.sumcheckRbrError n) := by
   rw [tail_eq_sumcheckWith]
   exact S.sumcheckWith_rbrKnowledgeSoundness D C n
@@ -571,8 +577,8 @@ def tailRoundBadEvents (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) (
 def tailRoundKnowledgeStateFunction (S : Summand R deg) (D : Fin d → R) (C : Codec R deg)
     (k : ℕ) :
     (Choreo.oracleVerifier (S.roundWith D C k)).KnowledgeStateFunction
-      (W := fun _ _ => Unit) (fun c (_ : Unit) => c ∈ S.language D (k + 1))
-      (fun _ _ out (_ : Unit) => out ∈ S.language D k) :=
+      (S.language D (k + 1)).unitRelation
+      (S.language D k).unitRelation :=
   Choreo.badEventsKnowledgeStateFunction (S.roundWith D C k) _ _ (tailRoundBadEvents S D C k)
     (fun _ _ _ => ()) fun x tr w hchk hout => by
       obtain ⟨⟨t, y⟩, o⟩ := x
@@ -587,8 +593,8 @@ def tailRoundKnowledgeStateFunction (S : Summand R deg) (D : Fin d → R) (C : C
 its input claim, so the state is the input relation, with the witness `()`. -/
 def tailZeroKnowledgeStateFunction (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) :
     (Choreo.oracleVerifier (tail S D C 0)).KnowledgeStateFunction
-      (W := fun _ _ => Unit) (fun c (_ : Unit) => c ∈ S.language D 0)
-      (fun _ _ out (_ : Unit) => out ∈ S.language D 0) :=
+      (S.language D 0).unitRelation
+      (S.language D 0).unitRelation :=
   Choreo.badEventsKnowledgeStateFunction (tail S D C 0) _ _ (fun _ => .done)
     (fun _ _ _ => ()) fun _ _ _ _ hout => Or.inl hout
 
@@ -598,11 +604,11 @@ rounds `tailRoundKnowledgeStateFunction` with the state function of the empty lo
 passed their checks. At the leaf, all round checks must pass and the final claim must hold. -/
 def tailKnowledgeStateFunction (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) (n : ℕ) :
     (Choreo.oracleVerifier (tail S D C n)).KnowledgeStateFunction
-      (W := fun _ _ => Unit) (fun c (_ : Unit) => c ∈ S.language D n)
-      (fun _ _ out (_ : Unit) => out ∈ S.language D 0) :=
+      (S.language D n).unitRelation
+      (S.language D 0).unitRelation :=
   Choreo.repeatDownKnowledgeStateFunction (T := fun k => R × S.Stmt k) (B := S.Oracle)
     (W := fun _ => Unit) (p := fun _ => C.roundProtocolSpec) (Wit := fun _ => Unit) n
-    (fun k => S.roundWith D C k) (S.sumcheckWith D C 0) (fun k c _ => c ∈ S.language D k)
+    (fun k => S.roundWith D C k) (S.sumcheckWith D C 0) (fun k => (S.language D k).unitRelation)
     (fun k => tailRoundKnowledgeStateFunction S D C k) (tailZeroKnowledgeStateFunction S D C)
 
 omit [Fintype R] [SampleableType R] in
@@ -668,7 +674,7 @@ theorem tailKnowledgeStateFunction_locallyBounded (S : Summand R deg) (D : Fin d
   Choreo.locallyBounded_repeatDownKnowledgeStateFunction_uniform
     (T := fun k => R × S.Stmt k) (B := S.Oracle) (W := fun _ => Unit)
     (p := fun _ => C.roundProtocolSpec) (Wit := fun _ => Unit) n (fun k => S.roundWith D C k)
-    (S.sumcheckWith D C 0) (fun k c _ => c ∈ S.language D k) _
+    (S.sumcheckWith D C 0) (fun k => (S.language D k).unitRelation) _
     (fun k => tailRoundKnowledgeStateFunction_locallyBounded S D C k)
     (Choreo.locallyBounded_badEventsKnowledgeStateFunction _ _ _ _ _
       (fun _ => BadEventTree.bounded_done _ _) _)
@@ -722,9 +728,10 @@ theorem terminal_knowledgeTerminal (x : (LinearClaim F c × (Fin (2 ^ c) → F))
 bad-event state function with no bad event, whose leaf is the identity. -/
 def terminalKnowledgeStateFunction :
     (oracleVerifier (terminal (c := c) (F := F) (B := B) (W := W) mode)).KnowledgeStateFunction
-      (W := fun _ _ => W) (terminalInRel Q) (fun _ _ => terminalOutRel mode Q) :=
+      {q | terminalInRel Q q.1 q.2} {q | terminalOutRel mode Q q.1 q.2} :=
   badEventsKnowledgeStateFunction (terminal (c := c) (F := F) (B := B) (W := W) mode)
-    (terminalInRel Q) (terminalOutRel mode Q) (fun _ => finalCheckBadEvents) (fun _ _ w => w)
+    {q | terminalInRel Q q.1 q.2}
+    {q | terminalOutRel mode Q q.1 q.2} (fun _ => finalCheckBadEvents) (fun _ _ w => w)
     fun x tr w hchk hout => terminal_knowledgeTerminal mode Q x tr w hchk hout
 
 /-- **The extractor of `terminal` is the identity.** -/
@@ -749,7 +756,7 @@ theorem terminalKnowledgeStateFunction_locallyBounded :
 theorem terminal_rbrKnowledgeSoundness :
     (oracleVerifier
       (terminal (c := c) (F := F) (B := B) (W := W) mode)).rbrKnowledgeSoundness
-      (terminalInRel Q) (fun _ _ => terminalOutRel mode Q)
+      {q | terminalInRel Q q.1 q.2} {q | terminalOutRel mode Q q.1 q.2}
       (fun _ => 0) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨terminalKnowledgeStateFunction mode Q,

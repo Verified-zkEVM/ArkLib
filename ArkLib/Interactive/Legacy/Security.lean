@@ -1300,8 +1300,7 @@ theorem embedVerifier_rbrKnowledgeSoundnessUsing [Nonempty σ] (init : ProbComp 
       (K : V.KnowledgeStateFunction init impl relIn relOut E), KnowledgeTerminalCertificate K)
     (h : V.rbrKnowledgeSoundness init impl relIn relOut ε) :
     Interactive.Verifier.rbrKnowledgeSoundnessUsing (embedVerifier V) impl
-      (fun stmt w => (stmt, w) ∈ relIn)
-      (fun _ _ t w => (t, w) ∈ relOut)
+      relIn relOut
         (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) :=
   (plainLayout pSpec).rbrKnowledgeSoundnessUsing_of_legacy (validAcceptance_embed_iff V impl) relIn
@@ -1316,7 +1315,7 @@ theorem rbrKnowledgeSoundness_of_embedVerifier [Nonempty σ] [Nonempty WitIn] (i
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (h : Interactive.Verifier.rbrKnowledgeSoundnessUsing (embedVerifier V) impl
-      (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
+      relIn relOut
       (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrKnowledgeSoundness init impl relIn relOut ε :=
@@ -1335,7 +1334,7 @@ theorem rbrKnowledgeSoundness_iff [Nonempty σ] [Nonempty WitIn] (init : ProbCom
       (E : Extractor.RoundByRound oSpec StmtIn WitIn WitOut pSpec M)
       (K : V.KnowledgeStateFunction init impl relIn relOut E), KnowledgeTerminalCertificate K) :
     Interactive.Verifier.rbrKnowledgeSoundnessUsing (embedVerifier V) impl
-        (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
+        relIn relOut
         (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
         (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) ↔
       V.rbrKnowledgeSoundness init impl relIn relOut ε :=

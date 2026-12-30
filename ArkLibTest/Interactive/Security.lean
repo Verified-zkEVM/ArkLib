@@ -72,7 +72,7 @@ theorem rejecting_rbrKnowledgeSoundnessUsing_emptyWitness :
     rejectingVerifier.rbrKnowledgeSoundnessUsing
       (⟨fun query => nomatch query⟩ :
         QueryImpl OracleSpec.emptySpec (StateT Unit ProbComp))
-      emptyInputRel (fun _ _ (_ _ : Unit) => True) noMovesDraw (fun _ => 0) := by
+      (∅ : Set (Unit × Empty)) (Set.univ : Set (Unit × Unit)) noMovesDraw (fun _ => 0) := by
   refine ⟨{
     Witness := fun _ {_} _ _ => Unit
     toFun := fun _ {_} _ _ _ => False
@@ -530,8 +530,8 @@ theorem coin_not_rbrSoundnessUsing (ε : ChallengeNode plainRoles coin → ℝ�
 
 /-- The knowledge state tracks the soundness state; its leaf witness records the challenge read
 from the transcript. -/
-def coinKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Unit) (fun _ => Unit)
-    (fun b _ => b = true) (fun stmt tr (_ : Unit) =>
+def coinKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Nat) (fun _ => Unit)
+    (fun b _ => b = true) (fun stmt tr (_ : Nat) =>
       coinVerifier.validAcceptance tick stmt tr Set.univ) where
   Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Unit
@@ -582,23 +582,20 @@ theorem coinKnowledge_locallyBounded :
 
 /-- Backwards extraction fails exactly when a false statement meets a true challenge. -/
 theorem coin_rbrKnowledgeSoundnessUsing :
-    Verifier.rbrKnowledgeSoundnessUsing coinVerifier tick
-      (fun b (_ : Unit) => b = true)
-      (fun _ _ (_ : Nat) (_ : Unit) => True) draw (fun _ => 1 / 2) :=
+    Verifier.rbrKnowledgeSoundnessUsing coinVerifier tick boolRelation anyOutput
+      draw (fun _ => 1 / 2) :=
   ⟨coinKnowledge, coinKnowledge_locallyBounded⟩
 
 /-- No knowledge state function achieves an error below one half. -/
 theorem coin_not_rbrKnowledgeSoundnessUsing (ε : ChallengeNode plainRoles coin → ℝ≥0∞)
     (hε : ε onlyChallenge < 1 / 2) :
-    ¬ Verifier.rbrKnowledgeSoundnessUsing coinVerifier tick
-      (fun b (_ : Unit) => b = true)
-      (fun _ _ (_ : Nat) (_ : Unit) => True) draw ε := by
+    ¬ Verifier.rbrKnowledgeSoundnessUsing coinVerifier tick boolRelation anyOutput draw ε := by
   rintro ⟨F, hF⟩
   have hroot : ∀ w, ¬ F.toFun false (.root coin) ⟨⟩ w := by
     intro w h
     obtain ⟨_, _, hrel⟩ := F.emptyTranscript false w h
     exact Bool.false_ne_true hrel
-  have hleaf := F.fullTranscript (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ false ()
+  have hleaf := F.fullTranscript (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ false 0
     ((validAcceptance_iff (fun _ => Set.mem_univ _) _ _).2 rfl)
   have bound : Pr{let challenge ← sampleAt plainRoles draw (.root coin) rfl}[∃ wit,
       ¬ F.toFun false (.root coin) ⟨⟩ (F.extractStep false (.root coin) ⟨⟩ challenge wit) ∧
@@ -652,9 +649,7 @@ theorem coinKnowledge_locallyBounded_uniform :
 
 /-- `coin_rbrKnowledgeSoundnessUsing` with the uniform challenge sampler. -/
 theorem coin_rbrKnowledgeSoundness_uniform :
-    Verifier.rbrKnowledgeSoundness coinVerifier tick
-      (fun b (_ : Unit) => b = true)
-      (fun _ _ (_ : Nat) (_ : Unit) => True)
+    Verifier.rbrKnowledgeSoundness coinVerifier tick boolRelation anyOutput
       (fun _ => 1 / 2) :=
   ⟨coinKnowledge, coinKnowledge_locallyBounded_uniform⟩
 
@@ -766,9 +761,10 @@ example (w : Fin 8) :
 every challenge implementation. -/
 theorem payload_rbrKnowledgeSoundnessUsing
     (draw : QueryImpl (challengeSpec plainRoles payloadMsg) ProbComp) :
-    Verifier.rbrKnowledgeSoundnessUsing payloadVerifier tick
+    Interactive.rbrKnowledgeSoundnessUsing plainRoles payloadMsg (StmtIn := Nat)
       (fun stmt (w : Nat) => w ≤ stmt)
-      (fun _ tr (_ : Nat) (_ : BoundedIndex tr) => True) draw (fun _ => 0) := by
+      (fun stmt tr (_ : BoundedIndex tr) => payloadVerifier.validAcceptance tick stmt tr Set.univ)
+      draw (fun _ => 0) := by
   refine ⟨payloadKnowledge, ?_⟩
   intro _ a next pathPrefix h _
   cases pathPrefix with

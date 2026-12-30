@@ -380,8 +380,8 @@ sound with error `0`, with the extractor that reads the witness from the oracle 
 (`spartanAfterWitness_rbrSoundness`), which gives knowledge soundness with witness `Unit`. The
 theorem forgets the extractor of `spartan_extractAlong`. -/
 theorem spartan_rbrKnowledgeSoundness :
-    (Choreo.oracleVerifier (spartan R pp)).rbrKnowledgeSoundness (r1csRelation R pp)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ)
+    (Choreo.oracleVerifier (spartan R pp)).rbrKnowledgeSoundness {q | r1csRelation R pp q.1 q.2}
+      Set.univ.unitRelation
       (spartanError R pp) := by
   obtain ⟨F, hF, -⟩ := spartan_extractAlong R pp
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff _ _ _ _ _).mpr ⟨F, hF⟩
@@ -397,10 +397,10 @@ accepting run whose first-message table fails `r1csRelation`.
 
 The proof applies
 `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing` to the
-knowledge state function of `spartan_extractAlong`, with the output-witness decoder that returns
-`()`. That state function returns `spartanExtract tr` along every transcript `tr`. The extractor of
-the implication is therefore `spartanStraightLineExtractor`. The path sums of `spartanError` are at
-most the error by `sum_spartanError_le`. -/
+knowledge state function of `spartan_extractAlong` at the output witness type of `D`. The state
+function ignores that witness and returns `spartanExtract tr` along every transcript.
+The implication therefore gives `spartanStraightLineExtractor`. The lemma `sum_spartanError_le`
+bounds the sum of `spartanError` along each path. -/
 theorem spartan_nonAdaptiveKnowledgeSoundness
     {ProverOut : OracleTranscript (spartanProtocolSpec R pp) → Type} {DecodedWit : Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
@@ -410,14 +410,20 @@ theorem spartan_nonAdaptiveKnowledgeSoundness
       {q | r1csRelation R pp q.1 q.2} Set.univ D (spartanStraightLineExtractor R pp)
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   obtain ⟨F, hF, hext⟩ := spartan_extractAlong R pp
+  let K : (Choreo.oracleVerifier (spartan R pp)).KnowledgeStateFunction
+      (WitOut := DecodedWit) {q | r1csRelation R pp q.1 q.2} Set.univ :=
+    (F.comap (W' := fun _ _ => DecodedWit) (WitIn' := fun _ => R1CS.Witness R pp.toSizeR1CS)
+      (validOutput' := fun stmt tr _ => (Choreo.oracleVerifier (spartan R pp)).validAcceptance
+        stmt tr Set.univ) id (fun _ w => w) (fun _ _ _ => ()) (fun _ _ _ h => h)).weakenInput
+      fun _ _ ⟨_, hv, rfl⟩ => hv
   have h := OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundnessUsing
-    (V := Choreo.oracleVerifier (spartan R pp)) (inputRelation := {q | r1csRelation R pp q.1 q.2})
-    (outputRelation := Set.univ) (relOut := fun _ _ out (_ : Unit) => out ∈ Set.univ) F hF D
-    (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩
-  have hE : F.oracleStraightLineExtractor (fun _ _ _ => some ()) =
+    K hF D
+  have hE : K.oracleStraightLineExtractor =
       spartanStraightLineExtractor R pp (DecodedWit := DecodedWit) := by
     funext stmt tr out
-    simp [KnowledgeStateFunction.oracleStraightLineExtractor, spartanStraightLineExtractor, hext]
+    unfold K KnowledgeStateFunction.oracleStraightLineExtractor spartanStraightLineExtractor
+    erw [KnowledgeStateFunction.extractAlong_weakenInput, KnowledgeStateFunction.extractAlong_comap,
+      hext, Option.map_some]
   rw [hE, OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff] at h
   rw [OracleVerifier.nonAdaptiveKnowledgeSoundnessWithExtractor_iff]
   exact AdversaryModel.knowledgeSoundnessWithExtractor_mono h (iSup_le (sum_spartanError_le R pp))

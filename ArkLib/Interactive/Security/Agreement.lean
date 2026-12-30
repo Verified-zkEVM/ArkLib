@@ -348,20 +348,19 @@ theorem Agrees.rbrSoundnessUsing_iff (h : Agrees V V')
     funext fun stmt => funext fun tr => propext (h.validAcceptance_iff stmt tr _)
   rw [OracleVerifier.rbrSoundnessUsing_iff, OracleVerifier.rbrSoundnessUsing_iff, eq]
 
-/-- Agreeing verifiers are round-by-round knowledge sound together, for every family of
-output witnesses and every statement-and-transcript-indexed output relation. -/
+/-- Agreeing verifiers are round-by-round knowledge sound together, for every pair of
+input and output relations. -/
 theorem Agrees.rbrKnowledgeSoundnessUsing_iff (h : Agrees V V')
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
-    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
+    {WitIn : Type}
+    {WitOut : Type}
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    V.rbrKnowledgeSoundnessUsing relIn relOut draw ε ↔
-      V'.rbrKnowledgeSoundnessUsing relIn relOut draw ε := by
-  have eq : (fun stmt tr wit => V.validAcceptance stmt tr {t | relOut stmt tr t wit}) =
-      (fun stmt tr wit => V'.validAcceptance stmt tr {t | relOut stmt tr t wit}) := by
+    V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε ↔
+      V'.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε := by
+  have eq : (fun stmt tr wit => V.validAcceptance stmt tr {t | (t, wit) ∈ outputRelation}) =
+      (fun stmt tr wit => V'.validAcceptance stmt tr {t | (t, wit) ∈ outputRelation}) := by
     funext stmt tr _
     exact propext (h.validAcceptance_iff stmt tr _)
   rw [OracleVerifier.rbrKnowledgeSoundnessUsing_iff,
@@ -512,18 +511,16 @@ the corresponding node draw and error. -/
 theorem rbrKnowledgeSoundnessUsing_cast (e : protocol' = protocol)
     (V : OracleVerifier protocol' StmtIn StmtOut inputOracles
       outputOracles)
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
-    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
+    {WitIn : Type}
+    {WitOut : Type}
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (draw : QueryImpl (challengeSpec oracleRoles protocol') ProbComp)
     (ε : ChallengeNode oracleRoles protocol' → ℝ≥0∞) :
     (V.cast e).rbrKnowledgeSoundnessUsing
-        relIn relOut (e ▸ draw) (e ▸ ε) ↔
+        inputRelation outputRelation (e ▸ draw) (e ▸ ε) ↔
       V.rbrKnowledgeSoundnessUsing
-        relIn (W := fun stmt tr => W stmt (e ▸ tr))
-        (fun stmt tr out wit => relOut stmt (e ▸ tr) out wit) draw ε := by
+        inputRelation outputRelation draw ε := by
   subst e; rfl
 
 end ClassicalCast

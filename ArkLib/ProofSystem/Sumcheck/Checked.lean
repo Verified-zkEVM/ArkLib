@@ -286,7 +286,7 @@ and the final check's round-by-round soundness
 `Choreo.rbrKnowledgeSoundnessUsing_bind`. -/
 theorem checkedSumcheck_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.checkedSumcheck D E n)).rbrKnowledgeSoundness
-      (fun c (_ : Unit) => c ∈ S.language D n) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
+      (S.language D n).unitRelation Set.univ.unitRelation
       (checkedSumcheckRbrError R deg n) := by
   have h := Choreo.rbrKnowledgeSoundnessUsing_bind (S.sumcheck D n) E.finalCheck
     (S.sumcheck_rbrKnowledgeSoundness D n)
@@ -400,7 +400,7 @@ and the final check's round-by-round soundness
 `Choreo.rbrKnowledgeSoundnessUsing_bind`. -/
 theorem zeroCheck_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheck E n)).rbrKnowledgeSoundness
-      (fun g (_ : Unit) => g ∈ G.zeroCheckLanguage n) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
+      (G.zeroCheckLanguage n).unitRelation Set.univ.unitRelation
       (zeroCheckRbrError R degG n) := by
   have h := Choreo.rbrKnowledgeSoundnessUsing_bind (G.zeroCheckReduction n) E.eqWeighted.finalCheck
     (G.zeroCheckReduction_rbrKnowledgeSoundness n)

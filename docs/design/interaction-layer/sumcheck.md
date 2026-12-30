@@ -705,19 +705,19 @@ depends on the path.
 
 Agreement accepts general `OracleBundle` inputs. A bundle has no universe parameters, and its
 queries and data lie in `Type`. Indexed inputs specialize this API through
-`OracleBundle.ofIndexed`. Round-by-round knowledge agreement and transport retain `Win stmt`,
-`W stmt tr`, and relations `relOut stmt tr output witness`, with witnesses in `Type`.
+`OracleBundle.ofIndexed`. Round-by-round knowledge agreement and transport use the same
+input and output sets of statement-witness pairs on both sides, with fixed witness types in `Type`.
 Sumcheck uses `rbrKnowledgeSoundnessUsing`. Agreement keeps the draw and error at every
 challenge node, and transport carries both along the protocol equality.
 
 | Reviewed contract | Status | Evidence |
 |---|---|---|
 | F7: path-dependent outputs throughout Agreement | superseded by plain outputs | Verifier output types are plain (record D6): `Agrees`, its consequences and the laws that transport a verifier use the verifier's fixed output statement type `T` and output bundle `outputs`. A claim that should follow a public message carries a tag in its statement. Transporting a verifier along a tree equality is equality substitution (`cast_eq_eqRec`). |
-| 3A: statement-dependent knowledge witnesses and relations | equivalent | `Agrees.rbrKnowledgeSoundnessUsing_iff` and `rbrKnowledgeSoundnessUsing_cast` allow the output witness type and relation to depend on the statement and transcript. Sumcheck passes `fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n)`. |
+| 3A: statement-dependent knowledge witnesses and relations | dependent forms in the generic API | `Agrees.rbrKnowledgeSoundnessUsing_iff` and `rbrKnowledgeSoundnessUsing_cast` take sets of pairs. The generic `Interactive.rbrKnowledgeSoundnessUsing` permits dependent witness types. |
 
 `ArkLibTest/Interactive/AgreementUniverses.lean` imports the public API. Its verifiers have a
 plain output statement type `StmtOut` and output bundle `outputOracles`. Its knowledge client
-uses statement-dependent input witnesses and statement-and-transcript-dependent output witnesses.
+uses fixed input and output witness types and relations given as sets of pairs.
 Since step 2 of the
 [universe policy](../interaction-rebuild/D2-ownership-and-universes.md#migration) migration, the
 security definitions and these clients take their data in `Type`.

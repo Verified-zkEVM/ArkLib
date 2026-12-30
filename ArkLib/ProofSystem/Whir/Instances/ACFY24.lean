@@ -872,9 +872,9 @@ end ErrorBounds
 columns, where `c` is the number of code bits at that stage. -/
 def acfy24KnowledgeStateFunction {k c n : ℕ} (P : ACFY24Params F k c n)
     (cs : ACFY24Cert P) (h : cs.Secure) :
-    (oracleVerifier (acfy24Whir P)).KnowledgeStateFunction (W := fun _ _ => Unit)
-      (whirInRel (foldedCode P.domain c) k cs.thr)
-      (fun _ _ => whirOutRel (acfy24WhirSpec P).close.terminalMode) :=
+    (oracleVerifier (acfy24Whir P)).KnowledgeStateFunction
+      {q | whirInRel (foldedCode P.domain c) k cs.thr q.1 q.2}
+      {q | whirOutRel (acfy24WhirSpec P).close.terminalMode q.1 q.2} :=
   whirKnowledgeStateFunction (acfy24WhirSpec P) (acfy24WhirBounds P cs)
     (acfy24WhirErrors P cs).mark (acfy24WhirSecurity P cs h).terminal
 
@@ -911,8 +911,8 @@ position draw and the seed draw, whose errors sum to `ε_shift`. -/
 theorem acfy24_rbrKnowledgeSoundness {k c n : ℕ} (P : ACFY24Params F k c n)
     (cs : ACFY24Cert P) (h : cs.Secure) :
     (oracleVerifier (acfy24Whir P)).rbrKnowledgeSoundness
-      (whirInRel (foldedCode P.domain c) k cs.thr)
-      (fun _ _ => whirOutRel (acfy24WhirSpec P).close.terminalMode)
+      {q | whirInRel (foldedCode P.domain c) k cs.thr q.1 q.2}
+      {q | whirOutRel (acfy24WhirSpec P).close.terminalMode q.1 q.2}
       (whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs)) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨_, acfy24KnowledgeStateFunction_locallyBounded P cs h⟩
@@ -925,13 +925,15 @@ the oracle is at most `2 ^ n - cs.thr`. -/
 theorem acfy24_rbrKnowledgeSoundness_smooth {k c n : ℕ} (P : ACFY24Params F k c n)
     (cs : ACFY24Cert P) (h : cs.Secure) :
     (oracleVerifier (acfy24Whir P)).rbrKnowledgeSoundness
-      (fun x m => SmoothRel P.domain c cs.thr (x.1, smoothWord P.domain x.2) m)
-      (fun _ _ => whirOutRel (acfy24WhirSpec P).close.terminalMode)
+      {q | SmoothRel P.domain c cs.thr (q.1.1, smoothWord P.domain q.1.2) q.2}
+      {q | whirOutRel (acfy24WhirSpec P).close.terminalMode q.1 q.2}
       (whirRbrError (acfy24WhirSpec P) (acfy24WhirBounds P cs) (acfy24WhirErrors P cs)) := by
   have he : whirInRel (foldedCode P.domain c) k cs.thr =
       fun x m => SmoothRel P.domain c cs.thr (x.1, smoothWord P.domain x.2) m :=
     funext fun x => funext fun m => propext (whirInRel_iff_smoothRel P.domain h.le cs.thr x m)
-  exact he ▸ acfy24_rbrKnowledgeSoundness P cs h
+  have hR := acfy24_rbrKnowledgeSoundness P cs h
+  rw [he] at hR
+  exact hR
 
 /-- With uniform challenges, the straight-line extractor achieves classical knowledge
 soundness with error at most `acfy24ErrorSum` for every output relation that implies `whirOutRel`.

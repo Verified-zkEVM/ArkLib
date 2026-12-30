@@ -478,30 +478,34 @@ knowledge sound with the same draw and error. The inner input witness type at ea
 statement is nonempty so that the lens's second disjunct, which makes every lifted inner witness
 valid, supplies an outer witness. -/
 theorem liftContext_rbrKnowledgeSoundnessUsing
-    {OuterWitIn : OuterIn × inputsO.Data → Type} {InnerWitIn : InnerIn × inputsI.Data → Type}
-    {OuterWitOut : OuterIn × inputsO.Data → OracleTranscript protocol → Type}
-    {InnerWitOut : InnerIn × inputsI.Data → OracleTranscript protocol → Type}
+    {OuterWitIn InnerWitIn OuterWitOut InnerWitOut : Type}
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
-    [∀ stmt, Nonempty (InnerWitIn (lens.toStatementLens.proj stmt))]
-    (witOutProj : ∀ x tr, OuterWitOut x tr → InnerWitOut (lens.toStatementLens.proj x) tr)
-    (witInLift : ∀ x tr, OuterWitOut x tr → InnerWitIn (lens.toStatementLens.proj x) →
-      OuterWitIn x)
+    [hWit : Nonempty (OuterIn × inputsO.Data → InnerWitIn)]
+    (witOutProj : OuterIn × inputsO.Data → OracleTranscript protocol →
+      OuterWitOut → InnerWitOut)
+    (witInLift : OuterIn × inputsO.Data → OracleTranscript protocol →
+      OuterWitOut → InnerWitIn → OuterWitIn)
     (V : OracleVerifier protocol InnerIn InnerOut inputsI outputsI)
-    {relInO : (stmt : OuterIn × inputsO.Data) → OuterWitIn stmt → Prop}
-    {relInI : (stmt : InnerIn × inputsI.Data) → InnerWitIn stmt → Prop}
-    {relOutO : (stmt : OuterIn × inputsO.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output OuterOut outputsO → OuterWitOut stmt tr → Prop}
-    {relOutI : (stmt : InnerIn × inputsI.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output InnerOut outputsI → InnerWitOut stmt tr → Prop}
+    {relInO : Set ((OuterIn × inputsO.Data) × OuterWitIn)}
+    {relInI : Set ((InnerIn × inputsI.Data) × InnerWitIn)}
+    {relOutO : Set (OracleVerifier.Output OuterOut outputsO × OuterWitOut)}
+    {relOutI : Set (OracleVerifier.Output InnerOut outputsI × InnerWitOut)}
     {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
     {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (hlens : (lens.toExtractorLens witOutProj witInLift).IsKnowledgeSound
-      relInO relInI relOutO relOutI V.Compatible)
+    (hlens : (lens.toExtractorLens
+      (OuterWitIn := fun _ => OuterWitIn) (InnerWitIn := fun _ => InnerWitIn)
+      (OuterWitOut := fun _ _ => OuterWitOut) (InnerWitOut := fun _ _ => InnerWitOut)
+      witOutProj witInLift).IsKnowledgeSound
+      (fun x w => (x, w) ∈ relInO) (fun x w => (x, w) ∈ relInI)
+      (fun _ _ t w => (t, w) ∈ relOutO) (fun _ _ t w => (t, w) ∈ relOutI)
+      V.Compatible)
     (h : V.rbrKnowledgeSoundnessUsing relInI relOutI draw ε) :
     (V.liftContext lens).rbrKnowledgeSoundnessUsing relInO relOutO draw ε := by
   rw [rbrKnowledgeSoundnessUsing_iff] at h ⊢
-  refine rbrKnowledgeSoundnessUsing_liftContext lens.toStatementLens.proj witOutProj witInLift
+  refine rbrKnowledgeSoundnessUsing_liftContext
+    (nonemptyWitness := fun x => hWit.map (fun f => f x))
+    lens.toStatementLens.proj witOutProj witInLift
     hlens.lift_knowledgeSound (fun x tr wo hacc => ?_) h
   rw [validAcceptance_liftContext] at hacc
   obtain ⟨t, hdecision, hout⟩ := hacc

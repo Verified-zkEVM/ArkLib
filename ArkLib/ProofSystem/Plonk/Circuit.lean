@@ -261,8 +261,8 @@ theorem plonk_circuit_extractAlong :
 `plonkError ix`, when `F` is finite and the challenges are uniform. The theorem forgets the
 extractor equation of `plonk_circuit_extractAlong`. -/
 theorem plonk_circuit_rbrKnowledgeSoundness :
-    (oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundness (circuitRelation ix)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ)
+    (oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundness {q | circuitRelation ix q.1 q.2}
+      Set.univ.unitRelation
       (plonkError ix) := by
   obtain ⟨K, hK, -⟩ := plonk_circuit_extractAlong ix
   exact (OracleVerifier.rbrKnowledgeSoundnessUsing_iff _ _ _ _ _).mpr ⟨K, hK⟩

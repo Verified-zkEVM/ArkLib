@@ -201,13 +201,13 @@ commitment blocks in front. `Choreo.rbrKnowledgeSoundnessUsing_comap` and
 -/
 theorem basefold_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j) (γ : ℕ) :
     (oracleVerifier (basefold β (ϑ := ϑ) (k := k) R γ)).rbrKnowledgeSoundness
-      (knowledgeRel 𝔽q β' hrate β) (fun _ _ _ (_ : Unit) => True)
+      {q | knowledgeRel 𝔽q β' hrate β q.1 q.2} Set.univ.unitRelation
       (basefoldKnowledgeError L ϑ k R γ) := by
   -- for a fixed `r`: the last block, then the closing steps
   have htail (r : Fin (ϑ * (k + 1)) → L) :
       (oracleVerifier fun y => (finalBlock β r y).bind (closingSteps β (k := k) r R γ))
-        |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r k 0)
-          (fun _ _ _ (_ : Unit) => True)
+        |>.rbrKnowledgeSoundness {q | roundKnowledgeRel 𝔽q β' hrate β r k 0 q.1 q.2}
+          Set.univ.unitRelation
           (finalClosingKnowledgeError L ϑ k R γ) := by
     rw [Choreo.rbrKnowledgeSoundness_iff_uniformDraw, uniformDraw_append]
     exact rbrKnowledgeSoundnessUsing_bind (finalBlock β r) (closingSteps β (k := k) r R γ)

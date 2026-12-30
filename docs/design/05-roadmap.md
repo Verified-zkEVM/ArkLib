@@ -60,11 +60,10 @@ port a protocol.
    (`Security/Implications/KnowledgeSoundness.lean`) gives straight-line knowledge soundness, with
    the state function's backward maps as the extractor. It takes
    `OracleVerifier.rbrKnowledgeSoundnessUsing` with a draw and an error per challenge node.
-   It also needs a decoder compatible with the output relation, namely a map `decode` from the
-   prover's output witness to an output witness of the state function, and the hypothesis `hrel`.
-   `hrel` asks that `decode` gives a valid output witness whenever the verifier accepts and the
-   output decoder reads a related witness from the prover's output. With stage programs
-   (`MeasuredKnowledgeStateFunction`) and a budgeted program for `decode`,
+   State the input and output relations as sets of statement-witness pairs. The output decoder
+   returns a witness of the state function's output type. The extractor runs the backward maps
+   directly on that witness, and the game checks the same output relation. With stage programs
+   (`MeasuredKnowledgeStateFunction`),
    `OracleVerifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`
    (`Security/Implications/MeasuredKnowledgeSoundness.lean`) also bounds the operation counts of
    that extractor. The client should name such stage programs.

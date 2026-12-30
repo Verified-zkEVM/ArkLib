@@ -166,11 +166,12 @@ def readColumnsKnowledgeStateFunction
     (hgword : ReadWordCompat R gword) :
     (oracleVerifier
       (readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M)).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F) (readInRel R C' A' gword C₀ vword)
-      (fun _ _ => readOutRel R C' A' gword) :=
+      {q | readInRel R C' A' gword C₀ vword q.1 q.2}
+      {q | readOutRel R C' A' gword q.1 q.2} :=
   badEventsKnowledgeStateFunction
-    (readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M) (readInRel R C' A' gword C₀ vword)
-    (readOutRel R C' A' gword) (fun _ => readBadEvents) (fun _ _ w => w)
+    (readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M)
+    {q | readInRel R C' A' gword C₀ vword q.1 q.2}
+      {q | readOutRel R C' A' gword q.1 q.2} (fun _ => readBadEvents) (fun _ _ w => w)
     fun x tr w _ hout =>
       readColumns_knowledgeTerminal R dom C' A' gword C₀ k M vword hvword hgword x tr w hout
 
@@ -210,7 +211,7 @@ theorem readColumns_rbrKnowledgeSoundness
     (hgword : ReadWordCompat R gword) :
     (oracleVerifier
       (readColumns (W := Fin (2 ^ (k' + c')) → F) R dom C₀ k M)).rbrKnowledgeSoundness
-      (readInRel R C' A' gword C₀ vword) (fun _ _ => readOutRel R C' A' gword)
+      {q | readInRel R C' A' gword C₀ vword q.1 q.2} {q | readOutRel R C' A' gword q.1 q.2}
       (fun _ => 0) :=
   (OracleVerifier.rbrKnowledgeSoundnessUsing_iff_exists_locallyBounded ..).mpr
     ⟨readColumnsKnowledgeStateFunction R dom C' A' gword C₀ k M vword hvword hgword,

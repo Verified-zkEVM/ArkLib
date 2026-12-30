@@ -58,6 +58,8 @@ grinding, which would run the search at every node, or prove its completeness.
 * `FiatShamir.grindPasses`: the proof-of-work word of a random-oracle answer passes its test.
 * `FiatShamir.searchNonce`: the nonce search at one challenge node.
 
+The knowledge theorems use the same sets of statement–witness pairs as the original verifier.
+
 ## Main statements
 
 * `Verifier.fiatShamir_soundness_withGrinding`,
@@ -141,11 +143,10 @@ variable {ProverOut : Transcript (ProtocolSpec.narg (Path (p.withGrinding g Nonc
 /-- **Fiat–Shamir knowledge soundness with grinding, with the extractor.** Let `F` be a knowledge
 state function of `V` with uniform challenges and local error `ε c` at each challenge node `c`
 (`bounded`), with `ε c * Pr[(g c).pass w] ≤ e`, and let every path of `p` have at most `k` challenge
-nodes. Let the decoder `decode` give, from a valid compiled output witness of an accepted run of
-`V.withGrinding g Nonce` on `tr`, a witness that satisfies `relOut` on the transcript without
-grinding (`hrel`). Then at every budget `Q` the Fiat–Shamir transform of `V.withGrinding g Nonce`
+nodes.
+Then at every budget `Q` the Fiat–Shamir transform of `V.withGrinding g Nonce`
 meets the error `(Q + k) * e` with the extractor `KnowledgeStateFunction.srExtractorOfInserted`,
-which decodes the output witness and runs `F` backwards along the transcript without grinding.
+which runs `F` backwards along the transcript without grinding.
 The extractor takes no error bound and runs for concrete clients. Every keyed prover query counts
 toward `Q`, including a query whose key is already in the cache. -/
 theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding
@@ -153,26 +154,17 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding
     (D : StmtIn → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (Path (p.withGrinding g Nonce))) (roles := plainRoles)
       (ProverOut := ProverOut) StmtOut DecodedWit)
-    {W : StmtIn → Transcript p → Type}
-    {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn)
+    (F : KnowledgeStateFunction plainRoles p StmtIn (fun _ _ => DecodedWit) (fun _ => WitIn)
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
+      fun stmt tr w => V.validAcceptance world.impl stmt tr {t | (t, w) ∈ outputRelation})
     (bounded : F.LocallyBounded (challengeQueryImpl plainRoles p) ε)
-    (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), DecodedWit →
-      Option (W stmt (Transcript.dropGrinding tr)))
-    (hrel : ∀ stmt tr t w,
-      (V.withGrinding g Nonce).validAcceptance world.impl stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr w = some d ∧
-        relOut stmt (Transcript.dropGrinding tr) t d)
     (hcounts : ∀ key, counts (.inr (.inr key)))
     (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) (Q : ℕ) :
     NARG.Verifier.knowledgeSoundnessWithExtractor (V.withGrinding g Nonce).fiatShamir
       (world.prod (.cached _)) counts inputRelation outputRelation Q D
-      (F.srExtractorOfInserted (fun _ x => x.2) decode).toNARG ((Q + k : ℕ) * e) := by
+      (F.srExtractorOfInserted (fun _ x => x.2)).toNARG ((Q + k : ℕ) * e) := by
   apply ((V.withGrinding g Nonce).fiatShamir_knowledgeSoundness_iff_sr world counts Q
     inputRelation D _ _).mpr
   rw [SRExtractor.toSR_toNARG, ← F.srExtractor_ofInserted (S := Nonce)
@@ -182,39 +174,25 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding
     (V := V.withGrinding g Nonce) (world := world) (inputRelation := inputRelation)
     (outputRelation := outputRelation) (statement := FiatShamir.srClaim D)
     (witness := FiatShamir.srWitness D) _
-    (F.locallyBounded_ofInserted bounded _ _ ProtocolSpec.InsertBound.withGrinding) decode
-    hrel hcounts Q
+    (F.locallyBounded_ofInserted bounded _ _ ProtocolSpec.InsertBound.withGrinding) hcounts Q
   exact (V.withGrinding g Nonce).srKnowledgeSoundnessWithExtractor_mono world counts hs le_rfl
     (srError_le_uniform (fun c => hε c.original)
       fun path => (card_challengeNodesOn_insertMessages path).trans_le (hcount _))
 
 /-- **Fiat–Shamir knowledge soundness with grinding.** Let `V` be round-by-round knowledge sound
 with uniform challenges and error `ε c` at each challenge node `c`, with
-`ε c * Pr[(g c).pass w] ≤ e`, and let every path of `p` have at most `k` challenge nodes. Let the
-decoder `decode` give, from a valid compiled output witness of an accepted run of
-`V.withGrinding g Nonce` on `tr`, a witness that satisfies `relOut` on the transcript without
-grinding (`hrel`). Then the Fiat–Shamir transform of `V.withGrinding g Nonce` has one extractor
+`ε c * Pr[(g c).pass w] ≤ e`, and let every path of `p` have at most `k` challenge nodes.
+Then the Fiat–Shamir transform of `V.withGrinding g Nonce` has one extractor
 with error `(Q + k) * e` at every budget `Q`, when every keyed prover query counts toward `Q`,
-including a query whose key is already in the cache. The extractor is that of
-`Verifier.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding`: it decodes the output witness
-and runs the extractor of `V` backwards along the transcript without grinding. -/
+including a query whose key is already in the cache.
+The extractor runs backwards along the transcript without grinding. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding [Nonempty world.State]
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (Path (p.withGrinding g Nonce))) (roles := plainRoles)
       (ProverOut := ProverOut) StmtOut DecodedWit)
-    {W : StmtIn → Transcript p → Type}
-    {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      relOut ε)
-    (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), DecodedWit →
-      Option (W stmt (Transcript.dropGrinding tr)))
-    (hrel : ∀ stmt tr t w,
-      (V.withGrinding g Nonce).validAcceptance world.impl stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr w = some d ∧
-        relOut stmt (Transcript.dropGrinding tr) t d)
+    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
     (hcounts : ∀ key, counts (.inr (.inr key)))
     (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
@@ -222,7 +200,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding [Nonempty world.Stat
       counts inputRelation outputRelation D (fun q => (q + k : ℕ) * e) := by
   obtain ⟨F, bounded⟩ := h
   exact ⟨_, V.fiatShamir_knowledgeSoundnessWithExtractor_withGrinding world counts D F bounded
-    decode hrel hcounts hε hcount⟩
+    hcounts hε hcount⟩
 
 /-- **Fiat–Shamir knowledge soundness with grinding, minimum bit count.** With `ε c ≤ e` and a
 pass probability `Pr[(g c).pass w]` of at most `(2 ^ bits)⁻¹` at every challenge node of `p`, and
@@ -235,18 +213,8 @@ theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding_of_le_bits [Nonempty
     (D : StmtIn → Extractor.OutputDecoder
       (protocol := ProtocolSpec.narg (Path (p.withGrinding g Nonce))) (roles := plainRoles)
       (ProverOut := ProverOut) StmtOut DecodedWit)
-    {W : StmtIn → Transcript p → Type}
-    {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k bits : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundness world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
-      relOut ε)
-    (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), DecodedWit →
-      Option (W stmt (Transcript.dropGrinding tr)))
-    (hrel : ∀ stmt tr t w,
-      (V.withGrinding g Nonce).validAcceptance world.impl stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr w = some d ∧
-        relOut stmt (Transcript.dropGrinding tr) t d)
+    (h : V.rbrKnowledgeSoundness world.impl inputRelation outputRelation ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hpass : ∀ c, Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤
       ((2 : ℝ≥0∞) ^ bits)⁻¹)
@@ -254,7 +222,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding_of_le_bits [Nonempty
     NARG.Verifier.knowledgeSoundness (V.withGrinding g Nonce).fiatShamir (world.prod (.cached _))
       counts inputRelation outputRelation D
         (fun q => (q + k : ℕ) * (e * ((2 : ℝ≥0∞) ^ bits)⁻¹)) :=
-  V.fiatShamir_knowledgeSoundness_withGrinding world counts D h decode hrel hcounts
+  V.fiatShamir_knowledgeSoundness_withGrinding world counts D h hcounts
     (fun c => mul_le_mul' (hε c) (hpass c)) hcount
 
 end Soundness

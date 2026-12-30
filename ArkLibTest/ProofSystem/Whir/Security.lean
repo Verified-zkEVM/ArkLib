@@ -446,8 +446,8 @@ private noncomputable def errs : StageErrors where
 /-- One scalar round is knowledge sound at threshold one with a singleton candidate list. -/
 example :
     (oracleVerifier (foldLoop (B := OracleBundle.empty) R 1)).rbrKnowledgeSoundness
-      (W := fun _ _ => Fin (2 ^ 0) → F3)
-      (foldRel R E 1 1 (word 1)) (fun _ _ => foldLoopOutRel R E 1 (word 0))
+      {q | foldRel R E 1 1 (word 1) q.1 q.2}
+      {q | foldLoopOutRel R E 1 (word 0) q.1 q.2}
       (splitLoopError R 1 errs fun _ => 1) := by
   have hsec := FoldingRound.scalar_securityProperties E
   refine foldLoop_rbrKnowledgeSoundness (B := OracleBundle.empty) R E hsec 0 rfl (by decide)
@@ -605,7 +605,8 @@ private noncomputable def affineErrs : StageErrors where
 
 -- Loss one changes the input threshold to four. The output still requires five agreements.
 example : (Choreo.oracleVerifier (foldRoundAt (B := OracleBundle.empty) A 0)).rbrKnowledgeSoundness
-    (foldRel A E1 1 4 (fun _ => 0)) (fun _ _ => foldRel A E1 0 5 (fun _ => 0))
+    {q | foldRel A E1 1 4 (fun _ => 0) q.1 q.2}
+    {q | foldRel A E1 0 5 (fun _ => 0) q.1 q.2}
     (splitRoundError A affineErrs (fun _ => 1) 0) := by
   have hs := FoldingRound.affine_securityProperties (MulX.monomial F17 1) E1
     (MulX.monomial_spec dom17)
@@ -625,9 +626,8 @@ open Interactive.Choreo in
 /-- The two-step sequence is knowledge sound for the predicate that fixes the first line. -/
 example :
     (oracleVerifier (oodSeq (B := OracleBundle.empty) P1 2 [()])).rbrKnowledgeSoundness
-      (W := fun _ _ => Fin (2 ^ (0 + 1)) → F17)
-      (oodInRel (k := 0) (c := 1) (fun _ m => m = line 1 2))
-      (fun _ _ => oodOutRel E1.toEvaluableCode 0 3 (fun _ => w) (fun _ m => m = line 1 2))
+      {q | oodInRel (k := 0) (c := 1) (fun _ m => m = line 1 2) q.1 q.2}
+      {q | oodOutRel E1.toEvaluableCode 0 3 (fun _ => w) (fun _ m => m = line 1 2) q.1 q.2}
       (oodSeqError [()] 2 (ENNReal.ofReal (P1.collisionProbBound 2))) := by
   exact oodSeq_rbrKnowledgeSoundness (k := 0) (c := 1) (B := OracleBundle.empty) P1 [()]
     E1.toEvaluableCode 3 (fun _ => w) (fun _ m => m = line 1 2)
@@ -638,9 +638,8 @@ open Interactive.Choreo in
 /-- The single challenge of a two-sample block has knowledge error `1 / 289`. -/
 example :
     (oracleVerifier (oodBlock (B := OracleBundle.empty) P1 2 [()])).rbrKnowledgeSoundness
-      (W := fun _ _ => Fin (2 ^ (0 + 1)) → F17)
-      (oodInRel (k := 0) (c := 1) (fun _ m => m = line 1 2))
-      (fun _ _ => oodOutRel E1.toEvaluableCode 0 3 (fun _ => w) (fun _ m => m = line 1 2))
+      {q | oodInRel (k := 0) (c := 1) (fun _ m => m = line 1 2) q.1 q.2}
+      {q | oodOutRel E1.toEvaluableCode 0 3 (fun _ => w) (fun _ m => m = line 1 2) q.1 q.2}
       (fun _ => ENNReal.ofReal (↑(1 / 289 : ℚ))) := by
   have h := oodBlock_rbrKnowledgeSoundness (k := 0) (c := 1) (B := OracleBundle.empty) P1 2 [()]
     E1.toEvaluableCode 3 (fun _ => w) (fun _ m => m = line 1 2)
@@ -667,9 +666,8 @@ open Interactive.Choreo in
 claims, and the only candidate at threshold `4` is the first line. -/
 example :
     (oracleVerifier (oodSeq (B := OracleBundle.empty) P1 0 [()])).rbrKnowledgeSoundness
-      (W := fun _ _ => Fin (2 ^ (0 + 1)) → F17)
-      (oodInRel (k := 0) (c := 1) fun _ m => m ∈ candidates E1.toEvaluableCode 0 4 w)
-      (fun _ _ => UniqueCandidateRel E1.toEvaluableCode 0 4 (fun _ => w) (fun y => y.1))
+      {q | oodInRel (k := 0) (c := 1) (fun _ m => m ∈ candidates E1.toEvaluableCode 0 4 w) q.1 q.2}
+      {q | UniqueCandidateRel E1.toEvaluableCode 0 4 (fun _ => w) (fun y => y.1) q.1 q.2}
       (oodSeqError [()] 0 (ENNReal.ofReal (P1.collisionProbBound 1))) :=
   oodSeq_rbrKnowledgeSoundness_unique (k := 0) (c := 1) (B := OracleBundle.empty) P1 [()]
     E1.toEvaluableCode 4 (fun _ => w) (OutOfDomainSample.monomial_collisionBound dom17 1) 0 1
@@ -765,9 +763,9 @@ theorem oodSeqError_second (e : ENNReal) (ans : Fin 1 → F17) (h) :
 open Interactive.Choreo in
 /-- Plain commit preserves the Boolean statement-witness equality with zero error. -/
 example :
-    OracleVerifier.rbrKnowledgeSoundness (W := fun _ _ => Bool)
+    OracleVerifier.rbrKnowledgeSoundness (WitIn := Bool) (WitOut := Bool)
       (oracleVerifier (commit («X» := Bool) (B := OracleBundle.empty) E1.toEvaluableCode 0))
-      (fun x b => b = x.1) (fun _ _ out b => b = out.1)
+      {q | q.2 = q.1.1} {q | q.2 = q.1.1}
       (fun _ => 0) :=
   commit_rbrKnowledgeSoundness («X» := Bool) (W := Bool) (B := OracleBundle.empty)
     E1.toEvaluableCode 0 (fun x b => b = x.1)

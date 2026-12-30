@@ -59,8 +59,12 @@ A valid output therefore yields a valid input witness unless some challenge was 
 * **Challenge draws.** `rbrKnowledgeSoundnessUsing` takes a draw and an error per challenge node.
   `rbrKnowledgeSoundness` fixes the draw to a fresh uniform sample (`challengeQueryImpl`) at
   each node, as in the papers (`rbrKnowledgeSoundness_iff_using`).
-* **Acceptance.** `Verifier.rbrKnowledgeSoundness` and `Verifier.rbrKnowledgeSoundnessUsing` use
-  `validAcceptance` (`Security/Soundness.lean`) with the output relation `relOut` for condition 3.
+* **Relations.** The forms for plain and oracle verifiers take the input relation and the output
+  relation as sets of pairs of a statement and a witness, with fixed witness types. Condition 3
+  uses `validAcceptance` (`Security/Soundness.lean`): an output witness `w` is valid when the
+  verifier accepts with an output `t` such that `(t, w)` is in the output relation. The generic
+  `rbrKnowledgeSoundnessUsing` keeps witness types that depend on the statement and the
+  transcript, and the set forms are defined through it.
 
 `RoundByRound/Extraction.lean` runs the backward maps along a transcript (`extractAlong`) and
 names the bad challenges. `LocallyBounded` states the bound of Definition 4.2 for one chosen
@@ -314,58 +318,51 @@ theorem rbrKnowledgeSoundnessUsing_comap {P : PFunctor.{uA, 0}}
   choose F hF using h
   exact ⟨.comapFamily F param f, fun x => hF (param x) (f x)⟩
 
-/-- Round-by-round knowledge soundness of a plain verifier with the challenge draw `draw`:
-`Interactive.rbrKnowledgeSoundnessUsing` for `plainRoles`.
+/-- Round-by-round knowledge soundness of a plain verifier with the challenge draw `draw`, from the
+input relation `inputRelation` to the output relation `outputRelation`:
+`Interactive.rbrKnowledgeSoundnessUsing` for `plainRoles`, with the input witness type `WitIn` and
+the output witness type `WitOut` fixed.
 
-A valid output at a complete transcript `tr` is an output witness `wit : W stmt tr` such that
-the verifier may accept `tr` (`V.validAcceptance`) with an output statement `t` satisfying
-`relOut stmt tr t wit`. The state type `σ` is nonempty, as for `Verifier.rbrSoundness`. -/
-abbrev Verifier.rbrKnowledgeSoundnessUsing {ι σ : Type} [Nonempty σ] {StmtIn : Type}
-    {WitIn : StmtIn → Type}
-    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
-    {W : StmtIn → Transcript protocol → Type} (V : Verifier ambient protocol StmtIn
-      StmtOut)
+A valid output at a complete transcript `tr` is an output witness `w : WitOut` such that the
+verifier may accept `tr` (`V.validAcceptance`) with an output statement `t` for which `(t, w)` is
+in `outputRelation`. The state type `σ` is nonempty, as for `Verifier.rbrSoundness`. -/
+abbrev Verifier.rbrKnowledgeSoundnessUsing {ι σ : Type} [Nonempty σ] {StmtIn WitIn : Type}
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut WitOut : Type}
+    (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W
-    stmt tr → Prop)
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × WitOut))
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) : Prop :=
-  Interactive.rbrKnowledgeSoundnessUsing plainRoles protocol relIn
-    (fun stmt transcript wit => V.validAcceptance impl stmt transcript
-      {stmtOut | relOut stmt transcript stmtOut wit}) draw ε
+  Interactive.rbrKnowledgeSoundnessUsing plainRoles protocol (WitIn := fun _ => WitIn)
+    (W := fun _ _ => WitOut) (fun stmt w => (stmt, w) ∈ inputRelation)
+    (fun stmt tr w => V.validAcceptance impl stmt tr {t | (t, w) ∈ outputRelation}) draw ε
 
-/-- **Round-by-round knowledge soundness of a plain verifier**, with fresh uniform challenges
+/-- **Round-by-round knowledge soundness of a plain verifier**, from the input relation
+`inputRelation` to the output relation `outputRelation`, with fresh uniform challenges
 (`challengeQueryImpl`) and one error per challenge node: `Interactive.rbrKnowledgeSoundness` for
 `plainRoles`, with the valid output of `Verifier.rbrKnowledgeSoundnessUsing`. -/
-abbrev Verifier.rbrKnowledgeSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type}
-    {WitIn : StmtIn → Type}
-    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
+abbrev Verifier.rbrKnowledgeSoundness {ι σ : Type} [Nonempty σ] {StmtIn WitIn : Type}
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut WitOut : Type}
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
-    {W : StmtIn → Transcript protocol → Type} (V : Verifier ambient protocol StmtIn
-      StmtOut)
+    (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W
-    stmt tr → Prop)
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × WitOut))
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) : Prop :=
-  Verifier.rbrKnowledgeSoundnessUsing V impl relIn relOut (challengeQueryImpl plainRoles protocol) ε
+  V.rbrKnowledgeSoundnessUsing impl inputRelation outputRelation
+    (challengeQueryImpl plainRoles protocol) ε
 
 /-- Round-by-round knowledge soundness of a plain verifier is
 `Verifier.rbrKnowledgeSoundnessUsing` with the uniform draw `challengeQueryImpl`. -/
-theorem Verifier.rbrKnowledgeSoundness_iff_using {ι σ : Type} [Nonempty σ] {StmtIn : Type}
-    {WitIn : StmtIn → Type}
-    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
+theorem Verifier.rbrKnowledgeSoundness_iff_using {ι σ : Type} [Nonempty σ] {StmtIn WitIn : Type}
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut WitOut : Type}
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
-    {W : StmtIn → Transcript protocol → Type} (V : Verifier ambient protocol StmtIn
-      StmtOut)
+    (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W
-    stmt tr → Prop)
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × WitOut))
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) :
-    V.rbrKnowledgeSoundness impl relIn relOut ε ↔
-      V.rbrKnowledgeSoundnessUsing impl relIn relOut (challengeQueryImpl plainRoles protocol) ε :=
+    V.rbrKnowledgeSoundness impl inputRelation outputRelation ε ↔
+      V.rbrKnowledgeSoundnessUsing impl inputRelation outputRelation
+        (challengeQueryImpl plainRoles protocol) ε :=
   Iff.rfl
 
 namespace OracleProtocolSpec
@@ -732,67 +729,58 @@ private theorem toPlain_validAcceptance_ofPlainTranscript
 
 /-- Round-by-round knowledge soundness of an oracle verifier with the challenge draw `draw`, which
 draws the challenge at each challenge node of the oracle protocol, and one error per challenge
-node. It is round-by-round knowledge soundness of `V.toPlain` with the draw `plainDrawImpl` and the
-error of the erased node. -/
-abbrev rbrKnowledgeSoundnessUsing {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+node, from the input relation `inputRelation` to the output relation `outputRelation`. It is
+round-by-round knowledge soundness of `V.toPlain` with the draw `plainDrawImpl` and the error of
+the erased node. -/
+abbrev rbrKnowledgeSoundnessUsing {WitIn WitOut : Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
-    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
-  V.toPlain.rbrKnowledgeSoundnessUsing (σ := Unit) QueryImpl.empty relIn
-    (W := fun stmt transcript => W stmt (protocol.ofPlainTranscript transcript))
-    (fun stmt transcript stmtOut wit =>
-      relOut stmt (protocol.ofPlainTranscript transcript) stmtOut wit)
+  V.toPlain.rbrKnowledgeSoundnessUsing (σ := Unit) QueryImpl.empty inputRelation outputRelation
     (protocol.plainDrawImpl draw) (fun c => ε c.erase)
 
-/-- **Round-by-round knowledge soundness of an oracle verifier**, with fresh uniform challenges
+/-- **Round-by-round knowledge soundness of an oracle verifier**, from the input relation
+`inputRelation` to the output relation `outputRelation`, with fresh uniform challenges
 (`challengeQueryImpl`) and one error per challenge node of the oracle protocol. It is
 `OracleVerifier.rbrKnowledgeSoundnessUsing` with the uniform draw
 (`rbrKnowledgeSoundness_iff_using`). `Interactive.rbrKnowledgeSoundness` compares the notion with
 the literature. -/
 abbrev rbrKnowledgeSoundness [∀ c, SampleableType (challengeSpec oracleRoles protocol c)]
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+    {WitIn WitOut : Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
-    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
-  V.rbrKnowledgeSoundnessUsing relIn relOut (challengeQueryImpl oracleRoles protocol) ε
+  V.rbrKnowledgeSoundnessUsing inputRelation outputRelation
+    (challengeQueryImpl oracleRoles protocol) ε
 
 /-- Round-by-round knowledge soundness of an oracle verifier is
 `OracleVerifier.rbrKnowledgeSoundnessUsing` with the uniform draw `challengeQueryImpl`. -/
 theorem rbrKnowledgeSoundness_iff_using
-    [∀ c, SampleableType (challengeSpec oracleRoles protocol c)]
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+    [∀ c, SampleableType (challengeSpec oracleRoles protocol c)] {WitIn WitOut : Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
-    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    V.rbrKnowledgeSoundness relIn relOut ε ↔
-      V.rbrKnowledgeSoundnessUsing relIn relOut (challengeQueryImpl oracleRoles protocol) ε :=
+    V.rbrKnowledgeSoundness inputRelation outputRelation ε ↔
+      V.rbrKnowledgeSoundnessUsing inputRelation outputRelation
+        (challengeQueryImpl oracleRoles protocol) ε :=
   Iff.rfl
 
 /-- `OracleVerifier.rbrKnowledgeSoundnessUsing` over the partial transcripts of the oracle
 protocol, with the node draw and the node error. -/
-theorem rbrKnowledgeSoundnessUsing_iff
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+theorem rbrKnowledgeSoundnessUsing_iff {WitIn WitOut : Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
-    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    V.rbrKnowledgeSoundnessUsing relIn relOut draw ε ↔
-      Interactive.rbrKnowledgeSoundnessUsing oracleRoles protocol relIn
-        (fun stmt transcript wit => V.validAcceptance stmt transcript
-          {stmtOut | relOut stmt transcript stmtOut wit}) draw ε := by
+    V.rbrKnowledgeSoundnessUsing inputRelation outputRelation draw ε ↔
+      Interactive.rbrKnowledgeSoundnessUsing oracleRoles protocol (WitIn := fun _ => WitIn)
+        (W := fun _ _ => WitOut) (fun stmt w => (stmt, w) ∈ inputRelation)
+        (fun stmt tr w => V.validAcceptance stmt tr {t | (t, w) ∈ outputRelation}) draw ε := by
   refine Iff.trans ?_
     (OracleProtocolSpec.rbrKnowledgeSoundnessUsing_toPlain_iff protocol _ _ draw ε)
   simp only [rbrKnowledgeSoundnessUsing, Verifier.rbrKnowledgeSoundnessUsing,

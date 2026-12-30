@@ -320,8 +320,8 @@ extractor decodes the input word `w 0` (`decodeCommitment`). -/
 theorem finalTail_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) :
     (oracleVerifier (finalTail β (ϑ := ϑ) (k := k)))
-      |>.rbrKnowledgeSoundness (roundKnowledgeRel 𝔽q β' hrate β r k ϑ)
-        (fun _ _ => finalKnowledgeRel 𝔽q β' hrate r) 0 := by
+      |>.rbrKnowledgeSoundness {q | roundKnowledgeRel 𝔽q β' hrate β r k ϑ q.1 q.2}
+        {q | finalKnowledgeRel 𝔽q β' hrate r q.1 q.2} 0 := by
   refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessUsing _ _ _ _ _ fun x => ?_
   obtain ⟨⟨s, r'⟩, w⟩ := x
   refine .ofTree <| .message (fun _ => Unit)
