@@ -141,18 +141,15 @@ experiment must preserve the joint distribution of the statement and the outcome
 of the following event must be at most the error: the verifier accepts an output, the output and
 the decoded witness lie in the output relation, and extraction fails. The extractor receives the
 statement, the path, the completed view, the decoded output witness and both public query logs.
-It may draw coins and query the world and the keyed challenge oracle. The definition takes neither
-a knowledge state function nor a terminal decoder, and it permits a different extractor at each
-budget. Without a cost bound, this existential statement is the notion's content.
+It may draw coins and query the world and the keyed challenge oracle. The definition permits a
+different extractor at each budget and imposes no cost bound.
 
-`Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness` gives a sufficient
-construction. It takes a knowledge state function with the local bound, a terminal decoder with the
-compatibility premise `hrel` and the counting premise `hcounts`. It then certifies the same
-query-free extractor `F.srExtractor decode` at every budget. That extractor decodes the output
-witness and applies the backward maps along the completed transcript. The notion does not require
-this extractor. For example, if one fixed input witness is valid for every input, the constant
-extractor that returns it has error zero, even when a proposed terminal decoder returns `none` on
-every valid output.
+`Verifier.srKnowledgeSoundnessWithExtractor_of_rbrKnowledgeSoundness` certifies the same
+query-free extractor `F.srExtractor` at every budget given a locally bounded knowledge state
+function `F` and the counting premise `hcounts`. The game and `F` share `outputRelation` and
+the fixed witness type `DecodedWit`. The payload reader supplies the witness `out`, and
+`KnowledgeStateFunction.srExtractor` runs `F.extractAlong stmt view.val out` on the completed
+transcript.
 
 Efficient extraction also needs the cost of extraction together with replay and simulation of the
 restoration oracle. `Verifier.srKnowledgeSoundnessWithResources` supplies the first part as an
@@ -276,9 +273,23 @@ merely because the security game mentions it.
 | Legacy `knowledgeSoundnessWithResources`, instantiated by FRI | The named game extractor equals the deterministic measured run, with its finite natural-vector budget | Retained-history/challenge reconstruction from the statement/transcript, and other input preparation performed in the view |
 | Native measured stages and `programAlong` | see the note below the table | see there |
 | Former state-restoration resource theorem | historical; see the contract below | see there |
-| Native `nonAdaptiveKnowledgeSoundnessWithResources` from round-by-round knowledge | The classical probability theorem for the named straight-line extractor, the identity between the extractor and the run of the decoder program followed by `programAlong`, and the decoding budget plus the stage bounds along the transcript | The native stage exclusions, the output decoder `D` of the game and the verifier's run |
-| Native `srKnowledgeSoundnessWithResources` from round-by-round knowledge | The state-restoration probability theorem at every query budget for `F.srExtractor decode`, the identity between it and the run of `srProgram`, and the decoding bound plus the stage bounds along the path, uniformly over the path | The native stage exclusions, the payload reader, the completion of the view and the game's run |
+| Native straight-line extraction | Stage bounds for the actual transcript | See below |
+| Native state restoration | Stage bounds uniform over paths | See below |
 | Native Fiat–Shamir `knowledgeSoundnessWithResources` from round-by-round knowledge | The NARG probability theorem at every query budget for `E.toNARG`, the identity between it and the run of `FiatShamir.extractorProgram`, and `k • readCost` for the challenge reads plus the state-restoration budget | The native stage exclusions, the decoder `D`, the search for each log entry and the game's run |
+
+**Native straight-line extraction.**
+`Verifier.nonAdaptiveKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundnessUsing`
+certifies the probability bound for the named extractor and identifies its run with
+`MeasuredStages.programAlong`. On transcript `tr`, the bound is
+`leafBound + (completeSpine plainRoles tr).length • stepBound + rootBound`.
+The budget excludes the work listed below for native stages, the game's output decoder `D` and
+the verifier's run.
+
+**Native state restoration.**
+`Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` certifies the probability
+bound at every query budget for `M.srExtractor` and identifies its run with `M.srProgram`.
+The budget excludes the work listed below for native stages, the payload reader, completion of
+the view and the game's run.
 
 **Native measured stages and `programAlong`.** Each selected stage map is realized. Backward path
 composition returns `KnowledgeStateFunction.extractAlong` and sums the stage budgets. Beyond the
@@ -338,8 +349,8 @@ for a budget monotone in the number of counted queries, `charge_le` bounds the c
 `Security/StateRestoration/MeasuredOfRoundByRound.lean` proves the predicate from a measured
 knowledge state function `M`:
 `Verifier.srKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` names the program
-`M.srProgram decodeProgram`, which decodes and then runs `MeasuredStages.programAlong` along the
-completed view. The budget is `decodeBound stmt + (leafBound + moves • stepBound + rootBound)`,
+`M.srProgram`. It runs `MeasuredStages.programAlong` on the output witness along the completed
+view. The budget is `leafBound + moves • stepBound + rootBound`,
 where `moves` bounds the number of moves on every path. The budget does not grow with `Q`,
 because the program reads no query log. The error is the one of
 `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`, and the `_uniform` form bounds it by
